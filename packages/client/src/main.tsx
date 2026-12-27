@@ -1,6 +1,7 @@
 import { StrictMode, Suspense, lazy } from 'react';
 import { createRoot } from 'react-dom/client';
 
+import { Altersabfrage } from './Altersabfrage';
 import { App } from './App';
 import { api } from './api';
 import { merkeHerkunft } from './herkunft';
@@ -112,6 +113,7 @@ if (!root) throw new Error('Kein Wurzelelement gefunden');
 const probeBroChess = istProbe('brochess');
 const probeBroBluff = import.meta.env.DEV && istProbe('brobluff');
 const probeDreckBro = istProbe('dreckbro');
+const probeTabro = istProbe('tabro');
 const probeManufaktur = istProbe('manufaktur');
 const probeFlyingbro = istProbe('flyingbro');
 const probeTafelrundeNeu = istProbe('tafelrunde-neu');
@@ -213,6 +215,7 @@ const ProbeFlyingbro = lazy(() =>
   import('./proben/flyingbro/ProbeFlyingbro').then((m) => ({ default: m.ProbeFlyingbro })),
 );
 const ProbeBroBluff = lazy(() => import('./proben/brobluff/ProbeBroBluff').then(m => ({ default: m.ProbeBroBluff })));
+const ProbeTabro = lazy(() => import('./proben/tabro/ProbeTabro').then((m) => ({ default: m.ProbeTabro })));
 const ProbeDreckBro = lazy(() =>
   import('./proben/dreckbro/ProbeDreckBro').then((m) => ({ default: m.ProbeDreckBro })),
 );
@@ -277,6 +280,8 @@ const werkzeug = devCup ? (
   <ProbeBroChess />
 ) : probeBroBluff ? (
   <ProbeBroBluff />
+) : probeTabro ? (
+  <ProbeTabro />
 ) : probeDreckBro ? (
   <ProbeDreckBro />
 ) : probeManufaktur ? (
@@ -304,16 +309,21 @@ const werkzeug = devCup ? (
 createRoot(root).render(
   <StrictMode>
     <Schirmschutz>
+    {/* Vor allem, was die Webseite zeigt — nur nicht vor den Werkzeugen und Proben. */}
+    {werkzeug ? (
+      <Suspense fallback={<p className="muted">Werkzeug wird geladen…</p>}>{werkzeug}</Suspense>
+    ) : (
+    <Altersabfrage>
     {window.location.pathname === '/tanks-online' ? (<Suspense fallback={<p>{tf('app.laedtSpiel', { spiel: 'BroTanks Online' })}</p>}><TanksOnline /></Suspense>) : window.location.pathname === '/ice-clash' ? (<Suspense fallback={<p>{t('app.laedtEisscholle')}</p>}><IceClash /></Suspense>) : window.location.pathname === '/schuhkarton' ? (<Suspense fallback={<p>{tf('app.laedtSpiel', { spiel: t('schuhkarton.titel') })}</p>}><Schuhkarton /></Suspense>) : window.location.pathname === '/broremote' ? (
       <Suspense fallback={<p className="muted">{tf('app.laedtSpiel', { spiel: 'BroRemote' })}</p>}><BroRemote /></Suspense>
-    ) : werkzeug ? (
-      <Suspense fallback={<p className="muted">Werkzeug wird geladen…</p>}>{werkzeug}</Suspense>
     ) : (
       <>
         <App />
         <FeedbackWidget />
         <EinwilligungsBanner />
       </>
+    )}
+    </Altersabfrage>
     )}
     </Schirmschutz>
   </StrictMode>,

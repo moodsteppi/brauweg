@@ -12,6 +12,7 @@ import { kistenBild, kistenName, kistenNeu, neueAnfrage } from '../../kisten/kis
 import { aktiveSprache, t, zahl } from '../../i18n';
 import { tf } from '../../i18n/einsetzen';
 import { mitEdelsteinen } from '../../laufzeit';
+import { gibtEsHier } from '../../umfang';
 import { spiele } from '../../klang';
 import { truhenBild } from '../../truhenbild';
 import { portraitVon } from '../../startseite/lobby';
@@ -285,7 +286,10 @@ export function ShopNeu({ me, ziel, onGuthaben, onSammlung }: {
           </span>);
       })}
     </section>;
-  const broJetons = shop && shop.jetonpakete.length > 0 && <section>
+  // BroJetons taugen nur für den Pokertisch: Wo es Poker nicht gibt (in der App),
+  // wäre das ein Kauf für nichts. Der Server lässt sie dort auch weg, aber die
+  // App läuft bei Apples Prüfung noch gegen einen älteren.
+  const broJetons = gibtEsHier('easypoker') && shop && shop.jetonpakete.length > 0 && <section>
       {kopfzeile(t('waehrung.broJetons'), t('shopneu.schatz.gegenMuenzen'))}
       {(shop?.jetonpakete ?? []).map((p) => zeile(p.id, '/hub/symbol-brojeton.webp', `${zahl(p.gibt?.betrag ?? 0)} ${t('waehrung.broJetons')}`, t('shopneu.schatz.jetons'),
         <button type="button" className="shn-knopf" disabled={!!busy || !p.kaufbar || me.coins < (p.coins ?? 0)} onClick={() => setKauf({ art: 'paket', paket: p })}><Muenze />{busy === p.id ? '…' : zahl(p.coins ?? 0)}</button>))}

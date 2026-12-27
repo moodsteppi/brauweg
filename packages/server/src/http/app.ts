@@ -96,7 +96,7 @@ import { leiterUm, stufenstand } from '../level.js';
 import { entitlementsFor } from '../entitlements.js';
 import { WAEHRUNGEN, sichtbarerStand } from '../waehrung.js';
 import { GEBURTSTAGS_OUTFIT, SLOTS, istSlot, schenken, stueckMit } from '../kosmetik.js';
-import { anziehen, getragenVon, guthabenpaketWaehrung, kaufen, paketKaufen, shopFuer } from '../shop.js';
+import { anziehen, getragenVon, guthabenpaketWaehrung, JETONPAKETE, kaufen, paketKaufen, shopFuer } from '../shop.js';
 import { angebotKaufen, paketWaehrung, startgeschenkHolen } from '../angebote.js';
 import { offeneTruhen, truheKaufen, truheOeffnen, truhenFuer } from '../truhen.js';
 import {
@@ -118,14 +118,14 @@ import { offeneWegBelohnungen, wegFuer, wegHolen, wegKisteHolen } from '../troph
 import { runnerCashout, runnerLauf, runnerRangliste, runnerTagesstand } from '../runner.js';
 import { TABLE_SCENES, DEFAULT_TABLE_SCENE } from '../scenes.js';
 import {
-  APP_INHALT_WIE_WEB,
-  type AppInhalt,
   appRegeln,
+  appZaehmt,
   isPlayable,
   registry,
   requireModule,
   requireSpielbar,
   freigabeAuf,
+  plattformErlaubt,
   spieleFuer,
   abstimmModiFuer,
   taugtFuerApp,
@@ -399,12 +399,6 @@ export interface AppDeps {
    */
   readonly stage?: 'production' | 'staging' | 'development';
   /**
-   * Rueckweg fuer die App (`AppInhalt` in games/registry.ts): Partykiste
-   * ohne Trinkmodus bzw. mit gedeckelter Textschaerfe, nur fuer Anfragen aus
-   * der App. Fehlt es, sieht die App dasselbe wie die Webseite.
-   */
-  readonly appInhalt?: AppInhalt;
-  /**
    * Was diese Ausgabe anbietet (`UMFANG`, src/umfang.ts). Fehlt es, ist
    * alles an — wie auf `staging` und in jedem Test, der es nicht setzt.
    */
@@ -643,7 +637,6 @@ export function routenMuster(request: FastifyRequest): string {
 
 export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const app = Fastify({ logger: false, bodyLimit: BODY_LIMIT });
-  const appInhalt = deps.appInhalt ?? APP_INHALT_WIE_WEB;
   const umfang = deps.umfang ?? ALLES;
   const tischEinladungen = new TischEinladungen();
   await app.register(cookie);
@@ -1225,6 +1218,8 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     limitAllgemein: LIMIT_ALLGEMEIN,
     mitHausspielern: cupHausspielerAn(deps.stage ?? 'production'),
     stage: deps.stage,
+    plattform: plattformVon,
+    umfang,
   });
 
   // Tarnname am Tisch, nur für Admins (src/tarnname.ts).
@@ -1558,6 +1553,15 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
         const frei = kalenderFrei(umfang.kalender, kalenderGilt(umfang.kalender, plattformVon(request)));
         return frei ? [...frei].sort() : null;
       })(),
+      /**
+       * Was es auf DIESER Plattform nicht gibt, egal was Umfang und Tuerchen
+       * sagen (Poker in der App). Der Client blendet danach auch aus, was
+       * nicht aus `/api/games` kommt: Lernkurs, eigene Statistik, Einstiege.
+       */
+      nichtHier: registry
+        .all()
+        .filter((meta) => !plattformErlaubt(meta.id, plattformVon(request)))
+        .map((meta) => meta.id),
       themes,
       birthday,
       daysUntilBirthday: birthday ? daysUntilBirthday(birthday) : null,
@@ -1939,7 +1943,10 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
 
   app.get('/api/shop', { config: { rateLimit: LIMIT_ALLGEMEIN } }, async (request, reply) => {
     const accountId = await requireAccount(request);
-    const laden = await shopFuer(deps.db, accountId);
+    const voll = await shopFuer(deps.db, accountId);
+    // BroJetons taugen nur fuer den Pokertisch. Wo es Poker nicht gibt (App),
+    // stehen sie auch nicht im Regal; das Guthaben am Konto bleibt.
+    const laden = plattformErlaubt('easypoker' as GameId, plattformVon(request)) ? voll : { ...voll, jetonpakete: [] };
     // Inhaltspakete eines Spiels erst mit dessen Tuerchen (Kalender, nur App).
     const kalenderHier = kalenderGilt(umfang.kalender, plattformVon(request)) ? umfang.kalender : undefined;
     if (!kalenderHier) return reply.send(laden);
@@ -2039,6 +2046,11 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
         .object({ paketId: z.string().min(1).max(60).regex(/^[a-z0-9-]+$/) })
         .parse(request.params);
       if (guthabenpaketWaehrung(paketId) === 'gems' && istAppHerkunft(request.headers.origin)) throw forbidden('nurMuenzenInApp');
+      // Kein Pokertisch, keine BroJetons: auch eine aeltere App, die das Regal
+      // noch zeigt, gibt hier keine Muenzen fuer etwas Unbrauchbares aus.
+      if (JETONPAKETE.some((paket) => paket.id === paketId) && !plattformErlaubt('easypoker' as GameId, plattformVon(request))) {
+        throw notFound('nichtImUmfang');
+      }
       return reply.send(await paketKaufen(deps.db, accountId, paketId));
     },
   );
@@ -2443,7 +2455,8 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       umfang.kalender,
       kalenderGilt(umfang.kalender, plattformVon(request)),
       (spiel) =>
-        isPlayable(spiel as GameId) ||
+        // Ein Tuerchen, dessen Spiel es hier nicht gibt, bleibt eine Ueberraschung.
+        (isPlayable(spiel as GameId) && plattformErlaubt(spiel as GameId, plattformVon(request))) ||
         KALENDER_OHNE_MODUL.includes(spiel) ||
         (FUNKTIONEN.includes(spiel as Funktion) && imUmfang(umfang, spiel)),
     );
@@ -2894,8 +2907,8 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   };
 
   /**
-   * Ist der Rueckweg fuer die App eingeschaltet (`appInhalt`), kommt aus der
-   * App niemand an einen Tisch, dessen Regeln ueber die Grenze gehen — sonst
+   * Die App ist jugendfrei (`APP_JUGENDFREI` in games/registry.ts): Von dort
+   * kommt niemand an einen Tisch, dessen Regeln ueber die Grenze gehen — sonst
    * saesse er an einem auf der Webseite angelegten Tisch doch vor den
    * Schlucken.
    */
@@ -2904,8 +2917,8 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     gameId: GameId,
     tableId: string,
   ): Promise<void> => {
-    if (!istAppHerkunft(request.headers.origin) || appInhalt === APP_INHALT_WIE_WEB) return;
-    if (!taugtFuerApp(gameId, await tableRules(deps.db, tableId), appInhalt)) {
+    if (!istAppHerkunft(request.headers.origin) || !appZaehmt(gameId)) return;
+    if (!taugtFuerApp(gameId, await tableRules(deps.db, tableId))) {
       throw conflict('tischNichtInDerApp');
     }
   };
@@ -2937,7 +2950,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     const body = createTableSchema.parse(request.body);
     requireSpielbar(body.gameId, plattformVon(request), umfang);
     if (istAppHerkunft(request.headers.origin)) {
-      body.config = appRegeln(body.gameId, body.config, appInhalt);
+      body.config = appRegeln(body.gameId, body.config);
     }
     // Clantisch ohne clubId: den ersten (und in der Beta einzigen) Clan nehmen.
     let clubId = body.clubId;
@@ -3259,7 +3272,14 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       .parse(request.body ?? {});
     return reply.send(
       await mitWartenden(
-        await sucheVermittlung().betritt(gameId, accountId, config ?? null, sitze ?? null),
+        await sucheVermittlung().betritt(
+          gameId,
+          accountId,
+          // Aus der App jugendfrei, auch ohne mitgeschickten Regelsatz: Sonst
+          // suchte sie mit der Vorgabe des Moduls, und die hat den Trinkmodus an.
+          (istAppHerkunft(request.headers.origin) ? appRegeln(gameId, config) : config) ?? null,
+          sitze ?? null,
+        ),
       ),
     );
   });

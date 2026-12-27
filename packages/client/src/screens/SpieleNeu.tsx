@@ -67,6 +67,14 @@ const KATEGORIEN: readonly Kategorie[] = [
     icon: <path d="M4 20l5-13 8 8z M14 4l1 2M19 5l-2 1.5M20 10h-2.5M11 3.5l.5 2" />,
   },
   {
+    // Eigene Kategorie neben „trink": Die heißt in der Leiste wie ihr einziges Spiel, die Partykiste. Der Text ist derselbe.
+    id: 'party',
+    titel: 'spielwahl.kategorie.trink',
+    einzahl: 'spielwahl.einzahl.trink',
+    spiele: ['tabro'],
+    icon: <path d="M5 4h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-5 4v-4H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z M8 10h.01M12 10h.01M16 10h.01" />,
+  },
+  {
     id: 'echtzeit',
     titel: 'spielwahl.kategorie.echtzeit',
     einzahl: 'spielwahl.einzahl.echtzeit',
@@ -87,7 +95,7 @@ const KATEGORIEN: readonly Kategorie[] = [
  * übernommen): die Spiele, für die `spielwahl.zusatz.<id>` existiert.
  */
 const ZUSATZ: ReadonlySet<string> = new Set([
-  'feldherr', 'mememory', 'easypoker', 'filler', 'eiland', 'golf', 'brocooked', 'tafelrunde', 'partykiste', 'brochess', 'dreckbro', 'brobluff', 'kegeln', 'kart', 'brolegends', 'bauernskat', 'maumau',
+  'feldherr', 'mememory', 'easypoker', 'filler', 'eiland', 'golf', 'brocooked', 'tafelrunde', 'partykiste', 'brochess', 'dreckbro', 'brobluff', 'kegeln', 'kart', 'brolegends', 'bauernskat', 'maumau', 'tabro',
 ]);
 
 /** Spiele mit Kartenblatt und Tisch aus der Sammlung. */

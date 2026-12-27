@@ -237,7 +237,7 @@ export function CupDev(): React.JSX.Element {
               tableId: `dev-${Date.now()}`,
               standings: [],
               seats: [{ seat: 0, accountId: me.id, displayName: me.displayName, isBot: false, avatarUrl: null }],
-              cupPokale: [{ seat: 0, pokale: r.pokale, boost: r.boost }],
+              cupPokale: [{ seat: 0, pokale: r.pokale, boost: r.boost, plus: r.plus }],
             },
           }),
         );
