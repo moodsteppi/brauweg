@@ -57,6 +57,7 @@ import { pcAnmeldungRouten } from './pc-anmeldung-routen.js';
 import { type AppVerknuepfung, appVerknuepfungRouten } from './app-verknuepfung.js';
 import { zugangsschutz } from './zugangsschutz.js';
 import { blockiertZwischen, hatBlockiert, meldenRouten } from './melden-routen.js';
+import { anfrageMitCode, eigenerFreundescode } from '../social/freundescode.js';
 import { partykisteRouten } from './partykiste-routen.js';
 import { lernpfadRouten } from './lernpfad-routen.js';
 import { browortRouten } from './browort-routen.js';
@@ -2391,6 +2392,17 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   app.get('/api/friends', async (request, reply) => {
     const meId = await requireAccount(request);
     return reply.send(await listFriendships(deps.db, meId));
+  });
+
+  app.get('/api/friends/code', async (request, reply) => {
+    const meId = await requireAccount(request);
+    return reply.send({ code: await eigenerFreundescode(deps.db, meId) });
+  });
+
+  app.post('/api/friends/code', { config: { rateLimit: LIMIT_SCHREIBEN } }, async (request, reply) => {
+    const meId = await requireAccount(request);
+    const { code } = z.object({ code: z.string().min(1).max(20) }).parse(request.body);
+    return reply.send(await anfrageMitCode(deps.db, meId, code, (a, b) => blockiertZwischen(deps.db, a, b)));
   });
 
   app.post('/api/friends/:accountId/request', { config: { rateLimit: LIMIT_SCHREIBEN } }, async (request, reply) => {
