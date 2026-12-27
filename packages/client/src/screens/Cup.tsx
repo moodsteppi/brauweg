@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, type Me } from '../api';
 import { t, zahl } from '../i18n';
 import { tf, tn } from '../i18n/einsetzen';
@@ -6,7 +6,7 @@ import { CupPokal } from '../cup/CupPokal';
 import { CupKopfbild } from '../cup/CupKopfbild';
 import { CupSpielkarte } from '../cup/CupSpielkarte';
 import { CupVerlauf } from '../cup/CupVerlauf';
-import { cupDatum } from '../cup/datum';
+import { berlinerTag, cupDatum } from '../cup/datum';
 import { CUP_START_MS, type CupSpielHeute, type CupStand, type CupZeile } from '../cup/sicht';
 import { figurVonSkin } from '../spind/skin';
 import { portraitVon } from '../startseite/lobby';
@@ -166,16 +166,42 @@ export function Cup({
   const [stand, setStand] = useState<CupStand | null>(null);
   const [fehler, setFehler] = useState(false);
 
+  /** Nur die jüngste Anfrage darf schreiben: Sonst überschreibt eine späte Antwort „Gast" den Stand nach dem Sichern. */
+  const lauf = useRef(0);
+
   const laden = useCallback(() => {
+    const nr = ++lauf.current;
     setFehler(false);
     void (ladenVon ?? api.cup)()
-      .then(setStand)
-      .catch(() => setFehler(true));
+      .then((s) => nr === lauf.current && setStand(s))
+      .catch(() => nr === lauf.current && setFehler(true));
   }, [ladenVon]);
 
+  // `me.gast`: Wer hier sein Konto sichert, soll sofort in der Rangliste stehen — so verspricht es der Hinweis.
   useEffect(() => {
     if (aktiv) laden();
+  }, [aktiv, laden, me.gast]);
+
+  useEffect(() => {
+    if (!aktiv) return;
+    const sichtbar = (): void => {
+      if (document.visibilityState === 'visible') laden();
+    };
+    document.addEventListener('visibilitychange', sichtbar);
+    return () => document.removeEventListener('visibilitychange', sichtbar);
   }, [aktiv, laden]);
+
+  // Über Mitternacht offen: neue Boosts, neuer Tagesstand, und am 1.1. der Start.
+  // Geladen wird nur bei anderem Tag; am Probetag steht `heute` fest und wiche immer ab.
+  // Und nach einem Fehler: Nach dem Aufwecken steht das Netz oft noch nicht, dann bliebe der alte Stand ohne Hinweis stehen.
+  const heute = stand && !stand.probeTag ? stand.heute : null;
+  useEffect(() => {
+    if (!aktiv || heute === null) return;
+    const id = window.setInterval(() => {
+      if (fehler || berlinerTag() !== heute) laden();
+    }, 60_000);
+    return () => window.clearInterval(id);
+  }, [aktiv, laden, heute, fehler]);
 
   if (!stand) {
     return (
@@ -323,7 +349,9 @@ export function Cup({
                   ? `${tf('cup.dein.platz', { platz: ich.platz })} · ${tn('cup.runden', ich.runden)}`
                   : stand.phase === 'vorher'
                     ? t('cup.dein.vorher')
-                    : t('cup.dein.losgehts')}
+                    : stand.phase === 'laeuft'
+                      ? t('cup.dein.losgehts')
+                      : t('cup.vorbei')}
               </span>
             </span>
             <span className="cup-ich-zahlen">
