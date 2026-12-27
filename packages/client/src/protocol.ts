@@ -198,6 +198,7 @@ const MODULE_VERSIONS: Record<string, number> = {
   bauernskat: 1,
   maumau: 1,
   schwimmen: 1,
+  tabro: 1,
 };
 
 /** Version fuer den Beitritt. Unbekannte Spiele bekommen die 1. */
@@ -678,7 +679,7 @@ export interface PartyMessage {
   /** Sieges-Kisten nach Partie-Ende je Sitz: Art oder `voll` (Regal hatte keinen Platz). */
   kisten?: { seat: number; art?: string; voll?: boolean }[];
   /** Cup-Pokale nach Partie-Ende je Sitz (BroweGGames-Cup). Fehlt bei älteren Servern. */
-  cupPokale?: { seat: number; pokale: number; boost: number }[];
+  cupPokale?: { seat: number; pokale: number; boost: number; plus?: number }[];
 }
 
 export interface ErrorMessage {

@@ -82,12 +82,14 @@ it('startet über die Gruppe in die normale Suche, nicht über die alte Lobby', 
   expect(onPick).not.toHaveBeenCalled();
 });
 
-it('wer nicht führt, startet nichts', async () => {
+it('wer nicht führt, schlägt das Spiel des Tages vor, statt zu starten', async () => {
   stand.abruf = allein('k2');
   const start = vi.spyOn(gruppeApi, 'start').mockResolvedValue(stand.abruf.gruppe!);
+  const vorschlag = vi.spyOn(gruppeApi, 'vorschlag').mockResolvedValue(stand.abruf.gruppe!);
   const onPick = vi.fn();
   await oeffneUndSpiele(onPick);
-  expect(await screen.findByText('Starten kann nur, wer die Gruppe führt')).toBeTruthy();
+  await waitFor(() => expect(vorschlag).toHaveBeenCalledTimes(1));
+  expect(vorschlag.mock.calls[0]![0]).toMatchObject({ spiel: 'skat', auffuellen: 'online' });
   expect(start).not.toHaveBeenCalled();
   expect(onPick).not.toHaveBeenCalled();
 });

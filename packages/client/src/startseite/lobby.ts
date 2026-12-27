@@ -288,6 +288,7 @@ export const MODI: readonly Modus[] = [
     ],
   },
   { spiel: 'partykiste', get name() { return t('game.partykiste'); }, kategorie: 'party', min: 2, max: 12 },
+  { spiel: 'tabro', get name() { return t('game.tabro'); }, kategorie: 'party', min: 4, max: 12 },
   { spiel: 'tafelrunde', get name() { return t('game.tafelrunde'); }, kategorie: 'denken', min: 4, max: 4 },
   { spiel: 'wizard', get name() { return t('game.wizard'); }, kategorie: 'karten', min: 3, max: 6 },
   { spiel: 'brocooked', get name() { return t('game.brocooked'); }, kategorie: 'echtzeit', min: 1, max: 4 },

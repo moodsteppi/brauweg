@@ -2236,3 +2236,10 @@ export const cupPokal = pgTable(
     index('cup_pokal_tag_spiel').on(t.tag, t.gameId, t.accountId),
   ],
 );
+
+/** Freundescode (src/social/freundescode.ts): fest je Konto, erst beim ersten Ansehen angelegt. */
+export const freundescode = pgTable('freundescode', {
+  accountId: uuid().primaryKey().references(() => account.id, { onDelete: 'cascade' }),
+  code: text().notNull().unique(),
+  angelegt: createdAt(),
+});

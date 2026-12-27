@@ -11,7 +11,7 @@ import { LobbyFigur } from '../startseite/LobbyFigur';
 import { AnprobeFigur } from './AnprobeFigur';
 import { EMOTES, rasterVon, vorschauVon, type Emote } from '../startseite/lobby';
 import { Pfeil } from './ProfilNeu';
-import { eigeneFigur, figurVonSkin, kachelBild } from './skin';
+import { eigeneFigur, figurVonSkin, kachelBild, skinBekannt, skinKennung } from './skin';
 import { merkeSpindGesehen, type Reiter } from './spind-merker';
 
 import './spind.css';
@@ -47,7 +47,8 @@ export function Spind({
   const [fehler, setFehler] = useState<string | null>(null);
   const [laeuft, setLaeuft] = useState(false);
   const [frage, setFrage] = useState<Kaufziel | null>(null);
-  const getragenSkin = me.avatar.skin ?? 'skin-basis';
+  // Über die Figur: Wer noch einen alten Skin trägt, sieht überall den Bro — also ist hier auch der Bro angezogen.
+  const getragenSkin = skinKennung(eigeneFigur(me));
   const [wahl, setWahl] = useState<Record<Reiter, string>>(() => ({
     skins: getragenSkin,
     emotes: 'tanzen',
@@ -85,8 +86,10 @@ export function Spind({
     return () => window.removeEventListener('keydown', taste);
   }, [onClose, frage, laeuft]);
 
-  const regal = (platz: Platz): RegalStueck[] => shop?.regale.find((r) => r.slot === platz)?.stuecke ?? [];
-  const skins = regal('skin');
+  const skins = useMemo(
+    (): RegalStueck[] => (shop?.regale.find((r) => r.slot === 'skin')?.stuecke ?? []).filter((s) => skinBekannt(s.id)),
+    [shop],
+  );
   /**
    * Kaufbare Emotes (seit #466 Ware `lobbyemote` in tischware.ts, Kennung
    * `lobbyemote-<emote>`). Die freien Emotes stehen bewusst nicht im Katalog.

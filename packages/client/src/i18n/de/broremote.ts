@@ -392,7 +392,7 @@ export default {
   'broremote.bau.abzeichen.standhaft': 'Standhaft',
 
   // Kartrennen am Fernseher (kart/KartArena)
-  'broremote.kart.tv.aria': 'Pinguin-Kartrennen auf dem Fernseher',
+  'broremote.kart.tv.aria': 'Kartrennen auf dem Fernseher',
   'broremote.kart.tv.ziel': 'Ziel · {zeit}',
   'broremote.kart.tv.handyWeg': 'Handy weg · Bot fährt',
   'broremote.kart.tv.controllerWeg': 'Controller weg · Bot fährt',

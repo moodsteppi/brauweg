@@ -218,6 +218,7 @@ export default {
   'partykiste.ui.einstellungen.haerte': 'Härte',
   'partykiste.ui.einstellungen.hinweisTrinken': 'Wer verliert, trinkt - die Härte nimmt alle Schlücke mal.',
   'partykiste.ui.einstellungen.hinweisOhne': 'Statt Schlücken gibt es Strafpunkte, die Härte nimmt sie mal. Die Punkte fürs Turnier bleiben gleich.',
+  'partykiste.ui.einstellungen.hinweisApp': 'Wer verliert, bekommt Strafpunkte, die Härte nimmt sie mal. Die Punkte fürs Turnier bleiben gleich.',
   'partykiste.ui.einstellungen.hinweisGilt': 'Gilt für deine eigene Runde, online wie gegen Bots.',
 
   // Angebot einer offenen Runde
@@ -346,6 +347,8 @@ export default {
   'partykiste.ui.entweder.oder': 'oder',
   'partykiste.ui.entweder.gleichstand': 'Gleichstand - alle trinken.',
   'partykiste.ui.entweder.minderheit': 'Die Minderheit trinkt.',
+  'partykiste.ui.entweder.gleichstandOhne': 'Gleichstand - alle kassieren.',
+  'partykiste.ui.entweder.minderheitOhne': 'Die Minderheit kassiert.',
   'partykiste.ui.entweder.keineWahl': 'keine Wahl',
 
   // Wahrheit oder Pflicht
@@ -548,6 +551,7 @@ export default {
   'partykiste.ui.menue.fehler.voll': 'Die Runde ist inzwischen voll oder weg. Noch einmal suchen?',
   'partykiste.ui.menue.fehler.tisch': 'Der Tisch ließ sich nicht aufmachen. Noch einmal versuchen?',
   'partykiste.ui.menue.unter.einzel': 'Trinkspiel · 4 bis 12 Leute',
+  'partykiste.ui.menue.unter.einzelOhne': 'Partyspiel · 4 bis 12 Leute',
   'partykiste.ui.menue.unter': '{n} Minispiele · 4 bis 12 Leute',
   'partykiste.ui.menue.online': 'Online spielen',
   'partykiste.ui.menue.bots': 'Gegen Bots',
@@ -560,6 +564,7 @@ export default {
   'partykiste.ui.menue.teileDeutsch': 'Teile dieses Spiels sind auf Deutsch, etwa Fragen und Regeln.',
   'partykiste.ui.menue.einstellungen': 'Einstellungen und Themenpakete',
   'partykiste.ui.menue.stand.trinken': 'Trinkspiel · {n} Runden · {haerte}',
+  'partykiste.ui.menue.stand.app': '{n} Runden · {haerte}',
   'partykiste.ui.menue.stand.ohne': 'Alkoholfrei · {n} Runden · {haerte}',
   'partykiste.ui.menue.keineVerbindung': 'Keine Verbindung - es wird neu aufgebaut …',
   'partykiste.ui.lobby.titel': 'Runde',

@@ -34,6 +34,7 @@ import {
 import { useTischklang } from '../tisch/klangtisch';
 import { DealCeremony, prefersReducedMotion } from '../DealCeremony';
 import { useStichLiegen } from '../tisch/stich-liegen';
+import { TischFehlerzeile, useTischPause } from '../tisch/tisch-pause';
 import { useTable, type TableConnection } from '../useTable';
 import { useZeitgeber } from '../zeitgeber';
 import { KtEigenesBild, KtFigur, KtPlatz, KtRaum, KtTisch, kartentischNeu } from '../kartentisch/Kartentisch';
@@ -128,15 +129,7 @@ export function ZaubererTisch({
   const [zeigeRegeln, setZeigeRegeln] = useState(false);
   const [zeigeLetzten, setZeigeLetzten] = useState(false);
   const [zeigeTafel, setZeigeTafel] = useState(false);
-  const [pauseBusy, setPauseBusy] = useState(false);
-
-  const togglePause = (): void => {
-    if (!table || pauseBusy) return;
-    setPauseBusy(true);
-    void (table.paused ? api.resumeTable(tableId) : api.pauseTable(tableId))
-      .catch(() => undefined)
-      .finally(() => setPauseBusy(false));
-  };
+  const pause = useTischPause(tableId, table);
 
   /**
    * Genau EINE eigene Karte darf unterwegs sein. Ohne die Sperre schob ein
@@ -480,8 +473,8 @@ export function ZaubererTisch({
           {table?.visibility === 'club_only' && view.seat !== null && (
             <button
               className="doko-icon"
-              onClick={togglePause}
-              disabled={pauseBusy}
+              onClick={pause.umschalten}
+              disabled={pause.laeuft}
               aria-label={table.paused ? t('zauberer.fortsetzenKnopf') : t('zauberer.pausierenKnopf')}
             >
               {table.paused ? '▶' : '❚❚'}
@@ -634,7 +627,7 @@ export function ZaubererTisch({
         )}
       </div>
 
-      {error && <p className="doko-error">{t(error)}</p>}
+      <TischFehlerzeile schluessel={[pause.fehler, error]} />
 
       {/* Die eigene Lage in einem Satz: Gebot, Stiche, Aufspiel. */}
       <div className="doko-me">
@@ -779,8 +772,14 @@ export function ZaubererTisch({
           <div className="doko-sheet-card">
             <h2>{t('zauberer.pause.titel')}</h2>
             <p className="muted">{t('zauberer.pause.text')}</p>
+            {/* Auch hier: Das Blatt liegt über der Fehlerzeile des Tisches. */}
+            {pause.fehler && (
+              <p className="error" role="alert">
+                {t(pause.fehler)}
+              </p>
+            )}
             {view.seat !== null && (
-              <button className="primary" disabled={pauseBusy} onClick={togglePause}>
+              <button className="primary" disabled={pause.laeuft} onClick={pause.umschalten}>
                 {t('zauberer.fortsetzen')}
               </button>
             )}

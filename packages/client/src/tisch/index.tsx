@@ -504,6 +504,7 @@ export function Wartebereich({
   removeBot,
   setBotLevel,
   onLeave,
+  starten,
 }: {
   tableId: string;
   table: TableMessage;
@@ -513,6 +514,11 @@ export function Wartebereich({
   removeBot: (seat: number) => void;
   setBotLevel: (level: BotLevel) => void;
   onLeave: () => void;
+  /**
+   * Ohne Auffüllen starten, sobald `ab` Plätze besetzt sind: Der Server lässt
+   * die leeren weg. Für Spiele, in denen Bots nur Lückenfüller sind (Tabro).
+   */
+  starten?: { ab: number; los: () => void };
 }): React.JSX.Element {
   /**
    * Bot-Knoepfe, auf die der Tisch noch nicht geantwortet hat. Bis die neue
@@ -667,6 +673,9 @@ export function Wartebereich({
           <strong>{t('tisch.einladen.knopf')}</strong>
           <span className="doko-botstufe-pfeil" aria-hidden="true">›</span>
         </button>
+      )}
+      {starten && freierPlatz && table.seats.filter((s) => s.displayName || s.isBot).length >= starten.ab && (
+        <button type="button" className="primary" onClick={starten.los}>{t('tisch.online.starten')}</button>
       )}
       <p className="muted doko-wait-hint">
         {table.visibility === 'public'

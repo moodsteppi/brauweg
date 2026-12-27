@@ -22,6 +22,8 @@ export default defineConfig({
       '@brauweg/broremote-kern': fileURLToPath(new URL('../broremote-kern/src/index.ts', import.meta.url)),
       '@brauweg/game-wuerfelglanz': fileURLToPath(new URL('../game-wuerfelglanz/src/index.ts', import.meta.url)),
       '@brauweg/game-tafelrunde': fileURLToPath(new URL('../game-tafelrunde/src/index.ts', import.meta.url)),
+      // Tabro an einem Handy rechnet mit dem Modul selbst (minispiele/tabro/geraet-partie.ts), aus der Quelle wie die anderen.
+      '@brauweg/game-tabro': fileURLToPath(new URL('../game-tabro/src/index.ts', import.meta.url)),
       '@brauweg/game-brobluff': fileURLToPath(new URL('../game-brobluff/src/index.ts', import.meta.url)),
       // Nur Unterpfade (/wertung, /partie, /bahn, /bot, /physik): Der Einstieg
       // des Pakets laedt Rapier mit Top-Level-await und gehoert dem Server.

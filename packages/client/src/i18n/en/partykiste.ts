@@ -209,6 +209,7 @@ export default {
   'partykiste.ui.einstellungen.haerte': 'Intensity',
   'partykiste.ui.einstellungen.hinweisTrinken': 'Losers drink - intensity multiplies every sip.',
   'partykiste.ui.einstellungen.hinweisOhne': 'Penalties instead of sips, multiplied by intensity. Tournament points stay the same.',
+  'partykiste.ui.einstellungen.hinweisApp': 'Losers get penalty points, intensity multiplies them. Tournament points stay the same.',
   'partykiste.ui.einstellungen.hinweisGilt': 'Applies to your own room, online or against bots.',
 
   // Angebot einer offenen Runde
@@ -337,6 +338,8 @@ export default {
   'partykiste.ui.entweder.oder': 'or',
   'partykiste.ui.entweder.gleichstand': "It's a tie - everyone drinks.",
   'partykiste.ui.entweder.minderheit': 'The minority drinks.',
+  'partykiste.ui.entweder.gleichstandOhne': "It's a tie - a penalty for everyone.",
+  'partykiste.ui.entweder.minderheitOhne': 'The minority takes the penalty.',
   'partykiste.ui.entweder.keineWahl': 'no pick',
 
   // Wahrheit oder Pflicht
@@ -539,6 +542,7 @@ export default {
   'partykiste.ui.menue.fehler.voll': 'That round is full or gone by now. Search again?',
   'partykiste.ui.menue.fehler.tisch': 'Could not open the table. Try again?',
   'partykiste.ui.menue.unter.einzel': 'Drinking game · 4 to 12 people',
+  'partykiste.ui.menue.unter.einzelOhne': 'Party game · 4 to 12 people',
   'partykiste.ui.menue.unter': '{n} minigames · 4 to 12 people',
   'partykiste.ui.menue.online': 'Play online',
   'partykiste.ui.menue.bots': 'Versus bots',
@@ -551,6 +555,7 @@ export default {
   'partykiste.ui.menue.teileDeutsch': 'Parts of this game are in German, such as questions and rules.',
   'partykiste.ui.menue.einstellungen': 'Settings and theme packs',
   'partykiste.ui.menue.stand.trinken': 'Drinking game · {n} rounds · {haerte}',
+  'partykiste.ui.menue.stand.app': '{n} rounds · {haerte}',
   'partykiste.ui.menue.stand.ohne': 'Alcohol-free · {n} rounds · {haerte}',
   'partykiste.ui.menue.keineVerbindung': 'No connection - reconnecting …',
   'partykiste.ui.lobby.titel': 'Round',

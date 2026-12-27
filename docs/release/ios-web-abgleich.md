@@ -151,8 +151,10 @@ haben es, verschieden · **nur Web** = Kandidat zum Ausblenden auf `main`
   (`requireSpielbar`, `app.ts:2149, 2179, 2195, 2228, 2432`), ein Deploy genügt,
   installierte Apps folgen beim nächsten Öffnen. `test/spielfreigabe.test.ts`
   verlangt für jedes Modul einen Eintrag.
-- **Partykiste-Rückweg:** Umgebungsvariablen `APP_PARTYKISTE_*` (`appInhalt`,
-  `registry.ts:276`, `app.ts:2164, 2196`).
+- **Partykiste in der App:** immer ohne Trinkmodus und nur harmlose Inhalte
+  (`APP_JUGENDFREI` und `taugtFuerApp` in `registry.ts`). Den Rückweg über die
+  Umgebungsvariablen `APP_PARTYKISTE_*` gibt es seit dem 27.12.2026 nicht mehr.
+  Poker steht für die App auf `aus`.
 - **Funktionen an/aus:** **im Client fest einkompiliert** über `inApp`
   (Liste oben). Eine Änderung braucht einen Client-Build — und für die App
   zusätzlich einen neuen App-Build mit Apple-Prüfung, weil der Client im Paket

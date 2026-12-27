@@ -30,6 +30,8 @@ import * as s from './db/schema.js';
 import { AppError, badRequest, conflict } from './errors.js';
 import {
   OHNE_SCHNELLSPIEL,
+  appRegeln,
+  appZaehmt,
   type Plattform,
   isPlayable,
   registry,
@@ -422,7 +424,15 @@ export async function schnellspielStarten(deps: StartDeps, wunsch: StartWunsch):
      * kommt, faende dort niemanden. Wartet schon jemand, gilt dessen Topf.
      */
     const vorgabe = requireModule(gameId).meta.spielarten?.[0]?.config ?? null;
-    const stand = await deps.vermittlung.betrittBeiDenWartenden(gameId, accountId, vorgabe);
+    /*
+     * Die App ist jugendfrei (`APP_JUGENDFREI`, games/registry.ts): Hat ein
+     * Spiel dort andere Inhalte, sucht sie in ihrem eigenen Topf. Der vollste
+     * Topf koennte sonst einer von der Webseite mit Trinkmodus sein.
+     */
+    const stand =
+      plattform !== 'web' && appZaehmt(gameId)
+        ? await deps.vermittlung.betritt(gameId, accountId, appRegeln(gameId, vorgabe ?? undefined), null)
+        : await deps.vermittlung.betrittBeiDenWartenden(gameId, accountId, vorgabe);
     return { art: 'suche', gameId, stand };
   };
   const arena = async (id: SchnellspielArena): Promise<Schnellspielstand> => {

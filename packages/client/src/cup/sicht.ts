@@ -26,6 +26,44 @@ export interface CupSpielPlatz {
   readonly pokale: number;
 }
 
+export interface CupHeuteSpiel {
+  readonly spiel: string;
+  readonly pokale: number;
+  /** Nur die zählenden Runden, die beste zuerst. */
+  readonly runden: readonly { pokale: number; platz: number; boost: number }[];
+}
+
+/** Ein wählbares Cup-Spiel mit eigenem Tagesstand (auch ungespielt). */
+export interface CupSpielHeute {
+  readonly spiel: string;
+  readonly boost: number;
+  /** Heute gewertete Runden, 0 bis `rundenJeSpiel`. */
+  readonly runden: number;
+  readonly pokale: number;
+  /** Bei vollen Plätzen die schwächste zählende Runde, sonst null. */
+  readonly zuSchlagen: number | null;
+  readonly platz: number | null;
+  readonly von: number;
+}
+
+/** Eine Zeile aus `GET /api/cup/verlauf` — nur eigene Runden, neueste zuerst. */
+export interface CupVerlaufEintrag {
+  readonly zeit: string;
+  readonly tag: string;
+  readonly spiel: string;
+  readonly platz: number;
+  readonly sitze: number;
+  readonly pokale: number;
+  readonly boost: number;
+  readonly zaehlt: boolean;
+}
+
+export interface CupVerlauf {
+  readonly runden: readonly CupVerlaufEintrag[];
+  /** Als `vor` mitgeben für die älteren; null am Ende. */
+  readonly weiter: string | null;
+}
+
 export interface CupStand {
   readonly phase: CupPhase;
   readonly heute: string;
@@ -36,12 +74,15 @@ export interface CupStand {
   readonly plan: readonly { tag: string; boosts: readonly CupBoost[]; heute: boolean }[];
   readonly teilnehmer: number;
   readonly rangliste: readonly CupZeile[];
+  readonly rundenJeSpiel: number;
+  readonly cupSpiele: readonly CupSpielHeute[];
   readonly ich: {
     readonly gast: boolean;
     readonly platz: number | null;
     readonly pokale: number;
     readonly runden: number;
     readonly heute: number;
+    readonly heuteSpiele: readonly CupHeuteSpiel[];
     readonly spiele: readonly CupSpielPlatz[];
   };
 }
@@ -57,6 +98,12 @@ export const CUP_REITER_BIS = Date.parse('2027-01-12T00:00:00+01:00');
 
 export function cupReiterSichtbar(jetzt: number = Date.now()): boolean {
   return jetzt < CUP_REITER_BIS;
+}
+
+/** Boost des Spiels am heutigen Cup-Tag, 1 ohne und außerhalb der Cup-Tage. */
+export function cupBoostHeute(stand: CupStand | null, spiel: string): number {
+  if (stand?.phase !== 'laeuft') return 1;
+  return stand.plan.find((p) => p.tag === stand.heute)?.boosts.find((b) => b.spiel === spiel)?.faktor ?? 1;
 }
 
 export type LeistenReiter = 'shop' | 'spiele' | 'spielen' | 'cup' | 'blatt' | 'clan';
