@@ -187,6 +187,8 @@ it('Teilen vom Browser abgelehnt: der Link steht da, über der offenen Einladen-
   // Vorleser behalten denselben Behälter, sonst bliebe die neue Zeile ungelesen.
   expect(vorleser()).toBe(behaelter);
   expect(meldungen()).toEqual(link);
+  // Nur Zeilen mit `ueberall` liegen über Kistenöffnung und Spielen.
+  expect(document.querySelector('.sg-portal > .sg-meldungen[data-ueberall]')).toBeNull();
 });
 
 it('Code kopieren abgelehnt: der Code steht da', async () => {
@@ -249,6 +251,8 @@ it('Raid-Ausflug in der App, während ein anderer Reiter offen ist: Die Zeile li
 function erwarteStummesAbbild(): void {
   const abbild = document.querySelector('.sg-portal > .sg-meldungen')!;
   expect(texte(abbild)).toEqual([t('sg.meldung.raidNichtInApp')]);
+  // Daran hängt die Höhe über Kistenöffnung, Kalendertür und Schwimmen (startgruppe.css).
+  expect(abbild.hasAttribute('data-ueberall')).toBe(true);
   expect(abbild.getAttribute('aria-hidden')).toBe('true');
   expect(abbild.hasAttribute('role')).toBe(false);
   expect(meldungen()).toEqual([t('sg.meldung.raidNichtInApp')]);
@@ -268,6 +272,21 @@ it('Raid-Ausflug in der App, während auf dem Start selbst ein Fenster offen ist
   expect(document.querySelector('.sg-vorschlag-fenster')).not.toBeNull();
   zeichneNeu({ ...raid(), mitglieder });
   erwarteStummesAbbild();
+});
+
+it('Link und Raid-Hinweis zugleich: Nur der Raid-Hinweis liegt ganz oben, und beide behalten ihren Platz', async () => {
+  stand.app = true;
+  teilenLehntAb('NotAllowedError');
+  zeige();
+  await einladenOeffnen();
+  await linkTeilen();
+  zeichneNeu(raid());
+  const zeilen = (wo: string): [string | null, string][] =>
+    [...document.querySelectorAll<HTMLElement>(`.sg-portal > .sg-meldungen${wo} > .sg-meldung`)].map((m) => [m.textContent, m.style.visibility]);
+  const link = tf('sg.meldung.deinLink', { link: linkFuer('ABCD') });
+  const hinweis = t('sg.meldung.raidNichtInApp');
+  expect(zeilen(':not([data-ueberall])')).toEqual([[link, ''], [hinweis, 'hidden']]);
+  expect(zeilen('[data-ueberall]')).toEqual([[link, 'hidden'], [hinweis, '']]);
 });
 
 it('Raid-Ausflug im Browser und im PC-Client: geht weiter zur Raid-Seite', () => {
