@@ -1,7 +1,7 @@
 import type { Runde } from '../src/jagd/runde.js';
 import type { PflichtSicht, Sicht, SpielArt, SpielSicht, SpielZug } from '../src/jagd/typen.js';
 import { DT, SPIELE } from '../src/jagd/werte.js';
-import { runde, takte } from './jagd-hilfe.js';
+import { runde, rundeMitAlien, takte } from './jagd-hilfe.js';
 
 type Eigen = NonNullable<PflichtSicht['eigen']>;
 export const eigen = (r: Runde): Eigen | undefined => r.sichtFuer(0, r.letztesEreignis).alien.pflicht?.eigen;
@@ -64,8 +64,14 @@ export function bis(r: Runde, wann: (r: Runde) => boolean, jeTakt: () => void = 
 }
 export const stufe = (r: Runde): string | null => r.welt.alien.pflicht?.stufe ?? null;
 
-/** Eine Runde, in der gerade dieses Spiel beginnt: Das Alien ist beim Anpfiff schon unterwegs. */
+/** Eine Runde, in der gerade dieses Spiel beginnt: Beim Anpfiff repariert das Alien schon etwas. Das Licht nie, dorthin wird es geschickt. */
 export function rundeMit(art: SpielArt, ab = 1): Runde {
+  if (art === 'kabel') {
+    const r = rundeMitAlien(2, ab);
+    r.welt.alien.pannen.push({ spiel: art, seit: r.welt.zeit });
+    r.handeln(0, { art: 'reparieren', spiel: art });
+    return bis(r, () => stufe(r) === 'weg');
+  }
   for (let s = ab; s < ab + 200; s++) {
     const r = runde(2, s);
     if (r.welt.alien.pflicht!.spiel === art) return r;

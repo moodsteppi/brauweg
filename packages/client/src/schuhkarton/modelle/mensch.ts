@@ -33,6 +33,8 @@ export interface Menschfigur {
   zustand: (name: MenschZustandsname, tempo?: number) => void;
   /** Blinken über jedem Zustand, etwa zwei Sekunden nach der Befreiung. */
   unangreifbar: (an: boolean) => void;
+  /** Dicker heller Umriss, auch durch die Hand des Alien zu sehen: Diese Figur ist gemeint. */
+  umrande: (an: boolean) => void;
   aktualisieren: (dt: number) => void;
   entsorgen: () => void;
 }
@@ -124,6 +126,7 @@ export function baueMensch({ farbe, guete }: Menschauftrag): Menschfigur {
       uebergang.wechsle(landet ? Math.max(24, art.haerte ?? 0) : art.haerte ?? 14);
     },
     unangreifbar(an) { blinktAn = an; },
+    umrande(an) { werkstoffe.umrande(an); koerper.vorn(an); },
     aktualisieren(dt) {
       t += dt;
       zeit += dt;

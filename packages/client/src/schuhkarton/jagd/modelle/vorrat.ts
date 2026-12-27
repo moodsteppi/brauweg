@@ -4,15 +4,15 @@
  */
 import { GLAESER } from '@brauweg/schuhkarton-kern/jagd/arena';
 
-import type { Guete, Modell } from '../../modelle/schnittstellen';
-import { JAGDMODELLE, type Alien, type Dingmodell, type Glasmodell, type Hausmodell, type Menschfigur, type Spurenmodell } from './auswahl';
+import type { Guete } from '../../modelle/schnittstellen';
+import { JAGDMODELLE, type Alien, type Dingmodell, type Glasmodell, type Hausmodell, type Menschfigur, type Spurenmodell, type Wirkungsmodell } from './auswahl';
 
 export class Jagdvorrat {
   haus!: Hausmodell;
-  tisch!: Modell;
   dinge!: Dingmodell;
   spuren!: Spurenmodell;
   alien!: Alien;
+  wirkung!: Wirkungsmodell;
   readonly glaeser: Glasmodell[] = [];
   readonly menschen = new Map<number, Menschfigur>();
   private readonly offen: (() => { entsorgen: () => void })[];
@@ -23,10 +23,10 @@ export class Jagdvorrat {
     const a = { guete };
     this.offen = [
       () => (this.haus = JAGDMODELLE.haus(a)),
-      () => (this.tisch = JAGDMODELLE.tisch(a)),
       () => (this.dinge = JAGDMODELLE.dinge(a)),
       () => (this.spuren = JAGDMODELLE.spuren()),
       () => (this.alien = JAGDMODELLE.alien(a)),
+      () => (this.wirkung = JAGDMODELLE.wirkung(a)),
       ...([0, 1, 2] as const).map((farbe) => () => { const m = JAGDMODELLE.mensch({ ...a, farbe }); this.menschen.set(farbe, m); return m; }),
       ...GLAESER.map(() => () => { const g = JAGDMODELLE.glas(a); this.glaeser.push(g); return g; }),
     ];

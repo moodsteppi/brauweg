@@ -29,15 +29,18 @@ function frei(menschen: 1 | 2 | 3 = 1): Runde { const r = runde(menschen); raeum
 
 test('im Schnee bleibt jeder Tritt stehen, links und rechts im Wechsel, daneben keiner', () => {
   const r = frei();
-  gehe(r, { x: KUECHE!.x - KUECHE!.rx - 1.5, z: KUECHE!.z }, { x: 1, z: 0 }, 2 * KUECHE!.rx + 1.5 - 1);
+  // Von rechts herein, links hört der Schnee an der Mauer auf; und am Tischbein vorbei.
+  const z = KUECHE!.z - 0.6;
+  gehe(r, { x: KUECHE!.x + KUECHE!.rx + 1.5, z }, { x: -1, z: 0 }, 2 * KUECHE!.rx + 1.5 - 1);
   const spuren = da(r);
   assert.ok(spuren.length >= (2 * KUECHE!.rx - 1) / SPUR.schritt - 3 && spuren.length <= (2 * KUECHE!.rx) / SPUR.schritt + 1, `${spuren.length} Tritte`);
   spuren.forEach((s, i) => {
     assert.ok(aufFleck({ ...KUECHE!, rx: KUECHE!.rx + 0.1, rz: KUECHE!.rz + 0.1 }, s.x, s.z) && s.farbe === 0);
-    assert.ok(Math.abs(Math.abs(s.z - KUECHE!.z) - SPUR.breite) < 1e-9 && Math.abs(s.winkel - Math.PI / 2) < 1e-9, 'neben der Mitte, in Laufrichtung');
+    assert.ok(Math.abs(Math.abs(s.z - z) - SPUR.breite) < 1e-9 && Math.abs(s.winkel + Math.PI / 2) < 1e-9, 'neben der Mitte, in Laufrichtung');
     if (i === 0) return;
     assert.notEqual(s.links, spuren[i - 1]!.links);
-    assert.ok(s.x - spuren[i - 1]!.x >= SPUR.schritt - 1e-9 && s.x - spuren[i - 1]!.x < SPUR.schritt + 0.25);
+    const weit = spuren[i - 1]!.x - s.x;
+    assert.ok(weit >= SPUR.schritt - 1e-9 && weit < SPUR.schritt + 0.25);
   });
   assert.equal(r.welt.menschen[0]!.sohle, null, 'Schnee klebt nicht.');
 });
@@ -51,10 +54,10 @@ test('auch wer schleicht, hinterlässt Spuren; wer steht, springt oder oben läu
   versetze(f, { x: KUECHE!.x, y: 0, z: KUECHE!.z });
   takte(s, 40);
   assert.equal(da(s).length, 0);
-  // Die Truhe steht im Schnee: Auf ihrem Deckel tritt man in keinen.
-  versetze(f, { x: 38.5, y: 1.4, z: 1.0 });
+  // Die Schneekugel steht mitten in ihrem Schnee: Obenauf tritt man in keinen.
+  versetze(f, { x: 28.1, y: 1.2, z: 5.0 });
   laufe(s, 1, 0);
-  takte(s, 8);
+  takte(s, 4);
   assert.ok(f.y > 1 && da(s).length === 0);
   // Ein Sprung überbrückt eine Lücke von mehr als einem Schritt.
   versetze(f, { x: KUECHE!.x - 4, y: 0, z: KUECHE!.z });
@@ -66,12 +69,12 @@ test('auch wer schleicht, hinterlässt Spuren; wer steht, springt oder oben läu
 
 test('wer in Farbe tritt, färbt danach genau ' + SPUR.tritte + ' Tritte lang ab, überall, und in der Lache selbst sieht man nichts', () => {
   const r = frei();
-  gehe(r, { x: FARBE!.x - FARBE!.rx - 1, z: FARBE!.z }, { x: 1, z: 0 }, 2 * FARBE!.rx + 1 + SPUR.tritte * SPUR.schritt + 0.4);
+  gehe(r, { x: FARBE!.x + FARBE!.rx + 1, z: FARBE!.z }, { x: -1, z: 0 }, 2 * FARBE!.rx + 1 + SPUR.tritte * SPUR.schritt + 0.4);
   const spuren = da(r), f = r.welt.menschen[0]!;
-  assert.ok(spuren.length > 0 && spuren.every((s) => s.farbe === FARBE!.farbe && s.x > FARBE!.x && !aufFleck({ ...FARBE!, rx: FARBE!.rx - 0.05, rz: FARBE!.rz - 0.05 }, s.x, s.z)));
+  assert.ok(spuren.length > 0 && spuren.every((s) => s.farbe === FARBE!.farbe && s.x < FARBE!.x && !aufFleck({ ...FARBE!, rx: FARBE!.rx - 0.05, rz: FARBE!.rz - 0.05 }, s.x, s.z)));
   assert.deepEqual(gemeldet(r, 'bekleckst').map((e) => [e.mensch, e.farbe]), [[0, FARBE!.farbe]], 'gemeldet nur beim ersten Mal');
   // Bis die Sohle sauber ist; danach kommt nichts mehr dazu.
-  gehe(r, { x: 24, z: 20 }, { x: 0, z: -1 }, 9);
+  gehe(r, { x: 58, z: 19 }, { x: 0, z: -1 }, 9);
   assert.equal(da(r).length, SPUR.tritte);
   assert.equal(f.sohle, null);
 });
@@ -133,12 +136,12 @@ test('das Alien sieht Spuren nur in seinem Licht und keine, solange es weg ist; 
   const s = rundeMitAlien(1);
   raeumeAus(s);
   gehe(s, { x: KUECHE!.x - 4, z: KUECHE!.z }, { x: 1, z: 0 }, 8);
-  for (const x of [KUECHE!.x, KUECHE!.x - ALIEN.licht, KUECHE!.x - 15]) {
+  for (const x of [KUECHE!.x, KUECHE!.x + ALIEN.licht, KUECHE!.x + 15]) {
     s.welt.alien.hand = { x, y: ALIEN.schweben, z: KUECHE!.z };
     const soll = s.welt.spuren.map((p) => p !== null && Math.hypot(p.x - x, p.z - KUECHE!.z) <= ALIEN.licht), sicht = s.sichtFuer(0).spuren;
     // Jeder Platz bleibt an seiner Stelle, sonst hielte das Gerät einen alten Abdruck für einen neuen.
     assert.deepEqual(sicht.map((p) => p !== null), soll, `Hand bei ${x}`);
-    assert.equal(soll.filter(Boolean).length > 0, x > KUECHE!.x - 12);
+    assert.equal(soll.filter(Boolean).length > 0, x < KUECHE!.x + 12);
     assert.equal(sieht(s, 1), da(s).length);
   }
 });

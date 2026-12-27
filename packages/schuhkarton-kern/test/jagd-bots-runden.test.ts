@@ -13,11 +13,13 @@ import { stufe } from './jagd-spiele-hilfe.js';
 function ohneAlien(menschen: 1 | 2 | 3, startwert: number, staerke: Staerke, vorher: (r: Runde) => void = () => {}): Runde {
   const r = runde(menschen, startwert, true);
   r.setzeBot(0, false);
-  // Neben dem Haus: Wo ihr Licht liegt, bleiben sie sonst im Versteck.
-  r.handeln(0, { art: 'hand', x: -11, z: 40, greift: false });
   mit(r, 'mittel', staerke);
   vorher(r);
-  while (!r.vorbei) r.schritt();
+  while (!r.vorbei) {
+    // Neben dem Haus: Wo ihr Licht liegt, bleiben sie sonst im Versteck.
+    if (r.welt.alien.pflicht === null) r.welt.alien.hand = { x: -30, y: ALIEN.schweben, z: 60 };
+    r.schritt();
+  }
   return r;
 }
 
@@ -54,7 +56,7 @@ for (const menschen of [1, 2, 3] as const) test(`${menschen} gegen das Alien, ga
         const a = steht[i]!; const { hand } = r.welt.alien;
         if (Math.hypot(f.x - a.x, f.y - a.y, f.z - a.z) > 0.3 || f.ort === 'frei' || f.imGlas !== null || f.zustand === 'zappelt') { steht[i] = { x: f.x, y: f.y, z: f.z, ohne: 0, hand: a.hand }; return; }
         // Grund ist: Er knackt oder befreit, oder das Licht ist bei ihm (oder war es eben) und er hält sich versteckt.
-        if ((stufe(r) === null || stufe(r) === 'ruf') && Math.hypot(hand.x - f.x, hand.z - f.z) < ALIEN.licht + FLUCHT.vorsicht) a.hand = r.welt.zeit;
+        if (stufe(r) === null && Math.hypot(hand.x - f.x, hand.z - f.z) < ALIEN.licht + FLUCHT.vorsicht) a.hand = r.welt.zeit;
         if (!f.tutAn && r.welt.zeit - a.hand > 2) a.ohne += DT;
         assert.ok(a.ohne <= 6, `Startwert ${s}, ${f.id} steht bei ${f.x} ${f.y} ${f.z}, Zeit ${r.welt.zeit}`);
       });

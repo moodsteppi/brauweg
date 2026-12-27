@@ -4,9 +4,10 @@
  * jedem ein Flüstern.
  *
  * Aktionen: keine. Schreibt nichts, meldet nur `geraeusch`, mit verwackeltem Ort und nur, was das Alien nicht ohnehin sieht. Dass es
- *   nichts hört, solange es weg ist, steht in sicht.ts. Zahlen: GERAEUSCH.
+ *   nichts hört, solange es weg ist, steht in sicht.ts; pfeift der Kessel (Panne), hört es auch sonst nichts. Zahlen: GERAEUSCH.
  */
 import { INNEN, klemme } from './arena.js';
+import { hatPanne } from './alien-hand.js';
 import { istWeg, siehtMensch } from './sicht.js';
 import type { Aktion, Geraeusch, Kontext, Mensch, MenschId, Punkt, RegelteilFabrik, Teilsicht } from './typen.js';
 import { menschVon } from './welt.js';
@@ -20,7 +21,10 @@ export const geraeusch: RegelteilFabrik = () => {
   let schnell = false;
 
   function melde(k: Kontext, mensch: MenschId, quelle: Geraeusch, ort: Punkt): void {
-    const { welt } = k, { weite, alle } = GERAEUSCH[quelle], { hand } = welt.alien, kennung = `${mensch}/${quelle}`;
+    const { welt } = k;
+    // Der Kessel pfeift: Dann hört es sein eigenes Wort nicht.
+    if (hatPanne(welt, 'kessel')) return;
+    const { weite, alle } = GERAEUSCH[quelle], { hand } = welt.alien, kennung = `${mensch}/${quelle}`;
     if (welt.zeit < (stillBis.get(kennung) ?? 0) || Math.hypot(ort.x - hand.x, ort.z - hand.z) > weite) return;
     stillBis.set(kennung, welt.zeit + alle);
     const winkel = k.zufall() * 2 * Math.PI, daneben = Math.sqrt(k.zufall()) * GERAEUSCH.streuung;

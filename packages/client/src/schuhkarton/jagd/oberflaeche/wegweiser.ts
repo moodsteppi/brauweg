@@ -1,0 +1,103 @@
+/**
+ * Der Weg für den Pfeil: wohin man als Nächstes muss, um an eine Stelle im Haus zu kommen, durch Türen, Mauselöcher, die Öffnungen des
+ * kleinen Hauses und die Lücken, die das Alien hineingeschlagen hat. Ohne das zeigte der Pfeil quer durch die Mauern.
+ *
+ * Vor und hinter jedem Durchlass steht ein Wegpunkt; verbunden ist, was sich ohne Wand dazwischen sieht. Möbel zählen nicht, um die läuft
+ * jeder von selbst herum. Die Gänge unter dem Boden auch nicht: Die soll man selbst entdecken.
+ */
+import { MAUER, MAUERN, MAUSELOECHER, OEFFNUNG, TUEREN, WAENDE, WAND } from '@brauweg/schuhkarton-kern/jagd/arena';
+import type { Punkt, Rechteck } from '@brauweg/schuhkarton-kern/jagd/typen';
+
+/** So weit bleibt der Weg von jeder Ecke weg. */
+const RAND = 0.15;
+/** So weit vor und hinter der Wand steht ein Wegpunkt. */
+const DAVOR = 0.5;
+
+const weit = (a: Punkt, b: Punkt): number => Math.hypot(a.x - b.x, a.z - b.z);
+
+/** Geht die Strecke durch dieses Rechteck? */
+function trifft(a: Punkt, b: Punkt, r: Rechteck): boolean {
+  let von = 0, bis = 1;
+  for (const [o, d, mitte, halb] of [[a.x, b.x - a.x, r.x, r.b / 2 + RAND], [a.z, b.z - a.z, r.z, r.t / 2 + RAND]] as const) {
+    if (Math.abs(d) < 1e-9) { if (Math.abs(o - mitte) >= halb) return false; continue; }
+    const t0 = (mitte - halb - o) / d, t1 = (mitte + halb - o) / d;
+    von = Math.max(von, Math.min(t0, t1));
+    bis = Math.min(bis, Math.max(t0, t1));
+    if (von >= bis) return false;
+  }
+  return true;
+}
+
+/** Je ein Punkt zu beiden Seiten; `quer` ist die Achse, über die man hindurchgeht. */
+const paar = (quer: 'x' | 'z', bei: number, laengs: number, dicke: number): [Punkt, Punkt] => {
+  const d = dicke / 2 + DAVOR;
+  return quer === 'x' ? [{ x: bei - d, z: laengs }, { x: bei + d, z: laengs }] : [{ x: laengs, z: bei - d }, { x: laengs, z: bei + d }];
+};
+const mitte = (o: { von: number; bis: number }): number => (o.von + o.bis) / 2;
+/** Durch eine breite Tür geht man auch am Rand; ein Punkt allein in der Mitte machte Umwege. */
+const DURCHLAESSE: readonly [Punkt, Punkt][] = [
+  ...TUEREN.flatMap((t) => [t.von + 1, mitte(t), t.bis - 1].map((l) => paar(t.achse, MAUER[t.achse], l, MAUER.dicke))),
+  ...MAUSELOECHER.map((l) => paar(l.achse, MAUER[l.achse], mitte(l), MAUER.dicke)),
+  ...Object.values(OEFFNUNG).map((o) => paar(o.achse, o.bei, mitte(o), WAND.dicke)),
+];
+
+interface Netz { punkte: Punkt[]; nachbarn: { nr: number; laenge: number }[][]; sieht(a: Punkt, b: Punkt): boolean; /** Je Ziel die Länge des Wegs von jedem Punkt und der nächste darauf. */ wege: Map<Punkt, Wege> }
+interface Wege { rest: number[]; danach: (number | null)[] }
+
+function baueNetz(waende: readonly number[]): Netz {
+  const steht = [...MAUERN, ...WAENDE.filter((_, i) => !waende[i])], sieht = (a: Punkt, b: Punkt): boolean => !steht.some((r) => trifft(a, b, r));
+  const paare = [...DURCHLAESSE, ...WAENDE.filter((_, i) => waende[i]).map((w) => (w.b < w.t ? paar('x', w.x, w.z, w.b) : paar('z', w.z, w.x, w.t)))];
+  const punkte = paare.flat(), nachbarn: Netz['nachbarn'] = punkte.map(() => []);
+  punkte.forEach((p, i) => {
+    for (let j = i + 1; j < punkte.length; j++) {
+      // Die beiden Seiten eines Durchlasses gehören zusammen, auch wenn er knapp ist.
+      if (!(i % 2 === 0 && j === i + 1) && !sieht(p, punkte[j]!)) continue;
+      const laenge = weit(p, punkte[j]!);
+      nachbarn[i]!.push({ nr: j, laenge });
+      nachbarn[j]!.push({ nr: i, laenge });
+    }
+  });
+  return { punkte, nachbarn, sieht, wege: new Map() };
+}
+
+/** Von jedem Punkt der kürzeste Weg nach `ziel`. */
+function wegeNach(netz: Netz, ziel: Punkt): Wege {
+  const da = netz.wege.get(ziel);
+  if (da) return da;
+  const rest = netz.punkte.map((p) => (netz.sieht(p, ziel) ? weit(p, ziel) : Infinity)), danach: (number | null)[] = rest.map(() => null);
+  const offen = new Set(rest.keys());
+  while (offen.size) {
+    let n = -1;
+    for (const i of offen) if (n < 0 || rest[i]! < rest[n]!) n = i;
+    offen.delete(n);
+    for (const { nr, laenge } of netz.nachbarn[n]!) if (rest[n]! + laenge < rest[nr]!) { rest[nr] = rest[n]! + laenge; danach[nr] = n; }
+  }
+  const wege = { rest, danach };
+  netz.wege.set(ziel, wege);
+  return wege;
+}
+
+export interface Wegstueck { /** Dorthin geradeaus. */ hin: Punkt; /** So weit ist es im Ganzen. */ laenge: number }
+
+/** Jedes Gerät braucht nur einen; neu gerechnet wird, wenn eine Wand fällt. `ziele` müssen immer dieselben Objekte sein. */
+export function wegweiser(): (von: Punkt, ziele: readonly Punkt[], waende: readonly number[]) => Wegstueck | null {
+  let stand: string | null = null, netz: Netz;
+  return (von, ziele, waende) => {
+    const jetzt = waende.map((w) => (w ? 1 : 0)).join('');
+    if (jetzt !== stand) { stand = jetzt; netz = baueNetz(waende); }
+    let bestes: (Wegstueck & { ueber: number | null; ziel: Punkt }) | null = null;
+    const nimm = (laenge: number, hin: Punkt, ueber: number | null, ziel: Punkt): void => { if (!bestes || laenge < bestes.laenge) bestes = { laenge, hin, ueber, ziel }; };
+    const zuSehen = netz.punkte.flatMap((p, nr) => (netz.sieht(von, p) ? [{ nr, p, laenge: weit(von, p) }] : []));
+    for (const ziel of ziele) {
+      if (netz.sieht(von, ziel)) { nimm(weit(von, ziel), ziel, null, ziel); continue; }
+      const { rest } = wegeNach(netz, ziel);
+      for (const { nr, p, laenge } of zuSehen) nimm(laenge + rest[nr]!, p, nr, ziel);
+    }
+    const b = bestes as (Wegstueck & { ueber: number | null; ziel: Punkt }) | null;
+    if (!b) return null;
+    // Der fernste Punkt des Wegs, den man von hier geradeaus erreicht: Sonst kippte der Pfeil kurz vor jeder Tür hin und her.
+    let { hin } = b;
+    for (let n = b.ueber; n !== null; n = wegeNach(netz, b.ziel).danach[n]!) if (netz.sieht(von, netz.punkte[n]!)) hin = netz.punkte[n]!;
+    return { hin, laenge: b.laenge };
+  };
+}

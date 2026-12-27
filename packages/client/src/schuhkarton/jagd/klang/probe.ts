@@ -230,8 +230,8 @@ export async function messeVerlauf(name: Klangname): Promise<number[]> {
 /** Einmal Weggehen in echter Länge für eine Rolle; im Haus nestelt jemand die ganze Zeit an einem Schloss. */
 export async function messeWeggehen(rolle: Rolle): Promise<{ wechsel: Aufnahme['wechsel']; verworfeneNoten: number; stimmen: number; spitze: number }> {
   const taten: Tat[] = [];
-  const stufen = [[0, null], [2, 'ruf'], [6, 'geht'], [8, 'weg'], [15, 'kommt'], [17.5, null]] as const;
-  const arten = { ruf: { art: 'alienRuf', spiel: 'suppe' }, geht: { art: 'alienGeht' }, kommt: { art: 'alienKommt' }, da: { art: 'alienDa' } } as const;
+  const stufen = [[0, null], [6, 'geht'], [8, 'weg'], [15, 'kommt'], [16.5, null]] as const;
+  const arten = { geht: { art: 'alienGeht' }, kommt: { art: 'alienKommt' }, da: { art: 'alienDa' } } as const;
   for (let t = 0; t < 22; t += 0.05) taten.push({ um: t, tu: (k) => {
     const s = stufen.filter(([z]) => z <= t + 1e-6).at(-1)![1];
     k.sicht(s ? pflicht(s, 'suppe') : { alien: { pflicht: null } });

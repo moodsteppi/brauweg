@@ -6,13 +6,14 @@
  */
 import { useEffect, useRef, useState } from 'react';
 
-import { DURCHGAENGE, KAESTEN, KARTON, OEFFNUNG } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DURCHGAENGE, KAESTEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { alleSchluessel } from '@brauweg/schuhkarton-kern/jagd/tun';
-import type { MenschId, MenschSicht, Phase, Punkt, Schluessel, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { MenschId, MenschSicht, Phase, Punkt, Schluessel, Sicht, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { GLASWERTE } from '@brauweg/schuhkarton-kern/jagd/werte';
 
-import { hinweisAlien, hinweisMensch, imStartraum, type Hinweis, type Seit } from './hinweis';
+import { hinweisAlien, hinweisMensch, merke, type Hinweis, type Seit } from './hinweis';
 import { wasTutTun, type Tat } from './tun';
+import { wegweiser } from './wegweiser';
 
 const SCHRITT = 5;
 const hundertstel = (w: number): number => Math.round(w * 100) / 100;
@@ -25,18 +26,6 @@ export function richtung(von: Punkt, nach: Punkt, gier: number): number {
   const dx = nach.x - von.x, dz = nach.z - von.z;
   const vorn = dx * Math.sin(gier) + dz * Math.cos(gier), rechts = -dx * Math.cos(gier) + dz * Math.sin(gier);
   return (Math.round((Math.atan2(rechts, vorn) * 180) / Math.PI / SCHRITT) * SCHRITT + 360) % 360;
-}
-
-/** Was die Sicht nicht sagt und das Gerät sich deshalb merkt: seit wann etwas gilt. */
-export function merke(vorher: Seit | null, sicht: Sicht): Seit {
-  const { zeit } = sicht, alt = vorher && zeit >= vorher.zuletzt ? vorher : null;
-  const stufe = sicht.alien.pflicht?.stufe ?? null, { phase } = sicht.uhr;
-  return {
-    stufe, stufeSeit: alt?.stufe === stufe ? alt.stufeSeit : zeit,
-    phase, phaseSeit: alt?.phase === phase ? alt.phaseSeit : zeit,
-    schluesselSeit: alt?.schluesselSeit ?? (alleSchluessel(sicht.schluessel) ? zeit : null),
-    zuletzt: zeit,
-  };
 }
 
 /** Ein anderer Mensch, der nicht mehr frei im Haus herumläuft. Von allen anderen steht nichts da. */
@@ -58,6 +47,12 @@ export interface AlienLage {
   /** Der Schirm gehört dem Minispiel. */
   weg: boolean;
   uebersicht: boolean;
+  /** Die Hand hat jemanden oder ein Ding: Dann stellt der große Knopf ab. */
+  voll: boolean;
+  /** So viel der Pause nach dem Faustschlag ist um; null: bereit. */
+  faust: number | null;
+  /** Was gerade kaputt ist, das Älteste zuerst. */
+  pannen: SpielArt[];
 }
 export interface Lage {
   rolle: 'mensch' | 'alien';
@@ -70,22 +65,28 @@ export interface Lage {
   alien: AlienLage | null;
 }
 
-const weit = (a: Punkt, b: Punkt): number => Math.hypot(a.x - b.x, a.z - b.z);
-/** Aus dem Startraum geht es nur durch die Tür oder das Mauseloch; der Pfeil zeigt dann dorthin statt durch die Wand. */
-const AUS_DEM_KARTON: readonly Punkt[] = [{ x: KARTON.x1, z: (OEFFNUNG.tuer.von + OEFFNUNG.tuer.bis) / 2 }, { x: (OEFFNUNG.loch.von + OEFFNUNG.loch.bis) / 2, z: KARTON.z0 }];
+const AUSGAENGE = DURCHGAENGE.filter((d) => d.hinaus).map((d) => ({ nr: d.nr, ort: d.a }));
+const weiter = wegweiser();
 
-/** Wohin als Nächstes. Ist man schon da, zeigt nichts mehr dorthin: Dann steht dort der Knopf. */
+/** Wohin als Nächstes: bis zum Ziel oder zum nächsten Durchlass davor. Ist man schon da, zeigt nichts mehr dorthin: Dann steht dort der Knopf. */
 function zielVon(sicht: Sicht, f: MenschSicht, gier: number): Ziel | null {
   if (f.imGlas !== null || f.gang !== null || f.zustand === 'zappelt') return null;
   const alle = alleSchluessel(sicht.schluessel);
   let orte: readonly Punkt[] = alle ? [] : KAESTEN.filter((k) => sicht.kaesten[k.nr]?.zustand === 'zu');
-  if (alle) for (const zustand of ['offen', 'verriegelt'] as const) if (!orte.length) orte = DURCHGAENGE.filter((d) => d.hinaus && sicht.durchgaenge[d.nr]?.zustand === zustand).map((d) => d.a);
-  if (!orte.length) return null;
-  const wege = imStartraum(f)
-    ? orte.flatMap((o) => AUS_DEM_KARTON.map((t) => ({ hin: t, laenge: weit(f, t) + weit(t, o) })))
-    : orte.map((o) => ({ hin: o, laenge: weit(f, o) }));
-  const { hin } = wege.reduce((a, b) => (b.laenge < a.laenge ? b : a));
-  return weit(f, hin) < 1.2 ? null : { art: alle ? 'ausgang' : 'schluessel', grad: richtung(f, hin, gier) };
+  if (alle) for (const zustand of ['offen', 'verriegelt'] as const) if (!orte.length) orte = AUSGAENGE.filter((d) => sicht.durchgaenge[d.nr]?.zustand === zustand).map((d) => d.ort);
+  const weg = weiter(f, orte, sicht.waende);
+  return !weg || weg.laenge < 1.2 ? null : { art: alle ? 'ausgang' : 'schluessel', grad: richtung(f, weg.hin, gier) };
+}
+
+/** In so vielen Schritten läuft der Ring um den Schlagknopf; dazwischen gleitet er von selbst (jagd.css). */
+const RINGSCHRITTE = 20;
+function alienLage({ alien }: Sicht, { faustPause }: Seit, uebersicht: boolean): AlienLage {
+  const rest = alien.eigen?.schlagPause ?? 0;
+  return {
+    weg: alien.pflicht !== null, uebersicht, voll: alien.traegt !== null || alien.haelt !== null,
+    faust: rest > 0 ? Math.floor((1 - rest / Math.max(rest, faustPause)) * RINGSCHRITTE) / RINGSCHRITTE : null,
+    pannen: alien.pannen.map((p) => p.spiel),
+  };
 }
 
 function menschLage(sicht: Sicht, id: MenschId, f: MenschSicht | null, gier: number): MenschLage {
@@ -104,7 +105,7 @@ function menschLage(sicht: Sicht, id: MenschId, f: MenschSicht | null, gier: num
 export interface Blick { gier: number; uebersicht: boolean }
 
 export function lageAus(sicht: Sicht, seit: Seit, blick: Blick = { gier: Math.PI, uebersicht: false }): Lage {
-  const { ich, alien } = sicht, stufe = alien.pflicht?.stufe ?? null, istAlien = ich.rolle === 'alien';
+  const { ich } = sicht, istAlien = ich.rolle === 'alien';
   const f = ich.mensch === null ? null : sicht.menschen.find((m) => m.id === ich.mensch) ?? null;
   const mensch = ich.mensch === null ? null : menschLage(sicht, ich.mensch, f, blick.gier);
   return {
@@ -116,7 +117,7 @@ export function lageAus(sicht: Sicht, seit: Seit, blick: Blick = { gier: Math.PI
     }),
     hinweis: istAlien ? hinweisAlien(sicht, seit) : hinweisMensch(sicht, f, mensch?.tat ?? null, seit),
     mensch,
-    alien: istAlien ? { weg: stufe !== null && stufe !== 'ruf', uebersicht: blick.uebersicht } : null,
+    alien: istAlien ? alienLage(sicht, seit, blick.uebersicht) : null,
   };
 }
 

@@ -1,13 +1,13 @@
 /** `verbindeJagdKlang` an echten Sichten aus dem Regelkern, dazu das Verleihen des Pults durch SchuhkartonKlang. */
-import { GLAESER } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { GLAESER, STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import type { EreignisInhalt, EreignisSicht, Rolle, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const klaenge = vi.hoisted(() => ({ gebaut: [] as { rolle: string; sicht: ReturnType<typeof vi.fn>; ereignis: ReturnType<typeof vi.fn>; lage: ReturnType<typeof vi.fn>; entsorgen: ReturnType<typeof vi.fn> }[] }));
+const klaenge = vi.hoisted(() => ({ gebaut: [] as { rolle: string; sicht: ReturnType<typeof vi.fn>; ereignis: ReturnType<typeof vi.fn>; schritt: ReturnType<typeof vi.fn>; lage: ReturnType<typeof vi.fn>; entsorgen: ReturnType<typeof vi.fn> }[] }));
 vi.mock('../klang', () => ({
   klangJagd: (_p: unknown, wahl: { rolle: string }) => {
-    const k = { rolle: wahl.rolle, sicht: vi.fn(), ereignis: vi.fn(), lage: vi.fn(), entsorgen: vi.fn() };
+    const k = { rolle: wahl.rolle, sicht: vi.fn(), ereignis: vi.fn(), schritt: vi.fn(), lage: vi.fn(), entsorgen: vi.fn() };
     klaenge.gebaut.push(k);
     return k;
   },
@@ -56,6 +56,12 @@ describe('Was die Sicht hergibt', () => {
     expect(namen((s) => { s.menschen[0]!.zustand = 'knackt'; s.menschen[1]!.zustand = 'befreit'; })).toEqual(['nesteln', 'aufschrauben']);
     expect(namen((s) => { s.menschen[0]!.zappeln = 0.4; }, sicht())).toEqual(['zappeln']);
   });
+  it('der Kessel pfeift vom Herd her weiter, solange er kaputt ist, und fällt seinem eigenen Anfang nicht ins Wort', () => {
+    const rufe = (seit: number, spiel: 'kessel' | 'kabel' = 'kessel') => dauerklaenge(sicht('mensch', (s) => { s.zeit = 40; s.alien.pannen = [{ spiel, seit }]; }), null);
+    expect(rufe(30)).toEqual([{ name: 'kessel_pfeift', ort: STATIONEN.kessel }]);
+    expect(rufe(39.5)).toEqual([]);
+    expect(rufe(30, 'kabel')).toEqual([]);
+  });
 });
 
 describe('Anschluss', () => {
@@ -63,7 +69,11 @@ describe('Anschluss', () => {
   const geraet = { start: vi.fn(), entsorgen: vi.fn(), beiPult: vi.fn((f: (p: never) => () => void) => { anPult = f; return () => { anPult = null; }; }) };
   const ablauf: { sicht: Sicht | null } = { sicht: null };
   let melde: ((e: EreignisSicht) => void) | null = null;
-  const netz = { ablauf, beiEreignis: (f: (e: EreignisSicht) => void) => { melde = f; return () => { melde = null; }; } };
+  let tritt: ((ort: { x: number; y: number; z: number }, staerke: number) => void) | null = null;
+  const netz = {
+    ablauf, beiEreignis: (f: (e: EreignisSicht) => void) => { melde = f; return () => { melde = null; }; },
+    beiAlienschritt: (f: NonNullable<typeof tritt>) => { tritt = f; return () => { tritt = null; }; },
+  };
   beforeEach(() => { vi.useFakeTimers(); vi.clearAllMocks(); klaenge.gebaut.length = 0; ablauf.sicht = null; });
   afterEach(() => { vi.useRealTimers(); });
 
@@ -84,11 +94,13 @@ describe('Anschluss', () => {
     expect(k!.sicht.mock.invocationCallOrder[0]).toBeLessThan(k!.ereignis.mock.invocationCallOrder.at(-1)!);
     expect(k!.ereignis).toHaveBeenLastCalledWith(e, undefined);
     expect(k!.lage).toHaveBeenLastCalledWith(expect.objectContaining({ ohr }));
+    tritt!({ x: 4, y: 0, z: 9 }, 0.6);
+    expect(k!.schritt).toHaveBeenCalledExactlyOnceWith({ x: 4, y: 0, z: 9 }, 0.6);
     // Der Browser schließt den Kontext und gibt einen neuen: Es geht mit einem frischen Klang weiter.
     ab(); expect(k!.entsorgen).toHaveBeenCalledOnce();
     anPult!({} as never); expect(klaenge.gebaut).toHaveLength(2);
     weg();
-    expect(melde).toBeNull(); expect(anPult).toBeNull();
+    expect(melde).toBeNull(); expect(tritt).toBeNull(); expect(anPult).toBeNull();
     expect(geraet.entsorgen).toHaveBeenCalledOnce();
     expect(vi.getTimerCount()).toBe(0);
   });

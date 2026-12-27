@@ -5,6 +5,8 @@ import { Bastler, FARBE, lage, type Anstrich, type P2 } from '../../modelle/stil
 import { kreis } from './formen';
 
 const FALL = 0.45, ZITTERN = 0.2;
+/** Was es gerade nicht gibt, hat die Größe null. */
+export const istWeg = (b: Bone): boolean => { const e = b.matrix.elements; return e[0] === 0 && e[1] === 0 && e[2] === 0; };
 
 export function schloss(k: Bastler, g: number): void {
   const gold: Anstrich = { farbe: FARBE.senf, muster: 'stift', linie: 1.3 };
@@ -19,7 +21,7 @@ export function schloss(k: Bastler, g: number): void {
 }
 
 export class Schlossreihe {
-  private readonly knochen: Bone[];
+  readonly gelenke: Bone[];
   private readonly fall: number[];
   private readonly laengs = new Vector3();
   private zahl = 0;
@@ -28,12 +30,13 @@ export class Schlossreihe {
   private zittert = 0;
   private uhr = 0;
   private erstes = true;
+  private da = -1;
 
   /** `wo`: x läuft an der Reihe entlang, z zeigt zum Betrachter, y nach oben. */
   constructor(k: Bastler, name: string, wo: Matrix4, private readonly hoechstens: number, private readonly abstand: number, groesse: number) {
     this.laengs.set(1, 0, 0).transformDirection(wo);
     this.fall = Array.from({ length: hoechstens }, () => 1);
-    this.knochen = this.fall.map((_, i) => {
+    this.gelenke = this.fall.map((_, i) => {
       const b = k.gelenk(`schloss-${name}-${i}`);
       k.an(b, () => k.bei(wo, () => k.bei(lage((i - (hoechstens - 1) / 2) * abstand, 0, 0), () => schloss(k, groesse))));
       return b;
@@ -50,7 +53,8 @@ export class Schlossreihe {
     this.erstes = false;
     this.stelle();
   }
-  aktualisieren(dt: number): void {
+  /** Liefert, ob ein Schloss dazukam oder ganz weg ist. */
+  aktualisieren(dt: number): boolean {
     let bewegt = this.zittert > 0;
     this.zittert = Math.max(0, this.zittert - dt);
     this.uhr += dt;
@@ -61,11 +65,14 @@ export class Schlossreihe {
       bewegt = true;
     });
     if (bewegt) this.stelle();
+    const da = this.gelenke.filter((b) => !istWeg(b)).length, neu = da !== this.da;
+    this.da = da;
+    return neu;
   }
   private stelle(): void {
     // Die Reihe bleibt mittig, gleich wie viele Schlösser es diese Runde sind.
     const schub = ((this.hoechstens - this.zahl) / 2) * this.abstand;
-    this.knochen.forEach((b, i) => {
+    this.gelenke.forEach((b, i) => {
       const f = this.fall[i]!;
       if (i >= this.zahl || f >= 1) { b.matrix.makeScale(0, 0, 0); return; }
       const w = i === this.auf && this.zittert > 0 ? Math.sin(this.uhr * 60) * 0.035 : 0, s = schub + w;

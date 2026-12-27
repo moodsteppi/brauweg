@@ -41,13 +41,23 @@ export const Tisch = ({ x, y, b = 190, h = 150, schatten = true, children }: { x
   </g>
 );
 
-/** Ein Busch im Topf, Mitte unten bei (x, y). Der Inhalt steckt dahinter. */
-export const Busch = ({ x, y, s = 1, children }: { x: number; y: number; s?: number; children?: ReactNode }): ReactNode => (
-  <g transform={`translate(${x} ${y}) scale(${s})`}>
-    {children}
-    <path d="M-34 -34H34L26 0H-26Z" fill={FARBE.terrakotta} {...TINTE} />
-    <path d="M-40 -32C-84 -34 -84 -82 -56 -92C-62 -132 -22 -152 0 -134C22 -152 62 -132 56 -92C84 -82 84 -34 40 -32Z" fill="#7fae5c" {...TINTE} strokeWidth="4" />
-    <path d="M-40 -66q10 -12 20 0M-6 -98q10 -12 20 0M20 -58q10 -12 20 0" fill="none" {...TINTE} stroke="#4f7a38" strokeWidth="5" />
+/** Was die Faust von einem Tisch übrig lässt, Mitte unten bei (x, y). */
+export const Truemmer = ({ x, y, s = 1 }: { x: number; y: number; s?: number }): ReactNode => (
+  <g transform={`translate(${x} ${y}) scale(${s})`} fill={HOLZ} {...TINTE} strokeWidth="4">
+    <path d="M-92 -8L-14 -44L-6 -30L4 -34L-2 -18L-84 14Z" /><path d="M96 -4L22 -48L16 -32L6 -36L12 -16L86 18Z" />
+    <path d="M-52 14L-58 2L-6 -4L-2 8Z" /><path d="M34 20L30 8L74 22L70 32Z" /><path d="M-22 26l12 -8 8 12 -14 4Z" />
+  </g>
+);
+
+/** Risse im Boden rund um den Einschlag. */
+export const Risse = ({ x, y, s = 1 }: { x: number; y: number; s?: number }): ReactNode => (
+  <path transform={`translate(${x} ${y}) scale(${s})`} d="M-24 6L-58 14L-78 6L-116 16M24 6L54 16L82 8L118 20M-8 10L-22 26L-14 38M12 10L24 28" fill="none" stroke={HAUSFARBE.dunkel} strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
+);
+
+/** Sterne über dem Kopf von jemandem, der benommen daliegt. */
+export const Sterne = ({ x, y, className }: { x: number; y: number; className?: string }): ReactNode => (
+  <g transform={`translate(${x} ${y})`}>
+    <g className={className} fill={FARBE.senf} {...TINTE}>{[[-26, 2], [0, -10], [26, 2]].map(([a, b]) => <path key={a} transform={`translate(${a} ${b})`} d="m0 -11 3 8 8 1-6 5 2 8-7-5-7 5 2-8-6-5 8-1Z" />)}</g>
   </g>
 );
 
@@ -61,11 +71,6 @@ export const Kaestchen = ({ x, y, s = 1, auf = false }: { x: number; y: number; 
       ? <g transform="translate(-4 -112) rotate(-20)" fill="none"><path d="M0 9v34m0-3h12m-12-10h9" {...TINTE} strokeWidth="13" /><circle r="11" {...TINTE} strokeWidth="14" /><path d="M0 9v34m0-3h12m-12-10h9" {...TINTE} stroke={FARBE.senf} strokeWidth="6" /><circle r="11" {...TINTE} stroke={FARBE.senf} strokeWidth="7" /></g>
       : <g><path d="M-9 -34v-8a9 9 0 0 1 18 0v8" fill="none" {...TINTE} strokeWidth="5" /><rect x="-15" y="-35" width="30" height="25" rx="5" fill={FARBE.senf} {...TINTE} /></g>}
   </g>
-);
-
-/** Fußspuren von links nach rechts ab (x, y). */
-export const Spuren = ({ x, y, n, farbe = '#7d93a3', schritt = 34 }: { x: number; y: number; n: number; farbe?: string; schritt?: number }): ReactNode => (
-  <g fill={farbe}>{Array.from({ length: n }, (_, i) => <ellipse key={i} cx={x + i * schritt} cy={y + (i % 2 ? 9 : -9)} rx="11" ry="6" />)}</g>
 );
 
 /** Eine Wand von der Seite, unten durchbrochen. Mitte bei `x`, Fuß bei `y`; `h` hoch, die Öffnung ist `loch` hoch. */
@@ -99,13 +104,6 @@ export const Garten = ({ x, y, b, h }: { x: number; y: number; b: number; h: num
   </g>
 );
 
-/** Wellen, die man hört, um (x, y). */
-export const Wellen = ({ x, y, s = 1, className }: { x: number; y: number; s?: number; className?: string }): ReactNode => (
-  <g transform={`translate(${x} ${y}) scale(${s})`} className={className} fill="none" stroke={FARBE.terrakotta} strokeWidth="6" strokeLinecap="round">
-    <path d="M-46 -16A50 18 0 0 0 -46 12M46 -16A50 18 0 0 1 46 12M-70 -24A78 30 0 0 0 -70 20M70 -24A78 30 0 0 1 70 20" />
-  </g>
-);
-
 /** Dicker Pfeil mit der Spitze bei (x, y); 0 Grad zeigt nach unten. */
 export const Zeiger = ({ x, y, s = 1, dreh = 0, className }: { x: number; y: number; s?: number; dreh?: number; className?: string }): ReactNode => (
   <g transform={`translate(${x} ${y}) rotate(${dreh}) scale(${s})`}>
@@ -113,7 +111,7 @@ export const Zeiger = ({ x, y, s = 1, dreh = 0, className }: { x: number; y: num
   </g>
 );
 
-/** Wer hält, sieht hier, wie weit es ist. */
+/** Der Ring um die Hand, während sie ausholt. */
 export const Fortschritt = ({ x, y, r, stand }: { x: number; y: number; r: number; stand: number }): ReactNode => (
   <g transform={`translate(${x} ${y}) rotate(-90)`} fill="none">
     <circle r={r} stroke={FARBE.tinte} strokeWidth="15" /><circle r={r} stroke={FARBE.creme} strokeWidth="9" />

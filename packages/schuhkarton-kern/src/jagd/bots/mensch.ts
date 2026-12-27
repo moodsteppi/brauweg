@@ -12,13 +12,13 @@
  * Laufen ohne `folge` gilt bis zur nächsten Aktion, auch der Sprungknopf: Wer noch einmal springen will, lässt ihn
  *   dazwischen los. Zahlen: bots/werte.ts.
  */
-import { DURCHGAENGE, GLASMASS, KAESTEN, KASTENMASS, flaecheUnter, istFrei, versteckBei } from '../arena.js';
+import { DURCHGAENGE, GLASMASS, KAESTEN, KASTENMASS, flaecheUnter, freieSicht, istFrei, versteckBei } from '../arena.js';
 import { wirdGefuehrt } from '../bewegung.js';
 import { drehung, zeigerOrt } from '../knackspiele.js';
 import { alleSchluessel } from '../tun.js';
 import type { BotKontext, DurchgangZustand, Flaeche, GlasNr, Knackaufgabe, KnackZug, Lauffigur, MenschSicht, Punkt, Punkt3, RegelteilFabrik, Sicht } from '../typen.js';
-import { ALIEN, DT, GERAEUSCH, MENSCH } from '../werte.js';
-import { geradeFrei, inSpanne, kennung, knotenBei, lagemacher, netz, pflichtVon, sucheWege, weit, wegNach, type Karte, type Knoten, type Lage, type Wegstueck } from './gemeinsam.js';
+import { DT, GERAEUSCH, MENSCH } from '../werte.js';
+import { geradeFrei, handlicht, inSpanne, kennung, knotenBei, lagemacher, netz, pflichtVon, sucheWege, weit, wegNach, type Karte, type Knoten, type Lage, type Wegstueck } from './gemeinsam.js';
 import { BLICK, FLUCHT, MENSCHEN, VORHABEN, WEGE, type MenschStaerke, type Staerke } from './werte.js';
 
 /** Was er gerade vorhat. `ort` ist die Stelle, an der er es tut; `knoten` der nächste im Wegenetz. */
@@ -87,8 +87,9 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
     for (const e of s.ereignisse) if (e.art === 'ausgangOffen') m.kennt.set(e.durchgang, 'offen');
   }
   /** Ist das Alien da und kann etwas tun? */
-  const alienDa = ({ alien }: Sicht): boolean => { const p = pflichtVon(alien); return !p || p.stufe === 'ruf'; };
-  const imLicht = ({ s }: Bild, p: Punkt): boolean => alienDa(s) && weit(s.alien.hand, p) < ALIEN.licht + FLUCHT.vorsicht;
+  const alienDa = ({ alien }: Sicht): boolean => !pflichtVon(alien);
+  /** In seinem Licht, oder kurz davor. Mauern halten es auf. */
+  const imLicht = ({ s }: Bild, p: Punkt): boolean => { const h = handlicht(s.alien); return h !== null && weit(h, p) < h.licht + FLUCHT.vorsicht && freieSicht(h, p); };
 
   // -------------------------------------------------------------- Fliehen
 
@@ -135,7 +136,7 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
     const { k, s, lage } = b, n = netz(), { hand } = s.alien;
     let beste: Knoten | null = null, wert = Infinity;
     for (const x of n.knoten) {
-      const verdeckt = lage.deckt[x.nr]! >= 0, d = karte.dauer[x.nr]! - (verdeckt ? FLUCHT.liebsterTisch : 0) + (verdeckt && weit(x, hand) < FLUCHT.handnah ? FLUCHT.handnahKostet : 0);
+      const verdeckt = lage.deckt[x.nr] === 1, d = karte.dauer[x.nr]! - (verdeckt ? FLUCHT.liebsterTisch : 0) + (verdeckt && weit(x, hand) < FLUCHT.handnah ? FLUCHT.handnahKostet : 0);
       if (d >= wert || !(verdeckt || !imLicht(b, x))) continue;
       wert = d; beste = x;
     }
@@ -147,7 +148,7 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
   function karteFuer({ s, ich, m, k, lage }: Bild): Karte {
     for (const [weg, bis] of m.gesperrt) if (bis < k.zeit) m.gesperrt.delete(weg);
     const zu = new Set(DURCHGAENGE.filter((d) => m.kennt.get(d.nr) === 'zu').map((d) => d.nr));
-    return sucheWege(netz(), { start: knotenBei(netz(), ich), zu, gesperrt: new Set(m.gesperrt.keys()), hand: alienDa(s) ? s.alien.hand : null, lage });
+    return sucheWege(netz(), { start: knotenBei(netz(), ich), zu, gesperrt: new Set(m.gesperrt.keys()), hand: handlicht(s.alien), lage });
   }
 
   function befreien(b: Bild, karte: Karte): Vorhaben | null {
@@ -316,6 +317,8 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
       if (lohnt && k.zeit >= m.tippUm) { m.tippUm = k.zeit + VORHABEN.tippen * (0.8 + k.zufall() * 0.6); k.handeln(b.sitz, { art: 'zappeln' }); }
       return;
     }
+    // Umgeworfen: Danach liegt er woanders und denkt neu nach.
+    if (f.liegt > 0) { verwerfe(m); m.flucht = null; m.gefahr = null; m.neuUm = 0; return; }
     if (f.gang && !m.weg.length) { steh(b); return; }
     if (flucht(b)) return;
     const gebunden = m.uebergangSeit !== null || f.hochzug !== null || f.gang !== null || !f.amBoden, arbeitet = ich.zustand === 'knackt' || ich.zustand === 'befreit';
@@ -361,7 +364,7 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
         const s = k.sichtFuer(sitz), ich = s.menschen.find((f) => f.id === s.ich.mensch), f = s.ich.figur;
         let m = merker.get(sitz);
         if (!m) merker.set(sitz, m = neu(k));
-        if (ich && f) denke({ s, ich, f, m, k, sitz, lage: lageFuer(s.dinge) });
+        if (ich && f) denke({ s, ich, f, m, k, sitz, lage: lageFuer(s) });
       }
     },
     handeln: () => false,

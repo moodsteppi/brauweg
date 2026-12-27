@@ -36,14 +36,13 @@ export const MENSCHEN: Record<Staerke, MenschStaerke> = {
 export interface AlienStaerke {
   /** Vom Entschluss bis zum Druck. */
   reaktion: Spanne;
-  /** So viel vom Laufweg des Opfers rechnet er voraus; 1 wäre genau. */
-  vorhalt: Spanne;
-  /**
-   * Halbmesser, in dem der Griff danebenliegt; auf ein stehendes Ziel wirkt nur ein Teil davon. Deshalb trifft es Läufer oft
-   * nicht, wohl aber jeden, der stehen bleibt. Zielt es besser, muss es für dieselbe Gewinnquote länger ruhen, und
-   * dann hängt die Hand gegen einen Einzelnen fast nur noch herum (mit 0.5 kam nur alle 15 s ein Griff).
-   */
-  streuung: number;
+  /** So oft tippt es auf einen Laufenden daneben; auf einen, der steht oder liegt, nie. Beim Zielen selbst hilft ihm die Hand wie jedem. */
+  daneben: number;
+  /** So oft nimmt es die Faust, wenn sie frei ist und jemand nah genug steht, und so oft auf ein Versteck, in dem es jemanden vermutet. */
+  faust: number;
+  faustVersteck: number;
+  /** So lange nach einer Panne geht es reparieren, sobald niemand zu sehen ist. */
+  repariert: Spanne;
   /** Atempause nach einem Griff, zusätzlich zur Pause der Hand. */
   verschnaufen: Spanne;
   /** So lange ist ein Minispiel ohne Fehler geplant. Die Regeln verlangen mindestens 5 s. */
@@ -52,9 +51,9 @@ export interface AlienStaerke {
   patzer: number;
 }
 export const ALIENS: Record<Staerke, AlienStaerke> = {
-  leicht: { reaktion: [0.6, 1.1], vorhalt: [-0.4, 0.6], streuung: 1.7, verschnaufen: [2.2, 3.6], minispiel: [9.2, 10.4], patzer: 0.5 },
-  mittel: { reaktion: [0.35, 0.7], vorhalt: [0, 0.8], streuung: 1.2, verschnaufen: [1.1, 2.2], minispiel: [8.5, 10.5], patzer: 0.3 },
-  schwer: { reaktion: [0.25, 0.5], vorhalt: [0, 0.8], streuung: 1.15, verschnaufen: [1.2, 2.2], minispiel: [7.2, 8.6], patzer: 0.15 },
+  leicht: { reaktion: [0.6, 1.1], daneben: 0.6, faust: 0.3, faustVersteck: 0.2, repariert: [6, 14], verschnaufen: [2.2, 3.6], minispiel: [9.2, 10.4], patzer: 0.5 },
+  mittel: { reaktion: [0.35, 0.7], daneben: 0.4, faust: 0.5, faustVersteck: 0.4, repariert: [3, 9], verschnaufen: [1.1, 2.2], minispiel: [8.5, 10.5], patzer: 0.3 },
+  schwer: { reaktion: [0.25, 0.5], daneben: 0.25, faust: 0.75, faustVersteck: 0.6, repariert: [1, 5], verschnaufen: [0.8, 1.6], minispiel: [7.2, 8.6], patzer: 0.15 },
 };
 
 /** Das Wegenetz: Raster und was ein Weg kostet. */
@@ -126,16 +125,20 @@ export const JAGD = {
   geduld: 5,
   /** So lange sieht es sich an einer Stelle um, bevor es weiterzieht. */
   umsehen: [0.8, 1.8] as Spanne,
+  /** Wo es zuletzt war, merkt es sich so viele Sekunden. Kürzer, und es übersieht in vier Zimmern ganze Ecken. */
+  lange: 90,
   /** So oft sieht es unter einem Ding nach, wenn dort eben jemand verschwand, wenn es dort etwas hörte, und so oft auf Verdacht. */
   schautSicher: 0.85, schautGehoert: 0.6, schautVerdacht: 0.4,
   /** Verstecke in diesem Umkreis kommen dafür in Frage; dasselbe erst wieder nach so vielen Sekunden. */
   umkreis: 4, wieder: 25,
   /** Pause zwischen zwei Dingen. */
   dingRuhe: [0.5, 1.1] as Spanne,
+  /** So nah holt es sich jemanden heran, bevor es zuschlägt. */
+  faustNah: 3.5,
   /** So weit stellt es weg, was es gehoben hat. */
   wegstellen: 3.2,
   /** Die Atempause mal so viel bei 1, 2, 3 Menschen. Mit dieser Zahl stellt man ein, wie oft die Menschen gewinnen. */
-  atem: [0.4, 0.35, 0] as readonly number[],
+  atem: [0.35, 1.4, 2] as readonly number[],
 } as const;
 
 /** Minispiele: So viele gute Züge braucht jedes, daraus wird das Tempo gerechnet. */

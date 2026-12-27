@@ -1,0 +1,154 @@
+/** Was dem Blick im Weg steht, muss weg, und zwar genau das; und das Licht des Alien muss an denselben Mauern enden wie dessen Sicht im Kern. */
+import { Group, Mesh, MeshToonMaterial, PerspectiveCamera, ShaderLib, SkinnedMesh, Vector2, Vector3, type Vector4 } from 'three';
+import { describe, expect, it } from 'vitest';
+
+import { freieSicht, INNEN, KLEINHAUS, MAUER, MOEBEL, OEFFNUNG, TUEREN, WAENDE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import type { Punkt } from '@brauweg/schuhkarton-kern/jagd/typen';
+
+import { davor, Freiblick, KOERPER, mitFreiblick, wandZwischen } from './freiblick';
+import { baueHaus } from './modelle/haus';
+
+/** So steht die Kamera eines Menschen, der von ihr weg in Richtung (dx, dz) schaut. */
+const hinter = (p: Punkt, dx: number, dz: number, weit = 4.3): { x: number; y: number; z: number } => ({ x: p.x - dx * weit, y: 3, z: p.z - dz * weit });
+const namen = (p: Punkt, dx: number, dz: number): string[] => davor(hinter(p, dx, dz), { ...p, y: 0 }).map((k) => k.name).sort();
+
+describe('Im Weg', () => {
+  it('kennt jede Wand des kleinen Hauses, jede Mauer und jedes Möbel, hinter dem man verschwindet', () => {
+    const da = KOERPER.map((k) => k.name);
+    for (const w of WAENDE) expect(da).toContain(`klein-${w.b < w.t ? `x${w.x}` : `z${w.z}`}`);
+    for (const m of MOEBEL) expect(da.includes(m.id), m.id).toBe(m.y > 1.6);
+    expect(da).toEqual(expect.arrayContaining(['mauer-x', 'mauer-z', 'west', 'ost', 'nord', 'sued']));
+  });
+  it('mitten im Zimmer steht nichts davor', () => {
+    expect(namen({ x: 48, z: 33 }, 0, -1)).toEqual([]);
+    expect(namen({ x: 20, z: 15 }, 0, -1)).toEqual([]);
+  });
+  it('wer mit dem Rücken zu einer Wand steht, sieht sich trotzdem: im kleinen Haus, an der Mauer, an der Außenwand', () => {
+    expect(namen({ x: KLEINHAUS.x1 + 0.7, z: 34 }, 1, 0)).toEqual([`klein-x${KLEINHAUS.x1}`]);
+    expect(namen({ x: MAUER.x + 1.2, z: 28 }, 1, 0)).toContain('mauer-x');
+    expect(namen({ x: 40, z: MAUER.z - 1.2 }, 0, -1)).toContain('mauer-z');
+    expect(namen({ x: 26, z: INNEN.z1 - 0.5 }, 0, -1)).toContain('sued');
+    // Durch die Mauer im Rücken fehlt nur sie; die vor einem bleibt stehen.
+    expect(namen({ x: MAUER.x - 1.2, z: 28 }, 1, 0)).not.toContain('mauer-x');
+  });
+  it('durch eine offene Tür schaut man, ohne dass die Mauer verschwindet', () => {
+    const t = TUEREN.find((e) => e.achse === 'x' && e.von > MAUER.z)!;
+    expect(namen({ x: MAUER.x + 1.4, z: (t.von + t.bis) / 2 }, 1, 0)).not.toContain('mauer-x');
+  });
+  it('was an einer Wand des kleinen Hauses hängt, verschwindet mit ihr: Blumenkästen, Fensterläden, die offene Haustür', () => {
+    const h = baueHaus({ guete: 'hoch' }), schwebt: string[] = [];
+    h.ansicht('mensch'); h.aktualisieren(0);
+    h.gruppe.updateMatrixWorld(true);
+    h.gruppe.traverse((o) => {
+      if (!(o instanceof SkinnedMesh) || o.name === 'flecken') return;
+      const ort = o.geometry.getAttribute('position'), knochen = o.geometry.getAttribute('skinIndex'), v = new Vector3();
+      for (let i = 0; i < ort.count; i++) {
+        const name = o.skeleton.bones[knochen.getX(i)]!.name;
+        if (!/^wand-\d+(-oben)?$/.test(name) || v.fromBufferAttribute(ort, i).y < 0.25) continue;
+        if (!KOERPER.some((k) => k.name.startsWith('klein-') && v.x >= k.x0 && v.x <= k.x1 && v.z >= k.z0 && v.z <= k.z1 && v.y <= k.y1)) schwebt.push(`${name} ${v.toArray().map((e) => e.toFixed(2)).join()}`);
+      }
+    });
+    expect(schwebt).toEqual([]);
+    h.entsorgen();
+  });
+  it('ein Möbel nimmt nie die Wand mit, an der es lehnt', () => {
+    const halb = MAUER.dicke / 2;
+    for (const k of KOERPER.filter((e) => !/^(mauer|klein)-|^(west|ost|nord|sued)$/.test(e.name))) {
+      expect(k.x0, k.name).toBeGreaterThan(INNEN.x0); expect(k.x1, k.name).toBeLessThan(INNEN.x1);
+      expect(k.z0, k.name).toBeGreaterThan(INNEN.z0); expect(k.z1, k.name).toBeLessThan(INNEN.z1);
+      expect(k.x1 < MAUER.x - halb || k.x0 > MAUER.x + halb, k.name).toBe(true);
+      expect(k.z1 < MAUER.z - halb || k.z0 > MAUER.z + halb, k.name).toBe(true);
+    }
+  });
+  it('wandZwischen fragt nach Wänden zwischen zwei Stellen am Boden', () => {
+    const { bei, von, bis } = OEFFNUNG.haustuer;
+    expect(wandZwischen({ x: bei + 3, z: 34 }, { x: bei - 1, z: 34 })).toBe(true);
+    expect(wandZwischen({ x: 24, z: 30 }, { x: 28, z: 32 })).toBe(false);
+    expect(bis).toBeGreaterThan(von);
+  });
+});
+
+/** Dieselbe Rechnung wie `freiTuer` im Zusatz, für den Vergleich mit dem Kern. */
+const tuer = (hier: readonly [number, number], dort: readonly [number, number], achse: 'x' | 'z'): number => {
+  const bei = MAUER[achse], a = hier[0] - bei, b = dort[0] - bei;
+  if (a * b >= 0) return 1;
+  const l = hier[1] + (dort[1] - hier[1]) * (a / (a - b)), d = Math.max(...TUEREN.filter((t) => t.achse === achse).map((t) => Math.min(l - t.von, t.bis - l)));
+  const w = 0.05 + 0.05 * Math.abs(b), s = Math.min(1, Math.max(0, (d + w) / (2 * w)));
+  return s * s * (3 - 2 * s);
+};
+
+describe('Licht', () => {
+  it('fällt genau dorthin, wohin das Alien im Kern freie Sicht hat', () => {
+    let hell = 0, dunkel = 0;
+    for (const hand of [{ x: 28, z: 34 }, { x: 40, z: 12 }, { x: 25, z: 20 }, { x: 50, z: 26 }, { x: 33, z: 24.4 }]) for (let x = 1; x < 68; x += 1.7) for (let z = 1; z < 46; z += 1.7) {
+      // In der Mauer selbst steht niemand.
+      if (Math.abs(x - MAUER.x) < 0.8 || Math.abs(z - MAUER.z) < 0.8) continue;
+      const licht = tuer([hand.x, hand.z], [x, z], 'x') * tuer([hand.z, hand.x], [z, x], 'z');
+      // Am weichen Rand darf beides sein.
+      if (licht > 0.05 && licht < 0.95) continue;
+      expect(licht > 0.5, `${hand.x},${hand.z} -> ${x},${z}`).toBe(freieSicht(hand, { x, z }));
+      if (licht > 0.5) hell++; else dunkel++;
+    }
+    expect(Math.min(hell, dunkel)).toBeGreaterThan(300);
+  });
+  it('der Zusatz trägt Mauern und Türen des Kerns', () => {
+    const text = mitFreiblick('void main() {}');
+    for (const { von, bis } of TUEREN) expect(text).toContain(`${von.toFixed(2)}, ${bis.toFixed(2)}`);
+    for (const bei of [MAUER.x, MAUER.z]) expect(text).toContain(`${bei.toFixed(2)}, vec4(`);
+    expect(text).not.toMatch(/KOERPER|\bM[XZ]\b|TUER[XZ]|ZEICHEN|\bDURCH\b/);
+  });
+});
+
+describe('Übergänge', () => {
+  const werte = (f: Freiblick): Record<string, { value: Vector4 }> => {
+    const stoff = new MeshToonMaterial(), g = new Group(), s = { uniforms: {} as Record<string, { value: Vector4 }>, fragmentShader: 'void main() {}' };
+    g.add(new Mesh(undefined, stoff)); f.anwenden(g); stoff.onBeforeCompile(s as never, null as never);
+    return s.uniforms;
+  };
+  it('eine Wand geht und kommt weich, und beim ersten Bild ist sie sofort weg', () => {
+    const f = new Freiblick(), u = werte(f), k = new PerspectiveCamera(62, 2, 0.12, 140), weg = (): number => (u.uFreiHoch!.value as unknown as Vector4[])[0]!.z;
+    const schau = (x: number, z: number, dt: number): void => { const p = { x, y: 0, z }; k.position.copy(hinter(p, 1, 0) as never); k.lookAt(x, 0.6, z); f.stelle(k, p, 844, 390, false, dt); };
+    schau(KLEINHAUS.x1 + 0.7, 34, 0);
+    expect(weg()).toBe(1);
+    schau(KLEINHAUS.x1 + 9, 34, 0.016);
+    expect(weg()).toBeGreaterThan(0.5);
+    expect(weg()).toBeLessThan(1);
+    for (let i = 0; i < 60; i++) schau(KLEINHAUS.x1 + 9, 34, 0.016);
+    expect(weg()).toBe(0);
+  });
+  it('was der Kamera auf der Nase sitzt, ist weg, der Boden um die Figur nie', () => {
+    const f = new Freiblick(), u = werte(f), k = new PerspectiveCamera(62, 2, 0.12, 140), p = { x: 48, y: 0, z: 33 }, von = hinter(p, 0, -1);
+    k.position.set(von.x, von.y, von.z); k.lookAt(48, 0.6, 33);
+    f.stelle(k, p, 844, 390, false, 0);
+    const nah = u.uFreiNah!.value as unknown as Vector2;
+    expect(nah.x).toBeGreaterThan(1);
+    // Der nächste Boden am unteren Bildrand liegt weiter weg.
+    expect(nah.y).toBeLessThan(von.y / Math.sin((62 * Math.PI) / 360 + Math.atan2(2.4, 4.3)) * Math.cos((62 * Math.PI) / 360));
+    expect(u.uFreiOben!.value.w).toBeGreaterThan(-von.y);
+  });
+  it('der Fußboden löst sich nie auf, auch nicht dicht vor der Kamera; nur wer darunter kriecht, sieht hindurch', () => {
+    const f = new Freiblick(), u = werte(f) as unknown as Record<string, { value: number }>, k = new PerspectiveCamera(62, 0.46, 0.12, 140);
+    // So tief steht die Kamera beim steilsten Blick hinauf.
+    k.position.set(26, 0.45, 34.8); k.lookAt(26, 2.5, 29);
+    f.stelle(k, { x: 26, y: 0, z: 29.4 }, 390, 844, false, 0);
+    expect(u.uFreiBoden!.value).toBeGreaterThan(-0.45 + 0.05);
+    expect(u.uFreiBoden!.value).toBeLessThan(-0.45 + 0.2);
+    f.stelle(k, { x: 26, y: -1.2, z: 29.4 }, 390, 844, false, 0);
+    expect(u.uFreiBoden!.value).toBeLessThan(-100);
+    // Im Zusatz steht der Boden vor allem, was etwas verschwinden lässt.
+    const text = mitFreiblick('void main() {}'), ab = text.indexOf('void freierBlick');
+    expect(text.indexOf('hoch < uFreiBoden', ab)).toBeGreaterThan(ab);
+    expect(text.indexOf('hoch < uFreiBoden', ab)).toBeLessThan(text.indexOf('discard', ab));
+  });
+  it('durchscheinend wird, was aus dem Pappstoff von three ist, außer Haus und Gläsern', () => {
+    const toon = ShaderLib.toon.fragmentShader;
+    expect(toon).not.toContain('vViewPosition');
+    expect(mitFreiblick(toon)).toContain('korn < uFreiDurch');
+    for (const name of ['vMuster', 'vGlanz']) expect(mitFreiblick(`varying vec3 ${name};\n${toon}`)).not.toContain('korn < uFreiDurch');
+  });
+  it('durchsicht geht von fest bis fast weg, nie ganz', () => {
+    const f = new Freiblick(), d = werte(f).uFreiDurch as unknown as { value: number };
+    f.durchsicht(0); expect(d.value).toBe(0);
+    f.durchsicht(1); expect(d.value).toBeGreaterThan(0.8); expect(d.value).toBeLessThan(1);
+  });
+});

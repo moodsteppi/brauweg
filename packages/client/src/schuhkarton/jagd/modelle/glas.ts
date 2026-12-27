@@ -9,7 +9,7 @@
  * Ursprung ist die Mitte der Unterkante, vorn ist +z: Dorthin schaut das Alien, der Deckel klappt nach hinten.
  * Die Figur stellt die Szene selbst hinein: auf `GLASINNEN.boden`, am besten auf einen der `GLASPLAETZE`.
  *
- * Kosten: zwei Zeichenaufrufe, einer für Glas und Folie, einer für alles Feste.
+ * Kosten: zwei Zeichenaufrufe, einer für Glas und Folie, einer für alles Feste; keiner, solange die Kamera es nicht sieht.
  */
 import { Bone, Group, Matrix4, Skeleton, SkinnedMesh, Sphere, Vector3, type BufferGeometry, type Material } from 'three';
 
@@ -19,6 +19,7 @@ import { Werkbank } from '../../modelle/werkbank/werkbank';
 import type { Bauart, Guete, Modell } from '../../modelle/schnittstellen';
 import { federnd, gestellt, KLEBEBAND, reif, weich, type Lege } from './glasform';
 import { baueGlasstoff, gibRandstoff, nimmRandstoff } from './glasstoff';
+import { Blickfeld, Sichtgruppe } from './raumblick';
 
 export type Glaslage = 'leer' | 'besetzt' | 'aufschrauben' | 'springt_auf';
 export const GLASLAGEN: readonly Glaslage[] = ['leer', 'besetzt', 'aufschrauben', 'springt_auf'];
@@ -82,31 +83,35 @@ function folie(r: number, ecken: number): Form {
 function baue(guete: Guete): { fest: BufferGeometry; klar: BufferGeometry } {
   const f = new Werkbank(guete === 'hoch'), k = new Werkbank(guete === 'hoch');
   const n = (hoch: number): number => (f.fein ? hoch : Math.max(6, Math.round(hoch * 0.62)));
-  const auf = (w: Werkbank, knochen: number): Lege => (form, ton, ort, rest) => { w.lege(form, ton, ort, { ...rest, knochen }); };
-  const glas = auf(f, 0), deckel = gestellt(auf(f, 1), DECKEL);
+  // Schlicht heißt ohne gebrochene Kanten: An den Rippen sind sie einen Zentimeter breit und kosteten ein Drittel des ganzen Glases.
+  const auf = (w: Werkbank, knochen: number, schlicht = false): Lege => (form, ton, ort, rest) => {
+    const e = schlicht ? form.knapp?.() : undefined;
+    if (e) w.netz.lege(e.flaeche, ton, { ort, ...rest, knochen }, e.huelle); else w.lege(form, ton, ort, { ...rest, knochen });
+  };
+  const glas = auf(f, 0), deckel = gestellt(auf(f, 1), DECKEL), rippe = gestellt(auf(f, 1, true), DECKEL);
 
   // Heller Boden: Davor hebt sich die Figur auch auf dunkler Pappe ab.
-  glas(walze(0.77, 0.065, n(32)), F.creme, [0, 0, 0]);
-  glas(reif(0.71, 0.75, 0.04, n(28), 0.008), F.creme, [0, HALS - 0.01, 0], { linie: 0.7 });
+  glas(walze(0.77, 0.065, n(24)), F.creme, [0, 0, 0]);
+  glas(reif(0.71, 0.75, 0.04, n(24), 0.008), F.creme, [0, HALS - 0.01, 0], { linie: 0.7 });
   // Ein Streifen Klebeband hält den Deckel, wenn er offen steht.
   glas(quader(0.24, 0.16, 0.03, 0.008), KLEBEBAND, [0, HALS - 0.05, -0.745]);
 
-  deckel(reif(0.685, 0.79, 0.15, n(32), 0.018), F.terrakotta, [0, 0, 0]);
+  deckel(reif(0.685, 0.79, 0.15, n(24), 0.018), F.terrakotta, [0, 0, 0]);
   // Rippen am Rand: An ihnen sieht man, dass sich der Deckel dreht. Eine ist breit und gelb, sie zählt die Umdrehung.
-  const rippen = f.fein ? 14 : 10;
+  const rippen = f.fein ? 12 : 8;
   for (let j = 0; j < rippen; j++) {
     const w = (j / rippen) * Math.PI * 2;
-    deckel(quader(j ? 0.075 : 0.2, 0.1, 0.05, 0.012), j ? F.creme : KLEBEBAND, [Math.sin(w) * 0.785, 0.025, Math.cos(w) * 0.785], { dreh: [0, w, 0], linie: 0.6 });
+    rippe(quader(j ? 0.075 : 0.2, 0.1, 0.05, 0.012), j ? F.creme : KLEBEBAND, [Math.sin(w) * 0.785, 0.025, Math.cos(w) * 0.785], { dreh: [0, w, 0], linie: 0.6 });
     // Von oben zählt nur, was auf der Oberseite liegt.
-    deckel(quader(j ? 0.05 : 0.16, 0.008, 0.085, 0.002), j ? F.creme : KLEBEBAND, [Math.sin(w) * 0.738, 0.148, Math.cos(w) * 0.738], { dreh: [0, w, 0], linie: 0 });
+    rippe(quader(j ? 0.05 : 0.16, 0.008, 0.085, 0.002), j ? F.creme : KLEBEBAND, [Math.sin(w) * 0.738, 0.148, Math.cos(w) * 0.738], { dreh: [0, w, 0], linie: 0 });
   }
 
   const wand = auf(k, 0), haut = gestellt(auf(k, 1), DECKEL);
-  wand(offen(dreh(PROFIL, n(36))), '#cfe6ea', [0, 0, 0], { linie: 0 });
+  wand(offen(dreh(PROFIL, n(24))), '#cfe6ea', [0, 0, 0], { linie: 0 });
   wand(glanz(-0.72, 0.09, 0.25, 1.02, n(7)), '#ffffff', [0, 0, 0], { linie: 0, licht: 0.72 });
   wand(glanz(-0.47, 0.035, 0.5, 0.96, n(6)), '#ffffff', [0, 0, 0], { linie: 0, licht: 0.6 });
   wand(glanz(0.95, 0.045, 0.24, 0.72, n(6)), '#ffffff', [0, 0, 0], { linie: 0, licht: 0.45 });
-  haut(folie(0.695, n(28)), '#dcebee', [0, 0.09, 0], { linie: 0 });
+  haut(folie(0.695, n(24)), '#dcebee', [0, 0.09, 0], { linie: 0 });
   // Luftlöcher; am Rand entlang, damit keines vor dem Gesicht liegt.
   for (let j = 0; j < 6; j++) {
     const w = (j / 6) * Math.PI * 2 + 0.5;
@@ -134,21 +139,31 @@ function gibMuster(guete: Guete): void {
 // ------------------------------------------------------------------ Verhalten
 
 const ZUKLAPPEN = 0.38;
+/** Der offene Deckel steht so hoch wie die Kamera eines Menschen. Fährt sie hinein, ist das Bild sonst ein roter Balken. */
+const IM_GESICHT = { ort: new Vector3(0, 1.9, -0.9), weit: 3 } as const;
 
 export function baueGlas({ guete }: Bauart): Glasmodell {
   const muster = nimmMuster(guete), stoff = nimmRandstoff();
-  const gruppe = new Group(), traeger = new Group(), rumpf = new Bone(), deckel = new Bone();
+  const gruppe = new Group(), traeger = new Group(), rumpf = new Bone(), deckel = new Bone(), feld = new Blickfeld(), kugel = new Sphere(undefined, 2.6), nase = new Vector3();
+  const sicht = new Sichtgruppe((kamera) => {
+    kugel.center.set(0, 1.4, 0).applyMatrix4(gruppe.matrixWorld);
+    feld.setze(kamera);
+    const { x, z } = kugel.center;
+    return feld.blick.intersectsSphere(kugel) && feld.frei({ x, z, weit: kugel.radius, oben: 3 }) && nase.copy(IM_GESICHT.ort).applyMatrix4(gruppe.matrixWorld).distanceTo(kamera.position) > IM_GESICHT.weit;
+  });
   gruppe.name = 'glas';
-  gruppe.add(traeger);
+  gruppe.add(sicht);
+  sicht.inhalt.add(traeger);
   traeger.add(rumpf, deckel);
   const skelett = new Skeleton([rumpf, deckel], [new Matrix4(), new Matrix4().makeTranslation(-DECKEL[0], -DECKEL[1], -DECKEL[2])]);
   for (const [geometrie, material] of [[muster.fest, stoff.farbe], [muster.klar, muster.stoff]] as const) {
     const netz = new SkinnedMesh(geometrie, material);
     netz.bind(skelett, new Matrix4());
     netz.boundingSphere = new Sphere(new Vector3(0, 1.4, 0), 2.6);
-    if (geometrie === muster.fest) { netz.castShadow = netz.receiveShadow = true; netz.customDepthMaterial = stoff.schatten; }
-    // Nach den Figuren, damit alles darin und dahinter zu sehen ist.
-    else netz.renderOrder = 3;
+    if (geometrie === muster.fest) netz.receiveShadow = true;
+    // Den Schatten wirft das Glas selbst: dieselbe Form wie das Feste, aber ein Achtel der Dreiecke. Gezeichnet wird es nach den Figuren,
+    // damit alles darin und dahinter zu sehen ist.
+    else { netz.castShadow = true; netz.customDepthMaterial = stoff.schatten; netz.renderOrder = 3; }
     traeger.add(netz);
   }
 

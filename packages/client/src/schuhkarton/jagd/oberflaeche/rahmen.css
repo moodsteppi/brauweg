@@ -35,36 +35,36 @@
 .sk .skj-uebung .skj-hinweis { max-width: calc(100% - 370px); font-size: 19px; }
 .sk .skj-uebung .skj-hinweis[data-ton='gross'] { font-size: 28px; }
 .sk .skj-uebung .skj-hinweis[data-ton='ruhig'] { animation: skj-herein 0.2s ease-out; }
+/* Das Schild mit dem Schritt ist höher als das mit der Uhr. */
+.sk .skj-uebung .skj-pannen { top: calc(var(--oben) + 60px); }
 .skj-stick { position: absolute; left: calc(var(--links) + 22px); bottom: calc(var(--unten) + 14px); width: 112px; height: 112px; box-sizing: border-box; border: 3px solid var(--tinte); border-radius: 50%; background: #fbf7ec99; }
 .skj-stick > i { position: absolute; inset: 30px; border: 3px solid var(--tinte); border-radius: 50%; background: var(--creme); }
-.skj-stick[data-leise] > i { background: var(--blattgruen); }
-.skj-stick > u { position: absolute; inset: -14px; border: 5px dashed #6fae4e; border-radius: 50%; }
 .skj-ebene .skj-stick kbd { top: -10px; left: calc(50% - 13px); }
 .skj-ebene .skj-stick kbd:nth-of-type(2) { top: calc(50% - 13px); left: -12px; }
 .skj-ebene .skj-stick kbd:nth-of-type(3) { top: auto; bottom: -10px; }
 .skj-ebene .skj-stick kbd:nth-of-type(4) { top: calc(50% - 13px); left: auto; right: -12px; }
 .skj-huepft { animation: skj-huepft 0.8s ease-in-out infinite alternate; }
 .skj-pulst { animation: skj-pulst 0.3s ease-in-out infinite alternate; }
+.skj-dunkelt { animation: skj-dunkelt 0.3s ease-out; }
 .skj-lauert { animation: skj-huepft 2.2s ease-in-out infinite alternate; }
-.skj-raschelt { animation: skj-raschelt 0.16s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: 50% 100%; }
 .skj-zwinkert { animation: skj-zwinkert 2.4s linear infinite; transform-box: fill-box; transform-origin: center; }
 @keyframes skj-huepft { to { translate: 0 -14px; } }
 @keyframes skj-pulst { to { opacity: 0.35; } }
-@keyframes skj-raschelt { from { rotate: -2deg; } to { rotate: 2deg; } }
+@keyframes skj-dunkelt { from { opacity: 0; } }
 @keyframes skj-zwinkert { 0%, 92%, 100% { scale: 1; } 96% { scale: 1 0.1; } }
-.skj-kessel { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; padding-top: 96px; box-sizing: border-box; background: #dfe3cf; }
-.sk .skj-kessel button { display: grid; place-items: center; width: min(52vh, 72vw, 420px); height: min(52vh, 72vw, 420px); border-width: 3px; border-radius: 50%; background: var(--creme); touch-action: none; animation: skj-warnen 0.18s ease-in-out infinite alternate; }
-.sk .skj-kessel .skj-bild { width: 72%; height: 72%; }
-.skj-kessel p { display: flex; gap: 12px; }
-.skj-kessel i { width: 20px; height: 20px; border: 3px solid var(--tinte); border-radius: 50%; background: var(--creme); }
-.skj-kessel i[data-an] { background: var(--pflaume); }
-/* Erst nach einem Augenblick bedienbar: Der letzte schnelle Tipper auf den Kessel träfe sonst schon einen der Knöpfe. */
+/* Was gerade dran ist, zuckt: der Schlag, wenn jemand unter dem Tisch steckt, und der Knopf an der Plakette. */
+.skj-uebung [data-aufgabe='schlagen'] .skj-schlag[aria-disabled='false'], .skj-uebung [data-aufgabe='panne'] .skj-pannen button { animation: skj-warnen 0.35s ease-in-out infinite alternate; }
+/* Erst nach einem Augenblick bedienbar: Der letzte schnelle Tipper träfe sonst schon einen der Knöpfe. */
 .skj-schluss { animation: skj-noch-nicht 0.6s; }
 @keyframes skj-noch-nicht { 0%, 99% { pointer-events: none; } }
 .skj-schluss { position: absolute; inset: 0; display: grid; place-items: center; background: #2d2a3299; }
 .skj-schluss > div { display: grid; gap: 12px; width: min(360px, 86%); padding: 20px 24px 24px; border: 3px solid var(--tinte); border-radius: 24px; background: var(--creme); text-align: center; animation: skj-herein 0.25s ease-out; }
 .sk .skj-schluss h2 { font-size: 32px; font-weight: 900; line-height: 1.1; }
-@media (max-width: 700px) { .sk .skj-uebung .skj-hinweis { top: calc(var(--oben) + 56px); max-width: calc(100% - var(--links) - var(--rechts)); } }
+@media (max-width: 700px) {
+  .sk .skj-uebung .skj-hinweis { top: calc(var(--oben) + 56px); max-width: calc(100% - var(--links) - var(--rechts)); }
+  .sk .skj-uebung:has(.skj-pannen) .skj-hinweis { top: calc(var(--oben) + 108px); }
+}
+@media (max-width: 350px) { .sk .skj-uebung :is(.skj-schrittzahl, .skj-raus) { padding-inline: 11px; font-size: 16px; } }
 
 /* ------------------------------------------------ Ergebnis */
 .skj-ergebnis { display: grid; grid-template: minmax(0, 1fr) auto auto / minmax(0, 3.4fr) minmax(0, 7fr); gap: clamp(6px, 2vh, 28px) clamp(10px, 3vw, 56px); padding: calc(var(--oben) + 4px) calc(var(--rechts) + 10px) var(--unten) calc(var(--links) + 10px); animation: skj-kommt 0.35s 1.2s both; }

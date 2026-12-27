@@ -8,17 +8,17 @@
 .skm-kante { position: absolute; top: 0; bottom: 0; right: 0; width: 6px; background: var(--creme); pointer-events: none; visibility: hidden; }
 /* Zu sehen nur, solange sich das Blatt dreht. Die Stufen dauern länger: Sonst stünde der Streifen eine Sekunde neben dem Spiel, das schon flach liegt. */
 .skm[data-stufe='geht'] .skm-kante { animation: skm-kante 0.85s linear calc(var(--skm-seit) + 0.15s) both; }
-.skm[data-stufe='kommt'] .skm-kante { animation: skm-kante 0.8s linear calc(var(--skm-seit) + 1.55s) both reverse; }
+.skm[data-stufe='kommt'] .skm-kante { animation: skm-kante 0.8s linear calc(var(--skm-seit) + 0.65s) both reverse; }
 /* Licht, das beim Blättern über das Papier läuft. */
 .skm-licht-seite { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: linear-gradient(90deg, #0000 30%, #14121fb0); }
 .skm[data-stufe='geht'] .skm-schleier { animation: skm-blende 0.3s linear var(--skm-seit) both; }
 .skm[data-stufe='geht'] .skm-seite { animation: skm-blaettern 0.85s cubic-bezier(0.45, 0.05, 0.3, 1) calc(var(--skm-seit) + 0.15s) both; }
 .skm[data-stufe='geht'] .skm-licht-seite { animation: skm-blende 0.85s ease-in calc(var(--skm-seit) + 0.15s) both reverse; }
-/* Erst sieht man, dass es geschafft ist, dann klappt es zurück. Das endet mit der Stufe (2,5 s): Klappte es früher, sähe man bis dahin nur eine leere Fläche. */
+/* Erst sieht man, dass es geschafft ist, dann klappt es zurück. Das endet mit der Stufe (1,5 s): Klappte es früher, sähe man bis dahin nur eine leere Fläche. */
 .skm[data-stufe='kommt'] { pointer-events: none; }
-.skm[data-stufe='kommt'] .skm-seite { animation: skm-blaettern 0.8s cubic-bezier(0.3, 0.4, 0.4, 1) calc(var(--skm-seit) + 1.55s) both reverse; }
-.skm[data-stufe='kommt'] .skm-licht-seite { animation: skm-blende 0.8s ease-out calc(var(--skm-seit) + 1.55s) both; }
-.skm[data-stufe='kommt'] .skm-schleier { animation: skm-blende 0.5s linear calc(var(--skm-seit) + 1.6s) both reverse; }
+.skm[data-stufe='kommt'] .skm-seite { animation: skm-blaettern 0.8s cubic-bezier(0.3, 0.4, 0.4, 1) calc(var(--skm-seit) + 0.65s) both reverse; }
+.skm[data-stufe='kommt'] .skm-licht-seite { animation: skm-blende 0.8s ease-out calc(var(--skm-seit) + 0.65s) both; }
+.skm[data-stufe='kommt'] .skm-schleier { animation: skm-blende 0.5s linear calc(var(--skm-seit) + 0.85s) both reverse; }
 
 .skm-ruettel { position: absolute; inset: 0; }
 .skm-finger { position: absolute; inset: 0; touch-action: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
@@ -33,6 +33,7 @@
   border-radius: 14px; background: var(--creme); box-shadow: 0 4px 0 #2d2a3233; overflow: hidden; white-space: nowrap; pointer-events: none;
 }
 .sk .skm-kopf p { font-size: 20px; font-weight: 900; line-height: 1.1; }
+.skm-kopf small { display: block; font-size: 13px; font-weight: 800; line-height: 1.1; color: #8f3526; }
 .skm-kopf[data-fertig] p { animation: skm-hupf 0.4s ease-out; }
 .sk .skm-kopf[data-fertig] { background: #d5ebc2; }
 .skm-punkte { display: flex; gap: 5px; }
@@ -45,13 +46,14 @@
 @media (min-height: 620px) and (min-width: 1000px) {
   .sk .skm-kopf { top: calc(var(--oben) + 18px); min-height: 62px; padding: 6px 28px 16px; gap: 22px; border-radius: 20px; }
   .sk .skm-kopf p { font-size: 30px; }
+  .skm-kopf small { font-size: 18px; }
   .skm-punkte { gap: 8px; }
   .skm-punkte i { width: 22px; height: 22px; border-width: 3px; }
   .skm-zeit { height: 9px; }
 }
 /* Hochkant ist oben Platz, aber wenig Breite: der Satz über den Punkten. */
 @media (orientation: portrait) and (max-width: 600px) {
-  .sk .skm-kopf { flex-direction: column; gap: 6px; padding: 8px 20px 16px; }
+  .sk .skm-kopf { flex-direction: column; gap: 6px; padding: 8px 20px 16px; text-align: center; }
   .sk .skm-kopf p { font-size: min(20px, 5.4vw); }
 }
 
@@ -120,7 +122,7 @@
 /* Weniger Bewegung: überblenden statt umklappen, Farbe statt Rütteln. Das Vormachen bleibt, denn es erklärt. */
 @media (prefers-reduced-motion: reduce) {
   .skm[data-stufe='geht'] .skm-seite { animation: skm-blende 0.6s linear calc(var(--skm-seit) + 0.15s) both; }
-  .skm[data-stufe='kommt'] .skm-seite { animation: skm-blende 0.6s linear calc(var(--skm-seit) + 1.75s) both reverse; }
+  .skm[data-stufe='kommt'] .skm-seite { animation: skm-blende 0.6s linear calc(var(--skm-seit) + 0.85s) both reverse; }
   .skm[data-stufe] .skm-licht-seite, .skm[data-stufe] .skm-kante, .skm-ruettel[data-fehler], .skm-weht, .skm-nein, .skm-lampe, .skm-lampe[data-stoss], .skm-aua, .skm-pfiff, .skm-flamme path, .skm-schaum, .skm-blasen > g, .skm-dampf, .skm-kopf[data-fertig] p { animation: none; }
   .skm-schnipsel, .skm-taumelt { animation: skm-blende 0.4s linear both reverse; }
 }

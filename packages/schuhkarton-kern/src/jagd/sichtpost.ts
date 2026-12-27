@@ -78,7 +78,7 @@ function laufeWeiter(alt: Sicht): Sicht {
   const { eigen } = alt.alien;
   return {
     ...alt, takt: alt.takt + 1, zeit, uhr: { ...alt.uhr, rest, phase }, ereignisse: [],
-    alien: eigen ? { ...alt.alien, eigen: { griffPause: ablaufend(eigen.griffPause) } } : alt.alien,
+    alien: eigen ? { ...alt.alien, eigen: { griffPause: ablaufend(eigen.griffPause), schlagPause: ablaufend(eigen.schlagPause) } } : alt.alien,
   };
 }
 

@@ -1,0 +1,150 @@
+/**
+ * Was eine Kamera überhaupt sehen kann. Vier volle Zimmer sind für ein Handy zu viel; meist steht man in einem und schaut durch eine Tür in
+ * ein Stück des nächsten. Im Zweifel gilt etwas als sichtbar: Zu viel gezeichnet kostet Zeit, zu wenig ist ein Loch in der Wand.
+ */
+import { Box3, Frustum, Group, LOD, Matrix4, Sphere, Vector3, type Camera } from 'three';
+
+import { DURCHGAENGE, INNEN, klemme, LOCHHOEHE, MAUER, MAUSELOECHER, raumBei, TUEREN, WAENDE, WAND } from '@brauweg/schuhkarton-kern/jagd/arena';
+import type { Raum } from '@brauweg/schuhkarton-kern/jagd/typen';
+
+import type { Blick, Saeule } from '../../modelle/stil-haus';
+
+/** So weit vor der Kamera eines Menschen steht die Figur höchstens. Eine Mauer dazwischen nimmt `freiblick.ts` weg, dann schaut man auch ohne Tür hinüber. */
+const FIGURWEIT = 6;
+/** So nah an der Kamera löst `freiblick.ts` jede Wand auf, gemessen bis zu deren Mitte: Dann ist zu sehen, was dahinter liegt. */
+const AUFGELOEST = 3.2;
+/** So weit weg zählen Schatten und kurze Striche noch, für den Menschen im Zimmer und für das Alien von oben. In der Übersicht über das ganze Haus wären es einzelne Bildpunkte. */
+const NAH = { drin: 18, oben: 50 } as const;
+/** Höher ragt nichts auf, so weit steht die Fassade über das Zimmer hinaus und so weit ein Türrahmen über die Mitte der Mauer. */
+const DECKE = MAUER.hoehe + 1, UEBERSTAND = 1.5, HERUEBER = 0.9;
+const kasten = (x0: number, x1: number, y1: number, z0: number, z1: number): Box3 => new Box3(new Vector3(x0, 0, z0), new Vector3(x1, y1, z1));
+/** `aussen`: Wer vor dem Haus steht oder durch die aufgelöste Außenwand hinausschaut, sieht auch am Ende einer Mauer vorbei. */
+const DURCHBLICKE = [
+  ...TUEREN.map((t) => ({ ...t, oben: MAUER.hoehe, aussen: false })), ...MAUSELOECHER.map((t) => ({ ...t, oben: LOCHHOEHE, aussen: false })),
+  ...(['x', 'z'] as const).flatMap((achse) => (achse === 'x' ? [[-60, INNEN.z0], [INNEN.z1, INNEN.z1 + 60]] : [[-60, INNEN.x0], [INNEN.x1, INNEN.x1 + 60]]).map(([von, bis]) => ({ achse, von: von!, bis: bis!, oben: MAUER.hoehe, aussen: true }))),
+].map(({ achse, von, bis, oben, aussen }) => ({
+  achse, von, bis, aussen, kasten: achse === 'x' ? kasten(MAUER.x - 0.6, MAUER.x + 0.6, oben, von, bis) : kasten(von, bis, oben, MAUER.z - 0.6, MAUER.z + 0.6),
+}));
+const raumkasten = (west: boolean, nord: boolean): { west: boolean; nord: boolean; kasten: Box3 } => ({ west, nord, kasten: kasten(west ? INNEN.x0 - UEBERSTAND : MAUER.x - HERUEBER, west ? MAUER.x + HERUEBER : INNEN.x1 + UEBERSTAND, DECKE, nord ? INNEN.z0 - UEBERSTAND : MAUER.z - HERUEBER, nord ? MAUER.z + HERUEBER : INNEN.z1 + UEBERSTAND) });
+const RAEUME: Record<Raum, ReturnType<typeof raumkasten>> = { schlafzimmer: raumkasten(true, true), werkstatt: raumkasten(false, true), wohnzimmer: raumkasten(true, false), kueche: raumkasten(false, false) };
+export const ALLE_RAEUME = Object.keys(RAEUME) as Raum[];
+const AUSGAENGE = DURCHGAENGE.filter((d) => d.hinaus && d.art !== 'luke').map(({ a }) => kasten(a.x - 2, a.x + 2, 5, a.z - 2, a.z + 2));
+
+/**
+ * Was man zum Aussortieren über das Spiel wissen muss. Es hängt an der Kamera: Nur sie haben Haus, Dinge und Gläser beim Zeichnen gemeinsam.
+ * Solange niemand etwas sagt, steht keine Wand des kleinen Hauses im Weg.
+ */
+export interface Auskunft { /** Die Wände sind für das Alien abgeschnitten. */ tief: boolean; /** Je Wand des kleinen Hauses, die noch steht, ein Bit. */ stehen: number; /** Die Figur kriecht unter den Dielen; dann fallen ringsum ganze Wände weg. */ kriecht: boolean }
+const AUSKUNFT = new WeakMap<Camera, Auskunft>();
+export function auskunft(kamera: Camera): Auskunft {
+  let a = AUSKUNFT.get(kamera);
+  if (!a) AUSKUNFT.set(kamera, (a = { tief: false, stehen: 0, kriecht: false }));
+  return a;
+}
+/** Die stehenden Wände des kleinen Hauses als durchgehende Strecken; Lücken sind Türen und was das Alien herausgeschlagen hat. */
+interface Pappwand { achse: 'x' | 'z'; bei: number; von: number; bis: number }
+function pappwaende(stehen: number): Pappwand[] {
+  const aus: Pappwand[] = [];
+  const alle = WAENDE.flatMap((w, i): Pappwand[] => { const achse = w.b < w.t ? 'x' : 'z', [mitte, lang] = achse === 'x' ? [w.z, w.t] : [w.x, w.b]; return stehen & (1 << i) ? [{ achse, bei: w[achse], von: mitte - lang / 2, bis: mitte + lang / 2 }] : []; });
+  for (const w of alle.sort((a, b) => a.von - b.von)) {
+    const davor = aus.find((e) => e.achse === w.achse && Math.abs(e.bei - w.bei) < 0.01 && w.von - e.bis < 0.02);
+    if (davor) davor.bis = Math.max(davor.bis, w.bis); else aus.push(w);
+  }
+  return aus;
+}
+
+const m = new Matrix4();
+export class Blickfeld implements Blick {
+  readonly blick = new Frustum();
+  protected readonly ort = new Vector3(NaN);
+  protected readonly nach = new Vector3();
+  /** Das Zimmer der Kamera, draußen das nächste; `null`, wenn sie über den Mauern schwebt. Dann verdeckt keine etwas. */
+  private hier: Raum | null = null;
+  private durchblicke: readonly (typeof DURCHBLICKE)[number][] = [];
+  private readonly mauerWeg = { x: false, z: false };
+  /** Die Außenwand löst sich womöglich auf: weil die Kamera an ihr steht oder schon davor, oder weil die Figur dahinter ist. */
+  private wandWeg = false;
+  private pappe: readonly Pappwand[] = [];
+  private stehen = 0;
+
+  setze(kamera: Camera): void {
+    const { x, y, z } = this.ort.copy(kamera.position);
+    kamera.getWorldDirection(this.nach);
+    this.blick.setFromProjectionMatrix(m.multiplyMatrices(kamera.projectionMatrix, kamera.matrixWorldInverse));
+    const { tief, stehen, kriecht } = auskunft(kamera), wie = tief || kriecht || y > WAND.hoehe - 0.1 ? 0 : stehen;
+    if (wie !== this.stehen) { this.stehen = wie; this.pappe = pappwaende(wie); }
+    // Wer mit dem Rücken zur Außenwand steht, dessen Kamera schwebt vor dem Haus.
+    const ix = klemme(x, INNEN.x0 + 0.1, INNEN.x1 - 0.1), iz = klemme(z, INNEN.z0 + 0.1, INNEN.z1 - 0.1);
+    this.hier = tief || y > MAUER.hoehe ? null : raumBei(ix, iz);
+    const l = Math.hypot(this.nach.x, this.nach.z) || 1;
+    for (const a of ['x', 'z'] as const) {
+      const hin = this.ort[a] + (this.nach[a] / l) * FIGURWEIT, rand = this.ort[a] < MAUER[a] ? -1.6 : 1.6;
+      this.mauerWeg[a] = Math.abs(this.ort[a] - MAUER[a]) < AUFGELOEST || (hin - MAUER[a] - rand) * rand < 0;
+    }
+    const amRand = (x: number, z: number): number => Math.min(x - INNEN.x0, INNEN.x1 - x, z - INNEN.z0, INNEN.z1 - z);
+    this.wandWeg = amRand(x, z) < AUFGELOEST || amRand(x + (this.nach.x / l) * FIGURWEIT, z + (this.nach.z / l) * FIGURWEIT) < 0;
+    this.durchblicke = this.wandWeg ? DURCHBLICKE : DURCHBLICKE.filter((d) => !d.aussen);
+  }
+  raum(r: Raum): boolean {
+    const { hier } = this, dort = RAEUME[r];
+    if (hier === r) return true;
+    if (!this.blick.intersectsBox(dort.kasten)) return false;
+    if (hier === null) return true;
+    const { west, nord } = RAEUME[hier], quer = west !== dort.west, laengs = nord !== dort.nord;
+    /** Sieht man durch die Mauer dieser Achse, und zwar durch deren Stück auf dieser Seite der anderen? */
+    const durch = (achse: 'x' | 'z', davor: boolean): boolean => this.mauerWeg[achse]
+      || this.durchblicke.some((d) => d.achse === achse && (d.von < (achse === 'x' ? MAUER.z : MAUER.x)) === davor && this.blick.intersectsBox(d.kasten));
+    if (quer && laengs) return (durch('x', nord) && durch('z', !west)) || (durch('z', west) && durch('x', !nord));
+    return quer ? durch('x', nord) : durch('z', west);
+  }
+  /** Verdeckt es keine Wand? Ob es im Bild ist, sagt `blick`. */
+  readonly frei = (s: Saeule): boolean => this.hier === null || (this.ohneMauer(s) && !this.pappe.some((w) => this.hinter(w, s)));
+  private ohneMauer(s: Saeule): boolean {
+    return (['x', 'z'] as const).every((achse) => {
+      const c = this.ort[achse] - MAUER[achse], p = s[achse] - MAUER[achse];
+      if (this.mauerWeg[achse] || c * p >= 0 || Math.abs(p) < s.weit) return true;
+      const q = achse === 'x' ? 'z' : 'x', a = c / (c - p), l = this.ort[q] + (s[q] - this.ort[q]) * a, rand = s.weit * a + 0.8;
+      return this.durchblicke.some((d) => d.achse === achse && l > d.von - rand && l < d.bis + rand);
+    });
+  }
+  /** Liegt es ganz hinter diesem Stück Pappwand? Was näher ist als die Figur, zählt nicht: Das löst `freiblick.ts` womöglich gerade auf. */
+  private hinter({ achse, bei, von, bis }: Pappwand, s: Saeule): boolean {
+    const quer = achse === 'x' ? 'z' : 'x', hin = bei - this.ort[achse], dahinter = s[achse] - bei, dx = s.x - this.ort.x, dz = s.z - this.ort.z, d = Math.hypot(dx, dz);
+    if (hin * dahinter <= 0 || Math.abs(dahinter) < s.weit) return false;
+    // Die Wand ist niedriger als eine Mauer: Von der Oberkante der Sache aus fällt der Blick schräg zur Kamera.
+    if (this.ort.y + Math.max(0, s.oben - this.ort.y) * (Math.abs(hin) / (Math.abs(hin + dahinter) - s.weit)) > WAND.hoehe - 0.1) return false;
+    const w = Math.atan2(dz, dx), auf = Math.asin(s.weit / d);
+    let u = Infinity, o = -Infinity, nah = Infinity;
+    for (const e of [w - auf, w + auf]) {
+      const t = hin / (achse === 'x' ? Math.cos(e) : Math.sin(e)), l = this.ort[quer] + t * (achse === 'x' ? Math.sin(e) : Math.cos(e));
+      u = Math.min(u, l); o = Math.max(o, l); nah = Math.min(nah, t);
+    }
+    if (u < this.ort[quer] && o > this.ort[quer]) nah = Math.abs(hin);
+    return nah > FIGURWEIT + 0.5 && u > von + 0.05 && o < bis - 0.05;
+  }
+  readonly nah = ({ center, radius }: Sphere): boolean => center.distanceTo(this.ort) - radius < (this.hier === null ? NAH.oben : NAH.drin);
+  /** Vom Garten sieht man drinnen nur etwas durch einen Ausgang, oder wenn die Außenwand weg ist. */
+  garten(): boolean { return this.hier === null || this.wandWeg || AUSGAENGE.some((k) => this.blick.intersectsBox(k)); }
+}
+
+/** Merkt sich, wohin zuletzt geschaut wurde: Neu sortiert wird erst, wenn sich das Bild spürbar bewegt hat. */
+export class Blickwechsel extends Blickfeld {
+  private linse = 0;
+  private stand = -1;
+  private readonly v = new Vector3();
+  /** Liefert, ob seit dem letzten Ja genug anders ist. */
+  neu(kamera: Camera): boolean {
+    const linse = kamera.projectionMatrix.elements[0]! + kamera.projectionMatrix.elements[5]! * 7, a = auskunft(kamera), stand = a.stehen * 4 + (a.tief ? 2 : 0) + (a.kriecht ? 1 : 0);
+    if (this.ort.distanceTo(kamera.position) < 0.25 && kamera.getWorldDirection(this.v).dot(this.nach) > 0.9998 && linse === this.linse && stand === this.stand) return false;
+    this.linse = linse; this.stand = stand;
+    this.setze(kamera);
+    return true;
+  }
+}
+
+/** Was darin liegt, wird nur gezeichnet, wenn `da` es für diese Kamera bejaht. three fragt vor jedem Bild (`LOD.update`). */
+export class Sichtgruppe extends LOD {
+  readonly inhalt = new Group();
+  constructor(private readonly da: (kamera: Camera) => boolean) { super(); this.add(this.inhalt); }
+  override update(kamera: Camera): void { this.inhalt.visible = this.da(kamera); }
+}

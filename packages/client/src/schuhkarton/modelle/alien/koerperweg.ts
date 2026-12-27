@@ -1,0 +1,194 @@
+/**
+ * Wo das Alien steht und wohin es läuft. Der Server kennt nur seine Hand; der Körper ist Zierde und folgt ihr hier, auf jedem Gerät für sich.
+ *
+ * Er sucht sich einen freien Platz gut fünf Meter von der Hand, von dem aus keine Mauer dazwischen ist, und geht außen um die eigenen Möbel und
+ * durch die Türen dorthin. Gesucht wird auf einem Raster von einem Meter; gelaufen wird geradeaus zum fernsten Punkt des Wegs, der frei zu sehen
+ * ist. Zeichnet nichts.
+ */
+import { freieSicht, HOCHPLATTEN, INNEN, KLEINHAUS, MAUERN, MOEBEL } from '@brauweg/schuhkarton-kern/jagd/arena';
+import type { Punkt, Rechteck } from '@brauweg/schuhkarton-kern/jagd/typen';
+
+import { klemme } from './netz';
+
+/** So viel Platz braucht es ringsum. Schmaler als der Bauch: Zwischen Esstisch und Küchenzeile sind nur gut vier Meter. */
+const LEIBRADIUS = 1.6;
+/** Niedrigeres überschreitet es, ohne hinzusehen. */
+const SCHRITTHOCH = 1.5;
+/** Woran es außen herumgeht: Mauern, seine großen Möbel, die Tische und das kleine Haus. */
+const IM_WEG: readonly Rechteck[] = [
+  ...MAUERN, ...HOCHPLATTEN, ...MOEBEL.filter((m) => m.y > SCHRITTHOCH && m.art !== 'lampenstange' && m.art !== 'saeule' && m.art !== 'stuhlbein'),
+  { x: (KLEINHAUS.x0 + KLEINHAUS.x1) / 2, z: (KLEINHAUS.z0 + KLEINHAUS.z1) / 2, b: KLEINHAUS.x1 - KLEINHAUS.x0, t: KLEINHAUS.z1 - KLEINHAUS.z0 },
+  ...MOEBEL.filter((m) => m.art === 'lampenstange'),
+];
+
+/** Steht es hier nirgends drin? */
+export function platzDa(x: number, z: number, radius = LEIBRADIUS): boolean {
+  if (x < INNEN.x0 + radius || x > INNEN.x1 - radius || z < INNEN.z0 + radius || z > INNEN.z1 - radius) return false;
+  return IM_WEG.every((f) => {
+    const dx = Math.max(0, Math.abs(x - f.x) - f.b / 2), dz = Math.max(0, Math.abs(z - f.z) - f.t / 2);
+    return dx * dx + dz * dz >= radius * radius;
+  });
+}
+
+const BREIT = Math.round(INNEN.x1 - INNEN.x0), TIEF = Math.round(INNEN.z1 - INNEN.z0), ZAHL = BREIT * TIEF;
+const mitteX = (n: number): number => INNEN.x0 + (n % BREIT) + 0.5, mitteZ = (n: number): number => INNEN.z0 + Math.floor(n / BREIT) + 0.5;
+const zelle = (x: number, z: number): number =>
+  klemme(Math.floor(z - INNEN.z0), 0, TIEF - 1) * BREIT + klemme(Math.floor(x - INNEN.x0), 0, BREIT - 1);
+const FREI = Uint8Array.from({ length: ZAHL }, (_, n) => (platzDa(mitteX(n), mitteZ(n)) ? 1 : 0));
+/** Reichen Möbel höher als sein Arm, stellt es sich nicht dahinter. */
+const HOCH = IM_WEG.filter((f) => 'y' in f && (f as { y: number }).y > 4.4 && (f as Rechteck).b > 1);
+
+/** Geradeaus von a nach b, ohne irgendwo anzustoßen? */
+function gerade(ax: number, az: number, bx: number, bz: number): boolean {
+  const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.5);
+  for (let i = 1; i <= n; i++) if (!platzDa(ax + ((bx - ax) * i) / n, az + ((bz - az) * i) / n)) return false;
+  return true;
+}
+function hinterMoebel(a: Punkt, b: Punkt): boolean {
+  for (let i = 1; i < 8; i++) {
+    const x = a.x + ((b.x - a.x) * i) / 8, z = a.z + ((b.z - a.z) * i) / 8;
+    if (HOCH.some((f) => Math.abs(x - f.x) < f.b / 2 && Math.abs(z - f.z) < f.t / 2)) return true;
+  }
+  return false;
+}
+
+/** Am liebsten so weit von der Hand weg; näher als `NAH` und weiter als `FERN` wird es unbequem. */
+const ABSTAND = 5.4, NAH = 4.2, FERN = 7;
+/** So viel besser muss ein anderer Platz sein, damit es sich dafür in Bewegung setzt. */
+const TREUE = 1.2;
+const NEU_SUCHEN = 0.2;
+/** Meter je Sekunde. Seine Hand ist schneller, dafür ist der Arm lang. */
+const TEMPO = { schlendern: 4, rennen: 17, kraft: 30 } as const;
+const DREHEN = 5.5;
+
+export interface Laufziel {
+  /** Wonach es greift; steht es an einer Station, deren Ort. */
+  ort: Punkt;
+  /** Hier will es genau stehen und dorthin schauen, statt sich einen Platz bei der Hand zu suchen. */
+  winkel?: number;
+}
+
+export class Koerperweg {
+  x = 27;
+  z = 30;
+  /** Wie bei den Figuren: 0 schaut nach +z, positiv nach +x. */
+  winkel = 0;
+  vx = 0;
+  vz = 0;
+  private gestellt = false;
+  private platz = -1;
+  private seit = Infinity;
+  private letztes: Punkt = { x: NaN, z: NaN };
+  private readonly weit = new Float32Array(ZAHL);
+  private readonly vor = new Int32Array(ZAHL);
+  private readonly schlange = new Int32Array(ZAHL * 8);
+
+  get tempo(): number { return Math.hypot(this.vx, this.vz); }
+  /** Der nächste Schritt stellt es sofort an seinen Platz. */
+  neu(): void { this.gestellt = false; }
+
+  schritt(dt: number, ziel: Laufziel | null): void {
+    if (!ziel) { this.bremse(dt); return; }
+    const { ort } = ziel, fest = ziel.winkel !== undefined;
+    this.seit += dt;
+    if (!this.gestellt || this.seit > NEU_SUCHEN || Math.hypot(ort.x - this.letztes.x, ort.z - this.letztes.z) > 3) {
+      this.seit = 0;
+      this.letztes = { x: ort.x, z: ort.z };
+      this.miss(this.gestellt ? zelle(this.x, this.z) : -1);
+      this.platz = fest ? this.naechsteZelle(ort) : this.besterPlatz(ort);
+    }
+    let hx = mitteX(this.platz), hz = mitteZ(this.platz);
+    if (fest && platzDa(ort.x, ort.z)) { hx = ort.x; hz = ort.z; }
+    if (!this.gestellt) {
+      this.gestellt = true;
+      Object.assign(this, { x: hx, z: hz, vx: 0, vz: 0, winkel: ziel.winkel ?? Math.atan2(ort.x - hx, ort.z - hz) });
+      return;
+    }
+    this.laufe(dt, hx, hz);
+    const rest = Math.hypot(hx - this.x, hz - this.z), hin = Math.atan2(ort.x - this.x, ort.z - this.z);
+    // Unterwegs schaut es, wohin es läuft; nahe am Ziel zu seiner Hand. Rückwärts weicht es, ohne sich umzudrehen.
+    let soll = fest && rest < 2.5 ? ziel.winkel! : hin;
+    if (this.tempo > 4 && rest > 3) soll = Math.atan2(this.vx, this.vz);
+    else if (!fest && Math.hypot(ort.x - this.x, ort.z - this.z) < 1.5) soll = this.winkel;
+    const d = Math.atan2(Math.sin(soll - this.winkel), Math.cos(soll - this.winkel));
+    this.winkel += klemme(d * 6, -DREHEN, DREHEN) * dt;
+  }
+
+  private bremse(dt: number): void { const f = Math.exp(-6 * dt); this.vx *= f; this.vz *= f; }
+
+  private laufe(dt: number, hx: number, hz: number): void {
+    // Bis zum fernsten Punkt des Wegs, der geradeaus zu erreichen ist.
+    let zx = hx, zz = hz, weg = Math.hypot(hx - this.x, hz - this.z);
+    if (weg > 0.6 && !gerade(this.x, this.z, hx, hz)) {
+      for (let n = this.platz, i = 0; n >= 0 && i < ZAHL; n = this.vor[n]!, i++) {
+        if (this.vor[n]! < 0 || gerade(this.x, this.z, mitteX(n), mitteZ(n))) { zx = mitteX(n); zz = mitteZ(n); break; }
+      }
+      weg = Math.max(weg, this.weit[this.platz]!);
+    }
+    const dx = zx - this.x, dz = zz - this.z, l = Math.hypot(dx, dz);
+    const tempo = l < 0.04 ? 0 : Math.min(klemme(TEMPO.schlendern + 1.5 * (weg - 1), 1.5, TEMPO.rennen), Math.sqrt(2 * TEMPO.kraft * 0.5 * weg));
+    const f = l > 1e-6 ? tempo / l : 0, ax = dx * f - this.vx, az = dz * f - this.vz, a = Math.hypot(ax, az), g = a > TEMPO.kraft * dt ? (TEMPO.kraft * dt) / a : 1;
+    this.vx += ax * g;
+    this.vz += az * g;
+    const nx = this.x + this.vx * dt, nz = this.z + this.vz * dt;
+    // Gleitet an der Kante entlang. Steht es ausnahmsweise zu eng, darf es sich nur befreien.
+    if (platzDa(nx, nz) || !platzDa(this.x, this.z)) { this.x = nx; this.z = nz; }
+    else if (platzDa(nx, this.z)) { this.x = nx; this.vz = 0; }
+    else if (platzDa(this.x, nz)) { this.z = nz; this.vx = 0; }
+    else this.vx = this.vz = 0;
+  }
+
+  /** Wie weit ist es zu jeder freien Zelle? `von` = −1: überall gleich weit, für den ersten Platz. */
+  private miss(von: number): void {
+    const { weit, vor, schlange } = this;
+    weit.fill(von < 0 ? 0 : Infinity);
+    vor.fill(-1);
+    if (von < 0) return;
+    let start = von;
+    if (!FREI[start]) start = this.naechsteZelle({ x: this.x, z: this.z });
+    weit[start] = 0;
+    let a = 0, b = 0;
+    schlange[b++] = start;
+    while (a < b) {
+      const n = schlange[a++]!, x = n % BREIT, z = (n - x) / BREIT, w = weit[n]!;
+      for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+        const nx = x + dx, nz = z + dz, m = nz * BREIT + nx;
+        if ((dx === 0 && dz === 0) || nx < 0 || nz < 0 || nx >= BREIT || nz >= TIEF || !FREI[m]) continue;
+        // Über Eck nur, wo beide Nachbarn frei sind, sonst schnitte es die Kante.
+        if (dx !== 0 && dz !== 0 && !(FREI[n + dx] && FREI[n + dz * BREIT])) continue;
+        const neu = w + (dx !== 0 && dz !== 0 ? Math.SQRT2 : 1);
+        if (neu >= weit[m]! - 1e-3 || b >= schlange.length) continue;
+        weit[m] = neu;
+        vor[m] = n;
+        schlange[b++] = m;
+      }
+    }
+  }
+
+  private naechsteZelle(p: Punkt): number {
+    let bester = -1, d = Infinity;
+    for (let n = 0; n < ZAHL; n++) {
+      if (!FREI[n]) continue;
+      const e = Math.hypot(mitteX(n) - p.x, mitteZ(n) - p.z);
+      if (e < d) { d = e; bester = n; }
+    }
+    return bester;
+  }
+
+  private besterPlatz(hand: Punkt): number {
+    let bester = this.platz < 0 ? 0 : this.platz, preis = this.platz < 0 ? Infinity : this.preis(this.platz, hand) - TREUE;
+    for (let n = 0; n < ZAHL; n++) {
+      if (!FREI[n]) continue;
+      const p = this.preis(n, hand, preis);
+      if (p < preis) { preis = p; bester = n; }
+    }
+    return bester;
+  }
+  /** Weite Wege, unbequeme Abstände und eine Mauer dazwischen kosten. Ab `genug` rechnet es nicht zu Ende. */
+  private preis(n: number, hand: Punkt, genug = Infinity): number {
+    const ort = { x: mitteX(n), z: mitteZ(n) }, d = Math.hypot(ort.x - hand.x, ort.z - hand.z);
+    const p = 0.45 * this.weit[n]! + 0.3 * Math.abs(d - ABSTAND) + 3 * Math.max(0, d - FERN) + 2.5 * Math.max(0, NAH - d);
+    if (!(p < genug)) return Infinity;
+    return p + (freieSicht(ort, hand, 0.5) ? 0 : 40) + (hinterMoebel(ort, hand) ? 12 : 0);
+  }
+}

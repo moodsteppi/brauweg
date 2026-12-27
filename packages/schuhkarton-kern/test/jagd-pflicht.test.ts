@@ -1,108 +1,217 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { HANDSTART, INNEN, istFrei } from '../src/jagd/arena.js';
+import { INNEN, STATIONEN, istFrei } from '../src/jagd/arena.js';
 import { neueLauffigur } from '../src/jagd/bewegung.js';
 import type { Runde } from '../src/jagd/runde.js';
 import { EREIGNIS_FUER, istWeg } from '../src/jagd/sicht.js';
-import type { Aktion, EreignisInhalt, Kontext, Sicht } from '../src/jagd/typen.js';
+import type { Aktion, EreignisInhalt, Kontext, Sicht, SpielArt } from '../src/jagd/typen.js';
 import { entkommen, versetze } from '../src/jagd/welt.js';
-import { ALIEN, DT, RUNDE, WEG } from '../src/jagd/werte.js';
-import { HAUS, raeumeAus, runde, takte } from './jagd-hilfe.js';
+import { ALIEN, DT, PANNE, RUNDE, SPIELE, WEG, lichtWeite } from '../src/jagd/werte.js';
+import { HAUS, gemeldet, greife, handUeber, raeumeAus, runde, rundeMitAlien, schlage, takte } from './jagd-hilfe.js';
 import { bis, eigen, spieler, stufe } from './jagd-spiele-hilfe.js';
 
 const nah = (a: number, b: number, text = ''): void => assert.ok(Math.abs(a - b) < DT / 2, `${text} ${a} statt ${b}`);
 /** Der Kontext eines Regelteils, um wie einer zu melden. */
 const kontext = (r: Runde): Kontext => (r as unknown as { nach: { k: Kontext }[] }).nach[0]!.k;
-type Wechsel = { zeit: number; stufe: string | null; spiel: string | undefined };
-
-function verlauf(r: Runde, jeTakt: () => void = () => {}): Wechsel[] {
-  const w: Wechsel[] = [];
-  while (!r.vorbei) {
-    const vorher = stufe(r);
-    r.schritt();
-    jeTakt();
-    if (stufe(r) !== vorher) w.push({ zeit: r.welt.zeit, stufe: stufe(r), spiel: r.welt.alien.pflicht?.spiel });
-  }
-  return w;
+const repariere = (r: Runde, spiel: SpielArt): boolean => r.handeln(r.welt.alien.sitz, { art: 'reparieren', spiel });
+/** Macht genau das kaputt; der Zufall kommt so bald nicht dazwischen. */
+function stoere(r: Runde, ...spiele: SpielArt[]): void { for (const spiel of spiele) r.welt.alien.pannen.push({ spiel, seit: r.welt.zeit }); }
+/** Das Alien ist da, und dieses ist kaputt. */
+function mitPanne(spiel: SpielArt = 'kabel', menschen: 1 | 2 | 3 = 2): Runde { const r = rundeMitAlien(menschen); stoere(r, spiel); return r; }
+/** Löst sein Spiel mit einem Zug: Bis auf den letzten Schritt ist es fertig. Die fünf Spiele selbst prüft jagd-spiele. */
+function loese(r: Runde): void {
+  r.welt.alien.pflicht!.aufgabe = { art: 'suppe', gedreht: 5.9, hast: 0, hastUm: 0, winkel: 0 };
+  assert.ok(r.handeln(0, { art: 'spiel', nr: r.welt.alien.pflicht!.nr + 1, zug: { spiel: 'suppe', winkel: 1 } }));
 }
 
-test('eine ganze Runde: Beim Anpfiff ist es schon weg; Stufen, Dauern, Abstände, Ereignisse, kein Ruf in den letzten 40 s', () => {
-  let rufe = 0;
+// ---------------------------------------------------------------- Wann etwas kaputtgeht
+
+test('beim Anpfiff repariert es schon etwas, ohne dass etwas stört, und steht danach genau dort im Haus', () => {
   for (let s = 1; s <= 12; s++) {
-    const r = runde(2, s), da: { art: string; um: number }[] = [];
-    let nr = 0;
-    const lies = (): void => { da.push(...r.sichtFuer(1, nr).ereignisse); nr = r.letztesEreignis; };
-    const w = verlauf(r, () => { if (r.welt.takt % 200 === 0) lies(); });
-    lies();
-    assert.equal(w.length % 5, 2);
-    // Zum Anfang gehören nur die Rückkehr und die Ankunft.
-    assert.deepEqual(w.slice(0, 2).map((x) => [x.stufe, x.zeit]), [['kommt', WEG.hoechstens], [null, WEG.hoechstens + WEG.dauer.kommt]]);
-    let rueckkehr = w[1]!.zeit, spiel = w[0]!.spiel;
-    for (let i = 2; i < w.length; i += 5) {
-      const [ruf, geht, weg, kommt, zurueck] = w.slice(i, i + 5) as [Wechsel, Wechsel, Wechsel, Wechsel, Wechsel];
-      assert.deepEqual([ruf, geht, weg, kommt, zurueck].map((x) => x.stufe), ['ruf', 'geht', 'weg', 'kommt', null]);
-      const grenze = WEG.naechsterRuf, pause = ruf.zeit - rueckkehr;
-      assert.ok(pause >= grenze.von - DT && pause <= grenze.bis + DT, `Pause ${pause}`);
-      nah(geht.zeit - ruf.zeit, 4, 'ruf'); nah(weg.zeit - geht.zeit, 2, 'geht'); nah(kommt.zeit - weg.zeit, 16, 'weg'); nah(zurueck.zeit - kommt.zeit, 2.5, 'kommt');
-      assert.ok(ruf.zeit <= RUNDE.dauer - WEG.keinRufVorEnde, `Ruf bei ${ruf.zeit}`);
-      assert.notEqual(ruf.spiel, spiel, 'nie zweimal hintereinander dasselbe');
-      spiel = ruf.spiel;
-      rueckkehr = zurueck.zeit;
-      rufe++;
-    }
-    assert.deepEqual(da.filter((e) => e.art.startsWith('alien')).map((e) => [e.art, e.um]),
-      w.filter((x) => x.stufe !== 'weg').map((x) => [{ ruf: 'alienRuf', geht: 'alienGeht', kommt: 'alienKommt' }[x.stufe!] ?? 'alienDa', x.zeit]));
+    const r = runde(2, s), { alien } = r.welt, { spiel } = alien.pflicht!;
+    assert.deepEqual([stufe(r), alien.pannen], ['weg', []]);
+    bis(r, () => stufe(r) !== 'weg');
+    nah(r.welt.zeit, WEG.vorsprungHoechstens);
+    bis(r, () => stufe(r) === null);
+    nah(r.welt.zeit, WEG.vorsprungHoechstens + WEG.dauer.kommt);
+    assert.deepEqual([alien.hand.x, alien.hand.z], [STATIONEN[spiel].x, STATIONEN[spiel].z]);
+    assert.deepEqual(gemeldet(r, 'alienDa').length, 1);
   }
-  assert.ok(rufe >= 12 * 2, `${rufe} Rufe`);
 });
 
-test('im Ruf ist es noch da: Greifen geht', () => {
-  const r = bis(runde(), (x) => stufe(x) === 'ruf'), f = r.welt.menschen[0]!;
-  raeumeAus(r);
-  assert.equal(r.handeln(0, { art: 'hand', x: f.x, z: f.z, greift: true }), true);
-  assert.ok(r.welt.alien.greift);
-  bis(r, () => r.welt.alien.traegt !== null);
-  assert.equal(stufe(r), 'ruf');
+test('Pannen: die erste bald, die nächsten in Abständen, höchstens zwei zugleich, keine am Ende, und das Licht ist früh dran', () => {
+  let alle = 0, lichtZuerst = 0;
+  for (let s = 1; s <= 16; s++) {
+    const r = runde(2, s), { alien } = r.welt;
+    bis(r, () => stufe(r) === null);
+    const da = r.welt.zeit, zeiten: { spiel: SpielArt; um: number }[] = [];
+    let vorher = 0;
+    while (!r.vorbei) {
+      r.schritt();
+      assert.ok(alien.pannen.length <= PANNE.hoechstens && new Set(alien.pannen.map((p) => p.spiel)).size === alien.pannen.length);
+      if (alien.pannen.length > vorher) zeiten.push({ spiel: alien.pannen.at(-1)!.spiel, um: r.welt.zeit });
+      vorher = alien.pannen.length;
+      // Es repariert nach einer Weile die ältere und bleibt so lange weg, wie es geht.
+      if (alien.pannen.length === PANNE.hoechstens && !alien.pflicht && r.welt.takt % 100 === 0) alien.pannen.shift(), vorher--;
+    }
+    assert.ok(zeiten[0]!.um - da >= PANNE.erste.von - DT && zeiten[0]!.um - da <= PANNE.erste.bis + DT, `${zeiten[0]!.um - da}`);
+    for (const [i, z] of zeiten.entries()) {
+      if (i > 0) assert.ok(z.um - zeiten[i - 1]!.um >= PANNE.naechste.von - DT, `${z.um - zeiten[i - 1]!.um}`);
+      assert.ok(z.um <= RUNDE.dauer - PANNE.keineVorEnde + DT);
+    }
+    assert.ok(zeiten.slice(0, 2).some((z) => z.spiel === 'kabel'), 'das Licht geht als Erstes oder Zweites aus');
+    if (zeiten[0]!.spiel === 'kabel') lichtZuerst++;
+    alle += zeiten.length;
+  }
+  assert.ok(alle >= 16 * 3 && lichtZuerst > 4, `${alle} ${lichtZuerst}`);
 });
 
-test('mit geht ist die Hand leer: getragener Mensch frei, der Anlauf bricht ab', () => {
-  const r = bis(runde(), (x) => stufe(x) === 'ruf'), { alien, menschen: [f] } = r.welt;
+test('was kaputt ist, bleibt es, bis das Alien hingeht: Dableiben darf es, solange es will', () => {
+  const r = mitPanne('kabel');
+  takte(r, 200);
+  assert.equal(stufe(r), null);
+  assert.ok(r.welt.alien.pannen.some((p) => p.spiel === 'kabel'));
+  assert.ok(gemeldet(r, 'alienGeht').length === 0, 'geschickt wird es nie');
+});
+
+test('reparieren geht nur, was gerade kaputt ist, und nicht zweimal auf einmal', () => {
+  const r = mitPanne('suppe');
+  assert.equal(repariere(r, 'kabel'), false);
+  assert.equal(r.handeln(1, { art: 'reparieren', spiel: 'suppe' }), false, 'das ist Sache des Alien');
+  assert.equal(repariere(r, 'suppe'), true);
+  assert.equal(stufe(r), 'geht');
+  stoere(r, 'kabel');
+  assert.equal(repariere(r, 'kabel'), false);
+});
+
+test('der Weg: 2 s hin, das Spiel, heil, 1,5 s zurück, und die Hand ist dort, wo es repariert hat', () => {
+  for (const spiel of SPIELE) {
+    const r = mitPanne(spiel), { alien } = r.welt, ab = r.welt.zeit;
+    repariere(r, spiel);
+    bis(r, () => stufe(r) === 'weg');
+    nah(r.welt.zeit - ab, WEG.dauer.geht);
+    assert.equal(alien.pflicht!.spiel, spiel);
+    takte(r, 100);
+    assert.ok(alien.pannen.some((p) => p.spiel === spiel), 'noch nicht heil');
+    loese(r);
+    assert.ok(!alien.pannen.some((p) => p.spiel === spiel));
+    assert.deepEqual(gemeldet(r, 'behoben').map((e) => e.spiel), [spiel]);
+    const fertig = r.welt.zeit;
+    bis(r, () => stufe(r) === null);
+    assert.ok(r.welt.zeit - fertig <= WEG.dauer.kommt + 2 * DT);
+    assert.deepEqual([alien.hand.x, alien.hand.z], [STATIONEN[spiel].x, STATIONEN[spiel].z]);
+    assert.deepEqual(gemeldet(r, 'alienGeht').concat(gemeldet(r, 'alienKommt') as never).length, 3, 'einmal gehen, zweimal kommen');
+  }
+});
+
+test('schafft es das Spiel nicht, ist es nach 22 s wieder da, und die Panne ist es auch noch', () => {
+  const r = mitPanne('fliege');
+  repariere(r, 'fliege');
+  bis(r, () => stufe(r) === 'weg');
+  const ab = r.welt.zeit;
+  bis(r, () => stufe(r) === 'kommt');
+  nah(r.welt.zeit - ab, WEG.hoechstens);
+  bis(r, () => stufe(r) === null);
+  assert.ok(r.welt.alien.pannen.some((p) => p.spiel === 'fliege'));
+  assert.deepEqual(gemeldet(r, 'behoben'), []);
+  assert.ok(repariere(r, 'fliege'), 'und gleich noch einmal');
+});
+
+test('kaum zurück, geht nicht sofort das Nächste kaputt', () => {
+  for (let s = 1; s <= 10; s++) {
+    const r = rundeMitAlien(2, s), { alien } = r.welt;
+    bis(r, () => alien.pannen.length > 0);
+    repariere(r, alien.pannen[0]!.spiel);
+    bis(r, () => stufe(r) === 'weg');
+    takte(r, 40);
+    loese(r);
+    bis(r, () => stufe(r) === null);
+    const da = r.welt.zeit;
+    bis(r, () => alien.pannen.length > 0);
+    assert.ok(r.welt.zeit - da >= PANNE.erste.von - DT, `${r.welt.zeit - da}`);
+  }
+});
+
+// ---------------------------------------------------------------- Was eine Panne kostet
+
+test('Licht aus: Das Alien sieht nur noch halb so weit, die Menschen sehen alles wie immer', () => {
+  const sicht = (kaputt: SpielArt[], weit: number): boolean => {
+    const r = rundeMitAlien(2);
+    raeumeAus(r);
+    stoere(r, ...kaputt);
+    handUeber(r, { x: 43, z: 10 });
+    versetze(r.welt.menschen[0]!, { x: 43 + weit, y: 0, z: 10 });
+    r.schritt();
+    assert.equal(r.sichtFuer(1).menschen.length, 2, 'die Menschen sehen einander');
+    assert.equal(r.sichtFuer(2).menschen.length, 2);
+    return r.sichtFuer(0).menschen.some((m) => m.id === 0);
+  };
+  assert.deepEqual([sicht([], 9), sicht(['kabel'], 9), sicht(['kabel'], 4.5), sicht(['suppe'], 9), sicht(['suppe'], 6.5), sicht(['suppe', 'kabel'], 4.5), sicht(['socken', 'fliege'], 9)], [true, false, true, false, true, false, true]);
+  assert.ok(Math.abs(lichtWeite([{ spiel: 'kabel' }]) - ALIEN.licht * PANNE.dunkel) < 1e-9);
+});
+
+test('Rauch verdeckt Spuren, und bei pfeifendem Kessel hört es nichts', () => {
+  const spuren = (kaputt: SpielArt[]): number => {
+    const r = rundeMitAlien(2);
+    stoere(r, ...kaputt);
+    handUeber(r, { x: 43, z: 10 });
+    r.welt.spuren[0] = { x: 44, z: 10, winkel: 0, links: true, farbe: 1, um: r.welt.zeit };
+    r.schritt();
+    return r.sichtFuer(0).spuren.filter(Boolean).length;
+  };
+  assert.deepEqual([spuren([]), spuren(['kessel']), spuren(['suppe'])], [1, 1, 0]);
+
+  const schritte = (kaputt: SpielArt[]): number => {
+    const r = rundeMitAlien(2);
+    raeumeAus(r);
+    stoere(r, ...kaputt);
+    handUeber(r, { x: 54, z: 8 });
+    versetze(r.welt.menschen[0]!, { x: 41, y: 0, z: 10 });
+    for (let i = 0; i < 40; i++) { r.handeln(1, { art: 'laufen', x: i % 20 < 10 ? 1 : -1, z: 0, springen: false }); r.schritt(); }
+    return gemeldet(r, 'geraeusch').length;
+  };
+  assert.ok(schritte([]) > 0);
+  assert.equal(schritte(['kessel']), 0);
+});
+
+// ---------------------------------------------------------------- Die Hand, wenn es geht
+
+test('mit geht ist die Hand leer: getragener Mensch frei, Anlauf, Schlag und Vorhaben brechen ab', () => {
+  const r = mitPanne(), { alien, menschen: [f] } = r.welt;
   raeumeAus(r);
-  takte(r, WEG.dauer.ruf / DT - 1);
-  versetze(f!, { x: 25.5, y: 2.1, z: 7 });
+  versetze(f!, { x: 43, y: 2.1, z: 10 });
   f!.zustand = 'zappelt'; f!.zappeln = 0.4;
   alien.traegt = { id: 0, seit: r.welt.zeit };
-  assert.equal(stufe(r), 'ruf');
-  r.schritt();
-  assert.equal(stufe(r), 'geht');
-  assert.equal(alien.traegt, null);
-  assert.equal(f!.zappeln, 0);
+  repariere(r, 'kabel');
+  assert.deepEqual([stufe(r), alien.traegt, f!.zappeln], ['geht', null, 0]);
   const e = r.sichtFuer(1).ereignisse.find((x) => x.art === 'entwischt');
-  assert.ok(e?.art === 'entwischt' && e.grund === 'losgelassen' && e.mensch === 0 && e.y > 2, 'gemeldet wird, wo er losgelassen wurde');
+  assert.ok(e?.art === 'entwischt' && e.grund === 'losgelassen' && e.mensch === 0 && e.y > 1.9, 'gemeldet wird, wo er losgelassen wurde');
   r.handeln(1, { art: 'laufen', x: 1, z: 0, springen: false });
   const x0 = f!.x;
   takte(r, 30);
   assert.ok(f!.amBoden && f!.y === 0 && f!.x > x0, 'er fällt und läuft weiter');
 
-  const q = bis(runde(), (x) => stufe(x) === 'ruf'), a = q.welt.alien;
-  takte(q, WEG.dauer.ruf / DT - 1);
-  q.handeln(0, { art: 'hand', x: 5, z: 13, greift: true });
-  a.anlauf = { x: 1, y: 1, z: 13, seit: q.welt.zeit, dauer: ALIEN.anlauf, ding: null };
-  bis(q, () => stufe(q) === 'geht');
-  assert.deepEqual([a.traegt, a.anlauf, a.haelt, a.greift], [null, null, null, false]);
-  assert.ok(a.handZiel.z > INNEN.z1 + 3, 'die Hand ist aus dem Haus');
-  bis(q, () => stufe(q) === null);
-  assert.deepEqual(a.handZiel, { x: HANDSTART.x, z: HANDSTART.z }, 'zurück mitten über dem Haus');
+  for (const vorhaben of [(q: Runde) => greife(q, { x: 45, z: 10 }), (q: Runde) => schlage(q)]) {
+    const q = mitPanne(), a = q.welt.alien;
+    raeumeAus(q);
+    handUeber(q, { x: 45, z: 10 });
+    vorhaben(q);
+    takte(q, 3);
+    assert.ok(a.anlauf || a.schlag);
+    repariere(q, 'kabel');
+    assert.deepEqual([a.traegt, a.anlauf, a.haelt, a.schlag, a.griff, a.ablage], [null, null, null, null, null, null]);
+    takte(q, 20);
+    assert.equal(gemeldet(q, 'schlag').length + gemeldet(q, 'fehlgriff').length, 0);
+  }
 });
 
-test('ruft es, während die Hand über Wand oder Tisch ist: Der Getragene landet frei im Haus und kann laufen', () => {
-  for (const [x, z] of [[0.05, 6], [8, 30.4], [9, 23], [6, 33], [32, 0.7], [20, -0.5], [9.6, 6.6], [16.2, 12.4]] as const) {
-    const r = bis(runde(), (s) => stufe(s) === 'ruf'), { alien, menschen: [f] } = r.welt;
-    takte(r, WEG.dauer.ruf / DT - 1);
+test('geht es, während die Hand über Wand oder Möbel ist: Der Getragene landet frei im Haus und kann laufen', () => {
+  for (const [x, z] of [[0.05, 15], [21, 36], [9, 37], [12, 25.6], [34, 12], [20, 23], [57.6, 1.7], [48.3, 10.6], [6, 5]] as const) {
+    const r = mitPanne(), { alien, menschen: [f] } = r.welt;
     versetze(f!, { x, y: 3.7, z });
     f!.zustand = 'zappelt';
     alien.traegt = { id: 0, seit: r.welt.zeit };
-    r.schritt();
+    repariere(r, 'kabel');
     assert.equal(stufe(r), 'geht');
     // Schon im ersten Takt: Am gemeldeten Ort zeichnet das Gerät die Wolke, und die läge sonst in der Wand oder auf dem Tisch.
     const e = r.sichtFuer(1).ereignisse.find((s) => s.art === 'entwischt');
@@ -121,35 +230,32 @@ test('ruft es, während die Hand über Wand oder Tisch ist: Der Getragene landet
 });
 
 test('solange es weg ist, tut die Hand nichts', () => {
-  const r = bis(runde(), (x) => stufe(x) === 'geht');
+  const r = mitPanne();
+  repariere(r, 'kabel');
   for (const h of (r as unknown as { handelnde: { teil: { handeln: () => boolean; name: string } }[] }).handelnde) if (h.teil.name !== 'pflicht') h.teil.handeln = () => assert.fail(`${h.teil.name} gefragt`);
-  const versuche: Aktion[] = [{ art: 'hand', x: 1, z: 1, greift: true }, { art: 'hand', x: 20, z: 9, greift: false }];
+  const versuche: Aktion[] = [{ art: 'hand', x: 1, z: 1 }, { art: 'greifen', x: 20, z: 9 }, { art: 'schlag' }, { art: 'reparieren', spiel: 'kabel' }];
   while (istWeg(r.welt)) {
     const ziel = { ...r.welt.alien.handZiel };
     for (const a of versuche) assert.equal(r.handeln(0, a), false, `${a.art} in ${stufe(r)}`);
-    assert.deepEqual([r.welt.alien.handZiel, r.welt.alien.greift], [ziel, false]);
+    assert.deepEqual([r.welt.alien.handZiel, r.welt.alien.griff, r.welt.alien.schlag], [ziel, null, null]);
     r.schritt();
   }
   assert.equal(r.handeln(0, versuche[0]!), true, 'danach wieder');
 });
 
-test('nach 16 s ist Schluss, vor 5 s geht es nie zurück, beim Anpfiff nicht vor 8 s; unter 8 s fertig hört es danach ein Flüstern', () => {
+test('nach 22 s ist Schluss, vor 4 s geht es nie zurück, beim Anpfiff nicht vor 9 s; unter 8 s fertig hört es danach ein Flüstern', () => {
   /** Löst das Spiel `nach` so vielen Sekunden (oder gar nicht) und misst. */
   const messe = (nach: number | null, erstes: boolean): { weg: number; schnell: boolean[]; gefluester: number } => {
-    const r = erstes ? runde(3, 5) : bis(runde(3, 5), (x) => stufe(x) === 'geht');
-    if (!erstes) bis(r, (x) => stufe(x) === 'weg');
-    const seit = r.welt.zeit, p = r.welt.alien.pflicht!, ab = r.letztesEreignis;
-    if (nach !== null) {
-      takte(r, Math.round(nach / DT));
-      // Bis auf den letzten Schritt gelöst; die fünf Spiele selbst prüft jagd-spiele.test.ts.
-      p.spiel = 'suppe';
-      p.aufgabe = { art: 'suppe', gedreht: 5.9, hast: 0, hastUm: 0, winkel: 0 };
-      assert.ok(r.handeln(0, { art: 'spiel', nr: 1, zug: { spiel: 'suppe', winkel: 1 } }));
-    }
+    const r = erstes ? runde(3, 5) : mitPanne('suppe', 3);
+    raeumeAus(r);
+    if (!erstes) { repariere(r, 'suppe'); bis(r, (x) => stufe(x) === 'weg'); }
+    const seit = r.welt.zeit, ab = r.letztesEreignis;
+    // Zwei weitab, einer steht bei der Rückkehr mitten im Licht: Den sieht es und braucht nichts zu hören.
+    const ort = STATIONEN[r.welt.alien.pflicht!.spiel], fern = ort.x > 34 ? 28 : 40;
+    r.welt.menschen.forEach((f, i) => versetze(f, i === 2 ? { x: ort.x, y: 0, z: ort.z } : { x: fern, y: 0, z: 14 + 2 * i }));
+    if (nach !== null) { takte(r, Math.round(nach / DT)); loese(r); }
     bis(r, () => stufe(r) !== 'weg');
     const weg = r.welt.zeit - seit;
-    // Einer steht dann mitten im Licht: Den sieht es und braucht nichts zu hören.
-    versetze(r.welt.menschen[2]!, { x: 23, y: 0, z: 11 });
     bis(r, () => stufe(r) === null);
     r.schritt();
     const e = r.sichtFuer(0, ab).ereignisse;
@@ -160,43 +266,51 @@ test('nach 16 s ist Schluss, vor 5 s geht es nie zurück, beim Anpfiff nicht vor
     nah(m.weg, weg, `fertig nach ${nach}, ${erstes ? 'beim Anpfiff' : 'später'}:`);
     assert.deepEqual([m.schnell, m.gefluester], [schnell, schnell[0] ? 2 : 0]);
   };
-  fertig(null, false, 16, []);
-  fertig(2, false, 5, [true]);
+  fertig(null, false, WEG.hoechstens, []);
+  fertig(2, false, WEG.mindestens, [true]);
   fertig(7.95, false, 8, [true]);
   fertig(8, false, 8.05, [false]);
   fertig(12, false, 12.05, [false]);
-  fertig(null, true, 16, []);
-  fertig(2, true, 8, [true]);
+  fertig(null, true, WEG.vorsprungHoechstens, []);
+  fertig(2, true, WEG.vorsprung, [true]);
   fertig(12, true, 12.05, [false]);
 });
 
 // ---------------------------------------------------------------- Was das Alien so lange erfährt
 
-/** Eine Runde, in der die Klappe nicht vernagelt ist. */
-function mitKlappe(menschen: 1 | 2 | 3): Runde { for (let s = 7; ; s++) { const r = runde(menschen, s); if (r.welt.durchgaenge[2]!.zustand === 'verriegelt') return r; } }
+/** Eine Runde, in der die Klappe (Nummer 5) nicht vernagelt ist, und das Alien ist da. */
+function mitKlappe(menschen: 1 | 2 | 3): Runde { for (let s = 7; ; s++) { const r = rundeMitAlien(menschen, s); if (r.welt.durchgaenge[5]!.zustand === 'verriegelt') return r; } }
+/** Es geht das Licht reparieren. */
+function gehe(r: Runde): Runde { stoere(r, 'kabel'); assert.ok(repariere(r, 'kabel')); return r; }
 /** Bringt Leben ins Haus: Menschen laufen und hinterlassen Spuren, Riegel gehen auf, Gläser füllen sich, und jedes Ereignis kommt der Reihe nach. */
 function trubel(r: Runde): () => void {
   const { welt } = r, k = kontext(r), arten = Object.keys(EREIGNIS_FUER) as EreignisInhalt['art'][];
-  const eigene = new Set<string>(['alienRuf', 'alienGeht', 'alienKommt', 'alienDa', 'spielZug', 'spielFertig', 'entkommen', 'endspurt', 'ende']);
+  const eigene = new Set<string>(['panne', 'behoben', 'alienGeht', 'alienKommt', 'alienDa', 'spielZug', 'spielFertig', 'entkommen', 'endspurt', 'ende']);
   let i = 0;
   return () => {
     i++;
-    for (const [n, f] of welt.menschen.entries()) if (f.ort !== 'frei') Object.assign(f, neueLauffigur({ x: 22.123 + n * 0.6, y: 0, z: 5.127 + (i % 50) * 0.071 }));
+    for (const [n, f] of welt.menschen.entries()) if (f.ort !== 'frei') Object.assign(f, neueLauffigur({ x: 25.123 + n * 0.6, y: 0, z: 9.127 + (i % 50) * 0.071 }));
     Object.assign(welt.glaeser[0]!, { insassen: i % 2 ? [1] : [], fortschritt: 0.123 });
     // Einer, der ohnehin verriegelt ist: Was vernagelt ist, wissen alle, das ist kein Geheimnis.
-    Object.assign(welt.durchgaenge[2]!, { auf: 1, fortschritt: 0.123 });
+    Object.assign(welt.durchgaenge[5]!, { auf: 1, fortschritt: 0.123 });
     Object.assign(welt.kaesten[2]!, { zustand: i % 40 < 20 ? 'zu' : 'offen', auf: 1, fortschritt: 0.127 });
-    welt.spuren[i % welt.spuren.length] = { x: 22.77, z: 6.1, winkel: 0, links: true, farbe: 2, um: welt.zeit };
-    welt.alien.hand = { x: 22, y: 1.123 + (i % 7), z: 5 };
+    welt.spuren[i % welt.spuren.length] = { x: 25.77, z: 10.1, winkel: 0, links: true, farbe: 2, um: welt.zeit };
+    // Mal hier, mal vor der Klappe: Den Stand eines Riegels sieht es nur aus der Nähe.
+    welt.alien.hand = i % 2 ? { x: 25, y: 1.123 + (i % 7), z: 9 } : { x: 50, y: 1.123, z: 3 };
     const art = arten[i % arten.length]!;
-    if (!eigene.has(art)) k.melde({ art, x: 22.123, y: 0, z: 5.127, mensch: 0, glas: 0, von: [], durchgang: 2, rueck: false, quelle: 'schritte', faenge: 1, dauer: 1, hoehe: 0, grund: 'losgelassen', gut: false, rest: 1, kasten: 2, fehlen: 1, farbe: 2, ding: 3 } as EreignisInhalt);
+    if (!eigene.has(art)) k.melde({ art, x: 25.123, y: 0, z: 9.127, mensch: 0, glas: 0, von: [], durchgang: 5, rueck: false, quelle: 'schritte', faenge: 1, dauer: 1, hoehe: 0, grund: 'losgelassen', gut: false, rest: 1, kasten: 2, fehlen: 1, farbe: 2, ding: 3, dinge: [3], waende: [], menschen: [], liegtBis: 1 } as EreignisInhalt);
   };
 }
-const VERRAETER = ['.123', '.127', '22.77', '"schritte"', '"mensch":0', '"durchgang":2', '"kasten":2', '"ding":3', '"auf":1'];
+const VERRAETER = ['.123', '.127', '25.77', '"schritte"', '"mensch":0', '"durchgang":5', '"kasten":2', '"ding":3', '"auf":1'];
 const verraten = (s: Sicht): string[] => { const { zeit: _z, uhr: _u, sitze: _s, ...rest } = s, text = JSON.stringify(rest); return VERRAETER.filter((v) => text.includes(v)); };
 
 test('während es weg ist, steht in seiner Sicht nichts aus dem Haus; die Gegenprobe ohne Sperre findet alles', () => {
-  const r = bis(mitKlappe(3), (x) => stufe(x) === 'ruf'), leben = trubel(r), stand = { nr: r.letztesEreignis };
+  const r = mitKlappe(3), leben = trubel(r);
+  // Schon vorher ist etwas los: Auch das darf nicht nachkommen.
+  for (let i = 0; i < 80; i++) { leben(); r.schritt(); }
+  r.welt.alien.pannen = [];
+  gehe(r);
+  const stand = { nr: r.letztesEreignis };
   const gefunden = new Set<string>(), arten = new Set<string>();
   let wegTakte = 0;
   const pruefe = (): void => {
@@ -227,13 +341,15 @@ test('während es weg ist, steht in seiner Sicht nichts aus dem Haus; die Gegenp
   assert.ok(wegTakte > 400);
   assert.deepEqual([...gefunden].sort(), [...VERRAETER].sort(), 'ohne die Sperre stünde all das darin');
   // Wieder da: Es sieht das Haus, aber nichts, was in der Zwischenzeit geschah, kommt nach.
+  r.welt.alien.pannen = [];
+  handUeber(r, { x: 25, z: 9 });
   const danach = r.sichtFuer(0, 0);
   assert.ok(danach.menschen.length > 0);
-  for (const e of danach.ereignisse) if (e.um > geht && e.um < da) assert.ok(e.art.startsWith('alien') || e.art.startsWith('spiel'), `${e.art} kommt nach`);
+  for (const e of danach.ereignisse) if (e.um > geht && e.um < da) assert.ok(e.art.startsWith('alien') || e.art.startsWith('spiel') || e.art === 'panne', `${e.art} kommt nach`);
 });
 
 test('zwei Runden, in denen die Menschen Verschiedenes tun: Das Alien bekommt, solange es weg ist, Zeichen für Zeichen dasselbe', () => {
-  const still = bis(mitKlappe(3), (x) => stufe(x) === 'geht'), wild = bis(mitKlappe(3), (x) => stufe(x) === 'geht'), leben = trubel(wild);
+  const still = gehe(mitKlappe(3)), wild = gehe(mitKlappe(3)), leben = trubel(wild);
   let a = still.letztesEreignis, b = wild.letztesEreignis, verschieden = 0;
   while (istWeg(still.welt)) {
     leben();
@@ -256,26 +372,26 @@ test('wer entkommt, meldet sich sofort; alles andere im Stand bleibt wie beim We
   assert.deepEqual(r.sichtFuer(1).stand[1], { id: 1, lage: 'glas', faenge: 2 });
 });
 
-test('die Menschen erfahren die Stufe, aber nicht, wie es im Minispiel steht', () => {
+test('die Menschen erfahren die Stufe und was heil ist, aber nicht, wie es im Minispiel steht', () => {
   // Zweimal dieselbe Runde; nur in der einen löst das Alien sein Spiel.
-  const faul = runde(2, 3), fleissig = runde(2, 3), spiele = spieler(fleissig);
+  const faul = rundeMitAlien(2, 3), fleissig = rundeMitAlien(2, 3), spiele = spieler(fleissig);
   let a = 0, b = 0, gleiche = 0;
   const stufen = new Set<string>();
-  // Das erste Mal schafft es keiner früher zurück als nach WEG.vorsprung; gemessen wird am zweiten.
-  for (const q of [faul, fleissig]) bis(q, () => stufe(q) === null);
+  for (const q of [faul, fleissig]) { stoere(q, 'suppe'); repariere(q, 'suppe'); }
   a = b = faul.letztesEreignis;
-  while (!(stufe(fleissig) === 'kommt')) {
+  while (fleissig.welt.alien.pannen.length) {
     faul.schritt(); fleissig.schritt();
-    if (stufe(fleissig) === 'kommt') break;
     spiele();
+    if (!fleissig.welt.alien.pannen.length) break;
     const s = faul.sichtFuer(1, a);
     assert.equal(JSON.stringify(s), JSON.stringify(fleissig.sichtFuer(1, b)));
     a = faul.letztesEreignis; b = fleissig.letztesEreignis;
     if (s.alien.pflicht) { stufen.add(s.alien.pflicht.stufe); assert.deepEqual(Object.keys(s.alien.pflicht).sort(), ['spiel', 'stufe']); }
     if (stufe(faul) === 'weg') { gleiche++; assert.equal(s.alien.geste, 'weg'); }
   }
-  assert.deepEqual([...stufen], ['ruf', 'geht', 'weg']);
-  assert.ok(gleiche >= 100 && stufe(faul) === 'weg', `${gleiche} Takte verglichen, der eine ist noch weg`);
+  assert.deepEqual([...stufen], ['geht', 'weg']);
+  assert.ok(gleiche >= 80 && stufe(faul) === 'weg', `${gleiche} Takte verglichen, der eine ist noch weg`);
   assert.ok(fleissig.sichtFuer(0).ereignisse.some((e) => e.art === 'spielFertig'));
+  assert.ok(fleissig.sichtFuer(1).ereignisse.some((e) => e.art === 'behoben'), 'dass das Licht wieder angeht, sieht jeder');
   for (const e of fleissig.sichtFuer(1).ereignisse) assert.notEqual(EREIGNIS_FUER[e.art], 'alien');
 });

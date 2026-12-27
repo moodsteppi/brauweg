@@ -2,10 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { EreignisSicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 
-const szenen = vi.hoisted(() => [] as { ereignis: ReturnType<typeof vi.fn>; zeige: ReturnType<typeof vi.fn>; entsorgen: ReturnType<typeof vi.fn>; kameraMensch: { gier: number; drehe: ReturnType<typeof vi.fn> }; kameraAlien: { uebersicht: boolean }; ohr(): object; v: { zuLangsam(): void; abloesung?: { von: object } }; uebernimm: ReturnType<typeof vi.fn> }[]);
+const szenen = vi.hoisted(() => [] as { ereignis: ReturnType<typeof vi.fn>; zeige: ReturnType<typeof vi.fn>; greifeBei: ReturnType<typeof vi.fn>; aufMensch: ReturnType<typeof vi.fn>; entsorgen: ReturnType<typeof vi.fn>; kameraMensch: { gier: number; drehe: ReturnType<typeof vi.fn> }; kameraAlien: { uebersicht: boolean }; ohr(): object; v: { zuLangsam(): void; beiAlienschritt(ort: object, staerke: number): void; abloesung?: { von: object } }; uebernimm: ReturnType<typeof vi.fn> }[]);
 const klang = vi.hoisted(() => ({ verbinde: vi.fn(), weg: vi.fn(), gehoert: [] as string[] }));
 // jsdom hat keine Grafikkarte und keinen Lautsprecher; hier geht es nur darum, was wohin läuft.
-vi.mock('./szene', () => ({ Szene: class { constructor(v: object) { Object.assign(this, { v, uebernimm: vi.fn(), waermeVor: function* () { yield; }, ereignis: vi.fn(), zeige: vi.fn(), entsorgen: vi.fn(), kameraMensch: { gier: 0, stickgier() { return this.gier; }, drehe: vi.fn() }, kameraAlien: { uebersicht: false }, ohr: () => ({ x: 1 }) }); szenen.push(this as never); } } }));
+vi.mock('./szene', () => ({ Szene: class { constructor(v: object) { Object.assign(this, { v, uebernimm: vi.fn(), waermeVor: function* () { yield; }, ereignis: vi.fn(), zeige: vi.fn(), greifeBei: vi.fn(), aufMensch: vi.fn(() => false), entsorgen: vi.fn(), kameraMensch: { gier: 0, stickgier() { return this.gier; }, drehe: vi.fn() }, kameraAlien: { uebersicht: false }, ohr: () => ({ x: 1 }) }); szenen.push(this as never); } } }));
 vi.mock('./klang/anschluss', () => ({ verbindeJagdKlang: klang.verbinde }));
 
 // Was der Wechsel wann baut, prüft umschalten.test.ts.
@@ -77,6 +77,45 @@ describe('Anschluss', () => {
     vi.advanceTimersByTime(31);
     j.entsorgen();
     expect([szenen.map((s) => s.entsorgen.mock.calls.length), flaeche.children.length, vi.getTimerCount()]).toEqual([[1, 1], 0, 0]);
+  });
+
+  const zeiger = (art: string, x: number, mehr: object = {}): void => { flaeche.dispatchEvent(Object.assign(new Event(art, { bubbles: true, cancelable: true }), { pointerId: 1, pointerType: 'touch', clientX: x, clientY: 9, button: 0, ...mehr })); };
+  const gehen = (): void => { for (let i = 0; i < 12; i++) vi.advanceTimersByTime(30); };
+
+  it('Finger und Faust des Alien: Die Szene erfährt, wohin, der Ablauf, dass zugeschlagen wird', () => {
+    Object.defineProperty(ablauf, 'handFrei', { get: () => true });
+    const j = starteJagd({ flaeche, rolle: 'alien', guete: 'niedrig', ablauf }), s = szenen[0]!, schlage = vi.spyOn(ablauf, 'schlage').mockImplementation(() => undefined);
+    zeiger('pointerdown', 50); zeiger('pointerup', 50);
+    expect(s.zeige.mock.calls).toEqual([[{ x: 50, y: 9 }], [null]]); expect(s.greifeBei.mock.calls).toEqual([[{ x: 50, y: 9 }]]);
+    zeiger('pointerdown', 70, { pointerType: 'mouse', button: 2 }); expect(schlage).toHaveBeenCalledOnce();
+    j.entsorgen();
+  });
+  it('mit voller Hand greift der Druck auf einen Menschen nicht: Sonst fiele der Gefangene sofort hin', () => {
+    let voll = false;
+    Object.defineProperty(ablauf, 'handFrei', { get: () => true }); Object.defineProperty(ablauf, 'haeltEtwas', { get: () => voll });
+    const j = starteJagd({ flaeche, rolle: 'alien', guete: 'niedrig', ablauf }), s = szenen[0]!;
+    s.aufMensch.mockReturnValue(true);
+    zeiger('pointerdown', 50); expect(s.greifeBei).toHaveBeenCalledOnce(); zeiger('pointerup', 50); expect(s.greifeBei).toHaveBeenCalledOnce();
+    voll = true;
+    zeiger('pointerdown', 60); expect(s.greifeBei).toHaveBeenCalledOnce();
+    j.entsorgen();
+  });
+  it('nach dem Wechsel der Güte gilt die neue Szene, für den Finger wie für die Schritte, und kein Fuß setzt zweimal auf', () => {
+    Object.defineProperty(ablauf, 'handFrei', { get: () => true });
+    let tritt = vi.fn();
+    klang.verbinde.mockImplementation((q: { beiAlienschritt(f: (ort: object, staerke: number) => void): () => void }) => { tritt = vi.fn(); const ab = q.beiAlienschritt(tritt); return () => { ab(); klang.weg(); }; });
+    const j = starteJagd({ flaeche, rolle: 'alien', guete: 'hoch', ablauf }), alt = szenen[0]!, ort = { x: 1, y: 0, z: 2 };
+    alt.v.beiAlienschritt(ort, 0.5); expect(tritt).toHaveBeenCalledExactlyOnceWith(ort, 0.5);
+    alt.v.zuLangsam(); vi.advanceTimersToNextTimer();
+    szenen[1]!.v.beiAlienschritt(ort, 1); expect(tritt).toHaveBeenCalledOnce();
+    gehen();
+    const neu = szenen[1]!;
+    expect(j.szene === (neu as object)).toBe(true);
+    neu.v.beiAlienschritt(ort, 1); expect(tritt).toHaveBeenCalledTimes(2);
+    zeiger('pointerdown', 50); zeiger('pointerup', 50);
+    expect([neu.greifeBei.mock.calls.length, alt.greifeBei.mock.calls.length, alt.zeige.mock.calls.length]).toEqual([1, 0, 0]);
+    j.entsorgen();
+    neu.v.beiAlienschritt(ort, 1); expect(tritt).toHaveBeenCalledTimes(2);
   });
 
   it('nimmt dem Alien die Hand, solange es fort ist, und gibt sie danach zurück', () => {

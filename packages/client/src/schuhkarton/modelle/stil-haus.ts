@@ -1,18 +1,19 @@
 /**
- * Bastelkasten für Haus und Tisch: Farben, gemalte Muster, Werkstoffe und der `Bastler`, der alles
+ * Bastelkasten für das Haus und alles darin: Farben, gemalte Muster, Werkstoffe und der `Bastler`, der alles
  * in drei Netze legt.
  *
  * Warum drei Netze: Wände, Möbel, Türen, Bilder und Tassen wären einzeln weit über hundert
- * Zeichenaufrufe, am Handy sind für das GANZE Bild sechzig erlaubt. So sind es je Modell drei:
+ * Zeichenaufrufe, am Handy sind für das GANZE Bild sechzig erlaubt. So sind es je Bastler drei:
  *   1. Flächen, mit Farbe an den Ecken und einem Muster aus einer Texturreihe,
- *   2. Tuschelinien, 3. weiche Flecken (Kontaktschatten, Mondlicht, Lampenschein).
- * Bewegliche Teile hängen starr an Knochen, damit sie trotzdem im selben Netz bleiben.
+ *   2. Tuschelinien, 3. weiche Flecken (Kontaktschatten, Lampenschein).
+ * Bewegliche Teile hängen starr an Knochen, damit sie trotzdem im selben Netz bleiben. Was gerade nicht da ist (die Trümmer eines
+ * heilen Tischs, die hohe Wand in der Sicht des Alien), nimmt `Fertig.verstecke` ganz aus der Dreiecksliste, es kostet dann nichts.
  */
 import {
-  AddEquation, BackSide, Bone, BufferGeometry, Color, CustomBlending, DataArrayTexture, DataTexture, DoubleSide, Float32BufferAttribute,
-  Group, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshToonMaterial, OneFactor, OneMinusSrcAlphaFactor, Quaternion,
+  AddEquation, BackSide, Bone, Box3, BufferGeometry, Color, CustomBlending, DataArrayTexture, DataTexture, DoubleSide, Float32BufferAttribute,
+  LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshToonMaterial, OneFactor, OneMinusSrcAlphaFactor, Quaternion,
   RedFormat, RepeatWrapping, SRGBColorSpace, ShaderMaterial, ShapeUtils, Skeleton, SkinnedMesh, Uint16BufferAttribute, Vector2,
-  Vector3, type Material,
+  Sphere, Vector3, type Frustum, type Material, type Object3D,
 } from 'three';
 
 export type Guete = 'hoch' | 'niedrig';
@@ -112,28 +113,64 @@ const SCHICHTEN: readonly { name: string; kachel: number; grund: string; bild?: 
     for (const y of [0, 0.5, 1]) strich(c, '#e6c596', 0.09, -0.1, y, 1.1, y);
   } },
   { name: 'stift', kachel: 1, grund: '#ffffff', male(c, z) { schraffur(c, z, '#8d8478', 46, 0.02); schraffur(c, z, '#ffffff', 20, 0.016); } },
-  { name: 'wohnen', kachel: 1.5, grund: '#cfe2bb', male(c, z) {
-    c.fillStyle = '#c0d9a9'; c.fillRect(0, 0, 0.25, 1); c.fillRect(0.5, 0, 0.25, 1);
-    schraffur(c, z, '#a9c794', 24, 0.006);
-    for (const [x, y] of [[0.125, 0.2], [0.375, 0.7], [0.625, 0.2], [0.875, 0.7]] as const) {
-      strich(c, '#6d9a63', 0.012, x, y + 0.1, x, y - 0.06);
-      rund(c, '#7fae70', x - 0.035, y + 0.03, 0.036, 0.017, 0.7); rund(c, '#7fae70', x + 0.035, y + 0.03, 0.036, 0.017, -0.7);
-      rund(c, '#c2604f', x, y - 0.075, 0.03); rund(c, '#fbf7ec', x, y - 0.075, 0.011);
+  // Tapeten des Alien: Ein Mensch reicht einer Blume gerade bis zum Blatt.
+  { name: 'wohnen', kachel: 5.2, grund: '#c9dcb4', male(c, z) {
+    for (let i = 0; i < 4; i++) { c.fillStyle = i % 2 ? '#c9dcb4' : '#bcd3a5'; c.fillRect(i / 4, 0, 0.25, 1); }
+    for (let i = 0; i < 4; i++) strich(c, '#e6efd6', 0.006, i / 4, 0, i / 4, 1);
+    schraffur(c, z, '#a5c08f', 40, 0.004);
+    for (const [x, y, t] of [[0.125, 0.24, 0], [0.375, 0.74, 1], [0.625, 0.24, 2], [0.875, 0.74, 0]] as const) {
+      strich(c, '#6d9a63', 0.009, x, y + 0.17, x - 0.02, y + 0.08, x + 0.02, y, x, y - 0.07);
+      rund(c, '#7fae70', x - 0.045, y + 0.06, 0.045, 0.018, 0.7); rund(c, '#7fae70', x + 0.045, y + 0.1, 0.045, 0.018, -0.7);
+      const farbe = ['#c2604f', '#dba63c', '#fbf7ec'][t]!;
+      for (let i = 0; i < 6; i++) { const w = (i / 6) * 6.283; rund(c, farbe, x + Math.cos(w) * 0.035, y - 0.09 + Math.sin(w) * 0.035, 0.024); }
+      rund(c, t === 1 ? '#7a3358' : '#dba63c', x, y - 0.09, 0.02);
     }
   } },
-  { name: 'schlafen', kachel: 1.7, grund: '#7fabb9', male(c, z) {
-    schraffur(c, z, '#6c9aaa', 40, 0.01);
-    for (const [x, y, r, g] of [[0.2, 0.2, 0.055, 1], [0.7, 0.36, 0.075, 0], [0.34, 0.68, 0.075, 0], [0.84, 0.84, 0.055, 1], [0.52, 0.06, 0.03, 0], [0.06, 0.5, 0.03, 1], [0.6, 0.6, 0.03, 1]] as const) {
+  { name: 'schlafen', kachel: 5.6, grund: '#7fabb9', male(c, z) {
+    schraffur(c, z, '#6c9aaa', 70, 0.006);
+    for (const [x, y, r, g] of [[0.2, 0.2, 0.05, 1], [0.7, 0.36, 0.07, 0], [0.34, 0.68, 0.07, 0], [0.84, 0.84, 0.05, 1], [0.52, 0.06, 0.02, 0], [0.06, 0.5, 0.02, 1], [0.6, 0.6, 0.02, 1], [0.92, 0.1, 0.02, 0], [0.14, 0.88, 0.02, 0]] as const) {
       stern(c, g ? '#fbf7ec' : '#ecc76c', x, y, r, z() * 0.8 - 0.4);
     }
+    rund(c, '#fbf7ec', 0.5, 0.88, 0.055); rund(c, '#7fabb9', 0.525, 0.87, 0.048);
   } },
-  { name: 'kueche', kachel: 1.2, grund: '#f7e9c4', male(c, z) {
+  { name: 'kueche', kachel: 4.4, grund: '#f7e9c4', male(c, z) {
     c.fillStyle = '#eccb80';
     for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) if ((i + j) % 2) c.fillRect(i / 4, j / 4, 0.25, 0.25);
-    schraffur(c, z, '#dba63c', 22, 0.006);
-    for (let i = 0; i < 4; i++) { c.globalAlpha = 0.6; strich(c, '#fffaf0', 0.012, i / 4, -0.1, i / 4, 1.1); strich(c, '#fffaf0', 0.012, -0.1, i / 4, 1.1, i / 4); }
+    schraffur(c, z, '#dba63c', 40, 0.004);
+    for (let i = 0; i < 4; i++) { c.globalAlpha = 0.6; strich(c, '#fffaf0', 0.008, i / 4, -0.1, i / 4, 1.1); strich(c, '#fffaf0', 0.008, -0.1, i / 4, 1.1, i / 4); }
     c.globalAlpha = 1;
-    rund(c, '#c2604f', 0.375, 0.375, 0.045); rund(c, '#c2604f', 0.875, 0.875, 0.045);
+    for (const [x, y] of [[0.375, 0.375], [0.875, 0.875]] as const) {
+      // Kirschen.
+      strich(c, '#527f55', 0.007, x - 0.035, y + 0.03, x, y - 0.06); strich(c, '#527f55', 0.007, x + 0.035, y + 0.045, x, y - 0.06);
+      rund(c, '#6f9f63', x + 0.03, y - 0.062, 0.03, 0.013, -0.4);
+      rund(c, '#c2604f', x - 0.036, y + 0.045, 0.03); rund(c, '#c2604f', x + 0.036, y + 0.06, 0.03);
+      rund(c, '#f0b7a8', x - 0.045, y + 0.036, 0.007); rund(c, '#f0b7a8', x + 0.027, y + 0.051, 0.007);
+    }
+  } },
+  { name: 'werken', kachel: 4, grund: '#b9c7bd', male(c, z) {
+    schraffur(c, z, '#a4b5aa', 60, 0.006);
+    // Lochwand.
+    for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) { rund(c, '#8b9d92', (i + 0.5) / 8, (j + 0.5) / 8, 0.011); rund(c, '#5c6b63', (i + 0.5) / 8, (j + 0.5) / 8 + 0.002, 0.007); }
+    for (const x of [0, 0.5]) { strich(c, '#cfdad2', 0.008, x, -0.1, x, 1.1); strich(c, '#8b9d92', 0.004, x + 0.007, -0.1, x + 0.007, 1.1); }
+  } },
+  // Das kleine Haus der Menschen: Ziegel, so klein wie sie selbst.
+  { name: 'ziegel', kachel: 1.6, grund: '#e9cdb6', male(c, z) {
+    const toene = ['#c2604f', '#b9564a', '#cc6d58', '#b55f4c'];
+    for (let j = 0; j < 6; j++) for (let i = -1; i < 4; i++) {
+      c.fillStyle = toene[(i * 5 + j * 3 + 20) % 4]!;
+      c.fillRect((i + (j % 2) * 0.5) / 4 + 0.008, j / 6 + 0.012, 0.25 - 0.016, 1 / 6 - 0.024);
+    }
+    schraffur(c, z, '#a2473b', 26, 0.006);
+  } },
+  { name: 'flausch', kachel: 2.6, grund: '#ffffff', male(c, z) {
+    for (let i = 0; i < 90; i++) { const x = z(), y = z(), l = 0.02 + z() * 0.02; c.globalAlpha = 0.22; strich(c, z() < 0.5 ? '#5b5048' : '#ffffff', 0.008, x, y, x + l, y - l, x + 2 * l, y - l, x + 3 * l, y); }
+    c.globalAlpha = 1;
+  } },
+  { name: 'karo', kachel: 3, grund: '#fbf4e6', male(c, z) {
+    c.globalAlpha = 0.55; c.fillStyle = '#c2604f';
+    for (let i = 0; i < 2; i++) { c.fillRect(i / 2, 0, 0.25, 1); c.fillRect(0, i / 2, 1, 0.25); }
+    c.globalAlpha = 1;
+    schraffur(c, z, '#fbf4e6', 30, 0.004);
   } },
   { name: 'band', kachel: 0.6, grund: '#ffffff', male(c, z) {
     for (let i = 0; i < 9; i++) { c.globalAlpha = 0.35; strich(c, z() < 0.5 ? '#c9b27a' : '#ffffff', 0.03, z(), -0.05, z(), 1.05); }
@@ -144,13 +181,6 @@ const SCHICHTEN: readonly { name: string; kachel: number; grund: string; bild?: 
     c.globalAlpha = 1;
   } },
   { name: 'tischholz', kachel: 13, grund: '#ffffff', male(c, z) { maserung(c, z, '#8a5426', 60, 0.004); maserung(c, z, '#fff3dc', 24, 0.005); } },
-  { name: 'matte', kachel: 2, grund: '#ffffff', male(c) {
-    c.globalAlpha = 0.55;
-    strich(c, '#ffffff', 0.02, 0, -0.1, 0, 1.1); strich(c, '#ffffff', 0.02, 1, -0.1, 1, 1.1);
-    c.globalAlpha = 0.4;
-    for (let i = 0; i < 4; i++) { strich(c, '#d6e4dc', 0.009, i / 4, -0.1, i / 4, 1.1); strich(c, '#d6e4dc', 0.009, -0.1, i / 4, 1.1, i / 4); }
-    c.globalAlpha = 1;
-  } },
   // Kinderzeichnung des Aliens: es selbst, riesig, mit zwei Menschen an der Hand.
   { name: 'wirDrei', kachel: 1, grund: '#fbf7ec', bild: true, male(c, z) {
     c.save(); c.beginPath(); c.rect(0, 0.78, 1, 0.22); c.clip(); schraffur(c, z, '#7fae70', 60, 0.03); schraffur(c, z, '#7fae70', 60, 0.03); c.restore();
@@ -182,7 +212,7 @@ const SCHICHTEN: readonly { name: string; kachel: number; grund: string; bild?: 
     strich(c, '#c2604f', 0.012, 0.72, 0.31, 0.78, 0.35, 0.8, 0.28);
   } },
 ];
-export type Muster = 'papier' | 'dielen' | 'pappe' | 'welle' | 'stift' | 'wohnen' | 'schlafen' | 'kueche' | 'band' | 'stoff' | 'tischholz' | 'matte' | 'wirDrei' | 'herz' | 'heftseite';
+export type Muster = 'papier' | 'dielen' | 'pappe' | 'welle' | 'stift' | 'wohnen' | 'schlafen' | 'kueche' | 'werken' | 'ziegel' | 'flausch' | 'karo' | 'band' | 'stoff' | 'tischholz' | 'wirDrei' | 'herz' | 'heftseite';
 const SCHICHT = new Map(SCHICHTEN.map((s, i) => [s.name, { nummer: i, kachel: s.kachel, bild: s.bild === true }]));
 
 function maleMuster(guete: Guete): DataArrayTexture {
@@ -199,7 +229,7 @@ function maleMuster(guete: Guete): DataArrayTexture {
       c.fillStyle = s.grund;
       c.fillRect(0, 0, 1, 1);
       // Neunmal versetzt mit demselben Zufall: So geht jeder Strich über die Kachelkante nahtlos weiter.
-      for (let k = 0; k < (s.bild || s.name === 'wohnen' || s.name === 'kueche' || s.name === 'welle' ? 1 : 9); k++) {
+      for (let k = 0; k < (s.bild || s.name === 'wohnen' || s.name === 'kueche' || s.name === 'welle' || s.name === 'karo' || s.name === 'ziegel' ? 1 : 9); k++) {
         const dx = k === 0 ? 0 : ((k % 3) - 1), dy = k === 0 ? 0 : Math.floor(k / 3) - 1;
         if (k > 0 && dx === 0 && dy === 0) continue;
         c.setTransform(n, 0, 0, n, dx * n, dy * n);
@@ -219,7 +249,7 @@ function maleMuster(guete: Guete): DataArrayTexture {
   return t;
 }
 
-/** Haus und Tisch teilen sich die Muster; das letzte Modell räumt sie weg. */
+/** Alle Modelle teilen sich die Muster; das letzte räumt sie weg. */
 const lager = new Map<Guete, { bild: DataArrayTexture; nutzer: number }>();
 function hole(guete: Guete): DataArrayTexture {
   let e = lager.get(guete);
@@ -311,8 +341,9 @@ function linienstoff(u: Uniformen): ShaderMaterial {
           float l = length(weg);
           vec2 r = l > 1e-6 ? weg / l : vec2(1.0, 0.0);
           p.xy += (vec2(-r.y, r.x) * aSeite.x - r * 0.5) * breite * 0.62;
-          // Ein Hauch zur Kamera hin, sonst flimmert die halbe Linie in der Fläche.
-          p.xyz *= 1.0 - min(0.2, 0.012 / max(0.05, -p.z) + 0.0012);
+          // Ein Hauch zur Kamera hin, sonst flimmert die halbe Linie in der Fläche. Gemessen am Abstand, nicht an der Tiefe: Was seitlich
+          // an der Nahebene endet, rückte sonst um halbe Meter vor und schiene durch die nächste Wand.
+          p.xyz *= 1.0 - min(0.2, 0.012 / max(0.05, length(p.xyz)) + 0.0012);
         }
         gl_Position = projectionMatrix * p;
       }`,
@@ -403,6 +434,8 @@ export interface Anstrich {
   licht?: readonly [number, number];
   /** Muster um 90° drehen. */
   quer?: boolean;
+  /** So viel größer als sonst ist das Muster: Dielen und Stoff des Alien. */
+  gross?: number;
 }
 export type P2 = readonly [number, number];
 
@@ -458,6 +491,7 @@ export class Bastler {
   private readonly linien = new Topf(['aEnde', 3], ['aSeite', 2]);
   private readonly flecken = new Topf(['uv', 2], ['aLicht', 2], ['aMass', 3]);
   private readonly knochen: Bone[] = [];
+  get gelenke(): readonly Bone[] { return this.knochen; }
   private hier = new Matrix4();
   private jetzt = 0;
 
@@ -489,10 +523,11 @@ export class Bastler {
     t.farbe.push(ton.r, ton.g, ton.b);
     t.knochen.push(this.jetzt);
     t.mehr.normal!.werte.push(n.x, n.y, n.z);
+    const kachel = s.kachel * (a.gross ?? 1);
     if (s.bild) t.mehr.uv!.werte.push(u, 1 - v);
-    else if (a.quer) t.mehr.uv!.werte.push(v / s.kachel, u / s.kachel);
+    else if (a.quer) t.mehr.uv!.werte.push(v / kachel, u / kachel);
     // Gemalt wird von oben nach unten, gebaut von unten nach oben; ohne das Minus stünden die Blumen kopf.
-    else t.mehr.uv!.werte.push(u / s.kachel, -v / s.kachel);
+    else t.mehr.uv!.werte.push(u / kachel, -v / kachel);
     t.mehr.aMuster!.werte.push(s.nummer);
     t.mehr.aLicht!.werte.push(a.licht?.[0] ?? 0, a.licht?.[1] ?? 0);
     return t.zahl - 1;
@@ -567,8 +602,10 @@ export class Bastler {
     }
   }
 
+  /** Quader, der mit seiner Rückseite (−z) an etwas anliegt: Leiste, Schublade, Bilderrahmen. Hinten ist nichts, und nur vorn sind Kanten; das ist die Hälfte der Dreiecke. */
+  brett(b: number, h: number, t: number, a: Anstrich = {}): void { this.quader(b, h, t, a, 0, undefined, true); }
   /** Quader: x und z mittig, y ab Unterkante. `schief` verzieht die Ecken wie bei Handarbeit. */
-  quader(b: number, h: number, t: number, a: Anstrich = {}, schief = 0, z: () => number = () => 0.5): void {
+  quader(b: number, h: number, t: number, a: Anstrich = {}, schief = 0, z: () => number = () => 0.5, anliegend = false): void {
     const d = (): number => (z() - 0.5) * 2 * schief;
     const e = [0, 1, 2, 3, 4, 5, 6, 7].map((i): [number, number, number] => [(i & 1 ? b : -b) / 2 + d(), (i & 2 ? h : 0) + (i & 2 ? d() : 0), (i & 4 ? t : -t) / 2 + d()]);
     const seiten: [number, number, number, number, number, number, number, number, number][] = [
@@ -577,12 +614,14 @@ export class Bastler {
     ];
     const ton = alsFarbe(a.farbe ?? FARBE.weiss), linie = a.linie ?? 1;
     for (const [i, j, k, l, nx, ny, nz, u, v] of seiten) {
+      if (anliegend && nz < 0) continue;
       const n = this.richtung(nx, ny, nz);
       const nr = ([[i, 0, 0], [j, u, 0], [k, u, v], [l, 0, v]] as const).map(([q, uu, vv]) => this.ecke(this.punkt(...e[q]!), n, uu, vv, a, ton));
       this.flaechen.index.push(nr[0]!, nr[1]!, nr[2]!, nr[0]!, nr[2]!, nr[3]!);
     }
     if (linie > 0) {
       for (const [p, q] of [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]] as const) {
+        if (anliegend && p < 4) continue;
         this.linie(e[p]!, e[q]!, linie, a.linienfarbe ?? FARBE.tinte);
       }
     }
@@ -656,6 +695,12 @@ export class Bastler {
       return [Math.max(0, Math.cos(w)) * r, Math.sin(w) * ry];
     }), ecken, a, -1);
   }
+  /** Gepolstertes: ein Umriss (gegen den Uhrzeiger, von oben gesehen, oben ist −z), je Stufe um seine Mitte vergrößert und in dieser Höhe. */
+  polster(umriss: readonly P2[], stufen: readonly (readonly [anteil: number, y: number])[], a: Anstrich = {}, hart = 0.2): void {
+    this.ringe(stufen.map(([g, y]) => umriss.map(([x, z]) => this.punkt(x * g, y, -z * g))), a, hart);
+  }
+  /** Haut über freie Querschnitte, etwa für einen Schuh. Jeder Ring hat gleich viele Punkte und läuft gleich herum: vom ersten zum letzten geschaut mit dem Uhrzeiger. */
+  haut(ringe: readonly (readonly (readonly [number, number, number])[])[], a: Anstrich = {}, hart = 0.3): void { this.ringe(ringe.map((r) => r.map((q) => this.punkt(...q))), a, hart); }
   /** Schlauch entlang einer Punktreihe; der Radius darf sich ändern. */
   schlauch(punkte: readonly (readonly [number, number, number])[], radius: number | ((t: number) => number), ecken: number, a: Anstrich = {}): void {
     const p = punkte.map((q) => this.punkt(...q)), dreh = new Quaternion(), hoch = new Vector3(0, 1, 0);
@@ -699,17 +744,17 @@ export class Bastler {
   /**
    * Alles in drei Netze. Mit Gelenken hängen sie an einem gemeinsamen Skelett. `ohneBis` lässt alle Tuschebänder bis zu
    * dieser Breite weg: Am Handy sind sie schmaler als ein Bildpunkt und kosten trotzdem zwei Dreiecke je Strich.
+   * `satz`: Mehrere Bastler können sich die Werkstoffe teilen; wer ihn mitbringt, entsorgt ihn auch.
+   * `ortsfest`: Gelenke, die nichts verschieben, höchstens in der Höhe stauchen. Was daran hängt, lässt `siehe` stückweise weg, wenn es
+   * nicht im Bild ist. `bereiche`: Gelenke, die sich bewegen, aber nie aus dieser Säule heraus; für sie gilt dasselbe.
    */
-  fertig(eltern: Group, guete: Guete, ohneBis = 0): Fertig {
+  fertig(eltern: Object3D, guete: Guete, ohneBis = 0, satz?: Stoffsatz, ortsfest: Iterable<Bone> = [], bereiche: Iterable<readonly [Bone, Saeule]> = []): Fertig {
     if (ohneBis > 0) {
       const { index, mehr } = this.linien, seite = mehr.aSeite!.werte;
       this.linien.index = index.filter((_, i) => { const e = index[i - (i % 3)]! * 2; return seite[e] === 0 || seite[e + 1]! > ohneBis; });
     }
-    const beweglich = this.knochen.length > 0;
-    const uniformen: Uniformen = { uTag: { value: 1 }, uZeit: { value: 0 } };
-    const muster = hole(guete), verlauf = stufen();
-    const stoffe: Material[] = [flaechenstoff(muster, verlauf, uniformen), linienstoff(uniformen), fleckenstoff(uniformen)];
-    const geometrien = [this.flaechen, this.linien, this.flecken].map((t) => t.geometrie(beweglich));
+    const beweglich = this.knochen.length > 0, eigen = satz ? null : new Stoffsatz(guete), { stoffe, uniformen } = satz ?? eigen!;
+    const toepfe = [this.flaechen, this.linien, this.flecken], geometrien = toepfe.map((t) => t.geometrie(beweglich));
     // Die Teile stehen schon in den Maßen ihres Gelenks, also ist jede Bindelage die Einheit.
     const skelett = beweglich ? new Skeleton(this.knochen, this.knochen.map(() => new Matrix4())) : null;
     if (skelett) eltern.add(...this.knochen);
@@ -726,24 +771,138 @@ export class Bastler {
     });
     // Linien nach den Flächen: Verdeckte Tusche muss die Grafikkarte dann gar nicht erst malen.
     netze[1]!.renderOrder = 1;
-    let weg = false;
+    const nummer = new Map(this.knochen.map((b, i) => [b, i])), alsNummern = (l: Iterable<Bone>): Set<number> => new Set([...l].map((b) => nummer.get(b)!));
+    const fest = alsNummern(ortsfest), raum = new Map([...bereiche].map(([b, s]) => [nummer.get(b)!, s])), listen = toepfe.map((t, i) => new Dreiecksliste(t, geometrien[i]!, fest, raum, i === 0 && guete === 'hoch'));
+    const [flaechen] = listen;
+    netze[0]!.onBeforeShadow = () => { flaechen!.zeige(true); };
+    netze[0]!.onAfterShadow = () => { flaechen!.zeige(false); };
+    let weg = false, vorher = '', nicht: ReadonlySet<number> = new Set(), ohne: ReadonlySet<number> = new Set(), weit: ReadonlySet<number> = new Set();
     return {
       netze, uniformen,
+      verstecke(teile, schattenlos = [], fern = []) {
+        nicht = alsNummern(teile); ohne = alsNummern(schattenlos); weit = alsNummern(fern);
+        const jetzt = [nicht, ohne, weit].map((l) => [...l].join()).join('|');
+        if (jetzt === vorher) return;
+        vorher = jetzt;
+        for (const l of listen) l.ordne(nicht, ohne, weit);
+      },
+      siehe(blick) { for (const l of listen) if (l.siehe(blick)) l.ordne(nicht, ohne, weit); },
       entsorgen() {
         if (weg) return;
         weg = true;
         for (const g of geometrien) g.dispose();
-        for (const s of stoffe) s.dispose();
         skelett?.dispose();
-        verlauf.dispose();
-        gibZurueck(guete);
+        eigen?.entsorgen();
       },
     };
   }
 }
 
+/** Kantenlänge der Stücke, in die Ortsfestes zerfällt. Kleinere sparen mehr Dreiecke, müssen aber öfter neu sortiert werden. */
+const STUECK = 6;
+/** Unten und oben getrennt: Hinter den Wänden des kleinen Hauses schaut von einem großen Möbel nur der obere Teil hervor. */
+const GESCHOSS = 3;
+/** So viel mehr als das Bild gilt als sichtbar, und so weit reicht ein Schatten von außen hinein. */
+const RESERVE = 0.6, SCHATTENWEIT = 4;
+/** Kürzere Striche sind von weitem nur noch ein paar Bildpunkte lang und kosten doch zwei Dreiecke. */
+const KURZ = 0.3;
+interface Stueck { b: number; von: number; bis: number; kurz: boolean; kugel: Sphere | null; saeule: Saeule | null; /** 0 gar nicht, 1 nur sein Schatten, 2 Bild und Schatten, 3 nur Bild. */ da: 0 | 1 | 2 | 3 }
+/** Die Dreiecke eines Netzes nach Gelenken und Orten, damit sich ganze Teile herausnehmen lassen: erst was nur Schatten wirft, dann beides, dann nur Bild. */
+class Dreiecksliste {
+  private readonly alle: Uint16Array | Uint32Array;
+  private readonly stuecke: Stueck[] = [];
+  /** Ab hier steht es im Bild, bis hier wirft es Schatten. */
+  private bildAb = 0;
+  private schattenBis: number;
+  private zahl: number;
+  constructor(t: Topf, private readonly g: BufferGeometry, ortsfest: ReadonlySet<number>, bereiche: ReadonlyMap<number, Saeule>, private readonly wirft: boolean) {
+    const seite = t.mehr.aSeite?.werte, ende = t.mehr.aEnde?.werte, gruppen = new Map<string, { b: number; kurz: boolean; index: number[]; kiste: Box3 | null }>(), p = [new Vector3(), new Vector3(), new Vector3()], kiste = new Box3();
+    for (let i = 0; i < t.index.length; i += 3) {
+      const drei = [t.index[i]!, t.index[i + 1]!, t.index[i + 2]!], b = t.knochen[drei[0]!]!;
+      let wo = `${b}`, um: Box3 | null = null;
+      if (ortsfest.has(b)) {
+        kiste.setFromPoints(p.map((v, j) => v.fromArray(t.ort, drei[j]! * 3)));
+        // Was größer ist als ein Stück, Wände und Böden, bleibt immer da: Es sind wenige Dreiecke.
+        if (kiste.max.x - kiste.min.x < STUECK && kiste.max.z - kiste.min.z < STUECK) { um = kiste; wo += `,${Math.floor((kiste.min.x + kiste.max.x) / 2 / STUECK)},${Math.floor((kiste.min.z + kiste.max.z) / 2 / STUECK)},${kiste.max.y > GESCHOSS ? 1 : 0}`; }
+      }
+      const e0 = drei[0]! * 3, kurz = !!seite && !!ende && seite[drei[0]! * 2] !== 0 && Math.hypot(t.ort[e0]! - ende[e0]!, t.ort[e0 + 1]! - ende[e0 + 1]!, t.ort[e0 + 2]! - ende[e0 + 2]!) < KURZ;
+      if (kurz) wo += 'k';
+      let e = gruppen.get(wo);
+      if (!e) gruppen.set(wo, (e = { b, kurz, index: [], kiste: um && new Box3() }));
+      e.index.push(...drei);
+      if (um) e.kiste!.union(um);
+    }
+    this.alle = (g.index!.array as Uint16Array | Uint32Array).slice();
+    let n = 0;
+    for (const { b, kurz, index, kiste: k } of gruppen.values()) {
+      this.alle.set(index, n);
+      // Gestauchtes rutscht zum Boden; der gehört deshalb immer dazu.
+      if (k) k.min.y = Math.min(0, k.min.y);
+      const saeule = k ? { x: (k.min.x + k.max.x) / 2, z: (k.min.z + k.max.z) / 2, weit: Math.hypot(k.max.x - k.min.x, k.max.z - k.min.z) / 2 + RESERVE, oben: k.max.y + 0.1 } : bereiche.get(b) ?? null;
+      const kugel = k ? k.getBoundingSphere(new Sphere()) : saeule && new Sphere(new Vector3(saeule.x, saeule.oben / 2, saeule.z), Math.hypot(saeule.weit, saeule.oben / 2));
+      this.stuecke.push({ b, kurz, von: n, bis: n += index.length, kugel, saeule, da: 2 });
+    }
+    this.schattenBis = this.zahl = n;
+    this.zeige(false);
+    (g.index!.array as Uint16Array | Uint32Array).set(this.alle);
+  }
+  /** Stellt fest, was im Bild ist. Liefert, ob sich daran etwas geändert hat. */
+  siehe({ blick, frei, nah }: Blick): boolean {
+    let neu = false;
+    for (const s of this.stuecke) if (s.kugel) {
+      const r = s.kugel.radius, dicht = nah(s.kugel), offen = !(s.kurz && !dicht) && frei(s.saeule!), wirft = this.wirft && dicht;
+      s.kugel.radius = r + RESERVE;
+      let da: Stueck['da'] = offen && blick.intersectsSphere(s.kugel) ? (wirft ? 2 : 3) : 0;
+      if (da === 0 && offen && wirft) { s.kugel.radius = r + SCHATTENWEIT; if (blick.intersectsSphere(s.kugel)) da = 1; }
+      s.kugel.radius = r;
+      if (da !== s.da) { s.da = da; neu = true; }
+    }
+    return neu;
+  }
+  ordne(nicht: ReadonlySet<number>, schattenlos: ReadonlySet<number>, fern: ReadonlySet<number>): void {
+    const ziel = this.g.index!.array as Uint16Array | Uint32Array;
+    let n = 0;
+    const lege = (nur: 1 | 2 | 3): void => { for (const s of this.stuecke) if (!nicht.has(s.b) && !(s.kurz && fern.has(s.b)) && (s.da === 2 && schattenlos.has(s.b) ? 3 : s.da) === nur && !(nur === 1 && schattenlos.has(s.b))) { ziel.set(this.alle.subarray(s.von, s.bis), n); n += s.bis - s.von; } };
+    lege(1);
+    this.bildAb = n;
+    lege(2);
+    this.schattenBis = n;
+    lege(3);
+    this.zahl = n;
+    this.zeige(false);
+    this.g.index!.needsUpdate = true;
+  }
+  zeige(schatten: boolean): void { if (schatten) this.g.setDrawRange(0, this.schattenBis); else this.g.setDrawRange(this.bildAb, this.zahl - this.bildAb); }
+}
+
+/** Die drei Werkstoffe samt Mustern. */
+export class Stoffsatz {
+  readonly uniformen: Uniformen = { uTag: { value: 1 }, uZeit: { value: 0 } };
+  readonly stoffe: readonly Material[];
+  private readonly verlauf = stufen();
+  private weg = false;
+  constructor(private readonly guete: Guete) {
+    this.stoffe = [flaechenstoff(hole(guete), this.verlauf, this.uniformen), linienstoff(this.uniformen), fleckenstoff(this.uniformen)];
+  }
+  entsorgen(): void {
+    if (this.weg) return;
+    this.weg = true;
+    for (const s of this.stoffe) s.dispose();
+    this.verlauf.dispose();
+    gibZurueck(this.guete);
+  }
+}
+
+/** Ein Teil des Hauses, wie es im Grundriss steht, und wie hoch es ragt. */
+export interface Saeule { x: number; z: number; weit: number; oben: number }
+/** `frei`: Verdeckt es keine Wand? `nah`: So nah, dass man seinen Schatten und die kurzen Striche vermisste? */
+export interface Blick { blick: Frustum; frei: (s: Saeule) => boolean; nah: (k: Sphere) => boolean }
 export interface Fertig {
   netze: Mesh[];
   uniformen: Uniformen;
+  /** Was an diesen Gelenken hängt, wird gar nicht erst gezeichnet; was an `schattenlos` hängt, wirft keinen Schatten; `fern` steht ohne seine kurzen Striche da. Nur bei Änderung rufen. */
+  verstecke: (teile: Iterable<Bone>, schattenlos?: Iterable<Bone>, fern?: Iterable<Bone>) => void;
+  /** Lässt weg, was an ortsfesten Gelenken oder solchen mit Bereich hängt und von hier aus nicht zu sehen ist. */
+  siehe: (blick: Blick) => void;
   entsorgen: () => void;
 }

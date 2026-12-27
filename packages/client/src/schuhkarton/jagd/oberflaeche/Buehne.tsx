@@ -1,11 +1,24 @@
 /** Die beiden Bühnen der Übung als Zeichnung. Hundert Einheiten sind ein Meter; wer tiefer im Bild steht, steht etwas höher. */
-import { useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 
 import { t } from '../../../i18n';
 import { FARBE } from '../../farben';
 import { AlienArm, MenschG, type Haltung } from '../../oberflaeche/rahmen/Figuren';
-import { Busch, Fluchtschild, Fortschritt, Garten, Glas, HAUSFARBE, Kaestchen, Klappe, TINTE, Tisch, Wand, Wellen, Zeiger } from './Kulisse';
-import { ALIENBREITE, BUSCH, HAUSWAND, KASTENPLATZ, STERN, TISCH, TISCHGLAS, TISCHPLATZ, type AlienUebung, type MenschUebung, type Punkt } from './uebungslauf';
+import { alienEingabe, type Zeiger as Fingerstelle } from '../eingabe/alien';
+import { Fluchtschild, Fortschritt, Garten, Glas, HAUSFARBE, Kaestchen, Klappe, Risse, Sterne, TINTE, Tisch, Truemmer, Wand, Zeiger } from './Kulisse';
+import { ALIENBREITE, HAUSWAND, KASTENPLATZ, MAUSWAND, STERN, ALIENTISCH, TISCHGLAS, TISCHPLATZ, type AlienUebung, type Figur, type MenschUebung, type Punkt } from './uebungslauf';
+
+/** Wie groß die Bühne gerade ist, in Bildpunkten; null, solange sie noch nirgends steht. */
+function useMass(flaeche: RefObject<Element | null>): { b: number; h: number } | null {
+  const [mass, setMass] = useState<{ b: number; h: number } | null>(null);
+  useLayoutEffect(() => {
+    const miss = (): void => { const r = flaeche.current?.getBoundingClientRect(); if (r?.width && r.height) setMass({ b: r.width, h: r.height }); };
+    miss();
+    window.addEventListener('resize', miss);
+    return () => window.removeEventListener('resize', miss);
+  }, [flaeche]);
+  return mass;
+}
 
 // ---------------------------------------------------------------- Mensch
 
@@ -28,6 +41,7 @@ function ziel(u: MenschUebung): { x: number; y: number } | null {
   switch (u.aufgabe) {
     case 'verstecken': return u.unterDemTisch ? null : { x: px(TISCHPLATZ.x), y: py(0.45, TISCHPLATZ.z) };
     case 'kasten': return { x: px(KASTENPLATZ.x), y: py(0.85, KASTENPLATZ.z) };
+    case 'geheimweg': return { x: px(MAUSWAND - 0.1), y: py(1.65, 2) };
     case 'klappe': return { x: px(HAUSWAND - 0.5), y: py(1.6, 2) };
     default: return null;
   }
@@ -36,18 +50,8 @@ function ziel(u: MenschUebung): { x: number; y: number } | null {
 const Streifen = ({ von, bis, farbe }: { von: number; bis: number; farbe: string }): ReactNode => Array.from({ length: Math.ceil((bis - von) / 80) }, (_, i) => <rect key={i} x={von + i * 80} y={-2400} width="26" height={2400} fill={farbe} />);
 
 export function MenschBuehne({ u, kamera }: { u: MenschUebung; kamera: RefObject<Kamera | null> & { current: Kamera | null } }): ReactNode {
-  const flaeche = useRef<SVGSVGElement>(null), [bild, setBild] = useState({ b: HOCH * 2, h: HOCH });
-  useLayoutEffect(() => {
-    const miss = (): void => {
-      const r = flaeche.current?.getBoundingClientRect();
-      if (!r?.height || !r.width) return;
-      const h = Math.max(HOCH, (BREIT * r.height) / r.width);
-      setBild({ b: (h * r.width) / r.height, h });
-    };
-    miss();
-    window.addEventListener('resize', miss);
-    return () => window.removeEventListener('resize', miss);
-  }, []);
+  const flaeche = useRef<SVGSVGElement>(null), mass = useMass(flaeche) ?? { b: 2, h: 1 };
+  const h = Math.max(HOCH, (BREIT * mass.h) / mass.b), bild = { b: (h * mass.b) / mass.h, h };
   const f = u.figur, fx = px(f.x), fy = py(f.y, f.z);
   // Weich hinterher. Links von der Mitte, weil es immer nach rechts geht.
   const nx = fx - bild.b * 0.4, ny = fy - bild.h * 0.62, k = kamera.current;
@@ -55,11 +59,12 @@ export function MenschBuehne({ u, kamera }: { u: MenschUebung; kamera: RefObject
   const { x: kx, y: ky } = kamera.current;
 
   const wippt = f.amBoden && f.tempo > 0.5 ? Math.abs(Math.sin(u.zeit * (f.tempo > 2.4 ? 13 : 7))) * (f.tempo > 2.4 ? 9 : 4) : 0;
-  const z = ziel(u), hinten = py(0, 0), aussen = px(HAUSWAND), mitte = py(0, 2), tisch = px(TISCHPLATZ.x);
+  const z = ziel(u), hinten = py(0, 0), aussen = px(HAUSWAND), maus = px(MAUSWAND), mitte = py(0, 2), tisch = px(TISCHPLATZ.x);
   const { klappe } = u.schloesser, figurHinten = f.z < KASTENPLATZ.z;
   return (
     <svg ref={flaeche} className="sk-figur" viewBox={`${kx} ${ky} ${bild.b} ${bild.h}`} preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-      <rect x={-2000} y={-2400} width={2000 + aussen} height={2400} fill={HAUSFARBE.tapete} /><Streifen von={-400} bis={aussen} farbe={HAUSFARBE.streifen} />
+      <rect x={-2000} y={-2400} width={2000 + aussen} height={2400} fill={HAUSFARBE.tapete} /><Streifen von={-400} bis={maus} farbe={HAUSFARBE.streifen} />
+      <rect x={maus} y={-2400} width={aussen - maus} height={2400} fill={HAUSFARBE.tapete2} /><Streifen von={maus} bis={aussen} farbe={HAUSFARBE.streifen2} />
       <Garten x={aussen} y={0} b={1600} h={2400} />
       <rect x={-2000} y={hinten} width={2000 + aussen} height={-hinten} fill={HAUSFARBE.dielen} {...TINTE} />
       <rect x={-2000} y={0} width={2000 + aussen} height={900} fill={HAUSFARBE.kante} {...TINTE} />
@@ -67,19 +72,19 @@ export function MenschBuehne({ u, kamera }: { u: MenschUebung; kamera: RefObject
       {u.aufgabe === 'laufen' && <path className="skj-huepft" d="m0 -34 10 21 23 3-17 16 4 23-20-11-20 11 4-23-17-16 23-3Z" transform={`translate(${px(STERN.x)} ${py(0, STERN.z) - 36})`} fill={FARBE.senf} {...TINTE} strokeWidth="4" />}
       {/* Der Tisch steht hinten und vorn um die Figur herum: erst sein Schatten, dann sie, zuletzt die Platte. */}
       <rect x={tisch - px(TISCHPLATZ.b) / 2 + 10} y={py(TISCHPLATZ.h, TISCHPLATZ.z)} width={px(TISCHPLATZ.b) - 20} height={px(TISCHPLATZ.h)} fill={FARBE.tinte} fillOpacity="0.32" />
+      <Wand x={maus} y={mitte + 20} h={2400} loch={150} />
       <Wand x={aussen} y={mitte + 20} h={2400} /><Fluchtschild x={aussen - 74} y={py(2.4, 2)} />
       {!figurHinten && <Kaestchen x={px(KASTENPLATZ.x)} y={py(0, KASTENPLATZ.z) + 8} auf={u.n > 2} />}
 
       <g transform={`translate(${fx} ${fy - wippt})`}>
         <ellipse cx="0" cy={wippt} rx="30" ry="9" fill={FARBE.tinte} opacity={f.amBoden ? 0.25 : 0} />
-        {u.ruf?.text === 'zuLaut' && <Wellen x={0} y={-4} className="skj-pulst" />}
-        <g transform={u.gang ? 'scale(1 0.72)' : undefined}><MenschG id={0} s={0.95} haltung={haltung(u)} spiegel={Math.sin(f.winkel) < -0.2} miene={u.ruf?.text === 'zuLaut' ? 'erschrocken' : 'froh'} /></g>
+        <g transform={u.gang ? 'scale(1 0.72)' : undefined}><MenschG id={0} s={0.95} haltung={haltung(u)} spiegel={Math.sin(f.winkel) < -0.2} miene={u.handWeg < 0.5 ? 'erschrocken' : 'froh'} /></g>
       </g>
       {figurHinten && <Kaestchen x={px(KASTENPLATZ.x)} y={py(0, KASTENPLATZ.z) + 8} auf={u.n > 2} />}
       <Tisch x={tisch} y={py(0, TISCHPLATZ.z) + 26} b={px(TISCHPLATZ.b)} h={px(TISCHPLATZ.h) + 26} schatten={false} />
       <Klappe x={aussen} y={mitte + 20} auf={u.gang || f.x > HAUSWAND ? 1 : (klappe.auf + klappe.fortschritt) / 4} />
-      {/* Sie hängt über dem Tisch, solange man sich verstecken soll, und weiter rechts, solange man schleicht. */}
-      {u.handWeg < 1 && <AlienArm x={px(u.aufgabe === 'verstecken' ? TISCHPLATZ.x + 0.3 : 14)} y={py(u.aufgabe === 'verstecken' ? 2 : 2.6, 1) - u.handWeg * 900} s={1.15} laenge={2000} className="skj-lauert" />}
+      {/* Sie hängt über dem Tisch, solange man sich verstecken soll, und danach vor dem Mauseloch: Dort hindurch kann sie nicht. */}
+      {u.handWeg < 1 && <AlienArm x={px(u.n < 3 ? TISCHPLATZ.x + 0.3 : MAUSWAND - 1.1)} y={py(u.n < 3 ? 2 : 1.9, 1) - u.handWeg * 900} s={1.15} laenge={2000} className="skj-lauert" />}
       {z && !u.ausgang && <Zeiger x={z.x} y={z.y} className="skj-huepft" />}
     </svg>
   );
@@ -89,51 +94,88 @@ export function MenschBuehne({ u, kamera }: { u: MenschUebung; kamera: RefObject
 
 const ALIEN_B = ALIENBREITE * 100, ALIEN_H = 560, BODEN = 470;
 const ay = (y: number): number => BODEN - y * 100;
+/** Quer rückt die Bühne nach links, damit sie nicht unter den Knöpfen liegt (Bildpunkte). */
+const KNOEPFE = 215;
+/** Maßstab und linker, oberer Rand der Bühne auf einer Fläche dieser Größe. */
+function lageAuf({ b, h }: { b: number; h: number }): { s: number; x: number; y: number } {
+  const s = Math.min(b / ALIEN_B, h / ALIEN_H), frei = b - ALIEN_B * s;
+  return { s, x: Math.min(frei / 2, Math.max(0, frei - KNOEPFE)), y: (h - ALIEN_H * s) / 2 };
+}
+/** Wer im Licht um die Hand steht, ist zu sehen, wenn die Lampe ausfällt. */
+const LICHT = 165;
 
-export function AlienBuehne({ u, onHand, onLos }: { u: AlienUebung; onHand: (ort: Punkt, greift?: boolean) => void; onLos: () => void }): ReactNode {
-  /** Bildschirmpunkt → Meter. Dieselbe Rechnung wie preserveAspectRatio xMidYMid meet. */
-  const ort = (e: PointerEvent<HTMLDivElement>): Punkt => {
-    const r = e.currentTarget.getBoundingClientRect(), s = Math.min(r.width / ALIEN_B, r.height / ALIEN_H) || 1;
-    return { x: (e.clientX - r.left - (r.width - ALIEN_B * s) / 2) / s / 100, y: (BODEN - (e.clientY - r.top - (r.height - ALIEN_H * s) / 2) / s) / 100 };
-  };
-  const o = u.opfer, wackelt = u.bebt > 0 ? Math.sin(u.bebt * 70) * 8 : 0, hx = u.hand.x * 100, hy = ay(u.hand.y);
-  const { tisch, heraus, ertappt } = u, bx = BUSCH.x * 100, tx = TISCH.x * 100, weht = ertappt === null ? 0 : Math.min(1, ertappt * 2);
-  const opfer = <MenschG id={0} x={o.x * 100} y={ay(o.y)} s={0.95} haltung={o.lage === 'laeuft' || o.lage === 'glas' ? 'steht' : 'jubelt'} miene={o.lage === 'glas' ? 'ruhig' : 'erschrocken'} spiegel={o.sinn < 0} />;
-  /** Wer sein Versteck verliert, erschrickt kurz und rennt dann nach rechts aus dem Bild. */
-  const rennt = (id: 1 | 2, von: number, teil: number): ReactNode => {
-    const weg = Math.max(0, teil - 0.25) / 0.75;
-    return <MenschG id={id} x={von + weg * weg * (ALIEN_B + 100 - von)} y={BODEN - Math.abs(Math.sin(weg * 22)) * 14} s={0.95} haltung={weg > 0 ? 'zieht' : 'jubelt'} miene="erschrocken" />;
-  };
-  const zeiger = u.anlauf > 0 || u.ausgang ? null : u.aufgabe === 'greifen' ? { x: o.x * 100, y: ay(1.35) } : u.aufgabe === 'glas' ? { x: TISCHGLAS.x * 100, y: ay(TISCHGLAS.hoehe) - 14 }
-    : u.aufgabe === 'heben' ? { x: tx, y: ay(TISCH.h) - 26 } : u.aufgabe === 'abstellen' ? { x: tisch.x * 100, y: BODEN - 6 } : u.aufgabe === 'busch' ? { x: bx, y: ay(1.45) } : null;
+function Mensch({ f }: { f: Figur }): ReactNode {
+  const x = f.x * 100, y = ay(f.y), rennt = f.lage === 'kommt' || (f.lage === 'flieht' && f.teil > 0.2);
+  if (f.lage === 'weg' || f.lage === 'versteckt') return null;
+  // Im Flug überschlägt er sich einmal, und danach liegt er auf dem Rücken.
+  if (f.lage === 'fliegt' || f.lage === 'liegt') {
+    const dreh = f.lage === 'liegt' ? -84 : f.teil * -444;
+    return <>
+      <g transform={`translate(${x} ${y - 60 + (f.lage === 'liegt' ? 46 : 0)}) rotate(${dreh}) translate(0 62)`}><MenschG id={f.id} s={0.95} haltung="jubelt" miene="erschrocken" /></g>
+      {f.lage === 'liegt' && <Sterne x={x - 52} y={y - 74} className="skj-pulst" />}
+    </>;
+  }
+  return <MenschG id={f.id} x={x} y={y - (rennt ? Math.abs(Math.sin(f.teil * 22)) * 14 : 0)} s={0.95} spiegel={f.sinn < 0}
+    haltung={rennt ? 'zieht' : f.lage === 'laeuft' || f.lage === 'glas' ? 'steht' : 'jubelt'} miene={f.lage === 'glas' ? 'ruhig' : 'erschrocken'} />;
+}
+/** Wohin der Pfeil zeigt: immer nur auf das eine, das gerade dran ist. */
+function zeigerZu(u: AlienUebung): Punkt | null {
+  if (u.anlauf > 0 || u.ausgang) return null;
+  const jemand = u.figuren.find((f) => f.lage === 'laeuft' || f.lage === 'liegt');
+  switch (u.aufgabe) {
+    case 'greifen': return jemand ? { x: jemand.x, y: 1.4 } : null;
+    case 'glas': return { x: TISCHGLAS.x, y: TISCHGLAS.hoehe + 0.14 };
+    case 'heben': return { x: u.tisch.x, y: ALIENTISCH.h + 0.26 };
+    case 'abstellen': return { x: ALIENTISCH.von, y: 0.06 };
+    case 'schlagen': return u.ueberDemTisch || u.faust ? null : { x: u.tisch.x, y: ALIENTISCH.h + 0.26 };
+    case 'benommen': return jemand ? { x: jemand.x, y: 0.95 } : null;
+    case 'panne': return null;
+  }
+}
+
+export function AlienBuehne({ u }: { u: AlienUebung }): ReactNode {
+  const flaeche = useRef<HTMLDivElement>(null), mass = useMass(flaeche) ?? { b: ALIEN_B, h: ALIEN_H };
+  // Dieselbe Eingabe wie im Spiel, nur rechnet hier die flache Bühne den Bildpunkt um: Was hier klappt, klappt auch dort.
+  useEffect(() => {
+    const el = flaeche.current!;
+    const ort = (z: Fingerstelle): Punkt => {
+      const r = el.getBoundingClientRect(), { s, x, y } = lageAuf(r.width && r.height ? { b: r.width, h: r.height } : { b: ALIEN_B, h: ALIEN_H });
+      return { x: (z.x - r.left - x) / s / 100, y: (BODEN - (z.y - r.top - y) / s) / 100 };
+    };
+    const eingabe = alienEingabe(el, {
+      zeiger: (z) => { if (z) u.fuehre(ort(z)); },
+      greife: (z) => u.greife(ort(z)),
+      schlage: () => u.schlage(),
+      aufMensch: (z) => u.aufMensch(ort(z)),
+      // Hier ist ohnehin alles zu sehen.
+      uebersicht: () => {},
+    });
+    return () => eingabe.entsorgen();
+  }, [u]);
+
+  const { s, x: links, y: oben } = lageAuf(mass), wackelt = u.bebt > 0 ? Math.sin(u.bebt * 70) * 8 : 0;
+  const { tisch } = u, hx = u.hand.x * 100, hy = ay(u.hand.y + 0.9 * u.schlaegt), zeiger = zeigerZu(u);
+  const imGlas = u.figuren.filter((f) => f.lage === 'glas');
   return (
-    <div className="skj-buehne" role="img" aria-label={t('schuhkarton.jagd.uebung.buehne')}
-      onPointerDown={(e) => {
-        if (e.button > 0) return;
-        try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* Der Finger ist schon wieder weg. */ }
-        onHand(ort(e), true);
-      }}
-      onPointerMove={(e) => onHand(ort(e))} onPointerUp={onLos} onPointerCancel={onLos} onLostPointerCapture={onLos}>
-      <svg className="sk-figur" viewBox={`0 0 ${ALIEN_B} ${ALIEN_H}`} preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+    <div ref={flaeche} className="skj-buehne" role="img" aria-label={t('schuhkarton.jagd.uebung.buehne')}>
+      <svg className="sk-figur" viewBox={`${-links / s} ${-oben / s} ${mass.b / s} ${mass.h / s}`} preserveAspectRatio="xMidYMid meet" aria-hidden="true">
         <g transform={`translate(${wackelt} ${Math.abs(wackelt) / 2})`}>
           <rect x={-2000} y={-2400} width={6000} height={3000} fill={HAUSFARBE.tapete} />
           {Array.from({ length: 60 }, (_, i) => <rect key={i} x={-1800 + i * 80} y={-2400} width="26" height={3000} fill={HAUSFARBE.streifen} />)}
           <rect x={-2000} y={BODEN - 44} width={6000} height={90} fill={HAUSFARBE.dielen} {...TINTE} /><rect x={-2000} y={BODEN + 46} width={6000} height={1600} fill={HAUSFARBE.kante} {...TINTE} />
-          {ertappt !== null && ertappt < 1 && rennt(1, bx, ertappt)}
-          {weht < 1 && (
-            <g transform={`translate(${weht * -520} ${-Math.sin(weht * Math.PI) * 260}) rotate(${weht * -300} ${bx} ${BODEN - 70})`}>
-              <g className={u.aufgabe === 'busch' && ertappt === null ? 'skj-raschelt' : undefined}><Busch x={bx} y={BODEN} /></g>
-            </g>
-          )}
-          {heraus !== null && heraus < 1 && rennt(2, tx, heraus)}
-          <Tisch x={tisch.x * 100} y={ay(tisch.y)} b={TISCH.b * 100} h={TISCH.h * 100} schatten={tisch.lage !== 'gehoben'}>
-            {heraus === null && <g className="skj-zwinkert" fill={FARBE.creme}><circle cx="-14" cy="-60" r="11" /><circle cx="18" cy="-60" r="11" /><g fill={FARBE.tinte}><circle cx="-12" cy="-59" r="5" /><circle cx="20" cy="-59" r="5" /></g></g>}
-          </Tisch>
-          {o.lage !== 'glas' && opfer}
-          <Glas x={TISCHGLAS.x * 100} y={BODEN}>{o.lage === 'glas' && <g transform={`translate(${-TISCHGLAS.x * 100} ${-BODEN - 6})`}>{opfer}</g>}</Glas>
-          {zeiger && <Zeiger x={zeiger.x} y={zeiger.y} className="skj-huepft" />}
+          {tisch.lage === 'kaputt'
+            ? <><Risse x={tisch.x * 100} y={BODEN} /><Truemmer x={tisch.x * 100} y={BODEN - 6} /></>
+            : (
+              <Tisch x={tisch.x * 100} y={ay(tisch.y)} b={ALIENTISCH.b * 100} h={ALIENTISCH.h * 100} schatten={tisch.lage !== 'gehoben'}>
+                {u.figuren.some((f) => f.lage === 'versteckt') && <g className="skj-zwinkert" fill={FARBE.creme}><circle cx="-14" cy="-60" r="11" /><circle cx="18" cy="-60" r="11" /><g fill={FARBE.tinte}><circle cx="-12" cy="-59" r="5" /><circle cx="20" cy="-59" r="5" /></g></g>}
+              </Tisch>
+            )}
+          {u.figuren.map((f) => f.lage !== 'glas' && <Mensch key={f.id} f={f} />)}
+          <Glas x={TISCHGLAS.x * 100} y={BODEN}>{imGlas.map((f, i) => <MenschG key={f.id} id={f.id} x={(i - (imGlas.length - 1) / 2) * 62} y={-6} s={0.9} miene="ruhig" />)}</Glas>
+          {u.dunkel && <path className="skj-dunkelt" fillRule="evenodd" fill="#1d1a24" fillOpacity="0.8" d={`M-2000 -2400H4000V1800H-2000ZM${hx - LICHT} ${hy - 20}a${LICHT} ${LICHT} 0 1 0 ${2 * LICHT} 0a${LICHT} ${LICHT} 0 1 0 ${-2 * LICHT} 0Z`} />}
+          {zeiger && <Zeiger x={zeiger.x * 100} y={ay(zeiger.y)} className="skj-huepft" />}
         </g>
-        <AlienArm x={hx} y={hy} s={1.15} laenge={2400} />
+        <AlienArm x={hx} y={hy} s={1.15} laenge={2400} faust={u.faust} />
         {u.anlauf > 0 && <Fortschritt x={hx} y={hy} r={62} stand={u.anlauf} />}
       </svg>
     </div>

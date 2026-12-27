@@ -6,13 +6,13 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { DURCHGAENGE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DURCHGAENGE, MAUER, TUEREN, WAENDE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
-import type { Aktion, Eingabe, Lauffigur, Punkt3, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { DT } from '@brauweg/schuhkarton-kern/jagd/werte';
+import type { Aktion, Eingabe, Lauffigur, Punkt, Punkt3, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { DT, SCHLAG } from '@brauweg/schuhkarton-kern/jagd/werte';
 
-import { Handfuehrung, Vorhersage } from './vorhersage';
+import { Handfuehrung, Vorhersage, type Handstand } from './vorhersage';
 
 interface Fahrt {
   start: Punkt3;
@@ -22,6 +22,8 @@ interface Fahrt {
   /** Zu dieser Zeit drückt der Daumen einmal den großen Knopf. */
   tun?: number;
   vorbereiten?: (r: Runde) => void;
+  /** Vor jedem Takt des Servers. */
+  dabei?: (r: Runde, t: number) => void;
   /** Sekunden je Richtung. */
   weg?: number;
   verlust?: number;
@@ -59,7 +61,7 @@ function fahre(f: Fahrt) {
     // Bis die erste Bestätigung da war, kennt das Gerät die Länge der Leitung nicht; dieser eine Satz zählt nicht mit.
     if (t < 0.4) Object.assign(v.messung, { groesster: 0, anzahl: 0, ueber5cm: 0 });
     for (const a of hin.hole(t)) r.handeln(1, JSON.parse(JSON.stringify(a)) as Aktion);
-    while (serverzeit <= t) { serverzeit += DT; r.schritt(); her.schicke(t, JSON.stringify(r.sichtFuer(1, r.letztesEreignis))); }
+    while (serverzeit <= t) { serverzeit += DT; f.dabei?.(r, t); r.schritt(); her.schicke(t, JSON.stringify(r.sichtFuer(1, r.letztesEreignis))); }
     for (const s of her.hole(t)) v.abgleich(JSON.parse(s) as Sicht);
     if (f.tun !== undefined && t >= f.tun && t - dt < f.tun) hin.schicke(t, { art: 'tun' });
     const ort = verlauf.at(-1) ?? f.start;
@@ -106,7 +108,7 @@ describe('eigene Figur bei 120 ms und 5 % Verlust', () => {
   });
 
   it('springt auf die Kommode am Fenster und wieder herunter', () => {
-    const f = pruefe('Möbel', { start: { x: 27, y: 0, z: 13.8 }, sekunden: 14, eingabe: (t) => ({ x: t % 3 < 1.6 ? 1 : -1, springen: t % 0.8 < 0.1 }) });
+    const f = pruefe('Möbel', { start: { x: 64, y: 0, z: 26 }, sekunden: 14, eingabe: (t) => ({ x: t % 3 < 1.6 ? 1 : -1, springen: t % 0.8 < 0.1 }) });
     for (const x of f.fahrten) expect(Math.max(...x.verlauf.map((b) => b.y))).toBeGreaterThan(1);
     expect(f.groesster).toBeLessThan(2.8);
     expect(f.daneben).toBeLessThan(0.03);
@@ -128,6 +130,39 @@ describe('eigene Figur bei 120 ms und 5 % Verlust', () => {
     expect(f.mehrRuck).toBeLessThan(Math.max(0.05, f.glatt * 0.5));
   });
 
+  it('vom Faustschlag umgeworfen: fliegt mit dem Server, bleibt liegen, solange er es sagt, und läuft dann weiter', () => {
+    let getroffen = 0;
+    const fahrt: Fahrt = {
+      start: { x: 27, y: 0, z: 36 }, sekunden: 7, eingabe: (t) => (t < 2.6 ? {} : { z: t % 2 < 1 ? -1 : 1 }),
+      vorbereiten: (r) => { while (r.welt.alien.pflicht) r.schritt(); getroffen = 0; },
+      dabei: (r, t) => {
+        const f = r.welt.menschen[0]!, { alien } = r.welt;
+        // Die Faust kommt von links, knapp daneben.
+        if (Math.abs(t - 2) < DT / 2) { Object.assign(alien.hand, { x: f.x - 2, z: f.z }); alien.handZiel = { x: f.x - 2, z: f.z }; r.handeln(0, { art: 'schlag' }); }
+        if (f.liegt > 0) getroffen++;
+      },
+    };
+    const { fahrten, daneben } = pruefe('Faustschlag', fahrt);
+    expect(getroffen * DT).toBeGreaterThan(SCHLAG.liegen * 0.8);
+    // Geflogen ist sie, und am Ende sind sich beide wieder einig.
+    for (const x of fahrten) {
+      expect(Math.max(...x.verlauf.map((b) => b.y))).toBeGreaterThan(0.3); expect(Math.max(...x.verlauf.map((b) => b.x))).toBeGreaterThan(28);
+      expect(Math.hypot(x.v.stand!.x - x.server.x, x.v.stand!.y - x.server.y)).toBeLessThan(0.3);
+    }
+    expect(daneben).toBeLessThan(0.05);
+  });
+  it('durch eine Wand, die gerade eingeschlagen wurde, läuft sie sofort hindurch, durch eine heile nie', () => {
+    const lauf = (kaputt: boolean) => fahre({
+      start: { x: 13, y: 0, z: 41 }, sekunden: 4, verlust: 0, eingabe: () => ({ z: 1 }),
+      dabei: (r, t) => { if (kaputt && t > 1.5) r.welt.waende = WAENDE.map(() => 1); },
+    });
+    const heil = lauf(false), offen = lauf(true);
+    expect(Math.max(...heil.verlauf.map((b) => b.z))).toBeLessThan(43);
+    expect(offen.verlauf.at(-1)!.z).toBeGreaterThan(43.5);
+    // Der Server lief schon hindurch, ehe das Gerät davon erfuhr: Mehr als dieses Stück ist es nie.
+    expect(offen.messung.groesster).toBeLessThan(1);
+  });
+
   it('kommt auch bei wirklich verschluckten Nachrichten wieder zusammen', () => {
     const f = fahre({ start: { x: 6, y: 0, z: 13 }, sekunden: 20, eingabe: (t) => (t < 17 ? flucht(t) : {}), verschluckt: true });
     console.info(`Verschluckt: größter Versatz ${cm(f.messung.groesster)}`);
@@ -137,21 +172,59 @@ describe('eigene Figur bei 120 ms und 5 % Verlust', () => {
 });
 
 describe('Hand des Alien', () => {
+  const RUHT: Handstand = { anlauf: null, schlag: null, traegt: null, haelt: null, pannen: [] }, /** Freier Boden mitten im Wohnzimmer. */ HIER = { x: 27, z: 34 };
+  /** Lässt so viele Sekunden vergehen, 60 Bilder je Sekunde; `server` steht, wo er steht. */
+  const lass = (h: Handfuehrung, sekunden: number, server: Punkt, stand: Handstand = RUHT, senden: (a: Aktion) => void = () => undefined): Punkt => {
+    let p = server;
+    for (let i = 0; i < sekunden * 60; i++) p = h.bild(1 / 60, server, stand, senden);
+    return p;
+  };
+  const weit = (a: Punkt, b: Punkt): number => Math.hypot(a.x - b.x, a.z - b.z);
+
   it('folgt dem Finger sofort, sendet nur Änderungen und höchstens einmal je Takt', () => {
     const h = new Handfuehrung(), gesendet: Aktion[] = [];
-    h.fuehre({ x: 5, z: 5 }, false);
-    let p = { x: 0, z: 5 };
-    for (let i = 0; i < 60; i++) p = h.bild(1 / 60, { x: 0, z: 5 }, false, (a) => gesendet.push(a));
-    expect(gesendet).toEqual([{ art: 'hand', x: 5, z: 5, greift: false }]);
-    expect(p.x).toBeGreaterThan(3);
+    h.bild(1 / 60, HIER, RUHT, () => undefined);
+    h.fuehre({ x: 30, z: 34 });
+    const p = lass(h, 0.3, HIER, RUHT, (a) => gesendet.push(a));
+    expect(gesendet).toEqual([{ art: 'hand', x: 30, z: 34 }]);
+    expect(p.x).toBeGreaterThan(29);
   });
   it('gibt nach, wenn der Server sie auf Dauer woanders sieht, und folgt ihm beim Zupacken', () => {
     const h = new Handfuehrung();
-    h.fuehre({ x: 5, z: 5 }, false);
-    let p = { x: 0, z: 0 };
-    for (let i = 0; i < 240; i++) p = h.bild(1 / 60, { x: 3, z: 5 }, false, () => {});
-    expect(p.x).toBeCloseTo(3, 1);
-    for (let i = 0; i < 60; i++) p = h.bild(1 / 60, { x: 9, z: 5 }, true, () => {});
-    expect(p.x).toBeCloseTo(9, 1);
+    h.fuehre({ x: 30, z: 34 });
+    expect(weit(lass(h, 4, { x: 28, z: 34 }), { x: 28, z: 34 })).toBeLessThan(0.05);
+    const dort = { x: 25, z: 32 };
+    expect(weit(lass(h, 1, dort, { ...RUHT, anlauf: { ...dort, y: 0, seit: 0, dauer: 0.45, ding: null, mensch: 0 } }), dort)).toBeLessThan(0.05);
+  });
+  it('ein Tipp schießt hin, schneller als Ziehen, und lässt sich vom Finger nicht mehr umlenken, bis der Server geantwortet hat', () => {
+    const zieht = new Handfuehrung(), tippt = new Handfuehrung(), ziel = { x: 31, z: 42 };
+    for (const h of [zieht, tippt]) h.bild(1 / 60, HIER, RUHT, () => undefined);
+    zieht.fuehre(ziel);
+    expect(tippt.greife(ziel, false)).toEqual(ziel);
+    tippt.fuehre({ x: 24, z: 30 });
+    expect(weit(lass(tippt, 0.12, HIER), ziel)).toBeLessThan(weit(lass(zieht, 0.12, HIER), ziel) - 0.3);
+  });
+  it('beim Zuschlagen bleibt sie, wo sie ist, auch wenn der Finger weiterzieht', () => {
+    const h = new Handfuehrung();
+    h.bild(1 / 60, HIER, RUHT, () => undefined);
+    h.halte(); h.fuehre({ x: 31, z: 42 });
+    expect(weit(lass(h, 0.3, HIER), HIER)).toBeLessThan(0.05);
+    // Kommt keine Antwort, gilt der Finger wieder.
+    expect(weit(lass(h, 1, HIER), HIER)).toBeGreaterThan(1);
+  });
+  it('geht durch die Tür ins andere Zimmer, nicht durch die Mauer, und mit kalten Füßen langsamer', () => {
+    const drueben = { x: 40, z: 42 }, durch = (stand: Handstand): number => {
+      const h = new Handfuehrung();
+      h.bild(1 / 60, HIER, stand, () => undefined);
+      h.fuehre(drueben);
+      for (let i = 1; i < 600; i++) {
+        const p = h.bild(1 / 60, h.wohin!, stand, () => undefined);
+        if (Math.abs(p.x - MAUER.x) < MAUER.dicke / 2) expect(TUEREN.some((t) => t.achse === 'x' && p.z > t.von && p.z < t.bis), `${p.x} ${p.z}`).toBe(true);
+        if (weit(p, drueben) < 0.1) return i;
+      }
+      return Infinity;
+    };
+    const warm = durch(RUHT), kalt = durch({ ...RUHT, pannen: [{ spiel: 'socken', seit: 0 }] });
+    expect(warm).toBeLessThan(200); expect(kalt).toBeGreaterThan(warm * 1.2);
   });
 });

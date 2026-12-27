@@ -4,10 +4,10 @@
  * Das Netz hängt allein am festen Haus aus arena.ts und wird darum einmal je Programm gerechnet, beim ersten Gebrauch: eine Tafel, kein
  *   Zustand einer Runde. Was sich bewegt (Tischbeine, Verstecke), rechnet jeder Bot in seiner `Lage` dazu, wenn das Alien etwas umstellt.
  */
-import { BODEN, DURCHGAENGE, FEST, INNEN, MOEBEL, dingBeine, dingFlaeche, festmacher, flaecheUnter, gangDauer, istFrei as passt, liegtUeber } from '../arena.js';
+import { BODEN, DURCHGAENGE, FEST_GANZ, INNEN, MOEBEL, dingBeine, dingFlaeche, festmacher, flaecheUnter, freieSicht, gangDauer, inMauer, istFrei as passt, liegtUeber } from '../arena.js';
 import { menschSchritt, neueLauffigur } from '../bewegung.js';
-import type { DingStand, Flaeche, Punkt, Punkt3 } from '../typen.js';
-import { ALIEN, DT, MENSCH } from '../werte.js';
+import type { Flaeche, Hausstand, Panne, Punkt, Punkt3 } from '../typen.js';
+import { DT, MENSCH, lichtWeite } from '../werte.js';
 import { FLUCHT, WEGE, type Spanne } from './werte.js';
 
 export const inSpanne = ([von, bis]: Spanne, zufall: number): number => von + (bis - von) * zufall;
@@ -38,8 +38,8 @@ const R = WEGE.raster, BREIT = Math.round((INNEN.x1 - INNEN.x0) / R), TIEF = Mat
 const mitte = (i: number): number => (i + 0.5) * R;
 const zelle = (v: number, n: number): number => Math.max(0, Math.min(n - 1, Math.floor(v / R)));
 
-/** Das Haus ohne alles, was das Alien bewegen kann. */
-const istFrei = (x: number, y: number, z: number): boolean => passt(x, y, z, FEST);
+/** Das Haus ohne alles, was das Alien bewegen kann. Das kleine Haus steht darin noch: Durch Trümmer abzukürzen fällt den Bots nicht ein. */
+const istFrei = (x: number, y: number, z: number): boolean => passt(x, y, z, FEST_GANZ);
 
 /** Der Knoten, auf dem jemand hier steht, oder der nächste daneben auf derselben Höhe; -1, wenn keiner in der Nähe ist. */
 export function knotenBei({ knoten, zellen }: Netz, p: Punkt3, umkreis = 3): number {
@@ -63,7 +63,7 @@ export function knotenBei({ knoten, zellen }: Netz, p: Punkt3, umkreis = 3): num
 function springeProbe(netz: Netz, von: Knoten, richtung: Punkt): { nach: number; dauer: number } | null {
   let f = neueLauffigur(von);
   for (let i = 1; i <= 28; i++) {
-    f = menschSchritt(f, { ...richtung, springen: i < 4 }, DT, FEST).figur;
+    f = menschSchritt(f, { ...richtung, springen: i < 4 }, DT, FEST_GANZ).figur;
     if (!f.amBoden || i < 3) continue;
     if (f.y < von.y - MENSCH.stufe) return null;
     const nach = knotenBei(netz, f, 1);
@@ -104,7 +104,7 @@ function baueNetz(): Netz {
       for (const n of [1, 2]) {
         const x = k.x + r.x * n * R, z = k.z + r.z * n * R;
         if (!istFrei(x, k.y, z)) break;
-        const boden = flaecheUnter(x, z, k.y, FEST)!, tief = k.y - boden.y, unten = tief > MENSCH.stufe ? an(i + r.x * n, j + r.z * n, boden.y) : undefined;
+        const boden = flaecheUnter(x, z, k.y, FEST_GANZ)!, tief = k.y - boden.y, unten = tief > MENSCH.stufe ? an(i + r.x * n, j + r.z * n, boden.y) : undefined;
         if (!unten || !istFrei(x, k.y - 0.3, z)) continue;
         k.kanten.push({ nach: unten.nr, art: 'fallen', kosten: (n * R) / MENSCH.tempo + Math.sqrt((2 * tief) / MENSCH.schwerkraft) + WEGE.fallen, richtung: r });
         break;
@@ -120,6 +120,7 @@ function baueNetz(): Netz {
   return netz;
 }
 export const netz = einmal(baueNetz);
+const imMauseloch = einmal(() => Uint8Array.from(netz().knoten, (k) => (inMauer(k.x, k.z) ? 1 : 0)));
 
 // ---------------------------------------------------------------- Was gerade wo steht
 
@@ -128,18 +129,18 @@ export interface Lage {
   fest: readonly Flaeche[];
   /** Je Knoten: Hier steht ein Tischbein im Weg. */
   zu: Uint8Array;
-  /** Je Knoten das Ding, das dort verbirgt, sonst -1. */
-  deckt: Int16Array;
+  /** Je Knoten: Hier sieht ihn das Alien nicht, weil ein Ding oder ein Mauseloch ihn verbirgt. */
+  deckt: Uint8Array;
 }
 /** Rechnet nur neu, wenn sich etwas bewegt hat. Je Bot-Fabrik einer, wie festmacher(). */
-export function lagemacher(): (dinge: readonly DingStand[]) => Lage {
+export function lagemacher(): (stand: Hausstand) => Lage {
   const festFuer = festmacher();
   let da = '', lage: Lage | null = null;
-  return (dinge) => {
-    const jetzt = dinge.map((d) => `${d.lage}${d.x},${d.z}`).join();
+  return (stand) => {
+    const { dinge, waende } = stand, jetzt = dinge.map((d) => `${d.lage}${d.x},${d.z}`).join() + waende.map((w) => (w ? 1 : 0)).join('');
     if (lage && jetzt === da) return lage;
     da = jetzt;
-    const { knoten, zellen } = netz(), zu = new Uint8Array(knoten.length), deckt = new Int16Array(knoten.length).fill(-1);
+    const { knoten, zellen } = netz(), zu = new Uint8Array(knoten.length), deckt = imMauseloch().slice();
     /** Alle Knoten in diesem Umkreis eines Grundrisses. */
     const um = (f: Flaeche, rand: number, tu: (k: Knoten) => void): void => {
       for (let i = zelle(f.x - f.b / 2 - rand, BREIT); i <= zelle(f.x + f.b / 2 + rand, BREIT); i++) for (let j = zelle(f.z - f.t / 2 - rand, TIEF); j <= zelle(f.z + f.t / 2 + rand, TIEF); j++) for (const nr of zellen[i * TIEF + j]!) tu(knoten[nr]!);
@@ -147,10 +148,10 @@ export function lagemacher(): (dinge: readonly DingStand[]) => Lage {
     for (const d of dinge) {
       if (d.lage !== 'steht') continue;
       const f = dingFlaeche(d.nr, d);
-      um(f, 0, (k) => { if (k.y < 0.5 && liegtUeber(f, k.x, k.z)) deckt[k.nr] = d.nr; });
+      um(f, 0, (k) => { if (k.y < 0.5 && liegtUeber(f, k.x, k.z)) deckt[k.nr] = 1; });
       for (const bein of dingBeine(d.nr, d)) um(bein, MENSCH.radius, (k) => { if (k.y < bein.y && Math.hypot(k.x - bein.x, k.z - bein.z) < bein.b / 2 + MENSCH.radius) zu[k.nr] = 1; });
     }
-    return lage = { fest: festFuer(dinge), zu, deckt };
+    return lage = { fest: festFuer(stand), zu, deckt };
   };
 }
 
@@ -163,7 +164,7 @@ export interface Suche {
   /** Übergänge, die eben nicht klappten, als `von>nach`. */
   gesperrt: ReadonlySet<string>;
   /** Hier hängt die Hand: In ihrem Licht wird offenes Gelände teuer, in ihrer Nähe sehr. Bis zu dem Rand, an dem er alles fallen lässt; sonst führte ihn der Weg am Licht entlang immer wieder hinein und zurück. */
-  hand: Punkt | null;
+  hand: (Punkt & { licht: number }) | null;
   lage: Lage;
 }
 export interface Karte { dauer: Float64Array; ueber: (NetzKante | null)[]; von: Int32Array }
@@ -201,7 +202,7 @@ export function sucheWege(n: Netz, s: Suche): Karte {
       if (k.art !== 'gehen' && s.gesperrt.size > 0 && s.gesperrt.has(kennung(nr, k.nach))) continue;
       const z = knoten[k.nach]!;
       let w = k.kosten;
-      if (s.hand && s.lage.deckt[k.nach]! < 0) { const d = weit(z, s.hand); if (d < ALIEN.licht + FLUCHT.vorsicht) w *= d < WEGE.handnah ? WEGE.unterHand : WEGE.gesehen; }
+      if (s.hand && !s.lage.deckt[k.nach]) { const d = weit(z, s.hand); if (d < s.hand.licht + FLUCHT.vorsicht && freieSicht(s.hand, z)) w *= d < WEGE.handnah ? WEGE.unterHand : WEGE.gesehen; }
       if (hier + w >= dauer[k.nach]!) continue;
       dauer[k.nach] = hier + w; von[k.nach] = nr; ueber[k.nach] = k;
       rein(k.nach, hier + w);
@@ -228,11 +229,11 @@ export function geradeFrei({ knoten, zellen }: Netz, { fest }: Lage, a: Punkt3, 
   return true;
 }
 
-// ---------------------------------------------------------------- Das Alien muss weg
+// ---------------------------------------------------------------- Das Alien repariert
 
 /** Was die Bots von Abschnitt 8a lesen: die Stufe, und nur beim Alien selbst das Minispiel. */
 export interface Pflichtblick {
-  stufe: 'ruf' | 'geht' | 'weg' | 'kommt';
+  stufe: 'geht' | 'weg' | 'kommt';
   eigen?: { seit: number; nr: number; sperre: number; fertig: boolean; aufgabe: Spielblick | null };
 }
 export type Spielblick =
@@ -246,3 +247,6 @@ export type Spielblick =
  * ist das Alien eben immer da.
  */
 export const pflichtVon = (alien: object): Pflichtblick | null => (alien as { pflicht?: Pflichtblick | null }).pflicht ?? null;
+/** Wo die Hand ist und wie weit ihr Licht gerade reicht; null, solange das Alien weg ist. */
+export const handlicht = (alien: { hand: Punkt; pannen: readonly Panne[] }): (Punkt & { licht: number }) | null =>
+  (pflichtVon(alien) ? null : { x: alien.hand.x, z: alien.hand.z, licht: lichtWeite(alien.pannen) });

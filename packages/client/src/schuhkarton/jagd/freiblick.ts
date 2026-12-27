@@ -1,74 +1,189 @@
 /**
- * Entscheidet je Bildpunkt, was von Haus, Gläsern und Arm zu sehen ist. Das Haus ist EIN Netz, einzelne Wände oder Tische lassen sich
- * darin nicht verstecken. Drei Dinge:
+ * Entscheidet je Bildpunkt, was von Haus, Gläsern und Arm zu sehen ist. Ein Zimmer ist EIN Netz, einzelne Wände oder Tische lassen sich
+ * darin nicht verstecken. Vier Dinge:
  *
- *  - Beim Menschen bleibt ein Kegel von der Kamera zur eigenen Figur frei: Tischplatten, Fußboden über dem Kriechgang, Möbel.
- *  - Steht zwischen Kamera und Figur eine Wand, fallen die Wände davor ganz weg. Ein Kegel reichte dafür nicht: Man sähe durch ein
- *    Loch in eine Tapete.
- *  - Beim Alien ist nur der Kreis um seine Hand hell. Das ist keine Zierde: Was im Dunkeln geschieht, schickt der Server nicht, und
- *    ein heller leerer Boden sähe aus, als wäre niemand dort.
+ *  - Beim Menschen bleibt ein Kegel von der Kamera zur eigenen Figur frei: Fußboden über dem Kriechgang, Hocker, Büsche.
+ *  - Steht etwas Großes davor (eine Wand, eine Mauer, der Schrank, die Tischplatte über ihm), fällt es im Ganzen weg, soweit es vor der
+ *    Figur steht. Ein Kegel reichte dafür nicht: Man sähe durch ein Loch in eine Tapete.
+ *  - Beim Alien ist nur hell, was der Server ihm zeigt: der Kreis um seine Hand, bis zur Mauer und durch offene Türen. Das ist keine
+ *    Zierde: Was im Dunkeln geschieht, schickt der Server nicht, und ein heller leerer Boden sähe aus, als wäre niemand dort.
+ *  - Arm und Hand des Alien lassen sich durchscheinend stellen, damit es sieht, wonach es greift.
  *
  * Ränder lösen sich in Punkte auf statt in Glas (das bräuchte Sortieren). Der Ort eines Bildpunkts kommt aus `gl_FragCoord`, nicht aus
  * einem eigenen Varying: So passt derselbe Zusatz vor jeden Stoff, auch vor die mit Gelenken, ohne dessen Eckenrechnung zu kennen.
  */
 import { Vector2, Vector3, Vector4, type Material, type Object3D, type PerspectiveCamera, type WebGLRenderer } from 'three';
 
-import { INNEN, KARTON, klemme, raumBei } from '@brauweg/schuhkarton-kern/jagd/arena';
-import type { Punkt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { HOCHPLATTEN, INNEN, KLEINHAUS, klemme, MAUER, MAUERN, MAUSELOECHER, MOEBEL, TUEREN, WAENDE, WAND } from '@brauweg/schuhkarton-kern/jagd/arena';
+import type { Punkt, Punkt3, Rechteck } from '@brauweg/schuhkarton-kern/jagd/typen';
 
-/** Bis hier bleibt eine weggefallene Wand als Kante stehen: Man sieht noch, wo sie ist. */
+import { auskunft } from './modelle/raumblick';
+
+/** Bis hier bleibt stehen, was wegfällt: Man sieht noch, wo es ist. */
 const FUSSLEISTE = 0.2;
-/** Halbe Wanddicke samt Tapete und Bildern. Möbel stehen weiter weg. */
-const NEBEN = 0.26;
+/** Halbe Dicke einer Wand des kleinen Hauses samt Leisten, mit dem, was draußen daran hängt (Blumenkästen, die offene Haustür), und was an den Mauern hängt (Rahmen, Bilder, Schlösser). */
+const NEBEN = 0.3, DRAUSSEN = 0.55, BEHANG = 0.5;
+/** Bis hier reicht, was flach auf dem Boden liegt (Teppich, Fußmatte, Schnee). Und tiefer steht nur, wer unter den Dielen kriecht. */
+const BODEN = 0.07, KRIECHT = -0.3;
+/** So viele große Körper können zugleich im Weg sein. Mehr kreuzt der kurze Blick der Menschenkamera nie. */
+const KOERPER_ZUGLEICH = 4;
 const zahl = (n: number): string => n.toFixed(2);
 
+// ---------------------------------------------------------------- Was im Weg stehen kann
+
+/** Ein Körper, der im Ganzen verschwindet: `teile` sagen, wo er wirklich steht, die Kanten, was mit ihm verschwindet. */
+export interface Koerper { name: string; aussen: boolean; x0: number; x1: number; z0: number; z1: number; y0: number; y1: number; teile: readonly (Rechteck & { unten: number; oben: number })[] }
+const AUSSEN: ReadonlySet<string> = new Set(['west', 'ost', 'nord', 'sued']);
+const um = (name: string, x0: number, x1: number, z0: number, z1: number, y1: number, teile: Koerper['teile'], y0 = FUSSLEISTE): Koerper => ({ name, aussen: AUSSEN.has(name), x0, x1, z0, z1, y0, y1, teile });
+const voll = (r: Rechteck, oben: number, unten = 0): Koerper['teile'][number] => ({ x: r.x, z: r.z, b: r.b, t: r.t, unten, oben });
+const huelle = (l: readonly Rechteck[]): Rechteck => {
+  const [x0, x1, z0, z1] = [Math.min(...l.map((r) => r.x - r.b / 2)), Math.max(...l.map((r) => r.x + r.b / 2)), Math.min(...l.map((r) => r.z - r.t / 2)), Math.max(...l.map((r) => r.z + r.t / 2))];
+  return { x: (x0 + x1) / 2, z: (z0 + z1) / 2, b: x1 - x0, t: z1 - z0 };
+};
+/** Höher sind weder Mauern noch Giebel, noch steht etwas darauf. */
+const HOCH = 14, GIEBEL = 6.2;
+
+function sammle(): Koerper[] {
+  const { x0, x1, z0, z1 } = INNEN, h = MAUER.dicke / 2 + BEHANG, d = 1.2;
+  const mauer = (achse: 'x' | 'z'): Koerper['teile'] => {
+    const bei = MAUER[achse], quer = (r: Rechteck): boolean => (achse === 'x' ? r.b < r.t : r.b > r.t) && Math.abs(r[achse] - bei) < 0.01;
+    return [...MAUERN.filter(quer).map((m) => voll(m, MAUER.hoehe)), ...MAUSELOECHER.filter((l) => l.achse === achse).map((l) => {
+      const lang = l.bis - l.von, mitte = (l.von + l.bis) / 2;
+      return voll(achse === 'x' ? { x: bei, z: mitte, b: MAUER.dicke, t: lang } : { x: mitte, z: bei, b: lang, t: MAUER.dicke }, MAUER.hoehe);
+    })];
+  };
+  /** Von wo bis wo eine Wand des kleinen Hauses reicht; nach draußen weiter als nach drinnen, sonst fehlte dort den Möbeln eine Scheibe. */
+  const breit = (bei: number, von: number, bis: number): readonly [number, number] => [bei - (Math.abs(bei - von) < 0.01 ? DRAUSSEN : NEBEN), bei + (Math.abs(bei - bis) < 0.01 ? DRAUSSEN : NEBEN)];
+  const linien = new Map<string, { achse: 'x' | 'z'; bei: number }>();
+  for (const w of WAENDE) { const achse = w.b < w.t ? 'x' : 'z'; linien.set(`${achse}${w[achse].toFixed(2)}`, { achse, bei: w[achse] }); }
+  /** Der Kasten um ein Möbel endet an den Wänden seines Zimmers: Was dahintersteht, verschwindet mit, aber nie die Wand, an der es lehnt. */
+  const imZimmer = (r: Rechteck, rand: number): readonly [number, number, number, number] => {
+    const halb = MAUER.dicke / 2, west = r.x < MAUER.x, nord = r.z < MAUER.z;
+    return [Math.max(r.x - r.b / 2 - rand, west ? x0 : MAUER.x + halb), Math.min(r.x + r.b / 2 + rand, west ? MAUER.x - halb : x1), Math.max(r.z - r.t / 2 - rand, nord ? z0 : MAUER.z + halb), Math.min(r.z + r.t / 2 + rand, nord ? MAUER.z - halb : z1)]
+      .map((v, i) => v + (i % 2 ? -0.02 : 0.02)) as [number, number, number, number];
+  };
+  return [
+    um('mauer-x', MAUER.x - h, MAUER.x + h, z0 - 1, z1 + 1, HOCH, mauer('x')), um('mauer-z', x0 - 1, x1 + 1, MAUER.z - h, MAUER.z + h, HOCH, mauer('z')),
+    um('west', x0 - d, x0 + BEHANG, z0 - d, z1 + d, HOCH, [voll({ x: x0 - d / 4, z: (z0 + z1) / 2, b: d / 2, t: z1 - z0 + 2 }, HOCH)]),
+    um('ost', x1 - BEHANG, x1 + d, z0 - d, z1 + d, HOCH, [voll({ x: x1 + d / 4, z: (z0 + z1) / 2, b: d / 2, t: z1 - z0 + 2 }, HOCH)]),
+    um('nord', x0 - d, x1 + d, z0 - d, z0 + BEHANG, HOCH, [voll({ x: (x0 + x1) / 2, z: z0 - d / 4, b: x1 - x0 + 2, t: d / 2 }, HOCH)]),
+    um('sued', x0 - d, x1 + d, z1 - BEHANG, z1 + d, HOCH, [voll({ x: (x0 + x1) / 2, z: z1 + d / 4, b: x1 - x0 + 2, t: d / 2 }, HOCH)]),
+    // Eine Wand des kleinen Hauses zählt mitsamt ihren Türen: Wer hinausläuft, soll nicht durch die Tür hindurch zu sehen sein, sondern ganz.
+    ...[...linien.values()].map(({ achse, bei }) => um(`klein-${achse}${bei}`, ...(achse === 'x' ? [...breit(bei, KLEINHAUS.x0, KLEINHAUS.x1), KLEINHAUS.z0 - NEBEN, KLEINHAUS.z1 + NEBEN] as const : [KLEINHAUS.x0 - NEBEN, KLEINHAUS.x1 + NEBEN, ...breit(bei, KLEINHAUS.z0, KLEINHAUS.z1)] as const), GIEBEL, [
+      voll(huelle(WAENDE.filter((w) => (w.b < w.t) === (achse === 'x') && Math.abs(w[achse] - bei) < 0.01)), achse === 'x' ? GIEBEL : WAND.hoehe),
+    ])),
+    // Möbel, hinter denen man ganz verschwindet. Was darauf steht, geht mit.
+    ...MOEBEL.filter((m) => m.y > 1.6).map((m) => um(m.id, ...imZimmer(m, 0.35), m.y + 6, [voll(m, m.y)])),
+    ...HOCHPLATTEN.map((p) => um(p.art, ...imZimmer(p, 0.3), p.y + 6, [voll(p, p.y + (p.art === 'stuhl' ? 5 : 1), p.y - p.dicke - (p.art === 'esstisch' ? 1.5 : 0))], p.y - p.dicke - (p.art === 'esstisch' ? 1.6 : 0.1))),
+  ];
+}
+export const KOERPER: readonly Koerper[] = sammle();
+
+/** So weit vor einer Wand fängt sie an zu verschwinden, sonst führe die Kamera hindurch, solange sie noch da ist. */
+const WANDNAEHE = 0.7;
+/** Anteil der Strecke, der durch den Kasten führt; dicht an der Kamera gilt er als dicker. */
+function trifft(a: Punkt3, b: Punkt3, r: Koerper['teile'][number]): boolean {
+  for (const [dick, von, bis] of [[WANDNAEHE, 0, 0.3], [0, 0.3, 0.97]] as const) {
+    let t0: number = von, t1: number = bis;
+    for (const [p, q, min, max] of [[a.x, b.x, r.x - r.b / 2 - dick, r.x + r.b / 2 + dick], [a.z, b.z, r.z - r.t / 2 - dick, r.z + r.t / 2 + dick], [a.y, b.y, r.unten - dick, r.oben]] as const) {
+      const d = q - p;
+      if (Math.abs(d) < 1e-9) { if (p < min || p > max) t1 = -1; continue; }
+      const u = (min - p) / d, v = (max - p) / d;
+      t0 = Math.max(t0, Math.min(u, v)); t1 = Math.min(t1, Math.max(u, v));
+    }
+    if (t0 < t1) return true;
+  }
+  return false;
+}
+/**
+ * Wer gerade durch die Außenwand schlüpft oder unter einer Mauer hindurchkriecht, steckt mitten darin. Dann muss sie ringsum weg, sonst
+ * sähe man von der Flucht nur eine halbe Pappwand.
+ */
+const stecktIn = (k: Koerper, p: Punkt3): boolean => { const rand = p.y < KRIECHT ? 0.9 : k.aussen ? 0.2 : -9; return k.teile.some((r) => Math.abs(p.x - r.x) < r.b / 2 + rand && Math.abs(p.z - r.z) < r.t / 2 + rand); };
+/** Welche Körper zwischen Kamera und Figur stehen. Geprüft wird auch zum Kopf und zu beiden Schultern, sonst fehlte ein halber Mensch. */
+export function davor(kamera: Punkt3, figur: Punkt3): Koerper[] {
+  const l = Math.hypot(figur.x - kamera.x, figur.z - kamera.z) || 1, sx = (-(figur.z - kamera.z) / l) * 0.3, sz = ((figur.x - kamera.x) / l) * 0.3;
+  const ziele = [[0, 0.5, 0], [0, 1.05, 0], [sx, 0.6, sz], [-sx, 0.6, -sz]].map(([x, y, z]) => ({ x: figur.x + x!, y: Math.max(0, figur.y) + y!, z: figur.z + z! }));
+  return KOERPER.filter((k) => stecktIn(k, figur) || k.teile.some((r) => ziele.some((z) => trifft(kamera, z, r))));
+}
+/** Steht zwischen den beiden eine Wand? Auf Augenhöhe gefragt. */
+export const wandZwischen = (kamera: Punkt, figur: Punkt): boolean => davor({ ...kamera, y: 1 }, { ...figur, y: 0 }).length > 0;
+
+// ---------------------------------------------------------------- Zusatz für die Grafikkarte
+
+/** Rasterpunkte in festem Muster statt im Rauschen: So liest das Auge sie als durchscheinend und nicht als Schmutz. */
 const KOPF = /* glsl */ `
 uniform vec4 uFreiFigur; // Figur aus Sicht der Kamera, w = so viel davor bleibt stehen; 0 = aus
 uniform vec4 uFreiBild;  // Bildgröße in Punkten, halbe Öffnung waagerecht und senkrecht
 uniform vec4 uFreiOben;  // Himmelsrichtung aus Sicht der Kamera, w = Höhe, unter der nichts verschwindet (ab Kamera)
 uniform vec2 uFreiNah;   // Tiefe, bis zu der nichts steht, und ab der alles steht
+uniform float uFreiBoden; // Höhe (ab Kamera), unter der nichts verschwindet, auch nicht dicht vor der Kamera: der Fußboden
 uniform vec4 uFreiHand;  // Hand aus Sicht der Kamera, w = weiter weg von ihr steht nichts; 0 = aus
+uniform float uFreiDurch; // Arm und Hand: 0 fest bis 1 fast weg
 uniform vec4 uFreiX;     // Achse +x des Hauses aus Sicht der Kamera, w = x der Kamera
 uniform vec4 uFreiZ;     // dasselbe für +z
-uniform vec2 uFreiWand;  // wie weit die Wände vor der Figur weg sind (0 bis 1), und die Höhe des Fußbodens ab Kamera
+uniform vec4 uFreiKasten[KOERPER]; // was im Weg steht: x von, x bis, z von, z bis
+uniform vec4 uFreiHoch[KOERPER];   // dazu y von, y bis (ab Kamera), wie weit es schon weg ist, und 1, wenn auch hinter der Figur nichts davon bleibt
 uniform vec4 uFreiLicht; // Mitte des Lichtkreises im Haus (x, z), sein Halbmesser, w = wie dunkel es ringsum ist; 0 = alles hell
 vec3 freiPunkt() {
   float tief = 1.0 / gl_FragCoord.w;
   return vec3((gl_FragCoord.xy / uFreiBild.xy * 2.0 - 1.0) * uFreiBild.zw * tief, -tief);
 }
+float freiRaster() {
+  // Vier mal vier Punkte, jeder mit seiner eigenen Schwelle.
+  vec2 a = mod(floor(gl_FragCoord.xy), 2.0), b = mod(floor(gl_FragCoord.xy * 0.5), 2.0);
+  return (4.0 * mod(2.0 * a.x + 3.0 * a.y, 4.0) + mod(2.0 * b.x + 3.0 * b.y, 4.0) + 0.5) / 16.0;
+}
 void freierBlick() {
   ZEICHEN
-  float tief = 1.0 / gl_FragCoord.w;
-  float korn = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715))));
-  if (tief < mix(uFreiNah.x, uFreiNah.y, korn)) discard;
-  if (uFreiFigur.w + uFreiHand.w <= 0.0) return;
+  float tief = 1.0 / gl_FragCoord.w, korn = freiRaster();
   vec3 p = freiPunkt();
+  float hoch = dot(p, uFreiOben.xyz);
+  if (hoch < uFreiBoden) return;
+  if (tief < mix(uFreiNah.x, uFreiNah.y, korn)) discard;
+  DURCH
+  if (uFreiFigur.w + uFreiHand.w <= 0.0) return;
   if (uFreiHand.w > 0.0 && length(p - uFreiHand.xyz) > uFreiHand.w * (1.0 + 0.15 * korn)) discard;
   if (uFreiFigur.w <= 0.0) return;
-  float weg = length(uFreiFigur.xyz), t = dot(p, uFreiFigur.xyz) / (weg * weg), hoch = dot(p, uFreiOben.xyz);
+  float weg = length(uFreiFigur.xyz), t = dot(p, uFreiFigur.xyz) / (weg * weg);
   // Knapp vor der Figur ist Schluss, sonst löste sich auf, woran sie lehnt. Von weit oben zählt der Abstand, nicht der Anteil.
   float bis = max(0.9, 1.0 - uFreiFigur.w / weg);
-  if (t > bis) return;
-  if (uFreiWand.x > 0.0 && hoch > uFreiWand.y + LEISTE) {
-    float x = dot(p, uFreiX.xyz) + uFreiX.w, z = dot(p, uFreiZ.xyz) + uFreiZ.w;
-    bool wand = (abs(x - K1) < NEBEN && z > K0 - NEBEN) || (abs(z - K0) < NEBEN && x < K1 + NEBEN) || x < X0 || x > X1 || z < Z0 || z > Z1;
-    if (wand && korn < uFreiWand.x * smoothstep(bis, bis - 0.1, t)) discard;
+  if (uFreiHoch[0].z > 0.0) {
+    float x = dot(p, uFreiX.xyz) + uFreiX.w, z = dot(p, uFreiZ.xyz) + uFreiZ.w, da = 1.0 - smoothstep(bis - 0.03, bis, t);
+    for (int i = 0; i < KOERPER; i++) {
+      vec4 k = uFreiKasten[i], h = uFreiHoch[i];
+      if (h.z > 0.0 && x > k.x && x < k.y && z > k.z && z < k.w && hoch > h.x && hoch < h.y && korn < h.z * max(da, h.w)) discard;
+    }
   }
+  if (t > bis) return;
   if (hoch < uFreiOben.w) return;
-  float weite = mix(0.35, 0.85, clamp(t, 0.0, 1.0));
-  float rand = length(p - uFreiFigur.xyz * t) / weite + smoothstep(2.2 * bis - 1.2, bis, t);
+  // Kein Kegel um einen Punkt, sondern um die ganze Figur vom Scheitel bis zum Boden: Wer umgeworfen neben etwas Großem liegt, liegt tiefer als seine Brust.
+  vec3 ab = p - uFreiFigur.xyz * t, auf = uFreiOben.xyz - uFreiFigur.xyz * dot(uFreiOben.xyz, uFreiFigur.xyz) / (weg * weg);
+  ab -= auf * clamp(dot(ab, auf) / max(dot(auf, auf), 0.001), -0.65 * t, 0.35 * t);
+  float weite = mix(0.3, 0.72, clamp(t, 0.0, 1.0));
+  float rand = length(ab) / weite + smoothstep(2.2 * bis - 1.2, bis, t);
   if (rand < 0.72 + 0.28 * korn) discard;
+}
+// Geht der Strahl von der Hand (hier) nach dort durch eine Tür dieser Mauer? Beides quer zur Mauer und längs an ihr gemessen.
+float freiTuer(vec2 hier, vec2 dort, float bei, vec4 tueren) {
+  float a = hier.x - bei, b = dort.x - bei;
+  if (a * b >= 0.0) return 1.0;
+  float l = mix(hier.y, dort.y, a / (a - b));
+  float d = max(min(l - tueren.x, tueren.y - l), min(l - tueren.z, tueren.w - l));
+  // Dicht hinter der Tür ist die Kante scharf, weiter weg weich.
+  float weich = 0.05 + 0.05 * abs(b);
+  return smoothstep(-weich, weich, d);
 }
 void freiesLicht() {
   if (uFreiLicht.w <= 0.0) return;
   vec3 p = freiPunkt();
-  float x = dot(p, uFreiX.xyz) + uFreiX.w, z = dot(p, uFreiZ.xyz) + uFreiZ.w;
-  float hell = 1.0 - smoothstep(uFreiLicht.z - 0.7, uFreiLicht.z + 0.25, length(vec2(x, z) - uFreiLicht.xy));
+  vec2 o = vec2(dot(p, uFreiX.xyz) + uFreiX.w, dot(p, uFreiZ.xyz) + uFreiZ.w), m = uFreiLicht.xy;
+  float hell = 1.0 - smoothstep(uFreiLicht.z - 0.7, uFreiLicht.z + 0.25, length(o - m));
+  if (hell > 0.0) hell *= freiTuer(m, o, MX, TUERX) * freiTuer(m.yx, o.yx, MZ, TUERZ);
   gl_FragColor.rgb *= mix(vec3(1.0), mix(vec3(0.3, 0.33, 0.46), vec3(1.0), hell), uFreiLicht.w);
 }
-`.replace(/\bK1\b/g, zahl(KARTON.x1)).replace(/\bK0\b/g, zahl(KARTON.z0))
-  .replace(/\bX0\b/g, zahl(INNEN.x0)).replace(/\bX1\b/g, zahl(INNEN.x1)).replace(/\bZ0\b/g, zahl(INNEN.z0)).replace(/\bZ1\b/g, zahl(INNEN.z1))
-  .replace(/\bNEBEN\b/g, zahl(NEBEN)).replace(/\bLEISTE\b/g, zahl(FUSSLEISTE));
+`.replace(/\bKOERPER\b/g, String(KOERPER_ZUGLEICH)).replace(/\bMX\b/g, zahl(MAUER.x)).replace(/\bMZ\b/g, zahl(MAUER.z))
+  .replace(/\bTUER([XZ])\b/g, (_, a: string) => `vec4(${TUEREN.filter((t) => t.achse === a.toLowerCase()).flatMap((t) => [t.von, t.bis]).map(zahl).join(', ')})`);
 
 /** So hoch über der Fläche liegt die Mitte der Hand, und so weit um sie herum sieht das Alien etwas von sich (m). */
 const HANDMITTE = 4.5, ARM = 6.5;
@@ -83,14 +198,35 @@ const ARM_RUHT = 3.2;
  */
 const ZEICHEN = 'if ((uFreiNah.y > 0.0 || uFreiHand.w > 0.0) && vDeckung < 0.95) return;';
 
+/**
+ * Durchscheinend heißt: Die Fläche geht, die Form bleibt. Der Umriss steht als Strich weiter da, und die Haut wird zum Rand hin wieder
+ * dicht; so sieht man noch jeden Finger und dahinter den Menschen.
+ */
+const DURCH_UMRISS = `if (uFreiDurch > 0.0) {
+    // Der Umriss ist die Rückseite eines etwas größeren Körpers. Zu sehen sein soll nur sein Rand, nicht das Schwarze hinter der löchrigen Haut.
+    vec3 o = freiPunkt(), n = cross(dFdx(o), dFdy(o));
+    if (korn < uFreiDurch * (1.0 - smoothstep(0.3, 0.7, 1.0 - abs(dot(normalize(n), normalize(o)))))) discard;
+  }`;
+const DURCH_HAUT = `if (uFreiDurch > 0.0) {
+    float rand = 1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition)));
+    if (korn < uFreiDurch * (1.0 - 0.75 * smoothstep(0.45, 0.8, rand))) discard;
+  }`;
+
+/**
+ * `DURCH_HAUT` braucht `vViewPosition`; bei three steckt der Name in einem Baustein, der hier noch nicht eingesetzt ist. Haus und Gläser sind aus
+ * demselben Grundstoff, werden aber nie durchscheinend und sparen sich die Rechnung.
+ */
+const KENNT_BLICK = /vViewPosition|lights_toon_pars_fragment/, BLEIBT_FEST = /vMuster|vGlanz/;
+
 /** Für den Test einzeln: Aus dem `main` des Stoffs wird ein Teil, davor steht der freie Blick, dahinter das Licht. Ein zweites Mal ändert nichts. */
 export function mitFreiblick(fragment: string): string {
   if (fragment.includes('freierBlick();')) return fragment;
-  const kopf = KOPF.replace('ZEICHEN', fragment.includes('varying float vDeckung') ? ZEICHEN : '');
+  const umriss = fragment.includes('varying float vDeckung');
+  const kopf = KOPF.replace('ZEICHEN', umriss ? ZEICHEN : '').replace('DURCH', umriss ? DURCH_UMRISS : fragment.includes('normal_pars_fragment') && KENNT_BLICK.test(fragment) && !BLEIBT_FEST.test(fragment) ? DURCH_HAUT : '');
   return `${fragment.replace(/void\s+main\s*\(\s*(?:void)?\s*\)\s*\{/, (m) => `${kopf}${m.replace('main', 'freiHaupt')}`)}\nvoid main() {\n  freierBlick();\n  freiHaupt();\n  freiesLicht();\n}\n`;
 }
 
-type Werte = Record<string, { value: Vector2 | Vector4 }>;
+type Werte = Record<string, { value: number | Vector2 | Vector4 | Vector4[] }>;
 /**
  * Der Stoff der Modelle gehört beiden Szenen, solange die Güte wechselt. Jede hat ihre eigene Zeichenfläche, und die sagt beim
  * Übersetzen, wessen Werte gelten. Hängte die neue ihre einfach hinten an, übersetzte die alte den Stoff noch einmal und
@@ -100,32 +236,20 @@ const JE_STOFF = new WeakMap<Material, WeakMap<object, Werte>>();
 /** Ohne Zeichenfläche, nur im Test. */
 const OHNE = {};
 
-/** Je Sekunde: wie schnell Wände verschwinden und wiederkommen, und wie schnell es ringsum dunkel wird. */
+/** Je Sekunde: wie schnell etwas im Weg verschwindet und wiederkommt, und wie schnell es ringsum dunkel wird. */
 const WAND_RATE = 14, LICHT_RATE = 7;
-/** So weit vor der Wand fängt sie an zu verschwinden, sonst führe die Kamera hindurch, solange sie noch da ist. */
-const WANDNAEHE = 0.7;
-
-/** So viele Stellen zwischen Kamera und Figur werden gefragt; bei höchstens sieben Metern also alle halbe Meter eine. */
-const PROBEN = 14;
-/** Steht zwischen den beiden eine Wand? Die Außenwände umgeben ein Rechteck, darin bleibt nur der Schuhkarton in der Ecke. */
-export function wandZwischen(kamera: Punkt, figur: Punkt): boolean {
-  const r = raumBei(figur.x, figur.z);
-  // Im Garten stört nur, was vom Haus aus davor liegt.
-  if (r === null) return raumBei(kamera.x, kamera.z) !== null;
-  if (![-1, 1].every((s) => raumBei(kamera.x + s * WANDNAEHE, kamera.z) === r && raumBei(kamera.x, kamera.z + s * WANDNAEHE) === r)) return true;
-  for (let i = 1; i < PROBEN; i++) { const t = i / PROBEN; if (raumBei(kamera.x + (figur.x - kamera.x) * t, kamera.z + (figur.z - kamera.z) * t) !== r) return true; }
-  return false;
-}
-
 export class Freiblick {
   constructor(private readonly flaeche: WebGLRenderer | null = null) {}
   private readonly u = {
     uFreiFigur: { value: new Vector4(0, 0, -1, 0) }, uFreiBild: { value: new Vector4(1, 1, 1, 1) }, uFreiOben: { value: new Vector4(0, 1, 0, 0) },
     uFreiNah: { value: new Vector2(0, 0) }, uFreiHand: { value: new Vector4(0, 0, 0, 0) }, uFreiX: { value: new Vector4(0, 0, 0, 1) }, uFreiZ: { value: new Vector4(0, 0, 0, 1) },
-    uFreiWand: { value: new Vector2(0, 0) }, uFreiLicht: { value: new Vector4(0, 0, 1, 0) },
+    uFreiKasten: { value: Array.from({ length: KOERPER_ZUGLEICH }, () => new Vector4()) }, uFreiHoch: { value: Array.from({ length: KOERPER_ZUGLEICH }, () => new Vector4()) },
+    uFreiDurch: { value: 0 }, uFreiBoden: { value: -1e4 }, uFreiLicht: { value: new Vector4(0, 0, 1, 0) },
   };
   private readonly schon = new WeakSet<Material>();
   private readonly v = new Vector3();
+  /** Was gerade weg ist oder verschwindet, und wie weit. */
+  private readonly weg = new Map<Koerper, number>();
 
   /** Alle Stoffe unter `wurzel`. Vor dem ersten Zeichnen rufen, sonst steht das Programm schon ohne den Zusatz. */
   anwenden(wurzel: Object3D): void {
@@ -176,6 +300,9 @@ export class Freiblick {
     this.u.uFreiHand.value.w = 0;
   }
 
+  /** Alienarm und Hand: 0 fest bis 1 fast weg. */
+  durchsicht(anteil: number): void { this.u.uFreiDurch.value = klemme(anteil, 0, 1) * 0.94; }
+
   /** Hell ist nur der Kreis um `mitte`; `null` macht alles hell (nach dem Ende, für Zuschauer). `dt` = 0 stellt sofort um. */
   licht(mitte: Punkt | null, radius: number, dt: number): void {
     const l = this.u.uFreiLicht.value, ziel = mitte ? 1 : 0;
@@ -196,16 +323,32 @@ export class Freiblick {
     this.u.uFreiX.value.set(this.v.x, this.v.y, this.v.z, o.x);
     this.v.set(0, 0, 1).transformDirection(kamera.matrixWorldInverse);
     this.u.uFreiZ.value.set(this.v.x, this.v.y, this.v.z, o.z);
-    if (!fuss) { f.w = 0; return; }
+    if (!fuss) { f.w = 0; this.u.uFreiBoden.value = -1e4; return; }
     this.v.set(fuss.x, fuss.y + 0.6, fuss.z).applyMatrix4(kamera.matrixWorldInverse);
-    // Die Finger liegen an der Figur an; von ihnen darf nichts davor stehen bleiben.
-    f.set(this.v.x, this.v.y, this.v.z, schwebt ? 0.01 : 0.36);
+    // Die Finger liegen an der Figur an; von ihnen darf nichts davor stehen bleiben. Sonst reicht der freie Blick bis dicht an sie heran.
+    f.set(this.v.x, this.v.y, this.v.z, schwebt ? 0.01 : 0.18);
     this.v.set(0, 1, 0).transformDirection(kamera.matrixWorldInverse);
-    // Der Boden unter den Füßen bleibt. Schaut die Kamera von unten herauf, zählt ihre eigene Höhe.
+    // Was der Kamera auf der Nase sitzt (der offene Deckel eines Glases, eine Lampe), wäre ein Balken quer durchs Bild.
+    if (!schwebt) { const weit = o.distanceTo(fuss as Vector3); this.u.uFreiNah.value.set(weit * 0.32, weit * 0.36); }
+    // Der Fußboden samt Teppich löst sich nie auf, sonst sähe man vorn im Bild in das Dunkle darunter. Nur wer selbst dort unten kriecht, muss hindurchsehen.
+    this.u.uFreiBoden.value = schwebt || fuss.y < KRIECHT ? -1e4 : BODEN - o.y;
+    if (!schwebt) auskunft(kamera).kriecht = fuss.y < KRIECHT;
+    // Worauf die Figur steht, bleibt. Schaut die Kamera von unten herauf, zählt ihre eigene Höhe.
     this.u.uFreiOben.value.set(this.v.x, this.v.y, this.v.z, schwebt ? -1e4 : Math.min(fuss.y + 0.06 - o.y, -0.3));
-    const w = this.u.uFreiWand.value, ziel = !schwebt && wandZwischen(o, fuss) ? 1 : 0;
-    w.x = klemme(dt > 0 ? w.x + (ziel - w.x) * (1 - Math.exp(-WAND_RATE * dt)) : ziel, 0, 1);
-    if (w.x < 0.004) w.x = 0; else if (w.x > 0.99) w.x = 1;
-    w.y = -o.y;
+    this.raeume(schwebt ? [] : davor(o, fuss), o.y, fuss, dt);
+  }
+  /** Blendet aus, was im Weg steht, und blendet wieder ein, was es nicht mehr tut. */
+  private raeume(im: readonly Koerper[], auge: number, fuss: Punkt3, dt: number): void {
+    for (const k of im) if (!this.weg.has(k)) this.weg.set(k, 0);
+    for (const [k, w] of this.weg) {
+      const ziel = im.includes(k) ? 1 : 0, neu = dt > 0 ? w + (ziel - w) * (1 - Math.exp(-WAND_RATE * dt)) : ziel;
+      if (neu < 0.004) this.weg.delete(k); else this.weg.set(k, neu > 0.99 ? 1 : neu);
+    }
+    const liste = [...this.weg].sort((a, b) => b[1] - a[1]);
+    for (let i = 0; i < KOERPER_ZUGLEICH; i++) {
+      const [k, w] = liste[i] ?? [null, 0];
+      if (k) this.u.uFreiKasten.value[i]!.set(k.x0, k.x1, k.z0, k.z1);
+      this.u.uFreiHoch.value[i]!.set((k?.y0 ?? 0) - auge, (k?.y1 ?? 0) - auge, w, k && stecktIn(k, fuss) ? 1 : 0);
+    }
   }
 }

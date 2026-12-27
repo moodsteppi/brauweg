@@ -5,6 +5,7 @@
 import { DURCHGAENGE, GLAESER, GLASMASS, KAESTEN, KASTENMASS } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import type { DurchgangArt, DurchgangZustand, Knackaufgabe, KnackSicht, MenschId, MenschSicht, PflichtStufe, Punkt3, Sicht, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { SCHLAG } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 export const NAMEN = ['Karla', 'Mia', 'Ole', 'Fritzi'] as const;
 /** So lang, wie das Namensfeld sie zulässt. */
@@ -45,6 +46,7 @@ export function knackt(s: Sicht, ziel: KnackSicht['ziel'], art: keyof typeof AUF
   ich(s).zustand = ziel.art === 'glas' ? 'befreit' : 'knackt';
   s.ich.knack = { ziel, aufgabe: structuredClone(AUFGABEN[art]) as Knackaufgabe, nr: 0, gesperrtBis: 0 };
 }
+const KLAPPE = DURCHGAENGE.find((d) => d.art === 'klappe')!.nr;
 export const alleSchluessel = (s: Sicht): void => { s.schluessel.da = s.schluessel.noetig; };
 /** Vor diesen Durchgang, auf der Seite, von der es hinausgeht. */
 export function vor(s: Sicht, art: DurchgangArt, zustand: DurchgangZustand, fortschritt = 0): void {
@@ -69,6 +71,8 @@ export function istFrei(s: Sicht, id: MenschId): void {
   s.stand.find((x) => x.id === id)!.lage = 'frei';
 }
 export function pflicht(s: Sicht, stufe: PflichtStufe, spiel: SpielArt = 'kessel'): void { s.alien.pflicht = { stufe, spiel }; }
+/** Eben kaputtgegangen, in dieser Reihenfolge. */
+export function kaputt(s: Sicht, ...spiele: SpielArt[]): void { s.alien.pannen = spiele.map((spiel, i) => ({ spiel, seit: s.zeit - 0.5 * (spiele.length - i) })); }
 
 export interface Spielbild { rolle: 'mensch' | 'alien'; aendere: (s: Sicht) => void }
 const mensch = (aendere: (s: Sicht) => void): Spielbild => ({ rolle: 'mensch', aendere });
@@ -83,8 +87,8 @@ export const SPIELBILDER = {
   kasten: mensch((s) => vorKasten(s)),
   schloss: mensch((s) => { vorKasten(s); s.kaesten[1]!.fortschritt = 1 / 3; knackt(s, { art: 'kasten', nr: 1 }, 'schloss'); }),
   schraube: mensch((s) => { vorKasten(s); s.kaesten[1]!.auf = 1; knackt(s, { art: 'kasten', nr: 1 }, 'schraube'); }),
-  pfeile: mensch((s) => { riegel(s, 'klappe', 1, 0.4); knackt(s, { art: 'ausgang', nr: 2 }, 'pfeile'); }),
-  hebel: mensch((s) => { riegel(s, 'klappe', 2, 0.5); knackt(s, { art: 'ausgang', nr: 2 }, 'hebel'); }),
+  pfeile: mensch((s) => { riegel(s, 'klappe', 1, 0.4); knackt(s, { art: 'ausgang', nr: KLAPPE }, 'pfeile'); }),
+  hebel: mensch((s) => { riegel(s, 'klappe', 2, 0.5); knackt(s, { art: 'ausgang', nr: KLAPPE }, 'hebel'); }),
   schluesselFehlen: mensch((s) => vor(s, 'klappe', 'verriegelt')),
   riegel: mensch((s) => riegel(s, 'klappe', 1, 0.5)),
   brett: mensch((s) => vor(s, 'brett', 'offen')),
@@ -100,19 +104,19 @@ export const SPIELBILDER = {
   imGlas: mensch((s) => { insGlas(s, 0, 0); s.zusatz.glas = { offenUm: [s.zeit + 17, null] }; }),
   hilfe: mensch((s) => { insGlas(s, 0, 0); s.glaeser[0]!.fortschritt = 0.5; }),
   frei: mensch((s) => istFrei(s, 0)),
-  ruf: mensch((s) => pflicht(s, 'ruf')),
+  liegt: mensch((s) => { ich(s).zustand = 'geworfen'; s.ich.figur!.liegt = 1; }),
+  panne: mensch((s) => { s.zeit = 40; kaputt(s, 'kabel'); }),
   weg: mensch((s) => pflicht(s, 'geht')),
   kommt: mensch((s) => pflicht(s, 'kommt')),
   endspurt: mensch((s) => { s.zeit = 200; s.uhr = { ...s.uhr, phase: 'endspurt', rest: 40 }; }),
-  /** Alles zugleich: einer im Glas, einer draußen, ein Ausgang fast geknackt, und das Alien muss gleich weg. */
-  voll: mensch((s) => { insGlas(s, 1, 0); istFrei(s, 2); riegel(s, 'klappe', 2, 0.7); pflicht(s, 'ruf'); }),
+  /** Alles zugleich: einer im Glas, einer draußen, ein Ausgang fast geknackt, und das Alien kommt zurück. */
+  voll: mensch((s) => { insGlas(s, 1, 0); istFrei(s, 2); riegel(s, 'klappe', 2, 0.7); kaputt(s, 'kabel', 'socken'); pflicht(s, 'kommt'); }),
 
   alien: alien((s) => insGlas(s, 1, 0)),
-  alienRuf: alien((s) => { insGlas(s, 1, 0); pflicht(s, 'ruf', 'socken'); }),
-  alienKessel: alien((s) => pflicht(s, 'ruf', 'kessel')),
-  alienFliege: alien((s) => pflicht(s, 'ruf', 'fliege')),
-  alienSuppe: alien((s) => pflicht(s, 'ruf', 'suppe')),
-  alienKabel: alien((s) => pflicht(s, 'ruf', 'kabel')),
+  alienPanne: alien((s) => kaputt(s, 'kabel')),
+  alienPannen: alien((s) => kaputt(s, 'fliege', 'socken')),
+  alienDampf: alien((s) => kaputt(s, 'kessel', 'suppe')),
+  alienGeht: alien((s) => { kaputt(s, 'kabel'); pflicht(s, 'geht', 'kabel'); }),
   alienWeg: alien((s) => {
     // Wie sicht.ts es schickt: Vom Haus bleibt nichts übrig, die Gläser stehen nur noch im Stand.
     insGlas(s, 1, 0); pflicht(s, 'weg');
@@ -120,6 +124,7 @@ export const SPIELBILDER = {
   }),
   alienZurueck: alien((s) => pflicht(s, 'kommt')),
   alienTraegt: alien((s) => packt(s, 2)),
+  alienFaust: alien((s) => { s.alien.eigen = { griffPause: 0.4, schlagPause: SCHLAG.pause }; }),
   alienHaelt: alien((s) => { s.alien.haelt = { nr: 4, seit: 59 }; s.alien.geste = 'heben'; }),
 } satisfies Record<string, Spielbild>;
 export type Bildname = keyof typeof SPIELBILDER;

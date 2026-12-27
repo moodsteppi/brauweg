@@ -1,21 +1,24 @@
 /**
- * Alles, worunter und worin man sich versteckt: Tische, Betten, Hocker, Kartons, Büsche, Papierhaufen, Zeitungszelte. Das Alien hebt
- * sie hoch oder pustet sie weg; wo jedes gerade ist, sagt der Server, hier bewegt es sich dorthin.
+ * Alles, worunter und worin man sich versteckt: Tische, Betten, Schuhe, Tassen, Kissen, Büsche, Papierhaufen, Zeitungszelte. Das Alien hebt
+ * sie hoch, pustet sie weg oder schlägt sie kaputt; wo jedes gerade ist und in welchem Zustand, sagt der Server, hier bewegt es sich dorthin.
  *
  * Maße und Beine kommen aus jagd/arena.ts (DINGMASS, dingBeine): Woran man sichtbar stößt, daran stößt man auch.
  *
  * Kosten: drei Zeichenaufrufe für alle zusammen, mit Schattenkarte einer mehr. Jedes hängt an einem Knochen, sein Schatten am Boden an
- * einem zweiten.
+ * einem zweiten, seine Trümmer an dreien (`truemmer.ts`). Gezeichnet wird davon nur, was es gerade gibt und was die Kamera
+ * sehen kann.
  */
-import { Group, Matrix4, type Bone } from 'three';
+import { LOD, Matrix4, Sphere, Vector3, type Bone, type Camera } from 'three';
 
-import { BEIN, DINGE, dingBeine, DINGMASS, PLATTE, type Ding, type Dingmass } from '@brauweg/schuhkarton-kern/jagd/arena';
-import type { DingArt, DingStand, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { BEIN, DINGE, dingBeine, DINGMASS, PLATTE, raumBei, type Ding, type Dingmass } from '@brauweg/schuhkarton-kern/jagd/arena';
+import type { DingArt, DingStand, Punkt, Punkt3, Raum } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { DINGWERTE } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import type { Bauart, Modell } from '../../modelle/schnittstellen';
 import { amBoden, Bastler, FARBE, FLECK, klemme, lage, mische, wuerfel, type Anstrich, type P2 } from '../../modelle/stil-haus';
-import { HOLZ, kasten, kreis, type Zufall } from './formen';
+import { HOLZ, kasten, kreis, rundeck, type Zufall } from './formen';
+import { Blickwechsel } from './raumblick';
+import { HAUFEN, KISSENFARBE, SCHUHFARBE, SOHLE, TASSENFARBE, TRUEMMER } from './truemmer';
 
 type Bau = (k: Bastler, m: Dingmass, d: Ding, ecken: number, z: Zufall) => void;
 const TUCH = [FARBE.creme, '#cfe0d0', '#f0dca8', '#e7bdb0', '#cddde2'];
@@ -24,7 +27,7 @@ const beine = (k: Bastler, d: Ding): void => { for (const b of dingBeine(d.nr, {
 
 /** Rundlich und krumm: geknülltes Papier. */
 function knaeuel(k: Bastler, r: number, h: number, a: Anstrich, z: Zufall, ecken: number): void {
-  const n = Math.max(6, Math.min(9, ecken)), ringe = 5;
+  const n = Math.max(6, Math.min(8, ecken)), ringe = 4;
   k.drehkoerper(Array.from({ length: ringe + 1 }, (_, i): P2 => { const w = (i / ringe) * Math.PI / 2; return [i === ringe ? 0 : Math.cos(w) * r * (0.84 + z() * 0.16), Math.sin(w) * h]; }), n, a, 0.97);
 }
 
@@ -67,16 +70,46 @@ const BAU: Record<DingArt, Bau> = {
       if (dreh === 0) { k.zug([[-l * 0.34, h * 0.14], [-l * 0.34, h * 0.34]], FARBE.terrakotta, 5, -0.03); k.zug([[-l * 0.42, h * 0.25], [-l * 0.34, h * 0.35], [-l * 0.26, h * 0.25]], FARBE.terrakotta, 5, -0.03); }
     });
   },
+  /** Ein Turnschuh. Von vorn eine Höhle, von oben unverkennbar. */
+  schuh(k, { b, t, h }, d) {
+    const stoff: Anstrich = { farbe: SCHUHFARBE[d.nr % SCHUHFARBE.length]!, muster: 'stoff', gross: 3, linie: 1.4 }, weiss: Anstrich = { farbe: FARBE.creme, muster: 'stift', linie: 1.2 };
+    k.polster(SOHLE.map(([x, y]): P2 => [x * b, y * t]), [[1, 0], [1.01, 0.26], [0.97, 0.34], [0, 0.34]], weiss);
+    // Von der Ferse zur Spitze: Stelle, halbe Breite, Höhe. Bis zum Knöchel hinauf, dann flach nach vorn.
+    const profil = [[-1.7, 0.36, 1.1], [-1.55, 0.52, 1.46], [-0.95, 0.6, h - 0.04], [-0.35, 0.62, h - 0.12], [0.25, 0.68, 1.16], [0.95, 0.72, 0.88], [1.45, 0.58, 0.74], [1.68, 0.3, 0.56]] as const;
+    const schnitte = profil.map(([x, w, hh]) => ([[-1, 0.3], [-0.98, 0.62], [-0.62, 0.94], [0, 1], [0.62, 0.94], [0.98, 0.62], [1, 0.3]] as const).map(([s, y]): readonly [number, number, number] => [x, y === 0.3 ? 0.3 : 0.3 + (hh - 0.3) * ((y - 0.3) / 0.7), s * w]));
+    k.haut([schnitte[0]!.map(() => [-1.74, 0.6, 0] as const), ...schnitte, schnitte[0]!.map(() => [1.74, 0.36, 0] as const)], stoff);
+    // Einstieg, Schnürsenkel und Kappe.
+    k.bei(lage(-0.92, h - 0.01, 0, 0, 0, -0.06), () => k.bei(amBoden(0, 0, 0), () => { k.blatt(kreis(1, 12).map(([x, y]): P2 => [x * 0.68, y * 0.5]), { ...weiss, linie: 0.9 }); k.blatt(kreis(1, 12).map(([x, y]): P2 => [x * 0.58, y * 0.41]), { farbe: '#3a2c2a', linie: 1 }, [], 0.012); }));
+    const band = (p: readonly [number, number, number], q: readonly [number, number, number]): void => k.schlauch([p, q], 0.05, 4, { farbe: FARBE.creme, linie: 0 });
+    // Auf dem Spann fällt der Schuh nach vorn ab; die Bänder liegen quer darüber.
+    for (const x of [-0.12, 0.2, 0.52]) { const y = 1.47 - (x + 0.12) * 0.52; band([x, y - 0.07, -0.42], [x + 0.2, y - 0.1, 0.42]); band([x + 0.2, y - 0.1, -0.42], [x, y - 0.07, 0.42]); }
+    for (const s of [-1, 1]) for (const x of [-0.75, -0.45, -0.15]) k.linie([x, 0.46, s * 0.63], [x - 0.24, 1.1, s * 0.62], 2.6, FARBE.creme);
+  },
+  /** Umgedreht, der Rand steht auf dem Boden: eine Kuppel mit Griff. */
+  tasse(k, { b, h }, d, ecken) {
+    const r = b / 2, ton: Anstrich = { farbe: TASSENFARBE[d.nr % TASSENFARBE.length]!, muster: 'papier', linie: 1.4 }, n = Math.max(9, ecken);
+    k.drehkoerper([[r, 0], [r, 0.09], [r * 0.95, 0.12], [r * 0.88, h * 0.7], [r * 0.7, h * 0.9], [r * 0.62, h - 0.06], [r * 0.62, h], [r * 0.52, h], [r * 0.5, h - 0.05], [0, h - 0.05]], n, ton);
+    k.drehkoerper([[r * 0.955, 0.34], [r * 0.93, 0.6]], n, { farbe: FARBE.creme, muster: 'papier', linie: 0 });
+    k.bei(lage(0, 0, 0, d.nr * 1.3), () => k.schlauch([[r * 0.86, 0.36, 0], [r * 1.18, 0.34, 0], [r * 1.34, 0.62, 0], [r * 1.24, 0.96, 0], [r * 0.82, 1.06, 0]], 0.11, 6, ton));
+  },
+  kissen(k, { b, t, h }, d) {
+    const stoff: Anstrich = { farbe: KISSENFARBE[d.nr % KISSENFARBE.length]!, muster: 'stoff', gross: 3, linie: 1.4 };
+    // Die Ecken sind Zipfel, die Seiten eingezogen.
+    const um = rundeck(b, t, 0.24, 2).flatMap((p, i, l): P2[] => { const q = l[(i + 1) % l.length]!; return i % 3 === 2 ? [p, [(p[0] + q[0]) * 0.47, (p[1] + q[1]) * 0.47]] : [p]; });
+    k.polster(um, [[0.82, 0.02], [1, 0.34], [1, 0.5], [0.84, 1.04], [0.5, h - 0.06], [0, h]], stoff, 0.1);
+    k.bei(lage(0, h - 0.02, 0), () => k.kugel(0.15, 6, { farbe: FARBE.creme, linie: 1 }, 0.09));
+    for (const [x, zz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) { const a = Math.atan2(zz, x), e = [x * (b / 2 - 0.1), zz * (t / 2 - 0.1)] as const; k.schlauch([[e[0], 0.4, e[1]], [e[0] + Math.cos(a) * 0.16, 0.34, e[1] + Math.sin(a) * 0.16], [e[0] + Math.cos(a) * 0.36, 0.12, e[1] + Math.sin(a) * 0.36]], (q) => 0.05 + q * 0.09, 6, { farbe: FARBE.creme, linie: 1 }); }
+  },
   /** Topfpflanze ohne Topf: fünf Ballen Laub, damit er rund aussieht, aber nicht wie ein Ball. */
   busch(k, { b, h }, _d, ecken, z) {
-    const r = b / 2, n = Math.min(8, ecken);
-    k.bei(lage(0, h * 0.42, 0), () => k.kugel(r * 0.72, n, { farbe: FARBE.laubTief, muster: 'stift', linie: 1.3 }, h * 0.42));
+    const r = b / 2, n = Math.min(7, ecken);
+    k.bei(lage(0, h * 0.42, 0), () => k.kugel(r * 0.72, n, { farbe: FARBE.laubTief, muster: 'stift', linie: 0 }, h * 0.42));
     for (let i = 0; i < 5; i++) {
       const w = (i / 5) * 6.28 + z() * 0.4, g = r * (0.4 + z() * 0.1);
       k.bei(lage(Math.sin(w) * (r - g), h * (0.24 + (i % 2) * 0.2), Math.cos(w) * (r - g)), () => k.kugel(g, n, { farbe: i % 2 ? FARBE.laub : '#7fb06f', muster: 'stift', linie: 1.2 }, g * 0.86));
     }
     k.bei(lage(0.1, h - r * 0.38, 0), () => k.kugel(r * 0.42, n, { farbe: '#8dbb78', muster: 'stift', linie: 1.2 }, r * 0.38));
-    for (let i = 0; i < 6; i++) { const w = i * 1.05 + z(), y = h * (0.45 + z() * 0.35); k.bei(lage(Math.sin(w) * r * 0.78, y, Math.cos(w) * r * 0.78), () => k.kugel(0.09, 5, { farbe: i % 2 ? FARBE.terrakotta : FARBE.creme, linie: 0.7 })); }
+    for (let i = 0; i < 6; i++) { const w = i * 1.05 + z(), y = h * (0.45 + z() * 0.35); k.bei(lage(Math.sin(w) * r * 0.86, y, Math.cos(w) * r * 0.86, w, -0.5), () => k.blatt(kreis(0.1, 6), { farbe: i % 2 ? FARBE.terrakotta : FARBE.creme, linie: 0.9 })); }
   },
   papier(k, { b, h }, _d, ecken, z) {
     const r = b / 2, weiss: Anstrich = { farbe: '#f3ead6', muster: 'papier', linie: 1.2 };
@@ -107,7 +140,11 @@ export interface Dingbild {
   /** Danach greift die Hand gerade: Es zittert schon. */
   gemeint: number | null;
 }
-export interface Dingmodell extends Modell { stelle: (b: Dingbild) => void }
+export interface Dingmodell extends Modell {
+  stelle: (b: Dingbild) => void;
+  /** Schockwelle: Was im Umkreis steht, hüpft kurz. Reine Zierde. */
+  huepfe: (ort: Punkt, weit: number) => void;
+}
 
 /** So hoch über der Fläche hängt die Unterseite in der Hand: Man soll sehen, wer darunter war. */
 export const HEBEHOEHE = 2.1;
@@ -117,47 +154,110 @@ const HEBEN = 0.28;
 const FLUGHOEHE = 2.6;
 const weich = (t: number): number => { const k = klemme(t); return k * k * (3 - 2 * k); };
 
+/** Zerbrechen: Erst staucht es sich, dann springen die Haufen auseinander und fallen hin. Danach liegt alles still. */
+const STAUCHEN = 0.1, SPRINGEN = 0.42, STILL = 0.8;
+/** Schockwelle: so schnell läuft sie, so lange und so hoch hüpft, was sie trifft. */
+const WELLE = { tempo: 24, dauer: 0.4, hoch: 0.62 } as const;
+interface Teil { ding: Bone; schatten: Bone; haufen: Bone[]; dreh: number; bild: 'heil' | 'bricht' | 'liegt'; raum: Raum | null; x: number; z: number; ruht: boolean; /** So weit und so hoch reicht es samt Schatten, Trümmern und Hopsern. */ weit: number; oben: number; da: boolean; wirft: boolean }
+/** Sagt vor jedem Bild, wer schaut. */
+class Kamerafrage extends LOD { frage: (kamera: Camera) => void = () => {}; override update(kamera: Camera): void { this.frage(kamera); } }
+
 export function baueDinge({ guete }: Bauart): Dingmodell {
-  const ecken = guete === 'hoch' ? 14 : 8, z = wuerfel(23), gruppe = new Group(), k = new Bastler();
+  const ecken = guete === 'hoch' ? 14 : 8, z = wuerfel(23), gruppe = new Kamerafrage(), k = new Bastler();
   gruppe.name = 'dinge';
-  const knochen: { ding: Bone; schatten: Bone }[] = DINGE.map((d) => {
-    const m = DINGMASS[d.art], teil = { ding: k.gelenk(`ding-${d.nr}`), schatten: k.gelenk(`schatten-${d.nr}`) };
-    k.an(teil.ding, () => BAU[d.art](k, m, d, ecken, z));
-    k.an(teil.schatten, () => k.bei(amBoden(0, 0.03, 0), () => k.fleck(m.rund ? FLECK.rund : FLECK.kasten, m.b / 2 + 0.35, m.t / 2 + 0.35, FARBE.tinte, 0.5, 0.5)));
-    return teil;
+  const teile: Teil[] = DINGE.map((d) => {
+    const m = DINGMASS[d.art], ding = k.gelenk(`ding-${d.nr}`), schatten = k.gelenk(`schatten-${d.nr}`), haufen = Array.from({ length: HAUFEN }, (_, i) => k.gelenk(`truemmer-${d.nr}-${i}`));
+    k.an(ding, () => BAU[d.art](k, m, d, ecken, z));
+    k.an(schatten, () => k.bei(amBoden(0, 0.04, 0), () => k.fleck(m.rund ? FLECK.rund : FLECK.kasten, m.b / 2 + 0.35, m.t / 2 + 0.35, FARBE.tinte, 0.5, 0.5)));
+    haufen.forEach((b, i) => k.an(b, () => TRUEMMER[d.art](k, m, d, z, i)));
+    // Rundes liegt jedes Mal anders, Eckiges nur gewendet: Sonst ragte es weiter hinaus, als es vorher stand.
+    return { ding, schatten, haufen, dreh: m.rund ? d.nr * 2.4 : (d.nr % 2) * Math.PI, bild: 'heil', raum: raumBei(d.x, d.z), x: NaN, z: NaN, ruht: false, weit: Math.hypot(m.b, m.t) / 2 + 1.8, oben: m.h + WELLE.hoch + 0.2, da: true, wirft: true };
   });
-  const { uniformen, entsorgen } = k.fertig(gruppe, guete, guete === 'niedrig' ? 0.6 : 0), g = new Matrix4();
-  let uhr = 0;
+  const { uniformen, entsorgen, verstecke } = k.fertig(gruppe, guete, guete === 'niedrig' ? 0.9 : 0.6), g = new Matrix4(), mass = new Vector3();
+  let uhr = 0, wellen: { x: number; z: number; weit: number; ab: number }[] = [];
+  const fern = (): Bone[] => teile.flatMap((t) => (t.wirft ? [] : [t.ding, ...t.haufen]));
+  const sortiere = (): void => verstecke(teile.flatMap((t) => (!t.da ? [t.ding, t.schatten, ...t.haufen] : t.bild === 'liegt' ? [t.ding] : t.haufen)), fern(), fern());
+  sortiere();
+  const wechsel = new Blickwechsel(), kugel = new Sphere();
+  const imBild = (t: Teil): boolean => t.raum === null || Number.isNaN(t.x) || (wechsel.blick.intersectsSphere(kugel.set(mass.set(t.x, 0.7, t.z), t.weit)) && wechsel.frei(t));
+  gruppe.frage = (kamera) => {
+    if (!wechsel.neu(kamera)) return;
+    let neu = false;
+    for (const t of teile) {
+      const da = imBild(t), wirft = da && wechsel.nah(kugel);
+      if (t.da !== da || t.wirft !== wirft) { t.da = da; t.wirft = wirft; neu = true; }
+    }
+    if (neu) sortiere();
+  };
 
   function setze(nr: number, x: number, y: number, zz: number, dreh = 0, kipp = 0, roll = 0): void {
-    const { ding, schatten } = knochen[nr]!;
+    const { ding, schatten } = teile[nr]!;
     ding.matrix.copy(lage(x, y, zz, dreh, kipp, roll));
     // Je höher es hängt, desto kleiner und blasser wäre der Fleck; blasser kann er nicht, also nur kleiner.
     const s = 1 - 0.45 * klemme(y / 3);
     schatten.matrix.makeTranslation(x, 0, zz).multiply(g.makeScale(s, 1, s));
   }
+  /** Wie hoch die Schockwellen etwas an dieser Stelle gerade werfen. */
+  function hopser(x: number, zz: number): number {
+    let y = 0;
+    for (const w of wellen) {
+      const d = Math.hypot(x - w.x, zz - w.z), t = (uhr - w.ab - d / WELLE.tempo) / WELLE.dauer;
+      if (d < w.weit && t > 0 && t < 1) y = Math.max(y, 4 * t * (1 - t) * WELLE.hoch * (1 - 0.8 * (d / w.weit)));
+    }
+    return y;
+  }
+  function zerbrich(t: Teil, x: number, zz: number, seit: number, hoch: number): void {
+    if (seit < STAUCHEN) {
+      setze(teile.indexOf(t), x, 0, zz);
+      t.ding.matrix.scale(mass.set(1 + seit, mische(1, 0.45, seit / STAUCHEN), 1 + seit));
+      return;
+    }
+    const auf = klemme((seit - STAUCHEN) / SPRINGEN), nach = klemme((seit - STAUCHEN - SPRINGEN) / 0.16);
+    t.haufen.forEach((b, i) => {
+      const weit = mische(0.5, 1, 1 - (1 - auf) ** 2), y = Math.sin(auf * Math.PI) * (0.5 + i * 0.22) + Math.sin(nach * Math.PI) * 0.07 + hoch * 0.3, dreh = (1 - auf) * (i - 1) * 0.9;
+      b.matrix.copy(lage(x, y, zz, t.dreh + dreh, (1 - auf) * auf * (i % 2 ? 0.9 : -0.8), (1 - auf) * auf * (i - 1) * 0.9)).scale(mass.set(weit, 1, weit));
+    });
+    t.schatten.matrix.makeTranslation(x, 0, zz).multiply(g.makeScale(0.95, 1, 0.95));
+  }
 
   return {
     gruppe,
     stelle({ dinge, zeit, hand, gemeint }) {
+      let neu = false;
       for (const d of dinge) {
-        const seit = Math.max(0, zeit - d.seit), art = DINGE[d.nr]!.art, m = DINGMASS[art];
-        if (d.lage === 'gehoben') {
+        const seit = Math.max(0, zeit - d.seit), m = DINGMASS[DINGE[d.nr]!.art], t = teile[d.nr]!, bild = d.lage !== 'kaputt' ? 'heil' : seit < STAUCHEN ? 'bricht' : 'liegt';
+        // Was gerade getragen wird, gehört in kein Zimmer.
+        const raum = d.lage === 'gehoben' || d.lage === 'fliegt' ? null : raumBei(d.x, d.z);
+        if (bild !== t.bild || raum !== t.raum || (d.x !== t.x && !t.da)) { t.bild = bild; t.raum = raum; t.ruht = false; t.da = t.wirft = true; neu = true; }
+        const hoch = wellen.length > 0 && (d.lage === 'steht' || bild === 'liegt') ? hopser(d.x, d.z) : 0;
+        if (t.ruht && hoch === 0 && d.nr !== gemeint && d.x === t.x && d.z === t.z && (d.lage === 'steht' || bild === 'liegt')) continue;
+        t.x = d.x; t.z = d.z; t.ruht = false;
+        if (d.lage === 'kaputt') {
+          zerbrich(t, d.x, d.z, seit, hoch);
+          t.ruht = seit > STILL && hoch === 0;
+        } else if (d.lage === 'gehoben') {
           const s = weich(seit / HEBEN), h = hand ?? { x: d.x, y: 0, z: d.z };
           setze(d.nr, mische(d.von.x, h.x, s), mische(0, h.y + HEBEHOEHE, s), mische(d.von.z, h.z, s), 0, Math.sin(uhr * 5.2) * 0.05 * s, Math.sin(uhr * 4.1 + 1) * 0.06 * s);
         } else if (d.lage === 'fliegt') {
-          const t = klemme(seit / DINGWERTE.flug), dx = d.x - d.von.x, dz = d.z - d.von.z, l = Math.hypot(dx, dz) || 1, roll = Math.sin(t * Math.PI) * 0.9;
-          setze(d.nr, mische(d.von.x, d.x, t), Math.sin(t * Math.PI) * FLUGHOEHE, mische(d.von.z, d.z, t), weich(t) * Math.PI * 2, (dz / l) * roll, (-dx / l) * roll);
+          const f = klemme(seit / DINGWERTE.flug), dx = d.x - d.von.x, dz = d.z - d.von.z, l = Math.hypot(dx, dz) || 1, roll = Math.sin(f * Math.PI) * 0.9;
+          setze(d.nr, mische(d.von.x, d.x, f), Math.sin(f * Math.PI) * FLUGHOEHE, mische(d.von.z, d.z, f), weich(f) * Math.PI * 2, (dz / l) * roll, (-dx / l) * roll);
         } else if (seit < HEBEN && (d.von.x !== d.x || d.von.z !== d.z) && m.weise === 'heben') {
           const s = weich(seit / HEBEN);
           setze(d.nr, mische(d.von.x, d.x, s), HEBEHOEHE * (1 - s), mische(d.von.z, d.z, s));
         } else {
           const w = d.nr === gemeint ? Math.sin(uhr * 52) : 0;
-          setze(d.nr, d.x + w * 0.03, 0, d.z, 0, 0, w * 0.018);
+          setze(d.nr, d.x + w * 0.03, hoch, d.z, 0, hoch * 0.12, w * 0.018 + hoch * 0.1);
+          t.ruht = hoch === 0 && w === 0;
         }
       }
+      if (neu) sortiere();
     },
-    aktualisieren(dt) { uhr += dt; uniformen.uZeit.value += dt; },
+    huepfe({ x, z: zz }, weit) { wellen.push({ x, z: zz, weit, ab: uhr }); },
+    aktualisieren(dt) {
+      uhr += dt;
+      uniformen.uZeit.value += dt;
+      if (wellen.length > 0) wellen = wellen.filter((w) => uhr - w.ab < w.weit / WELLE.tempo + WELLE.dauer + 0.1);
+    },
     entsorgen,
   };
 }

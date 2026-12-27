@@ -31,6 +31,7 @@ import { glas } from './glas.js';
 import { kasten } from './kasten.js';
 import { knacken } from './knacken.js';
 import { pflicht } from './pflicht.js';
+import { schlag } from './schlag.js';
 import { spuren } from './spuren.js';
 import { wertung } from './wertung.js';
 
@@ -43,14 +44,15 @@ const BOTS: readonly RegelteilFabrik<BotKontext>[] = [botMensch, botAlien];
 /**
  * Nach der Bewegung. `dinge` lässt landen, was fliegt. `knacken` sieht, wer noch dabei ist, `kasten` und `durchgang` öffnen, was geknackt ist. Alle
  * vor dem Alien: Im Gleichstand gewinnt, wer hindurchwill. `fangen` liest, was die Hand gepackt hat, `glas`, wen `fangen` hineinsteckt.
+ * `schlag` kommt vor der Hand: Wen die Welle umwirft, den bekommt sie frühestens im nächsten Takt.
  * `geraeusch` hört erst hin, wenn feststeht, wen das Alien ohnehin sieht. Die Wertung kommt zuletzt und sieht den fertigen Takt.
  */
-const NACH_BEWEGUNG: readonly RegelteilFabrik[] = [dinge, knacken, kasten, durchgang, alienHand, fangen, glas, spuren, geraeusch, wertung];
+const NACH_BEWEGUNG: readonly RegelteilFabrik[] = [dinge, knacken, kasten, durchgang, schlag, alienHand, fangen, glas, spuren, geraeusch, wertung];
 /**
  * Wer bei einer Aktion zuerst gefragt wird; wer true liefert, bekommt sie. Der große Knopf gilt zuerst dem Glas, dann dem Kästchen, dann dem Durchgang.
  * Beim Zappeln fragt `fangen` (in der Hand) vor `glas` (darin): Beides zugleich gibt es nicht.
  */
-const HANDELN: readonly string[] = ['pflicht', 'knacken', 'fangen', 'glas', 'kasten', 'durchgang'];
+const HANDELN: readonly string[] = ['pflicht', 'alien-hand', 'schlag', 'knacken', 'fangen', 'glas', 'kasten', 'durchgang'];
 
 export interface RundenVorgabe { startwert: number; sitze: readonly SitzVorgabe[] }
 
@@ -136,19 +138,18 @@ export class Runde {
   handeln(sitz: number, aktion: Aktion): boolean {
     const s = this.sitze[sitz];
     if (this.beendet || !s || rolleVon(aktion) !== s.rolle) return false;
-    // Die eine Stelle, an der das Alien nichts tun kann, solange es weg ist. Beim Ruf darf die Hand noch fertig werden.
+    // Die eine Stelle, an der das Alien nichts tun kann, solange es weg ist.
     if (s.rolle === 'alien' && aktion.art !== 'spiel' && istWeg(this.welt)) return false;
     if (aktion.art === 'hand') {
       this.welt.alien.handZiel = { x: aktion.x, z: aktion.z };
-      this.welt.alien.greift = aktion.greift;
       return true;
     }
     if (s.rolle === 'mensch') {
       const f = menschAnSitz(this.welt, sitz);
       if (!f || f.ort === 'frei') return false;
       if (aktion.art === 'laufen') { this.puffer.get(sitz)!.lege(aktion, aktion.folge); return true; }
-      // In der Hand, im Glas und im Durchgang bleibt nur das Zappeln.
-      if (aktion.art !== 'zappeln' && (wirdGefuehrt(f) || f.gang)) return false;
+      // In der Hand, im Glas, im Durchgang und auf der Nase bleibt nur das Zappeln.
+      if (aktion.art !== 'zappeln' && (wirdGefuehrt(f) || f.gang || f.liegt > 0)) return false;
     }
     for (const { teil, k } of this.handelnde) if (teil.handeln(k, sitz, aktion)) return true;
     return false;
@@ -181,7 +182,7 @@ export class Runde {
     this.puffer.get(sitz)?.leeren();
     const f = menschAnSitz(this.welt, sitz);
     if (f) f.tutAn = null;
-    if (this.sitze[sitz]?.rolle === 'alien') this.welt.alien.greift = false;
+    if (this.sitze[sitz]?.rolle === 'alien') this.welt.alien.griff = null;
   }
 
   private uhrStellen(): void {
@@ -198,7 +199,7 @@ export class Runde {
     // Den Puffer auch für Gefangene leeren, sonst liefen nach dem Befreien alte Schritte nach.
     const eingabe = this.puffer.get(f.sitz)!.naechste();
     if (f.ort === 'frei') return;
-    const { figur, vorfaelle } = menschSchritt(f, eingabe, dt, this.festFuer(this.welt.dinge));
+    const { figur, vorfaelle } = menschSchritt(f, eingabe, dt, this.festFuer(this.welt));
     Object.assign(f, figur);
     for (const v of vorfaelle) {
       const ort = { x: f.x, y: f.y, z: f.z };
@@ -222,7 +223,7 @@ export class Runde {
     return {
       welt: this.welt, zahlen: this.zahlen, sitze: this.sitze, zufall,
       get letztesEreignis() { return runde.letztesEreignis; },
-      get fest() { return runde.festFuer(runde.welt.dinge); },
+      get fest() { return runde.festFuer(runde.welt); },
       melde: (e) => this.melde(e),
       ereignisseSeit: (nr) => this.gemerkt.filter((g) => g.ereignis.nr > nr).map((g) => g.ereignis),
     };

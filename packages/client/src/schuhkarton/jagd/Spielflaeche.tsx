@@ -6,7 +6,7 @@
  */
 import { useCallback, useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 
-import type { Aktion, EreignisSicht, PflichtSicht, Rolle } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { Aktion, AlienSicht, EreignisSicht, PflichtSicht, Rolle } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { t } from '../../i18n';
 import { ersteGuete, merkeNiedrig } from '../guete';
@@ -76,13 +76,13 @@ export function Spielflaeche({ rolle, verbunden, ablauf, tu, onVerlassen, onSzen
     flaeche.current?.dispatchEvent(new window.PointerEvent('pointerdown', { pointerId: e.pointerId, pointerType: e.pointerType, clientX: ab.x, clientY: ab.y, isPrimary: e.isPrimary }));
   }, []);
 
-  const [aufgabe, setAufgabe] = useState<{ pflicht: PflichtSicht; zeit: number } | null>(null);
+  const [aufgabe, setAufgabe] = useState<{ pflicht: PflichtSicht; pannen: AlienSicht['pannen']; zeit: number } | null>(null);
   useEffect(() => {
     if (rolle !== 'alien') return;
     // Das Minispiel erkennt eine neue Antwort am neuen Objekt, und unveränderte Teile der Sicht behalten sonst ihres.
     ablauf.beiSicht = (s) => {
       const p = s.alien.pflicht;
-      setAufgabe(p && { pflicht: { ...p, eigen: p.eigen && { ...p.eigen } }, zeit: s.zeit });
+      setAufgabe(p && { pflicht: { ...p, eigen: p.eigen && { ...p.eigen } }, pannen: s.alien.pannen, zeit: s.zeit });
     };
     return () => { ablauf.beiSicht = null; setAufgabe(null); };
   }, [ablauf, rolle]);
@@ -98,9 +98,10 @@ export function Spielflaeche({ rolle, verbunden, ablauf, tu, onVerlassen, onSzen
       <div className="sk-flaeche" ref={flaeche} />
       {ohneBild && <p className="sk-meldung" role="alert">{t('schuhkarton.spiel.ohneWebgl')}</p>}
       <Anzeige quelle={quelle} verbunden={verbunden} knackt={stelle !== null} tu={tu} springen={(an) => ablauf.springen(an)}
+        onGreifen={() => szene.current?.greifeNaechsten()} onSchlag={() => ablauf.schlage()} onReparieren={(spiel) => ablauf.repariere(spiel)}
         onUebersicht={(an) => { if (szene.current) szene.current.kameraAlien.uebersicht = an; }} onVerlassen={onVerlassen} />
       {stelle && <Knackspiel stelle={stelle} zeit={zeit} schicke={(zug) => ablauf.knackzug(zug)} onWeg={laufeWeg} />}
-      {aufgabe && <Minispiel pflicht={aufgabe.pflicht} zeit={aufgabe.zeit} tu={tu} />}
+      {aufgabe && <Minispiel {...aufgabe} tu={tu} />}
     </div>
   );
 }

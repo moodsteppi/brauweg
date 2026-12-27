@@ -8,18 +8,15 @@ import type { KnackZug, Rolle } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { t } from '../../../i18n';
 import { tf } from '../../../i18n/einsetzen';
-import { beimDruck } from '../../oberflaeche/druck';
 import { fuehle } from '../../oberflaeche/fuehlbar';
-import { LEISE } from '../eingabe/mensch';
 import { Knackspiel } from '../knackspiel/Knackspiel';
-import { RufBild } from './Bilder';
 import { AlienBuehne, MenschBuehne, type Kamera } from './Buehne';
 import type { Ton } from './hinweis';
 import './jagd.css';
 import './rahmen.css';
-import { MenschKnoepfe } from './Knoepfe';
+import { AlienKnoepfe, MenschKnoepfe, Pannen } from './Knoepfe';
 import { verbindeTasten, type Tasten } from './tasten';
-import { AlienUebung, KESSELTIPPS, MenschUebung, UEBUNGSZEIT, type Ausgang } from './uebungslauf';
+import { AlienUebung, MenschUebung, UEBUNGSPAUSE, UEBUNGSZEIT, type Ausgang } from './uebungslauf';
 
 const DT = 1 / 60;
 
@@ -46,8 +43,8 @@ function useWeiter(n: number): void {
   useEffect(() => { if (n > vorher.current) fuehle('erfuellt'); vorher.current = n; }, [n]);
 }
 
-function Rahmen({ rolle, n, von, zeit, ausgang, satz, ton, bild, danachSpiel, onNochmal, onFertig, children }: {
-  rolle: Rolle; n: number; von: number; zeit: number; ausgang: Ausgang; satz: string; ton: Ton; bild?: ReactNode;
+function Rahmen({ rolle, n, von, zeit, ausgang, satz, ton, danachSpiel, onNochmal, onFertig, children }: {
+  rolle: Rolle; n: number; von: number; zeit: number; ausgang: Ausgang; satz: string; ton: Ton;
   danachSpiel: boolean; onNochmal: () => void; onFertig: () => void; children: ReactNode;
 }): ReactNode {
   return (
@@ -59,7 +56,7 @@ function Rahmen({ rolle, n, von, zeit, ausgang, satz, ton, bild, danachSpiel, on
           <i aria-hidden="true"><i style={{ transform: `scaleX(${1 - Math.min(1, zeit / UEBUNGSZEIT)})` }} /></i>
         </p>
         {!ausgang && <button type="button" className="skj-raus" onClick={onFertig}>{t('schuhkarton.ueberspringen')}</button>}
-        {!ausgang && satz !== '' && <p key={satz} className="skj-hinweis" data-ton={ton} role="status">{bild}<span>{satz}</span></p>}
+        {!ausgang && satz !== '' && <p key={satz} className="skj-hinweis" data-ton={ton} role="status"><span>{satz}</span></p>}
       </div>
       {ausgang && (
         <div className="skj-schluss">
@@ -92,14 +89,14 @@ function MenschSeite({ danachSpiel, onNochmal, onFertig }: Seite): ReactNode {
   const laufeWeg = (e: PointerEvent, ab: { x: number; y: number }): void => {
     buehne.current?.dispatchEvent(new window.PointerEvent('pointerdown', { bubbles: true, pointerId: e.pointerId, pointerType: e.pointerType, clientX: ab.x, clientY: ab.y, isPrimary: e.isPrimary }));
   };
-  const eingabe = useRef({ springen: false, schleicht: false, unten: new Set<string>(), stick: null as null | { id: number; x: number; y: number; dx: number; dy: number } });
+  const eingabe = useRef({ springen: false, unten: new Set<string>(), stick: null as null | { id: number; x: number; y: number; dx: number; dy: number } });
   const kamera = useRef<Kamera | null>(null);
   useLauf((dt) => {
-    const { springen, schleicht, unten, stick } = eingabe.current;
+    const { springen, unten, stick } = eingabe.current;
     let x = 0, z = 0;
     for (const code of unten) { x += LAUFTASTEN[code]![0]; z += LAUFTASTEN[code]![1]; }
     if (stick) { x = stick.dx / STICK; z = stick.dy / STICK; }
-    const l = Math.max(1, Math.hypot(x, z) / (schleicht ? LEISE * 0.96 : 1));
+    const l = Math.max(1, Math.hypot(x, z));
     u.schritt(dt, { x: x / l, z: z / l, springen });
   });
   useWeiter(u.n);
@@ -112,18 +109,17 @@ function MenschSeite({ danachSpiel, onNochmal, onFertig }: Seite): ReactNode {
   useEffect(() => {
     const { unten } = eingabe.current;
     const runter = (e: KeyboardEvent): void => {
-      if (e.key === 'Shift') eingabe.current.schleicht = true;
       if (LAUFTASTEN[e.code] && !e.ctrlKey && !e.metaKey && !e.altKey) { unten.add(e.code); e.preventDefault(); }
     };
-    const hoch = (e: KeyboardEvent): void => { unten.delete(e.code); if (e.key === 'Shift') eingabe.current.schleicht = false; };
-    const weg = (): void => { unten.clear(); eingabe.current.schleicht = false; };
+    const hoch = (e: KeyboardEvent): void => { unten.delete(e.code); };
+    const weg = (): void => { unten.clear(); };
     window.addEventListener('keydown', runter); window.addEventListener('keyup', hoch); window.addEventListener('blur', weg);
     return () => { window.removeEventListener('keydown', runter); window.removeEventListener('keyup', hoch); window.removeEventListener('blur', weg); };
   }, []);
 
-  const tat = u.tat(), stelle = u.ausgang ? null : u.stelle, stick = eingabe.current.stick, ton: Ton = u.ruf ? (u.ruf.text === 'istWeg' ? 'gross' : 'ruf') : 'ruhig';
+  const tat = u.tat(), stelle = u.ausgang ? null : u.stelle, stick = eingabe.current.stick, ton: Ton = u.zuruf ? (u.zuruf.text === 'istWeg' ? 'gross' : 'wichtig') : 'ruhig';
   // Beim Knacken steht der Satz auf der Karte, und unterwegs gibt es nichts zu tun.
-  const satz = stelle || u.gang ? '' : u.ruf ? t(`schuhkarton.jagd.${u.ruf.text === 'istWeg' ? 'hinweis.istWeg' : `uebung.${u.ruf.text}`}`) : t(`schuhkarton.jagd.uebung.${u.aufgabe}`);
+  const satz = stelle || u.gang ? '' : u.zuruf ? t(`schuhkarton.jagd.${u.zuruf.text === 'istWeg' ? 'hinweis.istWeg' : `uebung.${u.zuruf.text}`}`) : t(`schuhkarton.jagd.uebung.${u.aufgabe}`);
   return (
     <Rahmen rolle="mensch" n={u.n} von={u.aufgaben.length} zeit={u.zeit} ausgang={u.ausgang} danachSpiel={danachSpiel} onNochmal={onNochmal} onFertig={onFertig} satz={satz} ton={ton}>
       <div ref={buehne} className="skj-buehne" role="img" aria-label={t('schuhkarton.jagd.uebung.buehne')}
@@ -140,7 +136,7 @@ function MenschSeite({ danachSpiel, onNochmal, onFertig }: Seite): ReactNode {
       {stelle && <Knackspiel stelle={stelle} zeit={zeit} schicke={knacke} onWeg={laufeWeg} />}
       {!u.ausgang && !stelle && (
         <div className="skj-ebene">
-          <Stickbild dx={stick?.dx ?? 0} dy={stick?.dy ?? 0} schleichen={u.aufgabe === 'schleichen'} />
+          <Stickbild dx={stick?.dx ?? 0} dy={stick?.dy ?? 0} />
           <MenschKnoepfe mensch={{ tat, frei: tat.art !== 'unterwegs' }} onTun={tun} onSpringen={springen} />
         </div>
       )}
@@ -148,14 +144,12 @@ function MenschSeite({ danachSpiel, onNochmal, onFertig }: Seite): ReactNode {
   );
 }
 /** Zeigt, wo der linke Daumen hingehört. Er darf überall aufsetzen; am PC stehen die Tasten daneben. */
-function Stickbild({ dx, dy, schleichen }: { dx: number; dy: number; schleichen: boolean }): ReactNode {
+function Stickbild({ dx, dy }: { dx: number; dy: number }): ReactNode {
   const l = Math.max(1, Math.hypot(dx, dy) / STICK);
   return (
-    <div className="skj-stick" aria-hidden="true" data-leise={Math.hypot(dx, dy) / STICK < LEISE || undefined}>
-      {/* Bis zu diesem Kreis hört einen niemand. */}
-      {schleichen && <u style={{ scale: String(LEISE) }} />}
+    <div className="skj-stick" aria-hidden="true">
       <i style={{ transform: `translate(${(dx / l) * 0.7}px, ${(dy / l) * 0.7}px)` }} />
-      {schleichen ? <kbd>⇧</kbd> : <><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></>}
+      <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>
     </div>
   );
 }
@@ -164,22 +158,21 @@ function Stickbild({ dx, dy, schleichen }: { dx: number; dy: number; schleichen:
 
 function AlienSeite({ danachSpiel, onNochmal, onFertig }: Seite): ReactNode {
   const [u] = useState(() => new AlienUebung());
-  const eingabe = useRef({ hand: null as null | { x: number; y: number }, greift: false });
-  useLauf((dt) => u.schritt(dt, eingabe.current));
+  useLauf((dt) => u.schritt(dt));
   useWeiter(u.n);
+  const spuere = (tu: () => void) => (): void => { fuehle('halten'); tu(); };
+  const greifen = spuere(() => u.greifeNaechsten()), schlag = spuere(() => u.schlage());
   const tasten = useRef<Tasten | null>(null);
-  tasten.current = { tun: () => {}, springen: () => {}, zurueck: onFertig, ziffer: () => false };
+  tasten.current = { tun: greifen, springen: (an) => { if (an) schlag(); }, zurueck: onFertig, ziffer: () => false };
   useEffect(() => verbindeTasten(() => tasten.current!), []);
-  const lass = useCallback((): void => { eingabe.current.greift = false; }, []);
-  const ruft = u.aufgabe === 'kessel' && !u.amKessel;
   return (
     <Rahmen rolle="alien" n={u.n} von={u.aufgaben.length} zeit={u.zeit} ausgang={u.ausgang} danachSpiel={danachSpiel} onNochmal={onNochmal} onFertig={onFertig}
-      satz={ruft ? t('schuhkarton.jagd.hinweis.kessel') : t(`schuhkarton.jagd.uebung.${u.aufgabe}`)} ton={ruft ? 'ruf' : 'ruhig'} bild={ruft && <RufBild spiel="kessel" />}>
-      <AlienBuehne u={u} onHand={(ort, greift) => { eingabe.current.hand = ort; if (greift !== undefined) eingabe.current.greift = greift; }} onLos={lass} />
-      {u.amKessel && (
-        <div className="skj-kessel">
-          <button type="button" aria-label={t('schuhkarton.jagd.uebung.kessel')} {...beimDruck(() => { fuehle('druck'); u.tippeKessel(); })}><RufBild spiel="kessel" /></button>
-          <p aria-hidden="true">{Array.from({ length: KESSELTIPPS }, (_, i) => <i key={i} data-an={i < u.getippt || undefined} />)}</p>
+      satz={t(`schuhkarton.jagd.uebung.${u.aufgabe}`)} ton="ruhig">
+      <AlienBuehne u={u} />
+      {!u.ausgang && (
+        <div className="skj-ebene" data-aufgabe={u.aufgabe}>
+          <Pannen pannen={u.dunkel ? ['kabel'] : []} onReparieren={spuere(() => u.repariere())} />
+          <AlienKnoepfe alien={{ uebersicht: false, voll: u.voll, faust: u.pause > 0 ? 1 - u.pause / UEBUNGSPAUSE : null }} onGreifen={greifen} onSchlag={schlag} />
         </div>
       )}
     </Rahmen>

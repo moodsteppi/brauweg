@@ -22,6 +22,8 @@ export interface Werkstoffe {
   umriss: MeshBasicMaterial;
   /** Leuchten von 0 bis 1, für „unangreifbar“. */
   leuchte: (kraft: number) => void;
+  /** Dicker heller Umriss, der durch alles hindurch zu sehen ist: Diese Figur hätte das Alien gleich. */
+  umrande: (an: boolean) => void;
   entsorgen: () => void;
 }
 
@@ -31,24 +33,33 @@ export function baueWerkstoffe(): Werkstoffe {
   const umriss = new MeshBasicMaterial({ color: farbton('#2d2a32'), side: BackSide });
   // Aufgeblasene Rückseite. Die Breite wächst mit dem Abstand, damit die Linie von oben (Alien) so dünn
   // bleibt wie aus der Nähe; begrenzt, damit sie dünne Arme aus der Ferne nicht schwarz färbt.
+  const uDick = { value: 1 };
   umriss.onBeforeCompile = (s) => {
+    s.uniforms.uDick = uDick;
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float aUmriss;')
+      .replace('#include <common>', '#include <common>\nattribute float aUmriss;\nuniform float uDick;')
       .replace('#include <skinning_vertex>', `#include <skinning_vertex>
         {
           float hoehe = transformed.y;
           float weite = -(modelViewMatrix * vec4(transformed, 1.0)).z;
-          transformed += normalize(objectNormal) * aUmriss * clamp(weite * 0.0024, 0.006, 0.024);
+          transformed += normalize(objectNormal) * aUmriss * clamp(weite * 0.0024, 0.006, 0.024) * uDick;
           // Unter den Sohlen läge die Linie im Boden und die Schuhe wären unten offen.
           transformed.y = max(transformed.y, min(hoehe, 0.004));
         }`);
   };
   umriss.customProgramCacheKey = () => 'schuhkarton-mensch-umriss';
   const tinte = farbton('#2d2a32'), hell = farbton('#fff3c4'), gold = farbton('#ffb700');
+  let umrandet = false;
   // Aufhellen statt Verschwinden: So bleibt die Figur auch im Blinken zu erkennen.
   const leuchte = (kraft: number): void => {
     farbe.emissive.copy(hell).multiplyScalar(kraft * 0.2);
-    umriss.color.copy(tinte).lerp(gold, kraft);
+    umriss.color.copy(tinte).lerp(gold, umrandet ? 1 : kraft);
   };
-  return { farbe, umriss, leuchte, entsorgen() { farbe.dispose(); umriss.dispose(); verlauf.dispose(); } };
+  const umrande = (an: boolean): void => {
+    umrandet = an;
+    umriss.color.copy(an ? gold : tinte);
+    umriss.depthTest = !an;
+    uDick.value = an ? 3.4 : 1;
+  };
+  return { farbe, umriss, leuchte, umrande, entsorgen() { farbe.dispose(); umriss.dispose(); verlauf.dispose(); } };
 }

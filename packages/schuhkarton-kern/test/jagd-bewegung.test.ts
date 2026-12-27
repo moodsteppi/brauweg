@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DINGE, DURCHGAENGE, FEST, INNEN, KARTON, MOEBEL, STARTPLAETZE, TIEFE, WAND, dingBeine, dingFlaeche, festmacher, gangDauer, liegtUeber, platzFuerDing, raumBei } from '../src/jagd/arena.js';
+import { DINGE, DURCHGAENGE, FEST, INNEN, LOCHHOEHE, MAUER, MAUSELOECHER, MOEBEL, OEFFNUNG, STARTPLAETZE, TIEFE, TUEREN, WAND, dingBeine, dingFlaeche, festmacher, gangDauer, imKleinhaus, liegtUeber, platzFuerDing, raumBei } from '../src/jagd/arena.js';
 import { Eingabepuffer, beginneGang, lauffigurVon, menschSchritt, neueLauffigur } from '../src/jagd/bewegung.js';
 import type { Eingabe, Lauffigur } from '../src/jagd/typen.js';
-import { DT, MENSCH } from '../src/jagd/werte.js';
+import { DT, KANTE, MENSCH } from '../src/jagd/werte.js';
 import { zufallAus } from '../src/zufall.js';
 import { E, HAUS, fehlerhaft, klotz, runde, spiele } from './jagd-hilfe.js';
 
 /** Ohne die Dinge ist hier ringsum fünf Meter Platz. */
-const FREI = { x: 25.5, y: 0, z: 7 };
-const tischNr = DINGE.find((d) => d.art === 'tisch')!.nr;
+const FREI = { x: 45.5, y: 0, z: 9 };
+const tischNr = DINGE.find((d) => d.art === 'tisch' && d.x > MAUER.x)!.nr;
 /** Die Platte und die Beine, an denen man stößt. */
 const TISCH = dingFlaeche(tischNr, DINGE[tischNr]!), TISCHTEILE = [TISCH, ...dingBeine(tischNr, DINGE[tischNr]!)];
 const gipfel = (v: Lauffigur[]): number => Math.max(...v.map((f) => f.y));
@@ -85,7 +85,7 @@ test('Hochziehen dauert 0,35 s und geht ohne Sprung nicht', () => {
   assert.ok(spiele(start, 40, () => E(0, 1), block).verlauf.every((f) => f.y === 0));
 });
 
-test('jedes Möbel und jedes Ding auf Beinen ist vom Boden aus zu erklimmen, das Fensterbrett über die Kommode', () => {
+test('jedes Möbel in Menschengröße und jedes Ding auf Beinen ist vom Boden aus zu erklimmen, die Riesenmöbel keins', () => {
   const beine = DINGE.map((d) => ({ ...dingFlaeche(d.nr, d), art: d.art, teile: dingBeine(d.nr, d) })).filter((d) => d.teile.length > 0);
   for (const m of [...MOEBEL.map((f) => ({ ...f, teile: [] })), ...beine]) {
     let oben = false;
@@ -94,7 +94,8 @@ test('jedes Möbel und jedes Ding auf Beinen ist vom Boden aus zu erklimmen, das
       if (fehlerhaft(neueLauffigur(start))) continue;
       oben ||= spiele(start, 50, (i, f) => (f.y >= m.y - 1e-9 && liegtUeber(m, f.x, f.z) ? E() : E(dx, dz, i === ab)), m.teile.length ? [m, ...m.teile] : []).f.y === m.y;
     }
-    assert.ok(oben, `${m.art} ${m.id}`);
+    // So weit reichen Sprung und Arme; was höher ist, gehört dem Alien.
+    assert.equal(oben, m.y <= KANTE.hoehe, `${m.art} ${m.id}`);
   }
 });
 
@@ -133,30 +134,44 @@ function zufallsweg(startwert: number, start: Lauffigur, n: number, jedes: (f: L
 
 test('kreuz und quer durchs Haus: 60.000 Eingaben, nie in einer Wand, nie auf einer Wand', () => {
   const hoehen = new Set<number>();
-  const starts = [STARTPLAETZE[0]!, { x: 9.5, y: 0, z: 11 }, { x: 23, y: 0, z: 7 }, { x: 36, y: 0, z: 11.5 }, { x: 26, y: 0, z: 23.5 }, { x: 44, y: 0, z: 17.5 }];
+  const starts = [STARTPLAETZE[0]!, { x: 26, y: 0, z: 40 }, { x: 24, y: 0, z: 12 }, { x: 45.5, y: 0, z: 12 }, { x: 41, y: 0, z: 27 }, { x: 58, y: 0, z: 21 }];
   for (const [nr, start] of starts.entries()) zufallsweg(100 + nr, neueLauffigur(start), 10_000, (f) => {
     assert.ok(f.y < WAND.hoehe - 0.3, `auf ${f.y} m`);
     if (f.amBoden) hoehen.add(f.y);
   });
-  assert.ok(hoehen.has(0) && hoehen.has(1.4) && hoehen.has(1.5), 'der Zufall kam nicht herum');
+  assert.ok(hoehen.has(0) && hoehen.has(1.4) && hoehen.has(1.2), 'der Zufall kam nicht herum');
 });
 
-test('aus dem Schuhkarton hinaus geht es nur durch Tür und Loch: Wer an seinen Wänden hochspringt, kommt nicht hinüber', () => {
-  // Zufällig gegen die Wände, von beiden Seiten. Wer die Seite wechselt, tut es in einer Öffnung und am Boden.
-  for (const [nr, start] of [STARTPLAETZE[0]!, STARTPLAETZE[1]!, { x: 10.4, y: 0, z: 24 }, { x: 6, y: 0, z: 21 }].entries()) {
+test('aus dem kleinen Haus geht es nur durch seine drei Öffnungen, von Zimmer zu Zimmer nur durch Türen und Mauselöcher: Hinüber kommt niemand', () => {
+  // Zufällig gegen die Wände, von beiden Seiten. Wer die Seite wechselt, tut es in einer Öffnung.
+  const in_ = (o: { achse: 'x' | 'z'; bei: number; von: number; bis: number }, f: Lauffigur): boolean => {
+    const [quer, laengs] = o.achse === 'x' ? [f.x, f.z] : [f.z, f.x];
+    return Math.abs(quer - o.bei) < 0.4 && laengs > o.von && laengs < o.bis;
+  };
+  const hinaus = [OEFFNUNG.haustuer, OEFFNUNG.hintertuer, OEFFNUNG.loch], durchs = [...TUEREN, ...MAUSELOECHER].map((t) => ({ ...t, bei: MAUER[t.achse] }));
+  let gewechselt = 0;
+  for (const [nr, start] of [STARTPLAETZE[0]!, STARTPLAETZE[1]!, { x: 13, y: 0, z: 29 }, { x: 3.8, y: 0, z: 40 }, { x: 32, y: 0, z: 33 }, { x: 58, y: 0, z: 21 }].entries()) {
     let vorher: Lauffigur | null = null;
     zufallsweg(200 + nr, neueLauffigur(start), 10_000, (f) => {
-      if (vorher && raumBei(vorher.x, vorher.z) !== raumBei(f.x, f.z)) {
-        const tuer = Math.abs(f.x - KARTON.x1) < 0.4 && f.z > 25 && f.z < 26.7, loch = Math.abs(f.z - KARTON.z0) < 0.4 && f.x > 2.3 && f.x < 3.7;
-        assert.ok(tuer || loch, `${f.x} ${f.y} ${f.z}`);
-      }
+      if (vorher && imKleinhaus(vorher.x, vorher.z) !== imKleinhaus(f.x, f.z)) { gewechselt++; assert.ok(hinaus.some((o) => in_(o, f)), `${f.x} ${f.y} ${f.z}`); }
+      if (vorher && raumBei(vorher.x, vorher.z) !== raumBei(f.x, f.z)) { gewechselt++; assert.ok(durchs.some((o) => in_(o, f)), `${f.x} ${f.y} ${f.z}`); }
       vorher = f;
     });
+  }
+  assert.ok(gewechselt > 4, `nur ${gewechselt}`);
+});
+
+test('ein Mauseloch ist hoch genug für die Kleinen, auch im Sprung stößt man nur an', () => {
+  for (const l of MAUSELOECHER) for (const springen of [false, true]) {
+    const mitte = (l.von + l.bis) / 2, start = l.achse === 'x' ? { x: MAUER.x - 1.4, y: 0, z: mitte } : { x: mitte, y: 0, z: MAUER.z - 1.4 };
+    const s = spiele(start, 20, (i) => (l.achse === 'x' ? E(1, 0, springen && i % 4 === 0) : E(0, 1, springen && i % 4 === 0))), f = s.f;
+    assert.ok((l.achse === 'x' ? f.x - MAUER.x : f.z - MAUER.z) > MAUER.dicke / 2, `${l.achse} ${l.von}: ${f.x} ${f.z}`);
+    for (const v of s.verlauf) if (Math.abs(l.achse === 'x' ? v.x - MAUER.x : v.z - MAUER.z) < MAUER.dicke / 2) assert.ok(v.y + MENSCH.hoehe <= LOCHHOEHE + 1e-6);
   }
 });
 
 test('nicht durch Boden und Wand, bei jedem Tempo', () => {
-  for (const tempo of [1, 4, 8, 12, 16, 25]) for (let w = 0; w < 12; w++) for (const [x, y, z] of [[TISCH.x, 2, TISCH.z], [24, 2, 7], [39, 1.8, 29], [1, 2.6, 5], [47.2, 1.6, 19], [8.4, 0, 21.4]] as const) {
+  for (const tempo of [1, 4, 8, 12, 16, 25]) for (let w = 0; w < 12; w++) for (const [x, y, z] of [[TISCH.x, 2, TISCH.z], [24, 2, 12], [39, 1.8, 22], [1, 2.6, 15], [67.2, 1.6, 26], [8.4, 0, 30.4]] as const) {
     for (const hoch of [-tempo, 0, Math.min(6, tempo)]) {
       const r = (w * Math.PI) / 6;
       const start: Lauffigur = { ...neueLauffigur({ x, y, z }), amBoden: false, zustand: 'faellt', vx: Math.sin(r) * tempo, vz: Math.cos(r) * tempo, vy: hoch };
@@ -193,13 +208,13 @@ test('Vorhersage gleich Server: gleiche Eingaben, bitgleich dieselbe Figur, auch
     }
     // Und das Alien stellt derweil einen Tisch um: Das Gerät erfährt es aus der Sicht.
     if (folge % 500 === 0) {
-      const d = r.welt.dinge[24]!, ort = platzFuerDing(24, { x: 20 + zufall() * 8, z: 16 + zufall() * 8 }, r.welt.dinge)!;
+      const d = r.welt.dinge[26]!, ort = platzFuerDing(26, { x: 24 + zufall() * 8, z: 34 + zufall() * 8 }, r.welt.dinge)!;
       d.x = ort.x; d.z = ort.z; umgestellt++;
       sicht = JSON.parse(JSON.stringify(r.sichtFuer(1)));
     }
     const eingabe = { ...e, springen: zufall() < 0.4 };
     // Das Gerät rechnet aus der letzten Sicht den nächsten Takt voraus, bevor der Server davon weiß.
-    const voraus = menschSchritt(sicht.ich.figur, eingabe, DT, festFuer(sicht.dinge)).figur;
+    const voraus = menschSchritt(sicht.ich.figur, eingabe, DT, festFuer(sicht)).figur;
     r.handeln(1, { art: 'laufen', ...eingabe, folge });
     r.schritt();
     sicht = JSON.parse(JSON.stringify(r.sichtFuer(1)));

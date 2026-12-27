@@ -18,8 +18,8 @@ export interface Punkt3 { x: number; y: number; z: number }
 /** Achsenparalleles Rechteck. x und z sind die MITTE, b die Breite (x), t die Tiefe (z). */
 export interface Rechteck { x: number; z: number; b: number; t: number }
 
-/** Der Schuhkarton in der Ecke oder das Haus darum herum. Nur für die Anzeige: Wände trennen hier weder Blick noch Griff. */
-export type Raum = 'start' | 'haus';
+/** Die vier Zimmer des Alien. Die Mauern dazwischen halten Blick, Hand und Faustschlag auf, die Türen nicht. */
+export type Raum = 'wohnzimmer' | 'kueche' | 'schlafzimmer' | 'werkstatt';
 
 /** Ein fester Körper mit einer Oberseite, auf der man stehen kann: Boden, Wand, Möbel. Von der Seite und von unten hält er auf. */
 export interface Flaeche extends Rechteck {
@@ -35,9 +35,9 @@ export interface Flaeche extends Rechteck {
 // ---------------------------------------------------------------- Dinge
 
 /** Was das Alien bewegen kann und worunter oder worin man sich versteckt. Maße und Weise stehen in arena.ts (DINGMASS). */
-export type DingArt = 'tisch' | 'bett' | 'bank' | 'hocker' | 'karton' | 'busch' | 'papier' | 'zeitung';
-/** `gehoben`: hängt an der Hand und verbirgt niemanden. `fliegt`: weggeweht, noch in der Luft. */
-export type DingLage = 'steht' | 'gehoben' | 'fliegt';
+export type DingArt = 'tisch' | 'bett' | 'bank' | 'hocker' | 'karton' | 'schuh' | 'tasse' | 'kissen' | 'busch' | 'papier' | 'zeitung';
+/** `gehoben`: hängt an der Hand und verbirgt niemanden. `fliegt`: weggeweht, noch in der Luft. `kaputt`: Trümmer, und das bleiben sie. */
+export type DingLage = 'steht' | 'gehoben' | 'fliegt' | 'kaputt';
 export interface DingStand extends Punkt {
   /** Stelle in DINGE. */
   nr: number;
@@ -47,6 +47,15 @@ export interface DingStand extends Punkt {
   /** Beginn der jetzigen Lage. */
   seit: number;
 }
+
+/** Was sich am Haus ändert und wovon abhängt, woran man stößt (festmacher in arena.ts). */
+export interface Hausstand {
+  dinge: readonly DingStand[];
+  /** Je Stück in WAENDE: 0 = steht, sonst seit wann es in Trümmern liegt. */
+  waende: readonly number[];
+}
+/** Hier schlug die Faust ein. Bleibt bis zum Ende der Runde; `y` ist die Höhe der Fläche. */
+export interface Krater extends Punkt3 { um: number }
 
 /** Ein Fußabdruck. Alles ab hier verblasst nach der Zeit in werte.ts (SPUR). */
 export interface Spur extends Punkt {
@@ -166,6 +175,8 @@ export type MenschZustand =
   | 'steht' | 'laeuft' | 'springt' | 'faellt' | 'zieht_hoch' | 'quetscht' | 'kriecht'
   // Schreiben Regelteile. Wer dabei losläuft oder springt, bricht ab: Die Bewegung setzt den Zustand dann zurück.
   | 'befreit' | 'knackt'
+  // Von der Schockwelle umgeworfen: fliegt, rutscht und liegt, bis `liegt` abgelaufen ist. So lange zählt keine Eingabe.
+  | 'geworfen'
   // Schreiben Regelteile. Die Bewegung rührt die Figur nicht an, bis der Zustand ein anderer ist.
   | 'zappelt' | 'im_glas' | 'jubelt';
 
@@ -209,6 +220,8 @@ export interface Lauffigur extends Punkt3 {
   sprungWunsch: number;
   nachsicht: number;
   sprungUnten: boolean;
+  /** So lange liegt sie noch, nachdem eine Schockwelle sie umgeworfen hat. */
+  liegt: number;
 }
 
 /** Woran jemand gerade arbeitet. Ein Druck genügt; es endet, wenn er losläuft, fertig ist oder das Alien dazwischenkommt. */
@@ -239,7 +252,7 @@ export interface Mensch extends Lauffigur {
 
 // ---------------------------------------------------------------- Glas
 
-export type GlasNr = 0 | 1;
+export type GlasNr = 0 | 1 | 2 | 3;
 export interface Glas extends Punkt {
   nr: GlasNr;
   insassen: MenschId[];
@@ -252,35 +265,54 @@ export interface Glas extends Punkt {
 // ---------------------------------------------------------------- Alien
 
 export type AlienGeste =
-  // `heben`: Es hält ein Ding hoch. `wehen`: Es hat eben etwas weggeweht.
-  | 'ruhig' | 'greifen' | 'tragen' | 'heben' | 'wehen' | 'fehlgriff'
-  // Es muss weg: `ruf` nur, solange die Hand sonst nichts tut, die anderen drei immer.
+  // `heben`: Es hält ein Ding hoch. `wehen`: Es hat eben etwas weggeweht. `schlagen`: Die Faust holt aus, saust herunter und liegt noch kurz da.
+  | 'ruhig' | 'greifen' | 'tragen' | 'heben' | 'wehen' | 'fehlgriff' | 'schlagen'
+  // Es repariert etwas und ist so lange nicht da.
   | PflichtStufe;
+
+/** Ein Tippen auf eine Stelle: Die Hand schießt hin und packt zu. */
+export interface Griff extends Punkt {
+  /** Stand beim Tippen jemand Sichtbares dicht dabei, gilt der Griff ihm, und die Hand läuft ihm nach. */
+  mensch: MenschId | null;
+  seit: number;
+}
 
 export interface Alien {
   sitz: number;
   hand: Punkt3;
   /** Wohin der Spieler zeigt. Die Höhe bestimmt alien-hand.ts aus der Fläche darunter. Schreibt runde.ts. */
   handZiel: Punkt;
-  /** Spieler drückt zu. Schreibt runde.ts. */
-  greift: boolean;
-  /** Die Hand senkt sich, zugepackt ist noch nichts. Die Stelle bleibt, der Schatten zeigt sie. `ding`: Das will sie bewegen. */
-  anlauf: (Punkt3 & { seit: number; dauer: number; ding: number | null }) | null;
+  /** Bestellt, aber die Hand ist noch unterwegs. */
+  griff: Griff | null;
+  /** Dort soll sie abstellen oder loslassen, was sie gerade hält. */
+  ablage: (Punkt & { seit: number }) | null;
+  /** Die Hand senkt sich, zugepackt ist noch nichts. Gilt es einem Menschen, wandert die Stelle ihm ein Stück nach. `ding`: Das will sie bewegen. */
+  anlauf: (Punkt3 & { seit: number; dauer: number; ding: number | null; mensch: MenschId | null }) | null;
   traegt: { id: MenschId; seit: number } | null;
   /** Das Ding in der Hand. Bis es abgestellt ist, fängt sie niemanden. */
   haelt: { nr: number; seit: number } | null;
-  /** Restsekunden bis zum nächsten Griff. */
+  /** Die Faust holt aus; am Ende von `dauer` schlägt sie genau hier ein. */
+  schlag: (Punkt3 & { seit: number; dauer: number }) | null;
+  /** Restsekunden bis zum nächsten Griff und bis zum nächsten Schlag. */
   griffPause: number;
+  schlagPause: number;
   fehlgriffBis: number;
   wehtBis: number;
-  /** Es wird im Haus gebraucht; null, solange es einfach dasitzt. Schreibt allein pflicht.ts, gefragt wird über istWeg(). */
+  /** So lange liegt die Faust nach dem Schlag noch da. */
+  schlagBis: number;
+  /** Was im Haus gerade nicht geht. Stört nur das Alien und bleibt, bis es selbst hingeht. Schreibt pflicht.ts. */
+  pannen: Panne[];
+  /** Es ist beim Reparieren; null, solange es im Haus unterwegs ist. Schreibt allein pflicht.ts, gefragt wird über istWeg(). */
   pflicht: Pflicht | null;
 }
 
-// ---------------------------------------------------------------- Das Alien muss weg
+// ---------------------------------------------------------------- Pannen
 
-export type PflichtStufe = 'ruf' | 'geht' | 'weg' | 'kommt';
+/** Jede Panne hat ihr eigenes Minispiel und stört auf ihre Art; was sie kostet, steht in werte.ts (PANNE). */
 export type SpielArt = 'kessel' | 'fliege' | 'suppe' | 'kabel' | 'socken';
+export interface Panne { spiel: SpielArt; seit: number }
+/** Das Alien geht hin, repariert (Minispiel) und kommt wieder. Wann es losgeht, entscheidet es selbst. */
+export type PflichtStufe = 'geht' | 'weg' | 'kommt';
 
 export interface Pflicht {
   stufe: PflichtStufe;
@@ -296,7 +328,7 @@ export interface Pflicht {
   /** Nach einem Fehler nimmt das Spiel bis dahin nichts an. */
   gesperrtBis: number;
   fertigUm: number | null;
-  /** Was das Alien beim Weggehen über die Menschen wusste; ab `geht`, vorher leer. */
+  /** Was das Alien beim Weggehen über die Menschen wusste. */
   stand: MenschStand[];
 }
 
@@ -359,6 +391,9 @@ export interface Welt {
   kaesten: KastenStand[];
   schluessel: Schluessel;
   dinge: DingStand[];
+  waende: number[];
+  /** In der Reihenfolge der Schläge. */
+  krater: Krater[];
   /** Feste Zahl von Plätzen (SPUR.plaetze), der älteste Abdruck wird überschrieben. */
   spuren: (Spur | null)[];
   /** Sobald es steht, ist die Runde nach diesem Takt zu Ende. */
@@ -380,8 +415,17 @@ export type MenschAktion =
   | { art: 'knack'; nr: number; zug: KnackZug };
 
 export type AlienAktion =
-  /** Wohin die Hand soll und ob sie zugreift. Halten trägt, Loslassen lässt fallen oder stellt ab. */
-  | { art: 'hand'; x: number; z: number; greift: boolean }
+  /** Wohin die Hand soll. */
+  | { art: 'hand'; x: number; z: number }
+  /**
+   * Einmal tippen genügt, gehalten wird nichts. Mit leerer Hand: dorthin und zupacken. Mit voller Hand: dorthin und loslassen; über einem
+   * Glas lässt sie einen Menschen von allein los.
+   */
+  | { art: 'greifen'; x: number; z: number }
+  /** Mit der Faust auf den Boden, dort, wo die Hand gerade ist. */
+  | { art: 'schlag' }
+  /** Hingehen und diese Panne beheben. */
+  | { art: 'reparieren'; spiel: SpielArt }
   /** Ein Zug im Minispiel. `nr` zählt das Gerät hoch, je Spiel ab 1 (Sicht: pflicht.eigen.nr); jede Nummer gilt nur einmal. */
   | { art: 'spiel'; nr: number; zug: SpielZug };
 
@@ -428,11 +472,17 @@ export type EreignisInhalt =
   /** Nur für das Alien und nur ungefähr: Der Ort ist verwackelt. */
   | ({ art: 'geraeusch'; quelle: Geraeusch } & Punkt)
   | { art: 'entkommen'; mensch: MenschId }
-  /** Etwas im Haus ruft: Gleich muss das Alien weg. */
-  | { art: 'alienRuf'; spiel: SpielArt }
+  /** Die Faust holt aus, und sie schlägt ein. `dinge` und `waende`: Das ging dabei kaputt. */
+  | ({ art: 'schlagAnlauf'; dauer: number } & Punkt3)
+  | ({ art: 'schlag'; dinge: number[]; waende: number[] } & Punkt3)
+  /** Die Schockwelle wirft jemanden um. */
+  | ({ art: 'geworfen'; mensch: MenschId } & Punkt3)
+  /** Im Haus geht etwas kaputt, und es ist wieder heil. */
+  | { art: 'panne'; spiel: SpielArt }
+  | { art: 'behoben'; spiel: SpielArt }
   | { art: 'alienGeht' }
   | { art: 'alienKommt' }
-  /** Es sitzt wieder da, mit der Hand mitten über dem Haus. */
+  /** Es ist wieder da, mit der Hand dort, wo es repariert hat. */
   | { art: 'alienDa' }
   /** Nur für das Alien: ein Schritt geschafft oder ein Fehler. */
   | { art: 'spielZug'; gut: boolean }
@@ -504,15 +554,17 @@ export interface PflichtSicht {
 
 export interface AlienSicht {
   hand: Punkt3;
-  greift: boolean;
   /** Aus dem Zustand abgeleitet, fürs Modell. */
   geste: AlienGeste;
   anlauf: Alien['anlauf'];
   traegt: Alien['traegt'];
   haelt: Alien['haelt'];
+  schlag: Alien['schlag'];
+  /** Sieht jeder: Die Menschen sollen wissen, dass es gerade schlecht sieht. */
+  pannen: Panne[];
   pflicht: PflichtSicht | null;
   /** Nur für das Alien selbst. */
-  eigen?: { griffPause: number };
+  eigen?: { griffPause: number; schlagPause: number };
 }
 
 export interface Sicht {
@@ -534,6 +586,9 @@ export interface Sicht {
   kaesten: KastenSicht[];
   schluessel: Schluessel;
   dinge: DingStand[];
+  /** Was in Trümmern liegt und wo die Faust einschlug, weiß jeder: Man sieht es noch im Dunkeln. */
+  waende: number[];
+  krater: Krater[];
   /** Feste Plätze wie in der Welt; was das Alien nicht sieht, ist bei ihm null. */
   spuren: (Spur | null)[];
   alien: AlienSicht;

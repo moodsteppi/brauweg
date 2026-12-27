@@ -2,34 +2,36 @@
  * Das Haus: alle Maße und die reine Geometrie darüber. Server, Vorhersage, Szene und Bots lesen dieselben Listen, damit
  * niemand gegen etwas läuft, das er nicht sieht.
  *
- *   x 0                    20 Klappe           44 Luke   48
- * z 0  +----------------------^---------------------v----+
- *      |  Spielecke        Eingang          Küche        |
- * z 7  < Gitter                             (Schnee)     |
- *      |  (Schnee)                                       |
- *      |                  Werkstatt                      |
- *      |                  (Farbe)          Wohnecke      > z 19 Fenster (über die Kommode)
- * z 22 +--Loch---+                                       |
- *      | Schuh-   Tür                                    |
- *      | karton  |                                       |
- * z 30 +---Brett ~~~> (Kriechgang) ----------------------+
+ *   x 0                       34              50 Klappe      68
+ * z 0  +-----------------------+---------------^-------------+
+ *      |  Schlafzimmer        ())             Werkstatt      |
+ *      |  (Bett, Schnee)    z 8 Tür            (Farbe)       |
+ * z 19 v Luke               z 16                             |
+ * z 23 +-()----------- Tür ----+----------- Tür -------()----+
+ * z 29 < Gitter (Sofa)  x 21-29|          x 46-54            > z 26 Fenster (über die Kommode)
+ *      |   +--------+          |                             |
+ *      |   | Haus   |        z 31        Küche               |
+ *      |   | der    =          Tür       (Schnee, Mehl)      |
+ *      |   | Leute  |        z 39                            |
+ *      |   +--------+         ())                            |
+ * z 46 +----------- Wohnzimmer +-----------------------------+
  *
- * Ein zweiter Kriechgang führt von der Werkstatt (16, 21) in die Küche (29, 8).
- *
- * Ein einziger Raum. Nur der Schuhkarton in der Ecke hat eigene Wände, und dort beginnt man bloß. Alles liegt auf einem Boden der
- * Höhe 0. Seine Wände und die massiven Möbel sind Körper, die Außenwände sind der Rand von INNEN. Was das Alien hochheben oder
- * wegwehen kann, sind DINGE: Sie stehen am Anfang dort, wo die Liste sagt, und danach, wo das Alien sie hingestellt hat.
+ * Alles gehört dem Alien und ist für es gebaut: vier riesige Zimmer im Ring, je zwei verbunden durch eine offene Tür. Im Wohnzimmer
+ * steht das kleine Haus der Menschen; von dort brechen sie aus. () sind Mauselöcher, dazu kommen fünf Gänge unter dem Boden: Wege, die
+ * nur nimmt, wer klein ist. Alles liegt auf einem Boden der Höhe 0. Was das Alien hochheben oder wegwehen kann, sind DINGE: Sie
+ * stehen am Anfang dort, wo die Liste sagt, danach, wo das Alien sie hingestellt hat, und nach einem Faustschlag gar nicht mehr. Auch
+ * die Wände des kleinen Hauses gehen so kaputt, Stück für Stück.
  */
-import type { DingArt, DingStand, Durchgang, DurchgangArt, Flaeche, Gang, GlasNr, Punkt, Punkt3, Raum, Rechteck } from './typen.js';
+import type { DingArt, DingStand, Durchgang, DurchgangArt, Flaeche, Gang, GlasNr, Hausstand, Punkt, Punkt3, Raum, Rechteck, SpielArt } from './typen.js';
 import { DURCHGANG, KANTE, MENSCH } from './werte.js';
 
-export const INNEN = { x0: 0, x1: 48, z0: 0, z1: 30 } as const;
-/** Der Schuhkarton: von hier brechen alle auf. */
-export const KARTON = { x1: 9, z0: 22 } as const;
-/** Schreibtischfläche rundum; bis hierher reicht die Hand. */
-export const TISCH = { x0: -12, x1: 60, z0: -9, z1: 42 } as const;
-/** Höher, als sich jemand vom höchsten Möbel aus hinaufziehen kann. */
+export const INNEN = { x0: 0, x1: 68, z0: 0, z1: 46 } as const;
+/** Das kleine Haus der Menschen im Wohnzimmer. Hier fängt jede Runde an. */
+export const KLEINHAUS = { x0: 5, x1: 21, z0: 31, z1: 43 } as const;
+/** Die Wände des kleinen Hauses: höher, als sich jemand vom höchsten Möbel darin hinaufziehen kann. Die Hand kommt darüber. */
 export const WAND = { dicke: 0.4, hoehe: 3.2 } as const;
+/** Die Mauern zwischen den Zimmern des Alien, in der Mitte über Kreuz. Darüber kommt niemand, auch die Hand nicht. */
+export const MAUER = { x: 34, z: 23, dicke: 1.2, hoehe: 12 } as const;
 /** So tief unter dem Boden liegen Kriechgang und Kellerluke; der Kopf bleibt darunter. */
 export const TIEFE = 1.3;
 
@@ -39,11 +41,70 @@ const EPS = 1e-6;
 export const klemme = (v: number, a: number, b: number): number => (v < a ? a : v > b ? b : v);
 const von = (x0: number, x1: number, z0: number, z1: number): Rechteck => ({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, b: x1 - x0, t: z1 - z0 });
 
-/** Im Schuhkarton oder im Haus; null außerhalb. Der Karton ist oben offen: Das Licht des Alien und seine Hand kommen überall hinein. */
+// ---------------------------------------------------------------- Die vier Zimmer des Alien
+
+/** Ein Durchbruch in einer der beiden Mauern: `achse` x heißt, die Mauer steht bei x und der Durchbruch reicht in z von `von` bis `bis`. */
+export interface Durchbruch { achse: 'x' | 'z'; von: number; bis: number }
+/** Hier geht das Alien durch: So breit, dass Hand und Körper nicht zielen müssen. */
+export const TUEREN: readonly Durchbruch[] = [
+  { achse: 'x', von: 8, bis: 16 }, { achse: 'x', von: 31, bis: 39 }, { achse: 'z', von: 21, bis: 29 }, { achse: 'z', von: 46, bis: 54 },
+];
+/** Hier nur, wer klein ist. In der Mauer selbst sieht und greift einen niemand. */
+export const MAUSELOECHER: readonly Durchbruch[] = [
+  { achse: 'x', von: 3, bis: 4.3 }, { achse: 'x', von: 42.4, bis: 43.7 }, { achse: 'z', von: 2.2, bis: 3.5 }, { achse: 'z', von: 60, bis: 61.3 },
+];
+export const LOCHHOEHE = 1.6;
+
+/** In welchem Zimmer; null außerhalb des Hauses. Die Mauer selbst gehört je zur Hälfte zu beiden Seiten. */
 export function raumBei(x: number, z: number): Raum | null {
   if (x < INNEN.x0 || x > INNEN.x1 || z < INNEN.z0 || z > INNEN.z1) return null;
-  return x < KARTON.x1 && z > KARTON.z0 ? 'start' : 'haus';
+  return z < MAUER.z ? (x < MAUER.x ? 'schlafzimmer' : 'werkstatt') : x < MAUER.x ? 'wohnzimmer' : 'kueche';
 }
+export const imKleinhaus = (x: number, z: number): boolean => x > KLEINHAUS.x0 && x < KLEINHAUS.x1 && z > KLEINHAUS.z0 && z < KLEINHAUS.z1;
+/** Steckt in einem Mauseloch. */
+export const inMauer = (x: number, z: number): boolean => MAUSELOECHER.some((l) => {
+  const [quer, laengs] = l.achse === 'x' ? [x - MAUER.x, z] : [z - MAUER.z, x];
+  return Math.abs(quer) <= MAUER.dicke / 2 && laengs > l.von && laengs < l.bis;
+});
+
+/** Wo die Strecke von a nach b die Mauer dieser Achse schneidet, längs gemessen; null = gar nicht. */
+function schnitt(a: Punkt, b: Punkt, achse: 'x' | 'z'): number | null {
+  const [qa, qb, la, lb, bei] = achse === 'x' ? [a.x, b.x, a.z, b.z, MAUER.x] : [a.z, b.z, a.x, b.x, MAUER.z];
+  return (qa < bei) === (qb < bei) ? null : la + ((lb - la) * (bei - qa)) / (qb - qa);
+}
+const durchTuer = (l: number, achse: 'x' | 'z', rand: number): boolean => TUEREN.some((t) => t.achse === achse && l > t.von + rand && l < t.bis - rand);
+/** Steht keine Mauer dazwischen? Durch eine Tür hindurch sieht das Alien, durch ein Mauseloch nicht. `rand`: so weit muss es vom Türrahmen wegbleiben. */
+export const freieSicht = (a: Punkt, b: Punkt, rand = 0): boolean => (['x', 'z'] as const).every((achse) => {
+  const l = schnitt(a, b, achse);
+  return l === null || durchTuer(l, achse, rand);
+});
+
+/** So weit bleibt die Hand vom Türrahmen weg. */
+const TUERRAND = 1.2;
+/** Der kürzeste Weg der Hand und wohin sie darauf als Erstes muss. Gegenüber liegt hinter zwei Türen, mehr braucht es nie. */
+function kuerzester(ort: Punkt, ziel: Punkt, tueren: number): { weit: number; erst: Punkt } {
+  if (freieSicht(ort, ziel, TUERRAND)) return { weit: Math.hypot(ziel.x - ort.x, ziel.z - ort.z), erst: ziel };
+  let bester = { weit: Infinity, erst: ziel };
+  if (tueren === 0) return bester;
+  for (const t of TUEREN) {
+    const x = t.achse === 'x', hier = (x ? ort.x - MAUER.x : ort.z - MAUER.z) < 0 ? -1 : 1;
+    const punkt = (weit: number, l: number): Punkt => (x ? { x: MAUER.x + weit, z: l } : { x: l, z: MAUER.z + weit });
+    // Die Tür muss an das Zimmer grenzen, in dem die Hand gerade ist.
+    if (schnitt(ort, punkt(hier, (t.von + t.bis) / 2), x ? 'z' : 'x') !== null) continue;
+    const l = klemme(schnitt(ort, ziel, t.achse) ?? (x ? ziel.z : ziel.x), t.von + TUERRAND, t.bis - TUERRAND), mitte = punkt(0, l);
+    const weit = Math.hypot(mitte.x - ort.x, mitte.z - ort.z) + kuerzester(punkt(-hier * 1e-3, l), ziel, tueren - 1).weit;
+    // Hinter die Tür gezielt, damit sie nicht in jeder abbremst. Neben dem Rahmen erst davor, sonst schrammte sie an der Mauer entlang.
+    if (weit < bester.weit) bester = { weit, erst: freieSicht(ort, punkt(-hier * 3, l), TUERRAND / 2) ? punkt(-hier * 3, l) : punkt(hier * 1.6, l) };
+  }
+  return bester;
+}
+/**
+ * Wohin die Hand jetzt muss, um nach `ziel` zu kommen: geradeaus, sonst durch die nächste Tür. Der Finger zeigt einfach ins andere
+ * Zimmer, und das Alien geht außen herum; ohne das klebte die Hand an der Mauer.
+ */
+export const handweg = (ort: Punkt, ziel: Punkt): Punkt => kuerzester(ort, ziel, 2).erst;
+/** So weit ist es für die Hand bis dorthin. */
+export const handweite = (ort: Punkt, ziel: Punkt): number => kuerzester(ort, ziel, 2).weit;
 
 // ---------------------------------------------------------------- Was fest steht
 
@@ -51,74 +112,142 @@ export const unterkante = (f: Flaeche): number => f.y - f.dicke;
 
 export const BODEN: Flaeche = { id: 'boden', y: 0, dicke: 0.1, ...von(INNEN.x0, INNEN.x1, INNEN.z0, INNEN.z1) };
 
-/** Ausgeschnitten in der Pappe, man läuft einfach hindurch: die Tür nach rechts und das Mauseloch nach hinten. */
-export const OEFFNUNG = { tuer: { von: 25.0, bis: 26.7 }, loch: { von: 2.3, bis: 3.7 } } as const;
-const wand = (id: string, r: Rechteck): Flaeche => ({ id, y: WAND.hoehe, dicke: WAND.hoehe, ...r });
-const W = WAND.dicke / 2;
-/** Die zwei Wände des Schuhkartons, die ins Haus zeigen, je mit ihrer Öffnung. */
-export const WAENDE: readonly Flaeche[] = [
-  wand('karton-rechts-a', von(KARTON.x1 - W, KARTON.x1 + W, KARTON.z0 - W, OEFFNUNG.tuer.von)),
-  wand('karton-rechts-b', von(KARTON.x1 - W, KARTON.x1 + W, OEFFNUNG.tuer.bis, INNEN.z1)),
-  wand('karton-hinten-a', von(INNEN.x0, OEFFNUNG.loch.von, KARTON.z0 - W, KARTON.z0 + W)),
-  wand('karton-hinten-b', von(OEFFNUNG.loch.bis, KARTON.x1 - W, KARTON.z0 - W, KARTON.z0 + W)),
-];
+/** Die Stücke einer Wand zwischen ihren Öffnungen, längs gemessen. */
+function stuecke(a: number, b: number, offen: readonly (readonly [number, number])[], laenge = Infinity): [number, number][] {
+  const aus: [number, number][] = [];
+  let ab = a;
+  for (const [o0, o1] of [...[...offen].sort((p, q) => p[0] - q[0]), [b, b] as const]) {
+    const n = Math.max(1, Math.round((o0 - ab) / laenge));
+    for (let i = 0; i < n; i++) aus.push([ab + ((o0 - ab) * i) / n, ab + ((o0 - ab) * (i + 1)) / n]);
+    ab = o1;
+  }
+  return aus;
+}
+const laengs = (achse: 'x' | 'z', bei: number, dicke: number, [a, b]: readonly [number, number]): Rechteck =>
+  (achse === 'x' ? von(bei - dicke / 2, bei + dicke / 2, a, b) : von(a, b, bei - dicke / 2, bei + dicke / 2));
 
-/** Massiv und schwer: Darauf klettert man, darunter kommt niemand, und das Alien lässt es stehen. */
-export type MoebelArt = 'zeile' | 'truhe' | 'sofa' | 'lehne' | 'kommode' | 'buecher' | 'streichholz' | 'garnrolle' | 'radiergummi' | 'wuerfel' | 'schneekugel' | 'eimer';
+const durchbrueche = (achse: 'x' | 'z'): [number, number][] => [...TUEREN, ...MAUSELOECHER].filter((t) => t.achse === achse).map((t) => [t.von, t.bis]);
+export const MAUERN: readonly Flaeche[] = [
+  ...stuecke(INNEN.z0, INNEN.z1, durchbrueche('x')).map((s) => laengs('x', MAUER.x, MAUER.dicke, s)),
+  ...stuecke(INNEN.x0, INNEN.x1, durchbrueche('z')).map((s) => laengs('z', MAUER.z, MAUER.dicke, s)),
+].map((r, i) => ({ id: `mauer-${i}`, y: MAUER.hoehe, dicke: MAUER.hoehe, ...r }));
+
+/** Ausgeschnitten in den Wänden des kleinen Hauses, man läuft einfach hindurch: drei Wege hinaus, drei von Zimmer zu Zimmer. */
+export const OEFFNUNG = {
+  haustuer: { achse: 'x', bei: KLEINHAUS.x1, von: 39, bis: 41 }, hintertuer: { achse: 'z', bei: KLEINHAUS.z0, von: 13, bis: 14.7 }, loch: { achse: 'x', bei: KLEINHAUS.x0, von: 40, bis: 41.3 },
+  kammer: { achse: 'z', bei: 37, von: 7.6, bis: 9.3 }, stuebchen: { achse: 'z', bei: 37, von: 16, bis: 17.7 }, dazwischen: { achse: 'x', bei: 12, von: 33.2, bis: 34.9 },
+} as const satisfies Record<string, Durchbruch & { bei: number }>;
+/** So lang ist ein Stück Wand: Es geht als Ganzes kaputt. */
+const WANDSTUECK = 2.6;
+const wandzug = (achse: 'x' | 'z', bei: number, a: number, b: number): Rechteck[] =>
+  stuecke(a, b, Object.values(OEFFNUNG).filter((o) => o.achse === achse && o.bei === bei && o.von >= a && o.bis <= b).map((o) => [o.von, o.bis]), WANDSTUECK).map((s) => laengs(achse, bei, WAND.dicke, s));
+const W = WAND.dicke / 2;
+/** Die Wände des kleinen Hauses in Stücken. Die Nummer ist die Stelle in `Hausstand.waende`; steht dort eine Zeit, ist das Stück seitdem kaputt. */
+export const WAENDE: readonly Flaeche[] = [
+  ...wandzug('x', KLEINHAUS.x0, KLEINHAUS.z0 - W, KLEINHAUS.z1 + W), ...wandzug('x', KLEINHAUS.x1, KLEINHAUS.z0 - W, KLEINHAUS.z1 + W),
+  ...wandzug('z', KLEINHAUS.z0, KLEINHAUS.x0 + W, KLEINHAUS.x1 - W), ...wandzug('z', KLEINHAUS.z1, KLEINHAUS.x0 + W, KLEINHAUS.x1 - W),
+  ...wandzug('z', 37, KLEINHAUS.x0 + W, KLEINHAUS.x1 - W), ...wandzug('x', 12, KLEINHAUS.z0 + W, 37 - W),
+].map((r, i) => ({ id: `wand-${i}`, y: WAND.hoehe, dicke: WAND.hoehe, ...r }));
+
+/**
+ * Massiv und schwer: Darauf klettert man, darunter kommt niemand, und das Alien lässt es stehen. Die mit `riesen` und die letzten fünf sind
+ * seine eigenen Möbel. Von Tisch und Stuhl stehen nur die Beine (`saeule`, `stuhlbein`) in den Regeln; Platte und Sitz hängen hoch
+ * über allen, und nur die Menschen bekommen sie zu sehen.
+ */
+export type MoebelArt = 'truhe' | 'sofa' | 'lehne' | 'kommode' | 'buecher' | 'streichholz' | 'garnrolle' | 'radiergummi' | 'wuerfel' | 'schneekugel' | 'eimer'
+  | 'riesensofa' | 'riesenbett' | 'riesenschrank' | 'riesenzeile' | 'riesenregal' | 'kuehlschrank' | 'nachttisch' | 'werkbank' | 'werkzeugkiste' | 'lampenfuss' | 'lampenstange' | 'saeule' | 'stuhlbein';
 export interface Moebel extends Flaeche { art: MoebelArt }
 /**
- * Zwei Regeln für jedes neue Möbel: höchstens WAND.hoehe - KANTE.hoehe hoch, sonst zieht sich jemand auf eine Wand; und entweder dicht
- * an der Wand oder so weit davon weg, dass eine Figur dazwischenpasst, sonst fällt jemand in den Spalt.
+ * Zwei Regeln für jedes neue Möbel: Im kleinen Haus höchstens WAND.hoehe - KANTE.hoehe hoch, sonst zieht sich jemand auf eine Wand; und entweder
+ * dicht an der Wand oder so weit davon weg, dass eine Figur dazwischenpasst, sonst fällt jemand in den Spalt.
  */
 const moebel = (art: MoebelArt, x: number, z: number, b: number, t: number, h: number, rund = false): Moebel =>
   ({ id: '', art, x, z, b, t, y: h, dicke: h, ...(rund ? { rund } : {}) });
+const beine = (art: MoebelArt, x0: number, x1: number, z0: number, z1: number, dick: number, h: number): Moebel[] =>
+  [[x0, z0], [x1, z0], [x0, z1], [x1, z1]].map(([x, z]) => moebel(art, x!, z!, dick, dick, h, true));
+/** Platten hoch über dem Boden: der Esstisch in der Küche, sein Stuhl und der Couchtisch. `y` ist die Oberseite. */
+export const HOCHPLATTEN: readonly (Rechteck & { y: number; dicke: number; art: 'esstisch' | 'stuhl' | 'couchtisch' })[] = [
+  { art: 'esstisch', y: 8, dicke: 0.7, ...von(44.6, 59.4, 29.6, 41.9) }, { art: 'stuhl', y: 4.8, dicke: 0.5, ...von(48.9, 53.6, 42, 45.8) }, { art: 'couchtisch', y: 5, dicke: 0.6, ...von(23, 32, 39, 45.6) },
+];
 export const MOEBEL: readonly Moebel[] = [
-  // Schuhkarton
-  moebel('streichholz', 2.2, 29.55, 1.6, 0.9, 0.8),
-  moebel('buecher', 0.9, 24.4, 1.8, 1.3, 1.0),
-  // Spielecke
-  moebel('schneekugel', 6.4, 11.6, 1.7, 1.7, 1.2, true),
-  moebel('wuerfel', 11.6, 8.9, 1, 1, 1.4),
-  moebel('garnrolle', 0.45, 0.45, 0.9, 0.9, 1.2, true),
-  moebel('buecher', 0.9, 18.4, 1.8, 1.3, 1.0),
-  // Eingang
-  moebel('radiergummi', 24.2, 0.35, 1.5, 0.7, 0.6),
-  moebel('garnrolle', 15.9, 0.45, 0.9, 0.9, 1.2, true),
-  // Küche. Die Truhe steht offen, davor liegt der Schnee.
-  moebel('zeile', 32.0, 0.7, 9.0, 1.4, 1.4),
-  moebel('truhe', 39.6, 0.8, 3.0, 1.6, 1.4),
+  // Das kleine Haus
+  moebel('truhe', 13.8, 35.99, 3.0, 1.6, 1.4),
+  moebel('sofa', 16.0, 41.6, 4.2, 1.2, 0.8),
+  moebel('lehne', 16.0, 42.5, 4.2, 0.6, 1.4),
+  moebel('buecher', 6.11, 41.95, 1.8, 1.3, 1.0),
+  // Wohnzimmer
+  moebel('riesensofa', 12.0, 25.6, 12.0, 4.0, 3.2),
+  ...beine('saeule', 24, 31, 40, 44.6, 1, 4.4),
+  moebel('lampenfuss', 31.0, 26.0, 2.6, 2.6, 0.4, true),
+  moebel('lampenstange', 31.0, 26.0, 0.5, 0.5, 10, true),
+  moebel('wuerfel', 23.4, 32.6, 1, 1, 1.4),
+  moebel('garnrolle', 2.6, 38.8, 0.9, 0.9, 1.2, true),
+  moebel('buecher', 0.9, 33.0, 1.8, 1.3, 1.0),
+  // Küche. Der Kühlschrank steht offen, davor liegt der Schnee.
+  moebel('kuehlschrank', 39.4, 25.6, 4.8, 4.0, 9),
+  moebel('riesenzeile', 65.8, 36.0, 4.4, 14.0, 5.5),
+  ...beine('saeule', 46, 58, 31, 40.5, 1.2, 7.3),
+  ...beine('stuhlbein', 49.5, 53, 42.7, 45.1, 0.6, 4.3),
+  moebel('kommode', 67.2, 26.0, 1.6, 2.8, 1.2),
+  moebel('streichholz', 56.6, 26.4, 1.6, 0.9, 0.8),
+  moebel('radiergummi', 37.4, 45.65, 1.5, 0.7, 0.6),
+  // Schlafzimmer
+  moebel('riesenbett', 6.0, 5.5, 12.0, 11.0, 3.2),
+  moebel('nachttisch', 1.8, 12.8, 3.6, 3.6, 3.4),
+  moebel('riesenschrank', 20.5, 1.7, 9.0, 3.4, 9),
+  moebel('schneekugel', 28.6, 5.0, 1.7, 1.7, 1.2, true),
+  moebel('wuerfel', 14.6, 10.4, 1, 1, 1.4),
+  moebel('garnrolle', 31.2, 19.6, 0.9, 0.9, 1.2, true),
   // Werkstatt
-  moebel('eimer', 19.6, 14.1, 1.3, 1.0, 0.8),
-  moebel('eimer', 28.7, 21.3, 1.3, 1.0, 0.8),
-  moebel('streichholz', 22.6, 23.0, 1.6, 0.9, 0.8),
-  // Wohnecke
-  moebel('sofa', 39.0, 28.8, 4.2, 1.2, 0.8),
-  moebel('lehne', 39.0, 29.7, 4.2, 0.6, 1.4),
-  moebel('kommode', 47.2, 19.0, 1.6, 2.8, 1.2),
-  moebel('wuerfel', 34.2, 23.4, 1, 1, 1.4),
-  moebel('buecher', 47.1, 29.35, 1.8, 1.3, 1.0),
+  moebel('riesenregal', 40.4, 1.5, 7.6, 3.0, 9),
+  moebel('werkbank', 65.8, 11.5, 4.4, 13.0, 5.5),
+  moebel('werkzeugkiste', 57.6, 1.7, 5.6, 3.4, 3.4),
+  moebel('eimer', 54.0, 14.2, 1.3, 1.0, 0.8),
+  moebel('eimer', 43.6, 18.6, 1.3, 1.0, 0.8),
+  moebel('streichholz', 57.0, 19.4, 1.6, 0.9, 0.8),
 ].map((m, i) => ({ ...m, id: `moebel-${i}` }));
+/** Höher schwebt die Hand über nichts; was höher ist, um das greift sie herum. */
+const HANDHOCH = 4.4;
+/** Woran die Hand entlanggleitet, statt darüberzugehen. */
+export const HANDSPERREN: readonly Flaeche[] = [...MAUERN, ...MOEBEL.filter((m) => m.y > HANDHOCH && !m.rund)];
+/** So viel Platz braucht sie daneben. */
+const HANDRADIUS = 0.7;
+/** Bleibt im Haus, gleitet an Mauern entlang und um Schränke herum. Auch das Gerät führt die eigene Hand damit voraus. */
+export function amHohenVorbei(p: Punkt): Punkt {
+  let { x, z } = p;
+  for (const f of HANDSPERREN) { const q = kreisGegen(x, z, HANDRADIUS, f); if (q) { x = q.x; z = q.z; } }
+  return { x: klemme(x, INNEN.x0 + 0.3, INNEN.x1 - 0.3), z: klemme(z, INNEN.z0 + 0.3, INNEN.z1 - 0.3) };
+}
 
 export const GLASMASS = { radius: 0.9, hoehe: 1.8 } as const;
-/** Mitten im Haus: Von überall ist eines nah, und wer befreien will, muss ins Offene. */
-export const GLAESER: readonly (Punkt & { nr: GlasNr })[] = [{ nr: 0, x: 16.2, z: 12.4 }, { nr: 1, x: 34.6, z: 16.4 }];
+/** In jedem Zimmer eines, mitten im Offenen: Das Alien hat es nie weit, und wer befreien will, muss sich zeigen. */
+export const GLAESER: readonly (Punkt & { nr: GlasNr })[] = [{ nr: 0, x: 27.4, z: 34.6 }, { nr: 1, x: 52, z: 35.6 }, { nr: 2, x: 19.4, z: 12.6 }, { nr: 3, x: 49.4, z: 10.6 }];
 
-export const STARTPLAETZE: readonly Punkt3[] = [{ x: 4.4, y: 0, z: 26.2 }, { x: 3.2, y: 0, z: 26.8 }, { x: 5.6, y: 0, z: 26.8 }];
-/** Mitten über dem Haus: Hier hängt die Hand nach jeder Aufgabe. */
-export const HANDSTART: Punkt3 = { x: 24, y: 1.6, z: 15.5 };
+export const STARTPLAETZE: readonly Punkt3[] = [{ x: 8.4, y: 0, z: 34.4 }, { x: 7.2, y: 0, z: 34.0 }, { x: 9.6, y: 0, z: 34.6 }];
+/**
+ * Wo das Alien repariert, was gerade kaputt ist: Dorthin läuft es, dort steht es mit dem Rücken zum Zimmer, und dort ist seine Hand danach
+ * wieder. Der Sicherungskasten hängt in der Werkstatt, der Herd steht in der Küche, der Wäschekorb im Schlafzimmer, die Lampe im Wohnzimmer.
+ */
+export const STATIONEN: Readonly<Record<SpielArt, Punkt>> = {
+  kabel: { x: 47.2, z: 5.0 }, kessel: { x: 61.0, z: 32.6 }, suppe: { x: 61.0, z: 39.4 }, socken: { x: 16.6, z: 6.8 }, fliege: { x: 28.4, z: 28.2 },
+};
 
 export const KASTENMASS = { b: 0.9, t: 0.7, h: 0.5 } as const;
 /** Kästchen mit Schloss, übers ganze Haus verteilt. Welche diese Runde einen Schlüssel haben, würfelt kasten.ts; die anderen stehen offen da. */
 export const KAESTEN: readonly (Punkt & { nr: number })[] = [
-  [5.8, 7.4], [10.6, 19.8], [20.2, 11.0], [36.4, 8.4], [46.6, 10.0], [28.4, 13.4], [41.4, 17.8], [20.8, 28.6], [31.6, 21.4],
+  [19.6, 35.8], [2.2, 44.6], [32.2, 36.6], [42.4, 36.2], [61.6, 27.4], [15.2, 4.6], [30.6, 13.2], [38.4, 13.6], [60.6, 13.4],
 ].map(([x, z], nr) => ({ nr, x: x!, z: z! }));
 
-/** Alles, was die ganze Runde bleibt, wo es ist. Was beweglich ist, legt festMit() dazu. */
+/** Alles, was die ganze Runde bleibt, wo es ist. Was beweglich ist oder kaputtgeht, legt festmacher() dazu. */
 export const FEST: readonly Flaeche[] = [
-  BODEN, ...WAENDE, ...MOEBEL,
+  BODEN, ...MAUERN, ...MOEBEL,
+  // Über einem Mauseloch geht die Mauer weiter: Wer darin springt, stößt sich den Kopf.
+  ...MAUSELOECHER.map((l, i): Flaeche => ({ id: `sturz-${i}`, ...laengs(l.achse, MAUER[l.achse], MAUER.dicke, [l.von, l.bis]), y: MAUER.hoehe, dicke: MAUER.hoehe - LOCHHOEHE })),
   ...KAESTEN.map((k): Flaeche => ({ id: `kasten-${k.nr}`, x: k.x, z: k.z, b: KASTENMASS.b, t: KASTENMASS.t, y: KASTENMASS.h, dicke: KASTENMASS.h })),
   ...GLAESER.map((g): Flaeche => ({ id: `glas-${g.nr}`, x: g.x, z: g.z, b: 2 * GLASMASS.radius, t: 2 * GLASMASS.radius, y: GLASMASS.hoehe, dicke: GLASMASS.hoehe, rund: true })),
 ];
+/** Dazu das kleine Haus, solange noch alles steht. */
+export const FEST_GANZ: readonly Flaeche[] = [...FEST, ...WAENDE];
 
 // ---------------------------------------------------------------- Dinge: verstecken, heben, wegwehen
 
@@ -130,6 +259,10 @@ export const DINGMASS: Record<DingArt, Dingmass> = {
   bank: { weise: 'heben', b: 3.0, t: 1.4, h: 1.4, rund: false, beine: true },
   hocker: { weise: 'heben', b: 1.7, t: 1.7, h: 1.4, rund: false, beine: true },
   karton: { weise: 'heben', b: 1.8, t: 1.8, h: 1.5, rund: false, beine: false },
+  // Was das Alien herumliegen lässt: Ein Schuh ist für einen Menschen eine Höhle, eine umgedrehte Tasse eine Kuppel.
+  schuh: { weise: 'heben', b: 3.6, t: 1.6, h: 1.6, rund: false, beine: false },
+  tasse: { weise: 'heben', b: 2.0, t: 2.0, h: 1.6, rund: true, beine: false },
+  kissen: { weise: 'heben', b: 3.0, t: 2.2, h: 1.4, rund: false, beine: false },
   busch: { weise: 'wehen', b: 2.1, t: 2.1, h: 1.6, rund: true, beine: false },
   papier: { weise: 'wehen', b: 2.0, t: 2.0, h: 1.4, rund: true, beine: false },
   zeitung: { weise: 'wehen', b: 2.3, t: 1.7, h: 1.4, rund: false, beine: false },
@@ -142,24 +275,24 @@ export interface Ding extends Punkt { nr: number; art: DingArt }
 const ding = (art: DingArt, x: number, z: number): Omit<Ding, 'nr'> => ({ art, x, z });
 /** Wo die Dinge am Anfang stehen. Von jeder freien Stelle aus ist eines höchstens VERSTECKWEITE entfernt; das prüft jagd-arena.test.ts. */
 export const DINGE: readonly Ding[] = [
-  // Schuhkarton
-  ding('karton', 6.9, 24.0), ding('zeitung', 5.2, 28.7),
-  // Spielecke
-  ding('bett', 3.6, 3.2), ding('busch', 9.0, 2.2), ding('hocker', 13.0, 4.6), ding('papier', 2.6, 9.6), ding('tisch', 9.6, 6.6),
-  ding('busch', 2.4, 14.8), ding('tisch', 8.2, 16.6), ding('karton', 12.6, 13.4), ding('zeitung', 5.6, 20.2),
-  // Eingang
-  ding('busch', 17.6, 3.6), ding('karton', 23.0, 3.4), ding('bank', 18.6, 8.2),
+  // Das kleine Haus: Möbel in der Größe der Leute
+  ding('karton', 10.0, 32.4), ding('zeitung', 6.8, 32.2), ding('bett', 18.0, 33.1), ding('tisch', 10.6, 40.2), ding('hocker', 18.4, 38.9),
+  // Wohnzimmer
+  ding('kissen', 9.0, 29.2), ding('busch', 2.0, 26.6), ding('zeitung', 2.4, 36.2), ding('papier', 2.6, 41.6), ding('schuh', 8.6, 44.6), ding('tasse', 15.4, 44.6),
+  ding('schuh', 19.0, 28.6), ding('karton', 23.4, 36.6), ding('busch', 24.4, 28.6), ding('papier', 20.2, 44.6), ding('hocker', 27.6, 41.6), ding('tasse', 31.0, 31.6),
+  ding('zeitung', 28.4, 25.6), ding('bank', 28.0, 38.4),
   // Küche
-  ding('papier', 27.4, 3.4), ding('tisch', 33.2, 5.6), ding('hocker', 38.4, 5.2), ding('busch', 44.6, 6.4), ding('busch', 26.0, 9.4),
-  ding('karton', 41.2, 10.0), ding('zeitung', 32.4, 10.8),
+  ding('tasse', 37.6, 30.6), ding('zeitung', 40.0, 41.4), ding('papier', 43.6, 26.0), ding('schuh', 37.6, 34.6), ding('karton', 47.0, 44.0), ding('busch', 46.6, 35.4),
+  ding('kissen', 49.6, 30.4), ding('tisch', 55.6, 33.5), ding('papier', 55.2, 39.0), ding('zeitung', 51.0, 26.4), ding('hocker', 60.4, 31.0), ding('busch', 61.4, 43.6), ding('tasse', 61.0, 37.0),
+  ding('karton', 56.6, 43.6), ding('kissen', 64.2, 25.4),
+  // Schlafzimmer
+  ding('schuh', 14.0, 2.0), ding('schuh', 15.0, 13.6), ding('kissen', 8.4, 15.4), ding('zeitung', 5.4, 20.2), ding('busch', 11.6, 20.6), ding('karton', 18.4, 17.6),
+  ding('papier', 24.2, 15.4), ding('tasse', 23.6, 8.2), ding('bank', 28.6, 9.6), ding('busch', 27.4, 2.0), ding('kissen', 27.6, 20.2), ding('zeitung', 31.0, 16.4),
   // Werkstatt
-  ding('tisch', 23.6, 13.2), ding('busch', 14.2, 18.2), ding('papier', 19.4, 19.2), ding('tisch', 25.2, 18.4), ding('karton', 11.6, 22.4),
-  ding('zeitung', 13.8, 26.6), ding('bank', 18.4, 24.6), ding('busch', 23.4, 27.4),
-  // Wohnecke
-  ding('tisch', 30.0, 26.0), ding('busch', 30.6, 16.6), ding('tisch', 38.8, 14.8), ding('papier', 44.8, 14.0), ding('hocker', 38.6, 20.0),
-  ding('karton', 43.4, 20.6), ding('bett', 38.8, 24.6), ding('busch', 34.4, 28.0), ding('zeitung', 44.2, 25.6),
+  ding('karton', 37.0, 6.4), ding('papier', 42.6, 6.8), ding('tisch', 43.0, 12.8), ding('busch', 37.0, 17.6), ding('zeitung', 41.0, 20.8), ding('schuh', 48.6, 15.6),
+  ding('tasse', 53.6, 9.6), ding('kissen', 54.0, 5.2), ding('karton', 53.2, 18.4), ding('schuh', 64.6, 2.4), ding('bank', 60.0, 7.4), ding('papier', 58.4, 11.0), ding('busch', 59.4, 16.4), ding('zeitung', 65.0, 20.6), ding('hocker', 46.6, 20.4),
 ].map((d, nr) => ({ ...d, nr }));
-export const VERSTECKWEITE = 6.5;
+export const VERSTECKWEITE = 7.5;
 
 /** Grundriss und Höhe eines Dings, das an dieser Stelle steht. */
 export function dingFlaeche(nr: number, ort: Punkt): Flaeche {
@@ -177,28 +310,28 @@ export function dingBeine(nr: number, ort: Punkt): Flaeche[] {
 }
 
 /**
- * Woran man gerade stößt: das Feste und dazu die Dinge auf Beinen, die stehen. Was in der Hand hängt oder fliegt, stößt niemanden, und in
- * Büsche und Kartons schlüpft man hinein.
+ * Woran man gerade stößt: das Feste, die Wände, die noch heil sind, und die Dinge auf Beinen, die stehen. Was in der Hand hängt, fliegt oder
+ * in Trümmern liegt, stößt niemanden, und in Büsche und Kartons schlüpft man hinein.
  *
  * Liefert dieselbe Liste, solange sich nichts bewegt hat: Sie wird in jedem Takt und vom Gerät je Bild gebraucht. Jede Runde und jedes
  * Gerät macht sich seinen eigenen Rechner, sonst rührten zwei Runden in derselben Liste.
  */
-export function festmacher(): (dinge: readonly DingStand[]) => readonly Flaeche[] {
-  let da: string | null = null, liste: readonly Flaeche[] = FEST;
-  return (dinge) => {
+export function festmacher(): (stand: Hausstand) => readonly Flaeche[] {
+  let da: string | null = null, liste: readonly Flaeche[] = FEST_GANZ;
+  return ({ dinge, waende }) => {
     const stehend = dinge.filter((d) => d.lage === 'steht' && DINGMASS[DINGE[d.nr]!.art].beine);
-    const jetzt = stehend.map((d) => `${d.nr}:${d.x}:${d.z}`).join(' ');
+    const jetzt = `${waende.map((w) => (w ? 1 : 0)).join('')} ${stehend.map((d) => `${d.nr}:${d.x}:${d.z}`).join(' ')}`;
     if (jetzt === da) return liste;
     da = jetzt;
-    return liste = [...FEST, ...stehend.flatMap((d) => [dingFlaeche(d.nr, d), ...dingBeine(d.nr, d)])];
+    return liste = [...FEST, ...WAENDE.filter((_, i) => !waende[i]), ...stehend.flatMap((d) => [dingFlaeche(d.nr, d), ...dingBeine(d.nr, d)])];
   };
 }
 
 /** Das Ding, das jemanden verbirgt, der hier mit den Füßen auf y steht; null = ungeschützt. */
 export const versteckBei = (x: number, y: number, z: number, dinge: readonly DingStand[]): DingStand | null =>
   (y > 0.5 ? null : dinge.find((d) => d.lage === 'steht' && liegtUeber(dingFlaeche(d.nr, d), x, z)) ?? null);
-/** Unter einem Ding oder unter dem Boden: Die Hand greift dort nicht, und das Alien sieht ihn nicht. */
-export const istVerdeckt = (x: number, y: number, z: number, dinge: readonly DingStand[]): boolean => y < -0.5 || versteckBei(x, y, z, dinge) !== null;
+/** Unter einem Ding, in einem Mauseloch oder unter dem Boden: Die Hand greift dort nicht, und das Alien sieht ihn nicht. */
+export const istVerdeckt = (x: number, y: number, z: number, dinge: readonly DingStand[]): boolean => y < -0.5 || inMauer(x, z) || versteckBei(x, y, z, dinge) !== null;
 
 /** Das Ding unter dem Finger. Etwas daneben zählt auch, am Handy ist ein Hocker klein. */
 export function dingUnter(x: number, z: number, dinge: readonly DingStand[], daneben = 0): DingStand | null {
@@ -223,23 +356,23 @@ const VORPLATZ = 0.9;
 /**
  * Passt dieses Ding hierher? Nicht auf Festes, nicht auf ein anderes Ding, nicht vor einen Durchgang, und nicht so dicht an eine Wand, dass
  * jemand in den Spalt fällt. Neben Büschen und Kartons braucht es keinen: An ihnen stößt niemand, und sonst landete ein Tisch viele Meter
- * von der Hand entfernt. `luftig`: Hier hängt gerade jemand in Höhe der Platte, er steckte sonst darin.
+ * von der Hand entfernt. `leute`: Über ihnen darf es nicht stehen; warum, steht bei stelleAb.
  */
-export function dingPasst(nr: number, ort: Punkt, dinge: readonly DingStand[], luftig: readonly Punkt[] = []): boolean {
+export function dingPasst(nr: number, ort: Punkt, dinge: readonly DingStand[], leute: readonly Punkt[] = []): boolean {
   const m = DINGMASS[DINGE[nr]!.art], f = dingFlaeche(nr, ort), luft = m.beine ? GASSE : 0.05;
   if (f.x - f.b / 2 < INNEN.x0 + luft || f.x + f.b / 2 > INNEN.x1 - luft || f.z - f.t / 2 < INNEN.z0 + luft || f.z + f.t / 2 > INNEN.z1 - luft) return false;
-  if (FEST.some((k) => k !== BODEN && zuNah(f, k, luft))) return false;
-  if (dinge.some((d) => d.nr !== nr && d.lage !== 'gehoben' && zuNah(f, dingFlaeche(d.nr, d), m.beine && DINGMASS[DINGE[d.nr]!.art].beine ? GASSE : 0.1))) return false;
+  if (FEST_GANZ.some((k) => k !== BODEN && zuNah(f, k, luft))) return false;
+  if (dinge.some((d) => d.nr !== nr && (d.lage === 'steht' || d.lage === 'fliegt') && zuNah(f, dingFlaeche(d.nr, d), m.beine && DINGMASS[DINGE[d.nr]!.art].beine ? GASSE : 0.1))) return false;
   if (FREIHALTEN.some((e) => zuNah(f, { x: e.x, z: e.z, b: 0, t: 0 }, VORPLATZ))) return false;
-  return !m.beine || !luftig.some((p) => zuNah(f, { x: p.x, z: p.z, b: 2 * MENSCH.radius, t: 2 * MENSCH.radius }, 0));
+  return !leute.some((p) => zuNah(f, { x: p.x, z: p.z, b: 2 * MENSCH.radius, t: 2 * MENSCH.radius }, 0));
 }
-/** Die nächste Stelle um `ort`, an der es stehen kann; null, wenn im Umkreis von 12 m keine ist. */
-export function platzFuerDing(nr: number, ort: Punkt, dinge: readonly DingStand[], luftig: readonly Punkt[] = []): Punkt | null {
-  for (let weit = 0; weit <= 12; weit += 0.5) {
+/** Die nächste Stelle um `ort`, an der es stehen kann, nie hinter einer Mauer; null, wenn im Umkreis von 16 m keine ist. */
+export function platzFuerDing(nr: number, ort: Punkt, dinge: readonly DingStand[], leute: readonly Punkt[] = []): Punkt | null {
+  for (let weit = 0; weit <= 16; weit += 0.5) {
     const teile = Math.max(1, Math.round(weit * 8));
     for (let i = 0; i < teile; i++) {
       const w = (i / teile) * 2 * Math.PI, p = { x: ort.x + Math.sin(w) * weit, z: ort.z + Math.cos(w) * weit };
-      if (dingPasst(nr, p, dinge, luftig)) return p;
+      if (freieSicht(ort, p) && dingPasst(nr, p, dinge, leute)) return p;
     }
   }
   return null;
@@ -250,35 +383,40 @@ export function platzFuerDing(nr: number, ort: Punkt, dinge: readonly DingStand[
 /** Ein Fleck am Boden, eine Ellipse. */
 export interface Fleck extends Punkt { rx: number; rz: number }
 export const aufFleck = (f: Fleck, x: number, z: number): boolean => ((x - f.x) / f.rx) ** 2 + ((z - f.z) / f.rz) ** 2 <= 1;
-/** Aus der offenen Truhe in der Küche und aus der zerbrochenen Schneekugel. Der Weg zur Luke und zum Gitter führt hindurch oder dicht vorbei. */
-export const SCHNEE: readonly Fleck[] = [{ x: 41.6, z: 4.6, rx: 5.2, rz: 3.4 }, { x: 5.4, z: 10.6, rx: 4.9, rz: 4.4 }];
+/** Aus dem offenen Kühlschrank in der Küche und aus der zerbrochenen Schneekugel im Schlafzimmer, gleich bei Tür und Mauseloch. */
+export const SCHNEE: readonly Fleck[] = [{ x: 40.4, z: 30.2, rx: 5.4, rz: 3.4 }, { x: 29.0, z: 5.6, rx: 4.6, rz: 4.0 }];
 /** Umgekippt: Wer hineintritt, hat danach bunte Schuhe. `farbe` ab 1, 0 heißt sauber. */
 export interface Lache extends Fleck { farbe: number }
 export const LACHEN: readonly Lache[] = [
-  { x: 21.2, z: 15.9, rx: 1.9, rz: 1.4, farbe: 1 },
-  { x: 27.0, z: 21.9, rx: 1.8, rz: 1.3, farbe: 2 },
+  { x: 52.0, z: 13.2, rx: 1.9, rz: 1.4, farbe: 1 },
+  { x: 42.0, z: 17.0, rx: 1.8, rz: 1.3, farbe: 2 },
   // Mehl aus einer umgekippten Tüte.
-  { x: 30.2, z: 2.9, rx: 1.7, rz: 1.1, farbe: 3 },
+  { x: 57.6, z: 36.2, rx: 1.9, rz: 1.3, farbe: 3 },
 ];
 
 // ---------------------------------------------------------------- Durchgänge
 
 const durchgang = (art: DurchgangArt, a: Punkt3, b: Punkt3): Omit<Durchgang, 'nr'> => ({ art, a, b, hinaus: art !== 'brett', unten: art === 'brett' || art === 'luke' });
 export const DURCHGAENGE: readonly Durchgang[] = [
-  durchgang('brett', { x: 7.9, y: 0, z: 28.9 }, { x: 11.4, y: 0, z: 28.9 }),
-  // Der Geheimgang quer durchs Haus: Wer in der Werkstatt gejagt wird, taucht in der Küche wieder auf.
-  durchgang('brett', { x: 16.0, y: 0, z: 21.2 }, { x: 29.4, y: 0, z: 8.0 }),
-  // Aus dem Haus: an jeder Seite höchstens einer, damit das Alien nie zwei zugleich im Licht hat. In der Haustür ist eine Katzenklappe.
-  durchgang('klappe', { x: 20.4, y: 0, z: INNEN.z0 + 0.4 }, { x: 20.4, y: 0, z: INNEN.z0 - 2 }),
+  // Fünf Gänge unter dem Boden. Zwei beginnen im kleinen Haus, damit das Alien die Haustür nicht einfach bewachen kann.
+  durchgang('brett', { x: 6.2, y: 0, z: 35.8 }, { x: 13.6, y: 0, z: 17.4 }),
+  durchgang('brett', { x: 19.6, y: 0, z: 42.0 }, { x: 43.4, y: 0, z: 43.4 }),
+  // Drei quer durchs ganze Haus: Wer hier gejagt wird, taucht zwei Zimmer weiter wieder auf.
+  durchgang('brett', { x: 31.6, y: 0, z: 28.6 }, { x: 37.4, y: 0, z: 20.6 }),
+  durchgang('brett', { x: 20.4, y: 0, z: 20.6 }, { x: 61.8, y: 0, z: 40.6 }),
+  durchgang('brett', { x: 45.6, y: 0, z: 28.4 }, { x: 62.0, y: 0, z: 18.6 }),
+  // Aus dem Haus: in jedem Zimmer einer, damit das Alien nie zwei zugleich im Licht hat. In der Haustür ist eine Katzenklappe.
+  durchgang('klappe', { x: 50.0, y: 0, z: INNEN.z0 + 0.4 }, { x: 50.0, y: 0, z: INNEN.z0 - 2 }),
   // Von der Kommode aus: Dafür ist der Sprung da.
-  durchgang('fenster', { x: INNEN.x1 - 0.5, y: 1.2, z: 19 }, { x: INNEN.x1 + 2.2, y: 0, z: 19 }),
-  durchgang('luke', { x: 45.4, y: 0, z: 2.4 }, { x: INNEN.x1 + 2.6, y: 0, z: 2.4 }),
-  durchgang('gitter', { x: INNEN.x0 + 0.4, y: 0, z: 7 }, { x: INNEN.x0 - 2, y: 0, z: 7 }),
+  durchgang('fenster', { x: INNEN.x1 - 0.5, y: 1.2, z: 26 }, { x: INNEN.x1 + 2.2, y: 0, z: 26 }),
+  durchgang('luke', { x: 2.4, y: 0, z: 19.0 }, { x: INNEN.x0 - 2.6, y: 0, z: 19.0 }),
+  durchgang('gitter', { x: INNEN.x0 + 0.4, y: 0, z: 29.4 }, { x: INNEN.x0 - 2, y: 0, z: 29.4 }),
 ].map((d, nr) => ({ ...d, nr }));
-/** Hier stellt das Alien nichts hin: vor jedem Durchgang und in den Öffnungen des Kartons. */
+/** Hier stellt das Alien nichts hin: vor jedem Durchgang, in den Öffnungen des kleinen Hauses und vor den Mauselöchern. */
 const FREIHALTEN: readonly Punkt[] = [
   ...DURCHGAENGE.flatMap((d) => [d.a, d.b]),
-  { x: KARTON.x1, z: (OEFFNUNG.tuer.von + OEFFNUNG.tuer.bis) / 2 }, { x: (OEFFNUNG.loch.von + OEFFNUNG.loch.bis) / 2, z: KARTON.z0 },
+  ...Object.values(OEFFNUNG).map((o) => (o.achse === 'x' ? { x: o.bei, z: (o.von + o.bis) / 2 } : { x: (o.von + o.bis) / 2, z: o.bei })),
+  ...MAUSELOECHER.flatMap((l) => [-0.8, 0.8].map((quer) => (l.achse === 'x' ? { x: MAUER.x + quer, z: (l.von + l.bis) / 2 } : { x: (l.von + l.bis) / 2, z: MAUER.z + quer }))),
 ];
 /** Unter dem Boden dauert ein langer Weg länger, ist aber schneller als außen herum. */
 export const gangDauer = (d: Durchgang): number =>
@@ -314,8 +452,8 @@ export function flaecheUnter(x: number, z: number, y: number, fest: readonly Fla
   for (const f of fest) if (f.y <= y + EPS && (!beste || f.y > beste.y) && liegtUeber(f, x, z)) beste = f;
   return beste;
 }
-/** Worüber die Hand schwebt. null über dem Schreibtisch, dort gilt Höhe 0. */
-export const obersteFlaeche = (x: number, z: number, fest: readonly Flaeche[]): Flaeche | null => flaecheUnter(x, z, Infinity, fest);
+/** Worüber die Hand schwebt; um alles Höhere greift sie herum. */
+export const obersteFlaeche = (x: number, z: number, fest: readonly Flaeche[]): Flaeche | null => flaecheUnter(x, z, HANDHOCH, fest);
 
 // ---------------------------------------------------------------- Kreis gegen Körper
 

@@ -2,18 +2,19 @@
  * Was über die Leitung /ws/schuhkarton geht. Der Server glaubt dem Gerät nichts außer dem Knopfdruck: `leseAktion` prüft jede
  * Aktion auf Form und Wertebereich, `rolleVon` sagt, wer sie auslösen darf.
  */
-import { TISCH, klemme } from './arena.js';
+import { INNEN, klemme } from './arena.js';
 import type { Aktion, AlienAktion, KnackZug, Richtung, Rolle, Sicht, SpielZug } from './typen.js';
 import type { Aenderung } from './sichtpost.js';
-import { SPIEL } from './werte.js';
+import { SPIEL, SPIELE } from './werte.js';
 
 export { Sichtsender, sichtErgaenzen } from './sichtpost.js';
 
 /**
  * Bei jeder Änderung hochzählen, die ein altes Gerät nicht versteht. Der Server weist eine andere Version mit einer Meldung
- * ab, statt Unsinn zu rechnen. 1 war das Spiel mit Tag und Nacht, 2 das Bauen im Schuhkarton, 3 das Haus mit fünf Zimmern.
+ * ab, statt Unsinn zu rechnen. 1 war das Spiel mit Tag und Nacht, 2 das Bauen im Schuhkarton, 3 das Haus mit fünf Zimmern,
+ * 4 das eine offene Haus, 5 das Riesenhaus mit Faust, Pannen und einzelnen Griffen.
  */
-export const PROTOKOLL = 4;
+export const PROTOKOLL = 5;
 export const PFAD = '/ws/schuhkarton';
 /** Raumcode: ohne 0, 1, I, L, O und U, weil Codes vorgelesen und abgetippt werden. */
 export const CODE_ZEICHEN = '23456789ABCDEFGHJKMNPQRSTVWXYZ';
@@ -75,7 +76,7 @@ export const ERSETZT = 4002;
 
 const zahl = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
-const ALIEN_ARTEN: ReadonlySet<string> = new Set<AlienAktion['art']>(['hand', 'spiel']);
+const ALIEN_ARTEN: ReadonlySet<string> = new Set<AlienAktion['art']>(['hand', 'greifen', 'schlag', 'reparieren', 'spiel']);
 export const rolleVon = (aktion: Aktion): Rolle => (ALIEN_ARTEN.has(aktion.art) ? 'alien' : 'mensch');
 
 const stelle = (v: unknown, anzahl: number): v is number => zahl(v) && Number.isInteger(v) && v >= 0 && v < anzahl;
@@ -125,8 +126,14 @@ export function leseAktion(roh: unknown): Aktion | null {
     case 'tun': return { art: 'tun' };
     case 'zappeln': return { art: 'zappeln' };
     case 'hand':
-      if (!zahl(n.x) || !zahl(n.z) || typeof n.greift !== 'boolean') return null;
-      return { art: 'hand', x: klemme(n.x, TISCH.x0, TISCH.x1), z: klemme(n.z, TISCH.z0, TISCH.z1), greift: n.greift };
+    case 'greifen':
+      if (!zahl(n.x) || !zahl(n.z)) return null;
+      return { art: n.art, x: klemme(n.x, INNEN.x0, INNEN.x1), z: klemme(n.z, INNEN.z0, INNEN.z1) };
+    case 'schlag': return { art: 'schlag' };
+    case 'reparieren': {
+      const spiel = SPIELE.find((s) => s === n.spiel);
+      return spiel ? { art: 'reparieren', spiel } : null;
+    }
     case 'spiel': {
       const zug = leseZug(n.zug);
       return zug && nummer(n.nr) ? { art: 'spiel', nr: n.nr, zug } : null;

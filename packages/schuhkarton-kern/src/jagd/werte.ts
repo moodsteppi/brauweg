@@ -1,7 +1,8 @@
 /**
  * Alle Spielzahlen der Fangjagd an EINER Stelle; die Maße des Hauses stehen in arena.ts. Wer eine Zahl in eine Regeldatei
- * schreibt, macht sie für das Ausbalancieren unsichtbar. Eingestellt sind sie mit Bots, noch
- * nicht mit Leuten: Allein gewinnen Menschen dort 61 %, zu zweit 67 %, zu dritt 66 % (je 120 Runden). Wer hier dreht, misst vorher und nachher (test/jagd-ausgleich-simulation.ts).
+ * schreibt, macht sie für das Ausbalancieren unsichtbar. Eingestellt sind sie mit Bots, noch nicht mit Leuten: Allein gewinnen
+ * Menschen dort 68 %, zu zweit 57 %, zu dritt 59 % (je 80 Runden). Wer hier dreht, misst vorher und nachher
+ * (test/jagd-ausgleich-simulation.ts).
  */
 import type { DurchgangArt, Farbe, Form, KnackArt, Menschenzahl, Muster, SpielArt, Zahlen } from './typen.js';
 
@@ -16,8 +17,8 @@ export const RUNDE = { dauer: 210, endspurt: 45 } as const;
 /** Zu mehreren knackt es sich schneller, und das Alien hat nur eine Hand: Darum wächst die Arbeit etwas stärker als die Zahl der Menschen. */
 export const JE_ZAHL: Record<Menschenzahl, Omit<Zahlen, 'menschen'>> = {
   1: { kaesten: 5, schluessel: 3, kastenRiegel: 2, riegel: 2 },
-  2: { kaesten: 7, schluessel: 6, kastenRiegel: 2, riegel: 3 },
-  3: { kaesten: 9, schluessel: 8, kastenRiegel: 3, riegel: 4 },
+  2: { kaesten: 6, schluessel: 4, kastenRiegel: 2, riegel: 3 },
+  3: { kaesten: 9, schluessel: 7, kastenRiegel: 2, riegel: 4 },
 };
 export const zahlenFuer = (menschen: Menschenzahl): Zahlen => ({ menschen, ...JE_ZAHL[menschen] });
 
@@ -46,6 +47,8 @@ export const MENSCH = {
   untertauchen: 0.8,
   /** Nach dem Befreien unangreifbar. */
   unangreifbar: 2,
+  /** Umgeworfen rutscht man noch: So schnell klingt das Tempo am Boden ab (je Sekunde). */
+  reibung: 7,
 } as const;
 
 export const KANTE = {
@@ -65,7 +68,7 @@ export const KANTE = {
 export const DURCHGANG = {
   /** Sekunden von einem Ende zum anderen; unter dem Boden kommt je Meter `jeMeter` dazu (gangDauer in arena.ts). */
   dauer: { brett: 0.8, klappe: 0.8, fenster: 1.0, luke: 1.1, gitter: 1.0 } satisfies Record<DurchgangArt, number>,
-  jeMeter: 0.12,
+  jeMeter: 0.1,
   /** So nah muss man stehen, waagerecht und in der Höhe. */
   reichweite: 0.95,
   hoehe: 0.4,
@@ -111,7 +114,7 @@ export const DINGWERTE = {
   /** Ausholen, bevor die Hand ein Ding hebt oder wegweht. Kürzer als bei einem Menschen: Es läuft ja nicht weg. */
   anlauf: 0.35,
   /** Nach dem Abstellen greift sie so lange nicht. */
-  abstellen: 0.35,
+  abstellen: 0.7,
   /** Nach dem Wegwehen eine Sekunde, damit niemand im selben Zug gefangen wird. */
   wehen: 1,
   /** So lange ist es in der Luft, und so weit fliegt es. */
@@ -136,14 +139,14 @@ export const SPUR = {
   tritte: 14,
 } as const;
 
-/** Was das Alien hört, wenn es jemanden nicht sieht. `weite`: So weit von seiner Hand; `alle`: höchstens so oft je Mensch. */
+/** Was das Alien hört, wenn es jemanden nicht sieht. `weite`: So weit von seiner Hand, auch durch Mauern; `alle`: höchstens so oft je Mensch. */
 export const GERAEUSCH = {
-  schritte: { weite: 13, alle: 1.3 },
-  poltern: { weite: 14, alle: 0.6 },
-  ruetteln: { weite: 12, alle: 2.4 },
+  schritte: { weite: 17, alle: 1.3 },
+  poltern: { weite: 18, alle: 0.6 },
+  ruetteln: { weite: 16, alle: 2.4 },
   /** Ein Fehler beim Knacken und ein aufspringender Riegel hallen durchs halbe Haus. */
-  scheppern: { weite: 26, alle: 0.5 },
-  knacken: { weite: 22, alle: 0 },
+  scheppern: { weite: 34, alle: 0.5 },
+  knacken: { weite: 30, alle: 0 },
   fluestern: { weite: 99, alle: 0 },
   /** Fällt jemand tiefer, poltert es. */
   tief: 0.6,
@@ -154,32 +157,62 @@ export const GERAEUSCH = {
 // ---------------------------------------------------------------- Alien
 
 export const ALIEN = {
-  /** Halbmesser des Lichtkreises um die Hand. Nur darin sieht es Menschen, Spuren und wie weit ein Ausgang ist. */
-  licht: 8.5,
-  handTempo: 12,
+  /** Halbmesser des Lichtkreises um die Hand. Nur darin, und nur im selben Zimmer oder durch eine Tür, sieht es Menschen, Spuren und wie weit ein Ausgang ist. */
+  licht: 9.5,
+  handTempo: 13,
   /** Meter je Sekunde im Quadrat. Aus dem Stand braucht die Hand damit 0,2 s bis zum Höchsttempo. */
-  handKraft: 60,
-  /**
-   * Erst wenn die Hand so nah am Finger ist, beginnt der Anlauf: Ein schneller Wisch greift nicht unterwegs. Folgt der Finger
-   * einem Rennenden, hinkt die Hand mit handKraft 0,15 m nach; darunter griffe sie dabei nie.
-   */
-  angekommen: 0.3,
-  /** Verzeihen beim Zielen: Wer in diesem Abstand vom Finger ist (bis zum Rand gemessen), gilt als gemeint. */
-  umkreis: 0.8,
+  handKraft: 70,
+  /** Auf einen Griff hin schießt sie so viel schneller los: Wer getippt hat, will nicht zusehen, wie sie hinterherkommt. */
+  sprint: 2.2,
+  /** Verzeihen beim Zielen: Wer in diesem Abstand vom Finger ist (bis zum Rand gemessen), gilt als gemeint. Auf dem Handy ist das gut eine Fingerbreite. */
+  umkreis: 1.7,
+  /** So nah an der Stelle beginnt der Anlauf; den Rest legt sie darin zurück. */
+  angekommen: 0.9,
+  /** Kommt sie so lange nicht hin, verfällt der Griff. */
+  griffFrist: 2.5,
   /** So hoch schwebt die Hand über der obersten Fläche. */
   schweben: 1.6,
   /** Tiefer kommt sie keiner Fläche: Sonst zöge sie, wen sie trägt, durch die Wand. */
   luft: 0.7,
   /** So viele Sekunden vor einer höheren Kante beginnt sie zu steigen. */
   voraus: 0.5,
-  anlauf: 0.4,
+  /**
+   * Gezielt wird dorthin, wo der Gemeinte am Ende des Anlaufs wäre, liefe er so weiter; dort liegt auch der Schatten. Wer steht oder
+   * geradeaus rennt, hängt also in der Hand. Entkommen kann, wer beim Schatten sofort einen Haken schlägt oder verschwindet: Bricht er
+   * aus, rückt die Stelle ihm nur so schnell nach.
+   */
+  anlauf: 0.45,
+  nachlauf: 1.5,
   /** Anlauf, wenn ein besetztes Glas näher als `lauerNaehe` ist. */
   anlaufLauern: 0.9,
   lauerNaehe: 3,
-  griffWeite: 0.7,
-  fehlgriffPause: 1.2,
+  griffWeite: 0.9,
+  fehlgriffPause: 0.8,
   /** Nachdem ihr jemand entwischt ist. */
   entwischtPause: 1.2,
+  /** So nah an der Ablage lässt sie los. */
+  ablegen: 0.5,
+  ablageFrist: 5,
+} as const;
+
+/**
+ * Der Faustschlag: Er wirft um, wer in der Nähe ist, auch im Versteck, und zertrümmert, was direkt darunter ist. Danach kann die Hand fast
+ * sofort wieder greifen, aber lange nicht wieder schlagen.
+ */
+export const SCHLAG = {
+  /** So lange holt sie sichtbar aus: Wer aufpasst, ist dann schon im Mauseloch oder weg. */
+  anlauf: 0.45,
+  umkreis: 5.5,
+  /** Schwung vom Einschlag weg: dicht daran und am Rand der Welle. */
+  wurf: { nah: 7, fern: 4.5, hoch: 4.6 },
+  /** So lange liegt man; das meiste davon ist Flug und Rutschen. */
+  liegen: 1.25,
+  /** So weit neben der Faust geht ein Ding oder ein Stück Wand noch kaputt. */
+  bruch: 1.1,
+  griffPause: 0.4,
+  pause: 9,
+  /** So lange liegt die Faust noch da. */
+  geste: 0.35,
 } as const;
 
 /** Vom fernsten Ausgang bis zum Glas braucht die Hand gut zwei Sekunden: Wer dort fleißig zappelt, kommt gerade noch los. */
@@ -190,18 +223,17 @@ export const TRAGEN = {
   schritt: 0.22,
 } as const;
 
-// ---------------------------------------------------------------- Das Alien muss weg
+// ---------------------------------------------------------------- Pannen und Reparieren
 
 export const WEG = {
-  /** Beim Anpfiff ist es schon weg, mindestens so lange: der Vorsprung, um aus dem Karton und ins erste Versteck zu kommen. */
-  vorsprung: 8,
-  /** Sekunden nach jeder Rückkehr bis zum nächsten Ruf. */
-  naechsterRuf: { von: 30, bis: 42 },
-  /** In so vielen letzten Sekunden der Runde ruft nichts mehr. */
-  keinRufVorEnde: 40,
-  dauer: { ruf: 4, geht: 2, kommt: 2.5 },
-  mindestens: 5,
-  hoechstens: 16,
+  /** Beim Anpfiff repariert es schon etwas, mindestens so lange: der Vorsprung, um aus dem kleinen Haus und ins erste Versteck zu kommen. */
+  vorsprung: 9,
+  /** Und höchstens so lange. Wer das Minispiel zum ersten Mal sieht, soll nicht in ein Haus zurückkommen, in dem schon alles aufgeschlossen ist. */
+  vorsprungHoechstens: 14,
+  dauer: { geht: 2, kommt: 1.5 },
+  mindestens: 4,
+  /** Länger bleibt es nicht: Dann ist es zurück, und die Panne ist noch da. */
+  hoechstens: 22,
   /** Unter so vielen Sekunden fertig: Es hört beim Zurückkommen, wo ungefähr jemand ist. */
   schnell: 8,
   /** So lange nimmt das Spiel nach einem Fehler nichts an. */
@@ -209,6 +241,32 @@ export const WEG = {
   /** So viel Leitung rechnen Kessel, Fliege und Suppe zugunsten des Spielers. */
   leitung: 0.2,
 } as const;
+
+/**
+ * Pannen: Immer wieder geht im Haus etwas kaputt und stört das Alien, die Menschen nie. Es darf damit weiterspielen, aber von allein wird
+ * nichts wieder heil.
+ */
+export const PANNE = {
+  /** Sekunden bis zur ersten, nachdem es zum ersten Mal da ist, und von einer zur nächsten. */
+  erste: { von: 10, bis: 16 },
+  naechste: { von: 30, bis: 42 },
+  /** Mehr auf einmal gibt es nicht; die nächste wartet dann. */
+  hoechstens: 2,
+  /** In so vielen letzten Sekunden der Runde geht nichts mehr kaputt. */
+  keineVorEnde: 20,
+  /** Kabel: Das Licht ist aus. Nur noch so viel vom Lichtkreis bleibt. */
+  dunkel: 0.5,
+  /** Suppe: Rauch. Es sieht weniger weit und keine Spuren. */
+  rauch: 0.75,
+  /** Fliege: Sie kitzelt. Jede Pause der Hand dauert so viel länger. */
+  kitzeln: 1.6,
+  /** Socken: kalte Füße. Nur noch so schnell ist es. */
+  kalt: 0.68,
+  // Kessel: Er pfeift so laut, dass es nichts mehr hört. Dafür braucht es keine Zahl.
+} as const;
+/** Der Lichtkreis bei diesen Pannen. */
+export const lichtWeite = (pannen: readonly { spiel: SpielArt }[]): number =>
+  pannen.reduce<number>((w, { spiel }) => w * (spiel === 'kabel' ? PANNE.dunkel : spiel === 'suppe' ? PANNE.rauch : 1), ALIEN.licht);
 
 export const SPIELE: readonly SpielArt[] = ['kessel', 'fliege', 'suppe', 'kabel', 'socken'];
 /**

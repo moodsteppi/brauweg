@@ -66,6 +66,8 @@ export class Koerper {
   private readonly mund: number[];
   private readonly mundOffen: number;
   private readonly schmuck: number[];
+  private readonly sterne: number[];
+  private sternuhr = 0;
   private readonly schwung: Nachschwung;
   private readonly beinlaenge: number;
   private readonly knoechel: number;
@@ -83,20 +85,20 @@ export class Koerper {
         : [{ farbe: f.hose, bis: 0.16 }, { farbe: f.oben, bis: 1 }];
     const r0 = profilradius(bau.profil, 0);
     this.rumpf = n.schlauch({
-      gelenke: RUMPFKNOCHEN, laenge: bau.rumpf, ringe: fein ? 10 : 6, spalten: fein ? 20 : 12, tiefe: bau.tiefe,
+      gelenke: RUMPFKNOCHEN, laenge: bau.rumpf, ringe: fein ? 8 : 6, spalten: fein ? 15 : 12, tiefe: bau.tiefe,
       radius: (t) => profilradius(bau.profil, t), farben: hosenbund, kappen: [bau.boden / r0, 0.6],
     });
 
     const arm = (seite: Seite): Arm => {
       const schlauch = n.schlauch({
-        gelenke: GLIEDKNOCHEN, laenge: bau.arm, ringe: fein ? 9 : 6, spalten: fein ? 10 : 7,
+        gelenke: GLIEDKNOCHEN, laenge: bau.arm, ringe: fein ? 7 : 6, spalten: fein ? 8 : 7,
         // Der Ärmel wird zur Hand hin weiter, das Handgelenk ist wieder schmal.
         radius: (t) => bau.armDicke * (t < 0.86 ? 0.96 + 0.2 * stufe(0.3, 0.86, t) : 0.72),
         farben: [{ farbe: f.oben, bis: 0.86 }, { farbe: f.haut, bis: 1 }], offen: { ende: true },
       });
       const h = bau.hand, handK = n.neuerKnochen(), daumen = n.neuerKnochen(), finger = n.neuerKnochen();
       n.knochen[handK]!.name = `hand${seite}`;
-      n.kugel(handK, f.haut, [0, h * 0.5, 0], [h * 0.84, h, h * 0.7], fein ? [7, 10] : [5, 7]);
+      n.kugel(handK, f.haut, [0, h * 0.5, 0], [h * 0.84, h, h * 0.7], fein ? [6, 8] : [5, 7]);
       n.kugel(daumen, f.haut, [0, h * 0.42, 0], [h * 0.3, h * 0.55, h * 0.3], [4, 6], { umriss: 0.45 });
       n.kugel(finger, f.haut, [0, h * 0.62, 0], [h * 0.26, h * 0.8, h * 0.26], [5, 6]);
       return { schlauch, hand: handK, daumen, finger };
@@ -106,14 +108,14 @@ export class Koerper {
     const bein = (seite: Seite): Bein => {
       const [sb, sh, sl] = bau.schuh;
       const schlauch = n.schlauch({
-        gelenke: GLIEDKNOCHEN, laenge: this.beinlaenge, ringe: fein ? 8 : 5, spalten: fein ? 10 : 7,
+        gelenke: GLIEDKNOCHEN, laenge: this.beinlaenge, ringe: fein ? 6 : 5, spalten: fein ? 8 : 7,
         radius: (t) => bau.beinDicke * (t < 0.74 ? 1.08 : 0.8),
         farben: [{ farbe: f.hose, bis: 0.74 }, { farbe: f.akzent, bis: 1 }], offen: { ende: true },
       });
       const schuh = n.neuerKnochen();
       n.knochen[schuh]!.name = `schuh${seite}`;
       // Unten abgeflacht; der Ursprung liegt am Knöchel.
-      n.kugel(schuh, f.schuh, [0, sh - this.knoechel, sl * 0.36], [sb, sh, sl], fein ? [8, 12] : [6, 8], {
+      n.kugel(schuh, f.schuh, [0, sh - this.knoechel, sl * 0.36], [sb, sh, sl], fein ? [7, 10] : [6, 8], {
         form: (p) => {
           if (p.y < -sh * 0.62) p.y = -sh;
           p.x *= 1 + 0.12 * (p.z / sl);
@@ -126,26 +128,26 @@ export class Koerper {
 
     // Kopf
     this.kopf = n.neuerKnochen();
-    n.kugel(this.kopf, f.haut, [0, 0, 0], bau.kopf, fein ? [14, 20] : [9, 12]);
-    for (const s of [1, -1]) n.kugel(this.kopf, f.haut, [s * kx * 0.98, -ky * 0.1, -kz * 0.05], [kx * 0.17, ky * 0.21, kz * 0.13], fein ? [6, 8] : [4, 6]);
+    n.kugel(this.kopf, f.haut, [0, 0, 0], bau.kopf, fein ? [12, 17] : [9, 12]);
+    for (const s of [1, -1]) n.kugel(this.kopf, f.haut, [s * kx * 0.98, -ky * 0.1, -kz * 0.05], [kx * 0.17, ky * 0.21, kz * 0.13], fein ? [5, 6] : [4, 6]);
     const nase = this.aufKopf(0, -0.12, v1);
     n.kugel(this.kopf, f.hautDunkel, [nase.x, nase.y, nase.z], [0.019, 0.017, 0.017], [5, 7], { umriss: 0 });
     for (const s of [1, -1]) {
       // Wangen als flache Scheiben, der Wölbung nachgebogen.
       const m = this.aufKopf(s * 0.6, -0.32, new Vector3()), r = kx * 0.15;
-      n.kugel(this.kopf, f.wange, [0, 0, 0], [r * 1.1, r * 0.8, r], fein ? [6, 12] : [4, 8], {
+      n.kugel(this.kopf, f.wange, [0, 0, 0], [r * 1.1, r * 0.8, r], fein ? [4, 10] : [4, 8], {
         umriss: 0, form: (p) => { const vorn = p.dot(m) >= 0; p.add(m); p.set(p.x / kx, p.y / ky, p.z / kz).setLength(vorn ? 1.008 : 0.95).multiply(v6.set(kx, ky, kz)); },
       });
     }
     const auge = (): number => {
       const k = n.neuerKnochen();
-      n.kugel(k, TINTE, [0, 0, 0], [0.0215, 0.032, 0.009], fein ? [6, 12] : [4, 8], { umriss: 0 });
+      n.kugel(k, TINTE, [0, 0, 0], [0.0215, 0.032, 0.009], fein ? [4, 10] : [4, 8], { umriss: 0 });
       n.kugel(k, '#fbf7ec', [0.007, 0.012, 0.0075], [0.0065, 0.0075, 0.004], [4, 6], { umriss: 0 });
       return k;
     };
     this.augen = { L: auge(), R: auge() };
     const linie = (gelenke: number): number[] =>
-      n.schlauch({ gelenke, laenge: 1, ringe: (gelenke - 1) * 2, spalten: fein ? 6 : 4, radius: () => 0.0075, farben: [{ farbe: TINTE, bis: 1 }], umriss: 0, offen: { anfang: true, ende: true } });
+      n.schlauch({ gelenke, laenge: 1, ringe: (gelenke - 1) * 2, spalten: fein ? 5 : 4, radius: () => 0.0075, farben: [{ farbe: TINTE, bis: 1 }], umriss: 0, offen: { anfang: true, ende: true } });
     this.lider = { L: linie(3), R: linie(3) };
     const braue = (): number => {
       const k = n.neuerKnochen();
@@ -155,12 +157,19 @@ export class Koerper {
     this.brauen = { L: braue(), R: braue() };
     this.mund = linie(GLIEDKNOCHEN);
     this.mundOffen = n.neuerKnochen();
-    n.kugel(this.mundOffen, '#4a2032', [0, 0, 0], [1, 1, 0.008], fein ? [8, 14] : [5, 9], { umriss: 0 });
-    n.kugel(this.mundOffen, '#c2604f', [0, -0.45, 0.004], [0.55, 0.36, 0.007], fein ? [5, 10] : [4, 7], { umriss: 0 });
+    n.kugel(this.mundOffen, '#4a2032', [0, 0, 0], [1, 1, 0.008], fein ? [6, 12] : [5, 9], { umriss: 0 });
+    n.kugel(this.mundOffen, '#c2604f', [0, -0.45, 0.004], [0.55, 0.36, 0.007], fein ? [4, 8] : [4, 7], { umriss: 0 });
 
     this.schmuck = this.baueHaar(fein);
     this.schwung = bau.schmuck === 'muetze' ? new Nachschwung(110, 7, 0.1, 0.17)
       : bau.schmuck === 'tolle' ? new Nachschwung(240, 10, 0.03, 0.06) : new Nachschwung(330, 11, 0.02, 0.045);
+
+    this.sterne = Array.from({ length: 3 }, () => {
+      const k = n.neuerKnochen(), c = farbton('#ffb700');
+      const zacken = Array.from({ length: 10 }, (_, j) => new Vector3(0, j % 2 ? 0.031 : 0.07, 0).applyAxisAngle(VORN, (j / 10) * Math.PI * 2));
+      n.ringe([zacken], { farbe: () => c, gewicht: () => [[k, 1]], umriss: 0.7 }, new Vector3(0, 0, -0.018), new Vector3(0, 0, 0.018));
+      return k;
+    });
 
     const geometrie = n.fertig(), skelett = new Skeleton(n.knochen, n.bindelagen);
     const netz = (stoff: Werkstoffe['farbe'] | Werkstoffe['umriss']): SkinnedMesh => {
@@ -181,11 +190,11 @@ export class Koerper {
 
   private baueHaar(fein: boolean): number[] {
     const n = this.netz, { bau } = this, f = bau.farben, [kx, ky, kz] = bau.kopf;
-    const raster = fein ? ([8, 24] as const) : ([5, 14] as const);
+    const raster = fein ? ([7, 18] as const) : ([5, 14] as const);
     const brust = this.rumpf[3]!;
     /** Ring um Kopf oder Hals: `mitte(w)` läuft einmal herum, der Querschnitt ist `a` breit und `b` dick. */
     const wulst = (knochen: number, farbe: string, mitte: (w: number, p: Vector3) => void, hoch: Vector3, a: number, b: number): void => {
-      const um = fein ? 24 : 14, quer = fein ? 8 : 5, m = new Vector3(), aussen = new Vector3(), c = farbton(farbe);
+      const um = fein ? 18 : 14, quer = fein ? 6 : 5, m = new Vector3(), aussen = new Vector3(), c = farbton(farbe);
       n.ringe(Array.from({ length: um + 1 }, (_, i) => {
         mitte((i / um) * Math.PI * 2, m);
         aussen.copy(m).addScaledVector(hoch, -m.dot(hoch)).normalize();
@@ -203,7 +212,7 @@ export class Koerper {
       wulst(brust, f.akzent, (w, p) => p.set(Math.sin(w) * 0.07, y + Math.cos(w) * -0.008, Math.cos(w) * 0.062), HOCH, 0.034, 0.032);
       n.kugel(brust, f.akzent, [0.045, y - 0.085, 0.082], [0.028, 0.08, 0.016], fein ? [6, 8] : [4, 6]);
       return n.schlauch({
-        gelenke: GLIEDKNOCHEN, laenge: 0.19, ringe: fein ? 8 : 5, spalten: fein ? 12 : 8, tiefe: 0.8,
+        gelenke: GLIEDKNOCHEN, laenge: 0.19, ringe: fein ? 6 : 5, spalten: fein ? 10 : 8, tiefe: 0.8,
         radius: (t) => mische(0.088, 0.022, t * t * 0.55 + t * 0.45), farben: [{ farbe: f.haar, bis: 1 }],
       });
     }
@@ -228,7 +237,7 @@ export class Koerper {
       n.kugel(k, f.saum, [0, y, profilradius(bau.profil, t) * bau.tiefe + 0.002], [0.014, 0.014, 0.008], [4, 7], { umriss: 0 });
     }
     const zipfel = n.schlauch({
-      gelenke: GLIEDKNOCHEN, laenge: 0.36, ringe: fein ? 10 : 6, spalten: fein ? 14 : 9,
+      gelenke: GLIEDKNOCHEN, laenge: 0.36, ringe: fein ? 8 : 6, spalten: fein ? 11 : 9,
       radius: (t) => mische(0.148, 0.03, Math.pow(t, 0.8)), farben: [{ farbe: f.akzent, bis: 1 }],
     });
     const bommel = n.neuerKnochen();
@@ -327,6 +336,7 @@ export class Koerper {
     this.lauf(p, inGruppe, 'R');
     this.greife(p, inGruppe, 'L');
     this.greife(p, inGruppe, 'R');
+    this.sternenkranz(p, dt);
   }
 
   private lauf(p: Pose, inGruppe: (v: Vector3) => Vector3, s: Seite): void {
@@ -421,6 +431,24 @@ export class Koerper {
     this.setze(arm.daumen, v1, qu, mische(0.9, 1.15, d), mische(0.8, 1.6, d));
     v1.set(0, hand * mische(0.3, 0.85, z), 0).applyQuaternion(qt).add(ziel);
     this.setze(arm.finger, v1, qt, mische(0.05, 1, z), z);
+  }
+
+  /** Der Kranz liegt immer waagerecht über dem Kopf, auch wenn der im Liegen zur Seite kippt. Ohne Sterne stecken sie winzig im Rumpf. */
+  private sternenkranz(p: Pose, dt: number): void {
+    const [kx, ky] = this.bau.kopf, da = klemme(p.sterne, 0, 1);
+    this.sternuhr += dt;
+    this.sterne.forEach((nr, i) => {
+      const w = this.sternuhr * 5.2 + (i * Math.PI * 2) / 3;
+      v1.set(Math.cos(w) * (kx + 0.1), ky * 0.95 + Math.sin(w * 2) * 0.025, Math.sin(w) * (kx + 0.1)).add(this.kopfmitte);
+      qt.setFromEuler(eul.set(-1.05, Math.PI / 2 - w, w * 1.5));
+      this.setze(nr, da > 0.02 ? v1 : this.rumpforte[1]!, qt, da);
+    });
+  }
+
+  /** Umriss vor alles zeichnen, die Figur gleich danach: So bleibt sie heil, während ihr heller Rand durch die Hand scheint. */
+  vorn(an: boolean): void {
+    this.umrissnetz.renderOrder = an ? 4 : 0;
+    this.farbnetz.renderOrder = an ? 5 : 0;
   }
 
   private gesicht(p: Pose): void {

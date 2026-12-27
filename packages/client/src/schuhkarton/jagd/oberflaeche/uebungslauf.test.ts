@@ -1,11 +1,11 @@
 import { RICHTUNGEN, drehung, zeigerOrt } from '@brauweg/schuhkarton-kern/jagd/knackspiele';
 import type { KnackZug } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { MENSCH } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { SCHLAG } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { describe, expect, it } from 'vitest';
 
-import { AlienUebung, BUSCH, HAUSWAND, KASTENPLATZ, KESSELTIPPS, MenschUebung, TISCH, TISCHGLAS, UEBUNGSZEIT, type Eingabe } from './uebungslauf';
+import { AlienUebung, HAUSWAND, KASTENPLATZ, MAUSWAND, MenschUebung, ALIENTISCH, TISCHGLAS, UEBUNGSPAUSE, UEBUNGSZEIT, type Eingabe } from './uebungslauf';
 
-const DT = 1 / 20, STILL: Eingabe = { x: 0, z: 0, springen: false }, HALB = (MENSCH.leise / MENSCH.tempo) * 0.9;
+const DT = 1 / 20, STILL: Eingabe = { x: 0, z: 0, springen: false };
 const wuerfel = (n: number) => (): number => (n = (n * 1103515245 + 12345) % 2 ** 31) / 2 ** 31;
 
 /** Der nächste richtige Zug für das, was gerade auf der Karte steht; null: noch warten. */
@@ -24,7 +24,7 @@ function zugFuer(u: MenschUebung): KnackZug | null {
 }
 
 /** Ein Anfänger mit einem Daumen: reagiert auf jede neue Aufgabe erst nach `denkt` Sekunden und knackt mit vier Zügen je Sekunde. */
-function spieleMensch(denkt: number, schleicht = HALB): { u: MenschUebung; rufe: Set<string>; arten: Set<string> } {
+function spieleMensch(denkt: number): { u: MenschUebung; rufe: Set<string>; arten: Set<string> } {
   const u = new MenschUebung(wuerfel(3)), rufe = new Set<string>(), arten = new Set<string>();
   let seit = 0, n = -1, zug = 0;
   while (!u.ausgang) {
@@ -34,7 +34,7 @@ function spieleMensch(denkt: number, schleicht = HALB): { u: MenschUebung; rufe:
     if (seit > denkt) switch (u.aufgabe) {
       case 'laufen': e = { ...STILL, x: 1 }; break;
       case 'verstecken': if (!u.unterDemTisch) e = { ...STILL, x: 1 }; break;
-      case 'schleichen': e = { ...STILL, x: schleicht }; break;
+      case 'geheimweg': e = { ...STILL, x: 1 }; break;
       default:
         if (u.knacktGerade) {
           arten.add(u.stelle!.knack.aufgabe.art);
@@ -43,7 +43,7 @@ function spieleMensch(denkt: number, schleicht = HALB): { u: MenschUebung; rufe:
         } else if (u.tat().art === 'nichts') e = { ...STILL, x: 1 }; else u.tun();
     }
     u.schritt(DT, e);
-    if (u.ruf) rufe.add(u.ruf.text);
+    if (u.zuruf) rufe.add(u.zuruf.text);
   }
   return { u, rufe, arten };
 }
@@ -64,9 +64,12 @@ describe('Übung Mensch', () => {
     expect([...rufe]).toEqual(['istWeg', 'schluessel']);
     expect([...arten]).toEqual(['schloss', 'schraube', 'pfeile', 'hebel']);
   });
-  it('wer beim Schleichen rennt, hört, dass es zu laut ist, und kommt so nicht weiter', () => {
-    const { u, rufe } = spieleMensch(0.5, 1);
-    expect([u.ausgang, u.aufgabe, rufe.has('zuLaut')]).toEqual(['zeitUm', 'schleichen', true]);
+  it('nach dem Kästchen geht es durchs Mauseloch, und erst dahinter zur Klappe', () => {
+    const u = new MenschUebung(wuerfel(3));
+    Object.assign(u, { n: 3 }); u.figur.x = MAUSWAND - 1;
+    u.schritt(DT, STILL); expect(u.aufgabe).toBe('geheimweg');
+    for (let i = 0; i < 40; i++) u.schritt(DT, { ...STILL, x: 1 });
+    expect(u.aufgabe).toBe('klappe'); expect(u.figur.x).toBeGreaterThan(MAUSWAND);
   });
   it('wer beim Knacken losläuft, hört auf; was geschafft ist, bleibt', () => {
     const u = amKasten();
@@ -109,46 +112,67 @@ describe('Übung Mensch', () => {
 });
 
 describe('Übung Alien', () => {
-  const halte = (u: AlienUebung, x: number, y: number, sekunden: number): void => { for (let i = 0; i < sekunden / DT; i++) u.schritt(DT, { hand: { x, y }, greift: true }); };
-  const lass = (u: AlienUebung, sekunden: number): void => { for (let i = 0; i < sekunden / DT; i++) u.schritt(DT, { hand: null, greift: false }); };
-
-  it('geht von Greifen bis Kessel durch', () => {
+  const warte = (u: AlienUebung, sekunden: number): void => { for (let i = 0; i < sekunden / DT; i++) u.schritt(DT); };
+  /** Tippt und lässt der Hand Zeit. */
+  const tippe = (u: AlienUebung, x: number, y: number, sekunden = 1): void => { u.greife({ x, y }); warte(u, sekunden); };
+  /** Alle Tipps bis zum Schlag. */
+  function bisZumSchlag(): AlienUebung {
     const u = new AlienUebung();
-    halte(u, u.opfer.x, 0.8, 0.8);
-    expect(u.aufgabe).toBe('glas');
-    halte(u, TISCHGLAS.x, 3, 0.3); lass(u, 1);
-    expect(u.opfer.lage).toBe('glas');
-    halte(u, TISCH.x, 1.2, 1);
-    expect([u.aufgabe, u.tisch.lage]).toEqual(['abstellen', 'gehoben']);
-    // Wer darunter war, rennt schon.
-    expect(u.heraus).toBeGreaterThan(0);
-    lass(u, 0.1);
-    expect([u.aufgabe, u.tisch.lage]).toEqual(['busch', 'abgestellt']);
-    halte(u, BUSCH.x, 1.2, 1);
-    expect([u.aufgabe, u.amKessel]).toEqual(['kessel', false]);
-    lass(u, 3);
-    expect(u.amKessel).toBe(true);
-    for (let i = 0; i < KESSELTIPPS; i++) u.tippeKessel();
+    tippe(u, u.figuren[0].x, 0.6); expect(u.aufgabe).toBe('glas');
+    tippe(u, TISCHGLAS.x, 1); expect([u.aufgabe, u.figuren[0].lage]).toEqual(['heben', 'glas']);
+    tippe(u, ALIENTISCH.x, 0.8); expect([u.aufgabe, u.tisch.lage]).toEqual(['abstellen', 'gehoben']);
+    tippe(u, 5.4, 0.8, 2.5); expect([u.aufgabe, u.tisch.lage, u.figuren[2].lage]).toEqual(['schlagen', 'steht', 'versteckt']);
+    return u;
+  }
+
+  it('sieben Tipps von Anfang bis Ende: greifen, Glas, Tisch heben, abstellen, zuhauen, den Benommenen greifen, reparieren', () => {
+    const u = bisZumSchlag();
+    u.fuehre({ x: u.tisch.x, y: 2 }); warte(u, 0.5);
+    expect(u.ueberDemTisch).toBe(true);
+    u.schlage(); warte(u, SCHLAG.anlauf + 0.05);
+    expect([u.aufgabe, u.tisch.lage, u.figuren[2].lage]).toEqual(['benommen', 'kaputt', 'fliegt']);
+    warte(u, 1);
+    expect(u.figuren[2].lage).toBe('liegt');
+    u.greifeNaechsten(); warte(u, 1);
+    expect([u.aufgabe, u.getragen?.id, u.dunkel]).toEqual(['panne', 1, true]);
+    u.repariere();
     expect(u.ausgang).toBe('geschafft');
   });
-  it('mit dem Tisch in der Hand ist die Hand voll: Nichts sonst geht, bis er wieder steht', () => {
+  it('allein mit dem großen Knopf geht das Greifen auch: Er nimmt den Nächsten und hebt, was gerade dran ist', () => {
     const u = new AlienUebung();
-    Object.assign(u, { n: 2 }); u.opfer.lage = 'glas';
-    halte(u, TISCH.x, 1.2, 1);
-    halte(u, BUSCH.x, 1.2, 2);
-    expect([u.aufgabe, u.tisch.lage, u.ertappt]).toEqual(['abstellen', 'gehoben', null]);
-    // Abgestellt wird er nie auf dem Glas oder dem Busch.
-    expect(u.tisch.x).toBeGreaterThan(BUSCH.x + 1);
+    u.greifeNaechsten(); warte(u, 1); expect(u.aufgabe).toBe('glas');
+    tippe(u, TISCHGLAS.x, 2);
+    u.greifeNaechsten(); warte(u, 1); expect(u.tisch.lage).toBe('gehoben');
+    u.greifeNaechsten(); warte(u, 1); expect(u.tisch.lage).toBe('steht');
   });
-  it('neben dem Glas losgelassen: noch einmal greifen, nicht festhängen', () => {
+  it('neben dem Glas abgesetzt: noch einmal greifen, nicht festhängen', () => {
     const u = new AlienUebung();
-    halte(u, u.opfer.x, 0.8, 0.8); halte(u, 5, 3, 0.2); lass(u, 1);
-    expect(u.aufgabe).toBe('greifen');
-    expect(u.opfer.lage).toBe('laeuft');
+    tippe(u, u.figuren[0].x, 0.6); tippe(u, 4.6, 1);
+    expect([u.aufgabe, u.figuren[0].lage]).toEqual(['greifen', 'laeuft']);
+  });
+  it('daneben gehauen macht nichts kaputt, und die Faust braucht eine Pause', () => {
+    const u = bisZumSchlag();
+    u.fuehre({ x: 3, y: 2 }); warte(u, 0.5); u.schlage(); warte(u, SCHLAG.anlauf + 0.05);
+    expect([u.aufgabe, u.tisch.lage]).toEqual(['schlagen', 'steht']); expect(u.pause).toBeGreaterThan(0);
+    u.schlage(); warte(u, 0.1); expect(u.schlaegt).toBe(0);
+    warte(u, UEBUNGSPAUSE); u.schlage(); expect(u.schlaegt).toBeGreaterThan(0);
+  });
+  it('mit voller Hand gibt es keinen Schlag, und die Hand greift nichts Zweites', () => {
+    const u = new AlienUebung();
+    tippe(u, u.figuren[0].x, 0.6);
+    u.schlage(); expect(u.schlaegt).toBe(0);
+    expect(u.aufMensch({ x: u.figuren[0].x, y: 0.6 })).toBe(false);
+  });
+  it('Führen allein greift nie, und reparieren geht erst, wenn etwas kaputt ist', () => {
+    const u = new AlienUebung();
+    for (let i = 0; i < 60; i++) { u.fuehre({ x: u.figuren[0].x, y: 0.6 }); u.schritt(DT); }
+    u.repariere();
+    expect([u.aufgabe, u.voll]).toEqual(['greifen', false]);
+    expect(u.aufMensch({ x: u.figuren[0].x, y: 0.6 })).toBe(true); expect(u.aufMensch({ x: ALIENTISCH.x, y: 0.6 })).toBe(false);
   });
   it('hört nach 90 Sekunden auf', () => {
     const u = new AlienUebung();
-    lass(u, UEBUNGSZEIT + 1);
+    warte(u, UEBUNGSZEIT + 1);
     expect(u.ausgang).toBe('zeitUm');
   });
 });

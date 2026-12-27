@@ -9,7 +9,7 @@
  * Andere Startwerte: FANGJAGD_AB=61 FANGJAGD_RUNDEN=20 (je Besetzung).
  */
 import assert from 'node:assert/strict';
-import { DURCHGAENGE, GLASMASS, HANDSTART, KAESTEN, festmacher, gangDauer } from '../src/jagd/arena.js';
+import { DURCHGAENGE, GLASMASS, KAESTEN, festmacher, gangDauer } from '../src/jagd/arena.js';
 import { menschSchritt, wirdGefuehrt } from '../src/jagd/bewegung.js';
 import type { Runde } from '../src/jagd/runde.js';
 import { istWeg } from '../src/jagd/sicht.js';
@@ -26,15 +26,15 @@ const EPS = 1e-6;
 // ---------------------------------------------------------------- Was nach jedem Takt gilt
 
 /** Nichts davon gehört zu dem, was im Haus geschieht; alles andere wäre ein Leck. */
-const DARF_WEG: ReadonlySet<EreignisInhalt['art']> = new Set(['alienRuf', 'alienGeht', 'alienKommt', 'alienDa', 'spielZug', 'spielFertig', 'entkommen', 'endspurt', 'ende']);
+const DARF_WEG: ReadonlySet<EreignisInhalt['art']> = new Set(['panne', 'behoben', 'alienGeht', 'alienKommt', 'alienDa', 'spielZug', 'spielFertig', 'entkommen', 'endspurt', 'ende']);
 
 function pruefeAbwesend(s: Sicht, wo: string): void {
   assert.deepEqual([s.menschen, s.zusatz], [[], {}], `${wo}: Das Alien ist weg und sieht etwas`);
   assert.ok(s.glaeser.every((g) => g.insassen.length === 0 && g.fortschritt === 0), `${wo}: Gläser`);
   assert.ok(s.durchgaenge.every((d) => d.fortschritt === 0 && d.auf === 0 && (!DURCHGAENGE[d.nr]!.hinaus || d.zustand !== 'offen')), `${wo}: Ausgänge`);
   assert.ok(s.kaesten.every((k) => k.fortschritt === 0 && k.auf === 0 && k.zustand !== 'offen') && s.spuren.every((p) => p === null), `${wo}: Kästchen und Spuren`);
-  const { hand, traegt, anlauf, haelt } = s.alien;
-  assert.deepEqual([hand, traegt, anlauf, haelt], [{ ...HANDSTART }, null, null, null], `${wo}: Hand`);
+  const { traegt, anlauf, haelt, schlag } = s.alien;
+  assert.deepEqual([traegt, anlauf, haelt, schlag], [null, null, null, null], `${wo}: Hand`);
   for (const e of s.ereignisse) assert.ok(DARF_WEG.has(e.art), `${wo}: erfährt ${e.art}`);
 }
 
@@ -107,11 +107,11 @@ export function spiele(menschen: 1 | 2 | 3, startwert: number, bots: boolean): B
     assert.ok(welt.takt < (RUNDE.dauer + Math.max(...DURCHGAENGE.map(gangDauer)) + 1) / DT, `${menschen} Menschen, Startwert ${startwert}: Die Runde endet nicht`);
     wild?.();
     // Damit hat die Bewegung in diesem Takt gerechnet. Stellt die Hand danach jemandem ein Tischbein in den Weg, schiebt ihn erst der nächste Takt daneben.
-    const vorher = festFuer(welt.dinge);
+    const vorher = festFuer(welt);
     r.schritt();
     const wo = `${menschen} Menschen, Startwert ${startwert}${bots ? '' : ' (wild)'}, Takt ${welt.takt}`;
     pruefeZahlen(r, wo);
-    const fest = festFuer(welt.dinge);
+    const fest = festFuer(welt);
     // Nur wenn sich etwas bewegt hat; Büsche ändern an `fest` nichts, darum auch jede Sekunde einmal.
     if (fest !== haus || welt.takt % 20 === 0) assert.equal(falschGestellt(welt.dinge), null, wo);
     haus = fest;
@@ -142,8 +142,9 @@ function wilde(r: Runde, startwert: number): () => void {
       let a: Aktion;
       if (s.rolle === 'alien') {
         // Meist dorthin, wo jemand ist, und dann eine Weile gehalten: Ins Leere gegriffen wird auch so genug.
-        const ziel = welt.menschen[Math.floor(zufall() * welt.menschen.length)]!, glas = welt.glaeser[Math.floor(zufall() * 2)]!, hin = welt.alien.traegt ? glas : ziel;
-        a = w < 0.7 ? { art: 'hand', x: hin.x, z: hin.z, greift: zufall() < 0.8 } : { art: 'hand', x: zufall() * 58 - 5, z: zufall() * 40 - 5, greift: zufall() < 0.5 };
+        const ziel = welt.menschen[Math.floor(zufall() * welt.menschen.length)]!, glas = welt.glaeser[Math.floor(zufall() * welt.glaeser.length)]!, hin = welt.alien.traegt ? glas : ziel;
+        a = w < 0.35 ? { art: 'hand', x: hin.x, z: hin.z } : w < 0.65 ? { art: 'greifen', x: hin.x, z: hin.z } : w < 0.75 ? { art: 'schlag' } : w < 0.78 ? { art: 'reparieren', spiel: welt.alien.pannen[0]?.spiel ?? 'suppe' }
+          : { art: w < 0.9 ? 'hand' : 'greifen', x: zufall() * 78 - 5, z: zufall() * 56 - 5 };
       } else {
         const f = welt.menschen.find((x) => x.sitz === s.nr)!, kasten = KAESTEN[Math.floor(zufall() * KAESTEN.length)]!;
         a = w < 0.25 ? { art: 'tun' } : w < 0.35 ? { art: 'zappeln' } : w < 0.5 ? { art: 'knack', nr: (f.knack?.nr ?? 0) + 1, zug: { spiel: 'hebel', seite: zufall() < 0.5 ? 'links' : 'rechts' } }

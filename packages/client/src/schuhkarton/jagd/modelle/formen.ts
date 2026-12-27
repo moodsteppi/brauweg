@@ -1,18 +1,39 @@
-/** Maße und Zuschnitte, die Haus, Möbel, Dinge und Tisch teilen. Hier steht keine Spielregel: Was Regel ist, kommt aus jagd/arena.ts. */
-import { INNEN, TIEFE, WAND, type Fleck } from '@brauweg/schuhkarton-kern/jagd/arena';
+/** Maße und Zuschnitte, die Zimmer, Möbel und Dinge teilen. Hier steht keine Spielregel: Was Regel ist, kommt aus jagd/arena.ts. */
+import type { Bone } from 'three';
 
-import { FARBE, type Anstrich, type P2 } from '../../modelle/stil-haus';
+import { INNEN, raumBei, TIEFE, WAND, type Fleck, type Moebel } from '@brauweg/schuhkarton-kern/jagd/arena';
+import type { Raum } from '@brauweg/schuhkarton-kern/jagd/typen';
+
+import { FARBE, type Anstrich, type Bastler, type P2 } from '../../modelle/stil-haus';
 
 export interface Kanten { x0: number; x1: number; z0: number; z1: number }
-/** Das Haus steht auf einem hohlen Podest aus Pappe; darin liegen die Kriechgänge. So weit ragt es über das Haus hinaus: der Garten. */
-export const PODEST: Kanten = { x0: INNEN.x0 - 4, x1: INNEN.x1 + 5.2, z0: INNEN.z0 - 4.6, z1: INNEN.z1 + 1.4 };
-/** So tief liegt die Tischplatte unter dem Fußboden. */
-export const TISCHTIEFE = TIEFE + 0.25;
-/** So hoch bleiben die Wände für das Alien stehen. Katzenklappe, Gitter und Mauseloch enden genau hier. */
+/** So weit reicht der Garten um das Haus. */
+export const GARTEN: Kanten = { x0: INNEN.x0 - 16, x1: INNEN.x1 + 16, z0: INNEN.z0 - 16, z1: INNEN.z1 + 16 };
+/** So tief ist es unter den Dielen, dort, wo die Kriechgänge liegen. */
+export const GRUBE = TIEFE + 0.25;
+/** So hoch bleiben Wände und Mauern für das Alien stehen. Katzenklappe und Gitter enden genau hier. */
 export const SCHNITT = 0.9;
-/** Oberkante der Türen. Darüber geht die Wand weiter; dort kommt niemand hin. */
-export const STURZ = 2.5;
 export const HALB = WAND.dicke / 2;
+/** So dick sind die Außenwände; innen sitzen sie genau auf INNEN. */
+export const AUSSENWAND = 0.6;
+/** So niedrig sind für das Alien die Möbel, um die seine Hand herumgreift. Höher verdeckten sie ihm den Boden dahinter. */
+export const MOEBELSCHNITT = 2;
+/** Die Hand schwebt über allem bis hierher (HANDHOCH im Kern). Darüber drückt die Sicht des Alien das Möbel zusammen. */
+const HANDHOCH = 4.4;
+const SCHLANK: ReadonlySet<Moebel['art']> = new Set(['saeule', 'stuhlbein', 'lampenstange']);
+/** So hoch ist ein Möbel in der Sicht des Alien. */
+export const sichthoehe = (m: Moebel): number => (SCHLANK.has(m.art) ? SCHNITT : m.y > HANDHOCH ? MOEBELSCHNITT : m.y);
+
+/**
+ * Ein Stück Haus mit eigenen Netzen: je Zimmer eines und der Garten. Was nicht im Bild ist, lässt die Grafikkarte so ganz aus.
+ * An `wand` hängen die Wände über dem Schnitt und an `oben`, was sonst nur die Menschen sehen: Tischplatten, Lampen, Bilder. Das Alien
+ * schaut von oben darauf und sähe darunter nichts. `loch`: die Mauselöcher, für das Alien so niedrig wie die Mauer. `krone`: die
+ * Schnittflächen, die nur das Alien sieht. `boden`: was flach liegt und deshalb keinen Schatten wirft.
+ */
+export interface Abteil { k: Bastler; boden: Bone; fest: Bone; krone: Bone; wand: Bone; oben: Bone; loch: Bone }
+export type Ort = Raum | 'garten';
+export type Haus = Readonly<Record<Ort, Abteil>>;
+export const abteilBei = (h: Haus, x: number, z: number): Abteil => h[raumBei(x, z) ?? 'garten'];
 
 export const LEISTE: Anstrich = { farbe: FARBE.creme, muster: 'stift' };
 export const HOLZ: Anstrich = { farbe: FARBE.holz, muster: 'dielen', linie: 1.1 };
@@ -22,6 +43,9 @@ export const SPURFARBEN = ['#8fb0c4', '#c8432f', '#2f6f9e', '#fffdf4'] as const;
 export type Zufall = () => number;
 export const kreis = (r: number, ecken: number): P2[] => Array.from({ length: ecken }, (_, i): P2 => [Math.cos((i / ecken) * 2 * Math.PI) * r, Math.sin((i / ecken) * 2 * Math.PI) * r]);
 export const kasten = (b: number, h: number): P2[] => [[-b / 2, -h / 2], [b / 2, -h / 2], [b / 2, h / 2], [-b / 2, h / 2]];
+/** Rechteck mit runden Ecken; `teile` je Ecke. */
+export const rundeck = (b: number, t: number, r: number, teile = 2): P2[] =>
+  ([[1, 1], [-1, 1], [-1, -1], [1, -1]] as const).flatMap(([sx, sy], ecke) => Array.from({ length: teile + 1 }, (_, i): P2 => { const w = ((ecke + i / teile) * Math.PI) / 2; return [sx * (b / 2 - r) + Math.cos(w) * r, sy * (t / 2 - r) + Math.sin(w) * r]; }));
 /** Umriss einer Bodenfläche in der Zeichenebene von `amBoden`, die nach hinten zählt. */
 export const alsUmriss = (f: Kanten): P2[] => [[f.x0, -f.z1], [f.x1, -f.z1], [f.x1, -f.z0], [f.x0, -f.z0]];
 /** Ein verlaufener Fleck um seine Mitte. Er bleibt innerhalb der Ellipse aus dem Kern: Wo keine Farbe liegt, darf keine kleben bleiben, und umgekehrt nur knapp. */

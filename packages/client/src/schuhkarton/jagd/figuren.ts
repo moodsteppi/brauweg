@@ -3,22 +3,32 @@ import { Group } from 'three';
 
 import { flaecheUnter } from '@brauweg/schuhkarton-kern/jagd/arena';
 import type { Flaeche, MenschId, MenschSicht, MenschZustand } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { KANTE } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { KANTE, SCHLAG } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import type { MenschZustandsname } from '../modelle/mensch';
 import type { Menschfigur } from './modelle/auswahl';
 import { GLASINNEN, GLASPLAETZE } from './modelle/glas';
 import { ortVon, type Ablaufbild } from './spielablauf';
 
-export interface Haltungslage { zustand: MenschZustand; tempo: number; hoch?: number }
+/** `rest`: Sekunden, bis ein Umgeworfener wieder steht. */
+export interface Haltungslage { zustand: MenschZustand; tempo: number; amBoden: boolean; hoch?: number; rest?: number }
 
 /** Welche Haltung das Modell zeigt und wie schnell. */
 export function haltungAus(l: Haltungslage): { name: MenschZustandsname; tempo: number } {
   if (l.zustand === 'zieht_hoch') return { name: 'zieht_hoch', tempo: (l.hoch ?? 0) / KANTE.dauer };
+  if (l.zustand === 'geworfen') return l.amBoden ? { name: 'liegt', tempo: l.rest ?? SCHLAG.liegen } : { name: 'fliegt', tempo: l.tempo };
   return { name: l.zustand, tempo: l.tempo };
 }
 
-interface Figur { modell: Menschfigur; da: boolean; gehalten: boolean }
+interface Figur {
+  modell: Menschfigur; da: boolean; gehalten: boolean;
+  /** Seit wann umgeworfen; `null` = steht auf eigenen Beinen. */
+  geworfen: number | null;
+  /** Um so viel ist das Bild gegen den Blick der Regeln gedreht: Wer weggeworfen wird, fliegt rücklings vom Einschlag weg. */
+  dreh: number;
+}
+/** So schnell dreht sich die Figur in die Flugrichtung und nach dem Aufstehen wieder zurück. */
+const DREHRATE = 13;
 
 export class Figuren {
   readonly gruppe = new Group();
@@ -30,7 +40,7 @@ export class Figuren {
     for (const [id, modell] of modelle) {
       modell.gruppe.visible = false;
       this.gruppe.add(modell.gruppe);
-      this.liste.set(id as MenschId, { modell, da: false, gehalten: false });
+      this.liste.set(id as MenschId, { modell, da: false, gehalten: false, geworfen: null, dreh: 0 });
     }
   }
 
@@ -56,13 +66,16 @@ export class Figuren {
         if (glas) {
           const [x, z] = GLASPLAETZE[glas.insassen.length]?.[glas.insassen.indexOf(id)] ?? [0, 0];
           gruppe.position.set(glas.x + x, GLASINNEN.boden, glas.z + z);
-        } else gruppe.position.set(o.x, o.y, o.z);
-        gruppe.rotation.y = o.winkel;
+        } else {
+          this.drehe(f, l.zustand === 'geworfen', o.x - gruppe.position.x, o.z - gruppe.position.z, o.winkel, dt);
+          gruppe.position.set(o.x, o.y, o.z);
+        }
+        gruppe.rotation.y = o.winkel + f.dreh;
       }
 
       // Befreien und Knacken kennt nur der Server; die Vorhersage steht dabei bloß still.
       const zustand = l !== m && l.zustand === 'steht' && (m.zustand === 'befreit' || m.zustand === 'knackt') ? m.zustand : l.zustand;
-      const { name, tempo } = haltungAus({ zustand, tempo: l.tempo, hoch: hochVon(l) });
+      const { name, tempo } = haltungAus({ zustand, tempo: l.tempo, amBoden: l.amBoden, hoch: hochVon(l), rest: SCHLAG.liegen - (f.geworfen ?? 0) });
       f.modell.zustand(name, tempo);
       f.modell.unangreifbar(m.blinkt);
       f.modell.aktualisieren(dt);
@@ -73,6 +86,20 @@ export class Figuren {
         this.flecken.push([p.x, y, p.z, 0.8 * Math.max(0.45, 1 - (p.y - y) * 0.16)]);
       }
     }
+  }
+
+  /** `dx`, `dz`: Weg seit dem letzten Bild. */
+  private drehe(f: Figur, geworfen: boolean, dx: number, dz: number, winkel: number, dt: number): void {
+    f.geworfen = geworfen ? (f.geworfen ?? 0) + dt : null;
+    let ziel = 0;
+    if (geworfen) {
+      ziel = f.dreh;
+      const weit = Math.hypot(dx, dz);
+      // Mehr als einen Meter in einem Bild fliegt niemand: Dann wurde die Figur umgesetzt.
+      if (weit > 0.02 && weit < 1) { const w = Math.atan2(-dx, -dz) - winkel; ziel = f.dreh + Math.atan2(Math.sin(w - f.dreh), Math.cos(w - f.dreh)); }
+    }
+    f.dreh += (ziel - f.dreh) * (1 - Math.exp(-DREHRATE * dt));
+    if (!geworfen) f.dreh = Math.atan2(Math.sin(f.dreh), Math.cos(f.dreh));
   }
 }
 

@@ -1,5 +1,6 @@
 /**
- * Die Handbewegungen der Fangjagd: schweben, zugreifen, daneben greifen, tragen, ins Glas werfen, Dinge hochheben und wegwehen.
+ * Die Handbewegungen der Fangjagd: schweben, zugreifen, daneben greifen, tragen, ins Glas werfen, Dinge hochheben, wegwehen und mit der Faust
+ * auf den Boden hauen.
  *
  * Eine Reihe gibt es nicht: Es läuft immer genau eine, und eine neue löst die alte ab. Der Server sagt, was geschieht; jede Geste mit fester Dauer nimmt
  * deshalb `seit` entgegen und steigt dort ein, statt bei schlechter Verbindung hinterherzulaufen.
@@ -11,9 +12,8 @@ import { Vector3, type Object3D } from 'three';
 import type { Alien, HandAngaben, Punkt } from '../alien';
 import type { Handform } from './arm';
 import { klemme, mische, stufe } from './netz';
-import { SITZ_ARENA } from './sitz';
 
-export type Jagdgeste = 'greifen' | 'tragen' | 'heben' | 'wehen' | 'fehlgriff';
+export type Jagdgeste = 'greifen' | 'tragen' | 'heben' | 'wehen' | 'fehlgriff' | 'schlagen';
 
 export interface Zeitangaben {
   /** So lange dauert der Abschnitt bis zum Ereignis, Sekunden. */
@@ -37,19 +37,31 @@ export interface Jagdgesten {
   heben(hoehe: number): void;
   /** Wischt mit der flachen Hand über `p` hinweg in Richtung `nach`; dabei geht eine Druckwelle los. */
   wehen(p: Punkt, nach: { x: number; z: number }, a?: Zeitangaben): void;
-  /** Alles beenden, Gehaltenes loslassen, Hand auf den Tisch. */
+  /** Ausholen, und genau nach `dauer` kracht die Faust auf `p`; sie bleibt kurz liegen. `umkreis`: So weit wächst vorher ihr Schatten. */
+  schlagen(p: Punkt, a: Zeitangaben & { dauer: number; umkreis: number; beiAufschlag?: () => void }): void;
+  /** Alles beenden, Gehaltenes loslassen, den Arm hängen lassen. */
   abbrechen(): void;
   readonly laeuft: Jagdgeste | null;
   /** Vor `alien.aktualisieren` rufen. */
   aktualisieren(dt: number): void;
 }
 
-/** Fingerkuppen über der Fläche: schwebend, beim Zufassen (Bauch eines Menschen) und beim Tragen. */
-const SCHWEBEN = 3.4;
+/**
+ * So hoch schweben die Fingerkuppen über der Fläche. Seine eigenen Augen sehen schräg hinab, da stünde die Hand rechts über dem Finger des
+ * Spielers; `x` und `z` rücken sie darunter. Beim Zustoß zählt allein das Ziel. `ausholen`: So hoch steigt die Faust vor dem Schlag; höher
+ * geriete sie dicht vor die eigene Kamera.
+ */
+export interface Schweben { hoch: number; x: number; z: number; ausholen: number }
+export const SCHWEBEN = { fuerMenschen: { hoch: 2.6, x: 0, z: 0, ausholen: 6.6 }, fuerSich: { hoch: 0.9, x: -0.7, z: 0.9, ausholen: 4.4 } } as const satisfies Record<string, Schweben>;
+/** Dasselbe Maß beim Zufassen (Bauch eines Menschen) und beim Tragen. */
 const FASSEN = 0.75;
 const TRAGEN = 2.6;
-/** Höher käme der Arm dem eigenen Kinn zu nah. */
-const HOECHSTENS = 10.2;
+/** Höher käme der Arm dem eigenen Gesicht zu nah. */
+const HOECHSTENS = 9;
+/** So lange braucht die Faust für den Weg hinunter. */
+const NIEDER = 0.13;
+/** So lange liegt sie danach auf dem Boden, ehe sie wieder steigt. */
+const LIEGEN = 0.2;
 /** Das Zustoßen am Ende des Anlaufs, gleich lang bei kurzem und langem Anlauf. */
 const STOSS = 0.15;
 
@@ -70,19 +82,19 @@ function einmal(wann: number, was: () => void): (t: number) => void {
   };
 }
 
-export function baueJagdgesten(alien: Pick<Alien, 'hand' | 'halten' | 'welle'>): Jagdgesten {
+export function baueJagdgesten(alien: Pick<Alien, 'hand' | 'halten' | 'welle'>, { hoch: schweben, x: seitlich, z: naeher, ausholen }: Schweben = SCHWEBEN.fuerMenschen): Jagdgesten {
   let lauf: Lauf | null = null;
   let last: Object3D | null = null;
   let zappeln = 0;
   let zeit = 0;
   /** Wo die Hand zuletzt war und über welcher Fläche. */
-  const ort = new Vector3(SITZ_ARENA.blick.x, SCHWEBEN, SITZ_ARENA.blick.z);
-  const flaeche = new Vector3(SITZ_ARENA.blick.x, 0, SITZ_ARENA.blick.z);
+  const ort = new Vector3(27, schweben, 34);
+  const flaeche = new Vector3(27, 0, 34);
   let fuehrt = false;
 
   const v = new Vector3();
   const zahl = (x: number | undefined, ersatz: number) => (x !== undefined && Number.isFinite(x) ? x : ersatz);
-  const schwebt = (y: number, hoch = SCHWEBEN) => Math.min(HOECHSTENS, y + hoch);
+  const schwebt = (y: number, hoch = schweben) => Math.min(HOECHSTENS, y + hoch);
   const zeige = (griff: number, form: Handform = 'greifen', mehr: Partial<HandAngaben> = {}) =>
     alien.hand(ort, griff, { form, boden: flaeche.y, ...mehr });
 
@@ -114,7 +126,7 @@ export function baueJagdgesten(alien: Pick<Alien, 'hand' | 'halten' | 'welle'>):
   const g: Jagdgesten = {
     fuehren(p) {
       flaeche.set(p.x, p.y, p.z);
-      ort.set(p.x, schwebt(p.y, last ? TRAGEN : SCHWEBEN), p.z);
+      if (last) ort.set(p.x, schwebt(p.y, TRAGEN), p.z); else ort.set(p.x + seitlich, schwebt(p.y), p.z + naeher);
       fuehrt = true;
     },
 
@@ -125,7 +137,7 @@ export function baueJagdgesten(alien: Pick<Alien, 'hand' | 'halten' | 'welle'>):
       starte({
         name: 'greifen', t: 0,
         bild(t) {
-          const anlauf = stosse(t, dauer, von, ziel, FASSEN, SCHWEBEN);
+          const anlauf = stosse(t, dauer, von, ziel, FASSEN, schweben);
           const griff = 0.25 * (1 - anlauf) + stufe(dauer - 0.03, dauer + 0.07, t);
           zeige(griff, 'greifen', { anlauf, tempo: t > dauer - STOSS ? 34 : 14 });
           zu(t);
@@ -147,7 +159,7 @@ export function baueJagdgesten(alien: Pick<Alien, 'hand' | 'halten' | 'welle'>):
           const klingt = stufe(0.2, 0.34, t) * stufe(dauer - 0.1, dauer * 0.55, t);
           ort.set(
             mische(von.x, ziel.x, stufe(0, 0.1, t)) + Math.sin(t * 34) * 0.42 * klingt,
-            mische(mische(von.y, unten, stufe(0, 0.08, t)), schwebt(ziel.y, 2.7), hoch),
+            mische(mische(von.y, unten, stufe(0, 0.08, t)), schwebt(ziel.y), hoch),
             mische(von.z, ziel.z, stufe(0, 0.1, t)),
           );
           // Die Finger schnappen zu, bleiben kurz leer geschlossen und gehen beim Schütteln wieder auf.
@@ -232,6 +244,28 @@ export function baueJagdgesten(alien: Pick<Alien, 'hand' | 'halten' | 'welle'>):
           ort.set(p.x + x * mische(-1.2, 2.2, s), mische(p.y + 1.1, schwebt(p.y), hoch), p.z + z * mische(-1.2, 2.2, s));
           zeige(0, 'flach', { tempo: 24 });
           return t < dauer;
+        },
+      }, seit);
+    },
+
+    schlagen(p, { dauer, umkreis, seit, beiAufschlag }) {
+      lasse();
+      const von = ort.clone(), ziel = new Vector3(p.x, p.y, p.z), los = Math.max(dauer * 0.55, dauer - NIEDER);
+      const auf = einmal(dauer, () => beiAufschlag?.());
+      starte({
+        name: 'schlagen', t: 0,
+        bild(t) {
+          const anlauf = klemme(t / dauer, 0, 1), hoch = stufe(0, 0.8, t / los), nieder = klemme((t - los) / (dauer - los), 0, 1) ** 2, wieder = stufe(dauer + LIEGEN, dauer + LIEGEN + 0.3, t);
+          flaeche.copy(ziel);
+          const oben = Math.min(HOECHSTENS + 1, ziel.y + ausholen);
+          ort.set(mische(von.x, ziel.x, hoch), mische(mische(mische(von.y, oben, hoch), ziel.y, nieder), schwebt(ziel.y), wieder), mische(von.z, ziel.z, hoch));
+          zeige(1, 'faust', {
+            anlauf, tempo: t < los ? 16 : 90, wucht: t < los ? -hoch : 1 - wieder,
+            // Unten angekommen, hat der Schatten gesagt, was er sagen sollte.
+            ...(t < dauer ? { gefahr: umkreis } : {}),
+          });
+          auf(t);
+          return t < dauer + LIEGEN + 0.3;
         },
       }, seit);
     },

@@ -10,7 +10,8 @@
  *
  * Was andauert, hat kein Ereignis. Dafür nimmt `ereignis` auch den Namen eines Klangs, und die Szene ruft ihn
  * jedes Bild, solange der Zustand gilt; die Klänge reihen sich von selbst aneinander:
- * `nesteln` (Zustand knackt), `aufschrauben` (befreit), `zappeln` (je Tippen).
+ * `nesteln` (Zustand knackt), `aufschrauben` (befreit), `zappeln` (je Tippen), `kessel_pfeift` (solange der Kessel kaputt ist).
+ * Die Schritte des Alien meldet die Szene mit `schritt`, denn wann ein Fuß aufsetzt, weiß nur sie.
  *
  * Das Pult bringt der Aufrufer mit, samt Regler, Kontext und Wecken nach der ersten Berührung. Es bleibt nach
  * `entsorgen()` heil. Kein Aufruf wirft.
@@ -18,7 +19,7 @@
  * Der Anlauf der Hand hat Vorfahrt, denn wer ihn überhört, wird gefangen: Er verdrängt jeden anderen Klang, läuft
  * an der Absenkung vorbei, und solange er steigt, treten Musik, Geräusche und die Stimme des Aliens zurück.
  *
- * Muss das Alien weg (Regelwerk, Abschnitt 8a), ist sein Gerät für das Puppenhaus TAUB: Zu hören ist nur, was im Rezept
+ * Solange das Alien etwas repariert, ist sein Gerät für das Haus TAUB: Zu hören ist nur, was im Rezept
  * `imHaus` trägt, dazu das Bett seines Minispiels. Der Server schickt ihm so lange ohnehin nichts; hier steht es noch
  * einmal, weil auch ein schon klingendes Nesteln und die Dauerklänge der Szene verstummen müssen.
  */
@@ -57,6 +58,8 @@ export interface JagdKlang {
   sicht(s: JagdKlangSicht): void;
   /** `ort` zählt nur, wenn das Ereignis selbst keinen nennt. */
   ereignis(e: JagdEreignis | Klangname, ort?: Ort): void;
+  /** Ein Fuß des Alien setzt auf, `staerke` 0 bis 1. Menschen hören, wo; das Alien selbst hört seine Füße nur dumpf. */
+  schritt(ort: Ort, staerke: number): void;
   lage(l: JagdLage): void;
   entsorgen(): void;
 }
@@ -151,6 +154,10 @@ export class Jagdklang implements JagdKlang {
     if (laut) this.sprich(laut);
   }
 
+  schritt(ort: Ort, staerke: number): void {
+    if (!this.zu) this.spiele(this.rolle === 'alien' ? 'alien_schritt_selbst' : 'alien_schritt', ort, undefined, klemme(staerke));
+  }
+
   lage(l: JagdLage): void {
     if (this.zu) return;
     if (l.ohr && [l.ohr.x, l.ohr.y, l.ohr.z, l.ohr.blick.x, l.ohr.blick.z].every(Number.isFinite)) this.ohr = l.ohr;
@@ -191,20 +198,20 @@ export class Jagdklang implements JagdKlang {
     return { stufe: this.musik.laeuft, wechsel: this.musik.wechsel, wege: this.wege.length };
   }
 
-  /** Das Alien ist nicht im Zimmer. Beim Ruf ist es noch da und hört alles. */
-  private get taub(): boolean { return this.rolle === 'alien' && this.pflicht !== null && this.pflicht.stufe !== 'ruf'; }
+  /** Das Alien repariert und hört nichts aus dem Haus. */
+  private get taub(): boolean { return this.rolle === 'alien' && this.pflicht !== null; }
 
   /** `sonst` ist die Musik, die ohne das Weggehen liefe. */
   private stufe(sonst: Musikstufe): Musikstufe {
     const p = this.pflicht;
-    if (!p || p.stufe === 'ruf') return sonst;
+    if (!p) return sonst;
     if (this.rolle === 'mensch') return p.stufe === 'kommt' ? sonst : 'frei';
     if (p.stufe !== 'kommt') return `bett_${p.spiel}`;
     // Auf dem Rückweg weiß das Alien noch nichts, also darf auch die Musik keine Jagd ankündigen. Die Uhr kennt es.
     return sonst === 'endspurt' ? sonst : 'ruhig';
   }
 
-  private spiele(name: Klangname, ort?: Ort, dauer?: number): void {
+  private spiele(name: Klangname, ort?: Ort, dauer?: number, staerke = 1): void {
     if (this.schlaeft() || holeEinstellungen().sounds === 0) return;
     const klang = KLAENGE[name];
     if (this.taub && !klang.imHaus) return;
@@ -214,7 +221,8 @@ export class Jagdklang implements JagdKlang {
     const anlauf = name === 'griff_anlauf';
     const rezept = klang.baue(this.zufall, Number.isFinite(dauer) ? dauer : undefined);
 
-    let laut = dbFaktor(KLANG_DB[name] ?? 0);
+    let laut = staerke * dbFaktor(KLANG_DB[name] ?? 0);
+    if (laut === 0) return;
     const bus = anlauf ? this.vorn : this.rest;
     let weg: Richtungsweg | null = null;
     if (ort && !klang.mitte) {

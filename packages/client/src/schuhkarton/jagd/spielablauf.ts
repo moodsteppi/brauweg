@@ -2,19 +2,19 @@
  * Was zwischen Leitung, Eingabe und Bild liegt: nimmt Sichten an, führt eigene Figur oder Hand voraus und sagt der Szene
  * je Bild, was sie zeigen soll. Ohne three.js und ohne Browser.
  *
- * Geht das Alien weg (Regelwerk 8a), ist seine Sicht leer. Hier wird der Verlauf in beide Richtungen gekappt: Sonst glitte
+ * Repariert das Alien etwas, ist seine Sicht leer. Hier wird der Verlauf in beide Richtungen gekappt: Sonst glitte
  * nach der Rückkehr ein Bild von vor zehn Sekunden in das neue, und eine Figur blitzte dort auf, wo sie längst nicht mehr ist.
  */
 import type {
-  Aktion, EreignisSicht, KnackZug, Punkt, Punkt3, Sicht, SpielZug,
+  Aktion, EreignisSicht, KnackZug, Punkt, Punkt3, Sicht, SpielArt, SpielZug,
 } from '@brauweg/schuhkarton-kern/jagd/typen';
 import type { Vorfall } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 
 import { mische, mischeWinkel, VERSATZ, Zeitabgleich } from '../abgleich';
 import { Handfuehrung, Vorhersage, type Eigenbild } from './vorhersage';
 
-/** Ist das Alien vom Platz weg, sieht und steuert es nichts vom Haus. Beim Ruf spielt es noch weiter. */
-export const istFort = (s: Sicht): boolean => s.ich.rolle === 'alien' && s.alien.pflicht !== null && s.alien.pflicht.stufe !== 'ruf';
+/** Solange das Alien etwas repariert, sieht und steuert es nichts vom Haus. */
+export const istFort = (s: Sicht): boolean => s.ich.rolle === 'alien' && s.alien.pflicht !== null;
 
 const LAENGE = 40;
 
@@ -107,7 +107,7 @@ export class Spielablauf {
     else if (l && istFort(l) !== istFort(s)) {
       this.verlauf.leeren();
       this.frisch = true;
-      // Auch Ort und Ziel: Der Server hat die Hand auf den Tisch gelegt. Bliebe das alte Ziel stehen, gälte es als längst
+      // Auch Ort und Ziel: Die Hand ist danach dort, wo es repariert hat. Bliebe das alte Ziel stehen, gälte es als längst
       // gesendet, und Bild und Server zeigten zwei verschiedene Hände.
       this.hand.neu();
     }
@@ -140,8 +140,20 @@ export class Spielablauf {
   /** Ein Druck genügt. Zum Knacken und Befreien öffnet sich danach ein kurzes Spiel; wer weitergeht, bricht es ab. */
   tun(): void { this.senden({ art: 'tun' }); }
 
-  fuehre(p: Punkt, greift: boolean): void { if (this.handFrei) this.hand.fuehre(p, greift); }
+  /** Dorthin soll die Hand. Gegriffen wird damit nie. */
+  fuehre(p: Punkt): void { if (this.handFrei) this.hand.fuehre(p); }
+  /** Kein Finger führt mehr. */
   loslassen(): void { this.hand.loslassen(); }
+  /** Einmal getippt: dorthin und zupacken, mit voller Hand dorthin und abstellen. */
+  greife(p: Punkt): void { if (this.handFrei) this.senden({ art: 'greifen', ...this.hand.greife(p, this.haeltEtwas) }); }
+  /** Mit der Faust auf den Boden, dort, wo die Hand gerade ist. */
+  schlage(): void {
+    if (!this.handFrei) return;
+    const a = this.sicht!.alien;
+    if (!this.haeltEtwas && !a.anlauf && !a.schlag && !a.eigen?.schlagPause) this.hand.halte();
+    this.senden({ art: 'schlag' });
+  }
+  repariere(spiel: SpielArt): void { if (this.handFrei) this.senden({ art: 'reparieren', spiel }); }
   /** Ein Zug im Minispiel. Der Server verlangt steigende Nummern; doppelt Angekommenes verwirft er daran. */
   spielzug(zug: SpielZug): void {
     if (this.sicht?.alien.pflicht?.stufe !== 'weg') return;
@@ -156,6 +168,8 @@ export class Spielablauf {
 
   /** Kann das Alien seine Hand gerade steuern? */
   get handFrei(): boolean { const s = this.sicht; return !!s && s.ich.rolle === 'alien' && !istFort(s); }
+  /** Hat sie jemanden oder ein Ding? Dann heißt Tippen abstellen. */
+  get haeltEtwas(): boolean { const a = this.sicht?.alien; return !!a && (a.traegt !== null || a.haelt !== null); }
 
   // -------------------------------------------------------------- Bild
 
@@ -175,8 +189,7 @@ export class Spielablauf {
       }, m, this.senden, (v) => this.meldeVorfall(v, neu));
     } else if (!fort) {
       const a = b.von.alien, n = b.bis.alien;
-      hand = this.hand.bild(dt, { x: mische(a.hand.x, n.hand.x, b.t), z: mische(a.hand.z, n.hand.z, b.t) },
-        n.anlauf !== null, this.senden);
+      hand = this.hand.bild(dt, { x: mische(a.hand.x, n.hand.x, b.t), z: mische(a.hand.z, n.hand.z, b.t) }, n, this.senden);
     }
     const frisch = this.frisch;
     this.frisch = false;

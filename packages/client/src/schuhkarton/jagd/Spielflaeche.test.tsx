@@ -1,4 +1,4 @@
-/** Die Nähte der Spielfläche gegen eine echte Runde: Knöpfe, Geräusche und Kamera kommen an, die Pflicht öffnet das Minispiel. */
+/** Die Nähte der Spielfläche gegen eine echte Runde: Knöpfe, Geräusche und Kamera kommen an, eine Reparatur öffnet das Minispiel. */
 import { DURCHGAENGE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import type { Aktion, Rolle, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
@@ -14,7 +14,8 @@ import { Spielablauf } from './spielablauf';
 import { Spielflaeche } from './Spielflaeche';
 
 let runde: Runde, ablauf: Spielablauf, getan: Aktion[], rolle: Rolle, kamera: { uebersicht: boolean };
-const szene = (kameraAlien: { uebersicht: boolean }) => ({ kameraMensch: { gier: 0 }, kameraAlien, imBild: () => false });
+const greifeNaechsten = vi.fn();
+const szene = (kameraAlien: { uebersicht: boolean }) => ({ kameraMensch: { gier: 0 }, kameraAlien, imBild: () => false, greifeNaechsten });
 const post = (): void => ablauf.empfange(JSON.parse(JSON.stringify(runde.sichtFuer(rolle === 'alien' ? 0 : 1))) as Sicht, runde.welt.zeit);
 /** Ein Takt der Runde, danach ein Blick der Oberfläche. */
 const weiter = (): void => act(() => { runde.schritt(); post(); vi.advanceTimersByTime(60); });
@@ -34,7 +35,7 @@ beforeEach(() => {
   runde = new Runde({ startwert: 7, sitze: [{ rolle: 'alien', name: 'A', bot: false }, { rolle: 'mensch', name: 'M', bot: false }] });
   // Am Anfang ist das Alien fort. Hier geht es darum, was geschieht, wenn es da ist.
   while (runde.welt.alien.pflicht) runde.schritt();
-  jagd.entsorgen.mockReset();
+  jagd.entsorgen.mockReset(); greifeNaechsten.mockReset();
   kamera = { uebersicht: false };
   jagd.start.mockReset().mockImplementation(() => ({ szene: szene(kamera), entsorgen: jagd.entsorgen }));
 });
@@ -63,6 +64,15 @@ describe('Knöpfe', () => {
     expect(knopf().getAttribute('aria-pressed')).toBe('false');
   });
 
+  it('Greifen fragt die Szene nach dem Nächsten, Schlag geht genau einmal an den Server', () => {
+    zeige('alien');
+    fireEvent.pointerDown(screen.getByRole('button', { name: /Greifen/ }), { button: 0 });
+    expect(greifeNaechsten).toHaveBeenCalledOnce(); expect(getan).toEqual([]);
+    fireEvent.pointerDown(screen.getByRole('button', { name: /Schlag/ }), { button: 0 });
+    expect(getan).toEqual([{ art: 'schlag' }]);
+    expect(runde.handeln(0, getan[0]!)).toBe(true);
+  });
+
   it('was das Alien hört, aber nicht sieht, zeigt die Anzeige als Pfeil', () => {
     zeige('alien');
     act(() => { jagd.start.mock.calls[0]![0].beiEreignis({ art: 'geraeusch', quelle: 'schritte', x: 26, z: 5, um: 1 }); vi.advanceTimersByTime(100); });
@@ -70,13 +80,23 @@ describe('Knöpfe', () => {
   });
 });
 
-describe('Das Alien muss weg', () => {
+describe('Das Alien repariert', () => {
+  /** Etwas ist kaputt, und das Alien geht hin. */
+  const repariere = (): void => { runde.welt.alien.pannen = [{ spiel: 'kabel', seit: runde.welt.zeit }]; expect(runde.handeln(0, { art: 'reparieren', spiel: 'kabel' })).toBe(true); };
   const buehne = (): Element | null => document.querySelector('.skm-finger');
 
-  it('öffnet das Minispiel mit der Pflicht und räumt es danach weg', () => {
+  it('ein Tipp auf die Plakette genügt, und der Server nimmt ihn an', () => {
+    zeige('alien', () => { runde.welt.alien.pannen = [{ spiel: 'socken', seit: runde.welt.zeit }]; });
+    fireEvent.pointerDown(screen.getByRole('button', { name: /^Reparieren/ }), { button: 0 });
+    expect(getan).toEqual([{ art: 'reparieren', spiel: 'socken' }]);
+    expect(runde.handeln(0, getan[0]!)).toBe(true);
+    expect(runde.welt.alien.pflicht).toMatchObject({ stufe: 'geht', spiel: 'socken' });
+  });
+
+  it('öffnet das Minispiel mit der Reparatur und räumt es danach weg', () => {
     zeige('alien');
     expect(buehne()).toBeNull();
-    act(() => { while (runde.welt.alien.pflicht?.stufe !== 'weg') runde.schritt(); });
+    act(() => { repariere(); while (runde.welt.alien.pflicht?.stufe !== 'weg') runde.schritt(); });
     weiter();
     expect(buehne()).not.toBeNull();
     act(() => { while (runde.welt.alien.pflicht) runde.schritt(); });
@@ -89,7 +109,7 @@ describe('Das Alien muss weg', () => {
 
   it('zeigt dem Menschen nie ein Minispiel', () => {
     zeige('mensch');
-    act(() => { while (runde.welt.alien.pflicht?.stufe !== 'weg') runde.schritt(); });
+    act(() => { repariere(); while (runde.welt.alien.pflicht?.stufe !== 'weg') runde.schritt(); });
     weiter();
     expect(buehne()).toBeNull();
   });

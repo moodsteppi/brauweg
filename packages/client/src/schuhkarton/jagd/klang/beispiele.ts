@@ -6,6 +6,7 @@
  */
 import { DINGE, DINGMASS, DURCHGAENGE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import type { EreignisInhalt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { SCHLAG, SPIELE } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 /** Nah der Hausmitte: Von dort hören die Prüfungen zu, und manches reicht nicht weit. */
 const o = { x: 21, y: 0, z: 13 } as const;
@@ -31,7 +32,14 @@ const BEISPIELE: { readonly [A in EreignisInhalt['art']]: readonly Extract<Ereig
   bekleckst: [{ art: 'bekleckst', mensch: 0, farbe: 1, ...o }],
   geraeusch: (['schritte', 'poltern', 'ruetteln', 'scheppern', 'knacken', 'fluestern'] as const).map((quelle) => ({ art: 'geraeusch', quelle, x: o.x, z: o.z })),
   entkommen: [{ art: 'entkommen', mensch: 0 }],
-  alienRuf: (['kessel', 'fliege', 'suppe', 'kabel', 'socken'] as const).map((spiel) => ({ art: 'alienRuf', spiel })),
+  schlagAnlauf: [{ art: 'schlagAnlauf', dauer: SCHLAG.anlauf, ...o }],
+  schlag: [
+    { art: 'schlag', dinge: [], waende: [], ...o }, { art: 'schlag', dinge: [], waende: [3, 4], ...o },
+    ...(['heben', 'wehen'] as const).flatMap(dinge).map(({ nr }) => ({ art: 'schlag' as const, dinge: [nr], waende: [], ...o })),
+  ],
+  geworfen: [{ art: 'geworfen', mensch: 0, ...o }],
+  panne: SPIELE.map((spiel) => ({ art: 'panne', spiel })),
+  behoben: SPIELE.map((spiel) => ({ art: 'behoben', spiel })),
   alienGeht: [{ art: 'alienGeht' }],
   alienKommt: [{ art: 'alienKommt' }],
   alienDa: [{ art: 'alienDa' }],

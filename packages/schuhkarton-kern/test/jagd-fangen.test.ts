@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DINGE, DURCHGAENGE, GLAESER, GLASMASS, MOEBEL, gangDauer, istFrei, obersteFlaeche, raumBei } from '../src/jagd/arena.js';
+import { DINGE, DURCHGAENGE, GLAESER, GLASMASS, MOEBEL, gangDauer, istFrei, raumBei, type Ding } from '../src/jagd/arena.js';
 import type { Runde } from '../src/jagd/runde.js';
 import type { EreignisInhalt, EreignisSicht, GlasNr, Kontext, Mensch, MenschId } from '../src/jagd/typen.js';
 import { loesen, versetze } from '../src/jagd/welt.js';
 import { ALIEN, DT, GLASWERTE, KNACK, MENSCH, RUNDE, TAKT, TRAGEN } from '../src/jagd/werte.js';
 import { TITEL, type Auszeichnung } from '../src/jagd/wertung.js';
 import { zufallAus } from '../src/zufall.js';
-import { guterZug, knackeBis, raeumeAus, rundeMitAlien, takte } from './jagd-hilfe.js';
+import { greife, guterZug, handUeber, knackeBis, raeumeAus, rundeMitAlien, takte } from './jagd-hilfe.js';
 
 // ---------------------------------------------------------------- Handgriffe
 // Die Tests stellen die Hand selbst hin und packen nach dem Vertrag von alien-hand.ts zu. Sie steht dabei immer dort, wohin
@@ -23,15 +23,11 @@ const kontext = (r: Runde): Kontext => (r as unknown as { nach: { k: Kontext }[]
 const mensch = (r: Runde, id: MenschId): Mensch => r.welt.menschen[id]!;
 const sekunden = (s: number): number => Math.round(s * TAKT);
 
-function handNach(r: Runde, x: number, z: number, greift = true): void {
-  const a = r.welt.alien;
-  a.hand = { x, y: (obersteFlaeche(x, z, kontext(r).fest)?.y ?? 0) + ALIEN.schweben, z };
-  r.handeln(a.sitz, { art: 'hand', x, z, greift });
-}
+const handNach = (r: Runde, x: number, z: number): void => handUeber(r, { x, z });
 /** Greift gerade die echte Hand? Die Prüfungen einer Datei laufen nacheinander, darum genügt ein Merker. */
 let echteHand = false;
 /**
- * Jede Prüfung zweimal: zugepackt nach dem Vertrag, und zugepackt von alien-hand.ts, mit Anlauf, Pause und Druck wie im Spiel.
+ * Jede Prüfung zweimal: zugepackt nach dem Vertrag, und zugepackt von alien-hand.ts, mit Tipp, Anlauf und Pause wie im Spiel.
  * Drei Prüfungen brauchen den Griff auf den Takt genau oder an jeder Stelle, die gibt es nur nach dem Vertrag; ganze Runden mit
  * der echten Hand spielt jagd-ganze-runde.
  */
@@ -42,7 +38,7 @@ const nachVertrag = (name: string, pruefe: () => void): void => { test(name, () 
 function packeEcht(r: Runde, id: MenschId): void {
   const f = mensch(r, id), a = r.welt.alien;
   for (let i = 0; i < 200 && a.traegt === null; i++) {
-    handNach(r, f.x, f.z, a.anlauf !== null || (a.griffPause === 0 && r.welt.zeit >= f.unangreifbarBis));
+    if (!a.anlauf && !a.griff && a.griffPause === 0 && r.welt.zeit >= f.unangreifbarBis) { handNach(r, f.x, f.z); greife(r, f); }
     r.schritt();
   }
   assert.deepEqual([a.traegt?.id, f.zustand], [id, 'zappelt'], 'die Hand bekam ihn nicht');
@@ -58,15 +54,15 @@ function packe(r: Runde, id: MenschId): void {
 }
 const SOFA = MOEBEL.find((m) => m.art === 'sofa')!;
 /** Offener Boden, wenn die Dinge ausgeräumt sind. */
-const FELD = { x: 25.5, y: 0, z: 7 };
-const lasse = (r: Runde): void => { r.handeln(r.welt.alien.sitz, { art: 'hand', x: r.welt.alien.hand.x, z: r.welt.alien.hand.z, greift: false }); };
-/** Packen, einen Takt tragen, über dem Glas loslassen. */
+const FELD = { x: 43, y: 0, z: 9 };
+/** Mit voller Hand heißt Tippen loslassen. */
+const lasse = (r: Runde): void => { greife(r, r.welt.alien.hand); };
+/** Packen, einen Takt tragen, über das Glas: Dort lässt sie von allein los. */
 function insGlas(r: Runde, id: MenschId, nr: GlasNr = 0): void {
   versetze(mensch(r, id), FELD);
   packe(r, id);
   r.schritt();
   handNach(r, GLAESER[nr]!.x, GLAESER[nr]!.z);
-  lasse(r);
   r.schritt();
 }
 const ansGlas = (r: Runde, id: MenschId, nr: GlasNr = 0): void => versetze(mensch(r, id), { x: GLAESER[nr]!.x + 1.4, y: 0, z: GLAESER[nr]!.z });
@@ -98,7 +94,7 @@ beide('wer in der Hand ist, hängt an ihr und bricht ab, woran er war', () => {
   packe(r, 0);
   r.schritt();
   assert.equal(tun(r, 0), false, 'aus der Hand drückt niemand einen Knopf');
-  handNach(r, 24, 9);
+  handNach(r, 41, 8);
   r.schritt();
   assert.deepEqual([f.x, f.z, f.zustand], [r.welt.alien.hand.x, r.welt.alien.hand.z, 'zappelt']);
   assert.ok(f.y > 0 && f.y + MENSCH.hoehe <= r.welt.alien.hand.y + 1e-9, 'unter der Hand, über dem Boden');
@@ -151,7 +147,7 @@ beide('daneben losgelassen ist man frei, über dem Glas sitzt man darin', () => 
   bis(r, () => f.amBoden);
   insGlas(r, 0, 1);
   assert.deepEqual([f.imGlas, f.zustand, f.faenge], [1, 'im_glas', 1]);
-  assert.deepEqual(r.welt.glaeser.map((g) => g.insassen), [[], [0]]);
+  assert.deepEqual(r.welt.glaeser.map((g) => g.insassen), [[], [0], [], []]);
   assert.deepEqual(ereignisse(r, 'imGlas').map((e) => [e.mensch, e.glas, e.faenge]), [[0, 1, 1]]);
   r.handeln(1, { art: 'laufen', x: 1, z: 0, springen: true });
   takte(r, 5);
@@ -170,20 +166,20 @@ beide('leert ein anderer Regelteil die Hand, bleibt niemand in der Luft hängen'
   assert.equal(ereignisse(r, 'entwischt').length, 1);
 });
 
-beide('losgelassen über Schreibtisch, Wand, Möbel oder Glasrand: Man landet frei im Haus, nie auf einer Wand, und kann laufen', () => {
-  for (const [x, z] of [[-11, -8], [59, 41], [20, 40], [0, 15], [9, 23.5], [5.5, 22], [32, 0.7], [47.2, 19], [48, 30], [17.2, 12.4], [35.6, 16.4], [20.2, 11], [20.4, 0.2]] as const) {
+beide('losgelassen über Wand, Möbel, Glasrand oder draußen: Man landet frei im Haus, nie auf einer Wand, und kann laufen', () => {
+  for (const [x, z] of [[-11, -8], [79, 61], [20, 60], [0, 15], [21, 36], [12, 34], [9, 37], [13.8, 36], [12, 25.6], [6, 5], [34, 12], [57.6, 1.7], [67.2, 26], [28.6, 5], [53, 35.6], [48.3, 10.6], [50, 0.2]] as const) {
     const r = runde(), f = mensch(r, 0);
     versetze(f, FELD);
     packe(r, 0);
     r.schritt();
     handNach(r, x, z);
     lasse(r);
-    r.schritt();
-    assert.equal(r.welt.alien.traegt, null);
+    // Über einem Schrank oder vor dem Haus lässt sie nicht los, sie nimmt die nächste Stelle, an die sie kommt.
+    bis(r, () => r.welt.alien.traegt === null, 20);
     if (f.imGlas !== null) continue;
     assert.ok(istFrei(f.x, f.y, f.z, kontext(r).fest), `${x} ${z}: fällt schon in etwas los`);
     bis(r, () => f.amBoden, 100);
-    assert.ok(istFrei(f.x, f.y, f.z, kontext(r).fest) && f.y < 2 && raumBei(f.x, f.z), `${x} ${z}: steckt bei ${f.x} ${f.y} ${f.z}`);
+    assert.ok(istFrei(f.x, f.y, f.z, kontext(r).fest) && f.y < 3.5 && raumBei(f.x, f.z), `${x} ${z}: steckt bei ${f.x} ${f.y} ${f.z}`);
   }
 });
 
@@ -332,7 +328,7 @@ beide('von selbst auf: nach 25 s, und nach 8 s, wenn niemand mehr frei ist; dann
 });
 
 beide('wer aus dem Glas kommt, steht frei im Haus daneben, auch wenn dort schon alle stehen', () => {
-  for (const nr of [0, 1] as const) {
+  for (const nr of [0, 1, 2, 3] as const) {
     const r = runde(3);
     insGlas(r, 0, nr);
     ansGlas(r, 1, nr);
@@ -340,7 +336,7 @@ beide('wer aus dem Glas kommt, steht frei im Haus daneben, auch wenn dort schon 
     bis(r, () => mensch(r, 0).imGlas === null);
     const f = mensch(r, 0);
     assert.ok(istFrei(f.x, f.y, f.z, kontext(r).fest));
-    assert.equal(raumBei(f.x, f.z), 'haus');
+    assert.ok(raumBei(f.x, f.z));
     assert.ok(Math.hypot(f.x - GLAESER[nr]!.x, f.z - GLAESER[nr]!.z) < 3);
   }
 });
@@ -379,7 +375,6 @@ function gleichzeitig(r: Runde, gefangen: MenschId, flieht: MenschId): void {
   tun(r, flieht);
   takte(r, sekunden(HINDURCH) - 1);
   handNach(r, GLAESER[0]!.x, GLAESER[0]!.z);
-  lasse(r);
   r.schritt();
   assert.deepEqual([mensch(r, gefangen).faenge, mensch(r, flieht).ort], [GLASWERTE.leben, 'frei']);
 }
@@ -442,11 +437,11 @@ nachVertrag('niemand hängt je ohne Ausweg fest: 18 wilde Runden, jede Figur, je
         else if (p < 0.05) zappeln(r, f.id);
         else if (p < 0.06) r.handeln(f.sitz, { art: 'laufen', x: zufall() * 2 - 1, z: zufall() * 2 - 1, springen: zufall() < 0.5 });
         else if (p < 0.0608 && los) { const d = DURCHGAENGE[Math.floor(zufall() * DURCHGAENGE.length)]!; if (w.durchgaenge[d.nr]!.zustand !== 'offen' && nr % 2) continue; versetze(f, d.a); laufe(r, f.id, 0); tun(r, f.id); }
-        else if (p < 0.064 && los) { ansGlas(r, f.id, zufall() < 0.5 ? 0 : 1); laufe(r, f.id, 0); tun(r, f.id); }
+        else if (p < 0.064 && los) { ansGlas(r, f.id, zufall() < 0.5 ? 0 : 3); laufe(r, f.id, 0); tun(r, f.id); }
       }
       const greifbar = w.menschen.filter((f) => f.ort === 'haus' && f.imGlas === null && f.y > -0.5 && w.zeit >= f.unangreifbarBis);
       if (!w.alien.traegt && greifbar.length && zufall() < 0.004) packe(r, greifbar[Math.floor(zufall() * greifbar.length)]!.id);
-      else if (w.alien.traegt && zufall() < 0.05) { const g = GLAESER[zufall() < 0.5 ? 0 : 1]!; handNach(r, zufall() < 0.7 ? g.x : zufall() * 60 - 6, g.z, zufall() < 0.3); }
+      else if (w.alien.traegt && zufall() < 0.05) { const g = GLAESER[zufall() < 0.5 ? 0 : 3]!; handNach(r, zufall() < 0.7 ? g.x : zufall() * 80 - 6, g.z); if (zufall() < 0.7) lasse(r); }
       if (zufall() < 0.001) r.setzeBot(1, !r.sitze[1]!.bot);
       r.schritt();
       for (const f of w.menschen) {
@@ -470,9 +465,9 @@ nachVertrag('niemand hängt je ohne Ausweg fest: 18 wilde Runden, jede Figur, je
 
 beide('die Sicht nennt, wann ein Glas von selbst aufgeht', () => {
   const r = runde(2);
-  assert.deepEqual(r.sichtFuer(0).zusatz.glas, { offenUm: [null, null] });
+  assert.deepEqual(r.sichtFuer(0).zusatz.glas, { offenUm: [null, null, null, null] });
   insGlas(r, 0, 1);
-  assert.deepEqual(r.sichtFuer(1).zusatz.glas, { offenUm: [null, r.welt.zeit + GLASWERTE.dauer] });
+  assert.deepEqual(r.sichtFuer(1).zusatz.glas, { offenUm: [null, r.welt.zeit + GLASWERTE.dauer, null, null] });
 });
 
 // ---------------------------------------------------------------- Auszeichnungen
@@ -484,7 +479,7 @@ const abpfeifen = (r: Runde): void => { r.welt.ergebnis = { sieger: 'alien', gru
 beide('Auszeichnungen erst am Ende, je Person höchstens eine, alle verschieden', () => {
   const r = runde(3), k = kontext(r);
   // Sucht die Hand woanders, ist niemand im Versteck.
-  handNach(r, 26, 24, false);
+  handNach(r, 60, 40);
   k.melde({ art: 'befreit', mensch: 2, glas: 0, von: [0] });
   k.melde({ art: 'befreit', mensch: 2, glas: 0, von: [1] });
   // Knackt eine Sekunde an der Klappe.
@@ -506,17 +501,17 @@ beide('knappste Flucht, bestes Versteck und längste Zeit ungefangen', () => {
   const r = runde(1);
   vorKlappe(r, 0);
   tun(r, 0);
-  handNach(r, KLAPPE.a.x + 1, KLAPPE.a.z, false);
+  handNach(r, KLAPPE.a.x + 1, KLAPPE.a.z);
   takte(r, sekunden(HINDURCH));
   const flucht = auszeichnungen(r).find((a) => a.art === 'knappsteFlucht')!;
   assert.equal(flucht.sitz, 1);
   assert.ok(flucht.wert >= 1 && flucht.wert <= ALIEN.lauerNaehe);
 
   // Beide unter einem Tisch, aber nur über einem sucht die Hand.
-  const s = rundeMitAlien(2), [hier, dort] = [DINGE[21]!, DINGE[6]!];
+  const s = rundeMitAlien(2), [hier, dort] = DINGE.filter((d) => d.art === 'bank') as [Ding, Ding];
   versetze(mensch(s, 0), { x: hier.x, y: 0, z: hier.z });
   versetze(mensch(s, 1), { x: dort.x, y: 0, z: dort.z });
-  handNach(s, hier.x, hier.z, false);
+  handNach(s, hier.x, hier.z);
   takte(s, 60 + sekunden(MENSCH.untertauchen));
   abpfeifen(s);
   const versteck = auszeichnungen(s).find((a) => a.art === 'bestesVersteck')!;
