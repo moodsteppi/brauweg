@@ -133,22 +133,25 @@ for (const weg of EDELSTEIN_WEGE) {
   });
 }
 
-test('BroJeton-Pakete kosten Muenzen, und aus der App gibt es sie nicht', async (t) => {
-  // Dieselbe Route wie die Muenzpakete, aber eine andere Sperre: Sie kosten
-  // keine Edelsteine, sind in der App aber nutzlos — dort gibt es seit dem
-  // 27.12.2026 keinen Pokertisch.
+test('BroJeton-Pakete kosten Muenzen: auf der Webseite wie bisher, aus der App abgewiesen', async (t) => {
+  // Tom, 27.12.2026: Die App ist jugendfrei und hat kein Poker, die Webseite ist
+  // ab 18. BroJetons taugen nur fuer den Pokertisch, deshalb verkauft die App
+  // sie nicht mehr — auch nicht an eine aeltere Fassung, die das Regal noch
+  // zeigt. Muenzen als Waehrung bleiben erlaubt; die Ablehnung kommt nicht von
+  // der Edelstein-Sperre, sondern davon, dass Poker hier nicht zum Umfang zaehlt.
   const s = await setup();
   t.after(() => s.close());
+  assert.ok(JETONPAKETE.length > 0);
   for (const paket of JETONPAKETE) {
     const url = `/api/shop/pakete/${paket.id}/buy`;
     const vorher = await s.zustand();
     for (const origin of APP_ORIGINS) {
       const res = await s.post(url, origin);
       assert.equal(res.statusCode, 404, `${origin} ${paket.id}: ${res.body}`);
-      assert.equal(res.json().code, 'nichtImUmfang');
-      assert.deepEqual(await s.zustand(), vorher, `${origin} ${paket.id}: nichts gebucht`);
+      assert.equal(res.json().code, 'nichtImUmfang', `${origin} ${paket.id}`);
     }
-    // Gegenprobe: Auf der Webseite geht derselbe Kauf durch und kostet nur Muenzen.
+    assert.deepEqual(await s.zustand(), vorher, `${paket.id}: nichts abgebucht, nichts gutgeschrieben`);
+
     const web = await s.post(url, WEB);
     assert.equal(web.statusCode, 200, `${paket.id}: ${web.body}`);
     assert.deepEqual(await s.stand(), {

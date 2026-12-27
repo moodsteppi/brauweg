@@ -143,13 +143,15 @@ test('an den Trinktisch der Webseite kommt aus der App niemand', async (t) => {
 test('Gruppe: führt die Webseite und sitzt einer in der App, startet die jugendfreie Fassung', async (t) => {
   const s = await setup();
   t.after(() => s.close());
-  const ruf = async (wer: 'anna' | 'ben', ausApp: boolean, method: 'GET' | 'POST', url: string, payload?: object) => {
+  const ruf = async (wer: 'anna' | 'ben', ausApp: boolean, method: 'GET' | 'POST' | 'PUT', url: string, payload?: object) => {
     const res = await s.app.inject({ method, url, headers: await s[wer](ausApp), ...(payload ? { payload } : {}) });
     assert.equal(res.statusCode, 200, `${url}: ${res.body}`);
     return res.json();
   };
   const { code } = await ruf('anna', false, 'POST', '/api/gruppe/code');
   await ruf('ben', true, 'POST', `/api/gruppe/beitreten/${code}`);
+  // Erst wählen, dann zusagen: Ein Spielwechsel hebt jede Zusage auf.
+  await ruf('anna', false, 'PUT', '/api/gruppe/modus', { spiel: 'partykiste', auffuellen: 'bots' });
   await ruf('ben', true, 'POST', '/api/gruppe/bereit', { bereit: true });
   await ruf('anna', false, 'POST', '/api/gruppe/start', { spiel: 'partykiste', auffuellen: 'bots' });
   const stand = await ruf('anna', false, 'GET', '/api/gruppe');

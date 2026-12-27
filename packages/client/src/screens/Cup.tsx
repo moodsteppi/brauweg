@@ -3,10 +3,13 @@ import { api, type Me } from '../api';
 import { t, zahl } from '../i18n';
 import { tf, tn } from '../i18n/einsetzen';
 import { CupPokal } from '../cup/CupPokal';
-import { CUP_START_MS, type CupStand, type CupZeile } from '../cup/sicht';
+import { CupKopfbild } from '../cup/CupKopfbild';
+import { CupSpielkarte } from '../cup/CupSpielkarte';
+import { CupVerlauf } from '../cup/CupVerlauf';
+import { cupDatum } from '../cup/datum';
+import { CUP_START_MS, type CupSpielHeute, type CupStand, type CupZeile } from '../cup/sicht';
 import { figurVonSkin } from '../spind/skin';
 import { portraitVon } from '../startseite/lobby';
-import { bannerFuer } from './StartNeu';
 import { Fehler, Laedt, Leer } from './Zustand';
 import './cup.css';
 
@@ -15,20 +18,12 @@ import './cup.css';
  * verschoben vom 24.–31.12., weil er zum 24.12. nicht in der Produktion war).
  *
  * Gezeigt wird nur, was der Server liefert (`GET /api/cup`, src/cup-dienst.ts):
- * heute zählende Runden, Rangliste, eigener Platz, Platz je Spiel, Boost-Plan. Die Pokal-Formel
- * steht allein im Server (src/cup.ts); hier stehen nur ihre Worte.
+ * Tagesstand je Spiel, Rangliste, eigener Platz, Boost-Plan, Verlauf. Die
+ * Pokal-Formel steht allein im Server (src/cup.ts); hier stehen nur ihre Worte.
  *
- * Gestaltung nach DESIGN.md („Nachtblau & Gold"), weihnachtlich über eigene
- * Zeichnungen (Pokal mit Stechpalme, Schnee, Girlande) statt Emojis. Die
- * eigene Zeile klebt unten, damit man sich nie suchen muss. Der Schmuck
- * stammt noch vom Weihnachtsturnier und ist beim Verschieben geblieben.
+ * Gestaltung „Drachenparade" (Tom, 27.12.2026), eigene Zeichnungen statt
+ * Emojis. Die eigene Zeile klebt unten, damit man sich nie suchen muss.
  */
-
-function datum(tag: string): string {
-  const [j, m, d] = tag.split('-').map(Number) as [number, number, number];
-  const wt = new Date(Date.UTC(j, m - 1, d)).getUTCDay();
-  return tf('cup.datum', { wt: t(`cup.tag.${wt}`), d, m });
-}
 
 function Portrait({ skin, groesse }: { skin: string | null; groesse: number }): React.JSX.Element {
   return (
@@ -46,7 +41,7 @@ function Portrait({ skin, groesse }: { skin: string | null; groesse: number }): 
 function Pokale({ n, gross = false }: { n: number; gross?: boolean }): React.JSX.Element {
   return (
     <span className={`cup-zahl${gross ? ' is-gross' : ''}`}>
-      <CupPokal groesse={gross ? 22 : 16} />
+      <CupPokal groesse={gross ? 26 : 20} />
       {zahl(n)}
     </span>
   );
@@ -68,32 +63,20 @@ function useCountdown(ziel: number, an: boolean): string {
 }
 
 /** Ohne Stand (Laden, Fehler) bleibt der Titel stehen: Man soll sehen, wo man ist. */
-function Kopf({ stand }: { stand: CupStand | null }): React.JSX.Element {
+function Kopf({ stand, aktiv }: { stand: CupStand | null; aktiv: boolean }): React.JSX.Element {
   const tagNr = stand ? stand.plan.findIndex((p) => p.tag === stand.heute) + 1 : 0;
   const rest = stand ? stand.plan.length - tagNr : 0;
   const countdown = useCountdown(CUP_START_MS, stand?.phase === 'vorher' && !stand.probeTag);
   return (
     <header className="cup-kopf">
-      <div className="cup-schnee" aria-hidden="true">
-        {Array.from({ length: 14 }, (_, i) => (
-          <span key={i} style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i * 0.9) % 7}s`, animationDuration: `${7 + (i % 5)}s` }} />
-        ))}
-      </div>
-      <svg className="cup-girlande" viewBox="0 0 390 28" preserveAspectRatio="none" aria-hidden="true">
-        <path d="M0 4 Q 49 26 98 6 T 195 6 T 292 6 T 390 4" fill="none" stroke="#2e8b57" strokeWidth="6" strokeLinecap="round" />
-        <path d="M0 4 Q 49 26 98 6 T 195 6 T 292 6 T 390 4" fill="none" stroke="#14532d" strokeWidth="2" strokeDasharray="2 7" />
-        {[40, 98, 150, 195, 245, 292, 345].map((x, i) => (
-          <circle key={x} cx={x} cy={i % 2 ? 7 : 14} r="4" fill={i % 3 === 0 ? '#f5c02e' : '#d94b55'} stroke="#3b0a0a" strokeWidth="1" />
-        ))}
-      </svg>
+      <CupKopfbild aktiv={aktiv} />
       <div className="cup-held">
-        <CupPokal groesse={72} className="cup-held-pokal" />
-        <div>
-          <h1 className="cup-titel">{t('cup.titel')}</h1>
-          <p className="cup-unterzeile">{t('cup.unterzeile')}</p>
-        </div>
+        <h1 className="cup-titel">
+          {t('cup.titel')} <span className="cup-jahr">2027</span>
+        </h1>
+        <p className="cup-unterzeile">{t('cup.unterzeile')}</p>
       </div>
-      {stand && <div className="cup-status">
+      {stand && <div className={`cup-status${stand.phase === 'vorbei' || stand.phase === 'aus' ? ' is-allein' : ''}`}>
         {stand.phase === 'vorher' && (
           <>
             <span className="cup-oberzeile">{t('cup.phase.vorher')}</span>
@@ -103,6 +86,11 @@ function Kopf({ stand }: { stand: CupStand | null }): React.JSX.Element {
         {stand.phase === 'laeuft' && (
           <>
             <span className="cup-oberzeile">{tf('cup.phase.laeuft', { tag: tagNr, von: stand.plan.length })}</span>
+            <span className="cup-tage" aria-hidden="true">
+              {stand.plan.map((p, i) => (
+                <i key={p.tag} className={i + 1 === tagNr ? 'is-heute' : i + 1 < tagNr ? 'is-vorbei' : undefined} />
+              ))}
+            </span>
             <strong className="cup-uhr">{rest > 0 ? tn('cup.phase.restTage', rest) : t('cup.phase.letzterTag')}</strong>
           </>
         )}
@@ -110,51 +98,8 @@ function Kopf({ stand }: { stand: CupStand | null }): React.JSX.Element {
           <strong className="cup-uhr">{t('cup.phase.vorbei')}</strong>
         )}
       </div>}
-      {stand?.probeTag && <p className="cup-probe">{tf('cup.probe', { tag: datum(stand.probeTag) })}</p>}
+      {stand?.probeTag && <p className="cup-probe">{tf('cup.probe', { tag: cupDatum(stand.probeTag) })}</p>}
     </header>
-  );
-}
-
-/**
- * Was heute zählt: je gespieltem Spiel so viele Plätze, wie Runden gewertet
- * werden. Leere Plätze bleiben sichtbar — daran sieht man, wo noch Pokale
- * zu holen sind. Auswahl und Summen kommen fertig vom Server.
- */
-function Heute({ stand, onPick }: { stand: CupStand; onPick: (gameId: string) => void }): React.JSX.Element {
-  const max = stand.rundenJeSpiel;
-  return (
-    <section className="cup-abschnitt cup-heute">
-      <h2 className="cup-h2">{t('cup.heute.titel')}</h2>
-      {stand.ich.heuteSpiele.length === 0 ? (
-        <Leer text={t('cup.heute.leer')} />
-      ) : (
-        <ul className="cup-heute-liste">
-          {stand.ich.heuteSpiele.map((sp) => (
-            <li key={sp.spiel} className="cup-karte cup-heute-spiel">
-              <button type="button" className="cup-heute-kopf" onClick={() => onPick(sp.spiel)}>
-                <span className="cup-heute-name">{t(`game.${sp.spiel}`)}</span>
-                <span className="cup-heute-summe">
-                  <Pokale n={sp.pokale} />
-                </span>
-              </button>
-              <ol className="cup-heute-plaetze">
-                {Array.from({ length: max }, (_, i) => {
-                  const r = sp.runden[i];
-                  return (
-                    <li key={i} className={`cup-heute-platz${r ? '' : ' is-leer'}`}>
-                      {r ? zahl(r.pokale) : '–'}
-                    </li>
-                  );
-                })}
-              </ol>
-              <span className="cup-leise cup-heute-stand">
-                {tf('cup.heute.gezaehlt', { n: sp.runden.length, von: max })}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
   );
 }
 
@@ -171,8 +116,8 @@ function Podest({ top, meId }: { top: readonly CupZeile[]; meId: string }): Reac
             className={`cup-stufe ${stufe[i]}${z.accountId === meId ? ' is-du' : ''}`}
             aria-label={tf('cup.rangliste.aria', { platz: z.platz, name: z.name, pokale: z.pokale })}
           >
-            {i === 1 && <CupPokal groesse={34} className="cup-krone" />}
-            <Portrait skin={z.skin} groesse={i === 1 ? 76 : 60} />
+            {i === 1 && <CupPokal groesse={44} className="cup-krone" />}
+            <Portrait skin={z.skin} groesse={i === 1 ? 70 : 56} />
             <span className="cup-stufe-name">{z.accountId === meId ? t('cup.du') : z.name}</span>
             <Pokale n={z.pokale} />
             <span className="cup-sockel">
@@ -235,7 +180,7 @@ export function Cup({
   if (!stand) {
     return (
       <div className="cup">
-        <Kopf stand={null} />
+        <Kopf stand={null} aktiv={aktiv} />
         {fehler ? <Fehler text={t('cup.fehler')} knopf={t('cup.nochmal')} onKnopf={laden} /> : <Laedt text={t('cup.laedt')} />}
       </div>
     );
@@ -248,6 +193,14 @@ export function Cup({
   const meine = stand.rangliste.find((z) => z.accountId === me.id);
   const top = stand.rangliste.slice(0, 3);
   const rest = stand.rangliste.slice(3);
+  // Ein älterer Server kennt die Liste noch nicht; dann fehlt nur der Abschnitt.
+  const cupSpiele = stand.cupSpiele ?? [];
+  const voll = (s: CupSpielHeute): boolean => s.runden >= stand.rundenJeSpiel;
+  // Wo noch Runden offen sind, steht vorn; sonst bleibt die Reihenfolge des Servers.
+  const alle = stand.phase === 'laeuft' && !ich.gast ? [...cupSpiele.filter((s) => !voll(s)), ...cupSpiele.filter(voll)] : cupSpiele;
+  /** Böller nur am laufenden Tag und nur mit Konto: Vorher und für Gäste gibt es keinen Stand zu zeigen. */
+  const tagesstand = (spiel: string): CupSpielHeute | undefined =>
+    stand.phase === 'laeuft' && !ich.gast ? cupSpiele.find((s) => s.spiel === spiel) : undefined;
 
   return (
     <div className="cup">
@@ -259,7 +212,7 @@ export function Cup({
           {stand.probeTag ? `Dev-Modus · Probe-Cup ${stand.probeTag.slice(8, 10)}.${stand.probeTag.slice(5, 7)}. an` : 'Dev-Modus'}
         </a>
       )}
-      <Kopf stand={stand} />
+      <Kopf stand={stand} aktiv={aktiv} />
 
       {ich.gast && (
         <section className="cup-karte cup-gast">
@@ -276,24 +229,12 @@ export function Cup({
         <section className="cup-abschnitt">
           <h2 className="cup-h2">{stand.phase === 'vorher' ? t('cup.boost.start') : t('cup.boost.heute')}</h2>
           <div className="cup-boosts">
-            {boostTag.boosts.map((b) => {
-              // Nur am laufenden Tag: Vor dem Start stehen hier die Boosts von morgen.
-              const meins = stand.phase === 'laeuft' ? stand.cupSpiele.find((s) => s.spiel === b.spiel) : undefined;
-              return (
-              <button type="button" key={b.spiel} className={`cup-boost${b.faktor >= 2 ? ' is-doppelt' : ''}`} onClick={() => onPick(b.spiel)}>
-                <img src={bannerFuer(b.spiel)} alt="" draggable={false} />
-                <span className="cup-boost-faktor">{tf('cup.boost.faktor', { f: zahl(b.faktor) })}</span>
-                <span className="cup-boost-name">{t(`game.${b.spiel}`)}</span>
-                {meins && <span className="cup-boost-stand">{tf('cup.heute.kurz', { n: meins.runden, von: stand.rundenJeSpiel })}</span>}
-                <span className="cup-boost-los">{t('cup.boost.spielen')}</span>
-              </button>
-              );
-            })}
+            {boostTag.boosts.map((b) => (
+              <CupSpielkarte key={b.spiel} spiel={b.spiel} faktor={b.faktor} stand={tagesstand(b.spiel)} jeSpiel={stand.rundenJeSpiel} zeile={t('cup.boost.spielen')} onPick={onPick} />
+            ))}
           </div>
         </section>
       )}
-
-      {stand.phase === 'laeuft' && <Heute stand={stand} onPick={onPick} />}
 
       <section className="cup-abschnitt">
         <div className="cup-h2-zeile">
@@ -304,6 +245,8 @@ export function Cup({
           <Leer text={stand.phase === 'vorher' ? t('cup.rangliste.leerVorher') : t('cup.rangliste.leer')} />
         ) : (
           <>
+            <img className="cup-flug is-l" src="/hub/cup-drache/27-rosa.webp" alt="" draggable={false} />
+            <img className="cup-flug is-r" src="/hub/cup-drache/27-minze.webp" alt="" draggable={false} />
             <Podest top={top} meId={me.id} />
             {rest.length > 0 && (
               <ol className="cup-liste" start={4}>
@@ -316,25 +259,14 @@ export function Cup({
         )}
       </section>
 
-      {!ich.gast && (
+      {alle.length > 0 && (
         <section className="cup-abschnitt">
-          <h2 className="cup-h2">{t('cup.spiele.titel')}</h2>
-          {ich.spiele.length === 0 ? (
-            <Leer text={t('cup.spiele.leer')} />
-          ) : (
-            <ul className="cup-spiele">
-              {ich.spiele.map((sp) => (
-                <li key={sp.spiel} className={`cup-spiel${sp.platz <= 3 ? ' is-vorn' : ''}`}>
-                  <img src={bannerFuer(sp.spiel)} alt="" draggable={false} />
-                  <span className="cup-spiel-text">
-                    <strong>{t(`game.${sp.spiel}`)}</strong>
-                    <span>{tf('cup.spiele.platz', { platz: sp.platz, von: sp.von })}</span>
-                  </span>
-                  <Pokale n={sp.pokale} />
-                </li>
-              ))}
-            </ul>
-          )}
+          <h2 className="cup-h2">{t('cup.alle.titel')}</h2>
+          <div className="cup-alle">
+            {alle.map((s) => (
+              <CupSpielkarte key={s.spiel} klein spiel={s.spiel} faktor={s.boost} stand={tagesstand(s.spiel)} platz={s.platz} von={s.von} jeSpiel={stand.rundenJeSpiel} onPick={onPick} />
+            ))}
+          </div>
         </section>
       )}
 
@@ -347,7 +279,7 @@ export function Cup({
             return (
               <li key={p.tag} className={`cup-plantag${i === heuteIdx ? ' is-heute' : ''}${heuteIdx >= 0 && i < heuteIdx ? ' is-vorbei' : ''}`}>
                 <span className="cup-plantag-datum">
-                  {datum(p.tag)}
+                  {cupDatum(p.tag)}
                   {marke && <em>{marke}</em>}
                 </span>
                 <span className="cup-plantag-spiele">
@@ -364,13 +296,19 @@ export function Cup({
       </section>
 
       <section className="cup-abschnitt">
-        <h2 className="cup-h2">{t('cup.regeln.titel')}</h2>
+        <h2 className="cup-h2">
+          {t('cup.regeln.titel')} <CupPokal groesse={24} />
+        </h2>
         <ol className="cup-karte cup-regeln">
           {[1, 2, 3, 4, 5, 6, 7].map((n) => (
-            <li key={n}>{t(`cup.regeln.${n}`)}</li>
+            // Der Spielname kommt aus dem Woerterbuch: In der App heisst Filler
+            // „Farbduell“ (APP_NAMEN), und die Regel soll nennen, was man findet.
+            <li key={n}>{tf(`cup.regeln.${n}`, { filler: t('game.filler') })}</li>
           ))}
         </ol>
       </section>
+
+      {(!ich.gast || ich.runden > 0) && stand.phase !== 'vorher' && <CupVerlauf stand={stand} />}
 
       {/* Die eigene Zeile, immer sichtbar (Tom: „die eigene Zeile immer sichtbar"). */}
       {!ich.gast && (

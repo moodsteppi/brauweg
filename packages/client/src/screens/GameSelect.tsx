@@ -180,6 +180,8 @@ export function GameSelect({
   const [schrankOffen, setSchrankOffen] = useState(false);
   /** Gast im Cup-Reiter: Konto anlegen (screens/Cup.tsx). */
   const [cupSichern, setCupSichern] = useState(false);
+  /** Vom Cup-Reiter in die Lobby: das dort angetippte Spiel (StartGruppe, `vorwahl`). */
+  const [vorwahl, setVorwahl] = useState<string | null>(null);
   /** Offener Spind und sein Reiter (neues Profil), sonst null. */
   const [spindOffen, setSpindOffen] = useState<Reiter | null>(null);
   /** Profil mit Spind gilt, wo die neue Startseite gilt — dieselbe Probe. */
@@ -326,6 +328,8 @@ export function GameSelect({
                 onSolo={soloStarten}
                 onLernen={oeffneTutorial}
                 onGuthaben={onAvatarChange}
+                vorwahl={vorwahl}
+                onVorwahlDa={() => setVorwahl(null)}
               />
             </Suspense>
           );
@@ -348,7 +352,7 @@ export function GameSelect({
           />
         );
       case 'cup':
-        return <Cup me={me} aktiv={tab === 'cup'} onPick={onPick} onSichern={() => setCupSichern(true)} />;
+        return <Cup me={me} aktiv={tab === 'cup'} onPick={neueStartseite ? (spiel) => { setVorwahl(spiel); setTab('spielen'); } : onPick} onSichern={() => setCupSichern(true)} />;
       case 'blatt':
         return (
           <SammlungNeu

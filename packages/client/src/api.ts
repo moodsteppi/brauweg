@@ -1663,7 +1663,7 @@ export const api = {
     request<CupStand>(`/cup/dev?tag=${encodeURIComponent(tag)}`, { headers: { 'x-dev-passwort': kennwort } }),
   /** Dev-Bereich: eine Testrunde für sich selbst buchen. */
   cupDevRunde: (kennwort: string, runde: { spiel: string; platz: number; gegner: 'bots' | 'menschen'; tag: string }) =>
-    request<{ tag: string; boost: number; pokale: number; plus: number; sitze: number; platz: number }>('/cup/dev/runde', {
+    request<{ tag: string; boost: number; pokale: number; sitze: number; platz: number; plus: number }>('/cup/dev/runde', {
       method: 'POST',
       body: JSON.stringify(runde),
       headers: { 'x-dev-passwort': kennwort },
@@ -1711,6 +1711,8 @@ export const api = {
   melden: (accountId: string, grund: Meldegrund, text?: string) =>
     post<{ ok: true }>(`/players/${accountId}/report`, { grund, ...(text ? { text } : {}) }),
 
+  freundescode: () => request<{ code: string }>('/friends/code'),
+  anfrageMitCode: (code: string) => post<{ status: 'pending' | 'accepted'; name: string }>('/friends/code', { code }),
   requestFriend: (accountId: string) =>
     post<{ status: 'pending' | 'accepted' }>(`/friends/${accountId}/request`),
   acceptFriend: (accountId: string) => post<{ ok: true }>(`/friends/${accountId}/accept`),
@@ -2023,6 +2025,7 @@ export interface GruppenSicht {
     bereit: boolean;
     online: boolean;
     emote: { art: GruppenEmote; nr: number } | null;
+    vorschlag?: GruppenVorschlag;
     /** Der getragene Skin (`skin-<figur>`) oder null — `figurVonSkin` (spind/skin.ts) macht die Figur daraus. */
     skin: string | null;
     /**
@@ -2042,6 +2045,8 @@ export interface GruppenSicht {
   /** Läuft eine gemeinsame Mitspielersuche: Restzeit und wie viele (mit Fremden) im Fenster. */
   /** `config`: Regelsatz des Suchfensters (seit dem 08.12.2026) — das Kartrennen liest daraus die Strecke zum Vorladen. */
   readonly suche: { gameId: string; restMs: number; suchende: number; config?: unknown } | null;
+  /** Nur beim Betroffenen: Nummer des zuletzt abgelehnten Vorschlags. */
+  readonly vorschlagAbgelehnt?: number;
   /** Spiel mit eigener Seite als Gruppenwahl (Göttingen Raid, Schuhkarton) und der Start dorthin — neue `nr` = alle gehen hin (12.12.2026). */
   readonly ziel?: Gruppenziel;
   /** Teamgröße des Raids, im Modus-Blatt gewählt (20.12.2026); fehlt bei einem älteren Server. */
@@ -2054,6 +2059,21 @@ export type Gruppenziel = 'raid' | 'schuhkarton';
 
 /** Solo, Duo, Trio, Squad — dieselben Kennungen wie `?modus=` des Raids. */
 export type RaidTeamgroesse = 'solo' | 'duo' | 'trio' | 'squad';
+
+/** Was ein Mitglied, das nicht führt, gern spielen würde (gruppe/dienst.ts). */
+export interface GruppenWunsch {
+  readonly spiel: string;
+  readonly art?: string | null;
+  readonly config?: unknown;
+  readonly auffuellen?: 'bots' | 'online' | 'keine';
+  readonly sitze?: number;
+  readonly runden?: number;
+  readonly teamgroesse?: RaidTeamgroesse;
+}
+export interface GruppenVorschlag extends GruppenWunsch {
+  readonly nr: number;
+  readonly hindernis?: 'gruppeZuGross' | 'spielGesperrt' | 'einstellungen';
+}
 
 export interface GruppenAbruf {
   readonly gruppe: GruppenSicht | null;
@@ -2094,8 +2114,12 @@ export const gruppeApi = {
   modus: (spiel: string, art: string | null, config?: unknown, auffuellen?: 'bots' | 'online' | 'keine', sitze?: number, runden?: number) =>
     put<GruppenSicht>('/gruppe/modus', { spiel, art, auffuellen, ...(config !== undefined ? { config: jugendfrei(spiel, config) } : {}), ...(sitze ? { sitze } : {}), ...(runden ? { runden } : {}) }),
   /** Spiel mit eigener Seite als Gruppenwahl; `los` schickt alle Mitglieder mit der Gruppenkennung dorthin. */
-  ziel: (ziel: Gruppenziel | null, los = false, teamgroesse?: RaidTeamgroesse) =>
-    put<GruppenSicht>('/gruppe/ziel', { ziel, los, ...(teamgroesse ? { teamgroesse } : {}) }),
+  ziel: (ziel: Gruppenziel | null, los = false, teamgroesse?: RaidTeamgroesse, countdown = false) =>
+    put<GruppenSicht>('/gruppe/ziel', { ziel, los, ...(teamgroesse ? { teamgroesse } : {}), ...(countdown ? { countdown } : {}) }),
+  vorschlag: (wunsch: GruppenWunsch) => put<GruppenSicht>('/gruppe/vorschlag', wunsch),
+  vorschlagZuruecknehmen: () => post<GruppenSicht>('/gruppe/vorschlag/zuruecknehmen'),
+  vorschlagUebernehmen: (von: string, nr: number) => post<GruppenSicht>(`/gruppe/vorschlag/${von}/uebernehmen`, { nr }),
+  vorschlagAblehnen: (von: string, nr: number) => post<GruppenSicht>(`/gruppe/vorschlag/${von}/ablehnen`, { nr }),
   /** Mit Modus: Wahl und Start in EINEM Aufruf, kein Wettlauf mit einem früheren Modus-Update. */
   start: async (spiel?: string, art?: string | null, roh?: unknown, auffuellen: 'bots' | 'online' | 'keine' = 'bots', countdown = false, sitze?: number, runden?: number) => {
     const config = spiel ? await appRegelsatz(spiel, roh) : roh;

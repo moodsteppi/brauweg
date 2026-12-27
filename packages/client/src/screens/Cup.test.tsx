@@ -1,13 +1,13 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Me } from '../api';
-import type { CupStand } from '../cup/sicht';
+import type { CupStand, CupVerlauf } from '../cup/sicht';
 import { cupReiterSichtbar } from '../cup/sicht';
 
-const { stand } = vi.hoisted(() => ({ stand: { wert: null as unknown } }));
+const { stand, verlauf } = vi.hoisted(() => ({ stand: { wert: null as unknown }, verlauf: vi.fn<(vor?: string) => Promise<CupVerlauf>>() }));
 vi.mock('../api', async () => {
   const echt = await vi.importActual<typeof import('../api')>('../api');
-  return { ...echt, api: { ...echt.api, cup: () => Promise.resolve(stand.wert) } };
+  return { ...echt, api: { ...echt.api, cup: () => Promise.resolve(stand.wert), cupVerlauf: (vor?: string) => verlauf(vor) } };
 });
 
 import { Cup } from './Cup';
@@ -29,7 +29,11 @@ function basis(teil: Partial<CupStand> = {}): CupStand {
     })),
     teilnehmer: 5,
     rundenJeSpiel: 3,
-    cupSpiele: [{ spiel: 'tafelrunde', boost: 2, runden: 1, pokale: 8, zuSchlagen: null, platz: 2, von: 4 }],
+    cupSpiele: [
+      { spiel: 'tafelrunde', boost: 2, runden: 1, pokale: 8, zuSchlagen: null, platz: 2, von: 4 },
+      { spiel: 'maumau', boost: 1.5, runden: 3, pokale: 30, zuSchlagen: 6, platz: 1, von: 7 },
+      { spiel: 'skat', boost: 1, runden: 2, pokale: 30, zuSchlagen: null, platz: 2, von: 9 },
+    ],
     rangliste: [
       { platz: 1, accountId: 'a', name: 'Kiebitz', skin: null, pokale: 300, runden: 9 },
       { platz: 2, accountId: 'b', name: 'Ben', skin: 'skin-weihnacht', pokale: 210, runden: 7 },
@@ -45,6 +49,7 @@ function basis(teil: Partial<CupStand> = {}): CupStand {
 describe('Cup-Reiter', () => {
   beforeEach(() => {
     stand.wert = basis();
+    verlauf.mockReset().mockResolvedValue({ runden: [], weiter: null });
   });
 
   it('zeigt Podest, Liste, eigene Zeile, Boosts und Platz je Spiel', async () => {
@@ -58,12 +63,41 @@ describe('Cup-Reiter', () => {
     expect(screen.getByText('Tag 3 von 7')).toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent('Platz 4');
     expect(screen.getByRole('status')).toHaveTextContent('+30 heute');
-    expect(screen.getByRole('button', { name: /Tafelrunde/ })).toHaveTextContent('×2');
     expect(screen.getByText('Platz 2 von 9')).toBeInTheDocument();
     expect(screen.getByText('Heute')).toBeInTheDocument();
     expect(screen.getByText('Morgen')).toBeInTheDocument();
-    expect(screen.getByText('2 von 3 Runden gezählt')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Tafelrunde/ })).toHaveTextContent('1 von 3');
+  });
+
+  it('zeigt auf den Spielkarten den Tagesstand; volle Spiele stehen hinten und bleiben spielbar', async () => {
+    const onPick = vi.fn();
+    render(<Cup me={ICH} aktiv onPick={onPick} onSichern={() => {}} />);
+    const geboostet = within((await screen.findByRole('heading', { name: 'Heute geboostet' })).closest('section')!);
+    const offen = geboostet.getByRole('button', { name: /Tafelrunde/ });
+    expect(offen).toHaveTextContent('×2');
+    expect(offen).toHaveTextContent('Jetzt spielen');
+    expect(within(offen).getByRole('img', { name: '1 von 3 Runden gespielt' })).toBeInTheDocument();
+    const voll = geboostet.getByRole('button', { name: /Mau-Mau/ });
+    expect(within(voll).getByRole('img', { name: '3 von 3 Runden gespielt' })).toBeInTheDocument();
+    expect(voll).toHaveTextContent('Jetzt spielen');
+    fireEvent.click(voll);
+    expect(onPick).toHaveBeenCalledWith('maumau');
+    const alle = within(screen.getByRole('heading', { name: 'Alle Cup-Spiele' }).closest('section')!).getAllByRole('button');
+    expect(alle.map((k) => k.querySelector('.cup-boost-name')?.textContent)).toEqual(['Tafelrunde', 'Skat', 'Mau-Mau']);
+  });
+
+  it('der Verlauf steht nach Tagen, nennt ersetzte Runden und lädt ältere nach', async () => {
+    const runde = (tag: string, spiel: string, zaehlt = true) => ({ zeit: `${tag}T12:00:00Z`, tag, spiel, platz: 1, sitze: 4, pokale: 9, boost: 1, zaehlt });
+    verlauf
+      .mockResolvedValueOnce({ runden: [runde('2027-01-03', 'skat', false), runde('2027-01-02', 'golf')], weiter: 'p2' })
+      .mockResolvedValueOnce({ runden: [runde('2027-01-01', 'doppelkopf')], weiter: null });
+    render(<Cup me={ICH} aktiv onPick={() => {}} onSichern={() => {}} />);
+    const abschnitt = (await screen.findByRole('heading', { name: 'Dein Verlauf' })).closest('section')!;
+    expect(await within(abschnitt).findByRole('heading', { name: 'So 3.1.' })).toBeInTheDocument();
+    expect(within(abschnitt).getAllByText('zählt nicht mehr')).toHaveLength(1);
+    fireEvent.click(within(abschnitt).getByRole('button', { name: 'Mehr anzeigen' }));
+    expect(await within(abschnitt).findByText('Doppelkopf')).toBeInTheDocument();
+    expect(verlauf).toHaveBeenLastCalledWith('p2');
+    expect(within(abschnitt).queryByRole('button', { name: 'Mehr anzeigen' })).toBeNull();
   });
 
   it('Gäste sehen den Hinweis zum Konto statt einer eigenen Zeile', async () => {
@@ -74,6 +108,8 @@ describe('Cup-Reiter', () => {
     knopf.click();
     expect(onSichern).toHaveBeenCalled();
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    // Ohne Konto gibt es keinen Tagesstand, der zählt.
+    expect(screen.queryByRole('img', { name: /Runden gespielt/ })).toBeNull();
   });
 
   it('vor dem Start: Countdown und die Boosts des ersten Tages', async () => {
@@ -88,7 +124,7 @@ describe('Cup-Reiter', () => {
     const laden = vi.fn<() => Promise<CupStand>>().mockRejectedValueOnce(new Error('Funkloch')).mockResolvedValue(basis());
     render(<Cup me={ICH} aktiv laden={laden} onPick={() => {}} onSichern={() => {}} />);
     const meldung = await screen.findByRole('alert');
-    expect(screen.getByRole('heading', { name: 'Neujahrscup' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Neujahrscup 2027' })).toBeInTheDocument();
     // „Zieh gleich noch einmal" beschrieb eine Geste, die es nicht gibt: Der Satz passt jetzt zum Knopf.
     expect(meldung).not.toHaveTextContent(/zieh/i);
     fireEvent.click(within(meldung).getByRole('button', { name: 'Erneut versuchen' }));
