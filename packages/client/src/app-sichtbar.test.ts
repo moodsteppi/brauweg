@@ -19,7 +19,35 @@ it('was der Server hier ausschließt, ist weg; der Rest bleibt', async () => {
   expect(umfang.imKalender('easypoker')).toBe(false);
   expect(umfang.imUmfang('easypoker')).toBe(false);
   expect(inAppSichtbar('partykiste')).toBe(true);
-  // Ein älterer Server schickt das Feld nicht.
+  // Ein älterer Server schickt das Feld nicht: Auf der Webseite fehlt dann nichts.
   umfang.setzeNichtHier(undefined);
   expect(inAppSichtbar('easypoker')).toBe(true);
+});
+
+/*
+ * Apple prüft die neue App gegen die alte Produktion, und die kennt weder
+ * `nichtHier` noch die Zähmung der Partykiste.
+ */
+it('App gegen einen alten Server: kein Poker, Partykiste jugendfrei', async () => {
+  vi.doMock('./laufzeit', async (echt) => ({ ...(await echt<typeof import('./laufzeit')>()), inApp: true }));
+  const umfang = await import('./umfang');
+  const { inAppSichtbar } = await import('./app-sichtbar');
+  const { jugendfrei, spielartErlaubt } = await import('./app-inhalt');
+  // Schon vor /api/me …
+  expect(inAppSichtbar('easypoker')).toBe(false);
+  // … und wenn die Antwort das Feld nicht hat.
+  umfang.setzeNichtHier(undefined);
+  expect(umfang.imUmfang('easypoker')).toBe(false);
+  expect(inAppSichtbar('partykiste')).toBe(true);
+  // Nennt der Server eine Liste, gilt die.
+  umfang.setzeNichtHier([]);
+  expect(inAppSichtbar('easypoker')).toBe(true);
+
+  expect(jugendfrei('partykiste', { trinkmodus: true, inhaltsHaerte: 3, modus: 'eskalation', schluckFaktor: 2 })).toEqual({
+    trinkmodus: false, inhaltsHaerte: 1, modus: 'turnier', variante: 'turnier', schluckFaktor: 2,
+  });
+  expect(spielartErlaubt('partykiste', 'eskalation')).toBe(false);
+  const doko = { trinkmodus: true };
+  expect(jugendfrei('doppelkopf', doko)).toBe(doko);
+  vi.doUnmock('./laufzeit');
 });

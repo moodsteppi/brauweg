@@ -21,6 +21,8 @@
  * erst nach `/api/me` erscheint — und `/api/me` setzt ihn (api.ts).
  */
 
+import { inApp } from './laufzeit';
+
 let frei: ReadonlySet<string> | null = null;
 
 /**
@@ -43,16 +45,24 @@ let kalenderFrei: ReadonlySet<string> | null = null;
 /**
  * Was es auf dieser Plattform gar nicht gibt (`nichtHier` in `/api/me`), egal
  * was Umfang und Tuerchen sagen: seit dem 27.12.2026 Poker in der App, sie ist
- * jugendfrei (Tom). Ein aelterer Server kennt das Feld nicht — dann nichts.
+ * jugendfrei (Tom).
+ *
+ * `null` = der Server hat noch nichts gesagt: vor der ersten Antwort, oder weil
+ * er zu alt ist und das Feld nicht kennt. Dann gilt in der App die Vorgabe.
+ * Apple prueft eine neue App gegen die alte Produktion; ohne sie stuende dort
+ * genau in der Pruefung wieder Poker. Schickt der Server eine Liste, gilt die.
  */
-let nichtHier: ReadonlySet<string> = new Set();
+let nichtHier: ReadonlySet<string> | null = null;
+const NICHT_IN_DER_APP: ReadonlySet<string> = new Set(['easypoker']);
 
 export function setzeNichtHier(liste: readonly string[] | null | undefined): void {
-  nichtHier = new Set(Array.isArray(liste) ? liste : []);
+  nichtHier = Array.isArray(liste) ? new Set(liste) : null;
 }
 
 export function gibtEsHier(kennung: string): boolean {
-  return !nichtHier.has(kennung);
+  if (nichtHier) return !nichtHier.has(kennung);
+  // Erst hier gefragt, nicht beim Laden: laufzeit.ts importiert diese Datei selbst.
+  return !(inApp && NICHT_IN_DER_APP.has(kennung));
 }
 
 /** Was die Kalender-Sperre betrifft: Spiele und Solo-Spiele — nicht Shop, Clan, Profil, Lernpfad. */

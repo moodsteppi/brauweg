@@ -34,6 +34,12 @@ test('Strafpunkte statt Schlücke, nur harmlose Texte, der Rest bleibt', () => {
   assert.equal(vorgabe.trinkmodus, false);
   assert.equal(vorgabe.inhaltsHaerte, 1);
 
+  // Die Eskalation endet immer bei „derb“, egal welche Stufe eingestellt ist.
+  assert.deepEqual(
+    appRegeln(PARTY, { trinkmodus: false, inhaltsHaerte: 1, modus: 'eskalation', variante: 'eskalation' }),
+    { trinkmodus: false, inhaltsHaerte: 1, modus: 'turnier', variante: 'turnier' },
+  );
+
   // Andere Spiele haben nichts zu zähmen.
   const doko = { irgendwas: 1 };
   assert.equal(appRegeln('doppelkopf' as GameId, doko), doko);

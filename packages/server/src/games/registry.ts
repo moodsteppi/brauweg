@@ -467,6 +467,12 @@ const APP_ZAEHMUNG: Readonly<Partial<Record<GameId, (r: Regelsatz, s: AppInhalt)
     if (typeof r.inhaltsHaerte === 'number' && r.inhaltsHaerte > s.haerteMax) {
       neu.inhaltsHaerte = s.haerteMax;
     }
+    // Die Eskalation geht am Ende immer auf „derb“, egal welche Stufe
+    // eingestellt ist (`gewollteInhaltsHaerte` im Modul) — also ein Turnier.
+    if (r.modus === 'eskalation') {
+      neu.modus = 'turnier';
+      if (r.variante !== undefined) neu.variante = 'turnier';
+    }
     return neu;
   },
 };

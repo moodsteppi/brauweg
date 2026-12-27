@@ -39,6 +39,7 @@ import {
 } from './wahl';
 import { SpielAbschnitt } from '../../screens/SpielEinstieg';
 import { ansageFuer, type PartyMinispiel } from './sicht';
+import { spielartErlaubt } from '../../app-inhalt';
 import { tz } from './text';
 import { ThemenChips } from './ThemenChips';
 
@@ -132,7 +133,7 @@ export function PartyAuswahl({
             <AuswahlRaster
               label={tz('auswahl.modus')}
               spalten={2}
-              eintraege={MODI.map((m) => ({ kennung: m.kennung, titel: m.titel, untertitel: m.text }))}
+              eintraege={MODI.filter((m) => spielartErlaubt('partykiste', m.kennung)).map((m) => ({ kennung: m.kennung, titel: m.titel, untertitel: m.text }))}
               gewaehlt={modus}
               onWahl={(kennung) => onWahl({ ...wahl, modus: kennung })}
             />
@@ -209,7 +210,7 @@ export function PartyAuswahl({
           <AuswahlRaster
             label={tz('auswahl.modus')}
             spalten={2}
-            eintraege={MODI.map((m) => ({ kennung: m.kennung, titel: m.titel, untertitel: m.text }))}
+            eintraege={MODI.filter((m) => spielartErlaubt('partykiste', m.kennung)).map((m) => ({ kennung: m.kennung, titel: m.titel, untertitel: m.text }))}
             gewaehlt={modus}
             onWahl={(kennung) => onWahl({ ...wahl, modus: kennung })}
           />
