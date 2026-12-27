@@ -1708,6 +1708,98 @@
     padding-inline: 4px;
   }
 }
+/*
+ * Dasselbe hochkant, wo auch die linke Spalte zu eng wird: Bei zwei Gegnern reichte die Karte bis in den Stufenruf und
+ * unter „Abbrechen". Kopf und Karte rücken zusammen; „Abbrechen" sitzt knapp über dem ruhenden Stick (208 über
+ * `--unten`), und beim Zielen bleiben die Marken darunter.
+ *
+ * Unter 553 px fehlt rechts die Höhe für Übersicht und Laden. Dort sinken Angriff und Fähigkeiten gemeinsam in die 62
+ * freien Punkte unter dem Angriff — Größe und Abstände bleiben, und der Laden liegt nicht mehr auf der Ult (360 × 512).
+ */
+@media (orientation: portrait) and (max-height: 611px) {
+  .spiel:not([data-rechner]) {
+    --tiefer: clamp(0px, calc(553px - 100%), 50px);
+  }
+  .spiel:not([data-rechner]) .angriff {
+    bottom: calc(max(18px, env(safe-area-inset-bottom)) + 62px - var(--tiefer));
+  }
+  .spiel:not([data-rechner]) .plaetze {
+    bottom: calc(max(18px, env(safe-area-inset-bottom)) + 178px - var(--tiefer));
+  }
+  .spiel:not([data-rechner]) .kopf {
+    padding-block: 3px;
+  }
+  .spiel:not([data-rechner]) .seite b {
+    font-size: 22px;
+  }
+  .spiel:not([data-rechner]) .gegner {
+    top: calc(var(--oben) + 50px);
+  }
+  .spiel:not([data-rechner]) .gegnerblock {
+    zoom: 0.85;
+  }
+  .spiel:not([data-rechner]) .gegner[data-vier] .gegnerblock {
+    zoom: 0.72;
+  }
+  /* Bei zwei Gegnern fehlt die Höhe für alles: Ihre Zustände stehen auch über den Pinguinen, ein Tipp zeigt den Rest. */
+  .spiel:not([data-rechner]) .gegner[data-vier] .zustand {
+    display: none;
+  }
+  .spiel:not([data-rechner]) .abbruch {
+    bottom: calc(var(--unten) + 212px);
+  }
+  .spiel:not([data-rechner])[data-zielt] .staerkung {
+    max-height: 108px;
+    overflow: hidden;
+  }
+}
+/*
+ * Unter 540 (360 × 512) ist links kein Platz mehr für den Stufenruf: Er lag auf den eigenen Marken und auf 320 px auf Q.
+ * Er entfällt, denn die Übersicht pulst bei einem freien Punkt golden und öffnet dasselbe. Die Marken enden vor der
+ * Gegnerkarte. Beim Zielen zeigt die Karte zweier Gegner nur Leben und Fähigkeiten, sonst läge sie unter „Abbrechen".
+ */
+@media (orientation: portrait) and (max-height: 539px) {
+  .spiel:not([data-rechner]) .stufenruf {
+    display: none;
+  }
+  .spiel:not([data-rechner]):not([data-zielt]) .staerkung {
+    max-height: 150px;
+    overflow: hidden;
+  }
+  .spiel:not([data-rechner])[data-zielt] .gegner[data-vier] .gegnerzeile :is(u, u ~ *) {
+    display: none;
+  }
+}
+/*
+ * Sehr kurze Handys (iPhone SE der 1. Generation: 320 × 460). Die 50 sind aufgebraucht, unter die Minikarte passt nur
+ * noch ein Knopf. Die vier Teile stehen als Quadrat: Wachposten und Minikarte, darunter Laden und Übersicht, jede
+ * Spalte so breit wie ihr oberes Teil.
+ */
+@media (orientation: portrait) and (max-height: 499px) {
+  .spiel:not([data-rechner]) {
+    /* Oben, 4 Luft, Übersicht 44, 4 Luft, dann das „+" der Ult (346 - 50 über dem Rand). */
+    --karte: clamp(56px, calc(100% - var(--oben) - max(18px, env(safe-area-inset-bottom)) - 348px), 76px);
+  }
+  .spiel:not([data-rechner]) :is(.pfadknopf, .ladenknopf) {
+    padding-inline: 2px;
+    font-size: 11px;
+  }
+  .spiel:not([data-rechner]) .pfadknopf {
+    width: 63px;
+    border-radius: 14px;
+  }
+  .spiel:not([data-rechner]) .ladenknopf {
+    top: calc(var(--oben) + 48px);
+    right: calc(var(--rechts) + 63px + 5px);
+    width: 48px;
+    border-radius: 14px;
+  }
+  /* Zwei Gegner: Die Zahl der Elemente liest man an den Fähigkeiten ab; beim Zielen weicht auch der Name. */
+  .spiel:not([data-rechner]) .gegner[data-vier] .gegnerzeile > :not(em, u, small),
+  .spiel:not([data-rechner])[data-zielt] .gegner[data-vier] .gegnerzeile > small {
+    display: none;
+  }
+}
 /* Unter 682 px träfen sich Stufenruf und „Abbrechen" am linken Rand. Wer zielt, wählt gerade nichts: Der Ruf wartet.
    Quer bis hinunter zu 561 ebenso — darunter hat das Querformat eigene Plätze für beide. */
 @media (orientation: portrait) and (max-height: 690px), (min-height: 561px) and (max-height: 690px) {
