@@ -396,11 +396,6 @@
     inset 0 -4px 0 rgba(120, 60, 0, 0.35),
     0 6px 14px rgba(0, 0, 0, 0.45);
 }
-:is(.sg, .gg) .sg-spielen:not([data-fuehrt]):not(.gg-los) {
-  background: linear-gradient(180deg, #8fdc8a, #3fa44a);
-  border-color: #1f5a25;
-  color: #0f2a12;
-}
 :is(.sg, .gg) .sg-spielen:disabled {
   filter: grayscale(0.7) brightness(0.8);
 }
@@ -1275,13 +1270,6 @@
   border-width: 18px;
   border-image-width: 18px;
 }
-/* Wer nicht führt, meldet sich bereit: Holz statt Gold — Gold bleibt dem Start. */
-:is(.sg, .gg) .sg-spielen:not([data-fuehrt]):not(.gg-los) {
-  border-image-source: url('/hub/menue-knopf-holz.webp');
-  border-image-slice: 40 fill;
-  color: #b8f0b0;
-  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.5);
-}
 :is(.sg, .gg) :is(.sg-freund, .sg-code, .sg-meldung, .sg-modus, .sg-suche, .gg-ziele, .sg-buehne-schild, .gg-plakette, .sg-name, .gg-name) {
   border: 0;
   border-radius: 0;
@@ -1536,10 +1524,6 @@
   border-image-source: url('/start/gruppe/knopf-gold.webp');
   border-image-slice: 48 fill;
 }
-:is(.sg, .gg) .sg-spielen:not([data-fuehrt]):not(.gg-los) {
-  border-image-source: url('/hub/menue-knopf-holz.webp');
-  border-image-slice: 40 fill;
-}
 :is(.sg, .gg) .sg-spielen strong {
   color: #5a2e00;
   text-shadow: 0 1px 0 rgba(255, 245, 200, 0.7);
@@ -1713,8 +1697,8 @@
   color: #9ff09a;
   text-shadow: 0 2px 0 rgba(0, 0, 0, 0.5);
 }
-/* Gruppenchef wartet, bis alle bereit sind (10.12.2026): Knopf gedämpft, bleibt aber
-   antippbar, damit die Meldung sagt, auf wen es ankommt. */
+/* „Bereit“ ist geschickt, die Antwort steht noch aus: grau wie gesperrt, aber nicht `disabled`,
+   sonst verlöre der Knopf den Fokus. */
 :is(.sg, .gg) .sg-spielen[data-wartet] {
   filter: grayscale(0.7) brightness(0.85);
 }

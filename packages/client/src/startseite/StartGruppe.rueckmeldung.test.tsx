@@ -36,9 +36,15 @@ function sicht(mehr: Partial<GruppenSicht> = {}): GruppenSicht {
     modus: { spiel: 'doppelkopf', art: null, auffuellen: 'online' }, tisch: null, suche: null, ...mehr,
   };
 }
-function zeige(gruppe: GruppenSicht | null = sicht()): void {
-  stand.abruf = { gruppe, einladungen: [], freunde: [], clan: null };
-  render(<StartGruppe me={probeKonto({ displayName: 'Tom' })} onPick={vi.fn()} onHeute={vi.fn()} onBelohnungen={vi.fn()} onShop={vi.fn()} />);
+let zeichneNeu: (gruppe: GruppenSicht) => void;
+function zeige(gruppe: GruppenSicht | null = sicht(), weggeschoben = false): void {
+  const me = probeKonto({ displayName: 'Tom' });
+  const seite = (g: GruppenSicht | null): React.JSX.Element => {
+    stand.abruf = { gruppe: g, einladungen: [], freunde: [], clan: null };
+    return <StartGruppe me={me} onPick={vi.fn()} onHeute={vi.fn()} onBelohnungen={vi.fn()} onShop={vi.fn()} weggeschoben={weggeschoben} />;
+  };
+  const { rerender } = render(seite(gruppe));
+  zeichneNeu = (g) => rerender(seite(g));
 }
 const spielen = (): HTMLButtonElement => document.querySelector<HTMLButtonElement>('.sg-spielen')!;
 // Der Behälter für Vorleser; über einem offenen Blatt liegt zusätzlich ein sichtbares Abbild.
@@ -56,6 +62,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   for (const f of [gehe, stand.neu, stand.setze]) f.mockReset();
@@ -67,7 +74,7 @@ it('Bereit melden scheitert ohne Netz: Hinweis, und der Knopf geht wieder', asyn
   vi.spyOn(gruppeApi, 'bereit').mockRejectedValue(netzWeg);
   zeige();
   await klick(spielen());
-  expect(meldungen()).toEqual([t('sg.meldung.tischVerbindung')]);
+  expect(meldungen()).toEqual([t('sg.meldung.verbindung')]);
   expect(spielen().disabled).toBe(false);
 });
 
@@ -78,20 +85,53 @@ it('Bereit melden scheitert am Server: dessen Satz steht da', async () => {
   expect(meldungen()).toEqual([t('error.keineGruppe')]);
 });
 
-it('Bereit melden: ein zweiter Tipp vor der Antwort schickt nichts, danach gilt die gelieferte Sicht', async () => {
+it('Bereit melden: ein zweiter Tipp vor der Antwort schickt nichts, der Knopf behält den Fokus, danach gilt die gelieferte Sicht', async () => {
   let antworte!: (s: GruppenSicht) => void;
   const bereit = vi.spyOn(gruppeApi, 'bereit').mockReturnValue(new Promise((ok) => { antworte = ok; }));
   zeige();
+  spielen().focus();
   await klick(spielen());
   await klick(spielen());
   expect(bereit).toHaveBeenCalledTimes(1);
   expect(bereit).toHaveBeenCalledWith(true);
-  expect(spielen().disabled).toBe(true);
+  // Grau, aber nicht `disabled`: Sonst verlöre er im Browser den Fokus, und das nächste Enter ginge ins Leere.
+  expect(spielen().hasAttribute('data-wartet')).toBe(true);
+  expect(spielen().disabled).toBe(false);
+  expect(document.activeElement).toBe(spielen());
   const neu = sicht({ code: 'NEU1' });
   await act(async () => antworte(neu));
   expect(stand.setze).toHaveBeenCalledWith(expect.objectContaining({ gruppe: neu }));
   expect(meldungen()).toEqual([]);
-  expect(spielen().disabled).toBe(false);
+  expect(spielen().hasAttribute('data-wartet')).toBe(false);
+  await klick(spielen());
+  expect(bereit).toHaveBeenCalledTimes(2);
+});
+
+it('Bereit melden: Ging nur die Antwort verloren und die Zusage gilt längst, steht da nicht „versuch es noch einmal“', async () => {
+  let scheitere!: (grund: unknown) => void;
+  vi.spyOn(gruppeApi, 'bereit').mockReturnValue(new Promise((_, nein) => { scheitere = nein; }));
+  zeige();
+  await klick(spielen());
+  // Die regelmäßige Abfrage bringt den neuen Stand vor dem Ablauf der Frist.
+  zeichneNeu(sicht({ mitglieder: sicht().mitglieder.map((m) => ({ ...m, bereit: true })) }));
+  await act(async () => scheitere(new DOMException('zu spät', 'AbortError')));
+  expect(meldungen()).not.toContain(t('sg.meldung.verbindung'));
+  expect(stand.neu).toHaveBeenCalledTimes(1);
+});
+
+it.each([
+  ['ohne Netz', netzWeg, [t('sg.meldung.verbindung')]],
+  // Der Countdown ist schon weg: „Das Spiel startet gerade schon“ wäre falsch.
+  ['weil keiner mehr läuft', new ApiError('startLaeuft', 'error.startLaeuft', 409), []],
+  // Der letzte Mitspieler ist gegangen, die Gruppe gibt es nicht mehr. „Das darf nur, wer die Gruppe führt“ wäre falsch.
+  ['weil die Gruppe schon weg ist', new ApiError('nichtFuehrend', 'error.nichtFuehrend', 403), []],
+] as const)('Countdown anhalten scheitert %s: Die Führung bekommt den echten Stand', async (_, fehler, saetze) => {
+  vi.spyOn(gruppeApi, 'countdownAbbrechen').mockRejectedValue(fehler);
+  zeige(sicht({ ich: 'k1', countdownRest: 4000 }));
+  await klick(spielen());
+  expect(gruppeApi.countdownAbbrechen).toHaveBeenCalledTimes(1);
+  expect(meldungen()).toEqual(saetze);
+  expect(stand.neu).toHaveBeenCalledTimes(1);
 });
 
 it.each([
@@ -155,6 +195,18 @@ it('Code kopieren abgelehnt: der Code steht da', async () => {
   expect(meldungen()).toEqual([tf('sg.meldung.deinCode', { code: 'ABCD' })]);
 });
 
+it('Der Link bleibt lange genug zum Abschreiben stehen', async () => {
+  vi.useFakeTimers();
+  teilenLehntAb('NotAllowedError');
+  zeige();
+  await einladenOeffnen();
+  await linkTeilen();
+  await act(async () => { await vi.advanceTimersByTimeAsync(11_000); });
+  expect(meldungen()).toEqual([tf('sg.meldung.deinLink', { link: linkFuer('ABCD') })]);
+  await act(async () => { await vi.advanceTimersByTimeAsync(1_500); });
+  expect(meldungen()).toEqual([]);
+});
+
 it('Teilen-Dialog geschlossen: still', async () => {
   teilenLehntAb('AbortError');
   zeige();
@@ -178,9 +230,17 @@ it('Raid-Ausflug in der App: bleibt hier und sagt es genau einmal', () => {
   zeige(raid());
   expect(gehe).not.toHaveBeenCalled();
   expect(meldungen()).toEqual([t('sg.meldung.raidNichtInApp')]);
+  // Auf dem Start selbst steht die Zeile an ihrem Platz. Ein Abbild an `<body>` läge auf der Knopfreihe.
+  expect(document.querySelector('.sg-portal > .sg-meldungen')).toBeNull();
   cleanup();
   zeige(raid());
   expect(meldungen()).toEqual([]);
+});
+
+it('Raid-Ausflug in der App, während ein anderer Reiter offen ist: Die Zeile liegt darüber und wird vorgelesen', () => {
+  stand.app = true;
+  zeige(raid(), true);
+  expect(texte(document.querySelector('.sg-portal > .sg-meldungen[role="alert"]')!)).toEqual([t('sg.meldung.raidNichtInApp')]);
 });
 
 it('Raid-Ausflug im Browser und im PC-Client: geht weiter zur Raid-Seite', () => {

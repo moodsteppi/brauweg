@@ -129,11 +129,15 @@ function mitHerkunft<T extends object>(rumpf: T): T & { herkunft?: string } {
   return kennung ? { ...rumpf, herkunft: kennung } : rumpf;
 }
 
-const bauAnfrage = async <T>(path: string, body?: unknown): Promise<T> => {
+/** Gibt nach 8 Sekunden ohne Antwort auf. Sonst bliebe der Knopf dahinter gesperrt, und es stünde kein Grund da. */
+const mitFrist = async <T>(path: string, init: RequestInit): Promise<T> => {
   const abbruch = new AbortController(), timer = setTimeout(() => abbruch.abort(), 8000);
-  try { return await request<T>(path, { signal: abbruch.signal, ...(body ? { method: 'POST', body: JSON.stringify(body) } : {}) }); }
+  try { return await request<T>(path, { ...init, signal: abbruch.signal }); }
   finally { clearTimeout(timer); }
 };
+
+const bauAnfrage = <T>(path: string, body?: unknown): Promise<T> =>
+  mitFrist<T>(path, body ? { method: 'POST', body: JSON.stringify(body) } : {});
 
 const patch = <T>(path: string, body: unknown) =>
   request<T>(path, { method: 'PATCH', body: JSON.stringify(body) });
@@ -1656,8 +1660,8 @@ export const api = {
   leaveTable: (id: string) => post<{ ok: true }>(`/tables/${id}/leave`),
   /** Eine laufende Partie endgültig verlassen (Startseite): Ein Bot spielt weiter, der Tisch ist kein Weiterspielen mehr. */
   leaveTableEndgueltig: (id: string) => post<{ ok: true }>(`/tables/${id}/leave`, { endgueltig: true }),
-  pauseTable: (id: string) => post<{ ok: true }>(`/tables/${id}/pause`),
-  resumeTable: (id: string) => post<{ ok: true }>(`/tables/${id}/resume`),
+  pauseTable: (id: string) => mitFrist<{ ok: true }>(`/tables/${id}/pause`, { method: 'POST' }),
+  resumeTable: (id: string) => mitFrist<{ ok: true }>(`/tables/${id}/resume`, { method: 'POST' }),
   /** Der festgeschriebene Regelsatz eines Tisches, zum Nachlesen am Tisch. */
   tableRules: (id: string) =>
     request<{ config: Record<string, unknown> }>(`/tables/${id}/rules`),
@@ -2118,7 +2122,7 @@ export const gruppeApi = {
   annehmen: (einladungId: string) => post<GruppenAbruf>(`/gruppe/einladung/${einladungId}/annehmen`),
   ablehnen: (einladungId: string) => post<{ ok: true }>(`/gruppe/einladung/${einladungId}/ablehnen`),
   verlassen: () => post<{ ok: true }>('/gruppe/verlassen'),
-  bereit: (bereit: boolean) => post<GruppenSicht>('/gruppe/bereit', { bereit }),
+  bereit: (bereit: boolean) => mitFrist<GruppenSicht>('/gruppe/bereit', { method: 'POST', body: JSON.stringify({ bereit }) }),
   emote: (emote: GruppenEmote) => post<GruppenSicht>('/gruppe/emote', { emote }),
   modus: (spiel: string, art: string | null, config?: unknown, auffuellen?: 'bots' | 'online' | 'keine', sitze?: number, runden?: number) =>
     put<GruppenSicht>('/gruppe/modus', { spiel, art, auffuellen, ...(config !== undefined ? { config: jugendfrei(spiel, config) } : {}), ...(sitze ? { sitze } : {}), ...(runden ? { runden } : {}) }),

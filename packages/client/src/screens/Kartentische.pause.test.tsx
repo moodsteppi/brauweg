@@ -75,7 +75,8 @@ function verbindung(modul: Spielmodul, sitze: number, { paused = false, seat = 0
       visibility: 'club_only',
       paused,
     },
-    error,
+    // Wie der echte Haken: Er übersetzt selbst und gibt den fertigen Satz heraus.
+    error: error === null ? null : t(error),
     connected: true,
     status: 'open',
     emotes: {},
@@ -189,11 +190,17 @@ describe.each(TISCHE)('$name', ({ modul, sitze, blatt, pausieren, fortsetzen, ze
     expect(imBlatt()).toBeNull();
   });
 
-  it('ohne Netz: ein einfacher Verbindungssatz', async () => {
+  it('ohne Netz: Der Satz sagt, was nicht geklappt hat', async () => {
     leitung.pause.mockRejectedValueOnce(new TypeError('Failed to fetch'));
     oeffne({});
     await tippe(pausieren);
-    expect(zeile()).toBe('Keine Verbindung. Bitte versuch es noch einmal.');
+    expect(zeile()).toBe('Das Pausieren hat nicht geklappt. Bitte versuch es noch einmal.');
+    cleanup();
+
+    leitung.weiter.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    oeffne({ paused: true });
+    await tippe(fortsetzen);
+    expect(zeile()).toBe('Das Fortsetzen hat nicht geklappt. Bitte versuch es noch einmal.');
   });
 
   it('wechselt der Pausenstand, ist der Fehler weg und kommt nicht wieder', async () => {

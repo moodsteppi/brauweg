@@ -137,6 +137,8 @@ interface Meldung {
   readonly text: string;
   /** Um wen es geht: Dann kommt die Blase aus seinem Pinguin, sonst steht sie oben. */
   readonly bei?: { readonly wer: string; readonly art: MeldungsArt; readonly name: string };
+  /** Auch zu sehen, wenn gerade ein anderer Reiter offen ist. */
+  readonly ueberall?: boolean;
 }
 
 /** Gezeichnete Symbole statt Schriftzeichen: ‹ und × sitzen je nach Schrift nie genau mittig. */
@@ -235,8 +237,11 @@ export function StartGruppe({
   onEbene,
   vorwahl = null,
   onVorwahlDa,
+  weggeschoben = false,
 }: {
   me: Me;
+  /** Im Hub ist gerade ein anderer Reiter offen. Der Start läuft daneben weiter, ist aber weder zu sehen noch zu hören. */
+  weggeschoben?: boolean;
   /**
    * Ein Spiel, das schon eingestellt sein soll, wenn die Lobby aufgeht (Karten
    * im Cup-Reiter, Tom, 27.12.2026). Gestartet wird es nicht: Man lädt noch
@@ -339,6 +344,8 @@ export function StartGruppe({
   const katalog = heimspiele(spieleliste, !!onBock);
   const [wahlFehler, setWahlFehler] = useState('');
   const [beschaeftigt, setBeschaeftigt] = useState(false);
+  /** „Bereit“ ist geschickt, die Antwort steht noch aus. */
+  const [bereitWartet, setBereitWartet] = useState(false);
   const wahlSchluessel = 'brauweg.heimspiel.' + me.id;
   // Je Spiel und Spielart die Regeln, wie zuletzt gespielt (regelgedaechtnis.ts).
   const [gedaechtnis, setGedaechtnis] = useState(() => liesGedaechtnis(me.id));
@@ -360,13 +367,13 @@ export function StartGruppe({
 
   const weg = useCallback((nr: number) => setMeldungen((alt) => alt.filter((m) => m.nr !== nr)), []);
   const melde = useCallback(
-    (text: string, bei?: Meldung['bei']) => {
+    (text: string, bei?: Meldung['bei'], { dauer = 3200, ueberall }: { dauer?: number; ueberall?: boolean } = {}) => {
       zaehler.current += 1;
       const nr = zaehler.current;
       // Je Pinguin höchstens eine Blase: Die neue ersetzt die alte. Oben stehen höchstens drei.
-      setMeldungen((alt) => [...(bei ? alt.filter((m) => m.bei?.wer !== bei.wer) : [...alt.filter((m) => m.bei), ...alt.filter((m) => !m.bei).slice(-2)]), { nr, text, bei }]);
+      setMeldungen((alt) => [...(bei ? alt.filter((m) => m.bei?.wer !== bei.wer) : [...alt.filter((m) => m.bei), ...alt.filter((m) => !m.bei).slice(-2)]), { nr, text, bei, ueberall }]);
       // Blasen kommen nacheinander; ihre Uhr läuft erst, wenn sie zu sehen sind (unten).
-      if (!bei) spaeter(3200, () => weg(nr));
+      if (!bei) spaeter(dauer, () => weg(nr));
     },
     [spaeter, weg],
   );
@@ -570,6 +577,8 @@ export function StartGruppe({
 
   const ichFuehre = fuehrend === ichId;
   const ichBereit = mitglieder.find((m) => m.ich)?.bereit ?? false;
+  const bereitJetzt = useRef(ichBereit);
+  bereitJetzt.current = ichBereit;
   const fuehrerName = mitglieder.find((m) => m.id === fuehrend)?.name ?? t('sg.gruppe.wort');
   const allein = mitglieder.length === 1;
   // In der echten Gruppe gilt der bestätigte Gruppenmodus — für alle, auch für den, der gerade die Führung übernommen hat.
@@ -653,7 +662,8 @@ export function StartGruppe({
     // Den App-Bündeln fehlt der Raid absichtlich (web-uebernehmen.mjs, web-einbauen.sh), die App lüde dort nur
     // sich selbst neu. Der PC-Client lädt die Webseite und gilt nicht als `inApp`: Er geht mit.
     if (inApp && ausflugZiel === 'raid') {
-      melde(t('sg.meldung.raidNichtInApp'));
+      // Wer gerade im Shop oder beim Clan ist, sähe die Zeile auf dem weggeschobenen Start nie, und sie kommt nur einmal.
+      melde(t('sg.meldung.raidNichtInApp'), undefined, { dauer: 6000, ueberall: true });
       return;
     }
     window.location.assign(ausflugZiel === 'raid'
@@ -804,8 +814,10 @@ export function StartGruppe({
 
   /** Zusagen oder zurücknehmen. Die Führung sagt beim Zusagen mit dem Start-Aufruf zu (unten), alle anderen hierüber. */
   const setzeBereit = (an: boolean): void => {
-    // Solange die Antwort aussteht, ist der Knopf gesperrt: Ein zweiter Tipp schickte dasselbe noch einmal.
-    if (beschaeftigt) return;
+    // Solange die Antwort aussteht, zählt ein zweiter Tipp nicht: Er schickte dasselbe noch einmal. Der Knopf ist dann
+    // grau, aber nicht `disabled`: Sonst verlöre er den Fokus, und das nächste Enter (zurücknehmen, Countdown
+    // anhalten) ginge ins Leere.
+    if (beschaeftigt || bereitWartet) return;
     if (an) {
       klang('schalter');
       fuehlen('bereit');
@@ -814,12 +826,17 @@ export function StartGruppe({
       setGruppe((alt) => alt.map((m) => (m.ich ? { ...m, bereit: an } : m)));
       return;
     }
-    setBeschaeftigt(true);
+    setBereitWartet(true);
     void gruppeApi
       .bereit(an)
       .then(uebernimm)
-      .catch((e) => melde(fehlerText(e, t('sg.meldung.tischVerbindung'))))
-      .finally(() => setBeschaeftigt(false));
+      .catch((e) => {
+        // Ging nur die Antwort verloren, hat die Abfrage den neuen Stand vielleicht schon gebracht. „Bitte versuch es
+        // noch einmal“ wäre dann falsch: Der nächste Tipp nähme die Zusage wieder zurück.
+        if (e instanceof ApiError || bereitJetzt.current !== an) melde(fehlerText(e, t('sg.meldung.verbindung')));
+        echt.neu();
+      })
+      .finally(() => setBereitWartet(false));
   };
 
   const spielen = (): void => {
@@ -1015,8 +1032,12 @@ export function StartGruppe({
     try {
       const stand = await gruppeApi.countdownAbbrechen();
       if (echt.abruf) echt.setze({ ...echt.abruf, gruppe: stand });
-    } catch { echt.neu(); }
-
+    } catch (e) {
+      // Beide heißen hier nur, dass kein Countdown mehr läuft: Jemand hat zurückgenommen (`startLaeuft`), oder die
+      // Gruppe ist weg, weil der letzte Mitspieler gegangen ist (`nichtFuehrend`). Ihre Sätze wären falsch.
+      if (!(e instanceof ApiError && ['startLaeuft', 'nichtFuehrend'].includes(e.code))) melde(fehlerText(e, t('sg.meldung.verbindung')));
+      echt.neu();
+    }
   };
 
   const nimmEinladungAn = (): void => {
@@ -1076,8 +1097,9 @@ export function StartGruppe({
       return;
     }
     let c = g?.code;
+    // Den muss man abschreiben, darum steht er länger.
     const zeigeCode = (bekannt: string): void =>
-      melde(nurCode ? tf('sg.meldung.deinCode', { code: bekannt }) : tf('sg.meldung.deinLink', { link: linkFuer(bekannt) }));
+      melde(nurCode ? tf('sg.meldung.deinCode', { code: bekannt }) : tf('sg.meldung.deinLink', { link: linkFuer(bekannt) }), undefined, { dauer: 12_000 });
     try {
       c ??= (await gruppeApi.code()).code;
       setCode(c);
@@ -1153,6 +1175,8 @@ export function StartGruppe({
     />
   );
   const kopfmeldungen = meldungen.filter((m) => !m.bei).map((m) => <Kopfmeldung key={m.nr} text={m.text} />);
+  const ueberReiter = weggeschoben && meldungen.some((m) => m.ueberall);
+  const meldungenDarueber = !!blatt || ueberReiter;
   return (
     <div className="sg" data-startseite="neu" data-regal={regalAn || undefined}>
       <div className="sg-oben">
@@ -1248,6 +1272,8 @@ export function StartGruppe({
             disabled={beschaeftigt || (sucht ? !ichFuehre : !!g?.suche || sekunden === 0 || nurZusehen)}
             data-fuehrt={ichFuehre || undefined}
             data-bereit={(!allein && ichBereit && !sucht && sekunden == null) || undefined}
+            data-wartet={bereitWartet || undefined}
+            aria-disabled={bereitWartet || undefined}
             aria-label={sucht ? (ichFuehre ? t('sg.suche.abbrechen') : t('sg.suche.laeuft')) : sekunden != null ? t(nurZusehen ? 'sg.countdown.startet' : 'sg.countdown.abbrechen') : tf(allein ? 'sg.spielen.aria' : ichBereit ? 'sg.bereit.aria' : 'sg.bereit.meldenAria', { spiel: spielZeile })}
           >
             <span className="sg-medaillon" aria-hidden="true">
@@ -1311,14 +1337,15 @@ export function StartGruppe({
       </div>
 
       {/* Immer da, damit Vorleser die neue Zeile bemerken. */}
-      <div className="sg-meldungen" aria-live="polite" data-verdeckt={!!blatt || undefined}>
+      <div className="sg-meldungen" aria-live="polite" data-verdeckt={meldungenDarueber || undefined}>
         {kopfmeldungen}
       </div>
       {/* Einladen- und Freundesseite decken die Lobby ab. Darüber liegt nur ein Abbild: Zöge der Behälter
-          selbst an `<body>` um, wäre er für Vorleser neu und die Zeile bliebe ungelesen. */}
-      {blatt && kopfmeldungen.length > 0 && (
+          selbst an `<body>` um, wäre er für Vorleser neu und die Zeile bliebe ungelesen. Ist ein anderer Reiter
+          offen, ist der Behälter mit dem ganzen Start stumm; dann liest das Abbild selbst vor. */}
+      {meldungenDarueber && kopfmeldungen.length > 0 && (
         <Ueberlage>
-          <div className="sg-meldungen" aria-hidden="true">{kopfmeldungen}</div>
+          <div className="sg-meldungen" {...(ueberReiter ? { role: 'alert' } : { 'aria-hidden': true })}>{kopfmeldungen}</div>
         </Ueberlage>
       )}
 
