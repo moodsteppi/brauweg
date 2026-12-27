@@ -32,7 +32,7 @@ import { eigeneFigur, figurVonSkin, teileAus, teileVon } from '../spind/skin';
 import { LobbyFigur } from './LobbyFigur';
 import type { Teil } from './lobby';
 import { inApp, mitEdelsteinen } from '../laufzeit';
-import { imUmfang } from '../umfang';
+import { gibtEsHier, imUmfang } from '../umfang';
 import { lernTitel, type LernSpiel, hatLernpfad } from '../lernen/spiele';
 import { BEISPIEL_FREUNDE, EMOTES, GRUPPE_MAX, MODI, RAID_TEAMS, gruppenziel, raidTeam, passtZu, plaetzeFuer, podestPlaetze, podestPlus, portraitVon, type Emote, type Figur, type Freund, type Modus } from './lobby';
 
@@ -408,6 +408,7 @@ export function StartGruppe({
         ],
       };
   const echteEinladung = istEcht ? (echt.abruf?.einladungen[0] ?? null) : null;
+  const einladungsSpiel = katalog.find((m) => m.spiel === echteEinladung?.modus)?.name;
   const [code, setCode] = useState<string | null>(null);
   // Wessen Vorschlagsfenster offen ist. Verschwindet der Vorschlag, geht es von selbst zu.
   const [vorschlagVon, setVorschlagVon] = useState<string | null>(null);
@@ -421,15 +422,19 @@ export function StartGruppe({
   const tischeGesehen = useRef<Set<string> | null>(null);
   const gruppeGesehen = useRef<string | null>(null);
   const zumTisch = useCallback(
-    (t: { id: string; gameId: string; teilnehmer: readonly string[] }, ich: string) => {
+    (tisch: { id: string; gameId: string; teilnehmer: readonly string[] }, ich: string) => {
       const set = tischeGesehen.current ?? new Set<string>();
       tischeGesehen.current = set;
-      if (set.has(t.id)) return;
-      set.add(t.id);
+      if (set.has(tisch.id)) return;
+      set.add(tisch.id);
       // Wer beim Start keinen Sitz bekam (später beigetreten, Beitritt fehlgeschlagen), bleibt hier.
-      if (t.teilnehmer.includes(ich)) onResume?.(t.gameId, t.id);
+      if (!tisch.teilnehmer.includes(ich)) return;
+      // Ein alter Server setzt die ganze Gruppe an den Tisch, auch wenn es das Spiel in der App nicht gibt (Poker).
+      // Den Platz gibt die App nicht selbst auf: Verlassen kostet Trophäen.
+      if (gibtEsHier(tisch.gameId)) onResume?.(tisch.gameId, tisch.id);
+      else melde(t('error.gameNotPlayable'));
     },
-    [onResume],
+    [onResume, melde],
   );
   useEffect(() => {
     if (!istEcht) return;
@@ -1297,7 +1302,8 @@ export function StartGruppe({
           <div>
             <strong>{tf('sg.einladung.titel', { name: echteEinladung.von.name })}</strong>
             <small>
-              {tf('sg.einladung.unter', { n: echteEinladung.groesse, spiel: katalog.find(m => m.spiel === echteEinladung.modus)?.name ?? echteEinladung.modus })}
+              {/* Ein Spiel, das es hier nicht gibt, steht nicht im Katalog. Seine Kennung sagt niemandem etwas. */}
+              {einladungsSpiel ? tf('sg.einladung.unter', { n: echteEinladung.groesse, spiel: einladungsSpiel }) : tn('sg.freund.inGruppe', echteEinladung.groesse)}
             </small>
             <div className="sg-einladung-knoepfe">
               <button

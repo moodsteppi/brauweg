@@ -44,7 +44,7 @@ export default {
   'manufaktur.karte.0': 'Skatblatt',
   'manufaktur.karte.1': 'Doppelkopf',
   'manufaktur.karte.2': 'Zauberer',
-  'manufaktur.karte.3': 'Poker',
+  'manufaktur.karte.3': 'Canasta',
   'manufaktur.karte.4': 'Schafkopf',
   'manufaktur.karte.5': 'Rommé',
   'manufaktur.karte.6': 'Tarock',

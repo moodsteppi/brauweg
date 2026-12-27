@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { GruppenAbruf, GruppenSicht, KalenderSicht } from '../api';
 import { api, ApiError, gruppeApi, spielartenApi } from '../api';
 import { probeKonto } from '../screens/probe-konto';
+import { setzeNichtHier } from '../umfang';
 import { Freundescode } from './Codekaesten';
 import { StartGruppe } from './StartGruppe';
 
@@ -59,6 +60,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   window.localStorage.clear();
   stand.abruf = null;
+  setzeNichtHier(null);
 });
 
 it('ein Tipp der Führung startet, sobald die anderen bereit sind', async () => {
@@ -131,6 +133,40 @@ it('im Countdown verspricht der Knopf nur der Führung das Abbrechen', () => {
   const fuehrung = zeige();
   expect(fuehrung.disabled).toBe(false);
   expect(fuehrung.textContent).toContain('Tippen zum Abbrechen');
+});
+
+it('geht nicht an den Tisch der Gruppe, wenn es das Spiel hier nicht gibt, und sagt es', () => {
+  setzeNichtHier(['easypoker']);
+  const onResume = vi.fn();
+  const me = probeKonto({ displayName: 'Tom', cup: undefined });
+  const seite = (): React.JSX.Element => (
+    <StartGruppe me={me} onPick={vi.fn()} onHeute={vi.fn()} onBelohnungen={vi.fn()} onShop={vi.fn()} onResume={onResume} />
+  );
+  gruppe('k2', true);
+  const { rerender } = render(seite());
+  gruppe('k2', true, { tisch: { id: 't1', gameId: 'easypoker', nr: 1, teilnehmer: ['k1', 'k2'] } });
+  rerender(seite());
+  expect(onResume).not.toHaveBeenCalled();
+  expect(screen.getByText('Dieses Spiel gibt es noch nicht.')).toBeTruthy();
+  // Der nächste Tisch hat ein Spiel, das es hier gibt: Dorthin geht es wie immer.
+  gruppe('k2', true, { tisch: { id: 't2', gameId: 'doppelkopf', nr: 2, teilnehmer: ['k1', 'k2'] } });
+  rerender(seite());
+  expect(onResume).toHaveBeenCalledWith('doppelkopf', 't2');
+});
+
+it.each([
+  ['doppelkopf', '2 in der Gruppe · Doppelkopf'],
+  ['easypoker', 'In einer Gruppe mit 2 Spielern'],
+])('eine Einladung zu %s nennt nur ein Spiel, das es hier gibt', (modus, zeile) => {
+  setzeNichtHier(['easypoker']);
+  stand.abruf = {
+    gruppe: null,
+    einladungen: [{ id: 'e1', von: { id: 'k3', name: 'Ida', skin: null }, groesse: 2, modus }],
+    freunde: [],
+    clan: null,
+  };
+  zeige();
+  expect(document.querySelector('.sg-einladung small')?.textContent).toBe(zeile);
 });
 
 it('ohne Freundescodes am Server fehlen beide Kästen, bei einem Netzfehler bleiben sie', async () => {
