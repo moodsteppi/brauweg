@@ -505,6 +505,33 @@
     flex: 1 0 auto;
   }
 }
+/* Ab 900 px schweben Kopfzeile, Waffe und Zugleiste über dem Himmel. Neben der Tafel ist die Bühne im flachen Fenster
+   aber nur gut halb so breit, da verdeckten sie die Insel. Die Zugleiste bleibt: Seriensiege und Teams stehen nur dort.
+   Sie rückt unter die Bühne, zwei Karten je Reihe, damit „Ausgeschieden“ hineinpasst. Die Waffe gehört zu einem Zug, den es
+   nicht mehr gibt. */
+@media (orientation: landscape) and (max-height: 640px) and (min-width: 900px) {
+  .br-ordnung .bt-solo .bt-arena:has(> .bt-ergebnis) {
+    display: flex;
+    flex-direction: column;
+  }
+  .br-ordnung .bt-solo .bt-arena:has(> .bt-ergebnis) > * {
+    flex: none;
+  }
+  .br-ordnung .bt-solo .bt-arena:has(> .bt-ergebnis) > .bt-arena-hud {
+    display: contents;
+  }
+  .br-ordnung .bt-solo .bt-arena:has(> .bt-ergebnis) .bt-buehnenwaffe {
+    display: none;
+  }
+  .br-ordnung .bt-solo .bt-arena:has(> .bt-ergebnis) .bt-zugleiste {
+    order: 1;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .br-ordnung .bt-solo .bt-arena:has(> .bt-ergebnis) > .bb-abschluss {
+    order: 2;
+  }
+}
 /* Am Handy frisst die große Überschrift sonst die halbe Tafel. Der Vorrat ist nach dem Ende bedeutungslos,
    und nebeneinander statt zwei mal zwei bleibt jedem Turm genug Höhe. */
 @media (max-width: 760px), (max-height: 600px) {
