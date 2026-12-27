@@ -35,7 +35,7 @@ export default {
   'game.wuerfelglanz': 'Würfelglanz',
   'game.brobluff': 'Bro Bluff',
   'game.kegeln': 'Penguin Bowling',
-  'game.kart': 'Penguin Kart Racing',
+  'game.kart': 'Kart Racing',
   'game.brolegends': 'BroLegends',
   'spielart.kegeln.kurz.name': 'Short',
   'spielart.kegeln.kurz.text': 'Five frames, just right for a quick round.',
