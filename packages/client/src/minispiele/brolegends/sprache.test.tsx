@@ -36,7 +36,7 @@ import { Auswahl } from './Auswahl';
 import { Endbild, Ladebild } from './Bildschirme';
 import { Gast } from './funk';
 import { type Element, ELEMENT_REIHE } from './kern/elemente';
-import { ZUSTAND_REIHE } from './kern/faehigkeiten';
+import { ZUSTAENDE, ZUSTAND_REIHE } from './kern/faehigkeiten';
 import { BUESCHE } from './kern/karte';
 import { gegenstandNr } from './kern/laden';
 import { E, type Held, type Welt, erzeugeWelt, lerne, startOrt } from './kern/welt';
@@ -624,6 +624,29 @@ it('die Ansage nach Shift + E nennt den Rang, den die Fähigkeit jetzt hat', asy
   taste('E', { shiftKey: true });
   expect(h.rang[1]).toBe(3);
   expect(document.querySelector('[aria-live] p')?.textContent).toMatch(/: Rank 3$/);
+});
+
+// Auf kurzen Handys lässt die Karte zweier Gegner die Zustände weg und verweist auf die Übersicht.
+it('die Übersicht nennt die Zustände der anderen mit Restzeit, bei Gefallenen keine', async () => {
+  const d = duell(4);
+  const partner = d.w.helden.find((x) => x !== d.h && x.team === d.h.team)!;
+  const [steht, liegt] = d.w.helden.filter((x) => x.team !== d.h.team) as [Held, Held];
+  setzeZustand(d.h, 'betaeubt', 3);
+  setzeZustand(partner, 'schutzengel', 1.2);
+  setzeZustand(steht, 'betaeubt', 2.4);
+  setzeZustand(liegt, 'betaeubt', 2.4);
+  liegt.tot = true;
+  await zeige(uebersicht(d, false, false, -1));
+  const marken = (wer: Held): (string | null)[] => {
+    const zeile = [...document.querySelectorAll('article')].find((x) => x.querySelector('header b')?.textContent?.startsWith(wer.name));
+    if (!zeile) throw new Error(`Keine Zeile für ${wer.name}`);
+    return [...zeile.querySelectorAll('em')].map((x) => x.textContent);
+  };
+  expect(marken(steht)).toEqual([`${ZUSTAENDE.betaeubt.wort} 3`]);
+  expect(marken(partner)).toEqual([`${ZUSTAENDE.schutzengel.wort} 2`]);
+  expect(marken(liegt)).toEqual([]);
+  // Die eigenen stehen schon im Heldenblatt.
+  expect(marken(d.h)).toEqual([]);
 });
 
 it('das Plus am Knopf nennt den neuen Rang wie Shift + E, und es tippt nur einmal', async () => {

@@ -1799,8 +1799,8 @@
   }
 }
 /*
- * Zwei Gegner hochkant bis 690 px (360 × 612): Mit allen Zuständen reichte ihre Karte bis in den Stufenruf. Die Zustände
- * stehen auch über den Pinguinen, und ein Tipp auf die Karte zeigt alles.
+ * Zwei Gegner hochkant bis 690 px (360 × 612): Mit allen Zuständen reichte ihre Karte bis in den Stufenruf. Das Wort
+ * steht auch über dem Pinguin, und ein Tipp auf die Karte zeigt in der Übersicht jeden Zustand mit seiner Restzeit.
  */
 @media (orientation: portrait) and (max-height: 690px) {
   .spiel:not([data-rechner]) .gegner[data-vier] .gegnerblock {
