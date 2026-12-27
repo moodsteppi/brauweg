@@ -95,6 +95,21 @@ it('zeigt Ende und Bonus korrekt und erlaubt keinen weiteren Wurf', () => {
   expect(screen.getByRole('heading', { name: 'Dein Bogen glänzt' })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Würfeln' })).not.toBeInTheDocument();
 });
+it('rollt nach dem letzten Eintrag zum Ergebnis zurück', () => {
+  let p = erstelle(1, 5);
+  const eintragen = () => handeln(p, 0, erlaubt(p, 0).find(a => a.art === 'eintragen')!);
+  for (let i = 0; i < 12; i++) { p = handeln(p, 0, { art: 'wuerfeln' }); p = eintragen(); }
+  p = handeln(p, 0, { art: 'wuerfeln' });
+  const partie = () => <WuerfelglanzPartie sicht={sicht(p, 0)} namen={['Du']} aktionen={erlaubt(p, 0)} onAktion={vi.fn()} onBack={vi.fn()} />;
+  const { container, rerender } = render(partie());
+  const rolle = container.querySelector('.wg-rolle')!;
+  rolle.scrollTop = 500;
+  p = eintragen();
+  expect(p.fertig).toBe(true);
+  rerender(partie());
+  expect(container.querySelector('.wg-ergebnis')).toBeInTheDocument();
+  expect(rolle.scrollTop).toBe(0);
+});
 it('zeichnet alle sechs Würfelseiten mit richtiger Augenzahl', () => {
   const { container } = render(<Wuerfel wert={6} index={0} />);
   for (let n = 1; n <= 6; n++) expect(container.querySelectorAll(`.s-${n} .punkt`)).toHaveLength(n);
