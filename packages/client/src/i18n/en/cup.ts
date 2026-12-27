@@ -34,6 +34,7 @@ const cup: Woerterbuch = {
 
   'cup.heute.titel': 'Counted today',
   'cup.heute.gezaehlt': '{n} of {von} rounds counted',
+  'cup.heute.kurz': '{n} of {von}',
   'cup.heute.leer': 'No round yet today. Your three best per game count.',
 
   'cup.gast.titel': 'Guests are not on the leaderboard',

@@ -24,7 +24,7 @@ import {
   pokaleFuer,
   zaehlendeSumme,
 } from '../src/cup.js';
-import { cupBuchen, cupStand } from '../src/cup-dienst.js';
+import { cupBuchen, cupStand, cupVerlauf } from '../src/cup-dienst.js';
 import { cupProbeLeeren } from '../src/cup-probe.js';
 import {
   CUP_SPIELE,
@@ -38,7 +38,7 @@ import {
   tagesAnteil,
   tagesLaune,
 } from '../src/cup-hausspieler.js';
-import { buildApp } from '../src/http/app.js';
+import { APP_ORIGIN, buildApp } from '../src/http/app.js';
 import { PartyRuntime } from '../src/runtime/party.js';
 import { createSession } from '../src/auth/service.js';
 import { FREIGABE, requireModule } from '../src/games/registry.js';
@@ -437,6 +437,63 @@ test('Cup-Wertung: Gleichstand teilt den Platz, die Reihenfolge ist fest', async
     [['Anna', 1, 12], ['Ben', 1, 12]],
   );
   assert.equal(stand.ich.spiele[0]!.platz, 1);
+});
+
+test('Cup-Spieleliste: in der App ohne Poker, Ungespieltes mit 0, volle Plätze nennen die Schwelle', async (t) => {
+  const a = await aufbau();
+  t.after(() => a.close());
+  const buche = buchen(a);
+  for (const place of [1, 1, 2]) await buche(a.anna, 'brochess', place);
+
+  const stand = await cupStand(a.ctx.db, a.anna, AM_ERSTEN);
+  const schach = stand.cupSpiele.find((x) => x.spiel === 'brochess')!;
+  assert.deepEqual([schach.runden, schach.pokale, schach.zuSchlagen, schach.platz, schach.von], [3, 9, 1, 1, 1]);
+  const skat = stand.cupSpiele.find((x) => x.spiel === 'skat')!;
+  assert.deepEqual([skat.runden, skat.pokale, skat.zuSchlagen, skat.platz, skat.boost], [0, 0, null, null, 1]);
+  assert.equal(stand.cupSpiele.find((x) => x.spiel === 'doppelkopf')!.boost, 2);
+
+  // Über die Route entscheidet die Herkunft der Anfrage.
+  const kopf = { ...(await a.kopf(a.anna)) };
+  const liste = async (headers: Record<string, string>) =>
+    ((await a.app.inject({ method: 'GET', url: '/api/cup', headers })).json() as { cupSpiele: { spiel: string }[] }).cupSpiele.map(
+      (x) => x.spiel,
+    );
+  assert.ok((await liste(kopf)).includes('easypoker'));
+  const app = await liste({ ...kopf, origin: APP_ORIGIN });
+  assert.ok(!app.includes('easypoker'), 'kein Poker in der App');
+  assert.ok(app.includes('skat'));
+});
+
+test('Cup-Verlauf: nur eigene Runden, seitenweise, Verdrängtes zählt nicht mehr', async (t) => {
+  const a = await aufbau();
+  t.after(() => a.close());
+  const buche = buchen(a);
+  const um = (minute: number) => ({ jetzt: AM_ERSTEN, gegner: minute > 0 ? a.ben : null });
+  // Drei Runden gegen den Bot (1, 4, 4), dann eine bessere gegen Ben (10).
+  await buche(a.anna, 'brochess', 2);
+  await buche(a.anna, 'brochess', 1);
+  await buche(a.anna, 'brochess', 1);
+  await buche(a.anna, 'brochess', 1, um(1));
+
+  const alles = await cupVerlauf(a.ctx.db, a.anna);
+  assert.deepEqual(
+    alles.runden.map((r) => [r.pokale, r.platz, r.zaehlt]),
+    [[10, 1, true], [4, 1, true], [4, 1, true], [1, 2, false]],
+  );
+  assert.equal(alles.weiter, null);
+
+  const erste = await cupVerlauf(a.ctx.db, a.anna, { anzahl: 3 });
+  assert.equal(erste.runden.length, 3);
+  const zweite = await cupVerlauf(a.ctx.db, a.anna, { anzahl: 3, vor: erste.weiter! });
+  assert.deepEqual(zweite.runden.map((r) => r.pokale), [1]);
+
+  // Ben sieht nur seine eine Runde; mit Annas Kennung als Blättermarke gar nichts.
+  const benKopf = await a.kopf(a.ben);
+  const holen = async (url: string) => (await a.app.inject({ method: 'GET', url, headers: benKopf })).json() as { runden: unknown[] };
+  assert.equal((await holen('/api/cup/verlauf')).runden.length, 1);
+  assert.equal((await holen(`/api/cup/verlauf?vor=${erste.weiter}`)).runden.length, 0);
+  assert.equal((await holen(`/api/cup/verlauf?accountId=${a.anna}`)).runden.length, 1);
+  assert.equal((await a.app.inject({ method: 'GET', url: '/api/cup/verlauf' })).statusCode, 401);
 });
 
 // ---------------------------------------------------------------------------

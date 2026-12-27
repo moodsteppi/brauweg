@@ -149,6 +149,11 @@
 }
 /* ---------- Heute gezählt ---------- */
 
+.cup-boost-stand {
+  text-align: center;
+  font-size: 13px;
+  color: var(--hb-leise);
+}
 .cup-heute-liste {
   display: grid;
   gap: 8px;

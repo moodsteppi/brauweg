@@ -15,10 +15,11 @@
  */
 
 import { cupProbeFuerKonten } from './cup-probe.js';
-import { and, eq, gte, inArray, isNotNull, isNull, lte, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNotNull, isNull, lte, sql, type SQL } from 'drizzle-orm';
 import type { GameId } from '@brauweg/game-api';
 
 import * as s from './db/schema.js';
+import { registry, spielbarAuf } from './games/registry.js';
 import type { Db } from './db/types.js';
 import {
   CUP_ENDE,
@@ -35,6 +36,8 @@ import {
   type Boost,
   type CupPhase,
 } from './cup.js';
+import type { Plattform } from './games/registry.js';
+import type { Umfang } from './umfang.js';
 
 export interface CupSitz {
   readonly seat: number;
@@ -182,6 +185,30 @@ export interface CupHeuteSpiel {
   readonly runden: readonly { pokale: number; platz: number; boost: number }[];
 }
 
+/**
+ * Ein Spiel, das für den Cup zählt und auf der anfragenden Plattform spielbar
+ * ist, mit dem eigenen Tagesstand — auch ungespielt, damit Spielkarten „0 von
+ * 3" zeigen können.
+ */
+export interface CupSpielHeute {
+  readonly spiel: string;
+  /** Boost des heutigen Tages, 1 ohne. */
+  readonly boost: number;
+  /** Heute gewertete Runden, 0 bis `rundenJeSpiel`. */
+  readonly runden: number;
+  /** Pokale aus diesen Runden. */
+  readonly pokale: number;
+  /**
+   * Sind alle Plätze belegt: die schwächste zählende Runde — nur eine höhere
+   * verbessert noch. Sonst null.
+   */
+  readonly zuSchlagen: number | null;
+  /** Eigener Platz in diesem Spiel über den ganzen Cup; null ohne Runde und für Gäste. */
+  readonly platz: number | null;
+  /** Wie viele in diesem Spiel in der Wertung stehen. */
+  readonly von: number;
+}
+
 export interface CupIch {
   readonly gast: boolean;
   /** Null, solange (noch) nichts gebucht ist oder für Gäste. */
@@ -208,6 +235,8 @@ export interface CupStand {
   readonly rangliste: readonly CupZeile[];
   /** Wie viele Runden je Spiel und Tag zählen — der Client zeigt so viele Plätze. */
   readonly rundenJeSpiel: number;
+  /** Alle wählbaren Cup-Spiele, geboostete zuerst. */
+  readonly cupSpiele: readonly CupSpielHeute[];
   readonly ich: CupIch;
 }
 
@@ -242,6 +271,20 @@ const wertbar = (mitHausspielern: boolean) =>
   );
 
 /**
+ * Die Spiele, die im Cup zählen und hier spielbar sind. Gebucht wird am
+ * Partie-Ende jedes Tisches (runtime/party.ts), also zählt jedes Spiel mit
+ * Modul, das die Plattform starten darf (Freigabe, `UMFANG`, Kalender) —
+ * nicht nur die geboosteten. Spiele ohne Tisch (Runner, Browort …) buchen
+ * nichts und fehlen.
+ */
+export function cupSpieleAuf(plattform: Plattform, umfang?: Umfang): string[] {
+  return registry
+    .all()
+    .filter((meta) => spielbarAuf(meta.id, plattform, umfang))
+    .map((meta) => meta.id);
+}
+
+/**
  * Alle Cup-Runden, durchnummeriert je Konto, Tag und Spiel: `rang` 1 ist die
  * beste. Unter gleich hohen die früher gebuchte, dann die Partie-Kennung —
  * damit dieselbe Anfrage immer dieselbe Runde auswählt.
@@ -255,6 +298,9 @@ function nummeriert(db: Db, bedingung?: SQL) {
       pokale: s.cupPokal.pokale,
       platz: s.cupPokal.platz,
       boost: s.cupPokal.boost,
+      sitze: s.cupPokal.sitze,
+      erstellt: s.cupPokal.erstellt,
+      partyId: s.cupPokal.partyId,
       rang: sql<number>`row_number() over (partition by ${s.cupPokal.accountId}, ${s.cupPokal.tag}, ${s.cupPokal.gameId} order by ${s.cupPokal.pokale} desc, ${s.cupPokal.erstellt}, ${s.cupPokal.partyId})`.as(
         'rang',
       ),
@@ -270,7 +316,12 @@ export async function cupStand(
   db: Db,
   accountId: string,
   jetzt?: Date,
-  optionen: { readonly mitHausspielern?: boolean; readonly heute?: string } = {},
+  optionen: {
+    readonly mitHausspielern?: boolean;
+    readonly heute?: string;
+    /** Spielbare Spiele der anfragenden Plattform (`cupSpieleAuf`); Vorgabe: Webseite. */
+    readonly spiele?: readonly string[];
+  } = {},
 ): Promise<CupStand> {
   const mitHausspielern = optionen.mitHausspielern ?? false;
   // `heute` setzt nur der Dev-Bereich, um jeden Cup-Tag anzusehen.
@@ -333,15 +384,17 @@ export async function cupStand(
   const gezaehlt = eigene.filter((z) => Number(z.rang) <= RUNDEN_JE_SPIEL);
   const summe = (zeilen: readonly { pokale: number }[]) => zeilen.reduce((n, z) => n + z.pokale, 0);
 
+  const rangIn = (spiel: string) =>
+    mitRang(
+      jeSpiel
+        .filter((z) => z.spiel === spiel)
+        .map((z) => ({ accountId: z.accountId, pokale: Number(z.pokale) }))
+        .sort((a, b) => b.pokale - a.pokale),
+    );
   const spiele: CupSpielPlatz[] = [];
   if (!gast) {
     for (const spiel of new Set(eigene.map((z) => z.spiel))) {
-      const rang = mitRang(
-        jeSpiel
-          .filter((z) => z.spiel === spiel)
-          .map((z) => ({ accountId: z.accountId, pokale: Number(z.pokale) }))
-          .sort((a, b) => b.pokale - a.pokale),
-      );
+      const rang = rangIn(spiel);
       const mein = rang.find((z) => z.accountId === accountId);
       if (mein) spiele.push({ spiel, platz: mein.platz, von: rang.length, pokale: mein.pokale });
     }
@@ -357,6 +410,23 @@ export async function cupStand(
       return { spiel, pokale: summe(runden), runden };
     })
     .sort((a, b) => b.pokale - a.pokale || vergleich(a.spiel, b.spiel));
+
+  const cupSpiele: CupSpielHeute[] = (optionen.spiele ?? cupSpieleAuf('web'))
+    .map((spiel) => {
+      const runden = vonHeute.filter((z) => z.spiel === spiel);
+      const rang = rangIn(spiel);
+      return {
+        spiel,
+        boost: boostFaktor(heute, spiel),
+        runden: runden.length,
+        pokale: summe(runden),
+        zuSchlagen: runden.length >= RUNDEN_JE_SPIEL ? Math.min(...runden.map((z) => z.pokale)) : null,
+        platz: gast ? null : (rang.find((z) => z.accountId === accountId)?.platz ?? null),
+        von: rang.length,
+      };
+    })
+    // Stabil: unter gleichem Boost bleibt die Reihenfolge der Spieleliste.
+    .sort((a, b) => b.boost - a.boost);
 
   const mein = rangliste.find((z) => z.accountId === accountId);
   const ich: CupIch = {
@@ -381,6 +451,74 @@ export async function cupStand(
     teilnehmer: rangliste.length,
     rangliste: rangliste.slice(0, RANGLISTE_LAENGE),
     rundenJeSpiel: RUNDEN_JE_SPIEL,
+    cupSpiele,
     ich,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Verlauf der eigenen Runden
+// ---------------------------------------------------------------------------
+
+export interface CupVerlaufEintrag {
+  /** Buchungszeit (ISO). */
+  readonly zeit: string;
+  /** Cup-Tag, zu dem die Runde zählt. */
+  readonly tag: string;
+  readonly spiel: string;
+  readonly platz: number;
+  readonly sitze: number;
+  readonly pokale: number;
+  readonly boost: number;
+  /** Falsch, wenn drei bessere (oder frühere gleich gute) Runden sie verdrängt haben. */
+  readonly zaehlt: boolean;
+}
+
+export interface CupVerlauf {
+  readonly runden: readonly CupVerlaufEintrag[];
+  /** Als `vor` mitgeben, um die älteren zu holen; null am Ende. */
+  readonly weiter: string | null;
+}
+
+export const VERLAUF_SEITE = 20;
+export const VERLAUF_SEITE_MAX = 50;
+
+/**
+ * Die eigenen Cup-Runden, neueste zuerst. Geblättert wird über die
+ * Partie-Kennung der letzten Zeile statt über eine Seitenzahl: Kommt
+ * zwischendurch eine Runde dazu, rutschte sonst eine doppelt auf die nächste
+ * Seite. Die Kennung wird nur unter den eigenen Zeilen gesucht — eine fremde
+ * ergibt eine leere Seite.
+ */
+export async function cupVerlauf(
+  db: Db,
+  accountId: string,
+  optionen: { readonly vor?: string; readonly anzahl?: number } = {},
+): Promise<CupVerlauf> {
+  const anzahl = Math.min(VERLAUF_SEITE_MAX, Math.max(1, optionen.anzahl ?? VERLAUF_SEITE));
+  const meine = nummeriert(db, eq(s.cupPokal.accountId, accountId));
+  const zeilen = await db
+    .select()
+    .from(meine)
+    .where(
+      optionen.vor
+        ? sql`(${meine.erstellt}, ${meine.partyId}) < (select ${s.cupPokal.erstellt}, ${s.cupPokal.partyId} from ${s.cupPokal} where ${and(eq(s.cupPokal.accountId, accountId), eq(s.cupPokal.partyId, optionen.vor))})`
+        : undefined,
+    )
+    .orderBy(desc(meine.erstellt), desc(meine.partyId))
+    .limit(anzahl + 1);
+  const seite = zeilen.slice(0, anzahl);
+  return {
+    runden: seite.map((z) => ({
+      zeit: z.erstellt.toISOString(),
+      tag: z.tag,
+      spiel: z.gameId,
+      platz: z.platz,
+      sitze: z.sitze,
+      pokale: z.pokale,
+      boost: z.boost,
+      zaehlt: Number(z.rang) <= RUNDEN_JE_SPIEL,
+    })),
+    weiter: zeilen.length > anzahl ? seite[seite.length - 1]!.partyId : null,
   };
 }

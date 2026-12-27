@@ -276,14 +276,19 @@ export function Cup({
         <section className="cup-abschnitt">
           <h2 className="cup-h2">{stand.phase === 'vorher' ? t('cup.boost.start') : t('cup.boost.heute')}</h2>
           <div className="cup-boosts">
-            {boostTag.boosts.map((b) => (
+            {boostTag.boosts.map((b) => {
+              // Nur am laufenden Tag: Vor dem Start stehen hier die Boosts von morgen.
+              const meins = stand.phase === 'laeuft' ? stand.cupSpiele.find((s) => s.spiel === b.spiel) : undefined;
+              return (
               <button type="button" key={b.spiel} className={`cup-boost${b.faktor >= 2 ? ' is-doppelt' : ''}`} onClick={() => onPick(b.spiel)}>
                 <img src={bannerFuer(b.spiel)} alt="" draggable={false} />
                 <span className="cup-boost-faktor">{tf('cup.boost.faktor', { f: zahl(b.faktor) })}</span>
                 <span className="cup-boost-name">{t(`game.${b.spiel}`)}</span>
+                {meins && <span className="cup-boost-stand">{tf('cup.heute.kurz', { n: meins.runden, von: stand.rundenJeSpiel })}</span>}
                 <span className="cup-boost-los">{t('cup.boost.spielen')}</span>
               </button>
-            ))}
+              );
+            })}
           </div>
         </section>
       )}

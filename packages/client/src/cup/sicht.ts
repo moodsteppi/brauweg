@@ -33,6 +33,37 @@ export interface CupHeuteSpiel {
   readonly runden: readonly { pokale: number; platz: number; boost: number }[];
 }
 
+/** Ein wählbares Cup-Spiel mit eigenem Tagesstand (auch ungespielt). */
+export interface CupSpielHeute {
+  readonly spiel: string;
+  readonly boost: number;
+  /** Heute gewertete Runden, 0 bis `rundenJeSpiel`. */
+  readonly runden: number;
+  readonly pokale: number;
+  /** Bei vollen Plätzen die schwächste zählende Runde, sonst null. */
+  readonly zuSchlagen: number | null;
+  readonly platz: number | null;
+  readonly von: number;
+}
+
+/** Eine Zeile aus `GET /api/cup/verlauf` — nur eigene Runden, neueste zuerst. */
+export interface CupVerlaufEintrag {
+  readonly zeit: string;
+  readonly tag: string;
+  readonly spiel: string;
+  readonly platz: number;
+  readonly sitze: number;
+  readonly pokale: number;
+  readonly boost: number;
+  readonly zaehlt: boolean;
+}
+
+export interface CupVerlauf {
+  readonly runden: readonly CupVerlaufEintrag[];
+  /** Als `vor` mitgeben für die älteren; null am Ende. */
+  readonly weiter: string | null;
+}
+
 export interface CupStand {
   readonly phase: CupPhase;
   readonly heute: string;
@@ -44,6 +75,7 @@ export interface CupStand {
   readonly teilnehmer: number;
   readonly rangliste: readonly CupZeile[];
   readonly rundenJeSpiel: number;
+  readonly cupSpiele: readonly CupSpielHeute[];
   readonly ich: {
     readonly gast: boolean;
     readonly platz: number | null;

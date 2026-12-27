@@ -29,6 +29,7 @@ function basis(teil: Partial<CupStand> = {}): CupStand {
     })),
     teilnehmer: 5,
     rundenJeSpiel: 3,
+    cupSpiele: [{ spiel: 'tafelrunde', boost: 2, runden: 1, pokale: 8, zuSchlagen: null, platz: 2, von: 4 }],
     rangliste: [
       { platz: 1, accountId: 'a', name: 'Kiebitz', skin: null, pokale: 300, runden: 9 },
       { platz: 2, accountId: 'b', name: 'Ben', skin: 'skin-weihnacht', pokale: 210, runden: 7 },
@@ -62,6 +63,7 @@ describe('Cup-Reiter', () => {
     expect(screen.getByText('Heute')).toBeInTheDocument();
     expect(screen.getByText('Morgen')).toBeInTheDocument();
     expect(screen.getByText('2 von 3 Runden gezählt')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Tafelrunde/ })).toHaveTextContent('1 von 3');
   });
 
   it('Gäste sehen den Hinweis zum Konto statt einer eigenen Zeile', async () => {
