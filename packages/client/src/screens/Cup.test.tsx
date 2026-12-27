@@ -28,6 +28,7 @@ function basis(teil: Partial<CupStand> = {}): CupStand {
       boosts: d === '03' ? [{ spiel: 'tafelrunde', faktor: 2 }, { spiel: 'maumau', faktor: 1.5 }] : [{ spiel: 'skat', faktor: 1.5 }, { spiel: 'golf', faktor: 2 }],
     })),
     teilnehmer: 5,
+    rundenJeSpiel: 3,
     rangliste: [
       { platz: 1, accountId: 'a', name: 'Kiebitz', skin: null, pokale: 300, runden: 9 },
       { platz: 2, accountId: 'b', name: 'Ben', skin: 'skin-weihnacht', pokale: 210, runden: 7 },
@@ -35,7 +36,7 @@ function basis(teil: Partial<CupStand> = {}): CupStand {
       { platz: 4, accountId: 'ich', name: 'Robin', skin: null, pokale: 90, runden: 4 },
       { platz: 5, accountId: 'e', name: 'Emile', skin: null, pokale: 12, runden: 2 },
     ],
-    ich: { gast: false, platz: 4, pokale: 90, runden: 4, heute: 30, spiele: [{ spiel: 'skat', platz: 2, von: 9, pokale: 60 }] },
+    ich: { gast: false, platz: 4, pokale: 90, runden: 4, heute: 30, heuteSpiele: [{ spiel: 'skat', pokale: 30, runden: [{ pokale: 18, platz: 1, boost: 1 }, { pokale: 12, platz: 2, boost: 1 }] }], spiele: [{ spiel: 'skat', platz: 2, von: 9, pokale: 60 }] },
     ...teil,
   };
 }
@@ -60,10 +61,11 @@ describe('Cup-Reiter', () => {
     expect(screen.getByText('Platz 2 von 9')).toBeInTheDocument();
     expect(screen.getByText('Heute')).toBeInTheDocument();
     expect(screen.getByText('Morgen')).toBeInTheDocument();
+    expect(screen.getByText('2 von 3 Runden gezählt')).toBeInTheDocument();
   });
 
   it('Gäste sehen den Hinweis zum Konto statt einer eigenen Zeile', async () => {
-    stand.wert = basis({ ich: { gast: true, platz: null, pokale: 14, runden: 2, heute: 14, spiele: [] } });
+    stand.wert = basis({ ich: { gast: true, platz: null, pokale: 14, runden: 2, heute: 14, heuteSpiele: [], spiele: [] } });
     const onSichern = vi.fn();
     render(<Cup me={ICH} aktiv onPick={() => {}} onSichern={onSichern} />);
     const knopf = await screen.findByRole('button', { name: 'Konto anlegen' });
@@ -73,7 +75,7 @@ describe('Cup-Reiter', () => {
   });
 
   it('vor dem Start: Countdown und die Boosts des ersten Tages', async () => {
-    stand.wert = basis({ phase: 'vorher', heute: '2026-12-20', rangliste: [], teilnehmer: 0, ich: { gast: false, platz: null, pokale: 0, runden: 0, heute: 0, spiele: [] } });
+    stand.wert = basis({ phase: 'vorher', heute: '2026-12-20', rangliste: [], teilnehmer: 0, ich: { gast: false, platz: null, pokale: 0, runden: 0, heute: 0, heuteSpiele: [], spiele: [] } });
     render(<Cup me={ICH} aktiv onPick={() => {}} onSichern={() => {}} />);
     expect(await screen.findByText('Startet in')).toBeInTheDocument();
     expect(screen.getByText('Zum Start geboostet')).toBeInTheDocument();

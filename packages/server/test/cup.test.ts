@@ -15,7 +15,6 @@ import {
   BOOST_PLAN,
   CUP_ENDE,
   CUP_START,
-  abnahmeFaktor,
   boostFaktor,
   cupHeute,
   cupPhase,
@@ -23,6 +22,7 @@ import {
   gegnerFaktor,
   platzAnteil,
   pokaleFuer,
+  zaehlendeSumme,
 } from '../src/cup.js';
 import { cupBuchen, cupStand } from '../src/cup-dienst.js';
 import { cupProbeLeeren } from '../src/cup-probe.js';
@@ -130,15 +130,14 @@ test('Formel: Gegner — Menschen voll, Bots halb, gedeckelt', () => {
   assert.equal(gegnerFaktor(0, 0), 0.5);
 });
 
-test('Formel: abnehmender Ertrag je Spiel und Tag', () => {
-  assert.equal(abnahmeFaktor(1), 1);
-  assert.equal(abnahmeFaktor(10), 1);
-  assert.equal(abnahmeFaktor(11), 0.5);
-  assert.equal(abnahmeFaktor(21), 0.25);
+test('Wertung: je Spiel und Tag zählen die drei besten Runden', () => {
+  assert.equal(zaehlendeSumme([]), 0);
+  assert.equal(zaehlendeSumme([5]), 5);
+  assert.equal(zaehlendeSumme([2, 9, 4, 7]), 20);
 });
 
 test('Formel: Beispielrunden zum Nachrechnen', () => {
-  const runde = { plaetze: [1, 2, 3, 4], gegnerMenschen: 3, gegnerBots: 0, rundeHeute: 1, boost: 1 };
+  const runde = { plaetze: [1, 2, 3, 4], gegnerMenschen: 3, gegnerBots: 0, boost: 1 };
   // Doppelkopf zu viert unter Menschen: (2 + 8) · 2 · 1,5 = 30 für den Sieger, 2 · 2 · 1,5 = 6 für den Letzten.
   assert.equal(pokaleFuer({ ...runde, spiel: 'doppelkopf', platz: 1 }), 30);
   assert.equal(pokaleFuer({ ...runde, spiel: 'doppelkopf', platz: 4 }), 6);
@@ -150,17 +149,12 @@ test('Formel: Beispielrunden zum Nachrechnen', () => {
   assert.equal(pokaleFuer({ ...runde, spiel: 'doppelkopf', platz: 1, gegnerMenschen: 1, gegnerBots: 2 }), 23);
   // Farbduell gegen einen Bot verloren: 2 · 0,75 · 0,5 · ½ = 0,375 → trotzdem 1.
   assert.equal(
-    pokaleFuer({ spiel: 'filler', platz: 2, plaetze: [1, 2], gegnerMenschen: 0, gegnerBots: 1, rundeHeute: 1, boost: 1 }),
+    pokaleFuer({ spiel: 'filler', platz: 2, plaetze: [1, 2], gegnerMenschen: 0, gegnerBots: 1, boost: 1 }),
     1,
   );
-  // Ab der 11. Runde des Tages halb, ab der 21. ein Viertel — nie unter 1.
-  assert.equal(pokaleFuer({ ...runde, spiel: 'doppelkopf', platz: 1, rundeHeute: 11 }), 15);
-  assert.equal(pokaleFuer({ ...runde, spiel: 'doppelkopf', platz: 4, rundeHeute: 25 }), 2);
   for (let platz = 1; platz <= 4; platz++) {
-    for (let rundeHeute = 1; rundeHeute <= 40; rundeHeute += 13) {
-      const p = pokaleFuer({ spiel: 'filler', platz, plaetze: [1, 2, 3, 4], gegnerMenschen: 0, gegnerBots: 3, rundeHeute, boost: 1 });
-      assert.ok(p >= 1, 'nur Plus');
-    }
+    const p = pokaleFuer({ spiel: 'filler', platz, plaetze: [1, 2, 3, 4], gegnerMenschen: 0, gegnerBots: 3, boost: 1 });
+    assert.ok(p >= 1, 'nur Plus');
   }
 });
 
@@ -221,8 +215,8 @@ test('Cup-Buchung: nur Plus, Bots und Verlassene ohne Pokale, doppelt gebucht z�
   // (Gast) und der Bot je halb = 2 → Faktor 1,5.
   // Anna: (2 + 8) · 1,5 · 1,5 · 2 = 45. Ben: (2 + 8 · 2/3) · 1,5 · 1,5 · 2 = 33.
   assert.deepEqual(gebucht, [
-    { seat: 0, pokale: 45, boost: 2 },
-    { seat: 1, pokale: 33, boost: 2 },
+    { seat: 0, pokale: 45, boost: 2, plus: 45 },
+    { seat: 1, pokale: 33, boost: 2, plus: 33 },
   ]);
   assert.deepEqual(await cupBuchen(a.ctx.db, runde), [], 'dieselbe Partie bucht kein zweites Mal');
 
@@ -342,9 +336,107 @@ test('Cup-Buchung: ein Gast als Gegner zählt wie ein Bot, bucht selbst aber vol
   // Anna gegen einen Gast: Gegner halb (0,75) und kein menschlicher Gegner (½):
   // 10 · 0,75 · 1 · ½ = 3,75 → 4. Gustav hatte Anna als echte Gegnerin: 2 · 1 · 1 = 2.
   assert.deepEqual(gebucht, [
-    { seat: 0, pokale: 4, boost: 1 },
-    { seat: 1, pokale: 2, boost: 1 },
+    { seat: 0, pokale: 4, boost: 1, plus: 4 },
+    { seat: 1, pokale: 2, boost: 1, plus: 2 },
   ]);
+});
+
+// ---------------------------------------------------------------------------
+// Drei beste Runden je Spiel und Tag
+// ---------------------------------------------------------------------------
+
+/**
+ * Eine Zweierrunde Schach gegen einen Bot (kein Boost am 1. und 2.1.):
+ * Sieg = 10 · 0,75 · ½ = 3,75 → 4, Niederlage = 2 · 0,75 · ½ = 0,75 → 1.
+ * Gegen einen Menschen: Sieg 10, Niederlage 2.
+ */
+function buchen(a: Awaited<ReturnType<typeof aufbau>>) {
+  return async (
+    accountId: string,
+    gameId: string,
+    place: number,
+    { jetzt = AM_ERSTEN, gegner = null as string | null } = {},
+  ) =>
+    (
+      await cupBuchen(a.ctx.db, {
+        partyId: randomUUID(),
+        gameId,
+        sitze: [
+          { seat: 0, accountId, bot: false },
+          { seat: 1, accountId: gegner, bot: !gegner },
+        ],
+        standings: [
+          { seat: 0, place, left: false },
+          { seat: 1, place: place === 1 ? 2 : 1, left: false },
+        ],
+        jetzt,
+      })
+    ).find((g) => g.seat === 0)!;
+}
+
+test('Cup-Wertung: die vierte Runde ersetzt die schwächste nur, wenn sie besser ist', async (t) => {
+  const a = await aufbau();
+  t.after(() => a.close());
+  const buche = buchen(a);
+  const gegenBen = { gegner: a.ben };
+  assert.equal((await buche(a.anna, 'brochess', 1)).plus, 4);
+  assert.equal((await buche(a.anna, 'brochess', 1)).plus, 4);
+  assert.equal((await buche(a.anna, 'brochess', 2)).plus, 1);
+  assert.equal((await buche(a.anna, 'brochess', 2)).plus, 0, 'gleich gut verdrängt nichts');
+  assert.equal((await cupStand(a.ctx.db, a.anna, AM_ERSTEN)).ich.pokale, 9);
+  assert.equal((await buche(a.anna, 'brochess', 1, gegenBen)).plus, 9, '10 statt der 1');
+
+  const stand = await cupStand(a.ctx.db, a.anna, AM_ERSTEN);
+  assert.equal(stand.ich.pokale, 18);
+  assert.equal(stand.ich.heute, 18);
+  assert.equal(stand.ich.runden, 5, 'gespielt sind alle');
+  assert.equal(stand.rundenJeSpiel, 3);
+  assert.deepEqual(
+    stand.ich.heuteSpiele.map((x) => [x.spiel, x.pokale, x.runden.map((r) => r.pokale)]),
+    [['brochess', 18, [10, 4, 4]]],
+  );
+  assert.equal(stand.rangliste.find((z) => z.accountId === a.anna)!.pokale, 18);
+  assert.deepEqual(stand.ich.spiele.map((x) => x.pokale), [18]);
+});
+
+test('Cup-Wertung: Spiele zählen getrennt, der nächste Berliner Tag beginnt neu', async (t) => {
+  const a = await aufbau();
+  t.after(() => a.close());
+  const buche = buchen(a);
+  // 22:59 UTC ist 23:59 in Berlin, eine Minute später ist der 2.1.
+  const spaet = new Date('2027-01-01T22:59:00Z');
+  const nachts = new Date('2027-01-01T23:00:00Z');
+  for (let i = 0; i < 4; i++) await buche(a.anna, 'brochess', 1, { jetzt: spaet });
+  for (const spiel of ['cambio', 'eiland', 'dreckbro']) await buche(a.anna, spiel, 1, { jetzt: spaet });
+  const erster = await cupStand(a.ctx.db, a.anna, spaet);
+  assert.equal(erster.ich.heuteSpiele.length, 4, 'keine Grenze bei der Zahl der Spiele');
+  assert.equal(erster.ich.heuteSpiele.find((x) => x.spiel === 'brochess')!.pokale, 12, 'vier Siege, drei zählen');
+  assert.equal(erster.ich.pokale, erster.ich.heuteSpiele.reduce((n, x) => n + x.pokale, 0));
+
+  assert.ok((await buche(a.anna, 'brochess', 1, { jetzt: nachts })).plus > 0, 'neuer Tag, neue drei Plätze');
+  const zweiter = await cupStand(a.ctx.db, a.anna, nachts);
+  assert.deepEqual(zweiter.ich.heuteSpiele.map((x) => x.spiel), ['brochess']);
+  assert.equal(zweiter.ich.pokale, erster.ich.pokale + zweiter.ich.heute);
+});
+
+test('Cup-Wertung: Gleichstand teilt den Platz, die Reihenfolge ist fest', async (t) => {
+  const a = await aufbau();
+  t.after(() => a.close());
+  const buche = buchen(a);
+  await buche(a.ben, 'brochess', 1);
+  await buche(a.anna, 'brochess', 1);
+  // Ben spielt öfter Schlechtes dazu — ab der vierten Runde ohne Wirkung.
+  for (let i = 0; i < 2; i++) {
+    await buche(a.anna, 'brochess', 1);
+    await buche(a.ben, 'brochess', 1);
+  }
+  await buche(a.ben, 'brochess', 2);
+  const stand = await cupStand(a.ctx.db, a.ben, AM_ERSTEN);
+  assert.deepEqual(
+    stand.rangliste.map((z) => [z.name, z.platz, z.pokale]),
+    [['Anna', 1, 12], ['Ben', 1, 12]],
+  );
+  assert.equal(stand.ich.spiele[0]!.platz, 1);
 });
 
 // ---------------------------------------------------------------------------

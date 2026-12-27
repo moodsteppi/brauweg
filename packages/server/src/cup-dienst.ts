@@ -7,10 +7,15 @@
  * (siehe `gastSeit` in db/schema.ts). Sichert der Gast sein Konto, fällt
  * `gastSeit` auf NULL — und seine Pokale erscheinen, ohne dass etwas
  * umgebucht werden muss. Genau das ist der Anreiz im Hinweis des Reiters.
+ *
+ * In `cup_pokal` steht JEDE Runde. Welche zählen (die besten drei je Konto,
+ * Tag und Spiel, siehe cup.ts), entscheidet sich allein hier beim Lesen —
+ * so braucht es keine Migration, und nichts muss nachgebucht oder gelöscht
+ * werden, wenn eine bessere Runde eine schwächere verdrängt.
  */
 
 import { cupProbeFuerKonten } from './cup-probe.js';
-import { and, count, desc, eq, gte, inArray, isNotNull, isNull, lte, sql } from 'drizzle-orm';
+import { and, eq, gte, inArray, isNotNull, isNull, lte, sql, type SQL } from 'drizzle-orm';
 import type { GameId } from '@brauweg/game-api';
 
 import * as s from './db/schema.js';
@@ -19,12 +24,14 @@ import {
   CUP_ENDE,
   CUP_SICHTBAR_BIS,
   CUP_START,
+  RUNDEN_JE_SPIEL,
   boostFaktor,
   boostSicht,
   cupHeute,
   cupPhase,
   cupProbe,
   pokaleFuer,
+  zaehlendeSumme,
   type Boost,
   type CupPhase,
 } from './cup.js';
@@ -47,6 +54,11 @@ export interface CupBuchung {
   readonly seat: number;
   readonly pokale: number;
   readonly boost: number;
+  /**
+   * Um wie viel die Runde den Cup-Stand verbessert hat. 0, wenn die drei
+   * besten Runden dieses Spiels heute mindestens so gut waren.
+   */
+  readonly plus: number;
 }
 
 /**
@@ -94,8 +106,8 @@ export async function cupBuchen(
     const sitz = runde.sitze.find((x) => x.seat === st.seat);
     if (!sitz?.accountId || sitz.bot) continue;
 
-    const [bisher] = await db
-      .select({ n: count() })
+    const bisher = await db
+      .select({ partyId: s.cupPokal.partyId, pokale: s.cupPokal.pokale })
       .from(s.cupPokal)
       .where(
         and(
@@ -113,7 +125,6 @@ export async function cupBuchen(
       plaetze,
       gegnerMenschen,
       gegnerBots: Math.max(0, gegnerGesamt - gegnerMenschen),
-      rundeHeute: (bisher?.n ?? 0) + 1,
       boost,
     });
 
@@ -131,7 +142,10 @@ export async function cupBuchen(
       })
       .onConflictDoNothing()
       .returning({ pokale: s.cupPokal.pokale });
-    if (zeilen.length > 0) gebucht.push({ seat: st.seat, pokale, boost });
+    if (zeilen.length === 0) continue;
+    const davor = bisher.filter((z) => z.partyId !== runde.partyId).map((z) => z.pokale);
+    const plus = zaehlendeSumme([...davor, pokale]) - zaehlendeSumme(davor);
+    gebucht.push({ seat: st.seat, pokale, boost, plus });
   }
 
   return gebucht;
@@ -148,6 +162,7 @@ export interface CupZeile {
   /** Getragener Skin (Kennung aus kosmetik.ts) für das Porträt, null = Grundpinguin. */
   readonly skin: string | null;
   readonly pokale: number;
+  /** Alle beendeten Runden, auch die, die nicht zählen. */
   readonly runden: number;
 }
 
@@ -158,14 +173,25 @@ export interface CupSpielPlatz {
   readonly pokale: number;
 }
 
+/** Ein heute gespieltes Spiel und die Runden daraus, die zählen. */
+export interface CupHeuteSpiel {
+  readonly spiel: string;
+  /** Summe der zählenden Runden. */
+  readonly pokale: number;
+  /** Höchstens `rundenJeSpiel` Einträge, die beste zuerst. */
+  readonly runden: readonly { pokale: number; platz: number; boost: number }[];
+}
+
 export interface CupIch {
   readonly gast: boolean;
   /** Null, solange (noch) nichts gebucht ist oder für Gäste. */
   readonly platz: number | null;
   readonly pokale: number;
   readonly runden: number;
-  /** Pokale am heutigen Cup-Tag. */
+  /** Gezählte Pokale am heutigen Cup-Tag. */
   readonly heute: number;
+  /** Je heute gespieltem Spiel, nach Pokalen absteigend. */
+  readonly heuteSpiele: readonly CupHeuteSpiel[];
   readonly spiele: readonly CupSpielPlatz[];
 }
 
@@ -180,6 +206,8 @@ export interface CupStand {
   readonly plan: { tag: string; boosts: readonly Boost[]; heute: boolean }[];
   readonly teilnehmer: number;
   readonly rangliste: readonly CupZeile[];
+  /** Wie viele Runden je Spiel und Tag zählen — der Client zeigt so viele Plätze. */
+  readonly rundenJeSpiel: number;
   readonly ich: CupIch;
 }
 
@@ -213,6 +241,31 @@ const wertbar = (mitHausspielern: boolean) =>
     mitHausspielern ? undefined : eq(s.account.hausspieler, false),
   );
 
+/**
+ * Alle Cup-Runden, durchnummeriert je Konto, Tag und Spiel: `rang` 1 ist die
+ * beste. Unter gleich hohen die früher gebuchte, dann die Partie-Kennung —
+ * damit dieselbe Anfrage immer dieselbe Runde auswählt.
+ */
+function nummeriert(db: Db, bedingung?: SQL) {
+  return db
+    .select({
+      accountId: s.cupPokal.accountId,
+      gameId: s.cupPokal.gameId,
+      tag: s.cupPokal.tag,
+      pokale: s.cupPokal.pokale,
+      platz: s.cupPokal.platz,
+      boost: s.cupPokal.boost,
+      rang: sql<number>`row_number() over (partition by ${s.cupPokal.accountId}, ${s.cupPokal.tag}, ${s.cupPokal.gameId} order by ${s.cupPokal.pokale} desc, ${s.cupPokal.erstellt}, ${s.cupPokal.partyId})`.as(
+        'rang',
+      ),
+    })
+    .from(s.cupPokal)
+    .where(and(imCup(), bedingung))
+    .as('nummeriert');
+}
+
+const vergleich = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+
 export async function cupStand(
   db: Db,
   accountId: string,
@@ -222,28 +275,41 @@ export async function cupStand(
   const mitHausspielern = optionen.mitHausspielern ?? false;
   // `heute` setzt nur der Dev-Bereich, um jeden Cup-Tag anzusehen.
   const heute = optionen.heute ?? cupHeute(jetzt);
-  const summe = sql<number>`cast(sum(${s.cupPokal.pokale}) as integer)`;
-  const runden = sql<number>`cast(count(*) as integer)`;
 
-  const gesamt = await db
+  // Eine Abfrage für Rangliste UND Platz je Spiel: je Konto und Spiel die
+  // Summe der zählenden Runden.
+  const alle = nummeriert(db);
+  const jeSpiel = await db
     .select({
-      accountId: s.cupPokal.accountId,
+      accountId: alle.accountId,
       name: s.account.displayName,
       skin: s.accountAvatar.itemId,
-      pokale: summe,
-      runden,
+      spiel: alle.gameId,
+      pokale: sql<number>`cast(sum(${alle.pokale}) filter (where ${alle.rang} <= ${RUNDEN_JE_SPIEL}) as integer)`,
+      runden: sql<number>`cast(count(*) as integer)`,
     })
-    .from(s.cupPokal)
-    .innerJoin(s.account, eq(s.account.id, s.cupPokal.accountId))
-    .leftJoin(
-      s.accountAvatar,
-      and(eq(s.accountAvatar.accountId, s.cupPokal.accountId), eq(s.accountAvatar.slot, 'skin')),
-    )
-    .where(and(imCup(), wertbar(mitHausspielern)))
-    .groupBy(s.cupPokal.accountId, s.account.displayName, s.accountAvatar.itemId)
-    .orderBy(desc(summe), s.account.displayName);
+    .from(alle)
+    .innerJoin(s.account, eq(s.account.id, alle.accountId))
+    .leftJoin(s.accountAvatar, and(eq(s.accountAvatar.accountId, alle.accountId), eq(s.accountAvatar.slot, 'skin')))
+    .where(wertbar(mitHausspielern))
+    .groupBy(alle.accountId, s.account.displayName, s.accountAvatar.itemId, alle.gameId);
 
-  const rangliste = mitRang(gesamt.map((z) => ({ ...z, pokale: Number(z.pokale), runden: Number(z.runden) })));
+  const konten = new Map<string, Omit<CupZeile, 'platz'>>();
+  for (const z of jeSpiel) {
+    const bisher = konten.get(z.accountId);
+    konten.set(z.accountId, {
+      accountId: z.accountId,
+      name: z.name,
+      skin: z.skin,
+      pokale: (bisher?.pokale ?? 0) + Number(z.pokale),
+      runden: (bisher?.runden ?? 0) + Number(z.runden),
+    });
+  }
+  const rangliste = mitRang(
+    [...konten.values()].sort(
+      (a, b) => b.pokale - a.pokale || vergleich(a.name, b.name) || vergleich(a.accountId, b.accountId),
+    ),
+  );
 
   const [konto] = await db
     .select({ gastSeit: s.account.gastSeit })
@@ -252,37 +318,54 @@ export async function cupStand(
   const gast = Boolean(konto?.gastSeit);
 
   // Die eigenen Zahlen auch für Gäste: Sie sehen, was sie mit einem Konto hätten.
+  const meine = nummeriert(db, eq(s.cupPokal.accountId, accountId));
   const eigene = await db
-    .select({ spiel: s.cupPokal.gameId, tag: s.cupPokal.tag, pokale: s.cupPokal.pokale })
-    .from(s.cupPokal)
-    .where(and(eq(s.cupPokal.accountId, accountId), imCup()));
+    .select({
+      spiel: meine.gameId,
+      tag: meine.tag,
+      pokale: meine.pokale,
+      platz: meine.platz,
+      boost: meine.boost,
+      rang: meine.rang,
+    })
+    .from(meine)
+    .orderBy(meine.rang);
+  const gezaehlt = eigene.filter((z) => Number(z.rang) <= RUNDEN_JE_SPIEL);
+  const summe = (zeilen: readonly { pokale: number }[]) => zeilen.reduce((n, z) => n + z.pokale, 0);
 
-  // Platz je Spiel: alle wertbaren Konten dieses Spiels nach Pokalen.
-  const meineSpiele = [...new Set(eigene.map((z) => z.spiel))];
   const spiele: CupSpielPlatz[] = [];
   if (!gast) {
-    for (const spiel of meineSpiele) {
-      const zeilen = await db
-        .select({ accountId: s.cupPokal.accountId, pokale: summe })
-        .from(s.cupPokal)
-        .innerJoin(s.account, eq(s.account.id, s.cupPokal.accountId))
-        .where(and(imCup(), wertbar(mitHausspielern), eq(s.cupPokal.gameId, spiel)))
-        .groupBy(s.cupPokal.accountId)
-        .orderBy(desc(summe));
-      const rang = mitRang(zeilen.map((z) => ({ ...z, pokale: Number(z.pokale) })));
+    for (const spiel of new Set(eigene.map((z) => z.spiel))) {
+      const rang = mitRang(
+        jeSpiel
+          .filter((z) => z.spiel === spiel)
+          .map((z) => ({ accountId: z.accountId, pokale: Number(z.pokale) }))
+          .sort((a, b) => b.pokale - a.pokale),
+      );
       const mein = rang.find((z) => z.accountId === accountId);
       if (mein) spiele.push({ spiel, platz: mein.platz, von: rang.length, pokale: mein.pokale });
     }
-    spiele.sort((a, b) => a.platz - b.platz || b.pokale - a.pokale);
+    spiele.sort((a, b) => a.platz - b.platz || b.pokale - a.pokale || vergleich(a.spiel, b.spiel));
   }
+
+  const vonHeute = gezaehlt.filter((z) => z.tag === heute);
+  const heuteSpiele: CupHeuteSpiel[] = [...new Set(vonHeute.map((z) => z.spiel))]
+    .map((spiel) => {
+      const runden = vonHeute
+        .filter((z) => z.spiel === spiel)
+        .map((z) => ({ pokale: z.pokale, platz: z.platz, boost: z.boost }));
+      return { spiel, pokale: summe(runden), runden };
+    })
+    .sort((a, b) => b.pokale - a.pokale || vergleich(a.spiel, b.spiel));
 
   const mein = rangliste.find((z) => z.accountId === accountId);
   const ich: CupIch = {
     gast,
     platz: gast ? null : (mein?.platz ?? null),
-    pokale: eigene.reduce((n, z) => n + z.pokale, 0),
+    pokale: summe(gezaehlt),
     runden: eigene.length,
-    heute: eigene.filter((z) => z.tag === heute).reduce((n, z) => n + z.pokale, 0),
+    heute: summe(vonHeute),
+    heuteSpiele,
     spiele,
   };
 
@@ -297,6 +380,7 @@ export async function cupStand(
     plan: boostSicht(heute),
     teilnehmer: rangliste.length,
     rangliste: rangliste.slice(0, RANGLISTE_LAENGE),
+    rundenJeSpiel: RUNDEN_JE_SPIEL,
     ich,
   };
 }

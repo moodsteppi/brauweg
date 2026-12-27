@@ -259,7 +259,7 @@ export interface LiveParty {
    */
   kisten: readonly { seat: number; art?: string; voll?: boolean }[];
   /** Cup-Pokale je Sitz nach Partie-Ende (cup-dienst.ts), leer außerhalb des Cups. */
-  cupPokale: readonly { seat: number; pokale: number; boost: number }[];
+  cupPokale: readonly { seat: number; pokale: number; boost: number; plus: number }[];
 }
 
 /**

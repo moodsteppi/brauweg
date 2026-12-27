@@ -121,7 +121,7 @@ export function cupRouten(app: FastifyInstance, deps: CupRoutenDeps): void {
       ],
     });
     const meine = gebucht.find((g) => g.seat === 0);
-    return reply.send({ tag, boost: boostFaktor(tag, wunsch.spiel), pokale: meine?.pokale ?? 0, sitze, platz });
+    return reply.send({ tag, boost: boostFaktor(tag, wunsch.spiel), pokale: meine?.pokale ?? 0, plus: meine?.plus ?? 0, sitze, platz });
   });
 
   app.post('/api/cup/dev/takt', { config: { rateLimit: deps.limitAllgemein } }, async (request, reply) => {

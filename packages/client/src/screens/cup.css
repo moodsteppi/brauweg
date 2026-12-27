@@ -147,6 +147,49 @@
   background: var(--hb-karte);
   border: 1px solid var(--hb-kontur);
 }
+/* ---------- Heute gezählt ---------- */
+
+.cup-heute-liste {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cup .cup-heute-kopf {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.cup-heute-plaetze {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 6px;
+  margin: 0 0 6px;
+  padding: 0;
+  list-style: none;
+}
+.cup-heute-platz {
+  padding: 6px 0;
+  border: 1px solid var(--hb-kontur);
+  border-radius: 10px;
+  text-align: center;
+}
+.cup-heute-platz.is-leer {
+  border-style: dashed;
+  color: var(--hb-leise);
+}
+
 .cup-zahl {
   display: inline-flex;
   align-items: center;

@@ -15,7 +15,7 @@ import './cup.css';
  * verschoben vom 24.–31.12., weil er zum 24.12. nicht in der Produktion war).
  *
  * Gezeigt wird nur, was der Server liefert (`GET /api/cup`, src/cup-dienst.ts):
- * Rangliste, eigener Platz, Platz je Spiel, Boost-Plan. Die Pokal-Formel
+ * heute zählende Runden, Rangliste, eigener Platz, Platz je Spiel, Boost-Plan. Die Pokal-Formel
  * steht allein im Server (src/cup.ts); hier stehen nur ihre Worte.
  *
  * Gestaltung nach DESIGN.md („Nachtblau & Gold"), weihnachtlich über eigene
@@ -112,6 +112,49 @@ function Kopf({ stand }: { stand: CupStand | null }): React.JSX.Element {
       </div>}
       {stand?.probeTag && <p className="cup-probe">{tf('cup.probe', { tag: datum(stand.probeTag) })}</p>}
     </header>
+  );
+}
+
+/**
+ * Was heute zählt: je gespieltem Spiel so viele Plätze, wie Runden gewertet
+ * werden. Leere Plätze bleiben sichtbar — daran sieht man, wo noch Pokale
+ * zu holen sind. Auswahl und Summen kommen fertig vom Server.
+ */
+function Heute({ stand, onPick }: { stand: CupStand; onPick: (gameId: string) => void }): React.JSX.Element {
+  const max = stand.rundenJeSpiel;
+  return (
+    <section className="cup-abschnitt cup-heute">
+      <h2 className="cup-h2">{t('cup.heute.titel')}</h2>
+      {stand.ich.heuteSpiele.length === 0 ? (
+        <Leer text={t('cup.heute.leer')} />
+      ) : (
+        <ul className="cup-heute-liste">
+          {stand.ich.heuteSpiele.map((sp) => (
+            <li key={sp.spiel} className="cup-karte cup-heute-spiel">
+              <button type="button" className="cup-heute-kopf" onClick={() => onPick(sp.spiel)}>
+                <span className="cup-heute-name">{t(`game.${sp.spiel}`)}</span>
+                <span className="cup-heute-summe">
+                  <Pokale n={sp.pokale} />
+                </span>
+              </button>
+              <ol className="cup-heute-plaetze">
+                {Array.from({ length: max }, (_, i) => {
+                  const r = sp.runden[i];
+                  return (
+                    <li key={i} className={`cup-heute-platz${r ? '' : ' is-leer'}`}>
+                      {r ? zahl(r.pokale) : '–'}
+                    </li>
+                  );
+                })}
+              </ol>
+              <span className="cup-leise cup-heute-stand">
+                {tf('cup.heute.gezaehlt', { n: sp.runden.length, von: max })}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
@@ -244,6 +287,8 @@ export function Cup({
           </div>
         </section>
       )}
+
+      {stand.phase === 'laeuft' && <Heute stand={stand} onPick={onPick} />}
 
       <section className="cup-abschnitt">
         <div className="cup-h2-zeile">

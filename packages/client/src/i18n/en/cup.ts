@@ -26,8 +26,15 @@ const cup: Woerterbuch = {
   'cup.du': 'You',
 
   'cup.ende.pokale': '+{n} cup trophies',
+  'cup.ende.plus': '+{n} for today',
+  'cup.ende.bleibt': 'Your three best rounds in {spiel} stay',
+  'cup.ende.runde': 'This round: {n} trophies',
   'cup.ende.boost': 'Boost ×{f} today',
   'cup.ende.unterzeile': 'New Year’s Cup',
+
+  'cup.heute.titel': 'Counted today',
+  'cup.heute.gezaehlt': '{n} of {von} rounds counted',
+  'cup.heute.leer': 'No round yet today. Your three best per game count.',
 
   'cup.gast.titel': 'Guests are not on the leaderboard',
   'cup.gast.text': 'Your trophies count once you have an account. Create it now and you are in right away, with everything you collected.',
@@ -55,12 +62,12 @@ const cup: Woerterbuch = {
   'cup.spiele.leer': 'Finish a round and you will see your rank per game here.',
 
   'cup.regeln.titel': 'How to earn trophies',
-  'cup.regeln.1': 'Every finished round of a game earns trophies, at least 1. Only plus, never minus.',
-  'cup.regeln.2': 'A better place earns more: 2 for playing, up to 8 more for first place.',
-  'cup.regeln.3': 'More opponents earn more. Bots and guests count half as much as a human, and a table without any human opponent earns half.',
-  'cup.regeln.4': 'Long games like Doppelkopf, Skat and Wizard count ×1.5, short ones like Filler ×0.5.',
-  'cup.regeln.5': 'Boosted games give ×1.5 or ×2.',
-  'cup.regeln.6': 'Per game and day the first 10 rounds count fully, the next 10 half, then a quarter.',
+  'cup.regeln.1': 'Per game and day your three best rounds count. Want more? Play other games.',
+  'cup.regeln.2': 'A weaker round takes nothing away. Only plus.',
+  'cup.regeln.3': 'A better place earns more: 2 for playing, up to 8 more for first place.',
+  'cup.regeln.4': 'More opponents earn more. Bots and guests count half, without a human opponent you get half.',
+  'cup.regeln.5': 'Long games like Skat count ×1.5, short ones like Filler ×0.5.',
+  'cup.regeln.6': 'Boosted games give ×1.5 or ×2.',
   'cup.regeln.7': 'Scoring runs from January 1, 0:00, to January 7, 23:59 (Berlin time).',
 
   'cup.tag.0': 'Sun',

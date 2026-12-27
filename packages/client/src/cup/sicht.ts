@@ -26,6 +26,13 @@ export interface CupSpielPlatz {
   readonly pokale: number;
 }
 
+export interface CupHeuteSpiel {
+  readonly spiel: string;
+  readonly pokale: number;
+  /** Nur die zählenden Runden, die beste zuerst. */
+  readonly runden: readonly { pokale: number; platz: number; boost: number }[];
+}
+
 export interface CupStand {
   readonly phase: CupPhase;
   readonly heute: string;
@@ -36,12 +43,14 @@ export interface CupStand {
   readonly plan: readonly { tag: string; boosts: readonly CupBoost[]; heute: boolean }[];
   readonly teilnehmer: number;
   readonly rangliste: readonly CupZeile[];
+  readonly rundenJeSpiel: number;
   readonly ich: {
     readonly gast: boolean;
     readonly platz: number | null;
     readonly pokale: number;
     readonly runden: number;
     readonly heute: number;
+    readonly heuteSpiele: readonly CupHeuteSpiel[];
     readonly spiele: readonly CupSpielPlatz[];
   };
 }

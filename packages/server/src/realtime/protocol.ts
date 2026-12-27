@@ -332,7 +332,7 @@ export interface PartyMessage {
    */
   readonly kisten: readonly { seat: number; art?: string; voll?: boolean }[];
   /** Cup-Pokale nach Partie-Ende je Sitz (BroweGGames-Cup), leer außerhalb des Cups. */
-  readonly cupPokale: readonly { seat: number; pokale: number; boost: number }[];
+  readonly cupPokale: readonly { seat: number; pokale: number; boost: number; plus: number }[];
 }
 
 export interface ErrorMessage {
