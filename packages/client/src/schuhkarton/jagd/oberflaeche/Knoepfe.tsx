@@ -1,13 +1,12 @@
 /**
  * Unter dem rechten Daumen liegen höchstens zwei Knöpfe: ein großer, der sich nach der Lage richtet, und ein kleiner daneben.
- * Beim Menschen Tun und Springen, beim Alien Klopfen und die Übersicht. Laufen und Greifen brauchen keinen.
+ * Beim Menschen Tun und Springen, beim Alien nur die Übersicht. Laufen und Greifen brauchen keinen.
  */
 import type { PointerEvent, ReactNode } from 'react';
 
 import { t } from '../../../i18n';
-import { tf } from '../../../i18n/einsetzen';
 import { beimDruck } from '../../oberflaeche/druck';
-import { Hausbild, Klopfbild, Nahbild, Springbild, TatBild } from './Bilder';
+import { Hausbild, Nahbild, Springbild, TatBild } from './Bilder';
 import type { AlienLage, MenschLage } from './lage';
 import { tatName } from './texte';
 import { hatKnopf, istTippen } from './tun';
@@ -41,7 +40,7 @@ export function MenschKnoepfe({ mensch: { tat, frei }, onTun, onSpringen }: { me
   return (
     <div className="skj-knoepfe">
       {hatKnopf(tat.art) && (
-        <button key={tat.art} type="button" className="skj-gross skj-tun" data-tat={tat.art} data-tippen={istTippen(tat.art) || undefined} data-laeuft={tat.laeuft || undefined} {...beimDruck(onTun)}>
+        <button key={tat.art} type="button" className="skj-gross skj-tun" data-tat={tat.art} data-tippen={istTippen(tat.art) || undefined} {...beimDruck(onTun)}>
           {tat.stand !== null && <Ring stand={tat.stand} />}
           <TatBild art={tat.art} /><b>{tatName(tat.art)}</b><kbd>E</kbd>
         </button>
@@ -52,17 +51,11 @@ export function MenschKnoepfe({ mensch: { tat, frei }, onTun, onSpringen }: { me
   );
 }
 
-export function AlienKnoepfe({ alien: { klopfen, uebersicht }, onKlopfen, onUebersicht }: { alien: AlienLage; onKlopfen: () => void; onUebersicht: () => void }): ReactNode {
-  const bereit = klopfen.rest === 0, name = t('schuhkarton.jagd.klopfen');
+export function AlienKnoepfe({ alien: { uebersicht }, onUebersicht }: { alien: AlienLage; onUebersicht: () => void }): ReactNode {
   return (
     <div className="skj-knoepfe">
       <button type="button" className="skj-klein skj-uebersicht" aria-pressed={uebersicht} aria-label={t('schuhkarton.jagd.uebersicht')} {...beimDruck(onUebersicht)}>
-        {uebersicht ? <Nahbild /> : <Hausbild />}<kbd>2</kbd>
-      </button>
-      <button type="button" className="skj-gross skj-schlag" data-bereit={bereit || undefined} aria-disabled={!bereit || undefined}
-        aria-label={`${name}, ${bereit ? t('schuhkarton.jagd.bereit') : tf('schuhkarton.jagd.pause', { n: klopfen.rest })}`} {...beimDruck(onKlopfen)}>
-        {!bereit && <Ring stand={klopfen.stand} />}
-        <Klopfbild /><b>{name}</b><kbd>1</kbd>
+        {uebersicht ? <Nahbild /> : <Hausbild />}<kbd>1</kbd>
       </button>
     </div>
   );

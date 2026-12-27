@@ -37,8 +37,8 @@ const istJagd = (z: string): z is Jagdname => z in JAGDZUSTAENDE;
 /** Wann im Ablauf die vier Bilder entstehen, in Sekunden, und welches davon in die Übersicht kommt. */
 const PHASEN: Record<Jagdname, { zeiten: readonly [number, number, number, number]; zeigt: number }> = {
   springt: { zeiten: [0.05, 0.12, 0.22, 0.34], zeigt: 2 }, faellt: { zeiten: [0.1, 0.32, 0.45, 0.62], zeigt: 1 }, zieht_hoch: { zeiten: [0.05, 0.14, 0.23, 0.34], zeigt: 1 },
-  quetscht: { zeiten: [0.3, 0.5, 0.7, 0.9], zeigt: 1 }, kriecht: { zeiten: [0.8, 0.95, 1.1, 1.25], zeigt: 1 }, drueckt: { zeiten: [0.8, 1, 1.2, 1.4], zeigt: 1 },
-  benommen: { zeiten: [0.2, 0.45, 0.7, 0.95], zeigt: 1 }, im_glas: { zeiten: [0.8, 1, 3.1, 4.1], zeigt: 0 }, befreit: { zeiten: [0.9, 1.2, 1.5, 1.68], zeigt: 1 },
+  quetscht: { zeiten: [0.3, 0.5, 0.7, 0.9], zeigt: 1 }, kriecht: { zeiten: [0.8, 0.95, 1.1, 1.25], zeigt: 1 }, knackt: { zeiten: [0.8, 1, 1.2, 1.4], zeigt: 1 },
+  im_glas: { zeiten: [0.8, 1, 3.1, 4.1], zeigt: 0 }, befreit: { zeiten: [0.9, 1.2, 1.5, 1.68], zeigt: 1 },
   unangreifbar: { zeiten: [0.8, 0.9, 1, 1.1], zeigt: 2 },
 };
 const SCHWERE = 22, FALLHOEHE = 1.6, KANTE = 0.7;
@@ -89,9 +89,9 @@ function jagdrequisite(z: Jagdname, g: Group): Object3D | null {
     const rand = new Mesh(new TorusGeometry(r, 0.016, 6, 24, bogen.weit).rotateZ(Math.PI / 2 - bogen.weit / 2).rotateX(Math.PI / 2), stoff('#5f97a8'));
     rand.position.set(0, 1.5, SCHEIBENABSTAND - r);
     g.add(glas, rand);
-  } else if (z === 'drueckt') {
-    const m = kiste(1.1, 1.1, 0.06, '#5f97a8');
-    m.position.z = 0.42;
+  } else if (z === 'knackt') {
+    const m = kiste(0.9, 0.7, 0.5, '#6d3b52');
+    m.position.z = 0.7;
     g.add(m);
   } else if (z === 'befreit') {
     const m = new Mesh(new CylinderGeometry(0.34, 0.34, 0.12, 24), stoff('#c2604f'));
@@ -156,7 +156,7 @@ interface Blick { von: readonly [number, number, number]; auf: readonly [number,
 const VORN: Blick = { von: [1.5, 2, 5.2], auf: [0, 0.6, 0], weit: 21 };
 const OBEN: Blick = { von: [0, 5.2, 3.4], auf: [0, 0.45, 0], weit: 20 };
 const HINTEN: Blick = { von: [-1.5, 2.2, -5.2], auf: [0, 0.6, 0], weit: 21 };
-const ABSTAND: Partial<Record<Zustandsname, number>> = { zappeln: 1.1, im_glas: 1.3, drueckt: 1.3 };
+const ABSTAND: Partial<Record<Zustandsname, number>> = { zappeln: 1.1, im_glas: 1.3, knackt: 1.3 };
 const kamera = new PerspectiveCamera(30, 1, 0.1, 80);
 
 /** Zeichnet in ein Feld eines Rasters; `x`, `y` zählen von oben links. */

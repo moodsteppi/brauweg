@@ -1,9 +1,10 @@
 /**
- * Eine laufende Fangjagd: Bild, Eingabe und Klang (starteJagd), darüber die Anzeige und für das Alien das Minispiel.
+ * Eine laufende Fangjagd: Bild, Eingabe und Klang (starteJagd), darüber die Anzeige und das kleine Spiel, das gerade dran ist: beim
+ * Alien die Aufgabe im Haus, beim Menschen das Schloss.
  *
- * Mit jedem Bild bewegt sich nur die Szene. React hört hier auf die Güte und, solange das Alien weg ist, auf dessen Aufgabe.
+ * Mit jedem Bild bewegt sich nur die Szene. React hört hier auf die Güte und auf das, was zu diesem kleinen Spiel gehört.
  */
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 
 import type { Aktion, EreignisSicht, PflichtSicht, Rolle } from '@brauweg/schuhkarton-kern/jagd/typen';
 
@@ -11,6 +12,8 @@ import { t } from '../../i18n';
 import { ersteGuete, merkeNiedrig } from '../guete';
 import type { Guete } from '../modelle/schnittstellen';
 import { starteJagd } from './anschluss';
+import { knackstelle, type Knackstelle } from './knackspiel/knackbuch';
+import { Knackspiel } from './knackspiel/Knackspiel';
 import { Minispiel } from './minispiele/Minispiel';
 import { Anzeige } from './oberflaeche/Anzeige';
 import type { Laut, Spielquelle } from './oberflaeche/lage';
@@ -59,7 +62,19 @@ export function Spielflaeche({ rolle, verbunden, ablauf, tu, onVerlassen, onSzen
     }
   }, [ablauf, onSzene, rolle]);
 
-  // ------------------------------------------------------------ Das Alien muss weg
+  // ------------------------------------------------------------ Das kleine Spiel
+
+  const [stelle, setStelle] = useState<Knackstelle | null>(null);
+  const zeit = useCallback(() => ablauf.serverzeit(), [ablauf]);
+  useEffect(() => {
+    if (rolle !== 'mensch') return;
+    ablauf.beiSicht = (s) => setStelle(knackstelle(s));
+    return () => { ablauf.beiSicht = null; setStelle(null); };
+  }, [ablauf, rolle]);
+  /** Wer vom Schloss weg will, zieht einfach: Der Finger gehört ab da der Spielfläche, als hätte er dort aufgesetzt. */
+  const laufeWeg = useCallback((e: PointerEvent, ab: { x: number; y: number }): void => {
+    flaeche.current?.dispatchEvent(new window.PointerEvent('pointerdown', { pointerId: e.pointerId, pointerType: e.pointerType, clientX: ab.x, clientY: ab.y, isPrimary: e.isPrimary }));
+  }, []);
 
   const [aufgabe, setAufgabe] = useState<{ pflicht: PflichtSicht; zeit: number } | null>(null);
   useEffect(() => {
@@ -82,8 +97,9 @@ export function Spielflaeche({ rolle, verbunden, ablauf, tu, onVerlassen, onSzen
     <div className="sk-spiel" data-rolle={rolle} data-guete={guete}>
       <div className="sk-flaeche" ref={flaeche} />
       {ohneBild && <p className="sk-meldung" role="alert">{t('schuhkarton.spiel.ohneWebgl')}</p>}
-      <Anzeige quelle={quelle} verbunden={verbunden} tu={tu} springen={(an) => ablauf.springen(an)}
+      <Anzeige quelle={quelle} verbunden={verbunden} knackt={stelle !== null} tu={tu} springen={(an) => ablauf.springen(an)}
         onUebersicht={(an) => { if (szene.current) szene.current.kameraAlien.uebersicht = an; }} onVerlassen={onVerlassen} />
+      {stelle && <Knackspiel stelle={stelle} zeit={zeit} schicke={(zug) => ablauf.knackzug(zug)} onWeg={laufeWeg} />}
       {aufgabe && <Minispiel pflicht={aufgabe.pflicht} zeit={aufgabe.zeit} tu={tu} />}
     </div>
   );

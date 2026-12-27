@@ -7,7 +7,7 @@
  *
  * Still bleiben darf ein Vorfall nur mit Grund: `{ stumm: '…' }`.
  */
-import { DURCHGAENGE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DINGE, DURCHGAENGE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import type { DurchgangArt, EreignisInhalt, Geraeusch, Rolle, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import type { Stimmung } from '../../klang/stimme';
 import type { Klangname } from './rezepte';
@@ -22,9 +22,13 @@ export interface Stumm { stumm: string }
 export type Antwort = Klangname | readonly Klangname[] | Stumm;
 type Zuordnung = { readonly [A in Ereignisart]: Antwort | ((e: Extract<EreignisInhalt, { art: A }>, u: Umstand) => Antwort) };
 
-const DURCHGANG: Record<DurchgangArt, Klangname> = { spalt: 'knarren', loch: 'loch', brett: 'dielen', klappe: 'klappe', fenster: 'klappe', luke: 'dielen' };
-/** Was das Alien aus einem anderen Raum hört. Dumpfer als daneben, aber deutlich: Es ist seine einzige Spur. */
-const GEHOERT: Record<Geraeusch, Klangname> = { schritte: 'horch_schritte', poltern: 'horch_poltern', knarren: 'knarren', ruetteln: 'ruettelt' };
+const DURCHGANG: Record<DurchgangArt, Klangname> = { brett: 'dielen', klappe: 'klappe', fenster: 'klappe', luke: 'dielen', gitter: 'gitter' };
+/** Was das Alien von außerhalb seines Lichts hört. Dumpfer als daneben, aber deutlich: Es ist seine einzige Spur. */
+const GEHOERT: Record<Geraeusch, Klangname> = {
+  schritte: 'horch_schritte', poltern: 'horch_poltern', ruetteln: 'horch_ruetteln', scheppern: 'horch_scheppern', knacken: 'horch_knacken', fluestern: 'horch_fluestern',
+};
+/** Der Karton ist aus Pappe, alles andere zum Heben aus Holz. */
+const istKarton = (ding: number): boolean => DINGE[ding]?.art === 'karton';
 const RUF: Record<SpielArt, Klangname> = {
   kessel: 'ruf_kessel', fliege: 'ruf_fliege', suppe: 'ruf_suppe', kabel: 'ruf_kabel', socken: 'ruf_socken',
 };
@@ -36,11 +40,17 @@ export const ZUORDNUNG: Zuordnung = {
   entwischt: 'entwischt',
   imGlas: 'glas_zu',
   befreit: 'befreit',
-  geklopft: 'klopfen',
+  dingHoch: (e) => (istKarton(e.ding) ? 'karton_hoch' : 'moebel_hoch'),
+  dingHin: (e) => (istKarton(e.ding) ? 'karton_hin' : 'moebel_hin'),
+  dingWeg: 'weggeweht',
   sprung: 'sprung',
   landung: 'landung',
   durchgang: (e) => DURCHGANG[DURCHGAENGE[e.durchgang]?.art as DurchgangArt],
+  knackZug: (e) => (e.gut ? 'knack_gut' : 'knack_fehler'),
+  riegel: 'riegel',
+  schluessel: (e) => (e.fehlen === 0 ? 'schluessel_alle' : 'schluessel'),
   ausgangOffen: 'ausgang_offen',
+  bekleckst: 'bekleckst',
   geraeusch: (e) => GEHOERT[e.quelle],
   entkommen: 'entkommen',
   alienRuf: (e) => RUF[e.spiel],

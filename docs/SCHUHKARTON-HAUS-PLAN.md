@@ -1,7 +1,8 @@
 # Fangjagd: Flucht aus dem Haus (Entscheidungen)
 
-Stand 25.12.2026, umgesetzt. Wie das Spiel heute ist, steht in [`SCHUHKARTON.md`](SCHUHKARTON.md). Hier steht, was entschieden
-wurde, von wem und warum.
+Stand 25.12.2026, umgesetzt und am 27.12.2026 vom offenen Haus abgelöst
+([`SCHUHKARTON-OFFENES-HAUS-PLAN.md`](SCHUHKARTON-OFFENES-HAUS-PLAN.md)). Wie das Spiel heute ist, steht in
+[`SCHUHKARTON.md`](SCHUHKARTON.md). Hier steht, was entschieden wurde, von wem und warum.
 
 ## Der Auftrag
 

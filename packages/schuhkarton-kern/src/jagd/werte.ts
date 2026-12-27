@@ -1,9 +1,9 @@
 /**
  * Alle Spielzahlen der Fangjagd an EINER Stelle; die Maße des Hauses stehen in arena.ts. Wer eine Zahl in eine Regeldatei
  * schreibt, macht sie für das Ausbalancieren unsichtbar. Eingestellt sind sie mit Bots, noch
- * nicht mit Leuten: Menschen gewinnen dort 54 bis 63 %, je nach Besetzung. Wer hier dreht, misst vorher und nachher (test/jagd-ausgleich-simulation.ts).
+ * nicht mit Leuten: Allein gewinnen Menschen dort 61 %, zu zweit 67 %, zu dritt 66 % (je 120 Runden). Wer hier dreht, misst vorher und nachher (test/jagd-ausgleich-simulation.ts).
  */
-import type { DurchgangArt, Farbe, Form, Menschenzahl, Muster, SpielArt, Zahlen } from './typen.js';
+import type { DurchgangArt, Farbe, Form, KnackArt, Menschenzahl, Muster, SpielArt, Zahlen } from './typen.js';
 
 /** Takte je Sekunde. Server, Vorhersage im Client und Tests rechnen mit genau diesem Schritt. */
 export const TAKT = 20;
@@ -11,12 +11,13 @@ export const DT = 1 / TAKT;
 /** So viele Ereignisse hält der Server für Leitungen vor, die gerade Bilder auslassen. */
 export const EREIGNISSE_MERKEN = 200;
 
-export const RUNDE = { dauer: 240, endspurt: 45 } as const;
+export const RUNDE = { dauer: 210, endspurt: 45 } as const;
 
+/** Zu mehreren knackt es sich schneller, und das Alien hat nur eine Hand: Darum wächst die Arbeit etwas stärker als die Zahl der Menschen. */
 export const JE_ZAHL: Record<Menschenzahl, Omit<Zahlen, 'menschen'>> = {
-  1: { klemmt: 1 },
-  2: { klemmt: 1.35 },
-  3: { klemmt: 1.9 },
+  1: { kaesten: 5, schluessel: 3, kastenRiegel: 2, riegel: 2 },
+  2: { kaesten: 7, schluessel: 6, kastenRiegel: 2, riegel: 3 },
+  3: { kaesten: 9, schluessel: 8, kastenRiegel: 3, riegel: 4 },
 };
 export const zahlenFuer = (menschen: Menschenzahl): Zahlen => ({ menschen, ...JE_ZAHL[menschen] });
 
@@ -26,9 +27,9 @@ export const MENSCH = {
   radius: 0.25,
   hoehe: 1.1,
   /** Meter je Sekunde. */
-  tempo: 4.2,
+  tempo: 4.8,
   /** Bis zu diesem Tempo hört einen niemand. Das ist etwas mehr als der halbe Weg am Stick. */
-  leise: 2.4,
+  leise: 2.7,
   schwerkraft: 22,
   sprung: 1.1,
   /** Anteil des Lauftempos, den man in der Luft noch lenkt; der Rest bleibt vom Anlauf. */
@@ -41,6 +42,8 @@ export const MENSCH = {
   /** So hohe Absätze läuft man einfach hinauf, in der Luft weniger. */
   stufe: 0.3,
   stufeLuft: 0.12,
+  /** So lange sieht das Alien noch, wer eben in ein Versteck läuft. Ohne das wäre niemand zu fangen: Das nächste ist nie weit. */
+  untertauchen: 0.8,
   /** Nach dem Befreien unangreifbar. */
   unangreifbar: 2,
 } as const;
@@ -60,40 +63,99 @@ export const KANTE = {
 // ---------------------------------------------------------------- Durchgänge
 
 export const DURCHGANG = {
-  /** Sekunden von einem Ende zum anderen. */
-  dauer: { spalt: 1.1, loch: 1.4, brett: 4.6, klappe: 1.0, fenster: 1.2, luke: 1.8 } satisfies Record<DurchgangArt, number>,
+  /** Sekunden von einem Ende zum anderen; unter dem Boden kommt je Meter `jeMeter` dazu (gangDauer in arena.ts). */
+  dauer: { brett: 0.8, klappe: 0.8, fenster: 1.0, luke: 1.1, gitter: 1.0 } satisfies Record<DurchgangArt, number>,
+  jeMeter: 0.12,
   /** So nah muss man stehen, waagerecht und in der Höhe. */
   reichweite: 0.95,
   hoehe: 0.4,
-  /** Wie viele Wege je Runde offen sind: aus dem Startraum und aus dem Haus. */
-  offenStart: 2,
-  offenHaus: 2,
-  /**
-   * So viele Sekunden drückt einer allein an einem klemmenden Ausgang, zusammengezählt: Was geschafft ist, bleibt. Länger, als das
-   * Alien am Stück wegbleibt, sonst wäre die Runde nach seiner ersten Aufgabe vorbei. Die Klappe geht schneller, weil sie offen im
-   * Flur liegt.
-   */
-  aufdruecken: { spalt: 0, loch: 0, brett: 0, klappe: 26, fenster: 33, luke: 32 } satisfies Record<DurchgangArt, number>,
-  /** Jede weitere Person drückt so viel dazu. */
-  helfer: 0.5,
+  /** Wie viele der vier Ausgänge sich diese Runde öffnen lassen. */
+  offenHaus: 3,
+  /** Welches Spiel der erste, zweite, dritte ... Riegel ist; danach von vorn. An jedem Ausgang beginnt es mit seinem eigenen. */
+  spiele: {
+    brett: ['hebel'],
+    klappe: ['schloss', 'pfeile', 'schraube', 'hebel'],
+    fenster: ['hebel', 'schloss', 'pfeile', 'schraube'],
+    luke: ['pfeile', 'schraube', 'hebel', 'schloss'],
+    gitter: ['schraube', 'hebel', 'schloss', 'pfeile'],
+  } satisfies Record<DurchgangArt, readonly KnackArt[]>,
+} as const;
+
+export const KASTEN = {
+  /** So nah am Rand muss man stehen. */
+  reichweite: 0.75,
+  /** Das Spiel des ersten Riegels ist das der eigenen Nummer, dann geht es der Reihe nach weiter: Nebeneinander steht nie zweimal dasselbe. */
+  spiele: ['schloss', 'pfeile', 'schraube', 'hebel'] as readonly KnackArt[],
+} as const;
+
+/**
+ * Knackspiele. `schritte`: So viele gute Züge öffnen einen Riegel; einer dauert einen geübten Menschen drei bis vier Sekunden. `abstand`:
+ * So viel liegt mindestens zwischen zwei guten Zügen, weit unter dem, was ein Finger schafft (siehe SPIEL).
+ */
+export const KNACK = {
+  schloss: { schritte: 3, abstand: 0.25, puffer: 0, /** Wie oft je Sekunde der Zeiger hinüberpendelt. */ tempo: { von: 0.75, bis: 1.05 }, breite: 0.2 },
+  hebel: { schritte: 12, abstand: 0.05, puffer: 0.3 },
+  pfeile: { schritte: 5, abstand: 0.08, puffer: 0.3 },
+  schraube: { schritte: 2, abstand: 0, puffer: 0, tempo: { von: 0.7, bis: 0.95 }, gruen: { von: 0.6, bis: 0.74 }, breite: 0.2 },
+} as const;
+export const KNACKEN = {
+  /** So lange nimmt das Spiel nach einem Fehler nichts an. */
+  sperre: 0.7,
+  /** Älter darf das Bild nicht sein, nach dem jemand getippt hat. Darin stecken Hin- und Rückweg und das Gleiten im Gerät. */
+  leitung: 0.35,
+} as const;
+
+// ---------------------------------------------------------------- Dinge und Spuren
+
+export const DINGWERTE = {
+  /** Ausholen, bevor die Hand ein Ding hebt oder wegweht. Kürzer als bei einem Menschen: Es läuft ja nicht weg. */
+  anlauf: 0.35,
+  /** Nach dem Abstellen greift sie so lange nicht. */
+  abstellen: 0.35,
+  /** Nach dem Wegwehen eine Sekunde, damit niemand im selben Zug gefangen wird. */
+  wehen: 1,
+  /** So lange ist es in der Luft, und so weit fliegt es. */
+  flug: 0.7,
+  weite: { von: 4, bis: 7 },
+  /** So lange sieht man die Hand noch pusten. */
+  geste: 0.5,
+  /** Verzeihen beim Zielen auf ein Ding. */
+  umkreis: 0.35,
+} as const;
+
+export const SPUR = {
+  plaetze: 96,
+  /** Meter zwischen zwei Tritten. */
+  schritt: 0.6,
+  /** So weit neben der Mitte sitzt ein Fuß. */
+  breite: 0.11,
+  /** Sekunden, bis ein Abdruck weg ist. */
+  schnee: 25,
+  farbe: 20,
+  /** So viele Tritte färbt eine Sohle ab. */
+  tritte: 14,
 } as const;
 
 /** Was das Alien hört, wenn es jemanden nicht sieht. `weite`: So weit von seiner Hand; `alle`: höchstens so oft je Mensch. */
 export const GERAEUSCH = {
-  schritte: { weite: 9, alle: 1.3 },
-  poltern: { weite: 9, alle: 0.6 },
-  /** Die Tür knarrt durchs ganze Haus. */
-  knarren: { weite: 99, alle: 0 },
-  ruetteln: { weite: 13, alle: 2.6 },
+  schritte: { weite: 13, alle: 1.3 },
+  poltern: { weite: 14, alle: 0.6 },
+  ruetteln: { weite: 12, alle: 2.4 },
+  /** Ein Fehler beim Knacken und ein aufspringender Riegel hallen durchs halbe Haus. */
+  scheppern: { weite: 26, alle: 0.5 },
+  knacken: { weite: 22, alle: 0 },
+  fluestern: { weite: 99, alle: 0 },
   /** Fällt jemand tiefer, poltert es. */
   tief: 0.6,
   /** So weit liegt der gehörte Ort höchstens daneben. */
-  streuung: 1.6,
+  streuung: 1.8,
 } as const;
 
 // ---------------------------------------------------------------- Alien
 
 export const ALIEN = {
+  /** Halbmesser des Lichtkreises um die Hand. Nur darin sieht es Menschen, Spuren und wie weit ein Ausgang ist. */
+  licht: 8.5,
   handTempo: 12,
   /** Meter je Sekunde im Quadrat. Aus dem Stand braucht die Hand damit 0,2 s bis zum Höchsttempo. */
   handKraft: 60,
@@ -110,18 +172,17 @@ export const ALIEN = {
   luft: 0.7,
   /** So viele Sekunden vor einer höheren Kante beginnt sie zu steigen. */
   voraus: 0.5,
-  anlauf: 0.45,
+  anlauf: 0.4,
   /** Anlauf, wenn ein besetztes Glas näher als `lauerNaehe` ist. */
   anlaufLauern: 0.9,
   lauerNaehe: 3,
-  griffWeite: 0.55,
-  griffHoehe: 1.2,
+  griffWeite: 0.7,
   fehlgriffPause: 1.2,
   /** Nachdem ihr jemand entwischt ist. */
   entwischtPause: 1.2,
 } as const;
 
-/** Vom fernsten Ausgang bis zum Glas braucht die Hand zweieinhalb Sekunden: Wer dort fleißig zappelt, kommt gerade noch los. Aus dem Flur nicht mehr. */
+/** Vom fernsten Ausgang bis zum Glas braucht die Hand gut zwei Sekunden: Wer dort fleißig zappelt, kommt gerade noch los. */
 export const TRAGEN = {
   hoechstens: 6,
   /** Fleißiges Tippen verkürzt bis hierher; jedes Tippen um `schritt` Sekunden. */
@@ -129,32 +190,19 @@ export const TRAGEN = {
   schritt: 0.22,
 } as const;
 
-export const KLOPFEN = {
-  anlauf: 0.3,
-  umkreis: 2.5,
-  benommen: 0.7,
-  /** So lange schützt danach kein Versteck. */
-  aufgescheucht: 2.5,
-  pause: 7,
-  /**
-   * Zu Beginn: So lange ist der Tisch im Startraum sicher, bis das Alien das erste Mal gerufen wird. Ohne das saß fast die Hälfte
-   * derer, die sich erst einmal umsehen, im Glas, bevor sie auch nur eine Gelegenheit zum Weglaufen hatten.
-   */
-  anfangs: 24,
-} as const;
-
 // ---------------------------------------------------------------- Das Alien muss weg
 
 export const WEG = {
-  /** Sekunden bis zum ersten Ruf und nach jeder Rückkehr bis zum nächsten. Der erste kommt früh, damit alle aus dem Startraum können. */
-  ersterRuf: { von: 14, bis: 22 },
-  naechsterRuf: { von: 38, bis: 52 },
+  /** Beim Anpfiff ist es schon weg, mindestens so lange: der Vorsprung, um aus dem Karton und ins erste Versteck zu kommen. */
+  vorsprung: 8,
+  /** Sekunden nach jeder Rückkehr bis zum nächsten Ruf. */
+  naechsterRuf: { von: 30, bis: 42 },
   /** In so vielen letzten Sekunden der Runde ruft nichts mehr. */
   keinRufVorEnde: 40,
   dauer: { ruf: 4, geht: 2, kommt: 2.5 },
   mindestens: 5,
   hoechstens: 16,
-  /** Unter so vielen Sekunden fertig: Die Klopfpause ist weg. */
+  /** Unter so vielen Sekunden fertig: Es hört beim Zurückkommen, wo ungefähr jemand ist. */
   schnell: 8,
   /** So lange nimmt das Spiel nach einem Fehler nichts an. */
   sperre: 0.8,
@@ -199,10 +247,10 @@ export const GLASWERTE = {
   /** Nach so vielen Sekunden geht es von selbst auf; ist niemand mehr frei, der helfen könnte, schon nach `alleDrin`. */
   dauer: 25,
   alleDrin: 8,
-  befreien: 3,
-  helfer: 0.6,
-  /** Tippen von innen spart höchstens so viele Sekunden, je Tippen `schritt`. */
-  tippenHoechstens: 1,
-  schritt: 0.08,
+  /** So viele gute Züge am Hebel (KNACK.hebel) befreien, gleich von wie vielen Leuten. */
+  zuege: 14,
+  /** Tippen von innen übernimmt höchstens diesen Anteil, je Tippen `schritt`. */
+  tippenHoechstens: 0.35,
+  schritt: 0.03,
   reichweite: 0.8,
 } as const;

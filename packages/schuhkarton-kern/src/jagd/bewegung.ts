@@ -1,5 +1,5 @@
 /**
- * Die Bewegung der Menschen: laufen, schleichen, springen, fallen, Kanten greifen, durch Spalt und Loch.
+ * Die Bewegung der Menschen: laufen, schleichen, springen, fallen, Kanten greifen, durch Klappe und Kriechgang.
  *
  * menschSchritt() ist eine reine Funktion. Der Server rechnet damit jeden Takt, das Gerät sagt mit genau derselben die eigene
  * Figur voraus. Deshalb steht hier alles, was den Weg einer Figur bestimmt, und nichts davon in einem Regelteil.
@@ -7,9 +7,9 @@
  * Körper: ein stehender Zylinder. Worauf er steht, entscheidet seine Mitte; woran er stößt, sein ganzer Umfang.
  * Dazu der Eingabepuffer, der aus unregelmäßig eintreffenden Nachrichten einen Schritt je Takt macht.
  */
-import { FEST, INNEN, DURCHGAENGE, flaecheUnter, gangOrt, istFrei, kanteBei, klemme, kreisGegen, liegtUeber, stehtImWeg, unterkante } from './arena.js';
+import { INNEN, DURCHGAENGE, flaecheUnter, gangDauer, gangOrt, istFrei, kanteBei, klemme, kreisGegen, liegtUeber, stehtImWeg, unterkante } from './arena.js';
 import type { Eingabe, Flaeche, Lauffigur, MenschZustand, Punkt, Punkt3 } from './typen.js';
-import { DURCHGANG, KANTE, MENSCH } from './werte.js';
+import { KANTE, MENSCH } from './werte.js';
 
 /** Was in einem Schritt geschah. runde.ts macht daraus Ereignisse, das Gerät Klang und Staub. */
 export type Vorfall =
@@ -23,7 +23,7 @@ export interface Schritt { figur: Lauffigur; vorfaelle: Vorfall[] }
 /** Diese Figuren führt ein Regelteil, die Bewegung fasst sie nicht an. */
 const GEFUEHRT: ReadonlySet<MenschZustand> = new Set(['zappelt', 'im_glas', 'jubelt']);
 /** Diese Zustände bleiben, bis die Figur losläuft oder springt. */
-const GEBUNDEN: ReadonlySet<MenschZustand> = new Set(['befreit', 'drueckt']);
+const GEBUNDEN: ReadonlySet<MenschZustand> = new Set(['befreit', 'knackt']);
 export const wirdGefuehrt = (f: { zustand: MenschZustand }): boolean => GEFUEHRT.has(f.zustand);
 
 const EPS = 1e-6;
@@ -37,7 +37,7 @@ const zaehle = (rest: number, dt: number): number => (rest - dt < EPS ? 0 : rest
 
 export const neueLauffigur = (ort: Punkt3, winkel = 0): Lauffigur => ({
   x: ort.x, y: ort.y, z: ort.z, vx: 0, vz: 0, vy: 0, winkel, tempo: 0, amBoden: true, zustand: 'steht',
-  absprungY: ort.y, kanteBis: ort.y, hochzug: null, gang: null, sprungWunsch: 0, nachsicht: 0, sprungUnten: false, benommen: 0,
+  absprungY: ort.y, kanteBis: ort.y, hochzug: null, gang: null, sprungWunsch: 0, nachsicht: 0, sprungUnten: false,
 });
 
 /** Nur die Felder der Bewegung, als Kopie. So geht die eigene Figur an das Gerät. */
@@ -46,7 +46,7 @@ export const lauffigurVon = (f: Lauffigur): Lauffigur => ({
   absprungY: f.absprungY, kanteBis: f.kanteBis,
   hochzug: f.hochzug && { ...f.hochzug, von: { ...f.hochzug.von }, nach: { ...f.hochzug.nach } },
   gang: f.gang && { ...f.gang, von: { ...f.gang.von } },
-  sprungWunsch: f.sprungWunsch, nachsicht: f.nachsicht, sprungUnten: f.sprungUnten, benommen: f.benommen,
+  sprungWunsch: f.sprungWunsch, nachsicht: f.nachsicht, sprungUnten: f.sprungUnten,
 });
 
 /** Lässt eine Figur dort fallen, wo sie ist, etwa aus der Hand entwischt. Ändert sie unmittelbar. */
@@ -63,23 +63,21 @@ export function fallenLassen(f: Lauffigur): void {
 
 // ---------------------------------------------------------------- Ein Schritt
 
-/** `fest`: woran sie stößt. Nur Tests geben etwas anderes hinein als das Haus. */
-export function menschSchritt(alt: Lauffigur, eingabe: Eingabe, dt: number, fest: readonly Flaeche[] = FEST): Schritt {
+/** `fest`: woran sie gerade stößt (festmacher in arena.ts), denn das Alien stellt Tische um. */
+export function menschSchritt(alt: Lauffigur, eingabe: Eingabe, dt: number, fest: readonly Flaeche[]): Schritt {
   const f = lauffigurVon(alt), vorfaelle: Vorfall[] = [];
   const gedrueckt = eingabe.springen && !f.sprungUnten;
   f.sprungUnten = eingabe.springen;
   if (wirdGefuehrt(f)) { f.tempo = 0; f.sprungWunsch = 0; return { figur: f, vorfaelle }; }
   if (gedrueckt) f.sprungWunsch = MENSCH.vorlauf;
 
-  const wach = f.benommen <= 0;
-  const lenkung = wach ? gelesen(eingabe) : { x: 0, z: 0 };
+  const lenkung = gelesen(eingabe);
   if (f.gang) hindurch(f, dt, vorfaelle);
-  else if (f.hochzug) hochziehen(f, dt);
-  else gehenUndFallen(f, lenkung, fest, dt, vorfaelle, wach);
+  else if (f.hochzug) hochziehen(f, fest, dt);
+  else gehenUndFallen(f, lenkung, fest, dt, vorfaelle);
 
   // Erst nach dem Prüfen herunterzählen, sonst wäre der Vorlauf um einen Takt kürzer als angegeben.
   f.sprungWunsch = zaehle(f.sprungWunsch, dt);
-  if (!wach) f.benommen = zaehle(f.benommen, dt);
   f.zustand = zustandVon(f, lenkung);
   return { figur: f, vorfaelle };
 }
@@ -92,18 +90,15 @@ function gelesen(e: Punkt): Punkt {
 }
 
 function zustandVon(f: Lauffigur, lenkung: Punkt): MenschZustand {
-  if (f.gang) return DURCHGAENGE[f.gang.nr]!.art === 'spalt' ? 'quetscht' : 'kriecht';
+  if (f.gang) return DURCHGAENGE[f.gang.nr]!.art === 'gitter' ? 'quetscht' : 'kriecht';
   if (f.hochzug) return 'zieht_hoch';
-  if (f.benommen > 0) return 'benommen';
   if (!f.amBoden) return f.vy > 0 ? 'springt' : 'faellt';
   if (GEBUNDEN.has(f.zustand) && lenkung.x === 0 && lenkung.z === 0) return f.zustand;
   return f.tempo > 0.1 ? 'laeuft' : 'steht';
 }
 
-function hochziehen(f: Lauffigur, dt: number): void {
+function hochziehen(f: Lauffigur, fest: readonly Flaeche[], dt: number): void {
   const h = f.hochzug!;
-  // Benommen (geklopft).
-  if (f.benommen > 0) { fallenLassen(f); return; }
   h.rest = zaehle(h.rest, dt);
   // Erst hinauf, dann hinüber, sonst ginge die Figur durch die Kante.
   const weit = 1 - h.rest / h.dauer, hinauf = Math.min(1, weit / 0.7), hinueber = Math.max(0, (weit - 0.5) / 0.5);
@@ -115,6 +110,8 @@ function hochziehen(f: Lauffigur, dt: number): void {
   f.x = h.nach.x; f.y = h.nach.y; f.z = h.nach.z;
   f.hochzug = null;
   aufBoden(f);
+  // Den Tisch kann das Alien inzwischen weggenommen haben.
+  bleibeAmBoden(f, fest);
 }
 
 /** Steht wieder. Ab hier zählen Fall und Kante von dieser Höhe. */
@@ -133,11 +130,11 @@ function beginneHochzug(f: Lauffigur, nach: Punkt3): void {
   f.hochzug = { von: { x: f.x, y: f.y, z: f.z }, nach: { ...nach }, rest: KANTE.dauer, dauer: KANTE.dauer };
 }
 
-// ---------------------------------------------------------------- Durch Spalt, Loch und Boden
+// ---------------------------------------------------------------- Durch Klappe, Gitter und Boden
 
 /** Ob das gerade geht, prüft durchgang.ts. Ab hier läuft der Weg von allein, und niemand kehrt darin um. */
 export function beginneGang(f: Lauffigur, nr: number, rueck: boolean): void {
-  const dauer = DURCHGANG.dauer[DURCHGAENGE[nr]!.art];
+  const dauer = gangDauer(DURCHGAENGE[nr]!);
   f.hochzug = null;
   f.amBoden = false;
   f.vx = f.vz = f.vy = 0;
@@ -190,7 +187,7 @@ function freiDaneben(f: Punkt3, fest: readonly Flaeche[]): Punkt | null {
   return null;
 }
 
-function gehenUndFallen(f: Lauffigur, lenkung: Punkt, fest: readonly Flaeche[], dt: number, vorfaelle: Vorfall[], wach: boolean): void {
+function gehenUndFallen(f: Lauffigur, lenkung: Punkt, fest: readonly Flaeche[], dt: number, vorfaelle: Vorfall[]): void {
   const eigen = { x: lenkung.x * MENSCH.tempo, z: lenkung.z * MENSCH.tempo };
   let vx = eigen.x, vz = eigen.z;
   if (f.amBoden) {
@@ -204,7 +201,7 @@ function gehenUndFallen(f: Lauffigur, lenkung: Punkt, fest: readonly Flaeche[], 
   const vonX = f.x, vonZ = f.z;
 
   const stand = f.amBoden;
-  if (f.sprungWunsch > 0 && f.nachsicht > 0 && wach) {
+  if (f.sprungWunsch > 0 && f.nachsicht > 0) {
     f.vy = sprungTempo(MENSCH.sprung);
     f.amBoden = false;
     f.sprungWunsch = 0;
@@ -225,7 +222,7 @@ function gehenUndFallen(f: Lauffigur, lenkung: Punkt, fest: readonly Flaeche[], 
   f.tempo = Math.min(Math.hypot(f.x - vonX, f.z - vonZ) / dt, Math.hypot(vx, vz));
   if (!f.amBoden && !stand) f.nachsicht = zaehle(f.nachsicht, dt);
 
-  if (!wach || f.amBoden) return;
+  if (f.amBoden) return;
   const l = Math.hypot(lenkung.x, lenkung.z);
   if (l === 0) return;
   const kante = kanteBei(f, { x: lenkung.x / l, z: lenkung.z / l }, f.y + MENSCH.stufeLuft, Math.min(f.kanteBis, f.y + KANTE.arme), fest);

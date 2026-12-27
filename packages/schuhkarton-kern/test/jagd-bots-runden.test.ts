@@ -1,0 +1,75 @@
+/** Bots in ganzen Runden: Sie finden hinaus, stehen nicht herum, kosten wenig und spielen jede Runde gleich, wenn sie gleich beginnt. */
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { DURCHGAENGE } from '../src/jagd/arena.js';
+import { FLUCHT, STAERKEN, type Staerke } from '../src/jagd/bots/werte.js';
+import type { Runde } from '../src/jagd/runde.js';
+import { ALIEN, DT, RUNDE } from '../src/jagd/werte.js';
+import { botsVon, lausche, mit } from './jagd-bots-hilfe.js';
+import { runde, takte } from './jagd-hilfe.js';
+import { stufe } from './jagd-spiele-hilfe.js';
+
+/** Eine Runde ohne Hand, bis alle draußen sind oder die Zeit um ist. */
+function ohneAlien(menschen: 1 | 2 | 3, startwert: number, staerke: Staerke, vorher: (r: Runde) => void = () => {}): Runde {
+  const r = runde(menschen, startwert, true);
+  r.setzeBot(0, false);
+  // Neben dem Haus: Wo ihr Licht liegt, bleiben sie sonst im Versteck.
+  r.handeln(0, { art: 'hand', x: -11, z: 40, greift: false });
+  mit(r, 'mittel', staerke);
+  vorher(r);
+  while (!r.vorbei) r.schritt();
+  return r;
+}
+
+test('ohne Alien finden sie allein hinaus: Schlüssel holen, einen Ausgang aufbrechen, hindurch, in jeder Runde', () => {
+  for (const [staerke, menschen] of [['leicht', 1], ['leicht', 3], ['mittel', 2], ['mittel', 3], ['schwer', 1]] as const) {
+    const r = ohneAlien(menschen, 10 * menschen + 2, staerke);
+    assert.equal(r.welt.ergebnis!.sieger, 'menschen', `${staerke}, ${menschen} Menschen`);
+    assert.ok(r.welt.zeit < RUNDE.dauer - RUNDE.endspurt, `${staerke}, ${menschen} Menschen: ${r.welt.zeit} s`);
+  }
+});
+
+test('auch wenn nur ein Ausgang nicht vernagelt ist, findet er ihn, gleich welcher', () => {
+  for (const { nr, art } of DURCHGAENGE.filter((d) => d.hinaus)) {
+    const r = ohneAlien(1, 5, 'mittel', ({ welt }) => { for (const d of DURCHGAENGE) if (d.hinaus) welt.durchgaenge[d.nr]!.zustand = d.nr === nr ? 'verriegelt' : 'zu'; });
+    assert.deepEqual([r.welt.ergebnis!.sieger, r.welt.durchgaenge[nr]!.zustand], ['menschen', 'offen'], art);
+  }
+});
+
+// ---------------------------------------------------------------- Ganze Runden
+
+for (const menschen of [1, 2, 3] as const) test(`${menschen} gegen das Alien, ganze Runden: Niemand steht grundlos länger als 6 s, und kein Takt dauert zu lange`, () => {
+  let kosten = Infinity, faenge = 0;
+  for (let s = 1; s <= 2; s++) {
+    const r = runde(menschen, s, true), neu = lausche(r), steht = r.welt.menschen.map((f) => ({ x: f.x, y: f.y, z: f.z, ohne: 0, hand: 0 }));
+    let ms = 0;
+    for (const { teil } of botsVon(r)) {
+      const echt = teil.schritt.bind(teil);
+      teil.schritt = (k, dt) => { const t = process.cpuUsage(); echt(k, dt); const { user, system } = process.cpuUsage(t); ms += (user + system) / 1000; };
+    }
+    while (!r.vorbei) {
+      r.schritt();
+      faenge += neu().filter((e) => e.art === 'imGlas').length;
+      r.welt.menschen.forEach((f, i) => {
+        const a = steht[i]!; const { hand } = r.welt.alien;
+        if (Math.hypot(f.x - a.x, f.y - a.y, f.z - a.z) > 0.3 || f.ort === 'frei' || f.imGlas !== null || f.zustand === 'zappelt') { steht[i] = { x: f.x, y: f.y, z: f.z, ohne: 0, hand: a.hand }; return; }
+        // Grund ist: Er knackt oder befreit, oder das Licht ist bei ihm (oder war es eben) und er hält sich versteckt.
+        if ((stufe(r) === null || stufe(r) === 'ruf') && Math.hypot(hand.x - f.x, hand.z - f.z) < ALIEN.licht + FLUCHT.vorsicht) a.hand = r.welt.zeit;
+        if (!f.tutAn && r.welt.zeit - a.hand > 2) a.ohne += DT;
+        assert.ok(a.ohne <= 6, `Startwert ${s}, ${f.id} steht bei ${f.x} ${f.y} ${f.z}, Zeit ${r.welt.zeit}`);
+      });
+    }
+    kosten = Math.min(kosten, ms / r.welt.takt / (menschen + 1));
+  }
+  // Rechenzeit statt Uhr und davon die beste Runde: Auf einem vollen Rechner wartet der Prozess, und mit der Uhr wurden so aus
+  // 0,03 ms einmal 0,86.
+  assert.ok(kosten <= 0.5, `${kosten} ms je Takt und Bot`);
+  assert.ok(faenge > 0, 'kein einziger Fang');
+});
+
+test('gleicher Startwert, gleiche Stärke: dieselbe Runde; anderer Startwert: eine andere', () => {
+  const lauf = (s: number, staerke: Staerke): string => { const r = mit(runde(3, s, true), staerke, staerke); takte(r, 600); return JSON.stringify(r.welt); };
+  const [leicht, mittel, schwer] = STAERKEN.map((staerke) => { const a = lauf(5, staerke); assert.equal(lauf(5, staerke), a); return a; });
+  assert.notEqual(lauf(6, 'mittel'), mittel);
+  assert.notEqual(leicht, schwer);
+});

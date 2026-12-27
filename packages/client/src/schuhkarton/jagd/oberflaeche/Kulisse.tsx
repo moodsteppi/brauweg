@@ -30,17 +30,42 @@ export const Glas = ({ x, y, b = 190, h = 190, dreh = 0, children }: { x: number
   </g>
 );
 
-/** Ein Bett, unter das man kriechen kann, Mitte unten bei (x, y). */
-export const Bett = ({ x, y, b = 190, h = 110, children }: { x: number; y: number; b?: number; h?: number; children?: ReactNode }): ReactNode => (
+/** Ein Tisch, unter dem man steht, Mitte unten bei (x, y). Der Inhalt steckt darunter, im Schatten. */
+export const Tisch = ({ x, y, b = 190, h = 150, schatten = true, children }: { x: number; y: number; b?: number; h?: number; schatten?: boolean; children?: ReactNode }): ReactNode => (
   <g transform={`translate(${x} ${y})`}>
-    <rect x={-b / 2 + 10} y={-h} width={b - 20} height={h} fill={FARBE.tinte} fillOpacity="0.72" />
+    {schatten && <rect x={-b / 2 + 14} y={-h + 8} width={b - 28} height={h - 8} fill={FARBE.tinte} fillOpacity="0.5" />}
     {children}
-    <path d={`M${-b / 2 + 8} 0V${-h - 62}M${b / 2 - 8} 0V${-h - 18}`} {...TINTE} strokeWidth="17" />
-    <path d={`M${-b / 2 + 8} 0V${-h - 62}M${b / 2 - 8} 0V${-h - 18}`} {...TINTE} stroke={HOLZ} strokeWidth="11" />
-    <rect x={-b / 2 + 14} y={-h - 40} width={b - 28} height="42" rx="12" fill={FARBE.creme} {...TINTE} />
-    <path d={`M${-b / 2 + 74} ${-h - 42}H${b / 2 - 20}q10 0 10 12V${-h + 8}H${-b / 2 + 74}Z`} fill={FARBE.blaugrau} {...TINTE} />
-    <rect x={-b / 2 + 18} y={-h - 54} width="48" height="24" rx="11" fill={FARBE.senf} {...TINTE} />
+    <path d={`M${-b / 2 + 20} 0V${-h + 6}M${b / 2 - 20} 0V${-h + 6}`} {...TINTE} strokeWidth="19" />
+    <path d={`M${-b / 2 + 20} 0V${-h + 6}M${b / 2 - 20} 0V${-h + 6}`} {...TINTE} stroke={HOLZ} strokeWidth="13" />
+    <rect x={-b / 2} y={-h - 8} width={b} height="24" rx="9" fill={HOLZ} {...TINTE} strokeWidth="4" />
   </g>
+);
+
+/** Ein Busch im Topf, Mitte unten bei (x, y). Der Inhalt steckt dahinter. */
+export const Busch = ({ x, y, s = 1, children }: { x: number; y: number; s?: number; children?: ReactNode }): ReactNode => (
+  <g transform={`translate(${x} ${y}) scale(${s})`}>
+    {children}
+    <path d="M-34 -34H34L26 0H-26Z" fill={FARBE.terrakotta} {...TINTE} />
+    <path d="M-40 -32C-84 -34 -84 -82 -56 -92C-62 -132 -22 -152 0 -134C22 -152 62 -132 56 -92C84 -82 84 -34 40 -32Z" fill="#7fae5c" {...TINTE} strokeWidth="4" />
+    <path d="M-40 -66q10 -12 20 0M-6 -98q10 -12 20 0M20 -58q10 -12 20 0" fill="none" {...TINTE} stroke="#4f7a38" strokeWidth="5" />
+  </g>
+);
+
+/** Das Kästchen mit Schloss, Mitte unten bei (x, y). Mit `auf` klappt der Deckel hoch, und der Schlüssel schwebt heraus. */
+export const Kaestchen = ({ x, y, s = 1, auf = false }: { x: number; y: number; s?: number; auf?: boolean }): ReactNode => (
+  <g transform={`translate(${x} ${y}) scale(${s})`}>
+    {auf && <path d="M-44 -44L-52 -84H36L44 -44Z" fill="#8a4b62" {...TINTE} />}
+    <rect x="-46" y={auf ? -44 : -60} width="92" height={auf ? 44 : 60} rx="7" fill={FARBE.pflaume} {...TINTE} strokeWidth="4" />
+    {!auf && <path d="M-46 -40H46" {...TINTE} />}
+    {auf
+      ? <g transform="translate(-4 -112) rotate(-20)" fill="none"><path d="M0 9v34m0-3h12m-12-10h9" {...TINTE} strokeWidth="13" /><circle r="11" {...TINTE} strokeWidth="14" /><path d="M0 9v34m0-3h12m-12-10h9" {...TINTE} stroke={FARBE.senf} strokeWidth="6" /><circle r="11" {...TINTE} stroke={FARBE.senf} strokeWidth="7" /></g>
+      : <g><path d="M-9 -34v-8a9 9 0 0 1 18 0v8" fill="none" {...TINTE} strokeWidth="5" /><rect x="-15" y="-35" width="30" height="25" rx="5" fill={FARBE.senf} {...TINTE} /></g>}
+  </g>
+);
+
+/** Fußspuren von links nach rechts ab (x, y). */
+export const Spuren = ({ x, y, n, farbe = '#7d93a3', schritt = 34 }: { x: number; y: number; n: number; farbe?: string; schritt?: number }): ReactNode => (
+  <g fill={farbe}>{Array.from({ length: n }, (_, i) => <ellipse key={i} cx={x + i * schritt} cy={y + (i % 2 ? 9 : -9)} rx="11" ry="6" />)}</g>
 );
 
 /** Eine Wand von der Seite, unten durchbrochen. Mitte bei `x`, Fuß bei `y`; `h` hoch, die Öffnung ist `loch` hoch. */

@@ -1,20 +1,20 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { istVerdeckt, raumBei } from '../src/jagd/arena.js';
+import { DURCHGAENGE, KAESTEN } from '../src/jagd/arena.js';
 import * as neu from '../src/jagd/protokoll.js';
 import { HANDELN, Runde, TAKTFOLGE } from '../src/jagd/runde.js';
-import type { Aktion, Sicht } from '../src/jagd/typen.js';
-import { betaeuben, entkommen, versetze } from '../src/jagd/welt.js';
-import { DT, RUNDE, TAKT, zahlenFuer } from '../src/jagd/werte.js';
+import type { Aktion, KnackZug, Punkt, Sicht } from '../src/jagd/typen.js';
+import { entkommen, versetze } from '../src/jagd/welt.js';
+import { ALIEN, DT, RUNDE, TAKT, zahlenFuer } from '../src/jagd/werte.js';
 import { zufallAus } from '../src/zufall.js';
-import { runde, sitze, takte } from './jagd-hilfe.js';
+import { falscherZug, guterZug, runde, sitze, takte } from './jagd-hilfe.js';
 
-test('die Uhr: 240 Sekunden, die letzten 45 sind Endspurt, dann gewinnt das Alien', () => {
+test('die Uhr: 210 Sekunden, die letzten 45 sind Endspurt, dann gewinnt das Alien', () => {
   const ende = RUNDE.dauer * TAKT, spurt = (RUNDE.dauer - RUNDE.endspurt) * TAKT;
-  assert.deepEqual([ende, spurt], [4800, 3900]);
+  assert.deepEqual([ende, spurt], [4200, 3300]);
   const r = runde();
-  assert.deepEqual(r.sichtFuer(0).uhr, { phase: 'spiel', rest: 240, dauer: 240 });
+  assert.deepEqual(r.sichtFuer(0).uhr, { phase: 'spiel', rest: 210, dauer: 210 });
   takte(r, spurt - 1);
   assert.equal(r.welt.uhr.phase, 'spiel');
   takte(r, 1);
@@ -27,40 +27,53 @@ test('die Uhr: 240 Sekunden, die letzten 45 sind Endspurt, dann gewinnt das Alie
   takte(r, 1);
   assert.ok(r.vorbei);
   assert.deepEqual(r.sichtFuer(1).ergebnis, { sieger: 'alien', grund: 'zeitUm' });
-  assert.deepEqual(r.sichtFuer(1, 0).ereignisse.map((e) => [e.art, e.um]).filter(([a]) => a === 'endspurt' || a === 'ende'), [['endspurt', 195], ['ende', 240]]);
+  assert.deepEqual(r.sichtFuer(1, 0).ereignisse.map((e) => [e.art, e.um]).filter(([a]) => a === 'endspurt' || a === 'ende'), [['endspurt', 165], ['ende', 210]]);
   takte(r, 50);
   assert.equal(r.welt.takt, ende, 'danach steht die Welt');
   assert.equal(r.handeln(1, { art: 'laufen', x: 1, z: 0, springen: false }), false);
 });
 
-test('Besetzung: ein Alien, ein bis drei Menschen; je mehr es sind, desto länger klemmen die Ausgänge', () => {
+test('Besetzung: ein Alien, ein bis drei Menschen; je mehr es sind, desto mehr ist zu knacken', () => {
   assert.throws(() => new Runde({ startwert: 1, sitze: sitze(2).slice(1) }));
   assert.throws(() => new Runde({ startwert: 1, sitze: sitze(1).slice(0, 1) }));
   assert.throws(() => new Runde({ startwert: 1, sitze: [...sitze(3), ...sitze(1).slice(1)] }));
-  const klemmt = [1, 2, 3].map((n) => zahlenFuer(n as 1).klemmt);
-  assert.ok(klemmt[0] === 1 && klemmt[1]! > 1 && klemmt[2]! > klemmt[1]!);
+  // Alle Riegel bis hinaus, wenn sich niemand vergeblich abmüht.
+  const [einer, zwei, drei] = [1, 2, 3].map((n) => { const z = zahlenFuer(n as 1); return z.schluessel * z.kastenRiegel + z.riegel; });
+  assert.ok(einer! < zwei! && zwei! < drei!);
+  assert.ok(drei! / 3 < einer! * 1.25, 'aber je Kopf nicht viel mehr als allein');
   assert.deepEqual(runde(3).sitze.map((s) => s.mensch), [null, 0, 1, 2]);
 });
 
 test('jede Kennung in HANDELN gibt es, und kein Regelteil fehlt darin', () => {
-  // Diese drei nehmen keine Aktion entgegen: Die Hand führt runde.ts, die anderen beiden hören und zählen nur.
-  const teile = TAKTFOLGE.filter((n) => n !== 'bewegung' && !n.startsWith('bot-') && !['alien-hand', 'geraeusch', 'wertung'].includes(n));
+  // Diese nehmen keine Aktion entgegen: Die Hand führt runde.ts, was sie mit den Dingen tut, folgt daraus, und die anderen sehen, hören und zählen nur.
+  const teile = TAKTFOLGE.filter((n) => n !== 'bewegung' && !n.startsWith('bot-') && !['alien-hand', 'dinge', 'spuren', 'geraeusch', 'wertung'].includes(n));
   assert.deepEqual([...HANDELN].sort(), [...teile].sort());
   assert.equal(new Set(TAKTFOLGE).size, TAKTFOLGE.length);
   assert.ok(TAKTFOLGE.indexOf('pflicht') < TAKTFOLGE.indexOf('bewegung') && TAKTFOLGE.at(-1) === 'wertung');
 });
 
-/** Alle Sitze drücken wild drauflos; ergibt eine Spur der ganzen Runde. */
+/**
+ * Alle Sitze drücken wild drauflos; ergibt eine Spur der ganzen Runde. Das Alien hält immer eine Weile, sonst käme nie ein Griff zustande,
+ * und zielt oft dahin, wo jemand ist; die Menschen stehen immer wieder vor etwas, das sich knacken lässt.
+ */
 function wild(r: Runde, startwert: number, n: number, jedes: (r: Runde, i: number) => void = () => {}): string[] {
-  const zufall = zufallAus(startwert), spur: string[] = [];
-  const zahl = (): number => zufall() * 2 - 1;
+  const zufall = zufallAus(startwert), spur: string[] = [], zahl = (): number => zufall() * 2 - 1;
+  /** Meist richtig, sonst käme kein Riegel je ein Stück weit; ab und zu daneben oder für ein anderes Spiel. */
+  const knack = (sitz: number): KnackZug => {
+    const a = r.welt.menschen.find((f) => f.sitz === sitz)!.knack?.aufgabe, { zeit } = r.welt;
+    if (!a || zufall() < 0.1) return { spiel: 'hebel', seite: zufall() < 0.5 ? 'links' : 'rechts' };
+    return (zufall() < 0.9 ? guterZug(a, zeit) : falscherZug(a, zeit)) ?? { spiel: 'pfeile', richtung: 'hoch' };
+  };
+  let ziel: Punkt = { x: 24, z: 15 };
   for (let i = 0; i < n; i++) {
+    if (i % 25 === 0) { const f = r.welt.menschen[Math.floor(zufall() * r.welt.menschen.length)]!; ziel = zufall() < 0.6 ? { x: f.x, z: f.z } : { x: zufall() * 48, z: zufall() * 30 }; }
+    if (i % 160 === 80) for (const f of r.welt.menschen) if (f.ort === 'haus' && f.imGlas === null && f.zustand !== 'zappelt') { const k = KAESTEN[Math.floor(zufall() * KAESTEN.length)]!; versetze(f, { x: k.x, y: 0, z: k.z - 0.7 }); r.ruhen(f.sitz); }
     for (const s of r.sitze) {
+      if (s.rolle === 'alien') { r.handeln(s.nr, { art: 'hand', ...ziel, greift: i % 25 > 2 && i % 25 < 23 }); continue; }
       if (zufall() < 0.6) continue;
-      const w = Math.floor(zufall() * 5);
-      const a: Aktion = s.rolle === 'alien'
-        ? w === 0 ? { art: 'klopfen' } : { art: 'hand', x: zufall() * 30, z: zufall() * 18, greift: w === 2 }
-        : w === 0 ? { art: 'tun' } : w === 1 ? { art: 'zappeln' } : { art: 'laufen', x: zahl(), z: zahl(), springen: zufall() < 0.5 };
+      const w = Math.floor(zufall() * 8), a: Aktion = w < 2 ? { art: 'tun' } : w === 2 ? { art: 'zappeln' } : w < 6 ? { art: 'knack', nr: i + 1, zug: knack(s.nr) } : { art: 'laufen', x: zahl(), z: zahl(), springen: zufall() < 0.5 };
+      // Wer gerade knackt, läuft selten weg, sonst käme niemand je einen Riegel weit.
+      if (a.art === 'laufen' && i % 160 > 80 && i % 160 < 130) continue;
       r.handeln(s.nr, a);
     }
     r.schritt();
@@ -84,21 +97,24 @@ test('Bots halten eine ganze Runde durch, auch mit gewechseltem Sitz', () => {
   assert.equal(r.welt.takt, 500);
 });
 
-test('nur wer darf: fremde Rolle, unbekannter Sitz, benommen, entkommen', () => {
+test('nur wer darf: fremde Rolle, unbekannter Sitz, in der Hand; und Ruhen lässt alle Tasten los', () => {
   const r = runde();
   const f = r.welt.menschen[0]!;
   assert.equal(r.handeln(0, { art: 'laufen', x: 1, z: 0, springen: false }), false);
-  assert.equal(r.handeln(1, { art: 'klopfen' }), false);
+  assert.equal(r.handeln(1, { art: 'hand', x: 3, z: 3, greift: true }), false);
+  assert.equal(r.handeln(0, { art: 'knack', nr: 1, zug: { spiel: 'hebel', seite: 'links' } }), false);
   assert.equal(r.handeln(9, { art: 'zappeln' }), false);
   assert.equal(r.handeln(1, { art: 'tun' }), false, 'mitten im Raum gibt es nichts zu tun');
-  betaeuben(f, 0.5);
+  f.zustand = 'zappelt';
+  versetze(r.welt.menschen[1]!, DURCHGAENGE[0]!.a);
+  Object.assign(f, { x: DURCHGAENGE[0]!.a.x, z: DURCHGAENGE[0]!.a.z });
+  assert.deepEqual([r.handeln(1, { art: 'tun' }), r.handeln(2, { art: 'tun' })], [false, true], 'In der Hand geht nur Zappeln.');
+  f.zustand = 'steht';
+  versetze(f, { x: 4.4, y: 0, z: 26.2 });
   const x = f.x;
-  assert.equal(r.handeln(1, { art: 'tun' }), false);
   r.handeln(1, { art: 'laufen', x: 1, z: 0, springen: false });
-  takte(r, 9);
-  assert.equal(f.x, x);
   takte(r, 5);
-  assert.ok(f.x > x, 'gehalten läuft es danach weiter');
+  assert.ok(f.x > x, 'Gehalten läuft es weiter.');
   r.ruhen(1);
   const steht = f.x;
   takte(r, 5);
@@ -108,8 +124,8 @@ test('nur wer darf: fremde Rolle, unbekannter Sitz, benommen, entkommen', () => 
 test('Handgriffe der Welt: versetzen, entkommen', () => {
   const r = runde(), f = r.welt.menschen[0]!;
   const k = (r as unknown as { nach: { k: Parameters<typeof entkommen>[0] }[] }).nach[0]!.k;
-  versetze(f, { x: 14.5, y: 0, z: 6 });
-  assert.deepEqual([f.x, f.z, f.id, f.zustand], [14.5, 6, 0, 'steht']);
+  versetze(f, { x: 23, y: 0, z: 7 });
+  assert.deepEqual([f.x, f.z, f.id, f.zustand], [23, 7, 0, 'steht']);
   entkommen(k, f);
   entkommen(k, f);
   assert.equal(r.sichtFuer(1).ereignisse.filter((e) => e.art === 'entkommen').length, 1);
@@ -121,23 +137,29 @@ test('Handgriffe der Welt: versetzen, entkommen', () => {
 
 // ---------------------------------------------------------------- Sicht
 
-test('nichts Verborgenes rutscht durch: 1.500 wilde Takte, jede Sicht und jedes Ereignis des Aliens geprüft', () => {
-  const r = runde(3, 21);
+test('nichts Verborgenes rutscht durch: 3.000 wilde Takte, jede Sicht und jedes Ereignis des Aliens geprüft', () => {
+  const r = runde(3, 21), { welt } = r, wo = { kasten: 0, ausgang: 0, spur: 0, ereignis: 0 };
   let nr = 0, verborgen = 0, gesehen = 0;
-  wild(r, 9, 1500, () => {
-    const s: Sicht = r.sichtFuer(0, nr), raum = raumBei(r.welt.alien.hand.x, r.welt.alien.hand.z);
+  wild(r, 9, 3000, () => {
+    const s: Sicht = r.sichtFuer(0, nr), { hand } = welt.alien, weg = welt.alien.pflicht !== null && welt.alien.pflicht.stufe !== 'ruf';
+    const imLicht = (p: Punkt): boolean => !weg && Math.hypot(p.x - hand.x, p.z - hand.z) <= ALIEN.licht + 1e-3;
     nr = r.letztesEreignis;
     for (const m of s.menschen) {
+      assert.ok(!weg);
+      assert.equal(m.geheim, undefined);
       if (m.imGlas !== null || m.zustand === 'zappelt') continue;
       gesehen++;
-      assert.equal(raumBei(m.x, m.z), raum, `Mensch ${m.id} in einem anderen Raum`);
-      const f = r.welt.menschen[m.id]!;
-      assert.ok(r.welt.zeit < f.aufgescheuchtBis || !istVerdeckt(m.x, m.y, m.z), `Mensch ${m.id} im Versteck`);
+      assert.ok(imLicht(m), `Mensch ${m.id} im Dunkeln`);
+      assert.ok(!welt.menschen[m.id]!.verdeckt, `Mensch ${m.id} im Versteck`);
     }
     verborgen += 3 - s.menschen.length;
-    for (const m of s.menschen) assert.equal(m.geheim, undefined);
+    for (const k of s.kaesten) if (k.auf > 0 || k.fortschritt > 0) { wo.kasten++; assert.ok(imLicht(KAESTEN[k.nr]!), `Kästchen ${k.nr}`); }
+    for (const d of s.durchgaenge) if (d.auf > 0) { wo.ausgang++; assert.ok(imLicht(DURCHGAENGE[d.nr]!.a), `Ausgang ${d.nr}`); }
+    for (const p of s.spuren) if (p) { wo.spur++; assert.ok(imLicht({ x: p.x, z: p.z }) || Math.hypot(p.x - hand.x, p.z - hand.z) < ALIEN.licht + 0.02, 'Spur'); }
+    // Wer etwas getan hat, steht nur in dem, was es gesehen hat.
+    for (const e of s.ereignisse) if (['knackZug', 'riegel', 'schluessel', 'bekleckst', 'durchgang', 'sprung', 'landung'].includes(e.art) && 'x' in e) { wo.ereignis++; assert.ok(Math.hypot(e.x - hand.x, e.z - hand.z) <= ALIEN.licht + 1.3, e.art); }
   });
-  assert.ok(verborgen > 100 && gesehen > 100, `der Test prüft nichts: ${verborgen} ${gesehen}`);
+  assert.ok(verborgen > 1000 && gesehen > 300 && wo.kasten > 100 && wo.spur > 100 && wo.ereignis > 50, `der Test prüft nichts: ${verborgen} ${gesehen} ${JSON.stringify(wo)}`);
 });
 
 test('die Sicht anzusehen verändert nichts, und sie teilt nichts mit der Welt', () => {
@@ -149,13 +171,16 @@ test('die Sicht anzusehen verändert nichts, und sie teilt nichts mit der Welt',
   s.menschen[0]!.geheim!.verdeckt = false;
   s.durchgaenge[0]!.zustand = 'zu';
   s.glaeser[0]!.insassen.push(1);
+  s.kaesten[0]!.zustand = 'offen';
+  s.schluessel.da = 9;
+  s.dinge[0]!.von.x = 99;
   assert.equal(JSON.stringify(r.welt), vorher);
 });
 
 // ---------------------------------------------------------------- Protokoll
 
-test('Protokoll: Fassung 1 war das Spiel mit Tag und Nacht, 2 das Bauen im Schuhkarton; ein Gerät von damals wird abgewiesen', () => {
-  assert.equal(neu.PROTOKOLL, 3);
+test('Protokoll: Fassung 1 war das Spiel mit Tag und Nacht, 2 das Bauen im Schuhkarton, 3 das Haus mit fünf Zimmern; ein Gerät von damals wird abgewiesen', () => {
+  assert.equal(neu.PROTOKOLL, 4);
   assert.equal(neu.PFAD, '/ws/schuhkarton');
 });
 
@@ -163,11 +188,18 @@ test('leseAktion lässt nur Sauberes durch', () => {
   assert.deepEqual(neu.leseAktion({ art: 'laufen', x: 3, z: 4, springen: true, folge: 2, boese: 1 }), { art: 'laufen', x: 0.6, z: 0.8, springen: true, folge: 2 });
   assert.deepEqual(neu.leseAktion({ art: 'hand', x: 1e9, z: 0, greift: true })?.art, 'hand');
   assert.ok(Object.is((neu.leseAktion({ art: 'laufen', x: -0, z: 1, springen: false }) as { x: number }).x, 0));
-  for (const a of [{ art: 'tun' }, { art: 'zappeln' }, { art: 'klopfen' }]) assert.deepEqual(neu.leseAktion(a), a);
+  for (const a of [
+    { art: 'tun' }, { art: 'zappeln' }, { art: 'knack', nr: 1, zug: { spiel: 'schloss', um: 12.3 } }, { art: 'knack', nr: 2, zug: { spiel: 'hebel', seite: 'links' } },
+    { art: 'knack', nr: 3, zug: { spiel: 'pfeile', richtung: 'runter' } }, { art: 'knack', nr: 4, zug: { spiel: 'schraube', haelt: true, um: 0 } },
+  ]) assert.deepEqual(neu.leseAktion(a), a);
   for (const a of [
     null, 1, 'laufen', [], {}, { art: 'fliegen' }, { art: 'laufen', x: NaN, z: 0, springen: false }, { art: 'laufen', x: 0, z: 0 },
-    { art: 'laufen', x: 0, z: 0, springen: false, folge: 0 }, { art: 'laufen', x: 0, z: 0, springen: false, folge: 1.5 }, // Das gab es in Fassung 2.
-    { art: 'bauen', bauwerk: 'leiter' }, { art: 'kaufen', teil: 'brett' }, { art: 'schuetteln' }, { art: 'hand', x: 1, z: Infinity, greift: true },
+    { art: 'laufen', x: 0, z: 0, springen: false, folge: 0 }, { art: 'laufen', x: 0, z: 0, springen: false, folge: 1.5 },
+    { art: 'knack', zug: { spiel: 'hebel', seite: 'links' } }, { art: 'knack', nr: 0, zug: { spiel: 'hebel', seite: 'links' } }, { art: 'knack', nr: 1, zug: { spiel: 'hebel', seite: 'oben' } },
+    { art: 'knack', nr: 1, zug: { spiel: 'schloss', um: NaN } }, { art: 'knack', nr: 1, zug: { spiel: 'schraube', haelt: 1, um: 2 } }, { art: 'knack', nr: 1, zug: { spiel: 'pfeile', richtung: 'toString' } },
+    { art: 'knack', nr: 1 }, { art: 'knack', nr: 1, zug: { spiel: 'suppe', winkel: 1 } }, { art: 'spiel', nr: 1, zug: { spiel: 'hebel', seite: 'links' } },
+    // Das gab es in Fassung 2 und 3.
+    { art: 'klopfen' }, { art: 'bauen', bauwerk: 'leiter' }, { art: 'kaufen', teil: 'brett' }, { art: 'schuetteln' }, { art: 'hand', x: 1, z: Infinity, greift: true },
   ]) assert.equal(neu.leseAktion(a), null, JSON.stringify(a));
 });
 

@@ -6,7 +6,7 @@
  * nach der Rückkehr ein Bild von vor zehn Sekunden in das neue, und eine Figur blitzte dort auf, wo sie längst nicht mehr ist.
  */
 import type {
-  Aktion, EreignisSicht, Punkt, Punkt3, Sicht, SpielZug,
+  Aktion, EreignisSicht, KnackZug, Punkt, Punkt3, Sicht, SpielZug,
 } from '@brauweg/schuhkarton-kern/jagd/typen';
 import type { Vorfall } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 
@@ -80,11 +80,14 @@ export class Spielablauf {
   private gezappelt = -Infinity;
   private zeit = 0;
   private spielNr = 0;
+  private knackNr = 0;
   private frisch = true;
 
   constructor(private readonly senden: (a: Aktion) => void) {}
 
   get sicht(): Sicht | null { return this.verlauf.letzte; }
+  /** Die Serverzeit, wie sie gerade auf dem Bildschirm steht. Knackspiele zeichnen und werten danach. */
+  serverzeit(jetzt = performance.now() / 1000): number { return this.uhr.serverzeit(jetzt); }
 
   /** Neue Leitung oder neue Runde: Nichts von vorher darf in das neue Bild hineingleiten. */
   neu(): void {
@@ -93,7 +96,7 @@ export class Spielablauf {
     this.vorhersage.neu();
     this.hand.neu();
     this.allesLos();
-    this.spielNr = 0;
+    this.spielNr = this.knackNr = 0;
     this.frisch = true;
   }
 
@@ -113,6 +116,7 @@ export class Spielablauf {
     this.vorhersage.abgleich(s);
     this.spielNr = Math.max(this.spielNr, s.alien.pflicht?.eigen?.nr ?? 0);
     if (!s.alien.pflicht) this.spielNr = 0;
+    this.knackNr = Math.max(this.knackNr, s.ich.knack?.nr ?? 0);
     if (this.beiEreignis) for (const e of s.ereignisse) if (!this.schonGemeldet(e)) this.beiEreignis(e);
     this.beiSicht?.(s);
   }
@@ -133,16 +137,20 @@ export class Spielablauf {
     }
     this.gedrueckt = an;
   }
-  /** Ein Druck genügt. Befreien und Aufdrücken laufen dann von selbst, bis man weitergeht. */
+  /** Ein Druck genügt. Zum Knacken und Befreien öffnet sich danach ein kurzes Spiel; wer weitergeht, bricht es ab. */
   tun(): void { this.senden({ art: 'tun' }); }
 
   fuehre(p: Punkt, greift: boolean): void { if (this.handFrei) this.hand.fuehre(p, greift); }
   loslassen(): void { this.hand.loslassen(); }
-  klopfen(): void { if (this.handFrei) this.senden({ art: 'klopfen' }); }
   /** Ein Zug im Minispiel. Der Server verlangt steigende Nummern; doppelt Angekommenes verwirft er daran. */
   spielzug(zug: SpielZug): void {
     if (this.sicht?.alien.pflicht?.stufe !== 'weg') return;
     this.senden({ art: 'spiel', nr: ++this.spielNr, zug });
+  }
+  /** Ein Zug beim Knacken oder Befreien; gibt seine Nummer zurück. Sie steigt über alle Schlösser hinweg weiter. */
+  knackzug(zug: KnackZug): number {
+    this.senden({ art: 'knack', nr: ++this.knackNr, zug });
+    return this.knackNr;
   }
   allesLos(): void { this.gedrueckt = this.gemerkt = false; }
 
@@ -168,7 +176,7 @@ export class Spielablauf {
     } else if (!fort) {
       const a = b.von.alien, n = b.bis.alien;
       hand = this.hand.bild(dt, { x: mische(a.hand.x, n.hand.x, b.t), z: mische(a.hand.z, n.hand.z, b.t) },
-        n.anlauf !== null || n.klopft !== null, this.senden);
+        n.anlauf !== null, this.senden);
     }
     const frisch = this.frisch;
     this.frisch = false;

@@ -1,6 +1,6 @@
 /**
  * Was die Hand auf den Boden zeichnet: ihr Schatten und die Druckwelle beim
- * Klopfen.
+ * Wegpusten.
  *
  * Der Handschatten ist Spielinhalt: Ein Mensch im Haus sieht die Hand selbst oft
  * nicht, weil sie über dem Bildrand schwebt. Den Fleck vor seinen Füßen sieht

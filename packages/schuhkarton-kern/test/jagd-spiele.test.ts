@@ -123,14 +123,15 @@ test('Kessel: zu früh, zu spät und Überlaufen sind Fehler; bis 200 ms zu spä
 });
 
 test('Fliege: Wo sie vor 200 ms war, zählt; wo sie lange vorher war oder nie, nicht. Jede Runde ist schneller', () => {
-  const schlag = (vorher: number): (boolean | string)[] => {
-    const r = rundeMit('fliege');
+  /** `ab`: In dieser Runde ist sie zwei Sekunden später wirklich woanders; auf mancher Bahn kommt sie gerade dann zurück. */
+  const schlag = (vorher: number, ab = 1): (boolean | string)[] => {
+    const r = rundeMit('fliege', ab);
     sekunden(r, 1);
     const wege: { x: number; y: number }[] = [];
     for (let i = 0; i < 40; i++) { const a = eigen(r)!.aufgabe!; assert.ok(a.art === 'fliege'); wege.push({ x: a.x, y: a.y }); r.schritt(); }
     const a = eigen(r)!.aufgabe!;
     assert.ok(a.art === 'fliege');
-    assert.ok(Math.hypot(a.x - wege[0]!.x, a.y - wege[0]!.y) > 0.3, 'sie fliegt wirklich');
+    if (Math.hypot(a.x - wege[0]!.x, a.y - wege[0]!.y) < 0.3) { assert.ok(ab < 50, 'sie fliegt nicht'); return schlag(vorher, ab + 1); }
     sende(r, { spiel: 'fliege', ...wege[40 - Math.round(vorher / DT)]! });
     return zuege(r);
   };

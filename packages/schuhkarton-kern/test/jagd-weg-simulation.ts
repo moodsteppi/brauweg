@@ -23,8 +23,9 @@ for (const [teil, name, tempoFuer] of [['gespielt', 'gespielt, Tempo 0,7 bis 1,3
   const rufe: number[] = [], imSpiel: number[] = [], blind: number[] = [], summe: number[] = [];
   const je = new Map<SpielArt, number[]>(SPIELE.map((s) => [s, []]));
   for (let i = 0; i < anzahl; i++) {
+    // Beim Anpfiff ist es schon weg, ohne Ruf, und bleibt es mindestens WEG.vorsprung lang.
     const r = runde(((i % 3) + 1) as 1 | 2 | 3, 1000 + i), tempo = tempoFuer(i), spiele = tempo === null ? null : spieler(r, { tempo, leitung: 2 });
-    let n = 0, blindSeit = 0, wegSeit = 0, blindSumme = 0, vorher = stufe(r), spiel: SpielArt = 'kessel';
+    let n = 0, blindSeit = 0, wegSeit = 0, blindSumme = 0, vorher = stufe(r), spiel: SpielArt = r.welt.alien.pflicht!.spiel;
     while (!r.vorbei) {
       r.schritt();
       const p = r.welt.alien.pflicht;

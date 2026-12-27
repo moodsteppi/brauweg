@@ -1,8 +1,8 @@
 /**
  * Eine Runde Fangjagd ohne Server, zum Spielen, Ansehen und Messen. Schalter in der Adresse:
  *   rolle=mensch|alien   menschen=1..3   guete=hoch|niedrig   startwert=<Zahl>
- *   lage=start|spalt|loch|kriechen|kinder|flur|kueche|wohn|garten|druecken|hand|glas|weit|voll|pflicht   stellt eine Szene;
- *                        `weit` ist die Übersicht des Alien, `voll` das teuerste Bild
+ *   lage=start|loch|spiel|eingang|kueche|werk|wohn|garten|tisch|busch|schnee|farbe|kasten|klappe|fenster|luke|gitter|kriechen|
+ *        hand|heben|wehen|glas|weit|voll|pflicht   stellt eine Szene; `weit` ist die Übersicht des Alien, `voll` das teuerste Bild
  *   offen=1              alle Durchgänge stehen offen
  *   nurbild=1            ohne Anzeige und Eingabe, zum Ansehen des Hauses
  *   ab=<Sekunden>        so weit vorspulen
@@ -47,43 +47,71 @@ const gehtHindurch = (nr: number): (() => void) => () => {
 /** Die Hand über einen Punkt; dort bleibt sie auch, wenn ein Computergegner etwas anderes will. */
 const handUeber = (x: number, z: number): void => { Object.assign(welt.alien.handZiel, { x, z }); };
 
+/** Das Alien sitzt da und hat gerade nichts zu tun; sonst wäre es in den ersten Sekunden jeder Runde fort. */
+const sitzt = (): void => { welt.alien.pflicht = null; handUeber(24, 15.5); };
+const oeffne = (nr: number, auf = 0): void => { Object.assign(welt.durchgaenge[nr]!, { zustand: 'verriegelt', auf }); for (const k of welt.kaesten) if (k.zustand === 'zu') k.zustand = 'offen'; welt.schluessel.da = welt.schluessel.noetig; };
+/** Drückt in jeder Sekunde einmal „Tun“, bis etwas daraus wird. */
+const tutImmer = (): (() => void) => () => { if (welt.takt % TAKT === 0 && !welt.menschen[0]!.tutAn) runde.handeln(1, { art: 'tun' }); };
+/** Läuft im Kreis, damit Spuren entstehen. */
+const laeuftUm = (x: number, z: number, r: number): (() => void) => () => {
+  const w = welt.zeit * 0.9;
+  runde.handeln(1, { art: 'laufen', x: Math.cos(w), z: -Math.sin(w), springen: false, folge: welt.takt + 1 });
+  const m = welt.menschen[0]!;
+  if (Math.hypot(m.x - x, m.z - z) > r + 2) Object.assign(m, { x, z: z + r });
+};
+
 /** Szenen zum Hinstellen. Jede gibt zurück, was in jedem Takt nachgeführt werden muss. */
 const LAGEN: Record<string, () => (() => void) | void> = {
-  start: () => { setze(0, 8.6, 0, 14.4, Math.PI / 2); setze(1, 4, 0, 13, 1); setze(2, 6.4, 0, 16.6); },
-  spalt: () => { setze(0, 11.2, 0, 14.6, Math.PI / 2); return gehtHindurch(0); },
-  loch: () => { setze(0, 7.4, 0, 9.8, Math.PI); return gehtHindurch(1); },
-  kriechen: () => { setze(0, 9.4, 0, 16.8, Math.PI / 2); return gehtHindurch(2); },
-  kinder: () => { setze(0, 5.4, 0, 4.4, -2.4); setze(1, 9.6, 0, 3.2); },
-  flur: () => { setze(0, 14.4, 0, 11, Math.PI); setze(1, 13.4, 0, 6); },
-  kueche: () => { setze(0, 20, 0, 6.6, 2.4); setze(1, 27.4, 0, 4.4); },
-  wohn: () => { setze(0, 19.6, 0, 15.6, 1.9); setze(1, 26.6, 0, 12.2); },
-  garten: () => { setze(0, 14.2, 0, -1.2, Math.PI); },
-  druecken: () => {
-    welt.durchgaenge.forEach((d) => { if (d.nr === 3) Object.assign(d, { zustand: 'klemmt', fortschritt: 0.35 }); });
-    setze(0, 14.2, 0, 0.75);
-    let schon = false;
-    return () => { if (!schon) { schon = true; runde.handeln(1, { art: 'tun' }); } };
-  },
-  // Im Startraum vor der Hand; im Wechsel schwebt sie, holt aus und greift daneben.
+  start: () => { sitzt(); setze(0, 5.4, 0, 26, Math.PI / 2); setze(1, 3.2, 0, 25, 1); setze(2, 4, 0, 27.6); },
+  loch: () => { sitzt(); setze(0, 3, 0, 23.4, Math.PI); },
+  spiel: () => { sitzt(); setze(0, 6.6, 0, 11.6, -2.4); setze(1, 11, 0, 9.6); },
+  eingang: () => { sitzt(); setze(0, 20.4, 0, 6, Math.PI); setze(1, 16, 0, 5.4); },
+  kueche: () => { sitzt(); setze(0, 36, 0, 10.4, 2.6); setze(1, 40.4, 0, 6.6); },
+  werk: () => { sitzt(); setze(0, 18, 0, 16.6, 1.9); setze(1, 22, 0, 24.6); },
+  wohn: () => { sitzt(); setze(0, 34.6, 0, 22, 1.4); setze(1, 42.4, 0, 16.4); },
+  garten: () => { sitzt(); setze(0, 22, 0, -2, 0.4); },
+  tisch: () => { sitzt(); setze(0, 33.2, 0, 5.6, 0); handUeber(37, 9); },
+  busch: () => { sitzt(); setze(0, 14.2, 0, 18.2, 0); },
+  schnee: () => { sitzt(); setze(0, 41.6, 0, 6.2, 0); return laeuftUm(41.6, 4.9, 1.3); },
+  farbe: () => { sitzt(); setze(0, 21.2, 0, 17, 0); return laeuftUm(21.4, 16.4, 1.6); },
+  kasten: () => { sitzt(); setze(0, 20.2, 0, 11.9, Math.PI); return tutImmer(); },
+  klappe: () => { sitzt(); oeffne(2, 1); setze(0, 20.4, 0, 0.9, Math.PI); return tutImmer(); },
+  fenster: () => { sitzt(); oeffne(3); setze(0, 47.4, 1.2, 19, Math.PI / 2); return tutImmer(); },
+  luke: () => { sitzt(); oeffne(4); setze(0, 45.4, 0, 3.2, Math.PI); return tutImmer(); },
+  gitter: () => { sitzt(); oeffne(5, 2); setze(0, 0.9, 0, 7, -Math.PI / 2); return tutImmer(); },
+  kriechen: () => { sitzt(); setze(0, 16, 0, 21.2, Math.PI); return gehtHindurch(1); },
+  // Vor der Hand; im Wechsel schwebt sie, holt aus und greift daneben.
   hand: () => {
-    setze(0, 3.4, 0, 16.4, 1.9); setze(1, 9.4, 0, 12.4, -2.2);
-    handUeber(6.6, 15);
-    return () => { if (rolle === 'mensch') { handUeber(6.6, 15); welt.alien.greift = !welt.alien.pflicht && welt.zeit % 4 > 2; } };
+    sitzt();
+    setze(0, 20, 0, 20.6, 1.9); setze(1, 24, 0, 23, -2.2);
+    return () => { if (rolle === 'mensch') { handUeber(22.4, 21.6); welt.alien.greift = !welt.alien.pflicht && welt.zeit % 4 > 2; } };
   },
-  glas: () => { const m = welt.menschen[0]!, g = welt.glaeser[0]!; g.insassen.push(m.id); Object.assign(m, { zustand: 'im_glas', imGlas: 0, x: g.x, y: 0, z: g.z }); },
-  weit: () => { setze(0, 8.6, 0, 14.4); setze(1, 14.4, 0, 6.5); setze(2, 22, 0, 8); },
+  // Es hebt den Tisch, unter dem jemand sitzt, trägt ihn ein Stück und stellt ihn ab.
+  heben: () => {
+    sitzt();
+    setze(0, 25.2, 0, 18.4, 0);
+    return () => { if (rolle === 'mensch') { const t = welt.zeit % 6; handUeber(t < 3.5 ? 25.2 : 28.4, t < 3.5 ? 18.4 : 20.6); welt.alien.greift = t > 1.5 && t < 5; } };
+  },
+  wehen: () => {
+    sitzt();
+    setze(0, 23.4, 0, 27.4, 0); handUeber(23.4, 27.4);
+    return () => { if (rolle === 'mensch') { handUeber(23.4, 27.4); welt.alien.greift = welt.zeit % 3 > 2; } };
+  },
+  glas: () => { sitzt(); const m = welt.menschen[0]!, g = welt.glaeser[0]!; g.insassen.push(m.id); Object.assign(m, { zustand: 'im_glas', imGlas: 0, x: g.x, y: 0, z: g.z }); },
+  weit: () => { sitzt(); setze(0, 21, 0, 17); setze(1, 26, 0, 12); setze(2, 34, 0, 9); },
   // Ein Mensch in der Hand, einer im Glas, alles offen: mehr hat ein Bild nie zu zeichnen.
   voll: () => {
-    setze(0, 5.4, 0, 16.4);
-    handUeber(7.6, 14.2);
+    sitzt();
+    setze(0, 20, 0, 23);
+    handUeber(22, 21);
     const m = welt.menschen[1], n = welt.menschen[2], a = welt.alien;
     if (n) { welt.glaeser[0]!.insassen.push(n.id); Object.assign(n, { zustand: 'im_glas', imGlas: 0 }); }
-    // Jeden Takt neu gefasst, sonst fiele sie nach vier Sekunden wieder herunter.
+    // Jeden Takt neu gefasst, sonst fiele sie nach ein paar Sekunden wieder herunter.
     a.greift = true;
     if (m) return () => { a.traegt = { id: m.id, seit: welt.zeit }; Object.assign(m, { zustand: 'zappelt', x: a.hand.x, y: a.hand.y, z: a.hand.z }); };
   },
   // Bis zum ersten Ruf vorspulen; ab da laufen alle vier Stufen von selbst.
-  pflicht: () => { while (!welt.alien.pflicht) runde.schritt(); setze(0, 3.4, 0, 16.4, 1.9); handUeber(8, 14); },
+  pflicht: () => { while (welt.alien.pflicht?.stufe !== 'ruf') runde.schritt(); setze(0, 20, 0, 23, 1.9); handUeber(24, 21); },
 };
 if (wahl.get('offen') === '1') for (const d of welt.durchgaenge) d.zustand = 'offen';
 const fuehren = LAGEN[lage]?.() ?? (() => undefined);

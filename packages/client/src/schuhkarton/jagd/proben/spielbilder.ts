@@ -2,9 +2,9 @@
  * Feste Sichten für die Tests der Anzeige und für die Probeseite. Grundlage ist immer eine echte Runde; geändert wird nur, was das
  * Bild zeigen soll. So bleibt jedes Feld vorhanden, das die Sicht wirklich hat.
  */
-import { DURCHGAENGE, GLAESER, GLASMASS } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DURCHGAENGE, GLAESER, GLASMASS, KAESTEN, KASTENMASS } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
-import type { DurchgangArt, DurchgangZustand, MenschId, MenschSicht, PflichtStufe, Punkt3, Sicht, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { DurchgangArt, DurchgangZustand, Knackaufgabe, KnackSicht, MenschId, MenschSicht, PflichtStufe, Punkt3, Sicht, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 export const NAMEN = ['Karla', 'Mia', 'Ole', 'Fritzi'] as const;
 /** So lang, wie das Namensfeld sie zulässt. */
@@ -19,6 +19,8 @@ export function frischeSicht(rolle: 'mensch' | 'alien', menschen = 3, namen: rea
   runde.schritt();
   const s = structuredClone(runde.sichtFuer(rolle === 'alien' ? 0 : 1));
   s.uhr = { ...s.uhr, rest: 215 };
+  // Jede Runde beginnt damit, dass das Alien fort ist; die Bilder zeigen das, wo es dazugehört.
+  s.alien.pflicht = null;
   return s;
 }
 
@@ -26,11 +28,35 @@ export const ich = (s: Sicht): MenschSicht => s.menschen.find((m) => m.id === s.
 export function stelle(s: Sicht, ort: Punkt3): void { Object.assign(ich(s), { x: ort.x, y: ort.y, z: ort.z, zustand: 'steht', amBoden: true, gang: null, imGlas: null }); }
 /** Neben das erste Glas, in Reichweite. */
 export const AM_GLAS: Punkt3 = { x: GLAESER[0]!.x + GLASMASS.radius + 0.5, y: 0, z: GLAESER[0]!.z };
+/** Vor dieses Kästchen. */
+export function vorKasten(s: Sicht, nr = 1): void {
+  const k = KAESTEN[nr]!;
+  stelle(s, { x: k.x, y: 0, z: k.z + KASTENMASS.t / 2 + 0.4 });
+  Object.assign(s.kaesten[nr]!, { zustand: 'zu', riegel: 2, auf: 0, fortschritt: 0 });
+}
+/** Mitten im Knacken. Die Zahlen der Aufgaben sind solche, wie der Kern sie stellt. */
+export const AUFGABEN = {
+  schloss: { art: 'schloss', seit: 0, tempo: 0.9, von: 0.42, bis: 0.62 },
+  hebel: { art: 'hebel', dran: 'rechts' },
+  pfeile: { art: 'pfeile', folge: ['links', 'hoch', 'hoch', 'rechts', 'runter'], stelle: 2 },
+  schraube: { art: 'schraube', von: 0.62, bis: 0.82, tempo: 0.55, haeltSeit: null },
+} as const satisfies Record<string, Knackaufgabe>;
+export function knackt(s: Sicht, ziel: KnackSicht['ziel'], art: keyof typeof AUFGABEN): void {
+  ich(s).zustand = ziel.art === 'glas' ? 'befreit' : 'knackt';
+  s.ich.knack = { ziel, aufgabe: structuredClone(AUFGABEN[art]) as Knackaufgabe, nr: 0, gesperrtBis: 0 };
+}
+export const alleSchluessel = (s: Sicht): void => { s.schluessel.da = s.schluessel.noetig; };
 /** Vor diesen Durchgang, auf der Seite, von der es hinausgeht. */
 export function vor(s: Sicht, art: DurchgangArt, zustand: DurchgangZustand, fortschritt = 0): void {
   const d = DURCHGAENGE.find((x) => x.art === art)!;
   stelle(s, d.a);
   Object.assign(s.durchgaenge[d.nr]!, { zustand, fortschritt });
+}
+/** Vor einem Ausgang mit Schlössern, und alle Schlüssel sind da. */
+function riegel(s: Sicht, art: DurchgangArt, auf = 0, fortschritt = 0): void {
+  vor(s, art, 'verriegelt', fortschritt);
+  s.durchgaenge.find((d) => DURCHGAENGE[d.nr]!.art === art)!.auf = auf;
+  alleSchluessel(s);
 }
 export function insGlas(s: Sicht, id: MenschId, glas: 0 | 1): void {
   s.glaeser.find((g) => g.nr === glas)!.insassen.push(id);
@@ -52,18 +78,24 @@ const packt = (s: Sicht, id: MenschId): void => { s.alien.traegt = { id, seit: 1
 
 export const SPIELBILDER = {
   mensch: mensch(() => undefined),
-  spalt: mensch((s) => vor(s, 'spalt', 'offen')),
-  loch: mensch((s) => vor(s, 'loch', 'offen')),
+  versteckt: mensch((s) => { ich(s).geheim = { verdeckt: true }; }),
+  aufgedeckt: mensch((s) => { s.alien.geste = 'heben'; s.alien.hand = { x: ich(s).x, y: 2.4, z: ich(s).z }; }),
+  kasten: mensch((s) => vorKasten(s)),
+  schloss: mensch((s) => { vorKasten(s); s.kaesten[1]!.fortschritt = 1 / 3; knackt(s, { art: 'kasten', nr: 1 }, 'schloss'); }),
+  schraube: mensch((s) => { vorKasten(s); s.kaesten[1]!.auf = 1; knackt(s, { art: 'kasten', nr: 1 }, 'schraube'); }),
+  pfeile: mensch((s) => { riegel(s, 'klappe', 1, 0.4); knackt(s, { art: 'ausgang', nr: 2 }, 'pfeile'); }),
+  hebel: mensch((s) => { riegel(s, 'klappe', 2, 0.5); knackt(s, { art: 'ausgang', nr: 2 }, 'hebel'); }),
+  schluesselFehlen: mensch((s) => vor(s, 'klappe', 'verriegelt')),
+  riegel: mensch((s) => riegel(s, 'klappe', 1, 0.5)),
   brett: mensch((s) => vor(s, 'brett', 'offen')),
   zu: mensch((s) => vor(s, 'brett', 'zu')),
-  klemmt: mensch((s) => vor(s, 'klappe', 'klemmt')),
-  drueckt: mensch((s) => { vor(s, 'klappe', 'klemmt', 0.42); ich(s).zustand = 'drueckt'; }),
   klappe: mensch((s) => vor(s, 'klappe', 'offen')),
   fenster: mensch((s) => vor(s, 'fenster', 'offen')),
   luke: mensch((s) => vor(s, 'luke', 'offen')),
+  gitter: mensch((s) => vor(s, 'gitter', 'offen')),
   unterwegs: mensch((s) => { ich(s).gang = 2; ich(s).zustand = 'kriecht'; }),
   befreien: mensch((s) => { insGlas(s, 1, 0); stelle(s, AM_GLAS); }),
-  befreit: mensch((s) => { insGlas(s, 1, 0); s.glaeser[0]!.fortschritt = 0.6; stelle(s, AM_GLAS); ich(s).zustand = 'befreit'; }),
+  befreit: mensch((s) => { insGlas(s, 1, 0); s.glaeser[0]!.fortschritt = 0.6; stelle(s, AM_GLAS); knackt(s, { art: 'glas', nr: 0 }, 'hebel'); }),
   hand: mensch((s) => { ich(s).zustand = 'zappelt'; packt(s, 0); }),
   imGlas: mensch((s) => { insGlas(s, 0, 0); s.zusatz.glas = { offenUm: [s.zeit + 17, null] }; }),
   hilfe: mensch((s) => { insGlas(s, 0, 0); s.glaeser[0]!.fortschritt = 0.5; }),
@@ -72,10 +104,10 @@ export const SPIELBILDER = {
   weg: mensch((s) => pflicht(s, 'geht')),
   kommt: mensch((s) => pflicht(s, 'kommt')),
   endspurt: mensch((s) => { s.zeit = 200; s.uhr = { ...s.uhr, phase: 'endspurt', rest: 40 }; }),
-  /** Alles zugleich: einer im Glas, einer draußen, ein Ausgang vor der Nase, und das Alien muss gleich weg. */
-  voll: mensch((s) => { insGlas(s, 1, 0); istFrei(s, 2); vor(s, 'klappe', 'klemmt', 0.7); ich(s).zustand = 'drueckt'; pflicht(s, 'ruf'); }),
+  /** Alles zugleich: einer im Glas, einer draußen, ein Ausgang fast geknackt, und das Alien muss gleich weg. */
+  voll: mensch((s) => { insGlas(s, 1, 0); istFrei(s, 2); riegel(s, 'klappe', 2, 0.7); pflicht(s, 'ruf'); }),
 
-  alien: alien((s) => { insGlas(s, 1, 0); s.alien.eigen = { griffPause: 0, klopfPause: 3.4 }; }),
+  alien: alien((s) => insGlas(s, 1, 0)),
   alienRuf: alien((s) => { insGlas(s, 1, 0); pflicht(s, 'ruf', 'socken'); }),
   alienKessel: alien((s) => pflicht(s, 'ruf', 'kessel')),
   alienFliege: alien((s) => pflicht(s, 'ruf', 'fliege')),
@@ -88,6 +120,7 @@ export const SPIELBILDER = {
   }),
   alienZurueck: alien((s) => pflicht(s, 'kommt')),
   alienTraegt: alien((s) => packt(s, 2)),
+  alienHaelt: alien((s) => { s.alien.haelt = { nr: 4, seit: 59 }; s.alien.geste = 'heben'; }),
 } satisfies Record<string, Spielbild>;
 export type Bildname = keyof typeof SPIELBILDER;
 /** Fertige Sicht zu einem dieser Bilder. */

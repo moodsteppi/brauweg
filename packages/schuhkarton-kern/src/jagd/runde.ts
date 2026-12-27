@@ -8,7 +8,7 @@
  * Selbst erledigt sie, was keinem Regelteil allein gehört: Uhr und Endspurt, die Bewegung, wer im Garten ankommt, `verdeckt` und
  * wohin die Hand soll.
  */
-import { DURCHGAENGE } from './arena.js';
+import { DURCHGAENGE, festmacher } from './arena.js';
 import { Eingabepuffer, menschSchritt, wirdGefuehrt } from './bewegung.js';
 import { rolleVon } from './protokoll.js';
 import { baueSicht, istVerborgen, istWeg, type Gemerkt } from './sicht.js';
@@ -16,19 +16,22 @@ import type {
   Aktion, BotKontext, EreignisInhalt, Kontext, Mensch, Menschenzahl, MenschId, Regelteil, RegelteilFabrik, Sicht, Sitz, SitzVorgabe,
   Welt, Zahlen,
 } from './typen.js';
-import { entkommen, istGeschuetzt, menschAnSitz, neueWelt } from './welt.js';
+import { deckungPruefen, entkommen, menschAnSitz, neueWelt } from './welt.js';
 import { DT, EREIGNISSE_MERKEN, RUNDE, zahlenFuer } from './werte.js';
 import { startwertFuer, zufallAus } from '../zufall.js';
 
 import { alienHand } from './alien-hand.js';
 import { botAlien } from './bots/alien.js';
 import { botMensch } from './bots/mensch.js';
+import { dinge } from './dinge.js';
 import { durchgang } from './durchgang.js';
 import { fangen } from './fangen.js';
 import { geraeusch } from './geraeusch.js';
 import { glas } from './glas.js';
-import { klopfen } from './klopfen.js';
+import { kasten } from './kasten.js';
+import { knacken } from './knacken.js';
 import { pflicht } from './pflicht.js';
+import { spuren } from './spuren.js';
 import { wertung } from './wertung.js';
 
 /**
@@ -38,16 +41,16 @@ import { wertung } from './wertung.js';
 const VOR_BEWEGUNG: readonly RegelteilFabrik[] = [pflicht];
 const BOTS: readonly RegelteilFabrik<BotKontext>[] = [botMensch, botAlien];
 /**
- * Nach der Bewegung. Zuerst die Durchgänge, dann das Alien: Im Gleichstand gewinnt, wer hindurchwill. Die Hand kommt vor dem
- * Klopfen, weil es fragt, ob sie frei ist. `fangen` liest, was die Hand gepackt hat, `glas`, wen `fangen` hineinsteckt.
+ * Nach der Bewegung. `dinge` lässt landen, was fliegt. `knacken` sieht, wer noch dabei ist, `kasten` und `durchgang` öffnen, was geknackt ist. Alle
+ * vor dem Alien: Im Gleichstand gewinnt, wer hindurchwill. `fangen` liest, was die Hand gepackt hat, `glas`, wen `fangen` hineinsteckt.
  * `geraeusch` hört erst hin, wenn feststeht, wen das Alien ohnehin sieht. Die Wertung kommt zuletzt und sieht den fertigen Takt.
  */
-const NACH_BEWEGUNG: readonly RegelteilFabrik[] = [durchgang, alienHand, klopfen, fangen, glas, geraeusch, wertung];
+const NACH_BEWEGUNG: readonly RegelteilFabrik[] = [dinge, knacken, kasten, durchgang, alienHand, fangen, glas, spuren, geraeusch, wertung];
 /**
- * Wer bei einer Aktion zuerst gefragt wird; wer true liefert, bekommt sie. Der große Knopf gilt zuerst dem Glas, dann dem Durchgang.
+ * Wer bei einer Aktion zuerst gefragt wird; wer true liefert, bekommt sie. Der große Knopf gilt zuerst dem Glas, dann dem Kästchen, dann dem Durchgang.
  * Beim Zappeln fragt `fangen` (in der Hand) vor `glas` (darin): Beides zugleich gibt es nicht.
  */
-const HANDELN: readonly string[] = ['pflicht', 'fangen', 'glas', 'durchgang', 'klopfen'];
+const HANDELN: readonly string[] = ['pflicht', 'knacken', 'fangen', 'glas', 'kasten', 'durchgang'];
 
 export interface RundenVorgabe { startwert: number; sitze: readonly SitzVorgabe[] }
 
@@ -66,6 +69,7 @@ export class Runde {
   private readonly bots: { teil: Regelteil<BotKontext>; k: BotKontext }[];
   private readonly handelnde: Angemeldet[];
   private readonly puffer = new Map<number, Eingabepuffer>();
+  private readonly festFuer = festmacher();
   private gemerkt: Gemerkt[] = [];
   private beendet = false;
 
@@ -113,7 +117,7 @@ export class Runde {
     for (const f of welt.menschen) this.bewegen(f, dt);
     this.verdeckungPruefen();
     for (const { teil, k } of this.nach) teil.schritt(k, dt);
-    // Noch einmal: Das Alien kann eben jemanden aufgescheucht oder ins Glas gesetzt haben.
+    // Noch einmal: Das Alien kann eben das Versteck hochgehoben oder jemanden ins Glas gesetzt haben.
     this.verdeckungPruefen();
     // Wer beim Abpfiff schon im Fenster hängt, darf noch hinaus.
     const fastDraussen = welt.menschen.some((f) => f.gang !== null && DURCHGAENGE[f.gang.nr]!.hinaus);
@@ -143,8 +147,8 @@ export class Runde {
       const f = menschAnSitz(this.welt, sitz);
       if (!f || f.ort === 'frei') return false;
       if (aktion.art === 'laufen') { this.puffer.get(sitz)!.lege(aktion, aktion.folge); return true; }
-      // In der Hand, im Glas, im Durchgang und benommen bleibt nur das Zappeln.
-      if (aktion.art !== 'zappeln' && (wirdGefuehrt(f) || f.gang || f.benommen > 0)) return false;
+      // In der Hand, im Glas und im Durchgang bleibt nur das Zappeln.
+      if (aktion.art !== 'zappeln' && (wirdGefuehrt(f) || f.gang)) return false;
     }
     for (const { teil, k } of this.handelnde) if (teil.handeln(k, sitz, aktion)) return true;
     return false;
@@ -194,7 +198,7 @@ export class Runde {
     // Den Puffer auch für Gefangene leeren, sonst liefen nach dem Befreien alte Schritte nach.
     const eingabe = this.puffer.get(f.sitz)!.naechste();
     if (f.ort === 'frei') return;
-    const { figur, vorfaelle } = menschSchritt(f, eingabe, dt);
+    const { figur, vorfaelle } = menschSchritt(f, eingabe, dt, this.festFuer(this.welt.dinge));
     Object.assign(f, figur);
     for (const v of vorfaelle) {
       const ort = { x: f.x, y: f.y, z: f.z };
@@ -205,7 +209,7 @@ export class Runde {
   }
 
   private verdeckungPruefen(): void {
-    for (const f of this.welt.menschen) f.verdeckt = istGeschuetzt(this.welt, f);
+    for (const f of this.welt.menschen) deckungPruefen(this.welt, f);
   }
 
   private melde(inhalt: EreignisInhalt): void {
@@ -218,6 +222,7 @@ export class Runde {
     return {
       welt: this.welt, zahlen: this.zahlen, sitze: this.sitze, zufall,
       get letztesEreignis() { return runde.letztesEreignis; },
+      get fest() { return runde.festFuer(runde.welt.dinge); },
       melde: (e) => this.melde(e),
       ereignisseSeit: (nr) => this.gemerkt.filter((g) => g.ereignis.nr > nr).map((g) => g.ereignis),
     };

@@ -12,7 +12,7 @@ import { WEG } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { t } from '../../../i18n';
 import { fuehle, vibrationAn } from '../../oberflaeche/fuehlbar';
-import { RufBild } from './Bilder';
+import { RufBild, Versteckbild } from './Bilder';
 import type { Hinweis } from './hinweis';
 import { Horchpfeile } from './Horchpfeile';
 import './jagd.css';
@@ -26,6 +26,8 @@ import { hatKnopf, istTippen } from './tun';
 export interface AnzeigeProps {
   quelle: Spielquelle;
   verbunden: boolean;
+  /** Die Karte zum Knacken liegt da, wo sonst die Knöpfe sind. */
+  knackt?: boolean;
   tu: (a: Aktion) => void;
   springen: (an: boolean) => void;
   /** Nur beim Alien: das ganze Haus oder die Hand von nah. */
@@ -47,7 +49,7 @@ function Hinweiszeile({ hinweis, quelle }: { hinweis: Hinweis; quelle: Spielquel
   );
 }
 
-export function Anzeige({ quelle, verbunden, tu, springen, onUebersicht, onVerlassen }: AnzeigeProps): ReactNode {
+export function Anzeige({ quelle, verbunden, knackt = false, tu, springen, onUebersicht, onVerlassen }: AnzeigeProps): ReactNode {
   const lage = useLage(quelle);
   const [menue, setMenue] = useState(false), [vibration, setVibration] = useState(vibrationAn);
   const mensch = lage?.mensch ?? null, alien = lage?.alien ?? null, ende = lage?.phase === 'ende', dabei = mensch !== null && mensch.drin && !ende;
@@ -55,7 +57,7 @@ export function Anzeige({ quelle, verbunden, tu, springen, onUebersicht, onVerla
   const tun = (): void => {
     if (!mensch || !dabei) return;
     if (istTippen(mensch.tat.art)) { fuehle('druck'); tu({ art: 'zappeln' }); return; }
-    if (mensch.tat.art === 'warten' || mensch.tat.art === 'benommen' || mensch.tat.art === 'unterwegs') return;
+    if (mensch.tat.art === 'warten' || mensch.tat.art === 'unterwegs') return;
     // Auch „nichts“ geht mit der Taste an den Server: Vielleicht steht man dort schon vor etwas, das dieses Gerät noch nicht sieht.
     if (hatKnopf(mensch.tat.art)) fuehle('halten');
     tu({ art: 'tun' });
@@ -65,18 +67,13 @@ export function Anzeige({ quelle, verbunden, tu, springen, onUebersicht, onVerla
     if (an) { if (!dabei || !mensch.frei) return; fuehle('druck'); }
     springen(an);
   };
-  const klopfen = (): void => {
-    if (!alien || ende || alien.weg) return;
-    if (alien.klopfen.rest > 0) { fuehle('gesperrt'); return; }
-    fuehle('halten'); tu({ art: 'klopfen' });
-  };
   const uebersicht = (): void => { if (alien && !alien.weg) { fuehle('druck'); onUebersicht(!alien.uebersicht); } };
 
   const tasten = useRef<Tasten | null>(null);
   tasten.current = {
     tun, springen: huepfen,
     zurueck: () => setMenue((an) => !an),
-    ziffer: (n) => { if (!alien || n > 2) return false; if (n === 1) klopfen(); else uebersicht(); return true; },
+    ziffer: (n) => { if (!alien || n !== 1) return false; uebersicht(); return true; },
   };
   useEffect(() => verbindeTasten(() => tasten.current!), []);
 
@@ -93,10 +90,11 @@ export function Anzeige({ quelle, verbunden, tu, springen, onUebersicht, onVerla
       {alien && !alien.weg && !ende && <Horchpfeile quelle={quelle} />}
       <div className="skj-ebene">
         {!alien?.weg && <Stand lage={lage} offen={menue} onMenue={() => { fuehle('druck'); setMenue((an) => !an); }} />}
-        {!alien?.weg && <AndereReihe andere={lage.andere} name={name} />}
+        {!alien?.weg && <AndereReihe andere={lage.andere} ziel={dabei ? mensch.ziel : null} name={name} />}
         {!verbunden ? <p className="skj-hinweis" data-ton="ruhig" role="status"><span>{t('schuhkarton.spiel.verbindungWeg')}</span></p> : hinweis && <Hinweiszeile hinweis={hinweis} quelle={quelle} />}
-        {dabei && <MenschKnoepfe mensch={mensch} onTun={tun} onSpringen={huepfen} />}
-        {alien && !alien.weg && !ende && <AlienKnoepfe alien={alien} onKlopfen={klopfen} onUebersicht={uebersicht} />}
+        {dabei && mensch.versteckt && <p className="skj-versteckt" role="status"><Versteckbild />{t('schuhkarton.jagd.versteckt')}</p>}
+        {dabei && !knackt && <MenschKnoepfe mensch={mensch} onTun={tun} onSpringen={huepfen} />}
+        {alien && !alien.weg && !ende && <AlienKnoepfe alien={alien} onUebersicht={uebersicht} />}
         {menue && <Menue vibration={vibration} onVibration={setVibration} onZu={() => setMenue(false)} onVerlassen={onVerlassen} />}
       </div>
     </div>

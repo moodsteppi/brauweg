@@ -1,8 +1,8 @@
+import { DURCHGAENGE, KAESTEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import type { Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { KLOPFEN } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { describe, expect, it } from 'vitest';
 
-import { AM_GLAS, bildsicht, frischeSicht, ich, insGlas, istFrei, pflicht, stelle } from '../proben/spielbilder';
+import { AM_GLAS, alleSchluessel, bildsicht, frischeSicht, ich, insGlas, istFrei, pflicht, stelle } from '../proben/spielbilder';
 import { KURZ, type Seit } from './hinweis';
 import { lageAus, merke, richtung, type Lage } from './lage';
 
@@ -39,29 +39,47 @@ describe('Wer rechts oben steht', () => {
 });
 
 describe('Der eine Hinweis', () => {
-  it('erst verstecken, ist das Alien weg, hinaus aus dem Zimmer, dann aus dem Haus, je nur kurz', () => {
+  it('am Anfang, was zu tun ist; dann ist Ruhe, bis alle Schlüssel da sind', () => {
+    const { s, satz } = verlauf('mensch');
+    expect(satz(1)).toBe('sucht'); expect(lage(s).hinweis!.n).toBe(s.schluessel.noetig);
+    expect(satz(KURZ.istWeg + KURZ.ziel)).toBeUndefined();
+    expect(satz(20, (x) => { x.schluessel.da = 1; })).toBeUndefined();
+    expect(satz(30, alleSchluessel)).toBe('alleSchluessel');
+    expect(satz(30 + KURZ.ziel)).toBeUndefined();
+  });
+  it('wer gleich einen Schlüssel findet, muss nicht weiter lesen, dass er suchen soll', () => {
+    expect(verlauf('mensch').satz(3, (s) => { s.schluessel.da = 1; })).toBeUndefined();
+  });
+  it('das Alien ist weg: nur kurz, und am Anfang der Runde danach, was zu tun ist', () => {
+    const anfang = verlauf('mensch');
+    expect(anfang.satz(0.5, (s) => pflicht(s, 'weg'))).toBe('istWeg');
+    expect(anfang.satz(0.5 + KURZ.istWeg)).toBe('sucht');
     const { satz } = verlauf('mensch');
-    expect(satz(1)).toBe('verstecken');
-    expect(satz(1 + KURZ.ziel)).toBeUndefined();
     expect(satz(10, (s) => pflicht(s, 'weg'))).toBe('istWeg');
-    expect(satz(10 + KURZ.istWeg)).toBe('ausDemZimmer');
-    expect(satz(10 + KURZ.istWeg + KURZ.ziel)).toBeUndefined();
-    expect(satz(20, (s) => { Object.assign(ich(s), { x: 14, z: 9, gang: 0, zustand: 'quetscht' }); })).toBeUndefined();
-    expect(satz(21, (s) => { ich(s).gang = null; ich(s).zustand = 'steht'; })).toBe('ausDemHaus');
-    expect(satz(21 + KURZ.ziel)).toBeUndefined();
-    // Zurück im Glas und wieder heraus: Den Weg kennt man jetzt.
-    expect(satz(60, (s) => Object.assign(ich(s), { x: 5, z: 14 }))).toBeUndefined();
-    expect(satz(70, (s) => Object.assign(ich(s), { x: 14, z: 9 }))).toBeUndefined();
+    expect(satz(10 + KURZ.istWeg)).toBeUndefined();
   });
   it('eine neue Runde fängt wieder von vorn an', () => {
     const { satz } = verlauf('mensch');
-    satz(50, (s) => Object.assign(ich(s), { x: 14, z: 9 })); satz(80);
-    expect(satz(1, (s) => Object.assign(ich(s), { x: 5, z: 14 }))).toBe('verstecken');
+    satz(50, alleSchluessel); satz(80);
+    expect(satz(1, (s) => { s.schluessel.da = 0; })).toBe('sucht');
+    expect(satz(40, alleSchluessel)).toBe('alleSchluessel');
   });
-  it('in der Hand geht vor allem anderen, dann kommt das Alien, dann der Knopf', () => {
-    const s = bildsicht('drueckt');
+  it('vor einem Ausgang zählt er die Schlüssel, die noch fehlen', () => {
+    const s = bildsicht('schluesselFehlen');
+    s.zeit = 60;
+    expect(lage(s).hinweis).toEqual({ text: 'fehlen', ton: 'ruhig', n: s.schluessel.noetig });
+    s.schluessel.da = s.schluessel.noetig - 1; expect(lage(s).hinweis!.text).toBe('fehltEiner');
+  });
+  it('hebt es das eigene Versteck weg, geht das vor; hebt es drüben etwas, ist es egal', () => {
+    const s = bildsicht('aufgedeckt');
+    s.zeit = 60; pflicht(s, 'ruf');
+    expect(lage(s).hinweis).toEqual({ text: 'aufgedeckt', ton: 'warnung' });
+    s.alien.hand.x += 5; expect(lage(s).hinweis!.text).toBe('gleichWeg');
+  });
+  it('in der Hand geht vor allem anderen, dann kommt das Alien; beim Knacken selbst spricht nur die Karte', () => {
+    const s = bildsicht('schloss');
     s.zeit = 100;
-    expect(lage(s).hinweis).toMatchObject({ text: 'bleibStehen' });
+    expect(lage(s).hinweis).toBeNull();
     pflicht(s, 'ruf'); expect(lage(s).hinweis).toMatchObject({ text: 'gleichWeg', ton: 'ruf' });
     pflicht(s, 'kommt'); expect(lage(s).hinweis).toMatchObject({ text: 'kommt', ton: 'gross' });
     s.alien.traegt = { id: 0, seit: 1 }; expect(lage(s).hinweis).toMatchObject({ text: 'inHand', ton: 'warnung' });
@@ -84,32 +102,48 @@ describe('Der eine Hinweis', () => {
   it('dem Alien sagt er, warum es weg muss, und beim Tragen, wohin damit', () => {
     expect(lage(bildsicht('alienRuf')).hinweis).toEqual({ text: 'socken', ton: 'ruf', spiel: 'socken' });
     expect(lage(bildsicht('alienTraegt')).hinweis!.text).toBe('insGlas');
+    expect(lage(bildsicht('alienHaelt')).hinweis!.text).toBe('abstellen');
     expect(lage(bildsicht('alienWeg')).hinweis).toBeNull();
     expect(lage(bildsicht('alienZurueck')).hinweis!.text).toBe('zurueck');
   });
 });
 
 describe('Knöpfe', () => {
-  it('Klopfen: die Pause läuft als Ring ab', () => {
-    const s = frischeSicht('alien');
-    s.zeit = 60;
-    s.alien.eigen = { griffPause: 0, klopfPause: KLOPFEN.pause / 4 };
-    expect(lage(s).alien!.klopfen).toEqual({ rest: Math.ceil(KLOPFEN.pause / 4), stand: 0.75 });
-    s.alien.eigen.klopfPause = 0;
-    expect(lage(s).alien!.klopfen).toEqual({ rest: 0, stand: 1 });
-    // Am Anfang ist sie länger, und der Ring läuft trotzdem von leer bis voll.
-    s.zeit = KLOPFEN.anfangs / 2;
-    s.alien.eigen.klopfPause = KLOPFEN.anfangs / 2;
-    expect(lage(s).alien!.klopfen).toEqual({ rest: KLOPFEN.anfangs / 2, stand: 0.5 });
-  });
   it('gerundet: Eine Sicht ohne sichtbare Änderung ergibt dieselbe Lage', () => {
-    const s = bildsicht('drueckt'), vorher = JSON.stringify(lage(s));
-    s.uhr.rest -= 0.05; s.durchgaenge[3]!.fortschritt += 0.0004; ich(s).x += 0.01;
+    const s = bildsicht('schloss'), vorher = JSON.stringify(lage(s));
+    s.uhr.rest -= 0.05; s.kaesten[1]!.fortschritt += 0.0004; ich(s).x += 0.01;
     expect(JSON.stringify(lage(s))).toBe(vorher);
   });
   it('am Glas geht Befreien vor allem, was sonst dort liegt', () => {
     const s = bildsicht('befreien');
     expect(ich(s)).toMatchObject(AM_GLAS);
     expect(lage(s).mensch!.tat).toEqual({ art: 'befreien', stand: 0, laeuft: false });
+  });
+});
+
+describe('Der Pfeil zum nächsten Ziel', () => {
+  const zu = (s: Sicht, ...offen: number[]): void => { for (const k of s.kaesten) k.zustand = offen.includes(k.nr) ? 'zu' : 'leer'; };
+  it('zeigt zum nächsten Kästchen, das noch zu ist, und verschwindet davor', () => {
+    const s = frischeSicht('mensch'), k = KAESTEN[2]!;
+    zu(s, 2, 6);
+    stelle(s, { x: k.x - 6, y: 0, z: k.z }); expect(lage(s).mensch!.ziel).toEqual({ art: 'schluessel', grad: 90 });
+    stelle(s, { x: k.x, y: 0, z: k.z + 6 }); expect(lage(s).mensch!.ziel!.grad).toBe(0);
+    stelle(s, { x: k.x, y: 0, z: k.z + 1 }); expect(lage(s).mensch!.ziel).toBeNull();
+  });
+  it('sind alle Schlüssel da, zum nächsten Ausgang; ein offener geht vor', () => {
+    const s = frischeSicht('mensch'), [, , klappe, , , gitter] = DURCHGAENGE;
+    alleSchluessel(s);
+    for (const d of s.durchgaenge) if (DURCHGAENGE[d.nr]!.hinaus) d.zustand = 'verriegelt';
+    stelle(s, { x: klappe!.a.x, y: 0, z: klappe!.a.z + 5 }); expect(lage(s).mensch!.ziel).toEqual({ art: 'ausgang', grad: 0 });
+    s.durchgaenge[gitter!.nr]!.zustand = 'offen'; expect(lage(s).mensch!.ziel!.grad).toBeGreaterThan(200);
+  });
+  it('aus dem Startraum zeigt er zur Tür oder zum Mauseloch, nicht durch die Wand', () => {
+    const s = frischeSicht('mensch');
+    stelle(s, { x: 5, y: 0, z: 25.8 });
+    zu(s, 7); expect(lage(s).mensch!.ziel!.grad).toBe(90);
+    zu(s, 0); stelle(s, { x: 3, y: 0, z: 25 }); expect(lage(s).mensch!.ziel!.grad).toBe(0);
+  });
+  it('im Glas, in der Hand und beim Alien steht keiner', () => {
+    expect([bildsicht('imGlas'), bildsicht('hand'), bildsicht('alien')].map((s) => lage(s).mensch?.ziel ?? null)).toEqual([null, null, null]);
   });
 });

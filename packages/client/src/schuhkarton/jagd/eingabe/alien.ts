@@ -1,7 +1,9 @@
 /**
  * Steuerung des Alien. Handy: Ein Finger führt die Hand; ruht er kurz, greift sie zu und lässt erst mit dem Finger wieder los.
+ * Ruht er am Rand, fährt das Bild weiter durchs Haus, und gegriffen wird erst, wenn es steht: Sonst schlüge die Hand auf jeder
+ * längeren Strecke unterwegs ins Leere.
  * Zwei Finger zusammen: das ganze Haus, auseinander: wieder nah. PC: Die Hand folgt der Maus, linke Taste greift, das
- * Mausrad zoomt. Klopfen und der Knopf für die Übersicht gehören der Anzeige.
+ * Mausrad zoomt. Der Knopf für die Übersicht gehört der Anzeige.
  *
  * Weitergegeben wird die Stelle auf dem Bildschirm, nicht der Punkt im Haus: Die Kamera fährt der Hand nach, und unter
  * einem ruhenden Finger liegt im nächsten Bild ein anderer Ort. Den rechnet die Szene je Bild.
@@ -13,12 +15,16 @@ const RUHE_PX = 12;
 export const UEBER_DEM_FINGER = 44;
 /** Um diesen Teil muss sich der Abstand zweier Finger ändern, bevor umgeschaltet wird. */
 const ZWICKEN = 0.18;
+/** So breit ist der Rand, als Teil des Bildes. */
+const RAND = 0.16;
 
 export interface Zeiger { x: number; y: number; greift: boolean }
 export interface AlienZiele {
   /** null: Kein Finger führt mehr, die Hand bleibt, wo sie ist. Bei der Maus kommt das nur beim Verlassen des Fensters. */
   zeiger(z: Zeiger | null): void;
   uebersicht(an: boolean): void;
+  /** Schiebt sich das Bild gerade weiter? Dann liegt unter einem ruhenden Finger ständig etwas anderes. */
+  faehrt(): boolean;
 }
 export interface AlienEingabe {
   /** Weg vom Platz: Ein liegender Finger führt nichts mehr, auch nicht nach der Rückkehr. */
@@ -35,10 +41,19 @@ export function alienEingabe(flaeche: HTMLElement, z: AlienZiele): AlienEingabe 
 
   const melde = (): void => { if (!gesperrt) z.zeiger({ ...ort, greift }); };
   const lassLos = (): void => { clearTimeout(uhr); greift = false; z.zeiger(null); };
+  const amRand = (): boolean => {
+    const r = flaeche.getBoundingClientRect(), b = r.width * RAND, h = r.height * RAND;
+    // Unten zählt der Finger, sonst die Stelle über ihm: Dorthin zeigt er, und tiefer als der Bildrand kommt er nicht.
+    return ort.x < r.left + b || ort.x > r.right - b || ort.y < r.top + h || ort.y + UEBER_DEM_FINGER > r.bottom - h;
+  };
   const warteAufRuhe = (): void => {
     clearTimeout(uhr);
     ruhe = { ...ort };
-    uhr = setTimeout(() => { greift = true; melde(); }, GREIFEN_MS);
+    uhr = setTimeout(() => {
+      if (z.faehrt() && amRand()) { warteAufRuhe(); return; }
+      greift = true;
+      melde();
+    }, GREIFEN_MS);
   };
   const weite = (): number => { const [a, b] = [...finger.values()]; return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0; };
 

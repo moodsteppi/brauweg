@@ -29,12 +29,15 @@ class Tisch {
   private jetzige: Aktion[] = [];
   constructor(readonly art: SpielArt, ab: PflichtStufe = 'weg', private readonly leitung = 0) {
     feld = feldFuer(art, hochkant);
-    let startwert = runden.get(art) ?? 0;
+    // Jede Runde beginnt mitten in einer Aufgabe. Wie eine anfängt, sieht man erst an der nächsten.
+    const vonVorn = STUFEN.indexOf(ab) < STUFEN.indexOf('weg'), merke = `${art}-${vonVorn}`;
+    let startwert = runden.get(merke) ?? 0;
     for (;; startwert++) {
-      const r = new Runde({ startwert, sitze: [{ rolle: 'alien', name: 'A', bot: false }, { rolle: 'mensch', name: 'M', bot: true }, { rolle: 'mensch', name: 'N', bot: true }] });
+      const r = new Runde({ startwert, sitze: [{ rolle: 'alien', name: 'A', bot: false }, { rolle: 'mensch', name: 'M', bot: false }, { rolle: 'mensch', name: 'N', bot: false }] });
+      while (vonVorn && r.welt.alien.pflicht && !r.vorbei) r.schritt();
       while (!r.welt.alien.pflicht && !r.vorbei) r.schritt();
       if (r.welt.alien.pflicht?.spiel !== art) continue;
-      runden.set(art, startwert);
+      runden.set(merke, startwert);
       while (STUFEN.indexOf(r.welt.alien.pflicht.stufe) < STUFEN.indexOf(ab)) r.schritt();
       this.r = r;
       break;

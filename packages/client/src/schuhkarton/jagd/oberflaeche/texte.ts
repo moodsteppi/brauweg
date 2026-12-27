@@ -2,7 +2,7 @@
 import { t } from '../../../i18n';
 import { tf, tn } from '../../../i18n/einsetzen';
 import type { Hinweis } from './hinweis';
-import type { Andere } from './lage';
+import type { Andere, Ziel } from './lage';
 import type { TatArt } from './tun';
 
 export const tatName = (art: TatArt): string => t(`schuhkarton.jagd.tat.${art}`);
@@ -11,6 +11,7 @@ export const uhrzeit = (sekunden: number): string => `${Math.floor(sekunden / 60
 export const lebenSatz = (n: number): string => tn('schuhkarton.jagd.leben', n);
 
 export const richtungSatz = (grad: number): string => t(`schuhkarton.jagd.richtung.${(['vorn', 'rechts', 'hinten', 'links'] as const)[Math.round(grad / 90) % 4]!}`);
+export const zielSatz = ({ art, grad }: Ziel): string => `${t(`schuhkarton.jagd.ziel.${art}`)}: ${richtungSatz(grad)}`;
 export function andererSatz({ lage, grad }: Andere, name: string): string {
   const satz = tf(`schuhkarton.jagd.andere.${lage}`, { name });
   return grad === null ? satz : `${satz}, ${richtungSatz(grad)}`;

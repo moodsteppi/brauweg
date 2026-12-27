@@ -2,12 +2,12 @@
 import type { Material, Mesh, Object3D, PerspectiveCamera, Vector2, Vector4 } from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { INNEN, raumBei } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DINGE, INNEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import type { Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { DT } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { ALIEN, DT } from '@brauweg/schuhkarton-kern/jagd/werte';
 
-interface Uniformen { uFreiFigur: { value: Vector4 }; uFreiHand: { value: Vector4 }; uFreiNah: { value: Vector2 }; uFreiRaum: { value: number[] }; uFreiDunkel: { value: number } }
+interface Uniformen { uFreiFigur: { value: Vector4 }; uFreiHand: { value: Vector4 }; uFreiNah: { value: Vector2 }; uFreiLicht: { value: Vector4 } }
 
 /** Übersetzt wie three: je Zeichenfläche einmal und noch einmal, wenn ein Stoff sich ändert und sein Schlüssel neu ist. */
 class Zeichner {
@@ -67,6 +67,8 @@ const halter = (): HTMLElement => {
 };
 function buehne(rolle: 'alien' | 'mensch', aendere: (s: Sicht) => void = () => undefined) {
   const sitz = rolle === 'alien' ? 0 : 1, r = new Runde({ startwert: 7, sitze: [{ rolle: 'alien', name: 'A', bot: false }, { rolle: 'mensch', name: 'M', bot: false }] });
+  // Am Anfang ist das Alien fort, und sein Bild steht. Hier geht es um das Bild, wenn es da ist.
+  while (r.welt.alien.pflicht) r.schritt();
   const ablauf = new Spielablauf((a) => { r.handeln(sitz, a); });
   let zeit = 1000;
   vi.spyOn(performance, 'now').mockImplementation(() => zeit);
@@ -148,9 +150,10 @@ describe('Übersetzen', () => {
     let takt = 0;
     const b = buehne(rolle, (s) => {
       const m = s.menschen[0];
-      if (++takt === 10) s.ereignisse.push({ art: 'geraeusch', quelle: 'knarren', um: s.zeit, x: 6, z: 14 } as never);
+      if (++takt === 10) s.ereignisse.push({ art: 'geraeusch', quelle: 'ruetteln', um: s.zeit, x: 6, z: 14 } as never);
       // Durch einen Ausgang, dann in der Hand und im Glas.
-      s.durchgaenge.forEach((d) => { d.zustand = takt % 20 < 10 ? 'offen' : 'klemmt'; });
+      s.durchgaenge.forEach((d) => { d.zustand = takt % 20 < 10 ? 'offen' : 'verriegelt'; });
+      if (takt === 12) s.spuren = [{ x: 6, z: 14, winkel: 0, links: true, farbe: 1, um: s.zeit }];
       if (m && takt > 20) Object.assign(m, takt < 40 ? { zustand: 'zappelt' } : { zustand: 'im_glas', imGlas: 0 });
       if (m && takt > 20 && takt < 40) s.alien.traegt = { id: m.id, seit: s.zeit };
       if (m && takt >= 40) s.glaeser[0]!.insassen = [m.id];
@@ -162,31 +165,31 @@ describe('Übersetzen', () => {
   });
 });
 
-describe('Dunkle Räume', () => {
-  const licht = (): Uniformen => Zeichner.alle[0]!.werte(HAUS)[0]!;
-  it('das Alien sieht nur den Raum hell, über dem seine Hand ist', () => {
+describe('Das Licht um die Hand', () => {
+  const licht = (): number[] => Zeichner.alle[0]!.werte(HAUS)[0]!.uFreiLicht.value.toArray();
+  it('das Alien sieht nur den Kreis hell, in dem ihm der Server auch jemanden schickt', () => {
     let hand = { x: 6, z: 14 };
     const b = buehne('alien', (s) => { Object.assign(s.alien.hand, hand); });
-    for (const [ort, raum] of [[{ x: 6, z: 14 }, 'start'], [{ x: 24, z: 4 }, 'kueche']] as const) {
+    for (const ort of [{ x: 6, z: 14 }, { x: 34, z: 9 }]) {
       hand = ort;
-      expect(raumBei(ort.x, ort.z)).toBe(raum);
       b.ablauf.loslassen();
       b.bild(b.alt, 80);
-      const hell = licht().uFreiRaum.value;
-      expect(hell.filter((h) => h > 0.95), raum).toHaveLength(1);
-      expect(licht().uFreiDunkel.value).toBe(1);
+      const [x, z, radius, dunkel] = licht();
+      expect(Math.hypot(x! - ort.x, z! - ort.z)).toBeLessThan(0.3);
+      expect([radius, dunkel! > 0.95]).toEqual([ALIEN.licht, true]);
     }
   });
   it('der Mensch sieht überall Licht', () => {
     const b = buehne('mensch');
     b.bild(b.alt, 10);
-    expect(licht().uFreiDunkel.value).toBe(0);
+    expect(licht()[3]).toBe(0);
   });
 });
 
 describe('Die Hand und der Finger', () => {
   it('ein Finger auf dem Tisch führt die Hand auf den Tisch', () => {
-    const b = buehne('alien'), fuehre = vi.spyOn(b.ablauf, 'fuehre'), ziel = { x: 6.6, y: 1.5, z: 13.2 };
+    const tisch = DINGE.find((d) => d.art === 'tisch' && d.x > 20 && d.x < 30 && d.z < 20)!;
+    const b = buehne('alien'), fuehre = vi.spyOn(b.ablauf, 'fuehre'), ziel = { x: tisch.x + 0.5, y: 1.5, z: tisch.z + 0.3 };
     b.bild(b.alt, 5);
     for (let i = 0; i < 60; i++) { b.alt.zeige({ ...b.alt.aufSchirm(ziel)!, greift: false }); b.bild(b.alt); }
     const p = fuehre.mock.lastCall![0];

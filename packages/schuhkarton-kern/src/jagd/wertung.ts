@@ -10,8 +10,8 @@
  * Zusatz für die Anzeige (Sicht.zusatz.wertung): `auszeichnungen`, erst am Ende. Sie beruhen nur auf Gezähltem. Jede gibt es
  * höchstens einmal und jede Person bekommt höchstens eine; hat niemand etwas dafür getan, gibt es sie in dieser Runde nicht.
  */
-import { DURCHGAENGE, raumBei } from './arena.js';
-import { istWeg } from './sicht.js';
+import { DURCHGAENGE } from './arena.js';
+import { siehtStelle } from './sicht.js';
 import type { Aktion, Ereignis, Kontext, MenschId, RegelteilFabrik, Teilsicht, Welt } from './typen.js';
 import { ALIEN, GLASWERTE } from './werte.js';
 
@@ -40,16 +40,16 @@ export interface Auszeichnung {
   art: AuszeichnungArt;
   sitz: number;
   titel: { de: string; en: string };
-  /** Die Zahl dahinter: Anzahl, Meter (Abstand der Hand bei der Flucht) oder Sekunden (gedrückt, versteckt, ungefangen; vom Griff bis ins Glas). */
+  /** Die Zahl dahinter: Anzahl, Meter (Abstand der Hand bei der Flucht) oder Sekunden (geknackt, versteckt, ungefangen; vom Griff bis ins Glas). */
   wert: number;
 }
 
 /** Was über einen Menschen gezählt wird. null = kam nicht vor. */
 interface Zaehler {
   befreiungen: number;
-  /** Sekunden an klemmenden Ausgängen. */
-  gedrueckt: number;
-  /** Sekunden im Versteck, während die Hand im selben Raum suchte. */
+  /** Sekunden an Kästchen und Ausgängen. */
+  geknackt: number;
+  /** Sekunden im Versteck, während das Licht der Hand darauf lag. */
   versteckt: number;
   /** Laufende und bisher längste Zeit ohne Fang. */
   ungefangen: number;
@@ -66,7 +66,7 @@ function fuerMenschen(welt: Welt, zaehler: ReadonlyMap<MenschId, Zaehler>): Ausz
   const abEins = (w: number): number | null => (w > 0 ? w : null);
   const wertung: [AuszeichnungArt, (z: Zaehler) => number | null][] = [
     ['meisteBefreiungen', (z) => abEins(z.befreiungen)],
-    ['tueroeffner', (z) => abEins(z.gedrueckt)],
+    ['tueroeffner', (z) => abEins(z.geknackt)],
     ['knappsteFlucht', (z) => z.flucht],
     ['bestesVersteck', (z) => abEins(z.versteckt)],
     ['laengsteUngefangen', (z) => abEins(z.laengste)],
@@ -130,13 +130,13 @@ export const wertung: RegelteilFabrik = () => {
   }
 
   function zaehlen({ welt }: Kontext, dt: number): void {
-    const { hand } = welt.alien, raum = istWeg(welt) ? null : raumBei(hand.x, hand.z);
+    const { hand } = welt.alien;
     for (const f of welt.menschen) {
       const z = zaehler.get(f.id)!;
       if (f.ort === 'frei') continue;
       if (f.imGlas === null) z.laengste = Math.max(z.laengste, z.ungefangen += dt);
-      if (f.zustand === 'drueckt') z.gedrueckt += dt;
-      if (f.verdeckt && f.imGlas === null && !f.gang && raum !== null && raum === raumBei(f.x, f.z)) z.versteckt += dt;
+      if (f.zustand === 'knackt') z.geknackt += dt;
+      if (f.verdeckt && f.imGlas === null && !f.gang && siehtStelle(welt, f)) z.versteckt += dt;
       z.handNah = f.gang && DURCHGAENGE[f.gang.nr]!.hinaus ? Math.min(z.handNah, Math.hypot(hand.x - f.x, hand.z - f.z)) : Infinity;
     }
   }
@@ -144,7 +144,7 @@ export const wertung: RegelteilFabrik = () => {
   return {
     name: 'wertung',
     start(k: Kontext): void {
-      for (const f of k.welt.menschen) zaehler.set(f.id, { befreiungen: 0, gedrueckt: 0, versteckt: 0, ungefangen: 0, laengste: 0, handNah: Infinity, flucht: null });
+      for (const f of k.welt.menschen) zaehler.set(f.id, { befreiungen: 0, geknackt: 0, versteckt: 0, ungefangen: 0, laengste: 0, handNah: Infinity, flucht: null });
     },
     schritt(k: Kontext, dt: number): void {
       // Erst die Ereignisse: Wer in diesem Takt im Garten ankam, dessen letzter Abstand zur Hand steht noch vom Takt davor.

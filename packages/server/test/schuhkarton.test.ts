@@ -3,6 +3,7 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { test, type TestContext } from 'node:test';
 import { WebSocket } from 'ws';
+import { HANDSTART } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { PFAD, PROTOKOLL, sichtErgaenzen, type AnClient, type AnServer } from '@brauweg/schuhkarton-kern/jagd/protokoll';
 import type { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import type { Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
@@ -54,6 +55,13 @@ async function aufbau(t: TestContext, wiederkommen = 45_000) {
 }
 type Leitung = Awaited<ReturnType<Awaited<ReturnType<typeof aufbau>>['verbinden']>>;
 
+/** Als wäre das Alien schon zurück: Die Hand hängt mitten im Haus, und der Mensch steht offen darunter. */
+function alienIstDa({ welt }: Runde): void {
+  const { x, z } = HANDSTART;
+  Object.assign(welt.alien, { pflicht: null, hand: { ...HANDSTART }, handZiel: { x, z } });
+  Object.assign(welt.menschen[0]!, { x, y: 0, z });
+}
+
 /** Anna (Alien, Gastgeberin) und Ben (Mensch) in einer laufenden Runde. */
 async function zuZweit(verbinden: () => Promise<Leitung>, plaetze: 2 | 3 | 4 = 2) {
   const anna = await verbinden();
@@ -71,16 +79,17 @@ async function zuZweit(verbinden: () => Promise<Leitung>, plaetze: 2 | 3 | 4 = 2
 }
 
 test('Zwei Geräte spielen im selben Raum Alien und Mensch, jedes mit seiner Sicht', async (t) => {
-  const { verbinden } = await aufbau(t);
-  const { anna, ben, sa, sb } = await zuZweit(verbinden);
+  const { verbinden, innen } = await aufbau(t);
+  const { anna, ben, za, sa, sb } = await zuZweit(verbinden);
   assert.deepEqual([sa.ich.rolle, sb.ich.rolle], ['alien', 'mensch']);
   assert.ok(sa.alien.eigen && !sb.alien.eigen);
   const { x, z } = sb.menschen[0]!, weit = () => { const f = ben.stand.sicht!.menschen[0]!; return Math.hypot(f.x - x, f.z - z); };
   for (let folge = 1; folge <= 10; folge++) ben.senden({ t: 'tun', a: { art: 'laufen', x: 0, z: 1, springen: false, folge } });
   await ben.bis('Schritt bestätigt', () => ben.stand.sicht!.ich.ack === 10);
   assert.ok(weit() > 0.3, `${weit()}`);
-  // Die Runde beginnt unter dem Tisch im Startraum. Anna sieht Ben erst, wenn er darunter hervorkommt.
-  assert.equal(sa.menschen.length, 0);
+  // Beim Anpfiff ist das Alien weg und sieht niemanden. Die Rückkehr wird hier vorgezogen.
+  assert.deepEqual([sa.alien.pflicht?.stufe, sa.menschen.length], ['weg', 0]);
+  alienIstDa(innen.raeume.get(za.code)!.runde!);
   let folge = 10;
   const laeuft = setInterval(() => ben.senden({ t: 'tun', a: { art: 'laufen', x: 0, z: 1, springen: false, folge: ++folge } }), 50);
   t.after(() => clearInterval(laeuft));
@@ -264,18 +273,20 @@ test('Unsinn schadet nicht, zu viel davon trennt', async (t) => {
 test('Ist das Alien weg, geht über seine Leitung nichts aus dem Haus; der Mensch sieht es weiter', async (t) => {
   const { verbinden, innen } = await aufbau(t);
   const { anna, ben, za } = await zuZweit(verbinden);
-  const { welt } = innen.raeume.get(za.code)!.runde!;
+  const runde = innen.raeume.get(za.code)!.runde!, { welt } = runde;
   const post: string[] = [];
   anna.ws.on('message', (roh) => { if (anna.stand.sicht!.alien.pflicht && anna.stand.sicht!.alien.pflicht.stufe !== 'ruf') post.push(String(roh)); });
-  // Etwas zu verraten muss da sein: Ben läuft kleine Kreise, offen im Startraum, über dem die Hand hängt. Unter dem Tisch
-  // bliebe er verdeckt, dann gäbe es beim Weggehen nichts zu leeren.
-  Object.assign(welt.menschen[0]!, { x: 9.5, y: 0, z: 15 });
+  // Etwas zu verraten muss da sein: Ben läuft kleine Kreise, offen unter der Hand. Verdeckt gäbe es beim Weggehen nichts zu leeren.
+  alienIstDa(runde);
   let folge = 0;
   const laeuft = setInterval(() => { ben.senden({ t: 'tun', a: { art: 'laufen', x: Math.sin(folge / 3), z: Math.cos(folge / 3), springen: false, folge: ++folge } }); }, 50);
   t.after(() => clearInterval(laeuft));
-  // Der erste Ruf kommt erst nach einer Weile. Vorgezogen wird nur er, der Ablauf danach läuft in Echtzeit.
+  // Der erste Ruf kommt erst nach dem Vorsprung und einer Weile. Vorgezogen wird nur er, der Ablauf danach läuft in Echtzeit.
   welt.alien.pflicht = { stufe: 'ruf', spiel: 'kessel', seit: welt.zeit - 3, aufgabe: null, nr: 0, zugUm: welt.zeit, gesperrtBis: 0, fertigUm: null, stand: [] };
   const weg = () => anna.stand.sicht!.alien.pflicht?.stufe;
+  // Beim Anpfiff war es auch schon weg; gezählt wird erst ab hier.
+  await anna.bis('gerufen', () => weg() === 'ruf' && anna.stand.sicht!.menschen.length === 1);
+  post.length = 0;
   await anna.bis('weg', () => weg() === 'weg', 10_000);
   // Als hätte Anna das Minispiel gleich geschafft; sonst dauerte es bis zur Höchstzeit.
   welt.alien.pflicht!.fertigUm = welt.zeit;

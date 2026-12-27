@@ -32,6 +32,8 @@ beforeEach(() => {
   getan = [];
   ablauf = new Spielablauf((a) => getan.push(a));
   runde = new Runde({ startwert: 7, sitze: [{ rolle: 'alien', name: 'A', bot: false }, { rolle: 'mensch', name: 'M', bot: false }] });
+  // Am Anfang ist das Alien fort. Hier geht es darum, was geschieht, wenn es da ist.
+  while (runde.welt.alien.pflicht) runde.schritt();
   jagd.entsorgen.mockReset();
   kamera = { uebersicht: false };
   jagd.start.mockReset().mockImplementation(() => ({ szene: szene(kamera), entsorgen: jagd.entsorgen }));
