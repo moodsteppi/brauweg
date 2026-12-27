@@ -20,6 +20,7 @@ import { appRegeln, freigabeAuf, taugtFuerApp } from '../src/games/registry.js';
 import { tableRules } from '../src/tables/service.js';
 import { PartyRuntime } from '../src/runtime/party.js';
 import { createSession } from '../src/auth/service.js';
+import * as schema from '../src/db/schema.js';
 import { createTestContext, createVerifiedAccount, seedInvite } from './helpers.js';
 
 const PARTY = 'partykiste' as GameId;
@@ -172,4 +173,37 @@ test('/api/me nennt der App, was es dort nicht gibt', async (t) => {
   assert.ok((await me(true)).nichtHier.includes('easypoker'));
   assert.ok(!(await me(false)).nichtHier.includes('easypoker'));
   assert.ok(!(await me(true)).nichtHier.includes('partykiste'));
+});
+
+test('BroJetons: in der App weder im Regal noch zu kaufen, auf der Webseite wie bisher', async (t) => {
+  const s = await setup();
+  t.after(() => s.close());
+  const APPS = [APP_ORIGIN, 'https://appassets.androidplatform.net'];
+  const web = await s.anna(false);
+  const stand = async () => {
+    const me = await s.app.inject({ method: 'GET', url: '/api/me', headers: web });
+    const { coins, broJetons } = me.json() as { coins: number; broJetons: number };
+    return { coins, broJetons };
+  };
+  const kaufen = (headers: Record<string, string>) =>
+    s.app.inject({ method: 'POST', url: '/api/shop/pakete/brojetons-klein/buy', headers });
+  const regal = async (headers: Record<string, string>) =>
+    ((await s.app.inject({ method: 'GET', url: '/api/shop', headers })).json() as { jetonpakete: unknown[] }).jetonpakete.length;
+
+  // Genug Münzen auf dem Konto, sonst scheiterte der Kauf schon am Preis.
+  await s.ctx.db.update(schema.account).set({ coins: 100 });
+  const vorher = await stand();
+  for (const origin of APPS) {
+    const kopf = { ...(await s.anna(true)), origin };
+    assert.equal(await regal(kopf), 0, origin);
+    const antwort = await kaufen(kopf);
+    assert.equal(antwort.statusCode, 404, antwort.body);
+  }
+  // Weder Münzen abgebucht noch das vorhandene Guthaben angefasst.
+  assert.deepEqual(await stand(), vorher);
+
+  assert.ok((await regal(web)) >= 3);
+  const gekauft = await kaufen(web);
+  assert.equal(gekauft.statusCode, 200, gekauft.body);
+  assert.equal((await stand()).broJetons, vorher.broJetons + 500);
 });
