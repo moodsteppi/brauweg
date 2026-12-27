@@ -400,7 +400,8 @@
   --farbe: #ffe9a8;
   position: absolute;
   left: 50%;
-  bottom: 150px;
+  /* Über dem „+" der Fähigkeiten (bis 184): Tiefer verdeckte die Marke die Knöpfe der beiden mittleren. */
+  bottom: 190px;
   transform: translateX(-50%);
   display: flex;
   align-items: center;
