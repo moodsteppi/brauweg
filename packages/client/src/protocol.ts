@@ -679,7 +679,7 @@ export interface PartyMessage {
   /** Sieges-Kisten nach Partie-Ende je Sitz: Art oder `voll` (Regal hatte keinen Platz). */
   kisten?: { seat: number; art?: string; voll?: boolean }[];
   /** Cup-Pokale nach Partie-Ende je Sitz (BroweGGames-Cup). Fehlt bei älteren Servern. */
-  cupPokale?: { seat: number; pokale: number; boost: number }[];
+  cupPokale?: { seat: number; pokale: number; boost: number; plus?: number }[];
 }
 
 export interface ErrorMessage {

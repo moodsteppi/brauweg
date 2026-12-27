@@ -23,7 +23,7 @@ import { apiBase, inApp, sessionToken, setSessionToken } from './laufzeit';
 import { probeKopf } from './startseite/kalender-probe';
 import { herkunft } from './herkunft';
 import type { Quelle } from './herkunft-topf';
-import type { CupStand } from './cup/sicht';
+import type { CupStand, CupVerlauf } from './cup/sicht';
 
 /** Die Trichterschritte (Server: TRICHTER_SCHRITTE in http/statistik-routen.ts). */
 export type TrichterSchritt =
@@ -1655,12 +1655,13 @@ export const api = {
   overallRanking: () => request<RankingEntry[]>('/rankings'),
   /** BroweGGames-Cup: Rangliste, Boost-Plan, eigener Stand (server: src/cup-dienst.ts). */
   cup: () => request<CupStand>('/cup'),
+  cupVerlauf: (vor?: string) => request<CupVerlauf>(`/cup/verlauf${vor ? `?vor=${encodeURIComponent(vor)}` : ''}`),
   /** Dev-Bereich des Cups (`/dev/cup`, nur staging): Stand an einem beliebigen Tag. */
   cupDev: (kennwort: string, tag: string) =>
     request<CupStand>(`/cup/dev?tag=${encodeURIComponent(tag)}`, { headers: { 'x-dev-passwort': kennwort } }),
   /** Dev-Bereich: eine Testrunde für sich selbst buchen. */
   cupDevRunde: (kennwort: string, runde: { spiel: string; platz: number; gegner: 'bots' | 'menschen'; tag: string }) =>
-    request<{ tag: string; boost: number; pokale: number; sitze: number; platz: number }>('/cup/dev/runde', {
+    request<{ tag: string; boost: number; pokale: number; plus: number; sitze: number; platz: number }>('/cup/dev/runde', {
       method: 'POST',
       body: JSON.stringify(runde),
       headers: { 'x-dev-passwort': kennwort },

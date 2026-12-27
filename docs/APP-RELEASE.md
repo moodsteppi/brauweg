@@ -331,6 +331,20 @@ sein**. Der Reiter steht bis zum 11.01.2027
 in App und Webseite auf dem Platz von BroRemote (Tom, 20.12.2026: „Cup ersetzt
 BroRemote, nur 5 Tabs“); danach kommt BroRemote zurück. Gewertet wird nach Berliner Datum.
 
+**Wertung** (Tom, 27.12.2026): Je Konto, Cup-Tag und Spiel zählen die drei
+besten Runden, ohne Grenze bei der Zahl der Spiele; der Stand ist die Summe
+über alle Tage. Pokale je Runde: `(2 + 8 · Platzanteil) · Gegnerfaktor ·
+Länge · Boost · (½ ohne menschlichen Gegner)`, gerundet, mindestens 1. Jede
+Runde wird gebucht (`cup_pokal`), ausgewählt wird beim Lesen
+(`cup-dienst.ts`); bei gleich hohen Runden zählt die früher gebuchte, gleiche
+Stände teilen sich den Platz. Die Regeltexte stecken im Client — eine
+App-Version ohne diesen Stand zeigt noch die alten.
+
+`GET /api/cup` liefert unter `cupSpiele` jedes Spiel, das die anfragende
+Plattform starten darf (in der App ohne Poker), mit dem eigenen Tagesstand;
+`GET /api/cup/verlauf` die eigenen Runden, neueste zuerst, geblättert über
+`vor`. Gezählt wird jede abgeschlossene Tischrunde, egal wo gestartet.
+
 - **`CUP_HEUTE=2027-01-01`** stellt den Cup-Tag fest — nach dem Muster von
   `UMFANG_KALENDER_HEUTE`. **Nur auf staging gesetzt** (seit 20.12.2026), damit
   man dort schon vor dem 1.1. Pokale sammeln und Boosts ausprobieren kann.
