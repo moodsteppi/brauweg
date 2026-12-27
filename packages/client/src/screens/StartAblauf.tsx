@@ -125,7 +125,10 @@ export function useStartAblauf({
       frisch = neu.activeTable;
       // Die Wurzel hat einen anderen Stand: dort auch auffrischen, sonst
       // stimmen Reiterpunkt und Kopf nicht mit dem Pop-up überein.
-      if (tischSchluessel(frisch) !== tischSchluessel(aktuell.current.me.activeTable)) aktuell.current.onKontoNeu();
+      // Ebenso, wenn die App über das Server-Update hinweg offen war: Am `cup`
+      // des neuen Servers hängen der Cup-Reiter und die Regeln der Lobby.
+      const serverNeu = neu.cup === true && aktuell.current.me.cup !== true;
+      if (serverNeu || tischSchluessel(frisch) !== tischSchluessel(aktuell.current.me.activeTable)) aktuell.current.onKontoNeu();
     } catch {
       // Ohne Verbindung bleibt der bekannte Stand — das tat die alte
       // Weiterspielen-Karte auch, und eine verschluckte Runde wäre schlimmer.

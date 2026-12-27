@@ -372,7 +372,8 @@ export function StartGruppe({
   /*
    * Die App läuft bis zum Update-Tag gegen die alte Produktion. Deren Lobby
    * kennt „Alle melden sich bereit“ nicht: Die Führung gilt dort immer als
-   * bereit, starten kann nur sie selbst, und Vorschläge gibt es keine. Das
+   * bereit (hier zählt sie erst ab ihrem Start als bereit), starten kann nur
+   * sie selbst, und Vorschläge gibt es keine. Das
    * Merkmal ist dasselbe wie beim Cup-Reiter — nur der neue Server schickt es.
    */
   const alterServer = istEcht && me.cup !== true;
@@ -380,7 +381,7 @@ export function StartGruppe({
   const ichId = istEcht ? (g?.ich ?? me.id) : 'ich';
   const mitglieder: Mitglied[] = istEcht
     ? g
-      ? g.mitglieder.map((m) => ({ id: m.id, name: m.name, figur: m.id === g.ich ? eigene : figurVonSkin(m.skin), teile: m.id === g.ich ? eigeneTeile : teileAus(m.zubehoer), ich: m.id === g.ich, bereit: m.bereit && !(alterServer && m.id === g.fuehrt), vorschlag: m.vorschlag }))
+      ? g.mitglieder.map((m) => ({ id: m.id, name: m.name, figur: m.id === g.ich ? eigene : figurVonSkin(m.skin), teile: m.id === g.ich ? eigeneTeile : teileAus(m.zubehoer), ich: m.id === g.ich, bereit: alterServer && m.id === g.fuehrt ? g.countdownRest != null : m.bereit, vorschlag: m.vorschlag }))
       : [{ ...ich, id: me.id }]
     : gruppe;
   const fuehrend = istEcht ? (g?.fuehrt ?? me.id) : fuehrt;
@@ -696,6 +697,8 @@ export function StartGruppe({
     const vorschlagen = istEcht && !allein && !ichFuehre;
     if (vorschlagen && alterServer) return melde(t('error.nichtFuehrend'));
     if (!istEcht || !option || (option.ziel && !(vorschlagen && (gruppenziel(spiel) || option.kategorie === 'arena')))) return onPick(spiel);
+    // Wie am großen Knopf: Der alte Server zöge sonst auch die mit, die noch nicht zugesagt haben.
+    if (alterServer && !allein && wartetAuf) return melde(t('error.nichtAlleBereit'));
     if (beschaeftigt) return;
     setBeschaeftigt(true);
     void (async () => {

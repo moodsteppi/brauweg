@@ -1,8 +1,8 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-import type { GruppenAbruf, GruppenSicht } from '../api';
-import { api, ApiError, gruppeApi } from '../api';
+import type { GruppenAbruf, GruppenSicht, KalenderSicht } from '../api';
+import { api, ApiError, gruppeApi, spielartenApi } from '../api';
 import { probeKonto } from '../screens/probe-konto';
 import { Freundescode } from './Codekaesten';
 import { StartGruppe } from './StartGruppe';
@@ -57,6 +57,7 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
   vi.restoreAllMocks();
+  window.localStorage.clear();
   stand.abruf = null;
 });
 
@@ -81,6 +82,28 @@ it('fehlt noch jemand, sagt der Knopf das, statt ohne ihn zu starten', async () 
   expect(screen.getByText('Noch nicht alle in der Gruppe sind bereit.')).toBeTruthy();
 });
 
+it('auch hinter einem Kalendertürchen startet die Führung nicht ohne die anderen', async () => {
+  // Hier zählt nur der Ablauf; `findBy…` braucht die echte Uhr.
+  vi.useRealTimers();
+  gruppe('k1', false);
+  vi.spyOn(api, 'kalender').mockResolvedValue({
+    aktiv: true,
+    tag: 3,
+    tueren: [
+      { tag: 1, zustand: 'offen', spiel: 'doppelkopf' },
+      { tag: 3, zustand: 'heute', spiel: 'skat' },
+    ],
+  } as KalenderSicht);
+  vi.spyOn(api, 'games').mockRejectedValue(new Error('offline'));
+  vi.spyOn(spielartenApi, 'liste').mockResolvedValue({ spielarten: [] } as never);
+  const start = vi.spyOn(gruppeApi, 'start');
+  zeige();
+  fireEvent.click(await screen.findByRole('button', { name: 'Türchen 3 öffnen' }, { timeout: 20_000 }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Jetzt spielen' }));
+  expect(await screen.findByText('Noch nicht alle in der Gruppe sind bereit.')).toBeTruthy();
+  expect(start).not.toHaveBeenCalled();
+});
+
 it('wer nicht führt, wartet auf die Führung und kann kein Spiel vorschlagen', () => {
   gruppe('k2', true);
   const knopf = zeige();
@@ -93,6 +116,8 @@ it('im Countdown verspricht der Knopf nur der Führung das Abbrechen', () => {
   const mitglied = zeige();
   expect(mitglied.disabled).toBe(true);
   expect(mitglied.textContent).not.toContain('Tippen zum Abbrechen');
+  // Mit ihrem Start hat auch die Führung zugesagt.
+  expect(screen.getByText('Alle bereit')).toBeTruthy();
   cleanup();
   gruppe('k1', true, { countdownRest: 4000 });
   const fuehrung = zeige();
