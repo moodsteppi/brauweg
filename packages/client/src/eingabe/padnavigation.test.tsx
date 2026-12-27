@@ -166,4 +166,22 @@ describe('PadNavigation', () => {
     tippen(stand, pad([], [1, 0]));
     expect(document.activeElement?.id).toBe('spielen');
   });
+
+  it('wartet der gewählte Knopf auf eine Antwort, bleibt er gewählt, und A drückt nichts', () => {
+    const spielen = document.getElementById('spielen') as HTMLElement;
+    spielen.focus();
+    spielen.setAttribute('aria-disabled', 'true');
+    const stand = neuerStand();
+    tippen(stand, pad([0]));
+    tippen(stand, pad([3]), 100);
+    expect(klicks).toEqual([]);
+    expect(document.activeElement).toBe(spielen);
+    // Weg kommt man trotzdem, von hier aus und nicht vom ersten Knopf der Seite.
+    tippen(stand, pad([], [1, 0]), 200);
+    expect(document.activeElement?.id).toBe('rechts');
+    spielen.removeAttribute('aria-disabled');
+    spielen.focus();
+    tippen(stand, pad([0]), 300);
+    expect(klicks).toEqual(['spielen']);
+  });
 });

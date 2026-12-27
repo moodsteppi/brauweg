@@ -37,11 +37,11 @@ function sicht(mehr: Partial<GruppenSicht> = {}): GruppenSicht {
   };
 }
 let zeichneNeu: (gruppe: GruppenSicht) => void;
-function zeige(gruppe: GruppenSicht | null = sicht(), weggeschoben = false): void {
+function zeige(gruppe: GruppenSicht | null = sicht(), lage: { weggeschoben?: boolean; verdeckt?: boolean } = {}): void {
   const me = probeKonto({ displayName: 'Tom' });
   const seite = (g: GruppenSicht | null): React.JSX.Element => {
     stand.abruf = { gruppe: g, einladungen: [], freunde: [], clan: null };
-    return <StartGruppe me={me} onPick={vi.fn()} onHeute={vi.fn()} onBelohnungen={vi.fn()} onShop={vi.fn()} weggeschoben={weggeschoben} />;
+    return <StartGruppe me={me} onPick={vi.fn()} onHeute={vi.fn()} onBelohnungen={vi.fn()} onShop={vi.fn()} {...lage} />;
   };
   const { rerender } = render(seite(gruppe));
   zeichneNeu = (g) => rerender(seite(g));
@@ -96,6 +96,7 @@ it('Bereit melden: ein zweiter Tipp vor der Antwort schickt nichts, der Knopf be
   expect(bereit).toHaveBeenCalledWith(true);
   // Grau, aber nicht `disabled`: Sonst verlöre er im Browser den Fokus, und das nächste Enter ginge ins Leere.
   expect(spielen().hasAttribute('data-wartet')).toBe(true);
+  expect(spielen().getAttribute('aria-disabled')).toBe('true');
   expect(spielen().disabled).toBe(false);
   expect(document.activeElement).toBe(spielen());
   const neu = sicht({ code: 'NEU1' });
@@ -103,6 +104,7 @@ it('Bereit melden: ein zweiter Tipp vor der Antwort schickt nichts, der Knopf be
   expect(stand.setze).toHaveBeenCalledWith(expect.objectContaining({ gruppe: neu }));
   expect(meldungen()).toEqual([]);
   expect(spielen().hasAttribute('data-wartet')).toBe(false);
+  expect(spielen().hasAttribute('aria-disabled')).toBe(false);
   await klick(spielen());
   expect(bereit).toHaveBeenCalledTimes(2);
 });
@@ -239,8 +241,33 @@ it('Raid-Ausflug in der App: bleibt hier und sagt es genau einmal', () => {
 
 it('Raid-Ausflug in der App, während ein anderer Reiter offen ist: Die Zeile liegt darüber und wird vorgelesen', () => {
   stand.app = true;
-  zeige(raid(), true);
+  zeige(raid(), { weggeschoben: true });
   expect(texte(document.querySelector('.sg-portal > .sg-meldungen[role="alert"]')!)).toEqual([t('sg.meldung.raidNichtInApp')]);
+});
+
+/** Das Abbild liegt sichtbar über allem. Vorgelesen wird der Behälter im Start, sonst käme der Satz zweimal. */
+function erwarteStummesAbbild(): void {
+  const abbild = document.querySelector('.sg-portal > .sg-meldungen')!;
+  expect(texte(abbild)).toEqual([t('sg.meldung.raidNichtInApp')]);
+  expect(abbild.getAttribute('aria-hidden')).toBe('true');
+  expect(abbild.hasAttribute('role')).toBe(false);
+  expect(meldungen()).toEqual([t('sg.meldung.raidNichtInApp')]);
+}
+
+it('Raid-Ausflug in der App, während der Hub etwas über den Start gelegt hat: Die Zeile liegt darüber', () => {
+  stand.app = true;
+  zeige(raid(), { verdeckt: true });
+  erwarteStummesAbbild();
+});
+
+it('Raid-Ausflug in der App, während auf dem Start selbst ein Fenster offen ist: Die Zeile liegt darüber', async () => {
+  stand.app = true;
+  const mitglieder = sicht().mitglieder.map((m) => (m.id === 'k2' ? { ...m, vorschlag: { nr: 1, spiel: 'skat', art: null, auffuellen: 'online' as const } } : m));
+  zeige(sicht({ mitglieder }));
+  await klick(screen.getByLabelText(/^Tom schlägt .* vor$/, { selector: 'button' }));
+  expect(document.querySelector('.sg-vorschlag-fenster')).not.toBeNull();
+  zeichneNeu({ ...raid(), mitglieder });
+  erwarteStummesAbbild();
 });
 
 it('Raid-Ausflug im Browser und im PC-Client: geht weiter zur Raid-Seite', () => {

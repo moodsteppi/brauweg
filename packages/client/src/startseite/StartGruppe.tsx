@@ -238,10 +238,13 @@ export function StartGruppe({
   vorwahl = null,
   onVorwahlDa,
   weggeschoben = false,
+  verdeckt = false,
 }: {
   me: Me;
   /** Im Hub ist gerade ein anderer Reiter offen. Der Start läuft daneben weiter, ist aber weder zu sehen noch zu hören. */
   weggeschoben?: boolean;
+  /** Der Hub hat etwas über den Start gelegt (Aufgaben, Trophäenweg, Browort). Zu sehen ist er dann nicht, vorgelesen wird er noch. */
+  verdeckt?: boolean;
   /**
    * Ein Spiel, das schon eingestellt sein soll, wenn die Lobby aufgeht (Karten
    * im Cup-Reiter, Tom, 27.12.2026). Gestartet wird es nicht: Man lädt noch
@@ -662,7 +665,7 @@ export function StartGruppe({
     // Den App-Bündeln fehlt der Raid absichtlich (web-uebernehmen.mjs, web-einbauen.sh), die App lüde dort nur
     // sich selbst neu. Der PC-Client lädt die Webseite und gilt nicht als `inApp`: Er geht mit.
     if (inApp && ausflugZiel === 'raid') {
-      // Wer gerade im Shop oder beim Clan ist, sähe die Zeile auf dem weggeschobenen Start nie, und sie kommt nur einmal.
+      // Wer gerade im Shop, beim Clan oder in den Aufgaben ist, sähe die Zeile auf dem Start nie, und sie kommt nur einmal.
       melde(t('sg.meldung.raidNichtInApp'), undefined, { dauer: 6000, ueberall: true });
       return;
     }
@@ -1175,8 +1178,8 @@ export function StartGruppe({
     />
   );
   const kopfmeldungen = meldungen.filter((m) => !m.bei).map((m) => <Kopfmeldung key={m.nr} text={m.text} />);
-  const ueberReiter = weggeschoben && meldungen.some((m) => m.ueberall);
-  const meldungenDarueber = !!blatt || ueberReiter;
+  const ueberall = meldungen.some((m) => m.ueberall);
+  const meldungenDarueber = !!blatt || (ueberall && (weggeschoben || verdeckt || ebeneOffen));
   return (
     <div className="sg" data-startseite="neu" data-regal={regalAn || undefined}>
       <div className="sg-oben">
@@ -1340,12 +1343,13 @@ export function StartGruppe({
       <div className="sg-meldungen" aria-live="polite" data-verdeckt={meldungenDarueber || undefined}>
         {kopfmeldungen}
       </div>
-      {/* Einladen- und Freundesseite decken die Lobby ab. Darüber liegt nur ein Abbild: Zöge der Behälter
-          selbst an `<body>` um, wäre er für Vorleser neu und die Zeile bliebe ungelesen. Ist ein anderer Reiter
-          offen, ist der Behälter mit dem ganzen Start stumm; dann liest das Abbild selbst vor. */}
+      {/* Einladen- und Freundesseite decken die Lobby ab, für die Zeilen mit `ueberall` zählt auch jede andere
+          Ebene. Darüber liegt nur ein Abbild: Zöge der Behälter selbst an `<body>` um, wäre er für Vorleser neu
+          und die Zeile bliebe ungelesen. Ist ein anderer Reiter offen, ist der Behälter mit dem ganzen Start
+          stumm; dann liest das Abbild selbst vor. */}
       {meldungenDarueber && kopfmeldungen.length > 0 && (
         <Ueberlage>
-          <div className="sg-meldungen" {...(ueberReiter ? { role: 'alert' } : { 'aria-hidden': true })}>{kopfmeldungen}</div>
+          <div className="sg-meldungen" {...(ueberall && weggeschoben ? { role: 'alert' } : { 'aria-hidden': true })}>{kopfmeldungen}</div>
         </Ueberlage>
       )}
 

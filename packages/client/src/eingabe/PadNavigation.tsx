@@ -40,11 +40,16 @@ function sichtbar(el: HTMLElement): boolean {
   return s.visibility !== 'hidden' && s.display !== 'none' && s.pointerEvents !== 'none';
 }
 
-function bedienbar(el: HTMLElement): boolean {
+const gesperrt = (el: HTMLElement): boolean => el.getAttribute('aria-disabled') === 'true';
+
+function waehlbar(el: HTMLElement): boolean {
   if ((el as HTMLButtonElement).disabled) return false;
-  if (el.getAttribute('aria-disabled') === 'true') return false;
   if (el.getAttribute('tabindex') === '-1' && !el.matches('button, a[href], input, select, textarea')) return false;
   return sichtbar(el);
+}
+
+function bedienbar(el: HTMLElement): boolean {
+  return !gesperrt(el) && waehlbar(el);
 }
 
 /** Das oberste offene Blatt — darunter liegt alles, was gerade nicht gemeint ist. */
@@ -95,9 +100,13 @@ function waehle(el: HTMLElement): void {
   el.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
 }
 
+/**
+ * Wartet der gewählte Knopf nur auf eine Antwort (`aria-disabled`, z. B. „Bereit?“), bleibt er gewählt. Sonst spränge
+ * der nächste Druck auf den ersten Knopf der Seite, und der danach öffnete dort etwas.
+ */
 function gewaehlt(): HTMLElement | null {
   const el = document.activeElement as HTMLElement | null;
-  if (!el || el === document.body || !bereich().contains(el) || !bedienbar(el)) return null;
+  if (!el || el === document.body || !bereich().contains(el) || !waehlbar(el)) return null;
   return el;
 }
 
@@ -118,6 +127,7 @@ export function bestaetige(): void {
   const el = gewaehlt();
   if (el) {
     document.documentElement.classList.add('pad-nav');
+    if (gesperrt(el)) return;
     // Ein Textfeld hat den Fokus schon — „Drücken“ hieße dort nichts.
     if (!el.matches('input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]), textarea, select')) el.click();
     return;
