@@ -315,6 +315,26 @@ test('ohne Profilbild bleibt /api/me lesbar — gesperrt ist nur das Hochladen',
   assert.equal(hoch.json().code, 'nichtImUmfang');
 });
 
+test('ohne Profilbild laesst sich die Sprache trotzdem speichern', async (t) => {
+  const s = await setup('doppelkopf');
+  t.after(() => s.close());
+  const patch = (payload: object) =>
+    s.app.inject({ method: 'PATCH', url: '/api/me', headers: s.anna('app'), payload });
+
+  const sprache = await patch({ sprache: 'en' });
+  assert.equal(sprache.statusCode, 200, sprache.body);
+  // Zusammen mit einem Bild bleibt es zu, und zwar ganz.
+  const beides = await patch({ sprache: 'de', avatar: null });
+  assert.equal(beides.statusCode, 404);
+  assert.equal(beides.json().code, 'nichtImUmfang');
+
+  const [konto] = await s.db
+    .select({ sprache: schema.account.sprache })
+    .from(schema.account)
+    .where(eq(schema.account.id, s.annaId));
+  assert.equal(konto?.sprache, 'en');
+});
+
 test('ohne Shop wird mit Muenzen weiter gekauft (Kleiderschrank), nur nicht mit Edelsteinen', async (t) => {
   const s = await setup('doppelkopf');
   t.after(() => s.close());

@@ -113,6 +113,7 @@ if (!root) throw new Error('Kein Wurzelelement gefunden');
 const probeBroChess = istProbe('brochess');
 const probeBroBluff = import.meta.env.DEV && istProbe('brobluff');
 const probeDreckBro = istProbe('dreckbro');
+const probeTabro = istProbe('tabro');
 const probeManufaktur = istProbe('manufaktur');
 const probeFlyingbro = istProbe('flyingbro');
 const probeTafelrundeNeu = istProbe('tafelrunde-neu');
@@ -214,6 +215,7 @@ const ProbeFlyingbro = lazy(() =>
   import('./proben/flyingbro/ProbeFlyingbro').then((m) => ({ default: m.ProbeFlyingbro })),
 );
 const ProbeBroBluff = lazy(() => import('./proben/brobluff/ProbeBroBluff').then(m => ({ default: m.ProbeBroBluff })));
+const ProbeTabro = lazy(() => import('./proben/tabro/ProbeTabro').then((m) => ({ default: m.ProbeTabro })));
 const ProbeDreckBro = lazy(() =>
   import('./proben/dreckbro/ProbeDreckBro').then((m) => ({ default: m.ProbeDreckBro })),
 );
@@ -245,6 +247,8 @@ const ProbeKegeln = lazy(() => import('./proben/kegeln/ProbeKegeln').then((m) =>
 const IceClash = lazy(() => import('./ice-clash/IceClash'));
 /* `lazy`: three.js und der Regelkern gehoeren nur zu dieser Seite (docs/SCHUHKARTON.md). */
 const Schuhkarton = lazy(() => import('./schuhkarton/Schuhkarton'));
+/* `lazy`: Das Modul mit allen Karten braucht nur, wer Tabro an einem Handy spielt (docs/TABRO.md). */
+const TabroGeraetSeite = lazy(() => import('./minispiele/tabro/GeraetSeite'));
 const BroRemote = lazy(() => import('./broremote/BroRemote').then(m => ({ default: m.BroRemote })));
 
 const SchwimmenProbe = lazy(() => import('./minispiele/schwimmen/Schwimmen'));
@@ -278,6 +282,8 @@ const werkzeug = devCup ? (
   <ProbeBroChess />
 ) : probeBroBluff ? (
   <ProbeBroBluff />
+) : probeTabro ? (
+  <ProbeTabro />
 ) : probeDreckBro ? (
   <ProbeDreckBro />
 ) : probeManufaktur ? (
@@ -310,7 +316,7 @@ createRoot(root).render(
       <Suspense fallback={<p className="muted">Werkzeug wird geladen…</p>}>{werkzeug}</Suspense>
     ) : (
     <Altersabfrage>
-    {window.location.pathname === '/tanks-online' ? (<Suspense fallback={<p>{tf('app.laedtSpiel', { spiel: 'BroTanks Online' })}</p>}><TanksOnline /></Suspense>) : window.location.pathname === '/ice-clash' ? (<Suspense fallback={<p>{t('app.laedtEisscholle')}</p>}><IceClash /></Suspense>) : window.location.pathname === '/schuhkarton' ? (<Suspense fallback={<p>{tf('app.laedtSpiel', { spiel: t('schuhkarton.titel') })}</p>}><Schuhkarton /></Suspense>) : window.location.pathname === '/broremote' ? (
+    {window.location.pathname === '/tanks-online' ? (<Suspense fallback={<p>{tf('app.laedtSpiel', { spiel: 'BroTanks Online' })}</p>}><TanksOnline /></Suspense>) : window.location.pathname === '/ice-clash' ? (<Suspense fallback={<p>{t('app.laedtEisscholle')}</p>}><IceClash /></Suspense>) : window.location.pathname === '/schuhkarton' ? (<Suspense fallback={<p>{tf('app.laedtSpiel', { spiel: t('schuhkarton.titel') })}</p>}><Schuhkarton /></Suspense>) : /^\/tabro\/?$/.test(window.location.pathname) ? (<Suspense fallback={<p>{tf('app.laedtSpiel', { spiel: t('game.tabro') })}</p>}><TabroGeraetSeite /></Suspense>) : window.location.pathname === '/broremote' ? (
       <Suspense fallback={<p className="muted">{tf('app.laedtSpiel', { spiel: 'BroRemote' })}</p>}><BroRemote /></Suspense>
     ) : (
       <>

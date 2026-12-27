@@ -20,6 +20,7 @@ import { appRegeln, freigabeAuf, taugtFuerApp } from '../src/games/registry.js';
 import { tableRules } from '../src/tables/service.js';
 import { PartyRuntime } from '../src/runtime/party.js';
 import { createSession } from '../src/auth/service.js';
+import * as schema from '../src/db/schema.js';
 import { createTestContext, createVerifiedAccount, seedInvite } from './helpers.js';
 
 const PARTY = 'partykiste' as GameId;
@@ -33,6 +34,12 @@ test('Strafpunkte statt Schlücke, nur harmlose Texte, der Rest bleibt', () => {
   const vorgabe = appRegeln(PARTY, undefined) as Record<string, unknown>;
   assert.equal(vorgabe.trinkmodus, false);
   assert.equal(vorgabe.inhaltsHaerte, 1);
+
+  // Die Eskalation endet immer bei „derb“, egal welche Stufe eingestellt ist.
+  assert.deepEqual(
+    appRegeln(PARTY, { trinkmodus: false, inhaltsHaerte: 1, modus: 'eskalation', variante: 'eskalation' }),
+    { trinkmodus: false, inhaltsHaerte: 1, modus: 'turnier', variante: 'turnier' },
+  );
 
   // Andere Spiele haben nichts zu zähmen.
   const doko = { irgendwas: 1 };
@@ -136,13 +143,15 @@ test('an den Trinktisch der Webseite kommt aus der App niemand', async (t) => {
 test('Gruppe: führt die Webseite und sitzt einer in der App, startet die jugendfreie Fassung', async (t) => {
   const s = await setup();
   t.after(() => s.close());
-  const ruf = async (wer: 'anna' | 'ben', ausApp: boolean, method: 'GET' | 'POST', url: string, payload?: object) => {
+  const ruf = async (wer: 'anna' | 'ben', ausApp: boolean, method: 'GET' | 'POST' | 'PUT', url: string, payload?: object) => {
     const res = await s.app.inject({ method, url, headers: await s[wer](ausApp), ...(payload ? { payload } : {}) });
     assert.equal(res.statusCode, 200, `${url}: ${res.body}`);
     return res.json();
   };
   const { code } = await ruf('anna', false, 'POST', '/api/gruppe/code');
   await ruf('ben', true, 'POST', `/api/gruppe/beitreten/${code}`);
+  // Erst wählen, dann zusagen: Ein Spielwechsel hebt jede Zusage auf.
+  await ruf('anna', false, 'PUT', '/api/gruppe/modus', { spiel: 'partykiste', auffuellen: 'bots' });
   await ruf('ben', true, 'POST', '/api/gruppe/bereit', { bereit: true });
   await ruf('anna', false, 'POST', '/api/gruppe/start', { spiel: 'partykiste', auffuellen: 'bots' });
   const stand = await ruf('anna', false, 'GET', '/api/gruppe');
@@ -166,4 +175,37 @@ test('/api/me nennt der App, was es dort nicht gibt', async (t) => {
   assert.ok((await me(true)).nichtHier.includes('easypoker'));
   assert.ok(!(await me(false)).nichtHier.includes('easypoker'));
   assert.ok(!(await me(true)).nichtHier.includes('partykiste'));
+});
+
+test('BroJetons: in der App weder im Regal noch zu kaufen, auf der Webseite wie bisher', async (t) => {
+  const s = await setup();
+  t.after(() => s.close());
+  const APPS = [APP_ORIGIN, 'https://appassets.androidplatform.net'];
+  const web = await s.anna(false);
+  const stand = async () => {
+    const me = await s.app.inject({ method: 'GET', url: '/api/me', headers: web });
+    const { coins, broJetons } = me.json() as { coins: number; broJetons: number };
+    return { coins, broJetons };
+  };
+  const kaufen = (headers: Record<string, string>) =>
+    s.app.inject({ method: 'POST', url: '/api/shop/pakete/brojetons-klein/buy', headers });
+  const regal = async (headers: Record<string, string>) =>
+    ((await s.app.inject({ method: 'GET', url: '/api/shop', headers })).json() as { jetonpakete: unknown[] }).jetonpakete.length;
+
+  // Genug Münzen auf dem Konto, sonst scheiterte der Kauf schon am Preis.
+  await s.ctx.db.update(schema.account).set({ coins: 100 });
+  const vorher = await stand();
+  for (const origin of APPS) {
+    const kopf = { ...(await s.anna(true)), origin };
+    assert.equal(await regal(kopf), 0, origin);
+    const antwort = await kaufen(kopf);
+    assert.equal(antwort.statusCode, 404, antwort.body);
+  }
+  // Weder Münzen abgebucht noch das vorhandene Guthaben angefasst.
+  assert.deepEqual(await stand(), vorher);
+
+  assert.ok((await regal(web)) >= 3);
+  const gekauft = await kaufen(web);
+  assert.equal(gekauft.statusCode, 200, gekauft.body);
+  assert.equal((await stand()).broJetons, vorher.broJetons + 500);
 });

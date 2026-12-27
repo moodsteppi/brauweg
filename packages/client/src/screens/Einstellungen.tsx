@@ -1,8 +1,8 @@
 import { PROBE_TAGE, probeErlaubt, probeTag, setzeProbeTag } from '../startseite/kalender-probe';
 import { Suspense, lazy, useState, useSyncExternalStore } from 'react';
 
-import { api } from '../api';
 import { SPRACHEN, setzeSprachwahl, t, type Sprachwahl } from '../i18n';
+import { speichereSprache } from '../i18n/konto-sprache';
 import { useSprachwahl } from '../i18n/useSprache';
 import {
   abonniere,
@@ -317,7 +317,7 @@ function SprachWahl({ neu = false }: { neu?: boolean }): React.JSX.Element {
     spiele('tipp');
     setzeSprachwahl(neueWahl);
     setFehlgeschlagen(false);
-    api.setSprache(neueWahl === 'auto' ? null : neueWahl).catch(() => setFehlgeschlagen(true));
+    speichereSprache(neueWahl).catch(() => setFehlgeschlagen(true));
   };
 
   const name = (o: Sprachwahl): string => (o === 'auto' ? t('sprache.auto') : t(`sprache.name.${o}`));

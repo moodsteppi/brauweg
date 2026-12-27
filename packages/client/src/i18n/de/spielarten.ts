@@ -24,6 +24,7 @@ export default {
   'einstieg.unter': '{spanne} Spieler · {spielart}',
   'einstieg.unterOhne': '{spanne} Spieler',
   'einstieg.kostet': 'Kostet {n} BroJetons',
+  'einstieg.kurz.tabro': 'Umschreibe deinem Team Begriffe, ohne die verbotenen Wörter zu sagen. Ab vier Leuten, alle in einem Raum.',
   'einstieg.kurz.brobluff': 'Lege verdeckte Karten und behaupte, sie passen zum Tischmotiv. Wer zweifelt, ruft „Bluff!“.',
   'einstieg.kurz.maumau': 'Leg Karte auf Karte nach Farbe oder Wert. Sieben: zwei ziehen, Acht: aussetzen, Bube: Farbe wünschen. Wer zuerst blank ist, gewinnt.',
   'einstieg.kurz.bauernskat': 'Skat zu zweit ohne Reizen: Alle Karten liegen vor euch, die Hälfte offen. Wer ansagt, braucht 61 Augen.',

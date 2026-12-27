@@ -8,7 +8,10 @@
  *   POST /api/gruppe/einladung/:id/annehmen
  *   POST /api/gruppe/einladung/:id/ablehnen
  *   POST /api/gruppe/verlassen
- *   POST /api/gruppe/bereit               { bereit }
+ *   POST /api/gruppe/bereit               { bereit } — auch wer führt; sind alle bereit, läuft der Countdown
+ *   PUT  /api/gruppe/vorschlag            { spiel, art?, config?, … } — wer nicht führt
+ *   POST /api/gruppe/vorschlag/zuruecknehmen
+ *   POST /api/gruppe/vorschlag/:kontoId/uebernehmen | ablehnen   { nr } — wer führt
  *   POST /api/gruppe/emote                { emote }
  *   PUT  /api/gruppe/modus                { spiel, art?, config? } — wer führt
  *   POST /api/gruppe/start                { spiel?, art?, config?, auffuellen? (bots | online | keine) } — wer führt: ein Tisch für alle
@@ -30,8 +33,8 @@ import { entitlementsFor } from '../entitlements.js';
 import { kalenderErlaubt, kalenderGilt } from '../kalender.js';
 import type { ArenaReservieren } from '../gruppe/dienst.js';
 import { forbidden, notFound } from '../errors.js';
-import { appRegeln, registry, requireSpielbar, type Plattform } from '../games/registry.js';
-import { EMOTES, GRUPPENZIELE, GruppenDienst, ZUBEHOER_PLAETZE, aussehenAus } from '../gruppe/dienst.js';
+import { appRegeln, registry, requireSpielbar, spielbarAuf, type Plattform } from '../games/registry.js';
+import { EMOTES, GRUPPENZIELE, GruppenDienst, HEIM_ARENEN, ZUBEHOER_PLAETZE, aussehenAus } from '../gruppe/dienst.js';
 import type { PartyRuntime } from '../runtime/party.js';
 import type { Vermittlung } from '../suche/vermittlung.js';
 import { darfBenutzen } from '../tischware.js';
@@ -106,6 +109,7 @@ export function gruppenRouten(app: FastifyInstance, deps: GruppenRoutenDeps): Gr
       .where(eq(s.account.id, id));
     const { skin, zubehoer } = aussehenAus(zeilen);
     dienst.merkeSkin(id, skin, zubehoer);
+    if (deps.plattform) dienst.merkePlattform(id, deps.plattform(request));
     return { id, name: zeilen[0]?.name ?? 'Spieler' };
   };
   const lesen = { config: { rateLimit: deps.limitAllgemein } };
@@ -155,7 +159,10 @@ export function gruppenRouten(app: FastifyInstance, deps: GruppenRoutenDeps): Gr
   app.post('/api/gruppe/bereit', schreiben, async (request, reply) => {
     const k = await konto(request);
     const { bereit } = z.object({ bereit: z.boolean() }).parse(request.body);
-    return reply.send(dienst.bereit(k.id, bereit));
+    // Die Zusage der Führung kann den Start auslösen — gesperrte Spiele wie beim Start abweisen.
+    const spiel = dienst.modusVon(k.id) as GameId | undefined;
+    if (bereit && spiel && deps.plattform) requireSpielbar(spiel, deps.plattform(request), deps.umfang);
+    return reply.send(await dienst.bereit(k.id, bereit));
   });
 
   app.post('/api/gruppe/emote', schreiben, async (request, reply) => {
@@ -179,10 +186,10 @@ export function gruppenRouten(app: FastifyInstance, deps: GruppenRoutenDeps): Gr
   // Spiel mit eigener Seite (Göttingen Raid, Schuhkarton) für die Gruppe wählen bzw. mit `los` alle hinschicken (12.12.2026).
   app.put('/api/gruppe/ziel', schreiben, async (request, reply) => {
     const k = await konto(request);
-    const { ziel, los, teamgroesse } = z.object({ ziel: z.enum(GRUPPENZIELE).nullable(), los: z.boolean().optional(),
-      teamgroesse: z.enum(['solo', 'duo', 'trio', 'squad']).optional() }).parse(request.body);
+    const { ziel, los, teamgroesse, countdown } = z.object({ ziel: z.enum(GRUPPENZIELE).nullable(), los: z.boolean().optional(),
+      teamgroesse: z.enum(['solo', 'duo', 'trio', 'squad']).optional(), countdown: z.boolean().optional() }).parse(request.body);
     if (ziel && !imUmfang(deps.umfang, ziel)) throw notFound('nichtImUmfang');
-    return reply.send(dienst.zielWaehlen(k.id, k.name, ziel, los === true, teamgroesse));
+    return reply.send(dienst.zielWaehlen(k.id, k.name, ziel, los === true, teamgroesse, countdown === true));
   });
 
   app.put('/api/gruppe/modus', schreiben, async (request, reply) => {
@@ -202,6 +209,47 @@ export function gruppenRouten(app: FastifyInstance, deps: GruppenRoutenDeps): Gr
     const spiel = (wahl?.spiel ?? dienst.modusVon(k.id)) as GameId | undefined;
     if (spiel && deps.plattform) requireSpielbar(spiel, deps.plattform(request), deps.umfang);
     return reply.send(await dienst.starten(k.id, k.name, wahl, rumpf.auffuellen ?? 'bots', rumpf.countdown));
+  });
+
+  /** Ob es diese Wahl auf einer Plattform gibt — dieselben Sperren wie beim Wählen durch die Führung. */
+  const kann = (spiel: string, plattform: Plattform): boolean => {
+    if ((GRUPPENZIELE as readonly string[]).includes(spiel)) return imUmfang(deps.umfang, spiel as (typeof GRUPPENZIELE)[number]);
+    if ((HEIM_ARENEN as readonly string[]).includes(spiel)) {
+      const kalender = deps.umfang.kalender;
+      return kalenderErlaubt(kalender, kalenderGilt(kalender, plattform), 'ice-clash', true);
+    }
+    return spielbarAuf(spiel as GameId, plattform, deps.umfang);
+  };
+  const wunschSchema = modusSchema.extend({
+    spiel: z.enum([...registry.all().map((meta) => meta.id), ...GRUPPENZIELE, ...HEIM_ARENEN] as [string, ...string[]]),
+    teamgroesse: z.enum(['solo', 'duo', 'trio', 'squad']).optional(),
+  });
+  const nummer = z.object({ nr: z.number().int().min(1) });
+
+  app.put('/api/gruppe/vorschlag', schreiben, async (request, reply) => {
+    const k = await konto(request);
+    const { art, ...wunsch } = wunschSchema.parse(request.body);
+    if (deps.plattform && !kann(wunsch.spiel, deps.plattform(request))) throw notFound('gameNotPlayable');
+    return reply.send(dienst.vorschlagen(k.id, { ...wunsch, art: art ?? null }));
+  });
+
+  app.post('/api/gruppe/vorschlag/zuruecknehmen', schreiben, async (request, reply) => {
+    const k = await konto(request);
+    return reply.send(dienst.vorschlagZuruecknehmen(k.id));
+  });
+
+  app.post('/api/gruppe/vorschlag/:id/uebernehmen', schreiben, async (request, reply) => {
+    const k = await konto(request);
+    const { id } = kennung.parse(request.params);
+    const { nr } = nummer.parse(request.body);
+    return reply.send(dienst.vorschlagUebernehmen(k.id, k.name, id, nr, kann));
+  });
+
+  app.post('/api/gruppe/vorschlag/:id/ablehnen', schreiben, async (request, reply) => {
+    const k = await konto(request);
+    const { id } = kennung.parse(request.params);
+    const { nr } = nummer.parse(request.body);
+    return reply.send(dienst.vorschlagAblehnen(k.id, id, nr));
   });
 
   app.post('/api/gruppe/countdown/abbrechen', schreiben, async (request, reply) => {

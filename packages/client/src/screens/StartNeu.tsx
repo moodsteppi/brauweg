@@ -27,6 +27,8 @@ export function bannerFuer(gameId: string): string {
   // Schwimmen hat ebenso kein Banner — am 27.12. ist es im Cup geboostet,
   // und ohne diese Zeile stünde dort ein leerer Kasten.
   if (gameId === 'schwimmen') return '/hub/bald-schwimmen.webp';
+  // Tabro (27.12.2026): gezeichnetes SVG, bis das bestellte Bild da ist (docs/ASSETS-TABRO.md).
+  if (gameId === 'tabro') return '/tabro/titel.svg';
   const name: Record<string, string> = {
     wizard: 'zauberer',
     easypoker: 'poker',

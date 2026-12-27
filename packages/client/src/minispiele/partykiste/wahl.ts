@@ -23,6 +23,7 @@
  *   (`vertrag/partykiste-auswahl.test.ts`) haelt sie gegen das Modul.
  */
 
+import { spielartErlaubt } from '../../app-inhalt';
 import { MINISPIEL_NAME, WER_BIN_ICH_THEMEN, type PartyMinispiel, type PartyWerBinIchThema } from './sicht';
 import { tz } from './text';
 
@@ -242,6 +243,11 @@ function schreib(schluessel: string, wert: string | null): void {
 }
 
 /** Die gemerkte Wahl. Was sich nicht lesen laesst, zaehlt als nie gewaehlt. */
+/** Ein gemerkter Modus, den es in der App nicht gibt, faellt auf die Vorgabe zurueck. */
+function modusHier(modus: string | null): string | null {
+  return modus !== null && spielartErlaubt('partykiste', modus) ? modus : null;
+}
+
 export function gemerkteWahl(): PartyWahl {
   let minispiele: string[] | null = null;
   try {
@@ -263,7 +269,7 @@ export function gemerkteWahl(): PartyWahl {
     minispiele,
     inhaltsHaerte: inhalt === INHALT_GEMISCHT ? INHALT_GEMISCHT : stufe === 1 || stufe === 2 || stufe === 3 ? stufe : null,
     paket: lies(SCHLUESSEL_PAKET),
-    modus: lies(SCHLUESSEL_MODUS),
+    modus: modusHier(lies(SCHLUESSEL_MODUS)),
     werBinIchThemen,
   };
 }

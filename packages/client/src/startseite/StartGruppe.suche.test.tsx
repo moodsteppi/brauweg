@@ -97,16 +97,29 @@ it('schreibt die Laufzeit als m:ss', () => {
   expect(uhrzeit(72)).toBe('1:12');
 });
 
-it('Gruppenchef startet nicht, solange jemand nicht bereit ist (Robin, 10.12.2026)', () => {
+it('der Gruppenchef sagt mit dem Start-Aufruf zu — auf die anderen wartet der Server (27.12.2026)', async () => {
+  const abruf = gruppe('k1', null);
+  const [chef, tom] = abruf.gruppe!.mitglieder;
+  stand.abruf = { ...abruf, gruppe: { ...abruf.gruppe!, mitglieder: [{ ...chef!, bereit: false }, { ...tom!, bereit: false }] } };
+  const start = vi.spyOn(gruppeApi, 'start').mockResolvedValue({ ...stand.abruf.gruppe!, tisch: null });
+  zeige();
+  const knopf = document.querySelector<HTMLButtonElement>('.sg-spielen')!;
+  expect(knopf.textContent).toContain('Bereit?');
+  await act(async () => { fireEvent.click(knopf); });
+  expect(start).toHaveBeenCalledTimes(1);
+});
+
+it('wer zugesagt hat, nimmt mit demselben Knopf zurück', async () => {
   const abruf = gruppe('k1', null);
   const [chef, tom] = abruf.gruppe!.mitglieder;
   stand.abruf = { ...abruf, gruppe: { ...abruf.gruppe!, mitglieder: [chef!, { ...tom!, bereit: false }] } };
+  const bereit = vi.spyOn(gruppeApi, 'bereit').mockResolvedValue(stand.abruf.gruppe!);
   const start = vi.spyOn(gruppeApi, 'start');
   zeige();
   const knopf = document.querySelector<HTMLButtonElement>('.sg-spielen')!;
   expect(knopf.textContent).toContain('Warte auf Tom');
-  expect(knopf.hasAttribute('data-wartet')).toBe(true);
-  fireEvent.click(knopf);
+  await act(async () => { fireEvent.click(knopf); });
+  expect(bereit).toHaveBeenCalledWith(false);
   expect(start).not.toHaveBeenCalled();
 });
 

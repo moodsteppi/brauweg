@@ -8,6 +8,7 @@ import { tagesmarktFuer, marktAufdecken, marktKaufen, marktGratis } from '../tag
  */
 
 import { timingSafeEqual } from 'node:crypto';
+import { posix } from 'node:path';
 
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import cookie from '@fastify/cookie';
@@ -56,6 +57,7 @@ import { pcAnmeldungRouten } from './pc-anmeldung-routen.js';
 import { type AppVerknuepfung, appVerknuepfungRouten } from './app-verknuepfung.js';
 import { zugangsschutz } from './zugangsschutz.js';
 import { blockiertZwischen, hatBlockiert, meldenRouten } from './melden-routen.js';
+import { anfrageMitCode, eigenerFreundescode } from '../social/freundescode.js';
 import { partykisteRouten } from './partykiste-routen.js';
 import { lernpfadRouten } from './lernpfad-routen.js';
 import { browortRouten } from './browort-routen.js';
@@ -94,7 +96,7 @@ import { leiterUm, stufenstand } from '../level.js';
 import { entitlementsFor } from '../entitlements.js';
 import { WAEHRUNGEN, sichtbarerStand } from '../waehrung.js';
 import { GEBURTSTAGS_OUTFIT, SLOTS, istSlot, schenken, stueckMit } from '../kosmetik.js';
-import { anziehen, getragenVon, guthabenpaketWaehrung, kaufen, paketKaufen, shopFuer } from '../shop.js';
+import { anziehen, getragenVon, guthabenpaketWaehrung, JETONPAKETE, kaufen, paketKaufen, shopFuer } from '../shop.js';
 import { angebotKaufen, paketWaehrung, startgeschenkHolen } from '../angebote.js';
 import { offeneTruhen, truheKaufen, truheOeffnen, truhenFuer } from '../truhen.js';
 import {
@@ -633,6 +635,10 @@ export function routenMuster(request: FastifyRequest): string {
   return request.routeOptions?.url ?? '(ohne Route)';
 }
 
+/** Steht dieses Feld im Rumpf — auch wenn es `null` ist? */
+const hatFeld = (rumpf: unknown, feld: string): boolean =>
+  typeof rumpf === 'object' && rumpf !== null && feld in rumpf;
+
 export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const app = Fastify({ logger: false, bodyLimit: BODY_LIMIT });
   const umfang = deps.umfang ?? ALLES;
@@ -970,6 +976,9 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     }
     for (const [funktion, route, methode] of FUNKTION_ZU_ROUTE) {
       if (methode !== undefined && request.method !== methode) continue;
+      // An derselben Route haengt die Sprache. Zu ist nur das Bild, sonst
+      // liesse sich ohne `profilbild` im Umfang die Sprache nicht speichern.
+      if (funktion === 'profilbild' && !hatFeld(request.body, 'avatar')) continue;
       if (route.test(muster) && (!imUmfang(umfang, funktion) || !kalenderErlaubt(kalenderHier, true, funktion, false))) {
         throw notFound('nichtImUmfang');
       }
@@ -1216,6 +1225,8 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     limitAllgemein: LIMIT_ALLGEMEIN,
     mitHausspielern: cupHausspielerAn(deps.stage ?? 'production'),
     stage: deps.stage,
+    plattform: plattformVon,
+    umfang,
   });
 
   // Tarnname am Tisch, nur für Admins (src/tarnname.ts).
@@ -1532,6 +1543,14 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
        * trotzdem hier, siehe den preHandler-Haken oben.
        */
       umfang: umfangFuerClient(umfang),
+      /**
+       * Dieser Server kennt `/api/cup`. Die App 1.4 läuft bis zum Update-Tag
+       * gegen die alte Produktion (auch bei Apples Prüfung): Dort fehlt das
+       * Feld, und der Cup-Reiter bleibt weg, statt „ließ sich nicht laden" zu
+       * zeigen. Hier in `/api/me` und nicht über eine 404-Probe auf `/api/cup`,
+       * weil die Leiste dann schon beim ersten Zeichnen stimmt und nicht springt.
+       */
+      cup: true,
       /**
        * Dezember-Kalender, nur in der App: was hinter offenen Tuerchen steht.
        * `null` = kein Kalender. Der Client blendet danach Spiele, Solo-Teile
@@ -1931,7 +1950,10 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
 
   app.get('/api/shop', { config: { rateLimit: LIMIT_ALLGEMEIN } }, async (request, reply) => {
     const accountId = await requireAccount(request);
-    const laden = await shopFuer(deps.db, accountId);
+    const voll = await shopFuer(deps.db, accountId);
+    // BroJetons taugen nur fuer den Pokertisch. Wo es Poker nicht gibt (App),
+    // stehen sie auch nicht im Regal; das Guthaben am Konto bleibt.
+    const laden = plattformErlaubt('easypoker' as GameId, plattformVon(request)) ? voll : { ...voll, jetonpakete: [] };
     // Inhaltspakete eines Spiels erst mit dessen Tuerchen (Kalender, nur App).
     const kalenderHier = kalenderGilt(umfang.kalender, plattformVon(request)) ? umfang.kalender : undefined;
     if (!kalenderHier) return reply.send(laden);
@@ -2031,6 +2053,11 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
         .object({ paketId: z.string().min(1).max(60).regex(/^[a-z0-9-]+$/) })
         .parse(request.params);
       if (guthabenpaketWaehrung(paketId) === 'gems' && istAppHerkunft(request.headers.origin)) throw forbidden('nurMuenzenInApp');
+      // Kein Pokertisch, keine BroJetons: auch eine aeltere App, die das Regal
+      // noch zeigt, gibt hier keine Muenzen fuer etwas Unbrauchbares aus.
+      if (JETONPAKETE.some((paket) => paket.id === paketId) && !plattformErlaubt('easypoker' as GameId, plattformVon(request))) {
+        throw notFound('nichtImUmfang');
+      }
       return reply.send(await paketKaufen(deps.db, accountId, paketId));
     },
   );
@@ -2384,6 +2411,17 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   app.get('/api/friends', async (request, reply) => {
     const meId = await requireAccount(request);
     return reply.send(await listFriendships(deps.db, meId));
+  });
+
+  app.get('/api/friends/code', async (request, reply) => {
+    const meId = await requireAccount(request);
+    return reply.send({ code: await eigenerFreundescode(deps.db, meId) });
+  });
+
+  app.post('/api/friends/code', { config: { rateLimit: LIMIT_SCHREIBEN } }, async (request, reply) => {
+    const meId = await requireAccount(request);
+    const { code } = z.object({ code: z.string().min(1).max(20) }).parse(request.body);
+    return reply.send(await anfrageMitCode(deps.db, meId, code, (a, b) => blockiertZwischen(deps.db, a, b)));
   });
 
   app.post('/api/friends/:accountId/request', { config: { rateLimit: LIMIT_SCHREIBEN } }, async (request, reply) => {
@@ -3774,7 +3812,9 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     return reply.send({ zufall: body.an });
   });
 
-  app.get('/api/health', async (_request, reply) => reply.send({ ok: true }));
+  // `analyse`: Dieser Server kennt die Nutzungsanalyse samt Abschnitt im
+  // Datenschutztext. Die App fragt erst dann nach der Einwilligung (client/src/analyse.ts).
+  app.get('/api/health', async (_request, reply) => reply.send({ ok: true, analyse: true }));
 
   /**
    * Feedback vom Staging-Widget (nur `me.stage === 'staging'` zeigt es im
@@ -3864,6 +3904,25 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
    */
   if (deps.clientDir) {
     void app.register(fastifyStatic, { root: deps.clientDir });
+
+    /*
+     * Die Raid-Seiten liegen fertig gebaut im Client und wären sonst in der
+     * Produktion per Adresse erreichbar, obwohl ihr Gateway dort gar nicht
+     * läuft. Dieselbe Frage wie in realtime/umfang-gateways.ts (ohne UMFANG,
+     * also staging und lokal, ist alles an). Nur die Seiten selbst: Die
+     * Titelbilder und übrigen Dateien unter /raid/ bleiben erreichbar.
+     * Geprüft wird der Dateipfad, den die Auslieferung sieht (entschlüsselt,
+     * ohne doppelte Striche und `..`), sonst käme `//raid/` daran vorbei.
+     */
+    app.addHook('onRequest', async (request, reply) => {
+      const datei = (request.params as { '*'?: string } | undefined)?.['*'];
+      if (datei === undefined) return;
+      const pfad = posix.normalize(`/${datei}`).toLowerCase();
+      if (!pfad.startsWith('/raid/') || !(pfad.endsWith('/') || pfad.endsWith('.html'))) return;
+      if (!imUmfang(umfang, pfad === '/raid/br.html' ? 'royale' : 'raid')) {
+        return reply.status(404).send({ code: 'notFound', messageKey: 'error.notFound' });
+      }
+    });
 
     // Caching des Clients steuern.
     //

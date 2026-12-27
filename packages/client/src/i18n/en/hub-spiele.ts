@@ -35,6 +35,7 @@ export default {
   'spielwahl.zusatz.kegeln': 'Strikes with penguins',
   'spielwahl.zusatz.kart': 'Drifts, items, up to eight',
   'spielwahl.zusatz.brolegends': 'Penguin duel on two lanes',
+  'spielwahl.zusatz.tabro': 'Describe it without the forbidden words',
   'spielwahl.zusatz.dreckbro': 'Muddy penguins',
   'spielwahl.zusatz.bauernskat': 'Skat for two',
   'spielwahl.zusatz.maumau': 'The classic for 2–5',

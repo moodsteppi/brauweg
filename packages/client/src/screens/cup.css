@@ -1,119 +1,145 @@
 /*
- * BroweGGames-Cup (screens/Cup.tsx). Nachtblau & Gold aus DESIGN.md, dazu
- * Weihnachtsrot und Tannengrün nur als Schmuck — Gold bleibt der Wert.
+ * BroweGGames-Cup (screens/Cup.tsx), „Drachenparade" (Tom, 27.12.2026):
+ * Koralle, Gold und Minze auf dunklem Petrol. Die Hub-Farben sind hier neu
+ * belegt, damit auch Laden, Leer und Fehler (Zustand.tsx) dazu passen.
+ * Gold bleibt der Wert, Grün das Erreichte (DESIGN.md).
  * Schrift: Lilita One für Titel und Zahlen, Nunito für Text.
  */
 
 .cup {
-  /* Dunkler als das Rot der Girlande: Weiß auf #d94b55 kam nur auf 4,1 : 1. */
-  --cup-rot: #b8323e;
-  --cup-tanne: #2e8b57;
-  --cup-tanne-tief: #14532d;
+  --hb-grund: #12474a;
+  --hb-nacht: #0b2c2f;
+  --hb-karte: #17494b;
+  --hb-karte-hoch: #1f6061;
+  --hb-kontur: #3f8580;
+  --hb-tinte: #fff8e8;
+  --hb-leise: #c2e3d8;
+  --hb-gold: #ffc83d;
+  --hb-gold-hell: #ffe08a;
+  --hb-gruen: #74ebc0;
+  --cup-koralle: #ff6f52;
+  --cup-creme: #fff1cf;
+  --cup-rand: #0c2f33;
   --cup-silber: #d7e1f5;
-  --cup-bronze: #d88a4b;
+  --cup-bronze: #ffa07a;
   position: relative;
+  isolation: isolate;
   min-height: 100%;
   padding: 0 16px 16px;
   color: var(--hb-tinte);
   font-family: var(--hb-txt);
+  /* Oben deckend: Das Kopfbild läuft unten in genau diese Farbe aus. */
+  background: linear-gradient(180deg, #0f3b3d 0, #0f3b3df2 262px, #12474ad9 700px, #0b2c2ff2 100%);
 }
 
 /* ---------- Kopf ---------- */
 .cup-kopf {
   position: relative;
   margin: 0 -16px;
-  padding: 18px 16px 16px;
+  padding: 0 16px;
+}
+/* Alle Lagen in Prozent des Bildes (375 × 186): So wächst die Parade auf jeder Breite als Ganzes mit. */
+.cup-bild {
+  position: absolute;
+  inset: 0 0 auto;
+  aspect-ratio: 375 / 186;
   overflow: hidden;
-  background:
-    radial-gradient(120% 90% at 50% 0%, rgba(245, 192, 46, 0.22), transparent 60%),
-    radial-gradient(80% 60% at 15% 100%, rgba(217, 75, 85, 0.18), transparent 70%),
-    linear-gradient(180deg, #0c1716f2 0%, #172925e6 100%);
-  border-bottom: 1px solid rgba(245, 192, 46, 0.35);
-  box-shadow: inset 0 -12px 24px -18px rgba(0, 0, 0, 0.6);
-}
-.cup-girlande {
-  position: absolute;
-  inset: 0 0 auto 0;
-  width: 100%;
-  height: 22px;
   pointer-events: none;
 }
-.cup-schnee {
+.cup-bild img {
   position: absolute;
+  height: auto;
+}
+.cup-bild .is-voll {
   inset: 0;
-  pointer-events: none;
+  width: 100%;
+  height: 100%;
 }
-.cup-schnee span {
-  position: absolute;
-  top: -8px;
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: #fff;
-  opacity: 0.55;
-  animation: cup-schnee 8s linear infinite;
-}
-.cup-schnee span:nth-child(3n) {
-  width: 3px;
-  height: 3px;
-  opacity: 0.35;
-}
-@keyframes cup-schnee {
-  from { transform: translate3d(0, 0, 0); }
-  to { transform: translate3d(-14px, 220px, 0); }
-}
+.cup-knall.is-gold { left: -0.3%; top: 0.5%; width: 25.07%; }
+.cup-knall.is-rosa { left: 79.73%; top: 2.7%; width: 20.8%; }
+.cup-knall.is-minze { left: 25.07%; top: -1%; width: 14.93%; }
+.cup-reiter { left: 56.27%; top: 1%; width: 17.6%; }
+.cup-drachenkopf { left: 66.35%; top: 10.95%; width: 26.45%; }
+.cup-27.is-rosa { left: 40.3%; top: 21%; width: 10%; transform: rotate(-8deg); }
+.cup-27.is-minze { left: 19.4%; top: 33.5%; width: 7.8%; transform: rotate(9deg); }
+
+/* Der Titel beginnt unter den Ziffern. Prozent im Polster zählt die Breite des Kastens, der links und rechts je 16 px schmaler ist als das Bild. */
 .cup-held {
   position: relative;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-top: 10px;
-}
-.cup-held-pokal {
-  flex: none;
-  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.45)) drop-shadow(0 0 14px rgba(245, 192, 46, 0.35));
-  animation: cup-glanz 3.2s ease-in-out infinite;
-}
-@keyframes cup-glanz {
-  0%, 100% { transform: translateY(0) rotate(-2deg); }
-  50% { transform: translateY(-3px) rotate(2deg); }
+  padding-top: calc(174 / 375 * (100% + 32px));
+  text-align: center;
 }
 .cup-titel {
   margin: 0;
-  font: 400 30px/1.05 var(--hb-anz);
+  font: 400 33px/1.05 var(--hb-anz);
   letter-spacing: 0.01em;
-  color: var(--hb-gold-hell);
-  text-shadow: 0 2px 0 #8a5a00, 0 4px 10px rgba(0, 0, 0, 0.45);
+  color: var(--hb-gold);
+  text-shadow: 0 2px 0 #a8391f, 0 4px 0 #0b2c2f;
+}
+.cup-jahr {
+  color: var(--cup-creme);
 }
 .cup-unterzeile {
   margin: 4px 0 0;
   font-size: 13px;
   font-weight: 700;
-  color: var(--hb-leise);
+  color: #d8f3e8;
 }
 .cup-status {
   position: relative;
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 10px;
-  margin-top: 14px;
-  padding: 10px 14px;
+  min-height: 40px;
+  margin-top: 10px;
+  padding: 7px 14px;
   border-radius: 14px;
-  background: #0c1716d9;
-  border: 1px solid rgba(245, 192, 46, 0.4);
+  background: #0b2c2fd9;
+  border: 2px solid var(--cup-koralle);
+}
+.cup-status.is-allein {
+  justify-content: center;
 }
 .cup-oberzeile {
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--hb-leise);
+  white-space: nowrap;
 }
 .cup-uhr {
-  font: 400 20px var(--hb-anz);
+  font: 400 17px var(--hb-anz);
   color: var(--hb-gold);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* Die sieben Tage als kleine Böller: vorbei = abgebrannt, heute brennt die Lunte. */
+.cup-tage {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.cup-tage i {
+  position: relative;
+  width: 9px;
+  height: 16px;
+  border-radius: 2.5px;
+  background: linear-gradient(180deg, #5d9c93 0 3px, #2d6f6d 3px 13px, #5d9c93 13px);
+}
+.cup-tage .is-vorbei {
+  background: linear-gradient(180deg, #74ebc0 0 3px, #2f9c80 3px 13px, #74ebc0 13px);
+}
+.cup-tage .is-heute {
+  background: linear-gradient(180deg, #fff1cf 0 3px, #ff6f52 3px 13px, #fff1cf 13px);
+}
+.cup-tage .is-heute::after {
+  content: '';
+  position: absolute;
+  left: -2px;
+  top: -10px;
+  width: 13px;
+  height: 13px;
+  background: var(--hb-gold);
+  clip-path: polygon(100% 50%, 70.3% 58.4%, 85.4% 85.4%, 58.4% 70.3%, 50% 100%, 41.6% 70.3%, 14.6% 85.4%, 29.7% 58.4%, 0% 50%, 29.7% 41.6%, 14.6% 14.6%, 41.6% 29.7%, 50% 0%, 58.4% 29.7%, 85.4% 14.6%, 70.3% 41.6%);
 }
 .cup-probe {
   position: relative;
@@ -122,19 +148,65 @@
   color: var(--hb-leise);
 }
 
+/*
+ * Bewegung: elf Bilder, nur transform und opacity. Sie läuft allein, solange
+ * der Reiter offen und der Kopf im Bild ist (`is-bewegt`, CupKopfbild.tsx), und
+ * gar nicht, wenn das Gerät ruhige Anzeige verlangt.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .cup-bild.is-bewegt .cup-leib { animation: cup-leib 2.8s ease-in-out infinite; }
+  .cup-bild.is-bewegt .cup-drachenkopf { animation: cup-nicken 2.8s ease-in-out infinite; }
+  .cup-bild.is-bewegt .cup-reiter { animation: cup-leib 2.8s ease-in-out -0.2s infinite; }
+  .cup-bild.is-bewegt .cup-knall.is-gold { animation: cup-knall 6.4s ease-out -1.6s infinite; }
+  .cup-bild.is-bewegt .cup-knall.is-rosa { animation: cup-knall 5.6s ease-out -2.4s infinite; }
+  .cup-bild.is-bewegt .cup-knall.is-minze { animation: cup-knall 7s ease-out -1.2s infinite; }
+  .cup-bild.is-bewegt .cup-27 { animation: cup-schweb 5s ease-in-out infinite; }
+  .cup-bild.is-bewegt .cup-27.is-minze { animation-delay: -2.5s; }
+}
+@keyframes cup-leib {
+  0%, 100% { transform: translateY(-1.5px); }
+  50% { transform: translateY(1.5px); }
+}
+@keyframes cup-nicken {
+  0%, 100% { transform: translateY(-2px) rotate(-3deg); }
+  50% { transform: translateY(2px) rotate(4deg); }
+}
+@keyframes cup-knall {
+  0% { transform: scale(0.05); opacity: 0; }
+  12% { opacity: 1; }
+  30% { transform: scale(1); opacity: 1; }
+  78% { transform: scale(1.03); opacity: 1; }
+  100% { transform: scale(1.07); opacity: 0; }
+}
+@keyframes cup-schweb {
+  0%, 100% { transform: translateY(2px) rotate(-6deg); }
+  50% { transform: translateY(-4px) rotate(6deg); }
+}
+
 /* ---------- Bausteine ---------- */
 .cup-abschnitt {
+  position: relative;
   margin-top: 20px;
 }
 .cup-h2-zeile {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
 }
 .cup-h2 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
   margin: 0 0 10px;
   font: 400 20px var(--hb-anz);
   color: var(--hb-tinte);
+}
+.cup-h2::before {
+  content: '';
+  flex: none;
+  width: 32px;
+  height: 25px;
+  background: url('/hub/cup-drache/drache-kopf.webp') center / contain no-repeat;
 }
 .cup-leise {
   font-size: 13px;
@@ -147,6 +219,7 @@
   background: var(--hb-karte);
   border: 1px solid var(--hb-kontur);
 }
+
 .cup-zahl {
   display: inline-flex;
   align-items: center;
@@ -163,7 +236,7 @@
   flex: none;
   border-radius: 50%;
   object-fit: cover;
-  background: radial-gradient(circle at 50% 35%, #3d5f55, #16302a);
+  background: radial-gradient(circle at 50% 35%, #8fe8cb, #1f7a6c);
   border: 2px solid var(--hb-kontur);
 }
 
@@ -194,69 +267,122 @@
   color: var(--hb-leise);
 }
 
-/* ---------- Boosts ---------- */
+/* ---------- Spielkarten: Boosts groß, alle Cup-Spiele klein ---------- */
 .cup-boosts {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));
+  gap: 12px;
+}
+.cup-alle {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  /* Alle gleich hoch, auch wenn ein Name zwei Zeilen braucht. */
+  grid-auto-rows: 1fr;
+  gap: 14px 10px;
 }
 .cup .cup-boost {
   position: relative;
   display: flex;
   flex-direction: column;
-  align-items: stretch;
+  align-items: center;
+  min-width: 0;
   min-height: 44px;
-  padding: 0 0 10px;
+  padding: 0 0 8px;
   border-radius: 16px;
-  overflow: hidden;
   background: var(--hb-karte);
-  border: 2px solid rgba(245, 192, 46, 0.55);
-  box-shadow: 0 4px 0 #07120f;
+  border: 2px solid #4fd6a8;
+  box-shadow: 0 4px 0 #0a2426;
   color: var(--hb-tinte);
   text-align: center;
 }
 .cup .cup-boost:active {
   transform: translateY(3px);
-  box-shadow: 0 1px 0 #07120f;
+  box-shadow: 0 1px 0 #0a2426;
 }
 .cup .cup-boost.is-doppelt {
   border-color: var(--hb-gold);
-  box-shadow: 0 4px 0 #07120f, 0 0 18px rgba(245, 192, 46, 0.35);
+  box-shadow: 0 4px 0 #a8391f;
 }
-.cup-boost img {
+.cup .cup-boost.is-ohne {
+  border-color: var(--hb-kontur);
+}
+.cup-boost-bild {
+  position: relative;
   width: 100%;
-  aspect-ratio: 1;
+}
+.cup-boost-bild img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 2;
   object-fit: cover;
+  border-radius: 13px 13px 0 0;
 }
-.cup-boost-faktor {
+.cup-boost .cup-stern {
   position: absolute;
-  top: 8px;
-  right: 8px;
-  min-width: 44px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: var(--cup-rot);
-  border: 2px solid #fff3c4;
-  color: #fff;
-  font: 400 18px var(--hb-anz);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+  top: -10px;
+  right: -9px;
 }
-.cup-boost.is-doppelt .cup-boost-faktor {
-  background: linear-gradient(180deg, var(--hb-gold-hell), var(--hb-gold-tief));
-  color: #3a2500;
+.cup-boost.is-klein .cup-stern {
+  width: 44px;
+  height: 44px;
+  font-size: 14px;
 }
 .cup-boost-name {
-  margin-top: 8px;
+  max-width: 100%;
+  margin-top: 6px;
   padding: 0 6px;
   font-size: 15px;
   font-weight: 800;
   line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.cup-boost.is-klein .cup-boost-name {
+  font-size: 13px;
+}
+.cup-boost-platz {
+  font-size: 12px;
+  color: var(--hb-leise);
+}
+.cup-boeller {
+  display: flex;
+  justify-content: center;
+  gap: 3px;
+  margin-top: auto;
+  padding-top: 3px;
+  color: #8fc4ba;
+}
+.cup-boeller svg {
+  width: 15px;
+  height: 24px;
 }
 .cup-boost-los {
-  margin-top: 2px;
+  padding: 3px 6px 0;
   font-size: 12px;
   font-weight: 700;
+  line-height: 1.25;
   color: var(--hb-gruen);
+}
+/* Alle drei Runden gespielt: ruhiger, aber nicht grau — eine bessere Runde zählt weiter. */
+.cup .cup-boost.is-voll {
+  background: #10393b;
+  border-color: #2f9c80;
+  box-shadow: 0 4px 0 #0a2426;
+}
+.cup-boost.is-voll .cup-boost-bild img {
+  filter: brightness(0.55) saturate(0.8);
+}
+.cup-haken {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 36px;
+  height: 36px;
+  margin: -18px 0 0 -18px;
+}
+.cup-boost.is-klein .cup-haken {
+  width: 28px;
+  height: 28px;
+  margin: -14px 0 0 -14px;
 }
 
 /* ---------- Podest ---------- */
@@ -266,7 +392,7 @@
   align-items: end;
   gap: 8px;
   margin: 0;
-  padding: 18px 0 0;
+  padding: 26px 0 0;
   list-style: none;
 }
 .cup-stufe {
@@ -287,7 +413,7 @@
 }
 .cup-krone {
   position: absolute;
-  top: -22px;
+  top: -32px;
   z-index: 1;
   filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.5));
 }
@@ -311,45 +437,49 @@
   justify-content: center;
   width: 100%;
   margin-top: 4px;
-  padding-top: 8px;
-  border-radius: 12px 12px 4px 4px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  padding-top: 11px;
+  border-radius: 12px 12px 0 0;
+  border: 2px solid var(--cup-rand);
   border-bottom: 0;
-  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.25);
 }
 .cup-stufe.is-eins .cup-sockel {
-  height: 86px;
-  background: linear-gradient(180deg, #ffd75a, #b9780f);
+  height: 70px;
+  background: linear-gradient(180deg, #ffd45e, #e8951c);
 }
 .cup-stufe.is-zwei .cup-sockel {
-  height: 64px;
-  background: linear-gradient(180deg, #eef3ff, #8e9cbd);
+  height: 54px;
+  background: linear-gradient(180deg, #f2f7ff, #9fb6c9);
 }
 .cup-stufe.is-drei .cup-sockel {
-  height: 48px;
-  background: linear-gradient(180deg, #f2b27a, #9a5528);
+  height: 44px;
+  background: linear-gradient(180deg, #ffa07a, #c4573a);
 }
 .cup-stufe.is-leer .cup-sockel {
   opacity: 0.25;
 }
+/* Böllerkette an der Kante: drei Farben, die sich wiederholen. */
 .cup-sockel::before {
-  /* Schneehaube auf jedem Sockel */
   content: '';
   position: absolute;
   inset: -5px 4px auto;
-  height: 10px;
-  border-radius: 10px 10px 6px 6px;
-  background: linear-gradient(180deg, #fff, #dbe6ff);
-  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.15);
+  height: 14px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 33 14'%3E%3Cpath d='M0 2.500h33' stroke='%23fff1cf' stroke-width='1.500'/%3E%3Cg stroke='%230c2f33' stroke-width='.8'%3E%3Crect x='2.700' y='3.500' width='5.600' height='10' rx='1.200' fill='%23ff6f52'/%3E%3Crect x='13.700' y='3.500' width='5.600' height='10' rx='1.200' fill='%23ffc83d'/%3E%3Crect x='24.700' y='3.500' width='5.600' height='10' rx='1.200' fill='%234fd6a8'/%3E%3C/g%3E%3Cpath d='M3.100 5.700h4.800M3.100 11.500h4.800M14.100 5.700h4.800M14.100 11.500h4.800M25.100 5.700h4.800M25.100 11.500h4.800' stroke='%23fff1cf'/%3E%3C/svg%3E") left center / 33px 14px repeat-x;
 }
 .cup-sockel-zahl {
-  font: 400 30px var(--hb-anz);
-  color: rgba(40, 24, 0, 0.75);
+  font: 400 26px/1.1 var(--hb-anz);
+  color: var(--cup-rand);
   text-shadow: 0 1px 0 rgba(255, 255, 255, 0.5);
 }
-.cup-stufe.is-zwei .cup-sockel-zahl {
-  color: rgba(20, 30, 60, 0.7);
+/* Kleine 27 über Platz 2 und 3, wo neben dem höheren ersten Platz Luft ist. */
+.cup-flug {
+  position: absolute;
+  top: 30px;
+  width: 54px;
+  height: auto;
+  pointer-events: none;
 }
+.cup-flug.is-l { left: 4px; transform: rotate(-8deg); }
+.cup-flug.is-r { right: 4px; transform: rotate(8deg); }
 
 /* ---------- Liste ---------- */
 .cup-liste {
@@ -370,7 +500,7 @@
   padding: 6px 12px;
 }
 .cup-zeile + .cup-zeile {
-  border-top: 1px solid rgba(83, 108, 92, 0.6);
+  border-top: 1px solid #3f858088;
 }
 .cup-zeile.is-du {
   background: linear-gradient(90deg, rgba(245, 192, 46, 0.2), rgba(245, 192, 46, 0.05));
@@ -424,7 +554,7 @@
   border-radius: 16px;
   background: linear-gradient(180deg, var(--hb-karte-hoch), var(--hb-karte));
   border: 2px solid var(--hb-gold);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55), 0 0 0 4px #07120f99;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55), 0 0 0 4px #0b2c2f99;
 }
 .cup-ich .cup-rang {
   color: var(--hb-gold);
@@ -455,49 +585,6 @@
   font-size: 12px;
   font-weight: 800;
   color: var(--hb-gruen);
-}
-
-/* ---------- Deine Spiele ---------- */
-.cup-spiele {
-  display: grid;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.cup-spiel {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 8px 12px 8px 8px;
-  border-radius: 14px;
-  background: var(--hb-karte);
-  border: 1px solid var(--hb-kontur);
-}
-.cup-spiel.is-vorn {
-  border-color: rgba(245, 192, 46, 0.6);
-}
-.cup-spiel img {
-  width: 44px;
-  height: 44px;
-  border-radius: 10px;
-  object-fit: cover;
-}
-.cup-spiel-text {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
-.cup-spiel-text strong {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 15px;
-}
-.cup-spiel-text span {
-  font-size: 13px;
-  color: var(--hb-leise);
 }
 
 /* ---------- Boost-Plan ---------- */
@@ -533,10 +620,8 @@
   font: 400 15px var(--hb-anz);
 }
 .cup-plantag-datum em {
-  font: 800 11px var(--hb-txt);
+  font: 800 12px var(--hb-txt);
   font-style: normal;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   color: var(--hb-gold);
 }
 .cup-plantag-spiele {
@@ -551,14 +636,14 @@
   min-height: 30px;
   padding: 3px 10px;
   border-radius: 999px;
-  background: #0c1716b3;
-  border: 1px solid rgba(46, 139, 87, 0.8);
+  background: #0b2c2fb3;
+  border: 1px solid var(--hb-kontur);
   font-size: 13px;
   font-weight: 700;
 }
 .cup-chip b {
   font: 400 14px var(--hb-anz);
-  color: #ffb4ba;
+  color: #8ff0cd;
 }
 .cup-chip.is-doppelt {
   border-color: var(--hb-gold);
@@ -580,14 +665,74 @@
   font-family: var(--hb-anz);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .cup-schnee span,
-  .cup-held-pokal {
-    animation: none;
-  }
-  .cup-schnee {
-    display: none;
-  }
+/* ---------- Dein Verlauf ---------- */
+.cup-verlauf-tag h3 {
+  margin: 12px 0 -6px;
+  font: 400 15px var(--hb-anz);
+  color: var(--hb-leise);
+}
+.cup-runde {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 7px 12px;
+}
+.cup-runde + .cup-runde {
+  border-top: 1px solid #3f858088;
+}
+.cup-runde time {
+  flex: none;
+  min-width: 42px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--hb-leise);
+  font-variant-numeric: tabular-nums;
+}
+.cup-runde-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  font-size: 13px;
+  color: var(--hb-leise);
+}
+.cup-runde-text strong {
+  font-size: 15px;
+  color: var(--hb-tinte);
+}
+.cup-runde-text em {
+  font-style: normal;
+  font-weight: 700;
+}
+/* Blasser über die Farben, nicht über opacity: Die Schrift bleibt über 4,5 : 1. */
+.cup-runde.is-ersetzt :is(strong, .cup-zahl) {
+  color: #a9cabf;
+}
+.cup-runde.is-ersetzt .cup-pokal {
+  opacity: 0.5;
+}
+.cup .cup-mehr {
+  display: block;
+  text-align: center;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 10px;
+  border-radius: 14px;
+  border: 2px solid var(--hb-kontur);
+  background: var(--hb-karte);
+  color: var(--hb-tinte);
+  font: 800 15px var(--hb-txt);
+}
+.cup .cup-mehr:disabled {
+  opacity: 0.6;
+}
+
+@media (max-width: 359px) {
+  .cup-titel { font-size: 29px; }
+  .cup-status { padding-inline: 10px; gap: 6px; }
+  .cup-tage { gap: 3px; }
+  .cup-uhr { font-size: 15px; }
 }
 
 /* Nur staging: der Weg in den Probe-Cup (/dev/cup). Gestrichelt, damit er nie
