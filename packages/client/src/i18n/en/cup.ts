@@ -70,7 +70,7 @@ const cup: Woerterbuch = {
   'cup.regeln.2': 'A weaker round takes nothing away. Only plus.',
   'cup.regeln.3': 'A better place earns more: 2 for playing, up to 8 more for first place.',
   'cup.regeln.4': 'More opponents earn more. Bots and guests count half, without a human opponent you get half.',
-  'cup.regeln.5': 'Long games like Skat count ×1.5, short ones like Filler ×0.5.',
+  'cup.regeln.5': 'Long games like Skat count ×1.5, short ones like {filler} ×0.5.',
   'cup.regeln.6': 'Boosted games give ×1.5 or ×2.',
   'cup.regeln.7': 'Scoring runs from January 1, 0:00, to January 7, 23:59 (Berlin time).',
 

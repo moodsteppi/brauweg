@@ -301,7 +301,9 @@ export function Cup({
         </h2>
         <ol className="cup-karte cup-regeln">
           {[1, 2, 3, 4, 5, 6, 7].map((n) => (
-            <li key={n}>{t(`cup.regeln.${n}`)}</li>
+            // Der Spielname kommt aus dem Woerterbuch: In der App heisst Filler
+            // „Farbduell“ (APP_NAMEN), und die Regel soll nennen, was man findet.
+            <li key={n}>{tf(`cup.regeln.${n}`, { filler: t('game.filler') })}</li>
           ))}
         </ol>
       </section>
