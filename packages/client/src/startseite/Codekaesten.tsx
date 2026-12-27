@@ -62,15 +62,19 @@ export function GruppencodeFeld({ inGruppe, onCode }: { inGruppe: boolean; onCod
 }
 
 /** Oben der eigene Freundescode zum Weitergeben, darunter das Feld für den von jemand anderem. */
-export function Freundescode({ echt }: { echt: boolean }): React.JSX.Element {
+export function Freundescode({ echt }: { echt: boolean }): React.JSX.Element | null {
   const [eigener, setEigener] = useState<string | null>(echt ? null : 'BR7WEGPK');
   const [eingabe, setEingabe] = useState('');
   const [hinweis, setHinweis] = useState<string | null>(null);
   const [sendet, setSendet] = useState(false);
+  // Die alte Produktion kennt keine Freundescodes (404): dann fehlen beide Kästen, Namenssuche und Link bleiben.
+  const [gibtEs, setGibtEs] = useState(true);
   useEffect(() => {
     if (!echt) return;
     let lebt = true;
-    api.freundescode().then((a) => lebt && setEigener(a.code)).catch(() => undefined);
+    api.freundescode()
+      .then((a) => lebt && setEigener(a.code))
+      .catch((e: unknown) => { if (lebt && e instanceof ApiError && e.status === 404) setGibtEs(false); });
     return () => { lebt = false; };
   }, [echt]);
   const kopieren = async (): Promise<void> => {
@@ -102,6 +106,7 @@ export function Freundescode({ echt }: { echt: boolean }): React.JSX.Element {
       setSendet(false);
     }
   };
+  if (!gibtEs) return null;
   return (
     <>
       <div className="sg-codekasten">
