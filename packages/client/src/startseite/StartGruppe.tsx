@@ -573,7 +573,8 @@ export function StartGruppe({
   // dann der erste, den es gibt (am 1.12. Doppelkopf). Der Server sperrt den Start sonst.
   const gewaehlt = katalog.find(m => m.spiel === gewuenscht.spiel) ?? katalog[0] ?? MODI[0]!;
   // Führt jemand im Web und wählt Poker, ist `gewaehlt` in der App nur ein Ersatz, den niemand gewählt hat.
-  const fehltHier = !allein && !ichFuehre && !gibtEsHier(gewuenscht.spiel);
+  // Während einer Suche gilt das auch für die Führung: Geht die im Web, erbt die App eine laufende Pokersuche.
+  const fehltHier = !allein && (!ichFuehre || !!g?.suche) && !gibtEsHier(gewuenscht.spiel);
   const spielZeile = fehltHier ? t('sg.wahl.fehltHier') : gewaehlt.name;
   const sichtModusRoh = gewaehlt.spiel === gewuenscht.spiel ? gewuenscht : {spiel: gewaehlt.spiel, art: gewaehlt.arten?.[0]?.id};
   // Raid ohne gültige Teamgröße heißt Squad, nicht die erste Art (Solo).
@@ -619,7 +620,7 @@ export function StartGruppe({
       : gruppeApi.modus(modus.spiel, modus.art ?? null, modus.config, fuellen, modus.sitze, modus.runden);
     senden.then((stand) => { if (echt.abruf) echt.setze({ ...echt.abruf, gruppe: stand }); }).catch(() => undefined);
   }, [istEcht, gruppenId, ichFuehre, serverVorgabe]);
-  const kapazitaet = Math.min(GRUPPE_MAX, gewaehlt.max);
+  const kapazitaet = fehltHier ? GRUPPE_MAX : Math.min(GRUPPE_MAX, gewaehlt.max);
   /*
    * Spiel mit eigener Seite für die Gruppe (Göttingen Raid 12.12.2026, Schuhkarton
    * 26.12.2026): Startet, wer führt, kommt mit der Sicht ein neuer `ausflug` — jedes
@@ -690,8 +691,10 @@ export function StartGruppe({
       if (echt.abruf) echt.setze({ ...echt.abruf, gruppe: sicht });
       else echt.neu();
       if (sicht.tisch && !sicht.suche && sicht.countdownRest == null) zumTisch(sicht.tisch, sicht.ich);
-    } catch {
-      melde(t('sg.meldung.tischArt'));
+    } catch (e) {
+      // Der Server startet nur, was jedes Gerät in der Gruppe spielen kann (Poker nicht, sobald jemand in der App sitzt).
+      const gesperrt = !allein && e instanceof ApiError && e.messageKey === 'error.gameNotPlayable';
+      melde(t(gesperrt ? 'sg.vorschlag.hindernis.spielGesperrt' : 'sg.meldung.tischArt'));
     } finally {
       setBeschaeftigt(false);
     }
@@ -1213,7 +1216,7 @@ export function StartGruppe({
           daneben ein kleiner Holzknopf zum Wechseln. Kein eigener Kasten mit Doppelrahmen mehr. */}
       <div className="sg-unten">
         <div className="sg-knoepfe">
-          {cupBoost > 1 && (
+          {cupBoost > 1 && !fehltHier && (
             <p className="sg-cupboost">
               {t('cup.lobby.boost')} <CupStern faktor={cupBoost} />
             </p>
@@ -1239,17 +1242,17 @@ export function StartGruppe({
                 <strong>
                   {t('sg.suche.wort')} <span className="sg-suchuhr" role="timer">{uhrzeit(suchDauer)}</span>
                 </strong>
-                <small>{tf('sg.suche.schaetzung', { spiel: spielZeile })}</small>
+                <small>{fehltHier ? spielZeile : tf('sg.suche.schaetzung', { spiel: spielZeile })}</small>
                 {ichFuehre && <em>{t('sg.suche.tippen')}</em>}
               </span>
             ) : (
             <span className="sg-spielen-text">
               <strong aria-live="polite">{sekunden != null ? (sekunden || t('sg.countdown.los')) : allein ? t('sg.spielen') : ichBereit ? <>{t('sg.bereit')}<Haken kennung="knopf" /></> : t('sg.bereit.frage')}</strong>
               <small>
-                {sekunden != null ? (sekunden > 0 && !nurZusehen ? t('sg.suche.tippen') : spielZeile) : !allein && ichBereit ? (wartetAuf ? tf('sg.bereit.zuruecknehmenWarte', { name: wartetAuf }) : t('sg.bereit.zuruecknehmen')) : ichFuehre ? (reise ? tf('sg.golfReise.kurs', { kurs: spielartName('golf', sichtModus.art ?? 'burghof') }) : modusZeile(gewaehlt, istFillerVier(sichtModus) ? FILLER_VIER.knopf : einzigeArt ? undefined : sichtModus.art, !gewaehlt.ziel && mitglieder.length < kapazitaet || gewaehlt.kategorie === 'arena' ? auffuellen : null)) : spielZeile}
+                {sekunden != null ? (sekunden > 0 && !nurZusehen ? t('sg.suche.tippen') : spielZeile) : !allein && ichBereit && !fehltHier ? (wartetAuf ? tf('sg.bereit.zuruecknehmenWarte', { name: wartetAuf }) : t('sg.bereit.zuruecknehmen')) : ichFuehre ? (reise ? tf('sg.golfReise.kurs', { kurs: spielartName('golf', sichtModus.art ?? 'burghof') }) : modusZeile(gewaehlt, istFillerVier(sichtModus) ? FILLER_VIER.knopf : einzigeArt ? undefined : sichtModus.art, !gewaehlt.ziel && mitglieder.length < kapazitaet || gewaehlt.kategorie === 'arena' ? auffuellen : null)) : spielZeile}
               </small>
               {/* „N Bots füllen auf“ steht nicht mehr da (Robin, 06.12.2026): Die erste Zeile sagt schon „mit Bots“. */}
-              {sekunden == null && (passt.art === 'zuviel' || (passt.art === 'bots' && auffuellen === 'online')) && <em data-art={passt.art}>{passt.art === 'bots' ? t('sg.mitspielersuche') : passt.text}</em>}
+              {sekunden == null && !fehltHier && (passt.art === 'zuviel' || (passt.art === 'bots' && auffuellen === 'online')) && <em data-art={passt.art}>{passt.art === 'bots' ? t('sg.mitspielersuche') : passt.text}</em>}
             </span>
             )}
           </button>
@@ -1260,7 +1263,7 @@ export function StartGruppe({
               Spielen-Knopf. Während der Suche wird er zum grünen Ausweg „Gegen Bots“. */}
           {regalAn ? (
             sucht && ichFuehre ? (
-              <button type="button" className="sg-moduswahl" data-bots onClick={mitBotsStarten} disabled={beschaeftigt} aria-label={t('sg.gegenBots')}>
+              <button type="button" className="sg-moduswahl" data-bots onClick={mitBotsStarten} disabled={beschaeftigt || fehltHier} aria-label={t('sg.gegenBots')}>
                 <span>{t('sg.gegenBots.oben')}</span>
                 <span>{t('sg.gegenBots.unten')}</span>
               </button>
@@ -1272,7 +1275,7 @@ export function StartGruppe({
               </button>
             )
           ) : sucht && ichFuehre ? (
-            <button type="button" className="sg-gold sg-botknopf" onClick={mitBotsStarten} disabled={beschaeftigt} aria-label={t('sg.gegenBots')}>
+            <button type="button" className="sg-gold sg-botknopf" onClick={mitBotsStarten} disabled={beschaeftigt || fehltHier} aria-label={t('sg.gegenBots')}>
               <small>{t('sg.mitBots.oben')}</small>
               <strong>{t('sg.mitBots.unten')}</strong>
             </button>

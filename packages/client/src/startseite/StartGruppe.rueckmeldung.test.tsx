@@ -94,6 +94,16 @@ it('Bereit melden: ein zweiter Tipp vor der Antwort schickt nichts, danach gilt 
   expect(spielen().disabled).toBe(false);
 });
 
+it.each([
+  ['weil nicht jedes Gerät das Spiel hat', new ApiError('gameNotPlayable', 'error.gameNotPlayable', 404), 'sg.vorschlag.hindernis.spielGesperrt'],
+  ['ohne Netz', netzWeg, 'sg.meldung.tischArt'],
+] as const)('Start scheitert %s: Der Grund steht da', async (_, fehler, text) => {
+  vi.spyOn(gruppeApi, 'start').mockRejectedValue(fehler);
+  zeige(sicht({ ich: 'k1', mitglieder: sicht().mitglieder.map((m) => ({ ...m, bereit: false })) }));
+  await klick(spielen());
+  expect(meldungen()).toEqual([t(text)]);
+});
+
 it('Verlassen scheitert: Fehlertext, keine Bestätigung', async () => {
   vi.spyOn(gruppeApi, 'verlassen').mockRejectedValue(netzWeg);
   zeige();

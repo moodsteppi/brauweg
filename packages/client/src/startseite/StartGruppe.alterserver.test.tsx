@@ -169,19 +169,36 @@ it('wählt die Führung ein Spiel, das es hier nicht gibt, steht kein anderes am
   rerender(seite());
   expect(knopf.textContent).toContain('Dieses Spiel fehlt hier');
   expect(knopf.textContent).not.toContain('Doppelkopf');
+  // Auch die kleine Zeile darunter rechnete mit dem Ersatzspiel.
+  expect(knopf.textContent).not.toContain('Mitspielersuche');
   expect(screen.getByText('wählt ein Spiel, das hier fehlt')).toBeTruthy();
   await act(async () => { fireEvent.click(knopf); });
   expect(bereit).not.toHaveBeenCalled();
   expect(screen.getByText('Dieses Spiel gibt es hier nicht. Bitte um ein anderes oder verlass die Gruppe.')).toBeTruthy();
 });
 
-it('eine Zusage lässt sich auch dann noch zurücknehmen', async () => {
+// Der alte Server lässt die Zusage stehen, wenn die Führung das Spiel wechselt.
+it('wer schon zugesagt hat, sieht es auch und kann die Zusage zurücknehmen', async () => {
   setzeNichtHier(['easypoker']);
   const sicht = gruppe('k2', true, { modus: { spiel: 'easypoker', art: null, auffuellen: 'online' } });
   const bereit = vi.spyOn(gruppeApi, 'bereit').mockResolvedValue(sicht);
   const knopf = zeige();
+  expect(knopf.textContent).toContain('Dieses Spiel fehlt hier');
   await act(async () => { fireEvent.click(knopf); });
   expect(bereit).toHaveBeenCalledWith(false);
+});
+
+it.each(['k2', 'k1'] as const)('auch in der Suche steht nur, dass es das Spiel hier nicht gibt (%s)', (ich) => {
+  setzeNichtHier(['easypoker']);
+  gruppe(ich, true, {
+    modus: { spiel: 'easypoker', art: null, auffuellen: 'online' },
+    suche: { gameId: 'easypoker', restMs: 15_000, suchende: 2 },
+  });
+  const knopf = zeige();
+  expect(knopf.querySelector('small')?.textContent).toBe('Dieses Spiel fehlt hier');
+  // Wer die Führung geerbt hat, kann abbrechen, aber keinen Pokertisch mit Bots öffnen.
+  expect(knopf.disabled).toBe(ich === 'k2');
+  if (ich === 'k1') expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Gegen Bots spielen' }).disabled).toBe(true);
 });
 
 it.each([
