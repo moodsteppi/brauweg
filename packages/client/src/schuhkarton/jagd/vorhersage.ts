@@ -10,6 +10,7 @@
  *    Takten und Bestätigungen; ohne das läge die Figur nach jedem verspäteten Paket bis zu drei Schritte zu weit vorn.
  *  - Eine Abweichung verschwindet weich. Was davon übrig bleibt, misst `messung`.
  */
+import { festmacher } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { menschSchritt, wirdGefuehrt, type Vorfall } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import type { Aktion, Eingabe, Lauffigur, Punkt, Punkt3, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { ALIEN, DT } from '@brauweg/schuhkarton-kern/jagd/werte';
@@ -51,6 +52,8 @@ export interface Versatzmessung { letzter: number; groesster: number; anzahl: nu
 interface Offen { folge: number; eingabe: Eingabe; gesendet: boolean }
 
 export class Vorhersage {
+  /** Woran man stößt: Möbel und alles, was gerade steht. */
+  private readonly fest = festmacher();
   private sicht: Sicht | null = null;
   private offen: Offen[] = [];
   private folge = 0;
@@ -111,7 +114,7 @@ export class Vorhersage {
       }
       if (o.gesendet) { e = letzte = { ...e, springen: e.springen || sprung }; sprung = false; }
       this.vorher = stand;
-      stand = menschSchritt(stand, e, DT).figur;
+      stand = menschSchritt(stand, e, DT, this.fest(s.dinge)).figur;
     }
     this.jetzt = stand;
     if (war) this.gleicheAus(war);
@@ -169,7 +172,7 @@ export class Vorhersage {
     this.offen.push({ folge: this.folge, eingabe: e, gesendet });
     if (this.offen.length > HOECHSTENS_OFFEN) this.offen.shift();
     this.vorher = this.jetzt;
-    const { figur, vorfaelle } = menschSchritt(this.jetzt!, e, DT);
+    const { figur, vorfaelle } = menschSchritt(this.jetzt!, e, DT, this.fest(this.sicht!.dinge));
     this.jetzt = figur;
     if (vorfall) for (const v of vorfaelle) vorfall(v, figur);
   }
@@ -217,7 +220,7 @@ const NACHGEBEN = 0.5;
 
 /**
  * Die eigene Hand folgt dem Finger sofort. Nur waagerecht: Die Höhe ergibt sich aus der Fläche darunter, und sobald sie
- * zupackt oder klopft, zählt allein der Server.
+ * zupackt, zählt allein der Server.
  */
 export class Handfuehrung {
   private ziel: Punkt | null = null;

@@ -18,15 +18,19 @@ export interface MenschStaerke {
   ungenau: number;
   /** Pause zwischen zwei Vorhaben. */
   denken: Spanne;
-  /** So oft denkt er daran zu schleichen, wenn die Hand im Nebenraum ist. */
+  /** So oft denkt er daran zu schleichen, wenn die Hand in Hörweite ist. */
   schleicht: number;
   /** Anteil der Gefahren, die er zu spät bemerkt; dann gilt `reaktion` doppelt. */
   uebersieht: number;
+  /** Pause zwischen zwei Zügen im Knackspiel, für die langsamen (Schloss, Schraube, Pfeile) und den Hebel; und wie oft ein Zug danebengeht. */
+  zug: Spanne;
+  hebel: Spanne;
+  verzieht: number;
 }
 export const MENSCHEN: Record<Staerke, MenschStaerke> = {
-  leicht: { reaktion: [0.4, 0.5], ungenau: 0.22, denken: [0.4, 1.2], schleicht: 0.5, uebersieht: 0.3 },
-  mittel: { reaktion: [0.3, 0.45], ungenau: 0.14, denken: [0.2, 0.7], schleicht: 0.7, uebersieht: 0.18 },
-  schwer: { reaktion: [0.25, 0.32], ungenau: 0.06, denken: [0.05, 0.25], schleicht: 0.95, uebersieht: 0.05 },
+  leicht: { reaktion: [0.4, 0.5], ungenau: 0.22, denken: [0.4, 1.2], schleicht: 0.5, uebersieht: 0.3, zug: [0.45, 0.8], hebel: [0.22, 0.34], verzieht: 0.2 },
+  mittel: { reaktion: [0.3, 0.45], ungenau: 0.14, denken: [0.2, 0.7], schleicht: 0.7, uebersieht: 0.18, zug: [0.35, 0.65], hebel: [0.17, 0.28], verzieht: 0.12 },
+  schwer: { reaktion: [0.25, 0.32], ungenau: 0.06, denken: [0.05, 0.25], schleicht: 0.95, uebersieht: 0.05, zug: [0.28, 0.45], hebel: [0.13, 0.2], verzieht: 0.05 },
 };
 
 export interface AlienStaerke {
@@ -58,12 +62,14 @@ export const WEGE = {
   raster: 0.5,
   /** Zuschlag je Übergang: erst ausrichten, dann springen, fallen oder hindurch. */
   springen: 0.45, fallen: 0.15, gang: 0.4,
-  /** In einem Raum, in den die Hand sieht, zählt ein offener Meter so viel; näher als `handnah` an ihr noch mehr. */
+  /** Im Licht der Hand zählt ein offener Meter so viel; näher als `handnah` an ihr noch mehr. */
   gesehen: 2, unterHand: 5, handnah: 3,
   /** So viele Rasterschritte weit wird ein Sprung versucht. */
   sprungweite: 5,
   /** Neu suchen, spätestens nach dieser Zeit. */
   neu: 1,
+  /** Im Licht entscheidet er neu, aber nicht in jedem Takt. */
+  bedenken: 0.25,
   /** Ein Übergang, der nicht klappte, bleibt so lange außen vor. */
   sperre: 6,
   /** Kommt er so lange nicht voran, springt er; nach dieser Zeit sucht er neu. */
@@ -74,50 +80,62 @@ export const WEGE = {
 export const VORHABEN = {
   /** Geht das Glas ohnehin so bald auf, lässt er den Gefangenen drin. */
   glasGleichAuf: 4,
-  /** So viele Sekunden kostet ein Ausgang, von dem er noch nicht weiß, ob er offen ist. */
-  ungewiss: 5,
+  /** Hängt die Hand so nah am Glas, versucht er es nicht. */
+  glasBewacht: 9,
+  /** So nah muss er heran, um zu sehen, ob ein Ausgang vernagelt ist; so viele Sekunden kostet einer, von dem er es nicht weiß. */
+  erkennt: 9, ungewiss: 6,
+  /** So lange rechnet er für einen Riegel. */
+  riegel: 4,
+  /** So viel mehr kostet ein Kästchen, an dem schon jemand sitzt. */
+  besetzt: 6,
   /** Je Runde bis zu so viele Sekunden Vorliebe je Ausgang, damit nicht alle zum selben laufen. */
   laune: 7,
   /** So viel besser muss ein anderer Ausgang sein, bevor er umschwenkt. */
   treue: 3,
-  /** Ist der Ausgang so weit offen, drückt er weiter, auch wenn die Hand hereinkommt. */
-  gleichOffen: 0.85,
+  /** Ist der letzte Riegel so weit, macht er fertig, auch wenn das Licht kommt. */
+  gleichOffen: 0.6,
   tippen: 0.16,
 } as const;
 
 export const FLUCHT = {
   /** Ein Anlauf, der so nah liegt, gilt ihm. */
   anlauf: 1.7,
+  /** So viele Meter vor dem Rand des Lichts lässt er alles fallen. */
+  vorsicht: 1,
   /** So lange läuft er quer, bevor er neu entscheidet. */
   dauer: [0.55, 0.95] as Spanne,
-  /** Ein Versteck, das so viel näher ist (Sekunden), nimmt er lieber als die Tür. */
-  liebsterTisch: 1.2,
+  /** Ein Versteck, das so viel näher ist (Sekunden), nimmt er lieber als das Dunkel. */
+  liebsterTisch: 1.6,
+  /** So nah an der Hand versteckt er sich nur, wenn es nichts anderes gibt: Das Versteck kostet so viele Sekunden mehr. */
+  handnah: 3, handnahKostet: 2,
   /** So lange nach der Hand wartet er noch, bevor er herauskommt. */
   nachwarten: [0.4, 1.6] as Spanne,
-  /** Hier nah klopft es: raus. */
-  klopfen: 2.8,
 } as const;
 
 /** Womit das Alien seine Zeit verbringt. */
 export const JAGD = {
-  /** Auf ein Ziel, das es nicht mehr sieht, wartet es so lange; einem Geräusch geht es so lange nach. */
-  gedaechtnis: 6, gehoert: 4,
-  /** Wer gerade an einem Ausgang drückt oder jemanden befreit, zählt so viele Meter näher. */
-  drueckt: 6,
+  /** Auf ein Ziel, das es nicht mehr sieht, wartet es so lange; einem Geräusch und einer Spur geht es so lange nach. */
+  gedaechtnis: 6, gehoert: 5, spur: 7,
+  /** Wer gerade knackt oder jemanden befreit, zählt so viele Meter näher. */
+  knackt: 4,
   /** Wen es eben gefangen hat, lässt es nach dem Freikommen so lange in Ruhe. */
   schonzeit: 6,
   /** Um ein volles Glas macht es einen Bogen: höchstens so lange am Stück näher als `glasnah`. */
   bewachen: 3, glasnah: 4, abstandDanach: 6,
   /** Länger hängt es nicht über demselben Opfer, ohne zuzupacken. */
   geduld: 5,
-  /** So lange sieht es sich in einem Raum um, bevor es weiterzieht. */
-  umsehen: [1.6, 3.4] as Spanne,
-  /** So oft klopft es an ein Versteck, wenn dort eben jemand verschwand, und so oft auf Verdacht. */
-  klopftSicher: 0.75, klopftVerdacht: 0.22,
-  /** So lange nach dem Start greift es nicht: Alle sehen sich erst um. */
-  anfang: 5,
+  /** So lange sieht es sich an einer Stelle um, bevor es weiterzieht. */
+  umsehen: [0.8, 1.8] as Spanne,
+  /** So oft sieht es unter einem Ding nach, wenn dort eben jemand verschwand, wenn es dort etwas hörte, und so oft auf Verdacht. */
+  schautSicher: 0.85, schautGehoert: 0.6, schautVerdacht: 0.4,
+  /** Verstecke in diesem Umkreis kommen dafür in Frage; dasselbe erst wieder nach so vielen Sekunden. */
+  umkreis: 4, wieder: 25,
+  /** Pause zwischen zwei Dingen. */
+  dingRuhe: [0.5, 1.1] as Spanne,
+  /** So weit stellt es weg, was es gehoben hat. */
+  wegstellen: 3.2,
   /** Die Atempause mal so viel bei 1, 2, 3 Menschen. Mit dieser Zahl stellt man ein, wie oft die Menschen gewinnen. */
-  atem: [0.4, 0.35, 0.3] as readonly number[],
+  atem: [0.4, 0.35, 0] as readonly number[],
 } as const;
 
 /** Minispiele: So viele gute Züge braucht jedes, daraus wird das Tempo gerechnet. */

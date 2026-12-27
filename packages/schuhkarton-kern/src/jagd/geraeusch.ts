@@ -1,11 +1,12 @@
 /**
- * Was das Alien hört, wenn es jemanden nicht sieht: schnelle Schritte und ein Aufprall in der Nähe seiner Hand, die knarrende Tür
- * im ganzen Haus, das Rütteln an einem klemmenden Ausgang. Wer schleicht (MENSCH.leise), ist nicht zu hören.
+ * Was das Alien hört, wenn es jemanden nicht sieht: schnelle Schritte, einen Aufprall, das Arbeiten an einem Riegel und vor allem jeden
+ * Fehler dabei. Wer schleicht (MENSCH.leise), ist nicht zu hören. War es mit seinem Minispiel schnell, hört es beim Zurückkommen von
+ * jedem ein Flüstern.
  *
  * Aktionen: keine. Schreibt nichts, meldet nur `geraeusch`, mit verwackeltem Ort und nur, was das Alien nicht ohnehin sieht. Dass es
  *   nichts hört, solange es weg ist, steht in sicht.ts. Zahlen: GERAEUSCH.
  */
-import { DURCHGAENGE, INNEN, klemme } from './arena.js';
+import { INNEN, klemme } from './arena.js';
 import { istWeg, siehtMensch } from './sicht.js';
 import type { Aktion, Geraeusch, Kontext, Mensch, MenschId, Punkt, RegelteilFabrik, Teilsicht } from './typen.js';
 import { menschVon } from './welt.js';
@@ -15,6 +16,8 @@ export const geraeusch: RegelteilFabrik = () => {
   /** Je Mensch und Art der Zeitpunkt, vor dem dieselbe nicht noch einmal kommt. */
   const stillBis = new Map<string, number>();
   let gehoert = 0;
+  /** Das Minispiel war schnell fertig: Bei der Rückkehr flüstert es. */
+  let schnell = false;
 
   function melde(k: Kontext, mensch: MenschId, quelle: Geraeusch, ort: Punkt): void {
     const { welt } = k, { weite, alle } = GERAEUSCH[quelle], { hand } = welt.alien, kennung = `${mensch}/${quelle}`;
@@ -31,18 +34,24 @@ export const geraeusch: RegelteilFabrik = () => {
     schritt(k: Kontext, _dt: number): void {
       const neu = k.ereignisseSeit(gehoert);
       gehoert = k.letztesEreignis;
+      for (const e of neu) if (e.art === 'spielFertig') schnell = e.schnell;
       if (istWeg(k.welt)) return;
+      if (schnell && neu.some((e) => e.art === 'alienDa')) {
+        schnell = false;
+        for (const f of k.welt.menschen) if (zuHoeren(k, f)) melde(k, f.id, 'fluestern', f);
+      }
       for (const f of k.welt.menschen) {
         if (!zuHoeren(k, f)) continue;
         // Im Durchgang schiebt und kriecht sie, das hört niemand.
         if (f.amBoden && !f.gang && f.tempo > MENSCH.leise) melde(k, f.id, 'schritte', f);
-        if (f.zustand === 'drueckt') melde(k, f.id, 'ruetteln', f);
+        if (f.zustand === 'knackt') melde(k, f.id, 'ruetteln', f);
       }
       for (const e of neu) {
         const f = 'mensch' in e ? menschVon(k.welt, e.mensch) : undefined;
         if (!f || !zuHoeren(k, f)) continue;
         if (e.art === 'landung' && e.hoehe >= GERAEUSCH.tief) melde(k, f.id, 'poltern', e);
-        if (e.art === 'durchgang' && DURCHGAENGE[e.durchgang]!.art === 'spalt') melde(k, f.id, 'knarren', DURCHGAENGE[e.durchgang]!.a);
+        if (e.art === 'knackZug' && !e.gut) melde(k, f.id, 'scheppern', e);
+        if (e.art === 'riegel') melde(k, f.id, 'knacken', e);
       }
     },
     handeln(_k: Kontext, _sitz: number, _aktion: Aktion): boolean { return false; },

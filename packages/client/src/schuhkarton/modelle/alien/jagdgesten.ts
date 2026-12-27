@@ -1,8 +1,8 @@
 /**
- * Die Handbewegungen der Fangjagd: schweben, zugreifen, daneben greifen, tragen, ins Glas werfen und klopfen.
+ * Die Handbewegungen der Fangjagd: schweben, zugreifen, daneben greifen, tragen, ins Glas werfen, Dinge hochheben und wegwehen.
  *
- * Eine Reihe gibt es nicht: Es läuft immer genau eine, und eine neue löst die alte ab. Der Server sagt, was geschieht; jede Geste nimmt deshalb `seit` entgegen und
- * steigt dort ein, statt bei schlechter Verbindung hinterherzulaufen.
+ * Eine Reihe gibt es nicht: Es läuft immer genau eine, und eine neue löst die alte ab. Der Server sagt, was geschieht; jede Geste mit fester Dauer nimmt
+ * deshalb `seit` entgegen und steigt dort ein, statt bei schlechter Verbindung hinterherzulaufen.
  *
  * Die Zeiten sind die der Spielregeln. Wer sie dort ändert, gibt sie als `dauer` mit.
  */
@@ -13,7 +13,7 @@ import type { Handform } from './arm';
 import { klemme, mische, stufe } from './netz';
 import { SITZ_ARENA } from './sitz';
 
-export type Jagdgeste = 'greifen' | 'tragen' | 'klopfen' | 'fehlgriff';
+export type Jagdgeste = 'greifen' | 'tragen' | 'heben' | 'wehen' | 'fehlgriff';
 
 export interface Zeitangaben {
   /** So lange dauert der Abschnitt bis zum Ereignis, Sekunden. */
@@ -33,8 +33,10 @@ export interface Jagdgesten {
   tragen(objekt: Object3D, zappeln?: number): void;
   /** Vom Tragen aus: über das Glas, loslassen, das Gehaltene fällt auf den Boden des Glases. */
   einwerfen(glas: Punkt, a?: Zeitangaben & { rand?: number; beiEinwurf?: () => void }): void;
-  /** Mit den Knöcheln auf die Fläche; die Druckwelle geht beim Aufschlag los. */
-  klopfen(p: Punkt, a?: Zeitangaben & { radius?: number; beiSchlag?: () => void }): void;
+  /** Hält ein Ding an seiner Oberkante, `hoehe` über der Fläche; wohin, sagt danach `fuehren`. Das Ding stellt die Szene selbst dorthin. */
+  heben(hoehe: number): void;
+  /** Wischt mit der flachen Hand über `p` hinweg in Richtung `nach`; dabei geht eine Druckwelle los. */
+  wehen(p: Punkt, nach: { x: number; z: number }, a?: Zeitangaben): void;
   /** Alles beenden, Gehaltenes loslassen, Hand auf den Tisch. */
   abbrechen(): void;
   readonly laeuft: Jagdgeste | null;
@@ -96,7 +98,7 @@ export function baueJagdgesten(alien: Pick<Alien, 'hand' | 'halten' | 'welle'>):
     alien.halten(null);
   }
 
-  /** Anlauf und Zustoß; für Greifen und Klopfen gleich. Liefert den Anteil des Anlaufs. */
+  /** Anlauf und Zustoß. Liefert den Anteil des Anlaufs. */
   function stosse(t: number, dauer: number, von: Vector3, ziel: Vector3, tief: number, hoch: number): number {
     const los = Math.max(dauer * 0.4, dauer - STOSS);
     const anlauf = klemme(t / los, 0, 1);
@@ -208,22 +210,28 @@ export function baueJagdgesten(alien: Pick<Alien, 'hand' | 'halten' | 'welle'>):
       }, seit);
     },
 
-    klopfen(p, { dauer = 0.4, seit, radius = 2.5, beiSchlag } = {}) {
+    heben(hoehe) {
       lasse();
-      const von = ort.clone(), ziel = new Vector3(p.x, p.y, p.z);
-      const schlag = einmal(dauer, () => {
-        alien.welle(ziel, radius);
-        beiSchlag?.();
-      });
+      starte({ name: 'heben', t: 0, bild: () => {
+        ort.y = schwebt(flaeche.y, hoehe);
+        // Schwer: Die Hand zittert ein wenig mit, die Finger stehen weit um die Kante.
+        zeige(0.45, 'greifen', { neigung: 0.05 * Math.sin(zeit * 5.2) });
+        return true;
+      } }, 0);
+    },
+
+    wehen(p, nach, { dauer = 0.5, seit } = {}) {
+      lasse();
+      const l = Math.hypot(nach.x, nach.z) || 1, x = nach.x / l, z = nach.z / l;
+      alien.welle(p, 2.4);
       starte({
-        name: 'klopfen', t: 0,
+        name: 'wehen', t: 0,
         bild(t) {
-          const anlauf = stosse(t, dauer, von, ziel, 0.08, 2.4);
-          // Nach dem Aufschlag prallt die Faust ein Stück zurück.
-          if (t > dauer) ort.y += 1.3 * stufe(dauer + 0.08, dauer + 0.35, t);
-          zeige(1, 'klopfen', { anlauf: t > dauer + 0.1 ? 0 : anlauf, tempo: t > dauer - STOSS && t < dauer + 0.1 ? 36 : 14 });
-          schlag(t);
-          return t < dauer + 0.45;
+          const s = stufe(0, dauer * 0.6, t), hoch = stufe(dauer * 0.5, dauer, t);
+          flaeche.set(p.x, p.y, p.z);
+          ort.set(p.x + x * mische(-1.2, 2.2, s), mische(p.y + 1.1, schwebt(p.y), hoch), p.z + z * mische(-1.2, 2.2, s));
+          zeige(0, 'flach', { tempo: 24 });
+          return t < dauer;
         },
       }, seit);
     },

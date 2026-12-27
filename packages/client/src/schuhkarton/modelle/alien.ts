@@ -274,7 +274,7 @@ export function baueAlien({ guete }: Bauart): Alien {
     z.form = 'flach';
     z.griff = 0;
     z.ort.set(mitteX + seite * sitz.ruhe.x, sitz.ruhe.y, sitz.ruhe.z + 1.5).applyMatrix4(leibZurueck);
-    z.ort.lerp(v.set(mitteX + seite * 10, -7, 24.5 - seite * schritt * 5), 1 - stuetz);
+    z.ort.lerp(v.set(mitteX + seite * 10, -7, sitz.ruhe.z + 1.1 - seite * schritt * 5), 1 - stuetz);
     z.richtung.set(-0.12 * seite, -0.4 - 0.6 * (1 - stuetz), -0.9 * stuetz - 0.15).normalize();
   }
 
@@ -315,7 +315,7 @@ export function baueAlien({ guete }: Bauart): Alien {
         const s = Math.abs(Math.sin(seitStimmung * 6.5)) * Math.max(0, 1 - seitStimmung / 2.4);
         ort.set(mitteX - sitz.jubel.x, sitz.jubel.y + 2.2 * s, sitz.jubel.z);
         richtung.set(0.12, 1, -0.12).normalize();
-        links.form = 'klopfen';
+        links.form = 'faust';
         break;
       }
       case 'trommeln':

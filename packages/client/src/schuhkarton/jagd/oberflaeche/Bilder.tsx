@@ -35,12 +35,11 @@ const TAT: Partial<Record<TatArt, ReactNode>> = {
   zappeln: <><circle cx="24" cy="12" r="6" fill={creme} /><path d="M18 34V25a6 6 0 0 1 12 0v9Z" fill={blaugrau} /><path d="m18 26-8-7m20 7 8-7M20 34l-6 8m14-8 6 8M5 28c-2 3-2 6 0 9m38-9c2 3 2 6 0 9" /></>,
   helfen: <><Glasform /><Kerl x={24} y={22} /><path d="m15 28-3-5m21 5 3-5" /></>,
   befreien: <><g transform="rotate(-20 24 40) translate(0 -3)"><Glasform /></g><Kerl x={30} y={25} /></>,
-  druecken: <><path d="M31 5h11v38H31Z" fill={HOLZ} /><Kerl x={14} y={20} /><path d="M18 30h12" strokeWidth="5" /><path d="m25 13 4-5m-9 1-1-6m9 15 6-1" /></>,
-  spalt: <><path d="M4 5h15v38H4ZM30 5h14v38H30Z" fill={HOLZ} /><Kerl x={24.5} y={20} /></>,
-  loch: <><path d="M4 5h40v38H4Z" fill={WAND} /><path d="M12 43V29q2-9 12-10 11 1 12 10v14Z" fill={LOCH} /><Kriecher x={23} y={33} /></>,
+  knacken: <><path d="M12 22v-6a11 11 0 0 1 22 0" /><rect x="6" y="21" width="32" height="23" rx="5" fill={senf} /><path d="M22 30v7" strokeWidth="6" /><path d="M43 6 27 29" stroke={FARBE.tinte} strokeWidth="7" /><path d="M43 6 27 29" stroke={creme} strokeWidth="2.5" /></>,
   brett: <><path d="M4 26h40v17H4Z" fill={LOCH} /><path d="M4 26h11m18 0h11" strokeWidth="5" /><path d="m17 23 19-13" stroke={FARBE.tinte} strokeWidth="8" /><path d="m17 23 19-13" stroke={HOLZ} strokeWidth="3" /><Kriecher x={23} y={36} /></>,
   klappe: <><path d="M4 4h40v39H4Z" fill={HOLZ} /><path d="M13 43V26q0-8 11-8t11 8v17Z" fill={blattgruen} /><Kriecher x={22} y={33} /></>,
   fenster: <><path d="M6 5h36v32H6Z" fill={GLAS} /><path d="M3 38h42" strokeWidth="6" /><path d="M24 5v31M6 21h36" /><path d="M10 9h11v24H10Z" fill={blattgruen} /><path d="m30 28 8-8m0 7v-7h-7" strokeWidth="4" /></>,
+  gitter: <><path d="M4 6h40v36H4Z" fill={LOCH} /><path d="M10 6v36M38 6v36" strokeWidth="5" /><path d="M10 13h28M10 21h28" /><Kriecher x={22} y={34} /></>,
   luke: <><path d="M4 30 24 20l20 10-20 13Z" fill={LOCH} /><path d="M24 20 44 30V11L24 3Z" fill={HOLZ} /><Kerl x={20} y={15} /></>,
 };
 export const TatBild = ({ art }: { art: TatArt }): ReactNode => (hatKnopf(art) ? <Bild>{TAT[art]}</Bild> : null);
@@ -64,7 +63,12 @@ export const RufBild = ({ spiel }: { spiel: SpielArt }): ReactNode => <Bild>{RUF
 export const Glasbild = (): ReactNode => <Bild><Glasform /></Bild>;
 /** Draußen im Garten. */
 export const Rausbild = (): ReactNode => <Bild><circle cx="37" cy="11" r="7" fill={senf} /><path d="M3 43q18-15 42-4v4Z" fill={blattgruen} /><Kerl x={19} y={15} /></Bild>;
-export const Klopfbild = (): ReactNode => <Bild><g transform="translate(-1 -5) scale(0.9)"><path d="M14 30V18a3 3 0 0 1 6 0a3 3 0 0 1 6 0a3 3 0 0 1 6 0a3 3 0 0 1 6 0v12c0 7-5 11-12 11s-12-4-12-11Z" fill={creme} /><path d="M20 18v7m6-7v7m6-7v7" /></g><path d="M4 43h40M6 34l-3-4m39 4 3-4" strokeWidth="4" /></Bild>;
+/** Der goldene Schlüssel, wie er über den Kästchen schwebt. */
+export const Schluesselbild = (): ReactNode => <Bild><g fill="none"><path d="M24 23v20m0-3h9m-9-7h7" stroke={FARBE.tinte} strokeWidth="11" /><circle cx="24" cy="13" r="8" stroke={FARBE.tinte} strokeWidth="12" /><path d="M24 23v20m0-3h9m-9-7h7" stroke={senf} strokeWidth="5" /><circle cx="24" cy="13" r="8" stroke={senf} strokeWidth="6" /></g></Bild>;
+/** Eine Tür ins Grüne. */
+export const Ausgangbild = (): ReactNode => <Bild><path d="M8 4h32v40H8Z" fill={blattgruen} /><path d="M8 4 28 11v36L8 44Z" fill={HOLZ} /><path d="M23 28v.1" strokeWidth="6" /></Bild>;
+/** Zugehaltene Augen: Gerade sieht einen niemand. */
+export const Versteckbild = (): ReactNode => <Bild><path d="M4 25Q24 6 44 25 24 42 4 25Z" fill={creme} /><circle cx="24" cy="24" r="6" fill={FARBE.tinte} /><path d="M7 43 41 5" stroke={creme} strokeWidth="9" /><path d="M7 43 41 5" stroke={terrakotta} strokeWidth="5" /></Bild>;
 export const Springbild = (): ReactNode => <Bild><Kerl x={24} y={9} />{pfeil(9, 40, 0, -20)}{pfeil(39, 40, 0, -20)}<path d="M15 43h18" strokeDasharray="4 5" /></Bild>;
 /** Das ganze Haus auf einmal, für die Übersicht des Alien. */
 export const Hausbild = (): ReactNode => <Bild><path d="M4 21 24 5l20 16v22H4Z" fill={WAND} /><path d="M4 30h40M19 30v13M30 14v16" /></Bild>;

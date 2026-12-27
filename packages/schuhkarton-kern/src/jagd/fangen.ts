@@ -37,7 +37,7 @@ export const fangen: RegelteilFabrik = () => {
 
   function entwischt(k: Kontext, f: Mensch, grund: Grund): void {
     // Die Hand reicht über den Tisch und schwebt über Wände; die Figur darf weder draußen noch oben auf einer Wand landen.
-    Object.assign(f, freieStelle({ x: f.x, y: Math.min(f.y, WAND.hoehe - 1), z: f.z }));
+    Object.assign(f, freieStelle(k.fest, { x: f.x, y: Math.min(f.y, WAND.hoehe - 1), z: f.z }));
     fallenLassen(f);
     f.zappeln = 0;
     k.melde({ art: 'entwischt', mensch: f.id, grund, x: f.x, y: f.y, z: f.z });

@@ -3,7 +3,7 @@
  * Aktion auf Form und Wertebereich, `rolleVon` sagt, wer sie auslösen darf.
  */
 import { TISCH, klemme } from './arena.js';
-import type { Aktion, AlienAktion, Rolle, Sicht, SpielZug } from './typen.js';
+import type { Aktion, AlienAktion, KnackZug, Richtung, Rolle, Sicht, SpielZug } from './typen.js';
 import type { Aenderung } from './sichtpost.js';
 import { SPIEL } from './werte.js';
 
@@ -11,9 +11,9 @@ export { Sichtsender, sichtErgaenzen } from './sichtpost.js';
 
 /**
  * Bei jeder Änderung hochzählen, die ein altes Gerät nicht versteht. Der Server weist eine andere Version mit einer Meldung
- * ab, statt Unsinn zu rechnen. 1 war das Spiel mit Tag und Nacht, 2 das Bauen im Schuhkarton.
+ * ab, statt Unsinn zu rechnen. 1 war das Spiel mit Tag und Nacht, 2 das Bauen im Schuhkarton, 3 das Haus mit fünf Zimmern.
  */
-export const PROTOKOLL = 3;
+export const PROTOKOLL = 4;
 export const PFAD = '/ws/schuhkarton';
 /** Raumcode: ohne 0, 1, I, L, O und U, weil Codes vorgelesen und abgetippt werden. */
 export const CODE_ZEICHEN = '23456789ABCDEFGHJKMNPQRSTVWXYZ';
@@ -75,7 +75,7 @@ export const ERSETZT = 4002;
 
 const zahl = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
-const ALIEN_ARTEN: ReadonlySet<string> = new Set<AlienAktion['art']>(['hand', 'klopfen', 'spiel']);
+const ALIEN_ARTEN: ReadonlySet<string> = new Set<AlienAktion['art']>(['hand', 'spiel']);
 export const rolleVon = (aktion: Aktion): Rolle => (ALIEN_ARTEN.has(aktion.art) ? 'alien' : 'mensch');
 
 const stelle = (v: unknown, anzahl: number): v is number => zahl(v) && Number.isInteger(v) && v >= 0 && v < anzahl;
@@ -93,6 +93,21 @@ function leseZug(roh: unknown): SpielZug | null {
     default: return null;
   }
 }
+
+const RICHTUNG: ReadonlySet<unknown> = new Set<Richtung>(['hoch', 'runter', 'links', 'rechts']);
+function leseKnack(roh: unknown): KnackZug | null {
+  if (!roh || typeof roh !== 'object' || Array.isArray(roh)) return null;
+  const z = roh as Record<string, unknown>;
+  switch (z.spiel) {
+    case 'schloss': return zahl(z.um) ? { spiel: 'schloss', um: z.um } : null;
+    case 'hebel': return z.seite === 'links' || z.seite === 'rechts' ? { spiel: 'hebel', seite: z.seite } : null;
+    case 'pfeile': return RICHTUNG.has(z.richtung) ? { spiel: 'pfeile', richtung: z.richtung as Richtung } : null;
+    case 'schraube': return typeof z.haelt === 'boolean' && zahl(z.um) ? { spiel: 'schraube', haelt: z.haelt, um: z.um } : null;
+    default: return null;
+  }
+}
+/** Zugnummern zählt das Gerät ab 1 hoch. */
+const nummer = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v > 0;
 
 /** Baut aus Unbekanntem eine saubere Aktion oder null. Überzählige Felder fallen dabei weg. */
 export function leseAktion(roh: unknown): Aktion | null {
@@ -112,10 +127,13 @@ export function leseAktion(roh: unknown): Aktion | null {
     case 'hand':
       if (!zahl(n.x) || !zahl(n.z) || typeof n.greift !== 'boolean') return null;
       return { art: 'hand', x: klemme(n.x, TISCH.x0, TISCH.x1), z: klemme(n.z, TISCH.z0, TISCH.z1), greift: n.greift };
-    case 'klopfen': return { art: 'klopfen' };
     case 'spiel': {
       const zug = leseZug(n.zug);
-      return zug && typeof n.nr === 'number' && Number.isSafeInteger(n.nr) && n.nr > 0 ? { art: 'spiel', nr: n.nr, zug } : null;
+      return zug && nummer(n.nr) ? { art: 'spiel', nr: n.nr, zug } : null;
+    }
+    case 'knack': {
+      const zug = leseKnack(n.zug);
+      return zug && nummer(n.nr) ? { art: 'knack', nr: n.nr, zug } : null;
     }
     default: return null;
   }

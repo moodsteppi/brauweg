@@ -89,7 +89,7 @@ export function starteJagd(v: Jagdvorgabe): Jagd {
     ablauf.richtung = () => { const r = e.richtung(); return stickZuWelt(r.rechts, r.vor, szene.kameraMensch.gier); };
     ende = () => e.entsorgen();
   } else {
-    const e = alienEingabe(flaeche, { zeiger: (z) => szene.zeige(z), uebersicht: (an) => { szene.kameraAlien.uebersicht = an; } });
+    const e = alienEingabe(flaeche, { zeiger: (z) => szene.zeige(z), uebersicht: (an) => { szene.kameraAlien.uebersicht = an; }, faehrt: () => szene.kameraAlien.faehrt });
     sperre = (an) => e.sperren(an);
     ende = () => e.entsorgen();
   }

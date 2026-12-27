@@ -2,9 +2,11 @@
  * Die Klänge der Fangjagd als Zahlen: saubere Rezepte, richtige Lautheit, Spitze unter dem Begrenzer, und nichts
  * außer der Hand steigt lange an. Wie es wirklich klingt, sagt kein Test; anhören geht mit probe.ts.
  */
+import { DINGE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import { EREIGNIS_FUER, istVerborgen } from '@brauweg/schuhkarton-kern/jagd/sicht';
-import { WEG } from '@brauweg/schuhkarton-kern/jagd/werte';
+import type { DingArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { DINGWERTE, KNACK, WEG } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { describe, expect, it } from 'vitest';
 import { instrumentRezept } from '../../klang/musik';
 import { handy, lautheit, wahreSpitze } from '../../klang/messen';
@@ -76,7 +78,7 @@ describe('Rezepte', () => {
   });
 
   it('Dauerklänge reihen sich ohne Lücke aneinander', () => {
-    for (const n of ['ruettelt', 'aufschrauben', 'zappeln'] as const) {
+    for (const n of ['nesteln', 'aufschrauben', 'zappeln'] as const) {
       expect(KLAENGE[n].pause - laenge(KLAENGE[n].baue(zufallAus(1))), n).toBeLessThan(0.15);
     }
   });
@@ -134,7 +136,7 @@ describe('Zuordnung', () => {
   });
 
   it('jeder Klang wird gebraucht: von einem Vorfall oder einem Zustand', () => {
-    const da = new Set<string>(['ruettelt', 'aufschrauben', 'zappeln', ...FAELLE.flatMap(({ e, u }) => klaengeZu(e, u))]);
+    const da = new Set<string>(['nesteln', 'aufschrauben', 'zappeln', ...FAELLE.flatMap(({ e, u }) => klaengeZu(e, u))]);
     expect(KLANGNAMEN.filter((n) => !da.has(n))).toEqual([]);
   });
 
@@ -142,6 +144,21 @@ describe('Zuordnung', () => {
     const klang = (sieger: 'menschen' | 'alien', rolle: 'mensch' | 'alien') => klaengeZu({ art: 'ende', ergebnis: { sieger, grund: 'zeitUm' } }, { rolle });
     expect([klang('menschen', 'mensch'), klang('alien', 'mensch'), klang('alien', 'alien'), klang('menschen', 'alien')].flat())
       .toEqual(['sieg_mensch', 'niederlage_mensch', 'sieg_alien', 'niederlage_alien']);
+  });
+
+  it('was das Alien von weitem hört, klingt je Quelle anders und nie wie aus der Nähe', () => {
+    const gehoert = VORFAELLE.filter((e) => e.art === 'geraeusch').flatMap((e) => klaengeZu(e, { rolle: 'alien' }));
+    expect(new Set(gehoert).size).toBe(6);
+    const nah = VORFAELLE.filter((e) => e.art !== 'geraeusch').flatMap((e) => klaengeZu(e, { rolle: 'alien' }));
+    for (const n of gehoert) { expect(n).toMatch(/^horch_/); expect(nah).not.toContain(n); expect(KLAENGE[n].mitte, n).toBeUndefined(); }
+  });
+
+  it('der letzte fehlende Schlüssel klingt festlicher, Pappe anders als Holz', () => {
+    const zu = (e: Parameters<typeof klaengeZu>[0]) => klaengeZu(e, { rolle: 'mensch' })[0];
+    const o = { x: 0, y: 0, z: 0 }, ding = (art: DingArt): number => DINGE.find((d) => d.art === art)!.nr;
+    const schluessel = [2, 1, 0].map((fehlen) => zu({ art: 'schluessel', mensch: 0, kasten: 0, fehlen, ...o }));
+    expect(schluessel).toEqual(['schluessel', 'schluessel', 'schluessel_alle']);
+    expect((['bett', 'karton'] as const).map((a) => zu({ art: 'dingHin', ding: ding(a), ...o }))).toEqual(['moebel_hin', 'karton_hin']);
   });
 
   it('jeder Anlass ruft anders', () => {
@@ -157,6 +174,23 @@ describe('Zuordnung', () => {
     const { welt } = new Runde({ startwert: 1, sitze: [{ rolle: 'alien', name: 'A', bot: false }, { rolle: 'mensch', name: 'M', bot: false }] });
     welt.alien.pflicht = { stufe: 'weg', spiel: 'kessel', seit: 0, aufgabe: null, nr: 0, zugUm: 0, gesperrtBis: 0, fertigUm: null, stand: [] };
     for (const { e, u, name } of FAELLE) for (const k of klaengeZu(e, u)) expect(KLAENGE[k].imHaus ?? false, `${name}: ${k}`).toBe(!istVerborgen(welt, e));
+  });
+});
+
+describe('Klänge zum Bild und zum Spiel', () => {
+  it('ein Klick ist vorbei, ehe der nächste kommt, und kein guter Zug bleibt stumm', () => {
+    const { baue, pause } = KLAENGE.knack_gut;
+    expect(laenge(baue(zufallAus(1)))).toBeLessThan(0.1);
+    for (const { abstand } of Object.values(KNACK)) if (abstand > 0) expect(pause).toBeLessThanOrEqual(abstand);
+  });
+  it('was wegweht, raschelt so lange, wie es fliegt, und landet dann', () => {
+    const r = KLAENGE.weggeweht.baue(zufallAus(1));
+    expect(r.filter((s) => s.ab === DINGWERTE.flug).length).toBeGreaterThan(0);
+    expect(Math.max(...r.filter((s) => s.ab < DINGWERTE.flug).map((s) => s.ab + s.dauer))).toBeCloseTo(DINGWERTE.flug, 6);
+  });
+  it('das Flüstern wartet, bis das Alien sitzt', () => {
+    const sitzt = laenge(KLAENGE.hinsetzen.baue(zufallAus(1)));
+    for (const saat of SAATEN) for (const s of KLAENGE.horch_fluestern.baue(zufallAus(saat))) expect(s.ab).toBeGreaterThan(sitzt);
   });
 });
 

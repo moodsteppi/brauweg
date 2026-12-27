@@ -10,7 +10,7 @@
  *
  * Was andauert, hat kein Ereignis. Dafür nimmt `ereignis` auch den Namen eines Klangs, und die Szene ruft ihn
  * jedes Bild, solange der Zustand gilt; die Klänge reihen sich von selbst aneinander:
- * `ruettelt` (Zustand drueckt), `aufschrauben` (befreit), `zappeln` (je Tippen).
+ * `nesteln` (Zustand knackt), `aufschrauben` (befreit), `zappeln` (je Tippen).
  *
  * Das Pult bringt der Aufrufer mit, samt Regler, Kontext und Wecken nach der ersten Berührung. Es bleibt nach
  * `entsorgen()` heil. Kein Aufruf wirft.
@@ -20,9 +20,9 @@
  *
  * Muss das Alien weg (Regelwerk, Abschnitt 8a), ist sein Gerät für das Puppenhaus TAUB: Zu hören ist nur, was im Rezept
  * `imHaus` trägt, dazu das Bett seines Minispiels. Der Server schickt ihm so lange ohnehin nichts; hier steht es noch
- * einmal, weil auch ein schon klingendes Rütteln und die Dauerklänge der Szene verstummen müssen.
+ * einmal, weil auch ein schon klingendes Nesteln und die Dauerklänge der Szene verstummen müssen.
  */
-import type { PflichtSicht, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { PflichtSicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { holeEinstellungen } from '../../klang';
 import { STIMME_DB } from '../klang/aussteuerung';
 import type { Lauf, Pult } from '../klang/pult';
@@ -31,7 +31,7 @@ import { stimmeRezept } from '../klang/stimme';
 import { KLANG_DB } from './klang/aussteuerung';
 import { JagdMusik, Stufenwahl, type Musikstufe, type Wechsel } from './klang/musik';
 import { KLAENGE, type Klangname } from './klang/rezepte';
-import { AUSGLEICH_DB, baueWeg, hatRichtung, ladeOhrmuschel, lageZu, naeheFaktor, OHR_MITTE, type Ohr, type Ort, type Richtungsweg } from './klang/richtung';
+import { AUSGLEICH_DB, baueWeg, hatRichtung, ladeOhrmuschel, lageZu, naeheFaktor, OHR_MITTE, reichFaktor, type Ohr, type Ort, type Richtungsweg } from './klang/richtung';
 import { klaengeZu, STIMME_ZU, type JagdEreignis, type Rolle } from './klang/zuordnung';
 
 export type { Klangname } from './klang/rezepte';
@@ -44,7 +44,7 @@ export interface JagdLage {
   /** Sitzt jemand im Glas? Eine Zahl zählt die Gefangenen. */
   imGlas: boolean | number;
   endspurt: boolean;
-  /** Wo man hinhört: die Kamera oder die eigene Figur. Ohne Angabe bleibt das letzte, anfangs die Mitte des Hauses. */
+  /** Wo man hinhört: die Kamera, die eigene Figur oder die Hand. Ohne Angabe bleibt das letzte, anfangs die Mitte des Hauses. */
   ohr?: Ohr;
 }
 
@@ -220,6 +220,9 @@ export class Jagdklang implements JagdKlang {
     if (ort && !klang.mitte) {
       const l = lageZu(ort, this.ohr, klang.hoehe);
       if (hatRichtung(l)) {
+        if (klang.reicht !== undefined) laut *= reichFaktor(l, klang.reicht);
+        // Vor dem Merken der Uhrzeit: Ein Klick am anderen Ende des Hauses darf den eigenen nicht verschlucken.
+        if (laut === 0) return;
         laut *= dbFaktor(AUSGLEICH_DB) * naeheFaktor(l, anlauf ? VERLUST_ANLAUF : VERLUST);
         weg = baueWeg(k, l, bus);
       }

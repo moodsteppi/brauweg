@@ -8,7 +8,7 @@
 import { raumBei } from '@brauweg/schuhkarton-kern/jagd/arena';
 import type { MenschSicht, PflichtStufe, Phase, Sicht, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 
-import { inDerHand, type Tat } from './tun';
+import { inDerHand, schluesselFehlen, wirdAngehoben, type Tat } from './tun';
 
 /** ruf: Es passiert gleich etwas. gross: jetzt handeln, kurz und riesig. warnung: du bist in Gefahr. ruhig: alles andere. */
 export type Ton = 'ruf' | 'gross' | 'warnung' | 'ruhig';
@@ -23,14 +23,16 @@ export interface Hinweis {
 /** Seit wann etwas gilt, in Spielzeit. Merkt sich das Gerät, siehe merke() in lage.ts. */
 export interface Seit {
   stufe: PflichtStufe | null; stufeSeit: number; phase: Phase; phaseSeit: number;
-  /** Zum ersten Mal aus dem Startraum heraus; null = noch nie. */
-  hausSeit: number | null;
+  /** Alle Schlüssel sind beisammen; null = noch nicht. */
+  schluesselSeit: number | null;
   /** Zeit der letzten Sicht: Springt sie zurück, hat eine neue Runde begonnen. */
   zuletzt: number;
 }
 
 /** So lange stehen die kurzen Hinweise (Sekunden). */
 export const KURZ = { istWeg: 2.5, endspurt: 4, ziel: 6 } as const;
+/** Hebt oder pustet die Hand so nah etwas weg, ist es das eigene Versteck. */
+const MEIN_VERSTECK = 2.4;
 
 const ruhig = (text: string, n?: number): Hinweis => (n === undefined ? { text, ton: 'ruhig' } : { text, ton: 'ruhig', n });
 export const imStartraum = (f: MenschSicht): boolean => raumBei(f.x, f.z) === 'start';
@@ -41,6 +43,8 @@ export function hinweisMensch(sicht: Sicht, ich: MenschSicht | null, tat: Tat | 
   if (!ich || !tat) return ruhig(sicht.stand.some((s) => s.lage !== 'frei') ? 'freiWarten' : 'frei');
   if (inDerHand(sicht, ich.id)) return { text: 'inHand', ton: 'warnung' };
 
+  const { geste, hand } = alien;
+  if ((geste === 'heben' || geste === 'wehen') && ich.imGlas === null && Math.hypot(ich.x - hand.x, ich.z - hand.z) < MEIN_VERSTECK) return { text: 'aufgedeckt', ton: 'warnung' };
   if (stufe === 'kommt') return { text: 'kommt', ton: 'gross' };
   if (stufe === 'geht' || (stufe === 'weg' && zeit - seit.stufeSeit < KURZ.istWeg)) return { text: 'istWeg', ton: 'gross' };
   if (stufe === 'ruf') return { text: 'gleichWeg', ton: 'ruf' };
@@ -48,17 +52,18 @@ export function hinweisMensch(sicht: Sicht, ich: MenschSicht | null, tat: Tat | 
   if (ich.imGlas !== null) {
     if (tat.art === 'helfen') return ruhig('wirdBefreit');
     // Mehr Tippen bringt nichts, aber draußen hebt noch jemand an: Dann zählt nicht die Uhr des Glases.
-    if ((sicht.glaeser.find((g) => g.nr === ich.imGlas)?.fortschritt ?? 0) > 0) return ruhig('hilfeDa');
+    const glas = sicht.glaeser.find((g) => g.nr === ich.imGlas);
+    if (glas && wirdAngehoben(sicht, glas)) return ruhig('hilfeDa');
     const um = sicht.zusatz.glas?.offenUm, offen = Array.isArray(um) ? um[ich.imGlas] : null;
     return typeof offen === 'number' ? ruhig('imGlas', Math.max(1, Math.ceil(offen - zeit))) : null;
   }
-  // Wer jetzt losläuft, bricht ab. Das muss dastehen, solange es gilt.
-  if (tat.art === 'druecken' || tat.art === 'befreien') return ruhig(tat.laeuft ? 'bleibStehen' : tat.art === 'druecken' ? 'klemmt' : 'glasAnheben');
+  // Über das Knacken selbst sagt die Karte alles.
+  if (tat.laeuft) return null;
   if (seit.phase === 'endspurt' && zeit - seit.phaseSeit < KURZ.endspurt) return { text: 'endspurt', ton: 'ruf' };
-  if (seit.hausSeit !== null && zeit - seit.hausSeit < KURZ.ziel) return ruhig('ausDemHaus');
-  // Erst verstecken, dann laufen: Wer sofort losrennt, während die Hand über dem Zimmer hängt, sitzt fast immer im Glas.
-  if (seit.hausSeit === null && zeit < KURZ.ziel) return ruhig('verstecken');
-  if (seit.hausSeit === null && stufe === 'weg' && zeit - seit.stufeSeit < KURZ.istWeg + KURZ.ziel) return ruhig('ausDemZimmer');
+  const { da, noetig } = sicht.schluessel, fehlen = Math.max(0, noetig - da);
+  if (seit.schluesselSeit !== null && zeit - seit.schluesselSeit < KURZ.ziel) return { text: 'alleSchluessel', ton: 'ruf' };
+  if (schluesselFehlen(sicht, ich)) return ruhig(fehlen === 1 ? 'fehltEiner' : 'fehlen', fehlen);
+  if (da === 0 && zeit < KURZ.istWeg + KURZ.ziel) return ruhig('sucht', noetig);
   return null;
 }
 
@@ -70,7 +75,7 @@ export function hinweisAlien(sicht: Sicht, seit: Seit): Hinweis | null {
   if (p?.stufe === 'kommt') return { text: 'zurueck', ton: 'ruf' };
   if (p) return { text: p.spiel, ton: 'ruf', spiel: p.spiel };
   if (alien.traegt) return ruhig('insGlas');
+  if (alien.haelt) return ruhig('abstellen');
   if (seit.phase === 'endspurt' && zeit - seit.phaseSeit < KURZ.endspurt) return { text: 'endspurtAlien', ton: 'ruf' };
-  if (zeit < KURZ.ziel) return ruhig('bewachen');
   return null;
 }

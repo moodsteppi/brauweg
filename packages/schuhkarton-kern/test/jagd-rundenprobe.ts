@@ -1,0 +1,159 @@
+/**
+ * Kein Test, sondern das Werkzeug für jagd-ganze-runde.test.ts und jagd-wilde-runde.test.ts: ganze Runden aus lauter echten Teilen, nichts
+ * ausgetauscht, nichts versetzt, gehandelt wird nur über handeln(). Zwei Dateien, damit sie nebeneinander laufen: Ein Bot denkt gründlich, eine Runde kostet Sekunden.
+ *
+ * Zwei Arten. Mit Bots wird gespielt, wie man es soll: schleichen, sich verstecken, knacken, Dinge umstellen, fangen, befreien, entkommen. In den wilden drückt jeder
+ * Sitz abwechselnd Unsinn und lässt den Bot weiterspielen; das kommt an Stellen, an die kein Bot geht. In beiden gilt nach jedem Takt dasselbe (pruefeTakt).
+ * Scheitert etwas, nennt die Meldung Startwert und Takt; damit läuft die Runde genauso noch einmal.
+ *
+ * Andere Startwerte: FANGJAGD_AB=61 FANGJAGD_RUNDEN=20 (je Besetzung).
+ */
+import assert from 'node:assert/strict';
+import { DURCHGAENGE, GLASMASS, HANDSTART, KAESTEN, festmacher, gangDauer } from '../src/jagd/arena.js';
+import { menschSchritt, wirdGefuehrt } from '../src/jagd/bewegung.js';
+import type { Runde } from '../src/jagd/runde.js';
+import { istWeg } from '../src/jagd/sicht.js';
+import type { Aktion, DurchgangArt, Ereignis, EreignisInhalt, Flaeche, Mensch, MenschId, Sicht } from '../src/jagd/typen.js';
+import { DT, DURCHGANG, GLASWERTE, RUNDE, zahlenFuer } from '../src/jagd/werte.js';
+import { zufallAus } from '../src/zufall.js';
+import { E, falschGestellt, fehlerhaft, runde } from './jagd-hilfe.js';
+
+export const AB = Number(process.env.FANGJAGD_AB ?? 1);
+export const runden = (sonst: number): number => Number(process.env.FANGJAGD_RUNDEN ?? sonst);
+/** Ein Teil, das noch 0 bis 1 läuft, darf durch Rundung minimal darüber liegen. */
+const EPS = 1e-6;
+
+// ---------------------------------------------------------------- Was nach jedem Takt gilt
+
+/** Nichts davon gehört zu dem, was im Haus geschieht; alles andere wäre ein Leck. */
+const DARF_WEG: ReadonlySet<EreignisInhalt['art']> = new Set(['alienRuf', 'alienGeht', 'alienKommt', 'alienDa', 'spielZug', 'spielFertig', 'entkommen', 'endspurt', 'ende']);
+
+function pruefeAbwesend(s: Sicht, wo: string): void {
+  assert.deepEqual([s.menschen, s.zusatz], [[], {}], `${wo}: Das Alien ist weg und sieht etwas`);
+  assert.ok(s.glaeser.every((g) => g.insassen.length === 0 && g.fortschritt === 0), `${wo}: Gläser`);
+  assert.ok(s.durchgaenge.every((d) => d.fortschritt === 0 && d.auf === 0 && (!DURCHGAENGE[d.nr]!.hinaus || d.zustand !== 'offen')), `${wo}: Ausgänge`);
+  assert.ok(s.kaesten.every((k) => k.fortschritt === 0 && k.auf === 0 && k.zustand !== 'offen') && s.spuren.every((p) => p === null), `${wo}: Kästchen und Spuren`);
+  const { hand, traegt, anlauf, haelt } = s.alien;
+  assert.deepEqual([hand, traegt, anlauf, haelt], [{ ...HANDSTART }, null, null, null], `${wo}: Hand`);
+  for (const e of s.ereignisse) assert.ok(DARF_WEG.has(e.art), `${wo}: erfährt ${e.art}`);
+}
+
+function pruefeZahlen(r: Runde, wo: string): void {
+  const { alien, menschen, glaeser, durchgaenge, kaesten, schluessel, dinge } = r.welt;
+  const anteil = (n: number, was: string): void => assert.ok(n >= 0 && n <= 1 + EPS, `${wo}: ${was} ist ${n}`);
+  for (const f of menschen) {
+    anteil(f.zappeln, 'Zappeln');
+    assert.ok(Number.isInteger(f.faenge) && f.faenge >= 0 && f.faenge <= GLASWERTE.leben, `${wo}: ${f.faenge} Fänge`);
+  }
+  for (const g of glaeser) {
+    anteil(g.fortschritt, 'Glas');
+    assert.deepEqual(menschen.filter((f) => f.imGlas === g.nr).map((f) => f.id).sort(), [...g.insassen].sort(), `${wo}: Glas ${g.nr}`);
+  }
+  for (const [art, staende] of [['ausgang', durchgaenge], ['kasten', kaesten]] as const) for (const d of staende) {
+    anteil(d.fortschritt, `${art} ${d.nr}`);
+    assert.ok(d.auf <= d.riegel, `${wo}: ${art} ${d.nr} hat ${d.auf} von ${d.riegel} Riegeln auf`);
+    // Wen die Hand eben gepackt hat, der knackte in diesem Takt noch.
+    for (const f of menschen) assert.equal(d.knackt.includes(f.id) && !wirdGefuehrt(f), f.tutAn?.art === art && f.tutAn.nr === d.nr, `${wo}: Mensch ${f.id} an ${art} ${d.nr}`);
+    if (d.zustand !== 'verriegelt' && d.zustand !== 'zu') assert.equal(d.knackt.length, 0);
+  }
+  assert.equal(durchgaenge.filter((d) => DURCHGAENGE[d.nr]!.hinaus && d.zustand !== 'zu').length, DURCHGANG.offenHaus);
+  // Jeder Schlüssel stammt aus genau einem Kästchen, und ohne alle ist kein Riegel an einem Ausgang auf.
+  assert.equal(kaesten.filter((k) => k.zustand === 'offen').length, schluessel.da, `${wo}: Schlüssel`);
+  assert.equal(kaesten.filter((k) => k.zustand !== 'leer').length, zahlenFuer(menschen.length as 1 | 2 | 3).kaesten);
+  if (schluessel.da < schluessel.noetig) assert.ok(durchgaenge.every((d) => d.auf === 0), `${wo}: Ein Ausgang geht ohne Schlüssel auf`);
+  assert.ok(alien.griffPause >= 0, `${wo}: Pausen`);
+  // In der Hand ist immer nur eins: ein Mensch oder ein Ding.
+  assert.ok(!(alien.haelt && alien.traegt), `${wo}: Hand`);
+  assert.deepEqual(dinge.filter((d) => d.lage === 'gehoben').map((d) => d.nr), alien.haelt ? [alien.haelt.nr] : [], `${wo}: gehoben`);
+}
+
+/** Kommt die Figur aus eigener Kraft weg? Gefragt mit derselben Bewegung wie im Spiel. */
+const kommtWeg = (f: Mensch, fest: readonly Flaeche[]): boolean => [0, 1, 2, 3, 4, 5, 6, 7].some((i) => {
+  const w = (i * Math.PI) / 4;
+  let g = { ...f };
+  for (let t = 0; t < 40; t++) {
+    g = { ...g, ...menschSchritt(g, E(Math.sin(w), Math.cos(w), t % 10 === 5), DT, fest).figur };
+    if (Math.hypot(g.x - f.x, g.z - f.z) > 0.5 || Math.abs(g.y - f.y) > 0.5) return true;
+  }
+  return false;
+});
+
+function pruefeMenschen(r: Runde, vorher: readonly Flaeche[], fest: readonly Flaeche[], wo: string): void {
+  for (const f of r.welt.menschen) {
+    if (f.ort === 'frei') continue;
+    if (wirdGefuehrt(f)) {
+      if (f.imGlas !== null) assert.ok(Math.hypot(f.x - r.welt.glaeser[f.imGlas]!.x, f.z - r.welt.glaeser[f.imGlas]!.z) < GLASMASS.radius, `${wo}: Mensch ${f.id} nicht in seinem Glas`);
+      continue;
+    }
+    // Hinaus aus dem Haus geht es nur durch einen Durchgang, in eine Wand oder unter den Boden nie.
+    const fehler = fehlerhaft(f, [], vorher);
+    assert.equal(fehler, null, `${wo}: Mensch ${f.id} ${fehler}`);
+    if (r.welt.takt % 60 === f.id * 20 && !f.gang && !f.hochzug) assert.ok(kommtWeg(f, fest), `${wo}: Mensch ${f.id} sitzt fest bei ${f.x} ${f.y} ${f.z}`);
+  }
+}
+
+// ---------------------------------------------------------------- Eine Runde
+
+export interface Befund { menschen: number; startwert: number; sieger: string; grund: string; dauer: number; /** Je Flucht der Ausgang. */ fluchten: DurchgangArt[]; weg: number; /** Wie oft was geschah. */ zahl: Map<Ereignis['art'], number> }
+
+export function spiele(menschen: 1 | 2 | 3, startwert: number, bots: boolean): Befund {
+  const r = runde(menschen, startwert, true), { welt } = r, wild = bots ? null : wilde(r, startwert);
+  const ereignisse = r as unknown as { gemerkt: { ereignis: Ereignis }[] };
+  const b: Befund = { menschen, startwert, sieger: '', grund: '', dauer: 0, fluchten: [], weg: 0, zahl: new Map() };
+  const zuletzt = new Map<MenschId, DurchgangArt>(), festFuer = festmacher();
+  let nr = 0, alienNr = 0, haus: readonly Flaeche[] | null = null;
+  while (!r.vorbei) {
+    // Wer gerade durch einen Ausgang klettert, während die Zeit abläuft, darf noch fertig werden.
+    assert.ok(welt.takt < (RUNDE.dauer + Math.max(...DURCHGAENGE.map(gangDauer)) + 1) / DT, `${menschen} Menschen, Startwert ${startwert}: Die Runde endet nicht`);
+    wild?.();
+    // Damit hat die Bewegung in diesem Takt gerechnet. Stellt die Hand danach jemandem ein Tischbein in den Weg, schiebt ihn erst der nächste Takt daneben.
+    const vorher = festFuer(welt.dinge);
+    r.schritt();
+    const wo = `${menschen} Menschen, Startwert ${startwert}${bots ? '' : ' (wild)'}, Takt ${welt.takt}`;
+    pruefeZahlen(r, wo);
+    const fest = festFuer(welt.dinge);
+    // Nur wenn sich etwas bewegt hat; Büsche ändern an `fest` nichts, darum auch jede Sekunde einmal.
+    if (fest !== haus || welt.takt % 20 === 0) assert.equal(falschGestellt(welt.dinge), null, wo);
+    haus = fest;
+    pruefeMenschen(r, vorher, fest, wo);
+    if (istWeg(welt) && !r.vorbei) { pruefeAbwesend(r.sichtFuer(welt.alien.sitz, alienNr), wo); b.weg++; }
+    alienNr = r.letztesEreignis;
+    for (const { ereignis: e } of ereignisse.gemerkt) {
+      if (e.nr <= nr) continue;
+      nr = e.nr;
+      b.zahl.set(e.art, (b.zahl.get(e.art) ?? 0) + 1);
+      if (e.art === 'durchgang') zuletzt.set(e.mensch, DURCHGAENGE[e.durchgang]!.art);
+      else if (e.art === 'entkommen') b.fluchten.push(zuletzt.get(e.mensch)!);
+    }
+  }
+  assert.ok(welt.ergebnis, `Startwert ${startwert}: ohne Ergebnis`);
+  assert.equal(welt.ergebnis.sieger === 'menschen', welt.menschen.every((f) => f.ort === 'frei'), 'Die Menschen gewinnen genau dann, wenn alle draußen sind');
+  return { ...b, sieger: welt.ergebnis.sieger!, grund: welt.ergebnis.grund, dauer: welt.zeit };
+}
+
+/** Jeder Sitz drückt eine Weile irgendetwas, dann übernimmt wieder der Bot: Allein mit Unsinn käme nie jemand hinaus. */
+function wilde(r: Runde, startwert: number): () => void {
+  const zufall = zufallAus(startwert * 7919), zahl = (): number => zufall() * 2 - 1, { welt } = r;
+  return () => {
+    for (const s of r.sitze) {
+      if (zufall() < 0.005) r.setzeBot(s.nr, !s.bot);
+      if (s.bot || zufall() < 0.85) continue;
+      const w = zufall();
+      let a: Aktion;
+      if (s.rolle === 'alien') {
+        // Meist dorthin, wo jemand ist, und dann eine Weile gehalten: Ins Leere gegriffen wird auch so genug.
+        const ziel = welt.menschen[Math.floor(zufall() * welt.menschen.length)]!, glas = welt.glaeser[Math.floor(zufall() * 2)]!, hin = welt.alien.traegt ? glas : ziel;
+        a = w < 0.7 ? { art: 'hand', x: hin.x, z: hin.z, greift: zufall() < 0.8 } : { art: 'hand', x: zufall() * 58 - 5, z: zufall() * 40 - 5, greift: zufall() < 0.5 };
+      } else {
+        const f = welt.menschen.find((x) => x.sitz === s.nr)!, kasten = KAESTEN[Math.floor(zufall() * KAESTEN.length)]!;
+        a = w < 0.25 ? { art: 'tun' } : w < 0.35 ? { art: 'zappeln' } : w < 0.5 ? { art: 'knack', nr: (f.knack?.nr ?? 0) + 1, zug: { spiel: 'hebel', seite: zufall() < 0.5 ? 'links' : 'rechts' } }
+          : w < 0.7 ? { art: 'laufen', x: (kasten.x - f.x) / 9, z: (kasten.z - f.z) / 9, springen: zufall() < 0.4 } : { art: 'laufen', x: zahl(), z: zahl(), springen: zufall() < 0.4 };
+      }
+      r.handeln(s.nr, a);
+    }
+  };
+}
+
+const zeile = (b: Befund): string => `${b.startwert}: ${b.sieger} (${b.grund}, ${b.dauer.toFixed(0)} s)`;
+/** Fünf Runden je Zeile der Ausgabe. */
+export const berichte = (alle: readonly Befund[], schreibe: (text: string) => void): void => { for (let i = 0; i < alle.length; i += 5) schreibe(alle.slice(i, i + 5).map(zeile).join(' · ')); };

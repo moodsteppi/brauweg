@@ -4,10 +4,13 @@
  * Die Tafel ist nach dem Typ des Kerns gebaut: Kommt dort ein Ereignis oder ein Feld dazu, fehlt es hier und die
  * Typprüfung bricht. So prüfen die Tests immer die Form, die der Server wirklich schickt.
  */
-import { DURCHGAENGE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DINGE, DINGMASS, DURCHGAENGE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import type { EreignisInhalt } from '@brauweg/schuhkarton-kern/jagd/typen';
 
-const o = { x: 3, y: 0, z: 4 } as const;
+/** Nah der Hausmitte: Von dort hören die Prüfungen zu, und manches reicht nicht weit. */
+const o = { x: 21, y: 0, z: 13 } as const;
+/** Von jeder Art ein Ding, getrennt danach, was die Hand damit macht. */
+const dinge = (weise: 'heben' | 'wehen') => DINGE.filter((d, i) => DINGMASS[d.art].weise === weise && DINGE.findIndex((x) => x.art === d.art) === i);
 const BEISPIELE: { readonly [A in EreignisInhalt['art']]: readonly Extract<EreignisInhalt, { art: A }>[] } = {
   griffAnlauf: [{ art: 'griffAnlauf', dauer: 0.45, ...o }, { art: 'griffAnlauf', dauer: 0.9, ...o }],
   fehlgriff: [{ art: 'fehlgriff', ...o }],
@@ -15,12 +18,18 @@ const BEISPIELE: { readonly [A in EreignisInhalt['art']]: readonly Extract<Ereig
   entwischt: (['gezappelt', 'losgelassen'] as const).map((grund) => ({ art: 'entwischt', mensch: 0, grund, ...o })),
   imGlas: [{ art: 'imGlas', mensch: 0, glas: 0, faenge: 1 }],
   befreit: [{ art: 'befreit', mensch: 0, glas: 1, von: [1] }],
-  geklopft: [{ art: 'geklopft', ...o }],
+  dingHoch: dinge('heben').map(({ nr }) => ({ art: 'dingHoch', ding: nr, ...o })),
+  dingHin: dinge('heben').map(({ nr }) => ({ art: 'dingHin', ding: nr, ...o })),
+  dingWeg: dinge('wehen').map(({ nr }) => ({ art: 'dingWeg', ding: nr, ...o })),
   sprung: [{ art: 'sprung', mensch: 0, ...o }],
   landung: [{ art: 'landung', mensch: 0, hoehe: 1, ...o }],
   durchgang: DURCHGAENGE.map(({ nr }) => ({ art: 'durchgang', mensch: 0, durchgang: nr, rueck: false, ...o })),
+  knackZug: [{ art: 'knackZug', mensch: 0, gut: true, ...o }, { art: 'knackZug', mensch: 0, gut: false, ...o }],
+  riegel: [{ art: 'riegel', mensch: 0, rest: 1, ...o }, { art: 'riegel', mensch: 0, rest: 0, ...o }],
+  schluessel: [{ art: 'schluessel', mensch: 0, kasten: 2, fehlen: 2, ...o }, { art: 'schluessel', mensch: 0, kasten: 2, fehlen: 0, ...o }],
   ausgangOffen: [{ art: 'ausgangOffen', durchgang: 3, ...o }],
-  geraeusch: (['schritte', 'knarren', 'poltern', 'ruetteln'] as const).map((quelle) => ({ art: 'geraeusch', quelle, x: 3, z: 4 })),
+  bekleckst: [{ art: 'bekleckst', mensch: 0, farbe: 1, ...o }],
+  geraeusch: (['schritte', 'poltern', 'ruetteln', 'scheppern', 'knacken', 'fluestern'] as const).map((quelle) => ({ art: 'geraeusch', quelle, x: o.x, z: o.z })),
   entkommen: [{ art: 'entkommen', mensch: 0 }],
   alienRuf: (['kessel', 'fliege', 'suppe', 'kabel', 'socken'] as const).map((spiel) => ({ art: 'alienRuf', spiel })),
   alienGeht: [{ art: 'alienGeht' }],

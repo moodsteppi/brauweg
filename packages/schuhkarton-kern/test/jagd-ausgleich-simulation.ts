@@ -1,7 +1,7 @@
 /**
  * Misst den Ausgleich der Fangjagd: Bots gegen Bots, je Besetzung. Aufruf nach dem Bauen:
  * `node dist/test/jagd-ausgleich-simulation.js [Runden] [--menschen 1,2,3] [--staerke mittel] [--alien schwer]
- *  [--faeden 6] [--ab 1] [--setze '{"JAGD.geduld":4,"DURCHGANG.aufdruecken":6}']`.
+ *  [--faeden 6] [--ab 1] [--setze '{"JAGD.geduld":4,"JE_ZAHL.1.riegel":4}']`.
  *
  * Ohne `--staerke` nur mittel, denn im Spiel laufen Bots immer auf mittel. `--staerke leicht,mittel,schwer` rechnet alle drei;
  *   der Ausgleich von leicht und schwer ruht, bis es eine Schwierigkeitswahl gibt.
@@ -12,7 +12,7 @@
 import { availableParallelism, constants, setPriority } from 'node:os';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { botAlienMit } from '../src/jagd/bots/alien.js';
-import { DURCHGAENGE } from '../src/jagd/arena.js';
+import { DURCHGAENGE, raumBei, versteckBei } from '../src/jagd/arena.js';
 import { botMenschMit } from '../src/jagd/bots/mensch.js';
 import * as BOTWERTE from '../src/jagd/bots/werte.js';
 import type { BotKontext, Endgrund, Ereignis, MenschId, Regelteil } from '../src/jagd/typen.js';
@@ -32,14 +32,21 @@ interface Befund {
   rechenzeit: number;
   /** Wie oft jemand durch diesen Durchgang kam, je Nummer. */
   durch: number[];
-  /** Wie viele Ausgänge aufgedrückt wurden. */
-  aufgedrueckt: number;
-  /** Wann der Erste aus dem Startraum war. */
+  /** Wie viele Ausgänge aufgebrochen wurden, wie viele Riegel dafür und wie viele Züge danebengingen. */
+  aufgebrochen: number;
+  riegel: number;
+  verzogen: number;
+  /** Wann der Erste aus dem Karton war, wann der erste Riegel sprang und wann alle Schlüssel da waren. */
   ausStart: number | null;
-  /** Figuren mal Sekunden frei im Haus, und wie viele davon das Alien sie sah. */
+  ersterRiegel: number | null;
+  schluessel: number | null;
+  /** Figuren mal Sekunden frei im Haus; wie viele davon das Alien sie sah und wie viele sie in einem Versteck saßen. */
   frei: number;
   gesehen: number;
-  geklopft: number;
+  versteckt: number;
+  /** Wie viele Dinge es hob oder wegwehte, und wie oft dabei jemand zum Vorschein kam. */
+  bewegt: number;
+  entdeckt: number;
   faenge: number;
   griffe: number;
   /** Ausgeholt und danebengegriffen. Nur daran merkt ein Mensch, ob das Alien etwas tut. */
@@ -71,22 +78,26 @@ function spiele(a: Auftrag): Befund {
     b.teil.start(b.k);
   }
   const zuletzt = new Map<MenschId, number>();
-  const b: Befund = { auftrag: a, sieg: false, grund: 'zeitUm', dauer: 0, rechenzeit: 0, durch: DURCHGAENGE.map(() => 0), aufgedrueckt: 0, ausStart: null, frei: 0, gesehen: 0, geklopft: 0, faenge: 0, griffe: 0, versuche: 0, daneben: 0, ruhe: [], entwischt: 0, fluchten: [], befreiungen: [], rufe: 0, weg: [] };
+  const b: Befund = { auftrag: a, sieg: false, grund: 'zeitUm', dauer: 0, rechenzeit: 0, durch: DURCHGAENGE.map(() => 0), aufgebrochen: 0, riegel: 0, verzogen: 0, ausStart: null, ersterRiegel: null, schluessel: null, frei: 0, gesehen: 0, versteckt: 0, bewegt: 0, entdeckt: 0, faenge: 0, griffe: 0, versuche: 0, daneben: 0, ruhe: [], entwischt: 0, fluchten: [], befreiungen: [], rufe: 0, weg: [] };
   let nr = 0, da = 0, wegSeit: number | null = null;
   while (!r.vorbei) {
+    const unter = welt.menschen.map((f) => (f.ort === 'haus' && f.imGlas === null ? versteckBei(f.x, f.y, f.z, welt.dinge)?.nr ?? null : null));
     r.schritt();
     const weg = welt.alien.pflicht !== null && welt.alien.pflicht.stufe !== 'ruf';
     if (!weg) da += DT;
     if (weg) wegSeit ??= welt.zeit;
     else if (wegSeit !== null) { b.weg.push(welt.zeit - wegSeit); wegSeit = null; }
-    for (const f of welt.menschen) if (f.ort === 'haus' && f.imGlas === null) { b.frei += DT; if (siehtMensch(welt, f)) b.gesehen += DT; }
+    for (const f of welt.menschen) if (f.ort === 'haus' && f.imGlas === null) { b.frei += DT; if (siehtMensch(welt, f)) b.gesehen += DT; if (f.verdeckt) b.versteckt += DT; if (raumBei(f.x, f.z) === 'haus') b.ausStart ??= welt.zeit; }
     for (const { ereignis: e } of innen.gemerkt) {
       if (e.nr <= nr) continue;
       nr = e.nr;
       switch (e.art) {
-        case 'durchgang': b.durch[e.durchgang]!++; zuletzt.set(e.mensch, e.durchgang); if (!DURCHGAENGE[e.durchgang]!.hinaus) b.ausStart ??= e.um; break;
-        case 'ausgangOffen': b.aufgedrueckt++; break;
-        case 'geklopft': b.geklopft++; break;
+        case 'durchgang': b.durch[e.durchgang]!++; zuletzt.set(e.mensch, e.durchgang); break;
+        case 'ausgangOffen': b.aufgebrochen++; break;
+        case 'schluessel': if (e.fehlen === 0) b.schluessel ??= e.um; break;
+        case 'riegel': b.riegel++; b.ersterRiegel ??= e.um; break;
+        case 'knackZug': if (!e.gut) b.verzogen++; break;
+        case 'dingHoch': case 'dingWeg': b.bewegt++; if (unter.includes(e.ding)) b.entdeckt++; break;
         case 'griffAnlauf': b.versuche++; b.ruhe.push(da); da = 0; break;
         case 'fehlgriff': b.daneben++; break;
         case 'gegriffen': b.griffe++; break;
@@ -124,11 +135,11 @@ function zeile(name: string, l: Befund[]): void {
   const kurz = l.filter((b) => b.dauer < KURZ), kuerzeste = l.reduce((a, b) => (b.dauer < a.dauer ? b : a));
   const kurzNach = [...new Set(kurz.map((b) => b.grund))].map((g) => `, ${g} ${kurz.filter((b) => b.grund === g).length}`).join('');
   console.log(`  unter ${KURZ} s ${prozent(kurz.length, n)} ${unsicher(kurz.length, n)} (${kurz.length} Runden${kurzNach}) · kürzeste ${kuerzeste.dauer.toFixed(0)} s (${kuerzeste.grund}, ${kuerzeste.auftrag.menschen} Menschen, Startwert ${kuerzeste.auftrag.startwert}) · Rechenzeit ${mittel(l.map((b) => b.rechenzeit)).toFixed(0)} ms je Runde`);
-  console.log(`  je Runde: Griffe ${jeRunde((b) => b.griffe)} · entwischt ${jeRunde((b) => b.entwischt)} · Fänge ${jeRunde((b) => b.faenge)} · Befreiungen ${jeRunde((b) => b.befreiungen.length)} · Ausgänge aufgedrückt ${jeRunde((b) => b.aufgedrueckt)}`);
-  console.log(`  Alien: ${jeRunde((b) => b.versuche)} Anläufe je Runde, ${jeRunde((b) => b.daneben)} daneben, einer alle ${mittel(l.flatMap((b) => b.ruhe)).toFixed(1)} s, geklopft ${jeRunde((b) => b.geklopft)}; sieht freie Menschen ${prozent(summe((b) => b.gesehen), summe((b) => b.frei)).trim()} der Zeit`);
+  console.log(`  je Runde: Griffe ${jeRunde((b) => b.griffe)} · entwischt ${jeRunde((b) => b.entwischt)} · Fänge ${jeRunde((b) => b.faenge)} · Befreiungen ${jeRunde((b) => b.befreiungen.length)} · Riegel ${jeRunde((b) => b.riegel)} · Ausgänge aufgebrochen ${jeRunde((b) => b.aufgebrochen)} · Züge daneben ${jeRunde((b) => b.verzogen)}`);
+  console.log(`  Alien: ${jeRunde((b) => b.versuche)} Anläufe je Runde, ${jeRunde((b) => b.daneben)} daneben, einer alle ${mittel(l.flatMap((b) => b.ruhe)).toFixed(1)} s, ${jeRunde((b) => b.bewegt)} Dinge bewegt, darunter jemand ${jeRunde((b) => b.entdeckt)}; sieht freie Menschen ${prozent(summe((b) => b.gesehen), summe((b) => b.frei)).trim()} der Zeit, versteckt sind sie ${prozent(summe((b) => b.versteckt), summe((b) => b.frei)).trim()}`);
   console.log(`  weg: ${jeRunde((b) => b.rufe)} Rufe, je Mal ${mittel(weg).toFixed(1)} s, ${prozent(wegAnteil, 1).trim()} der Zeit · Fluchten dabei ${prozent(fluchten.filter((f) => f.weg).length, fluchten.length).trim()} ${unsicher(fluchten.filter((f) => f.weg).length, fluchten.length)} von ${fluchten.length} · Befreiungen dabei ${prozent(frei.filter(Boolean).length, frei.length).trim()} von ${frei.length}`);
   const erste = l.flatMap((b) => (b.ausStart === null ? [] : [b.ausStart])), breit = (t: string): string => t.padStart(10);
-  console.log(`  aus dem Startraum nach ${mittel(erste).toFixed(0)} s`);
+  console.log(`  aus dem Karton nach ${mittel(erste).toFixed(1)} s, erster Riegel nach ${mittel(l.flatMap((b) => (b.ersterRiegel === null ? [] : [b.ersterRiegel]))).toFixed(0)} s, alle Schlüssel nach ${mittel(l.flatMap((b) => (b.schluessel === null ? [] : [b.schluessel]))).toFixed(0)} s (${prozent(l.filter((b) => b.schluessel !== null).length, n).trim()} der Runden)`);
   console.log(`  ${'Durchgang'.padEnd(14)}${DURCHGAENGE.map((d) => breit(d.art)).join('')}`);
   console.log(`  ${'je Runde'.padEnd(14)}${DURCHGAENGE.map((d) => breit((summe((b) => b.durch[d.nr]!) / n).toFixed(2))).join('')}`);
   console.log(`  ${'Fluchten'.padEnd(14)}${DURCHGAENGE.map((d) => breit(d.hinaus ? prozent(fluchten.filter((f) => f.durch === d.nr).length, fluchten.length).trim() : '')).join('')}`);

@@ -31,9 +31,11 @@ function spiele(sitz: 0 | 1) {
 describe('Das Alien geht weg', () => {
   it('zeigt danach nie eine Figur, wo sie vorher stand, und die Hand liegt, wo der Server sie hat', () => {
     const s = spiele(0), m = s.r.welt.menschen[0]!, stufe = () => s.r.welt.alien.pflicht?.stufe;
+    // Am Anfang ist es schon fort. Hier geht es ums Weggehen, also um den ersten Ruf danach. Die Figur steht im Licht seiner Hand.
+    s.bis(() => stufe() === undefined);
     s.bis(() => stufe() === 'ruf');
-    Object.assign(m, neueLauffigur({ x: 9.6, y: 0, z: 14.6 }, 0));
-    s.a.fuehre({ x: 6, z: 15.6 }, true);
+    Object.assign(m, neueLauffigur({ x: HANDSTART.x + 3, y: 0, z: HANDSTART.z - 2 }, 0));
+    s.a.fuehre({ x: HANDSTART.x - 3, z: HANDSTART.z }, true);
     s.takt();
     expect(s.a.handFrei).toBe(true);
     s.bilder.length = 0;
@@ -46,11 +48,11 @@ describe('Das Alien geht weg', () => {
 
     expect(s.a.handFrei).toBe(false);
     s.gesendet.length = 0;
-    s.a.fuehre({ x: 3, z: 3 }, true); s.a.klopfen();
+    s.a.fuehre({ x: 3, z: 3 }, true);
     s.takt();
     expect(s.gesendet).toEqual([]);
 
-    Object.assign(m, neueLauffigur({ x: 10.4, y: 0, z: 12.6 }, 0));
+    Object.assign(m, neueLauffigur({ x: HANDSTART.x + 2, y: 0, z: HANDSTART.z - 4 }, 0));
     s.bis(() => stufe() === 'kommt');
     s.takt();
     expect(s.a.handFrei).toBe(false);
@@ -60,7 +62,7 @@ describe('Das Alien geht weg', () => {
     expect(s.bilder.filter((b) => b.frisch)).toHaveLength(1);
     expect(s.bilder[0]!.frisch).toBe(true);
     for (const b of s.bilder) {
-      expect(ortVon(b.von, b.bis, b.t, m.id)!.x).toBeCloseTo(10.4, 1);
+      expect(ortVon(b.von, b.bis, b.t, m.id)!.x).toBeCloseTo(HANDSTART.x + 2, 1);
       expect(b.hand!.x).toBeCloseTo(HANDSTART.x, 1);
       expect(b.hand!.z).toBeCloseTo(HANDSTART.z, 1);
     }

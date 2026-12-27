@@ -101,17 +101,17 @@ export interface Pflichtbild {
 export const leeresBild = (): Pflichtbild => ({
   x: 0, y: 0, z: 0, dreh: 0, steht: 0, schritt: 0, lauschen: 0, kopfHoch: 0, kopfSeit: 0, nicken: 0, neigung: 0,
   schau: 0, schauX: 12, schauY: 0.8, schauZ: 6, unruhe: 0, stuetz: 1, stuhlX: 0, stuhlZ: 0, stuhlDreh: 0,
-  licht: 0, schatten: 0, schattenX: 40, schattenGross: 0.6, kessel: 0, fliege: 0, suppe: 0, kabel: 0, socken: 0,
+  licht: 0, schatten: 0, schattenX: 25, schattenGross: 0.6, kessel: 0, fliege: 0, suppe: 0, kabel: 0, socken: 0,
 });
 const LEER = leeresBild();
 const FELDER = Object.keys(LEER) as (keyof Pflichtbild)[];
 
 /** Ab diesem Versatz ist es durch die Tür und wird nicht mehr gezeichnet. */
-export const FORT = 49;
+export const FORT = 58;
 /** So weit hebt es sich beim Aufstehen. Höher verschwände der Kopf für jeden im Haus über dem Bildrand. */
 const HUB = 8;
-/** Weg vom Stuhl zur Tür: erst hinter dem Tisch entlang (Ecke bei x 35, z 24), dann hinaus. */
-const WEG: readonly (readonly [number, number])[] = [[0, 0], [20, 3], [38, -1], [53, -20]];
+/** Weg vom Stuhl zur Tür: erst hinter dem Tisch entlang (Ecke 36 weiter rechts, 7 weiter vorn), dann hinaus. */
+const WEG: readonly (readonly [number, number])[] = [[0, 0], [26, 3], [48, -1], [62, -20]];
 
 function aufWeg(b: Pflichtbild, s: number): void {
   const u = 1 - s;
@@ -219,7 +219,7 @@ function kommt(b: Pflichtbild, t: number): void {
   // Erst nur der Schatten: Er schiebt sich in den Lichtschein und wächst mit jedem Schritt.
   b.licht = stufe(2.3, 1.7, t);
   b.schatten = stufe(0, 0.2, t) * stufe(1.65, 1.2, t);
-  b.schattenX = mische(29, 8, stufe(0.05, 1.15, t));
+  b.schattenX = mische(14, -7, stufe(0.05, 1.15, t));
   b.schattenGross = mische(0.7, 1.12, stufe(0.05, 1.2, t));
   aufWeg(b, 1 - stufe(0.55, 1.62, t));
   const ab = stufe(1.6, 2, t);

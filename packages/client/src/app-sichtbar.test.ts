@@ -6,6 +6,8 @@ import { afterEach, expect, it, vi } from 'vitest';
  * Türchen. Die Partykiste ist in der App zu sehen.
  */
 afterEach(() => {
+  vi.doUnmock('./laufzeit');
+  vi.unstubAllGlobals();
   vi.resetModules();
 });
 
@@ -49,5 +51,27 @@ it('App gegen einen alten Server: kein Poker, Partykiste jugendfrei', async () =
   expect(spielartErlaubt('partykiste', 'eskalation')).toBe(false);
   const doko = { trinkmodus: true };
   expect(jugendfrei('doppelkopf', doko)).toBe(doko);
-  vi.doUnmock('./laufzeit');
+});
+
+/*
+ * Türchen 9 ist in der alten Produktion offen und führt dort zu Poker. Der neue
+ * Server schickt der App dafür selbst ein Türchen ohne Spiel.
+ */
+it('App gegen einen alten Server: Im Kalender steht statt Poker eine Überraschung', async () => {
+  vi.doMock('./laufzeit', async (echt) => ({ ...(await echt<typeof import('./laufzeit')>()), inApp: true }));
+  const tueren = [
+    { tag: 3, zustand: 'offen', spiel: 'skat' },
+    { tag: 9, zustand: 'offen', spiel: 'easypoker' },
+    { tag: 27, zustand: 'heute' },
+  ];
+  vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ({ aktiv: true, tag: 27, jahr: 2026, tueren }) })));
+  // Zuerst umfang.ts: Laedt api.ts es ueber das echte laufzeit.ts, sieht es `inApp` noch als falsch.
+  const { setzeNichtHier } = await import('./umfang');
+  const { api } = await import('./api');
+  const ohnePoker = [tueren[0], { tag: 9, zustand: 'offen' }, tueren[2]];
+  expect((await api.kalender()).tueren).toEqual(ohnePoker);
+  expect((await api.kalenderBelohnung('skat')).tueren).toEqual(ohnePoker);
+  // Nennt der Server eine Liste, gilt die: Auf der Webseite bleibt Poker im Kalender.
+  setzeNichtHier([]);
+  expect((await api.kalender()).tueren).toEqual(tueren);
 });

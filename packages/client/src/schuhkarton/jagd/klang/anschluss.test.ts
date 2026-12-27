@@ -12,7 +12,7 @@ vi.mock('../klang', () => ({
     return k;
   },
 }));
-import { dauerklaenge, lageAus, ortZu, verbindeJagdKlang } from './anschluss';
+import { dauerklaenge, lageAus, ohrAus, ortZu, verbindeJagdKlang } from './anschluss';
 
 const runde = (): Runde => new Runde({ startwert: 3, sitze: [{ rolle: 'alien', name: 'A', bot: false }, { rolle: 'mensch', name: 'M', bot: false }, { rolle: 'mensch', name: 'N', bot: false }] });
 const sicht = (rolle: Rolle = 'mensch', f: (s: Sicht) => void = () => {}): Sicht => {
@@ -42,10 +42,18 @@ describe('Was die Sicht hergibt', () => {
     expect(ortZu(mit({ art: 'befreit', mensch: 0, glas: 1, von: [] }), s)).toEqual(g);
     expect(ortZu(mit({ art: 'endspurt' }), s)).toBeUndefined();
   });
+  it('Menschen hören aus der Kamera, das Alien unter seiner Hand', () => {
+    const kamera = { x: 24, y: 55, z: 50, blick: { x: 0, z: -1 } };
+    const alien = sicht('alien', (s) => { s.alien.hand = { x: 40, y: 3, z: 6 }; }), mensch = sicht();
+    expect(ohrAus(alien, kamera)).toEqual({ x: 40, y: 0, z: 6, blick: kamera.blick });
+    expect(ohrAus(mensch, kamera)).toBe(kamera);
+    const ich = mensch.menschen.find((m) => m.id === mensch.ich.mensch)!;
+    expect(ohrAus(mensch)).toMatchObject({ x: ich.x, y: ich.y, z: ich.z });
+  });
   it('macht aus Zuständen Dauerklänge', () => {
     const namen = (f: (s: Sicht) => void, vorher: Sicht | null = null) => dauerklaenge(sicht('mensch', f), vorher).map((r) => r.name);
     expect(namen(() => {})).toEqual([]);
-    expect(namen((s) => { s.menschen[0]!.zustand = 'drueckt'; s.menschen[1]!.zustand = 'befreit'; })).toEqual(['ruettelt', 'aufschrauben']);
+    expect(namen((s) => { s.menschen[0]!.zustand = 'knackt'; s.menschen[1]!.zustand = 'befreit'; })).toEqual(['nesteln', 'aufschrauben']);
     expect(namen((s) => { s.menschen[0]!.zappeln = 0.4; }, sicht())).toEqual(['zappeln']);
   });
 });

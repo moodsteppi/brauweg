@@ -1,7 +1,7 @@
 /**
  * Wie eine Sicht über die Leitung geht, ohne sie zu füllen.
  *
- * Eine volle Sicht wiegt rund 4 kB, 20-mal je Sekunde wären das 80 kB. Das meiste davon weiß das Gerät schon oder kann es
+ * Eine volle Sicht wiegt rund 8 kB, 20-mal je Sekunde wären das 160 kB. Das meiste davon weiß das Gerät schon oder kann es
  * ausrechnen. Beide Seiten halten deshalb dieselbe letzte Sicht und tun dasselbe:
  *
  *  1. `laufeWeiter`: was in einem Takt ohne Zutun passiert (Uhr, ablaufende Pausen);
@@ -78,7 +78,7 @@ function laufeWeiter(alt: Sicht): Sicht {
   const { eigen } = alt.alien;
   return {
     ...alt, takt: alt.takt + 1, zeit, uhr: { ...alt.uhr, rest, phase }, ereignisse: [],
-    alien: eigen ? { ...alt.alien, eigen: { griffPause: ablaufend(eigen.griffPause), klopfPause: ablaufend(eigen.klopfPause) } } : alt.alien,
+    alien: eigen ? { ...alt.alien, eigen: { griffPause: ablaufend(eigen.griffPause) } } : alt.alien,
   };
 }
 

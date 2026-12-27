@@ -6,8 +6,10 @@
  */
 import { useEffect, useRef, useState } from 'react';
 
-import type { MenschId, MenschSicht, Phase, Punkt, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { GLASWERTE, KLOPFEN } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { DURCHGAENGE, KAESTEN, KARTON, OEFFNUNG } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { alleSchluessel } from '@brauweg/schuhkarton-kern/jagd/tun';
+import type { MenschId, MenschSicht, Phase, Punkt, Schluessel, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { GLASWERTE } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { hinweisAlien, hinweisMensch, imStartraum, type Hinweis, type Seit } from './hinweis';
 import { wasTutTun, type Tat } from './tun';
@@ -29,13 +31,10 @@ export function richtung(von: Punkt, nach: Punkt, gier: number): number {
 export function merke(vorher: Seit | null, sicht: Sicht): Seit {
   const { zeit } = sicht, alt = vorher && zeit >= vorher.zuletzt ? vorher : null;
   const stufe = sicht.alien.pflicht?.stufe ?? null, { phase } = sicht.uhr;
-  const ich = sicht.menschen.find((m) => m.id === sicht.ich.mensch);
-  // Im Durchgang noch nicht: Der Satz soll nicht stehen, während man im Spalt steckt und nichts tun kann.
-  const imHaus = ich !== undefined && ich.gang === null && ich.imGlas === null && !imStartraum(ich);
   return {
     stufe, stufeSeit: alt?.stufe === stufe ? alt.stufeSeit : zeit,
     phase, phaseSeit: alt?.phase === phase ? alt.phaseSeit : zeit,
-    hausSeit: alt?.hausSeit ?? (imHaus ? zeit : null),
+    schluesselSeit: alt?.schluesselSeit ?? (alleSchluessel(sicht.schluessel) ? zeit : null),
     zuletzt: zeit,
   };
 }
@@ -48,39 +47,58 @@ export interface MenschLage {
   drin: boolean;
   /** Steht oder läuft und darf springen. */
   frei: boolean;
+  /** Unter etwas, wo das Alien nichts sieht und nicht greifen kann. */
+  versteckt: boolean;
+  /** Der Weg zum nächsten Kästchen oder, sind alle Schlüssel da, zum nächsten Ausgang. */
+  ziel: Ziel | null;
   tat: Tat;
 }
-export interface Pausenring { /** Restsekunden, 0 = bereit. */ rest: number; /** 0 bis 1, wie weit die Pause um ist. */ stand: number }
+export interface Ziel { art: 'schluessel' | 'ausgang'; grad: number }
 export interface AlienLage {
   /** Der Schirm gehört dem Minispiel. */
   weg: boolean;
-  klopfen: Pausenring;
   uebersicht: boolean;
 }
 export interface Lage {
   rolle: 'mensch' | 'alien';
   phase: Phase;
   rest: number;
+  schluessel: Schluessel;
   andere: Andere[];
   hinweis: Hinweis | null;
   mensch: MenschLage | null;
   alien: AlienLage | null;
 }
 
-function menschLage(sicht: Sicht, id: MenschId, f: MenschSicht | null): MenschLage {
+const weit = (a: Punkt, b: Punkt): number => Math.hypot(a.x - b.x, a.z - b.z);
+/** Aus dem Startraum geht es nur durch die Tür oder das Mauseloch; der Pfeil zeigt dann dorthin statt durch die Wand. */
+const AUS_DEM_KARTON: readonly Punkt[] = [{ x: KARTON.x1, z: (OEFFNUNG.tuer.von + OEFFNUNG.tuer.bis) / 2 }, { x: (OEFFNUNG.loch.von + OEFFNUNG.loch.bis) / 2, z: KARTON.z0 }];
+
+/** Wohin als Nächstes. Ist man schon da, zeigt nichts mehr dorthin: Dann steht dort der Knopf. */
+function zielVon(sicht: Sicht, f: MenschSicht, gier: number): Ziel | null {
+  if (f.imGlas !== null || f.gang !== null || f.zustand === 'zappelt') return null;
+  const alle = alleSchluessel(sicht.schluessel);
+  let orte: readonly Punkt[] = alle ? [] : KAESTEN.filter((k) => sicht.kaesten[k.nr]?.zustand === 'zu');
+  if (alle) for (const zustand of ['offen', 'verriegelt'] as const) if (!orte.length) orte = DURCHGAENGE.filter((d) => d.hinaus && sicht.durchgaenge[d.nr]?.zustand === zustand).map((d) => d.a);
+  if (!orte.length) return null;
+  const wege = imStartraum(f)
+    ? orte.flatMap((o) => AUS_DEM_KARTON.map((t) => ({ hin: t, laenge: weit(f, t) + weit(t, o) })))
+    : orte.map((o) => ({ hin: o, laenge: weit(f, o) }));
+  const { hin } = wege.reduce((a, b) => (b.laenge < a.laenge ? b : a));
+  return weit(f, hin) < 1.2 ? null : { art: alle ? 'ausgang' : 'schluessel', grad: richtung(f, hin, gier) };
+}
+
+function menschLage(sicht: Sicht, id: MenschId, f: MenschSicht | null, gier: number): MenschLage {
   const tat: Tat = f ? wasTutTun(sicht, f) : { art: 'nichts', stand: null, laeuft: false };
   return {
     leben: GLASWERTE.leben - (sicht.stand.find((s) => s.id === id)?.faenge ?? 0),
     drin: f !== null,
-    frei: f !== null && !['zappeln', 'helfen', 'warten', 'benommen', 'unterwegs'].includes(tat.art),
+    frei: f !== null && !['zappeln', 'helfen', 'warten', 'unterwegs'].includes(tat.art),
+    versteckt: f?.geheim?.verdeckt === true && f.imGlas === null,
+    ziel: f && zielVon(sicht, f, gier),
     tat: { ...tat, stand: tat.stand === null ? null : hundertstel(tat.stand) },
   };
 }
-
-const ring = (rest: number, ganz: number): Pausenring => ({ rest: Math.ceil(rest), stand: hundertstel(1 - Math.min(1, rest / ganz)) });
-
-/** Am Anfang ist die Pause länger als sonst, siehe KLOPFEN.anfangs. Der Ring läuft trotzdem gleichmäßig zu. */
-const klopfring = (rest: number, zeit: number): Pausenring => ring(rest, zeit < KLOPFEN.anfangs ? KLOPFEN.anfangs : KLOPFEN.pause);
 
 /** Wie das eigene Bild gerade steht. */
 export interface Blick { gier: number; uebersicht: boolean }
@@ -88,9 +106,9 @@ export interface Blick { gier: number; uebersicht: boolean }
 export function lageAus(sicht: Sicht, seit: Seit, blick: Blick = { gier: Math.PI, uebersicht: false }): Lage {
   const { ich, alien } = sicht, stufe = alien.pflicht?.stufe ?? null, istAlien = ich.rolle === 'alien';
   const f = ich.mensch === null ? null : sicht.menschen.find((m) => m.id === ich.mensch) ?? null;
-  const mensch = ich.mensch === null ? null : menschLage(sicht, ich.mensch, f);
+  const mensch = ich.mensch === null ? null : menschLage(sicht, ich.mensch, f, blick.gier);
   return {
-    rolle: ich.rolle, phase: sicht.uhr.phase, rest: Math.ceil(sicht.uhr.rest),
+    rolle: ich.rolle, phase: sicht.uhr.phase, rest: Math.ceil(sicht.uhr.rest), schluessel: { ...sicht.schluessel },
     andere: sicht.stand.flatMap((s): Andere[] => {
       if (s.id === ich.mensch || s.lage === 'haus') return [];
       const glas = s.lage === 'glas' ? sicht.glaeser.find((g) => g.insassen.includes(s.id)) : undefined;
@@ -98,7 +116,7 @@ export function lageAus(sicht: Sicht, seit: Seit, blick: Blick = { gier: Math.PI
     }),
     hinweis: istAlien ? hinweisAlien(sicht, seit) : hinweisMensch(sicht, f, mensch?.tat ?? null, seit),
     mensch,
-    alien: istAlien ? { weg: stufe !== null && stufe !== 'ruf', klopfen: klopfring(alien.eigen?.klopfPause ?? 0, sicht.zeit), uebersicht: blick.uebersicht } : null,
+    alien: istAlien ? { weg: stufe !== null && stufe !== 'ruf', uebersicht: blick.uebersicht } : null,
   };
 }
 

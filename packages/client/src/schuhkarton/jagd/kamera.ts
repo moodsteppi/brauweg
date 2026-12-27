@@ -2,12 +2,11 @@
  * Die zwei Kameras der Fangjagd. Nur Rechnen: kein three.js, kein Browser, damit jede Regel hier geprüft werden kann.
  *
  * Mensch: schräg von hinten und frei drehbar, sie schwenkt beim Laufen sanft nach. Wände halten sie nicht auf: Was zwischen ihr und
- * der Figur steht, nimmt `freiblick.ts` weg. In Räumen von fünf Metern stünde sie sonst ständig an einer Wand und kröche der Figur in
- * den Nacken.
+ * der Figur steht, nimmt `freiblick.ts` weg. Im Schuhkarton stünde sie sonst ständig an einer Wand und kröche der Figur in den Nacken.
  * Alien: folgt der Hand; wie breit ihr Bild ist, hängt am Seitenverhältnis. Herausgezoomt zeigt sie das ganze Haus.
  */
-import { FEST, flaecheUnter, INNEN, klemme, liegtUeber, TISCH, WAENDE } from '@brauweg/schuhkarton-kern/jagd/arena';
-import type { Punkt, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { dingFlaeche, FEST, flaecheUnter, INNEN, klemme, liegtUeber, TISCH, WAENDE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import type { DingStand, Flaeche, Punkt, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { MENSCH } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 export interface Kameralage {
@@ -133,9 +132,16 @@ const HALB = Math.tan((ALIEN_OEFFNUNG * Math.PI) / 360);
 /** Weiter weg steht sie auch in der Übersicht nicht, sonst stünde sie hinter der Zimmerwand. Hochkant geht dafür das Bild weiter auf. */
 const WEITWEG = 60;
 const MITTE = { x: (INNEN.x0 + INNEN.x1) / 2, z: (INNEN.z0 + INNEN.z1) / 2 } as const;
+/** Darauf schaut die Übersicht, und so viel Luft bleibt ringsum. */
+const UEBERSICHT_Z = MITTE.z + 1.1, RAND = 1.03;
+
+/** Ab diesem Abstand zu ihrem Ziel gilt sie als unterwegs; die letzten Zentimeter schleicht sie nur noch hinein. */
+const FAEHRT = 0.25;
 
 export class Alienkamera {
   uebersicht = false;
+  /** Zieht sie der Hand gerade nach? In der Übersicht steht sie. */
+  faehrt = false;
   private x: number = MITTE.x;
   private z: number = MITTE.z;
   private weite = 0;
@@ -143,9 +149,9 @@ export class Alienkamera {
 
   private haelt = false;
 
-  neu(): void { this.gestellt = this.haelt = false; this.uebersicht = false; this.weite = 0; }
+  neu(): void { this.gestellt = this.haelt = this.faehrt = false; this.uebersicht = false; this.weite = 0; }
   /**
-   * Bleibt stehen, bis die Hand wieder in ihrem Bild ist. Nach der Rückkehr liegt sie über dem Startraum, geschaut hat man aber
+   * Bleibt stehen, bis die Hand wieder in ihrem Bild ist. Nach der Rückkehr liegt sie über der Hausmitte, geschaut hat man aber
    * zuletzt woandershin.
    */
   halte(): void { this.haelt = this.gestellt; }
@@ -158,7 +164,8 @@ export class Alienkamera {
     if (this.haelt) { x = this.x; z = this.z; }
     // Der Rand hält sie an: Ein Streifen Garten bleibt sichtbar, mehr nicht.
     x = zwischen(x, INNEN.x0 - 0.8 + breit / 2, INNEN.x1 + 0.8 - breit / 2);
-    z = zwischen(z, INNEN.z0 + (hoch / 2 - (OBERKANTE + 1.2 - ZIELHOEHE) * c) / s, INNEN.z1 + 0.6 - (hoch / 2 - ZIELHOEHE * c) / s);
+    z = zwischen(z, INNEN.z0 - bisZumRand(hoch, OBERKANTE + 1.2, 1), INNEN.z1 + 0.6 - bisZumRand(hoch, 0, -1));
+    this.faehrt = this.gestellt && !this.uebersicht && Math.hypot(x - this.x, z - this.z) > FAEHRT;
     const folge = this.gestellt ? 3.2 : Infinity;
     this.x = folge === Infinity ? x : naehere(this.x, x, folge, dt);
     this.z = folge === Infinity ? z : naehere(this.z, z, folge, dt);
@@ -167,32 +174,55 @@ export class Alienkamera {
 
     const w = this.weite, breitAlles = INNEN.x1 - INNEN.x0 + 2, hochAlles = (INNEN.z1 - INNEN.z0 + 2.6) * s + OBERKANTE * c;
     const nah = breit / (2 * HALB * seiten), alles = Math.max(breitAlles / seiten, hochAlles), fern = klemme(alles / (2 * HALB) + 2, nah, WEITWEG);
-    const d = nah + (fern - nah) * w, halb = HALB + (Math.max(HALB, alles / (2 * (fern - 2))) - HALB) * w;
-    const zx = this.x + (MITTE.x - this.x) * w, zz = this.z + (MITTE.z - 0.3 - this.z) * w;
+    const d = nah + (fern - nah) * w, halb = HALB + (Math.max(HALB, oeffnungFuer(fern, seiten)) - HALB) * w;
+    const zx = this.x + (MITTE.x - this.x) * w, zz = this.z + (UEBERSICHT_Z - this.z) * w;
     return { ort: { x: zx, y: ZIELHOEHE + d * s, z: zz + d * c }, gier: Math.PI, neigung: ALIEN_NEIGUNG, oeffnung: Math.atan(halb) / (GRAD / 2) };
   }
+}
+/** Die vier Ecken des Hauses, wie sie aus der Übersicht gerade noch hineinmüssen. Vorn ist es der Kamera näher und deshalb breiter. */
+function oeffnungFuer(d: number, seiten: number): number {
+  const s = Math.sin(ALIEN_NEIGUNG), c = Math.cos(ALIEN_NEIGUNG);
+  return Math.max(...[[0, INNEN.z1], [OBERKANTE, INNEN.z0]].map(([y, z]) => {
+    const auf = y! - ZIELHOEHE, vor = z! - UEBERSICHT_Z, tief = d - auf * s - vor * c;
+    return (Math.max(Math.abs(auf * c - vor * s), (INNEN.x1 - INNEN.x0) / 2 / seiten) * RAND) / tief;
+  }));
+}
+/** Wie weit vor (+) oder hinter (−) der Bildmitte etwas auf Höhe `y` liegt, das gerade den oberen (1) oder unteren (−1) Bildrand berührt. */
+function bisZumRand(hoch: number, y: number, rand: 1 | -1): number {
+  const s = Math.sin(ALIEN_NEIGUNG), c = Math.cos(ALIEN_NEIGUNG), auf = y - ZIELHOEHE;
+  return (auf * c - rand * (hoch / 2 - HALB * auf * s)) / (s - rand * HALB * c);
 }
 /** Passt der Bereich nicht hinein, gilt seine Mitte. */
 const zwischen = (w: number, a: number, b: number): number => (a > b ? (a + b) / 2 : klemme(w, a, b));
 
 /** Die Wände sind für das Alien abgeschnitten: Weder zeigt es auf ihre Oberkante, noch liegt die Hand darauf. */
-const GREIFBAR = FEST.filter((f) => !WAENDE.includes(f));
-const HOEHEN = [...new Set(GREIFBAR.map((f) => f.y))].sort((a, b) => b - a);
-/** Worüber die Hand an dieser Stelle schwebt: Tisch, Schrank oder Boden, nie eine Wand. */
-export const hoeheUnter = (p: Punkt): number => flaecheUnter(p.x, p.z, Infinity, GREIFBAR)?.y ?? 0;
+const MOEBELOBEN = FEST.filter((f) => !WAENDE.includes(f));
 /**
- * Worauf ein Sehstrahl zuerst trifft, als Ort für die Hand. Von oben nach unten: Wer auf den Tisch zeigt, meint den Tisch und nicht den
- * Boden dahinter, den eine einzige Ebene bei y = 0 träfe.
+ * Worauf das Alien zeigen kann: Möbel und alles, was gerade steht. Anders als beim Stoßen (`festmacher`) zählen auch Büsche und
+ * Kartons, sonst griffe die Hand hinter ihnen auf den Boden. Je Gerät einmal: Gemerkt wird die Liste zum letzten Stand.
  */
-export function strahlAufArena(ort: Punkt3, r: Punkt3): Punkt | null {
+export function zeigeflaechen(): (dinge: readonly DingStand[]) => readonly Flaeche[] {
+  let da: readonly DingStand[] | null = null, liste: readonly Flaeche[] = MOEBELOBEN;
+  return (dinge) => {
+    if (dinge === da) return liste;
+    da = dinge;
+    return (liste = [...MOEBELOBEN, ...dinge.filter((d) => d.lage === 'steht').map((d) => dingFlaeche(d.nr, d))]);
+  };
+}
+/** Worüber die Hand an dieser Stelle schwebt: Tisch, Schrank oder Boden, nie eine Wand. */
+export const hoeheUnter = (p: Punkt, flaechen: readonly Flaeche[]): number => flaecheUnter(p.x, p.z, Infinity, flaechen)?.y ?? 0;
+/**
+ * Worauf ein Sehstrahl zuerst trifft, als Ort für die Hand. Wer auf den Tisch zeigt, meint den Tisch und nicht den Boden dahinter,
+ * den eine einzige Ebene bei y = 0 träfe.
+ */
+export function strahlAufArena(ort: Punkt3, r: Punkt3, flaechen: readonly Flaeche[]): Punkt | null {
   if (r.y > -1e-3) return null;
-  let boden: Punkt | null = null;
-  for (const h of HOEHEN) {
-    const t = (h - ort.y) / r.y;
-    if (t <= 0) continue;
-    const x = ort.x + r.x * t, z = ort.z + r.z * t;
-    if (h > 0 && GREIFBAR.some((f) => f.y === h && liegtUeber(f, x, z))) return { x, z };
-    boden = { x, z };
+  const auf = (h: number): { t: number; x: number; z: number } => { const t = (h - ort.y) / r.y; return { t, x: ort.x + r.x * t, z: ort.z + r.z * t }; };
+  let best = auf(0);
+  if (best.t <= 0) return null;
+  for (const f of flaechen) {
+    const p = auf(f.y);
+    if (p.t > 0 && p.t < best.t && liegtUeber(f, p.x, p.z)) best = p;
   }
-  return boden && { x: klemme(boden.x, TISCH.x0, TISCH.x1), z: klemme(boden.z, TISCH.z0, TISCH.z1) };
+  return { x: klemme(best.x, TISCH.x0, TISCH.x1), z: klemme(best.z, TISCH.z0, TISCH.z1) };
 }

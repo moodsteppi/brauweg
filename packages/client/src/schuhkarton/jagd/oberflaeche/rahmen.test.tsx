@@ -27,8 +27,8 @@ describe('Anleitung', () => {
       const satz = b.querySelector('p')!.textContent!;
       expect(satz).not.toContain('schuhkarton.'); expect(satz.split(/\s+/).length, satz).toBeLessThanOrEqual(12);
     }
-    // Das Alien muss weg: kommt in beiden Rollen vor.
-    expect(bilder.at(-1)!.textContent).toMatch(rolle === 'mensch' ? /wenn das Alien weg ist|while the alien is away/i : /Ruft dich|calls|leave/i);
+    // Zuletzt, worauf es ankommt: der Weg hinaus, und dass das Alien zwischendurch wegmuss.
+    expect(bilder.at(-1)!.textContent).toMatch(rolle === 'mensch' ? /Ausgang|exit/i : /Ruft dich|calls|leave/i);
   });
   it('wechselt die Rolle, Escape schließt, „Kurz üben“ öffnet die Übung dieser Rolle', () => {
     const fertig = vi.fn();
@@ -43,8 +43,8 @@ describe('Anleitung', () => {
 });
 
 describe('Übung', () => {
-  it.each(['mensch', 'alien'] as const)('%s: dauert höchstens 60 s, auch wenn niemand etwas tut, und immer nur ein Hinweis', (rolle) => {
-    expect(UEBUNGSZEIT).toBeLessThanOrEqual(60);
+  it.each(['mensch', 'alien'] as const)('%s: dauert höchstens 90 s, auch wenn niemand etwas tut, und immer nur ein Hinweis', (rolle) => {
+    expect(UEBUNGSZEIT).toBeLessThanOrEqual(90);
     vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance', 'setTimeout', 'clearTimeout'] });
     render(<Uebung rolle={rolle} onFertig={() => undefined} />);
     expect(document.querySelectorAll('.skj-hinweis')).toHaveLength(1);

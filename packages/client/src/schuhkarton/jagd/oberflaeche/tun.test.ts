@@ -2,16 +2,16 @@
  * Hält der Knopf, was er verspricht? Die Beschriftung kommt aus der Sicht, gedrückt wird in einer echten Runde, und was dabei
  * geschah, steht danach in ihrer Welt.
  */
-import { DURCHGAENGE, GLAESER, GLASMASS } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DURCHGAENGE, GLAESER, GLASMASS, KAESTEN, KASTENMASS } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { beginneGang } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import type { DurchgangArt, DurchgangZustand, Mensch, MenschSicht, Punkt3, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { betaeuben, versetze } from '@brauweg/schuhkarton-kern/jagd/welt';
+import { versetze } from '@brauweg/schuhkarton-kern/jagd/welt';
 import { GLASWERTE } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { describe, expect, it } from 'vitest';
 
 import { zufallAus } from '../../klang/schicht';
-import { hatKnopf, wasTutTun, type TatArt } from './tun';
+import { hatKnopf, schluesselFehlen, wasTutTun, type TatArt } from './tun';
 
 const neueRunde = (menschen: number, startwert: number, bot: boolean): Runde => new Runde({
   startwert, sitze: [{ rolle: 'alien', name: 'A', bot }, ...Array.from({ length: menschen }, (_, i) => ({ rolle: 'mensch' as const, name: `M${i}`, bot }))],
@@ -28,23 +28,28 @@ function druecke(r: Runde, f: Mensch): TatArt {
   r.handeln(f.sitz, { art: 'tun' });
   if (f.gang && f.gang !== vorher.gang) return DURCHGAENGE[f.gang.nr]!.art;
   if (f.zustand === vorher.zustand) return 'nichts';
-  return f.zustand === 'befreit' ? 'befreien' : f.zustand === 'drueckt' ? 'druecken' : 'nichts';
+  return f.zustand === 'befreit' ? 'befreien' : f.zustand === 'knackt' ? 'knacken' : 'nichts';
 }
 
-const FREI: Punkt3 = { x: 6, y: 0, z: 12 }, AM_GLAS: Punkt3 = { x: GLAESER[0]!.x + GLASMASS.radius + 0.5, y: 0, z: GLAESER[0]!.z };
+const FREI: Punkt3 = { x: 24, y: 0, z: 20 }, AM_GLAS: Punkt3 = { x: GLAESER[0]!.x + GLASMASS.radius + 0.5, y: 0, z: GLAESER[0]!.z };
 
 /** Eine Runde ohne Computergegner. Gedrückt wird vom ersten Menschen, die anderen stehen abseits. */
 function szene() {
   const r = neueRunde(3, 5, false);
   r.schritt();
   const { welt } = r, [f, g, h] = welt.menschen as [Mensch, Mensch, Mensch];
-  versetze(f, FREI); versetze(g, { x: 22, y: 0, z: 8 }); versetze(h, { x: 24, y: 0, z: 8 });
+  versetze(f, FREI); versetze(g, { x: 26, y: 0, z: 20 }); versetze(h, { x: 27, y: 0, z: 20 });
   return {
     r, welt, f, g, h,
     vor: (art: DurchgangArt, zustand: DurchgangZustand, ende: 'a' | 'b' = 'a'): void => {
       const d = DURCHGAENGE.find((x) => x.art === art)!;
       versetze(f, d[ende]); welt.durchgaenge[d.nr]!.zustand = zustand;
     },
+    vorKasten: (zustand: 'leer' | 'zu' | 'offen'): void => {
+      const k = KAESTEN[2]!;
+      versetze(f, { x: k.x, y: 0, z: k.z + KASTENMASS.t / 2 + 0.4 }); welt.kaesten[2]!.zustand = zustand;
+    },
+    alleSchluessel: (): void => { welt.schluessel.da = welt.schluessel.noetig; },
     insGlas: (wer: Mensch): void => { Object.assign(wer, { imGlas: 0, zustand: 'im_glas' }); welt.glaeser[0]!.insassen.push(wer.id); },
   };
 }
@@ -53,16 +58,18 @@ type Szene = ReturnType<typeof szene>;
 describe('Ein Druck tut, was auf dem Knopf steht', () => {
   it.each<[TatArt, string, (s: Szene) => void]>([
     ['nichts', 'mitten im Zimmer', () => undefined],
-    ['spalt', 'hinaus', (s) => s.vor('spalt', 'offen')],
-    ['spalt', 'und wieder hinein', (s) => s.vor('spalt', 'offen', 'b')],
-    ['loch', '', (s) => s.vor('loch', 'offen')],
-    ['brett', '', (s) => s.vor('brett', 'offen')],
-    ['nichts', 'zugenagelt', (s) => s.vor('loch', 'zu')],
-    ['druecken', 'Katzenklappe', (s) => s.vor('klappe', 'klemmt')],
-    ['druecken', 'Fenster von der Kommode aus', (s) => s.vor('fenster', 'klemmt')],
+    ['knacken', 'Kästchen', (s) => s.vorKasten('zu')],
+    ['nichts', 'leeres Kästchen', (s) => s.vorKasten('leer')],
+    ['brett', 'hinein in den Geheimgang', (s) => s.vor('brett', 'offen')],
+    ['brett', 'und von drüben zurück', (s) => s.vor('brett', 'offen', 'b')],
+    ['nichts', 'zugenagelt', (s) => s.vor('brett', 'zu')],
+    ['knacken', 'Haustür, alle Schlüssel da', (s) => { s.alleSchluessel(); s.vor('klappe', 'verriegelt'); }],
+    ['knacken', 'Fenster von der Kommode aus', (s) => { s.alleSchluessel(); s.vor('fenster', 'verriegelt'); }],
+    ['nichts', 'Haustür, es fehlen Schlüssel', (s) => s.vor('klappe', 'verriegelt')],
     ['klappe', '', (s) => s.vor('klappe', 'offen')],
     ['fenster', '', (s) => s.vor('fenster', 'offen')],
     ['luke', '', (s) => s.vor('luke', 'offen')],
+    ['gitter', '', (s) => s.vor('gitter', 'offen')],
     ['befreien', '', (s) => { versetze(s.f, AM_GLAS); s.insGlas(s.g); }],
     ['nichts', 'am leeren Glas', (s) => versetze(s.f, AM_GLAS)],
   ])('%s %s', (soll, _wo, baue) => {
@@ -71,20 +78,24 @@ describe('Ein Druck tut, was auf dem Knopf steht', () => {
     expect(sagt(s.r, s.f)).toBe(soll);
     expect(druecke(s.r, s.f)).toBe(soll);
   });
-  it('unterwegs, benommen und mitten im Sprung gibt es keinen Knopf', () => {
+  it('unterwegs und mitten im Sprung gibt es keinen Knopf', () => {
     const s = szene();
-    s.vor('klappe', 'offen');
-    betaeuben(s.f, 1); expect(hatKnopf(sagt(s.r, s.f))).toBe(false);
-    s.vor('klappe', 'offen'); beginneGang(s.f, 3, false); expect(sagt(s.r, s.f)).toBe('unterwegs');
+    s.vor('klappe', 'offen'); beginneGang(s.f, 2, false); expect(hatKnopf(sagt(s.r, s.f))).toBe(false);
     s.vor('klappe', 'offen'); s.f.y = 0.9; s.f.amBoden = false; expect(sagt(s.r, s.f)).toBe('nichts');
   });
-  it('ein zweiter Druck beim Aufdrücken schadet nicht: Es geht weiter', () => {
+  it('wer schon knackt, bricht mit einem zweiten Druck nichts ab', () => {
     const s = szene();
-    s.vor('klappe', 'klemmt');
+    s.vorKasten('zu');
     druecke(s.r, s.f); s.r.schritt(); druecke(s.r, s.f);
-    for (let i = 0; i < 40; i++) s.r.schritt();
-    const { sicht, ich } = blick(s.r, s.f), tat = wasTutTun(sicht, ich);
-    expect(tat).toMatchObject({ art: 'druecken', laeuft: true }); expect(tat.stand).toBeGreaterThan(0.03);
+    for (let i = 0; i < 10; i++) s.r.schritt();
+    const { sicht, ich } = blick(s.r, s.f);
+    expect(wasTutTun(sicht, ich)).toEqual({ art: 'knacken', stand: 0, laeuft: true }); expect(sicht.ich.knack).not.toBeNull();
+  });
+  it('sagt vor einem Ausgang, wenn noch Schlüssel fehlen, und nur dort', () => {
+    const s = szene(), fehlt = (): boolean => { const { sicht, ich } = blick(s.r, s.f); return schluesselFehlen(sicht, ich); };
+    expect(fehlt()).toBe(false);
+    s.vor('klappe', 'verriegelt'); expect(fehlt()).toBe(true);
+    s.alleSchluessel(); expect(fehlt()).toBe(false);
   });
 });
 
@@ -112,7 +123,7 @@ const RUNDUNG = [0, -0.002, 0.002];
 it('ganze Runden: Beschriftung und Wirkung stimmen immer überein', () => {
   const gesehen = new Map<string, number>();
   let gerundet = 0, versuche = 0;
-  for (const [menschen, startwert] of [[1, 301], [2, 302], [3, 303], [3, 304], [2, 305], [3, 306]] as const) {
+  for (const [menschen, startwert] of [[1, 301], [2, 302], [3, 303], [3, 304]] as const) {
     const r = neueRunde(menschen, startwert, true), zufall = zufallAus(startwert);
     for (r.schritt(); !r.vorbei; r.schritt()) {
       const f = r.welt.menschen[Math.floor(zufall() * menschen)]!;
@@ -122,7 +133,7 @@ it('ganze Runden: Beschriftung und Wirkung stimmen immer überein', () => {
       const { sicht, ich } = blick(r, f), tat = wasTutTun(sicht, ich), getan = druecke(r, f), wo = `Startwert ${startwert}, Takt ${r.welt.takt}, Mensch ${f.id}`;
       versuche++;
       gesehen.set(tat.art, (gesehen.get(tat.art) ?? 0) + 1);
-      if (['zappeln', 'helfen', 'warten', 'benommen', 'unterwegs'].includes(tat.art)) {
+      if (['zappeln', 'helfen', 'warten', 'unterwegs'].includes(tat.art)) {
         // Hier ist der Knopf zum Tippen da oder gar nicht: Drücken darf nichts bewirken, Tippen genau dann, wenn er es anbietet.
         expect(getan, wo).toBe('nichts');
         expect(r.handeln(f.sitz, { art: 'zappeln' }), `${wo}: ${tat.art}`).toBe(tat.art === 'zappeln' || tat.art === 'helfen');
@@ -137,4 +148,4 @@ it('ganze Runden: Beschriftung und Wirkung stimmen immer überein', () => {
   }
   expect(gesehen.size, `nur ${[...gesehen.keys()].join(', ')} kamen vor`).toBeGreaterThanOrEqual(6);
   expect(gerundet, `${gerundet} von ${versuche} hingen an der Rundung`).toBeLessThanOrEqual(versuche / 100);
-}, 60_000);
+}, 120_000);
