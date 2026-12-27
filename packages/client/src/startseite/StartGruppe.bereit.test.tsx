@@ -73,3 +73,13 @@ it('dasselbe auf Englisch', () => {
   expect(screen.getByText('1 of 2 ready')).toBeTruthy();
   expect(screen.getByText('Ready?')).toBeTruthy();
 });
+
+it('wer sich bereit meldet, sagt das mit einer Blase — man selbst nicht', () => {
+  zuZweit('Freund einladen', /^Einladen/);
+  expect(document.querySelectorAll('.sg-sprech')).toHaveLength(1);
+  expect(document.querySelector('.sg-sprech')!.textContent).toContain('ist bereit!');
+  warte(4000);
+  expect(document.querySelector('.sg-sprech')).toBeNull();
+  fireEvent.click(document.querySelector('.sg-spielen')!);
+  expect(document.querySelector('.sg-sprech')).toBeNull();
+});
