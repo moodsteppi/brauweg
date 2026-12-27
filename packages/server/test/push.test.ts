@@ -678,6 +678,18 @@ test('im Vordergrund, am Bot-Sitz und bei Spielen ohne Zugfolge geht nichts hina
   assert.equal(ios.gesendet.length, 1, 'nicht mehr vorne, Doppelkopf, Mensch: jetzt ja');
 });
 
+test('Poker klingelt nicht auf dem Telefon: die App hat keinen Pokertisch', async (t) => {
+  const s = await setup();
+  t.after(() => s.close());
+  const anna = await kontoMitGeraet(s, 'Anna', IOS_TOKEN);
+  const { versand, ios } = attrappenVersand();
+  const push = new PushAnlaesse({ db: s.ctx.db, versand, protokoll: still });
+  assert.equal(await push.tischEinladen('tisch-1', 'easypoker', 'Bert', anna), 'nichtErreichbar');
+  assert.equal(ios.gesendet.length, 0);
+  assert.equal(await push.tischEinladen('tisch-2', 'doppelkopf', 'Bert', anna), 'benachrichtigt');
+  assert.equal(ios.gesendet.length, 1);
+});
+
 test('ein Token, das der Dienst fuer tot erklaert, wird abgeschaltet und nicht mehr beschickt', async (t) => {
   const s = await setup();
   t.after(() => s.close());

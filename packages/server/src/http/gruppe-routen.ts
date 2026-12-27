@@ -30,7 +30,7 @@ import { entitlementsFor } from '../entitlements.js';
 import { kalenderErlaubt, kalenderGilt } from '../kalender.js';
 import type { ArenaReservieren } from '../gruppe/dienst.js';
 import { forbidden, notFound } from '../errors.js';
-import { registry, requireSpielbar, type Plattform } from '../games/registry.js';
+import { appRegeln, registry, requireSpielbar, type Plattform } from '../games/registry.js';
 import { EMOTES, GRUPPENZIELE, GruppenDienst, ZUBEHOER_PLAETZE, aussehenAus } from '../gruppe/dienst.js';
 import type { PartyRuntime } from '../runtime/party.js';
 import type { Vermittlung } from '../suche/vermittlung.js';
@@ -72,7 +72,21 @@ const modusSchema = z.object({
 const startSchema = modusSchema.partial({ spiel: true }).extend({ countdown: z.boolean().optional(), auffuellen: z.enum(['bots', 'online', 'keine']).optional() });
 
 export function gruppenRouten(app: FastifyInstance, deps: GruppenRoutenDeps): GruppenDienst {
-  const dienst = deps.gruppe ?? new GruppenDienst(deps.db, deps.runtime, { vermittlung: deps.vermittlung, arenaReservieren: deps.arenaReservieren });
+  /**
+   * Womit jedes Konto zuletzt nach der Gruppe gefragt hat. Die Startseite fragt
+   * im 2-Sekunden-Takt, also steht hier, wovor es gerade sitzt. Gebraucht beim
+   * Start: Führt jemand von der Webseite und sitzt einer in der App, gilt für
+   * alle die jugendfreie Fassung (`APP_JUGENDFREI`) — sonst baute die Webseite
+   * einen Trinktisch, an den der Mitspieler in der App nicht kommt.
+   */
+  const zuletztAuf = new Map<string, Plattform>();
+  const regelnFuer = (spiel: GameId, config: unknown, kontoIds: readonly string[]): unknown => {
+    const app = kontoIds.map((id) => zuletztAuf.get(id)).find((p) => p !== undefined && p !== 'web');
+    if (!app) return config;
+    requireSpielbar(spiel, app, deps.umfang);
+    return appRegeln(spiel, config ?? undefined);
+  };
+  const dienst = deps.gruppe ?? new GruppenDienst(deps.db, deps.runtime, { vermittlung: deps.vermittlung, arenaReservieren: deps.arenaReservieren, regelnFuer });
 
   /**
    * Konto, Anzeigename, getragener Skin und Zubehör — der Name steht auf dem
@@ -82,6 +96,7 @@ export function gruppenRouten(app: FastifyInstance, deps: GruppenRoutenDeps): Gr
   const konto = async (request: FastifyRequest): Promise<{ id: string; name: string }> => {
     // Den Umfang prüft schon der Haken in app.ts (FUNKTION_ZU_ROUTE, `startseite-gruppe`).
     const id = await deps.requireAccount(request);
+    if (deps.plattform) zuletztAuf.set(id, deps.plattform(request));
     // Eine Zeile je getragenem Stück (Skin, Hut, Brille, Oberteil) — der
     // Name steht in jeder; ohne Avatar kommt genau eine Zeile mit null.
     const zeilen = await deps.db

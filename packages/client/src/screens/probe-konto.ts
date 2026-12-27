@@ -37,6 +37,7 @@ export function probeKonto(abweichung: Partial<Me> = {}): Me {
       staff: false,
     },
     stage: 'development',
+    cup: true,
     ...abweichung,
   };
 }

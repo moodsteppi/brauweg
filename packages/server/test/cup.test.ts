@@ -88,15 +88,15 @@ test('Boost-Plan: jeder Cup-Tag 2–3 Spiele, nur ×1,5 und ×2, beide jeden Tag
 });
 
 test('Boost-Plan: nur Spiele, die in App und Webseite spielbar sind und im Kalender stehen', () => {
-  // Türchen 1–23 der Produktion (docs/release/2026-12-07-update.md).
+  // Türchen 1–23 der Produktion (docs/release/2026-12-07-update.md), ohne Poker (Tür 9, seit 27.12.2026 nur Webseite).
   const kalender = new Set(
-    'doppelkopf,browort,skat,brochess,kartenmanufaktur,cambio,dreckbro,wizard,easypoker,ice-clash,mememory,golf,tafelrunde,wuerfelglanz,schwimmen,eiland,brosiedler,filler,kegeln,building,brobluff,maumau,bauernskat'.split(','),
+    'doppelkopf,browort,skat,brochess,kartenmanufaktur,cambio,dreckbro,wizard,ice-clash,mememory,golf,tafelrunde,wuerfelglanz,schwimmen,eiland,brosiedler,filler,kegeln,building,brobluff,maumau,bauernskat'.split(','),
   );
   for (const boosts of Object.values(BOOST_PLAN)) {
     for (const { spiel } of boosts) {
       const freigabe = FREIGABE[spiel as keyof typeof FREIGABE];
       assert.equal(freigabe?.web, 'spielbar', `${spiel} im Web`);
-      // Ein „Bald“ in der App hebt das offene Türchen auf (freigabeAuf, registry.ts) — so bei Mememory, Easy Poker, Eiland.
+      // Ein „Bald“ in der App hebt das offene Türchen auf (freigabeAuf, registry.ts) — so bei Mememory, Eiland. Poker gibt es in der App nicht.
       assert.ok(freigabe?.app === 'spielbar' || freigabe?.app === 'bald', `${spiel} in der App`);
       assert.ok(kalender.has(spiel), `${spiel} hinter einem Türchen`);
       assert.notEqual(spiel, 'wuerfelglanz', 'Würfelglanz gibt es nur in der App');

@@ -266,7 +266,8 @@ export function GameSelect({
   // Der Münz-Shop ist auf allen Plattformen ein eigener Reiter. Profil öffnet über den Startkopf.
   const kaufbar = true;
   // Während des Cups steht er auf dem Platz von BroRemote (cup/sicht.ts, reiterFolge).
-  const tabFolge: Tab[] = reiterFolge(cupReiterSichtbar(), neueStartseite);
+  // Nur wenn der Server ihn kennt: Die alte Produktion antwortet auf /api/cup mit 404.
+  const tabFolge: Tab[] = reiterFolge(me.cup === true && cupReiterSichtbar(), neueStartseite);
 
   const renderTab = (tt: Tab): React.JSX.Element | null => {
     switch (tt) {

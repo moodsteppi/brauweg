@@ -125,6 +125,9 @@ export interface Boost {
  * Reihenfolge geblieben: 24.–30.12. liegt jetzt auf 1.–7.1. Weggefallen ist
  * der achte Tag (Golf, Zauberer, Skat) — er brachte nur Spiele, die an
  * einem anderen Tag schon geboostet sind, so bleibt jedes einmal dran.
+ * Am 6.1. steht Zauberer an der Stelle von Poker: Poker gibt es in der App
+ * nicht mehr (Tom, 27.12.2026), und ein Boost, den nur die Webseite spielen
+ * kann, wäre unfair.
  *
  * Wer den Plan ändert: `cup.test.ts` prüft Länge, Faktoren und Spiele.
  */
@@ -153,7 +156,7 @@ export const BOOST_PLAN: Readonly<Record<string, readonly Boost[]>> = {
     { spiel: 'mememory', faktor: 2 },
   ],
   '2027-01-06': [
-    { spiel: 'easypoker', faktor: 1.5 },
+    { spiel: 'wizard', faktor: 1.5 },
     { spiel: 'kegeln', faktor: 2 },
   ],
   '2027-01-07': [
