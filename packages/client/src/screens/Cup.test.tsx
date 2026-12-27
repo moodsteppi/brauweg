@@ -232,6 +232,51 @@ describe('Cup-Reiter', () => {
       expect(laden).toHaveBeenCalledTimes(2);
     });
 
+    it('versucht es nach gescheitertem Nachladen im Minutentakt wieder, bis es klappt', async () => {
+      vi.setSystemTime(new Date('2027-01-03T12:00:00+01:00'));
+      const laden = vi.fn<() => Promise<CupStand>>()
+        .mockResolvedValueOnce(basis())
+        .mockRejectedValueOnce(new Error('Netz steht noch nicht'))
+        .mockResolvedValue(basis({ teilnehmer: 6 }));
+      render(bild(laden));
+      await vor(0);
+      await wechsel('visible');
+      expect(laden).toHaveBeenCalledTimes(2);
+      await vor(1);
+      expect(laden).toHaveBeenCalledTimes(3);
+      await vor(10);
+      expect(laden).toHaveBeenCalledTimes(3);
+    });
+
+    it('„Erneut versuchen" im Verlauf holt die gescheiterte Seite, nicht die nächste ältere', async () => {
+      vi.setSystemTime(new Date('2027-01-03T12:00:00+01:00'));
+      const runde = { zeit: '2027-01-03T10:00:00Z', tag: '2027-01-03', spiel: 'skat', platz: 1, sitze: 4, pokale: 9, boost: 1, zaehlt: true };
+      const neu = { ...runde, zeit: '2027-01-03T11:00:00Z', spiel: 'golf' };
+      const alt = { ...runde, zeit: '2027-01-02T11:00:00Z', tag: '2027-01-02', spiel: 'doppelkopf' };
+      verlauf
+        .mockResolvedValueOnce({ runden: [runde], weiter: 'p2' })
+        .mockRejectedValueOnce(new Error('Funkloch'))
+        .mockResolvedValueOnce({ runden: [neu, runde], weiter: 'p2' })
+        .mockRejectedValueOnce(new Error('Funkloch'))
+        .mockResolvedValue({ runden: [alt], weiter: null });
+      const { container } = render(bild(() => Promise.resolve(basis())));
+      const nochmal = async (): Promise<void> => {
+        fireEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }));
+        await vor(0);
+      };
+      await vor(0);
+      await wechsel('visible');
+      await nochmal();
+      expect(verlauf.mock.calls.map(([v]) => v)).toEqual([undefined, undefined, undefined]);
+      expect(container.querySelector('.cup-runde')).toHaveTextContent('Golf');
+      // Scheitert dagegen eine ältere Seite, bleibt es bei dieser.
+      fireEvent.click(screen.getByRole('button', { name: 'Mehr anzeigen' }));
+      await vor(0);
+      await nochmal();
+      expect(verlauf.mock.calls.slice(3).map(([v]) => v)).toEqual(['p2', 'p2']);
+      expect(container.querySelectorAll('.cup-runde')).toHaveLength(3);
+    });
+
     it('lässt den aufgeklappten Verlauf offen, bis eine neue Runde dazukommt', async () => {
       vi.setSystemTime(new Date('2027-01-03T12:00:00+01:00'));
       const runde = (i: number) => ({ zeit: `2027-01-03T10:${String(59 - i).padStart(2, '0')}:00Z`, tag: '2027-01-03', spiel: 'skat', platz: 1, sitze: 4, pokale: 9, boost: 1, zaehlt: true });

@@ -193,14 +193,15 @@ export function Cup({
 
   // Über Mitternacht offen: neue Boosts, neuer Tagesstand, und am 1.1. der Start.
   // Geladen wird nur bei anderem Tag; am Probetag steht `heute` fest und wiche immer ab.
+  // Und nach einem Fehler: Nach dem Aufwecken steht das Netz oft noch nicht, dann bliebe der alte Stand ohne Hinweis stehen.
   const heute = stand && !stand.probeTag ? stand.heute : null;
   useEffect(() => {
     if (!aktiv || heute === null) return;
     const id = window.setInterval(() => {
-      if (berlinerTag() !== heute) laden();
+      if (fehler || berlinerTag() !== heute) laden();
     }, 60_000);
     return () => window.clearInterval(id);
-  }, [aktiv, laden, heute]);
+  }, [aktiv, laden, heute, fehler]);
 
   if (!stand) {
     return (

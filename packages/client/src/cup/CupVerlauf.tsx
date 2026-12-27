@@ -36,11 +36,14 @@ export function CupVerlauf({ stand }: {
   const [laedt, setLaedt] = useState(false);
   /** Nur die jüngste Anfrage darf schreiben: Eine späte alte Seite hinge sonst doppelt an der neuen Liste. */
   const lauf = useRef(0);
+  /** Welche Seite zuletzt angefragt wurde: „Erneut versuchen" holt genau die, nicht die nächste ältere. */
+  const letzte = useRef<string | undefined>(undefined);
   /** Dasselbe wie `runden`, zum Vergleichen beim Neuladen. */
   const da = useRef<readonly CupVerlaufEintrag[] | null>(null);
 
   const holen = useCallback((vor?: string) => {
     const nr = ++lauf.current;
+    letzte.current = vor;
     setFehler(false);
     setLaedt(true);
     void api
@@ -103,7 +106,7 @@ export function CupVerlauf({ stand }: {
           </ul>
         </div>
       ))}
-      {fehler && <Fehler text={t('cup.verlauf.fehler')} knopf={t('cup.nochmal')} onKnopf={() => holen(runden ? (weiter ?? undefined) : undefined)} />}
+      {fehler && <Fehler text={t('cup.verlauf.fehler')} knopf={t('cup.nochmal')} onKnopf={() => holen(letzte.current)} />}
       {mehrDa && !fehler && (
         <button
           type="button"
