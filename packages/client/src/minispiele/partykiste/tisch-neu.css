@@ -758,6 +758,8 @@
 @media (orientation: landscape) and (max-height: 640px) {
   .pk-tisch.pkn-endstand[data-szene] { overflow-x: clip; }
   .pk-tisch.pkn-endstand[data-szene] > .pkn-fuss { position: sticky; bottom: max(10px, env(safe-area-inset-bottom)); z-index: 2; }
+  /* Am PC verkleinert --pc-zoom flache Fenster; aus festen 56 px würden sonst 39. */
+  .pk-tisch.pkn-endstand[data-szene] > .pkn-fuss > .pk-knopf.is-haupt { min-height: calc(56px / min(1, var(--pc-zoom, 1))); }
 }
 
 /* ---------------------------------------------------------------------------
