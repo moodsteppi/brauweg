@@ -1036,6 +1036,15 @@ export interface KalenderSicht {
 }
 
 /**
+ * Ein alter Server nennt der App hinter einem Tuerchen noch ein Spiel, das es
+ * dort nicht mehr gibt (Poker, umfang.ts `nichtHier`). Dann bleibt das Tuerchen
+ * eine Ueberraschung ohne Spiel, so wie der neue Server es selbst schickt.
+ */
+function kalenderHier(sicht: KalenderSicht): KalenderSicht {
+  return { ...sicht, tueren: sicht.tueren.map((t) => (t.spiel && !gibtEsHier(t.spiel) ? { tag: t.tag, zustand: t.zustand } : t)) };
+}
+
+/**
  * Der Regelsatz für einen neuen Tisch. In der App braucht die Partykiste immer
  * einen, auch wo sonst die Vorgabe des Moduls gälte: Die hat Trinkmodus.
  */
@@ -1452,9 +1461,9 @@ export const api = {
   // Ein alter Server nennt der App noch Spiele, die es dort nicht mehr gibt (umfang.ts, `nichtHier`).
   games: () => request<GameSummary[]>('/games').then((liste) => liste.filter((g) => gibtEsHier(g.id))),
   /** Der Dezember-Kalender (`UMFANG_KALENDER`, server/src/kalender.ts). Nur in der App `aktiv`. */
-  kalender: () => request<KalenderSicht>('/kalender'),
+  kalender: () => request<KalenderSicht>('/kalender').then(kalenderHier),
   /** Die Belohnung eines Tuerchens abholen — nach dem ersten Sieg im Spiel. */
-  kalenderBelohnung: (spiel: string) => post<KalenderSicht>(`/kalender/belohnung/${encodeURIComponent(spiel)}`),
+  kalenderBelohnung: (spiel: string) => post<KalenderSicht>(`/kalender/belohnung/${encodeURIComponent(spiel)}`).then(kalenderHier),
   /** Sieg in Bro Ice Clash vorlegen (Raumcode und Sitzschluessel der Arena) — der Server fragt die Arena selbst. */
   kalenderArenaSieg: (code: string, token: string) => post<{ gemerkt: boolean }>('/kalender/arena-sieg', { code, token }),
   vote: (gameId: string) => post<{ ok: true }>(`/games/${gameId}/vote`),
