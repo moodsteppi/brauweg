@@ -722,12 +722,16 @@ export function StartGruppe({
     onVorwahlDa?.();
     const option = katalog.find((k) => k.spiel === vorwahl);
     if (!option || option.ziel) return onPick(vorwahl);
-    // Mitglieder wählen nicht für die Gruppe, sie sagen es dem Chef.
-    if (!ichFuehre) return melde(tf('sg.meldung.nurFuehrungWaehlt', { spiel: option.name, name: fuehrerName }));
     setBeschaeftigt(true);
     void (async () => {
       try {
         const art = (await waehlbareArten(vorwahl))[0]?.id;
+        // Mitglieder wählen nicht für die Gruppe, sie schlagen es vor.
+        if (istEcht && !allein && !ichFuehre) {
+          uebernimm(await gruppeApi.vorschlag({ spiel: vorwahl, art: art ?? null, auffuellen: 'online' }));
+          melde(t('sg.meldung.vorgeschlagen'));
+          return;
+        }
         if (istEcht) {
           const stand = await gruppeApi.modus(vorwahl, art ?? null, undefined, 'online');
           if (echt.abruf) echt.setze({ ...echt.abruf, gruppe: stand });

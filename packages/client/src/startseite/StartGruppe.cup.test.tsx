@@ -69,12 +69,14 @@ it('stellt das Spiel aus dem Cup für die Gruppe ein, mit Online-Suche und ohne 
   expect(onPick).not.toHaveBeenCalled();
 });
 
-it('sagt Mitgliedern, wer das Spiel auswählt', async () => {
+it('macht daraus bei Mitgliedern einen Vorschlag statt selbst zu wählen', async () => {
   vi.spyOn(api, 'cup').mockResolvedValue(CUP);
   setze(sicht('golf', 'k2'));
   const modus = vi.spyOn(gruppeApi, 'modus');
+  const vorschlag = vi.spyOn(gruppeApi, 'vorschlag').mockResolvedValue(sicht('golf', 'k2') as never);
   render(seite('skat'));
-  expect(await screen.findByText(/Skat kann nur Eisvogel auswählen/)).toBeInTheDocument();
+  expect(await screen.findByText(/Vorgeschlagen/)).toBeInTheDocument();
+  expect(vorschlag).toHaveBeenCalledWith(expect.objectContaining({ spiel: 'skat', auffuellen: 'online' }));
   expect(modus).not.toHaveBeenCalled();
 });
 
