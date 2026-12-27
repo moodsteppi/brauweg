@@ -59,8 +59,8 @@ entschieden von Niklas am 10.11.2026 (`CHECKLISTE.md`, C9).
 ---
 
 **„Was ist neu“ (beide Blöcke unten) ist für Version 1.4** (27.12.2026). Die
-übrigen Texte beschreiben noch 1.0. „Bro umschreibt“ erst eintragen, wenn es im
-Build steckt; Hinweise zur Prüfung in
+übrigen Texte beschreiben noch 1.0. „Bro umschreibt“ steckt seit dem 27.12. im
+Release-Zweig; Hinweise zur Prüfung in
 `docs/release/2027-01-01-neujahrscup.md`.
 
 ## App Store — Deutsch
@@ -134,8 +134,9 @@ Brauweg braucht eine Internetverbindung.
 <!-- feld: apple.de.neuheiten max=4000 -->
 ```text
 Neu in 1.4:
-• Neujahrscup vom 1. bis 7. Januar: Cup-Pokale sammeln, Spiele mit Bonus und eine gemeinsame Rangliste
+• Neujahrscup vom 1. bis 7. Januar: Cup-Pokale sammeln, Spiele mit Bonus und eine gemeinsame Rangliste. Je Spiel und Tag zählen deine drei besten Runden
 • Neues Spiel „Bro umschreibt“: Begriffe erklären, ohne die verbotenen Wörter zu sagen
+• Gemeinsam starten: In der Lobby melden sich alle bereit, Freunde fügst du mit dem Freundescode hinzu
 • Anmelden jetzt auch mit Google
 ```
 
@@ -216,8 +217,9 @@ Brauweg requires an internet connection.
 <!-- feld: apple.en.neuheiten max=4000 -->
 ```text
 New in 1.4:
-• New Year's Cup from 1 to 7 January: collect cup points, play bonus games and climb one shared leaderboard
+• New Year's Cup from 1 to 7 January: collect cup points, play bonus games and climb one shared leaderboard. Your three best rounds per game and day count
 • New game "Bro umschreibt": explain words without saying the forbidden ones (cards in German)
+• Start together: everyone in the lobby says they are ready, and you can add friends with a friend code
 • You can now also sign in with Google
 ```
 

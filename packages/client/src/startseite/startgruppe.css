@@ -2313,7 +2313,8 @@
 .sg[data-startseite] .sg-spielen-text {
   width: 100%;
 }
-.sg[data-startseite] .sg-spielen .sg-spielen-text :is(strong, em) {
+/* `small` mit: „Geschätzt ~30 s · Bro umschreibt“ endete bei 375 px sonst in Auslassungspunkten. */
+.sg[data-startseite] .sg-spielen .sg-spielen-text :is(strong, em, small) {
   max-width: 100%;
   white-space: normal;
   overflow-wrap: anywhere;

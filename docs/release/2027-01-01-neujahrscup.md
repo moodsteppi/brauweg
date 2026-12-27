@@ -5,17 +5,21 @@ Regel 7 und 8): `main` und App gehen am selben Tag live.
 
 ## Umfang
 
-| Teil | Stand am 27.12. |
-| --- | --- |
-| Neujahrscup 1.–7.1.2027, Reiter bis 11.1. (`packages/server/src/cup.ts`) | auf `staging` |
-| Neues Neujahrsdesign des Cup-Reiters (Tom, 27.12.) | **fehlt**, noch Weihnachtslook |
-| „Bro umschreibt“, intern Tabro, Kennung `tabro` (Tom, 27.12.: kommt mit, 1.4 wartet darauf) | **fehlt** in diesem Zweig, in Arbeit (Zweig `tabro`) |
-| App jugendfrei: kein Poker, Partykiste ohne Trinkmodus | im Zweig; „Poker auch ohne neuen Server ausblenden“ **fehlt noch** |
-| Webseite fragt „18 oder älter?“ | im Zweig |
-| Google-Anmeldung in der iOS-App | im Zweig, braucht `GOOGLE_IOS_CLIENT_ID` in der Produktion |
+Stand 27.12. abends, nach dem Merge von `origin/staging` (`9ab7688e`) in
+`release/cup-0101`.
 
-Version: `MARKETING_VERSION` 1.4 (`apps/ios/project.yml`).
-`apps/android/VERSION` steht noch auf **1.3.0**.
+| Teil | Stand im Zweig |
+| --- | --- |
+| Neujahrscup 1.–7.1.2027, Reiter bis 11.1. (`packages/server/src/cup.ts`) | drin; je Spiel und Tag zählen die drei besten Runden (`RUNDEN_JE_SPIEL`) |
+| Neujahrsdesign des Cup-Reiters („Drachenparade“, `300e748c`) | drin, bei 375 px angesehen |
+| „Bro umschreibt“, intern Tabro, Kennung `tabro`, samt „Ein Handy für alle“ | drin; Name im Zweig gesetzt (Client de/en, Mitteilungen). `staging` heißt bis zum Rückfluss weiter „Tabro“ |
+| App jugendfrei: kein Poker, Partykiste ohne Trinkmodus | drin, auch ohne neuen Server (`e5a56d89`, `f53a0337`); eine Lücke am Kalender, siehe unten |
+| Lobby „Alle melden sich bereit“, Freundescode | drin; am alten Server ausgeblendet bzw. wie bisher (`9ab7688e`) |
+| Webseite fragt „18 oder älter?“ | drin |
+| Google-Anmeldung in der iOS-App | drin, braucht `GOOGLE_IOS_CLIENT_ID` in der Produktion |
+
+Version: `MARKETING_VERSION` 1.4 (`apps/ios/project.yml`),
+`apps/android/VERSION` 1.4.0.
 
 ## Termine (Vorschlag, Tom entscheidet)
 
@@ -23,7 +27,7 @@ Damit der Cup am 1.1. zählt, müssen App und Server vorher draußen sein.
 
 | Wann | Was |
 | --- | --- |
-| Mo 28.12. | Bro umschreibt und Cup-Design auf `staging`, TestFlight gegen staging |
+| Mo 28.12. | TestFlight gegen staging (Bro umschreibt und Cup-Design sind seit 27.12. auf `staging`) |
 | **Di 29.12. (Stichtag)** | `release/cup-0101` steht, Build gegen die Produktion, einreichen mit manueller Veröffentlichung |
 | **Do 31.12. (Update-Tag)** | nach Apples Freigabe alles zugleich |
 
@@ -35,29 +39,49 @@ die Daten auch im App-Build stecken.
 ## Vor dem Einreichen (Apple prüft gegen den alten Produktionsserver)
 
 Die Produktion (`origin/main`, 9435c4bd, 07.12.) kennt den neuen Stand nicht.
-Am 27.12. von außen geprüft: `/api/cup` 404, `/api/games` mit App-Herkunft
-meldet `easypoker` als `playable` (Türchen 9 offen),
+Am 27.12. von außen geprüft (vor dem Merge): `/api/cup` 404, `/api/games` mit
+App-Herkunft meldet `easypoker` als `playable` (Türchen 9 offen),
 `/api/auth/google/config` ohne `iosClientId`.
 
-- [ ] **Cup-Reiter zeigt „Der Cup ließ sich nicht laden.“** Der Client blendet
-      ihn allein nach Gerätedatum ein (`cup/sicht.ts`, `cupReiterSichtbar`;
-      `screens/GameSelect.tsx:269`; Fehlerbild `screens/Cup.tsx`). Nötig: Reiter
-      erst zeigen, wenn der Server den Cup kennt (z. B. Feld in `/api/me`).
-- [ ] **Poker ist sichtbar und spielbar**, bis der fehlende Commit übernommen
-      ist. Mit Poker stimmt die Altersfreigabe 13+ nicht.
+**Erledigt** (am 27.12. im Code nachgesehen, nicht gegen die Produktion
+ausprobiert):
+
+- [x] Cup-Reiter nur mit Cup-Server: `me.cup === true` in
+      `screens/GameSelect.tsx`, ebenso der Boost am Spielen-Knopf
+      (`cup/useCupBoost.ts`).
+- [x] Poker fällt aus der Spieleliste, dem Shop (BroJetons) und allem, was
+      `gibtEsHier`/`imKalender` fragt (`umfang.ts`, `api.ts`).
+- [x] Partykiste am alten Server: die App schickt den jugendfreien Regelsatz
+      selbst, keine Eskalation (`app-inhalt.ts`).
+- [x] Einwilligungsbanner erscheint in der App erst, wenn `/api/health`
+      `analyse` meldet (`analyse.ts`).
+- [x] Lobby, Gruppencode, Freundescode, Spind und Sprachwahl am alten Server
+      (`9d9110bc`, `9ab7688e`).
+- [x] `/raid/` und `/raid/br.html` folgen dem `UMFANG` (`http/app.ts`).
+- [x] Android auf 1.4.0.
+
+**Offen:**
+
+- [ ] **Adventskalender in der App kann am alten Server noch „Poker“ zeigen.**
+      `startseite/Adventskalender.tsx` zeigt, was `/api/kalender` nennt, und
+      fragt `gibtEsHier` nicht; in der Produktion ist Türchen 9 offen. Aus dem
+      Code gelesen, nicht am alten Server angesehen.
+- [ ] **Bro umschreibt bietet auf der Startseite „Online“-Suche und „Gegen
+      Bots“ an**, obwohl es nur mit Leuten in einem Raum geht (`docs/TABRO.md`).
+      Die Suche setzte im Probelauf vier Gäste an einen Tisch. Stand so schon
+      auf `staging`.
 - [ ] **Bro umschreibt, Cup und Google-Anmeldung sieht der Prüfer nicht**: Alles
-      kommt vom neuen Server. „Was ist neu“ nennt sie trotzdem (Apple 2.1, 2.3.1). In
-      die Prüfhinweise schreiben, dass sie zum 31.12. serverseitig
+      kommt vom neuen Server. „Was ist neu“ nennt sie trotzdem (Apple 2.1,
+      2.3.1). In die Prüfhinweise schreiben, dass sie zum 31.12. serverseitig
       freigeschaltet werden, mit Bildschirmfotos oder Video als Anhang.
       Alternative mit Ausnahme von Regel 8: Server vor der Prüfung nach Prod.
 - [ ] Google-Knopf fehlt in der Prüfung (keine `iosClientId`). Kein Fehler,
       Apple-Anmeldung steht da.
-- Unauffällig: Partykiste (ohne Türchen ausgeblendet), Raid, Battle Royale,
-  Schuhkarton, BroLegends, Kisten (nicht im Umfang bzw. nicht in der App).
-  Das Einwilligungsbanner erscheint, seine Sendungen laufen still ins Leere.
 - [ ] `docs/store/PRUEFHINWEISE.md` beschreibt noch 1.0 (Reiter, Spiele).
 - [ ] App Store Connect: Altersfreigabe (`ALTERSFREIGABE.md`), Datenschutz-Angaben
       samt Zweck „Analyse“ (CHECKLISTE E3, E4), neue Screenshots (A4).
+- Unauffällig: Partykiste (ohne Türchen ausgeblendet), Raid, Battle Royale,
+  Schuhkarton, BroLegends, Kisten (nicht im Umfang bzw. nicht in der App).
 
 ## Was mit dem Deploy in der Produktion neu sichtbar wird
 
@@ -67,15 +91,15 @@ meldet `easypoker` als `playable` (Türchen 9 offen),
 | Frage „18 oder älter?“ (Web) | keiner | gewollt |
 | Einwilligungsbanner zur Nutzungsanalyse, `/api/analyse/*` | keiner (`main.tsx`) | neu für echte Nutzer; Datenschutzerklärung Stand 24.12. |
 | Google-Anmeldung iOS | `GOOGLE_IOS_CLIENT_ID` | gewollt |
-| **`/raid/` und `/raid/br.html`** (Göttingen Raid, Battle Royale) | **keiner** | als Adresse öffentlich abrufbar. Die Kachel und `/ws/raid`, `/ws/royale` hängen an `UMFANG` (`SpieleNeu.tsx:580–603`), die Seiten selbst nicht (`packages/client/raid`, Ausgabe `dist/raid`) |
+| `/raid/` und `/raid/br.html` | `UMFANG` (`raid`, `royale`) | bleiben aus, solange nicht eingetragen |
 | Schuhkarton, BroLegends, Kartrennen, Kisten | `UMFANG` bzw. Türchen | bleiben aus, solange nicht eingetragen |
 | `/probe/…`, `?dev=…`, `/dev/cup` | Hostliste (`werkzeug-zugang.ts`), `cup-routen.ts:70` | in der Produktion zu |
 | Haus-Spieler, Cup-Hausspieler, Tarnung, Admin-Vertretung | Variablen, Vorgabe in Prod aus | dürfen nicht auf `an` stehen |
 
 ## Migrationen seit `main`
 
-Acht Dateien: 0054–0059, 0061, 0062 (eine 0060 gibt es nicht, sie wurde zu
-0062). Die Zeitstempel im `_journal.json` liegen aufsteigend hinter dem letzten
+Neun Dateien: 0054–0059, 0061–0063 (eine 0060 gibt es nicht, sie wurde zu
+0062; 0063 kam am 27.12. dazu). Die Zeitstempel im `_journal.json` liegen aufsteigend hinter dem letzten
 von `main` (0053). Sie laufen beim Serverstart, **nur wenn `MIGRATE_ON_BOOT=true`**
 steht (`packages/server/src/index.ts:75`).
 
@@ -89,6 +113,7 @@ steht (`packages/server/src/index.ts:75`).
 | 0059 | drei Spalten an `admin_tarnname` |
 | 0061 | neue Tabelle `cup_pokal` mit Index |
 | 0062 | Spalte `herkunft_zaehler.direktkonten` (`NOT NULL DEFAULT 0`) |
+| 0063 | neue Tabelle `freundescode` |
 
 - Keine löscht oder ändert Daten.
 - Keine sperrt lange: nur neue Tabellen und Spalten ohne Umschreiben der
@@ -162,8 +187,8 @@ entstehen auf Toms Mac mit `werkzeug/app/ios-testflight.sh`. Zuletzt:
 
 **Version und Buildnummer:** Version aus `apps/ios/project.yml` (1.4).
 Buildnummer setzt das Skript: Commit-Zahl `.` UTC `MMTTSSMM`
-(2769 Commits, 20.12. 20:25). Der Zweig hat heute 3025, die nächste Nummer ist
-also höher.
+(2769 Commits, 20.12. 20:25). Der Zweig hat am 27.12. über 3060, die nächste
+Nummer ist also höher.
 
 **Voraussetzungen** (am 27.12. vorhanden, Inhalte nicht gelesen):
 `xcodegen`, Xcode 27.3, ein API-Schlüssel unter
