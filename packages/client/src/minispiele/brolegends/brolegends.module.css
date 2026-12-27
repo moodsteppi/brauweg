@@ -1738,13 +1738,6 @@
   .spiel:not([data-rechner]) .gegnerblock {
     zoom: 0.85;
   }
-  .spiel:not([data-rechner]) .gegner[data-vier] .gegnerblock {
-    zoom: 0.72;
-  }
-  /* Bei zwei Gegnern fehlt die Höhe für alles: Ihre Zustände stehen auch über den Pinguinen, ein Tipp zeigt den Rest. */
-  .spiel:not([data-rechner]) .gegner[data-vier] .zustand {
-    display: none;
-  }
   .spiel:not([data-rechner]) .abbruch {
     bottom: calc(var(--unten) + 212px);
   }
@@ -1766,8 +1759,18 @@
     max-height: 150px;
     overflow: hidden;
   }
+  /* Der Elementzähler ist das höchste Teil der Karte; was der Gegner spielt, sagen auch seine Fähigkeiten. */
+  .spiel:not([data-rechner]) .gegner[data-vier] .gegnerzeile > :not(em, u, small) {
+    display: none;
+  }
   .spiel:not([data-rechner])[data-zielt] .gegner[data-vier] .gegnerzeile :is(u, u ~ *) {
     display: none;
+  }
+}
+/* Auf 320 px bricht jede Marke in ihre eigene Zeile um: fünf ganze Zeilen statt fünfeinhalb. */
+@media (orientation: portrait) and (max-height: 539px) and (max-width: 340px) {
+  .spiel:not([data-rechner]):not([data-zielt]) .staerkung {
+    max-height: 133px;
   }
 }
 /*
@@ -1794,9 +1797,16 @@
     width: 48px;
     border-radius: 14px;
   }
-  /* Zwei Gegner: Die Zahl der Elemente liest man an den Fähigkeiten ab; beim Zielen weicht auch der Name. */
-  .spiel:not([data-rechner]) .gegner[data-vier] .gegnerzeile > :not(em, u, small),
-  .spiel:not([data-rechner])[data-zielt] .gegner[data-vier] .gegnerzeile > small {
+}
+/*
+ * Zwei Gegner hochkant bis 690 px (360 × 612): Mit allen Zuständen reichte ihre Karte bis in den Stufenruf. Die Zustände
+ * stehen auch über den Pinguinen, und ein Tipp auf die Karte zeigt alles.
+ */
+@media (orientation: portrait) and (max-height: 690px) {
+  .spiel:not([data-rechner]) .gegner[data-vier] .gegnerblock {
+    zoom: 0.72;
+  }
+  .spiel:not([data-rechner]) .gegner[data-vier] .zustand {
     display: none;
   }
 }
