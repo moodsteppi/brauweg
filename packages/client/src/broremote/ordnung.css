@@ -467,13 +467,13 @@
     width: 100%;
     margin: 8px auto 0;
   }
+  /* Geteilt durch den PC-Zoom: Der verkleinert flache Fenster auf 0,7, aus 46 px würden sonst 32. */
   .br-ordnung:is(.br-gastgeber-spiel, :has(.bt-solo)) .bb-ergebnis > .bt-knoepfe > button {
     flex: 1;
-    min-height: 46px;
+    min-height: calc(46px / min(1, var(--pc-zoom, 1)));
     padding-block: 6px;
   }
-  /* Building Battle hat nur einen Knopf, ohne Reihe darum. Geteilt durch den PC-Zoom: Der verkleinert flache Fenster
-     auf 0,7, aus 46 px würden sonst 32. */
+  /* Building Battle hat nur einen Knopf, ohne Reihe darum. */
   .br-ordnung.br-gastgeber-spiel .bb-arena:not(.bt-arena) > .bb-ergebnis > .br-knopf {
     min-height: calc(46px / min(1, var(--pc-zoom, 1)));
     margin-top: 8px;
@@ -503,7 +503,6 @@
   }
   .br-ordnung .bt-solo .bt-ergebnis > .bt-knoepfe > button {
     flex: 1 0 auto;
-    min-height: calc(46px / min(1, var(--pc-zoom, 1)));
   }
 }
 /* Am Handy frisst die große Überschrift sonst die halbe Tafel. Der Vorrat ist nach dem Ende bedeutungslos,
