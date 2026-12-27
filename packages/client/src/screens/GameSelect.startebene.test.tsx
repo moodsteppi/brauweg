@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /*
@@ -50,10 +50,10 @@ const KALENDER = {
 // Die Startseite lädt nach; auf einem vollen Rechner dauert das länger als die voreingestellte Sekunde.
 const GEDULD = { timeout: 20_000 };
 
-async function zeige(): Promise<void> {
+async function zeige(konto: Me = KONTO): Promise<void> {
   render(
     <GameSelect
-      me={KONTO}
+      me={konto}
       onPick={vi.fn()}
       onSolo={vi.fn()}
       onResume={vi.fn()}
@@ -177,5 +177,25 @@ describe('Frage „Zurück an den Tisch?“ über den Blättern der neuen Starts
     expect(frage()).toBeNull();
     fireEvent.click(spaeter);
     expect(frage()).toBeInTheDocument();
+  });
+});
+
+describe('Feier zum Lern-Meister', () => {
+  it('bleibt stehen, wenn die Tagestür über ihr zugeht, und geht erst mit dem eigenen Knopf', async () => {
+    const konto = probeKonto({ lernen: { serie: 7, heuteGespielt: true, belohnt: true, ziel: 7 } });
+    a.me.mockResolvedValue(konto);
+    a.kalender.mockResolvedValue(KALENDER);
+    await zeige(konto);
+    const feier = await screen.findByLabelText(t('lernen.meister'), { selector: '[role="dialog"]' }, GEDULD);
+    // „Später“ steht in beiden Fenstern; hier ist das der Tagestür gemeint.
+    const tuerZu = await waitFor(() => {
+      const treffer = screen.getAllByText(t('kalender.spaeter')).find((k) => !feier.contains(k));
+      if (!treffer) throw new Error('Die Tagestür ist noch nicht offen.');
+      return treffer;
+    }, GEDULD);
+    fireEvent.click(tuerZu);
+    expect(blattMit(t('lernen.meister'))).toBe(feier);
+    fireEvent.click(within(feier).getByText(t('lernen.spaeter')));
+    expect(blattMit(t('lernen.meister'))).toBeNull();
   });
 });

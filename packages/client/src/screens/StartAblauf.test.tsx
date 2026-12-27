@@ -395,6 +395,37 @@ describe('Weiterspielen', () => {
     expect(screen.getByRole('dialog', { name: 'Du bist noch in einer Runde' })).toBeInTheDocument();
   });
 
+  it('fragt nach „Ja, verlassen“ nicht noch einmal groß, und ein Fehler steht lesbar im kleinen Streifen', async () => {
+    a.leaveTableEndgueltig.mockRejectedValue(new Error('weg'));
+    await zeige({ activeTable: LAEUFT });
+    fireEvent.click(knopf('Nein, später'));
+    fireEvent.click(knopf('Tisch verlassen'));
+    // App-Wechsel während der Rückfrage: Das große Pop-up ist jetzt vorgemerkt.
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    fireEvent.click(knopf('Ja, verlassen'));
+    expect(screen.queryByRole('dialog', { name: 'Du bist noch in einer Runde' })).toBeNull();
+    await act(async () => {});
+    expect(screen.queryByRole('dialog', { name: 'Du bist noch in einer Runde' })).toBeNull();
+    expect(screen.getByRole('alert')).toHaveTextContent('Der Tisch ließ sich nicht verlassen.');
+  });
+
+  it('fragt auch dann nicht mehr, wenn /api/me erst nach „Ja, verlassen“ antwortet und den Tisch noch kennt', async () => {
+    a.leaveTableEndgueltig.mockReturnValue(new Promise(() => {}));
+    await zeige({ activeTable: LAEUFT });
+    fireEvent.click(knopf('Nein, später'));
+    fireEvent.click(knopf('Tisch verlassen'));
+    let antworten: (konto: Me) => void = () => {};
+    a.me.mockReturnValue(new Promise<Me>((fertig) => { antworten = fertig; }));
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    fireEvent.click(knopf('Ja, verlassen'));
+    await act(async () => antworten(probeKonto({ activeTable: LAEUFT })));
+    expect(screen.queryByRole('dialog', { name: 'Du bist noch in einer Runde' })).toBeNull();
+  });
+
   it('sperrt Quick-Play und Bock an einem laufenden Tisch und zeigt stattdessen das große Pop-up', async () => {
     const onBock = vi.fn();
     await zeige({ activeTable: LAEUFT }, { onBock });

@@ -2,7 +2,7 @@ import type { StartWahl } from '../startseite/StartGruppe';
 import { schwimmStart, type SchwimmStart } from '../minispiele/schwimmen/startwahl';
 import { createPortal } from 'react-dom';
 import { SozialeKanaele } from './SozialeKanaele';
-import { Children, Suspense, lazy, useEffect, useState } from 'react';
+import { Children, Suspense, lazy, useEffect, useRef, useState } from 'react';
 
 import { Ladekreis } from '../Ladekreis';
 import { meldeSpiel } from '../statistik-ereignis';
@@ -249,7 +249,12 @@ export function GameSelect({
   const [startEbeneOffen, setStartEbeneOffen] = useState(false);
   /** Das Outfit kam ueber die Uebungsrunde: einmal feiern (lernen/Feier.tsx). */
   const [feierZu, setFeierZu] = useState(false);
-  const zeigeFeier = Boolean(oeffneLernen) && me.lernen?.belohnt === true && !feierZu && !lernenOffen && !schonGefeiert();
+  // Einmal auf dem Schirm, bleibt sie bis zum Schließen: Sie merkt sich beim Öffnen selbst als gesehen, und das nächste
+  // Zeichnen des Starts (etwa wenn die Tagestür darüber zugeht) nähme sie sonst weg, bevor jemand sie gesehen hat.
+  const feierLaeuft = useRef(false);
+  const feierVerdient = Boolean(oeffneLernen) && me.lernen?.belohnt === true && !feierZu && !lernenOffen;
+  feierLaeuft.current = feierVerdient && (feierLaeuft.current || !schonGefeiert());
+  const zeigeFeier = feierLaeuft.current;
   const trophies = me.stats.reduce((sum, stat) => sum + stat.trophies, 0);
 
   // Der Münz-Shop ist auf allen Plattformen ein eigener Reiter. Profil öffnet über den Startkopf.
@@ -561,7 +566,8 @@ export function GameSelect({
    * 27.12.2026 stand nur `aufgabenOffen` da, und die Frage „Zurück an den
    * Tisch?" sprang nach einem App-Wechsel mitten in Browort oder Schwimmen auf.
    * Eine neue Ebene gehört deshalb als `{offen && …}` in `overlays` — dann
-   * zählt sie von selbst (`toArray` lässt `false` und `null` weg).
+   * zählt sie von selbst (`toArray` lässt `false` und `null` weg). Nicht dabei
+   * ist das Feedback-Fenster der Testumgebung: Es liegt außerhalb der App (main.tsx).
    */
   const ebeneOffen = Children.toArray(overlays.props.children).length > 0;
 

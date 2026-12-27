@@ -118,7 +118,12 @@ export function useStartAblauf({
   aktuell.current = { me, aufStart, onKontoNeu };
   const pruefNr = useRef(0);
 
-  const pruefen = useCallback(async (): Promise<void> => {
+  /**
+   * `nurAuffrischen`: Die Frage steht schon da und wird nur nachgeprüft. Die
+   * Antwort darf sie dann wegnehmen, aber nicht wieder aufmachen — wer
+   * inzwischen „Nein, später“ getippt hat, bekäme sie sonst gleich noch einmal.
+   */
+  const pruefen = useCallback(async (nurAuffrischen = false): Promise<void> => {
     const nr = ++pruefNr.current;
     let frisch: ActiveTable | null;
     try {
@@ -138,7 +143,8 @@ export function useStartAblauf({
     // Eine spätere Prüfung oder ein Reiterwechsel war schneller.
     if (nr !== pruefNr.current || !aktuell.current.aufStart) return;
     setTisch(frisch);
-    setGrossOffen(Boolean(frisch && inAppSichtbar(frisch.gameId)));
+    const fragen = Boolean(frisch && inAppSichtbar(frisch.gameId));
+    setGrossOffen((offen) => fragen && (offen || !nurAuffrischen));
   }, []);
 
   // Robin (A3): jedes Mal, wenn der Start sichtbar wird.
@@ -214,6 +220,10 @@ export function useStartAblauf({
   const verlassen = (): void => {
     const weg = sichtbarerTisch;
     setVerlassenOffen(false);
+    // Wer geht, wird nicht mehr nach dem Tisch gefragt: Während der Rückfrage kann ein App-Wechsel das große
+    // Pop-up vorgemerkt haben, und eine noch laufende Prüfung kennt den Tisch noch. Es verdeckte auch die Fehlermeldung.
+    pruefNr.current++;
+    setGrossOffen(false);
     if (!weg) return;
     setVerlassenFehler(false);
     // Laufend: ausdrücklich endgültig, sonst lehnt der Server ab und der Tisch bleibt stehen.
@@ -228,6 +238,16 @@ export function useStartAblauf({
   // Dasselbe für die eigenen Blätter: Sie liegen über dem großen Pop-up, und
   // `visibilitychange` prüft auch, während eines von ihnen offen ist.
   const eigenesBlatt = verlassenOffen || suche !== null || auswahlOffen || meldung !== null;
+
+  // Zurückgehalten zeigt das große Pop-up den Stand vom letzten Abruf. Nach einem langen
+  // Solo-Spiel kann die Runde längst vorbei sein: beim Freiwerden noch einmal nachsehen.
+  const zugedeckt = verdeckt || eigenesBlatt;
+  const warZugedeckt = useRef(zugedeckt);
+  useEffect(() => {
+    const wirdFrei = warZugedeckt.current && !zugedeckt;
+    warZugedeckt.current = zugedeckt;
+    if (wirdFrei && aufStart && grossOffen) void pruefen(true);
+  }, [zugedeckt, aufStart, grossOffen, pruefen]);
 
   const ebenen = (
     <>

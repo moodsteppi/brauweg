@@ -335,6 +335,38 @@ describe('Neues Hub', () => {
     expect(jaZurueck()).toHaveFocus();
   });
 
+  /** Browort offen, danach die App gewechselt: Die Frage nach dem Tisch wartet jetzt dahinter. */
+  const browortMitWartenderFrage = async (): Promise<{ schliessen: () => void; onAvatarChange: ReturnType<typeof vi.fn> }> => {
+    const { onAvatarChange } = await zeige();
+    fireEvent.click(screen.getByRole('button', { name: 'Nein, später' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Browort\./ }));
+    const spiel = await screen.findByRole('dialog', { name: 'Browort' }, NACHLADEN);
+    await act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
+    return { schliessen: () => void fireEvent.click(within(spiel).getByRole('button', { name: 'Schließen' })), onAvatarChange };
+  };
+
+  it('sieht nach dem Spiel noch einmal nach: Ist die Runde inzwischen vorbei, verschwindet die Frage', async () => {
+    const { schliessen, onAvatarChange } = await browortMitWartenderFrage();
+    kontoStand.me = { ...me, activeTable: null };
+    schliessen();
+    await act(async () => {});
+    expect(jaZurueck()).toBeNull();
+    expect(screen.queryByRole('region', { name: /Deine Runde/ })).toBeNull();
+    expect(onAvatarChange).toHaveBeenCalled();
+  });
+
+  it('bleibt nach „Nein, später“ weg, auch wenn das erneute Nachsehen erst danach antwortet', async () => {
+    const { schliessen } = await browortMitWartenderFrage();
+    let antworten: (konto: Me) => void = () => {};
+    kontoStand.me = new Promise<Me>((fertig) => { antworten = fertig; });
+    schliessen();
+    expect(jaZurueck()).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Nein, später' }));
+    await act(async () => antworten(me));
+    expect(jaZurueck()).toBeNull();
+    expect(screen.getByRole('region', { name: 'Deine Runde: Doppelkopf' })).toBeInTheDocument();
+  });
+
   it('führt vom Spielen-Einstieg zur Übersicht, ohne schon ein Spiel zu starten', async () => {
     const { onPick } = await zeige();
     fireEvent.click(screen.getByRole('button', { name: 'Zu den Spielen' }));
