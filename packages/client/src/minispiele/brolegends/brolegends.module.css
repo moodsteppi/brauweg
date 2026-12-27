@@ -1679,6 +1679,16 @@
     z-index: 2;
   }
 }
+/* Beim Zielen enden die Marken unter „Abbrechen" (246 über `--unten`, sie beginnen bei 96); der Elementzähler wartet. */
+@media (orientation: portrait) {
+  .spiel:not([data-rechner])[data-zielt] .staerkung {
+    max-height: 146px;
+    overflow: hidden;
+  }
+  .spiel:not([data-rechner])[data-zielt] .staerkung > :not(em) {
+    display: none;
+  }
+}
 
 /*
  * Kurze Handys hochkant (iPhone SE mit Browserleisten: 375 × 553). Unter 612 px passen keine drei Knöpfe mehr zwischen
@@ -1742,8 +1752,7 @@
     bottom: calc(var(--unten) + 212px);
   }
   .spiel:not([data-rechner])[data-zielt] .staerkung {
-    max-height: 108px;
-    overflow: hidden;
+    max-height: 111px;
   }
 }
 /*
@@ -1755,9 +1764,14 @@
   .spiel:not([data-rechner]) .stufenruf {
     display: none;
   }
+  /* Sieben ganze Zeilen: Auf 320 px steht fast jede Marke in ihrer eigenen. */
   .spiel:not([data-rechner]):not([data-zielt]) .staerkung {
-    max-height: 150px;
+    max-height: 157px;
     overflow: hidden;
+  }
+  /* Wird es voll, weicht der Elementzähler (er steht auch in der Übersicht), statt halb abgeschnitten dazustehen. */
+  .spiel:not([data-rechner]) .staerkung .zustand ~ .zustand ~ .zustand ~ :not(em) {
+    display: none;
   }
   /* Der Elementzähler ist das höchste Teil der Karte; was der Gegner spielt, sagen auch seine Fähigkeiten. */
   .spiel:not([data-rechner]) .gegner[data-vier] .gegnerzeile > :not(em, u, small) {
@@ -1765,12 +1779,6 @@
   }
   .spiel:not([data-rechner])[data-zielt] .gegner[data-vier] .gegnerzeile :is(u, u ~ *) {
     display: none;
-  }
-}
-/* Auf 320 px bricht jede Marke in ihre eigene Zeile um: fünf ganze Zeilen statt fünfeinhalb. */
-@media (orientation: portrait) and (max-height: 539px) and (max-width: 340px) {
-  .spiel:not([data-rechner]):not([data-zielt]) .staerkung {
-    max-height: 133px;
   }
 }
 /*
