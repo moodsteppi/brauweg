@@ -53,7 +53,6 @@ export default {
   'sg.bereit.zuruecknehmen': 'Tippen zum Zurücknehmen',
   'sg.bereit.zuruecknehmenWarte': 'Warte auf {name} · tippen: zurück',
   'sg.bereit.aria': 'Bereit · {spiel}',
-  'sg.bereit.melden': 'Bereit melden',
   'sg.bereit.meldenAria': 'Bereit melden · {spiel}',
   'sg.mitspielersuche': 'Mitspielersuche',
   'sg.gegenBots': 'Gegen Bots spielen',
@@ -114,6 +113,8 @@ export default {
   'sg.meldung.gruppeStartet': 'Die Gruppe startet gerade – versuch es gleich nochmal',
   'sg.meldung.gruppeVoll': 'Die Gruppe ist voll',
   'sg.meldung.gruppeWeg': 'Die Gruppe gibt es nicht mehr',
+  'sg.meldung.verbindung': 'Keine Verbindung. Bitte versuch es noch einmal.',
+  'sg.meldung.raidNichtInApp': 'Den Göttingen Raid gibt es nur im Browser und am PC.',
 
   // Einladung, die man selbst bekommt
   'sg.einladung': 'Einladung',

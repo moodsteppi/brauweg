@@ -66,7 +66,6 @@ export default {
   'sg.spielen': 'Play',
   'sg.spielen.aria': 'Play · {spiel}',
   'sg.bereit.aria': 'Ready · {spiel}',
-  'sg.bereit.melden': 'Ready up',
   'sg.bereit.meldenAria': 'Ready up · {spiel}',
   'sg.mitspielersuche': 'Finding players',
   'sg.gegenBots': 'Play against bots',
@@ -109,6 +108,8 @@ export default {
   'sg.meldung.gruppeStartet': 'The party is just starting – try again in a moment',
   'sg.meldung.gruppeVoll': 'The party is full',
   'sg.meldung.gruppeWeg': 'That party no longer exists',
+  'sg.meldung.verbindung': 'No connection. Please try again.',
+  'sg.meldung.raidNichtInApp': 'Göttingen Raid is only available in the browser and on PC.',
 
   // Einladung, die man selbst bekommt
   'sg.einladung': 'Invitation',
