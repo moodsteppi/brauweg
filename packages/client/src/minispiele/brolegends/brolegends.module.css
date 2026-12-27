@@ -1817,14 +1817,14 @@
 /*
  * Der Elementzähler ist das höchste Teil der Gegnerkarte; was der Gegner spielt, sagen auch seine Fähigkeiten. Er
  * entfällt, wo die Karte sonst auf F läge: bei zwei Gegnern unter 540 px und auf schmalen Geräten bis 611 (320 × 568,
- * 360 × 540), unter 500 px auch bei einem.
+ * 360 × 540), unter 500 px und auf 320 px Breite bis 639 auch bei einem.
  */
 @media (orientation: portrait) and (max-height: 539px), (orientation: portrait) and (max-height: 611px) and (max-width: 374px) {
   .spiel:not([data-rechner]) .gegner[data-vier] .gegnerzeile > :not(em, u, small) {
     display: none;
   }
 }
-@media (orientation: portrait) and (max-height: 499px) {
+@media (orientation: portrait) and (max-height: 499px), (orientation: portrait) and (min-height: 612px) and (max-height: 639px) and (max-width: 340px) {
   .spiel:not([data-rechner]) .gegner .gegnerzeile > :not(em, u, small) {
     display: none;
   }
@@ -1833,7 +1833,7 @@
  * Der Stufenruf steht über den eigenen Marken und bekommt seinen Platz von ihnen: vier Zeilen bleiben bis 611 px, sechs
  * bis 690. Ohne Ruf dürfen sie bis unter das „+" von F wachsen (neun Zeilen). Ist es eng, weicht der Elementzähler.
  */
-@media (orientation: portrait) and (min-height: 540px) and (max-height: 690px) {
+@media (orientation: portrait) and (min-height: 540px) and (max-height: 690px), (orientation: portrait) and (min-height: 540px) and (max-width: 340px) {
   .spiel:not([data-rechner]):not([data-zielt]) .staerkung {
     max-height: 201px;
     overflow: hidden;
@@ -1853,7 +1853,7 @@
   }
 }
 /* Auf 320 px reicht der Ruf bis auf Q und F. Er entfällt wie unter 540 px Höhe: Die Übersicht pulst und öffnet dasselbe. */
-@media (orientation: portrait) and (max-height: 690px) and (max-width: 340px) {
+@media (orientation: portrait) and (max-width: 340px) {
   .spiel:not([data-rechner]) .stufenruf {
     display: none;
   }
@@ -1865,7 +1865,7 @@
  * Schmale Handys: Neben der Uhr passen die Namen nicht mehr („Dein Team · St. 9" lief in „bis 7 Kills"). Sie stehen
  * darunter in einer eigenen Zeile und teilen sie sich: Der rechte nimmt, was er braucht, höchstens die Hälfte.
  */
-@media (orientation: portrait) and (max-width: 400px) {
+@media (orientation: portrait) and (max-width: 413px) {
   .spiel:not([data-rechner]) .kopf {
     grid-template-columns: minmax(0, 1fr) fit-content(50%);
     gap: 2px 6px;
