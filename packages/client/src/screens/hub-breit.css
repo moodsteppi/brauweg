@@ -216,3 +216,10 @@
     font-size: 21px;
   }
 }
+/* Hohe Fenster haben auch weiter oben nur 13rem (--pc-zoom verkleinert das
+   Layout). Dort reicht es, das Wort waehrend der Suche kleiner zu setzen. */
+@media (orientation: landscape) and (min-width: 1100px) {
+  html.hub-breit:not(.tablet) .hb .sg > .sg-unten .sg-spielen[data-suche] strong {
+    font-size: 21px;
+  }
+}

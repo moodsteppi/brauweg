@@ -244,9 +244,10 @@
     right: auto;
     width: min(26rem, calc(100% - 19rem - 48px));
   }
-  /* Sein rotes X lag auf dem linken Rand der Kopfmeldung: Solange er da ist,
-     beginnt sie unter ihm. */
-  html.hub-breit:not(.tablet) .hb:has(.start-weiter-klein) .sg > .sg-meldungen {
+  /* Sein rotes X lag auf dem linken Rand der Kopfmeldung, und bei einer
+     Einladung verdeckte er Bild und Namen: Solange er da ist, beginnen beide
+     unter ihm. */
+  html.hub-breit:not(.tablet) .hb:has(.start-weiter-klein) .sg > :is(.sg-meldungen, .sg-einladung) {
     top: 100px;
   }
 
@@ -296,12 +297,16 @@
 }
 
 /* Unter 1400 px reicht der Streifen „Zurück an den Tisch“ bis in die Mitte und
-   lag auf dem Schild „Gruppe 2/8“: Schild und Kopfmeldung rücken darunter. */
+   lag auf dem Schild „Gruppe 2/8“ und auf „Alle bereit!“: Beide rücken darunter,
+   Kopfmeldung und Einladung ebenso. */
 @media (orientation: landscape) and (min-width: 1100px) and (max-width: 1399px) {
   html.hub-breit:not(.tablet) .hb:has(.start-weiter-klein) .sg .sg-buehne-schild {
     top: 150px;
   }
-  html.hub-breit:not(.tablet) .hb:has(.start-weiter-klein) .sg > .sg-meldungen {
+  html.hub-breit:not(.tablet) .hb:has(.start-weiter-klein) .sg .sg-allebereit {
+    top: 190px;
+  }
+  html.hub-breit:not(.tablet) .hb:has(.start-weiter-klein) .sg > :is(.sg-meldungen, .sg-einladung) {
     top: 138px;
   }
 }
