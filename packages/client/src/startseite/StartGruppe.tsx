@@ -369,11 +369,18 @@ export function StartGruppe({
    */
   const echt = useEchteGruppe(true);
   const istEcht = echt.art === 'echt';
+  /*
+   * Die App läuft bis zum Update-Tag gegen die alte Produktion. Deren Lobby
+   * kennt „Alle melden sich bereit“ nicht: Die Führung gilt dort immer als
+   * bereit, starten kann nur sie selbst, und Vorschläge gibt es keine. Das
+   * Merkmal ist dasselbe wie beim Cup-Reiter — nur der neue Server schickt es.
+   */
+  const alterServer = istEcht && me.cup !== true;
   const g = istEcht ? (echt.abruf?.gruppe ?? null) : null;
   const ichId = istEcht ? (g?.ich ?? me.id) : 'ich';
   const mitglieder: Mitglied[] = istEcht
     ? g
-      ? g.mitglieder.map((m) => ({ id: m.id, name: m.name, figur: m.id === g.ich ? eigene : figurVonSkin(m.skin), teile: m.id === g.ich ? eigeneTeile : teileAus(m.zubehoer), ich: m.id === g.ich, bereit: m.bereit, vorschlag: m.vorschlag }))
+      ? g.mitglieder.map((m) => ({ id: m.id, name: m.name, figur: m.id === g.ich ? eigene : figurVonSkin(m.skin), teile: m.id === g.ich ? eigeneTeile : teileAus(m.zubehoer), ich: m.id === g.ich, bereit: m.bereit && !(alterServer && m.id === g.fuehrt), vorschlag: m.vorschlag }))
       : [{ ...ich, id: me.id }]
     : gruppe;
   const fuehrend = istEcht ? (g?.fuehrt ?? me.id) : fuehrt;
@@ -687,6 +694,7 @@ export function StartGruppe({
     // Ohne Gruppe vom Server oder mit eigenem Einstieg bleibt der alte Weg.
     // Wer in der Gruppe nicht führt, macht daraus einen Vorschlag, auch für Spiele mit eigener Seite.
     const vorschlagen = istEcht && !allein && !ichFuehre;
+    if (vorschlagen && alterServer) return melde(t('error.nichtFuehrend'));
     if (!istEcht || !option || (option.ziel && !(vorschlagen && (gruppenziel(spiel) || option.kategorie === 'arena')))) return onPick(spiel);
     if (beschaeftigt) return;
     setBeschaeftigt(true);
@@ -789,6 +797,11 @@ export function StartGruppe({
       setBlatt('modus');
       return;
     }
+    // Der alte Server startet auf Zuruf der Führung sofort und fragt nicht, ob die anderen so weit sind.
+    if (alterServer && !allein && wartetAuf) {
+      melde(t('error.nichtAlleBereit'));
+      return;
+    }
     // Spiel mit eigener Seite und Gruppe: der Server schickt alle Mitglieder hin (Sicht `ausflug`), siehe Effekt oben.
     const ziel = gruppenziel(gewaehlt.spiel);
     if (!allein) {
@@ -841,6 +854,8 @@ export function StartGruppe({
   }, [bis]);
   const sekunden = bis == null ? null : Math.max(0, Math.min(5, Math.ceil((bis - jetzt) / 1000)));
   const laeuftCountdown = sekunden != null;
+  // Am alten Server hält nur die Führung den Countdown an; die anderen kommen mit „Verlassen“ heraus.
+  const nurZusehen = alterServer && !allein && !ichFuehre && sekunden != null;
   /*
    * Wer neu zugesagt hat, hüpft kurz; stehen alle, klingt es. Am Text der
    * Zusagen, nicht an der Liste — die kommt mit jedem Takt neu (CLAUDE.md).
@@ -1172,10 +1187,10 @@ export function StartGruppe({
             onClick={sucht ? sucheAbbrechen : sekunden == null ? spielen : abbrechen}
             data-countdown={(!sucht && sekunden != null) || undefined}
             data-suche={sucht || undefined}
-            disabled={beschaeftigt || (sucht ? !ichFuehre : !!g?.suche || sekunden === 0)}
+            disabled={beschaeftigt || (sucht ? !ichFuehre : !!g?.suche || sekunden === 0 || nurZusehen)}
             data-fuehrt={ichFuehre || undefined}
             data-bereit={(!allein && ichBereit && !sucht && sekunden == null) || undefined}
-            aria-label={sucht ? (ichFuehre ? t('sg.suche.abbrechen') : t('sg.suche.laeuft')) : sekunden != null ? t('sg.countdown.abbrechen') : tf(allein ? 'sg.spielen.aria' : ichBereit ? 'sg.bereit.aria' : 'sg.bereit.meldenAria', { spiel: gewaehlt.name })}
+            aria-label={sucht ? (ichFuehre ? t('sg.suche.abbrechen') : t('sg.suche.laeuft')) : sekunden != null ? t(nurZusehen ? 'sg.countdown.startet' : 'sg.countdown.abbrechen') : tf(allein ? 'sg.spielen.aria' : ichBereit ? 'sg.bereit.aria' : 'sg.bereit.meldenAria', { spiel: gewaehlt.name })}
           >
             <span className="sg-medaillon" aria-hidden="true">
               <i style={{ backgroundImage: `url(${gewaehlt.bild ?? modusBild(gewaehlt.spiel)})` }} />
@@ -1193,7 +1208,7 @@ export function StartGruppe({
             <span className="sg-spielen-text">
               <strong aria-live="polite">{sekunden != null ? (sekunden || t('sg.countdown.los')) : allein ? t('sg.spielen') : ichBereit ? <>{t('sg.bereit')}<Haken kennung="knopf" /></> : t('sg.bereit.frage')}</strong>
               <small>
-                {sekunden != null ? (sekunden > 0 ? t('sg.suche.tippen') : gewaehlt.name) : !allein && ichBereit ? (wartetAuf ? tf('sg.bereit.zuruecknehmenWarte', { name: wartetAuf }) : t('sg.bereit.zuruecknehmen')) : ichFuehre ? (reise ? tf('sg.golfReise.kurs', { kurs: spielartName('golf', sichtModus.art ?? 'burghof') }) : modusZeile(gewaehlt, istFillerVier(sichtModus) ? FILLER_VIER.knopf : einzigeArt ? undefined : sichtModus.art, !gewaehlt.ziel && mitglieder.length < kapazitaet || gewaehlt.kategorie === 'arena' ? auffuellen : null)) : gewaehlt.name}
+                {sekunden != null ? (sekunden > 0 && !nurZusehen ? t('sg.suche.tippen') : gewaehlt.name) : !allein && ichBereit ? (wartetAuf ? tf('sg.bereit.zuruecknehmenWarte', { name: wartetAuf }) : t('sg.bereit.zuruecknehmen')) : ichFuehre ? (reise ? tf('sg.golfReise.kurs', { kurs: spielartName('golf', sichtModus.art ?? 'burghof') }) : modusZeile(gewaehlt, istFillerVier(sichtModus) ? FILLER_VIER.knopf : einzigeArt ? undefined : sichtModus.art, !gewaehlt.ziel && mitglieder.length < kapazitaet || gewaehlt.kategorie === 'arena' ? auffuellen : null)) : gewaehlt.name}
               </small>
               {/* „N Bots füllen auf“ steht nicht mehr da (Robin, 06.12.2026): Die erste Zeile sagt schon „mit Bots“. */}
               {sekunden == null && (passt.art === 'zuviel' || (passt.art === 'bots' && auffuellen === 'online')) && <em data-art={passt.art}>{passt.art === 'bots' ? t('sg.mitspielersuche') : passt.text}</em>}
@@ -1212,7 +1227,7 @@ export function StartGruppe({
                 <span>{t('sg.gegenBots.unten')}</span>
               </button>
             ) : (
-              <button type="button" className="sg-moduswahl" disabled={(!ichFuehre && !istEcht) || sekunden != null || beschaeftigt || !!g?.suche}
+              <button type="button" className="sg-moduswahl" disabled={(!ichFuehre && (!istEcht || alterServer)) || sekunden != null || beschaeftigt || !!g?.suche}
                 onClick={() => {setWahlFehler(''); setBlatt('modus');}} aria-label={t('sg.modus.aendern')}>
                 <span>{t('sg.modus.knopfOben')}</span>
                 <span>{t('sg.modus.knopfUnten')}</span>
@@ -1227,7 +1242,7 @@ export function StartGruppe({
           <button
             type="button"
             className="sg-rund sg-wechseln"
-            disabled={(!ichFuehre && !istEcht) || sekunden != null || beschaeftigt || !!g?.suche}
+            disabled={(!ichFuehre && (!istEcht || alterServer)) || sekunden != null || beschaeftigt || !!g?.suche}
             onClick={() => {setWahlFehler(''); setBlatt('modus');}}
             aria-label={t('sg.modus.aendern')}
           >
