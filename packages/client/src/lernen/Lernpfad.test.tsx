@@ -64,14 +64,17 @@ describe('Lernpfad', () => {
   });
 
   it('je Spiel: Tafelrunde fragt ihren eigenen Pfad und deckt ihren Tisch', async () => {
-    lernpfad.mockResolvedValue(pfad(7));
+    // Der Pfad kommt absichtlich spaet: Die Ueberschrift steht schon vorher da.
+    // Wer nur auf sie wartet und den Knopf dann ohne Warten sucht, war zufaellig rot.
+    lernpfad.mockImplementation(() => new Promise((fertig) => setTimeout(() => fertig(pfad(7)), 50)));
     lernUebung.mockResolvedValue({ tableId: 'tisch-7' });
     const onUebung = vi.fn();
     render(<Lernpfad spiel="tafelrunde" deck={DECKS[0]!} onClose={vi.fn()} onUebung={onUebung} onGeaendert={vi.fn()} />);
     expect(await screen.findByRole('heading', { name: 'Tafelrunde lernen' })).toBeTruthy();
     expect(lernpfad).toHaveBeenCalledWith('tafelrunde');
+    const knopf = await screen.findByRole('button', { name: 'Übungspartie spielen' });
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Übungspartie spielen' }));
+      fireEvent.click(knopf);
     });
     expect(lernUebung).toHaveBeenCalledWith('tafelrunde');
     expect(onUebung).toHaveBeenCalledWith('tisch-7');
