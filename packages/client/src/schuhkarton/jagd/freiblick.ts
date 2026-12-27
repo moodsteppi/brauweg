@@ -3,18 +3,18 @@
  * darin nicht verstecken. Drei Dinge:
  *
  *  - Beim Menschen bleibt ein Kegel von der Kamera zur eigenen Figur frei: Tischplatten, Fußboden über dem Kriechgang, Möbel.
- *  - Steht die Kamera in einem anderen Raum als die Figur, fallen die Wände davor ganz weg. Ein Kegel reichte dafür nicht: Man sähe
- *    durch ein Loch in eine Tapete.
- *  - Beim Alien sind die Räume dunkel, in denen seine Hand nicht ist. Das ist keine Zierde: Was dort geschieht, schickt der Server
- *    nicht, und ein heller leerer Raum sähe aus, als wäre niemand darin.
+ *  - Steht zwischen Kamera und Figur eine Wand, fallen die Wände davor ganz weg. Ein Kegel reichte dafür nicht: Man sähe durch ein
+ *    Loch in eine Tapete.
+ *  - Beim Alien ist nur der Kreis um seine Hand hell. Das ist keine Zierde: Was im Dunkeln geschieht, schickt der Server nicht, und
+ *    ein heller leerer Boden sähe aus, als wäre niemand dort.
  *
  * Ränder lösen sich in Punkte auf statt in Glas (das bräuchte Sortieren). Der Ort eines Bildpunkts kommt aus `gl_FragCoord`, nicht aus
  * einem eigenen Varying: So passt derselbe Zusatz vor jeden Stoff, auch vor die mit Gelenken, ohne dessen Eckenrechnung zu kennen.
  */
 import { Vector2, Vector3, Vector4, type Material, type Object3D, type PerspectiveCamera, type WebGLRenderer } from 'three';
 
-import { INNEN, klemme, LINIE, raumBei, RAUMNAMEN } from '@brauweg/schuhkarton-kern/jagd/arena';
-import type { Punkt, Raum } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { INNEN, KARTON, klemme, raumBei } from '@brauweg/schuhkarton-kern/jagd/arena';
+import type { Punkt } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 /** Bis hier bleibt eine weggefallene Wand als Kante stehen: Man sieht noch, wo sie ist. */
 const FUSSLEISTE = 0.2;
@@ -31,8 +31,7 @@ uniform vec4 uFreiHand;  // Hand aus Sicht der Kamera, w = weiter weg von ihr st
 uniform vec4 uFreiX;     // Achse +x des Hauses aus Sicht der Kamera, w = x der Kamera
 uniform vec4 uFreiZ;     // dasselbe für +z
 uniform vec2 uFreiWand;  // wie weit die Wände vor der Figur weg sind (0 bis 1), und die Höhe des Fußbodens ab Kamera
-uniform float uFreiRaum[5]; // Helligkeit je Raum, Reihenfolge wie RAUMNAMEN
-uniform float uFreiDunkel;  // 0 = alle Räume hell
+uniform vec4 uFreiLicht; // Mitte des Lichtkreises im Haus (x, z), sein Halbmesser, w = wie dunkel es ringsum ist; 0 = alles hell
 vec3 freiPunkt() {
   float tief = 1.0 / gl_FragCoord.w;
   return vec3((gl_FragCoord.xy / uFreiBild.xy * 2.0 - 1.0) * uFreiBild.zw * tief, -tief);
@@ -52,7 +51,7 @@ void freierBlick() {
   if (t > bis) return;
   if (uFreiWand.x > 0.0 && hoch > uFreiWand.y + LEISTE) {
     float x = dot(p, uFreiX.xyz) + uFreiX.w, z = dot(p, uFreiZ.xyz) + uFreiZ.w;
-    bool wand = abs(x - L1) < NEBEN || abs(x - L2) < NEBEN || (abs(z - LQ) < NEBEN && (x < L1 || x > L2)) || x < X0 || x > X1 || z < Z0 || z > Z1;
+    bool wand = (abs(x - K1) < NEBEN && z > K0 - NEBEN) || (abs(z - K0) < NEBEN && x < K1 + NEBEN) || x < X0 || x > X1 || z < Z0 || z > Z1;
     if (wand && korn < uFreiWand.x * smoothstep(bis, bis - 0.1, t)) discard;
   }
   if (hoch < uFreiOben.w) return;
@@ -61,17 +60,15 @@ void freierBlick() {
   if (rand < 0.72 + 0.28 * korn) discard;
 }
 void freiesLicht() {
-  if (uFreiDunkel <= 0.0) return;
+  if (uFreiLicht.w <= 0.0) return;
   vec3 p = freiPunkt();
   float x = dot(p, uFreiX.xyz) + uFreiX.w, z = dot(p, uFreiZ.xyz) + uFreiZ.w;
-  if (x < X0 - AUSSEN || x > X1 + AUSSEN || z < Z0 - AUSSEN || z > Z1 + AUSSEN) return;
-  float hell = x < L1 ? (z < LQ ? uFreiRaum[RAUM_KINDER] : uFreiRaum[RAUM_START]) : x < L2 ? uFreiRaum[RAUM_FLUR] : (z < LQ ? uFreiRaum[RAUM_KUECHE] : uFreiRaum[RAUM_WOHN]);
-  gl_FragColor.rgb *= mix(vec3(1.0), mix(vec3(0.3, 0.33, 0.46), vec3(1.0), hell), uFreiDunkel);
+  float hell = 1.0 - smoothstep(uFreiLicht.z - 0.7, uFreiLicht.z + 0.25, length(vec2(x, z) - uFreiLicht.xy));
+  gl_FragColor.rgb *= mix(vec3(1.0), mix(vec3(0.3, 0.33, 0.46), vec3(1.0), hell), uFreiLicht.w);
 }
-`.replace(/RAUM_([A-Z]+)/g, (_, n: string) => String(RAUMNAMEN.indexOf(n.toLowerCase() as Raum)))
-  .replace(/\bL1\b/g, zahl(LINIE.x1)).replace(/\bL2\b/g, zahl(LINIE.x2)).replace(/\bLQ\b/g, zahl(LINIE.z))
+`.replace(/\bK1\b/g, zahl(KARTON.x1)).replace(/\bK0\b/g, zahl(KARTON.z0))
   .replace(/\bX0\b/g, zahl(INNEN.x0)).replace(/\bX1\b/g, zahl(INNEN.x1)).replace(/\bZ0\b/g, zahl(INNEN.z0)).replace(/\bZ1\b/g, zahl(INNEN.z1))
-  .replace(/\bNEBEN\b/g, zahl(NEBEN)).replace(/\bLEISTE\b/g, zahl(FUSSLEISTE)).replace(/\bAUSSEN\b/g, '0.41');
+  .replace(/\bNEBEN\b/g, zahl(NEBEN)).replace(/\bLEISTE\b/g, zahl(FUSSLEISTE));
 
 /** So hoch über der Fläche liegt die Mitte der Hand, und so weit um sie herum sieht das Alien etwas von sich (m). */
 const HANDMITTE = 4.5, ARM = 6.5;
@@ -93,7 +90,7 @@ export function mitFreiblick(fragment: string): string {
   return `${fragment.replace(/void\s+main\s*\(\s*(?:void)?\s*\)\s*\{/, (m) => `${kopf}${m.replace('main', 'freiHaupt')}`)}\nvoid main() {\n  freierBlick();\n  freiHaupt();\n  freiesLicht();\n}\n`;
 }
 
-type Werte = Record<string, { value: Vector2 | Vector4 | number | number[] }>;
+type Werte = Record<string, { value: Vector2 | Vector4 }>;
 /**
  * Der Stoff der Modelle gehört beiden Szenen, solange die Güte wechselt. Jede hat ihre eigene Zeichenfläche, und die sagt beim
  * Übersetzen, wessen Werte gelten. Hängte die neue ihre einfach hinten an, übersetzte die alte den Stoff noch einmal und
@@ -103,17 +100,21 @@ const JE_STOFF = new WeakMap<Material, WeakMap<object, Werte>>();
 /** Ohne Zeichenfläche, nur im Test. */
 const OHNE = {};
 
-/** Je Sekunde: wie schnell Wände verschwinden und wiederkommen, und wie schnell das Licht in einem Raum an- und ausgeht. */
+/** Je Sekunde: wie schnell Wände verschwinden und wiederkommen, und wie schnell es ringsum dunkel wird. */
 const WAND_RATE = 14, LICHT_RATE = 7;
 /** So weit vor der Wand fängt sie an zu verschwinden, sonst führe die Kamera hindurch, solange sie noch da ist. */
 const WANDNAEHE = 0.7;
 
-/** Steht zwischen den beiden eine Wand? Räume sind Rechtecke: Wer im selben ist, sieht sich. */
+/** So viele Stellen zwischen Kamera und Figur werden gefragt; bei höchstens sieben Metern also alle halbe Meter eine. */
+const PROBEN = 14;
+/** Steht zwischen den beiden eine Wand? Die Außenwände umgeben ein Rechteck, darin bleibt nur der Schuhkarton in der Ecke. */
 export function wandZwischen(kamera: Punkt, figur: Punkt): boolean {
-  const r = raumBei(figur.x, figur.z), drin = r !== null && [-1, 1].every((s) => raumBei(kamera.x + s * WANDNAEHE, kamera.z) === r && raumBei(kamera.x, kamera.z + s * WANDNAEHE) === r);
-  if (r !== null) return !drin;
+  const r = raumBei(figur.x, figur.z);
   // Im Garten stört nur, was vom Haus aus davor liegt.
-  return raumBei(kamera.x, kamera.z) !== null;
+  if (r === null) return raumBei(kamera.x, kamera.z) !== null;
+  if (![-1, 1].every((s) => raumBei(kamera.x + s * WANDNAEHE, kamera.z) === r && raumBei(kamera.x, kamera.z + s * WANDNAEHE) === r)) return true;
+  for (let i = 1; i < PROBEN; i++) { const t = i / PROBEN; if (raumBei(kamera.x + (figur.x - kamera.x) * t, kamera.z + (figur.z - kamera.z) * t) !== r) return true; }
+  return false;
 }
 
 export class Freiblick {
@@ -121,7 +122,7 @@ export class Freiblick {
   private readonly u = {
     uFreiFigur: { value: new Vector4(0, 0, -1, 0) }, uFreiBild: { value: new Vector4(1, 1, 1, 1) }, uFreiOben: { value: new Vector4(0, 1, 0, 0) },
     uFreiNah: { value: new Vector2(0, 0) }, uFreiHand: { value: new Vector4(0, 0, 0, 0) }, uFreiX: { value: new Vector4(0, 0, 0, 1) }, uFreiZ: { value: new Vector4(0, 0, 0, 1) },
-    uFreiWand: { value: new Vector2(0, 0) }, uFreiRaum: { value: RAUMNAMEN.map(() => 1) }, uFreiDunkel: { value: 0 },
+    uFreiWand: { value: new Vector2(0, 0) }, uFreiLicht: { value: new Vector4(0, 0, 1, 0) },
   };
   private readonly schon = new WeakSet<Material>();
   private readonly v = new Vector3();
@@ -158,7 +159,7 @@ export class Freiblick {
    * Handrücken bleiben stehen, dahinter löst sich der Arm auf. Liegt die Hand vorn und hoch, reicht die Tiefe allein
    * nicht: Dann stünde der eigene Kopf mitten in der Übersicht. Deshalb verschwindet auch, was seitlich weit weg ist.
    * `ruhe` von 0 bis 1: wie weit sich der Arm bis auf die Hand zurückgezogen hat, weil sie gerade nichts tut.
-   * `alles`: Es geschieht mehr als an dieser Hand, etwa die Druckwelle beim Klopfen.
+   * `alles`: Es geschieht mehr als an dieser Hand, etwa die Druckwelle beim Wegwehen.
    */
   naehe(kamera: PerspectiveCamera, ziel: { x: number; y: number; z: number }, alles = false, ruhe = 0): void {
     kamera.updateMatrixWorld();
@@ -175,11 +176,12 @@ export class Freiblick {
     this.u.uFreiHand.value.w = 0;
   }
 
-  /** Hell ist nur `raum`, bei 'garten' also keiner; `null` macht alle hell (nach dem Ende, für Zuschauer). `dt` = 0 stellt sofort um. */
-  licht(raum: Raum | 'garten' | null, dt: number): void {
-    const f = dt > 0 ? 1 - Math.exp(-LICHT_RATE * dt) : 1, u = this.u;
-    RAUMNAMEN.forEach((r, i) => { const l = u.uFreiRaum.value; l[i]! += ((raum === null || r === raum ? 1 : 0) - l[i]!) * f; });
-    u.uFreiDunkel.value = u.uFreiRaum.value.every((h) => h > 0.999) ? 0 : 1;
+  /** Hell ist nur der Kreis um `mitte`; `null` macht alles hell (nach dem Ende, für Zuschauer). `dt` = 0 stellt sofort um. */
+  licht(mitte: Punkt | null, radius: number, dt: number): void {
+    const l = this.u.uFreiLicht.value, ziel = mitte ? 1 : 0;
+    if (mitte) l.set(mitte.x, mitte.z, radius, l.w);
+    l.w += (ziel - l.w) * (dt > 0 ? 1 - Math.exp(-LICHT_RATE * dt) : 1);
+    if (l.w < 0.002) l.w = 0;
   }
 
   /**

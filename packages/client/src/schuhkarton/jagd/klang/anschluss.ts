@@ -44,11 +44,22 @@ export function ortZu(e: EreignisSicht, s: Sicht | null): Ort | undefined {
 export function dauerklaenge(s: Sicht, vorher: Sicht | null): { name: Klangname; ort: Ort }[] {
   const rufe: { name: Klangname; ort: Ort }[] = [];
   for (const m of s.menschen) {
-    if (m.zustand === 'drueckt') rufe.push({ name: 'ruettelt', ort: m });
+    if (m.zustand === 'knackt') rufe.push({ name: 'nesteln', ort: m });
     if (m.zustand === 'befreit') rufe.push({ name: 'aufschrauben', ort: m });
     if (m.zappeln > (vorher?.menschen.find((v) => v.id === m.id)?.zappeln ?? m.zappeln)) rufe.push({ name: 'zappeln', ort: m });
   }
   return rufe;
+}
+
+/**
+ * Menschen hören aus der Kamera, das Alien aus dem Boden unter seiner Hand: Von dort misst der Kern, was es hört. Seine Kamera steht
+ * hochkant über 60 m weit weg, und von da läge jedes Geräusch in derselben Richtung; dabei ist die Richtung die Spur.
+ */
+export function ohrAus(s: Sicht, kamera?: Ohr): Ohr | undefined {
+  const blick = kamera?.blick ?? { x: 0, z: -1 };
+  if (s.ich.rolle === 'alien') return { x: s.alien.hand.x, y: 0, z: s.alien.hand.z, blick };
+  const ich = eigene(s);
+  return kamera ?? (ich && { x: ich.x, y: ich.y, z: ich.z, blick });
 }
 
 export interface Jagdquelle {
@@ -56,7 +67,7 @@ export interface Jagdquelle {
   readonly ablauf: { readonly sicht: Sicht | null };
 }
 export interface Anschlusswahl {
-  /** Die Kamera. Ohne sie hört man aus der eigenen Figur mit Blick zur Rückwand, das Alien von der Mitte aus. */
+  /** Die Kamera. Ohne sie hört man aus der eigenen Figur mit Blick zur Rückwand. */
   ohr?: () => Ohr | undefined;
   /** Nur für Probe und Test. */
   geraet?: Pick<SchuhkartonKlang, 'start' | 'beiPult' | 'entsorgen'>;
@@ -79,8 +90,7 @@ export function verbindeJagdKlang(netz: Jagdquelle, rolle: Rolle, wahl: Anschlus
     if (vorher && s.takt < vorher.takt) { neu(); vorher = null; }
     klang?.sicht(s);
     if (s.uhr.phase !== 'ende') {
-      const ich = eigene(s);
-      klang?.lage({ ...lageAus(s), ohr: wahl.ohr?.() ?? (ich && { x: ich.x, y: ich.y, z: ich.z, blick: { x: 0, z: -1 } }) });
+      klang?.lage({ ...lageAus(s), ohr: ohrAus(s, wahl.ohr?.()) });
       for (const r of dauerklaenge(s, vorher)) klang?.ereignis(r.name, r.ort);
     }
     vorher = s;

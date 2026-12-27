@@ -105,7 +105,7 @@ describe('Netz', () => {
     let geweckt = 0, gesehen = 0;
     netz.abonnieren(() => geweckt++);
     netz.ablauf.beiEreignis = (e) => gehoert.push(e.art);
-    // Eine Minute: Darin geht das Alien und kommt wieder, und dann klopft und greift es.
+    // Eine Minute: Darin geht das Alien und kommt wieder, und dann sucht und greift es.
     for (let i = 0; i < 1200; i++) {
       runde.schritt();
       const s = runde.sichtFuer(1, gesehen);

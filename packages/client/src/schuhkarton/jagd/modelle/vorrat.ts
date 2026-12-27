@@ -5,11 +5,13 @@
 import { GLAESER } from '@brauweg/schuhkarton-kern/jagd/arena';
 
 import type { Guete, Modell } from '../../modelle/schnittstellen';
-import { JAGDMODELLE, type Alien, type Glasmodell, type Hausmodell, type Menschfigur } from './auswahl';
+import { JAGDMODELLE, type Alien, type Dingmodell, type Glasmodell, type Hausmodell, type Menschfigur, type Spurenmodell } from './auswahl';
 
 export class Jagdvorrat {
   haus!: Hausmodell;
   tisch!: Modell;
+  dinge!: Dingmodell;
+  spuren!: Spurenmodell;
   alien!: Alien;
   readonly glaeser: Glasmodell[] = [];
   readonly menschen = new Map<number, Menschfigur>();
@@ -22,6 +24,8 @@ export class Jagdvorrat {
     this.offen = [
       () => (this.haus = JAGDMODELLE.haus(a)),
       () => (this.tisch = JAGDMODELLE.tisch(a)),
+      () => (this.dinge = JAGDMODELLE.dinge(a)),
+      () => (this.spuren = JAGDMODELLE.spuren()),
       () => (this.alien = JAGDMODELLE.alien(a)),
       ...([0, 1, 2] as const).map((farbe) => () => { const m = JAGDMODELLE.mensch({ ...a, farbe }); this.menschen.set(farbe, m); return m; }),
       ...GLAESER.map(() => () => { const g = JAGDMODELLE.glas(a); this.glaeser.push(g); return g; }),

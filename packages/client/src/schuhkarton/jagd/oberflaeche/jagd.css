@@ -22,6 +22,12 @@
 .sk .skj-leben .skj-bild { width: 18px; height: 18px; stroke-width: 4; }
 .skj-andere { position: absolute; top: var(--oben); right: var(--rechts); display: grid; justify-items: end; gap: 4px; }
 .skj-andere p { display: flex; align-items: center; gap: 3px; box-sizing: border-box; min-height: 40px; padding: 0 8px; border: 2px solid var(--tinte); border-radius: 999px; background: var(--creme); }
+.skj-schluessel { display: flex; align-items: center; gap: 2px; font-size: 18px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
+.sk .skj-schluessel .skj-bild { width: 22px; height: 22px; }
+.skj-schluessel[data-alle] { padding: 3px 6px; margin-right: -4px; border-radius: 99px; background: var(--blattgruen); }
+.skj-andere p.skj-ziel { background: var(--senf); }
+.sk .skj-ziel .skj-pfeil { width: 30px; height: 30px; }
+.sk .skj-ziel .skj-pfeil path { fill: var(--creme); }
 .skj-andere p[data-lage='glas'] { background: #cfe5ea; }
 .skj-andere p[data-lage='frei'] { background: #d5ebc2; }
 .sk .skj-andere .skj-bild { width: 26px; height: 26px; }
@@ -31,10 +37,13 @@
 .sk .skj-hinweis { position: absolute; top: var(--oben); left: 50%; translate: -50% 0; box-sizing: border-box; width: max-content; max-width: min(400px, calc(100% - 380px)); min-height: 40px; display: flex; align-items: center; gap: 8px; padding: 7px 16px; border-radius: 20px; background: #2d2a32e0; color: var(--creme); font-size: 16px; font-weight: 800; line-height: 1.2; text-align: center; text-wrap: balance; }
 .sk .skj-hinweis[data-ton='ruf'] { border: 3px solid var(--tinte); background: var(--senf); color: var(--tinte); font-size: 18px; animation: skj-herein 0.25s ease-out; }
 .sk .skj-hinweis[data-ton='warnung'] { border: 3px solid var(--creme); background: #a83a1c; color: #fff; font-size: 18px; animation: skj-warnen 0.35s ease-in-out infinite alternate; }
-.sk .skj-hinweis[data-ton='gross'] { border: 3px solid var(--tinte); background: var(--creme); color: var(--tinte); font-size: 26px; font-weight: 900; line-height: 1.05; white-space: nowrap; animation: skj-herein 0.25s ease-out; }
+.sk .skj-hinweis[data-ton='gross'] { border: 3px solid var(--tinte); background: var(--creme); color: var(--tinte); font-size: 22px; font-weight: 900; line-height: 1.1; animation: skj-herein 0.25s ease-out; }
 .sk .skj-hinweis .skj-bild { width: 40px; height: 40px; }
 @media (max-width: 700px) {
   .sk .skj-hinweis { top: calc(var(--oben) + 50px); max-width: calc(100% - var(--links) - var(--rechts)); }
+  /* Stehen rechts mehrere Schildchen untereinander, rückt der Satz darunter. */
+  .sk .skj-ebene:has(.skj-andere[data-reihen='2']) .skj-hinweis { top: calc(var(--oben) + 94px); }
+  .sk .skj-ebene:has(.skj-andere[data-reihen='3']) .skj-hinweis { top: calc(var(--oben) + 138px); }
 }
 .skj-hinweis:has(> .skj-rufuhr) { overflow: hidden; padding-bottom: 12px; }
 .skj-rufuhr { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; background: var(--terrakotta); transform-origin: left; animation: skj-leeren linear both; }
@@ -53,9 +62,7 @@
 /* Er springt ins Auge, wenn es etwas zu tun gibt; sonst ist er nicht da. */
 .skj-tun { animation: skj-herein 0.18s ease-out; }
 .sk .skj-knoepfe .skj-tun, .sk .skj-knoepfe .skj-tun:hover:not(:disabled) { background: var(--senf); }
-.sk .skj-knoepfe .skj-tun:is([data-tat='befreien'], [data-tat='klappe'], [data-tat='fenster'], [data-tat='luke']), .sk .skj-knoepfe .skj-tun:is([data-tat='befreien'], [data-tat='klappe'], [data-tat='fenster'], [data-tat='luke']):hover:not(:disabled) { background: var(--blattgruen); }
-/* Läuft schon: Der Finger wird nicht mehr gebraucht, nur der Ring zählt noch. */
-.sk .skj-knoepfe .skj-tun[data-laeuft], .sk .skj-knoepfe .skj-tun[data-laeuft]:hover:not(:disabled) { background: var(--creme); }
+.sk .skj-knoepfe .skj-tun:is([data-tat='befreien'], [data-tat='klappe'], [data-tat='fenster'], [data-tat='luke'], [data-tat='gitter']), .sk .skj-knoepfe .skj-tun:is([data-tat='befreien'], [data-tat='klappe'], [data-tat='fenster'], [data-tat='luke'], [data-tat='gitter']):hover:not(:disabled) { background: var(--blattgruen); }
 .sk .skj-knoepfe .skj-tun[data-tippen] { width: 128px; height: 128px; }
 .sk .skj-tun[data-tippen] .skj-bild { width: 54px; height: 54px; }
 .skj-tun[data-tippen] b { font-size: 19px; }
@@ -63,9 +70,9 @@
 .skj-ring circle { fill: none; stroke-width: 8; stroke-linecap: butt; }
 .skj-ring-bahn { stroke: #2d2a3255; }
 .skj-ring-stand { stroke: var(--pflaume); stroke-dasharray: 1 2; transition: stroke-dashoffset 120ms linear; }
-.sk .skj-schlag, .sk .skj-schlag:hover { background: #fbf7ecc8; }
-.sk .skj-knoepfe .skj-schlag[data-bereit], .sk .skj-knoepfe .skj-schlag[data-bereit]:hover { background: var(--senf); }
-.skj-schlag:not([data-bereit]) > .skj-bild { opacity: 0.5; }
+/* Du bist versteckt: unten in der Mitte, nah an der eigenen Figur, wo man ohnehin hinsieht. */
+.sk .skj-versteckt { position: absolute; left: 50%; bottom: calc(var(--unten) + 16px); translate: -50% 0; display: flex; align-items: center; gap: 6px; padding: 4px 14px 4px 8px; border: 2px solid var(--tinte); border-radius: 999px; background: #d5ebc2; font-size: 16px; font-weight: 900; animation: skj-herein 0.18s ease-out; }
+.sk .skj-versteckt .skj-bild { width: 28px; height: 28px; }
 
 /* ------------------------------------------------ Was das Alien hört */
 .skj-horch { position: absolute; translate: -50% -50%; filter: drop-shadow(0 0 6px #fff6cf); }
@@ -79,7 +86,7 @@
 .skj-menue > div { display: flex; flex-wrap: wrap; gap: 8px; }
 .sk .skj-menue > div button { flex: 1 1 auto; min-height: 56px; padding: 8px 14px; }
 /* Hinter dem offenen Menü stört alles andere nur. */
-[data-menue] :is(.skj-hinweis, .skj-knoepfe) { visibility: hidden; }
+[data-menue] :is(.skj-hinweis, .skj-knoepfe, .skj-versteckt) { visibility: hidden; }
 
 /* ------------------------------------------------ Anpassen */
 /* Großer Bildschirm: weiter weg, also größer. */

@@ -1,4 +1,4 @@
-/** Oben im Bild. Links ein Schild mit Zeit und Leben, zugleich das Menü. Rechts nur, wer gerade im Glas sitzt oder draußen ist. */
+/** Oben im Bild. Links ein Schild mit Zeit, Leben und Schlüsseln, zugleich das Menü. Rechts der Weg zum nächsten Ziel und wer gerade im Glas sitzt oder draußen ist. */
 import { useSyncExternalStore, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 
 import type { MenschId } from '@brauweg/schuhkarton-kern/jagd/typen';
@@ -9,25 +9,27 @@ import { tf } from '../../../i18n/einsetzen';
 import { abonniere, holeEinstellungen, setzeEinstellungen } from '../../../klang';
 import { beimDruck } from '../../oberflaeche/druck';
 import { fuehle, kannVibrieren, setzeVibration } from '../../oberflaeche/fuehlbar';
-import { Gesicht, Glasbild, Lebenbild, Menuebild, Pfeilbild, Rausbild } from './Bilder';
-import type { Andere, Lage } from './lage';
-import { andererSatz, lebenSatz, uhrzeit } from './texte';
+import { Ausgangbild, Gesicht, Glasbild, Lebenbild, Menuebild, Pfeilbild, Rausbild, Schluesselbild } from './Bilder';
+import type { Andere, Lage, Ziel } from './lage';
+import { andererSatz, lebenSatz, uhrzeit, zielSatz } from './texte';
 
 export function Stand({ lage, offen, onMenue }: { lage: Lage; offen: boolean; onMenue: () => void }): ReactNode {
-  const zeit = uhrzeit(lage.rest), endspurt = lage.phase === 'endspurt', leben = lage.mensch?.leben ?? null;
-  const satz = [tf('schuhkarton.jagd.uhr', { zeit }), endspurt && t('schuhkarton.jagd.endspurt'), leben !== null && lebenSatz(leben)].filter(Boolean).join(', ');
+  const zeit = uhrzeit(lage.rest), endspurt = lage.phase === 'endspurt', leben = lage.mensch?.leben ?? null, { da, noetig } = lage.schluessel;
+  const satz = [tf('schuhkarton.jagd.uhr', { zeit }), endspurt && t('schuhkarton.jagd.endspurt'), leben !== null && lebenSatz(leben), tf('schuhkarton.jagd.schluessel', { da: Math.min(da, noetig), noetig })].filter(Boolean).join(', ');
   return (
     <button type="button" className="skj-stand" data-endspurt={endspurt || undefined} aria-expanded={offen} aria-label={`${satz}. ${t('schuhkarton.spiel.menue')}`} {...beimDruck(onMenue)}>
       <Menuebild /><b role="timer">{zeit}</b>
+      <span className="skj-schluessel" data-alle={da >= noetig || undefined}><Schluesselbild />{Math.min(da, noetig)}/{noetig}</span>
       {leben !== null && <span className="skj-leben" data-leben={leben}>{Array.from({ length: GLASWERTE.leben }, (_, i) => <Lebenbild key={i} da={i < leben} />)}</span>}
     </button>
   );
 }
 
-/** Ein Schildchen je Mensch, um den es gerade geht. Laufen alle frei herum, ist die Ecke leer. */
-export function AndereReihe({ andere, name }: { andere: readonly Andere[]; name: (id: MenschId) => string }): ReactNode {
+/** Zuoberst der Pfeil zum nächsten Ziel, darunter ein Schildchen je Mensch, um den es gerade geht. */
+export function AndereReihe({ andere, ziel, name }: { andere: readonly Andere[]; ziel: Ziel | null; name: (id: MenschId) => string }): ReactNode {
   return (
-    <div className="skj-andere">
+    <div className="skj-andere" data-reihen={andere.length + (ziel ? 1 : 0)}>
+      {ziel && <p className="skj-ziel" role="img" aria-label={zielSatz(ziel)}>{ziel.art === 'schluessel' ? <Schluesselbild /> : <Ausgangbild />}<Pfeilbild grad={ziel.grad} /></p>}
       {andere.map((a) => (
         <p key={a.id} data-lage={a.lage} role="img" aria-label={andererSatz(a, name(a.id))}>
           <Gesicht id={a.id} />{a.lage === 'glas' ? <Glasbild /> : <Rausbild />}{a.grad !== null && <Pfeilbild grad={a.grad} />}

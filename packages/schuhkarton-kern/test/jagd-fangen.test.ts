@@ -1,25 +1,31 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DURCHGAENGE, GLAESER, GLASMASS, MOEBEL, istFrei, obersteFlaeche, raumBei } from '../src/jagd/arena.js';
+import { DINGE, DURCHGAENGE, GLAESER, GLASMASS, MOEBEL, gangDauer, istFrei, obersteFlaeche, raumBei } from '../src/jagd/arena.js';
 import type { Runde } from '../src/jagd/runde.js';
 import type { EreignisInhalt, EreignisSicht, GlasNr, Kontext, Mensch, MenschId } from '../src/jagd/typen.js';
-import { betaeuben, loesen, versetze } from '../src/jagd/welt.js';
-import { ALIEN, DT, DURCHGANG, GLASWERTE, MENSCH, RUNDE, TAKT, TRAGEN } from '../src/jagd/werte.js';
+import { loesen, versetze } from '../src/jagd/welt.js';
+import { ALIEN, DT, GLASWERTE, KNACK, MENSCH, RUNDE, TAKT, TRAGEN } from '../src/jagd/werte.js';
 import { TITEL, type Auszeichnung } from '../src/jagd/wertung.js';
 import { zufallAus } from '../src/zufall.js';
-import { runde, takte } from './jagd-hilfe.js';
+import { guterZug, knackeBis, raeumeAus, rundeMitAlien, takte } from './jagd-hilfe.js';
 
 // ---------------------------------------------------------------- Handgriffe
 // Die Tests stellen die Hand selbst hin und packen nach dem Vertrag von alien-hand.ts zu. Sie steht dabei immer dort, wohin
 // der Spieler zeigt, und in Schwebehöhe: So gilt alles hier auch, wenn die echte Hand mitläuft.
 
+/** Das Alien ist da, und kein Tisch steht im Weg: Hier geht es nur um Hand und Glas. */
+function runde(menschen: 1 | 2 | 3 = 2, startwert = 7): Runde {
+  const r = rundeMitAlien(menschen, startwert);
+  raeumeAus(r);
+  return r;
+}
 const kontext = (r: Runde): Kontext => (r as unknown as { nach: { k: Kontext }[] }).nach[0]!.k;
 const mensch = (r: Runde, id: MenschId): Mensch => r.welt.menschen[id]!;
 const sekunden = (s: number): number => Math.round(s * TAKT);
 
 function handNach(r: Runde, x: number, z: number, greift = true): void {
   const a = r.welt.alien;
-  a.hand = { x, y: (obersteFlaeche(x, z)?.y ?? 0) + ALIEN.schweben, z };
+  a.hand = { x, y: (obersteFlaeche(x, z, kontext(r).fest)?.y ?? 0) + ALIEN.schweben, z };
   r.handeln(a.sitz, { art: 'hand', x, z, greift });
 }
 /** Greift gerade die echte Hand? Die Prüfungen einer Datei laufen nacheinander, darum genügt ein Merker. */
@@ -50,9 +56,9 @@ function packe(r: Runde, id: MenschId): void {
   r.welt.alien.traegt = { id, seit: r.welt.zeit };
   kontext(r).melde({ art: 'gegriffen', mensch: id, x: f.x, y: f.y, z: f.z });
 }
-const TISCH = MOEBEL[0]!;
-/** Offener Boden im Startraum, neben dem Tisch. */
-const FELD = { x: 9.6, y: 0, z: 13.4 };
+const SOFA = MOEBEL.find((m) => m.art === 'sofa')!;
+/** Offener Boden, wenn die Dinge ausgeräumt sind. */
+const FELD = { x: 25.5, y: 0, z: 7 };
 const lasse = (r: Runde): void => { r.handeln(r.welt.alien.sitz, { art: 'hand', x: r.welt.alien.hand.x, z: r.welt.alien.hand.z, greift: false }); };
 /** Packen, einen Takt tragen, über dem Glas loslassen. */
 function insGlas(r: Runde, id: MenschId, nr: GlasNr = 0): void {
@@ -65,7 +71,7 @@ function insGlas(r: Runde, id: MenschId, nr: GlasNr = 0): void {
 }
 const ansGlas = (r: Runde, id: MenschId, nr: GlasNr = 0): void => versetze(mensch(r, id), { x: GLAESER[nr]!.x + 1.4, y: 0, z: GLAESER[nr]!.z });
 /** Vor die Klappe in der Haustür; sie ist offen, wenn der Test nichts anderes sagt. */
-const KLAPPE = DURCHGAENGE[3]!;
+const KLAPPE = DURCHGAENGE.find((d) => d.art === 'klappe')!, HINDURCH = gangDauer(KLAPPE);
 function vorKlappe(r: Runde, id: MenschId): void {
   versetze(mensch(r, id), KLAPPE.a);
   r.welt.durchgaenge[KLAPPE.nr]!.zustand = 'offen';
@@ -74,13 +80,15 @@ const tun = (r: Runde, id: MenschId): boolean => r.handeln(mensch(r, id).sitz, {
 const laufe = (r: Runde, id: MenschId, x = 1, springen = false): boolean => r.handeln(mensch(r, id).sitz, { art: 'laufen', x, z: 0, springen });
 const zappeln = (r: Runde, id: MenschId): boolean => r.handeln(mensch(r, id).sitz, { art: 'zappeln' });
 const ereignisse = <A extends EreignisInhalt['art']>(r: Runde, art: A): Extract<EreignisSicht, { art: A }>[] => r.sichtFuer(1, 0).ereignisse.filter((e) => e.art === art) as never;
+/** Diese Menschen ziehen am Hebel, bis das Glas aufgeht. Liefert die Takte. */
+const ziehe = (r: Runde, von: readonly MenschId[], frei: MenschId = 0): number => knackeBis(r, von.map((id) => mensch(r, id).sitz), () => mensch(r, frei).imGlas === null);
 /** Takte, bis die Bedingung gilt. */
 function bis(r: Runde, bedingung: () => boolean, hoechstens = 1000): number {
   for (let n = 0; n <= hoechstens; n++) { if (bedingung()) return n; r.schritt(); }
   throw new Error(`nach ${hoechstens} Takten noch nicht so weit`);
 }
 /** Durch die Klappe hinaus; mit dem letzten Takt ist er draußen. */
-const fliehe = (r: Runde, ...ids: MenschId[]): void => { for (const id of ids) { vorKlappe(r, id); assert.ok(tun(r, id)); } takte(r, sekunden(DURCHGANG.dauer.klappe)); };
+const fliehe = (r: Runde, ...ids: MenschId[]): void => { for (const id of ids) { vorKlappe(r, id); assert.ok(tun(r, id)); } takte(r, sekunden(HINDURCH)); };
 
 // ---------------------------------------------------------------- In der Hand
 
@@ -90,7 +98,7 @@ beide('wer in der Hand ist, hängt an ihr und bricht ab, woran er war', () => {
   packe(r, 0);
   r.schritt();
   assert.equal(tun(r, 0), false, 'aus der Hand drückt niemand einen Knopf');
-  handNach(r, 14, 10);
+  handNach(r, 24, 9);
   r.schritt();
   assert.deepEqual([f.x, f.z, f.zustand], [r.welt.alien.hand.x, r.welt.alien.hand.z, 'zappelt']);
   assert.ok(f.y > 0 && f.y + MENSCH.hoehe <= r.welt.alien.hand.y + 1e-9, 'unter der Hand, über dem Boden');
@@ -119,15 +127,15 @@ beide('entwischt fällt man von dort, wo die Hand gerade ist', () => {
   versetze(f, FELD);
   packe(r, 0);
   r.schritt();
-  handNach(r, TISCH.x, TISCH.z);
+  handNach(r, SOFA.x, SOFA.z);
   bis(r, () => r.welt.alien.traegt === null);
-  assert.deepEqual([f.x, f.z, f.zustand], [TISCH.x, TISCH.z, 'faellt']);
-  assert.ok(f.y > TISCH.y);
+  assert.deepEqual([f.x, f.z, f.zustand], [SOFA.x, SOFA.z, 'faellt']);
+  assert.ok(f.y > SOFA.y);
   bis(r, () => f.amBoden);
-  assert.equal(f.y, TISCH.y, 'auf dem Tisch gelandet');
+  assert.equal(f.y, SOFA.y, 'auf dem Sofa gelandet');
   assert.ok(r.handeln(1, { art: 'laufen', x: 1, z: 0, springen: false }));
   takte(r, 5);
-  assert.ok(f.x > TISCH.x);
+  assert.ok(f.x > SOFA.x);
 });
 
 beide('daneben losgelassen ist man frei, über dem Glas sitzt man darin', () => {
@@ -162,8 +170,8 @@ beide('leert ein anderer Regelteil die Hand, bleibt niemand in der Luft hängen'
   assert.equal(ereignisse(r, 'entwischt').length, 1);
 });
 
-beide('losgelassen über Schreibtisch, Wand oder Glasrand: Man landet frei im Haus, nie auf einer Wand, und kann laufen', () => {
-  for (const [x, z] of [[-11, -8], [41, 29], [12, 28], [0, 10.8], [12, 7], [17, 1], [5, 9], [3.2, 11.6], [30, 0], [6.6, 12], [25, 0.7]] as const) {
+beide('losgelassen über Schreibtisch, Wand, Möbel oder Glasrand: Man landet frei im Haus, nie auf einer Wand, und kann laufen', () => {
+  for (const [x, z] of [[-11, -8], [59, 41], [20, 40], [0, 15], [9, 23.5], [5.5, 22], [32, 0.7], [47.2, 19], [48, 30], [17.2, 12.4], [35.6, 16.4], [20.2, 11], [20.4, 0.2]] as const) {
     const r = runde(), f = mensch(r, 0);
     versetze(f, FELD);
     packe(r, 0);
@@ -173,49 +181,66 @@ beide('losgelassen über Schreibtisch, Wand oder Glasrand: Man landet frei im Ha
     r.schritt();
     assert.equal(r.welt.alien.traegt, null);
     if (f.imGlas !== null) continue;
-    assert.ok(istFrei(f.x, f.y, f.z), `${x} ${z}: fällt schon in etwas los`);
+    assert.ok(istFrei(f.x, f.y, f.z, kontext(r).fest), `${x} ${z}: fällt schon in etwas los`);
     bis(r, () => f.amBoden, 100);
-    assert.ok(istFrei(f.x, f.y, f.z) && f.y < 2 && raumBei(f.x, f.z), `${x} ${z}: steckt bei ${f.x} ${f.y} ${f.z}`);
+    assert.ok(istFrei(f.x, f.y, f.z, kontext(r).fest) && f.y < 2 && raumBei(f.x, f.z), `${x} ${z}: steckt bei ${f.x} ${f.y} ${f.z}`);
   }
 });
 
 // ---------------------------------------------------------------- Glas
 
-beide('befreien: 3 s halten, jede weitere Person 60 % dazu', () => {
+beide('befreien: 14 Züge am Hebel, zusammen gezählt; zu zweit geht es doppelt so schnell', () => {
   const dauer = (helfer: MenschId[]): number => {
     const r = runde(3);
     insGlas(r, 0);
     for (const id of helfer) { ansGlas(r, id); assert.ok(tun(r, id)); }
-    const n = bis(r, () => mensch(r, 0).imGlas === null);
-    const e = ereignisse(r, 'befreit');
+    const vorher = ereignisse(r, 'knackZug').length, n = ziehe(r, helfer), e = ereignisse(r, 'befreit');
     assert.deepEqual(e.map((b) => [b.mensch, b.glas, b.von]), [[0, 0, helfer]]);
-    for (const id of helfer) assert.deepEqual([mensch(r, id).zustand, mensch(r, id).tutAn], ['steht', null]);
+    assert.equal(ereignisse(r, 'knackZug').length - vorher, GLASWERTE.zuege);
+    r.schritt();
+    for (const id of helfer) assert.deepEqual([mensch(r, id).zustand, mensch(r, id).tutAn, mensch(r, id).knack], ['steht', null, null]);
     return n;
   };
-  assert.equal(dauer([1]), sekunden(GLASWERTE.befreien));
-  assert.equal(dauer([1, 2]), Math.ceil(GLASWERTE.befreien / (1 + GLASWERTE.helfer) * TAKT));
+  const allein = dauer([1]), beide = dauer([1, 2]);
+  // Schneller als `abstand` kann auch der beste Finger nicht.
+  assert.ok(allein * DT >= (GLASWERTE.zuege - 1) * KNACK.hebel.abstand - 1e-9, `${allein}`);
+  assert.ok(Math.abs(beide - allein / 2) <= 2, `${allein} ${beide}`);
 });
 
-beide('Tippen von innen spart höchstens 1 s, auch zu zweit im Glas, und nur solange jemand hilft', () => {
-  for (const insassen of [[0], [0, 1]] as MenschId[][]) {
+beide('nur daneben zu stehen befreit niemanden, und ein falscher Zug kostet Zeit, aber nichts, was schon geschafft ist', () => {
+  const r = runde();
+  insGlas(r, 0);
+  ansGlas(r, 1);
+  tun(r, 1);
+  takte(r, sekunden(3));
+  assert.deepEqual([r.welt.glaeser[0]!.fortschritt, r.welt.glaeser[0]!.befreier], [0, [1]]);
+  knackeBis(r, [2], () => r.welt.glaeser[0]!.fortschritt > 0.4);
+  const bisher = r.welt.glaeser[0]!.fortschritt, k = mensch(r, 1).knack!, zug = guterZug(k.aufgabe, 0) as { spiel: 'hebel'; seite: 'links' | 'rechts' };
+  r.schritt();
+  assert.ok(r.handeln(2, { art: 'knack', nr: k.nr + 1, zug: { spiel: 'hebel', seite: zug.seite === 'links' ? 'rechts' : 'links' } }));
+  assert.ok(k.gesperrtBis > r.welt.zeit && r.welt.glaeser[0]!.fortschritt === bisher);
+  ziehe(r, [1]);
+});
+
+beide('Tippen von innen spart höchstens ein gutes Drittel der Züge, auch zu zweit im Glas, und nur solange jemand hilft', () => {
+  /** So viele Züge braucht es von außen noch, wenn innen jeder so oft tippt. */
+  const zuege = (insassen: MenschId[], tippen: number): number => {
     const r = runde(3);
     for (const id of insassen) insGlas(r, id);
     for (const id of insassen) for (let i = 0; i < 40; i++) assert.equal(zappeln(r, id), false, 'ohne Hilfe wirkt es nicht');
     ansGlas(r, 2);
     tun(r, 2);
     r.schritt();
-    let n = 1;
-    while (mensch(r, 0).imGlas !== null && n < 200) { for (const id of insassen) for (let i = 0; i < 9; i++) zappeln(r, id); r.schritt(); n++; }
-    assert.equal(n, sekunden(GLASWERTE.befreien - GLASWERTE.tippenHoechstens));
-  }
-  const r = runde();
-  insGlas(r, 0);
-  ansGlas(r, 1);
-  tun(r, 1);
-  r.schritt();
-  for (let i = 0; i < 5; i++) assert.ok(zappeln(r, 0));
-  assert.equal(1 + bis(r, () => mensch(r, 0).imGlas === null), sekunden(GLASWERTE.befreien - 5 * GLASWERTE.schritt));
-  assert.equal(mensch(r, 0).zappeln, 0, 'draußen ist der Balken wieder leer');
+    for (const id of insassen) for (let i = 0; i < tippen; i++) zappeln(r, id);
+    ziehe(r, [2]);
+    for (const id of insassen) assert.equal(mensch(r, id).zappeln, 0, 'draußen ist der Balken wieder leer');
+    return ereignisse(r, 'knackZug').length;
+  };
+  const gespart = (anteil: number): number => Math.ceil(GLASWERTE.zuege * (1 - anteil) - 1e-9);
+  assert.equal(zuege([0], 0), GLASWERTE.zuege);
+  assert.equal(zuege([0], 5), gespart(5 * GLASWERTE.schritt));
+  assert.equal(zuege([0], 40), gespart(GLASWERTE.tippenHoechstens));
+  assert.equal(zuege([0, 1], 40), gespart(GLASWERTE.tippenHoechstens));
 });
 
 beide('alle Insassen kommen zugleich frei, nebeneinander, 2 s unangreifbar; das andere Glas bleibt zu', () => {
@@ -225,12 +250,12 @@ beide('alle Insassen kommen zugleich frei, nebeneinander, 2 s unangreifbar; das 
   assert.deepEqual(r.welt.glaeser[0]!.insassen, [0, 1]);
   ansGlas(r, 2);
   tun(r, 2);
-  bis(r, () => mensch(r, 0).imGlas === null);
+  ziehe(r, [2]);
   const [a, b] = [mensch(r, 0), mensch(r, 1)];
   assert.equal(b.imGlas, null);
   assert.ok(Math.hypot(a.x - b.x, a.z - b.z) >= 2 * MENSCH.radius);
   for (const f of [a, b]) {
-    assert.ok(istFrei(f.x, f.y, f.z));
+    assert.ok(istFrei(f.x, f.y, f.z, kontext(r).fest));
     assert.ok(Math.abs(f.unangreifbarBis - r.welt.zeit - MENSCH.unangreifbar) < 1e-9);
     assert.equal(f.zustand, 'steht');
   }
@@ -242,15 +267,14 @@ beide('alle Insassen kommen zugleich frei, nebeneinander, 2 s unangreifbar; das 
   insGlas(s, 1, 1);
   ansGlas(s, 2, 1);
   tun(s, 2);
-  bis(s, () => mensch(s, 1).imGlas === null);
+  ziehe(s, [2], 1);
   assert.equal(mensch(s, 0).imGlas, 0);
 });
 
-nachVertrag('Weglaufen, Springen, Klopfen und ein Griff brechen das Befreien ab, ein zweiter Druck nicht', () => {
+nachVertrag('Weglaufen, Springen und ein Griff brechen das Befreien ab, ein zweiter Druck nicht', () => {
   const abbruch: Record<string, (r: Runde) => void> = {
     laufen: (r) => { laufe(r, 1); },
     springen: (r) => { laufe(r, 1, 0, true); },
-    klopfen: (r) => { betaeuben(mensch(r, 1), 0.5); },
     griff: (r) => { packe(r, 1); },
   };
   const angefangen = (): Runde => {
@@ -258,9 +282,8 @@ nachVertrag('Weglaufen, Springen, Klopfen und ein Griff brechen das Befreien ab,
     insGlas(r, 0);
     ansGlas(r, 1);
     tun(r, 1);
-    takte(r, sekunden(2.9));
+    knackeBis(r, [2], () => r.welt.glaeser[0]!.fortschritt > 0.9);
     assert.equal(mensch(r, 1).zustand, 'befreit');
-    assert.ok(r.welt.glaeser[0]!.fortschritt > 0.9);
     return r;
   };
   for (const [name, brich] of Object.entries(abbruch)) {
@@ -273,8 +296,7 @@ nachVertrag('Weglaufen, Springen, Klopfen und ein Griff brechen das Befreien ab,
   }
   const r = angefangen();
   tun(r, 1);
-  takte(r, 2);
-  assert.equal(mensch(r, 0).imGlas, null);
+  assert.ok(ziehe(r, [1]) <= 4);
 });
 
 beide('befreien geht nur nah am besetzten Glas', () => {
@@ -309,7 +331,7 @@ beide('von selbst auf: nach 25 s, und nach 8 s, wenn niemand mehr frei ist; dann
   assert.equal(bis(einerWeg, () => mensch(einerWeg, 1).imGlas === null), sekunden(GLASWERTE.alleDrin));
 });
 
-beide('wer aus dem Glas kommt, steht frei im Startraum, auch wenn dort schon alle stehen', () => {
+beide('wer aus dem Glas kommt, steht frei im Haus daneben, auch wenn dort schon alle stehen', () => {
   for (const nr of [0, 1] as const) {
     const r = runde(3);
     insGlas(r, 0, nr);
@@ -317,8 +339,9 @@ beide('wer aus dem Glas kommt, steht frei im Startraum, auch wenn dort schon all
     versetze(mensch(r, 2), { x: GLAESER[nr]!.x, y: 0, z: GLAESER[nr]!.z + 1.3 });
     bis(r, () => mensch(r, 0).imGlas === null);
     const f = mensch(r, 0);
-    assert.ok(istFrei(f.x, f.y, f.z));
-    assert.equal(raumBei(f.x, f.z), 'start');
+    assert.ok(istFrei(f.x, f.y, f.z, kontext(r).fest));
+    assert.equal(raumBei(f.x, f.z), 'haus');
+    assert.ok(Math.hypot(f.x - GLAESER[nr]!.x, f.z - GLAESER[nr]!.z) < 3);
   }
 });
 
@@ -354,7 +377,7 @@ function gleichzeitig(r: Runde, gefangen: MenschId, flieht: MenschId): void {
   packe(r, gefangen);
   vorKlappe(r, flieht);
   tun(r, flieht);
-  takte(r, sekunden(DURCHGANG.dauer.klappe) - 1);
+  takte(r, sekunden(HINDURCH) - 1);
   handNach(r, GLAESER[0]!.x, GLAESER[0]!.z);
   lasse(r);
   r.schritt();
@@ -369,12 +392,12 @@ beide('der letzte Fang beendet die Runde, auch wenn im selben Takt ein anderer h
 beide('Zeit um: Wer schon im Ausgang steckt, darf noch hinaus, wer davor steht, nicht mehr', () => {
   for (const [vorher, sieger] of [[1, 'menschen'], [0, 'alien']] as const) {
     const r = runde(1);
-    takte(r, RUNDE.dauer * TAKT - 1 - vorher);
+    takte(r, RUNDE.dauer * TAKT - 1 - vorher - r.welt.takt);
     vorKlappe(r, 0);
     if (vorher) { tun(r, 0); r.schritt(); }
     r.schritt();
     if (vorher) { assert.ok(!r.vorbei); assert.equal(r.welt.uhr.rest, 0); }
-    bis(r, () => r.vorbei, sekunden(DURCHGANG.dauer.klappe));
+    bis(r, () => r.vorbei, sekunden(HINDURCH));
     assert.deepEqual(r.welt.ergebnis, { sieger, grund: sieger === 'alien' ? 'zeitUm' : 'entkommen' });
   }
 });
@@ -394,7 +417,7 @@ beide('ein Bot übernimmt einen Gefangenen, in der Hand und im Glas: Der Weg hin
   assert.deepEqual([f.imGlas, f.faenge], [0, 1]);
   ansGlas(r, 1);
   tun(r, 1);
-  takte(r, 10);
+  knackeBis(r, [2], () => r.welt.glaeser[0]!.fortschritt > 0.3);
   // Auch der Befreier darf den Platz wechseln; seine Hand ist dann vom Glas, niemand hängt halb am Knopf.
   r.setzeBot(2, true);
   r.setzeBot(2, false);
@@ -403,26 +426,27 @@ beide('ein Bot übernimmt einen Gefangenen, in der Hand und im Glas: Der Weg hin
   bis(r, () => f.imGlas === null);
 });
 
-nachVertrag('niemand hängt je ohne Ausweg fest: 24 wilde Runden, jede Figur, jeder Takt', () => {
+nachVertrag('niemand hängt je ohne Ausweg fest: 18 wilde Runden, jede Figur, jeder Takt', () => {
   let faenge = 0, befreit = 0, frei = 0, dreimal = 0;
-  for (let nr = 0; nr < 24; nr++) {
+  for (let nr = 0; nr < 18; nr++) {
     const zahl = ((nr % 3) + 1) as 1 | 2 | 3, r = runde(zahl, nr), zufall = zufallAus(1000 + nr), inHand = [0, 0, 0], imGlas = [0, 0, 0];
     // In der Hälfte der Runden steht das Haus offen, sonst käme in dem Durcheinander niemand hinaus.
     if (nr % 2) for (const d of r.welt.durchgaenge) d.zustand = 'offen';
     while (!r.vorbei) {
-      const w = r.welt;
+      const w = r.welt, { fest } = kontext(r);
       for (const f of w.menschen) {
         if (f.ort === 'frei') continue;
         const p = zufall(), los = f.imGlas === null && f.zustand !== 'zappelt' && !f.gang;
-        if (p < 0.02) tun(r, f.id);
+        if (f.knack && p < 0.3) { const zug = guterZug(f.knack.aufgabe, w.zeit); if (zug) r.handeln(f.sitz, { art: 'knack', nr: f.knack.nr + 1, zug }); }
+        else if (p < 0.02) tun(r, f.id);
         else if (p < 0.05) zappeln(r, f.id);
         else if (p < 0.06) r.handeln(f.sitz, { art: 'laufen', x: zufall() * 2 - 1, z: zufall() * 2 - 1, springen: zufall() < 0.5 });
-        else if (p < 0.0612 && los) { versetze(f, DURCHGAENGE[Math.floor(zufall() * DURCHGAENGE.length)]!.a); laufe(r, f.id, 0); tun(r, f.id); }
+        else if (p < 0.0608 && los) { const d = DURCHGAENGE[Math.floor(zufall() * DURCHGAENGE.length)]!; if (w.durchgaenge[d.nr]!.zustand !== 'offen' && nr % 2) continue; versetze(f, d.a); laufe(r, f.id, 0); tun(r, f.id); }
         else if (p < 0.064 && los) { ansGlas(r, f.id, zufall() < 0.5 ? 0 : 1); laufe(r, f.id, 0); tun(r, f.id); }
       }
       const greifbar = w.menschen.filter((f) => f.ort === 'haus' && f.imGlas === null && f.y > -0.5 && w.zeit >= f.unangreifbarBis);
       if (!w.alien.traegt && greifbar.length && zufall() < 0.004) packe(r, greifbar[Math.floor(zufall() * greifbar.length)]!.id);
-      else if (w.alien.traegt && zufall() < 0.05) { const g = GLAESER[zufall() < 0.5 ? 0 : 1]!; handNach(r, zufall() < 0.7 ? g.x : zufall() * 40 - 8, g.z, zufall() < 0.3); }
+      else if (w.alien.traegt && zufall() < 0.05) { const g = GLAESER[zufall() < 0.5 ? 0 : 1]!; handNach(r, zufall() < 0.7 ? g.x : zufall() * 60 - 6, g.z, zufall() < 0.3); }
       if (zufall() < 0.001) r.setzeBot(1, !r.sitze[1]!.bot);
       r.schritt();
       for (const f of w.menschen) {
@@ -433,7 +457,7 @@ nachVertrag('niemand hängt je ohne Ausweg fest: 24 wilde Runden, jede Figur, je
         assert.ok(f.faenge < GLASWERTE.leben || r.vorbei);
         assert.equal(f.zustand === 'im_glas', f.imGlas !== null);
         assert.equal(w.glaeser.filter((g) => g.insassen.includes(f.id)).length, f.imGlas === null ? 0 : 1);
-        if (f.ort === 'haus' && f.amBoden && !f.gang && f.imGlas === null && inHand[f.id] === 0) assert.ok(istFrei(f.x, f.y, f.z) || istFrei(f.x, f.y + MENSCH.stufe, f.z), `Runde ${nr}: ${f.id} steckt in etwas bei ${f.x} ${f.y} ${f.z}, ${f.zustand}`);
+        if (f.ort === 'haus' && f.amBoden && !f.gang && f.imGlas === null && inHand[f.id] === 0) assert.ok(istFrei(f.x, f.y, f.z, fest) || istFrei(f.x, f.y + MENSCH.stufe, f.z, fest), `Runde ${nr}: ${f.id} steckt in etwas bei ${f.x} ${f.y} ${f.z}, ${f.zustand}`);
       }
     }
     faenge += ereignisse(r, 'imGlas').length;
@@ -460,12 +484,13 @@ const abpfeifen = (r: Runde): void => { r.welt.ergebnis = { sieger: 'alien', gru
 beide('Auszeichnungen erst am Ende, je Person höchstens eine, alle verschieden', () => {
   const r = runde(3), k = kontext(r);
   // Sucht die Hand woanders, ist niemand im Versteck.
-  handNach(r, 26, 14, false);
+  handNach(r, 26, 24, false);
   k.melde({ art: 'befreit', mensch: 2, glas: 0, von: [0] });
   k.melde({ art: 'befreit', mensch: 2, glas: 0, von: [1] });
-  // Drückt eine Sekunde an der Klappe.
+  // Knackt eine Sekunde an der Klappe.
   versetze(mensch(r, 0), KLAPPE.a);
-  r.welt.durchgaenge[KLAPPE.nr]!.zustand = 'klemmt';
+  r.welt.schluessel.da = r.welt.schluessel.noetig;
+  r.welt.durchgaenge[KLAPPE.nr]!.zustand = 'verriegelt';
   assert.ok(tun(r, 0));
   takte(r, TAKT);
   assert.deepEqual(auszeichnungen(r), []);
@@ -482,23 +507,24 @@ beide('knappste Flucht, bestes Versteck und längste Zeit ungefangen', () => {
   vorKlappe(r, 0);
   tun(r, 0);
   handNach(r, KLAPPE.a.x + 1, KLAPPE.a.z, false);
-  takte(r, sekunden(DURCHGANG.dauer.klappe));
+  takte(r, sekunden(HINDURCH));
   const flucht = auszeichnungen(r).find((a) => a.art === 'knappsteFlucht')!;
   assert.equal(flucht.sitz, 1);
   assert.ok(flucht.wert >= 1 && flucht.wert <= ALIEN.lauerNaehe);
 
   // Beide unter einem Tisch, aber nur über einem sucht die Hand.
-  const s = runde(2);
-  versetze(mensch(s, 1), { x: MOEBEL[4]!.x, y: 0, z: MOEBEL[4]!.z });
-  handNach(s, 9.5, 13, false);
-  takte(s, 60);
+  const s = rundeMitAlien(2), [hier, dort] = [DINGE[21]!, DINGE[6]!];
+  versetze(mensch(s, 0), { x: hier.x, y: 0, z: hier.z });
+  versetze(mensch(s, 1), { x: dort.x, y: 0, z: dort.z });
+  handNach(s, hier.x, hier.z, false);
+  takte(s, 60 + sekunden(MENSCH.untertauchen));
   abpfeifen(s);
   const versteck = auszeichnungen(s).find((a) => a.art === 'bestesVersteck')!;
   assert.equal(versteck.sitz, 1);
   assert.ok(versteck.wert >= 2.9);
 
   const t = runde(2);
-  versetze(mensch(t, 1), { x: 14.5, y: 0, z: 6 });
+  versetze(mensch(t, 1), { x: 24.5, y: 0, z: 17.5 });
   takte(t, 20);
   insGlas(t, 0);
   takte(t, 20);

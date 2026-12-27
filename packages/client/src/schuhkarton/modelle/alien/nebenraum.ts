@@ -2,7 +2,7 @@
  * Was vom Nebenraum zu sehen ist, während das Alien seine Pflicht hat: der Lichtschein der offenen Tür an der
  * Wand, darin ein Schatten je Anlass, Dampf, und beim Zurückkommen zuerst der Schatten des Aliens.
  *
- * Alles liegt flach vor dem Regal, das hinter dem Alien steht. Schattenrisse und Licht brauchen Deckkraft
+ * Alle x zählen ab der Mitte des Sitzplatzes. Alles liegt flach vor dem Regal, das hinter dem Alien steht. Schattenrisse und Licht brauchen Deckkraft
  * unter 1, die das Netz des Aliens nicht hat: deshalb EIN eigenes kleines Netz, ein Zeichenaufruf, und nur
  * solange es etwas zu zeigen gibt.
  *
@@ -14,19 +14,20 @@ import { BufferAttribute, BufferGeometry, Color, DoubleSide, DynamicDrawUsage, M
 import { FARBE, farbe } from './farben';
 import { klemme, stufe } from './netz';
 import type { Pflichtbild } from './pflicht';
+import { SITZ_ARENA } from './sitz';
 
 type P = readonly [number, number];
 
-/** Wand hinter dem Alien; das Regal des Zimmers beginnt bei z = 39. */
-export const WAND_Z = 38.6;
+/** Wand hinter dem Alien; das Regal des Zimmers beginnt bei z = 51. */
+export const WAND_Z = 50.6;
 /**
  * Lichtschein der Tür: schräg verzogen, denn das Licht kommt von der Seite. Rechts endet er vor dem Fenster, oben
  * vor der Regalkante; links bleibt Platz, damit der leere Stuhl nicht alles verdeckt.
  */
-const SCHEIN: readonly P[] = [[-9, -6], [27, -6], [27, 26], [-5, 21.5]];
+const SCHEIN: readonly P[] = [[-24, -6], [12, -6], [12, 26], [-20, 21.5]];
 const RAND = 1.6;
 /** Kessel und Topf: neben dem weggeschobenen Stuhl und so tief, dass auch ihr Dampf noch im Fenster der Vorderwand steht. */
-const HERD = { x: 21.5, y: 7.5 } as const;
+const HERD = { x: 6.5, y: 7.5 } as const;
 const WARM = new Color('#ffcf6b'), KALT = new Color('#23304f');
 const TINTE = farbe(FARBE.tinte);
 const DUNST = new Color('#fffdf6');
@@ -106,6 +107,7 @@ export class Nebenraum {
     this.netz.frustumCulled = false;
     this.netz.raycast = () => {};
     this.netz.visible = false;
+    this.netz.position.x = SITZ_ARENA.mitte;
     eltern.add(this.netz);
   }
 
@@ -170,13 +172,13 @@ export class Nebenraum {
     riss(this.topf, b.suppe, HERD.x - 0.5, HERD.y, 1.35);
     const hub = Math.abs(Math.sin(uhr * 7.5)) * (0.6 + 0.4 * Math.sin(uhr * 2.3));
     riss(this.deckel, b.suppe, HERD.x - 0.5, HERD.y + 3.2 + 1.5 * hub, 1.35, 0.16 * hub * Math.sin(uhr * 11));
-    const fx = 16 + 9 * Math.sin(uhr * 1.9), fy = 12 + 4.6 * Math.sin(uhr * 3.1 + 1);
+    const fx = 1 + 9 * Math.sin(uhr * 1.9), fy = 12 + 4.6 * Math.sin(uhr * 3.1 + 1);
     const richtung = Math.atan2(4.6 * 3.1 * Math.cos(uhr * 3.1 + 1), 9 * 1.9 * Math.cos(uhr * 1.9)) - Math.PI / 2;
     riss(this.fliege, b.fliege, fx, fy, 1.5, richtung);
     const schlag = 0.55 + 0.45 * Math.sin(uhr * 60);
     for (const f of this.fluegel) riss(f, b.fliege * 0.6, fx, fy, 1.5, richtung, 1.5 * (0.5 + schlag));
-    riss(this.leine, b.socken, 13, 19, 1);
-    this.socken.forEach((s, i) => riss(s, b.socken, 4 + i * 6.2, 19, 1.35, 0.3 * Math.sin(uhr * 2.6 + i * 0.9)));
+    riss(this.leine, b.socken, -2, 19, 1);
+    this.socken.forEach((s, i) => riss(s, b.socken, -11 + i * 6.2, 19, 1.35, 0.3 * Math.sin(uhr * 2.6 + i * 0.9)));
     riss(this.alien, b.schatten, b.schattenX, -6, b.schattenGross * 1.35, 0.05 * Math.sin(b.schattenX * 1.1));
     this.dampf(uhr, b);
 

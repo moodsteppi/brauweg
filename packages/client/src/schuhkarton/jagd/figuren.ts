@@ -2,7 +2,7 @@
 import { Group } from 'three';
 
 import { flaecheUnter } from '@brauweg/schuhkarton-kern/jagd/arena';
-import type { MenschId, MenschSicht, MenschZustand } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { Flaeche, MenschId, MenschSicht, MenschZustand } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { KANTE } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import type { MenschZustandsname } from '../modelle/mensch';
@@ -37,7 +37,7 @@ export class Figuren {
   gruppeVon(id: number): Group | null { const f = this.liste.get(id as MenschId); return f?.da ? f.modell.gruppe : null; }
 
   /** `haelt`: Das Alien hat sie in der Hand, dann bestimmt dessen Hand den Ort. */
-  stelle(b: Ablaufbild, dt: number, haelt: (id: number) => boolean, eigeneZeigen: boolean): void {
+  stelle(b: Ablaufbild, dt: number, haelt: (id: number) => boolean, eigeneZeigen: boolean, fest: readonly Flaeche[]): void {
     this.flecken.length = 0;
     const ich = b.neu.ich.mensch;
     for (const [id, f] of this.liste) {
@@ -60,15 +60,15 @@ export class Figuren {
         gruppe.rotation.y = o.winkel;
       }
 
-      // Befreien und Aufdrücken kennt nur der Server; die Vorhersage steht dabei bloß still.
-      const zustand = l !== m && l.zustand === 'steht' && (m.zustand === 'befreit' || m.zustand === 'drueckt') ? m.zustand : l.zustand;
+      // Befreien und Knacken kennt nur der Server; die Vorhersage steht dabei bloß still.
+      const zustand = l !== m && l.zustand === 'steht' && (m.zustand === 'befreit' || m.zustand === 'knackt') ? m.zustand : l.zustand;
       const { name, tempo } = haltungAus({ zustand, tempo: l.tempo, hoch: hochVon(l) });
       f.modell.zustand(name, tempo);
       f.modell.unangreifbar(m.blinkt);
       f.modell.aktualisieren(dt);
 
       if (gruppe.visible && !glas && !inHand && l.gang === null) {
-        const p = gruppe.position, y = l.amBoden ? p.y : flaecheUnter(p.x, p.z, p.y + 0.1)?.y ?? 0;
+        const p = gruppe.position, y = l.amBoden ? p.y : flaecheUnter(p.x, p.z, p.y + 0.1, fest)?.y ?? 0;
         // Je höher der Sprung, desto kleiner der Fleck: Daran sieht man, wie weit es hinabgeht.
         this.flecken.push([p.x, y, p.z, 0.8 * Math.max(0.45, 1 - (p.y - y) * 0.16)]);
       }

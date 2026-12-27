@@ -200,6 +200,12 @@ export function useLobby(startTisch: string | null, sichtDa: boolean) {
     setFehler(null);
     setStartet(true);
     try {
+      // Erst nachsehen: Sonst belegt ein Code von einem anderen Spiel dort einen Platz, und hier käme nie eine Partie.
+      const tisch = await api.tischPerCode(code);
+      if (tisch.gameId !== 'tafelrunde') {
+        setFehler(`${t('einladung.anderesSpiel')} ${t(`game.${tisch.gameId}`)}.`);
+        return;
+      }
       const { tableId } = await api.beitretenPerCode(code);
       setWartesaal({ code: code.toUpperCase(), gastgeber: false, botsFuellen: false });
       setTischId(tableId);

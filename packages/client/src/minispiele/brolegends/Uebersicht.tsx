@@ -275,11 +275,23 @@ function Elementbild({ e, groesse, matt }: { e: Element; groesse: number; matt?:
   return <Siegel gruppe="elemente" name={e} zeichen={elementZeichen(e)} farbe={ELEMENTE[e].farbe} groesse={groesse} {...(matt ? { matt } : {})} />;
 }
 
+/** Die Zustände eines Pinguins, jeder mit Restzeit und Hinweis. */
+function Zustandsmarken({ h }: { h: Held }): React.JSX.Element {
+  return (
+    <>
+      {zustaende(h).map((z) => (
+        <em key={z} className={glas.zustand} style={{ '--farbe': ZUSTAENDE[z].farbe } as React.CSSProperties} {...tipp(ZUSTAENDE[z].wort, `${ZUSTAENDE[z].text}\n${tf('brolegends.zustaende.noch', { n: komma(zustandUhr(h, z)) })}`, { farbe: ZUSTAENDE[z].farbe })}>
+          {ZUSTAENDE[z].wort} {Math.ceil(zustandUhr(h, z))}
+        </em>
+      ))}
+    </>
+  );
+}
+
 /** Das Heldenblatt: der eigene Pinguin mit allem. */
 function Heldenblatt({ h, breit, lernbar, onLerne }: { h: Held; breit: boolean; lernbar: (platz: number) => boolean; onLerne: (platz: number) => void }): React.JSX.Element {
   const meister = meisterPlaetze(h.tasche);
   const angriff = grundangriff(h);
-  const da = zustaende(h);
   const bis = xpBis(h.stufe);
   return (
     <section className={`${glas.feld} ${glas.ich}`} style={{ '--team': TEAMFARBE[h.team as 0 | 1] } as React.CSSProperties}>
@@ -409,12 +421,8 @@ function Heldenblatt({ h, breit, lernbar, onLerne }: { h: Held; breit: boolean; 
 
       <div className={glas.zustaende}>
         <small>{t('brolegends.zustaende')}</small>
-        {da.length === 0 && h.schild <= 0 && h.drache <= 0 && <span className={glas.keine}>{t('brolegends.zustaende.keine')}</span>}
-        {da.map((z) => (
-          <em key={z} className={glas.zustand} style={{ '--farbe': ZUSTAENDE[z].farbe } as React.CSSProperties} {...tipp(ZUSTAENDE[z].wort, `${ZUSTAENDE[z].text}\n${tf('brolegends.zustaende.noch', { n: komma(zustandUhr(h, z)) })}`, { farbe: ZUSTAENDE[z].farbe })}>
-            {ZUSTAENDE[z].wort} {Math.ceil(zustandUhr(h, z))}
-          </em>
-        ))}
+        {zustaende(h).length === 0 && h.schild <= 0 && h.drache <= 0 && <span className={glas.keine}>{t('brolegends.zustaende.keine')}</span>}
+        <Zustandsmarken h={h} />
         {h.schild > 0 && (
           <em className={glas.zustand} style={{ '--farbe': '#e8f7ff' } as React.CSSProperties} {...tipp(t('brolegends.schild'), tf('brolegends.schild.text', { n: Math.round(h.schild) }))}>
             {tf('brolegends.schild.zahl', { n: Math.round(h.schild) })}
@@ -539,6 +547,12 @@ function Heldenzeile({ h, du, breit }: { h: Held; du: boolean; breit: boolean })
         <i style={{ width: `${(Math.max(0, h.hp) / h.maxHp) * 100}%` }} />
         <span>{h.tot ? tf('brolegends.liegt', { n: Math.ceil(h.wiederUhr) }) : `${Math.max(0, Math.round(h.hp))} / ${h.maxHp}`}</span>
       </div>
+      {/* Die eigenen stehen im Heldenblatt. Auf kurzen Handys nennt nur diese Zeile, wie lange ein Gegner noch betäubt oder geschützt ist. */}
+      {!du && !h.tot && zustaende(h).length > 0 && (
+        <div className={glas.zustaende}>
+          <Zustandsmarken h={h} />
+        </div>
+      )}
       <div className={glas.kacheln}>
         {PLAETZE.map((platz) => {
           const f = faehigkeit(h, platz);

@@ -65,9 +65,6 @@ export class Koerper {
   private readonly brauen: Record<Seite, number>;
   private readonly mund: number[];
   private readonly mundOffen: number;
-  private readonly sterne: number[];
-  /** Eigene Uhr für die Sterne: Beim Zustandswechsel springt `t` auf 0 und sie sprängen mit. */
-  private uhr = 0;
   private readonly schmuck: number[];
   private readonly schwung: Nachschwung;
   private readonly beinlaenge: number;
@@ -164,22 +161,6 @@ export class Koerper {
     this.schmuck = this.baueHaar(fein);
     this.schwung = bau.schmuck === 'muetze' ? new Nachschwung(110, 7, 0.1, 0.17)
       : bau.schmuck === 'tolle' ? new Nachschwung(240, 10, 0.03, 0.06) : new Nachschwung(330, 11, 0.02, 0.045);
-
-    // Gegenstände
-    /** Säule entlang +y, starr an einem Knochen: `[höhe, radius]` je Ring, dazu flache Deckel. */
-    const saeule = (k: number, farbe: string, ecken: number, ringe: readonly (readonly [number, number])[], um = (p: Vector3): Vector3 => p, umriss = 1): void => {
-      const c = farbton(farbe), netz = ringe.map(([y, r]) => Array.from({ length: ecken }, (_, j) => {
-        const w = ((j + 0.5) / ecken) * Math.PI * 2;
-        return um(new Vector3(Math.cos(w) * r, y, Math.sin(w) * r));
-      }));
-      n.ringe(netz, { farbe: () => c, gewicht: () => [[k, 1]], umriss }, um(new Vector3(0, ringe[0]![0], 0)), um(new Vector3(0, ringe.at(-1)![0], 0)));
-    };
-    this.sterne = Array.from({ length: 3 }, () => {
-      const k = n.neuerKnochen(), c = farbton('#ffb700');
-      n.ringe([Array.from({ length: 10 }, (_, j) => new Vector3(0, j % 2 ? 0.031 : 0.07, 0).applyAxisAngle(VORN, (j / 10) * Math.PI * 2))],
-        { farbe: () => c, gewicht: () => [[k, 1]], umriss: 0.7 }, new Vector3(0, 0, -0.018), new Vector3(0, 0, 0.018));
-      return k;
-    });
 
     const geometrie = n.fertig(), skelett = new Skeleton(n.knochen, n.bindelagen);
     const netz = (stoff: Werkstoffe['farbe'] | Werkstoffe['umriss']): SkinnedMesh => {
@@ -346,8 +327,6 @@ export class Koerper {
     this.lauf(p, inGruppe, 'R');
     this.greife(p, inGruppe, 'L');
     this.greife(p, inGruppe, 'R');
-    this.uhr += dt;
-    this.sternenkranz(p, v6.copy(this.rumpforte[1]!));
   }
 
   private lauf(p: Pose, inGruppe: (v: Vector3) => Vector3, s: Seite): void {
@@ -530,19 +509,6 @@ export class Koerper {
       this.lege(schmuck.slice(0, GLIEDKNOCHEN), v3, v4, v5, 0.36);
       this.setze(schmuck[GLIEDKNOCHEN]!, v5, qt);
     }
-  }
-
-  /** Sterne um den Kopf. Weggesteckt sind sie winzig und stecken im Rumpf. */
-  private sternenkranz(p: Pose, weg: Vector3): void {
-    const { bau } = this, [kx, ky, kz] = bau.kopf, st = klemme(p.sterne, 0, 1);
-    this.sterne.forEach((nr, i) => {
-      const w = this.uhr * 5.2 + (i * Math.PI * 2) / 3;
-      // Waagerechter Kranz um den Scheitel, leicht schräg: von oben ein Ring, von der Seite ein Auf und Ab.
-      v1.set(Math.cos(w) * (kx + 0.09), ky * 0.85 + Math.sin(w) * 0.03, Math.sin(w) * (kz + 0.09)).applyQuaternion(qu.slerpQuaternions(qw, qk, 0.5)).add(this.kopfmitte);
-      // Fast flach nach oben: So sehen das Alien und die Kamera hinter der Figur einen Stern und keinen Strich.
-      qt.setFromEuler(eul.set(-1.05, Math.PI / 2 - w, w * 1.5));
-      this.setze(nr, st > 0.02 ? v1 : weg, qt, st);
-    });
   }
 
   entsorgen(): void {

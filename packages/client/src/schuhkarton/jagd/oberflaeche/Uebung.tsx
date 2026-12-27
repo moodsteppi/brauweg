@@ -2,16 +2,17 @@
  * Die Übung: eine Bühne aus Papier, von der Seite gesehen, mit denselben Knöpfen wie im Spiel. Gerechnet wird in uebungslauf.ts,
  * hier wird nur gezeichnet und weitergereicht, was der Daumen tut.
  */
-import { useCallback, useEffect, useReducer, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useReducer, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 
-import type { Rolle } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { KnackZug, Rolle } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { t } from '../../../i18n';
 import { tf } from '../../../i18n/einsetzen';
 import { beimDruck } from '../../oberflaeche/druck';
 import { fuehle } from '../../oberflaeche/fuehlbar';
 import { LEISE } from '../eingabe/mensch';
-import { Klopfbild, RufBild } from './Bilder';
+import { Knackspiel } from '../knackspiel/Knackspiel';
+import { RufBild } from './Bilder';
 import { AlienBuehne, MenschBuehne, type Kamera } from './Buehne';
 import type { Ton } from './hinweis';
 import './jagd.css';
@@ -58,7 +59,7 @@ function Rahmen({ rolle, n, von, zeit, ausgang, satz, ton, bild, danachSpiel, on
           <i aria-hidden="true"><i style={{ transform: `scaleX(${1 - Math.min(1, zeit / UEBUNGSZEIT)})` }} /></i>
         </p>
         {!ausgang && <button type="button" className="skj-raus" onClick={onFertig}>{t('schuhkarton.ueberspringen')}</button>}
-        {!ausgang && <p key={satz} className="skj-hinweis" data-ton={ton} role="status">{bild}<span>{satz}</span></p>}
+        {!ausgang && satz !== '' && <p key={satz} className="skj-hinweis" data-ton={ton} role="status">{bild}<span>{satz}</span></p>}
       </div>
       {ausgang && (
         <div className="skj-schluss">
@@ -85,6 +86,12 @@ type Seite = { danachSpiel: boolean; onNochmal: () => void; onFertig: () => void
 
 function MenschSeite({ danachSpiel, onNochmal, onFertig }: Seite): ReactNode {
   const [u] = useState(() => new MenschUebung());
+  const zeit = useCallback(() => u.zeit, [u]), knacke = useCallback((zug: KnackZug) => u.knacke(zug), [u]);
+  const buehne = useRef<HTMLDivElement>(null);
+  /** Wie im Spiel: Wer den Finger wegzieht, läuft weg, und die Bühne übernimmt ihn. */
+  const laufeWeg = (e: PointerEvent, ab: { x: number; y: number }): void => {
+    buehne.current?.dispatchEvent(new window.PointerEvent('pointerdown', { bubbles: true, pointerId: e.pointerId, pointerType: e.pointerType, clientX: ab.x, clientY: ab.y, isPrimary: e.isPrimary }));
+  };
   const eingabe = useRef({ springen: false, schleicht: false, unten: new Set<string>(), stick: null as null | { id: number; x: number; y: number; dx: number; dy: number } });
   const kamera = useRef<Kamera | null>(null);
   useLauf((dt) => {
@@ -114,11 +121,12 @@ function MenschSeite({ danachSpiel, onNochmal, onFertig }: Seite): ReactNode {
     return () => { window.removeEventListener('keydown', runter); window.removeEventListener('keyup', hoch); window.removeEventListener('blur', weg); };
   }, []);
 
-  const tat = u.tat(), stick = eingabe.current.stick, ton: Ton = u.ruf ? (u.ruf.text === 'istWeg' ? 'gross' : 'ruf') : 'ruhig';
-  const satz = u.ruf ? t(`schuhkarton.jagd.${u.ruf.text === 'istWeg' ? 'hinweis.istWeg' : 'uebung.zuLaut'}`) : u.drueckt ? t('schuhkarton.jagd.hinweis.bleibStehen') : t(`schuhkarton.jagd.uebung.${u.aufgabe}`);
+  const tat = u.tat(), stelle = u.ausgang ? null : u.stelle, stick = eingabe.current.stick, ton: Ton = u.ruf ? (u.ruf.text === 'istWeg' ? 'gross' : 'ruf') : 'ruhig';
+  // Beim Knacken steht der Satz auf der Karte, und unterwegs gibt es nichts zu tun.
+  const satz = stelle || u.gang ? '' : u.ruf ? t(`schuhkarton.jagd.${u.ruf.text === 'istWeg' ? 'hinweis.istWeg' : `uebung.${u.ruf.text}`}`) : t(`schuhkarton.jagd.uebung.${u.aufgabe}`);
   return (
     <Rahmen rolle="mensch" n={u.n} von={u.aufgaben.length} zeit={u.zeit} ausgang={u.ausgang} danachSpiel={danachSpiel} onNochmal={onNochmal} onFertig={onFertig} satz={satz} ton={ton}>
-      <div className="skj-buehne" role="img" aria-label={t('schuhkarton.jagd.uebung.buehne')}
+      <div ref={buehne} className="skj-buehne" role="img" aria-label={t('schuhkarton.jagd.uebung.buehne')}
         onPointerDown={(e) => {
           if (eingabe.current.stick || e.button > 0) return;
           try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* Der Finger ist schon wieder weg. */ }
@@ -129,7 +137,8 @@ function MenschSeite({ danachSpiel, onNochmal, onFertig }: Seite): ReactNode {
         onPointerUp={(e) => { if (eingabe.current.stick?.id === e.pointerId) eingabe.current.stick = null; }}>
         <MenschBuehne u={u} kamera={kamera} />
       </div>
-      {!u.ausgang && (
+      {stelle && <Knackspiel stelle={stelle} zeit={zeit} schicke={knacke} onWeg={laufeWeg} />}
+      {!u.ausgang && !stelle && (
         <div className="skj-ebene">
           <Stickbild dx={stick?.dx ?? 0} dy={stick?.dy ?? 0} schleichen={u.aufgabe === 'schleichen'} />
           <MenschKnoepfe mensch={{ tat, frei: tat.art !== 'unterwegs' }} onTun={tun} onSpringen={springen} />
@@ -158,12 +167,8 @@ function AlienSeite({ danachSpiel, onNochmal, onFertig }: Seite): ReactNode {
   const eingabe = useRef({ hand: null as null | { x: number; y: number }, greift: false });
   useLauf((dt) => u.schritt(dt, eingabe.current));
   useWeiter(u.n);
-  const klopfe = (): void => fuehle(u.klopfe() ? 'halten' : 'gesperrt');
   const tasten = useRef<Tasten | null>(null);
-  tasten.current = {
-    tun: () => {}, springen: () => {}, zurueck: onFertig,
-    ziffer: (n) => { if (n !== 1 || u.aufgabe !== 'klopfen') return false; klopfe(); return true; },
-  };
+  tasten.current = { tun: () => {}, springen: () => {}, zurueck: onFertig, ziffer: () => false };
   useEffect(() => verbindeTasten(() => tasten.current!), []);
   const lass = useCallback((): void => { eingabe.current.greift = false; }, []);
   const ruft = u.aufgabe === 'kessel' && !u.amKessel;
@@ -171,11 +176,6 @@ function AlienSeite({ danachSpiel, onNochmal, onFertig }: Seite): ReactNode {
     <Rahmen rolle="alien" n={u.n} von={u.aufgaben.length} zeit={u.zeit} ausgang={u.ausgang} danachSpiel={danachSpiel} onNochmal={onNochmal} onFertig={onFertig}
       satz={ruft ? t('schuhkarton.jagd.hinweis.kessel') : t(`schuhkarton.jagd.uebung.${u.aufgabe}`)} ton={ruft ? 'ruf' : 'ruhig'} bild={ruft && <RufBild spiel="kessel" />}>
       <AlienBuehne u={u} onHand={(ort, greift) => { eingabe.current.hand = ort; if (greift !== undefined) eingabe.current.greift = greift; }} onLos={lass} />
-      {!u.ausgang && u.aufgabe === 'klopfen' && (
-        <div className="skj-ebene"><div className="skj-knoepfe">
-          <button type="button" className="skj-gross skj-schlag" data-bereit {...beimDruck(klopfe)}><Klopfbild /><b>{t('schuhkarton.jagd.klopfen')}</b><kbd>1</kbd></button>
-        </div></div>
-      )}
       {u.amKessel && (
         <div className="skj-kessel">
           <button type="button" aria-label={t('schuhkarton.jagd.uebung.kessel')} {...beimDruck(() => { fuehle('druck'); u.tippeKessel(); })}><RufBild spiel="kessel" /></button>

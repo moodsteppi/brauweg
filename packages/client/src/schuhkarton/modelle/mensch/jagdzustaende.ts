@@ -1,6 +1,6 @@
 /**
- * Die Zustände der Fangjagd: springen, fallen, hochziehen, sich durch einen Spalt quetschen, kriechen, einen Ausgang
- * aufdrücken, im Glas sitzen und andere daraus befreien. Die Regeln dazu stehen im Kern; hier steht nur, wie es aussieht.
+ * Die Zustände der Fangjagd: springen, fallen, hochziehen, sich durch einen Spalt quetschen, kriechen, ein Schloss
+ * knacken, im Glas sitzen und andere daraus befreien. Die Regeln dazu stehen im Kern; hier steht nur, wie es aussieht.
  *
  * Wer die Figur dabei bewegt, ist immer die Szene. Was hier von Hand gehalten wird (die Kante), richtet sich nach der
  * gemessenen Bewegung (`hoch`, `vor`) und bleibt deshalb im Raum stehen.
@@ -110,36 +110,20 @@ function kriecht(p: Pose, l: Lauf): void {
   lege(p, { auge: 0.95, blickY: 0.3, zorn: 0.5, braue: 0.1, mundBreit: 0.6, mundBogen: 0.05 });
 }
 
-/** Ein Stemmen, dann kurz nachfassen. */
-const DRUECKTAKT = 1.1;
-/** Gegen Klappe, Fenster oder Luke: Schulter voran, die Füße rutschen fast weg. */
-function drueckt(p: Pose, l: Lauf): void {
-  const { bau } = l, u = (l.t % DRUECKTAKT) / DRUECKTAKT, kraft = spur(u, [0, 0], [0.18, 1], [0.72, 1], [0.86, 0], [1, 0]), beben = welle(l.t * 9) * 0.012 * kraft;
-  lege(p, { beckenY: 0.86 - kraft * 0.05, beckenZ: -0.14 + kraft * 0.08 });
-  p.beuge += 0.34 + kraft * 0.24;
-  p.brustGier += beben * 2;
-  p.kopfNick += kraft * 0.12 - 0.1;
-  const hoch = bau.bein * 0.8 + bau.rumpf * 0.5, vorn = 0.4 + kraft * 0.04;
-  for (const s of ['L', 'R'] as const) fasseAn(p, s, bau, 0.15, hoch + beben, vorn, { ell: 0.5 + (1 - kraft) * 0.2, auf: 0.9 });
-  fuss(p, 'L', { x: 1.15, z: 0.16, dreh: 0.15 });
-  fuss(p, 'R', { x: 1.2, z: -0.62 - kraft * 0.08, kipp: 0.42 + kraft * 0.16, dreh: 0.25 });
-  anstrengung(p, l, kraft);
-}
-
-/** Weiche Knie, der Kopf kreist, Sterne ziehen ihre Runde. */
-function benommen(p: Pose, l: Lauf): void {
-  const a = welle(l.t * 0.95), b = welle(l.t * 0.95 + 0.25), knick = Math.max(0, welle(l.t * 1.9 + 0.1));
-  lege(p, { beckenY: 0.86 - knick * 0.05, sterne: 1 });
-  p.beckenX += a * 0.2;
-  p.neige -= a * 0.17;
-  p.beuge += 0.12 + b * 0.12;
-  p.kopfRoll += -a * 0.28;
-  p.kopfNick += 0.1 + b * 0.18;
-  hand(p, 'L', { x: 0.52 + a * 0.12, y: -0.62 + a * 0.1, z: 0.24 + b * 0.12, ell: 0.5 });
-  hand(p, 'R', { x: 0.52 - a * 0.12, y: -0.62 - a * 0.1, z: 0.24 - b * 0.12, ell: 0.5 });
-  fuss(p, 'L', { x: 1.5, z: 0.12, dreh: 0.3 });
-  fuss(p, 'R', { x: 1.5, z: -0.12, dreh: 0.3 });
-  lege(p, { auge: 0.5, blickX: a * 0.9, blickY: b * 0.7, zorn: -0.7, braue: 0.6, mundBreit: 0.6, mundBogen: -0.35, mundAuf: 0.24 });
+/** Schloss, Stange oder Schraube: halb in der Hocke davor, die Hände arbeiten gegeneinander, dazwischen ein Blick über die Schulter. */
+function knackt(p: Pose, l: Lauf): void {
+  const { bau } = l, w = welle(l.t * 2.4), v = welle(l.t * 2.4 + 0.25), umsehen = spur((l.t + l.nummer * 0.7) % 3.4, [0, 0], [2.3, 0], [2.5, 1], [3, 1], [3.2, 0]);
+  lege(p, { beckenY: 0.72 + w * 0.012, beckenZ: -0.16 });
+  p.beuge += 0.42 + v * 0.03;
+  p.brustGier += w * 0.1;
+  p.kopfNick += 0.16 * (1 - umsehen) - 0.1;
+  p.kopfGier += umsehen * 1.1;
+  const hoch = bau.bein * 0.7 + bau.rumpf * 0.45;
+  fasseAn(p, 'L', bau, 0.09, hoch + w * 0.045, 0.4 + v * 0.03, { ell: 0.6, auf: 0.2 });
+  fasseAn(p, 'R', bau, 0.09, hoch + 0.05 - w * 0.045, 0.4 - v * 0.03, { ell: 0.6, auf: 0.2 });
+  fuss(p, 'L', { x: 1.3, z: 0.2, dreh: 0.25, knie: 0.4 });
+  fuss(p, 'R', { x: 1.3, z: -0.42, kipp: 0.5, dreh: 0.25, knie: 0.4 });
+  anstrengung(p, l, 0.35 + 0.2 * Math.abs(w));
 }
 
 /** So weit vor dem Ursprung steht die Scheibe, wenn die Figur dagegen klopft. */
@@ -193,9 +177,8 @@ export const JAGDZUSTAENDE = {
   zieht_hoch: { haltung: ziehtHoch, haerte: 30, haengt: true },
   quetscht: { haltung: quetscht, haerte: 18, haengt: true },
   kriecht: { haltung: kriecht, haerte: 18, haengt: true },
-  benommen: { haltung: benommen, haerte: 18 },
   im_glas: { haltung: imGlas, haerte: 13 },
-  drueckt: { haltung: drueckt, haerte: 15 },
+  knackt: { haltung: knackt, haerte: 17 },
   befreit: { haltung: befreit, haerte: 15 },
   unangreifbar: { haltung: laufen, gangart: GANGARTEN.laufen, blinkt: true },
 } as const satisfies Record<string, Zustandsart>;

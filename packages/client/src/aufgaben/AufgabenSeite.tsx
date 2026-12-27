@@ -6,9 +6,11 @@ import { KistenReiter } from '../kisten/KistenReiter';
 import { kistenNeu } from '../kisten/kisten';
 import { t } from '../i18n';
 import { tf, tn } from '../i18n/einsetzen';
+import { inApp } from '../laufzeit';
 import { FundBlatt } from '../screens/Aufgaben';
 import { Pfeil } from '../spind/ProfilNeu';
 import { truhenBild } from '../truhenbild';
+import { imUmfang } from '../umfang';
 
 import './aufgaben.css';
 
@@ -33,6 +35,14 @@ import './aufgaben.css';
 const gradName = (grad: Truhe['grad']): string => t(`heute.grad.${grad}`);
 
 type Reiter = 'aufgaben' | 'truhen';
+
+/**
+ * Der Server nennt die Aufgaben zu Pro-Subway auch dort, wo es den Lauf nicht
+ * gibt (App, oder nicht im Umfang). Niemand kann sie dort schaffen, also fehlen
+ * sie. Eine schon geschaffte bleibt: Ihre Belohnung wartet noch.
+ */
+const machbar = (a: Aufgabe): boolean =>
+  a.fertig || !a.id.startsWith('pro-subway-') || (!inApp && imUmfang('prosubway'));
 
 export function AufgabenSeite({
   bereich = 'aufgaben',
@@ -62,7 +72,7 @@ export function AufgabenSeite({
       .then(([tr, q]) => {
         if (neu) setKisten(tr as KistenUebersicht);
         else setTruhen(tr as Truhen);
-        setAufgaben(q);
+        setAufgaben({ ...q, aufgaben: q.aufgaben.filter(machbar) });
       })
       .catch(() => setFehler(t('heute.fehler.laden')));
   };

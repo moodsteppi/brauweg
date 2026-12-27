@@ -64,7 +64,7 @@ describe('Alien', () => {
       a.blick({ x: 12, y: 0.5, z: 5 });
       for (const dt of [0, 1 / 120, 0.4, 5, Number.NaN, -1]) a.aktualisieren(dt);
       laufe(a, 0.5);
-      expect(ecken(a, 7).every((p) => Number.isFinite(p.x + p.y + p.z) && p.length() < 60)).toBe(true);
+      expect(ecken(a, 7).every((p) => Number.isFinite(p.x + p.y + p.z) && p.length() < 90)).toBe(true);
     }
   });
 
@@ -252,8 +252,8 @@ describe('Greifen im Haus', () => {
     const miss = armPruefer(a);
     const ziel = new Vector3();
     const fehler: string[] = [];
-    for (const x of [-0.6, 2, 8, 15, 22, 28, 30.6]) {
-      for (const z of [-0.6, 1.5, 6, 11, 16, 17.4]) {
+    for (const x of [-0.6, 3, 13, 24, 35, 45, 48.6]) {
+      for (const z of [-0.6, 1.5, 9, 17, 25, 29.4]) {
         for (const y of [0, 0.8, 1.5, 3.2]) {
           ziel.set(x, y, z);
           a.blick(ziel);
@@ -270,8 +270,8 @@ describe('Greifen im Haus', () => {
   it('legt die Hand auf den Rand, wenn das Ziel in der Vorderwand läge', () => {
     const a = amHaus();
     const miss = armPruefer(a);
-    for (const z of [18.1, 18.6]) {
-      for (const x of [-0.6, 15, 30.6]) {
+    for (const z of [30.1, 30.6]) {
+      for (const x of [-0.6, 24, 48.6]) {
         for (const y of [0, 2, 5]) {
           const ziel = new Vector3(x, y, z);
           a.blick(ziel);
@@ -398,17 +398,35 @@ describe('Jagdgesten', () => {
     expect(g.laeuft).toBeNull();
   });
 
-  it('klopft mit einer Druckwelle, die am Regelradius stehen bleibt', () => {
+  it('weht mit einer Druckwelle weg, die gleich vergeht, und die Hand fegt in die Richtung, in die es fliegt', () => {
     const { a, g, beide } = spiel();
-    let schlaege = 0, groesste = 0;
-    g.klopfen({ x: 8, y: 0, z: 5 }, { beiSchlag: () => schlaege++ });
-    laufe(beide, 0.3);
-    expect(weite(a, 'druckwelle')).toBe(0);
-    laufe({ aktualisieren: (dt) => (beide.aktualisieren(dt), (groesste = Math.max(groesste, weite(a, 'druckwelle')))) }, 1.2);
-    expect(schlaege).toBe(1);
-    expect(groesste).toBeGreaterThan(2.4);
-    expect(groesste).toBeLessThanOrEqual(2.5);
-    expect(weite(a, 'druckwelle')).toBe(0);
+    // Der Schatten liegt immer unter der Hand.
+    const x = (): number => new Vector3().setFromMatrixPosition(knochen(a, 'handschatten').matrix).x;
+    let groesste = 0;
+    g.fuehren({ x: 24, y: 0, z: 15 });
+    laufe(beide, 1);
+    g.wehen({ x: 24, y: 0.4, z: 15 }, { x: 3, z: 0 });
+    laufe(beide, 0.1);
+    const anfang = x();
+    laufe({ aktualisieren: (dt) => (beide.aktualisieren(dt), (groesste = Math.max(groesste, weite(a, 'druckwelle')))) }, 0.3);
+    expect(x()).toBeGreaterThan(anfang + 1);
+    expect(groesste).toBeGreaterThan(1.5);
+    expect(groesste).toBeLessThanOrEqual(2.4);
+    laufe(beide, 1);
+    expect([weite(a, 'druckwelle'), g.laeuft]).toEqual([0, null]);
+  });
+
+  it('hebt ein Möbel hoch und hält es, bis jemand anders dran ist', () => {
+    const { a, g, beide } = spiel(), miss = armPruefer(a);
+    g.fuehren({ x: 24, y: 0, z: 15 });
+    laufe(beide, 1);
+    g.heben(3.6);
+    laufe(beide, 3);
+    expect(g.laeuft).toBe('heben');
+    expect(miss(new Vector3(24, 3.6, 15)).nah).toBeLessThan(1);
+    expect(miss(new Vector3(24, 0, 15)).nah).toBeGreaterThan(2.5);
+    g.abbrechen();
+    expect(g.laeuft).toBeNull();
   });
 
   it('schüttelt nach dem Fehlgriff die leere Hand und schwebt dann weiter', () => {

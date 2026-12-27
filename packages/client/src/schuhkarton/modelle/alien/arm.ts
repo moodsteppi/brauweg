@@ -13,8 +13,8 @@ import { FARBE, farbe } from './farben';
 import { bezier, klemme, mische, Schlauch, setzeKnochen, stufe, zieh, ziehVektor, type Netzbauer } from './netz';
 import type { Feld, Kante } from './sitz';
 
-/** Form der Hand. `greifen` ist der Normalfall, `klopfen` die Faust: Der Greifpunkt liegt dann unter den Knöcheln. */
-export type Handform = 'greifen' | 'tippen' | 'flach' | 'klopfen';
+/** Form der Hand. `greifen` ist der Normalfall, `faust` hoch in die Luft: Der Greifpunkt liegt dann unter den Knöcheln. */
+export type Handform = 'greifen' | 'tippen' | 'flach' | 'faust';
 
 const KUPPE = 0.36;
 const FINGER_GELENKE = 4;
@@ -58,8 +58,8 @@ export interface Armbau {
 
 /** Lang und dünn: Er soll dem Alien nicht das halbe Haus verdecken. */
 export const armArena = (kante: Kante): Armbau => ({
-  gelenke: 19,
-  laenge: 34,
+  gelenke: 21,
+  laenge: 42,
   aermel: 0.6,
   dicke: { schulter: 1.15, ende: 0.62, bund: 0.86, oben: 0.5, gelenk: 0.1 },
   teilung: (u) => u * (1.35 - 0.35 * u),
@@ -245,7 +245,7 @@ export class Arm {
     this.griff = zieh(this.griff, klemme(ziel.griff, 0, 1), 15, dt);
     this.tippen = zieh(this.tippen, ziel.form === 'tippen' ? 1 : 0, 12, dt);
     this.flach = zieh(this.flach, ziel.form === 'flach' ? 1 : 0, 10, dt);
-    this.faust = zieh(this.faust, ziel.form === 'klopfen' ? 1 : 0, 16, dt);
+    this.faust = zieh(this.faust, ziel.form === 'faust' ? 1 : 0, 16, dt);
 
     // --- Handgestell: Y zeigt zum Handgelenk, X ist die Zangenachse.
     this.Y.copy(this.richtung).normalize().negate();

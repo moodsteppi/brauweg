@@ -64,11 +64,11 @@ export function bis(r: Runde, wann: (r: Runde) => boolean, jeTakt: () => void = 
 }
 export const stufe = (r: Runde): string | null => r.welt.alien.pflicht?.stufe ?? null;
 
-/** Eine Runde, in der gerade dieses Spiel beginnt. */
+/** Eine Runde, in der gerade dieses Spiel beginnt: Das Alien ist beim Anpfiff schon unterwegs. */
 export function rundeMit(art: SpielArt, ab = 1): Runde {
   for (let s = ab; s < ab + 200; s++) {
     const r = runde(2, s);
-    if (bis(r, () => stufe(r) === 'ruf').welt.alien.pflicht!.spiel === art) return bis(r, () => stufe(r) === 'weg');
+    if (r.welt.alien.pflicht!.spiel === art) return r;
   }
   throw new Error(`${art} kommt in ${200} Runden nie als Erstes.`);
 }

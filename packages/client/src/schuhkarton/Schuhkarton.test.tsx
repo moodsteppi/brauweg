@@ -1,5 +1,6 @@
 import { PROTOKOLL, type AnClient, type AnServer, type Lobby } from '@brauweg/schuhkarton-kern/jagd/protokoll';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
+import { WEG } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -207,23 +208,23 @@ describe('Runde', () => {
   it('Mensch: Uhr, Leben und Knöpfe, auch ohne WebGL', async () => {
     await hinein();
     zeige('mensch');
-    expect(screen.getByRole('timer')).toHaveTextContent('4:00');
+    expect(screen.getByRole('timer')).toHaveTextContent('3:30');
     expect(screen.getByText(/WebGL fehlt/)).toBeInTheDocument();
     for (const name of [/Noch 3 Leben/, /Springen/]) expect(screen.getByRole('button', { name })).toBeInTheDocument();
   });
 
-  it('Alien: Klopfen geht an den Server, Knöpfe der Menschen gibt es nicht', async () => {
+  it('Alien: Solange es weg ist, gibt es nichts zu drücken; danach zeigt ein Knopf das ganze Haus', async () => {
     await hinein();
     zeige('alien');
     expect(screen.queryByRole('button', { name: /Springen/ })).toBeNull();
-    const klopfe = (): boolean => fireEvent.pointerDown(screen.getByRole('button', { name: /Klopfen/ })), gesendet = (): number => Leitung.letzte!.gesendet.length, vorher = gesendet();
-    klopfe();
-    expect(gesendet(), 'am Anfang gesperrt').toBe(vorher);
-    // Nach dem ersten Ausflug des Alien. So lange es weg ist, steht die Pause.
-    zeige('alien', false, {}, false, 58);
-    await screen.findByRole('button', { name: 'Klopfen, bereit' });
-    klopfe();
-    expect(Leitung.letzte!.gesendet.at(-1)).toEqual({ t: 'tun', a: { art: 'klopfen' } });
+    expect(screen.queryByRole('button', { name: 'Ganzes Haus' })).toBeNull();
+    // Nach der ersten Abwesenheit. Länger als höchstens dauert sie nicht.
+    zeige('alien', false, {}, false, WEG.hoechstens + WEG.dauer.kommt + 1);
+    const knopf = await screen.findByRole('button', { name: 'Ganzes Haus' }), vorher = Leitung.letzte!.gesendet.length;
+    expect(knopf).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.pointerDown(knopf);
+    // Nur das eigene Bild ändert sich; der Server erfährt davon nichts.
+    expect(Leitung.letzte!.gesendet.slice(vorher).filter((n) => (n as { t: string }).t === 'tun')).toEqual([]);
   });
 
   it('Ende: ohne Wertung kein erfundener Sieger', async () => {

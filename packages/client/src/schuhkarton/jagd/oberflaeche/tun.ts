@@ -5,43 +5,57 @@
  * ihm nur die Sicht zurechtgelegt und aus der Antwort eine Beschriftung. Dazu kommt, wer gerade gar nicht drücken kann.
  * tun.test.ts vergleicht die Beschriftung mit echten Runden.
  */
-import { DURCHGAENGE } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { tippenOffen, wirkungVonTun, type TunLage } from '@brauweg/schuhkarton-kern/jagd/tun';
+import { DURCHGAENGE, GLASMASS } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { alleSchluessel, tippenOffen, vorDurchgang, wirkungVonTun, type TunLage } from '@brauweg/schuhkarton-kern/jagd/tun';
 import type { DurchgangArt, GlasSicht, MenschSicht, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { GLASWERTE } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 export type TatArt =
   | 'zappeln' | 'helfen' | 'befreien'
-  /** Ein Ausgang klemmt und muss aufgedrückt werden. */
-  | 'druecken'
+  /** Ein Kästchen oder ein Ausgang mit Schlössern. */
+  | 'knacken'
   /** Hindurch; jeder Durchgang hat sein eigenes Wort und Bild. */
   | DurchgangArt
   /** Hier geht gerade nichts: kein Knopf. */
-  | 'benommen' | 'warten' | 'unterwegs' | 'nichts';
+  | 'warten' | 'unterwegs' | 'nichts';
 export interface Tat {
   art: TatArt;
   /** Wie weit es ist, 0 bis 1; null = es dauert nicht. */
   stand: number | null;
-  /** Ist schon im Gang. Ein Druck genügt, danach muss man nur stehen bleiben. */
+  /** Ist schon im Gang: Dann liegt das Knackspiel über dem Knopf. */
   laeuft: boolean;
 }
 
 const tat = (art: TatArt, stand: number | null = null, laeuft = false): Tat => ({ art, stand, laeuft });
 /** Jetzt zählt nur schnelles Tippen, und der Sprungknopf tippt mit. */
 export const istTippen = (art: TatArt): boolean => art === 'zappeln' || art === 'helfen';
-const OHNE_KNOPF: ReadonlySet<TatArt> = new Set(['benommen', 'warten', 'unterwegs', 'nichts']);
+const OHNE_KNOPF: ReadonlySet<TatArt> = new Set(['warten', 'unterwegs', 'nichts']);
 export const hatKnopf = (art: TatArt): boolean => !OHNE_KNOPF.has(art);
 
 export const inDerHand = (sicht: Sicht, id: number): boolean => sicht.alien.traegt?.id === id;
 
+/** Steht draußen jemand am Glas und hebelt? Vor dem ersten guten Zug verrät es nur die Figur. */
+export const wirdAngehoben = (sicht: Sicht, glas: GlasSicht): boolean =>
+  glas.fortschritt > 0 || sicht.menschen.some((m) => m.zustand === 'befreit' && Math.hypot(m.x - glas.x, m.z - glas.z) < GLASMASS.radius + GLASWERTE.reichweite + 0.1);
 /** Tippen von innen zählt nur, solange draußen jemand das Glas anhebt und der Vorteil nicht verbraucht ist. */
 const tippenZaehlt = (sicht: Sicht, glas: GlasSicht): boolean =>
-  glas.fortschritt > 0 && tippenOffen(glas.insassen.map((id) => sicht.menschen.find((m) => m.id === id)?.zappeln ?? 0)) > 0;
+  wirdAngehoben(sicht, glas) && tippenOffen(glas.insassen.map((id) => sicht.menschen.find((m) => m.id === id)?.zappeln ?? 0)) > 0;
 
 const ringsum = (sicht: Sicht, ich: MenschSicht): TunLage => ({
   figur: ich,
   glaeser: sicht.glaeser.map((g) => ({ nr: g.nr, x: g.x, z: g.z, befreibar: g.insassen.length > 0 })),
+  kaesten: sicht.kaesten,
   durchgaenge: sicht.durchgaenge,
+  schluessel: sicht.schluessel,
 });
+/** Wie weit es an diesen Schlössern insgesamt ist. */
+const riegelStand = ({ riegel, auf, fortschritt }: { riegel: number; auf: number; fortschritt: number }): number => Math.min(1, (auf + fortschritt) / Math.max(1, riegel));
+
+/** Steht vor einem Ausgang, für den noch Schlüssel fehlen. Dort gibt es keinen Knopf, und das soll niemand für einen Fehler halten. */
+export function schluesselFehlen(sicht: Sicht, ich: MenschSicht): boolean {
+  const vor = ich.gang === null && ich.imGlas === null ? vorDurchgang(ich) : null;
+  return vor !== null && sicht.durchgaenge[vor.nr]?.zustand === 'verriegelt' && !alleSchluessel(sicht.schluessel);
+}
 
 export function wasTutTun(sicht: Sicht, ich: MenschSicht): Tat {
   if (inDerHand(sicht, ich.id) || ich.zustand === 'zappelt') return tat('zappeln');
@@ -50,13 +64,13 @@ export function wasTutTun(sicht: Sicht, ich: MenschSicht): Tat {
     return glas && tippenZaehlt(sicht, glas) ? tat('helfen', glas.fortschritt) : tat('warten');
   }
   if (ich.gang !== null) return tat('unterwegs');
-  if (ich.zustand === 'benommen') return tat('benommen');
 
   const wirkung = wirkungVonTun(ringsum(sicht, ich));
   if (!wirkung) return tat('nichts');
   switch (wirkung.art) {
     case 'befreien': return tat('befreien', sicht.glaeser.find((g) => g.nr === wirkung.nr)?.fortschritt ?? 0, ich.zustand === 'befreit');
-    case 'aufdruecken': return tat('druecken', sicht.durchgaenge[wirkung.nr]?.fortschritt ?? 0, ich.zustand === 'drueckt');
+    case 'kasten': return tat('knacken', riegelStand(sicht.kaesten[wirkung.nr]!), ich.zustand === 'knackt');
+    case 'knacken': return tat('knacken', riegelStand(sicht.durchgaenge[wirkung.nr]!), ich.zustand === 'knackt');
     case 'hindurch': return tat(DURCHGAENGE[wirkung.nr]!.art);
   }
 }

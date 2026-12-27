@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { FEST } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { menschSchritt, neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import { DT, MENSCH } from '@brauweg/schuhkarton-kern/jagd/werte';
 
@@ -51,7 +52,7 @@ describe('Mensch', () => {
     zeiger('pointerdown', 1, 100, 200);
     zeiger('pointermove', 1, 100, 200 - 52 * 0.16);
     const { rechts, vor } = e.richtung();
-    const { figur } = menschSchritt(neueLauffigur({ x: 9, y: 0, z: 7.5 }), { x: rechts, z: vor, springen: false }, DT);
+    const { figur } = menschSchritt(neueLauffigur({ x: 24, y: 0, z: 20 }), { x: rechts, z: vor, springen: false }, DT, FEST);
     expect(figur.tempo).toBeGreaterThan(0);
     expect(figur.tempo).toBeLessThan(MENSCH.tempo * 0.25);
     zeiger('pointermove', 1, 100, 100);
@@ -121,11 +122,13 @@ describe('Mensch', () => {
 });
 
 describe('Alien', () => {
+  let faehrt = false;
   let e: AlienEingabe, stand: Zeiger | null, uebersicht: boolean[];
   beforeEach(() => {
     stand = null;
     uebersicht = [];
-    e = alienEingabe(flaeche, { zeiger: (z) => { stand = z; }, uebersicht: (an) => uebersicht.push(an) });
+    e = alienEingabe(flaeche, { zeiger: (z) => { stand = z; }, uebersicht: (an) => uebersicht.push(an), faehrt: () => faehrt });
+    faehrt = false;
   });
   afterEach(() => e.entsorgen());
 
@@ -142,6 +145,37 @@ describe('Alien', () => {
     expect(stand).toBeNull();
   });
 
+  it.each([['links', 20, 300], ['rechts', 780, 300], ['oben', 400, 40 + UEBER_DEM_FINGER], ['unten', 400, 580]])('ruht der Finger am Rand (%s), fährt das Bild weiter; gegriffen wird erst, wenn es steht', (_wo, x, y) => {
+    vi.spyOn(flaeche, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 800, 600));
+    faehrt = true;
+    zeiger('pointerdown', 1, x, y);
+    vi.advanceTimersByTime(GREIFEN_MS * 5);
+    expect(stand?.greift).toBe(false);
+    faehrt = false;
+    vi.advanceTimersByTime(GREIFEN_MS + 1);
+    expect(stand?.greift).toBe(true);
+    // Was sie hält, lässt sie auch dann nicht fallen, wenn es am Rand weitergeht.
+    faehrt = true;
+    vi.advanceTimersByTime(GREIFEN_MS * 3);
+    zeiger('pointermove', 1, x, y + 5);
+    expect(stand?.greift).toBe(true);
+  });
+  it('mitten im Bild greift sie auch, während es noch nachzieht', () => {
+    vi.spyOn(flaeche, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 800, 600));
+    faehrt = true;
+    zeiger('pointerdown', 1, 560, 360);
+    vi.advanceTimersByTime(GREIFEN_MS + 1);
+    expect(stand?.greift).toBe(true);
+  });
+  it('vom Rand zurück ins Bild greift sie nicht im Vorbeifahren', () => {
+    vi.spyOn(flaeche, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 800, 600));
+    faehrt = true;
+    zeiger('pointerdown', 1, 790, 300);
+    vi.advanceTimersByTime(GREIFEN_MS * 4);
+    for (let x = 770; x > 400; x -= 40) { zeiger('pointermove', 1, x, 300); vi.advanceTimersByTime(40); expect(stand?.greift).toBe(false); }
+    vi.advanceTimersByTime(GREIFEN_MS + 1);
+    expect(stand?.greift).toBe(true);
+  });
   it('ein zitternder Finger greift trotzdem', () => {
     zeiger('pointerdown', 1, 300, 200);
     for (let i = 0; i < 6; i++) { vi.advanceTimersByTime(50); zeiger('pointermove', 1, 300 + (i % 2) * 5, 200); }

@@ -2,7 +2,7 @@
 import type { ReactNode } from 'react';
 
 import { FARBE } from '../../farben';
-import { Bett, Fluchtschild, Glas, HAUSFARBE, Wand } from '../../jagd/oberflaeche/Kulisse';
+import { Fluchtschild, Glas, HAUSFARBE, Tisch, Wand } from '../../jagd/oberflaeche/Kulisse';
 import { AlienArm, AlienG, MenschG } from './Figuren';
 
 const STRICH = { stroke: FARBE.tinte, strokeWidth: 5, strokeLinejoin: 'round', strokeLinecap: 'round' } as const;
@@ -28,7 +28,7 @@ export function Titelbild({ insel }: { insel?: boolean }): ReactNode {
       <path d="M116 222H352V520H116Z" fill={HAUSFARBE.tapete} {...STRICH} /><path d="M352 222H576V520H352Z" fill={HAUSFARBE.tapete2} {...STRICH} />
       <path d="M152 225V476M208 225V476M264 225V476M318 225V476" stroke={HAUSFARBE.streifen} strokeWidth="16" /><path d="M392 225V476M448 225V476M504 225V476M546 225V476" stroke={HAUSFARBE.streifen2} strokeWidth="16" />
       <path d="M116 476H576V520H116Z" fill={HAUSFARBE.dielen} {...STRICH} />
-      <Bett x={484} y={504} b={150} h={74} />
+      <Tisch x={484} y={504} b={150} h={104} />
       <Glas x={190} y={506} b={112} h={150}><MenschG id={2} x={0} y={-6} s={0.72} miene="erschrocken" /></Glas>
       <Wand x={352} y={516} h={294} b={28} loch={132} />
       <MenschG id={1} x={398} y={512} s={0.76} haltung="zieht" />

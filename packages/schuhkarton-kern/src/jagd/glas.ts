@@ -2,6 +2,7 @@
  * Die zwei Gläser: von außen aufmachen, von innen mithelfen, irgendwann von selbst aufgehen.
  *
  * Aktionen: { art: 'tun' } neben einem besetzten Glas: tutAn = { art: 'glas', nr }, zustand 'befreit', bis er losläuft.
+ *   Die guten Züge am Hebel zählt knacken.ts in `fortschritt`.
  *   { art: 'zappeln' } von innen verkürzt das Befreien, aber nur, solange draußen jemand hilft: Sonst tippte man den ganzen
  *   Vorteil schon vorher zusammen.
  * Schreibt: glaeser (befreier, fortschritt, insassen), Mensch.imGlas/zappeln/unangreifbarBis. Hinaus mit versetze() aus
@@ -14,7 +15,7 @@
  */
 import { GLASMASS, INNEN, istFrei, klemme } from './arena.js';
 import { reichtAnsGlas, tippenOffen } from './tun.js';
-import type { Aktion, Glas, Kontext, Mensch, MenschId, Punkt, Punkt3, RegelteilFabrik, Teilsicht, Welt } from './typen.js';
+import type { Aktion, Flaeche, Glas, Kontext, MenschId, Punkt, Punkt3, RegelteilFabrik, Teilsicht, Welt } from './typen.js';
 import { menschAnSitz, menschVon, versetze } from './welt.js';
 import { GLASWERTE, MENSCH } from './werte.js';
 
@@ -24,9 +25,9 @@ const BREIT = 2 * MENSCH.radius;
 
 /**
  * Die nächste Stelle auf dieser Höhe, an der eine Figur steht oder fällt, ohne in etwas zu stecken, in Ringen um `ort`.
- * `abstand`: Halbmesser des ersten Rings. `besetzt`: Dort steht schon jemand.
+ * `fest`: woran man gerade stößt. `abstand`: Halbmesser des ersten Rings. `besetzt`: Dort steht schon jemand.
  */
-export function freieStelle(ort: Punkt3, abstand = 0, besetzt: readonly Punkt[] = []): Punkt3 {
+export function freieStelle(fest: readonly Flaeche[], ort: Punkt3, abstand = 0, besetzt: readonly Punkt[] = []): Punkt3 {
   const r = MENSCH.radius;
   const x = klemme(ort.x, INNEN.x0 + r, INNEN.x1 - r), z = klemme(ort.z, INNEN.z0 + r, INNEN.z1 - r);
   // Zuerst zur Mitte des Hauses hin: Dort ist Platz, hinter dem Glas kommt gleich die Wand.
@@ -37,7 +38,7 @@ export function freieStelle(ort: Punkt3, abstand = 0, besetzt: readonly Punkt[] 
     for (let i = 0; i < plaetze; i++) {
       const seite = i % 2 ? (i + 1) / 2 : -i / 2, winkel = vorn + (seite * 2 * Math.PI) / plaetze;
       const p = { x: x + Math.sin(winkel) * weit, y: ort.y, z: z + Math.cos(winkel) * weit };
-      if (istFrei(p.x, p.y, p.z) && besetzt.every((b) => Math.hypot(b.x - p.x, b.z - p.z) >= BREIT - EPS)) return p;
+      if (istFrei(p.x, p.y, p.z, fest) && besetzt.every((b) => Math.hypot(b.x - p.x, b.z - p.z) >= BREIT - EPS)) return p;
     }
   }
   return { x, y: ort.y, z };
@@ -55,7 +56,7 @@ function oeffne(k: Kontext, g: Glas, von: readonly MenschId[]): void {
   const { welt } = k, hinaus = g.insassen.map((id) => menschVon(welt, id)!), besetzt: Punkt[] = [];
   g.insassen = [];
   for (const f of hinaus) {
-    const ort = freieStelle({ x: g.x, y: 0, z: g.z }, GLASMASS.radius + MENSCH.radius, besetzt);
+    const ort = freieStelle(k.fest, { x: g.x, y: 0, z: g.z }, GLASMASS.radius + MENSCH.radius, besetzt);
     besetzt.push(ort);
     versetze(f, ort);
     f.imGlas = null;
@@ -76,7 +77,7 @@ export const glas: RegelteilFabrik = () => {
   return {
     name: 'glas',
     start(_k: Kontext): void {},
-    schritt(k: Kontext, dt: number): void {
+    schritt(k: Kontext, _dt: number): void {
       const { welt } = k;
       for (const g of welt.glaeser) {
         const amGlas = welt.menschen.filter((f) => f.tutAn?.art === 'glas' && f.tutAn.nr === g.nr);
@@ -84,7 +85,6 @@ export const glas: RegelteilFabrik = () => {
         const befreier = g.insassen.length ? amGlas.filter((f) => f.zustand === 'befreit' && reichtAnsGlas(f, g)) : [];
         for (const f of amGlas) if (!befreier.includes(f)) f.tutAn = null;
         g.befreier = befreier.map((f) => f.id);
-        if (befreier.length) g.fortschritt += (dt * (1 + GLASWERTE.helfer * (befreier.length - 1))) / GLASWERTE.befreien;
         const um = offenUm(k, g);
         if (befreier.length && g.fortschritt >= 1 - EPS) oeffne(k, g, g.befreier);
         else if (um !== null && welt.zeit >= um - EPS) oeffne(k, g, []);
@@ -101,10 +101,11 @@ export const glas: RegelteilFabrik = () => {
       if (aktion.art === 'zappeln') {
         const g = f.imGlas === null ? undefined : welt.glaeser[f.imGlas];
         if (!g || !g.befreier.length) return false;
+        // `zappeln` ist der Anteil des Vorteils, der schon verbraucht ist.
         const mehr = Math.min(GLASWERTE.schritt / GLASWERTE.tippenHoechstens, tippenOffen(g.insassen.map((id) => menschVon(welt, id)!.zappeln)));
         if (mehr <= 0) return false;
         f.zappeln += mehr;
-        g.fortschritt += (mehr * GLASWERTE.tippenHoechstens) / GLASWERTE.befreien;
+        g.fortschritt += mehr * GLASWERTE.tippenHoechstens;
         return true;
       }
       if (aktion.art !== 'tun') return false;

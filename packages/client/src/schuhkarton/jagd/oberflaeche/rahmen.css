@@ -46,9 +46,11 @@
 .skj-huepft { animation: skj-huepft 0.8s ease-in-out infinite alternate; }
 .skj-pulst { animation: skj-pulst 0.3s ease-in-out infinite alternate; }
 .skj-lauert { animation: skj-huepft 2.2s ease-in-out infinite alternate; }
+.skj-raschelt { animation: skj-raschelt 0.16s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: 50% 100%; }
 .skj-zwinkert { animation: skj-zwinkert 2.4s linear infinite; transform-box: fill-box; transform-origin: center; }
 @keyframes skj-huepft { to { translate: 0 -14px; } }
 @keyframes skj-pulst { to { opacity: 0.35; } }
+@keyframes skj-raschelt { from { rotate: -2deg; } to { rotate: 2deg; } }
 @keyframes skj-zwinkert { 0%, 92%, 100% { scale: 1; } 96% { scale: 1 0.1; } }
 .skj-kessel { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; padding-top: 96px; box-sizing: border-box; background: #dfe3cf; }
 .sk .skj-kessel button { display: grid; place-items: center; width: min(52vh, 72vw, 420px); height: min(52vh, 72vw, 420px); border-width: 3px; border-radius: 50%; background: var(--creme); touch-action: none; animation: skj-warnen 0.18s ease-in-out infinite alternate; }
@@ -56,6 +58,9 @@
 .skj-kessel p { display: flex; gap: 12px; }
 .skj-kessel i { width: 20px; height: 20px; border: 3px solid var(--tinte); border-radius: 50%; background: var(--creme); }
 .skj-kessel i[data-an] { background: var(--pflaume); }
+/* Erst nach einem Augenblick bedienbar: Der letzte schnelle Tipper auf den Kessel träfe sonst schon einen der Knöpfe. */
+.skj-schluss { animation: skj-noch-nicht 0.6s; }
+@keyframes skj-noch-nicht { 0%, 99% { pointer-events: none; } }
 .skj-schluss { position: absolute; inset: 0; display: grid; place-items: center; background: #2d2a3299; }
 .skj-schluss > div { display: grid; gap: 12px; width: min(360px, 86%); padding: 20px 24px 24px; border: 3px solid var(--tinte); border-radius: 24px; background: var(--creme); text-align: center; animation: skj-herein 0.25s ease-out; }
 .sk .skj-schluss h2 { font-size: 32px; font-weight: 900; line-height: 1.1; }
