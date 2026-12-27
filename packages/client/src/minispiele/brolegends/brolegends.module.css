@@ -85,7 +85,7 @@
   opacity: 0.97;
 }
 
-/* Stufenruf oben links: Ein Punkt ist frei — gewählt wird in der Übersicht, wann man will (Tom, 14.12.2026). */
+/* Stufenruf links: Ein Punkt ist frei — gewählt wird in der Übersicht, wann man will (Tom, 14.12.2026). */
 .stufenruf {
   position: absolute;
   left: max(10px, env(safe-area-inset-left));
@@ -1344,6 +1344,20 @@
   right: 0;
   bottom: 230px;
 }
+/*
+ * In niedrigen Fenstern (Laptop mit 150 % Skalierung: 600 px) steht über der Angriffsmarke schon der eigene Pinguin,
+ * und mittige Marken verdecken ihn. Dort wachsen sie links neben ihr nach oben. Drei Zeilen Marken reichen 321 über
+ * den unteren Rand, die Füße stehen bei 44 % der Höhe — ab 730 px ist Platz, 760 lässt etwas Luft.
+ */
+@media (max-height: 760px) {
+  .spiel[data-rechner] .staerkung {
+    left: auto;
+    right: calc(50% + 115px);
+    bottom: 180px;
+    width: min(340px, calc(50vw - 125px));
+    justify-content: flex-end;
+  }
+}
 .spiel[data-rechner] .pfadknopf,
 .spiel[data-rechner] .ladenknopf,
 .spiel[data-rechner] .postenknopf {
@@ -1660,8 +1674,41 @@
   .spiel:not([data-rechner]) .abbruch {
     left: max(10px, env(safe-area-inset-left));
     bottom: calc(var(--unten) + 246px);
+    min-height: 44px;
     transform: none;
     z-index: 2;
+  }
+}
+
+/*
+ * Kurze Handys hochkant (iPhone SE mit Browserleisten: 375 × 553). Unter 612 px passen keine drei Knöpfe mehr zwischen
+ * Minikarte und Fähigkeiten: Der Wachposten lag auf der Ult, und ein Tipp auf sie stellte ihn auf. Darum steht er hier
+ * links neben der Minikarte — die ist so klein, dass bis zum Kopf und zur Gegnerkarte (122 vom Rand) 59 frei sind,
+ * auch bei zwei Gegnern. Übersicht und Laden rücken zusammen und bleiben 8 über dem „+" der Ult (346 + 18 vom Rand).
+ */
+@media (orientation: portrait) and (max-height: 611px) {
+  .spiel:not([data-rechner]) {
+    --karte: clamp(76px, calc(100% - var(--oben) - max(18px, env(safe-area-inset-bottom)) - 450px), 84px);
+  }
+  .spiel:not([data-rechner]) .pfadknopf {
+    top: calc(var(--oben) + var(--karte) + 4px);
+  }
+  .spiel:not([data-rechner]) .ladenknopf {
+    top: calc(var(--oben) + var(--karte) + 52px);
+  }
+  .spiel:not([data-rechner]) .postenknopf {
+    top: var(--oben);
+    /* 63 ist die Breite der Minikarte bei 84 Höhe (3 : 4). */
+    right: calc(var(--rechts) + 63px + 5px);
+    min-width: 48px;
+    max-width: 50px;
+    padding-inline: 4px;
+  }
+}
+/* Unter 682 px träfen sich Stufenruf und „Abbrechen" am linken Rand. Wer zielt, wählt gerade nichts: Der Ruf wartet. */
+@media (orientation: portrait) and (max-height: 690px) {
+  .spiel:not([data-rechner])[data-zielt] .stufenruf {
+    display: none;
   }
 }
 

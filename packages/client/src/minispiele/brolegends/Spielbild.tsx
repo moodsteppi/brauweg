@@ -797,7 +797,7 @@ export function Spielbild({
   const startwahl = laeuft && !w.ausgang && w.startUhr > 0;
 
   return (
-    <div className={stil.spiel} data-rechner={rechner ? '' : undefined} onContextMenu={(e) => e.preventDefault()}>
+    <div className={stil.spiel} data-rechner={rechner ? '' : undefined} data-zielt={zielPlatz >= 0 ? '' : undefined} onContextMenu={(e) => e.preventDefault()}>
       <Suspense fallback={null}>
         <Buehne welt={welt} ich={ich} zielhilfe={zielhilfe} maus={maus} onBoden={bodenTipp} {...(onGeladen ? { onGeladen } : {})} />
       </Suspense>

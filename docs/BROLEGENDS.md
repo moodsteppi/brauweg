@@ -60,7 +60,7 @@ Sterne im Grund — dieselbe Welt wie die goldenen Rahmen im Spind.
   Ist ein Platz frei, steht unten hervorgehoben der Draft (1, 2, 3 wählen).
   Sie ersetzt die Fähigkeitenkarte (P) und die Infokarte (I). Der Draft geht
   nicht mehr von selbst auf (nur die allererste Wahl am Brunnen); ein
-  Stufenruf oben links sagt, dass ein Punkt frei ist.
+  Stufenruf links sagt, dass ein Punkt frei ist.
 - **Start, Laden, Ende** (`Bildschirme.tsx`, `bildschirme.module.css`, Tom,
   14.12.2026): Das Startbild zeigt ein großes Bild, den goldenen Schriftzug,
   einen Hauptknopf „Gegen den Bot" und die anderen Wege als Karten. Solange
