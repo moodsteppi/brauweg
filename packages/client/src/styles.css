@@ -805,6 +805,24 @@ td {
   border-radius: 1rem;
   text-align: center;
 }
+/*
+ * Bei der Armut-Frage lag die Zeile hinter dem Blatt, genau unter „Annehmen“:
+ * Eine abgelehnte Antwort sah aus wie ein toter Knopf. Hochheben allein reicht
+ * nicht, dann deckte sie die Knoepfe zu. Deshalb sitzt sie in dem Streifen
+ * zwischen Blatt und Hand (Abstand wie bei `.doko-sheet--armut`). Am quer
+ * gehaltenen Handy steht sie schon rechts daneben, siehe kartentisch.css.
+ */
+.doko:has(> .doko-sheet--armut) > .doko-error--tisch.doko-error--tisch { z-index: 301; }
+@media (orientation: portrait), (min-height: 561px) {
+  .doko:has(> .doko-sheet--armut) > .doko-error--tisch.doko-error--tisch {
+    position: fixed;
+    bottom: calc(var(--hw) * var(--pc-ratio) + 2.2rem);
+    left: 50%;
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: calc(100% - 2rem);
+  }
+}
 /* Heller als --danger: Das Rot ist auf dem Holz des Blatts kaum zu lesen. */
 .doko-sheet--pause .error { color: #ffab9f; }
 
