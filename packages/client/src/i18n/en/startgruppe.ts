@@ -29,9 +29,12 @@ export default {
   'sg.bereit.frage': 'Ready?',
   'sg.bereit.zuruecknehmen': 'Tap to undo',
   'sg.bereit.zuruecknehmenWarte': 'Waiting for {name} · tap to undo',
+  'sg.blase.beigetreten': 'joined the group!',
+  'sg.blase.bereit': 'is ready!',
+  'sg.blase.gewaehlt': 'picked {spiel}',
+  'sg.blase.abgelehnt': 'turned down your idea',
+  'sg.meldung.gegangen': '{name} has left',
   'sg.meldung.vorgeschlagen': 'Suggested — the leader decides',
-  'sg.meldung.abgelehnt': '{name} turned down your suggestion',
-  'sg.meldung.hatGewaehlt': '{name} picked {spiel}',
   'sg.wahl.vorschlagen': 'Suggest',
   'sg.vorschlag.blase': '{name} suggests {spiel}',
   'sg.vorschlag.titel': '{name} suggests: {spiel}',
@@ -80,7 +83,6 @@ export default {
 
   // Meldungen über der Startseite
   'sg.meldung.linkGruppeWeg': 'The party behind this link is gone',
-  'sg.meldung.beigetreten': '{name} joined the party',
   'sg.meldung.eingeladen': '{name} has been invited',
   'sg.meldung.nichtEingeladen': 'Couldn’t invite {name}',
   'sg.meldung.tischArt': 'Couldn’t open the table. Please check your connection and the selected mode.',

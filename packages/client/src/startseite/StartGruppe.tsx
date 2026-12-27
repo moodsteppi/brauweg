@@ -38,6 +38,7 @@ import { BEISPIEL_FREUNDE, EMOTES, GRUPPE_MAX, MODI, RAID_TEAMS, gruppenziel, ra
 
 import './startgruppe.css';
 import './bereit.css';
+import { Kopfmeldung, Sprechblase, type MeldungsArt } from './Meldungen';
 import { BereitAbzeichen, Haken } from './BereitZeichen';
 import { VorschlagFenster, type Vorschlagsbild } from './Vorschlag';
 import { regelListe } from './regelListe';
@@ -134,7 +135,8 @@ type Blatt = 'modus' | 'einladen' | 'emote' | 'freunde' | 'probe' | null;
 interface Meldung {
   readonly nr: number;
   readonly text: string;
-  readonly figur?: Figur;
+  /** Um wen es geht: Dann kommt die Blase aus seinem Pinguin, sonst steht sie oben. */
+  readonly bei?: { readonly wer: string; readonly art: MeldungsArt; readonly name: string };
 }
 
 /** Gezeichnete Symbole statt Schriftzeichen: ‹ und × sitzen je nach Schrift nie genau mittig. */
@@ -348,14 +350,17 @@ export function StartGruppe({
   // Eine Serverantwort nach dem Schließen startet keine mehr, das fängt der Hook.
   const spaeter = useCallback((ms: number, f: () => void) => starte(`spaeter-${(spaeterNr.current += 1)}`, ms, f), [starte]);
 
+  const weg = useCallback((nr: number) => setMeldungen((alt) => alt.filter((m) => m.nr !== nr)), []);
   const melde = useCallback(
-    (text: string, figur?: Figur) => {
+    (text: string, bei?: Meldung['bei']) => {
       zaehler.current += 1;
       const nr = zaehler.current;
-      setMeldungen((alt) => [...alt.slice(-2), { nr, text, figur }]);
-      spaeter(3200, () => setMeldungen((alt) => alt.filter((m) => m.nr !== nr)));
+      // Je Pinguin höchstens eine Blase: Die neue ersetzt die alte. Oben stehen höchstens drei.
+      setMeldungen((alt) => [...(bei ? alt.filter((m) => m.bei?.wer !== bei.wer) : [...alt.filter((m) => m.bei), ...alt.filter((m) => !m.bei).slice(-2)]), { nr, text, bei }]);
+      // Blasen kommen nacheinander; ihre Uhr läuft erst, wenn sie zu sehen sind (unten).
+      if (!bei) spaeter(3200, () => weg(nr));
     },
-    [spaeter],
+    [spaeter, weg],
   );
 
   /*
@@ -484,7 +489,7 @@ export function StartGruppe({
         neu.delete(f.id);
         return neu;
       });
-      melde(tf('sg.meldung.beigetreten', { name: f.name }), f.figur);
+      melde(t('sg.blase.beigetreten'), { wer: f.id, art: 'beigetreten', name: f.name });
       spiele(f.id, 'winken');
       // Nach einem Moment meldet sich der Neue bereit.
       spaeter(1800, () => setGruppe((alt) => alt.map((m) => (m.id === f.id ? { ...m, bereit: true } : m))));
@@ -845,9 +850,38 @@ export function StartGruppe({
   useEffect(() => {
     const vorher = zugesagtVorher.current;
     zugesagtVorher.current = zugesagt;
-    if (vorher === null || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-    for (const id of zugesagt.split(' ')) if (id && !vorher.split(' ').includes(id)) spiele(id, 'jubeln');
-  }, [zugesagt, spiele]);
+    if (vorher === null) return;
+    const ruhig = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    for (const id of zugesagt.split(' ')) {
+      if (!id || vorher.split(' ').includes(id)) continue;
+      if (!ruhig) spiele(id, 'jubeln');
+      const wer = mitglieder.find((m) => m.id === id);
+      // Sind alle bereit, sagt das schon das Band über der Bühne.
+      if (wer && !wer.ich && !mitglieder.every((m) => m.bereit)) melde(t('sg.blase.bereit'), { wer: id, art: 'bereit', name: wer.name });
+    }
+  }, [zugesagt, spiele, melde]);
+
+  // Wer in der echten Gruppe dazukommt oder geht. Am Text der Kennungen, nicht an der Liste (die kommt mit jedem Takt neu).
+  const dabei = istEcht && g ? `${g.id} ${g.mitglieder.map((m) => `${m.id}:${encodeURIComponent(m.name)}`).join(' ')}` : null;
+  const dabeiVorher = useRef<string | null>(null);
+  useEffect(() => {
+    const vorher = dabeiVorher.current?.split(' ');
+    dabeiVorher.current = dabei;
+    const jetzt = dabei?.split(' ');
+    // Eine andere Gruppe heißt: Man selbst ist gewechselt, nicht die anderen.
+    if (!vorher || !jetzt || vorher[0] !== jetzt[0]) return;
+    const kennung = (eintrag: string): string => eintrag.slice(0, eintrag.indexOf(':'));
+    const name = (eintrag: string): string => decodeURIComponent(eintrag.slice(eintrag.indexOf(':') + 1));
+    const [alt, neu] = [vorher.slice(1), jetzt.slice(1)];
+    for (const e of neu) if (!alt.some((a) => kennung(a) === kennung(e))) melde(t('sg.blase.beigetreten'), { wer: kennung(e), art: 'beigetreten', name: name(e) });
+    for (const e of alt) if (!neu.some((n) => kennung(n) === kennung(e))) melde(tf('sg.meldung.gegangen', { name: name(e) }));
+  }, [dabei, melde]);
+
+  // Die nächste Blase, deren Pinguin noch da ist.
+  const blase = meldungen.find((m) => m.bei && mitglieder.some((x) => x.id === m.bei!.wer));
+  useEffect(() => {
+    if (blase) spaeter(3200, () => weg(blase.nr));
+  }, [blase?.nr, spaeter, weg]);
   useEffect(() => {
     if (laeuftCountdown && !allein) klang('dran');
   }, [laeuftCountdown]);
@@ -860,10 +894,10 @@ export function StartGruppe({
     wahlVorher.current = gruppenWahl;
     if (!vorher || !gruppenWahl || ichFuehre) return;
     const [gruppeVorher] = vorher.split(' ');
-    if (gruppeVorher === g?.id && vorher !== gruppenWahl) melde(tf('sg.meldung.hatGewaehlt', { name: fuehrerName, spiel: gewaehlt.name }));
+    if (gruppeVorher === g?.id && vorher !== gruppenWahl) melde(tf('sg.blase.gewaehlt', { spiel: gewaehlt.name }), { wer: fuehrend, art: 'hinweis', name: fuehrerName });
   }, [gruppenWahl]);
   useEffect(() => {
-    if (g?.vorschlagAbgelehnt) melde(tf('sg.meldung.abgelehnt', { name: fuehrerName }));
+    if (g?.vorschlagAbgelehnt) melde(t('sg.blase.abgelehnt'), { wer: fuehrend, art: 'hinweis', name: fuehrerName });
   }, [g?.vorschlagAbgelehnt]);
   // Die Suche zählt hoch statt herunter: Wie lange sie dauert, weiß niemand genau (Robin, 06.12.2026:
   // geschätzt statt heruntergezählt). Am booleschen Schlüssel, nicht am Suchobjekt — das kommt mit
@@ -953,7 +987,7 @@ export function StartGruppe({
     ]);
     setFuehrt(einladung.id);
     setModus({ spiel: 'golf', art: 'piratenbucht' });
-    melde(tf('sg.meldung.inGruppeVon', { name: einladung.name }), einladung.figur);
+    melde(tf('sg.meldung.inGruppeVon', { name: einladung.name }));
     spiele(einladung.id, 'jubeln');
     setEinladung(null);
   };
@@ -1042,6 +1076,7 @@ export function StartGruppe({
       podest={regalAn}
       countdown={!allein && laeuftCountdown}
       spielbild={vorschlagsbild}
+      meldung={blase}
       onBlase={setVorschlagVon}
     />
   );
@@ -1202,16 +1237,12 @@ export function StartGruppe({
         </div>
       </div>
 
-      {meldungen.length > 0 && (
-        <div className="sg-meldungen" aria-live="polite">
-          {meldungen.map((m) => (
-            <div key={m.nr} className="sg-meldung">
-              {m.figur && <img src={portraitVon(m.figur)} alt="" />}
-              <span>{m.text}</span>
-            </div>
-          ))}
-        </div>
-      )}
+      {/* Immer da, damit Vorleser die neue Zeile bemerken. */}
+      <div className="sg-meldungen" aria-live="polite">
+        {meldungen.filter((m) => !m.bei).map((m) => (
+          <Kopfmeldung key={m.nr} text={m.text} />
+        ))}
+      </div>
 
       {echteEinladung && (
         <div className="sg-einladung" role="dialog" aria-label={t('sg.einladung')}>
@@ -1477,11 +1508,14 @@ function Buehne({
   onIch,
   podest = false,
   countdown = false,
+  meldung,
   spielbild,
   onBlase,
 }: {
   /** Alle haben zugesagt, der Countdown läuft. */
   countdown?: boolean;
+  /** Die Sprechblase, die gerade dran ist. */
+  meldung?: Meldung;
   spielbild: (spiel: string) => Vorschlagsbild;
   onBlase: (id: string) => void;
   suchBalken: React.ReactNode;
@@ -1530,6 +1564,38 @@ function Buehne({
   const px = (anteil: number): string => `${Math.round(anteil * h)}px`;
   // Wo eine Sprechblase aufsetzt: Das Figurenblatt ist oben gut ein Fünftel leer, der Kopf beginnt erst darunter.
   const kopfOben = (p: { fuss: number; hoehe: number }): string => `max(110px, calc(${p.fuss * 100}% - ${px(p.hoehe * 0.8)}))`;
+  /*
+   * Die Meldung steht über allen Köpfen. Vorschlagsblasen haben Vorrang: Sie
+   * bleiben, die Meldung rückt darüber — wird es oben zu eng, steht sie ganz
+   * oben ohne Spitze.
+   */
+  const sprech = (): React.JSX.Element | null => {
+    const platz = meldung && sortiert.find(({ m }) => m.id === meldung.bei!.wer);
+    if (!platz) return null;
+    const { p } = platz;
+    const breite = Math.min(300, (w || 343) - 16);
+    const mitte = p.x * (w || 343);
+    const links = Math.max(8, Math.min(mitte - breite / 2, (w || 343) - breite - 8));
+    const heben = !allein && gruppe.some((m) => m.vorschlag) ? 56 : 14;
+    // `top` ist die Unterkante der Meldung (sie ist um ihre Höhe nach oben versetzt); unter 96 px verschwände sie oben.
+    const unterkante = Math.max(110, p.fuss * h - p.hoehe * 0.8 * h) - heben;
+    const eng = h > 0 && unterkante < 96;
+    return (
+      <Sprechblase
+        key={meldung!.nr}
+        art={meldung!.bei!.art}
+        name={meldung!.bei!.name}
+        text={meldung!.text}
+        eng={eng}
+        stil={{
+          left: links,
+          width: breite,
+          top: eng ? 96 : h > 0 ? unterkante : kopfOben(p),
+          ['--spitze' as string]: `${Math.max(26, Math.min(mitte - links, breite - 26))}px`,
+        }}
+      />
+    );
+  };
   // So breit darf ein Namensschild sein: bis zum Nachbarn in derselben Reihe.
   const namebreite = (p: { x: number; hinten?: boolean }): string => {
     const nachbarn = plaetze.filter((q) => q !== p && !!q.hinten === !!p.hinten).map((q) => Math.abs(q.x - p.x));
@@ -1586,6 +1652,7 @@ function Buehne({
           <img src={spielbild(m.vorschlag.spiel).bild} alt="" />
         </button>
       ))}
+      <div aria-live="polite">{sprech()}</div>
       {countdown && <div className="sg-allebereit" role="status">{t('sg.gruppe.alleBereitRuf')}</div>}
       {zeigePlus && plaetze[gruppe.length] && (
         <PlusPlatz x={plaetze[gruppe.length]!.x} fuss={plaetze[gruppe.length]!.fuss} hoehe={px(plaetze[gruppe.length]!.hoehe)} onClick={onPlus} />

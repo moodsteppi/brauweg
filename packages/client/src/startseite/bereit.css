@@ -212,3 +212,69 @@ html.hub-breit:not(.tablet) .sg { overflow-x: clip; }
 .hb .hb-reiterplatz.is-start { overflow: clip; }
 /* Am PC steht die Zeile in einer schmalen Spalte und brach sonst dreimal um. */
 .sg .sg-status > span { white-space: nowrap; }
+
+/* ---------- Meldungen als Sprechblase (Entwurf 3) ---------- */
+/* Gleiche Farben wie die Vorschlagsblase: Beide sollen aus einem Guss sein. */
+.sg .sg-sprech,
+.sg .sg-meldungen .sg-meldung {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px 8px 10px;
+  border: 3px solid #8a5a12;
+  border-radius: 24px;
+  background: #fff6e3;
+  color: #3a2208;
+  text-shadow: none;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.5);
+  font: 800 15px/1.3 var(--sg-txt);
+}
+.sg .sg-meldungen { align-items: center; }
+.sg .sg-meldungen .sg-meldung { max-width: min(100%, 21rem); }
+.sg .sg-meldung > span {
+  min-width: 0;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+.sg .sg-meldung[data-link] > span { -webkit-line-clamp: unset; }
+.sg .sg-sprech-zeichen { flex: none; width: 34px; height: 34px; }
+.sg .sg-sprech {
+  position: absolute;
+  z-index: 6;
+  box-sizing: border-box;
+  transform: translateY(-100%);
+  transform-origin: var(--spitze) calc(100% + 16px);
+  pointer-events: none;
+  animation: sg-plopp 0.4s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+.sg .sg-sprech::before,
+.sg .sg-sprech::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: calc(var(--spitze) - 12px);
+  width: 24px;
+  height: 19px;
+  background: #8a5a12;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+.sg .sg-sprech::after {
+  left: calc(var(--spitze) - 8px);
+  width: 16px;
+  height: 14px;
+  margin-top: -1px;
+  background: #fff6e3;
+}
+.sg .sg-sprech-text { flex: 1; min-width: 0; }
+.sg .sg-sprech-text > * { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sg .sg-sprech-text > strong { font: 400 20px/1.2 var(--sg-anz); }
+.sg .sg-sprech-text > span { font-size: 15px; }
+@keyframes sg-plopp { from { transform: translateY(-100%) scale(0.2); opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .sg .sg-sprech, .sg .sg-meldungen .sg-meldung { animation: none !important; }
+}
+.sg .sg-sprech[data-eng]::before, .sg .sg-sprech[data-eng]::after { display: none; }
