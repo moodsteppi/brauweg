@@ -142,7 +142,7 @@ describe('Frage „Zurück an den Tisch?“ über den Blättern der neuen Starts
     const mitglied = { bereit: false, online: true, emote: null, skin: null };
     a.gruppe = {
       ...a.probe,
-      art: 'da',
+      art: 'echt',
       abruf: {
         gruppe: {
           id: 'g1', code: 'AB2CD', ich: 'k1', fuehrt: 'k1', modus: { spiel: 'skat', art: null }, auffuellen: 'bots', countdownRest: null, tisch: null, suche: null,
