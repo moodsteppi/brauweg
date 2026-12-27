@@ -150,7 +150,7 @@ type Sichtbarkeit = 'on_request' | 'club_only';
  * der Normalfall und kein Behelf.
  */
 function fussnote(gameId: string, visibility: Sichtbarkeit): string {
-  if (visibility === 'club_only') return t('lobby.fuss.clan');
+  if (visibility === 'club_only') return t(OHNE_LANGE_PARTIE.has(gameId) ? 'lobby.fuss.clanKurz' : 'lobby.fuss.clan');
   if (gameId === 'skat') return t(imUmfang('kisten') ? 'lobby.fuss.skatKisten' : 'lobby.fuss.skat');
   return t('einstieg.freunde.fuss');
 }
@@ -161,6 +161,9 @@ function fussnote(gameId: string, visibility: Sichtbarkeit): string {
  * Gegenstück im Server ist `OHNE_SCHNELLSPIEL` (games/registry.ts).
  */
 const NUR_FREUNDE: ReadonlySet<string> = new Set(['tabro']);
+
+/** Spiele, deren Modul keine 100 Runden annimmt (Tabro: höchstens 12). Angeboten, entstünde der Clantisch nicht. */
+const OHNE_LANGE_PARTIE: ReadonlySet<string> = new Set(['tabro']);
 
 /* `lazy`: bringt das Spielmodul mit allen Karten mit, das braucht nur dieser Weg. */
 const TabroGeraet = lazy(() => import('../minispiele/tabro/Geraet').then((m) => ({ default: m.TabroGeraet })));
@@ -268,7 +271,7 @@ export function Lobby({
   // Clantische dürfen bis 100 Runden — die kurze Liste vom Modul um die
   // lange Partie ergänzen, sofern die Geberrotation aufgeht.
   const roundOptions =
-    visibility === 'club_only' && !baseRounds.includes(100) ? [...baseRounds, 100] : baseRounds;
+    visibility === 'club_only' && !OHNE_LANGE_PARTIE.has(gameId) && !baseRounds.includes(100) ? [...baseRounds, 100] : baseRounds;
 
   const fehlerText = (err: unknown): string =>
     err instanceof ApiError ? t(err.messageKey) : t('lobby.verbindungFehlgeschlagen');
@@ -475,7 +478,7 @@ export function Lobby({
             name={t('lobby.fuerWen')}
             werte={[
               { wert: 'on_request' as const, text: t('lobby.privat'), unter: t('lobby.privat.unter') },
-              { wert: 'club_only' as const, text: t('lobby.nurClan'), unter: t('lobby.nurClan.unter') },
+              { wert: 'club_only' as const, text: t('lobby.nurClan'), unter: t(OHNE_LANGE_PARTIE.has(gameId) ? 'lobby.nurClan.unterKurz' : 'lobby.nurClan.unter') },
             ]}
             wert={visibility}
             onWahl={(v) => {

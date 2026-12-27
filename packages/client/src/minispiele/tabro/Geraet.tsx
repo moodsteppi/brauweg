@@ -178,8 +178,8 @@ const KLANG: Record<KartenArt, Parameters<typeof spiele>[0]> = { erraten: 'stich
 
 function Zug({ lauf, v, team, aendere }: Teil): React.JSX.Element {
   const rest = useRef(lauf.restMs);
-  /** Ein Doppeltipp soll nicht die nächste Karte treffen, die noch niemand gelesen hat. */
-  const letzterTipp = useRef(0);
+  /** Ein Doppeltipp soll nicht die nächste Karte treffen, die noch niemand gelesen hat — auch der auf „Los!" und „Weiterspielen" nicht, darum ab jetzt. */
+  const letzterTipp = useRef(Date.now());
   useEffect(() => {
     let vorher = Date.now();
     let sekunde = Math.ceil(rest.current / 1000);

@@ -123,6 +123,21 @@ it('ein Doppeltipp zählt einmal, und nur die letzten Sekunden ticken', () => {
   expect(spiele).toHaveBeenCalledWith('runde-ende');
 });
 
+it('auch der erste Tipp nach „Los!" und „Weiterspielen" ist kurz gesperrt', () => {
+  render(<TabroGeraet onZurueck={() => undefined} />);
+  fireEvent.click(knopf('Spiel starten'));
+  klick('Los!');
+  const karte = offeneKarte();
+  fireEvent.click(knopf('Erraten'));
+  expect(offeneKarte()).toBe(karte);
+  fireEvent.click(knopf('Anhalten'));
+  klick('Weiterspielen');
+  fireEvent.click(knopf('Erraten'));
+  expect(offeneKarte()).toBe(karte);
+  klick('Erraten');
+  expect(offeneKarte()).not.toBe(karte);
+});
+
 it('Partie abbrechen fragt nach und führt zur Aufstellung mit denselben Namen', () => {
   render(<TabroGeraet onZurueck={() => undefined} />);
   fireEvent.change(screen.getByLabelText('Name von Team 1'), { target: { value: 'Füchse' } });

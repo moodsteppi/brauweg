@@ -21,6 +21,22 @@ vi.mock('../api', async () => {
 
 import { Lobby } from './Lobby';
 
+it('ein Clantisch bietet keine 100 Runden an, die das Modul ablehnt; andere Spiele schon', async () => {
+  const { unmount } = render(<Lobby gameId="tabro" onEnter={vi.fn()} onBack={vi.fn()} />);
+  fireEvent.click(await screen.findByRole('button', { name: /Jeder mit seinem Handy/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /^Nur Clan/ }));
+  expect(screen.getByRole('button', { name: /^Nur Clan/ })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.queryByRole('button', { name: '100' })).toBeNull();
+  expect(document.body.textContent).not.toContain('100 Runden');
+  unmount();
+
+  render(<Lobby gameId="dreckbro" onEnter={vi.fn()} onBack={vi.fn()} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Mit Freunden' }));
+  fireEvent.click(await screen.findByRole('button', { name: /^Nur Clan/ }));
+  expect(screen.getByRole('button', { name: '100' })).toBeInTheDocument();
+  expect(document.body.textContent).toContain('bis 100 Runden');
+});
+
 it('beide Wege stehen da; „Ein Handy für alle" führt ohne Tisch in die Aufstellung und wieder zurück', async () => {
   const adresse = window.location.pathname;
   render(<Lobby gameId="tabro" onEnter={vi.fn()} onBack={vi.fn()} />);

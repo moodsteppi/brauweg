@@ -1,22 +1,23 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { tabro, type TabroPartie } from '@brauweg/game-tabro';
 
-import { TabroBrett } from './Brett';
+import { TabroBrett, TIPPSPERRE_MS } from './Brett';
 import type { TabroSicht, TabroZug } from './sicht';
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 /** Das Brett mit der echten Sicht eines Sitzes, wie sie über die Leitung käme. */
 function zeige(p: TabroPartie, sitz: number) {
   const onZug = vi.fn();
-  render(
-    <TabroBrett sicht={tabro.viewFor(p, sitz) as unknown as TabroSicht} zuege={tabro.legalActions(p, sitz) as TabroZug[]}
-      frist={null} name={(s) => `Platz ${s}`} onZug={onZug} onEnde={() => undefined} />,
-  );
+  render(brett(p, sitz, onZug));
   return onZug;
 }
+const brett = (p: TabroPartie, sitz: number, onZug: (zug: TabroZug) => void, zuege = tabro.legalActions(p, sitz) as TabroZug[]) => (
+  <TabroBrett sicht={tabro.viewFor(p, sitz) as unknown as TabroSicht} zuege={zuege}
+    frist={null} name={(s) => `Platz ${s}`} onZug={onZug} onEnde={() => undefined} />
+);
 function imZug(): TabroPartie {
   let p = tabro.createParty({ config: {}, seats: 6, rounds: 1, seed: 7 });
   for (let i = 0; i < 2; i++) p = tabro.act(p, tabro.currentActor(p)!, { art: 'los' });
@@ -47,4 +48,53 @@ it('das ratende Team sieht weder Karte noch Knopf', () => {
   expect(screen.queryAllByRole('listitem')).toHaveLength(0);
   expect(screen.queryAllByRole('button')).toHaveLength(0);
   expect(document.body.textContent).not.toContain(erklaerer.begriff);
+});
+
+it.each([['Erraten', 'erraten'], [/^Weiter/, 'weiter'], [/Verboten!/, 'verboten']] as const)('nach einer neuen Karte ist „%s" kurz gesperrt: ein zweiter Tipp trifft sie nicht', (name, art) => {
+  vi.useFakeTimers();
+  const p = imZug();
+  const sitz = art === 'verboten' ? p.teams.findIndex((team) => team !== p.amTeam) : p.erklaerer!;
+  const onZug = vi.fn();
+  const { rerender } = render(brett(p, sitz, onZug));
+  const knopf = (): HTMLElement => screen.getByRole('button', { name });
+  fireEvent.click(knopf()); // gleich nach dem ersten Zeichnen geht es
+  expect(onZug).toHaveBeenCalledTimes(1);
+
+  const danach = tabro.act(p, sitz, { art, karte: 0 });
+  rerender(brett(danach, sitz, onZug));
+  expect(knopf()).toBeDisabled();
+  fireEvent.click(knopf());
+  act(() => { vi.advanceTimersByTime(TIPPSPERRE_MS - 100); });
+  // Ein neuer Funk mit derselben Karte verlängert die Sperre nicht.
+  rerender(brett(danach, sitz, onZug));
+  fireEvent.click(knopf());
+  expect(onZug).toHaveBeenCalledTimes(1);
+
+  act(() => { vi.advanceTimersByTime(100); });
+  fireEvent.click(knopf());
+  expect(onZug).toHaveBeenLastCalledWith({ art, karte: 1 });
+});
+
+it('auch ein Phasenwechsel sperrt: „Los!" liegt dort, wo eben „Erraten" lag', () => {
+  vi.useFakeTimers();
+  const p = imZug();
+  const bereit = tabro.advanceInterlude!(p);
+  const sitz = bereit.erklaerer!;
+  const onZug = vi.fn();
+  const { rerender } = render(brett(p, sitz, onZug));
+  rerender(brett(bereit, sitz, onZug));
+  for (const name of ['Los!', 'Jemand anders soll erklären']) fireEvent.click(screen.getByRole('button', { name }));
+  expect(onZug).not.toHaveBeenCalled();
+  act(() => { vi.advanceTimersByTime(TIPPSPERRE_MS); });
+  fireEvent.click(screen.getByRole('button', { name: 'Los!' }));
+  expect(onZug).toHaveBeenCalledExactlyOnceWith({ art: 'los' });
+});
+
+it('„Jemand anders soll erklären" steht nur da, wenn der Server es erlaubt', () => {
+  const p = tabro.advanceInterlude!(imZug());
+  const { rerender } = render(brett(p, p.erklaerer!, vi.fn(), [{ art: 'los' }, { art: 'auslassen' }]));
+  expect(screen.getByRole('button', { name: 'Jemand anders soll erklären' })).toBeEnabled();
+  rerender(brett(p, p.erklaerer!, vi.fn(), [{ art: 'los' }]));
+  expect(screen.getByRole('button', { name: 'Los!' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Jemand anders soll erklären' })).toBeNull();
 });

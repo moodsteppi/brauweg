@@ -53,6 +53,8 @@
 }
 .tab-knopf small { display: block; font-size: 13px; font-weight: 700; opacity: 0.9; }
 .tab-knopf:active { transform: translateY(1px); }
+/* Kurz gesperrt nach einem Kartenwechsel. Kein opacity: Die Leiste klebt unten, darunter schiene der Inhalt durch. */
+.tab-knopf:disabled { filter: grayscale(0.7) brightness(0.6); cursor: default; transform: none; }
 .tab-knopf.ist-gold { border-color: #ffd75a; background: linear-gradient(180deg, #ffd75a, #e9a91a); color: #2a1a02; font: 400 21px/1.1 var(--tab-anz); }
 .tab-knopf.ist-erraten { min-height: 76px; border-color: #58d183; background: #1f7a40; font: 400 26px/1.1 var(--tab-anz); }
 .tab-knopf.ist-verboten { min-height: 108px; border-color: #ff8a92; background: #b32f3a; font: 400 28px/1.2 var(--tab-anz); }
@@ -164,4 +166,25 @@
   .tab-karte li { font-size: 17px; padding: 3px 0; }
   .tab-knopf.ist-erraten { min-height: 60px; }
   .tab-knopf.ist-verboten { min-height: 80px; }
+}
+/*
+ * Noch flacher (iPhone SE in Safari, 360 x 640 in Chrome): Sonst liegt die
+ * Knopfleiste über dem letzten verbotenen Wort.
+ */
+@media (max-height: 620px) {
+  .tab-brett { gap: 8px; padding-top: 4px; }
+  .tab-uhr b { font-size: 34px; }
+  .tab-rolle { line-height: 1.25; }
+  .tab-karte { padding: 8px 12px; }
+  .tab-karte p { margin: 4px 0; }
+  .tab-karte ul { display: grid; grid-template-columns: 1fr 1fr; column-gap: 12px; }
+  .tab-karte li { min-width: 0; overflow-wrap: anywhere; hyphens: auto; }
+  .tab-karte li:last-child { grid-column: 1 / -1; }
+  .tab-fuss { gap: 6px; padding-top: 4px; }
+  .tab-knopf { min-height: 46px; padding-block: 3px; }
+  .tab-knopf.ist-erraten { min-height: 56px; }
+  .tab-knopf.ist-verboten { min-height: 74px; }
+  .tab-fuss.ist-drei .tab-knopf:not(.ist-erraten) { min-height: 52px; padding-block: 3px; }
+  /* Die Meldung nimmt keine Höhe mehr weg: Sie steht in der Luft zwischen Karte und Knöpfen. */
+  .tab-meldung { min-height: 0; height: 0; line-height: 28px; }
 }

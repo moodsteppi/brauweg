@@ -10,6 +10,25 @@ import './tabro.css';
 export const vorzeichen = (n: number): string => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
 export const teamName = (team: Team): string => t(team === 0 ? 'tabro.team.0' : 'tabro.team.1');
 
+/** So lange nach einer neuen Karte oder Phase zählt kein Tipp: Er galt noch dem, was vorher an derselben Stelle lag. */
+export const TIPPSPERRE_MS = 700;
+
+/**
+ * Sperrt nach jedem Wechsel von `schluessel`, nicht beim ersten Zeichnen.
+ * Gesetzt wird beim Zeichnen und nicht in einem Effekt: Sonst stünden die
+ * Knöpfe der neuen Karte einen Moment lang offen da.
+ */
+function useTippsperre(schluessel: string): boolean {
+  const [stand, setStand] = useState({ schluessel, gesperrt: false });
+  if (stand.schluessel !== schluessel) setStand({ schluessel, gesperrt: true });
+  useEffect(() => {
+    if (!stand.gesperrt) return;
+    const uhr = window.setTimeout(() => setStand({ schluessel: stand.schluessel, gesperrt: false }), TIPPSPERRE_MS);
+    return () => window.clearTimeout(uhr);
+  }, [stand]);
+  return stand.gesperrt;
+}
+
 /**
  * Das Spielfeld von Tabro ohne Netz: Sicht, erlaubte Züge und Frist kommen
  * herein, Züge gehen hinaus. So zeigt die Probe (`/probe/tabro`) dasselbe
@@ -18,11 +37,13 @@ export const teamName = (team: Team): string => t(team === 0 ? 'tabro.team.0' : 
  * Jeder Knopf steht nur da, wenn `zuege` ihn nennt. Ob jemand die Karte sieht,
  * entscheidet der Server: Ist `karte` null, gibt es hier nichts zu verstecken.
  */
-export function TabroBrett({ sicht: v, zuege, frist, name, onZug, trophaeen, onEnde }: {
+export function TabroBrett({ sicht: v, zuege, frist, abgebrochen = false, name, onZug, trophaeen, onEnde }: {
   sicht: TabroSicht;
   zuege: readonly TabroZug[];
   /** Ende der laufenden Uhr (Serverzeit), null ohne Uhr. */
   frist: number | null;
+  /** Der Server hat die Partie beendet, bevor das Modul fertig war (jemand ist gegangen). */
+  abgebrochen?: boolean;
   name: (sitz: number) => string;
   onZug: (zug: TabroZug) => void;
   /** Gebuchte Trophäen je Sitz am Ende, null ohne Wertung. */
@@ -32,6 +53,22 @@ export function TabroBrett({ sicht: v, zuege, frist, name, onZug, trophaeen, onE
   const rest = useCountdown(frist);
   const kann = (art: TabroZug['art']): TabroZug | undefined => zuege.find((z) => z.art === art);
   const erklaerer = v.erklaerer === null ? '' : name(v.erklaerer);
+  const gesperrt = useTippsperre(`${v.phase}:${v.karteNr}:${abgebrochen}`);
+
+  // Eigenes Endbild statt `fertig`: Einen Sieger gibt es hier nicht, und null hieße dort „Unentschieden".
+  if (abgebrochen) {
+    return (
+      <div className="tab-brett">
+        <Stand v={{ ...v, fertig: true }} />
+        <section className="tab-sieg ist-mitte" role="status">
+          <h2>{t('tabro.abgebrochen')}</h2>
+        </section>
+        <div className="tab-fuss">
+          <button type="button" className="tab-knopf ist-gold" disabled={gesperrt} onClick={onEnde}>{t('tisch.ende.zurLobby')}</button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="tab-brett" data-team={v.phase === 'aufstellung' || v.fertig ? undefined : v.amTeam}>
@@ -66,8 +103,8 @@ export function TabroBrett({ sicht: v, zuege, frist, name, onZug, trophaeen, onE
           <div className="tab-fuss">
             {kann('los') ? (
               <>
-                <button type="button" className="tab-knopf ist-gold" onClick={() => onZug({ art: 'los' })}>{t('tabro.los')}</button>
-                <button type="button" className="tab-knopf" onClick={() => onZug({ art: 'auslassen' })}>{t('tabro.abgeben')}</button>
+                <button type="button" className="tab-knopf ist-gold" disabled={gesperrt} onClick={() => onZug({ art: 'los' })}>{t('tabro.los')}</button>
+                {kann('auslassen') && <button type="button" className="tab-knopf" disabled={gesperrt} onClick={() => onZug({ art: 'auslassen' })}>{t('tabro.abgeben')}</button>}
               </>
             ) : <p className="tab-leise">{tf('tabro.wartetAuf', { name: erklaerer })}</p>}
             {rest !== null && <p className="tab-leise">{tf('tabro.sonstNaechster', { n: rest })}</p>}
@@ -91,7 +128,7 @@ export function TabroBrett({ sicht: v, zuege, frist, name, onZug, trophaeen, onE
           <div className="tab-fuss">
             {(['erraten', 'weiter', 'verboten'] as const).map((art) => {
               const zug = kann(art);
-              return zug && <KartenKnopf key={art} art={art} v={v} onClick={() => onZug(zug)} />;
+              return zug && <KartenKnopf key={art} art={art} v={v} gesperrt={gesperrt} onClick={() => onZug(zug)} />;
             })}
           </div>
         </>
@@ -107,7 +144,7 @@ export function TabroBrett({ sicht: v, zuege, frist, name, onZug, trophaeen, onE
           <Teams v={v} name={name} zuege={[]} onZug={onZug} trophaeen={trophaeen} />
           {v.letzterZug && <Rueckblick zug={v.letzterZug} name={name} />}
           <div className="tab-fuss">
-            <button type="button" className="tab-knopf ist-gold" onClick={onEnde}>{t('tisch.ende.zurLobby')}</button>
+            <button type="button" className="tab-knopf ist-gold" disabled={gesperrt} onClick={onEnde}>{t('tisch.ende.zurLobby')}</button>
           </div>
         </>
       )}
@@ -218,10 +255,10 @@ function Meldung({ v }: { v: TabroSicht }): React.JSX.Element {
   );
 }
 
-function KartenKnopf({ art, v, onClick }: { art: KartenArt; v: TabroSicht; onClick: () => void }): React.JSX.Element {
+function KartenKnopf({ art, v, gesperrt, onClick }: { art: KartenArt; v: TabroSicht; gesperrt: boolean; onClick: () => void }): React.JSX.Element {
   const unter = art === 'weiter' ? (v.weiterFrei > 0 ? tf('tabro.weiterFrei', { n: v.weiterFrei }) : t('tabro.weiterKostet')) : art === 'verboten' ? t('tabro.summer.unter') : null;
   return (
-    <button type="button" className={`tab-knopf ist-${art}`} onClick={onClick}>
+    <button type="button" className={`tab-knopf ist-${art}`} disabled={gesperrt} onClick={onClick}>
       {t(`tabro.knopf.${art}`)}{unter && <small>{unter}</small>}
     </button>
   );

@@ -490,6 +490,8 @@ export function App(): React.JSX.Element {
       return true;
     }
     if (screen.name === 'lobby' && MIT_KARTENLOBBY.has(screen.gameId)) {
+      // „Ein Handy für alle" läuft in der Lobby unter eigener Adresse (Lobby.tsx): Dort wäre es mitten im Zug das Ende der Partie.
+      if (window.location.pathname === '/tabro') return false;
       setScreen(START_REITER);
       void reload();
       return true;
