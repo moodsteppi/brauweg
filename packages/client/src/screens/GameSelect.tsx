@@ -2,7 +2,7 @@ import type { StartWahl } from '../startseite/StartGruppe';
 import { schwimmStart, type SchwimmStart } from '../minispiele/schwimmen/startwahl';
 import { createPortal } from 'react-dom';
 import { SozialeKanaele } from './SozialeKanaele';
-import { Suspense, lazy, useEffect, useState } from 'react';
+import { Children, Suspense, lazy, useEffect, useState } from 'react';
 
 import { Ladekreis } from '../Ladekreis';
 import { meldeSpiel } from '../statistik-ereignis';
@@ -243,25 +243,12 @@ export function GameSelect({
     }
     else onSolo(modusId);
   };
+  /** In der neuen Startseite selbst liegt etwas obenauf (Blatt, Kalender, Tagestür, Kiste) — ihr Zustand steht dort. */
+  const [startEbeneOffen, setStartEbeneOffen] = useState(false);
   /** Das Outfit kam ueber die Uebungsrunde: einmal feiern (lernen/Feier.tsx). */
   const [feierZu, setFeierZu] = useState(false);
   const zeigeFeier = Boolean(oeffneLernen) && me.lernen?.belohnt === true && !feierZu && !lernenOffen && !schonGefeiert();
   const trophies = me.stats.reduce((sum, stat) => sum + stat.trophies, 0);
-
-  /*
-   * Weiterspielen-Pop-ups, Quick-Play und die Sperre am laufenden Tisch
-   * (StartAblauf.tsx). Die Online-Zahl samt ihrer 15-s-Abfrage ist seit dem
-   * 28.11.2026 weg — sie stand nur im Kopf, und der zeigt sie nicht mehr.
-   */
-  const ablauf = useStartAblauf({
-    me,
-    aufStart: tab === 'spielen',
-    verdeckt: aufgabenOffen,
-    onResume,
-    onKontoNeu: onAvatarChange,
-    onBock,
-    onBald: setBald,
-  });
 
   // Der Münz-Shop ist auf allen Plattformen ein eigener Reiter. Profil öffnet über den Startkopf.
   const kaufbar = true;
@@ -325,6 +312,7 @@ export function GameSelect({
                 onSolo={soloStarten}
                 onLernen={oeffneTutorial}
                 onGuthaben={onAvatarChange}
+                onEbene={setStartEbeneOffen}
               />
             </Suspense>
           );
@@ -404,7 +392,6 @@ export function GameSelect({
   // Blätter und Vollbilder über dem Rahmen.
   const overlays = (
     <>
-      {ablauf.ebenen}
       {cupSichern && (
         <KontoSichern
           neu
@@ -563,6 +550,31 @@ export function GameSelect({
       </>
   );
 
+  /*
+   * Liegt etwas über dem Start? Gezählt wird, was in `overlays` wirklich
+   * gezeichnet wird, statt die Zustände hier noch einmal aufzuzählen: Bis zum
+   * 27.12.2026 stand nur `aufgabenOffen` da, und die Frage „Zurück an den
+   * Tisch?" sprang nach einem App-Wechsel mitten in Browort oder Schwimmen auf.
+   * Eine neue Ebene gehört deshalb als `{offen && …}` in `overlays` — dann
+   * zählt sie von selbst (`toArray` lässt `false` und `null` weg).
+   */
+  const ebeneOffen = Children.toArray(overlays.props.children).length > 0;
+
+  /*
+   * Weiterspielen-Pop-ups, Quick-Play und die Sperre am laufenden Tisch
+   * (StartAblauf.tsx). Die Online-Zahl samt ihrer 15-s-Abfrage ist seit dem
+   * 28.11.2026 weg — sie stand nur im Kopf, und der zeigt sie nicht mehr.
+   */
+  const ablauf = useStartAblauf({
+    me,
+    aufStart: tab === 'spielen',
+    verdeckt: ebeneOffen || startEbeneOffen,
+    onResume,
+    onKontoNeu: onAvatarChange,
+    onBock,
+    onBald: setBald,
+  });
+
   return (
     <NeuerRahmen
       me={me}
@@ -579,6 +591,7 @@ export function GameSelect({
       // führt zur Übersicht zurück, nicht in den Nachbarreiter.
       zurueck={tab === 'profil' ? () => setTab('spielen') : tab === 'spiele' && !neueStartseite && spielseite ? () => setSpielseite(null) : undefined}
     >
+      {ablauf.ebenen}
       {overlays}
     </NeuerRahmen>
   );

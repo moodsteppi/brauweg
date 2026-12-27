@@ -375,6 +375,18 @@ describe('Weiterspielen', () => {
     expect(screen.getByRole('dialog', { name: 'Du bist noch in einer Runde' })).toBeInTheDocument();
   });
 
+  it('legt sich beim Wiedereinblenden nicht über die offene Frage „Tisch verlassen?“', async () => {
+    await zeige({ activeTable: LAEUFT });
+    fireEvent.click(knopf('Nein, später'));
+    fireEvent.click(knopf('Tisch verlassen'));
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    expect(screen.queryByRole('dialog', { name: 'Du bist noch in einer Runde' })).toBeNull();
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Tisch verlassen?' })).getByRole('button', { name: 'Abbrechen' }));
+    expect(screen.getByRole('dialog', { name: 'Du bist noch in einer Runde' })).toBeInTheDocument();
+  });
+
   it('sperrt Quick-Play und Bock an einem laufenden Tisch und zeigt stattdessen das große Pop-up', async () => {
     const onBock = vi.fn();
     await zeige({ activeTable: LAEUFT }, { onBock });

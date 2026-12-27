@@ -279,6 +279,49 @@ describe('Neues Hub', () => {
     expect(screen.getByRole('button', { name: 'Ja, zurück an den Tisch' })).toHaveFocus();
   });
 
+  /*
+   * Bis zum 27.12.2026 hielt nur das Aufgabenblatt die Frage zurück. Über jedem
+   * anderen Spiel oder Blatt ging sie trotzdem auf und riss einen mitten heraus.
+   */
+  const jaZurueck = (): HTMLElement | null => screen.queryByRole('button', { name: 'Ja, zurück an den Tisch' });
+
+  it('fragt sofort nach dem Tisch, wenn /api/me spät antwortet und nichts offen liegt', async () => {
+    let antworten: (konto: Me) => void = () => {};
+    await zeige(me, new Promise<Me>((fertig) => { antworten = fertig; }));
+    expect(jaZurueck()).toBeNull();
+    await act(async () => antworten(me));
+    expect(jaZurueck()).toHaveFocus();
+  });
+
+  it('reißt nicht aus Browort heraus, wenn /api/me erst danach antwortet, und fragt nach dem Schließen', async () => {
+    let antworten: (konto: Me) => void = () => {};
+    await zeige(me, new Promise<Me>((fertig) => { antworten = fertig; }));
+    fireEvent.click(screen.getByRole('button', { name: /^Browort\./ }));
+    const spiel = await screen.findByRole('dialog', { name: 'Browort' });
+
+    await act(async () => antworten(me));
+    expect(jaZurueck()).toBeNull();
+    expect(spiel).toBeInTheDocument();
+
+    fireEvent.click(within(spiel).getByRole('button', { name: 'Schließen' }));
+    expect(jaZurueck()).toHaveFocus();
+  });
+
+  it('reißt auch beim Wiedereinblenden der App nicht aus Browort; Escape schließt es beim ersten Druck', async () => {
+    await zeige();
+    fireEvent.click(screen.getByRole('button', { name: 'Nein, später' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Browort\./ }));
+    await screen.findByRole('dialog', { name: 'Browort' });
+
+    await act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
+    expect(jaZurueck()).toBeNull();
+
+    // Lag das Pop-up unsichtbar darüber, schluckte es den ersten Druck.
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: 'Browort' })).toBeNull();
+    expect(jaZurueck()).toHaveFocus();
+  });
+
   it('führt vom Spielen-Einstieg zur Übersicht, ohne schon ein Spiel zu starten', async () => {
     const { onPick } = await zeige();
     fireEvent.click(screen.getByRole('button', { name: 'Zu den Spielen' }));

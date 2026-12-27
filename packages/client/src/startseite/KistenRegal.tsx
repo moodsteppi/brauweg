@@ -10,6 +10,19 @@ import { HbBlatt } from '../screens/HbBlatt';
 import { useZeitgeber } from '../zeitgeber';
 
 /**
+ * Meldet nach oben, ob eine Ebene offen ist — und beim Abbau, dass sie es nicht
+ * mehr ist: Sonst bliebe die Frage „Zurück an den Tisch?“ für immer gesperrt.
+ * `melde` muss stabil sein (ein `useState`-Setter).
+ */
+export function useMeldeEbene(offen: boolean, melde?: (offen: boolean) => void): void {
+  useEffect(() => {
+    if (!offen || !melde) return;
+    melde(true);
+    return () => melde(false);
+  }, [offen, melde]);
+}
+
+/**
  * Das Kistenregal unter dem Pinguin (Kisten-Rework, Teil 3; Look von Robin
  * am 07.12.2026 abgenommen).
  *
@@ -23,7 +36,16 @@ import { useZeitgeber } from '../zeitgeber';
  * vergangene Zeit). Erreicht sie null, wird neu geladen — „fertig" sagt der
  * Server, nicht die Uhr des Geräts.
  */
-export function KistenRegal({ onGuthaben, gems }: { onGuthaben: () => void; gems: number }): React.JSX.Element {
+export function KistenRegal({
+  onGuthaben,
+  gems,
+  onEbene,
+}: {
+  onGuthaben: () => void;
+  gems: number;
+  /** Frage oder Öffnung liegt über der Startseite (siehe StartGruppe, `onEbene`). */
+  onEbene?: (offen: boolean) => void;
+}): React.JSX.Element {
   const [daten, setDaten] = useState<KistenUebersicht | null>(null);
   const [geladenAm, setGeladenAm] = useState(() => Date.now());
   const [jetzt, setJetzt] = useState(() => Date.now());
@@ -31,6 +53,7 @@ export function KistenRegal({ onGuthaben, gems }: { onGuthaben: () => void; gems
   const [fund, setFund] = useState<KistenFund | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
   const [laeuft, setLaeuft] = useState(false);
+  useMeldeEbene(frage !== null || fund !== null, onEbene);
   const steine = mitEdelsteinen();
   const { starte } = useZeitgeber();
 

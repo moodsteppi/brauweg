@@ -71,10 +71,11 @@ export function useStartAblauf({
   /** Der Start-Reiter ist gerade offen. */
   aufStart: boolean;
   /**
-   * Aufgaben und Belohnungen liegen gerade über dem Start. Das große Pop-up
-   * wartet dann bis zum Schließen: Antwortet `/api/me` erst, wenn das Blatt
-   * schon offen ist, erschiene es DAHINTER und zöge mit `autoFocus` den Fokus
-   * auf einen verdeckten Knopf — die Eingabetaste führte an den Tisch.
+   * Gerade liegt etwas über dem Start: ein Solo-Spiel, ein Blatt, der Kalender
+   * (GameSelect zählt seine Ebenen). Das große Pop-up wartet dann bis zum
+   * Schließen: Antwortet `/api/me` erst, wenn das Blatt schon offen ist,
+   * erschiene es DAHINTER und zöge mit `autoFocus` den Fokus auf einen
+   * verdeckten Knopf — die Eingabetaste führte an den Tisch.
    */
   verdeckt?: boolean;
   onResume: (gameId: string, tableId: string) => void;
@@ -221,9 +222,13 @@ export function useStartAblauf({
       .catch(() => setVerlassenFehler(true));
   };
 
+  // Dasselbe für die eigenen Blätter: Sie liegen über dem großen Pop-up, und
+  // `visibilitychange` prüft auch, während eines von ihnen offen ist.
+  const eigenesBlatt = verlassenOffen || suche !== null || auswahlOffen || meldung !== null;
+
   const ebenen = (
     <>
-      {aufStart && !verdeckt && sichtbarerTisch && grossOffen && (
+      {aufStart && !verdeckt && !eigenesBlatt && sichtbarerTisch && grossOffen && (
         <WeiterGross tisch={sichtbarerTisch} onJa={zurueckAnDenTisch} onNein={() => setGrossOffen(false)} />
       )}
       {aufStart && sichtbarerTisch && !grossOffen && (

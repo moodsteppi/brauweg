@@ -36,7 +36,7 @@ import { BEISPIEL_FREUNDE, EMOTES, GRUPPE_MAX, MODI, RAID_TEAMS, gruppenziel, ra
 
 import './startgruppe.css';
 import './kistenregal.css';
-import { KistenRegal } from './KistenRegal';
+import { KistenRegal, useMeldeEbene } from './KistenRegal';
 import { bereiteTruhen, kistenNeu } from '../kisten/kisten';
 import { MememoryBotStaerke } from './MememoryBotStaerke';
 
@@ -214,10 +214,17 @@ export function StartGruppe({
   onBock,
   onLernen,
   onGuthaben,
+  onEbene,
 }: {
   me: Me;
   /** Nach Öffnen oder Abkürzen einer Kiste: `/api/me` neu laden (Guthaben, Zahlen). */
   onGuthaben?: () => void;
+  /**
+   * Liegt hier gerade etwas über der Startseite (Blatt, Kalender, Tagestür,
+   * Kiste)? Solange wartet die Frage „Zurück an den Tisch?“ (StartAblauf.tsx):
+   * Die Blätter hängen am <body> über ihr, sie zöge unsichtbar den Fokus weg.
+   */
+  onEbene?: (offen: boolean) => void;
   /**
    * Das Tutorial (Lernpfad) eines Spiels — nur gesetzt, wenn der Lernpfad im
    * Umfang steht. Seit der neuen Startseite war er sonst nirgends mehr zu
@@ -279,6 +286,9 @@ export function StartGruppe({
     if (tagestuer === null && heuteTuer) setTagestuer(kalenderGesehen() < heuteTuer.tag ? 'offen' : 'weg');
   }, [heuteTuer?.tag, tagestuer]);
   const zeigeTagestuer = tagestuer === 'offen' && !kalenderOffen;
+  const [kisteOffen, setKisteOffen] = useState(false);
+  const ebeneOffen = blatt !== null || (!!kalender && kalenderOffen) || (zeigeTagestuer && !!heuteTuer) || kisteOffen;
+  useMeldeEbene(ebeneOffen, onEbene);
   const setTagestuerWeg = (_: true) => setTagestuer('weg');
   const kalenderSpielen = (spiel: string) => {
     setKalenderOffen(false);
@@ -963,7 +973,7 @@ export function StartGruppe({
       {regalAn ? (
         <div className="sg-regalbuehne" data-saison={aktuelleSaison() ?? undefined}>
           {buehne}
-          <KistenRegal gems={me.gems} onGuthaben={() => onGuthaben?.()} />
+          <KistenRegal gems={me.gems} onGuthaben={() => onGuthaben?.()} onEbene={setKisteOffen} />
         </div>
       ) : (
         buehne

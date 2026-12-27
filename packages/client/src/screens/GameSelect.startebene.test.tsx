@@ -1,0 +1,139 @@
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+/*
+ * Die neue Startseite (StartGruppe) führt ihre Blätter selbst. GameSelect sah
+ * sie bis zum 27.12.2026 nicht, und die Frage „Zurück an den Tisch?“ legte sich
+ * mitten über Moduswahl, Freunde oder Kalender. Geprüft wird die Meldung
+ * zwischen beiden am echten Hub, nicht der Rückruf für sich.
+ */
+
+const a = vi.hoisted(() => ({ me: vi.fn(), kalender: vi.fn() }));
+
+vi.mock('../api', async () => {
+  const echt = await vi.importActual<typeof import('../api')>('../api');
+  return {
+    ...echt,
+    api: { ...echt.api, me: a.me, kalender: a.kalender, games: () => Promise.resolve([]) },
+  };
+});
+// vitest.setup.ts stellt für die alten Hub-Tests die alte Startseite ein; hier geht es um die neue.
+vi.mock('../startseite/schalter', async () => {
+  const echt = await vi.importActual<typeof import('../startseite/schalter')>('../startseite/schalter');
+  return { ...echt, startseiteNeu: true };
+});
+vi.mock('../startseite/echteGruppe', async () => {
+  const echt = await vi.importActual<typeof import('../startseite/echteGruppe')>('../startseite/echteGruppe');
+  return { ...echt, useEchteGruppe: () => ({ art: 'probe', abruf: null, neu: vi.fn(), setze: vi.fn() }) };
+});
+
+import type { ActiveTable, KalenderSicht, Me } from '../api';
+import { t } from '../i18n';
+import { GameSelect } from './GameSelect';
+import { probeKonto } from './probe-konto';
+
+const LAEUFT: ActiveTable = { tableId: 't1', gameId: 'doppelkopf', status: 'running', paused: false, visibility: 'public', maxRounds: 8, seats: 4 };
+const KONTO: Me = probeKonto({ activeTable: LAEUFT });
+const KALENDER = {
+  aktiv: true,
+  tag: 3,
+  tueren: [
+    { tag: 1, zustand: 'offen', spiel: 'doppelkopf' },
+    { tag: 2, zustand: 'offen', spiel: 'browort' },
+    { tag: 3, zustand: 'heute', spiel: 'skat' },
+  ],
+} as KalenderSicht;
+
+// Die Startseite lädt nach; auf einem vollen Rechner dauert das länger als die voreingestellte Sekunde.
+const GEDULD = { timeout: 20_000 };
+
+async function zeige(): Promise<void> {
+  render(
+    <GameSelect
+      me={KONTO}
+      onPick={vi.fn()}
+      onSolo={vi.fn()}
+      onResume={vi.fn()}
+      onThemeChange={vi.fn()}
+      onAvatarChange={vi.fn()}
+      onShowProfile={vi.fn()}
+      onSignOut={vi.fn()}
+      onDeleted={vi.fn()}
+    />,
+  );
+  await screen.findByRole('button', { name: 'Freunde' }, GEDULD);
+}
+
+const frage = (): HTMLElement | null => screen.queryByRole('button', { name: 'Ja, zurück an den Tisch' });
+const wiederDa = (): Promise<void> => act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
+
+beforeEach(() => {
+  a.me.mockResolvedValue(KONTO);
+  a.kalender.mockRejectedValue(new Error('kein Kalender'));
+});
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+  window.localStorage.clear();
+});
+
+describe('Frage „Zurück an den Tisch?“ über den Blättern der neuen Startseite', () => {
+  it('kommt ohne offenes Blatt sofort, auch nach dem Wiedereinblenden', async () => {
+    await zeige();
+    fireEvent.click(await screen.findByRole('button', { name: 'Nein, später' }));
+    expect(frage()).toBeNull();
+    await wiederDa();
+    expect(frage()).toBeInTheDocument();
+  });
+
+  it('wartet hinter einem offenen Blatt auf eine späte Antwort von /api/me', async () => {
+    let antworten: (konto: Me) => void = () => {};
+    a.me.mockReturnValue(new Promise<Me>((fertig) => { antworten = fertig; }));
+    await zeige();
+    fireEvent.click(screen.getByRole('button', { name: 'Freunde' }));
+    const blatt = screen.getByRole('dialog', { name: 'Freunde' });
+
+    await act(async () => antworten(KONTO));
+    expect(frage()).toBeNull();
+
+    fireEvent.click(within(blatt).getByRole('button', { name: 'Zurück' }));
+    expect(frage()).toBeInTheDocument();
+  });
+
+  it('wartet beim Wiedereinblenden hinter der Moduswahl', async () => {
+    await zeige();
+    fireEvent.click(await screen.findByRole('button', { name: 'Nein, später' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Modus ändern' })[0]!);
+    const blatt = screen.getByRole('dialog');
+    await wiederDa();
+    expect(frage()).toBeNull();
+    fireEvent.click(within(blatt).getAllByRole('button', { name: 'Schließen' })[0]!);
+    expect(frage()).toBeInTheDocument();
+  });
+
+  it('wartet hinter dem Adventskalender, und Escape schließt ihn beim ersten Druck', async () => {
+    // Das heutige Türchen gilt als gesehen, sonst läge die Tagestür mit davor.
+    window.localStorage.setItem('brauweg.kalender.gesehen', '3');
+    a.kalender.mockResolvedValue(KALENDER);
+    await zeige();
+    fireEvent.click(await screen.findByRole('button', { name: 'Nein, später' }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Adventskalender/ }, GEDULD));
+    await screen.findByRole('dialog', { name: 'Adventskalender' }, GEDULD);
+    await wiederDa();
+    expect(frage()).toBeNull();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: 'Adventskalender' })).toBeNull();
+    expect(frage()).toBeInTheDocument();
+  });
+  it('wartet hinter der Tagestür, die beim ersten Besuch am Tag von selbst aufgeht', async () => {
+    a.kalender.mockResolvedValue(KALENDER);
+    let antworten: (konto: Me) => void = () => {};
+    a.me.mockReturnValue(new Promise<Me>((fertig) => { antworten = fertig; }));
+    await zeige();
+    const spaeter = await screen.findByRole('button', { name: t('kalender.spaeter') }, GEDULD);
+    await act(async () => antworten(KONTO));
+    expect(frage()).toBeNull();
+    fireEvent.click(spaeter);
+    expect(frage()).toBeInTheDocument();
+  });
+});
