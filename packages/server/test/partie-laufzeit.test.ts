@@ -4,7 +4,8 @@
  * Fünf Fälle, in denen eine Partie zu früh oder falsch endete: Golf nach sechs
  * Minuten mitten im Spiel, Kegeln und Würfelglanz als „abgebrochen", sobald
  * jemand im eigenen Zug wegblieb, und Tabro bei Ausstieg, stillem Mitraten und
- * einer Partie ohne einen gespielten Zug.
+ * einer Partie ohne einen gespielten Zug. Dazu, wer beim Beginn als verbunden
+ * gilt; die Proben mit echten Leitungen stehen in `verbindung-weg.test.ts`.
  */
 
 import { test, type TestContext as Lauf } from 'node:test';
@@ -24,6 +25,7 @@ interface Innen {
   schedule(party: LiveParty): void;
   advancePhase(party: LiveParty, actor: number): Promise<void>;
   onTimeout(party: LiveParty, seat: number): Promise<void>;
+  afterAction(party: LiveParty): Promise<void>;
   finish(party: LiveParty, ausgang: string): Promise<void>;
 }
 
@@ -43,7 +45,8 @@ async function tisch(
   t: Lauf,
   gameId: 'golf' | 'kegeln' | 'wuerfelglanz' | 'tabro' | 'eiland',
   menschen: number,
-  o: { sitze?: number; runden?: number; optionen?: RuntimeOptions } = {},
+  /** `verbunden`: so viele Konten gelten beim Beginn als verbunden, sonst keines. */
+  o: { sitze?: number; runden?: number; optionen?: RuntimeOptions; verbunden?: number } = {},
 ): Promise<Tisch> {
   // Mitten im Cup, damit gebuchte und nicht gebuchte Pokale zu sehen sind.
   const vorher = process.env.CUP_HEUTE;
@@ -72,6 +75,7 @@ async function tisch(
     if (!party.finished) ausgaenge.push(ausgang);
     return echt(party, ausgang);
   };
+  h.runtime.onAnwesend(() => konten.slice(0, o.verbunden ?? 0));
   const party = await h.runtime.start(id);
   return { h, id, konten, party, innen, ausgaenge };
 }
@@ -164,10 +168,14 @@ async function aufgestellt(x: Tisch): Promise<void> {
   assert.equal(stand(x).phase, 'bereit');
 }
 
-/** Zug um Zug erklären bis zum Ende; die Minute läuft im Prüfstand in Millisekunden ab. */
-async function spieleZuEnde(x: Tisch): Promise<void> {
+/** Zug um Zug erklären bis zum Ende, `siegerTeam` errät dabei je Zug eine Karte; die Minute läuft im Prüfstand in Millisekunden ab. */
+async function spieleZuEnde(x: Tisch, siegerTeam?: number): Promise<void> {
   while (!x.party.finished) {
-    await x.h.runtime.act(x.id, kontoVon(x, stand(x).erklaerer!), { art: 'los' });
+    const erklaerer = kontoVon(x, stand(x).erklaerer!);
+    await x.h.runtime.act(x.id, erklaerer, { art: 'los' });
+    if (stand(x).amTeam === siegerTeam) {
+      await x.h.runtime.act(x.id, erklaerer, { art: 'erraten', karte: stand(x).karteNr });
+    }
     await bis(() => x.party.finished || stand(x).phase === 'bereit', 'der Zug endet');
   }
   await bis(() => vorbei(x), 'Abrechnung');
@@ -212,7 +220,7 @@ test('Tabro zu viert ohne Bots: einer geht, nach dem nächsten Zug ist die Parti
 });
 
 test('Tabro: verpasste Fristen machen niemanden abwesend, ein Verbindungsverlust schon', async (t) => {
-  const x = await tisch(t, 'tabro', 6, { optionen: { absenceMs: 0 } });
+  const x = await tisch(t, 'tabro', 6, { verbunden: 6, optionen: { absenceMs: 0 } });
   // Auch die abgelaufene Aufstellung stellt keine Abwesenheitsuhr.
   await x.innen.onTimeout(x.party, x.party.module.currentActor(x.party.state)!);
   assert.equal(stand(x).phase, 'bereit');
@@ -263,3 +271,119 @@ for (const gespielt of [false, true]) {
     );
   });
 }
+
+test('Tabro: wer beim Beginn nicht verbunden ist, gilt ab da als abwesend; anderswo zählt erst die Frist', async (t) => {
+  const x = await tisch(t, 'tabro', 6, { verbunden: 5, optionen: { absenceMs: 0 } });
+  const nieDa = x.party.seats.find((p) => p.accountId === x.konten[5])!.index;
+  assert.deepEqual([...x.party.absentSince.keys()], [nieDa]);
+  assert.equal(x.party.online.size, 5);
+  await aufgestellt(x);
+  for (let i = 0; i < 12 && x.party.leftSeats.size === 0; i++) await x.innen.advancePhase(x.party, stand(x).erklaerer!);
+  assert.deepEqual([...x.party.leftSeats], [nieDa]);
+
+  const y = await tisch(t, 'wuerfelglanz', 3, { verbunden: 2 });
+  assert.equal(y.party.online.size, 2);
+  assert.equal(y.party.absentSince.size, 0);
+});
+
+test('Tabro: wer aus dem späteren Siegerteam geht, bekommt keinen Sieg, die Gebliebenen schon', async (t) => {
+  const x = await tisch(t, 'tabro', 6, { runden: 1, verbunden: 6, optionen: { interludeMaxMs: 300 } });
+  await aufgestellt(x);
+  const sitz = mitspieler(x);
+  const weg = kontoVon(x, sitz);
+  const team = stand(x).teams[sitz]!;
+  const sieger = stand(x).teams.flatMap((t_, i) => (t_ === team && i !== sitz ? [kontoVon(x, i)] : [])).sort();
+  await x.h.runtime.verlasseLaufendenTisch(x.id, weg);
+  await spieleZuEnde(x, team);
+  assert.deepEqual(x.ausgaenge, ['abgeschlossen']);
+
+  const db = x.h.ctx.db;
+  const zaehler = await db.select().from(s.statCounter);
+  assert.deepEqual(zaehler.filter((z) => z.key === 'wins').map((z) => z.accountId).sort(), sieger);
+  const aufgaben = await db.select().from(s.questProgress);
+  assert.deepEqual(aufgaben.filter((a) => a.questId === 'partie-gewinnen').map((a) => a.accountId).sort(), sieger);
+  const wertung = await db.select().from(s.accountGameStat);
+  assert.deepEqual(wertung.filter((w) => w.wins > 0).map((w) => w.accountId).sort(), sieger);
+  const seine = wertung.find((w) => w.accountId === weg);
+  assert.deepEqual([seine?.wins ?? 0, seine?.trophies ?? 0], [0, 0]);
+});
+
+/** Ein Ausstieg in der Aufstellung, danach wechselt jemand aus `vonTeam` die Seite. */
+async function ausstiegUndWechsel(x: Tisch, weg: number, vonTeam: number): Promise<void> {
+  await x.h.runtime.verlasseLaufendenTisch(x.id, kontoVon(x, weg));
+  const sitz = stand(x).teams.findIndex((team, i) => team === vonTeam && i !== weg);
+  await x.h.runtime.act(x.id, kontoVon(x, sitz), { art: 'wechsel', sitz });
+  await aufgestellt(x);
+}
+
+test('Tabro: 3:1 nach dem Ausstieg, vor dem Start auf 2:2 gemischt — die Partie läuft durch', async (t) => {
+  const x = await tisch(t, 'tabro', 5, { runden: 2, verbunden: 5, optionen: { interludeMaxMs: 20 } });
+  const klein = stand(x).teams.filter((team) => team === 0).length === 2 ? 0 : 1;
+  await ausstiegUndWechsel(x, stand(x).teams.indexOf(klein), 1 - klein);
+  await spieleZuEnde(x);
+  assert.equal(stand(x).verlauf.length, 4);
+  assert.deepEqual(x.ausgaenge, ['abgeschlossen']);
+});
+
+test('Tabro: 3:3 mit Ausstieg, danach auf 4:1 gewechselt — die Partie endet nach dem Zug', async (t) => {
+  const x = await tisch(t, 'tabro', 6, { runden: 2, verbunden: 6, optionen: { interludeMaxMs: 20 } });
+  await ausstiegUndWechsel(x, stand(x).teams.indexOf(0), 0);
+  await spieleZuEnde(x);
+  assert.equal(stand(x).verlauf.length, 1);
+  assert.deepEqual(x.ausgaenge, ['abgebrochen']);
+});
+
+test('Tabro als Übungsrunde endet nach einer Runde, auch wenn beide Teams komplett sind', async (t) => {
+  const x = await tisch(t, 'tabro', 6, { runden: 2, verbunden: 6, optionen: { interludeMaxMs: 20 } });
+  Object.assign(x.party, { uebung: true, endAfterRound: true });
+  await aufgestellt(x);
+  await spieleZuEnde(x);
+  assert.equal(stand(x).verlauf.length, 1);
+  assert.deepEqual(x.ausgaenge, ['abgeschlossen']);
+});
+
+// --- Zugfrist und Kontolöschung ----------------------------------------------
+
+test('eine Zugfrist für einen Sitz, der nicht mehr am Zug ist, lässt keinen Bot ziehen', async (t) => {
+  const x = await tisch(t, 'wuerfelglanz', 3, { verbunden: 3 });
+  const vorher = x.party.state;
+  const anderer = [0, 1, 2].find((i) => i !== x.party.module.currentActor(x.party.state))!;
+  await x.innen.onTimeout(x.party, anderer);
+  assert.equal(x.party.state, vorher);
+  assert.deepEqual(x.ausgaenge, []);
+  assert.equal(x.party.botControlled.size, 0);
+  assert.ok(x.party.timer, 'der Tisch hat wieder einen Wecker');
+});
+
+test('zwei Abschlüsse derselben Runde nebeneinander legen sie nur einmal ab', async (t) => {
+  const x = await tisch(t, 'tabro', 6, { runden: 2, verbunden: 6, optionen: { interludeMaxMs: 60_000 } });
+  await aufgestellt(x);
+  await x.h.runtime.act(x.id, kontoVon(x, stand(x).erklaerer!), { art: 'los' });
+  x.party.state = x.party.module.advanceInterlude!(x.party.state);
+  await Promise.all([x.innen.afterAction(x.party), x.innen.afterAction(x.party)]);
+  assert.equal((await x.h.ctx.db.select().from(s.roundSummary)).length, 1);
+});
+
+test('Kontolöschung: der Nächste bekommt eine eigene Frist, ein zweiter Ruf ist folgenlos', async (t) => {
+  const x = await tisch(t, 'tabro', 6, { verbunden: 6 });
+  await aufgestellt(x);
+  const { erklaerer } = stand(x);
+  await x.h.runtime.markLeftByAccount(x.id, kontoVon(x, erklaerer!));
+  assert.notEqual(stand(x).erklaerer, erklaerer);
+  assert.equal(x.party.phaseMarke, x.party.module.phaseKey!(x.party.state));
+  const revision = x.party.revision;
+  await x.h.runtime.markLeftByAccount(x.id, kontoVon(x, erklaerer!));
+  assert.equal(x.party.revision, revision);
+});
+
+test('Kontolöschung: beendet der Ausstieg die Partie, wird abgerechnet; ein Spielfehler wirft nicht', async (t) => {
+  const x = await tisch(t, 'wuerfelglanz', 2, { verbunden: 2 });
+  await x.h.runtime.markLeftByAccount(x.id, x.konten[0]!);
+  assert.ok(vorbei(x));
+  assert.deepEqual(x.ausgaenge, ['abgeschlossen']);
+
+  const y = await tisch(t, 'wuerfelglanz', 3, { verbunden: 3 });
+  const kaputt = { ...y.party.module, markLeft: () => { throw new Error('Probe: kaputtes Spiel'); } };
+  (y.party as { module: unknown }).module = kaputt;
+  await assert.doesNotReject(y.h.runtime.markLeftByAccount(y.id, y.konten[0]!));
+});

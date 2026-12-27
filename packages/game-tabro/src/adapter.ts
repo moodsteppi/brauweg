@@ -93,12 +93,16 @@ export const tabro: GameModule<TabroPartie, TabroAktion, TabroSicht, TabroRegeln
   standings(p) {
     const sieger = siegerTeam(p);
     const stand = punkte(p);
-    const gewonnen = p.teams.filter((t) => t === sieger).length;
+    const weg = (seat: number): boolean => p.ausgestiegen.includes(seat);
+    const gewonnen = p.teams.filter((t, seat) => t === sieger && !weg(seat)).length;
+    // Wer gegangen ist, steht hinter allen anderen (wie bei Kegeln und
+    // Würfelglanz) und nie auf Platz 1: An dem hängen Sieg, Aufgabe und Trophäen.
+    const hinten = Math.max(2, p.sitze - p.ausgestiegen.length + 1);
     return p.teams.map((team, seat) => ({
       seat,
       points: stand[team],
-      place: sieger === null || team === sieger ? 1 : gewonnen + 1,
-      left: p.ausgestiegen.includes(seat),
+      place: weg(seat) ? hinten : sieger === null || team === sieger ? 1 : Math.max(1, gewonnen) + 1,
+      left: weg(seat),
     }));
   },
 

@@ -395,19 +395,23 @@ export interface GameMeta {
    * ohne je zu tippen: Wer zweimal sein „Los" verstreichen liess, galt nach
    * fuenf Minuten als ausgestiegen, obwohl er am Tisch sass (27.12.2026).
    *
+   * Wer beim Beginn der Partie nicht verbunden ist, gilt ab da als abwesend.
+   *
    * Fehlt das Feld, zaehlt auch die verpasste Frist. Das ist der Normalfall.
    */
   readonly abwesendNurOhneVerbindung?: boolean;
   /**
    * Darf ein Tisch ohne Bots nach einem Ausstieg normal weiterspielen?
-   * Gefragt wird nach jedem Ausstieg, mit dem Stand DANACH.
+   * Gefragt wird an jeder Rundengrenze nach einem Ausstieg, mit dem Stand von
+   * DORT — nicht beim Ausstieg selbst: In der Aufstellung lassen sich die
+   * Teams danach noch mischen.
    *
    * Sonst endet ein solcher Tisch an der naechsten Rundengrenze als
-   * „abgebrochen" (`markLeft` in server/src/runtime/party.ts), weil ein Bot
+   * „abgebrochen" (`afterAction` in server/src/runtime/party.ts), weil ein Bot
    * den Mitspieler nicht ersetzt. Tabro braucht keinen Ersatz, solange beide
    * Teams zu zweit sind. Bei true zaehlt die Partie am Ende wie jede andere;
-   * wer gegangen ist, bekommt trotzdem nichts. Ist die Antwort einmal false,
-   * bleibt es beim Ende an der Rundengrenze.
+   * wer gegangen ist, bekommt trotzdem nichts. Uebungsrunden enden davon
+   * unberuehrt nach einer Runde.
    *
    * `party` ist der Partiezustand des Moduls (die Meta kennt seinen Typ nicht).
    * Fehlt das Feld, gilt der Abbruch. Das ist der Normalfall.

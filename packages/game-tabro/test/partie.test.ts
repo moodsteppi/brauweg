@@ -122,6 +122,34 @@ test('Endstand: das ganze Siegerteam auf Platz 1, das andere dahinter; Gleichsta
   assert.ok(tabro.standings(gleich).every((s) => s.place === 1));
 });
 
+test('Endstand: Gegangene stehen hinter allen, egal in welchem Team, und nie auf Platz 1', () => {
+  const ende = (weg: (p: TabroPartie) => number[]): { p: TabroPartie; plaetze: (sieger: boolean) => number[]; hinten: number[] } => {
+    let p = imZug(neu(6, 1));
+    const sieger = p.amTeam;
+    p = tabro.act(p, p.erklaerer!, { art: 'erraten', karte: p.karteNr });
+    p = tabro.advanceInterlude!(p);
+    p = tabro.advanceInterlude!(los(p));
+    for (const sitz of weg(p)) p = tabro.markLeft(p, sitz);
+    const stand = tabro.standings(p);
+    assert.ok(stand.every((s) => s.left === p.ausgestiegen.includes(s.seat)));
+    return {
+      p,
+      plaetze: (gewonnen) => stand.filter((s) => !s.left && (p.teams[s.seat] === sieger) === gewonnen).map((s) => s.place),
+      hinten: stand.filter((s) => s.left).map((s) => s.place),
+    };
+  };
+  const erster = (p: TabroPartie): number => p.verlauf[0]!.team;
+
+  const imSieger = ende((p) => [p.teams.findIndex((t) => t === erster(p))]);
+  assert.deepEqual([imSieger.plaetze(true), imSieger.plaetze(false), imSieger.hinten], [[1, 1], [3, 3, 3], [6]]);
+  const imVerlierer = ende((p) => [p.teams.findIndex((t) => t !== erster(p))]);
+  assert.deepEqual([imVerlierer.plaetze(true), imVerlierer.plaetze(false), imVerlierer.hinten], [[1, 1, 1], [4, 4], [6]]);
+  const alleSieger = ende((p) => p.teams.flatMap((t, s) => (t === erster(p) ? [s] : [])));
+  assert.deepEqual([alleSieger.plaetze(false), alleSieger.hinten], [[2, 2, 2], [4, 4, 4]]);
+  const alle = ende((p) => p.teams.map((_, s) => s));
+  assert.deepEqual(alle.hinten, [2, 2, 2, 2, 2, 2]);
+});
+
 test('wer allein gegen Bots durchtippt, gewinnt nichts', () => {
   let p = imZug(neu(4, 2, [1, 2, 3]));
   while (!tabro.isFinished(p)) {

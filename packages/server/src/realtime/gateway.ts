@@ -553,6 +553,32 @@ export class Gateway {
     this.runtime.onUpdate((tableId, nurSicht) => {
       void this.broadcast(tableId, nurSicht);
     });
+    this.runtime.onAnwesend((tableId) => this.kontenAmTisch(tableId));
+  }
+
+  /**
+   * Die Konten mit einer offenen Verbindung an diesem Tisch, `ohne` ausgenommen.
+   *
+   * `readyState`, weil eine Leitung, die schon waehrend der Sitzungspruefung
+   * starb, in `connections` haengen bleibt: Ihr 'close' kam, bevor es etwas
+   * auszutragen gab.
+   */
+  private kontenAmTisch(tableId: string, ohne?: Connection): Set<string> {
+    const konten = new Set<string>();
+    for (const c of this.connections) {
+      if (c !== ohne && c.tableId === tableId && c.socket.readyState === c.socket.OPEN) konten.add(c.accountId);
+    }
+    return konten;
+  }
+
+  /**
+   * Diese Verbindung verlaesst den Tisch. Weg ist das KONTO erst, wenn keine
+   * andere Leitung mehr dort ist: Wechselt das Handy das Netz, steht die neue
+   * schon, wenn die alte stirbt.
+   */
+  private meldeWeg(connection: Connection, tableId: string): void {
+    if (this.kontenAmTisch(tableId, connection).has(connection.accountId)) return;
+    this.runtime.setPresence(tableId, connection.accountId, false);
   }
 
   /**
@@ -699,7 +725,7 @@ export class Gateway {
         this.zuletztGesendet.delete(tableId);
       }
       // Verbindungsverlust pausiert nichts, der Zugtimer laeuft weiter.
-      this.runtime.setPresence(tableId, connection.accountId, false);
+      this.meldeWeg(connection, tableId);
     }
     this.connections.delete(connection);
   }
@@ -865,7 +891,7 @@ export class Gateway {
       const alt = this.byTable.get(connection.tableId);
       alt?.delete(connection);
       if (alt && alt.size === 0) this.byTable.delete(connection.tableId);
-      this.runtime.setPresence(connection.tableId, connection.accountId, false);
+      this.meldeWeg(connection, connection.tableId);
     }
 
     // Erst in den Raum, dann alles Weitere. Ein Tisch, der noch auf Mitspieler
@@ -936,7 +962,7 @@ export class Gateway {
       this.tischDaten.delete(tableId);
       this.zuletztGesendet.delete(tableId);
     }
-    this.runtime.setPresence(tableId, connection.accountId, false);
+    this.meldeWeg(connection, tableId);
     connection.tableId = null;
     connection.sichtStand = null;
   }

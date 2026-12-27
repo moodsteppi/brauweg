@@ -234,6 +234,16 @@ test('jeder Schlag, jede Meldung und jeder Ausstieg stellt die Stillstandsfrist 
   merke();
 });
 
+test('Schlaege nach der eigenen Meldung oder dem Ausstieg sind folgenlos und kein Lebenszeichen', () => {
+  let p = start({ sitze: 4 });
+  p = golf.act(p, 0, ergebnis([5, 7, 6, 6], 'x'));
+  p = golf.markLeft(p, 3);
+  assert.equal(golf.act(p, 0, zug(10)), p, 'nach der Meldung');
+  assert.equal(golf.act(p, 3, zug(10)), p, 'nach dem Ausstieg');
+  assert.notEqual(golf.act(p, 1, zug(10)), p, 'wer noch spielt, schlaegt weiter');
+  assert.throws(() => golf.act(p, 0, zug(-1)), RegelverstossError, 'die Formpruefung bleibt');
+});
+
 test('interludeMs ist null, sobald die Partie beendet ist', () => {
   let p = start({ sitze: 1 });
   assert.equal(golf.interludeMs?.(p), STILLSTAND_MS);
