@@ -154,6 +154,13 @@ function fussnote(gameId: string, visibility: Sichtbarkeit): string {
   return t('einstieg.freunde.fuss');
 }
 
+/**
+ * Spiele, die nur mit Leuten gehen, die miteinander reden: kein Quick-Play mit
+ * Fremden und keins gegen Bots, die weder erklären noch raten können. Das
+ * Gegenstück im Server ist `OHNE_SCHNELLSPIEL` (games/registry.ts).
+ */
+const NUR_FREUNDE: ReadonlySet<string> = new Set(['tabro']);
+
 /** Boolesche Regeln und die Blattwahl — das, was das Regelblatt umschaltet. */
 function schalter(config: Record<string, unknown>): [string, unknown][] {
   return Object.entries(config).filter(([key, value]) => typeof value === 'boolean' || (key === 'deck' && typeof value === 'string'));
@@ -207,7 +214,9 @@ export function Lobby({
       const seatWahl =
         merken?.seats !== undefined && d.seatCounts.includes(merken.seats)
           ? merken.seats
-          : d.seatCounts.includes(4)
+          : NUR_FREUNDE.has(gameId) && d.seatCounts.includes(8)
+            ? 8 // Wer Freunde einlädt, soll nicht am fünften scheitern; leere Plätze fallen beim Start weg.
+            : d.seatCounts.includes(4)
             ? 4
             : d.seatCounts[0]!;
       setSeats(seatWahl);
@@ -516,6 +525,11 @@ export function Lobby({
       uebersicht={gameId}
       fuss={
         <>
+          {NUR_FREUNDE.has(gameId) ? (
+            <button type="button" className="hb-kn is-gold is-haupt is-breit" data-einstieg="freunde" onClick={() => oeffneFreunde(false)}>
+              {t('einstieg.freunde')}
+            </button>
+          ) : (<>
           <button
             type="button"
             className="hb-kn is-gold is-haupt is-breit spe-kn-unter"
@@ -546,6 +560,7 @@ export function Lobby({
               {t('einstieg.freunde')}
             </button>
           </div>
+          </>)}
           {/* Die zwei Nebenwege als Textlinks in einer Zeile (28.11.2026
               abends): Das Codefeld stand vorher als eigener Abschnitt über
               dem Fuß und kostete den Spielarten den Platz. */}
@@ -571,7 +586,7 @@ export function Lobby({
             onWahl={wahl.waehle}
           />
         </SpielAbschnitt>
-      ) : wahl.spielarten !== null && (gameId === 'brobluff' || gameId === 'dreckbro') ? (
+      ) : wahl.spielarten !== null && (gameId === 'brobluff' || gameId === 'dreckbro' || gameId === 'tabro') ? (
         <p className="spe-text">{t(`einstieg.kurz.${gameId}`)}</p>
       ) : wahl.spielarten !== null ? (
         <EinzelKarte gameId={gameId} />

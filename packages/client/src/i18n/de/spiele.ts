@@ -74,6 +74,9 @@ export default {
   // Mehrkampf ueber mehrere Spiele. Kein Spielmodul, sondern ein Modus -
   // deshalb steht er nicht in der Registrierung. Seit dem 28.11.2026
   // spielbar und mit Robins Namen (Kennung bleibt `mehrkampf`, src/bock/).
+  // HIER steht der Name des Umschreib-Spiels — die einzige Stelle in dieser Sprache. Zum Release wird daraus
+  // „Bro umschreibt“ (Tom, 27.12.2026); die Push-Texte des Servers hält ein Test dagegen (docs/TABRO.md).
+  'game.tabro': 'Tabro',
   'modus.mehrkampf': 'BroweG-Bock',
   'modus.prosubway': 'Pro-Subway',
   'modus.prosubway.hint': 'Alleine · Münzen fürs Hub',

@@ -112,6 +112,7 @@ if (!root) throw new Error('Kein Wurzelelement gefunden');
 const probeBroChess = istProbe('brochess');
 const probeBroBluff = import.meta.env.DEV && istProbe('brobluff');
 const probeDreckBro = istProbe('dreckbro');
+const probeTabro = istProbe('tabro');
 const probeManufaktur = istProbe('manufaktur');
 const probeFlyingbro = istProbe('flyingbro');
 const probeTafelrundeNeu = istProbe('tafelrunde-neu');
@@ -213,6 +214,7 @@ const ProbeFlyingbro = lazy(() =>
   import('./proben/flyingbro/ProbeFlyingbro').then((m) => ({ default: m.ProbeFlyingbro })),
 );
 const ProbeBroBluff = lazy(() => import('./proben/brobluff/ProbeBroBluff').then(m => ({ default: m.ProbeBroBluff })));
+const ProbeTabro = lazy(() => import('./proben/tabro/ProbeTabro').then((m) => ({ default: m.ProbeTabro })));
 const ProbeDreckBro = lazy(() =>
   import('./proben/dreckbro/ProbeDreckBro').then((m) => ({ default: m.ProbeDreckBro })),
 );
@@ -277,6 +279,8 @@ const werkzeug = devCup ? (
   <ProbeBroChess />
 ) : probeBroBluff ? (
   <ProbeBroBluff />
+) : probeTabro ? (
+  <ProbeTabro />
 ) : probeDreckBro ? (
   <ProbeDreckBro />
 ) : probeManufaktur ? (
