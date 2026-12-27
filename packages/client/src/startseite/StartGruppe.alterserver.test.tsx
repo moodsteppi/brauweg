@@ -104,6 +104,13 @@ it('auch hinter einem Kalendertürchen startet die Führung nicht ohne die ander
   expect(start).not.toHaveBeenCalled();
 });
 
+it('ruft „Alle bereit!“ nicht aus, wenn die Führung mit einer alten App ohne Zusagen gestartet hat', () => {
+  gruppe('k1', false, { countdownRest: 4000 });
+  zeige();
+  expect(screen.queryByText('Alle bereit!')).toBeNull();
+  expect(screen.getByText('1 von 2 bereit')).toBeTruthy();
+});
+
 it('wer nicht führt, wartet auf die Führung und kann kein Spiel vorschlagen', () => {
   gruppe('k2', true);
   const knopf = zeige();
@@ -116,6 +123,7 @@ it('im Countdown verspricht der Knopf nur der Führung das Abbrechen', () => {
   const mitglied = zeige();
   expect(mitglied.disabled).toBe(true);
   expect(mitglied.textContent).not.toContain('Tippen zum Abbrechen');
+  expect(screen.getByText('Alle bereit!')).toBeTruthy();
   // Mit ihrem Start hat auch die Führung zugesagt.
   expect(screen.getByText('Alle bereit')).toBeTruthy();
   cleanup();

@@ -698,7 +698,7 @@ export function StartGruppe({
     if (vorschlagen && alterServer) return melde(t('error.nichtFuehrend'));
     if (!istEcht || !option || (option.ziel && !(vorschlagen && (gruppenziel(spiel) || option.kategorie === 'arena')))) return onPick(spiel);
     // Wie am großen Knopf: Der alte Server zöge sonst auch die mit, die noch nicht zugesagt haben.
-    if (alterServer && !allein && wartetAuf) return melde(t('error.nichtAlleBereit'));
+    if (alterServer && !allein && wartetAuf) return melde(t(g?.suche ? 'error.sucheLaeuft' : 'error.nichtAlleBereit'));
     if (beschaeftigt) return;
     setBeschaeftigt(true);
     void (async () => {
@@ -1092,7 +1092,7 @@ export function StartGruppe({
       onPlus={() => sekunden == null && setBlatt('einladen')}
       onIch={() => setBlatt('emote')}
       podest={regalAn}
-      countdown={!allein && laeuftCountdown}
+      countdown={!allein && laeuftCountdown && alleBereit}
       spielbild={vorschlagsbild}
       meldung={blase}
       onBlase={setVorschlagVon}
