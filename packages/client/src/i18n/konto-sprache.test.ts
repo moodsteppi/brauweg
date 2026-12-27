@@ -62,6 +62,31 @@ it('die offene Wahl eines Kontos gilt nicht für das nächste am selben Gerät',
   expect(speichern).toHaveBeenCalledTimes(1);
 });
 
+it('wurde seither an einem anderen Gerät gewählt, gilt diese neuere Wahl', async () => {
+  const speichern = vi.spyOn(api, 'setSprache').mockRejectedValue(new Error('nichtImUmfang'));
+  uebernimmKontoSprache('anna', null);
+  await expect(stelleUm('en')).rejects.toThrow();
+
+  uebernimmKontoSprache('anna', 'de');
+  expect(sprachwahl()).toBe('de');
+  expect(speichern).toHaveBeenCalledTimes(1);
+  expect(localStorage.getItem('brauweg.sprache.offen')).toBeNull();
+});
+
+it('zweimal umgestellt, nur die erste Wahl kam an: Die zweite gilt weiter', async () => {
+  const speichern = vi
+    .spyOn(api, 'setSprache')
+    .mockResolvedValueOnce({ ok: true })
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValue({ ok: true });
+  uebernimmKontoSprache('anna', null);
+  await Promise.allSettled([stelleUm('en'), stelleUm('de')]);
+
+  uebernimmKontoSprache('anna', 'en');
+  expect(sprachwahl()).toBe('de');
+  expect(speichern).toHaveBeenLastCalledWith('de');
+});
+
 it('eine angenommene Wahl bleibt nicht offen', async () => {
   vi.spyOn(api, 'setSprache').mockResolvedValue({ ok: true });
   uebernimmKontoSprache('anna', null);

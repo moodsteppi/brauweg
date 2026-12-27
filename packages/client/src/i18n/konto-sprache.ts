@@ -7,20 +7,28 @@
  * Update-Tag weist `PATCH /api/me` immer ab (dort hängt die Sperre für das
  * Profilbild), und die App läuft bis dahin gegen sie.
  *
- * Deshalb merkt sich das Gerät, für welches Konto noch eine Wahl offen ist.
- * Solange das so ist, gilt die Wahl des Geräts, und jeder Start versucht das
- * Speichern noch einmal.
+ * Deshalb merkt sich das Gerät, für welches Konto noch eine Wahl offen ist und
+ * was dort stand, als sie fiel. Solange das Konto noch genau so steht, gilt die
+ * Wahl des Geräts, und jeder Start versucht das Speichern noch einmal. Steht
+ * dort inzwischen etwas anderes, wurde an einem anderen Gerät neuer gewählt —
+ * dann gilt das.
  */
 
 import { api } from '../api';
 import { setzeSprachwahl, sprachwahl, type Sprache, type Sprachwahl } from './index';
 
-/** Konto, dessen Sprachwahl noch nicht am Server steht. */
+/** Eine Wahl, die noch nicht am Server steht (`marke` unten). */
 const SCHLUESSEL_OFFEN = 'brauweg.sprache.offen';
 
+/** Das angemeldete Konto und was der Server dafür zuletzt gemeldet oder angenommen hat. */
 let konto: string | null = null;
+let stand: Sprachwahl = 'auto';
 
-function offenFuer(): string | null {
+function marke(): string | null {
+  return konto === null ? null : `${konto} ${stand}`;
+}
+
+function gemerkt(): string | null {
   try {
     return localStorage.getItem(SCHLUESSEL_OFFEN);
   } catch {
@@ -28,10 +36,10 @@ function offenFuer(): string | null {
   }
 }
 
-function merkeOffen(kontoId: string | null): void {
+function merke(offen: string | null): void {
   try {
-    if (kontoId === null) localStorage.removeItem(SCHLUESSEL_OFFEN);
-    else localStorage.setItem(SCHLUESSEL_OFFEN, kontoId);
+    if (offen === null) localStorage.removeItem(SCHLUESSEL_OFFEN);
+    else localStorage.setItem(SCHLUESSEL_OFFEN, offen);
   } catch {
     /* Ohne Speicher hält auch die Wahl selbst nur bis zum Neuladen. */
   }
@@ -43,20 +51,24 @@ function merkeOffen(kontoId: string | null): void {
  */
 export function uebernimmKontoSprache(kontoId: string, amKonto: Sprache | null | undefined): void {
   konto = kontoId;
+  stand = amKonto ?? 'auto';
   if (amKonto === undefined) return;
-  if (offenFuer() === kontoId) {
+  if (gemerkt() === marke()) {
     speichereSprache(sprachwahl()).catch(() => undefined);
     return;
   }
-  // Die offene Wahl eines anderen Kontos geht dieses nichts an.
-  merkeOffen(null);
-  setzeSprachwahl(amKonto ?? 'auto');
+  // Nichts offen, oder die offene Wahl ist überholt oder gehört einem anderen Konto.
+  merke(null);
+  setzeSprachwahl(stand);
 }
 
 /** Die Wahl ans Konto geben. Wirft, wenn der Server sie nicht nimmt; dann bleibt sie offen. */
 export async function speichereSprache(neu: Sprachwahl): Promise<void> {
-  merkeOffen(konto);
+  const fuer = konto;
+  merke(marke());
   await api.setSprache(neu === 'auto' ? null : neu);
+  if (konto !== fuer) return;
+  stand = neu;
   // Wurde inzwischen weiter umgestellt, ist die neuere Wahl noch offen.
-  if (sprachwahl() === neu) merkeOffen(null);
+  merke(sprachwahl() === neu ? null : marke());
 }
