@@ -1464,6 +1464,8 @@ function Buehne({
   const belegung = reihenfolge.map((m, i) => ({ m, p: plaetze[i]! }));
   const sortiert = [...belegung].sort((a, b) => Number(b.p.hinten) - Number(a.p.hinten));
   const px = (anteil: number): string => `${Math.round(anteil * h)}px`;
+  // Wo eine Sprechblase aufsetzt: Das Figurenblatt ist oben gut ein Fünftel leer, der Kopf beginnt erst darunter.
+  const kopfOben = (p: { fuss: number; hoehe: number }): string => `max(110px, calc(${p.fuss * 100}% - ${px(p.hoehe * 0.8)}))`;
   // So breit darf ein Namensschild sein: bis zum Nachbarn in derselben Reihe.
   const namebreite = (p: { x: number; hinten?: boolean }): string => {
     const nachbarn = plaetze.filter((q) => q !== p && !!q.hinten === !!p.hinten).map((q) => Math.abs(q.x - p.x));
@@ -1487,6 +1489,7 @@ function Buehne({
           className="sg-platz"
           data-hinten={p.hinten || undefined}
           data-bereit={(!allein && m.bereit) || undefined}
+          data-vorschlag={(!allein && !!m.vorschlag) || undefined}
           style={{
             left: `${p.x * 100}%`,
             top: `${p.fuss * 100}%`,
@@ -1512,7 +1515,7 @@ function Buehne({
           type="button"
           className="sg-blase"
           data-hindernis={m.vorschlag.hindernis}
-          style={{ left: `${p.x * 100}%`, top: `max(150px, calc(${p.fuss * 100}% - ${px(p.hoehe)}))` }}
+          style={{ left: `${p.x * 100}%`, top: kopfOben(p) }}
           onClick={() => onBlase(m.id)}
           aria-label={tf('sg.vorschlag.blase', { name: m.name, spiel: spielbild(m.vorschlag.spiel).name })}
         >
