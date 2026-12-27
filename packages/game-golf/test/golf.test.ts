@@ -213,6 +213,27 @@ test('advanceInterlude ohne jede Meldung schliesst strittig ab', () => {
   assert.deepEqual(nach.ausgang?.schlaege, [0, 0, 0]);
 });
 
+test('jeder Schlag, jede Meldung und jeder Ausstieg stellt die Stillstandsfrist neu, sonst nichts', () => {
+  const gesehen = new Set<unknown>();
+  let p = start({ sitze: 4 });
+  const merke = (): void => {
+    const marke = golf.interludeKey!(p);
+    assert.equal(gesehen.has(marke), false, `Merkmal ${marke} kam schon vor`);
+    gesehen.add(marke);
+  };
+  merke();
+  p = golf.act(p, 0, zug(10));
+  merke();
+  p = golf.act(p, 1, zug(10));
+  merke();
+  p = golf.act(p, 0, ergebnis([5, 7, 6, 6], 'x'));
+  merke();
+  const doppelt = golf.act(p, 0, ergebnis([5, 7, 6, 6], 'x'));
+  assert.equal(golf.interludeKey!(doppelt), golf.interludeKey!(p), 'eine doppelte Meldung ist kein Lebenszeichen');
+  p = golf.markLeft(p, 3);
+  merke();
+});
+
 test('interludeMs ist null, sobald die Partie beendet ist', () => {
   let p = start({ sitze: 1 });
   assert.equal(golf.interludeMs?.(p), STILLSTAND_MS);

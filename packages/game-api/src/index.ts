@@ -388,6 +388,32 @@ export interface GameMeta {
    */
   readonly ohneBotVertretung?: boolean;
   /**
+   * Als abwesend gilt in diesem Spiel nur, wer die VERBINDUNG verloren hat.
+   *
+   * Sonst beginnt die Abwesenheit schon mit einer verpassten Frist und endet
+   * erst mit der naechsten eigenen Aktion. Bei Tabro raet man aber laut mit,
+   * ohne je zu tippen: Wer zweimal sein „Los" verstreichen liess, galt nach
+   * fuenf Minuten als ausgestiegen, obwohl er am Tisch sass (27.12.2026).
+   *
+   * Fehlt das Feld, zaehlt auch die verpasste Frist. Das ist der Normalfall.
+   */
+  readonly abwesendNurOhneVerbindung?: boolean;
+  /**
+   * Darf ein Tisch ohne Bots nach einem Ausstieg normal weiterspielen?
+   * Gefragt wird nach jedem Ausstieg, mit dem Stand DANACH.
+   *
+   * Sonst endet ein solcher Tisch an der naechsten Rundengrenze als
+   * „abgebrochen" (`markLeft` in server/src/runtime/party.ts), weil ein Bot
+   * den Mitspieler nicht ersetzt. Tabro braucht keinen Ersatz, solange beide
+   * Teams zu zweit sind. Bei true zaehlt die Partie am Ende wie jede andere;
+   * wer gegangen ist, bekommt trotzdem nichts. Ist die Antwort einmal false,
+   * bleibt es beim Ende an der Rundengrenze.
+   *
+   * `party` ist der Partiezustand des Moduls (die Meta kennt seinen Typ nicht).
+   * Fehlt das Feld, gilt der Abbruch. Das ist der Normalfall.
+   */
+  weiterNachAusstieg?(party: unknown): boolean;
+  /**
    * Fertige Regelsaetze zur Auswahl, seit dem 28.11.2026 (Robin: „die
    * Zwischenseiten wie bei Farbduell, Spielarten als Karten"). Die ERSTE ist
    * die Vorgabe des Einstiegs. Fehlt das Feld, hat das Spiel keine Spielarten
@@ -606,6 +632,17 @@ export interface GameModule<TParty, TAction, TView, TConfig> {
   legalActions(party: TParty, seat: number): TAction[];
 
   isFinished(party: TParty): boolean;
+
+  /**
+   * Ist (noch) gar nichts gespielt? Endet eine Partie so, behandelt die
+   * Plattform sie wie eine abgebrochene: kein Sieg in Statistik, Aufgaben und
+   * Clankrieg, keine Kiste, keine Pokale.
+   *
+   * Fuer Spiele, die sich ohne einen einzigen Zug beenden lassen (Tabro: jeder
+   * gibt nur ab) und dann alle auf Platz 1 setzen. Fehlt die Methode, zaehlt
+   * jede beendete Partie.
+   */
+  nichtGespielt?(party: TParty): boolean;
 
   /**
    * Schaupause: Die Partie zeigt gerade etwas (z.B. die Rundenabrechnung),

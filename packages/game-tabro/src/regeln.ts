@@ -10,8 +10,13 @@ export const ERKLAER_MS = 60_000;
  * Nächste aus demselben Team dran — sonst hielte ein weggelegtes Handy alle auf.
  */
 export const BEREIT_MS = 45_000;
-/** Zeit für die Aufstellung; danach legt der Bot für den Tischöffner los. */
-export const ZUGZEIT_MS = 120_000;
+/**
+ * Zeit für die Aufstellung; danach legt der Bot für den Tischöffner los.
+ * Fünf Minuten, weil jede Aktion sie zwar neu stellt, das Absprechen am Tisch
+ * aber keine Aktion ist. Sie wirkt nur hier: In `bereit` läuft die kürzere
+ * `BEREIT_MS` vorher ab, und während erklärt wird, ist niemand am Zug.
+ */
+export const ZUGZEIT_MS = 5 * 60_000;
 
 /** So oft darf der Erklärer je Zug umsonst weiterblättern, danach kostet es. */
 export const WEITER_FREI = 3;

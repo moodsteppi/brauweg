@@ -259,6 +259,15 @@ export const golf: GameModule<GolfPartie, GolfAktion, GolfView, GolfRegeln> = {
    */
   interludeMs: (partie) => (partie.ausgang === null ? STILLSTAND_MS : null),
 
+  /**
+   * Jeder Schlag, jede Meldung und jeder Ausstieg stellt die Frist neu. Ohne
+   * dieses Merkmal misst die Plattform ab PARTIEBEGINN, weil Golf eine einzige
+   * lange Schaupause ist: Eine Partie ueber mehrere Bahnen wurde nach sechs
+   * Minuten mitten im Spiel geschlossen (27.12.2026).
+   */
+  interludeKey: (partie) =>
+    `${partie.zuege.length}:${Object.keys(partie.meldungen).length}:${partie.ausstiege.length}`,
+
   advanceInterlude: (partie) => schliesseAb(partie),
 
   standings(partie): PartyStanding[] {

@@ -80,6 +80,8 @@ Menschen Hinweise: Bots füllen Plätze, erklären nie und summen nie. Hat ein T
 weniger als zwei Menschen, steht das sichtbar am Tisch, gesperrt wird nichts.
 Ein Team ganz ohne Menschen setzt aus; dann gibt es keinen Sieger und alle
 stehen auf Platz 1 — sonst gewönne, wer allein gegen Bots „Erraten" durchtippt.
+Hat gar niemand erklärt (alle haben nur abgegeben), gilt die Partie als
+abgebrochen und gewinnt nichts: kein Sieg, keine Kiste, keine Pokale.
 
 Deshalb gibt es im Einstieg nur die zwei Wege, kein Quick-Play und kein „Gegen
 Bots" (`NUR_FREUNDE` in `Lobby.tsx`, `OHNE_SCHNELLSPIEL` in `registry.ts`).

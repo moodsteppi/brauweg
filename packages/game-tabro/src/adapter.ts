@@ -11,7 +11,7 @@
 
 import { snapshotCodec, type ConfigProblem, type GameModule } from '@brauweg/game-api';
 
-import { beendeZug, erzeugePartie, lasseAus, leiter, punkte, siegerTeam, steigeAus, verarbeite, type TabroPartie } from './partie.js';
+import { beendeZug, erzeugePartie, lasseAus, leiter, menschenIm, punkte, siegerTeam, steigeAus, verarbeite, type TabroPartie } from './partie.js';
 import { BEREIT_MS, ERKLAER_MS, RUNDEN_MAX, SITZE, STANDARD_REGELN, ZUGZEIT_MS, type TabroAktion, type TabroRegeln } from './regeln.js';
 import { erlaubteAktionen, sichtFuer, type TabroSicht } from './sicht.js';
 
@@ -34,6 +34,12 @@ export const tabro: GameModule<TabroPartie, TabroAktion, TabroSicht, TabroRegeln
     },
     xpBasisZaehltKarten: false,
     zugzeitMs: ZUGZEIT_MS,
+    // `auslassen` nimmt das Modul auch an, wenn es nicht angeboten wird (sicht.ts).
+    legalActionsUnvollstaendig: true,
+    // Wer nur mitrat, tippt minutenlang nichts und ist trotzdem da.
+    abwesendNurOhneVerbindung: true,
+    // Zu zweit im Team geht es weiter: einer erklärt, einer rät.
+    weiterNachAusstieg: (p: TabroPartie) => menschenIm(p, 0).length >= 2 && menschenIm(p, 1).length >= 2,
   },
   protocolVersion: 1,
 
@@ -71,6 +77,8 @@ export const tabro: GameModule<TabroPartie, TabroAktion, TabroSicht, TabroRegeln
 
   legalActions: erlaubteAktionen,
   isFinished: (p) => p.phase === 'ende',
+  // Nur abgegeben, nie erklärt: Alle stünden auf Platz 1 und gewönnen.
+  nichtGespielt: (p) => p.verlauf.length === 0,
 
   interludeMs: (p) => (p.phase === 'erklaeren' ? ERKLAER_MS : null),
   interludeKey: (p) => p.zug,
