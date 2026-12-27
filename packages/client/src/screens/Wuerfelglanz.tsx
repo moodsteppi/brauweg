@@ -164,7 +164,9 @@ export function WuerfelglanzPartie({ sicht: s, namen, aktionen, verbunden = true
     setRollt(true); spiele('mischen', .4); const timer = setTimeout(() => setRollt(false), 660); return () => clearTimeout(timer);
   }, [s.zug, s.wurf]);
   useEffect(() => { if (s.fertig) spiele('runde-ende'); }, [s.fertig]);
-  useEffect(() => { if (rolle.current) rolle.current.scrollTop = 0; }, [s.zug]);
+  // Auch bei `fertig`: Der letzte Eintrag zählt `zug` nicht weiter, und das Ergebnis steht ganz oben.
+  // Wer unten im Bogen eingetragen hat, sähe sonst weder Ergebnis noch Knopf.
+  useEffect(() => { if (rolle.current) rolle.current.scrollTop = 0; }, [s.zug, s.fertig]);
   const name = (i: number) => i === s.ich ? t('tisch.online.du') : namen[i] ?? tf('tisch.online.spieler', { n: i + 1 });
   const dran = !s.fertig && s.ich !== null && s.ich === s.amZug;
   const gesperrt = busy || rollt || !verbunden;
