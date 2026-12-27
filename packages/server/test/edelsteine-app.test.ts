@@ -133,22 +133,29 @@ for (const weg of EDELSTEIN_WEGE) {
   });
 }
 
-test('BroJeton-Pakete kosten Muenzen und gehen auch aus der App', async (t) => {
-  // Dieselbe Route wie die Muenzpakete: Die Sperre haengt an der Waehrung des
-  // Pakets, nicht am Weg.
+test('BroJeton-Pakete kosten Muenzen, und aus der App gibt es sie nicht', async (t) => {
+  // Dieselbe Route wie die Muenzpakete, aber eine andere Sperre: Sie kosten
+  // keine Edelsteine, sind in der App aber nutzlos — dort gibt es seit dem
+  // 27.12.2026 keinen Pokertisch.
   const s = await setup();
   t.after(() => s.close());
-  for (const origin of APP_ORIGINS) {
-    for (const paket of JETONPAKETE) {
-      const vorher = await s.stand();
-      const res = await s.post(`/api/shop/pakete/${paket.id}/buy`, origin);
-      assert.equal(res.statusCode, 200, `${origin} ${paket.id}: ${res.body}`);
-      assert.deepEqual(await s.stand(), {
-        coins: vorher.coins - paket.coins!,
-        gems: vorher.gems,
-        broJetons: vorher.broJetons + paket.gibt!.betrag,
-      });
+  for (const paket of JETONPAKETE) {
+    const url = `/api/shop/pakete/${paket.id}/buy`;
+    const vorher = await s.zustand();
+    for (const origin of APP_ORIGINS) {
+      const res = await s.post(url, origin);
+      assert.equal(res.statusCode, 404, `${origin} ${paket.id}: ${res.body}`);
+      assert.equal(res.json().code, 'nichtImUmfang');
+      assert.deepEqual(await s.zustand(), vorher, `${origin} ${paket.id}: nichts gebucht`);
     }
+    // Gegenprobe: Auf der Webseite geht derselbe Kauf durch und kostet nur Muenzen.
+    const web = await s.post(url, WEB);
+    assert.equal(web.statusCode, 200, `${paket.id}: ${web.body}`);
+    assert.deepEqual(await s.stand(), {
+      coins: vorher.stand.coins - paket.coins!,
+      gems: vorher.stand.gems,
+      broJetons: vorher.stand.broJetons + paket.gibt!.betrag,
+    });
   }
 });
 
