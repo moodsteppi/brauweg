@@ -2,6 +2,7 @@ import { useEffect, useReducer, useRef, useState } from 'react';
 
 import { t } from '../i18n';
 import { tf } from '../i18n/einsetzen';
+import { inApp } from '../laufzeit';
 import { HbBlatt } from '../screens/HbBlatt';
 import {
   SPIELE_MIT_TASTEN,
@@ -21,9 +22,13 @@ import './tasten.css';
  * Einstellungen → Tastenbelegung (Robin, 07.12.2026): erst die Spiele mit
  * Tasten, dann je Spiel jede Aktion mit Maus & Tastatur und Controller.
  * Antippen, neue Taste drücken, fertig — Esc bricht ab.
+ *
+ * Nicht in der App: Das einzige Spiel mit eigenen Tasten ist Kart, und das
+ * gibt es dort noch nicht. Kommt es dazu, gehört der Abschnitt zurück.
  */
-export function TastenbelegungAbschnitt(): React.JSX.Element {
+export function TastenbelegungAbschnitt(): React.JSX.Element | null {
   const [offen, setOffen] = useState<string | null>(null);
+  if (inApp) return null;
   return (
     <section className="hb-blk">
       <h2 className="hb-ab">{t('tasten.titel')}</h2>

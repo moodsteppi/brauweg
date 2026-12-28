@@ -177,6 +177,34 @@ test('/api/me nennt der App, was es dort nicht gibt', async (t) => {
   assert.ok(!(await me(true)).nichtHier.includes('partykiste'));
 });
 
+test('Kart-Teile: in der App weder im Regal noch zu kaufen, auf der Webseite wie bisher', async (t) => {
+  const s = await setup();
+  t.after(() => s.close());
+  const web = await s.anna(false);
+  const teile = async (headers: Record<string, string>) =>
+    ((await s.app.inject({ method: 'GET', url: '/api/shop', headers })).json() as { tischware: { id: string; art: string }[] })
+      .tischware.filter((w) => w.art === 'kartteil')
+      .map((w) => w.id);
+  const kaufen = (headers: Record<string, string>) =>
+    s.app.inject({ method: 'POST', url: '/api/shop/kartteil-goldfelge/buy', headers });
+  const muenzen = async () =>
+    ((await s.app.inject({ method: 'GET', url: '/api/me', headers: web })).json() as { coins: number }).coins;
+
+  await s.ctx.db.update(schema.account).set({ coins: 500 });
+  for (const origin of [APP_ORIGIN, 'https://appassets.androidplatform.net']) {
+    const kopf = { ...(await s.anna(true)), origin };
+    assert.deepEqual(await teile(kopf), [], origin);
+    const antwort = await kaufen(kopf);
+    assert.equal(antwort.statusCode, 404, antwort.body);
+  }
+  assert.equal(await muenzen(), 500);
+
+  assert.ok((await teile(web)).includes('kartteil-goldfelge'));
+  const gekauft = await kaufen(web);
+  assert.equal(gekauft.statusCode, 200, gekauft.body);
+  assert.equal(await muenzen(), 50);
+});
+
 test('BroJetons: in der App weder im Regal noch zu kaufen, auf der Webseite wie bisher', async (t) => {
   const s = await setup();
   t.after(() => s.close());

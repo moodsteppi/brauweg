@@ -124,6 +124,7 @@ import {
   registry,
   requireModule,
   requireSpielbar,
+  spielbarAuf,
   freigabeAuf,
   plattformErlaubt,
   spieleFuer,
@@ -1956,10 +1957,15 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     const laden = plattformErlaubt('easypoker' as GameId, plattformVon(request)) ? voll : { ...voll, jetonpakete: [] };
     // Inhaltspakete eines Spiels erst mit dessen Tuerchen (Kalender, nur App).
     const kalenderHier = kalenderGilt(umfang.kalender, plattformVon(request)) ? umfang.kalender : undefined;
-    if (!kalenderHier) return reply.send(laden);
+    // Kart-Teile nur, wo man Kart auch spielen kann — in der App also nicht.
+    const mitKart = spielbarAuf('kart' as GameId, plattformVon(request), umfang);
     return reply.send({
       ...laden,
-      tischware: laden.tischware.filter((w) => !w.inhalt || kalenderErlaubt(kalenderHier, true, w.inhalt.spiel, true)),
+      tischware: laden.tischware.filter(
+        (w) =>
+          (mitKart || w.art !== 'kartteil') &&
+          (!kalenderHier || !w.inhalt || kalenderErlaubt(kalenderHier, true, w.inhalt.spiel, true)),
+      ),
     });
   });
 
@@ -1990,12 +1996,14 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       // weiter: Der Tages-Shop kauft ueber genau diese Route.
       if (waehrung === 'gems' && !imUmfang(umfang, 'shop')) throw notFound('nichtImUmfang');
       if (waehrung === 'gems' && istAppHerkunft(request.headers.origin)) throw forbidden('nurMuenzenInApp');
+      const ware = wareMit(itemId);
+      // Dieselbe Regel wie im Regal: keine Kart-Teile, wo es Kart nicht gibt.
+      if (ware?.art === 'kartteil') requireSpielbar('kart' as GameId, plattformVon(request), umfang);
       // Edelsteine kaufen alles (Robin, 02.12.2026): jedes kaufbare Stueck
       // jederzeit zum Katalogpreis, der Tages-Deal guenstiger. Mit Muenzen
       // bleibt es beim Tagesmarkt — genau das unterscheidet die Waehrungen.
       if (waehrung === 'gems') return reply.send(await kaufen(deps.db, accountId, itemId, 'gems'));
       // Klanghalle, Wappen und eigenständige Spielinhalte behalten ihren bisherigen Kaufweg.
-      const ware = wareMit(itemId);
       if (ware && !['blatt', 'ruecken', 'szene'].includes(ware.art)) return reply.send(await kaufen(deps.db, accountId, itemId, waehrung));
       // Skins (der ganze 3D-Pinguin) kauft man im Spind zum Katalogpreis, nicht
       // im Tagesmarkt: Der fuehrt sie bewusst nicht (tagesmarkt.ts).

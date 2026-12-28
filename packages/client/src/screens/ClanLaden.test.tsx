@@ -64,6 +64,8 @@ describe('Clanhalle', () => {
     fireEvent.click(nochmal());
     expect(await screen.findByRole('heading', { name: 'Die Asse' })).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    // Nur auf der Webseite: der Platzhalter für die Clantruhe (App: ClanChat.test.tsx).
+    expect(screen.getByText('Clantruhe')).toBeInTheDocument();
     // Der Krieg kam nicht: Das ist etwas anderes als „kein Krieg".
     expect(await screen.findByText('Der Stand lässt sich gerade nicht laden.')).toBeInTheDocument();
   });

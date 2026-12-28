@@ -5,15 +5,22 @@
   project.yml). Die $(…)-Werte ersetzt Xcode beim Bauen aus den
   Build-Einstellungen.
 
-  Bewusst NICHT hier: jede NS…UsageDescription. Die App fragt weder nach
-  Kamera noch Fotos noch Standort; ein Berechtigungstext ohne Anlass ist fuer
-  Apples Pruefung eine Frage mehr (packages/server/test/app-ios.test.ts
-  haelt das fest).
+  Berechtigungstexte (NS…UsageDescription) nur fuer BroRemote: Kamera fuer den
+  QR-Code, lokales Netz fuer die Lobby. Ein Text ohne Anlass ist fuer Apples
+  Pruefung eine Frage mehr (packages/server/test/app-ios.test.ts haelt das
+  fest). Beide stehen deutsch und englisch in einer Zeile, weil die Huelle
+  keine eigenen Sprachordner hat.
 -->
 <plist version="1.0">
 <dict>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>de</string>
+	<!-- Die Oberflaeche im WebView gibt es in beiden Sprachen. -->
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>de</string>
+		<string>en</string>
+	</array>
 	<key>CFBundleDisplayName</key>
 	<string>$(BRAUWEG_ANZEIGENAME)</string>
 	<key>CFBundleExecutable</key>
@@ -48,9 +55,9 @@
 	</dict>
 
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>BroRemote verbindet deine Handys im selben WLAN oder Hotspot mit der lokalen Spiele-Lobby.</string>
+	<string>BroRemote verbindet deine Handys im selben WLAN oder Hotspot mit der lokalen Spiele-Lobby. / BroRemote connects your phones on the same Wi-Fi or hotspot to the local game lobby.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Scanne den QR-Code einer BroRemote-Lobby, um dein Handy als Controller zu verbinden.</string>
+	<string>Scanne den QR-Code einer BroRemote-Lobby, um dein Handy als Controller zu verbinden. / Scan the QR code of a BroRemote lobby to connect your phone as a controller.</string>
 
 	<key>UIRequiredDeviceCapabilities</key>
 	<array>

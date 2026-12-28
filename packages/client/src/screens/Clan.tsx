@@ -376,7 +376,8 @@ function Halle({
         Truhe ist noch ein ehrlicher Platzhalter: Sie sagt beim Antippen, dass
         es sie noch nicht gibt — die Halle soll aber schon aussehen wie eine
         Halle und nicht wie eine Baustelle. Alles andere arbeitet; Anfragen
-        bleiben der Leitung vorbehalten.
+        bleiben der Leitung vorbehalten. In der App fehlt die Truhe: Apple
+        lehnt Platzhalter ab (2.1).
       */}
       <div className="clan-icons">
         {/* Kein Chat in der App, bis es eine Moderation gibt: Apple verlangt
@@ -385,7 +386,7 @@ function Halle({
             einen Filter und jemanden, der die Meldungen abarbeitet, noch
             nicht. Auf der Webseite bleibt der Chat. */}
         {mitChat && <IconKnopf icon="chat" label={t('clan.icon.chat')} onClick={() => setVoll('chat')} />}
-        <IconKnopf icon="truhe" label={t('clan.icon.truhe')} bald onClick={() => onBald(t('clan.truhe'))} />
+        {!inApp && <IconKnopf icon="truhe" label={t('clan.icon.truhe')} bald onClick={() => onBald(t('clan.truhe'))} />}
         {mitKrieg && <IconKnopf icon="krieg" label={t('clan.icon.krieg')} onClick={() => setVoll('krieg')} />}
         {/* Anfragen sind Bewerberdaten - die sieht nur die Leitung. */}
         {darfVerwalten && (
@@ -1617,14 +1618,17 @@ function HalleNeu({
           </button>
         )}
 
-        <button type="button" className="hb-zeile" onClick={() => onBald(t('clan.truhe'))}>
-          <img className="hb-zeile-bild" src="/hub/truhe-gold.webp" alt="" />
-          <span>
-            <strong>{t('clan.truhe')}</strong>
-            <small>{t('clan.truhe.text')}</small>
-          </span>
-          <span className="hb-bald-marke">{t('clan.bald')}</span>
-        </button>
+        {/* Noch ein Platzhalter, deshalb nicht in der App (Apple, 2.1). */}
+        {!inApp && (
+          <button type="button" className="hb-zeile" onClick={() => onBald(t('clan.truhe'))}>
+            <img className="hb-zeile-bild" src="/hub/truhe-gold.webp" alt="" />
+            <span>
+              <strong>{t('clan.truhe')}</strong>
+              <small>{t('clan.truhe.text')}</small>
+            </span>
+            <span className="hb-bald-marke">{t('clan.bald')}</span>
+          </button>
+        )}
 
         {(detail || !ladefehler) && (
         <section className="hb-blk">

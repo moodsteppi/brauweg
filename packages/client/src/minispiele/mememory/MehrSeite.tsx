@@ -9,9 +9,13 @@
  * Die Eintraege sind Zeilen und keine Kacheln. Eine Liste vertraegt den
  * naechsten Punkt, ohne dass ein Raster neu aufgeht, und liest sich auf einem
  * schmalen Telefon in einem Zug.
+ *
+ * In der App fehlen Hinweis und Freunde-Zeile (28.12.2026): Apple lehnt
+ * Platzhalter und „kommt bald“ ab (App Review Guideline 2.1).
  */
 
 import { t } from '../../i18n';
+import { inApp } from '../../laufzeit';
 
 export function MehrSeite({
   wartende,
@@ -29,7 +33,7 @@ export function MehrSeite({
 
       {/* Der Baustellenhinweis. Er steht ganz oben, weil er fuer die ganze
           Seite gilt und nicht fuer eine einzelne Zeile. */}
-      <div className="mm-baustelle">
+      {!inApp && <div className="mm-baustelle">
         <span className="mm-baustelle-zeichen" aria-hidden="true">
           <svg viewBox="0 0 24 24">
             {/* Ein Absperrbock: zwei Beine, zwei Balken. In drei Strichen
@@ -65,7 +69,7 @@ export function MehrSeite({
           <b>{t('mememory.mehrSeite.imBau')}</b>
           <p>{t('mememory.mehrSeite.imBauText')}</p>
         </div>
-      </div>
+      </div>}
 
       <ul className="mm-liste">
         <li>
@@ -105,7 +109,7 @@ export function MehrSeite({
           </button>
         </li>
 
-        <li>
+        {!inApp && <li>
           {/*
             * Freunde gibt es noch nicht.
             *
@@ -136,7 +140,7 @@ export function MehrSeite({
             </span>
             <span className="mm-zeile-bald">{t('mememory.mehrSeite.bald')}</span>
           </button>
-        </li>
+        </li>}
       </ul>
     </div>
   );
