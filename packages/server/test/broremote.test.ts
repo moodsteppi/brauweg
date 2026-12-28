@@ -30,7 +30,7 @@ async function client(url: string) {
 test('Relay mit echten WebSockets: zwei Controller, Privatsicht, Reconnect, Spielwechsel und Ende', async t => {
   const server = createServer();
   // Beide Gateways am selben Server: keiner darf den fremden Upgrade-Pfad ablehnen.
-  const alt = new Gateway(server, {} as Db, { onUpdate() {} } as unknown as PartyRuntime, { lookupSession: async () => null });
+  const alt = new Gateway(server, {} as Db, { onUpdate() {}, onAnwesend() {} } as unknown as PartyRuntime, { lookupSession: async () => null });
   const relay = new BroRemoteGateway(server, ['https://staging.brauweg-spielen.de']);
   await new Promise<void>(r => server.listen(0, '127.0.0.1', r));
   const url = `ws://127.0.0.1:${(server.address() as { port: number }).port}/ws/broremote`;

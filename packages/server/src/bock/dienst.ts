@@ -424,14 +424,17 @@ export class BockDienst {
       const sitze = zeile.sitze.map((x, i) => (i === index ? { ...x, verlassen: true } : x));
       await this.db.update(s.bock).set({ sitze, aktualisiertAm: new Date() }).where(eq(s.bock.id, bockId));
       const tisch = await this.laufenderTisch(zeile);
-      if (tisch) await this.runtime.markLeftByAccount(tisch.tableId, kontoId);
+      if (sitze.some((x) => x.kontoId && !x.bot && !x.verlassen)) {
+        if (tisch) await this.runtime.markLeftByAccount(tisch.tableId, kontoId);
+        return;
+      }
 
       // Ohne einen einzigen Menschen spielten nur noch Bots gegeneinander —
-      // der Bock endet hier, mit dem, was gespielt ist.
-      if (!sitze.some((x) => x.kontoId && !x.bot && !x.verlassen)) {
-        if (tisch) await this.tischAufgeben(tisch.tableId);
-        await this.abschliessen(await this.zeile(bockId));
-      }
+      // der Bock endet hier, mit dem, was gespielt ist. Der Tisch wird dabei
+      // weggeworfen und der Ausstieg dort nicht erst gemeldet: Golf endet mit
+      // dem letzten Menschen und rechnete ihm die Station sonst noch als Sieg ab.
+      if (tisch) await this.tischAufgeben(tisch.tableId);
+      await this.abschliessen(await this.zeile(bockId));
     });
   }
 
