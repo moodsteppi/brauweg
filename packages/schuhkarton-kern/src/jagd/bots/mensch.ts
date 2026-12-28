@@ -48,6 +48,8 @@ interface Merker {
   hobAb: boolean;
   gesperrt: Map<string, number>;
   gefahr: { seit: number; reaktion: number } | null;
+  /** So lange sieht er sich um, bevor er zu einem neuen Ziel losläuft. */
+  ueberlegtBis: number;
   flucht: { bis: number; ort: Punkt } | null;
   /** Bis dahin wartet er in der Deckung. */
   wartetBis: number;
@@ -69,7 +71,7 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
   const merker = new Map<number, Merker>(), lageFuer = lagemacher();
   const neu = (k: BotKontext): Merker => ({
     gesehenUm: k.zeit, kennt: new Map(), laune: DURCHGAENGE.map(() => k.zufall() * VORHABEN.laune), kastenLaune: KAESTEN.map(() => k.zufall() * VORHABEN.laune), vorhaben: null, weg: [], neuUm: 0, gesuchtUm: -Infinity,
-    uebergangSeit: null, hobAb: false, gesperrt: new Map(), gefahr: null, flucht: null, wartetBis: 0,
+    uebergangSeit: null, hobAb: false, gesperrt: new Map(), gefahr: null, flucht: null, wartetBis: 0, ueberlegtBis: 0,
     steckt: { x: 0, z: 0, seit: 0, zuletzt: 0 }, springt: false, welle: null, tippUm: 0, versatz: { x: 0, z: 0 }, knack: neueKnackhand(),
   });
   const laufe = ({ k, sitz, m }: Bild, x: number, z: number, springen = false): void => {
@@ -329,6 +331,8 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
       const karte = karteFuer(b), alt = m.vorhaben, neues = vornehmen(b, karte), gleich = alt && neues && alt.art === neues.art && alt.knoten === neues.knoten;
       if (!gleich) {
         m.versatz = { x: (k.zufall() * 2 - 1) * st.ungenau, z: (k.zufall() * 2 - 1) * st.ungenau };
+        // Ein neues Ziel sucht jeder erst einmal auf der Karte. Wer weg will, überlegt nicht.
+        m.ueberlegtBis = hell || neues?.art === 'fort' ? 0 : k.zeit + inSpanne(st.denken, k.zufall());
       }
       m.vorhaben = neues && gleich ? { ...neues, seit: alt.seit } : neues;
       m.weg = neues ? wegNach(karte, neues.knoten) : [];
@@ -340,6 +344,7 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
       laufe(b, hin ? (hin.x - ich.x) / l : 0, hin ? (hin.z - ich.z) / l : 0, !hin);
       return;
     }
+    if (!gebunden && !arbeitet && !hell && k.zeit < m.ueberlegtBis) { steh(b); return; }
     if (laufeWeg(b)) return;
     if (!m.vorhaben) { steh(b); return; }
     if (!tue(b, m.vorhaben)) {
