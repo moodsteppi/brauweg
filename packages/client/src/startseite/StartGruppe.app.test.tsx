@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
 /*
@@ -52,4 +52,21 @@ it.each([
   expect(rad.querySelectorAll('[data-preis]')).toHaveLength(zahl);
   // Die freien Emotes bleiben in beiden Fällen stehen.
   expect(screen.getByRole('button', { name: t('sg.emote.winken') })).toBeInTheDocument();
+});
+
+/*
+ * Antwortet der Server (noch) nicht, zeigt die Webseite Beispiele. In der App
+ * wären „Probe“ und erfundene Freunde ein Platzhalter (Guideline 2.1).
+ */
+it.each([
+  ['in der App ohne', true, 0],
+  ['auf der Webseite mit', false, 1],
+])('ohne Antwort vom Server: %s Probe-Knopf und Beispiel-Freunde', (_name, app, zahl) => {
+  lage.app = app;
+  render(<StartGruppe me={probeKonto({ displayName: 'Pippin' })} onPick={vi.fn()} onHeute={vi.fn()} onBelohnungen={vi.fn()} onShop={vi.fn()} onLernen={vi.fn()} />);
+  expect(document.querySelectorAll('.sg-probe')).toHaveLength(zahl);
+  expect(document.querySelectorAll('.sg-online')).toHaveLength(zahl);
+  fireEvent.click(screen.getAllByRole('button', { name: t('sg.freunde') })[0]!);
+  const seite = within(screen.getByRole('dialog', { name: t('sg.freunde') }));
+  expect(seite.queryAllByText(t('sg.freunde.keine'))).toHaveLength(app ? 1 : 0);
 });

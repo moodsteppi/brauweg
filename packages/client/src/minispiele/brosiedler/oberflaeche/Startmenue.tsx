@@ -14,6 +14,7 @@ import { useEffect, useState } from 'react';
 
 import { t } from '../../../i18n';
 import { tf, tn } from '../../../i18n/einsetzen';
+import { inApp } from '../../../laufzeit';
 import { BOTSTAERKEN, STUFEN, type Botstaerke, type Einstellungen as KernEinstellungen, type Nachrechnung, type Sicht, type Ware } from '../kern';
 import { Abschnitt, Blatt } from './Blatt';
 import { dauer, menge, taler, vorWann } from './format';
@@ -314,9 +315,12 @@ export function EinstellungenBlatt({ einstellungen, onAendern, onSchliessen }: {
         </div>
         <p className={stil.leise}>{t('brosiedler.einst.qualitaetHinweis')}</p>
       </Abschnitt>
-      <Abschnitt titel={t('brosiedler.einst.ton')} zusatz={t('brosiedler.einst.tonBald')}>
-        <p className={stil.leise}>🔇 {t('brosiedler.einst.tonBald')}</p>
-      </Abschnitt>
+      {/* Nicht in der App: Apple lehnt „kommt bald“ ab (App Review Guideline 2.1). */}
+      {!inApp && (
+        <Abschnitt titel={t('brosiedler.einst.ton')} zusatz={t('brosiedler.einst.tonBald')}>
+          <p className={stil.leise}>🔇 {t('brosiedler.einst.tonBald')}</p>
+        </Abschnitt>
+      )}
       <Abschnitt titel={t('brosiedler.einst.hinweise')}>
         <button
           type="button"

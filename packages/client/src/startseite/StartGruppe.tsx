@@ -388,6 +388,12 @@ export function StartGruppe({
   const echt = useEchteGruppe(true);
   const istEcht = echt.art === 'echt';
   /*
+   * Die App zeigt nie Beispiele: Bis zur ersten Antwort (und solange sie
+   * ausbleibt) blitzten dort sonst „Probe“ und erfundene Freunde auf. Eine
+   * leere Liste stimmt, und Code und Suche gehen gleich an den Server.
+   */
+  const ohneBeispiele = istEcht || inApp;
+  /*
    * Die App läuft bis zum Update-Tag gegen die alte Produktion. Deren Lobby
    * kennt „Alle melden sich bereit“ nicht: Die Führung gilt dort immer als
    * bereit (hier zählt sie erst ab ihrem Start als bereit), starten kann nur
@@ -411,9 +417,9 @@ export function StartGruppe({
     status: (f.online ? (f.inGruppe && !f.mitMir ? 'gruppe' : 'hub') : 'offline') as Freund['status'],
     zeile: f.online ? (f.inGruppe && !f.mitMir ? tn('sg.freund.inGruppe', f.gruppengroesse) : t('sg.freund.online')) : t('sg.freund.offline'),
   });
-  const freundeListe: readonly Freund[] = istEcht ? (echt.abruf?.freunde ?? []).map(alsFreund) : BEISPIEL_FREUNDE;
+  const freundeListe: readonly Freund[] = ohneBeispiele ? (echt.abruf?.freunde ?? []).map(alsFreund) : BEISPIEL_FREUNDE;
   // Der Clan im Einladen (Robin, 29.11.2026): Anfangs ist die Freundesliste oft leer, im Clan sind alle schon da.
-  const clan: { name: string; mitglieder: readonly Freund[] } | null = istEcht
+  const clan: { name: string; mitglieder: readonly Freund[] } | null = ohneBeispiele
     ? echt.abruf?.clan
       ? { name: echt.abruf.clan.name, mitglieder: echt.abruf.clan.mitglieder.map(alsFreund) }
       : null
@@ -1095,7 +1101,7 @@ export function StartGruppe({
 
   /** Link (oder nur den Code) der Gruppe teilen — vom Einladen-Blatt und vom Banner der Freundesseite. */
   const teilen = async (nurCode: boolean): Promise<void> => {
-    if (!istEcht) {
+    if (!ohneBeispiele) {
       melde(nurCode ? t('sg.meldung.codeKopiert') : t('sg.meldung.linkKopiert'));
       return;
     }
@@ -1203,7 +1209,7 @@ export function StartGruppe({
           <img src="/hub/icon-freunde.webp" alt="" />
           {freundeListe.some((f) => f.status !== 'offline') && <b className="sg-online">{freundeListe.filter((f) => f.status !== 'offline').length}</b>}
         </button>
-        {!istEcht && (
+        {!ohneBeispiele && (
           <button type="button" className="sg-probe" onClick={() => setBlatt('probe')}>
             {t('sg.probe')}
           </button>
@@ -1488,9 +1494,9 @@ export function StartGruppe({
           voll={mitglieder.length >= einladbar}
           inGruppe={mitglieder.length > 1}
           onLaden={lade}
-          code={istEcht ? (g?.code ?? code) : 'K7P2Q'}
+          code={ohneBeispiele ? (g?.code ?? code) : 'K7P2Q'}
           onCode={async (eingabe) => {
-            if (!istEcht) {
+            if (!ohneBeispiele) {
               melde(t('sg.meldung.probeKeineCodes'));
               return;
             }
@@ -1510,7 +1516,7 @@ export function StartGruppe({
       {blatt === 'freunde' && (
         <FreundeSeite
           freunde={freundeListe}
-          echt={istEcht}
+          echt={ohneBeispiele}
           inGruppe={new Set(mitglieder.map((m) => m.id))}
           eingeladen={eingeladen}
           onLaden={lade}
