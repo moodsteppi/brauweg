@@ -1,12 +1,14 @@
-/** Die fünf Minispiele mit dem Finger gespielt, gegen eine echte Runde, quer und hochkant. Die Bühne liegt hier 1 : 1 im Bild. */
+/** Die Minispiele mit dem Finger gespielt, gegen eine echte Runde, quer und hochkant. Die Bühne liegt hier 1 : 1 im Bild. */
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { leseAktion } from '@brauweg/schuhkarton-kern/jagd/protokoll';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
-import type { Aktion, PflichtSicht, PflichtStufe, SpielArt, SpielSicht } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { DT, SPIELE, WEG } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { passt as rohrPasst } from '@brauweg/schuhkarton-kern/jagd/spiele/rohr';
+import { wackelt } from '@brauweg/schuhkarton-kern/jagd/spiele/teller';
+import type { Aktion, PflichtSicht, PflichtStufe, SpielArt, SpielSicht, SpielZug } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { DT, SPIEL, SPIELE, STOERT, WEG } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -63,20 +65,28 @@ class Tisch {
       act(() => { this.neu(this.bild()); vi.advanceTimersByTime(DT * 1000); });
     }
   }
+  /** Serverzeit, wie sie ungefähr auf dem Bildschirm steht. */
+  get schirm(): number { return this.sichten[Math.max(0, this.sichten.length - 1 - this.leitung)]!.zeit; }
   sekunden(s: number): void { this.takt(Math.round(s / DT)); }
   get eigen(): Eigen { return this.r.sichtFuer(0, this.r.letztesEreignis).alien.pflicht!.eigen!; }
   /** Die Aufgabe, wie sie zuletzt auf dem Bildschirm ankam. */
   aufgabe<A extends SpielArt>(_art: A): Extract<SpielSicht, { art: A }> { return this.eigen.aufgabe as Extract<SpielSicht, { art: A }>; }
+  /** Alle Züge eines Spiels, die hinausgingen. */
+  zuege<S extends SpielArt>(spiel: S): Extract<SpielZug, { spiel: S }>[] { return this.getan.flatMap((a) => (a.art === 'spiel' && a.zug.spiel === spiel ? [a.zug as Extract<SpielZug, { spiel: S }>] : [])); }
   get punkte(): number { return document.querySelectorAll('.skm-punkte i[data-an]').length; }
   get warnt(): boolean { return document.querySelector('.skm-warnrand[data-an]') !== null; }
 }
 
+/** Auf dem Bildschirm ist es geschafft. Beim Server gilt es erst ab `WEG.schnellstens`. */
+const geschafft = (): boolean => document.querySelector('.skm-kopf[data-fertig]') !== null;
 const flaeche = (): Element => document.querySelector('.skm-finger')!;
 const an = (o: Ort, mehr = {}): object => ({ clientX: o.x, clientY: o.y, pointerId: 1, button: 0, ...mehr });
 const runter = (o: Ort, mehr = {}): void => { fireEvent.pointerDown(flaeche(), an(o, mehr)); };
 const zieh = (o: Ort, mehr = {}): void => { fireEvent.pointerMove(flaeche(), an(o, mehr)); };
 const hoch = (o: Ort, mehr = {}): void => { fireEvent.pointerUp(flaeche(), an(o, mehr)); };
 const tippe = (o: Ort): void => { runter(o); hoch(o); };
+const MAUS = { pointerType: 'mouse' };
+const taste = (code: string): void => { fireEvent.keyDown(window, { code }); fireEvent.keyUp(window, { code }); };
 
 /** Hält jemand das Handy hochkant? Danach richten sich alle Stellen hier unten. */
 let hochkant = false, feld: Feld = QUERFELD;
@@ -90,6 +100,19 @@ const paar = (a: Extract<SpielSicht, { art: 'socken' }>, gleich = true): [number
   throw new Error('kein Paar');
 };
 const passt = (a: Extract<SpielSicht, { art: 'kabel' }>, i: number): number => a.stecker.findIndex((s) => s.form === a.kabel[i]!.form);
+
+const rohr = ({ spalte, zeile }: { spalte: number; zeile: number }): Ort => (hochkant ? { x: 196 + 102 * (spalte + 0.5), y: -60 + 102 * (zeile + 0.5) } : { x: 216 + 96 * (spalte + 0.5), y: 60 + 96 * (zeile + 0.5) });
+const muell = (): Ort => (hochkant ? { x: 360, y: 22 } : { x: 360, y: 196 });
+const schnippe = (seite: 'links' | 'rechts'): void => { const o = muell(), z = { x: o.x + (seite === 'links' ? -60 : 60), y: o.y + 22 }; runter(o); zieh(z); hoch(z); };
+const richtig = (a: Extract<SpielSicht, { art: 'muell' }>): 'links' | 'rechts' => ((a.stuecke[a.getan]!.sorte === 'glas') === a.glasLinks ? 'links' : 'rechts');
+/** Zieht die Schleuder so auf, dass sie dorthin schießt: 0 ist geradeaus, quer nach rechts, hochkant nach oben. */
+const schleuder = (winkel: number, weit = 90): [Ort, Ort] => (hochkant ? [{ x: 360, y: 244 }, { x: 360 - Math.sin(winkel) * weit, y: 244 + Math.cos(winkel) * weit }] : [{ x: 234, y: 200 }, { x: 234 - Math.cos(winkel) * weit, y: 200 - Math.sin(winkel) * weit }]);
+const schiesse = (winkel: number, weit?: number): void => { const [von, nach] = schleuder(winkel, weit); runter(von); zieh(nach); hoch(nach); };
+const teller = (i: number): Ort => (hochkant ? { x: [256, 464][i % 2]!, y: i < 2 ? 10 : 252 } : { x: 96 + i * 176, y: 146 });
+const korb = (x: number): Ort => (hochkant ? { x: 168 + x * 384, y: 400 } : { x: 60 + x * 600, y: 320 });
+const sicherung = ({ lang, kurz }: { lang: number; kurz: number }): Ort => (hochkant ? { x: 160 + kurz * 400, y: -112 + lang * 560 } : { x: lang * 720, y: 38 + kurz * 336 });
+/** Der Finger liegt unter dem Kegel, die Maus genau darauf. */
+const leuchte = (o: Ort): void => { tippe({ x: o.x, y: o.y + 34 }); };
 
 /** Ein guter Zug, so wie ein Finger ihn macht. */
 function guterZug(t: Tisch): void {
@@ -114,8 +137,34 @@ function guterZug(t: Tisch): void {
       runter(imTopf(w));
       for (let i = 0; i < 60 && t.punkte === vorher; i++) { t.takt(); w += 2 * Math.PI * 1.1 * DT; zieh(imTopf(w)); }
       hoch(imTopf(w));
+      return;
     }
+    case 'rohr': tippe(rohr(t.aufgabe('rohr').teile.find((e) => !rohrPasst(e))!)); return;
+    case 'muell':
+      for (let i = 0; i < 20 && t.r.welt.zeit < t.aufgabe('muell').tauschtBis; i++) t.takt();
+      schnippe(richtig(t.aufgabe('muell')));
+      return;
+    case 'katze': { const a = t.aufgabe('katze'); schiesse(a.naepfe[a.treffer]!.winkel); t.takt(8); return; }
+    case 'teller': {
+      for (let i = 0; i < 40 && !t.eigen.fertig; i++) {
+        const nr = t.aufgabe('teller').faellt.findIndex((_, j) => wackelt(t.aufgabe('teller'), j, t.r.welt.zeit) > 0.3);
+        if (nr >= 0) { tippe(teller(nr)); return; }
+        t.takt();
+      }
+      return;
+    }
+    case 'buecher': {
+      const vorher = t.punkte;
+      for (let i = 0; i < 50 && t.punkte === vorher && !t.eigen.fertig; i++) { zieheKorb(t); t.takt(); }
+      return;
+    }
+    case 'lampe': { const a = t.aufgabe('lampe'), wo = sicherung(a.sicherungen[a.drin.indexOf(false)]!); leuchte(wo); t.takt(6); tippe(wo); }
   }
+}
+/** Schiebt den Korb unter das Buch, das auf dem Bildschirm als nächstes unten ankommt. */
+function zieheKorb(t: Tisch, daneben = false): void {
+  const x = t.eigen.aufgabe?.art === 'buecher' ? t.eigen.aufgabe.plan.find((b) => b.landet > t.schirm)?.x ?? 0.5 : 0.5;
+  tippe(korb(!daneben ? x : x > 0.5 ? 0.12 : 0.88));
 }
 
 beforeEach(() => {
@@ -136,7 +185,7 @@ describe.each(SPIELE)('%s', (art) => {
     hochkant = wie === 'hochkant';
     const t = new Tisch(art, 'weg', leitung);
     t.sekunden(0.5);
-    for (let i = 0; i < 9 && !t.eigen.fertig && t.r.welt.alien.pflicht!.stufe === 'weg'; i++) { guterZug(t); t.takt(2 * leitung + 4); }
+    for (let i = 0; i < 24 && !t.eigen.fertig && t.r.welt.alien.pflicht!.stufe === 'weg'; i++) { if (!geschafft()) guterZug(t); t.takt(2 * leitung + 4); }
     expect(t.eigen.fertig).toBe(true);
     expect(document.querySelector('.skm-kopf')!.textContent).toBe(de[`schuhkarton.minispiel.heil.${art}`]);
     expect(t.punkte).toBe(document.querySelectorAll('.skm-punkte i').length);
@@ -152,8 +201,8 @@ describe.each(SPIELE)('%s', (art) => {
     const balken = (): string => document.querySelector<HTMLElement>('.skm-zeit i')!.style.animationDuration;
     expect(balken()).toBe(`${WEG.hoechstens}s`);
     cleanup();
-    // Mit dem Sicherungskasten beginnt keine Runde.
-    if (art === 'kabel') return;
+    // Im Dunkeln beginnt keine Runde.
+    if (STOERT[art] === 'dunkel') return;
     new Tisch(art, 'weg', 0, true);
     expect(document.querySelector('.skm-kopf')!.textContent).toContain(de['schuhkarton.minispiel.vorher']);
     expect(document.querySelector('.skm-kopf')!.textContent).not.toContain(de[`schuhkarton.minispiel.panne.${art}`]);
@@ -171,7 +220,7 @@ describe.each(SPIELE)('%s', (art) => {
   it('nimmt außerhalb von „weg“ nichts an', () => {
     const t = new Tisch(art, 'geht');
     t.takt(4);
-    tippe(kabel(0)); tippe(socke(0)); tippe(socke(1));
+    tippe(kabel(0)); tippe(socke(0)); tippe(socke(1)); schiesse(0); schnippe('links'); tippe(teller(1)); taste('ArrowLeft'); taste('Digit1'); taste('Space');
     t.takt(4);
     expect(t.getan).toEqual([]);
   });
@@ -231,6 +280,233 @@ describe('Fehler', () => {
     expect(t.warnt).toBe(true);
     t.takt(3);
     expect(t.eigen.sperre).toBeGreaterThan(0);
+  });
+});
+
+/** Von jetzt an so viele Sekunden lang: Wie oft ging die Warnung an, und wie oft die Sperre beim Server? */
+function zaehleFehler(t: Tisch, sekunden: number, jeTakt: () => void = () => undefined): { gezeigt: number; dort: number } {
+  let gezeigt = 0, dort = 0, warnte = t.warnt, gesperrt = t.eigen.sperre > 0;
+  for (let i = 0; i < sekunden / DT && t.r.welt.alien.pflicht?.stufe === 'weg'; i++) {
+    jeTakt();
+    t.takt();
+    const sperre = t.eigen.sperre > 0;
+    if (t.warnt && !warnte) gezeigt++;
+    if (sperre && !gesperrt) dort++;
+    warnte = t.warnt; gesperrt = sperre;
+  }
+  return { gezeigt, dort };
+}
+
+describe('Spiele, deren ganze Aufgabe schon da ist', () => {
+  it('Rohr: Es dreht sich sofort, und jede Taste zählt, auch wenn noch keine bestätigt ist', () => {
+    const t = new Tisch('rohr', 'weg', 3);
+    t.sekunden(0.5);
+    const letztes = structuredClone(t.aufgabe('rohr').teile[5]!), dreht = (): string => document.querySelectorAll<SVGGElement>('.skm-dreht')[5]!.style.transform, vorher = dreht();
+    tippe(rohr(letztes));
+    act(() => { vi.advanceTimersByTime(20); });
+    expect(dreht()).not.toBe(vorher);
+    tippe(rohr(letztes)); tippe(rohr(letztes));
+    act(() => { vi.advanceTimersByTime(20); });
+    expect(dreht()).toBe(`rotate(${letztes.dreh * 90 + 270}deg)`);
+    expect(t.zuege('rohr')).toHaveLength(3);
+    t.takt(10);
+    expect(t.aufgabe('rohr').teile[5]!.dreh).toBe((letztes.dreh + 3) % 4);
+    expect(dreht()).toBe(`rotate(${letztes.dreh * 90 + 270}deg)`);
+  });
+  it('Rohr: Mauer ist kein Rohr, und Tasten wählen und drehen', () => {
+    const t = new Tisch('rohr');
+    t.sekunden(0.5);
+    const { teile } = t.aufgabe('rohr');
+    for (let spalte = 0; spalte < 3; spalte++) for (let zeile = 0; zeile < 3; zeile++) if (!teile.some((e) => e.spalte === spalte && e.zeile === zeile)) tippe(rohr({ spalte, zeile }));
+    expect(t.zuege('rohr')).toEqual([]);
+    for (let i = 0; i < 40 && !geschafft(); i++) {
+      const jetzige = t.aufgabe('rohr'), dran = jetzige.teile[jetzige.voll]!, wahl = (): Ort => { const [, x, y] = /translate\((.+?) (.+?)\)/.exec(document.querySelector('path[stroke-width="8"]')?.getAttribute('transform') ?? '') ?? []; return { x: Number(x), y: Number(y) }; };
+      taste('Space');
+      t.takt(2);
+      if (geschafft()) break;
+      // Das nächste liegt immer daneben oder darunter: hinüber mit den Pfeilen.
+      const neu = t.aufgabe('rohr'), ziel = neu.teile[neu.voll]!;
+      if (ziel === dran || (ziel.spalte === dran.spalte && ziel.zeile === dran.zeile)) continue;
+      for (let j = 0; j < 6 && Math.hypot(wahl().x - rohr(ziel).x, wahl().y - rohr(ziel).y) > 2; j++) { const w = wahl(), z = rohr(ziel); taste(Math.abs(z.x - w.x) > 2 ? (z.x > w.x ? 'ArrowRight' : 'ArrowLeft') : z.y > w.y ? 'ArrowDown' : 'ArrowUp'); t.takt(); }
+    }
+    expect(geschafft()).toBe(true);
+    expect(t.aufgabe('rohr').voll).toBe(6);
+  });
+
+  it('Müll: Die falsche Tonne ist sofort ein Fehler, genau einer, und das Stück bleibt', () => {
+    const t = new Tisch('muell', 'weg', 3);
+    t.sekunden(0.5);
+    schnippe(richtig(t.aufgabe('muell')) === 'links' ? 'rechts' : 'links');
+    expect(t.warnt).toBe(true);
+    expect(t.punkte).toBe(0);
+    expect(zaehleFehler(t, 1.6)).toEqual({ gezeigt: 0, dort: 1 });
+    expect(t.warnt).toBe(false);
+    schnippe(richtig(t.aufgabe('muell')));
+    expect(t.punkte).toBe(1);
+  });
+  it('Müll: Während die Tonnen tauschen, zählt kein Schnipp; ein Zucken auch nicht; die Pfeiltasten schon', () => {
+    const t = new Tisch('muell', 'weg', 1);
+    t.sekunden(0.5);
+    const o = muell();
+    runter(o); zieh({ x: o.x + 9, y: o.y + 60 }); hoch({ x: o.x + 9, y: o.y + 60 });
+    expect(t.zuege('muell')).toEqual([]);
+    for (let i = 0; i < 4; i++) { taste(richtig(t.aufgabe('muell')) === 'links' ? 'ArrowLeft' : 'ArrowRight'); t.takt(4); }
+    expect(t.punkte).toBe(4);
+    const neu = t.aufgabe('muell');
+    expect(t.r.welt.zeit).toBeLessThan(neu.tauschtBis);
+    schnippe(richtig(neu)); taste('ArrowLeft'); taste('ArrowRight');
+    expect(t.zuege('muell')).toHaveLength(4);
+    t.sekunden(0.6);
+    schnippe(richtig(neu));
+    expect(t.punkte).toBe(5);
+  });
+
+  it.each(['quer', 'hochkant'])('Katze %s: Gezogen wird nach hinten, geschossen nach vorn; ohne echten Zug bleibt das Fischchen liegen', (wie) => {
+    hochkant = wie === 'hochkant';
+    const t = new Tisch('katze', 'weg', 3);
+    t.sekunden(0.5);
+    const { winkel } = t.aufgabe('katze').naepfe[0]!;
+    schiesse(winkel, 12);
+    const [von] = schleuder(0);
+    // Nach vorn gezogen ist kein Schuss, sonst flöge es nach hinten.
+    runter(von); hoch(hochkant ? { x: von.x, y: von.y - 90 } : { x: von.x + 90, y: von.y });
+    expect(t.zuege('katze')).toEqual([]);
+    schiesse(winkel + (winkel > 0 ? -0.3 : 0.3));
+    expect(t.warnt).toBe(true);
+    expect(t.punkte).toBe(0);
+    expect(zaehleFehler(t, 1.4)).toEqual({ gezeigt: 0, dort: 1 });
+    schiesse(winkel);
+    expect(t.punkte).toBe(1);
+    expect(t.zuege('katze').at(-1)!.winkel).toBeCloseTo(winkel, 5);
+    t.sekunden(0.5);
+    expect(t.aufgabe('katze').treffer).toBe(1);
+  });
+  it('Katze: Pfeile drehen die Schleuder, die Leertaste schießt', () => {
+    const t = new Tisch('katze');
+    t.sekunden(0.5);
+    const { winkel } = t.aufgabe('katze').naepfe[0]!, code = winkel > 0 ? 'ArrowDown' : 'ArrowUp';
+    fireEvent.keyDown(window, { code });
+    t.sekunden(Math.abs(winkel) / 0.75);
+    fireEvent.keyUp(window, { code });
+    taste('Space');
+    expect(t.zuege('katze')).toHaveLength(1);
+    expect(t.zuege('katze')[0]!.winkel * Math.sign(winkel)).toBeCloseTo(Math.abs(winkel), 0);
+    expect(t.punkte).toBe(1);
+  });
+
+  it('Teller: Wer einen ruhigen anfasst, macht genau einen Fehler, und alles steht still', () => {
+    const t = new Tisch('teller', 'weg', 3);
+    t.sekunden(0.3);
+    const a = t.aufgabe('teller'), ruhig = a.faellt.indexOf(Math.max(...a.faellt));
+    tippe(teller(ruhig));
+    expect(t.warnt).toBe(true);
+    const lage = (): string[] => [...document.querySelectorAll('.skm-streif')].map((e) => e.getAttribute('stroke-dashoffset')!);
+    act(() => { vi.advanceTimersByTime(20); });
+    const vorher = lage();
+    t.sekunden(0.5);
+    expect(lage()).toEqual(vorher);
+    expect(zaehleFehler(t, 0.6)).toEqual({ gezeigt: 0, dort: 0 });
+  });
+  it.each([0, 3])('Teller: Fällt einer von allein, zeigt es das Gerät genau so oft wie der Server (Leitung %i)', (leitung) => {
+    const t = new Tisch('teller', 'weg', leitung);
+    const { gezeigt, dort } = zaehleFehler(t, 12);
+    expect(gezeigt).toBeGreaterThan(2);
+    // Der Server merkt es etwas später; der letzte kann noch ausstehen.
+    expect(gezeigt - dort).toBeLessThanOrEqual(1);
+    expect(gezeigt - dort).toBeGreaterThanOrEqual(0);
+    expect(t.punkte).toBe(0);
+  });
+  it('Teller: Die Ziffern stoßen den Teller an, der darüber steht', () => {
+    const t = new Tisch('teller');
+    for (let i = 0; i < 400 && !t.eigen.fertig && t.r.welt.alien.pflicht!.stufe === 'weg'; i++) { const a = t.aufgabe('teller'), nr = a.faellt.findIndex((_, j) => wackelt(a, j, t.r.welt.zeit) > 0.35); if (nr >= 0) { taste(`Digit${nr + 1}`); t.takt(9); } else t.takt(); }
+    expect(t.r.welt.alien.pflicht!.fertigUm !== null || t.r.welt.alien.pflicht!.stufe === 'kommt').toBe(true);
+    expect(t.warnt).toBe(false);
+  });
+
+  it.each([0, 3])('Bücher: Jedes verpasste zeigt das Gerät genau einmal, und der Server sieht dieselben (Leitung %i)', (leitung) => {
+    const t = new Tisch('buecher', 'weg', leitung);
+    const { gezeigt, dort } = zaehleFehler(t, 9, () => { if (t.eigen.aufgabe) zieheKorb(t, true); });
+    expect(gezeigt).toBeGreaterThan(2);
+    expect(gezeigt - dort).toBeLessThanOrEqual(1);
+    expect(gezeigt - dort).toBeGreaterThanOrEqual(0);
+    expect(t.punkte).toBe(0);
+  });
+  it('Bücher: Der Korb folgt sofort, gemeldet wird er höchstens 15-mal je Sekunde und dazu, wenn ein Buch ankommt', () => {
+    const t = new Tisch('buecher');
+    t.sekunden(0.2);
+    runter(korb(0.5));
+    const vorher = t.zuege('buecher').length;
+    for (let i = 0; i < 40; i++) {
+      const x = 0.5 + 0.3 * Math.sin(i / 3);
+      zieh(korb(x));
+      act(() => { vi.advanceTimersByTime(17); });
+      expect(document.querySelector('.skm-taste')).not.toBeNull();
+      t.takt();
+    }
+    const zuege = t.zuege('buecher').slice(vorher), plan = SPIEL.buecher.anzahl;
+    expect(zuege.length).toBeLessThanOrEqual(40 * (DT + 0.017) * 15 + plan);
+    expect(zuege.map((z) => z.um)).toEqual([...new Set(zuege.map((z) => z.um))].sort((a, b) => a - b));
+  });
+  it('Bücher: Der Korb geht der Maus ohne Drücken nach, und den Pfeilen, solange man sie hält', () => {
+    const t = new Tisch('buecher');
+    t.sekunden(0.2);
+    zieh(korb(0.8), MAUS);
+    t.sekunden(0.2);
+    expect(t.zuege('buecher').at(-1)!.x).toBeCloseTo(0.8, 5);
+    fireEvent.keyDown(window, { code: 'ArrowLeft' });
+    t.sekunden(0.2);
+    fireEvent.keyUp(window, { code: 'ArrowLeft' });
+    t.sekunden(0.1);
+    const da = t.zuege('buecher').at(-1)!.x;
+    expect(da).toBeLessThan(0.62);
+    t.sekunden(0.2);
+    expect(t.zuege('buecher').at(-1)!.x).toBeCloseTo(da, 1);
+    // Ein Finger, der nur schwebt, gibt es nicht.
+    zieh(korb(0.2));
+    t.sekunden(0.2);
+    expect(t.zuege('buecher').at(-1)!.x).toBeGreaterThan(0.4);
+  });
+
+  it.each(['quer', 'hochkant'])('Lampe %s: Im Dunkeln zählt kein Tipp; der erste holt das Licht, der zweite drückt und lässt es stehen', (wie) => {
+    hochkant = wie === 'hochkant';
+    const t = new Tisch('lampe', 'weg', 2);
+    t.sekunden(0.5);
+    const s = t.aufgabe('lampe').sicherungen, wo = sicherung(s[0]!), kegel = (): string => document.querySelector('.skm-nacht > g')!.getAttribute('transform')!;
+    leuchte(wo);
+    expect(t.zuege('lampe')).toEqual([]);
+    t.sekunden(0.5);
+    const vorher = kegel();
+    expect(vorher).toBe(`translate(${wo.x.toFixed(1)} ${wo.y.toFixed(1)})`);
+    tippe(wo);
+    expect(t.punkte).toBe(1);
+    t.sekunden(0.4);
+    expect(kegel()).toBe(vorher);
+    expect(t.aufgabe('lampe').drin).toEqual([true, false, false]);
+    const [zug] = t.zuege('lampe');
+    expect([zug!.nr, zug!.lang, zug!.kurz].map((x) => Math.round(x * 100))).toEqual([0, Math.round(s[0]!.lang * 100), Math.round(s[0]!.kurz * 100)]);
+    expect(t.warnt).toBe(false);
+  });
+  it('Lampe: Der Kegel geht der Maus ohne Drücken nach, ein Klick drückt; die Pfeile schieben ihn, die Leertaste drückt', () => {
+    const t = new Tisch('lampe');
+    t.sekunden(0.5);
+    const [eine, andere] = t.aufgabe('lampe').sicherungen.map(sicherung) as [Ort, Ort];
+    zieh(eine, MAUS);
+    t.takt(2);
+    expect(t.zuege('lampe')).toEqual([]);
+    runter(eine, MAUS); hoch(eine, MAUS);
+    expect(t.punkte).toBe(1);
+    t.sekunden(0.3);
+    for (const [code, weg] of [[andere.x > eine.x ? 'ArrowRight' : 'ArrowLeft', Math.abs(andere.x - eine.x)], [andere.y > eine.y ? 'ArrowDown' : 'ArrowUp', Math.abs(andere.y - eine.y)]] as const) { fireEvent.keyDown(window, { code }); t.sekunden(weg / 400); fireEvent.keyUp(window, { code }); }
+    taste('Space');
+    expect(t.punkte).toBe(2);
+  });
+  it('Lampe: Was im Licht liegt, verrät sonst nichts: Alle liegen in der Nacht unter dem Ring', () => {
+    const t = new Tisch('lampe');
+    t.sekunden(0.5);
+    const nacht = document.querySelector('.skm-nacht')!;
+    expect(document.querySelectorAll('[data-sicherung]')).toHaveLength(3);
+    for (const s of document.querySelectorAll('[data-sicherung]')) expect(s.compareDocumentPosition(nacht) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(nacht.querySelectorAll('g')).toHaveLength(1);
   });
 });
 
@@ -327,7 +603,9 @@ describe('Rahmen', () => {
   it('alles, was man treffen muss, liegt hochkant ganz im Feld', () => {
     hochkant = true;
     for (const art of SPIELE) {
-      const f = feldFuer(art, true), ziele = { kessel: [KANNE], fliege: [fliegeBei({ x: 0, y: 0 }), fliegeBei({ x: 1, y: 1 })], suppe: [imTopf(0, 116), imTopf(Math.PI, 116)], kabel: [0, 3].flatMap((i) => [kabel(i), stecker(i)]), socken: [0, 2, 6, 8].map(socke) }[art];
+      const f = feldFuer(art, true), ziele = { kessel: [KANNE], fliege: [fliegeBei({ x: 0, y: 0 }), fliegeBei({ x: 1, y: 1 })], suppe: [imTopf(0, 116), imTopf(Math.PI, 116)], kabel: [0, 3].flatMap((i) => [kabel(i), stecker(i)]), socken: [0, 2, 6, 8].map(socke),
+        rohr: [rohr({ spalte: 0, zeile: 0 }), rohr({ spalte: 2, zeile: 2 })], muell: [muell()], katze: [...schleuder(0.4), ...schleuder(-0.4)], teller: [0, 1, 2, 3].map(teller), buecher: [korb(0.1), korb(0.9)],
+        lampe: [0.1, 0.84].flatMap((lang) => [0.15, 0.84].map((kurz) => sicherung({ lang, kurz }))) }[art];
       for (const z of ziele) expect(z.x - 32 >= f.x && z.x + 32 <= f.x + f.b && z.y - 32 >= f.y && z.y + 32 <= f.y + f.h, `${art} ${z.x}, ${z.y}`).toBe(true);
     }
   });

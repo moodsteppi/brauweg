@@ -32,6 +32,14 @@ const TASTEN: Record<string, readonly [rechts: number, vor: number]> = {
   KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0],
 };
 
+const UEBERNOMMEN = new WeakSet<Event>();
+/** Ein Finger, der woanders aufgesetzt hat, läuft ab jetzt, auch in der rechten Hälfte: Dort liegt quer die Karte zum Knacken. */
+export function laufAb(flaeche: HTMLElement, e: { pointerId: number; pointerType: string; isPrimary: boolean }, ab: { x: number; y: number }): void {
+  const druck = new PointerEvent('pointerdown', { pointerId: e.pointerId, pointerType: e.pointerType, isPrimary: e.isPrimary, clientX: ab.x, clientY: ab.y });
+  UEBERNOMMEN.add(druck);
+  flaeche.dispatchEvent(druck);
+}
+
 const tipptText = (ziel: EventTarget | null): boolean =>
   ziel instanceof HTMLElement && (ziel.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(ziel.tagName));
 
@@ -59,7 +67,7 @@ export function menschEingabe(flaeche: HTMLElement, z: MenschZiele): MenschEinga
     stick.toggleAttribute('data-leise', Math.min(1, l) * kraft < LEISE);
   };
   flaeche.addEventListener('pointerdown', (e) => {
-    const r = flaeche.getBoundingClientRect(), links = e.pointerType !== 'mouse' && e.clientX - r.left < r.width * 0.5;
+    const r = flaeche.getBoundingClientRect(), links = UEBERNOMMEN.has(e) || (e.pointerType !== 'mouse' && e.clientX - r.left < r.width * 0.5);
     if (links ? lauf : blick) return;
     try { flaeche.setPointerCapture(e.pointerId); } catch { /* Der Finger ist schon wieder weg. */ }
     if (!links) { blick = { id: e.pointerId, x: e.clientX, y: e.clientY }; return; }

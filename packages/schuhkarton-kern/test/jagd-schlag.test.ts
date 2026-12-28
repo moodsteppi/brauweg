@@ -186,7 +186,7 @@ test('die Fliege verlängert auch diese Pause, und beim Reparieren läuft sie ni
   a.pannen.push({ spiel: 'fliege', seit: r.welt.zeit });
   handUeber(r, FREI);
   schlage(r);
-  assert.ok(Math.abs(a.schlagPause - SCHLAG.pause * PANNE.kitzeln) < EPS);
+  assert.ok(Math.abs(a.schlagPause - SCHLAG.pause * PANNE.zaeh) < EPS);
   takte(r, 20);
   const vorher = a.schlagPause;
   r.handeln(0, { art: 'reparieren', spiel: 'fliege' });

@@ -54,6 +54,20 @@ export const Risse = ({ x, y, s = 1 }: { x: number; y: number; s?: number }): Re
   <path transform={`translate(${x} ${y}) scale(${s})`} d="M-24 6L-58 14L-78 6L-116 16M24 6L54 16L82 8L118 20M-8 10L-22 26L-14 38M12 10L24 28" fill="none" stroke={HAUSFARBE.dunkel} strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
 );
 
+/** Eine Schallwelle von der Seite, die nach rechts läuft: drei Bögen, der vorderste am kräftigsten. (x, y) ist ihr Fuß. */
+export const Schall = ({ x, y, h = 170, links = false }: { x: number; y: number; h?: number; links?: boolean }): ReactNode => (
+  <g transform={`translate(${x} ${y}) scale(${links ? -1 : 1} 1)`} fill="none">
+    {[0, 1, 2].map((i) => {
+      const d = `M${-i * 34 - 26} 0Q${-i * 34 + 26} ${-h / 2} ${-i * 34 - 26} ${-h}`;
+      return <g key={i} opacity={1 - i * 0.28}><path d={d} {...TINTE} strokeWidth={17 - i * 4} /><path d={d} {...TINTE} stroke={FARBE.senf} strokeWidth={10 - i * 3} /></g>;
+    })}
+  </g>
+);
+/** Ringe am Boden in der Farbe dessen, der sich verraten hat. */
+export const Echo = ({ x, y, farbe, className }: { x: number; y: number; farbe: string; className?: string }): ReactNode => (
+  <g transform={`translate(${x} ${y})`} fill="none" className={className}>{[42, 76].map((r) => <g key={r}><ellipse rx={r} ry={r * 0.32} {...TINTE} strokeWidth="13" /><ellipse rx={r} ry={r * 0.32} stroke={farbe} strokeWidth="8" /></g>)}</g>
+);
+
 /** Sterne über dem Kopf von jemandem, der benommen daliegt. */
 export const Sterne = ({ x, y, className }: { x: number; y: number; className?: string }): ReactNode => (
   <g transform={`translate(${x} ${y})`}>

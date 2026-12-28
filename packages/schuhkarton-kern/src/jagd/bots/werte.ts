@@ -18,20 +18,38 @@ export interface MenschStaerke {
   ungenau: number;
   /** Pause zwischen zwei Vorhaben. */
   denken: Spanne;
-  /** So oft denkt er daran zu schleichen, wenn die Hand in Hörweite ist. */
-  schleicht: number;
+  /** So oft hält er still, wenn eine Schallwelle auf ihn zuläuft. */
+  haeltStill: number;
   /** Anteil der Gefahren, die er zu spät bemerkt; dann gilt `reaktion` doppelt. */
   uebersieht: number;
-  /** Pause zwischen zwei Zügen im Knackspiel, für die langsamen (Schloss, Schraube, Pfeile) und den Hebel; und wie oft ein Zug danebengeht. */
+  /** Knackspiele: So lange sieht er sich ein neues an; Pause zwischen zwei Tippern, am Hebel kürzer; und wie oft ein Zug danebengeht. */
+  ansehen: Spanne;
   zug: Spanne;
   hebel: Spanne;
   verzieht: number;
+  /** Tempo beim Wischen und am Draht (Einheiten der Karte je Sekunde), am Tresor (ganze Leiste je Sekunde), und wie oft er an der Wippe nachdrückt. */
+  wischt: number;
+  zieht: number;
+  sucht: number;
+  kippt: Spanne;
 }
 export const MENSCHEN: Record<Staerke, MenschStaerke> = {
-  leicht: { reaktion: [0.4, 0.5], ungenau: 0.22, denken: [0.4, 1.2], schleicht: 0.5, uebersieht: 0.3, zug: [0.45, 0.8], hebel: [0.22, 0.34], verzieht: 0.2 },
-  mittel: { reaktion: [0.3, 0.45], ungenau: 0.14, denken: [0.2, 0.7], schleicht: 0.7, uebersieht: 0.18, zug: [0.35, 0.65], hebel: [0.17, 0.28], verzieht: 0.12 },
-  schwer: { reaktion: [0.25, 0.32], ungenau: 0.06, denken: [0.05, 0.25], schleicht: 0.95, uebersieht: 0.05, zug: [0.28, 0.45], hebel: [0.13, 0.2], verzieht: 0.05 },
+  leicht: { reaktion: [0.4, 0.5], ungenau: 0.22, denken: [0.4, 1.2], haeltStill: 0.35, uebersieht: 0.3, ansehen: [0.5, 0.9], zug: [0.45, 0.8], hebel: [0.22, 0.34], verzieht: 0.2, wischt: 650, zieht: 120, sucht: 0.4, kippt: [0.16, 0.26] },
+  mittel: { reaktion: [0.3, 0.45], ungenau: 0.14, denken: [0.2, 0.7], haeltStill: 0.6, uebersieht: 0.18, ansehen: [0.35, 0.65], zug: [0.35, 0.65], hebel: [0.17, 0.28], verzieht: 0.12, wischt: 850, zieht: 150, sucht: 0.5, kippt: [0.12, 0.2] },
+  schwer: { reaktion: [0.25, 0.32], ungenau: 0.06, denken: [0.05, 0.25], haeltStill: 0.9, uebersieht: 0.05, ansehen: [0.25, 0.4], zug: [0.28, 0.45], hebel: [0.13, 0.2], verzieht: 0.05, wischt: 1100, zieht: 200, sucht: 0.7, kippt: [0.08, 0.14] },
 };
+
+/** Knackspiele, gleich für alle Stärken. */
+export const KNACKEN_BOT = {
+  /** So oft schickt er den Weg des Fingers, wie ein Gerät. */
+  alle: 0.1,
+  /** Nach einem Fehler braucht er einen Augenblick länger als die Sperre. */
+  schreck: 0.2,
+  /** Wippe: So weit denkt er voraus, und so nah an der Mitte lässt er los. */
+  voraus: 0.3, ruhig: 0.1,
+} as const;
+/** Eine Schallwelle: So lange vorher bleibt er stehen, und so lange danach rührt er sich noch nicht. */
+export const STILL = { vorher: 0.35, nachher: 0.3 } as const;
 
 export interface AlienStaerke {
   /** Vom Entschluss bis zum Druck. */
@@ -41,6 +59,8 @@ export interface AlienStaerke {
   /** So oft nimmt es die Faust, wenn sie frei ist und jemand nah genug steht, und so oft auf ein Versteck, in dem es jemanden vermutet. */
   faust: number;
   faustVersteck: number;
+  /** So lange, nachdem es wieder könnte, horcht es, wenn niemand zu sehen ist. */
+  horcht: Spanne;
   /** So lange nach einer Panne geht es reparieren, sobald niemand zu sehen ist. */
   repariert: Spanne;
   /** Atempause nach einem Griff, zusätzlich zur Pause der Hand. */
@@ -51,9 +71,9 @@ export interface AlienStaerke {
   patzer: number;
 }
 export const ALIENS: Record<Staerke, AlienStaerke> = {
-  leicht: { reaktion: [0.6, 1.1], daneben: 0.6, faust: 0.3, faustVersteck: 0.2, repariert: [6, 14], verschnaufen: [2.2, 3.6], minispiel: [9.2, 10.4], patzer: 0.5 },
-  mittel: { reaktion: [0.35, 0.7], daneben: 0.4, faust: 0.5, faustVersteck: 0.4, repariert: [3, 9], verschnaufen: [1.1, 2.2], minispiel: [8.5, 10.5], patzer: 0.3 },
-  schwer: { reaktion: [0.25, 0.5], daneben: 0.25, faust: 0.75, faustVersteck: 0.6, repariert: [1, 5], verschnaufen: [0.8, 1.6], minispiel: [7.2, 8.6], patzer: 0.15 },
+  leicht: { reaktion: [0.6, 1.1], daneben: 0.6, faust: 0.3, faustVersteck: 0.2, horcht: [2, 7], repariert: [6, 14], verschnaufen: [2.2, 3.6], minispiel: [9.2, 10.4], patzer: 0.5 },
+  mittel: { reaktion: [0.35, 0.7], daneben: 0.4, faust: 0.5, faustVersteck: 0.4, horcht: [0.4, 2], repariert: [3, 9], verschnaufen: [1.1, 2.2], minispiel: [8.5, 10.5], patzer: 0.3 },
+  schwer: { reaktion: [0.25, 0.5], daneben: 0.25, faust: 0.75, faustVersteck: 0.6, horcht: [0.2, 1], repariert: [1, 5], verschnaufen: [0.8, 1.6], minispiel: [7.2, 8.6], patzer: 0.15 },
 };
 
 /** Das Wegenetz: Raster und was ein Weg kostet. */
@@ -113,8 +133,10 @@ export const FLUCHT = {
 
 /** Womit das Alien seine Zeit verbringt. */
 export const JAGD = {
-  /** Auf ein Ziel, das es nicht mehr sieht, wartet es so lange; einem Geräusch und einer Spur geht es so lange nach. */
+  /** Auf ein Ziel, das es nicht mehr sieht, wartet es so lange; einem Echo und einer Spur geht es so lange nach. */
   gedaechtnis: 6, gehoert: 5, spur: 7,
+  /** Echos in diesem Abstand gehören zur selben Welle. */
+  echoFolge: 3.5,
   /** Wer gerade knackt oder jemanden befreit, zählt so viele Meter näher. */
   knackt: 4,
   /** Wen es eben gefangen hat, lässt es nach dem Freikommen so lange in Ruhe. */
@@ -138,10 +160,10 @@ export const JAGD = {
   /** So weit stellt es weg, was es gehoben hat. */
   wegstellen: 3.2,
   /** Die Atempause mal so viel bei 1, 2, 3 Menschen. Mit dieser Zahl stellt man ein, wie oft die Menschen gewinnen. */
-  atem: [0.35, 1.4, 2] as readonly number[],
+  atem: [0.35, 0.8, 1.1] as readonly number[],
 } as const;
 
-/** Minispiele: So viele gute Züge braucht jedes, daraus wird das Tempo gerechnet. */
+/** Minispiele: Aus der geplanten Dauer und der Zahl der guten Züge wird das Tempo gerechnet. */
 export const MINISPIEL = {
   /** Vor dem ersten Zug: hinsehen, was zu tun ist. */
   ansehen: [0.7, 1.2] as Spanne,
@@ -149,4 +171,8 @@ export const MINISPIEL = {
   ruehren: 1.2,
   /** Nach einem Fehler nimmt das Spiel 0.8 s nichts an; so lange wartet er dazu. */
   schreck: 0.25,
+  /** Etwa so viele Stöße brauchen die Teller. */
+  stoesse: 7,
+  /** So schnell schiebt er den Korb (Breiten je Sekunde), und so sehr muss ein Teller wackeln, bis er es merkt. */
+  korb: 1.6, merkt: 0.25,
 } as const;

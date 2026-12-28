@@ -1,0 +1,64 @@
+/**
+ * Horchen: Das Alien klopft auf den Boden und lauscht. Eine Schallwelle läuft von seiner Hand durchs ganze Haus; wer sich bewegt, wenn sie bei
+ * ihm ankommt, den verrät sie. Alle sehen sie kommen, und dagegen hilft: stillhalten, schleichen, ein Versteck, ein Mauseloch oder der
+ * Weg unter dem Boden. Am Riegel ist jeder Zug zu hören; wer einen Augenblick die Finger davon lässt, ist still.
+ *
+ * Aktionen: { art: 'horchen' }, wenn horchPause 0 ist, auch mit voller Hand. Pfeift der Kessel (Störung `taub`), geht es nicht.
+ * Schreibt: alien.horcht (bis die Welle durch ist), horchPause (ab dem Drücken; sie steht, solange das Alien weg ist). Mensch.lautBis schreibt knacken.ts.
+ * Meldet: horchen, echo. War das Alien mit seinem Minispiel schnell, darf es beim Zurückkommen sofort horchen. Zahlen: HORCHEN.
+ */
+import { zaehle, stoert, pause } from './alien-hand.js';
+import { istWeg } from './sicht.js';
+import type { Aktion, Kontext, Mensch, MenschId, RegelteilFabrik, Teilsicht, Welle } from './typen.js';
+import { HORCHEN, MENSCH } from './werte.js';
+
+/** So weit ist die Welle zu dieser Zeit. Das Gerät zeichnet sie mit derselben Rechnung. */
+export const wellenweite = (w: Welle, zeit: number): number => Math.max(0, zeit - w.seit) * HORCHEN.tempo;
+/** Wann sie an dieser Stelle ankommt. */
+export const wellenankunft = (w: Welle, p: { x: number; z: number }): number => w.seit + Math.hypot(p.x - w.x, p.z - w.z) / HORCHEN.tempo;
+
+const imVersteck = (f: Mensch): boolean => f.verdeckt || f.gang !== null;
+/** Bewegt er sich, oder hört man ihn am Riegel? */
+export const istLaut = (f: Mensch, zeit: number): boolean => f.tempo > MENSCH.leise || !f.amBoden || f.hochzug !== null || zeit < f.lautBis;
+
+export const horchen: RegelteilFabrik = () => {
+  /** Über wen die Welle schon hinweg ist. */
+  const erreicht = new Set<MenschId>();
+  let gehoert = 0;
+  let schnell = false;
+
+  return {
+    name: 'horchen',
+    start(k: Kontext): void { gehoert = k.letztesEreignis; },
+    schritt(k: Kontext, dt: number): void {
+      const { welt } = k, a = welt.alien;
+      for (const e of k.ereignisseSeit(gehoert)) {
+        if (e.art === 'spielFertig') schnell = e.schnell;
+        if (e.art === 'alienDa' && schnell) { schnell = false; a.horchPause = 0; }
+      }
+      gehoert = k.letztesEreignis;
+      if (istWeg(welt)) { a.horcht = null; return; }
+      a.horchPause = zaehle(a.horchPause, dt);
+      if (!a.horcht) return;
+      const weite = wellenweite(a.horcht, welt.zeit - HORCHEN.nachsicht);
+      for (const f of welt.menschen) {
+        if (erreicht.has(f.id) || Math.hypot(f.x - a.horcht.x, f.z - a.horcht.z) > weite) continue;
+        erreicht.add(f.id);
+        // In der Hand und im Glas weiß es ohnehin, wo er ist.
+        if (f.ort !== 'haus' || f.imGlas !== null || f.zustand === 'zappelt' || imVersteck(f) || !istLaut(f, welt.zeit)) continue;
+        k.melde({ art: 'echo', mensch: f.id, x: f.x, y: f.y, z: f.z });
+      }
+      if (weite >= HORCHEN.weite) a.horcht = null;
+    },
+    handeln(k: Kontext, _sitz: number, aktion: Aktion): boolean {
+      const { welt } = k, a = welt.alien;
+      if (aktion.art !== 'horchen' || a.horchPause > 0 || stoert(welt, 'taub')) return false;
+      erreicht.clear();
+      a.horcht = { x: a.hand.x, z: a.hand.z, seit: welt.zeit + HORCHEN.anlauf };
+      a.horchPause = pause(welt, HORCHEN.pause);
+      k.melde({ art: 'horchen', x: a.hand.x, y: 0, z: a.hand.z });
+      return true;
+    },
+    sicht(_k: Kontext): Teilsicht | null { return null; },
+  };
+};

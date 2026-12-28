@@ -8,7 +8,7 @@
  * Still bleiben darf ein Vorfall nur mit Grund: `{ stumm: '…' }`.
  */
 import { DINGE, DURCHGAENGE } from '@brauweg/schuhkarton-kern/jagd/arena';
-import type { DingArt, DurchgangArt, EreignisInhalt, Geraeusch, Rolle, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { DingArt, DurchgangArt, EreignisInhalt, Rolle, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import type { Stimmung } from '../../klang/stimme';
 import type { Klangname } from './rezepte';
 
@@ -23,14 +23,11 @@ export type Antwort = Klangname | readonly Klangname[] | Stumm;
 type Zuordnung = { readonly [A in Ereignisart]: Antwort | ((e: Extract<EreignisInhalt, { art: A }>, u: Umstand) => Antwort) };
 
 const DURCHGANG: Record<DurchgangArt, Klangname> = { brett: 'dielen', klappe: 'klappe', fenster: 'klappe', luke: 'dielen', gitter: 'gitter' };
-/** Was das Alien von außerhalb seines Lichts hört. Dumpfer als daneben, aber deutlich: Es ist seine einzige Spur. */
-const GEHOERT: Record<Geraeusch, Klangname> = {
-  schritte: 'horch_schritte', poltern: 'horch_poltern', ruetteln: 'horch_ruetteln', scheppern: 'horch_scheppern', knacken: 'horch_knacken', fluestern: 'horch_fluestern',
-};
 /** Der Karton ist aus Pappe, alles andere zum Heben aus Holz. */
 const istKarton = (ding: number): boolean => DINGE[ding]?.art === 'karton';
 const PANNE: Record<SpielArt, Klangname> = {
   kessel: 'panne_kessel', fliege: 'panne_fliege', suppe: 'panne_suppe', kabel: 'panne_kabel', socken: 'panne_socken',
+  rohr: 'panne_rohr', teller: 'panne_teller', katze: 'panne_katze', muell: 'panne_muell', buecher: 'panne_buecher', lampe: 'panne_lampe',
 };
 /** Wie es klingt, wenn die Faust es trifft. */
 const BRUCH: Record<DingArt, Klangname> = {
@@ -58,7 +55,9 @@ export const ZUORDNUNG: Zuordnung = {
   schluessel: (e) => (e.fehlen === 0 ? 'schluessel_alle' : 'schluessel'),
   ausgangOffen: 'ausgang_offen',
   bekleckst: 'bekleckst',
-  geraeusch: (e) => GEHOERT[e.quelle],
+  horchen: 'horchen',
+  echo: 'echo',
+  scheppern: 'scheppern',
   entkommen: 'entkommen',
   schlagAnlauf: 'schlag_anlauf',
   // Die Wände des kleinen Hauses sind aus Pappe.
@@ -90,7 +89,7 @@ export function antwortAuf(e: JagdEreignis, u: Umstand): Antwort {
 }
 
 export function klaengeZu(e: JagdEreignis, u: Umstand): readonly Klangname[] {
-  // Leer bei einem Geräusch oder Spiel, das erst ein neuerer Server kennt.
+  // Leer bei einem Durchgang oder Spiel, das erst ein neuerer Server kennt.
   const a = antwortAuf(e, u) as Antwort | undefined;
   return !a ? [] : typeof a === 'string' ? [a] : 'stumm' in a ? [] : a;
 }

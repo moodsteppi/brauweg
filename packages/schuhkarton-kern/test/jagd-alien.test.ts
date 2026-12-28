@@ -386,7 +386,7 @@ describe('Pannen bremsen die Hand', () => {
     r.welt.alien.pannen.push({ spiel: 'fliege', seit: r.welt.zeit });
     tippe(r, FREI);
     while (!gemeldet(r, 'fehlgriff').length) r.schritt();
-    assert.ok(Math.abs(r.welt.alien.griffPause - ALIEN.fehlgriffPause * PANNE.kitzeln) < 1e-6);
+    assert.ok(Math.abs(r.welt.alien.griffPause - ALIEN.fehlgriffPause * PANNE.zaeh) < 1e-6);
     const weg = (nass: boolean): number => {
       const q = runde();
       if (nass) q.welt.alien.pannen.push({ spiel: 'socken', seit: q.welt.zeit });
@@ -395,6 +395,6 @@ describe('Pannen bremsen die Hand', () => {
       takte(q, 20);
       return q.welt.alien.hand.x - FREI.x;
     };
-    assert.ok(Math.abs(weg(true) / weg(false) - PANNE.kalt) < 0.05);
+    assert.ok(Math.abs(weg(true) / weg(false) - PANNE.langsam) < 0.05);
   });
 });

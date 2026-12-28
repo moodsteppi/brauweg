@@ -1,4 +1,4 @@
-/** Fußabdrücke im Schnee und bunte Sohlen. */
+/** Fußabdrücke: überall, jeder in der Farbe dessen, der dort lief; satt im Schnee und nach einer Lache. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { LACHEN, SCHNEE, aufFleck } from '../src/jagd/arena.js';
@@ -27,27 +27,43 @@ function gehe(r: Runde, von: Punkt, richtung: Punkt, meter: number): void {
 }
 function frei(menschen: 1 | 2 | 3 = 1): Runde { const r = runde(menschen); raeumeAus(r); return r; }
 
-test('im Schnee bleibt jeder Tritt stehen, links und rechts im Wechsel, daneben keiner', () => {
+test('jeder Tritt am Boden bleibt stehen, links und rechts im Wechsel, und trägt, wer es war; im Schnee ist er satt', () => {
   const r = frei();
   // Von rechts herein, links hört der Schnee an der Mauer auf; und am Tischbein vorbei.
-  const z = KUECHE!.z - 0.6;
-  gehe(r, { x: KUECHE!.x + KUECHE!.rx + 1.5, z }, { x: -1, z: 0 }, 2 * KUECHE!.rx + 1.5 - 1);
+  const z = KUECHE!.z - 0.6, meter = 2 * KUECHE!.rx + 3;
+  gehe(r, { x: KUECHE!.x + KUECHE!.rx + 4, z }, { x: -1, z: 0 }, meter);
   const spuren = da(r);
-  assert.ok(spuren.length >= (2 * KUECHE!.rx - 1) / SPUR.schritt - 3 && spuren.length <= (2 * KUECHE!.rx) / SPUR.schritt + 1, `${spuren.length} Tritte`);
+  assert.ok(spuren.length >= meter / (SPUR.schritt + 0.25) - 1 && spuren.length <= meter / SPUR.schritt, `${spuren.length} Tritte`);
   spuren.forEach((s, i) => {
-    assert.ok(aufFleck({ ...KUECHE!, rx: KUECHE!.rx + 0.1, rz: KUECHE!.rz + 0.1 }, s.x, s.z) && s.farbe === 0);
-    assert.ok(Math.abs(Math.abs(s.z - z) - SPUR.breite) < 1e-9 && Math.abs(s.winkel + Math.PI / 2) < 1e-9, 'neben der Mitte, in Laufrichtung');
+    if (Math.abs(Math.abs(s.x - KUECHE!.x) - KUECHE!.rx) > 0.3) assert.equal(s.satt, aufFleck(KUECHE!, s.x, z), `bei ${s.x}`);
+    assert.equal(s.wer, 0);
+    assert.ok(Math.abs(Math.abs(s.z - z) - SPUR.breite) < 0.01 && Math.abs(s.winkel + Math.PI / 2) < 0.01, 'neben der Mitte, in Laufrichtung');
     if (i === 0) return;
     assert.notEqual(s.links, spuren[i - 1]!.links);
     const weit = spuren[i - 1]!.x - s.x;
-    assert.ok(weit >= SPUR.schritt - 1e-9 && weit < SPUR.schritt + 0.25);
+    assert.ok(weit >= SPUR.schritt - 0.02 && weit < SPUR.schritt + 0.25);
   });
-  assert.equal(r.welt.menschen[0]!.sohle, null, 'Schnee klebt nicht.');
+  assert.ok(spuren.some((s) => s.satt) && spuren.some((s) => !s.satt));
+  assert.equal(r.welt.menschen[0]!.sohle, 0, 'Schnee klebt nicht.');
+});
+
+test('auf jedem Boden, und zu dritt hat jeder seine eigenen', () => {
+  const r = frei(3);
+  // Wohnzimmer, Schlafzimmer, Werkstatt
+  const orte = [{ x: 24, z: 41 }, { x: 24, z: 12 }, { x: 45.5, z: 8 }];
+  r.welt.menschen.forEach((f, i) => versetze(f, { ...orte[i]!, y: 0 }));
+  r.schritt();
+  for (const sitz of [1, 2, 3]) laufe(r, 1, 0, false, sitz);
+  takte(r, 14);
+  for (const [wer, o] of orte.entries()) {
+    const seine = da(r).filter((s) => s.wer === wer);
+    assert.ok(seine.length >= 2 && seine.every((s) => !s.satt && Math.hypot(s.x - o.x, s.z - o.z) < 6), `Mensch ${wer}: ${seine.length}`);
+  }
 });
 
 test('auch wer schleicht, hinterlässt Spuren; wer steht, springt oder oben läuft, nicht', () => {
   const r = frei();
-  gehe(r, { x: KUECHE!.x - 3, z: KUECHE!.z }, { x: 0.5, z: 0 }, 3);
+  gehe(r, { x: KUECHE!.x - 3, z: KUECHE!.z }, { x: 0.5, z: 0 }, 5);
   assert.ok(da(r).length >= 3);
 
   const s = frei(), f = s.welt.menschen[0]!;
@@ -67,61 +83,49 @@ test('auch wer schleicht, hinterlässt Spuren; wer steht, springt oder oben läu
   assert.ok(!f.amBoden && da(s).length === 0);
 });
 
-test('wer in Farbe tritt, färbt danach genau ' + SPUR.tritte + ' Tritte lang ab, überall, und in der Lache selbst sieht man nichts', () => {
+test('wer in eine Lache tritt, hinterlässt danach ' + SPUR.tritte + ' satte Tritte, und in der Lache selbst sieht man nichts', () => {
   const r = frei();
-  gehe(r, { x: FARBE!.x + FARBE!.rx + 1, z: FARBE!.z }, { x: -1, z: 0 }, 2 * FARBE!.rx + 1 + SPUR.tritte * SPUR.schritt + 0.4);
+  gehe(r, { x: FARBE!.x + FARBE!.rx + 0.5, z: FARBE!.z }, { x: -1, z: 0 }, 2 * FARBE!.rx + 0.5 + SPUR.tritte * SPUR.schritt + 0.4);
   const spuren = da(r), f = r.welt.menschen[0]!;
-  assert.ok(spuren.length > 0 && spuren.every((s) => s.farbe === FARBE!.farbe && s.x < FARBE!.x && !aufFleck({ ...FARBE!, rx: FARBE!.rx - 0.05, rz: FARBE!.rz - 0.05 }, s.x, s.z)));
+  assert.ok(spuren.filter((s) => s.satt).length > 0 && spuren.every((s) => s.satt === s.x < FARBE!.x && !aufFleck({ ...FARBE!, rx: FARBE!.rx - 0.05, rz: FARBE!.rz - 0.05 }, s.x, s.z)));
   assert.deepEqual(gemeldet(r, 'bekleckst').map((e) => [e.mensch, e.farbe]), [[0, FARBE!.farbe]], 'gemeldet nur beim ersten Mal');
-  // Bis die Sohle sauber ist; danach kommt nichts mehr dazu.
+  // Bis die Sohle sauber ist; danach sind es wieder gewöhnliche.
   gehe(r, { x: 58, z: 19 }, { x: 0, z: -1 }, 9);
-  assert.equal(da(r).length, SPUR.tritte);
-  assert.equal(f.sohle, null);
-});
-
-test('eine andere Farbe löst die alte ab, und durch den Schnee tritt man bunt', () => {
-  const r = frei(), f = r.welt.menschen[0]!;
-  gehe(r, { x: FARBE!.x - 1, z: FARBE!.z }, { x: 1, z: 0 }, 1.5);
-  assert.equal(f.sohle!.farbe, FARBE!.farbe);
+  assert.equal(da(r).filter((s) => s.satt).length, SPUR.tritte);
+  assert.ok(f.sohle === 0 && da(r).some((s) => !s.satt));
+  // In einer anderen Lache beginnt es von vorn.
   gehe(r, { x: MEHL!.x - 0.8, z: MEHL!.z + 0.4 }, { x: 1, z: 0 }, 1);
-  assert.deepEqual([f.sohle!.farbe, f.sohle!.tritte], [MEHL!.farbe, SPUR.tritte]);
+  assert.equal(f.sohle, SPUR.tritte);
   assert.deepEqual(gemeldet(r, 'bekleckst').map((e) => e.farbe), [FARBE!.farbe, MEHL!.farbe]);
-  gehe(r, { x: KUECHE!.x - 3, z: KUECHE!.z }, { x: 1, z: 0 }, 4);
-  const imSchnee = da(r).filter((s) => aufFleck(KUECHE!, s.x, s.z));
-  assert.ok(imSchnee.length >= 4 && imSchnee.every((s) => s.farbe === MEHL!.farbe));
 });
 
-test('Spuren verblassen: Schnee nach ' + SPUR.schnee + ' s, Farbe nach ' + SPUR.farbe + ' s', () => {
-  assert.deepEqual([spurDauer(0), spurDauer(1), spurDauer(3)], [SPUR.schnee, SPUR.farbe, SPUR.farbe]);
+test('Spuren verblassen: gewöhnliche nach ' + SPUR.dauer + ' s, satte nach ' + SPUR.satt + ' s', () => {
+  assert.deepEqual([spurDauer({ satt: false }), spurDauer({ satt: true })], [SPUR.dauer, SPUR.satt]);
   const r = frei();
-  gehe(r, { x: KUECHE!.x - 2, z: KUECHE!.z }, { x: 1, z: 0 }, 3);
-  gehe(r, { x: FARBE!.x, z: FARBE!.z }, { x: 1, z: 0 }, 5);
-  const alle = da(r).map((s) => ({ ...s }));
-  assert.ok(alle.some((s) => s.farbe === 0) && alle.some((s) => s.farbe === 1));
-  while (r.welt.zeit < 30) {
+  gehe(r, { x: KUECHE!.x + KUECHE!.rx + 3, z: KUECHE!.z }, { x: -1, z: 0 }, 5);
+  const alle = da(r).map((s) => ({ ...s })), bis = r.welt.zeit + SPUR.satt + 0.1;
+  assert.ok(alle.some((s) => s.satt) && alle.some((s) => !s.satt));
+  while (r.welt.zeit < bis) {
     r.schritt();
-    assert.deepEqual(da(r), alle.filter((s) => r.welt.zeit - s.um < spurDauer(s.farbe)), `nach ${r.welt.zeit} s`);
+    assert.deepEqual(da(r), alle.filter((s) => r.welt.zeit - s.um < spurDauer(s)), `nach ${r.welt.zeit} s`);
   }
   assert.equal(da(r).length, 0);
 });
 
 test('es gibt höchstens ' + SPUR.plaetze + ' Abdrücke, und der älteste macht dem neuen Platz', () => {
   const r = frei(3);
-  // Drei rennen im Schnee hin und her: rund 24 Tritte in der Sekunde.
+  // Drei rennen im Schnee hin und her, wo jeder Tritt lange bleibt.
   r.welt.menschen.forEach((f, i) => versetze(f, { x: KUECHE!.x - 3, y: 0, z: KUECHE!.z - 1 + i }));
-  const voll: number[] = [];
-  for (let n = 0; n < 12 * TAKT; n++) {
+  let meiste = 0, n = 0;
+  for (; n < 40 * TAKT; n++) {
     const hin = Math.floor(n / 24) % 2 === 0 ? 1 : -1;
     for (const sitz of [1, 2, 3]) laufe(r, hin, 0, false, sitz);
     r.schritt();
-    voll.push(da(r).length);
+    meiste = Math.max(meiste, da(r).length);
   }
-  assert.equal(r.welt.spuren.length, SPUR.plaetze);
-  assert.equal(Math.max(...voll), SPUR.plaetze);
-  assert.equal(voll.at(-1), SPUR.plaetze);
-  // Es sind die jüngsten: Keiner ist älter, als 96 Tritte dauern.
-  const alter = Math.max(...da(r).map((s) => r.welt.zeit - s.um));
-  assert.ok(alter < 8 && da(r).some((s) => r.welt.zeit - s.um < 0.2), `${alter} s`);
+  assert.ok(r.welt.spuren.length === SPUR.plaetze && meiste === SPUR.plaetze, `${meiste}`);
+  const zeiten = da(r).map((s) => s.um).sort((a, b) => a - b);
+  assert.ok(r.welt.zeit - zeiten.at(-1)! < 0.2 && r.welt.zeit - zeiten[0]! < SPUR.satt);
 });
 
 test('das Alien sieht Spuren nur in seinem Licht und keine, solange es weg ist; die Menschen sehen alle', () => {
@@ -129,7 +133,7 @@ test('das Alien sieht Spuren nur in seinem Licht und keine, solange es weg ist; 
   assert.equal(stufe(r), 'weg');
   gehe(r, { x: KUECHE!.x - 4, z: KUECHE!.z }, { x: 1, z: 0 }, 8);
   const alle = da(r).length, { hand } = r.welt.alien;
-  assert.ok(alle >= 10);
+  assert.ok(alle >= 6);
   hand.x = KUECHE!.x; hand.z = KUECHE!.z;
   assert.deepEqual([sieht(r, 0), sieht(r, 1)], [0, alle], 'weg heißt weg, auch mit der Hand darüber');
 

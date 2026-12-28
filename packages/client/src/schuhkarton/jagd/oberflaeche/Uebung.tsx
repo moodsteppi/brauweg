@@ -104,7 +104,7 @@ function MenschSeite({ danachSpiel, onNochmal, onFertig }: Seite): ReactNode {
   const tun = (): void => { fuehle('halten'); u.tun(); };
   const springen = (an: boolean): void => { if (an) fuehle('druck'); eingabe.current.springen = an; };
   const tasten = useRef<Tasten | null>(null);
-  tasten.current = { tun, springen, zurueck: onFertig, ziffer: () => false };
+  tasten.current = { tun, springen, horchen: () => undefined, karte: () => undefined, zurueck: onFertig, ziffer: () => false };
   useEffect(() => verbindeTasten(() => tasten.current!), []);
   useEffect(() => {
     const { unten } = eingabe.current;
@@ -117,7 +117,7 @@ function MenschSeite({ danachSpiel, onNochmal, onFertig }: Seite): ReactNode {
     return () => { window.removeEventListener('keydown', runter); window.removeEventListener('keyup', hoch); window.removeEventListener('blur', weg); };
   }, []);
 
-  const tat = u.tat(), stelle = u.ausgang ? null : u.stelle, stick = eingabe.current.stick, ton: Ton = u.zuruf ? (u.zuruf.text === 'istWeg' ? 'gross' : 'wichtig') : 'ruhig';
+  const tat = u.tat(), stelle = u.ausgang ? null : u.stelle, stick = eingabe.current.stick, ton: Ton = u.zuruf ? (u.zuruf.text === 'istWeg' ? 'gross' : u.zuruf.text === 'gehoert' ? 'warnung' : 'wichtig') : u.aufgabe === 'stillhalten' ? 'wichtig' : 'ruhig';
   // Beim Knacken steht der Satz auf der Karte, und unterwegs gibt es nichts zu tun.
   const satz = stelle || u.gang ? '' : u.zuruf ? t(`schuhkarton.jagd.${u.zuruf.text === 'istWeg' ? 'hinweis.istWeg' : `uebung.${u.zuruf.text}`}`) : t(`schuhkarton.jagd.uebung.${u.aufgabe}`);
   return (
@@ -161,9 +161,9 @@ function AlienSeite({ danachSpiel, onNochmal, onFertig }: Seite): ReactNode {
   useLauf((dt) => u.schritt(dt));
   useWeiter(u.n);
   const spuere = (tu: () => void) => (): void => { fuehle('halten'); tu(); };
-  const greifen = spuere(() => u.greifeNaechsten()), schlag = spuere(() => u.schlage());
+  const greifen = spuere(() => u.greifeNaechsten()), schlag = spuere(() => u.schlage()), horchen = spuere(() => u.horche());
   const tasten = useRef<Tasten | null>(null);
-  tasten.current = { tun: greifen, springen: (an) => { if (an) schlag(); }, zurueck: onFertig, ziffer: () => false };
+  tasten.current = { tun: greifen, springen: (an) => { if (an) schlag(); }, horchen, karte: () => undefined, zurueck: onFertig, ziffer: () => false };
   useEffect(() => verbindeTasten(() => tasten.current!), []);
   return (
     <Rahmen rolle="alien" n={u.n} von={u.aufgaben.length} zeit={u.zeit} ausgang={u.ausgang} danachSpiel={danachSpiel} onNochmal={onNochmal} onFertig={onFertig}
@@ -172,7 +172,7 @@ function AlienSeite({ danachSpiel, onNochmal, onFertig }: Seite): ReactNode {
       {!u.ausgang && (
         <div className="skj-ebene" data-aufgabe={u.aufgabe}>
           <Pannen pannen={u.dunkel ? ['kabel'] : []} onReparieren={spuere(() => u.repariere())} />
-          <AlienKnoepfe alien={{ uebersicht: false, voll: u.voll, faust: u.pause > 0 ? 1 - u.pause / UEBUNGSPAUSE : null }} onGreifen={greifen} onSchlag={schlag} />
+          <AlienKnoepfe alien={{ uebersicht: false, voll: u.voll, faust: u.pause > 0 ? 1 - u.pause / UEBUNGSPAUSE : null, faustlos: null, horchen: null, taub: null }} onGreifen={greifen} onSchlag={schlag} onHorchen={horchen} />
         </div>
       )}
     </Rahmen>

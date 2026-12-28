@@ -1,10 +1,16 @@
 import { BODEN, FEST_GANZ as FEST, INNEN, TIEFE, dingFlaeche, festmacher, flaecheUnter, istFrei, obersteFlaeche } from '../src/jagd/arena.js';
 import { menschSchritt, neueLauffigur, type Vorfall } from '../src/jagd/bewegung.js';
 import { Runde } from '../src/jagd/runde.js';
-import { drehung, zeigerOrt } from '../src/jagd/knackspiele.js';
-import type { DingStand, Eingabe, Ereignis, Flaeche, Knackaufgabe, KnackZug, Lauffigur, Punkt, Punkt3, Rechteck, SitzVorgabe } from '../src/jagd/typen.js';
+import { knackzug, neueKnackhand } from '../src/jagd/bots/knacker.js';
+import { MENSCHEN, type MenschStaerke } from '../src/jagd/bots/werte.js';
+import { neueKnackaufgabe } from '../src/jagd/knack/index.js';
+import { bedeckt } from '../src/jagd/knack/latten.js';
+import { zeigt } from '../src/jagd/knack/merken.js';
+import { gruen, zeigerOrt } from '../src/jagd/knack/schloss.js';
+import type { DingStand, Eingabe, Ereignis, Flaeche, KnackArt, Knackaufgabe, KnackSicht, KnackZug, Lauffigur, Mensch, Punkt, Punkt3, Rechteck, SitzVorgabe } from '../src/jagd/typen.js';
 import { menschAnSitz } from '../src/jagd/welt.js';
-import { ALIEN, DT, KNACK, MENSCH } from '../src/jagd/werte.js';
+import { ALIEN, DT, KNACKFELD, MENSCH } from '../src/jagd/werte.js';
+import { zufallAus } from '../src/zufall.js';
 
 export const sitze = (menschen: 1 | 2 | 3, bot = false): SitzVorgabe[] => [
   { rolle: 'alien', name: 'Alien', bot },
@@ -53,38 +59,32 @@ export function falschGestellt(dinge: readonly DingStand[]): string | null {
 
 // ---------------------------------------------------------------- Knacken
 
-/** Der nächste richtige Zug, sobald er richtig ist; null = noch warten. */
-export function guterZug(a: Knackaufgabe, zeit: number): KnackZug | null {
+/** Spielt fehlerlos und zügig: So schnell ist ein geübter Mensch, wenn er weiß, was kommt. */
+export const GEUEBT: MenschStaerke = { ...MENSCHEN.schwer, ansehen: [0.15, 0.15], zug: [0.25, 0.25], hebel: [0.12, 0.12], verzieht: 0 };
+export const knackSicht = (f: Mensch): KnackSicht | null => f.knack && f.tutAn && { ziel: f.tutAn, aufgabe: f.knack.aufgabe, nr: f.knack.nr, gesperrtBis: f.knack.gesperrtBis };
+/** Setzt jemanden, der schon knackt, an dieses Spiel. */
+export function gib(r: Runde, f: Mensch, art: KnackArt, zufall = zufallAus(5)): void {
+  Object.assign(f.knack!, { aufgabe: neueKnackaufgabe(art, zufall, r.welt.zeit), seit: r.welt.zeit, gezaehlt: 0, gesperrtBis: 0 });
+}
+/** Ein Zug, der sicher danebengeht, oder null: Beim Schloss wartet der Aufrufer, bis der Zeiger draußen ist; beim Wischen, am Tresor und an der Wippe ist kein Zug für sich ein Fehler. */
+export function falscherZug(a: Knackaufgabe, um: number): KnackZug | null {
   switch (a.art) {
-    case 'schloss': { const z = zeigerOrt(a, zeit); return z >= a.von && z <= a.bis ? { spiel: 'schloss', um: zeit } : null; }
-    case 'hebel': return { spiel: 'hebel', seite: a.dran ?? 'links' };
-    case 'pfeile': return { spiel: 'pfeile', richtung: a.folge[a.stelle]! };
-    case 'schraube': {
-      if (a.haeltSeit === null) return { spiel: 'schraube', haelt: true, um: zeit };
-      const w = drehung(a, zeit);
-      return w >= a.von && w <= a.bis ? { spiel: 'schraube', haelt: false, um: zeit } : null;
-    }
+    case 'schloss': { const { von, bis } = gruen(a); return [um, um - DT, um + DT].every((t) => { const z = zeigerOrt(a, t); return z < von || z > bis; }) ? { spiel: 'schloss', um } : null; }
+    case 'hebel': return a.dran && { spiel: 'hebel', seite: a.dran === 'links' ? 'rechts' : 'links', um };
+    case 'latten': { const nr = a.bretter.findIndex((_, i) => !a.weg[i] && bedeckt(a, i)); return nr < 0 ? null : { spiel: 'latten', nr, um }; }
+    case 'draht': return { spiel: 'draht', punkte: [a.spitze[0], a.spitze[1] < KNACKFELD.h / 2 ? 0 : KNACKFELD.h], um };
+    case 'merken': return zeigt(a, um) ? null : { spiel: 'merken', feld: [0, 1, 2, 3].find((i) => !a.ziele.includes(i))!, um };
+    default: return null;
   }
 }
-/** Ein Zug, der sicher danebengeht. */
-export function falscherZug(a: Knackaufgabe, zeit: number): KnackZug {
-  switch (a.art) {
-    // Hier zählt der Zeitpunkt: Der Aufrufer wartet, bis der Zeiger draußen ist.
-    case 'schloss': return { spiel: 'schloss', um: zeit };
-    case 'hebel': return { spiel: 'hebel', seite: a.dran === 'links' ? 'rechts' : 'links' };
-    case 'pfeile': return { spiel: 'pfeile', richtung: a.folge[a.stelle] === 'hoch' ? 'runter' : 'hoch' };
-    case 'schraube': return { spiel: 'schraube', haelt: a.haeltSeit === null, um: zeit };
-  }
-}
-/** Jeder dieser Sitze zieht richtig, sobald er darf, bis `fertig` gilt. Liefert die Takte, die es gedauert hat. */
+/** Jeder dieser Sitze spielt fehlerlos, bis `fertig` gilt. Liefert die Takte, die es gedauert hat. */
 export function knackeBis(r: Runde, wer: readonly number[], fertig: () => boolean, hoechstens = 1200): number {
-  const zuletzt = new Map<number, number>();
+  const haende = new Map(wer.map((sitz) => [sitz, neueKnackhand()])), zufall = zufallAus(3);
   for (let n = 0; n < hoechstens; n++) {
     if (fertig()) return n;
-    for (const sitz of wer) {
-      const f = menschAnSitz(r.welt, sitz)!, zug = f.knack && guterZug(f.knack.aufgabe, r.welt.zeit);
-      if (!f.knack || !zug || r.welt.zeit - (zuletzt.get(sitz) ?? -9) < KNACK[f.knack.aufgabe.art].abstand) continue;
-      if (r.handeln(sitz, { art: 'knack', nr: f.knack.nr + 1, zug })) zuletzt.set(sitz, r.welt.zeit);
+    for (const [sitz, hand] of haende) {
+      const f = menschAnSitz(r.welt, sitz)!, s = knackSicht(f), zug = s && knackzug(hand, s, r.welt.zeit, GEUEBT, zufall);
+      if (zug) r.handeln(sitz, { art: 'knack', nr: f.knack!.nr + 1, zug });
     }
     r.schritt();
   }

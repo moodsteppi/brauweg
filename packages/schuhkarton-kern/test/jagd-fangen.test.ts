@@ -4,10 +4,11 @@ import { DINGE, DURCHGAENGE, GLAESER, GLASMASS, MOEBEL, gangDauer, istFrei, raum
 import type { Runde } from '../src/jagd/runde.js';
 import type { EreignisInhalt, EreignisSicht, GlasNr, Kontext, Mensch, MenschId } from '../src/jagd/typen.js';
 import { loesen, versetze } from '../src/jagd/welt.js';
-import { ALIEN, DT, GLASWERTE, KNACK, MENSCH, RUNDE, TAKT, TRAGEN } from '../src/jagd/werte.js';
+import { ALIEN, DT, GLASWERTE, KNACKEN, MENSCH, RUNDE, TAKT, TRAGEN } from '../src/jagd/werte.js';
 import { TITEL, type Auszeichnung } from '../src/jagd/wertung.js';
 import { zufallAus } from '../src/zufall.js';
-import { greife, guterZug, handUeber, knackeBis, raeumeAus, rundeMitAlien, takte } from './jagd-hilfe.js';
+import { knackzug, neueKnackhand } from '../src/jagd/bots/knacker.js';
+import { GEUEBT, falscherZug, greife, handUeber, knackSicht, knackeBis, raeumeAus, rundeMitAlien, takte } from './jagd-hilfe.js';
 
 // ---------------------------------------------------------------- Handgriffe
 // Die Tests stellen die Hand selbst hin und packen nach dem Vertrag von alien-hand.ts zu. Sie steht dabei immer dort, wohin
@@ -198,9 +199,8 @@ beide('befreien: 14 Züge am Hebel, zusammen gezählt; zu zweit geht es doppelt 
     return n;
   };
   const allein = dauer([1]), beide = dauer([1, 2]);
-  // Schneller als `abstand` kann auch der beste Finger nicht.
-  assert.ok(allein * DT >= (GLASWERTE.zuege - 1) * KNACK.hebel.abstand - 1e-9, `${allein}`);
-  assert.ok(Math.abs(beide - allein / 2) <= 2, `${allein} ${beide}`);
+  assert.ok(allein * DT >= KNACKEN.mindestens && allein * DT < 3, `${allein}`);
+  assert.ok(Math.abs(beide - allein / 2) <= 3, `${allein} ${beide}`);
 });
 
 beide('nur daneben zu stehen befreit niemanden, und ein falscher Zug kostet Zeit, aber nichts, was schon geschafft ist', () => {
@@ -211,9 +211,9 @@ beide('nur daneben zu stehen befreit niemanden, und ein falscher Zug kostet Zeit
   takte(r, sekunden(3));
   assert.deepEqual([r.welt.glaeser[0]!.fortschritt, r.welt.glaeser[0]!.befreier], [0, [1]]);
   knackeBis(r, [2], () => r.welt.glaeser[0]!.fortschritt > 0.4);
-  const bisher = r.welt.glaeser[0]!.fortschritt, k = mensch(r, 1).knack!, zug = guterZug(k.aufgabe, 0) as { spiel: 'hebel'; seite: 'links' | 'rechts' };
+  const bisher = r.welt.glaeser[0]!.fortschritt, k = mensch(r, 1).knack!;
   r.schritt();
-  assert.ok(r.handeln(2, { art: 'knack', nr: k.nr + 1, zug: { spiel: 'hebel', seite: zug.seite === 'links' ? 'rechts' : 'links' } }));
+  assert.ok(r.handeln(2, { art: 'knack', nr: k.nr + 1, zug: falscherZug(k.aufgabe, r.welt.zeit)! }));
   assert.ok(k.gesperrtBis > r.welt.zeit && r.welt.glaeser[0]!.fortschritt === bisher);
   ziehe(r, [1]);
 });
@@ -424,7 +424,7 @@ beide('ein Bot übernimmt einen Gefangenen, in der Hand und im Glas: Der Weg hin
 nachVertrag('niemand hängt je ohne Ausweg fest: 18 wilde Runden, jede Figur, jeder Takt', () => {
   let faenge = 0, befreit = 0, frei = 0, dreimal = 0;
   for (let nr = 0; nr < 18; nr++) {
-    const zahl = ((nr % 3) + 1) as 1 | 2 | 3, r = runde(zahl, nr), zufall = zufallAus(1000 + nr), inHand = [0, 0, 0], imGlas = [0, 0, 0];
+    const zahl = ((nr % 3) + 1) as 1 | 2 | 3, r = runde(zahl, nr), zufall = zufallAus(1000 + nr), inHand = [0, 0, 0], imGlas = [0, 0, 0], haende = [0, 1, 2].map(() => neueKnackhand());
     // In der Hälfte der Runden steht das Haus offen, sonst käme in dem Durcheinander niemand hinaus.
     if (nr % 2) for (const d of r.welt.durchgaenge) d.zustand = 'offen';
     while (!r.vorbei) {
@@ -432,7 +432,7 @@ nachVertrag('niemand hängt je ohne Ausweg fest: 18 wilde Runden, jede Figur, je
       for (const f of w.menschen) {
         if (f.ort === 'frei') continue;
         const p = zufall(), los = f.imGlas === null && f.zustand !== 'zappelt' && !f.gang;
-        if (f.knack && p < 0.3) { const zug = guterZug(f.knack.aufgabe, w.zeit); if (zug) r.handeln(f.sitz, { art: 'knack', nr: f.knack.nr + 1, zug }); }
+        if (f.knack && f.tutAn && p < 0.3) { const zug = knackzug(haende[f.id]!, knackSicht(f)!, w.zeit, GEUEBT, zufall); if (zug) r.handeln(f.sitz, { art: 'knack', nr: f.knack.nr + 1, zug }); }
         else if (p < 0.02) tun(r, f.id);
         else if (p < 0.05) zappeln(r, f.id);
         else if (p < 0.06) r.handeln(f.sitz, { art: 'laufen', x: zufall() * 2 - 1, z: zufall() * 2 - 1, springen: zufall() < 0.5 });

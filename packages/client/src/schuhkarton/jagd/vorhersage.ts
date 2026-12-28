@@ -13,7 +13,7 @@
 import { amHohenVorbei, festmacher, handweg } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { menschSchritt, wirdGefuehrt, type Vorfall } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import type { Aktion, AlienSicht, Eingabe, Lauffigur, Punkt, Punkt3, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { ALIEN, DT, PANNE } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { ALIEN, DT, PANNE, STOERT } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { kurz } from './kamera';
 
@@ -279,9 +279,9 @@ export class Handfuehrung {
       this.still = this.nach = 0;
       return { ...o };
     }
-    // Wie im Kern: durch die Tür ins andere Zimmer, auf einen Griff hin schneller, mit nassen Socken langsamer.
+    // Wie im Kern: durch die Tür ins andere Zimmer, auf einen Griff hin schneller, mit kalten Füßen langsamer.
     const ziel = handweg(o, amHohenVorbei(wohin)), dx = ziel.x - o.x, dz = ziel.z - o.z, d = Math.hypot(dx, dz);
-    const tempo = ALIEN.handTempo * (this.auftrag?.art === 'greifen' ? ALIEN.sprint : 1) * (stand.pannen.some((p) => p.spiel === 'socken') ? PANNE.kalt : 1);
+    const tempo = ALIEN.handTempo * (this.auftrag?.art === 'greifen' ? ALIEN.sprint : 1) * (stand.pannen.some((p) => STOERT[p.spiel] === 'langsam') ? PANNE.langsam : 1);
     if (d > 1e-6) { const f = Math.min(1, (tempo * dt) / d); Object.assign(o, amHohenVorbei({ x: o.x + dx * f, z: o.z + dz * f })); }
     this.still = d < 0.02 ? this.still + dt : 0;
     const uneins = this.still > NACHGEBEN && Math.hypot(server.x - o.x, server.z - o.z) > (this.gefuehrt ? UNEINS.gefuehrt : UNEINS.frei);

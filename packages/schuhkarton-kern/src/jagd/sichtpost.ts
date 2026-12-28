@@ -78,7 +78,7 @@ function laufeWeiter(alt: Sicht): Sicht {
   const { eigen } = alt.alien;
   return {
     ...alt, takt: alt.takt + 1, zeit, uhr: { ...alt.uhr, rest, phase }, ereignisse: [],
-    alien: eigen ? { ...alt.alien, eigen: { griffPause: ablaufend(eigen.griffPause), schlagPause: ablaufend(eigen.schlagPause) } } : alt.alien,
+    alien: eigen ? { ...alt.alien, eigen: { griffPause: ablaufend(eigen.griffPause), schlagPause: ablaufend(eigen.schlagPause), horchPause: ablaufend(eigen.horchPause) } } : alt.alien,
   };
 }
 
@@ -103,7 +103,8 @@ export class Sichtsender {
   nachricht(sicht: Sicht): string {
     const alt = this.da;
     // Eine eigene Fassung: Die Runde darf an ihrer weiterrechnen, ohne dass sich hier mitverschiebt, was das Gerät hat.
-    this.da = structuredClone(sicht);
+    // Nur die Abdrücke nicht: Die ändern sich nie, und dasselbe Objekt ist beim Vergleichen sofort gleich.
+    this.da = { ...structuredClone({ ...sicht, spuren: [] }), spuren: [...sicht.spuren] };
     if (!alt) return JSON.stringify({ t: 'sicht', voll: true, s: sicht });
     const s: { [feld: string]: Aenderung } = {};
     const sammle = (vermutet: Sicht, vorne: boolean): void => {

@@ -7,7 +7,9 @@
  */
 import { imKleinhaus } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { alleSchluessel } from '@brauweg/schuhkarton-kern/jagd/tun';
-import type { MenschSicht, PflichtStufe, Phase, Sicht, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { wellenankunft } from '@brauweg/schuhkarton-kern/jagd/horchen';
+import type { MenschId, MenschSicht, PflichtStufe, Phase, Punkt, Sicht, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { HORCHEN, STOERT } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { inDerHand, schluesselFehlen, wirdAngehoben, type Tat } from './tun';
 
@@ -32,16 +34,27 @@ export interface Seit {
   reparaturen: number;
   wuerfe: number;
   liegt: boolean;
-  /** Von so viel läuft die Pause der Faust gerade herunter; 0, solange sie bereit ist. */
+  /** Von so viel läuft die Pause der Faust und die des Horchens gerade herunter; 0, solange sie bereit sind. */
   faustPause: number;
+  horchPause: number;
+  /** Die letzte Schallwelle: losgelaufen, und durchs ganze Haus durch. */
+  horchtVon: number | null;
+  horchtBis: number | null;
   /** Zeit der letzten Sicht: Springt sie zurück, hat eine neue Runde begonnen. */
   zuletzt: number;
 }
+
+/** Wen das Horchen verraten hat. `um` ist Spielzeit. */
+export interface Echo extends Punkt { mensch: MenschId; um: number }
+/** Was zu hören war. Es steht in keiner Sicht, sondern kommt als Vorfall; das Gerät merkt sich das Letzte davon. */
+export interface Gehoert { echos: readonly Echo[]; /** Da hat sich jemand beim Knacken vertan. Spielzeit, null = noch nie. */ gescheppert: number | null }
+export const STILLE: Gehoert = { echos: [], gescheppert: null };
 
 /** Bei jeder neuen Sicht: seit wann etwas gilt und wie oft es schon war. */
 export function merke(vorher: Seit | null, sicht: Sicht): Seit {
   const { zeit, ich, alien } = sicht, alt = vorher && zeit >= vorher.zuletzt ? vorher : null;
   const stufe = alien.pflicht?.stufe ?? null, { phase } = sicht.uhr, liegt = sicht.menschen.some((m) => m.id === ich.mensch && m.zustand === 'geworfen');
+  const { horcht } = alien, liefSchon = alt !== null && alt.horchtVon !== null && alt.horchtBis === null;
   return {
     stufe, stufeSeit: alt?.stufe === stufe ? alt.stufeSeit : zeit,
     phase, phaseSeit: alt?.phase === phase ? alt.phaseSeit : zeit,
@@ -51,19 +64,22 @@ export function merke(vorher: Seit | null, sicht: Sicht): Seit {
     wuerfe: (alt?.wuerfe ?? 0) + (liegt && !alt?.liegt ? 1 : 0),
     liegt,
     faustPause: alien.eigen?.schlagPause ? Math.max(alt?.faustPause ?? 0, alien.eigen.schlagPause) : 0,
+    horchPause: alien.eigen?.horchPause ? Math.max(alt?.horchPause ?? 0, alien.eigen.horchPause) : 0,
+    horchtVon: horcht?.seit ?? alt?.horchtVon ?? null,
+    horchtBis: horcht ? null : liefSchon ? zeit : alt?.horchtBis ?? null,
     zuletzt: zeit,
   };
 }
 
 /** So lange stehen die kurzen Hinweise (Sekunden). */
-export const KURZ = { raus: 5, istWeg: 2.5, endspurt: 4, ziel: 6, panne: 4, wahl: 6, suchen: 4 } as const;
+export const KURZ = { raus: 5, istWeg: 2.5, endspurt: 4, ziel: 6, panne: 4, wahl: 6, suchen: 5, gehoert: 2.5 } as const;
 /** Hebt oder pustet die Hand so nah etwas weg, ist es das eigene Versteck. */
 const MEIN_VERSTECK = 2.4;
 
 const ruhig = (text: string, n?: number): Hinweis => (n === undefined ? { text, ton: 'ruhig' } : { text, ton: 'ruhig', n });
 const frisch = (zeit: number, seit: number | null, dauer: number): boolean => seit !== null && zeit - seit < dauer;
 
-export function hinweisMensch(sicht: Sicht, ich: MenschSicht | null, tat: Tat | null, seit: Seit): Hinweis | null {
+export function hinweisMensch(sicht: Sicht, ich: MenschSicht | null, tat: Tat | null, seit: Seit, { echos }: Gehoert = STILLE): Hinweis | null {
   if (sicht.ergebnis || sicht.uhr.phase === 'ende') return null;
   const { zeit, alien } = sicht, stufe = alien.pflicht?.stufe ?? null;
   if (!ich || !tat) return ruhig(sicht.stand.some((s) => s.lage !== 'frei') ? 'freiWarten' : 'frei');
@@ -77,6 +93,12 @@ export function hinweisMensch(sicht: Sicht, ich: MenschSicht | null, tat: Tat | 
   // Beim Anpfiff ist es schon beim Reparieren: Da zählt nur, dass man aus dem kleinen Haus kommt.
   if (zeit < KURZ.raus && stufe === 'weg') return imKleinhaus(ich.x, ich.z) ? { text: 'raus', ton: 'gross' } : null;
   if (stufe === 'geht' || (stufe === 'weg' && frisch(zeit, seit.stufeSeit, KURZ.istWeg))) return { text: 'istWeg', ton: 'gross' };
+  if (echos.some((e) => e.mensch === ich.id && frisch(zeit, e.um, KURZ.gehoert) && zeit >= e.um)) return { text: 'gehoert', ton: 'warnung' };
+  // Bis die Welle über einen hinweg ist. Danach darf man wieder laufen, auch wenn sie anderswo noch unterwegs ist.
+  if (alien.horcht && ich.imGlas === null && zeit < wellenankunft(alien.horcht, ich) + HORCHEN.nachsicht) {
+    if (ich.geheim?.verdeckt || ich.gang !== null) return ruhig('horchtVersteckt');
+    return { text: tat.laeuft ? 'horchtKnackt' : 'horcht', ton: 'gross' };
+  }
 
   if (ich.imGlas !== null) {
     if (tat.art === 'helfen') return ruhig('wirdBefreit');
@@ -98,7 +120,7 @@ export function hinweisMensch(sicht: Sicht, ich: MenschSicht | null, tat: Tat | 
   return null;
 }
 
-export function hinweisAlien(sicht: Sicht, seit: Seit): Hinweis | null {
+export function hinweisAlien(sicht: Sicht, seit: Seit, { echos, gescheppert }: Gehoert = STILLE): Hinweis | null {
   if (sicht.ergebnis || sicht.uhr.phase === 'ende') return null;
   const { zeit, alien } = sicht;
   // Solange es repariert, gehört der Schirm dem Minispiel.
@@ -108,5 +130,9 @@ export function hinweisAlien(sicht: Sicht, seit: Seit): Hinweis | null {
   if (seit.phase === 'endspurt' && frisch(zeit, seit.phaseSeit, KURZ.endspurt)) return { text: 'endspurtAlien', ton: 'wichtig' };
   if (seit.reparaturen === 1 && frisch(zeit, seit.stufeSeit, KURZ.suchen)) return { text: 'suchen', ton: 'wichtig' };
   if (alien.pannen.length && frisch(zeit, seit.panneSeit, KURZ.wahl)) return ruhig('wahl');
+  const { horchtVon, horchtBis } = seit;
+  if (horchtVon !== null && frisch(zeit, horchtBis, KURZ.gehoert) && !echos.some((e) => e.um >= horchtVon && e.um <= zeit)) return ruhig('nichtsGehoert');
+  const kannHorchen = !alien.horcht && !alien.eigen?.horchPause && !alien.pannen.some((p) => STOERT[p.spiel] === 'taub');
+  if (kannHorchen && frisch(zeit, gescheppert, KURZ.gehoert)) return ruhig('gescheppert');
   return null;
 }

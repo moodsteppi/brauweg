@@ -2,8 +2,8 @@
  * Eine Runde Fangjagd ohne Server, zum Spielen, Ansehen und Messen. Schalter in der Adresse:
  *   rolle=mensch|alien   menschen=1..3   guete=hoch|niedrig   startwert=<Zahl>
  *   lage=start|haus|wohn|kueche|schlaf|werk|tuer|garten|tisch|busch|schnee|farbe|kasten|klappe|fenster|luke|gitter|kriechen|mauseloch|
- *        hand|heben|wehen|schlag|liegt|truemmer|dunkel|rauch|kommt|glas|weit|voll|pflicht   stellt eine Szene; `weit` ist die Übersicht des
- *        Alien, `voll` das teuerste Bild
+ *        hand|heben|wehen|schlag|liegt|truemmer|dunkel|rauch|kommt|glas|weit|voll|pflicht|horchen|spuren   stellt eine
+ *        Szene; `weit` ist die Übersicht des Alien, `voll` das teuerste Bild, bei `horchen` klopft es alle vier Sekunden
  *   offen=1              alle Durchgänge stehen offen
  *   nurbild=1            ohne Anzeige und Eingabe, zum Ansehen des Hauses
  *   ab=<Sekunden>        so weit vorspulen
@@ -54,15 +54,15 @@ const handUeber = (x: number, z: number): void => { Object.assign(welt.alien.han
 const istDa = (x = 27, z = 34): void => { welt.alien.pflicht = null; Object.assign(welt.alien.hand, { x, z }); handUeber(x, z); };
 const panne = (spiel: SpielArt): void => { welt.alien.pannen = [{ spiel, seit: welt.zeit }]; };
 /** Der nächste Griff und der nächste Schlag gehen sofort. */
-const bereit = (): void => { Object.assign(welt.alien, { griffPause: 0, schlagPause: 0 }); };
+const bereit = (): void => { Object.assign(welt.alien, { griffPause: 0, schlagPause: 0, horchPause: 0 }); };
 const oeffne = (nr: number, auf = 0): void => { Object.assign(welt.durchgaenge[nr]!, { zustand: 'verriegelt', auf }); for (const k of welt.kaesten) if (k.zustand === 'zu') k.zustand = 'offen'; welt.schluessel.da = welt.schluessel.noetig; };
 /** Drückt in jeder Sekunde einmal „Tun“, bis etwas daraus wird. */
 const tutImmer = (): (() => void) => () => { if (welt.takt % TAKT === 0 && !welt.menschen[0]!.tutAn) runde.handeln(1, { art: 'tun' }); };
 /** Läuft im Kreis, damit Spuren entstehen. */
-const laeuftUm = (x: number, z: number, r: number): (() => void) => () => {
-  const w = welt.zeit * 0.9;
-  runde.handeln(1, { art: 'laufen', x: Math.cos(w), z: -Math.sin(w), springen: false, folge: welt.takt + 1 });
-  const m = welt.menschen[0]!;
+const laeuftUm = (x: number, z: number, r: number, nr = 0): (() => void) => () => {
+  const w = welt.zeit * 0.9 + nr * 2, m = welt.menschen[nr];
+  if (!m) return;
+  runde.handeln(nr + 1, { art: 'laufen', x: Math.cos(w), z: -Math.sin(w), springen: false, folge: welt.takt + 1 });
   if (Math.hypot(m.x - x, m.z - z) > r + 2) Object.assign(m, { x, z: z + r });
 };
 /** Alle so viele Sekunden einmal, gezählt ab jetzt. */
@@ -144,6 +144,21 @@ const LAGEN: Record<string, () => (() => void) | void> = {
     if (m) return () => { a.traegt = { id: m.id, seit: welt.zeit }; Object.assign(m, { zustand: 'zappelt', x: a.hand.x, y: a.hand.y, z: a.hand.z }); };
   },
   // Das Licht ist aus und das Alien geht hin; ab da laufen alle drei Stufen von selbst.
+  // Einer steht still, einer läuft in der Nähe, einer in der Küche: Von den beiden Läufern muss ein Echo kommen, vom ersten nicht.
+  horchen: () => {
+    istDa(28, 33);
+    setze(0, 22, 0, 29.6, 1.9); setze(1, 25, 0, 39); setze(2, 47, 0, 30);
+    const laeufer = [laeuftUm(25, 38, 1.4, 1), laeuftUm(47, 30, 1.4, 2)], horcht = alle(4, () => { runde.handeln(0, { art: 'horchen' }); });
+    return () => { for (const l of laeufer) l(); horcht(); };
+  },
+  // Drei sind eine Weile kreuz und quer durchs Wohnzimmer gelaufen.
+  spuren: () => {
+    istDa(26, 33);
+    setze(0, 22.6, 0, 35); setze(1, 24, 0, 30); setze(2, 28, 0, 37);
+    const laeufer = [laeuftUm(24.6, 33, 3.4), laeuftUm(26, 32, 2.6, 1), laeuftUm(27, 35, 3, 2)];
+    for (let i = 0; i < 12 * TAKT; i++) { for (const l of laeufer) l(); runde.schritt(); }
+    return () => { for (const l of laeufer) l(); };
+  },
   pflicht: () => { istDa(40, 14); panne('kabel'); setze(0, 44, 0, 14, 1.9); runde.handeln(0, { art: 'reparieren', spiel: 'kabel' }); },
 };
 if (wahl.get('offen') === '1') for (const d of welt.durchgaenge) d.zustand = 'offen';

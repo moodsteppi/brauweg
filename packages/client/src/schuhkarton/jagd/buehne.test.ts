@@ -57,7 +57,7 @@ const HAUSSTAND: Hausstand = { dinge: STEHT, waende: WAENDE.map(() => 0) };
 
 describe('Alien führen', () => {
   const alien = (m: Partial<AlienSicht> = {}): AlienSicht => ({
-    hand: { x: 8, y: 1.6, z: 16 }, geste: 'ruhig', anlauf: null, traegt: null, haelt: null, schlag: null, pannen: [], pflicht: null, ...m,
+    hand: { x: 8, y: 1.6, z: 16 }, geste: 'ruhig', anlauf: null, traegt: null, haelt: null, schlag: null, pannen: [], pflicht: null, horcht: null, ...m,
   });
   function stelle() {
     const getan: string[] = [], angaben: unknown[][] = [], figuren = new Map<number, Object3D>();

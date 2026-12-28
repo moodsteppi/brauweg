@@ -12,27 +12,35 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from 'react';
 
-import type { Aktion, Panne, PflichtSicht, PflichtStufe, SpielArt, SpielSicht, SpielZug } from '@brauweg/schuhkarton-kern/jagd/typen';
-import type { Urteil } from '@brauweg/schuhkarton-kern/jagd/spiele/index';
+import type { Aktion, OffeneAufgabe, Panne, PflichtSicht, PflichtStufe, SpielArt, SpielSicht, SpielZug } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { spielFertig, type Urteil } from '@brauweg/schuhkarton-kern/jagd/spiele/index';
 import { WEG } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { t } from '../../../i18n';
 import { FARBE } from '../../farben';
 import { fuehle } from '../../oberflaeche/fuehlbar';
-import { Annahme, MITTE, ausschnitt, feldFuer, jetzt, useBilder, useHochkant, type Ort, type Spielteil } from './Buehne';
+import { Buecher } from './Buecher';
+import { Annahme, MITTE, ausschnitt, feldFuer, jetzt, useBilder, useHochkant, type Offenteil, type Ort, type Spielteil } from './Buehne';
 import { Fliege } from './Fliege';
 import { Kabel } from './Kabel';
+import { Katze } from './Katze';
 import { Kessel } from './Kessel';
+import { Lampe } from './Lampe';
+import { Muell } from './Muell';
+import { Rohr } from './Rohr';
 import { Socken } from './Socken';
 import { Suppe } from './Suppe';
+import { Teller } from './Teller';
+import { Spieluhr, Vorausbuch, istOffen, type Stand } from './vorausbuch';
 import { Zugbuch, fortschritt, type Regung } from './zugbuch';
 import './minispiele.css';
 
 type Eigen = NonNullable<PflichtSicht['eigen']>;
 
 /** Der Rahmen reicht jedem Spiel nur die eigene Aufgabe; das weiß der Übersetzer hier nicht mehr. */
-const SPIEL_TEIL = { kessel: Kessel, fliege: Fliege, suppe: Suppe, kabel: Kabel, socken: Socken } as unknown as Record<SpielArt, ComponentType<Spielteil<SpielSicht>>>;
-
+const SPIEL_TEIL = {
+  kessel: Kessel, fliege: Fliege, suppe: Suppe, kabel: Kabel, socken: Socken, rohr: Rohr, muell: Muell, katze: Katze, teller: Teller, buecher: Buecher, lampe: Lampe,
+} as unknown as Record<SpielArt, ComponentType<Spielteil<SpielSicht> & Offenteil<OffeneAufgabe>>>;
 
 export interface MinispielVorgabe {
   pflicht: PflichtSicht | null | undefined;
@@ -52,7 +60,7 @@ export function Minispiel({ pflicht, pannen, zeit, tu }: MinispielVorgabe): Reac
 /** Wie weit eine Stufe beim ersten Blick schon war. Danach zählen die Bewegungen selbst weiter, sonst ruckten sie mit jeder Sicht. */
 const versatz = (sekunden: number): CSSProperties => ({ '--skm-seit': `${-Math.max(0, sekunden).toFixed(2)}s` }) as CSSProperties;
 
-interface Funke extends Ort { nr: number }
+interface Funke extends Ort { nr: number; nach: number }
 
 function Seite({ stufe, spiel, kaputt, eigen, zeit, tu }: { stufe: PflichtStufe; spiel: SpielArt; kaputt: boolean; eigen: Eigen; zeit: number; tu: MinispielVorgabe['tu'] }): ReactNode {
   const [, zeichneNeu] = useState(0);
@@ -66,10 +74,19 @@ function Seite({ stufe, spiel, kaputt, eigen, zeit, tu }: { stufe: PflichtStufe;
 
   // Ohne `zeit` in der Liste: Nur der erste Blick auf die Stufe zählt.
   const stil = useMemo(() => versatz(zeit - eigen.seit), [stufe, eigen.seit]);
-  const buch = useMemo(
-    () => (stufe === 'weg' ? new Zugbuch((nr, zug) => tuJetzt.current({ art: 'spiel', nr, zug }), Zugbuch.abstandFuer(spiel), jetzt()) : null),
-    [stufe === 'weg', spiel],
-  );
+  const uhr = useMemo(() => new Spieluhr(), []);
+  const buch = useMemo(() => {
+    if (stufe !== 'weg') return null;
+    const schicke = (nr: number, zug: SpielZug): void => tuJetzt.current({ art: 'spiel', nr, zug });
+    return istOffen(spiel) ? new Vorausbuch(schicke, spiel, uhr, jetzt()) : new Zugbuch(schicke, Zugbuch.abstandFuer(spiel), jetzt());
+  }, [stufe === 'weg', spiel]);
+  const letzterStand = useRef<Stand | null>(null);
+  /** Beim Zurückklappen bleibt der letzte stehen. */
+  const stand = useCallback((): Stand | null => {
+    const s = buch instanceof Vorausbuch ? buch.stand(jetzt()) : null;
+    if (s) letzterStand.current = s;
+    return letzterStand.current;
+  }, [buch]);
 
   /**
    * Beim Zurückklappen kommt keine Aufgabe mehr; gezeigt wird, was zuletzt da war. Nach fünf Sekunden fällt der letzte gute Zug
@@ -77,29 +94,33 @@ function Seite({ stufe, spiel, kaputt, eigen, zeit, tu }: { stufe: PflichtStufe;
    * das letzte Kabel unter dem Wort "Geschafft" wieder heraus.
    */
   const letzte = useRef<{ aufgabe: SpielSicht | null; punkte: number; unterwegs: Zugbuch['unterwegs'] }>({ aufgabe: null, punkte: 0, unterwegs: NICHTS });
-  const aufgabe = eigen.aufgabe ?? letzte.current.aufgabe;
+  const voraus = istOffen(spiel) ? stand()?.aufgabe ?? null : null;
+  const aufgabe = voraus ?? eigen.aufgabe ?? letzte.current.aufgabe;
   const anzahl = aufgabe ? fortschritt(aufgabe).anzahl : 0;
   const unterwegs = buch?.unterwegs ?? (eigen.fertig ? letzte.current.unterwegs : NICHTS);
-  const punkte = eigen.fertig ? anzahl : buch ? Math.min(anzahl, Math.max(buch.punkte, eigen.aufgabe && buch.unterwegs.length === 0 ? fortschritt(eigen.aufgabe).stand : 0)) : letzte.current.punkte;
-  const fertig = eigen.fertig || (anzahl > 0 && punkte >= anzahl);
+  const punkte = eigen.fertig ? anzahl : voraus ? fortschritt(voraus).stand : buch instanceof Zugbuch ? Math.min(anzahl, Math.max(buch.punkte, eigen.aufgabe && buch.unterwegs.length === 0 ? fortschritt(eigen.aufgabe).stand : 0)) : letzte.current.punkte;
+  const fertig = eigen.fertig || (voraus ? spielFertig(voraus) : anzahl > 0 && punkte >= anzahl);
   const gesperrt = buch?.gesperrt(jetzt()) ?? false;
   const offen = stufe === 'weg' && !fertig;
   useLayoutEffect(() => { letzte.current = { aufgabe, punkte, unterwegs }; });
 
-  const zeige = useCallback((regung: Regung, wo: Ort): void => {
+  const zeige = useCallback((regung: Regung, wo: Ort, nach = 0): void => {
     if (regung === 'fehler') { fuehle('gesperrt'); setzeFehlerNr((n) => n + 1); }
     if (regung === 'gut') {
       fuehle('halten');
       const nr = Math.random();
-      setzeFunken((f) => [...f.slice(-3), { nr, ...wo }]);
+      setzeFunken((f) => [...f.slice(-3), { nr, nach, ...wo }]);
     }
     zeichneNeu((n) => n + 1);
   }, []);
 
   useLayoutEffect(() => {
+    const um = jetzt(), leer = letzterStand.current === null;
+    uhr.melde(zeit, um);
     if (!buch) return;
-    const regung = buch.sicht(eigen, jetzt());
-    if (regung) zeige(regung, MITTE);
+    const regung = buch.sicht(eigen, um, zeit);
+    // Die gestellte Aufgabe soll nicht erst mit der übernächsten Sicht dastehen.
+    if (regung || (leer && buch instanceof Vorausbuch)) zeige(regung, MITTE);
   }, [buch, eigen, zeige]);
   useBilder((um) => buch?.schicke(um));
 
@@ -113,12 +134,24 @@ function Seite({ stufe, spiel, kaputt, eigen, zeit, tu }: { stufe: PflichtStufe;
   }, [gesperrt, fehlerNr]);
   useEffect(() => { if (fertig) fuehle('erfuellt'); }, [fertig]);
 
+  const alt = buch instanceof Zugbuch ? buch : null;
   const melde = useCallback((zug: SpielZug, urteil: Urteil, wo: Ort = MITTE, ziel?: number): Regung => {
-    const regung = buch?.zug(zug, urteil, jetzt(), ziel) ?? null;
+    const regung = alt?.zug(zug, urteil, jetzt(), ziel) ?? null;
     if (regung) zeige(regung, wo);
     return regung;
   }, [buch, zeige]);
-  const fehler = useCallback((): void => { const regung = buch?.fehler(jetzt()); if (regung) zeige(regung, { x: 0, y: 0 }); }, [buch, zeige]);
+  const fehler = useCallback((): void => { const regung = alt?.fehler(jetzt()); if (regung) zeige(regung, { x: 0, y: 0 }); }, [buch, zeige]);
+  const ziehe = useCallback((zug: SpielZug, wo: Ort = MITTE, nach = 0): Urteil => {
+    const urteil = buch instanceof Vorausbuch ? buch.zug(zug, jetzt()) : 'nichts';
+    // Den Korb setzt jedes Bild ohnehin; ein gedrehtes Rohr soll man sofort sehen.
+    if (urteil !== 'nichts' && zug.spiel !== 'buecher') zeige(urteil === 'gut' ? 'gut' : urteil === 'falsch' ? 'fehler' : null, wo, nach);
+    return urteil;
+  }, [buch, zeige]);
+  const schau = useCallback((wo: Ort): Regung => {
+    const regung = buch instanceof Vorausbuch ? buch.schau(jetzt()) : null;
+    if (regung) zeige(regung, wo);
+    return regung;
+  }, [buch, zeige]);
   const hoch = useHochkant(), feld = feldFuer(spiel, hoch);
   const annahme = useMemo(() => ({ offen, beginnt: () => faengtAn(true), feld: feldFuer(spiel, hoch) }), [offen, spiel, hoch]);
 
@@ -131,11 +164,11 @@ function Seite({ stufe, spiel, kaputt, eigen, zeit, tu }: { stufe: PflichtStufe;
       <div className="skm-seite" data-spiel={spiel}>
         <div className="skm-ruettel" data-fehler={fehlerNr === 0 ? undefined : fehlerNr % 2 ? 'a' : 'b'}>
           <Annahme.Provider value={annahme}>
-            <Teil aufgabe={aufgabe} punkte={punkte} unterwegs={unterwegs} gesperrt={gesperrt} fertig={fertig} hoch={hoch} vormachen={!angefangen && !fertig && stufe !== 'kommt'} melde={melde} fehler={fehler} />
+            <Teil aufgabe={aufgabe} punkte={punkte} unterwegs={unterwegs} gesperrt={gesperrt} fertig={fertig} hoch={hoch} vormachen={!angefangen && !fertig && stufe !== 'kommt'} melde={melde} fehler={fehler} stand={stand} ziehe={ziehe} schau={schau} />
           </Annahme.Provider>
           <svg className="skm-bild skm-funken" viewBox={ausschnitt(feld)} aria-hidden="true">
             {funken.map((f) => (
-              <g key={f.nr} transform={`translate(${f.x} ${f.y})`}>
+              <g key={f.nr} transform={`translate(${f.x} ${f.y})`} style={{ '--skm-nach': `${f.nach}s` } as CSSProperties}>
                 {Array.from({ length: 9 }, (_, i) => <g key={i} transform={`rotate(${i * 40 + 12})`}><path className="skm-schnipsel" d={i % 2 ? 'M-6 -7L7 -4L4 8L-8 5Z' : 'M0 -9L8 6L-8 6Z'} fill={SCHNIPSEL[i % SCHNIPSEL.length]} stroke={FARBE.tinte} strokeWidth="2" /></g>)}
               </g>
             ))}

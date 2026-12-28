@@ -58,7 +58,7 @@
 }
 
 /* ------------------------------------------------ Gut und falsch */
-.skm-schnipsel { animation: skm-flieg 0.6s cubic-bezier(0.1, 0.7, 0.4, 1) both; }
+.skm-schnipsel { animation: skm-flieg 0.6s cubic-bezier(0.1, 0.7, 0.4, 1) var(--skm-nach, 0s) both; }
 .skm-warnrand { position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 0 9px var(--terrakotta), inset 0 0 70px #c2604fcc; opacity: 0; transition: opacity 0.25s; }
 .skm-warnrand[data-an] { opacity: 1; transition: none; }
 .skm-ruettel[data-fehler='a'] { animation: skm-ruetteln-a 0.4s linear; }
@@ -92,6 +92,33 @@
 .skm-weht { transform-origin: 0 0; animation: skm-wehen 1.6s ease-in-out infinite alternate; }
 .skm-socke[data-an] .skm-weht { animation: none; scale: 1.13; }
 .skm-nein { transform-origin: 0 0; animation: skm-nein 0.16s linear 4 alternate; }
+/* Tasten zeigt nur, wer eine Maus hat. */
+.skm-taste { display: none; pointer-events: none; }
+@media (hover: hover) and (pointer: fine) { .skm-taste { display: inline; } }
+.skm-wink { animation: skm-winken 0.5s ease-in-out infinite alternate; }
+/* Rohr */
+.skm-dreht { transition: transform 0.13s ease-out; }
+.skm-fuellt { animation: skm-fuellen 0.16s linear both; }
+.skm-fliesst { animation: skm-fliessen 0.5s linear infinite; }
+.skm-kreisel { animation: skm-kreiseln 0.6s ease-in-out infinite alternate; }
+.skm-tropft path { animation: skm-tropfen 0.5s ease-in infinite; }
+.skm-strahl { animation: skm-blende 0.2s linear both; }
+.skm-blende { animation: skm-blende 0.6s linear both; }
+/* Müll */
+.skm-wurf { animation: skm-werfen 0.26s ease-in both; }
+.skm-rutscht-nach { animation: skm-nachrutschen 0.16s ease-out both; }
+.skm-zuckt { animation: skm-zittern 0.08s linear 8 alternate; }
+/* Katze */
+.skm-schwanz { transform-origin: 34px -12px; animation: skm-wedeln 0.7s ease-in-out infinite alternate; }
+.skm-kaut { animation: skm-kauen 0.14s linear infinite alternate; }
+/* Teller */
+.skm-splittert { animation: skm-splittern 0.42s ease-out both; }
+.skm-stern[data-da='1'] path { animation: skm-hupf 0.4s ease-out; }
+/* Bücher */
+.skm-haengt { transition: transform 0.35s cubic-bezier(0.3, 1.6, 0.5, 1); }
+/* Lampe */
+.skm-nacht { transition: opacity 0.5s; }
+.skm-nacht[data-aus] { opacity: 0; }
 
 @keyframes skm-ablauf { 0% { transform: scaleX(1); } 70% { background: var(--blaugrau); } 78% { background: var(--terrakotta); } 100% { transform: scaleX(0); background: var(--terrakotta); } }
 @keyframes skm-blende { from { opacity: 0; } to { opacity: 1; } }
@@ -117,12 +144,24 @@
 @keyframes skm-wabern { from { transform: scale(0.96, 1.05); } to { transform: scale(1.05, 0.95); } }
 @keyframes skm-stecken { from { opacity: 0.3; } }
 @keyframes skm-wehen { from { transform: rotate(-2.5deg); } to { transform: rotate(2.5deg); } }
+@keyframes skm-winken { from { opacity: 0.45; } }
+@keyframes skm-fuellen { from { stroke-dashoffset: 1.02; } to { stroke-dashoffset: 0; } }
+@keyframes skm-fliessen { to { stroke-dashoffset: -32; } }
+@keyframes skm-kreiseln { from { transform: rotate(-7deg); } to { transform: rotate(9deg); } }
+@keyframes skm-tropfen { from { transform: translateY(-4px) scale(0.6); } 70% { opacity: 1; } to { transform: translateY(30px) scale(1.1); opacity: 0; } }
+@keyframes skm-werfen { from { transform: translate(var(--vx), var(--vy)) scale(1.12); } 60% { transform: translate(calc(var(--vx) * 0.4 + var(--nx) * 0.6), calc(var(--ny) - 46px)) rotate(160deg) scale(0.8); } 99% { opacity: 1; } to { transform: translate(var(--nx), var(--ny)) rotate(270deg) scale(0.34); opacity: 0; } }
+@keyframes skm-nachrutschen { from { transform: translateY(var(--skm-her)) scale(0.36); } }
+@keyframes skm-wedeln { from { transform: rotate(-7deg); } to { transform: rotate(9deg); } }
+@keyframes skm-kauen { from { transform: translateY(0); } to { transform: translateY(4px); } }
+@keyframes skm-splittern { from { opacity: 0; } 72% { transform: scale(0.4); opacity: 0; } 76% { transform: scale(0.6) translateY(-14px); opacity: 1; } to { transform: scale(1); opacity: 1; } }
 @keyframes skm-nein { from { transform: rotate(-9deg); } to { transform: rotate(9deg); } }
 
 /* Weniger Bewegung: überblenden statt umklappen, Farbe statt Rütteln. Das Vormachen bleibt, denn es erklärt. */
 @media (prefers-reduced-motion: reduce) {
   .skm[data-stufe='geht'] .skm-seite { animation: skm-blende 0.6s linear calc(var(--skm-seit) + 0.15s) both; }
   .skm[data-stufe='kommt'] .skm-seite { animation: skm-blende 0.6s linear calc(var(--skm-seit) + 0.85s) both reverse; }
-  .skm[data-stufe] .skm-licht-seite, .skm[data-stufe] .skm-kante, .skm-ruettel[data-fehler], .skm-weht, .skm-nein, .skm-lampe, .skm-lampe[data-stoss], .skm-aua, .skm-pfiff, .skm-flamme path, .skm-schaum, .skm-blasen > g, .skm-dampf, .skm-kopf[data-fertig] p { animation: none; }
-  .skm-schnipsel, .skm-taumelt { animation: skm-blende 0.4s linear both reverse; }
+  .skm[data-stufe] .skm-licht-seite, .skm[data-stufe] .skm-kante, .skm-ruettel[data-fehler], .skm-weht, .skm-nein, .skm-lampe, .skm-lampe[data-stoss], .skm-aua, .skm-pfiff, .skm-flamme path, .skm-schaum, .skm-blasen > g, .skm-dampf, .skm-kopf[data-fertig] p,
+  .skm-wink, .skm-fliesst, .skm-kreisel, .skm-tropft path, .skm-rutscht-nach, .skm-zuckt, .skm-schwanz, .skm-kaut, .skm-stern[data-da] path { animation: none; }
+  .skm-dreht, .skm-haengt { transition: none; }
+  .skm-schnipsel, .skm-taumelt { animation: skm-blende 0.4s linear var(--skm-nach, 0s) both reverse; }
 }

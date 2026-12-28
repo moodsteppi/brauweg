@@ -19,18 +19,19 @@ import { DINGE, DINGMASS, GLASMASS, WAND, amHohenVorbei, dingUnter, freieSicht, 
 import { wirdGefuehrt } from './bewegung.js';
 import { dingweise, hebe, stelleAb, wehe } from './dinge.js';
 import { istWeg, siehtMensch } from './sicht.js';
-import type { Aktion, Alien, Flaeche, Griff, Kontext, Mensch, Punkt, RegelteilFabrik, SpielArt, Teilsicht, Welt } from './typen.js';
+import type { Aktion, Alien, Flaeche, Griff, Kontext, Mensch, Punkt, RegelteilFabrik, Stoerung, Teilsicht, Welt } from './typen.js';
 import { loesen, menschVon } from './welt.js';
-import { ALIEN, DINGWERTE, MENSCH, PANNE } from './werte.js';
+import { ALIEN, DINGWERTE, MENSCH, PANNE, STOERT } from './werte.js';
 
 const EPS = 1e-6;
 /** Zählt eine Pause herunter; der Rest einer Rundung gilt als abgelaufen, sonst dauert sie einen Takt zu lang. */
 export const zaehle = (rest: number, dt: number): number => (rest - dt < EPS ? 0 : rest - dt);
 /** Ist seit `seit` so viel Zeit vergangen? */
 export const istUm = (welt: Welt, seit: number, dauer: number): boolean => welt.zeit >= seit + dauer - EPS;
-export const hatPanne = ({ alien }: Pick<Welt, 'alien'>, spiel: SpielArt): boolean => alien.pannen.some((p) => p.spiel === spiel);
-/** So lange dauert diese Pause der Hand, wenn gerade die Fliege kitzelt. */
-export const pause = (welt: Welt, sekunden: number): number => sekunden * (hatPanne(welt, 'fliege') ? PANNE.kitzeln : 1);
+/** Stört gerade eine Panne auf diese Art? */
+export const stoert = ({ alien }: Pick<Welt, 'alien'>, wie: Stoerung): boolean => alien.pannen.some((p) => STOERT[p.spiel] === wie);
+/** So lange dauert diese Pause der Hand, wenn gerade etwas an ihr klebt oder kitzelt. */
+export const pause = (welt: Welt, sekunden: number): number => sekunden * (stoert(welt, 'zaeh') ? PANNE.zaeh : 1);
 
 /** Kann die Hand gerade etwas Neues anfangen? Die Pausen prüft jeder selbst. */
 export function handFrei({ alien: a }: Pick<Welt, 'alien'>): boolean {
@@ -100,7 +101,7 @@ export const alienHand: RegelteilFabrik = () => {
 
   function bewegen({ welt, fest }: Kontext, dt: number): void {
     const a = welt.alien, eilt = a.griff !== null || a.anlauf !== null, ziel = handweg(a.hand, amHohenVorbei(zielVon(welt)));
-    const tempo = ALIEN.handTempo * (eilt ? ALIEN.sprint : 1) * (hatPanne(welt, 'socken') ? PANNE.kalt : 1);
+    const tempo = ALIEN.handTempo * (eilt ? ALIEN.sprint : 1) * (stoert(welt, 'langsam') ? PANNE.langsam : 1);
     const s = handSchritt(a.hand, v, ziel, dt, tempo, ALIEN.handKraft * (eilt ? 2 * ALIEN.sprint : 1));
     s.ort = amHohenVorbei(s.ort);
     // Sie steigt vor der Kante, nicht erst darüber.

@@ -57,6 +57,8 @@ const LUFT = 0.45;
 const OEFFNUNG = 60;
 /** So breit (Grad) soll das Bild mindestens sein, und so weit darf es dafür senkrecht aufgehen. */
 const MINDESTBREITE = 46, OEFFNUNG_HOECHSTENS = 80;
+/** Liegt rechts eine Karte im Bild, steht die Figur so weit links von ihr, als Anteil der Bildhöhe. */
+const NEBEN_DER_KARTE = 0.2;
 /** Näher am Kopf füllte die eigene Figur das Bild. */
 export const FIGUR_VERBERGEN = 0.8;
 
@@ -67,6 +69,9 @@ export const hochkant = (seiten: number): number => klemme((1.25 - seiten) / 0.6
 export class Menschkamera {
   /** Wohin der Spieler schaut; danach richtet sich auch der Stick. */
   gier = 0;
+  /** So viel vom Bild ist links frei, 0 bis 1: Quer liegt beim Knacken rechts die Karte, und die Figur stünde genau dahinter. */
+  platz = 1;
+  private schwenk = 0;
   /** Um so viel steiler oder flacher als von selbst. */
   private gewischt = 0;
   private ruhe = 1;
@@ -77,6 +82,7 @@ export class Menschkamera {
     this.blick = null;
     this.ruhe = 1;
     this.gewischt = 0;
+    this.schwenk = 0;
     if (gier !== undefined) this.gier = gier;
   }
 
@@ -107,9 +113,12 @@ export class Menschkamera {
     const neigung = NEIGUNG + (NEIGUNG_HOCHKANT - NEIGUNG) * hoch + this.gewischt, r = richtungAus(this.gier, neigung);
     const ort = { x: auge.x - r.x * l, y: Math.max(LUFT, auge.y - r.y * l), z: auge.z - r.z * l };
     const oeffnung = klemme((2 * Math.atan(Math.tan((MINDESTBREITE * GRAD) / 2) / seiten)) / GRAD, OEFFNUNG, OEFFNUNG_HOECHSTENS);
+    // Nur der Blick schwenkt, die Kamera bleibt stehen: Was zwischen ihr und der Figur steht, ändert sich dadurch nicht. Der Stick auch nicht.
+    const mitte = Math.min(0.5, this.platz - NEBEN_DER_KARTE / seiten);
+    this.schwenk = naehere(this.schwenk, Math.atan((1 - 2 * mitte) * Math.tan((oeffnung * GRAD) / 2) * seiten), 7, dt);
     return {
       // Steht sie schon dicht über den Dielen, schaut sie trotzdem weiter hinauf: Das Alien ist elf Meter hoch.
-      ort, gier: this.gier, neigung, oeffnung,
+      ort, gier: this.gier - this.schwenk, neigung, oeffnung,
       figurZeigen: Math.hypot(ort.x - f.x, ort.y - f.y - 0.6, ort.z - f.z) > FIGUR_VERBERGEN,
     };
   }

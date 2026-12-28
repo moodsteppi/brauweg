@@ -9,20 +9,20 @@
  *   kein möglicher Zug.
  * Schreibt: alien.pannen, alien.pflicht; mit `geht` leert es die Hand (alles, was sie vorhat oder hält) und schickt sie zu STATIONEN.
  * Meldet: panne, behoben, alienGeht, alienKommt, alienDa, spielZug, spielFertig, entwischt.
- * Dass die Hand so lange nichts tut, steht in runde.ts, was das Alien so lange erfährt, in sicht.ts, und was es nach einem schnellen Spiel
- * beim Zurückkommen hört, in geraeusch.ts. Was eine Panne kostet, steht dort, wo es wirkt: Licht und Spuren in sicht.ts, Pausen und Tempo in
- * alien-hand.ts, Hören in geraeusch.ts.
+ * Dass die Hand so lange nichts tut, steht in runde.ts, was das Alien so lange erfährt, in sicht.ts, und was es von einem schnellen Spiel
+ * hat, in horchen.ts. Wie eine Panne stört (STOERT), wirkt dort, wo es hingehört: Licht und Spuren in sicht.ts, Pausen und Tempo in
+ * alien-hand.ts, Horchen in horchen.ts, die Faust in schlag.ts.
  * Wann die nächste Panne kommt, bleibt als Merker hier und steht in keiner Sicht. Zahlen: WEG, PANNE, SPIEL.
  */
-import { STATIONEN, WAND } from './arena.js';
+import { STATIONEN, WAND, klemme } from './arena.js';
 import { fallenLassen } from './bewegung.js';
 import { stelleAb } from './dinge.js';
 import { freieStelle } from './glas.js';
 import { standVon } from './sicht.js';
-import { neueAufgabe, spielFertig, spielSchritt, spielZug, type Urteil } from './spiele/index.js';
+import { fehlerUm, istSpaet, neueAufgabe, spielFertig, spielSchritt, spielZug, type Urteil } from './spiele/index.js';
 import type { Aktion, Kontext, Pflicht, PflichtStufe, RegelteilFabrik, SpielArt, Teilsicht } from './typen.js';
 import { loesen, menschVon } from './welt.js';
-import { ALIEN, PANNE, SPIEL, SPIELE, WEG } from './werte.js';
+import { ALIEN, KNACKEN, PANNE, SPIEL, SPIELE, STOERT, WEG } from './werte.js';
 
 /** Zeiten laufen in Takten auf; ohne den Spielraum käme mancher Wechsel einen Takt zu spät. */
 const EPS = 1e-6;
@@ -51,20 +51,23 @@ export const pflicht: RegelteilFabrik = () => {
   let mindestens: number = WEG.mindestens;
   /** Und so lange höchstens, wenn es nicht fertig wird. */
   let hoechstens: number = WEG.hoechstens;
-  /** Was als Nächstes kaputtgeht. Ist die Liste leer, wird neu gemischt. */
-  let folge: SpielArt[] = [];
+  /** Was zuletzt kaputtging, das Jüngste hinten. */
+  let zuletzt: SpielArt[] = [];
+  /** Das Licht geht in jeder Runde als Erstes oder Zweites aus: Daran versteht man die Pannen am schnellsten. So viele kommen noch davor. */
+  let vorDemLicht = 0;
 
   const stelle = (k: Kontext, p: Pflicht, stufe: PflichtStufe): void => { p.stufe = stufe; p.seit = k.welt.zeit; };
 
-  function mische(k: Kontext, liste: readonly SpielArt[]): SpielArt[] {
-    const rest = [...liste], aus: SpielArt[] = [];
-    while (rest.length) aus.push(...rest.splice(Math.floor(k.zufall() * rest.length), 1));
-    return aus;
+  function waehle(k: Kontext, aus: readonly SpielArt[]): SpielArt {
+    const spiel = aus[Math.floor(k.zufall() * aus.length)]!;
+    zuletzt = [...zuletzt, spiel].slice(-PANNE.andereDazwischen);
+    return spiel;
   }
   function naechstePanne(k: Kontext): SpielArt | null {
-    if (folge.length === 0) folge = mische(k, SPIELE);
-    const i = folge.findIndex((s) => !k.welt.alien.pannen.some((p) => p.spiel === s));
-    return i < 0 ? null : folge.splice(i, 1)[0]!;
+    // Zwei, die gleich stören, sähen aus wie eine.
+    const da = k.welt.alien.pannen, frei = SPIELE.filter((s) => !da.some((p) => STOERT[p.spiel] === STOERT[s]) && !zuletzt.includes(s));
+    const licht = frei.filter((s) => STOERT[s] === 'dunkel'), aus = vorDemLicht-- === 0 && licht.length > 0 ? licht : frei;
+    return aus.length === 0 ? null : waehle(k, aus);
   }
 
   /** `sofort`: Es ist schon dort, wie beim Anpfiff. */
@@ -85,12 +88,14 @@ export const pflicht: RegelteilFabrik = () => {
     p.aufgabe = neueAufgabe(p.spiel, k.zufall, k.welt.zeit);
   }
 
-  function werten(k: Kontext, p: Pflicht, urteil: Urteil): void {
+  /** `um`: bis zu dieser Zeit ist gerechnet. */
+  function werten(k: Kontext, p: Pflicht, urteil: Urteil, um: number): void {
     const { zeit, alien } = k.welt;
-    if (urteil === 'falsch') p.gesperrtBis = zeit + WEG.sperre;
+    // Ab dem Fehler, nicht ab jetzt: Teller und Bücher laufen sonst schon weiter, während noch kein Finger zählt.
+    if (urteil === 'falsch') p.gesperrtBis = fehlerUm(p.aufgabe!, um) + WEG.sperre;
     if (urteil === 'gut') p.zugUm = zeit;
     if (urteil === 'gut' || urteil === 'falsch') k.melde({ art: 'spielZug', gut: urteil === 'gut' });
-    if (!p.aufgabe || p.fertigUm !== null || !spielFertig(p.aufgabe)) return;
+    if (!p.aufgabe || p.fertigUm !== null || !spielFertig(p.aufgabe) || zeit - p.seit < WEG.schnellstens) return;
     p.fertigUm = zeit;
     k.melde({ art: 'spielFertig', schnell: zeit - p.seit < WEG.schnell - EPS });
     if (!alien.pannen.some((e) => e.spiel === p.spiel)) return;
@@ -113,10 +118,8 @@ export const pflicht: RegelteilFabrik = () => {
   return {
     name: 'pflicht',
     start(k: Kontext): void {
-      // Das Licht geht in jeder Runde als Erstes oder Zweites aus: Daran versteht man die Pannen am schnellsten.
-      const ohne = mische(k, SPIELE.filter((s) => s !== 'kabel')), beginn = ohne.pop()!;
-      folge = [...ohne, beginn];
-      folge.splice(k.zufall() < 0.6 ? 0 : 1, 0, 'kabel');
+      const beginn = waehle(k, SPIELE.filter((s) => STOERT[s] !== 'dunkel'));
+      vorDemLicht = k.zufall() < 0.6 ? 0 : 1;
       mindestens = WEG.vorsprung;
       hoechstens = WEG.vorsprungHoechstens;
       losgehen(k, beginn, true);
@@ -131,7 +134,7 @@ export const pflicht: RegelteilFabrik = () => {
           beginneSpiel(k, p);
           return;
         case 'weg':
-          if (p.aufgabe && p.fertigUm === null) werten(k, p, spielSchritt(p.aufgabe, welt.zeit));
+          if (p.aufgabe && p.fertigUm === null) { const bis = welt.zeit - (istSpaet(p.spiel) ? KNACKEN.leitung : 0); werten(k, p, spielSchritt(p.aufgabe, bis), bis); }
           if (vorbei < (p.fertigUm === null ? hoechstens : mindestens)) return;
           mindestens = WEG.mindestens;
           hoechstens = WEG.hoechstens;
@@ -158,8 +161,8 @@ export const pflicht: RegelteilFabrik = () => {
       // Auch ein abgewiesener Zug verbraucht seine Nummer: Das Gerät zählt einfach weiter und muss nichts nachfragen.
       p.nr = aktion.nr;
       if (zeit < p.gesperrtBis - EPS || zeit - p.zugUm < SPIEL[p.spiel].abstand - EPS) return false;
-      const urteil = spielZug(p.aufgabe, aktion.zug, zeit);
-      werten(k, p, urteil);
+      const { zug } = aktion, um = 'um' in zug ? klemme(zug.um, zeit - KNACKEN.leitung, zeit) : zeit, urteil = spielZug(p.aufgabe, zug, um);
+      werten(k, p, urteil, um);
       return urteil !== 'nichts';
     },
     sicht(_k: Kontext): Teilsicht | null { return null; },

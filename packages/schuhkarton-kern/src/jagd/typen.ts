@@ -57,12 +57,13 @@ export interface Hausstand {
 /** Hier schlug die Faust ein. Bleibt bis zum Ende der Runde; `y` ist die Höhe der Fläche. */
 export interface Krater extends Punkt3 { um: number }
 
-/** Ein Fußabdruck. Alles ab hier verblasst nach der Zeit in werte.ts (SPUR). */
+/** Ein Fußabdruck in der Farbe dessen, der dort lief. Er verblasst nach der Zeit in werte.ts (SPUR) und ändert sich bis dahin nie. */
 export interface Spur extends Punkt {
   winkel: number;
   links: boolean;
-  /** 0 = eingedrückt im Schnee, sonst die Farbe der Lache. */
-  farbe: number;
+  wer: MenschId;
+  /** Tief in den Schnee getreten oder mit Farbe an der Sohle: größer, kräftiger und viel länger zu sehen. */
+  satt: boolean;
   um: number;
 }
 
@@ -104,27 +105,62 @@ export interface Schluessel { da: number; noetig: number }
 
 // ---------------------------------------------------------------- Knackspiele
 
-/** Kurze Geschicklichkeitsspiele an einem Riegel oder am Glas. Jede Person hat ihre eigene Aufgabe, alle zählen zusammen. */
-export type KnackArt = 'schloss' | 'hebel' | 'pfeile' | 'schraube';
+/**
+ * Kurze Geschicklichkeitsspiele, jedes mit eigener Mechanik. `hebel` gibt es nur am Glas, die anderen an Kästchen und Ausgängen. Jede
+ * Person hat ihre eigene Aufgabe, alle zählen zusammen. Die Aufgabe steht von Anfang an fest und geht ganz ans Gerät: Es rechnet mit
+ * denselben Regeln (knack/) und zeigt jeden Zug und jeden Fehler sofort.
+ */
+export type KnackArt = 'schloss' | 'hebel' | 'wischen' | 'latten' | 'draht' | 'tresor' | 'merken' | 'wippe';
 export type Seite = 'links' | 'rechts';
-export type Richtung = 'hoch' | 'runter' | 'links' | 'rechts';
-/** Der Zeiger pendelt zwischen 0 und 1 (zeigerOrt in knackspiele.ts); zwischen `von` und `bis` tippen. */
-export interface SchlossAufgabe { art: 'schloss'; seit: number; tempo: number; von: number; bis: number }
+/** Eine Stelle auf der Karte, im Feld KNACKFELD (werte.ts). */
+export type Stelle = [x: number, y: number];
+/** Der Zeiger pendelt zwischen 0 und 1 (zeigerOrt); im Grünen tippen. `felder`: linke Kante der grünen Felder, eines nach dem anderen. */
+export interface SchlossAufgabe { art: 'schloss'; seit: number; tempo: number; felder: number[]; treffer: number }
 /** Links und rechts im Wechsel. null: Womit man anfängt, ist egal. */
-export interface HebelAufgabe { art: 'hebel'; dran: Seite | null }
-export interface PfeilAufgabe { art: 'pfeile'; folge: Richtung[]; stelle: number }
-/** Halten dreht, zwischen `von` und `bis` loslassen. `tempo` ist Drehung je Sekunde, 1 ist überdreht. */
-export interface SchraubenAufgabe { art: 'schraube'; von: number; bis: number; tempo: number; haeltSeit: number | null }
-export type Knackaufgabe = SchlossAufgabe | HebelAufgabe | PfeilAufgabe | SchraubenAufgabe;
+export interface HebelAufgabe { art: 'hebel'; dran: Seite | null; zuege: number }
+/** Staub von der Klappe wischen. `staub`: Schichten je Feld, zeilenweise. `letzte`: Dort war der Lappen eben, null = abgehoben. */
+export interface WischAufgabe { art: 'wischen'; staub: number[]; letzte: Stelle | null }
+/** Ein Brett mit Mitte, Winkel (Bogenmaß) und Länge. */
+export interface Latte { x: number; y: number; winkel: number; lang: number }
+/** Bretter wegnehmen, auf denen nichts mehr liegt. Weiter hinten in der Liste heißt weiter oben auf dem Stapel. */
+export interface LattenAufgabe { art: 'latten'; bretter: Latte[]; weg: boolean[] }
+/** Den Dietrich durch einen Schlitz ziehen. `bahn`: Mitte des Schlitzes, Anfang, Bögen, Ende. `weit`: so weit war die Spitze schon, 0 bis 1. */
+export interface DrahtAufgabe { art: 'draht'; bahn: Stelle[]; spitze: Stelle; weit: number; /** Nach einem Fehler geht es an dieser Stelle der Bahn weiter. */ bogen: number }
+/** Den Regler auf die verborgene Stelle schieben und dort bleiben. Beides 0 bis 1. */
+export interface TresorAufgabe { art: 'tresor'; ort: number; stand: number; drinSeit: number | null; offen: boolean }
+/** Acht Klappen, hinter dreien ein Zahnrad. Bis `zeigtBis` stehen sie offen, dann muss man es noch wissen. */
+export interface MerkAufgabe { art: 'merken'; ziele: number[]; gefunden: number[]; zeigtBis: number }
+/**
+ * Der Schlüssel rutscht auf einem Brett, das immer kippen will. `lage` -1 bis 1, außerhalb fällt er. Gerechnet wird in festen Schritten
+ * seit `seit`, damit Gerät und Server dasselbe herausbekommen: `schritt` ist der letzte, den es schon gibt.
+ */
+export interface WippeAufgabe {
+  art: 'wippe'; seit: number; schritt: number; lage: number; schwung: number;
+  /** Diese Seite des Bretts drückt gerade ein Daumen nach unten; dorthin rutscht der Schlüssel. */
+  druck: Seite | null;
+  /** So lange lag er schon in der Mitte. */
+  gehalten: number;
+  /** Zu welcher Seite er am Anfang rutscht, -1 oder 1. */
+  hin: number;
+  stoesse: { schritt: number; kraft: number }[];
+}
+export type Knackaufgabe = SchlossAufgabe | HebelAufgabe | WischAufgabe | LattenAufgabe | DrahtAufgabe | TresorAufgabe | MerkAufgabe | WippeAufgabe;
 /**
  * Ein Zug. `um`: So stand die Serverzeit auf dem Bildschirm, als der Finger kam. Gewertet wird, was man sah, höchstens KNACKEN.leitung
- * zurück; ohne das träfe man mit einer langsamen Leitung nie ins Grüne.
+ * zurück; ohne das träfe man mit einer langsamen Leitung nie ins Grüne. `punkte`: der Weg seit dem letzten Zug, x und y abwechselnd.
  */
-export type KnackZug =
-  | { spiel: 'schloss'; um: number }
+export type KnackZug = { um: number } & (
+  | { spiel: 'schloss' }
   | { spiel: 'hebel'; seite: Seite }
-  | { spiel: 'pfeile'; richtung: Richtung }
-  | { spiel: 'schraube'; haelt: boolean; um: number };
+  /** `neu`: Der Lappen setzt frisch auf. */
+  | { spiel: 'wischen'; punkte: number[]; neu: boolean }
+  | { spiel: 'latten'; nr: number }
+  | { spiel: 'draht'; punkte: number[] }
+  /** Auch ohne Bewegung ein paarmal je Sekunde: Dann klickt es, ohne dass der Server erst auf eine langsame Leitung warten muss. */
+  | { spiel: 'tresor'; stand: number }
+  | { spiel: 'merken'; feld: number }
+  | { spiel: 'wippe'; druck: Seite | null }
+);
 export interface Knack {
   aufgabe: Knackaufgabe;
   /** Höchste verbrauchte Zugnummer. */
@@ -133,6 +169,9 @@ export interface Knack {
   gesperrtBis: number;
   /** Zu welchem Riegel die Aufgabe gehört; hat ihn jemand anders geöffnet, kommt die nächste. */
   riegel: number;
+  seit: number;
+  /** So viel davon steckt schon im Fortschritt des Riegels, 0 bis 1. */
+  gezaehlt: number;
 }
 
 // ---------------------------------------------------------------- Sitze
@@ -246,8 +285,10 @@ export interface Mensch extends Lauffigur {
   deckungSeit: number | null;
   /** Lange genug in Deckung (MENSCH.untertauchen) oder unter dem Boden. Setzt runde.ts in jedem Takt; das Alien bekommt die Figur dann gar nicht. */
   verdeckt: boolean;
-  /** In Farbe getreten: So viele Tritte färben noch ab. */
-  sohle: { farbe: number; tritte: number } | null;
+  /** In eine Lache getreten: So viele Tritte sind noch satt, 0 = sauber. */
+  sohle: number;
+  /** So lange ist zu hören, was er am Riegel tut: Eine Schallwelle findet ihn dann, auch wenn er steht. */
+  lautBis: number;
 }
 
 // ---------------------------------------------------------------- Glas
@@ -277,6 +318,9 @@ export interface Griff extends Punkt {
   seit: number;
 }
 
+/** So weit ist sie: wellenweite() in horchen.ts. */
+export interface Welle extends Punkt { seit: number }
+
 export interface Alien {
   sitz: number;
   hand: Punkt3;
@@ -293,9 +337,12 @@ export interface Alien {
   haelt: { nr: number; seit: number } | null;
   /** Die Faust holt aus; am Ende von `dauer` schlägt sie genau hier ein. */
   schlag: (Punkt3 & { seit: number; dauer: number }) | null;
-  /** Restsekunden bis zum nächsten Griff und bis zum nächsten Schlag. */
+  /** Restsekunden bis zum nächsten Griff, bis zum nächsten Schlag und bis zum nächsten Horchen. */
   griffPause: number;
   schlagPause: number;
+  horchPause: number;
+  /** Eine Schallwelle läuft über den Boden, seit `seit` von hier aus; kurz nach dem Klopfen liegt das noch in der Zukunft. */
+  horcht: Welle | null;
   fehlgriffBis: number;
   wehtBis: number;
   /** So lange liegt die Faust nach dem Schlag noch da. */
@@ -308,8 +355,13 @@ export interface Alien {
 
 // ---------------------------------------------------------------- Pannen
 
-/** Jede Panne hat ihr eigenes Minispiel und stört auf ihre Art; was sie kostet, steht in werte.ts (PANNE). */
-export type SpielArt = 'kessel' | 'fliege' | 'suppe' | 'kabel' | 'socken';
+/** Jede Panne hat ihr eigenes Minispiel. Wie sie stört, steht in werte.ts (STOERT, PANNE). */
+export type SpielArt = 'kessel' | 'fliege' | 'suppe' | 'kabel' | 'socken' | 'rohr' | 'muell' | 'katze' | 'teller' | 'buecher' | 'lampe';
+/**
+ * dunkel: kleiner Lichtkreis · spurlos: keine Fußspuren · taub: kein Horchen · zaeh: jede Pause der Hand dauert länger · langsam: Die Hand
+ * kommt schlecht voran · faustlos: kein Schlag.
+ */
+export type Stoerung = 'dunkel' | 'spurlos' | 'taub' | 'zaeh' | 'langsam' | 'faustlos';
 export interface Panne { spiel: SpielArt; seit: number }
 /** Das Alien geht hin, repariert (Minispiel) und kommt wieder. Wann es losgeht, entscheidet es selbst. */
 export type PflichtStufe = 'geht' | 'weg' | 'kommt';
@@ -356,9 +408,38 @@ export interface Kabelende { farbe: Farbe; form: Form }
 export interface KabelAufgabe { art: 'kabel'; kabel: Kabelende[]; stecker: Kabelende[]; /** Je Kabel der Stecker, in dem es steckt. */ verbunden: (number | null)[] }
 export interface Socke { farbe: Farbe; muster: Muster }
 export interface SockenAufgabe { art: 'socken'; socken: Socke[]; /** Schon zusammengelegt? Je Socke. */ weg: boolean[] }
-export type Spielaufgabe = KesselAufgabe | FliegeAufgabe | SuppeAufgabe | KabelAufgabe | SockenAufgabe;
+/** Himmelsrichtung im Rohrfeld: 0 oben, 1 rechts, 2 unten, 3 links. */
+export type Himmel = 0 | 1 | 2 | 3;
+/** Ein Rohrstück im 3 × 3 Felder großen Kasten. Richtig verbindet es `ein` mit `aus`; `dreh`: So viele Vierteldrehungen im Uhrzeigersinn steht es daneben. */
+export interface Rohrstueck { spalte: number; zeile: number; ein: Himmel; aus: Himmel; dreh: number }
+/** Der Reihe nach vom Hahn bis zum Ausguss. `voll`: So viele Stücke sind schon verbunden; darin läuft Wasser, und sie drehen sich nicht mehr. */
+export interface RohrAufgabe { art: 'rohr'; teile: Rohrstueck[]; voll: number }
+export type Sorte = 'glas' | 'papier';
+export interface Abfall { sorte: Sorte; /** Aussehen, 0 bis 2. */ form: number }
+/** `glasLinks`: So stehen die Tonnen jetzt. Bis `tauschtBis` wechseln sie die Plätze. */
+export interface MuellAufgabe { art: 'muell'; stuecke: Abfall[]; getan: number; glasLinks: boolean; tauschtBis: number }
+/** Wo der Napf steht: Winkel neben „geradeaus“ in Bogenmaß, und wie weit weg (0 bis 1, nur fürs Bild). */
+export interface Napf { winkel: number; weite: number }
+export interface KatzeAufgabe { art: 'katze'; naepfe: Napf[]; treffer: number }
+/**
+ * Teller auf Stäben. Gerechnet wird in Spielzeit, die nach einem Fehler stillsteht: `stand` war sie zur Serverzeit `ab`, ab dann läuft sie.
+ * `faellt`: in Spielzeit, je Teller. `schwung`: So lange hält der nächste Stoß, der Reihe nach. `ziel`: So lange muss man durchhalten.
+ */
+export interface TellerAufgabe { art: 'teller'; ab: number; stand: number; ziel: number; faellt: number[]; schwung: number[]; gestossen: number }
+/** `x`: Mitte, 0 bis 1 der Breite. `landet`: Serverzeit. */
+export interface Buch { x: number; landet: number }
+/** `korb`: die letzten Stellungen des Korbs, jeweils [Serverzeit, x]. Verpasste Bücher kommen hinten noch einmal. */
+export interface BuecherAufgabe { art: 'buecher'; plan: Buch[]; dran: number; gefangen: number; korb: [um: number, x: number][]; /** Bis dahin hängt nach einem verpassten alles still in der Luft. */ steht: number }
+/** Wo die Sicherungen im Dunkeln liegen, 0 bis 1: `lang` entlang der langen Seite des Bildes, `kurz` entlang der kurzen. */
+export interface LampeAufgabe { art: 'lampe'; sicherungen: { lang: number; kurz: number }[]; drin: boolean[] }
+/** Diese Aufgaben gehen ganz ans Gerät; es rechnet mit denselben Regeln voraus. Bei den fünf alten sieht es nur, was `SpielSicht` nennt. */
+export type OffeneAufgabe = RohrAufgabe | MuellAufgabe | KatzeAufgabe | TellerAufgabe | BuecherAufgabe | LampeAufgabe;
+export type Spielaufgabe = KesselAufgabe | FliegeAufgabe | SuppeAufgabe | KabelAufgabe | SockenAufgabe | OffeneAufgabe;
 
-/** Ein Zug im Minispiel. Das Spiel steht dabei, damit ein Nachzügler nicht im nächsten Spiel landet. */
+/**
+ * Ein Zug im Minispiel. Das Spiel steht dabei, damit ein Nachzügler nicht im nächsten Spiel landet. `um`, wo es auf den Augenblick ankommt:
+ * die Serverzeit auf dem Bildschirm, wie bei KnackZug.
+ */
 export type SpielZug =
   /** Finger auf dem Kessel (es fließt) oder losgelassen. */
   | { spiel: 'kessel'; haelt: boolean }
@@ -368,7 +449,17 @@ export type SpielZug =
   | { spiel: 'suppe'; winkel: number }
   | { spiel: 'kabel'; kabel: number; stecker: number }
   /** Zwei Stellen in der Liste der Socken. */
-  | { spiel: 'socken'; a: number; b: number };
+  | { spiel: 'socken'; a: number; b: number }
+  /** Dieses Stück eine Vierteldrehung im Uhrzeigersinn. */
+  | { spiel: 'rohr'; teil: number }
+  | { spiel: 'muell'; seite: Seite; um: number }
+  /** Dorthin geschossen, Bogenmaß neben „geradeaus“, rechts ist positiv. */
+  | { spiel: 'katze'; winkel: number }
+  | { spiel: 'teller'; teller: number; um: number }
+  /** Mitte des Korbs, 0 bis 1. */
+  | { spiel: 'buecher'; x: number; um: number }
+  /** Diese Sicherung gedrückt, während das Licht hier lag. */
+  | { spiel: 'lampe'; nr: number; lang: number; kurz: number };
 
 // ---------------------------------------------------------------- Ausgang
 
@@ -424,6 +515,8 @@ export type AlienAktion =
   | { art: 'greifen'; x: number; z: number }
   /** Mit der Faust auf den Boden, dort, wo die Hand gerade ist. */
   | { art: 'schlag' }
+  /** Auf den Boden klopfen und lauschen, wer sich verrät. Geht auch mit voller Hand. */
+  | { art: 'horchen' }
   /** Hingehen und diese Panne beheben. */
   | { art: 'reparieren'; spiel: SpielArt }
   /** Ein Zug im Minispiel. `nr` zählt das Gerät hoch, je Spiel ab 1 (Sicht: pflicht.eigen.nr); jede Nummer gilt nur einmal. */
@@ -432,12 +525,6 @@ export type AlienAktion =
 export type Aktion = MenschAktion | AlienAktion;
 
 // ---------------------------------------------------------------- Ereignisse
-
-/**
- * Was das Alien hört: schnelle Schritte, einen Aufprall, das Arbeiten an einem Riegel, einen Fehler dabei (scheppern), einen
- * aufspringenden Riegel (knacken) und, wenn es schnell zurück ist, Geflüster.
- */
-export type Geraeusch = 'schritte' | 'poltern' | 'ruetteln' | 'scheppern' | 'knacken' | 'fluestern';
 
 /**
  * Einmalige Vorfälle für Klang, Anzeige und Bewegung. Wer welches bekommt, steht NICHT hier und nicht beim Melden, sondern
@@ -467,10 +554,14 @@ export type EreignisInhalt =
   /** Ein Kästchen ist offen; `fehlen` sind noch zu holen. Unter 0: einer mehr als nötig. */
   | ({ art: 'schluessel'; mensch: MenschId; kasten: number; fehlen: number } & Punkt3)
   | ({ art: 'ausgangOffen'; durchgang: number } & Punkt3)
-  /** In eine Lache getreten: Ab jetzt färben die Schuhe ab. */
+  /** In eine Lache getreten: Ab jetzt sind die Abdrücke satt. */
   | ({ art: 'bekleckst'; mensch: MenschId; farbe: number } & Punkt3)
-  /** Nur für das Alien und nur ungefähr: Der Ort ist verwackelt. */
-  | ({ art: 'geraeusch'; quelle: Geraeusch } & Punkt)
+  /** Es klopft auf den Boden; gleich läuft von hier eine Schallwelle los. */
+  | ({ art: 'horchen' } & Punkt3)
+  /** Die Welle fand jemanden, der sich gerade bewegte oder Lärm machte. */
+  | ({ art: 'echo'; mensch: MenschId } & Punkt3)
+  /** Nur für das Alien und ohne Ort: Irgendwo ging am Schloss etwas schief. Ein guter Augenblick zum Horchen. */
+  | { art: 'scheppern' }
   | { art: 'entkommen'; mensch: MenschId }
   /** Die Faust holt aus, und sie schlägt ein. `dinge` und `waende`: Das ging dabei kaputt. */
   | ({ art: 'schlagAnlauf'; dauer: number } & Punkt3)
@@ -486,7 +577,7 @@ export type EreignisInhalt =
   | { art: 'alienDa' }
   /** Nur für das Alien: ein Schritt geschafft oder ein Fehler. */
   | { art: 'spielZug'; gut: boolean }
-  /** Nur für das Alien. `schnell`: Zur Belohnung hört es beim Zurückkommen, wo ungefähr jemand ist. */
+  /** Nur für das Alien. `schnell`: Zur Belohnung kann es beim Zurückkommen sofort horchen. */
   | { art: 'spielFertig'; schnell: boolean }
   | { art: 'endspurt' }
   | { art: 'ende'; ergebnis: Ergebnis | null };
@@ -534,7 +625,8 @@ export type SpielSicht =
   /** `hast` 0 bis 1: bei 1 spritzt es. */
   | { art: 'suppe'; runden: number; anzahl: number; hast: number }
   | { art: 'kabel'; kabel: Kabelende[]; stecker: Kabelende[]; verbunden: (number | null)[] }
-  | { art: 'socken'; socken: (Socke & { weg: boolean })[] };
+  | { art: 'socken'; socken: (Socke & { weg: boolean })[] }
+  | OffeneAufgabe;
 
 export interface PflichtSicht {
   stufe: PflichtStufe;
@@ -560,11 +652,13 @@ export interface AlienSicht {
   traegt: Alien['traegt'];
   haelt: Alien['haelt'];
   schlag: Alien['schlag'];
+  /** Sieht jeder: Wer die Welle kommen sieht, hält still. */
+  horcht: Welle | null;
   /** Sieht jeder: Die Menschen sollen wissen, dass es gerade schlecht sieht. */
   pannen: Panne[];
   pflicht: PflichtSicht | null;
   /** Nur für das Alien selbst. */
-  eigen?: { griffPause: number; schlagPause: number };
+  eigen?: { griffPause: number; schlagPause: number; horchPause: number };
 }
 
 export interface Sicht {

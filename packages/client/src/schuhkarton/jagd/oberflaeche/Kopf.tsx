@@ -1,4 +1,4 @@
-/** Oben im Bild. Links ein Schild mit Zeit, Leben und Schlüsseln, zugleich das Menü. Rechts der Weg zum nächsten Ziel und wer gerade im Glas sitzt oder draußen ist. */
+/** Oben im Bild: ein Schild mit Zeit, Leben und Schlüsseln, zugleich das Menü, und wer gerade im Glas sitzt oder draußen ist. */
 import { useSyncExternalStore, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 
 import type { MenschId } from '@brauweg/schuhkarton-kern/jagd/typen';
@@ -9,9 +9,9 @@ import { tf } from '../../../i18n/einsetzen';
 import { abonniere, holeEinstellungen, setzeEinstellungen } from '../../../klang';
 import { beimDruck } from '../../oberflaeche/druck';
 import { fuehle, kannVibrieren, setzeVibration } from '../../oberflaeche/fuehlbar';
-import { Ausgangbild, Gesicht, Glasbild, Lebenbild, Menuebild, Pfeilbild, Rausbild, Schluesselbild } from './Bilder';
-import type { Andere, Lage, Ziel } from './lage';
-import { andererSatz, lebenSatz, uhrzeit, zielSatz } from './texte';
+import { Gesicht, Glasbild, Lebenbild, Menuebild, Pfeilbild, Rausbild, Schluesselbild } from './Bilder';
+import type { Andere, Lage } from './lage';
+import { andererSatz, lebenSatz, uhrzeit } from './texte';
 
 export function Stand({ lage, offen, onMenue }: { lage: Lage; offen: boolean; onMenue: () => void }): ReactNode {
   const zeit = uhrzeit(lage.rest), endspurt = lage.phase === 'endspurt', leben = lage.mensch?.leben ?? null, { da, noetig } = lage.schluessel;
@@ -25,11 +25,10 @@ export function Stand({ lage, offen, onMenue }: { lage: Lage; offen: boolean; on
   );
 }
 
-/** Zuoberst der Pfeil zum nächsten Ziel, darunter ein Schildchen je Mensch, um den es gerade geht. */
-export function AndereReihe({ andere, ziel, name }: { andere: readonly Andere[]; ziel: Ziel | null; name: (id: MenschId) => string }): ReactNode {
+/** Ein Schildchen je Mensch, um den es gerade geht. */
+export function AndereReihe({ andere, name }: { andere: readonly Andere[]; name: (id: MenschId) => string }): ReactNode {
   return (
-    <div className="skj-andere" data-reihen={andere.length + (ziel ? 1 : 0)}>
-      {ziel && <p className="skj-ziel" role="img" aria-label={zielSatz(ziel)}>{ziel.art === 'schluessel' ? <Schluesselbild /> : <Ausgangbild />}<Pfeilbild grad={ziel.grad} /></p>}
+    <div className="skj-andere" data-reihen={andere.length}>
       {andere.map((a) => (
         <p key={a.id} data-lage={a.lage} role="img" aria-label={andererSatz(a, name(a.id))}>
           <Gesicht id={a.id} />{a.lage === 'glas' ? <Glasbild /> : <Rausbild />}{a.grad !== null && <Pfeilbild grad={a.grad} />}

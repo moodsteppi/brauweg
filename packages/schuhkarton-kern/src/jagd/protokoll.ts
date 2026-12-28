@@ -3,18 +3,20 @@
  * Aktion auf Form und Wertebereich, `rolleVon` sagt, wer sie auslösen darf.
  */
 import { INNEN, klemme } from './arena.js';
-import type { Aktion, AlienAktion, KnackZug, Richtung, Rolle, Sicht, SpielZug } from './typen.js';
+import { STAPELUNGEN } from './knack/latten.js';
+import { ROHRE } from './spiele/rohr.js';
+import type { Aktion, AlienAktion, KnackZug, Rolle, Seite, Sicht, SpielZug } from './typen.js';
 import type { Aenderung } from './sichtpost.js';
-import { SPIEL, SPIELE } from './werte.js';
+import { KNACK, KNACKFELD, SPIEL, SPIELE } from './werte.js';
 
 export { Sichtsender, sichtErgaenzen } from './sichtpost.js';
 
 /**
  * Bei jeder Änderung hochzählen, die ein altes Gerät nicht versteht. Der Server weist eine andere Version mit einer Meldung
  * ab, statt Unsinn zu rechnen. 1 war das Spiel mit Tag und Nacht, 2 das Bauen im Schuhkarton, 3 das Haus mit fünf Zimmern,
- * 4 das eine offene Haus, 5 das Riesenhaus mit Faust, Pannen und einzelnen Griffen.
+ * 4 das eine offene Haus, 5 das Riesenhaus mit Faust, Pannen und einzelnen Griffen, 6 Horchen, bunte Spuren und die neuen Minispiele.
  */
-export const PROTOKOLL = 5;
+export const PROTOKOLL = 6;
 export const PFAD = '/ws/schuhkarton';
 /** Raumcode: ohne 0, 1, I, L, O und U, weil Codes vorgelesen und abgetippt werden. */
 export const CODE_ZEICHEN = '23456789ABCDEFGHJKMNPQRSTVWXYZ';
@@ -76,10 +78,15 @@ export const ERSETZT = 4002;
 
 const zahl = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
-const ALIEN_ARTEN: ReadonlySet<string> = new Set<AlienAktion['art']>(['hand', 'greifen', 'schlag', 'reparieren', 'spiel']);
+const ALIEN_ARTEN: ReadonlySet<string> = new Set<AlienAktion['art']>(['hand', 'greifen', 'schlag', 'horchen', 'reparieren', 'spiel']);
 export const rolleVon = (aktion: Aktion): Rolle => (ALIEN_ARTEN.has(aktion.art) ? 'alien' : 'mensch');
 
 const stelle = (v: unknown, anzahl: number): v is number => zahl(v) && Number.isInteger(v) && v >= 0 && v < anzahl;
+const anteil = (v: unknown): v is number => zahl(v) && v >= 0 && v <= 1;
+const seite = (v: unknown): v is Seite => v === 'links' || v === 'rechts';
+/** So viele Punkte darf ein Zug tragen: Ein Gerät mit 120 Bildern je Sekunde schickt alle 80 ms höchstens zehn. */
+export const PUNKTE_HOECHSTENS = 24;
+const LATTEN = STAPELUNGEN[0]!.length;
 
 /** Nur Form und Wertebereich; ob der Zug stimmt, entscheidet das Spiel (spiele/). */
 function leseZug(roh: unknown): SpielZug | null {
@@ -87,23 +94,38 @@ function leseZug(roh: unknown): SpielZug | null {
   const z = roh as Record<string, unknown>;
   switch (z.spiel) {
     case 'kessel': return typeof z.haelt === 'boolean' ? { spiel: 'kessel', haelt: z.haelt } : null;
-    case 'fliege': return zahl(z.x) && zahl(z.y) && z.x >= 0 && z.x <= 1 && z.y >= 0 && z.y <= 1 ? { spiel: 'fliege', x: z.x, y: z.y } : null;
+    case 'fliege': return anteil(z.x) && anteil(z.y) ? { spiel: 'fliege', x: z.x, y: z.y } : null;
     case 'suppe': return zahl(z.winkel) && Math.abs(z.winkel) <= Math.PI ? { spiel: 'suppe', winkel: z.winkel } : null;
     case 'kabel': return stelle(z.kabel, SPIEL.kabel.farben.length) && stelle(z.stecker, SPIEL.kabel.farben.length) ? { spiel: 'kabel', kabel: z.kabel, stecker: z.stecker } : null;
     case 'socken': return stelle(z.a, SPIEL.socken.anzahl) && stelle(z.b, SPIEL.socken.anzahl) && z.a !== z.b ? { spiel: 'socken', a: z.a, b: z.b } : null;
+    case 'rohr': return stelle(z.teil, ROHRE) ? { spiel: 'rohr', teil: z.teil } : null;
+    case 'muell': return seite(z.seite) && zahl(z.um) ? { spiel: 'muell', seite: z.seite, um: z.um } : null;
+    case 'katze': return zahl(z.winkel) && Math.abs(z.winkel) <= Math.PI ? { spiel: 'katze', winkel: z.winkel } : null;
+    case 'teller': return stelle(z.teller, SPIEL.teller.anzahl) && zahl(z.um) ? { spiel: 'teller', teller: z.teller, um: z.um } : null;
+    case 'buecher': return anteil(z.x) && zahl(z.um) ? { spiel: 'buecher', x: z.x, um: z.um } : null;
+    case 'lampe': return stelle(z.nr, SPIEL.lampe.drittel.length) && anteil(z.lang) && anteil(z.kurz) ? { spiel: 'lampe', nr: z.nr, lang: z.lang, kurz: z.kurz } : null;
     default: return null;
   }
 }
 
-const RICHTUNG: ReadonlySet<unknown> = new Set<Richtung>(['hoch', 'runter', 'links', 'rechts']);
+/** Der Weg des Fingers seit dem letzten Zug, x und y abwechselnd. Was über die Karte hinausragt, liegt an ihrem Rand. */
+function punkte(v: unknown): number[] | null {
+  if (!Array.isArray(v) || v.length === 0 || v.length % 2 !== 0 || v.length > 2 * PUNKTE_HOECHSTENS || !v.every(zahl)) return null;
+  return v.map((p, i) => klemme(p, 0, i % 2 === 0 ? KNACKFELD.b : KNACKFELD.h));
+}
 function leseKnack(roh: unknown): KnackZug | null {
   if (!roh || typeof roh !== 'object' || Array.isArray(roh)) return null;
-  const z = roh as Record<string, unknown>;
+  const z = roh as Record<string, unknown>, { um } = z;
+  if (!zahl(um)) return null;
   switch (z.spiel) {
-    case 'schloss': return zahl(z.um) ? { spiel: 'schloss', um: z.um } : null;
-    case 'hebel': return z.seite === 'links' || z.seite === 'rechts' ? { spiel: 'hebel', seite: z.seite } : null;
-    case 'pfeile': return RICHTUNG.has(z.richtung) ? { spiel: 'pfeile', richtung: z.richtung as Richtung } : null;
-    case 'schraube': return typeof z.haelt === 'boolean' && zahl(z.um) ? { spiel: 'schraube', haelt: z.haelt, um: z.um } : null;
+    case 'schloss': return { spiel: 'schloss', um };
+    case 'hebel': return seite(z.seite) ? { spiel: 'hebel', seite: z.seite, um } : null;
+    case 'wischen': { const p = punkte(z.punkte); return p && typeof z.neu === 'boolean' ? { spiel: 'wischen', punkte: p, neu: z.neu, um } : null; }
+    case 'latten': return stelle(z.nr, LATTEN) ? { spiel: 'latten', nr: z.nr, um } : null;
+    case 'draht': { const p = punkte(z.punkte); return p && { spiel: 'draht', punkte: p, um }; }
+    case 'tresor': return anteil(z.stand) ? { spiel: 'tresor', stand: z.stand, um } : null;
+    case 'merken': return stelle(z.feld, KNACK.merken.klappen) ? { spiel: 'merken', feld: z.feld, um } : null;
+    case 'wippe': return z.druck === null || seite(z.druck) ? { spiel: 'wippe', druck: z.druck, um } : null;
     default: return null;
   }
 }
@@ -130,6 +152,7 @@ export function leseAktion(roh: unknown): Aktion | null {
       if (!zahl(n.x) || !zahl(n.z)) return null;
       return { art: n.art, x: klemme(n.x, INNEN.x0, INNEN.x1), z: klemme(n.z, INNEN.z0, INNEN.z1) };
     case 'schlag': return { art: 'schlag' };
+    case 'horchen': return { art: 'horchen' };
     case 'reparieren': {
       const spiel = SPIELE.find((s) => s === n.spiel);
       return spiel ? { art: 'reparieren', spiel } : null;

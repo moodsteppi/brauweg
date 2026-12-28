@@ -1,19 +1,28 @@
 /**
- * Was das Gerät beim Knacken schon zeigt, bevor der Server geantwortet hat. Jeder Zug wird sofort nach denselben Regeln beurteilt, die
- * auch der Server benutzt (schuhkarton-kern/jagd/knackspiele). Sobald die Sicht seine Nummer als verbraucht meldet, zählt nur noch die
- * Sicht. Reine Rechnung: `zeit` ist immer die Serverzeit, wie sie gerade auf dem Bildschirm steht.
+ * Was das Gerät beim Knacken schon zeigt, bevor der Server geantwortet hat. Die Aufgabe kommt vollständig aufs Gerät: Auf einer Kopie
+ * davon laufen dieselben Regeln wie im Server (schuhkarton-kern/jagd/knack). Dazu kommen die eigenen Züge, die er noch nicht
+ * beantwortet hat, jeder zu seiner Zeit (`um`), und danach alles, was bis jetzt von allein geschieht. Sobald die Sicht die Nummer eines
+ * Zugs als verbraucht meldet, steckt er in ihrer Aufgabe oder war abgelehnt; so oder so fällt er hier weg.
  *
- * Eines kann das Gerät nicht wissen: Was nach einem Treffer im Schloss, nach einer Schraube oder nach dem letzten Pfeil kommt, lost der
- * Server aus. Bis dahin steht `wartet` da, und das Spiel zeigt den Treffer, statt etwas zu erfinden.
+ * Reine Rechnung: `zeit` ist immer die Serverzeit, wie sie gerade auf der Karte steht, `um` in jedem Zug ebenso. Die Sicht wird nie verändert.
  */
-import { drehung, knackZug, type Knackurteil } from '@brauweg/schuhkarton-kern/jagd/knackspiele';
-import type { KnackSicht, KnackZug, Knackaufgabe, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { GLASWERTE, KNACK, KNACKEN } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { anteil, fehlerZeit, knackSchritt, knackZug, type Knackurteil } from '@brauweg/schuhkarton-kern/jagd/knack/index';
+import type { KnackSicht, KnackZug, Knackaufgabe, Seite, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { KNACKEN } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { PUNKTE_HOECHSTENS } from '@brauweg/schuhkarton-kern/jagd/protokoll';
 
 /** So lange nimmt ein neues Spiel nichts an: Der letzte schnelle Tipper für das vorige träfe sonst schon das nächste. */
 export const ANLAUF = 0.25;
 /** Antwortet der Server so lange nicht, ist der Zug verloren, und die Vermutung fällt weg. */
 const VERLOREN = 1.5;
+/** Ein Finger, der zieht, schickt höchstens so oft. Auf dem eigenen Bildschirm gilt jeder Punkt trotzdem sofort. */
+export const SENDETAKT = 1 / 12;
+/** So oft geht derselbe Stand noch einmal hinaus, wenn der Finger nur liegt: So erfährt der Server ohne Umweg, dass es dabei blieb. */
+export const LEBENSZEICHEN = 0.25;
+/** Ist etwas ohne Zug geschehen (es klickt, der Schlüssel fällt), fragt das Gerät so oft nach, bis der Server es auch so sieht. */
+const NACHHAKEN = 0.1;
+/** Die Sicht rundet auf Tausendstel. */
+const RUNDUNG = 0.001;
 
 /** Woran gearbeitet wird, mit dem, was daran schon geschafft ist. */
 export interface Knackstelle {
@@ -32,79 +41,148 @@ export function knackstelle(s: Sicht): Knackstelle | null {
   return { knack, riegel, auf, fortschritt };
 }
 
-export interface Knackbild {
-  aufgabe: Knackaufgabe;
+export interface Knackbild<A extends Knackaufgabe = Knackaufgabe> {
+  aufgabe: A;
+  /** Der Riegel samt dem, was der Server von der eigenen Arbeit noch nicht weiß. */
   fortschritt: number;
   /** Ein Fehler: Das Spiel nimmt gerade nichts an. */
   gesperrt: boolean;
-  /** Getroffen; wie es weitergeht, weiß erst der Server. */
-  wartet: boolean;
+  /** Der eigene Teil ist geschafft. */
+  fertig: boolean;
 }
 export type Regung = 'gut' | 'fehler' | null;
+/** Züge eines Fingers, der liegen bleibt; mehrere davon gehen zusammen hinaus. */
+export type Sammelzug = Extract<KnackZug, { spiel: 'wischen' | 'draht' | 'tresor' }>;
 
 interface Offen { nr: number; zug: KnackZug; zeit: number }
+interface Voraus { aufgabe: Knackaufgabe; /** Wann darin ein Fehler geschah, den die Sicht noch nicht kennt. */ fehler: number | null }
 
 export class Knackbuch {
+  /** Woran gerade gespielt wird: Ziel, Riegel und Art. Eine andere Kennung ist ein neues Spiel. */
+  spiel = '';
   private stelle: Knackstelle | null = null;
   private offen: Offen[] = [];
-  private spiel = '';
+  /** Gilt hier schon, geht aber erst mit dem nächsten Sendetakt hinaus. */
+  private puffer: Sammelzug | null = null;
+  private gesendet = -Infinity;
   private ab = 0;
-  private sperreBis = 0;
+  /** Ein Fehler, der schon gezeigt ist, bevor der Server ihn gemeldet hat. */
+  private vermutet: number | null = null;
+  private gefeiert = false;
+  /** Ein Fehler, den nur der Server gesehen hat; das nächste Bild zeigt ihn. */
+  private nachricht: Regung = null;
+  private druck: Seite | null = null;
+  /** In einem Bild fragen mehrere kurz nacheinander. */
+  private merk: { zeit: number; voraus: Voraus } | null = null;
 
   /** `schicke` sendet den Zug und gibt seine Nummer zurück. */
   constructor(private readonly schicke: (zug: KnackZug) => number) {}
 
   sicht(stelle: Knackstelle, zeit: number): void {
-    const { knack } = stelle, spiel = `${knack.ziel.art} ${knack.ziel.nr} ${stelle.auf} ${knack.aufgabe.art}`;
-    if (spiel !== this.spiel) {
-      this.spiel = spiel;
-      this.ab = zeit + ANLAUF;
-      this.offen = [];
-    }
-    this.stelle = stelle;
-    const vorher = this.offen.length;
-    this.offen = this.offen.filter((o) => o.nr > knack.nr && zeit - o.zeit < VERLOREN);
-    // Was der Server entschieden hat, gilt: War es für ihn kein Fehler, ist auch die Sperre wieder weg.
-    if (this.offen.length < vorher) this.sperreBis = 0;
+    const { ziel, aufgabe, nr, gesperrtBis } = stelle.knack, alt = this.stelle?.knack, spiel = `${ziel.art} ${ziel.nr} ${stelle.auf} ${aufgabe.art}`;
+    // Im Takt, in dem der Riegel aufspringt, steht noch die gelöste Aufgabe da. Das ist kein neues Spiel, sondern das Ende des alten.
+    const geloest = alt?.ziel.art === ziel.art && alt.ziel.nr === ziel.nr && alt.aufgabe.art === aufgabe.art && anteil(aufgabe) >= 1;
+    if (spiel !== this.spiel && !geloest) {
+      Object.assign(this, { spiel, ab: zeit + ANLAUF, offen: [], puffer: null, vermutet: null, gefeiert: false, nachricht: null, druck: null });
+    } else if (alt && gesperrtBis > alt.gesperrtBis && this.vermutet === null) this.nachricht = 'fehler';
+    // Eine eigene Kopie: In der Übung läuft die Aufgabe unter der Sicht weiter.
+    this.stelle = { ...stelle, knack: { ...stelle.knack, aufgabe: structuredClone(aufgabe) } };
+    this.offen = this.offen.filter((o) => o.nr > nr && zeit - o.zeit < VERLOREN);
+    this.merk = null;
   }
 
-  private voraus(): { aufgabe: Knackaufgabe; gut: number; wartet: boolean; letztes: Knackurteil } {
-    const a = this.stelle!.knack.aufgabe, aufgabe: Knackaufgabe = a.art === 'pfeile' ? { ...a, folge: [...a.folge] } : { ...a };
-    let gut = 0, wartet = false, letztes: Knackurteil = 'nichts';
-    for (const { zug } of this.offen) {
-      letztes = knackZug(aufgabe, zug, 'um' in zug ? zug.um : 0, () => 0.5);
-      if (letztes !== 'gut') continue;
-      gut++;
-      wartet ||= aufgabe.art === 'schloss' || aufgabe.art === 'schraube' || (aufgabe.art === 'pfeile' && aufgabe.stelle === 0);
-    }
-    return { aufgabe, gut, wartet, letztes };
+  private voraus(zeit: number): Voraus {
+    if (this.merk && zeit >= this.merk.zeit && zeit - this.merk.zeit < RUNDUNG) return this.merk.voraus;
+    const voraus: Voraus = { aufgabe: structuredClone(this.stelle!.knack.aufgabe), fehler: null }, { aufgabe } = voraus;
+    const spiele = (zug: KnackZug): void => { if (knackZug(aufgabe, zug, zug.um) === 'falsch') voraus.fehler = fehlerZeit(aufgabe, zug.um); };
+    for (const { zug } of this.offen) spiele(zug);
+    if (this.puffer) spiele(this.puffer);
+    // Nach einem Sturz rechnet der Kern erst beim nächsten Mal weiter.
+    while (knackSchritt(aufgabe, zeit) === 'falsch') voraus.fehler = fehlerZeit(aufgabe, zeit);
+    this.merk = { zeit, voraus };
+    return voraus;
   }
 
   bild(zeit: number): Knackbild | null {
     if (!this.stelle) return null;
-    const { knack, fortschritt } = this.stelle, { aufgabe, gut, wartet } = this.voraus();
-    const schritt = knack.ziel.art === 'glas' ? 1 / GLASWERTE.zuege : 1 / KNACK[aufgabe.art].schritte;
+    const { knack, fortschritt } = this.stelle, { aufgabe, fehler } = this.voraus(zeit), n = anteil(aufgabe);
     return {
-      // Nach einem Treffer bleibt stehen, was man getroffen hat.
-      aufgabe: wartet ? knack.aufgabe : aufgabe,
-      fortschritt: Math.min(1, fortschritt + gut * schritt), gesperrt: zeit < Math.max(this.sperreBis, knack.gesperrtBis), wartet,
+      aufgabe, fortschritt: Math.min(1, fortschritt + n - anteil(knack.aufgabe)), fertig: n >= 1,
+      gesperrt: zeit < Math.max(knack.gesperrtBis, fehler === null ? 0 : fehler + KNACKEN.sperre) + RUNDUNG,
     };
   }
 
-  /** Darf jetzt gedrückt werden? */
-  frei(zeit: number): boolean { const b = this.bild(zeit); return b !== null && !b.gesperrt && !b.wartet && zeit >= this.ab; }
+  /** Zählt ein Zug jetzt? */
+  frei(zeit: number): boolean { const b = this.bild(zeit); return b !== null && !b.gesperrt && !b.fertig && zeit >= this.ab; }
 
+  /** Ein Zug, der sofort hinausgeht. */
   zug(zug: KnackZug, zeit: number): Regung {
-    if (!this.frei(zeit)) return null;
-    this.offen.push({ nr: this.schicke(zug), zug, zeit });
-    const { letztes } = this.voraus();
-    if (letztes === 'falsch') { this.sperreBis = zeit + KNACKEN.sperre; return 'fehler'; }
-    return letztes === 'gut' ? 'gut' : null;
+    const vorher = this.schritt(zeit);
+    if (!this.frei(zeit)) return vorher;
+    this.leere(zeit);
+    const regung = this.beurteile(zug, zeit);
+    this.sende(zug, zeit);
+    return regung ?? vorher;
   }
 
-  /** In jedem Bild: Eine überdrehte Schraube lässt das Gerät selbst los, sonst drehte sie auf dem Bildschirm weiter. */
+  /** Ein Stück Weg des Fingers: gilt hier sofort und geht mit dem nächsten Sendetakt hinaus, sein letztes Stück und jeder Fehler gleich. */
+  sammle(zug: Sammelzug, zeit: number): Regung {
+    const vorher = this.schritt(zeit);
+    if (!this.frei(zeit)) return vorher;
+    const regung = this.beurteile(zug, zeit), p = this.puffer;
+    if (p && zug.spiel !== 'tresor' && p.spiel !== 'tresor') {
+      if (p.punkte.length + zug.punkte.length > 2 * PUNKTE_HOECHSTENS || (zug.spiel === 'wischen' && zug.neu)) { this.leere(zeit); this.puffer = zug; }
+      else this.puffer = { ...p, punkte: [...p.punkte, ...zug.punkte], um: zug.um };
+    } else this.puffer = zug;
+    this.merk = null;
+    if (regung || zeit - this.gesendet >= SENDETAKT) this.leere(zeit);
+    return regung ?? vorher;
+  }
+  /** Der Finger ist weg oder etwas anderes kommt: Was noch wartet, geht jetzt. */
+  leere(zeit: number): void {
+    const { puffer } = this;
+    if (puffer) { this.puffer = null; this.sende(puffer, zeit); }
+  }
+
+  /** In jedem Bild: schickt, was fällig ist, und meldet, was ohne eigenen Zug geschah, jedes genau einmal. */
   schritt(zeit: number): Regung {
-    const a = this.bild(zeit)?.aufgabe;
-    return a?.art === 'schraube' && a.haeltSeit !== null && drehung(a, zeit) >= 1 ? this.zug({ spiel: 'schraube', haelt: false, um: zeit }, zeit) : null;
+    if (!this.stelle) return null;
+    if (zeit - this.gesendet >= SENDETAKT) this.leere(zeit);
+    const { aufgabe, fehler } = this.voraus(zeit), fertig = anteil(aufgabe) >= 1;
+    let regung = this.nachricht;
+    this.nachricht = null;
+    // Kommt derselbe Sturz nach der nächsten Sicht einen Schritt früher oder später heraus, ist es immer noch derselbe.
+    if (fehler === null) this.vermutet = null;
+    else if (this.vermutet === null || fehler > this.vermutet + KNACKEN.sperre / 2) { this.vermutet = fehler; regung = 'fehler'; }
+    if (!fertig) this.gefeiert = false;
+    else if (!this.gefeiert) { this.gefeiert = true; regung = 'gut'; }
+    this.melde(aufgabe, zeit, regung !== null, fertig, fehler !== null);
+    return regung;
+  }
+
+  /** Tresor und Wippe laufen weiter, während der Finger nur liegt. Diese Züge ändern hier nichts und müssen nicht nachgespielt werden. */
+  private melde(a: Knackaufgabe, zeit: number, eben: boolean, fertig: boolean, gestuerzt: boolean): void {
+    if (a.art !== 'wippe' && !(a.art === 'tresor' && a.drinSeit !== null)) return;
+    const geschehen = fertig || gestuerzt;
+    if (geschehen ? !eben && zeit - this.gesendet < NACHHAKEN : zeit - this.gesendet < LEBENSZEICHEN || !this.frei(zeit)) return;
+    this.leere(zeit);
+    // Weiß der Server vom Sturz noch nichts, bleibt es bei dem Druck davor: Ein anderer könnte ihn dort verhindern.
+    this.schicke(a.art === 'wippe' ? { spiel: 'wippe', druck: gestuerzt ? this.druck : a.druck, um: zeit } : { spiel: 'tresor', stand: a.stand, um: zeit });
+    this.gesendet = zeit;
+  }
+
+  private beurteile(zug: KnackZug, zeit: number): Regung {
+    const { aufgabe } = this.voraus(zeit), urteil: Knackurteil = knackZug(aufgabe, zug, zug.um);
+    this.merk = null;
+    if (urteil === 'falsch') { this.vermutet = fehlerZeit(aufgabe, zug.um); return 'fehler'; }
+    if (urteil !== 'gut') return null;
+    this.gefeiert = anteil(aufgabe) >= 1;
+    return 'gut';
+  }
+  private sende(zug: KnackZug, zeit: number): void {
+    if (zug.spiel === 'wippe') this.druck = zug.druck;
+    this.offen.push({ nr: this.schicke(zug), zug, zeit });
+    this.gesendet = zeit;
+    this.merk = null;
   }
 }

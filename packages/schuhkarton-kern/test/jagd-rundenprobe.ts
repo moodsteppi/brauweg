@@ -2,7 +2,7 @@
  * Kein Test, sondern das Werkzeug für jagd-ganze-runde.test.ts und jagd-wilde-runde.test.ts: ganze Runden aus lauter echten Teilen, nichts
  * ausgetauscht, nichts versetzt, gehandelt wird nur über handeln(). Zwei Dateien, damit sie nebeneinander laufen: Ein Bot denkt gründlich, eine Runde kostet Sekunden.
  *
- * Zwei Arten. Mit Bots wird gespielt, wie man es soll: schleichen, sich verstecken, knacken, Dinge umstellen, fangen, befreien, entkommen. In den wilden drückt jeder
+ * Zwei Arten. Mit Bots wird gespielt, wie man es soll: horchen, stillhalten, sich verstecken, knacken, Dinge umstellen, fangen, befreien, entkommen. In den wilden drückt jeder
  * Sitz abwechselnd Unsinn und lässt den Bot weiterspielen; das kommt an Stellen, an die kein Bot geht. In beiden gilt nach jedem Takt dasselbe (pruefeTakt).
  * Scheitert etwas, nennt die Meldung Startwert und Takt; damit läuft die Runde genauso noch einmal.
  *
@@ -143,11 +143,11 @@ function wilde(r: Runde, startwert: number): () => void {
       if (s.rolle === 'alien') {
         // Meist dorthin, wo jemand ist, und dann eine Weile gehalten: Ins Leere gegriffen wird auch so genug.
         const ziel = welt.menschen[Math.floor(zufall() * welt.menschen.length)]!, glas = welt.glaeser[Math.floor(zufall() * welt.glaeser.length)]!, hin = welt.alien.traegt ? glas : ziel;
-        a = w < 0.35 ? { art: 'hand', x: hin.x, z: hin.z } : w < 0.65 ? { art: 'greifen', x: hin.x, z: hin.z } : w < 0.75 ? { art: 'schlag' } : w < 0.78 ? { art: 'reparieren', spiel: welt.alien.pannen[0]?.spiel ?? 'suppe' }
+        a = w < 0.35 ? { art: 'hand', x: hin.x, z: hin.z } : w < 0.65 ? { art: 'greifen', x: hin.x, z: hin.z } : w < 0.75 ? { art: 'schlag' } : w < 0.78 ? { art: 'horchen' } : w < 0.8 ? { art: 'reparieren', spiel: welt.alien.pannen[0]?.spiel ?? 'suppe' }
           : { art: w < 0.9 ? 'hand' : 'greifen', x: zufall() * 78 - 5, z: zufall() * 56 - 5 };
       } else {
         const f = welt.menschen.find((x) => x.sitz === s.nr)!, kasten = KAESTEN[Math.floor(zufall() * KAESTEN.length)]!;
-        a = w < 0.25 ? { art: 'tun' } : w < 0.35 ? { art: 'zappeln' } : w < 0.5 ? { art: 'knack', nr: (f.knack?.nr ?? 0) + 1, zug: { spiel: 'hebel', seite: zufall() < 0.5 ? 'links' : 'rechts' } }
+        a = w < 0.25 ? { art: 'tun' } : w < 0.35 ? { art: 'zappeln' } : w < 0.5 ? { art: 'knack', nr: (f.knack?.nr ?? 0) + 1, zug: { spiel: 'hebel', seite: zufall() < 0.5 ? 'links' : 'rechts', um: welt.zeit } }
           : w < 0.7 ? { art: 'laufen', x: (kasten.x - f.x) / 9, z: (kasten.z - f.z) / 9, springen: zufall() < 0.4 } : { art: 'laufen', x: zahl(), z: zahl(), springen: zufall() < 0.4 };
       }
       r.handeln(s.nr, a);

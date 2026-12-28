@@ -30,7 +30,9 @@ const BEISPIELE: { readonly [A in EreignisInhalt['art']]: readonly Extract<Ereig
   schluessel: [{ art: 'schluessel', mensch: 0, kasten: 2, fehlen: 2, ...o }, { art: 'schluessel', mensch: 0, kasten: 2, fehlen: 0, ...o }],
   ausgangOffen: [{ art: 'ausgangOffen', durchgang: 3, ...o }],
   bekleckst: [{ art: 'bekleckst', mensch: 0, farbe: 1, ...o }],
-  geraeusch: (['schritte', 'poltern', 'ruetteln', 'scheppern', 'knacken', 'fluestern'] as const).map((quelle) => ({ art: 'geraeusch', quelle, x: o.x, z: o.z })),
+  horchen: [{ art: 'horchen', ...o }],
+  echo: [{ art: 'echo', mensch: 0, ...o }],
+  scheppern: [{ art: 'scheppern' }],
   entkommen: [{ art: 'entkommen', mensch: 0 }],
   schlagAnlauf: [{ art: 'schlagAnlauf', dauer: SCHLAG.anlauf, ...o }],
   schlag: [

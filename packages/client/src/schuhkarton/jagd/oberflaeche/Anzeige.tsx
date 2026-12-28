@@ -1,6 +1,6 @@
 /**
- * Alles, was während der Fangjagd über dem Bild liegt, und das ist mit Absicht wenig: ein Schild mit der Zeit und die Knöpfe unter dem
- * rechten Daumen. Alles andere erscheint nur, solange es gilt, und verschwindet wieder. Hochkant wie quer.
+ * Alles, was während der Fangjagd über dem Bild liegt, und das ist mit Absicht wenig: ein Schild mit der Zeit, die Knöpfe unter dem
+ * rechten Daumen und für Menschen eine kleine Karte mit Wegpunkt. Alles andere erscheint nur, solange es gilt. Hochkant wie quer.
  *
  * Laufen, Umsehen und die Hand des Alien gehören der Eingabe. Sie hängt an der Fläche darunter: Alles hier lässt Finger
  * durch, was kein Knopf ist.
@@ -14,6 +14,8 @@ import { fuehle, vibrationAn } from '../../oberflaeche/fuehlbar';
 import { Pannenbild, Versteckbild } from './Bilder';
 import type { Hinweis } from './hinweis';
 import { Horchpfeile } from './Horchpfeile';
+import { Minikarte } from './Minikarte';
+import { Wegpunkt } from './Wegpunkt';
 import './jagd.css';
 import { AlienKnoepfe, MenschKnoepfe, Pannen } from './Knoepfe';
 import { AndereReihe, Menue, Stand } from './Kopf';
@@ -32,6 +34,7 @@ export interface AnzeigeProps {
   /** Alles Weitere gibt es nur beim Alien. Nimmt den Nächsten, den man sieht, oder stellt ab, was es hält. */
   onGreifen: () => void;
   onSchlag: () => void;
+  onHorchen: () => void;
   onReparieren: (spiel: SpielArt) => void;
   /** Das ganze Haus oder die Hand von nah. */
   onUebersicht: (an: boolean) => void;
@@ -46,9 +49,9 @@ function Hinweiszeile({ hinweis }: { hinweis: Hinweis }): ReactNode {
   );
 }
 
-export function Anzeige({ quelle, verbunden, knackt = false, tu, springen, onGreifen, onSchlag, onReparieren, onUebersicht, onVerlassen }: AnzeigeProps): ReactNode {
+export function Anzeige({ quelle, verbunden, knackt = false, tu, springen, onGreifen, onSchlag, onHorchen, onReparieren, onUebersicht, onVerlassen }: AnzeigeProps): ReactNode {
   const lage = useLage(quelle);
-  const [menue, setMenue] = useState(false), [vibration, setVibration] = useState(vibrationAn);
+  const [menue, setMenue] = useState(false), [karteGross, setKarteGross] = useState(false), [vibration, setVibration] = useState(vibrationAn);
   const mensch = lage?.mensch ?? null, alien = lage?.alien ?? null, ende = lage?.phase === 'ende', dabei = mensch !== null && mensch.drin && !ende;
 
   const tun = (): void => {
@@ -67,16 +70,22 @@ export function Anzeige({ quelle, verbunden, knackt = false, tu, springen, onGre
   const jagt = alien !== null && !alien.weg && !ende;
   const uebersicht = (): void => { if (jagt) { fuehle('druck'); onUebersicht(!alien.uebersicht); } };
   const greifen = (): void => { if (jagt) { fuehle('halten'); onGreifen(); } };
-  const schlag = (): void => { if (jagt && !alien.voll && alien.faust === null) { fuehle('halten'); onSchlag(); } };
+  const schlag = (): void => { if (jagt && !alien.voll && !alien.faustlos && alien.faust === null) { fuehle('halten'); onSchlag(); } };
+  const horchen = (): void => { if (jagt && !alien.taub && alien.horchen === null) { fuehle('halten'); onHorchen(); } };
+  const karte = (): void => { fuehle('druck'); setKarteGross((an) => !an); };
 
   const tasten = useRef<Tasten | null>(null);
   tasten.current = {
     tun: alien ? greifen : tun,
     springen: alien ? (an) => { if (an) schlag(); } : huepfen,
+    horchen, karte: alien ? uebersicht : () => { if (dabei) karte(); },
     zurueck: () => setMenue((an) => !an),
     ziffer: (n) => { if (!alien || n !== 1) return false; uebersicht(); return true; },
   };
   useEffect(() => verbindeTasten(() => tasten.current!), []);
+
+  // Beim Knacken verdeckte sie, was im Haus kommt, und gelesen hat man sie da schon.
+  useEffect(() => { if (knackt || !dabei) setKarteGross(false); }, [knackt, dabei]);
 
   // Was gerade dringend wird, spürt man auch, wenn man woanders hinsieht.
   const hinweis = lage?.hinweis ?? null, dringend = hinweis && hinweis.ton !== 'ruhig' ? hinweis.text : null;
@@ -89,14 +98,16 @@ export function Anzeige({ quelle, verbunden, knackt = false, tu, springen, onGre
   return (
     <div className="skj-anzeige" data-rolle={lage.rolle} data-weg={alien?.weg || undefined} data-menue={menue || undefined}>
       {jagt && <Horchpfeile quelle={quelle} />}
+      {dabei && mensch.ziel && !knackt && <Wegpunkt quelle={quelle} ziel={mensch.ziel} />}
       <div className="skj-ebene">
         {!alien?.weg && <Stand lage={lage} offen={menue} onMenue={() => { fuehle('druck'); setMenue((an) => !an); }} />}
-        {!alien?.weg && <AndereReihe andere={lage.andere} ziel={dabei ? mensch.ziel : null} name={name} />}
+        {!alien?.weg && <AndereReihe andere={lage.andere} name={name} />}
+        {dabei && <Minikarte quelle={quelle} ziel={mensch.ziel} gross={karteGross} onGross={karte} />}
         {!verbunden ? <p className="skj-hinweis" data-ton="ruhig" role="status"><span>{t('schuhkarton.spiel.verbindungWeg')}</span></p> : hinweis && <Hinweiszeile hinweis={hinweis} />}
         {dabei && mensch.versteckt && <p className="skj-versteckt" role="status"><Versteckbild />{t('schuhkarton.jagd.versteckt')}</p>}
         {dabei && !knackt && <MenschKnoepfe mensch={mensch} onTun={tun} onSpringen={huepfen} />}
         {jagt && <Pannen pannen={alien.pannen} onReparieren={(spiel) => { fuehle('halten'); onReparieren(spiel); }} />}
-        {jagt && <AlienKnoepfe alien={alien} onGreifen={greifen} onSchlag={schlag} onUebersicht={uebersicht} />}
+        {jagt && <AlienKnoepfe alien={alien} onGreifen={greifen} onSchlag={schlag} onHorchen={horchen} onUebersicht={uebersicht} />}
         {menue && <Menue vibration={vibration} onVibration={setVibration} onZu={() => setMenue(false)} onVerlassen={onVerlassen} />}
       </div>
     </div>

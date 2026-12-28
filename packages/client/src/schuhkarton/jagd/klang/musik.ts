@@ -1,5 +1,5 @@
 /**
- * Die Musik der Fangjagd: EIN Stück in drei Stufen, dazu eine vierte und fünf Betten für die Zeit, in der das Alien weg ist.
+ * Die Musik der Fangjagd: EIN Stück in drei Stufen, dazu eine vierte und elf Betten für die Zeit, in der das Alien weg ist.
  *
  * Alle laufen über dieselben acht Takte Harmonie (a-Moll), und der Takt zählt beim Wechsel weiter.
  * So springt nie die Harmonie, es kommt nur mehr oder weniger dazu: Ruhig zupft und tickt es, in der Jagd läuft
@@ -23,6 +23,7 @@ export const TAKTE = 8;
 /** Schläge je Minute. Ruhig und Jagd gleich schnell, damit der häufigste Wechsel nur eine Schicht dazulegt. */
 export const TEMPO: Record<Musikstufe, number> = {
   ruhig: 112, jagd: 112, endspurt: 144, frei: 132, bett_kessel: 92, bett_fliege: 150, bett_suppe: 100, bett_kabel: 116, bett_socken: 126,
+  bett_rohr: 108, bett_teller: 104, bett_katze: 96, bett_muell: 120, bett_buecher: 110, bett_lampe: 84,
 };
 export const MUSIKSTUFEN = Object.keys(TEMPO) as readonly Musikstufe[];
 
@@ -75,6 +76,32 @@ const BETT: Record<Bett, (n: number) => Note[]> = {
   bett_socken: (n) => [
     ...schlagwerk('pauke', [0, 2], 0.4, 50), ...schlagwerk('besen', [0.5, 1.5, 2.5, 3.5], 0.3), ...zupfbass(n, [0, 1.5, 3], 0.5),
     ...figur(n, [2, 2, _, 1, 1, _, 3, 3], 'kalimba', 0.5),
+  ],
+  // Es tropft neben den Takt, und jemand klopft das Rohr ab.
+  bett_rohr: (n) => [
+    ...figur(n, n % 2 ? [_, 4, _, _, 3, _, 2, _] : [_, _, 3, _, _, 4, _, _], 'glas', 0.5), ...zupfbass(n, [0, 1.5, 2.5], 0.6), ...schlagwerk('holz', n % 2 ? [1, 3] : [1, 1.5, 3], 0.3, 72),
+  ],
+  // Schaukelt von einem Ton zum weitesten und zurück wie die Stangen.
+  bett_teller: (n) => [
+    ...figur(n, [0, 4, 0, 5, 1, 4, 1, 3], 'kalimba', 0.5), ...zupfbass(n, [0, 2], 0.6), ...schlagwerk('uhr', [0.5, 1.5, 2.5, 3.5], 0.3, 96),
+  ],
+  // Auf leisen Pfoten: Der Bass schleicht jeden Schlag einen Ton weiter, darüber zuckt ab und zu der Schwanz.
+  bett_katze: (n) => [
+    ...[0, 1, 2, 3].map((i): Note => ({ schlag: i, dauer: 0.6, midi: midiAus(GRUND[n]!) + 12 + [0, 3, 5, 6][i]!, laut: 0.6, instrument: 'bass' })),
+    ...figur(n, n % 2 ? [_, _, _, 2, 3, _, _, _] : [_, _, _, _, _, 3, 2, _], 'zupf', 0.5), ...schlagwerk('besen', [1, 3], 0.25),
+  ],
+  // Stampft und schlurft wie jemand, der den Eimer hinausträgt.
+  bett_muell: (n) => [
+    ...schlagwerk('pauke', [0, 1.5, 2], 0.4, 52), ...schlagwerk('rassel', NACHSCHLAG, 0.25), ...zupfbass(n, [0, 1.5, 2, 3], 0.6), ...figur(n, [0, _, 2, 0, _, 2, 1, _], 'zupf', 0.6),
+  ],
+  // Stufe um Stufe hinauf, am Ende klappt ein Deckel zu.
+  bett_buecher: (n) => [
+    ...figur(n, n % 2 ? [3, _, 2, _, 1, _, 0, _] : [0, _, 1, _, 2, _, 3, _], 'kalimba', 0.6), ...zupfbass(n, [0, 2, 3], 0.6), ...schlagwerk('holz', n % 2 ? [3.5] : [1.5, 3.5], 0.35, 67),
+  ],
+  // Fast dunkel, eine Spieldose ganz oben.
+  bett_lampe: (n) => [
+    { schlag: 0, dauer: 3.7, midi: midiAus(GRUND[n]!) + 24, laut: 0.18, instrument: 'teppich' },
+    ...figur(n, n % 2 ? [3, _, 2, 4, _, _, 3, _] : [5, _, 4, _, 3, _, _, _], 'glas', 0.45, 12), ...schlagwerk('uhr', [2], 0.3, 88),
   ],
 };
 

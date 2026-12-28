@@ -4,8 +4,8 @@
  * Er bekommt nur, was ein Gerät auch bekäme: k.sichtFuer(sitz) für jeden aus k.botSitze('mensch'), und handelt mit
  *   k.handeln(sitz, aktion). Merker je Sitz stehen in der Fabrik; wechselt der Sitz mitten in der Runde, fangen sie neu an.
  *
- * Ein Takt: hinsehen (lerne), vor einem Griff ausweichen und vor der Hand verschwinden (flucht), sonst sich etwas vornehmen
- *   (vornehmen) und es Schritt für Schritt tun (laufeWeg, tue).
+ * Ein Takt: hinsehen (lerne), vor einem Griff ausweichen und vor der Hand verschwinden (flucht), vor einer Schallwelle stillhalten (still),
+ *   sonst sich etwas vornehmen (vornehmen) und es Schritt für Schritt tun (laufeWeg, tue). Die Knackspiele stehen in knacker.ts.
  * Er weiß nur, was er gesehen hat: Ob ein Ausgang vernagelt ist, steht zwar in der Sicht, aber er schaut erst nach, wenn er in der Nähe
  *   ist. Sonst liefen Bots nie vergeblich, und Menschen schon.
  *
@@ -14,12 +14,13 @@
  */
 import { DURCHGAENGE, GLASMASS, KAESTEN, KASTENMASS, flaecheUnter, freieSicht, istFrei, versteckBei } from '../arena.js';
 import { wirdGefuehrt } from '../bewegung.js';
-import { drehung, zeigerOrt } from '../knackspiele.js';
+import { wellenankunft } from '../horchen.js';
 import { alleSchluessel } from '../tun.js';
-import type { BotKontext, DurchgangZustand, Flaeche, GlasNr, Knackaufgabe, KnackZug, Lauffigur, MenschSicht, Punkt, Punkt3, RegelteilFabrik, Sicht } from '../typen.js';
-import { DT, GERAEUSCH, MENSCH } from '../werte.js';
+import type { BotKontext, DurchgangZustand, Flaeche, GlasNr, Lauffigur, MenschSicht, Punkt, Punkt3, RegelteilFabrik, Sicht } from '../typen.js';
+import { DT, HORCHEN, MENSCH } from '../werte.js';
 import { geradeFrei, handlicht, inSpanne, kennung, knotenBei, lagemacher, netz, pflichtVon, sucheWege, weit, wegNach, type Karte, type Knoten, type Lage, type Wegstueck } from './gemeinsam.js';
-import { BLICK, FLUCHT, MENSCHEN, VORHABEN, WEGE, type MenschStaerke, type Staerke } from './werte.js';
+import { knackzug, neueKnackhand, type Knackhand } from './knacker.js';
+import { BLICK, FLUCHT, MENSCHEN, STILL, VORHABEN, WEGE, type MenschStaerke, type Staerke } from './werte.js';
 
 /** Was er gerade vorhat. `ort` ist die Stelle, an der er es tut; `knoten` der nächste im Wegenetz. */
 type Vorhaben = { knoten: number; ort: Punkt3; seit: number } & (
@@ -53,12 +54,11 @@ interface Merker {
   /** Seit wann er an dieser Stelle gegen etwas anläuft, siehe steckt(). */
   steckt: Punkt & { seit: number; zuletzt: number };
   springt: boolean;
-  schleicht: boolean;
+  /** Die Welle, vor der er gerade überlegt hat, und ob er dabei stillhält. */
+  welle: { seit: number; haelt: boolean } | null;
   tippUm: number;
   versatz: Punkt;
-  /** Der nächste Zug im Knackspiel: frühestens dann, und ob er danebengeht. */
-  zugUm: number;
-  verzieht: boolean;
+  knack: Knackhand;
 }
 type Bild = { s: Sicht; ich: MenschSicht; f: Lauffigur; m: Merker; k: BotKontext; sitz: number; lage: Lage };
 
@@ -70,7 +70,7 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
   const neu = (k: BotKontext): Merker => ({
     gesehenUm: k.zeit, kennt: new Map(), laune: DURCHGAENGE.map(() => k.zufall() * VORHABEN.laune), kastenLaune: KAESTEN.map(() => k.zufall() * VORHABEN.laune), vorhaben: null, weg: [], neuUm: 0, gesuchtUm: -Infinity,
     uebergangSeit: null, hobAb: false, gesperrt: new Map(), gefahr: null, flucht: null, wartetBis: 0,
-    steckt: { x: 0, z: 0, seit: 0, zuletzt: 0 }, springt: false, schleicht: true, tippUm: 0, versatz: { x: 0, z: 0 }, zugUm: 0, verzieht: false,
+    steckt: { x: 0, z: 0, seit: 0, zuletzt: 0 }, springt: false, welle: null, tippUm: 0, versatz: { x: 0, z: 0 }, knack: neueKnackhand(),
   });
   const laufe = ({ k, sitz, m }: Bild, x: number, z: number, springen = false): void => {
     k.handeln(sitz, { art: 'laufen', x, z, springen });
@@ -128,6 +128,17 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
     verwerfe(m);
     m.flucht = { ort: ausweichen(b, schatten), bis: k.zeit + inSpanne(FLUCHT.dauer, k.zufall()) };
     m.gefahr = null;
+    return true;
+  }
+
+  /** Gleich läuft die Schallwelle über ihn hinweg: stehen bleiben und die Finger vom Riegel. Im Versteck findet sie ihn ohnehin nicht. */
+  function still(b: Bild): boolean {
+    const { s, ich, f, m, k } = b, w = s.alien.horcht;
+    if (!w || ich.geheim?.verdeckt || f.gang || f.hochzug || !f.amBoden) return false;
+    if (m.welle?.seit !== w.seit) m.welle = { seit: w.seit, haelt: k.zufall() < st.haeltStill };
+    const da = wellenankunft(w, ich);
+    if (!m.welle.haelt || k.zeit < da - STILL.vorher || k.zeit > da + HORCHEN.nachsicht + STILL.nachher) return false;
+    steh(b);
     return true;
   }
 
@@ -227,11 +238,6 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
     x.zuletzt = k.zeit;
     return f.amBoden && k.zeit - x.seit > WEGE.steckt && !m.springt;
   }
-  /** Schleichen, wenn die Hand nah genug ist, um Schritte zu hören, ihr Licht aber noch nicht hier ist. Sonst rennen. */
-  function tempo(b: Bild): number {
-    return b.m.schleicht && alienDa(b.s) && !imLicht(b, b.ich) && weit(b.s.alien.hand, b.ich) < GERAEUSCH.schritte.weite ? (MENSCH.leise / MENSCH.tempo) * 0.96 : 1;
-  }
-
   /** Ein Schritt auf dem Weg. true, solange noch Weg vor ihm liegt. */
   function laufeWeg(b: Bild): boolean {
     const { m, f, k } = b, n = netz(), stueck = m.weg[0];
@@ -247,7 +253,7 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
       if (l < (genau ? 0.14 : 0.35)) { m.weg.splice(0, bis + 1); return m.weg.length > 0 ? laufeWeg(b) : false; }
       if (f.amBoden && Math.abs(f.y - p.y) > 0.5) { m.weg = []; m.neuUm = 0; return true; }
       // Kurz vor einer genauen Stelle langsamer, ein Takt ist 24 cm.
-      const t = Math.min(tempo(b), genau ? Math.max(0.2, l / 0.22) : 1);
+      const t = genau ? Math.min(1, Math.max(0.2, l / 0.22)) : 1;
       laufe(b, (dx / l) * t, (dz / l) * t, steckt(b));
       if (k.zeit - m.steckt.seit > WEGE.aufgeben) { m.steckt.seit = k.zeit; m.neuUm = 0; m.versatz = { x: k.zufall() - 0.5, z: k.zufall() - 0.5 }; }
       return true;
@@ -276,15 +282,9 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
 
   // -------------------------------------------------------------- Tun
 
-  /** Der nächste Zug im Knackspiel. Er spielt wie ein Mensch: mit Pausen dazwischen, und manchmal vertut er sich. */
   function knacke({ s, m, k, sitz }: Bild): void {
-    const spiel = s.ich.knack;
-    if (!spiel || k.zeit < spiel.gesperrtBis || k.zeit < m.zugUm) return;
-    const zug = zugFuer(spiel.aufgabe, k.zeit, m.verzieht);
-    if (!zug || !k.handeln(sitz, { art: 'knack', nr: spiel.nr + 1, zug }) || (zug.spiel === 'schraube' && zug.haelt)) return;
-    const schnell = zug.spiel === 'hebel';
-    m.zugUm = k.zeit + inSpanne(schnell ? st.hebel : st.zug, k.zufall());
-    m.verzieht = k.zufall() < st.verzieht * (schnell ? 0.25 : 1);
+    const spiel = s.ich.knack, zug = spiel && knackzug(m.knack, spiel, k.zeit, st, () => k.zufall());
+    if (zug) k.handeln(sitz, { art: 'knack', nr: spiel.nr + 1, zug });
   }
 
   /** Er ist da. false, wenn das Vorhaben erledigt oder hinfällig ist. */
@@ -301,7 +301,6 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
     const dx = v.ort.x - ich.x, dz = v.ort.z - ich.z, l = Math.hypot(dx, dz);
     if (l > 0.3 && k.zeit - v.seit < 20) { const t = Math.min(1, Math.max(0.25, l / 0.25)); laufe(b, (dx / l) * t, (dz / l) * t, steckt(b)); return true; }
     steh(b);
-    m.zugUm = k.zeit + inSpanne(st.zug, k.zufall());
     return k.handeln(sitz, { art: 'tun' });
   }
 
@@ -320,7 +319,7 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
     // Umgeworfen: Danach liegt er woanders und denkt neu nach.
     if (f.liegt > 0) { verwerfe(m); m.flucht = null; m.gefahr = null; m.neuUm = 0; return; }
     if (f.gang && !m.weg.length) { steh(b); return; }
-    if (flucht(b)) return;
+    if (flucht(b) || still(b)) return;
     const gebunden = m.uebergangSeit !== null || f.hochzug !== null || f.gang !== null || !f.amBoden, arbeitet = ich.zustand === 'knackt' || ich.zustand === 'befreit';
     // Kommt das Licht, entscheidet er sofort neu, sonst hin und wieder. Auch, wenn ihm eben das Versteck weggenommen wurde.
     // Mitten im Knacken nur dann, oder wenn es sich erledigt hat: Ohne Vorhaben säße er sonst bis zum Schluss an einem Kästchen, das niemand mehr braucht.
@@ -330,7 +329,6 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
       const karte = karteFuer(b), alt = m.vorhaben, neues = vornehmen(b, karte), gleich = alt && neues && alt.art === neues.art && alt.knoten === neues.knoten;
       if (!gleich) {
         m.versatz = { x: (k.zufall() * 2 - 1) * st.ungenau, z: (k.zufall() * 2 - 1) * st.ungenau };
-        m.schleicht = k.zufall() < st.schleicht;
       }
       m.vorhaben = neues && gleich ? { ...neues, seit: alt.seit } : neues;
       m.weg = neues ? wegNach(karte, neues.knoten) : [];
@@ -372,21 +370,6 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
   };
 };
 export const botMensch = botMenschMit('mittel');
-
-/** Was jetzt dran ist, oder null, solange er noch warten muss. `falsch`: So greift jemand daneben. */
-function zugFuer(a: Knackaufgabe, zeit: number, falsch: boolean): KnackZug | null {
-  switch (a.art) {
-    case 'schloss': {
-      const z = zeigerOrt(a, zeit), drin = z >= a.von + 0.02 && z <= a.bis - 0.02;
-      return drin !== falsch ? { spiel: 'schloss', um: zeit } : null;
-    }
-    case 'hebel': return { spiel: 'hebel', seite: falsch && a.dran ? (a.dran === 'links' ? 'rechts' : 'links') : a.dran ?? 'links' };
-    case 'pfeile': { const r = a.folge[a.stelle]!; return { spiel: 'pfeile', richtung: falsch ? (r === 'hoch' ? 'links' : 'hoch') : r }; }
-    case 'schraube':
-      if (a.haeltSeit === null) return { spiel: 'schraube', haelt: true, um: zeit };
-      return drehung(a, zeit) >= (falsch ? a.von * 0.7 : (a.von + a.bis) / 2) ? { spiel: 'schraube', haelt: false, um: zeit } : null;
-  }
-}
 
 /** Die nächste Stelle des Wegenetzes, auf die er fällt, wenn er geradeaus losläuft, ohne unterwegs anzustoßen. */
 function hinunter(ich: Punkt3, fest: readonly Flaeche[]): Knoten | null {

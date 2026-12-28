@@ -3,8 +3,9 @@ import { InstancedMesh, Matrix4, Mesh, PerspectiveCamera, SkinnedMesh, Vector3, 
 import { describe, expect, it } from 'vitest';
 
 import { DINGE, DINGMASS, DURCHGAENGE, INNEN, KAESTEN, KASTENMASS, KLEINHAUS, LOCHHOEHE, MAUER, MAUERN, MAUSELOECHER, MOEBEL, OEFFNUNG, STATIONEN, TUEREN, WAENDE, WAND, type Durchbruch } from '@brauweg/schuhkarton-kern/jagd/arena';
-import type { DingArt, DingStand, DurchgangSicht, DurchgangZustand, KastenSicht, Krater, Raum } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { DingArt, DingStand, DurchgangSicht, DurchgangZustand, KastenSicht, Krater, Raum, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 
+import { station } from '../../modelle/alien/pflicht';
 import { baueDinge, HEBEHOEHE, type Dingmodell } from './dinge';
 import { sichthoehe } from './formen';
 import { baueHaus, SCHNITT, type Hausmodell } from './haus';
@@ -38,6 +39,8 @@ const knochen = (h: Hausmodell | Dingmodell, name: string): number[] => {
 };
 const hausFuer = (rolle: 'alien' | 'mensch', guete: 'hoch' | 'niedrig' = 'niedrig'): Hausmodell => { const h = baueHaus({ guete }); h.ansicht(rolle); h.aktualisieren(0); return h; };
 const ueber = (r: { x: number; z: number; b: number; t: number }, rand: number) => (e: Vector3): boolean => Math.abs(e.x - r.x) <= r.b / 2 + rand && Math.abs(e.z - r.z) <= r.t / 2 + rand;
+/** Wie genau es an seiner Station dorthin schaut: 1 genau, 0 quer dazu. */
+const richtungZu = (art: SpielArt, x: number, z: number): number => { const { ort, winkel } = station(art), weit = Math.hypot(x - ort.x, z - ort.z); return ((x - ort.x) * Math.sin(winkel) + (z - ort.z) * Math.cos(winkel)) / weit; };
 const hoechste = (l: readonly Vector3[]): number => Math.max(-9, ...l.map((e) => e.y));
 
 describe('Das Haus', () => {
@@ -92,12 +95,25 @@ describe('Das Haus', () => {
   it('ringsum ist Garten, und an den Stationen liegt, was das Alien repariert', () => {
     const h = hausFuer('mensch'), p = ecken(h);
     expect(Math.min(...p.map((e) => e.x))).toBeLessThan(INNEN.x0 - 40);
-    // So flach, dass jeder darüberläuft.
-    for (const s of [STATIONEN.kabel, STATIONEN.socken]) {
-      const da = p.filter((e) => Math.hypot(e.x - s.x, e.z - s.z) < 2.6 && e.y > 0.005 && KAESTEN.every((k) => Math.hypot(e.x - k.x, e.z - k.z) > 1));
-      expect(da.length).toBeGreaterThan(20);
-      expect(hoechste(da)).toBeLessThan(0.2);
+    // So flach, dass jeder darüberläuft. Die Platte des Riesentischs hängt hoch darüber.
+    const moebel = MOEBEL.map((m) => ueber(m, 0.55));
+    for (const art of ['kabel', 'socken', 'rohr', 'muell', 'katze', 'teller', 'buecher', 'lampe'] as const) {
+      const s = STATIONEN[art], da = p.filter((e) => Math.hypot(e.x - s.x, e.z - s.z) < 2.6 && e.y > 0.005 && e.y < 5 && KAESTEN.every((k) => Math.hypot(e.x - k.x, e.z - k.z) > 1) && !moebel.some((m) => m(e)));
+      expect(da.length, art).toBeGreaterThan(20);
+      expect(hoechste(da), art).toBeLessThan(0.2);
     }
+    h.entsorgen();
+  });
+
+  it.each([['rohr', 63.44, 36, 0.3], ['muell', 43.8, 23.9, 0.4], ['katze', 33.2, 20.8, 0.3], ['teller', 19.45, 23.9, 0.4], ['buecher', 40.4, 1.7, 0.6], ['lampe', 66.6, 9.7, 0.7]] as const)('%s: Auf Augenhöhe des Alien ist es zu erkennen, und zwar nur für die Menschen, sonst verdeckte es ihm den Boden', (art, x, z, rand) => {
+    const h = hausFuer('mensch'), hier = (): Vector3[] => ecken(h).filter((e) => Math.abs(e.x - x) < rand && Math.abs(e.z - z) < rand + 0.6 && e.y > 2.2);
+    // Es steht dort, wohin es an der Station schaut.
+    expect(richtungZu(art, x, z)).toBeGreaterThan(0.75);
+    const da = hier().length;
+    expect(da).toBeGreaterThan(20);
+    h.ansicht('alien');
+    laufe(h, 1);
+    expect(hier().length).toBeLessThan(da / 4);
     h.entsorgen();
   });
 
@@ -321,9 +337,9 @@ describe('Dinge zum Verstecken', () => {
 
 describe('Spuren', () => {
   it('zeigen, was die Sicht meldet, und verschwinden mit ihr', () => {
-    const m = baueSpuren(), spur = { x: 41, z: 5, winkel: 1, um: 3, farbe: 0, links: true };
+    const m = baueSpuren(), spur = { x: 41, z: 5, winkel: 1, um: 3, wer: 0, satt: false, links: true } as const;
     const da = (i: number): number[] | null => { const l = new Matrix4(); m.netz.getMatrixAt(i, l); return l.determinant() === 0 ? null : [l.elements[12]!, l.elements[14]!]; };
-    m.stelle([spur, null, { ...spur, x: 42, farbe: 2 }], 4);
+    m.stelle([spur, null, { ...spur, x: 42, wer: 1, satt: true }], 4);
     expect([da(0), da(1), da(2)]).toEqual([[41, 5], null, [42, 5]]);
     // Nach ihrer Zeit sind sie weg, auch wenn die Sicht sie noch nennt.
     m.stelle([spur], 900);

@@ -7,25 +7,25 @@
  * Was das Alien nicht erfährt:
  *  - wer außerhalb des Lichtkreises um seine Hand oder hinter einer Mauer ist, wer sich in oder unter einem Ding versteckt, im Mauseloch
  *    steckt oder unter dem Boden kriecht: Die Figur fehlt ganz, statt markiert zu sein. Nur Gefangene sieht es immer;
- *  - was im Dunkeln geschieht, außer dem, was es hört (geraeusch.ts), welche Spuren dort liegen und wie weit ein Ausgang geknackt ist;
+ *  - was im Dunkeln geschieht, außer wen seine Schallwelle findet (horchen.ts), welche Spuren dort liegen und wie weit ein Ausgang geknackt ist;
  *  - solange es weg ist (istWeg), nichts aus dem Haus außer, wer entkommt.
- * Was die Menschen nicht erfahren: wie lange seine Pausen dauern, wie lange es noch wegbleibt, wie sein Minispiel steht und dass es
- * sie gehört hat.
+ * Was die Menschen nicht erfahren: wie lange seine Pausen dauern, wie lange es noch wegbleibt und wie sein Minispiel steht.
  */
 import { DURCHGAENGE, KAESTEN, STATIONEN, freieSicht, istVerdeckt } from './arena.js';
 import { lauffigurVon } from './bewegung.js';
 import type {
+  Stelle,
   Alien, AlienGeste, AlienSicht, DingStand, DurchgangSicht, Ereignis, EreignisInhalt, EreignisSicht, KastenSicht, Knackaufgabe, KnackSicht, Mensch, MenschSicht, MenschStand, PflichtSicht,
   Punkt, Punkt3, Rolle, Sicht, Sitz, Spielaufgabe, SpielSicht, Spur, Teilsicht, Welt,
 } from './typen.js';
 import { fliegeOrt } from './spiele/fliege.js';
 import { hastJetzt } from './spiele/suppe.js';
-import { ALIEN, SPIEL, lichtWeite } from './werte.js';
+import { ALIEN, SPIEL, STOERT, lichtWeite } from './werte.js';
 
 /** alle · nur das Alien · alle, das Alien aber nur, wenn es die Stelle in diesem Augenblick sah. */
 type Empfaenger = 'alle' | 'alien' | 'werSieht';
 export const EREIGNIS_FUER: Record<EreignisInhalt['art'], Empfaenger> = {
-  sprung: 'werSieht', landung: 'werSieht', durchgang: 'werSieht', ausgangOffen: 'werSieht', geraeusch: 'alien',
+  sprung: 'werSieht', landung: 'werSieht', durchgang: 'werSieht', ausgangOffen: 'werSieht', horchen: 'alle', echo: 'alle', scheppern: 'alien',
   griffAnlauf: 'alle', fehlgriff: 'alle', gegriffen: 'alle', entwischt: 'alle', imGlas: 'alle', befreit: 'alle',
   knackZug: 'werSieht', riegel: 'werSieht', schluessel: 'werSieht', bekleckst: 'werSieht', dingHoch: 'alle', dingHin: 'alle', dingWeg: 'alle', entkommen: 'alle', endspurt: 'alle', ende: 'alle',
   schlagAnlauf: 'alle', schlag: 'alle', geworfen: 'alle', panne: 'alle', behoben: 'alle', alienGeht: 'alle', alienKommt: 'alle', alienDa: 'alle', spielZug: 'alien', spielFertig: 'alien',
@@ -76,7 +76,7 @@ function gesteVon(welt: Welt): AlienGeste {
 }
 const traegt = (t: Alien['traegt']): Alien['traegt'] => t && { id: t.id, seit: r3(t.seit) };
 
-/** Von der Aufgabe nur, was man zum Spielen sehen muss: kein späterer Becher, keine Flugbahn. */
+/** Bei den fünf alten Spielen nur, was man zum Spielen sehen muss: kein späterer Becher, keine Flugbahn. Die anderen gehen ganz hinaus (OffeneAufgabe). */
 function spielSicht(a: Spielaufgabe, zeit: number): SpielSicht {
   switch (a.art) {
     case 'kessel': {
@@ -92,6 +92,14 @@ function spielSicht(a: Spielaufgabe, zeit: number): SpielSicht {
       art: 'kabel', kabel: a.kabel.map((k) => ({ farbe: k.farbe, form: k.form })), stecker: a.stecker.map((k) => ({ farbe: k.farbe, form: k.form })), verbunden: [...a.verbunden],
     };
     case 'socken': return { art: 'socken', socken: a.socken.map((s, i) => ({ farbe: s.farbe, muster: s.muster, weg: a.weg[i]! })) };
+    case 'rohr': return { art: 'rohr', teile: a.teile.map((t) => ({ spalte: t.spalte, zeile: t.zeile, ein: t.ein, aus: t.aus, dreh: t.dreh })), voll: a.voll };
+    case 'muell': return { art: 'muell', stuecke: a.stuecke.map((s) => ({ sorte: s.sorte, form: s.form })), getan: a.getan, glasLinks: a.glasLinks, tauschtBis: r3(a.tauschtBis) };
+    case 'katze': return { art: 'katze', naepfe: a.naepfe.map((n) => ({ winkel: r3(n.winkel), weite: r3(n.weite) })), treffer: a.treffer };
+    case 'teller': return { art: 'teller', ab: r3(a.ab), stand: r3(a.stand), ziel: r3(a.ziel), faellt: a.faellt.map(r3), schwung: a.schwung.map(r3), gestossen: a.gestossen };
+    case 'buecher': return {
+      art: 'buecher', plan: a.plan.map((b) => ({ x: r3(b.x), landet: r3(b.landet) })), dran: a.dran, gefangen: a.gefangen, korb: a.korb.map(([um, x]) => [r3(um), r3(x)]), steht: r3(a.steht),
+    };
+    case 'lampe': return { art: 'lampe', sicherungen: a.sicherungen.map((s) => ({ lang: r3(s.lang), kurz: r3(s.kurz) })), drin: [...a.drin] };
   }
 }
 
@@ -109,15 +117,15 @@ function pflichtSicht(welt: Welt, alien: boolean): PflichtSicht | null {
 }
 
 function alienSicht(welt: Welt, alien: boolean): AlienSicht {
-  const a = welt.alien, pflicht = pflichtSicht(welt, alien), eigen = { griffPause: r3(a.griffPause), schlagPause: r3(a.schlagPause) };
+  const a = welt.alien, pflicht = pflichtSicht(welt, alien), eigen = { griffPause: r3(a.griffPause), schlagPause: r3(a.schlagPause), horchPause: r3(a.horchPause) };
   const pannen = a.pannen.map((p) => ({ spiel: p.spiel, seit: r3(p.seit) }));
-  if (alien && a.pflicht) return { hand: { ...STATIONEN[a.pflicht.spiel], y: ALIEN.schweben }, geste: gesteVon(welt), anlauf: null, traegt: null, haelt: null, schlag: null, pannen, pflicht, eigen };
+  if (alien && a.pflicht) return { hand: { ...STATIONEN[a.pflicht.spiel], y: ALIEN.schweben }, geste: gesteVon(welt), anlauf: null, traegt: null, haelt: null, schlag: null, horcht: null, pannen, pflicht, eigen };
   const sicht: AlienSicht = {
     hand: p3(a.hand), geste: gesteVon(welt),
     // Wem der Griff gilt, erfährt nur das Alien: Der Schatten zeigt den anderen genug.
     anlauf: a.anlauf && { ...p3(a.anlauf), seit: r3(a.anlauf.seit), dauer: a.anlauf.dauer, ding: a.anlauf.ding, mensch: alien ? a.anlauf.mensch : null },
     traegt: traegt(a.traegt), haelt: a.haelt && { nr: a.haelt.nr, seit: r3(a.haelt.seit) },
-    schlag: a.schlag && { ...p3(a.schlag), seit: r3(a.schlag.seit), dauer: a.schlag.dauer }, pannen, pflicht,
+    schlag: a.schlag && { ...p3(a.schlag), seit: r3(a.schlag.seit), dauer: a.schlag.dauer }, horcht: a.horcht && { x: r3(a.horcht.x), z: r3(a.horcht.z), seit: r3(a.horcht.seit) }, pannen, pflicht,
   };
   if (alien) sicht.eigen = eigen;
   return sicht;
@@ -140,17 +148,32 @@ const kaestenSicht = (welt: Welt, alien: boolean): KastenSicht[] => welt.kaesten
 
 /** Wo alles steht, sieht jeder. Wer darunter sitzt, steht nirgends. */
 const dingSicht = (d: DingStand): DingStand => ({ nr: d.nr, x: r3(d.x), z: r3(d.z), lage: d.lage, von: { x: r3(d.von.x), z: r3(d.von.z) }, seit: r3(d.seit) });
-/** Zentimeter reichen für einen Abdruck. */
-const r2 = (v: number): number => Math.round(v * 100) / 100 || 0;
-const spurSicht = (s: Spur): Spur => ({ x: r2(s.x), z: r2(s.z), winkel: r2(s.winkel), links: s.links, farbe: s.farbe, um: r2(s.um) });
+/**
+ * Die Ausnahme von der Regel oben: Ein Abdruck geht als dasselbe Objekt hinaus. Er ist schon gerundet, trägt nichts Geheimes und ändert
+ * sich nie; bei ein paar Hundert Stück je Sitz und Takt wäre jedes Abschreiben teuer, und der Vergleich in sichtpost.ts ist so umsonst.
+ */
+function spurenSicht(welt: Welt, alien: boolean): (Spur | null)[] {
+  if (!alien) return [...welt.spuren];
+  // Im Rauch ist auf dem Boden nichts zu erkennen, und das Wasser spült alles weg.
+  if (istWeg(welt) || welt.alien.pannen.some((p) => STOERT[p.spiel] === 'spurlos')) return welt.spuren.map(() => null);
+  return welt.spuren.map((s) => (s && siehtStelle(welt, s) ? s : null));
+}
 
-/** Die Aufgabe steht ganz auf dem Bildschirm, zu verbergen ist daran nichts. */
+const s3 = ([x, y]: Stelle): Stelle => [r3(x), r3(y)];
+/** Die Aufgabe geht ganz ans Gerät, es rechnet damit voraus. Sie zu verbergen brächte nur dem etwas, der sein eigenes Spiel verdirbt. */
 function knackaufgabe(a: Knackaufgabe): Knackaufgabe {
   switch (a.art) {
-    case 'schloss': return { art: 'schloss', seit: r3(a.seit), tempo: r3(a.tempo), von: r3(a.von), bis: r3(a.bis) };
-    case 'hebel': return { art: 'hebel', dran: a.dran };
-    case 'pfeile': return { art: 'pfeile', folge: [...a.folge], stelle: a.stelle };
-    case 'schraube': return { art: 'schraube', von: r3(a.von), bis: r3(a.bis), tempo: r3(a.tempo), haeltSeit: a.haeltSeit === null ? null : r3(a.haeltSeit) };
+    case 'schloss': return { art: 'schloss', seit: r3(a.seit), tempo: r3(a.tempo), felder: a.felder.map(r3), treffer: a.treffer };
+    case 'hebel': return { art: 'hebel', dran: a.dran, zuege: a.zuege };
+    case 'wischen': return { art: 'wischen', staub: [...a.staub], letzte: a.letzte && s3(a.letzte) };
+    case 'latten': return { art: 'latten', bretter: a.bretter.map((l) => ({ x: r3(l.x), y: r3(l.y), winkel: r3(l.winkel), lang: r3(l.lang) })), weg: [...a.weg] };
+    case 'draht': return { art: 'draht', bahn: a.bahn.map(s3), spitze: s3(a.spitze), weit: r3(a.weit), bogen: a.bogen };
+    case 'tresor': return { art: 'tresor', ort: r3(a.ort), stand: r3(a.stand), drinSeit: a.drinSeit === null ? null : r3(a.drinSeit), offen: a.offen };
+    case 'merken': return { art: 'merken', ziele: [...a.ziele], gefunden: [...a.gefunden], zeigtBis: r3(a.zeigtBis) };
+    case 'wippe': return {
+      art: 'wippe', seit: r3(a.seit), schritt: a.schritt, lage: r3(a.lage), schwung: r3(a.schwung), druck: a.druck, gehalten: r3(a.gehalten), hin: a.hin,
+      stoesse: a.stoesse.map((s) => ({ schritt: s.schritt, kraft: s.kraft })),
+    };
   }
 }
 const knackSicht = (f: Mensch): KnackSicht | null =>
@@ -182,7 +205,7 @@ export interface Sichtangaben {
 }
 
 export function baueSicht({ welt, sitze, sitz, ack, ereignisse, zusaetze }: Sichtangaben): Sicht {
-  const alien = sitz.rolle === 'alien', weg = alien && istWeg(welt), rauch = welt.alien.pannen.some((p) => p.spiel === 'suppe');
+  const alien = sitz.rolle === 'alien', weg = alien && istWeg(welt);
   const eigene = welt.menschen.find((f) => f.id === sitz.mensch && f.ort !== 'frei');
   const zusatz: Sicht['zusatz'] = {};
   for (const { name, sicht } of zusaetze) {
@@ -206,8 +229,7 @@ export function baueSicht({ welt, sitze, sitz, ack, ereignisse, zusaetze }: Sich
     dinge: welt.dinge.map(dingSicht),
     waende: [...welt.waende],
     krater: welt.krater.map((e) => ({ ...p3(e), um: r3(e.um) })),
-    // Im Rauch ist auf dem Boden nichts zu erkennen.
-    spuren: welt.spuren.map((s) => (s && (!alien || (!rauch && siehtStelle(welt, s))) ? spurSicht(s) : null)),
+    spuren: spurenSicht(welt, alien),
     alien: alienSicht(welt, alien),
     ereignisse: ereignisse.filter((g) => darfEreignis(g, sitz.rolle, weg)).map((g) => ereignisSicht(g.ereignis)),
     ergebnis: welt.ergebnis ? { sieger: welt.ergebnis.sieger, grund: welt.ergebnis.grund } : null,

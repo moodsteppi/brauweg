@@ -1,10 +1,10 @@
 /**
  * Die Minispiele des Alien zum Selbstspielen: Dahinter läuft eine echte Runde, jeder Zug geht durch `leseAktion` wie über die
  * Leitung. Ohne Schalter wählt man unten ein Spiel und sieht danach Zeit und Fehler. Schalter in der Adresse:
- *   spiel=kessel|fliege|suppe|kabel|socken   sofort dieses
+ *   spiel=kessel|fliege|suppe|kabel|socken|rohr|muell|katze|teller|buecher|lampe   sofort dieses
  *   ab=geht|weg                              Stufe, in der es losgeht (Voreinstellung geht)
- *   anpfiff=1                                das erste der Runde: Da ist noch nichts kaputt, und es ist schon dort (nicht mit kabel, damit beginnt keine)
- *   punkte=<n>                               so viele gute Züge sind schon getan
+ *   anpfiff=1                                das erste der Runde: Da ist noch nichts kaputt, und es ist schon dort (nicht mit kabel und lampe: Im Dunkeln beginnt keine)
+ *   punkte=<n>                               so viele gute Züge sind schon getan; bei den Tellern so viele Sekunden durchgehalten
  *   fehler=1                                 immer wieder ein falscher Zug, für Bilder
  *   verzug=<ms je Richtung>   saat=<Zahl>   en=1   ohnehaus=1
  * Auf `window.probe` liegen die Runde, jeder gesendete Zug und die Zeiten.
@@ -14,20 +14,25 @@ import { createRoot } from 'react-dom/client';
 
 import { leseAktion } from '@brauweg/schuhkarton-kern/jagd/protokoll';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
+import { passt } from '@brauweg/schuhkarton-kern/jagd/spiele/rohr';
+import { spielzeit, wackelt } from '@brauweg/schuhkarton-kern/jagd/spiele/teller';
 import type { Aktion, Sicht, SpielArt, SpielSicht, SpielZug } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { SPIELE, TAKT } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { SPIELE, STOERT, TAKT } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import '@fontsource-variable/nunito';
 import '../../../styles.css';
 import '../../schuhkarton.css';
 import { setzeSprachwahl } from '../../../i18n';
 import { Minispiel } from '../minispiele/Minispiel';
+import { fortschritt } from '../minispiele/zugbuch';
 
 const wahl = new URLSearchParams(location.search);
 const verzug = Math.max(0, Number(wahl.get('verzug')) || 0);
 // Ausdrücklich auch Deutsch: Die Wahl bleibt im Speicher des Browsers liegen.
 setzeSprachwahl(wahl.has('en') ? 'en' : 'de');
-const NAMEN: Record<SpielArt, string> = { kessel: 'Kessel', fliege: 'Fliege', suppe: 'Suppe', kabel: 'Kabel', socken: 'Socken' };
+const NAMEN: Record<SpielArt, string> = {
+  kessel: 'Kessel', fliege: 'Fliege', suppe: 'Suppe', kabel: 'Kabel', socken: 'Socken', rohr: 'Rohr', muell: 'Müll', katze: 'Katze', teller: 'Teller', buecher: 'Bücher', lampe: 'Lampe',
+};
 type Ab = 'geht' | 'weg';
 
 let saat = Number(wahl.get('saat')) || 1;
@@ -37,7 +42,7 @@ function rundeMit(art: SpielArt, ab: Ab): Runde {
     const r = new Runde({ startwert: saat++, sitze: [{ rolle: 'alien', name: 'Alien', bot: false }, { rolle: 'mensch', name: 'Mensch', bot: true }, { rolle: 'mensch', name: 'Mensch', bot: true }] });
     const { alien } = r.welt;
     r.schritt();
-    if (wahl.has('anpfiff') && art !== 'kabel') { if (alien.pflicht?.spiel !== art) continue; return r; }
+    if (wahl.has('anpfiff') && STOERT[art] !== 'dunkel') { if (alien.pflicht?.spiel !== art) continue; return r; }
     while (alien.pflicht && !r.vorbei) r.schritt();
     alien.pannen = [{ spiel: art, seit: r.welt.zeit }];
     if (!r.handeln(0, { art: 'reparieren', spiel: art })) continue;
@@ -48,7 +53,13 @@ function rundeMit(art: SpielArt, ab: Ab): Runde {
 
 const eigen = (r: Runde): NonNullable<NonNullable<Sicht['alien']['pflicht']>['eigen']> | undefined => r.sichtFuer(0, r.letztesEreignis).alien.pflicht?.eigen;
 /** Ein guter oder falscher Zug, wo man ihn der Aufgabe ansieht. */
-function zugFuer(a: SpielSicht, gut: boolean): SpielZug | null {
+function zugFuer(a: SpielSicht, gut: boolean, um: number): SpielZug | null {
+  if (a.art === 'rohr') return gut ? { spiel: 'rohr', teil: a.teile.findIndex((t, i) => i >= a.voll && !passt(t)) } : null;
+  if (a.art === 'muell') { const st = a.stuecke[a.getan]; return st && um >= a.tauschtBis ? { spiel: 'muell', seite: ((st.sorte === 'glas') === a.glasLinks) === gut ? 'links' : 'rechts', um } : null; }
+  if (a.art === 'katze') { const n = a.naepfe[a.treffer]; return n ? { spiel: 'katze', winkel: gut ? n.winkel : n.winkel > 0 ? n.winkel - 0.3 : n.winkel + 0.3 } : null; }
+  if (a.art === 'teller') { const nr = a.faellt.findIndex((_, i) => wackelt(a, i, um) > (gut ? 0.3 : 0) === gut); return nr < 0 ? null : { spiel: 'teller', teller: nr, um }; }
+  if (a.art === 'buecher') { const x = a.plan.find((b) => b.landet > um)?.x ?? 0.5; return { spiel: 'buecher', x: gut ? x : x > 0.5 ? 0.1 : 0.9, um }; }
+  if (a.art === 'lampe') { const nr = a.drin.indexOf(false), o = a.sicherungen[nr]; return gut && o ? { spiel: 'lampe', nr, ...o } : null; }
   if (a.art === 'fliege') return { spiel: 'fliege', x: gut ? a.x : a.x > 0.5 ? 0 : 1, y: a.y };
   if (a.art === 'kabel') {
     const kabel = a.verbunden.indexOf(null), k = a.kabel[kabel];
@@ -66,15 +77,14 @@ function spieleVor(r: Runde, punkte: number): void {
   for (let i = 0; i < 15 * TAKT; i++) {
     const a = eigen(r)?.aufgabe;
     if (!a) return;
-    const stand = a.art === 'kessel' ? a.voll : a.art === 'fliege' ? a.runde : a.art === 'suppe' ? a.runden : a.art === 'kabel' ? a.verbunden.filter((v) => v !== null).length : a.socken.filter((s) => s.weg).length / 2;
-    if (stand >= punkte) return;
+    if ((a.art === 'teller' ? spielzeit(a, r.welt.zeit) : a.art === 'suppe' ? a.runden : fortschritt(a).stand) >= punkte) return;
     if (a.art === 'kessel') {
       if (a.haeltSeit === null) tu({ spiel: 'kessel', haelt: true });
       else if (a.becher && (r.welt.zeit - a.haeltSeit) * a.becher.tempo >= (a.becher.von + a.becher.bis) / 2) tu({ spiel: 'kessel', haelt: false });
     } else if (a.art === 'suppe') {
       winkel += 0.4;
       tu({ spiel: 'suppe', winkel: Math.atan2(Math.sin(winkel), Math.cos(winkel)) });
-    } else if (i % 6 === 5) { const zug = zugFuer(a, true); if (zug) tu(zug); }
+    } else if (i % 6 === 5 || a.art === 'teller' || a.art === 'buecher') { const zug = zugFuer(a, true, r.welt.zeit); if (zug) tu(zug); }
     r.schritt();
   }
 }
@@ -109,10 +119,10 @@ function schritt(): void {
   if (e && e.sperre > 0 && !gesperrt) fehler++;
   gesperrt = (e?.sperre ?? 0) > 0;
   if (wahl.has('fehler') && e?.aufgabe && e.sperre === 0 && r.welt.takt % 24 === 0) {
-    const zug = e.aufgabe.art === 'suppe' ? null : zugFuer(e.aufgabe, false);
+    const zug = e.aufgabe.art === 'suppe' ? null : zugFuer(e.aufgabe, false, r.welt.zeit);
     if (zug) r.handeln(0, { art: 'spiel', nr: e.nr + 1, zug });
     else if (e.aufgabe.art === 'kessel') { r.handeln(0, { art: 'spiel', nr: e.nr + 1, zug: { spiel: 'kessel', haelt: true } }); r.handeln(0, { art: 'spiel', nr: e.nr + 2, zug: { spiel: 'kessel', haelt: false } }); }
-    else for (let i = 1; i < 9; i++) r.handeln(0, { art: 'spiel', nr: e.nr + i, zug: { spiel: 'suppe', winkel: (i % 2 ? -1 : 1) * (Math.PI / 4) } });
+    else if (e.aufgabe.art === 'suppe') for (let i = 1; i < 9; i++) r.handeln(0, { art: 'spiel', nr: e.nr + i, zug: { spiel: 'suppe', winkel: (i % 2 ? -1 : 1) * (Math.PI / 4) } });
   }
   if (p?.stufe === 'weg') wegSeit = p.seit;
   // Nach fünf Sekunden springt die Stufe im selben Takt weiter, in dem es geschafft ist; deshalb zählt auch `kommt`.

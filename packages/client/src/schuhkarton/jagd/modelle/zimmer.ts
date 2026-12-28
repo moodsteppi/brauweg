@@ -323,8 +323,9 @@ function schmuck(h: Haus): void {
 }
 
 /**
- * Woran das Alien repariert, wenn etwas kaputtgeht (STATIONEN): Herd und Lampe sind Möbel, hier kommen Sicherungskasten und Wäsche dazu.
- * Gegen beides stößt niemand, also hängt das eine flach an der Wand und das andere liegt flach am Boden.
+ * Woran das Alien repariert, wenn etwas kaputtgeht (STATIONEN): Herd und Lampe sind Möbel, alles andere kommt hier dazu. Dagegen stößt
+ * niemand, also hängt es flach an der Wand oder liegt flach am Boden. Was über dem Schnitt hängt, sieht nur der Mensch; für das Alien
+ * liegt deshalb an jeder Station auch etwas am Boden, an dem man sie von oben erkennt.
  */
 function stationen(h: Haus): void {
   const { k, fest, boden, oben } = h.werkstatt, x = STATIONEN.kabel.x - 1.55, blech: Anstrich = { farbe: '#8fa3a8', muster: 'stift', linie: 1.4 }, kabel = [FARBE.terrakotta, FARBE.senf, FARBE.laub] as const;
@@ -352,6 +353,116 @@ function stationen(h: Haus): void {
     for (const y of [1.18, 0.7, 0.22]) s.blatt(kasten(0.97, 0.22).map(([a, b]): P2 => [a, b + y]), { farbe: ringel, muster: 'stoff', gross: 2 }, [], 0.008);
     s.blatt([[1.06, -0.8], [1.3, -0.86], [1.56, -1.18], [1.36, -1.52], [1.0, -1.53]], { farbe: ringel, muster: 'stoff', gross: 2, linie: 0.8 }, [], 0.008);
   }); });
+  rohrUndTonnen(h);
+  katze(h);
+  tellerUndBuecher(h);
+  taschenlampe(h);
+}
+
+/** Ausgeschnittene Pappe, die auf dem Boden liegt. */
+const liegt = (k: Bastler, x: number, z: number, dreh: number, umriss: readonly P2[], a: Anstrich, mehr: () => void = () => undefined, dick = 0.12): void =>
+  k.bei(amBoden(x, dick + 0.006, z, dreh), () => { k.platte(umriss, dick, a, a, { ...a, muster: 'pappe', linie: 0 }); mehr(); });
+const papp = (farbe: string, linie = 1.3): Anstrich => ({ farbe, muster: 'stift', linie });
+const FLASCHE: readonly P2[] = [[-0.34, -1], [0.34, -1], [0.34, 0.2], [0.14, 0.55], [0.14, 1.05], [-0.14, 1.05], [-0.14, 0.55], [-0.34, 0.2]];
+const FISCH: readonly P2[] = [[-0.62, 0.3], [-0.4, 0], [-0.62, -0.3], [-0.2, -0.08], [0.2, -0.24], [0.56, 0], [0.2, 0.24], [-0.2, 0.08]];
+const mal = (p: readonly P2[], f: number): P2[] => p.map(([a, b]): P2 => [a * f, b * f]);
+
+function rohrUndTonnen(h: Haus): void {
+  const { k, fest, boden, oben } = h.kueche, { x: rx, z: rz } = STATIONEN.rohr, metall = papp('#c3cfd2'), muffe = papp(FARBE.senf, 1.1), zeile = 63.44;
+  k.an(boden, () => {
+    // Ein Bogen und ein gerades Stück vom geplatzten Rohr, dazu die Zange.
+    liegt(k, rx + 1.5, rz - 1.3, 0.3, [[-0.9, -0.35], [0.35, -0.35], [0.35, 0.9], [-0.35, 0.9], [-0.35, 0.35], [-0.9, 0.35]], metall, () => { for (const [x, y, b, t] of [[-0.86, 0, 0.26, 0.94], [0, 0.86, 0.94, 0.26]] as const) k.blatt(kasten(b, t).map(([c, d]): P2 => [c + x, d + y]), muffe, [], 0.008); });
+    liegt(k, rx + 0.3, rz - 1.9, -0.5, kasten(0.7, 1.5), metall, () => k.blatt(kasten(0.94, 0.26), muffe, [], 0.008));
+    liegt(k, rx + 1.7, rz + 1.2, 1.1, [[-0.16, -1.3], [0.16, -1.3], [0.16, 0.5], [0.5, 0.8], [0.42, 1.25], [0.16, 0.95], [-0.16, 0.95], [-0.42, 1.25], [-0.5, 0.8], [-0.16, 0.5]], papp(FARBE.terrakotta));
+  });
+  k.an(oben, () => {
+    // Der Schrank unter der Spüle steht offen, und darin hängt ein Rohr ins Leere.
+    k.bei(lage(zeile, 0, rz, -R), () => {
+      k.blatt([[-1.15, 0.6], [1.15, 0.6], [1.15, 4.5], [-1.15, 4.5]], { farbe: '#4a3a3c', linie: 1.6 });
+      for (const [p, a] of [[[[-0.3, 3.1], [0.3, 3.1], [0.3, 4.4], [-0.3, 4.4]], metall], [[[-0.42, 3], [0.42, 3], [0.42, 3.24], [-0.42, 3.24]], muffe], [[[-1.05, 1.1], [0.3, 1.1], [0.3, 2.1], [-0.3, 2.1], [-0.3, 1.7], [-1.05, 1.7]], metall], [[[-0.42, 1.96], [0.42, 1.96], [0.42, 2.2], [-0.42, 2.2]], muffe]] as const) k.blatt(p, a, [], 0.02);
+      for (const [x, y] of [[0, 2.72], [-0.34, 2.56], [0.36, 2.5]] as const) k.blatt([[x, y + 0.26], [x - 0.12, y], [x, y - 0.13], [x + 0.12, y]], { farbe: '#6fb1d0', linie: 1 }, [], 0.02);
+    });
+    // Der Hahn über dem Becken.
+    k.schlauch([[67.2, 5.5, rz], [67.2, 7, rz], [66.9, 7.4, rz], [66.4, 7.4, rz], [66.2, 6.9, rz]], 0.15, 6, metall);
+  });
+
+  // Zwei Tonnen zwischen Kühlschrank und Tür: rund für Glas, eckig für Papier, wie im Minispiel.
+  const z0 = RAUM.kueche.z0, { x: mx, z: mz } = STATIONEN.muell;
+  for (const [x, farbe, glas] of [[42.9, FARBE.blaugrau, true], [44.75, FARBE.senf, false]] as const) {
+    k.an(fest, () => k.bei(lage(x, 0, z0 + 0.17), () => k.brett(1.5, SCHNITT, 0.34, papp(farbe, 1.4))));
+    k.an(oben, () => k.bei(lage(x, SCHNITT, z0 + 0.17), () => {
+      k.brett(1.5, 1.6, 0.34, papp(farbe, 1.4));
+      if (glas) k.bei(lage(0, 1.6, 0.17), () => { k.platte(kreis(0.75, 12).filter(([, b]) => b > -0.01), 0.34, papp(farbe, 1.4), papp(farbe), papp(farbe)); k.bei(lage(0, 0.3, 0), () => k.blatt(kreis(0.24, 10), { farbe: FARBE.tinte }, [], 0.01)); });
+      else k.bei(lage(0, 1.6, 0.02), () => { k.brett(1.7, 0.3, 0.4, papp('#b98525', 1.4)); k.bei(lage(0, 0.15, 0.206), () => k.blatt(kasten(1.1, 0.12), { farbe: FARBE.tinte })); });
+      k.bei(lage(0, 0.72, 0.176), () => { k.blatt(kreis(0.6, 14), { farbe: FARBE.creme, linie: 1.3 }); k.blatt(glas ? mal(FLASCHE, 0.42) : [[-0.27, -0.38], [0.27, -0.38], [0.27, 0.18], [0.07, 0.38], [-0.27, 0.38]], { farbe: glas ? '#9fd0c8' : '#ffffff', linie: 1.2 }, [], 0.01); });
+    }));
+  }
+  k.an(boden, () => {
+    liegt(k, mx - 1.5, mz - 1.4, 0.8, FLASCHE, papp('#9fd0c8'), () => k.blatt(kasten(0.66, 0.5).map(([a, b]): P2 => [a, b - 0.4]), { farbe: FARBE.creme, linie: 1 }, [], 0.008));
+    liegt(k, mx + 0.6, mz - 1.8, -0.3, kasten(1.2, 1.5), { farbe: FARBE.creme, muster: 'papier', linie: 1.2 }, () => { k.blatt(kasten(0.9, 0.24).map(([a, b]): P2 => [a, b + 0.46]), { farbe: FARBE.tinte }, [], 0.008); for (const y of [0.1, -0.15, -0.4]) k.zug([[-0.45, y], [0.45, y]], FARBE.tinte, 1.4, 0.008); }, 0.05);
+  });
+}
+
+function katze(h: Haus): void {
+  const { k, fest, boden, oben } = h.schlafzimmer, { x, z } = STATIONEN.katze, fell = papp('#e39a4a', 1.5), hell: Anstrich = { farbe: FARBE.creme }, wand = lage(RAUM.schlafzimmer.x1 - 0.22, 0, 20.8, -R);
+  // Aus Pappe an die Wand gelehnt, der Napf davor.
+  k.an(fest, () => k.bei(wand, () => { k.platte([[-1, 0], [1, 0], [0.92, SCHNITT], [-0.92, SCHNITT]], 0.2, fell, fell, fell); k.blatt([[-0.42, 0.02], [0.42, 0.02], [0.4, SCHNITT - 0.02], [-0.4, SCHNITT - 0.02]], hell, [], 0.008); }));
+  k.an(oben, () => k.bei(wand, () => {
+    k.platte([[-0.92, SCHNITT], [0.92, SCHNITT], [0.6, 2], [-0.6, 2]], 0.2, fell, fell, fell);
+    k.blatt([[-0.4, SCHNITT], [0.4, SCHNITT], [0.2, 1.5], [-0.2, 1.5]], hell, [], 0.008);
+    k.platte([[-0.7, 1.75], [0.7, 1.75], [1.02, 2.2], [1.02, 2.8], [0.94, 3.6], [0.42, 3.2], [-0.42, 3.2], [-0.94, 3.6], [-1.02, 2.8], [-1.02, 2.2]], 0.22, fell, fell, fell);
+    for (const s of [-1, 1]) {
+      k.bei(lage(s * 0.42, 2.62, 0.01), () => { k.blatt(kreis(0.22, 10), { farbe: '#ffffff', linie: 1.2 }); k.blatt(kreis(0.11, 8), { farbe: FARBE.tinte }, [], 0.008); });
+      for (const y of [2.1, 2.3]) k.zug([[s * 0.55, y], [s * 1.15, y + (y - 2.2) * 0.8]], FARBE.tinte, 1.6, 0.012);
+    }
+    k.blatt([[0, 2.22], [0.12, 2.36], [-0.12, 2.36]], { farbe: FARBE.terrakotta }, [], 0.012);
+    for (const a of [-0.2, 0, 0.2]) k.zug([[a, 3.16], [a, 2.94]], FARBE.tinte, 2, 0.012);
+  }));
+  k.an(boden, () => liegt(k, x + 1.7, z + 1.9, 0, kreis(0.85, 16), papp(FARBE.terrakotta, 1.5), () => { k.blatt(kreis(0.62, 14), { farbe: '#7d3529', linie: 1.2 }, [], 0.008); k.blatt(mal(FISCH, 0.72), { farbe: '#9fc3cf', linie: 1.1 }, [], 0.016); }, 0.16));
+}
+
+function tellerUndBuecher(h: Haus): void {
+  const { k, boden, oben } = h.wohnzimmer, { x, z } = STATIONEN.teller, glasur = ['#4f86a8', FARBE.laub, FARBE.pflaume, FARBE.senf] as const;
+  const bild = (farbe: string, r: number) => (): void => { k.blatt(kreis(r * 0.78, 14), { farbe, linie: 1.1 }, [], 0.008); k.blatt(kreis(r * 0.42, 12), { farbe: FARBE.creme, linie: 1 }, [], 0.016); };
+  k.an(oben, () => k.bei(lage(19.45, 0, RAUM.wohnzimmer.z0), () => {
+    for (const y of [3.9, 6]) k.bei(lage(0, y, 0.25), () => k.brett(2.3, 0.2, 0.5, { ...HOLZ, linie: 1.3 }));
+    for (const [i, farbe] of glasur.entries()) k.bei(lage(i % 2 ? 0.58 : -0.58, (i < 2 ? 4.1 : 6.2) + 0.56, 0.3, 0, -0.1), () => { k.platte(kreis(0.56, 14), 0.08, papp(FARBE.creme), papp(FARBE.creme), papp(FARBE.creme)); bild(farbe, 0.56)(); });
+  }));
+  k.an(boden, () => {
+    liegt(k, x - 1.6, z - 1.6, 0, kreis(0.85, 16), papp(FARBE.creme), bild(glasur[0], 0.85));
+    liegt(k, x + 1.0, z - 1.9, 0, kreis(0.7, 16), papp(FARBE.creme), bild(glasur[2], 0.7));
+    // Einer ist schon hin.
+    for (const [a, b, w] of [[-0.4, -2.3, 0.4], [-0.1, -1.7, 2.1], [0.05, -2.2, 3.9]] as const) liegt(k, x + a, z + b, w, [[-0.3, -0.2], [0.34, -0.12], [0.1, 0.3]], papp(FARBE.creme, 1.1), undefined, 0.08);
+    k.schlauch([[x - 1.9, 0.09, z + 0.4], [x - 0.6, 0.09, z - 0.9]], 0.08, 5, { farbe: FARBE.holz, linie: 1 });
+  });
+
+  // Dem Regal in der Werkstatt rutschen die Bücher vom obersten Brett, zwei liegen schon unten.
+  const { k: w, boden: dielen, oben: hoch } = h.werkstatt, { x: bx, z: bz } = STATIONEN.buecher, seiten: Anstrich = { farbe: FARBE.creme, muster: 'papier', linie: 1.2 };
+  w.an(hoch, () => {
+    for (const [i, farbe] of [FARBE.terrakotta, '#4f86a8', FARBE.senf, FARBE.pflaume].entries()) w.bei(lage(bx - 2.6 + i * 0.62, 9, 1.7, 0, 0, -0.12 * i), () => w.quader(0.5, 1.5 + (i % 2) * 0.3, 1.3, papp(farbe)));
+    w.bei(lage(bx + 1.6, 9.1, 2.5, 0.2, 0.32), () => { w.quader(1.6, 0.4, 1.4, papp('#5f9460')); w.bei(lage(0, 0.05, 0.03), () => w.quader(1.5, 0.3, 1.4, { ...seiten, linie: 0.8 })); });
+  });
+  w.an(dielen, () => {
+    liegt(w, bx - 1.5, bz - 1.2, 0.4, kasten(1.3, 1.7), papp(FARBE.terrakotta), () => { w.blatt(kasten(0.8, 0.5).map(([a, b]): P2 => [a, b + 0.3]), { farbe: FARBE.creme, linie: 1.1 }, [], 0.008); w.zug([[-0.5, -0.85], [-0.5, 0.85]], FARBE.tinte, 1.6, 0.008); }, 0.17);
+    // Aufgeschlagen, mit dem Gesicht nach oben.
+    liegt(w, bx + 1.5, bz - 0.9, -0.3, kasten(2.3, 1.6), papp('#4f86a8'), () => { for (const s of [-1, 1]) { w.blatt(kasten(1.02, 1.4).map(([a, b]): P2 => [a + s * 0.52, b]), seiten, [], 0.02); for (const y of [0.4, 0.15, -0.1, -0.35]) w.zug([[s * 0.52 - 0.34, y], [s * 0.52 + 0.34, y]], '#8d8578', 1.2, 0.026); } }, 0.08);
+  });
+}
+
+function taschenlampe(h: Haus): void {
+  const { k, boden, oben } = h.werkstatt, { x, z } = STATIONEN.lampe;
+  k.an(boden, () => {
+    // Sie liegt noch an: In ihrem Schein liegen die Ersatzsicherungen.
+    k.bei(amBoden(x + 1.5, 0.012, z - 1.3, 0.15), () => k.blatt([[-0.3, -0.6], [0.3, -0.6], [1.15, 1.2], [-1.15, 1.2]], { farbe: '#ffe08a', licht: [0.4, 0.8] }));
+    liegt(k, x + 1.6, z + 0.4, 0.15, [[-0.24, -1.1], [0.24, -1.1], [0.24, 0.4], [0.46, 0.8], [0.46, 1.1], [-0.46, 1.1], [-0.46, 0.8], [-0.24, 0.4]], papp(FARBE.blaugrau), () => { k.blatt(kasten(0.92, 0.2).map(([a, b]): P2 => [a, b + 0.98]), { farbe: FARBE.senf, linie: 1 }, [], 0.008); k.blatt(kreis(0.11, 8).map(([a, b]): P2 => [a, b - 0.2]), { farbe: FARBE.terrakotta, linie: 1 }, [], 0.008); }, 0.16);
+    for (const [a, b, w] of [[0.95, -2, 0.3], [1.9, -1.6, -0.2], [1.25, -1.15, 0.7]] as const) liegt(k, x + a, z + b, w, kasten(0.62, 0.7), papp(FARBE.creme, 1.2), () => { k.blatt(kreis(0.22, 10), { farbe: FARBE.terrakotta, linie: 1.1 }, [], 0.008); }, 0.1);
+  });
+  // Und die Lampe auf der Werkbank ist aus.
+  k.an(oben, () => k.bei(lage(66.6, 5.5, z - 1.7), () => {
+    k.drehkoerper([[0.6, 0], [0.6, 0.16], [0, 0.22]], 10, papp(FARBE.pflaume, 1.2));
+    k.schlauch([[0, 0.1, 0], [0.5, 1.6, 0], [-0.5, 2.9, 0]], 0.09, 5, { farbe: '#c3cfd2', linie: 1 });
+    k.bei(lage(-0.6, 2.9, 0, 0, 0, -0.5), () => k.drehkoerper([[0.8, -0.7], [0.3, 0.2], [0, 0.26]], 10, papp(FARBE.pflaume, 1.3)));
+  }));
 }
 
 export function baueZimmer(h: Haus, z: Zufall, ecken: number): void {

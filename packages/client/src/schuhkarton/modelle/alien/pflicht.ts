@@ -19,8 +19,10 @@ export interface PflichtAngaben {
   spiel: SpielArt;
 }
 
-/** Dorthin schaut es beim Werkeln: Kasten und Schrank stehen an der hinteren Wand, die Zeile rechts, die Lampe schräg hinten. */
-const SCHAUT: Record<SpielArt, number> = { kabel: Math.PI, socken: Math.PI, kessel: Math.PI / 2, suppe: Math.PI / 2, fliege: 2.27 };
+/** Dorthin schaut es beim Werkeln: Kasten, Schrank und Regal stehen an der hinteren Wand, Zeile und Werkbank rechts; Lampe, Tonnen, Tellerbord und Katze stehen schräg dazu neben einer Tür. */
+const SCHAUT: Record<SpielArt, number> = {
+  kabel: Math.PI, socken: Math.PI, kessel: Math.PI / 2, suppe: Math.PI / 2, fliege: 2.27, rohr: Math.PI / 2, muell: -2.6, katze: 0.65, teller: -2.42, buecher: Math.PI, lampe: Math.PI / 2,
+};
 export const station = (spiel: SpielArt): { ort: { x: number; z: number }; winkel: number } => ({ ort: STATIONEN[spiel], winkel: SCHAUT[spiel] });
 
 /** Fliegt vor seiner Nase herum, im Raum des Körpers (Blick nach −z). */
@@ -65,17 +67,66 @@ export function werkle(spiel: SpielArt, t: number, seite: 1 | -1, ort: Vector3, 
       richtung.set(0.05, 0.75, -0.65).normalize();
       return { griff: schnappt, form: 'greifen' };
     }
+    case 'rohr': {
+      // Unter der Spüle: Die Linke hält das Rohr fest, die Rechte zieht mit der Zange an und holt neu aus.
+      if (seite < 0) { fest(0.9, 3.5, -3.1); return { griff: 1, form: 'greifen' }; }
+      const v = (t % 1.3) / 1.3, w = 1 - 1.5 * (v < 0.7 ? v / 0.7 : (1 - v) / 0.3);
+      ort.set(0.4 + 2.1 * Math.cos(w), 3.7 + 2.1 * Math.sin(w), -3);
+      return { griff: 1, form: 'faust' };
+    }
+    case 'muell': {
+      // Abwechselnd unten in den Haufen und in hohem Bogen zur Seite.
+      const wirft = stufe(-0.4, 0.4, seite * Math.sin(t * 3.4));
+      fest(0.5 + 2.4 * wirft, 3 + 2.8 * wirft, -3.2 + 0.5 * wirft);
+      return { griff: 1 - wirft, form: 'greifen' };
+    }
+    case 'katze': {
+      // Die Linke hält die Schleuder weit nach vorn, die Rechte zieht auf und lässt los.
+      if (seite < 0) { ort.set(-0.3, 4.7, -4); return { griff: 1, form: 'faust' }; }
+      const v = t % 1.7, zieht = v < 1.2 ? stufe(0, 1.1, v) : Math.max(0, 1 - (v - 1.2) / 0.08);
+      ort.set(0.3 + 1.7 * zieht, 4.7 + 0.5 * zieht, -3.8 + 2.4 * zieht);
+      return { griff: v < 1.2 ? 1 : 0, form: 'greifen' };
+    }
+    case 'teller': {
+      // Beide Arme hoch und weit auseinander, und jede Hand quirlt einen Stab.
+      const w = t * 9 + seite;
+      fest(3.3 + 0.45 * Math.cos(w), 8 + 0.8 * Math.sin(t * 2.2 + 1.5 * seite), -1.5 + 0.45 * Math.sin(w));
+      richtung.set(0.1 * seite, 0.9, -0.4).normalize();
+      return { griff: 0.9, form: 'greifen' };
+    }
+    case 'buecher':
+      // Mit beiden Händen nebeneinander den Korb hin und her, unter das, was als Nächstes fällt.
+      ort.set(1.1 * seite + 1.7 * Math.sin(t * 2.1), 4.4 + 0.3 * Math.sin(t * 6.3), -3.3);
+      richtung.set(0, 0.2, -1).normalize();
+      return { griff: 0.15, form: 'flach' };
+    case 'lampe': {
+      // Die Linke leuchtet, die Rechte drückt eine Sicherung nach der anderen hinein.
+      if (seite < 0) { fest(2.8 - 0.5 * Math.sin(t * 1.4), 6.2, -2.6); return { griff: 1, form: 'faust' }; }
+      const v = t % 0.9, drueckt = stufe(0.35, 0.5, v) - stufe(0.6, 0.8, v);
+      fest(0.4 + 0.8 * (Math.floor(t / 0.9) % 3), 5 + 0.8 * (1 - drueckt), -2.5 - 1.4 * drueckt);
+      return { griff: 0.5, form: 'faust' };
+    }
   }
 }
 
 /** So weit wiegt der Rumpf mit (m): Von hinten verdeckt er die Hände, und an ihm sieht man, dass sie zu tun haben. */
 const WIEGT: Record<SpielArt, { weit: number; tempo: number }> = {
   kabel: { weit: 0.16, tempo: 7 }, kessel: { weit: 0.3, tempo: 1.9 }, suppe: { weit: 0.24, tempo: 5 }, socken: { weit: 0.4, tempo: 2.4 }, fliege: { weit: 0.55, tempo: 1.7 },
+  rohr: { weit: 0.34, tempo: 4.83 }, muell: { weit: 0.45, tempo: 3.4 }, katze: { weit: 0.3, tempo: 3.7 }, teller: { weit: 0.36, tempo: 2.2 }, buecher: { weit: 0.7, tempo: 2.1 }, lampe: { weit: 0.34, tempo: 1.4 },
 };
 export const wiegt = (spiel: SpielArt, t: number): number => WIEGT[spiel].weit * Math.sin(t * WIEGT[spiel].tempo);
 
 /** Wohin es dabei schaut, im Raum des Körpers. */
 export function arbeitsblick(spiel: SpielArt, t: number, aus: Vector3): Vector3 {
-  if (spiel === 'fliege') return fliege(aus, t);
+  switch (spiel) {
+    case 'fliege': return fliege(aus, t);
+    case 'rohr': return aus.set(0.6 * Math.sin(t * 1.3), 3.6, -4);
+    case 'muell': return aus.set(2.2 * Math.sin(t * 3.4), 4.2, -4);
+    case 'katze': return aus.set(0.4 * Math.sin(t * 0.9), 3.4, -7);
+    // Von einem Teller zum anderen und wieder zurück.
+    case 'teller': return aus.set(2.4 * Math.sin(t * 2.2), 9.4, -3.6);
+    case 'buecher': return aus.set(1.9 * Math.sin(t * 2.1 + 0.4), 8 + 1.6 * Math.cos(t * 4.2), -4);
+    case 'lampe': return aus.set(1.6 * Math.sin(t * 1.4), 5.4, -4);
+  }
   return aus.set(0.5 * Math.sin(t * 1.3), spiel === 'socken' ? 4.4 + 1.2 * Math.sin(t * 2.4) : 5.6, -4.2);
 }

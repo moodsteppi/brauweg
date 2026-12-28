@@ -16,13 +16,13 @@ export function neueWelt(sitze: readonly Sitz[]): Welt {
     menschen: sitze.flatMap((s): Mensch[] => (s.mensch === null ? [] : [{
       ...neueLauffigur(STARTPLAETZE[s.mensch]!),
       id: s.mensch, sitz: s.nr, ort: 'haus', tutAn: null, knack: null, faenge: 0, imGlas: null, imGlasSeit: 0, zappeln: 0,
-      unangreifbarBis: 0, deckungSeit: null, verdeckt: false, sohle: null,
+      unangreifbarBis: 0, deckungSeit: null, verdeckt: false, sohle: 0, lautBis: 0,
     }])),
     alien: {
       sitz: sitze.find((s) => s.rolle === 'alien')!.nr,
       // Wo es wirklich beginnt, entscheidet pflicht.ts: Beim Anpfiff ist es am Reparieren.
       hand: { ...STATIONEN.fliege, y: ALIEN.schweben }, handZiel: { ...STATIONEN.fliege }, griff: null, ablage: null, anlauf: null, traegt: null,
-      haelt: null, schlag: null, griffPause: 0, schlagPause: 0, fehlgriffBis: 0, wehtBis: 0, schlagBis: 0, pannen: [], pflicht: null,
+      haelt: null, schlag: null, griffPause: 0, schlagPause: 0, horchPause: 0, horcht: null, fehlgriffBis: 0, wehtBis: 0, schlagBis: 0, pannen: [], pflicht: null,
     },
     glaeser: GLAESER.map((g) => ({ nr: g.nr, x: g.x, z: g.z, insassen: [], befreier: [], fortschritt: 0 })),
     // Welcher Ausgang diese Runde vernagelt ist, würfelt durchgang.ts.

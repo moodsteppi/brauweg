@@ -2,11 +2,11 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 
 import { t } from '../../../i18n';
-import { FARBE } from '../../farben';
+import { FARBE, MENSCHFARBE } from '../../farben';
 import { AlienArm, MenschG, type Haltung } from '../../oberflaeche/rahmen/Figuren';
 import { alienEingabe, type Zeiger as Fingerstelle } from '../eingabe/alien';
-import { Fluchtschild, Fortschritt, Garten, Glas, HAUSFARBE, Kaestchen, Klappe, Risse, Sterne, TINTE, Tisch, Truemmer, Wand, Zeiger } from './Kulisse';
-import { ALIENBREITE, HAUSWAND, KASTENPLATZ, MAUSWAND, STERN, ALIENTISCH, TISCHGLAS, TISCHPLATZ, type AlienUebung, type Figur, type MenschUebung, type Punkt } from './uebungslauf';
+import { Echo, Fluchtschild, Fortschritt, Garten, Glas, HAUSFARBE, Kaestchen, Klappe, Risse, Schall, Sterne, TINTE, Tisch, Truemmer, Wand, Zeiger } from './Kulisse';
+import { ALIENBREITE, HAUSWAND, KASTENPLATZ, MAUSWAND, RIEGEL, STERN, ALIENTISCH, TISCHGLAS, TISCHPLATZ, type AlienUebung, type Figur, type MenschUebung, type Punkt } from './uebungslauf';
 
 /** Wie groß die Bühne gerade ist, in Bildpunkten; null, solange sie noch nirgends steht. */
 function useMass(flaeche: RefObject<Element | null>): { b: number; h: number } | null {
@@ -82,9 +82,10 @@ export function MenschBuehne({ u, kamera }: { u: MenschUebung; kamera: RefObject
       </g>
       {figurHinten && <Kaestchen x={px(KASTENPLATZ.x)} y={py(0, KASTENPLATZ.z) + 8} auf={u.n > 2} />}
       <Tisch x={tisch} y={py(0, TISCHPLATZ.z) + 26} b={px(TISCHPLATZ.b)} h={px(TISCHPLATZ.h) + 26} schatten={false} />
-      <Klappe x={aussen} y={mitte + 20} auf={u.gang || f.x > HAUSWAND ? 1 : (klappe.auf + klappe.fortschritt) / 4} />
+      <Klappe x={aussen} y={mitte + 20} auf={u.gang || f.x > HAUSWAND ? 1 : (klappe.auf + klappe.fortschritt) / RIEGEL.klappe.length} />
       {/* Sie hängt über dem Tisch, solange man sich verstecken soll, und danach vor dem Mauseloch: Dort hindurch kann sie nicht. */}
       {u.handWeg < 1 && <AlienArm x={px(u.n < 3 ? TISCHPLATZ.x + 0.3 : MAUSWAND - 1.1)} y={py(u.n < 3 ? 2 : 1.9, 1) - u.handWeg * 900} s={1.15} laenge={2000} className="skj-lauert" />}
+      {u.welle !== null && <Schall x={px(u.welle)} y={mitte + 30} h={230} />}
       {z && !u.ausgang && <Zeiger x={z.x} y={z.y} className="skj-huepft" />}
     </svg>
   );
@@ -123,6 +124,7 @@ function zeigerZu(u: AlienUebung): Punkt | null {
   if (u.anlauf > 0 || u.ausgang) return null;
   const jemand = u.figuren.find((f) => f.lage === 'laeuft' || f.lage === 'liegt');
   switch (u.aufgabe) {
+    case 'horchen': return null;
     case 'greifen': return jemand ? { x: jemand.x, y: 1.4 } : null;
     case 'glas': return { x: TISCHGLAS.x, y: TISCHGLAS.hoehe + 0.14 };
     case 'heben': return { x: u.tisch.x, y: ALIENTISCH.h + 0.26 };
@@ -170,9 +172,11 @@ export function AlienBuehne({ u }: { u: AlienUebung }): ReactNode {
                 {u.figuren.some((f) => f.lage === 'versteckt') && <g className="skj-zwinkert" fill={FARBE.creme}><circle cx="-14" cy="-60" r="11" /><circle cx="18" cy="-60" r="11" /><g fill={FARBE.tinte}><circle cx="-12" cy="-59" r="5" /><circle cx="20" cy="-59" r="5" /></g></g>}
               </Tisch>
             )}
-          {u.figuren.map((f) => f.lage !== 'glas' && <Mensch key={f.id} f={f} />)}
+          {u.echo && <Echo x={u.echo.x * 100} y={BODEN} farbe={MENSCHFARBE[u.echo.id]} className="skj-pulst" />}
+          {u.figuren.map((f) => f.lage !== 'glas' && !(u.verborgen && f.id === 0) && <Mensch key={f.id} f={f} />)}
           <Glas x={TISCHGLAS.x * 100} y={BODEN}>{imGlas.map((f, i) => <MenschG key={f.id} id={f.id} x={(i - (imGlas.length - 1) / 2) * 62} y={-6} s={0.9} miene="ruhig" />)}</Glas>
           {u.dunkel && <path className="skj-dunkelt" fillRule="evenodd" fill="#1d1a24" fillOpacity="0.8" d={`M-2000 -2400H4000V1800H-2000ZM${hx - LICHT} ${hy - 20}a${LICHT} ${LICHT} 0 1 0 ${2 * LICHT} 0a${LICHT} ${LICHT} 0 1 0 ${-2 * LICHT} 0Z`} />}
+          {u.schall !== null && [1, -1].map((sinn) => <Schall key={sinn} x={(u.schallAb + sinn * u.schall!) * 100} y={BODEN + 6} links={sinn < 0} />)}
           {zeiger && <Zeiger x={zeiger.x * 100} y={ay(zeiger.y)} className="skj-huepft" />}
         </g>
         <AlienArm x={hx} y={hy} s={1.15} laenge={2400} faust={u.faust} />

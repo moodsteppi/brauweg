@@ -88,7 +88,7 @@ describe('Ereignisse', () => {
     for (const name of KLANGNAMEN) { const n = ktx.quellen.length; klang.ereignis(name); expect(ktx.quellen.length, name).toBeGreaterThan(n); ktx.currentTime += 5; }
   });
 
-  it('jeder Durchgang klingt nach dem, was er ist, und ein Geräusch hat auch ohne Höhe einen Ort', () => {
+  it('jeder Durchgang klingt nach dem, was er ist, und ein Ort ohne Höhe ist auch einer', () => {
     const gang = (art: DurchgangArt): number => {
       const n = ktx.quellen.length, d = DURCHGAENGE.find((x) => x.art === art)!;
       klang.ereignis({ art: 'durchgang', mensch: 0, durchgang: d.nr, rueck: false, ...d.a });
@@ -96,12 +96,12 @@ describe('Ereignisse', () => {
     };
     expect(gang('gitter')).toBe(KLAENGE.gitter.baue(zufallAus(1)).length);
     expect(gang('klappe')).toBe(KLAENGE.klappe.baue(zufallAus(1)).length);
-    klang.ereignis({ art: 'geraeusch', quelle: 'schritte', x: 20, z: 5 });
+    klang.ereignis('echo', { x: 20, z: 5 });
     for (const p of ktx.panner) for (const w of [p.positionX, p.positionY, p.positionZ]) expect(w.value).not.toBeNaN();
   });
 
   it('Unbekanntes und kaputte Zahlen werfen nicht', () => {
-    klang.ereignis('gibtsnicht' as never); klang.ereignis('toString' as never); klang.ereignis({ art: 'geraeusch' } as never);
+    klang.ereignis('gibtsnicht' as never); klang.ereignis('toString' as never); klang.ereignis({ art: 'panne' } as never);
     expect(ktx.quellen).toHaveLength(0);
     klang.ereignis('landung', { x: NaN }); klang.ereignis({ art: 'griffAnlauf', dauer: NaN, x: NaN, y: 0, z: 0 });
     klang.lage({ naehe: NaN, imGlas: NaN, endspurt: false, ohr: { x: NaN, y: 0, z: 0, blick: { x: 0, z: 0 } } }); klang.takt();
@@ -114,9 +114,9 @@ describe('Ereignisse', () => {
     expect(ktx.quellen.length).toBe(4 * KLAENGE.nesteln.baue(zufallAus(1)).length);
   });
 
-  it('beim Flüstern hört das Alien jeden, auch wenn alle im selben Augenblick kommen', () => {
-    for (const x of [4, 24, 44]) klang.ereignis({ art: 'geraeusch', quelle: 'fluestern', x, z: 5 });
-    expect(ktx.quellen).toHaveLength(3 * KLAENGE.horch_fluestern.baue(zufallAus(1)).length);
+  it('das Alien hört jedes Echo, auch wenn alle im selben Augenblick kommen', () => {
+    for (const mensch of [0, 1, 2] as const) klang.ereignis({ art: 'echo', mensch, x: 4 + mensch * 20, y: 0, z: 5 });
+    expect(ktx.quellen).toHaveLength(3 * KLAENGE.echo.baue(zufallAus(1)).length);
     expect(pult.verworfen).toBe(0);
   });
 
@@ -340,7 +340,7 @@ describe('Das Alien repariert', () => {
       stelle(stufe);
       const gehoert = KLANGNAMEN.filter((n) => klingt(() => klang.ereignis(n)));
       expect(gehoert).toEqual(KLANGNAMEN.filter((n) => KLAENGE[n].imHaus));
-      for (const n of ['nesteln', 'gitter', 'landung', 'sprung', 'befreit', 'horch_schritte', 'riegel', 'schluessel_alle', 'moebel_hin', 'ausgang_offen'] as const) expect(gehoert).not.toContain(n);
+      for (const n of ['nesteln', 'gitter', 'landung', 'sprung', 'befreit', 'echo', 'riegel', 'schluessel_alle', 'moebel_hin', 'ausgang_offen'] as const) expect(gehoert).not.toContain(n);
       expect(gehoert).toContain('entkommen');
       // Auch die eigene Stimme sagte sonst, dass jemand entwischt ist.
       expect(klingt(() => klang.ereignis({ art: 'entwischt', mensch: 0, grund: 'losgelassen', x: 1, y: 0, z: 1 }))).toBe(false);

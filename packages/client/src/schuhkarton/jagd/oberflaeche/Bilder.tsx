@@ -51,6 +51,12 @@ const PANNE: Record<SpielArt, ReactNode> = {
   suppe: <><path d="M7 21h34v16a6 6 0 0 1-6 6H13a6 6 0 0 1-6-6Z" fill={blaugrau} /><path d="M5 21c0-7 6-9 9-6 3-5 9-5 11 0 4-5 9-3 10 0 4-2 9 1 8 6-2 3-4 1-5 3s0 7-3 7-2-7-4-9c-3 1-20 0-22 1s0 6-2 6-2-7-2-8Z" fill={terrakotta} /></>,
   kabel: <><path d="M24 4a13 13 0 0 1 7 24v5H17v-5a13 13 0 0 1 7-24Z" fill={papier} /><path d="M18 39h12m-9 5h6" /><path d="M8 6 40 40" stroke={terrakotta} strokeWidth="5" /></>,
   socken: <><path d="M6 5h17v18l10 8a7 7 0 0 1-8 11L9 33a7 7 0 0 1-3-6Z" fill={terrakotta} /><path d="M6 12h17" stroke={creme} strokeWidth="4" /><path d="M36 6v.1M42 15v.1M35 20v.1" stroke={blaugrau} strokeWidth="7" /></>,
+  rohr: <><path d="M2 12h16v14H2Z" fill={blaugrau} /><path d="M30 12h16v14H30Z" fill={blaugrau} /><path d="M18 9v20M30 9v20" strokeWidth="5" /><path d="M24 15c7 9 9 13 9 18a9 9 0 0 1-18 0c0-5 2-9 9-18Z" fill={GLAS} /><path d="M5 38l-1 5M43 38l1 5" stroke={blaugrau} strokeWidth="5" /></>,
+  muell: <><path d="M10 17h28l-3 27H13Z" fill={blattgruen} /><path d="M6 16h36" strokeWidth="5" /><path d="M18 11c1-8 11-8 12 0" /><path d="M19 23l1 15m9-15-1 15" /><path d="M31 13C35 3 44 6 41 15" stroke={FARBE.tinte} strokeWidth="9" /><path d="M31 13C35 3 44 6 41 15" stroke={senf} strokeWidth="4" /></>,
+  katze: <><path d="M7 7l11 7h12L41 7v18a17 16 0 0 1-34 0Z" fill={senf} /><path d="M17 24v.1M31 24v.1" strokeWidth="6" /><path d="M21 31h6l-3 3Z" fill={terrakotta} /><path d="M24 34v3M2 29l9 1M2 37l9-2M46 29l-9 1M46 37l-9-2" /></>,
+  teller: <><ellipse cx="24" cy="12" rx="19" ry="8" fill={creme} /><ellipse cx="24" cy="11" rx="9" ry="3" /><path d="M24 20v24M15 45h18" stroke={FARBE.tinte} strokeWidth="7" /><path d="M24 20v23" stroke={HOLZ} strokeWidth="2.5" /><path d="M4 26c3 4 8 6 12 6m28-6c-3 4-8 6-12 6" /></>,
+  buecher: <><path d="M4 43h40" strokeWidth="5" /><path d="M6 12h9v31H6Z" fill={terrakotta} /><path d="M15 7h9v36h-9Z" fill={blaugrau} /><path d="M26 14l9-4 11 29-9 4Z" fill={senf} /><path d="M9 19h3m6-5h3" stroke={creme} /></>,
+  lampe: <><path d="M14 4h20l7 18H7Z" fill={senf} /><path d="M24 22v18M14 44h20" strokeWidth="6" /><path d="M24 29l-6 5m13-20-5-6-4 8 6 4" stroke={FARBE.tinte} /><path d="M40 28l5 4M40 36h6" stroke={terrakotta} strokeWidth="4" /></>,
 };
 /** Dieselben Zeichnungen als Gruppe, für die großen Bilder in Anleitung und Übung. (x, y) ist die Mitte, 48 breit. */
 const Gruppe = ({ x, y, s = 1, children }: { x: number; y: number; s?: number; children: ReactNode }): ReactNode => (
@@ -83,11 +89,18 @@ export const Faustbild = (): ReactNode => (
     <path d="M17 33v-8m7 8v-8m7 8v-8M10 21h12" /><path d="M24 38v7M14 38 7 44M34 38l7 6M4 35H1M44 35h3" stroke={terrakotta} strokeWidth="4" />
   </Bild>
 );
+/** Ein großes Ohr, und etwas kommt an. */
+export const Horchbild = (): ReactNode => (
+  <Bild>
+    <path d="M15 37C14 30 7 26 7 17a13 13 0 0 1 26 0c0 8-7 9-8 15s-8 12-10 5Z" fill={creme} /><path d="M14 18a6 6 0 0 1 12 0c0 5-6 4-7 9" />
+    <path d="M37 9c3 5 3 12 0 17M43 5c5 8 5 17 0 25" stroke={terrakotta} strokeWidth="4" />
+  </Bild>
+);
 export const Menuebild = (): ReactNode => <Bild><path d="M8 14h32M8 24h32M8 34h32" strokeWidth="5" /></Bild>;
 
 /** Zeigt, wohin es geht. */
-export const Pfeilbild = ({ grad }: { grad: number }): ReactNode => (
-  <svg className="skj-bild skj-pfeil" viewBox="0 0 48 48" aria-hidden="true"><path style={{ transform: `rotate(${grad}deg)` }} d="M24 5 38 38 24 30 10 38Z" fill={senf} /></svg>
+export const Pfeilbild = ({ grad, farbe = senf }: { grad: number; farbe?: string }): ReactNode => (
+  <svg className="skj-bild skj-pfeil" viewBox="0 0 48 48" aria-hidden="true"><path style={{ transform: `rotate(${grad}deg)` }} d="M24 5 38 38 24 30 10 38Z" fill={farbe} /></svg>
 );
 
 /** Gesicht eines Menschen mit seinem Erkennungszeichen, damit niemand nur nach der Farbe gehen muss. */

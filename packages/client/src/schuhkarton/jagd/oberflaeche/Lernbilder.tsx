@@ -1,10 +1,10 @@
 /** Die fünf Bilder je Rolle in der Anleitung. Jedes zeigt eine Sache; der Satz steht darunter, im Bild steht keine Schrift. */
 import type { ReactNode } from 'react';
 
-import { FARBE } from '../../farben';
+import { FARBE, MENSCHFARBE } from '../../farben';
 import { AlienArm, AlienG, MenschG } from '../../oberflaeche/rahmen/Figuren';
 import { PannenG } from './Bilder';
-import { Fluchtschild, Garten, Glas, HAUSFARBE, Kaestchen, Klappe, Platte, Risse, Sterne, TINTE, Tisch, Truemmer, Wand, Zeiger } from './Kulisse';
+import { Echo, Fluchtschild, Garten, Glas, HAUSFARBE, Kaestchen, Klappe, Platte, Risse, Schall, Sterne, TINTE, Tisch, Truemmer, Wand, Zeiger } from './Kulisse';
 
 const Szene = ({ nr, children }: { nr: string; children: ReactNode }): ReactNode => (
   <svg className="sk-figur" viewBox="0 0 320 300" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
@@ -42,12 +42,11 @@ export const LERNBILDER: Record<'mensch' | 'alien', readonly ReactNode[]> = {
     <Szene nr="m1"><Boden />
       <MenschG id={0} x={84} y={270} s={0.8} haltung="zieht" /><Kaestchen x={214} y={268} s={1.1} auf /><Bahn x={132} y={78} />
     </Szene>,
-    <Szene nr="m2"><Boden />
-      <Tisch x={96} y={266} b={150} h={136}><MenschG id={2} x={0} y={-2} s={0.8} miene="ruhig" /></Tisch>
-      <Risse x={246} y={268} s={0.62} /><Truemmer x={244} y={264} s={0.6} /><AlienArm x={244} y={234} s={0.95} laenge={260} faust />
-    </Szene>,
-    <Szene nr="m3"><rect x="160" width="160" height="300" fill={HAUSFARBE.tapete2} /><path d="M190 0V300M250 0V300M310 0V300" stroke={HAUSFARBE.streifen2} strokeWidth="14" /><Boden />
+    <Szene nr="m2"><rect x="160" width="160" height="300" fill={HAUSFARBE.tapete2} /><path d="M190 0V300M250 0V300M310 0V300" stroke={HAUSFARBE.streifen2} strokeWidth="14" /><Boden />
       <Wand x={176} y={262} h={280} b={36} loch={122} /><MenschG id={1} x={238} y={266} s={0.84} haltung="zieht" /><AlienArm x={84} y={224} s={0.95} laenge={260} />
+    </Szene>,
+    <Szene nr="m3"><Boden />
+      <AlienArm x={62} y={250} s={0.95} laenge={260} /><Schall x={176} y={268} h={190} /><MenschG id={2} x={244} y={268} s={0.95} miene="ruhig" />
     </Szene>,
     <Szene nr="m4"><Boden />
       <AlienG x={108} y={112} s={0.86} laune="suchend" blick={[12, 2]} /><PannenG spiel="kabel" x={256} y={70} s={1.9} />
@@ -59,7 +58,7 @@ export const LERNBILDER: Record<'mensch' | 'alien', readonly ReactNode[]> = {
     </Szene>,
   ],
   alien: [
-    <Szene nr="a1"><Boden /><MenschG id={0} x={160} y={268} s={0.95} miene="erschrocken" /><Tipp x={160} y={196} s={1.25} /><AlienArm x={160} y={150} s={1} laenge={260} /></Szene>,
+    <Szene nr="a1"><Boden /><AlienArm x={62} y={250} s={0.95} laenge={260} /><Schall x={168} y={268} h={190} /><Echo x={246} y={270} farbe={MENSCHFARBE[1]} /><MenschG id={1} x={246} y={268} s={0.88} haltung="zieht" miene="erschrocken" /></Szene>,
     <Szene nr="a2"><Boden /><MenschG id={0} x={160} y={156} s={0.72} haltung="jubelt" miene="erschrocken" /><AlienArm x={160} y={62} s={0.72} laenge={200} />
       <Glas x={160} y={270} b={160} h={104} /><Tipp x={160} y={226} s={0.62} /></Szene>,
     <Szene nr="a3"><Boden />

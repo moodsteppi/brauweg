@@ -15,7 +15,7 @@ import { Spielflaeche } from './Spielflaeche';
 
 let runde: Runde, ablauf: Spielablauf, getan: Aktion[], rolle: Rolle, kamera: { uebersicht: boolean };
 const greifeNaechsten = vi.fn();
-const szene = (kameraAlien: { uebersicht: boolean }) => ({ kameraMensch: { gier: 0 }, kameraAlien, imBild: () => false, greifeNaechsten });
+const szene = (kameraAlien: { uebersicht: boolean }) => ({ kameraMensch: { gier: 0 }, kameraAlien, imBild: () => null, greifeNaechsten });
 const post = (): void => ablauf.empfange(JSON.parse(JSON.stringify(runde.sichtFuer(rolle === 'alien' ? 0 : 1))) as Sicht, runde.welt.zeit);
 /** Ein Takt der Runde, danach ein Blick der Oberfläche. */
 const weiter = (): void => act(() => { runde.schritt(); post(); vi.advanceTimersByTime(60); });
@@ -73,10 +73,21 @@ describe('Knöpfe', () => {
     expect(runde.handeln(0, getan[0]!)).toBe(true);
   });
 
-  it('was das Alien hört, aber nicht sieht, zeigt die Anzeige als Pfeil', () => {
+  it('Horchen geht an den Server; wen die Welle verrät und wer nicht im Bild ist, bekommt einen Pfeil', () => {
     zeige('alien');
-    act(() => { jagd.start.mock.calls[0]![0].beiEreignis({ art: 'geraeusch', quelle: 'schritte', x: 26, z: 5, um: 1 }); vi.advanceTimersByTime(100); });
-    expect(document.querySelectorAll('.skj-horch')).toHaveLength(1);
+    fireEvent.pointerDown(screen.getByRole('button', { name: /Horchen/ }), { button: 0 });
+    expect(getan).toEqual([{ art: 'horchen' }]);
+    expect(runde.handeln(0, getan[0]!)).toBe(true);
+    act(() => { jagd.start.mock.calls[0]![0].beiEreignis({ art: 'echo', mensch: 0, x: 26, y: 0, z: 5, um: runde.welt.zeit }); vi.advanceTimersByTime(100); });
+    expect(document.querySelectorAll('.skj-echo')).toHaveLength(1);
+  });
+
+  it('wen sie gehört hat, der liest es, die anderen nicht', () => {
+    zeige('mensch');
+    const satz = (): string | undefined => document.querySelector('.skj-hinweis')?.textContent ?? undefined, gehoert = 'Es hat dich gehört! Weg hier!';
+    const echo = (mensch: number): void => act(() => { jagd.start.mock.calls[0]![0].beiEreignis({ art: 'echo', mensch, x: 26, y: 0, z: 5, um: runde.welt.zeit }); vi.advanceTimersByTime(60); });
+    echo(1); expect(satz()).not.toBe(gehoert);
+    echo(0); expect(satz()).toBe(gehoert);
   });
 });
 

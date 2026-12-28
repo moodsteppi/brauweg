@@ -6,7 +6,7 @@
  */
 import { BODEN, DURCHGAENGE, FEST_GANZ, INNEN, MOEBEL, dingBeine, dingFlaeche, festmacher, flaecheUnter, freieSicht, gangDauer, inMauer, istFrei as passt, liegtUeber } from '../arena.js';
 import { menschSchritt, neueLauffigur } from '../bewegung.js';
-import type { Flaeche, Hausstand, Panne, Punkt, Punkt3 } from '../typen.js';
+import type { Flaeche, Hausstand, OffeneAufgabe, Panne, Punkt, Punkt3 } from '../typen.js';
 import { DT, MENSCH, lichtWeite } from '../werte.js';
 import { FLUCHT, WEGE, type Spanne } from './werte.js';
 
@@ -241,7 +241,8 @@ export type Spielblick =
   | { art: 'fliege'; x: number; y: number; runde: number; anzahl: number; umkreis: number }
   | { art: 'suppe'; runden: number; anzahl: number; hast: number }
   | { art: 'kabel'; kabel: { farbe: string; form: string }[]; stecker: { farbe: string; form: string }[]; verbunden: (number | null)[] }
-  | { art: 'socken'; socken: { farbe: string; muster: string; weg: boolean }[] };
+  | { art: 'socken'; socken: { farbe: string; muster: string; weg: boolean }[] }
+  | OffeneAufgabe;
 /**
  * Bewusst mit eigenem, engem Typ: Der Bot hängt nur an den Feldern, die er liest. Steht das Feld (noch) nicht in der Sicht,
  * ist das Alien eben immer da.

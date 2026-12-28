@@ -4,8 +4,9 @@
  */
 import { DURCHGAENGE, GLAESER, GLASMASS, KAESTEN, KASTENMASS } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
-import type { DurchgangArt, DurchgangZustand, Knackaufgabe, KnackSicht, MenschId, MenschSicht, PflichtStufe, Punkt3, Sicht, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { SCHLAG } from '@brauweg/schuhkarton-kern/jagd/werte';
+import type { DurchgangArt, DurchgangZustand, KnackArt, Knackaufgabe, KnackSicht, MenschId, MenschSicht, PflichtStufe, Punkt3, Sicht, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { neueKnackaufgabe } from '@brauweg/schuhkarton-kern/jagd/knack/index';
+import { KNACKSPIELE, SCHLAG } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 export const NAMEN = ['Karla', 'Mia', 'Ole', 'Fritzi'] as const;
 /** So lang, wie das Namensfeld sie zulässt. */
@@ -35,16 +36,13 @@ export function vorKasten(s: Sicht, nr = 1): void {
   stelle(s, { x: k.x, y: 0, z: k.z + KASTENMASS.t / 2 + 0.4 });
   Object.assign(s.kaesten[nr]!, { zustand: 'zu', riegel: 2, auf: 0, fortschritt: 0 });
 }
-/** Mitten im Knacken. Die Zahlen der Aufgaben sind solche, wie der Kern sie stellt. */
-export const AUFGABEN = {
-  schloss: { art: 'schloss', seit: 0, tempo: 0.9, von: 0.42, bis: 0.62 },
-  hebel: { art: 'hebel', dran: 'rechts' },
-  pfeile: { art: 'pfeile', folge: ['links', 'hoch', 'hoch', 'rechts', 'runter'], stelle: 2 },
-  schraube: { art: 'schraube', von: 0.62, bis: 0.82, tempo: 0.55, haeltSeit: null },
-} as const satisfies Record<string, Knackaufgabe>;
-export function knackt(s: Sicht, ziel: KnackSicht['ziel'], art: keyof typeof AUFGABEN): void {
+/** Immer dieselbe Zahlenfolge. */
+function wuerfel(n: number): () => number { return () => (n = (n * 16807) % 2147483647) / 2147483647; }
+/** Mitten im Knacken: je Spiel eine Aufgabe, wie der Kern sie stellt, begonnen bei 0. */
+export const AUFGABEN = Object.fromEntries([...KNACKSPIELE, 'hebel' as const].map((art) => [art, neueKnackaufgabe(art, wuerfel(48271), 0)])) as { readonly [A in KnackArt]: Extract<Knackaufgabe, { art: A }> };
+export function knackt(s: Sicht, ziel: KnackSicht['ziel'], art: KnackArt): void {
   ich(s).zustand = ziel.art === 'glas' ? 'befreit' : 'knackt';
-  s.ich.knack = { ziel, aufgabe: structuredClone(AUFGABEN[art]) as Knackaufgabe, nr: 0, gesperrtBis: 0 };
+  s.ich.knack = { ziel, aufgabe: structuredClone(AUFGABEN[art]), nr: 0, gesperrtBis: 0 };
 }
 const KLAPPE = DURCHGAENGE.find((d) => d.art === 'klappe')!.nr;
 export const alleSchluessel = (s: Sicht): void => { s.schluessel.da = s.schluessel.noetig; };
@@ -86,9 +84,9 @@ export const SPIELBILDER = {
   aufgedeckt: mensch((s) => { s.alien.geste = 'heben'; s.alien.hand = { x: ich(s).x, y: 2.4, z: ich(s).z }; }),
   kasten: mensch((s) => vorKasten(s)),
   schloss: mensch((s) => { vorKasten(s); s.kaesten[1]!.fortschritt = 1 / 3; knackt(s, { art: 'kasten', nr: 1 }, 'schloss'); }),
-  schraube: mensch((s) => { vorKasten(s); s.kaesten[1]!.auf = 1; knackt(s, { art: 'kasten', nr: 1 }, 'schraube'); }),
-  pfeile: mensch((s) => { riegel(s, 'klappe', 1, 0.4); knackt(s, { art: 'ausgang', nr: KLAPPE }, 'pfeile'); }),
-  hebel: mensch((s) => { riegel(s, 'klappe', 2, 0.5); knackt(s, { art: 'ausgang', nr: KLAPPE }, 'hebel'); }),
+  tresor: mensch((s) => { vorKasten(s); s.kaesten[1]!.auf = 1; knackt(s, { art: 'kasten', nr: 1 }, 'tresor'); }),
+  draht: mensch((s) => { riegel(s, 'klappe', 1, 0.4); knackt(s, { art: 'ausgang', nr: KLAPPE }, 'draht'); }),
+  wippe: mensch((s) => { riegel(s, 'klappe', 2, 0.5); knackt(s, { art: 'ausgang', nr: KLAPPE }, 'wippe'); }),
   schluesselFehlen: mensch((s) => vor(s, 'klappe', 'verriegelt')),
   riegel: mensch((s) => riegel(s, 'klappe', 1, 0.5)),
   brett: mensch((s) => vor(s, 'brett', 'offen')),
@@ -108,7 +106,7 @@ export const SPIELBILDER = {
   panne: mensch((s) => { s.zeit = 40; kaputt(s, 'kabel'); }),
   weg: mensch((s) => pflicht(s, 'geht')),
   kommt: mensch((s) => pflicht(s, 'kommt')),
-  endspurt: mensch((s) => { s.zeit = 200; s.uhr = { ...s.uhr, phase: 'endspurt', rest: 40 }; }),
+  endspurt: mensch((s) => { s.zeit = 230; s.uhr = { ...s.uhr, phase: 'endspurt', rest: 40 }; }),
   /** Alles zugleich: einer im Glas, einer draußen, ein Ausgang fast geknackt, und das Alien kommt zurück. */
   voll: mensch((s) => { insGlas(s, 1, 0); istFrei(s, 2); riegel(s, 'klappe', 2, 0.7); kaputt(s, 'kabel', 'socken'); pflicht(s, 'kommt'); }),
 
@@ -124,7 +122,7 @@ export const SPIELBILDER = {
   }),
   alienZurueck: alien((s) => pflicht(s, 'kommt')),
   alienTraegt: alien((s) => packt(s, 2)),
-  alienFaust: alien((s) => { s.alien.eigen = { griffPause: 0.4, schlagPause: SCHLAG.pause }; }),
+  alienFaust: alien((s) => { s.alien.eigen = { griffPause: 0.4, schlagPause: SCHLAG.pause, horchPause: 0 }; }),
   alienHaelt: alien((s) => { s.alien.haelt = { nr: 4, seit: 59 }; s.alien.geste = 'heben'; }),
 } satisfies Record<string, Spielbild>;
 export type Bildname = keyof typeof SPIELBILDER;

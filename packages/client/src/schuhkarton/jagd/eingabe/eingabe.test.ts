@@ -5,7 +5,7 @@ import { menschSchritt, neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bew
 import { DT, MENSCH } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { alienEingabe, TIPP_MS, TIPP_PX, type AlienEingabe, type Zeiger } from './alien';
-import { LEISE, menschEingabe, type MenschEingabe } from './mensch';
+import { laufAb, LEISE, menschEingabe, type MenschEingabe } from './mensch';
 
 let flaeche: HTMLElement;
 /** jsdom kennt keine Zeigerdaten an allen Ereignissen; hier zählen nur diese Felder. */
@@ -47,6 +47,15 @@ describe('Mensch', () => {
     zeiger('pointerup', 2, 650, 190);
     expect(e.richtung().vor).toBeCloseTo(1);
     zeiger('pointerup', 1, 120, 150);
+    expect(e.richtung()).toEqual({ rechts: 0, vor: 0 });
+  });
+
+  it('ein Finger, der von der Karte kommt, läuft auch rechts und dreht nicht den Blick', () => {
+    laufAb(flaeche, { pointerId: 4, pointerType: 'touch', isPrimary: true }, { x: 700, y: 300 });
+    zeiger('pointermove', 4, 640, 300);
+    expect(e.richtung().rechts).toBeCloseTo(-1);
+    expect(blick).toEqual({ x: 0, y: 0 });
+    zeiger('pointerup', 4, 640, 300);
     expect(e.richtung()).toEqual({ rechts: 0, vor: 0 });
   });
 

@@ -7,6 +7,10 @@ export interface Tasten {
   springen(an: boolean): void;
   /** Meldet zurück, ob die Ziffer gerade etwas bedeutet. */
   ziffer(n: number): boolean;
+  /** Q: nur beim Alien. */
+  horchen(): void;
+  /** M: das ganze Haus. */
+  karte(): void;
   zurueck(): void;
 }
 const imFeld = (ziel: EventTarget | null): boolean => ziel instanceof HTMLElement && /^(?:INPUT|TEXTAREA|SELECT)$/.test(ziel.tagName);
@@ -25,6 +29,8 @@ export function verbindeTasten(jetzt: () => Tasten): () => void {
     switch (e.code) {
       case 'KeyE': t.tun(); break;
       case 'Space': springt = true; t.springen(true); break;
+      case 'KeyQ': t.horchen(); break;
+      case 'KeyM': t.karte(); break;
       case 'Escape': t.zurueck(); break;
       default: if (!ziffer || !t.ziffer(Number(ziffer[1]))) return;
     }

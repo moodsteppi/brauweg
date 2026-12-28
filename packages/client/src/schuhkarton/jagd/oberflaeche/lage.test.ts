@@ -1,12 +1,13 @@
 import { DURCHGAENGE, KAESTEN, OEFFNUNG, WAENDE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import type { Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { HORCHEN } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { describe, expect, it } from 'vitest';
 
 import { AM_GLAS, alleSchluessel, bildsicht, frischeSicht, ich, insGlas, istFrei, kaputt, pflicht, stelle } from '../proben/spielbilder';
-import { KURZ, merke, type Seit } from './hinweis';
+import { KURZ, merke, STILLE, type Gehoert, type Seit } from './hinweis';
 import { lageAus, richtung, type Lage } from './lage';
 
-const lage = (s: Sicht, seit: Seit = merke(null, s), gier = Math.PI): Lage => lageAus(s, seit, { gier, uebersicht: false });
+const lage = (s: Sicht, seit: Seit = merke(null, s), gier = Math.PI, gehoert: Gehoert = STILLE): Lage => lageAus(s, seit, { gier, uebersicht: false }, gehoert);
 /** Spielt Sichten nacheinander vor und merkt sich dabei, was das Gerät sich merkt. */
 function verlauf(rolle: 'mensch' | 'alien') {
   const s = frischeSicht(rolle);
@@ -136,6 +137,56 @@ describe('Der eine Hinweis', () => {
   });
 });
 
+describe('Horchen', () => {
+  const welle = (s: Sicht, wo: { x: number; z: number }): void => { s.alien.horcht = { ...wo, seit: s.zeit }; };
+  /** Mitten im Spiel, wenn sonst kein Hinweis steht. */
+  const ruhe = (rolle: 'mensch' | 'alien'): Sicht => { const s = frischeSicht(rolle); s.zeit = 60; return s; };
+  it('der Mensch soll stillhalten, bis die Welle über ihn hinweg ist, und keinen Augenblick länger', () => {
+    const s = ruhe('mensch'), { x, z } = ich(s);
+    expect(lage(s).hinweis).toBeNull();
+    welle(s, { x: x + 12, z });
+    expect(lage(s).hinweis).toEqual({ text: 'horcht', ton: 'gross' });
+    s.zeit += 12 / HORCHEN.tempo + HORCHEN.nachsicht - 0.05; expect(lage(s).hinweis?.text).toBe('horcht');
+    s.zeit += 0.1; expect(lage(s).hinweis).toBeNull();
+  });
+  it('wer knackt, soll loslassen; wer im Versteck oder unter dem Boden steckt, darf sich rühren', () => {
+    const satz = (aendere: (s: Sicht) => void): string | undefined => { const s = ruhe('mensch'); aendere(s); welle(s, { x: 1, z: 1 }); return lage(s).hinweis?.text; };
+    const s = bildsicht('schloss'); s.zeit = 60; s.alien.pannen = []; welle(s, { x: 1, z: 1 });
+    expect(lage(s).hinweis?.text).toBe('horchtKnackt');
+    expect(satz((x) => { ich(x).geheim = { verdeckt: true }; })).toBe('horchtVersteckt');
+    expect(satz((x) => { ich(x).gang = 0; ich(x).zustand = 'kriecht'; })).toBe('horchtVersteckt');
+  });
+  it('gehört wurde nur, zu wem das Echo gehört, und das steht kurz da', () => {
+    const s = ruhe('mensch'), echo = (mensch: 0 | 1): Gehoert => ({ echos: [{ mensch, x: 1, z: 1, um: 60 }], gescheppert: null });
+    expect(lage(s, undefined, undefined, echo(0)).hinweis).toEqual({ text: 'gehoert', ton: 'warnung' });
+    expect(lage(s, undefined, undefined, echo(1)).hinweis).toBeNull();
+    s.zeit += KURZ.gehoert + 0.1; expect(lage(s, undefined, undefined, echo(0)).hinweis).toBeNull();
+  });
+  it('das Alien erfährt, wenn sich niemand gerührt hat, aber nicht, wenn es jemanden gehört hat', () => {
+    const lauf = (gehoert: Gehoert): string | undefined => {
+      const s = ruhe('alien'); let seit = merke(null, s);
+      welle(s, s.alien.hand); seit = merke(seit, s); expect(lage(s, seit, undefined, gehoert).hinweis).toBeNull();
+      s.zeit += 3; s.alien.horcht = null; seit = merke(seit, s);
+      return lage(s, seit, undefined, gehoert).hinweis?.text;
+    };
+    expect(lauf(STILLE)).toBe('nichtsGehoert');
+    expect(lauf({ echos: [{ mensch: 1, x: 1, z: 1, um: 60.5 }], gescheppert: null })).toBeUndefined();
+  });
+  it('scheppert ein Schloss, rät es dem Alien zum Horchen, aber nur, wenn das gerade geht', () => {
+    const gehoert: Gehoert = { echos: [], gescheppert: 59.5 }, satz = (aendere: (s: Sicht) => void = () => undefined): string | undefined => { const s = ruhe('alien'); aendere(s); return lage(s, { ...merke(null, s), panneSeit: 0 }, undefined, gehoert).hinweis?.text; };
+    expect(satz()).toBe('gescheppert');
+    expect(satz((s) => { s.alien.eigen!.horchPause = 3; })).toBeUndefined();
+    expect(satz((s) => { s.alien.pannen = [{ spiel: 'teller', seit: 10 }]; })).toBeUndefined();
+  });
+  it('der Ring um das Ohr läuft wie der um die Faust, und was die Panne ihm nimmt, steht am Knopf', () => {
+    const s = ruhe('alien'); s.alien.eigen!.horchPause = 8;
+    let seit = merke(null, s); s.zeit += 2; s.alien.eigen!.horchPause = 6; seit = merke(seit, s);
+    expect(lage(s, seit).alien).toMatchObject({ horchen: 0.25, taub: null, faustlos: null });
+    s.alien.pannen = [{ spiel: 'teller', seit: 10 }, { spiel: 'buecher', seit: 20 }];
+    expect(lage(s, seit).alien).toMatchObject({ taub: 'teller', faustlos: 'buecher' });
+  });
+});
+
 describe('Knöpfe', () => {
   it('gerundet: Eine Sicht ohne sichtbare Änderung ergibt dieselbe Lage', () => {
     const s = bildsicht('schloss'), vorher = JSON.stringify(lage(s));
@@ -171,7 +222,7 @@ describe('Der Pfeil zum nächsten Ziel', () => {
   it('zeigt zum nächsten Kästchen, das noch zu ist, und verschwindet davor', () => {
     const s = frischeSicht('mensch'), k = KAESTEN[2]!;
     zu(s, 2, 6);
-    stelle(s, { x: k.x - 6, y: 0, z: k.z }); expect(lage(s).mensch!.ziel).toEqual({ art: 'schluessel', grad: 90 });
+    stelle(s, { x: k.x - 6, y: 0, z: k.z }); expect(lage(s).mensch!.ziel).toMatchObject({ art: 'schluessel', grad: 90, weit: 6, weg: [{ x: k.x, z: k.z }] });
     stelle(s, { x: k.x, y: 0, z: k.z + 6 }); expect(lage(s).mensch!.ziel!.grad).toBe(0);
     stelle(s, { x: k.x, y: 0, z: k.z + 1 }); expect(lage(s).mensch!.ziel).toBeNull();
   });
@@ -179,7 +230,7 @@ describe('Der Pfeil zum nächsten Ziel', () => {
     const s = frischeSicht('mensch'), klappe = DURCHGAENGE.find((d) => d.art === 'klappe'), gitter = DURCHGAENGE.find((d) => d.art === 'gitter');
     alleSchluessel(s);
     for (const d of s.durchgaenge) if (DURCHGAENGE[d.nr]!.hinaus) d.zustand = 'verriegelt';
-    stelle(s, { x: klappe!.a.x, y: 0, z: klappe!.a.z + 5 }); expect(lage(s).mensch!.ziel).toEqual({ art: 'ausgang', grad: 0 });
+    stelle(s, { x: klappe!.a.x, y: 0, z: klappe!.a.z + 5 }); expect(lage(s).mensch!.ziel).toMatchObject({ art: 'ausgang', grad: 0, weit: 5 });
     // Das Gitter liegt im Zimmer schräg gegenüber: Der Pfeil zeigt zur Tür nach links, nicht auf die Mauer davor.
     s.durchgaenge[gitter!.nr]!.zustand = 'offen'; const { grad } = lage(s).mensch!.ziel!; expect(grad).toBeGreaterThan(220); expect(grad).toBeLessThan(280);
   });

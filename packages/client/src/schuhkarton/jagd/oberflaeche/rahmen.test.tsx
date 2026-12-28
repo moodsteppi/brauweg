@@ -60,8 +60,13 @@ describe('Übung', () => {
     render(<Uebung rolle="alien" onFertig={() => undefined} />);
     const ebene = document.querySelector('[data-aufgabe]')!, dran = (): string | null => ebene.getAttribute('data-aufgabe');
     const bilder = (ms: number): void => { act(() => { vi.advanceTimersByTime(ms); }); };
+    expect(dran()).toBe('horchen');
+    expect([...document.querySelectorAll('.skj-knoepfe button b')].map((e) => e.textContent)).toEqual(['Horchen', 'Schlag', 'Greifen']);
+    // Wen es nicht gehört hat, den sieht es nicht: Vorher greift es ins Leere.
+    fireEvent.pointerDown(screen.getByRole('button', { name: /Greifen/ }), { button: 0, pointerId: 4 }); bilder(1500);
+    expect(dran()).toBe('horchen');
+    fireEvent.pointerDown(screen.getByRole('button', { name: /Horchen/ }), { button: 0, pointerId: 4 }); bilder(1200);
     expect(dran()).toBe('greifen');
-    expect([...document.querySelectorAll('.skj-knoepfe button b')].map((e) => e.textContent)).toEqual(['Schlag', 'Greifen']);
     fireEvent.pointerDown(screen.getByRole('button', { name: /Greifen/ }), { button: 0, pointerId: 4 }); bilder(1500);
     expect(dran()).toBe('glas');
   });

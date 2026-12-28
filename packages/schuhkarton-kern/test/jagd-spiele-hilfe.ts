@@ -1,6 +1,8 @@
 import type { Runde } from '../src/jagd/runde.js';
 import type { PflichtSicht, Sicht, SpielArt, SpielSicht, SpielZug } from '../src/jagd/typen.js';
-import { DT, SPIELE } from '../src/jagd/werte.js';
+import { passt } from '../src/jagd/spiele/rohr.js';
+import { wackelt } from '../src/jagd/spiele/teller.js';
+import { DT, SPIELE, STOERT } from '../src/jagd/werte.js';
 import { runde, rundeMitAlien, takte } from './jagd-hilfe.js';
 
 type Eigen = NonNullable<PflichtSicht['eigen']>;
@@ -13,14 +15,14 @@ export const gleich = <T extends object>(a: T, b: T, ...felder: (keyof T)[]): bo
  */
 export function spieler(r: Runde, { tempo = 1, leitung = 0 } = {}): () => void {
   const gesehen: Sicht[] = [];
-  let nr = 0, spielSeit = -1, zuletzt = 0, winkel = 0, drueckt = false, stand = -1;
+  let nr = 0, spielSeit = -1, zuletzt = 0, winkel = 0, drueckt = false, stand = -1, korb = 0.5;
   const sende = (zug: SpielZug): void => { r.handeln(0, { art: 'spiel', nr: ++nr, zug }); zuletzt = r.welt.takt; };
   return () => {
     gesehen.push(r.sichtFuer(0, r.letztesEreignis));
     const s = gesehen[Math.max(0, gesehen.length - 1 - leitung)]!, e = s.alien.pflicht?.eigen;
     if (gesehen.length > leitung + 1) gesehen.shift();
     if (!e?.aufgabe) { spielSeit = -1; return; }
-    if (spielSeit !== e.seit) { spielSeit = e.seit; nr = 0; zuletzt = r.welt.takt; drueckt = false; stand = 0; }
+    if (spielSeit !== e.seit) { spielSeit = e.seit; nr = 0; zuletzt = r.welt.takt; drueckt = false; stand = 0; korb = 0.5; }
     if (e.fertig || e.sperre > 0) { drueckt = false; return; }
     const ruht = (r.welt.takt - zuletzt) * DT * tempo, a = e.aufgabe;
     switch (a.art) {
@@ -35,13 +37,30 @@ export function spieler(r: Runde, { tempo = 1, leitung = 0 } = {}): () => void {
         if (winkel > Math.PI) winkel -= 2 * Math.PI;
         sende({ spiel: 'suppe', winkel });
         return;
-      default: { const zug = ruht >= 1.3 ? richtigerZug(a) : null; if (zug) sende(zug); }
+      case 'teller': { const wer = a.faellt.findIndex((_, i) => wackelt(a, i, s.zeit) > 0.1); if (ruht >= 0.3 && wer >= 0) sende({ spiel: 'teller', teller: wer, um: s.zeit }); return; }
+      case 'buecher': {
+        // Der Server wertet jedes Buch etwas später, als es auf dem Bildschirm unten ankommt.
+        const buch = a.plan.find((b) => b.landet > s.zeit), weg = (buch?.x ?? korb) - korb;
+        korb += Math.sign(weg) * Math.min(Math.abs(weg), 1.6 * DT);
+        sende({ spiel: 'buecher', x: korb, um: s.zeit });
+        return;
+      }
+      default: { const zug = ruht >= RUHE[a.art] ? richtigerZug(a, s.zeit) : null; if (zug) sende(zug); }
     }
   };
 }
 
-/** Der nächste richtige Zug bei Kabeln und Socken. */
-export function richtigerZug(a: SpielSicht): SpielZug | null {
+/** So lange braucht ein geübter Mensch von einem Zug zum nächsten. */
+const RUHE = { kabel: 1.3, socken: 1.3, rohr: 0.5, muell: 0.55, katze: 1.3, lampe: 1.4 } as const;
+/** Der nächste richtige Zug in den Spielen, in denen einer nach dem anderen kommt. */
+export function richtigerZug(a: SpielSicht, um: number): SpielZug | null {
+  switch (a.art) {
+    case 'rohr': { const teil = a.teile.findIndex((t, i) => i >= a.voll && !passt(t)); return teil < 0 ? null : { spiel: 'rohr', teil }; }
+    case 'muell': { const s = a.stuecke[a.getan]; return !s || um < a.tauschtBis ? null : { spiel: 'muell', seite: (s.sorte === 'glas') === a.glasLinks ? 'links' : 'rechts', um }; }
+    case 'katze': return a.treffer < a.naepfe.length ? { spiel: 'katze', winkel: a.naepfe[a.treffer]!.winkel } : null;
+    case 'lampe': { const nr = a.drin.indexOf(false), s = a.sicherungen[nr]; return s ? { spiel: 'lampe', nr, lang: s.lang, kurz: s.kurz } : null; }
+    default:
+  }
   if (a.art === 'kabel') {
     const kabel = a.verbunden.indexOf(null);
     return kabel < 0 ? null : { spiel: 'kabel', kabel, stecker: a.stecker.findIndex((s) => gleich(s, a.kabel[kabel]!, 'farbe', 'form')) };
@@ -66,7 +85,7 @@ export const stufe = (r: Runde): string | null => r.welt.alien.pflicht?.stufe ??
 
 /** Eine Runde, in der gerade dieses Spiel beginnt: Beim Anpfiff repariert das Alien schon etwas. Das Licht nie, dorthin wird es geschickt. */
 export function rundeMit(art: SpielArt, ab = 1): Runde {
-  if (art === 'kabel') {
+  if (STOERT[art] === 'dunkel') {
     const r = rundeMitAlien(2, ab);
     r.welt.alien.pannen.push({ spiel: art, seit: r.welt.zeit });
     r.handeln(0, { art: 'reparieren', spiel: art });

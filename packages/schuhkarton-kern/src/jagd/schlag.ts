@@ -2,7 +2,7 @@
  * Der Faustschlag: Die Hand holt aus und haut auf den Boden. Eine Schockwelle wirft alle im Umkreis um, auch wer sich versteckt; was direkt
  * unter der Faust ist, geht kaputt und bleibt es: Dinge und Stücke der Wände vom kleinen Haus. Zurück bleibt eine Delle mit Rissen.
  *
- * Aktionen: { art: 'schlag' }, dort, wo die Hand gerade ist, wenn schlagPause 0 und die Hand leer ist. Ein bestellter Griff verfällt.
+ * Aktionen: { art: 'schlag' }, dort, wo die Hand gerade ist, wenn schlagPause 0, die Hand leer und nichts `faustlos` ist. Ein bestellter Griff verfällt.
  *   Nicht getroffen wird, wer unter dem Boden kriecht, hinter einer Mauer ist, im Glas sitzt oder gerade erst befreit wurde. Im
  *   Mauseloch schützt die Mauer nur vor dem Griff, nicht vor der Welle.
  * Schreibt: alien.schlag (bis zum Einschlag), schlagPause (ab dem Drücken; sie steht, solange das Alien weg ist), schlagBis, griffPause;
@@ -10,12 +10,12 @@
  * Meldet: schlagAnlauf, schlag, geworfen. Zahlen: SCHLAG.
  */
 import { WAENDE, dingFlaeche, freieSicht, obersteFlaeche } from './arena.js';
-import { hatPanne, handFrei, istUm, zaehle } from './alien-hand.js';
+import { handFrei, istUm, pause, stoert, zaehle } from './alien-hand.js';
 import { wirdGefuehrt } from './bewegung.js';
 import { istWeg } from './sicht.js';
 import type { Aktion, Kontext, Punkt, Punkt3, Rechteck, RegelteilFabrik, Teilsicht, Welt } from './typen.js';
 import { wirfUm } from './welt.js';
-import { PANNE, SCHLAG } from './werte.js';
+import { SCHLAG } from './werte.js';
 
 /** Vom Punkt bis zum Rand des Grundrisses; darin 0. */
 const bisRand = (p: Punkt, f: Rechteck): number => Math.hypot(Math.max(0, Math.abs(p.x - f.x) - f.b / 2), Math.max(0, Math.abs(p.z - f.z) - f.t / 2));
@@ -67,11 +67,11 @@ export const schlag: RegelteilFabrik = () => ({
   },
   handeln(k: Kontext, _sitz: number, aktion: Aktion): boolean {
     const { welt } = k, a = welt.alien;
-    if (aktion.art !== 'schlag' || a.schlagPause > 0 || !handFrei(welt)) return false;
+    if (aktion.art !== 'schlag' || a.schlagPause > 0 || !handFrei(welt) || stoert(welt, 'faustlos')) return false;
     const { x, z } = a.hand, y = obersteFlaeche(x, z, k.fest)?.y ?? 0;
     a.griff = null;
     a.schlag = { x, y, z, seit: welt.zeit, dauer: SCHLAG.anlauf };
-    a.schlagPause = SCHLAG.pause * (hatPanne(welt, 'fliege') ? PANNE.kitzeln : 1);
+    a.schlagPause = pause(welt, SCHLAG.pause);
     k.melde({ art: 'schlagAnlauf', dauer: SCHLAG.anlauf, x, y, z });
     return true;
   },

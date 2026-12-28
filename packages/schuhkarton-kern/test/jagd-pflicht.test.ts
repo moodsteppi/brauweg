@@ -6,7 +6,7 @@ import type { Runde } from '../src/jagd/runde.js';
 import { EREIGNIS_FUER, istWeg } from '../src/jagd/sicht.js';
 import type { Aktion, EreignisInhalt, Kontext, Sicht, SpielArt } from '../src/jagd/typen.js';
 import { entkommen, versetze } from '../src/jagd/welt.js';
-import { ALIEN, DT, PANNE, RUNDE, SPIELE, WEG, lichtWeite } from '../src/jagd/werte.js';
+import { ALIEN, DT, PANNE, RUNDE, SPIELE, STOERT, WEG, lichtWeite } from '../src/jagd/werte.js';
 import { HAUS, gemeldet, greife, handUeber, raeumeAus, runde, rundeMitAlien, schlage, takte } from './jagd-hilfe.js';
 import { bis, eigen, spieler, stufe } from './jagd-spiele-hilfe.js';
 
@@ -18,9 +18,12 @@ const repariere = (r: Runde, spiel: SpielArt): boolean => r.handeln(r.welt.alien
 function stoere(r: Runde, ...spiele: SpielArt[]): void { for (const spiel of spiele) r.welt.alien.pannen.push({ spiel, seit: r.welt.zeit }); }
 /** Das Alien ist da, und dieses ist kaputt. */
 function mitPanne(spiel: SpielArt = 'kabel', menschen: 1 | 2 | 3 = 2): Runde { const r = rundeMitAlien(menschen); stoere(r, spiel); return r; }
-/** Löst sein Spiel mit einem Zug: Bis auf den letzten Schritt ist es fertig. Die fünf Spiele selbst prüft jagd-spiele. */
+/** Löst sein Spiel mit einem Zug: Bis auf den letzten Schritt ist es fertig. Die Spiele selbst prüft jagd-spiele. */
 function loese(r: Runde): void {
-  r.welt.alien.pflicht!.aufgabe = { art: 'suppe', gedreht: 5.9, hast: 0, hastUm: 0, winkel: 0 };
+  // Vor WEG.schnellstens gilt keines als geschafft.
+  while (r.welt.zeit - r.welt.alien.pflicht!.seit < WEG.schnellstens) r.schritt();
+  // Einem, das niemand spielt, fällt inzwischen vielleicht gerade ein Teller herunter; hier zählt nur, dass es fertig wird.
+  Object.assign(r.welt.alien.pflicht!, { aufgabe: { art: 'suppe', gedreht: 5.9, hast: 0, hastUm: 0, winkel: 0 }, gesperrtBis: 0 });
   assert.ok(r.handeln(0, { art: 'spiel', nr: r.welt.alien.pflicht!.nr + 1, zug: { spiel: 'suppe', winkel: 1 } }));
 }
 
@@ -40,15 +43,16 @@ test('beim Anpfiff repariert es schon etwas, ohne dass etwas stört, und steht d
 });
 
 test('Pannen: die erste bald, die nächsten in Abständen, höchstens zwei zugleich, keine am Ende, und das Licht ist früh dran', () => {
+  const gesehen = new Set<SpielArt>();
   let alle = 0, lichtZuerst = 0;
   for (let s = 1; s <= 16; s++) {
-    const r = runde(2, s), { alien } = r.welt;
+    const r = runde(2, s), { alien } = r.welt, beginn = alien.pflicht!.spiel;
     bis(r, () => stufe(r) === null);
     const da = r.welt.zeit, zeiten: { spiel: SpielArt; um: number }[] = [];
     let vorher = 0;
     while (!r.vorbei) {
       r.schritt();
-      assert.ok(alien.pannen.length <= PANNE.hoechstens && new Set(alien.pannen.map((p) => p.spiel)).size === alien.pannen.length);
+      assert.ok(alien.pannen.length <= PANNE.hoechstens && new Set(alien.pannen.map((p) => STOERT[p.spiel])).size === alien.pannen.length, 'nie zwei, die gleich stören');
       if (alien.pannen.length > vorher) zeiten.push({ spiel: alien.pannen.at(-1)!.spiel, um: r.welt.zeit });
       vorher = alien.pannen.length;
       // Es repariert nach einer Weile die ältere und bleibt so lange weg, wie es geht.
@@ -59,11 +63,15 @@ test('Pannen: die erste bald, die nächsten in Abständen, höchstens zwei zugle
       if (i > 0) assert.ok(z.um - zeiten[i - 1]!.um >= PANNE.naechste.von - DT, `${z.um - zeiten[i - 1]!.um}`);
       assert.ok(z.um <= RUNDE.dauer - PANNE.keineVorEnde + DT);
     }
-    assert.ok(zeiten.slice(0, 2).some((z) => z.spiel === 'kabel'), 'das Licht geht als Erstes oder Zweites aus');
-    if (zeiten[0]!.spiel === 'kabel') lichtZuerst++;
+    assert.ok(zeiten.slice(0, 2).some((z) => STOERT[z.spiel] === 'dunkel'), 'das Licht geht als Erstes oder Zweites aus');
+    if (STOERT[zeiten[0]!.spiel] === 'dunkel') lichtZuerst++;
+    // Fünf andere liegen dazwischen, bis eines wiederkommt; das vom Anpfiff zählt mit.
+    const folge = [beginn, ...zeiten.map((z) => z.spiel)];
+    folge.forEach((spiel, i) => { gesehen.add(spiel); assert.ok(!folge.slice(Math.max(0, i - PANNE.andereDazwischen), i).includes(spiel), `${folge}`); });
     alle += zeiten.length;
   }
   assert.ok(alle >= 16 * 3 && lichtZuerst > 4, `${alle} ${lichtZuerst}`);
+  assert.deepEqual([...gesehen].sort(), [...SPIELE].sort(), 'in 16 Runden kommt jedes vor');
 });
 
 test('was kaputt ist, bleibt es, bis das Alien hingeht: Dableiben darf es, solange es will', () => {
@@ -150,28 +158,23 @@ test('Licht aus: Das Alien sieht nur noch halb so weit, die Menschen sehen alles
   assert.ok(Math.abs(lichtWeite([{ spiel: 'kabel' }]) - ALIEN.licht * PANNE.dunkel) < 1e-9);
 });
 
-test('Rauch verdeckt Spuren, und bei pfeifendem Kessel hört es nichts', () => {
-  const spuren = (kaputt: SpielArt[]): number => {
+test('Rauch und Wasser verdecken Spuren; klirrt oder pfeift es, geht Horchen nicht; klemmt die Faust, geht kein Schlag; alles andere bleibt', () => {
+  const lage = (spiel: SpielArt): Runde => {
     const r = rundeMitAlien(2);
-    stoere(r, ...kaputt);
+    stoere(r, spiel);
     handUeber(r, { x: 43, z: 10 });
-    r.welt.spuren[0] = { x: 44, z: 10, winkel: 0, links: true, farbe: 1, um: r.welt.zeit };
+    r.welt.spuren[0] = { x: 44, z: 10, winkel: 0, links: true, wer: 1, satt: false, um: r.welt.zeit };
+    r.welt.alien.horchPause = 0;
     r.schritt();
-    return r.sichtFuer(0).spuren.filter(Boolean).length;
+    return r;
   };
-  assert.deepEqual([spuren([]), spuren(['kessel']), spuren(['suppe'])], [1, 1, 0]);
-
-  const schritte = (kaputt: SpielArt[]): number => {
-    const r = rundeMitAlien(2);
-    raeumeAus(r);
-    stoere(r, ...kaputt);
-    handUeber(r, { x: 54, z: 8 });
-    versetze(r.welt.menschen[0]!, { x: 41, y: 0, z: 10 });
-    for (let i = 0; i < 40; i++) { r.handeln(1, { art: 'laufen', x: i % 20 < 10 ? 1 : -1, z: 0, springen: false }); r.schritt(); }
-    return gemeldet(r, 'geraeusch').length;
-  };
-  assert.ok(schritte([]) > 0);
-  assert.equal(schritte(['kessel']), 0);
+  for (const spiel of SPIELE) {
+    const wie = STOERT[spiel];
+    assert.equal(lage(spiel).sichtFuer(0).spuren.filter(Boolean).length, wie === 'spurlos' ? 0 : 1, spiel);
+    assert.equal(lage(spiel).handeln(0, { art: 'horchen' }), wie !== 'taub', spiel);
+    assert.equal(schlage(lage(spiel)), wie !== 'faustlos', spiel);
+  }
+  assert.equal(new Set(Object.values(STOERT)).size, 6);
 });
 
 // ---------------------------------------------------------------- Die Hand, wenn es geht
@@ -245,26 +248,26 @@ test('solange es weg ist, tut die Hand nichts', () => {
 
 test('nach 22 s ist Schluss, vor 4 s geht es nie zurück, beim Anpfiff nicht vor 9 s; unter 8 s fertig hört es danach ein Flüstern', () => {
   /** Löst das Spiel `nach` so vielen Sekunden (oder gar nicht) und misst. */
-  const messe = (nach: number | null, erstes: boolean): { weg: number; schnell: boolean[]; gefluester: number } => {
+  const messe = (nach: number | null, erstes: boolean): { weg: number; schnell: boolean[]; horcht: boolean } => {
     const r = erstes ? runde(3, 5) : mitPanne('suppe', 3);
     raeumeAus(r);
     if (!erstes) { repariere(r, 'suppe'); bis(r, (x) => stufe(x) === 'weg'); }
     const seit = r.welt.zeit, ab = r.letztesEreignis;
-    // Zwei weitab, einer steht bei der Rückkehr mitten im Licht: Den sieht es und braucht nichts zu hören.
     const ort = STATIONEN[r.welt.alien.pflicht!.spiel], fern = ort.x > 34 ? 28 : 40;
-    r.welt.menschen.forEach((f, i) => versetze(f, i === 2 ? { x: ort.x, y: 0, z: ort.z } : { x: fern, y: 0, z: 14 + 2 * i }));
+    r.welt.menschen.forEach((f, i) => versetze(f, { x: fern, y: 0, z: 14 + 2 * i }));
+    r.welt.alien.horchPause = 5;
     if (nach !== null) { takte(r, Math.round(nach / DT)); loese(r); }
     bis(r, () => stufe(r) !== 'weg');
     const weg = r.welt.zeit - seit;
     bis(r, () => stufe(r) === null);
     r.schritt();
     const e = r.sichtFuer(0, ab).ereignisse;
-    return { weg, schnell: e.flatMap((x) => (x.art === 'spielFertig' ? [x.schnell] : [])), gefluester: e.filter((x) => x.art === 'geraeusch' && x.quelle === 'fluestern').length };
+    return { weg, schnell: e.flatMap((x) => (x.art === 'spielFertig' ? [x.schnell] : [])), horcht: r.handeln(0, { art: 'horchen' }) };
   };
   const fertig = (nach: number | null, erstes: boolean, weg: number, schnell: boolean[]): void => {
     const m = messe(nach, erstes);
     nah(m.weg, weg, `fertig nach ${nach}, ${erstes ? 'beim Anpfiff' : 'später'}:`);
-    assert.deepEqual([m.schnell, m.gefluester], [schnell, schnell[0] ? 2 : 0]);
+    assert.deepEqual([m.schnell, m.horcht], [schnell, schnell[0] ?? false], 'War es schnell, darf es sofort horchen.');
   };
   fertig(null, false, WEG.hoechstens, []);
   fertig(2, false, WEG.mindestens, [true]);
@@ -294,14 +297,14 @@ function trubel(r: Runde): () => void {
     // Einer, der ohnehin verriegelt ist: Was vernagelt ist, wissen alle, das ist kein Geheimnis.
     Object.assign(welt.durchgaenge[5]!, { auf: 1, fortschritt: 0.123 });
     Object.assign(welt.kaesten[2]!, { zustand: i % 40 < 20 ? 'zu' : 'offen', auf: 1, fortschritt: 0.127 });
-    welt.spuren[i % welt.spuren.length] = { x: 25.77, z: 10.1, winkel: 0, links: true, farbe: 2, um: welt.zeit };
+    welt.spuren[i % welt.spuren.length] = { x: 25.77, z: 10.1, winkel: 0, links: true, wer: 2, satt: false, um: welt.zeit };
     // Mal hier, mal vor der Klappe: Den Stand eines Riegels sieht es nur aus der Nähe.
     welt.alien.hand = i % 2 ? { x: 25, y: 1.123 + (i % 7), z: 9 } : { x: 50, y: 1.123, z: 3 };
     const art = arten[i % arten.length]!;
-    if (!eigene.has(art)) k.melde({ art, x: 25.123, y: 0, z: 9.127, mensch: 0, glas: 0, von: [], durchgang: 5, rueck: false, quelle: 'schritte', faenge: 1, dauer: 1, hoehe: 0, grund: 'losgelassen', gut: false, rest: 1, kasten: 2, fehlen: 1, farbe: 2, ding: 3, dinge: [3], waende: [], menschen: [], liegtBis: 1 } as EreignisInhalt);
+    if (!eigene.has(art)) k.melde({ art, x: 25.123, y: 0, z: 9.127, mensch: 0, glas: 0, von: [], durchgang: 5, rueck: false, faenge: 1, dauer: 1, hoehe: 0, grund: 'losgelassen', gut: false, rest: 1, kasten: 2, fehlen: 1, farbe: 2, ding: 3, dinge: [3], waende: [], menschen: [], liegtBis: 1 } as EreignisInhalt);
   };
 }
-const VERRAETER = ['.123', '.127', '25.77', '"schritte"', '"mensch":0', '"durchgang":5', '"kasten":2', '"ding":3', '"auf":1'];
+const VERRAETER = ['.123', '.127', '25.77', '"mensch":0', '"durchgang":5', '"kasten":2', '"ding":3', '"auf":1'];
 const verraten = (s: Sicht): string[] => { const { zeit: _z, uhr: _u, sitze: _s, ...rest } = s, text = JSON.stringify(rest); return VERRAETER.filter((v) => text.includes(v)); };
 
 test('während es weg ist, steht in seiner Sicht nichts aus dem Haus; die Gegenprobe ohne Sperre findet alles', () => {

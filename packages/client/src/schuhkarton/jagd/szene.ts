@@ -11,10 +11,11 @@ import {
 } from 'three';
 
 import { DINGE, DINGMASS, festmacher, freieSicht, INNEN } from '@brauweg/schuhkarton-kern/jagd/arena';
-import type { EreignisSicht, Geraeusch, MenschId, Punkt, Punkt3, Rolle } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { EreignisSicht, MenschId, Punkt, Punkt3, Rolle } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { ALIEN, lichtWeite, MENSCH, SCHLAG } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { mische } from '../abgleich';
+import { MENSCHFARBE } from '../farben';
 import { FARBE } from '../modelle/stil-haus';
 import { SCHWEBEN } from '../modelle/alien/jagdgesten';
 import type { Guete } from '../modelle/schnittstellen';
@@ -27,6 +28,7 @@ import type { Ohr } from './klang';
 import { JAGDMODELLE } from './modelle/auswahl';
 import { GLASINNEN } from './modelle/glas';
 import { nimmVorrat, type Jagdvorrat } from './modelle/vorrat';
+import { baueWelle } from './modelle/welle';
 import { Ringe } from './modelle/wirkung';
 import { Pflichtblende } from './pflichtblende';
 import type { Ablaufbild, Spielablauf } from './spielablauf';
@@ -78,17 +80,11 @@ const GEDULD = 200;
 /** So schnell zieht sich der Arm des Alien zurück und wieder vor (je Sekunde). Vor muss er da sein, ehe die Hand zupackt. */
 const ARM_WEG = 4, ARM_DA = 14;
 const VORLAUF = 15;
-/** Was das Alien hört, breitet sich als Ring auf dem Boden aus: Farbe, Weite in Metern und Dauer in Sekunden. */
-const HOERT: Record<Geraeusch, { farbe: string; weit: number; dauer: number }> = {
-  schritte: { farbe: FARBE.senf, weit: 1.6, dauer: 0.9 },
-  poltern: { farbe: FARBE.senf, weit: 2.4, dauer: 1.1 },
-  ruetteln: { farbe: FARBE.terrakotta, weit: 2.6, dauer: 1.6 },
-  scheppern: { farbe: FARBE.terrakotta, weit: 3.6, dauer: 1.8 },
-  knacken: { farbe: FARBE.terrakotta, weit: 3.6, dauer: 1.8 },
-  fluestern: { farbe: FARBE.blaugrau, weit: 3, dauer: 3 },
-};
-const HOECHSTENS_RINGE = 4;
-interface Ring { x: number; z: number; seit: number; quelle: Geraeusch }
+/** Wen das Horchen verraten hat, dort breiten sich Ringe in seiner Farbe aus: Weite in Metern, Dauer in Sekunden. */
+const ECHO = { weit: 3, dauer: 3 } as const;
+/** Mehr als drei Menschen gibt es nicht; jeder zeigt zwei Wellen und einen Punkt. */
+const ECHORINGE = 9;
+interface Echo { x: number; y: number; z: number; seit: number; mensch: MenschId }
 
 /** Die Netze unter `o`, jedes für sich. Hängt eines an einem anderen, bleibt `o` ganz: Versteckt man das obere, wäre das untere mit weg. */
 function netze(o: Object3D): Object3D[] {
@@ -114,9 +110,10 @@ export class Szene {
   private readonly freiInHand: Freiblick;
   private readonly fest = festmacher();
   private readonly zeigbar = zeigeflaechen();
-  /** Geräusche und Zielzeichen des Alien, über allem. */
+  /** Echos und Zielzeichen des Alien, über allem. */
   private readonly ringe: Ringe | null;
-  private readonly toene: Ring[] = [];
+  private readonly echos: Echo[] = [];
+  private readonly welle = baueWelle();
   private readonly himmel = new HemisphereLight('#ffffff', '#c9b48c', HIMMEL);
   private readonly flecken: InstancedMesh | null;
   private readonly waechter: ResizeObserver;
@@ -178,7 +175,7 @@ export class Szene {
     const vorrat = (this.vorrat = abloesung?.vorrat ?? nimmVorrat(guete));
     this.figuren = new Figuren(vorrat.menschen);
     const mensch = rolle === 'mensch';
-    this.szene.add(vorrat.haus.gruppe, vorrat.dinge.gruppe, vorrat.spuren.netz, vorrat.alien.gruppe, vorrat.wirkung.gruppe, this.figuren.gruppe, ...vorrat.glaeser.map((g) => g.gruppe));
+    this.szene.add(vorrat.haus.gruppe, vorrat.dinge.gruppe, vorrat.spuren.netz, vorrat.alien.gruppe, vorrat.wirkung.gruppe, this.welle.netz, this.figuren.gruppe, ...vorrat.glaeser.map((g) => g.gruppe));
     vorrat.haus.ansicht(rolle);
     // Der Handschatten schreibt Tiefe und käme sonst vor allem, was auf den Boden gemalt ist: Unter ihm fehlten dann die
     // Schatten der Möbel, und er sähe heller aus als seine Umgebung.
@@ -208,7 +205,7 @@ export class Szene {
       this.flecken.renderOrder = -2;
       this.szene.add(this.flecken);
     }
-    this.ringe = mensch ? null : new Ringe(HOECHSTENS_RINGE + 3, true);
+    this.ringe = mensch ? null : new Ringe(ECHORINGE + 3, true);
     if (this.ringe) this.szene.add(this.ringe.netz);
 
     this.waechter = new ResizeObserver(() => this.groesse());
@@ -289,15 +286,16 @@ export class Szene {
     this.p.set(ort.x, ort.y, ort.z).project(this.kamera);
     return this.p.z > 1 ? null : { x: ((this.p.x + 1) / 2) * this.rand.width, y: ((1 - this.p.y) / 2) * this.rand.height };
   }
-  /** Ist diese Stelle am Boden gerade zu sehen? */
-  imBild({ x, z }: Punkt): boolean {
-    const p = this.aufSchirm({ x, y: 0, z });
-    return p !== null && p.x >= 0 && p.x <= this.rand.width && p.y >= 0 && p.y <= this.rand.height;
+  /** Dasselbe als Anteil des Bildes, 0 bis 1; darüber und darunter liegt es daneben. */
+  imBild(ort: Punkt3): { x: number; y: number } | null {
+    const p = this.aufSchirm(ort);
+    return p && { x: p.x / this.rand.width, y: p.y / this.rand.height };
   }
 
   /** Was einmal geschieht und in keiner Sicht als Zustand steht. */
   ereignis(e: EreignisSicht): void {
-    if (e.art === 'geraeusch') this.zeigeGeraeusch(e.quelle, e.x, e.z);
+    if (e.art === 'echo' && this.ringe) this.echos.push({ x: e.x, y: Math.max(0, e.y), z: e.z, seit: 0, mensch: e.mensch });
+    if (e.art === 'horchen') this.klopfe(e);
     if (e.art === 'schlag' || e.art === 'dingHin') this.wartet.push(e);
     if (e.art === 'befreit') this.springtBis[e.glas] = this.uhr + 1.2;
   }
@@ -311,6 +309,7 @@ export class Szene {
     this.vorrat.entsorgen();
     if (this.flecken) { this.flecken.geometry.dispose(); (this.flecken.material as MeshBasicMaterial).dispose(); this.flecken.dispose(); }
     this.ringe?.entsorgen();
+    this.welle.entsorgen();
     this.sonne.dispose();
     this.renderer.dispose();
     // Browser erlauben nur wenige Zeichenflächen zugleich; ohne das hier bliebe diese bis zum Aufräumen belegt.
@@ -329,7 +328,7 @@ export class Szene {
    */
   *waermeVor(einzeln = true): Generator<void, void> {
     const { haus, dinge, spuren, alien, wirkung, glaeser } = this.vorrat;
-    const stuecke = [haus.gruppe, dinge.gruppe, spuren.netz, alien.gruppe, wirkung.gruppe, ...glaeser.map((g) => g.gruppe), ...this.figuren.gruppe.children, ...(this.ringe ? [this.ringe.netz] : []), ...(this.flecken ? [this.flecken] : [])]
+    const stuecke = [haus.gruppe, dinge.gruppe, spuren.netz, alien.gruppe, wirkung.gruppe, this.welle.netz, ...glaeser.map((g) => g.gruppe), ...this.figuren.gruppe.children, ...(this.ringe ? [this.ringe.netz] : []), ...(this.flecken ? [this.flecken] : [])]
       .flatMap((o) => (einzeln && o.parent !== this.figuren.gruppe ? netze(o) : [o]));
     this.kamera.position.set(MITTE.x, 16, INNEN.z1 + 12);
     this.kamera.lookAt(MITTE.x, 0, MITTE.z);
@@ -443,7 +442,7 @@ export class Szene {
       vorrat.haus.neu();
       vorrat.wirkung.neu();
       this.wackeln.neu();
-      this.toene.length = 0;
+      this.echos.length = 0;
       this.wartet.length = 0;
     }
     this.trage(b.hand ? b.neu.zeit : zeit);
@@ -457,6 +456,7 @@ export class Szene {
     vorrat.haus.krater(b.bis.krater, zeit);
     vorrat.spuren.stelle(b.bis.spuren, b.bis.zeit);
     this.stelleGlaeser(b, dt);
+    this.stelleWelle(b, zeit);
     this.stelleMenschen(b, zier);
     this.stelleKamera(b, dt);
     this.stelleZeichen(b, dt);
@@ -603,24 +603,29 @@ export class Szene {
 
   // ------------------------------------------------------------ Zeichen für das Alien
 
-  private zeigeGeraeusch(quelle: Geraeusch, x: number, z: number): void {
-    if (!this.ringe) return;
-    this.toene.push({ seit: 0, quelle, x, z });
-    if (this.toene.length > HOECHSTENS_RINGE) this.toene.shift();
+  /** Die eigene Welle läuft nach der Serverzeit los, sobald sie da ist; bei den Menschen passend zu dem, was sie sonst sehen. */
+  private stelleWelle(b: Ablaufbild, zeit: number): void {
+    this.welle.stelle(b.neu.alien.horcht, b.hand ? this.v.ablauf.serverzeit() : zeit);
   }
-  /** Ringe über allem: was es hört, wohin es zielt und wen es gleich hätte. */
+  /** Es klopft auf den Boden: ein kurzer Ruck und etwas Staub, damit jeder weiß, woher die Welle kommt. */
+  private klopfe(ort: Punkt3): void {
+    this.bebe(ort, BEBEN.ding, BEBEN.dingSelbst);
+    this.vorrat.wirkung.staub(ort, 0.5);
+  }
+  /** Ringe über allem: wen es gehört hat, wohin es zielt und wen es gleich hätte. */
   private stelleZeichen(b: Ablaufbild, dt: number): void {
     const { ringe } = this;
     if (!ringe) return;
     ringe.beginne();
-    for (const g of this.toene) {
-      g.seit += dt;
-      const { farbe, weit, dauer } = HOERT[g.quelle], t = g.seit / dauer;
-      // Zwei Wellen je Geräusch: Eine allein übersieht man, wenn die Hand gerade davor ist.
-      const u = (t * 2) % 1;
-      if (t < 1) ringe.ring({ x: g.x, y: 0.12, z: g.z, radius: 0.3 + weit * Math.sqrt(u), dick: 0.16, farbe, deckung: 0.95 * (1 - u) * (1 - t * 0.4) });
+    for (const e of this.echos) {
+      e.seit += dt;
+      const t = e.seit / ECHO.dauer, farbe = MENSCHFARBE[e.mensch];
+      if (t >= 1) continue;
+      // Zwei Wellen im Wechsel: Eine allein übersieht man, wenn die Hand gerade davor ist. Der Punkt bleibt stehen: Hier war er.
+      for (const u of [(t * 3) % 1, (t * 3 + 0.5) % 1]) ringe.ring({ x: e.x, y: e.y + 0.12, z: e.z, radius: 0.4 + ECHO.weit * Math.sqrt(u), dick: 0.2, farbe, deckung: 0.95 * (1 - u) * (1 - t * 0.4) });
+      ringe.ring({ x: e.x, y: e.y + 0.13, z: e.z, radius: 0.55, dick: 1, farbe, deckung: 1 - t * t });
     }
-    for (let i = this.toene.length - 1; i >= 0; i--) if (this.toene[i]!.seit >= HOERT[this.toene[i]!.quelle].dauer) this.toene.splice(i, 1);
+    if (this.echos.some((e) => e.seit >= ECHO.dauer)) this.echos.splice(0, this.echos.length, ...this.echos.filter((e) => e.seit < ECHO.dauer));
     this.stelleZiel(ringe, b);
     ringe.fertig();
   }

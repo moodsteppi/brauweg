@@ -2,6 +2,7 @@
  * Was das Gerät schon zeigt, bevor der Server geantwortet hat. Jeder Zug bekommt hier seine Nummer und ein vorläufiges Urteil,
  * gefällt von denselben Regeln, die auch der Server benutzt (schuhkarton-kern/jagd/spiele). Sobald die Sicht die Nummer als
  * verbraucht meldet, zählt nur noch die Sicht. Reine Rechnung: Die Uhr des Geräts kommt immer als Zahl (Sekunden) herein.
+ * Spiele, deren ganze Aufgabe schon hier liegt, haben ein eigenes Buch (vorausbuch.ts), das genauer rechnet.
  */
 import type { PflichtSicht, SpielSicht, SpielZug } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { SPIEL, WEG } from '@brauweg/schuhkarton-kern/jagd/werte';
@@ -10,9 +11,9 @@ import type { Urteil } from '@brauweg/schuhkarton-kern/jagd/spiele/index';
 type Eigen = NonNullable<PflichtSicht['eigen']>;
 
 /** Der Server rundet auf seinen Takt; um so viel später erst gilt eine Sperre oder ein Mindestabstand auch dort als vorbei. */
-const LUFT = 0.06;
+export const LUFT = 0.06;
 /** Antwortet der Server so lange nicht auf einen Zug, ist er verloren, und die Vermutung fällt weg. */
-const VERLOREN = 1.5;
+export const VERLOREN = 1.5;
 
 /** Geschafft und insgesamt nötig, als Punkte gezählt. */
 export function fortschritt(a: SpielSicht): { stand: number; anzahl: number } {
@@ -22,6 +23,13 @@ export function fortschritt(a: SpielSicht): { stand: number; anzahl: number } {
     case 'suppe': return { stand: Math.floor(a.runden + 1e-6), anzahl: a.anzahl };
     case 'kabel': return { stand: a.verbunden.filter((v) => v !== null).length, anzahl: a.kabel.length };
     case 'socken': return { stand: a.socken.filter((s) => s.weg).length / 2, anzahl: Math.floor(a.socken.length / 2) };
+    case 'rohr': return { stand: a.voll, anzahl: a.teile.length };
+    case 'muell': return { stand: a.getan, anzahl: a.stuecke.length };
+    case 'katze': return { stand: a.treffer, anzahl: a.naepfe.length };
+    // Durchhalten lässt sich nicht zählen: Das Spiel hat dafür eine eigene Zeitleiste.
+    case 'teller': return { stand: 0, anzahl: 0 };
+    case 'buecher': return { stand: a.gefangen, anzahl: SPIEL.buecher.anzahl };
+    case 'lampe': return { stand: a.drin.filter(Boolean).length, anzahl: a.drin.length };
   }
 }
 

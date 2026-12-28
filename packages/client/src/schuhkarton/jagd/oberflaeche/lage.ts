@@ -8,10 +8,10 @@ import { useEffect, useRef, useState } from 'react';
 
 import { DURCHGAENGE, KAESTEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { alleSchluessel } from '@brauweg/schuhkarton-kern/jagd/tun';
-import type { MenschId, MenschSicht, Phase, Punkt, Schluessel, Sicht, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { GLASWERTE } from '@brauweg/schuhkarton-kern/jagd/werte';
+import type { MenschId, MenschSicht, Phase, Punkt, Punkt3, Schluessel, Sicht, SpielArt, Stoerung } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { GLASWERTE, STOERT } from '@brauweg/schuhkarton-kern/jagd/werte';
 
-import { hinweisAlien, hinweisMensch, merke, type Hinweis, type Seit } from './hinweis';
+import { hinweisAlien, hinweisMensch, merke, STILLE, type Gehoert, type Hinweis, type Seit } from './hinweis';
 import { wasTutTun, type Tat } from './tun';
 import { wegweiser } from './wegweiser';
 
@@ -42,15 +42,27 @@ export interface MenschLage {
   ziel: Ziel | null;
   tat: Tat;
 }
-export interface Ziel { art: 'schluessel' | 'ausgang'; grad: number }
+export interface Ziel {
+  art: 'schluessel' | 'ausgang';
+  /** Wohin der erste Punkt des Wegs liegt. */
+  grad: number;
+  /** So viele Meter sind es noch, um alle Ecken. */
+  weit: number;
+  /** Der Weg dorthin; zum ersten Punkt geht es geradeaus, der letzte ist das Ziel. */
+  weg: Punkt[];
+}
 export interface AlienLage {
   /** Der Schirm gehört dem Minispiel. */
   weg: boolean;
   uebersicht: boolean;
   /** Die Hand hat jemanden oder ein Ding: Dann stellt der große Knopf ab. */
   voll: boolean;
-  /** So viel der Pause nach dem Faustschlag ist um; null: bereit. */
+  /** So viel der Pause nach dem Faustschlag und nach dem Horchen ist um; null: bereit. */
   faust: number | null;
+  horchen: number | null;
+  /** Diese Panne verhindert den Schlag oder das Horchen ganz, bis sie behoben ist. */
+  faustlos: SpielArt | null;
+  taub: SpielArt | null;
   /** Was gerade kaputt ist, das Älteste zuerst. */
   pannen: SpielArt[];
 }
@@ -68,23 +80,25 @@ export interface Lage {
 const AUSGAENGE = DURCHGAENGE.filter((d) => d.hinaus).map((d) => ({ nr: d.nr, ort: d.a }));
 const weiter = wegweiser();
 
-/** Wohin als Nächstes: bis zum Ziel oder zum nächsten Durchlass davor. Ist man schon da, zeigt nichts mehr dorthin: Dann steht dort der Knopf. */
+/** Wohin als Nächstes und auf welchem Weg. Ist man schon da, zeigt nichts mehr dorthin: Dann steht dort der Knopf. */
 function zielVon(sicht: Sicht, f: MenschSicht, gier: number): Ziel | null {
   if (f.imGlas !== null || f.gang !== null || f.zustand === 'zappelt') return null;
   const alle = alleSchluessel(sicht.schluessel);
   let orte: readonly Punkt[] = alle ? [] : KAESTEN.filter((k) => sicht.kaesten[k.nr]?.zustand === 'zu');
   if (alle) for (const zustand of ['offen', 'verriegelt'] as const) if (!orte.length) orte = AUSGAENGE.filter((d) => sicht.durchgaenge[d.nr]?.zustand === zustand).map((d) => d.ort);
   const weg = weiter(f, orte, sicht.waende);
-  return !weg || weg.laenge < 1.2 ? null : { art: alle ? 'ausgang' : 'schluessel', grad: richtung(f, weg.hin, gier) };
+  return !weg || weg.laenge < 1.2 ? null : { art: alle ? 'ausgang' : 'schluessel', grad: richtung(f, weg.weg[0]!, gier), weit: Math.round(weg.laenge), weg: weg.weg.map(({ x, z }) => ({ x, z })) };
 }
 
-/** In so vielen Schritten läuft der Ring um den Schlagknopf; dazwischen gleitet er von selbst (jagd.css). */
+/** In so vielen Schritten läuft der Ring um einen Knopf; dazwischen gleitet er von selbst (jagd.css). */
 const RINGSCHRITTE = 20;
-function alienLage({ alien }: Sicht, { faustPause }: Seit, uebersicht: boolean): AlienLage {
-  const rest = alien.eigen?.schlagPause ?? 0;
+const ring = (rest: number, von: number): number | null => (rest > 0 ? Math.floor((1 - rest / Math.max(rest, von)) * RINGSCHRITTE) / RINGSCHRITTE : null);
+function alienLage({ alien }: Sicht, { faustPause, horchPause }: Seit, uebersicht: boolean): AlienLage {
+  const schuld = (was: Stoerung): SpielArt | null => alien.pannen.find((p) => STOERT[p.spiel] === was)?.spiel ?? null;
   return {
     weg: alien.pflicht !== null, uebersicht, voll: alien.traegt !== null || alien.haelt !== null,
-    faust: rest > 0 ? Math.floor((1 - rest / Math.max(rest, faustPause)) * RINGSCHRITTE) / RINGSCHRITTE : null,
+    faust: ring(alien.eigen?.schlagPause ?? 0, faustPause), horchen: ring(alien.eigen?.horchPause ?? 0, horchPause),
+    faustlos: schuld('faustlos'), taub: schuld('taub'),
     pannen: alien.pannen.map((p) => p.spiel),
   };
 }
@@ -104,7 +118,7 @@ function menschLage(sicht: Sicht, id: MenschId, f: MenschSicht | null, gier: num
 /** Wie das eigene Bild gerade steht. */
 export interface Blick { gier: number; uebersicht: boolean }
 
-export function lageAus(sicht: Sicht, seit: Seit, blick: Blick = { gier: Math.PI, uebersicht: false }): Lage {
+export function lageAus(sicht: Sicht, seit: Seit, blick: Blick = { gier: Math.PI, uebersicht: false }, gehoert: Gehoert = STILLE): Lage {
   const { ich } = sicht, istAlien = ich.rolle === 'alien';
   const f = ich.mensch === null ? null : sicht.menschen.find((m) => m.id === ich.mensch) ?? null;
   const mensch = ich.mensch === null ? null : menschLage(sicht, ich.mensch, f, blick.gier);
@@ -115,23 +129,19 @@ export function lageAus(sicht: Sicht, seit: Seit, blick: Blick = { gier: Math.PI
       const glas = s.lage === 'glas' ? sicht.glaeser.find((g) => g.insassen.includes(s.id)) : undefined;
       return [{ id: s.id, lage: s.lage, grad: glas && f && f.imGlas === null ? richtung(f, glas, blick.gier) : null }];
     }),
-    hinweis: istAlien ? hinweisAlien(sicht, seit) : hinweisMensch(sicht, f, mensch?.tat ?? null, seit),
+    hinweis: istAlien ? hinweisAlien(sicht, seit, gehoert) : hinweisMensch(sicht, f, mensch?.tat ?? null, seit, gehoert),
     mensch,
     alien: istAlien ? alienLage(sicht, seit, blick.uebersicht) : null,
   };
 }
 
-/** Ein Geräusch, das das Alien gerade gehört hat. */
-export interface Laut extends Punkt { /** `performance.now()`, als es kam. */ um: number }
-
 /** Wo die Anzeige ihre Werte herbekommt. Alles sind Abfragen, keine Werte: Gefragt wird, wenn gezeichnet wird. */
 export interface Spielquelle {
   sicht(): Sicht | null;
   blick(): Blick;
-  /** Die letzten Geräusche, das jüngste zuletzt. */
-  laute(): readonly Laut[];
-  /** Liegt diese Stelle am Boden gerade im Bild? */
-  imBild(ort: Punkt): boolean;
+  gehoert(): Gehoert;
+  /** Wo diese Stelle im Bild liegt, von links oben (0) bis rechts unten (1), auch daneben; `null` hinter der Kamera. */
+  imBild(ort: Punkt3): { x: number; y: number } | null;
 }
 
 /** Schaut alle 50 ms nach und zeichnet nur neu, wenn sich etwas Sichtbares geändert hat. */
@@ -143,7 +153,7 @@ export function useLage(quelle: Spielquelle): Lage | null {
       const s = quelle.sicht();
       if (!s) return;
       seit.current = merke(seit.current, s);
-      const neu = lageAus(s, seit.current, quelle.blick()), text = JSON.stringify(neu);
+      const neu = lageAus(s, seit.current, quelle.blick(), quelle.gehoert()), text = JSON.stringify(neu);
       if (text !== zuletzt) { zuletzt = text; setLage(neu); }
     };
     lies();

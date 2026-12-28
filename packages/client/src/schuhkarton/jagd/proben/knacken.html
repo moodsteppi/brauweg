@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Fangjagd — Probe Knackspiele</title>
+    <!--
+      Entwicklungsseite ohne Server: die kurzen Spiele der Menschen mit einer echten Runde dahinter, zum Selbstspielen.
+      `npx vite` in packages/client, dann http://localhost:5173/src/schuhkarton/jagd/proben/knacken.html
+      Schalter siehe knacken.tsx. Wird beim `vite build` nicht mitgebaut (Eingabe ist index.html).
+    -->
+    <style>
+      html, body { margin: 0; min-height: 100dvh; overflow: hidden; background: #b9c9b0; }
+      .sk .liste { position: absolute; top: 8px; left: 12px; margin: 0; padding: 6px 12px; border-radius: 12px; background: #fbf7ecd0; font-size: 13px; font-weight: 800; list-style: none; pointer-events: none; }
+      .wahl { position: absolute; inset: auto 0 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 8px var(--rechts) var(--unten) var(--links); }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="./knacken.tsx"></script>
+  </body>
+</html>

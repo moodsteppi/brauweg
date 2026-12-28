@@ -1,44 +1,70 @@
 /**
- * Was das Alien hört, aber gerade nicht im Bild hat: ein Pfeil am Rand, der dorthin zeigt und wieder vergeht. Liegt die Stelle im
- * Bild, zeigt die Szene dort Wellen am Boden, und hier steht nichts.
+ * Wen das Horchen verraten hat, der aber gerade nicht im Bild ist: am Rand sein Gesicht mit einem Pfeil in seiner Farbe. Nach ein paar
+ * Sekunden ist er weg, und er zeigt nur, wo jemand WAR. Liegt die Stelle im Bild, laufen dort Ringe über den Boden, und hier steht nichts.
  */
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+
+import type { MenschId } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { t } from '../../../i18n';
-import { Pfeilbild } from './Bilder';
+import { MENSCHFARBE } from '../../farben';
+import { Gesicht, Pfeilbild } from './Bilder';
 import type { Spielquelle } from './lage';
 
-/** So lange bleibt ein Pfeil stehen (ms). */
-export const LAUT_MS = 1600;
-/** Zwei Geräusche aus derselben Richtung (Grad) sind ein Pfeil, sonst läge bei jedem Schritt einer auf dem anderen. */
-const GLEICH = 25;
+/** So lange bleibt ein Pfeil stehen (s). */
+export const ECHO_S = 3;
 
-export interface Horchpfeil { grad: number; /** 0 frisch bis 1 vorbei. */ alter: number }
+/** So weit bleibt das Gesicht vom Rand weg: Der Pfeil steht außen daran und wäre hochkant sonst abgeschnitten. */
+const RAND_PX = 56;
+
+export interface Horchpfeil { mensch: MenschId; grad: number; /** 0 frisch bis 1 vorbei. */ alter: number }
 
 /** Das Alien schaut immer nach −z: rechts im Bild ist +x, unten ist +z. */
-export function horchpfeile(quelle: Spielquelle, jetzt: number): Horchpfeil[] {
-  const hand = quelle.sicht()?.alien.hand, pfeile: Horchpfeil[] = [];
-  if (!hand) return pfeile;
-  for (const l of [...quelle.laute()].reverse()) {
-    const alter = (jetzt - l.um) / LAUT_MS;
-    if (alter >= 1 || quelle.imBild(l)) continue;
-    const grad = (Math.round((Math.atan2(l.x - hand.x, hand.z - l.z) * 180) / Math.PI) + 360) % 360;
-    if (!pfeile.some((p) => Math.abs(((p.grad - grad + 540) % 360) - 180) < GLEICH)) pfeile.push({ grad, alter });
+export function horchpfeile(quelle: Spielquelle): Horchpfeil[] {
+  const s = quelle.sicht(), pfeile: Horchpfeil[] = [];
+  if (!s) return pfeile;
+  const { hand } = s.alien;
+  for (const e of quelle.gehoert().echos) {
+    const alter = (s.zeit - e.um) / ECHO_S, p = quelle.imBild({ x: e.x, y: 0, z: e.z });
+    if (alter < 0 || alter >= 1 || (p && p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1)) continue;
+    const neu = { mensch: e.mensch, grad: (Math.round((Math.atan2(e.x - hand.x, hand.z - e.z) * 180) / Math.PI) + 360) % 360, alter: Math.round(alter * 50) / 50 };
+    const schon = pfeile.findIndex((x) => x.mensch === e.mensch);
+    if (schon < 0) pfeile.push(neu); else if (pfeile[schon]!.alter > neu.alter) pfeile[schon] = neu;
   }
   return pfeile;
 }
 
+/** Wo die Knöpfe anfangen (px): Sie reichen von dort bis in die rechte untere Ecke. */
+export interface Flaeche { b: number; h: number; knoepfe: { x: number; y: number } | null }
+/** Auf einem Oval um die Mitte, ganz im Bild und nie unter den Knöpfen: Von dort rückt das Gesicht auf dem kürzeren Weg weg. */
+export function echoPlatz(grad: number, { b, h, knoepfe }: Flaeche): { x: number; y: number } {
+  const w = (grad * Math.PI) / 180, x = Math.max(RAND_PX, Math.min(b - RAND_PX, b * (0.5 + Math.sin(w) * 0.41))), y = h * (0.48 - Math.cos(w) * 0.33);
+  if (!knoepfe) return { x, y };
+  const links = knoepfe.x - RAND_PX, oben = knoepfe.y - RAND_PX;
+  if (x <= links || y <= oben) return { x, y };
+  return x - links < y - oben ? { x: links, y } : { x, y: oben };
+}
+function miss(el: HTMLElement): Flaeche {
+  const a = el.getBoundingClientRect(), k = el.parentElement?.querySelector('.skj-knoepfe')?.getBoundingClientRect();
+  return { b: a.width, h: a.height, knoepfe: k ? { x: k.left - a.left, y: k.top - a.top } : null };
+}
+
 export function Horchpfeile({ quelle }: { quelle: Spielquelle }): ReactNode {
-  const [pfeile, setPfeile] = useState<Horchpfeil[]>([]);
+  const halter = useRef<HTMLDivElement>(null), [pfeile, setPfeile] = useState<(Horchpfeil & { x: number; y: number })[]>([]);
   useEffect(() => {
-    const uhr = setInterval(() => setPfeile((alt) => { const neu = horchpfeile(quelle, performance.now()); return neu.length || alt.length ? neu : alt; }), 80);
+    const uhr = setInterval(() => {
+      const neu = horchpfeile(quelle), flaeche = neu.length && halter.current ? miss(halter.current) : null;
+      setPfeile((alt) => (flaeche ? neu.map((p) => ({ ...p, ...echoPlatz(p.grad, flaeche) })) : alt.length ? [] : alt));
+    }, 80);
     return () => clearInterval(uhr);
   }, [quelle]);
-  return pfeile.map((p) => {
-    const w = (p.grad * Math.PI) / 180;
-    return (
-      <span key={p.grad} className="skj-horch" role="img" aria-label={t('schuhkarton.jagd.geraeusch')}
-        style={{ left: `${50 + Math.sin(w) * 43}%`, top: `${50 - Math.cos(w) * 40}%`, opacity: 1 - p.alter ** 3 }}><Pfeilbild grad={p.grad} /></span>
-    );
-  });
+  return (
+    <div ref={halter} className="skj-echos">
+      {pfeile.map(({ mensch, grad, alter, x, y }) => (
+        <span key={mensch} className="skj-echo" role="img" aria-label={t('schuhkarton.jagd.echo')} style={{ left: x, top: y, opacity: 1 - alter ** 4 }}>
+          <Gesicht id={mensch} /><i style={{ transform: `rotate(${grad}deg) translateY(-34px)` }}><Pfeilbild grad={0} farbe={MENSCHFARBE[mensch]} /></i>
+        </span>
+      ))}
+    </div>
+  );
 }

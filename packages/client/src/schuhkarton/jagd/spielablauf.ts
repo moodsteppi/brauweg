@@ -153,6 +153,8 @@ export class Spielablauf {
     if (!this.haeltEtwas && !a.anlauf && !a.schlag && !a.eigen?.schlagPause) this.hand.halte();
     this.senden({ art: 'schlag' });
   }
+  /** Auf den Boden klopfen und lauschen. Geht auch mit voller Hand. */
+  horche(): void { if (this.handFrei) this.senden({ art: 'horchen' }); }
   repariere(spiel: SpielArt): void { if (this.handFrei) this.senden({ art: 'reparieren', spiel }); }
   /** Ein Zug im Minispiel. Der Server verlangt steigende Nummern; doppelt Angekommenes verwirft er daran. */
   spielzug(zug: SpielZug): void {

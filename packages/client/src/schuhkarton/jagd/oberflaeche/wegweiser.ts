@@ -1,6 +1,6 @@
 /**
- * Der Weg für den Pfeil: wohin man als Nächstes muss, um an eine Stelle im Haus zu kommen, durch Türen, Mauselöcher, die Öffnungen des
- * kleinen Hauses und die Lücken, die das Alien hineingeschlagen hat. Ohne das zeigte der Pfeil quer durch die Mauern.
+ * Der Weg für Wegpunkt und Karte: wohin man als Nächstes muss, um an eine Stelle im Haus zu kommen, durch Türen, Mauselöcher, die Öffnungen
+ * des kleinen Hauses und die Lücken, die das Alien hineingeschlagen hat. Ohne das führte er quer durch die Mauern.
  *
  * Vor und hinter jedem Durchlass steht ein Wegpunkt; verbunden ist, was sich ohne Wand dazwischen sieht. Möbel zählen nicht, um die läuft
  * jeder von selbst herum. Die Gänge unter dem Boden auch nicht: Die soll man selbst entdecken.
@@ -77,27 +77,31 @@ function wegeNach(netz: Netz, ziel: Punkt): Wege {
   return wege;
 }
 
-export interface Wegstueck { /** Dorthin geradeaus. */ hin: Punkt; /** So weit ist es im Ganzen. */ laenge: number }
+export interface Wegstueck { /** Von hier an: Zum ersten Punkt geht es geradeaus, der letzte ist das Ziel. */ weg: Punkt[]; /** So weit ist es im Ganzen. */ laenge: number }
 
+interface Fund { laenge: number; ueber: number | null; ziel: Punkt }
 /** Jedes Gerät braucht nur einen; neu gerechnet wird, wenn eine Wand fällt. `ziele` müssen immer dieselben Objekte sein. */
 export function wegweiser(): (von: Punkt, ziele: readonly Punkt[], waende: readonly number[]) => Wegstueck | null {
   let stand: string | null = null, netz: Netz;
   return (von, ziele, waende) => {
     const jetzt = waende.map((w) => (w ? 1 : 0)).join('');
     if (jetzt !== stand) { stand = jetzt; netz = baueNetz(waende); }
-    let bestes: (Wegstueck & { ueber: number | null; ziel: Punkt }) | null = null;
-    const nimm = (laenge: number, hin: Punkt, ueber: number | null, ziel: Punkt): void => { if (!bestes || laenge < bestes.laenge) bestes = { laenge, hin, ueber, ziel }; };
-    const zuSehen = netz.punkte.flatMap((p, nr) => (netz.sieht(von, p) ? [{ nr, p, laenge: weit(von, p) }] : []));
+    let bestes: Fund | null = null;
+    const nimm = (laenge: number, ueber: number | null, ziel: Punkt): void => { if (!bestes || laenge < bestes.laenge) bestes = { laenge, ueber, ziel }; };
+    const zuSehen = netz.punkte.flatMap((p, nr) => (netz.sieht(von, p) ? [{ nr, laenge: weit(von, p) }] : []));
     for (const ziel of ziele) {
-      if (netz.sieht(von, ziel)) { nimm(weit(von, ziel), ziel, null, ziel); continue; }
+      if (netz.sieht(von, ziel)) { nimm(weit(von, ziel), null, ziel); continue; }
       const { rest } = wegeNach(netz, ziel);
-      for (const { nr, p, laenge } of zuSehen) nimm(laenge + rest[nr]!, p, nr, ziel);
+      for (const { nr, laenge } of zuSehen) nimm(laenge + rest[nr]!, nr, ziel);
     }
-    const b = bestes as (Wegstueck & { ueber: number | null; ziel: Punkt }) | null;
+    const b = bestes as Fund | null;
     if (!b) return null;
-    // Der fernste Punkt des Wegs, den man von hier geradeaus erreicht: Sonst kippte der Pfeil kurz vor jeder Tür hin und her.
-    let { hin } = b;
-    for (let n = b.ueber; n !== null; n = wegeNach(netz, b.ziel).danach[n]!) if (netz.sieht(von, netz.punkte[n]!)) hin = netz.punkte[n]!;
-    return { hin, laenge: b.laenge };
+    const weg: Punkt[] = [];
+    for (let n = b.ueber; n !== null; n = wegeNach(netz, b.ziel).danach[n]!) {
+      // Ab dem fernsten Punkt, den man von hier geradeaus erreicht: Sonst spränge das Zeichen kurz vor jeder Tür hin und her.
+      if (netz.sieht(von, netz.punkte[n]!)) weg.length = 0;
+      weg.push(netz.punkte[n]!);
+    }
+    return { weg: [...weg, b.ziel], laenge: b.laenge };
   };
 }

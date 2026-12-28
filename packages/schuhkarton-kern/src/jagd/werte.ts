@@ -1,10 +1,10 @@
 /**
  * Alle Spielzahlen der Fangjagd an EINER Stelle; die Maße des Hauses stehen in arena.ts. Wer eine Zahl in eine Regeldatei
  * schreibt, macht sie für das Ausbalancieren unsichtbar. Eingestellt sind sie mit Bots, noch nicht mit Leuten: Allein gewinnen
- * Menschen dort 68 %, zu zweit 57 %, zu dritt 59 % (je 80 Runden). Wer hier dreht, misst vorher und nachher
+ * Menschen dort rund 70 %, zu zweit 75 %, zu dritt 60 % (je 48 Runden). Wer hier dreht, misst vorher und nachher
  * (test/jagd-ausgleich-simulation.ts).
  */
-import type { DurchgangArt, Farbe, Form, KnackArt, Menschenzahl, Muster, SpielArt, Zahlen } from './typen.js';
+import type { DurchgangArt, Farbe, Form, KnackArt, Menschenzahl, Muster, SpielArt, Stoerung, Zahlen } from './typen.js';
 
 /** Takte je Sekunde. Server, Vorhersage im Client und Tests rechnen mit genau diesem Schritt. */
 export const TAKT = 20;
@@ -12,12 +12,12 @@ export const DT = 1 / TAKT;
 /** So viele Ereignisse hält der Server für Leitungen vor, die gerade Bilder auslassen. */
 export const EREIGNISSE_MERKEN = 200;
 
-export const RUNDE = { dauer: 210, endspurt: 45 } as const;
+export const RUNDE = { dauer: 270, endspurt: 45 } as const;
 
 /** Zu mehreren knackt es sich schneller, und das Alien hat nur eine Hand: Darum wächst die Arbeit etwas stärker als die Zahl der Menschen. */
 export const JE_ZAHL: Record<Menschenzahl, Omit<Zahlen, 'menschen'>> = {
-  1: { kaesten: 5, schluessel: 3, kastenRiegel: 2, riegel: 2 },
-  2: { kaesten: 6, schluessel: 4, kastenRiegel: 2, riegel: 3 },
+  1: { kaesten: 6, schluessel: 4, kastenRiegel: 2, riegel: 2 },
+  2: { kaesten: 7, schluessel: 5, kastenRiegel: 2, riegel: 3 },
   3: { kaesten: 9, schluessel: 7, kastenRiegel: 2, riegel: 4 },
 };
 export const zahlenFuer = (menschen: Menschenzahl): Zahlen => ({ menschen, ...JE_ZAHL[menschen] });
@@ -29,7 +29,7 @@ export const MENSCH = {
   hoehe: 1.1,
   /** Meter je Sekunde. */
   tempo: 4.8,
-  /** Bis zu diesem Tempo hört einen niemand. Das ist etwas mehr als der halbe Weg am Stick. */
+  /** Bis zu diesem Tempo findet einen die Schallwelle nicht. Das ist etwas mehr als der halbe Weg am Stick. */
   leise: 2.7,
   schwerkraft: 22,
   sprung: 1.1,
@@ -74,38 +74,44 @@ export const DURCHGANG = {
   hoehe: 0.4,
   /** Wie viele der vier Ausgänge sich diese Runde öffnen lassen. */
   offenHaus: 3,
-  /** Welches Spiel der erste, zweite, dritte ... Riegel ist; danach von vorn. An jedem Ausgang beginnt es mit seinem eigenen. */
-  spiele: {
-    brett: ['hebel'],
-    klappe: ['schloss', 'pfeile', 'schraube', 'hebel'],
-    fenster: ['hebel', 'schloss', 'pfeile', 'schraube'],
-    luke: ['pfeile', 'schraube', 'hebel', 'schloss'],
-    gitter: ['schraube', 'hebel', 'schloss', 'pfeile'],
-  } satisfies Record<DurchgangArt, readonly KnackArt[]>,
 } as const;
 
 export const KASTEN = {
   /** So nah am Rand muss man stehen. */
   reichweite: 0.75,
-  /** Das Spiel des ersten Riegels ist das der eigenen Nummer, dann geht es der Reihe nach weiter: Nebeneinander steht nie zweimal dasselbe. */
-  spiele: ['schloss', 'pfeile', 'schraube', 'hebel'] as readonly KnackArt[],
 } as const;
 
-/**
- * Knackspiele. `schritte`: So viele gute Züge öffnen einen Riegel; einer dauert einen geübten Menschen drei bis vier Sekunden. `abstand`:
- * So viel liegt mindestens zwischen zwei guten Zügen, weit unter dem, was ein Finger schafft (siehe SPIEL).
- */
+/** Die Karte, auf der geknackt wird: In diesem Feld stehen alle Orte auf ihr, auf dem Handy rund ein Pixel je Einheit. */
+export const KNACKFELD = { b: 360, h: 140 } as const;
+/** Was an Kästchen und Ausgängen vorkommt. Am selben bekommt niemand eines zweimal; am Glas gibt es immer den Hebel. */
+export const KNACKSPIELE: readonly KnackArt[] = ['schloss', 'wischen', 'latten', 'draht', 'tresor', 'merken', 'wippe'];
+/** Knackspiele. Eines dauert einen geübten Menschen zwei bis dreieinhalb Sekunden: Länger ist niemand vor der Hand sicher. */
 export const KNACK = {
-  schloss: { schritte: 3, abstand: 0.25, puffer: 0, /** Wie oft je Sekunde der Zeiger hinüberpendelt. */ tempo: { von: 0.75, bis: 1.05 }, breite: 0.2 },
-  hebel: { schritte: 12, abstand: 0.05, puffer: 0.3 },
-  pfeile: { schritte: 5, abstand: 0.08, puffer: 0.3 },
-  schraube: { schritte: 2, abstand: 0, puffer: 0, tempo: { von: 0.7, bis: 0.95 }, gruen: { von: 0.6, bis: 0.74 }, breite: 0.2 },
+  schloss: { treffer: 3, /** Wie oft je Sekunde der Zeiger hinüberpendelt. */ tempo: { von: 0.75, bis: 1.05 }, breite: 0.2 },
+  /** Der Lappen ist ein Kreis mit diesem Halbmesser; sind so viele Schichten ab, gilt die Klappe als sauber. `schritt`: so fein wird ein Strich gerechnet. */
+  wischen: { spalten: 12, zeilen: 4, schichten: 2, lappen: 22, sauber: 0.9, schritt: 10 },
+  latten: { breite: 38, /** So weit daneben zählt ein Tipp noch. */ rand: 6 },
+  /** Der Schlitz läuft von rechts nach links im Zickzack; rechts davon bleibt Platz für den Finger. `ziel`: so kurz vor dem Ende ist man durch. */
+  draht: { start: 220, ende: 20, boegen: 3, ausschlag: 37, streut: 5, schlitz: 40, spitze: 4, schritt: 3, ziel: 12, /** So weit rechts von der Spitze muss ein Finger ansetzen, damit er sie nicht verdeckt. */ griffAb: 60 },
+  /** `ort`: so weit ist die Stelle vom Anfang des Reglers weg. `striche`: ab diesem Abstand leuchtet der erste bis fünfte; der fünfte ist genau die Zone. */
+  tresor: { ort: { von: 0.25, bis: 0.85 }, striche: [0.48, 0.34, 0.23, 0.14, 0.07], halten: 0.35 },
+  merken: { klappen: 8, raeder: 3, zeigen: 0.9 },
+  /**
+   * Ohne Drücken ist der Schlüssel in weniger als einer Sekunde unten. Wer blind hin und her drückt, bekommt den Riegel auch nicht auf: Das
+   * prüft jagd-knackspiele.test.ts, und wer hier dreht, sieht dort nach. `verliert`: So viele gehaltene Sekunden kostet ein Sturz.
+   */
+  wippe: {
+    jeSekunde: 40, mitte: 1 / 3, halten: 2, verliert: 2, kippt: 8, kraft: 10, bremst: 0.8,
+    anfang: { lage: 0.12, schwung: 0.36 }, stoesse: 7, stossAb: 0.3, stossAlle: 0.6, stoss: { von: 0.3, bis: 0.6 },
+  },
 } as const;
 export const KNACKEN = {
   /** So lange nimmt das Spiel nach einem Fehler nichts an. */
   sperre: 0.7,
-  /** Älter darf das Bild nicht sein, nach dem jemand getippt hat. Darin stecken Hin- und Rückweg und das Gleiten im Gerät. */
-  leitung: 0.35,
+  /** Älter darf das Bild nicht sein, nach dem jemand getippt hat. Darin stecken Hin- und Rückweg und das Gleiten im Gerät. Immer kürzer als `sperre`. */
+  leitung: 0.45,
+  /** Schneller geht kein Riegel auf, auch nicht mit einem veränderten Gerät. Weit unter dem, was ein Finger schafft. */
+  mindestens: 0.8,
 } as const;
 
 // ---------------------------------------------------------------- Dinge und Spuren
@@ -126,32 +132,38 @@ export const DINGWERTE = {
   umkreis: 0.35,
 } as const;
 
+/** Jeder Tritt am Boden bleibt eine Weile stehen, in der Farbe dessen, der lief. */
 export const SPUR = {
-  plaetze: 96,
+  /** Reicht für drei, die gut die Hälfte der Zeit rennen; danach überschreibt der neue den ältesten. */
+  plaetze: 360,
   /** Meter zwischen zwei Tritten. */
-  schritt: 0.6,
+  schritt: 1,
   /** So weit neben der Mitte sitzt ein Fuß. */
-  breite: 0.11,
-  /** Sekunden, bis ein Abdruck weg ist. */
-  schnee: 25,
-  farbe: 20,
-  /** So viele Tritte färbt eine Sohle ab. */
-  tritte: 14,
+  breite: 0.16,
+  /** Sekunden, bis ein Abdruck weg ist, und wie lange einer im Schnee oder aus Farbe bleibt. */
+  dauer: 40,
+  satt: 80,
+  /** So viele Tritte lang ist nach einer Lache jeder satt. */
+  tritte: 16,
 } as const;
 
-/** Was das Alien hört, wenn es jemanden nicht sieht. `weite`: So weit von seiner Hand, auch durch Mauern; `alle`: höchstens so oft je Mensch. */
-export const GERAEUSCH = {
-  schritte: { weite: 17, alle: 1.3 },
-  poltern: { weite: 18, alle: 0.6 },
-  ruetteln: { weite: 16, alle: 2.4 },
-  /** Ein Fehler beim Knacken und ein aufspringender Riegel hallen durchs halbe Haus. */
-  scheppern: { weite: 34, alle: 0.5 },
-  knacken: { weite: 30, alle: 0 },
-  fluestern: { weite: 99, alle: 0 },
-  /** Fällt jemand tiefer, poltert es. */
-  tief: 0.6,
-  /** So weit liegt der gehörte Ort höchstens daneben. */
-  streuung: 1.8,
+/**
+ * Horchen: Das Alien klopft auf den Boden, und eine Schallwelle läuft durchs ganze Haus, auch durch Mauern. Sie verrät, wer sich in dem
+ * Augenblick bewegt, in dem sie bei ihm ankommt. Wer stillhält, schleicht, in einem Versteck oder unter dem Boden steckt, bleibt verborgen.
+ */
+export const HORCHEN = {
+  pause: 8,
+  /** Vom Klopfen, bis die Welle losläuft. */
+  anlauf: 0.3,
+  /** Meter je Sekunde. Bis in die letzte Ecke braucht sie gut drei Sekunden. */
+  tempo: 24,
+  /** Weiter läuft sie nicht: Das ist die Diagonale des Hauses. */
+  weite: 83,
+  /** So lange, nachdem man sie über sich laufen sah, zählt Stillhalten noch. Darin stecken Leitung und Daumen. */
+  nachsicht: 0.2,
+  /** Jeder Zug am Riegel ist so lange zu hören, ein Fehler länger. */
+  zug: 0.4,
+  fehler: 2.5,
 } as const;
 
 // ---------------------------------------------------------------- Alien
@@ -234,12 +246,14 @@ export const WEG = {
   mindestens: 4,
   /** Länger bleibt es nicht: Dann ist es zurück, und die Panne ist noch da. */
   hoechstens: 22,
-  /** Unter so vielen Sekunden fertig: Es hört beim Zurückkommen, wo ungefähr jemand ist. */
+  /** Unter so vielen Sekunden fertig: Beim Zurückkommen kann es sofort horchen. */
   schnell: 8,
   /** So lange nimmt das Spiel nach einem Fehler nichts an. */
   sperre: 0.8,
-  /** So viel Leitung rechnen Kessel, Fliege und Suppe zugunsten des Spielers. */
+  /** So viel Leitung rechnen Kessel, Fliege und Suppe zugunsten des Spielers. Spiele, deren Züge ein `um` haben, nehmen KNACKEN.leitung. */
   leitung: 0.2,
+  /** Schneller ist keines fertig, auch nicht mit einem veränderten Gerät. */
+  schnellstens: 2,
 } as const;
 
 /**
@@ -254,25 +268,41 @@ export const PANNE = {
   hoechstens: 2,
   /** In so vielen letzten Sekunden der Runde geht nichts mehr kaputt. */
   keineVorEnde: 20,
-  /** Kabel: Das Licht ist aus. Nur noch so viel vom Lichtkreis bleibt. */
+  /** Ein Spiel kommt erst wieder, wenn so viele andere dran waren. */
+  andereDazwischen: 5,
+  /** dunkel: Nur noch so viel vom Lichtkreis bleibt. Suppe: Im Rauch sieht es auch weniger weit. */
   dunkel: 0.5,
-  /** Suppe: Rauch. Es sieht weniger weit und keine Spuren. */
   rauch: 0.75,
-  /** Fliege: Sie kitzelt. Jede Pause der Hand dauert so viel länger. */
-  kitzeln: 1.6,
-  /** Socken: kalte Füße. Nur noch so schnell ist es. */
-  kalt: 0.68,
-  // Kessel: Er pfeift so laut, dass es nichts mehr hört. Dafür braucht es keine Zahl.
+  /** zaeh: Jede Pause der Hand dauert so viel länger. */
+  zaeh: 1.6,
+  /** langsam: Nur noch so schnell ist die Hand. */
+  langsam: 0.68,
+  // spurlos, taub und faustlos brauchen keine Zahl: Dann geht es gar nicht.
 } as const;
+/** Wie jede Panne stört. Sechs Arten für elf Spiele: Sonst müsste man für jede eine neue Regel lernen. */
+export const STOERT: Record<SpielArt, Stoerung> = {
+  // Das Licht ist aus.
+  kabel: 'dunkel', lampe: 'dunkel',
+  // Rauch über dem Boden, und Wasser, das alles wegspült.
+  suppe: 'spurlos', rohr: 'spurlos',
+  // Es pfeift und klirrt.
+  kessel: 'taub', teller: 'taub',
+  // Die Fliege kitzelt, der Müll klebt an den Fingern.
+  fliege: 'zaeh', muell: 'zaeh',
+  // Kalte Füße, und eine Katze am Bein.
+  socken: 'langsam', katze: 'langsam',
+  // Noch ein Schlag, und das ganze Regal kommt herunter.
+  buecher: 'faustlos',
+};
 /** Der Lichtkreis bei diesen Pannen. */
 export const lichtWeite = (pannen: readonly { spiel: SpielArt }[]): number =>
-  pannen.reduce<number>((w, { spiel }) => w * (spiel === 'kabel' ? PANNE.dunkel : spiel === 'suppe' ? PANNE.rauch : 1), ALIEN.licht);
+  pannen.reduce<number>((w, { spiel }) => w * (STOERT[spiel] === 'dunkel' ? PANNE.dunkel : spiel === 'suppe' ? PANNE.rauch : 1), ALIEN.licht);
 
-export const SPIELE: readonly SpielArt[] = ['kessel', 'fliege', 'suppe', 'kabel', 'socken'];
+export const SPIELE: readonly SpielArt[] = ['kessel', 'fliege', 'suppe', 'kabel', 'socken', 'rohr', 'muell', 'katze', 'teller', 'buecher', 'lampe'];
 /**
  * `abstand`: So viele Sekunden liegen mindestens zwischen zwei guten Zügen, damit ein verändertes Gerät nicht in einem Takt
  * fertig ist. Er liegt weit unter dem, was ein Finger schafft, sonst träfe es auch Züge, die eine stockende Leitung bündelt.
- * Kessel und Suppe brauchen keinen: Einfüllen dauert, und zu schnelles Rühren spritzt.
+ * Kessel und Suppe brauchen keinen: Einfüllen dauert, und zu schnelles Rühren spritzt. Teller und Bücher dauern so lange, wie sie dauern.
  */
 export const SPIEL = {
   kessel: { abstand: 0, becher: 3, /** Füllung je Sekunde. */ tempo: { von: 0.55, bis: 0.75 }, /** Untere Kante des grünen Felds. */ gruen: { von: 0.6, bis: 0.74 }, breite: 0.18 },
@@ -295,6 +325,30 @@ export const SPIEL = {
     abstand: 0.25, anzahl: 9,
     farben: ['rot', 'blau', 'gelb', 'gruen', 'lila'] as readonly Farbe[], muster: ['streifen', 'punkte', 'karo', 'sterne', 'ringel'] as readonly Muster[],
   },
+  /** `drehungen`: so viele Vierteldrehungen fehlen am Anfang zusammen. */
+  rohr: { abstand: 0, drehungen: { von: 8, bis: 10 } },
+  muell: { abstand: 0, stuecke: 8, /** Nach so vielen tauschen die Tonnen, und so lange dauert das. */ tauschNach: 4, tausch: 0.5, /** Mehr vom selben kommt nie hintereinander. */ gleich: 3 },
+  katze: {
+    abstand: 0.15, treffer: 3,
+    /** So weit neben „geradeaus“ steht der Napf höchstens und so weit mindestens vom letzten weg (Bogenmaß); so weit daneben zählt ein Schuss noch. */
+    streut: 0.36, weg: 0.24, trifft: 0.125, weite: { von: 0.78, bis: 1 },
+    /** So lange fliegt das Fischchen; gewertet wird schon beim Schuss. */
+    flug: 0.35,
+  },
+  teller: {
+    abstand: 0, anzahl: 4, /** Sekunden durchhalten, und so viel mehr, wenn einer fällt. */ halten: 7, dazu: 1.5,
+    /** So lange wackelt einer, bevor er fällt, und so lange hält ein neuer Stoß. */
+    wackelt: 1.6, schwung: { von: 3, bis: 4 },
+    /** Wann der erste zu wackeln beginnt, und wie lange nach ihm jeder weitere. */
+    erster: 0.4, danach: 0.95,
+  },
+  buecher: {
+    abstand: 0, anzahl: 8, /** Von einem Buch zum nächsten, und wie lange eines fällt. */ alle: 0.65, faellt: 1.1, /** Vor dem ersten: hinsehen. */ vorlauf: 0.4,
+    /** Alles in Anteilen der Breite: wo Bücher fallen, wie weit das nächste höchstens weg ist, wie breit der Korb ist und wie viel mehr noch zählt. */
+    rand: 0.14, sprung: 0.45, korb: 0.28, nachsicht: 0.02,
+  },
+  /** Anteile der langen und der kurzen Bildseite. Je eine Sicherung in jedem Drittel der langen, die mittlere nicht im Licht, das am Anfang in der Mitte steht. `licht`: Halbmesser, Anteil der kurzen Seite. */
+  lampe: { abstand: 0.15, licht: 0.2, drittel: [{ von: 0.1, bis: 0.27 }, { von: 0.4, bis: 0.6 }, { von: 0.7, bis: 0.84 }], kurz: { von: 0.15, bis: 0.84 }, mitteFrei: 0.3 },
 } as const;
 
 // ---------------------------------------------------------------- Glas
@@ -305,7 +359,7 @@ export const GLASWERTE = {
   /** Nach so vielen Sekunden geht es von selbst auf; ist niemand mehr frei, der helfen könnte, schon nach `alleDrin`. */
   dauer: 25,
   alleDrin: 8,
-  /** So viele gute Züge am Hebel (KNACK.hebel) befreien, gleich von wie vielen Leuten. */
+  /** So viele gute Züge am Hebel befreien, gleich von wie vielen Leuten. */
   zuege: 14,
   /** Tippen von innen übernimmt höchstens diesen Anteil, je Tippen `schritt`. */
   tippenHoechstens: 0.35,

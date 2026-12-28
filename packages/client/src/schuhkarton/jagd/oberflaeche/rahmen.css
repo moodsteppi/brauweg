@@ -32,7 +32,7 @@
 .skj-schrittzahl i i { display: block; height: 100%; background: var(--pflaume); transform-origin: left; }
 .sk .skj-uebung .skj-raus { position: absolute; top: var(--oben); right: var(--rechts); min-height: 44px; padding: 4px 16px; }
 .skj-raus::after { content: ''; position: absolute; inset: -8px; }
-.sk .skj-uebung .skj-hinweis { max-width: calc(100% - 370px); font-size: 19px; }
+.sk .skj-uebung .skj-hinweis { top: var(--oben); max-width: calc(100% - 370px); font-size: 19px; }
 .sk .skj-uebung .skj-hinweis[data-ton='gross'] { font-size: 28px; }
 .sk .skj-uebung .skj-hinweis[data-ton='ruhig'] { animation: skj-herein 0.2s ease-out; }
 /* Das Schild mit dem Schritt ist höher als das mit der Uhr. */
@@ -53,14 +53,15 @@
 @keyframes skj-dunkelt { from { opacity: 0; } }
 @keyframes skj-zwinkert { 0%, 92%, 100% { scale: 1; } 96% { scale: 1 0.1; } }
 /* Was gerade dran ist, zuckt: der Schlag, wenn jemand unter dem Tisch steckt, und der Knopf an der Plakette. */
-.skj-uebung [data-aufgabe='schlagen'] .skj-schlag[aria-disabled='false'], .skj-uebung [data-aufgabe='panne'] .skj-pannen button { animation: skj-warnen 0.35s ease-in-out infinite alternate; }
+.skj-uebung [data-aufgabe='schlagen'] .skj-schlag[aria-disabled='false'], .skj-uebung [data-aufgabe='horchen'] .skj-horchen, .skj-uebung [data-aufgabe='panne'] .skj-pannen button { animation: skj-warnen 0.35s ease-in-out infinite alternate; }
 /* Erst nach einem Augenblick bedienbar: Der letzte schnelle Tipper träfe sonst schon einen der Knöpfe. */
 .skj-schluss { animation: skj-noch-nicht 0.6s; }
 @keyframes skj-noch-nicht { 0%, 99% { pointer-events: none; } }
 .skj-schluss { position: absolute; inset: 0; display: grid; place-items: center; background: #2d2a3299; }
 .skj-schluss > div { display: grid; gap: 12px; width: min(360px, 86%); padding: 20px 24px 24px; border: 3px solid var(--tinte); border-radius: 24px; background: var(--creme); text-align: center; animation: skj-herein 0.25s ease-out; }
 .sk .skj-schluss h2 { font-size: 32px; font-weight: 900; line-height: 1.1; }
-@media (max-width: 700px) {
+/* Nur wo oben kein Platz ist, rückt der Satz darunter: Quer stünde er sonst vor der Figur. */
+@media (max-width: 620px) {
   .sk .skj-uebung .skj-hinweis { top: calc(var(--oben) + 56px); max-width: calc(100% - var(--links) - var(--rechts)); }
   .sk .skj-uebung:has(.skj-pannen) .skj-hinweis { top: calc(var(--oben) + 108px); }
 }

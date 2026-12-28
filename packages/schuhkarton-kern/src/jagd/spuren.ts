@@ -1,16 +1,18 @@
 /**
- * Spuren: Im Schnee bleibt jeder Tritt stehen. Wer in Farbe oder Mehl tritt, färbt danach eine Weile überall ab. Das Alien sieht sie
- * in seinem Licht und kann ihnen folgen.
+ * Spuren: Jeder Tritt am Boden bleibt eine Weile stehen, in der Farbe dessen, der dort lief. Im Schnee und nach einer Lache ist er satt und bleibt viel
+ * länger. Das Alien sieht die Spuren in seinem Licht und kann ihnen folgen; laufen viele durcheinander, wird das schwer.
  *
  * Aktionen: keine. Schreibt: welt.spuren, Mensch.sohle. Meldet: bekleckst. Zahlen: SPUR, Flächen: SCHNEE, LACHEN.
  */
 import { LACHEN, SCHNEE, aufFleck } from './arena.js';
 import { wirdGefuehrt } from './bewegung.js';
-import type { Aktion, Kontext, Mensch, MenschId, Punkt, RegelteilFabrik, Teilsicht } from './typen.js';
+import type { Aktion, Kontext, Mensch, MenschId, Punkt, RegelteilFabrik, Spur, Teilsicht } from './typen.js';
 import { SPUR } from './werte.js';
 
 /** Wie lange ein Abdruck zu sehen ist. */
-export const spurDauer = (farbe: number): number => (farbe === 0 ? SPUR.schnee : SPUR.farbe);
+export const spurDauer = ({ satt }: Pick<Spur, 'satt'>): number => (satt ? SPUR.satt : SPUR.dauer);
+/** Zentimeter reichen für einen Abdruck, und er geht so über die Leitung, wie er hier steht. */
+const r2 = (v: number): number => Math.round(v * 100) / 100 || 0;
 
 export const spuren: RegelteilFabrik = () => {
   let naechste = 0;
@@ -19,18 +21,18 @@ export const spuren: RegelteilFabrik = () => {
   function trete(k: Kontext, f: Mensch, links: boolean): void {
     const { welt } = k, lache = LACHEN.find((l) => aufFleck(l, f.x, f.z));
     if (lache) {
-      if (f.sohle?.farbe !== lache.farbe) k.melde({ art: 'bekleckst', mensch: f.id, farbe: lache.farbe, x: f.x, y: f.y, z: f.z });
-      f.sohle = { farbe: lache.farbe, tritte: SPUR.tritte };
+      if (f.sohle === 0) k.melde({ art: 'bekleckst', mensch: f.id, farbe: lache.farbe, x: f.x, y: f.y, z: f.z });
+      f.sohle = SPUR.tritte;
+      // In der Lache selbst sieht man keinen Tritt.
+      return;
     }
-    const schnee = SCHNEE.some((s) => aufFleck(s, f.x, f.z));
-    // In der Lache selbst sieht man keinen Tritt.
-    if (lache || (!schnee && !f.sohle)) return;
-    const seite = links ? 1 : -1;
+    const seite = links ? SPUR.breite : -SPUR.breite;
     welt.spuren[naechste] = {
-      x: f.x + Math.cos(f.winkel) * SPUR.breite * seite, z: f.z - Math.sin(f.winkel) * SPUR.breite * seite, winkel: f.winkel, links, farbe: f.sohle?.farbe ?? 0, um: welt.zeit,
+      x: r2(f.x + Math.cos(f.winkel) * seite), z: r2(f.z - Math.sin(f.winkel) * seite), winkel: r2(f.winkel), links, wer: f.id,
+      satt: f.sohle > 0 || SCHNEE.some((s) => aufFleck(s, f.x, f.z)), um: r2(welt.zeit),
     };
     naechste = (naechste + 1) % SPUR.plaetze;
-    if (f.sohle && --f.sohle.tritte <= 0) f.sohle = null;
+    if (f.sohle > 0) f.sohle--;
   }
 
   return {
@@ -38,7 +40,7 @@ export const spuren: RegelteilFabrik = () => {
     start(_k: Kontext): void {},
     schritt(k: Kontext, _dt: number): void {
       const { welt } = k;
-      welt.spuren.forEach((s, i) => { if (s && welt.zeit - s.um >= spurDauer(s.farbe)) welt.spuren[i] = null; });
+      welt.spuren.forEach((s, i) => { if (s && welt.zeit - s.um >= spurDauer(s)) welt.spuren[i] = null; });
       for (const f of welt.menschen) {
         if (f.ort !== 'haus' || f.imGlas !== null || f.gang || wirdGefuehrt(f) || !f.amBoden || f.y > 0.05) { zuletzt.delete(f.id); continue; }
         const z = zuletzt.get(f.id);

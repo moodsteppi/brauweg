@@ -4,7 +4,7 @@
  *
  * Mit jedem Bild bewegt sich nur die Szene. React hört hier auf die Güte und auf das, was zu diesem kleinen Spiel gehört.
  */
-import { useCallback, useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 
 import type { Aktion, AlienSicht, EreignisSicht, PflichtSicht, Rolle } from '@brauweg/schuhkarton-kern/jagd/typen';
 
@@ -12,11 +12,13 @@ import { t } from '../../i18n';
 import { ersteGuete, merkeNiedrig } from '../guete';
 import type { Guete } from '../modelle/schnittstellen';
 import { starteJagd } from './anschluss';
+import { laufAb } from './eingabe/mensch';
 import { knackstelle, type Knackstelle } from './knackspiel/knackbuch';
 import { Knackspiel } from './knackspiel/Knackspiel';
 import { Minispiel } from './minispiele/Minispiel';
 import { Anzeige } from './oberflaeche/Anzeige';
-import type { Laut, Spielquelle } from './oberflaeche/lage';
+import { STILLE, type Gehoert } from './oberflaeche/hinweis';
+import type { Spielquelle } from './oberflaeche/lage';
 import type { Spielablauf } from './spielablauf';
 import type { Szene } from './szene';
 
@@ -35,19 +37,23 @@ export function Spielflaeche({ rolle, verbunden, ablauf, tu, onVerlassen, onSzen
   const [guete, setGuete] = useState<Guete>(ersteGuete), [ohneBild, setOhneBild] = useState(false);
   /** Die Güte wechselt innerhalb der laufenden Jagd. Hinge der Aufbau an ihr, risse er dabei die ganze Szene ab. */
   const aktuell = useRef(guete);
-  const laute = useRef<Laut[]>([]);
+  const gehoert = useRef<Gehoert>(STILLE);
   const [quelle] = useState<Spielquelle>(() => ({
     sicht: () => ablauf.sicht,
     blick: () => ({ gier: szene.current?.kameraMensch.gier ?? 0, uebersicht: szene.current?.kameraAlien.uebersicht ?? false }),
-    laute: () => laute.current,
-    imBild: (ort) => szene.current?.imBild(ort) ?? true,
+    gehoert: () => gehoert.current,
+    imBild: (ort) => szene.current?.imBild(ort) ?? null,
   }));
 
   useEffect(() => {
     try {
       const jagd = starteJagd({
         flaeche: flaeche.current!, rolle, guete: aktuell.current, ablauf,
-        beiEreignis: (e: EreignisSicht) => { if (e.art === 'geraeusch') laute.current = [...laute.current.slice(-5), { x: e.x, z: e.z, um: performance.now() }]; },
+        beiEreignis: (e: EreignisSicht) => {
+          const um = ablauf.sicht?.zeit ?? 0;
+          if (e.art === 'echo') gehoert.current = { ...gehoert.current, echos: [...gehoert.current.echos.slice(-5), { mensch: e.mensch, x: e.x, z: e.z, um }] };
+          if (e.art === 'scheppern') gehoert.current = { ...gehoert.current, gescheppert: um };
+        },
         zuLangsam: merkeNiedrig,
         beiWechsel: (s) => { szene.current = s; onSzene?.(s); aktuell.current = 'niedrig'; setGuete('niedrig'); },
       });
@@ -73,8 +79,20 @@ export function Spielflaeche({ rolle, verbunden, ablauf, tu, onVerlassen, onSzen
   }, [ablauf, rolle]);
   /** Wer vom Schloss weg will, zieht einfach: Der Finger gehört ab da der Spielfläche, als hätte er dort aufgesetzt. */
   const laufeWeg = useCallback((e: PointerEvent, ab: { x: number; y: number }): void => {
-    flaeche.current?.dispatchEvent(new window.PointerEvent('pointerdown', { pointerId: e.pointerId, pointerType: e.pointerType, clientX: ab.x, clientY: ab.y, isPrimary: e.isPrimary }));
+    if (flaeche.current) laufAb(flaeche.current, e, ab);
   }, []);
+  const knackt = stelle !== null, rahmen = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!knackt) return;
+    // Quer liegt die Karte rechts vor der Figur; hochkant und am großen Bildschirm liegt sie darunter.
+    const miss = (): void => {
+      const k = rahmen.current?.querySelector('.skk')?.getBoundingClientRect(), r = rahmen.current?.getBoundingClientRect(), kamera = szene.current?.kameraMensch;
+      if (k && r && kamera) kamera.platz = k.left - r.left > r.width * 0.3 ? (k.left - r.left) / r.width : 1;
+    };
+    miss();
+    window.addEventListener('resize', miss);
+    return () => { window.removeEventListener('resize', miss); if (szene.current) szene.current.kameraMensch.platz = 1; };
+  }, [knackt]);
 
   const [aufgabe, setAufgabe] = useState<{ pflicht: PflichtSicht; pannen: AlienSicht['pannen']; zeit: number } | null>(null);
   useEffect(() => {
@@ -94,11 +112,11 @@ export function Spielflaeche({ rolle, verbunden, ablauf, tu, onVerlassen, onSzen
   }, []);
 
   return (
-    <div className="sk-spiel" data-rolle={rolle} data-guete={guete}>
+    <div ref={rahmen} className="sk-spiel" data-rolle={rolle} data-guete={guete}>
       <div className="sk-flaeche" ref={flaeche} />
       {ohneBild && <p className="sk-meldung" role="alert">{t('schuhkarton.spiel.ohneWebgl')}</p>}
-      <Anzeige quelle={quelle} verbunden={verbunden} knackt={stelle !== null} tu={tu} springen={(an) => ablauf.springen(an)}
-        onGreifen={() => szene.current?.greifeNaechsten()} onSchlag={() => ablauf.schlage()} onReparieren={(spiel) => ablauf.repariere(spiel)}
+      <Anzeige quelle={quelle} verbunden={verbunden} knackt={knackt} tu={tu} springen={(an) => ablauf.springen(an)}
+        onGreifen={() => szene.current?.greifeNaechsten()} onSchlag={() => ablauf.schlage()} onHorchen={() => ablauf.horche()} onReparieren={(spiel) => ablauf.repariere(spiel)}
         onUebersicht={(an) => { if (szene.current) szene.current.kameraAlien.uebersicht = an; }} onVerlassen={onVerlassen} />
       {stelle && <Knackspiel stelle={stelle} zeit={zeit} schicke={(zug) => ablauf.knackzug(zug)} onWeg={laufeWeg} />}
       {aufgabe && <Minispiel {...aufgabe} tu={tu} />}

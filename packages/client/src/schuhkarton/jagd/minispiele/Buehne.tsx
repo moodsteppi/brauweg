@@ -1,5 +1,5 @@
 /**
- * Die gemeinsame Bühne der fünf Minispiele: ein Feld, das in den Bereich neben der Kerbe passt und dessen Kulisse darüber
+ * Die gemeinsame Bühne der Minispiele: ein Feld, das in den Bereich neben der Kerbe passt und dessen Kulisse darüber
  * hinausläuft. Quer sind es 720 × 360, hochkant ein schmales hohes, in dem jedes Spiel seine Sachen untereinander statt
  * nebeneinander stellt; bloß verkleinert wären sie dort halb so groß. Hier stehen der Finger, die Bildfolge und die Teile, die in
  * mehreren Spielen vorkommen (Hand, Pappe, Klebeband). Ziele sind mindestens 64 Einheiten groß: Bei 844 × 390 wie bei 390 × 844 ist
@@ -7,10 +7,11 @@
  */
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useSyncExternalStore, type PointerEvent, type ReactNode, type Ref } from 'react';
 
-import type { Farbe, SpielArt, SpielSicht, SpielZug } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { Farbe, OffeneAufgabe, SpielArt, SpielSicht, SpielZug } from '@brauweg/schuhkarton-kern/jagd/typen';
 import type { Urteil } from '@brauweg/schuhkarton-kern/jagd/spiele/index';
 
 import { FARBE } from '../../farben';
+import type { Stand } from './vorausbuch';
 import type { Offen, Regung } from './zugbuch';
 
 export interface Ort { x: number; y: number }
@@ -50,11 +51,30 @@ export interface Spielteil<A extends SpielSicht> {
   fehler(): void;
 }
 
+/** Was die Spiele bekommen, deren ganze Aufgabe schon hier liegt: Der Rahmen rechnet voraus, sie zeichnen nur und melden Züge. */
+export interface Offenteil<A extends OffeneAufgabe> extends Omit<Spielteil<A>, 'aufgabe' | 'unterwegs' | 'melde' | 'fehler'> {
+  /** Aufgabe und Serverzeit, wie sie genau jetzt zu zeigen sind; null, solange nichts gestellt ist. Eine Abschrift, bei jedem Aufruf neu. */
+  stand(): Stand<A> | null;
+  /** Ein Zug. Urteil, Punkte, Funken und Fehler macht der Rahmen; `wo` funkt es, bei `nach` erst nach so vielen Sekunden. */
+  ziehe(zug: SpielZug, wo?: Ort, nach?: number): Urteil;
+  /** In jedem Bild, wo etwas auch ohne Zug geschieht: Der Rahmen zeigt, was seit dem letzten Mal dazukam. */
+  schau(wo: Ort): Regung;
+}
+
 export const jetzt = (): number => performance.now() / 1000;
 
 // ---------------------------------------------------------------- Finger
 
-export interface Finger { runter?(o: Ort): void; zieht?(o: Ort): void; hoch?(o: Ort): void }
+export interface Finger {
+  /** `maus`: Der Zeiger verdeckt nichts, ein Finger schon. */
+  runter?(o: Ort, maus: boolean): void;
+  zieht?(o: Ort, maus: boolean): void;
+  hoch?(o: Ort): void;
+  /** Die Maus, ohne dass eine Taste gedrückt ist. */
+  schwebt?(o: Ort): void;
+  /** Wo nur getippt wird, zählt jeder Finger: Quer spielt man mit beiden Daumen. */
+  jeder?: boolean;
+}
 
 /** Rechnet Bildschirm in Bühne um. Beides kommt vom Browser in derselben Einheit, der PC-Zoom kürzt sich deshalb heraus. */
 export function aufBuehne(r: { left: number; top: number; width: number; height: number }, x: number, y: number, f: Feld = QUERFELD): Ort {
@@ -87,13 +107,17 @@ export function Buehne({ finger, children }: { finger: Finger; children: ReactNo
       className="skm-finger"
       onPointerDown={(e) => {
         // Nur ein Finger zählt, der zweite Handballen nicht.
-        if (!offen || einer.current !== null || e.button > 0) return;
+        if (!offen || e.button > 0) return;
+        if (einer.current !== null) { if (finger.jeder) finger.runter?.(ort(e), false); return; }
         einer.current = e.pointerId;
         try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch { /* Der Finger ist schon wieder weg. */ }
         beginnt();
-        finger.runter?.(ort(e));
+        finger.runter?.(ort(e), e.pointerType === 'mouse');
       }}
-      onPointerMove={(e) => { if (einer.current === e.pointerId) finger.zieht?.(ort(e)); }}
+      onPointerMove={(e) => {
+        if (einer.current === e.pointerId) finger.zieht?.(ort(e), e.pointerType === 'mouse');
+        else if (offen && finger.schwebt && einer.current === null && e.pointerType === 'mouse') { beginnt(); finger.schwebt(ort(e)); }
+      }}
       onPointerUp={endet}
       onPointerCancel={endet}
       onLostPointerCapture={endet}
@@ -103,6 +127,40 @@ export function Buehne({ finger, children }: { finger: Finger; children: ReactNo
     </div>
   );
 }
+
+/**
+ * Die Tasten am PC. `druck` bekommt den `code` jeder neu gedrückten Taste und sagt, ob sie hier etwas tut; zurück kommt, was gerade unten ist,
+ * für alles, was so lange läuft, wie man hält.
+ */
+export function useTasten(druck: (code: string) => boolean): { readonly current: ReadonlySet<string> } {
+  const { offen, beginnt } = useContext(Annahme), unten = useRef(new Set<string>()), neu = useRef(druck);
+  useLayoutEffect(() => { neu.current = druck; });
+  useEffect(() => {
+    if (!offen) return;
+    const gehalten = unten.current, runter = (e: KeyboardEvent): void => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (!e.repeat && neu.current(e.code)) { gehalten.add(e.code); beginnt(); }
+      // Sonst rollte die Seite mit den Pfeilen, und die Leertaste drückte den Knopf, auf dem noch der Fokus steht.
+      if (gehalten.has(e.code)) e.preventDefault();
+    };
+    const hoch = (e: KeyboardEvent): void => { gehalten.delete(e.code); }, leer = (): void => gehalten.clear();
+    window.addEventListener('keydown', runter);
+    window.addEventListener('keyup', hoch);
+    // Wer das Fenster wechselt, lässt die Taste woanders los.
+    window.addEventListener('blur', leer);
+    return () => {
+      leer();
+      window.removeEventListener('keydown', runter);
+      window.removeEventListener('keyup', hoch);
+      window.removeEventListener('blur', leer);
+    };
+  }, [offen]);
+  return unten;
+}
+const PFEIL: Readonly<Record<string, Ort>> = { ArrowLeft: { x: -1, y: 0 }, KeyA: { x: -1, y: 0 }, ArrowRight: { x: 1, y: 0 }, KeyD: { x: 1, y: 0 }, ArrowUp: { x: 0, y: -1 }, KeyW: { x: 0, y: -1 }, ArrowDown: { x: 0, y: 1 }, KeyS: { x: 0, y: 1 } };
+export const pfeil = (code: string): Ort | null => PFEIL[code] ?? null;
+/** Wohin alle gehaltenen Pfeile zusammen zeigen. */
+export const gehalten = (unten: ReadonlySet<string>): Ort => { const s = { x: 0, y: 0 }; for (const c of unten) { const p = PFEIL[c]; if (p) { s.x += p.x; s.y += p.y; } } return { x: Math.sign(s.x), y: Math.sign(s.y) }; };
 
 /** Ruft `male` in jedem Bild. Bewegung geht so am React-Baum vorbei; der zeichnet nur neu, wenn die Sicht kommt. */
 export function useBilder(male: (zeit: number) => void): void {
@@ -184,6 +242,23 @@ export function Hand({ ref, griff, dreh = -20, s = 1, className }: { ref?: Ref<S
     </g>
   );
 }
+
+/** Eine Taste zum Ansehen, Mitte bei (x, y). Zu sehen nur, wo es eine Maus gibt. `an`: ein Pfeil in Grad (0 zeigt nach rechts), ein Zeichen oder die Leertaste. */
+export function Taste({ x, y, an }: { x: number; y: number; an: number | string | 'leer' }): ReactNode {
+  const b = an === 'leer' ? 40 : 15;
+  return (
+    <g className="skm-taste" transform={`translate(${x} ${y})`}>
+      <path d={`M${-b} -13H${b}V17H${-b}Z`} fill={FARBE.tinte} {...STRICH} />
+      <path d={`M${-b} -15H${b}V11H${-b}Z`} fill={FARBE.creme} {...STRICH} />
+      {an === 'leer' ? <path d="M-22 -1V4H22V-1" fill="none" {...STRICH} />
+        : typeof an === 'number' ? <path transform={`translate(0 -2) rotate(${an})`} d="M-7 0H7M2 -5L7 0L2 5" fill="none" {...STRICH} />
+          : <text y="5" textAnchor="middle" fontSize="19" fontWeight="900" fill={FARBE.tinte}>{an}</text>}
+    </g>
+  );
+}
+
+/** Die vier Pfeiltasten, wie sie auf der Tastatur liegen, unten links beginnend bei (x, y). */
+export const Pfeiltasten = ({ x, y }: { x: number; y: number }): ReactNode => <><Taste x={x + 34} y={y - 34} an={-90} /><Taste x={x} y={y} an={180} /><Taste x={x + 34} y={y} an={90} /><Taste x={x + 68} y={y} an={0} /></>;
 
 /** Setzt eine Gruppe an einen Ort. */
 export function setze(el: SVGGElement | null, o: Ort, zusatz = ''): void { el?.setAttribute('transform', `translate(${o.x.toFixed(1)} ${o.y.toFixed(1)})${zusatz}`); }

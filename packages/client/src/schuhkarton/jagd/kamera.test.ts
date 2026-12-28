@@ -114,6 +114,20 @@ describe('Kamera des Menschen', () => {
     expect(wische(-dy) - b).toBeCloseTo(-dy * JE_PX, 3);
   });
 
+  it('liegt quer die Karte rechts, steht die Figur links daneben; danach ist alles wie vorher', () => {
+    for (const [breite, hoehe, karte] of [[640, 360, 282], [844, 390, 448], [667, 375, 295]] as const) {
+      const k = new Menschkamera(), seiten = breite / hoehe, vorher = laufe(k, 1, () => ({}), seiten);
+      expect(imBild(vorher, seiten, { x: 8, y: 0.6, z: 14 }).x).toBeCloseTo(0, 5);
+      k.platz = karte / breite;
+      const b = laufe(k, 1, () => ({}), seiten), x = ((imBild(b, seiten, { x: 8, y: 0.6, z: 14 }).x + 1) / 2) * breite;
+      expect(x).toBeLessThan(karte - 40); expect(x).toBeGreaterThan(karte - 130);
+      // Stick und Karte des Hauses richten sich weiter danach, wohin man gelaufen ist.
+      expect(k.gier).toBe(vorher.gier); expect(weit(b.ort, vorher.ort)).toBeLessThan(1e-9);
+      k.platz = 1;
+      expect(laufe(k, 1.5, () => ({}), seiten).gier).toBeCloseTo(vorher.gier, 3);
+    }
+  });
+
   it('steht nie unter den Dielen, auch nicht im Kriechgang und beim Blick hinauf', () => {
     for (const y of [-0.9, 0, 1.5]) for (const kipp of [-400, 0, 400]) for (const [, seiten] of GERAETE) {
       const k = new Menschkamera();

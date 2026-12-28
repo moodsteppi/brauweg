@@ -26,8 +26,8 @@ import { botMensch } from './bots/mensch.js';
 import { dinge } from './dinge.js';
 import { durchgang } from './durchgang.js';
 import { fangen } from './fangen.js';
-import { geraeusch } from './geraeusch.js';
 import { glas } from './glas.js';
+import { horchen } from './horchen.js';
 import { kasten } from './kasten.js';
 import { knacken } from './knacken.js';
 import { pflicht } from './pflicht.js';
@@ -45,14 +45,14 @@ const BOTS: readonly RegelteilFabrik<BotKontext>[] = [botMensch, botAlien];
  * Nach der Bewegung. `dinge` lässt landen, was fliegt. `knacken` sieht, wer noch dabei ist, `kasten` und `durchgang` öffnen, was geknackt ist. Alle
  * vor dem Alien: Im Gleichstand gewinnt, wer hindurchwill. `fangen` liest, was die Hand gepackt hat, `glas`, wen `fangen` hineinsteckt.
  * `schlag` kommt vor der Hand: Wen die Welle umwirft, den bekommt sie frühestens im nächsten Takt.
- * `geraeusch` hört erst hin, wenn feststeht, wen das Alien ohnehin sieht. Die Wertung kommt zuletzt und sieht den fertigen Takt.
+ * `horchen` läuft über alle hinweg, wenn feststeht, wer sich bewegt und wer versteckt ist. Die Wertung kommt zuletzt und sieht den fertigen Takt.
  */
-const NACH_BEWEGUNG: readonly RegelteilFabrik[] = [dinge, knacken, kasten, durchgang, schlag, alienHand, fangen, glas, spuren, geraeusch, wertung];
+const NACH_BEWEGUNG: readonly RegelteilFabrik[] = [dinge, knacken, kasten, durchgang, schlag, alienHand, fangen, glas, spuren, horchen, wertung];
 /**
  * Wer bei einer Aktion zuerst gefragt wird; wer true liefert, bekommt sie. Der große Knopf gilt zuerst dem Glas, dann dem Kästchen, dann dem Durchgang.
  * Beim Zappeln fragt `fangen` (in der Hand) vor `glas` (darin): Beides zugleich gibt es nicht.
  */
-const HANDELN: readonly string[] = ['pflicht', 'alien-hand', 'schlag', 'knacken', 'fangen', 'glas', 'kasten', 'durchgang'];
+const HANDELN: readonly string[] = ['pflicht', 'alien-hand', 'schlag', 'horchen', 'knacken', 'fangen', 'glas', 'kasten', 'durchgang'];
 
 export interface RundenVorgabe { startwert: number; sitze: readonly SitzVorgabe[] }
 

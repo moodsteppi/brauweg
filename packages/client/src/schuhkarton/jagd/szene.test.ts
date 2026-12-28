@@ -150,10 +150,11 @@ describe('Übersetzen', () => {
     let takt = 0;
     const b = buehne(rolle, (s) => {
       const m = s.menschen[0];
-      if (++takt === 10) s.ereignisse.push({ art: 'geraeusch', quelle: 'ruetteln', um: s.zeit, x: 27, z: 34 } as never);
+      if (++takt === 10) s.ereignisse.push({ art: 'echo', mensch: 0, um: s.zeit, x: 27, y: 0, z: 34 });
+      if (takt > 10 && takt < 30) s.alien.horcht = { x: 20, z: 30, seit: s.zeit - takt / 20 };
       // Durch einen Ausgang, dann in der Hand und im Glas.
       s.durchgaenge.forEach((d) => { d.zustand = takt % 20 < 10 ? 'offen' : 'verriegelt'; });
-      if (takt === 12) s.spuren = [{ x: 27, z: 34, winkel: 0, links: true, farbe: 1, um: s.zeit }];
+      if (takt === 12) s.spuren = [{ x: 27, z: 34, winkel: 0, links: true, wer: 1, satt: true, um: s.zeit }];
       if (m && takt > 20) Object.assign(m, takt < 40 ? { zustand: 'zappelt' } : { zustand: 'im_glas', imGlas: 0 });
       if (m && takt > 20 && takt < 40) s.alien.traegt = { id: m.id, seit: s.zeit };
       if (m && takt >= 40) s.glaeser[0]!.insassen = [m.id];
@@ -196,15 +197,15 @@ describe('Die Hand und der Finger', () => {
     expect(Math.hypot(p.x - ziel.x, p.z - ziel.z)).toBeLessThan(0.05);
     expect((b.alt as unknown as { alien: { ort: { y: number } } }).alien.ort.y).toBeCloseTo(ziel.y);
   });
-  it('ein Geräusch zeigt sich als Ring am Boden und vergeht wieder; der Mensch sieht keinen', () => {
+  it('wen das Horchen verrät, um den laufen Ringe über den Boden und vergehen wieder; der Mensch sieht keine', () => {
     for (const rolle of ['alien', 'mensch'] as const) {
       const b = buehne(rolle), ringe = (b.alt as unknown as { ringe: { netz: { count: number } } | null }).ringe;
       b.bild(b.alt, 3);
       const vorher = ringe?.netz.count ?? 0;
-      b.alt.ereignis({ art: 'geraeusch', quelle: 'schritte', x: 20, z: 5 } as never);
+      b.alt.ereignis({ art: 'echo', mensch: 1, um: 0, x: 20, y: 0, z: 5 });
       b.bild(b.alt);
-      expect((ringe?.netz.count ?? 0) - vorher).toBe(rolle === 'alien' ? 1 : 0);
-      b.bild(b.alt, 40);
+      expect((ringe?.netz.count ?? 0) - vorher).toBeCloseTo(rolle === 'alien' ? 3 : 0);
+      b.bild(b.alt, 62);
       expect(ringe?.netz.count ?? 0).toBe(vorher);
     }
   });
