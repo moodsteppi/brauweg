@@ -270,6 +270,13 @@ export const golf: GameModule<GolfPartie, GolfAktion, GolfView, GolfRegeln> = {
 
   advanceInterlude: (partie) => schliesseAb(partie),
 
+  /**
+   * Ohne eine einzige Ergebnismeldung steht nur fest, dass alle weg sind
+   * (Zurueck-Pfeil, Ausstieg, Stillstand). `platzierungen` setzt dann jeden auf
+   * Platz 1, und das Weggehen zaehlte als Sieg.
+   */
+  nichtGespielt: (partie) => Object.keys(partie.meldungen).length === 0,
+
   standings(partie): PartyStanding[] {
     const abgeschlossen = partie.ausgang !== null && !partie.ausgang.strittig;
     const ausgestiegen = new Set(partie.ausstiege.map((a) => a.sitz));

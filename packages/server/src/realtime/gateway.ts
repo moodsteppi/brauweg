@@ -173,7 +173,7 @@ interface Connection {
 }
 
 /** Hoechstens so viele offene Verbindungen je Konto. */
-const VERBINDUNGEN_JE_KONTO = 8;
+export const VERBINDUNGEN_JE_KONTO = 8;
 const NACHRICHTEN_FENSTER_MS = 10_000;
 const NACHRICHTEN_JE_FENSTER = 120;
 

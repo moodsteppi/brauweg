@@ -643,7 +643,8 @@ export interface GameModule<TParty, TAction, TView, TConfig> {
    * Clankrieg, keine Kiste, keine Pokale.
    *
    * Fuer Spiele, die sich ohne einen einzigen Zug beenden lassen (Tabro: jeder
-   * gibt nur ab) und dann alle auf Platz 1 setzen. Fehlt die Methode, zaehlt
+   * gibt nur ab) oder ohne ein Ergebnis (Golf: alle gehen, bevor ein Geraet
+   * etwas meldet) und dann alle auf Platz 1 setzen. Fehlt die Methode, zaehlt
    * jede beendete Partie.
    */
   nichtGespielt?(party: TParty): boolean;

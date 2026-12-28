@@ -10,6 +10,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
+import { VERBINDUNGEN_JE_KONTO } from '../src/realtime/gateway.js';
 import type { LiveParty } from '../src/runtime/party.js';
 import { createTable, joinTable } from '../src/tables/service.js';
 import { TestClient } from './client.js';
@@ -97,34 +98,58 @@ for (const weg of ['Leitung stirbt', 'verlassen', 'Tischwechsel'] as const) {
   });
 }
 
-for (const wann of ['während der Sitzungsprüfung', 'während des Beitritts'] as const) {
-  test(`Leitung stirbt ${wann}: das Konto gilt danach nicht als verbunden`, async (t) => {
-    // Die verzögerte Sitzungsprüfung weitet die Lücke, in der `close` vor der Verbindung kommt.
-    const h = await startHarness({}, wann === 'während der Sitzungsprüfung' ? 200 : 0);
-    t.after(() => h.close());
-    const { accounts, table } = await tableWithFourHumans(h);
-    const [konto, zeuge] = [accounts[0]!.accountId, accounts[1]!.accountId];
-    const z = await verbinde(h, zeuge, table.id);
-    const party = h.runtime.get(table.id)!;
-    const sitz = (id: string): number => party.seats.find((s) => s.accountId === id)!.index;
-
-    // Für den Beitritt steht die Leitung schon: Das Konto schaut an einem anderen Tisch zu.
-    const anderer = await createTable(h.ctx.db, {
-      accountId: (await createVerifiedAccount(h.ctx, 'Emil')).accountId,
-      gameId: 'doppelkopf', config: CONFIG, seats: 4, rounds: 4,
-    });
-    // Mehrere Anläufe: Wo genau die Leitung abreißt, entscheidet der Zufall.
-    for (let i = 0; i < 5; i++) {
-      const c = wann === 'während des Beitritts'
-        ? await verbinde(h, konto, anderer.id)
-        : await TestClient.connect(h.wsUrl, await h.cookieFor(konto));
-      c.passive = true;
-      c.join(table.id);
-      c.close();
-    }
-    await pause(800);
-    assert.equal(party.online.has(sitz(konto)), false);
-    assert.ok(party.online.has(sitz(zeuge)));
-    z.close();
-  });
+/** Ein laufender Tisch, an dem nur der Zeuge verbunden ist; um `konto` geht es. */
+async function nurZeugeVerbunden(h: Harness) {
+  const { accounts, table } = await tableWithFourHumans(h);
+  const [konto, zeuge] = [accounts[0]!.accountId, accounts[1]!.accountId];
+  const z = await verbinde(h, zeuge, table.id);
+  const party = h.runtime.get(table.id)!;
+  const online = (id: string): boolean => party.online.has(party.seats.find((s) => s.accountId === id)!.index);
+  return { tischId: table.id, konto, zeuge, z, online };
 }
+
+test('Leitung stirbt während der Sitzungsprüfung: das Konto gilt nicht als verbunden, und keine tote Leitung zählt mit', async (t) => {
+  // Die verzögerte Sitzungsprüfung weitet die Lücke, in der `close` vor der Verbindung kommt.
+  const h = await startHarness({}, 200);
+  t.after(() => h.close());
+  const { tischId, konto, zeuge, z, online } = await nurZeugeVerbunden(h);
+
+  // So viele, wie ein Konto offen haben darf: Zählte jede tote weiter mit, käme keine lebende mehr durch.
+  for (let i = 0; i < VERBINDUNGEN_JE_KONTO; i++) {
+    const c = await TestClient.connect(h.wsUrl, await h.cookieFor(konto));
+    c.passive = true;
+    c.join(tischId);
+    c.close();
+  }
+  await pause(800);
+  assert.equal(online(konto), false);
+  assert.ok(online(zeuge));
+
+  const wieder = await verbinde(h, konto, tischId);
+  assert.ok(online(konto), 'die nächste Leitung wird angenommen');
+  for (const c of [wieder, z]) c.close();
+});
+
+test('Leitung stirbt während des Beitritts: das Konto gilt danach nicht als verbunden', async (t) => {
+  const h = await startHarness();
+  t.after(() => h.close());
+  const { tischId, konto, zeuge, z, online } = await nurZeugeVerbunden(h);
+  // Die Leitung steht schon: Das Konto schaut an einem anderen Tisch zu.
+  const anderer = await createTable(h.ctx.db, {
+    accountId: (await createVerifiedAccount(h.ctx, 'Emil')).accountId,
+    gameId: 'doppelkopf', config: CONFIG, seats: 4, rounds: 4,
+  });
+  const c = await verbinde(h, konto, anderer.id);
+
+  // Die Testdatenbank antwortet sonst, bevor der Abriss beim Server ankommt. Solange diese
+  // Transaktion offen ist, warten die Abfragen des Beitritts, und der Abgang ist zuerst da.
+  await h.ctx.db.transaction(async () => {
+    c.join(tischId);
+    c.close();
+    await pause(300);
+  });
+  await pause(300);
+  assert.equal(online(konto), false);
+  assert.ok(online(zeuge));
+  z.close();
+});

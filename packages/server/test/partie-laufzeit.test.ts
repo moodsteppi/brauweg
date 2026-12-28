@@ -117,6 +117,28 @@ test('Golf: laufende Schläge halten die Partie über die Frist hinaus offen, St
   assert.deepEqual(x.ausgaenge, ['abgeschlossen']);
 });
 
+for (const gemeldet of [false, true]) {
+  test(`Golf: gehen beide über den Zurück-Pfeil, ${gemeldet ? 'zählt das schon gemeldete Ergebnis' : 'ohne Ergebnis gewinnt niemand'}`, async (t) => {
+    const x = await tisch(t, 'golf', 2);
+    const siege: string[] = [];
+    x.h.runtime.beiSieg = async (konto) => { siege.push(konto); };
+    const tu = (sitz: number, aktion: unknown): Promise<void> => x.h.runtime.act(x.id, kontoVon(x, sitz), aktion);
+
+    await tu(0, { art: 'zug', zug: { takt: 1, nr: 0, rx: 1, ry: 0, kraft: 0.5 } });
+    if (gemeldet) await tu(0, { art: 'ergebnis', schlaege: [3, 5], pruef: 'x' });
+    else await tu(0, { art: 'aufgabe' });
+    await tu(1, { art: 'aufgabe' });
+    await bis(() => vorbei(x), 'Abrechnung');
+
+    const gewinner = gemeldet ? [kontoVon(x, 0)] : [];
+    const zaehler = await x.h.ctx.db.select().from(s.statCounter);
+    assert.equal(zaehler.filter((z) => z.key === 'parties').length, 2, 'gezählt wird die Partie so oder so');
+    assert.deepEqual(zaehler.filter((z) => z.key === 'wins').map((z) => z.accountId), gewinner);
+    assert.deepEqual(siege, gewinner);
+    if (!gemeldet) assert.deepEqual(await pokalKonten(x), []);
+  });
+}
+
 // --- 2. Ausfall im eigenen Zug ----------------------------------------------
 
 for (const gameId of ['kegeln', 'wuerfelglanz'] as const) {

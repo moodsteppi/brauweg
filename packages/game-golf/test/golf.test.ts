@@ -213,6 +213,20 @@ test('advanceInterlude ohne jede Meldung schliesst strittig ab', () => {
   assert.deepEqual(nach.ausgang?.schlaege, [0, 0, 0]);
 });
 
+test('nichtGespielt: ohne jede Ergebnismeldung gilt die Partie als nicht gespielt, ab der ersten schon', () => {
+  const geschlagen = golf.act(start({ sitze: 2 }), 0, zug(10));
+  assert.equal(golf.nichtGespielt!(geschlagen), true, 'Schlaege allein sind kein Ergebnis');
+
+  const alleWeg = golf.act(golf.act(geschlagen, 0, { art: 'aufgabe' }), 1, { art: 'aufgabe' });
+  assert.equal(golf.isFinished(alleWeg), true);
+  assert.equal(golf.nichtGespielt!(alleWeg), true, 'alle ueber den Zurueck-Pfeil gegangen');
+  assert.equal(golf.nichtGespielt!(golf.advanceInterlude!(geschlagen)), true, 'Stillstand');
+
+  const gemeldet = golf.markLeft(golf.act(geschlagen, 0, ergebnis([5, 7], 'x')), 1);
+  assert.equal(golf.isFinished(gemeldet), true);
+  assert.equal(golf.nichtGespielt!(gemeldet), false, 'eine Meldung genuegt');
+});
+
 test('jeder Schlag, jede Meldung und jeder Ausstieg stellt die Stillstandsfrist neu, sonst nichts', () => {
   const gesehen = new Set<unknown>();
   let p = start({ sitze: 4 });
