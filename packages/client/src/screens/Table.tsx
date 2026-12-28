@@ -978,7 +978,8 @@ export function Table({
         )}
       </div>
 
-      <TischFehlerzeile schluessel={[pause.fehler, error]} />
+      {/* Solange das Pausenblatt offen ist, steht sein Fehler dort: Hier schiene er doppelt durch den Schleier. */}
+      <TischFehlerzeile schluessel={[table?.paused ? null : pause.fehler, error]} />
 
       {/* Pflichtansage blockiert alles andere */}
       {round?.pendingPflichtansage?.seat === view.seat && (

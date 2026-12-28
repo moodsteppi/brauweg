@@ -219,7 +219,20 @@ export function Auth({ onSignedIn }: { onSignedIn: () => void }): React.JSX.Elem
           <button type="button" className="anm-gast" onClick={() => wechsle('gast')}>
             {t('anmeldung.ohneKonto')}
           </button>
-          {tabroFrei && <a className="anm-gast anm-tabro" href="/tabro">{tf('tabro.weg.anmeldung', { spiel: t('game.tabro') })}</a>}
+          {/* In der App ohne Verlaufseintrag: Sonst lädt die Zurück-Taste (Android) diesen Schirm neu, statt die App wegzulegen. */}
+          {tabroFrei && (
+            <a
+              className="anm-gast anm-tabro"
+              href="/tabro"
+              onClick={(ereignis) => {
+                if (!inApp) return;
+                ereignis.preventDefault();
+                location.replace('/tabro');
+              }}
+            >
+              {tf('tabro.weg.anmeldung', { spiel: t('game.tabro') })}
+            </a>
+          )}
           <Rechtliches />
         </div>
       </main>

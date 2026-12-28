@@ -679,3 +679,22 @@ it('eins heißt Einzahl: Kills, Tode, Sekunden und Waren', () => {
   setzeSprachwahl('en');
   expect(zeilen()).toEqual(['1 kill', '2 kills', '1 death', '2 deaths', '1 second left', '2 seconds left', '1 item', '2 items']);
 });
+
+describe('Marken über den eigenen Leben', () => {
+  // Kurze Handys kappen die Liste von hinten. „Versteckt" hat keine zweite Anzeige und war deshalb unbemerkt weg.
+  it('„Versteckt" steht zuerst, der Elementzähler zuletzt', async () => {
+    const { w, h } = duell();
+    const busch = BUESCHE[0]!;
+    Object.assign(h, { x: busch.x, z: busch.z, yetiUhr: 48 });
+    w.gesehen[1]!.delete(h.id);
+    setzeZustand(h, 'brennt', 3.4);
+    await zeige(<Spiel w={w} />);
+    const reihe = [...document.querySelector('[class*=staerkung]')!.children].map((k) => k.textContent ?? '');
+    expect(reihe.length).toBeGreaterThanOrEqual(4);
+    expect(reihe[0]).toContain('Versteckt');
+    const brennt = reihe.findIndex((t) => t.includes('Brennt'));
+    expect(brennt).toBeGreaterThan(0);
+    expect(brennt).toBeLessThan(reihe.length - 1);
+    expect(document.querySelector('[class*=staerkung]')!.lastElementChild!.className).toContain('zaehler');
+  });
+});

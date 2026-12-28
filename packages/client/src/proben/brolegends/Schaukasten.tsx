@@ -26,6 +26,8 @@
  *   breit   1 = Rechner-Ansicht (Maus und Tastatur), sonst Handy
  *   voll    1 = `spiel` im Ernstfall: alle Zustände und Stärkungen, freie Punkte, Wachposten, Gegner mit voller Tasche
  *   engel   0 = `spiel` ohne Engelruf · tot 1 = `spiel`, während man auf die Rückkehr wartet
+ *   busch   1 = `spiel` im Busch, vom Gegner ungesehen: die eigene Marke „Versteckt"
+ *   bunt    1 = `spiel` mit fünf verschiedenen Elementen: der eigene Elementzähler in voller Breite
  *   vier    1 = `spiel` zwei gegen zwei (zwei Zeilen in der Gegnerkarte)
  *   handy   1 = tut so, als hätte das Gerät keine feine Maus. Ob Handy oder Rechner entscheidet das Gerät
  *           (rechner.ts), nicht die Breite — am Rechner sähe man das Handy im Querformat sonst nie
@@ -61,7 +63,7 @@ import { AUTOANGRIFFE, autoNr, autoPer } from '../../minispiele/brolegends/kern/
 import { istBegleiterTyp } from '../../minispiele/brolegends/kern/begleiter';
 import { type Element, VORRAT } from '../../minispiele/brolegends/kern/elemente';
 import { PLATZ_ULT, faehigkeitPer } from '../../minispiele/brolegends/kern/faehigkeiten';
-import { laneX } from '../../minispiele/brolegends/kern/karte';
+import { BUESCHE, laneX } from '../../minispiele/brolegends/kern/karte';
 import { botSchritt, neuerBot } from '../../minispiele/brolegends/kern/bot';
 import { type Welt, type Zielangabe, erzeugeWelt, schritt, spuleWirkzeit, startOrt, wirke } from '../../minispiele/brolegends/kern/welt';
 import { Bauten, Monsterschar } from '../../minispiele/brolegends/buehne/Einheiten';
@@ -196,6 +198,12 @@ if (fall === 'draft' || fall === 'ult') {
   h.rang = [3, 2, 2, 1];
   h.tasche = tasche(fall === 'ring' ? ['engel', 'wildherz', 'frostzepter', 'felsenpanzer', 'zauberbuch'] : ['engel', 'ring', 'riesenmorgenstern', 'glutfoliant']);
   if (fall === 'spiel') {
+    if (suche.get('bunt') === '1') h.kit = ['zap', 'feuerfeld', 'steinhaut', 'seelenernte'];
+    if (suche.get('busch') === '1') {
+      h.x = BUESCHE[0]!.x;
+      h.z = BUESCHE[0]!.z;
+      rechneSicht(w);
+    }
     h.aktivAbkling[2] = 47;
     h.hp = 1;
     h.engelUhr = suche.get('engel') === '0' ? 0 : 2.1;

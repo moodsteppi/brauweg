@@ -627,7 +627,8 @@ export function ZaubererTisch({
         )}
       </div>
 
-      <TischFehlerzeile schluessel={[pause.fehler, error]} />
+      {/* Solange das Pausenblatt offen ist, steht sein Fehler dort: Hier schiene er doppelt durch den Schleier. */}
+      <TischFehlerzeile schluessel={[table?.paused ? null : pause.fehler, error]} />
 
       {/* Die eigene Lage in einem Satz: Gebot, Stiche, Aufspiel. */}
       <div className="doko-me">

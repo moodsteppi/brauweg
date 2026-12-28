@@ -23,6 +23,7 @@ const cup: Woerterbuch = {
   'cup.dein.heute': '+{n} today',
   'cup.dein.losgehts': 'Play one round and you are on the leaderboard.',
   'cup.dein.vorher': 'From January 1, every finished round earns trophies.',
+  'cup.vorbei': 'The cup is over.',
   'cup.du': 'You',
 
   'cup.ende.pokale': '+{n} cup trophies',
@@ -72,7 +73,7 @@ const cup: Woerterbuch = {
   'cup.regeln.4': 'More opponents earn more. Bots and guests count half, without a human opponent you get half.',
   'cup.regeln.5': 'Long games like Skat count ×1.5, short ones like {filler} ×0.5.',
   'cup.regeln.6': 'Boosted games give ×1.5 or ×2.',
-  'cup.regeln.7': 'Scoring runs from January 1, 0:00, to January 7, 23:59 (Berlin time).',
+  'cup.regeln.7': 'Scoring runs from January 1, 0:00, to January 7, 23:59 (Berlin time). What counts is when the round ends.',
 
   'cup.tag.0': 'Sun',
   'cup.tag.1': 'Mon',

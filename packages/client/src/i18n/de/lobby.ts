@@ -4,6 +4,7 @@ import type { Woerterbuch } from '../woerterbuch';
 export default {
   'lobby.verbindungFehlgeschlagen': 'Verbindung fehlgeschlagen.',
   'lobby.fuss.clan': 'Clantisch: bis 100 Runden, pausierbar, nur für Clanmitglieder.',
+  'lobby.fuss.clanKurz': 'Clantisch: pausierbar, nur für Clanmitglieder.',
   'lobby.fuss.skat': 'Skat wird zu dritt gespielt. Freie Plätze füllst du am Tisch mit Bots - der Tisch zählt trotzdem für die Rangliste.',
   'lobby.fuss.skatKisten': 'Skat wird zu dritt gespielt. Freie Plätze füllst du am Tisch mit Bots - gegen Bots gibt es keine Trophäen.',
   'lobby.stufe.anfaenger': 'Anfänger',
@@ -31,6 +32,7 @@ export default {
   'lobby.privat.unter': 'mit Einladung',
   'lobby.nurClan': 'Nur Clan',
   'lobby.nurClan.unter': 'bis 100 Runden',
+  'lobby.nurClan.unterKurz': 'nur Clanmitglieder',
   'lobby.regeln': 'Regeln',
   'lobby.regeln.standard': 'Standard',
   'lobby.sonderregeln.eins': '{n} Sonderregel',

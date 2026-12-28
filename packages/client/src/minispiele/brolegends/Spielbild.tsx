@@ -1123,7 +1123,14 @@ export function Spielbild({
                   <i style={{ width: `${h.stufe >= STUFE_MAX ? 100 : (h.xp / xpBis(h.stufe)) * 100}%` }} />
                 </div>
               </div>
+              {/* Die Reihenfolge ist die Wichtigkeit: Auf kurzen Handys kappt das CSS, was hinten steht. „Versteckt" steht
+                  sonst nirgends, der Elementzähler auch in der Übersicht. */}
               <span className={stil.staerkung}>
+                {versteckt && (
+                  <em className={stil.versteckt}>
+                    <Zeichen name="blatt" /> {t('brolegends.spiel.versteckt')}
+                  </em>
+                )}
                 {h.drache > 0 && (
                   <em title={t('brolegends.kraft.drache')}>
                     <Zeichen name="drache" farbe="#c9b8ff" /> {h.drache}
@@ -1144,13 +1151,8 @@ export function Spielbild({
                     <Zeichen name="engel" farbe="#fff1b8" /> {h.engelUhr > 0 ? Math.ceil(h.engelUhr) : h.engelAbkling > 0 ? Math.ceil(h.engelAbkling) : t('brolegends.istBereit')}
                   </em>
                 )}
-                <Elementzaehler kit={h.kit} tasche={h.tasche} auto={h.auto} klein />
-                {versteckt && (
-                  <em className={stil.versteckt}>
-                    <Zeichen name="blatt" /> {t('brolegends.spiel.versteckt')}
-                  </em>
-                )}
                 {!h.tot && meine.map((z) => <Zustandsmarke key={z} z={z} dauer={zustandUhr(h, z)} />)}
+                <Elementzaehler kit={h.kit} tasche={h.tasche} auto={h.auto} klein />
               </span>
             </div>
           </div>
