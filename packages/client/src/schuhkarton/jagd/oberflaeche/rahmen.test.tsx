@@ -27,8 +27,8 @@ describe('Anleitung', () => {
       const satz = b.querySelector('p')!.textContent!;
       expect(satz).not.toContain('schuhkarton.'); expect(satz.split(/\s+/).length, satz).toBeLessThanOrEqual(12);
     }
-    // Zuletzt, worauf es ankommt: der Weg hinaus, und dass sich Pannen reparieren lassen.
-    expect(bilder.at(-1)!.textContent).toMatch(rolle === 'mensch' ? /Ausgang|exit/i : /Reparier|fix/i);
+    // Zuletzt, worauf es ankommt: der Weg hinaus, für das Alien der Garten davor.
+    expect(bilder.at(-1)!.textContent).toMatch(rolle === 'mensch' ? /Ausgang.*Gartentor|exit.*gate/i : /Garten.*Tor|garden.*gate/i);
   });
   it('wechselt die Rolle, Escape schließt, „Kurz üben“ öffnet die Übung dieser Rolle', () => {
     const fertig = vi.fn();

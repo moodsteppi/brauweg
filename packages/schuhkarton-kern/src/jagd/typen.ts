@@ -69,16 +69,16 @@ export interface Spur extends Punkt {
 
 // ---------------------------------------------------------------- Durchgänge
 
-/** Bodenbretter führen unter dem Boden an eine andere Stelle im Haus, die anderen vier hinaus. */
+/** Ein loses Bodenbrett führt hinunter in die Tunnel (tunnel.ts) und wieder herauf, die anderen vier hinaus in den Garten. */
 export type DurchgangArt = 'brett' | 'klappe' | 'fenster' | 'luke' | 'gitter';
 export interface Durchgang {
   /** Stelle in DURCHGAENGE. */
   nr: number;
   art: DurchgangArt;
-  /** Die beiden Enden; an ihnen stehen die Füße. Bei einem Ausgang liegt `b` im Garten. */
+  /** Die beiden Enden; an ihnen stehen die Füße. Bei einem Ausgang liegt `b` im Garten, bei einem Brett genau darunter im Tunnel. */
   a: Punkt3;
   b: Punkt3;
-  /** Führt aus dem Haus: Wer am anderen Ende ankommt, ist entkommen. */
+  /** Führt aus dem Haus in den Garten. Frei ist man erst hinter einem Gartentor (grund.ts). */
   hinaus: boolean;
   /** Geht unter dem Boden entlang. Dort greift und sieht niemand. */
   unten: boolean;
@@ -161,6 +161,8 @@ export type KnackZug = { um: number } & (
   | { spiel: 'merken'; feld: number }
   | { spiel: 'wippe'; druck: Seite | null }
 );
+/** Das Spiel im Glas (glasspiel.ts). `stellen` auf der Karte; `schlaege` je Stelle, was der Schlag dort zählte, null = noch keiner. */
+export interface Glasspiel { seit: number; stellen: Stelle[]; schlaege: (number | null)[] }
 export interface Knack {
   aufgabe: Knackaufgabe;
   /** Höchste verbrauchte Zugnummer. */
@@ -269,7 +271,7 @@ export type TunZiel = { art: 'glas'; nr: GlasNr } | { art: 'kasten'; nr: number 
 export interface Mensch extends Lauffigur {
   id: MenschId;
   sitz: number;
-  /** 'frei' = im Garten. */
+  /** 'frei' = hinter dem Gartentor. Im Garten zählt noch 'haus'. */
   ort: 'haus' | 'frei';
   tutAn: TunZiel | null;
   knack: Knack | null;
@@ -277,6 +279,8 @@ export interface Mensch extends Lauffigur {
   faenge: number;
   imGlas: GlasNr | null;
   imGlasSeit: number;
+  /** Läuft, solange er im Glas sitzt. */
+  glasspiel: Glasspiel | null;
   /** Fortschritt beim Zappeln in der Hand oder im Glas, 0 bis 1. */
   zappeln: number;
   /** Nach dem Befreien blinkt die Figur, das Alien greift durch sie hindurch. */
@@ -301,6 +305,8 @@ export interface Glas extends Punkt {
   befreier: MenschId[];
   /** 0 bis 1. */
   fortschritt: number;
+  /** So viel haben die Insassen mit ihrem Spiel schon eingeschlagen, 0 bis 1: So viel früher geht es auf. */
+  risse: number;
 }
 
 // ---------------------------------------------------------------- Alien
@@ -502,6 +508,8 @@ export type MenschAktion =
   /** Der große Knopf: befreien, knacken, hindurch. Ein Druck genügt. */
   | { art: 'tun' }
   | { art: 'zappeln' }
+  /** Im Glas auf eine Stelle geschlagen. `um` wie bei KnackZug. */
+  | { art: 'glasschlag'; stelle: number; um: number }
   /** Ein Zug im Knackspiel. `nr` zählt das Gerät hoch (Sicht: ich.knack.nr); jede Nummer gilt nur einmal. */
   | { art: 'knack'; nr: number; zug: KnackZug };
 
@@ -558,11 +566,16 @@ export type EreignisInhalt =
   | ({ art: 'bekleckst'; mensch: MenschId; farbe: number } & Punkt3)
   /** Es klopft auf den Boden; gleich läuft von hier eine Schallwelle los. */
   | ({ art: 'horchen' } & Punkt3)
-  /** Die Welle fand jemanden, der sich gerade bewegte oder Lärm machte. */
-  | ({ art: 'echo'; mensch: MenschId } & Punkt3)
+  /** Die Welle fand jemanden, der sich gerade bewegte oder Lärm machte. `unten`: Er steckt im Tunnel, der Boden bebt über ihm. */
+  | ({ art: 'echo'; mensch: MenschId; unten: boolean } & Punkt3)
   /** Nur für das Alien und ohne Ort: Irgendwo ging am Schloss etwas schief. Ein guter Augenblick zum Horchen. */
   | { art: 'scheppern' }
-  | { art: 'entkommen'; mensch: MenschId }
+  /** Ein Schlag gegen das Glas von innen. `gut`: Er hat einen Riss gemacht. */
+  | { art: 'riss'; mensch: MenschId; glas: GlasNr; gut: boolean }
+  /** Jemand ist aus dem Haus und im Garten. Das hört jeder. */
+  | ({ art: 'ausbruch'; mensch: MenschId; durchgang: number } & Punkt3)
+  /** Durch dieses Gartentor, und damit frei. */
+  | { art: 'entkommen'; mensch: MenschId; tor: number }
   /** Die Faust holt aus, und sie schlägt ein. `dinge` und `waende`: Das ging dabei kaputt. */
   | ({ art: 'schlagAnlauf'; dauer: number } & Punkt3)
   | ({ art: 'schlag'; dinge: number[]; waende: number[] } & Punkt3)
@@ -610,7 +623,7 @@ export interface MenschSicht extends Punkt3 {
 /** Was beide Seiten über jeden Menschen wissen, auch wenn das Alien ihn gerade nicht sieht. */
 export interface MenschStand { id: MenschId; lage: 'haus' | 'glas' | 'frei'; faenge: number }
 
-export interface GlasSicht extends Punkt { nr: GlasNr; insassen: MenschId[]; fortschritt: number }
+export interface GlasSicht extends Punkt { nr: GlasNr; insassen: MenschId[]; fortschritt: number; risse: number }
 export type DurchgangSicht = Omit<DurchgangStand, 'knackt'>;
 export type KastenSicht = Omit<KastenStand, 'knackt'>;
 /** Das eigene Knackspiel. `ziel`: woran. */
@@ -666,10 +679,10 @@ export interface Sicht {
   zeit: number;
   uhr: { phase: Phase; rest: number; dauer: number };
   /** `figur`: die eigene Figur für die Vorhersage, ungerundet; beim Alien und nach dem Entkommen null. */
-  ich: { sitz: number; rolle: Rolle; mensch: MenschId | null; ack: number; figur: Lauffigur | null; knack: KnackSicht | null };
+  ich: { sitz: number; rolle: Rolle; mensch: MenschId | null; ack: number; figur: Lauffigur | null; knack: KnackSicht | null; glasspiel: Glasspiel | null };
   sitze: Sitz[];
   /**
-   * Ohne Entkommene; beim Alien nur, wer im Lichtkreis um seine Hand zu sehen ist, dazu Gefangene. Solange es weg ist (istWeg),
+   * Ohne Entkommene; beim Alien nur, wer im Lichtkreis um seine Hand zu sehen ist, dazu Gefangene und wer im Garten läuft. Solange es weg ist (istWeg),
    * sind bei ihm Menschen, Spuren und Zusätze leer, die Gläser in Ruhe und `stand` von vorhin.
    */
   menschen: MenschSicht[];

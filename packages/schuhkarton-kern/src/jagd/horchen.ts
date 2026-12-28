@@ -1,7 +1,8 @@
 /**
  * Horchen: Das Alien klopft auf den Boden und lauscht. Eine Schallwelle läuft von seiner Hand durchs ganze Haus; wer sich bewegt, wenn sie bei
- * ihm ankommt, den verrät sie. Alle sehen sie kommen, und dagegen hilft: stillhalten, schleichen, ein Versteck, ein Mauseloch oder der
- * Weg unter dem Boden. Am Riegel ist jeder Zug zu hören; wer einen Augenblick die Finger davon lässt, ist still.
+ * ihm ankommt, den verrät sie. Alle sehen sie kommen, und dagegen hilft: stillhalten, schleichen, ein Versteck oder ein Mauseloch. Am Riegel
+ * ist jeder Zug zu hören; wer einen Augenblick die Finger davon lässt, ist still. Nur unter dem Boden hilft nichts: Durch die Erde spürt es
+ * jeden, auch wer sich nicht rührt.
  *
  * Aktionen: { art: 'horchen' }, wenn horchPause 0 ist, auch mit voller Hand. Pfeift der Kessel (Störung `taub`), geht es nicht.
  * Schreibt: alien.horcht (bis die Welle durch ist), horchPause (ab dem Drücken; sie steht, solange das Alien weg ist). Mensch.lautBis schreibt knacken.ts.
@@ -9,6 +10,7 @@
  */
 import { zaehle, stoert, pause } from './alien-hand.js';
 import { istWeg } from './sicht.js';
+import { untenDrin } from './tunnel.js';
 import type { Aktion, Kontext, Mensch, MenschId, RegelteilFabrik, Teilsicht, Welle } from './typen.js';
 import { HORCHEN, MENSCH } from './werte.js';
 
@@ -17,9 +19,10 @@ export const wellenweite = (w: Welle, zeit: number): number => Math.max(0, zeit 
 /** Wann sie an dieser Stelle ankommt. */
 export const wellenankunft = (w: Welle, p: { x: number; z: number }): number => w.seit + Math.hypot(p.x - w.x, p.z - w.z) / HORCHEN.tempo;
 
-const imVersteck = (f: Mensch): boolean => f.verdeckt || f.gang !== null;
 /** Bewegt er sich, oder hört man ihn am Riegel? */
 export const istLaut = (f: Mensch, zeit: number): boolean => f.tempo > MENSCH.leise || !f.amBoden || f.hochzug !== null || zeit < f.lautBis;
+/** Findet die Welle ihn? */
+const verraten = (f: Mensch, zeit: number): boolean => untenDrin(f.y) || (!f.verdeckt && f.gang === null && istLaut(f, zeit));
 
 export const horchen: RegelteilFabrik = () => {
   /** Über wen die Welle schon hinweg ist. */
@@ -45,8 +48,8 @@ export const horchen: RegelteilFabrik = () => {
         if (erreicht.has(f.id) || Math.hypot(f.x - a.horcht.x, f.z - a.horcht.z) > weite) continue;
         erreicht.add(f.id);
         // In der Hand und im Glas weiß es ohnehin, wo er ist.
-        if (f.ort !== 'haus' || f.imGlas !== null || f.zustand === 'zappelt' || imVersteck(f) || !istLaut(f, welt.zeit)) continue;
-        k.melde({ art: 'echo', mensch: f.id, x: f.x, y: f.y, z: f.z });
+        if (f.ort !== 'haus' || f.imGlas !== null || f.zustand === 'zappelt' || !verraten(f, welt.zeit)) continue;
+        k.melde({ art: 'echo', mensch: f.id, unten: untenDrin(f.y), x: f.x, y: f.y, z: f.z });
       }
       if (weite >= HORCHEN.weite) a.horcht = null;
     },

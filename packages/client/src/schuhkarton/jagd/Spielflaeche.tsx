@@ -1,6 +1,6 @@
 /**
  * Eine laufende Fangjagd: Bild, Eingabe und Klang (starteJagd), darüber die Anzeige und das kleine Spiel, das gerade dran ist: beim
- * Alien die Aufgabe im Haus, beim Menschen das Schloss.
+ * Alien die Aufgabe im Haus, beim Menschen das Schloss oder die Glaswand, hinter der er sitzt.
  *
  * Mit jedem Bild bewegt sich nur die Szene. React hört hier auf die Güte und auf das, was zu diesem kleinen Spiel gehört.
  */
@@ -13,6 +13,8 @@ import { ersteGuete, merkeNiedrig } from '../guete';
 import type { Guete } from '../modelle/schnittstellen';
 import { starteJagd } from './anschluss';
 import { laufAb } from './eingabe/mensch';
+import { glasstelle, type Glasstelle } from './glasspiel/glasbuch';
+import { Glaskarte } from './glasspiel/Glaskarte';
 import { knackstelle, type Knackstelle } from './knackspiel/knackbuch';
 import { Knackspiel } from './knackspiel/Knackspiel';
 import { Minispiel } from './minispiele/Minispiel';
@@ -53,6 +55,7 @@ export function Spielflaeche({ rolle, verbunden, ablauf, tu, onVerlassen, onSzen
           const um = ablauf.sicht?.zeit ?? 0;
           if (e.art === 'echo') gehoert.current = { ...gehoert.current, echos: [...gehoert.current.echos.slice(-5), { mensch: e.mensch, x: e.x, z: e.z, um }] };
           if (e.art === 'scheppern') gehoert.current = { ...gehoert.current, gescheppert: um };
+          if (e.art === 'ausbruch') gehoert.current = { ...gehoert.current, ausbruch: um };
         },
         zuLangsam: merkeNiedrig,
         beiWechsel: (s) => { szene.current = s; onSzene?.(s); aktuell.current = 'niedrig'; setGuete('niedrig'); },
@@ -70,18 +73,18 @@ export function Spielflaeche({ rolle, verbunden, ablauf, tu, onVerlassen, onSzen
 
   // ------------------------------------------------------------ Das kleine Spiel
 
-  const [stelle, setStelle] = useState<Knackstelle | null>(null);
+  const [stelle, setStelle] = useState<Knackstelle | null>(null), [glas, setGlas] = useState<Glasstelle | null>(null);
   const zeit = useCallback(() => ablauf.serverzeit(), [ablauf]);
   useEffect(() => {
     if (rolle !== 'mensch') return;
-    ablauf.beiSicht = (s) => setStelle(knackstelle(s));
-    return () => { ablauf.beiSicht = null; setStelle(null); };
+    ablauf.beiSicht = (s) => { setStelle(knackstelle(s)); setGlas(glasstelle(s)); };
+    return () => { ablauf.beiSicht = null; setStelle(null); setGlas(null); };
   }, [ablauf, rolle]);
   /** Wer vom Schloss weg will, zieht einfach: Der Finger gehört ab da der Spielfläche, als hätte er dort aufgesetzt. */
   const laufeWeg = useCallback((e: PointerEvent, ab: { x: number; y: number }): void => {
     if (flaeche.current) laufAb(flaeche.current, e, ab);
   }, []);
-  const knackt = stelle !== null, rahmen = useRef<HTMLDivElement>(null);
+  const knackt = stelle !== null || glas !== null, rahmen = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (!knackt) return;
     // Quer liegt die Karte rechts vor der Figur; hochkant und am großen Bildschirm liegt sie darunter.
@@ -119,6 +122,7 @@ export function Spielflaeche({ rolle, verbunden, ablauf, tu, onVerlassen, onSzen
         onGreifen={() => szene.current?.greifeNaechsten()} onSchlag={() => ablauf.schlage()} onHorchen={() => ablauf.horche()} onReparieren={(spiel) => ablauf.repariere(spiel)}
         onUebersicht={(an) => { if (szene.current) szene.current.kameraAlien.uebersicht = an; }} onVerlassen={onVerlassen} />
       {stelle && <Knackspiel stelle={stelle} zeit={zeit} schicke={(zug) => ablauf.knackzug(zug)} onWeg={laufeWeg} />}
+      {glas && <Glaskarte stelle={glas} zeit={zeit} schicke={(nr, um) => ablauf.glasschlag(nr, um)} />}
       {aufgabe && <Minispiel {...aufgabe} tu={tu} />}
     </div>
   );

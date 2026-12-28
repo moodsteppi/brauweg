@@ -1,13 +1,16 @@
 /**
- * Was beide Bots brauchen: Wege durch das Haus, über Möbel und unter dem Boden, dazu Zufall in Spannen.
+ * Was beide Bots brauchen: Wege durch das Haus, über Möbel, durch die Tunnel und durch den Garten, dazu Zufall in Spannen.
  *
- * Das Netz hängt allein am festen Haus aus arena.ts und wird darum einmal je Programm gerechnet, beim ersten Gebrauch: eine Tafel, kein
- *   Zustand einer Runde. Was sich bewegt (Tischbeine, Verstecke), rechnet jeder Bot in seiner `Lage` dazu, wenn das Alien etwas umstellt.
+ * Das Netz hängt allein am festen Haus aus arena.ts und wird darum einmal je Programm gerechnet: eine Tafel, kein Zustand einer Runde.
+ *   Das dauert, und so lange stünde auf dem Server jedes Spiel still. Darum geht es in kurzen Stücken (netzWeiter), und der Server fängt
+ *   damit an, bevor jemand spielt; wer es früher braucht, rechnet den Rest am Stück (netz). Was sich bewegt (Tischbeine, Verstecke), rechnet jeder Bot in seiner `Lage` dazu, wenn das Alien etwas umstellt.
  */
-import { BODEN, DURCHGAENGE, FEST_GANZ, INNEN, MOEBEL, dingBeine, dingFlaeche, festmacher, flaecheUnter, freieSicht, gangDauer, inMauer, istFrei as passt, liegtUeber } from '../arena.js';
+import { BODEN, DURCHGAENGE, FEST_GANZ, GRUND, MOEBEL, TIEFE, dingBeine, dingFlaeche, festmacher, flaecheUnter, freieSicht, gangDauer, inMauer, istFrei as passt, liegtUeber } from '../arena.js';
 import { menschSchritt, neueLauffigur } from '../bewegung.js';
+import { HINDERNISSE, imWasser } from '../grund.js';
+import { imTunnel, untenDrin } from '../tunnel.js';
 import type { Flaeche, Hausstand, OffeneAufgabe, Panne, Punkt, Punkt3 } from '../typen.js';
-import { DT, MENSCH, lichtWeite } from '../werte.js';
+import { DT, GARTENWERTE, MENSCH, TUNNELWERTE, lichtWeite } from '../werte.js';
 import { FLUCHT, WEGE, type Spanne } from './werte.js';
 
 export const inSpanne = ([von, bis]: Spanne, zufall: number): number => von + (bis - von) * zufall;
@@ -15,6 +18,13 @@ export const inSpanne = ([von, bis]: Spanne, zufall: number): number => von + (b
 function einmal<T>(rechne: () => T): () => T {
   let wert: T | null = null;
   return () => (wert ??= rechne());
+}
+/** Dasselbe für etwas, das länger dauert: `weiter` rechnet ein kurzes Stück und sagt, ob es fertig ist; `ganz` rechnet den Rest am Stück. */
+function inStuecken<T>(rechne: () => Generator<void, T>): { weiter: () => boolean; ganz: () => T } {
+  const bau = rechne();
+  let stand: IteratorResult<void, T> | null = null;
+  const weiter = (): boolean => (stand?.done ? true : (stand = bau.next()).done === true);
+  return { weiter, ganz: () => { while (!weiter()); return stand!.value as T; } };
 }
 export const weit = (a: Punkt, b: Punkt): number => Math.hypot(a.x - b.x, a.z - b.z);
 const RICHTUNGEN: readonly Punkt[] = [{ x: 0, z: 1 }, { x: 1, z: 0 }, { x: 0, z: -1 }, { x: -1, z: 0 }];
@@ -34,16 +44,34 @@ export interface NetzKante {
 export interface Knoten extends Punkt3 { nr: number; kanten: NetzKante[] }
 export interface Netz { knoten: Knoten[]; zellen: number[][] }
 
-const R = WEGE.raster, BREIT = Math.round((INNEN.x1 - INNEN.x0) / R), TIEF = Math.round((INNEN.z1 - INNEN.z0) / R);
-const mitte = (i: number): number => (i + 0.5) * R;
+const R = WEGE.raster, BREIT = Math.round((GRUND.x1 - GRUND.x0) / R), TIEF = Math.floor((GRUND.z1 - GRUND.z0) / R);
+const mitteX = (i: number): number => GRUND.x0 + (i + 0.5) * R, mitteZ = (j: number): number => GRUND.z0 + (j + 0.5) * R;
 const zelle = (v: number, n: number): number => Math.max(0, Math.min(n - 1, Math.floor(v / R)));
+const spalte = (x: number): number => zelle(x - GRUND.x0, BREIT), zeile = (z: number): number => zelle(z - GRUND.z0, TIEF);
 
-/** Das Haus ohne alles, was das Alien bewegen kann. Das kleine Haus steht darin noch: Durch Trümmer abzukürzen fällt den Bots nicht ein. */
-const istFrei = (x: number, y: number, z: number): boolean => passt(x, y, z, FEST_GANZ);
+/**
+ * Was in der Nähe einer Zelle steht, in derselben Reihenfolge wie in der ganzen Liste: Für jede Frage alles auf dem Grundstück durchzugehen,
+ * kostete ein Vielfaches. `rand` ist so weit, wie die Frage höchstens reicht. Gemerkt je Kachel aus KACHEL × KACHEL Zellen.
+ */
+const KACHEL = 8;
+function umgebung(alle: readonly Flaeche[], rand: number): (i: number, j: number) => readonly Flaeche[] {
+  const gemerkt = new Map<number, readonly Flaeche[]>();
+  return (i, j) => {
+    const a = Math.floor(i / KACHEL), b = Math.floor(j / KACHEL), nr = a * TIEF + b;
+    let hier = gemerkt.get(nr);
+    if (!hier) {
+      const x0 = GRUND.x0 + a * KACHEL * R - rand, x1 = x0 + KACHEL * R + 2 * rand, z0 = GRUND.z0 + b * KACHEL * R - rand, z1 = z0 + KACHEL * R + 2 * rand;
+      gemerkt.set(nr, hier = alle.filter((f) => { const t = f.rund ? f.b : f.t; return f.x + f.b / 2 >= x0 && f.x - f.b / 2 <= x1 && f.z + t / 2 >= z0 && f.z - t / 2 <= z1; }));
+    }
+    return hier;
+  };
+}
+/** Takte, die eine Sprungprobe höchstens dauert. */
+const PROBE = 28;
 
 /** Der Knoten, auf dem jemand hier steht, oder der nächste daneben auf derselben Höhe; -1, wenn keiner in der Nähe ist. */
 export function knotenBei({ knoten, zellen }: Netz, p: Punkt3, umkreis = 3): number {
-  const cx = zelle(p.x, BREIT), cz = zelle(p.z, TIEF);
+  const cx = spalte(p.x), cz = zeile(p.z);
   let beste = -1, wert = Infinity;
   for (let r = 0; r <= umkreis && (beste < 0 || r < 2); r++) {
     for (let i = cx - r; i <= cx + r; i++) for (let j = cz - r; j <= cz + r; j++) {
@@ -60,10 +88,10 @@ export function knotenBei({ knoten, zellen }: Netz, p: Punkt3, umkreis = 3): num
 }
 
 /** Springt von hier geradeaus und meldet, wo er oben ankommt. Mit denselben Regeln wie die echte Figur, darum stimmt es. */
-function springeProbe(netz: Netz, von: Knoten, richtung: Punkt): { nach: number; dauer: number } | null {
+export function springeProbe(netz: Netz, von: Knoten, richtung: Punkt, fest: readonly Flaeche[]): { nach: number; dauer: number } | null {
   let f = neueLauffigur(von);
-  for (let i = 1; i <= 28; i++) {
-    f = menschSchritt(f, { ...richtung, springen: i < 4 }, DT, FEST_GANZ).figur;
+  for (let i = 1; i <= PROBE; i++) {
+    f = menschSchritt(f, { ...richtung, springen: i < 4 }, DT, fest).figur;
     if (!f.amBoden || i < 3) continue;
     if (f.y < von.y - MENSCH.stufe) return null;
     const nach = knotenBei(netz, f, 1);
@@ -72,11 +100,17 @@ function springeProbe(netz: Netz, von: Knoten, richtung: Punkt): { nach: number;
   return null;
 }
 
-function baueNetz(): Netz {
+/** Hält nach jedem kurzen Stück an. */
+function* baueNetz(): Generator<void, Netz> {
   const knoten: Knoten[] = [], zellen: number[][] = [], netz = { knoten, zellen };
-  for (let i = 0; i < BREIT; i++) for (let j = 0; j < TIEF; j++) {
-    const x = mitte(i), z = mitte(j), hier: number[] = [];
-    const hoehen = new Set([BODEN, ...MOEBEL].filter((f) => liegtUeber(f, x, z)).map((f) => f.y));
+  // Gefragt wird bis zwei Zellen weiter, und ein Sprung kommt höchstens so weit, wie man in der Zeit rennt, dazu Körper und Arme.
+  const nah = umgebung(FEST_GANZ, 2 * R + 1), imSprung = umgebung(FEST_GANZ, PROBE * DT * MENSCH.tempo + 1.5), stufen = umgebung([BODEN, ...MOEBEL, ...HINDERNISSE], 0.1);
+  for (let i = 0; i < BREIT; i++, yield) for (let j = 0; j < TIEF; j++) {
+    /** Ohne alles, was das Alien bewegen kann. Das kleine Haus steht noch: Durch Trümmer abzukürzen fällt den Bots nicht ein. */
+    const istFrei = (x: number, y: number, z: number): boolean => passt(x, y, z, nah(i, j));
+    const x = mitteX(i), z = mitteZ(j), hier: number[] = [];
+    if (imTunnel(x, z)) { hier.push(knoten.length); knoten.push({ nr: knoten.length, x, y: -TIEFE, z, kanten: [] }); }
+    const hoehen = new Set(stufen(i, j).filter((f) => liegtUeber(f, x, z)).map((f) => f.y));
     for (const y of [...hoehen].sort((a, b) => a - b)) {
       if (!istFrei(x, y, z)) continue;
       hier.push(knoten.length);
@@ -86,27 +120,31 @@ function baueNetz(): Netz {
   }
   const an = (i: number, j: number, y: number): Knoten | undefined =>
     (i < 0 || j < 0 || i >= BREIT || j >= TIEF ? undefined : zellen[i * TIEF + j]!.map((n) => knoten[n]!).find((k) => Math.abs(k.y - y) <= MENSCH.stufe));
+  /** Unten rennt er, im Bach watet er. */
+  const tempo = (a: Knoten, b: Knoten): number => MENSCH.tempo * (untenDrin(a.y) ? TUNNELWERTE.schnell : a.y < 0.05 && b.y < 0.05 && imWasser((a.x + b.x) / 2, (a.z + b.z) / 2) ? GARTENWERTE.waten : 1);
   for (const k of knoten) {
-    const i = zelle(k.x, BREIT), j = zelle(k.z, TIEF);
+    const i = spalte(k.x), j = zeile(k.z), unten = untenDrin(k.y), fest = nah(i, j), istFrei = (x: number, y: number, z: number): boolean => passt(x, y, z, fest);
+    if (k.nr % 100 === 0) yield;
     for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]] as const) {
       const n = an(i + dx, j + dz, k.y);
       // Schräg nur, wenn beide Seiten frei sind, sonst bliebe er an der Ecke hängen; und nie über eine dünne Stelle im Weg hinweg.
-      if (n && (!dx || !dz || (an(i + dx, j, k.y) && an(i, j + dz, k.y))) && istFrei((k.x + n.x) / 2, k.y, (k.z + n.z) / 2)) k.kanten.push({ nach: n.nr, art: 'gehen', kosten: (Math.hypot(dx, dz) * R) / MENSCH.tempo });
+      if (n && (!dx || !dz || (an(i + dx, j, k.y) && an(i, j + dz, k.y))) && (unten ? imTunnel((k.x + n.x) / 2, (k.z + n.z) / 2) : istFrei((k.x + n.x) / 2, k.y, (k.z + n.z) / 2))) k.kanten.push({ nach: n.nr, art: 'gehen', kosten: (Math.hypot(dx, dz) * R) / tempo(k, n) });
     }
+    if (unten) continue;
     for (const r of RICHTUNGEN) {
       if (an(i + r.x, j + r.z, k.y)) continue;
       const lohnt = Array.from({ length: WEGE.sprungweite }, (_, n) => n + 1).some((n) => {
         const a = i + r.x * n, b = j + r.z * n;
         return a >= 0 && b >= 0 && a < BREIT && b < TIEF && zellen[a * TIEF + b]!.some((m) => knoten[m]!.y > k.y - MENSCH.stufe && knoten[m]!.y <= k.y + 1.6);
       });
-      const oben = lohnt && springeProbe(netz, k, r);
+      const oben = lohnt && springeProbe(netz, k, r, imSprung(i, j));
       if (oben) k.kanten.push({ nach: oben.nach, art: 'springen', kosten: oben.dauer + WEGE.springen, richtung: r });
       for (const n of [1, 2]) {
         const x = k.x + r.x * n * R, z = k.z + r.z * n * R;
         if (!istFrei(x, k.y, z)) break;
-        const boden = flaecheUnter(x, z, k.y, FEST_GANZ)!, tief = k.y - boden.y, unten = tief > MENSCH.stufe ? an(i + r.x * n, j + r.z * n, boden.y) : undefined;
-        if (!unten || !istFrei(x, k.y - 0.3, z)) continue;
-        k.kanten.push({ nach: unten.nr, art: 'fallen', kosten: (n * R) / MENSCH.tempo + Math.sqrt((2 * tief) / MENSCH.schwerkraft) + WEGE.fallen, richtung: r });
+        const boden = flaecheUnter(x, z, k.y, fest)!, tief = k.y - boden.y, darunter = tief > MENSCH.stufe ? an(i + r.x * n, j + r.z * n, boden.y) : undefined;
+        if (!darunter || !istFrei(x, k.y - 0.3, z)) continue;
+        k.kanten.push({ nach: darunter.nr, art: 'fallen', kosten: (n * R) / MENSCH.tempo + Math.sqrt((2 * tief) / MENSCH.schwerkraft) + WEGE.fallen, richtung: r });
         break;
       }
     }
@@ -119,8 +157,9 @@ function baueNetz(): Netz {
   }
   return netz;
 }
-export const netz = einmal(baueNetz);
-const imMauseloch = einmal(() => Uint8Array.from(netz().knoten, (k) => (inMauer(k.x, k.z) ? 1 : 0)));
+/** `netzWeiter` rechnet ein kurzes Stück weiter; `true`, sobald das Netz steht. */
+export const { weiter: netzWeiter, ganz: netz } = inStuecken(baueNetz);
+const immerGedeckt = einmal(() => Uint8Array.from(netz().knoten, (k) => (untenDrin(k.y) || inMauer(k.x, k.z) ? 1 : 0)));
 
 // ---------------------------------------------------------------- Was gerade wo steht
 
@@ -129,7 +168,7 @@ export interface Lage {
   fest: readonly Flaeche[];
   /** Je Knoten: Hier steht ein Tischbein im Weg. */
   zu: Uint8Array;
-  /** Je Knoten: Hier sieht ihn das Alien nicht, weil ein Ding oder ein Mauseloch ihn verbirgt. */
+  /** Je Knoten: Hier sieht ihn das Alien nicht, weil ein Ding, ein Mauseloch oder der Boden ihn verbirgt. */
   deckt: Uint8Array;
 }
 /** Rechnet nur neu, wenn sich etwas bewegt hat. Je Bot-Fabrik einer, wie festmacher(). */
@@ -140,16 +179,16 @@ export function lagemacher(): (stand: Hausstand) => Lage {
     const { dinge, waende } = stand, jetzt = dinge.map((d) => `${d.lage}${d.x},${d.z}`).join() + waende.map((w) => (w ? 1 : 0)).join('');
     if (lage && jetzt === da) return lage;
     da = jetzt;
-    const { knoten, zellen } = netz(), zu = new Uint8Array(knoten.length), deckt = imMauseloch().slice();
+    const { knoten, zellen } = netz(), zu = new Uint8Array(knoten.length), deckt = immerGedeckt().slice();
     /** Alle Knoten in diesem Umkreis eines Grundrisses. */
     const um = (f: Flaeche, rand: number, tu: (k: Knoten) => void): void => {
-      for (let i = zelle(f.x - f.b / 2 - rand, BREIT); i <= zelle(f.x + f.b / 2 + rand, BREIT); i++) for (let j = zelle(f.z - f.t / 2 - rand, TIEF); j <= zelle(f.z + f.t / 2 + rand, TIEF); j++) for (const nr of zellen[i * TIEF + j]!) tu(knoten[nr]!);
+      for (let i = spalte(f.x - f.b / 2 - rand); i <= spalte(f.x + f.b / 2 + rand); i++) for (let j = zeile(f.z - f.t / 2 - rand); j <= zeile(f.z + f.t / 2 + rand); j++) for (const nr of zellen[i * TIEF + j]!) tu(knoten[nr]!);
     };
     for (const d of dinge) {
       if (d.lage !== 'steht') continue;
       const f = dingFlaeche(d.nr, d);
-      um(f, 0, (k) => { if (k.y < 0.5 && liegtUeber(f, k.x, k.z)) deckt[k.nr] = 1; });
-      for (const bein of dingBeine(d.nr, d)) um(bein, MENSCH.radius, (k) => { if (k.y < bein.y && Math.hypot(k.x - bein.x, k.z - bein.z) < bein.b / 2 + MENSCH.radius) zu[k.nr] = 1; });
+      um(f, 0, (k) => { if (Math.abs(k.y) < 0.5 && liegtUeber(f, k.x, k.z)) deckt[k.nr] = 1; });
+      for (const bein of dingBeine(d.nr, d)) um(bein, MENSCH.radius, (k) => { if (!untenDrin(k.y) && k.y < bein.y && Math.hypot(k.x - bein.x, k.z - bein.z) < bein.b / 2 + MENSCH.radius) zu[k.nr] = 1; });
     }
     return lage = { fest: festFuer(stand), zu, deckt };
   };
@@ -224,7 +263,7 @@ export function geradeFrei({ knoten, zellen }: Netz, { fest }: Lage, a: Punkt3, 
   const n = Math.ceil(weit(a, b) / (R / 2));
   for (let i = 1; i < n; i++) {
     const x = a.x + ((b.x - a.x) * i) / n, z = a.z + ((b.z - a.z) * i) / n;
-    if (!zellen[zelle(x, BREIT) * TIEF + zelle(z, TIEF)]!.some((m) => Math.abs(knoten[m]!.y - b.y) < 0.1) || !passt(x, b.y, z, fest)) return false;
+    if (!zellen[spalte(x) * TIEF + zeile(z)]!.some((m) => Math.abs(knoten[m]!.y - b.y) < 0.1) || !passt(x, b.y, z, fest)) return false;
   }
   return true;
 }

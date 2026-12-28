@@ -1,18 +1,22 @@
 /**
  * Die Karte der Menschen: das ganze Haus von oben, immer mit Norden oben, damit man es sich merken kann. Darauf die eigene Figur, die
- * anderen, was noch zu holen ist, und der Weg dorthin. Antippen macht sie groß, dann stehen auch die Gänge unter dem Boden darauf.
+ * anderen, was noch zu holen ist, und der Weg dorthin. Dazu die Löcher im Boden, jedes in der Farbe seines Tunnels: Gleiche Farbe heißt, sie
+ * hängen zusammen. Groß oder unter der Erde sieht man auch, wie. Im Garten rückt die Karte weg, bis die Tore darauf sind.
  *
  * Vom Alien steht hier nichts, auch nicht, wenn man es gerade sieht: Wo es ist, muss man hören und sehen.
  */
 import { memo, useEffect, useState, type ReactNode } from 'react';
 
-import { DURCHGAENGE, HOCHPLATTEN, INNEN, KAESTEN, KLEINHAUS, MAUER, MAUERN, MOEBEL, WAENDE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DURCHGAENGE, drinnen, HOCHPLATTEN, INNEN, KAESTEN, KLEINHAUS, MAUER, MAUERN, MOEBEL, WAENDE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { BAECHE, GARTENTORE, GRUND, HINDERNISSE, tormitte, UMRISS } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { alleSchluessel } from '@brauweg/schuhkarton-kern/jagd/tun';
+import { LOECHER, TUNNEL, untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { MenschId, Punkt, Rechteck, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { t } from '../../../i18n';
 import { beimDruck } from '../../oberflaeche/druck';
 import { FARBE, MENSCHFARBE } from '../../farben';
+import { NETZFARBEN } from '../modelle/formen';
 import type { Spielquelle, Ziel } from './lage';
 
 export interface Kartenlage {
@@ -24,6 +28,9 @@ export interface Kartenlage {
   ausgaenge: { nr: number; offen: boolean }[];
   /** Alle Schlüssel sind da: Ab jetzt zählen die Ausgänge. */
   alle: boolean;
+  /** Man steckt unter dem Boden, oder man ist schon im Garten. */
+  unten: boolean;
+  draussen: boolean;
 }
 const zehntel = (n: number): number => Math.round(n * 10) / 10;
 
@@ -37,6 +44,8 @@ export function kartenlage(sicht: Sicht, gier: number): Kartenlage | null {
     kaesten: KAESTEN.filter((k) => sicht.kaesten[k.nr]?.zustand === 'zu').map((k) => k.nr),
     ausgaenge: DURCHGAENGE.filter((d) => d.hinaus && ['offen', 'verriegelt'].includes(sicht.durchgaenge[d.nr]?.zustand ?? '')).map((d) => ({ nr: d.nr, offen: sicht.durchgaenge[d.nr]!.zustand === 'offen' })),
     alle: alleSchluessel(sicht.schluessel),
+    unten: untenDrin(f.y),
+    draussen: !untenDrin(f.y) && f.gang === null && !drinnen(f),
   };
 }
 
@@ -62,6 +71,29 @@ const Grundriss = memo(function Grundriss({ kaputt }: { kaputt: string }): React
   );
 });
 
+/** Rund ums Haus: Rasen, Zaun, Bäche, Hecken und was sonst im Weg steht. */
+const Gartenplan = memo(function Gartenplan(): ReactNode {
+  return (
+    <g>
+      <rect x={GRUND.x0 - 10} y={GRUND.z0 - 20} width={GRUND.x1 - GRUND.x0 + 20} height={GRUND.z1 - GRUND.z0 + 40} fill="#cfe0b8" />
+      <path d={`M${GRUND.x0} ${GRUND.z1}V${GRUND.z0}H${GRUND.x1}V${GRUND.z1}Z`} fill="#a9c987" stroke={FARBE.tinte} strokeWidth="1.2" />
+      <g fill="#8cc4d6">{BAECHE.map((r, i) => <Kasten key={i} r={r} />)}</g>
+      <g fill="#5e7f45">{HINDERNISSE.filter((h) => h.art === 'hecke').map((h) => <Kasten key={h.id} r={{ ...h, b: Math.max(h.b, 1.2), t: Math.max(h.t, 1.2) }} />)}</g>
+      <g fill={FARBE.tinte}>{HINDERNISSE.filter((h) => h.art === 'zaun').map((h) => <Kasten key={h.id} r={{ ...h, b: Math.max(h.b, 0.9), t: Math.max(h.t, 0.9) }} />)}</g>
+      <g fill="#c08a4c">{HINDERNISSE.filter((h) => h.art === 'kasten').map((h) => <Kasten key={h.id} r={{ ...h, b: Math.max(h.b, 1.4), t: Math.max(h.t, 1.4) }} />)}</g>
+      <rect x={UMRISS.x0} y={UMRISS.z0} width={UMRISS.x1 - UMRISS.x0} height={UMRISS.z1 - UMRISS.z0} fill={FARBE.tinte} />
+    </g>
+  );
+});
+/** Die Löcher im Boden, und mit `ganz` auch die Gänge dazwischen. */
+const Tunnelplan = memo(function Tunnelplan({ ganz, s }: { ganz: boolean; s: number }): ReactNode {
+  return (
+    <g strokeLinecap="round">
+      {ganz && [2.3, 1.2].map((dick, lage) => <g key={dick}>{TUNNEL.map(({ netz, a, b }, i) => <path key={i} d={`M${a.x} ${a.z}L${b.x} ${b.z}`} stroke={lage ? NETZFARBEN[netz] : FARBE.tinte} strokeWidth={dick} />)}</g>)}
+      {LOECHER.map((l, i) => <circle key={i} cx={l.x} cy={l.z} r={ganz ? 1.5 : 1.3 * s} fill={ganz ? FARBE.tinte : NETZFARBEN[l.netz]} stroke={ganz ? NETZFARBEN[l.netz] : FARBE.tinte} strokeWidth={ganz ? 1 : 0.6} />)}
+    </g>
+  );
+});
 const Schluessel = ({ x, z, s }: Punkt & { s: number }): ReactNode => (
   <g transform={`translate(${x} ${z}) scale(${s})`} fill="none" strokeLinecap="round"><path d="M0 0.4V3.6M0 3h1.7" stroke={FARBE.tinte} strokeWidth="2.6" /><circle cy="-1.1" r="1.7" stroke={FARBE.tinte} strokeWidth="2.9" /><path d="M0 0.4V3.6M0 3h1.7" stroke={FARBE.senf} strokeWidth="1.2" /><circle cy="-1.1" r="1.7" stroke={FARBE.senf} strokeWidth="1.5" /></g>
 );
@@ -72,18 +104,21 @@ const Tuer = ({ x, z, s, bereit, offen }: Punkt & { s: number; bereit: boolean; 
   </g>
 );
 
+/** Nur das Haus, oder mit dem Garten ringsum. Beide gleich geformt, sonst spränge die Karte in der Höhe. */
+const KARTE_HAUS = '-3 -3 74 53', KARTE_WEIT = '-17.5 -21 103 73.8';
+
 export function Kartenbild({ lage, weg, kaputt, gross }: { lage: Kartenlage; weg: readonly Punkt[]; kaputt: string; gross: boolean }): ReactNode {
   // Auf der großen Karte müssen die Zeichen nicht mehr so viel größer sein als das, was sie zeigen.
-  const { ich } = lage, s = gross ? 0.72 : 1;
+  const { ich, draussen } = lage, weit = gross || draussen, s = gross ? 0.8 : draussen ? 1.3 : 1;
   return (
-    <svg viewBox="-3 -3 74 53" aria-hidden="true" style={{ stroke: 'none' }}>
+    <svg viewBox={weit ? KARTE_WEIT : KARTE_HAUS} aria-hidden="true" style={{ stroke: 'none' }}>
+      {weit && <Gartenplan />}
       <Grundriss kaputt={kaputt} />
-      {gross && DURCHGAENGE.filter((d) => d.art === 'brett').map((d) => (
-        <g key={d.nr} stroke="#4a3f4d" fill="#4a3f4d"><path d={`M${d.a.x} ${d.a.z}L${d.b.x} ${d.b.z}`} fill="none" strokeWidth="0.5" strokeDasharray="1 1.1" /><circle cx={d.a.x} cy={d.a.z} r="0.9" /><circle cx={d.b.x} cy={d.b.z} r="0.9" /></g>
-      ))}
+      {!draussen && <Tunnelplan ganz={gross || lage.unten} s={s} />}
       {weg.length > 0 && <path d={`M${[ich, ...weg].map((p) => `${p.x} ${p.z}`).join('L')}`} fill="none" stroke={FARBE.pflaume} strokeWidth={gross ? 0.9 : 1.3} strokeDasharray={gross ? '1.6 1.3' : '2.2 1.8'} strokeLinejoin="round" />}
       {lage.ausgaenge.map(({ nr, offen }) => <Tuer key={nr} s={s} x={DURCHGAENGE[nr]!.a.x} z={DURCHGAENGE[nr]!.a.z} bereit={lage.alle} offen={offen} />)}
       {!lage.alle && lage.kaesten.map((nr) => <Schluessel key={nr} s={s} x={KAESTEN[nr]!.x} z={KAESTEN[nr]!.z} />)}
+      {weit && GARTENTORE.map((t) => { const { x, z } = tormitte(t); return <Tuer key={`tor${t.nr}`} s={s} x={x} z={z} bereit={draussen} offen={draussen} />; })}
       {lage.andere.map((a) => (
         <g key={a.id} transform={`translate(${a.x} ${a.z}) scale(${s})`} data-glas={a.glas || undefined}>
           {a.glas && <circle r="3.6" fill="#cfe5ea" stroke={FARBE.tinte} strokeWidth="0.8" />}

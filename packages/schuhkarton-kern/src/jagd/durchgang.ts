@@ -5,8 +5,8 @@
  *   Ist er verriegelt und sind alle Schlüssel da (kasten.ts), macht sich die Figur daran zu schaffen: tutAn = { art: 'ausgang', nr }, zustand 'knackt', bis sie losläuft oder er
  *   offen ist. Das Spiel dazu führt knacken.ts. Wer beim Aufgehen dabei ist, geht gleich hindurch, sonst bräuchte es genau im
  *   gefährlichsten Augenblick noch einen Druck.
- * Schreibt: durchgaenge (zustand, knackt), Mensch.gang/tutAn/zustand. Meldet: durchgang, ausgangOffen. Entkommen meldet runde.ts, wenn
- *   die Bewegung am anderen Ende ankommt.
+ * Schreibt: durchgaenge (zustand, knackt), Mensch.gang/tutAn/zustand. Meldet: durchgang, ausgangOffen. Den Ausbruch meldet runde.ts, wenn
+ *   die Bewegung am anderen Ende ankommt, und das Entkommen, wenn jemand durch ein Gartentor läuft.
  * Ausgelost wird in start(): DURCHGANG.offenHaus Ausgänge lassen sich öffnen, der Rest ist vernagelt. Bodenbretter sind immer offen.
  */
 import { DURCHGAENGE } from './arena.js';

@@ -1,7 +1,7 @@
 /**
  * Der Bot für das Alien.
  *
- * Er sieht k.sichtFuer(sitz) für den Sitz aus k.botSitze('alien'), also nur den Lichtkreis um seine Hand und niemanden im Versteck, und
+ * Er sieht k.sichtFuer(sitz) für den Sitz aus k.botSitze('alien'), also nur den Lichtkreis um seine Hand, niemanden im Versteck, aber jeden im Garten, und
  *   handelt mit k.handeln(sitz, aktion): 'hand' führt, 'greifen' packt zu und legt ab, 'schlag', 'horchen' und 'reparieren', dazu die Züge der Minispiele.
  *
  * Er weiß nur, was er gesehen oder erhorcht hat. Wer verschwindet, steht für ihn dort, wo er zuletzt war (Merker.gesehen), und das wird
@@ -12,7 +12,8 @@
  * Fair bleibt er durch Zahlen, die sich in der Runde nicht ändern: Reaktion, danebengetippte Griffe und Atempause, eine Schonzeit für
  *   Befreite und eine Grenze fürs Bewachen des Glases. Zahlen: bots/werte.ts.
  */
-import { DURCHGAENGE, INNEN, freieSicht, handweite, klemme } from '../arena.js';
+import { AUSGAENGE, GRUND, INNEN, drinnen, freieSicht, handweite, klemme } from '../arena.js';
+import { LOECHER, tunnelBei } from '../tunnel.js';
 import { alleSchluessel } from '../tun.js';
 import type { Aktion, BotKontext, MenschId, MenschSicht, Punkt, RegelteilFabrik, Sicht } from '../typen.js';
 import { ALIEN, DT, SCHLAG, SPIEL, lichtWeite } from '../werte.js';
@@ -26,8 +27,8 @@ interface Spielstand { seit: number; ab: number; dauer: number; nr: number; patz
 interface Gang { ort: Punkt; bis: number; ding: number | null }
 interface Merker {
   gesehen: Map<MenschId, Punkt & { um: number }>;
-  /** Das letzte Echo: Dort hat sich jemand bewegt. */
-  gehoert: (Punkt & { um: number }) | null;
+  /** Das letzte Echo: Dort hat sich jemand bewegt, oder er steckt darunter in einem Tunnel. */
+  gehoert: (Punkt & { um: number; unten: boolean }) | null;
   /** Dann horcht es, wenn es kann und niemanden sieht; null = darüber hat es noch nicht nachgedacht. */
   horchUm: number | null;
   /** Der jüngste Abdruck, dem er schon nachging. */
@@ -63,7 +64,7 @@ interface Merker {
 const greifbar = (f: MenschSicht): boolean => f.imGlas === null && !f.blinkt && f.zustand !== 'zappelt' && f.zustand !== 'im_glas';
 /** Seine Runde: vor jedem Ausgang und dazwischen, so dass das Licht dabei überall hinkommt. `nr`: der Ausgang dort. */
 const RUNDE: readonly (Punkt & { nr: number | null })[] = [
-  ...DURCHGAENGE.filter((d) => d.hinaus).map((d) => ({ x: klemme(d.a.x, 3, INNEN.x1 - 3), z: klemme(d.a.z, 3, INNEN.z1 - 3), nr: d.nr })),
+  ...AUSGAENGE.map((d) => ({ x: klemme(d.a.x, 3, INNEN.x1 - 3), z: klemme(d.a.z, 3, INNEN.z1 - 3), nr: d.nr })),
   ...[[27, 34], [28, 27], [12, 28], [45, 36], [53, 29], [58, 43], [38, 33], [25, 12], [18, 15], [27, 19], [44, 10], [57, 16], [40, 17]].map(([x, z]) => ({ x: x!, z: z!, nr: null })),
 ];
 
@@ -192,7 +193,7 @@ export const botAlienMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => ()
     for (const f of s.menschen) if (greifbar(f)) m.gesehen.set(f.id, { x: f.x, z: f.z, um: k.zeit });
     for (const e of s.ereignisse) {
       // Von mehreren Echos geht es dem nächsten nach.
-      if (e.art === 'echo' && (!m.gehoert || k.zeit - m.gehoert.um > JAGD.echoFolge || weit(e, hand) < weit(m.gehoert, hand))) m.gehoert = { x: e.x, z: e.z, um: k.zeit };
+      if (e.art === 'echo' && (!m.gehoert || k.zeit - m.gehoert.um > JAGD.echoFolge || weit(e, hand) < weit(m.gehoert, hand))) m.gehoert = { x: e.x, z: e.z, um: k.zeit, unten: e.unten };
       if (e.art === 'scheppern' && m.horchUm !== null) m.horchUm = Math.min(m.horchUm, k.zeit + st.reaktion[1]);
     }
     for (const { id, lage } of s.stand) {
@@ -208,18 +209,20 @@ export const botAlienMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => ()
   }
   const amVollenGlas = (s: Sicht, p: Punkt): boolean => s.glaeser.some((g) => g.insassen.length > 0 && weit(g, p) < JAGD.glasnah);
 
-  /** Wen es sich vornimmt: den Nächsten, und näher zählt, wer an einem Ausgang knackt oder jemanden befreit. */
+  /** Wen es sich vornimmt: den Nächsten, und näher zählt, wer im Garten rennt, an einem Ausgang knackt oder jemanden befreit. */
   function waehle(k: BotKontext, m: Merker, s: Sicht): MenschSicht | null {
     let bester: MenschSicht | null = null, wert = Infinity;
     for (const f of s.menschen) {
       if (!greifbar(f) || (m.schont.get(f.id) ?? 0) > k.zeit || (k.zeit < m.meidetBis && amVollenGlas(s, f))) continue;
-      const w = weit(f, s.alien.hand) - (f.zustand === 'knackt' || f.zustand === 'befreit' ? JAGD.knackt : 0)
+      const w = (drinnen(f) ? weit(f, s.alien.hand) : handweite(s.alien.hand, f) - JAGD.draussen) - (f.zustand === 'knackt' || f.zustand === 'befreit' ? JAGD.knackt : 0)
         + (m.ziel !== f.id ? 0 : k.zeit - m.zielSeit > JAGD.geduld ? 5 : -1.5);
       if (w < wert) { wert = w; bester = f; }
     }
     return bester;
   }
 
+  /** Daneben getippt, aber auf derselben Seite der Wand. */
+  const neben = (p: Punkt, um: Punkt): Punkt => (drinnen(um) ? imHaus(p) : { x: klemme(p.x, GRUND.x0, GRUND.x1), z: klemme(p.z, GRUND.z0, GRUND.z1) });
   const imHaus = (p: Punkt): Punkt => ({ x: klemme(p.x, INNEN.x0 + 0.1, INNEN.x1 - 0.1), z: klemme(p.z, INNEN.z0 + 0.1, INNEN.z1 - 0.1) });
 
   /** Niemand zu sehen. Verschwundene zuerst, dann das letzte Echo, dann Spuren, sonst seine Runde; und überall vielleicht ein Blick unter ein Ding. */
@@ -239,6 +242,14 @@ export const botAlienMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => ()
       // Unter dem ersten war niemand: Dann sieht es noch unter dem nächsten nach, bis es ihn vergisst.
       if (!versteck) m.gesehen.clear();
       return versteck ?? hin(letzter);
+    }
+    if (m.gehoert && frei(m.gehoert)) {
+      if (m.gehoert.unten) {
+        // Hinunter kommt es nicht. Es lauert dort, wo er am ehesten wieder herauskommt.
+        const p = m.gehoert, { netz } = tunnelBei(p.x, p.z).tunnel, loch = LOECHER.filter((l) => l.netz === netz && frei(l)).sort((a, b) => weit(a, p) - weit(b, p))[0];
+        m.gehoert = null;
+        if (loch) return { ort: { x: loch.x, z: loch.z }, ding: null, bis: k.zeit + handweite(hand, loch) / ALIEN.handTempo + inSpanne(JAGD.amLoch, zufall()) };
+      }
     }
     if (m.gehoert && frei(m.gehoert)) {
       const p = m.gehoert, nah = weit(p, hand) < licht * 0.6 && freieSicht(p, hand);
@@ -341,6 +352,8 @@ export const botAlienMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => ()
       m.daneben = k.zufall() < st.daneben ? { x: Math.cos(w) * r, z: Math.sin(w) * r } : null;
       m.faust = k.zufall() < st.faust;
     }
+    // Durch die Gartentür hinterher; gegriffen wird erst, wenn die Hand in der Nähe ist.
+    if (!drinnen(f) && handweite(hand, f) > JAGD.greifnah) { fuehre(f); return; }
     // Wer am Boden liegt, wird sofort gepackt.
     const liegt = f.zustand === 'geworfen';
     if (!liegt && (k.zeit < m.griffUm || k.zeit < m.ruheBis)) { fuehre(f); return; }
@@ -350,7 +363,7 @@ export const botAlienMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => ()
       return;
     }
     if (eigen.griffPause > 0) { fuehre(f); return; }
-    greife(m.daneben && f.tempo > 1 ? imHaus({ x: f.x + m.daneben.x, z: f.z + m.daneben.z }) : f, false);
+    greife(m.daneben && f.tempo > 1 ? neben({ x: f.x + m.daneben.x, z: f.z + m.daneben.z }, f) : f, false);
   }
 
   return {

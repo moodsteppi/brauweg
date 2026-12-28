@@ -5,8 +5,8 @@
  * `handeln()` herein; hinaus geht nur `sichtFuer()`. Gleicher Startwert, gleiche Sitze und gleiche Aktionen im selben Takt
  * ergeben dieselbe Runde.
  *
- * Selbst erledigt sie, was keinem Regelteil allein gehört: Uhr und Endspurt, die Bewegung, wer im Garten ankommt, `verdeckt` und
- * wohin die Hand soll.
+ * Selbst erledigt sie, was keinem Regelteil allein gehört: Uhr und Endspurt, die Bewegung, wer in den Garten ausbricht und wer durch ein Tor
+ * entkommt, `verdeckt` und wohin die Hand soll.
  */
 import { DURCHGAENGE, festmacher } from './arena.js';
 import { Eingabepuffer, menschSchritt, wirdGefuehrt } from './bewegung.js';
@@ -16,8 +16,9 @@ import type {
   Aktion, BotKontext, EreignisInhalt, Kontext, Mensch, Menschenzahl, MenschId, Regelteil, RegelteilFabrik, Sicht, Sitz, SitzVorgabe,
   Welt, Zahlen,
 } from './typen.js';
-import { deckungPruefen, entkommen, menschAnSitz, neueWelt } from './welt.js';
-import { DT, EREIGNISSE_MERKEN, RUNDE, zahlenFuer } from './werte.js';
+import { torBei } from './grund.js';
+import { deckungPruefen, entkommen, imGarten, menschAnSitz, neueWelt } from './welt.js';
+import { DT, EREIGNISSE_MERKEN, GARTENWERTE, RUNDE, zahlenFuer } from './werte.js';
 import { startwertFuer, zufallAus } from '../zufall.js';
 
 import { alienHand } from './alien-hand.js';
@@ -121,8 +122,8 @@ export class Runde {
     for (const { teil, k } of this.nach) teil.schritt(k, dt);
     // Noch einmal: Das Alien kann eben das Versteck hochgehoben oder jemanden ins Glas gesetzt haben.
     this.verdeckungPruefen();
-    // Wer beim Abpfiff schon im Fenster hängt, darf noch hinaus.
-    const fastDraussen = welt.menschen.some((f) => f.gang !== null && DURCHGAENGE[f.gang.nr]!.hinaus);
+    // Wer beim Abpfiff schon im Fenster hängt oder im Garten ist, hat noch einen Augenblick bis zum Tor.
+    const fastDraussen = welt.zeit < welt.uhr.dauer + GARTENWERTE.nachspiel && welt.menschen.some((f) => (f.gang !== null && DURCHGAENGE[f.gang.nr]!.hinaus) || (imGarten(f) && !wirdGefuehrt(f)));
     if (!welt.ergebnis && welt.uhr.rest <= 0 && !fastDraussen) welt.ergebnis = { sieger: 'alien', grund: 'zeitUm' };
     if (!welt.ergebnis) return;
     welt.uhr.frisch = welt.uhr.phase !== 'ende';
@@ -148,8 +149,8 @@ export class Runde {
       const f = menschAnSitz(this.welt, sitz);
       if (!f || f.ort === 'frei') return false;
       if (aktion.art === 'laufen') { this.puffer.get(sitz)!.lege(aktion, aktion.folge); return true; }
-      // In der Hand, im Glas, im Durchgang und auf der Nase bleibt nur das Zappeln.
-      if (aktion.art !== 'zappeln' && (wirdGefuehrt(f) || f.gang || f.liegt > 0)) return false;
+      // In der Hand, im Glas, im Durchgang und auf der Nase bleibt nur das Zappeln, im Glas dazu sein Spiel.
+      if (aktion.art !== 'zappeln' && aktion.art !== 'glasschlag' && (wirdGefuehrt(f) || f.gang || f.liegt > 0)) return false;
     }
     for (const { teil, k } of this.handelnde) if (teil.handeln(k, sitz, aktion)) return true;
     return false;
@@ -205,8 +206,10 @@ export class Runde {
       const ort = { x: f.x, y: f.y, z: f.z };
       if (v.art === 'sprung') this.melde({ art: 'sprung', mensch: f.id, ...ort });
       else if (v.art === 'landung') this.melde({ art: 'landung', mensch: f.id, hoehe: Math.max(0, v.hoehe), ...ort });
-      else if (DURCHGAENGE[v.nr]!.hinaus) entkommen({ melde: (e) => this.melde(e) }, f);
+      else if (DURCHGAENGE[v.nr]!.hinaus) this.melde({ art: 'ausbruch', mensch: f.id, durchgang: v.nr, ...ort });
     }
+    const tor = imGarten(f) && !wirdGefuehrt(f) && f.liegt === 0 ? torBei(f) : null;
+    if (tor !== null) entkommen({ melde: (e) => this.melde(e) }, f, tor);
   }
 
   private verdeckungPruefen(): void {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Group, Vector3 } from 'three';
 
-import { freieSicht, INNEN, KLEINHAUS, MAUER, STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { GRUND, freieSicht, INNEN, KLEINHAUS, MAUER, STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import type { Punkt } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { Gangart } from './gangart';
@@ -18,7 +18,9 @@ const am = (k: Koerperweg, ort: Punkt, sekunden: number, je?: () => void): void 
 describe('Der Weg des Körpers', () => {
   it('kennt Mauern, das kleine Haus und den Rand', () => {
     expect(platzDa(27, 34)).toBe(true);
-    for (const [x, z] of [[MAUER.x, 5], [5, MAUER.z], [(KLEINHAUS.x0 + KLEINHAUS.x1) / 2, (KLEINHAUS.z0 + KLEINHAUS.z1) / 2], [INNEN.x0 + 0.5, 20], [-3, 20]] as const) expect(platzDa(x, z), `${x}/${z}`).toBe(false);
+    // Im Garten hat es Platz, dorthin läuft es den Ausbrechern nach.
+    expect(platzDa(20, -8)).toBe(true);
+    for (const [x, z] of [[MAUER.x, 5], [5, MAUER.z], [(KLEINHAUS.x0 + KLEINHAUS.x1) / 2, (KLEINHAUS.z0 + KLEINHAUS.z1) / 2], [INNEN.x0 + 0.5, 30], [GRUND.x0 + 0.5, 20]] as const) expect(platzDa(x, z), `${x}/${z}`).toBe(false);
   });
 
   it('folgt der Hand durch alle Zimmer und geht dabei nie durch Mauern oder Möbel', () => {

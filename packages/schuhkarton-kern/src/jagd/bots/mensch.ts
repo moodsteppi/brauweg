@@ -12,9 +12,12 @@
  * Laufen ohne `folge` gilt bis zur nächsten Aktion, auch der Sprungknopf: Wer noch einmal springen will, lässt ihn
  *   dazwischen los. Zahlen: bots/werte.ts.
  */
-import { DURCHGAENGE, GLASMASS, KAESTEN, KASTENMASS, flaecheUnter, freieSicht, istFrei, versteckBei } from '../arena.js';
+import { AUSGAENGE, DURCHGAENGE, GLASMASS, KAESTEN, KASTENMASS, flaecheUnter, freieSicht, istFrei, versteckBei } from '../arena.js';
 import { wirdGefuehrt } from '../bewegung.js';
+import { schlagUm, zeigtStelle } from '../glasspiel.js';
+import { GARTENTORE, drinnen, tormitte } from '../grund.js';
 import { wellenankunft } from '../horchen.js';
+import { untenDrin } from '../tunnel.js';
 import { alleSchluessel } from '../tun.js';
 import type { BotKontext, DurchgangZustand, Flaeche, GlasNr, Lauffigur, MenschSicht, Punkt, Punkt3, RegelteilFabrik, Sicht } from '../typen.js';
 import { DT, HORCHEN, MENSCH } from '../werte.js';
@@ -27,6 +30,8 @@ type Vorhaben = { knoten: number; ort: Punkt3; seit: number } & (
   | { art: 'schluessel'; nr: number }
   | { art: 'hinaus'; nr: number }
   | { art: 'befreien'; glas: GlasNr }
+  /** Draußen: durch dieses Gartentor. */
+  | { art: 'tor'; nr: number }
   /** In Deckung oder ins Dunkle. Danach wartet er dort, bis die Hand weg ist. */
   | { art: 'fort' }
 );
@@ -61,10 +66,10 @@ interface Merker {
   tippUm: number;
   versatz: Punkt;
   knack: Knackhand;
+  /** Im Glas: der nächste Schlag, so genau, wie es ihm gelingt. */
+  glas: { seit: number; nr: number; um: number } | null;
 }
 type Bild = { s: Sicht; ich: MenschSicht; f: Lauffigur; m: Merker; k: BotKontext; sitz: number; lage: Lage };
-
-const AUSGAENGE = DURCHGAENGE.filter((d) => d.hinaus);
 
 export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => () => {
   const st: MenschStaerke = MENSCHEN[staerke];
@@ -72,7 +77,7 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
   const neu = (k: BotKontext): Merker => ({
     gesehenUm: k.zeit, kennt: new Map(), laune: DURCHGAENGE.map(() => k.zufall() * VORHABEN.laune), kastenLaune: KAESTEN.map(() => k.zufall() * VORHABEN.laune), vorhaben: null, weg: [], neuUm: 0, gesuchtUm: -Infinity,
     uebergangSeit: null, hobAb: false, gesperrt: new Map(), gefahr: null, flucht: null, wartetBis: 0, ueberlegtBis: 0,
-    steckt: { x: 0, z: 0, seit: 0, zuletzt: 0 }, springt: false, welle: null, tippUm: 0, versatz: { x: 0, z: 0 }, knack: neueKnackhand(),
+    steckt: { x: 0, z: 0, seit: 0, zuletzt: 0 }, springt: false, welle: null, tippUm: 0, versatz: { x: 0, z: 0 }, knack: neueKnackhand(), glas: null,
   });
   const laufe = ({ k, sitz, m }: Bild, x: number, z: number, springen = false): void => {
     k.handeln(sitz, { art: 'laufen', x, z, springen });
@@ -90,8 +95,8 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
   }
   /** Ist das Alien da und kann etwas tun? */
   const alienDa = ({ alien }: Sicht): boolean => !pflichtVon(alien);
-  /** In seinem Licht, oder kurz davor. Mauern halten es auf. */
-  const imLicht = ({ s }: Bild, p: Punkt): boolean => { const h = handlicht(s.alien); return h !== null && weit(h, p) < h.licht + FLUCHT.vorsicht && freieSicht(h, p); };
+  /** In seinem Licht, oder kurz davor. Mauern halten es auf, und der Boden auch. */
+  const imLicht = ({ s }: Bild, p: Punkt3): boolean => { const h = handlicht(s.alien); return h !== null && !untenDrin(p.y) && weit(h, p) < h.licht + FLUCHT.vorsicht && freieSicht(h, p); };
 
   // -------------------------------------------------------------- Fliehen
 
@@ -120,7 +125,7 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
       if (k.zeit < m.flucht.bis && l > 0.25) { laufe(b, dx / l, dz / l, steckt(b)); return true; }
       m.flucht = null; m.neuUm = 0;
     }
-    if (f.hochzug || !f.amBoden) return false;
+    if (f.hochzug || !f.amBoden || untenDrin(f.y)) return false;
     // Unter dem Tisch zählt nur, ob die Hand genau diesen Tisch will.
     const schatten = alien.anlauf, unter = ich.geheim?.verdeckt ? versteckBei(ich.x, ich.y, ich.z, s.dinge)?.nr ?? null : null;
     const gilt = schatten && (unter === null ? schatten.ding === null && weit(schatten, ich) < FLUCHT.anlauf : schatten.ding === unter);
@@ -133,10 +138,10 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
     return true;
   }
 
-  /** Gleich läuft die Schallwelle über ihn hinweg: stehen bleiben und die Finger vom Riegel. Im Versteck findet sie ihn ohnehin nicht. */
+  /** Gleich läuft die Schallwelle über ihn hinweg: stehen bleiben und die Finger vom Riegel. Im Versteck findet sie ihn ohnehin nicht, unten und im Garten hilft Stillhalten nichts. */
   function still(b: Bild): boolean {
     const { s, ich, f, m, k } = b, w = s.alien.horcht;
-    if (!w || ich.geheim?.verdeckt || f.gang || f.hochzug || !f.amBoden) return false;
+    if (!w || ich.geheim?.verdeckt || !drinnen(ich) || f.gang || f.hochzug || !f.amBoden) return false;
     if (m.welle?.seit !== w.seit) m.welle = { seit: w.seit, haelt: k.zufall() < st.haeltStill };
     const da = wellenankunft(w, ich);
     if (!m.welle.haelt || k.zeit < da - STILL.vorher || k.zeit > da + HORCHEN.nachsicht + STILL.nachher) return false;
@@ -219,8 +224,19 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
     return beste;
   }
 
+  /** Das Gartentor, bei dem er am schnellsten ist. Hängt die Hand davor, ist es ein anderes. */
+  function zumTor({ m, k }: Bild, karte: Karte): Vorhaben | null {
+    let beste: Vorhaben | null = null, wert = Infinity;
+    for (const t of GARTENTORE) {
+      const ort = { ...tormitte(t), y: 0 }, knoten = knotenBei(netz(), ort, 2), w = knoten < 0 ? Infinity : karte.dauer[knoten]! - (m.vorhaben?.art === 'tor' && m.vorhaben.nr === t.nr ? VORHABEN.tortreue : 0);
+      if (w < wert) { wert = w; beste = { art: 'tor', nr: t.nr, knoten, ort, seit: k.zeit }; }
+    }
+    return beste;
+  }
+
   function vornehmen(b: Bild, karte: Karte): Vorhaben | null {
     const { s, ich, m, k } = b;
+    if (imGarten(ich)) return zumTor(b, karte);
     if (imLicht(b, ich)) {
       m.wartetBis = k.zeit + inSpanne(FLUCHT.nachwarten, k.zufall());
       const v = m.vorhaben, d = v?.art === 'hinaus' ? s.durchgaenge[v.nr]! : v?.art === 'schluessel' ? s.kaesten[v.nr]! : null, dran = d !== null && ich.zustand === 'knackt' && d.auf === d.riegel - 1 && d.fortschritt >= VORHABEN.gleichOffen;
@@ -254,8 +270,8 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
       const dx = p.x + (genau ? 0 : m.versatz.x) - f.x, dz = p.z + (genau ? 0 : m.versatz.z) - f.z, l = Math.hypot(dx, dz);
       if (l < (genau ? 0.14 : 0.35)) { m.weg.splice(0, bis + 1); return m.weg.length > 0 ? laufeWeg(b) : false; }
       if (f.amBoden && Math.abs(f.y - p.y) > 0.5) { m.weg = []; m.neuUm = 0; return true; }
-      // Kurz vor einer genauen Stelle langsamer, ein Takt ist 24 cm.
-      const t = genau ? Math.min(1, Math.max(0.2, l / 0.22)) : 1;
+      // Kurz vor einer genauen Stelle langsamer, ein Takt ist 24 cm, unten doppelt so viel.
+      const t = genau ? Math.min(1, Math.max(0.2, l / (untenDrin(f.y) ? 0.44 : 0.22))) : 1;
       laufe(b, (dx / l) * t, (dz / l) * t, steckt(b));
       if (k.zeit - m.steckt.seit > WEGE.aufgeben) { m.steckt.seit = k.zeit; m.neuUm = 0; m.versatz = { x: k.zufall() - 0.5, z: k.zufall() - 0.5 }; }
       return true;
@@ -292,6 +308,8 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
   /** Er ist da. false, wenn das Vorhaben erledigt oder hinfällig ist. */
   function tue(b: Bild, v: Vorhaben): boolean {
     const { s, ich, m, k, sitz } = b;
+    // Die letzten Zentimeter bis zum Zaun: geradeaus weiter.
+    if (v.art === 'tor') { const dx = v.ort.x - ich.x, dz = v.ort.z - ich.z, l = Math.hypot(dx, dz) || 1; laufe(b, dx / l, dz / l, steckt(b)); return true; }
     if (v.art === 'fort') { steh(b); return imLicht(b, ich) || k.zeit < m.wartetBis; }
     // Alle Schlüssel sind da, während er noch am letzten Kästchen sitzt: weiter zum Ausgang.
     const vorbei = v.art === 'schluessel' && alleSchluessel(s.schluessel);
@@ -306,6 +324,14 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
     return k.handeln(sitz, { art: 'tun' });
   }
 
+  /** Allein im Glas: auf die Stelle schlagen, die gerade leuchtet, wenn ihr Ring sitzt. Ganz genau trifft er nicht immer. */
+  function schlageGlas({ s, m, k, sitz }: Bild): void {
+    const g = s.ich.glasspiel, nr = g ? g.schlaege.findIndex((x, i) => x === null && schlagUm(g, i) > k.zeit - st.glas - DT) : -1;
+    if (!g || nr < 0) return;
+    if (m.glas?.seit !== g.seit || m.glas.nr !== nr) m.glas = { seit: g.seit, nr, um: schlagUm(g, nr) + (k.zufall() * 2 - 1) * st.glas };
+    if (k.zeit >= m.glas.um - DT / 2 && zeigtStelle(g, nr, k.zeit)) k.handeln(sitz, { art: 'glasschlag', stelle: nr, um: k.zeit });
+  }
+
   // -------------------------------------------------------------- Ein Takt
 
   function denke(b: Bild): void {
@@ -315,12 +341,15 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
       verwerfe(m); m.flucht = null; m.gefahr = null;
       // Im Glas bringt Zappeln nur etwas, wenn draußen jemand hilft.
       const lohnt = ich.zustand === 'zappelt' || (ich.imGlas !== null && s.glaeser[ich.imGlas]!.fortschritt > 0);
+      if (ich.imGlas !== null && !lohnt) schlageGlas(b);
       if (lohnt && k.zeit >= m.tippUm) { m.tippUm = k.zeit + VORHABEN.tippen * (0.8 + k.zufall() * 0.6); k.handeln(b.sitz, { art: 'zappeln' }); }
       return;
     }
     // Umgeworfen: Danach liegt er woanders und denkt neu nach.
     if (f.liegt > 0) { verwerfe(m); m.flucht = null; m.gefahr = null; m.neuUm = 0; return; }
     if (f.gang && !m.weg.length) { steh(b); return; }
+    // Draußen zählt nur noch das Tor.
+    if (imGarten(ich) && m.vorhaben?.art !== 'tor') { verwerfe(m); m.neuUm = 0; }
     if (flucht(b) || still(b)) return;
     const gebunden = m.uebergangSeit !== null || f.hochzug !== null || f.gang !== null || !f.amBoden, arbeitet = ich.zustand === 'knackt' || ich.zustand === 'befreit';
     // Kommt das Licht, entscheidet er sofort neu, sonst hin und wieder. Auch, wenn ihm eben das Versteck weggenommen wurde.
@@ -332,7 +361,7 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
       if (!gleich) {
         m.versatz = { x: (k.zufall() * 2 - 1) * st.ungenau, z: (k.zufall() * 2 - 1) * st.ungenau };
         // Ein neues Ziel sucht jeder erst einmal auf der Karte. Wer weg will, überlegt nicht.
-        m.ueberlegtBis = hell || neues?.art === 'fort' ? 0 : k.zeit + inSpanne(st.denken, k.zufall());
+        m.ueberlegtBis = hell || neues?.art === 'fort' || neues?.art === 'tor' ? 0 : k.zeit + inSpanne(st.denken, k.zufall());
       }
       m.vorhaben = neues && gleich ? { ...neues, seit: alt.seit } : neues;
       m.weg = neues ? wegNach(karte, neues.knoten) : [];
@@ -375,6 +404,8 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
   };
 };
 export const botMensch = botMenschMit('mittel');
+
+const imGarten = (p: Punkt3): boolean => !untenDrin(p.y) && !drinnen(p);
 
 /** Die nächste Stelle des Wegenetzes, auf die er fällt, wenn er geradeaus losläuft, ohne unterwegs anzustoßen. */
 function hinunter(ich: Punkt3, fest: readonly Flaeche[]): Knoten | null {

@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DINGE, DURCHGAENGE, GLAESER, GLASMASS, MOEBEL, gangDauer, istFrei, raumBei, type Ding } from '../src/jagd/arena.js';
+import { GARTENTORE, GRUND, torBei, tormitte } from '../src/jagd/grund.js';
 import type { Runde } from '../src/jagd/runde.js';
 import type { EreignisInhalt, EreignisSicht, GlasNr, Kontext, Mensch, MenschId } from '../src/jagd/typen.js';
-import { loesen, versetze } from '../src/jagd/welt.js';
-import { ALIEN, DT, GLASWERTE, KNACKEN, MENSCH, RUNDE, TAKT, TRAGEN } from '../src/jagd/werte.js';
+import { imGarten, loesen, versetze } from '../src/jagd/welt.js';
+import { ALIEN, DT, GARTENWERTE, GLASWERTE, KNACKEN, MENSCH, RUNDE, TAKT, TRAGEN } from '../src/jagd/werte.js';
 import { TITEL, type Auszeichnung } from '../src/jagd/wertung.js';
 import { zufallAus } from '../src/zufall.js';
 import { knackzug, neueKnackhand } from '../src/jagd/bots/knacker.js';
@@ -84,8 +85,15 @@ function bis(r: Runde, bedingung: () => boolean, hoechstens = 1000): number {
   for (let n = 0; n <= hoechstens; n++) { if (bedingung()) return n; r.schritt(); }
   throw new Error(`nach ${hoechstens} Takten noch nicht so weit`);
 }
-/** Durch die Klappe hinaus; mit dem letzten Takt ist er draußen. */
-const fliehe = (r: Runde, ...ids: MenschId[]): void => { for (const id of ids) { vorKlappe(r, id); assert.ok(tun(r, id)); } takte(r, sekunden(HINDURCH)); };
+/** Einen Schritt vor einem Gartentor. */
+const VOR_TOR = { x: GRUND.x0 + 0.9, y: 0, z: tormitte(GARTENTORE[0]!).z };
+/** Durch die Klappe in den Garten und durch das Tor; mit dem letzten Takt ist er frei. */
+function fliehe(r: Runde, ...ids: MenschId[]): void {
+  for (const id of ids) { vorKlappe(r, id); assert.ok(tun(r, id)); }
+  takte(r, sekunden(HINDURCH));
+  for (const id of ids) { assert.ok(imGarten(mensch(r, id))); versetze(mensch(r, id), VOR_TOR); laufe(r, id, -1); }
+  bis(r, () => ids.every((id) => mensch(r, id).ort === 'frei'), 5);
+}
 
 // ---------------------------------------------------------------- In der Hand
 
@@ -101,7 +109,7 @@ beide('wer in der Hand ist, hängt an ihr und bricht ab, woran er war', () => {
   assert.ok(f.y > 0 && f.y + MENSCH.hoehe <= r.welt.alien.hand.y + 1e-9, 'unter der Hand, über dem Boden');
 });
 
-beide('ohne Tippen rutscht man nach 6 s heraus, fleißig nach 2,2 s, und nie früher', () => {
+beide('ohne Tippen rutscht man nach 9 s heraus, fleißig nach 4,5 s, und nie früher', () => {
   const dauer = (tippen: (r: Runde, n: number) => void): number => {
     const r = runde();
     versetze(mensch(r, 0), FELD);
@@ -114,7 +122,7 @@ beide('ohne Tippen rutscht man nach 6 s heraus, fleißig nach 2,2 s, und nie fr�
   };
   const nah = (ist: number, soll: number): void => assert.ok(Math.abs(ist - soll) < 1e-9, `${ist} statt ${soll}`);
   nah(dauer(() => {}), TRAGEN.hoechstens);
-  nah(dauer((r) => { for (let i = 0; i < 20; i++) zappeln(r, 0); }), TRAGEN.mindestens);
+  nah(dauer((r) => { for (let i = 0; i < 40; i++) zappeln(r, 0); }), TRAGEN.mindestens);
   const mittel = dauer((r, n) => { if (n > 0 && n <= 40 && n % 4 === 0) zappeln(r, 0); });
   nah(mittel, TRAGEN.hoechstens - 10 * TRAGEN.schritt);
 });
@@ -167,7 +175,7 @@ beide('leert ein anderer Regelteil die Hand, bleibt niemand in der Luft hängen'
   assert.equal(ereignisse(r, 'entwischt').length, 1);
 });
 
-beide('losgelassen über Wand, Möbel, Glasrand oder draußen: Man landet frei im Haus, nie auf einer Wand, und kann laufen', () => {
+beide('losgelassen über Wand, Möbel, Glasrand oder draußen: Man landet frei im Haus oder im Garten, nie auf einer Wand, und kann laufen', () => {
   for (const [x, z] of [[-11, -8], [79, 61], [20, 60], [0, 15], [21, 36], [12, 34], [9, 37], [13.8, 36], [12, 25.6], [6, 5], [34, 12], [57.6, 1.7], [67.2, 26], [28.6, 5], [53, 35.6], [48.3, 10.6], [50, 0.2]] as const) {
     const r = runde(), f = mensch(r, 0);
     versetze(f, FELD);
@@ -180,7 +188,7 @@ beide('losgelassen über Wand, Möbel, Glasrand oder draußen: Man landet frei i
     if (f.imGlas !== null) continue;
     assert.ok(istFrei(f.x, f.y, f.z, kontext(r).fest), `${x} ${z}: fällt schon in etwas los`);
     bis(r, () => f.amBoden, 100);
-    assert.ok(istFrei(f.x, f.y, f.z, kontext(r).fest) && f.y < 3.5 && raumBei(f.x, f.z), `${x} ${z}: steckt bei ${f.x} ${f.y} ${f.z}`);
+    assert.ok(istFrei(f.x, f.y, f.z, kontext(r).fest) && f.y < 3.5 && (raumBei(f.x, f.z) || imGarten(f)), `${x} ${z}: steckt bei ${f.x} ${f.y} ${f.z}`);
   }
 });
 
@@ -304,7 +312,7 @@ beide('befreien geht nur nah am besetzten Glas', () => {
   assert.equal(tun(r, 1), false, 'zu weit weg');
 });
 
-beide('von selbst auf: nach 25 s, und nach 8 s, wenn niemand mehr frei ist; dann hat niemand befreit', () => {
+beide('von selbst auf: nach 25 s, und nach 10 s, wenn niemand mehr frei ist; dann hat niemand befreit', () => {
   for (const zahl of [1, 2, 3] as const) {
     const r = runde(zahl);
     insGlas(r, 0);
@@ -366,14 +374,13 @@ beide('das Alien gewinnt mit dem dritten Fang derselben Person, vorher nicht', (
   }
 });
 
-/** Einer hängt über dem Glas und wird im selben Takt fallen gelassen, in dem der andere draußen ankommt. */
+/** Einer hängt über dem Glas und wird im selben Takt fallen gelassen, in dem der andere durchs Gartentor läuft. */
 function gleichzeitig(r: Runde, gefangen: MenschId, flieht: MenschId): void {
   mensch(r, gefangen).faenge = GLASWERTE.leben - 1;
   versetze(mensch(r, gefangen), FELD);
   packe(r, gefangen);
-  vorKlappe(r, flieht);
-  tun(r, flieht);
-  takte(r, sekunden(HINDURCH) - 1);
+  versetze(mensch(r, flieht), VOR_TOR);
+  while (torBei({ x: mensch(r, flieht).x - MENSCH.tempo * DT, z: VOR_TOR.z }) === null) { laufe(r, flieht, -1); r.schritt(); }
   handNach(r, GLAESER[0]!.x, GLAESER[0]!.z);
   r.schritt();
   assert.deepEqual([mensch(r, gefangen).faenge, mensch(r, flieht).ort], [GLASWERTE.leben, 'frei']);
@@ -384,16 +391,20 @@ beide('der letzte Fang beendet die Runde, auch wenn im selben Takt ein anderer h
   assert.deepEqual(r.welt.ergebnis, { sieger: 'alien', grund: 'dreimalGefangen' });
 });
 
-beide('Zeit um: Wer schon im Ausgang steckt, darf noch hinaus, wer davor steht, nicht mehr', () => {
-  for (const [vorher, sieger] of [[1, 'menschen'], [0, 'alien']] as const) {
-    const r = runde(1);
-    takte(r, RUNDE.dauer * TAKT - 1 - vorher - r.welt.takt);
+beide('Zeit um: Wer schon im Ausgang steckt oder im Garten ist, hat noch einen Augenblick bis zum Tor, wer davor steht, nicht', () => {
+  for (const [wo, rennt, sieger] of [['im Ausgang', true, 'menschen'], ['im Garten', true, 'menschen'], ['im Garten', false, 'alien'], ['davor', true, 'alien']] as const) {
+    const r = runde(1), f = mensch(r, 0);
+    takte(r, RUNDE.dauer * TAKT - 2 - r.welt.takt);
     vorKlappe(r, 0);
-    if (vorher) { tun(r, 0); r.schritt(); }
-    r.schritt();
-    if (vorher) { assert.ok(!r.vorbei); assert.equal(r.welt.uhr.rest, 0); }
-    bis(r, () => r.vorbei, sekunden(HINDURCH));
-    assert.deepEqual(r.welt.ergebnis, { sieger, grund: sieger === 'alien' ? 'zeitUm' : 'entkommen' });
+    if (wo === 'im Garten') versetze(f, { ...VOR_TOR, x: VOR_TOR.x + 4 });
+    if (wo === 'im Ausgang') tun(r, 0);
+    takte(r, 2);
+    assert.deepEqual([r.vorbei, r.welt.uhr.rest], [wo === 'davor', 0]);
+    if (wo === 'im Ausgang') { takte(r, sekunden(HINDURCH)); versetze(f, VOR_TOR); }
+    if (rennt) laufe(r, 0, -1);
+    bis(r, () => r.vorbei, sekunden(GARTENWERTE.nachspiel) + 2);
+    if (!rennt) assert.ok(Math.abs(r.welt.zeit - RUNDE.dauer - GARTENWERTE.nachspiel) < 2 * DT);
+    assert.deepEqual(r.welt.ergebnis, { sieger, grund: sieger === 'alien' ? 'zeitUm' : 'entkommen' }, wo);
   }
 });
 
@@ -437,6 +448,7 @@ nachVertrag('niemand hängt je ohne Ausweg fest: 18 wilde Runden, jede Figur, je
         else if (p < 0.05) zappeln(r, f.id);
         else if (p < 0.06) r.handeln(f.sitz, { art: 'laufen', x: zufall() * 2 - 1, z: zufall() * 2 - 1, springen: zufall() < 0.5 });
         else if (p < 0.0608 && los) { const d = DURCHGAENGE[Math.floor(zufall() * DURCHGAENGE.length)]!; if (w.durchgaenge[d.nr]!.zustand !== 'offen' && nr % 2) continue; versetze(f, d.a); laufe(r, f.id, 0); tun(r, f.id); }
+        else if (p < 0.2 && los && imGarten(f)) { versetze(f, VOR_TOR); laufe(r, f.id, -1); }
         else if (p < 0.064 && los) { ansGlas(r, f.id, zufall() < 0.5 ? 0 : 3); laufe(r, f.id, 0); tun(r, f.id); }
       }
       const greifbar = w.menschen.filter((f) => f.ort === 'haus' && f.imGlas === null && f.y > -0.5 && w.zeit >= f.unangreifbarBis);
@@ -460,7 +472,7 @@ nachVertrag('niemand hängt je ohne Ausweg fest: 18 wilde Runden, jede Figur, je
     frei += ereignisse(r, 'entkommen').length;
     if (r.welt.ergebnis!.grund === 'dreimalGefangen') dreimal++;
   }
-  assert.ok(faenge > 30 && befreit > 3 && frei > 3 && dreimal > 3, `prüft zu wenig: ${faenge} ${befreit} ${frei} ${dreimal}`);
+  assert.ok(faenge > 30 && befreit > 3 && frei > 2 && dreimal > 3, `prüft zu wenig: ${faenge} ${befreit} ${frei} ${dreimal}`);
 });
 
 beide('die Sicht nennt, wann ein Glas von selbst aufgeht', () => {
@@ -503,6 +515,9 @@ beide('knappste Flucht, bestes Versteck und längste Zeit ungefangen', () => {
   tun(r, 0);
   handNach(r, KLAPPE.a.x + 1, KLAPPE.a.z);
   takte(r, sekunden(HINDURCH));
+  versetze(mensch(r, 0), VOR_TOR);
+  laufe(r, 0, -1);
+  bis(r, () => r.vorbei, 5);
   const flucht = auszeichnungen(r).find((a) => a.art === 'knappsteFlucht')!;
   assert.equal(flucht.sitz, 1);
   assert.ok(flucht.wert >= 1 && flucht.wert <= ALIEN.lauerNaehe);

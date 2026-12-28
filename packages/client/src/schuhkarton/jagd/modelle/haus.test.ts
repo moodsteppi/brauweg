@@ -3,6 +3,7 @@ import { InstancedMesh, Matrix4, Mesh, PerspectiveCamera, SkinnedMesh, Vector3, 
 import { describe, expect, it } from 'vitest';
 
 import { DINGE, DINGMASS, DURCHGAENGE, INNEN, KAESTEN, KASTENMASS, KLEINHAUS, LOCHHOEHE, MAUER, MAUERN, MAUSELOECHER, MOEBEL, OEFFNUNG, STATIONEN, TUEREN, WAENDE, WAND, type Durchbruch } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { LOECHER } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { DingArt, DingStand, DurchgangSicht, DurchgangZustand, KastenSicht, Krater, Raum, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { station } from '../../modelle/alien/pflicht';
@@ -44,7 +45,7 @@ const richtungZu = (art: SpielArt, x: number, z: number): number => { const { or
 const hoechste = (l: readonly Vector3[]): number => Math.max(-9, ...l.map((e) => e.y));
 
 describe('Das Haus', () => {
-  it.each([['hoch', 'mensch', 66_000], ['hoch', 'alien', 56_000], ['niedrig', 'mensch', 50_000], ['niedrig', 'alien', 42_000]] as const)('kostet bei Güte %s in der Sicht %s je Zimmer drei Zeichenaufrufe und im Ganzen weniger als %i Dreiecke', (guete, rolle, grenze) => {
+  it.each([['hoch', 'mensch', 98_000], ['hoch', 'alien', 82_000], ['niedrig', 'mensch', 74_000], ['niedrig', 'alien', 60_000]] as const)('kostet bei Güte %s in der Sicht %s je Zimmer drei Zeichenaufrufe und im Ganzen weniger als %i Dreiecke', (guete, rolle, grenze) => {
     const h = hausFuer(rolle, guete);
     expect(netze(h)).toHaveLength(15);
     expect(dreiecke(h)).toBeLessThan(grenze);
@@ -98,7 +99,7 @@ describe('Das Haus', () => {
     // So flach, dass jeder darüberläuft. Die Platte des Riesentischs hängt hoch darüber.
     const moebel = MOEBEL.map((m) => ueber(m, 0.55));
     for (const art of ['kabel', 'socken', 'rohr', 'muell', 'katze', 'teller', 'buecher', 'lampe'] as const) {
-      const s = STATIONEN[art], da = p.filter((e) => Math.hypot(e.x - s.x, e.z - s.z) < 2.6 && e.y > 0.005 && e.y < 5 && KAESTEN.every((k) => Math.hypot(e.x - k.x, e.z - k.z) > 1) && !moebel.some((m) => m(e)));
+      const s = STATIONEN[art], da = p.filter((e) => Math.hypot(e.x - s.x, e.z - s.z) < 2.6 && e.y > 0.005 && e.y < 5 && [...KAESTEN, ...LOECHER].every((k) => Math.hypot(e.x - k.x, e.z - k.z) > 1.1) && !moebel.some((m) => m(e)));
       expect(da.length, art).toBeGreaterThan(20);
       expect(hoechste(da), art).toBeLessThan(0.2);
     }
@@ -198,8 +199,8 @@ describe('Was der Schlag anrichtet', () => {
     const h = hausFuer('mensch'), klein = { x: 13, z: 37, b: 16.3, t: 12.3 };
     h.waende(WAENDE.map(() => 10), 12); h.aktualisieren(0);
     const moebel = MOEBEL.map((m) => ueber(m, 0.3)), rest = ecken(h).filter((e) => ueber(klein, 0)(e) && e.y > 0.36 && !moebel.some((m) => m(e)));
-    // Kästchen und Schlüssel, die dort stehen, sind keine Wand.
-    expect(rest.filter((e) => KAESTEN.every((k) => Math.hypot(e.x - k.x, e.z - k.z) > 1.2))).toEqual([]);
+    // Kästchen, Schlüssel und die Leitern der Löcher, die dort stehen, sind keine Wand.
+    expect(rest.filter((e) => [...KAESTEN, ...LOECHER].every((k) => Math.hypot(e.x - k.x, e.z - k.z) > 1.2))).toEqual([]);
     h.entsorgen();
   });
 

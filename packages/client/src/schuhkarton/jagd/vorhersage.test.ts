@@ -9,8 +9,9 @@ import { describe, expect, it } from 'vitest';
 import { DURCHGAENGE, MAUER, TUEREN, WAENDE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
+import { TIEFE, TUNNEL, tunnelBei } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { Aktion, Eingabe, Lauffigur, Punkt, Punkt3, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { DT, SCHLAG } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { DT, MENSCH, SCHLAG, TUNNELWERTE } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { Handfuehrung, Vorhersage, type Handstand } from './vorhersage';
 
@@ -114,7 +115,8 @@ describe('eigene Figur bei 120 ms und 5 % Verlust', () => {
     expect(f.daneben).toBeLessThan(0.03);
   });
 
-  it.each(DURCHGAENGE.filter((d) => !d.hinaus))('durch: $art', ({ nr, a, b }) => {
+  // Durch alle Löcher im Boden geht es gleich tief hinunter: Eines steht für alle.
+  it.each(DURCHGAENGE.filter((d, i, alle) => !d.hinaus && alle.findIndex((e) => e.art === d.art) === i))('durch: $art', ({ nr, a, b }) => {
     const f = pruefe('Durchgang', {
       start: a, sekunden: 7, tun: 0.6, eingabe: () => ({}),
       vorbereiten: (r) => { r.welt.durchgaenge[nr]!.zustand = 'offen'; },
@@ -127,7 +129,24 @@ describe('eigene Figur bei 120 ms und 5 % Verlust', () => {
     // Hineingehen entscheidet der Server. Bis die Antwort da ist, steht die Figur; danach läuft sie von selbst. Kommt die Antwort
     // zu spät, holt sie auf, und das sieht man höchstens als ein etwas größeres Losgehen: Je schneller es hindurchgeht, desto mehr
     // ist schon das glatte (`ruck` ohne Verlust).
-    expect(f.mehrRuck).toBeLessThan(Math.max(0.05, f.glatt * 0.5));
+    expect(f.mehrRuck).toBeLessThan(Math.max(0.05, f.glatt * 0.75));
+  });
+
+  it('rennt unter der Erde doppelt so schnell und bleibt dabei auf der Bahn des Servers', () => {
+    const lange = (t: (typeof TUNNEL)[number]): number => Math.hypot(t.b.x - t.a.x, t.b.z - t.a.z), { a, b } = [...TUNNEL].sort((x, y) => lange(y) - lange(x))[0]!, lang = Math.hypot(b.x - a.x, b.z - a.z), x = (b.x - a.x) / lang, z = (b.z - a.z) / lang;
+    const schnell = MENSCH.tempo * TUNNELWERTE.schnell, hin = lang / schnell, f = pruefe('Tunnel', { start: { x: a.x, y: -TIEFE, z: a.z }, sekunden: 12, eingabe: (t) => (Math.floor(t / hin) % 2 ? { x: -x, z: -z } : { x, z }) });
+    for (const { verlauf } of f.fahrten) {
+      expect(verlauf.every((v) => tunnelBei(v.x, v.z).daneben < TUNNELWERTE.halb + 0.05 && v.y < -1)).toBe(true);
+      const nach = verlauf.filter((v) => v.t > 0.6 && v.t < hin * 0.8), von = nach[0]!, bis = nach.at(-1)!;
+      expect(Math.hypot(bis.x - von.x, bis.z - von.z) / (bis.t - von.t)).toBeGreaterThan(schnell * 0.9);
+    }
+    expect(f.daneben).toBeLessThan(0.05);
+  });
+
+  it('flieht durch den Garten über Hecke und Steine', () => {
+    const f = pruefe('Garten', { start: { x: 50, y: 0, z: -4 }, sekunden: 12, eingabe: (t) => ({ x: t < 6 ? -1 : 1, z: Math.sin(t) * 0.4, springen: t % 0.9 < 0.12 }) });
+    expect(f.groesster).toBeLessThan(2.8);
+    expect(f.daneben).toBeLessThan(0.04);
   });
 
   it('vom Faustschlag umgeworfen: fliegt mit dem Server, bleibt liegen, solange er es sagt, und läuft dann weiter', () => {

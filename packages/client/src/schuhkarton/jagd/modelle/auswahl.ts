@@ -6,9 +6,10 @@ import { baueDinge, type Dingmodell } from './dinge';
 import { baueGlas, type Glasmodell } from './glas';
 import { baueHaus, type Hausmodell } from './haus';
 import { baueSpuren, type Spurenmodell } from './spuren';
+import { baueTunnel, type Tunnelmodell } from './tunnelbau';
 import { baueWirkung, type Wirkungsmodell } from './wirkung';
 
-export type { Alien, Dingmodell, Glasmodell, Hausmodell, Jagdgesten, Menschfigur, Spurenmodell, Wirkungsmodell };
+export type { Alien, Dingmodell, Glasmodell, Hausmodell, Jagdgesten, Menschfigur, Spurenmodell, Tunnelmodell, Wirkungsmodell };
 
 export const JAGDMODELLE: {
   haus: (a: Bauart) => Hausmodell;
@@ -19,6 +20,7 @@ export const JAGDMODELLE: {
   alien: (a: Bauart) => Alien;
   gesten: (a: Alien, schweben?: Schweben) => Jagdgesten;
   wirkung: (a: Bauart) => Wirkungsmodell;
+  tunnel: (a: Bauart) => Tunnelmodell;
 } = {
   haus: baueHaus,
   dinge: baueDinge,
@@ -28,4 +30,5 @@ export const JAGDMODELLE: {
   alien: baueAlien,
   gesten: baueJagdgesten,
   wirkung: baueWirkung,
+  tunnel: baueTunnel,
 };

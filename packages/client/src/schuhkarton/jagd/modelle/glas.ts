@@ -5,6 +5,7 @@
  *   g.zustand('leer');  g.zustand('besetzt');
  *   g.zustand('aufschrauben', { fortschritt: 0.4 });
  *   g.zustand('springt_auf');                          klappt weg und bleibt offen, wie `leer`
+ *   g.zustand('besetzt', { risse: 0.5 });              so viele Sprünge hat der Gefangene schon hineingeschlagen
  *
  * Ursprung ist die Mitte der Unterkante, vorn ist +z: Dorthin schaut das Alien, der Deckel klappt nach hinten.
  * Die Figur stellt die Szene selbst hinein: auf `GLASINNEN.boden`, am besten auf einen der `GLASPLAETZE`.
@@ -26,7 +27,7 @@ export const GLASLAGEN: readonly Glaslage[] = ['leer', 'besetzt', 'aufschrauben'
 export interface Glasmodell extends Modell {
   gruppe: Group;
   /** Darf in jedem Bild gerufen werden; `fortschritt` 0 bis 1 zählt nur beim Aufschrauben. */
-  zustand: (lage: Glaslage, angaben?: { fortschritt?: number }) => void;
+  zustand: (lage: Glaslage, angaben?: { fortschritt?: number; /** 0 bis 1 */ risse?: number }) => void;
 }
 /** Wo die Figur stehen darf. */
 export const GLASINNEN = { boden: 0.07, radius: 0.5 } as const;
@@ -80,6 +81,31 @@ function folie(r: number, ecken: number): Form {
   return { p, n, i };
 }
 
+/** So viele Sprünge gibt es; jeder hängt an einem eigenen Knochen und ist da, sobald der groß wird: So kosten sie keinen Zeichenaufruf. */
+const SPRUENGE = 6;
+/** Ein Sprung auf der Glaswand: Von einer Stelle laufen gezackte Strahlen weg. Immer derselbe zu derselben Nummer. */
+function sprung(nr: number): Form {
+  const p: Vector3[] = [], n: Vector3[] = [], i: number[] = [], mitte = (nr * 2.4 + 0.35) % (2 * Math.PI), hoch = 0.42 + ((nr * 0.37) % 0.5);
+  const punkt = (w: number, y: number): number => {
+    const v = new Vector3(Math.sin(w), 0, Math.cos(w));
+    n.push(v);
+    p.push(v.clone().multiplyScalar(weite(y) + 0.012).setY(y));
+    return p.length - 1;
+  };
+  for (let s = 0; s < 6; s++) {
+    const richtung = (s / 6) * 2 * Math.PI + nr, lang = 0.2 + ((s * 7 + nr * 3) % 5) * 0.045;
+    let a: [number, number] | null = null;
+    for (let k = 0; k <= 3; k++) {
+      const t = k / 3, knick = k === 1 ? 0.35 : k === 2 ? -0.3 : 0, r = richtung + (s % 2 ? knick : -knick), dick = 0.022 * (1 - t) + 0.002;
+      const w = mitte + (Math.cos(r) * lang * t) / 0.8, y = Math.min(HALS, Math.max(0.1, hoch + Math.sin(r) * lang * t)), dw = (-Math.sin(r) * dick) / 0.8, dy = Math.cos(r) * dick;
+      const b: [number, number] = [punkt(w - dw, y - dy), punkt(w + dw, y + dy)];
+      if (a) i.push(a[0], b[0], a[1], a[1], b[0], b[1]);
+      a = b;
+    }
+  }
+  return { p, n, i };
+}
+
 function baue(guete: Guete): { fest: BufferGeometry; klar: BufferGeometry } {
   const f = new Werkbank(guete === 'hoch'), k = new Werkbank(guete === 'hoch');
   const n = (hoch: number): number => (f.fein ? hoch : Math.max(6, Math.round(hoch * 0.62)));
@@ -111,6 +137,7 @@ function baue(guete: Guete): { fest: BufferGeometry; klar: BufferGeometry } {
   wand(glanz(-0.72, 0.09, 0.25, 1.02, n(7)), '#ffffff', [0, 0, 0], { linie: 0, licht: 0.72 });
   wand(glanz(-0.47, 0.035, 0.5, 0.96, n(6)), '#ffffff', [0, 0, 0], { linie: 0, licht: 0.6 });
   wand(glanz(0.95, 0.045, 0.24, 0.72, n(6)), '#ffffff', [0, 0, 0], { linie: 0, licht: 0.45 });
+  for (let j = 0; j < SPRUENGE; j++) auf(k, 2 + j)(sprung(j), F.creme, [0, 0, 0], { linie: 0, licht: 0.9 });
   haut(folie(0.695, n(24)), '#dcebee', [0, 0.09, 0], { linie: 0 });
   // Luftlöcher; am Rand entlang, damit keines vor dem Gesicht liegt.
   for (let j = 0; j < 6; j++) {
@@ -144,7 +171,7 @@ const IM_GESICHT = { ort: new Vector3(0, 1.9, -0.9), weit: 3 } as const;
 
 export function baueGlas({ guete }: Bauart): Glasmodell {
   const muster = nimmMuster(guete), stoff = nimmRandstoff();
-  const gruppe = new Group(), traeger = new Group(), rumpf = new Bone(), deckel = new Bone(), feld = new Blickfeld(), kugel = new Sphere(undefined, 2.6), nase = new Vector3();
+  const gruppe = new Group(), traeger = new Group(), rumpf = new Bone(), deckel = new Bone(), spruenge = Array.from({ length: SPRUENGE }, () => new Bone()), feld = new Blickfeld(), kugel = new Sphere(undefined, 2.6), nase = new Vector3();
   const sicht = new Sichtgruppe((kamera) => {
     kugel.center.set(0, 1.4, 0).applyMatrix4(gruppe.matrixWorld);
     feld.setze(kamera);
@@ -154,8 +181,11 @@ export function baueGlas({ guete }: Bauart): Glasmodell {
   gruppe.name = 'glas';
   gruppe.add(sicht);
   sicht.inhalt.add(traeger);
-  traeger.add(rumpf, deckel);
-  const skelett = new Skeleton([rumpf, deckel], [new Matrix4(), new Matrix4().makeTranslation(-DECKEL[0], -DECKEL[1], -DECKEL[2])]);
+  traeger.add(rumpf, deckel, ...spruenge);
+  const skelett = new Skeleton([rumpf, deckel, ...spruenge], [new Matrix4(), new Matrix4().makeTranslation(-DECKEL[0], -DECKEL[1], -DECKEL[2]), ...spruenge.map(() => new Matrix4())]);
+  /** Auf Null geschrumpft liegt ein Sprung als Punkt in der Mitte und ist nicht zu sehen. */
+  const zeigeSpruenge = (risse: number): void => spruenge.forEach((b, j) => b.scale.setScalar(risse > 0 && risse * SPRUENGE >= j + (j ? 0 : -1) + 0.5 ? 1 : 0));
+  zeigeSpruenge(0);
   for (const [geometrie, material] of [[muster.fest, stoff.farbe], [muster.klar, muster.stoff]] as const) {
     const netz = new SkinnedMesh(geometrie, material);
     netz.bind(skelett, new Matrix4());
@@ -199,8 +229,9 @@ export function baueGlas({ guete }: Bauart): Glasmodell {
 
   return {
     gruppe,
-    zustand(neu, { fortschritt = 0 } = {}) {
+    zustand(neu, { fortschritt = 0, risse = 0 } = {}) {
       if (weg) return;
+      zeigeSpruenge(neu === 'leer' ? 0 : risse);
       if (neu !== lage || erstes) {
         zuklappen = neu === 'besetzt' && !erstes && (lage === 'leer' || lage === 'springt_auf');
         // Wer dazukommt, während das Glas längst offen ist, sieht keinen Deckel fliegen.

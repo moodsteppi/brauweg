@@ -69,7 +69,7 @@ describe('Wenig auf dem Schirm', () => {
 
 describe('Mensch', () => {
   it.each<[Bildname, string[]]>([
-    ['mensch', ['Springen']], ['zu', ['Springen']], ['schluesselFehlen', ['Springen']], ['kasten', ['Knacken', 'Springen']], ['riegel', ['Knacken', 'Springen']], ['brett', ['Runter', 'Springen']],
+    ['mensch', ['Springen']], ['zu', ['Springen']], ['schluesselFehlen', ['Springen']], ['kasten', ['Knacken', 'Springen']], ['riegel', ['Knacken', 'Springen']], ['brett', ['Runter', 'Springen']], ['unterLoch', ['Hoch', 'Springen']], ['tunnel', ['Springen']], ['garten', ['Springen']], ['glasspiel', []],
     ['klappe', ['Raus!', 'Springen']], ['fenster', ['Raus!', 'Springen']], ['luke', ['Raus!', 'Springen']], ['gitter', ['Raus!', 'Springen']],
     ['befreien', ['Befreien', 'Springen']], ['hand', ['Zappeln']], ['hilfe', ['Helfen']], ['imGlas', []], ['unterwegs', []], ['liegt', []], ['frei', []],
   ])('%s: %j', (name, soll) => { zeige(name); expect(knoepfe()).toEqual(soll); });
@@ -228,7 +228,7 @@ describe('Alien', () => {
     zeige('alien');
     const { alien, zeit } = jetzt!, pfeile = (): number => screen.queryAllByRole('img', { name: 'Hier hat sich jemand bewegt' }).length;
     imBild = false;
-    gehoert = { echos: [{ mensch: 0, x: alien.hand.x + 9, z: alien.hand.z, um: zeit }, { mensch: 0, x: alien.hand.x + 9, z: alien.hand.z + 1, um: zeit }, { mensch: 2, x: alien.hand.x, z: alien.hand.z - 9, um: zeit }], gescheppert: null };
+    gehoert = { echos: [{ mensch: 0, x: alien.hand.x + 9, z: alien.hand.z, um: zeit }, { mensch: 0, x: alien.hand.x + 9, z: alien.hand.z + 1, um: zeit }, { mensch: 2, x: alien.hand.x, z: alien.hand.z - 9, um: zeit }], gescheppert: null, ausbruch: null };
     spaeter(undefined, 100); expect(pfeile()).toBe(2);
     imBild = true; spaeter(undefined, 100); expect(pfeile()).toBe(0);
     imBild = false; spaeter((s) => { s.zeit += ECHO_S; }, 100); expect(pfeile()).toBe(0);

@@ -9,7 +9,7 @@
  *   dinge und waende (kaputt), krater, Figuren über wirfUm() aus welt.ts.
  * Meldet: schlagAnlauf, schlag, geworfen. Zahlen: SCHLAG.
  */
-import { WAENDE, dingFlaeche, freieSicht, obersteFlaeche } from './arena.js';
+import { WAENDE, dingFlaeche, freieSicht, obersteFlaeche, untenDrin } from './arena.js';
 import { handFrei, istUm, pause, stoert, zaehle } from './alien-hand.js';
 import { wirdGefuehrt } from './bewegung.js';
 import { istWeg } from './sicht.js';
@@ -43,7 +43,7 @@ function einschlag(k: Kontext, ort: Punkt3): void {
   welt.krater.push({ x: ort.x, y, z: ort.z, um: welt.zeit });
   k.melde({ art: 'schlag', ...bruch, x: ort.x, y, z: ort.z });
   for (const f of welt.menschen) {
-    if (f.ort !== 'haus' || wirdGefuehrt(f) || f.gang || welt.zeit < f.unangreifbarBis || !freieSicht(ort, f)) continue;
+    if (f.ort !== 'haus' || wirdGefuehrt(f) || f.gang || untenDrin(f.y) || welt.zeit < f.unangreifbarBis || !freieSicht(ort, f)) continue;
     const d = Math.hypot(f.x - ort.x, f.z - ort.z);
     if (d > SCHLAG.umkreis) continue;
     k.melde({ art: 'geworfen', mensch: f.id, x: f.x, y: f.y, z: f.z });

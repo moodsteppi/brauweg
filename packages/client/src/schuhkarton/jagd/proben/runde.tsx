@@ -1,7 +1,7 @@
 /**
  * Eine Runde Fangjagd ohne Server, zum Spielen, Ansehen und Messen. Schalter in der Adresse:
  *   rolle=mensch|alien   menschen=1..3   guete=hoch|niedrig   startwert=<Zahl>
- *   lage=start|haus|wohn|kueche|schlaf|werk|tuer|garten|tisch|busch|schnee|farbe|kasten|klappe|fenster|luke|gitter|kriechen|mauseloch|
+ *   lage=start|haus|wohn|kueche|schlaf|werk|tuer|garten|hindernis|tor|ausbruch|tunnel|tunnellang|tunnelhorchen|loch|tisch|busch|schnee|farbe|kasten|klappe|fenster|luke|gitter|kriechen|mauseloch|
  *        hand|heben|wehen|schlag|liegt|truemmer|dunkel|rauch|kommt|glas|weit|voll|pflicht|horchen|spuren   stellt eine
  *        Szene; `weit` ist die Übersicht des Alien, `voll` das teuerste Bild, bei `horchen` klopft es alle vier Sekunden
  *   offen=1              alle Durchgänge stehen offen
@@ -16,7 +16,8 @@ import { DURCHGAENGE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { beginneGang, neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import { leseAktion } from '@brauweg/schuhkarton-kern/jagd/protokoll';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
-import type { Aktion, Rolle, Sicht, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { TIEFE } from '@brauweg/schuhkarton-kern/jagd/tunnel';
+import type { Aktion, Durchgang, DurchgangArt, Rolle, Sicht, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { TAKT } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { wirfUm } from '@brauweg/schuhkarton-kern/jagd/welt';
 
@@ -42,6 +43,7 @@ const sitz = rolle === 'alien' ? 0 : 1, { welt } = runde;
 for (let i = zahl('ab', 0) * TAKT; i > 0; i--) runde.schritt();
 const setze = (nr: number, x: number, y: number, z: number, winkel = Math.PI): void => { const m = welt.menschen[nr]; if (m) Object.assign(m, neueLauffigur({ x, y, z }, winkel)); };
 
+const gang = (art: DurchgangArt): Durchgang => DURCHGAENGE.find((d) => d.art === art)!;
 /** Wer hier hindurchgeht, tut es immer wieder: Kurz vor dem Ende fängt der Gang von vorn an. */
 const gehtHindurch = (nr: number): (() => void) => () => {
   const f = welt.menschen[0]!;
@@ -56,6 +58,8 @@ const panne = (spiel: SpielArt): void => { welt.alien.pannen = [{ spiel, seit: w
 /** Der nächste Griff und der nächste Schlag gehen sofort. */
 const bereit = (): void => { Object.assign(welt.alien, { griffPause: 0, schlagPause: 0, horchPause: 0 }); };
 const oeffne = (nr: number, auf = 0): void => { Object.assign(welt.durchgaenge[nr]!, { zustand: 'verriegelt', auf }); for (const k of welt.kaesten) if (k.zustand === 'zu') k.zustand = 'offen'; welt.schluessel.da = welt.schluessel.noetig; };
+/** Alle Schlüssel sind da, und jeder Ausgang lässt sich aufschließen. */
+const alleDa = (): void => { for (const d of welt.durchgaenge) if (DURCHGAENGE[d.nr]!.hinaus) oeffne(d.nr); };
 /** Drückt in jeder Sekunde einmal „Tun“, bis etwas daraus wird. */
 const tutImmer = (): (() => void) => () => { if (welt.takt % TAKT === 0 && !welt.menschen[0]!.tutAn) runde.handeln(1, { art: 'tun' }); };
 /** Läuft im Kreis, damit Spuren entstehen. */
@@ -83,16 +87,27 @@ const LAGEN: Record<string, () => (() => void) | void> = {
   werk: () => { istDa(52, 12); setze(0, 45, 0, 17, 2.2); setze(1, 49, 0, 12.6); },
   // In der Tür vom Wohnzimmer zum Schlafzimmer.
   tuer: () => { istDa(25, 15); setze(0, 25, 0, 26.6, Math.PI); },
-  garten: () => { istDa(50, 8); setze(0, 50, 0, -2, 0.4); },
+  // Eben aus der Haustür gekommen; das Alien steht im Zimmer dahinter.
+  garten: () => { istDa(50, 8); setze(0, 47, 0, -3.4, -2.2); setze(1, 54, 0, -8); alleDa(); },
+  // Vor dem Kasten im Zaun, dahinter der Bach und das Tor.
+  hindernis: () => { istDa(50, 8); setze(0, 42, 0, -11.6, -Math.PI / 2); alleDa(); },
+  tor: () => { istDa(46, -6); setze(0, 29.6, 0, -10, -2.4); alleDa(); },
+  // Es ist ihnen in den Garten nachgelaufen.
+  ausbruch: () => { istDa(50, -6); setze(0, 43, 0, -9, 1.9); setze(1, 60, 0, -4); alleDa(); },
+  // Unter dem Haus, an der großen Kreuzung; ein zweiter ist auch dort unten.
+  tunnel: () => { istDa(31, 30); setze(0, 34.2, -TIEFE, 24.4, -2.2); setze(1, 37, -TIEFE, 21.4); },
+  tunnellang: () => { istDa(31, 30); setze(0, 33, -TIEFE, 41.5, Math.PI / 2); return () => { runde.handeln(1, { art: 'laufen', x: 1, z: welt.menschen[0]!.x < 43 ? 0.12 : -0.13, springen: false, folge: welt.takt + 1 }); if (welt.menschen[0]!.x > 60) setze(0, 33, -TIEFE, 41.5, Math.PI / 2); }; },
+  tunnelhorchen: () => { istDa(40, 30); setze(0, 34.2, -TIEFE, 24.4, -2.2); setze(1, 45, -TIEFE, 28); return alle(5, () => { runde.handeln(0, { art: 'horchen' }); }); },
+  loch: () => { istDa(40, 34); setze(0, 31.6, 0, 30.4, Math.PI); },
   tisch: () => { istDa(46, 36); setze(0, 55.6, 0, 33.5, 0); },
   busch: () => { istDa(30, 30); setze(0, 24.4, 0, 28.6, 0); },
   schnee: () => { istDa(48, 30); setze(0, 40.6, 0, 31.4, 0); return laeuftUm(40.6, 30.6, 1.6); },
   farbe: () => { istDa(46, 16); setze(0, 52, 0, 13.8, 0); return laeuftUm(52.2, 13.2, 1.6); },
   kasten: () => { istDa(24, 30); setze(0, 32.2, 0, 37.5, Math.PI); return tutImmer(); },
-  klappe: () => { istDa(56, 10); oeffne(5, 1); setze(0, DURCHGAENGE[5]!.a.x, 0, DURCHGAENGE[5]!.a.z + 0.6, Math.PI); return tutImmer(); },
-  fenster: () => { istDa(58, 32); oeffne(6); setze(0, DURCHGAENGE[6]!.a.x, DURCHGAENGE[6]!.a.y, DURCHGAENGE[6]!.a.z, Math.PI / 2); return tutImmer(); },
-  luke: () => { istDa(12, 16); oeffne(7); setze(0, DURCHGAENGE[7]!.a.x + 0.4, 0, DURCHGAENGE[7]!.a.z, -Math.PI / 2); return tutImmer(); },
-  gitter: () => { istDa(10, 36); oeffne(8, 2); setze(0, DURCHGAENGE[8]!.a.x + 0.6, 0, DURCHGAENGE[8]!.a.z, -Math.PI / 2); return tutImmer(); },
+  klappe: () => { istDa(56, 10); oeffne(gang('klappe').nr, 1); setze(0, gang('klappe').a.x, 0, gang('klappe').a.z + 0.6, Math.PI); return tutImmer(); },
+  fenster: () => { istDa(58, 32); oeffne(gang('fenster').nr); setze(0, gang('fenster').a.x, gang('fenster').a.y, gang('fenster').a.z, Math.PI / 2); return tutImmer(); },
+  luke: () => { istDa(12, 16); oeffne(gang('luke').nr); setze(0, gang('luke').a.x + 0.4, 0, gang('luke').a.z, -Math.PI / 2); return tutImmer(); },
+  gitter: () => { istDa(10, 36); oeffne(gang('gitter').nr, 2); setze(0, gang('gitter').a.x + 0.6, 0, gang('gitter').a.z, -Math.PI / 2); return tutImmer(); },
   kriechen: () => { istDa(26, 20); setze(0, DURCHGAENGE[0]!.a.x, 0, DURCHGAENGE[0]!.a.z, Math.PI); return gehtHindurch(0); },
   mauseloch: () => { istDa(28, 36); setze(0, 32.4, 0, 43, Math.PI / 2); setze(1, 34, 0, 43); },
   // Vor der Hand; im Wechsel schwebt sie, holt aus und greift daneben.
@@ -132,7 +147,13 @@ const LAGEN: Record<string, () => (() => void) | void> = {
   rauch: () => { istDa(50, 34); panne('suppe'); setze(0, 47, 0, 38, 1.9); },
   // Es läuft zwischen zwei Zimmern hin und her.
   kommt: () => { istDa(26, 32); setze(0, 22, 0, 30, 0.4); return () => { if (rolle === 'mensch') { const t = welt.zeit % 16; if (t < 8) handUeber(40, 34); else handUeber(27, 32); } }; },
-  glas: () => { istDa(); const m = welt.menschen[0]!, g = welt.glaeser[0]!; g.insassen.push(m.id); Object.assign(m, { zustand: 'im_glas', imGlas: 0, x: g.x, y: 0, z: g.z }); },
+  // Es hat ihn in der Hand und lässt ihn gleich ins Glas fallen: So beginnt auch sein Spiel darin.
+  glas: () => {
+    istDa();
+    const m = welt.menschen[0]!, g = welt.glaeser[0]!, a = welt.alien;
+    Object.assign(a, { traegt: { id: m.id, seit: welt.zeit } }); Object.assign(a.hand, { x: g.x, z: g.z }); handUeber(g.x, g.z); m.zustand = 'zappelt';
+    return () => { if (a.traegt) runde.handeln(0, { art: 'greifen', x: g.x, z: g.z }); };
+  },
   weit: () => { istDa(30, 30); setze(0, 26, 0, 32); setze(1, 40, 0, 34); setze(2, 50, 0, 12); },
   // Ein Mensch in der Hand, einer im Glas, alles offen: mehr hat ein Bild nie zu zeichnen.
   voll: () => {
@@ -143,7 +164,6 @@ const LAGEN: Record<string, () => (() => void) | void> = {
     // Jeden Takt neu gefasst, sonst fiele sie nach ein paar Sekunden wieder herunter.
     if (m) return () => { a.traegt = { id: m.id, seit: welt.zeit }; Object.assign(m, { zustand: 'zappelt', x: a.hand.x, y: a.hand.y, z: a.hand.z }); };
   },
-  // Das Licht ist aus und das Alien geht hin; ab da laufen alle drei Stufen von selbst.
   // Einer steht still, einer läuft in der Nähe, einer in der Küche: Von den beiden Läufern muss ein Echo kommen, vom ersten nicht.
   horchen: () => {
     istDa(28, 33);
@@ -159,6 +179,7 @@ const LAGEN: Record<string, () => (() => void) | void> = {
     for (let i = 0; i < 12 * TAKT; i++) { for (const l of laeufer) l(); runde.schritt(); }
     return () => { for (const l of laeufer) l(); };
   },
+  // Das Licht ist aus und das Alien geht hin; ab da laufen alle drei Stufen von selbst.
   pflicht: () => { istDa(40, 14); panne('kabel'); setze(0, 44, 0, 14, 1.9); runde.handeln(0, { art: 'reparieren', spiel: 'kabel' }); },
 };
 if (wahl.get('offen') === '1') for (const d of welt.durchgaenge) d.zustand = 'offen';

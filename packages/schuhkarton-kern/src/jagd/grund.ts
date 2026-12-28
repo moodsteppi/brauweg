@@ -1,0 +1,105 @@
+/**
+ * Der Grundriss von Haus und Garten: Außenwände, Gartentüren, Zaun, Tore und was zwischen Haus und Tor im Weg steht.
+ *
+ *          x -15   -0.6                                      68.6   83
+ *   z -14   +-------------------[ Tor ]--------------------------------+
+ *           |                 Kasten  Bach  Hecke   Klappe Hecke Kasten| Tor
+ *   z -0.6  |        +-----------------------------[ Tür ]--+  Kasten  |
+ *           | Luke [Tür]                                    |  Bach    |
+ *           | Hecke  |                Haus                [Tür] Hecke  |
+ *           | Gitter |                                      | Fenster  |
+ *           | Kasten |                                      |          |
+ *           | Bach   |                                      |          |
+ *       Tor |        |                                      |          |
+ *   z 46.6  +--------+--------------------------------------+----------+
+ *
+ * Wer aus einem Ausgang kommt, ist erst im Garten und noch nicht frei: Das ist er hinter einem der drei Tore. Dazwischen liegen Hecken zum
+ * Springen, ein Bach mit Trittsteinen und ein Zaun mit einem Blumenkasten in der Lücke. Draußen gibt es kein Versteck, und das Alien
+ * hört jeden. Es kommt durch die drei Gartentüren hinterher, die für Menschen zu schwer sind.
+ */
+import type { Flaeche, Punkt, Rechteck } from './typen.js';
+import { MENSCH } from './werte.js';
+
+export const INNEN = { x0: 0, x1: 68, z0: 0, z1: 46 } as const;
+export const AUSSENWAND = 0.6;
+/** Das Haus samt Wänden. */
+export const UMRISS = { x0: INNEN.x0 - AUSSENWAND, x1: INNEN.x1 + AUSSENWAND, z0: INNEN.z0 - AUSSENWAND, z1: INNEN.z1 + AUSSENWAND } as const;
+/** Alles, wo jemand sein kann, bis zum Zaun. Im Süden schließt er mit dem Haus ab. */
+export const GRUND = { x0: -15, x1: 83, z0: -14, z1: UMRISS.z1 } as const;
+
+const von = (x0: number, x1: number, z0: number, z1: number): Rechteck => ({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, b: x1 - x0, t: z1 - z0 });
+const klotz = (id: string, y: number, r: Rechteck): Flaeche => ({ id, y, dicke: y, ...r });
+
+/** Im Haus, die Außenwände nicht mitgezählt. */
+export const drinnen = ({ x, z }: Punkt): boolean => x >= INNEN.x0 && x <= INNEN.x1 && z >= INNEN.z0 && z <= INNEN.z1;
+
+// ---------------------------------------------------------------- Außenwände und Gartentüren
+
+const HOCH = 12;
+export const AUSSENWAENDE: readonly Flaeche[] = [
+  von(UMRISS.x0, UMRISS.x1, UMRISS.z0, INNEN.z0), von(UMRISS.x0, UMRISS.x1, INNEN.z1, UMRISS.z1),
+  von(UMRISS.x0, INNEN.x0, INNEN.z0, INNEN.z1), von(INNEN.x1, UMRISS.x1, INNEN.z0, INNEN.z1),
+].map((r, i) => klotz(`aussen-${i}`, HOCH, r));
+
+/** Eine Öffnung längs einer Linie: `achse` x heißt, sie steht bei x = `bei` und reicht in z von `von` bis `bis`. */
+export interface Oeffnung { achse: 'x' | 'z'; bei: number; von: number; bis: number }
+/** Nur für das Alien. `seite`: In diese Richtung geht es hinaus. */
+export const GARTENTUEREN: readonly (Oeffnung & { seite: -1 | 1 })[] = [
+  // Die Haustür, unten darin die Katzenklappe; die Balkontür im Schlafzimmer; das Tor der Werkstatt.
+  { achse: 'z', bei: INNEN.z0, seite: -1, von: 45, bis: 55 },
+  { achse: 'x', bei: INNEN.x0, seite: -1, von: 14.8, bis: 22 },
+  { achse: 'x', bei: INNEN.x1, seite: 1, von: 18, bis: 22.4 },
+];
+/** Woran die Hand draußen und drinnen entlanggleitet: die Außenwände ohne ihre Türen. */
+export const HANDWAENDE: readonly Rechteck[] = [
+  von(UMRISS.x0, UMRISS.x1, INNEN.z1, UMRISS.z1),
+  ...GARTENTUEREN.flatMap((t) => {
+    const aussen = t.bei + t.seite * AUSSENWAND, a = Math.min(t.bei, aussen), b = Math.max(t.bei, aussen), [l0, l1] = t.achse === 'x' ? [UMRISS.z0, UMRISS.z1] : [UMRISS.x0, UMRISS.x1];
+    return [[l0, t.von], [t.bis, l1]].map(([u, v]) => (t.achse === 'x' ? von(a, b, u!, v!) : von(u!, v!, a, b)));
+  }),
+];
+
+// ---------------------------------------------------------------- Der Garten
+
+/** Hier ist man frei. */
+export const GARTENTORE: readonly (Oeffnung & { nr: number })[] = [
+  { achse: 'x' as const, bei: GRUND.x0, von: 42.2, bis: 45.2 }, { achse: 'z' as const, bei: GRUND.z0, von: 24.5, bis: 27.5 }, { achse: 'x' as const, bei: GRUND.x1, von: 2.5, bis: 5.5 },
+].map((t, nr) => ({ ...t, nr }));
+export const tormitte = (t: Oeffnung): Punkt => (t.achse === 'x' ? { x: t.bei, z: (t.von + t.bis) / 2 } : { x: (t.von + t.bis) / 2, z: t.bei });
+/** So nah am Zaun ist man hindurch. */
+const HINDURCH = MENSCH.radius + 0.35;
+export const torBei = ({ x, z }: Punkt): number | null => GARTENTORE.find((t) => {
+  const [quer, laengs] = t.achse === 'x' ? [x, z] : [z, x];
+  return Math.abs(quer - t.bei) <= HINDURCH && laengs > t.von && laengs < t.bis;
+})?.nr ?? null;
+
+/** Über die Hecke springt man, auf den Kasten zieht man sich hinauf, am Zaun kommt niemand vorbei. Der Stein ragt trocken aus dem Bach. */
+export type HindernisArt = 'hecke' | 'kasten' | 'zaun' | 'stein' | 'topf';
+export interface Hindernis extends Flaeche { art: HindernisArt }
+const HOEHE: Record<HindernisArt, number> = { hecke: 0.9, kasten: 1.3, zaun: 2.6, stein: 0.42, topf: 0.8 };
+
+/** Wasser, quer durch einen Streifen Garten: Darin watet man langsam. */
+export const BAECHE: readonly Rechteck[] = [von(GRUND.x0, UMRISS.x0, 36.2, 40.2), von(35, 39, GRUND.z0, UMRISS.z0), von(UMRISS.x1, GRUND.x1, 12.4, 16.4)];
+export const imWasser = (x: number, z: number): boolean => BAECHE.some((b) => Math.abs(x - b.x) < b.b / 2 && Math.abs(z - b.z) < b.t / 2);
+
+const STEIN = 1.3;
+/** Zwei Reihen Trittsteine, versetzt, immer einen Sprung auseinander. */
+const steine = (b: Rechteck): Rechteck[] => {
+  const quer = b.b > b.t, breite = quer ? b.b : b.t, n = Math.floor((breite - STEIN - 1) / 2.3) + 1, ab = -((n - 1) * 2.3) / 2;
+  return [0, 1].flatMap((reihe) => Array.from({ length: n - reihe }, (_, i): Rechteck => {
+    const l = ab + (i + reihe / 2) * 2.3, q = reihe ? 1 : -1;
+    return { x: b.x + (quer ? l : q), z: b.z + (quer ? q : l), b: STEIN, t: STEIN };
+  }));
+};
+const RUND: ReadonlySet<HindernisArt> = new Set(['stein', 'topf']);
+export const HINDERNISSE: readonly Hindernis[] = ([
+  // Links vom Haus: aus der Luke noch über die Hecke, dann wie aus dem Gitter zum Tor unten.
+  ['hecke', von(GRUND.x0, UMRISS.x0, 23.8, 24.7)], ['zaun', von(-10.4, UMRISS.x0, 32.9, 33.2)], ['kasten', von(GRUND.x0, -10.4, 32.5, 33.6)],
+  // Oben: aus der Klappe nach links, und nach rechts zum anderen Tor.
+  ['hecke', von(43.2, 44.1, GRUND.z0, UMRISS.z0)], ['zaun', von(30.8, 31.1, -9.4, UMRISS.z0)], ['kasten', von(30.4, 31.5, GRUND.z0, -9.4)], ['hecke', von(59.2, 60.1, GRUND.z0, UMRISS.z0)],
+  ['zaun', von(65.2, 65.5, GRUND.z0, -5)], ['kasten', von(64.8, 65.9, -5, UMRISS.z0)],
+  // Rechts: aus dem Fenster hinauf zum Tor.
+  ['hecke', von(UMRISS.x1, GRUND.x1, 20, 20.9)], ['zaun', von(73.4, GRUND.x1, 8.2, 8.5)], ['kasten', von(UMRISS.x1, 73.4, 7.8, 8.9)],
+  ...[[-6, 28.4], [-11.6, 20.6], [-8, 6], [6, -8], [18, -5.6], [51.6, -9.6], [54.8, -5], [70, -8], [76.6, 24.6], [80, 30], [75, 38]].map(([x, z]): [HindernisArt, Rechteck] => ['topf', { x: x!, z: z!, b: 1.4, t: 1.4 }]),
+  ...BAECHE.flatMap(steine).map((r): [HindernisArt, Rechteck] => ['stein', r]),
+] as [HindernisArt, Rechteck][]).map(([art, r], i) => ({ ...klotz(`garten-${i}`, HOEHE[art], r), art, ...(RUND.has(art) ? { rund: true } : {}) }));

@@ -7,7 +7,7 @@ import { EREIGNIS_FUER, istWeg } from '../src/jagd/sicht.js';
 import type { Aktion, EreignisInhalt, Kontext, Sicht, SpielArt } from '../src/jagd/typen.js';
 import { entkommen, versetze } from '../src/jagd/welt.js';
 import { ALIEN, DT, PANNE, RUNDE, SPIELE, STOERT, WEG, lichtWeite } from '../src/jagd/werte.js';
-import { HAUS, gemeldet, greife, handUeber, raeumeAus, runde, rundeMitAlien, schlage, takte } from './jagd-hilfe.js';
+import { HAUS, ausgang, gemeldet, greife, handUeber, raeumeAus, runde, rundeMitAlien, schlage, takte } from './jagd-hilfe.js';
 import { bis, eigen, spieler, stufe } from './jagd-spiele-hilfe.js';
 
 const nah = (a: number, b: number, text = ''): void => assert.ok(Math.abs(a - b) < DT / 2, `${text} ${a} statt ${b}`);
@@ -281,30 +281,31 @@ test('nach 22 s ist Schluss, vor 4 s geht es nie zurück, beim Anpfiff nicht vor
 
 // ---------------------------------------------------------------- Was das Alien so lange erfährt
 
-/** Eine Runde, in der die Klappe (Nummer 5) nicht vernagelt ist, und das Alien ist da. */
-function mitKlappe(menschen: 1 | 2 | 3): Runde { for (let s = 7; ; s++) { const r = rundeMitAlien(menschen, s); if (r.welt.durchgaenge[5]!.zustand === 'verriegelt') return r; } }
+const KLAPPE = ausgang('klappe');
+/** Eine Runde, in der die Klappe nicht vernagelt ist, und das Alien ist da. */
+function mitKlappe(menschen: 1 | 2 | 3): Runde { for (let s = 7; ; s++) { const r = rundeMitAlien(menschen, s); if (r.welt.durchgaenge[KLAPPE]!.zustand === 'verriegelt') return r; } }
 /** Es geht das Licht reparieren. */
 function gehe(r: Runde): Runde { stoere(r, 'kabel'); assert.ok(repariere(r, 'kabel')); return r; }
 /** Bringt Leben ins Haus: Menschen laufen und hinterlassen Spuren, Riegel gehen auf, Gläser füllen sich, und jedes Ereignis kommt der Reihe nach. */
 function trubel(r: Runde): () => void {
   const { welt } = r, k = kontext(r), arten = Object.keys(EREIGNIS_FUER) as EreignisInhalt['art'][];
-  const eigene = new Set<string>(['panne', 'behoben', 'alienGeht', 'alienKommt', 'alienDa', 'spielZug', 'spielFertig', 'entkommen', 'endspurt', 'ende']);
+  const eigene = new Set<string>(['panne', 'behoben', 'alienGeht', 'alienKommt', 'alienDa', 'spielZug', 'spielFertig', 'ausbruch', 'entkommen', 'endspurt', 'ende']);
   let i = 0;
   return () => {
     i++;
     for (const [n, f] of welt.menschen.entries()) if (f.ort !== 'frei') Object.assign(f, neueLauffigur({ x: 25.123 + n * 0.6, y: 0, z: 9.127 + (i % 50) * 0.071 }));
     Object.assign(welt.glaeser[0]!, { insassen: i % 2 ? [1] : [], fortschritt: 0.123 });
     // Einer, der ohnehin verriegelt ist: Was vernagelt ist, wissen alle, das ist kein Geheimnis.
-    Object.assign(welt.durchgaenge[5]!, { auf: 1, fortschritt: 0.123 });
+    Object.assign(welt.durchgaenge[KLAPPE]!, { auf: 1, fortschritt: 0.123 });
     Object.assign(welt.kaesten[2]!, { zustand: i % 40 < 20 ? 'zu' : 'offen', auf: 1, fortschritt: 0.127 });
     welt.spuren[i % welt.spuren.length] = { x: 25.77, z: 10.1, winkel: 0, links: true, wer: 2, satt: false, um: welt.zeit };
     // Mal hier, mal vor der Klappe: Den Stand eines Riegels sieht es nur aus der Nähe.
     welt.alien.hand = i % 2 ? { x: 25, y: 1.123 + (i % 7), z: 9 } : { x: 50, y: 1.123, z: 3 };
     const art = arten[i % arten.length]!;
-    if (!eigene.has(art)) k.melde({ art, x: 25.123, y: 0, z: 9.127, mensch: 0, glas: 0, von: [], durchgang: 5, rueck: false, faenge: 1, dauer: 1, hoehe: 0, grund: 'losgelassen', gut: false, rest: 1, kasten: 2, fehlen: 1, farbe: 2, ding: 3, dinge: [3], waende: [], menschen: [], liegtBis: 1 } as EreignisInhalt);
+    if (!eigene.has(art)) k.melde({ art, x: 25.123, y: 0, z: 9.127, mensch: 0, glas: 0, von: [], durchgang: KLAPPE, rueck: false, faenge: 1, dauer: 1, hoehe: 0, grund: 'losgelassen', gut: false, rest: 1, kasten: 2, fehlen: 1, farbe: 2, ding: 3, dinge: [3], waende: [], menschen: [], liegtBis: 1 } as EreignisInhalt);
   };
 }
-const VERRAETER = ['.123', '.127', '25.77', '"mensch":0', '"durchgang":5', '"kasten":2', '"ding":3', '"auf":1'];
+const VERRAETER = ['.123', '.127', '25.77', '"mensch":0', `"durchgang":${KLAPPE}`, '"kasten":2', '"ding":3', '"auf":1'];
 const verraten = (s: Sicht): string[] => { const { zeit: _z, uhr: _u, sitze: _s, ...rest } = s, text = JSON.stringify(rest); return VERRAETER.filter((v) => text.includes(v)); };
 
 test('während es weg ist, steht in seiner Sicht nichts aus dem Haus; die Gegenprobe ohne Sperre findet alles', () => {
@@ -368,7 +369,7 @@ test('zwei Runden, in denen die Menschen Verschiedenes tun: Das Alien bekommt, s
 test('wer entkommt, meldet sich sofort; alles andere im Stand bleibt wie beim Weggehen', () => {
   const r = bis(runde(3), (x) => stufe(x) === 'weg'), [f, g] = r.welt.menschen, nr = r.letztesEreignis;
   g!.faenge = 2; g!.imGlas = 1;
-  entkommen(kontext(r), f!);
+  entkommen(kontext(r), f!, 0);
   const s = r.sichtFuer(0, nr);
   assert.deepEqual(s.stand, [{ id: 0, lage: 'frei', faenge: 0 }, { id: 1, lage: 'haus', faenge: 0 }, { id: 2, lage: 'haus', faenge: 0 }]);
   assert.deepEqual(s.ereignisse.map((e) => e.art), ['entkommen']);

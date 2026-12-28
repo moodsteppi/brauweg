@@ -11,8 +11,11 @@ import {
 } from 'three';
 
 import { DINGE, DINGMASS, festmacher, freieSicht, INNEN } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { AUSSENWAND, drinnen, GARTENTUEREN } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { wellenankunft, wellenweite } from '@brauweg/schuhkarton-kern/jagd/horchen';
+import { tunnelBei, untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { EreignisSicht, MenschId, Punkt, Punkt3, Rolle } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { ALIEN, lichtWeite, MENSCH, SCHLAG } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { ALIEN, HORCHEN, lichtWeite, MENSCH, SCHLAG } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { mische } from '../abgleich';
 import { MENSCHFARBE } from '../farben';
@@ -28,7 +31,7 @@ import type { Ohr } from './klang';
 import { JAGDMODELLE } from './modelle/auswahl';
 import { GLASINNEN } from './modelle/glas';
 import { nimmVorrat, type Jagdvorrat } from './modelle/vorrat';
-import { baueWelle } from './modelle/welle';
+import { baueWelle, VORWELLEN, wellenstart } from './modelle/welle';
 import { Ringe } from './modelle/wirkung';
 import { Pflichtblende } from './pflichtblende';
 import type { Ablaufbild, Spielablauf } from './spielablauf';
@@ -57,6 +60,8 @@ const BEBEN = {
   schlag: { kraft: 1, nah: 3, weit: 26 }, schlagSelbst: 0.85,
   schritt: { kraft: 0.42, nah: 4, weit: 22 }, schrittSelbst: 0.1,
   ding: { kraft: 0.55, nah: 2, weit: 14 }, dingSelbst: 0.3,
+  // Die kleinen Wellen des Horchens klopfen nur an; die große spürt man, wenn sie unter einem durchläuft.
+  klopf: { kraft: 0.3, nah: 4, weit: 26 }, klopfSelbst: 0.12, welle: 0.6, welleUnten: 0.9,
 } as const;
 /** Im Augenblick des Einschlags steht alles, was nur Zierde ist, so lange fast still; Orte und Regeln laufen weiter. */
 const STEHT = 0.06;
@@ -80,11 +85,21 @@ const GEDULD = 200;
 /** So schnell zieht sich der Arm des Alien zurück und wieder vor (je Sekunde). Vor muss er da sein, ehe die Hand zupackt. */
 const ARM_WEG = 4, ARM_DA = 14;
 const VORLAUF = 15;
+/** So lange (s) dauert der Wechsel, bis vom Haus nichts mehr da ist, wenn man in einen Tunnel steigt. */
+const HINUNTER = 0.22;
+/** So viel dunkler ist es dort. */
+const UNTEN_DUNKEL = 0.45;
+/** So nah (m) muss die Hand einer Gartentür sein, damit sie aufgeht. */
+const TUERNAH = 6;
 /** Wen das Horchen verraten hat, dort breiten sich Ringe in seiner Farbe aus: Weite in Metern, Dauer in Sekunden. */
 const ECHO = { weit: 3, dauer: 3 } as const;
-/** Mehr als drei Menschen gibt es nicht; jeder zeigt zwei Wellen und einen Punkt. */
-const ECHORINGE = 9;
-interface Echo { x: number; y: number; z: number; seit: number; mensch: MenschId }
+/** Wer unter dem Boden war, den hat es gespürt: Dort zittert die Erde, in so vielen Ringen, und so schnell. */
+const ERDBEBEN = { ringe: 4, takt: 0.42 } as const;
+/** Im Garten hört es jeden Schritt: ein Ring je Schritt, so weit. */
+const SCHRITTRING = { weit: 1.9, takt: 0.55 } as const;
+/** Mehr als drei Menschen gibt es nicht; jeder zeigt höchstens vier Ringe und einen Punkt. */
+const ECHORINGE = 15;
+interface Echo { x: number; y: number; z: number; seit: number; mensch: MenschId; unten: boolean; staubt: number }
 
 /** Die Netze unter `o`, jedes für sich. Hängt eines an einem anderen, bleibt `o` ganz: Versteckt man das obere, wäre das untere mit weg. */
 function netze(o: Object3D): Object3D[] {
@@ -175,7 +190,7 @@ export class Szene {
     const vorrat = (this.vorrat = abloesung?.vorrat ?? nimmVorrat(guete));
     this.figuren = new Figuren(vorrat.menschen);
     const mensch = rolle === 'mensch';
-    this.szene.add(vorrat.haus.gruppe, vorrat.dinge.gruppe, vorrat.spuren.netz, vorrat.alien.gruppe, vorrat.wirkung.gruppe, this.welle.netz, this.figuren.gruppe, ...vorrat.glaeser.map((g) => g.gruppe));
+    this.szene.add(vorrat.haus.gruppe, vorrat.dinge.gruppe, vorrat.spuren.netz, vorrat.alien.gruppe, vorrat.wirkung.gruppe, vorrat.tunnel.gruppe, this.welle.netz, this.figuren.gruppe, ...vorrat.glaeser.map((g) => g.gruppe));
     vorrat.haus.ansicht(rolle);
     // Der Handschatten schreibt Tiefe und käme sonst vor allem, was auf den Boden gemalt ist: Unter ihm fehlten dann die
     // Schatten der Möbel, und er sähe heller aus als seine Umgebung.
@@ -205,7 +220,7 @@ export class Szene {
       this.flecken.renderOrder = -2;
       this.szene.add(this.flecken);
     }
-    this.ringe = mensch ? null : new Ringe(ECHORINGE + 3, true);
+    this.ringe = mensch ? null : new Ringe(ECHORINGE + 6, true);
     if (this.ringe) this.szene.add(this.ringe.netz);
 
     this.waechter = new ResizeObserver(() => this.groesse());
@@ -233,6 +248,8 @@ export class Szene {
     this.ziel = alt.ziel;
     this.armRuhe = alt.armRuhe;
     this.eigeneZeigen = alt.eigeneZeigen;
+    this.unten = alt.unten;
+    this.klopfte = alt.klopfte;
     alt.springtBis.forEach((t, i) => { this.springtBis[i] = t; });
     this.v.halter.append(this.blende.platz);
     this.groesse();
@@ -294,8 +311,7 @@ export class Szene {
 
   /** Was einmal geschieht und in keiner Sicht als Zustand steht. */
   ereignis(e: EreignisSicht): void {
-    if (e.art === 'echo' && this.ringe) this.echos.push({ x: e.x, y: Math.max(0, e.y), z: e.z, seit: 0, mensch: e.mensch });
-    if (e.art === 'horchen') this.klopfe(e);
+    if (e.art === 'echo' && this.ringe) this.echos.push({ x: e.x, y: Math.max(0, e.y), z: e.z, seit: 0, mensch: e.mensch, unten: e.unten, staubt: 0 });
     if (e.art === 'schlag' || e.art === 'dingHin') this.wartet.push(e);
     if (e.art === 'befreit') this.springtBis[e.glas] = this.uhr + 1.2;
   }
@@ -327,8 +343,8 @@ export class Szene {
    * nebenher, und erst wenn sie steht, wird gezeichnet; andersherum hielte das erste Zeichnen das Bild an.
    */
   *waermeVor(einzeln = true): Generator<void, void> {
-    const { haus, dinge, spuren, alien, wirkung, glaeser } = this.vorrat;
-    const stuecke = [haus.gruppe, dinge.gruppe, spuren.netz, alien.gruppe, wirkung.gruppe, this.welle.netz, ...glaeser.map((g) => g.gruppe), ...this.figuren.gruppe.children, ...(this.ringe ? [this.ringe.netz] : []), ...(this.flecken ? [this.flecken] : [])]
+    const { haus, dinge, spuren, alien, wirkung, tunnel, glaeser } = this.vorrat;
+    const stuecke = [haus.gruppe, dinge.gruppe, spuren.netz, alien.gruppe, wirkung.gruppe, ...(this.v.rolle === 'mensch' ? [tunnel.gruppe] : []), this.welle.netz, ...glaeser.map((g) => g.gruppe), ...this.figuren.gruppe.children, ...(this.ringe ? [this.ringe.netz] : []), ...(this.flecken ? [this.flecken] : [])]
       .flatMap((o) => (einzeln && o.parent !== this.figuren.gruppe ? netze(o) : [o]));
     this.kamera.position.set(MITTE.x, 16, INNEN.z1 + 12);
     this.kamera.lookAt(MITTE.x, 0, MITTE.z);
@@ -444,7 +460,10 @@ export class Szene {
       this.wackeln.neu();
       this.echos.length = 0;
       this.wartet.length = 0;
+      this.klopfte = null;
     }
+    const netz = this.netzUnten(b);
+    this.unten = b.frisch ? (netz === null ? 0 : 1) : Math.max(0, Math.min(1, this.unten + (netz === null ? -dt : dt) / HINUNTER));
     this.trage(b.hand ? b.neu.zeit : zeit);
     this.steht = Math.max(0, this.steht - dt);
     const zier = this.steht > 0 ? dt * 0.08 : dt;
@@ -454,17 +473,21 @@ export class Szene {
     vorrat.haus.kaesten(b.bis.kaesten);
     vorrat.haus.waende(b.bis.waende, zeit);
     vorrat.haus.krater(b.bis.krater, zeit);
+    vorrat.haus.gartentueren(this.offeneTueren(b));
     vorrat.spuren.stelle(b.bis.spuren, b.bis.zeit);
     this.stelleGlaeser(b, dt);
     this.stelleWelle(b, zeit);
     this.stelleMenschen(b, zier);
     this.stelleKamera(b, dt);
+    this.stelleTunnel(b, netz, zeit);
     this.stelleZeichen(b, dt);
     this.blitz *= Math.exp(-BLITZ.fall * dt);
-    this.himmel.intensity = HIMMEL + BLITZ.hell * this.blitz;
+    this.himmel.intensity = HIMMEL * (1 - UNTEN_DUNKEL * this.unten) + BLITZ.hell * this.blitz;
+    this.sonne.intensity = 2 * (1 - UNTEN_DUNKEL * this.unten);
     vorrat.haus.aktualisieren(dt);
     vorrat.dinge.aktualisieren(dt);
     vorrat.wirkung.aktualisieren(zier);
+    if (this.unten > 0) vorrat.tunnel.aktualisieren(dt);
   }
 
   /** Was inzwischen auf dem Bild geschehen ist: Einschläge und abgestellte Möbel. */
@@ -523,14 +546,14 @@ export class Szene {
       const m = this.vorrat.glaeser[i];
       if (!m) return;
       m.gruppe.position.set(g.x, 0, g.z);
-      if (g.fortschritt > 0) m.zustand('aufschrauben', { fortschritt: g.fortschritt });
-      else m.zustand(g.insassen.length > 0 ? 'besetzt' : this.uhr < this.springtBis[g.nr]! ? 'springt_auf' : 'leer');
+      if (g.fortschritt > 0) m.zustand('aufschrauben', { fortschritt: g.fortschritt, risse: g.risse });
+      else m.zustand(g.insassen.length > 0 ? 'besetzt' : this.uhr < this.springtBis[g.nr]! ? 'springt_auf' : 'leer', { risse: g.risse });
       m.aktualisieren(dt);
     });
   }
 
   private stelleMenschen(b: Ablaufbild, dt: number): void {
-    this.figuren.stelle(b, dt, (id) => this.alien.haelt(id), this.eigeneZeigen, this.fest(b.bis));
+    this.figuren.stelle(b, dt, (id) => this.alien.haelt(id), this.eigeneZeigen, this.fest(b.bis), this.unten > 0.5);
     if (!this.flecken) return;
     const l = this.figuren.flecken;
     // Der Abstand hängt an der Entfernung: Aus der Übersicht flimmerte ein Fleck einen Zentimeter über dem Boden.
@@ -549,7 +572,7 @@ export class Szene {
     if (e) {
       const ort = inHand && g ? g.getWorldPosition(this.p) : e;
       if (b.frisch) this.kameraMensch.neu(e.winkel);
-      const k = this.kameraMensch.bild(dt, { x: ort.x, y: ort.y, z: ort.z, winkel: e.winkel, tempo: e.gefuehrt ? 0 : e.tempo }, kamera.aspect);
+      const k = this.kameraMensch.bild(dt, { x: ort.x, y: ort.y, z: ort.z, winkel: e.winkel, tempo: e.gefuehrt ? 0 : e.tempo }, kamera.aspect, this.netzUnten(b) !== null);
       this.eigeneZeigen = k.figurZeigen;
       l = k;
     } else {
@@ -574,6 +597,7 @@ export class Szene {
     const zuschauer = this.v.rolle === 'mensch' && !e;
     this.vorrat.haus.ansicht(this.v.rolle === 'alien' || zuschauer ? 'alien' : 'mensch');
     this.frei.licht(this.v.rolle === 'alien' && b.neu.uhr.phase !== 'ende' ? b.hand ?? alien.hand : null, lichtWeite(alien.pannen), sofort);
+    for (const f of [this.frei, this.freiInHand]) f.oberwelt(this.unten, l.ort.y);
     if (e) {
       const o = inHand && g ? g.getWorldPosition(this.p) : e;
       const fuss = { x: o.x, y: menschen.find((m) => m.id === ich.mensch)?.imGlas == null ? o.y : GLASINNEN.boden, z: o.z };
@@ -594,6 +618,34 @@ export class Szene {
   private seitenAlt = 0;
   private liegt = 0;
 
+  // ------------------------------------------------------------ Unter dem Boden und im Garten
+
+  /** Wie weit man schon unten ist: 0 oben, 1 im Tunnel, dann ist vom Haus nichts mehr zu sehen. */
+  private unten = 0;
+  /** In welchem Tunnelnetz die eigene Figur steckt. Der kurze Gang unter der Kellerluke ist keins. */
+  private netzUnten(b: Ablaufbild): number | null {
+    const e = b.eigen;
+    if (!e || !untenDrin(e.y) || this.alien.haelt(b.neu.ich.mensch!)) return null;
+    const { tunnel, daneben } = tunnelBei(e.x, e.z);
+    return daneben < 1.2 ? tunnel.netz : null;
+  }
+  private stelleTunnel(b: Ablaufbild, netz: number | null, zeit: number): void {
+    const { haus, dinge, alien, wirkung, spuren, glaeser, tunnel } = this.vorrat, e = b.eigen, { horcht, hand, pflicht } = b.bis.alien;
+    for (const g of [haus.gruppe, dinge.gruppe, alien.gruppe, wirkung.gruppe]) g.visible = this.unten < 1;
+    if (this.unten > 0) for (const g of [spuren.netz, this.welle.netz, ...glaeser.map((m) => m.gruppe)]) g.visible = false;
+    else for (const g of [spuren.netz, ...glaeser.map((m) => m.gruppe)]) g.visible = true;
+    if (netz !== null && e) tunnel.stelle({ netz, figur: e, zeit, hand: pflicht ? null : hand, welle: horcht && { x: horcht.x, z: horcht.z, weite: wellenweite(horcht, zeit) } });
+    else if (this.unten === 0) tunnel.stelle(null);
+  }
+  /** Seine Gartentüren stehen offen, solange jemand draußen ist oder die Hand dort hinauswill. */
+  private offeneTueren({ bis: { alien, menschen } }: Ablaufbild): boolean[] {
+    const aussen = menschen.some((m) => m.imGlas === null && !untenDrin(m.y) && !drinnen(m)), { hand } = alien;
+    return GARTENTUEREN.map((t) => {
+      const [quer, laengs] = t.achse === 'x' ? [hand.x, hand.z] : [hand.z, hand.x], weg = Math.max(0, t.von - laengs, laengs - t.bis);
+      return !alien.pflicht && (aussen || !drinnen(hand) || Math.hypot(Math.max(0, Math.abs(quer - t.bei) - AUSSENWAND), weg) < TUERNAH);
+    });
+  }
+
   /** Durch die Kamera des Alien schaut auch, wer entkommen ist: Auch dem läge der Arm sonst quer über dem halben Haus. */
   private kuerzeArm(frei: Freiblick, b: Ablaufbild, dt: number): void {
     const { alien } = b.hand ? b.neu : b.bis, ruht = this.alien.ruht ? 1 : 0;
@@ -604,13 +656,27 @@ export class Szene {
   // ------------------------------------------------------------ Zeichen für das Alien
 
   /** Die eigene Welle läuft nach der Serverzeit los, sobald sie da ist; bei den Menschen passend zu dem, was sie sonst sehen. */
-  private stelleWelle(b: Ablaufbild, zeit: number): void {
-    this.welle.stelle(b.neu.alien.horcht, b.hand ? this.v.ablauf.serverzeit() : zeit);
+  private stelleWelle(b: Ablaufbild, spielzeit: number): void {
+    const w = b.neu.alien.horcht, zeit = b.hand ? this.v.ablauf.serverzeit() : spielzeit;
+    this.welle.stelle(w, zeit);
+    if (!w) return;
+    // Wer mitten hinein zuschaltet, hört nicht alles nach, was schon war.
+    if (this.klopfte?.seit !== w.seit) this.klopfte = { seit: w.seit, nr: zeit > w.seit + 0.3 ? VORWELLEN + 1 : 0, da: zeit > w.seit + 0.3 };
+    const k = this.klopfte;
+    for (; k.nr <= VORWELLEN && zeit >= wellenstart(w, k.nr); k.nr++) this.klopfe({ x: w.x, y: 0, z: w.z }, k.nr === VORWELLEN);
+    const e = b.eigen;
+    if (k.da || !e || zeit < wellenankunft(w, e)) return;
+    k.da = true;
+    this.wackeln.stoss(this.unten > 0.5 ? BEBEN.welleUnten : BEBEN.welle);
+    if (this.unten < 0.5) this.vorrat.wirkung.staub({ x: e.x, y: Math.max(0, e.y), z: e.z }, 0.4);
   }
-  /** Es klopft auf den Boden: ein kurzer Ruck und etwas Staub, damit jeder weiß, woher die Welle kommt. */
-  private klopfe(ort: Punkt3): void {
-    this.bebe(ort, BEBEN.ding, BEBEN.dingSelbst);
-    this.vorrat.wirkung.staub(ort, 0.5);
+  /** Zu welcher Welle schon geklopft wurde, und ob die große schon unter einem durch ist. */
+  private klopfte: { seit: number; nr: number; da: boolean } | null = null;
+  /** Es klopft auf den Boden: dreimal leicht, dann mit Wucht. Dabei hüpft im ganzen Haus alles, worunter die große Welle gerade durchläuft. */
+  private klopfe(ort: Punkt3, stark: boolean): void {
+    this.bebe(ort, stark ? BEBEN.ding : BEBEN.klopf, stark ? BEBEN.dingSelbst : BEBEN.klopfSelbst);
+    this.vorrat.wirkung.staub(ort, stark ? 0.8 : 0.2);
+    if (stark) this.vorrat.dinge.huepfe(ort, HORCHEN.weite);
   }
   /** Ringe über allem: wen es gehört hat, wohin es zielt und wen es gleich hätte. */
   private stelleZeichen(b: Ablaufbild, dt: number): void {
@@ -621,13 +687,31 @@ export class Szene {
       e.seit += dt;
       const t = e.seit / ECHO.dauer, farbe = MENSCHFARBE[e.mensch];
       if (t >= 1) continue;
+      if (e.unten) this.bebtDort(ringe, e, t, farbe);
       // Zwei Wellen im Wechsel: Eine allein übersieht man, wenn die Hand gerade davor ist. Der Punkt bleibt stehen: Hier war er.
-      for (const u of [(t * 3) % 1, (t * 3 + 0.5) % 1]) ringe.ring({ x: e.x, y: e.y + 0.12, z: e.z, radius: 0.4 + ECHO.weit * Math.sqrt(u), dick: 0.2, farbe, deckung: 0.95 * (1 - u) * (1 - t * 0.4) });
+      else for (const u of [(t * 3) % 1, (t * 3 + 0.5) % 1]) ringe.ring({ x: e.x, y: e.y + 0.12, z: e.z, radius: 0.4 + ECHO.weit * Math.sqrt(u), dick: 0.2, farbe, deckung: 0.95 * (1 - u) * (1 - t * 0.4) });
       ringe.ring({ x: e.x, y: e.y + 0.13, z: e.z, radius: 0.55, dick: 1, farbe, deckung: 1 - t * t });
     }
     if (this.echos.some((e) => e.seit >= ECHO.dauer)) this.echos.splice(0, this.echos.length, ...this.echos.filter((e) => e.seit < ECHO.dauer));
+    this.stelleSchritte(ringe, b);
     this.stelleZiel(ringe, b);
     ringe.fertig();
+  }
+  /** Wen es durch die Erde gespürt hat: zitternde Ringe wie um einen Kiesel, und dreimal bricht Staub aus dem Boden. */
+  private bebtDort(ringe: Ringe, e: Echo, t: number, farbe: string): void {
+    for (let i = 0; i < ERDBEBEN.ringe; i++) {
+      const zittern = this.sanft ? 0 : 0.09 * (1 - t), w = this.uhr * 47 + i * 2.1;
+      ringe.ring({ x: e.x + Math.sin(w) * zittern, y: e.y + 0.12, z: e.z + Math.cos(w * 1.3) * zittern, radius: 0.75 + i * 0.7 + 0.12 * Math.sin(this.uhr * 31 + i), dick: 0.16 - i * 0.02, farbe: i % 2 ? '#8a5a34' : farbe, deckung: (0.95 - i * 0.18) * (1 - t * t) });
+    }
+    if (e.staubt < 3 && e.seit >= e.staubt * ERDBEBEN.takt) { e.staubt++; this.vorrat.wirkung.staub(e, 0.7 - 0.2 * e.staubt); }
+  }
+  /** Im Garten hört es jeden Schritt. Deshalb läuft von jedem dort draußen ein Ring nach dem anderen weg. */
+  private stelleSchritte(ringe: Ringe, { neu }: Ablaufbild): void {
+    for (const m of neu.menschen) {
+      if (m.imGlas !== null || untenDrin(m.y) || drinnen(m) || this.alien.haelt(m.id)) continue;
+      const o = this.ortVon(m.id), u = ((this.uhr + m.id * 0.2) / SCHRITTRING.takt) % 1;
+      if (o) ringe.ring({ x: o.x, y: Math.max(0, o.y) + 0.06, z: o.z, radius: 0.5 + SCHRITTRING.weit * Math.sqrt(u), dick: 0.16, farbe: MENSCHFARBE[m.id], deckung: 0.9 * (1 - u) });
+    }
   }
   private stelleZiel(ringe: Ringe, { neu }: Ablaufbild): void {
     const { alien } = neu, hand = this.alien.ort, p = alien.anlauf ?? this.ziel ?? hand;

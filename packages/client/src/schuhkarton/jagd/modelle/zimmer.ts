@@ -7,11 +7,13 @@
  * verdeckte jede den Boden dahinter, und es griffe blind. Die Schnittfläche zeigt die Wellpappe: Hier geht es weiter hinauf.
  */
 import { GLAESER, GLASMASS, INNEN, KLEINHAUS, LACHEN, LOCHHOEHE, MAUER, MAUERN, MAUSELOECHER, SCHNEE, STATIONEN, TUEREN, type Durchbruch } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { GARTENTUEREN } from '@brauweg/schuhkarton-kern/jagd/grund';
 import type { Raum } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { amBoden, FARBE, FLECK, lage, type Anstrich, type Bastler, type Muster, type P2 } from '../../modelle/stil-haus';
 import { FENSTER, GITTER, GITTERBREITE, KLAPPE, KLAPPENBREITE, SCHEIBE, zettel } from './ausgaenge';
 import { alsUmriss, AUSSENWAND, HOLZ, kasten, klecks, kreis, LEISTE, SCHNITT, SPURFARBEN, type Abteil, type Haus, type Kanten, type Zufall } from './formen';
+import { TUEROBEN } from './gartentueren';
 
 const HALBMAUER = MAUER.dicke / 2, R = Math.PI / 2;
 /** Der freie Raum zwischen den Mauern. */
@@ -35,14 +37,18 @@ export const LOCHSTAUCHUNG = SCHNITT / LOCHOBEN;
 
 // ---------------------------------------------------------------- Mauern
 
-interface Oeffnung { von: number; bis: number; unten: number; oben: number; art: 'tuer' | 'maus' | 'ausgang' }
+interface Oeffnung { von: number; bis: number; unten: number; oben: number; art: 'tuer' | 'maus' | 'ausgang' | 'garten' }
 const tuer = (t: Durchbruch): Oeffnung => ({ von: t.von, bis: t.bis, unten: 0, oben: TUERHOEHE, art: 'tuer' });
 const maus = (t: Durchbruch): Oeffnung => ({ von: t.von - LOCHRAND, bis: t.bis + LOCHRAND, unten: 0, oben: LOCHOBEN, art: 'maus' });
 const um = (mitte: number, breite: number, unten: number, oben: number): Oeffnung => ({ von: mitte - breite / 2, bis: mitte + breite / 2, unten, oben, art: 'ausgang' });
 /** Öffnungen in Weltmaßen längs ihrer Wandlinie. */
 const OEFFNUNGEN: readonly (Oeffnung & { achse: 'x' | 'z'; bei: number })[] = [
   ...TUEREN.map((t) => ({ ...tuer(t), achse: t.achse, bei: MAUER[t.achse] })), ...MAUSELOECHER.map((t) => ({ ...maus(t), achse: t.achse, bei: MAUER[t.achse] })),
-  { achse: 'z', bei: INNEN.z0, ...um(KLAPPE.a.x, KLAPPENBREITE, 0, SCHNITT) },
+  // Die Katzenklappe sitzt mitten in der Haustür: Dort ist die Wand vom Boden bis zum Sturz offen.
+  ...GARTENTUEREN.flatMap((t) => {
+    const stueck = (von: number, bis: number, unten: number): Oeffnung & { achse: 'x' | 'z'; bei: number } => ({ achse: t.achse, bei: t.bei, von, bis, unten, oben: TUEROBEN, art: 'garten' }), halb = KLAPPENBREITE / 2, x = KLAPPE.a.x;
+    return t.achse === 'z' ? [stueck(t.von, x - halb, SCHNITT), stueck(x - halb, x + halb, 0), stueck(x + halb, t.bis, SCHNITT)] : [stueck(t.von, t.bis, SCHNITT)];
+  }),
   { achse: 'x', bei: INNEN.x1, ...um(FENSTER.a.z, SCHEIBE.breite, SCHEIBE.unten, SCHEIBE.oben) },
   { achse: 'x', bei: INNEN.x0, ...um(GITTER.a.z, GITTERBREITE, 0, SCHNITT) },
 ];
@@ -168,9 +174,9 @@ function aussen(h: Haus): void {
   stelle(lage(x0 - d, 0, z1 + d), x1 - x0 + 2 * d, []);
   stelle(lage(x0 - d, 0, z0 - d, -R), z1 - z0 + 2 * d, loecher('x', x0, z0, z1, (w) => w - z0 + d));
   stelle(lage(x1 + d, 0, z1 + d, R), z1 - z0 + 2 * d, loecher('x', x1, z0, z1, (w) => z1 + d - w));
-  // Laibungen der drei Ausgänge in der Wand und die Krone.
+  // Laibungen der Ausgänge und Gartentüren in der Wand und die Krone.
   const tief: Anstrich = { farbe: '#8d6a4b', muster: 'pappe' };
-  for (const o of OEFFNUNGEN.filter((e) => e.art === 'ausgang')) {
+  for (const o of OEFFNUNGEN.filter((e) => e.art === 'ausgang' || e.art === 'garten')) {
     const nord = o.achse === 'z', m = nord ? lage(0, 0, z0) : o.bei === x0 ? lage(x0, 0, 0, R) : lage(x1, 0, 0, -R), s = nord ? 1 : o.bei === x0 ? -1 : 1;
     k.bei(m, () => { for (const [w, dreh] of [[o.von, R], [o.bis, -R]] as const) k.bei(lage(s * w, 0, 0, s * dreh), () => k.bei(lage(dreh * s > 0 ? 0 : -d, 0, 0), () => feld(a, 0, d, o.unten, o.oben, tief))); });
   }
@@ -178,6 +184,14 @@ function aussen(h: Haus): void {
     const kante = (r: Kanten): void => k.bei(amBoden(0, SCHNITT, 0), () => k.blatt(alsUmriss(r), SCHNITTKANTE));
     kante({ x0: x0 - d, x1: x1 + d, z0: z0 - d, z1: z0 }); kante({ x0: x0 - d, x1: x1 + d, z0: z1, z1: z1 + d });
     kante({ x0: x0 - d, x1: x0, z0, z1 }); kante({ x0: x1, x1: x1 + d, z0, z1 });
+    // Hier langt das Alien in den Garten: ein farbiger Streifen mit Pfeilen hinaus.
+    for (const t of GARTENTUEREN) {
+      const mitte = (t.von + t.bis) / 2, quer = t.bei + (t.seite * d) / 2, [x, zz, dreh] = t.achse === 'z' ? [mitte, quer, 0] : [quer, mitte, t.seite < 0 ? R : -R];
+      k.bei(amBoden(x, SCHNITT + 0.02, zz, dreh), () => {
+        k.blatt(kasten(t.bis - t.von, d), { farbe: FARBE.laub, muster: 'stift', linie: 1.4 });
+        for (let w = -(t.bis - t.von) / 2 + 1; w < (t.bis - t.von) / 2; w += 1.4) k.zug([[w - 0.3, -0.12], [w, 0.16], [w + 0.3, -0.12]], FARBE.creme, 5, 0.008);
+      });
+    }
   });
 }
 
@@ -308,7 +322,7 @@ function schmuck(h: Haus): void {
   bild('wohnzimmer', 12, w.z0, 0, 4.4, 3.4, 'wirDrei', FARBE.terrakotta, 7);
   bild('kueche', 44, q.z1, Math.PI, 3.4, 3.4, 'herz', FARBE.blaugrau);
   bild('kueche', 59, q.z1, Math.PI, 4.6, 3.8, 'heftseite', FARBE.terrakotta, 3.8);
-  bild('schlafzimmer', s.x0, 18.6, R, 3.2, 3.2, 'herz', FARBE.creme, 4);
+  bild('schlafzimmer', s.x0, 10.6, R, 3.2, 3.2, 'herz', FARBE.creme, 4);
   bild('schlafzimmer', 30.4, s.z0, 0, 3.6, 3.6, 'wirDrei', FARBE.senf);
   bild('schlafzimmer', 14, s.z1, Math.PI, 4.4, 3.6, 'wirDrei', FARBE.creme, 3.8);
   bild('werkstatt', 58.5, e.z1, Math.PI, 5, 4, 'heftseite', FARBE.holzTief);
@@ -319,7 +333,7 @@ function schmuck(h: Haus): void {
     k.bei(lage(0, 0, 0.104), () => { k.blatt(kreis(0.42, 16), { farbe: '#e2d8c4', linie: 1.1 }); for (const d of [-0.16, 0.16]) k.bei(lage(d, 0, 0.006), () => k.blatt(kreis(0.075, 8), { farbe: FARBE.tinte })); });
   });
   dose('wohnzimmer', 30.8, w.z0, 0); dose('wohnzimmer', w.x0, 33.6, R); dose('kueche', 56.6, q.z0, 0); dose('kueche', q.x0, 29, R); dose('kueche', 63, q.z1, Math.PI);
-  dose('schlafzimmer', s.x1, 18.6, -R); dose('schlafzimmer', s.x0, 16, R); dose('werkstatt', e.x0, 18.4, R); dose('werkstatt', e.x1, 20.4, -R);
+  dose('schlafzimmer', s.x1, 18.6, -R); dose('schlafzimmer', s.x0, 12.8, R); dose('werkstatt', e.x0, 18.4, R);
 }
 
 /**

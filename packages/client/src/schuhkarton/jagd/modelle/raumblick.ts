@@ -5,6 +5,7 @@
 import { Box3, Frustum, Group, LOD, Matrix4, Sphere, Vector3, type Camera } from 'three';
 
 import { DURCHGAENGE, INNEN, klemme, LOCHHOEHE, MAUER, MAUSELOECHER, raumBei, TUEREN, WAENDE, WAND } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { GARTENTUEREN } from '@brauweg/schuhkarton-kern/jagd/grund';
 import type { Raum } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import type { Blick, Saeule } from '../../modelle/stil-haus';
@@ -28,7 +29,7 @@ const DURCHBLICKE = [
 const raumkasten = (west: boolean, nord: boolean): { west: boolean; nord: boolean; kasten: Box3 } => ({ west, nord, kasten: kasten(west ? INNEN.x0 - UEBERSTAND : MAUER.x - HERUEBER, west ? MAUER.x + HERUEBER : INNEN.x1 + UEBERSTAND, DECKE, nord ? INNEN.z0 - UEBERSTAND : MAUER.z - HERUEBER, nord ? MAUER.z + HERUEBER : INNEN.z1 + UEBERSTAND) });
 const RAEUME: Record<Raum, ReturnType<typeof raumkasten>> = { schlafzimmer: raumkasten(true, true), werkstatt: raumkasten(false, true), wohnzimmer: raumkasten(true, false), kueche: raumkasten(false, false) };
 export const ALLE_RAEUME = Object.keys(RAEUME) as Raum[];
-const AUSGAENGE = DURCHGAENGE.filter((d) => d.hinaus && d.art !== 'luke').map(({ a }) => kasten(a.x - 2, a.x + 2, 5, a.z - 2, a.z + 2));
+const AUSGAENGE = DURCHGAENGE.filter((d) => d.hinaus && d.art !== 'luke').map(({ a }) => kasten(a.x - 2, a.x + 2, 5, a.z - 2, a.z + 2)).concat(GARTENTUEREN.map((t) => (t.achse === 'x' ? kasten(t.bei - 1, t.bei + 1, 10, t.von, t.bis) : kasten(t.von, t.bis, 10, t.bei - 1, t.bei + 1))));
 
 /**
  * Was man zum Aussortieren über das Spiel wissen muss. Es hängt an der Kamera: Nur sie haben Haus, Dinge und Gläser beim Zeichnen gemeinsam.
@@ -123,7 +124,7 @@ export class Blickfeld implements Blick {
     return nah > FIGURWEIT + 0.5 && u > von + 0.05 && o < bis - 0.05;
   }
   readonly nah = ({ center, radius }: Sphere): boolean => center.distanceTo(this.ort) - radius < (this.hier === null ? NAH.oben : NAH.drin);
-  /** Vom Garten sieht man drinnen nur etwas durch einen Ausgang, oder wenn die Außenwand weg ist. */
+  /** Vom Garten sieht man drinnen nur etwas durch einen Ausgang oder eine offene Gartentür, oder wenn die Außenwand weg ist. */
   garten(): boolean { return this.hier === null || this.wandWeg || AUSGAENGE.some((k) => this.blick.intersectsBox(k)); }
 }
 

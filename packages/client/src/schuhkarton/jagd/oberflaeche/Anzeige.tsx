@@ -11,9 +11,11 @@ import type { Aktion, MenschId, SpielArt } from '@brauweg/schuhkarton-kern/jagd/
 
 import { t } from '../../../i18n';
 import { fuehle, vibrationAn } from '../../oberflaeche/fuehlbar';
+import { Auswege } from './Auswege';
 import { Pannenbild, Versteckbild } from './Bilder';
 import type { Hinweis } from './hinweis';
 import { Horchpfeile } from './Horchpfeile';
+import { Horchwarnung } from './Horchwarnung';
 import { Minikarte } from './Minikarte';
 import { Wegpunkt } from './Wegpunkt';
 import './jagd.css';
@@ -88,17 +90,20 @@ export function Anzeige({ quelle, verbunden, knackt = false, tu, springen, onGre
   useEffect(() => { if (knackt || !dabei) setKarteGross(false); }, [knackt, dabei]);
 
   // Was gerade dringend wird, spürt man auch, wenn man woanders hinsieht.
-  const hinweis = lage?.hinweis ?? null, dringend = hinweis && hinweis.ton !== 'ruhig' ? hinweis.text : null;
+  const horcht = dabei ? mensch.horcht : null, hinweis = lage?.hinweis && (!horcht || lage.hinweis.ton === 'warnung') ? lage.hinweis : null, dringend = hinweis && hinweis.ton !== 'ruhig' ? hinweis.text : null;
   useEffect(() => { if (dringend) fuehle('warnung'); }, [dringend]);
 
   const s = quelle.sicht(), namen = useMemo(() => new Map(s?.sitze.map((x) => [x.mensch, x.name])), [s?.sitze.map((x) => x.name).join('\n')]);
   const name = useCallback((id: MenschId): string => namen.get(id) ?? '', [namen]);
 
+  const wegpunkt = useRef<{ x: number; y: number } | null>(null), gesichter = useRef<readonly { x: number; y: number }[]>([]);
   if (!lage) return null;
   return (
     <div className="skj-anzeige" data-rolle={lage.rolle} data-weg={alien?.weg || undefined} data-menue={menue || undefined}>
-      {jagt && <Horchpfeile quelle={quelle} />}
-      {dabei && mensch.ziel && !knackt && <Wegpunkt quelle={quelle} ziel={mensch.ziel} />}
+      {jagt && <Horchpfeile quelle={quelle} stehen={gesichter} />}
+      {dabei && mensch.ziel && !knackt && <Wegpunkt quelle={quelle} ziel={mensch.ziel} platz={wegpunkt} />}
+      {!knackt && !ende && lage.auswege.length > 0 && <Auswege quelle={quelle} rolle={lage.rolle} auswege={lage.auswege} wegpunkt={wegpunkt} gesichter={gesichter} />}
+      {horcht && <Horchwarnung quelle={quelle} lage={horcht} />}
       <div className="skj-ebene">
         {!alien?.weg && <Stand lage={lage} offen={menue} onMenue={() => { fuehle('druck'); setMenue((an) => !an); }} />}
         {!alien?.weg && <AndereReihe andere={lage.andere} name={name} />}

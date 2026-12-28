@@ -1,0 +1,81 @@
+/**
+ * Die drei Türen, durch die das Alien in den Garten langt: Haustür, Balkontür und Werkstatttor. Es sind halbe Türen wie am Stall: Unten
+ * bleibt ein Stück zu, gerade so hoch wie die abgeschnittene Wand in der Sicht des Alien, und kein Mensch kommt darüber. Oben gehen zwei
+ * Flügel auf, sobald jemand im Garten ist oder die Hand dort hinauswill.
+ */
+import type { Bone } from 'three';
+
+import { AUSSENWAND, GARTENTUEREN, INNEN } from '@brauweg/schuhkarton-kern/jagd/grund';
+
+import { FARBE, klemme, lage, type Anstrich, type Saeule } from '../../modelle/stil-haus';
+import { LEISTE, SCHNITT, type Abteil, type Haus } from './formen';
+
+/** Bis hierher reicht die Öffnung in der Wand: Das Alien geht aufrecht hindurch. */
+export const TUEROBEN = 11.2;
+type Tuer = (typeof GARTENTUEREN)[number];
+const R = Math.PI / 2, LACK = ['#4f8a97', '#b5677d', '#7d9464'] as const;
+/** In welchem Zimmer sie sitzt, in der Reihenfolge von GARTENTUEREN. */
+const ZIMMER = ['werkstatt', 'schlafzimmer', 'werkstatt'] as const;
+/** Sekunden, bis ein Flügel offen steht, und wie weit er aufgeht. */
+const DAUER = 0.4, WEIT = 1.9;
+/** Von innen gesehen: x läuft an der Wand entlang, +z zeigt ins Zimmer, der Ursprung liegt in der Mitte der Tür an der Innenseite der Wand. */
+const wo = (t: Tuer): ReturnType<typeof lage> => { const m = (t.von + t.bis) / 2; return t.achse === 'z' ? lage(m, 0, INNEN.z0) : t.seite < 0 ? lage(INNEN.x0, 0, m, R) : lage(INNEN.x1, 0, m, -R); };
+
+export class Gartentueren {
+  private readonly fluegel: { bone: Bone; tuer: number; seite: -1 | 1 }[] = [];
+  private readonly offen = GARTENTUEREN.map(() => 0);
+  private readonly ziel = GARTENTUEREN.map(() => 0);
+  private tief = false;
+
+  constructor(h: Haus) {
+    GARTENTUEREN.forEach((t, nr) => {
+      const a: Abteil = h[ZIMMER[nr]!], { k, fest, wand } = a, breit = t.bis - t.von, lack: Anstrich = { farbe: LACK[nr]!, muster: 'tischholz', gross: 0.6, linie: 1.4 };
+      k.bei(wo(t), () => {
+        for (const s of [-1, 1]) {
+          k.an(fest, () => k.bei(lage(s * (breit / 2 + 0.3), 0, 0.09), () => k.brett(0.6, SCHNITT, 0.24, { ...LEISTE, linie: 1.3 })));
+          k.an(wand, () => k.bei(lage(s * (breit / 2 + 0.3), SCHNITT, 0.09), () => k.brett(0.6, TUEROBEN - SCHNITT, 0.24, { ...LEISTE, linie: 1.3 })));
+        }
+        k.an(wand, () => k.bei(lage(0, TUEROBEN, 0.09), () => k.brett(breit + 1.2, 0.7, 0.28, { ...LEISTE, linie: 1.3 })));
+        // Die Kante der unteren Hälfte: Darüber geht es hinaus.
+        if (nr) k.an(fest, () => {
+          k.blatt([[-breit / 2, 0], [breit / 2, 0], [breit / 2, SCHNITT], [-breit / 2, SCHNITT]], lack, [], 0.03);
+          k.zug([[0, 0], [0, SCHNITT]], FARBE.tinte, 1.4, 0.04);
+        });
+      });
+      for (const s of [-1, 1] as const) {
+        const bone = k.gelenk(`gartentuer-${nr}-${s}`), l = breit / 2 - 0.04, hh = TUEROBEN - SCHNITT - 0.06;
+        this.fluegel.push({ bone, tuer: nr, seite: s });
+        // Von der Angel aus: Der Flügel reicht zur Mitte der Tür.
+        k.an(bone, () => k.bei(lage((-s * l) / 2, 0, 0), () => {
+          k.quader(l, hh, 0.2, lack);
+          for (const v of [1, -1]) k.bei(lage(0, 0, v * 0.1, v > 0 ? 0 : Math.PI), () => {
+            for (const [y, b] of [[0.7, 4.1], [5.5, 4]] as const) k.bei(lage(0, y, 0.03), () => k.brett(l * 0.68, b, 0.06, { ...lack, linie: 1.1 }));
+            k.bei(lage(-s * v * (l / 2 - 0.4), 3.9, 0.25), () => k.kugel(0.26, 8, { farbe: FARBE.senf, muster: 'stift' }));
+          });
+        }));
+      }
+    });
+    this.stelle();
+  }
+  *bereiche(): Generator<readonly [Bone, Saeule]> { for (const { bone, tuer } of this.fluegel) { const t = GARTENTUEREN[tuer]!, m = (t.von + t.bis) / 2; yield [bone, { x: t.achse === 'x' ? t.bei : m, z: t.achse === 'x' ? m : t.bei, weit: t.bis - t.von, oben: TUEROBEN }]; } }
+  /** Für das Alien ist über dem Schnitt nichts, auch kein Flügel. */
+  *verborgen(tief: number): Generator<Bone> { if (tief > 0.3) for (const f of this.fluegel) yield f.bone; }
+  /** `auf`: je Tür, ob sie offen stehen soll. */
+  setze(auf: readonly boolean[]): void { auf.forEach((a, i) => { this.ziel[i] = a ? 1 : 0; }); }
+  neu(): void { this.ziel.forEach((z, i) => { this.offen[i] = z; }); this.stelle(); }
+  /** Liefert, ob die Liste des Verborgenen neu gerechnet werden muss. */
+  aktualisieren(dt: number, tief: number): boolean {
+    let bewegt = false;
+    this.offen.forEach((o, i) => { if (o !== this.ziel[i]) { this.offen[i] = o + klemme(this.ziel[i]! - o, -dt / DAUER, dt / DAUER); bewegt = true; } });
+    if (bewegt) this.stelle();
+    const war = this.tief;
+    this.tief = tief > 0.3;
+    return war !== this.tief;
+  }
+  private stelle(): void {
+    for (const { bone, tuer, seite } of this.fluegel) {
+      const t = GARTENTUEREN[tuer]!, o = this.offen[tuer]!, w = o * o * (3 - 2 * o) * WEIT;
+      bone.matrix.copy(wo(t)).multiply(lage(seite * ((t.bis - t.von) / 2 - 0.02), SCHNITT + 0.03, -AUSSENWAND / 2, seite * w));
+    }
+  }
+}

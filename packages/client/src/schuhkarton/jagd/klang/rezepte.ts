@@ -8,20 +8,21 @@
  * länger als 0,3 s ansteigt, nimmt der Hand ihre Warnung. Gemeint ist die Tonhöhe: Auch die Faust holt deshalb mit fallendem
  * Rauschen aus, sonst klänge sie wie ein Griff.
  *
- * Horcht das Alien, hören es alle: Der Ton ist seine Welle, und wer ihn hört, hat noch einen Augenblick, um stillzuhalten.
+ * Horcht das Alien, hören es alle: dreimal klopft es leise, dann kommt der Schlag, mit dem die große Welle losläuft. Wer das Klopfen hört, hat
+ * noch einen Augenblick, um stehen zu bleiben.
  */
-import { ALIEN, DINGWERTE, SCHLAG } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { ALIEN, DINGWERTE, HORCHEN, SCHLAG } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { beben, bogen, midiHz, perk, streue, zisch, type Bahn, type Rezept, type Schicht, type Zufall } from '../../klang/schicht';
 
 export const KLANGNAMEN = [
   'dielen', 'klappe', 'gitter',
   'nesteln', 'knack_gut', 'knack_fehler', 'riegel', 'schluessel', 'schluessel_alle', 'ausgang_offen',
-  'horchen', 'echo', 'scheppern',
+  'horchen', 'echo', 'echo_unten', 'scheppern',
   'moebel_hoch', 'moebel_hin', 'karton_hoch', 'karton_hin', 'weggeweht',
   'schlag_anlauf', 'einschlag', 'holz_bricht', 'pappe_reisst', 'tasse_zerspringt', 'stoff_platzt', 'geworfen',
-  'griff_anlauf', 'fehlgriff', 'gegriffen', 'entwischt', 'zappeln', 'glas_zu', 'aufschrauben', 'befreit',
-  'sprung', 'landung', 'bekleckst', 'entkommen', 'endspurt',
+  'griff_anlauf', 'fehlgriff', 'gegriffen', 'entwischt', 'zappeln', 'glas_zu', 'glas_riss', 'glas_daneben', 'aufschrauben', 'befreit',
+  'sprung', 'landung', 'bekleckst', 'ausbruch', 'entkommen', 'endspurt',
   'sieg_mensch', 'niederlage_mensch', 'sieg_alien', 'niederlage_alien',
   'panne_kessel', 'panne_fliege', 'panne_suppe', 'panne_kabel', 'panne_socken',
   'panne_rohr', 'panne_teller', 'panne_katze', 'panne_muell', 'panne_buecher', 'panne_lampe', 'kessel_pfeift', 'behoben',
@@ -207,14 +208,16 @@ export const KLAENGE: Record<Klangname, Klang> = {
   // ------------------------------------------------------------ Das Alien horcht
   horchen: {
     stufe: 'laut', wichtig: 5, pause: 1,
-    // Wie an ein großes Glas geklopft: ein Schlag, und der Ton läuft lange und immer tiefer davon wie die Welle über den Boden.
+    // Dreimal mit dem Knöchel auf die Dielen, jedes Mal tiefer. Dann die flache Hand: ein Schlag, dessen Ton lange und immer tiefer davonläuft wie die Welle über den Boden.
     baue: (r) => {
-      const h = streue(r, 620, 0.02);
+      const h = streue(r, 620, 0.02), ab = HORCHEN.anlauf, je = ab / 3;
       return [
-        klack(300, 0, 0.9, 0.12),
-        { quelle: 'sine', ab: 0, dauer: 1.9, laut: 1, hoehe: beben([[0, h], [0.25, h * 0.86], [1.9, h * 0.52]], 7, 0.012), huelle: [[0, 0], [0.012, 1], [0.35, 0.6], [1.9, 0]] },
-        { quelle: 'triangle', ab: 0.02, dauer: 1.4, laut: 0.45, hoehe: [[0, h * 1.5], [1.4, h * 0.8]], huelle: [[0, 0], [0.02, 1], [0.3, 0.45], [1.4, 0]] },
-        zisch('bandpass', 2600, 500, 0.8, 1.2, 0.35, 0.03),
+        klack(560, 0, 0.55, 0.09), klack(500, je, 0.65, 0.09), klack(440, 2 * je, 0.75, 0.09),
+        { quelle: 'rauschen', ab: 0, dauer: ab, laut: 0.35, huelle: schlaege([[0, 0.7], [je, 0.85], [2 * je, 1]], 0.12, ab), filter: { art: 'bandpass', q: 0.9, bahn: [[0, 1500], [ab, 900]] } },
+        klack(300, ab, 0.9, 0.12),
+        { quelle: 'sine', ab, dauer: 1.9, laut: 1, hoehe: beben([[0, h], [0.25, h * 0.86], [1.9, h * 0.52]], 7, 0.012), huelle: [[0, 0], [0.012, 1], [0.35, 0.6], [1.9, 0]] },
+        { quelle: 'triangle', ab: ab + 0.02, dauer: 1.4, laut: 0.45, hoehe: [[0, h * 1.5], [1.4, h * 0.8]], huelle: [[0, 0], [0.02, 1], [0.3, 0.45], [1.4, 0]] },
+        zisch('bandpass', 2600, 500, 0.8, 1.2, 0.35, ab + 0.03),
       ];
     },
   },
@@ -223,6 +226,18 @@ export const KLAENGE: Record<Klangname, Klang> = {
     stufe: 'mittel', wichtig: 5, pause: 0,
     // Die Welle hat jemanden gefunden und kommt zurück: zweimal hell, das zweite Mal schwächer.
     baue: (r) => { const h = streue(r, 1320, 0.04); return [...glas(h, 0, 0.32, 1), ...glas(h * 0.94, 0.17, 0.3, 0.5)]; },
+  },
+  echo_unten: {
+    stufe: 'mittel', wichtig: 5, pause: 0,
+    // Unter dem Boden war jemand: Die Erde grollt und rumpelt dreimal nach, und ein dumpfer Ton sagt, dass es eine Antwort ist.
+    baue: (r) => {
+      const h = streue(r, 210, 0.04), folge = [[0, 1], [0.16, 0.75], [0.33, 0.5]] as const;
+      return [
+        { quelle: 'triangle', ab: 0, dauer: 0.62, laut: 1, hoehe: [[0, h * 1.3], [0.62, h * 0.8]], huelle: schlaege(folge, 0.15, 0.62) },
+        { quelle: 'rauschen', ab: 0, dauer: 0.62, laut: 0.9, huelle: schlaege(folge, 0.13, 0.62), filter: { art: 'bandpass', q: 0.8, bahn: [[0, 900], [0.62, 420]] } },
+        perk('sine', 660, 610, 0.3, 0.5, 0.02),
+      ];
+    },
   },
   scheppern: {
     // Hört nur das Alien, und aus der Mitte: Dass sich jemand am Schloss vertan hat, darf es wissen, wo, muss es erhorchen.
@@ -415,6 +430,19 @@ export const KLAENGE: Record<Klangname, Klang> = {
       klack(900, 0.47, 0.8, 0.06),
     ],
   },
+  glas_riss: {
+    stufe: 'mittel', wichtig: 4, pause: 0.05, reicht: 22,
+    // Von innen genau auf die Stelle geklopft: Das Glas klingt, und ein Sprung läuft knisternd davon.
+    baue: (r) => {
+      const h = streue(r, 1480, 0.05);
+      return [...glas(h, 0, 0.26, 1), klack(520, 0, 0.7, 0.06), { quelle: 'rauschen', ab: 0.04, dauer: 0.24, laut: 0.7, huelle: schlaege(kruemel(r, 0.24, 6), 0.03, 0.24), filter: { art: 'bandpass', q: 1.6, bahn: [[0, 4200], [0.24, 3000]] } }];
+    },
+  },
+  glas_daneben: {
+    stufe: 'leise', wichtig: 3, pause: 0.05, reicht: 14,
+    // Daneben: nur eine flache Hand an dickem Glas.
+    baue: (r) => { const h = streue(r, 430, 0.05); return [klack(h, 0, 1, 0.09), perk('triangle', h * 0.8, h * 0.6, 0.14, 0.5, 0.01)]; },
+  },
   aufschrauben: {
     stufe: 'mittel', wichtig: 3, pause: 0.5,
     baue: (r) => [
@@ -448,6 +476,18 @@ export const KLAENGE: Record<Klangname, Klang> = {
       return [
         { quelle: 'sine', ab: 0, dauer: 0.08, laut: 1, hoehe: [[0, h * 1.6], [0.025, h], [0.08, h * 2.4]], huelle: bogen(0.08, 0.004, 0.05) },
         zisch('bandpass', 1700, 650, 0.9, 0.12, 0.9), { quelle: 'sine', ab: 0.12, dauer: 0.05, laut: 0.5, hoehe: [[0, h * 2.6], [0.05, h * 4.2]], huelle: bogen(0.05, 0.004, 0.03) },
+      ];
+    },
+  },
+  ausbruch: {
+    stufe: 'laut', wichtig: 5, pause: 0.5, mitte: true, imHaus: true,
+    // Jemand ist im Garten: Die Ladenglocke über der Tür bimmelt Alarm, zweimal drei Schläge. Das hören alle, gleich wo sie sind.
+    baue: (r) => {
+      const h = streue(r, 1180, 0.02), folge = [[0, 1], [0.11, 0.8], [0.22, 0.9], [0.44, 1], [0.55, 0.8], [0.66, 0.9]] as const;
+      return [
+        { quelle: 'triangle', ab: 0, dauer: 1, laut: 1, hoehe: [[0, h], [1, h * 0.98]], huelle: schlaege(folge, 0.3, 1) },
+        { quelle: 'sine', ab: 0, dauer: 1, laut: 0.6, hoehe: [[0, h * 1.5], [1, h * 1.48]], huelle: schlaege(folge, 0.22, 1) },
+        { quelle: 'square', ab: 0, dauer: 0.8, laut: 0.35, hoehe: [[0, h * 0.5], [0.8, h * 0.49]], huelle: schlaege(folge, 0.07, 0.8), filter: { art: 'lowpass', q: 0.8, bahn: [[0, 2600], [0.8, 1800]] } },
       ];
     },
   },

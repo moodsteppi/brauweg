@@ -12,6 +12,7 @@
  */
 import { DURCHGAENGE } from './arena.js';
 import { siehtStelle } from './sicht.js';
+import { imGarten } from './welt.js';
 import type { Aktion, Ereignis, Kontext, MenschId, RegelteilFabrik, Teilsicht, Welt } from './typen.js';
 import { ALIEN, GLASWERTE } from './werte.js';
 
@@ -54,7 +55,7 @@ interface Zaehler {
   /** Laufende und bisher längste Zeit ohne Fang. */
   ungefangen: number;
   laengste: number;
-  /** So nah kam die Hand auf dem Weg durch den letzten Ausgang. */
+  /** So nah kam die Hand auf dem Weg durch den letzten Ausgang und den Garten. */
   handNah: number;
   flucht: number | null;
 }
@@ -137,7 +138,7 @@ export const wertung: RegelteilFabrik = () => {
       if (f.imGlas === null) z.laengste = Math.max(z.laengste, z.ungefangen += dt);
       if (f.zustand === 'knackt') z.geknackt += dt;
       if (f.verdeckt && f.imGlas === null && !f.gang && siehtStelle(welt, f)) z.versteckt += dt;
-      z.handNah = f.gang && DURCHGAENGE[f.gang.nr]!.hinaus ? Math.min(z.handNah, Math.hypot(hand.x - f.x, hand.z - f.z)) : Infinity;
+      z.handNah = (f.gang && DURCHGAENGE[f.gang.nr]!.hinaus) || imGarten(f) ? Math.min(z.handNah, Math.hypot(hand.x - f.x, hand.z - f.z)) : Infinity;
     }
   }
 
@@ -147,7 +148,7 @@ export const wertung: RegelteilFabrik = () => {
       for (const f of k.welt.menschen) zaehler.set(f.id, { befreiungen: 0, geknackt: 0, versteckt: 0, ungefangen: 0, laengste: 0, handNah: Infinity, flucht: null });
     },
     schritt(k: Kontext, dt: number): void {
-      // Erst die Ereignisse: Wer in diesem Takt im Garten ankam, dessen letzter Abstand zur Hand steht noch vom Takt davor.
+      // Erst die Ereignisse: Wer in diesem Takt durchs Tor lief, dessen letzter Abstand zur Hand steht noch vom Takt davor.
       for (const e of k.ereignisseSeit(letztesEreignis)) ereignisZaehlen(e);
       letztesEreignis = k.letztesEreignis;
       zaehlen(k, dt);

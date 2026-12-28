@@ -32,12 +32,14 @@ export interface MenschStaerke {
   zieht: number;
   sucht: number;
   kippt: Spanne;
+  /** Im Glas: So viele Sekunden schlägt er höchstens zu früh oder zu spät zu. */
+  glas: number;
 }
 /** Mittel denkt so lange nach wie jemand, der die Runde zum zweiten Mal spielt: Schneller war er gegen ein Alien, das noch übt, nach 45 s draußen. */
 export const MENSCHEN: Record<Staerke, MenschStaerke> = {
-  leicht: { reaktion: [0.4, 0.5], ungenau: 0.22, denken: [0.4, 1.2], haeltStill: 0.35, uebersieht: 0.3, ansehen: [0.5, 0.9], zug: [0.45, 0.8], hebel: [0.22, 0.34], verzieht: 0.2, wischt: 650, zieht: 120, sucht: 0.4, kippt: [0.16, 0.26] },
-  mittel: { reaktion: [0.3, 0.45], ungenau: 0.14, denken: [0.7, 2], haeltStill: 0.45, uebersieht: 0.18, ansehen: [0.6, 1], zug: [0.35, 0.65], hebel: [0.17, 0.28], verzieht: 0.12, wischt: 850, zieht: 150, sucht: 0.5, kippt: [0.12, 0.2] },
-  schwer: { reaktion: [0.25, 0.32], ungenau: 0.06, denken: [0.05, 0.25], haeltStill: 0.9, uebersieht: 0.05, ansehen: [0.25, 0.4], zug: [0.28, 0.45], hebel: [0.13, 0.2], verzieht: 0.05, wischt: 1100, zieht: 200, sucht: 0.7, kippt: [0.08, 0.14] },
+  leicht: { reaktion: [0.4, 0.5], ungenau: 0.22, denken: [0.4, 1.2], haeltStill: 0.35, uebersieht: 0.3, ansehen: [0.5, 0.9], zug: [0.45, 0.8], hebel: [0.22, 0.34], verzieht: 0.2, wischt: 650, zieht: 120, sucht: 0.4, kippt: [0.16, 0.26], glas: 0.45 },
+  mittel: { reaktion: [0.3, 0.45], ungenau: 0.14, denken: [0.7, 2], haeltStill: 0.45, uebersieht: 0.18, ansehen: [0.6, 1], zug: [0.35, 0.65], hebel: [0.17, 0.28], verzieht: 0.12, wischt: 850, zieht: 150, sucht: 0.5, kippt: [0.12, 0.2], glas: 0.3 },
+  schwer: { reaktion: [0.25, 0.32], ungenau: 0.06, denken: [0.05, 0.25], haeltStill: 0.9, uebersieht: 0.05, ansehen: [0.25, 0.4], zug: [0.28, 0.45], hebel: [0.13, 0.2], verzieht: 0.05, wischt: 1100, zieht: 200, sucht: 0.7, kippt: [0.08, 0.14], glas: 0.14 },
 };
 
 /** Knackspiele, gleich für alle Stärken. */
@@ -115,6 +117,8 @@ export const VORHABEN = {
   /** Ist der letzte Riegel so weit, macht er fertig, auch wenn das Licht kommt. */
   gleichOffen: 0.6,
   tippen: 0.16,
+  /** So viel näher muss ein anderes Gartentor sein, bevor er unterwegs umkehrt. */
+  tortreue: 2.5,
 } as const;
 
 export const FLUCHT = {
@@ -136,6 +140,10 @@ export const FLUCHT = {
 export const JAGD = {
   /** Auf ein Ziel, das es nicht mehr sieht, wartet es so lange; einem Echo und einer Spur geht es so lange nach. */
   gedaechtnis: 6, gehoert: 5, spur: 7,
+  /** Kam das Echo von unter dem Boden, lauert es so lange am nächsten Loch. */
+  amLoch: [1.4, 2.8] as Spanne,
+  /** Wer im Garten ist, gleich ist er weg: Er zählt so viele Meter näher. Greifen lohnt sich erst so nah. */
+  draussen: 25, greifnah: 6,
   /** Echos in diesem Abstand gehören zur selben Welle. */
   echoFolge: 3.5,
   /** Wer gerade knackt oder jemanden befreit, zählt so viele Meter näher. */
@@ -161,7 +169,7 @@ export const JAGD = {
   /** So weit stellt es weg, was es gehoben hat. */
   wegstellen: 3.2,
   /** Die Atempause mal so viel bei 1, 2, 3 Menschen. Mit dieser Zahl stellt man ein, wie oft die Menschen gewinnen. */
-  atem: [0.35, 1.1, 1.9] as readonly number[],
+  atem: [1.1, 2.1, 1.9] as readonly number[],
 } as const;
 
 /** Minispiele: Aus der geplanten Dauer und der Zahl der guten Züge wird das Tempo gerechnet. */

@@ -115,7 +115,7 @@ describe('Ereignisse', () => {
   });
 
   it('das Alien hört jedes Echo, auch wenn alle im selben Augenblick kommen', () => {
-    for (const mensch of [0, 1, 2] as const) klang.ereignis({ art: 'echo', mensch, x: 4 + mensch * 20, y: 0, z: 5 });
+    for (const mensch of [0, 1, 2] as const) klang.ereignis({ art: 'echo', mensch, unten: false, x: 4 + mensch * 20, y: 0, z: 5 });
     expect(ktx.quellen).toHaveLength(3 * KLAENGE.echo.baue(zufallAus(1)).length);
     expect(pult.verworfen).toBe(0);
   });

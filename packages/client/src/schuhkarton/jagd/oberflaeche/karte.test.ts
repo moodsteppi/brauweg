@@ -2,7 +2,8 @@
 import { DURCHGAENGE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { describe, expect, it } from 'vitest';
 
-import { alleSchluessel, frischeSicht, ich, insGlas, istFrei } from '../proben/spielbilder';
+import { alleSchluessel, frischeSicht, ich, insGlas, istFrei, stelle } from '../proben/spielbilder';
+import { auswegRaender, ausweichen } from './Auswege';
 import { echoPlatz } from './Horchpfeile';
 import { kartenlage } from './Minikarte';
 import { platzAmSchirm } from './Wegpunkt';
@@ -26,6 +27,12 @@ describe('Karte', () => {
     s.durchgaenge[raus.nr]!.zustand = 'offen';
     expect(kartenlage(s, 0)!.ausgaenge).toContainEqual({ nr: raus.nr, offen: true });
     istFrei(s, ich(s).id); expect(kartenlage(s, 0)).toBeNull();
+  });
+  it('unter der Erde zeigt sie die Gänge, im Garten rückt sie weg, bis der Zaun darauf ist', () => {
+    const s = frischeSicht('mensch'), wo = (): [boolean, boolean] => { const k = kartenlage(s, 0)!; return [k.unten, k.draussen]; };
+    expect(wo()).toEqual([false, false]);
+    stelle(s, { x: 14, y: -2.2, z: 17 }); expect(wo()).toEqual([true, false]);
+    stelle(s, { x: 30, y: 0, z: -4 }); expect(wo()).toEqual([false, true]);
   });
   it('verrät nichts über das Alien', () => {
     const s = frischeSicht('mensch'), vorher = JSON.stringify(kartenlage(s, 0));
@@ -65,5 +72,37 @@ describe('Echo am Rand', () => {
       expect(y).toBeGreaterThanOrEqual(50); expect(y).toBeLessThanOrEqual(f.h - 56);
       expect(x <= f.knoepfe.x - 56 || y <= f.knoepfe.y - 56, `${f.b}x${f.h} ${grad}°`).toBe(true);
     }
+  });
+});
+
+describe('Pfeile zu den Ausgängen', () => {
+  const SCHIRME = [{ b: 390, h: 844 }, { b: 320, h: 568 }, { b: 844, h: 390 }, { b: 640, h: 300 }], knopfecke = ({ b, h }: { b: number; h: number }) => ({ x: b - 170, y: h - 160 });
+  it('kleben ganz am Rand, nie auf den Knöpfen und nie zwei übereinander', () => {
+    for (const r of SCHIRME) for (const rolle of ['mensch', 'alien'] as const) for (let dreh = 0; dreh < 360; dreh += 10) {
+      const raender = auswegRaender(r, rolle), k = knopfecke(r), belegt: { x: number; y: number; weg: number }[] = [];
+      // Alle vier fast in derselben Richtung: So liegen sie, wenn man in der Ecke steht.
+      for (const grad of [dreh, dreh + 8, dreh + 16, dreh + 100]) {
+        const p = ausweichen(platzAmSchirm(null, grad, r, raender, 0), raender, k, belegt), wo = `${r.b}x${r.h} ${rolle} ${grad}`;
+        expect(p.x > k.x - 20 && p.y > k.y - 20, wo).toBe(false);
+        for (const a of belegt) expect(Math.hypot(a.x - p.x, a.y - p.y), wo).toBeGreaterThanOrEqual(35.9);
+        expect(p.x, wo).toBeGreaterThanOrEqual(20); expect(p.x, wo).toBeLessThanOrEqual(r.b - 20); expect(p.y, wo).toBeLessThanOrEqual(r.h - 20);
+        belegt.push({ x: p.x, y: p.y, weg: 36 });
+      }
+    }
+  });
+  it('beim Alien rutscht kein Ausgang auf das Gesicht am Rand', () => {
+    for (const r of SCHIRME) for (let dreh = 0; dreh < 360; dreh += 5) {
+      const raender = auswegRaender(r, 'alien'), k = knopfecke(r), belegt = [dreh, dreh + 90].map((g) => ({ ...echoPlatz(g % 360, { ...r, knoepfe: k }), weg: 62 }));
+      for (const grad of [dreh, dreh + 8, dreh + 90, dreh + 180]) {
+        const p = ausweichen(platzAmSchirm(null, grad, r, raender, 0), raender, k, belegt);
+        for (const a of belegt) expect(Math.hypot(a.x - p.x, a.y - p.y), `${r.b}x${r.h} ${dreh} ${grad}`).toBeGreaterThanOrEqual(a.weg - 0.1);
+        belegt.push({ x: p.x, y: p.y, weg: 36 });
+      }
+    }
+  });
+  it('was im Bild ist, bekommt sein Schild dort, wo es ist; unter den Knöpfen rückt es daneben', () => {
+    const r = SCHIRME[0]!, raender = auswegRaender(r, 'mensch'), k = knopfecke(r), bei = (x: number, y: number) => ausweichen(platzAmSchirm({ x, y }, 0, r, raender, 0), raender, k, []);
+    expect(bei(0.5, 0.5)).toMatchObject({ x: 195, y: 422, rand: false });
+    expect(bei(0.8, 0.9)).toMatchObject({ x: k.x - 27, rand: true, dreh: 90 });
   });
 });

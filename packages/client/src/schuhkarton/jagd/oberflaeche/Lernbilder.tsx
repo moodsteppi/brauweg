@@ -28,6 +28,25 @@ const Bahn = ({ x, y }: { x: number; y: number }): ReactNode => (
   </g>
 );
 
+/** Der Boden aufgeschnitten: ein Loch mit Leiter und darunter der Gang. */
+const Tunnel = (): ReactNode => (
+  <g>
+    <path d="M-4 150H324V304H-4Z" fill="#6d5341" {...TINTE} strokeWidth="4" />
+    <path d="M36 150H92V196H330V280H36Z" fill="#33272c" {...TINTE} strokeWidth="4" />
+    <path d="M-4 144H36V164H-4ZM92 144H324V164H92Z" fill={HAUSFARBE.dielen} {...TINTE} strokeWidth="4" />
+    <path d="M50 126V278M78 126V278M50 146H78M50 170H78M50 194H78M50 218H78M50 242H78M50 264H78" stroke={FARBE.tinte} strokeWidth="11" strokeLinecap="round" /><path d="M50 126V278M78 126V278M50 146H78M50 170H78M50 194H78M50 218H78M50 242H78M50 264H78" stroke={FARBE.senf} strokeWidth="5" strokeLinecap="round" />
+    <path d="M116 226h-26M112 248h-34M118 270h-22" stroke={FARBE.creme} strokeWidth="5" strokeLinecap="round" />
+  </g>
+);
+/** Zwei Pfosten im Zaun, der Durchgang ist offen. */
+const Gartentor = (): ReactNode => (
+  <g {...TINTE} strokeWidth="4">
+    {[-10, 26, 62, 98, 134, 170].map((x) => <path key={x} d={`M${x} 206V146l15 -16 15 16V206Z`} fill={HAUSFARBE.kante} />)}
+    <path d="M206 214V108h18V214ZM292 214V108h18V214Z" fill={FARBE.blattgruen} /><Fluchtschild x={258} y={92} s={0.8} />
+    <path d="M236 292h40l-8 -14h-24Z" fill={FARBE.creme} />
+  </g>
+);
+
 /** Zwei Wellen um eine Fingerspitze: Hier wurde getippt. */
 const Tipp = ({ x, y, s = 1 }: { x: number; y: number; s?: number }): ReactNode => (
   <g transform={`translate(${x} ${y}) scale(${s})`} fill="none" stroke={FARBE.senf} strokeWidth="8"><circle r="34" {...TINTE} strokeWidth="13" /><circle r="34" /><circle r="56" {...TINTE} strokeWidth="11" strokeDasharray="22 13" /><circle r="56" strokeWidth="6" strokeDasharray="22 13" /></g>
@@ -42,8 +61,8 @@ export const LERNBILDER: Record<'mensch' | 'alien', readonly ReactNode[]> = {
     <Szene nr="m1"><Boden />
       <MenschG id={0} x={84} y={270} s={0.8} haltung="zieht" /><Kaestchen x={214} y={268} s={1.1} auf /><Bahn x={132} y={78} />
     </Szene>,
-    <Szene nr="m2"><rect x="160" width="160" height="300" fill={HAUSFARBE.tapete2} /><path d="M190 0V300M250 0V300M310 0V300" stroke={HAUSFARBE.streifen2} strokeWidth="14" /><Boden />
-      <Wand x={176} y={262} h={280} b={36} loch={122} /><MenschG id={1} x={238} y={266} s={0.84} haltung="zieht" /><AlienArm x={84} y={224} s={0.95} laenge={260} />
+    <Szene nr="m2">
+      <Tunnel /><MenschG id={1} x={196} y={274} s={0.62} haltung="zieht" /><AlienArm x={218} y={140} s={0.86} laenge={220} />
     </Szene>,
     <Szene nr="m3"><Boden />
       <AlienArm x={62} y={250} s={0.95} laenge={260} /><Schall x={176} y={268} h={190} /><MenschG id={2} x={244} y={268} s={0.95} miene="ruhig" />
@@ -66,6 +85,7 @@ export const LERNBILDER: Record<'mensch' | 'alien', readonly ReactNode[]> = {
       <Tisch x={160} y={186} b={196} h={96} schatten={false} /><AlienArm x={160} y={100} s={0.85} laenge={200} /><Striche x={160} y={128} /></Szene>,
     <Szene nr="a4"><Boden /><Risse x={160} y={264} s={1.05} /><Truemmer x={160} y={258} s={0.95} /><AlienArm x={160} y={224} s={1.15} laenge={260} faust />
       <Liegt id={1} x={112} y={266} s={0.66} /><Liegt id={0} x={208} y={266} s={0.66} spiegel /></Szene>,
-    <Szene nr="a5"><path d="M0 0H320V300H0Z" fill={FARBE.tinte} fillOpacity="0.45" /><AlienG x={116} y={178} s={0.98} laune="suchend" blick={[11, -6]} /><PannenG spiel="kabel" x={254} y={86} s={2} /></Szene>,
+    <Szene nr="a5"><Garten x={-4} y={236} b={328} h={236} /><Gartentor />
+      <MenschG id={0} x={176} y={272} s={0.8} haltung="zieht" miene="erschrocken" /><AlienArm x={84} y={222} s={0.95} laenge={260} /></Szene>,
   ],
 };

@@ -6,14 +6,17 @@
  */
 import { useEffect, useRef, useState } from 'react';
 
-import { DURCHGAENGE, KAESTEN } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DURCHGAENGE, drinnen, KAESTEN } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { GARTENTORE, tormitte } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { alleSchluessel } from '@brauweg/schuhkarton-kern/jagd/tun';
+import { LOECHER, tunnelBei, untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { MenschId, MenschSicht, Phase, Punkt, Punkt3, Schluessel, Sicht, SpielArt, Stoerung } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { GLASWERTE, STOERT } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { GLASWERTE, STOERT, TUNNELWERTE } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { hinweisAlien, hinweisMensch, merke, STILLE, type Gehoert, type Hinweis, type Seit } from './hinweis';
+import { horchlage, type Horchlage } from './horchwarnung';
 import { wasTutTun, type Tat } from './tun';
-import { wegweiser } from './wegweiser';
+import { gartenweiser, wegweiser, type Wegstueck } from './wegweiser';
 
 const SCHRITT = 5;
 const hundertstel = (w: number): number => Math.round(w * 100) / 100;
@@ -38,19 +41,25 @@ export interface MenschLage {
   frei: boolean;
   /** Unter etwas, wo das Alien nichts sieht und nicht greifen kann. */
   versteckt: boolean;
-  /** Der Weg zum nächsten Kästchen oder, sind alle Schlüssel da, zum nächsten Ausgang. */
+  /** Der Weg zum nächsten Kästchen, sind alle Schlüssel da, zum nächsten Ausgang, und im Garten zum nächsten Tor. */
   ziel: Ziel | null;
+  /** Das Alien horcht: stehen bleiben! */
+  horcht: Horchlage | null;
   tat: Tat;
 }
 export interface Ziel {
-  art: 'schluessel' | 'ausgang';
+  art: 'schluessel' | 'ausgang' | 'tor';
   /** Wohin der erste Punkt des Wegs liegt. */
   grad: number;
   /** So viele Meter sind es noch, um alle Ecken. */
   weit: number;
   /** Der Weg dorthin; zum ersten Punkt geht es geradeaus, der letzte ist das Ziel. */
   weg: Punkt[];
+  /** Man ist unter dem Boden: Der erste Punkt ist das Loch, durch das man hinauf muss. */
+  unten: boolean;
 }
+/** Wo es hinausgeht, für den Pfeil dorthin (Auswege.tsx). */
+export interface Ausweg { art: 'ausgang' | 'tor'; nr: number; ort: Punkt3; offen: boolean; /** Es fehlen noch Schlüssel. */ zu: boolean }
 export interface AlienLage {
   /** Der Schirm gehört dem Minispiel. */
   weg: boolean;
@@ -72,22 +81,53 @@ export interface Lage {
   rest: number;
   schluessel: Schluessel;
   andere: Andere[];
+  auswege: Ausweg[];
   hinweis: Hinweis | null;
   mensch: MenschLage | null;
   alien: AlienLage | null;
 }
 
 const AUSGAENGE = DURCHGAENGE.filter((d) => d.hinaus).map((d) => ({ nr: d.nr, ort: d.a }));
-const weiter = wegweiser();
+const TORE = GARTENTORE.map((t) => ({ nr: t.nr, ort: { ...tormitte(t), y: 0 } }));
+const weiter = wegweiser(), imGarten = gartenweiser();
 
+/** Unter dem Boden geht es erst zu dem Loch, von dem aus es am kürzesten ist. Unten läuft man schneller, das zählt mit. */
+function vonUnten(f: Punkt, orte: readonly Punkt[], waende: readonly number[]): Wegstueck | null {
+  const { netz } = tunnelBei(f.x, f.z).tunnel;
+  let bestes: Wegstueck | null = null;
+  for (const l of LOECHER) {
+    const weg = l.netz === netz ? weiter(l, orte, waende) : null;
+    if (!weg) continue;
+    const laenge = Math.hypot(l.x - f.x, l.z - f.z) / TUNNELWERTE.schnell + weg.laenge;
+    if (!bestes || laenge < bestes.laenge) bestes = { weg: [l, ...weg.weg], laenge };
+  }
+  return bestes;
+}
 /** Wohin als Nächstes und auf welchem Weg. Ist man schon da, zeigt nichts mehr dorthin: Dann steht dort der Knopf. */
 function zielVon(sicht: Sicht, f: MenschSicht, gier: number): Ziel | null {
   if (f.imGlas !== null || f.gang !== null || f.zustand === 'zappelt') return null;
-  const alle = alleSchluessel(sicht.schluessel);
+  const unten = untenDrin(f.y), alle = alleSchluessel(sicht.schluessel);
+  const ziel = (art: Ziel['art'], weg: Wegstueck | null, ab: number): Ziel | null =>
+    (!weg || weg.laenge < ab ? null : { art, unten, grad: richtung(f, weg.weg[0]!, gier), weit: Math.round(weg.laenge), weg: weg.weg.map(({ x, z }) => ({ x, z })) });
+  if (!unten && !drinnen(f)) return ziel('tor', imGarten(f, TORE.map((t) => t.ort), []), 0);
   let orte: readonly Punkt[] = alle ? [] : KAESTEN.filter((k) => sicht.kaesten[k.nr]?.zustand === 'zu');
   if (alle) for (const zustand of ['offen', 'verriegelt'] as const) if (!orte.length) orte = AUSGAENGE.filter((d) => sicht.durchgaenge[d.nr]?.zustand === zustand).map((d) => d.ort);
-  const weg = weiter(f, orte, sicht.waende);
-  return !weg || weg.laenge < 1.2 ? null : { art: alle ? 'ausgang' : 'schluessel', grad: richtung(f, weg.weg[0]!, gier), weit: Math.round(weg.laenge), weg: weg.weg.map(({ x, z }) => ({ x, z })) };
+  return ziel(alle ? 'ausgang' : 'schluessel', unten ? vonUnten(f, orte, sicht.waende) : weiter(f, orte, sicht.waende), unten ? 0 : 1.2);
+}
+
+/**
+ * Jeder Ausgang, durch den man hinauskann. Ist jemand im Garten, zählen für ihn und für das Alien nur noch die Tore. Wohin der Wegpunkt
+ * schon führt, zeigt kein zweiter Pfeil.
+ */
+function auswegeAus(sicht: Sicht, f: MenschSicht | null, ziel: Ziel | null): Ausweg[] {
+  if (sicht.ergebnis || sicht.alien.pflicht && sicht.ich.rolle === 'alien' || sicht.ich.rolle === 'mensch' && (!f || f.imGlas !== null || f.zustand === 'zappelt')) return [];
+  const laeuftDraussen = (m: MenschSicht): boolean => m.imGlas === null && m.gang === null && m.zustand !== 'zappelt' && !untenDrin(m.y) && !drinnen(m);
+  const tore = f ? laeuftDraussen(f) : sicht.menschen.some(laeuftDraussen), zu = !tore && !alleSchluessel(sicht.schluessel), dort = ziel?.weg.at(-1);
+  const alle = tore ? TORE.map(({ nr, ort }): Ausweg => ({ art: 'tor', nr, ort, offen: true, zu })) : AUSGAENGE.flatMap(({ nr, ort }): Ausweg[] => {
+    const zustand = sicht.durchgaenge[nr]?.zustand;
+    return zustand === 'offen' || zustand === 'verriegelt' ? [{ art: 'ausgang', nr, ort, offen: zustand === 'offen', zu: zu && zustand !== 'offen' }] : [];
+  });
+  return alle.filter((a) => !dort || a.ort.x !== dort.x || a.ort.z !== dort.z);
 }
 
 /** In so vielen Schritten läuft der Ring um einen Knopf; dazwischen gleitet er von selbst (jagd.css). */
@@ -103,14 +143,16 @@ function alienLage({ alien }: Sicht, { faustPause, horchPause }: Seit, uebersich
   };
 }
 
-function menschLage(sicht: Sicht, id: MenschId, f: MenschSicht | null, gier: number): MenschLage {
+function menschLage(sicht: Sicht, id: MenschId, f: MenschSicht | null, gier: number, { echos }: Gehoert): MenschLage {
   const tat: Tat = f ? wasTutTun(sicht, f) : { art: 'nichts', stand: null, laeuft: false };
   return {
     leben: GLASWERTE.leben - (sicht.stand.find((s) => s.id === id)?.faenge ?? 0),
     drin: f !== null,
     frei: f !== null && !['zappeln', 'helfen', 'warten', 'unterwegs'].includes(tat.art),
-    versteckt: f?.geheim?.verdeckt === true && f.imGlas === null,
+    // Unter der Erde sieht es niemanden, aber es spürt jeden: „Versteckt“ wäre dort ein falsches Versprechen.
+    versteckt: f?.geheim?.verdeckt === true && f.imGlas === null && !untenDrin(f.y),
     ziel: f && zielVon(sicht, f, gier),
+    horcht: horchlage(sicht, f, echos),
     tat: { ...tat, stand: tat.stand === null ? null : hundertstel(tat.stand) },
   };
 }
@@ -121,7 +163,7 @@ export interface Blick { gier: number; uebersicht: boolean }
 export function lageAus(sicht: Sicht, seit: Seit, blick: Blick = { gier: Math.PI, uebersicht: false }, gehoert: Gehoert = STILLE): Lage {
   const { ich } = sicht, istAlien = ich.rolle === 'alien';
   const f = ich.mensch === null ? null : sicht.menschen.find((m) => m.id === ich.mensch) ?? null;
-  const mensch = ich.mensch === null ? null : menschLage(sicht, ich.mensch, f, blick.gier);
+  const mensch = ich.mensch === null ? null : menschLage(sicht, ich.mensch, f, blick.gier, gehoert);
   return {
     rolle: ich.rolle, phase: sicht.uhr.phase, rest: Math.ceil(sicht.uhr.rest), schluessel: { ...sicht.schluessel },
     andere: sicht.stand.flatMap((s): Andere[] => {
@@ -129,6 +171,7 @@ export function lageAus(sicht: Sicht, seit: Seit, blick: Blick = { gier: Math.PI
       const glas = s.lage === 'glas' ? sicht.glaeser.find((g) => g.insassen.includes(s.id)) : undefined;
       return [{ id: s.id, lage: s.lage, grad: glas && f && f.imGlas === null ? richtung(f, glas, blick.gier) : null }];
     }),
+    auswege: auswegeAus(sicht, f, mensch?.ziel ?? null),
     hinweis: istAlien ? hinweisAlien(sicht, seit, gehoert) : hinweisMensch(sicht, f, mensch?.tat ?? null, seit, gehoert),
     mensch,
     alien: istAlien ? alienLage(sicht, seit, blick.uebersicht) : null,

@@ -6,7 +6,7 @@
  * Alien: folgt der Hand; wie breit ihr Bild ist, hängt am Seitenverhältnis. Herausgezoomt zeigt sie alle vier Zimmer.
  * Wackeln: Erschütterungen legen sich über beide.
  */
-import { dingFlaeche, FEST, INNEN, klemme, liegtUeber, obersteFlaeche } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { dingFlaeche, FEST, GRUND, INNEN, klemme, liegtUeber, obersteFlaeche } from '@brauweg/schuhkarton-kern/jagd/arena';
 import type { DingStand, Flaeche, Punkt, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { MENSCH } from '@brauweg/schuhkarton-kern/jagd/werte';
 
@@ -54,6 +54,8 @@ const RUHE = 0.9;
 const NACHSCHWENKEN = 1.05;
 /** Tiefer als so viele Meter über dem Boden steht sie nie, sonst schaute sie von unten durch die Dielen. */
 const LUFT = 0.45;
+/** Unten im Tunnel schaut sie steil in den aufgeschnittenen Gang, sonst verdeckte dessen vordere Wand die Figur, und von weiter weg: Man läuft doppelt so schnell. */
+const TUNNEL = { abstand: 8.2, hochkant: 9.4, neigung: 1.02, auge: 0.6 } as const, TUNNELWISCHEN = [-0.14, 0.4] as const;
 const OEFFNUNG = 60;
 /** So breit (Grad) soll das Bild mindestens sein, und so weit darf es dafür senkrecht aufgehen. */
 const MINDESTBREITE = 46, OEFFNUNG_HOECHSTENS = 80;
@@ -93,24 +95,28 @@ export class Menschkamera {
     this.ruhe = 0;
   }
 
-  /** `seiten`: Breite durch Höhe des Bilds. */
-  bild(dt: number, f: Figurenlage, seiten = 2): Kameralage & { figurZeigen: boolean } {
+  private tief = 0;
+
+  /** `seiten`: Breite durch Höhe des Bilds. `unten`: Die Figur ist im Tunnel. */
+  bild(dt: number, f: Figurenlage, seiten = 2, unten = false): Kameralage & { figurZeigen: boolean } {
     this.ruhe += dt;
     // Es fängt weich an, sonst risse es den Blick genau in dem Moment herum, in dem man ihn hingestellt hat.
     const frei = klemme((this.ruhe - RUHE) / 0.6, 0, 1), hoch = hochkant(seiten);
     // Der Sinus lässt sie in Ruhe, wenn man auf sie zuläuft: Sonst drehte sie sich mit, und aus Umkehren würde ein Kreis.
     if (f.tempo > 0.5) this.gier = kurz(this.gier + Math.sin(f.winkel - this.gier) * klemme(f.tempo / MENSCH.tempo, 0, 1) * NACHSCHWENKEN * frei * dt);
 
-    // Im Kriechgang bleibt sie über den Dielen; der Boden davor löst sich auf.
-    const soll = { x: f.x, y: Math.max(f.y, 0) + AUGE, z: f.z }, b = this.blick;
+    // Unter der Kellerluke bleibt sie über den Dielen, der Boden davor löst sich auf. Im Tunnel gibt es darüber nichts mehr.
+    this.tief = this.blick ? naehere(this.tief, unten ? 1 : 0, 9, dt) : unten ? 1 : 0;
+    const soll = { x: f.x, y: unten ? f.y + TUNNEL.auge : Math.max(f.y, 0) + AUGE, z: f.z }, b = this.blick;
     if (!b || Math.hypot(soll.x - b.x, soll.y - b.y, soll.z - b.z) > 4) this.blick = soll; else {
       b.x = naehere(b.x, soll.x, 18, dt);
       b.z = naehere(b.z, soll.z, 18, dt);
       // Die Höhe folgt träger: Beim Hüpfen soll die Figur springen und nicht das Zimmer.
       b.y = naehere(b.y, soll.y, 9, dt);
     }
-    const auge = this.blick!, l = ABSTAND + (ABSTAND_HOCHKANT - ABSTAND) * hoch;
-    const neigung = NEIGUNG + (NEIGUNG_HOCHKANT - NEIGUNG) * hoch + this.gewischt, r = richtungAus(this.gier, neigung);
+    const auge = this.blick!, je = (oben: number, tief: number): number => oben + (tief - oben) * this.tief;
+    const l = je(ABSTAND + (ABSTAND_HOCHKANT - ABSTAND) * hoch, TUNNEL.abstand + (TUNNEL.hochkant - TUNNEL.abstand) * hoch);
+    const neigung = je(NEIGUNG + (NEIGUNG_HOCHKANT - NEIGUNG) * hoch + this.gewischt, TUNNEL.neigung + klemme(this.gewischt, ...TUNNELWISCHEN)), r = richtungAus(this.gier, neigung);
     const ort = { x: auge.x - r.x * l, y: Math.max(LUFT, auge.y - r.y * l), z: auge.z - r.z * l };
     const oeffnung = klemme((2 * Math.atan(Math.tan((MINDESTBREITE * GRAD) / 2) / seiten)) / GRAD, OEFFNUNG, OEFFNUNG_HOECHSTENS);
     // Nur der Blick schwenkt, die Kamera bleibt stehen: Was zwischen ihr und der Figur steht, ändert sich dadurch nicht. Der Stick auch nicht.
@@ -216,9 +222,10 @@ export class Alienkamera {
     const halbB = (breit / 2) * RUHEFELD, halbT = hoch / 2 / s;
     if (!this.gestellt) { this.x = hand.x; this.z = hand.z; }
     let x = klemme(this.x, hand.x - halbB, hand.x + halbB), z = klemme(this.z, hand.z - halbT * RUHE_UNTEN, hand.z + halbT * RUHE_OBEN);
-    // Der Rand hält sie an: Ein Streifen Garten bleibt sichtbar, mehr nicht.
-    x = zwischen(x, INNEN.x0 - 0.8 + breit / 2, INNEN.x1 + 0.8 - breit / 2);
-    z = zwischen(z, INNEN.z0 - bisZumRand(hoch, OBERKANTE + 1.2, 1), INNEN.z1 + 0.6 - bisZumRand(hoch, 0, -1));
+    // Der Rand hält sie an: drinnen am Haus, mit einem Streifen Garten, und draußen am Zaun. Dazwischen gleitet sie, sonst spränge das Bild in der Tür.
+    const feld = randUm(hand);
+    x = zwischen(x, feld.x0 - 0.8 + breit / 2, feld.x1 + 0.8 - breit / 2);
+    z = zwischen(z, feld.z0 - bisZumRand(hoch, OBERKANTE + 1.2, 1), INNEN.z1 + 0.6 - bisZumRand(hoch, 0, -1));
     const folge = this.gestellt ? 3.2 : Infinity;
     this.x = folge === Infinity ? x : naehere(this.x, x, folge, dt);
     this.z = folge === Infinity ? z : naehere(this.z, z, folge, dt);
@@ -233,6 +240,11 @@ export class Alienkamera {
     return { ort: { x: zx, y: ZIELHOEHE + d * Math.sin(neigung), z: zz + d * Math.cos(neigung) }, gier: Math.PI, neigung, oeffnung: Math.atan(halb) / (GRAD / 2) };
   }
 }
+/** Wie weit der Rand des Bilds hinausdarf: Je näher die Hand einer Außenwand kommt, desto mehr vom Garten dahinter. */
+function randUm(hand: Punkt): { x0: number; x1: number; z0: number } {
+  const auf = (weg: number): number => klemme((RANDNAH - weg) / RANDNAH, 0, 1), je = (innen: number, aussen: number, weg: number): number => innen + (aussen - innen) * auf(weg);
+  return { x0: je(INNEN.x0, GRUND.x0, hand.x - INNEN.x0), x1: je(INNEN.x1, GRUND.x1, INNEN.x1 - hand.x), z0: je(INNEN.z0, GRUND.z0, hand.z - INNEN.z0) };
+}
 /** Die vier Ecken des Hauses, wie sie aus der Übersicht gerade noch hineinmüssen. Vorn ist es der Kamera näher und deshalb breiter. */
 function oeffnungFuer(d: number, seiten: number, neigung: number): number {
   const s = Math.sin(neigung), c = Math.cos(neigung);
@@ -246,6 +258,8 @@ function bisZumRand(hoch: number, y: number, rand: 1 | -1): number {
   const s = Math.sin(ALIEN_NEIGUNG), c = Math.cos(ALIEN_NEIGUNG), auf = y - ZIELHOEHE;
   return (auf * c - rand * (hoch / 2 - HALB * auf * s)) / (s - rand * HALB * c);
 }
+/** So nah (m) an der Außenwand fängt das Bild an, sich zum Garten hin zu öffnen. */
+const RANDNAH = 4;
 /** Passt der Bereich nicht hinein, gilt seine Mitte. */
 const zwischen = (w: number, a: number, b: number): number => (a > b ? (a + b) / 2 : klemme(w, a, b));
 
@@ -281,5 +295,5 @@ export function strahlAufArena(ort: Punkt3, r: Punkt3, flaechen: readonly Flaech
     const p = auf(f.y);
     if (p.t > 0 && p.t < best.t && liegtUeber(f, p.x, p.z)) best = p;
   }
-  return { x: klemme(best.x, INNEN.x0, INNEN.x1), z: klemme(best.z, INNEN.z0, INNEN.z1) };
+  return { x: klemme(best.x, GRUND.x0, GRUND.x1), z: klemme(best.z, GRUND.z0, GRUND.z1) };
 }

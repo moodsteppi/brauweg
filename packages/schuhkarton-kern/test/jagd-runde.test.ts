@@ -135,8 +135,8 @@ test('Handgriffe der Welt: versetzen, entkommen', () => {
   const k = (r as unknown as { nach: { k: Parameters<typeof entkommen>[0] }[] }).nach[0]!.k;
   versetze(f, { x: 24, y: 0, z: 12 });
   assert.deepEqual([f.x, f.z, f.id, f.zustand], [24, 12, 0, 'steht']);
-  entkommen(k, f);
-  entkommen(k, f);
+  entkommen(k, f, 0);
+  entkommen(k, f, 0);
   assert.equal(r.sichtFuer(1).ereignisse.filter((e) => e.art === 'entkommen').length, 1);
   assert.deepEqual(r.sichtFuer(0).stand[0], { id: 0, lage: 'frei', faenge: 0 });
   assert.equal(r.sichtFuer(1).ich.figur, null);
@@ -188,12 +188,14 @@ test('die Sicht anzusehen verändert nichts, und sie teilt nichts mit der Welt',
 
 // ---------------------------------------------------------------- Protokoll
 
-test('Protokoll: Fassung 1 war das Spiel mit Tag und Nacht, 2 das Bauen im Schuhkarton, 3 das Haus mit fünf Zimmern, 4 das eine offene Haus, 5 das Riesenhaus mit Pfeilen am Schloss; ein Gerät von damals wird abgewiesen', () => {
-  assert.equal(neu.PROTOKOLL, 6);
+test('Protokoll: Fassung 1 war das Spiel mit Tag und Nacht, 2 das Bauen im Schuhkarton, 3 das Haus mit fünf Zimmern, 4 das eine offene Haus, 5 das Riesenhaus mit Pfeilen am Schloss, 6 das ohne Garten; ein Gerät von damals wird abgewiesen', () => {
+  assert.equal(neu.PROTOKOLL, 7);
   assert.equal(neu.PFAD, '/ws/schuhkarton');
 });
 
 test('leseAktion lässt nur Sauberes durch', () => {
+  assert.deepEqual(neu.leseAktion({ art: 'glasschlag', stelle: 3, um: 1.5, boese: 1 }), { art: 'glasschlag', stelle: 3, um: 1.5 });
+  for (const boese of [{ stelle: -1, um: 1 }, { stelle: 0.5, um: 1 }, { stelle: 99, um: 1 }, { stelle: 1 }, { stelle: 1, um: 'x' }]) assert.equal(neu.leseAktion({ art: 'glasschlag', ...boese }), null);
   assert.deepEqual(neu.leseAktion({ art: 'laufen', x: 3, z: 4, springen: true, folge: 2, boese: 1 }), { art: 'laufen', x: 0.6, z: 0.8, springen: true, folge: 2 });
   assert.deepEqual(neu.leseAktion({ art: 'hand', x: 1e9, z: 0, greift: true })?.art, 'hand');
   assert.deepEqual(neu.leseAktion({ art: 'greifen', x: 3, z: 4, boese: 1 }), { art: 'greifen', x: 3, z: 4 });

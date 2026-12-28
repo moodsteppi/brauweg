@@ -126,7 +126,7 @@ describe('Übergänge', () => {
     expect(nah.y).toBeLessThan(von.y / Math.sin((62 * Math.PI) / 360 + Math.atan2(2.4, 4.3)) * Math.cos((62 * Math.PI) / 360));
     expect(u.uFreiOben!.value.w).toBeGreaterThan(-von.y);
   });
-  it('der Fußboden löst sich nie auf, auch nicht dicht vor der Kamera; nur wer darunter kriecht, sieht hindurch', () => {
+  it('der Fußboden löst sich nie auf, auch nicht dicht vor der Kamera; nur wer in einem Gang steckt, sieht hindurch', () => {
     const f = new Freiblick(), u = werte(f) as unknown as Record<string, { value: number }>, k = new PerspectiveCamera(62, 0.46, 0.12, 140);
     // So tief steht die Kamera beim steilsten Blick hinauf.
     k.position.set(26, 0.45, 34.8); k.lookAt(26, 2.5, 29);
@@ -137,8 +137,11 @@ describe('Übergänge', () => {
     expect(u.uFreiBoden!.value).toBeLessThan(-100);
     // Im Zusatz steht der Boden vor allem, was etwas verschwinden lässt.
     const text = mitFreiblick('void main() {}'), ab = text.indexOf('void freierBlick');
-    expect(text.indexOf('hoch < uFreiBoden', ab)).toBeGreaterThan(ab);
-    expect(text.indexOf('hoch < uFreiBoden', ab)).toBeLessThan(text.indexOf('discard', ab));
+    const boden = text.indexOf('hoch < uFreiBoden', ab);
+    expect(boden).toBeGreaterThan(ab);
+    // Davor verschwindet nur, was über einem Gang liegt, und auch das nur für den, der darin läuft.
+    expect(text.slice(ab, boden).split('\n').filter((z) => z.includes('discard')).every((z) => z.includes('uFreiOberwelt.x > 0.0'))).toBe(true);
+    expect(text.indexOf('discard', boden)).toBeGreaterThan(boden);
   });
   it('durchscheinend wird, was aus dem Pappstoff von three ist, außer Haus und Gläsern', () => {
     const toon = ShaderLib.toon.fragmentShader;

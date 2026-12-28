@@ -1,9 +1,10 @@
-/** Horchen: Die Welle läuft durchs ganze Haus und verrät, wer sich gerade bewegt. Stillhalten, Verstecke und der Weg unter dem Boden helfen dagegen. */
+/** Horchen: Die Welle läuft durchs ganze Haus und verrät, wer sich gerade bewegt. Stillhalten und Verstecke helfen dagegen; unter dem Boden spürt es jeden. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DINGE, DURCHGAENGE, KAESTEN, TIEFE, gangDauer } from '../src/jagd/arena.js';
+import { DINGE, KAESTEN, TIEFE } from '../src/jagd/arena.js';
 import { wellenankunft, wellenweite } from '../src/jagd/horchen.js';
 import type { Runde } from '../src/jagd/runde.js';
+import { LOECHER } from '../src/jagd/tunnel.js';
 import type { EreignisSicht, Mensch, Punkt3, SpielArt } from '../src/jagd/typen.js';
 import { versetze } from '../src/jagd/welt.js';
 import { DT, HORCHEN, KNACKEN, MENSCH, PANNE, TAKT } from '../src/jagd/werte.js';
@@ -58,11 +59,19 @@ test('Sie kommt mit festem Tempo an, und wer erst dann stehen bleibt, wenn er si
   assert.deepEqual([bleibtStehen(0.3), bleibtStehen(0.05), bleibtStehen(-HORCHEN.nachsicht - 0.3)], [true, true, false]);
 });
 
-test('Im Versteck, unter dem Boden, in der Hand und im Glas meldet sie niemanden', () => {
-  const tisch = DINGE.find((d) => d.art === 'tisch') ?? DINGE[0]!, brett = DURCHGAENGE[1]!, dauer = gangDauer(brett);
+test('Unter dem Boden spürt es jeden, auch wer sich nicht rührt', () => {
+  for (const [i, loch] of LOECHER.entries()) for (const rennt of [false, true]) {
+    const { r, f } = lage({ x: loch.x, y: -TIEFE, z: loch.z }, 2);
+    welle(r, () => laufe(r, rennt ? Math.sin(i) : 0, rennt ? Math.cos(i) : 0));
+    assert.deepEqual(echos(r).map((e) => [e.mensch, e.unten, e.y]), [[0, true, -TIEFE]], `Loch ${i}`);
+    assert.ok(f.verdeckt && r.sichtFuer(0).menschen.every((m) => m.id !== 0), 'zu sehen ist er trotzdem nicht');
+  }
+});
+
+test('Im Versteck, in der Hand und im Glas meldet sie niemanden', () => {
+  const tisch = DINGE.find((d) => d.art === 'tisch') ?? DINGE[0]!;
   const faelle: [string, (f: Mensch, r: Runde) => void][] = [
     ['unter einem Ding', (f, r) => { r.welt.dinge.forEach((d, i) => { d.lage = 'steht'; d.x = DINGE[i]!.x; d.z = DINGE[i]!.z; }); versetze(f, { x: tisch.x, y: 0, z: tisch.z }); }],
-    ['unter dem Boden', (f) => { versetze(f, { x: 30, y: -TIEFE, z: 43 }); f.gang = { nr: 1, rueck: false, von: brett.a, rest: dauer, dauer: dauer * 9 }; }],
     ['im Glas', (f, r) => { Object.assign(f, { imGlas: 0, zustand: 'im_glas' }); r.welt.glaeser[0]!.insassen.push(f.id); }],
   ];
   for (const [was, setze] of faelle) {
@@ -70,7 +79,6 @@ test('Im Versteck, unter dem Boden, in der Hand und im Glas meldet sie niemanden
     setze(f, r);
     takte(r, Math.ceil(MENSCH.untertauchen * TAKT) + 1);
     f.lautBis = Infinity;
-    if (f.gang) f.gang.rest = f.gang.dauer;
     r.welt.alien.horchPause = 0;
     welle(r);
     assert.equal(echos(r).filter((e) => e.mensch === 0).length, 0, was);

@@ -1,9 +1,10 @@
 import { DURCHGAENGE, KAESTEN, OEFFNUNG, WAENDE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { GARTENTORE } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { LOECHER, TIEFE } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { HORCHEN } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { describe, expect, it } from 'vitest';
 
-import { AM_GLAS, alleSchluessel, bildsicht, frischeSicht, ich, insGlas, istFrei, kaputt, pflicht, stelle } from '../proben/spielbilder';
+import { AM_GLAS, alleSchluessel, bildsicht, frischeSicht, ich, imGarten, insGlas, istFrei, kaputt, pflicht, stelle } from '../proben/spielbilder';
 import { KURZ, merke, STILLE, type Gehoert, type Seit } from './hinweis';
 import { lageAus, richtung, type Lage } from './lage';
 
@@ -141,23 +142,14 @@ describe('Horchen', () => {
   const welle = (s: Sicht, wo: { x: number; z: number }): void => { s.alien.horcht = { ...wo, seit: s.zeit }; };
   /** Mitten im Spiel, wenn sonst kein Hinweis steht. */
   const ruhe = (rolle: 'mensch' | 'alien'): Sicht => { const s = frischeSicht(rolle); s.zeit = 60; return s; };
-  it('der Mensch soll stillhalten, bis die Welle über ihn hinweg ist, und keinen Augenblick länger', () => {
+  it('solange die Welle läuft, steht kein zweiter Satz da: Das sagt die Horchwarnung', () => {
     const s = ruhe('mensch'), { x, z } = ich(s);
-    expect(lage(s).hinweis).toBeNull();
+    expect([lage(s).hinweis, lage(s).mensch!.horcht]).toEqual([null, null]);
     welle(s, { x: x + 12, z });
-    expect(lage(s).hinweis).toEqual({ text: 'horcht', ton: 'gross' });
-    s.zeit += 12 / HORCHEN.tempo + HORCHEN.nachsicht - 0.05; expect(lage(s).hinweis?.text).toBe('horcht');
-    s.zeit += 0.1; expect(lage(s).hinweis).toBeNull();
-  });
-  it('wer knackt, soll loslassen; wer im Versteck oder unter dem Boden steckt, darf sich rühren', () => {
-    const satz = (aendere: (s: Sicht) => void): string | undefined => { const s = ruhe('mensch'); aendere(s); welle(s, { x: 1, z: 1 }); return lage(s).hinweis?.text; };
-    const s = bildsicht('schloss'); s.zeit = 60; s.alien.pannen = []; welle(s, { x: 1, z: 1 });
-    expect(lage(s).hinweis?.text).toBe('horchtKnackt');
-    expect(satz((x) => { ich(x).geheim = { verdeckt: true }; })).toBe('horchtVersteckt');
-    expect(satz((x) => { ich(x).gang = 0; ich(x).zustand = 'kriecht'; })).toBe('horchtVersteckt');
+    expect([lage(s).hinweis, lage(s).mensch!.horcht?.art]).toEqual([null, 'jetzt']);
   });
   it('gehört wurde nur, zu wem das Echo gehört, und das steht kurz da', () => {
-    const s = ruhe('mensch'), echo = (mensch: 0 | 1): Gehoert => ({ echos: [{ mensch, x: 1, z: 1, um: 60 }], gescheppert: null });
+    const s = ruhe('mensch'), echo = (mensch: 0 | 1): Gehoert => ({ echos: [{ mensch, x: 1, z: 1, um: 60 }], gescheppert: null, ausbruch: null });
     expect(lage(s, undefined, undefined, echo(0)).hinweis).toEqual({ text: 'gehoert', ton: 'warnung' });
     expect(lage(s, undefined, undefined, echo(1)).hinweis).toBeNull();
     s.zeit += KURZ.gehoert + 0.1; expect(lage(s, undefined, undefined, echo(0)).hinweis).toBeNull();
@@ -170,10 +162,10 @@ describe('Horchen', () => {
       return lage(s, seit, undefined, gehoert).hinweis?.text;
     };
     expect(lauf(STILLE)).toBe('nichtsGehoert');
-    expect(lauf({ echos: [{ mensch: 1, x: 1, z: 1, um: 60.5 }], gescheppert: null })).toBeUndefined();
+    expect(lauf({ echos: [{ mensch: 1, x: 1, z: 1, um: 60.5 }], gescheppert: null, ausbruch: null })).toBeUndefined();
   });
   it('scheppert ein Schloss, rät es dem Alien zum Horchen, aber nur, wenn das gerade geht', () => {
-    const gehoert: Gehoert = { echos: [], gescheppert: 59.5 }, satz = (aendere: (s: Sicht) => void = () => undefined): string | undefined => { const s = ruhe('alien'); aendere(s); return lage(s, { ...merke(null, s), panneSeit: 0 }, undefined, gehoert).hinweis?.text; };
+    const gehoert: Gehoert = { echos: [], ausbruch: null, gescheppert: 59.5 }, satz = (aendere: (s: Sicht) => void = () => undefined): string | undefined => { const s = ruhe('alien'); aendere(s); return lage(s, { ...merke(null, s), panneSeit: 0 }, undefined, gehoert).hinweis?.text; };
     expect(satz()).toBe('gescheppert');
     expect(satz((s) => { s.alien.eigen!.horchPause = 3; })).toBeUndefined();
     expect(satz((s) => { s.alien.pannen = [{ spiel: 'teller', seit: 10 }]; })).toBeUndefined();
@@ -248,5 +240,44 @@ describe('Der Pfeil zum nächsten Ziel', () => {
   });
   it('im Glas, in der Hand und beim Alien steht keiner', () => {
     expect([bildsicht('imGlas'), bildsicht('hand'), bildsicht('alien')].map((s) => lage(s).mensch?.ziel ?? null)).toEqual([null, null, null]);
+  });
+});
+
+describe('Unter der Erde und im Garten', () => {
+  const ruheAlien = (): Sicht => { const s = frischeSicht('alien'); s.zeit = 60; return s; };
+  const unter = (s: Sicht, ort: { x: number; z: number }): void => stelle(s, { x: ort.x, y: -TIEFE, z: ort.z });
+  it('unten führt der Wegpunkt zu einem Loch desselben Tunnels, und „Versteckt“ steht dort nie: Es spürt einen ja', () => {
+    const s = frischeSicht('mensch');
+    for (const l of LOECHER) {
+      unter(s, l); ich(s).geheim = { verdeckt: true };
+      const { ziel, versteckt } = lage(s).mensch!;
+      expect(ziel!.unten).toBe(true); expect(versteckt).toBe(false);
+      expect(LOECHER.filter((n) => n.netz === l.netz).map(({ x, z }) => ({ x, z }))).toContainEqual(ziel!.weg[0]);
+    }
+  });
+  it('im Haus zeigt zu jedem Ausgang, den es schon gibt, ein Pfeil, blass, bis alle Schlüssel da sind, für beide Rollen', () => {
+    for (const rolle of ['mensch', 'alien'] as const) {
+      const s = frischeSicht(rolle), raus = DURCHGAENGE.filter((d) => d.hinaus && s.durchgaenge[d.nr]!.zustand !== 'zu').map((d) => d.nr);
+      expect(lage(s).auswege.map((a) => [a.art, a.nr, a.zu, a.offen])).toEqual(raus.map((nr) => ['ausgang', nr, true, false]));
+      alleSchluessel(s);
+      // Zu dem, wohin schon der Wegpunkt führt, zeigt kein zweiter.
+      expect(lage(s).auswege.map((a) => a.zu)).toEqual(Array.from({ length: raus.length - (rolle === 'mensch' ? 1 : 0) }, () => false));
+    }
+  });
+  it('im Garten zählen nur noch die Tore, und das Alien sieht sie auch', () => {
+    for (const rolle of ['mensch', 'alien'] as const) {
+      const s = frischeSicht(rolle); alleSchluessel(s);
+      imGarten(s);
+      expect(new Set(lage(s).auswege.map((a) => a.art))).toEqual(new Set(['tor']));
+      expect(lage(s).auswege).toHaveLength(GARTENTORE.length - (rolle === 'mensch' ? 1 : 0));
+    }
+  });
+  it('wer in den Garten kommt, liest kurz, wohin; das Alien liest vom Ausbruch', () => {
+    const { s, satz } = verlauf('mensch');
+    satz(1); expect(satz(60)).toBeUndefined();
+    expect(satz(61, (x) => stelle(x, { x: 30, y: 0, z: -4 }))).toBe('garten');
+    expect(satz(61 + KURZ.garten + 0.1)).toBeUndefined();
+    const a = ruheAlien(); expect(lage(a, undefined, undefined, { ...STILLE, ausbruch: a.zeit }).hinweis).toEqual({ text: 'ausbruch', ton: 'warnung' });
+    expect(s.ich.rolle).toBe('mensch');
   });
 });

@@ -15,6 +15,7 @@
 import { Vector2, Vector3, Vector4, type Material, type Object3D, type PerspectiveCamera, type WebGLRenderer } from 'three';
 
 import { HOCHPLATTEN, INNEN, KLEINHAUS, klemme, MAUER, MAUERN, MAUSELOECHER, MOEBEL, TUEREN, WAENDE, WAND } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { GARTENTUEREN } from '@brauweg/schuhkarton-kern/jagd/grund';
 import type { Punkt, Punkt3, Rechteck } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { auskunft } from './modelle/raumblick';
@@ -27,6 +28,8 @@ const NEBEN = 0.3, DRAUSSEN = 0.55, BEHANG = 0.5;
 const BODEN = 0.07, KRIECHT = -0.3;
 /** So viele große Körper können zugleich im Weg sein. Mehr kreuzt der kurze Blick der Menschenkamera nie. */
 const KOERPER_ZUGLEICH = 4;
+/** Hier hören Dielen und Möbel nach unten auf. */
+const UNTERKANTE = -0.5;
 const zahl = (n: number): string => n.toFixed(2);
 
 // ---------------------------------------------------------------- Was im Weg stehen kann
@@ -118,6 +121,7 @@ uniform vec4 uFreiBild;  // Bildgröße in Punkten, halbe Öffnung waagerecht un
 uniform vec4 uFreiOben;  // Himmelsrichtung aus Sicht der Kamera, w = Höhe, unter der nichts verschwindet (ab Kamera)
 uniform vec2 uFreiNah;   // Tiefe, bis zu der nichts steht, und ab der alles steht
 uniform float uFreiBoden; // Höhe (ab Kamera), unter der nichts verschwindet, auch nicht dicht vor der Kamera: der Fußboden
+uniform vec2 uFreiOberwelt; // wie weit alles über der Erde weg ist, 0 bis 1, und ab welcher Höhe (ab Kamera) das gilt
 uniform vec4 uFreiHand;  // Hand aus Sicht der Kamera, w = weiter weg von ihr steht nichts; 0 = aus
 uniform float uFreiDurch; // Arm und Hand: 0 fest bis 1 fast weg
 uniform vec4 uFreiX;     // Achse +x des Hauses aus Sicht der Kamera, w = x der Kamera
@@ -139,6 +143,7 @@ void freierBlick() {
   float tief = 1.0 / gl_FragCoord.w, korn = freiRaster();
   vec3 p = freiPunkt();
   float hoch = dot(p, uFreiOben.xyz);
+  if (uFreiOberwelt.x > 0.0 && hoch > uFreiOberwelt.y && korn < uFreiOberwelt.x) discard;
   if (hoch < uFreiBoden) return;
   if (tief < mix(uFreiNah.x, uFreiNah.y, korn)) discard;
   DURCH
@@ -179,10 +184,14 @@ void freiesLicht() {
   vec3 p = freiPunkt();
   vec2 o = vec2(dot(p, uFreiX.xyz) + uFreiX.w, dot(p, uFreiZ.xyz) + uFreiZ.w), m = uFreiLicht.xy;
   float hell = 1.0 - smoothstep(uFreiLicht.z - 0.7, uFreiLicht.z + 0.25, length(o - m));
-  if (hell > 0.0) hell *= freiTuer(m, o, MX, TUERX) * freiTuer(m.yx, o.yx, MZ, TUERZ);
+  // Draußen im Garten ist es immer hell: Dort sieht das Alien jeden. Hinein fällt das Licht nur durch die Gartentüren.
+  if (o.x < HAUSX0 || o.x > HAUSX1 || o.y < HAUSZ0) hell = 1.0;
+  else if (hell > 0.0) hell *= freiTuer(m, o, MX, TUERX) * freiTuer(m.yx, o.yx, MZ, TUERZ) * freiTuer(m, o, HAUSX0, GARTENWEST) * freiTuer(m, o, HAUSX1, GARTENOST) * freiTuer(m.yx, o.yx, HAUSZ0, GARTENNORD);
   gl_FragColor.rgb *= mix(vec3(1.0), mix(vec3(0.3, 0.33, 0.46), vec3(1.0), hell), uFreiLicht.w);
 }
 `.replace(/\bKOERPER\b/g, String(KOERPER_ZUGLEICH)).replace(/\bMX\b/g, zahl(MAUER.x)).replace(/\bMZ\b/g, zahl(MAUER.z))
+  .replace(/\bHAUS([XZ][01])\b/g, (_, k: string) => zahl(INNEN[k.toLowerCase() as 'x0' | 'x1' | 'z0']))
+  .replace(/\bGARTEN(WEST|OST|NORD)\b/g, (_, k: string) => { const t = GARTENTUEREN.find((g) => (k === 'NORD' ? g.achse === 'z' : g.achse === 'x' && g.seite === (k === 'OST' ? 1 : -1)))!; return `vec4(${[t.von, t.bis, t.von, t.bis].map(zahl).join(', ')})`; })
   .replace(/\bTUER([XZ])\b/g, (_, a: string) => `vec4(${TUEREN.filter((t) => t.achse === a.toLowerCase()).flatMap((t) => [t.von, t.bis]).map(zahl).join(', ')})`);
 
 /** So hoch über der Fläche liegt die Mitte der Hand, und so weit um sie herum sieht das Alien etwas von sich (m). */
@@ -244,7 +253,7 @@ export class Freiblick {
     uFreiFigur: { value: new Vector4(0, 0, -1, 0) }, uFreiBild: { value: new Vector4(1, 1, 1, 1) }, uFreiOben: { value: new Vector4(0, 1, 0, 0) },
     uFreiNah: { value: new Vector2(0, 0) }, uFreiHand: { value: new Vector4(0, 0, 0, 0) }, uFreiX: { value: new Vector4(0, 0, 0, 1) }, uFreiZ: { value: new Vector4(0, 0, 0, 1) },
     uFreiKasten: { value: Array.from({ length: KOERPER_ZUGLEICH }, () => new Vector4()) }, uFreiHoch: { value: Array.from({ length: KOERPER_ZUGLEICH }, () => new Vector4()) },
-    uFreiDurch: { value: 0 }, uFreiBoden: { value: -1e4 }, uFreiLicht: { value: new Vector4(0, 0, 1, 0) },
+    uFreiDurch: { value: 0 }, uFreiOberwelt: { value: new Vector2(0, 0) }, uFreiBoden: { value: -1e4 }, uFreiLicht: { value: new Vector4(0, 0, 1, 0) },
   };
   private readonly schon = new WeakSet<Material>();
   private readonly v = new Vector3();
@@ -302,6 +311,9 @@ export class Freiblick {
 
   /** Alienarm und Hand: 0 fest bis 1 fast weg. */
   durchsicht(anteil: number): void { this.u.uFreiDurch.value = klemme(anteil, 0, 1) * 0.94; }
+
+  /** Wer im Tunnel ist, sieht vom Haus darüber nichts: `anteil` 0 bis 1, `auge` ist die Höhe der Kamera. Vor `stelle` egal, je Bild. */
+  oberwelt(anteil: number, auge: number): void { this.u.uFreiOberwelt.value.set(anteil, UNTERKANTE - auge); }
 
   /** Hell ist nur der Kreis um `mitte`; `null` macht alles hell (nach dem Ende, für Zuschauer). `dt` = 0 stellt sofort um. */
   licht(mitte: Punkt | null, radius: number, dt: number): void {

@@ -66,14 +66,31 @@ export const KANTE = {
 // ---------------------------------------------------------------- Durchgänge
 
 export const DURCHGANG = {
-  /** Sekunden von einem Ende zum anderen; unter dem Boden kommt je Meter `jeMeter` dazu (gangDauer in arena.ts). */
-  dauer: { brett: 0.8, klappe: 0.8, fenster: 1.0, luke: 1.1, gitter: 1.0 } satisfies Record<DurchgangArt, number>,
-  jeMeter: 0.1,
+  /** Sekunden von einem Ende zum anderen; beim Brett von oben nach unten oder zurück. */
+  dauer: { brett: 0.45, klappe: 0.8, fenster: 1.0, luke: 1.1, gitter: 1.0 } satisfies Record<DurchgangArt, number>,
   /** So nah muss man stehen, waagerecht und in der Höhe. */
   reichweite: 0.95,
   hoehe: 0.4,
   /** Wie viele der vier Ausgänge sich diese Runde öffnen lassen. */
   offenHaus: 3,
+} as const;
+
+/** Unter dem Boden (tunnel.ts). */
+export const TUNNELWERTE = {
+  /** So weit kommt man von der Mitte zur Seite. Gezeichnet ist der Tunnel um den Halbmesser der Figur breiter. */
+  halb: 0.6,
+  /** Mal so schnell wie oben. */
+  schnell: 2,
+  /** So nah unter einem Loch kommt man hinauf. Weiter als oben: Bei dem Tempo ist man schnell daran vorbei. */
+  reichweite: 1.4,
+} as const;
+
+/** Vor dem Haus (grund.ts). */
+export const GARTENWERTE = {
+  /** Im Bach kommt man nur noch so schnell voran. */
+  waten: 0.42,
+  /** Wer beim Abpfiff schon draußen ist, hat noch so viele Sekunden bis zum Tor. */
+  nachspiel: 12,
 } as const;
 
 export const KASTEN = {
@@ -149,12 +166,16 @@ export const SPUR = {
 
 /**
  * Horchen: Das Alien klopft auf den Boden, und eine Schallwelle läuft durchs ganze Haus, auch durch Mauern. Sie verrät, wer sich in dem
- * Augenblick bewegt, in dem sie bei ihm ankommt. Wer stillhält, schleicht, in einem Versteck oder unter dem Boden steckt, bleibt verborgen.
+ * Augenblick bewegt, in dem sie bei ihm ankommt. Wer stillhält, schleicht oder in einem Versteck steckt, bleibt verborgen. Unter dem Boden
+ * hilft nichts davon: Dort spürt es jeden Schritt und jeden Atemzug.
  */
 export const HORCHEN = {
   pause: 8,
-  /** Vom Klopfen, bis die Welle losläuft. */
-  anlauf: 0.3,
+  /**
+   * Vom Klopfen, bis die Welle losläuft. So lange laufen kleine Wellen voraus, die niemanden finden: Wer sie sieht, hat noch Zeit, stehen
+   * zu bleiben.
+   */
+  anlauf: 1.2,
   /** Meter je Sekunde. Bis in die letzte Ecke braucht sie gut drei Sekunden. */
   tempo: 24,
   /** Weiter läuft sie nicht: Das ist die Diagonale des Hauses. */
@@ -227,12 +248,15 @@ export const SCHLAG = {
   geste: 0.35,
 } as const;
 
-/** Vom fernsten Ausgang bis zum Glas braucht die Hand gut zwei Sekunden: Wer dort fleißig zappelt, kommt gerade noch los. */
+/**
+ * Aus der Hand herauszuzappeln ist schwer: Selbst wer rast, braucht länger als die Hand von fast überall zum nächsten Glas. Es gelingt, wenn das
+ * Alien trödelt, etwas an ihm klebt oder es jemanden aus der letzten Ecke des Gartens holt.
+ */
 export const TRAGEN = {
-  hoechstens: 6,
+  hoechstens: 9,
   /** Fleißiges Tippen verkürzt bis hierher; jedes Tippen um `schritt` Sekunden. */
-  mindestens: 2.2,
-  schritt: 0.22,
+  mindestens: 4.5,
+  schritt: 0.15,
 } as const;
 
 // ---------------------------------------------------------------- Pannen und Reparieren
@@ -358,11 +382,27 @@ export const GLASWERTE = {
   leben: 3,
   /** Nach so vielen Sekunden geht es von selbst auf; ist niemand mehr frei, der helfen könnte, schon nach `alleDrin`. */
   dauer: 25,
-  alleDrin: 8,
+  alleDrin: 10,
+  /** Wer sein Spiel im Glas fehlerlos schafft, spart diesen Anteil der Zeit, ganz ohne Hilfe von außen. */
+  spart: 0.25,
   /** So viele gute Züge am Hebel befreien, gleich von wie vielen Leuten. */
   zuege: 14,
   /** Tippen von innen übernimmt höchstens diesen Anteil, je Tippen `schritt`. */
   tippenHoechstens: 0.35,
   schritt: 0.03,
   reichweite: 0.8,
+} as const;
+/**
+ * Das Spiel im Glas: Der Reihe nach leuchten Stellen auf der Scheibe auf, um jede zieht sich ein Ring zusammen. Wer die Stelle trifft, wenn er
+ * genau sitzt, schlägt dort einen Riss hinein.
+ */
+export const GLASSPIEL = {
+  /** So viele Stellen, und wie viele, wenn niemand mehr frei ist: Dann geht das Glas viel früher auf. */
+  stellen: 10, stellenAllein: 5,
+  /** Sekunden bis zur ersten, von einer zur nächsten, und so lange vorher ist eine zu sehen. */
+  vorlauf: 1.5, takt: 1.25, zeigt: 1.15,
+  /** So weit daneben ist es noch genau oder noch gut, und so viel zählt gut. */
+  genau: 0.12, gut: 0.26, halb: 0.6,
+  /** So weit liegen zwei Stellen nacheinander mindestens auseinander, und so weit vom Rand der Karte. */
+  abstand: 90, rand: 26,
 } as const;

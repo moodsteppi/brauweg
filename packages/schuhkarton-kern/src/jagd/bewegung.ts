@@ -1,5 +1,5 @@
 /**
- * Die Bewegung der Menschen: laufen, schleichen, springen, fallen, Kanten greifen, durch Klappe und Kriechgang.
+ * Die Bewegung der Menschen: laufen, schleichen, springen, fallen, Kanten greifen, durch Klappe und Loch, unten durch die Tunnel.
  *
  * menschSchritt() ist eine reine Funktion. Der Server rechnet damit jeden Takt, das Gerät sagt mit genau derselben die eigene
  * Figur voraus. Deshalb steht hier alles, was den Weg einer Figur bestimmt, und nichts davon in einem Regelteil.
@@ -7,9 +7,11 @@
  * Körper: ein stehender Zylinder. Worauf er steht, entscheidet seine Mitte; woran er stößt, sein ganzer Umfang.
  * Dazu der Eingabepuffer, der aus unregelmäßig eintreffenden Nachrichten einen Schritt je Takt macht.
  */
-import { INNEN, DURCHGAENGE, flaecheUnter, gangDauer, gangOrt, istFrei, kanteBei, klemme, kreisGegen, liegtUeber, stehtImWeg, unterkante } from './arena.js';
+import { DURCHGAENGE, GRUND, flaecheUnter, gangDauer, gangOrt, istFrei, kanteBei, klemme, kreisGegen, liegtUeber, stehtImWeg, unterkante } from './arena.js';
+import { imWasser } from './grund.js';
+import { TIEFE, untenDrin, zwischenErde } from './tunnel.js';
 import type { Eingabe, Flaeche, Lauffigur, MenschZustand, Punkt, Punkt3 } from './typen.js';
-import { KANTE, MENSCH } from './werte.js';
+import { GARTENWERTE, KANTE, MENSCH, TUNNELWERTE } from './werte.js';
 
 /** Was in einem Schritt geschah. runde.ts macht daraus Ereignisse, das Gerät Klang und Staub. */
 export type Vorfall =
@@ -75,6 +77,7 @@ export function menschSchritt(alt: Lauffigur, eingabe: Eingabe, dt: number, fest
 
   const lenkung = f.liegt > 0 ? { x: 0, z: 0 } : gelesen(eingabe);
   if (f.gang) hindurch(f, dt, vorfaelle);
+  else if (untenDrin(f.y)) imTunnelLaufen(f, lenkung, dt);
   else if (f.hochzug) hochziehen(f, fest, dt);
   else gehenUndFallen(f, lenkung, fest, dt, vorfaelle);
 
@@ -151,7 +154,9 @@ export function beginneGang(f: Lauffigur, nr: number, rueck: boolean): void {
 function hindurch(f: Lauffigur, dt: number, vorfaelle: Vorfall[]): void {
   const g = f.gang!, vorher = { x: f.x, z: f.z };
   g.rest = zaehle(g.rest, dt);
-  Object.assign(f, gangOrt(g));
+  const { winkel, ...ort } = gangOrt(g);
+  Object.assign(f, ort);
+  if (winkel !== null) f.winkel = winkel;
   f.tempo = Math.hypot(f.x - vorher.x, f.z - vorher.z) / dt;
   f.sprungWunsch = 0;
   if (g.rest > 0) return;
@@ -161,6 +166,20 @@ function hindurch(f: Lauffigur, dt: number, vorfaelle: Vorfall[]): void {
   vorfaelle.push({ art: 'durch', nr: g.nr });
 }
 
+/** Unter dem Boden: doppelt so schnell, ohne Springen, und die Erdwände halten einen in der Bahn. */
+function imTunnelLaufen(f: Lauffigur, lenkung: Punkt, dt: number): void {
+  const tempo = MENSCH.tempo * TUNNELWERTE.schnell, vx = lenkung.x * tempo, vz = lenkung.z * tempo, von = { x: f.x, z: f.z };
+  if (lenkung.x || lenkung.z) f.winkel = Math.atan2(lenkung.x, lenkung.z);
+  const stuecke = Math.max(1, Math.ceil((Math.hypot(vx, vz) * dt) / STUECK));
+  for (let i = 0; i < stuecke; i++) Object.assign(f, zwischenErde(f.x + (vx * dt) / stuecke, f.z + (vz * dt) / stuecke));
+  f.y = -TIEFE;
+  f.vx = f.vz = 0;
+  f.sprungWunsch = 0;
+  f.hochzug = null;
+  aufBoden(f);
+  f.tempo = Math.hypot(f.x - von.x, f.z - von.z) / dt;
+}
+
 // ---------------------------------------------------------------- Laufen, springen, fallen
 
 /** Schiebt den Körper aus allem heraus, was seitlich im Weg steht. null = eingeklemmt. */
@@ -168,8 +187,8 @@ function freigeschoben(x: number, y: number, z: number, stufe: number, fest: rea
   const r = MENSCH.radius;
   for (let runde = 0; runde < 5; runde++) {
     let geschoben = false;
-    x = klemme(x, INNEN.x0 + r, INNEN.x1 - r);
-    z = klemme(z, INNEN.z0 + r, INNEN.z1 - r);
+    x = klemme(x, GRUND.x0 + r, GRUND.x1 - r);
+    z = klemme(z, GRUND.z0 + r, GRUND.z1 - r);
     for (const k of fest) {
       if (!stehtImWeg(k, y, stufe)) continue;
       const p = kreisGegen(x, z, r, k);
@@ -177,7 +196,7 @@ function freigeschoben(x: number, y: number, z: number, stufe: number, fest: rea
       geschoben ||= Math.hypot(p.x - x, p.z - z) > EPS;
       x = p.x; z = p.z;
     }
-    if (!geschoben) return { x: klemme(x, INNEN.x0 + r, INNEN.x1 - r), z: klemme(z, INNEN.z0 + r, INNEN.z1 - r) };
+    if (!geschoben) return { x: klemme(x, GRUND.x0 + r, GRUND.x1 - r), z: klemme(z, GRUND.z0 + r, GRUND.z1 - r) };
   }
   return null;
 }
@@ -192,7 +211,7 @@ function freiDaneben(f: Punkt3, fest: readonly Flaeche[]): Punkt | null {
 }
 
 function gehenUndFallen(f: Lauffigur, lenkung: Punkt, fest: readonly Flaeche[], dt: number, vorfaelle: Vorfall[]): void {
-  const eigen = { x: lenkung.x * MENSCH.tempo, z: lenkung.z * MENSCH.tempo };
+  const tempo = MENSCH.tempo * (f.amBoden && f.y < 0.05 && imWasser(f.x, f.z) ? GARTENWERTE.waten : 1), eigen = { x: lenkung.x * tempo, z: lenkung.z * tempo };
   let vx = eigen.x, vz = eigen.z;
   if (f.amBoden && f.liegt > 0) {
     const rest = Math.exp(-MENSCH.reibung * dt);

@@ -2,10 +2,11 @@
  * Wo das Alien steht und wohin es läuft. Der Server kennt nur seine Hand; der Körper ist Zierde und folgt ihr hier, auf jedem Gerät für sich.
  *
  * Er sucht sich einen freien Platz gut fünf Meter von der Hand, von dem aus keine Mauer dazwischen ist, und geht außen um die eigenen Möbel und
- * durch die Türen dorthin. Gesucht wird auf einem Raster von einem Meter; gelaufen wird geradeaus zum fernsten Punkt des Wegs, der frei zu sehen
+ * durch die Türen dorthin, auch durch Haustür und Balkontür in den Garten. Das Werkstatttor ist für seinen Kopf zu schmal: Dort langt nur der Arm hinaus. Gesucht wird auf einem Raster von einem Meter; gelaufen wird geradeaus zum fernsten Punkt des Wegs, der frei zu sehen
  * ist. Zeichnet nichts.
  */
 import { freieSicht, HOCHPLATTEN, INNEN, KLEINHAUS, MAUERN, MOEBEL } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { AUSSENWAND, GARTENTUEREN, GRUND, HANDWAENDE, HINDERNISSE } from '@brauweg/schuhkarton-kern/jagd/grund';
 import type { Punkt, Rechteck } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { klemme } from './netz';
@@ -14,26 +15,30 @@ import { klemme } from './netz';
 const LEIBRADIUS = 1.6;
 /** Niedrigeres überschreitet es, ohne hinzusehen. */
 const SCHRITTHOCH = 1.5;
+/** Durch schmalere Türen passt sein Kopf nicht. */
+const KOPFBREIT = 6;
 /** Woran es außen herumgeht: Mauern, seine großen Möbel, die Tische und das kleine Haus. */
 const IM_WEG: readonly Rechteck[] = [
   ...MAUERN, ...HOCHPLATTEN, ...MOEBEL.filter((m) => m.y > SCHRITTHOCH && m.art !== 'lampenstange' && m.art !== 'saeule' && m.art !== 'stuhlbein'),
   { x: (KLEINHAUS.x0 + KLEINHAUS.x1) / 2, z: (KLEINHAUS.z0 + KLEINHAUS.z1) / 2, b: KLEINHAUS.x1 - KLEINHAUS.x0, t: KLEINHAUS.z1 - KLEINHAUS.z0 },
   ...MOEBEL.filter((m) => m.art === 'lampenstange'),
+  ...HANDWAENDE, ...HINDERNISSE.filter((h) => h.y > SCHRITTHOCH),
+  ...GARTENTUEREN.filter((t) => t.bis - t.von < KOPFBREIT).map((t) => { const quer = t.bei + (t.seite * AUSSENWAND) / 2, m = (t.von + t.bis) / 2, l = t.bis - t.von; return t.achse === 'x' ? { x: quer, z: m, b: AUSSENWAND, t: l } : { x: m, z: quer, b: l, t: AUSSENWAND }; }),
 ];
 
 /** Steht es hier nirgends drin? */
 export function platzDa(x: number, z: number, radius = LEIBRADIUS): boolean {
-  if (x < INNEN.x0 + radius || x > INNEN.x1 - radius || z < INNEN.z0 + radius || z > INNEN.z1 - radius) return false;
+  if (x < GRUND.x0 + radius || x > GRUND.x1 - radius || z < GRUND.z0 + radius || z > INNEN.z1 - radius) return false;
   return IM_WEG.every((f) => {
     const dx = Math.max(0, Math.abs(x - f.x) - f.b / 2), dz = Math.max(0, Math.abs(z - f.z) - f.t / 2);
     return dx * dx + dz * dz >= radius * radius;
   });
 }
 
-const BREIT = Math.round(INNEN.x1 - INNEN.x0), TIEF = Math.round(INNEN.z1 - INNEN.z0), ZAHL = BREIT * TIEF;
-const mitteX = (n: number): number => INNEN.x0 + (n % BREIT) + 0.5, mitteZ = (n: number): number => INNEN.z0 + Math.floor(n / BREIT) + 0.5;
+const BREIT = Math.round(GRUND.x1 - GRUND.x0), TIEF = Math.round(INNEN.z1 - GRUND.z0), ZAHL = BREIT * TIEF;
+const mitteX = (n: number): number => GRUND.x0 + (n % BREIT) + 0.5, mitteZ = (n: number): number => GRUND.z0 + Math.floor(n / BREIT) + 0.5;
 const zelle = (x: number, z: number): number =>
-  klemme(Math.floor(z - INNEN.z0), 0, TIEF - 1) * BREIT + klemme(Math.floor(x - INNEN.x0), 0, BREIT - 1);
+  klemme(Math.floor(z - GRUND.z0), 0, TIEF - 1) * BREIT + klemme(Math.floor(x - GRUND.x0), 0, BREIT - 1);
 const FREI = Uint8Array.from({ length: ZAHL }, (_, n) => (platzDa(mitteX(n), mitteZ(n)) ? 1 : 0));
 /** Reichen Möbel höher als sein Arm, stellt es sich nicht dahinter. */
 const HOCH = IM_WEG.filter((f) => 'y' in f && (f as { y: number }).y > 4.4 && (f as Rechteck).b > 1);

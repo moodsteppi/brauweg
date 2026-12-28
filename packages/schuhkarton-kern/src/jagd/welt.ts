@@ -2,7 +2,7 @@
  * Eine neue Welt anlegen und die Handgriffe, die mehrere Regelteile brauchen. Was hier steht, soll kein Regelteil noch einmal
  * selbst schreiben.
  */
-import { DINGE, DURCHGAENGE, GLAESER, KAESTEN, STARTPLAETZE, STATIONEN, WAENDE, istVerdeckt } from './arena.js';
+import { DINGE, DURCHGAENGE, GLAESER, KAESTEN, STARTPLAETZE, STATIONEN, WAENDE, drinnen, istVerdeckt, untenDrin } from './arena.js';
 import { fallenLassen, neueLauffigur } from './bewegung.js';
 import type { Kontext, Mensch, Menschenzahl, MenschId, Punkt, Punkt3, Sitz, Welt } from './typen.js';
 import { ALIEN, MENSCH, RUNDE, SCHLAG, SPUR, zahlenFuer } from './werte.js';
@@ -15,7 +15,7 @@ export function neueWelt(sitze: readonly Sitz[]): Welt {
     uhr: { phase: 'spiel', rest: RUNDE.dauer, dauer: RUNDE.dauer, frisch: false },
     menschen: sitze.flatMap((s): Mensch[] => (s.mensch === null ? [] : [{
       ...neueLauffigur(STARTPLAETZE[s.mensch]!),
-      id: s.mensch, sitz: s.nr, ort: 'haus', tutAn: null, knack: null, faenge: 0, imGlas: null, imGlasSeit: 0, zappeln: 0,
+      id: s.mensch, sitz: s.nr, ort: 'haus', tutAn: null, knack: null, faenge: 0, imGlas: null, imGlasSeit: 0, glasspiel: null, zappeln: 0,
       unangreifbarBis: 0, deckungSeit: null, verdeckt: false, sohle: 0, lautBis: 0,
     }])),
     alien: {
@@ -24,7 +24,7 @@ export function neueWelt(sitze: readonly Sitz[]): Welt {
       hand: { ...STATIONEN.fliege, y: ALIEN.schweben }, handZiel: { ...STATIONEN.fliege }, griff: null, ablage: null, anlauf: null, traegt: null,
       haelt: null, schlag: null, griffPause: 0, schlagPause: 0, horchPause: 0, horcht: null, fehlgriffBis: 0, wehtBis: 0, schlagBis: 0, pannen: [], pflicht: null,
     },
-    glaeser: GLAESER.map((g) => ({ nr: g.nr, x: g.x, z: g.z, insassen: [], befreier: [], fortschritt: 0 })),
+    glaeser: GLAESER.map((g) => ({ nr: g.nr, x: g.x, z: g.z, insassen: [], befreier: [], fortschritt: 0, risse: 0 })),
     // Welcher Ausgang diese Runde vernagelt ist, würfelt durchgang.ts.
     durchgaenge: DURCHGAENGE.map((d) => ({ nr: d.nr, zustand: d.hinaus ? 'verriegelt' : 'offen', riegel: d.hinaus ? riegel : 0, auf: 0, fortschritt: 0, knackt: [] })),
     // In welchen einer ist, würfelt kasten.ts.
@@ -46,7 +46,7 @@ export function deckungPruefen(welt: Welt, f: Mensch): void {
   // Wer von der Schockwelle umgeworfen daliegt, den verbirgt nichts, auch wenn er unter einen Tisch rutscht.
   if (f.liegt > 0 || !istVerdeckt(f.x, f.y, f.z, welt.dinge)) f.deckungSeit = null;
   else f.deckungSeit ??= welt.zeit;
-  f.verdeckt = f.deckungSeit !== null && (f.y < -0.5 || welt.zeit - f.deckungSeit >= MENSCH.untertauchen - 1e-6);
+  f.verdeckt = f.deckungSeit !== null && (untenDrin(f.y) || welt.zeit - f.deckungSeit >= MENSCH.untertauchen - 1e-6);
 }
 
 // ---------------------------------------------------------------- Menschen
@@ -77,11 +77,14 @@ export function wirfUm(f: Mensch, ort: Punkt, naehe: number): void {
   });
 }
 
-/** Im Garten. Zählt ab jetzt für den Sieg; den Schluss daraus zieht wertung.ts. */
-export function entkommen(k: Pick<Kontext, 'melde'>, f: Mensch): void {
+/** Aus dem Haus, aber noch nicht hinter dem Zaun: Hier hört das Alien jeden. */
+export const imGarten = (f: Mensch): boolean => f.ort === 'haus' && !f.gang && !untenDrin(f.y) && !drinnen(f);
+
+/** Durch ein Gartentor. Zählt ab jetzt für den Sieg; den Schluss daraus zieht wertung.ts. */
+export function entkommen(k: Pick<Kontext, 'melde'>, f: Mensch, tor: number): void {
   if (f.ort === 'frei') return;
   loesen(f);
   f.ort = 'frei';
   f.zustand = 'jubelt';
-  k.melde({ art: 'entkommen', mensch: f.id });
+  k.melde({ art: 'entkommen', mensch: f.id, tor });
 }

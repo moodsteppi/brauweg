@@ -1,23 +1,27 @@
 /**
  * Die zwei Gläser: von außen aufmachen, von innen mithelfen, irgendwann von selbst aufgehen.
  *
+ * Von allein kommt man früher heraus, wenn man das Spiel im Glas gut spielt (glasspiel.ts): { art: 'glasschlag' } schlägt Risse hinein, und wer
+ *   fehlerlos ist, spart GLASWERTE.spart der ganzen Zeit. Sitzen mehrere darin, zählen ihre Risse zusammen, mehr als das wird es nie.
+ *
  * Aktionen: { art: 'tun' } neben einem besetzten Glas: tutAn = { art: 'glas', nr }, zustand 'befreit', bis er losläuft.
  *   Die guten Züge am Hebel zählt knacken.ts in `fortschritt`.
  *   { art: 'zappeln' } von innen verkürzt das Befreien, aber nur, solange draußen jemand hilft: Sonst tippte man den ganzen
  *   Vorteil schon vorher zusammen.
- * Schreibt: glaeser (befreier, fortschritt, insassen), Mensch.imGlas/zappeln/unangreifbarBis. Hinaus mit versetze() aus
+ * Schreibt: glaeser (befreier, fortschritt, risse, insassen), Mensch.imGlas/glasspiel/zappeln/unangreifbarBis. Hinaus mit versetze() aus
  *   welt.ts, neben das Glas an eine Stelle, die istFrei() bestätigt.
  * Läuft der letzte Befreier weg, beginnt das Befreien von vorn. Geht ein Glas auf, kommen alle zugleich heraus, auch wenn es
  *   von selbst aufging und einer erst kurz darin saß.
- * Meldet: befreit; `von` ist leer, wenn es nach GLASWERTE.dauer von selbst aufging. Zahlen: GLASWERTE,
+ * Meldet: riss, befreit; `von` ist leer, wenn es nach GLASWERTE.dauer von selbst aufging. Zahlen: GLASWERTE,
  *   MENSCH.unangreifbar.
  * Zusatz für die Anzeige (Sicht.zusatz.glas): `offenUm` je Glas die Sekunde, in der es von selbst aufgeht, sonst null.
  */
-import { GLASMASS, INNEN, istFrei, klemme } from './arena.js';
+import { GLASMASS, GRUND, INNEN, drinnen, istFrei, klemme } from './arena.js';
+import { anteilImGlas, schlageGlas } from './glasspiel.js';
 import { reichtAnsGlas, tippenOffen } from './tun.js';
 import type { Aktion, Flaeche, Glas, Kontext, MenschId, Punkt, Punkt3, RegelteilFabrik, Teilsicht, Welt } from './typen.js';
 import { menschAnSitz, menschVon, versetze } from './welt.js';
-import { GLASWERTE, MENSCH } from './werte.js';
+import { GLASWERTE, KNACKEN, MENSCH } from './werte.js';
 
 /** Gegen die Rundung aufgelaufener Schritte, sonst dauert es manchmal einen Takt länger. */
 const EPS = 1e-9;
@@ -25,20 +29,20 @@ const BREIT = 2 * MENSCH.radius;
 
 /**
  * Die nächste Stelle auf dieser Höhe, an der eine Figur steht oder fällt, ohne in etwas zu stecken, in Ringen um `ort`.
- * `fest`: woran man gerade stößt. `abstand`: Halbmesser des ersten Rings. `besetzt`: Dort steht schon jemand.
+ * Nie auf der anderen Seite der Außenwand. `fest`: woran man gerade stößt. `abstand`: Halbmesser des ersten Rings. `besetzt`: Dort steht schon jemand.
  */
 export function freieStelle(fest: readonly Flaeche[], ort: Punkt3, abstand = 0, besetzt: readonly Punkt[] = []): Punkt3 {
-  const r = MENSCH.radius;
-  const x = klemme(ort.x, INNEN.x0 + r, INNEN.x1 - r), z = klemme(ort.z, INNEN.z0 + r, INNEN.z1 - r);
+  const r = MENSCH.radius, im = drinnen(ort), rand = im ? INNEN : GRUND;
+  const x = klemme(ort.x, rand.x0 + r, rand.x1 - r), z = klemme(ort.z, rand.z0 + r, rand.z1 - r);
   // Zuerst zur Mitte des Hauses hin: Dort ist Platz, hinter dem Glas kommt gleich die Wand.
   const vorn = Math.atan2((INNEN.x0 + INNEN.x1) / 2 - x, (INNEN.z0 + INNEN.z1) / 2 - z);
-  for (let weit = abstand; weit <= INNEN.x1 - INNEN.x0; weit += r) {
+  for (let weit = abstand; weit <= rand.x1 - rand.x0; weit += r) {
     // So viele Figuren passen nebeneinander auf den Ring.
     const plaetze = weit > r ? Math.floor(Math.PI / Math.asin(r / weit)) : 1;
     for (let i = 0; i < plaetze; i++) {
       const seite = i % 2 ? (i + 1) / 2 : -i / 2, winkel = vorn + (seite * 2 * Math.PI) / plaetze;
       const p = { x: x + Math.sin(winkel) * weit, y: ort.y, z: z + Math.cos(winkel) * weit };
-      if (istFrei(p.x, p.y, p.z, fest) && besetzt.every((b) => Math.hypot(b.x - p.x, b.z - p.z) >= BREIT - EPS)) return p;
+      if (drinnen(p) === im && istFrei(p.x, p.y, p.z, fest) && besetzt.every((b) => Math.hypot(b.x - p.x, b.z - p.z) >= BREIT - EPS)) return p;
     }
   }
   return { x, y: ort.y, z };
@@ -48,18 +52,20 @@ export function freieStelle(fest: readonly Flaeche[], ort: Punkt3, abstand = 0, 
 function offenUm({ welt }: Kontext, g: Glas): number | null {
   if (!g.insassen.length) return null;
   const drin = g.insassen.map((id) => menschVon(welt, id)!);
-  const um = Math.min(...drin.map((f) => f.imGlasSeit)) + GLASWERTE.dauer, imHaus = welt.menschen.filter((f) => f.ort === 'haus');
-  return imHaus.every((f) => f.imGlas !== null) ? Math.min(um, Math.max(...imHaus.map((f) => f.imGlasSeit)) + GLASWERTE.alleDrin) : um;
+  const anteil = 1 - GLASWERTE.spart * g.risse, um = Math.min(...drin.map((f) => f.imGlasSeit)) + GLASWERTE.dauer * anteil, imHaus = welt.menschen.filter((f) => f.ort === 'haus');
+  return imHaus.every((f) => f.imGlas !== null) ? Math.min(um, Math.max(...imHaus.map((f) => f.imGlasSeit)) + GLASWERTE.alleDrin * anteil) : um;
 }
 
 function oeffne(k: Kontext, g: Glas, von: readonly MenschId[]): void {
   const { welt } = k, hinaus = g.insassen.map((id) => menschVon(welt, id)!), besetzt: Punkt[] = [];
   g.insassen = [];
+  g.risse = 0;
   for (const f of hinaus) {
     const ort = freieStelle(k.fest, { x: g.x, y: 0, z: g.z }, GLASMASS.radius + MENSCH.radius, besetzt);
     besetzt.push(ort);
     versetze(f, ort);
     f.imGlas = null;
+    f.glasspiel = null;
     f.zappeln = 0;
     f.unangreifbarBis = welt.zeit + MENSCH.unangreifbar;
     k.melde({ art: 'befreit', mensch: f.id, glas: g.nr, von: [...von] });
@@ -95,8 +101,8 @@ export const glas: RegelteilFabrik = () => {
       // Die Bewegung lässt 'befreit' stehen, solange niemand läuft; fertig oder unterbrochen setzt es dieser Teil zurück.
       for (const f of welt.menschen) if (f.zustand === 'befreit' && f.tutAn?.art !== 'glas') f.zustand = 'steht';
     },
-    handeln({ welt }: Kontext, sitz: number, aktion: Aktion): boolean {
-      const f = menschAnSitz(welt, sitz);
+    handeln(k: Kontext, sitz: number, aktion: Aktion): boolean {
+      const { welt } = k, f = menschAnSitz(welt, sitz);
       if (!f) return false;
       if (aktion.art === 'zappeln') {
         const g = f.imGlas === null ? undefined : welt.glaeser[f.imGlas];
@@ -106,6 +112,15 @@ export const glas: RegelteilFabrik = () => {
         if (mehr <= 0) return false;
         f.zappeln += mehr;
         g.fortschritt += mehr * GLASWERTE.tippenHoechstens;
+        return true;
+      }
+      if (aktion.art === 'glasschlag') {
+        const g = f.imGlas === null ? undefined : welt.glaeser[f.imGlas];
+        if (!g || !f.glasspiel) return false;
+        const urteil = schlageGlas(f.glasspiel, aktion.stelle, klemme(aktion.um, welt.zeit - KNACKEN.leitung, welt.zeit));
+        if (urteil === 'nichts') return false;
+        g.risse = Math.min(1, g.insassen.reduce<number>((summe, id) => summe + anteilImGlas(menschVon(welt, id)!.glasspiel), 0));
+        k.melde({ art: 'riss', mensch: f.id, glas: g.nr, gut: urteil !== 'daneben' });
         return true;
       }
       if (aktion.art !== 'tun') return false;

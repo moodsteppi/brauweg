@@ -6,16 +6,17 @@
  *
  * Was das Alien nicht erfährt:
  *  - wer außerhalb des Lichtkreises um seine Hand oder hinter einer Mauer ist, wer sich in oder unter einem Ding versteckt, im Mauseloch
- *    steckt oder unter dem Boden kriecht: Die Figur fehlt ganz, statt markiert zu sein. Nur Gefangene sieht es immer;
+ *    steckt oder unter dem Boden läuft: Die Figur fehlt ganz, statt markiert zu sein. Immer sieht es nur Gefangene und wer im Garten ist,
+ *    denn dort hört es jeden Schritt;
  *  - was im Dunkeln geschieht, außer wen seine Schallwelle findet (horchen.ts), welche Spuren dort liegen und wie weit ein Ausgang geknackt ist;
  *  - solange es weg ist (istWeg), nichts aus dem Haus außer, wer entkommt.
  * Was die Menschen nicht erfahren: wie lange seine Pausen dauern, wie lange es noch wegbleibt und wie sein Minispiel steht.
  */
-import { DURCHGAENGE, KAESTEN, STATIONEN, freieSicht, istVerdeckt } from './arena.js';
+import { DURCHGAENGE, KAESTEN, STATIONEN, drinnen, freieSicht, istVerdeckt } from './arena.js';
 import { lauffigurVon } from './bewegung.js';
 import type {
   Stelle,
-  Alien, AlienGeste, AlienSicht, DingStand, DurchgangSicht, Ereignis, EreignisInhalt, EreignisSicht, KastenSicht, Knackaufgabe, KnackSicht, Mensch, MenschSicht, MenschStand, PflichtSicht,
+  Alien, AlienGeste, AlienSicht, DingStand, DurchgangSicht, Ereignis, EreignisInhalt, EreignisSicht, Glasspiel, KastenSicht, Knackaufgabe, KnackSicht, Mensch, MenschSicht, MenschStand, PflichtSicht,
   Punkt, Punkt3, Rolle, Sicht, Sitz, Spielaufgabe, SpielSicht, Spur, Teilsicht, Welt,
 } from './typen.js';
 import { fliegeOrt } from './spiele/fliege.js';
@@ -25,14 +26,14 @@ import { ALIEN, SPIEL, STOERT, lichtWeite } from './werte.js';
 /** alle · nur das Alien · alle, das Alien aber nur, wenn es die Stelle in diesem Augenblick sah. */
 type Empfaenger = 'alle' | 'alien' | 'werSieht';
 export const EREIGNIS_FUER: Record<EreignisInhalt['art'], Empfaenger> = {
-  sprung: 'werSieht', landung: 'werSieht', durchgang: 'werSieht', ausgangOffen: 'werSieht', horchen: 'alle', echo: 'alle', scheppern: 'alien',
+  sprung: 'werSieht', landung: 'werSieht', durchgang: 'werSieht', ausgangOffen: 'werSieht', horchen: 'alle', echo: 'alle', riss: 'alle', ausbruch: 'alle', scheppern: 'alien',
   griffAnlauf: 'alle', fehlgriff: 'alle', gegriffen: 'alle', entwischt: 'alle', imGlas: 'alle', befreit: 'alle',
   knackZug: 'werSieht', riegel: 'werSieht', schluessel: 'werSieht', bekleckst: 'werSieht', dingHoch: 'alle', dingHin: 'alle', dingWeg: 'alle', entkommen: 'alle', endspurt: 'alle', ende: 'alle',
   schlagAnlauf: 'alle', schlag: 'alle', geworfen: 'alle', panne: 'alle', behoben: 'alle', alienGeht: 'alle', alienKommt: 'alle', alienDa: 'alle', spielZug: 'alien', spielFertig: 'alien',
 };
 /** Nur das erreicht das Alien, solange es weg ist. Ein neues Ereignis bleibt bis zu seiner Rückkehr ungesagt und verfällt. */
 const AUCH_WEG: ReadonlySet<EreignisInhalt['art']> = new Set<EreignisInhalt['art']>([
-  'panne', 'behoben', 'alienGeht', 'alienKommt', 'alienDa', 'spielZug', 'spielFertig', 'entkommen', 'endspurt', 'ende',
+  'panne', 'behoben', 'alienGeht', 'alienKommt', 'alienDa', 'spielZug', 'spielFertig', 'ausbruch', 'entkommen', 'endspurt', 'ende',
 ]);
 
 /** Ein Ereignis und ob das Alien die Stelle in diesem Augenblick nicht sah. */
@@ -44,9 +45,9 @@ const p3 = (p: Punkt3): Punkt3 => ({ x: r3(p.x), y: r3(p.y), z: r3(p.z) });
 
 /** Das Alien repariert gerade etwas: Es sieht nichts vom Haus, und seine Hand tut nichts. */
 export const istWeg = ({ alien }: Pick<Welt, 'alien'>): boolean => alien.pflicht !== null;
-/** Liegt die Stelle im Licht um die Hand, ohne Mauer dazwischen? */
+/** Liegt die Stelle im Licht um die Hand, ohne Mauer dazwischen? Im Garten ist es hell, und jeder Schritt im Kies ist zu hören. */
 export const siehtStelle = ({ alien, alien: { hand } }: Pick<Welt, 'alien'>, p: Punkt): boolean =>
-  alien.pflicht === null && Math.hypot(p.x - hand.x, p.z - hand.z) <= lichtWeite(alien.pannen) && freieSicht(hand, p);
+  alien.pflicht === null && (!drinnen(p) || (Math.hypot(p.x - hand.x, p.z - hand.z) <= lichtWeite(alien.pannen) && freieSicht(hand, p)));
 /** In der Hand und im Glas sieht das Alien jeden, auch im Dunkeln. */
 export const siehtMensch = (welt: Welt, f: Mensch): boolean =>
   !istWeg(welt) && (f.imGlas !== null || f.zustand === 'zappelt' || (!f.verdeckt && siehtStelle(welt, f)));
@@ -179,6 +180,8 @@ function knackaufgabe(a: Knackaufgabe): Knackaufgabe {
 const knackSicht = (f: Mensch): KnackSicht | null =>
   f.knack && f.tutAn && { ziel: { ...f.tutAn }, aufgabe: knackaufgabe(f.knack.aufgabe), nr: f.knack.nr, gesperrtBis: r3(f.knack.gesperrtBis) };
 
+const glasspielSicht = ({ glasspiel: g }: Mensch): Glasspiel | null => g && { seit: r3(g.seit), stellen: g.stellen.map(s3), schlaege: [...g.schlaege] };
+
 /** Entscheidet beim Melden, ob das Alien die Stelle gerade nicht sehen kann. */
 export function istVerborgen(welt: Welt, e: EreignisInhalt): boolean {
   if (istWeg(welt)) return !AUCH_WEG.has(e.art);
@@ -217,12 +220,12 @@ export function baueSicht({ welt, sitze, sitz, ack, ereignisse, zusaetze }: Sich
     takt: welt.takt,
     zeit: welt.zeit,
     uhr: { phase: welt.uhr.phase, rest: r3(welt.uhr.rest), dauer: welt.uhr.dauer },
-    ich: { sitz: sitz.nr, rolle: sitz.rolle, mensch: sitz.mensch, ack, figur: eigene ? lauffigurVon(eigene) : null, knack: eigene ? knackSicht(eigene) : null },
+    ich: { sitz: sitz.nr, rolle: sitz.rolle, mensch: sitz.mensch, ack, figur: eigene ? lauffigurVon(eigene) : null, knack: eigene ? knackSicht(eigene) : null, glasspiel: eigene ? glasspielSicht(eigene) : null },
     sitze: sitze.map((s) => ({ nr: s.nr, rolle: s.rolle, mensch: s.mensch, name: s.name, bot: s.bot })),
     menschen: welt.menschen.filter((f) => f.ort !== 'frei' && (!alien || siehtMensch(welt, f))).map((f) => menschSicht(welt, f, alien)),
     // Wer entkommt, meldet sich auch beim Alien, das gerade weg ist. Alles andere steht dort wie beim Weggehen.
     stand: welt.menschen.map((f) => (weg && f.ort !== 'frei' && welt.alien.pflicht!.stand.find((s) => s.id === f.id)) || standVon(f)).map((s) => ({ ...s })),
-    glaeser: welt.glaeser.map((g) => ({ nr: g.nr, x: g.x, z: g.z, insassen: weg ? [] : [...g.insassen], fortschritt: weg ? 0 : r3(g.fortschritt) })),
+    glaeser: welt.glaeser.map((g) => ({ nr: g.nr, x: g.x, z: g.z, insassen: weg ? [] : [...g.insassen], fortschritt: weg ? 0 : r3(g.fortschritt), risse: weg ? 0 : r3(g.risse) })),
     durchgaenge: durchgaengeSicht(welt, alien),
     kaesten: kaestenSicht(welt, alien),
     schluessel: { da: welt.schluessel.da, noetig: welt.schluessel.noetig },

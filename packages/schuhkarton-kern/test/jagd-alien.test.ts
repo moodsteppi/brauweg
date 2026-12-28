@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { handSchritt } from '../src/jagd/alien-hand.js';
-import { DINGE, DINGMASS, DURCHGAENGE, GLAESER, MAUER, STARTPLAETZE, dingFlaeche, gangDauer, obersteFlaeche } from '../src/jagd/arena.js';
+import { DINGE, DINGMASS, DURCHGAENGE, GLAESER, GRUND, MAUER, MAUERN, STARTPLAETZE, dingFlaeche, gangDauer, kreisGegen, obersteFlaeche } from '../src/jagd/arena.js';
+import { HANDWAENDE } from '../src/jagd/grund.js';
 import { beginneGang } from '../src/jagd/bewegung.js';
 import type { Runde } from '../src/jagd/runde.js';
 import type { Mensch, Punkt, Punkt3 } from '../src/jagd/typen.js';
@@ -73,12 +74,12 @@ describe('Die Hand folgt', () => {
     }
   });
 
-  it('bleibt vor Mauern, Schränken und der Außenwand, wohin der Finger auch zeigt', () => {
+  it('bleibt vor Mauern, Schränken, der Außenwand und dem Zaun, wohin der Finger auch zeigt', () => {
     const r = runde();
     handUeber(r, FREI);
     for (const ziel of [{ x: -20, z: -9 }, { x: 90, z: 60 }, { x: 40.4, z: 1.5 }, { x: MAUER.x, z: 20 }, { x: 65.8, z: 36 }]) {
       zeige(r, ziel);
-      for (let i = 0; i < 160; i++) { r.schritt(); const { x, z } = r.welt.alien.hand; assert.ok(x > 0 && x < 68 && z > 0 && z < 46 && !(x > 36.7 && x < 44.1 && z < 2.9), `${x} ${z}`); }
+      for (let i = 0; i < 160; i++) { r.schritt(); const { x, z } = r.welt.alien.hand; assert.ok(x > GRUND.x0 && x < GRUND.x1 && z > GRUND.z0 && z < GRUND.z1 && [...MAUERN, ...HANDWAENDE].every((w) => kreisGegen(x, z, 0.1, { id: '', y: 0, dicke: 0, ...w }) === null) && !(x > 36.7 && x < 44.1 && z > 0 && z < 2.9), `${x} ${z}`); }
     }
   });
 });
@@ -352,7 +353,7 @@ describe('Verstecke', () => {
 
   it('im Gitter ist man noch zu packen, unter dem Boden nicht mehr', () => {
     const gitter = DURCHGAENGE.find((d) => d.art === 'gitter')!, brett = DURCHGAENGE[2]!;
-    for (const [weg, takteVorher, gepackt] of [[gitter, 2, true], [brett, in_(gangDauer(brett) * 0.3), false]] as const) {
+    for (const [weg, takteVorher, gepackt] of [[gitter, 2, true], [brett, in_(gangDauer(brett) * 0.7), false]] as const) {
       const r = runde(), f = stelle(r, 0, weg.a);
       beginneGang(f, weg.nr, false);
       takte(r, takteVorher);

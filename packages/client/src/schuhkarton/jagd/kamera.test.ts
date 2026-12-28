@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 
-import { DINGE, INNEN, MAUERN, MOEBEL, WAENDE, festmacher, STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DINGE, GRUND, INNEN, MAUERN, MOEBEL, WAENDE, festmacher, STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { menschSchritt, neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import { DT as TAKT } from '@brauweg/schuhkarton-kern/jagd/werte';
 
@@ -209,12 +209,12 @@ describe('Kamera des Alien', () => {
     expect(lasse(k, 3, { x: 32, z: 15 }, seiten).ort.x).toBeGreaterThan(a.x + 1.5);
   });
 
-  it.each(GERAETE)('hält am Rand des Hauses an: %s', (_, seiten) => {
+  it.each(GERAETE)('hält am Gartenzaun an: %s', (_, seiten) => {
     const k = new Alienkamera(), halb = bildbreite(seiten) / 2;
-    for (const [x, z] of [[INNEN.x0, INNEN.z0], [INNEN.x1, INNEN.z0], [INNEN.x0, INNEN.z1], [INNEN.x1, INNEN.z1]] as const) {
+    for (const [x, z] of [[GRUND.x0, GRUND.z0], [GRUND.x1, GRUND.z0], [GRUND.x0, GRUND.z1], [GRUND.x1, GRUND.z1]] as const) {
       const b = lasse(k, 4, { x, z }, seiten);
-      expect(b.ort.x - halb).toBeGreaterThan(INNEN.x0 - 1);
-      expect(b.ort.x + halb).toBeLessThan(INNEN.x1 + 1);
+      expect(b.ort.x - halb).toBeGreaterThan(GRUND.x0 - 1);
+      expect(b.ort.x + halb).toBeLessThan(GRUND.x1 + 1);
     }
   });
 
@@ -315,11 +315,11 @@ describe('Sehstrahl ins Haus', () => {
     // Der Esstisch steht hoch über den Menschen. Wer dorthin zeigt, meint den Boden darunter.
     expect(hoeheUnter({ x: 48, z: 33 }, OBEN)).toBe(0);
   });
-  it('trifft den Boden und bleibt im Haus; in den Himmel gibt es nichts', () => {
+  it('trifft den Boden und bleibt im Garten; in den Himmel gibt es nichts', () => {
     const k = new Alienkamera().bild(0, { x: 25.4, z: 33.2 }, QUER).ort, l = weit({ x: 25.4, y: 0, z: 33.2 }, k), p = strahlAufArena(k, { x: (25.4 - k.x) / l, y: -k.y / l, z: (33.2 - k.z) / l }, OBEN)!;
     expect(p.x).toBeCloseTo(25.4);
     expect(p.z).toBeCloseTo(33.2);
-    expect(nach(900, 0, -900)).toEqual({ x: INNEN.x1, z: INNEN.z0 });
+    expect(nach(900, 0, -900)).toEqual({ x: GRUND.x1, z: GRUND.z0 });
     expect(strahlAufArena(von, { x: 0, y: 0.1, z: -1 }, OBEN)).toBeNull();
   });
 });

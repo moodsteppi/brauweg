@@ -46,8 +46,8 @@ export class Figuren {
 
   gruppeVon(id: number): Group | null { const f = this.liste.get(id as MenschId); return f?.da ? f.modell.gruppe : null; }
 
-  /** `haelt`: Das Alien hat sie in der Hand, dann bestimmt dessen Hand den Ort. */
-  stelle(b: Ablaufbild, dt: number, haelt: (id: number) => boolean, eigeneZeigen: boolean, fest: readonly Flaeche[]): void {
+  /** `haelt`: Das Alien hat sie in der Hand, dann bestimmt dessen Hand den Ort. `unten`: Man selbst ist im Tunnel und sieht nur, wer auch dort ist. */
+  stelle(b: Ablaufbild, dt: number, haelt: (id: number) => boolean, eigeneZeigen: boolean, fest: readonly Flaeche[], unten = false): void {
     this.flecken.length = 0;
     const ich = b.neu.ich.mensch;
     for (const [id, f] of this.liste) {
@@ -55,7 +55,7 @@ export class Figuren {
       const { gruppe } = f.modell, inHand = haelt(id);
       f.da = m !== undefined && o !== null;
       if (!f.da && !inHand) { gruppe.visible = false; continue; }
-      gruppe.visible = id !== ich || eigeneZeigen || inHand;
+      gruppe.visible = id === ich ? eigeneZeigen || inHand : !unten || (o !== null && o.y < -0.5);
       if (!m || !o) { f.modell.aktualisieren(dt); continue; }
 
       if (f.gehalten && !inHand) { gruppe.scale.setScalar(1); gruppe.rotation.set(0, 0, 0); }
@@ -81,7 +81,7 @@ export class Figuren {
       f.modell.aktualisieren(dt);
 
       if (gruppe.visible && !glas && !inHand && l.gang === null) {
-        const p = gruppe.position, y = l.amBoden ? p.y : flaecheUnter(p.x, p.z, p.y + 0.1, fest)?.y ?? 0;
+        const p = gruppe.position, y = l.amBoden || p.y < -0.5 ? p.y : flaecheUnter(p.x, p.z, p.y + 0.1, fest)?.y ?? 0;
         // Je höher der Sprung, desto kleiner der Fleck: Daran sieht man, wie weit es hinabgeht.
         this.flecken.push([p.x, y, p.z, 0.8 * Math.max(0.45, 1 - (p.y - y) * 0.16)]);
       }

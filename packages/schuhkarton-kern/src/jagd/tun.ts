@@ -8,8 +8,9 @@
  * draußen), den weisen runde.ts und die Regelteile vorher ab.
  */
 import { DURCHGAENGE, GLASMASS, KAESTEN, KASTENMASS } from './arena.js';
+import { untenDrin } from './tunnel.js';
 import type { DurchgangZustand, GlasNr, KastenZustand, Punkt, Punkt3, Schluessel } from './typen.js';
-import { DURCHGANG, GLASWERTE, KASTEN } from './werte.js';
+import { DURCHGANG, GLASWERTE, KASTEN, TUNNELWERTE } from './werte.js';
 
 /** Gegen die Rundung aufgelaufener Schritte. */
 const EPS = 1e-9;
@@ -20,11 +21,11 @@ const weit = (a: Punkt, b: Punkt): number => Math.hypot(a.x - b.x, a.z - b.z);
 
 /** Auch von oben auf dem Deckel. */
 export const reichtAnsGlas = (f: Stehend, g: Punkt): boolean =>
-  f.amBoden && f.y <= GLASMASS.hoehe + EPS && weit(f, g) - GLASMASS.radius <= GLASWERTE.reichweite;
+  f.amBoden && !untenDrin(f.y) && f.y <= GLASMASS.hoehe + EPS && weit(f, g) - GLASMASS.radius <= GLASWERTE.reichweite;
 
 /** Vor welchem Kästchen steht die Figur? Egal, ob etwas darin ist. */
 export function vorKasten(f: Stehend): number | null {
-  if (!f.amBoden || f.y > KASTENMASS.h + EPS) return null;
+  if (!f.amBoden || untenDrin(f.y) || f.y > KASTENMASS.h + EPS) return null;
   let bester: number | null = null, wert: number = KASTEN.reichweite + EPS;
   for (const k of KAESTEN) {
     const w = Math.hypot(Math.max(0, Math.abs(f.x - k.x) - KASTENMASS.b / 2), Math.max(0, Math.abs(f.z - k.z) - KASTENMASS.t / 2));
@@ -39,11 +40,11 @@ export function tippenOffen(getippt: readonly number[]): number {
   return offen > EPS ? offen : 0;
 }
 
-export interface VorDurchgang { nr: number; /** Steht am Ende `b` und ginge nach `a`. */ rueck: boolean }
-/** Vor welchem Durchgang steht die Figur? Egal, ob er offen ist. */
+export interface VorDurchgang { nr: number; /** Steht am Ende `b` und ginge nach `a`: unten im Tunnel unter einem Loch. */ rueck: boolean }
+/** Vor welchem Durchgang steht die Figur, oder unter welchem Loch? Egal, ob er offen ist. */
 export function vorDurchgang(f: Stehend): VorDurchgang | null {
   if (!f.amBoden) return null;
-  let bester: VorDurchgang | null = null, wert: number = DURCHGANG.reichweite + EPS;
+  let bester: VorDurchgang | null = null, wert: number = (untenDrin(f.y) ? TUNNELWERTE.reichweite : DURCHGANG.reichweite) + EPS;
   for (const d of DURCHGAENGE) for (const rueck of d.hinaus ? [false] : [false, true]) {
     const ende = rueck ? d.b : d.a, w = weit(f, ende);
     if (w > wert || Math.abs(f.y - ende.y) > DURCHGANG.hoehe) continue;

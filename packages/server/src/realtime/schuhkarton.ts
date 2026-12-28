@@ -17,6 +17,7 @@ import {
   CODE_LAENGE, CODE_MUSTER, CODE_ZEICHEN, ERSETZT, GRUPPE_MUSTER, NAME_LAENGE, PFAD, PROTOKOLL, SCHLUESSEL_MUSTER,
   Sichtsender, leseAktion, type AlienWahl, type AnClient, type Fehlergrund, type Lobby, type Plaetze,
 } from '@brauweg/schuhkarton-kern/jagd/protokoll';
+import { netzWeiter } from '@brauweg/schuhkarton-kern/jagd/bots/gemeinsam';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import type { SitzVorgabe } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { TAKT } from '@brauweg/schuhkarton-kern/jagd/werte';
@@ -83,6 +84,7 @@ export class SchuhkartonGateway {
   private zuletzt = performance.now();
   private offen = 0;
   private readonly wiederkommen: number;
+  private vorarbeit: ReturnType<typeof setImmediate> | null = null;
 
   constructor(
     private readonly server: Server,
@@ -97,7 +99,17 @@ export class SchuhkartonGateway {
     this.uhr.unref();
     this.wartung = setInterval(() => this.warten(Date.now()), Math.min(1000, wiederkommen / 4));
     this.wartung.unref();
+    this.vorrechnen();
   }
+
+  /**
+   * Die Bots brauchen ein Wegenetz, das eine halbe Sekunde Rechenzeit kostet. Am Stück, zu Beginn der ersten Runde, stünde so lange jedes
+   * Spiel auf diesem Server still. Darum gleich nach dem Start und in kurzen Stücken; dazwischen kommt alles andere dran.
+   */
+  private readonly vorrechnen = (): void => {
+    this.vorarbeit = netzWeiter() ? null : setImmediate(this.vorrechnen);
+    this.vorarbeit?.unref();
+  };
 
   // ------------------------------------------------------------ Takt
 
@@ -375,6 +387,7 @@ export class SchuhkartonGateway {
   async close(): Promise<void> {
     clearInterval(this.uhr);
     clearInterval(this.wartung);
+    if (this.vorarbeit) clearImmediate(this.vorarbeit);
     this.server.off('upgrade', this.upgrade);
     this.raeume.clear();
     for (const ws of this.wss.clients) ws.terminate();

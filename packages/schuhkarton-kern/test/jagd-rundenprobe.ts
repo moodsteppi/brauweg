@@ -9,12 +9,12 @@
  * Andere Startwerte: FANGJAGD_AB=61 FANGJAGD_RUNDEN=20 (je Besetzung).
  */
 import assert from 'node:assert/strict';
-import { DURCHGAENGE, GLASMASS, KAESTEN, festmacher, gangDauer } from '../src/jagd/arena.js';
+import { DURCHGAENGE, GLASMASS, KAESTEN, festmacher } from '../src/jagd/arena.js';
 import { menschSchritt, wirdGefuehrt } from '../src/jagd/bewegung.js';
 import type { Runde } from '../src/jagd/runde.js';
 import { istWeg } from '../src/jagd/sicht.js';
 import type { Aktion, DurchgangArt, Ereignis, EreignisInhalt, Flaeche, Mensch, MenschId, Sicht } from '../src/jagd/typen.js';
-import { DT, DURCHGANG, GLASWERTE, RUNDE, zahlenFuer } from '../src/jagd/werte.js';
+import { DT, DURCHGANG, GARTENWERTE, GLASWERTE, RUNDE, zahlenFuer } from '../src/jagd/werte.js';
 import { zufallAus } from '../src/zufall.js';
 import { E, falschGestellt, fehlerhaft, runde } from './jagd-hilfe.js';
 
@@ -26,7 +26,7 @@ const EPS = 1e-6;
 // ---------------------------------------------------------------- Was nach jedem Takt gilt
 
 /** Nichts davon gehört zu dem, was im Haus geschieht; alles andere wäre ein Leck. */
-const DARF_WEG: ReadonlySet<EreignisInhalt['art']> = new Set(['panne', 'behoben', 'alienGeht', 'alienKommt', 'alienDa', 'spielZug', 'spielFertig', 'entkommen', 'endspurt', 'ende']);
+const DARF_WEG: ReadonlySet<EreignisInhalt['art']> = new Set(['panne', 'behoben', 'alienGeht', 'alienKommt', 'alienDa', 'spielZug', 'spielFertig', 'ausbruch', 'entkommen', 'endspurt', 'ende']);
 
 function pruefeAbwesend(s: Sicht, wo: string): void {
   assert.deepEqual([s.menschen, s.zusatz], [[], {}], `${wo}: Das Alien ist weg und sieht etwas`);
@@ -85,7 +85,7 @@ function pruefeMenschen(r: Runde, vorher: readonly Flaeche[], fest: readonly Fla
       if (f.imGlas !== null) assert.ok(Math.hypot(f.x - r.welt.glaeser[f.imGlas]!.x, f.z - r.welt.glaeser[f.imGlas]!.z) < GLASMASS.radius, `${wo}: Mensch ${f.id} nicht in seinem Glas`);
       continue;
     }
-    // Hinaus aus dem Haus geht es nur durch einen Durchgang, in eine Wand oder unter den Boden nie.
+    // Hinaus in den Garten und hinunter in die Tunnel geht es nur durch einen Durchgang, in eine Wand oder in die Erde nie.
     const fehler = fehlerhaft(f, [], vorher);
     assert.equal(fehler, null, `${wo}: Mensch ${f.id} ${fehler}`);
     if (r.welt.takt % 60 === f.id * 20 && !f.gang && !f.hochzug) assert.ok(kommtWeg(f, fest), `${wo}: Mensch ${f.id} sitzt fest bei ${f.x} ${f.y} ${f.z}`);
@@ -103,8 +103,8 @@ export function spiele(menschen: 1 | 2 | 3, startwert: number, bots: boolean): B
   const zuletzt = new Map<MenschId, DurchgangArt>(), festFuer = festmacher();
   let nr = 0, alienNr = 0, haus: readonly Flaeche[] | null = null;
   while (!r.vorbei) {
-    // Wer gerade durch einen Ausgang klettert, während die Zeit abläuft, darf noch fertig werden.
-    assert.ok(welt.takt < (RUNDE.dauer + Math.max(...DURCHGAENGE.map(gangDauer)) + 1) / DT, `${menschen} Menschen, Startwert ${startwert}: Die Runde endet nicht`);
+    // Wer gerade durch einen Ausgang klettert oder im Garten ist, während die Zeit abläuft, hat noch das Nachspiel.
+    assert.ok(welt.takt < (RUNDE.dauer + GARTENWERTE.nachspiel + 1) / DT, `${menschen} Menschen, Startwert ${startwert}: Die Runde endet nicht`);
     wild?.();
     // Damit hat die Bewegung in diesem Takt gerechnet. Stellt die Hand danach jemandem ein Tischbein in den Weg, schiebt ihn erst der nächste Takt daneben.
     const vorher = festFuer(welt);
@@ -122,7 +122,7 @@ export function spiele(menschen: 1 | 2 | 3, startwert: number, bots: boolean): B
       if (e.nr <= nr) continue;
       nr = e.nr;
       b.zahl.set(e.art, (b.zahl.get(e.art) ?? 0) + 1);
-      if (e.art === 'durchgang') zuletzt.set(e.mensch, DURCHGAENGE[e.durchgang]!.art);
+      if (e.art === 'ausbruch') zuletzt.set(e.mensch, DURCHGAENGE[e.durchgang]!.art);
       else if (e.art === 'entkommen') b.fluchten.push(zuletzt.get(e.mensch)!);
     }
   }

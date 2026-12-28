@@ -1,67 +1,149 @@
 /**
- * Draußen vor der Tür: eine Wiese, in der das Gras höher steht als ein Mensch. Wer einen Ausgang schafft, landet hier und hat gewonnen.
- * Dazu, was unter den Dielen liegt: Dort sieht man die Kriechenden, sobald sich über ihnen der Boden auflöst (`freiblick.ts`).
+ * Draußen: der Vorgarten zwischen Haus und Zaun. Wer aus einem Ausgang kommt, steht hier und ist noch nicht frei; das ist er hinter einem
+ * der drei Tore. Alles, woran man stößt, kommt mit seinen Maßen aus dem Kern (jagd/grund.ts). Hohes Gras und Bäume stehen erst hinter dem
+ * Zaun: Drinnen versperrten sie die Sicht auf das, worüber man springen muss.
  */
-import { DURCHGAENGE, INNEN } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { INNEN } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { BAECHE, GARTENTORE, GRUND, HINDERNISSE, tormitte, UMRISS, type Hindernis } from '@brauweg/schuhkarton-kern/jagd/grund';
 
-import { amBoden, FARBE, lage, type Anstrich, type P2 } from '../../modelle/stil-haus';
-import { alsUmriss, AUSSENWAND, GARTEN, GRUBE, kasten, kreis, type Abteil, type Zufall } from './formen';
+import { amBoden, FARBE, FLECK, lage, type Anstrich, type Bastler, type P2 } from '../../modelle/stil-haus';
+import { LUKE } from './ausgaenge';
+import { alsUmriss, GRUBE, HOLZ, kasten, kreis, type Abteil, type Kanten, type Zufall } from './formen';
+import { fluchtmann } from './schilder';
 
-/** So weit bleibt es um jeden Ausgang kurz gemäht. */
-const GEMAEHT = 2.6;
-const ENDEN = DURCHGAENGE.filter((d) => d.hinaus).map((d) => d.b);
+const R = Math.PI / 2;
+const WIESE = '#9cc381', GRAS = ['#7fae66', '#6f9f63', '#8dbb78'] as const, BLUETEN = [FARBE.creme, FARBE.senf, '#d98f8a', FARBE.terrakotta] as const;
+const LATTE: Anstrich = { farbe: '#f3e3bf', muster: 'dielen', linie: 1.1 };
+/** So hoch ist der Zaun ringsum. Niemand kommt darüber. */
+const ZAUN = 2.5;
+const von = (r: { x: number; z: number; b: number; t: number }): Kanten => ({ x0: r.x - r.b / 2, x1: r.x + r.b / 2, z0: r.z - r.t / 2, z1: r.z + r.t / 2 });
+
+/** Ein Stück Lattenzaun längs x, vorn ist +z: spitze Latten auf zwei Querbalken. */
+function zaunstueck(k: Bastler, lang: number, hoch: number, fein: boolean): void {
+  // Der Zaun ist lang: Auf schwachen Geräten sind die Latten breiter, das spart dort fast die Hälfte.
+  const n = Math.max(1, Math.round(lang / (fein ? 1.05 : 1.8))), b = lang / n, oben: P2[] = [];
+  for (let i = n - 1; i >= 0; i--) { const x = -lang / 2 + i * b; oben.push([x + b - 0.05, hoch - 0.35], [x + b / 2, hoch], [x + 0.05, hoch - 0.35], ...(i ? [[x, hoch - 0.62] as P2] : [])); }
+  k.bei(lage(0, 0, 0.06), () => k.platte([[-lang / 2, 0.06], [lang / 2, 0.06], ...oben], 0.12, LATTE, LATTE, { ...LATTE, linie: 0 }));
+  for (const s of [1, -1]) k.bei(lage(0, 0, s * 0.066, s > 0 ? 0 : Math.PI), () => {
+    for (let i = 1; i < n; i++) k.linie([-lang / 2 + i * b, 0.06, 0], [-lang / 2 + i * b, hoch - 0.62, 0], 1.2);
+    for (const y of [0.5, hoch - 1.05]) k.bei(lage(0, y, 0.05), () => k.brett(lang, 0.24, 0.1, { ...HOLZ, linie: 1 }));
+  });
+}
+/** Von a nach b auf der Linie des Zauns, die Lücken der Tore ausgelassen. */
+function zaunreihe(k: Bastler, fein: boolean, achse: 'x' | 'z', bei: number, von: number, bis: number, luecken: readonly (readonly [number, number])[]): void {
+  let ab = von;
+  for (const [a, b] of [...luecken, [bis, bis] as const]) {
+    const n = Math.max(1, Math.ceil((a - ab) / 5.4)), l = (a - ab) / n;
+    for (let i = 0; i < n; i++) { const m = ab + (i + 0.5) * l; k.bei(achse === 'x' ? lage(bei, 0, m, R) : lage(m, 0, bei), () => zaunstueck(k, l, ZAUN, fein)); }
+    ab = b;
+  }
+}
+
+/** Ein Tor: zwei Pfosten, darüber das Fluchtschild, die Flügel stehen nach draußen offen, und auf dem Boden zeigt ein Pfeil hindurch. */
+function tor(k: Bastler, fein: boolean, boden: () => void, t: (typeof GARTENTORE)[number]): void {
+  const { x, z } = tormitte(t), breit = t.bis - t.von, dreh = t.achse === 'z' ? 0 : t.bei < 0 ? R : -R, pfosten: Anstrich = { farbe: FARBE.laub, muster: 'tischholz', linie: 1.5 };
+  // z = 0 ist der Zaun, +z zeigt in den Garten.
+  k.bei(lage(x, 0, z, dreh), () => {
+    for (const s of [-1, 1]) {
+      k.bei(lage(s * (breit / 2 + 0.22), 0, 0), () => { k.quader(0.44, 4.3, 0.44, pfosten); k.bei(lage(0, 4.5, 0), () => k.kugel(0.32, 9, { farbe: FARBE.senf, muster: 'stift' })); });
+      k.bei(lage(s * (breit / 2 + 0.06), 0, -0.2, s * 1.25), () => k.bei(lage(-s * (breit / 4), 0, 0), () => zaunstueck(k, breit / 2 - 0.1, 2, fein)));
+    }
+    k.bei(lage(0, 3.3, 0), () => k.quader(breit + 0.9, 0.24, 0.3, pfosten));
+    fluchtmann(k, 0, 3.6, 0, 0, 1.6);
+    boden();
+  });
+}
+
+function hindernis(k: Bastler, h: Hindernis, z: Zufall, ecken: number): void {
+  const laengs = h.b >= h.t, lang = laengs ? h.b : h.t, tief = laengs ? h.t : h.b, dreh = laengs ? 0 : R;
+  // Ohne Schatten am Fuß schwebte es: Draußen reicht die Sonne der Schattenkarte nicht hin.
+  k.bei(amBoden(h.x, 0.012, h.z, dreh), () => k.fleck(FLECK.kante, lang / 2 + 0.25, tief / 2 + 0.35, FARBE.loch, 0.24, 0.24));
+  k.bei(lage(h.x, 0, h.z, dreh), () => {
+    switch (h.art) {
+      case 'hecke': {
+        // Geschnitten in Stücken, jedes in seinem Grün; obenauf ein paar Blüten.
+        const n = Math.max(1, Math.round(lang / 2.4)), l = lang / n;
+        for (let i = 0; i < n; i++) k.bei(lage(-lang / 2 + (i + 0.5) * l, 0, 0), () => {
+          k.quader(l, h.y, tief, { farbe: GRAS[i % 3]!, muster: 'stift', gross: 2, linie: 1.3 }, 0.03, z);
+          for (const s of [1, -1]) k.bei(lage(0, 0, s * (tief / 2 + 0.03), s > 0 ? 0 : Math.PI), () => { for (let j = 0; j < (ecken > 10 ? 4 : 2); j++) k.bogen((z() - 0.5) * (l - 0.5), 0.15 + z() * (h.y - 0.35), 0.13, FARBE.laubTief, 1.2, 0, Math.PI, 4); });
+          for (let j = 0; j < 2; j++) k.bei(amBoden((z() - 0.5) * (l - 0.4), h.y + 0.03, (z() - 0.5) * (tief - 0.3)), () => k.blatt(kreis(0.13, 6), { farbe: BLUETEN[(i + j) % 4]!, linie: 0.8 }));
+        });
+        break;
+      }
+      case 'kasten': {
+        // Eine Kiste zum Hochziehen: Die helle Kante oben sagt, wo man sich festhält.
+        const holz: Anstrich = { farbe: '#c98f5a', muster: 'dielen', linie: 1.4 };
+        k.quader(lang, h.y - 0.02, tief, holz);
+        for (const s of [1, -1]) k.bei(lage(0, 0, s * tief / 2, s > 0 ? 0 : Math.PI), () => {
+          k.bei(lage(0, h.y - 0.2, 0.03), () => k.brett(lang + 0.06, 0.19, 0.06, { farbe: FARBE.senf, muster: 'stift', linie: 1.2 }));
+          for (let x = -lang / 2 + 0.2; x < lang / 2; x += 1.6) k.bei(lage(x, 0, 0.03), () => k.brett(0.2, h.y - 0.2, 0.06, { ...HOLZ, linie: 0.9 }));
+        });
+        k.bei(amBoden(0, h.y, 0), () => k.blatt(kasten(lang - 0.2, tief - 0.2), { farbe: '#8a6a55', muster: 'stift', linie: 1 }));
+        for (let i = 0; i < lang / 0.8; i++) k.bei(amBoden((z() - 0.5) * (lang - 0.5), h.y + 0.012, (z() - 0.5) * (tief - 0.4)), () => k.blatt(kreis(0.1 + z() * 0.05, 5), { farbe: GRAS[i % 3]!, linie: 0.8 }));
+        break;
+      }
+      case 'zaun': { const n = Math.max(1, Math.ceil(lang / 5.4)); for (let i = 0; i < n; i++) k.bei(lage(-lang / 2 + ((i + 0.5) * lang) / n, 0, 0), () => zaunstueck(k, lang / n, h.y, ecken > 10)); break; }
+      case 'stein': k.drehkoerper([[h.b * 0.52, 0], [h.b * 0.5, h.y * 0.75], [h.b * 0.42, h.y], [0, h.y]], ecken > 10 ? 10 : 7, { farbe: z() < 0.5 ? '#c3c1b4' : '#b0b4ac', muster: 'stift', linie: 1.2 }, 0.5); break;
+      case 'topf': {
+        const r = h.b / 2;
+        k.drehkoerper([[r * 0.68, 0], [r * 0.92, h.y * 0.72], [r, h.y * 0.74], [r, h.y], [r * 0.84, h.y], [r * 0.8, h.y - 0.1], [0, h.y - 0.1]], ecken > 10 ? 12 : 8, { farbe: FARBE.terrakotta, muster: 'stift', linie: 1.2 }, 0.5);
+        for (let i = 0; i < 5; i++) { const w = i * 1.257 + z(); k.bei(lage(Math.sin(w) * r * 0.4, h.y - 0.1, Math.cos(w) * r * 0.4, w, 0.5), () => k.blatt([[-0.05, 0], [0.05, 0], [0.14, 0.3], [0, 0.6], [-0.14, 0.3]], { farbe: GRAS[i % 3]!, muster: 'stift', linie: 0.9 })); }
+      }
+    }
+  });
+}
+
+/** Ein Baum aus Pappe, hinter dem Zaun: ein Stamm und drei Kugeln Laub. */
+function baum(k: Bastler, x: number, z: number, g: number, ecken: number): void {
+  k.bei(lage(x, 0, z, x + z), () => {
+    k.drehkoerper([[0.7 * g, -0.1], [0.45 * g, 2 * g], [0.4 * g, 5 * g]], 7, { farbe: FARBE.holzTief, muster: 'dielen', linie: 1.3 });
+    for (const [dx, y, dz, r, f] of [[0, 7.2, 0, 2.9, 0], [1.9, 5.6, 0.8, 2, 1], [-1.8, 5.8, -0.5, 2.1, 2]] as const) k.bei(lage(dx * g, y * g, dz * g), () => k.kugel(r * g, Math.min(ecken, 9), { farbe: GRAS[f], muster: 'stift', gross: 3, linie: 1.4 }));
+  });
+}
 
 export function baueGarten({ k, boden, fest }: Abteil, z: Zufall, fein: boolean): void {
-  const wo = (abstand: () => number): readonly [number, number] => {
-    // Rings ums Haus verteilt, je Seite nach ihrer Länge.
-    const { x0, x1, z0, z1 } = INNEN, b = x1 - x0, t = z1 - z0, w = z() * 2 * (b + t), d = AUSSENWAND + abstand();
-    return w < b ? [x0 + w, z0 - d] : w < 2 * b ? [x0 + w - b, z1 + d] : w < 2 * b + t ? [x0 - d, z0 + w - 2 * b] : [x1 + d, z0 + w - 2 * b - t];
-  };
-  const frei = (x: number, zz: number): boolean => ENDEN.every((e) => Math.hypot(x - e.x, zz - e.z) > GEMAEHT);
+  const ecken = fein ? 14 : 8, haus: Kanten = { x0: INNEN.x0 - 0.3, x1: INNEN.x1 + 0.3, z0: INNEN.z0 - 0.3, z1: INNEN.z1 + 0.3 };
   k.an(boden, () => {
-    const loch = alsUmriss({ x0: INNEN.x0 - 0.3, x1: INNEN.x1 + 0.3, z0: INNEN.z0 - 0.3, z1: INNEN.z1 + 0.3 });
-    k.bei(amBoden(0, -0.04, 0), () => k.blatt(alsUmriss({ x0: GARTEN.x0 - 60, x1: GARTEN.x1 + 60, z0: GARTEN.z0 - 60, z1: GARTEN.z1 + 60 }), { farbe: '#9cc381', muster: 'stift', gross: 6 }, [loch]));
-    const gras = ['#7fae66', '#6f9f63', '#8dbb78'];
-    for (let i = 0; i < (fein ? 130 : 80); i++) {
-      const [x, zz] = wo(() => 0.5 + z() ** 2 * 13);
-      if (!frei(x, zz)) continue;
-      // Ein Büschel aus drei Halmen, jeder ein geknicktes Blatt Papier.
-      k.bei(lage(x, -0.04, zz, z() * 6.28), () => { for (let j = 0; j < 3; j++) k.bei(lage((j - 1) * 0.22, 0, (z() - 0.5) * 0.3, z() * 1.2 - 0.6, 0.12 + z() * 0.2, (j - 1) * -0.2), () => { const h = 1 + z() * 1.3; k.blatt([[-0.09, 0], [0.09, 0], [0.07, h * 0.6], [0.02, h], [-0.05, h * 0.6]], { farbe: gras[j]!, muster: 'stift' }); }); });
-    }
-    for (let i = 0; i < (fein ? 26 : 14); i++) {
-      const [x, zz] = wo(() => 1.6 + z() * 10);
-      if (!frei(x, zz)) continue;
-      const h = 1.5 + z() * 1.3, farbe = [FARBE.creme, FARBE.senf, '#d98f8a', '#c2604f'][i % 4]!;
-      k.bei(lage(x, 0, zz, z() * 6.28), () => {
-        k.schlauch([[0, -0.05, 0], [0.06, h * 0.5, 0.03], [0, h, 0]], 0.05, 3, { farbe: FARBE.laubTief, linie: 0.9 });
-        k.bei(lage(0, h, 0, 0, -1), () => {
-          k.blatt(kreis(1, 14).map(([x, y], j): P2 => [x * (j % 2 ? 0.3 : 0.58), y * (j % 2 ? 0.3 : 0.58)]), { farbe, muster: 'papier', linie: 0.8 });
-          k.bei(lage(0, 0, 0.01), () => k.blatt(kreis(0.19, 7), { farbe: i % 4 === 1 ? FARBE.pflaume : FARBE.senf, linie: 1 }));
-        });
+    k.bei(amBoden(0, -0.04, 0), () => k.blatt(alsUmriss({ x0: GRUND.x0 - 70, x1: GRUND.x1 + 70, z0: GRUND.z0 - 70, z1: GRUND.z1 + 70 }), { farbe: WIESE, muster: 'stift', gross: 6 }, [alsUmriss(haus)]));
+    for (const b of BAECHE) {
+      const f = von(b), quer = b.b > b.t;
+      k.bei(amBoden(0, 0, 0), () => {
+        k.blatt(alsUmriss(quer ? { ...f, z0: f.z0 - 0.35, z1: f.z1 + 0.35 } : { ...f, x0: f.x0 - 0.35, x1: f.x1 + 0.35 }), { farbe: '#d9c79c', muster: 'stift', linie: 1.1 }, [], 0.004);
+        k.blatt(alsUmriss(f), { farbe: '#8cc4d8', muster: 'papier', gross: 2, linie: 1.3, linienfarbe: '#4f8fb0' }, [], 0.014);
+        // Wellen: So sieht man auch von weitem, dass es Wasser ist und kein Weg.
+        for (let i = 0; i < (fein ? 16 : 10); i++) { const x = f.x0 + 0.6 + z() * (b.b - 1.2), y = -(f.z0 + 0.4 + z() * (b.t - 0.8)); k.zug([[x - 0.4, y], [x - 0.2, y + 0.12], [x, y], [x + 0.2, y + 0.12], [x + 0.4, y]], i % 3 ? '#ffffff' : '#4f8fb0', 2, 0.024); }
       });
     }
-    // Von jedem Ausgang weg liegen Trittsteine, und daneben steckt eine kleine Fahne.
-    for (const e of ENDEN) {
-      const [dx, dz] = e.z < INNEN.z0 ? [0, -1] : e.x < INNEN.x0 ? [-1, 0] : [1, 0];
-      for (let i = 0; i < 5; i++) k.bei(amBoden(e.x + dx! * (0.9 + i * 1.5) + (z() - 0.5) * 0.4, -0.01, e.z + dz! * (0.9 + i * 1.5) + (z() - 0.5) * 0.4, z() * 6), () => k.blatt(kreis(1, 9).map(([x, y]): P2 => [x * (0.5 + z() * 0.1), y * 0.44]), { farbe: '#cfc8b8', muster: 'stift', linie: 1.1 }));
-      k.bei(lage(e.x + dx! * 1.6 + dz! * 1.5, 0, e.z + dz! * 1.6 + dx! * 1.5), () => {
-        k.drehkoerper([[0.05, 0], [0.05, 2.1], [0, 2.12]], 5, { farbe: FARBE.creme, linie: 1 });
-        k.bei(lage(0, 1.75, 0, 0.5), () => k.blatt([[0.04, -0.34], [1, 0], [0.04, 0.34]], { farbe: FARBE.laub, muster: 'stift', linie: 1.2 }));
-      });
+    // Kurzes Gras: nur Striche am Boden, darüber stolpert kein Blick.
+    for (let i = 0; i < (fein ? 150 : 80); i++) {
+      const x = GRUND.x0 + 0.5 + z() * (GRUND.x1 - GRUND.x0 - 1), zz = GRUND.z0 + 0.5 + z() * (GRUND.z1 - GRUND.z0 - 1);
+      if ((x > UMRISS.x0 - 0.6 && x < UMRISS.x1 + 0.6 && zz > UMRISS.z0 - 0.6) || HINDERNISSE.some((h) => Math.abs(x - h.x) < h.b / 2 + 0.3 && Math.abs(zz - h.z) < h.t / 2 + 0.3) || BAECHE.some((b) => Math.abs(x - b.x) < b.b / 2 + 0.7 && Math.abs(zz - b.z) < b.t / 2 + 0.7)) continue;
+      k.bei(amBoden(x, -0.02, zz, z() * 0.8 - 0.4), () => { for (const s of [-1, 0, 1]) k.zug([[s * 0.1, 0], [s * 0.22, 0.3 + (s ? 0 : 0.14)]], GRAS[1], 2.2, 0.004); });
     }
   });
   k.an(fest, () => {
-    // Unter den Dielen: Erde, je Gang ein heller getretener Pfad, daran Stützen und ein Rohr.
-    k.bei(amBoden(0, -GRUBE - 0.06, 0), () => k.blatt(alsUmriss({ x0: INNEN.x0 - 5, x1: INNEN.x1 + 5, z0: INNEN.z0 - 5, z1: INNEN.z1 + 5 }), { farbe: '#4d3a34', muster: 'stift', gross: 3 }));
-    const holz: Anstrich = { farbe: '#8d6a4b', muster: 'dielen', linie: 1.1 };
-    for (const d of DURCHGAENGE.filter((g) => g.unten)) {
-      const dx = d.b.x - d.a.x, dz = d.b.z - d.a.z, l = Math.hypot(dx, dz), dreh = Math.atan2(-dz, dx);
-      k.bei(lage(d.a.x, -GRUBE, d.a.z, dreh), () => {
-        k.bei(amBoden(l / 2, -0.03, 0), () => k.blatt(kasten(l + 1.6, 1.7), { farbe: '#8a6a55', muster: 'stift', gross: 2, linie: 1 }));
-        for (let i = 0; i <= l / 4.8; i++) for (const s of [-1, 1]) k.bei(lage(i * 4.8 + 0.6, 0, s * 1.15), () => k.quader(0.24, GRUBE - 0.12, 0.24, holz));
-        k.schlauch([[0, 0.5, -1], [l, 0.5, -1]], 0.1, 6, { farbe: '#8d999c', linie: 1 });
-        for (let i = 0; i < l / 2; i++) k.bei(amBoden(z() * l, -0.02, (z() - 0.5) * 1.3), () => k.blatt(kreis(0.06 + z() * 0.07, 5), { farbe: '#b59a80' }));
-      });
+    for (const h of HINDERNISSE) hindernis(k, h, z, ecken);
+    const luecke = (nr: number): readonly [number, number] => { const t = GARTENTORE[nr]!; return [t.von - 0.44, t.bis + 0.44]; };
+    zaunreihe(k, fein, 'x', GRUND.x0, GRUND.z0, GRUND.z1, [luecke(0)]);
+    zaunreihe(k, fein, 'z', GRUND.z0, GRUND.x0, GRUND.x1, [luecke(1)]);
+    zaunreihe(k, fein, 'x', GRUND.x1, GRUND.z0, GRUND.z1, [luecke(2)]);
+    zaunreihe(k, fein, 'z', GRUND.z1, GRUND.x0, UMRISS.x0, []);
+    zaunreihe(k, fein, 'z', GRUND.z1, UMRISS.x1, GRUND.x1, []);
+    for (const t of GARTENTORE) tor(k, fein, () => k.an(boden, () => k.bei(amBoden(0, 0.012, 1.7), () => {
+      k.blatt(kasten(2.3, 2.2), { farbe: '#cfe6bd', muster: 'papier', linie: 1.3 });
+      for (const y of [-0.65, 0.05]) k.zug([[-0.6, y], [0, y + 0.6], [0.6, y]], FARBE.laubTief, 7, 0.01);
+    })), t);
+    // Hinter dem Zaun: hohes Gras und Bäume. Dorthin will man.
+    for (let i = 0; i < (fein ? 90 : 46); i++) {
+      const w = z() * 236, d = 0.9 + z() ** 2 * 9, [x, zz] = w < 98 ? [GRUND.x0 + w, GRUND.z0 - d] : w < 159 ? [GRUND.x0 - d, GRUND.z0 + w - 98] : [GRUND.x1 + d, GRUND.z0 + Math.min(60, w - 159)];
+      if (GARTENTORE.some((t) => { const m = tormitte(t); return Math.hypot(x - m.x, zz - m.z) < 4.5; })) continue;
+      k.bei(lage(x, -0.04, zz, z() * 6.28), () => { for (let j = 0; j < 3; j++) k.bei(lage((j - 1) * 0.22, 0, (z() - 0.5) * 0.3, z() * 1.2 - 0.6, 0.12 + z() * 0.2, (j - 1) * -0.2), () => { const h = 1 + z() * 1.3; k.blatt([[-0.09, 0], [0.09, 0], [0.07, h * 0.6], [0, h], [-0.07, h * 0.6]], { farbe: GRAS[(i + j) % 3]!, muster: 'stift', linie: 0.9 }); }); });
     }
+    for (const [x, zz, g] of [[-22, -8, 1.1], [-24, 16, 1.3], [-21, 33, 1], [8, -23, 1.2], [41, -24, 1], [66, -22, 1.3], [92, -8, 1.1], [94, 20, 1.2], [91, 38, 1]] as const) baum(k, x, zz, g, ecken);
+    // Unter der Kellerluke führt ein kurzer Gang unter der Wand hindurch. Man sieht ihn nur, solange man darin steckt.
+    const f: Kanten = { x0: LUKE.b.x - 1.6, x1: LUKE.a.x + 1.6, z0: LUKE.a.z - 1.2, z1: LUKE.a.z + 1.2 }, holz: Anstrich = { farbe: '#8d6a4b', muster: 'dielen', linie: 1.1 };
+    k.bei(amBoden(0, -GRUBE - 0.03, 0), () => k.blatt(alsUmriss({ x0: f.x0 - 8, x1: f.x1 + 8, z0: f.z0 - 8, z1: f.z1 + 8 }), { farbe: '#4d3a34', muster: 'stift', gross: 3 }));
+    k.bei(amBoden(0, -GRUBE, 0), () => k.blatt(alsUmriss(f), { farbe: '#8a6a55', muster: 'stift', gross: 2, linie: 1 }));
+    for (const x of [f.x0 + 0.3, (f.x0 + f.x1) / 2, f.x1 - 0.3]) for (const s of [-1, 1]) k.bei(lage(x, -GRUBE, LUKE.a.z + s * 1.15), () => k.quader(0.24, GRUBE - 0.12, 0.24, holz));
   });
 }

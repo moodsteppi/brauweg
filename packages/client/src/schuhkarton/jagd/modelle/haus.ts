@@ -14,6 +14,7 @@ import { Bastler, klemme, Stoffsatz, wuerfel, type Fertig } from '../../modelle/
 import { Ausgaenge } from './ausgaenge';
 import { SCHNITT, type Abteil, type Haus, type Ort } from './formen';
 import { baueGarten } from './garten';
+import { Gartentueren } from './gartentueren';
 import { Kleinhaus } from './kleinhaus';
 import { baueMoebel, Kaesten } from './moebelbau';
 import { auskunft, Blickwechsel, Sichtgruppe } from './raumblick';
@@ -29,6 +30,8 @@ export interface Hausmodell extends Modell {
   /** Je Bild oder bei Änderung; jeder Durchgang und jedes Kästchen bewegt sich von selbst dorthin. */
   durchgaenge: (d: readonly DurchgangSicht[]) => void;
   kaesten: (k: readonly KastenSicht[]) => void;
+  /** Je Bild: welche der drei Gartentüren das Alien gerade offen hat. */
+  gartentueren: (auf: readonly boolean[]) => void;
   /** `Sicht.waende` und `Sicht.krater`, je Bild. Zu sehen ist beides nach dem nächsten `aktualisieren`. */
   waende: (stand: readonly number[], zeit: number) => void;
   krater: (liste: readonly Krater[], zeit: number) => void;
@@ -47,8 +50,8 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
   baueZimmer(h, z, ecken);
   baueGarten(h.garten, z, fein);
   hochplatten(h, ecken);
-  const pressen = baueMoebel(h, ecken), kaesten = new Kaesten(h), wege = new Ausgaenge(h, z), klein = new Kleinhaus(h.wohnzimmer, z), risse = baueRisse(fein);
-  const ortsfest = [...ORTE.flatMap((o) => { const { boden, fest, krone, wand, oben, loch } = h[o]; return [boden, fest, krone, wand, oben, loch]; }), ...pressen.map((p) => p.bone), ...klein.ortsfest()], bereiche = [...kaesten.bereiche(), ...wege.bereiche()];
+  const pressen = baueMoebel(h, ecken), kaesten = new Kaesten(h), wege = new Ausgaenge(h, z), tueren = new Gartentueren(h), klein = new Kleinhaus(h.wohnzimmer, z), risse = baueRisse(fein);
+  const ortsfest = [...ORTE.flatMap((o) => { const { boden, fest, krone, wand, oben, loch } = h[o]; return [boden, fest, krone, wand, oben, loch]; }), ...pressen.map((p) => p.bone), ...klein.ortsfest()], bereiche = [...kaesten.bereiche(), ...tueren.bereiche(), ...wege.bereiche()];
   let draussen = true, stehen = 0;
   const fertig = ORTE.map((o): Fertig => {
     const wechsel = new Blickwechsel();
@@ -56,7 +59,6 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
     const teil = new Sichtgruppe((kamera) => {
       Object.assign(auskunft(kamera), { tief: tief > 0, stehen });
       if (!wechsel.neu(kamera)) return da;
-      // Der Garten bleibt: Zu ihm gehört, was unter den Dielen liegt.
       da = o === 'garten' || wechsel.raum(o);
       if (o === 'garten' && wechsel.garten() !== draussen) { draussen = !draussen; sortiere(); }
       if (da) f.siehe(wechsel);
@@ -85,13 +87,13 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
   /** Was niemand sehen kann, kommt aus der Dreiecksliste. Der Boden wirft keinen Schatten, und die hohen Wände auch nicht: Darunter läge das ganze Haus im Dunkeln. */
   function sortiere(): void {
     sortiert = true;
-    const weg = [...klein.verborgen(tief), ...wege.verborgen(), ...kaesten.verborgen()], je = new Set(weg);
+    const weg = [...klein.verborgen(tief), ...wege.verborgen(), ...tueren.verborgen(tief), ...kaesten.verborgen()], je = new Set(weg);
     ORTE.forEach((o, i) => {
       const { boden, fest, krone, wand, oben, k } = h[o];
       if (tief >= 1) { je.add(wand); je.add(oben); }
       if (tief <= 0) je.add(krone);
-      if (o === 'garten' && !draussen) { je.add(boden); je.add(wand); }
-      fertig[i]!.verstecke(k.gelenke.filter((b) => je.has(b)), [boden, krone, wand, oben, ...(o === 'garten' ? [fest] : [])]);
+      if (o === 'garten' && !draussen) { je.add(boden); je.add(wand); je.add(fest); }
+      fertig[i]!.verstecke(k.gelenke.filter((b) => je.has(b)), [boden, krone, wand, oben]);
     });
   }
   stelleWaende();
@@ -108,12 +110,13 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
     kaesten(alle) { kaesten.setze(alle); },
     waende(stand, jetzt) { waende = stand; zeit = jetzt; stehen = WAENDE.reduce((s, _, i) => (stand[i] ? s : s | (1 << i)), 0); },
     krater(liste, jetzt) { krater = liste; risse.stelle(liste, jetzt); },
-    neu() { wege.neu(); kaesten.neu(); },
+    gartentueren(auf) { tueren.setze(auf); },
+    neu() { wege.neu(); kaesten.neu(); tueren.neu(); },
     aktualisieren(dt) {
       satz.uniformen.uZeit.value += dt;
-      const wegeNeu = wege.aktualisieren(dt), kaestenNeu = kaesten.aktualisieren(dt);
+      const wegeNeu = wege.aktualisieren(dt), tuerenNeu = tueren.aktualisieren(dt, tief), kaestenNeu = kaesten.aktualisieren(dt);
       if (tief !== ziel) { tief = klemme(tief + (Math.sign(ziel - tief) * dt) / SENKZEIT); stelleWaende(); }
-      if (klein.stelle(waende, krater, zeit, tief, false) || wegeNeu || kaestenNeu || !sortiert) sortiere();
+      if (klein.stelle(waende, krater, zeit, tief, false) || wegeNeu || tuerenNeu || kaestenNeu || !sortiert) sortiere();
     },
     entsorgen() { for (const f of fertig) f.entsorgen(); satz.entsorgen(); risse.entsorgen(); },
   };

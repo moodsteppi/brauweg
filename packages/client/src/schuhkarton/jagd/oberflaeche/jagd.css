@@ -45,11 +45,53 @@
 /* ------------------------------------------------ Der Wegpunkt: schwebt über der nächsten Stelle oder klebt am Rand */
 .sk .skj-wegpunkt { position: absolute; left: 0; top: 0; width: 0; height: 0; margin: 0; will-change: transform; }
 .skj-wegpunkt > span { position: absolute; translate: -50% -50%; display: grid; justify-items: center; align-content: center; width: 50px; height: 50px; border: 2px solid var(--tinte); border-radius: 50%; background: var(--senf); box-shadow: 0 0 0 2px #fbf7ecb0; }
-.skj-wegpunkt[data-art='ausgang'] > span { background: var(--blattgruen); }
+.skj-wegpunkt:is([data-art='ausgang'], [data-art='tor']) > span { background: var(--blattgruen); }
 .sk .skj-wegpunkt .skj-bild { width: 22px; height: 22px; }
 .skj-wegpunkt b { font-size: 13px; font-weight: 900; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; }
 /* Die Spitze läuft um das runde Zeichen herum. */
 .skj-wegpunkt > i { position: absolute; left: -10px; top: -10px; width: 20px; height: 20px; transform: rotate(var(--dreh, 180deg)) translateY(-27px); background: var(--tinte); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+
+/* ------------------------------------------------ Zu jedem Ausgang ein kleiner Pfeil: klein, weil es vier sind, und blass, solange Schlüssel fehlen */
+.skj-auswege { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.skj-auswege > span { position: absolute; left: 0; top: 0; width: 0; height: 0; will-change: transform; }
+.skj-auswege b { position: absolute; translate: -50% -50%; display: grid; place-items: center; box-sizing: border-box; width: 28px; height: 28px; border: 2px solid var(--tinte); border-radius: 9px; background: #4f8f45; box-shadow: 0 0 0 1.5px #fbf7ecc0; }
+.sk .skj-auswege .skj-bild { width: 20px; height: 20px; }
+.skj-auswege i { position: absolute; left: -6px; top: -6px; width: 12px; height: 12px; transform: rotate(var(--dreh, 180deg)) translateY(-19px); background: var(--tinte); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.skj-auswege [data-zu] { opacity: 0.62; }
+.skj-auswege [data-zu] b { background: #6f8a72; }
+/* Offen, oder ein Tor: Dort geht es jetzt wirklich hinaus. */
+.skj-auswege [data-offen] b { background: #57ad3f; animation: skj-lockt 0.6s ease-in-out infinite alternate; }
+
+/* ------------------------------------------------ „Stehen bleiben!“: im oberen Drittel, und der Rand leuchtet mit */
+.skj-horcht { position: absolute; inset: 0; pointer-events: none; --ton: var(--senf); }
+.skj-horcht:is([data-art='jetzt'], [data-art='finger'], [data-art='unten']) { --ton: #e2572f; }
+.skj-horcht:is([data-art='jetzt']:not([data-laut]), [data-art='gut'], [data-art='sicher']) { --ton: #57ad3f; }
+.skj-horcht::before { content: ''; position: absolute; inset: 0; box-shadow: inset 0 0 0 5px var(--ton), inset 0 0 70px 6px var(--ton); opacity: 0.75; animation: skj-bebt 0.4s ease-in-out infinite alternate; }
+.skj-horcht:is([data-art='jetzt'], [data-art='finger'])::before { opacity: 1; box-shadow: inset 0 0 0 9px var(--ton), inset 0 0 90px 14px var(--ton); animation-duration: 0.2s; }
+.skj-horcht:is([data-art='gut'], [data-art='sicher'])::before { opacity: 0.4; animation: none; }
+.sk .skj-horcht p { position: absolute; top: calc(var(--oben) + 46px); left: 50%; translate: -50% 0; box-sizing: border-box; display: flex; align-items: center; gap: 10px; width: max-content; max-width: min(420px, calc(100% - var(--links) - var(--rechts))); margin: 0; padding: 7px 18px 7px 8px; border: 3px solid var(--tinte); border-radius: 22px; background: var(--creme); color: var(--tinte); animation: skj-herein 0.2s ease-out; }
+.skj-horcht b { display: block; font-size: 19px; font-weight: 900; line-height: 1.1; }
+.skj-horcht small { display: block; margin-top: 1px; font-size: 15px; font-weight: 800; line-height: 1.15; }
+.sk .skj-horcht:is([data-art='jetzt'], [data-art='finger']) p { border-width: 4px; background: #b5371b; color: #ffffff; }
+.sk .skj-horcht[data-art='jetzt']:not([data-laut]) p { background: #2f7a24; color: #ffffff; }
+.skj-horcht:is([data-art='jetzt'], [data-art='finger']) b { font-size: 27px; }
+.sk .skj-horcht[data-laut][data-art='jetzt'] p { animation: skj-wackelt 0.09s linear infinite alternate; }
+.skj-horcht-bild { position: relative; display: grid; place-items: center; flex: none; width: 54px; height: 54px; }
+.sk .skj-horcht-bild .skj-bild { width: 31px; height: 31px; stroke: var(--tinte); }
+.skj-horcht:is([data-art='jetzt'], [data-art='finger']) circle + circle { stroke: var(--creme); }
+.skj-horcht-bild circle { stroke: #2d2a3240; }
+.skj-horcht-bild circle + circle { stroke: var(--tinte); stroke-dasharray: 1 2; }
+.sk .skj-horcht-bild > svg:not(.skj-bild) { position: absolute; inset: 0; width: 100%; height: 100%; rotate: -90deg; fill: none; stroke-width: 10; }
+
+.sk .skj-horcht:is([data-art='gut'], [data-art='sicher'], [data-art='unten']) p { padding-block: 3px; }
+.skj-horcht:is([data-art='gut'], [data-art='sicher'], [data-art='unten']) b { font-size: 17px; }
+.skj-horcht:is([data-art='gut'], [data-art='sicher'], [data-art='unten']) .skj-horcht-bild { width: 42px; height: 42px; }
+/* Hochkant liegt die Karte rechts oben: Der Satz rückt darunter. */
+@media (max-width: 760px) and (orientation: portrait) { .sk .skj-horcht p { top: calc(var(--oben) + 104px); } }
+@media (max-width: 340px) { .sk .skj-horcht p { top: calc(var(--oben) + 126px); } }
+@keyframes skj-bebt { to { opacity: 0.45; } }
+@keyframes skj-lockt { to { scale: 1.12; } }
+@keyframes skj-wackelt { from { transform: translateX(-3px) rotate(-0.6deg); } to { transform: translateX(3px) rotate(0.6deg); } }
 
 /* ------------------------------------------------ Der eine Hinweis: quer in der Zeile der Uhr, hochkant darunter */
 .sk .skj-hinweis { position: absolute; top: var(--oben); left: 50%; translate: -50% 0; box-sizing: border-box; width: max-content; max-width: min(400px, calc(100% - 2 * (var(--links) + var(--schild, 162px) + 8px))); min-height: 40px; display: flex; align-items: center; gap: 8px; padding: 7px 16px; border-radius: 20px; background: #2d2a32e0; color: var(--creme); font-size: 16px; font-weight: 800; line-height: 1.2; text-align: center; text-wrap: balance; }
@@ -127,6 +169,9 @@
 .skj-echos { position: absolute; inset: 0; pointer-events: none; }
 .skj-echo { position: absolute; translate: -50% -50%; display: grid; place-items: center; width: 40px; height: 40px; border: 2px solid var(--tinte); border-radius: 50%; background: var(--creme); box-shadow: 0 0 0 3px #fff6cf90; }
 .sk .skj-echo .skj-bild { width: 30px; height: 30px; }
+.skj-echo > b { position: absolute; bottom: -13px; padding: 1px 5px; border-radius: 99px; background: var(--tinte); color: var(--creme); font-size: 12px; font-weight: 900; line-height: 1.1; white-space: nowrap; }
+/* Er läuft gerade durch den Garten. */
+.skj-echo[data-draussen] { background: #f0b9a6; border-width: 3px; box-shadow: 0 0 0 4px #e2572fb0; animation: skj-lockt 0.3s ease-in-out infinite alternate; }
 .skj-echo i { position: absolute; left: 1px; top: 1px; width: 34px; height: 34px; display: grid; place-items: center; }
 
 /* ------------------------------------------------ Menü */
@@ -137,7 +182,7 @@
 .skj-menue > div { display: flex; flex-wrap: wrap; gap: 8px; }
 .sk .skj-menue > div button { flex: 1 1 auto; min-height: 56px; padding: 8px 14px; }
 /* Hinter dem offenen Menü stört alles andere nur. */
-[data-menue] :is(.skj-hinweis, .skj-knoepfe, .skj-versteckt, .skj-pannen, .skj-wegpunkt, .skj-karte) { visibility: hidden; }
+[data-menue] :is(.skj-hinweis, .skj-knoepfe, .skj-versteckt, .skj-pannen, .skj-wegpunkt, .skj-karte, .skj-auswege, .skj-horcht p) { visibility: hidden; }
 
 /* ------------------------------------------------ Anpassen */
 /* Großer Bildschirm: weiter weg, also größer. */

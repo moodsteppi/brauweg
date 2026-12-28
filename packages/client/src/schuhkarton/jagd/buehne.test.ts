@@ -305,7 +305,7 @@ describe('Modelle', () => {
     const v = new Jagdvorrat('niedrig');
     let n = 1;
     while (v.schritt()) n++;
-    expect([n, v.menschen.size, v.glaeser.length]).toEqual([12, 3, GLAESER.length]);
+    expect([n, v.menschen.size, v.glaeser.length]).toEqual([13, 3, GLAESER.length]);
     const weg = vi.spyOn(v.haus, 'entsorgen');
     v.entsorgen(); v.entsorgen();
     expect(weg).toHaveBeenCalledTimes(1);

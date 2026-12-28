@@ -3,11 +3,11 @@ import { test } from 'node:test';
 import { DURCHGAENGE, gangDauer } from '../src/jagd/arena.js';
 import type { Runde } from '../src/jagd/runde.js';
 import type { Mensch } from '../src/jagd/typen.js';
-import { versetze } from '../src/jagd/welt.js';
+import { imGarten, versetze } from '../src/jagd/welt.js';
 import { DURCHGANG, TAKT, zahlenFuer } from '../src/jagd/werte.js';
 import { gemeldet, knackeBis, runde, takte } from './jagd-hilfe.js';
 
-const KLAPPE = DURCHGAENGE.find((d) => d.art === 'klappe')!, GEHEIMGANG = DURCHGAENGE[1]!;
+const KLAPPE = DURCHGAENGE.find((d) => d.art === 'klappe')!, LOCH = DURCHGAENGE[1]!;
 /** Alle Genannten stehen vor der verriegelten Klappe, die Schlüssel sind da, und sie haben gedrückt. */
 function anKlappe(menschen: 1 | 2 | 3, wer = 1): { r: Runde; f: Mensch[]; stand: Runde['welt']['durchgaenge'][number] } {
   const r = runde(menschen), f = r.welt.menschen.slice(0, wer), stand = r.welt.durchgaenge[KLAPPE.nr]!;
@@ -42,7 +42,7 @@ test('ohne alle Schlüssel geht kein Ausgang auf, mit dem letzten sofort', () =>
   assert.deepEqual(durchgaenge[KLAPPE.nr]!.knackt, [f.id]);
 });
 
-test('Riegel für Riegel, und wer dabei ist, wenn der letzte aufgeht, ist ohne weiteren Druck hindurch', () => {
+test('Riegel für Riegel, und wer dabei ist, wenn der letzte aufgeht, ist ohne weiteren Druck im Garten, aber noch nicht frei', () => {
   for (const [menschen, wer] of [[1, 1], [2, 1], [2, 2], [3, 3]] as const) {
     const { r, f, stand } = anKlappe(menschen, wer);
     knackeBis(r, f.map((m) => m.sitz), () => stand.zustand === 'offen');
@@ -50,8 +50,10 @@ test('Riegel für Riegel, und wer dabei ist, wenn der letzte aufgeht, ist ohne w
     assert.ok(f.every((m) => m.gang?.nr === KLAPPE.nr && m.tutAn === null && m.knack === null));
     assert.deepEqual([gemeldet(r, 'ausgangOffen').length, stand.knackt], [1, []]);
     takte(r, Math.ceil(gangDauer(KLAPPE) * TAKT - 1e-6));
-    assert.equal(gemeldet(r, 'entkommen').length, wer);
-    assert.ok(f.every((m) => m.ort === 'frei'));
+    assert.deepEqual(gemeldet(r, 'ausbruch').map((e) => [e.durchgang, e.x, e.z]), f.map(() => [KLAPPE.nr, KLAPPE.b.x, KLAPPE.b.z]));
+    assert.equal(gemeldet(r, 'entkommen').length, 0);
+    assert.ok(f.every((m) => m.ort === 'haus' && imGarten(m)));
+    for (const m of f) assert.equal(r.handeln(m.sitz, { art: 'tun' }), false, 'Zurück geht es nicht.');
   }
 });
 
@@ -69,20 +71,20 @@ test('Loslaufen hört auf, der Fortschritt bleibt und wartet auf den Nächsten',
   assert.equal(stand.riegel - stand.auf, zahlenFuer(2).riegel - 2);
 });
 
-test('vernagelt bleibt vernagelt, und durch den Geheimgang kommt man in beide Richtungen', () => {
+test('vernagelt bleibt vernagelt, und durch ein Loch kommt man hinunter und wieder herauf', () => {
   const r = runde(1), f = r.welt.menschen[0]!;
   r.welt.schluessel.da = 99;
   r.welt.durchgaenge[KLAPPE.nr]!.zustand = 'zu';
   versetze(f, KLAPPE.a);
   assert.equal(r.handeln(1, { art: 'tun' }), false);
-  versetze(f, GEHEIMGANG.a);
+  versetze(f, LOCH.a);
   for (const rueck of [false, true]) {
     assert.ok(r.handeln(1, { art: 'tun' }));
     assert.equal(r.handeln(1, { art: 'tun' }), false, 'unterwegs geschieht nichts mehr');
-    takte(r, Math.ceil(gangDauer(GEHEIMGANG) * TAKT - 1e-6));
+    takte(r, Math.ceil(gangDauer(LOCH) * TAKT - 1e-6));
     assert.equal(f.gang, null);
-    const ziel = rueck ? GEHEIMGANG.a : GEHEIMGANG.b;
-    assert.deepEqual([f.x, f.z], [ziel.x, ziel.z]);
+    const ziel = rueck ? LOCH.a : LOCH.b;
+    assert.deepEqual([f.x, f.y, f.z], [ziel.x, ziel.y, ziel.z]);
   }
   assert.deepEqual(gemeldet(r, 'durchgang').map((e) => [e.durchgang, e.rueck]), [[1, false], [1, true]]);
 });

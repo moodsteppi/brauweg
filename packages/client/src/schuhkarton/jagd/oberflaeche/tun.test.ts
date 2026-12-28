@@ -5,6 +5,7 @@
 import { DURCHGAENGE, GLAESER, GLASMASS, KAESTEN, KASTENMASS } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { beginneGang } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
+import { untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { DurchgangArt, DurchgangZustand, Mensch, MenschSicht, Punkt3, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { versetze } from '@brauweg/schuhkarton-kern/jagd/welt';
 import { GLASWERTE } from '@brauweg/schuhkarton-kern/jagd/werte';
@@ -24,9 +25,9 @@ const sagt = (r: Runde, f: Mensch): TatArt => { const { sicht, ich } = blick(r, 
 
 /** Drückt einmal und liest ab, was dabei geschehen ist, in denselben Worten wie der Knopf. */
 function druecke(r: Runde, f: Mensch): TatArt {
-  const vorher = { gang: f.gang, zustand: f.zustand };
+  const vorher = { gang: f.gang, zustand: f.zustand, unten: untenDrin(f.y) };
   r.handeln(f.sitz, { art: 'tun' });
-  if (f.gang && f.gang !== vorher.gang) return DURCHGAENGE[f.gang.nr]!.art;
+  if (f.gang && f.gang !== vorher.gang) return vorher.unten ? 'hinauf' : DURCHGAENGE[f.gang.nr]!.art;
   if (f.zustand === vorher.zustand) return 'nichts';
   return f.zustand === 'befreit' ? 'befreien' : f.zustand === 'knackt' ? 'knacken' : 'nichts';
 }
@@ -61,7 +62,7 @@ describe('Ein Druck tut, was auf dem Knopf steht', () => {
     ['knacken', 'Kästchen', (s) => s.vorKasten('zu')],
     ['nichts', 'leeres Kästchen', (s) => s.vorKasten('leer')],
     ['brett', 'hinein in den Geheimgang', (s) => s.vor('brett', 'offen')],
-    ['brett', 'und von drüben zurück', (s) => s.vor('brett', 'offen', 'b')],
+    ['hinauf', 'und von unten wieder heraus', (s) => s.vor('brett', 'offen', 'b')],
     ['nichts', 'zugenagelt', (s) => s.vor('brett', 'zu')],
     ['knacken', 'Haustür, alle Schlüssel da', (s) => { s.alleSchluessel(); s.vor('klappe', 'verriegelt'); }],
     ['knacken', 'Fenster von der Kommode aus', (s) => { s.alleSchluessel(); s.vor('fenster', 'verriegelt'); }],

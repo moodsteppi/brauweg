@@ -1,4 +1,4 @@
-import { BODEN, FEST_GANZ as FEST, INNEN, TIEFE, dingFlaeche, festmacher, flaecheUnter, istFrei, obersteFlaeche } from '../src/jagd/arena.js';
+import { AUSGAENGE, BODEN, FEST_GANZ as FEST, GRUND, INNEN, TIEFE, dingFlaeche, festmacher, flaecheUnter, istFrei, obersteFlaeche } from '../src/jagd/arena.js';
 import { menschSchritt, neueLauffigur, type Vorfall } from '../src/jagd/bewegung.js';
 import { Runde } from '../src/jagd/runde.js';
 import { knackzug, neueKnackhand } from '../src/jagd/bots/knacker.js';
@@ -7,7 +7,8 @@ import { neueKnackaufgabe } from '../src/jagd/knack/index.js';
 import { bedeckt } from '../src/jagd/knack/latten.js';
 import { zeigt } from '../src/jagd/knack/merken.js';
 import { gruen, zeigerOrt } from '../src/jagd/knack/schloss.js';
-import type { DingStand, Eingabe, Ereignis, Flaeche, KnackArt, Knackaufgabe, KnackSicht, KnackZug, Lauffigur, Mensch, Punkt, Punkt3, Rechteck, SitzVorgabe } from '../src/jagd/typen.js';
+import { imTunnel, untenDrin } from '../src/jagd/tunnel.js';
+import type { DingStand, DurchgangArt, Eingabe, Ereignis, Flaeche, KnackArt, Knackaufgabe, KnackSicht, KnackZug, Lauffigur, Mensch, Punkt, Punkt3, Rechteck, SitzVorgabe } from '../src/jagd/typen.js';
 import { menschAnSitz } from '../src/jagd/welt.js';
 import { ALIEN, DT, KNACKFELD, MENSCH } from '../src/jagd/werte.js';
 import { zufallAus } from '../src/zufall.js';
@@ -16,6 +17,8 @@ export const sitze = (menschen: 1 | 2 | 3, bot = false): SitzVorgabe[] => [
   { rolle: 'alien', name: 'Alien', bot },
   ...Array.from({ length: menschen }, (_, i) => ({ rolle: 'mensch' as const, name: `Mensch ${i + 1}`, bot })),
 ];
+/** Die Nummer dieses Ausgangs. */
+export const ausgang = (art: Exclude<DurchgangArt, 'brett'>): number => AUSGAENGE.find((d) => d.art === art)!.nr;
 export const runde = (menschen: 1 | 2 | 3 = 2, startwert = 7, bot = false): Runde => new Runde({ startwert, sitze: sitze(menschen, bot) });
 /** Das Haus, wie es am Anfang der Runde steht: mit allen Tischen. */
 export const HAUS: readonly Flaeche[] = festmacher()(runde().welt);
@@ -108,14 +111,15 @@ export function spiele(start: Punkt3 | Lauffigur, n: number, eingabe: (takt: num
   return { f, vorfaelle, verlauf };
 }
 
-/** Steckt die Figur in etwas, steht sie unter dem Boden oder außerhalb? Meldet den Grund oder null. */
+/** Steckt die Figur in etwas, steht sie unter dem Boden, aber nicht im Tunnel, oder jenseits des Zauns? Meldet den Grund oder null. */
 export function fehlerhaft(f: Lauffigur, zusatz: readonly Flaeche[] = [], fest: readonly Flaeche[] = [...FEST, ...zusatz]): string | null {
   for (const [name, wert] of Object.entries(f)) if (typeof wert === 'number' && !Number.isFinite(wert)) return `${name} ist ${wert}`;
   // Im Durchgang führt ihn der Weg durch Wand und Boden.
-  if (f.gang) return f.y < -TIEFE - 1e-6 ? `tiefer als der Kriechgang: ${f.y}` : null;
+  if (f.gang) return f.y < -TIEFE - 1e-6 ? `tiefer als der Tunnel: ${f.y}` : null;
+  if (untenDrin(f.y)) return Math.abs(f.y + TIEFE) > 1e-9 || !imTunnel(f.x, f.z) ? `in der Erde: ${f.x} ${f.y} ${f.z}` : null;
   if (f.y < -1e-6) return `unter dem Boden: ${f.y}`;
   const r = MENSCH.radius - 1e-6;
-  if (f.x < INNEN.x0 + r || f.x > INNEN.x1 - r || f.z < INNEN.z0 + r || f.z > INNEN.z1 - r) return `außerhalb: ${f.x} ${f.z}`;
+  if (f.x < GRUND.x0 + r || f.x > GRUND.x1 - r || f.z < GRUND.z0 + r || f.z > GRUND.z1 - r) return `außerhalb: ${f.x} ${f.z}`;
   if (f.amBoden) {
     const boden = flaecheUnter(f.x, f.z, f.y + 1e-3, fest);
     if (!boden || Math.abs(boden.y - f.y) > 1e-3) return `steht auf nichts: ${f.x} ${f.y} ${f.z}`;

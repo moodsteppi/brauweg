@@ -6,7 +6,8 @@
  * ein Busch fliegt weg; sonst war es ein Fehlgriff.
  * Gehalten wird nichts. Mit voller Hand heißt Tippen: dorthin und loslassen. Über einem Glas lässt sie einen Menschen von allein los. Mit einem
  * Ding in der Hand fängt sie niemanden; nach dem Abstellen hat sie kurz Pause (dinge.ts).
- * Zeigt der Finger in ein anderes Zimmer, geht sie durch die Tür (handweg in arena.ts).
+ * Zeigt der Finger in ein anderes Zimmer oder in den Garten, geht sie durch die Tür (handweg in arena.ts). Ein Ding trägt sie nicht hinaus: Im
+ * Garten soll sich niemand verstecken können.
  *
  * Aktionen: { art: 'greifen', x, z }. { art: 'hand' } hat runde.ts schon in alien.handZiel übersetzt.
  * Schreibt: alien.hand, griff, ablage, anlauf, traegt, griffPause, fehlgriffBis; haelt und die Dinge über dinge.ts.
@@ -15,7 +16,7 @@
  * Entwischt ihr jemand, egal wie, hat sie Pause: Sonst packte sie ihn im Fallen gleich wieder.
  * Zahlen: ALIEN, DINGWERTE, PANNE.
  */
-import { DINGE, DINGMASS, GLASMASS, WAND, amHohenVorbei, dingUnter, freieSicht, handweg, istFrei, obersteFlaeche } from './arena.js';
+import { DINGE, DINGMASS, GLASMASS, INNEN, WAND, amHohenVorbei, dingUnter, freieSicht, handweg, istFrei, klemme, obersteFlaeche } from './arena.js';
 import { wirdGefuehrt } from './bewegung.js';
 import { dingweise, hebe, stelleAb, wehe } from './dinge.js';
 import { istWeg, siehtMensch } from './sicht.js';
@@ -68,6 +69,8 @@ const SCHRITTWEITE = WAND.dicke / 2;
 const VORAUS = 4;
 const flaechenHoehe = (p: Punkt, fest: readonly Flaeche[]): number => obersteFlaeche(p.x, p.z, fest)?.y ?? 0;
 
+const imHaus = ({ x, z }: Punkt): Punkt => ({ x: klemme(x, INNEN.x0, INNEN.x1), z: klemme(z, INNEN.z0, INNEN.z1) });
+
 // ---------------------------------------------------------------- Was die Hand bekommt
 
 /** Wer sich versteckt, den darf auch das Zielen nicht verraten; deshalb fragen Zielen und Zupacken dasselbe. */
@@ -95,8 +98,8 @@ export const alienHand: RegelteilFabrik = () => {
 
   /** Die Stelle, zu der sie gerade will. */
   function zielVon(welt: Welt): Punkt {
-    const a = welt.alien;
-    return a.schlag ?? a.anlauf ?? a.griff ?? a.ablage ?? a.handZiel;
+    const a = welt.alien, ziel = a.schlag ?? a.anlauf ?? a.griff ?? a.ablage ?? a.handZiel;
+    return a.haelt ? imHaus(ziel) : ziel;
   }
 
   function bewegen({ welt, fest }: Kontext, dt: number): void {
@@ -217,7 +220,7 @@ export const alienHand: RegelteilFabrik = () => {
       if (a.schlag || a.anlauf) return false;
       const mensch = a.traegt ? null : naechster(welt, { x, z }, ALIEN.umkreis + MENSCH.radius, (f) => siehtMensch(welt, f))?.id ?? null;
       // Mit einem Tisch in der Hand auf den getippt, der darunter saß: Dann stellt sie ihn an Ort und Stelle ab und greift nach ihm, sobald sie darf.
-      if (a.traegt || (a.haelt && mensch === null)) a.ablage = { x, z, seit };
+      if (a.traegt || (a.haelt && mensch === null)) a.ablage = { ...(a.haelt ? imHaus({ x, z }) : { x, z }), seit };
       else a.griff = { x, z, seit, mensch };
       a.handZiel = { x, z };
       return true;

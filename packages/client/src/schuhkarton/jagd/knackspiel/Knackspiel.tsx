@@ -22,7 +22,8 @@ import './knackspiel.css';
 import { latten } from './Latten';
 import { merken } from './Merken';
 import { schloss } from './Schloss';
-import { Schlossbild, type Hand, type Spielteil, type Taste, type Tisch } from './teil';
+import { pfeile, useTasten } from './tasten';
+import { Schlossbild, type Hand, type Spielteil, type Tisch } from './teil';
 import { tresor } from './Tresor';
 import { wippe } from './Wippe';
 import { wischen } from './Wischen';
@@ -42,49 +43,6 @@ export interface KnackspielProps {
   schicke: (zug: KnackZug) => number;
   /** Der Finger will laufen: Die Spielfläche übernimmt ihn dort, wo er aufgesetzt hat. */
   onWeg?: (e: PointerEvent, ab: { x: number; y: number }) => void;
-}
-
-// ---------------------------------------------------------------- Tasten
-
-const PFEILE: Record<string, readonly [taste: Taste, x: number, y: number]> = { ArrowLeft: ['links', -1, 0], ArrowRight: ['rechts', 1, 0], ArrowUp: ['hoch', 0, -1], ArrowDown: ['runter', 0, 1] };
-/** Was diese Taste auf der Karte bedeutet; undefined: nichts, sie gehört jemand anderem. */
-function tasteFuer(code: string): Taste | undefined {
-  if (code === 'Space' || code === 'KeyE') return 'druck';
-  const ziffer = /^(?:Digit|Numpad)([0-9])$/.exec(code);
-  return ziffer ? Number(ziffer[1]) : PFEILE[code]?.[0];
-}
-
-/**
- * Tasten auf der Karte. Sie hört vor allen anderen zu und gibt nichts davon weiter: Dieselben Pfeile laufen sonst los und brächen das
- * Knacken ab, die Leertaste spränge, und eine Ziffer täte, was sie in der Anzeige tut. Liefert die Pfeile, die gerade liegen.
- */
-function useTasten(taste: (t: Taste) => void, lass: () => void): Set<string> {
-  const [unten] = useState(() => new Set<string>()), neu = useRef({ taste, lass });
-  useLayoutEffect(() => { neu.current = { taste, lass }; });
-  // Schon mit dem ersten Bild der Karte, nicht erst danach.
-  useLayoutEffect(() => {
-    const runter = (e: KeyboardEvent): void => {
-      const was = tasteFuer(e.code);
-      if (was === undefined || e.ctrlKey || e.metaKey || e.altKey || (e.target instanceof HTMLElement && e.target.closest('[role=dialog]'))) return;
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      if (e.repeat) return;
-      if (PFEILE[e.code]) unten.add(e.code);
-      neu.current.taste(was);
-    };
-    const hoch = (e: KeyboardEvent): void => { unten.delete(e.code); };
-    // Wer das Fenster wechselt, lässt Taste und Finger woanders los.
-    const weg = (): void => { unten.clear(); neu.current.lass(); };
-    window.addEventListener('keydown', runter, true); window.addEventListener('keyup', hoch, true); window.addEventListener('blur', weg);
-    return () => { window.removeEventListener('keydown', runter, true); window.removeEventListener('keyup', hoch, true); window.removeEventListener('blur', weg); };
-  }, [unten]);
-  return unten;
-}
-function pfeile(unten: ReadonlySet<string>): { x: number; y: number } {
-  let x = 0, y = 0;
-  // In der Reihenfolge, in der sie gedrückt wurden: Beim schnellen Wechsel liegt die alte oft noch.
-  for (const code of unten) { const [, dx, dy] = PFEILE[code]!; if (dx) x = dx; if (dy) y = dy; }
-  return { x, y };
 }
 
 // ---------------------------------------------------------------- Karte

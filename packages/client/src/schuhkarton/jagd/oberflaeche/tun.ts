@@ -7,6 +7,7 @@
  */
 import { DURCHGAENGE, GLASMASS } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { alleSchluessel, tippenOffen, vorDurchgang, wirkungVonTun, type TunLage } from '@brauweg/schuhkarton-kern/jagd/tun';
+import { untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { DurchgangArt, GlasSicht, MenschSicht, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { GLASWERTE } from '@brauweg/schuhkarton-kern/jagd/werte';
 
@@ -16,6 +17,8 @@ export type TatArt =
   | 'knacken'
   /** Hindurch; jeder Durchgang hat sein eigenes Wort und Bild. */
   | DurchgangArt
+  /** Unter einem Loch: die Leiter wieder hinauf. */
+  | 'hinauf'
   /** Hier geht gerade nichts: kein Knopf. */
   | 'warten' | 'unterwegs' | 'nichts';
 export interface Tat {
@@ -72,6 +75,6 @@ export function wasTutTun(sicht: Sicht, ich: MenschSicht): Tat {
     case 'befreien': return tat('befreien', sicht.glaeser.find((g) => g.nr === wirkung.nr)?.fortschritt ?? 0, ich.zustand === 'befreit');
     case 'kasten': return tat('knacken', riegelStand(sicht.kaesten[wirkung.nr]!), ich.zustand === 'knackt');
     case 'knacken': return tat('knacken', riegelStand(sicht.durchgaenge[wirkung.nr]!), ich.zustand === 'knackt');
-    case 'hindurch': return tat(DURCHGAENGE[wirkung.nr]!.art);
+    case 'hindurch': return tat(untenDrin(ich.y) ? 'hinauf' : DURCHGAENGE[wirkung.nr]!.art);
   }
 }

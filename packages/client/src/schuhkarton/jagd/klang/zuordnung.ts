@@ -56,8 +56,11 @@ export const ZUORDNUNG: Zuordnung = {
   ausgangOffen: 'ausgang_offen',
   bekleckst: 'bekleckst',
   horchen: 'horchen',
-  echo: 'echo',
+  // Durch die Erde kommt keine Antwort zurück, sie grollt.
+  echo: (e) => (e.unten ? 'echo_unten' : 'echo'),
   scheppern: 'scheppern',
+  riss: (e) => (e.gut ? 'glas_riss' : 'glas_daneben'),
+  ausbruch: 'ausbruch',
   entkommen: 'entkommen',
   schlagAnlauf: 'schlag_anlauf',
   // Die Wände des kleinen Hauses sind aus Pappe.

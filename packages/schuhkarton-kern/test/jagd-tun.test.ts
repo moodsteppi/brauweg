@@ -1,15 +1,15 @@
 /** Sagt wirkungVonTun() vorher, was ein Druck auf den großen Knopf bewirkt? Gedrückt wird über handeln(), abgelesen an der Welt. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DURCHGAENGE, GLAESER, GLASMASS, KAESTEN, KASTENMASS } from '../src/jagd/arena.js';
+import { DURCHGAENGE, GLAESER, GLASMASS, KAESTEN, KASTENMASS, TIEFE } from '../src/jagd/arena.js';
 import { wirdGefuehrt } from '../src/jagd/bewegung.js';
 import type { Runde } from '../src/jagd/runde.js';
 import { tippenOffen, wirkungVonTun, type TunWirkung } from '../src/jagd/tun.js';
 import type { DurchgangZustand, KastenZustand, Mensch, Punkt3, Welt } from '../src/jagd/typen.js';
 import { versetze } from '../src/jagd/welt.js';
-import { DURCHGANG, KASTEN, zahlenFuer } from '../src/jagd/werte.js';
+import { DURCHGANG, KASTEN, TUNNELWERTE, zahlenFuer } from '../src/jagd/werte.js';
 import { zufallAus } from '../src/zufall.js';
-import { runde } from './jagd-hilfe.js';
+import { ausgang, runde } from './jagd-hilfe.js';
 
 const vorhersage = (welt: Welt, f: Mensch): TunWirkung | null => wirkungVonTun({
   figur: f, glaeser: welt.glaeser.map((g) => ({ nr: g.nr, x: g.x, z: g.z, befreibar: g.insassen.length > 0 })),
@@ -67,8 +67,11 @@ const FAELLE: [string, (s: Szene) => void, TunWirkung | null][] = [
   ['knapp außer Reichweite des Kästchens', (s) => { s.stelle({ ...AM_KASTEN, y: 0, z: AM_KASTEN.z + 0.02 }); s.kasten(0, 'zu'); }, null],
   ['knapp in Reichweite', (s) => { const { a } = DURCHGAENGE[1]!; s.stelle({ ...a, z: a.z + DURCHGANG.reichweite - 0.01 }); }, { art: 'hindurch', nr: 1, rueck: false }],
   ['knapp außer Reichweite', (s) => { const { a } = DURCHGAENGE[1]!; s.stelle({ ...a, z: a.z + DURCHGANG.reichweite + 0.01 }); }, null],
+  ['im Tunnel fast schon am Loch vorbei', (s) => { const { b } = DURCHGAENGE[1]!; s.stelle({ ...b, z: b.z + TUNNELWERTE.reichweite - 0.01 }); }, { art: 'hindurch', nr: 1, rueck: true }],
+  ['im Tunnel zwischen zwei Löchern', (s) => s.stelle({ ...DURCHGAENGE[1]!.b, z: DURCHGAENGE[1]!.b.z + TUNNELWERTE.reichweite + 0.01 }), null],
+  ['im Tunnel unter einem Kästchen', (s) => { s.stelle({ x: KAESTEN[0]!.x, y: -TIEFE, z: KAESTEN[0]!.z }); s.kasten(0, 'zu'); }, null],
   ['im Sprung über dem Brett', (s) => { s.stelle(DURCHGAENGE[1]!.a); Object.assign(s.f, { amBoden: false, zustand: 'springt' }); }, null],
-  ['unten vor der Kommode, das Fenster ist oben', (s) => { s.stelle({ x: 66, y: 0, z: 26 }); s.zustand(6, 'verriegelt'); s.schluessel(99); }, null],
+  ['unten vor der Kommode, das Fenster ist oben', (s) => { s.stelle({ x: 66, y: 0, z: 26 }); s.zustand(ausgang('fenster'), 'verriegelt'); s.schluessel(99); }, null],
 ];
 for (const [name, baue, soll] of FAELLE) test(`Tun ${name}: ${soll ? soll.art : 'nichts'}`, () => {
   const s = szene();
@@ -93,10 +96,12 @@ test('Ganze Runden: Vorhersage und Wirkung stimmen immer überein', (t) => {
     const r = runde(menschen, startwert, true), zufall = zufallAus(startwert * 31 + menschen);
     for (r.schritt(); !r.vorbei; r.schritt()) {
       const f = r.welt.menschen[Math.floor(zufall() * menschen)]!;
-      if (zufall() > 0.05 || f.ort === 'frei' || wirdGefuehrt(f) || f.gang) continue;
+      if (f.ort === 'frei' || wirdGefuehrt(f) || f.gang || f.liegt > 0) continue;
+      const sagt = vorhersage(r.welt, f);
+      // Vor einem Loch steht ein Bot nur einen Takt lang, darum dort öfter.
+      if (zufall() > (sagt?.art === 'hindurch' ? 0.5 : 0.05)) continue;
       // Der Bot lässt für diesen einen Druck los und spielt danach weiter.
       r.setzeBot(f.sitz, false);
-      const sagt = vorhersage(r.welt, f);
       assert.deepEqual(druecke(r, f), sagt, `${menschen} Menschen, Startwert ${startwert}, Takt ${r.welt.takt}, Mensch ${f.id} bei ${f.x} ${f.y} ${f.z}`);
       r.setzeBot(f.sitz, true);
       const art = sagt?.art ?? 'nichts';

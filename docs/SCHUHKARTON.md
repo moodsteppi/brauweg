@@ -2,15 +2,16 @@
 
 Rundenspiel für einen bis vier Leute, eigene Seite `/schuhkarton`, kein `GameModule` und kein Kartentisch.
 Ein riesiges, freundliches Alien hat im Wohnzimmer ein kleines Haus aus Pappe stehen, und darin beginnen einer bis drei kleine Menschen.
-Sie brechen aus, kommen im Haus des Alien heraus, sammeln dort Schlüssel, knacken einen Ausgang und fliehen in den Garten. Das Alien läuft
-durch seine vier Zimmer, greift nach ihnen, hebt Tische hoch, haut mit der Faust auf den Boden und stellt alle, die es erwischt, unter
+Sie brechen aus, kommen im Haus des Alien heraus, sammeln dort Schlüssel, knacken einen Ausgang und rennen durch den Garten zum Tor. Das Alien läuft
+durch seine vier Zimmer und ihnen in den Garten nach, greift nach ihnen, hebt Tische hoch, haut mit der Faust auf den Boden und stellt alle, die es erwischt, unter
 Gläser. Unterdessen geht in seinem Haus dauernd etwas kaputt. Leere Plätze spielen Bots.
 
 Im Code heißt das Spiel **Fangjagd** und liegt in `jagd/`. Seine vier Fassungen: bis zum 25.12.2026 eine offene Schachtel, aus der
 man mit gebauten Leitern kletterte; dann ein Haus mit fünf Zimmern ([`SCHUHKARTON-HAUS-PLAN.md`](SCHUHKARTON-HAUS-PLAN.md)); dann ein
 einziger großer Raum mit Verstecken, Knackspielen und Spuren ([`SCHUHKARTON-OFFENES-HAUS-PLAN.md`](SCHUHKARTON-OFFENES-HAUS-PLAN.md));
 seit dem 27.12.2026 das kleine Haus im Riesenhaus, mit Faustschlag, Zerstörung und Pannen
-([`SCHUHKARTON-RIESENHAUS-PLAN.md`](SCHUHKARTON-RIESENHAUS-PLAN.md)). Die Pläne sagen, warum, das Alte liegt im Verlauf. Die
+([`SCHUHKARTON-RIESENHAUS-PLAN.md`](SCHUHKARTON-RIESENHAUS-PLAN.md)). Seit dem 28.12.2026 kann man unter dem Boden laufen, und
+geflohen ist erst, wer durch das Gartentor ist. Die Pläne sagen, warum, das Alte liegt im Verlauf. Die
 Zahlen sind mit Bots eingestellt und noch nicht mit Leuten erspielt.
 
 Sichtbar ist das Spiel auf Staging und in der Entwicklung, in der Produktion nicht
@@ -18,15 +19,15 @@ Sichtbar ist das Spiel auf Staging und in der Entwicklung, in der Produktion nic
 
 ## Regeln
 
-Jede Zahl steht in `packages/schuhkarton-kern/src/jagd/werte.ts`, jedes Maß in `jagd/arena.ts`, sonst nirgends. Die Tabellen
+Jede Zahl steht in `packages/schuhkarton-kern/src/jagd/werte.ts`, jedes Maß in `jagd/arena.ts`, `jagd/grund.ts` (Garten) und `jagd/tunnel.ts`, sonst nirgends. Die Tabellen
 hier sind zum Nachlesen; weichen sie ab, gilt der Code.
 
 ### Ziel
 
 - Eine Runde dauert höchstens 270 s, die letzten 45 s heißen **Endspurt**.
-- **Die Menschen** gewinnen, wenn alle draußen sind.
+- **Die Menschen** gewinnen, wenn alle durch ein Gartentor sind.
 - **Das Alien** gewinnt mit Ablauf der Zeit oder wenn es dieselbe Person zum dritten Mal fängt. Fällt die letzte Flucht in
-  denselben Takt, zählt die Flucht. Steigt gerade jemand durch einen Ausgang ins Freie, wartet das Ende auf ihn.
+  denselben Takt, zählt die Flucht. Ist beim Abpfiff noch jemand im Garten oder steigt gerade hinaus, läuft die Runde bis zu 12 s weiter.
 
 ### Das Haus
 
@@ -47,13 +48,21 @@ hier sind zum Nachlesen; weichen sie ab, gilt der Code.
  z 46 +--+------------+--------o--------------------------+   vorn ist unten; o ist ein Mauseloch
 ```
 
-- **Aus dem kleinen Haus** führen vier Wege, alle offen: Haustür, Hintertür und Mauseloch, und unter einem losen Brett ein Kriechgang.
-- **Geheimwege.** Fünf Kriechgänge verbinden unter dem Boden lose Bretter miteinander, alle vier Zimmer kommen darin vor; dort erreicht
-  die Hand niemanden. Durch die dicken Mauern führen außerdem vier Mauselöcher. Die Türen sind so groß wie das Alien.
+- **Aus dem kleinen Haus** führen vier Wege, alle offen: Haustür, Hintertür und Mauseloch, und die beiden Löcher in die Tunnel.
+- **Tunnel.** 13 Löcher führen unter den Boden, zwei davon im kleinen Haus. Dort unten **läuft** man frei herum, doppelt so schnell wie oben, und
+  sucht sich aus, wo man wieder hinaufklettert. Die Löcher gehören zu vier Netzen, jedes mit seiner Farbe am Rand; zwischen den Netzen gibt es
+  keinen Weg. Zwei sind eine Reihe aus drei Löchern, eines eine Gabel mit dreien, und unter der Mitte liegt eine Kreuzung mit je einem Loch in jedem Zimmer. Die Hand kommt nicht hinunter, aber beim Horchen spürt das Alien
+  jeden, der dort ist. Durch jedes Loch fällt Licht; lauert die Hand darüber, wird es rot.
+- Durch die dicken Mauern führen außerdem vier **Mauselöcher**. Die Türen sind so groß wie das Alien.
 - **Schlüssel zuerst.** Im Haus stehen verschlossene Kästchen; über ihnen schwebt ein Schlüssel. Sind genug gesammelt, lassen sich die
   Ausgänge knacken, vorher nicht. Es sind immer zwei Kästchen mehr da als nötig.
 - **Ausgänge** sind Katzenklappe, Fenster (von der Kommode aus), Kellerluke und Lüftungsgitter, an jeder Seite des Hauses höchstens
   einer. Je Runde gehen **drei von vier**, der vierte ist zugenagelt. Einmal geknackt, bleibt ein Ausgang für alle offen.
+- **Vor dem Haus** liegt links, oben und rechts ein **Garten**, ringsum ein Zaun mit drei Toren. Von keinem Ausgang ist ein Tor geradeaus zu
+  erreichen: Dazwischen liegen Hecken, Zäune, Kästen zum Hinaufklettern und Bäche mit Trittsteinen; wer danebentritt, watet mit 0,42-fachem
+  Tempo. Ein guter Läufer braucht 5 bis 10 s.
+- **Im Garten ist man immer zu hören.** Tritt jemand hinaus, bekommt das Alien einen Alarm, und solange er dort ist, zeigt ein Pfeil auf ihn.
+  Es läuft ihm durch Haustür, Balkontür oder Werkstatttor nach und kann ihn bis zum Tor fangen.
 
 | Menschen | Kästchen mit Schlüssel | davon nötig | Riegel je Kästchen | Riegel je Ausgang |
 | --- | --- | --- | --- | --- |
@@ -111,13 +120,15 @@ Im ganzen Haus stehen 61 **Dinge**, von jeder freien Stelle ist das nächste hö
 
 - **Sehen.** Einen Lichtkreis von 9,5 m um seine Hand, sonst ist das Haus dunkel; durch Mauern reicht er nicht, durch Türen schon. Nur
   darin gibt es für es Menschen, Spuren und den Stand eines Ausgangs. Die Übersicht zeigt das ganze Haus, aber nicht mehr Licht.
-- **Horchen.** Eine Fähigkeit mit eigenem Knopf und 8 s Pause: Es klopft auf den Boden, und nach 0,3 s läuft eine **Schallwelle** durchs
-  ganze Haus, auch durch Mauern, 24 m in der Sekunde. Sie verrät, wer sich in dem Augenblick bewegt, in dem sie bei ihm ankommt, und nur die
+- **Horchen.** Eine Fähigkeit mit eigenem Knopf und 8 s Pause: Es klopft auf den Boden, drei kleine Wellen laufen voraus und finden niemanden, nach 1,2 s kommt die große **Schallwelle**,
+  durchs ganze Haus, auch durch Mauern, 24 m in der Sekunde. Sie verrät, wer sich in dem Augenblick bewegt, in dem sie bei ihm ankommt, und nur die
   Stelle, an der er da war: im Bild als Ringe auf dem Boden, sonst als Gesicht mit Pfeil am Rand, jeweils in seiner Farbe, 3 s lang.
-  - **Dagegen hilft:** stillhalten, schleichen (bis 2,7 von 4,8 m/s), in einem Versteck stecken, unter dem Boden oder im Mauseloch sein. Wer
+  - **Dagegen hilft:** stillhalten, schleichen (bis 2,7 von 4,8 m/s), in einem Versteck stecken, im Mauseloch sein. **Unter dem Boden hilft nichts:** Dort spürt es jeden, auch wer
+    stillhält. Wer
     gerade knackt, ist nach jedem Zug 0,4 s zu hören, nach einem Fehler 2,5 s. Auch wer in der Luft ist, wird gehört.
-  - **Die Menschen sehen und hören die Welle kommen**, dazu steht „Halt still!“ da. 0,2 s verzeiht das Spiel für Leitung und Daumen.
-  - Sonst erfährt das Alien über niemanden etwas, den es nicht sieht. Dauerhafte Pfeile gibt es nicht mehr: Vor ihnen war niemand versteckt.
+  - **Die Menschen sehen und hören die Wellen kommen.** Erst steht da, dass es horcht, 1,1 s vor der großen „Stehen bleiben!“, groß und am
+    ganzen Bildrand: rot, solange man sich rührt, grün, sobald man steht. Danach steht da, ob es gut ging. 0,2 s verzeiht das Spiel für Leitung und Daumen.
+  - Sonst erfährt das Alien über niemanden etwas, den es nicht sieht, außer im Garten. Dauerhafte Pfeile im Haus gibt es nicht mehr: Vor ihnen war niemand versteckt.
 - **Greifen: einmal tippen.** Gemeint ist, wer im Umkreis von 1,7 m um den Finger am nächsten steht. Die Hand schießt hin, holt 0,45 s aus,
   für alle zu sehen, und zielt dorthin, wo er dann wäre: Wer steht oder geradeaus rennt, hängt also darin. Entkommen kann, wer beim Schatten
   sofort einen Haken schlägt oder verschwindet. Daneben kostet 0,8 s. Neben einem besetzten Glas dauert das Ausholen doppelt so lange,
@@ -127,16 +138,24 @@ Im ganzen Haus stehen 61 **Dinge**, von jeder freien Stelle ist das nächste hö
   Der nächste Schlag geht erst nach 9 s.
 - **Zerstörung.** Was die Faust direkt trifft (bis 1,1 m daneben), geht kaputt und bleibt es bis zum Ende der Runde: jedes Ding und jedes
   Stück Wand des kleinen Hauses. Im Boden bleibt eine Delle mit Rissen. Mit den Dingen verschwinden Verstecke, durch die Wände entstehen neue Wege.
-- **Tragen.** Wer in der Hand hängt, wird von allein zum nächsten Glas gebracht, höchstens 6 s lang. Wer schnell tippt, kommt bis auf
-  2,2 s herunter: Weit weg von den Gläsern lohnt es sich. Entwischt jemand, greift die Hand 1,2 s nicht.
-- **Glas.** Vier Stück, in jedem Zimmer eins. Von selbst geht es nach 25 s auf; ist niemand mehr frei, schon 8 s nach dem letzten Fang.
+- **Tragen.** Wer in der Hand hängt, wird von allein zum nächsten Glas gebracht, höchstens 9 s lang. Wer rast, kommt bis auf
+  4,5 s herunter. Das reicht selten, denn von fast überall ist die Hand vorher am Glas: Es gelingt, wenn das Alien trödelt oder jemanden aus der
+  letzten Ecke des Gartens holt. Entwischt jemand, greift die Hand 1,2 s nicht.
+- **Glas.** Vier Stück, in jedem Zimmer eins. Von selbst geht es nach 25 s auf; ist niemand mehr frei, schon 10 s nach dem letzten Fang.
+  - **Das Spiel im Glas.** Auf der Scheibe leuchten nacheinander zehn Stellen auf (fünf, wenn alle fest sitzen), um jede zieht sich ein Ring
+    zusammen. Wer sie trifft, wenn er sitzt, schlägt einen Sprung hinein: höchstens 0,12 s daneben zählt ganz, bis 0,26 s zu 60 %. Fehlerlos
+    gespielt springt das Glas ein Viertel früher auf. Hilft jemand von außen, tippt man stattdessen mit.
 
 ### Karte und Wegpunkt
 
 Damit Menschen sich in vier Zimmern zurechtfinden: Oben rechts liegt eine kleine **Karte** (Antippen macht sie groß) mit Zimmern, Kästchen, die
-noch zu sind, Ausgängen, Mitspielern und Gläsern, groß auch mit den Kriechgängen. Über der nächsten Stelle, zu der man muss, schwebt ein
-**Zeichen** mit den Metern bis zum Ziel. Es führt von Tür zu Tür zum nächsten Kästchen, sind genug Schlüssel da, zum Ausgang, und klebt am
+noch zu sind, Ausgängen, Mitspielern, Gläsern und den Löchern in den Farben ihrer Netze. Groß oder unter dem Boden zeigt sie auch die Tunnel;
+im Garten rückt sie weg, bis die Tore darauf sind. Über der nächsten Stelle, zu der man muss, schwebt ein
+**Zeichen** mit den Metern bis zum Ziel. Es führt von Tür zu Tür zum nächsten Kästchen, sind genug Schlüssel da, zum Ausgang, im Garten zum Tor, unter dem Boden zum günstigsten Loch, und klebt am
 Bildrand, wenn man woanders hinsieht. Beides verrät nichts über das Alien, und das Alien hat beides nicht.
+
+**Kleine grüne Pfeile** zeigen beiden Rollen, wo es hinausgeht: zu jedem Ausgang, durch den man könnte, blass, solange Schlüssel fehlen, hell,
+wenn er offen ist. Ist jemand im Garten, zeigen sie auf die Tore. Wohin schon das Zeichen führt, zeigt kein zweiter Pfeil.
 
 ## Pannen
 
@@ -234,8 +253,10 @@ packages/schuhkarton-kern/src/jagd            Regeln: ohne Netz, ohne Uhr, ohne 
   sicht.ts  protokoll.ts  sichtpost.ts        was hinausgeht, was hereindarf, wie es verschickt wird
   tun.ts                                      was der große Knopf gerade tut; Regeln und Anzeige fragen beide hier
   durchgang.ts  kasten.ts                     Wege und Ausgänge; Kästchen und Schlüssel
+  grund.ts  tunnel.ts                         Garten mit Zaun, Toren und Hindernissen; Löcher, Netze und Laufen unter dem Boden
   knacken.ts  knack/                          wer woran arbeitet; die acht Knackspiele, je eine Datei
   alien-hand.ts  fangen.ts  schlag.ts          führen, greifen, tragen; Gläser; Faust, Welle und Zerstörung
+  glas.ts  glasspiel.ts                       wann ein Glas aufgeht; das Spiel darin
   pflicht.ts                                  Pannen und Reparieren
   dinge.ts  spuren.ts  horchen.ts             heben und wegwehen; Abdrücke; Schallwelle und Echo
   spiele/  bots/                              elf Minispiele des Alien, zwei Bots
@@ -253,12 +274,14 @@ packages/client/src/schuhkarton
   jagd/modelle/haus.ts            das Haus aus den Listen des Kerns; zimmer.ts, riesenmoebel.ts, kleinhaus.ts, garten.ts, ausgaenge.ts und schloesser.ts gehören dazu
   jagd/modelle/raumblick.ts       was von welcher Kamera aus zu sehen ist
   jagd/modelle/dinge.ts, truemmer.ts, risse.ts, spuren.ts   was sich bewegt, was davon übrig bleibt, Risse im Boden, Abdrücke
-  jagd/modelle/wirkung.ts, welle.ts   Einschlag: Staub, Splitter, Schockwelle; die Schallwelle beim Horchen
+  jagd/modelle/wirkung.ts, welle.ts   Einschlag: Staub, Splitter, Schockwelle; die Schallwellen beim Horchen
+  jagd/modelle/tunnelbau.ts, gartentueren.ts   was man unter dem Boden sieht; die drei Türen, durch die das Alien hinausläuft
   jagd/anschluss.ts               Szene, Klang und Steuerung auf einer Fläche
   jagd/Spielflaeche.tsx           dieselbe Fläche mit Anzeige und Minispiel darüber
   jagd/eingabe/                   Laufen, Umsehen, Hand; alle Knöpfe und übrigen Tasten gehören oberflaeche/tasten.ts
   jagd/oberflaeche/               Anzeige, Knöpfe, Karte, Wegpunkt, Anleitung, Übung, Ergebnis; wegweiser.ts rechnet den Weg von Tür zu Tür
-  jagd/knackspiel/                die acht Knackspiele als Karte über dem Bild
+  jagd/oberflaeche/Auswege.tsx, Horchwarnung.tsx   die Pfeile zu den Ausgängen; „Stehen bleiben!“, gerechnet in horchwarnung.ts
+  jagd/knackspiel/  jagd/glasspiel/   die acht Knackspiele als Karte über dem Bild; das Spiel im Glas auf derselben Karte
   jagd/minispiele/  jagd/modelle/  jagd/klang/  jagd/proben/
 ```
 
@@ -266,7 +289,7 @@ Der Server nimmt den Kern aus `dist`, der Client aus der **Quelle** (Alias in `v
 `tsconfig.json`), weil der Bau im Wurzelverzeichnis alphabetisch läuft und `client` vor `schuhkarton-kern` kommt. Der
 Client importiert nur Unterpfade wie `@brauweg/schuhkarton-kern/jagd/arena`.
 
-Maße: 1 Einheit = 1 Meter, y nach oben, x nach rechts, z in der Übersicht nach unten. Das Haus reicht von 0 bis 68 und 0 bis 46, die Mauern sind
+Maße: 1 Einheit = 1 Meter, y nach oben, x nach rechts, z in der Übersicht nach unten. Das Haus reicht von 0 bis 68 und 0 bis 46, der Garten von −15 bis 83 und ab −14, die Tunnel liegen 2,2 m tief, die Mauern sind
 12 m hoch, die Wände des kleinen Hauses 3,2 m. Orte und Maße stehen nur im Kern (`arena.ts`, `werte.ts`), die Modelle lesen sie von dort; `modelle/haus.test.ts` hält
 die gebaute Geometrie dagegen. Welche Dinge und Wandstücke gerade im Weg stehen, rechnet `festmacher()` aus `dinge` und `waende` der Sicht: Regeln, Vorhersage, Kamera und
 Zeiger des Alien nehmen alle diese Liste.
@@ -290,12 +313,14 @@ Im Kopf jeder Datei steht, welche Aktionen sie nimmt, was sie schreibt und was s
 - Wer in `handeln` `true` liefert, beendet die Suche; deshalb nur dann, wenn die Aktion wirklich gewirkt hat.
 - Zustand gehört in die Welt, private Merker in die Fabrik. Eine Variable auf Modulebene teilten sich alle Räume.
 - Zufall nur über `k.zufall()`, nie `Math.random`, `Date` oder `performance`.
+- Das Wegenetz der Bots (`netz()` in `jagd/bots/gemeinsam.ts`) kostet eine halbe Sekunde Rechenzeit, einmal je Programm. Der Server rechnet es gleich nach dem Start in
+  Stücken von meist unter einer Millisekunde (`netzWeiter()`), sonst stünden zu Beginn der ersten Runde alle Spiele still. Wer das Grundstück vergrößert, misst das nach.
 - Bots sehen nur, was ein Gerät auf ihrem Sitz sähe. Ihre Zahlen (`jagd/bots/werte.ts`) sind keine Spielregeln.
 
 ### Was verborgen bleibt
 
 `jagd/sicht.ts` ist die **einzige** Stelle, die etwas aus der Welt herausgibt, als Liste des Erlaubten. Wer ein Feld ergänzt,
-ergänzt den Test. Das Alien bekommt nur Figuren und Spuren aus dem Lichtkreis seiner Hand, dazu das Echo derer, die das Horchen verraten hat, und erfährt auch nur dort, wie weit ein
+ergänzt den Test. Das Alien bekommt nur Figuren und Spuren aus dem Lichtkreis seiner Hand, dazu das Echo derer, die das Horchen verraten hat oder die durch den Garten laufen, und erfährt auch nur dort, wie weit ein
 Kästchen oder Ausgang ist. Wer versteckt ist, fehlt ganz. Ist es weg, sind Figuren und Spuren leer, Gläser, Kästchen und Ausgänge
 neutral, und die Dinge stehen, wo es sie zuletzt sah. Das ist Schutz und
 nicht Gestaltung: Auch wer die Leitung mitliest, erfährt nichts.
@@ -313,6 +338,10 @@ nicht Gestaltung: Auch wer die Leitung mitliest, erfährt nichts.
 - **Knackspiele entscheidet der Server**, das Gerät zeigt sie nur voraus (`jagd/knackspiel/knackbuch.ts`). Die ganze Aufgabe
   liegt von Anfang an auf dem Gerät und läuft dort mit denselben Regeln; auch was hinter den Klappen steckt, ist kein Geheimnis, es ist ja die eigene Aufgabe. Es schickt mit, welche Serverzeit auf dem Bild stand (`um`); gewertet wird, was man sah, höchstens 0,45 s zurück. Schneller als in 0,8 s geht
   kein Riegel auf, auch nicht mit einem veränderten Gerät.
+- **Das Spiel im Glas** läuft genauso: Der ganze Plan (`ich.glasspiel`) liegt von Anfang an auf dem Gerät, geschickt wird je Schlag `{ art: 'glasschlag', stelle, um }`.
+  Wann die nächste Stelle kommt, hängt nur am Beginn, nicht am Können: Schneller als vorgesehen geht es also auch mit einem veränderten Gerät nicht.
+- **Unter dem Boden** entscheidet allein die Höhe (`untenDrin(y)`), ob Tunnelregeln gelten; einen eigenen Zustand gibt es nicht. Hinein und hinaus geht es über
+  dieselben Durchgänge der Art `brett`, der Weg dazwischen ist normales Laufen (`bewegung.ts`), nur auf den Tunnel begrenzt.
 - **Greifen und schlagen sind einzelne Befehle**, `hand` führt nur. So hängt nichts daran, ob ein Finger noch liegt, und ein verlorenes Bild kostet keinen Griff.
 - Ein Tipp auf einen Schrank oder neben das Haus meint die nächste Stelle, an die die Hand kommt.
 - Wer beim Abstellen im Weg stünde, wird nie zugestellt: Das Ding landet auf dem nächsten freien Platz.
@@ -357,10 +386,14 @@ es wird keine Modelldatei geladen.
 - **Gezeichnet wird nur, was zu sehen ist** (`jagd/modelle/raumblick.ts`): Mauern und Pappwände verdecken, und was dahinter liegt, fällt weg. Wer ein bewegliches Teil baut,
   gibt in `fertig(…)` aus `modelle/stil-haus.ts` seinen `bereich` an, sonst wird es immer gezeichnet. Kurze Striche und Schatten fallen in der Ferne weg.
 - **Blick beim Knacken** (`Menschkamera.platz`): Quer liegt die Karte rechts und verdeckte die eigene Figur. Die Kamera schwenkt so weit, dass sie links daneben steht; Stick und Karte des Hauses merken davon nichts.
-- **Freier Blick** (`jagd/freiblick.ts`): Was zwischen Kamera und Figur steht, löst sich auf, der Boden nie, außer für jemanden, der unter den Dielen kriecht. Was an einer Wand des
+- **Freier Blick** (`jagd/freiblick.ts`): Was zwischen Kamera und Figur steht, löst sich auf, der Boden nie. Was an einer Wand des
   kleinen Hauses hängt, geht mit ihr.
 - Wer im System „weniger Bewegung“ eingestellt hat (`prefers-reduced-motion`), sieht nur noch 15 % des Wackelns und keinen Blitz.
-- **Die Schallwelle** (`jagd/modelle/welle.ts`) ist ein Zeichenaufruf. Wie weit sie ist, sagt `wellenweite()` aus dem Kern: Bild und Regel dürfen nie auseinanderlaufen.
+- **Unter dem Boden** (`jagd/modelle/tunnelbau.ts`) sieht man nur das eigene Netz, aufgeschnitten wie in einem Ameisenkasten; Haus und Garten werden so lange nicht
+  gezeichnet. Ob ein Bildpunkt Gang oder Erde ist, rechnet der Stoff aus den Strecken des Kerns. Für das Alien gibt es die Tunnel im Bild nicht.
+- **Der Garten** wird aus dem Haus heraus nur gezeichnet, wo ein Fenster oder eine offene Tür hinausschaut (`wechsel.garten()`).
+- **Sprünge im Glas** hängen je an einem Knochen, der auf Null geschrumpft ist, bis sie da sind: Das kostet keinen Zeichenaufruf.
+- **Die Schallwelle** (`jagd/modelle/welle.ts`) ist ein Zeichenaufruf, die drei kleinen eingeschlossen. Wie weit sie ist, sagt `wellenweite()` aus dem Kern: Bild und Regel dürfen nie auseinanderlaufen.
 
 `jagd/modelle/vorrat.ts` baut sie im Warteraum Stück für Stück, in der Runde werden sie nur noch genommen. Damit nichts beim
 ersten Auftauchen stockt, zeichnet `waermeVor()` in `jagd/szene.ts` alles einmal vor der Runde. Neue Modelle gehören in beide.
@@ -370,12 +403,12 @@ die Szene von selbst auf `niedrig` (ohne Schattenkarte); ein Handy beginnt dort.
 
 ## Messwerkzeuge
 
-| Was | Womit | Zuletzt (27.12.2026) |
+| Was | Womit | Zuletzt (28.12.2026) |
 | --- | --- | --- |
-| Serverlast und Leitung, durch das echte Gateway mit Bots | `node packages/server/dist/test/schuhkarton-rechenzeit.js [Runden]` | 2,9 ms Prozessorzeit je Takt (5,7 % eines Kerns), 3,7 kB/s je Leitung |
+| Serverlast und Leitung, durch das echte Gateway mit Bots | `node packages/server/dist/test/schuhkarton-rechenzeit.js [Runden]` | 2,4 ms Prozessorzeit je Takt (4,7 % eines Kerns), 2,7 kB/s je Leitung |
 | Wie oft und wie lange das Alien weg ist | `node packages/schuhkarton-kern/dist/test/jagd-weg-simulation.js [Runden] [gespielt\|niemand\|kosten]` | siehe „Pannen“ |
-| Siegquote, Bots gegen Bots, je Besetzung, mittlere Stärke | `node packages/schuhkarton-kern/dist/test/jagd-ausgleich-simulation.js 48 --ab 9001` | Menschen gewinnen allein rund 50 %, zu zweit 45 %, zu dritt 45 % (je 48 Runden, ± 14); eine Runde dauert 90 bis 115 s. Gegen ein schwaches Alien (`--alien leicht`) dauerte die kürzeste von 30 Runden zu zweit 75 s |
-| Zeichenaufrufe, Dreiecke, Bilder je Sekunde | `probe.szene.messung` in der Konsole von `runde.html` | 36 bis 43 Aufrufe; 58.000 bis 73.000 Dreiecke bei `niedrig`, 69.000 bis 118.000 bei `hoch`; schräg durchs ganze Haus bei `hoch` einzelne Blicke bis 131.000 |
+| Siegquote, Bots gegen Bots, je Besetzung, mittlere Stärke | `node packages/schuhkarton-kern/dist/test/jagd-ausgleich-simulation.js 48 --ab 9001` | Menschen gewinnen allein rund 50 %, zu zweit 40 %, zu dritt 48 % (je 48 Runden, ± 14; Startwerte ab 9001 und ab 9101); eine Runde dauert 98 bis 118 s, die kürzeste 54 s |
+| Zeichenaufrufe, Dreiecke, Bilder je Sekunde | `probe.szene.messung` in der Konsole von `runde.html` | 8 bis 43 Aufrufe; 7.000 (Tunnel) bis 88.000 Dreiecke bei `niedrig`, bis 118.000 bei `hoch`; schräg durchs ganze Haus bei `hoch` einzelne Blicke bis 131.000 |
 | Lautheit der Klänge | `aussteuern()` aus `jagd/klang/probe.ts`, Aufruf steht im Kopf der Datei | Tafel in `jagd/klang/aussteuerung.ts` |
 
 Die ersten drei brauchen vorher `npm run build`. Zeiten hängen am Rechner; verglichen wird nur auf demselben.
@@ -387,7 +420,7 @@ der gleichnamigen `.ts` oder `.tsx`.
 
 | Seite | Zeigt |
 | --- | --- |
-| `runde.html?rolle=alien&menschen=3&lage=pflicht` | eine ganze Runde zum Spielen, jeder Raum, jeder Weg, Horchen (`lage=horchen`) und Spuren (`lage=spuren`) als gestellte Lage, auch mit Verzug und Verlust auf der Leitung |
+| `runde.html?rolle=alien&menschen=3&lage=pflicht` | eine ganze Runde zum Spielen, jeder Raum, jeder Weg, Garten (`garten`, `hindernis`, `tor`, `ausbruch`), Tunnel (`tunnel`, `tunnellang`, `loch`), Glas (`glas`), Horchen (`lage=horchen`) und Spuren (`lage=spuren`) als gestellte Lage, auch mit Verzug und Verlust auf der Leitung |
 | `minispiele.html?spiel=socken` | die elf Minispiele des Alien mit Zeit und Fehlern; `ab=geht\|weg`, `anpfiff=1` |
 | `knacken.html` | die Knackspiele der Menschen, einzeln oder alle nebeneinander |
 | `spiel.html?bild=anleitung` | Anleitung, Übung und Ergebnis mit festem Inhalt |
@@ -396,7 +429,7 @@ der gleichnamigen `.ts` oder `.tsx`.
 ## Anzeige und Steuerung
 
 In der Runde stehen auf dem Bild: oben **eine** kleine Pille (Uhr, Schlüssel, eigene Leben; Antippen öffnet das Menü), für Menschen daneben die
-kleine Karte, darunter höchstens **ein** Hinweis, und unter dem rechten Daumen für Menschen höchstens **zwei** Knöpfe, für das Alien vier: Greifen
+kleine Karte, darunter höchstens **ein** Hinweis (horcht das Alien, steht dort stattdessen „Stehen bleiben!“), am Rand die kleinen Pfeile zu den Ausgängen, und unter dem rechten Daumen für Menschen höchstens **zwei** Knöpfe, für das Alien vier: Greifen
 groß, Horchen, Schlag und Übersicht klein. Horchen und Schlag zeigen ihre Pause als Ring. Der große der Menschen richtet sich nach der Lage (Durch, Knacken, Befreien, Zappeln …) und fehlt, wenn es nichts zu tun gibt.
 Ist beim Alien etwas kaputt, steht unter der Uhr je Panne eine Plakette mit „Reparieren“, höchstens zwei. Ein Knackspiel legt sich als Karte darüber. Wer etwas Neues anzeigen will, ersetzt dafür etwas: Diese
 Grenze ist der Sinn der Anzeige. Alles gilt hochkant wie quer, auch die Minispiele.
@@ -409,6 +442,7 @@ Grenze ist der Sinn der Anzeige. Alles gilt hochkant wie quer, auch die Minispie
 | Mensch tut (hindurch, knacken, befreien, zappeln) | großer Knopf | E |
 | Mensch schaut auf die Karte | die kleine Karte antippen | M |
 | Knackspiel | auf der Karte tippen, ziehen oder halten | ebenso mit der Maus; Tasten stehen in `jagd/knackspiel/` |
+| Spiel im Glas | die Stelle antippen, wenn der Ring zu ist | ebenso, oder Leertaste |
 | Alien führt die Hand | Finger ziehen, die Hand liegt genau darunter und ist durchsichtig | Maus |
 | Alien greift, hebt, weht weg, stellt ab | dorthin tippen, oder großer Knopf (nimmt den Nächsten bis 6 m) | linke Maustaste oder E |
 | Alien haut auf den Boden | Knopf „Schlag“, die Hand bleibt dabei unter dem anderen Finger | rechte Maustaste oder Leertaste |

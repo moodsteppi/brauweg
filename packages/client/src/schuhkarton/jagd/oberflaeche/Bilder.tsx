@@ -31,12 +31,16 @@ const Kriecher = ({ x, y }: { x: number; y: number }): ReactNode => (
   <g transform={`translate(${x} ${y})`}><path d="M-9 6V0a5 5 0 0 1 5-5H4V6Z" fill={blaugrau} /><path d="M-9 6v3M4 6v3" /><circle cx="8" cy="-7" r="5" fill={creme} /></g>
 );
 
+/** Ein Loch im Boden, aus dem eine Leiter schaut. */
+const Leiter = (): ReactNode => <><path d="M4 22h40v21H4Z" fill={LOCH} /><path d="M9 12v28m14-28v28M9 18h14M9 26h14M9 34h14" stroke={FARBE.tinte} strokeWidth="7.5" /><path d="M9 12v28m14-28v28M9 18h14M9 26h14M9 34h14" stroke={senf} strokeWidth="3" /></>;
+
 const TAT: Partial<Record<TatArt, ReactNode>> = {
   zappeln: <><circle cx="24" cy="12" r="6" fill={creme} /><path d="M18 34V25a6 6 0 0 1 12 0v9Z" fill={blaugrau} /><path d="m18 26-8-7m20 7 8-7M20 34l-6 8m14-8 6 8M5 28c-2 3-2 6 0 9m38-9c2 3 2 6 0 9" /></>,
   helfen: <><Glasform /><Kerl x={24} y={22} /><path d="m15 28-3-5m21 5 3-5" /></>,
   befreien: <><g transform="rotate(-20 24 40) translate(0 -3)"><Glasform /></g><Kerl x={30} y={25} /></>,
   knacken: <><path d="M12 22v-6a11 11 0 0 1 22 0" /><rect x="6" y="21" width="32" height="23" rx="5" fill={senf} /><path d="M22 30v7" strokeWidth="6" /><path d="M43 6 27 29" stroke={FARBE.tinte} strokeWidth="7" /><path d="M43 6 27 29" stroke={creme} strokeWidth="2.5" /></>,
-  brett: <><path d="M4 26h40v17H4Z" fill={LOCH} /><path d="M4 26h11m18 0h11" strokeWidth="5" /><path d="m17 23 19-13" stroke={FARBE.tinte} strokeWidth="8" /><path d="m17 23 19-13" stroke={HOLZ} strokeWidth="3" /><Kriecher x={23} y={36} /></>,
+  brett: <><Leiter /><path d="M36 3v13m-6-5 6 6 6-6" strokeWidth="4.5" /></>,
+  hinauf: <><Leiter /><path d="M36 17V4m-6 5 6-6 6 6" strokeWidth="4.5" /></>,
   klappe: <><path d="M4 4h40v39H4Z" fill={HOLZ} /><path d="M13 43V26q0-8 11-8t11 8v17Z" fill={blattgruen} /><Kriecher x={22} y={33} /></>,
   fenster: <><path d="M6 5h36v32H6Z" fill={GLAS} /><path d="M3 38h42" strokeWidth="6" /><path d="M24 5v31M6 21h36" /><path d="M10 9h11v24H10Z" fill={blattgruen} /><path d="m30 28 8-8m0 7v-7h-7" strokeWidth="4" /></>,
   gitter: <><path d="M4 6h40v36H4Z" fill={LOCH} /><path d="M10 6v36M38 6v36" strokeWidth="5" /><path d="M10 13h28M10 21h28" /><Kriecher x={22} y={34} /></>,
@@ -73,6 +77,14 @@ export const Rausbild = (): ReactNode => <Bild><circle cx="37" cy="11" r="7" fil
 export const Schluesselbild = (): ReactNode => <Bild><g fill="none"><path d="M24 23v20m0-3h9m-9-7h7" stroke={FARBE.tinte} strokeWidth="11" /><circle cx="24" cy="13" r="8" stroke={FARBE.tinte} strokeWidth="12" /><path d="M24 23v20m0-3h9m-9-7h7" stroke={senf} strokeWidth="5" /><circle cx="24" cy="13" r="8" stroke={senf} strokeWidth="6" /></g></Bild>;
 /** Eine Tür ins Grüne. */
 export const Ausgangbild = (): ReactNode => <Bild><path d="M8 4h32v40H8Z" fill={blattgruen} /><path d="M8 4 28 11v36L8 44Z" fill={HOLZ} /><path d="M23 28v.1" strokeWidth="6" /></Bild>;
+/** Das Gartentor, zwei Latten offen. */
+export const Torbild = (): ReactNode => <Bild><path d="M3 43V17l5-6 5 6v26Zm32 0V17l5-6 5 6v26Z" fill={HOLZ} /><path d="M13 21l10 4v15l-10 3m0-14 10 3" fill={WAND} /><path d="M27 32h8m0 0-4-4m4 4-4 4" stroke={blattgruen} strokeWidth="4" /></Bild>;
+/** Das Männchen vom Fluchtschild; es hängt auch im Haus über jedem Ausgang. */
+export const Fluchtbild = (): ReactNode => (
+  <svg className="skj-bild" viewBox="0 0 48 48" aria-hidden="true"><circle cx="30" cy="9" r="5" fill={creme} stroke="none" /><path d="M12 21l8-5 8 3 4 7 7 1M27 19l-6 12 8 5-1 9M21 31l-4 7H7" fill="none" stroke={creme} strokeWidth="5.5" /></svg>
+);
+/** Eine offene Hand von vorn: halt. */
+export const Haltbild = (): ReactNode => <Bild><g transform="translate(0 2)"><path d="M12 27V14a3 3 0 0 1 6 0v8-13a3 3 0 0 1 6 0v12-14a3 3 0 0 1 6 0v15-10a3 3 0 0 1 6 0v18c0 9-5 14-13 14-6 0-9-3-12-8l-6-9c-2-4 3-6 5-3Z" fill={creme} /></g></Bild>;
 /** Zugehaltene Augen: Gerade sieht einen niemand. */
 export const Versteckbild = (): ReactNode => <Bild><path d="M4 25Q24 6 44 25 24 42 4 25Z" fill={creme} /><circle cx="24" cy="24" r="6" fill={FARBE.tinte} /><path d="M7 43 41 5" stroke={creme} strokeWidth="9" /><path d="M7 43 41 5" stroke={terrakotta} strokeWidth="5" /></Bild>;
 export const Springbild = (): ReactNode => <Bild><Kerl x={24} y={9} />{pfeil(9, 40, 0, -20)}{pfeil(39, 40, 0, -20)}<path d="M15 43h18" strokeDasharray="4 5" /></Bild>;

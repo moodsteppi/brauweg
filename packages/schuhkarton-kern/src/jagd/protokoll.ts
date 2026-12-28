@@ -2,21 +2,22 @@
  * Was über die Leitung /ws/schuhkarton geht. Der Server glaubt dem Gerät nichts außer dem Knopfdruck: `leseAktion` prüft jede
  * Aktion auf Form und Wertebereich, `rolleVon` sagt, wer sie auslösen darf.
  */
-import { INNEN, klemme } from './arena.js';
+import { GRUND, klemme } from './arena.js';
 import { STAPELUNGEN } from './knack/latten.js';
 import { ROHRE } from './spiele/rohr.js';
 import type { Aktion, AlienAktion, KnackZug, Rolle, Seite, Sicht, SpielZug } from './typen.js';
 import type { Aenderung } from './sichtpost.js';
-import { KNACK, KNACKFELD, SPIEL, SPIELE } from './werte.js';
+import { GLASSPIEL, KNACK, KNACKFELD, SPIEL, SPIELE } from './werte.js';
 
 export { Sichtsender, sichtErgaenzen } from './sichtpost.js';
 
 /**
  * Bei jeder Änderung hochzählen, die ein altes Gerät nicht versteht. Der Server weist eine andere Version mit einer Meldung
  * ab, statt Unsinn zu rechnen. 1 war das Spiel mit Tag und Nacht, 2 das Bauen im Schuhkarton, 3 das Haus mit fünf Zimmern,
- * 4 das eine offene Haus, 5 das Riesenhaus mit Faust, Pannen und einzelnen Griffen, 6 Horchen, bunte Spuren und die neuen Minispiele.
+ * 4 das eine offene Haus, 5 das Riesenhaus mit Faust, Pannen und einzelnen Griffen, 6 Horchen, bunte Spuren und die neuen Minispiele,
+ * 7 Tunnel zum Laufen, der Garten vor dem Haus und das Spiel im Glas.
  */
-export const PROTOKOLL = 6;
+export const PROTOKOLL = 7;
 export const PFAD = '/ws/schuhkarton';
 /** Raumcode: ohne 0, 1, I, L, O und U, weil Codes vorgelesen und abgetippt werden. */
 export const CODE_ZEICHEN = '23456789ABCDEFGHJKMNPQRSTVWXYZ';
@@ -147,10 +148,11 @@ export function leseAktion(roh: unknown): Aktion | null {
     }
     case 'tun': return { art: 'tun' };
     case 'zappeln': return { art: 'zappeln' };
+    case 'glasschlag': return stelle(n.stelle, GLASSPIEL.stellen) && zahl(n.um) ? { art: 'glasschlag', stelle: n.stelle, um: n.um } : null;
     case 'hand':
     case 'greifen':
       if (!zahl(n.x) || !zahl(n.z)) return null;
-      return { art: n.art, x: klemme(n.x, INNEN.x0, INNEN.x1), z: klemme(n.z, INNEN.z0, INNEN.z1) };
+      return { art: n.art, x: klemme(n.x, GRUND.x0, GRUND.x1), z: klemme(n.z, GRUND.z0, GRUND.z1) };
     case 'schlag': return { art: 'schlag' };
     case 'horchen': return { art: 'horchen' };
     case 'reparieren': {

@@ -150,7 +150,7 @@ describe('Übersetzen', () => {
     let takt = 0;
     const b = buehne(rolle, (s) => {
       const m = s.menschen[0];
-      if (++takt === 10) s.ereignisse.push({ art: 'echo', mensch: 0, um: s.zeit, x: 27, y: 0, z: 34 });
+      if (++takt === 10) s.ereignisse.push({ art: 'echo', mensch: 0, unten: takt % 2 === 0, um: s.zeit, x: 27, y: 0, z: 34 });
       if (takt > 10 && takt < 30) s.alien.horcht = { x: 20, z: 30, seit: s.zeit - takt / 20 };
       // Durch einen Ausgang, dann in der Hand und im Glas.
       s.durchgaenge.forEach((d) => { d.zustand = takt % 20 < 10 ? 'offen' : 'verriegelt'; });
@@ -202,7 +202,7 @@ describe('Die Hand und der Finger', () => {
       const b = buehne(rolle), ringe = (b.alt as unknown as { ringe: { netz: { count: number } } | null }).ringe;
       b.bild(b.alt, 3);
       const vorher = ringe?.netz.count ?? 0;
-      b.alt.ereignis({ art: 'echo', mensch: 1, um: 0, x: 20, y: 0, z: 5 });
+      b.alt.ereignis({ art: 'echo', mensch: 1, unten: false, um: 0, x: 20, y: 0, z: 5 });
       b.bild(b.alt);
       expect((ringe?.netz.count ?? 0) - vorher).toBeCloseTo(rolle === 'alien' ? 3 : 0);
       b.bild(b.alt, 62);

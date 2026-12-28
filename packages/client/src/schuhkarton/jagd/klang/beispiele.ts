@@ -31,9 +31,11 @@ const BEISPIELE: { readonly [A in EreignisInhalt['art']]: readonly Extract<Ereig
   ausgangOffen: [{ art: 'ausgangOffen', durchgang: 3, ...o }],
   bekleckst: [{ art: 'bekleckst', mensch: 0, farbe: 1, ...o }],
   horchen: [{ art: 'horchen', ...o }],
-  echo: [{ art: 'echo', mensch: 0, ...o }],
+  echo: [{ art: 'echo', mensch: 0, unten: false, ...o }, { art: 'echo', mensch: 0, unten: true, ...o }],
   scheppern: [{ art: 'scheppern' }],
-  entkommen: [{ art: 'entkommen', mensch: 0 }],
+  riss: [{ art: 'riss', mensch: 0, glas: 0, gut: true }, { art: 'riss', mensch: 0, glas: 0, gut: false }],
+  ausbruch: [{ art: 'ausbruch', mensch: 0, durchgang: 13, ...o }],
+  entkommen: [{ art: 'entkommen', mensch: 0, tor: 1 }],
   schlagAnlauf: [{ art: 'schlagAnlauf', dauer: SCHLAG.anlauf, ...o }],
   schlag: [
     { art: 'schlag', dinge: [], waende: [], ...o }, { art: 'schlag', dinge: [], waende: [3, 4], ...o },

@@ -1,9 +1,10 @@
 /** Läuft dem Pfeil nach, wie es jemand auf dem Handy tut: Er muss überall ankommen, ohne je durch eine Mauer zu zeigen. */
 import { DURCHGAENGE, KAESTEN, MAUER, MAUERN, MAUSELOECHER, TUEREN, WAENDE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { GARTENTORE, HINDERNISSE, tormitte } from '@brauweg/schuhkarton-kern/jagd/grund';
 import type { Punkt, Rechteck } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { describe, expect, it } from 'vitest';
 
-import { wegweiser } from './wegweiser';
+import { gartenweiser, wegweiser } from './wegweiser';
 
 const HEIL = WAENDE.map(() => 0), KAPUTT = WAENDE.map(() => 1), IM_HAUS: Punkt = { x: 8, z: 34 };
 const drin = (p: Punkt, r: Rechteck): boolean => Math.abs(p.x - r.x) < r.b / 2 && Math.abs(p.z - r.z) < r.t / 2;
@@ -64,4 +65,22 @@ describe('Wegweiser', () => {
     }
   });
   it('ohne Ziel zeigt er nirgendwohin', () => expect(wegweiser()(IM_HAUS, [], HEIL)).toBeNull());
+});
+
+describe('Im Garten', () => {
+  const AUSGAENGE = DURCHGAENGE.filter((d) => d.hinaus);
+  it('führt er von jedem Ausgang zu einem Tor, über Hecken und Kästen, aber nie durch einen Zaun', () => {
+    const weiter = gartenweiser(), tore = GARTENTORE.map((t) => tormitte(t)), zaeune = HINDERNISSE.filter((h) => h.art === 'zaun');
+    for (const { b, art } of AUSGAENGE) {
+      let p: Punkt = b, laenge = 0;
+      const erster = weiter(b, tore, [])!.laenge;
+      while (tore.every((t) => Math.hypot(t.x - p.x, t.z - p.z) > 0.8) && laenge < 90) {
+        const hin = weiter(p, tore, [])!.weg[0]!, d = Math.hypot(hin.x - p.x, hin.z - p.z), s = Math.min(1, 0.25 / d);
+        p = { x: p.x + (hin.x - p.x) * s, z: p.z + (hin.z - p.z) * s }; laenge += 0.25;
+        expect(zaeune.some((h) => drin(p, h)), `${art} ${p.x.toFixed(1)}/${p.z.toFixed(1)}`).toBe(false);
+      }
+      expect(laenge, art).toBeLessThan(erster + 3);
+      expect(laenge, art).toBeGreaterThan(12);
+    }
+  });
 });

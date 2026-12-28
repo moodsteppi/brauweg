@@ -4,9 +4,10 @@
  */
 import { DURCHGAENGE, GLAESER, GLASMASS, KAESTEN, KASTENMASS } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
-import type { DurchgangArt, DurchgangZustand, KnackArt, Knackaufgabe, KnackSicht, MenschId, MenschSicht, PflichtStufe, Punkt3, Sicht, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { LOECHER, TIEFE } from '@brauweg/schuhkarton-kern/jagd/tunnel';
+import type { DurchgangArt, DurchgangZustand, KnackArt, Knackaufgabe, KnackSicht, MenschId, MenschSicht, PflichtStufe, Punkt3, Sicht, SpielArt, Stelle } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { neueKnackaufgabe } from '@brauweg/schuhkarton-kern/jagd/knack/index';
-import { KNACKSPIELE, SCHLAG } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { GLASSPIEL, KNACKSPIELE, SCHLAG } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 export const NAMEN = ['Karla', 'Mia', 'Ole', 'Fritzi'] as const;
 /** So lang, wie das Namensfeld sie zulässt. */
@@ -78,6 +79,11 @@ const mensch = (aendere: (s: Sicht) => void): Spielbild => ({ rolle: 'mensch', a
 const alien = (aendere: (s: Sicht) => void): Spielbild => ({ rolle: 'alien', aendere: (s) => { s.zeit = 60; aendere(s); } });
 const packt = (s: Sicht, id: MenschId): void => { s.alien.traegt = { id, seit: 1 }; };
 
+/** Der erste Mensch rennt durch den Garten. Dort sieht ihn auch das Alien, das sonst nur sieht, wer im selben Zimmer ist. */
+export function imGarten(s: Sicht): void {
+  const m = s.menschen[0] ?? structuredClone(frischeSicht('mensch').menschen[0]!);
+  s.menschen[0] = Object.assign(m, { x: 30, y: 0, z: -4, gang: null, imGlas: null, zustand: 'laeuft' });
+}
 export const SPIELBILDER = {
   mensch: mensch(() => undefined),
   versteckt: mensch((s) => { ich(s).geheim = { verdeckt: true }; }),
@@ -100,6 +106,15 @@ export const SPIELBILDER = {
   befreit: mensch((s) => { insGlas(s, 1, 0); s.glaeser[0]!.fortschritt = 0.6; stelle(s, AM_GLAS); knackt(s, { art: 'glas', nr: 0 }, 'hebel'); }),
   hand: mensch((s) => { ich(s).zustand = 'zappelt'; packt(s, 0); }),
   imGlas: mensch((s) => { insGlas(s, 0, 0); s.zusatz.glas = { offenUm: [s.zeit + 17, null] }; }),
+  /** Drei Schläge sind schon drin, der vierte ist gleich dran. */
+  glasspiel: mensch((s) => {
+    insGlas(s, 0, 0); s.zusatz.glas = { offenUm: [s.zeit + 17, null] }; s.glaeser[0]!.risse = 0.25;
+    s.ich.glasspiel = { seit: s.zeit - GLASSPIEL.vorlauf - 3 * GLASSPIEL.takt + 0.5, stellen: Array.from({ length: GLASSPIEL.stellen }, (_, i): Stelle => [50 + (i % 3) * 130, i % 2 ? 105 : 40]), schlaege: Array.from({ length: GLASSPIEL.stellen }, (_, i) => [1, 0.5, 1][i] ?? null) };
+  }),
+  garten: mensch((s) => { alleSchluessel(s); stelle(s, { x: 30, y: 0, z: -4 }); }),
+  unterLoch: mensch((s) => stelle(s, { x: LOECHER[4]!.x, y: -TIEFE, z: LOECHER[4]!.z })),
+  tunnel: mensch((s) => { const [a, b] = LOECHER; stelle(s, { x: (a!.x + b!.x) / 2, y: -TIEFE, z: (a!.z + b!.z) / 2 }); }),
+  horcht: mensch((s) => { s.alien.horcht = { x: ich(s).x + 12, z: ich(s).z, seit: s.zeit }; }),
   hilfe: mensch((s) => { insGlas(s, 0, 0); s.glaeser[0]!.fortschritt = 0.5; }),
   frei: mensch((s) => istFrei(s, 0)),
   liegt: mensch((s) => { ich(s).zustand = 'geworfen'; s.ich.figur!.liegt = 1; }),
@@ -111,6 +126,7 @@ export const SPIELBILDER = {
   voll: mensch((s) => { insGlas(s, 1, 0); istFrei(s, 2); riegel(s, 'klappe', 2, 0.7); kaputt(s, 'kabel', 'socken'); pflicht(s, 'kommt'); }),
 
   alien: alien((s) => insGlas(s, 1, 0)),
+  alienAusbruch: alien((s) => { alleSchluessel(s); imGarten(s); }),
   alienPanne: alien((s) => kaputt(s, 'kabel')),
   alienPannen: alien((s) => kaputt(s, 'fliege', 'socken')),
   alienDampf: alien((s) => kaputt(s, 'kessel', 'suppe')),

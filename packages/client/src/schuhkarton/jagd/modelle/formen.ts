@@ -3,19 +3,19 @@ import type { Bone } from 'three';
 
 import { INNEN, raumBei, TIEFE, WAND, type Fleck, type Moebel } from '@brauweg/schuhkarton-kern/jagd/arena';
 import type { Raum } from '@brauweg/schuhkarton-kern/jagd/typen';
+/** So dick sind die Außenwände; innen sitzen sie genau auf INNEN. */
+export { AUSSENWAND } from '@brauweg/schuhkarton-kern/jagd/grund';
 
 import { FARBE, type Anstrich, type Bastler, type P2 } from '../../modelle/stil-haus';
 
 export interface Kanten { x0: number; x1: number; z0: number; z1: number }
-/** So weit reicht der Garten um das Haus. */
-export const GARTEN: Kanten = { x0: INNEN.x0 - 16, x1: INNEN.x1 + 16, z0: INNEN.z0 - 16, z1: INNEN.z1 + 16 };
-/** So tief ist es unter den Dielen, dort, wo die Kriechgänge liegen. */
+/** Je Tunnelnetz eine Farbe, an seinen Löchern, auf der Karte und unten an den Wänden: So sieht man, welche zusammenhängen. */
+export const NETZFARBEN = ['#4f8fb0', '#e0a93a', '#a2588c', '#d9785f'] as const;
+/** So tief liegt der Boden unter der Kellerluke. */
 export const GRUBE = TIEFE + 0.25;
 /** So hoch bleiben Wände und Mauern für das Alien stehen. Katzenklappe und Gitter enden genau hier. */
 export const SCHNITT = 0.9;
 export const HALB = WAND.dicke / 2;
-/** So dick sind die Außenwände; innen sitzen sie genau auf INNEN. */
-export const AUSSENWAND = 0.6;
 /** So niedrig sind für das Alien die Möbel, um die seine Hand herumgreift. Höher verdeckten sie ihm den Boden dahinter. */
 export const MOEBELSCHNITT = 2;
 /** Die Hand schwebt über allem bis hierher (HANDHOCH im Kern). Darüber drückt die Sicht des Alien das Möbel zusammen. */

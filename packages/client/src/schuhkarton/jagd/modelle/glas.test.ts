@@ -7,7 +7,7 @@ import type { Guete } from '../../modelle/schnittstellen';
 import { baueGlas, GLASINNEN, GLASLAGEN, GLASPLAETZE, type Glasmodell } from './glas';
 
 const GUETEN: Guete[] = ['hoch', 'niedrig'];
-const DREIECKE: Record<Guete, number> = { hoch: 4200, niedrig: 1900 };
+const DREIECKE: Record<Guete, number> = { hoch: 4200, niedrig: 2100 };
 /** Figur aus dem Regelwerk. */
 const FIGUR = { hoch: 1.1, radius: 0.25 };
 

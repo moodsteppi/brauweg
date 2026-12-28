@@ -166,6 +166,8 @@ export class Spielablauf {
     this.senden({ art: 'knack', nr: ++this.knackNr, zug });
     return this.knackNr;
   }
+  /** Ein Schlag von innen gegen das Glas, `um` ist die Serverzeit auf der Karte. */
+  glasschlag(stelle: number, um: number): void { this.senden({ art: 'glasschlag', stelle, um }); }
   allesLos(): void { this.gedrueckt = this.gemerkt = false; }
 
   /** Kann das Alien seine Hand gerade steuern? */

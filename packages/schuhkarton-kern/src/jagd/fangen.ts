@@ -4,7 +4,7 @@
  * Übernimmt von alien-hand.ts, sobald alien.traegt auf einen Menschen zeigt.
  *
  * Aktionen: { art: 'zappeln' } von dem, der in der Hand ist. Im Glas liefert es false, dann bekommt es glas.ts.
- * Schreibt: Ort der getragenen Figur (sie hängt an alien.hand), zappeln, faenge, imGlas, imGlasSeit,
+ * Schreibt: Ort der getragenen Figur (sie hängt an alien.hand), zappeln, faenge, imGlas, imGlasSeit, glasspiel,
  *   Glas.insassen, alien.traegt (leeren).
  * Wann die Hand loslässt, sagt laesstLos() in alien-hand.ts: über einem Glas von allein, sonst dort, wohin getippt wurde.
  * - Losgelassen über einem Glas: imGlas, zustand 'im_glas', faenge + 1. Beim letzten Leben beendet wertung.ts die Runde.
@@ -15,9 +15,10 @@ import { laesstLos } from './alien-hand.js';
 import { GLASMASS, WAND } from './arena.js';
 import { fallenLassen } from './bewegung.js';
 import { freieStelle } from './glas.js';
+import { neuesGlasspiel } from './glasspiel.js';
 import type { Aktion, EreignisInhalt, Glas, Kontext, Mensch, RegelteilFabrik, Teilsicht, Welt } from './typen.js';
 import { menschAnSitz, menschVon, versetze } from './welt.js';
-import { MENSCH, TRAGEN } from './werte.js';
+import { GLASSPIEL, MENSCH, TRAGEN } from './werte.js';
 
 type Grund = Extract<EreignisInhalt, { art: 'entwischt' }>['grund'];
 
@@ -54,6 +55,8 @@ export const fangen: RegelteilFabrik = () => {
     f.zappeln = 0;
     f.faenge++;
     g.insassen.push(f.id);
+    const allein = k.welt.menschen.every((m) => m.ort === 'frei' || m.imGlas !== null);
+    f.glasspiel = neuesGlasspiel(allein ? GLASSPIEL.stellenAllein : GLASSPIEL.stellen, k.zufall, k.welt.zeit);
     k.melde({ art: 'imGlas', mensch: f.id, glas: g.nr, faenge: f.faenge });
   }
 
