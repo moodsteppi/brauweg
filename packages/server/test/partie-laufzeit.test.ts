@@ -119,7 +119,8 @@ test('Golf: laufende Schläge halten die Partie über die Frist hinaus offen, St
 
 for (const gemeldet of [false, true]) {
   test(`Golf: gehen beide über den Zurück-Pfeil, ${gemeldet ? 'zählt das schon gemeldete Ergebnis' : 'ohne Ergebnis gewinnt niemand'}`, async (t) => {
-    const x = await tisch(t, 'golf', 2);
+    // Golf soll offen bleiben, bis beide gehen; der Prüfstand schließt Pausen sonst nach 250 ms.
+    const x = await tisch(t, 'golf', 2, { optionen: { interludeMaxMs: 60_000 } });
     const siege: string[] = [];
     x.h.runtime.beiSieg = async (konto) => { siege.push(konto); };
     const tu = (sitz: number, aktion: unknown): Promise<void> => x.h.runtime.act(x.id, kontoVon(x, sitz), aktion);

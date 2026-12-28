@@ -443,7 +443,7 @@ test('Allein mit Bots: Wer an der Golf-Station geht, bekommt sie nicht noch als 
   const start = await a.app.inject({ method: 'POST', url: `/api/bock/${lobby.id}/start`, headers: anna.kopf() });
   assert.equal(start.statusCode, 200, start.body);
   const tableId = (start.json() as BockSicht).tisch!.tableId;
-  // Ein Schlag, damit die Partie als gespielt gilt.
+  // Mitten im Spiel: geschlagen, aber noch kein Ergebnis gemeldet.
   await a.runtime.act(tableId, anna.id, { art: 'zug', zug: { takt: 1, nr: 0, rx: 1, ry: 0, kraft: 0.5 } });
   assert.equal(a.runtime.get(tableId)?.finished, false);
 
