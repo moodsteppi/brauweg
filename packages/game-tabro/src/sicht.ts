@@ -85,6 +85,10 @@ export function sichtFuer(p: TabroPartie, sitz: number | null): TabroSicht {
   };
 }
 
+/** Ist im Team des Erklärers noch ein anderer Mensch, der diesen Zug nicht schon ausgelassen hat? */
+const andererOffen = (p: TabroPartie): boolean =>
+  menschenIm(p, p.amTeam).some((s) => s !== p.erklaerer && !p.ausgelassen.includes(s));
+
 /**
  * Alles, was ein Sitz gerade tippen darf. Für Bots und Ausgestiegene während
  * des Erklärens immer leer: Die Plattform ließe sonst einen Bot für sie
@@ -98,7 +102,11 @@ export function erlaubteAktionen(p: TabroPartie, sitz: number): TabroAktion[] {
       return sitz === leiter(p) ? [{ art: 'los' }, { art: 'mischen' }, ...wechsel] : wechsel;
     }
     case 'bereit':
-      return sitz === p.erklaerer ? [{ art: 'los' }, { art: 'auslassen' }] : [];
+      if (sitz !== p.erklaerer) return [];
+      // Abgeben nur, wenn im Team noch jemand übernehmen kann, sonst verlöre
+      // das Team seinen Zug. `verarbeite` nimmt es trotzdem an: Der Bot
+      // schickt es für vertretene Sitze, und ältere Apps zeigen den Knopf immer.
+      return andererOffen(p) ? [{ art: 'los' }, { art: 'auslassen' }] : [{ art: 'los' }];
     case 'erklaeren':
       if (sitz === p.erklaerer) return [{ art: 'erraten', karte: p.karteNr }, { art: 'weiter', karte: p.karteNr }];
       return darfSummen(p, sitz) ? [{ art: 'verboten', karte: p.karteNr }] : [];

@@ -36,7 +36,7 @@ test("Ice Clash: gemeinsame Lobby, Hostrechte, Wiederaufnahme und geheime Sitzbe
   const alt = new Gateway(
     server,
     {} as Db,
-    { onUpdate() {} } as unknown as PartyRuntime,
+    { onUpdate() {}, onAnwesend() {} } as unknown as PartyRuntime,
     { lookupSession: async () => null },
   );
   const g = new IceGateway(server, [ursprung]);
