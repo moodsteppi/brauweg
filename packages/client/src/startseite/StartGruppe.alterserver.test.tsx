@@ -228,3 +228,13 @@ it('ohne Freundescodes am Server fehlen beide Kästen, bei einem Netzfehler blei
   await act(async () => { render(<Freundescode echt />); });
   expect(document.querySelectorAll('.sg-codekasten')).toHaveLength(2);
 });
+
+it('antwortet der Server erst nach dem Öffnen, kommt der eigene Freundescode nach', async () => {
+  const abruf = vi.spyOn(api, 'freundescode').mockRejectedValueOnce(new TypeError('Failed to fetch')).mockResolvedValue({ code: 'ABCD2345' });
+  const { rerender } = render(<Freundescode echt verbunden={false} />);
+  await act(async () => {});
+  expect(screen.queryByText('ABCD-2345')).toBeNull();
+  await act(async () => { rerender(<Freundescode echt verbunden />); });
+  expect(screen.getByText('ABCD-2345')).toBeTruthy();
+  expect(abruf).toHaveBeenCalledTimes(2);
+});

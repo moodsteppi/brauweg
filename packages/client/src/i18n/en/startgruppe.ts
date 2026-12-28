@@ -93,7 +93,7 @@ export default {
   'sg.meldung.fehltHier': 'This game is not available here. Ask for another one or leave the party.',
   'sg.meldung.zielStart': 'Couldn’t start {spiel}. Please check your connection.',
   'sg.meldung.golfStart': 'Couldn’t open the golf course.',
-  'sg.meldung.serverFehlt': 'This table needs a connection to the local game server.',
+  'sg.meldung.serverFehlt': 'This table needs a connection to the game server.',
   'sg.meldung.mehrkampfStart': 'Couldn’t start the multi-game battle. Please try again.',
   'sg.meldung.inGruppeVon': 'You’re now in {name}’s party',
   'sg.meldung.verlassen': 'You left the party',

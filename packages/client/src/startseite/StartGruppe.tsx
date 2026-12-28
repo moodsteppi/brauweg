@@ -891,11 +891,20 @@ export function StartGruppe({
       void starteGruppe(sichtModus.spiel, sichtModus.art ?? null, auffuellen);
       return;
     }
+    // Ohne Server liefe der Countdown ins Leere, denn einen Tisch gibt es nur dort. Neu gefragt wird von selbst alle
+    // zwei Sekunden. Steht nur die erste Antwort noch aus, läuft er: Bis er um ist, ist sie da (siehe unten).
+    if (inApp && echt.art === 'probe' && !gewaehlt.ziel) {
+      melde(t('sg.meldung.verbindung'));
+      return;
+    }
+    getippt.current = sichtModus.spiel;
     setJetzt(Date.now());
     setLokalBis(Date.now() + 5000);
   };
 
   const [lokalBis, setLokalBis] = useState<number | null>(null);
+  // Welches Spiel den lokalen Countdown angestoßen hat; `null` bei den Beispiel-Freunden der Probe.
+  const getippt = useRef<string | null>(null);
   const [serverBis, setServerBis] = useState<number | null>(null);
   const [jetzt, setJetzt] = useState(Date.now);
   useEffect(() => {
@@ -908,6 +917,7 @@ export function StartGruppe({
   // Ohne Server läuft der Countdown hier an, sobald alle Beispiel-Freunde und man selbst zugesagt haben.
   useEffect(() => {
     if (istEcht || allein) return;
+    getippt.current = null;
     setLokalBis(alleBereit ? Date.now() + 5000 : null);
     setJetzt(Date.now());
   }, [istEcht, allein, alleBereit]);
@@ -1022,7 +1032,12 @@ export function StartGruppe({
         .then(tisch => onResume('golf', tisch.id))
         .catch(() => melde(t('sg.meldung.golfStart')))
         .finally(() => setBeschaeftigt(false));
-    } else if (!gewaehlt.ziel) melde(t('sg.meldung.serverFehlt'));
+    } else if (!gewaehlt.ziel) {
+      if (!istEcht || reise) melde(t(inApp ? 'sg.meldung.verbindung' : 'sg.meldung.serverFehlt'));
+      // Getippt, bevor die erste Antwort da war: Der Countdown ist schon gelaufen, also gleich an den Tisch. Kam mit der
+      // Antwort eine Gruppe, eine laufende Suche oder ein anderes Spiel, zeigt der Knopf das jetzt, und gestartet wird nichts.
+      else if (allein && getippt.current === sichtModus.spiel && !g?.suche && g?.countdownRest == null) void starteGruppe(sichtModus.spiel, sichtModus.art ?? null, auffuellen, false);
+    }
     else if (gewaehlt.spiel === 'raid' && g) window.location.assign(raidAdresse(g.id, mitglieder.find((m) => m.ich)?.name, mitglieder.find((m) => m.ich)?.figur, raidTeam(sichtModus.art)));
     else if (gewaehlt.spiel === 'raid') window.location.assign(`${gewaehlt.ziel}?modus=${raidTeam(sichtModus.art)}`);
     else if (gewaehlt.ziel !== 'solo') window.location.assign(gewaehlt.ziel);
@@ -1505,7 +1520,8 @@ export function StartGruppe({
               setBlatt(null);
               melde(t('sg.meldung.inDerGruppe'));
             } catch (fehler) {
-              melde(beitrittsFehler(fehler, t('sg.meldung.codeUnbekannt')));
+              const unbekannt = fehler instanceof ApiError && fehler.code === 'codeUnbekannt';
+              melde(beitrittsFehler(fehler, unbekannt ? t('sg.meldung.codeUnbekannt') : fehlerText(fehler, t('sg.meldung.verbindung'))));
             }
           }}
           onTeilen={teilen}
@@ -1517,6 +1533,7 @@ export function StartGruppe({
         <FreundeSeite
           freunde={freundeListe}
           echt={ohneBeispiele}
+          verbunden={istEcht}
           inGruppe={new Set(mitglieder.map((m) => m.id))}
           eingeladen={eingeladen}
           onLaden={lade}
@@ -2563,6 +2580,7 @@ function EmoteRad({
 function FreundeSeite({
   freunde,
   echt,
+  verbunden,
   inGruppe,
   eingeladen,
   onLaden,
@@ -2575,6 +2593,8 @@ function FreundeSeite({
   onLink: () => void;
   /** Echt: Anfragen und Suche gehen an den Server; Probe: Beispiele. */
   echt: boolean;
+  /** Der Server hat geantwortet. In der App ist die Seite schon vorher echt und lädt dann noch einmal. */
+  verbunden: boolean;
   inGruppe: ReadonlySet<string>;
   eingeladen: ReadonlySet<string>;
   onLaden: (f: Freund) => void;
@@ -2585,6 +2605,7 @@ function FreundeSeite({
   const [anfragen, setAnfragen] = useState<readonly { id: string; displayName: string }[]>([]);
   const [suche, setSuche] = useState('');
   const [treffer, setTreffer] = useState<readonly { id: string; displayName: string }[] | null>(null);
+  const [suchFehler, setSuchFehler] = useState<string | null>(null);
   const [gesendet, setGesendet] = useState<ReadonlySet<string>>(new Set());
   const [hinweis, setHinweis] = useState<string | null>(null);
 
@@ -2596,18 +2617,22 @@ function FreundeSeite({
           return { id: f.id, displayName: f.name };
         }),
       );
-      return;
+      return undefined;
     }
+    // Lädt die Seite noch einmal, zählt die Antwort auf die erste Frage nicht mehr.
+    let gilt = true;
     api
       .friends()
-      .then((l) => setAnfragen(l.incoming))
-      .catch(() => setAnfragen([]));
-  }, [echt]);
+      .then((l) => gilt && setAnfragen(l.incoming))
+      .catch(() => gilt && setAnfragen([]));
+    return () => { gilt = false; };
+  }, [echt, verbunden]);
   useEffect(ladeAnfragen, [ladeAnfragen]);
 
   // Namenssuche mit kurzer Pause, damit nicht jeder Buchstabe eine Anfrage wird.
   useEffect(() => {
     const q = suche.trim();
+    setSuchFehler(null);
     if (!echt || q.length < 2) {
       setTreffer(null);
       return;
@@ -2618,13 +2643,17 @@ function FreundeSeite({
         .searchPlayers(q)
         // Eine Antwort zu einem alten Suchwort kommt nicht mehr an.
         .then((t) => gilt && setTreffer(t))
-        .catch(() => gilt && setTreffer([]));
+        .catch((e: unknown) => {
+          if (!gilt) return;
+          setTreffer(null);
+          setSuchFehler(e instanceof ApiError ? t(e.messageKey) : t('sg.meldung.verbindung'));
+        });
     }, 300);
     return () => {
       gilt = false;
       window.clearTimeout(uhr);
     };
-  }, [suche, echt]);
+  }, [suche, echt, verbunden]);
 
   const sortiert = [...freunde].sort((a, b) => Number(a.status === 'offline') - Number(b.status === 'offline'));
   const knopf = (f: Freund): React.ReactNode => {
@@ -2750,12 +2779,13 @@ function FreundeSeite({
           )}
           {reiter === 'neu' && (
             <div className="sg-neu">
-              <Freundescode echt={echt} />
+              <Freundescode echt={echt} verbunden={verbunden} />
               <label className="sg-suchfeld">
                 <Lupe />
-                <input placeholder={t('sg.neu.nameSuchen')} value={suche} onChange={(e) => setSuche(e.target.value)} aria-label={t('sg.neu.nameSuchen')} />
+                <input placeholder={t('sg.neu.nameSuchen')} value={suche} maxLength={60} onChange={(e) => setSuche(e.target.value)} aria-label={t('sg.neu.nameSuchen')} />
               </label>
               {!echt && <p className="sg-zettel">{t('sg.neu.probe')}</p>}
+              {suchFehler && <p className="sg-zettel">{suchFehler}</p>}
               {treffer?.length === 0 && <p className="sg-zettel">{t('sg.neu.niemand')}</p>}
               {treffer?.map((p) => (
                 <FreundZeile

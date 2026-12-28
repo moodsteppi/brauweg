@@ -61,8 +61,12 @@ export function GruppencodeFeld({ inGruppe, onCode }: { inGruppe: boolean; onCod
   );
 }
 
-/** Oben der eigene Freundescode zum Weitergeben, darunter das Feld für den von jemand anderem. */
-export function Freundescode({ echt }: { echt: boolean }): React.JSX.Element | null {
+/**
+ * Oben der eigene Freundescode zum Weitergeben, darunter das Feld für den von
+ * jemand anderem. Wird `verbunden` wahr, fragt der Kasten noch einmal: In der
+ * App ist die Seite `echt`, bevor der Server das erste Mal geantwortet hat.
+ */
+export function Freundescode({ echt, verbunden = echt }: { echt: boolean; verbunden?: boolean }): React.JSX.Element | null {
   const [eigener, setEigener] = useState<string | null>(echt ? null : 'BR7WEGPK');
   const [eingabe, setEingabe] = useState('');
   const [hinweis, setHinweis] = useState<string | null>(null);
@@ -76,7 +80,7 @@ export function Freundescode({ echt }: { echt: boolean }): React.JSX.Element | n
       .then((a) => lebt && setEigener(a.code))
       .catch((e: unknown) => { if (lebt && e instanceof ApiError && e.status === 404) setGibtEs(false); });
     return () => { lebt = false; };
-  }, [echt]);
+  }, [echt, verbunden]);
   const kopieren = async (): Promise<void> => {
     if (!eigener) return;
     try {
