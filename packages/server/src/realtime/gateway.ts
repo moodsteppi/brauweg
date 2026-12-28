@@ -173,7 +173,7 @@ interface Connection {
 }
 
 /** Hoechstens so viele offene Verbindungen je Konto. */
-const VERBINDUNGEN_JE_KONTO = 8;
+export const VERBINDUNGEN_JE_KONTO = 8;
 const NACHRICHTEN_FENSTER_MS = 10_000;
 const NACHRICHTEN_JE_FENSTER = 120;
 
@@ -553,6 +553,32 @@ export class Gateway {
     this.runtime.onUpdate((tableId, nurSicht) => {
       void this.broadcast(tableId, nurSicht);
     });
+    this.runtime.onAnwesend((tableId) => this.kontenAmTisch(tableId));
+  }
+
+  /**
+   * Die Konten mit einer offenen Verbindung an diesem Tisch, `ohne` ausgenommen.
+   *
+   * `readyState`, weil eine Leitung, die schon waehrend der Sitzungspruefung
+   * starb, in `connections` haengen bleibt: Ihr 'close' kam, bevor es etwas
+   * auszutragen gab.
+   */
+  private kontenAmTisch(tableId: string, ohne?: Connection): Set<string> {
+    const konten = new Set<string>();
+    for (const c of this.connections) {
+      if (c !== ohne && c.tableId === tableId && c.socket.readyState === c.socket.OPEN) konten.add(c.accountId);
+    }
+    return konten;
+  }
+
+  /**
+   * Diese Verbindung verlaesst den Tisch. Weg ist das KONTO erst, wenn keine
+   * andere Leitung mehr dort ist: Wechselt das Handy das Netz, steht die neue
+   * schon, wenn die alte stirbt.
+   */
+  private meldeWeg(connection: Connection, tableId: string): void {
+    if (this.kontenAmTisch(tableId, connection).has(connection.accountId)) return;
+    this.runtime.setPresence(tableId, connection.accountId, false);
   }
 
   /**
@@ -677,6 +703,13 @@ export class Gateway {
         admin: (await this.admins?.istAdmin(session.accountId)) ?? false,
         vordergrund: true,
       };
+      // Schon wieder weg, bevor die Sitzung geprüft war: `close` lief dann ohne
+      // `connection` durch, und niemand räumte diese Verbindung je wieder ab.
+      if (socket.readyState !== socket.OPEN) {
+        rejected = true;
+        queued.length = 0;
+        return;
+      }
       this.connections.add(accepted);
       connection = accepted;
 
@@ -699,7 +732,7 @@ export class Gateway {
         this.zuletztGesendet.delete(tableId);
       }
       // Verbindungsverlust pausiert nichts, der Zugtimer laeuft weiter.
-      this.runtime.setPresence(tableId, connection.accountId, false);
+      this.meldeWeg(connection, tableId);
     }
     this.connections.delete(connection);
   }
@@ -858,6 +891,11 @@ export class Gateway {
       }
     }
 
+    // Während der Abfragen oben kann die Leitung gestorben sein. Ihr Abgang ist
+    // dann schon verbucht (`drop`), ein Eintrag hier bliebe für immer stehen und
+    // das Konto gälte als verbunden. Ab hier bis `setPresence` kein `await`.
+    if (connection.socket.readyState !== connection.socket.OPEN) return;
+
     // Alten Raum verlassen. Ohne das blieb die Verbindung nach einem
     // Tischwechsel im vorherigen Raum eingetragen, bekam dessen Rundrufe
     // weiter und hinterliess bei jedem Wechsel einen Eintrag mehr.
@@ -865,7 +903,7 @@ export class Gateway {
       const alt = this.byTable.get(connection.tableId);
       alt?.delete(connection);
       if (alt && alt.size === 0) this.byTable.delete(connection.tableId);
-      this.runtime.setPresence(connection.tableId, connection.accountId, false);
+      this.meldeWeg(connection, connection.tableId);
     }
 
     // Erst in den Raum, dann alles Weitere. Ein Tisch, der noch auf Mitspieler
@@ -936,7 +974,7 @@ export class Gateway {
       this.tischDaten.delete(tableId);
       this.zuletztGesendet.delete(tableId);
     }
-    this.runtime.setPresence(tableId, connection.accountId, false);
+    this.meldeWeg(connection, tableId);
     connection.tableId = null;
     connection.sichtStand = null;
   }

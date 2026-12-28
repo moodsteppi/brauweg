@@ -213,6 +213,51 @@ test('advanceInterlude ohne jede Meldung schliesst strittig ab', () => {
   assert.deepEqual(nach.ausgang?.schlaege, [0, 0, 0]);
 });
 
+test('nichtGespielt: ohne jede Ergebnismeldung gilt die Partie als nicht gespielt, ab der ersten schon', () => {
+  const geschlagen = golf.act(start({ sitze: 2 }), 0, zug(10));
+  assert.equal(golf.nichtGespielt!(geschlagen), true, 'Schlaege allein sind kein Ergebnis');
+
+  const alleWeg = golf.act(golf.act(geschlagen, 0, { art: 'aufgabe' }), 1, { art: 'aufgabe' });
+  assert.equal(golf.isFinished(alleWeg), true);
+  assert.equal(golf.nichtGespielt!(alleWeg), true, 'alle ueber den Zurueck-Pfeil gegangen');
+  assert.equal(golf.nichtGespielt!(golf.advanceInterlude!(geschlagen)), true, 'Stillstand');
+
+  const gemeldet = golf.markLeft(golf.act(geschlagen, 0, ergebnis([5, 7], 'x')), 1);
+  assert.equal(golf.isFinished(gemeldet), true);
+  assert.equal(golf.nichtGespielt!(gemeldet), false, 'eine Meldung genuegt');
+});
+
+test('jeder Schlag, jede Meldung und jeder Ausstieg stellt die Stillstandsfrist neu, sonst nichts', () => {
+  const gesehen = new Set<unknown>();
+  let p = start({ sitze: 4 });
+  const merke = (): void => {
+    const marke = golf.interludeKey!(p);
+    assert.equal(gesehen.has(marke), false, `Merkmal ${marke} kam schon vor`);
+    gesehen.add(marke);
+  };
+  merke();
+  p = golf.act(p, 0, zug(10));
+  merke();
+  p = golf.act(p, 1, zug(10));
+  merke();
+  p = golf.act(p, 0, ergebnis([5, 7, 6, 6], 'x'));
+  merke();
+  const doppelt = golf.act(p, 0, ergebnis([5, 7, 6, 6], 'x'));
+  assert.equal(golf.interludeKey!(doppelt), golf.interludeKey!(p), 'eine doppelte Meldung ist kein Lebenszeichen');
+  p = golf.markLeft(p, 3);
+  merke();
+});
+
+test('Schlaege nach der eigenen Meldung oder dem Ausstieg sind folgenlos und kein Lebenszeichen', () => {
+  let p = start({ sitze: 4 });
+  p = golf.act(p, 0, ergebnis([5, 7, 6, 6], 'x'));
+  p = golf.markLeft(p, 3);
+  assert.equal(golf.act(p, 0, zug(10)), p, 'nach der Meldung');
+  assert.equal(golf.act(p, 3, zug(10)), p, 'nach dem Ausstieg');
+  assert.notEqual(golf.act(p, 1, zug(10)), p, 'wer noch spielt, schlaegt weiter');
+  assert.throws(() => golf.act(p, 0, zug(-1)), RegelverstossError, 'die Formpruefung bleibt');
+});
+
 test('interludeMs ist null, sobald die Partie beendet ist', () => {
   let p = start({ sitze: 1 });
   assert.equal(golf.interludeMs?.(p), STILLSTAND_MS);

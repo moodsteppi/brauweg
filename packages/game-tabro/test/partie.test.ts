@@ -122,6 +122,34 @@ test('Endstand: das ganze Siegerteam auf Platz 1, das andere dahinter; Gleichsta
   assert.ok(tabro.standings(gleich).every((s) => s.place === 1));
 });
 
+test('Endstand: Gegangene stehen hinter allen, egal in welchem Team, und nie auf Platz 1', () => {
+  const ende = (weg: (p: TabroPartie) => number[]): { p: TabroPartie; plaetze: (sieger: boolean) => number[]; hinten: number[] } => {
+    let p = imZug(neu(6, 1));
+    const sieger = p.amTeam;
+    p = tabro.act(p, p.erklaerer!, { art: 'erraten', karte: p.karteNr });
+    p = tabro.advanceInterlude!(p);
+    p = tabro.advanceInterlude!(los(p));
+    for (const sitz of weg(p)) p = tabro.markLeft(p, sitz);
+    const stand = tabro.standings(p);
+    assert.ok(stand.every((s) => s.left === p.ausgestiegen.includes(s.seat)));
+    return {
+      p,
+      plaetze: (gewonnen) => stand.filter((s) => !s.left && (p.teams[s.seat] === sieger) === gewonnen).map((s) => s.place),
+      hinten: stand.filter((s) => s.left).map((s) => s.place),
+    };
+  };
+  const erster = (p: TabroPartie): number => p.verlauf[0]!.team;
+
+  const imSieger = ende((p) => [p.teams.findIndex((t) => t === erster(p))]);
+  assert.deepEqual([imSieger.plaetze(true), imSieger.plaetze(false), imSieger.hinten], [[1, 1], [3, 3, 3], [6]]);
+  const imVerlierer = ende((p) => [p.teams.findIndex((t) => t !== erster(p))]);
+  assert.deepEqual([imVerlierer.plaetze(true), imVerlierer.plaetze(false), imVerlierer.hinten], [[1, 1, 1], [4, 4], [6]]);
+  const alleSieger = ende((p) => p.teams.flatMap((t, s) => (t === erster(p) ? [s] : [])));
+  assert.deepEqual([alleSieger.plaetze(false), alleSieger.hinten], [[2, 2, 2], [4, 4, 4]]);
+  const alle = ende((p) => p.teams.map((_, s) => s));
+  assert.deepEqual(alle.hinten, [2, 2, 2, 2, 2, 2]);
+});
+
 test('wer allein gegen Bots durchtippt, gewinnt nichts', () => {
   let p = imZug(neu(4, 2, [1, 2, 3]));
   while (!tabro.isFinished(p)) {
@@ -192,4 +220,44 @@ test('Revanche: gleiche Teams, das andere Team beginnt, erst die ungesehenen Kar
   assert.notEqual(q.startTeam, p.startTeam);
   assert.equal(karte(q), karte(p));
   assert.equal(new Set(q.stapel).size, KARTEN.length);
+});
+
+test('„Jemand anders soll erklären" steht nur zur Wahl, solange im Team noch jemand übernehmen kann', () => {
+  let p = los(neu(4));
+  const erster = p.erklaerer!;
+  assert.deepEqual(tabro.legalActions(p, erster), [{ art: 'los' }, { art: 'auslassen' }]);
+  p = tabro.act(p, erster, { art: 'auslassen' });
+  const zweiter = p.erklaerer!;
+  assert.equal(p.teams[zweiter], p.teams[erster]);
+  assert.deepEqual(tabro.legalActions(p, zweiter), [{ art: 'los' }], 'der Erste hat schon abgegeben');
+  assert.deepEqual(tabro.legalActions(p, erster), []);
+  // Ältere Apps zeigen den Knopf immer, und der Bot schickt es für vertretene Sitze.
+  assert.deepEqual(tabro.botAction(tabro.viewFor(p, zweiter)), { art: 'auslassen' });
+  const danach = tabro.act(p, zweiter, { art: 'auslassen' });
+  assert.notEqual(danach.amTeam, p.amTeam);
+});
+
+test('Abgeben: Bots und Ausgestiegene zählen nicht als jemand, der übernimmt', () => {
+  const mitBots = los(neu(4, 2, [2, 3]));
+  assert.deepEqual(tabro.legalActions(mitBots, mitBots.erklaerer!), [{ art: 'los' }]);
+  const p = los(neu(4));
+  const ohne = tabro.markLeft(p, rater(p));
+  assert.deepEqual(tabro.legalActions(ohne, ohne.erklaerer!), [{ art: 'los' }]);
+});
+
+test('nach einem Ausstieg geht es weiter, solange beide Teams zu zweit sind', () => {
+  const weiter = tabro.meta.weiterNachAusstieg!;
+  const p = los(neu(6));
+  const [a, b, c] = menschenIm(p, 0) as [number, number, number];
+  assert.equal(weiter(tabro.markLeft(p, a)), true);
+  assert.equal(weiter(tabro.markLeft(tabro.markLeft(p, a), b)), false);
+  assert.equal(weiter(tabro.markLeft(tabro.markLeft(p, c), menschenIm(p, 1)[0]!)), true);
+  assert.equal(weiter(tabro.markLeft(neu(4), 1)), false);
+});
+
+test('nur abgegeben heißt: nichts gespielt; ein einziger erklärter Zug genügt', () => {
+  let p = los(neu(4, 1));
+  while (!tabro.isFinished(p)) p = tabro.act(p, p.erklaerer!, { art: 'auslassen' });
+  assert.equal(tabro.nichtGespielt!(p), true);
+  assert.equal(tabro.nichtGespielt!(beendeZug(imZug())), false);
 });
