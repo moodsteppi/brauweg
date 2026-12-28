@@ -11,6 +11,8 @@
  */
 import { Color, Group, Object3D, Skeleton, SkinnedMesh, Matrix4, Vector3 } from 'three';
 
+import { freieSicht } from '@brauweg/schuhkarton-kern/jagd/arena';
+
 import { Arm, type Handform, type Handziel } from './alien/arm';
 import { FARBE, farbe } from './alien/farben';
 import { Gangart, type Aufsetzen } from './alien/gangart';
@@ -85,8 +87,8 @@ export interface Alien {
   neu(): void;
   /** Bei jedem Schritt, sobald der Fuß aufstampft. */
   beiAufsetzen: Aufsetzen | null;
-  /** Wo es steht und wohin es schaut. */
-  readonly ort: { readonly x: number; readonly z: number; readonly winkel: number };
+  /** Wo es steht und wohin es schaut; `hoehe` über dem Boden, wenn es gerade über eine Mauer springt. */
+  readonly ort: { readonly x: number; readonly z: number; readonly winkel: number; readonly hoehe: number };
   aktualisieren(dt: number): void;
   entsorgen(): void;
 }
@@ -173,6 +175,8 @@ export function baueAlien({ guete }: Bauart): Alien {
   let atemPhase = 0;
   /** Wie weit es sich hinabbeugt (Bogenmaß), in die Knie geht und zur Seite wiegt (Meter). */
   let beuge = 0.1, hocke = 0, wiege = 0;
+  /** 0 bis 1: Zwischen Schulter und Hand steht eine Mauer, der Arm langt darüber. */
+  let ueber = 0;
   let nur = false;
   let frisch = true;
 
@@ -278,17 +282,21 @@ export function baueAlien({ guete }: Bauart): Alien {
     if (werkelt) { beugeSoll = 0.2 + 0.05 * Math.sin(zeit * 2.1); hockeSoll = 0.15 + (pflicht!.spiel === 'socken' ? 0.5 + 0.3 * Math.sin(arbeitszeit * 4.8) : 0); }
     if (wucht < 0) { beugeSoll = mische(beugeSoll, -0.16, -wucht); hockeSoll *= 1 + wucht; }
     if (wucht > 0) { beugeSoll = mische(beugeSoll, 0.85, wucht); hockeSoll = mische(hockeSoll, 1.1, wucht); }
-    const straff = wucht === 0 ? 4.5 : wucht > 0 ? 26 : 10;
+    if (weg.duckt > 0) { beugeSoll = 0.5; hockeSoll = 1.5; }
+    // In der Luft streckt es sich und legt sich nach vorn.
+    if (weg.hoehe > 0) { beugeSoll = 0.32; hockeSoll = 0; }
+    const straff = weg.duckt > 0 || weg.hoehe > 0 ? 18 : wucht === 0 ? 4.5 : wucht > 0 ? 26 : 10;
     beuge = zieh(beuge, beugeSoll, straff, dt);
     hocke = zieh(hocke, hockeSoll, straff, dt);
     wiege = zieh(wiege, gangart.gewicht * 0.42 + (werkelt ? wiegt(pflicht!.spiel, arbeitszeit) : 0), 9, dt);
 
-    leib.matrix.makeRotationY(weg.winkel + Math.PI).setPosition(weg.x, 0, weg.z);
+    leib.matrix.makeRotationY(weg.winkel + Math.PI).setPosition(weg.x, weg.hoehe, weg.z);
     zurueck.copy(leib.matrix).invert();
     const hueft = STAND.huefte.y - hocke + gangart.federung;
     stelleRumpf(hueft, hub, atem);
     stelleKopf(dt, hub);
     gangart.lege(leib, wiege, hueft + 0.35, 0);
+    ueber = zieh(ueber, handAn && !freieSicht(weg, handort) ? 1 : 0, 16, dt);
 
     for (const seite of [1, -1] as const) {
       schulter.copy(wirbel[1]!).lerp(wirbel[2]!, (STAND.schulter.hoch - 0.5) * 2);
@@ -301,7 +309,7 @@ export function baueAlien({ guete }: Bauart): Alien {
         schulter.copy(arm.greifpunkt).add(v.set(EIGENER_ARM.x, EIGENER_ARM.y, EIGENER_ARM.z));
         aussen.set(1, 0, 0);
       }
-      arm.aktualisieren(dt, schulter, z, Math.sin(zeit * 1.7), aussen);
+      arm.aktualisieren(dt, schulter, z, Math.sin(zeit * 1.7), aussen, seite > 0 && !nur ? ueber : 0);
     }
 
     // Unsichtbar heißt: auf einen Punkt geschrumpft. Alles steckt in einem Netz.

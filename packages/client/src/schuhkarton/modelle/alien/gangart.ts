@@ -11,8 +11,12 @@ import { FARBE, farbe } from './farben';
 import { bezier, klemme, mische, Schlauch, setzeKnochen, stufe, type Netzbauer } from './netz';
 import { STAND } from './stand';
 
-/** Aufsetzen eines Fußes: Ort am Boden und wie schwer, 0 bis 1. */
+/** Aufsetzen eines Fußes: Ort am Boden und wie schwer, 0 bis 1; landet es nach einem Satz mit beiden zugleich, `LANDUNG`. */
 export type Aufsetzen = (ort: { x: number; y: number; z: number }, staerke: number) => void;
+
+export const LANDUNG = 2;
+/** Im Sprung zieht es die Füße so weit an. */
+const ANGEZOGEN = 1.5;
 
 /** So hoch sitzt der Knöchel über der Sohle. */
 const KNOECHEL = 0.8;
@@ -46,6 +50,7 @@ export class Gangart {
   private readonly q = new Quaternion();
   private readonly q2 = new Quaternion();
   private gestellt = false;
+  private luft = false;
   private letzter = 0;
   /** Nachfedern der Hüfte: Auslenkung und Geschwindigkeit. */
   private feder = 0;
@@ -69,7 +74,7 @@ export class Gangart {
     });
   }
 
-  neu(): void { this.gestellt = false; }
+  neu(): void { this.gestellt = false; this.luft = false; }
   /** So weit ist die Hüfte gerade eingefedert (negativ) oder angehoben. */
   get federung(): number { return this.feder; }
   /** −1 bis 1: Gewicht auf dem Fuß der Seite −1 oder +1. */
@@ -88,12 +93,13 @@ export class Gangart {
     return aus.set(x - Math.cos(winkel) * seite * STAND.fuss, 0, z + Math.sin(winkel) * seite * STAND.fuss);
   }
 
-  schritt(dt: number, k: { x: number; z: number; winkel: number; vx: number; vz: number }): void {
+  schritt(dt: number, k: { x: number; z: number; winkel: number; vx: number; vz: number; hoehe: number }): void {
     if (!this.gestellt) {
       this.gestellt = true;
       this.feder = this.schwung = 0;
       for (const f of this.fuesse) { this.platz(f.ort, f.seite, k.x, k.z, k.winkel); f.winkel = k.winkel; f.t = -1; }
     }
+    if (k.hoehe > 0 || this.luft) { this.springe(dt, k); return; }
     const tempo = Math.hypot(k.vx, k.vz), schwingt = this.fuesse.find((f) => f.t >= 0);
     if (!schwingt) this.hebe(k, tempo);
     for (const f of this.fuesse) {
@@ -116,6 +122,28 @@ export class Gangart {
       this.schwung -= 1.6 + 2.4 * staerke;
       this.beiAufsetzen?.({ x: f.ort.x, y: 0, z: f.ort.z }, staerke);
     }
+    this.federe(dt);
+  }
+
+  /** Beide Füße in der Luft unter dem Körper, einer etwas weiter vorn; unten stampfen sie zugleich auf. */
+  private springe(dt: number, k: { x: number; z: number; winkel: number; hoehe: number }): void {
+    const gelandet = k.hoehe <= 0, an = gelandet ? 0 : Math.min(ANGEZOGEN, k.hoehe * 0.4);
+    for (const f of this.fuesse) {
+      this.platz(f.ort, f.seite, k.x, k.z, k.winkel);
+      f.ort.addScaledVector(this.v.set(Math.sin(k.winkel), 0, Math.cos(k.winkel)), an * f.seite * 0.45);
+      f.ort.y = k.hoehe + an * (f.seite > 0 ? 1 : 0.6);
+      f.winkel = k.winkel;
+      f.t = -1;
+    }
+    this.luft = !gelandet;
+    if (gelandet) {
+      this.schwung -= 14;
+      this.beiAufsetzen?.({ x: k.x, y: 0, z: k.z }, LANDUNG);
+    }
+    this.federe(dt);
+  }
+
+  private federe(dt: number): void {
     // In Teilschritten, sonst schaukelt sie sich bei einem langen Bild auf.
     const n = Math.max(1, Math.ceil(dt / 0.012)), d = dt / n;
     for (let i = 0; i < n; i++) {

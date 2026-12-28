@@ -9,7 +9,7 @@
  *   dinge und waende (kaputt), krater, Figuren über wirfUm() aus welt.ts.
  * Meldet: schlagAnlauf, schlag, geworfen. Zahlen: SCHLAG.
  */
-import { WAENDE, dingFlaeche, freieSicht, obersteFlaeche, untenDrin } from './arena.js';
+import { WAENDE, amHohenVorbei, dingFlaeche, freieSicht, obersteFlaeche, untenDrin } from './arena.js';
 import { handFrei, istUm, pause, stoert, zaehle } from './alien-hand.js';
 import { wirdGefuehrt } from './bewegung.js';
 import { istWeg } from './sicht.js';
@@ -68,7 +68,8 @@ export const schlag: RegelteilFabrik = () => ({
   handeln(k: Kontext, _sitz: number, aktion: Aktion): boolean {
     const { welt } = k, a = welt.alien;
     if (aktion.art !== 'schlag' || a.schlagPause > 0 || !handFrei(welt) || stoert(welt, 'faustlos')) return false;
-    const { x, z } = a.hand, y = obersteFlaeche(x, z, k.fest)?.y ?? 0;
+    // Mitten über einer Mauer gedrückt: Sie landet daneben auf dem Boden.
+    const { x, z } = amHohenVorbei(a.hand), y = obersteFlaeche(x, z, k.fest)?.y ?? 0;
     a.griff = null;
     a.schlag = { x, y, z, seit: welt.zeit, dauer: SCHLAG.anlauf };
     a.schlagPause = pause(welt, SCHLAG.pause);

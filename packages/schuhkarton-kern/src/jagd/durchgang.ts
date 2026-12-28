@@ -2,7 +2,7 @@
  * Durchgänge: welche diese Runde vernagelt sind, aufbrechen und hindurch.
  *
  * Aktionen: { art: 'tun' } vor einem Durchgang. Ist er offen, geht es sofort los; den Weg führt ab da bewegung.ts (Lauffigur.gang).
- *   Ist er verriegelt und sind alle Schlüssel da (kasten.ts), macht sich die Figur daran zu schaffen: tutAn = { art: 'ausgang', nr }, zustand 'knackt', bis sie losläuft oder er
+ *   Ist er verriegelt und sind alle Schlüssel (kasten.ts) und sein Werkzeug (erkunden.ts) da, macht sich die Figur daran zu schaffen: tutAn = { art: 'ausgang', nr }, zustand 'knackt', bis sie losläuft oder er
  *   offen ist. Das Spiel dazu führt knacken.ts. Wer beim Aufgehen dabei ist, geht gleich hindurch, sonst bräuchte es genau im
  *   gefährlichsten Augenblick noch einen Druck.
  * Schreibt: durchgaenge (zustand, knackt), Mensch.gang/tutAn/zustand. Meldet: durchgang, ausgangOffen. Den Ausbruch meldet runde.ts, wenn
@@ -11,7 +11,7 @@
  */
 import { DURCHGAENGE } from './arena.js';
 import { beginneGang } from './bewegung.js';
-import { alleSchluessel, vorDurchgang } from './tun.js';
+import { alleSchluessel, hatWerkzeug, vorDurchgang } from './tun.js';
 import type { Aktion, Kontext, Mensch, RegelteilFabrik, Teilsicht } from './typen.js';
 import { menschAnSitz } from './welt.js';
 import { DURCHGANG } from './werte.js';
@@ -62,7 +62,7 @@ export const durchgang: RegelteilFabrik = () => {
       const vor = vorDurchgang(f), stand = vor && k.welt.durchgaenge[vor.nr]!;
       if (!vor || !stand || stand.zustand === 'zu') return false;
       if (stand.zustand === 'offen') { gehe(k, f, vor.nr, vor.rueck); return true; }
-      if (!alleSchluessel(k.welt.schluessel)) return false;
+      if (!alleSchluessel(k.welt.schluessel) || !hatWerkzeug(k.welt.werkzeuge, vor.nr)) return false;
       f.tutAn = { art: 'ausgang', nr: vor.nr };
       f.zustand = 'knackt';
       return true;

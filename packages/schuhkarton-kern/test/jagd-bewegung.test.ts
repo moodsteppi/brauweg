@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DINGE, DURCHGAENGE, FEST, INNEN, LOCHHOEHE, MAUER, MAUSELOECHER, MOEBEL, OEFFNUNG, STARTPLAETZE, TIEFE, TUEREN, WAND, dingBeine, dingFlaeche, festmacher, gangDauer, imKleinhaus, liegtUeber, platzFuerDing, raumBei } from '../src/jagd/arena.js';
+import { DINGE, DURCHGAENGE, FEST, INNEN, LOCHHOEHE, MAUER, MAUSELOECHER, MOEBEL, OBERLICHT, OEFFNUNG, STARTPLAETZE, TIEFE, TUEREN, WAND, dingBeine, dingFlaeche, festmacher, gangDauer, imKleinhaus, liegtUeber, platzFuerDing, raumBei } from '../src/jagd/arena.js';
 import { Eingabepuffer, beginneGang, lauffigurVon, menschSchritt, neueLauffigur } from '../src/jagd/bewegung.js';
 import type { Eingabe, Lauffigur } from '../src/jagd/typen.js';
 import { DT, KANTE, MENSCH } from '../src/jagd/werte.js';
@@ -105,12 +105,12 @@ test('jeder Durchgang führt in seiner Zeit ans andere Ende, und unterwegs ände
   for (const d of DURCHGAENGE) for (const rueck of d.hinaus ? [false] : [false, true]) {
     const [ein, aus] = rueck ? [d.b, d.a] : [d.a, d.b], f = neueLauffigur(ein);
     beginneGang(f, d.nr, rueck);
-    assert.equal(f.zustand, d.art === 'gitter' ? 'quetscht' : 'kriecht');
+    assert.equal(f.zustand, d.art === 'gitter' ? 'quetscht' : d.art === 'oberlicht' ? 'klettert' : 'kriecht');
     const n = Math.ceil(gangDauer(d) / DT - 1e-6), s = spiele(f, n, (i) => E(Math.sin(i), Math.cos(i), i % 3 === 0)), davor = s.verlauf.at(-2)!;
     assert.ok(davor.gang && s.f.gang === null, d.art);
     assert.deepEqual(s.vorfaelle, [{ art: 'durch', nr: d.nr }]);
     assert.ok(Math.hypot(s.f.x - aus.x, s.f.y - aus.y, s.f.z - aus.z) < 1e-9 && s.f.amBoden);
-    assert.ok(gipfel(s.verlauf) < WAND.hoehe && Math.min(...s.verlauf.map((v) => v.y)) >= -TIEFE);
+    assert.ok(gipfel(s.verlauf) < (d.art === 'oberlicht' ? OBERLICHT + 0.01 : WAND.hoehe) && Math.min(...s.verlauf.map((v) => v.y)) >= -TIEFE);
   }
 });
 

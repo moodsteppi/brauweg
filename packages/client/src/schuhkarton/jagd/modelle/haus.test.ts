@@ -2,10 +2,10 @@
 import { InstancedMesh, Matrix4, Mesh, PerspectiveCamera, SkinnedMesh, Vector3, type Bone, type LOD, type Object3D, type ShaderMaterial } from 'three';
 import { describe, expect, it } from 'vitest';
 
-import { DINGE, DINGMASS, DURCHGAENGE, INNEN, KAESTEN, KASTENMASS, KLEINHAUS, LOCHHOEHE, MAUER, MAUERN, MAUSELOECHER, MOEBEL, OEFFNUNG, STATIONEN, TUEREN, WAENDE, WAND, type Durchbruch } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { ABLAGEN, DINGE, DINGMASS, DURCHGAENGE, INNEN, KAESTEN, KASTENMASS, KLEINHAUS, LOCHHOEHE, MAUER, MAUERN, MAUSELOECHER, MOEBEL, OEFFNUNG, STATIONEN, TUEREN, WAENDE, WAND, type Durchbruch } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { KRACHMACHER } from '@brauweg/schuhkarton-kern/jagd/krach';
 import { LOECHER } from '@brauweg/schuhkarton-kern/jagd/tunnel';
-import type { DingArt, DingStand, DurchgangSicht, DurchgangZustand, KastenSicht, Krater, Raum, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { DingArt, DingStand, DurchgangSicht, DurchgangZustand, KastenSicht, Krater, Raum, SpielArt, WerkzeugSicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { station } from '../../modelle/alien/pflicht';
 import { baueDinge, HEBEHOEHE, type Dingmodell } from './dinge';
@@ -48,7 +48,7 @@ const ohneKrach = (e: Vector3): boolean => !KRACHMACHER.some((m) => ueber({ x: m
 const hoechste = (l: readonly Vector3[]): number => Math.max(-9, ...l.map((e) => e.y));
 
 describe('Das Haus', () => {
-  it.each([['hoch', 'mensch', 126_000], ['hoch', 'alien', 110_000], ['niedrig', 'mensch', 95_000], ['niedrig', 'alien', 80_000]] as const)('kostet bei Güte %s in der Sicht %s je Zimmer drei Zeichenaufrufe und im Ganzen weniger als %i Dreiecke', (guete, rolle, grenze) => {
+  it.each([['hoch', 'mensch', 133_000], ['hoch', 'alien', 116_000], ['niedrig', 'mensch', 102_000], ['niedrig', 'alien', 86_000]] as const)('kostet bei Güte %s in der Sicht %s je Zimmer drei Zeichenaufrufe und im Ganzen weniger als %i Dreiecke', (guete, rolle, grenze) => {
     const h = hausFuer(rolle, guete);
     expect(netze(h)).toHaveLength(15);
     expect(dreiecke(h)).toBeLessThan(grenze);
@@ -235,6 +235,15 @@ describe('Ausgänge und Durchgänge', () => {
     h.entsorgen();
   });
 
+  it.each(DURCHGAENGE.filter((d) => d.hinaus).map((d) => [d.art, d.nr] as const))('%s: Solange niemand nachgesehen hat, hängt ein Fragezeichen da und sonst nichts, was verrät, ob es hinausgeht', (_, nr) => {
+    const h = baueHaus({ guete: 'niedrig' }), da = (was: string): boolean => knochen(h, was)[0] !== 0;
+    const bild = (): boolean[] => [da(`frage-${nr}`), da(`frei-${nr}-0`), da(`sperre-${nr}-0`), da(`balken-${nr}`)];
+    h.durchgaenge(alle('verriegelt')); expect(bild()).toEqual([false, true, false, true]);
+    h.neu(); h.durchgaenge(DURCHGAENGE.map((d) => ({ nr: d.nr, zustand: 'unbekannt', riegel: 3, auf: 0, fortschritt: 0 })));
+    expect(bild()).toEqual([true, false, false, false]);
+    h.entsorgen();
+  });
+
   it.each(DURCHGAENGE.filter((d) => d.hinaus).map((d) => [d.art, d.nr] as const))('%s: verriegelt hängen die Schlösser davor, jedes geknackte fällt ab, und offen geht es auf', (_, nr) => {
     const h = baueHaus({ guete: 'niedrig' }), haengen = (): number => [0, 1, 2, 3].filter((i) => knochen(h, `schloss-ausgang-${nr}-${i}`)[0] !== 0 || knochen(h, `schloss-ausgang-${nr}-${i}`)[2] !== 0).length;
     h.durchgaenge(alle('verriegelt'));
@@ -280,7 +289,7 @@ describe('Dinge zum Verstecken', () => {
 
   it('jedes steht, wo der Kern es hat, und ist so groß wie dort', () => {
     const m = baueDinge({ guete: 'niedrig' });
-    m.stelle({ dinge: da, zeit: 10, hand: null, gemeint: null });
+    m.stelle({ dinge: da, zeit: 10, hand: null, gemeint: null, werkzeuge: [] });
     const p = ecken(m);
     for (const d of DINGE) {
       const { b, t, h } = DINGMASS[d.art], drin = p.filter((e) => Math.abs(e.x - d.x) <= b / 2 + 0.35 && Math.abs(e.z - d.z) <= t / 2 + 0.35);
@@ -292,11 +301,11 @@ describe('Dinge zum Verstecken', () => {
   });
   it.each(Object.keys(DINGMASS) as DingArt[])('%s: Ein Schlag macht es kaputt, die Trümmer liegen flach an seiner Stelle und kosten keinen weiteren Aufruf', (art) => {
     const m = baueDinge({ guete: 'niedrig' }), d = DINGE.find((e) => e.art === art)!, { b, t } = DINGMASS[art], allein = (l: DingStand[]): DingStand[] => l.map((e) => (e.nr === d.nr ? e : { ...e, x: -500 - e.nr * 10, z: 0 })), hier = (): Vector3[] => ecken(m).filter((e) => e.x > -100);
-    m.stelle({ dinge: allein(da), zeit: 10, hand: null, gemeint: null });
+    m.stelle({ dinge: allein(da), zeit: 10, hand: null, gemeint: null, werkzeuge: [] });
     const aufrufe = netze(m).length;
-    m.stelle({ dinge: allein(mit(d.nr, { lage: 'kaputt', seit: 10 })), zeit: 10.25, hand: null, gemeint: null });
+    m.stelle({ dinge: allein(mit(d.nr, { lage: 'kaputt', seit: 10 })), zeit: 10.25, hand: null, gemeint: null, werkzeuge: [] });
     expect(hoechste(hier()), 'fliegt noch').toBeGreaterThan(TRUEMMERHOEHE);
-    m.stelle({ dinge: allein(mit(d.nr, { lage: 'kaputt', seit: 10 })), zeit: 11, hand: null, gemeint: null });
+    m.stelle({ dinge: allein(mit(d.nr, { lage: 'kaputt', seit: 10 })), zeit: 11, hand: null, gemeint: null, werkzeuge: [] });
     const p = hier();
     expect(p.length).toBeGreaterThan(20);
     expect(hoechste(p)).toBeLessThanOrEqual(TRUEMMERHOEHE + 0.02);
@@ -307,7 +316,7 @@ describe('Dinge zum Verstecken', () => {
   });
   it('die Schockwelle läuft nach außen: Was nah steht, hüpft zuerst, danach steht alles wieder still', () => {
     const m = baueDinge({ guete: 'niedrig' }), hoehen = (): number[] => [tisch.nr, naechstes.nr].map((nr) => ort(m, nr)[1]), naechstes = DINGE.filter((d) => d.nr !== tisch.nr).sort((a, b) => Math.hypot(a.x - tisch.x, a.z - tisch.z) - Math.hypot(b.x - tisch.x, b.z - tisch.z))[0]!;
-    const schritt = (dt: number): void => { m.aktualisieren(dt); m.stelle({ dinge: da, zeit: 10, hand: null, gemeint: null }); };
+    const schritt = (dt: number): void => { m.aktualisieren(dt); m.stelle({ dinge: da, zeit: 10, hand: null, gemeint: null, werkzeuge: [] }); };
     schritt(0);
     m.huepfe({ x: tisch.x, z: tisch.z }, 12);
     schritt(0.06);
@@ -321,17 +330,28 @@ describe('Dinge zum Verstecken', () => {
     expect(hoehen()).toEqual([0, 0]);
     m.entsorgen();
   });
+  it('ein Werkzeug schwebt über seiner Ablage, solange es daliegt; aufgehoben ist es weg und kostet keinen weiteren Aufruf', () => {
+    const m = baueDinge({ guete: 'niedrig' }), bild = (werkzeuge: WerkzeugSicht[]): void => m.stelle({ dinge: da, zeit: 10, hand: null, gemeint: null, werkzeuge });
+    bild([]); const aufrufe = netze(m).length;
+    const { x, z } = ABLAGEN[6]!, art = 'spitzhacke', liegt = (): Vector3[] => ecken(m, /^(werkzeug|fundring)-/);
+    expect(liegt()).toEqual([]);
+    bild([{ art, x, z, da: false }]);
+    expect(hoechste(liegt())).toBeGreaterThan(0.7); expect(liegt().every((e) => Math.hypot(e.x - x, e.z - z) < 1.5)).toBe(true);
+    expect(netze(m)).toHaveLength(aufrufe);
+    bild([{ art, x, z, da: true }]); expect(liegt()).toEqual([]);
+    m.entsorgen();
+  });
   it('der Tisch hängt hoch unter der Hand und steht danach, wo sie ihn abgestellt hat', () => {
     const m = baueDinge({ guete: 'niedrig' }), hand = { x: 20, y: 0, z: 15 };
-    m.stelle({ dinge: mit(tisch.nr, { lage: 'gehoben', seit: 10 }), zeit: 12, hand, gemeint: null });
+    m.stelle({ dinge: mit(tisch.nr, { lage: 'gehoben', seit: 10 }), zeit: 12, hand, gemeint: null, werkzeuge: [] });
     expect(ort(m, tisch.nr)).toEqual([20, HEBEHOEHE, 15]);
-    m.stelle({ dinge: mit(tisch.nr, { x: 21, z: 16, seit: 13, von: { x: 20, z: 15 } }), zeit: 14, hand, gemeint: null });
+    m.stelle({ dinge: mit(tisch.nr, { x: 21, z: 16, seit: 13, von: { x: 20, z: 15 } }), zeit: 14, hand, gemeint: null, werkzeuge: [] });
     expect(ort(m, tisch.nr)).toEqual([21, 0, 16]);
     m.entsorgen();
   });
   it('der Busch fliegt im Bogen und landet, wo der Kern ihn hat', () => {
     const m = baueDinge({ guete: 'niedrig' }), dinge = mit(busch.nr, { x: busch.x + 4, lage: 'fliegt', seit: 10 });
-    const hoehen = [0, 0.2, 0.4, 5].map((t) => { m.stelle({ dinge, zeit: 10 + t, hand: null, gemeint: null }); return ort(m, busch.nr)[1]; });
+    const hoehen = [0, 0.2, 0.4, 5].map((t) => { m.stelle({ dinge, zeit: 10 + t, hand: null, gemeint: null, werkzeuge: [] }); return ort(m, busch.nr)[1]; });
     expect(Math.max(...hoehen)).toBeGreaterThan(1);
     expect(hoehen.at(-1)).toBeCloseTo(0);
     expect(ort(m, busch.nr)[0]).toBeCloseTo(busch.x + 4);

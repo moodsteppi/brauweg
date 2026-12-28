@@ -52,8 +52,8 @@ test('Sie kommt mit festem Tempo an, und wer erst dann stehen bleibt, wenn er si
   /** Rennt bis so kurz vor (positiv) oder nach der Ankunft und bleibt dann stehen. */
   const bleibtStehen = (vorher: number): boolean => {
     const { r, f } = lage(BAHN);
-    let n = 0;
-    welle(r, (rest) => { if (++n % 20 === 0 && rest > 0.6) versetze(f, BAHN); laufe(r, 0, rest > vorher ? 1 : 0); });
+    // Zurück an den Anfang, solange er danach wieder ins Rennen kommt: Weiter hinten steht ein Krachmacher, und den hört es immer.
+    welle(r, (rest) => { if (f.z > BAHN.z + 1.4 && rest > 0.25) versetze(f, BAHN); laufe(r, 0, rest > vorher ? 1 : 0); });
     return echos(r).length === 0;
   };
   assert.deepEqual([bleibtStehen(0.3), bleibtStehen(0.05), bleibtStehen(-HORCHEN.nachsicht - 0.3)], [true, true, false]);

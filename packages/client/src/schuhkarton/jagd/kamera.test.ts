@@ -93,6 +93,58 @@ describe('Kamera des Menschen', () => {
     expect(Math.abs(k.gier)).toBeLessThan(0.01);
   });
 
+  describe('das Alien in der Nähe', () => {
+    const mit = (k: Menschkamera, s: number, fang: { x: number; z: number; kraft: number } | null, m: Partial<Figurenlage> = {}, seiten = QUER) => {
+      let b = k.bild(0, lage(m), seiten, false, fang);
+      for (let t = 0; t < s; t += DT) b = k.bild(DT, lage(m), seiten, false, fang);
+      return b;
+    };
+    /** Rundum, zehn Meter weg. Die Figur steht bei 8/14 und schaut nach +z. */
+    const bei = (w: number, kraft = 1) => ({ x: 8 + Math.sin(w) * 10, z: 14 + Math.cos(w) * 10, kraft });
+
+    it.each([-3, -1.6, -0.6, 0.6, 1.6, 3])('wer steht, dessen Blick geht sacht zu ihm hin, auch ganz herum: %f', (w) => {
+      const k = new Menschkamera(), eins = mit(k, 0.5, bei(w)).gier;
+      expect(Math.sign(eins)).toBe(Math.sign(w));
+      expect(Math.abs(eins)).toBeLessThan(0.6);
+      expect(Math.abs(kurz(mit(k, 7, bei(w)).gier - w))).toBeLessThan(0.05);
+    });
+    it('je weiter weg, desto weniger, und ohne es gar nicht', () => {
+      const nach = (kraft: number) => { const k = new Menschkamera(); return mit(k, 1, bei(1.5, kraft)).gier; };
+      expect(nach(1)).toBeGreaterThan(nach(0.4) * 2); expect(nach(0)).toBe(0);
+      expect(mit(new Menschkamera(), 1, null).gier).toBe(0);
+    });
+    it.each([-2.4, -1.5, 1.5, 2.4])('im Lauf schaut man nur zu ihm hinüber: Der Stick bleibt, wo er ist, und danach steht das Bild wie vorher: %f', (w) => {
+      const k = new Menschkamera(), lauf = { tempo: 4 }, b = mit(k, 2, bei(w), lauf);
+      expect(Math.abs(k.gier)).toBeLessThan(1e-9);
+      expect(b.gier * Math.sign(w)).toBeGreaterThan(0.15); expect(b.gier * Math.sign(w)).toBeLessThan(0.4);
+      // Die Figur bleibt dabei in der Mitte: Die Kamera kreist um sie und schaut nicht an ihr vorbei.
+      expect(imBild(b, QUER, { x: 8, y: 0.6, z: 14 }).x).toBeCloseTo(0, 5);
+      expect(Math.abs(mit(k, 3, null, lauf).gier)).toBeLessThan(0.01);
+    });
+    it('wer den Blick wegzieht, hat Vorrang, und nichts springt dabei', () => {
+      for (const m of [{}, { tempo: 4 }]) {
+        const k = new Menschkamera();
+        let war = mit(k, 1.5, bei(1.5), m);
+        for (let i = 0; i < 60; i++) {
+          k.drehe(5, 0);
+          const b = k.bild(DT, lage(m), QUER, false, bei(1.5));
+          expect(kurz(b.gier - war.gier)).toBeCloseTo(-5 * JE_PX, 6);
+          war = b;
+        }
+        // Auch danach bleibt es eine ganze Weile so; erst dann zieht es wieder, und das weich.
+        for (let t = 0; t < 2; t += DT) { const b = k.bild(DT, lage(), QUER, false, bei(1.5)); expect(kurz(b.gier - war.gier)).toBeCloseTo(0, 6); }
+        const weiter = mit(k, 0.6, bei(1.5)).gier - war.gier;
+        expect(weiter).toBeGreaterThan(0); expect(weiter).toBeLessThan(0.3);
+      }
+    });
+    it('läuft es genau hinter einem her, pendelt der Blick nicht', () => {
+      const k = new Menschkamera();
+      let max = 0;
+      for (let t = 0; t < 4; t += DT) max = Math.max(max, Math.abs(k.bild(DT, lage({ tempo: 4 }), QUER, false, bei(Math.PI + 0.2 * Math.sin(t * 6))).gier));
+      expect(max).toBeLessThan(0.05);
+    });
+  });
+
   it.each([-1, 1, -10, 10, 40])('folgt dem Finger genau, ohne Nachlauf und ohne Rest: %i Punkte je Bild', (px) => {
     const k = new Menschkamera();
     let war = laufe(k, 1, () => ({}));

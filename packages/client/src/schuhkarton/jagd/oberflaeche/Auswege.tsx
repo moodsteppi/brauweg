@@ -1,17 +1,18 @@
 /**
  * Zu jedem Ausgang ein kleiner grüner Pfeil: Steht der Ausgang im Bild, hängt sein Schild darüber, sonst klebt es ganz am Rand und zeigt
- * dorthin. Beide Rollen sehen dasselbe, das Alien muss ja wissen, was es bewacht. Solange Schlüssel fehlen, sind sie blass.
+ * dorthin. Das Alien sieht immer alle drei, es muss ja wissen, was es bewacht; Menschen nur, was sie schon gefunden haben. Solange Schlüssel oder
+ * Werkzeug fehlen, sind sie blass. Ein gelbes führt zu einem Werkzeug, das jemand liegen sah.
  *
  * Genauso, nur größer und rot, für alles, was beim Alien kaputt ist: Es muss hinlaufen und dort reparieren.
  *
  * Ist jemand im Garten, zeigen sie auf die Tore. Bewegt werden sie mit jedem Bild an React vorbei, wie der Wegpunkt. Vorgelesen wird nur
- * der Wegpunkt; vier Richtungen auf dem Bildschirm sagen ohne Bild nichts.
+ * der Wegpunkt; mehrere Richtungen auf dem Bildschirm sagen ohne Bild nichts.
  */
 import { useEffect, useRef, type MutableRefObject, type ReactNode } from 'react';
 
 import type { SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 
-import { Fluchtbild, Pannenbild } from './Bilder';
+import { Fluchtbild, Pannenbild, Werkzeugbild } from './Bilder';
 import { pannenort, richtung, type Ausweg, type Spielquelle } from './lage';
 import { platzAmSchirm, type Platz, type Raender, type Rahmen } from './Wegpunkt';
 
@@ -106,7 +107,7 @@ export function Auswege({ quelle, rolle, auswege, pannen = KEINE, davor = null, 
     <div ref={halter} className="skj-auswege" aria-hidden="true">
       {pannen.map((spiel) => <span key={spiel} data-art="panne" data-davor={spiel === davor || undefined}><i /><b><Pannenbild spiel={spiel} /></b></span>)}
       {auswege.map((a) => (
-        <span key={`${a.art}${a.nr}`} data-art={a.art} data-offen={a.offen || undefined} data-zu={a.zu || undefined}><i /><b><Fluchtbild /></b></span>
+        <span key={`${a.art}${a.nr}`} data-art={a.art} data-offen={a.offen || undefined} data-zu={a.zu || undefined}><i /><b>{a.werkzeug ? <Werkzeugbild art={a.werkzeug} /> : <Fluchtbild />}</b></span>
       ))}
     </div>
   );

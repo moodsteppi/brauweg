@@ -263,7 +263,7 @@ describe('Greifen im Haus', () => {
       ziel.set(x, (x + z) % 4, z);
       a.blick(ziel);
       a.hand(ziel, 1);
-      laufe({ aktualisieren: (dt) => { a.aktualisieren(dt); if (!platzDa(a.ort.x, a.ort.z, 1.55)) eng++; } }, 5, 1 / 30);
+      laufe({ aktualisieren: (dt) => { a.aktualisieren(dt); if (a.ort.hoehe === 0 && !platzDa(a.ort.x, a.ort.z, 1.55)) eng++; } }, 5, 1 / 30);
       const m = miss(ziel);
       if (m.kopf || m.nah > 0.35) fehler.push(`${x.toFixed(1)}/${ziel.y.toFixed(1)}/${z.toFixed(1)} ${JSON.stringify(m)}`);
     }

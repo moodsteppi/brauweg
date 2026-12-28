@@ -20,8 +20,8 @@ describe('Horchwarnung', () => {
     expect([60, an - VORHER - 0.05].map(art)).toEqual(['gleich', 'gleich']);
     expect([an - VORHER + 0.05, an, durch - 0.01].map(art)).toEqual(['jetzt', 'jetzt', 'jetzt']);
     expect([durch + 0.01, durch + 0.5, durch + 2].map(art)).toEqual([undefined, 'gut', undefined]);
-    // Zeit zum Anhalten bleibt auch dem, der direkt danebensteht: Die kleinen Wellen laufen vorweg.
-    expect(HORCHEN.anlauf).toBeGreaterThan(VORHER);
+    // Wer direkt danebensteht, liest den Befehl sofort und hat noch Zeit zum Anhalten: Die kleine Welle läuft vorweg.
+    expect(HORCHEN.anlauf + HORCHEN.nachsicht).toBeGreaterThan(0.7);
   });
   it('wer sich rührt, sieht, dass er zu hören ist; wer steht, dass es so gut ist', () => {
     const { s, an } = gehorcht(); s.zeit = an;

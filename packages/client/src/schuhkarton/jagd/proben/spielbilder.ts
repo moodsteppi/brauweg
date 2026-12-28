@@ -2,10 +2,10 @@
  * Feste Sichten für die Tests der Anzeige und für die Probeseite. Grundlage ist immer eine echte Runde; geändert wird nur, was das
  * Bild zeigen soll. So bleibt jedes Feld vorhanden, das die Sicht wirklich hat.
  */
-import { DURCHGAENGE, GLAESER, GLASMASS, KAESTEN, KASTENMASS } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { ABLAGEN, DURCHGAENGE, GLAESER, GLASMASS, KAESTEN, KASTENMASS, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import { LOECHER, TIEFE } from '@brauweg/schuhkarton-kern/jagd/tunnel';
-import type { DurchgangArt, DurchgangZustand, KnackArt, Knackaufgabe, KnackSicht, MenschId, MenschSicht, PflichtStufe, Punkt3, Sicht, SpielArt, Stelle } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { AusgangArt, DurchgangArt, DurchgangZustand, KnackArt, Knackaufgabe, KnackSicht, MenschId, MenschSicht, PflichtStufe, Punkt3, Sicht, SpielArt, Stelle } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { neueKnackaufgabe } from '@brauweg/schuhkarton-kern/jagd/knack/index';
 import { GLASSPIEL, KNACKSPIELE, SCHLAG } from '@brauweg/schuhkarton-kern/jagd/werte';
 
@@ -53,9 +53,18 @@ export function vor(s: Sicht, art: DurchgangArt, zustand: DurchgangZustand, fort
   stelle(s, d.a);
   Object.assign(s.durchgaenge[d.nr]!, { zustand, fortschritt });
 }
-/** Vor einem Ausgang mit Schlössern, und alle Schlüssel sind da. */
-function riegel(s: Sicht, art: DurchgangArt, auf = 0, fortschritt = 0): void {
-  vor(s, art, 'verriegelt', fortschritt);
+/** Das Werkzeug für diesen Ausgang: in der Tasche, oder es liegt auf dieser Ablage. */
+export function werkzeug(s: Sicht, fuer: AusgangArt, liegtAuf: number | null = null): void {
+  const art = WERKZEUG_FUER[fuer], { x, z } = ABLAGEN[liegtAuf ?? 0]!;
+  s.werkzeuge = [...s.werkzeuge.filter((w) => w.art !== art), { art, x, z, da: liegtAuf === null }];
+}
+/** Was die Menschen über die Ausgänge wissen: Diese drei gehen auf, die anderen sind vernagelt. */
+export function kenntAusgaenge(s: Sicht, ...moeglich: AusgangArt[]): void {
+  for (const d of DURCHGAENGE) if (d.hinaus) s.durchgaenge[d.nr]!.zustand = moeglich.some((a) => a === d.art) ? 'verriegelt' : 'zu';
+}
+/** Vor einem Ausgang mit Schlössern, und alle Schlüssel und das Werkzeug sind da. */
+function riegel(s: Sicht, art: AusgangArt, auf = 0, fortschritt = 0): void {
+  vor(s, art, 'verriegelt', fortschritt); werkzeug(s, art);
   s.durchgaenge.find((d) => DURCHGAENGE[d.nr]!.art === art)!.auf = auf;
   alleSchluessel(s);
 }
@@ -93,7 +102,11 @@ export const SPIELBILDER = {
   tresor: mensch((s) => { vorKasten(s); s.kaesten[1]!.auf = 1; knackt(s, { art: 'kasten', nr: 1 }, 'tresor'); }),
   draht: mensch((s) => { riegel(s, 'klappe', 1, 0.4); knackt(s, { art: 'ausgang', nr: KLAPPE }, 'draht'); }),
   wippe: mensch((s) => { riegel(s, 'klappe', 2, 0.5); knackt(s, { art: 'ausgang', nr: KLAPPE }, 'wippe'); }),
-  schluesselFehlen: mensch((s) => vor(s, 'klappe', 'verriegelt')),
+  schluesselFehlen: mensch((s) => { vor(s, 'klappe', 'verriegelt'); werkzeug(s, 'klappe'); }),
+  werkzeugFehlt: mensch((s) => { vor(s, 'mauerloch', 'verriegelt'); alleSchluessel(s); }),
+  vernagelt: mensch((s) => vor(s, 'oberlicht', 'zu')),
+  /** Zwei Werkzeuge in der Tasche, eines liegt noch herum, und alle drei Ausgänge sind gefunden. */
+  taschen: mensch((s) => { kenntAusgaenge(s, 'klappe', 'mauerloch', 'abfluss'); werkzeug(s, 'klappe'); werkzeug(s, 'mauerloch'); werkzeug(s, 'abfluss', 5); }),
   riegel: mensch((s) => riegel(s, 'klappe', 1, 0.5)),
   brett: mensch((s) => vor(s, 'brett', 'offen')),
   zu: mensch((s) => vor(s, 'brett', 'zu')),
@@ -101,6 +114,9 @@ export const SPIELBILDER = {
   fenster: mensch((s) => vor(s, 'fenster', 'offen')),
   luke: mensch((s) => vor(s, 'luke', 'offen')),
   gitter: mensch((s) => vor(s, 'gitter', 'offen')),
+  mauerloch: mensch((s) => vor(s, 'mauerloch', 'offen')),
+  oberlicht: mensch((s) => vor(s, 'oberlicht', 'offen')),
+  abfluss: mensch((s) => vor(s, 'abfluss', 'offen')),
   unterwegs: mensch((s) => { ich(s).gang = 2; ich(s).zustand = 'kriecht'; }),
   befreien: mensch((s) => { insGlas(s, 1, 0); stelle(s, AM_GLAS); }),
   befreit: mensch((s) => { insGlas(s, 1, 0); s.glaeser[0]!.fortschritt = 0.6; stelle(s, AM_GLAS); knackt(s, { art: 'glas', nr: 0 }, 'hebel'); }),

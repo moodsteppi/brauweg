@@ -11,7 +11,7 @@ import { GARTENTUEREN } from '@brauweg/schuhkarton-kern/jagd/grund';
 import type { Raum } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { amBoden, FARBE, FLECK, lage, type Anstrich, type Bastler, type Muster, type P2 } from '../../modelle/stil-haus';
-import { FENSTER, GITTER, GITTERBREITE, KLAPPE, KLAPPENBREITE, SCHEIBE, zettel } from './ausgaenge';
+import { ABFLUSS, FENSTER, GITTER, GITTERBREITE, KLAPPE, KLAPPENBREITE, LUKENMASS, MAUERLOCH, OBERLICHT, ROHRBREITE, SCHEIBE, TRUEMMERLOCH, zettel } from './ausgaenge';
 import { alsUmriss, AUSSENWAND, HOLZ, kasten, klecks, kreis, LEISTE, SCHNITT, SPURFARBEN, type Abteil, type Haus, type Kanten, type Zufall } from './formen';
 import { TUEROBEN } from './gartentueren';
 
@@ -51,6 +51,9 @@ const OEFFNUNGEN: readonly (Oeffnung & { achse: 'x' | 'z'; bei: number })[] = [
   }),
   { achse: 'x', bei: INNEN.x1, ...um(FENSTER.a.z, SCHEIBE.breite, SCHEIBE.unten, SCHEIBE.oben) },
   { achse: 'x', bei: INNEN.x0, ...um(GITTER.a.z, GITTERBREITE, 0, SCHNITT) },
+  { achse: 'z', bei: INNEN.z0, ...um(MAUERLOCH.a.x, TRUEMMERLOCH.breite, 0, TRUEMMERLOCH.hoch) },
+  { achse: 'z', bei: INNEN.z0, ...um(OBERLICHT.a.x, LUKENMASS.breite, LUKENMASS.unten, LUKENMASS.oben) },
+  { achse: 'x', bei: INNEN.x1, ...um(ABFLUSS.a.z, ROHRBREITE, 0, SCHNITT) },
 ];
 /** Die Öffnungen einer Seite, längs gemessen von ihrer linken Ecke aus. */
 interface Loch { a: number; b: number; unten: number; oben: number; art: Oeffnung['art'] }

@@ -4,7 +4,7 @@ import type { KnackZug } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { SCHLAG } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { describe, expect, it } from 'vitest';
 
-import { AlienUebung, ENTE, HAUSWAND, KASTENPLATZ, LICHTSCHALTER, MAUSWAND, MenschUebung, ALIENTISCH, TISCHGLAS, UEBUNGSPAUSE, UEBUNGSZEIT, type Eingabe } from './uebungslauf';
+import { AlienUebung, ENTE, FUNDPLATZ, HAUSWAND, KASTENPLATZ, LICHTSCHALTER, MAUSWAND, MenschUebung, ALIENTISCH, TISCHGLAS, UEBUNGSPAUSE, UEBUNGSZEIT, type Eingabe } from './uebungslauf';
 
 const DT = 1 / 20, STILL: Eingabe = { x: 0, z: 0, springen: false };
 const wuerfel = (n: number) => (): number => (n = (n * 1103515245 + 12345) % 2 ** 31) / 2 ** 31;
@@ -102,7 +102,14 @@ describe('Übung Mensch', () => {
     ueber({ ...STILL, z: 1 }); expect([u.aufgabe, u.zuruf?.text]).toEqual(['stillhalten', 'gehoert']);
     // Auch wer nur hüpft, ist zu hören.
     ueber(STILL, true); expect([u.aufgabe, u.zuruf?.text]).toEqual(['stillhalten', 'gehoert']);
-    ueber(STILL); expect(u.aufgabe).toBe('klappe');
+    ueber(STILL); expect(u.aufgabe).toBe('werkzeug');
+  });
+  it('vor der Haustür liegt der Schraubenzieher: Erst wer dort war, soll sie aufschrauben', () => {
+    const u = new MenschUebung(wuerfel(3));
+    Object.assign(u, { n: 5 }); u.figur.x = FUNDPLATZ.x - 1.5;
+    u.schritt(DT, STILL); expect(u.aufgabe).toBe('werkzeug');
+    for (let i = 0; i < 60 && u.aufgabe === 'werkzeug'; i++) u.schritt(DT, { ...STILL, x: 1 });
+    expect(u.aufgabe).toBe('klappe'); expect(u.figur.x).toBeLessThan(HAUSWAND);
   });
   it('wer beim Knacken losläuft, hört auf; was geschafft ist, bleibt', () => {
     const u = amKasten();

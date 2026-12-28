@@ -136,7 +136,7 @@ describe('Zuordnung', () => {
   });
 
   it('jeder Klang wird gebraucht: von einem Vorfall oder einem Zustand', () => {
-    const da = new Set<string>(['nesteln', 'aufschrauben', 'zappeln', 'kessel_pfeift', 'klettern', 'alien_schritt', 'alien_schritt_selbst', ...FAELLE.flatMap(({ e, u }) => klaengeZu(e, u))]);
+    const da = new Set<string>(['nesteln', 'aufschrauben', 'zappeln', 'kessel_pfeift', 'klettern', 'alien_schritt', 'alien_landet', 'alien_schritt_selbst', ...FAELLE.flatMap(({ e, u }) => klaengeZu(e, u))]);
     expect(KLANGNAMEN.filter((n) => !da.has(n))).toEqual([]);
   });
 
@@ -226,6 +226,12 @@ describe('Schritte des Alien', () => {
     const fremd = miss('alien_schritt'), selbst = miss('alien_schritt_selbst');
     expect(selbst.lautheit).toBeLessThan(fremd.lautheit - 4);
     expect(selbst.lautheit - selbst.hell).toBeGreaterThan(fremd.lautheit - fremd.hell);
+  });
+  it('sind dumpf, auch auf dem Handy noch zu hören, und nach dem Satz über eine Mauer kracht es länger', () => {
+    const schritt = miss('alien_schritt'), da = miss('alien_da');
+    expect(schritt.lautheit - schritt.hell).toBeGreaterThan(da.lautheit - da.hell);
+    expect(schritt.hell).toBeGreaterThan(-34);
+    expect(laenge(KLAENGE.alien_landet.baue(zufallAus(1)))).toBeGreaterThan(laenge(KLAENGE.alien_schritt.baue(zufallAus(1))));
   });
   it('reihen sich auch im Lauf, ohne dass einer fehlt', () => {
     for (const n of ['alien_schritt', 'alien_schritt_selbst'] as const) expect(KLAENGE[n].pause).toBeLessThan(0.2);

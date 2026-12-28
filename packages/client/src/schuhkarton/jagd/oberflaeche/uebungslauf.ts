@@ -19,7 +19,7 @@ export const UEBUNGSZEIT = 90;
 /** So lange stehen die kurzen Zurufe zwischendurch (Sekunden). */
 const ZURUFDAUER = 2;
 
-export const MENSCH_AUFGABEN = ['laufen', 'verstecken', 'kasten', 'geheimweg', 'stillhalten', 'klappe'] as const;
+export const MENSCH_AUFGABEN = ['laufen', 'verstecken', 'kasten', 'geheimweg', 'stillhalten', 'werkzeug', 'klappe'] as const;
 export const ALIEN_AUFGABEN = ['horchen', 'greifen', 'glas', 'heben', 'abstellen', 'schlagen', 'benommen', 'panne'] as const;
 export type Aufgabe = (typeof MENSCH_AUFGABEN)[number] | (typeof ALIEN_AUFGABEN)[number];
 export type Ausgang = 'geschafft' | 'zeitUm' | null;
@@ -37,6 +37,8 @@ export const TISCHPLATZ = { x: 8.3, z: 2, b: DINGMASS.tisch.b * 0.75, t: 1.8, h:
 export const KASTENPLATZ = { x: 11.6, z: 1.6 } as const;
 /** Auf dieser Linie steht die Wand zum nächsten Zimmer mit dem Mauseloch. */
 export const MAUSWAND = 13.5;
+/** Dahinter liegt der Schraubenzieher für die Klappe. Wer nah genug herankommt, hat ihn, wie in der Runde. */
+export const FUNDPLATZ = { x: 15.2, z: 2 } as const;
 /** Auf dieser Linie steht die Hauswand; hindurch geht es nur unten. */
 export const HAUSWAND = 17;
 const FEST: readonly Flaeche[] = [
@@ -196,6 +198,7 @@ export class MenschUebung {
       case 'kasten': return this.schloesser.kasten.auf >= RIEGEL.kasten.length;
       case 'geheimweg': return f.x > MAUSWAND + WANDABSTAND;
       case 'stillhalten': return this.hielt && this.welle === null;
+      case 'werkzeug': return Math.abs(f.x - FUNDPLATZ.x) < 0.5;
       case 'klappe': return !this.gang && f.x > HAUSWAND;
     }
   }

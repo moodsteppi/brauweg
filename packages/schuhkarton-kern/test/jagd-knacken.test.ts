@@ -10,7 +10,7 @@ import type { KnackArt, KnackZug, LattenAufgabe, Mensch, Punkt3, SchlossAufgabe 
 import { versetze } from '../src/jagd/welt.js';
 import { DT, HORCHEN, KNACK, KNACKEN, KNACKSPIELE, TAKT } from '../src/jagd/werte.js';
 import { zufallAus } from '../src/zufall.js';
-import { GEUEBT, HAUS, falscherZug, gemeldet, gib, knackeBis, knackSicht, runde, takte } from './jagd-hilfe.js';
+import { GEUEBT, HAUS, falscherZug, gemeldet, gib, knackSicht, knackeBis, ruesteAus, runde, takte } from './jagd-hilfe.js';
 
 /** Eine freie Stelle vor diesem Kästchen. */
 const davor = (nr: number): Punkt3 => {
@@ -125,7 +125,7 @@ test('Am Glas gibt es immer den Hebel, am Ausgang keinen', () => {
   r.schritt();
   assert.equal(g!.knack!.aufgabe.art, 'hebel');
   const s = runde(1), aus = s.welt.durchgaenge.find((d) => DURCHGAENGE[d.nr]!.hinaus && d.zustand === 'verriegelt')!, h = s.welt.menschen[0]!;
-  s.welt.schluessel.da = s.welt.schluessel.noetig;
+  ruesteAus(s);
   versetze(h, DURCHGAENGE[aus.nr]!.a);
   assert.ok(s.handeln(1, { art: 'tun' }));
   s.schritt();

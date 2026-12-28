@@ -7,8 +7,8 @@
  * Gehalten wird nichts. Mit voller Hand heißt Tippen: dorthin und loslassen. Über einem Glas lässt sie einen Menschen von allein los. Mit einem
  * Ding in der Hand fängt sie niemanden; nach dem Abstellen hat sie kurz Pause (dinge.ts).
  * Wer an einer Hecke hängt, hält sich fest: Das dauert länger, und lässt er rechtzeitig los, greift sie in die Ranken und hängt darin (rankenPause).
- * Zeigt der Finger in ein anderes Zimmer oder in den Garten, geht sie durch die Tür (handweg in arena.ts). Ein Ding trägt sie nicht hinaus: Im
- * Garten soll sich niemand verstecken können.
+ * Zeigt der Finger in ein anderes Zimmer oder in den Garten, geht sie geradeaus über die Mauern hinweg; sehen und packen kann sie weiterhin nur,
+ * wovon keine Mauer sie trennt. Ein Ding trägt sie nicht hinaus: Im Garten soll sich niemand verstecken können.
  *
  * Aktionen: { art: 'greifen', x, z }. { art: 'hand' } hat runde.ts schon in alien.handZiel übersetzt.
  * Schreibt: alien.hand, griff, ablage, anlauf, traegt, griffPause, fehlgriffBis; haelt und die Dinge über dinge.ts.
@@ -17,7 +17,7 @@
  * Entwischt ihr jemand, egal wie, hat sie Pause: Sonst packte sie ihn im Fallen gleich wieder.
  * Zahlen: ALIEN, DINGWERTE, PANNE.
  */
-import { DINGE, DINGMASS, GLASMASS, INNEN, WAND, amHohenVorbei, dingUnter, freieSicht, handweg, istFrei, klemme, kreisGegen, obersteFlaeche } from './arena.js';
+import { DINGE, DINGMASS, GLASMASS, INNEN, WAND, amHohenVorbei, dingUnter, freieSicht, istFrei, klemme, kreisGegen, obersteFlaeche } from './arena.js';
 import { wirdGefuehrt } from './bewegung.js';
 import { HINDERNISSE } from './grund.js';
 import { dingweise, hebe, stelleAb, wehe } from './dinge.js';
@@ -105,10 +105,9 @@ export const alienHand: RegelteilFabrik = () => {
   }
 
   function bewegen({ welt, fest }: Kontext, dt: number): void {
-    const a = welt.alien, eilt = a.griff !== null || a.anlauf !== null, ziel = handweg(a.hand, amHohenVorbei(zielVon(welt)));
+    const a = welt.alien, eilt = a.griff !== null || a.anlauf !== null, ziel = amHohenVorbei(zielVon(welt));
     const tempo = ALIEN.handTempo * (eilt ? ALIEN.sprint : 1) * (stoert(welt, 'langsam') ? PANNE.langsam : 1);
     const s = handSchritt(a.hand, v, ziel, dt, tempo, ALIEN.handKraft * (eilt ? 2 * ALIEN.sprint : 1));
-    s.ort = amHohenVorbei(s.ort);
     // Sie steigt vor der Kante, nicht erst darüber.
     const weg = abstand(ziel, s.ort), weit = Math.min(weg, tempo * ALIEN.voraus);
     let hoehe = flaechenHoehe(s.ort, fest);

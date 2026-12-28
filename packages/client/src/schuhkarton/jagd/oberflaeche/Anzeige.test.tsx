@@ -9,7 +9,7 @@ import { setzeSprachwahl } from '../../../i18n';
 import de from '../../../i18n/de/schuhkarton-jagd';
 import en from '../../../i18n/en/schuhkarton-jagd';
 import { vergissVibration } from '../../oberflaeche/fuehlbar';
-import { SPIELBILDER, alleSchluessel, bildsicht, insGlas, istFrei, kaputt, pflicht, vor, type Bildname } from '../proben/spielbilder';
+import { SPIELBILDER, alleSchluessel, bildsicht, insGlas, istFrei, kaputt, kenntAusgaenge, pflicht, vor, werkzeug, type Bildname } from '../proben/spielbilder';
 import { Anzeige } from './Anzeige';
 import { STILLE, type Gehoert } from './hinweis';
 import { ECHO_S } from './Horchpfeile';
@@ -73,8 +73,8 @@ describe('Wenig auf dem Schirm', () => {
 
 describe('Mensch', () => {
   it.each<[Bildname, string[]]>([
-    ['mensch', ['Springen']], ['zu', ['Springen']], ['schluesselFehlen', ['Springen']], ['kasten', ['Knacken', 'Springen']], ['riegel', ['Knacken', 'Springen']], ['brett', ['Runter', 'Springen']], ['unterLoch', ['Hoch', 'Springen']], ['tunnel', ['Springen']], ['garten', ['Springen']], ['glasspiel', []],
-    ['klappe', ['Raus!', 'Springen']], ['fenster', ['Raus!', 'Springen']], ['luke', ['Raus!', 'Springen']], ['gitter', ['Raus!', 'Springen']],
+    ['mensch', ['Springen']], ['zu', ['Springen']], ['schluesselFehlen', ['Springen']], ['werkzeugFehlt', ['Springen']], ['vernagelt', ['Springen']], ['kasten', ['Knacken', 'Springen']], ['riegel', ['Knacken', 'Springen']], ['brett', ['Runter', 'Springen']], ['unterLoch', ['Hoch', 'Springen']], ['tunnel', ['Springen']], ['garten', ['Springen']], ['glasspiel', []],
+    ['klappe', ['Raus!', 'Springen']], ['fenster', ['Raus!', 'Springen']], ['luke', ['Raus!', 'Springen']], ['gitter', ['Raus!', 'Springen']], ['mauerloch', ['Raus!', 'Springen']], ['oberlicht', ['Raus!', 'Springen']], ['abfluss', ['Raus!', 'Springen']],
     ['befreien', ['Befreien', 'Springen']], ['hand', ['Zappeln']], ['hilfe', ['Helfen']], ['imGlas', []], ['unterwegs', []], ['liegt', []], ['frei', []],
   ])('%s: %j', (name, soll) => { zeige(name); expect(knoepfe()).toEqual(soll); });
 
@@ -112,6 +112,12 @@ describe('Mensch', () => {
     spaeter((s) => { alleSchluessel(s); s.schluessel.da++; });
     expect(document.querySelector('.skj-schluessel')!.textContent).toBe(`${n}/${n}`); expect(document.querySelector('.skj-schluessel')!.hasAttribute('data-alle')).toBe(true);
   });
+  it('welche Werkzeuge man braucht, steht als Bilder da, und wer nichts sieht, hört es', () => {
+    zeige('mensch'); expect(document.querySelector('.skj-taschen')).toBeNull(); cleanup();
+    zeige('taschen');
+    expect([...document.querySelectorAll('.skj-taschen i')].map((i) => i.getAttribute('data-stand'))).toEqual(['da', 'da', 'liegt']);
+    screen.getByRole('img', { name: 'Ihr habt: Schraubenzieher, Spitzhacke. Es fehlt: Pömpel' });
+  });
   it('in der Hand gibt es nur einen Knopf, und jeder Druck zappelt', () => {
     zeige('hand');
     druecke(/Zappeln/); lass(/Zappeln/); druecke(/Zappeln/); taste('Space');
@@ -147,8 +153,9 @@ describe('Hinweise', () => {
   it('erst die Schlüssel, dann der Ausgang; dazwischen ist Ruhe', () => {
     zeige('mensch');
     expect(hinweise()).toEqual([`Sucht ${jetzt!.schluessel.noetig} Schlüssel! Folge dem Zeichen.`]);
-    spaeter((s) => { s.zeit = 12; }); expect(hinweise()).toEqual([]);
-    spaeter((s) => { s.zeit = 60; alleSchluessel(s); }); expect(hinweise()).toEqual(['Alle Schlüssel da! Knackt einen Ausgang.']);
+    spaeter((s) => { s.zeit = 12; }); expect(hinweise()).toEqual([de['schuhkarton.jagd.hinweis.erkunden']]);
+    spaeter((s) => { s.zeit = 20; }); expect(hinweise()).toEqual([]);
+    spaeter((s) => { kenntAusgaenge(s, 'klappe'); werkzeug(s, 'klappe'); }); spaeter((s) => { s.zeit = 60; alleSchluessel(s); }); expect(hinweise()).toEqual(['Alle Schlüssel da! Knackt einen Ausgang.']);
     spaeter((s) => { s.zeit = 70; }); expect(hinweise()).toEqual([]);
   });
   it('eine Panne beim Alien: erst was los ist, dann groß „Es repariert, lauf!“, dann die Rückkehr', () => {

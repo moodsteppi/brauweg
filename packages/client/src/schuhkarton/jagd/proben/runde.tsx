@@ -2,8 +2,8 @@
  * Eine Runde Fangjagd ohne Server, zum Spielen, Ansehen und Messen. Schalter in der Adresse:
  *   rolle=mensch|alien   menschen=1..3   guete=hoch|niedrig   startwert=<Zahl>
  *   lage=start|haus|wohn|kueche|schlaf|werk|tuer|garten|hindernis|tor|ausbruch|tunnel|tunnellang|tunnelhorchen|loch|tisch|busch|schnee|farbe|kasten|klappe|fenster|luke|gitter|kriechen|mauseloch|
- *        hand|heben|wehen|schlag|liegt|truemmer|dunkel|rauch|kommt|glas|weit|voll|pflicht|horchen|spuren   stellt eine
- *        Szene, dazu klettern|krach|streich|station|davor|raus|selbstraus (nr=<Zahl> wählt Krachmacher oder Streich); `weit` ist die Übersicht des Alien, `voll` das teuerste Bild, bei `horchen` klopft es alle vier Sekunden
+ *        hand|heben|wehen|schlag|satz|liegt|truemmer|dunkel|rauch|kommt|glas|weit|voll|pflicht|horchen|spuren   stellt eine
+ *        Szene, dazu ausgang (art=klappe|fenster|luke|gitter|mauerloch|oberlicht|abfluss und stand=frage|nichts|gefunden|bereit|offen), hinaus (art=…), werkzeuge, klettern|krach|streich|station|davor|raus|selbstraus (nr=<Zahl> wählt Krachmacher oder Streich); `weit` ist die Übersicht des Alien, `voll` das teuerste Bild, bei `horchen` klopft es alle vier Sekunden
  *   offen=1              alle Durchgänge stehen offen
  *   nurbild=1            ohne Anzeige und Eingabe, zum Ansehen des Hauses
  *   ab=<Sekunden>        so weit vorspulen
@@ -12,13 +12,13 @@
  */
 import { createRoot } from 'react-dom/client';
 
-import { DURCHGAENGE, STATIONEN, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { AUSGAENGE, DURCHGAENGE, STATIONEN, STREICHE, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { beginneGang, neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import { KRACHMACHER } from '@brauweg/schuhkarton-kern/jagd/krach';
 import { leseAktion } from '@brauweg/schuhkarton-kern/jagd/protokoll';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import { TIEFE } from '@brauweg/schuhkarton-kern/jagd/tunnel';
-import type { Aktion, Durchgang, DurchgangArt, Rolle, Sicht, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { Aktion, AusgangArt, Durchgang, DurchgangArt, Rolle, Sicht, SpielArt, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { TAKT } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { wirfUm } from '@brauweg/schuhkarton-kern/jagd/welt';
 
@@ -58,7 +58,8 @@ const istDa = (x = 27, z = 34): void => { welt.alien.pflicht = null; Object.assi
 const panne = (spiel: SpielArt): void => { welt.alien.pannen = [{ spiel, seit: welt.zeit }]; };
 /** Der nächste Griff und der nächste Schlag gehen sofort. */
 const bereit = (): void => { Object.assign(welt.alien, { griffPause: 0, schlagPause: 0, horchPause: 0 }); };
-const oeffne = (nr: number, auf = 0): void => { Object.assign(welt.durchgaenge[nr]!, { zustand: 'verriegelt', auf }); for (const k of welt.kaesten) if (k.zustand === 'zu') k.zustand = 'offen'; welt.schluessel.da = welt.schluessel.noetig; };
+const inDieTasche = (art: WerkzeugArt): void => { const w = welt.werkzeuge.find((e) => e.art === art); if (w) Object.assign(w, { gesehen: true, da: true }); else welt.werkzeuge.push({ art, x: 0, z: 0, gesehen: true, da: true }); };
+const oeffne = (nr: number, auf = 0): void => { Object.assign(welt.durchgaenge[nr]!, { zustand: 'verriegelt', auf, entdeckt: true }); inDieTasche(WERKZEUG_FUER[DURCHGAENGE[nr]!.art as AusgangArt]); for (const k of welt.kaesten) if (k.zustand === 'zu') k.zustand = 'offen'; welt.schluessel.da = welt.schluessel.noetig; };
 /** Alle Schlüssel sind da, und jeder Ausgang lässt sich aufschließen. */
 const alleDa = (): void => { for (const d of welt.durchgaenge) if (DURCHGAENGE[d.nr]!.hinaus) oeffne(d.nr); };
 /** Drückt in jeder Sekunde einmal „Tun“, bis etwas daraus wird. */
@@ -109,6 +110,25 @@ const LAGEN: Record<string, () => (() => void) | void> = {
   fenster: () => { istDa(58, 32); oeffne(gang('fenster').nr); setze(0, gang('fenster').a.x, gang('fenster').a.y, gang('fenster').a.z, Math.PI / 2); return tutImmer(); },
   luke: () => { istDa(12, 16); oeffne(gang('luke').nr); setze(0, gang('luke').a.x + 0.4, 0, gang('luke').a.z, -Math.PI / 2); return tutImmer(); },
   gitter: () => { istDa(10, 36); oeffne(gang('gitter').nr, 2); setze(0, gang('gitter').a.x + 0.6, 0, gang('gitter').a.z, -Math.PI / 2); return tutImmer(); },
+  // Fünf Meter vor einem Ausgang, in jedem Zustand, den er haben kann.
+  ausgang: () => {
+    const d = gang((wahl.get('art') ?? 'mauerloch') as AusgangArt), stand = wahl.get('stand') ?? 'frage', weit = zahl('weit', 5), { a } = d, quer = d.b.x - a.x, dx = Math.abs(quer) > 1 ? -Math.sign(quer) : 0;
+    istDa(34, a.z < 24 ? 40 : 8);
+    for (const e of AUSGAENGE) Object.assign(welt.durchgaenge[e.nr]!, { zustand: 'zu', entdeckt: true });
+    welt.werkzeuge.length = 0;
+    if (stand === 'bereit' || stand === 'offen') oeffne(d.nr);
+    if (stand === 'offen') welt.durchgaenge[d.nr]!.zustand = 'offen';
+    if (stand === 'gefunden') welt.durchgaenge[d.nr]!.zustand = 'verriegelt';
+    setze(0, a.x + dx * weit, 0, a.z + (dx ? 0 : weit), dx ? (dx < 0 ? Math.PI / 2 : -Math.PI / 2) : Math.PI);
+    return () => { if (stand === 'frage') welt.durchgaenge[d.nr]!.entdeckt = false; };
+  },
+  // Durch einen Ausgang hinaus, immer wieder.
+  hinaus: () => { const d = gang((wahl.get('art') ?? 'mauerloch') as AusgangArt); istDa(34, d.a.z < 24 ? 40 : 8); alleDa(); welt.durchgaenge[d.nr]!.zustand = 'offen'; setze(0, d.a.x, d.a.y, d.a.z, 0); return gehtHindurch(d.nr); },
+  // Alle sieben Werkzeuge nebeneinander auf dem Boden, so nah, dass man sie sieht und nicht aufhebt.
+  werkzeuge: () => {
+    istDa(54, 34); setze(0, 25, 0, 42, Math.PI); welt.werkzeuge.length = 0;
+    for (const [i, art] of Object.values(WERKZEUG_FUER).entries()) welt.werkzeuge.push({ art, x: 20.4 + (i % 4) * 3, z: i < 4 ? 36.6 : 33.6, gesehen: true, da: false });
+  },
   kriechen: () => { istDa(26, 20); setze(0, DURCHGAENGE[0]!.a.x, 0, DURCHGAENGE[0]!.a.z, Math.PI); return gehtHindurch(0); },
   mauseloch: () => { istDa(28, 36); setze(0, 32.4, 0, 43, Math.PI / 2); setze(1, 34, 0, 43); },
   // Vor der Hand; im Wechsel schwebt sie, holt aus und greift daneben.
@@ -148,6 +168,8 @@ const LAGEN: Record<string, () => (() => void) | void> = {
   rauch: () => { istDa(50, 34); panne('suppe'); setze(0, 47, 0, 38, 1.9); },
   // Es läuft zwischen zwei Zimmern hin und her.
   kommt: () => { istDa(26, 32); setze(0, 22, 0, 30, 0.4); return () => { if (rolle === 'mensch') { const t = welt.zeit % 16; if (t < 8) handUeber(40, 34); else handUeber(27, 32); } }; },
+  // Seine Hand wechselt über die Mauer hinweg das Zimmer; der Körper springt hinterher.
+  satz: () => { istDa(60, 14); setze(0, 50, 0, 41, 2.5); return () => { if (rolle === 'mensch') { if (welt.zeit % 8 < 4) handUeber(60, 14); else handUeber(58, 34); } }; },
   // Es hat ihn in der Hand und lässt ihn gleich ins Glas fallen: So beginnt auch sein Spiel darin.
   glas: () => {
     istDa();
@@ -201,7 +223,7 @@ const LAGEN: Record<string, () => (() => void) | void> = {
   // Das Licht ist aus und das Alien geht hin; ab da laufen alle drei Stufen von selbst.
   pflicht: () => { istDa(STATIONEN.kabel.x, STATIONEN.kabel.z); panne('kabel'); setze(0, 44, 0, 14, 1.9); runde.handeln(0, { art: 'reparieren', spiel: 'kabel' }); },
 };
-if (wahl.get('offen') === '1') for (const d of welt.durchgaenge) d.zustand = 'offen';
+if (wahl.get('offen') === '1') for (const d of welt.durchgaenge) { d.zustand = 'offen'; d.entdeckt = true; }
 const fuehren = LAGEN[lage]?.() ?? (() => undefined);
 
 const spaeter = (f: () => void): void => {

@@ -41,36 +41,40 @@ test('beim Anpfiff repariert es schon etwas, ohne dass etwas stört, und steht d
   }
 });
 
-test('Pannen: die erste bald, die nächsten in Abständen, höchstens zwei zugleich, keine am Ende, und das Licht ist früh dran', () => {
+test('Pannen kommen selten: nie zwei zugleich, die nächste erst lange nach der Rückkehr, keine am Ende, und das Licht ist früh dran', () => {
   const gesehen = new Set<SpielArt>();
   let alle = 0, lichtZuerst = 0;
-  for (let s = 1; s <= 16; s++) {
-    const r = runde(2, s), { alien } = r.welt, beginn = alien.pflicht!.spiel;
+  const runden = 24;
+  for (let s = 1; s <= runden; s++) {
+    const r = runde(2, s), { alien } = r.welt, beginn = alien.pflicht!.spiel, zeiten: { spiel: SpielArt; ruhe: number }[] = [];
     bis(r, () => stufe(r) === null);
-    const da = r.welt.zeit, zeiten: { spiel: SpielArt; um: number }[] = [];
-    let vorher = 0;
+    let da = r.welt.zeit, vorher = 0;
     while (!r.vorbei) {
       r.schritt();
-      assert.ok(alien.pannen.length <= PANNE.hoechstens && new Set(alien.pannen.map((p) => STOERT[p.spiel])).size === alien.pannen.length, 'nie zwei, die gleich stören');
-      if (alien.pannen.length > vorher) zeiten.push({ spiel: alien.pannen.at(-1)!.spiel, um: r.welt.zeit });
+      assert.ok(alien.pannen.length <= 1, 'nie zwei zugleich');
+      if (alien.pannen.length > vorher) {
+        zeiten.push({ spiel: alien.pannen[0]!.spiel, ruhe: r.welt.zeit - da });
+        assert.ok(r.welt.zeit <= RUNDE.dauer - PANNE.keineVorEnde + DT);
+        // Es geht sofort hin und ist so schnell fertig, wie es darf: Mehr Pannen kann es in einer Runde nicht geben.
+        repariere(r, alien.pannen[0]!.spiel);
+        bis(r, () => stufe(r) === 'weg');
+        loese(r);
+        bis(r, () => stufe(r) === null);
+        da = r.welt.zeit;
+      }
       vorher = alien.pannen.length;
-      // Es repariert nach einer Weile die ältere und bleibt so lange weg, wie es geht.
-      if (alien.pannen.length === PANNE.hoechstens && !alien.pflicht && r.welt.takt % 100 === 0) alien.pannen.shift(), vorher--;
     }
-    assert.ok(zeiten[0]!.um - da >= PANNE.erste.von - DT && zeiten[0]!.um - da <= PANNE.erste.bis + DT, `${zeiten[0]!.um - da}`);
-    for (const [i, z] of zeiten.entries()) {
-      if (i > 0) assert.ok(z.um - zeiten[i - 1]!.um >= PANNE.naechste.von - DT, `${z.um - zeiten[i - 1]!.um}`);
-      assert.ok(z.um <= RUNDE.dauer - PANNE.keineVorEnde + DT);
-    }
-    assert.ok(zeiten.slice(0, 2).some((z) => STOERT[z.spiel] === 'dunkel'), 'das Licht geht als Erstes oder Zweites aus');
+    for (const [i, { ruhe }] of zeiten.entries()) { const { von, bis: hoechstens } = i === 0 ? PANNE.erste : PANNE.naechste; assert.ok(ruhe >= von - DT && ruhe <= hoechstens + 2 * DT, `${i}: ${ruhe}`); }
+    assert.ok(zeiten.length >= 1 && zeiten.length <= 3, `${zeiten.length} Pannen in einer Runde`);
+    if (zeiten[1]) assert.ok(zeiten.slice(0, 2).some((z) => STOERT[z.spiel] === 'dunkel'), 'das Licht geht als Erstes oder Zweites aus');
     if (STOERT[zeiten[0]!.spiel] === 'dunkel') lichtZuerst++;
-    // Fünf andere liegen dazwischen, bis eines wiederkommt; das vom Anpfiff zählt mit.
     const folge = [beginn, ...zeiten.map((z) => z.spiel)];
-    folge.forEach((spiel, i) => { gesehen.add(spiel); assert.ok(!folge.slice(Math.max(0, i - PANNE.andereDazwischen), i).includes(spiel), `${folge}`); });
+    folge.forEach((spiel) => gesehen.add(spiel));
+    assert.equal(new Set(folge).size, folge.length, `${folge}`);
     alle += zeiten.length;
   }
-  assert.ok(alle >= 16 * 2 && lichtZuerst > 4, `${alle} ${lichtZuerst}`);
-  assert.deepEqual([...gesehen].sort(), [...VON_ALLEIN].sort(), 'in 16 Runden kommt jedes vor, nur der Schalter nie von allein');
+  assert.ok(alle <= runden * 2.5 && lichtZuerst > runden / 4, `${alle} ${lichtZuerst}`);
+  assert.deepEqual([...gesehen].sort(), [...VON_ALLEIN].sort(), 'jedes kommt vor, nur der Schalter nie von allein');
 });
 
 test('was kaputt ist, bleibt es, bis das Alien hingeht: Dableiben darf es, solange es will', () => {
@@ -144,7 +148,7 @@ test('der Weg: kurz hinhocken, das Spiel, heil, 1,5 s zurück, und die Hand ist 
   }
 });
 
-test('schafft es das Spiel nicht, ist es nach 22 s wieder da, und die Panne ist es auch noch', () => {
+test('schafft es das Spiel nicht, ist es nach 15 s wieder da, und die Panne ist es auch noch', () => {
   const r = mitPanne('fliege');
   repariere(r, 'fliege');
   bis(r, () => stufe(r) === 'weg');
@@ -157,19 +161,25 @@ test('schafft es das Spiel nicht, ist es nach 22 s wieder da, und die Panne ist 
   assert.ok(repariere(r, 'fliege'), 'und gleich noch einmal');
 });
 
-test('kaum zurück, geht nicht sofort das Nächste kaputt', () => {
-  for (let s = 1; s <= 10; s++) {
+test('auch nach dem Reparieren eines Streichs hat es so lange Ruhe wie nach einer eigenen Panne', () => {
+  for (let s = 1; s <= 6; s++) {
     const r = rundeMitAlien(2, s), { alien } = r.welt;
-    bis(r, () => alien.pannen.length > 0);
-    repariere(r, alien.pannen[0]!.spiel);
+    stoere(r, 'schalter');
+    repariere(r, 'schalter');
     bis(r, () => stufe(r) === 'weg');
-    takte(r, 40);
     loese(r);
     bis(r, () => stufe(r) === null);
     const da = r.welt.zeit;
     bis(r, () => alien.pannen.length > 0);
-    assert.ok(r.welt.zeit - da >= PANNE.erste.von - DT, `${r.welt.zeit - da}`);
+    assert.ok(r.welt.zeit - da >= PANNE.naechste.von - DT, `${r.welt.zeit - da}`);
   }
+});
+
+test('lässt es etwas kaputt, kommt nichts Neues dazu', () => {
+  const r = rundeMitAlien(2), { alien } = r.welt;
+  bis(r, () => alien.pannen.length > 0);
+  const erste = alien.pannen[0]!;
+  while (!r.vorbei) { r.schritt(); assert.deepEqual(alien.pannen, [erste]); }
 });
 
 // ---------------------------------------------------------------- Was eine Panne kostet
@@ -247,7 +257,7 @@ test('solange es weg ist, tut die Hand nichts', () => {
   assert.equal(r.handeln(0, versuche[0]!), true, 'danach wieder');
 });
 
-test('nach 22 s ist Schluss, vor 4 s geht es nie zurück, beim Anpfiff nicht vor 9 s; unter 8 s fertig hört es danach ein Flüstern', () => {
+test('nach 15 s ist Schluss, vor 4 s geht es nie zurück, beim Anpfiff nicht vor 8 s; unter 8 s fertig hört es danach ein Flüstern', () => {
   /** Löst das Spiel `nach` so vielen Sekunden (oder gar nicht) und misst. */
   const messe = (nach: number | null, erstes: boolean): { weg: number; schnell: boolean[]; horcht: boolean } => {
     const r = erstes ? runde(3, 5) : mitPanne('suppe', 3);
@@ -277,7 +287,7 @@ test('nach 22 s ist Schluss, vor 4 s geht es nie zurück, beim Anpfiff nicht vor
   fertig(12, false, 12.05, [false]);
   fertig(null, true, WEG.vorsprungHoechstens, []);
   fertig(2, true, WEG.vorsprung, [true]);
-  fertig(12, true, 12.05, [false]);
+  fertig(11, true, 11.05, [false]);
 });
 
 // ---------------------------------------------------------------- Was das Alien so lange erfährt
@@ -343,7 +353,7 @@ test('während es weg ist, steht in seiner Sicht nichts aus dem Haus; die Gegenp
   let geht = 0;
   while (stufe(r) !== null) { leben(); pruefe(); r.schritt(); if (!geht && istWeg(r.welt)) geht = r.welt.zeit; }
   const da = r.welt.zeit;
-  assert.ok(wegTakte > 400);
+  assert.ok(wegTakte > 250);
   assert.deepEqual([...gefunden].sort(), [...VERRAETER].sort(), 'ohne die Sperre stünde all das darin');
   // Wieder da: Es sieht das Haus, aber nichts, was in der Zwischenzeit geschah, kommt nach.
   r.welt.alien.pannen = [];
@@ -364,7 +374,7 @@ test('zwei Runden, in denen die Menschen Verschiedenes tun: Das Alien bekommt, s
     a = still.letztesEreignis; b = wild.letztesEreignis;
     still.schritt(); wild.schritt();
   }
-  assert.ok(verschieden > 400, 'die Runden unterscheiden sich gar nicht, der Test prüft nichts');
+  assert.ok(verschieden > 250, 'die Runden unterscheiden sich gar nicht, der Test prüft nichts');
 });
 
 test('wer entkommt, meldet sich sofort; alles andere im Stand bleibt wie beim Weggehen', () => {

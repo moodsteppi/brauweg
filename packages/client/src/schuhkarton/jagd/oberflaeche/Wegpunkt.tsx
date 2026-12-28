@@ -6,7 +6,7 @@
  */
 import { useEffect, useRef, type MutableRefObject, type ReactNode } from 'react';
 
-import { Ausgangbild, Schluesselbild, Torbild } from './Bilder';
+import { Ausgangbild, Fragebild, Schluesselbild, Torbild, Werkzeugbild } from './Bilder';
 import type { Spielquelle, Ziel } from './lage';
 import { zielSatz } from './texte';
 
@@ -66,7 +66,7 @@ export function Wegpunkt({ quelle, ziel, platz }: { quelle: Spielquelle; ziel: Z
   }, [quelle, platz]);
   return (
     <p ref={zeichen} className="skj-wegpunkt" data-art={ziel.art} role="img" aria-label={zielSatz(ziel)}>
-      <i /><span>{ziel.art === 'schluessel' ? <Schluesselbild /> : ziel.art === 'tor' ? <Torbild /> : <Ausgangbild />}<b>{ziel.weit} m</b></span>
+      <i /><span>{ziel.art === 'schluessel' ? <Schluesselbild /> : ziel.art === 'tor' ? <Torbild /> : ziel.art === 'suche' ? <Fragebild /> : ziel.werkzeug ? <Werkzeugbild art={ziel.werkzeug} /> : <Ausgangbild />}<b>{ziel.weit} m</b></span>
     </p>
   );
 }

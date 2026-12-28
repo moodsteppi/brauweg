@@ -1,5 +1,5 @@
 /** Aus Werten werden Sätze. Alles mit zusammengesetztem Schlüssel steht hier, damit die Bauteile nur Wörter bekommen. */
-import type { SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { SpielArt, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { STOERT } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { t } from '../../../i18n';
@@ -12,7 +12,8 @@ export const tatName = (art: TatArt): string => t(`schuhkarton.jagd.tat.${art}`)
 /** Was die Panne das Alien kostet. */
 export const pannenSatz = (spiel: SpielArt): string => t(`schuhkarton.jagd.panne.${STOERT[spiel]}`);
 /** Was kaputt ist, sagt dasselbe Wort wie im Minispiel. */
-export const hinweisSatz = (h: Hinweis): string => (h.text === 'kaputt' && h.spiel) ? `${t(`schuhkarton.minispiel.panne.${h.spiel}`)} ${pannenSatz(h.spiel)}.` : tf(`schuhkarton.jagd.hinweis.${h.text}`, { n: h.n ?? 0 });
+export const werkzeugName = (art: WerkzeugArt): string => t(`schuhkarton.jagd.werkzeug.${art}`);
+export const hinweisSatz = (h: Hinweis): string => (h.text === 'kaputt' && h.spiel) ? `${t(`schuhkarton.minispiel.panne.${h.spiel}`)} ${pannenSatz(h.spiel)}.` : tf(`schuhkarton.jagd.hinweis.${h.text}`, { n: h.n ?? 0, werkzeug: h.werkzeug ? werkzeugName(h.werkzeug) : '', weg: h.weg ? t(`schuhkarton.jagd.weg.${h.weg}`) : '' });
 export const uhrzeit = (sekunden: number): string => `${Math.floor(sekunden / 60)}:${String(sekunden % 60).padStart(2, '0')}`;
 export const lebenSatz = (n: number): string => tn('schuhkarton.jagd.leben', n);
 

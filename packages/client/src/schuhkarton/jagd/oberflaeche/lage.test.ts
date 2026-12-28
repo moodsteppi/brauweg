@@ -1,10 +1,10 @@
-import { DURCHGAENGE, KAESTEN, OEFFNUNG, STATIONEN, WAENDE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { ABLAGEN, DURCHGAENGE, KAESTEN, OEFFNUNG, STATIONEN, WAENDE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { GARTENTORE } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { LOECHER, TIEFE } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { describe, expect, it } from 'vitest';
 
-import { AM_GLAS, alleSchluessel, bildsicht, frischeSicht, ich, imGarten, insGlas, istFrei, kaputt, pflicht, stelle } from '../proben/spielbilder';
+import { AM_GLAS, alleSchluessel, bildsicht, frischeSicht, ich, imGarten, insGlas, istFrei, kaputt, kenntAusgaenge, pflicht, stelle, vor, werkzeug } from '../proben/spielbilder';
 import { KURZ, merke, STILLE, type Gehoert, type Seit } from './hinweis';
 import { lageAus, richtung, type Lage } from './lage';
 
@@ -44,10 +44,11 @@ describe('Der eine Hinweis', () => {
   it('am Anfang, was zu tun ist; dann ist Ruhe, bis alle Schlüssel da sind', () => {
     const { s, satz } = verlauf('mensch');
     expect(satz(1)).toBe('sucht'); expect(lage(s).hinweis!.n).toBe(s.schluessel.noetig);
-    expect(satz(KURZ.raus + KURZ.ziel)).toBeUndefined();
+    expect(satz(KURZ.raus + KURZ.ziel)).toBe('erkunden');
     expect(satz(20, (x) => { x.schluessel.da = 1; })).toBeUndefined();
-    expect(satz(30, alleSchluessel)).toBe('alleSchluessel');
-    expect(satz(30 + KURZ.ziel)).toBeUndefined();
+    satz(28, (x) => { kenntAusgaenge(x, 'klappe', 'luke', 'gitter'); werkzeug(x, 'luke'); });
+    expect(satz(40, alleSchluessel)).toBe('alleSchluessel');
+    expect(satz(40 + KURZ.ziel)).toBeUndefined();
   });
   it('wer gleich einen Schlüssel findet, muss nicht weiter lesen, dass er suchen soll', () => {
     expect(verlauf('mensch').satz(3, (s) => { s.schluessel.da = 1; })).toBeUndefined();
@@ -83,9 +84,37 @@ describe('Der eine Hinweis', () => {
     const { satz } = verlauf('mensch');
     satz(50, alleSchluessel); satz(80);
     expect(satz(1, (s) => { s.schluessel.da = 0; })).toBe('sucht');
-    expect(satz(40, alleSchluessel)).toBe('alleSchluessel');
+    expect(satz(40, alleSchluessel)).toBe('alleOhneAusgang');
   });
-  it('vor einem Ausgang zählt er die Schlüssel, die noch fehlen', () => {
+  it('sind alle Schlüssel da, sagt er, was als Nächstes fehlt: ein Ausgang, sein Werkzeug oder gar nichts', () => {
+    const satz = (aendere: (s: Sicht) => void): string => { const s = frischeSicht('mensch'); s.zeit = 60; alleSchluessel(s); aendere(s); return lage(s).hinweis!.text; };
+    expect(satz(() => undefined)).toBe('alleOhneAusgang');
+    expect(satz((s) => kenntAusgaenge(s, 'luke'))).toBe('alleOhneWerkzeug');
+    expect(satz((s) => { kenntAusgaenge(s, 'luke'); werkzeug(s, 'luke', 3); })).toBe('alleOhneWerkzeug');
+    expect(satz((s) => { kenntAusgaenge(s, 'luke'); werkzeug(s, 'luke'); })).toBe('alleSchluessel');
+  });
+  it('was jemand über die Ausgänge herausfindet, steht kurz da; was mehr bringt, geht vor', () => {
+    const { s, satz } = verlauf('mensch'), nr = (art: string): number => DURCHGAENGE.find((d) => d.art === art)!.nr;
+    const wird = (art: string, zustand: 'zu' | 'verriegelt') => (x: Sicht): void => { x.durchgaenge[nr(art)]!.zustand = zustand; };
+    satz(1); satz(30);
+    expect(satz(31, wird('luke', 'verriegelt'))).toBe('gefunden'); expect(lage(s, merke(null, s)).hinweis).toBeNull();
+    expect(satz(31 + KURZ.fund)).toBeUndefined();
+    expect(satz(40, (x) => werkzeug(x, 'luke', 3))).toBe('liegt');
+    expect(satz(41, (x) => werkzeug(x, 'luke'))).toBe('geholt');
+    // Das Werkzeug ist schon da, bevor jemand den Ausgang findet.
+    satz(50, (x) => werkzeug(x, 'gitter')); expect(satz(56, wird('gitter', 'verriegelt'))).toBe('gefundenBereit');
+    // Bretter erklären sich nach zwei Malen selbst.
+    expect([satz(70, wird('klappe', 'zu')), satz(80, wird('fenster', 'zu')), satz(90, wird('abfluss', 'zu'))]).toEqual(['vernagelt', 'vernagelt', undefined]);
+  });
+  it('führt kein Zeichen mehr irgendwohin, steht da, dass man ein Werkzeug suchen muss', () => {
+    const s = frischeSicht('mensch'); s.zeit = 60; alleSchluessel(s); kenntAusgaenge(s, 'luke', 'gitter', 'klappe');
+    const seit = { ...merke(null, s), schluesselSeit: 20 };
+    expect(lage(s, seit).mensch!.ziel).toBeNull(); expect(lage(s, seit).hinweis!.text).toBe('suchtWerkzeug');
+    werkzeug(s, 'gitter', 2); expect(lage(s, seit).mensch!.ziel!.art).toBe('werkzeug'); expect(lage(s, seit).hinweis).toBeNull();
+  });
+  it('vor einem Ausgang nennt er das Werkzeug, das fehlt, sonst zählt er die Schlüssel', () => {
+    const w = bildsicht('werkzeugFehlt'); w.zeit = 60;
+    expect(lage(w, { ...merke(null, w), schluesselSeit: 20 }).hinweis).toEqual({ text: 'fehltWerkzeug', ton: 'ruhig', werkzeug: 'spitzhacke' });
     const s = bildsicht('schluesselFehlen');
     s.zeit = 60;
     expect(lage(s).hinweis).toEqual({ text: 'fehlen', ton: 'ruhig', n: s.schluessel.noetig });
@@ -142,7 +171,7 @@ describe('Der eine Hinweis', () => {
     const { satz } = verlauf('alien');
     satz(1, (s) => pflicht(s, 'weg')); satz(9, (s) => pflicht(s, 'kommt'));
     expect(satz(11, (s) => { s.alien.pflicht = null; })).toBe('suchen');
-    expect(satz(11 + KURZ.suchen)).toBeUndefined();
+    expect(satz(11 + KURZ.suchen)).toBe('waende'); expect(satz(11 + 2 * KURZ.suchen)).toBeUndefined();
     expect(satz(30, (s) => kaputt(s, 'kabel'))).toBe('wahl');
     expect(satz(30 + KURZ.wahl)).toBeUndefined();
     satz(50, (s) => pflicht(s, 'geht', 'kabel'));
@@ -245,10 +274,19 @@ describe('Der Pfeil zum nächsten Ziel', () => {
     stelle(s, { x: k.x, y: 0, z: k.z + 6 }); expect(lage(s).mensch!.ziel!.grad).toBe(0);
     stelle(s, { x: k.x, y: 0, z: k.z + 1 }); expect(lage(s).mensch!.ziel).toBeNull();
   });
-  it('sind alle Schlüssel da, zum nächsten Ausgang; ein offener geht vor', () => {
+  it('sind alle Schlüssel da: zu einem Ausgang, an dem nichts fehlt, sonst zu einem Werkzeug, das daliegt, sonst dorthin, wo noch niemand war', () => {
+    const s = frischeSicht('mensch'), ziel = () => lage(s).mensch!.ziel, wo = (art: string) => { const { x, z } = DURCHGAENGE.find((d) => d.art === art)!.a; return { x, z }; };
+    alleSchluessel(s); stelle(s, { x: 28, y: 0, z: 40 });
+    expect(ziel()!.art).toBe('suche'); expect(DURCHGAENGE.filter((d) => d.hinaus).map((d) => ({ x: d.a.x, z: d.a.z }))).toContainEqual(ziel()!.weg.at(-1));
+    kenntAusgaenge(s, 'luke', 'gitter', 'klappe'); s.durchgaenge[DURCHGAENGE.find((d) => d.art === 'abfluss')!.nr]!.zustand = 'unbekannt';
+    expect(ziel()).toMatchObject({ art: 'suche' }); expect(ziel()!.weg.at(-1)).toEqual(wo('abfluss'));
+    werkzeug(s, 'luke', 7); expect(ziel()).toMatchObject({ art: 'werkzeug', werkzeug: 'bolzenschneider' }); expect(ziel()!.weg.at(-1)).toEqual({ x: ABLAGEN[7]!.x, z: ABLAGEN[7]!.z });
+    werkzeug(s, 'luke'); expect(ziel()!.art).toBe('ausgang'); expect(ziel()!.weg.at(-1)).toEqual(wo('luke'));
+  });
+  it('ist an mehreren nichts mehr zu tun, zum nächsten; ein offener geht vor', () => {
     const s = frischeSicht('mensch'), klappe = DURCHGAENGE.find((d) => d.art === 'klappe'), gitter = DURCHGAENGE.find((d) => d.art === 'gitter');
     alleSchluessel(s);
-    for (const d of s.durchgaenge) if (DURCHGAENGE[d.nr]!.hinaus) d.zustand = 'verriegelt';
+    kenntAusgaenge(s, 'klappe', 'gitter'); werkzeug(s, 'klappe'); werkzeug(s, 'gitter');
     stelle(s, { x: klappe!.a.x, y: 0, z: klappe!.a.z + 5 }); expect(lage(s).mensch!.ziel).toMatchObject({ art: 'ausgang', grad: 0, weit: 5 });
     // Das Gitter liegt im Zimmer schräg gegenüber: Der Pfeil zeigt zur Tür nach links, nicht auf die Mauer davor.
     s.durchgaenge[gitter!.nr]!.zustand = 'offen'; const { grad } = lage(s).mensch!.ziel!; expect(grad).toBeGreaterThan(220); expect(grad).toBeLessThan(280);
@@ -282,14 +320,31 @@ describe('Unter der Erde und im Garten', () => {
       expect(LOECHER.filter((n) => n.netz === l.netz).map(({ x, z }) => ({ x, z }))).toContainEqual(ziel!.weg[0]);
     }
   });
-  it('im Haus zeigt zu jedem Ausgang, den es schon gibt, ein Pfeil, blass, bis alle Schlüssel da sind, für beide Rollen', () => {
-    for (const rolle of ['mensch', 'alien'] as const) {
-      const s = frischeSicht(rolle), raus = DURCHGAENGE.filter((d) => d.hinaus && s.durchgaenge[d.nr]!.zustand !== 'zu').map((d) => d.nr);
-      expect(lage(s).auswege.map((a) => [a.art, a.nr, a.zu, a.offen])).toEqual(raus.map((nr) => ['ausgang', nr, true, false]));
-      alleSchluessel(s);
-      // Zu dem, wohin schon der Wegpunkt führt, zeigt kein zweiter.
-      expect(lage(s).auswege.map((a) => a.zu)).toEqual(Array.from({ length: raus.length - (rolle === 'mensch' ? 1 : 0) }, () => false));
-    }
+  it('zu jedem Ausgang, von dem man weiß, zeigt ein Pfeil, blass, bis Schlüssel und Werkzeug da sind; das Alien kennt alle drei von Anfang an', () => {
+    expect(lage(frischeSicht('mensch')).auswege).toEqual([]);
+    expect(lage(frischeSicht('alien')).auswege.map((a) => [a.art, a.zu, a.offen])).toEqual(Array.from({ length: 3 }, () => ['ausgang', true, false]));
+    const s = frischeSicht('mensch'), blass = (): boolean[] => lage(s).auswege.filter((a) => a.art === 'ausgang').map((a) => a.zu);
+    kenntAusgaenge(s, 'klappe', 'fenster', 'luke');
+    expect(blass()).toEqual([true, true, true]);
+    alleSchluessel(s); expect(blass()).toEqual([true, true, true]);
+    // Zu dem, wohin schon der Wegpunkt führt, zeigt kein zweiter.
+    for (const art of ['klappe', 'fenster', 'luke'] as const) werkzeug(s, art);
+    expect(blass()).toEqual([false, false]);
+  });
+  it('auch zu einem Werkzeug, das daliegt, zeigt ein Pfeil, beim Alien nicht; ist es aufgehoben, ist er weg', () => {
+    const s = frischeSicht('mensch'), a = frischeSicht('alien');
+    for (const x of [s, a]) werkzeug(x, 'mauerloch', 4);
+    expect(lage(s).auswege).toEqual([expect.objectContaining({ art: 'werkzeug', nr: 4, werkzeug: 'spitzhacke', zu: false })]);
+    expect(lage(a).auswege.filter((e) => e.art === 'werkzeug')).toEqual([]);
+    werkzeug(s, 'mauerloch'); expect(lage(s).auswege).toEqual([]);
+  });
+  it('in der Tasche steht, was man für die gefundenen Ausgänge braucht: fehlt, liegt da oder dabei', () => {
+    const s = frischeSicht('mensch');
+    expect(lage(s).werkzeuge).toEqual([]);
+    vor(s, 'mauerloch', 'verriegelt'); expect(lage(s).werkzeuge).toEqual([{ art: 'spitzhacke', stand: 'fehlt' }]);
+    werkzeug(s, 'klappe', 1); werkzeug(s, 'mauerloch');
+    expect(lage(s).werkzeuge).toEqual([{ art: 'schraubenzieher', stand: 'liegt' }, { art: 'spitzhacke', stand: 'da' }]);
+    const a = frischeSicht('alien'); werkzeug(a, 'klappe'); expect(lage(a).werkzeuge).toEqual([]);
   });
   it('im Garten zählen nur noch die Tore, und das Alien sieht sie auch', () => {
     for (const rolle of ['mensch', 'alien'] as const) {

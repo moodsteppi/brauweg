@@ -4,7 +4,7 @@
  */
 import type { Object3D } from 'three';
 
-import { DINGE, DINGMASS } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DINGE, DINGMASS, freieSicht } from '@brauweg/schuhkarton-kern/jagd/arena';
 import type { AlienSicht, DingStand, Punkt, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { ALIEN, SCHLAG } from '@brauweg/schuhkarton-kern/jagd/werte';
 
@@ -27,6 +27,12 @@ const FEST = /^(greifen|fehlgriff|wehen|schlagen)/;
 /** So schnell gleitet die gezeigte Hand ihrem Ort nach (m/s); etwas flinker als im Kern, damit sie nie hinterherhinkt. */
 const HANDWEG = ALIEN.handTempo * 1.2;
 
+/**
+ * Geht die Hand gleich über eine Mauer oder ist sie eben darüber hinweg, hebt sie sich über deren Oberkante. Der Server kennt nur ihren Ort am
+ * Boden; ohne das führe sie vor den Augen der Menschen mitten durch die Wand. `vorher`: So viele Sekunden schaut sie voraus und zurück.
+ */
+const UEBER = { hub: 11.5, vorher: 0.26, straff: 15, tempo: 3 } as const;
+
 export class Alienfuehrung {
   private ist = 'frei';
   private stufe: string | null = null;
@@ -43,6 +49,8 @@ export class Alienfuehrung {
   get ruht(): boolean { return this.ist === 'frei'; }
 
   neu(): void {
+    this.hub = 0;
+    this.zuletzt = null;
     this.gesten.abbrechen();
     this.alien.neu();
     this.faellt.clear();
@@ -50,15 +58,17 @@ export class Alienfuehrung {
     this.ort = null;
   }
 
-  stelle(a: AlienSicht, dinge: readonly DingStand[], zeit: number, hand: Punkt, dt: number): void {
+  /** `vonAussen`: Man schaut dem Alien zu, nicht mit seinen Augen. Es selbst sieht die Mauern nur halb hoch, da hüpfte die Hand ohne Grund. */
+  stelle(a: AlienSicht, dinge: readonly DingStand[], zeit: number, hand: Punkt, dt: number, vonAussen = false): void {
     this.uhr += dt;
+    this.hebe(hand, dt, vonAussen);
     for (const [id, bis] of this.faellt) if (this.uhr >= bis) this.faellt.delete(id);
     this.stellePflicht(a);
     if (this.uhr >= this.launeBis) this.alien.stimmung('jagt');
     const soll = gesteAus(a), p = { x: hand.x, y: this.buehne.hoeheUnter(hand), z: hand.z };
     if (soll !== this.ist) this.wechsle(a, dinge, soll, zeit, p);
     if (soll === 'fort') { this.ort = null; return; }
-    this.gesten.fuehren(p);
+    this.gesten.fuehren(p, this.hub);
     // Beim Zupacken und Danebengreifen bleibt die Hand, wo sie zugriff, auch wenn der Finger längst weiter ist.
     if (!this.ort) this.ort = { ...p };
     else if (!FEST.test(soll)) {
@@ -69,6 +79,17 @@ export class Alienfuehrung {
   }
   /** Die Stelle unter der Hand, wie man sie gerade sieht; `null`, solange sie fort ist. */
   ort: Punkt3 | null = null;
+
+  private hub = 0;
+  private zuletzt: Punkt | null = null;
+  private hebe(hand: Punkt, dt: number, vonAussen: boolean): void {
+    const alt = this.zuletzt ?? hand;
+    this.zuletzt = { x: hand.x, z: hand.z };
+    if (dt <= 0) return;
+    const vx = (hand.x - alt.x) / dt, vz = (hand.z - alt.z) / dt, bei = (s: number): Punkt => ({ x: hand.x + vx * s, z: hand.z + vz * s });
+    const drueber = vonAussen && Math.hypot(vx, vz) > UEBER.tempo && !freieSicht(bei(-UEBER.vorher * 0.5), bei(UEBER.vorher));
+    this.hub += ((drueber ? UEBER.hub : 0) - this.hub) * (1 - Math.exp(-UEBER.straff * dt));
+  }
 
   private stellePflicht(a: AlienSicht): void {
     const stufe = a.pflicht?.stufe ?? null;

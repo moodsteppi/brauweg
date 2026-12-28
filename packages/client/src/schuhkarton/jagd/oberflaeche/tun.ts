@@ -6,9 +6,9 @@
  * tun.test.ts vergleicht die Beschriftung mit echten Runden.
  */
 import { DURCHGAENGE, GLASMASS, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { alleSchluessel, streicheAus, tippenOffen, vorDurchgang, wirkungVonTun, type TunLage } from '@brauweg/schuhkarton-kern/jagd/tun';
+import { alleSchluessel, hatWerkzeug, streicheAus, tippenOffen, vorDurchgang, werkzeugFuer, wirkungVonTun, type TunLage } from '@brauweg/schuhkarton-kern/jagd/tun';
 import { untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
-import type { DurchgangArt, GlasSicht, MenschSicht, Sicht, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { DurchgangArt, GlasSicht, MenschSicht, Sicht, SpielArt, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { GLASWERTE } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 export type TatArt =
@@ -52,16 +52,22 @@ const ringsum = (sicht: Sicht, ich: MenschSicht): TunLage => ({
   kaesten: sicht.kaesten,
   durchgaenge: sicht.durchgaenge,
   schluessel: sicht.schluessel,
+  werkzeuge: sicht.werkzeuge,
   streiche: streicheAus(sicht),
 });
 const STREICHTAT: Partial<Record<SpielArt, TatArt>> = { schalter: 'licht', teller: 'klirren', rohr: 'hahn' };
 /** Wie weit es an diesen Schlössern insgesamt ist. */
 const riegelStand = ({ riegel, auf, fortschritt }: { riegel: number; auf: number; fortschritt: number }): number => Math.min(1, (auf + fortschritt) / Math.max(1, riegel));
 
-/** Steht vor einem Ausgang, für den noch Schlüssel fehlen. Dort gibt es keinen Knopf, und das soll niemand für einen Fehler halten. */
-export function schluesselFehlen(sicht: Sicht, ich: MenschSicht): boolean {
+/**
+ * Steht vor einem Ausgang, für den noch etwas fehlt: erst das Werkzeug, denn das muss jemand finden, dann die Schlüssel. Dort gibt es
+ * keinen Knopf, und das soll niemand für einen Fehler halten.
+ */
+export function wasFehlt(sicht: Sicht, ich: MenschSicht): WerkzeugArt | 'schluessel' | null {
   const vor = ich.gang === null && ich.imGlas === null ? vorDurchgang(ich) : null;
-  return vor !== null && sicht.durchgaenge[vor.nr]?.zustand === 'verriegelt' && !alleSchluessel(sicht.schluessel);
+  if (!vor || sicht.durchgaenge[vor.nr]?.zustand !== 'verriegelt') return null;
+  if (!hatWerkzeug(sicht.werkzeuge, vor.nr)) return werkzeugFuer(vor.nr);
+  return alleSchluessel(sicht.schluessel) ? null : 'schluessel';
 }
 
 export function wasTutTun(sicht: Sicht, ich: MenschSicht): Tat {

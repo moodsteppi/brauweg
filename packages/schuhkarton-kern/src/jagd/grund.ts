@@ -106,11 +106,13 @@ export const HINDERNISSE: readonly Hindernis[] = ([
   ['zaun', von(GRUND.x0, -5, 39, 39.3)], ['holzstoss', von(-5, UMRISS.x0, 38.6, 39.7)], ['efeumauer', von(-8.8, -7.8, 39.3, GRUND.z1)], ['rankhecke', von(-13, -11.8, 39.3, GRUND.z1)],
   // Oben, von der Klappe nach links zum Tor; und von der anderen Seite, falls jemand außen herum kommt.
   ['kasten', von(46.2, 47.2, GRUND.z0, UMRISS.z0)], ['rankhecke', von(43, 44.2, GRUND.z0, UMRISS.z0)], ['zaun', von(33.1, 33.4, GRUND.z0, -5)], ['holzstoss', von(32.7, 33.8, -5, UMRISS.z0)], ['efeumauer', von(29.4, 30.4, GRUND.z0, UMRISS.z0)],
-  ['rankhecke', von(8.4, 9.6, GRUND.z0, UMRISS.z0)], ['rankhecke', von(17.4, 18.6, GRUND.z0, UMRISS.z0)], ['holzstoss', von(GRUND.x0, UMRISS.x0, 9.4, 10.5)],
+  ['rankhecke', von(8.4, 9.6, GRUND.z0, UMRISS.z0)], ['holzstoss', von(GRUND.x0, UMRISS.x0, 9.4, 10.5)],
+  // Vom Mauerloch sind es nur ein paar Schritte bis zum Tor, darum geht es auch hier hin und her.
+  ['zaun', von(17.8, 18.1, -11.6, UMRISS.z0)], ['rankhecke', von(17.4, 18.6, GRUND.z0, -11.6)], ['zaun', von(21.4, 21.7, GRUND.z0, -3.6)], ['efeumauer', von(21, 22.1, -3.6, UMRISS.z0)],
   // Oben, von der Klappe nach rechts.
-  ['rankhecke', von(57, 58.2, GRUND.z0, UMRISS.z0)], ['zaun', von(64.2, 64.5, GRUND.z0, -5)], ['kasten', von(63.8, 64.9, -5, UMRISS.z0)],
+  ['rankhecke', von(57, 58.2, GRUND.z0, UMRISS.z0)], ['zaun', von(64.2, 64.5, GRUND.z0, -5)], ['kasten', von(63.8, 64.9, -5, UMRISS.z0)], ['zaun', von(67.2, 67.5, -7, UMRISS.z0)], ['rankhecke', von(66.8, 68, GRUND.z0, -7)],
   // Rechts, vom Fenster hinauf zum Tor. Mauer und Hecke davor treffen auch, wer von oben kommt.
   ['rankhecke', von(UMRISS.x1, GRUND.x1, 22.8, 24)], ['zaun', von(73.4, GRUND.x1, 10.4, 10.7)], ['holzstoss', von(UMRISS.x1, 73.4, 10, 11.1)], ['efeumauer', von(75.6, 76.6, GRUND.z0, 10.4)], ['rankhecke', von(79.4, 80.6, GRUND.z0, 10.4)],
-  ...[[-6, 27], [-11.6, 20.6], [-8, 6], [3, -8], [14, -5.6], [51.6, -9.6], [54.4, -5], [70, -8], [76.6, 26], [80, 31], [75, 38]].map(([x, z]): [HindernisArt, Rechteck] => ['topf', { x: x!, z: z!, b: 1.4, t: 1.4 }]),
+  ...[[-6, 27], [-11.6, 20.6], [-8, 6], [3, -8], [14, -5.6], [51.6, -9.6], [54.4, -5], [72, -9], [76.6, 26], [80, 31], [75, 38]].map(([x, z]): [HindernisArt, Rechteck] => ['topf', { x: x!, z: z!, b: 1.4, t: 1.4 }]),
   ...BAECHE.flatMap(steine).map((r): [HindernisArt, Rechteck] => ['stein', r]),
 ] as [HindernisArt, Rechteck][]).map(([art, r], i) => ({ ...klotz(`garten-${i}`, HOEHE[art], r), art, ...(RUND.has(art) ? { rund: true } : {}), ...(GRIFFIG.has(art) ? { griffig: true } : {}), ...(art === 'zaun' ? { spitz: true } : {}) }));

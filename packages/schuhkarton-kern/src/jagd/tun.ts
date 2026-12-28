@@ -7,9 +7,9 @@
  * Alles hier rechnet nur; Welt und Sicht passen beide darauf. Wer gar nicht drücken darf (in der Hand, im Glas, schon
  * draußen), den weisen runde.ts und die Regelteile vorher ab.
  */
-import { DURCHGAENGE, GLASMASS, KAESTEN, KASTENMASS, STATIONEN, STREICHE, freieSicht } from './arena.js';
+import { DURCHGAENGE, GLASMASS, KAESTEN, KASTENMASS, STATIONEN, STREICHE, WERKZEUG_FUER, freieSicht } from './arena.js';
 import { untenDrin } from './tunnel.js';
-import type { DurchgangZustand, GlasNr, KastenZustand, Panne, Punkt, Punkt3, Schluessel, Sicht, SpielArt } from './typen.js';
+import type { DurchgangSicht, GlasNr, KastenZustand, Panne, Punkt, Punkt3, Schluessel, Sicht, SpielArt, WerkzeugArt } from './typen.js';
 import { DURCHGANG, GLASWERTE, KASTEN, STREICH, TUNNELWERTE, WEG } from './werte.js';
 
 /** Gegen die Rundung aufgelaufener Schritte. */
@@ -81,12 +81,16 @@ export interface TunLage {
   /** `befreibar`: Es sitzt jemand darin, der noch herausdarf. */
   glaeser: readonly (Punkt & { nr: GlasNr; befreibar: boolean })[];
   kaesten: readonly { nr: number; zustand: KastenZustand }[];
-  durchgaenge: readonly { nr: number; zustand: DurchgangZustand }[];
+  durchgaenge: readonly Pick<DurchgangSicht, 'nr' | 'zustand'>[];
   schluessel: Schluessel;
+  werkzeuge: readonly { art: WerkzeugArt; da: boolean }[];
   /** Wo gerade ein Streich geht (streicheAus). */
   streiche: readonly { nr: number; bereit: boolean }[];
 }
 export const alleSchluessel = ({ da, noetig }: Schluessel): boolean => da >= noetig;
+/** Womit dieser Ausgang aufgeht; null bei einem Bodenbrett. */
+export const werkzeugFuer = (nr: number): WerkzeugArt | null => { const { art } = DURCHGAENGE[nr]!; return art === 'brett' ? null : WERKZEUG_FUER[art]; };
+export const hatWerkzeug = (werkzeuge: TunLage['werkzeuge'], nr: number): boolean => { const art = werkzeugFuer(nr); return art === null || werkzeuge.some((w) => w.art === art && w.da); };
 export type TunWirkung =
   | { art: 'befreien'; nr: GlasNr }
   | { art: 'kasten'; nr: number }
@@ -95,16 +99,16 @@ export type TunWirkung =
   | { art: 'streich'; nr: number };
 
 /** null = der Druck bewirkt nichts. */
-export function wirkungVonTun({ figur, glaeser, kaesten, durchgaenge, schluessel, streiche }: TunLage): TunWirkung | null {
+export function wirkungVonTun({ figur, glaeser, kaesten, durchgaenge, schluessel, werkzeuge, streiche }: TunLage): TunWirkung | null {
   const glas = glaeser.find((g) => g.befreibar && reichtAnsGlas(figur, g));
   if (glas) return { art: 'befreien', nr: glas.nr };
   const kasten = vorKasten(figur);
   if (kasten !== null && kaesten[kasten]?.zustand === 'zu') return { art: 'kasten', nr: kasten };
   const vor = vorDurchgang(figur), zustand = vor && durchgaenge[vor.nr]?.zustand;
-  if (!vor || !zustand || zustand === 'zu') {
+  if (!vor || !zustand || zustand === 'zu' || zustand === 'unbekannt') {
     const streich = vorStreich(figur);
     return streich !== null && streiche[streich]?.bereit ? { art: 'streich', nr: streich } : null;
   }
-  if (zustand === 'verriegelt') return alleSchluessel(schluessel) ? { art: 'knacken', nr: vor.nr } : null;
+  if (zustand === 'verriegelt') return alleSchluessel(schluessel) && hatWerkzeug(werkzeuge, vor.nr) ? { art: 'knacken', nr: vor.nr } : null;
   return { art: 'hindurch', ...vor };
 }

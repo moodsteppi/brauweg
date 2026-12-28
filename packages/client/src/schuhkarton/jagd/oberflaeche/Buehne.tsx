@@ -5,8 +5,9 @@ import { t } from '../../../i18n';
 import { FARBE, MENSCHFARBE } from '../../farben';
 import { AlienArm, MenschG, type Haltung } from '../../oberflaeche/rahmen/Figuren';
 import { alienEingabe, type Zeiger as Fingerstelle } from '../eingabe/alien';
+import { WerkzeugG } from './Bilder';
 import { Echo, Ente, Fluchtschild, Fortschritt, Garten, Glas, HAUSFARBE, Kaestchen, Klappe, Lichtschalter, Risse, Schall, Sterne, TINTE, Tisch, Truemmer, Wand, Zeiger } from './Kulisse';
-import { ALIENBREITE, ENTE, HAUSWAND, LICHTSCHALTER, KASTENPLATZ, MAUSWAND, RIEGEL, STERN, ALIENTISCH, TISCHGLAS, TISCHPLATZ, type AlienUebung, type Figur, type MenschUebung, type Punkt } from './uebungslauf';
+import { ALIENBREITE, ENTE, FUNDPLATZ, HAUSWAND, LICHTSCHALTER, KASTENPLATZ, MAUSWAND, RIEGEL, STERN, ALIENTISCH, TISCHGLAS, TISCHPLATZ, type AlienUebung, type Figur, type MenschUebung, type Punkt } from './uebungslauf';
 
 /** Wie groß die Bühne gerade ist, in Bildpunkten; null, solange sie noch nirgends steht. */
 function useMass(flaeche: RefObject<Element | null>): { b: number; h: number } | null {
@@ -42,6 +43,7 @@ function ziel(u: MenschUebung): { x: number; y: number } | null {
     case 'verstecken': return u.unterDemTisch ? null : { x: px(TISCHPLATZ.x), y: py(0.45, TISCHPLATZ.z) };
     case 'kasten': return { x: px(KASTENPLATZ.x), y: py(0.85, KASTENPLATZ.z) };
     case 'geheimweg': return { x: px(MAUSWAND - 0.1), y: py(1.65, 2) };
+    case 'werkzeug': return { x: px(FUNDPLATZ.x), y: py(0.95, FUNDPLATZ.z) };
     case 'klappe': return { x: px(HAUSWAND - 0.5), y: py(1.6, 2) };
     default: return null;
   }
@@ -75,6 +77,7 @@ export function MenschBuehne({ u, kamera }: { u: MenschUebung; kamera: RefObject
       <rect x={tisch - px(TISCHPLATZ.b) / 2 + 10} y={py(TISCHPLATZ.h, TISCHPLATZ.z)} width={px(TISCHPLATZ.b) - 20} height={px(TISCHPLATZ.h)} fill={FARBE.tinte} fillOpacity="0.32" />
       <Wand x={maus} y={mitte + 20} h={2400} loch={150} />
       <Wand x={aussen} y={mitte + 20} h={2400} /><Fluchtschild x={aussen - 74} y={py(2.4, 2)} />
+      {['stillhalten', 'werkzeug'].includes(u.aufgabe) && <><ellipse cx={px(FUNDPLATZ.x)} cy={py(0, FUNDPLATZ.z)} rx="46" ry="13" fill={FARBE.senf} fillOpacity="0.6" /><WerkzeugG x={px(FUNDPLATZ.x)} y={py(0.42, FUNDPLATZ.z)} s={1.3} art="schraubenzieher" /></>}
       {!figurHinten && <Kaestchen x={px(KASTENPLATZ.x)} y={py(0, KASTENPLATZ.z) + 8} auf={u.n > 2} />}
 
       <g transform={`translate(${fx} ${fy - wippt})`}>

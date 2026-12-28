@@ -26,10 +26,12 @@ export function neueWelt(sitze: readonly Sitz[]): Welt {
     },
     glaeser: GLAESER.map((g) => ({ nr: g.nr, x: g.x, z: g.z, insassen: [], befreier: [], fortschritt: 0, risse: 0 })),
     // Welcher Ausgang diese Runde vernagelt ist, würfelt durchgang.ts.
-    durchgaenge: DURCHGAENGE.map((d) => ({ nr: d.nr, zustand: d.hinaus ? 'verriegelt' : 'offen', riegel: d.hinaus ? riegel : 0, auf: 0, fortschritt: 0, knackt: [] })),
+    durchgaenge: DURCHGAENGE.map((d) => ({ nr: d.nr, zustand: d.hinaus ? 'verriegelt' : 'offen', riegel: d.hinaus ? riegel : 0, auf: 0, fortschritt: 0, knackt: [], entdeckt: !d.hinaus })),
     // In welchen einer ist, würfelt kasten.ts.
     kaesten: KAESTEN.map((x) => ({ nr: x.nr, zustand: 'zu', riegel: kastenRiegel, auf: 0, fortschritt: 0, knackt: [] })),
     schluessel: { da: 0, noetig: schluessel },
+    // Welche es braucht und wo sie liegen, würfelt erkunden.ts.
+    werkzeuge: [],
     dinge: DINGE.map((d) => ({ nr: d.nr, x: d.x, z: d.z, lage: 'steht', von: { x: d.x, z: d.z }, seit: 0 })),
     waende: WAENDE.map(() => 0),
     krater: [],

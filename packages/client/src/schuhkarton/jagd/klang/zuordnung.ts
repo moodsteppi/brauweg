@@ -23,7 +23,7 @@ export interface Stumm { stumm: string }
 export type Antwort = Klangname | readonly Klangname[] | Stumm;
 type Zuordnung = { readonly [A in Ereignisart]: Antwort | ((e: Extract<EreignisInhalt, { art: A }>, u: Umstand) => Antwort) };
 
-const DURCHGANG: Record<DurchgangArt, Klangname> = { brett: 'dielen', klappe: 'klappe', fenster: 'klappe', luke: 'dielen', gitter: 'gitter' };
+const DURCHGANG: Record<DurchgangArt, Klangname> = { brett: 'dielen', klappe: 'klappe', fenster: 'klappe', luke: 'dielen', gitter: 'gitter', mauerloch: 'broeckeln', oberlicht: 'seil', abfluss: 'rohr_rutscht' };
 /** Der Karton ist aus Pappe, alles andere zum Heben aus Holz. */
 const istKarton = (ding: number): boolean => DINGE[ding]?.art === 'karton';
 const PANNE: Record<SpielArt, Klangname> = {
@@ -59,6 +59,9 @@ export const ZUORDNUNG: Zuordnung = {
   riegel: 'riegel',
   schluessel: (e) => (e.fehlen === 0 ? 'schluessel_alle' : 'schluessel'),
   ausgangOffen: 'ausgang_offen',
+  entdeckt: (e) => (e.moeglich ? 'ausgang_entdeckt' : 'zugenagelt'),
+  werkzeugGesehen: 'werkzeug_blinkt',
+  werkzeug: 'werkzeug_geholt',
   bekleckst: 'bekleckst',
   horchen: 'horchen',
   // Durch die Erde kommt keine Antwort zurück, sie grollt.

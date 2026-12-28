@@ -12,7 +12,7 @@
  * Fair bleibt er durch Zahlen, die sich in der Runde nicht ändern: Reaktion, danebengetippte Griffe und Atempause, eine Schonzeit für
  *   Befreite und eine Grenze fürs Bewachen des Glases. Zahlen: bots/werte.ts.
  */
-import { AUSGAENGE, GRUND, INNEN, STATIONEN, drinnen, freieSicht, handweite, klemme } from '../arena.js';
+import { AUSGAENGE, GRUND, INNEN, STATIONEN, drinnen, freieSicht, klemme } from '../arena.js';
 import { richtungsWinkel } from '../krach.js';
 import { LOECHER, tunnelBei } from '../tunnel.js';
 import { alleSchluessel, vorPanne } from '../tun.js';
@@ -230,7 +230,7 @@ export const botAlienMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => ()
     let bester: MenschSicht | null = null, wert = Infinity;
     for (const f of s.menschen) {
       if (!greifbar(f) || (m.schont.get(f.id) ?? 0) > k.zeit || (k.zeit < m.meidetBis && amVollenGlas(s, f))) continue;
-      const w = (drinnen(f) ? weit(f, s.alien.hand) : handweite(s.alien.hand, f) - JAGD.draussen) - (f.zustand === 'knackt' || f.zustand === 'befreit' ? JAGD.knackt : 0)
+      const w = weit(f, s.alien.hand) - (drinnen(f) ? 0 : JAGD.draussen) - (f.zustand === 'knackt' || f.zustand === 'befreit' ? JAGD.knackt : 0)
         + (m.ziel !== f.id ? 0 : k.zeit - m.zielSeit > JAGD.geduld ? 5 : -1.5);
       if (w < wert) { wert = w; bester = f; }
     }
@@ -250,7 +250,7 @@ export const botAlienMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => ()
       const d = s.dinge.filter((x) => x.lage === 'steht' && weit(x, p) < JAGD.umkreis && freieSicht(x, p) && frei(x) && (m.geprueft.get(x.nr) ?? -Infinity) < seit).sort((a, b) => weit(a, p) - weit(b, p))[0];
       return d ? { ort: { x: d.x, z: d.z }, ding: d.nr, bis: k.zeit + 3 } : null;
     };
-    const hin = (p: Punkt): Gang => ({ ort: imHaus(p), ding: null, bis: bis() + handweite(hand, p) / ALIEN.handTempo });
+    const hin = (p: Punkt): Gang => ({ ort: imHaus(p), ding: null, bis: bis() + weit(hand, p) / ALIEN.handTempo });
 
     const letzter = [...m.gesehen.values()].filter(frei).sort((a, b) => b.um - a.um)[0];
     if (letzter) {
@@ -264,7 +264,7 @@ export const botAlienMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => ()
         // Hinunter kommt es nicht. Es lauert dort, wo er am ehesten wieder herauskommt.
         const p = m.gehoert, { netz } = tunnelBei(p.x, p.z).tunnel, loch = LOECHER.filter((l) => l.netz === netz && frei(l)).sort((a, b) => weit(a, p) - weit(b, p))[0];
         m.gehoert = null;
-        if (loch) return { ort: { x: loch.x, z: loch.z }, ding: null, bis: k.zeit + handweite(hand, loch) / ALIEN.handTempo + inSpanne(JAGD.amLoch, zufall()) };
+        if (loch) return { ort: { x: loch.x, z: loch.z }, ding: null, bis: k.zeit + weit(hand, loch) / ALIEN.handTempo + inSpanne(JAGD.amLoch, zufall()) };
       }
     }
     if (m.gehoert && frei(m.gehoert)) {
@@ -289,7 +289,7 @@ export const botAlienMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => ()
     let ziel: Punkt = hand, wert = -Infinity;
     RUNDE.forEach((p, i) => {
       if (weit(p, hand) < licht * 0.5 || !frei(p)) return;
-      const w = Math.min(JAGD.lange, k.zeit - m.war[i]!) + (p.nr === null ? 0 : s.durchgaenge[p.nr]!.zustand === 'zu' ? -15 : alleSchluessel(s.schluessel) ? 14 : -6) + zufall() * 12 - handweite(hand, p) * 0.5;
+      const w = Math.min(JAGD.lange, k.zeit - m.war[i]!) + (p.nr === null ? 0 : s.durchgaenge[p.nr]!.zustand === 'zu' ? -15 : alleSchluessel(s.schluessel) ? 14 : -6) + zufall() * 12 - weit(hand, p) * 0.5;
       if (w > wert) { wert = w; ziel = p; }
     });
     return hin({ x: ziel.x + zufall() * 4 - 2, z: ziel.z + zufall() * 4 - 2 });
@@ -305,7 +305,7 @@ export const botAlienMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => ()
     if (k.zeit < m.repariertUm || jemandDa) return false;
     const spiel = vorPanne({ hand, pannen });
     if (spiel && k.handeln(sitz, { art: 'reparieren', spiel })) { m.repariertUm = null; return true; }
-    const { x, z } = pannen.map((p) => STATIONEN[p.spiel]).reduce((a, b) => (handweite(hand, a) <= handweite(hand, b) ? a : b));
+    const { x, z } = pannen.map((p) => STATIONEN[p.spiel]).reduce((a, b) => (weit(hand, a) <= weit(hand, b) ? a : b));
     k.handeln(sitz, { art: 'hand', x, z });
     horche(k, sitz, m, s);
     m.ziel = null; m.suche = null;
@@ -328,7 +328,7 @@ export const botAlienMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => ()
 
     if (alien.traegt) {
       // Über dem Glas lässt die Hand von allein los.
-      fuehre(s.glaeser.reduce((a, b) => (handweite(hand, a) <= handweite(hand, b) ? a : b)));
+      fuehre(s.glaeser.reduce((a, b) => (weit(hand, a) <= weit(hand, b) ? a : b)));
       m.druck = { seit: k.zeit, holteAus: true, ding: false };
       return;
     }
@@ -380,7 +380,7 @@ export const botAlienMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => ()
       m.faust = k.zufall() < st.faust;
     }
     // Durch die Gartentür hinterher; gegriffen wird erst, wenn die Hand in der Nähe ist.
-    if (!drinnen(f) && handweite(hand, f) > JAGD.greifnah) { fuehre(f); return; }
+    if (!drinnen(f) && weit(hand, f) > JAGD.greifnah) { fuehre(f); return; }
     // Wer am Boden liegt, wird sofort gepackt.
     const liegt = f.zustand === 'geworfen';
     if (!liegt && (k.zeit < m.griffUm || k.zeit < m.ruheBis)) { fuehre(f); return; }

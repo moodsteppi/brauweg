@@ -208,7 +208,7 @@ describe('Runde', () => {
   it('Mensch: Uhr, Leben und Knöpfe, auch ohne WebGL', async () => {
     await hinein();
     zeige('mensch');
-    expect(screen.getByRole('timer')).toHaveTextContent('4:30');
+    expect(screen.getByRole('timer')).toHaveTextContent('5:00');
     expect(screen.getByText(/WebGL fehlt/)).toBeInTheDocument();
     for (const name of [/Noch 3 Leben/, /Springen/]) expect(screen.getByRole('button', { name })).toBeInTheDocument();
   });

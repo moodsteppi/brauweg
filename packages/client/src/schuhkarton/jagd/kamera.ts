@@ -3,6 +3,7 @@
  *
  * Mensch: schräg von hinten und frei drehbar, sie schwenkt beim Laufen sanft nach. Wände halten sie nicht auf: Was zwischen ihr und
  * der Figur steht, nimmt `freiblick.ts` weg. Im kleinen Haus stünde sie sonst ständig an einer Wand und kröche der Figur in den Nacken.
+ * Kommt das Alien nahe, zieht es den Blick sacht zu sich hin; wer selbst wischt, hat Vorrang.
  * Alien: folgt der Hand; wie breit ihr Bild ist, hängt am Seitenverhältnis. Herausgezoomt zeigt sie alle vier Zimmer.
  * Wackeln: Erschütterungen legen sich über beide.
  */
@@ -34,6 +35,9 @@ export function stickZuWelt(rechts: number, vor: number, gier: number): Punkt {
 
 // ---------------------------------------------------------------- Mensch
 
+/** Wohin es den Blick zieht, und wie sehr, 0 bis 1. */
+export interface Blickfang extends Punkt { kraft: number }
+
 /** Was die Kamera von der eigenen Figur wissen muss. */
 export interface Figurenlage extends Punkt3 { winkel: number; tempo: number }
 
@@ -50,8 +54,16 @@ const WISCHEN_VON = -0.62, WISCHEN_BIS = 0.85;
 const JE_PX = 0.0058;
 /** Nach dem Wischen bleibt der Blick erst einmal, wo man ihn hingestellt hat. */
 const RUHE = 0.9;
+/** Noch niemand hat gewischt. */
+const LANGE = 60;
 /** Bogenmaß je Sekunde. Mehr, und wer nur zur Seite ausweicht, läuft im Kreis. */
 const NACHSCHWENKEN = 1.05;
+/**
+ * Das nahe Alien zieht den Blick zu sich. `blick`: höchstens so weit (Bogenmaß) kreist die Kamera dafür um die Figur, während man läuft. Der
+ * Stick bleibt dabei, wo er ist: Sonst liefe man im Bogen auf es zu. `drehen`: Wer steht, dessen Blick folgt ihm auch ganz herum, so schnell
+ * höchstens (Bogenmaß je Sekunde). `ruhe`: So lange nach dem Wischen zieht es gar nicht. Wer den Blick wegdreht, meint das so.
+ */
+const ZUG = { blick: 0.34, drehen: 1.1, straff: 2.6, ruhe: 2.2 } as const;
 /** Tiefer als so viele Meter über dem Boden steht sie nie, sonst schaute sie von unten durch die Dielen. */
 const LUFT = 0.45;
 /** Unten im Tunnel schaut sie steil in den aufgeschnittenen Gang, sonst verdeckte dessen vordere Wand die Figur, und von weiter weg: Man läuft doppelt so schnell. */
@@ -74,36 +86,43 @@ export class Menschkamera {
   /** So viel vom Bild ist links frei, 0 bis 1: Quer liegt beim Knacken rechts die Karte, und die Figur stünde genau dahinter. */
   platz = 1;
   private schwenk = 0;
+  private zug = 0;
   /** Um so viel steiler oder flacher als von selbst. */
   private gewischt = 0;
-  private ruhe = 1;
+  private ruhe = LANGE;
   private blick: Punkt3 | null = null;
 
   /** Neue Runde, oder die Figur steht plötzlich woanders. */
   neu(gier?: number): void {
     this.blick = null;
-    this.ruhe = 1;
+    this.ruhe = LANGE;
     this.gewischt = 0;
-    this.schwenk = 0;
+    this.schwenk = this.zug = 0;
     if (gier !== undefined) this.gier = gier;
   }
 
   /** Wischen oder ziehen, in Bildpunkten. */
   drehe(dx: number, dy: number): void {
-    this.gier = kurz(this.gier - dx * JE_PX);
+    // Was das Alien gedreht hat, gehört ab jetzt dem Finger: So springt nichts zurück, wenn er übernimmt.
+    this.gier = kurz(this.gier + this.zug - dx * JE_PX);
+    this.zug = 0;
     this.gewischt = klemme(this.gewischt + dy * JE_PX, WISCHEN_VON, WISCHEN_BIS);
     this.ruhe = 0;
   }
 
   private tief = 0;
 
-  /** `seiten`: Breite durch Höhe des Bilds. `unten`: Die Figur ist im Tunnel. */
-  bild(dt: number, f: Figurenlage, seiten = 2, unten = false): Kameralage & { figurZeigen: boolean } {
+  /** `seiten`: Breite durch Höhe des Bilds. `unten`: Die Figur ist im Tunnel. `fang`: das Alien in der Nähe. */
+  bild(dt: number, f: Figurenlage, seiten = 2, unten = false, fang: Blickfang | null = null): Kameralage & { figurZeigen: boolean } {
     this.ruhe += dt;
     // Es fängt weich an, sonst risse es den Blick genau in dem Moment herum, in dem man ihn hingestellt hat.
     const frei = klemme((this.ruhe - RUHE) / 0.6, 0, 1), hoch = hochkant(seiten);
     // Der Sinus lässt sie in Ruhe, wenn man auf sie zuläuft: Sonst drehte sie sich mit, und aus Umkehren würde ein Kreis.
     if (f.tempo > 0.5) this.gier = kurz(this.gier + Math.sin(f.winkel - this.gier) * klemme(f.tempo / MENSCH.tempo, 0, 1) * NACHSCHWENKEN * frei * dt);
+    // Auch hier der Sinus: Ist es schon im Bild, lässt der Zug nach, und läuft es genau hinter einem her, pendelt der Blick nicht hin und her.
+    const zu = fang ? kurz(Math.atan2(fang.x - f.x, fang.z - f.z) - this.gier) : 0, kraft = (fang?.kraft ?? 0) * klemme((this.ruhe - ZUG.ruhe) / 1.2, 0, 1), steht = f.tempo <= 0.5;
+    if (steht) this.gier = kurz(this.gier + (Math.abs(zu) < Math.PI / 2 ? Math.sin(zu) : Math.sign(zu)) * kraft * ZUG.drehen * dt);
+    this.zug = naehere(this.zug, steht ? 0 : Math.sin(zu) * kraft * ZUG.blick, ZUG.straff, dt);
 
     // Unter der Kellerluke bleibt sie über den Dielen, der Boden davor löst sich auf. Im Tunnel gibt es darüber nichts mehr.
     this.tief = this.blick ? naehere(this.tief, unten ? 1 : 0, 9, dt) : unten ? 1 : 0;
@@ -116,7 +135,7 @@ export class Menschkamera {
     }
     const auge = this.blick!, je = (oben: number, tief: number): number => oben + (tief - oben) * this.tief;
     const l = je(ABSTAND + (ABSTAND_HOCHKANT - ABSTAND) * hoch, TUNNEL.abstand + (TUNNEL.hochkant - TUNNEL.abstand) * hoch);
-    const neigung = je(NEIGUNG + (NEIGUNG_HOCHKANT - NEIGUNG) * hoch + this.gewischt, TUNNEL.neigung + klemme(this.gewischt, ...TUNNELWISCHEN)), r = richtungAus(this.gier, neigung);
+    const neigung = je(NEIGUNG + (NEIGUNG_HOCHKANT - NEIGUNG) * hoch + this.gewischt, TUNNEL.neigung + klemme(this.gewischt, ...TUNNELWISCHEN)), gier = this.gier + this.zug, r = richtungAus(gier, neigung);
     const ort = { x: auge.x - r.x * l, y: Math.max(LUFT, auge.y - r.y * l), z: auge.z - r.z * l };
     const oeffnung = klemme((2 * Math.atan(Math.tan((MINDESTBREITE * GRAD) / 2) / seiten)) / GRAD, OEFFNUNG, OEFFNUNG_HOECHSTENS);
     // Nur der Blick schwenkt, die Kamera bleibt stehen: Was zwischen ihr und der Figur steht, ändert sich dadurch nicht. Der Stick auch nicht.
@@ -124,7 +143,7 @@ export class Menschkamera {
     this.schwenk = naehere(this.schwenk, Math.atan((1 - 2 * mitte) * Math.tan((oeffnung * GRAD) / 2) * seiten), 7, dt);
     return {
       // Steht sie schon dicht über den Dielen, schaut sie trotzdem weiter hinauf: Das Alien ist elf Meter hoch.
-      ort, gier: this.gier - this.schwenk, neigung, oeffnung,
+      ort, gier: kurz(gier - this.schwenk), neigung, oeffnung,
       figurZeigen: Math.hypot(ort.x - f.x, ort.y - f.y - 0.6, ort.z - f.z) > FIGUR_VERBERGEN,
     };
   }

@@ -29,7 +29,7 @@ const DURCHBLICKE = [
 const raumkasten = (west: boolean, nord: boolean): { west: boolean; nord: boolean; kasten: Box3 } => ({ west, nord, kasten: kasten(west ? INNEN.x0 - UEBERSTAND : MAUER.x - HERUEBER, west ? MAUER.x + HERUEBER : INNEN.x1 + UEBERSTAND, DECKE, nord ? INNEN.z0 - UEBERSTAND : MAUER.z - HERUEBER, nord ? MAUER.z + HERUEBER : INNEN.z1 + UEBERSTAND) });
 const RAEUME: Record<Raum, ReturnType<typeof raumkasten>> = { schlafzimmer: raumkasten(true, true), werkstatt: raumkasten(false, true), wohnzimmer: raumkasten(true, false), kueche: raumkasten(false, false) };
 export const ALLE_RAEUME = Object.keys(RAEUME) as Raum[];
-const AUSGAENGE = DURCHGAENGE.filter((d) => d.hinaus && d.art !== 'luke').map(({ a }) => kasten(a.x - 2, a.x + 2, 5, a.z - 2, a.z + 2)).concat(GARTENTUEREN.map((t) => (t.achse === 'x' ? kasten(t.bei - 1, t.bei + 1, 10, t.von, t.bis) : kasten(t.von, t.bis, 10, t.bei - 1, t.bei + 1))));
+const AUSGAENGE = DURCHGAENGE.filter((d) => d.hinaus && d.art !== 'luke').map(({ a, art }) => kasten(a.x - 2, a.x + 2, art === 'oberlicht' ? 7 : 5, a.z - 2, a.z + 2)).concat(GARTENTUEREN.map((t) => (t.achse === 'x' ? kasten(t.bei - 1, t.bei + 1, 10, t.von, t.bis) : kasten(t.von, t.bis, 10, t.bei - 1, t.bei + 1))));
 
 /**
  * Was man zum Aussortieren über das Spiel wissen muss. Es hängt an der Kamera: Nur sie haben Haus, Dinge und Gläser beim Zeichnen gemeinsam.

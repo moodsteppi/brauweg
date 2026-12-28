@@ -44,7 +44,7 @@ afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); });
 describe('Knöpfe', () => {
   it('ein Druck vor einem offenen Ausgang geht hinaus, und der Server nimmt ihn an', () => {
     const { nr, a } = DURCHGAENGE.find((d) => d.art === 'klappe')!;
-    zeige('mensch', () => { versetze(runde.welt.menschen[0]!, a); runde.welt.durchgaenge[nr]!.zustand = 'offen'; });
+    zeige('mensch', () => { versetze(runde.welt.menschen[0]!, a); Object.assign(runde.welt.durchgaenge[nr]!, { zustand: 'offen', entdeckt: true }); });
     fireEvent.pointerDown(screen.getByRole('button', { name: /Raus!/ }), { button: 0 });
     expect(getan).toEqual([{ art: 'tun' }]);
     runde.handeln(1, getan[0]!);

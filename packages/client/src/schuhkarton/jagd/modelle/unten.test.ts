@@ -47,11 +47,11 @@ describe('Tunnel', () => {
 });
 
 describe('Schallwelle', () => {
-  it('drei kleine laufen vorweg, die große ist genau so weit, wie der Kern rechnet', () => {
+  it('eine kleine läuft vorweg, die große ist genau so weit, wie der Kern rechnet', () => {
     const m = baueWelle(), w = { x: 20, z: 10, seit: 30 + HORCHEN.anlauf }, weiten = (zeit: number): number[] => { m.stelle(w, zeit); return [...((m.netz.material as ShaderMaterial).uniforms.uWeite!.value as Float32Array)]; };
-    expect(weiten(29.9)).toEqual([0, 0, 0, 0]); expect(m.netz.visible).toBe(false);
+    expect(weiten(29.9)).toEqual([0, 0]); expect(m.netz.visible).toBe(false);
     const gleich = weiten(w.seit);
-    expect(gleich[0]).toBeGreaterThan(gleich[1]!); expect(gleich[1]).toBeGreaterThan(gleich[2]!); expect(gleich[2]).toBeGreaterThan(0); expect(gleich[3]).toBe(0);
+    expect(gleich[0]).toBeCloseTo(HORCHEN.anlauf * HORCHEN.tempo, 3); expect(gleich[1]).toBe(0);
     expect(weiten(w.seit + 1)[VORWELLEN]).toBeCloseTo(wellenweite(w, w.seit + 1)!, 3);
     // Zu jeder klopft die Hand einmal, die erste sofort beim Druck.
     expect(wellenstart(w, 0)).toBeCloseTo(30); expect(wellenstart(w, VORWELLEN)).toBe(w.seit);

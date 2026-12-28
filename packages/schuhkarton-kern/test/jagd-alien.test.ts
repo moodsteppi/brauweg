@@ -74,12 +74,14 @@ describe('Die Hand folgt', () => {
     }
   });
 
-  it('bleibt vor Mauern, Schränken, der Außenwand und dem Zaun, wohin der Finger auch zeigt', () => {
+  it('geht über die Mauern hinweg, hält aber nie darin, und bleibt diesseits des Zauns, wohin der Finger auch zeigt', () => {
     const r = runde();
     handUeber(r, FREI);
     for (const ziel of [{ x: -20, z: -9 }, { x: 90, z: 60 }, { x: 40.4, z: 1.5 }, { x: MAUER.x, z: 20 }, { x: 65.8, z: 36 }]) {
       zeige(r, ziel);
-      for (let i = 0; i < 160; i++) { r.schritt(); const { x, z } = r.welt.alien.hand; assert.ok(x > GRUND.x0 && x < GRUND.x1 && z > GRUND.z0 && z < GRUND.z1 && [...MAUERN, ...HANDWAENDE].every((w) => kreisGegen(x, z, 0.1, { id: '', y: 0, dicke: 0, ...w }) === null) && !(x > 36.7 && x < 44.1 && z > 0 && z < 2.9), `${x} ${z}`); }
+      for (let i = 0; i < 160; i++) { r.schritt(); const { x, z } = r.welt.alien.hand; assert.ok(x > GRUND.x0 && x < GRUND.x1 && z > GRUND.z0 && z < GRUND.z1, `${x} ${z}`); }
+      const { x, z } = r.welt.alien.hand;
+      assert.ok([...MAUERN, ...HANDWAENDE].every((w) => kreisGegen(x, z, 0.1, { id: '', y: 0, dicke: 0, ...w }) === null) && !(x > 36.7 && x < 44.1 && z > 0 && z < 2.9), `${x} ${z}`);
     }
   });
 });

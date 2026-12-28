@@ -73,8 +73,12 @@ export interface Spur extends Punkt {
 
 // ---------------------------------------------------------------- Durchgänge
 
-/** Ein loses Bodenbrett führt hinunter in die Tunnel (tunnel.ts) und wieder herauf, die anderen vier hinaus in den Garten. */
-export type DurchgangArt = 'brett' | 'klappe' | 'fenster' | 'luke' | 'gitter';
+/** Womit man hinauskommt: die Katzenklappe, das Küchenfenster, die Kellerluke, das Lüftungsgitter, ein Loch in der Wand voller Trümmer, ein Fenster hoch oben und ein Abflussrohr. */
+export type AusgangArt = 'klappe' | 'fenster' | 'luke' | 'gitter' | 'mauerloch' | 'oberlicht' | 'abfluss';
+/** Ein loses Bodenbrett führt hinunter in die Tunnel (tunnel.ts) und wieder herauf, alles andere hinaus in den Garten. */
+export type DurchgangArt = 'brett' | AusgangArt;
+/** Zu jedem Ausgang gehört eines (WERKZEUG_FUER in arena.ts). */
+export type WerkzeugArt = 'schraubenzieher' | 'brechstange' | 'bolzenschneider' | 'saege' | 'spitzhacke' | 'greifhaken' | 'poempel';
 export interface Durchgang {
   /** Stelle in DURCHGAENGE. */
   nr: number;
@@ -98,9 +102,12 @@ export interface Riegelstand {
   /** Wer in diesem Takt daran arbeitet. */
   knackt: MenschId[];
 }
-/** `zu`: diese Runde vernagelt. `verriegelt`: erst knacken, und dafür braucht es alle Schlüssel. Was offen ist, bleibt es. */
+/** `zu`: diese Runde geht hier nichts. `verriegelt`: erst knacken, und dafür braucht es alle Schlüssel und sein Werkzeug. Was offen ist, bleibt es. */
 export type DurchgangZustand = 'zu' | 'verriegelt' | 'offen';
-export interface DurchgangStand extends Riegelstand { zustand: DurchgangZustand }
+/** `entdeckt`: Die Menschen haben nachgesehen, ob es hier hinausgeht (erkunden.ts). Bretter kennen sie von Anfang an. */
+export interface DurchgangStand extends Riegelstand { zustand: DurchgangZustand; entdeckt: boolean }
+/** Ein Werkzeug irgendwo im Haus. `gesehen`: Einer der Menschen hat es entdeckt. `da`: Sie haben es, und zwar alle, wie die Schlüssel. */
+export interface WerkzeugStand extends Punkt { art: WerkzeugArt; gesehen: boolean; da: boolean }
 /** `leer`: steht schon beim Anpfiff offen, darin war nie etwas. */
 export type KastenZustand = 'leer' | 'zu' | 'offen';
 /** Ein Kästchen mit einem Schlüssel darin. Sind genug gesammelt, lassen sich die Ausgänge knacken. */
@@ -500,6 +507,8 @@ export interface Welt {
   durchgaenge: DurchgangStand[];
   kaesten: KastenStand[];
   schluessel: Schluessel;
+  /** Für jeden Ausgang, der diese Runde aufgeht, eines. */
+  werkzeuge: WerkzeugStand[];
   dinge: DingStand[];
   waende: number[];
   /** In der Reihenfolge der Schläge. */
@@ -580,6 +589,12 @@ export type EreignisInhalt =
   /** Ein Kästchen ist offen; `fehlen` sind noch zu holen. Unter 0: einer mehr als nötig. */
   | ({ art: 'schluessel'; mensch: MenschId; kasten: number; fehlen: number } & Punkt3)
   | ({ art: 'ausgangOffen'; durchgang: number } & Punkt3)
+  /** Nur für die Menschen: Einer hat nachgesehen, ob es hier diese Runde hinausgeht. */
+  | ({ art: 'entdeckt'; mensch: MenschId; durchgang: number; moeglich: boolean } & Punkt3)
+  /** Nur für die Menschen: Da liegt ein Werkzeug. */
+  | ({ art: 'werkzeugGesehen'; mensch: MenschId; werkzeug: WerkzeugArt } & Punkt3)
+  /** Mitgenommen. Ab jetzt haben es alle. */
+  | ({ art: 'werkzeug'; mensch: MenschId; werkzeug: WerkzeugArt } & Punkt3)
   /** In eine Lache getreten: Ab jetzt sind die Abdrücke satt. */
   | ({ art: 'bekleckst'; mensch: MenschId; farbe: number } & Punkt3)
   /** Es klopft auf den Boden; gleich läuft von hier eine Schallwelle los. */
@@ -648,7 +663,9 @@ export interface MenschSicht extends Punkt3 {
 export interface MenschStand { id: MenschId; lage: 'haus' | 'glas' | 'frei' | 'raus'; faenge: number }
 
 export interface GlasSicht extends Punkt { nr: GlasNr; insassen: MenschId[]; fortschritt: number; risse: number }
-export type DurchgangSicht = Omit<DurchgangStand, 'knackt'>;
+/** `unbekannt`: Diesen Ausgang hat noch kein Mensch angesehen. Das steht nur bei ihnen; das Alien kennt sein Haus. */
+export interface DurchgangSicht extends Omit<DurchgangStand, 'knackt' | 'entdeckt' | 'zustand'> { zustand: DurchgangZustand | 'unbekannt' }
+export type WerkzeugSicht = Omit<WerkzeugStand, 'gesehen'>;
 export type KastenSicht = Omit<KastenStand, 'knackt'>;
 /** Das eigene Knackspiel. `ziel`: woran. */
 export interface KnackSicht { ziel: TunZiel; aufgabe: Knackaufgabe; nr: number; gesperrtBis: number }
@@ -716,6 +733,8 @@ export interface Sicht {
   durchgaenge: DurchgangSicht[];
   kaesten: KastenSicht[];
   schluessel: Schluessel;
+  /** Nur, was dieser Sitz davon weiß: die Menschen, was sie gefunden haben, das Alien, was in seinem Licht liegt und was sie schon haben. */
+  werkzeuge: WerkzeugSicht[];
   dinge: DingStand[];
   /** Was in Trümmern liegt und wo die Faust einschlug, weiß jeder: Man sieht es noch im Dunkeln. */
   waende: number[];

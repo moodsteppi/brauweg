@@ -12,7 +12,7 @@ import type { Aktion, MenschId, SpielArt } from '@brauweg/schuhkarton-kern/jagd/
 import { t } from '../../../i18n';
 import { fuehle, vibrationAn } from '../../oberflaeche/fuehlbar';
 import { Auswege } from './Auswege';
-import { Pannenbild, Versteckbild } from './Bilder';
+import { Pannenbild, Versteckbild, Werkzeugbild } from './Bilder';
 import type { Hinweis } from './hinweis';
 import { Horchpfeile } from './Horchpfeile';
 import { Horchwarnung } from './Horchwarnung';
@@ -20,7 +20,7 @@ import { Minikarte } from './Minikarte';
 import { Wegpunkt } from './Wegpunkt';
 import './jagd.css';
 import { AlienKnoepfe, MenschKnoepfe } from './Knoepfe';
-import { AndereReihe, Menue, Stand } from './Kopf';
+import { AndereReihe, Menue, Stand, Taschen } from './Kopf';
 import { Laermbogen } from './Laermbogen';
 import { useLage, type Spielquelle } from './lage';
 import { verbindeTasten, type Tasten } from './tasten';
@@ -47,7 +47,7 @@ export interface AnzeigeProps {
 function Hinweiszeile({ hinweis }: { hinweis: Hinweis }): ReactNode {
   return (
     <p key={hinweis.text} className="skj-hinweis" data-ton={hinweis.ton} role={hinweis.ton === 'ruhig' ? 'status' : 'alert'}>
-      {hinweis.spiel && <Pannenbild spiel={hinweis.spiel} />}<span>{hinweisSatz(hinweis)}</span>
+      {hinweis.spiel && <Pannenbild spiel={hinweis.spiel} />}{hinweis.werkzeug && <Werkzeugbild art={hinweis.werkzeug} />}<span>{hinweisSatz(hinweis)}</span>
     </p>
   );
 }
@@ -108,7 +108,7 @@ export function Anzeige({ quelle, verbunden, knackt = false, tu, springen, onGre
       {horcht && <Horchwarnung quelle={quelle} lage={horcht} />}
       <div className="skj-ebene">
         {!alien?.weg && <Stand lage={lage} offen={menue} onMenue={() => { fuehle('druck'); setMenue((an) => !an); }} />}
-        {!alien?.weg && <AndereReihe andere={lage.andere} name={name} />}
+        {!alien?.weg && <div className="skj-zeile">{dabei && <Taschen werkzeuge={lage.werkzeuge} />}<AndereReihe andere={lage.andere} name={name} /></div>}
         {dabei && <Minikarte quelle={quelle} ziel={mensch.ziel} gross={karteGross} onGross={karte} />}
         {!verbunden ? <p className="skj-hinweis" data-ton="ruhig" role="status"><span>{t('schuhkarton.spiel.verbindungWeg')}</span></p> : hinweis && <Hinweiszeile hinweis={hinweis} />}
         {dabei && mensch.versteckt && <p className="skj-versteckt" role="status"><Versteckbild />{t('schuhkarton.jagd.versteckt')}</p>}

@@ -3,32 +3,27 @@
  * Das stört das Alien wie jede Panne, und heil wird es auch nur, wenn es hinläuft und repariert. Dafür weiß es, wo eben jemand war.
  *
  * Aktionen: { art: 'tun' } vor einer solchen Stelle, wenn sie bereit ist. Schreibt: alien.pannen. Meldet: streich, panne.
- * Bereit ist sie nicht, solange dasselbe schon stört oder schon zu viel kaputt ist, und danach eine Weile nicht. Das steht in der Sicht der
- * Menschen (zusatz.streich.bereit), das Alien erfährt es nicht. Wo sie sind: STREICHE in arena.ts, Zahlen: STREICH.
+ * Bereit ist sie nicht, solange etwas kaputt ist oder das Alien repariert, und danach noch PANNE.ruhe Sekunden. Jede Stelle geht einmal je
+ * Runde, alle zusammen STREICH.jeRunde-mal: Sonst käme das Alien aus den Minispielen nicht mehr heraus. Das steht in der Sicht der Menschen
+ * (zusatz.streich.bereit), das Alien erfährt es nicht. Wo sie sind: STREICHE in arena.ts, Zahlen: STREICH.
  */
 import { STREICHE } from './arena.js';
 import { bereiteStreiche, vorStreich } from './tun.js';
 import type { Aktion, Kontext, RegelteilFabrik, Teilsicht } from './typen.js';
 import { menschAnSitz } from './welt.js';
-import { PANNE, STOERT, STREICH } from './werte.js';
+import { PANNE, STREICH } from './werte.js';
 
 export const streich: RegelteilFabrik = () => {
-  /** Je Stelle: ab wann es wieder geht, und ob ihr Streich gerade noch wirkt. Und wann es überhaupt wieder einer sein darf. */
-  const wiederUm = STREICHE.map(() => 0), wirkt = STREICHE.map(() => false);
-  let naechsterUm = 0;
-  const bereit = ({ welt }: Kontext, nr: number): boolean => {
-    const { pannen } = welt.alien, { spiel } = STREICHE[nr]!;
-    return welt.zeit >= Math.max(wiederUm[nr]!, naechsterUm) && welt.uhr.rest > PANNE.keineVorEnde && pannen.length < STREICH.hoechstens && !pannen.some((p) => STOERT[p.spiel] === STOERT[spiel]);
-  };
+  /** Welche Stellen schon dran waren, und seit wann das Alien Ruhe hat. */
+  const war = STREICHE.map(() => false);
+  let ruheSeit = 0;
+  const bereit = ({ welt }: Kontext, nr: number): boolean => !war[nr] && war.filter(Boolean).length < STREICH.jeRunde
+    && welt.alien.pannen.length === 0 && welt.alien.pflicht === null && welt.zeit >= ruheSeit + PANNE.ruhe && welt.uhr.rest > PANNE.keineVorEnde;
   return {
     name: 'streich',
     start(_k: Kontext): void {},
     schritt({ welt }: Kontext, _dt: number): void {
-      for (const { nr, spiel } of STREICHE) {
-        const jetzt = welt.alien.pannen.some((p) => p.spiel === spiel);
-        if (wirkt[nr] && !jetzt) wiederUm[nr] = welt.zeit + STREICH.pause;
-        wirkt[nr] = jetzt;
-      }
+      if (welt.alien.pannen.length > 0 || welt.alien.pflicht) ruheSeit = welt.zeit;
     },
     handeln(k: Kontext, sitz: number, aktion: Aktion): boolean {
       const { welt } = k, f = menschAnSitz(welt, sitz);
@@ -37,8 +32,7 @@ export const streich: RegelteilFabrik = () => {
       if (nr === null || !bereit(k, nr)) return false;
       const { spiel } = STREICHE[nr]!;
       welt.alien.pannen.push({ spiel, seit: welt.zeit });
-      wirkt[nr] = true;
-      naechsterUm = welt.zeit + STREICH.abstand;
+      war[nr] = true;
       f.lautBis = Math.max(f.lautBis, welt.zeit + STREICH.laut);
       k.melde({ art: 'streich', stelle: nr, mensch: f.id, x: f.x, y: f.y, z: f.z });
       k.melde({ art: 'panne', spiel });

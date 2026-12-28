@@ -23,8 +23,8 @@ export interface Zeitangaben {
 }
 
 export interface Jagdgesten {
-  /** Die Hand schwebt über der Stelle `p` auf der obersten Fläche. Jedes Bild rufen, solange keine Geste läuft. */
-  fuehren(p: Punkt): void;
+  /** Die Hand schwebt über der Stelle `p` auf der obersten Fläche, `hub` höher als sonst. Jedes Bild rufen, solange keine Geste läuft. */
+  fuehren(p: Punkt, hub?: number): void;
   /** Anlauf mit Schatten, dann Zupacken bei `dauer`. Die Hand bleibt unten, bis Tragen, Fehlgriff oder Führen folgt. */
   greifen(p: Punkt, a?: Zeitangaben & { beiZugriff?: () => void }): void;
   /** Leer zugepackt: Die Hand schüttelt sich. */
@@ -124,9 +124,9 @@ export function baueJagdgesten(alien: Pick<Alien, 'hand' | 'halten' | 'welle'>, 
   }
 
   const g: Jagdgesten = {
-    fuehren(p) {
+    fuehren(p, hub = 0) {
       flaeche.set(p.x, p.y, p.z);
-      if (last) ort.set(p.x, schwebt(p.y, TRAGEN), p.z); else ort.set(p.x + seitlich, schwebt(p.y), p.z + naeher);
+      if (last) ort.set(p.x, schwebt(p.y, TRAGEN) + hub, p.z); else ort.set(p.x + seitlich, schwebt(p.y) + hub, p.z + naeher);
       fuehrt = true;
     },
 

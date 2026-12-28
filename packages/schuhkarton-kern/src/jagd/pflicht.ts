@@ -1,5 +1,5 @@
 /**
- * Pannen und Reparieren: Immer wieder geht im Haus etwas kaputt und stört das Alien, das Licht zum Beispiel. Es darf damit weitermachen;
+ * Pannen und Reparieren: Hin und wieder geht im Haus etwas kaputt und stört das Alien, das Licht zum Beispiel. Es darf damit weitermachen;
  * heil wird es erst, wenn es selbst hinläuft (STATIONEN) und dort das Minispiel schafft. Dabei steht es mit dem Rücken zum Haus und sieht
  * nichts, und die Menschen haben freie Bahn.
  *
@@ -37,6 +37,8 @@ function haendeLeeren(k: Kontext): void {
 
 export const pflicht: RegelteilFabrik = () => {
   let panneUm = Infinity;
+  /** Der Vorsprung ist vorbei: Es war schon einmal zu Hause. */
+  let warDa = false;
   /** So lange bleibt es dieses Mal mindestens weg. */
   let mindestens: number = WEG.mindestens;
   /** Und so lange höchstens, wenn es nicht fertig wird. */
@@ -54,8 +56,7 @@ export const pflicht: RegelteilFabrik = () => {
     return spiel;
   }
   function naechstePanne(k: Kontext): SpielArt | null {
-    // Zwei, die gleich stören, sähen aus wie eine.
-    const da = k.welt.alien.pannen, frei = VON_ALLEIN.filter((s) => !da.some((p) => STOERT[p.spiel] === STOERT[s]) && !zuletzt.includes(s));
+    const frei = VON_ALLEIN.filter((s) => !zuletzt.includes(s));
     const licht = frei.filter((s) => STOERT[s] === 'dunkel'), aus = vorDemLicht-- === 0 && licht.length > 0 ? licht : frei;
     return aus.length === 0 ? null : waehle(k, aus);
   }
@@ -101,11 +102,11 @@ export const pflicht: RegelteilFabrik = () => {
     k.melde({ art: 'behoben', spiel: p.spiel });
   }
 
-  /** Geht wieder etwas kaputt? Auch, während es woanders repariert: Dann ist die Freude kurz. */
+  /** Geht wieder etwas kaputt? Nur, wenn gerade alles heil ist. */
   function pannen(k: Kontext): void {
     const { welt } = k, { alien } = welt;
-    if (welt.zeit < panneUm - EPS || alien.pflicht || alien.pannen.length >= PANNE.hoechstens) return;
-    panneUm = welt.zeit + zwischen(k, PANNE.naechste);
+    if (welt.zeit < panneUm - EPS || alien.pflicht || alien.pannen.length > 0) return;
+    panneUm = Infinity;
     // Zu spät in der Runde: Dann lohnt kein Weg mehr.
     const spiel = welt.uhr.rest < PANNE.keineVorEnde ? null : naechstePanne(k);
     if (!spiel) return;
@@ -139,8 +140,9 @@ export const pflicht: RegelteilFabrik = () => {
         case 'kommt':
           if (vorbei < WEG.dauer.kommt) return;
           a.pflicht = null;
-          // Kaum da, geht nicht gleich das Nächste kaputt.
-          panneUm = panneUm === Infinity ? welt.zeit + zwischen(k, PANNE.erste) : Math.max(panneUm, welt.zeit + PANNE.erste.von);
+          // Immer neu ab jetzt: Hat es eben den Streich eines Menschen behoben, hat es genauso lange Ruhe wie nach einer eigenen Panne.
+          panneUm = welt.zeit + zwischen(k, warDa ? PANNE.naechste : PANNE.erste);
+          warDa = true;
           k.melde({ art: 'alienDa' });
       }
     },

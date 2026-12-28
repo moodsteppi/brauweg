@@ -5,13 +5,13 @@
  * Solange das Alien repariert, sagt er nichts über die Zeit. Wie lange es noch dauert, weiß das Gerät nicht, und so zu tun, als
  * wüsste es das, brächte jemanden an einen Ausgang, wenn die Hand schon wieder da ist.
  */
-import { drinnen, imKleinhaus } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { alleSchluessel, vorPanne } from '@brauweg/schuhkarton-kern/jagd/tun';
+import { DURCHGAENGE, drinnen, imKleinhaus } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { alleSchluessel, hatWerkzeug, vorPanne, werkzeugFuer } from '@brauweg/schuhkarton-kern/jagd/tun';
 import { untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
-import type { MenschId, MenschSicht, PflichtStufe, Phase, Punkt, Sicht, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { AusgangArt, DurchgangSicht, MenschId, MenschSicht, PflichtStufe, Phase, Punkt, Sicht, SpielArt, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { STOERT } from '@brauweg/schuhkarton-kern/jagd/werte';
 
-import { inDerHand, schluesselFehlen, wirdAngehoben, type Tat } from './tun';
+import { inDerHand, wasFehlt, wirdAngehoben, type Tat } from './tun';
 
 /** wichtig: Ab jetzt ist etwas anders. gross: jetzt handeln, kurz und riesig. warnung: du bist in Gefahr. ruhig: alles andere. */
 export type Ton = 'wichtig' | 'gross' | 'warnung' | 'ruhig';
@@ -22,7 +22,12 @@ export interface Hinweis {
   n?: number;
   /** Das Bild zur Panne. */
   spiel?: SpielArt;
+  /** Das Werkzeug, um das es geht, als Bild und Wort, und welcher Ausgang damit aufgeht. */
+  werkzeug?: WerkzeugArt;
+  weg?: AusgangArt;
 }
+/** Etwas über die Ausgänge, das bis eben kein Mensch wusste. */
+export interface Fund { art: 'moeglich' | 'vernagelt' | 'liegt' | 'geholt'; um: number; weg: AusgangArt; werkzeug: WerkzeugArt }
 /** Was die Sicht nicht sagt und das Gerät sich merkt, siehe merke(). Alle Zeiten in Spielzeit, null = noch nicht. */
 export interface Seit {
   stufe: PflichtStufe | null; stufeSeit: number; phase: Phase; phaseSeit: number;
@@ -46,6 +51,10 @@ export interface Seit {
   /** Die letzte Schallwelle: losgelaufen, und durchs ganze Haus durch. */
   horchtVon: number | null;
   horchtBis: number | null;
+  /** Was man über die Ausgänge und Werkzeuge weiß, das Neueste daran, und so oft stand man schon vor einem vernagelten. */
+  bekannt: { ausgaenge: readonly DurchgangSicht['zustand'][]; werkzeuge: Partial<Record<WerkzeugArt, boolean>> };
+  fund: Fund | null;
+  vernagelt: number;
   /** Zeit der letzten Sicht: Springt sie zurück, hat eine neue Runde begonnen. */
   zuletzt: number;
 }
@@ -58,10 +67,24 @@ export interface Gehoert { echos: readonly Echo[]; /** Da hat sich jemand beim K
   laerm: readonly { um: number; richtung: number }[]; krach: readonly number[] }
 export const STILLE: Gehoert = { echos: [], gescheppert: null, ausbruch: null, laerm: [], krach: [] };
 
+/** Das Wichtigste, was diese Sicht über Ausgänge und Werkzeuge mehr weiß als die vorige. Wer etwas aufhebt, erfährt nebenbei, wo es hinausgeht. */
+function fundAus({ bekannt }: Seit, { durchgaenge, werkzeuge, zeit }: Sicht): Fund | null {
+  const fund = (art: Fund['art'], nr: number): Fund => ({ art, um: zeit, weg: DURCHGAENGE[nr]!.art as AusgangArt, werkzeug: werkzeugFuer(nr)! });
+  const wo = (art: WerkzeugArt): number => DURCHGAENGE.findIndex((d) => werkzeugFuer(d.nr) === art);
+  const geholt = werkzeuge.find((w) => w.da && !bekannt.werkzeuge[w.art]);
+  if (geholt) return fund('geholt', wo(geholt.art));
+  const neu = durchgaenge.filter((d) => bekannt.ausgaenge[d.nr] === 'unbekannt' && d.zustand !== 'unbekannt'), auf = neu.find((d) => d.zustand !== 'zu');
+  if (auf) return fund('moeglich', auf.nr);
+  const liegt = werkzeuge.find((w) => bekannt.werkzeuge[w.art] === undefined);
+  if (liegt) return fund('liegt', wo(liegt.art));
+  return neu[0] ? fund('vernagelt', neu[0].nr) : null;
+}
+
 /** Bei jeder neuen Sicht: seit wann etwas gilt und wie oft es schon war. */
 export function merke(vorher: Seit | null, sicht: Sicht): Seit {
   const { zeit, ich, alien } = sicht, alt = vorher && zeit >= vorher.zuletzt ? vorher : null;
   const stufe = alien.pflicht?.stufe ?? null, { phase } = sicht.uhr, f = ich.mensch === null ? undefined : sicht.menschen.find((m) => m.id === ich.mensch), liegt = f?.zustand === 'geworfen', klettert = f?.zustand === 'klettert';
+  const fund = alt && ich.rolle === 'mensch' ? fundAus(alt, sicht) : null;
   const { horcht } = alien, liefSchon = alt !== null && alt.horchtVon !== null && alt.horchtBis === null;
   return {
     stufe, stufeSeit: alt?.stufe === stufe ? alt.stufeSeit : zeit,
@@ -79,12 +102,15 @@ export function merke(vorher: Seit | null, sicht: Sicht): Seit {
     horchPause: alien.eigen?.horchPause ? Math.max(alt?.horchPause ?? 0, alien.eigen.horchPause) : 0,
     horchtVon: horcht?.seit ?? alt?.horchtVon ?? null,
     horchtBis: horcht ? null : liefSchon ? zeit : alt?.horchtBis ?? null,
+    bekannt: { ausgaenge: sicht.durchgaenge.map((d) => d.zustand), werkzeuge: Object.fromEntries(sicht.werkzeuge.map((w) => [w.art, w.da])) },
+    fund: fund ?? alt?.fund ?? null,
+    vernagelt: (alt?.vernagelt ?? 0) + (fund?.art === 'vernagelt' ? 1 : 0),
     zuletzt: zeit,
   };
 }
 
 /** So lange stehen die kurzen Hinweise (Sekunden). */
-export const KURZ = { raus: 5, istWeg: 2.5, endspurt: 4, ziel: 6, panne: 4, wahl: 6, suchen: 5, gehoert: 2.5, unten: 5, garten: 4, ausbruch: 4, laut: 2.5 } as const;
+export const KURZ = { raus: 5, istWeg: 2.5, endspurt: 4, ziel: 6, panne: 4, wahl: 6, suchen: 5, gehoert: 2.5, unten: 5, garten: 4, ausbruch: 4, laut: 2.5, fund: 4 } as const;
 /** Hebt oder pustet die Hand so nah etwas weg, ist es das eigene Versteck. */
 const MEIN_VERSTECK = 2.4;
 /** So nah bei einem holt sie gerade aus, wenn sie einen selbst meint. */
@@ -94,6 +120,24 @@ const ERKLAERT = 2;
 
 const ruhig = (text: string, n?: number): Hinweis => (n === undefined ? { text, ton: 'ruhig' } : { text, ton: 'ruhig', n });
 const frisch = (zeit: number, seit: number | null, dauer: number): boolean => seit !== null && zeit - seit < dauer;
+
+/** Was gerade gefunden wurde. Vor Brettern zu stehen, erklärt sich nach zwei Malen selbst. */
+function fundsatz({ werkzeuge }: Sicht, { fund, vernagelt }: Seit): Hinweis | null {
+  if (!fund) return null;
+  const { art, weg, werkzeug } = fund;
+  if (art === 'geholt') return { text: 'geholt', ton: 'wichtig', werkzeug, weg };
+  if (art === 'moeglich') return werkzeuge.some((w) => w.art === werkzeug && w.da) ? { text: 'gefundenBereit', ton: 'wichtig' } : { text: 'gefunden', ton: 'wichtig', werkzeug };
+  if (art === 'liegt') return { text: 'liegt', ton: 'ruhig', werkzeug };
+  return vernagelt <= ERKLAERT ? ruhig('vernagelt') : null;
+}
+/** Gibt es etwas, wohin man gerade gehen kann: einen Ausgang, an dem nichts fehlt, ein Werkzeug, das daliegt, oder einen Weg, den noch keiner kennt? */
+const wohin = ({ durchgaenge, werkzeuge }: Sicht): boolean =>
+  werkzeuge.some((w) => !w.da) || durchgaenge.some((d) => d.zustand === 'unbekannt' || (werkzeugFuer(d.nr) !== null && (d.zustand === 'offen' || (d.zustand === 'verriegelt' && hatWerkzeug(werkzeuge, d.nr)))));
+/** Alle Schlüssel sind beisammen. Was fehlt noch: gar nichts, ein Werkzeug oder überhaupt ein Ausgang? */
+function schluesselsatz({ durchgaenge, werkzeuge }: Sicht): string {
+  const moeglich = durchgaenge.filter((d) => werkzeugFuer(d.nr) !== null && (d.zustand === 'offen' || d.zustand === 'verriegelt'));
+  return moeglich.some((d) => d.zustand === 'offen' || hatWerkzeug(werkzeuge, d.nr)) ? 'alleSchluessel' : moeglich.length ? 'alleOhneWerkzeug' : 'alleOhneAusgang';
+}
 
 export function hinweisMensch(sicht: Sicht, ich: MenschSicht | null, tat: Tat | null, seit: Seit, { echos, krach }: Gehoert = STILLE): Hinweis | null {
   if (sicht.ergebnis || sicht.uhr.phase === 'ende') return null;
@@ -127,15 +171,21 @@ export function hinweisMensch(sicht: Sicht, ich: MenschSicht | null, tat: Tat | 
   }
   // Über das Knacken selbst sagt die Karte alles.
   if (!tat.laeuft && seit.phase === 'endspurt' && frisch(zeit, seit.phaseSeit, KURZ.endspurt)) return { text: 'endspurt', ton: 'wichtig' };
-  if (!tat.laeuft && frisch(zeit, seit.schluesselSeit, KURZ.ziel)) return { text: 'alleSchluessel', ton: 'wichtig' };
+  const fund = !tat.laeuft && frisch(zeit, seit.fund?.um ?? null, KURZ.fund) ? fundsatz(sicht, seit) : null;
+  if (fund) return fund;
+  if (!tat.laeuft && frisch(zeit, seit.schluesselSeit, KURZ.ziel)) return { text: schluesselsatz(sicht), ton: 'wichtig' };
   if (untenDrin(ich.y)) return frisch(zeit, seit.untenSeit, KURZ.unten) ? ruhig('unten') : null;
   const panne = alien.pannen.find((p) => frisch(zeit, p.seit, KURZ.panne));
   if (panne && !alien.pflicht) return { text: `panne.${panne.spiel}`, ton: 'ruhig', spiel: panne.spiel };
   if (tat.laeuft) return null;
   const { da, noetig } = sicht.schluessel, fehlen = Math.max(0, noetig - da);
-  if (schluesselFehlen(sicht, ich)) return ruhig(fehlen === 1 ? 'fehltEiner' : 'fehlen', fehlen);
+  const fehlt = wasFehlt(sicht, ich);
+  if (fehlt === 'schluessel') return ruhig(fehlen === 1 ? 'fehltEiner' : 'fehlen', fehlen);
+  if (fehlt) return { text: 'fehltWerkzeug', ton: 'ruhig', werkzeug: fehlt };
   if (da === 0 && zeit < KURZ.raus + KURZ.ziel) return ruhig('sucht', noetig);
-  return null;
+  if (zeit >= KURZ.raus + KURZ.ziel && zeit < KURZ.raus + 2 * KURZ.ziel) return ruhig('erkunden');
+  // Jetzt führt kein Zeichen mehr irgendwohin: Wo ein Werkzeug liegt, das noch niemand gesehen hat, sagt einem keiner.
+  return alleSchluessel(sicht.schluessel) && !wohin(sicht) ? ruhig('suchtWerkzeug') : null;
 }
 
 export function hinweisAlien(sicht: Sicht, seit: Seit, { echos, gescheppert, ausbruch, laerm }: Gehoert = STILLE): Hinweis | null {
@@ -149,6 +199,7 @@ export function hinweisAlien(sicht: Sicht, seit: Seit, { echos, gescheppert, aus
   if (alien.haelt) return ruhig('abstellen');
   if (seit.phase === 'endspurt' && frisch(zeit, seit.phaseSeit, KURZ.endspurt)) return { text: 'endspurtAlien', ton: 'wichtig' };
   if (seit.reparaturen === 1 && frisch(zeit, seit.stufeSeit, KURZ.suchen)) return { text: 'suchen', ton: 'wichtig' };
+  if (seit.reparaturen === 1 && frisch(zeit, seit.stufeSeit, 2 * KURZ.suchen)) return ruhig('waende');
   // Steht die Hand schon davor, sagt der große Knopf, was zu tun ist.
   const davor = vorPanne(alien) !== null;
   if (!davor && alien.pannen.length && frisch(zeit, seit.panneSeit, KURZ.wahl)) return ruhig('wahl');

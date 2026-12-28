@@ -7,13 +7,13 @@ import type { Runde } from '../src/jagd/runde.js';
 import { streicheAus, tippenOffen, wirkungVonTun, type TunWirkung } from '../src/jagd/tun.js';
 import type { DurchgangZustand, KastenZustand, Mensch, Punkt3, Welt } from '../src/jagd/typen.js';
 import { versetze } from '../src/jagd/welt.js';
-import { DURCHGANG, KASTEN, TUNNELWERTE, zahlenFuer } from '../src/jagd/werte.js';
+import { DURCHGANG, KASTEN, PANNE, TUNNELWERTE, WEG, zahlenFuer } from '../src/jagd/werte.js';
 import { zufallAus } from '../src/zufall.js';
-import { ausgang, gemeldet, runde } from './jagd-hilfe.js';
+import { ausgang, gemeldet, ruesteAus, runde } from './jagd-hilfe.js';
 
 const vorhersage = (r: Runde, f: Mensch, { welt }: { welt: Welt } = r): TunWirkung | null => wirkungVonTun({
   figur: f, glaeser: welt.glaeser.map((g) => ({ nr: g.nr, x: g.x, z: g.z, befreibar: g.insassen.length > 0 })),
-  kaesten: welt.kaesten, durchgaenge: welt.durchgaenge, schluessel: welt.schluessel, streiche: streicheAus(r.sichtFuer(f.sitz)),
+  kaesten: welt.kaesten, durchgaenge: welt.durchgaenge, schluessel: welt.schluessel, werkzeuge: welt.werkzeuge, streiche: streicheAus(r.sichtFuer(f.sitz)),
 });
 
 /** Drückt einmal und liest ab, was dabei geschehen ist. */
@@ -32,10 +32,11 @@ function druecke(r: Runde, f: Mensch): TunWirkung | null {
 const FREI = { x: 45.5, y: 0, z: 14 }, AM_GLAS = { x: GLAESER[0]!.x + GLASMASS.radius + 0.5, y: 0, z: GLAESER[0]!.z };
 /** Gerade noch nah genug am ersten Kästchen. */
 const AM_KASTEN = { x: KAESTEN[0]!.x, z: KAESTEN[0]!.z + KASTENMASS.t / 2 + KASTEN.reichweite - 0.01 };
-interface Szene { f: Mensch; stelle(ort: Punkt3): void; zustand(nr: number, z: DurchgangZustand): void; kasten(nr: number, z: KastenZustand): void; schluessel(da: number): void; /** Setzt den zweiten Menschen in Glas 0. */ imGlas(): void }
+interface Szene { f: Mensch; stelle(ort: Punkt3): void; zustand(nr: number, z: DurchgangZustand): void; kasten(nr: number, z: KastenZustand): void; schluessel(da: number): void; werkzeug(): void; /** Setzt den zweiten Menschen in Glas 0. */ imGlas(): void }
 function szene(): Szene & { r: Runde } {
   const r = runde(2);
-  r.schritt();
+  // Weit in der Runde und ohne Panne: Dann sind auch die Streiche bereit.
+  while (r.welt.zeit < WEG.vorsprungHoechstens + PANNE.ruhe + 5) { r.welt.alien.pannen = []; r.schritt(); }
   const { welt } = r, f = welt.menschen[0]!, g = welt.menschen[1]!;
   versetze(g, { x: 45.5, y: 0, z: 16 });
   return {
@@ -44,6 +45,7 @@ function szene(): Szene & { r: Runde } {
     zustand: (nr, z) => { welt.durchgaenge[nr]!.zustand = z; },
     kasten: (nr, z) => { welt.kaesten[nr]!.zustand = z; },
     schluessel: (da) => { welt.schluessel.da = da; },
+    werkzeug: () => ruesteAus(r),
     imGlas: () => { Object.assign(g, { imGlas: 0, zustand: 'im_glas' }); welt.glaeser[0]!.insassen.push(g.id); },
   };
 }
@@ -57,7 +59,8 @@ const FAELLE: [string, (s: Szene) => void, TunWirkung | null][] = [
     [`vor ${d.art} ${d.nr}, vernagelt`, (s) => { s.stelle(d.a); s.zustand(d.nr, 'zu'); s.schluessel(99); }, null],
     ...(d.hinaus
       ? [
-        [`vor ${d.art}, verriegelt, alle Schlüssel da`, (s: Szene) => { s.stelle(d.a); s.zustand(d.nr, 'verriegelt'); s.schluessel(99); }, { art: 'knacken', nr: d.nr }] as (typeof FAELLE)[number],
+        [`vor ${d.art}, verriegelt, alle Schlüssel und sein Werkzeug da`, (s: Szene) => { s.stelle(d.a); s.zustand(d.nr, 'verriegelt'); s.schluessel(99); s.werkzeug(); }, { art: 'knacken', nr: d.nr }] as (typeof FAELLE)[number],
+        [`vor ${d.art}, verriegelt, alle Schlüssel, aber kein Werkzeug`, (s: Szene) => { s.stelle(d.a); s.zustand(d.nr, 'verriegelt'); s.schluessel(99); }, null] as (typeof FAELLE)[number],
         [`vor ${d.art}, verriegelt, einer fehlt noch`, (s: Szene) => { s.stelle(d.a); s.zustand(d.nr, 'verriegelt'); s.schluessel(zahlenFuer(2).schluessel - 1); }, null] as (typeof FAELLE)[number],
       ]
       : [[`hinter ${d.art} ${d.nr}, offen`, (s: Szene) => { s.stelle(d.b); s.zustand(d.nr, 'offen'); }, { art: 'hindurch', nr: d.nr, rueck: true }] as (typeof FAELLE)[number]]),

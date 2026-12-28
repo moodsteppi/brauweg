@@ -4,13 +4,13 @@
  */
 import type { ReactNode } from 'react';
 
-import type { MenschId, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { MenschId, SpielArt, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { FARBE, MENSCHFARBE } from '../../farben';
 import { hatKnopf, type TatArt } from './tun';
 
 const { blaugrau, blattgruen, terrakotta, senf, pflaume, creme, papier } = FARBE;
-const HOLZ = '#d9a86c', WAND = '#e9d3ab', GLAS = '#cfe5ea', LOCH = '#4a3f4d';
+const HOLZ = '#d9a86c', WAND = '#e9d3ab', GLAS = '#cfe5ea', LOCH = '#4a3f4d', STAHL = '#d3dde0', ZIEGEL = '#c98d6c';
 
 const Bild = ({ children }: { children: ReactNode }): ReactNode => <svg className="skj-bild" viewBox="0 0 48 48" aria-hidden="true">{children}</svg>;
 /** Eine kleine Figur; `x` und `y` sind die Mitte des Kopfes, die Füße stehen 18 tiefer. */
@@ -44,9 +44,24 @@ const TAT: Partial<Record<TatArt, ReactNode>> = {
   klappe: <><path d="M4 4h40v39H4Z" fill={HOLZ} /><path d="M13 43V26q0-8 11-8t11 8v17Z" fill={blattgruen} /><Kriecher x={22} y={33} /></>,
   fenster: <><path d="M6 5h36v32H6Z" fill={GLAS} /><path d="M3 38h42" strokeWidth="6" /><path d="M24 5v31M6 21h36" /><path d="M10 9h11v24H10Z" fill={blattgruen} /><path d="m30 28 8-8m0 7v-7h-7" strokeWidth="4" /></>,
   gitter: <><path d="M4 6h40v36H4Z" fill={LOCH} /><path d="M10 6v36M38 6v36" strokeWidth="5" /><path d="M10 13h28M10 21h28" /><Kriecher x={22} y={34} /></>,
+  mauerloch: <><path d="M3 5h42v38H3Z" fill={ZIEGEL} /><path d="M3 15h42M3 27h42M14 5v10M34 5v10M8 15v12M40 15v12" strokeWidth="2" /><path d="M13 43V26l5-8 9-3 7 6 2 9v13Z" fill={blattgruen} /><Kriecher x={22} y={34} /></>,
+  oberlicht: <><path d="M12 3h30v18H12Z" fill={blattgruen} /><path d="M12 3h30M12 21h30" strokeWidth="5" /><path d="M20 12v33" stroke={FARBE.tinte} strokeWidth="6.5" /><path d="M20 12v33" stroke={senf} strokeWidth="2.6" /><Kerl x={27} y={24} /></>,
+  abfluss: <><circle cx="27" cy="25" r="19" fill={STAHL} /><circle cx="27" cy="25" r="13.5" fill={LOCH} /><Kriecher x={20} y={34} /></>,
   luke: <><path d="M4 30 24 20l20 10-20 13Z" fill={LOCH} /><path d="M24 20 44 30V11L24 3Z" fill={HOLZ} /><Kerl x={20} y={15} /></>,
 };
 export const TatBild = ({ art }: { art: TatArt }): ReactNode => (hatKnopf(art) ? <Bild>{TAT[art] ?? STREICH[art]}</Bild> : null);
+
+/** Womit ein Ausgang aufgeht; jedes liegt schräg im Feld. */
+const Doppelt = ({ d, farbe, dick }: { d: string; farbe: string; dick: number }): ReactNode => <g fill="none"><path d={d} stroke={FARBE.tinte} strokeWidth={dick + 6} /><path d={d} stroke={farbe} strokeWidth={dick} /></g>;
+const WERKZEUG: Record<WerkzeugArt, ReactNode> = {
+  schraubenzieher: <><Doppelt d="M23 25 40 8" farbe={STAHL} dick={3.5} /><Doppelt d="M10 38 21 27" farbe={terrakotta} dick={10} /></>,
+  brechstange: <Doppelt d="M6 42 33 12c5-5 12-2 9 6" farbe={blaugrau} dick={5} />,
+  bolzenschneider: <><Doppelt d="M9 42 25 22M39 42 23 22" farbe={terrakotta} dick={5} /><path d="M24 24c-9-4-12-12-7-20 2 5 5 8 7 10 2-2 5-5 7-10 5 8 2 16-7 20Z" fill={STAHL} /></>,
+  saege: <><path d="M20 22 44 5v7l-4 1v5l-5 0-1 5-5 0-1 5-5 1Z" fill={STAHL} /><path d="M5 34 17 20l10 10-8 13a4 4 0 0 1-6 1l-8-6a3 3 0 0 1 0-4Z" fill={HOLZ} /><path d="m13 35 6-7" stroke={FARBE.tinte} strokeWidth="5" /></>,
+  spitzhacke: <><Doppelt d="M8 43 31 16" farbe={HOLZ} dick={5} /><path d="M12 9Q29 3 38 11T43 36Q38 24 31 18T12 9Z" fill={STAHL} /></>,
+  greifhaken: <><Doppelt d="M24 38V17M24 17C24 8 10 6 8 17M24 17C24 8 38 6 40 17" farbe={STAHL} dick={3.5} /><circle cx="24" cy="40" r="5" fill="none" strokeWidth="4" /></>,
+  poempel: <><Doppelt d="M9 41 24 25" farbe={HOLZ} dick={5} /><path d="M17 21q13-15 21-15l6 6q0 9-15 21Z" fill={terrakotta} transform="rotate(0 30 20)" /><path d="m33 5 12 12" strokeWidth="6" /></>,
+};
 
 /** Was im Haus kaputtgehen kann. */
 const PANNE: Record<SpielArt, ReactNode> = {
@@ -72,6 +87,11 @@ const Gruppe = ({ x, y, s = 1, children }: { x: number; y: number; s?: number; c
 type Lage = { x: number; y: number; s?: number };
 export const PannenG = ({ spiel, ...lage }: Lage & { spiel: SpielArt }): ReactNode => <Gruppe {...lage}>{PANNE[spiel]}</Gruppe>;
 export const Pannenbild = ({ spiel }: { spiel: SpielArt }): ReactNode => <Bild>{PANNE[spiel]}</Bild>;
+
+export const WerkzeugG = ({ art, ...lage }: Lage & { art: WerkzeugArt }): ReactNode => <Gruppe {...lage}>{WERKZEUG[art]}</Gruppe>;
+export const Werkzeugbild = ({ art }: { art: WerkzeugArt }): ReactNode => <Bild>{WERKZEUG[art]}</Bild>;
+/** Ob es hier hinausgeht, weiß noch niemand. */
+export const Fragebild = (): ReactNode => <Bild><path d="M14 15a10 9 0 1 1 15 8c-4 2-5 4-5 8M24 41v.1" fill="none" strokeWidth="7.5" /></Bild>;
 
 export const Glasbild = (): ReactNode => <Bild><Glasform /></Bild>;
 /** Draußen im Garten. */

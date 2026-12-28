@@ -12,13 +12,14 @@ export const DT = 1 / TAKT;
 /** So viele Ereignisse hält der Server für Leitungen vor, die gerade Bilder auslassen. */
 export const EREIGNISSE_MERKEN = 200;
 
-export const RUNDE = { dauer: 270, endspurt: 45 } as const;
+/** Fünf Minuten: Wer das Haus noch nicht kennt, sucht Ausgang und Werkzeug lange. */
+export const RUNDE = { dauer: 300, endspurt: 45 } as const;
 
 /** Zu mehreren knackt es sich schneller, und das Alien hat nur eine Hand: Darum wächst die Arbeit etwas stärker als die Zahl der Menschen. */
 export const JE_ZAHL: Record<Menschenzahl, Omit<Zahlen, 'menschen'>> = {
-  1: { kaesten: 6, schluessel: 4, kastenRiegel: 2, riegel: 2 },
-  2: { kaesten: 7, schluessel: 5, kastenRiegel: 2, riegel: 3 },
-  3: { kaesten: 9, schluessel: 7, kastenRiegel: 2, riegel: 4 },
+  1: { kaesten: 6, schluessel: 3, kastenRiegel: 2, riegel: 1 },
+  2: { kaesten: 7, schluessel: 5, kastenRiegel: 2, riegel: 2 },
+  3: { kaesten: 9, schluessel: 7, kastenRiegel: 2, riegel: 3 },
 };
 export const zahlenFuer = (menschen: Menschenzahl): Zahlen => ({ menschen, ...JE_ZAHL[menschen] });
 
@@ -83,12 +84,21 @@ export const KLETTERN = {
 
 export const DURCHGANG = {
   /** Sekunden von einem Ende zum anderen; beim Brett von oben nach unten oder zurück. */
-  dauer: { brett: 0.45, klappe: 0.8, fenster: 1.0, luke: 1.1, gitter: 1.0 } satisfies Record<DurchgangArt, number>,
+  dauer: { brett: 0.45, klappe: 0.8, fenster: 1.0, luke: 1.1, gitter: 1.0, mauerloch: 0.9, oberlicht: 1.7, abfluss: 1.1 } satisfies Record<DurchgangArt, number>,
   /** So nah muss man stehen, waagerecht und in der Höhe. */
   reichweite: 0.95,
   hoehe: 0.4,
-  /** Wie viele der vier Ausgänge sich diese Runde öffnen lassen. */
+  /** Wie viele der sieben Ausgänge sich diese Runde öffnen lassen. */
   offenHaus: 3,
+} as const;
+/** Was die Menschen erst herausfinden müssen (erkunden.ts), in Metern und nie durch eine Mauer hindurch. */
+export const ERKUNDEN = {
+  /** So nah sieht man, ob ein Ausgang vernagelt ist. */
+  ausgang: 7.5,
+  /** So weit fällt einem ein Werkzeug auf. Danach steht es bei allen auf der Karte. */
+  werkzeug: 11,
+  /** So nah geht man daran vorbei und hat es. */
+  greifen: 1.1,
 } as const;
 
 /** Unter dem Boden (tunnel.ts). */
@@ -188,10 +198,10 @@ export const SPUR = {
 export const HORCHEN = {
   pause: 8,
   /**
-   * Vom Klopfen, bis die Welle losläuft. So lange laufen kleine Wellen voraus, die niemanden finden: Wer sie sieht, hat noch Zeit, stehen
-   * zu bleiben.
+   * Vom Klopfen, bis die Welle losläuft. Beim Klopfen läuft eine kleine Welle voraus, die niemanden findet: Wer sie sieht, hat noch Zeit,
+   * stehen zu bleiben. Für jeden kommt die große genau so viel später an als die kleine.
    */
-  anlauf: 1.2,
+  anlauf: 0.52,
   /** Meter je Sekunde. Bis in die letzte Ecke braucht sie gut drei Sekunden. */
   tempo: 24,
   /** Weiter läuft sie nicht: Das ist die Diagonale des Hauses. */
@@ -305,9 +315,9 @@ export const TRAGEN = {
 
 export const WEG = {
   /** Beim Anpfiff repariert es schon etwas, mindestens so lange: der Vorsprung, um aus dem kleinen Haus und ins erste Versteck zu kommen. */
-  vorsprung: 9,
+  vorsprung: 8,
   /** Und höchstens so lange. Wer das Minispiel zum ersten Mal sieht, soll nicht in ein Haus zurückkommen, in dem schon alles aufgeschlossen ist. */
-  vorsprungHoechstens: 14,
+  vorsprungHoechstens: 12,
   /** So nah muss die Hand an dem sein, was kaputt ist. Hinlaufen muss es selbst. */
   reichweite: 3.2,
   /** Hinhocken und sich wieder umdrehen. */
@@ -316,7 +326,7 @@ export const WEG = {
   aufhoeren: 1.5,
   mindestens: 4,
   /** Länger bleibt es nicht: Dann ist es zurück, und die Panne ist noch da. */
-  hoechstens: 22,
+  hoechstens: 15,
   /** Unter so vielen Sekunden fertig: Beim Zurückkommen kann es sofort horchen. */
   schnell: 8,
   /** So lange nimmt das Spiel nach einem Fehler nichts an. */
@@ -328,17 +338,18 @@ export const WEG = {
 } as const;
 
 /**
- * Pannen: Immer wieder geht im Haus etwas kaputt und stört das Alien, die Menschen nie. Es darf damit weiterspielen, aber von allein wird
- * nichts wieder heil.
+ * Pannen: Hin und wieder geht im Haus etwas kaputt und stört das Alien, die Menschen nie. Es darf damit weiterspielen, aber von allein wird
+ * nichts wieder heil. Selten, und nie zwei auf einmal: Wer das Alien spielt, will jagen und nicht von einem Minispiel ins nächste laufen.
  */
 export const PANNE = {
   /** Sekunden bis zur ersten, nachdem es zum ersten Mal da ist, und von einer zur nächsten. */
-  erste: { von: 14, bis: 22 },
-  naechste: { von: 42, bis: 56 },
-  /** Mehr auf einmal gibt es nicht; die nächste wartet dann. */
-  hoechstens: 2,
+  erste: { von: 45, bis: 60 },
+  /** Gezählt ab dem Zurückkommen, auch nach einem Streich: Der zählt also statt einer von allein. */
+  naechste: { von: 100, bis: 130 },
+  /** So lange hat es nach jeder Rückkehr sicher Ruhe, auch vor den Streichen der Menschen. */
+  ruhe: 45,
   /** In so vielen letzten Sekunden der Runde geht nichts mehr kaputt. */
-  keineVorEnde: 20,
+  keineVorEnde: 30,
   /** Ein Spiel kommt erst wieder, wenn so viele andere dran waren. */
   andereDazwischen: 5,
   /** dunkel: Nur noch so viel vom Lichtkreis bleibt. Suppe: Im Rauch sieht es auch weniger weit. */
@@ -354,10 +365,8 @@ export const PANNE = {
 export const STREICH = {
   /** So nah muss man an der Stelle stehen. */
   reichweite: 1.1,
-  /** So lange nach dem Reparieren geht dieselbe Stelle nicht, und so lange nach einem Streich keine andere. */
-  pause: 30, abstand: 12,
-  /** Mehr ist nie auf einmal kaputt, die von allein mitgezählt. */
-  hoechstens: 3,
+  /** So viele gibt es in einer Runde, alle Menschen zusammen, jede Stelle nur einmal. Dazwischen liegt PANNE.ruhe. */
+  jeRunde: 2,
   /** Es klickt, klirrt oder quietscht: So lange ist man danach für die Schallwelle zu hören. */
   laut: 1.5,
 } as const;

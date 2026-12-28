@@ -1,4 +1,4 @@
-/** Oben im Bild: ein Schild mit Zeit, Leben und Schlüsseln, zugleich das Menü, und wer gerade im Glas sitzt, draußen oder ein Haustier ist. */
+/** Oben im Bild: ein Schild mit Zeit, Leben, Schlüsseln, zugleich das Menü, und wer gerade im Glas sitzt, draußen oder ein Haustier ist. */
 import { useSyncExternalStore, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 
 import type { MenschId } from '@brauweg/schuhkarton-kern/jagd/typen';
@@ -9,9 +9,9 @@ import { tf } from '../../../i18n/einsetzen';
 import { abonniere, holeEinstellungen, setzeEinstellungen } from '../../../klang';
 import { beimDruck } from '../../oberflaeche/druck';
 import { fuehle, kannVibrieren, setzeVibration } from '../../oberflaeche/fuehlbar';
-import { Gesicht, Glasbild, Haustierbild, Lebenbild, Menuebild, Pfeilbild, Rausbild, Schluesselbild } from './Bilder';
-import type { Andere, Lage } from './lage';
-import { andererSatz, lebenSatz, uhrzeit } from './texte';
+import { Gesicht, Glasbild, Haustierbild, Lebenbild, Menuebild, Pfeilbild, Rausbild, Schluesselbild, Werkzeugbild } from './Bilder';
+import type { Andere, Bedarf, Lage } from './lage';
+import { andererSatz, lebenSatz, uhrzeit, werkzeugName } from './texte';
 
 export function Stand({ lage, offen, onMenue }: { lage: Lage; offen: boolean; onMenue: () => void }): ReactNode {
   const zeit = uhrzeit(lage.rest), endspurt = lage.phase === 'endspurt', leben = lage.mensch?.leben ?? null, { da, noetig } = lage.schluessel;
@@ -23,6 +23,14 @@ export function Stand({ lage, offen, onMenue }: { lage: Lage; offen: boolean; on
       {leben !== null && <span className="skj-leben" data-leben={leben}>{Array.from({ length: GLASWERTE.leben }, (_, i) => <Lebenbild key={i} da={i < leben} />)}</span>}
     </button>
   );
+}
+
+/** Welche Werkzeuge man braucht: blass, was noch niemand gesehen hat, und grün, was man schon hat. */
+export function Taschen({ werkzeuge }: { werkzeuge: readonly Bedarf[] }): ReactNode {
+  if (!werkzeuge.length) return null;
+  const da = werkzeuge.filter((w) => w.stand === 'da').map((w) => werkzeugName(w.art)), fehlt = werkzeuge.filter((w) => w.stand !== 'da').map((w) => werkzeugName(w.art));
+  const satz = [da.length > 0 && tf('schuhkarton.jagd.taschen.da', { was: da.join(', ') }), fehlt.length > 0 && tf('schuhkarton.jagd.taschen.fehlt', { was: fehlt.join(', ') })].filter(Boolean).join('. ');
+  return <p className="skj-taschen" role="img" aria-label={satz}>{werkzeuge.map((w) => <i key={w.art} data-stand={w.stand}><Werkzeugbild art={w.art} /></i>)}</p>;
 }
 
 /** Ein Schildchen je Mensch, um den es gerade geht. */

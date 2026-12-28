@@ -24,9 +24,17 @@
 .skj-andere p { display: flex; align-items: center; gap: 3px; box-sizing: border-box; min-height: 40px; padding: 0 8px; border: 2px solid var(--tinte); border-radius: 999px; background: var(--creme); }
 .skj-schluessel { display: flex; align-items: center; gap: 2px; font-size: 18px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
 .sk .skj-schluessel .skj-bild { width: 22px; height: 22px; }
+.skj-taschen { display: flex; align-items: center; gap: 2px; box-sizing: border-box; height: 40px; padding: 0 7px; border: 2px solid var(--tinte); border-radius: 999px; background: var(--creme); }
+/* Fehlt es noch, ist es nur ein Schatten; liegt es irgendwo, wippt es; in der Tasche ist es grün hinterlegt. */
+.skj-taschen i { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 7px; }
+.sk .skj-taschen .skj-bild { width: 20px; height: 20px; stroke-width: 4; }
+.skj-taschen [data-stand='fehlt'] .skj-bild { opacity: 0.4; filter: grayscale(1); }
+.skj-taschen [data-stand='liegt'] { animation: skj-lockt 0.6s ease-in-out infinite alternate; }
+.skj-taschen [data-stand='da'] { background: var(--blattgruen); }
 .skj-schluessel[data-alle] { padding: 3px 6px; margin-right: -4px; border-radius: 99px; background: var(--blattgruen); }
 /* Rechts oben liegt bei Menschen die Karte, die Schildchen stehen dann nebeneinander unter der Zeit. */
-[data-rolle='mensch'] .skj-andere { top: calc(var(--oben) + 47px); left: var(--links); right: auto; grid-auto-flow: column; justify-items: start; }
+[data-rolle='mensch'] .skj-zeile { position: absolute; top: calc(var(--oben) + 47px); left: var(--links); display: flex; gap: 4px; }
+[data-rolle='mensch'] .skj-andere { position: static; grid-auto-flow: column; justify-items: start; }
 .skj-andere p[data-lage='glas'] { background: #cfe5ea; }
 .skj-andere p[data-lage='frei'] { background: #d5ebc2; }
 .skj-andere p[data-lage='raus'] { background: #f0cdbf; }
@@ -66,6 +74,7 @@
 .skj-auswege i { position: absolute; left: -6px; top: -6px; width: 12px; height: 12px; transform: rotate(var(--dreh, 180deg)) translateY(-19px); background: var(--tinte); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
 .skj-auswege [data-zu] { opacity: 0.62; }
 .skj-auswege [data-zu] b { background: #6f8a72; }
+.skj-auswege [data-art='werkzeug'] b { border-radius: 50%; background: var(--senf); }
 /* Offen, oder ein Tor: Dort geht es jetzt wirklich hinaus. */
 .skj-auswege [data-offen] b { background: #57ad3f; animation: skj-lockt 0.6s ease-in-out infinite alternate; }
 
@@ -114,6 +123,10 @@
   .sk .skj-anzeige[data-rolle='mensch'] .skj-hinweis { top: calc(var(--oben) + 102px); }
   .sk .skj-anzeige[data-rolle='mensch'] .skj-ebene:has(.skj-karte[data-gross]) .skj-hinweis { top: calc(var(--oben) + 50px); z-index: 2; }
   .sk .skj-ebene .skj-karte[data-gross], .sk .skj-ebene .skj-karte[data-gross]:hover { top: calc(var(--oben) + 112px); }
+  /* Neben drei Werkzeugen ist bis zur Karte nur noch Platz für Gesicht und Pfeil; im Glas, draußen oder weg sagt dann die Farbe. */
+  .skj-zeile:has(.skj-taschen) .skj-andere[data-reihen='2'] p { padding: 0 5px; }
+  .skj-zeile:has(.skj-taschen) .skj-andere[data-reihen='2'] p .skj-bild { width: 20px; height: 20px; }
+  .skj-zeile:has(.skj-taschen) .skj-andere[data-reihen='2'] p .skj-bild:nth-child(2) { display: none; }
   /* Stehen rechts mehrere Schildchen untereinander, rückt der Satz darunter. */
   .sk .skj-anzeige[data-rolle='alien'] .skj-ebene:has(.skj-andere[data-reihen='2']) .skj-hinweis { top: calc(var(--oben) + 94px); }
   .sk .skj-anzeige[data-rolle='alien'] .skj-ebene:has(.skj-andere[data-reihen='3']) .skj-hinweis { top: calc(var(--oben) + 138px); }

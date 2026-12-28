@@ -7,7 +7,7 @@ import { alleSchluessel } from '../src/jagd/tun.js';
 import type { Menschenzahl, Punkt3 } from '../src/jagd/typen.js';
 import { versetze } from '../src/jagd/welt.js';
 import { ALIEN, zahlenFuer } from '../src/jagd/werte.js';
-import { HAUS, gemeldet, handUeber, knackeBis, runde, rundeMitAlien, takte } from './jagd-hilfe.js';
+import { HAUS, gemeldet, handUeber, knackeBis, ruesteAus, runde, rundeMitAlien, takte } from './jagd-hilfe.js';
 
 const davor = (nr: number): Punkt3 => {
   const k = KAESTEN[nr]!, tief = KASTENMASS.t / 2 + 0.5;
@@ -38,6 +38,8 @@ test('ausgelost: So viele Kästchen, wie die Leute brauchen, sind zu, und jedes 
 test('die Schlüssel zählen für alle, und erst mit dem letzten lässt sich ein Ausgang knacken', () => {
   const r = runde(2), { kaesten, schluessel, durchgaenge } = r.welt, klappe = DURCHGAENGE.find((d) => d.art === 'klappe')!;
   durchgaenge[klappe.nr]!.zustand = 'verriegelt';
+  ruesteAus(r);
+  schluessel.da = 0;
   const amAusgang = (): boolean => { versetze(r.welt.menschen[0]!, klappe.a); return r.handeln(1, { art: 'tun' }); };
   const zu = kaesten.filter((k) => k.zustand === 'zu').map((k) => k.nr);
   for (let i = 0; i < schluessel.noetig; i++) {

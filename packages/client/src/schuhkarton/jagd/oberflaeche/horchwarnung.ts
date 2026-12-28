@@ -1,5 +1,5 @@
 /**
- * Was ein Mensch tun muss, solange das Alien horcht: Erst laufen drei kleine Wellen vorbei, das ist die Vorwarnung. Kurz bevor die große
+ * Was ein Mensch tun muss, solange das Alien horcht: Erst läuft eine kleine Welle vorbei, das ist die Vorwarnung. Kurz bevor die große
  * ankommt, heißt es stehen bleiben, und dabei sieht man, ob man gerade zu hören ist. Danach steht da, ob es gut ging.
  *
  * Reine Rechnung mit den Regeln des Kerns (horchen.ts); gezeichnet wird in Horchwarnung.tsx.
@@ -25,7 +25,7 @@ export interface Horchlage {
   um: number;
 }
 
-/** So lange vorher (s) wird aus der Vorwarnung der Befehl: genug, um anzuhalten, und zu kurz, um es wieder zu vergessen. */
+/** So lange vorher (s) wird aus der Vorwarnung der Befehl: genug, um anzuhalten, und zu kurz, um es wieder zu vergessen. Wer nah dran steht, liest ihn sofort. */
 export const VORHER = 1.1;
 /** So lange steht danach da, dass es gut ging (s). Ob es ein Echo gab, sagt der Server etwas später. */
 const DANACH = [0.25, 1.4] as const;

@@ -1,4 +1,4 @@
-import { AUSGAENGE, BODEN, FEST_GANZ as FEST, GRUND, INNEN, STATIONEN, TIEFE, dingFlaeche, festmacher, flaecheUnter, istFrei, obersteFlaeche } from '../src/jagd/arena.js';
+import { AUSGAENGE, BODEN, WERKZEUG_FUER, FEST_GANZ as FEST, GRUND, INNEN, STATIONEN, TIEFE, dingFlaeche, festmacher, flaecheUnter, istFrei, obersteFlaeche } from '../src/jagd/arena.js';
 import { menschSchritt, neueLauffigur, type Vorfall } from '../src/jagd/bewegung.js';
 import { Runde } from '../src/jagd/runde.js';
 import { knackzug, neueKnackhand } from '../src/jagd/bots/knacker.js';
@@ -8,7 +8,7 @@ import { bedeckt } from '../src/jagd/knack/latten.js';
 import { zeigt } from '../src/jagd/knack/merken.js';
 import { gruen, zeigerOrt } from '../src/jagd/knack/schloss.js';
 import { imTunnel, untenDrin } from '../src/jagd/tunnel.js';
-import type { DingStand, DurchgangArt, Eingabe, Ereignis, Flaeche, KnackArt, Knackaufgabe, KnackSicht, KnackZug, Lauffigur, Mensch, Punkt, Punkt3, Rechteck, SitzVorgabe, SpielArt } from '../src/jagd/typen.js';
+import type { AusgangArt, DingStand, DurchgangArt, Eingabe, Ereignis, Flaeche, KnackArt, Knackaufgabe, KnackSicht, KnackZug, Lauffigur, Mensch, Punkt, Punkt3, Rechteck, SitzVorgabe, SpielArt } from '../src/jagd/typen.js';
 import { menschAnSitz } from '../src/jagd/welt.js';
 import { ALIEN, DT, KNACKFELD, MENSCH } from '../src/jagd/werte.js';
 import { zufallAus } from '../src/zufall.js';
@@ -19,6 +19,11 @@ export const sitze = (menschen: 1 | 2 | 3, bot = false): SitzVorgabe[] => [
 ];
 /** Die Nummer dieses Ausgangs. */
 export const ausgang = (art: Exclude<DurchgangArt, 'brett'>): number => AUSGAENGE.find((d) => d.art === art)!.nr;
+/** Alle haben, was es zum Ausbrechen braucht: die Schlüssel und das Werkzeug für jeden Ausgang, auch für einen, den der Test selbst aufmacht. */
+export function ruesteAus({ welt }: Runde): void {
+  welt.schluessel.da = Math.max(welt.schluessel.da, welt.schluessel.noetig);
+  welt.werkzeuge = AUSGAENGE.map((d) => ({ art: WERKZEUG_FUER[d.art as AusgangArt], x: d.a.x, z: d.a.z, gesehen: true, da: true }));
+}
 export const runde = (menschen: 1 | 2 | 3 = 2, startwert = 7, bot = false): Runde => new Runde({ startwert, sitze: sitze(menschen, bot) });
 /** Das Haus, wie es am Anfang der Runde steht: mit allen Tischen. */
 export const HAUS: readonly Flaeche[] = festmacher()(runde().welt);

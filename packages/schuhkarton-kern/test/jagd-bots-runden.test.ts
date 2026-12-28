@@ -1,9 +1,10 @@
 /** Bots in ganzen Runden: Sie finden hinaus, stehen nicht herum, kosten wenig und spielen jede Runde gleich, wenn sie gleich beginnt. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DURCHGAENGE } from '../src/jagd/arena.js';
+import { ABLAGEN, DURCHGAENGE, WERKZEUG_FUER, raumBei } from '../src/jagd/arena.js';
 import { FLUCHT, STAERKEN, type Staerke } from '../src/jagd/bots/werte.js';
 import type { Runde } from '../src/jagd/runde.js';
+import type { AusgangArt } from '../src/jagd/typen.js';
 import { ALIEN, DT, RUNDE } from '../src/jagd/werte.js';
 import { botsVon, lausche, mit } from './jagd-bots-hilfe.js';
 import { runde, takte } from './jagd-hilfe.js';
@@ -31,9 +32,14 @@ test('ohne Alien finden sie allein hinaus: Schlüssel holen, einen Ausgang aufbr
   }
 });
 
-test('auch wenn nur ein Ausgang nicht vernagelt ist, findet er ihn, gleich welcher', () => {
-  for (const { nr, art } of DURCHGAENGE.filter((d) => d.hinaus)) {
-    const r = ohneAlien(1, 5, 'mittel', ({ welt }) => { for (const d of DURCHGAENGE) if (d.hinaus) welt.durchgaenge[d.nr]!.zustand = d.nr === nr ? 'verriegelt' : 'zu'; });
+test('auch wenn nur ein Ausgang nicht vernagelt ist, findet er ihn und sein Werkzeug, gleich welcher', () => {
+  for (const { nr, art, a } of DURCHGAENGE.filter((d) => d.hinaus)) {
+    // Wie im Spiel liegt das Werkzeug in einem anderen Zimmer.
+    const { x, z } = ABLAGEN.filter((p) => raumBei(p.x, p.z) !== raumBei(a.x, a.z))[nr % 12]!;
+    const r = ohneAlien(1, 5, 'mittel', ({ welt }) => {
+      for (const d of DURCHGAENGE) if (d.hinaus) welt.durchgaenge[d.nr]!.zustand = d.nr === nr ? 'verriegelt' : 'zu';
+      welt.werkzeuge = [{ art: WERKZEUG_FUER[art as AusgangArt], x, z, gesehen: false, da: false }];
+    });
     assert.deepEqual([r.welt.ergebnis!.sieger, r.welt.durchgaenge[nr]!.zustand], ['menschen', 'offen'], art);
   }
 });

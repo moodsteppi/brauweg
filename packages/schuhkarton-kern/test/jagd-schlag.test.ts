@@ -7,7 +7,7 @@ import type { Runde } from '../src/jagd/runde.js';
 import type { Mensch, Punkt, Punkt3 } from '../src/jagd/typen.js';
 import { versetze } from '../src/jagd/welt.js';
 import { ALIEN, DT, MENSCH, PANNE, SCHLAG, TAKT } from '../src/jagd/werte.js';
-import { fehlerhaft, gemeldet, greife, handUeber, raeumeAus, repariere, runde, rundeMitAlien, schlage, takte, zeige } from './jagd-hilfe.js';
+import { fehlerhaft, gemeldet, greife, handUeber, raeumeAus, repariere, ruesteAus, runde, rundeMitAlien, schlage, takte, zeige } from './jagd-hilfe.js';
 import { bis, stufe } from './jagd-spiele-hilfe.js';
 
 const EPS = 1e-6;
@@ -154,7 +154,7 @@ test('nicht getroffen wird, wer unter dem Boden kriecht, hinter der Mauer ist, i
 test('wer an einem Riegel sitzt oder ein Glas aufhebelt, wird weggerissen und fängt dort neu an, wo er war', () => {
   const r = leer(2), f = r.welt.menschen[0]!, klappe = DURCHGAENGE.find((d) => d.art === 'klappe')!, d = r.welt.durchgaenge[klappe.nr]!;
   Object.assign(d, { zustand: 'verriegelt', fortschritt: 0.3 });
-  r.welt.schluessel.da = r.welt.schluessel.noetig;
+  ruesteAus(r);
   versetze(f, klappe.a);
   assert.ok(r.handeln(1, { art: 'tun' }));
   haue(r, { x: klappe.a.x, z: klappe.a.z + 2 });

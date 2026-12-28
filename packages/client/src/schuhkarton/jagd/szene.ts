@@ -27,7 +27,7 @@ import { Alienfuehrung } from './alienfuehrung';
 import type { Zeiger } from './eingabe/alien';
 import { Figuren } from './figuren';
 import { Freiblick } from './freiblick';
-import { Alienkamera, ausDerFerne, hoeheUnter, Menschkamera, strahlAufArena, Wackeln, zeigeflaechen, type Kameralage } from './kamera';
+import { Alienkamera, ausDerFerne, hoeheUnter, Menschkamera, strahlAufArena, Wackeln, zeigeflaechen, type Blickfang, type Kameralage } from './kamera';
 import type { Ohr } from './klang';
 import { JAGDMODELLE } from './modelle/auswahl';
 import { GLASINNEN } from './modelle/glas';
@@ -59,9 +59,10 @@ const HOECHSTENS_FLECKEN = 4;
 /** Wie kräftig das Bild wackelt (0 bis 1), und bis zu welcher Entfernung von der eigenen Figur (Meter). Dem Alien zittert bei jedem Schritt nur eben die Hand. */
 const BEBEN = {
   schlag: { kraft: 1, nah: 3, weit: 26 }, schlagSelbst: 0.85,
-  schritt: { kraft: 0.42, nah: 4, weit: 22 }, schrittSelbst: 0.1,
+  // Wen es sucht, der soll seine Schritte in den Knochen spüren, auch durch die Mauer; nach dem Satz darüber hinweg erst recht.
+  schritt: { kraft: 0.66, nah: 5, weit: 25 }, schrittSelbst: 0.1,
   ding: { kraft: 0.55, nah: 2, weit: 14 }, dingSelbst: 0.3,
-  // Die kleinen Wellen des Horchens klopfen nur an; die große spürt man, wenn sie unter einem durchläuft.
+  // Die kleine Welle des Horchens klopft nur an; die große spürt man, wenn sie unter einem durchläuft.
   klopf: { kraft: 0.3, nah: 4, weit: 26 }, klopfSelbst: 0.12, welle: 0.6, welleUnten: 0.9,
 } as const;
 /** Im Augenblick des Einschlags steht alles, was nur Zierde ist, so lange fast still; Orte und Regeln laufen weiter. */
@@ -88,6 +89,8 @@ const GEDULD = 200;
 /** So schnell zieht sich der Arm des Alien zurück und wieder vor (je Sekunde). Vor muss er da sein, ehe die Hand zupackt. */
 const ARM_WEG = 4, ARM_DA = 14;
 const VORLAUF = 15;
+/** So nah (m) zieht das Alien den Blick der Menschen ganz zu sich, und von so weit an gar nicht mehr. */
+const BLICKFANG = { nah: 8, weit: 21 } as const;
 /** So lange (s) dauert der Wechsel, bis vom Haus nichts mehr da ist, wenn man in einen Tunnel steigt. */
 const HINUNTER = 0.22;
 /** So viel dunkler ist es dort. */
@@ -540,7 +543,7 @@ export class Szene {
   private tritt(ort: Punkt3, staerke: number): void {
     this.bebe(ort, { ...BEBEN.schritt, kraft: BEBEN.schritt.kraft * (0.55 + 0.45 * staerke) }, BEBEN.schrittSelbst * staerke);
     // Seine eigenen Füße sieht es nicht; Staub aus dem Nichts verstünde niemand.
-    if (this.v.rolle === 'mensch' && this.weitWeg(ort) < 24) this.vorrat.wirkung.staub(ort, staerke);
+    if (this.v.rolle === 'mensch' && this.weitWeg(ort) < 24) this.vorrat.wirkung.staub(ort, Math.min(1, staerke));
     this.v.beiAlienschritt?.(ort, staerke);
   }
 
@@ -549,11 +552,12 @@ export class Szene {
     const s = b.hand ? b.neu : b.bis, a = s.alien;
     const hand = b.hand ?? { x: mische(b.von.alien.hand.x, a.hand.x, b.t), z: mische(b.von.alien.hand.z, a.hand.z, b.t) };
     const zeit = b.hand ? s.zeit : mische(b.von.zeit, s.zeit, b.t);
-    this.alien.stelle(a, s.dinge, zeit, hand, dt);
-    this.vorrat.dinge.stelle({ dinge: s.dinge, zeit, hand: this.alien.ort, gemeint: a.anlauf?.ding ?? null });
+    const nurHand = this.v.rolle === 'alien' || b.eigen === null;
+    this.alien.stelle(a, s.dinge, zeit, hand, dt, !nurHand);
+    this.vorrat.dinge.stelle({ dinge: s.dinge, werkzeuge: s.werkzeuge, zeit, hand: this.alien.ort, gemeint: a.anlauf?.ding ?? null });
     this.gesten.aktualisieren(dt);
     // Wer mit seinen Augen schaut, sieht nur Hand und Unterarm.
-    this.vorrat.alien.nurHand(this.v.rolle === 'alien' || b.eigen === null);
+    this.vorrat.alien.nurHand(nurHand);
     this.vorrat.alien.aktualisieren(dt);
   }
 
@@ -588,7 +592,7 @@ export class Szene {
     if (e) {
       const ort = inHand && g ? g.getWorldPosition(this.p) : e;
       if (b.frisch) this.kameraMensch.neu(e.winkel);
-      const k = this.kameraMensch.bild(dt, { x: ort.x, y: ort.y, z: ort.z, winkel: e.winkel, tempo: e.gefuehrt ? 0 : e.tempo }, kamera.aspect, this.netzUnten(b) !== null);
+      const k = this.kameraMensch.bild(dt, { x: ort.x, y: ort.y, z: ort.z, winkel: e.winkel, tempo: e.gefuehrt ? 0 : e.tempo }, kamera.aspect, this.netzUnten(b) !== null, inHand ? null : this.blickfang(e));
       this.eigeneZeigen = k.figurZeigen;
       l = k;
     } else {
@@ -632,6 +636,11 @@ export class Szene {
     }
   }
   private seitenAlt = 0;
+  /** Das Alien selbst, solange es nah ist und man es sehen kann. Durch eine Mauer zieht es niemanden, über ihr schon. */
+  private blickfang(f: Punkt3): Blickfang | null {
+    const { x, z, hoehe } = this.vorrat.alien.ort, kraft = ausDerFerne(Math.hypot(x - f.x, z - f.z), BLICKFANG.nah, BLICKFANG.weit);
+    return this.sanft || kraft <= 0 || untenDrin(f.y) || !(hoehe > 3 || freieSicht(f, { x, z })) ? null : { x, z, kraft };
+  }
   private liegt = 0;
 
   // ------------------------------------------------------------ Unter dem Boden und im Garten
@@ -688,7 +697,7 @@ export class Szene {
   }
   /** Zu welcher Welle schon geklopft wurde, und ob die große schon unter einem durch ist. */
   private klopfte: { seit: number; nr: number; da: boolean } | null = null;
-  /** Es klopft auf den Boden: dreimal leicht, dann mit Wucht. Dabei hüpft im ganzen Haus alles, worunter die große Welle gerade durchläuft. */
+  /** Es klopft auf den Boden: einmal leicht, dann mit Wucht. Dabei hüpft im ganzen Haus alles, worunter die große Welle gerade durchläuft. */
   private klopfe(ort: Punkt3, stark: boolean): void {
     this.bebe(ort, stark ? BEBEN.ding : BEBEN.klopf, stark ? BEBEN.dingSelbst : BEBEN.klopfSelbst);
     this.vorrat.wirkung.staub(ort, stark ? 0.8 : 0.2);

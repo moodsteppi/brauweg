@@ -1,38 +1,38 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DURCHGAENGE, gangDauer } from '../src/jagd/arena.js';
+import { DURCHGAENGE, WERKZEUG_FUER, gangDauer } from '../src/jagd/arena.js';
 import type { Runde } from '../src/jagd/runde.js';
 import type { Mensch } from '../src/jagd/typen.js';
 import { imGarten, versetze } from '../src/jagd/welt.js';
 import { DURCHGANG, TAKT, zahlenFuer } from '../src/jagd/werte.js';
-import { gemeldet, knackeBis, runde, takte } from './jagd-hilfe.js';
+import { gemeldet, knackeBis, ruesteAus, runde, takte } from './jagd-hilfe.js';
 
 const KLAPPE = DURCHGAENGE.find((d) => d.art === 'klappe')!, LOCH = DURCHGAENGE[1]!;
-/** Alle Genannten stehen vor der verriegelten Klappe, die Schlüssel sind da, und sie haben gedrückt. */
+/** Alle Genannten stehen vor der verriegelten Klappe, Schlüssel und Werkzeug sind da, und sie haben gedrückt. */
 function anKlappe(menschen: 1 | 2 | 3, wer = 1): { r: Runde; f: Mensch[]; stand: Runde['welt']['durchgaenge'][number] } {
   const r = runde(menschen), f = r.welt.menschen.slice(0, wer), stand = r.welt.durchgaenge[KLAPPE.nr]!;
   stand.zustand = 'verriegelt';
-  r.welt.schluessel.da = r.welt.schluessel.noetig;
+  ruesteAus(r);
   for (const m of f) { versetze(m, KLAPPE.a); assert.ok(r.handeln(m.sitz, { art: 'tun' })); }
   return { r, f, stand };
 }
 
-test('jede Runde lassen sich drei der vier Ausgänge öffnen, welcher nicht, wechselt; die Bretter sind immer offen', () => {
-  const vernagelt = new Map<number, number>(), n = 600;
+test('jede Runde lassen sich drei der sieben Ausgänge öffnen, welche, wechselt; die Bretter sind immer offen', () => {
+  const offen = new Map<number, number>(), n = 700, soll = n * 3 / 7;
   for (let s = 1; s <= n; s++) {
     const r = runde(2, s), { durchgaenge } = r.welt, hinaus = durchgaenge.filter((d) => DURCHGAENGE[d.nr]!.hinaus);
     assert.equal(hinaus.filter((d) => d.zustand === 'verriegelt').length, DURCHGANG.offenHaus);
     assert.ok(hinaus.every((d) => d.riegel === zahlenFuer(2).riegel && d.auf === 0));
     assert.ok(durchgaenge.filter((d) => !DURCHGAENGE[d.nr]!.hinaus).every((d) => d.zustand === 'offen'));
-    const [zu] = hinaus.filter((d) => d.zustand === 'zu');
-    vernagelt.set(zu!.nr, (vernagelt.get(zu!.nr) ?? 0) + 1);
+    for (const d of hinaus) if (d.zustand !== 'zu') offen.set(d.nr, (offen.get(d.nr) ?? 0) + 1);
   }
-  assert.equal(vernagelt.size, 4);
-  for (const [nr, zahl] of vernagelt) assert.ok(zahl > n / 4 - 60 && zahl < n / 4 + 60, `${DURCHGAENGE[nr]!.art}: ${zahl} von ${n}`);
+  assert.equal(offen.size, 7);
+  for (const [nr, zahl] of offen) assert.ok(Math.abs(zahl - soll) < 60, `${DURCHGAENGE[nr]!.art}: ${zahl} von ${n}`);
 });
 
 test('ohne alle Schlüssel geht kein Ausgang auf, mit dem letzten sofort', () => {
   const r = runde(2), f = r.welt.menschen[0]!, { schluessel, durchgaenge } = r.welt;
+  ruesteAus(r);
   durchgaenge[KLAPPE.nr]!.zustand = 'verriegelt';
   versetze(f, KLAPPE.a);
   for (schluessel.da = 0; schluessel.da < schluessel.noetig; schluessel.da++) assert.equal(r.handeln(f.sitz, { art: 'tun' }), false, `${schluessel.da} von ${schluessel.noetig}`);
@@ -40,6 +40,18 @@ test('ohne alle Schlüssel geht kein Ausgang auf, mit dem letzten sofort', () =>
   assert.deepEqual([f.zustand, f.tutAn], ['knackt', { art: 'ausgang', nr: KLAPPE.nr }]);
   r.schritt();
   assert.deepEqual(durchgaenge[KLAPPE.nr]!.knackt, [f.id]);
+});
+
+test('ohne sein Werkzeug auch mit allen Schlüsseln nicht, und ein fremdes hilft nicht', () => {
+  const r = runde(2), f = r.welt.menschen[0]!;
+  ruesteAus(r);
+  r.welt.durchgaenge[KLAPPE.nr]!.zustand = 'verriegelt';
+  versetze(f, KLAPPE.a);
+  const meines = r.welt.werkzeuge.find((w) => w.art === WERKZEUG_FUER.klappe)!;
+  meines.da = false;
+  assert.equal(r.handeln(f.sitz, { art: 'tun' }), false);
+  meines.da = true;
+  assert.ok(r.handeln(f.sitz, { art: 'tun' }));
 });
 
 test('Riegel für Riegel, und wer dabei ist, wenn der letzte aufgeht, ist ohne weiteren Druck im Garten, aber noch nicht frei', () => {

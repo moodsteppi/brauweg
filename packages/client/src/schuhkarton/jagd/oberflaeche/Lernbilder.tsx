@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 
 import { FARBE, MENSCHFARBE } from '../../farben';
 import { AlienArm, AlienG, MenschG } from '../../oberflaeche/rahmen/Figuren';
-import { PannenG } from './Bilder';
+import { WerkzeugG } from './Bilder';
 import { Echo, Ente, Fluchtschild, Garten, Glas, HAUSFARBE, Kaestchen, Klappe, Lichtschalter, Platte, Risse, Schall, Sterne, TINTE, Tisch, Truemmer, Wand, Zeiger } from './Kulisse';
 
 const Szene = ({ nr, children }: { nr: string; children: ReactNode }): ReactNode => (
@@ -38,6 +38,14 @@ const Tunnel = (): ReactNode => (
     <path d="M116 226h-26M112 248h-34M118 270h-22" stroke={FARBE.creme} strokeWidth="5" strokeLinecap="round" />
   </g>
 );
+/** Ein Loch in der Ziegelwand, aber es steckt voller Brocken. */
+const Mauerloch = ({ x, y }: { x: number; y: number }): ReactNode => (
+  <g transform={`translate(${x} ${y})`} {...TINTE} strokeWidth="4">
+    <path d="M-58 0V-96L-40 -132L-8 -146L30 -138L54 -104L60 0Z" fill="#c98d6c" /><path d="M-40 0V-86L-22 -112L6 -120L30 -108L40 -78V0Z" fill={HAUSFARBE.loch} />
+    <path d="M-52 -40H-40M-52 -74H-41M42 -36H58M41 -70H56M-16 -128V-116M16 -130V-117" />
+    <path d="M-36 0L-32 -34L-8 -40L4 -22L2 0Z" fill="#d9a184" /><path d="M2 0L6 -30L30 -36L42 -14L40 0Z" fill="#cdbfa6" /><path d="M-22 -38L-14 -68L12 -70L20 -34L4 -26Z" fill="#b9775a" />
+  </g>
+);
 /** Zwei Pfosten im Zaun, der Durchgang ist offen. */
 const Gartentor = (): ReactNode => (
   <g {...TINTE} strokeWidth="4">
@@ -68,8 +76,8 @@ export const LERNBILDER: Record<'mensch' | 'alien', readonly ReactNode[]> = {
       <AlienArm x={62} y={250} s={0.95} laenge={260} /><Schall x={150} y={268} h={190} /><MenschG id={2} x={206} y={268} s={0.9} miene="ruhig" /><Ente x={276} y={270} s={0.85} />
     </Szene>,
     <Szene nr="m4"><Boden />
-      <AlienG x={108} y={112} s={0.86} laune="suchend" blick={[12, 2]} /><PannenG spiel="schalter" x={256} y={70} s={1.9} />
-      <MenschG id={0} x={150} y={268} s={0.66} haltung="zieht" /><MenschG id={2} x={226} y={268} s={0.66} haltung="zieht" />
+      <Mauerloch x={226} y={262} /><Fluchtschild x={226} y={62} s={1.05} />
+      <MenschG id={2} x={84} y={268} s={0.86} haltung="zieht" /><WerkzeugG art="spitzhacke" x={122} y={96} s={2.1} />
     </Szene>,
     <Szene nr="m5"><Garten x={186} y={262} b={140} h={262} /><Platte x={-10} y={284} b={196} t={62} dicke={30} />
       <Wand x={186} y={262} h={280} b={34} loch={120} /><Klappe x={186} y={262} auf={0.45} loch={120} /><Fluchtschild x={106} y={98} s={0.95} />

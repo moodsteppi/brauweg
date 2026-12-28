@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   AUSGAENGE, BODEN, DINGE, DINGMASS, DURCHGAENGE, FEST_GANZ as FEST, GLAESER, GLASMASS, HANDSPERREN, INNEN, KAESTEN, KASTENMASS, KLEINHAUS, LACHEN, LOCHHOEHE, MAUER, MAUERN, MAUSELOECHER, MOEBEL, OEFFNUNG, SCHNEE, STARTPLAETZE, STATIONEN, TIEFE, TUEREN,
-  VERSTECKWEITE, WAENDE, WAND, aufFleck, dingBeine, dingFlaeche, dingPasst, dingUnter, drinnen, festmacher, flaecheUnter, gangDauer, gangOrt, freieSicht, handweg, handweite, imKleinhaus, inMauer, istFrei, istVerdeckt, kanteBei, kreisGegen,
+  VERSTECKWEITE, WAENDE, WAND, amHohenVorbei, aufFleck, dingBeine, dingFlaeche, dingPasst, dingUnter, drinnen, festmacher, flaecheUnter, gangDauer, gangOrt, freieSicht, imKleinhaus, inMauer, istFrei, istVerdeckt, kanteBei, kreisGegen,
   liegtUeber, obersteFlaeche, platzFuerDing, raumBei, unterkante, versteckBei,
 } from '../src/jagd/arena.js';
 import { lagemacher, netz, type Knoten } from '../src/jagd/bots/gemeinsam.js';
@@ -74,20 +74,15 @@ test('Mauern halten Blick und Hand auf, Türen nicht; ein Mauseloch ist nur für
   assert.ok(LOCHHOEHE > MENSCH.hoehe);
 });
 
-test('die Hand findet von überall überallhin: geradeaus oder durch die nächsten Türen', () => {
-  const stellen: Punkt[] = [];
-  for (let x = 1.5; x < INNEN.x1; x += 5) for (let z = 1.5; z < INNEN.z1; z += 5) if (HANDSPERREN.every((f) => kreisGegen(x, z, 0.7, f) === null)) stellen.push({ x, z });
-  for (const von of stellen) for (const nach of stellen) {
-    let ort = von, weit = 0;
-    for (let i = 0; i < 400 && Math.hypot(nach.x - ort.x, nach.z - ort.z) > 0.01; i++) {
-      const h = handweg(ort, nach), d = Math.hypot(h.x - ort.x, h.z - ort.z), t = Math.min(1, 0.5 / d);
-      const neu = { x: ort.x + (h.x - ort.x) * t, z: ort.z + (h.z - ort.z) * t };
-      weit += Math.hypot(neu.x - ort.x, neu.z - ort.z);
-      ort = neu;
-    }
-    assert.ok(Math.hypot(nach.x - ort.x, nach.z - ort.z) <= 0.01, `${von.x} ${von.z} nach ${nach.x} ${nach.z}: hängt bei ${ort.x} ${ort.z}`);
-    assert.ok(weit < handweite(von, nach) * 1.25 + 4, `${von.x} ${von.z} nach ${nach.x} ${nach.z}: ${weit.toFixed(1)} statt ${handweite(von, nach).toFixed(1)}`);
+test('die Hand hält nie in einer Mauer oder einem hohen Schrank, und wo Platz ist, genau dort, wohin der Finger zeigt', () => {
+  const frei = (p: Punkt): boolean => HANDSPERREN.every((f) => kreisGegen(p.x, p.z, 0.25, f) === null);
+  let genau = 0;
+  for (let x = 0.5; x < INNEN.x1; x += 1) for (let z = 0.5; z < INNEN.z1; z += 1) {
+    const p = amHohenVorbei({ x, z });
+    assert.ok(frei(p), `${x} ${z}: hält bei ${p.x} ${p.z}`);
+    if (p.x === x && p.z === z) genau++;
   }
+  assert.ok(genau > 2000, `nur ${genau} Stellen genau getroffen`);
 });
 
 test('in jedem Ding ist man verdeckt, darauf und daneben nicht, und nur solange es steht; unter dem Boden immer', () => {
@@ -208,10 +203,10 @@ test('Öffnungen des kleinen Hauses: breit genug für zwei, und davor steht nich
   for (const w of WAENDE) assert.ok(Math.max(w.b, w.t) < 4 && Math.max(w.b, w.t) > 0.5, `${w.id}: ${Math.max(w.b, w.t)}`);
 });
 
-test('Durchgänge: beide Enden frei; die Bretter führen hinunter, die anderen in den Garten, in jedem Zimmer einer', () => {
+test('Durchgänge: beide Enden frei; die Bretter führen hinunter, die anderen in den Garten, in jedem Zimmer mindestens einer', () => {
   const loecher = DURCHGAENGE.filter((d) => !d.hinaus), hinaus = DURCHGAENGE.filter((d) => d.hinaus);
   assert.deepEqual(DURCHGAENGE.map((d) => d.nr), DURCHGAENGE.map((_, i) => i));
-  assert.deepEqual(DURCHGAENGE.map((d) => d.art), [...LOECHER.map(() => 'brett'), 'klappe', 'fenster', 'luke', 'gitter']);
+  assert.deepEqual(DURCHGAENGE.map((d) => d.art), [...LOECHER.map(() => 'brett'), 'klappe', 'fenster', 'luke', 'gitter', 'mauerloch', 'oberlicht', 'abfluss']);
   assert.deepEqual(AUSGAENGE, hinaus);
   for (const d of DURCHGAENGE) {
     assert.ok(istFrei(d.a.x, d.a.y, d.a.z, HAUS) && flaecheUnter(d.a.x, d.a.z, d.a.y, HAUS)?.y === d.a.y, `${d.art} ${d.nr}: Anfang`);
@@ -221,7 +216,7 @@ test('Durchgänge: beide Enden frei; die Bretter führen hinunter, die anderen i
     assert.ok(istFrei(d.b.x, d.b.y, d.b.z, HAUS) && !drinnen(d.b), `${d.art}: Ende`);
   }
   assert.equal(loecher.filter((d) => imKleinhaus(d.a.x, d.a.z)).length, 2, 'Zwei beginnen im kleinen Haus: Die Haustür allein lässt sich bewachen.');
-  assert.deepEqual(hinaus.map((d) => raumBei(d.a.x, d.a.z)).sort(), [...ZIMMER].sort());
+  assert.deepEqual([...new Set(hinaus.map((d) => raumBei(d.a.x, d.a.z)))].sort(), [...ZIMMER].sort());
   // Weit genug auseinander, dass das Alien nie zwei zugleich im Licht hat: Entweder steht eine Mauer dazwischen, oder es ist zu weit.
   for (const a of hinaus) for (const b of hinaus) if (a !== b) assert.ok(Math.hypot(a.a.x - b.a.x, a.a.z - b.a.z) > 10 || !freieSicht(a.a, b.a), `${a.art} und ${b.art}`);
 });

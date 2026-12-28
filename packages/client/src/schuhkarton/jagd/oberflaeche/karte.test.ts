@@ -2,7 +2,7 @@
 import { DURCHGAENGE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { describe, expect, it } from 'vitest';
 
-import { alleSchluessel, frischeSicht, ich, insGlas, istFrei, stelle } from '../proben/spielbilder';
+import { alleSchluessel, frischeSicht, ich, insGlas, istFrei, kenntAusgaenge, stelle, werkzeug } from '../proben/spielbilder';
 import { auswegRaender, ausweichen } from './Auswege';
 import { echoPlatz } from './Horchpfeile';
 import { kartenlage } from './Minikarte';
@@ -22,11 +22,19 @@ describe('Karte', () => {
     expect([k.ich.id, k.kaesten, k.alle]).toEqual([ich(s).id, [1], false]);
     alleSchluessel(s); expect(kartenlage(s, 0)!.alle).toBe(true);
   });
-  it('steht ein Ausgang offen, sieht man das; wer selbst draußen ist, braucht keine Karte', () => {
-    const s = frischeSicht('mensch'), raus = DURCHGAENGE.find((d) => d.hinaus)!;
-    s.durchgaenge[raus.nr]!.zustand = 'offen';
-    expect(kartenlage(s, 0)!.ausgaenge).toContainEqual({ nr: raus.nr, offen: true });
+  it('zeigt an jedem Ausgang, was man über ihn weiß; wer selbst draußen ist, braucht keine Karte', () => {
+    const s = frischeSicht('mensch'), raus = DURCHGAENGE.find((d) => d.art === 'klappe')!, stand = (): string[] => kartenlage(s, 0)!.ausgaenge.map((a) => a.stand), wo = (): string => kartenlage(s, 0)!.ausgaenge.find((a) => a.nr === raus.nr)!.stand;
+    expect(stand()).toEqual(Array.from({ length: 7 }, () => 'frage'));
+    kenntAusgaenge(s, 'klappe', 'luke', 'abfluss'); expect(stand().sort()).toEqual(['nichts', 'nichts', 'nichts', 'nichts', 'zu', 'zu', 'zu']);
+    alleSchluessel(s); expect(wo()).toBe('zu');
+    werkzeug(s, 'klappe'); expect(wo()).toBe('bereit');
+    s.durchgaenge[raus.nr]!.zustand = 'offen'; expect(wo()).toBe('offen');
     istFrei(s, ich(s).id); expect(kartenlage(s, 0)).toBeNull();
+  });
+  it('ein Werkzeug steht darauf, solange es daliegt', () => {
+    const s = frischeSicht('mensch');
+    werkzeug(s, 'luke', 3); expect(kartenlage(s, 0)!.werkzeuge).toEqual([expect.objectContaining({ art: 'bolzenschneider' })]);
+    werkzeug(s, 'luke'); expect(kartenlage(s, 0)!.werkzeuge).toEqual([]);
   });
   it('unter der Erde zeigt sie die Gänge, im Garten rückt sie weg, bis der Zaun darauf ist', () => {
     const s = frischeSicht('mensch'), wo = (): [boolean, boolean] => { const k = kartenlage(s, 0)!; return [k.unten, k.draussen]; };

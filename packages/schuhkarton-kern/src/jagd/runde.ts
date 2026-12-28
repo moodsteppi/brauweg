@@ -26,6 +26,7 @@ import { botAlien } from './bots/alien.js';
 import { botMensch } from './bots/mensch.js';
 import { dinge } from './dinge.js';
 import { durchgang } from './durchgang.js';
+import { erkunden } from './erkunden.js';
 import { fangen } from './fangen.js';
 import { glas } from './glas.js';
 import { horchen } from './horchen.js';
@@ -47,11 +48,12 @@ const BOTS: readonly RegelteilFabrik<BotKontext>[] = [botMensch, botAlien];
 /**
  * Nach der Bewegung. `dinge` lässt landen, was fliegt. `knacken` sieht, wer noch dabei ist, `kasten` und `durchgang` öffnen, was geknackt ist. Alle
  * vor dem Alien: Im Gleichstand gewinnt, wer hindurchwill. `fangen` liest, was die Hand gepackt hat, `glas`, wen `fangen` hineinsteckt.
+ * `erkunden` steht hinter `durchgang`, weil der erst auslost, welche Ausgänge gehen und welches Werkzeug es dafür braucht.
  * `schlag` kommt vor der Hand: Wen die Welle umwirft, den bekommt sie frühestens im nächsten Takt.
  * `krach` hört auf die Füße, vor `horchen`: Wer eben auf die Ente trat, ist für die Welle schon laut.
  * `horchen` läuft über alle hinweg, wenn feststeht, wer sich bewegt und wer versteckt ist. Die Wertung kommt zuletzt und sieht den fertigen Takt.
  */
-const NACH_BEWEGUNG: readonly RegelteilFabrik[] = [dinge, krach, knacken, kasten, durchgang, schlag, alienHand, fangen, glas, spuren, streich, horchen, wertung];
+const NACH_BEWEGUNG: readonly RegelteilFabrik[] = [dinge, krach, knacken, kasten, durchgang, erkunden, schlag, alienHand, fangen, glas, spuren, streich, horchen, wertung];
 /**
  * Wer bei einer Aktion zuerst gefragt wird; wer true liefert, bekommt sie. Der große Knopf gilt zuerst dem Glas, dann dem Kästchen, dann dem Durchgang, zuletzt einem Streich.
  * Beim Zappeln fragt `fangen` (in der Hand) vor `glas` (darin): Beides zugleich gibt es nicht.

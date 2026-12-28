@@ -11,11 +11,11 @@ import { zufallAus } from '../src/zufall.js';
 import { knackzug, neueKnackhand } from '../src/jagd/bots/knacker.js';
 import { falscherZug, GEUEBT, knackSicht, repariere, runde, sitze, takte } from './jagd-hilfe.js';
 
-test('die Uhr: 270 Sekunden, die letzten 45 sind Endspurt, dann gewinnt das Alien', () => {
+test('die Uhr: 300 Sekunden, die letzten 45 sind Endspurt, dann gewinnt das Alien', () => {
   const ende = RUNDE.dauer * TAKT, spurt = (RUNDE.dauer - RUNDE.endspurt) * TAKT;
-  assert.deepEqual([ende, spurt], [5400, 4500]);
+  assert.deepEqual([ende, spurt], [6000, 5100]);
   const r = runde();
-  assert.deepEqual(r.sichtFuer(0).uhr, { phase: 'spiel', rest: 270, dauer: 270 });
+  assert.deepEqual(r.sichtFuer(0).uhr, { phase: 'spiel', rest: 300, dauer: 300 });
   takte(r, spurt - 1);
   assert.equal(r.welt.uhr.phase, 'spiel');
   takte(r, 1);
@@ -28,7 +28,7 @@ test('die Uhr: 270 Sekunden, die letzten 45 sind Endspurt, dann gewinnt das Alie
   takte(r, 1);
   assert.ok(r.vorbei);
   assert.deepEqual(r.sichtFuer(1).ergebnis, { sieger: 'alien', grund: 'zeitUm' });
-  assert.deepEqual(r.sichtFuer(1, 0).ereignisse.map((e) => [e.art, e.um]).filter(([a]) => a === 'endspurt' || a === 'ende'), [['endspurt', 225], ['ende', 270]]);
+  assert.deepEqual(r.sichtFuer(1, 0).ereignisse.map((e) => [e.art, e.um]).filter(([a]) => a === 'endspurt' || a === 'ende'), [['endspurt', 255], ['ende', 300]]);
   takte(r, 50);
   assert.equal(r.welt.takt, ende, 'danach steht die Welt');
   assert.equal(r.handeln(1, { art: 'laufen', x: 1, z: 0, springen: false }), false);
@@ -47,7 +47,7 @@ test('Besetzung: ein Alien, ein bis drei Menschen; je mehr es sind, desto mehr i
 
 test('jede Kennung in HANDELN gibt es, und kein Regelteil fehlt darin', () => {
   // Diese nehmen keine Aktion entgegen: Was die Hand mit den Dingen tut, folgt aus ihrem Griff, und die anderen sehen und zählen nur.
-  const teile = TAKTFOLGE.filter((n) => n !== 'bewegung' && !n.startsWith('bot-') && !['dinge', 'krach', 'spuren', 'wertung'].includes(n));
+  const teile = TAKTFOLGE.filter((n) => n !== 'bewegung' && !n.startsWith('bot-') && !['dinge', 'erkunden', 'krach', 'spuren', 'wertung'].includes(n));
   assert.deepEqual([...HANDELN].sort(), [...teile].sort());
   assert.equal(new Set(TAKTFOLGE).size, TAKTFOLGE.length);
   assert.ok(TAKTFOLGE.indexOf('pflicht') < TAKTFOLGE.indexOf('bewegung') && TAKTFOLGE.at(-1) === 'wertung');
@@ -190,7 +190,7 @@ test('die Sicht anzusehen verändert nichts, und sie teilt nichts mit der Welt',
 // ---------------------------------------------------------------- Protokoll
 
 test('Protokoll: Fassung 1 war das Spiel mit Tag und Nacht, 2 das Bauen im Schuhkarton, 3 das Haus mit fünf Zimmern, 4 das eine offene Haus, 5 das Riesenhaus mit Pfeilen am Schloss, 6 das ohne Garten, 7 das mit der Karte statt des Wegs zur Reparatur; ein Gerät von damals wird abgewiesen', () => {
-  assert.equal(neu.PROTOKOLL, 8);
+  assert.equal(neu.PROTOKOLL, 9);
   assert.equal(neu.PFAD, '/ws/schuhkarton');
 });
 

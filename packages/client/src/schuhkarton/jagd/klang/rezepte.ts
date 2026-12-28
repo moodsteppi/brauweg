@@ -8,7 +8,7 @@
  * länger als 0,3 s ansteigt, nimmt der Hand ihre Warnung. Gemeint ist die Tonhöhe: Auch die Faust holt deshalb mit fallendem
  * Rauschen aus, sonst klänge sie wie ein Griff.
  *
- * Horcht das Alien, hören es alle: dreimal klopft es leise, dann kommt der Schlag, mit dem die große Welle losläuft. Wer das Klopfen hört, hat
+ * Horcht das Alien, hören es alle: Einmal klopft es leise, dann kommt der Schlag, mit dem die große Welle losläuft. Wer das Klopfen hört, hat
  * noch einen Augenblick, um stehen zu bleiben.
  */
 import { ALIEN, DINGWERTE, HORCHEN, SCHLAG } from '@brauweg/schuhkarton-kern/jagd/werte';
@@ -16,7 +16,8 @@ import { ALIEN, DINGWERTE, HORCHEN, SCHLAG } from '@brauweg/schuhkarton-kern/jag
 import { beben, bogen, midiHz, perk, streue, zisch, type Bahn, type Rezept, type Schicht, type Zufall } from '../../klang/schicht';
 
 export const KLANGNAMEN = [
-  'dielen', 'klappe', 'gitter',
+  'dielen', 'klappe', 'gitter', 'broeckeln', 'seil', 'rohr_rutscht',
+  'ausgang_entdeckt', 'zugenagelt', 'werkzeug_blinkt', 'werkzeug_geholt',
   'nesteln', 'knack_gut', 'knack_fehler', 'riegel', 'schluessel', 'schluessel_alle', 'ausgang_offen',
   'horchen', 'echo', 'echo_unten', 'scheppern',
   'ente_quietscht', 'diele_knarrt', 'gloeckchen', 'folie_knallt', 'kruemel_knirschen', 'dosen_fallen', 'klavier_klimpert', 'murmeln_rollen', 'laerm', 'streich',
@@ -27,7 +28,7 @@ export const KLANGNAMEN = [
   'sieg_mensch', 'niederlage_mensch', 'sieg_alien', 'niederlage_alien', 'halb_gewonnen',
   'panne_kessel', 'panne_fliege', 'panne_suppe', 'panne_kabel', 'panne_socken',
   'panne_rohr', 'panne_teller', 'panne_katze', 'panne_muell', 'panne_buecher', 'panne_lampe', 'panne_schalter', 'kessel_pfeift', 'behoben',
-  'alien_geht', 'alien_kommt', 'alien_da', 'alien_schritt', 'alien_schritt_selbst',
+  'alien_geht', 'alien_kommt', 'alien_da', 'alien_schritt', 'alien_landet', 'alien_schritt_selbst',
   'spiel_gut', 'spiel_fehler', 'spiel_geschafft',
 ] as const;
 export type Klangname = (typeof KLANGNAMEN)[number];
@@ -171,6 +172,55 @@ export const KLAENGE: Record<Klangname, Klang> = {
       { quelle: 'rauschen', ab: 0.08, dauer: 0.6, laut: 0.45, huelle: ruckeln(r, 0.6, 9, 0.1), filter: { art: 'bandpass', q: 2.5, bahn: [[0, 1700], [0.6, 2700]] } },
     ],
   },
+  broeckeln: {
+    stufe: 'mittel', wichtig: 3, pause: 0.6,
+    // Über die Trümmer: Brocken kippen und rollen, der Schutt rieselt nach.
+    baue: (r) => { const folge = kruemel(r, 0.8, 9), h = streue(r, 260, 0.08); return [
+      ...plumps(streue(r, 150, 0.06), 0.2, 0.9),
+      { quelle: 'triangle', ab: 0.05, dauer: 0.8, laut: 0.9, hoehe: folge.flatMap(([t]) => { const f = streue(r, h * 1.6, 0.3); return [[t, f], [t + 0.03, f * 0.8]] as const; }), huelle: schlaege(folge, 0.07, 0.8) },
+      { quelle: 'rauschen', ab: 0.05, dauer: 0.8, laut: 0.8, huelle: ruckeln(r, 0.8, 9, 0.25), filter: { art: 'bandpass', q: 0.8, bahn: [[0, 1500], [0.8, 900]] } },
+    ].slice(0, 4) as Schicht[]; },
+  },
+  seil: {
+    stufe: 'mittel', wichtig: 3, pause: 0.6,
+    // Der Haken klirrt in der Kante, dann knarrt das Seil, Zug um Zug.
+    baue: (r) => [
+      perk('triangle', streue(r, 2100, 0.05), 1900, 0.22, 0.6), klack(streue(r, 900, 0.08), 0.02, 0.8, 0.06),
+      { quelle: 'sawtooth', ab: 0.2, dauer: 1.1, laut: 0.55, hoehe: [[0, 170], [0.2, 210], [0.4, 165], [0.6, 205], [0.8, 160], [1.1, 190]], huelle: [[0, 0], [0.1, 0.8], [0.28, 0.05], [0.42, 0.9], [0.62, 0.05], [0.8, 0.8], [1.1, 0]], filter: { art: 'bandpass', q: 3, bahn: [[0, 900], [1.1, 1100]] } },
+      { quelle: 'rauschen', ab: 0.2, dauer: 1.1, laut: 0.8, huelle: ruckeln(r, 1.1, 5, 0.1), filter: { art: 'bandpass', q: 1, bahn: [[0, 1500], [1.1, 2100]] } },
+    ],
+  },
+  rohr_rutscht: {
+    stufe: 'mittel', wichtig: 3, pause: 0.6,
+    // Es schmatzt und gluckst, jedes Mal etwas tiefer, und das Blech dröhnt hohl.
+    baue: (r) => { const glucks = [[0, 1], [0.16, 0.7], [0.29, 0.9], [0.47, 0.6], [0.6, 0.5]] as const; return [
+      { quelle: 'sine', ab: 0, dauer: 0.75, laut: 1, hoehe: glucks.flatMap(([t]) => { const h = streue(r, 360 * (1 - t / 2), 0.08); return [[t, h], [t + 0.07, h * 1.7]] as const; }), huelle: schlaege(glucks, 0.1, 0.75) },
+      { quelle: 'rauschen', ab: 0, dauer: 0.8, laut: 0.8, huelle: ruckeln(r, 0.8, 6, 0.15), filter: { art: 'bandpass', q: 2.2, bahn: [[0, 700], [0.8, 1300]] } },
+      ...blech(streue(r, 210, 0.05), [[0.05, 0.8], [0.4, 0.5]], 0.25, 0.8, 1200).slice(1, 2),
+    ]; },
+  },
+
+  // Finden
+  ausgang_entdeckt: {
+    stufe: 'mittel', wichtig: 4, pause: 0.4,
+    // Aha! Zwei Töne nach oben, der zweite bleibt fragend stehen: Offen ist hier noch nichts.
+    baue: () => [kalimba(74, 0, 0.3, 0.8), kalimba(81, 0.13, 0.6, 0.9), kalimba(86, 0.13, 0.5, 0.4)],
+  },
+  zugenagelt: {
+    stufe: 'mittel', wichtig: 3, pause: 0.4,
+    // Zweimal gegen dicke Bretter geklopft. Nichts rührt sich.
+    baue: (r) => { const h = streue(r, 210, 0.05); return [...plumps(h * 1.25, 0.13, 1), ...plumps(h * 1.1, 0.15, 0.85, 0.21)]; },
+  },
+  werkzeug_blinkt: {
+    stufe: 'leise', wichtig: 3, pause: 0.4,
+    // Metall, das irgendwo im Licht aufblitzt.
+    baue: () => [kalimba(91, 0, 0.35, 0.8), kalimba(98, 0.07, 0.5, 0.7)],
+  },
+  werkzeug_geholt: {
+    stufe: 'laut', wichtig: 5, pause: 0.3,
+    // Aufgehoben: Eisen klirrt in der Hand, und zwei Töne sagen, dass es das Richtige war.
+    baue: (r) => { const h = streue(r, 1250, 0.05); return [perk('triangle', h, h * 0.97, 0.35, 0.8), perk('sine', h * 1.72, h * 1.7, 0.28, 0.5, 0.05), kalimba(76, 0.16, 0.35, 0.9), kalimba(83, 0.28, 0.6, 1)]; },
+  },
 
   // ------------------------------------------------------------ Schlösser knacken
   nesteln: {
@@ -224,12 +274,12 @@ export const KLAENGE: Record<Klangname, Klang> = {
   // ------------------------------------------------------------ Das Alien horcht
   horchen: {
     stufe: 'laut', wichtig: 5, pause: 1,
-    // Dreimal mit dem Knöchel auf die Dielen, jedes Mal tiefer. Dann die flache Hand: ein Schlag, dessen Ton lange und immer tiefer davonläuft wie die Welle über den Boden.
+    // Einmal mit dem Knöchel auf die Dielen. Dann die flache Hand: ein Schlag, dessen Ton lange und immer tiefer davonläuft wie die Welle über den Boden.
     baue: (r) => {
-      const h = streue(r, 620, 0.02), ab = HORCHEN.anlauf, je = ab / 3;
+      const h = streue(r, 620, 0.02), ab = HORCHEN.anlauf;
       return [
-        klack(560, 0, 0.55, 0.09), klack(500, je, 0.65, 0.09), klack(440, 2 * je, 0.75, 0.09),
-        { quelle: 'rauschen', ab: 0, dauer: ab, laut: 0.35, huelle: schlaege([[0, 0.7], [je, 0.85], [2 * je, 1]], 0.12, ab), filter: { art: 'bandpass', q: 0.9, bahn: [[0, 1500], [ab, 900]] } },
+        klack(500, 0, 0.75, 0.1),
+        { quelle: 'rauschen', ab: 0, dauer: ab, laut: 0.35, huelle: schlaege([[0, 1]], 0.16, ab), filter: { art: 'bandpass', q: 0.9, bahn: [[0, 1500], [ab, 900]] } },
         klack(300, ab, 0.9, 0.12),
         { quelle: 'sine', ab, dauer: 1.9, laut: 1, hoehe: beben([[0, h], [0.25, h * 0.86], [1.9, h * 0.52]], 7, 0.012), huelle: [[0, 0], [0.012, 1], [0.35, 0.6], [1.9, 0]] },
         { quelle: 'triangle', ab: ab + 0.02, dauer: 1.4, laut: 0.45, hoehe: [[0, h * 1.5], [1.4, h * 0.8]], huelle: [[0, 0], [0.02, 1], [0.3, 0.45], [1.4, 0]] },
@@ -874,8 +924,21 @@ export const KLAENGE: Record<Klangname, Klang> = {
       { quelle: 'rauschen', ab: 0.24, dauer: 0.34, laut: 0.6, huelle: ruckeln(r, 0.34, 3), filter: { art: 'bandpass', q: 1.2, bahn: [[0, 1500], [0.34, 1900]] } },
     ],
   },
-  // Kommen vom Bild, sobald ein Fuß aufsetzt. Die Pause ist kürzer als sein schnellster Schritt.
-  alien_schritt: { stufe: 'mittel', wichtig: 3, pause: 0.12, baue: (r) => [...stapf(r, 1300), klack(streue(r, 420, 0.08), 0.01, 0.4, 0.12)] },
+  // Kommen vom Bild, sobald ein Fuß aufsetzt. Die Pause ist kürzer als sein schnellster Schritt. Dumpf, und neben einem so laut, dass man
+  // sie im Bauch hat: Wen es sucht, der soll es kommen hören. Zwei Zimmer weiter ist es nur noch ein Pochen.
+  alien_schritt: { stufe: 'laut', wichtig: 3, pause: 0.12, reicht: 42, baue: (r) => [...stapf(r, 850), klack(streue(r, 260, 0.08), 0.012, 0.35, 0.14)] },
+  /** Nach dem Satz über eine Mauer: beide Füße kurz nacheinander, und was in den Schränken steht, klirrt nach. */
+  alien_landet: {
+    stufe: 'laut', wichtig: 4, pause: 0.3, reicht: 60,
+    baue: (r) => {
+      const fuesse = [[0, 1], [0.045, 0.8]] as const, klirrt = [[0.1, 0.8], [0.16, 0.5], [0.21, 0.65], [0.3, 0.35], [0.37, 0.2]] as const, h = streue(r, 140, 0.06), g = streue(r, 1900, 0.08);
+      return [
+        perk('triangle', h * 2.4, h * 0.75, 0.42, 1), perk('sine', h * 0.6, h * 0.36, 0.45, 0.45),
+        { quelle: 'rauschen', ab: 0, dauer: 0.34, laut: 1.2, huelle: schlaege(fuesse, 0.26, 0.34), filter: { art: 'lowpass', q: 0.8, bahn: [[0, 1100], [0.34, 260]] } },
+        { quelle: 'sine', ab: 0, dauer: 0.5, laut: 0.16, hoehe: [[0, g], [0.5, g * 0.99]], huelle: schlaege(klirrt, 0.06, 0.5) },
+      ];
+    },
+  },
   /** Die eigenen Füße hört man nur durch den Bauch. Sie dürfen nichts übertönen, was von den Menschen kommt. */
   alien_schritt_selbst: { stufe: 'leise', wichtig: 1, pause: 0.12, mitte: true, imHaus: true, baue: (r) => stapf(r, 640, 0.9) },
 

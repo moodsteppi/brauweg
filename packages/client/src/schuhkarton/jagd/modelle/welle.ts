@@ -1,6 +1,6 @@
 /**
- * Die Schallwelle des Alien: Ringe, die von seiner Hand über den Boden durchs ganze Haus laufen. Erst kommen drei kleine, die niemanden
- * finden, dann die eine große. Beide sind gleich schnell: So sieht jeder, gleich wo er steht, erst dreimal etwas Flaches unter seinen Füßen
+ * Die Schallwelle des Alien: Ringe, die von seiner Hand über den Boden durchs ganze Haus laufen. Erst kommt eine kleine, die niemanden
+ * findet, dann die große. Beide sind gleich schnell: So sieht jeder, gleich wo er steht, erst etwas Flaches unter seinen Füßen
  * durchlaufen und weiß dann, was kommt. Die große steht wie eine Wand im Raum. Von oben sind alle nur Kreise.
  *
  * Ein Zeichenaufruf, und nur, solange sie laufen. Wie weit sie sind, sagt der Kern (wellenweite), damit Bild und Regel nie auseinanderlaufen.
@@ -15,11 +15,11 @@ import { FARBE } from '../../modelle/stil-haus';
 export interface Wellenmodell { netz: Mesh; stelle(w: Welle | null, zeit: number): void; entsorgen(): void }
 
 /** So viele kleine laufen voraus, gleichmäßig über den Anlauf verteilt. */
-export const VORWELLEN = 3;
-/** Wann Welle `nr` loslief: 0 bis 2 die kleinen, 3 die große. Zu jeder klopft die Hand einmal. */
+export const VORWELLEN = 1;
+/** Wann Welle `nr` loslief: 0 die kleine, 1 die große. Zu jeder klopft die Hand einmal. */
 export const wellenstart = (w: Welle, nr: number): number => w.seit - (HORCHEN.anlauf * (VORWELLEN - nr)) / VORWELLEN;
-/** So hoch steht die Wand (Meter), und so breit ist der Streifen dahinter am Boden: bei der großen, und dieser Anteil davon bei den kleinen. */
-const HOCH = 2.6, BREIT = 6, KLEIN = [0.22, 0.29, 0.36] as const;
+/** So hoch steht die Wand (Meter), und so breit ist der Streifen dahinter am Boden: bei der großen, und dieser Anteil davon bei der kleinen. */
+const HOCH = 2.6, BREIT = 6, KLEIN = 0.34;
 const ECKEN = 144;
 
 /** Je Welle und Ecke drei Punkte: hinten am Boden, vorn am Boden, vorn oben. `aLage`: x = Meter hinter der Front, y = Höhe 0 bis 1, z = welche Welle, w = Winkel; er läuft durch, damit der Kamm keine Naht hat. */
@@ -45,8 +45,7 @@ export function baueWelle(): Wellenmodell {
     vertexShader: /* glsl */ `
       attribute vec4 aLage; uniform float uWeite[${VORWELLEN + 1}]; varying vec4 vLage; varying float vWinkel;
       void main() {
-        int nr = int(aLage.z + 0.5);
-        float weit = nr == 0 ? uWeite[0] : nr == 1 ? uWeite[1] : nr == 2 ? uWeite[2] : uWeite[3], gross = nr == 0 ? ${KLEIN[0]} : nr == 1 ? ${KLEIN[1]} : nr == 2 ? ${KLEIN[2]} : 1.0;
+        float weit = aLage.z < 0.5 ? uWeite[0] : uWeite[1], gross = aLage.z < 0.5 ? ${KLEIN} : 1.0;
         float r = max(0.0, weit - aLage.x * mix(gross, 1.0, 0.35));
         vWinkel = aLage.w;
         float hoch = aLage.y * ${HOCH.toFixed(1)} * gross;
@@ -69,7 +68,7 @@ export function baueWelle(): Wellenmodell {
           dicht = 0.8 * (1.0 - hoch) * (1.0 - hoch) + 0.3 * step(0.86, hoch) + 0.12;
           float strich = step(0.955, hoch); farbe = mix(farbe, uTinte, strich * 0.9); dicht = max(dicht, strich * 0.9);
         }
-        // Am anderen Ende des Hauses ist sie nur noch gut halb so kräftig, die kleinen sind es von Anfang an.
+        // Am anderen Ende des Hauses ist sie nur noch gut halb so kräftig, die kleine ist es von Anfang an.
         dicht *= mix(0.8, 0.95, gross) * (1.0 - 0.45 * min(1.0, vLage.w / ${HORCHEN.weite.toFixed(1)}));
         if (dicht < 0.01) discard;
         gl_FragColor = vec4(farbe, dicht);

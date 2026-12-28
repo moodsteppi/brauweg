@@ -5,13 +5,13 @@
  * Maße und Beine kommen aus jagd/arena.ts (DINGMASS, dingBeine): Woran man sichtbar stößt, daran stößt man auch.
  *
  * Kosten: drei Zeichenaufrufe für alle zusammen, mit Schattenkarte einer mehr. Jedes hängt an einem Knochen, sein Schatten am Boden an
- * einem zweiten, seine Trümmer an dreien (`truemmer.ts`). Gezeichnet wird davon nur, was es gerade gibt und was die Kamera
+ * einem zweiten, seine Trümmer an dreien (`truemmer.ts`). Dazu jedes Werkzeug, das herumliegt (`werkzeug.ts`). Gezeichnet wird davon nur, was es gerade gibt und was die Kamera
  * sehen kann.
  */
 import { LOD, Matrix4, Sphere, Vector3, type Bone, type Camera } from 'three';
 
 import { BEIN, DINGE, dingBeine, DINGMASS, PLATTE, raumBei, type Ding, type Dingmass } from '@brauweg/schuhkarton-kern/jagd/arena';
-import type { DingArt, DingStand, Punkt, Punkt3, Raum } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { DingArt, DingStand, Punkt, Punkt3, Raum, WerkzeugSicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { DINGWERTE } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import type { Bauart, Modell } from '../../modelle/schnittstellen';
@@ -19,6 +19,7 @@ import { amBoden, Bastler, FARBE, FLECK, klemme, lage, mische, wuerfel, type Ans
 import { HOLZ, kasten, kreis, rundeck, type Zufall } from './formen';
 import { Blickwechsel } from './raumblick';
 import { HAUFEN, KISSENFARBE, SCHUHFARBE, SOHLE, TASSENFARBE, TRUEMMER } from './truemmer';
+import { fundring, WERKZEUGE, werkzeugform } from './werkzeug';
 
 type Bau = (k: Bastler, m: Dingmass, d: Ding, ecken: number, z: Zufall) => void;
 const TUCH = [FARBE.creme, '#cfe0d0', '#f0dca8', '#e7bdb0', '#cddde2'];
@@ -133,6 +134,8 @@ const BAU: Record<DingArt, Bau> = {
 
 export interface Dingbild {
   dinge: readonly DingStand[];
+  /** Was man davon weiß; gezeichnet wird, was noch daliegt. */
+  werkzeuge: readonly WerkzeugSicht[];
   /** Serverzeit, zu der dieses Bild gehört. */
   zeit: number;
   /** Fläche unter der Hand, wie man sie gerade sieht; null, solange sie fort ist. */
@@ -173,10 +176,18 @@ export function baueDinge({ guete }: Bauart): Dingmodell {
     // Rundes liegt jedes Mal anders, Eckiges nur gewendet: Sonst ragte es weiter hinaus, als es vorher stand.
     return { ding, schatten, haufen, dreh: m.rund ? d.nr * 2.4 : (d.nr % 2) * Math.PI, bild: 'heil', raum: raumBei(d.x, d.z), x: NaN, z: NaN, ruht: false, weit: Math.hypot(m.b, m.t) / 2 + 1.8, oben: m.h + WELLE.hoch + 0.2, da: true, wirft: true };
   });
+  // Höchstens drei liegen herum, aber welche, weiß vorher niemand.
+  const funde = WERKZEUGE.map((art) => {
+    const teil = k.gelenk(`werkzeug-${art}`), ring = k.gelenk(`fundring-${art}`);
+    k.an(teil, () => werkzeugform(k, art));
+    k.an(ring, () => fundring(k));
+    return { art, teil, ring, ort: null as Punkt | null };
+  });
   const { uniformen, entsorgen, verstecke } = k.fertig(gruppe, guete, guete === 'niedrig' ? 0.9 : 0.6), g = new Matrix4(), mass = new Vector3();
   let uhr = 0, wellen: { x: number; z: number; weit: number; ab: number }[] = [];
   const fern = (): Bone[] => teile.flatMap((t) => (t.wirft ? [] : [t.ding, ...t.haufen]));
-  const sortiere = (): void => verstecke(teile.flatMap((t) => (!t.da ? [t.ding, t.schatten, ...t.haufen] : t.bild === 'liegt' ? [t.ding] : t.haufen)), fern(), fern());
+  const ohneFund = (): Bone[] => funde.flatMap((f) => (f.ort ? [] : [f.teil, f.ring]));
+  const sortiere = (): void => verstecke([...teile.flatMap((t) => (!t.da ? [t.ding, t.schatten, ...t.haufen] : t.bild === 'liegt' ? [t.ding] : t.haufen)), ...ohneFund()], fern(), fern());
   sortiere();
   const wechsel = new Blickwechsel(), kugel = new Sphere();
   const imBild = (t: Teil): boolean => t.raum === null || Number.isNaN(t.x) || (wechsel.blick.intersectsSphere(kugel.set(mass.set(t.x, 0.7, t.z), t.weit)) && wechsel.frei(t));
@@ -222,8 +233,17 @@ export function baueDinge({ guete }: Bauart): Dingmodell {
 
   return {
     gruppe,
-    stelle({ dinge, zeit, hand, gemeint }) {
+    stelle({ dinge, werkzeuge, zeit, hand, gemeint }) {
       let neu = false;
+      for (const [i, f] of funde.entries()) {
+        const w = werkzeuge.find((e) => e.art === f.art && !e.da);
+        if (f.ort?.x !== w?.x || f.ort?.z !== w?.z) { f.ort = w ? { x: w.x, z: w.z } : null; neu = true; }
+        if (!f.ort) continue;
+        // Schräg, damit man es von vorn und von oben erkennt.
+        f.teil.matrix.copy(lage(f.ort.x, 0.72 + 0.08 * Math.sin(uhr * 2.2 + i), f.ort.z, uhr * 0.9 + i, -0.85));
+        const s = 1 + 0.08 * Math.sin(uhr * 4 + i);
+        f.ring.matrix.makeTranslation(f.ort.x, 0, f.ort.z).multiply(g.makeScale(s, 1, s));
+      }
       for (const d of dinge) {
         const seit = Math.max(0, zeit - d.seit), m = DINGMASS[DINGE[d.nr]!.art], t = teile[d.nr]!, bild = d.lage !== 'kaputt' ? 'heil' : seit < STAUCHEN ? 'bricht' : 'liegt';
         // Was gerade getragen wird, gehört in kein Zimmer.

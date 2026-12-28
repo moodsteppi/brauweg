@@ -1,7 +1,7 @@
 /** Der Garten: Wer aus dem Haus kommt, ist erst hinter einem Tor frei. Davor liegen Hindernisse, und das Alien hört jeden Schritt. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { AUSGAENGE, DINGE, GLAESER, HANDSPERREN, amHohenVorbei, drinnen, freieSicht, handweg, handweite, istFrei, kreisGegen, liegtUeber } from '../src/jagd/arena.js';
+import { AUSGAENGE, DINGE, FEST_GANZ, GLAESER, INNEN, MAUER, amHohenVorbei, drinnen, freieSicht, istFrei, kreisGegen, liegtUeber } from '../src/jagd/arena.js';
 import { lagemacher, knotenBei, netz, sucheWege, wegNach } from '../src/jagd/bots/gemeinsam.js';
 import { AUSSENWAENDE, BAECHE, GARTENTORE, GARTENTUEREN, GRUND, HINDERNISSE, imWasser, torBei, tormitte } from '../src/jagd/grund.js';
 import type { Runde } from '../src/jagd/runde.js';
@@ -82,29 +82,32 @@ test('den Ausbruch erfährt jeder sofort, mit der Stelle, an der er im Garten st
   }
 });
 
-test('das Alien langt durch die Gartentüren hinaus: Die Hand kommt überallhin und schafft jeden von dort in ein Glas', () => {
-  const draussen: Punkt[] = [], innen: Punkt[] = [];
-  for (let x = GRUND.x0 + 1; x < GRUND.x1; x += 4) for (let z = GRUND.z0 + 1; z < GRUND.z1; z += 4) {
-    const p = amHohenVorbei({ x, z });
-    if (weit(p, { x, z }) < 1e-9 && HANDSPERREN.every((f) => kreisGegen(x, z, 0.7, f) === null)) (drinnen(p) ? innen : draussen).push(p);
+test('das Alien langt über die Mauern hinaus: Die Hand ist von überall schnell draußen und schafft jeden von dort in ein Glas', () => {
+  const ecken = [{ x: GRUND.x0 + 2, z: GRUND.z0 + 2 }, { x: GRUND.x1 - 2, z: GRUND.z0 + 2 }, { x: GRUND.x0 + 2, z: 40 }, { x: GRUND.x1 - 2, z: 40 }];
+  for (const p of ecken) for (const g of GLAESER) {
+    const r = rundeMitAlien(1), da = weit(p, amHohenVorbei(p));
+    assert.ok(da < 1e-9 && !drinnen(p));
+    handUeber(r, g);
+    zeige(r, p);
+    let n = 0;
+    for (; n < 12 * TAKT && weit(r.welt.alien.hand, p) > ALIEN.angekommen; n++) r.schritt();
+    // Geradeaus, ohne an einer Mauer zu warten: Dazu kommt nur das Anfahren und Abbremsen.
+    const soll = weit(p, g) / ALIEN.handTempo + 0.8;
+    assert.ok(n * DT < soll, `${p.x} ${p.z} von Glas ${g.nr}: ${(n * DT).toFixed(1)} s statt ${soll.toFixed(1)}`);
   }
-  assert.ok(draussen.length > 60 && innen.length > 60);
-  /** Läuft den Weg der Hand nach und misst ihn. */
-  const laufe = (von: Punkt, nach: Punkt): number => {
-    let ort = von, lang = 0;
-    for (let i = 0; i < 700 && weit(ort, nach) > 0.01; i++) {
-      const h = handweg(ort, nach), d = weit(h, ort), t = Math.min(1, 0.3 / d), neu = amHohenVorbei({ x: ort.x + (h.x - ort.x) * t, z: ort.z + (h.z - ort.z) * t });
-      lang += weit(neu, ort);
-      ort = neu;
-    }
-    assert.ok(weit(ort, nach) <= 0.01, `${von.x} ${von.z} nach ${nach.x} ${nach.z}: hängt bei ${ort.x} ${ort.z}`);
-    return lang;
-  };
-  for (const [i, p] of draussen.entries()) for (const [j, q] of [...innen, ...draussen].entries()) {
-    if ((i + 2 * j) % 7) continue;
-    for (const [von, nach] of [[p, q], [q, p]] as const) { const l = laufe(von, nach), soll = handweite(von, nach); assert.ok(l < soll * 1.2 + 4, `${von.x} ${von.z} nach ${nach.x} ${nach.z}: ${l.toFixed(1)} statt ${soll.toFixed(1)}`); }
+  for (const p of ecken) assert.ok(Math.min(...GLAESER.map((g) => weit(p, g))) / ALIEN.handTempo + 0.6 < TRAGEN.mindestens, `${p.x} ${p.z}`);
+});
+
+test('entwischt ihr jemand mitten über einer Mauer, landet er daneben auf dem Boden und steckt nirgends fest', () => {
+  const r = rundeMitAlien(1), f = r.welt.menschen[0]!, { alien } = r.welt;
+  for (const p of [{ x: MAUER.x, z: 5 }, { x: MAUER.x, z: 27 }, { x: 10, z: MAUER.z }, { x: 60, z: MAUER.z }, { x: MAUER.x, z: MAUER.z }, { x: 20, z: INNEN.z0 - 0.6 }, { x: INNEN.x0 - 0.6, z: 10 }, { x: INNEN.x1 + 0.6, z: 35 }]) {
+    Object.assign(f, { zustand: 'zappelt', imGlas: null });
+    Object.assign(alien, { traegt: { id: f.id, seit: r.welt.zeit - TRAGEN.hoechstens }, hand: { ...p, y: 3 }, handZiel: p, griff: null, ablage: null });
+    r.schritt();
+    assert.equal(alien.traegt, null);
+    assert.ok(istFrei(f.x, f.y, f.z, FEST_GANZ), `${p.x} ${p.z}: steckt bei ${f.x} ${f.z}`);
+    assert.ok(weit(f, p) < 4, `${p.x} ${p.z}: landet erst bei ${f.x} ${f.z}`);
   }
-  for (const p of draussen) { const bis = Math.min(...GLAESER.map((g) => handweite(p, g))); assert.ok(bis / ALIEN.handTempo + 0.6 < TRAGEN.hoechstens, `${p.x} ${p.z}: ${(bis / ALIEN.handTempo).toFixed(1)} s bis zum Glas`); }
 });
 
 test('gesehen und gegriffen wird durch die Gartentür, durch die Wand nicht', () => {
@@ -126,7 +129,7 @@ test('im Garten packt die Hand zu, trägt zurück ins Haus, und ein Ding bleibt 
     let n = 0;
     for (; n < 6 * TAKT && r.welt.alien.traegt === null; n++) { if (!r.welt.alien.anlauf && !r.welt.alien.griff) greife(r, f); r.schritt(); }
     assert.ok(r.welt.alien.traegt, `${d.art}: nicht gepackt`);
-    const g = GLAESER.reduce((a, b) => (handweite(f, a) <= handweite(f, b) ? a : b));
+    const g = GLAESER.reduce((a, b) => (weit(f, a) <= weit(f, b) ? a : b));
     for (n = 0; n < TRAGEN.hoechstens * TAKT && f.imGlas === null; n++) { zeige(r, g); r.schritt(); }
     assert.equal(f.imGlas, g.nr, `${d.art}: in ${n * DT} s nicht am Glas`);
   }
@@ -145,7 +148,7 @@ test('auch wenn die Hand beim Ausbruch in der hintersten Ecke des Hauses ist, ho
   for (const d of AUSGAENGE) {
     const r = rundeMitAlien(1, 5), f = r.welt.menschen[0]!, { hand } = r.welt.alien;
     let fern: Punkt = d.b;
-    for (let x = 2; x < 67; x += 3) for (let z = 2; z < 45; z += 3) if (handweite({ x, z }, d.b) > handweite(fern, d.b)) fern = { x, z };
+    for (let x = 2; x < 67; x += 3) for (let z = 2; z < 45; z += 3) if (weit({ x, z }, d.b) > weit(fern, d.b)) fern = { x, z };
     handUeber(r, fern);
     versetze(f, d.b);
     r.setzeBot(1, true);

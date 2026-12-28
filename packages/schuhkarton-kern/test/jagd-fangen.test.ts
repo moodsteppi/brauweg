@@ -9,7 +9,7 @@ import { ALIEN, DT, GARTENWERTE, GLASWERTE, JE_ZAHL, KNACKEN, MENSCH, RUNDE, TAK
 import { TITEL, type Auszeichnung } from '../src/jagd/wertung.js';
 import { zufallAus } from '../src/zufall.js';
 import { knackzug, neueKnackhand } from '../src/jagd/bots/knacker.js';
-import { GEUEBT, falscherZug, greife, handUeber, knackSicht, knackeBis, raeumeAus, rundeMitAlien, takte } from './jagd-hilfe.js';
+import { GEUEBT, falscherZug, greife, handUeber, knackSicht, knackeBis, raeumeAus, ruesteAus, rundeMitAlien, takte } from './jagd-hilfe.js';
 
 // ---------------------------------------------------------------- Handgriffe
 // Die Tests stellen die Hand selbst hin und packen nach dem Vertrag von alien-hand.ts zu. Sie steht dabei immer dort, wohin
@@ -184,7 +184,7 @@ beide('losgelassen über Wand, Möbel, Glasrand oder draußen: Man landet frei i
     handNach(r, x, z);
     lasse(r);
     // Über einem Schrank oder vor dem Haus lässt sie nicht los, sie nimmt die nächste Stelle, an die sie kommt.
-    bis(r, () => r.welt.alien.traegt === null, 20);
+    bis(r, () => r.welt.alien.traegt === null, 45);
     if (f.imGlas !== null) continue;
     assert.ok(istFrei(f.x, f.y, f.z, kontext(r).fest), `${x} ${z}: fällt schon in etwas los`);
     bis(r, () => f.amBoden, 100);
@@ -561,7 +561,7 @@ beide('Auszeichnungen erst am Ende, je Person höchstens eine, alle verschieden'
   k.melde({ art: 'befreit', mensch: 2, glas: 0, von: [1] });
   // Knackt eine Sekunde an der Klappe.
   versetze(mensch(r, 0), KLAPPE.a);
-  r.welt.schluessel.da = r.welt.schluessel.noetig;
+  ruesteAus(r);
   r.welt.durchgaenge[KLAPPE.nr]!.zustand = 'verriegelt';
   assert.ok(tun(r, 0));
   takte(r, TAKT);

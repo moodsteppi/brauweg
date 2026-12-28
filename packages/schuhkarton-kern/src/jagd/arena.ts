@@ -2,8 +2,8 @@
  * Das Haus: alle Maße und die reine Geometrie darüber. Server, Vorhersage, Szene und Bots lesen dieselben Listen, damit
  * niemand gegen etwas läuft, das er nicht sieht.
  *
- *   x 0                       34              50 Klappe      68
- * z 0  +-----------------------+---------------^-------------+
+ *   x 0            14 Mauerloch  34            50 Klappe 62 Oberlicht 68
+ * z 0  +------------^----------+---------------^--------^----+
  *      |  Schlafzimmer        ())             Werkstatt      |
  *      |  (Bett, Schnee)    z 8 Tür            (Farbe)       |
  * z 19 v Luke               z 16                             |
@@ -14,6 +14,7 @@
  *      |   | der    =          Tür       (Schnee, Mehl)      |
  *      |   | Leute  |        z 39                            |
  *      |   +--------+         ())                            |
+ *      |                       |                             > z 44,6 Abfluss
  * z 46 +----------- Wohnzimmer +-----------------------------+
  *
  * Alles gehört dem Alien und ist für es gebaut: vier riesige Zimmer im Ring, je zwei verbunden durch eine offene Tür. Im Wohnzimmer
@@ -24,7 +25,7 @@
  */
 import { AUSSENWAENDE, AUSSENWAND, GARTENTUEREN, GRUND, HANDWAENDE, HINDERNISSE, INNEN, UMRISS, drinnen } from './grund.js';
 import { LOECHER, TIEFE, untenDrin } from './tunnel.js';
-import type { DingArt, DingStand, Durchgang, DurchgangArt, Flaeche, Gang, GlasNr, Hausstand, Punkt, Punkt3, Raum, Rechteck, SpielArt } from './typen.js';
+import type { AusgangArt, DingArt, DingStand, Durchgang, DurchgangArt, Flaeche, Gang, GlasNr, Hausstand, Punkt, Punkt3, Raum, Rechteck, SpielArt, WerkzeugArt } from './typen.js';
 import { DURCHGANG, KANTE, MENSCH } from './werte.js';
 
 export { AUSSENWAND, GRUND, INNEN, drinnen } from './grund.js';
@@ -34,7 +35,7 @@ export { TIEFE, untenDrin } from './tunnel.js';
 export const KLEINHAUS = { x0: 5, x1: 21, z0: 31, z1: 43 } as const;
 /** Die Wände des kleinen Hauses: höher, als sich jemand vom höchsten Möbel darin hinaufziehen kann. Die Hand kommt darüber. */
 export const WAND = { dicke: 0.4, hoehe: 3.2 } as const;
-/** Die Mauern zwischen den Zimmern des Alien, in der Mitte über Kreuz. Darüber kommt niemand, auch die Hand nicht. */
+/** Die Mauern zwischen den Zimmern des Alien, in der Mitte über Kreuz. Darüber kommt kein Mensch; das Alien steigt darüber hinweg, gerade als wären sie nicht da. */
 export const MAUER = { x: 34, z: 23, dicke: 1.2, hoehe: 12 } as const;
 
 /** So viel Spiel hat jeder Höhenvergleich, sonst entscheidet die Rundung. */
@@ -111,102 +112,6 @@ export function freieSicht(a: Punkt, b: Punkt, rand = 0): boolean {
   const [drin, aussen] = da ? [a, b] : [b, a];
   return GARTENTUEREN.some((t) => durchGartentuer(t, drin, aussen, rand)) && vorbeiAnMauern(drin, aussen, rand);
 }
-
-/** So weit bleibt die Hand vom Türrahmen weg. */
-const TUERRAND = 1.2;
-/** Der kürzeste Weg der Hand und wohin sie darauf als Erstes muss. Gegenüber liegt hinter zwei Türen, mehr braucht es nie. */
-function kuerzester(ort: Punkt, ziel: Punkt, tueren: number): { weit: number; erst: Punkt } {
-  if (freieSicht(ort, ziel, TUERRAND)) return { weit: Math.hypot(ziel.x - ort.x, ziel.z - ort.z), erst: ziel };
-  let bester = { weit: Infinity, erst: ziel };
-  if (tueren === 0) return bester;
-  for (const t of TUEREN) {
-    const x = t.achse === 'x', hier = (x ? ort.x - MAUER.x : ort.z - MAUER.z) < 0 ? -1 : 1;
-    const punkt = (weit: number, l: number): Punkt => (x ? { x: MAUER.x + weit, z: l } : { x: l, z: MAUER.z + weit });
-    // Die Tür muss an das Zimmer grenzen, in dem die Hand gerade ist.
-    if (schnitt(ort, punkt(hier, (t.von + t.bis) / 2), x ? 'z' : 'x') !== null) continue;
-    const l = klemme(schnitt(ort, ziel, t.achse) ?? (x ? ziel.z : ziel.x), t.von + TUERRAND, t.bis - TUERRAND), mitte = punkt(0, l);
-    const weit = Math.hypot(mitte.x - ort.x, mitte.z - ort.z) + kuerzester(punkt(-hier * 1e-3, l), ziel, tueren - 1).weit;
-    // Hinter die Tür gezielt, damit sie nicht in jeder abbremst. Neben dem Rahmen erst davor, sonst schrammte sie an der Mauer entlang.
-    if (weit < bester.weit) bester = { weit, erst: freieSicht(ort, punkt(-hier * 3, l), TUERRAND / 2) ? punkt(-hier * 3, l) : punkt(hier * 1.6, l) };
-  }
-  return bester;
-}
-/** Um diese Ecken geht es draußen; unten schließt der Zaun mit dem Haus ab. */
-const HAUSECKEN: readonly Punkt[] = [{ x: UMRISS.x0 - 1.2, z: UMRISS.z0 - 1.2 }, { x: UMRISS.x1 + 1.2, z: UMRISS.z0 - 1.2 }];
-type Handpfad = { weit: number; erst: Punkt };
-const entfernung = (a: Punkt, b: Punkt): number => Math.hypot(b.x - a.x, b.z - a.z);
-/** Von einer Stelle im Garten zu einer anderen, notfalls um die Ecken des Hauses. */
-function aussenherum(ort: Punkt, ziel: Punkt, ecken = 2): Handpfad {
-  if (!trifft(ort, ziel, UMRISS)) return { weit: entfernung(ort, ziel), erst: ziel };
-  let bester: Handpfad = { weit: Infinity, erst: ziel };
-  if (ecken === 0) return bester;
-  for (const e of HAUSECKEN) {
-    if (entfernung(ort, e) < 0.6 || trifft(ort, e, UMRISS)) continue;
-    const weit = entfernung(ort, e) + aussenherum(e, ziel, ecken - 1).weit;
-    if (weit < bester.weit) bester = { weit, erst: e };
-  }
-  return bester;
-}
-/**
- * Noch in einer Gartentür oder dicht daneben, und geradeaus stieße sie an den Rahmen: Dann geht es erst ein Stück weiter, hinaus oder
- * hinein. Ohne das schöbe die Mauer sie in die Tür zurück, und sie pendelte dort.
- */
-function ausDerTuer(ort: Punkt, ziel: Punkt, hinein: boolean): Punkt | null {
-  const rand = WANDNAH + 0.05;
-  for (const t of GARTENTUEREN) {
-    const x = t.achse === 'x', teile = (p: Punkt): [number, number] => (x ? [(p.x - t.bei) * t.seite, p.z] : [(p.z - t.bei) * t.seite, p.x]), [q0, l0] = teile(ort), [q1, l1] = teile(ziel);
-    if (q0 <= -rand || q0 >= AUSSENWAND + rand || l0 < t.von || l0 > t.bis) continue;
-    const grenze = hinein ? -rand : AUSSENWAND + rand, dort = (hinein ? q1 >= grenze : q1 <= grenze) ? l1 : l0 + ((l1 - l0) * (grenze - q0)) / (q1 - q0);
-    if (dort > t.von + rand && dort < t.bis - rand) return null;
-    const weiter = t.bei + t.seite * (hinein ? -1.6 : AUSSENWAND + 1.6), l = klemme(l0, t.von + 1, t.bis - 1);
-    return x ? { x: weiter, z: l } : { x: l, z: weiter };
-  }
-  return null;
-}
-function handpfad(ort: Punkt, ziel: Punkt): Handpfad {
-  const da = drinnen(ort), dort = drinnen(ziel);
-  if (da === dort) {
-    const weiter = (von: Punkt): Handpfad => (da ? kuerzester(von, ziel, 2) : aussenherum(von, ziel)), vor = ausDerTuer(ort, ziel, da);
-    return vor ? { weit: entfernung(ort, vor) + weiter(vor).weit, erst: vor } : weiter(ort);
-  }
-  if (freieSicht(ort, ziel, TUERRAND)) return { weit: entfernung(ort, ziel), erst: ziel };
-  let bester: Handpfad = { weit: Infinity, erst: ziel };
-  for (const t of GARTENTUEREN) {
-    const x = t.achse === 'x', l = klemme(x ? (da ? ziel.z : ort.z) : (da ? ziel.x : ort.x), t.von + TUERRAND, t.bis - TUERRAND);
-    const bei = (hinaus: number): Punkt => (x ? { x: t.bei + t.seite * hinaus, z: l } : { x: l, z: t.bei + t.seite * hinaus }), drin = bei(-1.6), vor = bei(AUSSENWAND + 1.6);
-    const [hin, danach] = da ? [kuerzester(ort, drin, 2), aussenherum(vor, ziel)] : [aussenherum(ort, vor), kuerzester(drin, ziel, 2)];
-    // Mitten in dieser Tür ist sie schon so gut wie drinnen.
-    const quer = (x ? ort.x - t.bei : ort.z - t.bei) * t.seite, laengs = x ? ort.z : ort.x;
-    if (!da && quer >= 0 && quer < AUSSENWAND + 1e-6 && laengs > t.von && laengs < t.bis) return { weit: entfernung(ort, drin) + danach.weit, erst: drin };
-    const weit = hin.weit + entfernung(drin, vor) + danach.weit, dahinter = da ? vor : drin;
-    if (weit < bester.weit) bester = { weit, erst: freieSicht(ort, dahinter, TUERRAND / 2) ? dahinter : hin.erst };
-  }
-  return bester;
-}
-/** Um einen breiten Schrank herum, wenn er auf der geraden Strecke steht: an seiner nächsten Ecke vorbei. Sonst bliebe sie an der langen Seite hängen. */
-function umSchraenke(ort: Punkt, ziel: Punkt): Punkt {
-  for (const f of HOHE) {
-    const kanten = (rand: number): { x0: number; x1: number; z0: number; z1: number } => ({ x0: f.x - f.b / 2 - rand, x1: f.x + f.b / 2 + rand, z0: f.z - f.t / 2 - rand, z1: f.z + f.t / 2 + rand }), eng = kanten(HANDRADIUS - 0.02), weit = kanten(HANDRADIUS + 0.15);
-    if (!trifft(ort, ziel, eng)) continue;
-    const ecken = [weit.x0, weit.x1].flatMap((x) => [weit.z0, weit.z1].map((z) => ({ x, z }))).filter((e) => raumBei(e.x, e.z) === raumBei(f.x, f.z));
-    /** Von hier bis zum Ziel, notfalls über noch eine Ecke. */
-    const rest = (e: Punkt): number => (!trifft(e, ziel, eng) ? entfernung(e, ziel) : Math.min(...ecken.map((c) => (c === e || trifft(e, c, eng) || trifft(c, ziel, eng) ? Infinity : entfernung(e, c) + entfernung(c, ziel)))));
-    let beste: Punkt | null = null, wert = Infinity;
-    for (const e of ecken) {
-      const w = trifft(ort, e, eng) || entfernung(ort, e) < 0.2 ? Infinity : entfernung(ort, e) + rest(e);
-      if (w < wert) { wert = w; beste = e; }
-    }
-    if (beste) return beste;
-  }
-  return ziel;
-}
-/**
- * Wohin die Hand jetzt muss, um nach `ziel` zu kommen: geradeaus, sonst durch die nächste Tür, auch in den Garten und wieder herein. Der
- * Finger zeigt einfach ins andere Zimmer, und das Alien geht außen herum; ohne das klebte die Hand an der Mauer.
- */
-export const handweg = (ort: Punkt, ziel: Punkt): Punkt => umSchraenke(ort, handpfad(ort, ziel).erst);
-/** So weit ist es für die Hand bis dorthin. */
-export const handweite = (ort: Punkt, ziel: Punkt): number => handpfad(ort, ziel).weit;
 
 // ---------------------------------------------------------------- Was fest steht
 
@@ -309,18 +214,24 @@ export const MOEBEL: readonly Moebel[] = [
   moebel('eimer', 43.6, 18.6, 1.3, 1.0, 0.8),
   moebel('streichholz', 57.0, 19.4, 1.6, 0.9, 0.8),
 ].map((m, i) => ({ ...m, id: `moebel-${i}` }));
-/** Höher schwebt die Hand über nichts; was höher ist, um das greift sie herum. */
+/** Höher schwebt die Hand über nichts, worauf jemand stehen könnte. */
 const HANDHOCH = 4.4;
-/** Woran die Hand entlanggleitet, statt darüberzugehen. */
+/** Hier hält die Hand nie an: Mauern und die hohen Schränke. Darüber hinweg geht sie, wie sie will. */
 export const HANDSPERREN: readonly Flaeche[] = [...MAUERN, ...MOEBEL.filter((m) => m.y > HANDHOCH && !m.rund)];
-const HOHE = HANDSPERREN.filter((f) => !MAUERN.includes(f));
 /** So viel Platz braucht sie daneben; an der Außenwand weniger, sonst käme sie an niemanden vor einem Ausgang heran. */
 const HANDRADIUS = 0.7, WANDNAH = 0.3;
-/** Bleibt diesseits des Zauns, gleitet an Mauern entlang und um Schränke herum. Auch das Gerät führt die eigene Hand damit voraus. */
+/**
+ * Wo die Hand stehen bleibt, wenn der Finger auf `p` zeigt: diesseits des Zauns und neben der Mauer oder dem Schrank, nicht darin. Sonst
+ * griffe sie dort nach etwas, was niemand sieht. Auch das Gerät führt die eigene Hand damit voraus.
+ */
 export function amHohenVorbei(p: Punkt): Punkt {
   let { x, z } = p;
-  for (const f of HANDSPERREN) { const q = kreisGegen(x, z, HANDRADIUS, f); if (q) { x = q.x; z = q.z; } }
-  for (const f of HANDWAENDE) { const q = kreisGegen(x, z, WANDNAH, { id: '', y: 0, dicke: 0, ...f }); if (q) { x = q.x; z = q.z; } }
+  // Aus dem Schrank geschoben kann sie in der Mauer dahinter landen: Dann noch einmal.
+  for (let mal = 0, gerueckt = true; gerueckt && mal < 4; mal++) {
+    gerueckt = false;
+    for (const f of HANDSPERREN) { const q = kreisGegen(x, z, HANDRADIUS, f); if (q) { x = q.x; z = q.z; gerueckt = true; } }
+    for (const f of HANDWAENDE) { const q = kreisGegen(x, z, WANDNAH, { id: '', y: 0, dicke: 0, ...f }); if (q) { x = q.x; z = q.z; gerueckt = true; } }
+  }
   return { x: klemme(x, GRUND.x0 + WANDNAH, GRUND.x1 - WANDNAH), z: klemme(z, GRUND.z0 + WANDNAH, GRUND.z1 - WANDNAH) };
 }
 
@@ -398,11 +309,11 @@ export const DINGE: readonly Ding[] = [
   ding('kissen', 49.6, 30.4), ding('tisch', 55.6, 33.5), ding('papier', 55.2, 39.0), ding('zeitung', 51.0, 26.4), ding('hocker', 60.4, 31.0), ding('busch', 61.4, 43.6), ding('tasse', 61.0, 37.0),
   ding('karton', 56.6, 43.6), ding('kissen', 64.2, 25.4),
   // Schlafzimmer
-  ding('schuh', 14.0, 2.0), ding('schuh', 15.0, 13.6), ding('kissen', 8.4, 15.4), ding('zeitung', 5.4, 20.2), ding('busch', 11.6, 20.6), ding('karton', 18.4, 17.6),
+  ding('schuh', 18.4, 4.7), ding('schuh', 15.0, 13.6), ding('kissen', 8.4, 15.4), ding('zeitung', 5.4, 20.2), ding('busch', 11.6, 20.6), ding('karton', 18.4, 17.6),
   ding('papier', 24.2, 15.4), ding('tasse', 23.6, 8.2), ding('bank', 28.6, 9.6), ding('busch', 27.4, 2.0), ding('kissen', 27.6, 20.2), ding('zeitung', 31.0, 16.4),
   // Werkstatt
   ding('karton', 37.0, 6.4), ding('papier', 42.6, 6.8), ding('tisch', 43.0, 12.8), ding('busch', 37.0, 17.6), ding('zeitung', 41.0, 20.8), ding('schuh', 48.6, 15.6),
-  ding('tasse', 53.6, 9.6), ding('kissen', 54.0, 5.2), ding('karton', 53.2, 18.4), ding('schuh', 64.6, 2.4), ding('bank', 60.0, 7.4), ding('papier', 58.4, 11.0), ding('busch', 59.4, 16.4), ding('zeitung', 65.0, 20.6), ding('hocker', 46.6, 20.4),
+  ding('tasse', 53.6, 9.6), ding('kissen', 54.0, 5.2), ding('karton', 53.2, 18.4), ding('schuh', 65.6, 2.4), ding('bank', 60.0, 7.4), ding('papier', 58.4, 11.0), ding('busch', 59.4, 16.4), ding('zeitung', 65.0, 20.6), ding('hocker', 46.6, 20.4),
 ].map((d, nr) => ({ ...d, nr }));
 export const VERSTECKWEITE = 7.5;
 
@@ -512,15 +423,37 @@ const durchgang = (art: DurchgangArt, a: Punkt3, b: Punkt3): Omit<Durchgang, 'nr
 export const DURCHGAENGE: readonly Durchgang[] = [
   // Die Löcher zu den Tunneln: hinunter, und an einer anderen Stelle wieder hinauf.
   ...LOECHER.map(({ x, z }) => durchgang('brett', { x, y: 0, z }, { x, y: -TIEFE, z })),
-  // Aus dem Haus: in jedem Zimmer einer, damit das Alien nie zwei zugleich im Licht hat. In der Haustür ist eine Katzenklappe.
+  // Aus dem Haus: in jedem Zimmer einer oder zwei, so weit auseinander, dass das Alien nie zwei zugleich im Licht hat. In der Haustür ist eine Katzenklappe.
   durchgang('klappe', { x: 50.0, y: 0, z: INNEN.z0 + 0.4 }, { x: 50.0, y: 0, z: INNEN.z0 - 2 }),
   // Von der Kommode aus: Dafür ist der Sprung da.
   durchgang('fenster', { x: INNEN.x1 - 0.5, y: 1.2, z: 26 }, { x: INNEN.x1 + 2.2, y: 0, z: 26 }),
   durchgang('luke', { x: 2.4, y: 0, z: 19.0 }, { x: INNEN.x0 - 2.6, y: 0, z: 19.0 }),
   durchgang('gitter', { x: INNEN.x0 + 0.4, y: 0, z: 29.4 }, { x: INNEN.x0 - 2, y: 0, z: 29.4 }),
+  // Zwischen Bett und Schrank ist die Wand schon einmal durchgebrochen; das Loch liegt voller Trümmer.
+  durchgang('mauerloch', { x: 14, y: 0, z: INNEN.z0 + 0.4 }, { x: 14, y: 0, z: INNEN.z0 - 2 }),
+  // Hoch über der Werkstatt. Hinauf geht es nur am Seil.
+  durchgang('oberlicht', { x: 61.9, y: 0, z: INNEN.z0 + 0.4 }, { x: 61.9, y: 0, z: INNEN.z0 - 2 }),
+  // In der Ecke hinter der Küchenzeile.
+  durchgang('abfluss', { x: INNEN.x1 - 0.4, y: 0, z: 44.6 }, { x: INNEN.x1 + 2, y: 0, z: 44.6 }),
 ].map((d, nr) => ({ ...d, nr }));
-/** Hier stellt das Alien nichts hin: vor jedem Durchgang, in den Öffnungen des kleinen Hauses und vor den Mauselöchern. */
+/** Womit man ihn aufbekommt: Die Katzenklappe ist festgeschraubt, das Fenster klemmt, an der Luke hängt eine Kette, und das Rohr ist verstopft. */
+export const WERKZEUG_FUER: Readonly<Record<AusgangArt, WerkzeugArt>> = {
+  klappe: 'schraubenzieher', fenster: 'brechstange', luke: 'bolzenschneider', gitter: 'saege', mauerloch: 'spitzhacke', oberlicht: 'greifhaken', abfluss: 'poempel',
+};
+/** Hier kann ein Werkzeug liegen: in Ecken, neben Möbeln und hinter dem Haus, in jedem Zimmer an vier Stellen. Welches wo, würfelt erkunden.ts. */
+export const ABLAGEN: readonly Punkt[] = [
+  // Wohnzimmer
+  [32.6, 44.9], [1.2, 24.4], [12.4, 44.6], [22.0, 30.7],
+  // Küche
+  [35.6, 45.0], [54.4, 44.4], [62.6, 30.2], [35.8, 25.0],
+  // Schlafzimmer
+  [1.2, 21.6], [32.4, 21.6], [25.8, 5.4], [13.2, 8.0],
+  // Werkstatt
+  [35.6, 1.4], [35.8, 21.4], [53.6, 1.6], [62.4, 21.4],
+].map(([x, z]) => ({ x: x!, z: z! }));
+/** Hier stellt das Alien nichts hin: vor jedem Durchgang, wo ein Werkzeug liegen kann, in den Öffnungen des kleinen Hauses und vor den Mauselöchern. */
 const FREIHALTEN: readonly Punkt[] = [
+  ...ABLAGEN,
   ...DURCHGAENGE.flatMap((d) => [d.a, d.b]),
   ...Object.values(OEFFNUNG).map((o) => (o.achse === 'x' ? { x: o.bei, z: (o.von + o.bis) / 2 } : { x: (o.von + o.bis) / 2, z: o.bei })),
   ...MAUSELOECHER.flatMap((l) => [-0.8, 0.8].map((quer) => (l.achse === 'x' ? { x: MAUER.x + quer, z: (l.von + l.bis) / 2 } : { x: (l.von + l.bis) / 2, z: MAUER.z + quer }))),
@@ -528,9 +461,12 @@ const FREIHALTEN: readonly Punkt[] = [
 export const AUSGAENGE: readonly Durchgang[] = DURCHGAENGE.filter((d) => d.hinaus);
 export const gangDauer = (d: Durchgang): number => DURCHGANG.dauer[d.art];
 
+/** So hoch (m) liegt die Unterkante des Oberlichts: höher, als jemand springt oder sich zieht. */
+export const OBERLICHT = 4.2;
+
 /**
  * Wo jemand ist, der sich seit `gang.dauer - gang.rest` Sekunden durch diesen Durchgang bewegt. Zuerst an das Ende heran, an dem
- * er losging, dann hindurch: ins Loch oder heraus, unter der Wand durch oder, am Fenster, über das Fensterbrett. `winkel`: dorthin schaut
+ * er losging, dann hindurch: ins Loch oder heraus, unter der Wand durch, am Fenster über das Fensterbrett oder am Seil hinauf zum Oberlicht. `winkel`: dorthin schaut
  * er dabei; null = wie vorher, im Loch geht es nur auf und ab.
  */
 export function gangOrt(gang: Gang): Punkt3 & { winkel: number | null } {
@@ -540,6 +476,7 @@ export function gangOrt(gang: Gang): Punkt3 & { winkel: number | null } {
     { ...gang.von, bei: 0 }, { ...ein, bei: d.art === 'brett' ? 0.25 : 0.12 },
     ...(d.art === 'luke' ? [{ ...ein, y: -TIEFE, bei: 0.24 }, { ...aus, y: -TIEFE, bei: 0.86 }] : []),
     ...(sims !== null ? [{ x: INNEN.x1 - 0.1, y: sims, z: ein.z, bei: 0.4 }, { x: INNEN.x1 + 0.6, y: sims, z: ein.z, bei: 0.62 }] : []),
+    ...(d.art === 'oberlicht' ? [{ ...ein, y: OBERLICHT, bei: 0.62 }, { x: ein.x, y: OBERLICHT, z: INNEN.z0 - 1, bei: 0.82 }] : []),
     { ...aus, bei: 1 },
   ];
   const i = Math.max(1, wege.findIndex((w) => w.bei >= anteil)), a = wege[i - 1]!, b = wege[i]!, t = klemme((anteil - a.bei) / (b.bei - a.bei), 0, 1);

@@ -77,7 +77,7 @@ export interface AlienStaerke {
 }
 export const ALIENS: Record<Staerke, AlienStaerke> = {
   leicht: { reaktion: [0.6, 1.1], daneben: 0.6, faust: 0.3, faustVersteck: 0.2, horcht: [2, 7], hoertHin: 0.15, repariert: [4, 10], verschnaufen: [2.2, 3.6], minispiel: [9.2, 10.4], patzer: 0.5 },
-  mittel: { reaktion: [0.35, 0.7], daneben: 0.4, faust: 0.5, faustVersteck: 0.4, horcht: [0.4, 2], hoertHin: 0.3, repariert: [2, 7], verschnaufen: [1.1, 2.2], minispiel: [8.5, 10.5], patzer: 0.3 },
+  mittel: { reaktion: [0.45, 0.85], daneben: 0.4, faust: 0.5, faustVersteck: 0.4, horcht: [0.4, 2], hoertHin: 0.3, repariert: [2, 7], verschnaufen: [2, 3.4], minispiel: [8.5, 10.5], patzer: 0.3 },
   schwer: { reaktion: [0.25, 0.5], daneben: 0.25, faust: 0.75, faustVersteck: 0.6, horcht: [0.2, 1], hoertHin: 0.6, repariert: [1, 4], verschnaufen: [0.8, 1.6], minispiel: [7.2, 8.6], patzer: 0.15 },
 };
 
@@ -108,8 +108,8 @@ export const VORHABEN = {
   glasGleichAuf: 4,
   /** Hängt die Hand so nah am Glas, versucht er es nicht. */
   glasBewacht: 9,
-  /** So nah muss er heran, um zu sehen, ob ein Ausgang vernagelt ist; so viele Sekunden kostet einer, von dem er es nicht weiß. */
-  erkennt: 9, ungewiss: 6,
+  /** So viele Sekunden mehr zählt ein Kästchen, ein Ausgang, an dem er erst nachsehen muss, und eine Stelle, an der vielleicht Werkzeug liegt. */
+  schluessel: 4, hinsehen: 2, suchen: 5,
   /** So lange rechnet er für einen Riegel. */
   riegel: 4,
   /** So viel mehr kostet ein Kästchen, an dem schon jemand sitzt. */

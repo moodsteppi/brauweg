@@ -66,11 +66,12 @@ test('unter jeder Art Ding und unter dem Boden fehlt die Figur ganz, und nichts 
   }
 });
 
-test('wie weit ein Ausgang geknackt ist, sieht es nur, wenn es hinsieht; was vernagelt ist, wissen alle', () => {
+test('wie weit ein Ausgang geknackt ist, sieht es nur, wenn es hinsieht; was vernagelt ist, weiß es immer, die Menschen erst, wenn einer dort war', () => {
   const r = rundeMitAlien(1), [A, B, C] = AUSGAENGE.map((d) => d.nr) as [number, number, number], { durchgaenge } = r.welt, zu = { auf: 0, fortschritt: 0 }, { riegel } = durchgaenge[A]!;
   Object.assign(durchgaenge[A]!, { zustand: 'verriegelt', auf: 1, fortschritt: 0.5 });
   Object.assign(durchgaenge[B]!, { zustand: 'offen', auf: riegel, fortschritt: 1 });
   Object.assign(durchgaenge[C]!, { zustand: 'zu', ...zu });
+  for (const nr of [A, B, C]) durchgaenge[nr]!.entdeckt = true;
   handNach(r, { x: 25, z: 40 });
   const s = (sitz: number): object[] => r.sichtFuer(sitz).durchgaenge.slice(A, C + 1);
   assert.deepEqual(s(0), [{ nr: A, zustand: 'verriegelt', riegel, ...zu }, { nr: B, zustand: 'verriegelt', riegel, ...zu }, { nr: C, zustand: 'zu', riegel, ...zu }]);

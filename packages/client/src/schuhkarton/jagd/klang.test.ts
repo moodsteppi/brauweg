@@ -234,6 +234,13 @@ describe('Schritte des Alien', () => {
     expect(ktx.quellen.length - m).toBe(KLAENGE.alien_schritt_selbst.baue(zufallAus(1)).length);
   });
 
+  it('mit mehr als einem ganzen Schritt landet es nach einem Satz; ein einzelner Schritt verklingt vorher', () => {
+    klang.lage({ ...RUHIG, ohr });
+    const klirrt = KLAENGE.alien_landet.baue(zufallAus(1)), weit = { x: 10 + KLAENGE.alien_schritt.reicht! + 4, y: 0, z: 15 };
+    klang.schritt(weit, 1); expect(ktx.quellen).toHaveLength(0);
+    klang.schritt(weit, 2); expect(ktx.quellen).toHaveLength(klirrt.length);
+  });
+
   it('kaputte oder stumme Schritte werfen nicht und machen keinen Ton', () => {
     klang.schritt({ x: 18, y: 0, z: 15 }, 0); klang.schritt({ x: 18, y: 0, z: 15 }, NaN);
     expect(ktx.quellen).toHaveLength(0);

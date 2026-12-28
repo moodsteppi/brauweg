@@ -58,7 +58,7 @@ export interface JagdKlang {
   sicht(s: JagdKlangSicht): void;
   /** `ort` zählt nur, wenn das Ereignis selbst keinen nennt. */
   ereignis(e: JagdEreignis | Klangname, ort?: Ort): void;
-  /** Ein Fuß des Alien setzt auf, `staerke` 0 bis 1. Menschen hören, wo; das Alien selbst hört seine Füße nur dumpf. */
+  /** Ein Fuß des Alien setzt auf, `staerke` 0 bis 1; darüber landet es nach einem Satz mit beiden. Menschen hören, wo; das Alien selbst hört seine Füße nur dumpf. */
   schritt(ort: Ort, staerke: number): void;
   lage(l: JagdLage): void;
   entsorgen(): void;
@@ -157,7 +157,9 @@ export class Jagdklang implements JagdKlang {
   }
 
   schritt(ort: Ort, staerke: number): void {
-    if (!this.zu) this.spiele(this.rolle === 'alien' ? 'alien_schritt_selbst' : 'alien_schritt', ort, undefined, klemme(staerke));
+    if (this.zu) return;
+    const name = this.rolle === 'alien' ? 'alien_schritt_selbst' : staerke > 1 ? 'alien_landet' : 'alien_schritt';
+    this.spiele(name, ort, undefined, klemme(staerke));
   }
 
   lage(l: JagdLage): void {

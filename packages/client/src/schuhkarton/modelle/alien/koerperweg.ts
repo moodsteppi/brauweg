@@ -2,7 +2,8 @@
  * Wo das Alien steht und wohin es läuft. Der Server kennt nur seine Hand; der Körper ist Zierde und folgt ihr hier, auf jedem Gerät für sich.
  *
  * Er sucht sich einen freien Platz gut fünf Meter von der Hand, von dem aus keine Mauer dazwischen ist, und geht außen um die eigenen Möbel und
- * durch die Türen dorthin, auch durch Haustür und Balkontür in den Garten. Das Werkstatttor ist für seinen Kopf zu schmal: Dort langt nur der Arm hinaus. Gesucht wird auf einem Raster von einem Meter; gelaufen wird geradeaus zum fernsten Punkt des Wegs, der frei zu sehen
+ * durch die Türen dorthin, auch durch Haustür und Balkontür in den Garten. Wäre das ein Umweg, springt es: in einem Satz über die Mauer oder das
+ * Hausdach hinweg, das es nicht gibt. Gesucht wird auf einem Raster von einem Meter; gelaufen wird geradeaus zum fernsten Punkt des Wegs, der frei zu sehen
  * ist. Zeichnet nichts.
  */
 import { freieSicht, HOCHPLATTEN, INNEN, KLEINHAUS, MAUERN, MOEBEL } from '@brauweg/schuhkarton-kern/jagd/arena';
@@ -65,6 +66,11 @@ const ABSTAND = 5.4, NAH = 4.2, FERN = 7;
 /** So viel besser muss ein anderer Platz sein, damit es sich dafür in Bewegung setzt. */
 const TREUE = 1.2;
 const NEU_SUCHEN = 0.2;
+/**
+ * Der Satz über die Mauer. `umweg`: So viel kürzer als der Fußweg muss er sein. `hoch`: Damit kommen auch die Füße über zwölf Meter Mauer.
+ * `dauer` samt Ausholen, je Meter etwas länger; nach der Landung sammelt es sich kurz.
+ */
+export const SATZ = { umweg: 5, hoch: 13.5, dauer: { von: 0.62, bis: 1.15, jeMeter: 0.028 }, ausholen: 0.15, pause: 0.3 } as const;
 /** Meter je Sekunde. Seine Hand ist schneller, dafür ist der Arm lang. */
 const TEMPO = { schlendern: 4, rennen: 17, kraft: 30 } as const;
 const DREHEN = 5.5;
@@ -83,6 +89,12 @@ export class Koerperweg {
   winkel = 0;
   vx = 0;
   vz = 0;
+  /** So hoch sind seine Füße gerade über dem Boden; nur mitten im Satz mehr als 0. */
+  hoehe = 0;
+  /** Wie weit es zum Sprung in die Knie geht, 0 bis 1. */
+  duckt = 0;
+  private satz: { von: Punkt; nach: Punkt; t: number; dauer: number } | null = null;
+  private ruhe = 0;
   private gestellt = false;
   private platz = -1;
   private seit = Infinity;
@@ -93,9 +105,11 @@ export class Koerperweg {
 
   get tempo(): number { return Math.hypot(this.vx, this.vz); }
   /** Der nächste Schritt stellt es sofort an seinen Platz. */
-  neu(): void { this.gestellt = false; }
+  neu(): void { this.gestellt = false; this.satz = null; this.hoehe = this.duckt = this.ruhe = 0; }
 
   schritt(dt: number, ziel: Laufziel | null): void {
+    this.ruhe = Math.max(0, this.ruhe - dt);
+    if (this.satz) { this.springe(dt, this.satz, ziel?.ort ?? null); return; }
     if (!ziel) { this.bremse(dt); return; }
     const { ort } = ziel, fest = ziel.winkel !== undefined;
     this.seit += dt;
@@ -112,14 +126,41 @@ export class Koerperweg {
       Object.assign(this, { x: hx, z: hz, vx: 0, vz: 0, winkel: ziel.winkel ?? Math.atan2(ort.x - hx, ort.z - hz) });
       return;
     }
+    const luft = Math.hypot(hx - this.x, hz - this.z);
+    if (luft > 1 && this.weit[this.platz]! > luft + SATZ.umweg) {
+      if (this.ruhe > 0) this.bremse(dt);
+      else this.satz = { von: { x: this.x, z: this.z }, nach: { x: hx, z: hz }, t: 0, dauer: klemme(SATZ.dauer.von + luft * SATZ.dauer.jeMeter, SATZ.dauer.von, SATZ.dauer.bis) };
+      return;
+    }
     this.laufe(dt, hx, hz);
     const rest = Math.hypot(hx - this.x, hz - this.z), hin = Math.atan2(ort.x - this.x, ort.z - this.z);
     // Unterwegs schaut es, wohin es läuft; nahe am Ziel zu seiner Hand. Rückwärts weicht es, ohne sich umzudrehen.
     let soll = fest && rest < 2.5 ? ziel.winkel! : hin;
     if (this.tempo > 4 && rest > 3) soll = Math.atan2(this.vx, this.vz);
     else if (!fest && Math.hypot(ort.x - this.x, ort.z - this.z) < 1.5) soll = this.winkel;
+    this.drehe(dt, soll);
+  }
+  private drehe(dt: number, soll: number): void {
     const d = Math.atan2(Math.sin(soll - this.winkel), Math.cos(soll - this.winkel));
     this.winkel += klemme(d * 6, -DREHEN, DREHEN) * dt;
+  }
+
+  /** In die Knie, steil hoch, oben fast schweben und wie ein Stein herunter: So sieht man es von beiden Seiten der Mauer. */
+  private springe(dt: number, s: NonNullable<Koerperweg['satz']>, hand: Punkt | null): void {
+    s.t = Math.min(1, s.t + dt / s.dauer);
+    const u = Math.max(0, (s.t - SATZ.ausholen) / (1 - SATZ.ausholen)), weit = Math.hypot(s.nach.x - s.von.x, s.nach.z - s.von.z), tempo = u > 0 ? weit / (s.dauer * (1 - SATZ.ausholen)) : 0;
+    this.duckt = u > 0 ? 0 : s.t / SATZ.ausholen;
+    this.x = s.von.x + (s.nach.x - s.von.x) * u;
+    this.z = s.von.z + (s.nach.z - s.von.z) * u;
+    this.vx = ((s.nach.x - s.von.x) / (weit || 1)) * Math.min(tempo, TEMPO.rennen);
+    this.vz = ((s.nach.z - s.von.z) / (weit || 1)) * Math.min(tempo, TEMPO.rennen);
+    this.hoehe = SATZ.hoch * (1 - (2 * u - 1) ** 4);
+    if (hand) this.drehe(dt, Math.atan2(hand.x - this.x, hand.z - this.z));
+    if (s.t < 1) return;
+    this.satz = null;
+    this.vx = this.vz = this.hoehe = 0;
+    this.ruhe = SATZ.pause;
+    this.seit = Infinity;
   }
 
   private bremse(dt: number): void { const f = Math.exp(-6 * dt); this.vx *= f; this.vz *= f; }
@@ -195,7 +236,9 @@ export class Koerperweg {
   /** Weite Wege, unbequeme Abstände und eine Mauer dazwischen kosten. Ab `genug` rechnet es nicht zu Ende. */
   private preis(n: number, hand: Punkt, genug = Infinity): number {
     const ort = { x: mitteX(n), z: mitteZ(n) }, d = Math.hypot(ort.x - hand.x, ort.z - hand.z);
-    const p = 0.45 * this.weit[n]! + 0.3 * Math.abs(d - ABSTAND) + 3 * Math.max(0, d - FERN) + 2.5 * Math.max(0, NAH - d);
+    // Zu Fuß oder mit einem Satz, was kürzer ist.
+    const weg = Math.min(this.weit[n]!, this.gestellt ? Math.hypot(ort.x - this.x, ort.z - this.z) + SATZ.umweg : 0);
+    const p = 0.45 * weg + 0.3 * Math.abs(d - ABSTAND) + 3 * Math.max(0, d - FERN) + 2.5 * Math.max(0, NAH - d);
     if (!(p < genug)) return Infinity;
     return p + (freieSicht(ort, hand, 0.5) ? 0 : 40) + (hinterMoebel(ort, hand) ? 12 : 0);
   }
