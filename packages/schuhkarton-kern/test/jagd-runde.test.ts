@@ -190,7 +190,7 @@ test('die Sicht anzusehen verändert nichts, und sie teilt nichts mit der Welt',
 // ---------------------------------------------------------------- Protokoll
 
 test('Protokoll: Fassung 1 war das Spiel mit Tag und Nacht, 2 das Bauen im Schuhkarton, 3 das Haus mit fünf Zimmern, 4 das eine offene Haus, 5 das Riesenhaus mit Pfeilen am Schloss, 6 das ohne Garten, 7 das mit der Karte statt des Wegs zur Reparatur; ein Gerät von damals wird abgewiesen', () => {
-  assert.equal(neu.PROTOKOLL, 9);
+  assert.equal(neu.PROTOKOLL, 10);
   assert.equal(neu.PFAD, '/ws/schuhkarton');
 });
 

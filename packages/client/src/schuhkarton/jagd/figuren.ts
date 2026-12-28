@@ -2,22 +2,24 @@
 import { Group } from 'three';
 
 import { flaecheUnter } from '@brauweg/schuhkarton-kern/jagd/arena';
-import type { Flaeche, MenschId, MenschSicht, MenschZustand } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { Flaeche, MenschId, MenschSicht, MenschZustand, Punkt, Schlupf } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { KANTE, SCHLAG } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import type { MenschZustandsname } from '../modelle/mensch';
 import type { Menschfigur } from './modelle/auswahl';
 import { GLASINNEN, GLASPLAETZE } from './modelle/glas';
 import { KOERBCHEN } from './modelle/koerbchen';
+import { hub, schlupfhaltung, weiseVon } from './schlupf';
 import { ortVon, type Ablaufbild } from './spielablauf';
 
-/** `rest`: Sekunden, bis ein Umgeworfener wieder steht. */
-export interface Haltungslage { zustand: MenschZustand; tempo: number; amBoden: boolean; hoch?: number; rest?: number }
+/** `rest`: Sekunden, bis ein Umgeworfener wieder steht. `schlupf`: in welches Versteck er gerade schlüpft oder aus welchem heraus. */
+export interface Haltungslage { zustand: MenschZustand; tempo: number; amBoden: boolean; hoch?: number; rest?: number; schlupf?: Pick<Schlupf, 'ding' | 'raus'> | null }
 
 /** Welche Haltung das Modell zeigt und wie schnell. */
 export function haltungAus(l: Haltungslage): { name: MenschZustandsname; tempo: number } {
   if (l.zustand === 'zieht_hoch') return { name: 'zieht_hoch', tempo: (l.hoch ?? 0) / KANTE.dauer };
   if (l.zustand === 'geworfen') return l.amBoden ? { name: 'liegt', tempo: l.rest ?? SCHLAG.liegen } : { name: 'fliegt', tempo: l.tempo };
+  if (l.zustand === 'schluepft') return { name: l.schlupf ? schlupfhaltung(l.schlupf.ding, l.schlupf.raus) : 'laeuft', tempo: l.tempo };
   return { name: l.zustand, tempo: l.tempo };
 }
 
@@ -27,6 +29,8 @@ interface Figur {
   geworfen: number | null;
   /** Um so viel ist das Bild gegen den Blick der Regeln gedreht: Wer weggeworfen wird, fliegt rücklings vom Einschlag weg. */
   dreh: number;
+  /** Unterwegs in ein Versteck oder heraus, und wie lange schon. */
+  schlupf: { ding: number; raus: boolean; seit: number } | null;
 }
 /** So schnell dreht sich die Figur in die Flugrichtung und nach dem Aufstehen wieder zurück. */
 const DREHRATE = 13;
@@ -37,11 +41,12 @@ export class Figuren {
   readonly flecken: [number, number, number, number][] = [];
   private readonly liste = new Map<MenschId, Figur>();
 
-  constructor(modelle: ReadonlyMap<number, Menschfigur>) {
+  /** `beiSchlupf`: Eben beginnt jemand, in dieses Versteck zu schlüpfen oder heraus. Das Versteck soll sich im selben Bild rühren. */
+  constructor(modelle: ReadonlyMap<number, Menschfigur>, private readonly beiSchlupf?: (ding: number, raus: boolean, ort: Punkt) => void) {
     for (const [id, modell] of modelle) {
       modell.gruppe.visible = false;
       this.gruppe.add(modell.gruppe);
-      this.liste.set(id as MenschId, { modell, da: false, gehalten: false, geworfen: null, dreh: 0 });
+      this.liste.set(id as MenschId, { modell, da: false, gehalten: false, geworfen: null, dreh: 0, schlupf: null });
     }
   }
 
@@ -63,7 +68,7 @@ export class Figuren {
         gruppe.position.set(korb.x, korb.y, korb.z);
         gruppe.rotation.set(0, 0, 0);
         gruppe.scale.setScalar(1);
-        Object.assign(f, { gehalten: false, geworfen: null, dreh: 0 });
+        Object.assign(f, { gehalten: false, geworfen: null, dreh: 0, schlupf: null });
         f.modell.zustand('sitzt');
         f.modell.unangreifbar(false);
         f.modell.aktualisieren(dt);
@@ -76,30 +81,39 @@ export class Figuren {
       f.gehalten = inHand;
       const l = eigen && !eigen.gefuehrt ? eigen.figur : m;
       const glas = m.imGlas === null ? undefined : b.bis.glaeser.find((g) => g.nr === m.imGlas);
+      const hoch = inHand || glas ? 0 : this.schluepfe(f, l.schlupf, o, dt);
       if (!inHand) {
         if (glas) {
           const [x, z] = GLASPLAETZE[glas.insassen.length]?.[glas.insassen.indexOf(id)] ?? [0, 0];
           gruppe.position.set(glas.x + x, GLASINNEN.boden, glas.z + z);
         } else {
           this.drehe(f, l.zustand === 'geworfen', o.x - gruppe.position.x, o.z - gruppe.position.z, o.winkel, dt);
-          gruppe.position.set(o.x, o.y, o.z);
+          gruppe.position.set(o.x, o.y + hoch, o.z);
         }
         gruppe.rotation.y = o.winkel + f.dreh;
       }
 
       // Befreien und Knacken kennt nur der Server; die Vorhersage steht dabei bloß still.
       const zustand = l !== m && l.zustand === 'steht' && (m.zustand === 'befreit' || m.zustand === 'knackt') ? m.zustand : l.zustand;
-      const { name, tempo } = haltungAus({ zustand, tempo: l.tempo, amBoden: l.amBoden, hoch: hochVon(l), rest: SCHLAG.liegen - (f.geworfen ?? 0) });
+      const { name, tempo } = haltungAus({ zustand, tempo: l.tempo, amBoden: l.amBoden, hoch: hochVon(l), rest: SCHLAG.liegen - (f.geworfen ?? 0), schlupf: l.schlupf });
       f.modell.zustand(name, tempo);
       f.modell.unangreifbar(m.blinkt);
       f.modell.aktualisieren(dt);
 
       if (gruppe.visible && !glas && !inHand && l.gang === null) {
-        const p = gruppe.position, y = l.amBoden || p.y < -0.5 ? p.y : flaecheUnter(p.x, p.z, p.y + 0.1, fest)?.y ?? 0;
+        const p = gruppe.position, y = l.amBoden || p.y < -0.5 ? p.y - hoch : flaecheUnter(p.x, p.z, p.y + 0.1, fest)?.y ?? 0;
         // Je höher der Sprung, desto kleiner der Fleck: Daran sieht man, wie weit es hinabgeht.
         this.flecken.push([p.x, y, p.z, 0.8 * Math.max(0.45, 1 - (p.y - y) * 0.16)]);
       }
     }
+  }
+
+  /** Merkt sich, seit wann, und liefert, wie hoch über dem Boden sie dabei ist. */
+  private schluepfe(f: Figur, s: Pick<Schlupf, 'ding' | 'raus'> | null, ort: Punkt, dt: number): number {
+    if (!s) { f.schlupf = null; return 0; }
+    if (f.schlupf?.ding === s.ding && f.schlupf.raus === s.raus) f.schlupf.seit += dt;
+    else { f.schlupf = { ding: s.ding, raus: s.raus, seit: 0 }; this.beiSchlupf?.(s.ding, s.raus, ort); }
+    return hub(weiseVon(s.ding), f.schlupf.seit);
   }
 
   /** `dx`, `dz`: Weg seit dem letzten Bild. */

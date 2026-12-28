@@ -38,6 +38,11 @@ const BRUCH: Record<DingArt, Klangname> = {
   tisch: 'holz_bricht', bett: 'holz_bricht', bank: 'holz_bricht', hocker: 'holz_bricht', karton: 'pappe_reisst', papier: 'pappe_reisst', zeitung: 'pappe_reisst',
   busch: 'pappe_reisst', schuh: 'stoff_platzt', kissen: 'stoff_platzt', tasse: 'tasse_zerspringt',
 };
+/** Wie es klingt, wenn jemand hineinschlüpft oder heraus. */
+const VERSTECK: Record<DingArt, Klangname> = {
+  busch: 'versteck_laub', papier: 'versteck_papier', zeitung: 'versteck_papier', karton: 'versteck_pappe', schuh: 'versteck_stoff', kissen: 'versteck_stoff',
+  tasse: 'versteck_tasse', tisch: 'versteck_moebel', bett: 'versteck_moebel', bank: 'versteck_moebel', hocker: 'versteck_moebel',
+};
 /** Trifft sie vieles auf einmal, klingen davon höchstens so viele Arten: Mehr wäre nur noch Rauschen. */
 const BRUECHE = 2;
 
@@ -54,6 +59,7 @@ export const ZUORDNUNG: Zuordnung = {
   dingWeg: 'weggeweht',
   sprung: 'sprung',
   landung: 'landung',
+  schlupf: (e) => VERSTECK[DINGE[e.ding]?.art as DingArt],
   durchgang: (e) => DURCHGANG[DURCHGAENGE[e.durchgang]?.art as DurchgangArt],
   knackZug: (e) => (e.gut ? 'knack_gut' : 'knack_fehler'),
   riegel: 'riegel',

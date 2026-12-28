@@ -2,11 +2,11 @@
 /** Der Spielablauf gegen den echten Regelkern, vor allem das Weggehen und Wiederkommen des Alien. */
 import { describe, expect, it } from 'vitest';
 
-import { STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DINGE, STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
-import type { Aktion, Punkt, Sicht, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { ALIEN, DT, SCHLAG } from '@brauweg/schuhkarton-kern/jagd/werte';
+import type { Aktion, EreignisSicht, Punkt, Sicht, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { ALIEN, DT, SCHLAG, SCHLUPF } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { ortVon, Spielablauf, type Ablaufbild } from './spielablauf';
 
@@ -154,6 +154,24 @@ describe('Eingaben', () => {
     s.a.springen(true); s.a.springen(false);
     s.takt(); s.takt();
     expect(s.r.welt.menschen[0]!.y).toBeGreaterThan(0.05);
+  });
+
+  it('durch einen Busch: Der Satz hinein und der heraus werden je einmal gemeldet, sofort, und die Figur bleibt beim Server', () => {
+    const s = imWohnzimmer(1), m = s.r.welt.menschen[0]!, busch = DINGE[13]!, gemeldet: EreignisSicht[] = [];
+    stell(s, { x: busch.x - 3, z: busch.z });
+    for (let i = 0; i < 10; i++) s.takt();
+    s.a.beiEreignis = (e) => { if (e.art === 'schlupf') gemeldet.push(e); };
+    s.a.richtung = () => ({ x: 1, z: 0 });
+    let saetze = 0, server = false;
+    for (let i = 0; i < 60; i++) {
+      const { eigen } = s.takt();
+      if (eigen!.figur.schlupf) { saetze++; if (!server) expect(gemeldet.length, 'gleich beim Absprung').toBeGreaterThan(0); }
+      server ||= m.schlupf !== null;
+      expect(Math.hypot(eigen!.x - m.x, eigen!.z - m.z), `Takt ${i}`).toBeLessThan(0.6);
+    }
+    expect(server).toBe(true);
+    expect(saetze * DT).toBeGreaterThanOrEqual(SCHLUPF.dauer);
+    expect(gemeldet.map((e) => (e.art === 'schlupf' ? [e.ding, e.raus] : null))).toEqual([[13, false], [13, true]]);
   });
 
   it('in der Hand heißt Springen zappeln, und schneller als erlaubt zählt nicht', () => {

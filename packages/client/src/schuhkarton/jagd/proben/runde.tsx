@@ -2,7 +2,7 @@
  * Eine Runde Fangjagd ohne Server, zum Spielen, Ansehen und Messen. Schalter in der Adresse:
  *   rolle=mensch|alien   menschen=1..3   guete=hoch|niedrig   startwert=<Zahl>
  *   lage=start|haus|wohn|kueche|schlaf|werk|tuer|garten|hindernis|tor|ausbruch|tunnel|tunnellang|tunnelhorchen|loch|tisch|busch|schnee|farbe|kasten|klappe|fenster|luke|gitter|kriechen|mauseloch|
- *        hand|heben|wehen|schlag|satz|liegt|truemmer|dunkel|rauch|kommt|glas|weit|voll|pflicht|horchen|spuren   stellt eine
+ *        hand|heben|wehen|schlag|satz|liegt|versteck (art=, nr=, quer=1)|truemmer|dunkel|rauch|kommt|glas|weit|voll|pflicht|horchen|spuren   stellt eine
  *        Szene, dazu ausgang (art=klappe|fenster|luke|gitter|mauerloch|oberlicht|abfluss und stand=frage|nichts|gefunden|bereit|offen), hinaus (art=…), werkzeuge, klettern|krach|streich|station|davor|raus|selbstraus (nr=<Zahl> wählt Krachmacher oder Streich); `weit` ist die Übersicht des Alien, `voll` das teuerste Bild, bei `horchen` klopft es alle vier Sekunden
  *   offen=1              alle Durchgänge stehen offen
  *   nurbild=1            ohne Anzeige und Eingabe, zum Ansehen des Hauses
@@ -12,7 +12,7 @@
  */
 import { createRoot } from 'react-dom/client';
 
-import { AUSGAENGE, DURCHGAENGE, STATIONEN, STREICHE, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { AUSGAENGE, DINGE, DURCHGAENGE, STATIONEN, STREICHE, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { beginneGang, neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import { KRACHMACHER } from '@brauweg/schuhkarton-kern/jagd/krach';
 import { leseAktion } from '@brauweg/schuhkarton-kern/jagd/protokoll';
@@ -103,6 +103,27 @@ const LAGEN: Record<string, () => (() => void) | void> = {
   loch: () => { istDa(40, 34); setze(0, 31.6, 0, 30.4, Math.PI); },
   tisch: () => { istDa(46, 36); setze(0, 55.6, 0, 33.5, 0); },
   busch: () => { istDa(30, 30); setze(0, 24.4, 0, 28.6, 0); },
+  // Läuft in ein Versteck, bleibt kurz darin und kommt auf der anderen Seite wieder heraus, immer hin und her. Mit `quer` von der langen Seite.
+  versteck: () => {
+    // Der erste Busch steht an der Außenwand: Da käme man nicht auf der anderen Seite wieder heraus.
+    const art = wahl.get('art') ?? 'busch', nr = zahl('nr', art === 'busch' ? 13 : DINGE.find((e) => e.art === art)!.nr), d = DINGE[nr]!, quer = wahl.get('quer') === '1';
+    // Als Alien nah genug, dass man es im Licht sieht, sonst weit genug, dass die Kamera nicht zu ihm dreht.
+    const weit = rolle === 'alien' ? 3 : 14;
+    istDa(d.x > 34 ? d.x - weit : d.x + weit, d.z > 23 ? d.z - 4 : d.z + 4);
+    const seite = (x: number, z: number): number => (quer ? z - d.z : x - d.x);
+    let hin = 1, ruht = 0;
+    if (quer) setze(0, d.x, 0, d.z - 2.6, 0); else setze(0, d.x - 3.2, 0, d.z, Math.PI / 2);
+    return () => {
+      const m = (rolle === 'mensch' ? ablauf.vorhersage.stand : null) ?? welt.menschen[0]!, ort = seite(m.x, m.z) * hin;
+      if (ort > (quer ? 2.6 : 3.2)) hin = -hin;
+      if (Math.abs(ort) < 0.15 && ruht === 0) ruht = welt.zeit + zahl('ruht', 0.9);
+      if (Math.abs(ort) > 1) ruht = 0;
+      const steht = welt.zeit < ruht;
+      const wohin = { x: steht || quer ? 0 : hin, z: steht || !quer ? 0 : hin };
+      // Die eigene Figur läuft über das Gerät, sonst rechnete die Vorhersage mit losgelassenem Stick und zeigte den Satz nicht.
+      if (rolle === 'mensch') ablauf.richtung = () => wohin; else runde.handeln(1, { art: 'laufen', ...wohin, springen: false, folge: welt.takt + 1 });
+    };
+  },
   schnee: () => { istDa(48, 30); setze(0, 40.6, 0, 31.4, 0); return laeuftUm(40.6, 30.6, 1.6); },
   farbe: () => { istDa(46, 16); setze(0, 52, 0, 13.8, 0); return laeuftUm(52.2, 13.2, 1.6); },
   kasten: () => { istDa(24, 30); setze(0, 32.2, 0, 37.5, Math.PI); return tutImmer(); },

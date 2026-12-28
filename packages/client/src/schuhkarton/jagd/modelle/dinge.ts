@@ -14,6 +14,7 @@ import { BEIN, DINGE, dingBeine, DINGMASS, PLATTE, raumBei, type Ding, type Ding
 import type { DingArt, DingStand, Punkt, Punkt3, Raum, WerkzeugSicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { DINGWERTE } from '@brauweg/schuhkarton-kern/jagd/werte';
 
+import { rege, REGDAUER, seiteVon, WEISE, type Regung } from '../schlupf';
 import type { Bauart, Modell } from '../../modelle/schnittstellen';
 import { amBoden, Bastler, FARBE, FLECK, klemme, lage, mische, wuerfel, type Anstrich, type P2 } from '../../modelle/stil-haus';
 import { HOLZ, kasten, kreis, rundeck, type Zufall } from './formen';
@@ -147,6 +148,8 @@ export interface Dingmodell extends Modell {
   stelle: (b: Dingbild) => void;
   /** Schockwelle: Was im Umkreis steht, hüpft kurz. Reine Zierde. */
   huepfe: (ort: Punkt, weit: number) => void;
+  /** Jemand schlüpft hinein oder heraus, und zwar hier: Das Ding wackelt, kippt oder federt. Auch das ist nur Zierde. */
+  rege: (nr: number, raus: boolean, ort: Punkt) => void;
 }
 
 /** So hoch über der Fläche hängt die Unterseite in der Hand: Man soll sehen, wer darunter war. */
@@ -161,7 +164,7 @@ const weich = (t: number): number => { const k = klemme(t); return k * k * (3 - 
 const STAUCHEN = 0.1, SPRINGEN = 0.42, STILL = 0.8;
 /** Schockwelle: so schnell läuft sie, so lange und so hoch hüpft, was sie trifft. */
 const WELLE = { tempo: 24, dauer: 0.4, hoch: 0.62 } as const;
-interface Teil { ding: Bone; schatten: Bone; haufen: Bone[]; dreh: number; bild: 'heil' | 'bricht' | 'liegt'; raum: Raum | null; x: number; z: number; ruht: boolean; /** So weit und so hoch reicht es samt Schatten, Trümmern und Hopsern. */ weit: number; oben: number; da: boolean; wirft: boolean }
+interface Teil { ding: Bone; schatten: Bone; haufen: Bone[]; dreh: number; bild: 'heil' | 'bricht' | 'liegt'; raum: Raum | null; x: number; z: number; ruht: boolean; regung: Regung | null; /** So weit und so hoch reicht es samt Schatten, Trümmern und Hopsern. */ weit: number; oben: number; da: boolean; wirft: boolean }
 /** Sagt vor jedem Bild, wer schaut. */
 class Kamerafrage extends LOD { frage: (kamera: Camera) => void = () => {}; override update(kamera: Camera): void { this.frage(kamera); } }
 
@@ -174,7 +177,7 @@ export function baueDinge({ guete }: Bauart): Dingmodell {
     k.an(schatten, () => k.bei(amBoden(0, 0.04, 0), () => k.fleck(m.rund ? FLECK.rund : FLECK.kasten, m.b / 2 + 0.35, m.t / 2 + 0.35, FARBE.tinte, 0.5, 0.5)));
     haufen.forEach((b, i) => k.an(b, () => TRUEMMER[d.art](k, m, d, z, i)));
     // Rundes liegt jedes Mal anders, Eckiges nur gewendet: Sonst ragte es weiter hinaus, als es vorher stand.
-    return { ding, schatten, haufen, dreh: m.rund ? d.nr * 2.4 : (d.nr % 2) * Math.PI, bild: 'heil', raum: raumBei(d.x, d.z), x: NaN, z: NaN, ruht: false, weit: Math.hypot(m.b, m.t) / 2 + 1.8, oben: m.h + WELLE.hoch + 0.2, da: true, wirft: true };
+    return { ding, schatten, haufen, dreh: m.rund ? d.nr * 2.4 : (d.nr % 2) * Math.PI, bild: 'heil', raum: raumBei(d.x, d.z), x: NaN, z: NaN, ruht: false, regung: null, weit: Math.hypot(m.b, m.t) / 2 + 1.8, oben: m.h + WELLE.hoch + 0.2, da: true, wirft: true };
   });
   // Höchstens drei liegen herum, aber welche, weiß vorher niemand.
   const funde = WERKZEUGE.map((art) => {
@@ -250,7 +253,7 @@ export function baueDinge({ guete }: Bauart): Dingmodell {
         const raum = d.lage === 'gehoben' || d.lage === 'fliegt' ? null : raumBei(d.x, d.z);
         if (bild !== t.bild || raum !== t.raum || (d.x !== t.x && !t.da)) { t.bild = bild; t.raum = raum; t.ruht = false; t.da = t.wirft = true; neu = true; }
         const hoch = wellen.length > 0 && (d.lage === 'steht' || bild === 'liegt') ? hopser(d.x, d.z) : 0;
-        if (t.ruht && hoch === 0 && d.nr !== gemeint && d.x === t.x && d.z === t.z && (d.lage === 'steht' || bild === 'liegt')) continue;
+        if (t.ruht && hoch === 0 && d.nr !== gemeint && !t.regung && d.x === t.x && d.z === t.z && (d.lage === 'steht' || bild === 'liegt')) continue;
         t.x = d.x; t.z = d.z; t.ruht = false;
         if (d.lage === 'kaputt') {
           zerbrich(t, d.x, d.z, seit, hoch);
@@ -267,10 +270,16 @@ export function baueDinge({ guete }: Bauart): Dingmodell {
         } else {
           const w = d.nr === gemeint ? Math.sin(uhr * 52) : 0;
           setze(d.nr, d.x + w * 0.03, hoch, d.z, 0, hoch * 0.12, w * 0.018 + hoch * 0.1);
-          t.ruht = hoch === 0 && w === 0;
+          if (t.regung && uhr - t.regung.ab >= REGDAUER) t.regung = null;
+          if (t.regung) rege(t.ding.matrix, t.regung, d.x, d.z, uhr - t.regung.ab);
+          t.ruht = hoch === 0 && w === 0 && !t.regung;
         }
       }
       if (neu) sortiere();
+    },
+    rege(nr, raus, ort) {
+      const t = teile[nr], art = DINGE[nr]?.art;
+      if (t && art && !Number.isNaN(t.x)) t.regung = { weise: WEISE[art], art, raus, seite: seiteVon(art, ort.x - t.x, ort.z - t.z), ab: uhr };
     },
     huepfe({ x, z: zz }, weit) { wellen.push({ x, z: zz, weit, ab: uhr }); },
     aktualisieren(dt) {

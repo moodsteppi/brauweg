@@ -52,6 +52,25 @@ export const MENSCH = {
   reibung: 7,
 } as const;
 
+/**
+ * Hinein in ein Versteck und wieder heraus (schluepfen.ts): zwei Zehntelsekunden, in denen man nicht lenkt. Kürzer sähe man den Satz nicht, länger fühlte
+ * es sich an, als bliebe man hängen.
+ */
+export const SCHLUPF = {
+  dauer: 0.2,
+  /** So weit hinter dem Rand kommt sie an (Meter), drinnen und draußen. */
+  hinein: 0.5,
+  hinaus: 0.45,
+  /** Wer ohne Satz so tief hineingerät, gilt auch als drin. */
+  mitten: 0.4,
+  /** Weicht der Weg hinein stärker von der Laufrichtung ab (Kosinus), streift sie nur eine Ecke. */
+  gerade: 0.75,
+  /** So dicht wird der Weg auf Hindernisse geprüft. */
+  probe: 0.1,
+  /** Höher steht sie auf etwas und nicht davor. */
+  boden: 0.05,
+} as const;
+
 export const KANTE = {
   /** Höchste Kante über der Absprungfläche. */
   hoehe: 1.6,

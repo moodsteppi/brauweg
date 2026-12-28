@@ -194,7 +194,7 @@ export class Szene {
     this.szene.add(this.himmel, this.sonne, this.sonne.target);
 
     const vorrat = (this.vorrat = abloesung?.vorrat ?? nimmVorrat(guete));
-    this.figuren = new Figuren(vorrat.menschen);
+    this.figuren = new Figuren(vorrat.menschen, (nr, raus, ort) => { vorrat.dinge.rege(nr, raus, ort); vorrat.wirkung.geraschel(ort, DINGE[nr]!.art); });
     const mensch = rolle === 'mensch';
     this.szene.add(vorrat.haus.gruppe, vorrat.dinge.gruppe, vorrat.spuren.netz, vorrat.alien.gruppe, vorrat.wirkung.gruppe, vorrat.tunnel.gruppe, this.welle.netz, this.figuren.gruppe, ...vorrat.glaeser.map((g) => g.gruppe));
     vorrat.haus.ansicht(rolle);

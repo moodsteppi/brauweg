@@ -45,8 +45,8 @@ export const menschAnSitz = (welt: Welt, sitz: number): Mensch | undefined => we
 
 /** Stellt fest, ob den Menschen gerade ein Ding oder der Boden verbirgt. Dann sieht ihn das Alien nicht und greift ihn nicht. */
 export function deckungPruefen(welt: Welt, f: Mensch): void {
-  // Wer von der Schockwelle umgeworfen daliegt, den verbirgt nichts, auch wenn er unter einen Tisch rutscht.
-  if (f.liegt > 0 || !istVerdeckt(f.x, f.y, f.z, welt.dinge)) f.deckungSeit = null;
+  // Wer von der Schockwelle umgeworfen daliegt, den verbirgt nichts, auch wenn er unter einen Tisch rutscht. Und wer eben herausklettert, ist schon zu sehen.
+  if (f.liegt > 0 || f.schlupf?.raus || !istVerdeckt(f.x, f.y, f.z, welt.dinge)) f.deckungSeit = null;
   else f.deckungSeit ??= welt.zeit;
   f.verdeckt = f.deckungSeit !== null && (untenDrin(f.y) || welt.zeit - f.deckungSeit >= MENSCH.untertauchen - 1e-6);
 }
@@ -58,7 +58,8 @@ export function loesen(f: Mensch): void {
   f.tutAn = null;
   f.knack = null;
   if (f.hochzug || f.klettert || f.gang) fallenLassen(f);
-  else if (f.zustand === 'befreit' || f.zustand === 'knackt') f.zustand = 'steht';
+  else if (f.zustand === 'befreit' || f.zustand === 'knackt' || f.schlupf) f.zustand = 'steht';
+  f.schlupf = null;
 }
 
 /** Setzt eine Figur stehend an einen Ort, zum Beispiel neben das offene Glas. Ob dort Platz ist, prüft der Aufrufer. */

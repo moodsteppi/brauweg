@@ -154,8 +154,8 @@ export class Runde {
       const f = menschAnSitz(this.welt, sitz);
       if (!f || f.ort !== 'haus') return false;
       if (aktion.art === 'laufen') { this.puffer.get(sitz)!.lege(aktion, aktion.folge); return true; }
-      // In der Hand, im Glas, im Durchgang und auf der Nase bleibt nur das Zappeln, im Glas dazu sein Spiel.
-      if (aktion.art !== 'zappeln' && aktion.art !== 'glasschlag' && (wirdGefuehrt(f) || f.gang || f.liegt > 0)) return false;
+      // In der Hand, im Glas, im Durchgang, halb im Versteck und auf der Nase bleibt nur das Zappeln, im Glas dazu sein Spiel.
+      if (aktion.art !== 'zappeln' && aktion.art !== 'glasschlag' && (wirdGefuehrt(f) || f.gang || f.schlupf || f.liegt > 0)) return false;
     }
     for (const { teil, k } of this.handelnde) if (teil.handeln(k, sitz, aktion)) return true;
     return false;
@@ -205,12 +205,13 @@ export class Runde {
     // Den Puffer auch für Gefangene leeren, sonst liefen nach dem Befreien alte Schritte nach.
     const eingabe = this.puffer.get(f.sitz)!.naechste();
     if (f.ort !== 'haus') return;
-    const { figur, vorfaelle } = menschSchritt(f, eingabe, dt, this.festFuer(this.welt));
+    const { figur, vorfaelle } = menschSchritt(f, eingabe, dt, this.festFuer(this.welt), this.welt.dinge);
     Object.assign(f, figur);
     for (const v of vorfaelle) {
       const ort = { x: f.x, y: f.y, z: f.z };
       if (v.art === 'sprung') this.melde({ art: 'sprung', mensch: f.id, ...ort });
       else if (v.art === 'landung') this.melde({ art: 'landung', mensch: f.id, hoehe: Math.max(0, v.hoehe), ...ort });
+      else if (v.art === 'schlupf') this.melde({ art: 'schlupf', mensch: f.id, ding: v.ding, raus: v.raus, ...v.aussen, y: 0 });
       else if (DURCHGAENGE[v.nr]!.hinaus) this.melde({ art: 'ausbruch', mensch: f.id, durchgang: v.nr, ...ort });
     }
     const tor = imGarten(f) && !wirdGefuehrt(f) && f.liegt === 0 ? torBei(f) : null;

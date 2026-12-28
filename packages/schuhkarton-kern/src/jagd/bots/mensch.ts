@@ -155,7 +155,7 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
   /** Gleich läuft die Schallwelle über ihn hinweg: stehen bleiben und die Finger vom Riegel. Im Versteck findet sie ihn ohnehin nicht, unten und im Garten hilft Stillhalten nichts. */
   function still(b: Bild): boolean {
     const { s, ich, f, m, k } = b, w = s.alien.horcht;
-    if (!w || ich.geheim?.verdeckt || !drinnen(ich) || f.gang || f.hochzug || !f.amBoden) return false;
+    if (!w || ich.geheim?.verdeckt || !drinnen(ich) || f.gang || f.hochzug || f.schlupf || !f.amBoden) return false;
     if (m.welle?.seit !== w.seit) m.welle = { seit: w.seit, haelt: k.zufall() < st.haeltStill };
     const da = wellenankunft(w, ich);
     if (!m.welle.haelt || k.zeit < da - STILL.vorher || k.zeit > da + HORCHEN.nachsicht + STILL.nachher) return false;
@@ -340,6 +340,8 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
     m.hobAb ||= !f.amBoden;
     if (kante.art === 'gang') {
       steh(b);
+      // Noch halb im Versteck daneben: Da ginge er nicht hindurch und hielte es für versperrt.
+      if (f.schlupf) return true;
       if (!f.gang && !k.handeln(b.sitz, { art: 'tun' })) { m.kennt.set(kante.gang!, 'zu'); verwerfe(m); m.neuUm = 0; }
       return true;
     }
@@ -409,7 +411,7 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
     // Draußen zählt nur noch das Tor.
     if (imGarten(ich) && m.vorhaben?.art !== 'tor') { verwerfe(m); m.neuUm = 0; }
     if (flucht(b) || still(b)) return;
-    const gebunden = m.uebergangSeit !== null || f.hochzug !== null || f.gang !== null || !f.amBoden, arbeitet = ich.zustand === 'knackt' || ich.zustand === 'befreit';
+    const gebunden = m.uebergangSeit !== null || f.hochzug !== null || f.gang !== null || f.schlupf !== null || !f.amBoden, arbeitet = ich.zustand === 'knackt' || ich.zustand === 'befreit';
     // Kommt das Licht, entscheidet er sofort neu, sonst hin und wieder. Auch, wenn ihm eben das Versteck weggenommen wurde.
     // Mitten im Knacken nur dann, oder wenn es sich erledigt hat: Ohne Vorhaben säße er sonst bis zum Schluss an einem Kästchen, das niemand mehr braucht.
     const hell = imLicht(b, ich), ertappt = hell && k.zeit - m.gesuchtUm > WEGE.bedenken && (m.vorhaben?.art !== 'fort' || (m.weg.length === 0 && !ich.geheim?.verdeckt));

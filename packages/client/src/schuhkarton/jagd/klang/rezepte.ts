@@ -24,7 +24,7 @@ export const KLANGNAMEN = [
   'moebel_hoch', 'moebel_hin', 'karton_hoch', 'karton_hin', 'weggeweht',
   'schlag_anlauf', 'einschlag', 'holz_bricht', 'pappe_reisst', 'tasse_zerspringt', 'stoff_platzt', 'geworfen',
   'griff_anlauf', 'fehlgriff', 'ranken_halten', 'gegriffen', 'entwischt', 'zappeln', 'glas_zu', 'haustier', 'glas_riss', 'glas_daneben', 'aufschrauben', 'befreit',
-  'sprung', 'landung', 'klettern', 'bekleckst', 'ausbruch', 'entkommen', 'endspurt',
+  'sprung', 'landung', 'versteck_laub', 'versteck_papier', 'versteck_pappe', 'versteck_stoff', 'versteck_tasse', 'versteck_moebel', 'klettern', 'bekleckst', 'ausbruch', 'entkommen', 'endspurt',
   'sieg_mensch', 'niederlage_mensch', 'sieg_alien', 'niederlage_alien', 'halb_gewonnen',
   'panne_kessel', 'panne_fliege', 'panne_suppe', 'panne_kabel', 'panne_socken',
   'panne_rohr', 'panne_teller', 'panne_katze', 'panne_muell', 'panne_buecher', 'panne_lampe', 'panne_schalter', 'kessel_pfeift', 'behoben',
@@ -139,6 +139,8 @@ const HOLT = 0.45;
 const PFIFF = 2050;
 /** So lange (s) lässt das Bild ein Ding aus der Hand herunter (HEBEN in modelle/dinge.ts). Früher darf es nicht rumsen. */
 const AUFSCHLAG = 0.27;
+/** Und so lange (s) steht der Rand hoch, unter dem jemand hindurchschlüpft (rege() in schlupf.ts). */
+const FAELLT_ZU = 0.26;
 
 // ---------------------------------------------------------------- Klänge
 
@@ -647,6 +649,50 @@ export const KLAENGE: Record<Klangname, Klang> = {
   landung: {
     stufe: 'leise', wichtig: 1, pause: 0.1, reicht: 24,
     baue: (r) => { const h = streue(r, 230, 0.12); return [...plumps(h, 0.11, 1), klack(h * 2.4, 0.02, 0.35, 0.05)]; },
+  },
+  // Hinein ins Versteck und wieder heraus: kurz und leise, jedes aus seinem Stoff. Es klingt so lange nach, wie das Ding noch wackelt.
+  versteck_laub: {
+    stufe: 'leise', wichtig: 2, pause: 0.08, reicht: 24,
+    baue: (r) => [
+      { quelle: 'rauschen', ab: 0, dauer: 0.44, laut: 1, huelle: ruckeln(r, 0.44, 7, 0.25).map(([t, w]) => [t, w * (1 - t * 1.5)] as const), filter: { art: 'bandpass', q: 0.8, bahn: [[0, 2200], [0.12, 3300], [0.44, 2000]] } },
+      klack(streue(r, 760, 0.15), 0.08 + r() * 0.06, 0.4, 0.04),
+    ],
+  },
+  versteck_papier: {
+    stufe: 'leise', wichtig: 2, pause: 0.08, reicht: 24,
+    // Es knistert, statt zu rauschen.
+    baue: (r) => [
+      { quelle: 'rauschen', ab: 0, dauer: 0.42, laut: 1, huelle: schlaege(kruemel(r, 0.42, 12), 0.03, 0.42), filter: { art: 'bandpass', q: 1, bahn: [[0, 3000], [0.42, 4200]] } },
+      zisch('bandpass', 1500, 2600, 0.8, 0.14, 0.55),
+    ],
+  },
+  versteck_pappe: {
+    stufe: 'leise', wichtig: 2, pause: 0.08, reicht: 24,
+    // Der Rand schabt hoch und klappt hohl wieder auf den Boden.
+    baue: (r) => [
+      { quelle: 'rauschen', ab: 0, dauer: 0.16, laut: 0.7, huelle: ruckeln(r, 0.16, 3), filter: { art: 'bandpass', q: 0.9, bahn: [[0, 1100], [0.16, 1900]] } },
+      ...plumps(streue(r, 225, 0.06), 0.13, 1, FAELLT_ZU), zisch('bandpass', 1500, 900, 1, 0.06, 0.4, FAELLT_ZU + 0.1),
+    ],
+  },
+  versteck_stoff: {
+    stufe: 'leise', wichtig: 2, pause: 0.08, reicht: 24,
+    // Weich und dumpf: Stoff reibt, dann plumpst es hinein.
+    baue: (r) => [
+      zisch('bandpass', 700, 1500, 0.8, 0.16, 0.9), ...plumps(streue(r, 185, 0.08), 0.14, 0.9, 0.15),
+    ],
+  },
+  versteck_tasse: {
+    stufe: 'leise', wichtig: 2, pause: 0.08, reicht: 24,
+    // Der Rand setzt klirrend wieder auf und klingelt nach.
+    baue: (r) => { const h = streue(r, 1150, 0.06); return [
+      zisch('bandpass', 1300, 2100, 1, 0.12, 0.4), perk('sine', h, h * 0.995, 0.24, 1, FAELLT_ZU), perk('sine', h * 1.58, h * 1.57, 0.15, 0.5, FAELLT_ZU), klack(streue(r, 420, 0.06), FAELLT_ZU, 0.6, 0.06),
+      perk('sine', h * 1.02, h, 0.1, 0.4, FAELLT_ZU + 0.11),
+    ]; },
+  },
+  versteck_moebel: {
+    stufe: 'leise', wichtig: 2, pause: 0.08, reicht: 24,
+    // Sie rutscht über die Dielen, und das Möbel gibt einen kleinen Klopfer dazu.
+    baue: (r) => [zisch('bandpass', 1700, 750, 0.8, 0.22, 1), klack(streue(r, 330, 0.08), 0.1, 0.45, 0.07)],
   },
   klettern: {
     stufe: 'mittel', wichtig: 2, pause: 0.5, reicht: 26,

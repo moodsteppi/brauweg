@@ -127,6 +127,12 @@ Im ganzen Haus stehen 61 **Dinge**, von jeder freien Stelle ist das nächste hö
 | schwer | Tisch, Bett, Bank, Hocker, Karton, Schuh, Tasse, Kissen | **hebt** es hoch. Solange es etwas hält, fängt es niemanden. Tippt es irgendwohin, stellt es das Ding dort ab und kann 0,7 s später wieder greifen |
 | leicht | Busch, Papierhaufen, Zeitung | **weht** es 4 bis 7 m weit weg und wartet danach 1 s |
 
+- **Hinein und heraus geht es mit einem Satz** (`jagd/schluepfen.ts`, Zahlen in `SCHLUPF`): 0,2 s lang führt das Spiel die Figur über den Rand, lenken, springen
+  und den großen Knopf drücken kann man so lange nicht. In Busch und Papierhaufen springt sie, in den Schuh klettert sie, Karton, Tasse und Kissen hebt sie an,
+  unter Möbel und Zeitung rutscht sie (`WEISE` in `jagd/schlupf.ts` des Clients). Das Ding bewegt sich mit, das sieht auch das Alien, wenn es hinschaut.
+  - Fangen und umwerfen kann es einen auch mitten im Satz. Wer herauskommt, ist sofort zu sehen; hinein gelten die 0,8 s wie bisher.
+  - Wer nur eine Ecke streift oder dahinter keinen Platz hat (Tischbein, Wand), läuft einfach weiter. Hebt das Alien das Ding weg, endet der Satz.
+  - Wie hoch sie dabei springt, ist nur Bild: Für die Regeln bleibt sie am Boden. Der Übungslauf kommt ohne den Satz aus.
 - Hat es ein Ding in der Hand und tippt auf den, der darunter saß, stellt es das Ding **daneben** ab und greift gleich nach ihm.
 - Kästchen, Gläser und Möbel bleiben stehen. Auf Möbel in Menschengröße klettert man, die Riesenmöbel sind zu hoch.
 
@@ -314,7 +320,8 @@ packages/schuhkarton-kern/src/jagd            Regeln: ohne Netz, ohne Uhr, ohne 
   alien-hand.ts  fangen.ts  schlag.ts          führen, greifen, tragen; Gläser; Faust, Welle und Zerstörung
   glas.ts  glasspiel.ts                       wann ein Glas aufgeht; das Spiel darin
   pflicht.ts  streich.ts  krach.ts            Pannen und Reparieren; was die Menschen anstellen; was Krach macht
-  dinge.ts  spuren.ts  horchen.ts             heben und wegwehen; Abdrücke; Schallwelle und Echo
+  dinge.ts  schluepfen.ts                     heben und wegwehen; der Satz ins Versteck und heraus
+  spuren.ts  horchen.ts                       Abdrücke; Schallwelle und Echo
   spiele/  bots/                              zwölf Minispiele des Alien, zwei Bots
 packages/server/src/realtime/schuhkarton.ts   Räume, Plätze, Takt, Wiederkommen
 packages/client/src/schuhkarton
@@ -327,6 +334,7 @@ packages/client/src/schuhkarton
   jagd/spielablauf.ts             Zeitabgleich + Verlauf + Vorhersage = ein Bild
   jagd/szene.ts, jagd/kamera.ts   three.js im Bildtakt, ohne React; auch Wackeln, Trefferstopp und Blitz
   jagd/freiblick.ts               was wegfällt oder dunkel ist: Wände vor der Figur, alles außerhalb des Lichts
+  jagd/schlupf.ts                 wie es aussieht, wenn jemand ins Versteck schlüpft: Haltung, Höhe, was das Ding dabei tut
   jagd/modelle/haus.ts            das Haus aus den Listen des Kerns; zimmer.ts, riesenmoebel.ts, kleinhaus.ts, garten.ts, ausgaenge.ts und schloesser.ts gehören dazu
   jagd/modelle/raumblick.ts       was von welcher Kamera aus zu sehen ist
   jagd/modelle/dinge.ts, truemmer.ts, risse.ts, spuren.ts   was sich bewegt, was davon übrig bleibt, Risse im Boden, Abdrücke
@@ -482,11 +490,11 @@ der gleichnamigen `.ts` oder `.tsx`.
 
 | Seite | Zeigt |
 | --- | --- |
-| `runde.html?rolle=alien&menschen=3&lage=pflicht` | eine ganze Runde zum Spielen, jeder Raum, jeder Weg, Garten (`garten`, `hindernis`, `tor`, `ausbruch`), Tunnel (`tunnel`, `tunnellang`, `loch`), Glas (`glas`), Horchen (`lage=horchen`), Spuren (`lage=spuren`), Ausgänge (`ausgang` mit `art=mauerloch\|…` und `stand=frage\|nichts\|gefunden\|bereit\|offen`, `hinaus`), Werkzeuge (`werkzeuge`), Klettern (`klettern`), Krachmacher und Streiche (`krach`, `streich`, mit `nr=`), Reparieren am Ort (`station`, `davor`) und Behaltene (`raus`, `selbstraus`) als gestellte Lage, auch mit Verzug und Verlust auf der Leitung |
+| `runde.html?rolle=alien&menschen=3&lage=pflicht` | eine ganze Runde zum Spielen, jeder Raum, jeder Weg, Garten (`garten`, `hindernis`, `tor`, `ausbruch`), Tunnel (`tunnel`, `tunnellang`, `loch`), Glas (`glas`), Horchen (`lage=horchen`), Spuren (`lage=spuren`), Ausgänge (`ausgang` mit `art=mauerloch\|…` und `stand=frage\|nichts\|gefunden\|bereit\|offen`, `hinaus`), Werkzeuge (`werkzeuge`), Klettern (`klettern`), Krachmacher und Streiche (`krach`, `streich`, mit `nr=`), Verstecke (`versteck` mit `art=busch\|schuh\|…`, `nr=`, `quer=1`, `ruht=` Sekunden darin), Reparieren am Ort (`station`, `davor`) und Behaltene (`raus`, `selbstraus`) als gestellte Lage, auch mit Verzug und Verlust auf der Leitung |
 | `minispiele.html?spiel=socken` | die zwölf Minispiele des Alien mit Zeit und Fehlern; `ab=geht\|weg`, `anpfiff=1` |
 | `knacken.html` | die Knackspiele der Menschen, einzeln oder alle nebeneinander |
 | `spiel.html?bild=anleitung` | Anleitung, Übung und Ergebnis mit festem Inhalt; `bild=ergebnis&sieger=beide` für halb gewonnen |
-| `mensch.html?bild=jagd` | die Menschen in jedem Zustand |
+| `mensch.html?bild=jagd` | die Menschen in jedem Zustand, `bild=springt_hinein` und so weiter einzeln |
 
 ## Anzeige und Steuerung
 

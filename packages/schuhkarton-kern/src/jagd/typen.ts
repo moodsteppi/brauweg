@@ -223,8 +223,8 @@ export interface Uhr {
 
 /** Zugleich die Zustandsnamen für das Modell. */
 export type MenschZustand =
-  // Schreibt die Bewegung. `quetscht` durch das Lüftungsgitter, `kriecht` durch jeden anderen Durchgang.
-  | 'steht' | 'laeuft' | 'springt' | 'faellt' | 'zieht_hoch' | 'klettert' | 'quetscht' | 'kriecht'
+  // Schreibt die Bewegung. `quetscht` durch das Lüftungsgitter, `kriecht` durch jeden anderen Durchgang, `schluepft` in ein Versteck oder heraus.
+  | 'steht' | 'laeuft' | 'springt' | 'faellt' | 'zieht_hoch' | 'klettert' | 'quetscht' | 'kriecht' | 'schluepft'
   // Schreiben Regelteile. Wer dabei losläuft oder springt, bricht ab: Die Bewegung setzt den Zustand dann zurück.
   | 'befreit' | 'knackt'
   // Von der Schockwelle umgeworfen: fliegt, rutscht und liegt, bis `liegt` abgelaufen ist. So lange zählt keine Eingabe.
@@ -251,6 +251,9 @@ export interface Gang {
  * Der Teil eines Menschen, den menschSchritt() liest und schreibt. Er geht ungerundet an das eigene Gerät (Sicht.ich.figur),
  * damit dessen Vorhersage auf dasselbe Ergebnis kommt. Alle Zeiten sind Restsekunden.
  */
+/** Mit einem Satz über den Rand eines Verstecks (schluepfen.ts). `tempo`: So schnell kam sie an. */
+export interface Schlupf { ding: number; raus: boolean; von: Punkt; nach: Punkt; tempo: number; rest: number; dauer: number }
+
 export interface Lauffigur extends Punkt3 {
   /** Schwung, der in der Luft bleibt: ein Rest vom Anlauf. */
   vx: number;
@@ -270,6 +273,9 @@ export interface Lauffigur extends Punkt3 {
   /** Hängt an einer griffigen Wand; die Richtung zeigt zu ihr hin (Länge 1). Von hier geht es nur hinauf, oder man lässt los. */
   klettert: Punkt | null;
   gang: Gang | null;
+  schlupf: Schlupf | null;
+  /** In diesem Ding steckt sie; null = in keinem. */
+  drin: number | null;
   /** Vorlauf: Der Sprung ist gewünscht. Nachsicht: Der Boden ist gerade erst weg. */
   sprungWunsch: number;
   nachsicht: number;
@@ -580,6 +586,8 @@ export type EreignisInhalt =
   | ({ art: 'sprung'; mensch: MenschId } & Punkt3)
   /** `hoehe`: So tief ging es, gemessen vom Absprung. */
   | ({ art: 'landung'; mensch: MenschId; hoehe: number } & Punkt3)
+  /** Jemand schlüpft in ein Versteck oder heraus. Der Ort liegt immer davor, dort sieht ihn das Alien. */
+  | ({ art: 'schlupf'; mensch: MenschId; ding: number; raus: boolean } & Punkt3)
   /** Jemand geht hindurch. */
   | ({ art: 'durchgang'; mensch: MenschId; durchgang: number; rueck: boolean } & Punkt3)
   /** Ein guter oder falscher Zug im Knackspiel. */
@@ -651,6 +659,8 @@ export interface MenschSicht extends Punkt3 {
   zustand: MenschZustand;
   /** In diesem Durchgang steckt er gerade. */
   gang: number | null;
+  /** In dieses Versteck schlüpft er gerade, oder daraus heraus. */
+  schlupf: Pick<Schlupf, 'ding' | 'raus'> | null;
   imGlas: GlasNr | null;
   zappeln: number;
   /** Gerade befreit und unangreifbar. */

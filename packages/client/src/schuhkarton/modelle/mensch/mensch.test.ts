@@ -129,29 +129,44 @@ describe('Mensch: Haltungen', () => {
     m.entsorgen();
   }, 20_000);
 
+  it('auch mitten im Satz ins Versteck bleibt alles über dem Boden', () => {
+    for (const n of NUMMERN) for (const z of zustandsnamen.filter((name) => /^(hebt|rutscht)_/.test(name))) {
+      const m = baueMensch({ farbe: n, guete: 'niedrig' });
+      m.zustand('laufen', 4);
+      rechne(m, 0.5);
+      m.zustand(z, 4);
+      for (let i = 0; i < 13; i++) { m.aktualisieren(BILD); for (const p of ecken(m, 5)) if (p.y < -0.05) throw new Error(`Figur ${n}, ${z}, Bild ${i}: Ecke ${(-p.y * 100).toFixed(1)} cm unter dem Boden`); }
+      m.entsorgen();
+    }
+  }, 20_000);
+
   it('kein Zustandswechsel springt', () => {
     // Größter Weg eines sichtbaren Knochens in einem Bild, über alle Paare. Zum Vergleich: Beim Zappeln und
     // Laufen selbst sind es bis 0,11; gemessen wurden beim Wechsel höchstens 0,16. Ein Sprung läge bei 0,4 und mehr.
     const m = baueMensch({ farbe: 1, guete: 'niedrig' }), knochen = m.gruppe.children.filter((k): k is Bone => k instanceof Bone);
     const lage = (): (Vector3 | null)[] => knochen.map((k) => (k.matrix.getMaxScaleOnAxis() > 0.05 ? new Vector3().setFromMatrixPosition(k.matrix) : null));
-    let schlimmster = 0, schlimmsterJagd = 0, wo = '', woJagd = '';
+    // Ein Satz ins Versteck dauert zwei Zehntel und beginnt am Boden. Für ihn gilt das enge Maß von dort aus und dorthin zurück; aus der Luft oder aus
+    // einem anderen Satz heraus kommt er höchstens einmal vor und darf dann schneller umschlagen, solange er nicht springt.
+    const satz = (z: string): boolean => /_(hinein|heraus)$/.test(z), boden = (z: string): boolean => ['stehen', 'laufen', 'knackt'].includes(z);
+    let schlimmster = 0, schlimmsterJagd = 0, schlimmsterSatz = 0, wo = '', woJagd = '', woSatz = '';
     for (const von of zustandsnamen) for (const nach of zustandsnamen) {
       if (von === nach) continue;
       m.zustand(von, TEMPO[von] ?? 0);
       rechne(m, 0.8, 1 / 30);
-      const jagd = von in JAGDZUSTAENDE || nach in JAGDZUSTAENDE;
+      const jagd = von in JAGDZUSTAENDE || nach in JAGDZUSTAENDE, hart = (satz(von) || satz(nach)) && !boden(von) && !boden(nach);
       let vorher = lage();
       m.zustand(nach, TEMPO[nach] ?? 0);
       for (let i = 0; i < 6; i++) {
         m.aktualisieren(BILD);
         const jetzt = lage();
-        jetzt.forEach((p, k) => { const v = vorher[k], s = p && v ? p.distanceTo(v) : 0; if (jagd) { if (s > schlimmsterJagd) { schlimmsterJagd = s; woJagd = `${von} → ${nach}`; } } else if (s > schlimmster) { schlimmster = s; wo = `${von} → ${nach}`; } });
+        jetzt.forEach((p, k) => { const v = vorher[k], s = p && v ? p.distanceTo(v) : 0; if (hart) { if (s > schlimmsterSatz) { schlimmsterSatz = s; woSatz = `${von} → ${nach}`; } } else if (jagd) { if (s > schlimmsterJagd) { schlimmsterJagd = s; woJagd = `${von} → ${nach}`; } } else if (s > schlimmster) { schlimmster = s; wo = `${von} → ${nach}`; } });
         vorher = jetzt;
       }
     }
     m.entsorgen();
     expect(schlimmster, wo).toBeLessThan(0.18);
     expect(schlimmsterJagd, woJagd).toBeLessThan(0.22);
+    expect(schlimmsterSatz, woSatz).toBeLessThan(0.36);
   }, 20_000);
 
   it('alle drei sind ungefähr 1,1 hoch und unterscheiden sich im Umriss', () => {

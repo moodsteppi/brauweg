@@ -1,5 +1,5 @@
 /**
- * Die Bewegung der Menschen: laufen, schleichen, springen, fallen, Kanten greifen, klettern, durch Klappe und Loch, unten durch die Tunnel.
+ * Die Bewegung der Menschen: laufen, schleichen, springen, fallen, Kanten greifen, klettern, in Verstecke schlüpfen, durch Klappe und Loch, unten durch die Tunnel.
  *
  * menschSchritt() ist eine reine Funktion. Der Server rechnet damit jeden Takt, das Gerät sagt mit genau derselben die eigene
  * Figur voraus. Deshalb steht hier alles, was den Weg einer Figur bestimmt, und nichts davon in einem Regelteil.
@@ -9,8 +9,9 @@
  */
 import { DURCHGAENGE, GRUND, flaecheUnter, gangDauer, gangOrt, istFrei, kanteBei, klemme, kreisGegen, liegtUeber, stehtImWeg, unterkante } from './arena.js';
 import { imWasser } from './grund.js';
+import { ansatz, drinPruefen, schluepfe } from './schluepfen.js';
 import { TIEFE, untenDrin, zwischenErde } from './tunnel.js';
-import type { Eingabe, Flaeche, Lauffigur, MenschZustand, Punkt, Punkt3 } from './typen.js';
+import type { DingStand, Eingabe, Flaeche, Lauffigur, MenschZustand, Punkt, Punkt3 } from './typen.js';
 import { GARTENWERTE, KANTE, KLETTERN, MENSCH, TUNNELWERTE } from './werte.js';
 
 /** Was in einem Schritt geschah. runde.ts macht daraus Ereignisse, das Gerät Klang und Staub. */
@@ -19,7 +20,9 @@ export type Vorfall =
   /** So tief ging es, gemessen von der Absprungfläche; negativ, wenn es hinaufging. */
   | { art: 'landung'; hoehe: number }
   /** Am anderen Ende eines Durchgangs angekommen. */
-  | { art: 'durch'; nr: number };
+  | { art: 'durch'; nr: number }
+  /** Eben losgeschlüpft, in dieses Versteck hinein oder heraus. `aussen`: der Ort davor, egal in welche Richtung. */
+  | { art: 'schlupf'; ding: number; raus: boolean; aussen: Punkt };
 export interface Schritt { figur: Lauffigur; vorfaelle: Vorfall[] }
 
 /** Diese Figuren führt ein Regelteil, die Bewegung fasst sie nicht an. */
@@ -39,7 +42,7 @@ const zaehle = (rest: number, dt: number): number => (rest - dt < EPS ? 0 : rest
 
 export const neueLauffigur = (ort: Punkt3, winkel = 0): Lauffigur => ({
   x: ort.x, y: ort.y, z: ort.z, vx: 0, vz: 0, vy: 0, winkel, tempo: 0, amBoden: true, zustand: 'steht',
-  absprungY: ort.y, kanteBis: ort.y, hochzug: null, klettert: null, gang: null, sprungWunsch: 0, nachsicht: 0, sprungUnten: false, liegt: 0,
+  absprungY: ort.y, kanteBis: ort.y, hochzug: null, klettert: null, gang: null, schlupf: null, drin: null, sprungWunsch: 0, nachsicht: 0, sprungUnten: false, liegt: 0,
 });
 
 /** Nur die Felder der Bewegung, als Kopie. So geht die eigene Figur an das Gerät. */
@@ -49,6 +52,8 @@ export const lauffigurVon = (f: Lauffigur): Lauffigur => ({
   hochzug: f.hochzug && { ...f.hochzug, von: { ...f.hochzug.von }, nach: { ...f.hochzug.nach } },
   klettert: f.klettert && { ...f.klettert },
   gang: f.gang && { ...f.gang, von: { ...f.gang.von } },
+  schlupf: f.schlupf && { ...f.schlupf, von: { ...f.schlupf.von }, nach: { ...f.schlupf.nach } },
+  drin: f.drin,
   sprungWunsch: f.sprungWunsch, nachsicht: f.nachsicht, sprungUnten: f.sprungUnten, liegt: f.liegt,
 });
 
@@ -58,6 +63,7 @@ export function fallenLassen(f: Lauffigur): void {
   f.hochzug = null;
   f.klettert = null;
   f.gang = null;
+  f.schlupf = null;
   f.vx = f.vz = f.vy = 0;
   f.amBoden = false;
   f.nachsicht = 0;
@@ -68,8 +74,8 @@ export function fallenLassen(f: Lauffigur): void {
 
 // ---------------------------------------------------------------- Ein Schritt
 
-/** `fest`: woran sie gerade stößt (festmacher in arena.ts), denn das Alien stellt Tische um. */
-export function menschSchritt(alt: Lauffigur, eingabe: Eingabe, dt: number, fest: readonly Flaeche[]): Schritt {
+/** `fest`: woran sie gerade stößt (festmacher in arena.ts), denn das Alien stellt Tische um. `dinge`: worin man sich verstecken kann; ohne sie läuft sie überall hindurch. */
+export function menschSchritt(alt: Lauffigur, eingabe: Eingabe, dt: number, fest: readonly Flaeche[], dinge: readonly DingStand[] = []): Schritt {
   const f = lauffigurVon(alt), vorfaelle: Vorfall[] = [];
   const gedrueckt = eingabe.springen && !f.sprungUnten;
   f.sprungUnten = eingabe.springen;
@@ -82,7 +88,17 @@ export function menschSchritt(alt: Lauffigur, eingabe: Eingabe, dt: number, fest
   else if (untenDrin(f.y)) imTunnelLaufen(f, lenkung, dt);
   else if (f.hochzug) hochziehen(f, fest, dt);
   else if (f.klettert) klettern(f, f.klettert, lenkung, fest, dt, vorfaelle);
-  else gehenUndFallen(f, lenkung, fest, dt, vorfaelle);
+  else {
+    if (!f.schlupf && f.amBoden && f.liegt === 0 && f.sprungWunsch === 0 && dinge.length > 0) {
+      const weg = MENSCH.tempo * dt;
+      f.schlupf = ansatz(f, { x: lenkung.x * weg, z: lenkung.z * weg }, dinge, fest);
+    }
+    const satz = f.schlupf, beginnt = satz !== null && satz.rest === satz.dauer;
+    if (!satz || !schluepfe(f, zaehle(satz.rest, dt), dinge, fest)) gehenUndFallen(f, lenkung, fest, dt, vorfaelle);
+    // Erst jetzt: Hängt schon der erste Takt an einer Ecke, gibt es keinen Satz, und dann darf auch niemand davon hören.
+    else if (beginnt) { f.vx = f.vz = 0; vorfaelle.push({ art: 'schlupf', ding: satz.ding, raus: satz.raus, aussen: satz.raus ? satz.nach : satz.von }); }
+  }
+  if (!f.schlupf) drinPruefen(f, dinge);
 
   // Erst nach dem Prüfen herunterzählen, sonst wäre der Vorlauf um einen Takt kürzer als angegeben.
   f.sprungWunsch = zaehle(f.sprungWunsch, dt);
@@ -103,6 +119,7 @@ function zustandVon(f: Lauffigur, lenkung: Punkt): MenschZustand {
   if (f.gang) { const { art } = DURCHGAENGE[f.gang.nr]!; return art === 'gitter' ? 'quetscht' : art === 'oberlicht' ? 'klettert' : 'kriecht'; }
   if (f.hochzug) return 'zieht_hoch';
   if (f.klettert) return 'klettert';
+  if (f.schlupf) return 'schluepft';
   if (!f.amBoden) return f.vy > 0 ? 'springt' : 'faellt';
   if (GEBUNDEN.has(f.zustand) && lenkung.x === 0 && lenkung.z === 0) return f.zustand;
   return f.tempo > 0.1 ? 'laeuft' : 'steht';
@@ -199,7 +216,7 @@ function klettern(f: Lauffigur, wand: Punkt, lenkung: Punkt, fest: readonly Flae
 /** Ob das gerade geht, prüft durchgang.ts. Ab hier läuft der Weg von allein, und niemand kehrt darin um. */
 export function beginneGang(f: Lauffigur, nr: number, rueck: boolean): void {
   const dauer = gangDauer(DURCHGAENGE[nr]!);
-  f.hochzug = f.klettert = null;
+  f.hochzug = f.klettert = f.schlupf = null;
   f.amBoden = false;
   f.vx = f.vz = f.vy = 0;
   f.nachsicht = 0;

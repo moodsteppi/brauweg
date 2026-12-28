@@ -17,11 +17,12 @@ import {
   PCFShadowMap, PerspectiveCamera, PlaneGeometry, Scene, TorusGeometry, Vector3, WebGLRenderer, type Object3D,
 } from 'three';
 
-import { KLETTERN, SCHLAG } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { KLETTERN, SCHLAG, SCHLUPF } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { baueMensch, type Menschfigur } from '../../modelle/mensch';
 import { JAGDZUSTAENDE, KANTENABSTAND, SCHEIBENABSTAND, ZIEHDAUER } from '../../modelle/mensch/jagdzustaende';
 import { ZUSTAENDE, type Zustandsname } from '../../modelle/mensch/zustaende';
+import { hub, RANDHOCH, type Schlupfweise } from '../schlupf';
 
 const frage = new URLSearchParams(location.search);
 const guete = frage.get('guete') === 'niedrig' ? 'niedrig' : 'hoch';
@@ -38,14 +39,18 @@ const TAKT: Partial<Record<Zustandsname, readonly [number, number]>> = {
 
 type Jagdname = keyof typeof JAGDZUSTAENDE;
 const istJagd = (z: string): z is Jagdname => z in JAGDZUSTAENDE;
+type Schlupfname = Extract<Jagdname, `${Schlupfweise}_${string}`>;
+const istSchlupf = (z: string): z is Schlupfname => /_(hinein|heraus)$/.test(z);
+const weiseIn = (z: Schlupfname): Schlupfweise => z.split('_')[0] as Schlupfweise;
 /** Wann im Ablauf die vier Bilder entstehen, in Sekunden, und welches davon in die Übersicht kommt. */
-const PHASEN: Record<Jagdname, { zeiten: readonly [number, number, number, number]; zeigt: number }> = {
+const PHASEN: Record<Exclude<Jagdname, Schlupfname>, { zeiten: readonly [number, number, number, number]; zeigt: number }> = {
   springt: { zeiten: [0.05, 0.12, 0.22, 0.34], zeigt: 2 }, faellt: { zeiten: [0.1, 0.32, 0.45, 0.62], zeigt: 1 }, zieht_hoch: { zeiten: [0.05, 0.14, 0.23, 0.34], zeigt: 1 },
   quetscht: { zeiten: [0.3, 0.5, 0.7, 0.9], zeigt: 1 }, kriecht: { zeiten: [0.8, 0.95, 1.1, 1.25], zeigt: 1 }, knackt: { zeiten: [0.8, 1, 1.2, 1.4], zeigt: 1 },
   klettert: { zeiten: [0.3, 0.5, 0.7, 0.9], zeigt: 1 }, im_glas: { zeiten: [0.8, 1, 3.1, 4.1], zeigt: 0 }, befreit: { zeiten: [0.9, 1.2, 1.5, 1.68], zeigt: 1 },
   unangreifbar: { zeiten: [0.8, 0.9, 1, 1.1], zeigt: 2 }, sitzt: { zeiten: [1, 2.6, 3.5, 4.2], zeigt: 0 },
   fliegt: { zeiten: [0.05, 0.15, 0.27, 0.4], zeigt: 1 }, liegt: { zeiten: [0.06, 0.4, 0.98, 1.12], zeigt: 1 },
 };
+const phasenVon = (z: Jagdname): { zeiten: readonly [number, number, number, number]; zeigt: number } => (istSchlupf(z) ? { zeiten: [0.05, 0.1, 0.15, 0.2], zeigt: 1 } : PHASEN[z]);
 const SCHWERE = 22, FALLHOEHE = 1.6, KANTE = 0.7;
 
 const renderer = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: bild !== null });
@@ -106,6 +111,10 @@ function jagdrequisite(z: Jagdname, g: Group): Object3D | null {
     const m = new Mesh(new CylinderGeometry(0.34, 0.34, 0.12, 24), stoff('#c2604f'));
     m.position.set(0, 0.98, 0.52);
     g.add(m);
+  } else if (z === 'klettert_hinein') {
+    const m = kiste(1.6, RANDHOCH, 0.12, '#c2604f');
+    m.position.z = 0.36;
+    g.add(m);
   } else return null;
   return g;
 }
@@ -118,6 +127,7 @@ function fahre(z: Jagdname, t: number, g: Object3D): Zustandsname {
     if (g.position.y === 0) return 'stehen';
   } else if (z === 'fliegt') g.position.y = Math.max(0, 5 * t - (SCHWERE / 2) * t * t);
   else if (z === 'klettert') g.position.y = KLETTERN.hinauf * t;
+  else if (istSchlupf(z)) { const u = Math.min(1, t / SCHLUPF.dauer); g.position.set(0, hub(weiseIn(z), t), 0.7 * u * u * (3 - 2 * u)); }
   else if (z === 'zieht_hoch') {
     const u = Math.min(1, t / ZIEHDAUER), w = u * u * (3 - 2 * u);
     g.position.set(0, KANTE * w, (KANTENABSTAND + 0.12) * Math.max(0, w * 1.6 - 0.6));
@@ -240,7 +250,7 @@ function standbild(name: string): void {
       zelle(i % 3, Math.floor(i / 3), 3, 2, oben ? OBEN : VORN, z);
     });
   } else if (name === 'jagd') {
-    jagdnamen.forEach((z, i) => { ausgangslage(z); spiele(z, 0, PHASEN[z].zeiten[PHASEN[z].zeigt]!); zeigeJagd(z, i % 4, Math.floor(i / 4), 4, 4, oben, z); });
+    jagdnamen.forEach((z, i) => { const { zeiten, zeigt } = phasenVon(z); ausgangslage(z); spiele(z, 0, zeiten[zeigt]!); zeigeJagd(z, i % 4, Math.floor(i / 4), 4, Math.ceil(jagdnamen.length / 4), oben, z); });
   } else if (name === 'sprint') {
     stelle('laufen');
     reihe(1.05, Math.PI / 2);
@@ -266,7 +276,7 @@ function standbild(name: string): void {
   } else if (istJagd(name)) {
     ausgangslage(name);
     let vor = 0;
-    PHASEN[name].zeiten.forEach((t, i) => {
+    phasenVon(name).zeiten.forEach((t, i) => {
       spiele(name, vor, t);
       vor = t;
       zeigeJagd(name, i, 0, 4, 2, false, `${name} · ${t.toFixed(2).replace('.', ',')} s`);
@@ -344,8 +354,8 @@ function zumAnfassen(): void {
     for (const p of plaetze) {
       if (istJagd(jetzt)) {
         // Jeder Ablauf beginnt nach kurzer Pause von vorn; was keinen Anfang hat, läuft einfach weiter.
-        const einmalig = ['springt', 'faellt', 'zieht_hoch', 'fliegt', 'liegt'].includes(jetzt), t = einmalig ? ablauf % 1.8 : ablauf;
-        const da = fahre(jetzt, t, p.figur.gruppe), unten = einmalig && t > 0.4 && (jetzt === 'zieht_hoch' ? t > 1.1 : jetzt === 'liegt' ? t > SCHLAG.liegen : p.figur.gruppe.position.y === 0);
+        const einmalig = istSchlupf(jetzt) || ['springt', 'faellt', 'zieht_hoch', 'fliegt', 'liegt'].includes(jetzt), t = einmalig ? ablauf % 1.8 : ablauf;
+        const da = fahre(jetzt, t, p.figur.gruppe), unten = istSchlupf(jetzt) ? t > SCHLUPF.dauer : einmalig && t > 0.4 && (jetzt === 'zieht_hoch' ? t > 1.1 : jetzt === 'liegt' ? t > SCHLAG.liegen : p.figur.gruppe.position.y === 0);
         p.figur.zustand(unten ? 'stehen' : da, tempoBei(jetzt, t));
       }
       p.figur.aktualisieren(dt);

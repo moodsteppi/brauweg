@@ -214,7 +214,7 @@ test('Vorhersage gleich Server: gleiche Eingaben, bitgleich dieselbe Figur, auch
     }
     const eingabe = { ...e, springen: zufall() < 0.4 };
     // Das Gerät rechnet aus der letzten Sicht den nächsten Takt voraus, bevor der Server davon weiß.
-    const voraus = menschSchritt(sicht.ich.figur, eingabe, DT, festFuer(sicht)).figur;
+    const voraus = menschSchritt(sicht.ich.figur, eingabe, DT, festFuer(sicht), sicht.dinge).figur;
     r.handeln(1, { art: 'laufen', ...eingabe, folge });
     r.schritt();
     sicht = JSON.parse(JSON.stringify(r.sichtFuer(1)));

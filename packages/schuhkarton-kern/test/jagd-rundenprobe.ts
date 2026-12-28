@@ -13,7 +13,7 @@ import { DURCHGAENGE, GLASMASS, KAESTEN, festmacher } from '../src/jagd/arena.js
 import { menschSchritt, wirdGefuehrt } from '../src/jagd/bewegung.js';
 import type { Runde } from '../src/jagd/runde.js';
 import { istWeg } from '../src/jagd/sicht.js';
-import type { Aktion, DurchgangArt, Ereignis, EreignisInhalt, Flaeche, Mensch, MenschId, Sicht } from '../src/jagd/typen.js';
+import type { Aktion, DingStand, DurchgangArt, Ereignis, EreignisInhalt, Flaeche, Mensch, MenschId, Sicht } from '../src/jagd/typen.js';
 import { DT, DURCHGANG, GARTENWERTE, GLASWERTE, RUNDE, zahlenFuer } from '../src/jagd/werte.js';
 import { zufallAus } from '../src/zufall.js';
 import { E, falschGestellt, fehlerhaft, runde } from './jagd-hilfe.js';
@@ -68,11 +68,11 @@ function pruefeZahlen(r: Runde, wo: string): void {
 }
 
 /** Kommt die Figur aus eigener Kraft weg? Gefragt mit derselben Bewegung wie im Spiel. */
-const kommtWeg = (f: Mensch, fest: readonly Flaeche[]): boolean => [0, 1, 2, 3, 4, 5, 6, 7].some((i) => {
+const kommtWeg = (f: Mensch, fest: readonly Flaeche[], dinge: readonly DingStand[]): boolean => [0, 1, 2, 3, 4, 5, 6, 7].some((i) => {
   const w = (i * Math.PI) / 4;
   let g = { ...f };
   for (let t = 0; t < 40; t++) {
-    g = { ...g, ...menschSchritt(g, E(Math.sin(w), Math.cos(w), t % 10 === 5), DT, fest).figur };
+    g = { ...g, ...menschSchritt(g, E(Math.sin(w), Math.cos(w), t % 10 === 5), DT, fest, dinge).figur };
     if (Math.hypot(g.x - f.x, g.z - f.z) > 0.5 || Math.abs(g.y - f.y) > 0.5) return true;
   }
   return false;
@@ -88,7 +88,7 @@ function pruefeMenschen(r: Runde, vorher: readonly Flaeche[], fest: readonly Fla
     // Hinaus in den Garten und hinunter in die Tunnel geht es nur durch einen Durchgang, in eine Wand oder in die Erde nie.
     const fehler = fehlerhaft(f, [], vorher);
     assert.equal(fehler, null, `${wo}: Mensch ${f.id} ${fehler}`);
-    if (r.welt.takt % 60 === f.id * 20 && !f.gang && !f.hochzug) assert.ok(kommtWeg(f, fest), `${wo}: Mensch ${f.id} sitzt fest bei ${f.x} ${f.y} ${f.z}`);
+    if (r.welt.takt % 60 === f.id * 20 && !f.gang && !f.hochzug) assert.ok(kommtWeg(f, fest, r.welt.dinge), `${wo}: Mensch ${f.id} sitzt fest bei ${f.x} ${f.y} ${f.z}`);
   }
 }
 

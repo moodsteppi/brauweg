@@ -11,7 +11,7 @@ import {
   BoxGeometry, Color, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshToonMaterial, PlaneGeometry, Quaternion, ShaderMaterial, Vector3,
 } from 'three';
 
-import type { DingArt, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { DingArt, Punkt, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import type { Bauart, Modell } from '../../modelle/schnittstellen';
 import { FARBE } from '../../modelle/stil-haus';
@@ -102,6 +102,9 @@ const SPLITTER: Record<DingArt | 'wand', readonly string[]> = {
   papier: [FARBE.papier, FARBE.weiss, FARBE.creme], zeitung: [FARBE.papier, FARBE.creme, FARBE.weiss], wand: [FARBE.pappe, FARBE.pappeHell, FARBE.papier, FARBE.pappeTief],
 };
 
+/** So viele Fetzen lösen sich, wenn jemand hineinspringt. */
+const GERASCHEL: Partial<Record<DingArt, number>> = { busch: 9, papier: 7, zeitung: 3, kissen: 3 };
+
 /** Ein Schlag: wo, wie weit seine Welle reicht, und was dabei zu Bruch ging. */
 export interface Einschlag { ort: Punkt3; umkreis: number; bruch: readonly (DingArt | 'wand')[] }
 
@@ -109,6 +112,8 @@ export interface Wirkungsmodell extends Modell {
   einschlag(e: Einschlag): void;
   /** Ein Fuß oder ein schweres Möbel setzt auf. `staerke` 0 bis 1. */
   staub(ort: Punkt3, staerke: number): void;
+  /** Jemand schlüpft hier in ein Ding dieser Art oder heraus: Aus dem Busch fliegen Blätter, aus dem Haufen Papier. Von Möbeln löst sich nichts. */
+  geraschel(ort: Punkt, art: DingArt): void;
   /** Alles Laufende vergessen, etwa beim Beginn einer Runde. */
   neu(): void;
 }
@@ -180,11 +185,12 @@ export function baueWirkung({ guete }: Bauart): Wirkungsmodell {
     wolken.setColorAt(i, farbe.set(ton));
     wolken.instanceColor!.needsUpdate = true;
   }
-  function stueck(ort: Punkt3, ton: string, gross: number): void {
-    const i = naechstesStueck++ % STUECKE, s = fliegt[i]!, w = zufall(0, Math.PI * 2), weit = zufall(2, 8);
+  /** `wucht`: 1 = ein Faustschlag. */
+  function stueck(ort: Punkt3, ton: string, gross: number, wucht = 1): void {
+    const i = naechstesStueck++ % STUECKE, s = fliegt[i]!, w = zufall(0, Math.PI * 2), weit = zufall(2, 8) * wucht;
     Object.assign(s, { t: 0, dauer: zufall(0.9, 1.5), gross: 1, dreh: zufall(0, 6), wirbel: zufall(-14, 14) });
     s.ort.set(ort.x + Math.sin(w) * 0.5, ort.y + zufall(0.2, 1.4), ort.z + Math.cos(w) * 0.5);
-    s.weg.set(Math.sin(w) * weit, zufall(3.5, 9), Math.cos(w) * weit);
+    s.weg.set(Math.sin(w) * weit, zufall(3.5, 9) * Math.sqrt(wucht), Math.cos(w) * weit);
     s.achse.set(zufall(-1, 1), zufall(-1, 1), zufall(-1, 1)).normalize();
     // Flache, eckige Fetzen: So bricht Pappe.
     s.form.set(gross * zufall(0.5, 1.4), gross * 0.14, gross * zufall(0.3, 0.9));
@@ -260,6 +266,10 @@ export function baueWirkung({ guete }: Bauart): Wirkungsmodell {
         const toene = arten ? SPLITTER[arten[i % arten.length]!] : [FARBE.holz, FARBE.holzTief];
         stueck(ort, toene[Math.floor(zufall(0, toene.length))]!, arten ? zufall(0.3, 0.75) : zufall(0.16, 0.34));
       }
+    },
+    geraschel({ x, z }, art) {
+      const toene = SPLITTER[art], n = Math.round((GERASCHEL[art] ?? 0) * (fein ? 1 : 0.6));
+      for (let i = 0; i < n; i++) stueck({ x, y: 0.5, z }, toene[i % toene.length]!, zufall(0.14, 0.26), 0.3);
     },
     staub(ort, staerke) {
       const n = Math.round((fein ? 8 : 5) * (0.5 + 0.5 * staerke));

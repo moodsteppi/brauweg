@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { DURCHGAENGE, MAUER, TUEREN, WAENDE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DINGE, DURCHGAENGE, MAUER, TUEREN, WAENDE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import { TIEFE, TUNNEL, tunnelBei } from '@brauweg/schuhkarton-kern/jagd/tunnel';
@@ -130,6 +130,16 @@ describe('eigene Figur bei 120 ms und 5 % Verlust', () => {
     // zu spät, holt sie auf, und das sieht man höchstens als ein etwas größeres Losgehen: Je schneller es hindurchgeht, desto mehr
     // ist schon das glatte (`ruck` ohne Verlust).
     expect(f.mehrRuck).toBeLessThan(Math.max(0.05, f.glatt * 0.75));
+  });
+
+  it('schlüpft durch Busch und Karton hin und her', () => {
+    for (const nr of [13, 12]) {
+      const d = DINGE[nr]!;
+      const f = pruefe(d.art, { start: { x: d.x - 2.6, y: 0, z: d.z }, sekunden: 14, eingabe: (t) => ({ x: t % 2.4 < 1.2 ? 1 : -1 }) });
+      // Kommt die Umkehr beim Server zu spät an, ist er schon im Satz; der ist nach 0,2 s vorbei, und dann stimmt es wieder.
+      expect(f.groesster).toBeLessThan(2.8);
+      expect(f.daneben).toBeLessThan(0.06);
+    }
   });
 
   it('rennt unter der Erde doppelt so schnell und bleibt dabei auf der Bahn des Servers', () => {

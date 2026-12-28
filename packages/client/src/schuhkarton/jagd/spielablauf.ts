@@ -202,16 +202,17 @@ export class Spielablauf {
 
   private ich() { const s = this.sicht; return s?.menschen.find((m) => m.id === s.ich.mensch) ?? null; }
 
-  /** Der eigene Sprung klingt sofort, nicht erst nach der Antwort des Servers; dessen Meldung fällt dafür weg. */
+  /** Der eigene Sprung und der eigene Satz ins Versteck klingen sofort, nicht erst nach der Antwort des Servers; dessen Meldung fällt dafür weg. */
   private meldeVorfall(v: Vorfall, s: Sicht): void {
     const m = s.ich.mensch, f = this.vorhersage.stand;
     if (!this.beiEreignis || m === null || !f) return;
     const ort = { x: f.x, y: f.y, z: f.z, mensch: m, um: s.zeit };
     if (v.art === 'sprung') this.beiEreignis({ art: 'sprung', ...ort });
     if (v.art === 'landung') this.beiEreignis({ art: 'landung', hoehe: v.hoehe, ...ort });
+    if (v.art === 'schlupf') this.beiEreignis({ art: 'schlupf', ding: v.ding, raus: v.raus, ...ort, ...v.aussen });
   }
   private schonGemeldet(e: EreignisSicht): boolean {
-    return (e.art === 'sprung' || e.art === 'landung') && e.mensch === this.sicht?.ich.mensch && this.vorhersage.stand !== null;
+    return (e.art === 'sprung' || e.art === 'landung' || e.art === 'schlupf') && e.mensch === this.sicht?.ich.mensch && this.vorhersage.stand !== null;
   }
 }
 

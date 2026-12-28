@@ -330,6 +330,19 @@ describe('Dinge zum Verstecken', () => {
     expect(hoehen()).toEqual([0, 0]);
     m.entsorgen();
   });
+  it('schlüpft jemand hinein, regt sich nur dieses eine Ding und steht danach wieder wie vorher', () => {
+    const m = baueDinge({ guete: 'niedrig' }), schritt = (dt: number): void => { m.aktualisieren(dt); m.stelle({ dinge: da, zeit: 10, hand: null, gemeint: null, werkzeuge: [] }); };
+    const lage = (nr: number): number[] => [...knochen(m, `ding-${nr}`)];
+    schritt(0);
+    const [vorher, tischVorher] = [lage(busch.nr), lage(tisch.nr)];
+    m.rege(busch.nr, false, { x: busch.x - 1, z: busch.z });
+    let groesste = 0;
+    for (let i = 0; i < 10; i++) { schritt(0.02); groesste = Math.max(groesste, ...lage(busch.nr).map((w, j) => Math.abs(w - vorher[j]!))); expect(lage(tisch.nr)).toEqual(tischVorher); }
+    expect(groesste).toBeGreaterThan(0.1);
+    for (let i = 0; i < 30; i++) schritt(0.02);
+    expect(lage(busch.nr)).toEqual(vorher);
+    m.entsorgen();
+  });
   it('ein Werkzeug schwebt über seiner Ablage, solange es daliegt; aufgehoben ist es weg und kostet keinen weiteren Aufruf', () => {
     const m = baueDinge({ guete: 'niedrig' }), bild = (werkzeuge: WerkzeugSicht[]): void => m.stelle({ dinge: da, zeit: 10, hand: null, gemeint: null, werkzeuge });
     bild([]); const aufrufe = netze(m).length;

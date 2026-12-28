@@ -1,10 +1,12 @@
 /**
- * Die Zustände der Fangjagd: springen, fallen, hochziehen, klettern, sich durch einen Spalt quetschen, kriechen, ein Schloss
- * knacken, im Glas sitzen und andere daraus befreien. Die Regeln dazu stehen im Kern; hier steht nur, wie es aussieht.
+ * Die Zustände der Fangjagd: springen, fallen, hochziehen, klettern, in ein Versteck schlüpfen und heraus, sich durch einen Spalt
+ * quetschen, kriechen, ein Schloss knacken, im Glas sitzen und andere daraus befreien. Die Regeln dazu stehen im Kern; hier steht nur, wie es aussieht.
  *
  * Wer die Figur dabei bewegt, ist immer die Szene. Was hier von Hand gehalten wird (die Kante), richtet sich nach der
  * gemessenen Bewegung (`hoch`, `vor`) und bleibt deshalb im Raum stehen.
  */
+import { SCHLUPF } from '@brauweg/schuhkarton-kern/jagd/werte';
+
 import type { Koerperbau } from './figuren';
 import { GANGARTEN } from './gang';
 import { anstrengung, atem, laufen, type Lauf, type Zustandsart } from './grundhaltung';
@@ -140,6 +142,106 @@ function klettert(p: Pose, l: Lauf): void {
   lege(p, { blickY: 0.5, blickX: bang * 0.5, mundAuf: 0.16 });
 }
 
+// ---------------------------------------------------------------- In ein Versteck und heraus
+
+/** Wie weit der Satz ist, 0 bis 1. Er dauert keine zwölf Bilder: Jede Haltung hier muss für sich allein zu lesen sein. */
+const satz = (l: Lauf): number => klemme(l.t / SCHLUPF.dauer, 0, 1);
+
+/** Kopfüber in Busch oder Papier: Arme voraus, Augen zu. */
+function springtHinein(p: Pose, l: Lauf): void {
+  const u = satz(l), kippt = stufe(0, 0.55, u);
+  lege(p, { beckenY: 1.02, kipp: 0.3 + kippt * 1.05 });
+  p.stauch += 0.08;
+  p.beuge -= 0.05;
+  p.kopfNick -= 0.25;
+  haende(p, { x: 0.24, y: 0.82, z: mische(0.55, 0.25, kippt), ell: 0.3, auf: 0.7 });
+  fuss(p, 'L', { x: 1.15, y: 0.16 * kippt, z: -0.3 - kippt * 0.12, kipp: 1.1, dreh: 0.15 });
+  fuss(p, 'R', { x: 1.15, y: 0.34 * kippt, z: -0.05 - kippt * 0.5, kipp: 1.1, dreh: 0.15, knie: 0.1 });
+  lege(p, { auge: 0.1, lid: -0.9, braue: -0.1, zorn: 0.7, mundBreit: 0.8, mundBogen: 0.3, mundAuf: 0.2 });
+}
+
+/** Wie ein Korken heraus: alle viere von sich, die Augen weit auf. */
+function springtHeraus(p: Pose, l: Lauf): void {
+  const u = satz(l), auf = stufe(0, 0.35, u), sinkt = stufe(0.55, 1, u);
+  lege(p, { beckenY: mische(0.85, 1.05, auf), kipp: 0.22 - sinkt * 0.16 });
+  p.stauch += auf * 0.09 - sinkt * 0.05;
+  p.beuge -= auf * 0.08;
+  p.kopfNick -= 0.12;
+  haende(p, { x: mische(0.3, 0.72, auf), y: mische(-0.2, 0.74, auf) - sinkt * 0.3, z: 0.16, ell: 0.5, auf: 0.8 });
+  fuss(p, 'L', { x: 1.75, y: 0.3 * auf * (1 - sinkt), z: 0.42 * auf, kipp: -0.25, dreh: 0.3, knie: 0.3 });
+  fuss(p, 'R', { x: 1.75, y: 0.24 * auf * (1 - sinkt), z: -0.5 * auf, kipp: 0.9 * (1 - sinkt), dreh: 0.3, knie: 0.3 });
+  lege(p, { auge: 1.3, blickY: -0.3, braue: 0.9, mundBreit: 0.9, mundBogen: 0.6, mundAuf: 0.5 });
+}
+
+/** Der Rand des Schuhs, über den sie klettert: so hoch, und so weit vor ihr beim Ansetzen. */
+const SCHUHRAND = 1.12, RANDVORN = 0.3;
+/**
+ * Über den Rand des Schuhs: Die Hände liegen darauf und bleiben liegen, während der Körper steigt; ein Bein schwingt hinüber, einen Augenblick lang sitzt
+ * sie rittlings oben, dann rutscht sie hinunter. Heraus geht es genauso.
+ */
+function klettertUeber(p: Pose, l: Lauf, raus: boolean): void {
+  const { bau } = l, u = satz(l), oben = spur(u, [0, 0], [0.4, 1], [0.6, 1], [1, 0]), schwung = stufe(0.12, 0.45, u), nach = stufe(0.5, 0.85, u), los = stufe(0.72, 1, u);
+  lege(p, { beckenY: mische(0.98, 0.72, oben), kipp: 0.12 + oben * 0.42, roll: oben * 0.34 });
+  p.beuge += 0.12 + oben * 0.42;
+  p.kopfNick -= 0.3 + oben * 0.25;
+  p.kopfRoll -= oben * 0.22;
+  for (const s of ['L', 'R'] as const) {
+    hand(p, s, { x: 0.45, y: mische(-0.2, 0.55, los), z: 0.35, ell: 0.6 });
+    fasseAn(p, s, bau, 0.16, Math.max(0.1, SCHUHRAND - l.hoch), RANDVORN - l.vor * 0.8, { ell: 0.75, auf: 0.35, raum: 1 - los });
+  }
+  // Das rechte Bein geht zuerst hinüber, gestreckt und hoch; das linke hängt noch draußen.
+  fuss(p, 'R', { x: 1.3 + schwung * (1 - nach) * 1.1, y: schwung * (1 - nach) * 0.62, z: mische(-0.1, 0.45, schwung) * (1 - nach), kipp: 0.35, dreh: 0.5, knie: 0.8 });
+  fuss(p, 'L', { x: 1.15, y: Math.sin(Math.PI * nach) * 0.45, z: mische(-0.12, -0.42, oben), kipp: 0.9 * (1 - los), dreh: 0.15 });
+  anstrengung(p, l, 0.5);
+  lege(p, { auge: raus ? 1.15 : 0.7, blickX: raus ? 0.5 : 0, blickY: 0.2, mundAuf: 0.14 });
+}
+
+/** Geduckt unter dem Rand hindurch, den sie mit beiden Händen hochstemmt. */
+function hebtAn(p: Pose, l: Lauf, raus: boolean): void {
+  const u = satz(l), a = welle(u * 0.5 + (raus ? 0.25 : 0)), stemmt = raus ? 1 - stufe(0.75, 1, u) * 0.7 : 1 - stufe(0.6, 1, u) * 0.8;
+  lege(p, { beckenY: 0.56, beckenZ: -0.12, kipp: 0.12 });
+  p.beuge += 0.62;
+  p.stauch -= 0.06;
+  p.kopfNick -= 0.45;
+  for (const [s, g] of [['L', 1], ['R', -1]] as const) {
+    hand(p, s, { x: 0.52, y: mische(-0.3, 0.62, stemmt), z: mische(0.3, raus ? 0.1 : 0.62, stemmt), ell: 0.85, auf: 0.9 });
+    // Ein langer, tiefer Schritt.
+    fuss(p, s, { x: 1.55, y: 0.05, z: g * a * 0.62, kipp: g * a < 0 ? 0.7 : 0, dreh: 0.35, knie: 0.6 });
+  }
+  anstrengung(p, l, 0.45);
+  lege(p, { blickX: raus ? 0.7 : 0, auge: raus ? 1.2 : 0.8 });
+}
+
+/** Mit den Füßen voran unter das Möbel gerutscht, eine Hand am Boden. */
+function rutschtHinein(p: Pose, l: Lauf): void {
+  const { bau } = l, u = satz(l), tief = stufe(0, 0.35, u), auf = stufe(0.85, 1, u) * 0.4;
+  lege(p, { beckenY: mische(0.8, 0.34, tief) + auf * 0.3, beckenZ: -0.2, kipp: -0.62 * tief + auf * 0.4 });
+  p.beuge += 0.5 * tief;
+  p.kopfNick += 0.28 * tief;
+  fuss(p, 'L', { x: 1.1, y: 0.05, z: mische(0.4, 1.02, tief), kipp: -0.7 * tief, dreh: 0.1 });
+  fuss(p, 'R', { x: 1.35, y: 0.03, z: 0.34, kipp: 0.2, dreh: 0.5, knie: 0.9 });
+  fasseAn(p, 'R', bau, bau.schulter * 1.7, 0.05, -0.4, { ell: 0.3, auf: 0.8, raum: tief });
+  hand(p, 'L', { x: 0.6, y: 0.5, z: -0.1, ell: 0.5, auf: 0.5 });
+  lege(p, { auge: 1.1, blickY: 0.5, braue: 0.5, zorn: 0.3, mundBreit: 0.8, mundBogen: 0.5, mundAuf: 0.26 });
+}
+
+/** Unter dem Möbel hervor wie ein Läufer aus dem Startblock: flach, eine Hand noch am Boden, dann hoch. */
+function rutschtHeraus(p: Pose, l: Lauf): void {
+  const { bau } = l, u = satz(l), hoch = stufe(0.35, 1, u), stoss = stufe(0, 0.5, u);
+  lege(p, { beckenY: mische(0.5, 0.9, hoch), beckenZ: -0.25 * (1 - hoch), kipp: mische(0.55, 0.22, hoch) });
+  p.beuge += mische(0.75, 0.2, hoch);
+  p.kopfNick -= mische(0.85, 0.2, hoch);
+  // Der ganze Körper kippt vor, und die Füße kippen mit: Der vordere käme sonst unter den Dielen heraus.
+  const vorn = mische(0.1, 0.6, stoss);
+  fuss(p, 'R', { x: 1.15, y: 0.02 + vorn * Math.tan(p.kipp), z: vorn, kipp: -p.kipp, dreh: 0.15, knie: 0.4 });
+  fuss(p, 'L', { x: 1.15, y: 0.04, z: mische(-0.5, -0.95, stoss) * (1 - hoch * 0.4), kipp: 1.05, dreh: 0.1 });
+  hand(p, 'L', { x: 0.4, y: -0.35, z: 0.55, ell: 0.6 });
+  hand(p, 'R', { x: 0.42, y: -0.4, z: -0.6 * stoss, ell: 0.6 });
+  fasseAn(p, 'L', bau, bau.schulter, 0.05, 0.46, { ell: 0.3, auf: 0.7, raum: 1 - stufe(0.25, 0.6, u) });
+  anstrengung(p, l, 0.35);
+  lege(p, { auge: 1.15, blickX: 0.4 });
+}
+
 /** Seitlich durch den Türspalt: Bauch einziehen, Arme an die Wand, kleine Schritte zur Seite. */
 function quetscht(p: Pose, l: Lauf): void {
   const w = l.t * 2.2, a = welle(w), schieb = 0.5 + 0.5 * a;
@@ -257,6 +359,15 @@ export const JAGDZUSTAENDE = {
   liegt: { haltung: liegt, haerte: 22, haengt: true },
   zieht_hoch: { haltung: ziehtHoch, haerte: 30, haengt: true },
   klettert: { haltung: klettert, haerte: 22, haengt: true },
+  // Die Namen setzt jagd/schlupf.ts zusammen. Hart, denn nach zwei Zehnteln ist alles vorbei; wer oben war, federt danach nach.
+  springt_hinein: { haltung: springtHinein, haerte: 36, luft: true },
+  springt_heraus: { haltung: springtHeraus, haerte: 36, luft: true },
+  klettert_hinein: { haltung: (p: Pose, l: Lauf): void => klettertUeber(p, l, false), haerte: 36, luft: true },
+  klettert_heraus: { haltung: (p: Pose, l: Lauf): void => klettertUeber(p, l, true), haerte: 36, luft: true },
+  hebt_hinein: { haltung: (p: Pose, l: Lauf): void => hebtAn(p, l, false), haerte: 36, haengt: true },
+  hebt_heraus: { haltung: (p: Pose, l: Lauf): void => hebtAn(p, l, true), haerte: 36, haengt: true },
+  rutscht_hinein: { haltung: rutschtHinein, haerte: 36, haengt: true },
+  rutscht_heraus: { haltung: rutschtHeraus, haerte: 36, haengt: true },
   quetscht: { haltung: quetscht, haerte: 18, haengt: true },
   kriecht: { haltung: kriecht, haerte: 18, haengt: true },
   im_glas: { haltung: imGlas, haerte: 13 },

@@ -26,6 +26,7 @@ const BEISPIELE: { readonly [A in EreignisInhalt['art']]: readonly Extract<Ereig
   dingWeg: dinge('wehen').map(({ nr }) => ({ art: 'dingWeg', ding: nr, ...o })),
   sprung: [{ art: 'sprung', mensch: 0, ...o }],
   landung: [{ art: 'landung', mensch: 0, hoehe: 1, ...o }],
+  schlupf: DINGE.filter((d, i) => DINGE.findIndex((e) => e.art === d.art) === i).map((d) => ({ art: 'schlupf', mensch: 0, ding: d.nr, raus: false, ...o })),
   durchgang: DURCHGAENGE.map(({ nr }) => ({ art: 'durchgang', mensch: 0, durchgang: nr, rueck: false, ...o })),
   knackZug: [{ art: 'knackZug', mensch: 0, gut: true, ...o }, { art: 'knackZug', mensch: 0, gut: false, ...o }],
   riegel: [{ art: 'riegel', mensch: 0, rest: 1, ...o }, { art: 'riegel', mensch: 0, rest: 0, ...o }],

@@ -76,8 +76,8 @@ export function wasTutTun(sicht: Sicht, ich: MenschSicht): Tat {
     const glas = sicht.glaeser.find((g) => g.nr === ich.imGlas);
     return glas && tippenZaehlt(sicht, glas) ? tat('helfen', glas.fortschritt) : tat('warten');
   }
-  // Durch die Luft geflogen und noch nicht wieder auf den Beinen: Das ist auch ein Weg, auf dem kein Knopf etwas bewirkt.
-  if (ich.gang !== null || ich.zustand === 'geworfen') return tat('unterwegs');
+  // Durch die Luft geflogen und noch nicht wieder auf den Beinen, oder mitten im Satz ins Versteck: Das ist auch ein Weg, auf dem kein Knopf etwas bewirkt.
+  if (ich.gang !== null || ich.zustand === 'geworfen' || ich.zustand === 'schluepft') return tat('unterwegs');
 
   const wirkung = wirkungVonTun(ringsum(sicht, ich));
   if (!wirkung) return tat('nichts');
