@@ -8,6 +8,7 @@ import { KANTE, SCHLAG } from '@brauweg/schuhkarton-kern/jagd/werte';
 import type { MenschZustandsname } from '../modelle/mensch';
 import type { Menschfigur } from './modelle/auswahl';
 import { GLASINNEN, GLASPLAETZE } from './modelle/glas';
+import { KOERBCHEN } from './modelle/koerbchen';
 import { ortVon, type Ablaufbild } from './spielablauf';
 
 /** `rest`: Sekunden, bis ein Umgeworfener wieder steht. */
@@ -54,7 +55,20 @@ export class Figuren {
       const eigen = id === ich ? b.eigen : null, m = (eigen ? b.neu : b.bis).menschen.find((e) => e.id === id), o = eigen ?? ortVon(b.von, b.bis, b.t, id);
       const { gruppe } = f.modell, inHand = haelt(id);
       f.da = m !== undefined && o !== null;
-      if (!f.da && !inHand) { gruppe.visible = false; continue; }
+      if (!f.da && !inHand) {
+        // Wer raus ist, sitzt als Haustier im Körbchen.
+        gruppe.visible = !unten && b.neu.stand.some((s) => s.id === id && s.lage === 'raus');
+        if (!gruppe.visible) continue;
+        const korb = KOERBCHEN[id];
+        gruppe.position.set(korb.x, korb.y, korb.z);
+        gruppe.rotation.set(0, 0, 0);
+        gruppe.scale.setScalar(1);
+        Object.assign(f, { gehalten: false, geworfen: null, dreh: 0 });
+        f.modell.zustand('sitzt');
+        f.modell.unangreifbar(false);
+        f.modell.aktualisieren(dt);
+        continue;
+      }
       gruppe.visible = id === ich ? eigeneZeigen || inHand : !unten || (o !== null && o.y < -0.5);
       if (!m || !o) { f.modell.aktualisieren(dt); continue; }
 

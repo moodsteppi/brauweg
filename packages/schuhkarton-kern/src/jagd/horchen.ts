@@ -5,7 +5,7 @@
  * jeden, auch wer sich nicht rührt.
  *
  * Aktionen: { art: 'horchen' }, wenn horchPause 0 ist, auch mit voller Hand. Pfeift der Kessel (Störung `taub`), geht es nicht.
- * Schreibt: alien.horcht (bis die Welle durch ist), horchPause (ab dem Drücken; sie steht, solange das Alien weg ist). Mensch.lautBis schreibt knacken.ts.
+ * Schreibt: alien.horcht (bis die Welle durch ist), horchPause (ab dem Drücken; sie steht, solange das Alien weg ist). Mensch.lautBis schreiben knacken.ts und krach.ts.
  * Meldet: horchen, echo. War das Alien mit seinem Minispiel schnell, darf es beim Zurückkommen sofort horchen. Zahlen: HORCHEN.
  */
 import { zaehle, stoert, pause } from './alien-hand.js';

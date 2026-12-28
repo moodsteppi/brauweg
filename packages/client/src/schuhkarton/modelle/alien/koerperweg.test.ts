@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Group, Vector3 } from 'three';
 
 import { GRUND, freieSicht, INNEN, KLEINHAUS, MAUER, STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { HINDERNISSE } from '@brauweg/schuhkarton-kern/jagd/grund';
 import type { Punkt } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { Gangart } from './gangart';
@@ -19,7 +20,9 @@ describe('Der Weg des Körpers', () => {
   it('kennt Mauern, das kleine Haus und den Rand', () => {
     expect(platzDa(27, 34)).toBe(true);
     // Im Garten hat es Platz, dorthin läuft es den Ausbrechern nach.
-    expect(platzDa(20, -8)).toBe(true);
+    expect(platzDa(22, -8)).toBe(true);
+    // Die Hecken, an denen Menschen hochklettern, reichen ihm nur bis ans Knie; ein hoher Zaun hält es auf.
+    for (const art of ['rankhecke', 'holzstoss', 'zaun'] as const) { const h = HINDERNISSE.find((x) => x.art === art && x.z < 0)!; expect(platzDa(h.x, h.z), art).toBe(art !== 'zaun'); }
     for (const [x, z] of [[MAUER.x, 5], [5, MAUER.z], [(KLEINHAUS.x0 + KLEINHAUS.x1) / 2, (KLEINHAUS.z0 + KLEINHAUS.z1) / 2], [INNEN.x0 + 0.5, 30], [GRUND.x0 + 0.5, 20]] as const) expect(platzDa(x, z), `${x}/${z}`).toBe(false);
   });
 
@@ -40,6 +43,16 @@ describe('Der Weg des Körpers', () => {
       expect(freieSicht(k, hand, 0.5)).toBe(true);
       expect(Math.cos(Math.atan2(hand.x - k.x, hand.z - k.z) - k.winkel)).toBeGreaterThan(0.95);
       expect(k.tempo).toBeLessThan(0.1);
+    }
+  });
+
+  it('läuft Ausbrechern auch durch den Garten nach, über die Hecken hinweg, statt an der ersten stehen zu bleiben', () => {
+    for (const weg of [[[50, 5], [50, -6], [40, -8], [26, -8], [10, -8]], [[25, 28], [25, 18], [6, 18], [-7, 18], [-8, 6]], [[60, 28], [50, 20], [62, 20], [75, 20], [75, 34]]] as const) {
+      const k = new Koerperweg();
+      // Durchs Werkstatttor passt es nicht: Rechts geht es durch die Haustür außen herum und braucht dafür länger.
+      for (const [x, z] of weg) am(k, { x, z }, 8);
+      const [x, z] = weg.at(-1)!;
+      expect(Math.hypot(k.x - x, k.z - z), `${x}/${z} von ${k.x.toFixed(1)}/${k.z.toFixed(1)}`).toBeLessThan(9);
     }
   });
 

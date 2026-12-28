@@ -26,6 +26,8 @@ interface Auftrag { menschen: Menschenzahl; staerke: Staerke; alien: Staerke; st
 interface Befund {
   auftrag: Auftrag;
   sieg: boolean;
+  /** Die einen entkommen, die anderen behalten. */
+  halb: boolean;
   grund: Endgrund;
   dauer: number;
   /** Prozessorzeit dieser Runde in ms, ohne das Warten auf andere Fäden. */
@@ -83,7 +85,7 @@ function spiele(a: Auftrag): Befund {
     b.teil.start(b.k);
   }
   const zuletzt = new Map<MenschId, number>();
-  const b: Befund = { auftrag: a, sieg: false, grund: 'zeitUm', dauer: 0, rechenzeit: 0, durch: DURCHGAENGE.map(() => 0), aufgebrochen: 0, riegel: 0, verzogen: 0, ausStart: null, ersterRiegel: null, schluessel: null, frei: 0, gesehen: 0, versteckt: 0, bewegt: 0, entdeckt: 0, faenge: 0, griffe: 0, versuche: 0, daneben: 0, ruhe: [], entwischt: 0, fluchten: [], befreiungen: [], pannen: 0, schlaege: 0, geworfen: 0, danachGepackt: 0, kaputt: 0, weg: [] };
+  const b: Befund = { auftrag: a, sieg: false, halb: false, grund: 'zeitUm', dauer: 0, rechenzeit: 0, durch: DURCHGAENGE.map(() => 0), aufgebrochen: 0, riegel: 0, verzogen: 0, ausStart: null, ersterRiegel: null, schluessel: null, frei: 0, gesehen: 0, versteckt: 0, bewegt: 0, entdeckt: 0, faenge: 0, griffe: 0, versuche: 0, daneben: 0, ruhe: [], entwischt: 0, fluchten: [], befreiungen: [], pannen: 0, schlaege: 0, geworfen: 0, danachGepackt: 0, kaputt: 0, weg: [] };
   const umgeworfen = new Map<MenschId, number>();
   let nr = 0, da = 0, wegSeit: number | null = null;
   while (!r.vorbei) {
@@ -119,6 +121,7 @@ function spiele(a: Auftrag): Befund {
   }
   if (wegSeit !== null) b.weg.push(welt.zeit - wegSeit);
   b.sieg = welt.ergebnis!.sieger === 'menschen';
+  b.halb = welt.ergebnis!.sieger === 'beide';
   b.grund = welt.ergebnis!.grund;
   b.dauer = welt.zeit;
   const verbraucht = process.threadCpuUsage(beginn);
@@ -136,10 +139,10 @@ const mittel = (l: number[]): number => l.reduce((a, b) => a + b, 0) / Math.max(
 function zeile(name: string, l: Befund[]): void {
   const n = l.length, fluchten = l.flatMap((b) => b.fluchten), frei = l.flatMap((b) => b.befreiungen), weg = l.flatMap((b) => b.weg);
   const summe = (f: (b: Befund) => number): number => l.reduce((s, b) => s + f(b), 0), jeRunde = (f: (b: Befund) => number): string => (summe(f) / n).toFixed(2);
-  const gruende = (['entkommen', 'zeitUm', 'dreimalGefangen'] as const).map((g) => `${g} ${prozent(l.filter((b) => b.grund === g).length, n).trim()}`).join(' · ');
+  const gruende = (['entkommen', 'zeitUm', 'geteilt', 'dreimalGefangen'] as const).map((g) => `${g} ${prozent(l.filter((b) => b.grund === g).length, n).trim()}`).join(' · ');
   const wegAnteil = weg.reduce((a, b) => a + b, 0) / summe((b) => b.dauer);
   console.log(`\n${name} (${n} Runden)`);
-  console.log(`  Menschen gewinnen ${prozent(l.filter((b) => b.sieg).length, n)} ${unsicher(l.filter((b) => b.sieg).length, n)} · Dauer ${mittel(l.map((b) => b.dauer)).toFixed(0)} s · ${gruende}`);
+  console.log(`  Menschen gewinnen ${prozent(l.filter((b) => b.sieg).length, n)} ${unsicher(l.filter((b) => b.sieg).length, n)} · halb ${prozent(l.filter((b) => b.halb).length, n).trim()} · Dauer ${mittel(l.map((b) => b.dauer)).toFixed(0)} s · ${gruende}`);
   const kurz = l.filter((b) => b.dauer < KURZ), kuerzeste = l.reduce((a, b) => (b.dauer < a.dauer ? b : a));
   const kurzNach = [...new Set(kurz.map((b) => b.grund))].map((g) => `, ${g} ${kurz.filter((b) => b.grund === g).length}`).join('');
   console.log(`  unter ${KURZ} s ${prozent(kurz.length, n)} ${unsicher(kurz.length, n)} (${kurz.length} Runden${kurzNach}) · kürzeste ${kuerzeste.dauer.toFixed(0)} s (${kuerzeste.grund}, ${kuerzeste.auftrag.menschen} Menschen, Startwert ${kuerzeste.auftrag.startwert}) · Rechenzeit ${mittel(l.map((b) => b.rechenzeit)).toFixed(0)} ms je Runde`);

@@ -54,7 +54,7 @@ for (const menschen of [1, 2, 3] as const) test(`${menschen} gegen das Alien, ga
       faenge += neu().filter((e) => e.art === 'imGlas').length;
       r.welt.menschen.forEach((f, i) => {
         const a = steht[i]!; const { hand } = r.welt.alien;
-        if (Math.hypot(f.x - a.x, f.y - a.y, f.z - a.z) > 0.3 || f.ort === 'frei' || f.imGlas !== null || f.zustand === 'zappelt') { steht[i] = { x: f.x, y: f.y, z: f.z, ohne: 0, hand: a.hand }; return; }
+        if (Math.hypot(f.x - a.x, f.y - a.y, f.z - a.z) > 0.3 || f.ort !== 'haus' || f.imGlas !== null || f.zustand === 'zappelt') { steht[i] = { x: f.x, y: f.y, z: f.z, ohne: 0, hand: a.hand }; return; }
         // Grund ist: Er knackt oder befreit, oder das Licht ist bei ihm (oder war es eben) und er hält sich versteckt.
         if (stufe(r) === null && Math.hypot(hand.x - f.x, hand.z - f.z) < ALIEN.licht + FLUCHT.vorsicht) a.hand = r.welt.zeit;
         if (!f.tutAn && r.welt.zeit - a.hand > 2) a.ohne += DT;

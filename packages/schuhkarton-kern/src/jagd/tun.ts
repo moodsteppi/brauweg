@@ -1,16 +1,16 @@
 /**
  * Was ein Druck auf den großen Knopf bewirkt, für den Kern und für das Gerät.
  *
- * Die Regelteile (glas, kasten, durchgang) entscheiden in handeln() mit genau diesen Prüfungen, und wirkungVonTun() fragt sie in der
+ * Die Regelteile (glas, kasten, durchgang, streich, beim Alien pflicht) entscheiden in handeln() mit genau diesen Prüfungen, und wirkungVonTun() fragt sie in der
  * Reihenfolge von HANDELN aus runde.ts ab. Damit beschriftet das Gerät den Knopf. Ob beides zusammenpasst, prüft jagd-tun.test.ts.
  *
  * Alles hier rechnet nur; Welt und Sicht passen beide darauf. Wer gar nicht drücken darf (in der Hand, im Glas, schon
  * draußen), den weisen runde.ts und die Regelteile vorher ab.
  */
-import { DURCHGAENGE, GLASMASS, KAESTEN, KASTENMASS } from './arena.js';
+import { DURCHGAENGE, GLASMASS, KAESTEN, KASTENMASS, STATIONEN, STREICHE, freieSicht } from './arena.js';
 import { untenDrin } from './tunnel.js';
-import type { DurchgangZustand, GlasNr, KastenZustand, Punkt, Punkt3, Schluessel } from './typen.js';
-import { DURCHGANG, GLASWERTE, KASTEN, TUNNELWERTE } from './werte.js';
+import type { DurchgangZustand, GlasNr, KastenZustand, Panne, Punkt, Punkt3, Schluessel, Sicht, SpielArt } from './typen.js';
+import { DURCHGANG, GLASWERTE, KASTEN, STREICH, TUNNELWERTE, WEG } from './werte.js';
 
 /** Gegen die Rundung aufgelaufener Schritte. */
 const EPS = 1e-9;
@@ -32,6 +32,27 @@ export function vorKasten(f: Stehend): number | null {
     if (w <= wert) { wert = w; bester = k.nr; }
   }
   return bester;
+}
+
+/** An welcher Stelle für einen Streich steht die Figur? Egal, ob gerade einer geht. */
+export const vorStreich = (f: Stehend): number | null => (f.amBoden && !untenDrin(f.y) && f.y < 1 ? STREICHE.find((s) => weit(f, s) <= STREICH.reichweite + EPS)?.nr ?? null : null);
+/** Unter diesem Namen steht in `zusatz.streich`, wo gerade einer geht. */
+export const bereiteStreiche = 'bereit';
+export const streicheAus = ({ zusatz }: Pick<Sicht, 'zusatz'>): readonly { nr: number; bereit: boolean }[] => {
+  const roh = zusatz.streich?.[bereiteStreiche];
+  return STREICHE.map(({ nr }) => ({ nr, bereit: Array.isArray(roh) && roh[nr] === true }));
+};
+
+/** Was das Alien von hier aus reparieren kann: das nächste Kaputte in Reichweite seiner Hand, ohne Mauer dazwischen. */
+export function vorPanne({ hand, pannen }: { hand: Punkt; pannen: readonly Panne[] }): SpielArt | null {
+  let bestes: SpielArt | null = null, wert: number = WEG.reichweite + EPS;
+  for (const { spiel } of pannen) {
+    const w = weit(hand, STATIONEN[spiel]);
+    if (w > wert || !freieSicht(hand, STATIONEN[spiel])) continue;
+    wert = w;
+    bestes = spiel;
+  }
+  return bestes;
 }
 
 /** Wie viel Tippen von innen noch bringt, 1 bis 0. Der Vorteil gilt für das ganze Glas, `getippt` sind alle seine Insassen. */
@@ -62,22 +83,28 @@ export interface TunLage {
   kaesten: readonly { nr: number; zustand: KastenZustand }[];
   durchgaenge: readonly { nr: number; zustand: DurchgangZustand }[];
   schluessel: Schluessel;
+  /** Wo gerade ein Streich geht (streicheAus). */
+  streiche: readonly { nr: number; bereit: boolean }[];
 }
 export const alleSchluessel = ({ da, noetig }: Schluessel): boolean => da >= noetig;
 export type TunWirkung =
   | { art: 'befreien'; nr: GlasNr }
   | { art: 'kasten'; nr: number }
   | { art: 'knacken'; nr: number }
-  | { art: 'hindurch'; nr: number; rueck: boolean };
+  | { art: 'hindurch'; nr: number; rueck: boolean }
+  | { art: 'streich'; nr: number };
 
 /** null = der Druck bewirkt nichts. */
-export function wirkungVonTun({ figur, glaeser, kaesten, durchgaenge, schluessel }: TunLage): TunWirkung | null {
+export function wirkungVonTun({ figur, glaeser, kaesten, durchgaenge, schluessel, streiche }: TunLage): TunWirkung | null {
   const glas = glaeser.find((g) => g.befreibar && reichtAnsGlas(figur, g));
   if (glas) return { art: 'befreien', nr: glas.nr };
   const kasten = vorKasten(figur);
   if (kasten !== null && kaesten[kasten]?.zustand === 'zu') return { art: 'kasten', nr: kasten };
   const vor = vorDurchgang(figur), zustand = vor && durchgaenge[vor.nr]?.zustand;
-  if (!vor || !zustand || zustand === 'zu') return null;
+  if (!vor || !zustand || zustand === 'zu') {
+    const streich = vorStreich(figur);
+    return streich !== null && streiche[streich]?.bereit ? { art: 'streich', nr: streich } : null;
+  }
   if (zustand === 'verriegelt') return alleSchluessel(schluessel) ? { art: 'knacken', nr: vor.nr } : null;
   return { art: 'hindurch', ...vor };
 }

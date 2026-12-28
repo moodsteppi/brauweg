@@ -44,8 +44,9 @@ describe('Pflicht des Alien', () => {
     expect(platzDa(ort.x, ort.z)).toBe(true);
     a.pflicht({ stufe: 'geht', spiel });
     laufe(a, WEG.dauer.geht);
+    // Seine Hand ist im Spiel längst dort, wenn es anfängt; hier hat es den weitesten Weg.
     a.pflicht({ stufe: 'weg', spiel });
-    laufe(a, 4);
+    laufe(a, 6);
     expect(Math.hypot(a.ort.x - ort.x, a.ort.z - ort.z)).toBeLessThan(0.2);
     expect(richtung(a.ort.winkel).dot(richtung(winkel))).toBeGreaterThan(0.99);
     expect(richtung(winkel).dot(zimmer(ort).sub(new Vector3(ort.x, 0, ort.z)).normalize())).toBeLessThan(0.3);

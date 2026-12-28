@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { FARBE, MENSCHFARBE } from '../../farben';
 import { AlienArm, AlienG, MenschG } from '../../oberflaeche/rahmen/Figuren';
 import { PannenG } from './Bilder';
-import { Echo, Fluchtschild, Garten, Glas, HAUSFARBE, Kaestchen, Klappe, Platte, Risse, Schall, Sterne, TINTE, Tisch, Truemmer, Wand, Zeiger } from './Kulisse';
+import { Echo, Ente, Fluchtschild, Garten, Glas, HAUSFARBE, Kaestchen, Klappe, Lichtschalter, Platte, Risse, Schall, Sterne, TINTE, Tisch, Truemmer, Wand, Zeiger } from './Kulisse';
 
 const Szene = ({ nr, children }: { nr: string; children: ReactNode }): ReactNode => (
   <svg className="sk-figur" viewBox="0 0 320 300" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
@@ -65,10 +65,10 @@ export const LERNBILDER: Record<'mensch' | 'alien', readonly ReactNode[]> = {
       <Tunnel /><MenschG id={1} x={196} y={274} s={0.62} haltung="zieht" /><AlienArm x={218} y={140} s={0.86} laenge={220} />
     </Szene>,
     <Szene nr="m3"><Boden />
-      <AlienArm x={62} y={250} s={0.95} laenge={260} /><Schall x={176} y={268} h={190} /><MenschG id={2} x={244} y={268} s={0.95} miene="ruhig" />
+      <AlienArm x={62} y={250} s={0.95} laenge={260} /><Schall x={150} y={268} h={190} /><MenschG id={2} x={206} y={268} s={0.9} miene="ruhig" /><Ente x={276} y={270} s={0.85} />
     </Szene>,
     <Szene nr="m4"><Boden />
-      <AlienG x={108} y={112} s={0.86} laune="suchend" blick={[12, 2]} /><PannenG spiel="kabel" x={256} y={70} s={1.9} />
+      <AlienG x={108} y={112} s={0.86} laune="suchend" blick={[12, 2]} /><PannenG spiel="schalter" x={256} y={70} s={1.9} />
       <MenschG id={0} x={150} y={268} s={0.66} haltung="zieht" /><MenschG id={2} x={226} y={268} s={0.66} haltung="zieht" />
     </Szene>,
     <Szene nr="m5"><Garten x={186} y={262} b={140} h={262} /><Platte x={-10} y={284} b={196} t={62} dicke={30} />
@@ -80,11 +80,10 @@ export const LERNBILDER: Record<'mensch' | 'alien', readonly ReactNode[]> = {
     <Szene nr="a1"><Boden /><AlienArm x={62} y={250} s={0.95} laenge={260} /><Schall x={168} y={268} h={190} /><Echo x={246} y={270} farbe={MENSCHFARBE[1]} /><MenschG id={1} x={246} y={268} s={0.88} haltung="zieht" miene="erschrocken" /></Szene>,
     <Szene nr="a2"><Boden /><MenschG id={0} x={160} y={156} s={0.72} haltung="jubelt" miene="erschrocken" /><AlienArm x={160} y={62} s={0.72} laenge={200} />
       <Glas x={160} y={270} b={160} h={104} /><Tipp x={160} y={226} s={0.62} /></Szene>,
-    <Szene nr="a3"><Boden />
-      <MenschG id={2} x={160} y={270} s={0.82} haltung="jubelt" miene="erschrocken" />
-      <Tisch x={160} y={186} b={196} h={96} schatten={false} /><AlienArm x={160} y={100} s={0.85} laenge={200} /><Striche x={160} y={128} /></Szene>,
-    <Szene nr="a4"><Boden /><Risse x={160} y={264} s={1.05} /><Truemmer x={160} y={258} s={0.95} /><AlienArm x={160} y={224} s={1.15} laenge={260} faust />
+    <Szene nr="a3"><Boden /><Risse x={160} y={264} s={1.05} /><Truemmer x={160} y={258} s={0.95} /><AlienArm x={160} y={224} s={1.15} laenge={260} faust />
       <Liegt id={1} x={112} y={266} s={0.66} /><Liegt id={0} x={208} y={266} s={0.66} spiegel /></Szene>,
+    <Szene nr="a4"><Boden /><path d="M0 0H320V300H0Z" fill={FARBE.tinte} fillOpacity="0.42" />
+      <circle cx="206" cy="134" r="76" fill={FARBE.senf} fillOpacity="0.5" /><Lichtschalter x={206} y={134} s={1.5} an={false} /><AlienArm x={104} y={196} s={1} laenge={260} /><Tipp x={206} y={134} s={0.9} /></Szene>,
     <Szene nr="a5"><Garten x={-4} y={236} b={328} h={236} /><Gartentor />
       <MenschG id={0} x={176} y={272} s={0.8} haltung="zieht" miene="erschrocken" /><AlienArm x={84} y={222} s={0.95} laenge={260} /></Szene>,
   ],

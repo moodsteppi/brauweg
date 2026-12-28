@@ -19,8 +19,9 @@ import { Horchwarnung } from './Horchwarnung';
 import { Minikarte } from './Minikarte';
 import { Wegpunkt } from './Wegpunkt';
 import './jagd.css';
-import { AlienKnoepfe, MenschKnoepfe, Pannen } from './Knoepfe';
+import { AlienKnoepfe, MenschKnoepfe } from './Knoepfe';
 import { AndereReihe, Menue, Stand } from './Kopf';
+import { Laermbogen } from './Laermbogen';
 import { useLage, type Spielquelle } from './lage';
 import { verbindeTasten, type Tasten } from './tasten';
 import { hinweisSatz } from './texte';
@@ -71,7 +72,7 @@ export function Anzeige({ quelle, verbunden, knackt = false, tu, springen, onGre
   };
   const jagt = alien !== null && !alien.weg && !ende;
   const uebersicht = (): void => { if (jagt) { fuehle('druck'); onUebersicht(!alien.uebersicht); } };
-  const greifen = (): void => { if (jagt) { fuehle('halten'); onGreifen(); } };
+  const greifen = (): void => { if (!jagt) return; fuehle('halten'); if (alien.davor) onReparieren(alien.davor); else onGreifen(); };
   const schlag = (): void => { if (jagt && !alien.voll && !alien.faustlos && alien.faust === null) { fuehle('halten'); onSchlag(); } };
   const horchen = (): void => { if (jagt && !alien.taub && alien.horchen === null) { fuehle('halten'); onHorchen(); } };
   const karte = (): void => { fuehle('druck'); setKarteGross((an) => !an); };
@@ -100,9 +101,10 @@ export function Anzeige({ quelle, verbunden, knackt = false, tu, springen, onGre
   if (!lage) return null;
   return (
     <div className="skj-anzeige" data-rolle={lage.rolle} data-weg={alien?.weg || undefined} data-menue={menue || undefined}>
+      {jagt && <Laermbogen quelle={quelle} />}
       {jagt && <Horchpfeile quelle={quelle} stehen={gesichter} />}
       {dabei && mensch.ziel && !knackt && <Wegpunkt quelle={quelle} ziel={mensch.ziel} platz={wegpunkt} />}
-      {!knackt && !ende && lage.auswege.length > 0 && <Auswege quelle={quelle} rolle={lage.rolle} auswege={lage.auswege} wegpunkt={wegpunkt} gesichter={gesichter} />}
+      {!knackt && !ende && <Auswege quelle={quelle} rolle={lage.rolle} auswege={lage.auswege} pannen={jagt ? alien.pannen : undefined} davor={alien?.davor} wegpunkt={wegpunkt} gesichter={gesichter} />}
       {horcht && <Horchwarnung quelle={quelle} lage={horcht} />}
       <div className="skj-ebene">
         {!alien?.weg && <Stand lage={lage} offen={menue} onMenue={() => { fuehle('druck'); setMenue((an) => !an); }} />}
@@ -111,7 +113,6 @@ export function Anzeige({ quelle, verbunden, knackt = false, tu, springen, onGre
         {!verbunden ? <p className="skj-hinweis" data-ton="ruhig" role="status"><span>{t('schuhkarton.spiel.verbindungWeg')}</span></p> : hinweis && <Hinweiszeile hinweis={hinweis} />}
         {dabei && mensch.versteckt && <p className="skj-versteckt" role="status"><Versteckbild />{t('schuhkarton.jagd.versteckt')}</p>}
         {dabei && !knackt && <MenschKnoepfe mensch={mensch} onTun={tun} onSpringen={huepfen} />}
-        {jagt && <Pannen pannen={alien.pannen} onReparieren={(spiel) => { fuehle('halten'); onReparieren(spiel); }} />}
         {jagt && <AlienKnoepfe alien={alien} onGreifen={greifen} onSchlag={schlag} onHorchen={horchen} onUebersicht={uebersicht} />}
         {menue && <Menue vibration={vibration} onVibration={setVibration} onZu={() => setMenue(false)} onVerlassen={onVerlassen} />}
       </div>

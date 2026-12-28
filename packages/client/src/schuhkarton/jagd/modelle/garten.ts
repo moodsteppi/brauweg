@@ -54,6 +54,30 @@ function tor(k: Bastler, fein: boolean, boden: () => void, t: (typeof GARTENTORE
   });
 }
 
+/**
+ * Was zum Klettern da ist, sagt es auf dieselbe Weise: Sprossen, an denen man sich festhält, oben eine helle Kante und dazwischen Schilder,
+ * auf denen es hinaufgeht. `s` ist die Seite; gebaut wird, wie man davorsteht.
+ */
+function griffig(k: Bastler, lang: number, tief: number, hoch: number, sprossen: boolean): void {
+  const holz: Anstrich = { farbe: '#d9a566', muster: 'dielen', linie: 0 }, felder = Math.max(1, Math.round(lang / 3)), l = lang / felder;
+  for (const s of [1, -1]) k.bei(lage(0, 0, s * (tief / 2), s > 0 ? 0 : Math.PI), () => {
+    k.bei(lage(0, hoch - 0.16, 0.06), () => k.brett(lang + 0.06, 0.18, 0.12, { farbe: FARBE.senf, muster: 'stift', linie: 1.3 }));
+    if (sprossen) {
+      // Nur die Kanten, die man sieht: Im Garten stehen über hundert Meter davon.
+      const stab = (b: number, h: number, t: number): void => { k.brett(b, h, t, holz); if (b > h) for (const y of [0, h]) k.linie([-b / 2, y, t / 2], [b / 2, y, t / 2], 1); else for (const x of [-b / 2, b / 2]) k.linie([x, 0, t / 2], [x, h, t / 2], 1); };
+      for (let i = 0; i <= felder; i++) k.bei(lage(-lang / 2 + i * l, 0, 0.05), () => stab(0.13, hoch - 0.1, 0.1));
+      for (let y = 0.5; y < hoch - 0.35; y += 0.6) k.bei(lage(0, y, 0.1), () => stab(lang, 0.1, 0.08));
+    }
+    for (let i = 0; i < Math.max(1, Math.round(lang / 4.4)); i++) {
+      const n = Math.max(1, Math.round(lang / 4.4));
+      k.bei(lage(-lang / 2 + ((i + 0.5) * lang) / n, 1.35, 0.17), () => {
+        k.blatt(kasten(0.66, 0.78), { farbe: FARBE.creme, muster: 'papier', linie: 1.4 });
+        for (const y of [-0.2, 0.04]) k.zug([[-0.19, y], [0, y + 0.18], [0.19, y]], FARBE.laubTief, 6, 0.01);
+      });
+    }
+  });
+}
+
 function hindernis(k: Bastler, h: Hindernis, z: Zufall, ecken: number): void {
   const laengs = h.b >= h.t, lang = laengs ? h.b : h.t, tief = laengs ? h.t : h.b, dreh = laengs ? 0 : R;
   // Ohne Schatten am Fuß schwebte es: Draußen reicht die Sonne der Schattenkarte nicht hin.
@@ -83,6 +107,39 @@ function hindernis(k: Bastler, h: Hindernis, z: Zufall, ecken: number): void {
         break;
       }
       case 'zaun': { const n = Math.max(1, Math.ceil(lang / 5.4)); for (let i = 0; i < n; i++) k.bei(lage(-lang / 2 + ((i + 0.5) * lang) / n, 0, 0), () => zaunstueck(k, lang / n, h.y, ecken > 10)); break; }
+      case 'rankhecke': {
+        const n = Math.max(1, Math.round(lang / 2.4)), l = lang / n;
+        for (let i = 0; i < n; i++) k.bei(lage(-lang / 2 + (i + 0.5) * l, 0, 0), () => {
+          k.quader(l, h.y, tief, { farbe: GRAS[(i + 1) % 3]!, muster: 'stift', gross: 2, linie: 1.3 }, 0.03, z);
+          for (const s of [1, -1]) k.bei(lage(0, 0, s * (tief / 2 + 0.03), s > 0 ? 0 : Math.PI), () => {
+            for (let j = 0; j < (ecken > 10 ? 5 : 2); j++) k.bogen((z() - 0.5) * (l - 0.5), 0.2 + z() * (h.y - 0.6), 0.17, FARBE.laubTief, 2.2, 0.4, 2.7, 3);
+            for (let j = 0; j < 3; j++) k.bei(lage((z() - 0.5) * (l - 0.5), 0.4 + z() * (h.y - 0.9), 0.01), () => k.blatt(kreis(0.14, 6), { farbe: BLUETEN[(i + j) % 4]! }));
+          });
+        });
+        griffig(k, lang, tief, h.y, true);
+        break;
+      }
+      case 'efeumauer': {
+        k.quader(lang, h.y, tief, { farbe: '#c4b9a5', muster: 'ziegel', gross: 2, linie: 1.4 });
+        for (const s of [1, -1]) k.bei(lage(0, 0, s * (tief / 2 + 0.02), s > 0 ? 0 : Math.PI), () => {
+          // Dicke Ranken, an denen man hinaufkommt, und Blätter daran.
+          for (let x = -lang / 2 + 0.5; x < lang / 2 - 0.2; x += 1) {
+            const p: P2[] = Array.from({ length: 5 }, (_, i): P2 => [x + (z() - 0.5) * 0.4, (i / 4) * (h.y - 0.1)]);
+            k.zug(p, FARBE.laubTief, 6, 0.01);
+            for (const [px, py] of p.slice(1)) for (const r of ecken > 10 ? [-1, 1] : [1]) k.bei(lage(px + r * 0.18, py - 0.14, 0.03, 0, 0, r * 0.7), () => k.blatt([[0, -0.24], [0.2, 0], [0.1, 0.2], [-0.1, 0.2], [-0.2, 0]], { farbe: GRAS[Math.floor(z() * 3)]! }));
+          }
+        });
+        griffig(k, lang, tief, h.y, false);
+        break;
+      }
+      case 'holzstoss': {
+        // Aufgestapelte Stämme, jeder so dick wie ein Kopf: Man klettert daran wie an einer Leiter.
+        const n = Math.round(h.y / 0.46), dick = h.y / n;
+        k.quader(lang - 0.1, h.y - 0.06, tief - dick * 0.7, { farbe: FARBE.holzTief, muster: 'dielen', linie: 0 });
+        for (let i = 0; i < n; i++) for (const s of [1, -1]) k.bei(lage(-lang / 2, (i + 0.5) * dick, s * (tief / 2 - dick / 2), 0, 0, -R), () => k.drehkoerper([[0, 0], [dick / 2, 0], [dick / 2, lang], [0, lang]], ecken > 10 ? 8 : 6, { farbe: ['#b98250', '#c99463', '#ab7646'][(i + (s > 0 ? 1 : 0)) % 3]!, muster: 'dielen', linie: 1.2 }, 0.3));
+        griffig(k, lang, tief, h.y, false);
+        break;
+      }
       case 'stein': k.drehkoerper([[h.b * 0.52, 0], [h.b * 0.5, h.y * 0.75], [h.b * 0.42, h.y], [0, h.y]], ecken > 10 ? 10 : 7, { farbe: z() < 0.5 ? '#c3c1b4' : '#b0b4ac', muster: 'stift', linie: 1.2 }, 0.5); break;
       case 'topf': {
         const r = h.b / 2;

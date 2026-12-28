@@ -7,7 +7,7 @@
 import { Group, type Bone } from 'three';
 
 import { WAENDE } from '@brauweg/schuhkarton-kern/jagd/arena';
-import type { DurchgangSicht, KastenSicht, Krater } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { DurchgangSicht, KastenSicht, Krater, MenschId } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import type { Bauart, Modell } from '../../modelle/schnittstellen';
 import { Bastler, klemme, Stoffsatz, wuerfel, type Fertig } from '../../modelle/stil-haus';
@@ -16,10 +16,13 @@ import { SCHNITT, type Abteil, type Haus, type Ort } from './formen';
 import { baueGarten } from './garten';
 import { Gartentueren } from './gartentueren';
 import { Kleinhaus } from './kleinhaus';
+import { Krachzeug } from './krachzeug';
 import { baueMoebel, Kaesten } from './moebelbau';
 import { auskunft, Blickwechsel, Sichtgruppe } from './raumblick';
 import { hochplatten } from './riesenmoebel';
 import { baueRisse } from './risse';
+import { Koerbchen } from './koerbchen';
+import { Streichzeug } from './streichzeug';
 import { baueZimmer, LOCHSTAUCHUNG } from './zimmer';
 
 export { SCHNITT } from './formen';
@@ -35,6 +38,13 @@ export interface Hausmodell extends Modell {
   /** `Sicht.waende` und `Sicht.krater`, je Bild. Zu sehen ist beides nach dem nächsten `aktualisieren`. */
   waende: (stand: readonly number[], zeit: number) => void;
   krater: (liste: readonly Krater[], zeit: number) => void;
+  /** Ereignisse `krach` und `streich`: Genau dieser Krachmacher wackelt, genau dieser Griff bewegt sich. */
+  krach: (stelle: number) => void;
+  streich: (stelle: number) => void;
+  /** Je Bild: welche Streiche bereit sind (`streicheAus`). */
+  streiche: (alle: readonly { nr: number; bereit: boolean }[]) => void;
+  /** Je Bild: wer raus ist. Für den steht ein Körbchen auf dem Riesensofa. */
+  koerbchen: (raus: readonly MenschId[]) => void;
   /** Neue Runde: Der nächste Stand steht sofort da, nichts fällt oder klappt erst noch auf. */
   neu: () => void;
 }
@@ -50,8 +60,8 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
   baueZimmer(h, z, ecken);
   baueGarten(h.garten, z, fein);
   hochplatten(h, ecken);
-  const pressen = baueMoebel(h, ecken), kaesten = new Kaesten(h), wege = new Ausgaenge(h, z), tueren = new Gartentueren(h), klein = new Kleinhaus(h.wohnzimmer, z), risse = baueRisse(fein);
-  const ortsfest = [...ORTE.flatMap((o) => { const { boden, fest, krone, wand, oben, loch } = h[o]; return [boden, fest, krone, wand, oben, loch]; }), ...pressen.map((p) => p.bone), ...klein.ortsfest()], bereiche = [...kaesten.bereiche(), ...tueren.bereiche(), ...wege.bereiche()];
+  const pressen = baueMoebel(h, ecken), kaesten = new Kaesten(h), wege = new Ausgaenge(h, z), tueren = new Gartentueren(h), krach = new Krachzeug(h, wuerfel(23), fein), streiche = new Streichzeug(h), koerbchen = new Koerbchen(h), klein = new Kleinhaus(h.wohnzimmer, z), risse = baueRisse(fein);
+  const ortsfest = [...ORTE.flatMap((o) => { const { boden, fest, krone, wand, oben, loch } = h[o]; return [boden, fest, krone, wand, oben, loch]; }), ...pressen.map((p) => p.bone), ...klein.ortsfest()], bereiche = [...kaesten.bereiche(), ...tueren.bereiche(), ...wege.bereiche(), ...krach.bereiche(), ...streiche.bereiche(), ...koerbchen.bereiche()];
   let draussen = true, stehen = 0;
   const fertig = ORTE.map((o): Fertig => {
     const wechsel = new Blickwechsel();
@@ -87,7 +97,7 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
   /** Was niemand sehen kann, kommt aus der Dreiecksliste. Der Boden wirft keinen Schatten, und die hohen Wände auch nicht: Darunter läge das ganze Haus im Dunkeln. */
   function sortiere(): void {
     sortiert = true;
-    const weg = [...klein.verborgen(tief), ...wege.verborgen(), ...tueren.verborgen(tief), ...kaesten.verborgen()], je = new Set(weg);
+    const weg = [...klein.verborgen(tief), ...wege.verborgen(), ...tueren.verborgen(tief), ...kaesten.verborgen(), ...krach.verborgen(), ...streiche.verborgen(tief), ...koerbchen.verborgen()], je = new Set(weg);
     ORTE.forEach((o, i) => {
       const { boden, fest, krone, wand, oben, k } = h[o];
       if (tief >= 1) { je.add(wand); je.add(oben); }
@@ -111,12 +121,16 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
     waende(stand, jetzt) { waende = stand; zeit = jetzt; stehen = WAENDE.reduce((s, _, i) => (stand[i] ? s : s | (1 << i)), 0); },
     krater(liste, jetzt) { krater = liste; risse.stelle(liste, jetzt); },
     gartentueren(auf) { tueren.setze(auf); },
-    neu() { wege.neu(); kaesten.neu(); tueren.neu(); },
+    krach(stelle) { krach.macht(stelle); },
+    streich(stelle) { streiche.zieht(stelle); },
+    streiche(alle) { streiche.setze(alle); },
+    koerbchen(raus) { koerbchen.setze(raus); },
+    neu() { wege.neu(); kaesten.neu(); tueren.neu(); krach.neu(); streiche.neu(); koerbchen.neu(); sortiert = false; },
     aktualisieren(dt) {
       satz.uniformen.uZeit.value += dt;
-      const wegeNeu = wege.aktualisieren(dt), tuerenNeu = tueren.aktualisieren(dt, tief), kaestenNeu = kaesten.aktualisieren(dt);
+      const wegeNeu = wege.aktualisieren(dt), tuerenNeu = tueren.aktualisieren(dt, tief), kaestenNeu = kaesten.aktualisieren(dt), krachNeu = krach.aktualisieren(dt), streicheNeu = streiche.aktualisieren(dt), korbNeu = koerbchen.aktualisieren();
       if (tief !== ziel) { tief = klemme(tief + (Math.sign(ziel - tief) * dt) / SENKZEIT); stelleWaende(); }
-      if (klein.stelle(waende, krater, zeit, tief, false) || wegeNeu || tuerenNeu || kaestenNeu || !sortiert) sortiere();
+      if (klein.stelle(waende, krater, zeit, tief, false) || wegeNeu || tuerenNeu || kaestenNeu || krachNeu || streicheNeu || korbNeu || !sortiert) sortiere();
     },
     entsorgen() { for (const f of fertig) f.entsorgen(); satz.entsorgen(); risse.entsorgen(); },
   };

@@ -10,7 +10,8 @@ import {
   PerspectiveCamera, Quaternion, Scene, Vector3, WebGLRenderer, type Material, type Object3D,
 } from 'three';
 
-import { DINGE, DINGMASS, festmacher, freieSicht, INNEN } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DINGE, DINGMASS, festmacher, freieSicht, INNEN, STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { streicheAus, vorPanne } from '@brauweg/schuhkarton-kern/jagd/tun';
 import { AUSSENWAND, drinnen, GARTENTUEREN } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { wellenankunft, wellenweite } from '@brauweg/schuhkarton-kern/jagd/horchen';
 import { tunnelBei, untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
@@ -69,6 +70,8 @@ const STEHT = 0.06;
 const BLITZ = { hell: 1.1, fall: 16 } as const;
 /** Fingerbreit (CSS-Pixel): Wer so nah am Finger zu sehen ist, ist gemeint. */
 const FINGER = 56;
+/** So nah am Kaputten (px) heißt Tippen: reparieren. */
+const AM_KAPUTTEN = 64;
 /** Der Knopf greift nach dem Nächsten, der höchstens so weit von der Hand weg ist. */
 const NAECHSTER = 6;
 /** So durchsichtig ist die eigene Hand, solange sie nur schwebt. Sonst sieht man nicht, wonach man greift. */
@@ -175,7 +178,7 @@ export class Szene {
     this.renderer.shadowMap.enabled = fein;
     this.renderer.shadowMap.type = PCFShadowMap;
     halter.append(this.renderer.domElement);
-    this.blende = abloesung?.von.blende ?? new Pflichtblende(halter);
+    this.blende = new Pflichtblende();
 
     this.szene.background = new Color(FARBE.papier);
     // Steil: Die Mauern sind zwölf Meter hoch und legten sonst das halbe Zimmer in den Schatten.
@@ -251,7 +254,6 @@ export class Szene {
     this.unten = alt.unten;
     this.klopfte = alt.klopfte;
     alt.springtBis.forEach((t, i) => { this.springtBis[i] = t; });
-    this.v.halter.append(this.blende.platz);
     this.groesse();
     // Hier steht noch die Probekamera vom Aufwärmen, und die Hand zielt, bevor das Bild seine Kamera stellt.
     this.kamera.position.copy(alt.kamera.position);
@@ -284,9 +286,19 @@ export class Szene {
     this.ziel = null;
     this.v.ablauf.loslassen();
   }
-  /** Getippt: Liegt ein Mensch am Finger, gilt er, sonst die Stelle darunter. */
+  /** Auf das Kaputte getippt, vor dem die Hand gerade ist: Das heißt reparieren, nicht danach greifen. */
+  private repariereBei(z: Zeiger): boolean {
+    const a = this.v.ablauf.sicht?.alien, spiel = a && !a.traegt && a.haelt === null ? vorPanne(a) : null;
+    if (!spiel) return false;
+    const nah = [1, 2.5, 4].some((y) => { const p = this.aufSchirm({ ...STATIONEN[spiel], y }); return p && Math.hypot(p.x + this.rand.left - z.x, p.y + this.rand.top - z.y) < AM_KAPUTTEN; });
+    if (nah) this.v.ablauf.repariere(spiel);
+    return nah;
+  }
+  /** Getippt: Liegt ein Mensch am Finger, gilt er, dann etwas Kaputtes, sonst die Stelle darunter. */
   greifeBei(z: Zeiger): void {
-    const m = this.menschBei(z), p = m === null ? this.strahl(z) : this.ortVon(m);
+    const m = this.menschBei(z);
+    if (m === null && this.repariereBei(z)) return;
+    const p = m === null ? this.strahl(z) : this.ortVon(m);
     if (p) this.v.ablauf.greife(p);
   }
   /** Für den Knopf: der nächste sichtbare Mensch um die Hand, sonst dort, wo sie ist. */
@@ -313,6 +325,8 @@ export class Szene {
   ereignis(e: EreignisSicht): void {
     if (e.art === 'echo' && this.ringe) this.echos.push({ x: e.x, y: Math.max(0, e.y), z: e.z, seit: 0, mensch: e.mensch, unten: e.unten, staubt: 0 });
     if (e.art === 'schlag' || e.art === 'dingHin') this.wartet.push(e);
+    if (e.art === 'krach') this.vorrat.haus.krach(e.stelle);
+    if (e.art === 'streich') this.vorrat.haus.streich(e.stelle);
     if (e.art === 'befreit') this.springtBis[e.glas] = this.uhr + 1.2;
   }
 
@@ -321,7 +335,6 @@ export class Szene {
     this.entsorgt = true;
     cancelAnimationFrame(this.laeuft);
     this.waechter.disconnect();
-    if (this.vorn) this.blende.entsorgen();
     this.vorrat.entsorgen();
     if (this.flecken) { this.flecken.geometry.dispose(); (this.flecken.material as MeshBasicMaterial).dispose(); this.flecken.dispose(); }
     this.ringe?.entsorgen();
@@ -408,6 +421,7 @@ export class Szene {
     this.renderer.setSize(r.width, r.height, false);
     this.kamera.aspect = r.width / r.height;
     this.rand = r;
+    this.blende.nochmal();
   }
 
   /** Vom Bildschirm ins Haus. Je Bild neu: Schiebt sich das Bild unter einem ruhenden Finger weiter, zeigt er woandershin. */
@@ -471,6 +485,8 @@ export class Szene {
     for (; this.vorlauf > 0; this.vorlauf--) this.stelleAlien(b, 0.1);
     vorrat.haus.durchgaenge(b.bis.durchgaenge);
     vorrat.haus.kaesten(b.bis.kaesten);
+    vorrat.haus.streiche(streicheAus(b.bis));
+    vorrat.haus.koerbchen(b.bis.stand.filter((s) => s.lage === 'raus').map((s) => s.id));
     vorrat.haus.waende(b.bis.waende, zeit);
     vorrat.haus.krater(b.bis.krater, zeit);
     vorrat.haus.gartentueren(this.offeneTueren(b));

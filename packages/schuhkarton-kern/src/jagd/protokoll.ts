@@ -15,9 +15,9 @@ export { Sichtsender, sichtErgaenzen } from './sichtpost.js';
  * Bei jeder Änderung hochzählen, die ein altes Gerät nicht versteht. Der Server weist eine andere Version mit einer Meldung
  * ab, statt Unsinn zu rechnen. 1 war das Spiel mit Tag und Nacht, 2 das Bauen im Schuhkarton, 3 das Haus mit fünf Zimmern,
  * 4 das eine offene Haus, 5 das Riesenhaus mit Faust, Pannen und einzelnen Griffen, 6 Horchen, bunte Spuren und die neuen Minispiele,
- * 7 Tunnel zum Laufen, der Garten vor dem Haus und das Spiel im Glas.
+ * 7 Tunnel zum Laufen, der Garten vor dem Haus und das Spiel im Glas, 8 Klettern, Krachmacher, Streiche und Reparieren vor Ort.
  */
-export const PROTOKOLL = 7;
+export const PROTOKOLL = 8;
 export const PFAD = '/ws/schuhkarton';
 /** Raumcode: ohne 0, 1, I, L, O und U, weil Codes vorgelesen und abgetippt werden. */
 export const CODE_ZEICHEN = '23456789ABCDEFGHJKMNPQRSTVWXYZ';
@@ -79,7 +79,7 @@ export const ERSETZT = 4002;
 
 const zahl = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
-const ALIEN_ARTEN: ReadonlySet<string> = new Set<AlienAktion['art']>(['hand', 'greifen', 'schlag', 'horchen', 'reparieren', 'spiel']);
+const ALIEN_ARTEN: ReadonlySet<string> = new Set<AlienAktion['art']>(['hand', 'greifen', 'schlag', 'horchen', 'reparieren', 'aufhoeren', 'spiel']);
 export const rolleVon = (aktion: Aktion): Rolle => (ALIEN_ARTEN.has(aktion.art) ? 'alien' : 'mensch');
 
 const stelle = (v: unknown, anzahl: number): v is number => zahl(v) && Number.isInteger(v) && v >= 0 && v < anzahl;
@@ -105,6 +105,7 @@ function leseZug(roh: unknown): SpielZug | null {
     case 'teller': return stelle(z.teller, SPIEL.teller.anzahl) && zahl(z.um) ? { spiel: 'teller', teller: z.teller, um: z.um } : null;
     case 'buecher': return anteil(z.x) && zahl(z.um) ? { spiel: 'buecher', x: z.x, um: z.um } : null;
     case 'lampe': return stelle(z.nr, SPIEL.lampe.drittel.length) && anteil(z.lang) && anteil(z.kurz) ? { spiel: 'lampe', nr: z.nr, lang: z.lang, kurz: z.kurz } : null;
+    case 'schalter': return stelle(z.nr, SPIEL.schalter.anzahl) ? { spiel: 'schalter', nr: z.nr } : null;
     default: return null;
   }
 }
@@ -155,6 +156,7 @@ export function leseAktion(roh: unknown): Aktion | null {
       return { art: n.art, x: klemme(n.x, GRUND.x0, GRUND.x1), z: klemme(n.z, GRUND.z0, GRUND.z1) };
     case 'schlag': return { art: 'schlag' };
     case 'horchen': return { art: 'horchen' };
+    case 'aufhoeren': return { art: 'aufhoeren' };
     case 'reparieren': {
       const spiel = SPIELE.find((s) => s === n.spiel);
       return spiel ? { art: 'reparieren', spiel } : null;

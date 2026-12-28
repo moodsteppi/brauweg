@@ -4,7 +4,7 @@
  * Menschen dort rund 70 %, zu zweit 75 %, zu dritt 60 % (je 48 Runden). Wer hier dreht, misst vorher und nachher
  * (test/jagd-ausgleich-simulation.ts).
  */
-import type { DurchgangArt, Farbe, Form, KnackArt, Menschenzahl, Muster, SpielArt, Stoerung, Zahlen } from './typen.js';
+import type { KrachArt, DurchgangArt, Farbe, Form, KnackArt, Menschenzahl, Muster, SpielArt, Stoerung, Zahlen } from './typen.js';
 
 /** Takte je Sekunde. Server, Vorhersage im Client und Tests rechnen mit genau diesem Schritt. */
 export const TAKT = 20;
@@ -63,6 +63,22 @@ export const KANTE = {
   dahinter: 0.3,
 } as const;
 
+/** An Hecke, Efeu und Holzstoß im Garten. Langsam, und nur hinauf: Wer dabei die Hand kommen sieht, kann bloß noch loslassen. */
+export const KLETTERN = {
+  /** Meter je Sekunde nach oben. Eine Hecke kostet damit knapp drei Sekunden; wer sie anspringt, spart sich das erste Stück. */
+  hinauf: 0.9,
+  /** Zur Seite, gerade genug, um sich zurechtzurücken. */
+  seite: 0.7,
+  /** Bis zu dieser Höhe heißt Springen noch: hinauf. */
+  ganzUnten: 0.5,
+  /** So gerade muss man auf die Wand zulaufen, um sich festzuhalten (Kosinus). */
+  gerade: 0.5,
+  /** So schnell stößt man sich beim Loslassen von der Wand ab. */
+  abstoss: 2.4,
+  /** Oben sucht man sich seinen Platz: geradeaus oder so weit daneben. */
+  daneben: [0, 0.35, -0.35, 0.7, -0.7] as readonly number[],
+} as const;
+
 // ---------------------------------------------------------------- Durchgänge
 
 export const DURCHGANG = {
@@ -89,8 +105,8 @@ export const TUNNELWERTE = {
 export const GARTENWERTE = {
   /** Im Bach kommt man nur noch so schnell voran. */
   waten: 0.42,
-  /** Wer beim Abpfiff schon draußen ist, hat noch so viele Sekunden bis zum Tor. */
-  nachspiel: 12,
+  /** Wer beim Abpfiff schon draußen ist, hat noch so viele Sekunden bis zum Tor. Das reicht von jedem Ausgang, auch mit einem Sturz von der Hecke. */
+  nachspiel: 24,
 } as const;
 
 export const KASTEN = {
@@ -187,6 +203,26 @@ export const HORCHEN = {
   fehler: 2.5,
 } as const;
 
+// ---------------------------------------------------------------- Krachmacher
+
+export const KRACH = {
+  /** So lange findet einen danach die Schallwelle, auch wenn man stehen bleibt. */
+  laut: 1.5,
+  /** Langsamer bewegt sich niemand: Wer auf der Folie steht, lässt sie nicht platzen. */
+  ruht: 0.4,
+  /** So weit (Bogenmaß) verwackelt die Richtung, bevor sie auf eine von acht gerundet wird. */
+  wackelt: 0.3,
+} as const;
+/**
+ * `wann`: Bei `schnell` kommt man schleichend darüber, bei `immer` nur mit einem Sprung oder außen herum. `hoch`: So hoch muss der Fuß dabei
+ * sein. `pause`: So lange danach ist es still.
+ */
+export const KRACHARTEN: Record<KrachArt, { wann: 'immer' | 'schnell'; hoch: number; pause: number }> = {
+  ente: { wann: 'immer', hoch: 0.3, pause: 2.5 }, folie: { wann: 'immer', hoch: 0.15, pause: 0.9 }, glocke: { wann: 'immer', hoch: 0.35, pause: 2.5 },
+  dosen: { wann: 'immer', hoch: 0.9, pause: 4 }, klavier: { wann: 'immer', hoch: 0.15, pause: 0.6 }, murmeln: { wann: 'immer', hoch: 0.2, pause: 3 },
+  diele: { wann: 'schnell', hoch: 0.15, pause: 1.5 }, kruemel: { wann: 'schnell', hoch: 0.15, pause: 1 },
+};
+
 // ---------------------------------------------------------------- Alien
 
 export const ALIEN = {
@@ -219,8 +255,14 @@ export const ALIEN = {
   /** Anlauf, wenn ein besetztes Glas näher als `lauerNaehe` ist. */
   anlaufLauern: 0.9,
   lauerNaehe: 3,
+  /** Wer klettert, hält sich fest: So lange braucht sie, um ihn abzupflücken, und so lange hat er Zeit, loszulassen. */
+  anlaufKlettern: 0.95,
   griffWeite: 0.9,
+  /** So viel höher oder tiefer darf er am Ende des Anlaufs sein. Ein Sprung reicht nicht, um ihr zu entgehen, ein Sturz von der Hecke schon. */
+  griffHoehe: 1.3,
   fehlgriffPause: 0.8,
+  /** Greift sie an der Hecke daneben, hängt sie so lange in den Ranken. Fast so lange, wie man braucht, um doch noch hinüberzukommen. */
+  rankenPause: 3.6,
   /** Nachdem ihr jemand entwischt ist. */
   entwischtPause: 1.2,
   /** So nah an der Ablage lässt sie los. */
@@ -266,7 +308,12 @@ export const WEG = {
   vorsprung: 9,
   /** Und höchstens so lange. Wer das Minispiel zum ersten Mal sieht, soll nicht in ein Haus zurückkommen, in dem schon alles aufgeschlossen ist. */
   vorsprungHoechstens: 14,
-  dauer: { geht: 2, kommt: 1.5 },
+  /** So nah muss die Hand an dem sein, was kaputt ist. Hinlaufen muss es selbst. */
+  reichweite: 3.2,
+  /** Hinhocken und sich wieder umdrehen. */
+  dauer: { geht: 0.6, kommt: 1.5 },
+  /** Aufhören kann es erst nach so vielen Sekunden, und beim Vorsprung gar nicht. */
+  aufhoeren: 1.5,
   mindestens: 4,
   /** Länger bleibt es nicht: Dann ist es zurück, und die Panne ist noch da. */
   hoechstens: 22,
@@ -286,8 +333,8 @@ export const WEG = {
  */
 export const PANNE = {
   /** Sekunden bis zur ersten, nachdem es zum ersten Mal da ist, und von einer zur nächsten. */
-  erste: { von: 10, bis: 16 },
-  naechste: { von: 30, bis: 42 },
+  erste: { von: 14, bis: 22 },
+  naechste: { von: 42, bis: 56 },
   /** Mehr auf einmal gibt es nicht; die nächste wartet dann. */
   hoechstens: 2,
   /** In so vielen letzten Sekunden der Runde geht nichts mehr kaputt. */
@@ -303,10 +350,21 @@ export const PANNE = {
   langsam: 0.68,
   // spurlos, taub und faustlos brauchen keine Zahl: Dann geht es gar nicht.
 } as const;
-/** Wie jede Panne stört. Sechs Arten für elf Spiele: Sonst müsste man für jede eine neue Regel lernen. */
+/** Was die Menschen selbst anstellen (streich.ts). */
+export const STREICH = {
+  /** So nah muss man an der Stelle stehen. */
+  reichweite: 1.1,
+  /** So lange nach dem Reparieren geht dieselbe Stelle nicht, und so lange nach einem Streich keine andere. */
+  pause: 30, abstand: 12,
+  /** Mehr ist nie auf einmal kaputt, die von allein mitgezählt. */
+  hoechstens: 3,
+  /** Es klickt, klirrt oder quietscht: So lange ist man danach für die Schallwelle zu hören. */
+  laut: 1.5,
+} as const;
+/** Wie jede Panne stört. Sechs Arten für zwölf Spiele: Sonst müsste man für jede eine neue Regel lernen. */
 export const STOERT: Record<SpielArt, Stoerung> = {
   // Das Licht ist aus.
-  kabel: 'dunkel', lampe: 'dunkel',
+  kabel: 'dunkel', lampe: 'dunkel', schalter: 'dunkel',
   // Rauch über dem Boden, und Wasser, das alles wegspült.
   suppe: 'spurlos', rohr: 'spurlos',
   // Es pfeift und klirrt.
@@ -322,7 +380,9 @@ export const STOERT: Record<SpielArt, Stoerung> = {
 export const lichtWeite = (pannen: readonly { spiel: SpielArt }[]): number =>
   pannen.reduce<number>((w, { spiel }) => w * (STOERT[spiel] === 'dunkel' ? PANNE.dunkel : spiel === 'suppe' ? PANNE.rauch : 1), ALIEN.licht);
 
-export const SPIELE: readonly SpielArt[] = ['kessel', 'fliege', 'suppe', 'kabel', 'socken', 'rohr', 'muell', 'katze', 'teller', 'buecher', 'lampe'];
+export const SPIELE: readonly SpielArt[] = ['kessel', 'fliege', 'suppe', 'kabel', 'socken', 'rohr', 'muell', 'katze', 'teller', 'buecher', 'lampe', 'schalter'];
+/** Den Schalter legt nur ein Mensch um; alles andere geht auch von allein kaputt. */
+export const VON_ALLEIN: readonly SpielArt[] = SPIELE.filter((s) => s !== 'schalter');
 /**
  * `abstand`: So viele Sekunden liegen mindestens zwischen zwei guten Zügen, damit ein verändertes Gerät nicht in einem Takt
  * fertig ist. Er liegt weit unter dem, was ein Finger schafft, sonst träfe es auch Züge, die eine stockende Leitung bündelt.
@@ -371,6 +431,7 @@ export const SPIEL = {
     /** Alles in Anteilen der Breite: wo Bücher fallen, wie weit das nächste höchstens weg ist, wie breit der Korb ist und wie viel mehr noch zählt. */
     rand: 0.14, sprung: 0.45, korb: 0.28, nachsicht: 0.02,
   },
+  schalter: { abstand: 0.12, anzahl: 4 },
   /** Anteile der langen und der kurzen Bildseite. Je eine Sicherung in jedem Drittel der langen, die mittlere nicht im Licht, das am Anfang in der Mitte steht. `licht`: Halbmesser, Anteil der kurzen Seite. */
   lampe: { abstand: 0.15, licht: 0.2, drittel: [{ von: 0.1, bis: 0.27 }, { von: 0.4, bis: 0.6 }, { von: 0.7, bis: 0.84 }], kurz: { von: 0.15, bis: 0.84 }, mitteFrei: 0.3 },
 } as const;
@@ -378,7 +439,7 @@ export const SPIEL = {
 // ---------------------------------------------------------------- Glas
 
 export const GLASWERTE = {
-  /** Wird jemand so oft gefangen, hat das Alien gewonnen. */
+  /** Wer so oft gefangen wurde, ist raus: Das Alien behält ihn als Haustier. Die anderen spielen weiter. */
   leben: 3,
   /** Nach so vielen Sekunden geht es von selbst auf; ist niemand mehr frei, der helfen könnte, schon nach `alleDrin`. */
   dauer: 25,

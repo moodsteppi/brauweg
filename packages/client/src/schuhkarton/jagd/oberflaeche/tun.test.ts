@@ -2,11 +2,11 @@
  * Hält der Knopf, was er verspricht? Die Beschriftung kommt aus der Sicht, gedrückt wird in einer echten Runde, und was dabei
  * geschah, steht danach in ihrer Welt.
  */
-import { DURCHGAENGE, GLAESER, GLASMASS, KAESTEN, KASTENMASS } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DURCHGAENGE, GLAESER, GLASMASS, KAESTEN, KASTENMASS, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { beginneGang } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import { untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
-import type { DurchgangArt, DurchgangZustand, Mensch, MenschSicht, Punkt3, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { DurchgangArt, DurchgangZustand, Mensch, MenschSicht, Punkt3, Sicht, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { versetze } from '@brauweg/schuhkarton-kern/jagd/welt';
 import { GLASWERTE } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { describe, expect, it } from 'vitest';
@@ -23,11 +23,13 @@ const blick = (r: Runde, f: Mensch): { sicht: Sicht; ich: MenschSicht } => {
 };
 const sagt = (r: Runde, f: Mensch): TatArt => { const { sicht, ich } = blick(r, f); return wasTutTun(sicht, ich).art; };
 
+const STREICHTAT: Partial<Record<SpielArt, TatArt>> = { schalter: 'licht', teller: 'klirren', rohr: 'hahn' };
 /** Drückt einmal und liest ab, was dabei geschehen ist, in denselben Worten wie der Knopf. */
 function druecke(r: Runde, f: Mensch): TatArt {
-  const vorher = { gang: f.gang, zustand: f.zustand, unten: untenDrin(f.y) };
+  const vorher = { gang: f.gang, zustand: f.zustand, unten: untenDrin(f.y) }, pannen = r.welt.alien.pannen.length;
   r.handeln(f.sitz, { art: 'tun' });
   if (f.gang && f.gang !== vorher.gang) return vorher.unten ? 'hinauf' : DURCHGAENGE[f.gang.nr]!.art;
+  if (r.welt.alien.pannen.length > pannen) return STREICHTAT[r.welt.alien.pannen.at(-1)!.spiel]!;
   if (f.zustand === vorher.zustand) return 'nichts';
   return f.zustand === 'befreit' ? 'befreien' : f.zustand === 'knackt' ? 'knacken' : 'nichts';
 }
@@ -73,6 +75,13 @@ describe('Ein Druck tut, was auf dem Knopf steht', () => {
     ['gitter', '', (s) => s.vor('gitter', 'offen')],
     ['befreien', '', (s) => { versetze(s.f, AM_GLAS); s.insGlas(s.g); }],
     ['nichts', 'am leeren Glas', (s) => versetze(s.f, AM_GLAS)],
+    ...(['licht', 'klirren', 'hahn'] as const).flatMap((tat, nr): [TatArt, string, (s: Szene) => void][] => {
+      const am = (s: Szene): void => versetze(s.f, { x: STREICHE[nr]!.x, y: 0, z: STREICHE[nr]!.z });
+      return [
+        [tat, 'ein Streich', am],
+        ['nichts', `${tat}, aber das ist schon kaputt`, (s) => { am(s); s.welt.alien.pannen.push({ spiel: STREICHE[nr]!.spiel, seit: 0 }); }],
+      ];
+    }),
   ])('%s %s', (soll, _wo, baue) => {
     const s = szene();
     baue(s);
@@ -128,7 +137,7 @@ it('ganze Runden: Beschriftung und Wirkung stimmen immer überein', () => {
     const r = neueRunde(menschen, startwert, true), zufall = zufallAus(startwert);
     for (r.schritt(); !r.vorbei; r.schritt()) {
       const f = r.welt.menschen[Math.floor(zufall() * menschen)]!;
-      if (zufall() > 0.06 || f.ort === 'frei') continue;
+      if (zufall() > 0.06 || f.ort !== 'haus') continue;
       // Der Computergegner lässt für diesen einen Druck los und spielt danach weiter.
       r.setzeBot(f.sitz, false);
       const { sicht, ich } = blick(r, f), tat = wasTutTun(sicht, ich), getan = druecke(r, f), wo = `Startwert ${startwert}, Takt ${r.welt.takt}, Mensch ${f.id}`;

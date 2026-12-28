@@ -12,31 +12,29 @@ import { Figuren, haltungAus } from './figuren';
 import { Freiblick, mitFreiblick } from './freiblick';
 import { Alienkamera } from './kamera';
 import { JAGDMODELLE } from './modelle/auswahl';
+import { KOERBCHEN } from './modelle/koerbchen';
 import { Jagdvorrat } from './modelle/vorrat';
 import { Pflichtblende } from './pflichtblende';
 import type { Ablaufbild } from './spielablauf';
 
 describe('Pflichtblende', () => {
-  const lauf = (b: Pflichtblende, n: number, fort: boolean, stufe: 'geht' | 'weg' | 'kommt' | null) => { let da = true; for (let i = 0; i < n; i++) da = b.bild(1 / 60, fort, stufe); return da; };
-  it('ist zu, bevor das Alien weg ist, und geht erst nach einem frischen Bild auf', () => {
-    const halter = document.createElement('div'), b = new Pflichtblende(halter);
-    expect(lauf(b, 5, false, null)).toBe(true);
-    expect(b.platz.style.visibility).toBe('hidden');
-    expect(lauf(b, 30, true, 'geht')).toBe(false);
-    expect([b.dichte, Number(b.platz.style.opacity)]).toEqual([1, 1]);
-    lauf(b, 5, true, 'kommt');
-    // Das erste Bild danach wird gezeichnet, aber noch ganz verdeckt.
-    expect(b.bild(1 / 60, false, null)).toBe(true);
-    expect(b.dichte).toBe(1);
-    lauf(b, 40, false, null);
-    expect([b.dichte, b.platz.style.visibility]).toEqual([0, 'hidden']);
-    b.entsorgen();
-    expect(halter.children).toHaveLength(0);
+  const lauf = (b: Pflichtblende, n: number, fort: boolean, stufe: 'geht' | 'weg' | 'kommt' | null): number => { let da = 0; for (let i = 0; i < n; i++) if (b.bild(1 / 60, fort, stufe)) da++; return da; };
+  it('zeichnet noch, bis die Kamera steht, lässt das letzte Bild dann stehen und geht beim Umdrehen weiter', () => {
+    const b = new Pflichtblende();
+    expect(lauf(b, 5, false, null)).toBe(5);
+    const noch = lauf(b, 180, true, 'geht');
+    expect(noch).toBeGreaterThan(30); expect(noch).toBeLessThan(60);
+    expect(lauf(b, 60, true, 'weg')).toBe(0);
+    expect(lauf(b, 5, true, 'kommt')).toBe(5);
+    expect(lauf(b, 5, false, null)).toBe(5);
+    // Beim nächsten Mal von vorn.
+    expect(lauf(b, 180, true, 'geht')).toBe(noch);
   });
-  it('wer mitten im Minispiel dazukommt, sieht das Haus keinen Augenblick', () => {
-    const b = new Pflichtblende(document.createElement('div'));
-    b.bild(1 / 60, true, 'weg');
-    expect(b.dichte).toBe(1);
+  it('wer das Handy dabei dreht, sieht das Haus trotzdem: Danach kommt noch genau ein Bild', () => {
+    const b = new Pflichtblende();
+    lauf(b, 200, true, 'weg');
+    b.nochmal();
+    expect(lauf(b, 10, true, 'weg')).toBe(1);
   });
 });
 
@@ -45,6 +43,7 @@ describe('Haltung der Menschen', () => {
     for (const zustand of ['steht', 'laeuft', 'quetscht', 'kriecht', 'knackt', 'befreit'] as const) expect(haltungAus({ zustand, tempo: 3, amBoden: true })).toEqual({ name: zustand, tempo: 3 });
     expect(haltungAus({ zustand: 'zieht_hoch', tempo: 0, amBoden: false, hoch: 0.7 }).tempo).toBeCloseTo(2);
   });
+  it('klettern sieht nach Klettern aus', () => { expect(haltungAus({ zustand: 'klettert', tempo: 0, amBoden: false })).toEqual({ name: 'klettert', tempo: 0 }); });
   it('wer umgeworfen wird, rudert in der Luft und liegt danach, bis die Zeit um ist', () => {
     expect(haltungAus({ zustand: 'geworfen', tempo: 7, amBoden: false, rest: 1 })).toEqual({ name: 'fliegt', tempo: 7 });
     expect(haltungAus({ zustand: 'geworfen', tempo: 2, amBoden: true, rest: 0.4 })).toEqual({ name: 'liegt', tempo: 0.4 });
@@ -145,12 +144,30 @@ describe('Alien führen', () => {
   });
 });
 
+describe('Behalten', () => {
+  it('wer raus ist, sitzt in seinem Körbchen auf dem Sofa, auch wenn die Sicht ihn nicht mehr als Figur nennt; aus dem Tunnel sieht man ihn nicht', () => {
+    const v = new Jagdvorrat('niedrig');
+    while (v.schritt());
+    const zeige = (lage: 'haus' | 'raus', unten = false): { da: boolean; ort: number[] } => {
+      const f = new Figuren(v.menschen), ich = { id: 0, x: 40, y: 0, z: 30, winkel: 0, tempo: 0, vy: 0, amBoden: true, zustand: 'steht', gang: null, imGlas: null, blinkt: false };
+      const s = { ich: { mensch: 0, rolle: 'mensch' }, glaeser: [], stand: [{ id: 0, lage: 'haus', faenge: 0 }, { id: 1, lage, faenge: lage === 'raus' ? 3 : 0 }], ...HAUSSTAND, menschen: [ich] } as unknown as Sicht;
+      f.stelle({ von: s, bis: s, neu: s, t: 1, eigen: null } as unknown as Ablaufbild, 0.016, () => false, true, festmacher()(HAUSSTAND), unten);
+      const { visible, position } = v.menschen.get(1)!.gruppe;
+      return { da: visible, ort: position.toArray() };
+    };
+    expect(zeige('haus').da).toBe(false);
+    expect(zeige('raus', true).da).toBe(false);
+    expect(zeige('raus')).toEqual({ da: true, ort: [KOERBCHEN[1].x, KOERBCHEN[1].y, KOERBCHEN[1].z] });
+    v.entsorgen();
+  });
+});
+
 describe('Schattenfleck unter der Figur', () => {
   const flecken = (m: object): Figuren['flecken'] => {
     const v = new Jagdvorrat('niedrig');
     while (v.schritt());
     const f = new Figuren(v.menschen);
-    const s = { ich: { mensch: null }, glaeser: [], ...HAUSSTAND, menschen: [{ id: 1, x: 8, y: 0, z: 16, winkel: 0, tempo: 0, vy: 0, amBoden: true, zustand: 'steht', gang: null, imGlas: null, blinkt: false, ...m }] } as unknown as Sicht;
+    const s = { ich: { mensch: null }, glaeser: [], stand: [], ...HAUSSTAND, menschen: [{ id: 1, x: 8, y: 0, z: 16, winkel: 0, tempo: 0, vy: 0, amBoden: true, zustand: 'steht', gang: null, imGlas: null, blinkt: false, ...m }] } as unknown as Sicht;
     f.stelle({ von: s, bis: s, neu: s, t: 1, eigen: null } as unknown as Ablaufbild, 0.016, () => false, true, festmacher()(HAUSSTAND));
     v.entsorgen();
     return f.flecken;

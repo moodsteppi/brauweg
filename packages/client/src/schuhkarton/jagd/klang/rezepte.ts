@@ -19,13 +19,14 @@ export const KLANGNAMEN = [
   'dielen', 'klappe', 'gitter',
   'nesteln', 'knack_gut', 'knack_fehler', 'riegel', 'schluessel', 'schluessel_alle', 'ausgang_offen',
   'horchen', 'echo', 'echo_unten', 'scheppern',
+  'ente_quietscht', 'diele_knarrt', 'gloeckchen', 'folie_knallt', 'kruemel_knirschen', 'dosen_fallen', 'klavier_klimpert', 'murmeln_rollen', 'laerm', 'streich',
   'moebel_hoch', 'moebel_hin', 'karton_hoch', 'karton_hin', 'weggeweht',
   'schlag_anlauf', 'einschlag', 'holz_bricht', 'pappe_reisst', 'tasse_zerspringt', 'stoff_platzt', 'geworfen',
-  'griff_anlauf', 'fehlgriff', 'gegriffen', 'entwischt', 'zappeln', 'glas_zu', 'glas_riss', 'glas_daneben', 'aufschrauben', 'befreit',
-  'sprung', 'landung', 'bekleckst', 'ausbruch', 'entkommen', 'endspurt',
-  'sieg_mensch', 'niederlage_mensch', 'sieg_alien', 'niederlage_alien',
+  'griff_anlauf', 'fehlgriff', 'ranken_halten', 'gegriffen', 'entwischt', 'zappeln', 'glas_zu', 'haustier', 'glas_riss', 'glas_daneben', 'aufschrauben', 'befreit',
+  'sprung', 'landung', 'klettern', 'bekleckst', 'ausbruch', 'entkommen', 'endspurt',
+  'sieg_mensch', 'niederlage_mensch', 'sieg_alien', 'niederlage_alien', 'halb_gewonnen',
   'panne_kessel', 'panne_fliege', 'panne_suppe', 'panne_kabel', 'panne_socken',
-  'panne_rohr', 'panne_teller', 'panne_katze', 'panne_muell', 'panne_buecher', 'panne_lampe', 'kessel_pfeift', 'behoben',
+  'panne_rohr', 'panne_teller', 'panne_katze', 'panne_muell', 'panne_buecher', 'panne_lampe', 'panne_schalter', 'kessel_pfeift', 'behoben',
   'alien_geht', 'alien_kommt', 'alien_da', 'alien_schritt', 'alien_schritt_selbst',
   'spiel_gut', 'spiel_fehler', 'spiel_geschafft',
 ] as const;
@@ -48,6 +49,8 @@ export interface Klang {
   pause: number;
   /** Nachrichten an den Spieler kommen aus der Mitte, alles andere aus dem Haus. */
   mitte?: boolean;
+  /** So lange tritt die Musik einen Schritt zurück: für eine Nachricht, die niemand überhören soll. */
+  platz?: true;
   /** Auch für das Alien zu hören, während es weg ist. Alles ohne dieses Feld verriete ihm etwas aus dem Haus. */
   imHaus?: true;
   /**
@@ -118,6 +121,19 @@ function kruemel(r: Zufall, dauer: number, n: number): [number, number][] {
   return folge;
 }
 
+/** Ein Bund Schlüssel, dreimal geschüttelt: viele kleine helle Metalltöne, die nicht zueinander passen. */
+function schluesselbund(r: Zufall, ab: number): Schicht[] {
+  const folge = [[0, 0.8], [0.045, 0.5], [0.085, 0.65], [0.15, 1], [0.195, 0.6], [0.235, 0.7], [0.31, 0.9], [0.35, 0.5]] as const, dauer = 0.55;
+  const toene = (hz: number): Bahn => folge.flatMap(([t]) => { const f = streue(r, hz, 0.16); return [[t, f], [t + 0.03, f]] as const; });
+  return [
+    { quelle: 'triangle', ab, dauer, laut: 1, hoehe: toene(2500), huelle: schlaege(folge, 0.09, dauer) },
+    { quelle: 'sine', ab, dauer, laut: 0.8, hoehe: toene(3900), huelle: schlaege(folge, 0.07, dauer) },
+    { quelle: 'rauschen', ab, dauer, laut: 0.4, huelle: schlaege(folge, 0.02, dauer), filter: { art: 'highpass', q: 0.8, bahn: [[0, 4200], [dauer, 4600]] } },
+  ];
+}
+/** So lange (s) wartet der Schlüsselbund auf das Schloss davor. */
+const HOLT = 0.45;
+
 /** So hoch pfeift der Kessel (Hz), beim ersten Mal und danach gleich, sonst klänge es nach zweien. */
 const PFIFF = 2050;
 /** So lange (s) lässt das Bild ein Ding aus der Hand herunter (HEBEN in modelle/dinge.ts). Früher darf es nicht rumsen. */
@@ -187,17 +203,17 @@ export const KLAENGE: Record<Klangname, Klang> = {
     ],
   },
   schluessel: {
-    stufe: 'laut', wichtig: 5, pause: 0.3,
-    // Es funkelt aus dem Kästchen. Der letzte Riegel springt im selben Augenblick auf: Erst schnappt er, dann führt das hier seine
-    // zwei Töne weiter.
-    baue: () => [kalimba(84, 0.24, 0.2, 0.8), kalimba(88, 0.31, 0.2, 0.9), kalimba(91, 0.38, 0.2, 0.9), kalimba(96, 0.45, 0.5), perk('sine', midiHz(103), midiHz(103), 0.35, 0.3, 0.56)],
+    stufe: 'laut', wichtig: 5, pause: 0.3, platz: true,
+    // Geschafft, er ist dein! Der letzte Riegel springt im selben Augenblick auf, deshalb wartet das hier, bis dessen Schloss am Boden liegt und
+    // die Karte zu ist: Dann klimpert der Schlüsselbund, und drei Bläsertöne sagen, dass es etwas wert war.
+    baue: (r) => [...schluesselbund(r, HOLT), blaeser(72, HOLT + 0.42, 0.13, 0.6), blaeser(76, HOLT + 0.56, 0.13, 0.6), blaeser(84, HOLT + 0.7, 0.6, 0.7), kalimba(96, HOLT + 0.7, 0.7, 0.8)],
   },
   schluessel_alle: {
-    stufe: 'laut', wichtig: 5, pause: 1, mitte: true,
+    stufe: 'laut', wichtig: 5, pause: 1, mitte: true, platz: true,
     // Der letzte, der noch fehlte. Eine Nachricht an alle, gleich wo sie stecken: Jetzt gehen die Ausgänge.
-    baue: () => [
-      kalimba(84, 0.24, 0.18, 0.8), kalimba(88, 0.31, 0.18, 0.9), kalimba(91, 0.38, 0.18, 0.9), kalimba(96, 0.45, 0.2),
-      blaeser(72, 0.6, 0.16, 0.5), blaeser(76, 0.6, 0.16, 0.45), blaeser(79, 0.8, 0.7, 0.5), blaeser(84, 0.8, 0.7, 0.45), kalimba(96, 0.8, 0.7, 0.8), perk('sine', midiHz(103), midiHz(103), 0.5, 0.3, 0.92),
+    baue: (r) => [
+      ...schluesselbund(r, HOLT), blaeser(72, HOLT + 0.42, 0.13, 0.6), blaeser(76, HOLT + 0.56, 0.13, 0.6), blaeser(79, HOLT + 0.7, 0.13, 0.6),
+      blaeser(79, HOLT + 0.9, 0.9, 0.5), blaeser(84, HOLT + 0.9, 0.9, 0.55), kalimba(96, HOLT + 0.9, 0.8, 0.8), perk('sine', midiHz(103), midiHz(103), 0.6, 0.35, HOLT + 1.02),
     ],
   },
   ausgang_offen: {
@@ -244,6 +260,104 @@ export const KLAENGE: Record<Klangname, Klang> = {
     stufe: 'laut', wichtig: 5, pause: 0.4, mitte: true,
     // Blech fällt hin und trudelt immer schneller aus.
     baue: (r) => blech(streue(r, 470, 0.05), [[0, 1], [0.2, 0.75], [0.35, 0.6], [0.46, 0.45], [0.54, 0.35], [0.6, 0.25]], 0.058, 0.68, 1700),
+  },
+
+  // ------------------------------------------------------------ Krachmacher: Menschen hören, was es war, das Alien nur, woher
+  ente_quietscht: {
+    stufe: 'mittel', wichtig: 4, pause: 0.2,
+    // Quiiietsch, und beim Loslassen holt sie noch einmal Luft.
+    baue: (r) => {
+      const h = streue(r, 980, 0.07);
+      return ([[0, 0.17, 1, 1.75, 1.3], [0.2, 0.13, 1.5, 1.1, 0.9]] as const).flatMap(([ab, dauer, von, mitte, bis], i): Schicht[] => [
+        { quelle: 'sawtooth', ab, dauer, laut: 0.9 - i * 0.3, hoehe: [[0, h * von], [dauer * 0.4, h * mitte], [dauer, h * bis]], huelle: bogen(dauer, 0.012, 0.05), filter: { art: 'bandpass', q: 1.4, bahn: [[0, 1500], [dauer * 0.4, 2700], [dauer, 1800]] } },
+        zisch('bandpass', 2400, 1800, 1, dauer, 0.35, ab, 0.02),
+      ]);
+    },
+  },
+  diele_knarrt: {
+    stufe: 'mittel', wichtig: 4, pause: 0.2,
+    // Das Holz gibt nach und zieht sich lang, dann knackt es.
+    baue: (r) => { const h = streue(r, 210, 0.08); return [
+      { quelle: 'sawtooth', ab: 0, dauer: 0.5, laut: 1, hoehe: [[0, h], [0.2, h * 1.35], [0.38, h * 1.1], [0.5, h * 1.25]], huelle: ruckeln(r, 0.5, 11, 0.12), filter: { art: 'bandpass', q: 4, bahn: [[0, 950], [0.2, 1500], [0.5, 1050]] } },
+      klack(streue(r, 480, 0.06), 0.46, 0.8, 0.09),
+    ]; },
+  },
+  gloeckchen: {
+    stufe: 'mittel', wichtig: 4, pause: 0.2,
+    // Die Schnur zuckt, und alle Glöckchen daran bimmeln durcheinander.
+    baue: (r) => {
+      const folge = [0, 0.06, 0.13, 0.19, 0.28, 0.36, 0.47, 0.6].map((t, i) => [t, 1 - i * 0.09] as const), h = streue(r, 2150, 0.04), stufen = [1, 1.26, 0.94, 1.5, 1.12, 1.26, 0.94, 1.12];
+      return [
+        { quelle: 'sine', ab: 0, dauer: 0.95, laut: 1, hoehe: folge.flatMap(([t], i) => [[t, h * stufen[i]!], [t + 0.05, h * stufen[i]!]] as const), huelle: schlaege(folge, 0.3, 0.95) },
+        { quelle: 'triangle', ab: 0, dauer: 0.95, laut: 0.4, hoehe: folge.flatMap(([t], i) => [[t, h * 0.62 * stufen[7 - i]!], [t + 0.05, h * 0.62 * stufen[7 - i]!]] as const), huelle: schlaege(folge, 0.12, 0.95) },
+      ];
+    },
+  },
+  folie_knallt: {
+    stufe: 'mittel', wichtig: 4, pause: 0.2,
+    // Luftpolster: erst eins, dann eine ganze Reihe.
+    baue: (r) => {
+      const folge = [0, 0.09, 0.13, 0.2, 0.24, 0.31, 0.42].map((t) => [t + r() * 0.01, 0.6 + r() * 0.4] as const), h = streue(r, 760, 0.08);
+      return [
+        { quelle: 'triangle', ab: 0, dauer: 0.5, laut: 1, hoehe: folge.flatMap(([t]) => { const f = streue(r, h, 0.2); return [[t, f * 1.6], [t + 0.02, f * 0.7]] as const; }), huelle: schlaege(folge, 0.035, 0.5) },
+        { quelle: 'rauschen', ab: 0, dauer: 0.5, laut: 1, huelle: schlaege(folge, 0.022, 0.5), filter: { art: 'bandpass', q: 0.9, bahn: [[0, 1900], [0.5, 2300]] } },
+      ];
+    },
+  },
+  kruemel_knirschen: {
+    stufe: 'mittel', wichtig: 3, pause: 0.2,
+    // Cornflakes unter der Sohle.
+    baue: (r) => [
+      { quelle: 'rauschen', ab: 0, dauer: 0.36, laut: 1, huelle: ruckeln(r, 0.36, 9, 0.08), filter: { art: 'bandpass', q: 1, bahn: [[0, 2100], [0.36, 3100]] } },
+      { quelle: 'triangle', ab: 0, dauer: 0.36, laut: 0.35, hoehe: [[0, 640], [0.36, 520]], huelle: ruckeln(r, 0.36, 9, 0.05) },
+    ],
+  },
+  dosen_fallen: {
+    stufe: 'laut', wichtig: 4, pause: 0.3,
+    // Der Turm kippt: Eine Dose nach der anderen springt über den Boden, und die letzte rollt aus.
+    baue: (r) => {
+      const [ton, hell, rassel] = blech(streue(r, 610, 0.05), [[0, 0.7], [0.1, 1], [0.17, 0.75], [0.3, 0.9], [0.38, 0.6], [0.52, 0.7], [0.63, 0.4], [0.78, 0.45], [0.88, 0.25]], 0.075, 1.05, 2700) as [Schicht, Schicht, Schicht];
+      return [ton, hell, rassel, { quelle: 'rauschen', ab: 0.6, dauer: 0.7, laut: 0.35, huelle: ruckeln(r, 0.7, 7, 0.35).map(([t, w]) => [t, w * (1 - t)] as const), filter: { art: 'bandpass', q: 2, bahn: [[0, 1300], [0.7, 900]] } }];
+    },
+  },
+  klavier_klimpert: {
+    stufe: 'mittel', wichtig: 4, pause: 0.12,
+    // Die Klaviermatte aus dem Kinderzimmer: drei Tasten, wie sie gerade unter den Fuß kommen.
+    baue: (r) => {
+      const leiter = [72, 74, 76, 77, 79, 81, 83, 84], ab = Math.floor(r() * 5), taste = (midi: number, um: number): Schicht =>
+        ({ quelle: 'square', ab: um, dauer: 0.24, laut: 0.8, hoehe: [[0, midiHz(midi)], [0.24, midiHz(midi)]], huelle: [[0, 0], [0.008, 1], [0.08, 0.6], [0.24, 0]], filter: { art: 'lowpass', q: 0.9, bahn: [[0, 3200], [0.24, 1500]] } });
+      return [taste(leiter[ab]!, 0), taste(leiter[ab + 1 + Math.floor(r() * 2)]!, 0.1), taste(leiter[ab + 3]! - 1, 0.21)];
+    },
+  },
+  murmeln_rollen: {
+    stufe: 'mittel', wichtig: 4, pause: 0.2,
+    // Sie klicken aneinander und kullern in alle Richtungen davon.
+    baue: (r) => {
+      const klicks: [number, number][] = [0, 0.05, 0.09, 0.17, 0.22, 0.34, 0.43, 0.58, 0.7].map((t, i) => [t, (1 - i * 0.08) * (0.7 + r() * 0.3)]);
+      return [
+        { quelle: 'sine', ab: 0, dauer: 0.85, laut: 1, hoehe: klicks.flatMap(([t]) => { const f = streue(r, 1900, 0.22); return [[t, f], [t + 0.02, f]] as const; }), huelle: schlaege(klicks, 0.03, 0.85) },
+        { quelle: 'rauschen', ab: 0.05, dauer: 0.8, laut: 0.7, huelle: ruckeln(r, 0.8, 14, 0.5).map(([t, w]) => [t, w * (1 - t)] as const), filter: { art: 'bandpass', q: 2.2, bahn: [[0, 1150], [0.8, 700]] } },
+      ];
+    },
+  },
+  laerm: {
+    stufe: 'laut', wichtig: 5, pause: 0.35,
+    // Was das Alien davon hört: irgendwo rumpelt es, dumpf wie durch eine Wand. Was es war, bleibt offen, nur die Seite stimmt.
+    baue: (r) => {
+      const h = streue(r, 430, 0.05), folge = [[0, 1], [0.13, 0.7], [0.21, 0.85]] as const;
+      return [
+        { quelle: 'triangle', ab: 0, dauer: 0.42, laut: 1, hoehe: [[0, h * 1.25], [0.42, h * 0.8]], huelle: schlaege(folge, 0.13, 0.42) },
+        { quelle: 'rauschen', ab: 0, dauer: 0.42, laut: 1, huelle: schlaege(folge, 0.1, 0.42), filter: { art: 'bandpass', q: 0.8, bahn: [[0, 900], [0.42, 620]] } },
+      ];
+    },
+  },
+  streich: {
+    stufe: 'laut', wichtig: 5, pause: 0.5,
+    // Die Schnur schnalzt, und jemand kichert in sich hinein: Das war Absicht.
+    baue: (r) => [
+      zisch('bandpass', 1300, 2900, 1.2, 0.1, 0.7, 0, 0.05), klack(streue(r, 880, 0.05), 0.09, 1, 0.07),
+      ...[0.24, 0.37, 0.5].map((ab, i): Schicht => ({ quelle: 'triangle', ab, dauer: 0.1, laut: 0.8 - i * 0.12, hoehe: [[0, midiHz(88 - i * 2)], [0.1, midiHz(84 - i * 2)]], huelle: bogen(0.1, 0.008, 0.05) })),
+    ],
   },
 
   // ------------------------------------------------------------ Dinge heben und wegwehen
@@ -400,6 +514,14 @@ export const KLAENGE: Record<Klangname, Klang> = {
       perk('triangle', midiHz(74), midiHz(66), 0.3, 0.6, 0.2),
     ],
   },
+  ranken_halten: {
+    stufe: 'laut', wichtig: 4, pause: 0.3,
+    // Die Hand fährt ins Grün: Es rauscht und knackt, dann reißt sie sich los.
+    baue: (r) => [
+      { quelle: 'rauschen', ab: 0, dauer: 0.5, laut: 1, huelle: ruckeln(r, 0.5, 10, 0.3), filter: { art: 'bandpass', q: 0.8, bahn: [[0, 2700], [0.5, 1500]] } },
+      ...[0.05, 0.19, 0.33].map((ab) => klack(streue(r, 760, 0.15), ab, 0.8, 0.05)), perk('triangle', midiHz(74), midiHz(66), 0.3, 0.6, 0.45),
+    ],
+  },
   gegriffen: {
     stufe: 'laut', wichtig: 5, pause: 0.4,
     // Zack und ab nach oben: kurzer Schnapper, dann zwei fallende Töne.
@@ -421,6 +543,14 @@ export const KLAENGE: Record<Klangname, Klang> = {
   },
 
   // ------------------------------------------------------------ Glas
+  haustier: {
+    stufe: 'laut', wichtig: 5, pause: 0.6, mitte: true, platz: true,
+    // Gleich nach dem Deckel: Das Halsband klickt zu, sein Glöckchen bimmelt, und zwei Töne sinken bedauernd ab.
+    baue: () => [
+      ...plumps(420, 0.08, 0.4, 0.3), perk('sine', midiHz(100), midiHz(100), 0.4, 0.5, 0.4), perk('sine', midiHz(100), midiHz(100), 0.5, 0.4, 0.54), perk('sine', midiHz(96), midiHz(96), 0.7, 0.35, 0.68),
+      blaeser(64, 0.62, 0.3, 0.5), blaeser(59, 0.96, 0.8, 0.5, 0.3),
+    ],
+  },
   glas_zu: {
     stufe: 'laut', wichtig: 5, pause: 0.4,
     // Der Deckel schlägt auf und schraubt sich zu.
@@ -467,6 +597,14 @@ export const KLAENGE: Record<Klangname, Klang> = {
   landung: {
     stufe: 'leise', wichtig: 1, pause: 0.1, reicht: 24,
     baue: (r) => { const h = streue(r, 230, 0.12); return [...plumps(h, 0.11, 1), klack(h * 2.4, 0.02, 0.35, 0.05)]; },
+  },
+  klettern: {
+    stufe: 'mittel', wichtig: 2, pause: 0.5, reicht: 26,
+    // Hand über Hand durchs Laub, solange jemand hängt. Jeder Zug raschelt, und ein Ästchen knackt.
+    baue: (r) => [
+      { quelle: 'rauschen', ab: 0, dauer: 0.2, laut: 1, huelle: ruckeln(r, 0.2, 4, 0.2), filter: { art: 'bandpass', q: 0.9, bahn: [[0, 1900], [0.2, 3000]] } },
+      { quelle: 'rauschen', ab: 0.26, dauer: 0.2, laut: 0.8, huelle: ruckeln(r, 0.2, 4, 0.2), filter: { art: 'bandpass', q: 0.9, bahn: [[0, 2600], [0.2, 1800]] } }, klack(streue(r, 700, 0.15), 0.1 + r() * 0.25, 0.6, 0.04),
+    ],
   },
   bekleckst: {
     stufe: 'leise', wichtig: 2, pause: 0.2, reicht: 24,
@@ -518,6 +656,14 @@ export const KLAENGE: Record<Klangname, Klang> = {
     baue: () => [
       blaeser(67, 0, 0.34, 0.5), blaeser(64, 0.38, 0.34, 0.5), blaeser(62, 0.76, 0.34, 0.5), blaeser(60, 1.14, 1, 0.5, 0.3),
       kalimba(60, 0, 0.7, 0.45), kalimba(55, 0.76, 0.4, 0.45), kalimba(55, 1.14, 1, 0.5), kalimba(64, 1.3, 0.9, 0.4),
+    ],
+  },
+  halb_gewonnen: {
+    stufe: 'laut', wichtig: 5, pause: 2, mitte: true, imHaus: true,
+    // Beginnt wie der Sieg, bleibt oben hängen und setzt sich dann achselzuckend: nicht verloren, nicht gewonnen. Für beide Seiten derselbe.
+    baue: () => [
+      kalimba(67, 0, 0.3), kalimba(72, 0.12, 0.3), kalimba(76, 0.24, 0.3), blaeser(79, 0.38, 0.4, 0.5), blaeser(77, 0.86, 0.24, 0.45), blaeser(74, 1.14, 0.24, 0.45), blaeser(76, 1.42, 1, 0.5, 0.3),
+      kalimba(60, 0.86, 0.5, 0.6), kalimba(55, 1.14, 0.5, 0.6), kalimba(60, 1.42, 1, 0.7), kalimba(67, 1.5, 0.9, 0.5),
     ],
   },
   sieg_alien: {
@@ -687,6 +833,18 @@ export const KLAENGE: Record<Klangname, Klang> = {
       ];
     },
   },
+  panne_schalter: {
+    stufe: 'laut', wichtig: 5, pause: 2, mitte: true, imHaus: true,
+    // Vier Schalter klappen nacheinander um, bei jedem geht ein Zimmer aus: Das Summen fällt Stufe um Stufe.
+    baue: (r) => {
+      const folge = [[0, 1], [0.16, 0.95], [0.32, 0.9], [0.48, 1]] as const, h = streue(r, 980, 0.04);
+      return [
+        { quelle: 'triangle', ab: 0, dauer: 0.62, laut: 1, hoehe: folge.flatMap(([t], i) => [[t, h * (1 - i * 0.12)], [t + 0.04, h * (0.8 - i * 0.1)]] as const), huelle: schlaege(folge, 0.06, 0.62) },
+        { quelle: 'rauschen', ab: 0, dauer: 0.62, laut: 0.8, huelle: schlaege(folge, 0.03, 0.62), filter: { art: 'bandpass', q: 1.2, bahn: [[0, 2800], [0.62, 2100]] } },
+        { quelle: 'sawtooth', ab: 0, dauer: 1.2, laut: 0.6, hoehe: [[0, 240], [0.15, 238], [0.17, 200], [0.31, 199], [0.33, 160], [0.47, 158], [0.5, 120], [1.2, 48]], huelle: [[0, 0], [0.03, 0.9], [0.5, 0.9], [1.2, 0]], filter: { art: 'bandpass', q: 0.8, bahn: [[0, 900], [1.2, 300]] } },
+      ];
+    },
+  },
   behoben: {
     stufe: 'mittel', wichtig: 4, pause: 0.5, mitte: true, imHaus: true,
     // Es schnappt ein und läuft wieder.
@@ -694,10 +852,10 @@ export const KLAENGE: Record<Klangname, Klang> = {
   },
   alien_geht: {
     stufe: 'mittel', wichtig: 4, pause: 1, mitte: true, imHaus: true,
-    // Es brummt missmutig und greift nach dem klappernden Werkzeug. Die Schritte danach macht sein Körper selbst.
+    // Es ist schon da: hockt sich hin, brummt missmutig und klappt den Werkzeugkasten auf.
     baue: (r) => [
-      { quelle: 'sawtooth', ab: 0, dauer: 0.5, laut: 0.9, hoehe: beben([[0, 262], [0.12, 280], [0.5, 165]], 6, 0.015), huelle: bogen(0.5, 0.05, 0.2), filter: { art: 'lowpass', q: 1.6, bahn: [[0, 700], [0.15, 1500], [0.5, 500]] } },
-      ...blech(streue(r, 560, 0.05), [[0, 0.8], [0.1, 0.5], [0.24, 0.65], [0.33, 0.3]], 0.08, 0.45, 2300, 0.45),
+      { quelle: 'sawtooth', ab: 0, dauer: 0.34, laut: 0.9, hoehe: beben([[0, 262], [0.08, 280], [0.34, 175]], 6, 0.015), huelle: bogen(0.34, 0.04, 0.14), filter: { art: 'lowpass', q: 1.6, bahn: [[0, 700], [0.1, 1500], [0.34, 500]] } },
+      ...blech(streue(r, 560, 0.05), [[0, 0.8], [0.09, 0.5], [0.17, 0.65]], 0.07, 0.26, 2300, 0.32),
     ],
   },
   alien_kommt: {

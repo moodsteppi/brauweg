@@ -1,24 +1,35 @@
 /* Minispiele des Alien. Alles heißt skm-…, damit sich nichts mit der Anzeige (skj-…) oder dem Rahmen trifft. */
 
 /* ------------------------------------------------ Die Seite */
-.skm { position: absolute; inset: 0; z-index: 20; overflow: hidden; perspective: 260vw; perspective-origin: 50% 50%; }
-.skm-schleier { position: absolute; inset: 0; background: #14121f; }
-.skm-seite { position: absolute; inset: 0; overflow: hidden; background: #d9bd8b; transform-origin: 0 50%; backface-visibility: hidden; }
-/* Die Kante des Blatts liegt über dem Inhalt. Als Rand der Seite nähme sie ihm Breite weg, und im Spiel bliebe dort ein beiger Streifen. */
-.skm-kante { position: absolute; top: 0; bottom: 0; right: 0; width: 6px; background: var(--creme); pointer-events: none; visibility: hidden; }
-/* Zu sehen nur, solange sich das Blatt dreht. Die Stufen dauern länger: Sonst stünde der Streifen eine Sekunde neben dem Spiel, das schon flach liegt. */
-.skm[data-stufe='geht'] .skm-kante { animation: skm-kante 0.85s linear calc(var(--skm-seit) + 0.15s) both; }
-.skm[data-stufe='kommt'] .skm-kante { animation: skm-kante 0.8s linear calc(var(--skm-seit) + 0.65s) both reverse; }
-/* Licht, das beim Blättern über das Papier läuft. */
-.skm-licht-seite { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: linear-gradient(90deg, #0000 30%, #14121fb0); }
-.skm[data-stufe='geht'] .skm-schleier { animation: skm-blende 0.3s linear var(--skm-seit) both; }
-.skm[data-stufe='geht'] .skm-seite { animation: skm-blaettern 0.85s cubic-bezier(0.45, 0.05, 0.3, 1) calc(var(--skm-seit) + 0.15s) both; }
-.skm[data-stufe='geht'] .skm-licht-seite { animation: skm-blende 0.85s ease-in calc(var(--skm-seit) + 0.15s) both reverse; }
-/* Erst sieht man, dass es geschafft ist, dann klappt es zurück. Das endet mit der Stufe (1,5 s): Klappte es früher, sähe man bis dahin nur eine leere Fläche. */
+.skm { position: absolute; inset: 0; z-index: 20; overflow: hidden; }
+/* Das Haus bleibt dahinter stehen, nur dunkler: Man ist noch da und hockt vor dem, was kaputt ist. */
+.skm-schleier { position: absolute; inset: 0; background: #14121fa8; }
+/* Ein Rand bleibt immer frei, auf großen Schirmen viel: Es ist eine Karte, kein neuer Raum. --skm-x und --skm-y: Dort im Bild steht das Kaputte. */
+.sk .skm-karte {
+  position: absolute; inset: 0; margin: auto; box-sizing: border-box; width: min(calc(100% - 2 * max(8px, var(--links) - 6px, var(--rechts) - 6px)), 1080px); height: min(calc(100% - 2 * max(8px, var(--oben), var(--unten) - 6px)), 700px, 190vw);
+  overflow: hidden; border: 4px solid var(--tinte); border-radius: 24px; background: #d9bd8b; box-shadow: 0 0 0 4px var(--creme), 0 14px 44px #14121fcc; transform-origin: var(--skm-x, 50%) var(--skm-y, 50%);
+}
+/* Die Kerbe liegt schon außerhalb der Karte. */
+.skm-innen { position: absolute; inset: 0; --links: 4px; --rechts: 4px; --oben: 7px; --unten: 4px; }
+.skm[data-stufe='geht'] .skm-schleier { animation: skm-blende 0.35s linear var(--skm-seit) both; }
+.skm[data-stufe='geht'] .skm-karte { animation: skm-aufgehen 0.45s cubic-bezier(0.25, 1.25, 0.45, 1) calc(var(--skm-seit) + 0.12s) both; }
+/* Erst sieht man, dass es geschafft ist, dann geht sie zu. Das endet mit der Stufe (1,5 s). */
 .skm[data-stufe='kommt'] { pointer-events: none; }
-.skm[data-stufe='kommt'] .skm-seite { animation: skm-blaettern 0.8s cubic-bezier(0.3, 0.4, 0.4, 1) calc(var(--skm-seit) + 0.65s) both reverse; }
-.skm[data-stufe='kommt'] .skm-licht-seite { animation: skm-blende 0.8s ease-out calc(var(--skm-seit) + 0.65s) both; }
-.skm[data-stufe='kommt'] .skm-schleier { animation: skm-blende 0.5s linear calc(var(--skm-seit) + 0.85s) both reverse; }
+.skm[data-stufe='kommt'] .skm-karte { animation: skm-aufgehen 0.35s cubic-bezier(0.5, 0, 0.8, 0.4) calc(var(--skm-seit) + 0.75s) both reverse; }
+.skm[data-stufe='kommt'] .skm-schleier { animation: skm-blende 0.45s linear calc(var(--skm-seit) + 1s) both reverse; }
+/* Weggehen: quer in der Ecke neben dem Feld, hochkant darunter. Kommt erst, wenn die Regeln es erlauben (1,5 s). */
+.sk .skm-weg, .sk .skm-weg:hover {
+  position: absolute; right: 7px; top: 7px; z-index: 2; box-sizing: border-box; display: grid; place-items: center; width: 42px; height: 42px; min-height: 0; padding: 0; border: 3px solid var(--tinte); border-radius: 50%; background: var(--creme); color: var(--tinte);
+  font-size: 15px; font-weight: 900; line-height: 1; touch-action: none; animation: skm-darf 0.2s linear calc(var(--skm-seit) + 1.5s) both;
+}
+.skm-weg::after { content: ''; position: absolute; inset: -8px; }
+.skm-weg b { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.sk .skm-weg .skj-bild { width: 20px; height: 20px; stroke-width: 7; }
+@media (max-aspect-ratio: 1/1) {
+  .sk .skm-weg, .sk .skm-weg:hover { inset: auto auto 7px 50%; translate: -50% 0; display: flex; align-items: center; gap: 7px; width: auto; height: 38px; padding: 0 15px 0 11px; border-radius: 99px; }
+  .skm-weg b { position: static; width: auto; height: auto; clip-path: none; }
+  .sk .skm-weg .skj-bild { width: 14px; height: 14px; }
+}
 
 .skm-ruettel { position: absolute; inset: 0; }
 .skm-finger { position: absolute; inset: 0; touch-action: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
@@ -116,14 +127,16 @@
 .skm-stern[data-da='1'] path { animation: skm-hupf 0.4s ease-out; }
 /* Bücher */
 .skm-haengt { transition: transform 0.35s cubic-bezier(0.3, 1.6, 0.5, 1); }
+/* Schalter */
+.skm-kippt { transition: transform 0.12s cubic-bezier(0.3, 1.6, 0.5, 1); }
 /* Lampe */
 .skm-nacht { transition: opacity 0.5s; }
 .skm-nacht[data-aus] { opacity: 0; }
 
 @keyframes skm-ablauf { 0% { transform: scaleX(1); } 70% { background: var(--blaugrau); } 78% { background: var(--terrakotta); } 100% { transform: scaleX(0); background: var(--terrakotta); } }
 @keyframes skm-blende { from { opacity: 0; } to { opacity: 1; } }
-@keyframes skm-kante { from { visibility: hidden; } 1%, 99% { visibility: visible; } to { visibility: hidden; } }
-@keyframes skm-blaettern { from { transform: rotateY(-96deg); visibility: hidden; } 1% { visibility: visible; } to { transform: rotateY(0deg); visibility: visible; } }
+@keyframes skm-aufgehen { from { transform: scale(0.05); opacity: 0; } 30% { opacity: 1; } to { transform: scale(1); opacity: 1; } }
+@keyframes skm-darf { from { visibility: hidden; opacity: 0; } to { visibility: visible; opacity: 1; } }
 @keyframes skm-hupf { 40% { transform: scale(1.18) rotate(-2deg); } }
 @keyframes skm-punkt { from { transform: scale(0.2); } }
 @keyframes skm-flieg { from { transform: translateY(-14px) scale(1); } 70% { opacity: 1; } to { transform: translateY(-86px) rotate(200deg) scale(0.6); opacity: 0; } }
@@ -156,12 +169,12 @@
 @keyframes skm-splittern { from { opacity: 0; } 72% { transform: scale(0.4); opacity: 0; } 76% { transform: scale(0.6) translateY(-14px); opacity: 1; } to { transform: scale(1); opacity: 1; } }
 @keyframes skm-nein { from { transform: rotate(-9deg); } to { transform: rotate(9deg); } }
 
-/* Weniger Bewegung: überblenden statt umklappen, Farbe statt Rütteln. Das Vormachen bleibt, denn es erklärt. */
+/* Weniger Bewegung: überblenden statt aufgehen, Farbe statt Rütteln. Das Vormachen bleibt, denn es erklärt. */
 @media (prefers-reduced-motion: reduce) {
-  .skm[data-stufe='geht'] .skm-seite { animation: skm-blende 0.6s linear calc(var(--skm-seit) + 0.15s) both; }
-  .skm[data-stufe='kommt'] .skm-seite { animation: skm-blende 0.6s linear calc(var(--skm-seit) + 0.85s) both reverse; }
-  .skm[data-stufe] .skm-licht-seite, .skm[data-stufe] .skm-kante, .skm-ruettel[data-fehler], .skm-weht, .skm-nein, .skm-lampe, .skm-lampe[data-stoss], .skm-aua, .skm-pfiff, .skm-flamme path, .skm-schaum, .skm-blasen > g, .skm-dampf, .skm-kopf[data-fertig] p,
+  .skm[data-stufe='geht'] .skm-karte { animation: skm-blende 0.4s linear calc(var(--skm-seit) + 0.12s) both; }
+  .skm[data-stufe='kommt'] .skm-karte { animation: skm-blende 0.4s linear calc(var(--skm-seit) + 0.75s) both reverse; }
+  .skm-ruettel[data-fehler], .skm-weht, .skm-nein, .skm-lampe, .skm-lampe[data-stoss], .skm-aua, .skm-pfiff, .skm-flamme path, .skm-schaum, .skm-blasen > g, .skm-dampf, .skm-kopf[data-fertig] p,
   .skm-wink, .skm-fliesst, .skm-kreisel, .skm-tropft path, .skm-rutscht-nach, .skm-zuckt, .skm-schwanz, .skm-kaut, .skm-stern[data-da] path { animation: none; }
-  .skm-dreht, .skm-haengt { transition: none; }
+  .skm-dreht, .skm-haengt, .skm-kippt { transition: none; }
   .skm-schnipsel, .skm-taumelt { animation: skm-blende 0.4s linear var(--skm-nach, 0s) both reverse; }
 }

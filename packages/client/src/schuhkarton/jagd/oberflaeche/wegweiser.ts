@@ -4,7 +4,7 @@
  *
  * Vor und hinter jedem Durchlass steht ein Wegpunkt; verbunden ist, was sich ohne Wand dazwischen sieht. Möbel zählen nicht, um die läuft
  * jeder von selbst herum. Die Gänge unter dem Boden auch nicht: Die soll man selbst entdecken. Für den Garten gibt es ein eigenes Netz: um
- * die Ecken des Hauses und durch die Lücken in den Zäunen. Über Hecken springt man, die zählen nicht.
+ * die Ecken des Hauses und durch die Lücken in den Zäunen. Über Hecken springt oder klettert man, die zählen nicht.
  */
 import { MAUER, MAUERN, MAUSELOECHER, OEFFNUNG, TUEREN, WAENDE, WAND } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { AUSSENWAENDE, HINDERNISSE, UMRISS } from '@brauweg/schuhkarton-kern/jagd/grund';
@@ -57,7 +57,7 @@ const GARTENPLAN: Plan = () => ({
   steht: [...AUSSENWAENDE, ...HINDERNISSE.filter((h) => h.art === 'zaun')],
   paare: [
     ...[UMRISS.x0 - UM_DIE_ECKE, UMRISS.x1 + UM_DIE_ECKE].map((x): [Punkt, Punkt] => [{ x, z: UMRISS.z0 - UM_DIE_ECKE }, { x, z: UMRISS.z0 - UM_DIE_ECKE }]),
-    ...HINDERNISSE.filter((h) => h.art === 'kasten').map((h) => (h.b < h.t ? paar('x', h.x, h.z, h.b) : paar('z', h.z, h.x, h.t))),
+    ...HINDERNISSE.filter((h) => h.art === 'kasten' || h.griffig).map((h) => (h.b < h.t ? paar('x', h.x, h.z, h.b) : paar('z', h.z, h.x, h.t))),
   ],
 });
 

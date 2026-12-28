@@ -1,4 +1,4 @@
-import { DURCHGAENGE, KAESTEN, OEFFNUNG, WAENDE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DURCHGAENGE, KAESTEN, OEFFNUNG, STATIONEN, WAENDE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { GARTENTORE } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { LOECHER, TIEFE } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
@@ -120,6 +120,19 @@ describe('Der eine Hinweis', () => {
     istFrei(s, 1); istFrei(s, 2);
     expect(lage(s).hinweis!.text).toBe('frei');
   });
+  it('wen das Alien behalten hat, der ist raus: kein Leben, kein Knopf, und er schaut zu; bei den anderen steht das Halsband', () => {
+    const s = bildsicht('frei'), raus = s.stand.find((x) => x.id === s.ich.mensch)!;
+    Object.assign(raus, { lage: 'raus', faenge: 3 });
+    const l = lage(s);
+    expect([l.hinweis!.text, l.mensch!.leben, l.mensch!.drin, l.mensch!.tat.art, l.auswege]).toEqual(['haustier', 0, false, 'nichts', []]);
+    const t = bildsicht('mensch');
+    Object.assign(t.stand.find((x) => x.id === 1)!, { lage: 'raus', faenge: 3 });
+    expect(lage(t).andere).toEqual([{ id: 1, lage: 'raus', grad: null }]);
+    // Sind die anderen weg, wartet der Entkommene auf niemanden mehr.
+    const u = bildsicht('frei');
+    Object.assign(u.stand.find((x) => x.id === 1)!, { lage: 'raus', faenge: 3 }); istFrei(u, 2);
+    expect(lage(u).hinweis!.text).toBe('frei');
+  });
   it('dem Alien sagt er beim Tragen, wohin damit; beim Reparieren gehört der Schirm dem Minispiel', () => {
     expect(lage(bildsicht('alienTraegt')).hinweis!.text).toBe('insGlas');
     expect(lage(bildsicht('alienHaelt')).hinweis!.text).toBe('abstellen');
@@ -134,7 +147,21 @@ describe('Der eine Hinweis', () => {
     expect(satz(30 + KURZ.wahl)).toBeUndefined();
     satz(50, (s) => pflicht(s, 'geht', 'kabel'));
     expect(satz(60, (s) => { s.alien.pflicht = null; s.alien.pannen = []; })).toBeUndefined();
-    expect(satz(80, (s) => kaputt(s, 'socken'))).toBeUndefined();
+    // Danach sagt eine Zeile nur noch, was kaputt ist.
+    expect(satz(80, (s) => kaputt(s, 'socken'))).toBe('kaputt');
+  });
+});
+
+describe('Reparieren am Ort', () => {
+  it('erst vor dem kaputten Ding wird aus dem großen Knopf Reparieren, und dann schickt niemand das Alien mehr dorthin', () => {
+    const s = bildsicht('alien'), da = STATIONEN.schalter;
+    s.alien.traegt = null; s.alien.haelt = null; s.alien.pflicht = null;
+    kaputt(s, 'schalter');
+    Object.assign(s.alien.hand, { x: da.x - 20, z: da.z + 20 });
+    expect([lage(s).alien!.davor, lage(s).hinweis?.text]).toEqual([null, 'wahl']);
+    Object.assign(s.alien.hand, { x: da.x, z: da.z });
+    expect(lage(s).alien!.davor).toBe('schalter');
+    expect(['wahl', 'kaputt']).not.toContain(lage(s).hinweis?.text);
   });
 });
 
@@ -149,7 +176,7 @@ describe('Horchen', () => {
     expect([lage(s).hinweis, lage(s).mensch!.horcht?.art]).toEqual([null, 'jetzt']);
   });
   it('gehört wurde nur, zu wem das Echo gehört, und das steht kurz da', () => {
-    const s = ruhe('mensch'), echo = (mensch: 0 | 1): Gehoert => ({ echos: [{ mensch, x: 1, z: 1, um: 60 }], gescheppert: null, ausbruch: null });
+    const s = ruhe('mensch'), echo = (mensch: 0 | 1): Gehoert => ({ echos: [{ mensch, x: 1, z: 1, um: 60 }], gescheppert: null, ausbruch: null, laerm: [], krach: [] });
     expect(lage(s, undefined, undefined, echo(0)).hinweis).toEqual({ text: 'gehoert', ton: 'warnung' });
     expect(lage(s, undefined, undefined, echo(1)).hinweis).toBeNull();
     s.zeit += KURZ.gehoert + 0.1; expect(lage(s, undefined, undefined, echo(0)).hinweis).toBeNull();
@@ -162,10 +189,10 @@ describe('Horchen', () => {
       return lage(s, seit, undefined, gehoert).hinweis?.text;
     };
     expect(lauf(STILLE)).toBe('nichtsGehoert');
-    expect(lauf({ echos: [{ mensch: 1, x: 1, z: 1, um: 60.5 }], gescheppert: null, ausbruch: null })).toBeUndefined();
+    expect(lauf({ echos: [{ mensch: 1, x: 1, z: 1, um: 60.5 }], gescheppert: null, ausbruch: null, laerm: [], krach: [] })).toBeUndefined();
   });
   it('scheppert ein Schloss, rät es dem Alien zum Horchen, aber nur, wenn das gerade geht', () => {
-    const gehoert: Gehoert = { echos: [], ausbruch: null, gescheppert: 59.5 }, satz = (aendere: (s: Sicht) => void = () => undefined): string | undefined => { const s = ruhe('alien'); aendere(s); return lage(s, { ...merke(null, s), panneSeit: 0 }, undefined, gehoert).hinweis?.text; };
+    const gehoert: Gehoert = { ...STILLE, gescheppert: 59.5 }, satz = (aendere: (s: Sicht) => void = () => undefined): string | undefined => { const s = ruhe('alien'); aendere(s); return lage(s, { ...merke(null, s), panneSeit: 0 }, undefined, gehoert).hinweis?.text; };
     expect(satz()).toBe('gescheppert');
     expect(satz((s) => { s.alien.eigen!.horchPause = 3; })).toBeUndefined();
     expect(satz((s) => { s.alien.pannen = [{ spiel: 'teller', seit: 10 }]; })).toBeUndefined();

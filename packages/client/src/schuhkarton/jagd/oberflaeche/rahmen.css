@@ -35,8 +35,6 @@
 .sk .skj-uebung .skj-hinweis { top: var(--oben); max-width: calc(100% - 370px); font-size: 19px; }
 .sk .skj-uebung .skj-hinweis[data-ton='gross'] { font-size: 28px; }
 .sk .skj-uebung .skj-hinweis[data-ton='ruhig'] { animation: skj-herein 0.2s ease-out; }
-/* Das Schild mit dem Schritt ist höher als das mit der Uhr. */
-.sk .skj-uebung .skj-pannen { top: calc(var(--oben) + 60px); }
 .skj-stick { position: absolute; left: calc(var(--links) + 22px); bottom: calc(var(--unten) + 14px); width: 112px; height: 112px; box-sizing: border-box; border: 3px solid var(--tinte); border-radius: 50%; background: #fbf7ec99; }
 .skj-stick > i { position: absolute; inset: 30px; border: 3px solid var(--tinte); border-radius: 50%; background: var(--creme); }
 .skj-ebene .skj-stick kbd { top: -10px; left: calc(50% - 13px); }
@@ -52,8 +50,8 @@
 @keyframes skj-pulst { to { opacity: 0.35; } }
 @keyframes skj-dunkelt { from { opacity: 0; } }
 @keyframes skj-zwinkert { 0%, 92%, 100% { scale: 1; } 96% { scale: 1 0.1; } }
-/* Was gerade dran ist, zuckt: der Schlag, wenn jemand unter dem Tisch steckt, und der Knopf an der Plakette. */
-.skj-uebung [data-aufgabe='schlagen'] .skj-schlag[aria-disabled='false'], .skj-uebung [data-aufgabe='horchen'] .skj-horchen, .skj-uebung [data-aufgabe='panne'] .skj-pannen button { animation: skj-warnen 0.35s ease-in-out infinite alternate; }
+/* Was gerade dran ist, zuckt: der Schlag, wenn jemand unter dem Tisch steckt, und davor der Knopf zum Reparieren (jagd.css). */
+.skj-uebung [data-aufgabe='schlagen'] .skj-schlag[aria-disabled='false'], .skj-uebung [data-aufgabe='horchen'] .skj-horchen { animation: skj-warnen 0.35s ease-in-out infinite alternate; }
 /* Erst nach einem Augenblick bedienbar: Der letzte schnelle Tipper träfe sonst schon einen der Knöpfe. */
 .skj-schluss { animation: skj-noch-nicht 0.6s; }
 @keyframes skj-noch-nicht { 0%, 99% { pointer-events: none; } }
@@ -63,7 +61,6 @@
 /* Nur wo oben kein Platz ist, rückt der Satz darunter: Quer stünde er sonst vor der Figur. */
 @media (max-width: 620px) {
   .sk .skj-uebung .skj-hinweis { top: calc(var(--oben) + 56px); max-width: calc(100% - var(--links) - var(--rechts)); }
-  .sk .skj-uebung:has(.skj-pannen) .skj-hinweis { top: calc(var(--oben) + 108px); }
 }
 @media (max-width: 350px) { .sk .skj-uebung :is(.skj-schrittzahl, .skj-raus) { padding-inline: 11px; font-size: 16px; } }
 
@@ -72,6 +69,7 @@
 .skj-ende-satz { align-self: center; display: grid; gap: clamp(2px, 1.2vh, 14px); }
 .sk .skj-ende-satz small { font-size: clamp(17px, 3vh, 26px); font-weight: 900; opacity: 1; color: #8f3526; }
 .sk .skj-ende-satz small[data-sieg] { color: #3a6322; }
+.sk .skj-ende-satz small[data-sieg='halb'] { color: #7a5200; }
 .sk .skj-ergebnis h2 { margin: 0; font-size: clamp(32px, 8.4vh, 62px); font-weight: 900; line-height: 1; text-wrap: balance; }
 .skj-ende-satz p { font-size: clamp(18px, 3.4vh, 28px); }
 .skj-ende-leute { display: grid; align-self: center; grid-template: minmax(0, 1fr) auto auto / minmax(0, 1.1fr); grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); column-gap: 6px; height: 100%; max-height: 460px; min-height: 0; padding: 0; list-style: none; }

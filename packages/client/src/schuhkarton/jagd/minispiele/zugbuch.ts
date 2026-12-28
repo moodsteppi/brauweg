@@ -30,6 +30,7 @@ export function fortschritt(a: SpielSicht): { stand: number; anzahl: number } {
     case 'teller': return { stand: 0, anzahl: 0 };
     case 'buecher': return { stand: a.gefangen, anzahl: SPIEL.buecher.anzahl };
     case 'lampe': return { stand: a.drin.filter(Boolean).length, anzahl: a.drin.length };
+    case 'schalter': return { stand: a.an.filter(Boolean).length, anzahl: a.an.length };
   }
 }
 

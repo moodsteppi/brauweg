@@ -6,6 +6,7 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 
+import { STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import type { Aktion, AlienSicht, EreignisSicht, PflichtSicht, Rolle } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { t } from '../../i18n';
@@ -56,6 +57,8 @@ export function Spielflaeche({ rolle, verbunden, ablauf, tu, onVerlassen, onSzen
           if (e.art === 'echo') gehoert.current = { ...gehoert.current, echos: [...gehoert.current.echos.slice(-5), { mensch: e.mensch, x: e.x, z: e.z, um }] };
           if (e.art === 'scheppern') gehoert.current = { ...gehoert.current, gescheppert: um };
           if (e.art === 'ausbruch') gehoert.current = { ...gehoert.current, ausbruch: um };
+          if (e.art === 'laerm') gehoert.current = { ...gehoert.current, laerm: [...gehoert.current.laerm, { um, richtung: e.richtung }] };
+          if (e.art === 'krach' && e.mensch === ablauf.sicht?.ich.mensch) gehoert.current = { ...gehoert.current, krach: [...gehoert.current.krach, um] };
         },
         zuLangsam: merkeNiedrig,
         beiWechsel: (s) => { szene.current = s; onSzene?.(s); aktuell.current = 'niedrig'; setGuete('niedrig'); },
@@ -123,7 +126,8 @@ export function Spielflaeche({ rolle, verbunden, ablauf, tu, onVerlassen, onSzen
         onUebersicht={(an) => { if (szene.current) szene.current.kameraAlien.uebersicht = an; }} onVerlassen={onVerlassen} />
       {stelle && <Knackspiel stelle={stelle} zeit={zeit} schicke={(zug) => ablauf.knackzug(zug)} onWeg={laufeWeg} />}
       {glas && <Glaskarte stelle={glas} zeit={zeit} schicke={(nr, um) => ablauf.glasschlag(nr, um)} />}
-      {aufgabe && <Minispiel {...aufgabe} tu={tu} />}
+      {/* Vor dem Anpfiff steht das Alien nirgends davor: Dann geht die Karte in der Mitte auf. */}
+      {aufgabe && <Minispiel {...aufgabe} von={aufgabe.pannen.some((p) => p.spiel === aufgabe.pflicht.spiel) ? szene.current?.imBild({ ...STATIONEN[aufgabe.pflicht.spiel], y: 3 }) ?? null : null} tu={tu} />}
     </div>
   );
 }

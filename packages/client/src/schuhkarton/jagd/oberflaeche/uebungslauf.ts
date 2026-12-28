@@ -30,7 +30,9 @@ const naeher = (von: number, nach: number, um: number): number => (Math.abs(nach
 // ---------------------------------------------------------------- Mensch
 
 /** Die Bühne von der Seite: x nach rechts, z in die Tiefe, in Metern. Links das Haus, rechts der Garten. */
-export const STERN = { x: 5.4, z: 2 } as const;
+export const STERN = { x: 5.8, z: 2 } as const;
+/** Auf dem Weg dorthin liegt eine Quietscheente. Wer auf sie tritt, hört es; weiter geht es trotzdem. */
+export const ENTE = { x: 4.7, r: 0.35, hoch: 0.3 } as const;
 export const TISCHPLATZ = { x: 8.3, z: 2, b: DINGMASS.tisch.b * 0.75, t: 1.8, h: DINGMASS.tisch.h } as const;
 export const KASTENPLATZ = { x: 11.6, z: 1.6 } as const;
 /** Auf dieser Linie steht die Wand zum nächsten Zimmer mit dem Mauseloch. */
@@ -67,9 +69,11 @@ export class MenschUebung {
   /** 0: Die Hand hängt über dem Haus, 1: Sie ist weg. */
   handWeg = 1;
   /** Ein kurzer Zuruf, der die Aufgabe für einen Augenblick verdrängt; es steht immer nur ein Satz da. */
-  zuruf: { text: 'istWeg' | 'schluessel' | 'gehoert'; rest: number } | null = null;
+  zuruf: { text: 'istWeg' | 'schluessel' | 'gehoert' | 'gequietscht'; rest: number } | null = null;
   /** Wo die Schallwelle gerade ist; null: Es läuft keine. */
   welle: number | null = null;
+  /** So lange ist die Ente noch platt (Sekunden). */
+  platt = 0;
   private bisWelle: number = WELLE.pause;
   private stillSeit = 0;
   private hielt = false;
@@ -140,6 +144,7 @@ export class MenschUebung {
     if (this.ausgang) return;
     this.zeit += dt;
     if (this.zuruf && (this.zuruf.rest -= dt) <= 0) this.zuruf = null;
+    this.platt = Math.max(0, this.platt - dt);
     this.handWeg = naeher(this.handWeg, ['verstecken', 'geheimweg', 'stillhalten'].includes(this.aufgabe) ? 0 : 1, dt * 1.5);
     if (this.gang) this.hindurch(dt); else this.laufe(dt, e);
     if (this.knackt) this.werte(knackSchritt(this.knackt.aufgabe, this.zeit));
@@ -170,6 +175,10 @@ export class MenschUebung {
     // Die Wände der Bühne, und vorn und hinten ist auch Schluss: In der Übung soll niemand aus dem Bild laufen.
     f.x = klemme(f.x, 3, HAUSWAND - WANDABSTAND);
     f.z = klemme(f.z, 0.8, 3.2);
+    if (this.platt === 0 && f.y < ENTE.hoch && Math.abs(f.x - ENTE.x) < ENTE.r + MENSCH.radius / 2 && Math.hypot(e.x, e.z) >= MENSCH.eingabeTot) {
+      this.platt = 0.5;
+      if (this.aufgabe === 'laufen') this.zuruf = { text: 'gequietscht', rest: ZURUFDAUER };
+    }
     // Wie in der Runde: Wer losläuft, hört auf, und was geschafft ist, bleibt.
     if (this.knackt && (Math.hypot(e.x, e.z) >= MENSCH.eingabeTot || this.vor() !== this.knackt.woran)) this.knackt = null;
   }
@@ -200,6 +209,8 @@ export const ALIENBREITE = 7.8;
 export const TISCHGLAS = { x: 1.7, hoehe: GLASMASS.hoehe } as const;
 /** Darunter versteckt sich jemand. Abstellen darf man ihn nur rechts: Links steht das Glas, und dazwischen landet, wer herausfliegt. */
 export const ALIENTISCH = { x: 6.1, b: 1.9, h: 1.05, von: 5.2, bis: 6.7 } as const;
+/** Der Lichtschalter an der Wand: Ist es dunkel, muss die Hand dorthin. */
+export const LICHTSCHALTER = { x: 4.3, y: 2.6, r: 0.9 } as const;
 /** Absicht: weiter als im Spiel. Auf der flachen Bühne zielt ein Finger auf eine einzige Figur, und die Übung darf großzügiger sein. */
 const GREIFWEITE = 0.8;
 /** So schnell ist die Hand beim Finger (Meter je Sekunde). */
@@ -269,6 +280,7 @@ export class AlienUebung {
   /** Dorthin greifen oder, mit voller Hand, dort abstellen. */
   greife(p: Punkt): void {
     if (this.ausgang || this.ziel || this.schlaegt) return;
+    if (this.davor && Math.hypot(p.x - LICHTSCHALTER.x, p.y - LICHTSCHALTER.y) < LICHTSCHALTER.r) { this.repariere(); return; }
     this.wohin = this.auftrag = this.klemme(p);
   }
   /** Der große Knopf: der Nächste, der sich greifen lässt, sonst das Ding, das gerade dran ist. Mit voller Hand: hier abstellen. */
@@ -286,7 +298,9 @@ export class AlienUebung {
     if (this.ausgang || this.schall !== null) return;
     Object.assign(this, { schall: 0, schallAb: this.hand.x });
   }
-  repariere(): void { if (this.dunkel) this.weiter(); }
+  /** Vor dem Schalter: Dann repariert der große Knopf, und ein Tipp darauf auch. */
+  get davor(): boolean { return this.dunkel && !this.voll && Math.hypot(this.hand.x - LICHTSCHALTER.x, this.hand.y - LICHTSCHALTER.y) < LICHTSCHALTER.r; }
+  repariere(): void { if (this.davor) this.weiter(); }
   /** Unter dem Finger, den die Hand jetzt greifen könnte. */
   aufMensch(p: Punkt): boolean { return !this.voll && this.greifbarBei(p) !== null; }
 

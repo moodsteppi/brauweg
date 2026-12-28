@@ -1,0 +1,106 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { STATIONEN, STREICHE, istFrei, raumBei } from '../src/jagd/arena.js';
+import type { Runde } from '../src/jagd/runde.js';
+import { schalterLoesung, umgelegt } from '../src/jagd/spiele/schalter.js';
+import { neueAufgabe, spielFertig, spielZug } from '../src/jagd/spiele/index.js';
+import { streicheAus, vorStreich } from '../src/jagd/tun.js';
+import type { Mensch, SpielArt } from '../src/jagd/typen.js';
+import { versetze } from '../src/jagd/welt.js';
+import { DT, PANNE, SPIEL, STOERT, STREICH } from '../src/jagd/werte.js';
+import { zufallAus } from '../src/zufall.js';
+import { HAUS, gemeldet, handUeber, rundeMitAlien, takte } from './jagd-hilfe.js';
+
+function lage(nr = 0): { r: Runde; f: Mensch; tu: () => boolean; hin: (nr: number) => void } {
+  const r = rundeMitAlien(2), f = r.welt.menschen[0]!, hin = (n: number): void => { versetze(f, { x: STREICHE[n]!.x, y: 0, z: STREICHE[n]!.z }); };
+  handUeber(r, { x: 45, z: 40 });
+  r.welt.alien.pannen = [];
+  hin(nr);
+  return { r, f, hin, tu: () => r.handeln(1, { art: 'tun' }) };
+}
+const kaputt = (r: Runde): SpielArt[] => r.welt.alien.pannen.map((p) => p.spiel);
+const bereit = (r: Runde, sitz = 1): boolean[] => streicheAus(r.sichtFuer(sitz)).map((s) => s.bereit);
+
+test('drei Stellen in drei Zimmern, jede erreichbar und mit einer eigenen Störung', () => {
+  assert.equal(new Set(STREICHE.map((s) => raumBei(s.x, s.z))).size, 3);
+  assert.equal(new Set(STREICHE.map((s) => STOERT[s.spiel])).size, 3);
+  for (const [i, s] of STREICHE.entries()) {
+    assert.equal(s.nr, i);
+    assert.ok(istFrei(s.x, 0, s.z, HAUS), `${s.spiel} steckt in etwas`);
+    assert.ok(raumBei(s.x, s.z) === raumBei(STATIONEN[s.spiel].x, STATIONEN[s.spiel].z), 'repariert wird im selben Zimmer');
+  }
+});
+
+test('ein Druck auf den großen Knopf, und es ist kaputt; das sieht jeder, und wer es war, ist kurz zu hören', () => {
+  for (const { nr, spiel } of STREICHE) {
+    const { r, f, tu } = lage(nr), ab = r.letztesEreignis;
+    assert.equal(bereit(r)[nr], true);
+    assert.equal(tu(), true);
+    assert.deepEqual(kaputt(r), [spiel]);
+    assert.ok(f.lautBis >= r.welt.zeit + STREICH.laut - 1e-9);
+    r.schritt();
+    assert.deepEqual(r.sichtFuer(1, ab).ereignisse.map((e) => e.art).filter((a) => a === 'streich' || a === 'panne'), ['streich', 'panne']);
+    assert.deepEqual(r.sichtFuer(0, ab).ereignisse.map((e) => e.art).filter((a) => a === 'streich' || a === 'panne'), ['panne'], 'wer es war und wo er stand, erfährt das Alien nicht');
+    assert.equal(tu(), false, 'nicht zweimal');
+  }
+});
+
+test('außer Reichweite, vom Tisch aus und als Alien geht es nicht', () => {
+  const { r, f, tu } = lage(0), { x, z } = STREICHE[0]!;
+  versetze(f, { x, y: 0, z: z + STREICH.reichweite + 0.05 });
+  assert.equal(tu(), false);
+  versetze(f, { x, y: 1.5, z });
+  assert.equal(vorStreich(f), null);
+  assert.equal(r.handeln(0, { art: 'tun' }), false);
+  assert.deepEqual(kaputt(r), []);
+});
+
+test('nach einem Streich ist überall kurz Pause, und nach dem Reparieren bleibt dieselbe Stelle lange zu', () => {
+  const { r, hin, tu } = lage(0);
+  assert.ok(tu());
+  hin(2);
+  assert.equal(tu(), false);
+  takte(r, Math.round(STREICH.abstand / DT) + 1);
+  assert.deepEqual(bereit(r), [false, true, true]);
+  hin(2);
+  assert.ok(tu());
+  r.welt.alien.pannen = r.welt.alien.pannen.filter((p) => p.spiel !== 'schalter');
+  takte(r, Math.round((STREICH.pause - 1) / DT));
+  assert.equal(bereit(r)[0], false);
+  takte(r, Math.round(1.2 / DT));
+  r.welt.alien.pannen = [];
+  r.schritt();
+  assert.equal(bereit(r)[0], true);
+});
+
+test('stört dasselbe schon, ist genug kaputt oder die Runde fast um, geht keiner', () => {
+  const { r } = lage(0), { alien, uhr } = r.welt, mit = (...spiele: SpielArt[]): boolean[] => { alien.pannen = spiele.map((spiel) => ({ spiel, seit: 0 })); return bereit(r); };
+  assert.deepEqual(mit(), [true, true, true]);
+  assert.deepEqual(mit('kabel'), [false, true, true], 'dunkel ist es schon');
+  assert.deepEqual(mit('kessel', 'suppe'), [true, false, false]);
+  assert.deepEqual(mit('socken', 'fliege', 'buecher'), [false, false, false]);
+  uhr.rest = PANNE.keineVorEnde - 1;
+  assert.deepEqual(mit(), [false, false, false]);
+});
+
+test('das Alien erfährt nicht, welche Stelle gerade bereit ist', () => {
+  const { r } = lage(0);
+  assert.equal(r.sichtFuer(0).zusatz.streich, undefined);
+  assert.ok(r.sichtFuer(1).zusatz.streich);
+});
+
+test('Schalter: jeder legt seine Nachbarn mit um, am Anfang ist nie alles an, und zwei oder drei Züge genügen immer', () => {
+  assert.deepEqual(umgelegt([true, true, true, true], 0), [false, false, true, true]);
+  assert.deepEqual(umgelegt([true, true, true, true], 2), [true, false, false, false]);
+  const lagen = new Set<string>();
+  for (let s = 1; s <= 200; s++) {
+    const a = neueAufgabe('schalter', zufallAus(s), 0);
+    assert.ok(a.art === 'schalter' && a.an.length === SPIEL.schalter.anzahl && !spielFertig(a));
+    lagen.add(a.an.join());
+    let n = 0;
+    for (let [nr] = schalterLoesung(a.an); nr !== undefined; [nr] = schalterLoesung(a.an)) { assert.notEqual(spielZug(a, { spiel: 'schalter', nr }, 0), 'falsch'); n++; }
+    assert.ok(spielFertig(a) && (n === 2 || n === 3), `${n} Züge`);
+    assert.equal(spielZug(a, { spiel: 'schalter', nr: 0 }, 0), 'nichts', 'fertig ist fertig');
+  }
+  assert.equal(lagen.size, 10, 'sechs mit zwei Zügen, vier mit dreien');
+});

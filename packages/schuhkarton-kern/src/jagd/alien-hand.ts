@@ -6,6 +6,7 @@
  * ein Busch fliegt weg; sonst war es ein Fehlgriff.
  * Gehalten wird nichts. Mit voller Hand heißt Tippen: dorthin und loslassen. Über einem Glas lässt sie einen Menschen von allein los. Mit einem
  * Ding in der Hand fängt sie niemanden; nach dem Abstellen hat sie kurz Pause (dinge.ts).
+ * Wer an einer Hecke hängt, hält sich fest: Das dauert länger, und lässt er rechtzeitig los, greift sie in die Ranken und hängt darin (rankenPause).
  * Zeigt der Finger in ein anderes Zimmer oder in den Garten, geht sie durch die Tür (handweg in arena.ts). Ein Ding trägt sie nicht hinaus: Im
  * Garten soll sich niemand verstecken können.
  *
@@ -16,8 +17,9 @@
  * Entwischt ihr jemand, egal wie, hat sie Pause: Sonst packte sie ihn im Fallen gleich wieder.
  * Zahlen: ALIEN, DINGWERTE, PANNE.
  */
-import { DINGE, DINGMASS, GLASMASS, INNEN, WAND, amHohenVorbei, dingUnter, freieSicht, handweg, istFrei, klemme, obersteFlaeche } from './arena.js';
+import { DINGE, DINGMASS, GLASMASS, INNEN, WAND, amHohenVorbei, dingUnter, freieSicht, handweg, istFrei, klemme, kreisGegen, obersteFlaeche } from './arena.js';
 import { wirdGefuehrt } from './bewegung.js';
+import { HINDERNISSE } from './grund.js';
 import { dingweise, hebe, stelleAb, wehe } from './dinge.js';
 import { istWeg, siehtMensch } from './sicht.js';
 import type { Aktion, Alien, Flaeche, Griff, Kontext, Mensch, Punkt, RegelteilFabrik, Stoerung, Teilsicht, Welt } from './typen.js';
@@ -133,7 +135,7 @@ export const alienHand: RegelteilFabrik = () => {
     // Am besetzten Glas lauern soll sich nicht lohnen.
     const lauert = !ding && welt.glaeser.some((e) => e.insassen.length > 0 && abstand(e, { x, z }) < ALIEN.lauerNaehe);
     a.griff = null;
-    a.anlauf = { x, y, z, seit: welt.zeit, dauer: ding ? DINGWERTE.anlauf : lauert ? ALIEN.anlaufLauern : ALIEN.anlauf, ding: ding?.nr ?? null, mensch: f?.id ?? null };
+    a.anlauf = { x, y, z, seit: welt.zeit, dauer: ding ? DINGWERTE.anlauf : lauert ? ALIEN.anlaufLauern : f?.klettert ? ALIEN.anlaufKlettern : ALIEN.anlauf, ding: ding?.nr ?? null, mensch: f?.id ?? null };
     k.melde({ art: 'griffAnlauf', dauer: a.anlauf.dauer, x, y, z });
   }
 
@@ -162,7 +164,7 @@ export const alienHand: RegelteilFabrik = () => {
     const hin = landung(k, f, Math.max(0, p.seit + p.dauer - welt.zeit)), d = abstand(hin, p), t = d > 0 ? Math.min(1, (ALIEN.nachlauf * dt) / d) : 0;
     p.x += (hin.x - p.x) * t;
     p.z += (hin.z - p.z) * t;
-    p.y = Math.max(0, f.y);
+    // In der Höhe rückt sie nicht nach: Wer sich fallen lässt, entgeht ihr.
   }
 
   function zupacken(k: Kontext, p: NonNullable<Alien['anlauf']>): void {
@@ -173,7 +175,7 @@ export const alienHand: RegelteilFabrik = () => {
       if (welt.dinge[p.ding]!.lage === 'steht') (dingweise(p.ding) === 'heben' ? hebe : wehe)(k, p.ding);
       return;
     }
-    const mensch = naechster(welt, p, ALIEN.griffWeite + EPS);
+    const mensch = naechster(welt, p, ALIEN.griffWeite + EPS, (f) => Math.abs(Math.max(0, f.y) - p.y) <= ALIEN.griffHoehe);
     if (mensch) {
       loesen(mensch);
       mensch.liegt = 0;
@@ -182,9 +184,10 @@ export const alienHand: RegelteilFabrik = () => {
       k.melde({ art: 'gegriffen', mensch: mensch.id, x: mensch.x, y: mensch.y, z: mensch.z });
       return;
     }
-    a.griffPause = pause(welt, ALIEN.fehlgriffPause);
-    a.fehlgriffBis = welt.zeit + ALIEN.fehlgriffPause;
-    k.melde({ art: 'fehlgriff', x: p.x, y: p.y, z: p.z });
+    const ranken = p.mensch !== null && HINDERNISSE.some((h) => h.griffig && kreisGegen(p.x, p.z, MENSCH.radius + ALIEN.griffWeite, h) !== null), dauer = ranken ? ALIEN.rankenPause : ALIEN.fehlgriffPause;
+    a.griffPause = pause(welt, dauer);
+    a.fehlgriffBis = welt.zeit + dauer;
+    k.melde({ art: 'fehlgriff', ranken, x: p.x, y: p.y, z: p.z });
   }
 
   return {

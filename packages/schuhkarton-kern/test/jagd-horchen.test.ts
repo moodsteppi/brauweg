@@ -8,7 +8,7 @@ import { LOECHER } from '../src/jagd/tunnel.js';
 import type { EreignisSicht, Mensch, Punkt3, SpielArt } from '../src/jagd/typen.js';
 import { versetze } from '../src/jagd/welt.js';
 import { DT, HORCHEN, KNACKEN, MENSCH, PANNE, TAKT } from '../src/jagd/werte.js';
-import { falscherZug, gib, handUeber, knackeBis, raeumeAus, runde, rundeMitAlien, takte } from './jagd-hilfe.js';
+import { falscherZug, gib, handUeber, knackeBis, raeumeAus, repariere, runde, rundeMitAlien, takte } from './jagd-hilfe.js';
 import { bis, stufe } from './jagd-spiele-hilfe.js';
 
 const horche = (r: Runde): boolean => r.handeln(0, { art: 'horchen' });
@@ -161,7 +161,7 @@ test('Geht es weg, ist die Welle vorbei und die Pause steht; war es schnell, dar
   const { r, f } = lage(BAHN);
   assert.ok(horche(r));
   r.welt.alien.pannen = [{ spiel: 'kabel', seit: r.welt.zeit }];
-  assert.ok(r.handeln(0, { art: 'reparieren', spiel: 'kabel' }));
+  assert.ok(repariere(r, 'kabel'));
   bis(r, () => stufe(r) !== null, () => laufe(r, 0, 1));
   takte(r, 2);
   const { horchPause } = r.welt.alien;

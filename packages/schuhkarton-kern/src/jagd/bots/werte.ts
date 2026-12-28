@@ -64,6 +64,8 @@ export interface AlienStaerke {
   faustVersteck: number;
   /** So lange, nachdem es wieder könnte, horcht es, wenn niemand zu sehen ist. */
   horcht: Spanne;
+  /** So oft geht es nachsehen, wenn es irgendwo quietscht oder klirrt. */
+  hoertHin: number;
   /** So lange nach einer Panne geht es reparieren, sobald niemand zu sehen ist. */
   repariert: Spanne;
   /** Atempause nach einem Griff, zusätzlich zur Pause der Hand. */
@@ -74,9 +76,9 @@ export interface AlienStaerke {
   patzer: number;
 }
 export const ALIENS: Record<Staerke, AlienStaerke> = {
-  leicht: { reaktion: [0.6, 1.1], daneben: 0.6, faust: 0.3, faustVersteck: 0.2, horcht: [2, 7], repariert: [6, 14], verschnaufen: [2.2, 3.6], minispiel: [9.2, 10.4], patzer: 0.5 },
-  mittel: { reaktion: [0.35, 0.7], daneben: 0.4, faust: 0.5, faustVersteck: 0.4, horcht: [0.4, 2], repariert: [3, 9], verschnaufen: [1.1, 2.2], minispiel: [8.5, 10.5], patzer: 0.3 },
-  schwer: { reaktion: [0.25, 0.5], daneben: 0.25, faust: 0.75, faustVersteck: 0.6, horcht: [0.2, 1], repariert: [1, 5], verschnaufen: [0.8, 1.6], minispiel: [7.2, 8.6], patzer: 0.15 },
+  leicht: { reaktion: [0.6, 1.1], daneben: 0.6, faust: 0.3, faustVersteck: 0.2, horcht: [2, 7], hoertHin: 0.15, repariert: [4, 10], verschnaufen: [2.2, 3.6], minispiel: [9.2, 10.4], patzer: 0.5 },
+  mittel: { reaktion: [0.35, 0.7], daneben: 0.4, faust: 0.5, faustVersteck: 0.4, horcht: [0.4, 2], hoertHin: 0.3, repariert: [2, 7], verschnaufen: [1.1, 2.2], minispiel: [8.5, 10.5], patzer: 0.3 },
+  schwer: { reaktion: [0.25, 0.5], daneben: 0.25, faust: 0.75, faustVersteck: 0.6, horcht: [0.2, 1], hoertHin: 0.6, repariert: [1, 4], verschnaufen: [0.8, 1.6], minispiel: [7.2, 8.6], patzer: 0.15 },
 };
 
 /** Das Wegenetz: Raster und was ein Weg kostet. */
@@ -86,6 +88,8 @@ export const WEGE = {
   springen: 0.45, fallen: 0.15, gang: 0.4,
   /** Im Licht der Hand zählt ein offener Meter so viel; näher als `handnah` an ihr noch mehr. */
   gesehen: 2, unterHand: 5, handnah: 3,
+  /** So viel kostet ihn ein Schritt auf etwas, das Töne macht. */
+  krach: 1.5,
   /** So viele Rasterschritte weit wird ein Sprung versucht. */
   sprungweite: 5,
   /** Neu suchen, spätestens nach dieser Zeit. */
@@ -117,6 +121,8 @@ export const VORHABEN = {
   /** Ist der letzte Riegel so weit, macht er fertig, auch wenn das Licht kommt. */
   gleichOffen: 0.6,
   tippen: 0.16,
+  /** So oft hat er Lust auf einen Streich, und weiter läuft er dafür nicht (Sekunden). */
+  streich: [25, 60] as Spanne, streichWeit: 6,
   /** So viel näher muss ein anderes Gartentor sein, bevor er unterwegs umkehrt. */
   tortreue: 2.5,
 } as const;
@@ -132,6 +138,8 @@ export const FLUCHT = {
   liebsterTisch: 1.6,
   /** So nah an der Hand versteckt er sich nur, wenn es nichts anderes gibt: Das Versteck kostet so viele Sekunden mehr. */
   handnah: 3, handnahKostet: 2,
+  /** Im Garten: So nah an ihm zählt die Hand für den Weg nicht mehr. */
+  klebt: 6,
   /** So lange nach der Hand wartet er noch, bevor er herauskommt. */
   nachwarten: [0.4, 1.6] as Spanne,
 } as const;
@@ -140,6 +148,8 @@ export const FLUCHT = {
 export const JAGD = {
   /** Auf ein Ziel, das es nicht mehr sieht, wartet es so lange; einem Echo und einer Spur geht es so lange nach. */
   gedaechtnis: 6, gehoert: 5, spur: 7,
+  /** So lange geht es einem Krachmacher nach, und so weit hinter dem Rand seines Lichts sieht es dann nach. */
+  laerm: 3, laermWeit: [2, 9] as Spanne,
   /** Kam das Echo von unter dem Boden, lauert es so lange am nächsten Loch. */
   amLoch: [1.4, 2.8] as Spanne,
   /** Wer im Garten ist, gleich ist er weg: Er zählt so viele Meter näher. Greifen lohnt sich erst so nah. */
@@ -169,7 +179,7 @@ export const JAGD = {
   /** So weit stellt es weg, was es gehoben hat. */
   wegstellen: 3.2,
   /** Die Atempause mal so viel bei 1, 2, 3 Menschen. Mit dieser Zahl stellt man ein, wie oft die Menschen gewinnen. */
-  atem: [1.1, 2.1, 1.9] as readonly number[],
+  atem: [3.2, 4.6, 4.2] as readonly number[],
 } as const;
 
 /** Minispiele: Aus der geplanten Dauer und der Zahl der guten Züge wird das Tempo gerechnet. */

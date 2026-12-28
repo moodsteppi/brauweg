@@ -1,5 +1,5 @@
 /**
- * Die Musik der Fangjagd: EIN Stück in drei Stufen, dazu eine vierte und elf Betten für die Zeit, in der das Alien weg ist.
+ * Die Musik der Fangjagd: EIN Stück in drei Stufen, dazu eine vierte und zwölf Betten für die Zeit, in der das Alien weg ist.
  *
  * Alle laufen über dieselben acht Takte Harmonie (a-Moll), und der Takt zählt beim Wechsel weiter.
  * So springt nie die Harmonie, es kommt nur mehr oder weniger dazu: Ruhig zupft und tickt es, in der Jagd läuft
@@ -23,7 +23,7 @@ export const TAKTE = 8;
 /** Schläge je Minute. Ruhig und Jagd gleich schnell, damit der häufigste Wechsel nur eine Schicht dazulegt. */
 export const TEMPO: Record<Musikstufe, number> = {
   ruhig: 112, jagd: 112, endspurt: 144, frei: 132, bett_kessel: 92, bett_fliege: 150, bett_suppe: 100, bett_kabel: 116, bett_socken: 126,
-  bett_rohr: 108, bett_teller: 104, bett_katze: 96, bett_muell: 120, bett_buecher: 110, bett_lampe: 84,
+  bett_rohr: 108, bett_teller: 104, bett_katze: 96, bett_muell: 120, bett_buecher: 110, bett_lampe: 84, bett_schalter: 118,
 };
 export const MUSIKSTUFEN = Object.keys(TEMPO) as readonly Musikstufe[];
 
@@ -102,6 +102,11 @@ const BETT: Record<Bett, (n: number) => Note[]> = {
   bett_lampe: (n) => [
     { schlag: 0, dauer: 3.7, midi: midiAus(GRUND[n]!) + 24, laut: 0.18, instrument: 'teppich' },
     ...figur(n, n % 2 ? [3, _, 2, 4, _, _, 3, _] : [5, _, 4, _, 3, _, _, _], 'glas', 0.45, 12), ...schlagwerk('uhr', [2], 0.3, 88),
+  ],
+  // Klick, klack: Frage auf der Eins, Antwort auf der Drei, und jedes Mal springt etwas anderes um.
+  bett_schalter: (n) => [
+    ...schlagwerk('holz', n % 2 ? [0, 0.5, 2, 2.5] : [0, 0.5, 2.5, 3], 0.4, 88), ...zupfbass(n, [0, 1.5, 2], 0.6),
+    ...figur(n, n % 2 ? [_, 3, _, 1, _, 2, _, 4] : [0, _, 3, _, 1, _, 4, _], 'zupf', 0.55),
   ],
 };
 

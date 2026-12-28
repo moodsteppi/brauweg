@@ -17,7 +17,7 @@ import {
   PCFShadowMap, PerspectiveCamera, PlaneGeometry, Scene, TorusGeometry, Vector3, WebGLRenderer, type Object3D,
 } from 'three';
 
-import { SCHLAG } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { KLETTERN, SCHLAG } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { baueMensch, type Menschfigur } from '../../modelle/mensch';
 import { JAGDZUSTAENDE, KANTENABSTAND, SCHEIBENABSTAND, ZIEHDAUER } from '../../modelle/mensch/jagdzustaende';
@@ -42,8 +42,8 @@ const istJagd = (z: string): z is Jagdname => z in JAGDZUSTAENDE;
 const PHASEN: Record<Jagdname, { zeiten: readonly [number, number, number, number]; zeigt: number }> = {
   springt: { zeiten: [0.05, 0.12, 0.22, 0.34], zeigt: 2 }, faellt: { zeiten: [0.1, 0.32, 0.45, 0.62], zeigt: 1 }, zieht_hoch: { zeiten: [0.05, 0.14, 0.23, 0.34], zeigt: 1 },
   quetscht: { zeiten: [0.3, 0.5, 0.7, 0.9], zeigt: 1 }, kriecht: { zeiten: [0.8, 0.95, 1.1, 1.25], zeigt: 1 }, knackt: { zeiten: [0.8, 1, 1.2, 1.4], zeigt: 1 },
-  im_glas: { zeiten: [0.8, 1, 3.1, 4.1], zeigt: 0 }, befreit: { zeiten: [0.9, 1.2, 1.5, 1.68], zeigt: 1 },
-  unangreifbar: { zeiten: [0.8, 0.9, 1, 1.1], zeigt: 2 },
+  klettert: { zeiten: [0.3, 0.5, 0.7, 0.9], zeigt: 1 }, im_glas: { zeiten: [0.8, 1, 3.1, 4.1], zeigt: 0 }, befreit: { zeiten: [0.9, 1.2, 1.5, 1.68], zeigt: 1 },
+  unangreifbar: { zeiten: [0.8, 0.9, 1, 1.1], zeigt: 2 }, sitzt: { zeiten: [1, 2.6, 3.5, 4.2], zeigt: 0 },
   fliegt: { zeiten: [0.05, 0.15, 0.27, 0.4], zeigt: 1 }, liegt: { zeiten: [0.06, 0.4, 0.98, 1.12], zeigt: 1 },
 };
 const SCHWERE = 22, FALLHOEHE = 1.6, KANTE = 0.7;
@@ -94,6 +94,10 @@ function jagdrequisite(z: Jagdname, g: Group): Object3D | null {
     const rand = new Mesh(new TorusGeometry(r, 0.016, 6, 24, bogen.weit).rotateZ(Math.PI / 2 - bogen.weit / 2).rotateX(Math.PI / 2), stoff('#5f97a8'));
     rand.position.set(0, 1.5, SCHEIBENABSTAND - r);
     g.add(glas, rand);
+  } else if (z === 'klettert') {
+    const m = kiste(1.1, 3, 0.5, '#5e8a4a');
+    m.position.z = 0.3 + 0.25;
+    g.add(m);
   } else if (z === 'knackt') {
     const m = kiste(0.9, 0.7, 0.5, '#6d3b52');
     m.position.z = 0.7;
@@ -113,6 +117,7 @@ function fahre(z: Jagdname, t: number, g: Object3D): Zustandsname {
     g.position.y = Math.max(0, FALLHOEHE - (SCHWERE / 2) * t * t);
     if (g.position.y === 0) return 'stehen';
   } else if (z === 'fliegt') g.position.y = Math.max(0, 5 * t - (SCHWERE / 2) * t * t);
+  else if (z === 'klettert') g.position.y = KLETTERN.hinauf * t;
   else if (z === 'zieht_hoch') {
     const u = Math.min(1, t / ZIEHDAUER), w = u * u * (3 - 2 * u);
     g.position.set(0, KANTE * w, (KANTENABSTAND + 0.12) * Math.max(0, w * 1.6 - 0.6));

@@ -4,7 +4,7 @@ import type { KnackZug } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { SCHLAG } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { describe, expect, it } from 'vitest';
 
-import { AlienUebung, HAUSWAND, KASTENPLATZ, MAUSWAND, MenschUebung, ALIENTISCH, TISCHGLAS, UEBUNGSPAUSE, UEBUNGSZEIT, type Eingabe } from './uebungslauf';
+import { AlienUebung, ENTE, HAUSWAND, KASTENPLATZ, LICHTSCHALTER, MAUSWAND, MenschUebung, ALIENTISCH, TISCHGLAS, UEBUNGSPAUSE, UEBUNGSZEIT, type Eingabe } from './uebungslauf';
 
 const DT = 1 / 20, STILL: Eingabe = { x: 0, z: 0, springen: false };
 const wuerfel = (n: number) => (): number => (n = (n * 1103515245 + 12345) % 2 ** 31) / 2 ** 31;
@@ -69,8 +69,21 @@ describe('Übung Mensch', () => {
     expect(u.ausgang).toBe('geschafft');
     expect(u.zeit).toBeLessThan(70);
     expect(u.figur.x).toBeGreaterThan(HAUSWAND);
-    expect([...rufe]).toEqual(['istWeg', 'schluessel']);
+    // Wer nur nach rechts drückt, tritt auf die Ente.
+    expect([...rufe]).toEqual(['gequietscht', 'istWeg', 'schluessel']);
     expect([...arten]).toEqual(['schloss', 'tresor', 'draht', 'wippe']);
+  });
+  it('die Ente quietscht, wenn man auf sie tritt, und schweigt, wenn man darüberspringt', () => {
+    const lauf = (springt: boolean): string[] => {
+      const u = new MenschUebung(wuerfel(3)), rufe: string[] = [];
+      for (let i = 0; i < 200 && u.figur.x < ENTE.x + 0.9; i++) {
+        u.schritt(DT, { ...STILL, x: 1, springen: springt && u.figur.x > ENTE.x - 1 });
+        if (u.zuruf && !rufe.includes(u.zuruf.text)) rufe.push(u.zuruf.text);
+      }
+      expect(u.figur.x).toBeGreaterThan(ENTE.x + 0.5);
+      return rufe;
+    };
+    expect([lauf(false).includes('gequietscht'), lauf(true).includes('gequietscht')]).toEqual([true, false]);
   });
   it('nach dem Kästchen geht es durchs Mauseloch, und erst dahinter kommt die Schallwelle', () => {
     const u = new MenschUebung(wuerfel(3));
@@ -163,7 +176,7 @@ describe('Übung Alien', () => {
     expect([u.aufgabe, u.verborgen, u.echo?.id]).toEqual(['greifen', false, u.figuren[0].id]);
     warte(u, 2); expect([u.schall, u.echo]).toEqual([null, null]);
   });
-  it('acht Tipps von Anfang bis Ende: horchen, greifen, Glas, Tisch heben, abstellen, zuhauen, den Benommenen greifen, reparieren', () => {
+  it('acht Tipps von Anfang bis Ende: horchen, greifen, Glas, Tisch heben, abstellen, zuhauen, den Benommenen greifen, zum Schalter und reparieren', () => {
     const u = bisZumSchlag();
     u.fuehre({ x: u.tisch.x, y: 2 }); warte(u, 0.5);
     expect(u.ueberDemTisch).toBe(true);
@@ -173,6 +186,11 @@ describe('Übung Alien', () => {
     expect(u.figuren[2].lage).toBe('liegt');
     u.greifeNaechsten(); warte(u, 1);
     expect([u.aufgabe, u.getragen?.id, u.dunkel]).toEqual(['panne', 1, true]);
+    // Von weitem geht es nicht: erst mit der Hand zum Schalter.
+    u.repariere(); expect([u.davor, u.ausgang]).toEqual([false, null]);
+    u.fuehre({ x: LICHTSCHALTER.x, y: LICHTSCHALTER.y }); warte(u, 1);
+    if (u.voll) { u.greifeNaechsten(); warte(u, 1); u.fuehre({ x: LICHTSCHALTER.x, y: LICHTSCHALTER.y }); warte(u, 1); }
+    expect(u.davor).toBe(true);
     u.repariere();
     expect(u.ausgang).toBe('geschafft');
   });

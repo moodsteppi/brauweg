@@ -2,10 +2,13 @@
  * Wer gewonnen hat und wofür es eine Auszeichnung gibt.
  *
  * Aktionen: keine. Schreibt: welt.ergebnis. Sobald es steht, beendet runde.ts die Runde nach diesem Takt.
- * - Menschen: alle sind draußen → { sieger: 'menschen', grund: 'entkommen' }. Das wird zuerst
- *    gefragt: Fällt der letzte Fang in denselben Takt, zählt die Flucht.
- * - Alien: jemand sitzt zum letzten Mal im Glas (GLASWERTE.leben) → 'dreimalGefangen'.
- * - Zeit um setzt runde.ts selbst, wenn hier nichts steht: Wer im letzten Takt entkommt, gewinnt also noch.
+ * Gespielt wird, solange noch jemand im Haus oder im Garten ist. Wer zu oft gefangen wurde, ist allein raus (fangen.ts), die anderen
+ * machen weiter. Danach entscheidet, was aus allen geworden ist:
+ * - Alle sind draußen → { sieger: 'menschen', grund: 'entkommen' }.
+ * - Das Alien hat alle behalten → { sieger: 'alien', grund: 'dreimalGefangen' }.
+ * - Teils, teils → { sieger: 'beide', grund: 'geteilt' }: Es wollte alle behalten, sie wollten alle hinaus, beides klappte nur halb.
+ * - Zeit um setzt runde.ts selbst, wenn hier nichts steht: Wer im letzten Takt entkommt, gewinnt also noch. Wer dann noch drin ist,
+ *    bleibt beim Alien; ist schon jemand draußen, hat auch dann jeder halb gewonnen.
  *
  * Zusatz für die Anzeige (Sicht.zusatz.wertung): `auszeichnungen`, erst am Ende. Sie beruhen nur auf Gezähltem. Jede gibt es
  * höchstens einmal und jede Person bekommt höchstens eine; hat niemand etwas dafür getan, gibt es sie in dieser Runde nicht.
@@ -14,13 +17,15 @@ import { DURCHGAENGE } from './arena.js';
 import { siehtStelle } from './sicht.js';
 import { imGarten } from './welt.js';
 import type { Aktion, Ereignis, Kontext, MenschId, RegelteilFabrik, Teilsicht, Welt } from './typen.js';
-import { ALIEN, GLASWERTE } from './werte.js';
+import { ALIEN } from './werte.js';
 
 function entscheiden({ welt }: Kontext): void {
   if (welt.ergebnis) return;
-  const { menschen } = welt;
-  if (menschen.every((f) => f.ort === 'frei')) welt.ergebnis = { sieger: 'menschen', grund: 'entkommen' };
-  else if (menschen.some((f) => f.faenge >= GLASWERTE.leben)) welt.ergebnis = { sieger: 'alien', grund: 'dreimalGefangen' };
+  const { menschen } = welt, frei = menschen.filter((f) => f.ort === 'frei').length;
+  if (menschen.some((f) => f.ort === 'haus')) return;
+  if (frei === menschen.length) welt.ergebnis = { sieger: 'menschen', grund: 'entkommen' };
+  else if (frei === 0) welt.ergebnis = { sieger: 'alien', grund: 'dreimalGefangen' };
+  else welt.ergebnis = { sieger: 'beide', grund: 'geteilt' };
 }
 
 // ---------------------------------------------------------------- Auszeichnungen
@@ -134,7 +139,7 @@ export const wertung: RegelteilFabrik = () => {
     const { hand } = welt.alien;
     for (const f of welt.menschen) {
       const z = zaehler.get(f.id)!;
-      if (f.ort === 'frei') continue;
+      if (f.ort !== 'haus') continue;
       if (f.imGlas === null) z.laengste = Math.max(z.laengste, z.ungefangen += dt);
       if (f.zustand === 'knackt') z.geknackt += dt;
       if (f.verdeckt && f.imGlas === null && !f.gang && siehtStelle(welt, f)) z.versteckt += dt;

@@ -31,9 +31,11 @@ import { glas } from './glas.js';
 import { horchen } from './horchen.js';
 import { kasten } from './kasten.js';
 import { knacken } from './knacken.js';
+import { krach } from './krach.js';
 import { pflicht } from './pflicht.js';
 import { schlag } from './schlag.js';
 import { spuren } from './spuren.js';
+import { streich } from './streich.js';
 import { wertung } from './wertung.js';
 
 /**
@@ -46,14 +48,15 @@ const BOTS: readonly RegelteilFabrik<BotKontext>[] = [botMensch, botAlien];
  * Nach der Bewegung. `dinge` lässt landen, was fliegt. `knacken` sieht, wer noch dabei ist, `kasten` und `durchgang` öffnen, was geknackt ist. Alle
  * vor dem Alien: Im Gleichstand gewinnt, wer hindurchwill. `fangen` liest, was die Hand gepackt hat, `glas`, wen `fangen` hineinsteckt.
  * `schlag` kommt vor der Hand: Wen die Welle umwirft, den bekommt sie frühestens im nächsten Takt.
+ * `krach` hört auf die Füße, vor `horchen`: Wer eben auf die Ente trat, ist für die Welle schon laut.
  * `horchen` läuft über alle hinweg, wenn feststeht, wer sich bewegt und wer versteckt ist. Die Wertung kommt zuletzt und sieht den fertigen Takt.
  */
-const NACH_BEWEGUNG: readonly RegelteilFabrik[] = [dinge, knacken, kasten, durchgang, schlag, alienHand, fangen, glas, spuren, horchen, wertung];
+const NACH_BEWEGUNG: readonly RegelteilFabrik[] = [dinge, krach, knacken, kasten, durchgang, schlag, alienHand, fangen, glas, spuren, streich, horchen, wertung];
 /**
- * Wer bei einer Aktion zuerst gefragt wird; wer true liefert, bekommt sie. Der große Knopf gilt zuerst dem Glas, dann dem Kästchen, dann dem Durchgang.
+ * Wer bei einer Aktion zuerst gefragt wird; wer true liefert, bekommt sie. Der große Knopf gilt zuerst dem Glas, dann dem Kästchen, dann dem Durchgang, zuletzt einem Streich.
  * Beim Zappeln fragt `fangen` (in der Hand) vor `glas` (darin): Beides zugleich gibt es nicht.
  */
-const HANDELN: readonly string[] = ['pflicht', 'alien-hand', 'schlag', 'horchen', 'knacken', 'fangen', 'glas', 'kasten', 'durchgang'];
+const HANDELN: readonly string[] = ['pflicht', 'alien-hand', 'schlag', 'horchen', 'knacken', 'fangen', 'glas', 'kasten', 'durchgang', 'streich'];
 
 export interface RundenVorgabe { startwert: number; sitze: readonly SitzVorgabe[] }
 
@@ -124,7 +127,7 @@ export class Runde {
     this.verdeckungPruefen();
     // Wer beim Abpfiff schon im Fenster hängt oder im Garten ist, hat noch einen Augenblick bis zum Tor.
     const fastDraussen = welt.zeit < welt.uhr.dauer + GARTENWERTE.nachspiel && welt.menschen.some((f) => (f.gang !== null && DURCHGAENGE[f.gang.nr]!.hinaus) || (imGarten(f) && !wirdGefuehrt(f)));
-    if (!welt.ergebnis && welt.uhr.rest <= 0 && !fastDraussen) welt.ergebnis = { sieger: 'alien', grund: 'zeitUm' };
+    if (!welt.ergebnis && welt.uhr.rest <= 0 && !fastDraussen) welt.ergebnis = { sieger: welt.menschen.some((f) => f.ort === 'frei') ? 'beide' : 'alien', grund: 'zeitUm' };
     if (!welt.ergebnis) return;
     welt.uhr.frisch = welt.uhr.phase !== 'ende';
     welt.uhr.phase = 'ende';
@@ -140,14 +143,14 @@ export class Runde {
     const s = this.sitze[sitz];
     if (this.beendet || !s || rolleVon(aktion) !== s.rolle) return false;
     // Die eine Stelle, an der das Alien nichts tun kann, solange es weg ist.
-    if (s.rolle === 'alien' && aktion.art !== 'spiel' && istWeg(this.welt)) return false;
+    if (s.rolle === 'alien' && aktion.art !== 'spiel' && aktion.art !== 'aufhoeren' && istWeg(this.welt)) return false;
     if (aktion.art === 'hand') {
       this.welt.alien.handZiel = { x: aktion.x, z: aktion.z };
       return true;
     }
     if (s.rolle === 'mensch') {
       const f = menschAnSitz(this.welt, sitz);
-      if (!f || f.ort === 'frei') return false;
+      if (!f || f.ort !== 'haus') return false;
       if (aktion.art === 'laufen') { this.puffer.get(sitz)!.lege(aktion, aktion.folge); return true; }
       // In der Hand, im Glas, im Durchgang und auf der Nase bleibt nur das Zappeln, im Glas dazu sein Spiel.
       if (aktion.art !== 'zappeln' && aktion.art !== 'glasschlag' && (wirdGefuehrt(f) || f.gang || f.liegt > 0)) return false;
@@ -199,7 +202,7 @@ export class Runde {
   private bewegen(f: Mensch, dt: number): void {
     // Den Puffer auch für Gefangene leeren, sonst liefen nach dem Befreien alte Schritte nach.
     const eingabe = this.puffer.get(f.sitz)!.naechste();
-    if (f.ort === 'frei') return;
+    if (f.ort !== 'haus') return;
     const { figur, vorfaelle } = menschSchritt(f, eingabe, dt, this.festFuer(this.welt));
     Object.assign(f, figur);
     for (const v of vorfaelle) {

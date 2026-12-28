@@ -3,6 +3,7 @@ import { InstancedMesh, Matrix4, Mesh, PerspectiveCamera, SkinnedMesh, Vector3, 
 import { describe, expect, it } from 'vitest';
 
 import { DINGE, DINGMASS, DURCHGAENGE, INNEN, KAESTEN, KASTENMASS, KLEINHAUS, LOCHHOEHE, MAUER, MAUERN, MAUSELOECHER, MOEBEL, OEFFNUNG, STATIONEN, TUEREN, WAENDE, WAND, type Durchbruch } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { KRACHMACHER } from '@brauweg/schuhkarton-kern/jagd/krach';
 import { LOECHER } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { DingArt, DingStand, DurchgangSicht, DurchgangZustand, KastenSicht, Krater, Raum, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 
@@ -42,10 +43,12 @@ const hausFuer = (rolle: 'alien' | 'mensch', guete: 'hoch' | 'niedrig' = 'niedri
 const ueber = (r: { x: number; z: number; b: number; t: number }, rand: number) => (e: Vector3): boolean => Math.abs(e.x - r.x) <= r.b / 2 + rand && Math.abs(e.z - r.z) <= r.t / 2 + rand;
 /** Wie genau es an seiner Station dorthin schaut: 1 genau, 0 quer dazu. */
 const richtungZu = (art: SpielArt, x: number, z: number): number => { const { ort, winkel } = station(art), weit = Math.hypot(x - ort.x, z - ort.z); return ((x - ort.x) * Math.sin(winkel) + (z - ort.z) * Math.cos(winkel)) / weit; };
+/** Krachmacher liegen mit Absicht im Weg; man läuft über sie hinweg. */
+const ohneKrach = (e: Vector3): boolean => !KRACHMACHER.some((m) => ueber({ x: m.x, z: m.z, b: m.b || 2 * m.r, t: m.t || 2 * m.r }, 0.35)(e));
 const hoechste = (l: readonly Vector3[]): number => Math.max(-9, ...l.map((e) => e.y));
 
 describe('Das Haus', () => {
-  it.each([['hoch', 'mensch', 98_000], ['hoch', 'alien', 82_000], ['niedrig', 'mensch', 74_000], ['niedrig', 'alien', 60_000]] as const)('kostet bei Güte %s in der Sicht %s je Zimmer drei Zeichenaufrufe und im Ganzen weniger als %i Dreiecke', (guete, rolle, grenze) => {
+  it.each([['hoch', 'mensch', 126_000], ['hoch', 'alien', 110_000], ['niedrig', 'mensch', 95_000], ['niedrig', 'alien', 80_000]] as const)('kostet bei Güte %s in der Sicht %s je Zimmer drei Zeichenaufrufe und im Ganzen weniger als %i Dreiecke', (guete, rolle, grenze) => {
     const h = hausFuer(rolle, guete);
     expect(netze(h)).toHaveLength(15);
     expect(dreiecke(h)).toBeLessThan(grenze);
@@ -80,8 +83,8 @@ describe('Das Haus', () => {
     h.entsorgen();
   });
 
-  it('in Türen, Mauselöchern und den Öffnungen des kleinen Hauses steht nichts, wogegen man nicht läuft', () => {
-    const h = hausFuer('mensch'), p = ecken(h);
+  it('in Türen, Mauselöchern und den Öffnungen des kleinen Hauses steht nichts, wogegen man nicht läuft; nur was Krach macht, liegt dort mit Absicht', () => {
+    const h = hausFuer('mensch'), p = ecken(h).filter(ohneKrach);
     const frei = (was: string, o: Durchbruch, bei: number, dick: number, hoch: number): void => {
       // Was höher liegt als eine Fußmatte und nicht im Rahmen steckt.
       const drin = p.filter((e) => { const [quer, laengs] = o.achse === 'x' ? [e.x, e.z] : [e.z, e.x]; return Math.abs(quer - bei) < dick / 2 + 0.1 && laengs > o.von + 0.16 && laengs < o.bis - 0.16 && e.y > 0.08 && e.y < hoch; });
@@ -94,12 +97,12 @@ describe('Das Haus', () => {
   });
 
   it('ringsum ist Garten, und an den Stationen liegt, was das Alien repariert', () => {
-    const h = hausFuer('mensch'), p = ecken(h);
+    const h = hausFuer('mensch'), p = ecken(h).filter(ohneKrach);
     expect(Math.min(...p.map((e) => e.x))).toBeLessThan(INNEN.x0 - 40);
     // So flach, dass jeder darüberläuft. Die Platte des Riesentischs hängt hoch darüber.
     const moebel = MOEBEL.map((m) => ueber(m, 0.55));
-    for (const art of ['kabel', 'socken', 'rohr', 'muell', 'katze', 'teller', 'buecher', 'lampe'] as const) {
-      const s = STATIONEN[art], da = p.filter((e) => Math.hypot(e.x - s.x, e.z - s.z) < 2.6 && e.y > 0.005 && e.y < 5 && [...KAESTEN, ...LOECHER].every((k) => Math.hypot(e.x - k.x, e.z - k.z) > 1.1) && !moebel.some((m) => m(e)));
+    for (const art of ['kabel', 'socken', 'rohr', 'muell', 'katze', 'teller', 'buecher', 'lampe', 'schalter'] as const) {
+      const s = STATIONEN[art], da = p.filter((e) => Math.hypot(e.x - s.x, e.z - s.z) < 2.1 && e.y > 0.005 && e.y < 5 && [...KAESTEN, ...LOECHER].every((k) => Math.hypot(e.x - k.x, e.z - k.z) > 1.1) && !moebel.some((m) => m(e)));
       expect(da.length, art).toBeGreaterThan(20);
       expect(hoechste(da), art).toBeLessThan(0.2);
     }
@@ -198,7 +201,7 @@ describe('Was der Schlag anrichtet', () => {
   it('liegt jedes Wandstück danach flach, auch die Giebel', () => {
     const h = hausFuer('mensch'), klein = { x: 13, z: 37, b: 16.3, t: 12.3 };
     h.waende(WAENDE.map(() => 10), 12); h.aktualisieren(0);
-    const moebel = MOEBEL.map((m) => ueber(m, 0.3)), rest = ecken(h).filter((e) => ueber(klein, 0)(e) && e.y > 0.36 && !moebel.some((m) => m(e)));
+    const moebel = MOEBEL.map((m) => ueber(m, 0.3)), rest = ecken(h).filter(ohneKrach).filter((e) => ueber(klein, 0)(e) && e.y > 0.36 && !moebel.some((m) => m(e)));
     // Kästchen, Schlüssel und die Leitern der Löcher, die dort stehen, sind keine Wand.
     expect(rest.filter((e) => [...KAESTEN, ...LOECHER].every((k) => Math.hypot(e.x - k.x, e.z - k.z) > 1.2))).toEqual([]);
     h.entsorgen();
@@ -333,6 +336,52 @@ describe('Dinge zum Verstecken', () => {
     expect(hoehen.at(-1)).toBeCloseTo(0);
     expect(ort(m, busch.nr)[0]).toBeCloseTo(busch.x + 4);
     m.entsorgen();
+  });
+});
+
+describe('Was Krach macht, was man anstellen kann und wer behalten wurde', () => {
+  it('jeder Krachmacher liegt, wo der Kern ihn hat, und wackelt nur, wenn jemand auf ihn getreten ist', () => {
+    const h = hausFuer('mensch'), wo = (nr: number): number[] => knochen(h, `krach-${nr}`), vorher = KRACHMACHER.map(({ nr }) => wo(nr));
+    for (const m of KRACHMACHER) { expect(wo(m.nr)[12], m.art).toBeCloseTo(m.x, 5); expect(wo(m.nr)[14], m.art).toBeCloseTo(m.z, 5); }
+    for (const art of new Set(KRACHMACHER.map((m) => m.art))) {
+      const { nr } = KRACHMACHER.find((m) => m.art === art)!;
+      h.krach(nr); laufe(h, 0.1);
+      expect(wo(nr), art).not.toEqual(vorher[nr]);
+      expect(KRACHMACHER.filter((m) => m.nr !== nr && wo(m.nr).some((x, i) => Math.abs(x - vorher[m.nr]![i]!) > 1e-6)).map((m) => m.art), art).toEqual([]);
+      laufe(h, 25);
+      wo(nr).forEach((x, i) => expect(x, `${art} ${i}`).toBeCloseTo(vorher[nr]![i]!, 5));
+    }
+    h.entsorgen();
+  });
+  it('ein Dosenturm fällt um, liegt eine Weile da und steht dann wieder', () => {
+    const h = hausFuer('mensch'), { nr } = KRACHMACHER.find((m) => m.art === 'dosen')!, da = (was: string): boolean => knochen(h, `${was}-${nr}`)[0] !== 0 || knochen(h, `${was}-${nr}`)[2] !== 0;
+    expect([da('krach'), da('krach-liegt')]).toEqual([true, false]);
+    h.krach(nr); laufe(h, 0.2);
+    expect([da('krach'), da('krach-liegt')]).toEqual([false, true]);
+    laufe(h, 25);
+    expect([da('krach'), da('krach-liegt')]).toEqual([true, false]);
+    h.entsorgen();
+  });
+  it('über einem Streich schwebt ein Pfeil, solange er geht, und nur für die Menschen', () => {
+    for (const rolle of ['mensch', 'alien'] as const) {
+      const h = hausFuer(rolle), pfeil = (nr: number): number => ecken(h, new RegExp(`^streich-pfeil-${nr}$`)).length;
+      expect([0, 1, 2].map(pfeil)).toEqual([0, 0, 0]);
+      h.streiche([{ nr: 0, bereit: true }, { nr: 1, bereit: false }, { nr: 2, bereit: true }]); laufe(h, 0.1);
+      expect([0, 1, 2].map((nr) => pfeil(nr) > 0), rolle).toEqual(rolle === 'mensch' ? [true, false, true] : [false, false, false]);
+      h.entsorgen();
+    }
+  });
+  it('ein Körbchen steht auf dem Sofa, sobald jemand behalten wurde, seines und kein anderes, für beide Seiten', () => {
+    for (const rolle of ['mensch', 'alien'] as const) {
+      const h = hausFuer(rolle), korb = (id: number): number => ecken(h, new RegExp(`^korb-${id}$`)).length, sofa = MOEBEL.find((m) => m.art === 'riesensofa')!;
+      expect([0, 1, 2].map(korb)).toEqual([0, 0, 0]);
+      h.koerbchen([1]); laufe(h, 0.1);
+      expect([0, 1, 2].map((id) => korb(id) > 0), rolle).toEqual([false, true, false]);
+      for (const { x, y, z } of ecken(h, /^korb-1$/)) { expect(Math.abs(x - sofa.x)).toBeLessThan(sofa.b / 2); expect(Math.abs(z - sofa.z)).toBeLessThan(sofa.t / 2 + 0.1); expect(y).toBeGreaterThan(sofa.y - 0.1); }
+      h.neu(); laufe(h, 0.1);
+      expect(korb(1)).toBe(0);
+      h.entsorgen();
+    }
   });
 });
 

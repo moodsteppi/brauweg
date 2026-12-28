@@ -7,7 +7,7 @@ import type { Runde } from '../src/jagd/runde.js';
 import type { Mensch, Punkt, Punkt3 } from '../src/jagd/typen.js';
 import { versetze } from '../src/jagd/welt.js';
 import { ALIEN, DT, MENSCH, PANNE, SCHLAG, TAKT } from '../src/jagd/werte.js';
-import { fehlerhaft, gemeldet, greife, handUeber, raeumeAus, runde, rundeMitAlien, schlage, takte, zeige } from './jagd-hilfe.js';
+import { fehlerhaft, gemeldet, greife, handUeber, raeumeAus, repariere, runde, rundeMitAlien, schlage, takte, zeige } from './jagd-hilfe.js';
 import { bis, stufe } from './jagd-spiele-hilfe.js';
 
 const EPS = 1e-6;
@@ -189,7 +189,7 @@ test('die Fliege verlängert auch diese Pause, und beim Reparieren läuft sie ni
   assert.ok(Math.abs(a.schlagPause - SCHLAG.pause * PANNE.zaeh) < EPS);
   takte(r, 20);
   const vorher = a.schlagPause;
-  r.handeln(0, { art: 'reparieren', spiel: 'fliege' });
+  repariere(r, 'fliege');
   bis(r, () => stufe(r) === 'kommt');
   assert.ok(Math.abs(a.schlagPause - vorher) < EPS, `${a.schlagPause} statt ${vorher}`);
 });

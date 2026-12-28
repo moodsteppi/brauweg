@@ -8,7 +8,7 @@
  *  - wer außerhalb des Lichtkreises um seine Hand oder hinter einer Mauer ist, wer sich in oder unter einem Ding versteckt, im Mauseloch
  *    steckt oder unter dem Boden läuft: Die Figur fehlt ganz, statt markiert zu sein. Immer sieht es nur Gefangene und wer im Garten ist,
  *    denn dort hört es jeden Schritt;
- *  - was im Dunkeln geschieht, außer wen seine Schallwelle findet (horchen.ts), welche Spuren dort liegen und wie weit ein Ausgang geknackt ist;
+ *  - was im Dunkeln geschieht, außer wen seine Schallwelle findet (horchen.ts) und aus welcher groben Richtung ein Krachmacher zu hören war (krach.ts), welche Spuren dort liegen und wie weit ein Ausgang geknackt ist;
  *  - solange es weg ist (istWeg), nichts aus dem Haus außer, wer entkommt.
  * Was die Menschen nicht erfahren: wie lange seine Pausen dauern, wie lange es noch wegbleibt und wie sein Minispiel steht.
  */
@@ -26,10 +26,10 @@ import { ALIEN, SPIEL, STOERT, lichtWeite } from './werte.js';
 /** alle · nur das Alien · alle, das Alien aber nur, wenn es die Stelle in diesem Augenblick sah. */
 type Empfaenger = 'alle' | 'alien' | 'werSieht';
 export const EREIGNIS_FUER: Record<EreignisInhalt['art'], Empfaenger> = {
-  sprung: 'werSieht', landung: 'werSieht', durchgang: 'werSieht', ausgangOffen: 'werSieht', horchen: 'alle', echo: 'alle', riss: 'alle', ausbruch: 'alle', scheppern: 'alien',
-  griffAnlauf: 'alle', fehlgriff: 'alle', gegriffen: 'alle', entwischt: 'alle', imGlas: 'alle', befreit: 'alle',
+  sprung: 'werSieht', landung: 'werSieht', durchgang: 'werSieht', ausgangOffen: 'werSieht', horchen: 'alle', echo: 'alle', riss: 'alle', ausbruch: 'alle', scheppern: 'alien', krach: 'werSieht', laerm: 'alien',
+  griffAnlauf: 'alle', fehlgriff: 'alle', gegriffen: 'alle', entwischt: 'alle', imGlas: 'alle', behalten: 'alle', befreit: 'alle',
   knackZug: 'werSieht', riegel: 'werSieht', schluessel: 'werSieht', bekleckst: 'werSieht', dingHoch: 'alle', dingHin: 'alle', dingWeg: 'alle', entkommen: 'alle', endspurt: 'alle', ende: 'alle',
-  schlagAnlauf: 'alle', schlag: 'alle', geworfen: 'alle', panne: 'alle', behoben: 'alle', alienGeht: 'alle', alienKommt: 'alle', alienDa: 'alle', spielZug: 'alien', spielFertig: 'alien',
+  schlagAnlauf: 'alle', schlag: 'alle', geworfen: 'alle', streich: 'werSieht', panne: 'alle', behoben: 'alle', alienGeht: 'alle', alienKommt: 'alle', alienDa: 'alle', spielZug: 'alien', spielFertig: 'alien',
 };
 /** Nur das erreicht das Alien, solange es weg ist. Ein neues Ereignis bleibt bis zu seiner Rückkehr ungesagt und verfällt. */
 const AUCH_WEG: ReadonlySet<EreignisInhalt['art']> = new Set<EreignisInhalt['art']>([
@@ -61,7 +61,7 @@ function menschSicht(welt: Welt, f: Mensch, alien: boolean): MenschSicht {
   return sicht;
 }
 
-export const standVon = (f: Mensch): MenschStand => ({ id: f.id, lage: f.ort === 'frei' ? 'frei' : f.imGlas !== null ? 'glas' : 'haus', faenge: f.faenge });
+export const standVon = (f: Mensch): MenschStand => ({ id: f.id, lage: f.ort !== 'haus' ? f.ort : f.imGlas !== null ? 'glas' : 'haus', faenge: f.faenge });
 
 /** Was das Modell zeigt. Das Dringendste zuerst. */
 function gesteVon(welt: Welt): AlienGeste {
@@ -100,6 +100,7 @@ function spielSicht(a: Spielaufgabe, zeit: number): SpielSicht {
     case 'buecher': return {
       art: 'buecher', plan: a.plan.map((b) => ({ x: r3(b.x), landet: r3(b.landet) })), dran: a.dran, gefangen: a.gefangen, korb: a.korb.map(([um, x]) => [r3(um), r3(x)]), steht: r3(a.steht),
     };
+    case 'schalter': return { art: 'schalter', an: [...a.an] };
     case 'lampe': return { art: 'lampe', sicherungen: a.sicherungen.map((s) => ({ lang: r3(s.lang), kurz: r3(s.kurz) })), drin: [...a.drin] };
   }
 }
@@ -209,7 +210,7 @@ export interface Sichtangaben {
 
 export function baueSicht({ welt, sitze, sitz, ack, ereignisse, zusaetze }: Sichtangaben): Sicht {
   const alien = sitz.rolle === 'alien', weg = alien && istWeg(welt);
-  const eigene = welt.menschen.find((f) => f.id === sitz.mensch && f.ort !== 'frei');
+  const eigene = welt.menschen.find((f) => f.id === sitz.mensch && f.ort === 'haus');
   const zusatz: Sicht['zusatz'] = {};
   for (const { name, sicht } of zusaetze) {
     if (!sicht || weg) continue;
@@ -222,7 +223,7 @@ export function baueSicht({ welt, sitze, sitz, ack, ereignisse, zusaetze }: Sich
     uhr: { phase: welt.uhr.phase, rest: r3(welt.uhr.rest), dauer: welt.uhr.dauer },
     ich: { sitz: sitz.nr, rolle: sitz.rolle, mensch: sitz.mensch, ack, figur: eigene ? lauffigurVon(eigene) : null, knack: eigene ? knackSicht(eigene) : null, glasspiel: eigene ? glasspielSicht(eigene) : null },
     sitze: sitze.map((s) => ({ nr: s.nr, rolle: s.rolle, mensch: s.mensch, name: s.name, bot: s.bot })),
-    menschen: welt.menschen.filter((f) => f.ort !== 'frei' && (!alien || siehtMensch(welt, f))).map((f) => menschSicht(welt, f, alien)),
+    menschen: welt.menschen.filter((f) => f.ort === 'haus' && (!alien || siehtMensch(welt, f))).map((f) => menschSicht(welt, f, alien)),
     // Wer entkommt, meldet sich auch beim Alien, das gerade weg ist. Alles andere steht dort wie beim Weggehen.
     stand: welt.menschen.map((f) => (weg && f.ort !== 'frei' && welt.alien.pflicht!.stand.find((s) => s.id === f.id)) || standVon(f)).map((s) => ({ ...s })),
     glaeser: welt.glaeser.map((g) => ({ nr: g.nr, x: g.x, z: g.z, insassen: weg ? [] : [...g.insassen], fortschritt: weg ? 0 : r3(g.fortschritt), risse: weg ? 0 : r3(g.risse) })),

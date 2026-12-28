@@ -8,6 +8,7 @@
 import { BODEN, DURCHGAENGE, FEST_GANZ, GRUND, MOEBEL, TIEFE, dingBeine, dingFlaeche, festmacher, flaecheUnter, freieSicht, gangDauer, inMauer, istFrei as passt, liegtUeber } from '../arena.js';
 import { menschSchritt, neueLauffigur } from '../bewegung.js';
 import { HINDERNISSE, imWasser } from '../grund.js';
+import { krachBei } from '../krach.js';
 import { imTunnel, untenDrin } from '../tunnel.js';
 import type { Flaeche, Hausstand, OffeneAufgabe, Panne, Punkt, Punkt3 } from '../typen.js';
 import { DT, GARTENWERTE, MENSCH, TUNNELWERTE, lichtWeite } from '../werte.js';
@@ -42,7 +43,19 @@ export interface NetzKante {
   gang?: number;
 }
 export interface Knoten extends Punkt3 { nr: number; kanten: NetzKante[] }
-export interface Netz { knoten: Knoten[]; zellen: number[][] }
+/** Alle Kanten hintereinander, die von Knoten `nr` ab `ab[nr]`. Die Suche fasst jede an und liest sie von hier; über die Listen an den Knoten dauerte sie merklich länger. */
+interface Kantentafel {
+  ab: Int32Array;
+  kanten: NetzKante[];
+  nach: Int32Array;
+  kosten: Float64Array;
+  geht: Uint8Array;
+  /** Was es kostet, dass er dort auf etwas tritt, das Töne macht. */
+  krach: Float64Array;
+}
+/** Die Knoten allein, dazu je Zelle ihre Nummern. */
+interface Raster { knoten: Knoten[]; zellen: number[][] }
+export interface Netz extends Raster { tafel: Kantentafel }
 
 const R = WEGE.raster, BREIT = Math.round((GRUND.x1 - GRUND.x0) / R), TIEF = Math.floor((GRUND.z1 - GRUND.z0) / R);
 const mitteX = (i: number): number => GRUND.x0 + (i + 0.5) * R, mitteZ = (j: number): number => GRUND.z0 + (j + 0.5) * R;
@@ -70,7 +83,7 @@ function umgebung(alle: readonly Flaeche[], rand: number): (i: number, j: number
 const PROBE = 28;
 
 /** Der Knoten, auf dem jemand hier steht, oder der nächste daneben auf derselben Höhe; -1, wenn keiner in der Nähe ist. */
-export function knotenBei({ knoten, zellen }: Netz, p: Punkt3, umkreis = 3): number {
+export function knotenBei({ knoten, zellen }: Raster, p: Punkt3, umkreis = 3): number {
   const cx = spalte(p.x), cz = zeile(p.z);
   let beste = -1, wert = Infinity;
   for (let r = 0; r <= umkreis && (beste < 0 || r < 2); r++) {
@@ -88,9 +101,10 @@ export function knotenBei({ knoten, zellen }: Netz, p: Punkt3, umkreis = 3): num
 }
 
 /** Springt von hier geradeaus und meldet, wo er oben ankommt. Mit denselben Regeln wie die echte Figur, darum stimmt es. */
-export function springeProbe(netz: Netz, von: Knoten, richtung: Punkt, fest: readonly Flaeche[]): { nach: number; dauer: number } | null {
+export function springeProbe(netz: Raster, von: Knoten, richtung: Punkt, fest: readonly Flaeche[]): { nach: number; dauer: number } | null {
   let f = neueLauffigur(von);
-  for (let i = 1; i <= PROBE; i++) {
+  // Hängt sie an einer Hecke, darf es länger dauern: Weiter weg kommt sie dabei nicht.
+  for (let i = 1; i <= PROBE || ((f.klettert || f.hochzug) && i <= 4 * PROBE); i++) {
     f = menschSchritt(f, { ...richtung, springen: i < 4 }, DT, fest).figur;
     if (!f.amBoden || i < 3) continue;
     if (f.y < von.y - MENSCH.stufe) return null;
@@ -122,6 +136,8 @@ function* baueNetz(): Generator<void, Netz> {
     (i < 0 || j < 0 || i >= BREIT || j >= TIEF ? undefined : zellen[i * TIEF + j]!.map((n) => knoten[n]!).find((k) => Math.abs(k.y - y) <= MENSCH.stufe));
   /** Unten rennt er, im Bach watet er. */
   const tempo = (a: Knoten, b: Knoten): number => MENSCH.tempo * (untenDrin(a.y) ? TUNNELWERTE.schnell : a.y < 0.05 && b.y < 0.05 && imWasser((a.x + b.x) / 2, (a.z + b.z) / 2) ? GARTENWERTE.waten : 1);
+  /** So hoch kommt man nur kletternd. */
+  const oben = new Set(HINDERNISSE.filter((h) => h.griffig).map((h) => h.y));
   for (const k of knoten) {
     const i = spalte(k.x), j = zeile(k.z), unten = untenDrin(k.y), fest = nah(i, j), istFrei = (x: number, y: number, z: number): boolean => passt(x, y, z, fest);
     if (k.nr % 100 === 0) yield;
@@ -135,10 +151,10 @@ function* baueNetz(): Generator<void, Netz> {
       if (an(i + r.x, j + r.z, k.y)) continue;
       const lohnt = Array.from({ length: WEGE.sprungweite }, (_, n) => n + 1).some((n) => {
         const a = i + r.x * n, b = j + r.z * n;
-        return a >= 0 && b >= 0 && a < BREIT && b < TIEF && zellen[a * TIEF + b]!.some((m) => knoten[m]!.y > k.y - MENSCH.stufe && knoten[m]!.y <= k.y + 1.6);
+        return a >= 0 && b >= 0 && a < BREIT && b < TIEF && zellen[a * TIEF + b]!.some((m) => knoten[m]!.y > k.y - MENSCH.stufe && (knoten[m]!.y <= k.y + 1.6 || oben.has(knoten[m]!.y)));
       });
-      const oben = lohnt && springeProbe(netz, k, r, imSprung(i, j));
-      if (oben) k.kanten.push({ nach: oben.nach, art: 'springen', kosten: oben.dauer + WEGE.springen, richtung: r });
+      const probe = lohnt && springeProbe(netz, k, r, imSprung(i, j));
+      if (probe) k.kanten.push({ nach: probe.nach, art: 'springen', kosten: probe.dauer + WEGE.springen, richtung: r });
       for (const n of [1, 2]) {
         const x = k.x + r.x * n * R, z = k.z + r.z * n * R;
         if (!istFrei(x, k.y, z)) break;
@@ -155,7 +171,26 @@ function* baueNetz(): Generator<void, Netz> {
     knoten[a]!.kanten.push({ nach: b, art: 'gang', kosten, gang: d.nr });
     knoten[b]!.kanten.push({ nach: a, art: 'gang', kosten, gang: d.nr });
   }
-  return netz;
+  return { ...netz, tafel: yield* baueTafel(knoten) };
+}
+function* baueTafel(knoten: readonly Knoten[]): Generator<void, Kantentafel> {
+  const laut = new Uint8Array(knoten.length), ab = new Int32Array(knoten.length + 1);
+  for (const k of knoten) {
+    if (k.nr % 1000 === 0) yield;
+    if (krachBei(k, MENSCH.radius)) laut[k.nr] = 1;
+    ab[k.nr + 1] = ab[k.nr]! + k.kanten.length;
+  }
+  const n = ab[knoten.length]!, t: Kantentafel = { ab, kanten: [], nach: new Int32Array(n), kosten: new Float64Array(n), geht: new Uint8Array(n), krach: new Float64Array(n) };
+  for (const { nr, kanten } of knoten) {
+    if (nr % 1000 === 0) yield;
+    for (const k of kanten) {
+      const e = t.kanten.push(k) - 1;
+      t.nach[e] = k.nach; t.kosten[e] = k.kosten;
+      t.geht[e] = k.art === 'gehen' ? 1 : 0;
+      t.krach[e] = laut[k.nach] && !laut[nr] ? WEGE.krach : 0;
+    }
+  }
+  return t;
 }
 /** `netzWeiter` rechnet ein kurzes Stück weiter; `true`, sobald das Netz steht. */
 export const { weiter: netzWeiter, ganz: netz } = inStuecken(baueNetz);
@@ -229,6 +264,13 @@ export function sucheWege(n: Netz, s: Suche): Karte {
     return oben;
   };
   if (s.start < 0) return { dauer, ueber, von };
+  const { kanten, ab, nach, kosten, geht, krach } = n.tafel, { zu, deckt } = s.lage;
+  /** Je Knoten, wie viel teurer ihn die Hand macht; 0 heißt: noch nicht gefragt. Gefragt wird sonst einmal je Kante, achtmal so oft. */
+  const teurer = new Float64Array(knoten.length);
+  const wegenHand = (hand: NonNullable<Suche['hand']>, nr: number): number => {
+    const z = knoten[nr]!, d = deckt[nr] ? Infinity : weit(z, hand);
+    return d < hand.licht + FLUCHT.vorsicht && freieSicht(hand, z) ? (d < WEGE.handnah ? WEGE.unterHand : WEGE.gesehen) : 1;
+  };
   dauer[s.start] = 0;
   rein(s.start, 0);
   while (haufen.length) {
@@ -236,15 +278,19 @@ export function sucheWege(n: Netz, s: Suche): Karte {
     if (fertig[nr]) continue;
     fertig[nr] = 1;
     const hier = dauer[nr]!;
-    for (const k of knoten[nr]!.kanten) {
-      if (fertig[k.nach] || s.lage.zu[k.nach] || (k.gang !== undefined && s.zu.has(k.gang))) continue;
-      if (k.art !== 'gehen' && s.gesperrt.size > 0 && s.gesperrt.has(kennung(nr, k.nach))) continue;
-      const z = knoten[k.nach]!;
-      let w = k.kosten;
-      if (s.hand && !s.lage.deckt[k.nach]) { const d = weit(z, s.hand); if (d < s.hand.licht + FLUCHT.vorsicht && freieSicht(s.hand, z)) w *= d < WEGE.handnah ? WEGE.unterHand : WEGE.gesehen; }
-      if (hier + w >= dauer[k.nach]!) continue;
-      dauer[k.nach] = hier + w; von[k.nach] = nr; ueber[k.nach] = k;
-      rein(k.nach, hier + w);
+    for (let e = ab[nr]!; e < ab[nr + 1]!; e++) {
+      const z = nach[e]!;
+      if (fertig[z] || zu[z]) continue;
+      if (!geht[e]) {
+        const { gang } = kanten[e]!;
+        if ((gang !== undefined && s.zu.has(gang)) || (s.gesperrt.size > 0 && s.gesperrt.has(kennung(nr, z)))) continue;
+      }
+      let w = kosten[e]!;
+      if (s.hand) w *= teurer[z] ||= wegenHand(s.hand, z);
+      w += krach[e]!;
+      if (hier + w >= dauer[z]!) continue;
+      dauer[z] = hier + w; von[z] = nr; ueber[z] = kanten[e]!;
+      rein(z, hier + w);
     }
   }
   return { dauer, ueber, von };
@@ -258,12 +304,12 @@ export function wegNach({ ueber, von }: Karte, ziel: number): Wegstueck[] {
   return weg.reverse();
 }
 
-/** Kommt man von hier geradeaus dorthin, ohne von der Fläche zu treten oder anzustoßen? */
-export function geradeFrei({ knoten, zellen }: Netz, { fest }: Lage, a: Punkt3, b: Punkt3): boolean {
-  const n = Math.ceil(weit(a, b) / (R / 2));
+/** Kommt man von hier geradeaus dorthin, ohne von der Fläche zu treten, anzustoßen oder unterwegs Krach zu machen? */
+export function geradeFrei({ knoten, zellen }: Raster, { fest }: Lage, a: Punkt3, b: Punkt3): boolean {
+  const n = Math.ceil(weit(a, b) / (R / 2)), leise = !krachBei(a, MENSCH.radius) && !krachBei(b, MENSCH.radius);
   for (let i = 1; i < n; i++) {
     const x = a.x + ((b.x - a.x) * i) / n, z = a.z + ((b.z - a.z) * i) / n;
-    if (!zellen[spalte(x) * TIEF + zeile(z)]!.some((m) => Math.abs(knoten[m]!.y - b.y) < 0.1) || !passt(x, b.y, z, fest)) return false;
+    if (!zellen[spalte(x) * TIEF + zeile(z)]!.some((m) => Math.abs(knoten[m]!.y - b.y) < 0.1) || !passt(x, b.y, z, fest) || (leise && krachBei({ x, y: b.y, z }, MENSCH.radius))) return false;
   }
   return true;
 }

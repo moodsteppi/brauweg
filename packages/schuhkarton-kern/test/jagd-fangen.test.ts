@@ -5,7 +5,7 @@ import { GARTENTORE, GRUND, torBei, tormitte } from '../src/jagd/grund.js';
 import type { Runde } from '../src/jagd/runde.js';
 import type { EreignisInhalt, EreignisSicht, GlasNr, Kontext, Mensch, MenschId } from '../src/jagd/typen.js';
 import { imGarten, loesen, versetze } from '../src/jagd/welt.js';
-import { ALIEN, DT, GARTENWERTE, GLASWERTE, KNACKEN, MENSCH, RUNDE, TAKT, TRAGEN } from '../src/jagd/werte.js';
+import { ALIEN, DT, GARTENWERTE, GLASWERTE, JE_ZAHL, KNACKEN, MENSCH, RUNDE, TAKT, TRAGEN } from '../src/jagd/werte.js';
 import { TITEL, type Auszeichnung } from '../src/jagd/wertung.js';
 import { zufallAus } from '../src/zufall.js';
 import { knackzug, neueKnackhand } from '../src/jagd/bots/knacker.js';
@@ -361,17 +361,71 @@ beide('die Menschen gewinnen im selben Takt, in dem der Letzte draußen ist', ()
   }
 });
 
-beide('das Alien gewinnt mit dem dritten Fang derselben Person, vorher nicht', () => {
+/** Der dritte Fang: Danach ist er raus. */
+function letzterFang(r: Runde, id: MenschId, nr: GlasNr = 0): void { mensch(r, id).faenge = GLASWERTE.leben - 1; insGlas(r, id, nr); }
+
+beide('das Alien gewinnt erst, wenn es alle behalten hat', () => {
   for (const zahl of [1, 2, 3] as const) {
     const r = runde(zahl);
-    // Verteilt auf verschiedene Personen reicht es nicht, auch wenn alle zugleich im Glas sitzen.
+    // Alle zugleich im Glas reicht nicht.
     for (let id = 0; id < zahl; id++) insGlas(r, id as MenschId);
     assert.equal(r.welt.ergebnis, null);
-    bis(r, () => mensch(r, 0).imGlas === null);
-    mensch(r, 0).faenge = GLASWERTE.leben - 1;
-    insGlas(r, 0);
+    bis(r, () => r.welt.menschen.every((f) => f.imGlas === null));
+    for (let id = 0; id < zahl; id++) { assert.ok(!r.vorbei); letzterFang(r, id as MenschId); }
     assert.deepEqual(r.welt.ergebnis, { sieger: 'alien', grund: 'dreimalGefangen' });
+    assert.equal(ereignisse(r, 'behalten').length, zahl);
   }
+});
+
+beide('wer zum dritten Mal gefangen wird, ist allein raus: Er tut nichts mehr, das Glas bleibt leer, die anderen spielen weiter', () => {
+  const r = runde(3), f = mensch(r, 0);
+  letzterFang(r, 0, 2);
+  assert.deepEqual([f.ort, f.faenge, f.imGlas, r.welt.alien.traegt, r.vorbei], ['raus', GLASWERTE.leben, null, null, false]);
+  assert.deepEqual(r.welt.glaeser.map((g) => g.insassen.length), [0, 0, 0, 0]);
+  assert.deepEqual([ereignisse(r, 'imGlas').map((e) => [e.mensch, e.glas, e.faenge]), ereignisse(r, 'behalten').map((e) => e.mensch)], [[[0, 2, 3]], [0]]);
+  // Alle sehen, was aus ihm wurde; auf dem Feld steht er für niemanden mehr, auch nicht für sich selbst.
+  for (const s of r.sitze) {
+    const sicht = r.sichtFuer(s.nr);
+    assert.deepEqual(sicht.stand[0], { id: 0, lage: 'raus', faenge: GLASWERTE.leben });
+    assert.ok(sicht.menschen.every((m) => m.id !== 0));
+  }
+  assert.equal(r.sichtFuer(f.sitz).ich.figur, null);
+  const ort = { x: f.x, z: f.z };
+  for (const a of [{ art: 'laufen', x: 1, z: 0, springen: true }, { art: 'tun' }, { art: 'zappeln' }] as const) assert.equal(r.handeln(f.sitz, a), false, a.art);
+  r.setzeBot(f.sitz, true);
+  takte(r, sekunden(3));
+  assert.deepEqual([{ x: f.x, z: f.z }, f.ort, r.vorbei], [ort, 'raus', false]);
+  // In dasselbe Glas kommt der Nächste, und befreien lässt er sich wie immer.
+  insGlas(r, 1, 2);
+  assert.deepEqual(r.welt.glaeser[2]!.insassen, [1]);
+  ansGlas(r, 2, 2); assert.ok(tun(r, 2));
+  ziehe(r, [2], 1);
+  assert.equal(mensch(r, 1).imGlas, null);
+});
+
+beide('halb gewonnen: Die einen sind entkommen, die anderen hat das Alien behalten, gleich in welcher Reihenfolge', () => {
+  for (const [zahl, behaelt] of [[2, [0]], [2, [1]], [3, [0]], [3, [1, 2]]] as const) for (const erstFlucht of [true, false]) {
+    const r = runde(zahl), frei = ([0, 1, 2] as MenschId[]).slice(0, zahl).filter((id) => !(behaelt as readonly number[]).includes(id));
+    const flucht = (): void => { for (const id of frei) { assert.ok(!r.vorbei); fliehe(r, id); } }, fang = (): void => { for (const id of behaelt) { assert.ok(!r.vorbei); letzterFang(r, id); } };
+    if (erstFlucht) { flucht(); fang(); } else { fang(); flucht(); }
+    assert.deepEqual(r.welt.ergebnis, { sieger: 'beide', grund: 'geteilt' });
+    for (const s of r.sitze) assert.deepEqual(r.sichtFuer(s.nr).ergebnis, { sieger: 'beide', grund: 'geteilt' });
+  }
+});
+
+beide('ist jemand raus, brauchen die anderen nur so viele Schlüssel, wie zu so wenigen nötig sind; geholte bleiben geholt', () => {
+  const r = runde(3), s = r.welt.schluessel;
+  assert.equal(s.noetig, JE_ZAHL[3].schluessel);
+  letzterFang(r, 0);
+  assert.equal(s.noetig, JE_ZAHL[2].schluessel);
+  s.da = JE_ZAHL[1].schluessel + 1;
+  letzterFang(r, 1);
+  assert.deepEqual(s, { da: JE_ZAHL[1].schluessel + 1, noetig: JE_ZAHL[1].schluessel + 1 });
+  // Mehr als vorher werden es nie.
+  const q = runde(2);
+  q.welt.schluessel.da = JE_ZAHL[2].schluessel + 1;
+  letzterFang(q, 0);
+  assert.equal(q.welt.schluessel.noetig, JE_ZAHL[2].schluessel);
 });
 
 /** Einer hängt über dem Glas und wird im selben Takt fallen gelassen, in dem der andere durchs Gartentor läuft. */
@@ -385,10 +439,10 @@ function gleichzeitig(r: Runde, gefangen: MenschId, flieht: MenschId): void {
   r.schritt();
   assert.deepEqual([mensch(r, gefangen).faenge, mensch(r, flieht).ort], [GLASWERTE.leben, 'frei']);
 }
-beide('der letzte Fang beendet die Runde, auch wenn im selben Takt ein anderer hinauskommt: Es müssen alle raus', () => {
+beide('der letzte Fang und die letzte Flucht im selben Takt: halb gewonnen', () => {
   const r = runde(2);
   gleichzeitig(r, 0, 1);
-  assert.deepEqual(r.welt.ergebnis, { sieger: 'alien', grund: 'dreimalGefangen' });
+  assert.deepEqual(r.welt.ergebnis, { sieger: 'beide', grund: 'geteilt' });
 });
 
 beide('Zeit um: Wer schon im Ausgang steckt oder im Garten ist, hat noch einen Augenblick bis zum Tor, wer davor steht, nicht', () => {
@@ -405,6 +459,17 @@ beide('Zeit um: Wer schon im Ausgang steckt oder im Garten ist, hat noch einen A
     bis(r, () => r.vorbei, sekunden(GARTENWERTE.nachspiel) + 2);
     if (!rennt) assert.ok(Math.abs(r.welt.zeit - RUNDE.dauer - GARTENWERTE.nachspiel) < 2 * DT);
     assert.deepEqual(r.welt.ergebnis, { sieger, grund: sieger === 'alien' ? 'zeitUm' : 'entkommen' }, wo);
+  }
+});
+
+beide('Zeit um: Ist schon jemand draußen, hat jeder halb gewonnen; wer noch drin ist, bleibt beim Alien', () => {
+  for (const zahl of [2, 3] as const) {
+    const r = runde(zahl);
+    fliehe(r, 0);
+    assert.ok(!r.vorbei);
+    versetze(mensch(r, 1), FELD);
+    takte(r, RUNDE.dauer * TAKT - r.welt.takt + 1);
+    assert.deepEqual(r.welt.ergebnis, { sieger: 'beide', grund: 'zeitUm' });
   }
 });
 
@@ -441,7 +506,7 @@ nachVertrag('niemand hängt je ohne Ausweg fest: 18 wilde Runden, jede Figur, je
     while (!r.vorbei) {
       const w = r.welt, { fest } = kontext(r);
       for (const f of w.menschen) {
-        if (f.ort === 'frei') continue;
+        if (f.ort !== 'haus') continue;
         const p = zufall(), los = f.imGlas === null && f.zustand !== 'zappelt' && !f.gang;
         if (f.knack && f.tutAn && p < 0.3) { const zug = knackzug(haende[f.id]!, knackSicht(f)!, w.zeit, GEUEBT, zufall); if (zug) r.handeln(f.sitz, { art: 'knack', nr: f.knack.nr + 1, zug }); }
         else if (p < 0.02) tun(r, f.id);
@@ -461,7 +526,7 @@ nachVertrag('niemand hängt je ohne Ausweg fest: 18 wilde Runden, jede Figur, je
         imGlas[f.id] = f.imGlas !== null ? imGlas[f.id]! + 1 : 0;
         assert.ok(inHand[f.id]! <= sekunden(TRAGEN.hoechstens), `Runde ${nr}: ${f.id} hängt in der Hand`);
         assert.ok(imGlas[f.id]! <= sekunden(GLASWERTE.dauer), `Runde ${nr}: ${f.id} hängt im Glas`);
-        assert.ok(f.faenge < GLASWERTE.leben || r.vorbei);
+        assert.equal(f.faenge >= GLASWERTE.leben, f.ort === 'raus');
         assert.equal(f.zustand === 'im_glas', f.imGlas !== null);
         assert.equal(w.glaeser.filter((g) => g.insassen.includes(f.id)).length, f.imGlas === null ? 0 : 1);
         if (f.ort === 'haus' && f.amBoden && !f.gang && f.imGlas === null && inHand[f.id] === 0) assert.ok(istFrei(f.x, f.y, f.z, fest) || istFrei(f.x, f.y + MENSCH.stufe, f.z, fest), `Runde ${nr}: ${f.id} steckt in etwas bei ${f.x} ${f.y} ${f.z}, ${f.zustand}`);
@@ -470,7 +535,7 @@ nachVertrag('niemand hängt je ohne Ausweg fest: 18 wilde Runden, jede Figur, je
     faenge += ereignisse(r, 'imGlas').length;
     befreit += ereignisse(r, 'befreit').filter((e) => e.von.length).length;
     frei += ereignisse(r, 'entkommen').length;
-    if (r.welt.ergebnis!.grund === 'dreimalGefangen') dreimal++;
+    dreimal += ereignisse(r, 'behalten').length;
   }
   assert.ok(faenge > 30 && befreit > 3 && frei > 2 && dreimal > 3, `prüft zu wenig: ${faenge} ${befreit} ${frei} ${dreimal}`);
 });

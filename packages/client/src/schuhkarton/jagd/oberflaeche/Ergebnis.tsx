@@ -1,4 +1,4 @@
-/** Nach der Runde: wer gewonnen hat und warum, wer entkommen ist, Auszeichnungen, und mit einem Tipp noch einmal. */
+/** Nach der Runde: wer gewonnen hat und warum, wer entkommen und wer Haustier ist, Auszeichnungen, und mit einem Tipp noch einmal. */
 import type { ReactNode } from 'react';
 
 import type { Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
@@ -29,18 +29,20 @@ export function Ergebnis({ sicht, gastgeber, onNochmal, onVerlassen }: {
   const { ergebnis: e, ich, sitze, stand } = sicht, sieger = e?.sieger ?? null;
   const gewonnen = sieger === (ich.rolle === 'alien' ? 'alien' : 'menschen');
   const grund = e?.grund ?? 'abgebrochen', preise = auszeichnungen(sicht.zusatz);
+  // Teils, teils: Jeder liest, was es für ihn heißt.
+  const halb = sieger !== 'beide' ? null : ich.rolle === 'alien' ? 'alien' : stand.find((s) => s.id === ich.mensch)?.lage === 'frei' ? 'frei' : 'raus';
   return (
     <div className="skj-schirm skj-ergebnis" data-sieger={sieger ?? undefined} role="dialog" aria-modal="true" aria-label={t('schuhkarton.ende')}>
       <div className="skj-ende-satz">
-        {sieger && <small data-sieg={gewonnen || undefined}>{gewonnen ? t('schuhkarton.ende.gewonnen') : t('schuhkarton.ende.verloren')}</small>}
+        {sieger && <small data-sieg={halb ? 'halb' : gewonnen || undefined}>{halb ? t('schuhkarton.jagd.ende.halb') : gewonnen ? t('schuhkarton.ende.gewonnen') : t('schuhkarton.ende.verloren')}</small>}
         <h2>{sieger ? t(`schuhkarton.jagd.ende.${sieger}`) : t('schuhkarton.jagd.ende.abgebrochen')}</h2>
-        <p>{t(`schuhkarton.jagd.ende.grund.${grund}`)}</p>
+        <p>{halb ? t(`schuhkarton.jagd.ende.halb.${halb}`) : t(`schuhkarton.jagd.ende.grund.${grund}`)}</p>
       </div>
       <ul className="skj-ende-leute">
-        <li className="skj-ende-alien"><AlienBild laune={sieger === 'alien' ? 'froh' : sieger ? 'traurig' : 'ruhig'} /><b>{sitze.find((s) => s.rolle === 'alien')?.name}</b><span>{t('schuhkarton.rolle.alien')}</span></li>
+        <li className="skj-ende-alien"><AlienBild laune={sieger === 'alien' ? 'froh' : sieger === 'menschen' ? 'traurig' : 'ruhig'} /><b>{sitze.find((s) => s.rolle === 'alien')?.name}</b><span>{t('schuhkarton.rolle.alien')}</span></li>
         {stand.map(({ id, lage }) => (
           <li key={id} data-lage={lage}>
-            <span className="skj-ende-figur"><MenschBild id={id} haltung={lage === 'frei' ? 'jubelt' : 'steht'} miene={lage === 'frei' ? 'froh' : lage === 'glas' ? 'erschrocken' : 'ruhig'} /></span>
+            <span className="skj-ende-figur"><MenschBild id={id} haltung={lage === 'frei' ? 'jubelt' : 'steht'} miene={lage === 'frei' ? 'froh' : lage === 'haus' ? 'ruhig' : 'erschrocken'} /></span>
             <b>{sitze.find((x) => x.mensch === id)?.name}</b>
             <span>{t(`schuhkarton.jagd.ende.lage.${lage}`)}</span>
           </li>

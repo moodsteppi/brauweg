@@ -330,14 +330,19 @@ export const GLAESER: readonly (Punkt & { nr: GlasNr })[] = [{ nr: 0, x: 27.4, z
 
 export const STARTPLAETZE: readonly Punkt3[] = [{ x: 8.4, y: 0, z: 34.4 }, { x: 7.2, y: 0, z: 34.0 }, { x: 9.6, y: 0, z: 34.6 }];
 /**
- * Wo das Alien repariert, was gerade kaputt ist: Dorthin läuft es, dort steht es mit dem Rücken zum Zimmer, und dort ist seine Hand danach
+ * Wo das Alien repariert, was gerade kaputt ist: Dorthin muss es laufen (WEG.reichweite), dort steht es mit dem Rücken zum Zimmer, und dort ist seine Hand danach
  * wieder. In der Küche stehen Herd, Spüle und Mülltonnen, in der Werkstatt hängt der Sicherungskasten neben dem kippenden Regal, und an der
- * Werkbank liegen die Ersatzsicherungen; im Schlafzimmer Wäschekorb und Futternapf, im Wohnzimmer die Lampe und die Teller.
+ * Werkbank liegen die Ersatzsicherungen; im Schlafzimmer Lichtschalter, Wäschekorb und Futternapf, im Wohnzimmer die Lampe und die Teller.
  */
 export const STATIONEN: Readonly<Record<SpielArt, Punkt>> = {
   kabel: { x: 47.2, z: 5.0 }, kessel: { x: 61.0, z: 32.6 }, suppe: { x: 61.0, z: 39.4 }, socken: { x: 16.6, z: 6.8 }, fliege: { x: 28.4, z: 28.2 },
   rohr: { x: 61.0, z: 36.0 }, muell: { x: 46.2, z: 27.4 }, katze: { x: 30.0, z: 16.4 }, teller: { x: 22.4, z: 27.0 }, buecher: { x: 40.4, z: 5.2 }, lampe: { x: 61.0, z: 11.4 },
+  schalter: { x: 31.0, z: 4.2 },
 };
+/** Hier können die Menschen selbst etwas anstellen (streich.ts), in drei verschiedenen Zimmern: Schnur am Lichtschalter, Schnur am Tellerregal, Hahn unter der Spüle. */
+export const STREICHE: readonly (Punkt & { nr: number; spiel: SpielArt })[] = [
+  { nr: 0, spiel: 'schalter', x: 31.4, z: 0.9 }, { nr: 1, spiel: 'teller', x: 19.8, z: 24.7 }, { nr: 2, spiel: 'rohr', x: 62.9, z: 34.6 },
+];
 
 export const KASTENMASS = { b: 0.9, t: 0.7, h: 0.5 } as const;
 /** Kästchen mit Schloss, übers ganze Haus verteilt. Welche diese Runde einen Schlüssel haben, würfelt kasten.ts; die anderen stehen offen da. */
@@ -601,7 +606,7 @@ export function kanteBei(ort: Punkt, richtung: Punkt, ab: number, bis: number, f
   let beste: Kante | null = null;
   const r = MENSCH.radius + KANTE.naehe;
   for (const f of fest) {
-    if (f.y <= ab + EPS || f.y > bis + EPS || (beste && f.y <= beste.y)) continue;
+    if (f.spitz || f.y <= ab + EPS || f.y > bis + EPS || (beste && f.y <= beste.y)) continue;
     // Nächster Punkt am Grundriss und die Richtung dorthin.
     let nx: number, nz: number;
     if (f.rund) {

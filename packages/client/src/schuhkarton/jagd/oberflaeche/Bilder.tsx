@@ -46,7 +46,7 @@ const TAT: Partial<Record<TatArt, ReactNode>> = {
   gitter: <><path d="M4 6h40v36H4Z" fill={LOCH} /><path d="M10 6v36M38 6v36" strokeWidth="5" /><path d="M10 13h28M10 21h28" /><Kriecher x={22} y={34} /></>,
   luke: <><path d="M4 30 24 20l20 10-20 13Z" fill={LOCH} /><path d="M24 20 44 30V11L24 3Z" fill={HOLZ} /><Kerl x={20} y={15} /></>,
 };
-export const TatBild = ({ art }: { art: TatArt }): ReactNode => (hatKnopf(art) ? <Bild>{TAT[art]}</Bild> : null);
+export const TatBild = ({ art }: { art: TatArt }): ReactNode => (hatKnopf(art) ? <Bild>{TAT[art] ?? STREICH[art]}</Bild> : null);
 
 /** Was im Haus kaputtgehen kann. */
 const PANNE: Record<SpielArt, ReactNode> = {
@@ -60,8 +60,11 @@ const PANNE: Record<SpielArt, ReactNode> = {
   katze: <><path d="M7 7l11 7h12L41 7v18a17 16 0 0 1-34 0Z" fill={senf} /><path d="M17 24v.1M31 24v.1" strokeWidth="6" /><path d="M21 31h6l-3 3Z" fill={terrakotta} /><path d="M24 34v3M2 29l9 1M2 37l9-2M46 29l-9 1M46 37l-9-2" /></>,
   teller: <><ellipse cx="24" cy="12" rx="19" ry="8" fill={creme} /><ellipse cx="24" cy="11" rx="9" ry="3" /><path d="M24 20v24M15 45h18" stroke={FARBE.tinte} strokeWidth="7" /><path d="M24 20v23" stroke={HOLZ} strokeWidth="2.5" /><path d="M4 26c3 4 8 6 12 6m28-6c-3 4-8 6-12 6" /></>,
   buecher: <><path d="M4 43h40" strokeWidth="5" /><path d="M6 12h9v31H6Z" fill={terrakotta} /><path d="M15 7h9v36h-9Z" fill={blaugrau} /><path d="M26 14l9-4 11 29-9 4Z" fill={senf} /><path d="M9 19h3m6-5h3" stroke={creme} /></>,
+  schalter: <><rect x="9" y="3" width="30" height="42" rx="5" fill={creme} /><rect x="17" y="11" width="14" height="26" rx="7" fill={LOCH} /><circle cx="24" cy="30" r="7" fill={terrakotta} /></>,
   lampe: <><path d="M14 4h20l7 18H7Z" fill={senf} /><path d="M24 22v18M14 44h20" strokeWidth="6" /><path d="M24 29l-6 5m13-20-5-6-4 8 6 4" stroke={FARBE.tinte} /><path d="M40 28l5 4M40 36h6" stroke={terrakotta} strokeWidth="4" /></>,
 };
+/** Ein Streich zeigt, was danach kaputt ist. */
+const STREICH: Partial<Record<TatArt, ReactNode>> = { licht: PANNE.schalter, klirren: PANNE.teller, hahn: PANNE.rohr };
 /** Dieselben Zeichnungen als Gruppe, für die großen Bilder in Anleitung und Übung. (x, y) ist die Mitte, 48 breit. */
 const Gruppe = ({ x, y, s = 1, children }: { x: number; y: number; s?: number; children: ReactNode }): ReactNode => (
   <g transform={`translate(${x} ${y}) scale(${s}) translate(-24 -24)`} fill="none" stroke={FARBE.tinte} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">{children}</g>
@@ -73,6 +76,14 @@ export const Pannenbild = ({ spiel }: { spiel: SpielArt }): ReactNode => <Bild>{
 export const Glasbild = (): ReactNode => <Bild><Glasform /></Bild>;
 /** Draußen im Garten. */
 export const Rausbild = (): ReactNode => <Bild><circle cx="37" cy="11" r="7" fill={senf} /><path d="M3 43q18-15 42-4v4Z" fill={blattgruen} /><Kerl x={19} y={15} /></Bild>;
+/** Ein Halsband mit Pfote: Das Alien hat ihn behalten. */
+export const Haustierbild = (): ReactNode => (
+  <Bild>
+    <ellipse cx="24" cy="13" rx="20" ry="9" fill="none" stroke={FARBE.tinte} strokeWidth="10" /><ellipse cx="24" cy="13" rx="20" ry="9" fill="none" stroke={terrakotta} strokeWidth="5" />
+    <circle cx="24" cy="33" r="13" fill={senf} />
+    <path d="M24 36v.1" strokeWidth="9" /><path d="M17 30v.1M22 26v.1M27 26v.1M31 30v.1" strokeWidth="5" />
+  </Bild>
+);
 /** Der goldene Schlüssel, wie er über den Kästchen schwebt. */
 export const Schluesselbild = (): ReactNode => <Bild><g fill="none"><path d="M24 23v20m0-3h9m-9-7h7" stroke={FARBE.tinte} strokeWidth="11" /><circle cx="24" cy="13" r="8" stroke={FARBE.tinte} strokeWidth="12" /><path d="M24 23v20m0-3h9m-9-7h7" stroke={senf} strokeWidth="5" /><circle cx="24" cy="13" r="8" stroke={senf} strokeWidth="6" /></g></Bild>;
 /** Eine Tür ins Grüne. */
@@ -108,6 +119,10 @@ export const Horchbild = (): ReactNode => (
     <path d="M37 9c3 5 3 12 0 17M43 5c5 8 5 17 0 25" stroke={terrakotta} strokeWidth="4" />
   </Bild>
 );
+/** Es hat gekracht: ein Zackenstern. */
+export const Krachbild = (): ReactNode => <Bild><path d="M24 3l5 10 10-5-3 11 10 4-10 5 4 11-11-4-5 10-5-10-11 4 4-11-10-5 10-4-3-11 10 5Z" fill={senf} /><path d="M24 16v9M24 31v.1" strokeWidth="5" /></Bild>;
+/** Weg hier. */
+export const Kreuzbild = (): ReactNode => <Bild><path d="M7 7 41 41M41 7 7 41" /></Bild>;
 export const Menuebild = (): ReactNode => <Bild><path d="M8 14h32M8 24h32M8 34h32" strokeWidth="5" /></Bild>;
 
 /** Zeigt, wohin es geht. */

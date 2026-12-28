@@ -55,7 +55,7 @@ export function deckungPruefen(welt: Welt, f: Mensch): void {
 export function loesen(f: Mensch): void {
   f.tutAn = null;
   f.knack = null;
-  if (f.hochzug || f.gang) fallenLassen(f);
+  if (f.hochzug || f.klettert || f.gang) fallenLassen(f);
   else if (f.zustand === 'befreit' || f.zustand === 'knackt') f.zustand = 'steht';
 }
 
@@ -82,7 +82,7 @@ export const imGarten = (f: Mensch): boolean => f.ort === 'haus' && !f.gang && !
 
 /** Durch ein Gartentor. Zählt ab jetzt für den Sieg; den Schluss daraus zieht wertung.ts. */
 export function entkommen(k: Pick<Kontext, 'melde'>, f: Mensch, tor: number): void {
-  if (f.ort === 'frei') return;
+  if (f.ort !== 'haus') return;
   loesen(f);
   f.ort = 'frei';
   f.zustand = 'jubelt';

@@ -4,7 +4,8 @@
  * Die Tafel ist nach dem Typ des Kerns gebaut: Kommt dort ein Ereignis oder ein Feld dazu, fehlt es hier und die
  * Typprüfung bricht. So prüfen die Tests immer die Form, die der Server wirklich schickt.
  */
-import { DINGE, DINGMASS, DURCHGAENGE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DINGE, DINGMASS, DURCHGAENGE, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { KRACHMACHER } from '@brauweg/schuhkarton-kern/jagd/krach';
 import type { EreignisInhalt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { SCHLAG, SPIELE } from '@brauweg/schuhkarton-kern/jagd/werte';
 
@@ -14,10 +15,11 @@ const o = { x: 21, y: 0, z: 13 } as const;
 const dinge = (weise: 'heben' | 'wehen') => DINGE.filter((d, i) => DINGMASS[d.art].weise === weise && DINGE.findIndex((x) => x.art === d.art) === i);
 const BEISPIELE: { readonly [A in EreignisInhalt['art']]: readonly Extract<EreignisInhalt, { art: A }>[] } = {
   griffAnlauf: [{ art: 'griffAnlauf', dauer: 0.45, ...o }, { art: 'griffAnlauf', dauer: 0.9, ...o }],
-  fehlgriff: [{ art: 'fehlgriff', ...o }],
+  fehlgriff: [{ art: 'fehlgriff', ranken: false, ...o }, { art: 'fehlgriff', ranken: true, ...o }],
   gegriffen: [{ art: 'gegriffen', mensch: 0, ...o }],
   entwischt: (['gezappelt', 'losgelassen'] as const).map((grund) => ({ art: 'entwischt', mensch: 0, grund, ...o })),
   imGlas: [{ art: 'imGlas', mensch: 0, glas: 0, faenge: 1 }],
+  behalten: [{ art: 'behalten', mensch: 0 }],
   befreit: [{ art: 'befreit', mensch: 0, glas: 1, von: [1] }],
   dingHoch: dinge('heben').map(({ nr }) => ({ art: 'dingHoch', ding: nr, ...o })),
   dingHin: dinge('heben').map(({ nr }) => ({ art: 'dingHin', ding: nr, ...o })),
@@ -33,6 +35,9 @@ const BEISPIELE: { readonly [A in EreignisInhalt['art']]: readonly Extract<Ereig
   horchen: [{ art: 'horchen', ...o }],
   echo: [{ art: 'echo', mensch: 0, unten: false, ...o }, { art: 'echo', mensch: 0, unten: true, ...o }],
   scheppern: [{ art: 'scheppern' }],
+  krach: KRACHMACHER.filter((k, i) => KRACHMACHER.findIndex((x) => x.art === k.art) === i).map(({ nr }) => ({ art: 'krach', stelle: nr, mensch: 0, ...o })),
+  laerm: [{ art: 'laerm', richtung: 3 }],
+  streich: STREICHE.map(({ nr }) => ({ art: 'streich', stelle: nr, mensch: 0, ...o })),
   riss: [{ art: 'riss', mensch: 0, glas: 0, gut: true }, { art: 'riss', mensch: 0, glas: 0, gut: false }],
   ausbruch: [{ art: 'ausbruch', mensch: 0, durchgang: 13, ...o }],
   entkommen: [{ art: 'entkommen', mensch: 0, tor: 1 }],
@@ -51,7 +56,7 @@ const BEISPIELE: { readonly [A in EreignisInhalt['art']]: readonly Extract<Ereig
   spielFertig: [{ art: 'spielFertig', schnell: true }],
   endspurt: [{ art: 'endspurt' }],
   ende: [
-    { art: 'ende', ergebnis: { sieger: 'menschen', grund: 'entkommen' } }, { art: 'ende', ergebnis: { sieger: 'alien', grund: 'zeitUm' } },
+    { art: 'ende', ergebnis: { sieger: 'menschen', grund: 'entkommen' } }, { art: 'ende', ergebnis: { sieger: 'alien', grund: 'zeitUm' } }, { art: 'ende', ergebnis: { sieger: 'beide', grund: 'geteilt' } },
     { art: 'ende', ergebnis: { sieger: null, grund: 'abgebrochen' } }, { art: 'ende', ergebnis: null },
   ],
 };

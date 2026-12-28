@@ -4,6 +4,7 @@ import type { AddressInfo } from 'node:net';
 import { test, type TestContext } from 'node:test';
 import { WebSocket } from 'ws';
 import { PFAD, PROTOKOLL, sichtErgaenzen, type AnClient, type AnServer } from '@brauweg/schuhkarton-kern/jagd/protokoll';
+import { STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import type { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import type { Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { SchuhkartonGateway } from '../src/realtime/schuhkarton.js';
@@ -274,8 +275,11 @@ test('Ist das Alien weg, geht über seine Leitung nichts aus dem Haus; der Mensc
   const runde = innen.raeume.get(za.code)!.runde!, { welt } = runde;
   const post: string[] = [];
   anna.ws.on('message', (roh) => { if (anna.stand.sicht!.alien.pflicht) post.push(String(roh)); });
-  // Etwas zu verraten muss da sein: Ben läuft kleine Kreise, offen unter der Hand. Verdeckt gäbe es beim Weggehen nichts zu leeren.
+  // Etwas zu verraten muss da sein: Ben läuft kleine Kreise, offen im Licht der Hand. Verdeckt gäbe es beim Weggehen nichts zu leeren.
+  // Beide stehen gleich beim Kessel, denn repariert wird nur dort.
   alienIstDa(runde);
+  Object.assign(welt.alien, { hand: { ...STATIONEN.kessel, y: 2 }, handZiel: { ...STATIONEN.kessel } });
+  Object.assign(welt.menschen[0]!, { x: 59, z: 34 });
   let folge = 0;
   const laeuft = setInterval(() => { ben.senden({ t: 'tun', a: { art: 'laufen', x: Math.sin(folge / 3), z: Math.cos(folge / 3), springen: false, folge: ++folge } }); }, 50);
   t.after(() => clearInterval(laeuft));

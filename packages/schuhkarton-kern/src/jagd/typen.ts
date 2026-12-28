@@ -30,6 +30,10 @@ export interface Flaeche extends Rechteck {
   dicke: number;
   /** Runder Grundriss mit dem Halbmesser b / 2 (Glas, Garnrolle, Tischbein). */
   rund?: boolean;
+  /** Daran klettert man hinauf, auch wenn die Kante zu hoch zum Greifen ist (Hecke, Efeu, Holzstoß im Garten). */
+  griffig?: boolean;
+  /** Oben spitz wie der Zaun: Hier zieht sich niemand hinauf. */
+  spitz?: boolean;
 }
 
 // ---------------------------------------------------------------- Dinge
@@ -213,7 +217,7 @@ export interface Uhr {
 /** Zugleich die Zustandsnamen für das Modell. */
 export type MenschZustand =
   // Schreibt die Bewegung. `quetscht` durch das Lüftungsgitter, `kriecht` durch jeden anderen Durchgang.
-  | 'steht' | 'laeuft' | 'springt' | 'faellt' | 'zieht_hoch' | 'quetscht' | 'kriecht'
+  | 'steht' | 'laeuft' | 'springt' | 'faellt' | 'zieht_hoch' | 'klettert' | 'quetscht' | 'kriecht'
   // Schreiben Regelteile. Wer dabei losläuft oder springt, bricht ab: Die Bewegung setzt den Zustand dann zurück.
   | 'befreit' | 'knackt'
   // Von der Schockwelle umgeworfen: fliegt, rutscht und liegt, bis `liegt` abgelaufen ist. So lange zählt keine Eingabe.
@@ -256,6 +260,8 @@ export interface Lauffigur extends Punkt3 {
   /** Höchste Kante, die sie in diesem Flug noch greifen darf. */
   kanteBis: number;
   hochzug: { von: Punkt3; nach: Punkt3; rest: number; dauer: number } | null;
+  /** Hängt an einer griffigen Wand; die Richtung zeigt zu ihr hin (Länge 1). Von hier geht es nur hinauf, oder man lässt los. */
+  klettert: Punkt | null;
   gang: Gang | null;
   /** Vorlauf: Der Sprung ist gewünscht. Nachsicht: Der Boden ist gerade erst weg. */
   sprungWunsch: number;
@@ -271,8 +277,8 @@ export type TunZiel = { art: 'glas'; nr: GlasNr } | { art: 'kasten'; nr: number 
 export interface Mensch extends Lauffigur {
   id: MenschId;
   sitz: number;
-  /** 'frei' = hinter dem Gartentor. Im Garten zählt noch 'haus'. */
-  ort: 'haus' | 'frei';
+  /** 'frei' = hinter dem Gartentor, 'raus' = so oft gefangen, dass das Alien ihn als Haustier behält. Beide spielen nicht mehr mit. Im Garten zählt noch 'haus'. */
+  ort: 'haus' | 'frei' | 'raus';
   tutAn: TunZiel | null;
   knack: Knack | null;
   /** Wie oft schon ins Glas gesteckt. */
@@ -362,7 +368,9 @@ export interface Alien {
 // ---------------------------------------------------------------- Pannen
 
 /** Jede Panne hat ihr eigenes Minispiel. Wie sie stört, steht in werte.ts (STOERT, PANNE). */
-export type SpielArt = 'kessel' | 'fliege' | 'suppe' | 'kabel' | 'socken' | 'rohr' | 'muell' | 'katze' | 'teller' | 'buecher' | 'lampe';
+export type SpielArt = 'kessel' | 'fliege' | 'suppe' | 'kabel' | 'socken' | 'rohr' | 'muell' | 'katze' | 'teller' | 'buecher' | 'lampe' | 'schalter';
+/** Was Töne macht, wenn man darauftritt (krach.ts). */
+export type KrachArt = 'ente' | 'diele' | 'glocke' | 'folie' | 'kruemel' | 'dosen' | 'klavier' | 'murmeln';
 /**
  * dunkel: kleiner Lichtkreis · spurlos: keine Fußspuren · taub: kein Horchen · zaeh: jede Pause der Hand dauert länger · langsam: Die Hand
  * kommt schlecht voran · faustlos: kein Schlag.
@@ -437,9 +445,11 @@ export interface Buch { x: number; landet: number }
 /** `korb`: die letzten Stellungen des Korbs, jeweils [Serverzeit, x]. Verpasste Bücher kommen hinten noch einmal. */
 export interface BuecherAufgabe { art: 'buecher'; plan: Buch[]; dran: number; gefangen: number; korb: [um: number, x: number][]; /** Bis dahin hängt nach einem verpassten alles still in der Luft. */ steht: number }
 /** Wo die Sicherungen im Dunkeln liegen, 0 bis 1: `lang` entlang der langen Seite des Bildes, `kurz` entlang der kurzen. */
+/** Vier Schalter; jeder legt seine Nachbarn mit um. */
+export interface SchalterAufgabe { art: 'schalter'; an: boolean[] }
 export interface LampeAufgabe { art: 'lampe'; sicherungen: { lang: number; kurz: number }[]; drin: boolean[] }
 /** Diese Aufgaben gehen ganz ans Gerät; es rechnet mit denselben Regeln voraus. Bei den fünf alten sieht es nur, was `SpielSicht` nennt. */
-export type OffeneAufgabe = RohrAufgabe | MuellAufgabe | KatzeAufgabe | TellerAufgabe | BuecherAufgabe | LampeAufgabe;
+export type OffeneAufgabe = RohrAufgabe | MuellAufgabe | KatzeAufgabe | TellerAufgabe | BuecherAufgabe | LampeAufgabe | SchalterAufgabe;
 export type Spielaufgabe = KesselAufgabe | FliegeAufgabe | SuppeAufgabe | KabelAufgabe | SockenAufgabe | OffeneAufgabe;
 
 /**
@@ -465,12 +475,15 @@ export type SpielZug =
   /** Mitte des Korbs, 0 bis 1. */
   | { spiel: 'buecher'; x: number; um: number }
   /** Diese Sicherung gedrückt, während das Licht hier lag. */
-  | { spiel: 'lampe'; nr: number; lang: number; kurz: number };
+  | { spiel: 'lampe'; nr: number; lang: number; kurz: number }
+  | { spiel: 'schalter'; nr: number };
 
 // ---------------------------------------------------------------- Ausgang
 
-export type Endgrund = 'entkommen' | 'zeitUm' | 'dreimalGefangen' | 'abgebrochen';
-export interface Ergebnis { sieger: 'menschen' | 'alien' | null; grund: Endgrund }
+/** `geteilt`: Die einen sind entkommen, die anderen hat das Alien behalten. */
+export type Endgrund = 'entkommen' | 'zeitUm' | 'dreimalGefangen' | 'geteilt' | 'abgebrochen';
+/** `beide`: halb gewonnen. Ein Teil der Menschen ist frei, der Rest blieb beim Alien. */
+export interface Ergebnis { sieger: 'menschen' | 'alien' | 'beide' | null; grund: Endgrund }
 
 // ---------------------------------------------------------------- Welt
 
@@ -527,6 +540,8 @@ export type AlienAktion =
   | { art: 'horchen' }
   /** Hingehen und diese Panne beheben. */
   | { art: 'reparieren'; spiel: SpielArt }
+  /** Mitten im Reparieren aufhören und zurück ins Haus. Die Panne bleibt. */
+  | { art: 'aufhoeren' }
   /** Ein Zug im Minispiel. `nr` zählt das Gerät hoch, je Spiel ab 1 (Sicht: pflicht.eigen.nr); jede Nummer gilt nur einmal. */
   | { art: 'spiel'; nr: number; zug: SpielZug };
 
@@ -540,10 +555,13 @@ export type Aktion = MenschAktion | AlienAktion;
  */
 export type EreignisInhalt =
   | ({ art: 'griffAnlauf'; dauer: number } & Punkt3)
-  | ({ art: 'fehlgriff' } & Punkt3)
+  /** `ranken`: Sie hat in eine Hecke gegriffen und hängt darin fest. */
+  | ({ art: 'fehlgriff'; ranken: boolean } & Punkt3)
   | ({ art: 'gegriffen'; mensch: MenschId } & Punkt3)
   | ({ art: 'entwischt'; mensch: MenschId; grund: 'gezappelt' | 'losgelassen' } & Punkt3)
   | { art: 'imGlas'; mensch: MenschId; glas: GlasNr; faenge: number }
+  /** Zum letzten Mal gefangen: Das Alien behält ihn. Kommt gleich nach seinem `imGlas`. */
+  | { art: 'behalten'; mensch: MenschId }
   /** `von` ist leer, wenn die Zeit um war und das Glas von selbst aufging. */
   | { art: 'befreit'; mensch: MenschId; glas: GlasNr; von: MenschId[] }
   /** Hochgehoben, abgestellt, weggeweht. Der Ort ist bei `dingHin`, wo es jetzt steht, sonst, wo es war. */
@@ -568,6 +586,10 @@ export type EreignisInhalt =
   | ({ art: 'horchen' } & Punkt3)
   /** Die Welle fand jemanden, der sich gerade bewegte oder Lärm machte. `unten`: Er steckt im Tunnel, der Boden bebt über ihm. */
   | ({ art: 'echo'; mensch: MenschId; unten: boolean } & Punkt3)
+  /** Jemand ist auf etwas getreten, das Töne macht. `stelle`: seine Nummer in KRACHMACHER. */
+  | ({ art: 'krach'; stelle: number; mensch: MenschId } & Punkt3)
+  /** Nur für das Alien: Aus dieser von acht Richtungen kam es, gemessen von seiner Hand. Mehr hört es nicht heraus. */
+  | { art: 'laerm'; richtung: number }
   /** Nur für das Alien und ohne Ort: Irgendwo ging am Schloss etwas schief. Ein guter Augenblick zum Horchen. */
   | { art: 'scheppern' }
   /** Ein Schlag gegen das Glas von innen. `gut`: Er hat einen Riss gemacht. */
@@ -581,6 +603,8 @@ export type EreignisInhalt =
   | ({ art: 'schlag'; dinge: number[]; waende: number[] } & Punkt3)
   /** Die Schockwelle wirft jemanden um. */
   | ({ art: 'geworfen'; mensch: MenschId } & Punkt3)
+  /** Ein Mensch hat selbst etwas angestellt; die `panne` dazu kommt gleich danach. `stelle`: ihre Nummer in STREICHE. */
+  | ({ art: 'streich'; stelle: number; mensch: MenschId } & Punkt3)
   /** Im Haus geht etwas kaputt, und es ist wieder heil. */
   | { art: 'panne'; spiel: SpielArt }
   | { art: 'behoben'; spiel: SpielArt }
@@ -621,7 +645,7 @@ export interface MenschSicht extends Punkt3 {
 }
 
 /** Was beide Seiten über jeden Menschen wissen, auch wenn das Alien ihn gerade nicht sieht. */
-export interface MenschStand { id: MenschId; lage: 'haus' | 'glas' | 'frei'; faenge: number }
+export interface MenschStand { id: MenschId; lage: 'haus' | 'glas' | 'frei' | 'raus'; faenge: number }
 
 export interface GlasSicht extends Punkt { nr: GlasNr; insassen: MenschId[]; fortschritt: number; risse: number }
 export type DurchgangSicht = Omit<DurchgangStand, 'knackt'>;

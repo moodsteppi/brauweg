@@ -6,14 +6,13 @@ import type { Runde } from '../src/jagd/runde.js';
 import { EREIGNIS_FUER, istWeg } from '../src/jagd/sicht.js';
 import type { Aktion, EreignisInhalt, Kontext, Sicht, SpielArt } from '../src/jagd/typen.js';
 import { entkommen, versetze } from '../src/jagd/welt.js';
-import { ALIEN, DT, PANNE, RUNDE, SPIELE, STOERT, WEG, lichtWeite } from '../src/jagd/werte.js';
-import { HAUS, ausgang, gemeldet, greife, handUeber, raeumeAus, runde, rundeMitAlien, schlage, takte } from './jagd-hilfe.js';
+import { ALIEN, DT, PANNE, RUNDE, SPIELE, STOERT, VON_ALLEIN, WEG, lichtWeite } from '../src/jagd/werte.js';
+import { HAUS, ausgang, gemeldet, greife, handUeber, raeumeAus, repariere, runde, rundeMitAlien, schlage, takte, zeige } from './jagd-hilfe.js';
 import { bis, eigen, spieler, stufe } from './jagd-spiele-hilfe.js';
 
 const nah = (a: number, b: number, text = ''): void => assert.ok(Math.abs(a - b) < DT / 2, `${text} ${a} statt ${b}`);
 /** Der Kontext eines Regelteils, um wie einer zu melden. */
 const kontext = (r: Runde): Kontext => (r as unknown as { nach: { k: Kontext }[] }).nach[0]!.k;
-const repariere = (r: Runde, spiel: SpielArt): boolean => r.handeln(r.welt.alien.sitz, { art: 'reparieren', spiel });
 /** Macht genau das kaputt; der Zufall kommt so bald nicht dazwischen. */
 function stoere(r: Runde, ...spiele: SpielArt[]): void { for (const spiel of spiele) r.welt.alien.pannen.push({ spiel, seit: r.welt.zeit }); }
 /** Das Alien ist da, und dieses ist kaputt. */
@@ -70,8 +69,8 @@ test('Pannen: die erste bald, die nächsten in Abständen, höchstens zwei zugle
     folge.forEach((spiel, i) => { gesehen.add(spiel); assert.ok(!folge.slice(Math.max(0, i - PANNE.andereDazwischen), i).includes(spiel), `${folge}`); });
     alle += zeiten.length;
   }
-  assert.ok(alle >= 16 * 3 && lichtZuerst > 4, `${alle} ${lichtZuerst}`);
-  assert.deepEqual([...gesehen].sort(), [...SPIELE].sort(), 'in 16 Runden kommt jedes vor');
+  assert.ok(alle >= 16 * 2 && lichtZuerst > 4, `${alle} ${lichtZuerst}`);
+  assert.deepEqual([...gesehen].sort(), [...VON_ALLEIN].sort(), 'in 16 Runden kommt jedes vor, nur der Schalter nie von allein');
 });
 
 test('was kaputt ist, bleibt es, bis das Alien hingeht: Dableiben darf es, solange es will', () => {
@@ -92,7 +91,40 @@ test('reparieren geht nur, was gerade kaputt ist, und nicht zweimal auf einmal',
   assert.equal(repariere(r, 'kabel'), false);
 });
 
-test('der Weg: 2 s hin, das Spiel, heil, 1,5 s zurück, und die Hand ist dort, wo es repariert hat', () => {
+test('repariert wird nur vor Ort: aus der Ferne und durch die Mauer geht es nicht, hinlaufen muss es selbst', () => {
+  const r = mitPanne('kessel'), ort = STATIONEN.kessel, versuch = (): boolean => r.handeln(0, { art: 'reparieren', spiel: 'kessel' });
+  for (const p of [{ x: 20, z: 12 }, { x: ort.x - WEG.reichweite - 0.1, z: ort.z }]) { handUeber(r, p); assert.equal(versuch(), false, `${p.x} ${p.z}`); }
+  handUeber(r, { x: 45, z: 40 });
+  for (let n = 0; n < 8 / DT && !versuch(); n++) { zeige(r, ort); r.schritt(); }
+  assert.equal(stufe(r), 'geht');
+  // Die Socken liegen im Schlafzimmer, keine drei Meter von der Mauer zur Werkstatt; von drüben kommt niemand heran.
+  const q = mitPanne('schalter');
+  handUeber(q, { x: 34.9, z: STATIONEN.schalter.z + 3 });
+  assert.equal(q.handeln(0, { art: 'reparieren', spiel: 'schalter' }), false);
+});
+
+test('mittendrin aufhören: Es dreht sich um und ist wieder da, kaputt bleibt es; beim Vorsprung geht das nicht', () => {
+  const r = mitPanne('suppe'), auf = (x: Runde): boolean => x.handeln(0, { art: 'aufhoeren' });
+  assert.equal(auf(r), false, 'es tut gerade gar nichts');
+  repariere(r, 'suppe');
+  assert.equal(auf(r), false, 'es hockt sich erst hin');
+  bis(r, () => stufe(r) === 'weg');
+  assert.equal(auf(r), false, 'nicht im selben Augenblick');
+  takte(r, Math.round(WEG.aufhoeren / DT));
+  assert.equal(r.handeln(1, { art: 'aufhoeren' }), false, 'das ist Sache des Alien');
+  assert.equal(auf(r), true);
+  assert.equal(stufe(r), 'kommt');
+  takte(r, Math.round(WEG.dauer.kommt / DT) + 1);
+  assert.equal(stufe(r), null);
+  assert.deepEqual([r.welt.alien.pannen.some((p) => p.spiel === 'suppe'), gemeldet(r, 'behoben').length], [true, 0]);
+  assert.ok(repariere(r, 'suppe'), 'und gleich noch einmal');
+
+  const q = runde(2);
+  takte(q, 100);
+  assert.deepEqual([stufe(q), auf(q)], ['weg', false]);
+});
+
+test('der Weg: kurz hinhocken, das Spiel, heil, 1,5 s zurück, und die Hand ist dort, wo es repariert hat', () => {
   for (const spiel of SPIELE) {
     const r = mitPanne(spiel), { alien } = r.welt, ab = r.welt.zeit;
     repariere(r, spiel);
@@ -179,20 +211,13 @@ test('Rauch und Wasser verdecken Spuren; klirrt oder pfeift es, geht Horchen nic
 
 // ---------------------------------------------------------------- Die Hand, wenn es geht
 
-test('mit geht ist die Hand leer: getragener Mensch frei, Anlauf, Schlag und Vorhaben brechen ab', () => {
+test('mit geht ist die Hand leer: Anlauf und Schlag brechen ab; mit jemandem in der Hand fängt es gar nicht erst an', () => {
   const r = mitPanne(), { alien, menschen: [f] } = r.welt;
-  raeumeAus(r);
   versetze(f!, { x: 43, y: 2.1, z: 10 });
-  f!.zustand = 'zappelt'; f!.zappeln = 0.4;
+  f!.zustand = 'zappelt';
   alien.traegt = { id: 0, seit: r.welt.zeit };
-  repariere(r, 'kabel');
-  assert.deepEqual([stufe(r), alien.traegt, f!.zappeln], ['geht', null, 0]);
-  const e = r.sichtFuer(1).ereignisse.find((x) => x.art === 'entwischt');
-  assert.ok(e?.art === 'entwischt' && e.grund === 'losgelassen' && e.mensch === 0 && e.y > 1.9, 'gemeldet wird, wo er losgelassen wurde');
-  r.handeln(1, { art: 'laufen', x: 1, z: 0, springen: false });
-  const x0 = f!.x;
-  takte(r, 30);
-  assert.ok(f!.amBoden && f!.y === 0 && f!.x > x0, 'er fällt und läuft weiter');
+  assert.equal(repariere(r, 'kabel'), false);
+  assert.deepEqual([stufe(r), alien.traegt?.id], [null, 0]);
 
   for (const vorhaben of [(q: Runde) => greife(q, { x: 45, z: 10 }), (q: Runde) => schlage(q)]) {
     const q = mitPanne(), a = q.welt.alien;
@@ -205,30 +230,6 @@ test('mit geht ist die Hand leer: getragener Mensch frei, Anlauf, Schlag und Vor
     assert.deepEqual([a.traegt, a.anlauf, a.haelt, a.schlag, a.griff, a.ablage], [null, null, null, null, null, null]);
     takte(q, 20);
     assert.equal(gemeldet(q, 'schlag').length + gemeldet(q, 'fehlgriff').length, 0);
-  }
-});
-
-test('geht es, während die Hand über Wand oder Möbel ist: Der Getragene landet frei im Haus und kann laufen', () => {
-  for (const [x, z] of [[0.05, 15], [21, 36], [9, 37], [12, 25.6], [34, 12], [20, 23], [57.6, 1.7], [48.3, 10.6], [6, 5]] as const) {
-    const r = mitPanne(), { alien, menschen: [f] } = r.welt;
-    versetze(f!, { x, y: 3.7, z });
-    f!.zustand = 'zappelt';
-    alien.traegt = { id: 0, seit: r.welt.zeit };
-    repariere(r, 'kabel');
-    assert.equal(stufe(r), 'geht');
-    // Schon im ersten Takt: Am gemeldeten Ort zeichnet das Gerät die Wolke, und die läge sonst in der Wand oder auf dem Tisch.
-    const e = r.sichtFuer(1).ereignisse.find((s) => s.art === 'entwischt');
-    assert.ok(e?.art === 'entwischt' && e.x > INNEN.x0 && e.x < INNEN.x1 && e.z > INNEN.z0 && e.z < INNEN.z1 && istFrei(e.x, e.y, e.z, HAUS), `${x} ${z}: gemeldet wird ${JSON.stringify(e)}`);
-    takte(r, 60);
-    assert.ok(f!.amBoden && istFrei(f!.x, f!.y, f!.z, HAUS), `${x} ${z}: steckt bei ${f!.x} ${f!.y} ${f!.z}`);
-    const vorher = { x: f!.x, z: f!.z };
-    const weg = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dz]) => {
-      versetze(f!, { ...vorher, y: f!.y });
-      r.handeln(1, { art: 'laufen', x: dx!, z: dz!, springen: false });
-      takte(r, 10);
-      return Math.hypot(f!.x - vorher.x, f!.z - vorher.z);
-    });
-    assert.ok(Math.max(...weg) > 0.3, `${x} ${z}: kommt nicht weg`);
   }
 });
 
@@ -293,7 +294,7 @@ function trubel(r: Runde): () => void {
   let i = 0;
   return () => {
     i++;
-    for (const [n, f] of welt.menschen.entries()) if (f.ort !== 'frei') Object.assign(f, neueLauffigur({ x: 25.123 + n * 0.6, y: 0, z: 9.127 + (i % 50) * 0.071 }));
+    for (const [n, f] of welt.menschen.entries()) if (f.ort === 'haus') Object.assign(f, neueLauffigur({ x: 25.123 + n * 0.6, y: 0, z: 9.127 + (i % 50) * 0.071 }));
     Object.assign(welt.glaeser[0]!, { insassen: i % 2 ? [1] : [], fortschritt: 0.123 });
     // Einer, der ohnehin verriegelt ist: Was vernagelt ist, wissen alle, das ist kein Geheimnis.
     Object.assign(welt.durchgaenge[KLAPPE]!, { auf: 1, fortschritt: 0.123 });

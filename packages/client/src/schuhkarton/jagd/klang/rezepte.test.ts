@@ -78,7 +78,7 @@ describe('Rezepte', () => {
   });
 
   it('Dauerklänge reihen sich ohne Lücke aneinander', () => {
-    for (const n of ['nesteln', 'aufschrauben', 'zappeln', 'kessel_pfeift'] as const) {
+    for (const n of ['nesteln', 'aufschrauben', 'zappeln', 'kessel_pfeift', 'klettern'] as const) {
       expect(KLAENGE[n].pause - laenge(KLAENGE[n].baue(zufallAus(1))), n).toBeLessThan(0.15);
     }
   });
@@ -136,7 +136,7 @@ describe('Zuordnung', () => {
   });
 
   it('jeder Klang wird gebraucht: von einem Vorfall oder einem Zustand', () => {
-    const da = new Set<string>(['nesteln', 'aufschrauben', 'zappeln', 'kessel_pfeift', 'alien_schritt', 'alien_schritt_selbst', ...FAELLE.flatMap(({ e, u }) => klaengeZu(e, u))]);
+    const da = new Set<string>(['nesteln', 'aufschrauben', 'zappeln', 'kessel_pfeift', 'klettern', 'alien_schritt', 'alien_schritt_selbst', ...FAELLE.flatMap(({ e, u }) => klaengeZu(e, u))]);
     expect(KLANGNAMEN.filter((n) => !da.has(n))).toEqual([]);
   });
 
@@ -144,6 +144,8 @@ describe('Zuordnung', () => {
     const klang = (sieger: 'menschen' | 'alien', rolle: 'mensch' | 'alien') => klaengeZu({ art: 'ende', ergebnis: { sieger, grund: 'zeitUm' } }, { rolle });
     expect([klang('menschen', 'mensch'), klang('alien', 'mensch'), klang('alien', 'alien'), klang('menschen', 'alien')].flat())
       .toEqual(['sieg_mensch', 'niederlage_mensch', 'sieg_alien', 'niederlage_alien']);
+    // Halb gewonnen haben beide, also hören auch beide dasselbe.
+    for (const rolle of ['mensch', 'alien'] as const) expect(klaengeZu({ art: 'ende', ergebnis: { sieger: 'beide', grund: 'geteilt' } }, { rolle })).toEqual(['halb_gewonnen']);
   });
 
   it('das Horchen und sein Echo haben einen Ort, das Scheppern nicht: Wo es war, muss das Alien erhorchen', () => {
@@ -159,6 +161,14 @@ describe('Zuordnung', () => {
     const schluessel = [2, 1, 0].map((fehlen) => zu({ art: 'schluessel', mensch: 0, kasten: 0, fehlen, ...o }));
     expect(schluessel).toEqual(['schluessel', 'schluessel', 'schluessel_alle']);
     expect((['bett', 'karton'] as const).map((a) => zu({ art: 'dingHin', ding: ding(a), ...o }))).toEqual(['moebel_hin', 'karton_hin']);
+  });
+
+  it('der Schlüssel klingt erst nach dem Knackspiel: Der letzte gute Zug ist verklungen, ehe die Bläser einsetzen', () => {
+    for (const name of ['schluessel', 'schluessel_alle'] as const) {
+      const r = KLAENGE[name].baue(zufallAus(1)), hell = r.filter((s) => s.hoehe && s.hoehe[0]![1] > 400).map((s) => s.ab);
+      expect(Math.min(...r.map((s) => s.ab)), name).toBeGreaterThan(laenge(KLAENGE.knack_gut.baue(zufallAus(1))));
+      expect(Math.max(...hell), name).toBeGreaterThan(0.8);
+    }
   });
 
   it('jede Panne klingt anders, und beide Seiten hören sie', () => {

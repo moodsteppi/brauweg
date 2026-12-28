@@ -1,5 +1,5 @@
 /**
- * Die Bewegung der Menschen: laufen, schleichen, springen, fallen, Kanten greifen, durch Klappe und Loch, unten durch die Tunnel.
+ * Die Bewegung der Menschen: laufen, schleichen, springen, fallen, Kanten greifen, klettern, durch Klappe und Loch, unten durch die Tunnel.
  *
  * menschSchritt() ist eine reine Funktion. Der Server rechnet damit jeden Takt, das Gerät sagt mit genau derselben die eigene
  * Figur voraus. Deshalb steht hier alles, was den Weg einer Figur bestimmt, und nichts davon in einem Regelteil.
@@ -11,7 +11,7 @@ import { DURCHGAENGE, GRUND, flaecheUnter, gangDauer, gangOrt, istFrei, kanteBei
 import { imWasser } from './grund.js';
 import { TIEFE, untenDrin, zwischenErde } from './tunnel.js';
 import type { Eingabe, Flaeche, Lauffigur, MenschZustand, Punkt, Punkt3 } from './typen.js';
-import { GARTENWERTE, KANTE, MENSCH, TUNNELWERTE } from './werte.js';
+import { GARTENWERTE, KANTE, KLETTERN, MENSCH, TUNNELWERTE } from './werte.js';
 
 /** Was in einem Schritt geschah. runde.ts macht daraus Ereignisse, das Gerät Klang und Staub. */
 export type Vorfall =
@@ -39,7 +39,7 @@ const zaehle = (rest: number, dt: number): number => (rest - dt < EPS ? 0 : rest
 
 export const neueLauffigur = (ort: Punkt3, winkel = 0): Lauffigur => ({
   x: ort.x, y: ort.y, z: ort.z, vx: 0, vz: 0, vy: 0, winkel, tempo: 0, amBoden: true, zustand: 'steht',
-  absprungY: ort.y, kanteBis: ort.y, hochzug: null, gang: null, sprungWunsch: 0, nachsicht: 0, sprungUnten: false, liegt: 0,
+  absprungY: ort.y, kanteBis: ort.y, hochzug: null, klettert: null, gang: null, sprungWunsch: 0, nachsicht: 0, sprungUnten: false, liegt: 0,
 });
 
 /** Nur die Felder der Bewegung, als Kopie. So geht die eigene Figur an das Gerät. */
@@ -47,6 +47,7 @@ export const lauffigurVon = (f: Lauffigur): Lauffigur => ({
   x: f.x, y: f.y, z: f.z, vx: f.vx, vz: f.vz, vy: f.vy, winkel: f.winkel, tempo: f.tempo, amBoden: f.amBoden, zustand: f.zustand,
   absprungY: f.absprungY, kanteBis: f.kanteBis,
   hochzug: f.hochzug && { ...f.hochzug, von: { ...f.hochzug.von }, nach: { ...f.hochzug.nach } },
+  klettert: f.klettert && { ...f.klettert },
   gang: f.gang && { ...f.gang, von: { ...f.gang.von } },
   sprungWunsch: f.sprungWunsch, nachsicht: f.nachsicht, sprungUnten: f.sprungUnten, liegt: f.liegt,
 });
@@ -55,6 +56,7 @@ export const lauffigurVon = (f: Lauffigur): Lauffigur => ({
 export function fallenLassen(f: Lauffigur): void {
   f.liegt = 0;
   f.hochzug = null;
+  f.klettert = null;
   f.gang = null;
   f.vx = f.vz = f.vy = 0;
   f.amBoden = false;
@@ -79,6 +81,7 @@ export function menschSchritt(alt: Lauffigur, eingabe: Eingabe, dt: number, fest
   if (f.gang) hindurch(f, dt, vorfaelle);
   else if (untenDrin(f.y)) imTunnelLaufen(f, lenkung, dt);
   else if (f.hochzug) hochziehen(f, fest, dt);
+  else if (f.klettert) klettern(f, f.klettert, lenkung, fest, dt, vorfaelle);
   else gehenUndFallen(f, lenkung, fest, dt, vorfaelle);
 
   // Erst nach dem Prüfen herunterzählen, sonst wäre der Vorlauf um einen Takt kürzer als angegeben.
@@ -99,6 +102,7 @@ function zustandVon(f: Lauffigur, lenkung: Punkt): MenschZustand {
   if (f.liegt > 0) return 'geworfen';
   if (f.gang) return DURCHGAENGE[f.gang.nr]!.art === 'gitter' ? 'quetscht' : 'kriecht';
   if (f.hochzug) return 'zieht_hoch';
+  if (f.klettert) return 'klettert';
   if (!f.amBoden) return f.vy > 0 ? 'springt' : 'faellt';
   if (GEBUNDEN.has(f.zustand) && lenkung.x === 0 && lenkung.z === 0) return f.zustand;
   return f.tempo > 0.1 ? 'laeuft' : 'steht';
@@ -132,9 +136,62 @@ function aufBoden(f: Lauffigur): void {
 
 function beginneHochzug(f: Lauffigur, nach: Punkt3): void {
   f.amBoden = false;
+  f.klettert = null;
   f.vx = f.vz = f.vy = 0;
   f.nachsicht = 0;
   f.hochzug = { von: { x: f.x, y: f.y, z: f.z }, nach: { ...nach }, rest: KANTE.dauer, dauer: KANTE.dauer };
+}
+
+// ---------------------------------------------------------------- Klettern
+
+/** Die griffige Wand, auf die sie zuläuft und die höher reicht, als ihre Arme kommen: die Richtung dorthin. */
+function griffBei(f: Lauffigur, richtung: Punkt, fest: readonly Flaeche[]): Punkt | null {
+  const r = MENSCH.radius + KANTE.naehe;
+  for (const k of fest) {
+    if (!k.griffig || k.y <= f.y + KANTE.arme || unterkante(k) > f.y + EPS) continue;
+    const dx = klemme(f.x, k.x - k.b / 2, k.x + k.b / 2) - f.x, dz = klemme(f.z, k.z - k.t / 2, k.z + k.t / 2) - f.z, d = Math.hypot(dx, dz);
+    // Nur vor einer Seite, nicht um die Ecke herum: Dort fände sie oben keinen Platz.
+    if (d < EPS || d > r || (Math.abs(dx) > EPS && Math.abs(dz) > EPS) || (dx * richtung.x + dz * richtung.z) / d < KLETTERN.gerade) continue;
+    return { x: dx / d + 0, z: dz / d + 0 };
+  }
+  return null;
+}
+
+/** Es geht nur hinauf, langsam und solange man zur Wand hin drückt; sonst hängt sie da. Springen heißt loslassen, dann war alles umsonst. */
+function klettern(f: Lauffigur, wand: Punkt, lenkung: Punkt, fest: readonly Flaeche[], dt: number, vorfaelle: Vorfall[]): void {
+  const vonY = f.y, vonX = f.x, vonZ = f.z;
+  f.winkel = Math.atan2(wand.x, wand.z);
+  f.vx = f.vz = f.vy = 0;
+  // Wer im Laufen zu spät springt, hängt schon ganz unten: Gemeint war der Sprung hinauf, nicht das Loslassen.
+  if (f.sprungWunsch > 0 && f.y - f.absprungY < KLETTERN.ganzUnten) {
+    f.klettert = null;
+    f.kanteBis = f.y + KANTE.hoehe;
+    springe(f, vorfaelle);
+    return;
+  }
+  if (f.sprungWunsch > 0 || !griffBei(f, wand, fest)) {
+    const ab = f.sprungWunsch > 0 ? KLETTERN.abstoss : 0;
+    fallenLassen(f);
+    f.vx = -wand.x * ab;
+    f.vz = -wand.z * ab;
+    // Bis sie unten steht, greift sie nichts mehr: Sonst hinge sie im nächsten Takt wieder da.
+    f.kanteBis = -1;
+    f.sprungWunsch = 0;
+    f.tempo = 0;
+    return;
+  }
+  const hin = lenkung.x * wand.x + lenkung.z * wand.z, quer = lenkung.x * wand.z - lenkung.z * wand.x;
+  f.y += Math.max(0, hin) * KLETTERN.hinauf * dt;
+  const p = freigeschoben(f.x + wand.z * quer * KLETTERN.seite * dt, f.y, f.z - wand.x * quer * KLETTERN.seite * dt, MENSCH.stufeLuft, fest);
+  // Zur Seite nur, solange dort noch Wand ist.
+  if (p && griffBei({ ...f, ...p }, wand, fest)) { f.x = p.x; f.z = p.z; }
+  f.kanteBis = f.y;
+  f.tempo = Math.hypot(f.x - vonX, f.y - vonY, f.z - vonZ) / dt;
+  // Dicht an einem Zaun wäre oben kein Platz: Dann zieht sie sich ein Stück daneben hinauf, statt kurz vor dem Ziel hinunterzufallen.
+  for (const seite of KLETTERN.daneben) {
+    const kante = kanteBei({ ...f, x: f.x + wand.z * seite, z: f.z - wand.x * seite }, wand, f.y + MENSCH.stufeLuft, f.y + KANTE.arme, fest);
+    if (kante) { beginneHochzug(f, kante.nach); return; }
+  }
 }
 
 // ---------------------------------------------------------------- Durch Klappe, Gitter und Boden
@@ -142,7 +199,7 @@ function beginneHochzug(f: Lauffigur, nach: Punkt3): void {
 /** Ob das gerade geht, prüft durchgang.ts. Ab hier läuft der Weg von allein, und niemand kehrt darin um. */
 export function beginneGang(f: Lauffigur, nr: number, rueck: boolean): void {
   const dauer = gangDauer(DURCHGAENGE[nr]!);
-  f.hochzug = null;
+  f.hochzug = f.klettert = null;
   f.amBoden = false;
   f.vx = f.vz = f.vy = 0;
   f.nachsicht = 0;
@@ -210,6 +267,14 @@ function freiDaneben(f: Punkt3, fest: readonly Flaeche[]): Punkt | null {
   return null;
 }
 
+function springe(f: Lauffigur, vorfaelle: Vorfall[]): void {
+  f.vy = sprungTempo(MENSCH.sprung);
+  f.amBoden = false;
+  f.sprungWunsch = 0;
+  f.nachsicht = 0;
+  vorfaelle.push({ art: 'sprung' });
+}
+
 function gehenUndFallen(f: Lauffigur, lenkung: Punkt, fest: readonly Flaeche[], dt: number, vorfaelle: Vorfall[]): void {
   const tempo = MENSCH.tempo * (f.amBoden && f.y < 0.05 && imWasser(f.x, f.z) ? GARTENWERTE.waten : 1), eigen = { x: lenkung.x * tempo, z: lenkung.z * tempo };
   let vx = eigen.x, vz = eigen.z;
@@ -229,11 +294,7 @@ function gehenUndFallen(f: Lauffigur, lenkung: Punkt, fest: readonly Flaeche[], 
 
   const stand = f.amBoden;
   if (f.sprungWunsch > 0 && f.nachsicht > 0) {
-    f.vy = sprungTempo(MENSCH.sprung);
-    f.amBoden = false;
-    f.sprungWunsch = 0;
-    f.nachsicht = 0;
-    vorfaelle.push({ art: 'sprung' });
+    springe(f, vorfaelle);
   }
 
   const senkrecht = f.amBoden ? 0 : (Math.abs(f.vy) + MENSCH.schwerkraft * dt) * dt;
@@ -249,10 +310,14 @@ function gehenUndFallen(f: Lauffigur, lenkung: Punkt, fest: readonly Flaeche[], 
   f.tempo = Math.min(Math.hypot(f.x - vonX, f.z - vonZ) / dt, Math.hypot(vx, vz));
   if (!f.amBoden && !stand) f.nachsicht = zaehle(f.nachsicht, dt);
 
-  if (f.amBoden) return;
   const l = Math.hypot(lenkung.x, lenkung.z);
   if (l === 0) return;
-  const kante = kanteBei(f, { x: lenkung.x / l, z: lenkung.z / l }, f.y + MENSCH.stufeLuft, Math.min(f.kanteBis, f.y + KANTE.arme), fest);
+  const richtung = { x: lenkung.x / l, z: lenkung.z / l };
+  // An der Hecke hält man sich einfach fest, indem man dagegenläuft; im Sprung erst, wenn es nicht mehr hinaufgeht, sonst verschenkte man das Stück.
+  const wand = f.liegt === 0 && f.vy <= 0 && (f.amBoden || f.kanteBis >= f.y) ? griffBei(f, richtung, fest) : null;
+  if (wand) { f.klettert = wand; f.amBoden = false; f.vx = f.vz = f.vy = 0; f.nachsicht = 0; f.tempo = 0; return; }
+  if (f.amBoden) return;
+  const kante = kanteBei(f, richtung, f.y + MENSCH.stufeLuft, Math.min(f.kanteBis, f.y + KANTE.arme), fest);
   // Wer noch genug Schwung hat, springt einfach hinauf; das ist schneller als hochziehen.
   if (kante && !(f.vy > 0 && f.y + (f.vy * f.vy) / (2 * MENSCH.schwerkraft) >= kante.y)) beginneHochzug(f, kante.nach);
 }

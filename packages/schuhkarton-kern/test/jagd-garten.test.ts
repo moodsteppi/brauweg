@@ -1,7 +1,7 @@
 /** Der Garten: Wer aus dem Haus kommt, ist erst hinter einem Tor frei. Davor liegen Hindernisse, und das Alien hört jeden Schritt. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { AUSGAENGE, DINGE, GLAESER, HANDSPERREN, amHohenVorbei, drinnen, freieSicht, handweg, handweite, istFrei, kreisGegen } from '../src/jagd/arena.js';
+import { AUSGAENGE, DINGE, GLAESER, HANDSPERREN, amHohenVorbei, drinnen, freieSicht, handweg, handweite, istFrei, kreisGegen, liegtUeber } from '../src/jagd/arena.js';
 import { lagemacher, knotenBei, netz, sucheWege, wegNach } from '../src/jagd/bots/gemeinsam.js';
 import { AUSSENWAENDE, BAECHE, GARTENTORE, GARTENTUEREN, GRUND, HINDERNISSE, imWasser, torBei, tormitte } from '../src/jagd/grund.js';
 import type { Runde } from '../src/jagd/runde.js';
@@ -11,17 +11,17 @@ import { ALIEN, DT, GARTENWERTE, MENSCH, TAKT, TRAGEN } from '../src/jagd/werte.
 import { E, HAUS, gemeldet, greife, handUeber, raeumeAus, runde, rundeMitAlien, spiele, takte, zeige } from './jagd-hilfe.js';
 
 const weit = (a: Punkt, b: Punkt): number => Math.hypot(a.x - b.x, a.z - b.z);
-const wegVon = (nr: number): { dauer: number; arten: string[]; tor: number } => {
+const wegVon = (nr: number): { dauer: number; klettert: number; tor: number } => {
   const n = netz(), lage = lagemacher()(runde().welt), karte = sucheWege(n, { start: knotenBei(n, AUSGAENGE[nr]!.b), zu: new Set(), gesperrt: new Set(), hand: null, lage });
   const [bestes] = GARTENTORE.map((t) => ({ tor: t.nr, ziel: knotenBei(n, { ...tormitte(t), y: 0 }, 2) })).map((t) => ({ ...t, dauer: karte.dauer[t.ziel]! })).sort((a, b) => a.dauer - b.dauer);
-  return { dauer: bestes!.dauer, tor: bestes!.tor, arten: wegNach(karte, bestes!.ziel).map((w) => w.kante.art) };
+  return { dauer: bestes!.dauer, tor: bestes!.tor, klettert: wegNach(karte, bestes!.ziel).filter((w) => HINDERNISSE.some((h) => h.griffig && liegtUeber(h, n.knoten[w.kante.nach]!.x, n.knoten[w.kante.nach]!.z)) && w.kante.art === 'springen').length };
 };
 
-test('von jedem Ausgang sind es 5 bis 10 s bis zum nächsten Tor, und immer ist etwas zu überspringen', () => {
+test('von jedem Ausgang sind es 14 bis 24 s bis zum nächsten Tor, und man muss mindestens zweimal klettern', () => {
   for (const [i, d] of AUSGAENGE.entries()) {
-    const { dauer, arten } = wegVon(i);
-    assert.ok(dauer > 5 && dauer < 10, `${d.art}: ${dauer.toFixed(1)} s`);
-    assert.ok(arten.includes('springen'), `${d.art}: ein Spaziergang`);
+    const { dauer, klettert } = wegVon(i);
+    assert.ok(dauer > 14 && dauer < GARTENWERTE.nachspiel, `${d.art}: ${dauer.toFixed(1)} s`);
+    assert.ok(klettert >= 2, `${d.art}: nur ${klettert}-mal`);
   }
   assert.equal(new Set(AUSGAENGE.map((_, i) => wegVon(i).tor)).size, 3, 'jedes Tor wird gebraucht');
 });
@@ -141,6 +141,22 @@ test('im Garten packt die Hand zu, trägt zurück ins Haus, und ein Ding bleibt 
   assert.ok(drinnen(dinge[tisch.nr]!));
 });
 
+test('auch wenn die Hand beim Ausbruch in der hintersten Ecke des Hauses ist, holt sie einen fehlerlosen Läufer noch vor dem Tor ein', () => {
+  for (const d of AUSGAENGE) {
+    const r = rundeMitAlien(1, 5), f = r.welt.menschen[0]!, { hand } = r.welt.alien;
+    let fern: Punkt = d.b;
+    for (let x = 2; x < 67; x += 3) for (let z = 2; z < 45; z += 3) if (handweite({ x, z }, d.b) > handweite(fern, d.b)) fern = { x, z };
+    handUeber(r, fern);
+    versetze(f, d.b);
+    r.setzeBot(1, true);
+    let n = 0, nah = 0;
+    // Sie weiß erst nach einem Augenblick Bescheid, und dann läuft sie nur hinterher, statt ihm den Weg abzuschneiden.
+    while (f.ort === 'haus' && n++ < GARTENWERTE.nachspiel * TAKT) { if (n > 0.8 * TAKT) zeige(r, f); r.schritt(); if (weit(r.welt.alien.hand, f) < 2) nah++; }
+    assert.equal(f.ort, 'frei', d.art);
+    assert.ok(nah >= 2.5 * TAKT, `${d.art}: nur ${nah * DT} s zum Zugreifen, von ${hand.x} ${hand.z}`);
+  }
+});
+
 test('ein Bot läuft vom Ausgang aus selbst zum Tor, von jedem', () => {
   for (const d of AUSGAENGE) {
     const r: Runde = runde(1, 5), f = r.welt.menschen[0]!;
@@ -148,7 +164,7 @@ test('ein Bot läuft vom Ausgang aus selbst zum Tor, von jedem', () => {
     versetze(f, d.b);
     r.setzeBot(1, true);
     let n = 0;
-    while (!r.vorbei && n++ < 14 * TAKT) r.schritt();
+    while (!r.vorbei && n++ < GARTENWERTE.nachspiel * TAKT) r.schritt();
     assert.equal(f.ort, 'frei', `${d.art}: nach ${n * DT} s bei ${f.x} ${f.z}`);
   }
 });

@@ -2,17 +2,25 @@
  * Zu jedem Ausgang ein kleiner grüner Pfeil: Steht der Ausgang im Bild, hängt sein Schild darüber, sonst klebt es ganz am Rand und zeigt
  * dorthin. Beide Rollen sehen dasselbe, das Alien muss ja wissen, was es bewacht. Solange Schlüssel fehlen, sind sie blass.
  *
+ * Genauso, nur größer und rot, für alles, was beim Alien kaputt ist: Es muss hinlaufen und dort reparieren.
+ *
  * Ist jemand im Garten, zeigen sie auf die Tore. Bewegt werden sie mit jedem Bild an React vorbei, wie der Wegpunkt. Vorgelesen wird nur
  * der Wegpunkt; vier Richtungen auf dem Bildschirm sagen ohne Bild nichts.
  */
 import { useEffect, useRef, type MutableRefObject, type ReactNode } from 'react';
 
-import { Fluchtbild } from './Bilder';
-import { richtung, type Ausweg, type Spielquelle } from './lage';
+import type { SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+
+import { Fluchtbild, Pannenbild } from './Bilder';
+import { pannenort, richtung, type Ausweg, type Spielquelle } from './lage';
 import { platzAmSchirm, type Platz, type Raender, type Rahmen } from './Wegpunkt';
 
 /** So weit vom Rand (px), so weit von einem anderen Zeichen, und so hoch über dem Boden hängt das Schild (Meter). */
 const RAND = 27, ABSTAND = 36, VOM_WEGPUNKT = 48, VOM_GESICHT = 62, HOCH = 2.4;
+/** Dasselbe für das Zeichen zu etwas Kaputtem: Es ist größer. */
+const PANNE_RAND = 36, PANNE_ABSTAND = 54;
+/** Und so viel tiefer beginnt es oben: Mit seiner Spitze läge es sonst auf dem Hinweis, der gerade dazu auffordert. */
+const PANNE_OBEN = { hoch: 42, quer: 30 } as const;
 type Stelle = { x: number; y: number };
 
 /** `knoepfe`: Dort fangen sie an und reichen bis in die rechte untere Ecke. */
@@ -57,10 +65,11 @@ function gradZu(quelle: Spielquelle, ort: Stelle & { z: number }): number {
   return ich && s.ich.rolle === 'mensch' ? richtung(ich, ort, quelle.blick().gier) : richtung(s.alien.hand, ort, Math.PI);
 }
 
+const KEINE: readonly SpielArt[] = [];
 /** Wegpunkt und Gesichter (Horchpfeile) sagen mehr als ein Ausgang: Vor ihnen weicht er aus. */
-export function Auswege({ quelle, rolle, auswege, wegpunkt, gesichter }: { quelle: Spielquelle; rolle: 'mensch' | 'alien'; auswege: readonly Ausweg[]; wegpunkt?: MutableRefObject<Stelle | null>; gesichter?: MutableRefObject<readonly Stelle[]> }): ReactNode {
-  const halter = useRef<HTMLDivElement>(null), jetzt = useRef(auswege);
-  jetzt.current = auswege;
+export function Auswege({ quelle, rolle, auswege, pannen = KEINE, davor = null, wegpunkt, gesichter }: { quelle: Spielquelle; rolle: 'mensch' | 'alien'; auswege: readonly Ausweg[]; pannen?: readonly SpielArt[]; davor?: SpielArt | null; wegpunkt?: MutableRefObject<Stelle | null>; gesichter?: MutableRefObject<readonly Stelle[]> }): ReactNode {
+  const halter = useRef<HTMLDivElement>(null), jetzt = useRef({ auswege, pannen });
+  jetzt.current = { auswege, pannen };
   useEffect(() => {
     const el = halter.current!, rahmen: Rahmen = { b: 0, h: 0 };
     let bild = 0, knoepfe: Stelle | null = null, gemessen = 0;
@@ -78,11 +87,14 @@ export function Auswege({ quelle, rolle, auswege, wegpunkt, gesichter }: { quell
       miss(um);
       const raender = auswegRaender(rahmen, rolle), w = wegpunkt?.current;
       const belegt = [...(w ? [{ x: w.x, y: w.y, weg: VOM_WEGPUNKT }] : []), ...(gesichter?.current ?? []).map(({ x, y }) => ({ x, y, weg: VOM_GESICHT }))];
-      jetzt.current.forEach(({ ort }, i) => {
+      const mehr = PANNE_RAND - RAND, weiter: Raender = { links: raender.links + mehr, rechts: raender.rechts - mehr, oben: raender.oben + (rahmen.h > rahmen.b ? PANNE_OBEN.hoch : PANNE_OBEN.quer), unten: raender.unten - mehr };
+      // Was kaputt ist, kommt zuerst: Davor rücken die Ausgänge zur Seite.
+      const zeichen = [...jetzt.current.pannen.map((spiel) => ({ ort: pannenort(spiel), r: weiter, weg: PANNE_ABSTAND })), ...jetzt.current.auswege.map(({ ort }) => ({ ort: { ...ort, y: ort.y + HOCH }, r: raender, weg: ABSTAND }))];
+      zeichen.forEach(({ ort, r, weg }, i) => {
         const kind = el.children[i] as HTMLElement | undefined;
         if (!kind) return;
-        const p = ausweichen(platzAmSchirm(quelle.imBild({ x: ort.x, y: ort.y + HOCH, z: ort.z }), gradZu(quelle, ort), rahmen, raender, 0), raender, knoepfe, belegt);
-        belegt.push({ x: p.x, y: p.y, weg: ABSTAND });
+        const p = ausweichen(platzAmSchirm(quelle.imBild(ort), gradZu(quelle, ort), rahmen, r, 0), r, knoepfe, belegt);
+        belegt.push({ x: p.x, y: p.y, weg });
         kind.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)`;
         kind.style.setProperty('--dreh', `${p.dreh.toFixed(0)}deg`);
       });
@@ -92,6 +104,7 @@ export function Auswege({ quelle, rolle, auswege, wegpunkt, gesichter }: { quell
   }, [quelle, rolle, wegpunkt, gesichter]);
   return (
     <div ref={halter} className="skj-auswege" aria-hidden="true">
+      {pannen.map((spiel) => <span key={spiel} data-art="panne" data-davor={spiel === davor || undefined}><i /><b><Pannenbild spiel={spiel} /></b></span>)}
       {auswege.map((a) => (
         <span key={`${a.art}${a.nr}`} data-art={a.art} data-offen={a.offen || undefined} data-zu={a.zu || undefined}><i /><b><Fluchtbild /></b></span>
       ))}

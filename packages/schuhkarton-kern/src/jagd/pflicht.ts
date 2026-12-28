@@ -1,48 +1,38 @@
 /**
  * Pannen und Reparieren: Immer wieder geht im Haus etwas kaputt und stört das Alien, das Licht zum Beispiel. Es darf damit weitermachen;
- * heil wird es erst, wenn es hingeht und das Minispiel schafft. So lange sieht es das Haus nicht, und die Menschen haben freie Bahn.
+ * heil wird es erst, wenn es selbst hinläuft (STATIONEN) und dort das Minispiel schafft. Dabei steht es mit dem Rücken zum Haus und sieht
+ * nichts, und die Menschen haben freie Bahn.
  *
- * Stufen: geht (Hände leer, das Haus ist schon dunkel) → weg (Minispiel) → kommt → wieder da, mit der Hand dort, wo es repariert hat.
+ * Stufen: geht (hockt sich davor, Hände leer) → weg (Minispiel) → kommt (dreht sich um) → wieder da, mit der Hand dort, wo es repariert hat.
  * Beim Anpfiff ist es schon an der ersten Reparatur, ohne dass etwas stört: Das ist der Vorsprung.
- * Aktionen: { art: 'reparieren', spiel } für eine Panne, die gerade da ist. { art: 'spiel', nr, zug }, nur in der Stufe `weg`. true heißt
+ * Aktionen: { art: 'reparieren', spiel } für eine Panne, vor der gerade die Hand ist, nicht mit jemandem in der Hand. { art: 'aufhoeren' }: Es
+ *   lässt sie kaputt und dreht sich um, zum Beispiel, weil jemand ausbricht. { art: 'spiel', nr, zug }, nur in der Stufe `weg`. true heißt
  *   gewertet, auch als Fehler; false heißt ohne Wirkung: verbrauchte Nummer, gesperrt, zu schnell nach dem letzten guten Zug oder
  *   kein möglicher Zug.
- * Schreibt: alien.pannen, alien.pflicht; mit `geht` leert es die Hand (alles, was sie vorhat oder hält) und schickt sie zu STATIONEN.
- * Meldet: panne, behoben, alienGeht, alienKommt, alienDa, spielZug, spielFertig, entwischt.
+ * Schreibt: alien.pannen (auch streich.ts), alien.pflicht; mit `geht` leert es die Hand (alles, was sie vorhat oder hält).
+ * Meldet: panne, behoben, alienGeht, alienKommt, alienDa, spielZug, spielFertig.
  * Dass die Hand so lange nichts tut, steht in runde.ts, was das Alien so lange erfährt, in sicht.ts, und was es von einem schnellen Spiel
  * hat, in horchen.ts. Wie eine Panne stört (STOERT), wirkt dort, wo es hingehört: Licht und Spuren in sicht.ts, Pausen und Tempo in
  * alien-hand.ts, Horchen in horchen.ts, die Faust in schlag.ts.
  * Wann die nächste Panne kommt, bleibt als Merker hier und steht in keiner Sicht. Zahlen: WEG, PANNE, SPIEL.
  */
-import { STATIONEN, WAND, klemme } from './arena.js';
-import { fallenLassen } from './bewegung.js';
+import { STATIONEN, klemme } from './arena.js';
 import { stelleAb } from './dinge.js';
-import { freieStelle } from './glas.js';
 import { standVon } from './sicht.js';
 import { fehlerUm, istSpaet, neueAufgabe, spielFertig, spielSchritt, spielZug, type Urteil } from './spiele/index.js';
+import { vorPanne } from './tun.js';
 import type { Aktion, Kontext, Pflicht, PflichtStufe, RegelteilFabrik, SpielArt, Teilsicht } from './typen.js';
-import { loesen, menschVon } from './welt.js';
-import { ALIEN, KNACKEN, PANNE, SPIEL, SPIELE, STOERT, WEG } from './werte.js';
+import { ALIEN, KNACKEN, PANNE, SPIEL, STOERT, VON_ALLEIN, WEG } from './werte.js';
 
 /** Zeiten laufen in Takten auf; ohne den Spielraum käme mancher Wechsel einen Takt zu spät. */
 const EPS = 1e-6;
 const zwischen = (k: Kontext, { von, bis }: { von: number; bis: number }): number => von + k.zufall() * (bis - von);
 
-/** Alles aus der Hand. Die Figur fällt dort, wo sie gerade hängt; ist die Hand über einer Wand, an der nächsten freien Stelle. */
+/** Alles aus der Hand. Mit jemandem darin fängt es gar nicht erst an. */
 function haendeLeeren(k: Kontext): void {
-  const { welt } = k, a = welt.alien;
-  if (a.traegt) {
-    const f = menschVon(welt, a.traegt.id);
-    if (f) {
-      loesen(f);
-      Object.assign(f, freieStelle(k.fest, { x: f.x, y: Math.min(f.y, WAND.hoehe - 1), z: f.z }));
-      fallenLassen(f);
-      f.zappeln = 0;
-      k.melde({ art: 'entwischt', mensch: f.id, grund: 'losgelassen', x: f.x, y: f.y, z: f.z });
-    }
-  }
+  const a = k.welt.alien;
   stelleAb(k);
-  a.traegt = a.anlauf = a.griff = a.ablage = a.schlag = null;
+  a.anlauf = a.griff = a.ablage = a.schlag = null;
 }
 
 export const pflicht: RegelteilFabrik = () => {
@@ -65,7 +55,7 @@ export const pflicht: RegelteilFabrik = () => {
   }
   function naechstePanne(k: Kontext): SpielArt | null {
     // Zwei, die gleich stören, sähen aus wie eine.
-    const da = k.welt.alien.pannen, frei = SPIELE.filter((s) => !da.some((p) => STOERT[p.spiel] === STOERT[s]) && !zuletzt.includes(s));
+    const da = k.welt.alien.pannen, frei = VON_ALLEIN.filter((s) => !da.some((p) => STOERT[p.spiel] === STOERT[s]) && !zuletzt.includes(s));
     const licht = frei.filter((s) => STOERT[s] === 'dunkel'), aus = vorDemLicht-- === 0 && licht.length > 0 ? licht : frei;
     return aus.length === 0 ? null : waehle(k, aus);
   }
@@ -86,6 +76,14 @@ export const pflicht: RegelteilFabrik = () => {
     stelle(k, p, 'weg');
     p.zugUm = k.welt.zeit;
     p.aufgabe = neueAufgabe(p.spiel, k.zufall, k.welt.zeit);
+  }
+
+  function umdrehen(k: Kontext, p: Pflicht): void {
+    mindestens = WEG.mindestens;
+    hoechstens = WEG.hoechstens;
+    stelle(k, p, 'kommt');
+    p.aufgabe = null;
+    k.melde({ art: 'alienKommt' });
   }
 
   /** `um`: bis zu dieser Zeit ist gerechnet. */
@@ -118,7 +116,7 @@ export const pflicht: RegelteilFabrik = () => {
   return {
     name: 'pflicht',
     start(k: Kontext): void {
-      const beginn = waehle(k, SPIELE.filter((s) => STOERT[s] !== 'dunkel'));
+      const beginn = waehle(k, VON_ALLEIN.filter((s) => STOERT[s] !== 'dunkel'));
       vorDemLicht = k.zufall() < 0.6 ? 0 : 1;
       mindestens = WEG.vorsprung;
       hoechstens = WEG.vorsprungHoechstens;
@@ -136,11 +134,7 @@ export const pflicht: RegelteilFabrik = () => {
         case 'weg':
           if (p.aufgabe && p.fertigUm === null) { const bis = welt.zeit - (istSpaet(p.spiel) ? KNACKEN.leitung : 0); werten(k, p, spielSchritt(p.aufgabe, bis), bis); }
           if (vorbei < (p.fertigUm === null ? hoechstens : mindestens)) return;
-          mindestens = WEG.mindestens;
-          hoechstens = WEG.hoechstens;
-          stelle(k, p, 'kommt');
-          p.aufgabe = null;
-          k.melde({ art: 'alienKommt' });
+          umdrehen(k, p);
           return;
         case 'kommt':
           if (vorbei < WEG.dauer.kommt) return;
@@ -153,8 +147,14 @@ export const pflicht: RegelteilFabrik = () => {
     handeln(k: Kontext, _sitz: number, aktion: Aktion): boolean {
       const { zeit, alien: { pflicht: p, pannen: da } } = k.welt;
       if (aktion.art === 'reparieren') {
-        if (p || !da.some((e) => e.spiel === aktion.spiel)) return false;
+        const { alien } = k.welt, panne = da.find((e) => e.spiel === aktion.spiel);
+        if (p || alien.traegt || !panne || vorPanne({ hand: alien.hand, pannen: [panne] }) === null) return false;
         losgehen(k, aktion.spiel, false);
+        return true;
+      }
+      if (aktion.art === 'aufhoeren') {
+        if (p?.stufe !== 'weg' || p.fertigUm !== null || mindestens === WEG.vorsprung || zeit - p.seit < WEG.aufhoeren - EPS) return false;
+        umdrehen(k, p);
         return true;
       }
       if (aktion.art !== 'spiel' || !p?.aufgabe || p.fertigUm !== null || aktion.nr <= p.nr) return false;

@@ -10,7 +10,7 @@
  *
  * Was andauert, hat kein Ereignis. Dafür nimmt `ereignis` auch den Namen eines Klangs, und die Szene ruft ihn
  * jedes Bild, solange der Zustand gilt; die Klänge reihen sich von selbst aneinander:
- * `nesteln` (Zustand knackt), `aufschrauben` (befreit), `zappeln` (je Tippen), `kessel_pfeift` (solange der Kessel kaputt ist).
+ * `nesteln` (Zustand knackt), `aufschrauben` (befreit), `zappeln` (je Tippen), `klettern` (klettert), `kessel_pfeift` (solange der Kessel kaputt ist).
  * Die Schritte des Alien meldet die Szene mit `schritt`, denn wann ein Fuß aufsetzt, weiß nur sie.
  *
  * Das Pult bringt der Aufrufer mit, samt Regler, Kontext und Wecken nach der ersten Berührung. Es bleibt nach
@@ -77,6 +77,8 @@ const TAKT_MS = 50;
 /** So weit treten Geräusche und Musik beim Anlauf zurück (10 und 12 dB). */
 const ZURUECK = 0.32;
 const MUSIK_ZURUECK = 0.25;
+/** Und so weit die Musik für einen geholten Schlüssel (8 dB). */
+const MUSIK_PLATZ = 0.4;
 /** Am anderen Ende des Hauses halb so laut. Der Anlauf verliert kaum etwas: Auch die ferne Hand ist eine Nachricht. */
 const VERLUST = 0.5;
 const VERLUST_ANLAUF = 0.15;
@@ -240,7 +242,7 @@ export class Jagdklang implements JagdKlang {
     if (weg) this.wege.push({ weg, lauf });
     if (!klang.imHaus) this.arena.add(lauf);
     this.zuletzt.set(name, t);
-    if (anlauf) this.trittZurueck(t, laenge(rezept));
+    if (anlauf) this.trittZurueck(t, laenge(rezept)); else if (klang.platz && t >= this.anlaufBis) this.machePlatz(t, laenge(rezept));
   }
 
   /** Macht dem Anlauf Platz: Alles andere sinkt in 20 ms ab und kommt mit dem Zupacken zurück. */
@@ -254,6 +256,14 @@ export class Jagdklang implements JagdKlang {
       g.setTargetAtTime(1, t + dauer - 0.02, bus === this.rest ? 0.01 : 0.15);
     }
     this.pult.beende((l) => l.gruppe === 'stimme', t, 0.04);
+  }
+
+  /** Nur die Musik, und nicht so tief: Der Schlüssel ist geholt, das soll man im größten Trubel hören. */
+  private machePlatz(t: number, dauer: number): void {
+    const g = this.musikweg.gain;
+    g.cancelScheduledValues(t);
+    g.setTargetAtTime(MUSIK_PLATZ, t, 0.05);
+    g.setTargetAtTime(1, t + dauer * 0.8, 0.2);
   }
 
   private sprich(stimmung: Parameters<typeof stimmeRezept>[0]): void {

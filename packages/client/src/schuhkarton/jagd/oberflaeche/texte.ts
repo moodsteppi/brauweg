@@ -11,7 +11,8 @@ import type { TatArt } from './tun';
 export const tatName = (art: TatArt): string => t(`schuhkarton.jagd.tat.${art}`);
 /** Was die Panne das Alien kostet. */
 export const pannenSatz = (spiel: SpielArt): string => t(`schuhkarton.jagd.panne.${STOERT[spiel]}`);
-export const hinweisSatz = (h: Hinweis): string => tf(`schuhkarton.jagd.hinweis.${h.text}`, { n: h.n ?? 0 });
+/** Was kaputt ist, sagt dasselbe Wort wie im Minispiel. */
+export const hinweisSatz = (h: Hinweis): string => (h.text === 'kaputt' && h.spiel) ? `${t(`schuhkarton.minispiel.panne.${h.spiel}`)} ${pannenSatz(h.spiel)}.` : tf(`schuhkarton.jagd.hinweis.${h.text}`, { n: h.n ?? 0 });
 export const uhrzeit = (sekunden: number): string => `${Math.floor(sekunden / 60)}:${String(sekunden % 60).padStart(2, '0')}`;
 export const lebenSatz = (n: number): string => tn('schuhkarton.jagd.leben', n);
 

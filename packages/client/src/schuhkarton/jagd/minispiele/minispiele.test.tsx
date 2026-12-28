@@ -3,9 +3,11 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { leseAktion } from '@brauweg/schuhkarton-kern/jagd/protokoll';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import { passt as rohrPasst } from '@brauweg/schuhkarton-kern/jagd/spiele/rohr';
+import { schalterLoesung } from '@brauweg/schuhkarton-kern/jagd/spiele/schalter';
 import { wackelt } from '@brauweg/schuhkarton-kern/jagd/spiele/teller';
 import type { Aktion, PflichtSicht, PflichtStufe, SpielArt, SpielSicht, SpielZug } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { DT, SPIEL, SPIELE, STOERT, WEG } from '@brauweg/schuhkarton-kern/jagd/werte';
@@ -41,6 +43,8 @@ class Tisch {
       if (!anpfiff) {
         while (alien.pflicht && !r.vorbei) r.schritt();
         alien.pannen = [{ spiel: art, seit: r.welt.zeit }];
+        // Repariert wird nur dort, wo es kaputt ist.
+        Object.assign(alien.hand, STATIONEN[art]);
         r.handeln(0, { art: 'reparieren', spiel: art });
       }
       if (alien.pflicht?.spiel !== art) continue;
@@ -109,6 +113,7 @@ const richtig = (a: Extract<SpielSicht, { art: 'muell' }>): 'links' | 'rechts' =
 const schleuder = (winkel: number, weit = 90): [Ort, Ort] => (hochkant ? [{ x: 360, y: 244 }, { x: 360 - Math.sin(winkel) * weit, y: 244 + Math.cos(winkel) * weit }] : [{ x: 234, y: 200 }, { x: 234 - Math.cos(winkel) * weit, y: 200 - Math.sin(winkel) * weit }]);
 const schiesse = (winkel: number, weit?: number): void => { const [von, nach] = schleuder(winkel, weit); runter(von); zieh(nach); hoch(nach); };
 const teller = (i: number): Ort => (hochkant ? { x: [256, 464][i % 2]!, y: i < 2 ? 10 : 252 } : { x: 96 + i * 176, y: 146 });
+const schalter = (nr: number): Ort => (hochkant ? { x: 216 + 96 * nr, y: 236 } : { x: 153 + 138 * nr, y: 232 });
 const korb = (x: number): Ort => (hochkant ? { x: 168 + x * 384, y: 400 } : { x: 60 + x * 600, y: 320 });
 const sicherung = ({ lang, kurz }: { lang: number; kurz: number }): Ort => (hochkant ? { x: 160 + kurz * 400, y: -112 + lang * 560 } : { x: lang * 720, y: 38 + kurz * 336 });
 /** Der Finger liegt unter dem Kegel, die Maus genau darauf. */
@@ -158,7 +163,8 @@ function guterZug(t: Tisch): void {
       for (let i = 0; i < 50 && t.punkte === vorher && !t.eigen.fertig; i++) { zieheKorb(t); t.takt(); }
       return;
     }
-    case 'lampe': { const a = t.aufgabe('lampe'), wo = sicherung(a.sicherungen[a.drin.indexOf(false)]!); leuchte(wo); t.takt(6); tippe(wo); }
+    case 'lampe': { const a = t.aufgabe('lampe'), wo = sicherung(a.sicherungen[a.drin.indexOf(false)]!); leuchte(wo); t.takt(6); tippe(wo); return; }
+    case 'schalter': tippe(schalter(schalterLoesung(t.aufgabe('schalter').an)[0]!));
   }
 }
 /** Schiebt den Korb unter das Buch, das auf dem Bildschirm als nächstes unten ankommt. */
@@ -500,6 +506,22 @@ describe('Spiele, deren ganze Aufgabe schon da ist', () => {
     taste('Space');
     expect(t.punkte).toBe(2);
   });
+  it('Schalter: Jeder legt seine Nachbarn mit um, die Ziffern gehen auch, und weniger Licht als vorher ist kein Fehler', () => {
+    const t = new Tisch('schalter', 'weg', 3);
+    t.sekunden(0.5);
+    const an = (): boolean[] => [...document.querySelectorAll('[data-schalter]')].map((e) => (e as SVGElement).dataset.an !== undefined), vorher = an();
+    tippe(schalter(1));
+    expect(an()).toEqual(vorher.map((x, i) => (i <= 2 ? !x : x)));
+    taste('Digit4');
+    expect(an()).toEqual(vorher.map((x, i) => (i === 2 ? x : !x)));
+    expect(t.warnt).toBe(false);
+    // Hinaus geht der zweite erst nach dem Mindestabstand.
+    t.takt(10);
+    expect(t.zuege('schalter').map((z) => z.nr)).toEqual([1, 3]);
+    expect(t.aufgabe('schalter').an).toEqual(an());
+    tippe({ x: 5, y: 5 });
+    expect(t.zuege('schalter')).toHaveLength(2);
+  });
   it('Lampe: Was im Licht liegt, verrät sonst nichts: Alle liegen in der Nacht unter dem Ring', () => {
     const t = new Tisch('lampe');
     t.sekunden(0.5);
@@ -522,7 +544,7 @@ it('Suppe: Die letzte Runde zählt erst, wenn der Server sie meldet', () => {
   t.r.welt.alien.pflicht!.aufgabe = null;
 });
 
-it.each(['kabel', 'socken'] as const)('%s: Fällt der letzte Zug mit dem Zurückklappen zusammen, bleibt er liegen, wo er hingehört', (art) => {
+it.each(['kabel', 'socken'] as const)('%s: Fällt der letzte Zug mit dem Weggehen zusammen, bleibt er liegen, wo er hingehört', (art) => {
   const t = new Tisch(art, 'weg', 2);
   t.sekunden(0.5);
   for (let i = 0; i < 3; i++) { guterZug(t); t.takt(8); }
@@ -536,24 +558,34 @@ it.each(['kabel', 'socken'] as const)('%s: Fällt der letzte Zug mit dem Zurück
 });
 
 describe('Rahmen', () => {
-  it('die Blattkante liegt nur beim Blättern über dem Inhalt und nimmt ihm keinen Platz', () => {
-    for (const stufe of ['geht', 'weg', 'kommt'] as const) {
-      new Tisch('kabel', stufe);
-      const kante = document.querySelector('.skm-seite > .skm-kante');
-      expect(kante !== null, stufe).toBe(stufe !== 'weg');
-      // Nach dem Spielfeld im Baum, sonst läge sie darunter.
-      if (kante) expect(kante.compareDocumentPosition(document.querySelector('.skm-ruettel')!) & Node.DOCUMENT_POSITION_PRECEDING, stufe).toBeTruthy();
-      cleanup();
-    }
+  it('die Karte geht dort auf, wo es kaputt ist, und geht dorthin zurück; ein Rand vom Haus bleibt immer zu sehen', () => {
+    const pflicht: PflichtSicht = { stufe: 'geht', spiel: 'kabel' }, pannen = [{ spiel: 'kabel' as const, seit: 0 }], vorgabe = { pflicht: { ...pflicht, eigen: { aufgabe: null, sperre: 0, fertig: false } as never }, pannen, zeit: 0, tu: () => undefined };
+    const { rerender } = render(<Minispiel {...vorgabe} von={{ x: 0.82, y: 0.3 }} />), karte = (): CSSStyleDeclaration => document.querySelector<HTMLElement>('.skm-karte')!.style;
+    expect([karte().getPropertyValue('--skm-x'), karte().getPropertyValue('--skm-y')]).toEqual(['82%', '30%']);
+    // Das Haus steht dahinter still; käme später eine andere Stelle, spränge die Karte.
+    rerender(<Minispiel {...vorgabe} von={{ x: 0.1, y: 1.4 }} />);
+    expect(karte().getPropertyValue('--skm-x')).toBe('82%');
     const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'minispiele.css'), 'utf8');
-    expect(css).toMatch(/\.skm-kante \{[^}]*pointer-events: none/);
-    // Die Stufen dauern länger als das Blättern. Liegt das Blatt schon oder noch flach, ist die Kante weg; sie läuft genau mit dem Blatt.
-    expect(css).toMatch(/\.skm-kante \{[^}]*visibility: hidden/);
-    expect(css).toMatch(/@keyframes skm-kante \{ from \{ visibility: hidden; \}.* to \{ visibility: hidden; \} \}/);
-    const uhr = (stufe: string, was: string): string | undefined => new RegExp(`data-stufe='${stufe}'\\] \\.skm-${was} \\{ animation: skm-\\w+ ([\\d.]+s) .*(calc\\(.*?s\\))`).exec(css)?.slice(1).join(' ');
-    for (const stufe of ['geht', 'kommt']) { expect(uhr(stufe, 'kante')).toBeTruthy(); expect(uhr(stufe, 'kante')).toBe(uhr(stufe, 'seite')); }
-    // Ein Rand an der Seite, auch ein durchsichtiger, verschmälert das Spiel und zeigt rechts den Hintergrund.
-    for (const [, regel] of css.matchAll(/\.skm-seite \{([^}]*)\}/g)) expect(regel).not.toMatch(/border/);
+    expect(css).toMatch(/\.skm-karte \{[^}]*transform-origin: var\(--skm-x, 50%\) var\(--skm-y, 50%\)/);
+    expect(css).not.toMatch(/rotateY|perspective/);
+  });
+  it('„Weggehen“ lässt es liegen, gibt es aber nur beim Spielen und nicht vor dem Anpfiff', () => {
+    const knopf = (): HTMLElement | null => document.querySelector('.skm-weg');
+    const t = new Tisch('kabel', 'geht');
+    expect(knopf()).toBeNull();
+    t.sekunden(WEG.dauer.geht + WEG.aufhoeren + 0.2);
+    expect(knopf()!.textContent).toBe('Weggehen');
+    fireEvent.pointerDown(knopf()!, { button: 0 });
+    expect(t.getan).toEqual([{ art: 'aufhoeren' }]);
+    t.takt(3);
+    expect(document.querySelector<HTMLElement>('.skm')!.dataset.stufe).toBe('kommt');
+    expect(document.querySelector('.skm-kopf')!.textContent).toBe(de['schuhkarton.minispiel.bleibtKaputt']);
+    cleanup();
+    // Mit etwas, das nicht dunkel macht: Im Dunkeln beginnt keine Runde.
+    new Tisch('suppe', 'weg', 0, true);
+    expect(knopf()).toBeNull();
+    // Er taucht erst auf, wenn die Regeln es erlauben.
+    expect(readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'minispiele.css'), 'utf8')).toContain(`animation: skm-darf 0.2s linear calc(var(--skm-seit) + ${WEG.aufhoeren}s) both`);
   });
 
   it('ein Mensch sieht nichts davon', () => {
@@ -561,7 +593,7 @@ describe('Rahmen', () => {
     expect(container.innerHTML).toBe('');
     expect(render(<Minispiel pflicht={null} pannen={[]} zeit={0} tu={() => undefined} />).container.innerHTML).toBe('');
   });
-  it('mit dem Losgehen kommt die Seite und geht mit der Rückkehr wieder; was liegen bleibt, ist weiter kaputt', () => {
+  it('mit dem Hingehen kommt die Karte und geht mit dem Umdrehen wieder; was liegen bleibt, ist weiter kaputt', () => {
     const t = new Tisch('socken', 'geht');
     expect(document.querySelector<HTMLElement>('.skm')!.dataset.stufe).toBe('geht');
     expect(document.querySelector('.skm-kopf')!.textContent).toContain(de['schuhkarton.minispiel.panne.socken']);
@@ -605,7 +637,7 @@ describe('Rahmen', () => {
     for (const art of SPIELE) {
       const f = feldFuer(art, true), ziele = { kessel: [KANNE], fliege: [fliegeBei({ x: 0, y: 0 }), fliegeBei({ x: 1, y: 1 })], suppe: [imTopf(0, 116), imTopf(Math.PI, 116)], kabel: [0, 3].flatMap((i) => [kabel(i), stecker(i)]), socken: [0, 2, 6, 8].map(socke),
         rohr: [rohr({ spalte: 0, zeile: 0 }), rohr({ spalte: 2, zeile: 2 })], muell: [muell()], katze: [...schleuder(0.4), ...schleuder(-0.4)], teller: [0, 1, 2, 3].map(teller), buecher: [korb(0.1), korb(0.9)],
-        lampe: [0.1, 0.84].flatMap((lang) => [0.15, 0.84].map((kurz) => sicherung({ lang, kurz }))) }[art];
+        lampe: [0.1, 0.84].flatMap((lang) => [0.15, 0.84].map((kurz) => sicherung({ lang, kurz }))), schalter: [0, 1, 2, 3].map(schalter) }[art];
       for (const z of ziele) expect(z.x - 32 >= f.x && z.x + 32 <= f.x + f.b && z.y - 32 >= f.y && z.y + 32 <= f.y + f.h, `${art} ${z.x}, ${z.y}`).toBe(true);
     }
   });
@@ -625,9 +657,9 @@ describe.each([['de', de], ['en', en]] as const)('Texte %s', (_, w) => {
   });
 });
 
-it('wer weniger Bewegung will, bekommt Überblenden statt Umklappen', () => {
+it('wer weniger Bewegung will, bekommt Überblenden statt Aufgehen', () => {
   const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'minispiele.css'), 'utf8');
   const ruhig = css.slice(css.indexOf('prefers-reduced-motion'));
-  expect(ruhig).not.toContain('skm-blaettern');
-  for (const stufe of ['geht', 'kommt']) expect(ruhig).toMatch(new RegExp(`data-stufe='${stufe}'\\] \\.skm-seite \\{ animation: skm-blende`));
+  expect(ruhig).not.toContain('skm-aufgehen');
+  for (const stufe of ['geht', 'kommt']) expect(ruhig).toMatch(new RegExp(`data-stufe='${stufe}'\\] \\.skm-karte \\{ animation: skm-blende`));
 });

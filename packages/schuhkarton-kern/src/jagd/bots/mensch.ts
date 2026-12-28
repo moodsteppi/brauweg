@@ -12,13 +12,13 @@
  * Laufen ohne `folge` gilt bis zur nächsten Aktion, auch der Sprungknopf: Wer noch einmal springen will, lässt ihn
  *   dazwischen los. Zahlen: bots/werte.ts.
  */
-import { AUSGAENGE, DURCHGAENGE, GLASMASS, KAESTEN, KASTENMASS, flaecheUnter, freieSicht, istFrei, versteckBei } from '../arena.js';
+import { AUSGAENGE, DURCHGAENGE, GLASMASS, KAESTEN, KASTENMASS, STREICHE, flaecheUnter, freieSicht, istFrei, versteckBei } from '../arena.js';
 import { wirdGefuehrt } from '../bewegung.js';
 import { schlagUm, zeigtStelle } from '../glasspiel.js';
 import { GARTENTORE, drinnen, tormitte } from '../grund.js';
 import { wellenankunft } from '../horchen.js';
 import { untenDrin } from '../tunnel.js';
-import { alleSchluessel } from '../tun.js';
+import { alleSchluessel, streicheAus } from '../tun.js';
 import type { BotKontext, DurchgangZustand, Flaeche, GlasNr, Lauffigur, MenschSicht, Punkt, Punkt3, RegelteilFabrik, Sicht } from '../typen.js';
 import { DT, HORCHEN, MENSCH } from '../werte.js';
 import { geradeFrei, handlicht, inSpanne, kennung, knotenBei, lagemacher, netz, pflichtVon, sucheWege, weit, wegNach, type Karte, type Knoten, type Lage, type Wegstueck } from './gemeinsam.js';
@@ -30,6 +30,8 @@ type Vorhaben = { knoten: number; ort: Punkt3; seit: number } & (
   | { art: 'schluessel'; nr: number }
   | { art: 'hinaus'; nr: number }
   | { art: 'befreien'; glas: GlasNr }
+  /** Das Alien ärgern: Licht aus, Teller klirren lassen, Wasser aufdrehen. */
+  | { art: 'streich'; nr: number }
   /** Draußen: durch dieses Gartentor. */
   | { art: 'tor'; nr: number }
   /** In Deckung oder ins Dunkle. Danach wartet er dort, bis die Hand weg ist. */
@@ -42,6 +44,8 @@ interface Merker {
   /** Vorliebe je Ausgang und je Kästchen, in Sekunden. */
   laune: number[];
   kastenLaune: number[];
+  /** Ab dann hätte er Lust auf einen Streich, wenn einer am Weg liegt. */
+  streichAb: number;
   vorhaben: Vorhaben | null;
   weg: Wegstueck[];
   /** Dann sucht er spätestens neu, und so schnell nicht noch einmal. */
@@ -75,7 +79,7 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
   const st: MenschStaerke = MENSCHEN[staerke];
   const merker = new Map<number, Merker>(), lageFuer = lagemacher();
   const neu = (k: BotKontext): Merker => ({
-    gesehenUm: k.zeit, kennt: new Map(), laune: DURCHGAENGE.map(() => k.zufall() * VORHABEN.laune), kastenLaune: KAESTEN.map(() => k.zufall() * VORHABEN.laune), vorhaben: null, weg: [], neuUm: 0, gesuchtUm: -Infinity,
+    gesehenUm: k.zeit, kennt: new Map(), laune: DURCHGAENGE.map(() => k.zufall() * VORHABEN.laune), kastenLaune: KAESTEN.map(() => k.zufall() * VORHABEN.laune), streichAb: k.zeit + inSpanne(VORHABEN.streich, k.zufall()) / 2, vorhaben: null, weg: [], neuUm: 0, gesuchtUm: -Infinity,
     uebergangSeit: null, hobAb: false, gesperrt: new Map(), gefahr: null, flucht: null, wartetBis: 0, ueberlegtBis: 0,
     steckt: { x: 0, z: 0, seit: 0, zuletzt: 0 }, springt: false, welle: null, tippUm: 0, versatz: { x: 0, z: 0 }, knack: neueKnackhand(), glas: null,
   });
@@ -125,13 +129,15 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
       if (k.zeit < m.flucht.bis && l > 0.25) { laufe(b, dx / l, dz / l, steckt(b)); return true; }
       m.flucht = null; m.neuUm = 0;
     }
-    if (f.hochzug || !f.amBoden || untenDrin(f.y)) return false;
+    if (f.hochzug || (!f.amBoden && !f.klettert) || untenDrin(f.y)) return false;
     // Unter dem Tisch zählt nur, ob die Hand genau diesen Tisch will.
     const schatten = alien.anlauf, unter = ich.geheim?.verdeckt ? versteckBei(ich.x, ich.y, ich.z, s.dinge)?.nr ?? null : null;
     const gilt = schatten && (unter === null ? schatten.ding === null && weit(schatten, ich) < FLUCHT.anlauf : schatten.ding === unter);
     if (!gilt) { m.gefahr = null; return false; }
     m.gefahr ??= { seit: k.zeit, reaktion: inSpanne(st.reaktion, k.zufall()) * (k.zufall() < st.uebersieht ? 2 : 1) };
     if (k.zeit - m.gefahr.seit < m.gefahr.reaktion) return false;
+    // An der Hecke kommt er nicht weg, nur hinunter.
+    if (f.klettert) { m.gefahr = null; verwerfe(m); m.neuUm = 0; laufe(b, 0, 0, !m.springt); return true; }
     verwerfe(m);
     m.flucht = { ort: ausweichen(b, schatten), bis: k.zeit + inSpanne(FLUCHT.dauer, k.zufall()) };
     m.gefahr = null;
@@ -166,7 +172,9 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
   function karteFuer({ s, ich, m, k, lage }: Bild): Karte {
     for (const [weg, bis] of m.gesperrt) if (bis < k.zeit) m.gesperrt.delete(weg);
     const zu = new Set(DURCHGAENGE.filter((d) => m.kennt.get(d.nr) === 'zu').map((d) => d.nr));
-    return sucheWege(netz(), { start: knotenBei(netz(), ich), zu, gesperrt: new Set(m.gesperrt.keys()), hand: handlicht(s.alien), lage });
+    // Im Garten hängt die Hand ohnehin gleich über ihm und kommt mit. Machte sie dort jeden Weg teuer, liefe er vor ihr hin und her, statt zum Tor.
+    const licht = handlicht(s.alien), hand = licht && imGarten(ich) && weit(licht, ich) < FLUCHT.klebt ? null : licht;
+    return sucheWege(netz(), { start: knotenBei(netz(), ich), zu, gesperrt: new Set(m.gesperrt.keys()), hand, lage });
   }
 
   function befreien(b: Bild, karte: Karte): Vorhaben | null {
@@ -209,6 +217,19 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
     return beste;
   }
 
+  /** Liegt eine Stelle für einen Streich in der Nähe und geht dort gerade einer? */
+  function streich({ s, m, k }: Bild, karte: Karte): Vorhaben | null {
+    if (k.zeit < m.streichAb) return null;
+    let beste: Vorhaben | null = null, wert: number = VORHABEN.streichWeit;
+    for (const { nr, bereit } of streicheAus(s)) {
+      const { x, z } = STREICHE[nr]!, knoten = bereit ? knotenBei(netz(), { x, y: 0, z }, 1) : -1;
+      if (knoten < 0 || karte.dauer[knoten]! >= wert) continue;
+      wert = karte.dauer[knoten]!;
+      beste = { art: 'streich', nr, knoten, ort: { x, y: 0, z }, seit: k.zeit };
+    }
+    return beste;
+  }
+
   /** Der Ausgang, durch den er am schnellsten draußen wäre, soweit er das weiß. */
   function hinaus({ s, m, k }: Bild, karte: Karte): Vorhaben | null {
     let beste: Vorhaben | null = null, wert = Infinity;
@@ -244,7 +265,7 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
       return ich.geheim?.verdeckt ? { art: 'fort', knoten: knotenBei(netz(), ich), ort: { x: ich.x, y: ich.y, z: ich.z }, seit: k.zeit } : fort(b, karte);
     }
     if (k.zeit < m.wartetBis && m.vorhaben?.art === 'fort') return m.vorhaben;
-    return befreien(b, karte) ?? (alleSchluessel(s.schluessel) ? hinaus(b, karte) : schluessel(b, karte));
+    return befreien(b, karte) ?? streich(b, karte) ?? (alleSchluessel(s.schluessel) ? hinaus(b, karte) : schluessel(b, karte));
   }
 
   // -------------------------------------------------------------- Laufen
@@ -321,7 +342,8 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
     const dx = v.ort.x - ich.x, dz = v.ort.z - ich.z, l = Math.hypot(dx, dz);
     if (l > 0.3 && k.zeit - v.seit < 20) { const t = Math.min(1, Math.max(0.25, l / 0.25)); laufe(b, (dx / l) * t, (dz / l) * t, steckt(b)); return true; }
     steh(b);
-    return k.handeln(sitz, { art: 'tun' });
+    if (v.art === 'streich') m.streichAb = k.zeit + inSpanne(VORHABEN.streich, k.zufall());
+    return k.handeln(sitz, { art: 'tun' }) && v.art !== 'streich';
   }
 
   /** Allein im Glas: auf die Stelle schlagen, die gerade leuchtet, wenn ihr Ring sitzt. Ganz genau trifft er nicht immer. */

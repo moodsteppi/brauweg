@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
-import type { Aktion, Punkt, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { Aktion, Punkt, Sicht, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { ALIEN, DT, SCHLAG } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { ortVon, Spielablauf, type Ablaufbild } from './spielablauf';
@@ -39,13 +39,15 @@ function imWohnzimmer(sitz: 0 | 1 = 0, hand: Punkt = { x: 27, z: 34 }): Spiel {
   s.gesendet.length = 0;
   return s;
 }
+/** Repariert wird nur, wo es kaputt ist: Die Hand steht also schon davor. */
+const davor = (spiel: SpielArt): Punkt => ({ x: STATIONEN[spiel].x + 0.8, z: STATIONEN[spiel].z + 0.8 });
 const stell = (s: Spiel, p: Punkt): void => { Object.assign(s.r.welt.menschen[0]!, neueLauffigur({ ...p, y: 0 }, 0)); };
 
 describe('Das Alien repariert', () => {
   it('zeigt danach nie eine Figur, wo sie vorher stand, und die Hand liegt, wo der Server sie hat', () => {
-    const s = imWohnzimmer(), m = s.r.welt.menschen[0]!, dort = STATIONEN.fliege;
+    const s = imWohnzimmer(0, davor('fliege')), m = s.r.welt.menschen[0]!, dort = STATIONEN.fliege;
     stell(s, { x: 30, z: 32 });
-    s.a.fuehre({ x: 24, z: 34 });
+    s.a.fuehre(davor('fliege'));
     s.takt();
     expect(s.a.handFrei).toBe(true);
     s.r.welt.alien.pannen = [{ spiel: 'fliege', seit: s.r.welt.zeit }];
@@ -83,7 +85,7 @@ describe('Das Alien repariert', () => {
   });
 
   it('Züge im Minispiel gehen nur in `weg` hinaus und zählen je Reparatur von vorn', () => {
-    const s = imWohnzimmer();
+    const s = imWohnzimmer(0, davor('kabel'));
     for (let mal = 0; mal < 2; mal++) {
       s.r.welt.alien.pannen = [{ spiel: 'kabel', seit: s.r.welt.zeit }]; s.takt();
       s.a.repariere('kabel'); s.takt();
@@ -99,7 +101,7 @@ describe('Das Alien repariert', () => {
   });
 
   it('für den Menschen läuft alles weiter', () => {
-    const s = imWohnzimmer(1);
+    const s = imWohnzimmer(1, davor('kabel'));
     s.r.welt.alien.pannen = [{ spiel: 'kabel', seit: s.r.welt.zeit }];
     s.r.handeln(0, { art: 'reparieren', spiel: 'kabel' });
     s.bilder.length = 0;

@@ -80,7 +80,7 @@ const kommtWeg = (f: Mensch, fest: readonly Flaeche[]): boolean => [0, 1, 2, 3, 
 
 function pruefeMenschen(r: Runde, vorher: readonly Flaeche[], fest: readonly Flaeche[], wo: string): void {
   for (const f of r.welt.menschen) {
-    if (f.ort === 'frei') continue;
+    if (f.ort !== 'haus') continue;
     if (wirdGefuehrt(f)) {
       if (f.imGlas !== null) assert.ok(Math.hypot(f.x - r.welt.glaeser[f.imGlas]!.x, f.z - r.welt.glaeser[f.imGlas]!.z) < GLASMASS.radius, `${wo}: Mensch ${f.id} nicht in seinem Glas`);
       continue;
@@ -127,7 +127,9 @@ export function spiele(menschen: 1 | 2 | 3, startwert: number, bots: boolean): B
     }
   }
   assert.ok(welt.ergebnis, `Startwert ${startwert}: ohne Ergebnis`);
-  assert.equal(welt.ergebnis.sieger === 'menschen', welt.menschen.every((f) => f.ort === 'frei'), 'Die Menschen gewinnen genau dann, wenn alle draußen sind');
+  const frei = welt.menschen.filter((f) => f.ort === 'frei').length;
+  assert.equal(welt.ergebnis.sieger, frei === welt.menschen.length ? 'menschen' : frei ? 'beide' : 'alien', 'Alle draußen: die Menschen. Niemand: das Alien. Sonst beide halb');
+  for (const f of welt.menschen) assert.equal(f.ort === 'raus', f.faenge >= GLASWERTE.leben, `Mensch ${f.id}: ${f.faenge} Fänge, ${f.ort}`);
   return { ...b, sieger: welt.ergebnis.sieger!, grund: welt.ergebnis.grund, dauer: welt.zeit };
 }
 

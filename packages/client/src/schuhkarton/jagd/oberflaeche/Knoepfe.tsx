@@ -1,7 +1,7 @@
 /**
  * Was unter dem rechten Daumen liegt: ein großer Knopf, der sich nach der Lage richtet, und kleinere daneben. Beim Menschen Tun und
  * Springen, beim Alien Greifen oder Abstellen, daneben der Faustschlag, darüber das Horchen und klein die Übersicht. Laufen und die Hand führen brauchen keinen.
- * Dazu oben die Plaketten des Alien für alles, was gerade kaputt ist.
+ * Steht das Alien vor etwas Kaputtem, repariert der große Knopf.
  */
 import type { PointerEvent, ReactNode } from 'react';
 
@@ -11,7 +11,7 @@ import { t } from '../../../i18n';
 import { beimDruck } from '../../oberflaeche/druck';
 import { Abstellbild, Faustbild, Handbild, Hausbild, Horchbild, Pannenbild, Springbild, TatBild } from './Bilder';
 import type { AlienLage, MenschLage } from './lage';
-import { pannenSatz, tatName } from './texte';
+import { tatName } from './texte';
 import { hatKnopf, istTippen } from './tun';
 
 const Ring = ({ stand }: { stand: number }): ReactNode => (
@@ -66,8 +66,8 @@ function Pausenknopf({ art, taste, stand, aus, schuld, bild, onDruck }: {
   );
 }
 
-export function AlienKnoepfe({ alien: { uebersicht, voll, faust, faustlos, horchen, taub }, onGreifen, onSchlag, onHorchen, onUebersicht }: {
-  alien: Pick<AlienLage, 'uebersicht' | 'voll' | 'faust' | 'faustlos' | 'horchen' | 'taub'>; onGreifen: () => void; onSchlag: () => void; onHorchen: () => void;
+export function AlienKnoepfe({ alien: { uebersicht, voll, davor, faust, faustlos, horchen, taub }, onGreifen, onSchlag, onHorchen, onUebersicht }: {
+  alien: Pick<AlienLage, 'uebersicht' | 'voll' | 'davor' | 'faust' | 'faustlos' | 'horchen' | 'taub'>; /** Was der große Knopf gerade sagt: greifen, abstellen oder reparieren. */ onGreifen: () => void; onSchlag: () => void; onHorchen: () => void;
   /** Fehlt in der Übung: Dort ist ohnehin alles zu sehen. */
   onUebersicht?: () => void;
 }): ReactNode {
@@ -80,21 +80,9 @@ export function AlienKnoepfe({ alien: { uebersicht, voll, faust, faustlos, horch
       )}
       <Pausenknopf art="horchen" taste="Q" stand={horchen} aus={false} schuld={taub} bild={<Horchbild />} onDruck={onHorchen} />
       <Pausenknopf art="schlag" taste="␣" stand={faust} aus={voll} schuld={faustlos} bild={<Faustbild />} onDruck={onSchlag} />
-      <button type="button" className="skj-gross skj-greifen" data-voll={voll || undefined} {...beimDruck(onGreifen)}>
-        {voll ? <Abstellbild /> : <Handbild />}<b>{t(voll ? 'schuhkarton.jagd.abstellen' : 'schuhkarton.jagd.greifen')}</b><kbd>E</kbd>
+      <button type="button" className="skj-gross skj-greifen" data-voll={voll || undefined} data-davor={davor ?? undefined} {...beimDruck(onGreifen)}>
+        {voll ? <Abstellbild /> : davor ? <Pannenbild spiel={davor} /> : <Handbild />}<b>{t(voll ? 'schuhkarton.jagd.abstellen' : davor ? 'schuhkarton.jagd.reparieren' : 'schuhkarton.jagd.greifen')}</b><kbd>E</kbd>
       </button>
-    </div>
-  );
-}
-
-/** Was kaputt ist und was es kostet. Das Alien darf es liegen lassen, deshalb drängt hier nichts. */
-export function Pannen({ pannen, onReparieren }: { pannen: readonly SpielArt[]; onReparieren: (spiel: SpielArt) => void }): ReactNode {
-  if (pannen.length === 0) return null;
-  return (
-    <div className="skj-pannen">
-      {pannen.map((spiel) => (
-        <p key={spiel}><Pannenbild spiel={spiel} /><span>{pannenSatz(spiel)}</span><button type="button" aria-label={`${t('schuhkarton.jagd.reparieren')}: ${pannenSatz(spiel)}`} {...beimDruck(() => onReparieren(spiel))}>{t('schuhkarton.jagd.reparieren')}</button></p>
-      ))}
     </div>
   );
 }

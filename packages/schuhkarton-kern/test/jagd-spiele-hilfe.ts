@@ -1,9 +1,10 @@
 import type { Runde } from '../src/jagd/runde.js';
 import type { PflichtSicht, Sicht, SpielArt, SpielSicht, SpielZug } from '../src/jagd/typen.js';
 import { passt } from '../src/jagd/spiele/rohr.js';
+import { schalterLoesung } from '../src/jagd/spiele/schalter.js';
 import { wackelt } from '../src/jagd/spiele/teller.js';
 import { DT, SPIELE, STOERT } from '../src/jagd/werte.js';
-import { runde, rundeMitAlien, takte } from './jagd-hilfe.js';
+import { repariere, runde, rundeMitAlien, takte } from './jagd-hilfe.js';
 
 type Eigen = NonNullable<PflichtSicht['eigen']>;
 export const eigen = (r: Runde): Eigen | undefined => r.sichtFuer(0, r.letztesEreignis).alien.pflicht?.eigen;
@@ -50,8 +51,8 @@ export function spieler(r: Runde, { tempo = 1, leitung = 0 } = {}): () => void {
   };
 }
 
-/** So lange braucht ein geübter Mensch von einem Zug zum nächsten. */
-const RUHE = { kabel: 1.3, socken: 1.3, rohr: 0.5, muell: 0.55, katze: 1.3, lampe: 1.4 } as const;
+/** So lange braucht ein geübter Mensch von einem Zug zum nächsten. An den Schaltern muss er vor jedem überlegen. */
+const RUHE = { kabel: 1.3, socken: 1.3, rohr: 0.5, muell: 0.55, katze: 1.3, lampe: 1.4, schalter: 2.1 } as const;
 /** Der nächste richtige Zug in den Spielen, in denen einer nach dem anderen kommt. */
 export function richtigerZug(a: SpielSicht, um: number): SpielZug | null {
   switch (a.art) {
@@ -59,6 +60,7 @@ export function richtigerZug(a: SpielSicht, um: number): SpielZug | null {
     case 'muell': { const s = a.stuecke[a.getan]; return !s || um < a.tauschtBis ? null : { spiel: 'muell', seite: (s.sorte === 'glas') === a.glasLinks ? 'links' : 'rechts', um }; }
     case 'katze': return a.treffer < a.naepfe.length ? { spiel: 'katze', winkel: a.naepfe[a.treffer]!.winkel } : null;
     case 'lampe': { const nr = a.drin.indexOf(false), s = a.sicherungen[nr]; return s ? { spiel: 'lampe', nr, lang: s.lang, kurz: s.kurz } : null; }
+    case 'schalter': { const [nr] = schalterLoesung(a.an); return nr === undefined ? null : { spiel: 'schalter', nr }; }
     default:
   }
   if (a.art === 'kabel') {
@@ -88,7 +90,7 @@ export function rundeMit(art: SpielArt, ab = 1): Runde {
   if (STOERT[art] === 'dunkel') {
     const r = rundeMitAlien(2, ab);
     r.welt.alien.pannen.push({ spiel: art, seit: r.welt.zeit });
-    r.handeln(0, { art: 'reparieren', spiel: art });
+    repariere(r, art);
     return bis(r, () => stufe(r) === 'weg');
   }
   for (let s = ab; s < ab + 200; s++) {

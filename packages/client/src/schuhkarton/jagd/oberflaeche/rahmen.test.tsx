@@ -88,12 +88,14 @@ describe('Übung', () => {
 });
 
 describe('Ergebnis', () => {
-  const ende = (sieger: 'menschen' | 'alien', rolle: 'mensch' | 'alien' = 'mensch'): Sicht => {
+  const ende = (sieger: 'menschen' | 'alien' | 'beide', rolle: 'mensch' | 'alien' = 'mensch', mia: 'frei' | 'raus' = 'frei'): Sicht => {
     const s = frischeSicht(rolle);
     s.uhr.phase = 'ende';
-    s.ergebnis = { sieger, grund: sieger === 'alien' ? 'zeitUm' : 'entkommen' } as Sicht['ergebnis'];
-    istFrei(s, 0);
-    if (sieger === 'menschen') { istFrei(s, 1); istFrei(s, 2); } else insGlas(s, 2, 0);
+    s.ergebnis = { sieger, grund: sieger === 'alien' ? 'zeitUm' : sieger === 'beide' ? 'geteilt' : 'entkommen' } as Sicht['ergebnis'];
+    const lage = (id: number, wo: 'frei' | 'raus'): void => { s.stand.find((x) => x.id === id)!.lage = wo; };
+    if (sieger === 'menschen') { istFrei(s, 0); istFrei(s, 1); istFrei(s, 2); }
+    else if (sieger === 'alien') { lage(0, 'raus'); insGlas(s, 2, 0); }
+    else { lage(0, mia); lage(1, mia === 'frei' ? 'raus' : 'frei'); lage(2, 'frei'); }
     s.zusatz.wertung = { auszeichnungen: [{ sitz: 1, titel: { de: 'Türöffner', en: 'Door opener' } }, { sitz: 'x' }, null, { sitz: 2 }] } as never;
     return s;
   };
@@ -110,7 +112,17 @@ describe('Ergebnis', () => {
   it('gewinnt das Alien, steht bei jedem, wo er zuletzt war', () => {
     render(<Ergebnis sicht={ende('alien')} gastgeber={null} onNochmal={() => undefined} onVerlassen={() => undefined} />);
     screen.getByText('Verloren'); screen.getByText('Die Zeit ist um.');
-    expect(screen.getAllByRole('listitem').map((e) => e.textContent).slice(0, 4)).toEqual(['KarlaAlien', 'Miaentkommen', 'Olenoch im Haus', 'Fritziim Glas']);
+    expect(screen.getAllByRole('listitem').map((e) => e.textContent).slice(0, 4)).toEqual(['KarlaAlien', 'MiaHaustier', 'Olenoch im Haus', 'Fritziim Glas']);
+  });
+  it('sind nur ein paar entkommen, haben beide Seiten halb gewonnen, und jeder liest, was es für ihn heißt', () => {
+    for (const [rolle, mia, satz] of [
+      ['mensch', 'frei', 'Du bist frei, aber nicht alle haben es geschafft.'], ['mensch', 'raus', 'Du bleibst ein Haustier, aber andere sind frei.'], ['alien', 'frei', 'Du wolltest alle behalten, aber ein paar sind dir entwischt.'],
+    ] as const) {
+      render(<Ergebnis sicht={ende('beide', rolle, mia)} gastgeber={null} onNochmal={() => undefined} onVerlassen={() => undefined} />);
+      screen.getByRole('heading', { name: 'Nur ein paar sind frei!' }); screen.getByText('Halb gewonnen!'); screen.getByText(satz);
+      expect(screen.queryByText('Gewonnen')).toBeNull(); expect(screen.queryByText('Verloren')).toBeNull();
+      cleanup();
+    }
   });
   it('für das Alien ist derselbe Ausgang verloren, und Gäste warten auf den Gastgeber', () => {
     render(<Ergebnis sicht={ende('menschen', 'alien')} gastgeber="Mia" onNochmal={() => undefined} onVerlassen={() => undefined} />);
@@ -157,13 +169,8 @@ describe('Lesbar und zu treffen', () => {
   it('kein Knopf wird irgendwo kleiner als 56 px gemacht', () => {
     for (const [, wo, was] of jagd.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
       if (!/button|skj-(?:klein|gross|tun|springen|schlag|uebersicht)\b(?!.*(?:svg|\.skj-bild| b| i| small|::))/.test(wo!)) continue;
-      // Die Plaketten sind mit Absicht schmal; getroffen wird die ganze Zeile, siehe unten.
-      if (/button[^,]* \S/.test(wo!.trim()) || /skj-pannen/.test(wo!)) continue;
+      if (/button[^,]* \S/.test(wo!.trim())) continue;
       for (const [, px] of was!.matchAll(/(?:^|;|\s)(?:min-)?(?:height|width):\s*(\d+)px/g)) expect(Number(px), wo!.trim()).toBeGreaterThanOrEqual(56);
     }
-  });
-  it('eine Plakette ist schmal, aber zu treffen: Die Fläche um ihren Knopf ist 44 px hoch und reicht über den ganzen Satz', () => {
-    const hoehe = /\.skj-pannen button[^{]*\{ min-height: (\d+)px/.exec(jagd)![1], [, oben, , unten, links] = /\.skj-pannen button::after \{[^}]*inset: -(\d+)px -(\d+)px -(\d+)px -(\d+)em/.exec(jagd)!;
-    expect(Number(hoehe) + Number(oben) + Number(unten)).toBeGreaterThanOrEqual(44); expect(Number(links)).toBeGreaterThanOrEqual(8);
   });
 });

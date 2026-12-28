@@ -1,4 +1,4 @@
-/** Oben im Bild: ein Schild mit Zeit, Leben und Schlüsseln, zugleich das Menü, und wer gerade im Glas sitzt oder draußen ist. */
+/** Oben im Bild: ein Schild mit Zeit, Leben und Schlüsseln, zugleich das Menü, und wer gerade im Glas sitzt, draußen oder ein Haustier ist. */
 import { useSyncExternalStore, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 
 import type { MenschId } from '@brauweg/schuhkarton-kern/jagd/typen';
@@ -9,7 +9,7 @@ import { tf } from '../../../i18n/einsetzen';
 import { abonniere, holeEinstellungen, setzeEinstellungen } from '../../../klang';
 import { beimDruck } from '../../oberflaeche/druck';
 import { fuehle, kannVibrieren, setzeVibration } from '../../oberflaeche/fuehlbar';
-import { Gesicht, Glasbild, Lebenbild, Menuebild, Pfeilbild, Rausbild, Schluesselbild } from './Bilder';
+import { Gesicht, Glasbild, Haustierbild, Lebenbild, Menuebild, Pfeilbild, Rausbild, Schluesselbild } from './Bilder';
 import type { Andere, Lage } from './lage';
 import { andererSatz, lebenSatz, uhrzeit } from './texte';
 
@@ -31,7 +31,7 @@ export function AndereReihe({ andere, name }: { andere: readonly Andere[]; name:
     <div className="skj-andere" data-reihen={andere.length}>
       {andere.map((a) => (
         <p key={a.id} data-lage={a.lage} role="img" aria-label={andererSatz(a, name(a.id))}>
-          <Gesicht id={a.id} />{a.lage === 'glas' ? <Glasbild /> : <Rausbild />}{a.grad !== null && <Pfeilbild grad={a.grad} />}
+          <Gesicht id={a.id} />{a.lage === 'glas' ? <Glasbild /> : a.lage === 'raus' ? <Haustierbild /> : <Rausbild />}{a.grad !== null && <Pfeilbild grad={a.grad} />}
         </p>
       ))}
     </div>

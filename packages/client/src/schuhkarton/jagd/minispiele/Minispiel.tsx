@@ -2,11 +2,11 @@
  * Was das Alien repariert, auf dem Gerät. Hinein geht `sicht.alien.pflicht` samt Serverzeit, heraus ein Aufruf je Zug; keine
  * eigene Verbindung, keine eigene Wertung. Liegt über dem Haus und braucht einen Elternteil mit `.sk` und fester Fläche:
  *
- *   <Minispiel pflicht={sicht.alien.pflicht} pannen={sicht.alien.pannen} zeit={sicht.zeit} tu={tu} />
+ *   <Minispiel pflicht={sicht.alien.pflicht} pannen={sicht.alien.pannen} zeit={sicht.zeit} von={stelle} tu={tu} />
  *
- * `geht`  das Bild klappt um wie eine Buchseite
- * `weg`   das Spiel; gute Züge und Fehler spürt man sofort, die Sicht korrigiert (zugbuch.ts)
- * `kommt` kurz das Ergebnis, dann klappt die Seite zurück
+ * `geht`  die Karte geht an der Stelle auf, an der es kaputt ist; das Haus dahinter bleibt stehen und wird dunkel
+ * `weg`   das Spiel; gute Züge und Fehler spürt man sofort, die Sicht korrigiert (zugbuch.ts). Wer genug hat, geht weg
+ * `kommt` kurz das Ergebnis, dann geht die Karte dorthin zurück
  *
  * Wichtig für den Einbau: `pflicht` je Sicht als neues Objekt hereingeben und nicht zwischenspeichern, daran hängt die Korrektur.
  */
@@ -18,8 +18,10 @@ import { WEG } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { t } from '../../../i18n';
 import { FARBE } from '../../farben';
+import { beimDruck } from '../../oberflaeche/druck';
 import { fuehle } from '../../oberflaeche/fuehlbar';
 import { Buecher } from './Buecher';
+import { Kreuzbild } from '../oberflaeche/Bilder';
 import { Annahme, MITTE, ausschnitt, feldFuer, jetzt, useBilder, useHochkant, type Offenteil, type Ort, type Spielteil } from './Buehne';
 import { Fliege } from './Fliege';
 import { Kabel } from './Kabel';
@@ -28,6 +30,7 @@ import { Kessel } from './Kessel';
 import { Lampe } from './Lampe';
 import { Muell } from './Muell';
 import { Rohr } from './Rohr';
+import { Schalter } from './Schalter';
 import { Socken } from './Socken';
 import { Suppe } from './Suppe';
 import { Teller } from './Teller';
@@ -39,7 +42,7 @@ type Eigen = NonNullable<PflichtSicht['eigen']>;
 
 /** Der Rahmen reicht jedem Spiel nur die eigene Aufgabe; das weiß der Übersetzer hier nicht mehr. */
 const SPIEL_TEIL = {
-  kessel: Kessel, fliege: Fliege, suppe: Suppe, kabel: Kabel, socken: Socken, rohr: Rohr, muell: Muell, katze: Katze, teller: Teller, buecher: Buecher, lampe: Lampe,
+  kessel: Kessel, fliege: Fliege, suppe: Suppe, kabel: Kabel, socken: Socken, rohr: Rohr, muell: Muell, katze: Katze, teller: Teller, buecher: Buecher, lampe: Lampe, schalter: Schalter,
 } as unknown as Record<SpielArt, ComponentType<Spielteil<SpielSicht> & Offenteil<OffeneAufgabe>>>;
 
 export interface MinispielVorgabe {
@@ -48,13 +51,15 @@ export interface MinispielVorgabe {
   pannen: readonly Panne[];
   /** `sicht.zeit` derselben Sicht. */
   zeit: number;
-  tu(a: Extract<Aktion, { art: 'spiel' }>): void;
+  /** Wo das Kaputte im Bild ist, von links oben (0) bis rechts unten (1). Dort geht die Karte auf; ohne Angabe in der Mitte. */
+  von?: { x: number; y: number } | null;
+  tu(a: Extract<Aktion, { art: 'spiel' | 'aufhoeren' }>): void;
 }
 
-export function Minispiel({ pflicht, pannen, zeit, tu }: MinispielVorgabe): ReactNode {
+export function Minispiel({ pflicht, pannen, zeit, von = null, tu }: MinispielVorgabe): ReactNode {
   // Ohne `eigen` ist es die Sicht eines Menschen: Der erfährt nicht, was das Alien gerade tut.
   if (!pflicht?.eigen) return null;
-  return <Seite key={pflicht.spiel} stufe={pflicht.stufe} spiel={pflicht.spiel} kaputt={pannen.some((p) => p.spiel === pflicht.spiel)} eigen={pflicht.eigen} zeit={zeit} tu={tu} />;
+  return <Karte key={pflicht.spiel} von={von} stufe={pflicht.stufe} spiel={pflicht.spiel} kaputt={pannen.some((p) => p.spiel === pflicht.spiel)} eigen={pflicht.eigen} zeit={zeit} tu={tu} />;
 }
 
 /** Wie weit eine Stufe beim ersten Blick schon war. Danach zählen die Bewegungen selbst weiter, sonst ruckten sie mit jeder Sicht. */
@@ -62,7 +67,7 @@ const versatz = (sekunden: number): CSSProperties => ({ '--skm-seit': `${-Math.m
 
 interface Funke extends Ort { nr: number; nach: number }
 
-function Seite({ stufe, spiel, kaputt, eigen, zeit, tu }: { stufe: PflichtStufe; spiel: SpielArt; kaputt: boolean; eigen: Eigen; zeit: number; tu: MinispielVorgabe['tu'] }): ReactNode {
+function Karte({ stufe, spiel, kaputt, eigen, zeit, von, tu }: { von: MinispielVorgabe['von']; stufe: PflichtStufe; spiel: SpielArt; kaputt: boolean; eigen: Eigen; zeit: number; tu: MinispielVorgabe['tu'] }): ReactNode {
   const [, zeichneNeu] = useState(0);
   const [angefangen, faengtAn] = useState(false);
   /** Ist es eine Panne oder nur das vor dem Anpfiff? Der erste Blick zählt: Mit dem letzten guten Zug ist sie behoben und steht in keiner Sicht mehr. */
@@ -81,7 +86,7 @@ function Seite({ stufe, spiel, kaputt, eigen, zeit, tu }: { stufe: PflichtStufe;
     return istOffen(spiel) ? new Vorausbuch(schicke, spiel, uhr, jetzt()) : new Zugbuch(schicke, Zugbuch.abstandFuer(spiel), jetzt());
   }, [stufe === 'weg', spiel]);
   const letzterStand = useRef<Stand | null>(null);
-  /** Beim Zurückklappen bleibt der letzte stehen. */
+  /** Solange die Karte zugeht, bleibt der letzte stehen. */
   const stand = useCallback((): Stand | null => {
     const s = buch instanceof Vorausbuch ? buch.stand(jetzt()) : null;
     if (s) letzterStand.current = s;
@@ -89,7 +94,7 @@ function Seite({ stufe, spiel, kaputt, eigen, zeit, tu }: { stufe: PflichtStufe;
   }, [buch]);
 
   /**
-   * Beim Zurückklappen kommt keine Aufgabe mehr; gezeigt wird, was zuletzt da war. Nach fünf Sekunden fällt der letzte gute Zug
+   * Beim Weggehen kommt keine Aufgabe mehr; gezeigt wird, was zuletzt da war. Nach fünf Sekunden fällt der letzte gute Zug
    * mit dem Wechsel zu `kommt` zusammen: Seine Aufgabe sieht das Gerät nie, also gehört der Zug von unterwegs dazu. Sonst spränge
    * das letzte Kabel unter dem Wort "Geschafft" wieder heraus.
    */
@@ -155,13 +160,16 @@ function Seite({ stufe, spiel, kaputt, eigen, zeit, tu }: { stufe: PflichtStufe;
   const hoch = useHochkant(), feld = feldFuer(spiel, hoch);
   const annahme = useMemo(() => ({ offen, beginnt: () => faengtAn(true), feld: feldFuer(spiel, hoch) }), [offen, spiel, hoch]);
 
+  /** Nur der erste Blick zählt: Danach steht das Haus still, und die Karte geht dorthin zurück, wo sie herkam. */
+  const [ab] = useState((): CSSProperties => ({ '--skm-x': `${Math.round(klemme(von?.x ?? 0.5) * 100)}%`, '--skm-y': `${Math.round(klemme(von?.y ?? 0.5) * 100)}%` }) as CSSProperties);
+
   const Teil = SPIEL_TEIL[spiel];
   const satz = t(`schuhkarton.minispiel.${fertig ? (panne ? `heil.${spiel}` : 'geschafft') : stufe !== 'kommt' ? `satz.${spiel}` : panne ? 'bleibtKaputt' : 'liegenlassen'}`);
   const wozu = fertig || stufe === 'kommt' ? null : t(`schuhkarton.minispiel.${panne ? `panne.${spiel}` : 'vorher'}`);
   return (
     <div className="skm" data-stufe={stufe} style={stil}>
       <div className="skm-schleier" />
-      <div className="skm-seite" data-spiel={spiel}>
+      <div className="skm-karte" data-spiel={spiel} style={ab}><div className="skm-innen">
         <div className="skm-ruettel" data-fehler={fehlerNr === 0 ? undefined : fehlerNr % 2 ? 'a' : 'b'}>
           <Annahme.Provider value={annahme}>
             <Teil aufgabe={aufgabe} punkte={punkte} unterwegs={unterwegs} gesperrt={gesperrt} fertig={fertig} hoch={hoch} vormachen={!angefangen && !fertig && stufe !== 'kommt'} melde={melde} fehler={fehler} stand={stand} ziehe={ziehe} schau={schau} />
@@ -180,12 +188,12 @@ function Seite({ stufe, spiel, kaputt, eigen, zeit, tu }: { stufe: PflichtStufe;
           {anzahl > 0 && <span className="skm-punkte" aria-hidden="true">{Array.from({ length: anzahl }, (_, i) => <i key={i} data-an={i < punkte || undefined} />)}</span>}
           {stufe !== 'kommt' && <span className="skm-zeit" aria-hidden="true"><i data-laeuft={stufe === 'weg' || undefined} data-steht={fertig || undefined} style={{ animationDuration: `${panne ? WEG.hoechstens : WEG.vorsprungHoechstens}s` }} /></span>}
         </div>
-        {/* Nur solange geblättert wird: Liegt das Blatt, füllt das Spiel den Bildschirm bis zum Rand. Wann genau, sagt minispiele.css. */}
-        {stufe !== 'weg' && <div className="skm-kante" />}
-        <div className="skm-licht-seite" />
-      </div>
+        {/* Vor dem Anpfiff gibt es nichts, wohin es könnte. Ab wann der Knopf da ist, sagt minispiele.css (WEG.aufhoeren). */}
+        {offen && panne && <button type="button" className="skm-weg" {...beimDruck(() => { fuehle('druck'); tuJetzt.current({ art: 'aufhoeren' }); })}><Kreuzbild /><b>{t('schuhkarton.minispiel.weggehen')}</b></button>}
+      </div></div>
     </div>
   );
 }
+const klemme = (n: number): number => Math.min(1, Math.max(0, n));
 const NICHTS: Zugbuch['unterwegs'] = [];
 const SCHNIPSEL = [FARBE.senf, FARBE.creme, FARBE.blattgruen, FARBE.terrakotta];

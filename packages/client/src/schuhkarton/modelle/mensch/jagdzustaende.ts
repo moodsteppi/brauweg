@@ -1,5 +1,5 @@
 /**
- * Die Zustände der Fangjagd: springen, fallen, hochziehen, sich durch einen Spalt quetschen, kriechen, ein Schloss
+ * Die Zustände der Fangjagd: springen, fallen, hochziehen, klettern, sich durch einen Spalt quetschen, kriechen, ein Schloss
  * knacken, im Glas sitzen und andere daraus befreien. Die Regeln dazu stehen im Kern; hier steht nur, wie es aussieht.
  *
  * Wer die Figur dabei bewegt, ist immer die Szene. Was hier von Hand gehalten wird (die Kante), richtet sich nach der
@@ -113,6 +113,33 @@ function ziehtHoch(p: Pose, l: Lauf): void {
   lege(p, { auge: mische(1, 0.5, drueber), blickY: 0.6 * (1 - drueber), mundAuf: 0.1 });
 }
 
+/** So weit kommt sie mit einem Griff links und einem rechts (Meter), so weit vor ihr ist die Wand, und so viel der Runde hängt eine Hand fest. */
+const GRIFFWEG = 0.62, RANKEN = 0.3, FESTHALTEN = 0.66;
+/**
+ * An Hecke, Efeu oder Holzstoß hinauf: Hand über Hand, die Füße treten nach. Wie weit, sagt die gemessene Höhe; so bleibt jeder Griff in den
+ * Ranken, wo er ist. Kommt sie nicht voran, hängt sie nur und schaut sich um.
+ */
+function klettert(p: Pose, l: Lauf): void {
+  const { bau } = l, runde = l.hoch / GRIFFWEG, zieht = Math.sin(runde * 2 * Math.PI), bang = welle(l.t * 0.35);
+  lege(p, { beckenY: 0.96, beckenZ: -0.12, kipp: 0.1, roll: zieht * 0.09 });
+  p.beuge += 0.12;
+  p.brustGier += zieht * 0.16;
+  p.kopfNick -= 0.32;
+  // Kein Blick nach oben allein: Von irgendwo kommt die Hand.
+  p.kopfGier += bang * 0.4;
+  for (const [s, ab] of [['L', 0], ['R', 0.5]] as const) {
+    const n = (((runde + ab) % 1) + 1) % 1, los = klemme((n - FESTHALTEN) / (1 - FESTHALTEN), 0, 1), greift = stufe(0, 1, los);
+    // Was fest ist, bleibt im Raum stehen und sinkt deshalb am Körper; dann greift die Hand im Bogen darüber.
+    const tief = mische(Math.min(n, FESTHALTEN) * GRIFFWEG, 0, greift), ab_ = Math.sin(Math.PI * los) * 0.12;
+    fasseAn(p, s, bau, Math.max(0.15, bau.schulter), bau.bein * 2.35 - tief, RANKEN - ab_, { ell: 0.75, auf: 0.25 + 0.4 * Math.sin(Math.PI * los), raum: 1 });
+    // Der Fuß derselben Seite tritt nach, wenn die Hand festhält.
+    const m = (n + 0.5) % 1, tritt = stufe(0, 1, klemme((m - FESTHALTEN) / (1 - FESTHALTEN), 0, 1)), sinkt = Math.min(m, FESTHALTEN) * GRIFFWEG;
+    fuss(p, s, { x: 1.35, y: 0.12 + mische((FESTHALTEN * GRIFFWEG - sinkt) / bau.bein, (FESTHALTEN * GRIFFWEG) / bau.bein, tritt) * 0.7, z: 0.22, kipp: 0.75, dreh: 0.4, knie: 0.7 });
+  }
+  anstrengung(p, l, 0.6);
+  lege(p, { blickY: 0.5, blickX: bang * 0.5, mundAuf: 0.16 });
+}
+
 /** Seitlich durch den Türspalt: Bauch einziehen, Arme an die Wand, kleine Schritte zur Seite. */
 function quetscht(p: Pose, l: Lauf): void {
   const w = l.t * 2.2, a = welle(w), schieb = 0.5 + 0.5 * a;
@@ -207,6 +234,20 @@ function befreit(p: Pose, l: Lauf): void {
   anstrengung(p, l, kraft * 0.85);
 }
 
+/** Als Haustier im Körbchen: Sie sitzt mit angezogenen Knien da, stützt den Kopf in die Hände und seufzt ab und zu. */
+function sitzt(p: Pose, l: Lauf): void {
+  const t = l.t + l.nummer * 1.3, seufzt = spur((t % 5.2) / 5.2, [0, 0], [0.62, 0], [0.74, 1], [0.86, 0.6], [1, 0]), schaut = welle(t * 0.11);
+  lege(p, { beckenY: 0.3, beckenZ: -0.3 });
+  p.beuge += 0.34 - seufzt * 0.16;
+  p.stauch += atem(l) * 0.012 + seufzt * 0.03;
+  p.kopfNick += 0.1 + seufzt * 0.14;
+  p.kopfGier += schaut * 0.35;
+  p.kopfRoll += 0.12 * welle(t * 0.07);
+  for (const s of ['L', 'R'] as const) hand(p, s, { kopf: 1, kx: 0.66, ky: -0.62, kz: 0.72, ell: 0.15, auf: 0.5 });
+  fuesse(p, { x: 1.3, z: 0.62, dreh: 0.3, knie: 0.35 });
+  lege(p, { auge: 0.85 - seufzt * 0.6, lid: -0.8, blickX: schaut * 0.6, blickY: -0.35, zorn: -1, braue: 0.5, mundBreit: 0.6, mundBogen: -0.75, mundAuf: seufzt * 0.3 });
+}
+
 /** Schlüssel sind die Namen, die auch der Kern der Fangjagd verwendet. */
 export const JAGDZUSTAENDE = {
   springt: { haltung: springt, haerte: 26, luft: true },
@@ -215,10 +256,13 @@ export const JAGDZUSTAENDE = {
   fliegt: { haltung: fliegt, haerte: 24, luft: true },
   liegt: { haltung: liegt, haerte: 22, haengt: true },
   zieht_hoch: { haltung: ziehtHoch, haerte: 30, haengt: true },
+  klettert: { haltung: klettert, haerte: 22, haengt: true },
   quetscht: { haltung: quetscht, haerte: 18, haengt: true },
   kriecht: { haltung: kriecht, haerte: 18, haengt: true },
   im_glas: { haltung: imGlas, haerte: 13 },
   knackt: { haltung: knackt, haerte: 17 },
   befreit: { haltung: befreit, haerte: 15 },
+  // Nur im Bild: Für den Kern ist, wer im Körbchen sitzt, nicht mehr da.
+  sitzt: { haltung: sitzt, haerte: 12, haengt: true },
   unangreifbar: { haltung: laufen, gangart: GANGARTEN.laufen, blinkt: true },
 } as const satisfies Record<string, Zustandsart>;

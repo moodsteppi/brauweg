@@ -16,6 +16,7 @@ import { leseAktion } from '@brauweg/schuhkarton-kern/jagd/protokoll';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import { passt } from '@brauweg/schuhkarton-kern/jagd/spiele/rohr';
 import { spielzeit, wackelt } from '@brauweg/schuhkarton-kern/jagd/spiele/teller';
+import { STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import type { Aktion, Sicht, SpielArt, SpielSicht, SpielZug } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { SPIELE, STOERT, TAKT } from '@brauweg/schuhkarton-kern/jagd/werte';
 
@@ -31,7 +32,7 @@ const verzug = Math.max(0, Number(wahl.get('verzug')) || 0);
 // Ausdrücklich auch Deutsch: Die Wahl bleibt im Speicher des Browsers liegen.
 setzeSprachwahl(wahl.has('en') ? 'en' : 'de');
 const NAMEN: Record<SpielArt, string> = {
-  kessel: 'Kessel', fliege: 'Fliege', suppe: 'Suppe', kabel: 'Kabel', socken: 'Socken', rohr: 'Rohr', muell: 'Müll', katze: 'Katze', teller: 'Teller', buecher: 'Bücher', lampe: 'Lampe',
+  kessel: 'Kessel', fliege: 'Fliege', suppe: 'Suppe', kabel: 'Kabel', socken: 'Socken', rohr: 'Rohr', muell: 'Müll', katze: 'Katze', teller: 'Teller', buecher: 'Bücher', lampe: 'Lampe', schalter: 'Schalter',
 };
 type Ab = 'geht' | 'weg';
 
@@ -45,6 +46,7 @@ function rundeMit(art: SpielArt, ab: Ab): Runde {
     if (wahl.has('anpfiff') && STOERT[art] !== 'dunkel') { if (alien.pflicht?.spiel !== art) continue; return r; }
     while (alien.pflicht && !r.vorbei) r.schritt();
     alien.pannen = [{ spiel: art, seit: r.welt.zeit }];
+    Object.assign(alien.hand, STATIONEN[art]);
     if (!r.handeln(0, { art: 'reparieren', spiel: art })) continue;
     while (ab === 'weg' && alien.pflicht?.stufe === 'geht') r.schritt();
     return r;

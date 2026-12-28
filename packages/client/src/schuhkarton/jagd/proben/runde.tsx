@@ -3,7 +3,7 @@
  *   rolle=mensch|alien   menschen=1..3   guete=hoch|niedrig   startwert=<Zahl>
  *   lage=start|haus|wohn|kueche|schlaf|werk|tuer|garten|hindernis|tor|ausbruch|tunnel|tunnellang|tunnelhorchen|loch|tisch|busch|schnee|farbe|kasten|klappe|fenster|luke|gitter|kriechen|mauseloch|
  *        hand|heben|wehen|schlag|liegt|truemmer|dunkel|rauch|kommt|glas|weit|voll|pflicht|horchen|spuren   stellt eine
- *        Szene; `weit` ist die Übersicht des Alien, `voll` das teuerste Bild, bei `horchen` klopft es alle vier Sekunden
+ *        Szene, dazu klettern|krach|streich|station|davor|raus|selbstraus (nr=<Zahl> wählt Krachmacher oder Streich); `weit` ist die Übersicht des Alien, `voll` das teuerste Bild, bei `horchen` klopft es alle vier Sekunden
  *   offen=1              alle Durchgänge stehen offen
  *   nurbild=1            ohne Anzeige und Eingabe, zum Ansehen des Hauses
  *   ab=<Sekunden>        so weit vorspulen
@@ -12,8 +12,9 @@
  */
 import { createRoot } from 'react-dom/client';
 
-import { DURCHGAENGE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DURCHGAENGE, STATIONEN, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { beginneGang, neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bewegung';
+import { KRACHMACHER } from '@brauweg/schuhkarton-kern/jagd/krach';
 import { leseAktion } from '@brauweg/schuhkarton-kern/jagd/protokoll';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import { TIEFE } from '@brauweg/schuhkarton-kern/jagd/tunnel';
@@ -179,8 +180,26 @@ const LAGEN: Record<string, () => (() => void) | void> = {
     for (let i = 0; i < 12 * TAKT; i++) { for (const l of laeufer) l(); runde.schritt(); }
     return () => { for (const l of laeufer) l(); };
   },
+  // Über die Rankhecke im Vorgarten, immer wieder; das Alien steht am Fenster dahinter.
+  klettern: () => {
+    istDa(50, 4); alleDa(); setze(0, 45.6, 0, -6, -Math.PI / 2); setze(1, 48, 0, -8);
+    return () => { if (welt.menschen[0]!.x < 41.5) setze(0, 45.6, 0, -6, -Math.PI / 2); runde.handeln(1, { art: 'laufen', x: -1, z: 0, springen: false, folge: welt.takt + 1 }); };
+  },
+  // Einer läuft immer wieder über denselben Krachmacher.
+  krach: () => {
+    const m = KRACHMACHER[Math.round(zahl('nr', KRACHMACHER.findIndex((k) => k.art === 'ente')))]!;
+    istDa(m.x + 14 > 60 ? m.x - 14 : m.x + 14, m.z); setze(0, m.x - 2, 0, m.z, Math.PI / 2);
+    return () => { if (Math.abs(welt.menschen[0]!.x - m.x) > 2.4) setze(0, m.x - 2.2, 0, m.z, Math.PI / 2); runde.handeln(1, { art: 'laufen', x: 1, z: 0, springen: false, folge: welt.takt + 1 }); };
+  },
+  streich: () => { const s = STREICHE[Math.round(zahl('nr', 0))]!; istDa(48, 14); setze(0, s.x, 0, s.z + (s.nr === 2 ? 0 : 0.3), 2.6); },
+  // Das Licht ist aus: Der Pfeil zeigt den Weg zum Schalter. Bei `davor` ist die Hand schon dort.
+  station: () => { istDa(30, 34); panne('schalter'); setze(0, 26, 0, 31); },
+  davor: () => { const art = STREICHE[Math.round(zahl('nr', 0))]!.spiel; istDa(STATIONEN[art].x, STATIONEN[art].z); panne(art); setze(0, 26, 0, 31); },
+  // Einer wurde behalten und sitzt im Körbchen; bei `selbstraus` ist man es selbst.
+  raus: () => { istDa(24, 27); setze(0, 13, 0, 31, Math.PI); Object.assign(welt.menschen[1]!, { ort: 'raus', faenge: 3 }); },
+  selbstraus: () => { istDa(24, 27); setze(1, 13, 0, 31, Math.PI); Object.assign(welt.menschen[0]!, { ort: 'raus', faenge: 3 }); },
   // Das Licht ist aus und das Alien geht hin; ab da laufen alle drei Stufen von selbst.
-  pflicht: () => { istDa(40, 14); panne('kabel'); setze(0, 44, 0, 14, 1.9); runde.handeln(0, { art: 'reparieren', spiel: 'kabel' }); },
+  pflicht: () => { istDa(STATIONEN.kabel.x, STATIONEN.kabel.z); panne('kabel'); setze(0, 44, 0, 14, 1.9); runde.handeln(0, { art: 'reparieren', spiel: 'kabel' }); },
 };
 if (wahl.get('offen') === '1') for (const d of welt.durchgaenge) d.zustand = 'offen';
 const fuehren = LAGEN[lage]?.() ?? (() => undefined);

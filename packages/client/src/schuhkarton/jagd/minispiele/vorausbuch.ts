@@ -14,7 +14,7 @@ import { LUFT, VERLOREN, fortschritt, type Offen, type Regung } from './zugbuch'
 type Eigen = NonNullable<PflichtSicht['eigen']>;
 type OffeneArt = OffeneAufgabe['art'];
 
-const OFFENE: Record<OffeneArt, true> = { rohr: true, muell: true, katze: true, teller: true, buecher: true, lampe: true };
+const OFFENE: Record<OffeneArt, true> = { rohr: true, muell: true, katze: true, teller: true, buecher: true, lampe: true, schalter: true };
 export const istOffen = (art: SpielArt): art is OffeneArt => art in OFFENE;
 const offeneAufgabe = (a: SpielSicht | null): OffeneAufgabe | null => (a && istOffen(a.art) ? (a as OffeneAufgabe) : null);
 

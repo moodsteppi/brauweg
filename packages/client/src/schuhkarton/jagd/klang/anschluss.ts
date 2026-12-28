@@ -10,6 +10,7 @@
  * Alles Hörbare steht in der Sicht dieses Geräts; mehr als sein Bildschirm darf auch der Lautsprecher nicht verraten.
  */
 import { STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { richtungsWinkel } from '@brauweg/schuhkarton-kern/jagd/krach';
 import type { EreignisSicht, MenschSicht, Rolle, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { SchuhkartonKlang, type Pult } from '../../klang';
 import { klangJagd, type JagdKlang, type JagdLage } from '../klang';
@@ -20,6 +21,9 @@ import type { Ohr, Ort } from './richtung';
 const TAKT_MS = 50;
 /** Abstand der Hand in der Ebene (m): Ab `nah` ist die Gefahr voll da, ab `fern` keine mehr. */
 const HAND = { nah: 1.5, fern: 8 } as const;
+
+/** So weit weg (m) klingt für das Alien jeder Lärm. */
+const LAERM_WEIT = 9;
 
 /** So lange klingt `panne_kessel` allein (s). */
 const KESSELBEGINN = 1.4;
@@ -39,7 +43,10 @@ export function lageAus(s: Sicht): JagdLage {
 
 /** Der Ort zu Vorfällen, die nur ein Glas oder eine Figur nennen. */
 export function ortZu(e: EreignisSicht, s: Sicht | null): Ort | undefined {
-  if (!s || !(e.art === 'imGlas' || e.art === 'befreit')) return undefined;
+  if (!s) return undefined;
+  // Von einem Lärm weiß das Alien nur, in welcher Himmelsrichtung er war: Von dort soll er kommen, gleich wie weit es wirklich ist.
+  if (e.art === 'laerm') { const w = richtungsWinkel(e.richtung), { hand } = s.alien; return { x: hand.x + Math.sin(w) * LAERM_WEIT, y: 0, z: hand.z + Math.cos(w) * LAERM_WEIT }; }
+  if (!(e.art === 'imGlas' || e.art === 'befreit')) return undefined;
   const g = s.glaeser.find((x) => x.nr === e.glas);
   return g && { x: g.x, y: 0, z: g.z };
 }
@@ -53,7 +60,10 @@ export function dauerklaenge(s: Sicht, vorher: Sicht | null): { name: Klangname;
   for (const m of s.menschen) {
     if (m.zustand === 'knackt') rufe.push({ name: 'nesteln', ort: m });
     if (m.zustand === 'befreit') rufe.push({ name: 'aufschrauben', ort: m });
-    if (m.zappeln > (vorher?.menschen.find((v) => v.id === m.id)?.zappeln ?? m.zappeln)) rufe.push({ name: 'zappeln', ort: m });
+    const eben = vorher?.menschen.find((v) => v.id === m.id);
+    // Wer still in den Ranken hängt, raschelt nicht.
+    if (m.zustand === 'klettert' && eben && eben.y !== m.y) rufe.push({ name: 'klettern', ort: m });
+    if (m.zappeln > (eben?.zappeln ?? m.zappeln)) rufe.push({ name: 'zappeln', ort: m });
   }
   return rufe;
 }

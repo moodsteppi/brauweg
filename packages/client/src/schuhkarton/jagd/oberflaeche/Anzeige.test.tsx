@@ -1,4 +1,5 @@
 /** Die Anzeige bedient wie ein Mensch: Finger, Tasten, Vorlesename. Feste Sichten kommen aus derselben Quelle wie die Probeseite. */
+import { STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import type { Aktion, Sicht, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState, type ReactNode } from 'react';
@@ -12,6 +13,7 @@ import { SPIELBILDER, alleSchluessel, bildsicht, insGlas, istFrei, kaputt, pflic
 import { Anzeige } from './Anzeige';
 import { STILLE, type Gehoert } from './hinweis';
 import { ECHO_S } from './Horchpfeile';
+import { LAERM_S } from './Laermbogen';
 import type { Spielquelle } from './lage';
 
 let getan: Aktion[], hand: string[], gehuepft: boolean[], jetzt: Sicht | null, gehoert: Gehoert, uebersicht: boolean, imBild: boolean;
@@ -62,7 +64,9 @@ describe('Wenig auf dem Schirm', () => {
     }
   });
   it('jedes Knopfwort passt in den runden Knopf: höchstens acht Zeichen, gemessen im Browser', () => {
-    const zuLang = [de, en].flatMap((texte) => Object.entries(texte).filter(([k, v]) => /^schuhkarton\.jagd\.tat\./.test(k) && v.length > 8));
+    // Ein i, l, t oder Leerzeichen ist nur halb so breit wie die anderen.
+    const breit = (v: string): number => [...v].reduce((n, z) => n + (/[ilt! ]/.test(z) ? 0.5 : 1), 0);
+    const zuLang = [de, en].flatMap((texte) => Object.entries(texte).filter(([k, v]) => /^schuhkarton\.jagd\.tat\./.test(k) && breit(v) > 8));
     expect(zuLang).toEqual([]);
   });
 });
@@ -208,12 +212,30 @@ describe('Alien', () => {
     spaeter((s) => { s.alien.eigen!.schlagPause = 0; }); expect(document.querySelector('.skj-schlag .skj-ring')).toBeNull();
     druecke(/Schlag/); expect(hand).toEqual(['schlag']);
   });
-  it('je Panne eine Plakette, die sagt, was sie kostet; ein Tipp schickt es zum Reparieren', () => {
+  it('zu allem Kaputten führt ein Zeichen; erst davor heißt der große Knopf Reparieren, mit voller Hand nie', () => {
     zeige('alienPannen');
-    expect([...document.querySelectorAll('.skj-pannen p span')].map((e) => e.textContent)).toEqual(['Lange Pausen', 'Du bist langsam']);
-    druecke('Reparieren: Du bist langsam');
-    expect(hand).toEqual(['socken']);
-    spaeter((s) => pflicht(s, 'geht', 'socken')); expect(document.querySelector('.skj-pannen')).toBeNull();
+    const zeichen = (mehr = ''): number => document.querySelectorAll(`.skj-auswege [data-art="panne"]${mehr}`).length;
+    expect([zeichen(), zeichen('[data-davor]')]).toEqual([2, 0]);
+    expect(knoepfe().at(-1)).toBe('Greifen');
+    taste('KeyE'); expect(hand).toEqual(['greifen']);
+    spaeter((s) => { Object.assign(s.alien.hand, STATIONEN.socken); });
+    expect([knoepfe().at(-1), zeichen('[data-davor]')]).toEqual(['Reparieren', 1]);
+    druecke(/Reparieren/); taste('KeyE');
+    expect(hand).toEqual(['greifen', 'socken', 'socken']);
+    spaeter((s) => { s.alien.traegt = { id: 0, seit: s.zeit } as never; }); expect(knoepfe().at(-1)).toBe('Abstellen');
+    spaeter((s) => { s.alien.traegt = null; pflicht(s, 'geht', 'socken'); }); expect(zeichen()).toBe(0);
+  });
+  it('hat es gekracht, leuchtet der Rand dort eine Weile, und beim ersten Mal steht dabei, was das heißt', () => {
+    zeige('alien');
+    spaeter((s) => { s.zeit = 60; });
+    // Richtung 2 ist +x: im Bild des Alien rechts.
+    gehoert = { ...STILLE, laerm: [{ um: jetzt!.zeit, richtung: 2 }] };
+    spaeter(undefined, 100);
+    const bogen = document.querySelector<HTMLElement>('.skj-laerm > div')!;
+    expect(bogen.style.getPropertyValue('--grad')).toBe('90deg');
+    expect(screen.getByRole('status').textContent).toContain('gekracht');
+    spaeter((s) => { s.zeit += LAERM_S + 0.1; }, 100);
+    expect(document.querySelector('.skj-laerm > div')).toBeNull();
   });
   it('was kaputt ist, sperrt den Knopf, dem es fehlt, und nur den', () => {
     zeige('alien');
@@ -228,7 +250,7 @@ describe('Alien', () => {
     zeige('alien');
     const { alien, zeit } = jetzt!, pfeile = (): number => screen.queryAllByRole('img', { name: 'Hier hat sich jemand bewegt' }).length;
     imBild = false;
-    gehoert = { echos: [{ mensch: 0, x: alien.hand.x + 9, z: alien.hand.z, um: zeit }, { mensch: 0, x: alien.hand.x + 9, z: alien.hand.z + 1, um: zeit }, { mensch: 2, x: alien.hand.x, z: alien.hand.z - 9, um: zeit }], gescheppert: null, ausbruch: null };
+    gehoert = { echos: [{ mensch: 0, x: alien.hand.x + 9, z: alien.hand.z, um: zeit }, { mensch: 0, x: alien.hand.x + 9, z: alien.hand.z + 1, um: zeit }, { mensch: 2, x: alien.hand.x, z: alien.hand.z - 9, um: zeit }], gescheppert: null, ausbruch: null, laerm: [], krach: [] };
     spaeter(undefined, 100); expect(pfeile()).toBe(2);
     imBild = true; spaeter(undefined, 100); expect(pfeile()).toBe(0);
     imBild = false; spaeter((s) => { s.zeit += ECHO_S; }, 100); expect(pfeile()).toBe(0);

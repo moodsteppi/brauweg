@@ -21,7 +21,7 @@ export interface PflichtAngaben {
 
 /** Dorthin schaut es beim Werkeln: Kasten, Schrank und Regal stehen an der hinteren Wand, Zeile und Werkbank rechts; Lampe, Tonnen, Tellerbord und Katze stehen schräg dazu neben einer Tür. */
 const SCHAUT: Record<SpielArt, number> = {
-  kabel: Math.PI, socken: Math.PI, kessel: Math.PI / 2, suppe: Math.PI / 2, fliege: 2.27, rohr: Math.PI / 2, muell: -2.6, katze: 0.65, teller: -2.42, buecher: Math.PI, lampe: Math.PI / 2,
+  kabel: Math.PI, socken: Math.PI, kessel: Math.PI / 2, suppe: Math.PI / 2, fliege: 2.27, rohr: Math.PI / 2, muell: -2.6, katze: 0.65, teller: -2.42, buecher: Math.PI, lampe: Math.PI / 2, schalter: Math.PI,
 };
 export const station = (spiel: SpielArt): { ort: { x: number; z: number }; winkel: number } => ({ ort: STATIONEN[spiel], winkel: SCHAUT[spiel] });
 
@@ -99,6 +99,14 @@ export function werkle(spiel: SpielArt, t: number, seite: 1 | -1, ort: Vector3, 
       ort.set(1.1 * seite + 1.7 * Math.sin(t * 2.1), 4.4 + 0.3 * Math.sin(t * 6.3), -3.3);
       richtung.set(0, 0.2, -1).normalize();
       return { griff: 0.15, form: 'flach' };
+    case 'schalter': {
+      // Die Linke stützt sich an die Wand, die Rechte legt einen Hebel nach dem anderen um.
+      richtung.set(0, 0.1, -1).normalize();
+      if (seite < 0) { fest(2.6, 7.4, -3.4); return { griff: 0.1, form: 'flach' }; }
+      const v = t % 0.7, kippt = stufe(0.2, 0.32, v) - stufe(0.45, 0.65, v);
+      fest(-0.6 + 0.9 * (Math.floor(t / 0.7) % 4), 5.6 + 0.9 * kippt, -2.9 - 0.7 * Math.max(kippt, stufe(0.1, 0.2, v) - stufe(0.6, 0.7, v)));
+      return { griff: 0.6, form: 'faust' };
+    }
     case 'lampe': {
       // Die Linke leuchtet, die Rechte drückt eine Sicherung nach der anderen hinein.
       if (seite < 0) { fest(2.8 - 0.5 * Math.sin(t * 1.4), 6.2, -2.6); return { griff: 1, form: 'faust' }; }
@@ -112,7 +120,7 @@ export function werkle(spiel: SpielArt, t: number, seite: 1 | -1, ort: Vector3, 
 /** So weit wiegt der Rumpf mit (m): Von hinten verdeckt er die Hände, und an ihm sieht man, dass sie zu tun haben. */
 const WIEGT: Record<SpielArt, { weit: number; tempo: number }> = {
   kabel: { weit: 0.16, tempo: 7 }, kessel: { weit: 0.3, tempo: 1.9 }, suppe: { weit: 0.24, tempo: 5 }, socken: { weit: 0.4, tempo: 2.4 }, fliege: { weit: 0.55, tempo: 1.7 },
-  rohr: { weit: 0.34, tempo: 4.83 }, muell: { weit: 0.45, tempo: 3.4 }, katze: { weit: 0.3, tempo: 3.7 }, teller: { weit: 0.36, tempo: 2.2 }, buecher: { weit: 0.7, tempo: 2.1 }, lampe: { weit: 0.34, tempo: 1.4 },
+  rohr: { weit: 0.34, tempo: 4.83 }, muell: { weit: 0.45, tempo: 3.4 }, katze: { weit: 0.3, tempo: 3.7 }, teller: { weit: 0.36, tempo: 2.2 }, buecher: { weit: 0.7, tempo: 2.1 }, lampe: { weit: 0.34, tempo: 1.4 }, schalter: { weit: 0.3, tempo: 4.5 },
 };
 export const wiegt = (spiel: SpielArt, t: number): number => WIEGT[spiel].weit * Math.sin(t * WIEGT[spiel].tempo);
 
@@ -127,6 +135,7 @@ export function arbeitsblick(spiel: SpielArt, t: number, aus: Vector3): Vector3 
     case 'teller': return aus.set(2.4 * Math.sin(t * 2.2), 9.4, -3.6);
     case 'buecher': return aus.set(1.9 * Math.sin(t * 2.1 + 0.4), 8 + 1.6 * Math.cos(t * 4.2), -4);
     case 'lampe': return aus.set(1.6 * Math.sin(t * 1.4), 5.4, -4);
+    case 'schalter': return aus.set(1.4 * Math.sin(t * 2.2), 6, -4);
   }
   return aus.set(0.5 * Math.sin(t * 1.3), spiel === 'socken' ? 4.4 + 1.2 * Math.sin(t * 2.4) : 5.6, -4.2);
 }

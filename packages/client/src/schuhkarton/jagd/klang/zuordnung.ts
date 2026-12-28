@@ -8,7 +8,8 @@
  * Still bleiben darf ein Vorfall nur mit Grund: `{ stumm: '…' }`.
  */
 import { DINGE, DURCHGAENGE } from '@brauweg/schuhkarton-kern/jagd/arena';
-import type { DingArt, DurchgangArt, EreignisInhalt, Rolle, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { KRACHMACHER } from '@brauweg/schuhkarton-kern/jagd/krach';
+import type { DingArt, DurchgangArt, EreignisInhalt, KrachArt, Rolle, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import type { Stimmung } from '../../klang/stimme';
 import type { Klangname } from './rezepte';
 
@@ -27,7 +28,10 @@ const DURCHGANG: Record<DurchgangArt, Klangname> = { brett: 'dielen', klappe: 'k
 const istKarton = (ding: number): boolean => DINGE[ding]?.art === 'karton';
 const PANNE: Record<SpielArt, Klangname> = {
   kessel: 'panne_kessel', fliege: 'panne_fliege', suppe: 'panne_suppe', kabel: 'panne_kabel', socken: 'panne_socken',
-  rohr: 'panne_rohr', teller: 'panne_teller', katze: 'panne_katze', muell: 'panne_muell', buecher: 'panne_buecher', lampe: 'panne_lampe',
+  rohr: 'panne_rohr', teller: 'panne_teller', katze: 'panne_katze', muell: 'panne_muell', buecher: 'panne_buecher', lampe: 'panne_lampe', schalter: 'panne_schalter',
+};
+const KRACH: Record<KrachArt, Klangname> = {
+  ente: 'ente_quietscht', diele: 'diele_knarrt', glocke: 'gloeckchen', folie: 'folie_knallt', kruemel: 'kruemel_knirschen', dosen: 'dosen_fallen', klavier: 'klavier_klimpert', murmeln: 'murmeln_rollen',
 };
 /** Wie es klingt, wenn die Faust es trifft. */
 const BRUCH: Record<DingArt, Klangname> = {
@@ -39,10 +43,11 @@ const BRUECHE = 2;
 
 export const ZUORDNUNG: Zuordnung = {
   griffAnlauf: 'griff_anlauf',
-  fehlgriff: 'fehlgriff',
+  fehlgriff: (e) => (e.ranken ? 'ranken_halten' : 'fehlgriff'),
   gegriffen: 'gegriffen',
   entwischt: 'entwischt',
   imGlas: 'glas_zu',
+  behalten: 'haustier',
   befreit: 'befreit',
   dingHoch: (e) => (istKarton(e.ding) ? 'karton_hoch' : 'moebel_hoch'),
   dingHin: (e) => (istKarton(e.ding) ? 'karton_hin' : 'moebel_hin'),
@@ -59,6 +64,9 @@ export const ZUORDNUNG: Zuordnung = {
   // Durch die Erde kommt keine Antwort zurück, sie grollt.
   echo: (e) => (e.unten ? 'echo_unten' : 'echo'),
   scheppern: 'scheppern',
+  krach: (e) => KRACH[KRACHMACHER[e.stelle]?.art as KrachArt],
+  laerm: 'laerm',
+  streich: 'streich',
   riss: (e) => (e.gut ? 'glas_riss' : 'glas_daneben'),
   ausbruch: 'ausbruch',
   entkommen: 'entkommen',
@@ -77,6 +85,7 @@ export const ZUORDNUNG: Zuordnung = {
   ende: (e, u) => {
     const sieger = e.ergebnis?.sieger;
     if (!sieger) return { stumm: 'Abgebrochen: Niemand hat gewonnen oder verloren.' };
+    if (sieger === 'beide') return 'halb_gewonnen';
     return `${(sieger === 'alien') === (u.rolle === 'alien') ? 'sieg' : 'niederlage'}_${u.rolle}`;
   },
 };

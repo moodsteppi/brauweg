@@ -5,8 +5,8 @@ import { t } from '../../../i18n';
 import { FARBE, MENSCHFARBE } from '../../farben';
 import { AlienArm, MenschG, type Haltung } from '../../oberflaeche/rahmen/Figuren';
 import { alienEingabe, type Zeiger as Fingerstelle } from '../eingabe/alien';
-import { Echo, Fluchtschild, Fortschritt, Garten, Glas, HAUSFARBE, Kaestchen, Klappe, Risse, Schall, Sterne, TINTE, Tisch, Truemmer, Wand, Zeiger } from './Kulisse';
-import { ALIENBREITE, HAUSWAND, KASTENPLATZ, MAUSWAND, RIEGEL, STERN, ALIENTISCH, TISCHGLAS, TISCHPLATZ, type AlienUebung, type Figur, type MenschUebung, type Punkt } from './uebungslauf';
+import { Echo, Ente, Fluchtschild, Fortschritt, Garten, Glas, HAUSFARBE, Kaestchen, Klappe, Lichtschalter, Risse, Schall, Sterne, TINTE, Tisch, Truemmer, Wand, Zeiger } from './Kulisse';
+import { ALIENBREITE, ENTE, HAUSWAND, LICHTSCHALTER, KASTENPLATZ, MAUSWAND, RIEGEL, STERN, ALIENTISCH, TISCHGLAS, TISCHPLATZ, type AlienUebung, type Figur, type MenschUebung, type Punkt } from './uebungslauf';
 
 /** Wie groß die Bühne gerade ist, in Bildpunkten; null, solange sie noch nirgends steht. */
 function useMass(flaeche: RefObject<Element | null>): { b: number; h: number } | null {
@@ -70,6 +70,7 @@ export function MenschBuehne({ u, kamera }: { u: MenschUebung; kamera: RefObject
       <rect x={-2000} y={0} width={2000 + aussen} height={900} fill={HAUSFARBE.kante} {...TINTE} />
 
       {u.aufgabe === 'laufen' && <path className="skj-huepft" d="m0 -34 10 21 23 3-17 16 4 23-20-11-20 11 4-23-17-16 23-3Z" transform={`translate(${px(STERN.x)} ${py(0, STERN.z) - 36})`} fill={FARBE.senf} {...TINTE} strokeWidth="4" />}
+      <Ente x={px(ENTE.x)} y={py(0, 2)} platt={u.platt > 0} />
       {/* Der Tisch steht hinten und vorn um die Figur herum: erst sein Schatten, dann sie, zuletzt die Platte. */}
       <rect x={tisch - px(TISCHPLATZ.b) / 2 + 10} y={py(TISCHPLATZ.h, TISCHPLATZ.z)} width={px(TISCHPLATZ.b) - 20} height={px(TISCHPLATZ.h)} fill={FARBE.tinte} fillOpacity="0.32" />
       <Wand x={maus} y={mitte + 20} h={2400} loch={150} />
@@ -131,7 +132,7 @@ function zeigerZu(u: AlienUebung): Punkt | null {
     case 'abstellen': return { x: ALIENTISCH.von, y: 0.06 };
     case 'schlagen': return u.ueberDemTisch || u.faust ? null : { x: u.tisch.x, y: ALIENTISCH.h + 0.26 };
     case 'benommen': return jemand ? { x: jemand.x, y: 0.95 } : null;
-    case 'panne': return null;
+    case 'panne': return u.davor ? null : { x: LICHTSCHALTER.x, y: LICHTSCHALTER.y + 0.5 };
   }
 }
 
@@ -165,6 +166,7 @@ export function AlienBuehne({ u }: { u: AlienUebung }): ReactNode {
           <rect x={-2000} y={-2400} width={6000} height={3000} fill={HAUSFARBE.tapete} />
           {Array.from({ length: 60 }, (_, i) => <rect key={i} x={-1800 + i * 80} y={-2400} width="26" height={3000} fill={HAUSFARBE.streifen} />)}
           <rect x={-2000} y={BODEN - 44} width={6000} height={90} fill={HAUSFARBE.dielen} {...TINTE} /><rect x={-2000} y={BODEN + 46} width={6000} height={1600} fill={HAUSFARBE.kante} {...TINTE} />
+          <Lichtschalter x={LICHTSCHALTER.x * 100} y={ay(LICHTSCHALTER.y)} an={!u.dunkel} />
           {tisch.lage === 'kaputt'
             ? <><Risse x={tisch.x * 100} y={BODEN} /><Truemmer x={tisch.x * 100} y={BODEN - 6} /></>
             : (
@@ -177,6 +179,7 @@ export function AlienBuehne({ u }: { u: AlienUebung }): ReactNode {
           <Glas x={TISCHGLAS.x * 100} y={BODEN}>{imGlas.map((f, i) => <MenschG key={f.id} id={f.id} x={(i - (imGlas.length - 1) / 2) * 62} y={-6} s={0.9} miene="ruhig" />)}</Glas>
           {u.dunkel && <path className="skj-dunkelt" fillRule="evenodd" fill="#1d1a24" fillOpacity="0.8" d={`M-2000 -2400H4000V1800H-2000ZM${hx - LICHT} ${hy - 20}a${LICHT} ${LICHT} 0 1 0 ${2 * LICHT} 0a${LICHT} ${LICHT} 0 1 0 ${-2 * LICHT} 0Z`} />}
           {u.schall !== null && [1, -1].map((sinn) => <Schall key={sinn} x={(u.schallAb + sinn * u.schall!) * 100} y={BODEN + 6} links={sinn < 0} />)}
+          {u.dunkel && <circle className="skj-pulst" cx={LICHTSCHALTER.x * 100} cy={ay(LICHTSCHALTER.y)} r="52" fill="none" stroke={FARBE.terrakotta} strokeWidth="8" />}
           {zeiger && <Zeiger x={zeiger.x * 100} y={ay(zeiger.y)} className="skj-huepft" />}
         </g>
         <AlienArm x={hx} y={hy} s={1.15} laenge={2400} faust={u.faust} />

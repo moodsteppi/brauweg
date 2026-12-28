@@ -2,20 +2,23 @@
  * Der Grundriss von Haus und Garten: Außenwände, Gartentüren, Zaun, Tore und was zwischen Haus und Tor im Weg steht.
  *
  *          x -15   -0.6                                      68.6   83
- *   z -14   +-------------------[ Tor ]--------------------------------+
- *           |                 Kasten  Bach  Hecke   Klappe Hecke Kasten| Tor
- *   z -0.6  |        +-----------------------------[ Tür ]--+  Kasten  |
- *           | Luke [Tür]                                    |  Bach    |
- *           | Hecke  |                Haus                [Tür] Hecke  |
- *           | Gitter |                                      | Fenster  |
- *           | Kasten |                                      |          |
- *           | Bach   |                                      |          |
- *       Tor |        |                                      |          |
- *   z 46.6  +--------+--------------------------------------+----------+
+ *   z -14   +-------------------[ Tor ]----------------------------------+
+ *           |       HECKE           EFEU HOLZ Bach HECKE  HECKE Kasten EFEU | Tor
+ *   z -0.6  |        +-----------------------------[ Tür ]--+         EFEU |
+ *           | Luke [Tür]                                    |  HOLZ-Zaun   |
+ *           | Hecke  |                Haus                [Tür] Bach       |
+ *           | Gitter |                                      |  HECKE       |
+ *           | HECKE  |                                      | Fenster      |
+ *           | Bach   |                                      |              |
+ *           | Zaun-HOLZ                                     |              |
+ *       Tor | EFEU   |                                      |              |
+ *   z 46.6  +--------+--------------------------------------+--------------+
  *
- * Wer aus einem Ausgang kommt, ist erst im Garten und noch nicht frei: Das ist er hinter einem der drei Tore. Dazwischen liegen Hecken zum
- * Springen, ein Bach mit Trittsteinen und ein Zaun mit einem Blumenkasten in der Lücke. Draußen gibt es kein Versteck, und das Alien
- * hört jeden. Es kommt durch die drei Gartentüren hinterher, die für Menschen zu schwer sind.
+ * Wer aus einem Ausgang kommt, ist erst im Garten und noch nicht frei: Das ist er hinter einem der drei Tore. Auf jedem Weg dorthin muss er
+ * dreimal klettern (GROSS geschrieben): Das dauert, und solange er hängt, kann er kaum ausweichen. Dazwischen liegen niedrige Hecken zum
+ * Springen, ein Bach mit Trittsteinen und Blumenkästen. Draußen gibt es kein Versteck, und das Alien hört jeden. Es kommt durch die drei
+ * Gartentüren hinterher, die für Menschen zu schwer sind. Wie lang ein Weg sein muss, sagt seine Hand: Auch von der anderen Seite des Hauses
+ * soll sie noch rechtzeitig da sein. Das prüft jagd-garten.test.ts.
  */
 import type { Flaeche, Punkt, Rechteck } from './typen.js';
 import { MENSCH } from './werte.js';
@@ -73,13 +76,18 @@ export const torBei = ({ x, z }: Punkt): number | null => GARTENTORE.find((t) =>
   return Math.abs(quer - t.bei) <= HINDURCH && laengs > t.von && laengs < t.bis;
 })?.nr ?? null;
 
-/** Über die Hecke springt man, auf den Kasten zieht man sich hinauf, am Zaun kommt niemand vorbei. Der Stein ragt trocken aus dem Bach. */
-export type HindernisArt = 'hecke' | 'kasten' | 'zaun' | 'stein' | 'topf';
+/**
+ * Über die Hecke springt man, auf den Kasten zieht man sich hinauf, am Zaun kommt niemand vorbei. Der Stein ragt trocken aus dem Bach. An der
+ * hohen Hecke, der Mauer mit Efeu und dem Holzstoß klettert man langsam hinauf (KLETTERN).
+ */
+export type HindernisArt = 'hecke' | 'kasten' | 'zaun' | 'stein' | 'topf' | 'rankhecke' | 'efeumauer' | 'holzstoss';
 export interface Hindernis extends Flaeche { art: HindernisArt }
-const HOEHE: Record<HindernisArt, number> = { hecke: 0.9, kasten: 1.3, zaun: 2.6, stein: 0.42, topf: 0.8 };
+/** Der Zaun ist so hoch, dass man auch von der Hecke daneben nicht hinaufspringt: Sonst balancierte man oben an allem vorbei. */
+const HOEHE: Record<HindernisArt, number> = { hecke: 0.9, kasten: 1.3, zaun: 4.2, stein: 0.42, topf: 0.8, rankhecke: 3, efeumauer: 3, holzstoss: 2.3 };
+export const GRIFFIG: ReadonlySet<HindernisArt> = new Set(['rankhecke', 'efeumauer', 'holzstoss']);
 
 /** Wasser, quer durch einen Streifen Garten: Darin watet man langsam. */
-export const BAECHE: readonly Rechteck[] = [von(GRUND.x0, UMRISS.x0, 36.2, 40.2), von(35, 39, GRUND.z0, UMRISS.z0), von(UMRISS.x1, GRUND.x1, 12.4, 16.4)];
+export const BAECHE: readonly Rechteck[] = [von(GRUND.x0, UMRISS.x0, 33.6, 37.6), von(36.6, 40.6, GRUND.z0, UMRISS.z0), von(UMRISS.x1, GRUND.x1, 14, 18)];
 export const imWasser = (x: number, z: number): boolean => BAECHE.some((b) => Math.abs(x - b.x) < b.b / 2 && Math.abs(z - b.z) < b.t / 2);
 
 const STEIN = 1.3;
@@ -93,13 +101,16 @@ const steine = (b: Rechteck): Rechteck[] => {
 };
 const RUND: ReadonlySet<HindernisArt> = new Set(['stein', 'topf']);
 export const HINDERNISSE: readonly Hindernis[] = ([
-  // Links vom Haus: aus der Luke noch über die Hecke, dann wie aus dem Gitter zum Tor unten.
-  ['hecke', von(GRUND.x0, UMRISS.x0, 23.8, 24.7)], ['zaun', von(-10.4, UMRISS.x0, 32.9, 33.2)], ['kasten', von(GRUND.x0, -10.4, 32.5, 33.6)],
-  // Oben: aus der Klappe nach links, und nach rechts zum anderen Tor.
-  ['hecke', von(43.2, 44.1, GRUND.z0, UMRISS.z0)], ['zaun', von(30.8, 31.1, -9.4, UMRISS.z0)], ['kasten', von(30.4, 31.5, GRUND.z0, -9.4)], ['hecke', von(59.2, 60.1, GRUND.z0, UMRISS.z0)],
-  ['zaun', von(65.2, 65.5, GRUND.z0, -5)], ['kasten', von(64.8, 65.9, -5, UMRISS.z0)],
-  // Rechts: aus dem Fenster hinauf zum Tor.
-  ['hecke', von(UMRISS.x1, GRUND.x1, 20, 20.9)], ['zaun', von(73.4, GRUND.x1, 8.2, 8.5)], ['kasten', von(UMRISS.x1, 73.4, 7.8, 8.9)],
-  ...[[-6, 28.4], [-11.6, 20.6], [-8, 6], [6, -8], [18, -5.6], [51.6, -9.6], [54.8, -5], [70, -8], [76.6, 24.6], [80, 30], [75, 38]].map(([x, z]): [HindernisArt, Rechteck] => ['topf', { x: x!, z: z!, b: 1.4, t: 1.4 }]),
+  // Links vom Haus, zum Tor unten. Es ist der kürzeste Weg, darum geht er hin und her.
+  ['hecke', von(GRUND.x0, UMRISS.x0, 23.8, 24.7)], ['zaun', von(-10.6, UMRISS.x0, 31.9, 32.2)], ['rankhecke', von(GRUND.x0, -10.6, 31.4, 32.6)],
+  ['zaun', von(GRUND.x0, -5, 39, 39.3)], ['holzstoss', von(-5, UMRISS.x0, 38.6, 39.7)], ['efeumauer', von(-8.8, -7.8, 39.3, GRUND.z1)], ['rankhecke', von(-13, -11.8, 39.3, GRUND.z1)],
+  // Oben, von der Klappe nach links zum Tor; und von der anderen Seite, falls jemand außen herum kommt.
+  ['kasten', von(46.2, 47.2, GRUND.z0, UMRISS.z0)], ['rankhecke', von(43, 44.2, GRUND.z0, UMRISS.z0)], ['zaun', von(33.1, 33.4, GRUND.z0, -5)], ['holzstoss', von(32.7, 33.8, -5, UMRISS.z0)], ['efeumauer', von(29.4, 30.4, GRUND.z0, UMRISS.z0)],
+  ['rankhecke', von(8.4, 9.6, GRUND.z0, UMRISS.z0)], ['rankhecke', von(17.4, 18.6, GRUND.z0, UMRISS.z0)], ['holzstoss', von(GRUND.x0, UMRISS.x0, 9.4, 10.5)],
+  // Oben, von der Klappe nach rechts.
+  ['rankhecke', von(57, 58.2, GRUND.z0, UMRISS.z0)], ['zaun', von(64.2, 64.5, GRUND.z0, -5)], ['kasten', von(63.8, 64.9, -5, UMRISS.z0)],
+  // Rechts, vom Fenster hinauf zum Tor. Mauer und Hecke davor treffen auch, wer von oben kommt.
+  ['rankhecke', von(UMRISS.x1, GRUND.x1, 22.8, 24)], ['zaun', von(73.4, GRUND.x1, 10.4, 10.7)], ['holzstoss', von(UMRISS.x1, 73.4, 10, 11.1)], ['efeumauer', von(75.6, 76.6, GRUND.z0, 10.4)], ['rankhecke', von(79.4, 80.6, GRUND.z0, 10.4)],
+  ...[[-6, 27], [-11.6, 20.6], [-8, 6], [3, -8], [14, -5.6], [51.6, -9.6], [54.4, -5], [70, -8], [76.6, 26], [80, 31], [75, 38]].map(([x, z]): [HindernisArt, Rechteck] => ['topf', { x: x!, z: z!, b: 1.4, t: 1.4 }]),
   ...BAECHE.flatMap(steine).map((r): [HindernisArt, Rechteck] => ['stein', r]),
-] as [HindernisArt, Rechteck][]).map(([art, r], i) => ({ ...klotz(`garten-${i}`, HOEHE[art], r), art, ...(RUND.has(art) ? { rund: true } : {}) }));
+] as [HindernisArt, Rechteck][]).map(([art, r], i) => ({ ...klotz(`garten-${i}`, HOEHE[art], r), art, ...(RUND.has(art) ? { rund: true } : {}), ...(GRIFFIG.has(art) ? { griffig: true } : {}), ...(art === 'zaun' ? { spitz: true } : {}) }));

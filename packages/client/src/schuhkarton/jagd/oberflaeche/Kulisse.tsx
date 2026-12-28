@@ -118,6 +118,17 @@ export const Garten = ({ x, y, b, h }: { x: number; y: number; b: number; h: num
   </g>
 );
 
+/** Die Quietscheente; (x, y) ist ihr Platz auf dem Boden. Tritt jemand darauf, ist sie platt. */
+export const Ente = ({ x, y, s = 1, platt = false }: { x: number; y: number; s?: number; platt?: boolean }): ReactNode => (
+  <g transform={`translate(${x} ${y}) scale(${s} ${platt ? s * 0.45 : s})`} {...TINTE}>
+    <path d="M-32 -14C-36 -34 -18 -30 -6 -26C-10 -52 20 -58 22 -36C22 -28 18 -24 22 -18C24 -4 12 0 -6 0C-22 0 -30 -4 -32 -14Z" fill={FARBE.senf} /><path d="M21 -40l14 4 -13 6Z" fill={FARBE.terrakotta} /><path d="M-16 -16q10 8 18 -2" fill="none" /><circle cx="10" cy="-40" r="2.6" fill={FARBE.tinte} stroke="none" />
+    {platt && <path d="M-44 -30l-14 -14M44 -34l12 -16M0 -66v-18" strokeWidth="6" fill="none" />}
+  </g>
+);
+/** Der Lichtschalter; (x, y) ist seine Mitte. */
+export const Lichtschalter = ({ x, y, s = 1, an }: { x: number; y: number; s?: number; an: boolean }): ReactNode => (
+  <g transform={`translate(${x} ${y}) scale(${s})`} {...TINTE}><rect x="-24" y="-34" width="48" height="68" rx="8" fill={FARBE.creme} /><rect x="-10" y="-20" width="20" height="40" rx="10" fill={an ? '#c9e6b4' : '#d8c3a5'} /><circle cy={an ? -10 : 10} r="11" fill={an ? '#6fae4e' : FARBE.terrakotta} /></g>
+);
 /** Dicker Pfeil mit der Spitze bei (x, y); 0 Grad zeigt nach unten. */
 export const Zeiger = ({ x, y, s = 1, dreh = 0, className }: { x: number; y: number; s?: number; dreh?: number; className?: string }): ReactNode => (
   <g transform={`translate(${x} ${y}) rotate(${dreh}) scale(${s})`}>

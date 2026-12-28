@@ -7,18 +7,21 @@
  * Schreibt: Ort der getragenen Figur (sie hängt an alien.hand), zappeln, faenge, imGlas, imGlasSeit, glasspiel,
  *   Glas.insassen, alien.traegt (leeren).
  * Wann die Hand loslässt, sagt laesstLos() in alien-hand.ts: über einem Glas von allein, sonst dort, wohin getippt wurde.
- * - Losgelassen über einem Glas: imGlas, zustand 'im_glas', faenge + 1. Beim letzten Leben beendet wertung.ts die Runde.
+ * - Losgelassen über einem Glas: imGlas, zustand 'im_glas', faenge + 1.
+ * - Beim letzten Leben kommt er nicht ins Glas, sondern ist raus (behalte): Niemand kann ihn mehr befreien, und das Glas bleibt frei.
+ *   Die anderen spielen weiter und brauchen ab da nur so viele Schlüssel, wie zu so wenigen nötig wären. Ob die Runde damit zu Ende ist, sagt wertung.ts.
  * - Losgelassen daneben oder zu lange getragen: fallenLassen() aus bewegung.ts.
- * Meldet: entwischt (mit Grund), imGlas. Zahlen: TRAGEN. Orte: GLAESER, GLASMASS.
+ * Schreibt dabei auch: ort, Welt.schluessel.noetig.
+ * Meldet: entwischt (mit Grund), imGlas, behalten. Zahlen: TRAGEN, GLASWERTE.leben, JE_ZAHL. Orte: GLAESER, GLASMASS.
  */
 import { laesstLos } from './alien-hand.js';
 import { GLASMASS, WAND } from './arena.js';
 import { fallenLassen } from './bewegung.js';
 import { freieStelle } from './glas.js';
 import { neuesGlasspiel } from './glasspiel.js';
-import type { Aktion, EreignisInhalt, Glas, Kontext, Mensch, RegelteilFabrik, Teilsicht, Welt } from './typen.js';
+import type { Aktion, EreignisInhalt, Glas, Kontext, Mensch, Menschenzahl, RegelteilFabrik, Teilsicht, Welt } from './typen.js';
 import { menschAnSitz, menschVon, versetze } from './welt.js';
-import { GLASSPIEL, MENSCH, TRAGEN } from './werte.js';
+import { GLASSPIEL, GLASWERTE, JE_ZAHL, MENSCH, TRAGEN } from './werte.js';
 
 type Grund = Extract<EreignisInhalt, { art: 'entwischt' }>['grund'];
 
@@ -46,16 +49,29 @@ export const fangen: RegelteilFabrik = () => {
     k.melde({ art: 'entwischt', mensch: f.id, grund, x: f.x, y: f.y, z: f.z });
   }
 
+  /** Raus für den Rest der Runde. */
+  function behalte(k: Kontext, f: Mensch, g: Glas): void {
+    const { menschen, schluessel } = k.welt;
+    f.ort = 'raus';
+    f.zustand = 'steht';
+    k.melde({ art: 'imGlas', mensch: f.id, glas: g.nr, faenge: f.faenge });
+    k.melde({ art: 'behalten', mensch: f.id });
+    // Was für drei gedacht war, schafft einer allein nicht mehr. Schon geholte bleiben geholt, und mehr werden es nie.
+    const uebrig = menschen.filter((m) => m.ort === 'haus').length;
+    if (uebrig > 0) schluessel.noetig = Math.min(schluessel.noetig, Math.max(schluessel.da, JE_ZAHL[uebrig as Menschenzahl].schluessel));
+  }
+
   function insGlas(k: Kontext, f: Mensch, g: Glas): void {
     // Alle Insassen stehen in der Mitte; wer mehrere zeigt, rückt sie selbst auseinander (GLASPLAETZE im Client).
     versetze(f, { x: g.x, y: 0, z: g.z });
+    f.zappeln = 0;
+    f.faenge++;
+    if (f.faenge >= GLASWERTE.leben) { behalte(k, f, g); return; }
     f.zustand = 'im_glas';
     f.imGlas = g.nr;
     f.imGlasSeit = k.welt.zeit;
-    f.zappeln = 0;
-    f.faenge++;
     g.insassen.push(f.id);
-    const allein = k.welt.menschen.every((m) => m.ort === 'frei' || m.imGlas !== null);
+    const allein = k.welt.menschen.every((m) => m.ort !== 'haus' || m.imGlas !== null);
     f.glasspiel = neuesGlasspiel(allein ? GLASSPIEL.stellenAllein : GLASSPIEL.stellen, k.zufall, k.welt.zeit);
     k.melde({ art: 'imGlas', mensch: f.id, glas: g.nr, faenge: f.faenge });
   }
@@ -71,7 +87,7 @@ export const fangen: RegelteilFabrik = () => {
       }
       if (!t) { griff = null; return; }
       const f = menschVon(welt, t.id);
-      if (!f || f.ort === 'frei' || f.imGlas !== null) { a.traegt = null; return; }
+      if (!f || f.ort !== 'haus' || f.imGlas !== null) { a.traegt = null; return; }
       if (griff?.id !== t.id || griff.seit !== t.seit) {
         griff = { id: t.id, seit: t.seit };
         f.zappeln = 0;

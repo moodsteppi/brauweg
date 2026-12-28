@@ -6,9 +6,9 @@
  */
 import { useEffect, useRef, useState } from 'react';
 
-import { DURCHGAENGE, drinnen, KAESTEN } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DURCHGAENGE, drinnen, KAESTEN, STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { GARTENTORE, tormitte } from '@brauweg/schuhkarton-kern/jagd/grund';
-import { alleSchluessel } from '@brauweg/schuhkarton-kern/jagd/tun';
+import { alleSchluessel, vorPanne } from '@brauweg/schuhkarton-kern/jagd/tun';
 import { LOECHER, tunnelBei, untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { MenschId, MenschSicht, Phase, Punkt, Punkt3, Schluessel, Sicht, SpielArt, Stoerung } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { GLASWERTE, STOERT, TUNNELWERTE } from '@brauweg/schuhkarton-kern/jagd/werte';
@@ -32,7 +32,7 @@ export function richtung(von: Punkt, nach: Punkt, gier: number): number {
 }
 
 /** Ein anderer Mensch, der nicht mehr frei im Haus herumläuft. Von allen anderen steht nichts da. */
-export interface Andere { id: MenschId; lage: 'glas' | 'frei'; /** Wohin es zu seinem Glas geht; nur für Menschen, die laufen können. */ grad: number | null }
+export interface Andere { id: MenschId; lage: 'glas' | 'frei' | 'raus'; /** Wohin es zu seinem Glas geht; nur für Menschen, die laufen können. */ grad: number | null }
 export interface MenschLage {
   leben: number;
   /** Noch im Haus, auch in der Hand oder im Glas. */
@@ -72,8 +72,10 @@ export interface AlienLage {
   /** Diese Panne verhindert den Schlag oder das Horchen ganz, bis sie behoben ist. */
   faustlos: SpielArt | null;
   taub: SpielArt | null;
-  /** Was gerade kaputt ist, das Älteste zuerst. */
+  /** Was gerade kaputt ist, das Älteste zuerst. Zu jedem führt ein Zeichen (Auswege.tsx). */
   pannen: SpielArt[];
+  /** Davor ist die Hand gerade, und sie ist leer: Der große Knopf repariert. */
+  davor: SpielArt | null;
 }
 export interface Lage {
   rolle: 'mensch' | 'alien';
@@ -130,16 +132,20 @@ function auswegeAus(sicht: Sicht, f: MenschSicht | null, ziel: Ziel | null): Aus
   return alle.filter((a) => !dort || a.ort.x !== dort.x || a.ort.z !== dort.z);
 }
 
+/** Hier schwebt das Zeichen zu etwas Kaputtem: über dem Ding, nicht davor auf dem Boden. */
+export const pannenort = (spiel: SpielArt): Punkt3 => ({ ...STATIONEN[spiel], y: 4 });
+
 /** In so vielen Schritten läuft der Ring um einen Knopf; dazwischen gleitet er von selbst (jagd.css). */
 const RINGSCHRITTE = 20;
 const ring = (rest: number, von: number): number | null => (rest > 0 ? Math.floor((1 - rest / Math.max(rest, von)) * RINGSCHRITTE) / RINGSCHRITTE : null);
 function alienLage({ alien }: Sicht, { faustPause, horchPause }: Seit, uebersicht: boolean): AlienLage {
   const schuld = (was: Stoerung): SpielArt | null => alien.pannen.find((p) => STOERT[p.spiel] === was)?.spiel ?? null;
+  const voll = alien.traegt !== null || alien.haelt !== null;
   return {
-    weg: alien.pflicht !== null, uebersicht, voll: alien.traegt !== null || alien.haelt !== null,
+    weg: alien.pflicht !== null, uebersicht, voll,
     faust: ring(alien.eigen?.schlagPause ?? 0, faustPause), horchen: ring(alien.eigen?.horchPause ?? 0, horchPause),
     faustlos: schuld('faustlos'), taub: schuld('taub'),
-    pannen: alien.pannen.map((p) => p.spiel),
+    pannen: alien.pannen.map((p) => p.spiel), davor: voll || alien.pflicht ? null : vorPanne(alien),
   };
 }
 

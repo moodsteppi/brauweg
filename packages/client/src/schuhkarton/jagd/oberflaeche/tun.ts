@@ -5,10 +5,10 @@
  * ihm nur die Sicht zurechtgelegt und aus der Antwort eine Beschriftung. Dazu kommt, wer gerade gar nicht drücken kann.
  * tun.test.ts vergleicht die Beschriftung mit echten Runden.
  */
-import { DURCHGAENGE, GLASMASS } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { alleSchluessel, tippenOffen, vorDurchgang, wirkungVonTun, type TunLage } from '@brauweg/schuhkarton-kern/jagd/tun';
+import { DURCHGAENGE, GLASMASS, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { alleSchluessel, streicheAus, tippenOffen, vorDurchgang, wirkungVonTun, type TunLage } from '@brauweg/schuhkarton-kern/jagd/tun';
 import { untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
-import type { DurchgangArt, GlasSicht, MenschSicht, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { DurchgangArt, GlasSicht, MenschSicht, Sicht, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { GLASWERTE } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 export type TatArt =
@@ -19,6 +19,8 @@ export type TatArt =
   | DurchgangArt
   /** Unter einem Loch: die Leiter wieder hinauf. */
   | 'hinauf'
+  /** Streiche, die das Alien ärgern: Lichtschalter, Tellerregal, Wasserhahn. */
+  | 'licht' | 'klirren' | 'hahn'
   /** Hier geht gerade nichts: kein Knopf. */
   | 'warten' | 'unterwegs' | 'nichts';
 export interface Tat {
@@ -50,7 +52,9 @@ const ringsum = (sicht: Sicht, ich: MenschSicht): TunLage => ({
   kaesten: sicht.kaesten,
   durchgaenge: sicht.durchgaenge,
   schluessel: sicht.schluessel,
+  streiche: streicheAus(sicht),
 });
+const STREICHTAT: Partial<Record<SpielArt, TatArt>> = { schalter: 'licht', teller: 'klirren', rohr: 'hahn' };
 /** Wie weit es an diesen Schlössern insgesamt ist. */
 const riegelStand = ({ riegel, auf, fortschritt }: { riegel: number; auf: number; fortschritt: number }): number => Math.min(1, (auf + fortschritt) / Math.max(1, riegel));
 
@@ -75,6 +79,7 @@ export function wasTutTun(sicht: Sicht, ich: MenschSicht): Tat {
     case 'befreien': return tat('befreien', sicht.glaeser.find((g) => g.nr === wirkung.nr)?.fortschritt ?? 0, ich.zustand === 'befreit');
     case 'kasten': return tat('knacken', riegelStand(sicht.kaesten[wirkung.nr]!), ich.zustand === 'knackt');
     case 'knacken': return tat('knacken', riegelStand(sicht.durchgaenge[wirkung.nr]!), ich.zustand === 'knackt');
+    case 'streich': return tat(STREICHTAT[STREICHE[wirkung.nr]!.spiel]!);
     case 'hindurch': return tat(untenDrin(ich.y) ? 'hinauf' : DURCHGAENGE[wirkung.nr]!.art);
   }
 }

@@ -1,7 +1,7 @@
 /**
  * Alles rund um die Runde mit festem Inhalt: Anleitung, Übung und Ergebnis. Die Anzeige in der Runde zeigt `runde.html`, dort mit
  * echter Szene dahinter. Schalter in der Adresse:
- *   bild=anleitung|uebung|ergebnis   rolle=mensch|alien   sieger=menschen|alien   spiel=1 (danach geht es los)
+ *   bild=anleitung|uebung|ergebnis   rolle=mensch|alien   sieger=menschen|alien|beide   spiel=1 (danach geht es los)
  *   gast=1 (nicht Gastgeber)   lang=1 (längste Namen)   en=1
  */
 import type { ReactNode } from 'react';
@@ -25,11 +25,12 @@ setzeSprachwahl(wahl.has('en') ? 'en' : 'de');
 const melde = (was: string) => (): void => { console.info(was); };
 
 function Ende(): ReactNode {
-  const s = frischeSicht(rolle, 3, namen), sieger = wahl.get('sieger') === 'alien' ? 'alien' : 'menschen';
+  const s = frischeSicht(rolle, 3, namen), gewaehlt = wahl.get('sieger'), sieger = gewaehlt === 'alien' || gewaehlt === 'beide' ? gewaehlt : 'menschen';
   s.uhr = { ...s.uhr, phase: 'ende', rest: 96 };
-  s.ergebnis = { sieger, grund: sieger === 'alien' ? 'zeitUm' : 'entkommen' };
+  s.ergebnis = { sieger, grund: sieger === 'alien' ? 'zeitUm' : sieger === 'beide' ? 'geteilt' : 'entkommen' };
   if (sieger === 'menschen') for (const x of s.stand) x.lage = 'frei';
-  else { insGlas(s, 1, 0); s.stand[2]!.lage = 'frei'; }
+  else if (sieger === 'beide') for (const [i, x] of s.stand.entries()) x.lage = i === 1 ? 'raus' : 'frei';
+  else { insGlas(s, 1, 0); s.stand[2]!.lage = 'raus'; }
   // Echte Titel aus dem Kern, darunter die längsten: Ausgedachte zeigten hier einen Umbruch, den es im Spiel nie gibt.
   s.zusatz.wertung = { auszeichnungen: ([['laengsteUngefangen', 1], ['meisteBefreiungen', 2], ['tueroeffner', 3], ['schnellsterFang', 0]] as const)
     .map(([art, sitz]) => ({ art, sitz, titel: { ...TITEL[art] }, wert: 1 })) };

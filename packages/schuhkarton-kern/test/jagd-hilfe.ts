@@ -1,4 +1,4 @@
-import { AUSGAENGE, BODEN, FEST_GANZ as FEST, GRUND, INNEN, TIEFE, dingFlaeche, festmacher, flaecheUnter, istFrei, obersteFlaeche } from '../src/jagd/arena.js';
+import { AUSGAENGE, BODEN, FEST_GANZ as FEST, GRUND, INNEN, STATIONEN, TIEFE, dingFlaeche, festmacher, flaecheUnter, istFrei, obersteFlaeche } from '../src/jagd/arena.js';
 import { menschSchritt, neueLauffigur, type Vorfall } from '../src/jagd/bewegung.js';
 import { Runde } from '../src/jagd/runde.js';
 import { knackzug, neueKnackhand } from '../src/jagd/bots/knacker.js';
@@ -8,7 +8,7 @@ import { bedeckt } from '../src/jagd/knack/latten.js';
 import { zeigt } from '../src/jagd/knack/merken.js';
 import { gruen, zeigerOrt } from '../src/jagd/knack/schloss.js';
 import { imTunnel, untenDrin } from '../src/jagd/tunnel.js';
-import type { DingStand, DurchgangArt, Eingabe, Ereignis, Flaeche, KnackArt, Knackaufgabe, KnackSicht, KnackZug, Lauffigur, Mensch, Punkt, Punkt3, Rechteck, SitzVorgabe } from '../src/jagd/typen.js';
+import type { DingStand, DurchgangArt, Eingabe, Ereignis, Flaeche, KnackArt, Knackaufgabe, KnackSicht, KnackZug, Lauffigur, Mensch, Punkt, Punkt3, Rechteck, SitzVorgabe, SpielArt } from '../src/jagd/typen.js';
 import { menschAnSitz } from '../src/jagd/welt.js';
 import { ALIEN, DT, KNACKFELD, MENSCH } from '../src/jagd/werte.js';
 import { zufallAus } from '../src/zufall.js';
@@ -41,6 +41,11 @@ export const zeige = (r: Runde, { x, z }: Punkt): boolean => r.handeln(r.welt.al
 export const greife = (r: Runde, { x, z }: Punkt): boolean => r.handeln(r.welt.alien.sitz, { art: 'greifen', x, z });
 export const schlage = (r: Runde): boolean => r.handeln(r.welt.alien.sitz, { art: 'schlag' });
 /** Die Hand steht schon still über der Stelle, in Schwebehöhe. */
+/** Stellt es vor das Kaputte und lässt es anfangen. Hinlaufen muss es sonst selbst. */
+export function repariere(r: Runde, spiel: SpielArt): boolean {
+  handUeber(r, STATIONEN[spiel]);
+  return r.handeln(r.welt.alien.sitz, { art: 'reparieren', spiel });
+}
 export function handUeber(r: Runde, { x, z }: Punkt): void {
   r.welt.alien.hand = { x, y: (obersteFlaeche(x, z, HAUS)?.y ?? 0) + ALIEN.schweben, z };
   zeige(r, { x, z });
