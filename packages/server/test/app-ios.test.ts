@@ -115,6 +115,10 @@ test('Info.plist: Querformat für Ice Clash, Ausfuhrangabe, nur BroRemote-Berech
   assert.deepEqual([...plist.matchAll(/<key>(NS\w*UsageDescription)<\/key>/g)].map((m) => m[1]).sort(), ['NSCameraUsageDescription', 'NSLocalNetworkUsageDescription']);
   assert.match(plistWert(plist, 'NSCameraUsageDescription')!, /QR-Code.*BroRemote/);
   assert.match(plistWert(plist, 'NSLocalNetworkUsageDescription')!, /BroRemote.*WLAN/);
+  // Beide auch auf Englisch: Die Huelle hat keine Sprachordner, die App aber zwei Sprachen.
+  assert.match(plistWert(plist, 'NSCameraUsageDescription')!, /Scan the QR code/);
+  assert.match(plistWert(plist, 'NSLocalNetworkUsageDescription')!, /game lobby/);
+  assert.deepEqual(plistListe(plist, 'CFBundleLocalizations'), ['de', 'en']);
   assert.ok(!plist.includes('NSAllowsArbitraryLoads'), 'nur HTTPS');
   assert.match(plist, /<key>UILaunchScreen<\/key>/);
   assert.equal(plistWert(plist, 'UISceneDelegateClassName'), '$(PRODUCT_MODULE_NAME).SzenenDelegat');

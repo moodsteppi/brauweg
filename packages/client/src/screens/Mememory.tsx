@@ -31,6 +31,7 @@ import { useSpielVorgabe } from '../spiel-vorgabe';
 import { useTable } from '../useTable';
 import { useZeitgeber } from '../zeitgeber';
 import { fuehlen } from '../fuehlen';
+import { inApp } from '../laufzeit';
 import { GastHinweis } from '../tisch/GastHinweis';
 import { SpielAbschnitt, SpielRahmen } from './SpielEinstieg';
 import './spiel-einstieg-mini.css';
@@ -1446,7 +1447,8 @@ export function Mememory({
                     <button type="button" className="spe-zeile" onClick={() => geheZu('mehr')}>
                       <span>
                         <strong>{t('mememory.mehr')}</strong>
-                        <small>{t('mememory.menue.mehrText')}</small>
+                        {/* In der App steht dahinter nur der Vorschlagskasten (MehrSeite). */}
+                        <small>{t(inApp ? 'mememory.mehrSeite.kastenText' : 'mememory.menue.mehrText')}</small>
                       </span>
                       <span className="hb-pf" aria-hidden="true">
                         ›
