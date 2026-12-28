@@ -7,7 +7,7 @@ import { afterEach, expect, it, vi } from 'vitest';
  * bei den Zurufen am Tisch, siehe `tisch/zuruf-weg.ts`.
  */
 
-const lage = vi.hoisted(() => ({ app: true, art: 'probe' as 'pruefe' | 'probe' | 'echt', abruf: null as object | null }));
+const lage = vi.hoisted(() => ({ app: true, art: 'probe' as 'pruefe' | 'probe' }));
 vi.mock('../laufzeit', async () => {
   const echt = await vi.importActual<typeof import('../laufzeit')>('../laufzeit');
   return {
@@ -20,7 +20,7 @@ vi.mock('../laufzeit', async () => {
 });
 vi.mock('./echteGruppe', async (original) => ({
   ...(await original<typeof import('./echteGruppe')>()),
-  useEchteGruppe: () => ({ art: lage.art, abruf: lage.abruf, neu: vi.fn(), setze: vi.fn() }),
+  useEchteGruppe: () => ({ art: lage.art, abruf: null, neu: vi.fn(), setze: vi.fn() }),
 }));
 
 // Zuerst: `api` und `umfang` laden sich gegenseitig, andersherum fehlt beim Laden eine Hälfte.
@@ -28,32 +28,13 @@ import '../umfang';
 import { t } from '../i18n';
 import { probeKonto } from '../screens/probe-konto';
 import { StartGruppe } from './StartGruppe';
-import { api, ApiError, gruppeApi, spielartenApi } from '../api';
+import { api, ApiError, gruppeApi } from '../api';
 
 afterEach(() => {
   cleanup();
-  vi.useRealTimers();
   vi.restoreAllMocks();
   lage.art = 'probe';
-  lage.abruf = null;
 });
-
-/** Eine Gruppe nur mit einem selbst, in der am Server Doppelkopf eingestellt ist. */
-const ANDERES_SPIEL = {
-  gruppe: {
-    id: 'g1',
-    code: 'ABCD',
-    fuehrt: 'k1',
-    ich: 'k1',
-    mitglieder: [{ id: 'k1', name: 'Pippin', bereit: true, online: true, emote: null, skin: null }],
-    modus: { spiel: 'doppelkopf', art: null, auffuellen: 'online' },
-    tisch: null,
-    suche: null,
-  },
-  einladungen: [],
-  freunde: [],
-  clan: null,
-};
 
 it.each([
   ['in der App ohne', true, 0],
@@ -98,38 +79,18 @@ it.each([
 });
 
 it.each([
-  ['in der App ein Hinweis', true],
-  ['auf der Webseite der Countdown', false],
-])('„Spielen“ ohne Antwort vom Server: %s', (_name, app) => {
+  ['App, erste Antwort steht aus', true, 'pruefe', 'sg.meldung.verbindet'],
+  ['App, Server nicht zu erreichen', true, 'probe', 'sg.meldung.verbindung'],
+  ['Webseite, erste Antwort steht aus', false, 'pruefe', null],
+  ['Webseite, Server nicht zu erreichen', false, 'probe', null],
+] as const)('„Spielen“ ohne Antwort vom Server (%s): in der App ein Satz, auf der Webseite der Countdown', (_name, app, art, satz) => {
   lage.app = app;
+  lage.art = art;
   render(<StartGruppe me={probeKonto({ displayName: 'Pippin' })} onPick={vi.fn()} onHeute={vi.fn()} onBelohnungen={vi.fn()} onShop={vi.fn()} onLernen={vi.fn()} />);
   const knopf = document.querySelector<HTMLButtonElement>('.sg-spielen')!;
   fireEvent.click(knopf);
   expect(knopf.hasAttribute('data-countdown')).toBe(!app);
-  expect(screen.queryAllByText(t('sg.meldung.verbindung'))).toHaveLength(app ? 1 : 0);
-});
-
-it.each([
-  ['ist sie nach dem Countdown da, geht es los', 'echt', null, 1, 0],
-  ['steht dort ein anderes Spiel, startet nichts von selbst', 'echt', ANDERES_SPIEL, 0, 0],
-  ['bleibt sie aus, sagt die App das', 'pruefe', null, 0, 1],
-] as const)('„Spielen“ vor der ersten Antwort: %s', async (_name, danach, abruf, starts, saetze) => {
-  vi.useFakeTimers();
-  lage.app = true;
-  lage.art = 'pruefe';
-  vi.spyOn(spielartenApi, 'liste').mockResolvedValue({ spielarten: [{ id: 'burghof', config: {} }] } as never);
-  const start = vi.spyOn(gruppeApi, 'start').mockResolvedValue({ tisch: null, suche: null } as never);
-  render(<StartGruppe me={probeKonto({ displayName: 'Pippin' })} onPick={vi.fn()} onHeute={vi.fn()} onBelohnungen={vi.fn()} onShop={vi.fn()} onLernen={vi.fn()} />);
-  const knopf = document.querySelector<HTMLButtonElement>('.sg-spielen')!;
-  fireEvent.click(knopf);
-  expect(knopf.hasAttribute('data-countdown')).toBe(true);
-  lage.art = danach;
-  lage.abruf = abruf;
-  await act(async () => { await vi.advanceTimersByTimeAsync(5100); });
-  await act(async () => { await vi.advanceTimersByTimeAsync(200); });
-  expect(knopf.hasAttribute('data-countdown')).toBe(false);
-  expect(start).toHaveBeenCalledTimes(starts);
-  expect(screen.queryAllByText(t('sg.meldung.verbindung'))).toHaveLength(saetze);
+  for (const s of ['sg.meldung.verbindet', 'sg.meldung.verbindung']) expect(screen.queryAllByText(t(s))).toHaveLength(s === satz ? 1 : 0);
 });
 
 it.each([

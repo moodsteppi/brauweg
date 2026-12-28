@@ -98,6 +98,7 @@ export default {
   'sg.meldung.fehltHier': 'Dieses Spiel gibt es hier nicht. Bitte um ein anderes oder verlass die Gruppe.',
   'sg.meldung.zielStart': '{spiel} konnte nicht starten. Bitte prüfe die Verbindung.',
   'sg.meldung.golfStart': 'Der Golfkurs konnte nicht geöffnet werden.',
+  'sg.meldung.verbindet': 'Einen Moment, die Verbindung wird noch aufgebaut.',
   'sg.meldung.serverFehlt': 'Für diesen Tisch fehlt die Verbindung zum Spielserver.',
   'sg.meldung.mehrkampfStart': 'Der Mehrkampf konnte nicht starten. Bitte versuche es erneut.',
   'sg.meldung.inGruppeVon': 'Du bist jetzt in {name}s Gruppe',

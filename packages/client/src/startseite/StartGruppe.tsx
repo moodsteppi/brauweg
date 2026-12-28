@@ -891,20 +891,18 @@ export function StartGruppe({
       void starteGruppe(sichtModus.spiel, sichtModus.art ?? null, auffuellen);
       return;
     }
-    // Ohne Server liefe der Countdown ins Leere, denn einen Tisch gibt es nur dort. Neu gefragt wird von selbst alle
-    // zwei Sekunden. Steht nur die erste Antwort noch aus, läuft er: Bis er um ist, ist sie da (siehe unten).
-    if (inApp && echt.art === 'probe' && !gewaehlt.ziel) {
-      melde(t('sg.meldung.verbindung'));
+    // Die App zeigt den Knopf schon, bevor der Server geantwortet hat. Der Countdown endete dann ohne Tisch, denn den gibt
+    // es nur vom Server. Von selbst startet danach nichts: Mit der Antwort kommen Spielart, Bots oder eine laufende Partie,
+    // die beim Tippen noch niemand sah. Die Golf-Reise braucht die Gruppe nicht und darf warten.
+    if (inApp && !istEcht && !gewaehlt.ziel && !(reise && echt.art === 'pruefe')) {
+      melde(t(echt.art === 'pruefe' ? 'sg.meldung.verbindet' : 'sg.meldung.verbindung'));
       return;
     }
-    getippt.current = sichtModus.spiel;
     setJetzt(Date.now());
     setLokalBis(Date.now() + 5000);
   };
 
   const [lokalBis, setLokalBis] = useState<number | null>(null);
-  // Welches Spiel den lokalen Countdown angestoßen hat; `null` bei den Beispiel-Freunden der Probe.
-  const getippt = useRef<string | null>(null);
   const [serverBis, setServerBis] = useState<number | null>(null);
   const [jetzt, setJetzt] = useState(Date.now);
   useEffect(() => {
@@ -917,7 +915,6 @@ export function StartGruppe({
   // Ohne Server läuft der Countdown hier an, sobald alle Beispiel-Freunde und man selbst zugesagt haben.
   useEffect(() => {
     if (istEcht || allein) return;
-    getippt.current = null;
     setLokalBis(alleBereit ? Date.now() + 5000 : null);
     setJetzt(Date.now());
   }, [istEcht, allein, alleBereit]);
@@ -1032,12 +1029,7 @@ export function StartGruppe({
         .then(tisch => onResume('golf', tisch.id))
         .catch(() => melde(t('sg.meldung.golfStart')))
         .finally(() => setBeschaeftigt(false));
-    } else if (!gewaehlt.ziel) {
-      if (!istEcht || reise) melde(t(inApp ? 'sg.meldung.verbindung' : 'sg.meldung.serverFehlt'));
-      // Getippt, bevor die erste Antwort da war: Der Countdown ist schon gelaufen, also gleich an den Tisch. Kam mit der
-      // Antwort eine Gruppe, eine laufende Suche oder ein anderes Spiel, zeigt der Knopf das jetzt, und gestartet wird nichts.
-      else if (allein && getippt.current === sichtModus.spiel && !g?.suche && g?.countdownRest == null) void starteGruppe(sichtModus.spiel, sichtModus.art ?? null, auffuellen, false);
-    }
+    } else if (!gewaehlt.ziel) melde(t('sg.meldung.serverFehlt'));
     else if (gewaehlt.spiel === 'raid' && g) window.location.assign(raidAdresse(g.id, mitglieder.find((m) => m.ich)?.name, mitglieder.find((m) => m.ich)?.figur, raidTeam(sichtModus.art)));
     else if (gewaehlt.spiel === 'raid') window.location.assign(`${gewaehlt.ziel}?modus=${raidTeam(sichtModus.art)}`);
     else if (gewaehlt.ziel !== 'solo') window.location.assign(gewaehlt.ziel);
