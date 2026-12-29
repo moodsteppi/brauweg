@@ -1,12 +1,13 @@
 /** Die Tunnel: vier Netze unter dem Haus, in denen man läuft, doppelt so schnell wie oben, und in denen niemand einen greift. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DURCHGAENGE, GLAESER, TIEFE, gangDauer } from '../src/jagd/arena.js';
+import { DURCHGAENGE, GLAESER, GLASLOECHER, GLASMASS, TIEFE, gangDauer, raumBei } from '../src/jagd/arena.js';
 import type { Runde } from '../src/jagd/runde.js';
 import { LOECHER, TUNNEL, TUNNELNETZE, imTunnel, tunnelBei, untenDrin } from '../src/jagd/tunnel.js';
 import type { Mensch, Punkt } from '../src/jagd/typen.js';
 import { versetze } from '../src/jagd/welt.js';
-import { DT, MENSCH, TAKT, TUNNELWERTE } from '../src/jagd/werte.js';
+import { wirkungVonTun } from '../src/jagd/tun.js';
+import { DT, GLASWERTE, MENSCH, TAKT, TUNNELWERTE } from '../src/jagd/werte.js';
 import { zufallAus } from '../src/zufall.js';
 import { E, fehlerhaft, gemeldet, greife, handUeber, runde, rundeMitAlien, schlage, spiele, takte } from './jagd-hilfe.js';
 
@@ -14,7 +15,7 @@ const weit = (a: Punkt, b: Punkt): number => Math.hypot(a.x - b.x, a.z - b.z);
 const unten = (r: Runde, nr: number): Mensch => { const f = r.welt.menschen[0]!; versetze(f, DURCHGAENGE[nr]!.b); return f; };
 
 test('vier Netze: jedes in sich verbunden, keines mit einem anderen, und in jedem kann man sich aussuchen, wo man herauskommt', () => {
-  assert.ok(TUNNELNETZE.length === 4 && LOECHER.length === 13);
+  assert.ok(TUNNELNETZE.length === 4 && LOECHER.length === 15);
   for (const [nr, n] of TUNNELNETZE.entries()) {
     const alle = [...n.loecher, ...n.dazwischen], da = new Set([0]);
     for (let i = 0; i < alle.length; i++) for (const [a, b] of n.strecken) { if (da.has(a)) da.add(b); if (da.has(b)) da.add(a); }
@@ -47,8 +48,31 @@ test('unten läuft man doppelt so schnell, bleibt zwischen den Wänden und sprin
   }
 });
 
+test('neben jedem Glas ist ein Loch: Wer frei wird, steht davor, drückt einmal und ist weg, bevor ihn die Hand wieder greifen kann', () => {
+  for (const g of GLAESER) {
+    const loch = GLASLOECHER[g.nr]!, abstand = weit(loch.a, g);
+    assert.ok(loch.art === 'brett' && raumBei(loch.a.x, loch.a.z) === raumBei(g.x, g.z));
+    // Dicht daneben, aber außer Reichweite des Glases: Über dem Loch heißt der Knopf immer „hinunter“, auch wenn drinnen noch jemand sitzt.
+    assert.ok(abstand > GLASMASS.radius + GLASWERTE.reichweite + 0.1 && abstand < GLASMASS.radius + 1.1, `Glas ${g.nr}: ${abstand}`);
+    const r = rundeMitAlien(5), { menschen, glaeser } = r.welt, wer = menschen.slice(0, 2);
+    for (const f of wer) { versetze(f, { x: g.x, y: 0, z: g.z }); Object.assign(f, { zustand: 'im_glas', imGlas: g.nr, imGlasSeit: r.welt.zeit - GLASWERTE.dauer }); glaeser[g.nr]!.insassen.push(f.id); }
+    handUeber(r, g);
+    r.schritt();
+    assert.deepEqual(gemeldet(r, 'befreit').map((e) => e.mensch), [0, 1]);
+    for (const f of wer) {
+      assert.deepEqual(wirkungVonTun({ figur: f, glaeser: [], kaesten: [], durchgaenge: r.welt.durchgaenge, schluessel: r.welt.schluessel, werkzeuge: [], streiche: [] }), { art: 'hindurch', nr: loch.nr, rueck: false });
+      assert.ok(r.handeln(f.sitz, { art: 'tun' }));
+    }
+    greife(r, wer[0]!);
+    takte(r, Math.ceil(gangDauer(loch) * TAKT) + 1);
+    assert.ok(gangDauer(loch) < MENSCH.unangreifbar && wer.every((f) => untenDrin(f.y) && f.verdeckt), `Glas ${g.nr}`);
+    // Und unten kann man sich aussuchen, wohin.
+    assert.ok(LOECHER.filter((l) => l.netz === LOECHER[loch.nr]!.netz).length >= 3);
+  }
+});
+
 test('hinunter, laufen und an einem anderen Loch wieder hinauf', () => {
-  const r = runde(1), f = r.welt.menschen[0]!, n = TUNNELNETZE[1]!, [erstes, zweites] = [3, 4];
+  const r = runde(1), f = r.welt.menschen[0]!, n = TUNNELNETZE[1]!, [erstes, zweites] = [4, 5];
   versetze(f, DURCHGAENGE[erstes]!.a);
   const hinab = Math.ceil(gangDauer(DURCHGAENGE[erstes]!) * TAKT - 1e-6);
   assert.ok(r.handeln(1, { art: 'tun' }));
@@ -62,7 +86,7 @@ test('hinunter, laufen und an einem anderen Loch wieder hinauf', () => {
 });
 
 test('kein Griff, keine Faust, kein Tisch und kein Glas reicht hinunter, und unten bleibt keine Spur', () => {
-  for (const nr of [1, 6, 12]) {
+  for (const nr of [1, 6, 14]) {
     const r = rundeMitAlien(1), f = unten(r, nr);
     r.welt.spuren.fill(null);
     handUeber(r, f);

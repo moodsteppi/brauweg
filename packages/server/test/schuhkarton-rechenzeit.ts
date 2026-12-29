@@ -1,11 +1,11 @@
 /**
- * Misst, was ein Schuhkarton-Takt den Server kostet, wenn auf allen vier Sitzen Bots spielen.
+ * Misst, was ein Schuhkarton-Takt den Server kostet, wenn auf allen Sitzen Bots spielen.
  *
  * Es läuft das echte Gateway mit einer echten Leitung: Eine Person öffnet den Raum, dann übernehmen Bots auch ihren
  * Sitz, und sie bekommt weiter jeden Takt ihre Sicht. Nur die Uhr ist angehalten: Das Skript ruft `ticken` selbst auf,
  * genau ein Takt je Aufruf, so schnell es geht. Darin steckt alles: Regeln, Bots, Sicht, Packen, Senden.
  *
- * Als Programm: node dist/test/schuhkarton-rechenzeit.js [Runden = 6]. Dauert unter einer Minute. Letzte Zeile: JSON.
+ * Als Programm: node dist/test/schuhkarton-rechenzeit.js [Runden = 6] [Plätze = 6]. Dauert unter einer Minute. Letzte Zeile: JSON.
  * Die Prozessorzeit zählt nur diesen Prozess und bleibt auch auf einem beschäftigten Rechner brauchbar; die Wanduhr
  * (median, p95 …) wächst dort mit. Die Prozessorzeit enthält auch den Empfänger, der im selben Prozess sitzt.
  */
@@ -23,7 +23,7 @@ const TAKT_MS = 1000 / TAKT;
 const BLOCK = 4;
 interface Innen { ticken(): void; uhr: NodeJS.Timeout; zuletzt: number; offen: number; raeume: Map<string, { runde: Runde | null; leute: Map<string, { ws: WebSocket | null }> }> }
 
-const runden = Number(process.argv[2] ?? 6), server = createServer();
+const runden = Number(process.argv[2] ?? 6), plaetze = Number(process.argv[3] ?? 6), server = createServer();
 const gateway = new SchuhkartonGateway(server, ['http://probe.local']), innen = gateway as unknown as Innen;
 clearInterval(innen.uhr);
 await new Promise<void>((r) => { server.listen(0, '127.0.0.1', r); });
@@ -43,7 +43,7 @@ for (let i = 0; i < runden; i++) {
   await new Promise<void>((r, f) => { ws.once('open', () => r()); ws.once('error', f); });
   const sende = (n: object): void => ws.send(JSON.stringify(n));
   // Abwechselnd sieht die Leitung als Mensch und als Alien zu.
-  sende({ t: 'neu', v: PROTOKOLL, name: 'Mess', plaetze: 4 });
+  sende({ t: 'neu', v: PROTOKOLL, name: 'Mess', plaetze });
   while (!zugang) await new Promise((r) => { setTimeout(r, 5); });
   const { ich, code } = zugang as Extract<AnClient, { t: 'zugang' }>;
   sende({ t: 'alien', wer: i % 2 ? ich : 'bot' });
@@ -53,6 +53,8 @@ for (let i = 0; i < runden; i++) {
   const r = raum.runde, leitung = raum.leute.get(ich)!.ws!;
   for (const s of r.sitze) r.setzeBot(s.nr, true);
   while (!r.vorbei) {
+    // Wer lange schweigt, dem macht der Server zu; auch das Spiel meldet sich so.
+    if (zeiten.length % 400 === 0) sende({ t: 'ping', z: 0 });
     const vorher = process.cpuUsage();
     for (let n = 0; n < BLOCK && !r.vorbei; n++) {
       innen.offen = 0;
@@ -80,7 +82,7 @@ zeiten.sort((a, b) => a - b);
 const teil = (p: number): number => Number(zeiten[Math.min(zeiten.length - 1, Math.floor(p * zeiten.length))]!.toFixed(3));
 const mittel = zeiten.reduce((a, b) => a + b, 0) / zeiten.length;
 console.log(JSON.stringify({
-  runden, takte: zeiten.length, sichten, spielminuten: Number((spielzeit / 60).toFixed(1)),
+  runden, plaetze, takte: zeiten.length, sichten, spielminuten: Number((spielzeit / 60).toFixed(1)),
   wanduhrMs: { mittel: Number(mittel.toFixed(3)), median: teil(0.5), p95: teil(0.95), p99: teil(0.99), max: teil(1) },
   prozessorMsJeTakt: Number((cpu / zeiten.length).toFixed(3)), anteilEinesKerns: `${((cpu / zeiten.length / TAKT_MS) * 100).toFixed(1)} %`,
   kbJeSekundeUndLeitung: Number((bytes / spielzeit / 1024).toFixed(1)), last: loadavg()[0],

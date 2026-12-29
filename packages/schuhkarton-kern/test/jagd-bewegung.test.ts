@@ -249,6 +249,20 @@ test('Eingabepuffer: Aussetzer laufen kurz weiter und werden verrechnet, schnell
   q.lege(E(1), 1);
   assert.equal(q.naechste().x, 1);
 
+  // Ein Druck auf den großen Knopf gilt genau einmal, auch wenn seine Nachricht spät kommt, verworfen wird oder der Takt sich etwas ausdenken muss.
+  const zug = (p: Eingabepuffer, n: number): number => Array.from({ length: n }, () => p.naechste()).filter((e) => e.zieht).length;
+  const s = new Eingabepuffer(), zieht = (folge?: number): void => s.lege({ ...E(1), zieht: true }, folge);
+  zieht(1);
+  assert.equal(zug(s, 4), 1);
+  zieht(2);
+  assert.ok(s.ack === 2 && zug(s, 3) === 1, 'der Nachzügler');
+  s.leeren();
+  for (let f = 1; f <= 20; f++) if (f === 2) zieht(f); else s.lege(E(1), f);
+  assert.equal(zug(s, 10), 1, 'aus dem Stau');
+  s.leeren();
+  zieht();
+  assert.equal(zug(s, 5), 1, 'ohne Nummer');
+
   const bot = new Eingabepuffer();
   bot.lege(E(0, 1));
   for (let i = 0; i < 10; i++) assert.equal(bot.naechste().z, 1, 'ohne Nummer gilt es weiter');

@@ -11,7 +11,7 @@ import { DURCHGAENGE, GRUND, flaecheUnter, gangDauer, gangOrt, istFrei, kanteBei
 import { imWasser } from './grund.js';
 import { ansatz, drinPruefen, schluepfe } from './schluepfen.js';
 import { TIEFE, untenDrin, zwischenErde } from './tunnel.js';
-import type { DingStand, Eingabe, Flaeche, Lauffigur, MenschZustand, Punkt, Punkt3 } from './typen.js';
+import type { DingStand, Eingabe, Flaeche, Kletterhalt, Lauffigur, MenschZustand, Punkt, Punkt3 } from './typen.js';
 import { GARTENWERTE, KANTE, KLETTERN, MENSCH, TUNNELWERTE } from './werte.js';
 
 /** Was in einem Schritt geschah. runde.ts macht daraus Ereignisse, das Gerät Klang und Staub. */
@@ -87,7 +87,7 @@ export function menschSchritt(alt: Lauffigur, eingabe: Eingabe, dt: number, fest
   if (f.gang) hindurch(f, dt, vorfaelle);
   else if (untenDrin(f.y)) imTunnelLaufen(f, lenkung, dt);
   else if (f.hochzug) hochziehen(f, fest, dt);
-  else if (f.klettert) klettern(f, f.klettert, lenkung, fest, dt, vorfaelle);
+  else if (f.klettert) klettern(f, f.klettert, lenkung, eingabe.zieht === true, fest, dt, vorfaelle);
   else {
     if (!f.schlupf && f.amBoden && f.liegt === 0 && f.sprungWunsch === 0 && dinge.length > 0) {
       const weg = MENSCH.tempo * dt;
@@ -174,8 +174,23 @@ function griffBei(f: Lauffigur, richtung: Punkt, fest: readonly Flaeche[]): Punk
   return null;
 }
 
-/** Es geht nur hinauf, langsam und solange man zur Wand hin drückt; sonst hängt sie da. Springen heißt loslassen, dann war alles umsonst. */
-function klettern(f: Lauffigur, wand: Punkt, lenkung: Punkt, fest: readonly Flaeche[], dt: number, vorfaelle: Vorfall[]): void {
+/** Sitzt ein Zug so viele Sekunden nach dem letzten? Danach färbt auch das Gerät seinen Ring. */
+export const imTakt = (seit: number): boolean => seit >= KLETTERN.zug.takt.von - EPS && seit <= KLETTERN.zug.takt.bis + EPS;
+
+/** Ein Zug mit den Armen. Wer hämmert, fängt mit jedem Druck wieder von vorn an und kommt so nie in den Takt. */
+function ziehe(g: Kletterhalt): void {
+  if (g.seit < KLETTERN.zug.pause - EPS) return;
+  const gut = imTakt(g.seit);
+  g.schwung = gut ? KLETTERN.zug.gut : Math.max(g.schwung, KLETTERN.zug.sonst);
+  g.folge = gut ? g.folge + 1 : 0;
+  g.seit = 0;
+}
+
+/**
+ * Es geht nur hinauf: langsam, solange man zur Wand hin drückt, und mit jedem Zug (`zieht`) ein Stück dazu; sonst hängt sie da. Springen
+ * heißt loslassen, dann war alles umsonst.
+ */
+function klettern(f: Lauffigur, wand: Kletterhalt, lenkung: Punkt, zieht: boolean, fest: readonly Flaeche[], dt: number, vorfaelle: Vorfall[]): void {
   const vonY = f.y, vonX = f.x, vonZ = f.z;
   f.winkel = Math.atan2(wand.x, wand.z);
   f.vx = f.vz = f.vy = 0;
@@ -198,7 +213,11 @@ function klettern(f: Lauffigur, wand: Punkt, lenkung: Punkt, fest: readonly Flae
     return;
   }
   const hin = lenkung.x * wand.x + lenkung.z * wand.z, quer = lenkung.x * wand.z - lenkung.z * wand.x;
-  f.y += Math.max(0, hin) * KLETTERN.hinauf * dt;
+  wand.seit = Math.round((wand.seit + dt) * 1000) / 1000;
+  if (zieht) ziehe(wand);
+  const mehr = Math.min(wand.schwung, KLETTERN.zug.tempo * dt);
+  wand.schwung = wand.schwung - mehr < EPS ? 0 : wand.schwung - mehr;
+  f.y += Math.max(0, hin) * KLETTERN.hinauf * dt + mehr;
   const p = freigeschoben(f.x + wand.z * quer * KLETTERN.seite * dt, f.y, f.z - wand.x * quer * KLETTERN.seite * dt, MENSCH.stufeLuft, fest);
   // Zur Seite nur, solange dort noch Wand ist.
   if (p && griffBei({ ...f, ...p }, wand, fest)) { f.x = p.x; f.z = p.z; }
@@ -332,7 +351,7 @@ function gehenUndFallen(f: Lauffigur, lenkung: Punkt, fest: readonly Flaeche[], 
   const richtung = { x: lenkung.x / l, z: lenkung.z / l };
   // An der Hecke hält man sich einfach fest, indem man dagegenläuft; im Sprung erst, wenn es nicht mehr hinaufgeht, sonst verschenkte man das Stück.
   const wand = f.liegt === 0 && f.vy <= 0 && (f.amBoden || f.kanteBis >= f.y) ? griffBei(f, richtung, fest) : null;
-  if (wand) { f.klettert = wand; f.amBoden = false; f.vx = f.vz = f.vy = 0; f.nachsicht = 0; f.tempo = 0; return; }
+  if (wand) { f.klettert = { ...wand, seit: 0, schwung: 0, folge: 0 }; f.amBoden = false; f.vx = f.vz = f.vy = 0; f.nachsicht = 0; f.tempo = 0; return; }
   if (f.amBoden) return;
   const kante = kanteBei(f, richtung, f.y + MENSCH.stufeLuft, Math.min(f.kanteBis, f.y + KANTE.arme), fest);
   // Wer noch genug Schwung hat, springt einfach hinauf; das ist schneller als hochziehen.
@@ -381,6 +400,8 @@ export class Eingabepuffer {
   private static readonly HOECHSTSTAU = 6;
   private reihe: (Eingabe & { folge: number })[] = [];
   private letzte: Eingabe = { x: 0, z: 0, springen: false };
+  /** Ein Druck auf den großen Knopf gilt für genau einen Takt. Wie ein Sprung geht er in einer verworfenen Nachricht nicht verloren. */
+  private zugOffen = false;
   private schuld = 0;
   private dauernd = true;
   private sprungOffen = false;
@@ -389,7 +410,7 @@ export class Eingabepuffer {
 
   lege(eingabe: Eingabe, folge?: number): void {
     const e: Eingabe = { x: eingabe.x, z: eingabe.z, springen: eingabe.springen };
-    if (folge === undefined) { this.dauernd = true; this.reihe = []; this.letzte = e; return; }
+    if (folge === undefined) { this.zugOffen ||= eingabe.zieht === true; this.dauernd = true; this.reihe = []; this.letzte = e; return; }
     this.dauernd = false;
     const juengste = this.reihe.at(-1)?.folge ?? this.ack;
     if (folge <= juengste) return;
@@ -397,26 +418,32 @@ export class Eingabepuffer {
       this.schuld--;
       this.ack = folge;
       if (e.springen && !this.letzte.springen) this.sprungOffen = true;
+      this.zugOffen ||= eingabe.zieht === true;
       this.letzte = e;
       return;
     }
-    this.reihe.push({ ...e, folge });
+    this.reihe.push({ ...e, ...(eingabe.zieht ? { zieht: true } : {}), folge });
     if (this.reihe.length <= Eingabepuffer.HOECHSTSTAU) return;
-    if (this.reihe.shift()!.springen && !this.letzte.springen) this.sprungOffen = true;
+    const weg = this.reihe.shift()!;
+    if (weg.springen && !this.letzte.springen) this.sprungOffen = true;
+    this.zugOffen ||= weg.zieht === true;
   }
 
   naechste(): Eingabe {
-    if (this.dauernd) return this.letzte;
+    const zieht = this.zugOffen;
+    this.zugOffen = false;
+    const mitZug = (e: Eingabe, z = zieht): Eingabe => (z ? { ...e, zieht: true } : e);
+    if (this.dauernd) return mitZug(this.letzte);
     const n = this.reihe.shift();
     if (n) {
       this.ack = n.folge;
       this.letzte = { x: n.x, z: n.z, springen: n.springen || this.sprungOffen };
       this.sprungOffen = false;
-      return this.letzte;
+      return mitZug(this.letzte, zieht || n.zieht === true);
     }
-    if ((this.letzte.x !== 0 || this.letzte.z !== 0) && this.schuld < Eingabepuffer.HOECHSTSCHULD) { this.schuld++; return this.letzte; }
+    if ((this.letzte.x !== 0 || this.letzte.z !== 0) && this.schuld < Eingabepuffer.HOECHSTSCHULD) { this.schuld++; return mitZug(this.letzte); }
     // Der Sprungknopf bleibt, wie er war: Losgelassen und wieder gedrückt wäre ein zweiter Sprung.
-    return { x: 0, z: 0, springen: this.letzte.springen };
+    return mitZug({ x: 0, z: 0, springen: this.letzte.springen });
   }
 
   /**
@@ -430,5 +457,6 @@ export class Eingabepuffer {
     this.ack = 0;
     this.dauernd = true;
     this.sprungOffen = false;
+    this.zugOffen = false;
   }
 }

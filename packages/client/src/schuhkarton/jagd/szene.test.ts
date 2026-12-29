@@ -192,7 +192,8 @@ describe('Die Hand und der Finger', () => {
     const tisch = DINGE.find((d) => d.art === 'bank')!;
     const b = buehne('alien'), fuehre = vi.spyOn(b.ablauf, 'fuehre'), ziel = { x: tisch.x + 0.5, y: 1.4, z: tisch.z + 0.3 };
     b.bild(b.alt, 5);
-    for (let i = 0; i < 60; i++) { b.alt.zeige(b.alt.aufSchirm(ziel)!); b.bild(b.alt); }
+    // Vom Startplatz bis dorthin sind es über dreißig Meter.
+    for (let i = 0; i < 90; i++) { b.alt.zeige(b.alt.aufSchirm(ziel)!); b.bild(b.alt); }
     const p = fuehre.mock.lastCall![0];
     expect(Math.hypot(p.x - ziel.x, p.z - ziel.z)).toBeLessThan(0.05);
     expect((b.alt as unknown as { alien: { ort: { y: number } } }).alien.ort.y).toBeCloseTo(ziel.y);

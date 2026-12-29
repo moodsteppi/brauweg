@@ -9,7 +9,7 @@ import { Runde } from '../src/jagd/runde.js';
 const HOECHSTENS = 6000;
 const wieAmGeraet = (s: Sicht): Sicht => JSON.parse(JSON.stringify(s)) as Sicht;
 
-for (const menschen of [1, 2, 3] as const) {
+for (const menschen of [1, 2, 3, 4, 5] as const) {
   test(`Eine ganze Runde mit ${menschen} Menschen: Jedes Gerät hat in jedem Takt genau seine Sicht, bei höchstens 6 kB/s`, () => {
     const r = new Runde({ startwert: 40 + menschen, sitze: sitze(menschen).map((s) => ({ ...s, bot: true })) });
     const geraete = r.sitze.map((s) => ({ nr: s.nr, sender: new Sichtsender(), da: null as Sicht | null, gesehen: 0, bytes: 0 }));

@@ -153,6 +153,10 @@ it('ganze Runden: Beschriftung und Wirkung stimmen immer überein', () => {
         // Hier ist der Knopf zum Tippen da oder gar nicht: Drücken darf nichts bewirken, Tippen genau dann, wenn er es anbietet.
         expect(getan, wo).toBe('nichts');
         expect(r.handeln(f.sitz, { art: 'zappeln' }), `${wo}: ${tat.art}`).toBe(tat.art === 'zappeln' || tat.art === 'helfen');
+      } else if (tat.art === 'ziehen') {
+        // An der Hecke reist der Druck mit der Eingabe zum Laufen; „tun“ schickt der Knopf dort nie.
+        expect(getan, wo).toBe('nichts');
+        expect(f.klettert, wo).not.toBeNull();
       } else if (tat.laeuft) expect(['nichts', tat.art], wo).toContain(getan);
       else if (tat.art !== getan) {
         const daneben = RUNDUNG.some((x) => RUNDUNG.some((z) => wasTutTun(sicht, { ...ich, x: ich.x + x, z: ich.z + z }).art === getan));

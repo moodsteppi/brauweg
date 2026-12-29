@@ -8,12 +8,12 @@ import { bedeckt } from '../src/jagd/knack/latten.js';
 import { zeigt } from '../src/jagd/knack/merken.js';
 import { gruen, zeigerOrt } from '../src/jagd/knack/schloss.js';
 import { imTunnel, untenDrin } from '../src/jagd/tunnel.js';
-import type { AusgangArt, DingStand, DurchgangArt, Eingabe, Ereignis, Flaeche, KnackArt, Knackaufgabe, KnackSicht, KnackZug, Lauffigur, Mensch, Punkt, Punkt3, Rechteck, SitzVorgabe, SpielArt } from '../src/jagd/typen.js';
+import type { AusgangArt, DingStand, DurchgangArt, Eingabe, Ereignis, Flaeche, KnackArt, Knackaufgabe, KnackSicht, KnackZug, Lauffigur, Mensch, Menschenzahl, Punkt, Punkt3, Rechteck, SitzVorgabe, SpielArt } from '../src/jagd/typen.js';
 import { menschAnSitz } from '../src/jagd/welt.js';
 import { ALIEN, DT, KNACKFELD, MENSCH } from '../src/jagd/werte.js';
 import { zufallAus } from '../src/zufall.js';
 
-export const sitze = (menschen: 1 | 2 | 3, bot = false): SitzVorgabe[] => [
+export const sitze = (menschen: Menschenzahl, bot = false): SitzVorgabe[] => [
   { rolle: 'alien', name: 'Alien', bot },
   ...Array.from({ length: menschen }, (_, i) => ({ rolle: 'mensch' as const, name: `Mensch ${i + 1}`, bot })),
 ];
@@ -24,11 +24,11 @@ export function ruesteAus({ welt }: Runde): void {
   welt.schluessel.da = Math.max(welt.schluessel.da, welt.schluessel.noetig);
   welt.werkzeuge = AUSGAENGE.map((d) => ({ art: WERKZEUG_FUER[d.art as AusgangArt], x: d.a.x, z: d.a.z, gesehen: true, da: true }));
 }
-export const runde = (menschen: 1 | 2 | 3 = 2, startwert = 7, bot = false): Runde => new Runde({ startwert, sitze: sitze(menschen, bot) });
+export const runde = (menschen: Menschenzahl = 2, startwert = 7, bot = false): Runde => new Runde({ startwert, sitze: sitze(menschen, bot) });
 /** Das Haus, wie es am Anfang der Runde steht: mit allen Tischen. */
 export const HAUS: readonly Flaeche[] = festmacher()(runde().welt);
 /** Eine Runde, in der das Alien schon da ist und so bald nichts kaputtgeht. */
-export function rundeMitAlien(menschen: 1 | 2 | 3 = 2, startwert = 7): Runde {
+export function rundeMitAlien(menschen: Menschenzahl = 2, startwert = 7): Runde {
   const r = runde(menschen, startwert);
   while (r.welt.alien.pflicht) r.schritt();
   return r;

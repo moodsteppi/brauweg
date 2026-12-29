@@ -39,6 +39,11 @@
 .skj-andere p[data-lage='frei'] { background: #d5ebc2; }
 .skj-andere p[data-lage='raus'] { background: #f0cdbf; }
 .sk .skj-andere .skj-bild { width: 26px; height: 26px; }
+/* Zu fünft oder sechst können es viele werden: kleiner und in zwei Reihen. */
+.skj-andere:is([data-reihen='4'], [data-reihen='5']) { grid-template-columns: repeat(3, auto); }
+[data-rolle='mensch'] .skj-andere:is([data-reihen='3'], [data-reihen='4']) { grid-auto-flow: row; grid-template-columns: repeat(2, auto); gap: 2px 4px; }
+[data-rolle='mensch'] .skj-andere:is([data-reihen='3'], [data-reihen='4']) p { min-height: 27px; padding: 0 5px; border-width: 1.5px; }
+.sk [data-rolle='mensch'] .skj-andere:is([data-reihen='3'], [data-reihen='4']) .skj-bild { width: 21px; height: 21px; }
 .skj-pfeil path { transform-origin: 24px 24px; }
 
 /* ------------------------------------------------ Die Karte der Menschen */
@@ -70,6 +75,14 @@
 .skj-auswege [data-art='panne'] b { width: 48px; height: 48px; border-width: 3px; border-radius: 50%; background: #f0b9a6; box-shadow: 0 0 0 3px #e2572f; animation: skj-lockt 0.5s ease-in-out infinite alternate; }
 .sk .skj-auswege [data-art='panne'] .skj-bild { width: 30px; height: 30px; }
 .skj-auswege [data-art='panne'] i { left: -9px; top: -9px; width: 18px; height: 18px; transform: rotate(var(--dreh, 180deg)) translateY(-35px); background: #b5371b; }
+/* Wohin mit dem Gefangenen: vier Gläser, das nächste ist groß und lockt. */
+.skj-auswege [data-art='glas'] { z-index: 2; }
+.skj-auswege [data-art='glas'] b { width: 38px; height: 38px; border-width: 3px; border-radius: 12px; background: #bfe0ec; }
+.sk .skj-auswege [data-art='glas'] .skj-bild { width: 26px; height: 26px; }
+.skj-auswege [data-art='glas'] i { left: -8px; top: -8px; width: 16px; height: 16px; transform: rotate(var(--dreh, 180deg)) translateY(-29px); }
+.skj-auswege [data-nah] b { width: 50px; height: 50px; background: var(--senf); box-shadow: 0 0 0 3px #fbf7ec; animation: skj-lockt 0.5s ease-in-out infinite alternate; }
+.sk .skj-auswege [data-nah] .skj-bild { width: 34px; height: 34px; }
+.skj-auswege [data-nah] i { transform: rotate(var(--dreh, 180deg)) translateY(-37px); }
 .skj-auswege [data-davor] b { background: #d5ebc2; box-shadow: 0 0 0 4px #57ad3f; }
 .skj-auswege i { position: absolute; left: -6px; top: -6px; width: 12px; height: 12px; transform: rotate(var(--dreh, 180deg)) translateY(-19px); background: var(--tinte); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
 .skj-auswege [data-zu] { opacity: 0.62; }
@@ -130,7 +143,8 @@
   .skj-zeile:has(.skj-taschen) .skj-andere[data-reihen='2'] p .skj-bild { width: 20px; height: 20px; }
   .skj-zeile:has(.skj-taschen) .skj-andere[data-reihen='2'] p .skj-bild:nth-child(2) { display: none; }
   /* Stehen rechts mehrere Schildchen untereinander, rückt der Satz darunter. */
-  .sk .skj-anzeige[data-rolle='alien'] .skj-ebene:has(.skj-andere[data-reihen='2']) .skj-hinweis { top: calc(var(--oben) + 94px); }
+  .skj-andere:is([data-reihen='4'], [data-reihen='5']) p .skj-bild:nth-child(2) { display: none; }
+  .sk .skj-anzeige[data-rolle='alien'] .skj-ebene:has(.skj-andere:is([data-reihen='2'], [data-reihen='4'], [data-reihen='5'])) .skj-hinweis { top: calc(var(--oben) + 94px); }
   .sk .skj-anzeige[data-rolle='alien'] .skj-ebene:has(.skj-andere[data-reihen='3']) .skj-hinweis { top: calc(var(--oben) + 138px); }
 }
 /* Dort sitzt die Karte unter dem Schild statt daneben. */
@@ -172,6 +186,14 @@
 .sk .skj-knoepfe .skj-tun[data-tippen] { width: 128px; height: 128px; }
 .sk .skj-tun[data-tippen] .skj-bild { width: 54px; height: 54px; }
 .skj-tun[data-tippen] b { font-size: 19px; }
+/* Klettern: Der Ring zieht sich zusammen, und im grünen Streifen sitzt der Zug. Der Streifen reicht bis an den Rand des Knopfs. */
+.sk .skj-knoepfe .skj-tun[data-tat='ziehen'] { width: 112px; height: 112px; margin-right: 18px; }
+.sk .skj-tun[data-tat='ziehen'] .skj-bild { width: 48px; height: 48px; }
+.skj-tun[data-tat='ziehen'] b { font-size: 16px; }
+.skj-tun:is([data-tat='ziehen']) > i { position: absolute; inset: -3px; border-radius: 50%; pointer-events: none; }
+.skj-zugstreifen { z-index: -1; background: #57ad3fb0; box-shadow: 0 0 0 2px #2d2a3280; }
+.skj-zugring { border: 5px solid var(--creme); outline: 2px solid var(--tinte); opacity: 0; }
+.sk .skj-knoepfe .skj-tun[data-sitzt], .sk .skj-knoepfe .skj-tun[data-sitzt]:hover:not(:disabled) { background: #8fe06a; }
 .sk .skj-ring { position: absolute; inset: -8px; width: auto; height: auto; pointer-events: none; rotate: -90deg; }
 .skj-ring circle { fill: none; stroke-width: 8; stroke-linecap: butt; }
 .skj-ring-bahn { stroke: #2d2a3255; }

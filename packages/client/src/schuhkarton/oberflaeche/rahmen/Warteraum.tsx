@@ -1,7 +1,7 @@
 /** Der Warteraum: alle Plätze als Figuren nebeneinander. Wer das Alien sein soll, tippt man einfach an. */
 import { useEffect, useState, type ReactNode } from 'react';
 
-import type { AlienWahl, AnServer, Lobby, Plaetze } from '@brauweg/schuhkarton-kern/jagd/protokoll';
+import { PLAETZE, type AlienWahl, type AnServer, type Lobby } from '@brauweg/schuhkarton-kern/jagd/protokoll';
 
 import { t } from '../../../i18n';
 import { tf } from '../../../i18n/einsetzen';
@@ -11,8 +11,6 @@ import { AlienBild, MenschBild } from './Figuren';
 import { Freunde } from './Freunde';
 import { plaetzeVon, type Platz } from './rollen';
 import { teileRaum, type Geteilt } from './teilen';
-
-const PLAETZE: readonly Plaetze[] = [2, 3, 4];
 
 function PlatzBild({ p }: { p: Platz }): ReactNode {
   return p.rolle === 'alien' ? <AlienBild laune={p.da ? 'froh' : 'schlaeft'} className="sk-atmet" /> : <MenschBild id={p.mensch} offen={p.rolle === 'offen'} />;

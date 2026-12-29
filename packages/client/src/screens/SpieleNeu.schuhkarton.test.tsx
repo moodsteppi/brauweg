@@ -29,7 +29,7 @@ it('Schuhkarton steht mit Titel, Zeile und Bild im Verzeichnis und führt auf se
   const seite = zeige();
   const kachel = await waitFor(() => { const k = seite.querySelector('[data-schuhkarton]'); if (!k) throw new Error('fehlt'); return k; });
   expect(kachel.getAttribute('href')).toBe('/schuhkarton');
-  expect(kachel.textContent).toBe('Schuhkarton1–4 · Raus, bevor die Hand zugreift');
+  expect(kachel.textContent).toBe('Schuhkarton1–6 · Raus, bevor die Hand zugreift');
   expect(kachel.querySelector('span')!.getAttribute('style')).toContain('/schuhkarton/titel.svg');
 });
 

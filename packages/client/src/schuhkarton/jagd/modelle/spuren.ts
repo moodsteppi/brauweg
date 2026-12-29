@@ -40,8 +40,11 @@ function abdruck(): BufferGeometry {
 const VERGEHEN = 0.35;
 /** Kräftiger und dunkler als die Jacke: Auf Pappe und Schnee ginge deren Ton sonst unter. */
 const satteFarbe = (f: string): Color => { const c = new Color(f), hsl = { h: 0, s: 0, l: 0 }; c.getHSL(hsl); return c.setHSL(hsl.h, Math.min(1, hsl.s * 1.7 + 0.12), hsl.l * 0.72); };
-/** Der Blaue trägt genau das Blau des Teppichs. Seine Spuren sind deshalb heller und leuchten mehr als die Jacke. */
-const FARBEN = [new Color('#4a9cf0'), ...MENSCHFARBE.slice(1).map(satteFarbe)], PAPPE = new Color(FARBE.pappeHell), SCHNEEHELL = new Color('#eef6fa');
+/**
+ * Drei leuchten mehr als die Jacke: Der Blaue trägt genau das Blau des Teppichs, abgedunkeltes Senf läse sich im Schatten wie Terrakotta,
+ * und Flieder wie Blau.
+ */
+const FARBEN = [new Color('#4a9cf0'), ...MENSCHFARBE.slice(1, 3).map(satteFarbe), new Color('#f5bd12'), new Color('#b04fe0')], PAPPE = new Color(FARBE.pappeHell), SCHNEEHELL = new Color('#eef6fa');
 
 export function baueSpuren(): Spurenmodell {
   const geometrie = abdruck(), stoff = new MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.86, depthWrite: false });

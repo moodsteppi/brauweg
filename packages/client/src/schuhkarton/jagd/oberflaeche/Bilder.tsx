@@ -41,6 +41,7 @@ const TAT: Partial<Record<TatArt, ReactNode>> = {
   knacken: <><path d="M12 22v-6a11 11 0 0 1 22 0" /><rect x="6" y="21" width="32" height="23" rx="5" fill={senf} /><path d="M22 30v7" strokeWidth="6" /><path d="M43 6 27 29" stroke={FARBE.tinte} strokeWidth="7" /><path d="M43 6 27 29" stroke={creme} strokeWidth="2.5" /></>,
   brett: <><Leiter /><path d="M36 3v13m-6-5 6 6 6-6" strokeWidth="4.5" /></>,
   hinauf: <><Leiter /><path d="M36 17V4m-6 5 6-6 6 6" strokeWidth="4.5" /></>,
+  ziehen: <><path d="M27 5q9-4 17 0v40H27q-4-5 0-10-5-5 0-10-5-5 0-10-4-5 0-10Z" fill={blattgruen} /><Kerl x={16} y={20} /><path d="m18 26 8-8M8 17V5m-5 5 5-5 5 5" strokeWidth="4" /></>,
   klappe: <><path d="M4 4h40v39H4Z" fill={HOLZ} /><path d="M13 43V26q0-8 11-8t11 8v17Z" fill={blattgruen} /><Kriecher x={22} y={33} /></>,
   fenster: <><path d="M6 5h36v32H6Z" fill={GLAS} /><path d="M3 38h42" strokeWidth="6" /><path d="M24 5v31M6 21h36" /><path d="M10 9h11v24H10Z" fill={blattgruen} /><path d="m30 28 8-8m0 7v-7h-7" strokeWidth="4" /></>,
   gitter: <><path d="M4 6h40v36H4Z" fill={LOCH} /><path d="M10 6v36M38 6v36" strokeWidth="5" /><path d="M10 13h28M10 21h28" /><Kriecher x={22} y={34} /></>,
@@ -154,10 +155,13 @@ export const Pfeilbild = ({ grad, farbe = senf }: { grad: number; farbe?: string
 export const Gesicht = ({ id }: { id: MenschId }): ReactNode => (
   <Bild>
     {id === 1 && <><circle cx="10" cy="11" r="6" fill="#3a2430" /><circle cx="38" cy="11" r="6" fill="#3a2430" /></>}
+    {id === 4 && <path d="M6 33a7.5 7.5 0 0 1-2-13a7.5 7.5 0 0 1 6-11a8 8 0 0 1 14-4a8 8 0 0 1 14 4a7.5 7.5 0 0 1 6 11a7.5 7.5 0 0 1-2 13Z" fill="#4d3034" />}
     <circle cx="24" cy="25" r="16" fill={creme} />
     {id === 0 && <path d="M9 37c8 6 22 6 30 0v8H9Z" fill={MENSCHFARBE[0]} />}
     {id === 1 && <path d="M8 22C8 9 40 9 40 22 30 17 18 17 8 22Z" fill="#3a2430" />}
     {id === 2 && <path d="M7 20C9 8 24 1 40 3c-4 4-1 10 0 17Z" fill={MENSCHFARBE[2]} />}
+    {id === 3 && <><path d="M11 16C11 0 37 0 37 16Z" fill={MENSCHFARBE[3]} /><path d="M2 23C6 14 14 12 24 12s18 2 22 11C38 20 32 19 24 19S10 20 2 23Z" fill={MENSCHFARBE[3]} /></>}
+    {id === 4 && <><path d="M8 24C6 4 42 4 40 24 34 15 14 15 8 24Z" fill="#4d3034" /><path d="M9 18C13 9 35 9 39 18" fill="none" strokeWidth="9" /><path d="M9 18C13 9 35 9 39 18" fill="none" stroke={MENSCHFARBE[4]} strokeWidth="4.5" /></>}
     <path d="M18 26h.1M30 26h.1" strokeWidth="5" />
   </Bild>
 );

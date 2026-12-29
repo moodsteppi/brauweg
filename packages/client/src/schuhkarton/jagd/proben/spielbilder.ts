@@ -9,9 +9,9 @@ import type { AusgangArt, DurchgangArt, DurchgangZustand, KnackArt, Knackaufgabe
 import { neueKnackaufgabe } from '@brauweg/schuhkarton-kern/jagd/knack/index';
 import { GLASSPIEL, KNACKSPIELE, SCHLAG } from '@brauweg/schuhkarton-kern/jagd/werte';
 
-export const NAMEN = ['Karla', 'Mia', 'Ole', 'Fritzi'] as const;
+export const NAMEN = ['Karla', 'Mia', 'Ole', 'Fritzi', 'Juna', 'Enno'] as const;
 /** So lang, wie das Namensfeld sie zulässt. */
-export const LANGE_NAMEN = ['Karoline Sonnenstern', 'Maximiliane Wunderer', 'Bartholomäus Knöpfle', 'Friederike Pappenhof'] as const;
+export const LANGE_NAMEN = ['Karoline Sonnenstern', 'Maximiliane Wunderer', 'Bartholomäus Knöpfle', 'Friederike Pappenhof', 'Konstantin Wolkenmeier', 'Annemarie Silberbach'] as const;
 
 /** Sicht des Alien (Sitz 0) oder des ersten Menschen (Sitz 1) auf eine frische Runde. */
 export function frischeSicht(rolle: 'mensch' | 'alien', menschen = 3, namen: readonly string[] = NAMEN): Sicht {
@@ -128,6 +128,7 @@ export const SPIELBILDER = {
     s.ich.glasspiel = { seit: s.zeit - GLASSPIEL.vorlauf - 3 * GLASSPIEL.takt + 0.5, stellen: Array.from({ length: GLASSPIEL.stellen }, (_, i): Stelle => [50 + (i % 3) * 130, i % 2 ? 105 : 40]), schlaege: Array.from({ length: GLASSPIEL.stellen }, (_, i) => [1, 0.5, 1][i] ?? null) };
   }),
   garten: mensch((s) => { alleSchluessel(s); stelle(s, { x: 30, y: 0, z: -4 }); }),
+  klettert: mensch((s) => { alleSchluessel(s); stelle(s, { x: 44.2, y: 0.9, z: -6 }); ich(s).zustand = 'klettert'; s.ich.figur!.klettert = { x: -1, z: 0, seit: 0.5, schwung: 0, folge: 0 }; }),
   unterLoch: mensch((s) => stelle(s, { x: LOECHER[4]!.x, y: -TIEFE, z: LOECHER[4]!.z })),
   tunnel: mensch((s) => { const [a, b] = LOECHER; stelle(s, { x: (a!.x + b!.x) / 2, y: -TIEFE, z: (a!.z + b!.z) / 2 }); }),
   horcht: mensch((s) => { s.alien.horcht = { x: ich(s).x + 12, z: ich(s).z, seit: s.zeit }; }),

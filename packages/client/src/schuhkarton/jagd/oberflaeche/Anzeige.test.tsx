@@ -1,6 +1,7 @@
 /** Die Anzeige bedient wie ein Mensch: Finger, Tasten, Vorlesename. Feste Sichten kommen aus derselben Quelle wie die Probeseite. */
-import { STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { GLAESER, STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import type { Aktion, Sicht, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { KLETTERN } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -15,13 +16,15 @@ import { Anzeige } from './Anzeige';
 import { STILLE, type Gehoert } from './hinweis';
 import { ECHO_S } from './Horchpfeile';
 import { LAERM_S } from './Laermbogen';
+import type { Zug } from '../vorhersage';
+import { zugweite } from './Knoepfe';
 import type { Spielquelle } from './lage';
 
-let getan: Aktion[], hand: string[], gehuepft: boolean[], jetzt: Sicht | null, gehoert: Gehoert, uebersicht: boolean, imBild: boolean;
+let getan: Aktion[], hand: string[], gehuepft: boolean[], gezogen: number, zug: Zug | null, jetzt: Sicht | null, gehoert: Gehoert, uebersicht: boolean, imBild: boolean;
 
 function Spiel({ verbunden = true, knackt }: { verbunden?: boolean; knackt?: boolean }): ReactNode {
-  const [quelle] = useState<Spielquelle>(() => ({ sicht: () => jetzt, blick: () => ({ gier: Math.PI, uebersicht }), gehoert: () => gehoert, imBild: () => (imBild ? { x: 0.5, y: 0.5 } : null) }));
-  return <Anzeige quelle={quelle} verbunden={verbunden} knackt={knackt} tu={(a) => getan.push(a)} springen={(an) => gehuepft.push(an)}
+  const [quelle] = useState<Spielquelle>(() => ({ sicht: () => jetzt, blick: () => ({ gier: Math.PI, uebersicht }), gehoert: () => gehoert, imBild: () => (imBild ? { x: 0.5, y: 0.5 } : null), zug: () => zug }));
+  return <Anzeige quelle={quelle} verbunden={verbunden} knackt={knackt} tu={(a) => getan.push(a)} springen={(an) => gehuepft.push(an)} onZiehen={() => { gezogen++; }}
     onGreifen={() => hand.push('greifen')} onSchlag={() => hand.push('schlag')} onHorchen={() => hand.push('horchen')} onReparieren={(spiel: SpielArt) => hand.push(spiel)} onUebersicht={(an) => { uebersicht = an; }} onVerlassen={() => undefined} />;
 }
 function zeige(name: Bildname, mehr: { verbunden?: boolean; knackt?: boolean } = {}): void {
@@ -39,7 +42,7 @@ const hinweise = (): string[] => [...document.querySelectorAll('.skj-hinweis')].
 const knoepfe = (): (string | null)[] => [...document.querySelectorAll('.skj-knoepfe button')].map((e) => e.getAttribute('aria-label') ?? e.querySelector('b')!.textContent);
 
 beforeEach(() => {
-  getan = []; hand = []; gehuepft = []; gehoert = STILLE; uebersicht = false; imBild = true;
+  getan = []; hand = []; gehuepft = []; gezogen = 0; zug = null; gehoert = STILLE; uebersicht = false; imBild = true;
   localStorage.clear(); vergissVibration(); setzeSprachwahl('de'); vi.useFakeTimers();
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
@@ -76,7 +79,7 @@ describe('Mensch', () => {
   it.each<[Bildname, string[]]>([
     ['mensch', ['Springen']], ['zu', ['Springen']], ['schluesselFehlen', ['Springen']], ['werkzeugFehlt', ['Springen']], ['vernagelt', ['Springen']], ['kasten', ['Knacken', 'Springen']], ['riegel', ['Knacken', 'Springen']], ['brett', ['Runter', 'Springen']], ['unterLoch', ['Hoch', 'Springen']], ['tunnel', ['Springen']], ['garten', ['Springen']], ['glasspiel', []],
     ['klappe', ['Raus!', 'Springen']], ['fenster', ['Raus!', 'Springen']], ['luke', ['Raus!', 'Springen']], ['gitter', ['Raus!', 'Springen']], ['mauerloch', ['Raus!', 'Springen']], ['oberlicht', ['Raus!', 'Springen']], ['abfluss', ['Raus!', 'Springen']],
-    ['befreien', ['Befreien', 'Springen']], ['hand', ['Zappeln']], ['hilfe', ['Helfen']], ['imGlas', []], ['unterwegs', []], ['liegt', []], ['frei', []],
+    ['befreien', ['Befreien', 'Springen']], ['hand', ['Zappeln']], ['hilfe', ['Helfen']], ['klettert', ['Ziehen', 'Springen']], ['imGlas', []], ['unterwegs', []], ['liegt', []], ['frei', []],
   ])('%s: %j', (name, soll) => { zeige(name); expect(knoepfe()).toEqual(soll); });
 
   it('ein Druck genügt, mit Finger wie mit E, und Festhalten zählt nicht noch einmal', () => {
@@ -85,6 +88,22 @@ describe('Mensch', () => {
     expect(getan).toEqual([{ art: 'tun' }]);
     taste('KeyE'); taste('KeyE', { repeat: true }); hoch('KeyE');
     expect(getan).toEqual([{ art: 'tun' }, { art: 'tun' }]);
+  });
+  it('an der Hecke zieht jeder Druck; der Ring läuft auf den Knopf zu, und sitzt der Zug, wird der Knopf grün', () => {
+    zug = { seit: 0.1, folge: 0, sitzt: false };
+    zeige('klettert');
+    const ring = (): number => Number(/scale\((.*)\)/.exec(document.querySelector<HTMLElement>('.skj-zugring')!.style.transform)![1]);
+    const weit = ring();
+    expect(knopf(/Ziehen/).hasAttribute('data-sitzt')).toBe(false);
+    druecke(/Ziehen/); lass(/Ziehen/); taste('KeyE'); taste('KeyE', { repeat: true });
+    expect([gezogen, getan]).toEqual([2, []]);
+    zug = { seit: 0.5, folge: 0, sitzt: true }; spaeter();
+    expect(knopf(/Ziehen/).hasAttribute('data-sitzt')).toBe(true);
+    expect(ring()).toBeLessThan(weit); expect(ring()).toBeLessThan(zugweite(KLETTERN.zug.takt.von)); expect(ring()).toBeGreaterThan(1);
+    zug = { seit: 0.9, folge: 0, sitzt: false }; spaeter();
+    expect(document.querySelector<HTMLElement>('.skj-zugring')!.style.opacity).toBe('0');
+    // Springen heißt loslassen und zieht nicht.
+    taste('Space'); hoch('Space'); expect([gezogen, gehuepft]).toEqual([2, [true, false]]);
   });
   it('Springen zählt, solange es gedrückt ist; ein Fensterwechsel lässt los', () => {
     zeige('mensch');
@@ -224,6 +243,15 @@ describe('Alien', () => {
     expect(knoepfe()).toEqual(['Ganzes Haus', 'Horchen', 'Schlag', 'Abstellen']);
     druecke(/Schlag/); taste('Space'); druecke(/Abstellen/);
     expect(hand).toEqual(['greifen']); expect(knopf(/Schlag/).getAttribute('aria-disabled')).toBe('true');
+  });
+  it('solange es jemanden trägt, führt zu jedem Glas ein Zeichen, das nächste zuerst, und keins mehr zu den Ausgängen', () => {
+    zeige('alien');
+    const zeichen = (art: string): number => document.querySelectorAll(`.skj-auswege [data-art="${art}"]`).length;
+    expect([zeichen('glas'), zeichen('ausgang')]).toEqual([0, 3]);
+    spaeter((s) => { s.alien.traegt = { id: 0, seit: s.zeit } as never; });
+    expect([zeichen('glas'), zeichen('ausgang'), document.querySelectorAll('.skj-auswege [data-nah]').length]).toEqual([GLAESER.length, 0, 1]);
+    expect(document.querySelector('.skj-auswege span')!.hasAttribute('data-nah')).toBe(true);
+    spaeter((s) => { s.alien.traegt = null; }); expect([zeichen('glas'), zeichen('ausgang')]).toEqual([0, 3]);
   });
   it('nach dem Schlag läuft ein Ring, und so lange tut der Knopf nichts', () => {
     zeige('alienFaust');

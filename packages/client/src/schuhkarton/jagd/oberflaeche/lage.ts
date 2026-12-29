@@ -6,13 +6,14 @@
  */
 import { useEffect, useRef, useState } from 'react';
 
-import { ABLAGEN, DURCHGAENGE, drinnen, KAESTEN, STATIONEN, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { ABLAGEN, DURCHGAENGE, drinnen, GLAESER, GLASMASS, KAESTEN, STATIONEN, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { GARTENTORE, tormitte } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { alleSchluessel, hatWerkzeug, vorPanne, werkzeugFuer } from '@brauweg/schuhkarton-kern/jagd/tun';
 import { LOECHER, tunnelBei, untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { DurchgangSicht, MenschId, MenschSicht, Phase, Punkt, Punkt3, Schluessel, Sicht, SpielArt, Stoerung, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { GLASWERTE, STOERT, TUNNELWERTE } from '@brauweg/schuhkarton-kern/jagd/werte';
 
+import type { Zug } from '../vorhersage';
 import { hinweisAlien, hinweisMensch, merke, STILLE, type Gehoert, type Hinweis, type Seit } from './hinweis';
 import { horchlage, type Horchlage } from './horchwarnung';
 import { wasTutTun, type Tat } from './tun';
@@ -78,6 +79,8 @@ export interface AlienLage {
   taub: SpielArt | null;
   /** Was gerade kaputt ist, das Älteste zuerst. Zu jedem führt ein Zeichen (Auswege.tsx). */
   pannen: SpielArt[];
+  /** Solange es jemanden trägt: alle Gläser, das nächste zuerst. Zu jedem führt ein Zeichen, und nur dann. */
+  glaeser: number[];
   /** Davor ist die Hand gerade, und sie ist leer: Der große Knopf repariert. */
   davor: SpielArt | null;
 }
@@ -144,7 +147,8 @@ function bedarfAus({ werkzeuge, durchgaenge }: Sicht): Bedarf[] {
  * für das Alien nur noch die Tore. Wohin der Wegpunkt schon führt, zeigt kein zweiter Pfeil.
  */
 function auswegeAus(sicht: Sicht, f: MenschSicht | null, ziel: Ziel | null): Ausweg[] {
-  if (sicht.ergebnis || sicht.alien.pflicht && sicht.ich.rolle === 'alien' || sicht.ich.rolle === 'mensch' && (!f || f.imGlas !== null || f.zustand === 'zappelt')) return [];
+  // Mit jemandem in der Hand zählen nur die Gläser.
+  if (sicht.ergebnis || sicht.ich.rolle === 'alien' && (sicht.alien.pflicht || sicht.alien.traegt) || sicht.ich.rolle === 'mensch' && (!f || f.imGlas !== null || f.zustand === 'zappelt')) return [];
   const laeuftDraussen = (m: MenschSicht): boolean => m.imGlas === null && m.gang === null && m.zustand !== 'zappelt' && !untenDrin(m.y) && !drinnen(m);
   const tore = f ? laeuftDraussen(f) : sicht.menschen.some(laeuftDraussen), ohneSchluessel = !alleSchluessel(sicht.schluessel), dort = ziel?.weg.at(-1);
   const alle = tore ? TORE.map(({ nr, ort }): Ausweg => ({ art: 'tor', nr, ort, offen: true, zu: false })) : [...AUSGAENGE.flatMap(({ nr, ort }): Ausweg[] => {
@@ -156,17 +160,21 @@ function auswegeAus(sicht: Sicht, f: MenschSicht | null, ziel: Ziel | null): Aus
 
 /** Hier schwebt das Zeichen zu etwas Kaputtem: über dem Ding, nicht davor auf dem Boden. */
 export const pannenort = (spiel: SpielArt): Punkt3 => ({ ...STATIONEN[spiel], y: 4 });
+/** Und das zu einem Glas über dem Deckel. */
+export const glasort = (nr: number): Punkt3 => ({ x: GLAESER[nr]!.x, y: GLASMASS.hoehe + 1, z: GLAESER[nr]!.z });
 
 /** In so vielen Schritten läuft der Ring um einen Knopf; dazwischen gleitet er von selbst (jagd.css). */
 const RINGSCHRITTE = 20;
 const ring = (rest: number, von: number): number | null => (rest > 0 ? Math.floor((1 - rest / Math.max(rest, von)) * RINGSCHRITTE) / RINGSCHRITTE : null);
-function alienLage({ alien }: Sicht, { faustPause, horchPause }: Seit, uebersicht: boolean): AlienLage {
+const weitZu = (a: Punkt, b: Punkt): number => Math.hypot(a.x - b.x, a.z - b.z);
+function alienLage({ alien, glaeser }: Sicht, { faustPause, horchPause }: Seit, uebersicht: boolean): AlienLage {
   const schuld = (was: Stoerung): SpielArt | null => alien.pannen.find((p) => STOERT[p.spiel] === was)?.spiel ?? null;
   const voll = alien.traegt !== null || alien.haelt !== null;
   return {
     weg: alien.pflicht !== null, uebersicht, voll,
     faust: ring(alien.eigen?.schlagPause ?? 0, faustPause), horchen: ring(alien.eigen?.horchPause ?? 0, horchPause),
     faustlos: schuld('faustlos'), taub: schuld('taub'),
+    glaeser: alien.traegt && !alien.pflicht ? [...glaeser].sort((a, b) => weitZu(a, alien.hand) - weitZu(b, alien.hand)).map((g) => g.nr) : [],
     pannen: alien.pannen.map((p) => p.spiel), davor: voll || alien.pflicht ? null : vorPanne(alien),
   };
 }
@@ -214,6 +222,8 @@ export interface Spielquelle {
   gehoert(): Gehoert;
   /** Wo diese Stelle im Bild liegt, von links oben (0) bis rechts unten (1), auch daneben; `null` hinter der Kamera. */
   imBild(ort: Punkt3): { x: number; y: number } | null;
+  /** Beim Klettern: wie es mit dem nächsten Zug steht. */
+  zug(): Zug | null;
 }
 
 /** Schaut alle 50 ms nach und zeichnet nur neu, wenn sich etwas Sichtbares geändert hat. */

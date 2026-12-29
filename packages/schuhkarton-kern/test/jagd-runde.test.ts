@@ -34,15 +34,15 @@ test('die Uhr: 300 Sekunden, die letzten 45 sind Endspurt, dann gewinnt das Alie
   assert.equal(r.handeln(1, { art: 'laufen', x: 1, z: 0, springen: false }), false);
 });
 
-test('Besetzung: ein Alien, ein bis drei Menschen; je mehr es sind, desto mehr ist zu knacken', () => {
+test('Besetzung: ein Alien, ein bis fünf Menschen; je mehr es sind, desto mehr ist zu knacken', () => {
   assert.throws(() => new Runde({ startwert: 1, sitze: sitze(2).slice(1) }));
   assert.throws(() => new Runde({ startwert: 1, sitze: sitze(1).slice(0, 1) }));
-  assert.throws(() => new Runde({ startwert: 1, sitze: [...sitze(3), ...sitze(1).slice(1)] }));
+  assert.throws(() => new Runde({ startwert: 1, sitze: [...sitze(5), ...sitze(1).slice(1)] }));
   // Alle Riegel bis hinaus, wenn sich niemand vergeblich abmüht.
-  const [einer, zwei, drei] = [1, 2, 3].map((n) => { const z = zahlenFuer(n as 1); return z.schluessel * z.kastenRiegel + z.riegel; });
-  assert.ok(einer! < zwei! && zwei! < drei!);
-  assert.ok(drei! / 3 < einer! * 1.25, 'aber je Kopf nicht viel mehr als allein');
-  assert.deepEqual(runde(3).sitze.map((s) => s.mensch), [null, 0, 1, 2]);
+  const alle = ([1, 2, 3, 4, 5] as const).map((n) => { const z = zahlenFuer(n); return z.schluessel * z.kastenRiegel + z.riegel; });
+  assert.ok(alle.every((n, i) => i === 0 || n > alle[i - 1]!), `${alle}`);
+  for (const [i, n] of alle.entries()) assert.ok(n / (i + 1) < alle[0]! * 1.25, `${i + 1}: je Kopf nicht viel mehr als allein`);
+  assert.deepEqual(runde(5).sitze.map((s) => s.mensch), [null, 0, 1, 2, 3, 4]);
 });
 
 test('jede Kennung in HANDELN gibt es, und kein Regelteil fehlt darin', () => {
@@ -189,8 +189,9 @@ test('die Sicht anzusehen verändert nichts, und sie teilt nichts mit der Welt',
 
 // ---------------------------------------------------------------- Protokoll
 
-test('Protokoll: Fassung 1 war das Spiel mit Tag und Nacht, 2 das Bauen im Schuhkarton, 3 das Haus mit fünf Zimmern, 4 das eine offene Haus, 5 das Riesenhaus mit Pfeilen am Schloss, 6 das ohne Garten, 7 das mit der Karte statt des Wegs zur Reparatur; ein Gerät von damals wird abgewiesen', () => {
-  assert.equal(neu.PROTOKOLL, 10);
+test('Protokoll: Fassung 1 war das Spiel mit Tag und Nacht, 2 das Bauen im Schuhkarton, 3 das Haus mit fünf Zimmern, 4 das eine offene Haus, 5 das Riesenhaus mit Pfeilen am Schloss, 6 das ohne Garten, 7 das mit der Karte statt des Wegs zur Reparatur, 10 das mit höchstens drei Menschen; ein Gerät von damals wird abgewiesen', () => {
+  assert.equal(neu.PROTOKOLL, 11);
+  assert.ok(neu.PLAETZE.at(-1) === 6 && neu.PLAETZE_VORGABE === 4 && neu.PLAETZE.includes(neu.PLAETZE_VORGABE));
   assert.equal(neu.PFAD, '/ws/schuhkarton');
 });
 
@@ -198,6 +199,8 @@ test('leseAktion lässt nur Sauberes durch', () => {
   assert.deepEqual(neu.leseAktion({ art: 'glasschlag', stelle: 3, um: 1.5, boese: 1 }), { art: 'glasschlag', stelle: 3, um: 1.5 });
   for (const boese of [{ stelle: -1, um: 1 }, { stelle: 0.5, um: 1 }, { stelle: 99, um: 1 }, { stelle: 1 }, { stelle: 1, um: 'x' }]) assert.equal(neu.leseAktion({ art: 'glasschlag', ...boese }), null);
   assert.deepEqual(neu.leseAktion({ art: 'laufen', x: 3, z: 4, springen: true, folge: 2, boese: 1 }), { art: 'laufen', x: 0.6, z: 0.8, springen: true, folge: 2 });
+  assert.deepEqual(neu.leseAktion({ art: 'laufen', x: 0, z: 1, springen: false, zieht: true, folge: 3 }), { art: 'laufen', x: 0, z: 1, springen: false, zieht: true, folge: 3 });
+  assert.equal(neu.leseAktion({ art: 'laufen', x: 0, z: 1, springen: false, zieht: 1 }), null);
   assert.deepEqual(neu.leseAktion({ art: 'hand', x: 1e9, z: 0, greift: true })?.art, 'hand');
   assert.deepEqual(neu.leseAktion({ art: 'greifen', x: 3, z: 4, boese: 1 }), { art: 'greifen', x: 3, z: 4 });
   assert.ok(Object.is((neu.leseAktion({ art: 'laufen', x: -0, z: 1, springen: false }) as { x: number }).x, 0));

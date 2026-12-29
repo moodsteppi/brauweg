@@ -3,12 +3,14 @@
  * Springen, beim Alien Greifen oder Abstellen, daneben der Faustschlag, darüber das Horchen und klein die Übersicht. Laufen und die Hand führen brauchen keinen.
  * Steht das Alien vor etwas Kaputtem, repariert der große Knopf.
  */
-import type { PointerEvent, ReactNode } from 'react';
+import { useEffect, useRef, type PointerEvent, type ReactNode } from 'react';
 
 import type { SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { KLETTERN } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { t } from '../../../i18n';
 import { beimDruck } from '../../oberflaeche/druck';
+import type { Zug } from '../vorhersage';
 import { Abstellbild, Faustbild, Handbild, Hausbild, Horchbild, Pannenbild, Springbild, TatBild } from './Bilder';
 import type { AlienLage, MenschLage } from './lage';
 import { tatName } from './texte';
@@ -20,6 +22,35 @@ const Ring = ({ stand }: { stand: number }): ReactNode => (
     <circle className="skj-ring-stand" cx="50" cy="50" r="46" pathLength="1" style={{ strokeDashoffset: 1 - stand }} />
   </svg>
 );
+
+/** So viel größer als der Knopf beginnt der Ring; am Ende des Takts liegt er auf seinem Rand. */
+const ZUGRING = 1.62;
+export const zugweite = (seit: number): number => 1 + (ZUGRING - 1) * (1 - seit / KLETTERN.zug.takt.bis);
+
+/**
+ * Klettern: Ein Ring zieht sich um den Knopf zusammen. Liegt er im grünen Streifen, sitzt der nächste Zug, und der Knopf wird grün. Gezeichnet
+ * wird mit jedem Bild an React vorbei, denn der Streifen gilt nur eine Viertelsekunde.
+ */
+function Zugring({ zug }: { zug: () => Zug | null }): ReactNode {
+  const ring = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = ring.current!, knopf = el.parentElement!;
+    let bild = 0, folge = 0;
+    const male = (): void => {
+      bild = requestAnimationFrame(male);
+      const z = zug(), weite = z ? zugweite(z.seit) : 0;
+      el.style.transform = `scale(${weite.toFixed(3)})`;
+      el.style.opacity = weite >= 1 ? '1' : '0';
+      knopf.toggleAttribute('data-sitzt', z?.sitzt === true);
+      // Der Zug saß: Der Knopf federt einmal.
+      if (z && z.folge > folge) knopf.animate?.([{ scale: 1.22 }, { scale: 1 }], { duration: 220, easing: 'ease-out' });
+      folge = z?.folge ?? 0;
+    };
+    male();
+    return () => cancelAnimationFrame(bild);
+  }, [zug]);
+  return <><i className="skj-zugstreifen" style={{ transform: `scale(${zugweite(KLETTERN.zug.takt.von).toFixed(3)})` }} /><i ref={ring} className="skj-zugring" /></>;
+}
 
 /** Wie lange der Sprungknopf unten ist, zählt; der Finger bleibt deshalb gefangen, auch wenn der Daumen rutscht. */
 function Sprungknopf({ onSpringen }: { onSpringen: (an: boolean) => void }): ReactNode {
@@ -39,12 +70,13 @@ function Sprungknopf({ onSpringen }: { onSpringen: (an: boolean) => void }): Rea
   );
 }
 
-export function MenschKnoepfe({ mensch: { tat, frei }, onTun, onSpringen }: { mensch: Pick<MenschLage, 'tat' | 'frei'>; onTun: () => void; onSpringen: (an: boolean) => void }): ReactNode {
+export function MenschKnoepfe({ mensch: { tat, frei }, zug, onTun, onSpringen }: { mensch: Pick<MenschLage, 'tat' | 'frei'>; /** Fehlt in der Übung: Dort klettert niemand. */ zug?: () => Zug | null; onTun: () => void; onSpringen: (an: boolean) => void }): ReactNode {
   return (
     <div className="skj-knoepfe">
       {hatKnopf(tat.art) && (
         <button key={tat.art} type="button" className="skj-gross skj-tun" data-tat={tat.art} data-tippen={istTippen(tat.art) || undefined} {...beimDruck(onTun)}>
           {tat.stand !== null && <Ring stand={tat.stand} />}
+          {tat.art === 'ziehen' && zug && <Zugring zug={zug} />}
           <TatBild art={tat.art} /><b>{tatName(tat.art)}</b><kbd>E</kbd>
         </button>
       )}

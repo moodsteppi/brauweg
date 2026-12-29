@@ -104,8 +104,8 @@ const ECHO = { weit: 3, dauer: 3 } as const;
 const ERDBEBEN = { ringe: 4, takt: 0.42 } as const;
 /** Im Garten hört es jeden Schritt: ein Ring je Schritt, so weit. */
 const SCHRITTRING = { weit: 1.9, takt: 0.55 } as const;
-/** Mehr als drei Menschen gibt es nicht; jeder zeigt höchstens vier Ringe und einen Punkt. */
-const ECHORINGE = 15;
+/** Mehr als fünf Menschen gibt es nicht; jeder zeigt höchstens vier Ringe und einen Punkt. Dazu kommen je Mensch ein Ring für seine Schritte und drei für das Ziel. */
+const ECHORINGE = MENSCHFARBE.length * (ERDBEBEN.ringe + 1);
 /** Zeigt der Finger eines Menschen über den Horizont, liegt die Stelle so weit weg (m): Es zählt nur noch die Richtung. */
 const FERN = 40;
 /** Der Ring dort, wohin die eigene Figur läuft. Weiter weg (m) steht keiner: Er läge als Strich am Horizont. */
@@ -235,7 +235,7 @@ export class Szene {
       this.flecken.renderOrder = -2;
       this.szene.add(this.flecken);
     }
-    this.ringe = mensch ? null : new Ringe(ECHORINGE + 6, true);
+    this.ringe = mensch ? null : new Ringe(ECHORINGE + MENSCHFARBE.length + 3, true);
     this.laufring = mensch ? new Ringe(2, false) : null;
     for (const r of [this.ringe, this.laufring]) if (r) this.szene.add(r.netz);
 

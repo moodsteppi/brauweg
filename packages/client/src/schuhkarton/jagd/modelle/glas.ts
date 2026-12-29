@@ -32,11 +32,13 @@ export interface Glasmodell extends Modell {
 /** Wo die Figur stehen darf. */
 export const GLASINNEN = { boden: 0.07, radius: 0.5 } as const;
 /**
- * Plätze für einen, zwei oder drei Gefangene. Alle stehen etwas hinter der Mitte: Das Alien schaut steil von vorn
- * herab, und nur dort sieht es sie durch die Folie statt hinter dem Deckelring.
+ * Plätze für einen bis fünf Gefangene. Alle stehen möglichst hinter der Mitte: Das Alien schaut steil von vorn
+ * herab, und nur dort sieht es sie durch die Folie statt hinter dem Deckelring. Zu viert und fünft stehen sie auf Lücke.
  */
 export const GLASPLAETZE: readonly (readonly (readonly [x: number, z: number])[])[] = [
   [], [[0, -0.2]], [[-0.27, -0.2], [0.27, -0.2]], [[-0.32, -0.05], [0.32, -0.05], [0, -0.42]],
+  [[-0.42, 0.04], [0.42, 0.04], [-0.245, -0.42], [0.245, -0.42]],
+  [[-0.43, -0.08], [0.43, -0.08], [-0.247, 0.38], [0.247, 0.38], [0, -0.42]],
 ];
 
 // So niedrig, wie es über einer 1,1 m hohen Figur mit Mütze geht: Jeder Zentimeter mehr schiebt den Ring vor ihr Gesicht.

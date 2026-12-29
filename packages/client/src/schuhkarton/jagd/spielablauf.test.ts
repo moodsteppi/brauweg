@@ -137,7 +137,8 @@ describe('Greifen und schlagen', () => {
   });
   it('die Hand auf dem Schirm steht beim Zuschlagen still und bleibt beim Server', () => {
     const s = imWohnzimmer(), { alien } = s.r.welt;
-    s.a.fuehre({ x: 27, z: 34 }); for (let i = 0; i < 6; i++) s.takt();
+    // Der Test hat die Hand versetzt; auf dem Schirm läuft sie erst noch dorthin.
+    s.a.fuehre({ x: 27, z: 34 }); for (let i = 0; i < 15; i++) s.takt();
     s.a.schlage();
     s.a.fuehre({ x: 31, z: 40 });
     s.bilder.length = 0;

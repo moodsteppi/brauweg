@@ -11,6 +11,7 @@ import { station } from '../../modelle/alien/pflicht';
 import { baueDinge, HEBEHOEHE, type Dingmodell } from './dinge';
 import { sichthoehe } from './formen';
 import { baueHaus, SCHNITT, type Hausmodell } from './haus';
+import { KOERBCHEN } from './koerbchen';
 import { ALLE_RAEUME, auskunft, Blickfeld } from './raumblick';
 import { baueSpuren } from './spuren';
 import { TRUEMMERHOEHE } from './truemmer';
@@ -407,14 +408,25 @@ describe('Was Krach macht, was man anstellen kann und wer behalten wurde', () =>
   it('ein Körbchen steht auf dem Sofa, sobald jemand behalten wurde, seines und kein anderes, für beide Seiten', () => {
     for (const rolle of ['mensch', 'alien'] as const) {
       const h = hausFuer(rolle), korb = (id: number): number => ecken(h, new RegExp(`^korb-${id}$`)).length, sofa = MOEBEL.find((m) => m.art === 'riesensofa')!;
-      expect([0, 1, 2].map(korb)).toEqual([0, 0, 0]);
+      expect([0, 1, 2, 3, 4].map(korb)).toEqual([0, 0, 0, 0, 0]);
       h.koerbchen([1]); laufe(h, 0.1);
-      expect([0, 1, 2].map((id) => korb(id) > 0), rolle).toEqual([false, true, false]);
+      expect([0, 1, 2, 3, 4].map((id) => korb(id) > 0), rolle).toEqual([false, true, false, false, false]);
       for (const { x, y, z } of ecken(h, /^korb-1$/)) { expect(Math.abs(x - sofa.x)).toBeLessThan(sofa.b / 2); expect(Math.abs(z - sofa.z)).toBeLessThan(sofa.t / 2 + 0.1); expect(y).toBeGreaterThan(sofa.y - 0.1); }
       h.neu(); laufe(h, 0.1);
       expect(korb(1)).toBe(0);
       h.entsorgen();
     }
+  });
+  it('alle fünf Körbchen passen nebeneinander zwischen die Armlehnen', () => {
+    const h = hausFuer('mensch'), sofa = MOEBEL.find((m) => m.art === 'riesensofa')!, alle = [0, 1, 2, 3, 4] as const;
+    h.koerbchen(alle); laufe(h, 0.1);
+    const weit = alle.map((id) => Math.max(...ecken(h, new RegExp(`^korb-${id}$`)).map(({ x, z }) => Math.hypot(x - KOERBCHEN[id].x, z - KOERBCHEN[id].z))));
+    for (const a of alle) {
+      // Eine Armlehne ist 1,7 breit und oben etwas ausgestellt.
+      expect(Math.abs(KOERBCHEN[a].x - sofa.x) + weit[a]!, `Körbchen ${a}`).toBeLessThan(sofa.b / 2 - 1.74);
+      for (const b of alle) if (b > a) expect(Math.hypot(KOERBCHEN[a].x - KOERBCHEN[b].x, KOERBCHEN[a].z - KOERBCHEN[b].z), `${a} und ${b}`).toBeGreaterThan(weit[a]! + weit[b]!);
+    }
+    h.entsorgen();
   });
 });
 

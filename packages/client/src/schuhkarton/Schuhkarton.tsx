@@ -1,7 +1,7 @@
 /** Einstieg /schuhkarton: Eingang, Lobby, Runde. Den Raum hält netz.ts, hier steht nur, was man sieht. */
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 
-import { GRUPPE_MUSTER, NAME_LAENGE } from '@brauweg/schuhkarton-kern/jagd/protokoll';
+import { GRUPPE_MUSTER, NAME_LAENGE, PLAETZE_VORGABE } from '@brauweg/schuhkarton-kern/jagd/protokoll';
 import type { Aktion, Rolle } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { api, ApiError } from '../api';
@@ -141,7 +141,7 @@ export default function Schuhkarton(): ReactNode {
   const sofort = (rolle: Rollenwahl): void => los((n) => {
     sofortAls.current = rolle;
     setAufbau(absage);
-    netz.raumAufmachen(n, 3);
+    netz.raumAufmachen(n, PLAETZE_VORGABE);
   });
   const grund = stand.grund && !(vonSelbst.current && stand.grund === 'platzWeg') ? stand.grund : null;
   return (
@@ -163,7 +163,7 @@ export default function Schuhkarton(): ReactNode {
         <Eingang name={name} setName={setName} code={code} setCode={setCode} beschaeftigt={stand.lage !== 'aus'} meldung={grund && grundText(grund)}
           onZurueckZumPlatz={grund === 'unerreichbar' && ladeZugang() ? () => { netz.weiterspielen(); } : null}
           onSofort={(r) => { if (anleitungGesehen()) sofort(r); else setAnleitung({ rolle: r === 'alien' ? 'alien' : 'mensch', danach: () => sofort(r) }); }}
-          onAnlegen={() => los((n) => netz.raumAufmachen(n, 3))} onBeitreten={() => los((n) => netz.beitreten(n, code))}
+          onAnlegen={() => los((n) => netz.raumAufmachen(n, PLAETZE_VORGABE))} onBeitreten={() => los((n) => netz.beitreten(n, code))}
           onAnleitung={(r) => setAnleitung({ rolle: r === 'alien' ? 'alien' : 'mensch', danach: null })} />
       )}
       </div>

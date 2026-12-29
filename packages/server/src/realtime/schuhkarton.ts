@@ -14,7 +14,7 @@ import type { IncomingMessage, Server } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { WebSocket, WebSocketServer } from 'ws';
 import {
-  CODE_LAENGE, CODE_MUSTER, CODE_ZEICHEN, ERSETZT, GRUPPE_MUSTER, NAME_LAENGE, PFAD, PROTOKOLL, SCHLUESSEL_MUSTER,
+  CODE_LAENGE, CODE_MUSTER, CODE_ZEICHEN, ERSETZT, GRUPPE_MUSTER, NAME_LAENGE, PFAD, PLAETZE, PLAETZE_VORGABE, PROTOKOLL, SCHLUESSEL_MUSTER,
   Sichtsender, leseAktion, type AlienWahl, type AnClient, type Fehlergrund, type Lobby, type Plaetze,
 } from '@brauweg/schuhkarton-kern/jagd/protokoll';
 import { netzWeiter } from '@brauweg/schuhkarton-kern/jagd/bots/gemeinsam';
@@ -65,7 +65,7 @@ class Absage extends Error {
   constructor(readonly grund: Fehlergrund) { super(grund); }
 }
 
-const istPlaetze = (v: unknown): v is Plaetze => v === 2 || v === 3 || v === 4;
+const istPlaetze = (v: unknown): v is Plaetze => PLAETZE.some((n) => n === v);
 /** Ohne Steuerzeichen und Spitzklammern; Richtungszeichen könnten die Anzeige anderer umdrehen. */
 const saubererName = (roh: unknown): string =>
   [...String(typeof roh === 'string' ? roh : '').normalize('NFC').replace(/[\p{C}<>&"]/gu, '').trim()].slice(0, NAME_LAENGE).join('') || 'Bro';
@@ -214,16 +214,16 @@ export class SchuhkartonGateway {
     const code = String(n.code ?? '').toUpperCase();
     let raum: Raum | undefined, person: Person | undefined;
     if (n.t === 'neu') {
-      raum = this.neuerRaum(ip, istPlaetze(n.plaetze) ? n.plaetze : 2);
+      raum = this.neuerRaum(ip, istPlaetze(n.plaetze) ? n.plaetze : PLAETZE_VORGABE);
     } else if (n.t === 'beitreten' || n.t === 'weiter') {
       raum = CODE_MUSTER.test(code) ? this.raeume.get(code) : undefined;
       if (!raum) throw new Absage(n.t === 'weiter' ? 'platzWeg' : 'raumFehlt');
     } else if (n.t === 'gruppe') {
       const { gruppe } = n;
       if (typeof gruppe !== 'string' || !GRUPPE_MUSTER.test(gruppe)) throw new Absage('ungueltig');
-      raum = [...this.raeume.values()].find((r) => r.gruppe === gruppe) ?? this.neuerRaum(ip, 3, gruppe);
+      raum = [...this.raeume.values()].find((r) => r.gruppe === gruppe) ?? this.neuerRaum(ip, PLAETZE_VORGABE, gruppe);
       // Der Raum wächst mit: Aus der Gruppe soll niemand vor der Tür stehen, weil ein Platz zu wenig eingestellt ist.
-      if (!raum.runde && raum.leute.size === raum.plaetze && raum.plaetze < 4) raum.plaetze = (raum.plaetze + 1) as Plaetze;
+      if (!raum.runde && raum.leute.size === raum.plaetze && raum.plaetze < PLAETZE.at(-1)!) raum.plaetze = (raum.plaetze + 1) as Plaetze;
     } else throw new Absage('ungueltig');
 
     if (n.t === 'weiter') {

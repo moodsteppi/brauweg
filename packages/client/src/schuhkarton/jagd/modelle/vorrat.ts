@@ -29,7 +29,7 @@ export class Jagdvorrat {
       () => (this.alien = JAGDMODELLE.alien(a)),
       () => (this.wirkung = JAGDMODELLE.wirkung(a)),
       () => (this.tunnel = JAGDMODELLE.tunnel(a)),
-      ...([0, 1, 2] as const).map((farbe) => () => { const m = JAGDMODELLE.mensch({ ...a, farbe }); this.menschen.set(farbe, m); return m; }),
+      ...([0, 1, 2, 3, 4] as const).map((farbe) => () => { const m = JAGDMODELLE.mensch({ ...a, farbe }); this.menschen.set(farbe, m); return m; }),
       ...GLAESER.map(() => () => { const g = JAGDMODELLE.glas(a); this.glaeser.push(g); return g; }),
     ];
   }

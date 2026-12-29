@@ -9,7 +9,7 @@ const JE = runden(3);
 const summe = (alle: readonly Befund[], art: Ereignis['art']): number => alle.reduce((n, b) => n + (b.zahl.get(art) ?? 0), 0);
 
 const mitBots: Befund[] = [];
-for (const menschen of [1, 2, 3] as const) {
+for (const menschen of [1, 2, 3, 4, 5] as const) {
   test(`${JE} Runden mit Bots, ${menschen} gegen das Alien: Jede endet, und niemand steckt fest`, (t) => {
     // Je Besetzung andere Startwerte: Welche Ausgänge vernagelt sind, hängt nur am Startwert.
     const alle = Array.from({ length: JE }, (_, i) => spiele(menschen, AB + (menschen - 1) * JE + i, true));
@@ -21,7 +21,7 @@ for (const menschen of [1, 2, 3] as const) {
 }
 
 test('über alle Besetzungen: Beide Seiten gewinnen, geflohen wird durch verschiedene Ausgänge, und alles, was das Spiel kann, kommt vor', (t) => {
-  if (mitBots.length < 9) return;
+  if (mitBots.length < 15) return;
   const fluchten = mitBots.flatMap((b) => b.fluchten), je = Object.fromEntries(DURCHGAENGE.filter((d) => d.hinaus).map((d) => [d.art, fluchten.filter((a) => a === d.art).length]));
   t.diagnostic(`Fluchten ${JSON.stringify(je)}`);
   assert.ok(mitBots.some((b) => b.sieger === 'alien') && mitBots.some((b) => b.sieger === 'menschen'), 'immer gewinnt dieselbe Seite');

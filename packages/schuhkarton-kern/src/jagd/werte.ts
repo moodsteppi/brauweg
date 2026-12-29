@@ -1,7 +1,7 @@
 /**
  * Alle Spielzahlen der Fangjagd an EINER Stelle; die Maße des Hauses stehen in arena.ts. Wer eine Zahl in eine Regeldatei
- * schreibt, macht sie für das Ausbalancieren unsichtbar. Eingestellt sind sie mit Bots, noch nicht mit Leuten: Allein gewinnen
- * Menschen dort rund 70 %, zu zweit 75 %, zu dritt 60 % (je 48 Runden). Wer hier dreht, misst vorher und nachher
+ * schreibt, macht sie für das Ausbalancieren unsichtbar. Eingestellt sind sie mit Bots, noch nicht mit Leuten; wie oft wer
+ * gewinnt, steht in docs/SCHUHKARTON.md unter „Messwerkzeuge“. Wer hier dreht, misst vorher und nachher
  * (test/jagd-ausgleich-simulation.ts).
  */
 import type { KrachArt, DurchgangArt, Farbe, Form, KnackArt, Menschenzahl, Muster, SpielArt, Stoerung, Zahlen } from './typen.js';
@@ -20,6 +20,9 @@ export const JE_ZAHL: Record<Menschenzahl, Omit<Zahlen, 'menschen'>> = {
   1: { kaesten: 6, schluessel: 3, kastenRiegel: 2, riegel: 1 },
   2: { kaesten: 7, schluessel: 5, kastenRiegel: 2, riegel: 2 },
   3: { kaesten: 9, schluessel: 7, kastenRiegel: 2, riegel: 3 },
+  // Mehr Kästchen gibt es nicht; ab hier hat jedes mehr Riegel, und an einem dürfen mehrere zugleich arbeiten.
+  4: { kaesten: 9, schluessel: 8, kastenRiegel: 3, riegel: 4 },
+  5: { kaesten: 9, schluessel: 8, kastenRiegel: 4, riegel: 5 },
 };
 export const zahlenFuer = (menschen: Menschenzahl): Zahlen => ({ menschen, ...JE_ZAHL[menschen] });
 
@@ -83,7 +86,12 @@ export const KANTE = {
   dahinter: 0.3,
 } as const;
 
-/** An Hecke, Efeu und Holzstoß im Garten. Langsam, und nur hinauf: Wer dabei die Hand kommen sieht, kann bloß noch loslassen. */
+/**
+ * An Hecke, Efeu und Holzstoß im Garten. Langsam, und nur hinauf: Wer dabei die Hand kommen sieht, kann bloß noch loslassen.
+ *
+ * Schneller geht es mit dem großen Knopf: Jeder Druck ist ein Zug mit den Armen. Im Takt gedrückt bringt er am meisten, wildes Hämmern
+ * auch etwas. Die Hecke kostet dann statt 2,7 Sekunden gut anderthalb oder zwei.
+ */
 export const KLETTERN = {
   /** Meter je Sekunde nach oben. Eine Hecke kostet damit knapp drei Sekunden; wer sie anspringt, spart sich das erste Stück. */
   hinauf: 0.9,
@@ -93,6 +101,17 @@ export const KLETTERN = {
   ganzUnten: 0.5,
   /** So gerade muss man auf die Wand zulaufen, um sich festzuhalten (Kosinus). */
   gerade: 0.5,
+  zug: {
+    /** So lange nach dem letzten Zug sitzt der nächste: von, bis (Sekunden). */
+    takt: { von: 0.4, bis: 0.65 },
+    /** So viele Meter bringt ein Zug im Takt und einer daneben. */
+    gut: 0.28,
+    sonst: 0.045,
+    /** Dichter hintereinander zählt keiner: So schnell hämmert kein Daumen. */
+    pause: 0.12,
+    /** Meter je Sekunde, mit denen er sie hinaufbringt, zusätzlich zum Klettern. */
+    tempo: 1.4,
+  },
   /** So schnell stößt man sich beim Loslassen von der Wand ab. */
   abstoss: 2.4,
   /** Oben sucht man sich seinen Platz: geradeaus oder so weit daneben. */
@@ -196,8 +215,8 @@ export const DINGWERTE = {
 
 /** Jeder Tritt am Boden bleibt eine Weile stehen, in der Farbe dessen, der lief. */
 export const SPUR = {
-  /** Reicht für drei, die gut die Hälfte der Zeit rennen; danach überschreibt der neue den ältesten. */
-  plaetze: 360,
+  /** Reicht für fünf, die gut die Hälfte der Zeit rennen; danach überschreibt der neue den ältesten. */
+  plaetze: 600,
   /** Meter zwischen zwei Tritten. */
   schritt: 1,
   /** So weit neben der Mitte sitzt ein Fuß. */
@@ -256,9 +275,10 @@ export const KRACHARTEN: Record<KrachArt, { wann: 'immer' | 'schnell'; hoch: num
 export const ALIEN = {
   /** Halbmesser des Lichtkreises um die Hand. Nur darin, und nur im selben Zimmer oder durch eine Tür, sieht es Menschen, Spuren und wie weit ein Ausgang ist. */
   licht: 9.5,
-  handTempo: 13,
+  /** Gut doppelt so schnell wie ein Mensch. Schneller war sie in einem Zimmer überall zugleich. */
+  handTempo: 10.4,
   /** Meter je Sekunde im Quadrat. Aus dem Stand braucht die Hand damit 0,2 s bis zum Höchsttempo. */
-  handKraft: 70,
+  handKraft: 56,
   /** Auf einen Griff hin schießt sie so viel schneller los: Wer getippt hat, will nicht zusehen, wie sie hinterherkommt. */
   sprint: 2.2,
   /** Verzeihen beim Zielen: Wer in diesem Abstand vom Finger ist (bis zum Rand gemessen), gilt als gemeint. Auf dem Handy ist das gut eine Fingerbreite. */
@@ -320,12 +340,12 @@ export const SCHLAG = {
 
 /**
  * Aus der Hand herauszuzappeln ist schwer: Selbst wer rast, braucht länger als die Hand von fast überall zum nächsten Glas. Es gelingt, wenn das
- * Alien trödelt, etwas an ihm klebt oder es jemanden aus der letzten Ecke des Gartens holt.
+ * Alien trödelt, etwas an ihm klebt oder es jemanden aus der letzten Ecke des Gartens holt. Wer die Hand langsamer macht, gibt ihr hier mehr Zeit.
  */
 export const TRAGEN = {
-  hoechstens: 9,
+  hoechstens: 10,
   /** Fleißiges Tippen verkürzt bis hierher; jedes Tippen um `schritt` Sekunden. */
-  mindestens: 4.5,
+  mindestens: 5.5,
   schritt: 0.15,
 } as const;
 

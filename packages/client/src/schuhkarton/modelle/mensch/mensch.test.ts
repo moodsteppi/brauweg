@@ -13,7 +13,7 @@ import { JAGDZUSTAENDE, KANTENABSTAND, ZIEHDAUER } from './jagdzustaende';
 import { KERNZUSTAENDE, ZUSTAENDE, type Zustandsname } from './zustaende';
 
 const BILD = 1 / 60;
-const NUMMERN: readonly FigurNummer[] = [0, 1, 2];
+const NUMMERN: readonly FigurNummer[] = [0, 1, 2, 3, 4];
 const zustandsnamen = Object.keys(ZUSTAENDE) as Zustandsname[];
 const TEMPO: Partial<Record<Zustandsname, number>> = { laufen: 2.4, quetscht: 1, kriecht: 2, unangreifbar: 4.2 };
 
@@ -169,7 +169,7 @@ describe('Mensch: Haltungen', () => {
     expect(schlimmsterSatz, woSatz).toBeLessThan(0.36);
   }, 20_000);
 
-  it('alle drei sind ungefähr 1,1 hoch und unterscheiden sich im Umriss', () => {
+  it('alle sind ungefähr 1,1 hoch und unterscheiden sich im Umriss', () => {
     const masse = NUMMERN.map((farbe) => {
       const m = baueMensch({ farbe, guete: 'hoch' });
       rechne(m, 1);
@@ -181,6 +181,23 @@ describe('Mensch: Haltungen', () => {
     for (const { hoch } of masse) { expect(hoch).toBeGreaterThan(0.85); expect(hoch).toBeLessThan(1.25); }
     expect(masse[0]!.hoch).toBeGreaterThan(masse[1]!.hoch * 1.15);
     expect(masse[1]!.breit).toBeGreaterThan(masse[0]!.breit * 1.2);
+    // 3 steht in der Statur zwischen 0 und 1, 4 ist zierlich.
+    expect(masse[3]!.breit).toBeGreaterThan(masse[0]!.breit);
+    expect(masse[3]!.breit).toBeLessThan(masse[1]!.breit);
+    expect(masse[4]!.breit).toBeLessThan(masse[3]!.breit);
+  });
+
+  it('von oben zeigt die Krempe nach hinten, und die Locken sind breiter als der Kopf', () => {
+    const kopf = (farbe: FigurNummer): { vorn: number; hinten: number; breit: number } => {
+      const m = baueMensch({ farbe, guete: 'niedrig' });
+      m.aktualisieren(BILD);
+      const oben = ecken(m).filter((p) => p.y > 0.62), weit = (w: (p: Vector3) => number): number => Math.max(...oben.map(w));
+      m.entsorgen();
+      return { vorn: weit((p) => p.z), hinten: weit((p) => -p.z), breit: weit((p) => p.x) + weit((p) => -p.x) };
+    };
+    const hut = kopf(3), locken = kopf(4);
+    expect(hut.hinten).toBeGreaterThan(hut.vorn + 0.08);
+    expect(locken.breit).toBeGreaterThan(FIGUREN[4].kopf[0] * 2 * 1.35);
   });
 
   it('versteht die Namen des Auftrags und die des Regelkerns', () => {
@@ -288,8 +305,8 @@ describe('Mensch: Fangjagd', () => {
 
 describe('Mensch: Last fürs Gerät', () => {
   it('keine Figur hat mehr Dreiecke als vor der Fangjagd', () => {
-    // Gemessen am Stand davor, Farbe und Umriss zusammen.
-    const vorher = { hoch: [12_864, 12_592, 14_340], niedrig: [6_456, 6_552, 7_172] };
+    // Gemessen am Stand davor, Farbe und Umriss zusammen. 3 und 4 kamen später dazu und dürfen höchstens so viel kosten wie die teuerste alte.
+    const vorher = { hoch: [12_864, 12_592, 14_340, 14_340, 14_340], niedrig: [6_456, 6_552, 7_172, 7_172, 7_172] };
     for (const guete of ['hoch', 'niedrig'] as const) for (const farbe of NUMMERN) {
       const m = baueMensch({ farbe, guete }), zahl = netze(m).reduce((a, k) => a + (k.geometry.index?.count ?? 0) / 3, 0);
       m.entsorgen();
@@ -297,16 +314,19 @@ describe('Mensch: Last fürs Gerät', () => {
     }
   });
 
-  it('bleibt mit allen dreien unter 20 % der erlaubten Dreiecke am Handy', () => {
-    const dreiecke = (guete: 'hoch' | 'niedrig'): number => NUMMERN.reduce<number>((summe, farbe) => {
+  it('braucht am Handy zu dritt unter 20 % der erlaubten Dreiecke und zu fünft unter 30 %', () => {
+    const dreiecke = (guete: 'hoch' | 'niedrig'): number[] => NUMMERN.map((farbe) => {
       const m = baueMensch({ farbe, guete });
       expect(netze(m)).toHaveLength(2);
       const s = netze(m).reduce((a, k) => a + (k.geometry.index?.count ?? 0) / 3, 0);
       m.entsorgen();
-      return summe + s;
-    }, 0);
-    expect(dreiecke('niedrig')).toBeLessThan(24_000);
-    expect(dreiecke('hoch')).toBeLessThan(45_000);
+      return s;
+    }).sort((a, b) => b - a), summe = (zahlen: number[]): number => zahlen.reduce((a, b) => a + b, 0);
+    const niedrig = dreiecke('niedrig');
+    // Die drei teuersten, damit es für jede Runde zu viert gilt.
+    expect(summe(niedrig.slice(0, 3))).toBeLessThan(24_000);
+    expect(summe(niedrig)).toBeLessThan(36_000);
+    expect(summe(dreiecke('hoch'))).toBeLessThan(45_000);
   });
 
   it('entsorgen gibt Geometrie, Werkstoffe und Skelett frei und nimmt die Figur aus der Szene', () => {

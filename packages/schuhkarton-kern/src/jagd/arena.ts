@@ -239,7 +239,7 @@ export const GLASMASS = { radius: 0.9, hoehe: 1.8 } as const;
 /** In jedem Zimmer eines, mitten im Offenen: Das Alien hat es nie weit, und wer befreien will, muss sich zeigen. */
 export const GLAESER: readonly (Punkt & { nr: GlasNr })[] = [{ nr: 0, x: 27.4, z: 34.6 }, { nr: 1, x: 52, z: 35.6 }, { nr: 2, x: 19.4, z: 12.6 }, { nr: 3, x: 49.4, z: 10.6 }];
 
-export const STARTPLAETZE: readonly Punkt3[] = [{ x: 8.4, y: 0, z: 34.4 }, { x: 7.2, y: 0, z: 34.0 }, { x: 9.6, y: 0, z: 34.6 }];
+export const STARTPLAETZE: readonly Punkt3[] = [{ x: 8.4, y: 0, z: 34.4 }, { x: 7.2, y: 0, z: 34.0 }, { x: 9.6, y: 0, z: 34.6 }, { x: 10.8, y: 0, z: 34.2 }, { x: 7.8, y: 0, z: 35.5 }];
 /**
  * Wo das Alien repariert, was gerade kaputt ist: Dorthin muss es laufen (WEG.reichweite), dort steht es mit dem Rücken zum Zimmer, und dort ist seine Hand danach
  * wieder. In der Küche stehen Herd, Spüle und Mülltonnen, in der Werkstatt hängt der Sicherungskasten neben dem kippenden Regal, und an der
@@ -436,6 +436,8 @@ export const DURCHGAENGE: readonly Durchgang[] = [
   // In der Ecke hinter der Küchenzeile.
   durchgang('abfluss', { x: INNEN.x1 - 0.4, y: 0, z: 44.6 }, { x: INNEN.x1 + 2, y: 0, z: 44.6 }),
 ].map((d, nr) => ({ ...d, nr }));
+/** Das Loch neben jedem Glas, nach dessen Nummer: So nah, dass man von dort, wo man herauskommt, nur noch drücken muss. */
+export const GLASLOECHER: readonly Durchgang[] = GLAESER.map((g) => DURCHGAENGE.filter((d) => d.art === 'brett').reduce((a, b) => (Math.hypot(b.a.x - g.x, b.a.z - g.z) < Math.hypot(a.a.x - g.x, a.a.z - g.z) ? b : a)));
 /** Womit man ihn aufbekommt: Die Katzenklappe ist festgeschraubt, das Fenster klemmt, an der Luke hängt eine Kette, und das Rohr ist verstopft. */
 export const WERKZEUG_FUER: Readonly<Record<AusgangArt, WerkzeugArt>> = {
   klappe: 'schraubenzieher', fenster: 'brechstange', luke: 'bolzenschneider', gitter: 'saege', mauerloch: 'spitzhacke', oberlicht: 'greifhaken', abfluss: 'poempel',

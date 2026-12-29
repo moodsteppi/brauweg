@@ -16,9 +16,10 @@ export { Sichtsender, sichtErgaenzen } from './sichtpost.js';
  * ab, statt Unsinn zu rechnen. 1 war das Spiel mit Tag und Nacht, 2 das Bauen im Schuhkarton, 3 das Haus mit fünf Zimmern,
  * 4 das eine offene Haus, 5 das Riesenhaus mit Faust, Pannen und einzelnen Griffen, 6 Horchen, bunte Spuren und die neuen Minispiele,
  * 7 Tunnel zum Laufen, der Garten vor dem Haus und das Spiel im Glas, 8 Klettern, Krachmacher, Streiche und Reparieren vor Ort,
- * 9 sieben Ausgänge, die man erst finden muss, und Werkzeug dafür, 10 der Satz in ein Versteck und heraus.
+ * 9 sieben Ausgänge, die man erst finden muss, und Werkzeug dafür, 10 der Satz in ein Versteck und heraus, 11 fünf Menschen, ein Loch neben
+ * jedem Glas und Ziehen beim Klettern.
  */
-export const PROTOKOLL = 10;
+export const PROTOKOLL = 11;
 export const PFAD = '/ws/schuhkarton';
 /** Raumcode: ohne 0, 1, I, L, O und U, weil Codes vorgelesen und abgetippt werden. */
 export const CODE_ZEICHEN = '23456789ABCDEFGHJKMNPQRSTVWXYZ';
@@ -29,7 +30,10 @@ export const SCHLUESSEL_MUSTER = /^[a-f0-9]{48}$/;
 export const GRUPPE_MUSTER = /^[a-f0-9-]{36}\.\d{1,9}$/;
 export const NAME_LAENGE = 20;
 
-export type Plaetze = 2 | 3 | 4;
+export type Plaetze = 2 | 3 | 4 | 5 | 6;
+/** So viele Plätze lassen sich einstellen, und so viele hat ein neuer Raum. */
+export const PLAETZE: readonly Plaetze[] = [2, 3, 4, 5, 6];
+export const PLAETZE_VORGABE: Plaetze = 4;
 /** Wer das Alien spielt: ein Teilnehmer (seine Kennung), ein Bot oder der Zufall. */
 export type AlienWahl = 'zufall' | 'bot' | (string & {});
 
@@ -145,7 +149,8 @@ export function leseAktion(roh: unknown): Aktion | null {
       if (n.folge !== undefined && !(typeof n.folge === 'number' && Number.isSafeInteger(n.folge) && n.folge > 0)) return null;
       const l = Math.max(1, Math.hypot(n.x, n.z));
       // Riesige Zahlen ergeben eine unendliche Länge und damit 0, nie NaN.
-      const lauf = { art: 'laufen' as const, x: n.x / l || 0, z: n.z / l || 0, springen: n.springen };
+      if (n.zieht !== undefined && typeof n.zieht !== 'boolean') return null;
+      const lauf = { art: 'laufen' as const, x: n.x / l || 0, z: n.z / l || 0, springen: n.springen, ...(n.zieht ? { zieht: true } : {}) };
       return n.folge === undefined ? lauf : { ...lauf, folge: n.folge as number };
     }
     case 'tun': return { art: 'tun' };

@@ -19,6 +19,8 @@ Sichtbar ist das Spiel auf Staging und in der Entwicklung, in der Produktion nic
 
 ## Regeln
 
+Ein Alien gegen einen bis fünf Menschen, also **zwei bis sechs Plätze**; voreingestellt sind vier (`PLAETZE_VORGABE` in `jagd/protokoll.ts`). Leere Plätze spielen Bots.
+
 Jede Zahl steht in `packages/schuhkarton-kern/src/jagd/werte.ts`, jedes Maß in `jagd/arena.ts`, `jagd/grund.ts` (Garten) und `jagd/tunnel.ts`, sonst nirgends. Die Tabellen
 hier sind zum Nachlesen; weichen sie ab, gilt der Code.
 
@@ -53,10 +55,12 @@ hier sind zum Nachlesen; weichen sie ab, gilt der Code.
 ```
 
 - **Aus dem kleinen Haus** führen vier Wege, alle offen: Haustür, Hintertür und Mauseloch, und die beiden Löcher in die Tunnel.
-- **Tunnel.** 13 Löcher führen unter den Boden, zwei davon im kleinen Haus. Dort unten **läuft** man frei herum, doppelt so schnell wie oben, und
+- **Tunnel.** 15 Löcher führen unter den Boden, zwei davon im kleinen Haus und **eines dicht neben jedem Glas** (`GLASLOECHER` in `arena.ts`). Dort unten **läuft** man frei herum, doppelt so schnell wie oben, und
   sucht sich aus, wo man wieder hinaufklettert. Die Löcher gehören zu vier Netzen, jedes mit seiner Farbe am Rand; zwischen den Netzen gibt es
-  keinen Weg. Zwei sind eine Reihe aus drei Löchern, eines eine Gabel mit dreien, und unter der Mitte liegt eine Kreuzung mit je einem Loch in jedem Zimmer. Die Hand kommt nicht hinunter, aber beim Horchen spürt das Alien
+  keinen Weg. Zwei sind eine Reihe aus vier Löchern, eines eine Gabel mit dreien, und unter der Mitte liegt eine Kreuzung mit je einem Loch in jedem Zimmer. Die Hand kommt nicht hinunter, aber beim Horchen spürt das Alien
   jeden, der dort ist. Durch jedes Loch fällt Licht; lauert die Hand darüber, wird es rot.
+  Die Löcher an den Gläsern gibt es, weil das Alien sonst neben einem vollen Glas wartete, jeden beim Herauskommen umwarf und gleich wieder hineinsteckte.
+  Wer frei wird, steht deshalb auf der Seite zum Loch und ist mit einem Druck auf den großen Knopf unten.
 - Durch die dicken Mauern führen außerdem vier **Mauselöcher**. Die Türen sind so groß wie das Alien.
 - **Schlüssel zuerst.** Im Haus stehen verschlossene Kästchen; über ihnen schwebt ein Schlüssel. Ohne alle nötigen
   Schlüssel lässt sich kein Ausgang knacken. Es sind immer zwei bis drei Kästchen mehr da als nötig.
@@ -71,7 +75,9 @@ hier sind zum Nachlesen; weichen sie ab, gilt der Code.
   erreichen: Dazwischen liegen Hecken, Zäune, Kästen und Bäche mit Trittsteinen; wer danebentritt, watet mit 0,42-fachem Tempo. Ein geübter Läufer
   braucht 14 bis 18 s, damit das Alien auch von der anderen Seite des Hauses noch hinkommt.
 - **Klettern** muss man an Rankhecke, Efeumauer und Holzstoß, auf jedem Weg mindestens dreimal: dagegenlaufen, dann geht es mit 0,9 m/s nach oben und
-  sonst nirgendwohin, je Hecke knapp drei Sekunden. Springen heißt loslassen. Die Hand braucht 0,95 s, um einen abzupflücken, doppelt so lange wie
+  sonst nirgendwohin, je Hecke knapp drei Sekunden. **Wer den großen Knopf drückt („Ziehen“), ist schneller oben:** Im Takt gedrückt (0,40 bis 0,65 s nach dem
+  letzten Zug, dann ist der Ring am Knopf und der Knopf grün) bringt ein Zug 28 cm, wild gehämmert 4,5 cm; mit gutem Takt dauert eine Hecke rund ein Drittel
+  kürzer. Zahlen in `KLETTERN.zug`, Regeln in `bewegung.ts`. Springen heißt loslassen. Die Hand braucht 0,95 s, um einen abzupflücken, doppelt so lange wie
   sonst, und genau so lange hat man Zeit, sich fallen zu lassen. Greift sie daneben, hängt sie 3,6 s in den Ranken. Das Alien selbst steigt darüber weg.
 - **Im Garten ist man immer zu hören.** Tritt jemand hinaus, bekommt das Alien einen Alarm, und solange er dort ist, zeigt ein Pfeil auf ihn.
   Es läuft ihm durch Haustür, Balkontür oder Werkstatttor nach und kann ihn bis zum Tor fangen.
@@ -91,8 +97,11 @@ hier sind zum Nachlesen; weichen sie ab, gilt der Code.
 | 1 | 6 | 3 | 2 | 1 |
 | 2 | 7 | 5 | 2 | 2 |
 | 3 | 9 | 7 | 2 | 3 |
+| 4 | 9 | 8 | 3 | 4 |
+| 5 | 9 | 8 | 4 | 5 |
 
 Wer allein ist, muss alles selbst ablaufen und braucht deshalb weniger Schlüssel; an den Ausgängen sind es weniger Riegel als früher, weil das Suchen dazugekommen ist.
+Mehr als neun Kästchen gibt es nicht. Zu viert und zu fünft hat deshalb jedes mehr Riegel, und mehrere knacken zusammen an einem.
 
 ### Knacken
 
@@ -187,8 +196,9 @@ danach 1,5 s laut, eine Schallwelle fände einen also auch im Stehen.
   Der nächste Schlag geht erst nach 9 s.
 - **Zerstörung.** Was die Faust direkt trifft (bis 1,1 m daneben), geht kaputt und bleibt es bis zum Ende der Runde: jedes Ding und jedes
   Stück Wand des kleinen Hauses. Im Boden bleibt eine Delle mit Rissen. Mit den Dingen verschwinden Verstecke, durch die Wände entstehen neue Wege.
-- **Tragen.** Wer in der Hand hängt, wird von allein zum nächsten Glas gebracht, höchstens 9 s lang. Wer rast, kommt bis auf
-  4,5 s herunter. Das reicht selten, denn von fast überall ist die Hand vorher am Glas: Es gelingt, wenn das Alien trödelt oder jemanden aus der
+- **Die Hand** schafft 10,4 m/s, gut doppelt so viel wie ein Mensch. Schneller (bis 28.12.2026 waren es 13) war sie in einem Zimmer überall zugleich.
+- **Tragen.** Wer in der Hand hängt, wird von allein zum nächsten Glas gebracht, höchstens 10 s lang. Wer rast, kommt bis auf
+  5,5 s herunter. Das reicht selten, denn von fast überall ist die Hand vorher am Glas: Es gelingt, wenn das Alien trödelt oder jemanden aus der
   letzten Ecke des Gartens holt. Entwischt jemand, greift die Hand 1,2 s nicht.
 - **Glas.** Vier Stück, in jedem Zimmer eins. Von selbst geht es nach 25 s auf; ist niemand mehr frei, schon 10 s nach dem letzten Fang.
   - **Das Spiel im Glas.** Auf der Scheibe leuchten nacheinander zehn Stellen auf (fünf, wenn alle fest sitzen), um jede zieht sich ein Ring
@@ -206,6 +216,7 @@ Bildrand, wenn man woanders hinsieht. Beides verrät nichts über das Alien, und
 
 **Kleine grüne Pfeile** zeigen beiden Rollen, wo es hinausgeht: zu jedem Ausgang, von dem man weiß, dass er geht, blass, solange Schlüssel oder Werkzeug fehlen, hell,
 wenn er offen ist. Den Menschen zeigen gelbe runde Pfeile dazu jedes Werkzeug, das sie liegen sahen. Ist jemand im Garten, zeigen sie auf die Tore. Wohin schon das Zeichen führt, zeigt kein zweiter Pfeil.
+**Trägt das Alien jemanden,** zeigen stattdessen blaue Zeichen zu allen vier Gläsern, das nächste groß und golden; die Pfeile zu den Ausgängen sind so lange weg.
 
 ## Pannen
 
@@ -402,7 +413,7 @@ nicht Gestaltung: Auch wer die Leitung mitliest, erfährt nichts.
 - „Alien auslosen“ würfelt über alle Plätze, auch die der Bots.
 - **Mit der Gruppe von der Startseite** gibt es keinen Code: Startet, wer führt, öffnen alle `/schuhkarton?gruppe=<Gruppe>.<Nummer>`
   und landen im selben Warteraum. Wer die Gruppe führt, wird Gastgeber, auch wenn sein Gerät langsamer lädt; der Raum wächst
-  bis vier Plätze mit. Jeder Start hat eine neue Nummer und damit einen neuen Raum. Die Wahl selbst liegt in der Gruppe
+  von vier bis sechs Plätze mit. Jeder Start hat eine neue Nummer und damit einen neuen Raum. Die Wahl selbst liegt in der Gruppe
   (`GRUPPENZIELE` in `server/src/gruppe/dienst.ts`, `gruppenziel` im Client); ein Spiel mit eigener Seite, das dort fehlt, kann
   eine Gruppe nicht wählen und bleibt auf dem Modus davor.
 - **Knackspiele entscheidet der Server**, das Gerät zeigt sie nur voraus (`jagd/knackspiel/knackbuch.ts`). Die ganze Aufgabe
@@ -476,11 +487,11 @@ die Szene von selbst auf `niedrig` (ohne Schattenkarte); ein Handy beginnt dort.
 
 ## Messwerkzeuge
 
-| Was | Womit | Zuletzt (28.12.2026) |
+| Was | Womit | Zuletzt (29.12.2026) |
 | --- | --- | --- |
-| Serverlast und Leitung, durch das echte Gateway mit Bots | `node packages/server/dist/test/schuhkarton-rechenzeit.js [Runden]` | 2,8 ms Prozessorzeit je Takt (5,5 % eines Kerns), 3 kB/s je Leitung |
+| Serverlast und Leitung, durch das echte Gateway mit Bots | `node packages/server/dist/test/schuhkarton-rechenzeit.js [Runden] [Plätze]` | zu sechst 4,2 ms Prozessorzeit je Takt (8,5 % eines Kerns), zu viert 2,9 ms (5,9 %); 3 bis 4 kB/s je Leitung |
 | Wie oft und wie lange das Alien weg ist | `node packages/schuhkarton-kern/dist/test/jagd-weg-simulation.js [Runden] [gespielt\|niemand\|kosten]` | siehe „Pannen“ |
-| Siegquote, Bots gegen Bots, je Besetzung, mittlere Stärke | `node packages/schuhkarton-kern/dist/test/jagd-ausgleich-simulation.js 48 --ab 9001` | Menschen / halb / Alien: allein 29 / 0 / 71 %, zu zweit 21 / 50 / 29 %, zu dritt 36 / 57 / 7 % (nur je 14 Runden, also ± 25); eine Runde dauert im Mittel 154 s |
+| Siegquote, Bots gegen Bots, je Besetzung, mittlere Stärke | `node packages/schuhkarton-kern/dist/test/jagd-ausgleich-simulation.js 48 --ab 9001` | Menschen / halb / Alien: allein 21 / 0 / 79 %, zu zweit 21 / 29 / 50 %, zu dritt 41 / 55 / 5 % (44 Runden, ± 15), zu viert 0 / 86 / 14 %, zu fünft 0 / 93 / 7 % (sonst je 14 Runden, also ± 25). Von allen Menschen entkommen zu dritt 73 %, zu viert 48 %, zu fünft 43 %: Dass alle durchkommen, ist zu so vielen selten, halb gewonnen die Regel. Eine Runde dauert 105 bis 209 s |
 | Zeichenaufrufe, Dreiecke, Bilder je Sekunde | `probe.szene.messung` in der Konsole von `runde.html` | 8 bis 43 Aufrufe; 7.000 (Tunnel) bis 88.000 Dreiecke bei `niedrig`, bis 118.000 bei `hoch`; schräg durchs ganze Haus bei `hoch` einzelne Blicke bis 131.000 |
 | Lautheit der Klänge | `aussteuern()` aus `jagd/klang/probe.ts`, Aufruf steht im Kopf der Datei | Tafel in `jagd/klang/aussteuerung.ts` |
 
@@ -493,10 +504,10 @@ der gleichnamigen `.ts` oder `.tsx`.
 
 | Seite | Zeigt |
 | --- | --- |
-| `runde.html?rolle=alien&menschen=3&lage=pflicht` | eine ganze Runde zum Spielen, jeder Raum, jeder Weg, Garten (`garten`, `hindernis`, `tor`, `ausbruch`), Tunnel (`tunnel`, `tunnellang`, `loch`), Glas (`glas`), Horchen (`lage=horchen`), Spuren (`lage=spuren`), Ausgänge (`ausgang` mit `art=mauerloch\|…` und `stand=frage\|nichts\|gefunden\|bereit\|offen`, `hinaus`), Werkzeuge (`werkzeuge`), Klettern (`klettern`), Krachmacher und Streiche (`krach`, `streich`, mit `nr=`), Verstecke (`versteck` mit `art=busch\|schuh\|…`, `nr=`, `quer=1`, `ruht=` Sekunden darin), Reparieren am Ort (`station`, `davor`) und Behaltene (`raus`, `selbstraus`) als gestellte Lage, auch mit Verzug und Verlust auf der Leitung |
+| `runde.html?rolle=alien&menschen=3&lage=pflicht` | eine ganze Runde zum Spielen, jeder Raum, jeder Weg, Garten (`garten`, `hindernis`, `tor`, `ausbruch`), Tunnel (`tunnel`, `tunnellang`, `loch`), Glas (`glas`), Horchen (`lage=horchen`), Spuren (`lage=spuren`), Ausgänge (`ausgang` mit `art=mauerloch\|…` und `stand=frage\|nichts\|gefunden\|bereit\|offen`, `hinaus`), Werkzeuge (`werkzeuge`), Klettern (`klettern`, mit `zieht=1` im Takt), Krachmacher und Streiche (`krach`, `streich`, mit `nr=`), Verstecke (`versteck` mit `art=busch\|schuh\|…`, `nr=`, `quer=1`, `ruht=` Sekunden darin), Reparieren am Ort (`station`, `davor`) und Behaltene (`raus`, `selbstraus`) als gestellte Lage, auch mit Verzug und Verlust auf der Leitung |
 | `minispiele.html?spiel=socken` | die zwölf Minispiele des Alien mit Zeit und Fehlern; `ab=geht\|weg`, `anpfiff=1` |
 | `knacken.html` | die Knackspiele der Menschen, einzeln oder alle nebeneinander |
-| `spiel.html?bild=anleitung` | Anleitung, Übung und Ergebnis mit festem Inhalt; `bild=ergebnis&sieger=beide` für halb gewonnen |
+| `spiel.html?bild=anleitung` | Anleitung, Übung, Warteraum und Ergebnis mit festem Inhalt; `bild=ergebnis&sieger=beide` für halb gewonnen, `bild=warteraum&menschen=5` zu sechst |
 | `mensch.html?bild=jagd` | die Menschen in jedem Zustand, `bild=springt_hinein` und so weiter einzeln |
 
 ## Anzeige und Steuerung
@@ -513,8 +524,8 @@ Grenze ist der Sinn der Anzeige. Alles gilt hochkant wie quer, auch die Minispie
 | … mit **Finger** oder Maus | sie läuft dem Finger nach, ein kurzer Tipp schickt sie hin / zweiter Finger wischt | linke Maustaste halten oder klicken / mit der rechten ziehen; WASD geht weiter |
 | Mensch schleicht | Stick nur halb ziehen, der Knauf wird grün; mit Finger: nah an der Figur bleiben, der Ring wird grün | Umschalt halten |
 | Mensch springt | kleiner Knopf | Leertaste |
-| Mensch tut (hindurch, knacken, befreien, zappeln, Streich) | großer Knopf | E |
-| Mensch klettert | gegen die Hecke laufen; springen heißt loslassen | ebenso |
+| Mensch tut (hindurch, knacken, befreien, zappeln, ziehen, Streich) | großer Knopf | E |
+| Mensch klettert | gegen die Hecke laufen, dabei im Takt auf den großen Knopf; springen heißt loslassen | ebenso, der große Knopf ist E |
 | Mensch schaut auf die Karte | die kleine Karte antippen | M |
 | Knackspiel | auf der Karte tippen, ziehen oder halten | ebenso mit der Maus; Tasten stehen in `jagd/knackspiel/` |
 | Spiel im Glas | die Stelle antippen, wenn der Ring zu ist | ebenso, oder Leertaste |

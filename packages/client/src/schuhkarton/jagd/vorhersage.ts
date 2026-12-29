@@ -11,7 +11,7 @@
  *  - Eine Abweichung verschwindet weich. Was davon übrig bleibt, misst `messung`.
  */
 import { amHohenVorbei, festmacher, GRUND, klemme } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { menschSchritt, wirdGefuehrt, type Vorfall } from '@brauweg/schuhkarton-kern/jagd/bewegung';
+import { imTakt, menschSchritt, wirdGefuehrt, type Vorfall } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import type { Aktion, AlienSicht, Eingabe, Lauffigur, Punkt, Punkt3, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { ALIEN, DT, PANNE, STOERT } from '@brauweg/schuhkarton-kern/jagd/werte';
 
@@ -49,6 +49,9 @@ export interface Eigenbild extends Punkt3 {
 /** Alles in Metern. `letzter`: So weit lag die Figur nach der letzten Bestätigung neben dem gezeigten Ort. */
 export interface Versatzmessung { letzter: number; groesster: number; anzahl: number; ueber5cm: number }
 
+/** Wie es mit dem Ziehen an der Hecke steht. `seit` zählt auch zwischen zwei Takten weiter, `sitzt`: Ein Druck jetzt träfe den Takt. */
+export interface Zug { seit: number; folge: number; sitzt: boolean }
+
 interface Offen { folge: number; eingabe: Eingabe; gesendet: boolean }
 
 export class Vorhersage {
@@ -76,6 +79,11 @@ export class Vorhersage {
 
   /** Die eigene Figur im neuesten gerechneten Takt. */
   get stand(): Lauffigur | null { return this.jetzt; }
+  /** null, solange sie nirgends hängt. */
+  get zug(): Zug | null {
+    const g = this.jetzt?.klettert;
+    return g ? { seit: g.seit + this.rest, folge: g.folge, sitzt: imTakt(g.seit + DT) } : null;
+  }
 
   /** Neue Leitung oder neue Runde. Die Nummern zählen weiter: Eine schon benutzte verwürfe der Server als veraltet. */
   neu(): void {
@@ -102,17 +110,19 @@ export class Vorhersage {
     let stand = figur;
     // Bei kurzer Leitung ist oft nichts offen; dann liegt der Takt davor beim Server, sonst spränge das Bild einen Takt vor.
     this.vorher = alt?.ich.figur && s.takt === alt.takt + 1 ? alt.ich.figur : stand;
-    let aus = this.schuld, letzte = this.letzteGelesen, sprung = false;
+    let aus = this.schuld, letzte = this.letzteGelesen, sprung = false, zug = false;
     for (const o of this.offen) {
       let e = o.eingabe;
       if (o.gesendet && aus > 0) {
-        // Ein Sprung in einer ausgelassenen Nachricht wandert beim Server in die nächste.
+        // Ein Sprung oder ein Zug in einer ausgelassenen Nachricht wandert beim Server in die nächste.
         aus--;
         sprung ||= e.springen && !letzte.springen;
+        zug ||= e.zieht === true;
         letzte = e;
         continue;
       }
       if (o.gesendet) { e = letzte = { ...e, springen: e.springen || sprung }; sprung = false; }
+      if (zug) { e = { ...e, zieht: true }; zug = false; }
       this.vorher = stand;
       stand = menschSchritt(stand, e, DT, this.fest(s), s.dinge).figur;
     }
@@ -157,8 +167,8 @@ export class Vorhersage {
   // -------------------------------------------------------------- Takte
 
   private takt(roh: Eingabe, senden: (a: Aktion) => void, vorfall?: (v: Vorfall, f: Lauffigur) => void): void {
-    const e = { x: roh.x + 0, z: roh.z + 0, springen: roh.springen }, z = this.zuletztGesendet;
-    const steht = e.x === 0 && e.z === 0, gleich = e.x === z.x && e.z === z.z && e.springen === z.springen;
+    const mitZug = roh.zieht ? { zieht: true } : {}, e: Eingabe = { x: roh.x + 0, z: roh.z + 0, springen: roh.springen, ...mitZug }, z = this.zuletztGesendet;
+    const steht = e.x === 0 && e.z === 0, gleich = e.x === z.x && e.z === z.z && e.springen === z.springen && !e.zieht;
     this.stehtGesendet = steht && gleich ? this.stehtGesendet + 1 : 0;
     // „Steht“ geht ein paarmal hinaus, dann nimmt es der Server von selbst an. Schweigen leert dort auch den Stau, der sich
     // nach einer hängenden Leitung bildet; sonst käme jede weitere Eingabe für den Rest der Runde zu spät an.
@@ -167,7 +177,7 @@ export class Vorhersage {
     if (gesendet) {
       this.folge++;
       this.zuletztGesendet = e;
-      senden({ art: 'laufen', x: e.x, z: e.z, springen: e.springen, folge: this.folge });
+      senden({ art: 'laufen', x: e.x, z: e.z, springen: e.springen, ...mitZug, folge: this.folge });
     }
     this.offen.push({ folge: this.folge, eingabe: e, gesendet });
     if (this.offen.length > HOECHSTENS_OFFEN) this.offen.shift();

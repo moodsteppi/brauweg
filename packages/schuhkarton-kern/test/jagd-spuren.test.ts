@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { LACHEN, SCHNEE, aufFleck } from '../src/jagd/arena.js';
 import type { Runde } from '../src/jagd/runde.js';
 import { spurDauer } from '../src/jagd/spuren.js';
-import type { Punkt, Spur } from '../src/jagd/typen.js';
+import type { Menschenzahl, Punkt, Spur } from '../src/jagd/typen.js';
 import { versetze } from '../src/jagd/welt.js';
 import { ALIEN, SPUR, TAKT } from '../src/jagd/werte.js';
 import { gemeldet, raeumeAus, runde, rundeMitAlien, takte } from './jagd-hilfe.js';
@@ -25,7 +25,7 @@ function gehe(r: Runde, von: Punkt, richtung: Punkt, meter: number): void {
   laufe(r, 0, 0);
   r.schritt();
 }
-function frei(menschen: 1 | 2 | 3 = 1): Runde { const r = runde(menschen); raeumeAus(r); return r; }
+function frei(menschen: Menschenzahl = 1): Runde { const r = runde(menschen); raeumeAus(r); return r; }
 
 test('jeder Tritt am Boden bleibt stehen, links und rechts im Wechsel, und trägt, wer es war; im Schnee ist er satt', () => {
   const r = frei();
@@ -113,13 +113,13 @@ test('Spuren verblassen: gewöhnliche nach ' + SPUR.dauer + ' s, satte nach ' + 
 });
 
 test('es gibt höchstens ' + SPUR.plaetze + ' Abdrücke, und der älteste macht dem neuen Platz', () => {
-  const r = frei(3);
-  // Drei rennen im Schnee hin und her, wo jeder Tritt lange bleibt.
-  r.welt.menschen.forEach((f, i) => versetze(f, { x: KUECHE!.x - 3, y: 0, z: KUECHE!.z - 1 + i }));
+  const r = frei(5);
+  // Alle fünf rennen im Schnee hin und her, wo jeder Tritt lange bleibt.
+  r.welt.menschen.forEach((f, i) => versetze(f, { x: KUECHE!.x - 3, y: 0, z: KUECHE!.z - 1 + i * 0.6 }));
   let meiste = 0, n = 0;
   for (; n < 40 * TAKT; n++) {
     const hin = Math.floor(n / 24) % 2 === 0 ? 1 : -1;
-    for (const sitz of [1, 2, 3]) laufe(r, hin, 0, false, sitz);
+    for (const sitz of [1, 2, 3, 4, 5]) laufe(r, hin, 0, false, sitz);
     r.schritt();
     meiste = Math.max(meiste, da(r).length);
   }

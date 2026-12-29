@@ -1,6 +1,6 @@
 /**
  * Misst den Ausgleich der Fangjagd: Bots gegen Bots, je Besetzung. Aufruf nach dem Bauen:
- * `node dist/test/jagd-ausgleich-simulation.js [Runden] [--menschen 1,2,3] [--staerke mittel] [--alien schwer]
+ * `node dist/test/jagd-ausgleich-simulation.js [Runden] [--menschen 1,2,3,4,5] [--staerke mittel] [--alien schwer]
  *  [--faeden 6] [--ab 1] [--setze '{"JAGD.geduld":4,"JE_ZAHL.1.riegel":4}']`.
  *
  * Ohne `--staerke` nur mittel, denn im Spiel laufen Bots immer auf mittel. `--staerke leicht,mittel,schwer` rechnet alle drei;
@@ -15,12 +15,12 @@ import { botAlienMit } from '../src/jagd/bots/alien.js';
 import { DURCHGAENGE, imKleinhaus, versteckBei } from '../src/jagd/arena.js';
 import { botMenschMit } from '../src/jagd/bots/mensch.js';
 import * as BOTWERTE from '../src/jagd/bots/werte.js';
-import type { BotKontext, Endgrund, Ereignis, MenschId, Regelteil } from '../src/jagd/typen.js';
+import type { BotKontext, Endgrund, Ereignis, Menschenzahl, MenschId, Regelteil } from '../src/jagd/typen.js';
 import { siehtMensch } from '../src/jagd/sicht.js';
 import * as WERTE from '../src/jagd/werte.js';
 import { runde } from './jagd-hilfe.js';
 
-type Menschenzahl = 1 | 2 | 3;
+
 type Staerke = BOTWERTE.Staerke;
 interface Auftrag { menschen: Menschenzahl; staerke: Staerke; alien: Staerke; startwert: number }
 interface Befund {
@@ -178,7 +178,7 @@ if (!isMainThread) {
   setPriority(constants.priority.PRIORITY_BELOW_NORMAL);
   const wahl = (name: string, sonst: string): string => { const i = process.argv.indexOf(`--${name}`); return i < 0 ? sonst : process.argv[i + 1]!; };
   const anzahl = Number(process.argv[2] ?? 100), ab = Number(wahl('ab', '1')), zahlen = JSON.parse(wahl('setze', '{}')) as Record<string, unknown>;
-  const besetzungen = wahl('menschen', '1,2,3').split(',').map((s) => Number(s) as Menschenzahl), staerken = wahl('staerke', 'mittel').split(',') as Staerke[];
+  const besetzungen = wahl('menschen', '1,2,3,4,5').split(',').map((s) => Number(s) as Menschenzahl), staerken = wahl('staerke', 'mittel').split(',') as Staerke[];
   setze(zahlen);
   const auftraege: Auftrag[] = [];
   for (let i = 0; i < anzahl; i++) for (const staerke of staerken) for (const menschen of besetzungen) auftraege.push({ menschen, staerke, alien: wahl('alien', staerke) as Staerke, startwert: ab + i });

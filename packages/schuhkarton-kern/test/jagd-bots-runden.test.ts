@@ -4,14 +4,14 @@ import { test } from 'node:test';
 import { ABLAGEN, DURCHGAENGE, WERKZEUG_FUER, raumBei } from '../src/jagd/arena.js';
 import { FLUCHT, STAERKEN, type Staerke } from '../src/jagd/bots/werte.js';
 import type { Runde } from '../src/jagd/runde.js';
-import type { AusgangArt } from '../src/jagd/typen.js';
+import type { AusgangArt, Menschenzahl } from '../src/jagd/typen.js';
 import { ALIEN, DT, RUNDE } from '../src/jagd/werte.js';
 import { botsVon, lausche, mit } from './jagd-bots-hilfe.js';
 import { runde, takte } from './jagd-hilfe.js';
 import { stufe } from './jagd-spiele-hilfe.js';
 
 /** Eine Runde ohne Hand, bis alle draußen sind oder die Zeit um ist. */
-function ohneAlien(menschen: 1 | 2 | 3, startwert: number, staerke: Staerke, vorher: (r: Runde) => void = () => {}): Runde {
+function ohneAlien(menschen: Menschenzahl, startwert: number, staerke: Staerke, vorher: (r: Runde) => void = () => {}): Runde {
   const r = runde(menschen, startwert, true);
   r.setzeBot(0, false);
   mit(r, 'mittel', staerke);
@@ -46,7 +46,7 @@ test('auch wenn nur ein Ausgang nicht vernagelt ist, findet er ihn und sein Werk
 
 // ---------------------------------------------------------------- Ganze Runden
 
-for (const menschen of [1, 2, 3] as const) test(`${menschen} gegen das Alien, ganze Runden: Niemand steht grundlos länger als 6 s, und kein Takt dauert zu lange`, () => {
+for (const menschen of [1, 2, 3, 4, 5] as const) test(`${menschen} gegen das Alien, ganze Runden: Niemand steht grundlos länger als 6 s, und kein Takt dauert zu lange`, () => {
   let kosten = Infinity, faenge = 0;
   for (let s = 1; s <= 2; s++) {
     const r = runde(menschen, s, true), neu = lausche(r), steht = r.welt.menschen.map((f) => ({ x: f.x, y: f.y, z: f.z, ohne: 0, hand: 0 }));

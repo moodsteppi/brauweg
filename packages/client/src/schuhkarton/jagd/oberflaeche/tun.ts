@@ -19,6 +19,8 @@ export type TatArt =
   | DurchgangArt
   /** Unter einem Loch: die Leiter wieder hinauf. */
   | 'hinauf'
+  /** An der Hecke: mit den Armen nachhelfen. */
+  | 'ziehen'
   /** Streiche, die das Alien ärgern: Lichtschalter, Tellerregal, Wasserhahn. */
   | 'licht' | 'klirren' | 'hahn'
   /** Hier geht gerade nichts: kein Knopf. */
@@ -79,6 +81,7 @@ export function wasTutTun(sicht: Sicht, ich: MenschSicht): Tat {
   // Durch die Luft geflogen und noch nicht wieder auf den Beinen, oder mitten im Satz ins Versteck: Das ist auch ein Weg, auf dem kein Knopf etwas bewirkt.
   if (ich.gang !== null || ich.zustand === 'geworfen' || ich.zustand === 'schluepft') return tat('unterwegs');
 
+  if (ich.zustand === 'klettert') return tat('ziehen');
   const wirkung = wirkungVonTun(ringsum(sicht, ich));
   if (!wirkung) return tat('nichts');
   switch (wirkung.art) {

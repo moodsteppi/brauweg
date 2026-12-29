@@ -50,13 +50,18 @@
 .sk-platz svg.sk-figur { margin-bottom: 0; min-height: 0; transition: transform 0.15s; }
 .sk button.sk-platz:hover:not(:disabled) svg.sk-figur { transform: translateY(-6px); }
 .sk-platz > b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 18px; font-weight: 900; line-height: 24px; }
-.sk-platz-lage { font-size: 15px; font-weight: 700; line-height: 22px; }
+.sk-platz-lage { font-size: 15px; font-weight: 700; line-height: 22px; white-space: normal; }
 .sk-platz-lage[data-bereit]::before { content: '✓ '; font-weight: 900; }
 .sk-platz[data-weg] svg.sk-figur { opacity: 0.45; }
+/* Zu fünft und zu sechst rücken sie zusammen; hochkant stehen sie in zwei Reihen (unten). */
+.sk-buehne:is([data-zahl='5'], [data-zahl='6']) { gap: clamp(2px, 1.2vw, 28px); }
+.sk .sk-buehne:is([data-zahl='5'], [data-zahl='6']) .sk-platz { flex-basis: clamp(90px, 15vw, 260px); grid-template-rows: minmax(0, 1fr) 24px 32px; padding-inline: 1px; }
+.sk .sk-buehne:is([data-zahl='5'], [data-zahl='6']) .sk-platz-lage { font-size: 14px; line-height: 16px; text-align: center; }
+.sk .sk-buehne:is([data-zahl='5'], [data-zahl='6'])::before { height: 92px; }
 .sk .sk-buehne-satz { min-height: 24px; padding: 10px 16px 0; font-size: 18px; text-align: center; }
 .sk-raumfuss { justify-content: center; padding: 8px var(--rechts) var(--unten) var(--links); }
 .sk-raumfuss .sk-schalter > span { margin-right: 6px; font-weight: 800; }
-.sk-raumfuss .sk-schalter button { min-width: 52px; }
+.sk-raumfuss .sk-schalter button { min-width: 48px; padding-inline: 10px; }
 .sk .sk-los[aria-checked='true'] { background: var(--tinte); color: var(--creme); opacity: 1; }
 .sk-raumfuss .sk-riesig { min-width: min(280px, 30vw); margin-left: clamp(8px, 4vw, 48px); }
 
@@ -84,6 +89,11 @@
   .sk-raumcode small { display: none; }
   .sk-raumkopf { gap: 6px; }
   .sk .sk-raumkopf button { padding: 8px 12px; }
+  /* Fünf Zahlen, das Los und der große Knopf in einer Zeile. */
+  .sk-raumfuss { gap: 6px; }
+  .sk-raumfuss .sk-schalter { gap: 0; }
+  .sk .sk-raumfuss .sk-schalter button { min-width: 44px; padding-inline: 6px; }
+  .sk-raumfuss .sk-riesig { min-width: 0; flex: 1 1 0; margin-left: 4px; }
 }
 @media (orientation: portrait) {
   .sk-eingang { grid-template: auto auto / minmax(0, 1fr); align-content: start; gap: 8px; padding: calc(var(--oben) + 48px) var(--rechts) var(--unten) var(--links); }
@@ -98,6 +108,11 @@
   .sk .sk-platz { flex: 1 1 0; padding: 0 2px; grid-template: minmax(0, 1fr) 24px 34px / minmax(0, 1fr); }
   .sk .sk-platz[aria-checked='true'] { flex-grow: 1.4; }
   .sk .sk-platz-lage { font-size: 14px; line-height: 16px; text-align: center; }
+  /* Drei nebeneinander, jede Reihe mit ihrem eigenen Tisch; zu fünft stehen die zwei der zweiten Reihe in der Mitte. */
+  .sk .sk-buehne:is([data-zahl='5'], [data-zahl='6']) { display: grid; grid-template: repeat(2, minmax(0, 1fr)) / repeat(6, minmax(0, 1fr)); gap: 0; align-content: stretch; background: linear-gradient(to top, var(--blaugrau) 74px, var(--tinte) 74px 77px, transparent 77px) 0 0 / 100% 50%; }
+  .sk .sk-buehne:is([data-zahl='5'], [data-zahl='6'])::before { display: none; }
+  .sk .sk-buehne:is([data-zahl='5'], [data-zahl='6']) .sk-platz { grid-column: span 2; min-height: 0; grid-template-rows: minmax(0, 1fr) 22px 32px; padding-bottom: 8px; }
+  .sk .sk-buehne[data-zahl='5'] .sk-platz:nth-child(4) { grid-column: 2 / span 2; }
   .sk-raumfuss { flex-wrap: wrap; }
   .sk-raumfuss .sk-riesig { flex: 1 1 100%; margin: 0; }
   .sk-freunde { grid-template: auto minmax(0, 1fr) auto / 1fr; }

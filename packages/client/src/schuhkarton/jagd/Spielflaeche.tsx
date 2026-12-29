@@ -46,6 +46,7 @@ export function Spielflaeche({ rolle, verbunden, ablauf, tu, onVerlassen, onSzen
     blick: () => ({ gier: szene.current?.kameraMensch.gier ?? 0, uebersicht: szene.current?.kameraAlien.uebersicht ?? false }),
     gehoert: () => gehoert.current,
     imBild: (ort) => szene.current?.imBild(ort) ?? null,
+    zug: () => ablauf.vorhersage.zug,
   }));
 
   useEffect(() => {
@@ -121,7 +122,7 @@ export function Spielflaeche({ rolle, verbunden, ablauf, tu, onVerlassen, onSzen
     <div ref={rahmen} className="sk-spiel" data-rolle={rolle} data-guete={guete}>
       <div className="sk-flaeche" ref={flaeche} />
       {ohneBild && <p className="sk-meldung" role="alert">{t('schuhkarton.spiel.ohneWebgl')}</p>}
-      <Anzeige quelle={quelle} verbunden={verbunden} knackt={knackt} tu={tu} springen={(an) => ablauf.springen(an)}
+      <Anzeige quelle={quelle} verbunden={verbunden} knackt={knackt} tu={tu} springen={(an) => ablauf.springen(an)} onZiehen={() => ablauf.ziehe()}
         onGreifen={() => szene.current?.greifeNaechsten()} onSchlag={() => ablauf.schlage()} onHorchen={() => ablauf.horche()} onReparieren={(spiel) => ablauf.repariere(spiel)}
         onUebersicht={(an) => { if (szene.current) szene.current.kameraAlien.uebersicht = an; }} onVerlassen={onVerlassen} />
       {stelle && <Knackspiel stelle={stelle} zeit={zeit} schicke={(zug) => ablauf.knackzug(zug)} onWeg={laufeWeg} />}

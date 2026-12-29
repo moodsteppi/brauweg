@@ -1,7 +1,8 @@
 /**
  * Unter dem Haus: vier Tunnelnetze, in denen man wirklich läuft, doppelt so schnell wie oben.
  *
- * Hinunter und hinauf geht es nur durch die Löcher. Nicht jedes hängt mit jedem zusammen: Jedes Netz verbindet drei oder vier, in einer
+ * Hinunter und hinauf geht es nur durch die Löcher. Dicht neben jedem Glas ist eines (GLASLOECHER in arena.ts): Wer frei wird, verschwindet darin, sonst
+ * wartete das Alien daneben und finge ihn gleich wieder. Nicht jedes hängt mit jedem zusammen: Jedes Netz verbindet drei oder vier, in einer
  * Reihe oder um eine Kreuzung, und wer unten ist, sucht sich aus, wo er wieder herauskommt. Die Netze berühren einander nie. Unten sieht
  * und greift einen niemand; horcht das Alien aber, spürt es jeden dort unten, auch wer stillhält (horchen.ts).
  */
@@ -19,14 +20,14 @@ interface Tunnelnetz {
   strecken: readonly (readonly [number, number])[];
 }
 export const TUNNELNETZE: readonly Tunnelnetz[] = [
-  // Drei in einer Reihe: aus der Kammer im kleinen Haus ins Schlafzimmer, an zwei Stellen.
-  { loecher: [{ x: 6.2, z: 35.8 }, { x: 13.6, z: 17.4 }, { x: 25.2, z: 11.6 }], dazwischen: [{ x: 8.0, z: 27.6 }, { x: 20.0, z: 15.6 }], strecken: [[0, 3], [3, 1], [1, 4], [4, 2]] },
-  // Noch eine Reihe: aus der Stube des kleinen Hauses in die Küche und bis ans andere Ende.
-  { loecher: [{ x: 19.6, z: 42.0 }, { x: 43.4, z: 43.4 }, { x: 61.8, z: 40.6 }], dazwischen: [{ x: 31.0, z: 41.4 }, { x: 53.0, z: 41.0 }], strecken: [[0, 3], [3, 1], [1, 4], [4, 2]] },
-  // Die große Kreuzung unter der Mitte: in jedes Zimmer eines.
-  { loecher: [{ x: 31.6, z: 28.6 }, { x: 37.4, z: 20.6 }, { x: 45.6, z: 28.4 }, { x: 20.4, z: 20.6 }], dazwischen: [{ x: 35.0, z: 24.8 }, { x: 27.6, z: 23.4 }], strecken: [[0, 4], [1, 4], [2, 4], [3, 5], [5, 4]] },
-  // Eine Gabelung im Osten: zwei Löcher in der Werkstatt, eines in der Küche.
-  { loecher: [{ x: 62.0, z: 18.6 }, { x: 47.4, z: 13.4 }, { x: 54.4, z: 28.9 }], dazwischen: [{ x: 55.0, z: 19.6 }], strecken: [[0, 3], [1, 3], [2, 3]] },
+  // Vier in einer Reihe: aus der Kammer im kleinen Haus ins Schlafzimmer, dort an drei Stellen, die mittlere am Glas.
+  { loecher: [{ x: 6.2, z: 35.8 }, { x: 13.6, z: 17.4 }, { x: 20.5, z: 14.05 }, { x: 25.2, z: 11.6 }], dazwischen: [{ x: 8.0, z: 27.6 }], strecken: [[0, 4], [4, 1], [1, 2], [2, 3]] },
+  // Noch eine Reihe: aus der Stube des kleinen Hauses in die Küche, dort am Glas vorbei und bis ans andere Ende.
+  { loecher: [{ x: 19.6, z: 42.0 }, { x: 43.4, z: 43.4 }, { x: 52.5, z: 37.35 }, { x: 61.8, z: 40.6 }], dazwischen: [{ x: 31.0, z: 41.4 }], strecken: [[0, 4], [4, 1], [1, 2], [2, 3]] },
+  // Die große Kreuzung unter der Mitte: in jedes Zimmer eines, im Wohnzimmer am Glas.
+  { loecher: [{ x: 28.36, z: 33.06 }, { x: 37.4, z: 20.6 }, { x: 45.6, z: 28.4 }, { x: 20.4, z: 20.6 }], dazwischen: [{ x: 35.0, z: 24.8 }, { x: 27.6, z: 23.4 }], strecken: [[0, 4], [1, 4], [2, 4], [3, 5], [5, 4]] },
+  // Eine Gabelung im Osten: zwei Löcher in der Werkstatt, eines davon am Glas, und eines in der Küche.
+  { loecher: [{ x: 62.0, z: 18.6 }, { x: 47.93, z: 11.68 }, { x: 54.4, z: 28.9 }], dazwischen: [{ x: 55.0, z: 19.6 }], strecken: [[0, 3], [1, 3], [2, 3]] },
 ];
 /** Alle Löcher der Reihe nach; so sind auch die ersten Einträge in DURCHGAENGE gezählt. */
 export const LOECHER: readonly (Punkt & { netz: number })[] = TUNNELNETZE.flatMap((n, netz) => n.loecher.map((l) => ({ ...l, netz })));

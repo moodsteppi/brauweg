@@ -191,8 +191,8 @@ export interface Knack {
 
 export type Rolle = 'alien' | 'mensch';
 /** Nummer der Figur, zugleich ihre Farbe. */
-export type MenschId = 0 | 1 | 2;
-export type Menschenzahl = 1 | 2 | 3;
+export type MenschId = 0 | 1 | 2 | 3 | 4;
+export type Menschenzahl = 1 | 2 | 3 | 4 | 5;
 
 export interface SitzVorgabe { rolle: Rolle; name: string; bot: boolean }
 export interface Sitz {
@@ -232,8 +232,21 @@ export type MenschZustand =
   // Schreiben Regelteile. Die Bewegung rührt die Figur nicht an, bis der Zustand ein anderer ist.
   | 'zappelt' | 'im_glas' | 'jubelt';
 
-/** Eine Eingabe für einen Takt. `springen` heißt: Der Knopf ist unten. Ein Sprung beginnt nur beim Herunterdrücken. */
-export interface Eingabe extends Punkt { springen: boolean }
+/**
+ * Eine Eingabe für einen Takt. `springen` heißt: Der Knopf ist unten. Ein Sprung beginnt nur beim Herunterdrücken. `zieht`: In genau diesem
+ * Takt kam ein Druck auf den großen Knopf; er zählt nur beim Klettern (KLETTERN.zug).
+ */
+export interface Eingabe extends Punkt { springen: boolean; zieht?: boolean }
+
+/** Hängt an einer griffigen Wand; die Richtung zeigt zu ihr hin (Länge 1). */
+export interface Kletterhalt extends Punkt {
+  /** Sekunden seit dem letzten Zug oder seit sie sich festhält. */
+  seit: number;
+  /** So viele Meter bringt der letzte Zug sie noch hinauf. */
+  schwung: number;
+  /** So viele Züge saßen hintereinander im Takt. */
+  folge: number;
+}
 
 /** Unterwegs durch einen Durchgang. Der Weg liegt fest, gangOrt() in arena.ts rechnet aus dem Rest den Ort. */
 export interface Gang {
@@ -270,8 +283,8 @@ export interface Lauffigur extends Punkt3 {
   /** Höchste Kante, die sie in diesem Flug noch greifen darf. */
   kanteBis: number;
   hochzug: { von: Punkt3; nach: Punkt3; rest: number; dauer: number } | null;
-  /** Hängt an einer griffigen Wand; die Richtung zeigt zu ihr hin (Länge 1). Von hier geht es nur hinauf, oder man lässt los. */
-  klettert: Punkt | null;
+  /** Hängt an einer griffigen Wand. Von hier geht es nur hinauf, oder man lässt los. */
+  klettert: Kletterhalt | null;
   gang: Gang | null;
   schlupf: Schlupf | null;
   /** In diesem Ding steckt sie; null = in keinem. */
@@ -532,7 +545,7 @@ export type MenschAktion =
    * Laufrichtung, Länge höchstens 1, und ob der Sprungknopf unten ist. Halb gedrückt ist geschlichen. Mit `folge` (Geräte):
    * genau ein Takt Weg je Nachricht, bestätigt über Sicht.ich.ack. Ohne `folge` (Bots): gilt bis zur nächsten.
    */
-  | { art: 'laufen'; x: number; z: number; springen: boolean; folge?: number }
+  | { art: 'laufen'; x: number; z: number; springen: boolean; zieht?: boolean; folge?: number }
   /** Der große Knopf: befreien, knacken, hindurch. Ein Druck genügt. */
   | { art: 'tun' }
   | { art: 'zappeln' }

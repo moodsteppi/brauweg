@@ -1,4 +1,4 @@
-import { ABLAGEN, DURCHGAENGE, KAESTEN, OEFFNUNG, STATIONEN, WAENDE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { ABLAGEN, DURCHGAENGE, GLAESER, KAESTEN, OEFFNUNG, STATIONEN, WAENDE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { GARTENTORE } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { LOECHER, TIEFE } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
@@ -330,6 +330,20 @@ describe('Unter der Erde und im Garten', () => {
     // Zu dem, wohin schon der Wegpunkt führt, zeigt kein zweiter.
     for (const art of ['klappe', 'fenster', 'luke'] as const) werkzeug(s, art);
     expect(blass()).toEqual([false, false]);
+  });
+  it('nur solange das Alien jemanden trägt, zeigen Zeichen zu allen Gläsern, das nächste zuerst; die Ausgänge schweigen so lange', () => {
+    const a = ruheAlien(), glaeser = (): number[] => lage(a).alien!.glaeser;
+    expect(glaeser()).toEqual([]);
+    a.alien.traegt = { id: 0, seit: a.zeit };
+    for (const g of GLAESER) {
+      Object.assign(a.alien.hand, { x: g.x + 1, z: g.z });
+      expect(glaeser()[0]).toBe(g.nr);
+      expect([...glaeser()].sort()).toEqual(GLAESER.map((x) => x.nr));
+    }
+    expect(lage(a).auswege).toEqual([]);
+    // Im Minispiel gehört der Schirm dem Minispiel, und die Menschen sehen davon nichts.
+    pflicht(a, 'geht'); expect(glaeser()).toEqual([]);
+    const m = frischeSicht('mensch'); m.alien.traegt = { id: 1, seit: 0 }; expect(lage(m).alien).toBeNull();
   });
   it('auch zu einem Werkzeug, das daliegt, zeigt ein Pfeil, beim Alien nicht; ist es aufgehoben, ist er weg', () => {
     const s = frischeSicht('mensch'), a = frischeSicht('alien');

@@ -49,7 +49,8 @@ export const RIESENBAU: Partial<Record<MoebelArt, Bau>> = {
         k.polster(rundeck(sitz - 0.04, 1.2, 0.45), [[1, h - 0.1], [1.02, h + 1.4], [0.96, h + 2.4], [0.7, h + 2.7]], hell);
         for (const x of [-1, 1]) k.bei(lage(x * sitz * 0.24, h + 1.5, 0.62), () => k.kugel(0.16, 7, { farbe: FARBE.senf, linie: 1 }));
       });
-      k.bei(lage(-b / 2 + arm + 1.3, h + 0.9, 0.2, 0.3, -0.5, 0.2), () => k.bei(lage(0, 0, 0, 0, R), () => k.polster(rundeck(2.1, 2.1, 0.3), [[0.8, -0.4], [1, 0], [0.8, 0.4]], { farbe: FARBE.senf, muster: 'karo', linie: 1.3 })));
+      // Auf der Armlehne: Auf dem Sitz stehen die Körbchen.
+      k.bei(lage((arm - b) / 2, h + 1.42, 0.5, 0.35), () => k.polster(rundeck(1.7, 1.7, 0.3), [[0.8, -0.34], [1, 0], [0.8, 0.34]], { farbe: FARBE.senf, muster: 'karo', linie: 1.3 }));
     });
   },
 

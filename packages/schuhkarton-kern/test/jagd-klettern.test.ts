@@ -6,6 +6,7 @@ import { lauffigurVon } from '../src/jagd/bewegung.js';
 import { HINDERNISSE } from '../src/jagd/grund.js';
 import type { Lauffigur, Punkt } from '../src/jagd/typen.js';
 import { versetze, wirfUm } from '../src/jagd/welt.js';
+import { zufallAus } from '../src/zufall.js';
 import { ALIEN, DT, KANTE, KLETTERN, MENSCH, TAKT } from '../src/jagd/werte.js';
 import { E, HAUS, fehlerhaft, gemeldet, greife, handUeber, rundeMitAlien, spiele, takte } from './jagd-hilfe.js';
 
@@ -53,6 +54,33 @@ test('wer anspringt, spart sich das erste Stück; zu spät gedrückt zählt auch
   const spaet = bis((_t, f) => { if (f.klettert) hing++; return hing >= 3 && hing < 6; });
   assert.ok(mit < ohne - 0.5 * TAKT, `${mit} gegen ${ohne}`);
   assert.ok(spaet < ohne - 0.4 * TAKT, `${spaet} gegen ${ohne}`);
+});
+
+/** Sekunden an der Wand, wenn man so oft drückt; `alle` 0 = nie. */
+const oben = (drueckt: (seit: number, t: number) => boolean): number => {
+  let hing = 0;
+  spiele(EINE.start, 6 * TAKT, (t, f) => { if (f.klettert) hing++; return { ...lauf(f.y > 2.4 && f.amBoden ? { x: 0, z: 0 } : EINE.hin), zieht: f.klettert !== null && drueckt(f.klettert.seit + DT, t) }; });
+  return hing * DT;
+};
+
+test('Ziehen bringt einen schneller hinauf: im Takt am meisten, Hämmern etwas, und wer nichts drückt, verliert nichts', () => {
+  const { von, bis } = KLETTERN.zug.takt, ohne = oben(() => false), takt = oben((seit) => seit >= (von + bis) / 2 - DT), gehaemmert = oben((_, t) => t % 3 === 0), jederTakt = oben(() => true), zuSpaet = oben((seit) => seit >= bis + 0.3);
+  assert.ok(Math.abs(ohne - (EINE.h.y - KANTE.arme) / KLETTERN.hinauf) < 0.2);
+  assert.ok(takt < ohne * 0.68 && takt > ohne * 0.5, `im Takt ${takt} statt ${ohne}`);
+  assert.ok(gehaemmert < ohne * 0.85 && gehaemmert > takt * 1.15, `gehämmert ${gehaemmert}, im Takt ${takt}`);
+  // Auch ein Gerät, das in jedem Takt drückt, ist nicht schneller als jemand, der den Takt trifft.
+  assert.ok(jederTakt > takt * 1.1, `${jederTakt}`);
+  assert.ok(zuSpaet > takt * 1.2 && zuSpaet < ohne, `${zuSpaet}`);
+});
+
+test('auch ohne Stick zieht einen ein Zug hinauf, und er endet nie über der Kante; am Boden bewirkt er nichts', () => {
+  const f = haengt(1.6), { verlauf } = spiele(f, 8, (t) => ({ ...E(), zieht: t === 0 }));
+  const hoch = verlauf.at(-1)!.y - f.y;
+  assert.ok(Math.abs(hoch - KLETTERN.zug.gut) < 1e-6 || Math.abs(hoch - KLETTERN.zug.sonst) < 1e-6, `${hoch}`);
+  const zufall = zufallAus(3);
+  for (const { start, hin } of WAENDE) for (const g of spiele(start, 6 * TAKT, () => ({ ...lauf(hin, zufall() < 0.02), zieht: zufall() < 0.3 })).verlauf) assert.equal(fehlerhaft(g), null);
+  const boden = { x: 5, y: 0, z: -4 }, nie = spiele(boden, 20, () => E()).f;
+  assert.deepEqual(spiele(boden, 20, () => ({ ...E(), zieht: true })).f, nie);
 });
 
 test('Springen lässt los: Sie fällt bis auf den Boden und greift dabei nicht wieder zu', () => {

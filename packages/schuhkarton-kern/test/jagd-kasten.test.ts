@@ -20,7 +20,7 @@ function oeffne(r: Runde, nr: number, wer: readonly number[]): void {
 }
 
 test('ausgelost: So viele Kästchen, wie die Leute brauchen, sind zu, und jedes kommt gleich oft dran', () => {
-  for (const menschen of [1, 2, 3] as const) {
+  for (const menschen of [1, 2, 3, 4, 5] as const) {
     const zahlen = zahlenFuer(menschen), zu = new Map<number, number>(), n = 300;
     assert.ok(zahlen.schluessel < zahlen.kaesten && zahlen.kaesten <= KAESTEN.length, 'Mindestens eines darf man auslassen.');
     for (let s = 1; s <= n; s++) {
@@ -72,7 +72,7 @@ test('ein leeres und ein geplündertes Kästchen rührt niemand mehr an', () => 
 });
 
 test('das Alien weiß, wie viele Schlüssel da sind, aber nicht, wo gearbeitet wurde, bis es hinsieht', () => {
-  for (const menschen of [1, 2, 3] as Menschenzahl[]) {
+  for (const menschen of [1, 2, 3, 4, 5] as Menschenzahl[]) {
     const r = rundeMitAlien(menschen), { kaesten, schluessel } = r.welt, [a, b, c] = kaesten.filter((k) => k.zustand === 'zu'), riegel = a!.riegel;
     Object.assign(a!, { zustand: 'offen', auf: riegel, fortschritt: 1 });
     Object.assign(b!, { auf: 1, fortschritt: 0.5 });

@@ -1,6 +1,6 @@
 /**
- * Die vier Figuren als Zeichnung, passend zu den Modellen im Spiel: gleiche Farben, gleiche Erkennungszeichen
- * (Schal, Dutts, Zipfelmütze, Ringelärmel). Alles sind Gruppen, damit Warteraum, Anleitung und Ergebnis
+ * Alle Figuren als Zeichnung, passend zu den Modellen im Spiel: gleiche Farben, gleiche Erkennungszeichen
+ * (Schal, Dutts, Zipfelmütze, Südwester, Locken mit Haarband, Ringelärmel). Alles sind Gruppen, damit Warteraum, Anleitung und Ergebnis
  * dieselbe Zeichnung in ihre Szenen stellen. Farben stehen in den Teilen selbst, nicht im CSS: Das Titelbild
  * wird daraus als einzelne Datei geschrieben.
  */
@@ -10,9 +10,11 @@ import type { MenschId } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { FARBE, MENSCHFARBE } from '../../farben';
 
-const HAUT = ['#f0c79c', '#d99a6c', '#b97a50'] as const;
-const HOSE = ['#3b4353', '#6b2f4b', '#4a3a33'] as const;
-const SCHUH = ['#fbf7ec', '#dba63c', '#7a3358'] as const;
+const HAUT = ['#f0c79c', '#d99a6c', '#b97a50', '#eab98c', '#a8714e'] as const;
+const HOSE = ['#3b4353', '#6b2f4b', '#4a3a33', '#3a4a58', FARBE.flieder] as const;
+const SCHUH = ['#fbf7ec', '#dba63c', '#7a3358', '#3f6b78', FARBE.terrakotta] as const;
+/** Kragen, Taschen und Hutnaht am Regenmantel; Locken und Haarband. */
+const NAHT = '#b57a1f', LOCKEN = '#4d3034', HAARBAND = '#b3a4f5';
 const ALIEN = { hell: '#a65c80', tief: '#5d2545', tupfen: '#bb7d99', wange: '#d0707a' } as const;
 const STRICH = { stroke: FARBE.tinte, strokeWidth: 3, strokeLinejoin: 'round', strokeLinecap: 'round' } as const;
 
@@ -39,6 +41,22 @@ function Arm({ von, bis, farbe, haut }: { von: [number, number]; bis: [number, n
   );
 }
 
+/** Was hinter Kopf und Schultern liegt: die Nackenkrempe und die Lockenwolke. */
+const Hinterkopf = ({ id }: { id: MenschId }): ReactNode => {
+  if (id === 3) return <path d="M-41 -105C-37 -88 -20 -79 0 -79C20 -79 37 -88 41 -105Z" fill={NAHT} {...STRICH} />;
+  if (id === 4) return <path d="M-29 -84a13 13 0 0 1 -9 -20a13 13 0 0 1 4 -22a14 14 0 0 1 20 -15a14.5 14.5 0 0 1 28 0a14 14 0 0 1 20 15a13 13 0 0 1 4 22a13 13 0 0 1 -9 20Z" fill={LOCKEN} {...STRICH} />;
+  return null;
+};
+/** Die Latzhose liegt über dem hellen Hemd. */
+const Latz = (): ReactNode => (
+  <>
+    <path d="M-8 -64L-11 -76M8 -64L11 -76" fill="none" stroke={FARBE.tinte} strokeWidth="7.5" />
+    <path d="M-8 -64L-11 -76M8 -64L11 -76" fill="none" stroke={FARBE.flieder} strokeWidth="3.5" />
+    <path d="M-20 -50L-10.5 -52V-65H10.5V-52L20 -50L22 -36Q0 -28 -22 -36Z" fill={FARBE.flieder} {...STRICH} />
+    <path d="M-7 -61H-6.9M7 -61H6.9" stroke={FARBE.creme} strokeWidth="4" strokeLinecap="round" />
+  </>
+);
+
 const Haar = ({ id }: { id: MenschId }): ReactNode => {
   if (id === 0) return (
     <path d="M-27 -101C-30 -122 -16 -133 -4 -131C-6 -140 4 -145 9 -139C8 -136 9 -133 12 -130C24 -126 29 -114 27 -101C20 -104 17 -112 14 -116C6 -110 -8 -109 -16 -113C-20 -110 -22 -104 -27 -101Z" fill="#6b4630" {...STRICH} />
@@ -48,6 +66,20 @@ const Haar = ({ id }: { id: MenschId }): ReactNode => {
       <circle cx="-22" cy="-127" r="11" fill="#3a2430" {...STRICH} />
       <circle cx="22" cy="-127" r="11" fill="#3a2430" {...STRICH} />
       <path d="M-28 -98C-31 -120 -16 -131 0 -131C16 -131 31 -120 28 -98C22 -104 20 -110 18 -114C8 -110 -8 -110 -18 -114C-20 -110 -22 -104 -28 -98Z" fill="#3a2430" {...STRICH} />
+    </>
+  );
+  if (id === 3) return (
+    <>
+      <path d="M-28 -96C-30 -112 -16 -120 0 -120C16 -120 30 -112 28 -96C24 -102 22 -106 18 -109C8 -106 -8 -106 -18 -109C-22 -106 -24 -102 -28 -96Z" fill="#4a3230" {...STRICH} />
+      <path d="M-26 -114C-26 -138 -12 -145 0 -145C12 -145 26 -138 26 -114Z" fill={FARBE.senf} {...STRICH} />
+      <path d="M0 -143V-120" fill="none" stroke={NAHT} strokeWidth="4" />
+      <path d="M-42 -104C-36 -118 -18 -124 0 -124C18 -124 36 -118 42 -104C30 -108 16 -112 0 -112C-16 -112 -30 -108 -42 -104Z" fill={FARBE.senf} {...STRICH} />
+    </>
+  );
+  if (id === 4) return (
+    <>
+      <path d="M-20 -108a6.5 6.5 0 0 1 9 -9a7.5 7.5 0 0 1 11 -2a7.5 7.5 0 0 1 11 2a6.5 6.5 0 0 1 9 9a6.5 6.5 0 0 1 -11 1a8 8 0 0 1 -9 0a8 8 0 0 1 -9 0a6.5 6.5 0 0 1 -11 -1Z" fill={LOCKEN} {...STRICH} />
+      <path d="M-30 -100C-30 -122 -14 -131 0 -131C14 -131 30 -122 30 -100L22.5 -102C22 -115 12 -121.5 0 -121.5C-12 -121.5 -22 -115 -22.5 -102Z" fill={HAARBAND} {...STRICH} />
     </>
   );
   return (
@@ -69,10 +101,11 @@ export function MenschG({ id, x = 0, y = 0, s = 1, haltung = 'steht', miene = 'f
       <path d="M-20 -4V-34H-27C-31 -48 -26 -66 -17 -72C-32 -84 -34 -108 -20 -121C-8 -132 8 -132 20 -121C34 -108 32 -84 17 -72C26 -66 31 -48 27 -34H20V-4Q10 1 3 -4V-26H-3V-4Q-10 1 -20 -4Z" fill="#dccfae" stroke="#9a8d70" strokeWidth="3" strokeDasharray="7 7" strokeLinejoin="round" />
     </g>
   );
-  const farbe = MENSCHFARBE[id], haut = HAUT[id], [lx, ly, rx, ry] = HAENDE[haltung];
+  const farbe = id === 4 ? FARBE.creme : MENSCHFARBE[id], haut = HAUT[id], [lx, ly, rx, ry] = HAENDE[haltung];
   return (
     <g transform={lage}>
       <g className={className}>
+        <Hinterkopf id={id} />
         <path d="M-10 -36V-8M10 -36V-8" fill="none" stroke={FARBE.tinte} strokeWidth="16" />
         <path d="M-10 -36V-8M10 -36V-8" fill="none" stroke={HOSE[id]} strokeWidth="10.5" />
         <ellipse cx="-12" cy="-5" rx="10" ry="6" fill={SCHUH[id]} {...STRICH} />
@@ -82,6 +115,8 @@ export function MenschG({ id, x = 0, y = 0, s = 1, haltung = 'steht', miene = 'f
         <path d="M-16 -74Q0 -82 16 -74L22 -36Q0 -28 -22 -36Z" fill={farbe} {...STRICH} />
         {id === 1 && <path d="M-20.5 -47Q0 -39 20.5 -47" fill="none" stroke={FARBE.creme} strokeWidth="4" />}
         {id === 2 && <path d="M0 -70V-40" fill="none" stroke={FARBE.creme} strokeWidth="3.5" strokeDasharray="0.1 8" strokeLinecap="round" />}
+        {id === 3 && <path d="M0 -76V-34M-14 -50h7v7h-7ZM14 -50h-7v7h7Z" fill={NAHT} stroke={NAHT} strokeWidth="3.5" strokeLinejoin="round" />}
+        {id === 4 && <Latz />}
         {haltung !== 'steht' && <Arm von={[-15, -67]} bis={[lx, ly]} farbe={farbe} haut={haut} />}
         {haltung !== 'steht' && <Arm von={[15, -67]} bis={[rx, ry]} farbe={farbe} haut={haut} />}
         <ellipse cx="0" cy="-99" rx="28" ry="25" fill={haut} {...STRICH} />

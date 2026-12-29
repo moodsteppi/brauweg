@@ -13,7 +13,7 @@ import { DURCHGAENGE, GLASMASS, KAESTEN, festmacher } from '../src/jagd/arena.js
 import { menschSchritt, wirdGefuehrt } from '../src/jagd/bewegung.js';
 import type { Runde } from '../src/jagd/runde.js';
 import { istWeg } from '../src/jagd/sicht.js';
-import type { Aktion, DingStand, DurchgangArt, Ereignis, EreignisInhalt, Flaeche, Mensch, MenschId, Sicht } from '../src/jagd/typen.js';
+import type { Aktion, DingStand, DurchgangArt, Ereignis, EreignisInhalt, Flaeche, Mensch, Menschenzahl, MenschId, Sicht } from '../src/jagd/typen.js';
 import { DT, DURCHGANG, GARTENWERTE, GLASWERTE, RUNDE, zahlenFuer } from '../src/jagd/werte.js';
 import { zufallAus } from '../src/zufall.js';
 import { E, falschGestellt, fehlerhaft, runde } from './jagd-hilfe.js';
@@ -59,7 +59,7 @@ function pruefeZahlen(r: Runde, wo: string): void {
   assert.equal(durchgaenge.filter((d) => DURCHGAENGE[d.nr]!.hinaus && d.zustand !== 'zu').length, DURCHGANG.offenHaus);
   // Jeder Schlüssel stammt aus genau einem Kästchen, und ohne alle ist kein Riegel an einem Ausgang auf.
   assert.equal(kaesten.filter((k) => k.zustand === 'offen').length, schluessel.da, `${wo}: Schlüssel`);
-  assert.equal(kaesten.filter((k) => k.zustand !== 'leer').length, zahlenFuer(menschen.length as 1 | 2 | 3).kaesten);
+  assert.equal(kaesten.filter((k) => k.zustand !== 'leer').length, zahlenFuer(menschen.length as Menschenzahl).kaesten);
   if (schluessel.da < schluessel.noetig) assert.ok(durchgaenge.every((d) => d.auf === 0), `${wo}: Ein Ausgang geht ohne Schlüssel auf`);
   assert.ok(alien.griffPause >= 0, `${wo}: Pausen`);
   // In der Hand ist immer nur eins: ein Mensch oder ein Ding.
@@ -96,7 +96,7 @@ function pruefeMenschen(r: Runde, vorher: readonly Flaeche[], fest: readonly Fla
 
 export interface Befund { menschen: number; startwert: number; sieger: string; grund: string; dauer: number; /** Je Flucht der Ausgang. */ fluchten: DurchgangArt[]; weg: number; /** Wie oft was geschah. */ zahl: Map<Ereignis['art'], number> }
 
-export function spiele(menschen: 1 | 2 | 3, startwert: number, bots: boolean): Befund {
+export function spiele(menschen: Menschenzahl, startwert: number, bots: boolean): Befund {
   const r = runde(menschen, startwert, true), { welt } = r, wild = bots ? null : wilde(r, startwert);
   const ereignisse = r as unknown as { gemerkt: { ereignis: Ereignis }[] };
   const b: Befund = { menschen, startwert, sieger: '', grund: '', dauer: 0, fluchten: [], weg: 0, zahl: new Map() };

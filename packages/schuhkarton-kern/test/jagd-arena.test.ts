@@ -49,7 +49,7 @@ test('vier Zimmer des Alien, und das Haus der Menschen steht klein in einem davo
 });
 
 test('alle beginnen im kleinen Haus; in jedem Zimmer stehen ein Glas und eine Stelle zum Reparieren nicht im Weg', () => {
-  assert.equal(STARTPLAETZE.length, 3);
+  assert.equal(STARTPLAETZE.length, 5);
   for (const p of STARTPLAETZE) assert.ok(istFrei(p.x, p.y, p.z, HAUS) && imKleinhaus(p.x, p.z));
   for (const a of STARTPLAETZE) for (const b of STARTPLAETZE) assert.ok(a === b || Math.hypot(a.x - b.x, a.z - b.z) >= breit);
   assert.deepEqual(GLAESER.map((g) => raumBei(g.x, g.z)).sort(), [...ZIMMER].sort());

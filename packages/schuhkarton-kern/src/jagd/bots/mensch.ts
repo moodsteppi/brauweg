@@ -78,6 +78,8 @@ interface Merker {
   tippUm: number;
   versatz: Punkt;
   knack: Knackhand;
+  /** An der Hecke: So lange nach dem letzten Zug kommt der nächste. */
+  zugNach: number;
   /** Im Glas: der nächste Schlag, so genau, wie es ihm gelingt. */
   glas: { seit: number; nr: number; um: number } | null;
 }
@@ -89,10 +91,12 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
   const neu = (k: BotKontext): Merker => ({
     gesehenUm: k.zeit, kennt: new Map(), laune: DURCHGAENGE.map(() => k.zufall() * VORHABEN.laune), suchlaune: ABLAGEN.map(() => k.zufall() * VORHABEN.laune), abgesucht: new Set(), kastenLaune: KAESTEN.map(() => k.zufall() * VORHABEN.laune), streichAb: k.zeit + inSpanne(VORHABEN.streich, k.zufall()) / 2, vorhaben: null, weg: [], neuUm: 0, gesuchtUm: -Infinity,
     uebergangSeit: null, hobAb: false, gesperrt: new Map(), gefahr: null, flucht: null, wartetBis: 0, ueberlegtBis: 0,
-    steckt: { x: 0, z: 0, seit: 0, zuletzt: 0 }, springt: false, welle: null, tippUm: 0, versatz: { x: 0, z: 0 }, knack: neueKnackhand(), glas: null,
+    steckt: { x: 0, z: 0, seit: 0, zuletzt: 0 }, springt: false, welle: null, tippUm: 0, versatz: { x: 0, z: 0 }, knack: neueKnackhand(), zugNach: st.zugtakt[0], glas: null,
   });
-  const laufe = ({ k, sitz, m }: Bild, x: number, z: number, springen = false): void => {
-    k.handeln(sitz, { art: 'laufen', x, z, springen });
+  const laufe = ({ k, sitz, m, f }: Bild, x: number, z: number, springen = false): void => {
+    const zieht = f.klettert !== null && !springen && f.klettert.seit + DT >= m.zugNach;
+    if (zieht) m.zugNach = inSpanne(st.zugtakt, k.zufall());
+    k.handeln(sitz, { art: 'laufen', x, z, springen, zieht });
     m.springt = springen;
   };
   const steh = (b: Bild): void => laufe(b, 0, 0);

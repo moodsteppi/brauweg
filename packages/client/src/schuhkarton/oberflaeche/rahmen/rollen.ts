@@ -29,7 +29,7 @@ export function plaetzeVon(l: Lobby): Platz[] {
     return {
       id: p?.id ?? null, bot, name: p?.name ?? null, da: p?.da ?? true,
       rolle: l.alien === 'zufall' ? 'offen' : alien ? 'alien' : 'mensch',
-      mensch: (alien ? 0 : Math.min(2, mensch++)) as MenschId,
+      mensch: (alien ? 0 : Math.min(4, mensch++)) as MenschId,
       wahl: p ? p.id : bot === 1 ? 'bot' : null,
     };
   });

@@ -1,14 +1,15 @@
 /**
- * Die drei Figuren. Maße in Hausmetern, Farben aus der gemeinsamen Farbreihe.
+ * Die fünf Figuren. Maße in Hausmetern, Farben aus der gemeinsamen Farbreihe.
  *
  * Man soll sie auch ohne Farbe auseinanderhalten: 0 ist lang und dünn mit hoher Haartolle, 1 ist klein und
- * rund mit zwei Haarknoten, 2 steckt in einem glockigen Mantel unter einer großen Zipfelmütze. Von oben,
- * wie das Alien sie sieht, zählen vor allem Tolle, Knoten und Mütze.
+ * rund mit zwei Haarknoten, 2 steckt in einem glockigen Mantel unter einer großen Zipfelmütze, 3 trägt
+ * Regenmantel und Südwester, 4 ist zierlich unter einer dicken Lockenwolke mit Haarband. Von oben, wie das
+ * Alien sie sieht, zählen vor allem Tolle, Knoten, Mütze, die hinten lange Krempe und die Locken.
  *
- * Die Leitfarben folgen MENSCHFARBE im Client: 0 Blaugrau, 1 Terrakotta, 2 Blattgrün.
+ * Die Leitfarben folgen MENSCHFARBE im Client: 0 Blaugrau, 1 Terrakotta, 2 Blattgrün, 3 Senf, 4 Flieder.
  */
-export type FigurNummer = 0 | 1 | 2;
-export type Kopfschmuck = 'tolle' | 'knoten' | 'muetze';
+export type FigurNummer = 0 | 1 | 2 | 3 | 4;
+export type Kopfschmuck = 'tolle' | 'knoten' | 'muetze' | 'suedwester' | 'locken';
 
 export interface Koerperbau {
   /** Höhe der Hüfte über der Sohle. */
@@ -79,5 +80,27 @@ export const FIGUREN: Record<FigurNummer, Koerperbau> = {
       oben: '#6f9c62', saum: '#fbf7ec', hose: '#4a3a34', schuh: '#7a3358', akzent: '#a9cf8f',
     },
     schwung: 1, takt: 1,
+  },
+  3: {
+    bein: 0.29, huefte: 0.078, beinDicke: 0.045, schuh: [0.06, 0.05, 0.098],
+    rumpf: 0.285, profil: [[0, 0.196], [0.15, 0.194], [0.5, 0.18], [0.82, 0.146], [1, 0.085]], tiefe: 0.88, boden: 0.045,
+    hals: 0.005, schulter: 0.135, arm: 0.31, armDicke: 0.046, hand: 0.053,
+    kopf: [0.186, 0.18, 0.18], schmuck: 'suedwester',
+    farben: {
+      haut: '#e6b387', hautDunkel: '#c78c60', wange: '#d9806a', haar: '#4a3230',
+      oben: '#dba63c', saum: '#b57a1f', hose: '#3a4a58', schuh: '#3f6b78', akzent: '#3f6b78',
+    },
+    schwung: 1.1, takt: 0.95,
+  },
+  4: {
+    bein: 0.31, huefte: 0.058, beinDicke: 0.041, schuh: [0.05, 0.043, 0.088],
+    rumpf: 0.22, profil: [[0, 0.112], [0.3, 0.106], [0.75, 0.1], [0.95, 0.078], [1, 0.05]], tiefe: 0.84, boden: 0.055,
+    hals: 0.02, schulter: 0.092, arm: 0.295, armDicke: 0.034, hand: 0.048,
+    kopf: [0.17, 0.17, 0.166], schmuck: 'locken',
+    farben: {
+      haut: '#ab7350', hautDunkel: '#8a5638', wange: '#c2604f', haar: '#4d3034',
+      oben: '#fbf7ec', saum: '#fbf7ec', hose: '#9385d6', schuh: '#c2604f', akzent: '#b3a4f5',
+    },
+    schwung: 0.95, takt: 1.1,
   },
 };

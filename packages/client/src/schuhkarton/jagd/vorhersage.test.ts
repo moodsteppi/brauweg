@@ -159,6 +159,24 @@ describe('eigene Figur bei 120 ms und 5 % Verlust', () => {
     expect(f.daneben).toBeLessThan(0.04);
   });
 
+  it('zieht sich an der Hecke im Takt hinauf: Jeder Druck kommt an, genau einmal, und die Figur ist schneller oben', () => {
+    // Gedrückt wird nach dem, was das Gerät zeigt; ob es saß, entscheidet der Server. Beide müssen dieselben Züge zählen.
+    const hecke = { x: 45.6, y: 0, z: -6 }, dauer = (alle: number): { f: ReturnType<typeof pruefe>; oben: number[] } => {
+      let zuletzt = -1;
+      const f = pruefe(`Klettern ${alle}`, { start: hecke, sekunden: 5, eingabe: (t, _ort, figur) => {
+        if (t < zuletzt) zuletzt = -1;
+        const zieht = alle > 0 && figur.klettert !== null && figur.klettert.seit >= alle && t - zuletzt > 0.1;
+        if (zieht) zuletzt = t;
+        return { x: -1, zieht };
+      } });
+      return { f, oben: f.fahrten.map(({ verlauf }) => verlauf.find((v) => v.y > 2 && v.amBoden)!.t) };
+    };
+    const ohne = dauer(0), mit = dauer(0.45);
+    mit.oben.forEach((t, i) => expect(t).toBeLessThan(ohne.oben[i]! - 0.6));
+    expect(mit.f.groesster).toBeLessThan(2.8);
+    expect(mit.f.daneben).toBeLessThan(0.05);
+  });
+
   it('vom Faustschlag umgeworfen: fliegt mit dem Server, bleibt liegen, solange er es sagt, und läuft dann weiter', () => {
     let getroffen = 0;
     const fahrt: Fahrt = {

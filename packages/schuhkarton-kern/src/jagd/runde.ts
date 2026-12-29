@@ -83,8 +83,8 @@ export class Runde {
 
   constructor({ startwert, sitze }: RundenVorgabe) {
     const menschen = sitze.filter((s) => s.rolle === 'mensch').length;
-    if (sitze.length - menschen !== 1 || menschen < 1 || menschen > 3) {
-      throw new Error('Eine Runde braucht genau ein Alien und ein bis drei Menschen.');
+    if (sitze.length - menschen !== 1 || menschen < 1 || menschen > 5) {
+      throw new Error('Eine Runde braucht genau ein Alien und ein bis fünf Menschen.');
     }
     let figur = 0;
     this.sitze = sitze.map((s, nr) => ({ nr, rolle: s.rolle, mensch: s.rolle === 'mensch' ? (figur++ as MenschId) : null, name: s.name, bot: s.bot }));

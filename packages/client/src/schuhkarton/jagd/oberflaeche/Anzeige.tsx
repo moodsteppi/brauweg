@@ -34,6 +34,8 @@ export interface AnzeigeProps {
   knackt?: boolean;
   tu: (a: Aktion) => void;
   springen: (an: boolean) => void;
+  /** An der Hecke ein Stück höher ziehen. */
+  onZiehen: () => void;
   /** Alles Weitere gibt es nur beim Alien. Nimmt den Nächsten, den man sieht, oder stellt ab, was es hält. */
   onGreifen: () => void;
   onSchlag: () => void;
@@ -52,7 +54,7 @@ function Hinweiszeile({ hinweis }: { hinweis: Hinweis }): ReactNode {
   );
 }
 
-export function Anzeige({ quelle, verbunden, knackt = false, tu, springen, onGreifen, onSchlag, onHorchen, onReparieren, onUebersicht, onVerlassen }: AnzeigeProps): ReactNode {
+export function Anzeige({ quelle, verbunden, knackt = false, tu, springen, onZiehen, onGreifen, onSchlag, onHorchen, onReparieren, onUebersicht, onVerlassen }: AnzeigeProps): ReactNode {
   const lage = useLage(quelle);
   const [menue, setMenue] = useState(false), [karteGross, setKarteGross] = useState(false), [vibration, setVibration] = useState(vibrationAn);
   const mensch = lage?.mensch ?? null, alien = lage?.alien ?? null, ende = lage?.phase === 'ende', dabei = mensch !== null && mensch.drin && !ende;
@@ -60,6 +62,8 @@ export function Anzeige({ quelle, verbunden, knackt = false, tu, springen, onGre
   const tun = (): void => {
     if (!mensch || !dabei) return;
     if (istTippen(mensch.tat.art)) { fuehle('druck'); tu({ art: 'zappeln' }); return; }
+    // Sitzt der Zug, spürt man es auch.
+    if (mensch.tat.art === 'ziehen') { fuehle(quelle.zug()?.sitzt ? 'halten' : 'druck'); onZiehen(); return; }
     if (mensch.tat.art === 'warten' || mensch.tat.art === 'unterwegs') return;
     // Auch „nichts“ geht mit der Taste an den Server: Vielleicht steht man dort schon vor etwas, das dieses Gerät noch nicht sieht.
     if (hatKnopf(mensch.tat.art)) fuehle('halten');
@@ -104,7 +108,7 @@ export function Anzeige({ quelle, verbunden, knackt = false, tu, springen, onGre
       {jagt && <Laermbogen quelle={quelle} />}
       {jagt && <Horchpfeile quelle={quelle} stehen={gesichter} />}
       {dabei && mensch.ziel && !knackt && <Wegpunkt quelle={quelle} ziel={mensch.ziel} platz={wegpunkt} />}
-      {!knackt && !ende && <Auswege quelle={quelle} rolle={lage.rolle} auswege={lage.auswege} pannen={jagt ? alien.pannen : undefined} davor={alien?.davor} wegpunkt={wegpunkt} gesichter={gesichter} />}
+      {!knackt && !ende && <Auswege quelle={quelle} rolle={lage.rolle} auswege={lage.auswege} pannen={jagt ? alien.pannen : undefined} glaeser={jagt ? alien.glaeser : undefined} davor={alien?.davor} wegpunkt={wegpunkt} gesichter={gesichter} />}
       {horcht && <Horchwarnung quelle={quelle} lage={horcht} />}
       <div className="skj-ebene">
         {!alien?.weg && <Stand lage={lage} offen={menue} onMenue={() => { fuehle('druck'); setMenue((an) => !an); }} />}
@@ -112,7 +116,7 @@ export function Anzeige({ quelle, verbunden, knackt = false, tu, springen, onGre
         {dabei && <Minikarte quelle={quelle} ziel={mensch.ziel} gross={karteGross} onGross={karte} />}
         {!verbunden ? <p className="skj-hinweis" data-ton="ruhig" role="status"><span>{t('schuhkarton.spiel.verbindungWeg')}</span></p> : hinweis && <Hinweiszeile hinweis={hinweis} />}
         {dabei && mensch.versteckt && <p className="skj-versteckt" role="status"><Versteckbild />{t('schuhkarton.jagd.versteckt')}</p>}
-        {dabei && !knackt && <MenschKnoepfe mensch={mensch} onTun={tun} onSpringen={huepfen} />}
+        {dabei && !knackt && <MenschKnoepfe mensch={mensch} zug={quelle.zug} onTun={tun} onSpringen={huepfen} />}
         {jagt && <AlienKnoepfe alien={alien} onGreifen={greifen} onSchlag={schlag} onHorchen={horchen} onUebersicht={uebersicht} />}
         {menue && <Menue rolle={lage.rolle} vibration={vibration} onVibration={setVibration} onZu={() => setMenue(false)} onVerlassen={onVerlassen} />}
       </div>

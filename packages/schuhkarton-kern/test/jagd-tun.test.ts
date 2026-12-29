@@ -103,8 +103,8 @@ test('Ganze Runden: Vorhersage und Wirkung stimmen immer überein', (t) => {
       const f = r.welt.menschen[Math.floor(zufall() * menschen)]!;
       if (f.ort !== 'haus' || wirdGefuehrt(f) || f.gang || f.liegt > 0) continue;
       const sagt = vorhersage(r, f);
-      // Vor einem Loch und für einen Streich steht ein Bot nur einen Takt lang, darum dort öfter.
-      if (zufall() > (sagt?.art === 'hindurch' || sagt?.art === 'streich' ? 0.5 : 0.05)) continue;
+      // Vor einem Loch, für einen Streich und an einem vollen Glas steht ein Bot nur einen Takt lang, darum dort öfter.
+      if (zufall() > (['hindurch', 'streich', 'befreien'].includes(sagt?.art ?? '') ? 0.5 : 0.05)) continue;
       // Der Bot lässt für diesen einen Druck los und spielt danach weiter.
       r.setzeBot(f.sitz, false);
       assert.deepEqual(druecke(r, f), sagt, `${menschen} Menschen, Startwert ${startwert}, Takt ${r.welt.takt}, Mensch ${f.id} bei ${f.x} ${f.y} ${f.z}`);

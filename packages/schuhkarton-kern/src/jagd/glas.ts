@@ -16,7 +16,7 @@
  *   MENSCH.unangreifbar.
  * Zusatz für die Anzeige (Sicht.zusatz.glas): `offenUm` je Glas die Sekunde, in der es von selbst aufgeht, sonst null.
  */
-import { GLASMASS, GRUND, INNEN, drinnen, istFrei, klemme } from './arena.js';
+import { GLASLOECHER, GLASMASS, GRUND, INNEN, drinnen, istFrei, klemme } from './arena.js';
 import { anteilImGlas, schlageGlas } from './glasspiel.js';
 import { reichtAnsGlas, tippenOffen } from './tun.js';
 import type { Aktion, Flaeche, Glas, Kontext, MenschId, Punkt, Punkt3, RegelteilFabrik, Teilsicht, Welt } from './typen.js';
@@ -30,12 +30,12 @@ const BREIT = 2 * MENSCH.radius;
 /**
  * Die nächste Stelle auf dieser Höhe, an der eine Figur steht oder fällt, ohne in etwas zu stecken, in Ringen um `ort`.
  * Nie auf der anderen Seite der Außenwand. `fest`: woran man gerade stößt. `abstand`: Halbmesser des ersten Rings. `besetzt`: Dort steht schon jemand.
+ * `hin`: In dieser Richtung zuerst, sonst zur Mitte des Hauses, denn dort ist Platz.
  */
-export function freieStelle(fest: readonly Flaeche[], ort: Punkt3, abstand = 0, besetzt: readonly Punkt[] = []): Punkt3 {
+export function freieStelle(fest: readonly Flaeche[], ort: Punkt3, abstand = 0, besetzt: readonly Punkt[] = [], hin: Punkt = { x: (INNEN.x0 + INNEN.x1) / 2, z: (INNEN.z0 + INNEN.z1) / 2 }): Punkt3 {
   const r = MENSCH.radius, im = drinnen(ort), rand = im ? INNEN : GRUND;
   const x = klemme(ort.x, rand.x0 + r, rand.x1 - r), z = klemme(ort.z, rand.z0 + r, rand.z1 - r);
-  // Zuerst zur Mitte des Hauses hin: Dort ist Platz, hinter dem Glas kommt gleich die Wand.
-  const vorn = Math.atan2((INNEN.x0 + INNEN.x1) / 2 - x, (INNEN.z0 + INNEN.z1) / 2 - z);
+  const vorn = Math.atan2(hin.x - x, hin.z - z);
   for (let weit = abstand; weit <= rand.x1 - rand.x0; weit += r) {
     // So viele Figuren passen nebeneinander auf den Ring.
     const plaetze = weit > r ? Math.floor(Math.PI / Math.asin(r / weit)) : 1;
@@ -60,8 +60,9 @@ function oeffne(k: Kontext, g: Glas, von: readonly MenschId[]): void {
   const { welt } = k, hinaus = g.insassen.map((id) => menschVon(welt, id)!), besetzt: Punkt[] = [];
   g.insassen = [];
   g.risse = 0;
+  // Auf die Seite, auf der das Loch ist: Ein Druck, und man ist weg.
   for (const f of hinaus) {
-    const ort = freieStelle(k.fest, { x: g.x, y: 0, z: g.z }, GLASMASS.radius + MENSCH.radius, besetzt);
+    const ort = freieStelle(k.fest, { x: g.x, y: 0, z: g.z }, GLASMASS.radius + MENSCH.radius, besetzt, GLASLOECHER[g.nr]!.a);
     besetzt.push(ort);
     versetze(f, ort);
     f.imGlas = null;

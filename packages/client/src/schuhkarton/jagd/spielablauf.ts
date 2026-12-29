@@ -77,6 +77,7 @@ export class Spielablauf {
   private readonly uhr = new Zeitabgleich();
   private gedrueckt = false;
   private gemerkt = false;
+  private gezogen = false;
   private gezappelt = -Infinity;
   private zeit = 0;
   private spielNr = 0;
@@ -137,6 +138,8 @@ export class Spielablauf {
     }
     this.gedrueckt = an;
   }
+  /** Ein Zug an der Hecke. Wie ein Sprung bis zum nächsten Takt gemerkt; sonst bewirkt er nichts. */
+  ziehe(): void { this.gezogen = true; }
   /** Ein Druck genügt. Zum Knacken und Befreien öffnet sich danach ein kurzes Spiel; wer weitergeht, bricht es ab. */
   tun(): void { this.senden({ art: 'tun' }); }
 
@@ -168,7 +171,7 @@ export class Spielablauf {
   }
   /** Ein Schlag von innen gegen das Glas, `um` ist die Serverzeit auf der Karte. */
   glasschlag(stelle: number, um: number): void { this.senden({ art: 'glasschlag', stelle, um }); }
-  allesLos(): void { this.gedrueckt = this.gemerkt = false; }
+  allesLos(): void { this.gedrueckt = this.gemerkt = this.gezogen = false; }
 
   /** Kann das Alien seine Hand gerade steuern? */
   get handFrei(): boolean { const s = this.sicht; return !!s && s.ich.rolle === 'alien' && !istFort(s); }
@@ -187,9 +190,9 @@ export class Spielablauf {
     if (neu.ich.rolle === 'mensch') {
       const m = ortVon(b.von, b.bis, b.t, neu.ich.mensch);
       eigen = this.vorhersage.bild(dt, () => {
-        const springen = this.gedrueckt || this.gemerkt;
-        this.gemerkt = false;
-        return { ...this.richtung(), springen };
+        const springen = this.gedrueckt || this.gemerkt, zieht = this.gezogen;
+        this.gemerkt = this.gezogen = false;
+        return { ...this.richtung(), springen, zieht };
       }, m, this.senden, (v) => this.meldeVorfall(v, neu));
     } else if (!fort) {
       const a = b.von.alien, n = b.bis.alien;

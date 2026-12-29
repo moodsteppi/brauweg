@@ -122,7 +122,7 @@ describe('Sofort spielen', () => {
     await eingang();
     fireEvent.click(screen.getByRole('button', { name: 'Sofort spielen' }));
     verbinde();
-    expect(Leitung.letzte!.gesendet).toMatchObject([{ t: 'neu', name: 'Bo', plaetze: 3 }, { t: 'alien', wer: 'bot' }, { t: 'start' }]);
+    expect(Leitung.letzte!.gesendet).toMatchObject([{ t: 'neu', name: 'Bo', plaetze: 4 }, { t: 'alien', wer: 'bot' }, { t: 'start' }]);
     expect(screen.queryByRole('button', { name: 'Los gehts' })).toBeNull();
   });
 

@@ -1,6 +1,6 @@
 /**
  * Eine Runde Fangjagd ohne Server, zum Spielen, Ansehen und Messen. Schalter in der Adresse:
- *   rolle=mensch|alien   menschen=1..3   guete=hoch|niedrig   startwert=<Zahl>
+ *   rolle=mensch|alien   menschen=1..5   guete=hoch|niedrig   startwert=<Zahl>
  *   lage=start|haus|wohn|kueche|schlaf|werk|tuer|garten|hindernis|tor|ausbruch|tunnel|tunnellang|tunnelhorchen|loch|tisch|busch|schnee|farbe|kasten|klappe|fenster|luke|gitter|kriechen|mauseloch|
  *        hand|heben|wehen|schlag|satz|liegt|versteck (art=, nr=, quer=1)|truemmer|dunkel|rauch|kommt|glas|weit|voll|pflicht|horchen|spuren   stellt eine
  *        Szene, dazu ausgang (art=klappe|fenster|luke|gitter|mauerloch|oberlicht|abfluss und stand=frage|nichts|gefunden|bereit|offen), hinaus (art=…), werkzeuge, klettern|krach|streich|station|davor|raus|selbstraus (nr=<Zahl> wählt Krachmacher oder Streich); `weit` ist die Übersicht des Alien, `voll` das teuerste Bild, bei `horchen` klopft es alle vier Sekunden
@@ -12,7 +12,7 @@
  */
 import { createRoot } from 'react-dom/client';
 
-import { AUSGAENGE, DINGE, DURCHGAENGE, STATIONEN, STREICHE, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { AUSGAENGE, DINGE, DURCHGAENGE, GLASLOECHER, STATIONEN, STREICHE, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { beginneGang, neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import { KRACHMACHER } from '@brauweg/schuhkarton-kern/jagd/krach';
 import { leseAktion } from '@brauweg/schuhkarton-kern/jagd/protokoll';
@@ -33,7 +33,7 @@ const wahl = new URLSearchParams(location.search);
 const zahl = (name: string, sonst: number): number => { const n = Number(wahl.get(name) ?? sonst); return Number.isFinite(n) ? n : sonst; };
 const lage = wahl.get('lage') ?? '';
 const rolle: Rolle = wahl.get('rolle') === 'alien' || lage === 'weit' ? 'alien' : 'mensch';
-const menschen = Math.max(1, Math.min(3, Math.round(zahl('menschen', 3))));
+const menschen = Math.max(1, Math.min(5, Math.round(zahl('menschen', 3))));
 const verzug = Math.max(0, zahl('verzug', 0)), verlust = zahl('verlust', 0) / 100;
 
 const runde = new Runde({
@@ -100,7 +100,7 @@ const LAGEN: Record<string, () => (() => void) | void> = {
   tunnel: () => { istDa(31, 30); setze(0, 34.2, -TIEFE, 24.4, -2.2); setze(1, 37, -TIEFE, 21.4); },
   tunnellang: () => { istDa(31, 30); setze(0, 33, -TIEFE, 41.5, Math.PI / 2); return () => { runde.handeln(1, { art: 'laufen', x: 1, z: welt.menschen[0]!.x < 43 ? 0.12 : -0.13, springen: false, folge: welt.takt + 1 }); if (welt.menschen[0]!.x > 60) setze(0, 33, -TIEFE, 41.5, Math.PI / 2); }; },
   tunnelhorchen: () => { istDa(40, 30); setze(0, 34.2, -TIEFE, 24.4, -2.2); setze(1, 45, -TIEFE, 28); return alle(5, () => { runde.handeln(0, { art: 'horchen' }); }); },
-  loch: () => { istDa(40, 34); setze(0, 31.6, 0, 30.4, Math.PI); },
+  loch: () => { const l = GLASLOECHER[Math.round(zahl('nr', 0))]!.a; istDa(l.x + 9, l.z + 4); setze(0, l.x, 0, l.z, Math.PI); },
   tisch: () => { istDa(46, 36); setze(0, 55.6, 0, 33.5, 0); },
   busch: () => { istDa(30, 30); setze(0, 24.4, 0, 28.6, 0); },
   // Läuft in ein Versteck, bleibt kurz darin und kommt auf der anderen Seite wieder heraus, immer hin und her. Mit `quer` von der langen Seite.
@@ -226,7 +226,13 @@ const LAGEN: Record<string, () => (() => void) | void> = {
   // Über die Rankhecke im Vorgarten, immer wieder; das Alien steht am Fenster dahinter.
   klettern: () => {
     istDa(50, 4); alleDa(); setze(0, 45.6, 0, -6, -Math.PI / 2); setze(1, 48, 0, -8);
-    return () => { if (welt.menschen[0]!.x < 41.5) setze(0, 45.6, 0, -6, -Math.PI / 2); runde.handeln(1, { art: 'laufen', x: -1, z: 0, springen: false, folge: welt.takt + 1 }); };
+    // `zieht=1`: Er zieht im Takt. Die eigene Figur läuft über das Gerät, damit Knopf und Ring mitgehen.
+    const zieht = wahl.get('zieht') === '1';
+    return () => {
+      if (welt.menschen[0]!.x < 41.5) setze(0, 45.6, 0, -6, -Math.PI / 2);
+      const { zug } = ablauf.vorhersage;
+      if (rolle === 'mensch') { ablauf.richtung = () => ({ x: -1, z: 0 }); if (zieht && zug?.sitzt && zug.seit > 0.5) ablauf.ziehe(); } else runde.handeln(1, { art: 'laufen', x: -1, z: 0, springen: false, folge: welt.takt + 1 });
+    };
   },
   // Einer läuft immer wieder über denselben Krachmacher.
   krach: () => {

@@ -1,6 +1,6 @@
 import type { Lobby } from '@brauweg/schuhkarton-kern/jagd/protokoll';
 import type { Sitz } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -70,6 +70,17 @@ describe('Warteraum', () => {
     expect(screen.queryByRole('radio', { name: 'Bot 2' })).toBeNull();
   });
 
+  it('zwei bis sechs Plätze stehen zur Wahl, zu sechst stehen sechs auf der Bühne, und wer schon da ist, wird nicht ausgesperrt', () => {
+    const senden = zeige(lobby({ plaetze: 6, alien: 'p1', leute: ['Bo', 'Kim', 'Lu'].map((name, i) => ({ id: `p${i + 1}`, name, da: true })) }));
+    const wahl = within(screen.getByRole('radiogroup', { name: 'Plätze' })).getAllByRole('radio');
+    expect(wahl.map((e) => [e.textContent, (e as HTMLButtonElement).disabled])).toEqual([['2', true], ['3', false], ['4', false], ['5', false], ['6', false]]);
+    fireEvent.click(wahl[3]!);
+    expect(senden.mock.calls).toEqual([[{ t: 'plaetze', plaetze: 5 }]]);
+    expect(document.querySelectorAll('.sk-buehne[data-zahl="6"] .sk-platz')).toHaveLength(6);
+    // Fünf Menschen, fünf verschiedene Farben.
+    expect(plaetzeVon(lobby({ plaetze: 6, alien: 'p1' })).filter((p) => p.rolle === 'mensch').map((p) => p.mensch)).toEqual([0, 1, 2, 3, 4]);
+  });
+
   it('startet nicht ohne Leitung', () => {
     zeige(lobby(), vi.fn(), true);
     expect(screen.getByRole('button', { name: 'Los gehts' })).toBeDisabled();
@@ -116,7 +127,7 @@ it('Startseite: der Eintrag steht nur da, wo Schuhkarton im Umfang ist', () => {
   const eintrag = () => heimspiele(null, false).find((m) => m.spiel === 'schuhkarton');
   try {
     setzeUmfang(['schuhkarton']);
-    expect(eintrag()).toMatchObject({ name: 'Schuhkarton', ziel: '/schuhkarton', bild: '/schuhkarton/titel.svg', min: 1, max: 4 });
+    expect(eintrag()).toMatchObject({ name: 'Schuhkarton', ziel: '/schuhkarton', bild: '/schuhkarton/titel.svg', min: 1, max: 6 });
     setzeUmfang(['kegeln']);
     expect(eintrag()).toBeUndefined();
   } finally { setzeUmfang(null); }
