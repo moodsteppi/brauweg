@@ -1,7 +1,7 @@
 /**
- * Zu jedem Ausgang ein kleiner grüner Pfeil: Steht der Ausgang im Bild, hängt sein Schild darüber, sonst klebt es ganz am Rand und zeigt
+ * Zu jedem Ausgang ein kleiner Pfeil in seiner Farbe: Steht der Ausgang im Bild, hängt sein Schild darüber, sonst klebt es ganz am Rand und zeigt
  * dorthin. Das Alien sieht immer alle drei, es muss ja wissen, was es bewacht; Menschen nur, was sie schon gefunden haben. Solange Schlüssel oder
- * Werkzeug fehlen, sind sie blass. Ein gelbes führt zu einem Werkzeug, das jemand liegen sah.
+ * Werkzeug fehlen, sind sie klein und ruhig. Ein rundes in derselben Farbe führt zu dem Werkzeug, das zu diesem Ausgang gehört.
  *
  * Im Schuhkarton sind es zwei große Schilder: EASY hängt über der Leiter, HARD über dem Weg, zu dem man hinaufspringt.
  *
@@ -18,6 +18,7 @@ import type { Punkt3, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { t } from '../../../i18n';
 import { Fluchtbild, Kartonbild, Pannenbild, Werkzeugbild } from './Bilder';
+import { farbstil } from './farbstil';
 import { KARTONORT, pannenort, richtung, type Ausweg, type Spielquelle } from './lage';
 import { platzAmSchirm, type Platz, type Raender, type Rahmen } from './Wegpunkt';
 
@@ -119,7 +120,7 @@ export function Auswege({ quelle, rolle, auswege, pannen = KEINE, karton = false
       {karton && <span data-art="karton"><i /><b><Kartonbild /></b></span>}
       {pannen.map((spiel) => <span key={spiel} data-art="panne" data-davor={spiel === davor || undefined}><i /><b><Pannenbild spiel={spiel} /></b></span>)}
       {auswege.map((a) => (
-        <span key={`${a.art}${a.nr}`} data-art={a.art} data-offen={a.offen || undefined} data-zu={a.zu || undefined}><i /><b>{istSchild(a.art) ? t(`schuhkarton.jagd.${a.art}`) : a.werkzeug ? <Werkzeugbild art={a.werkzeug} /> : <Fluchtbild />}</b></span>
+        <span key={`${a.art}${a.nr}`} data-art={a.art} data-offen={a.offen || undefined} data-zu={a.zu || undefined} style={farbstil(a.farbe)}><i /><b>{istSchild(a.art) ? t(`schuhkarton.jagd.${a.art}`) : a.werkzeug ? <Werkzeugbild art={a.werkzeug} /> : <Fluchtbild />}</b></span>
       ))}
     </div>
   );

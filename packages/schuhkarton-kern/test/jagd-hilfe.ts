@@ -8,7 +8,7 @@ import { bedeckt } from '../src/jagd/knack/latten.js';
 import { zeigt } from '../src/jagd/knack/merken.js';
 import { gruen, zeigerOrt } from '../src/jagd/knack/schloss.js';
 import { imTunnel, untenDrin } from '../src/jagd/tunnel.js';
-import type { AusgangArt, DingStand, Eingabe, Ereignis, Flaeche, KnackArt, Knackaufgabe, KnackSicht, KnackZug, Lauffigur, Mensch, Menschenzahl, Punkt, Punkt3, Rechteck, SitzVorgabe, SpielArt } from '../src/jagd/typen.js';
+import type { AusgangArt, Ausgangfarbe, DingStand, Eingabe, Ereignis, Flaeche, KnackArt, Knackaufgabe, KnackSicht, KnackZug, Lauffigur, Mensch, Menschenzahl, Punkt, Punkt3, Rechteck, SitzVorgabe, SpielArt } from '../src/jagd/typen.js';
 import { menschAnSitz } from '../src/jagd/welt.js';
 import { ALIEN, DT, KNACKFELD, MENSCH } from '../src/jagd/werte.js';
 import { zufallAus } from '../src/zufall.js';
@@ -19,10 +19,11 @@ export const sitze = (menschen: Menschenzahl, bot = false): SitzVorgabe[] => [
 ];
 /** Die Nummer dieses Ausgangs. */
 export const ausgang = (art: AusgangArt): number => AUSGAENGE.find((d) => d.art === art)!.nr;
-/** Alle haben, was es zum Ausbrechen braucht: die Schlüssel und das Werkzeug für jeden Ausgang, auch für einen, den der Test selbst aufmacht. */
+/** Alle haben, was es zum Ausbrechen braucht: die Schlüssel und das Werkzeug für jeden Ausgang, auch für einen, den der Test selbst aufmacht. Es steckt schon, nur die Schlösser sind noch zu. */
 export function ruesteAus({ welt }: Runde): void {
   welt.schluessel.da = Math.max(welt.schluessel.da, welt.schluessel.noetig);
-  welt.werkzeuge = AUSGAENGE.map((d) => ({ art: WERKZEUG_FUER[d.art as AusgangArt], x: d.a.x, z: d.a.z, y: 0, gesehen: true, da: true }));
+  welt.werkzeuge = AUSGAENGE.map((d, i) => ({ art: WERKZEUG_FUER[d.art as AusgangArt], farbe: (i % 3) as Ausgangfarbe, x: d.a.x, z: d.a.z, y: 0, gesehen: true, da: true }));
+  for (const d of AUSGAENGE) welt.durchgaenge[d.nr]!.drin = true;
 }
 export const runde = (menschen: Menschenzahl = 2, startwert = 7, bot = false): Runde => new Runde({ startwert, sitze: sitze(menschen, bot) });
 /** Mitten im Schuhkarton: Dort fängt jeder an, und dorthin trägt ihn das Alien. */

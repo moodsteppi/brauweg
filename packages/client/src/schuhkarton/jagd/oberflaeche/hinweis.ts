@@ -7,9 +7,9 @@
  */
 import { DURCHGAENGE, drinnen, imKarton } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { kartonweg } from '@brauweg/schuhkarton-kern/jagd/karton';
-import { alleSchluessel, hatWerkzeug, vorDurchgang, vorPanne, werkzeugFuer } from '@brauweg/schuhkarton-kern/jagd/tun';
+import { alleSchluessel, ausgangZu, istVersorgt, vorDurchgang, vorPanne, werkzeugFuer } from '@brauweg/schuhkarton-kern/jagd/tun';
 import { LOECHER, untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
-import type { AusgangArt, DurchgangSicht, MenschId, MenschSicht, PflichtStufe, Phase, Punkt, Sicht, SpielArt, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { Ausgangfarbe, DurchgangSicht, MenschId, MenschSicht, PflichtStufe, Phase, Punkt, Sicht, SpielArt, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { ALIEN, STOERT } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { hatKnopf, inDerHand, wasFehlt, type Tat } from './tun';
@@ -23,12 +23,12 @@ export interface Hinweis {
   n?: number;
   /** Das Bild zur Panne. */
   spiel?: SpielArt;
-  /** Das Werkzeug, um das es geht, als Bild und Wort, und welcher Ausgang damit aufgeht. */
+  /** Das Werkzeug, um das es geht, als Bild und Wort, und die Farbe des Ausgangs, zu dem es gehört. */
   werkzeug?: WerkzeugArt;
-  weg?: AusgangArt;
+  farbe?: Ausgangfarbe;
 }
 /** Etwas über die Ausgänge, das bis eben kein Mensch wusste. */
-export interface Fund { art: 'moeglich' | 'vernagelt' | 'liegt' | 'geholt'; um: number; weg: AusgangArt; werkzeug: WerkzeugArt }
+export interface Fund { art: 'moeglich' | 'vernagelt' | 'liegt' | 'geholt' | 'angesetzt'; um: number; farbe: Ausgangfarbe | null; werkzeug: WerkzeugArt }
 /** Was die Sicht nicht sagt und das Gerät sich merkt, siehe merke(). Alle Zeiten in Spielzeit, null = noch nicht. */
 export interface Seit {
   stufe: PflichtStufe | null; stufeSeit: number; phase: Phase; phaseSeit: number;
@@ -61,7 +61,7 @@ export interface Seit {
   horchtVon: number | null;
   horchtBis: number | null;
   /** Was man über die Ausgänge und Werkzeuge weiß, das Neueste daran, und so oft stand man schon vor einem vernagelten. */
-  bekannt: { ausgaenge: readonly DurchgangSicht['zustand'][]; werkzeuge: Partial<Record<WerkzeugArt, boolean>> };
+  bekannt: { ausgaenge: readonly DurchgangSicht['zustand'][]; drin: readonly boolean[]; werkzeuge: Partial<Record<WerkzeugArt, boolean>> };
   fund: Fund | null;
   vernagelt: number;
   /** Zeit der letzten Sicht: Springt sie zurück, hat eine neue Runde begonnen. */
@@ -78,14 +78,17 @@ export const STILLE: Gehoert = { echos: [], gescheppert: null, ausbruch: null, l
 
 /** Das Wichtigste, was diese Sicht über Ausgänge und Werkzeuge mehr weiß als die vorige. Wer etwas aufhebt, erfährt nebenbei, wo es hinausgeht. */
 function fundAus({ bekannt }: Seit, { durchgaenge, werkzeuge, zeit }: Sicht): Fund | null {
-  const fund = (art: Fund['art'], nr: number): Fund => ({ art, um: zeit, weg: DURCHGAENGE[nr]!.art as AusgangArt, werkzeug: werkzeugFuer(nr)! });
-  const wo = (art: WerkzeugArt): number => DURCHGAENGE.findIndex((d) => werkzeugFuer(d.nr) === art);
+  const fund = (art: Fund['art'], nr: number, farbe = durchgaenge[nr]!.farbe): Fund => ({ art, um: zeit, farbe, werkzeug: werkzeugFuer(nr)! });
+  // Geht es dabei gleich auf, sagt das schon der offene Ausgang.
+  const sitzt = durchgaenge.find((d) => d.drin && !bekannt.drin[d.nr] && d.zustand === 'verriegelt');
+  if (sitzt) return fund('angesetzt', sitzt.nr);
   const geholt = werkzeuge.find((w) => w.da && !bekannt.werkzeuge[w.art]);
-  if (geholt) return fund('geholt', wo(geholt.art));
-  const neu = durchgaenge.filter((d) => bekannt.ausgaenge[d.nr] === 'unbekannt' && d.zustand !== 'unbekannt'), auf = neu.find((d) => d.zustand !== 'zu');
-  if (auf) return fund('moeglich', auf.nr);
+  if (geholt) return fund('geholt', ausgangZu(geholt.art), geholt.farbe);
   const liegt = werkzeuge.find((w) => bekannt.werkzeuge[w.art] === undefined);
-  if (liegt) return fund('liegt', wo(liegt.art));
+  const neu = durchgaenge.filter((d) => bekannt.ausgaenge[d.nr] === 'unbekannt' && d.zustand !== 'unbekannt'), auf = neu.find((d) => d.zustand !== 'zu');
+  // Mit dem Werkzeug lernt man auch seinen Ausgang kennen; entdeckt hat man dann aber das Werkzeug.
+  if (auf && (!liegt || auf.nr !== ausgangZu(liegt.art))) return fund('moeglich', auf.nr);
+  if (liegt) return fund('liegt', ausgangZu(liegt.art), liegt.farbe);
   return neu[0] ? fund('vernagelt', neu[0].nr) : null;
 }
 
@@ -124,7 +127,7 @@ export function merke(vorher: Seit | null, sicht: Sicht): Seit {
     horchPause: alien.eigen?.horchPause ? Math.max(alt?.horchPause ?? 0, alien.eigen.horchPause) : 0,
     horchtVon: horcht?.seit ?? alt?.horchtVon ?? null,
     horchtBis: horcht ? null : liefSchon ? zeit : alt?.horchtBis ?? null,
-    bekannt: { ausgaenge: sicht.durchgaenge.map((d) => d.zustand), werkzeuge: Object.fromEntries(sicht.werkzeuge.map((w) => [w.art, w.da])) },
+    bekannt: { ausgaenge: sicht.durchgaenge.map((d) => d.zustand), drin: sicht.durchgaenge.map((d) => d.drin), werkzeuge: Object.fromEntries(sicht.werkzeuge.map((w) => [w.art, w.da])) },
     fund: fund ?? alt?.fund ?? null,
     vernagelt: (alt?.vernagelt ?? 0) + (fund?.art === 'vernagelt' ? 1 : 0),
     zuletzt: zeit,
@@ -148,19 +151,20 @@ const frisch = (zeit: number, seit: number | null, dauer: number): boolean => se
 /** Was gerade gefunden wurde. Vor Brettern zu stehen, erklärt sich nach zwei Malen selbst. */
 function fundsatz({ werkzeuge }: Sicht, { fund, vernagelt }: Seit): Hinweis | null {
   if (!fund) return null;
-  const { art, weg, werkzeug } = fund;
-  if (art === 'geholt') return { text: 'geholt', ton: 'wichtig', werkzeug, weg };
-  if (art === 'moeglich') return werkzeuge.some((w) => w.art === werkzeug && w.da) ? { text: 'gefundenBereit', ton: 'wichtig' } : { text: 'gefunden', ton: 'wichtig', werkzeug };
-  if (art === 'liegt') return { text: 'liegt', ton: 'ruhig', werkzeug };
+  const { art, werkzeug } = fund, farbe = fund.farbe ?? undefined;
+  if (art === 'geholt') return { text: 'geholt', ton: 'wichtig', werkzeug, farbe };
+  if (art === 'angesetzt') return { text: 'angesetzt', ton: 'wichtig', werkzeug, farbe };
+  if (art === 'moeglich') return werkzeuge.some((w) => w.art === werkzeug && w.da) ? { text: 'gefundenBereit', ton: 'wichtig', farbe } : { text: 'gefunden', ton: 'wichtig', werkzeug, farbe };
+  if (art === 'liegt') return { text: 'liegt', ton: 'ruhig', werkzeug, farbe };
   return vernagelt <= ERKLAERT ? ruhig('vernagelt') : null;
 }
 /** Gibt es etwas, wohin man gerade gehen kann: einen Ausgang, an dem nichts fehlt, ein Werkzeug, das daliegt, oder einen Weg, den noch keiner kennt? */
 const wohin = ({ durchgaenge, werkzeuge }: Sicht): boolean =>
-  werkzeuge.some((w) => !w.da) || durchgaenge.some((d) => d.zustand === 'unbekannt' || (werkzeugFuer(d.nr) !== null && (d.zustand === 'offen' || (d.zustand === 'verriegelt' && hatWerkzeug(werkzeuge, d.nr)))));
+  werkzeuge.some((w) => !w.da) || durchgaenge.some((d) => d.zustand === 'unbekannt' || (werkzeugFuer(d.nr) !== null && (d.zustand === 'offen' || (d.zustand === 'verriegelt' && istVersorgt(d, werkzeuge)))));
 /** Alle Schlüssel sind beisammen. Was fehlt noch: gar nichts, ein Werkzeug oder überhaupt ein Ausgang? */
 function schluesselsatz({ durchgaenge, werkzeuge }: Sicht): string {
   const moeglich = durchgaenge.filter((d) => werkzeugFuer(d.nr) !== null && (d.zustand === 'offen' || d.zustand === 'verriegelt'));
-  return moeglich.some((d) => d.zustand === 'offen' || hatWerkzeug(werkzeuge, d.nr)) ? 'alleSchluessel' : moeglich.length ? 'alleOhneWerkzeug' : 'alleOhneAusgang';
+  return moeglich.some((d) => d.zustand === 'offen' || istVersorgt(d, werkzeuge)) ? 'alleSchluessel' : moeglich.length ? 'alleOhneWerkzeug' : 'alleOhneAusgang';
 }
 
 /**
@@ -217,11 +221,11 @@ export function hinweisMensch(sicht: Sicht, ich: MenschSicht | null, tat: Tat | 
   const panne = alien.pannen.find((p) => frisch(zeit, p.seit, KURZ.panne));
   if (panne && !alien.pflicht) return { text: `panne.${panne.spiel}`, ton: 'ruhig', spiel: panne.spiel };
   if (tat.laeuft) return null;
-  if (ziel?.hinauf && ziel.weit <= DAVOR && seit.kletterungen < ERKLAERT) return ruhig('hinauf');
   const { da, noetig } = sicht.schluessel, fehlen = Math.max(0, noetig - da);
   const fehlt = wasFehlt(sicht, ich);
   if (fehlt === 'schluessel') return ruhig(fehlen === 1 ? 'fehltEiner' : 'fehlen', fehlen);
   if (fehlt) return { text: 'fehltWerkzeug', ton: 'ruhig', werkzeug: fehlt };
+  if (ziel?.hinauf && ziel.weit <= DAVOR && seit.kletterungen < ERKLAERT) return ruhig('hinauf');
   // Zum ersten Mal draußen: erst, was zu suchen ist, dann, was noch.
   if (seit.kartons === 1 && da === 0 && frisch(zeit, seit.rausSeit, KURZ.ziel)) return ruhig('sucht', noetig);
   if (seit.kartons === 1 && !frisch(zeit, seit.rausSeit, KURZ.ziel) && frisch(zeit, seit.rausSeit, 2 * KURZ.ziel)) return ruhig('erkunden');

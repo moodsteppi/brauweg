@@ -42,16 +42,53 @@ test('ohne alle Schlüssel geht kein Ausgang auf, mit dem letzten sofort', () =>
   assert.deepEqual(durchgaenge[KLAPPE.nr]!.knackt, [f.id]);
 });
 
-test('ohne sein Werkzeug auch mit allen Schlüsseln nicht, und ein fremdes hilft nicht', () => {
-  const r = runde(2), f = r.welt.menschen[0]!;
-  ruesteAus(r);
-  r.welt.durchgaenge[KLAPPE.nr]!.zustand = 'verriegelt';
+test('erst das Werkzeug, dann die Schlösser: Angesetzt ist es mit einem Druck, auch ohne einen einzigen Schlüssel, und ein fremdes hilft nicht', () => {
+  const r = runde(2), f = r.welt.menschen[0]!, { schluessel, durchgaenge, werkzeuge } = (ruesteAus(r), r.welt), stand = durchgaenge[KLAPPE.nr]!;
+  Object.assign(stand, { zustand: 'verriegelt', drin: false });
   versetze(f, KLAPPE.a);
-  const meines = r.welt.werkzeuge.find((w) => w.art === WERKZEUG_FUER.klappe)!;
-  meines.da = false;
+  schluessel.da = 0;
+  const meines = werkzeuge.find((w) => w.art === WERKZEUG_FUER.klappe)!;
+  // Weit weg, sonst nimmt er es im Stehen mit.
+  Object.assign(meines, { x: 60, z: 40, da: false });
   assert.equal(r.handeln(f.sitz, { art: 'tun' }), false);
   meines.da = true;
   assert.ok(r.handeln(f.sitz, { art: 'tun' }));
+  takte(r, 3);
+  assert.deepEqual([stand.drin, stand.zustand, stand.auf, f.zustand, f.tutAn], [true, 'verriegelt', 0, 'steht', null]);
+  assert.deepEqual(gemeldet(r, 'angesetzt').map((e) => [e.mensch, e.durchgang]), [[f.id, KLAPPE.nr]]);
+  assert.equal(r.handeln(f.sitz, { art: 'tun' }), false, 'jetzt fehlen die Schlüssel');
+  schluessel.da = schluessel.noetig;
+  assert.ok(r.handeln(f.sitz, { art: 'tun' }));
+  knackeBis(r, [f.sitz], () => stand.zustand === 'offen');
+  assert.equal(f.gang?.nr, KLAPPE.nr);
+});
+
+test('erst die Schlösser, dann das Werkzeug: Danach hat man die Hände frei, und wer es ansetzt, ist sofort hindurch', () => {
+  const r = runde(2), f = r.welt.menschen[0]!, { durchgaenge, werkzeuge } = (ruesteAus(r), r.welt), stand = durchgaenge[KLAPPE.nr]!;
+  Object.assign(stand, { zustand: 'verriegelt', drin: false });
+  versetze(f, KLAPPE.a);
+  const meines = werkzeuge.find((w) => w.art === WERKZEUG_FUER.klappe)!;
+  // Weit weg, sonst nimmt er es im Stehen mit.
+  Object.assign(meines, { x: 60, z: 40, da: false });
+  assert.ok(r.handeln(f.sitz, { art: 'tun' }));
+  knackeBis(r, [f.sitz], () => stand.auf === stand.riegel);
+  takte(r, 3);
+  assert.deepEqual([stand.zustand, f.zustand, f.tutAn, stand.knackt], ['verriegelt', 'steht', null, []]);
+  assert.equal(r.handeln(f.sitz, { art: 'tun' }), false, 'jetzt fehlt das Werkzeug');
+  meines.da = true;
+  assert.ok(r.handeln(f.sitz, { art: 'tun' }));
+  r.schritt();
+  assert.deepEqual([stand.zustand, f.gang?.nr, gemeldet(r, 'ausgangOffen').length], ['offen', KLAPPE.nr, 1]);
+});
+
+test('jeder der drei Ausgänge hat seine eigene Farbe, ein vernagelter keine; wer ihn nicht kennt, erfährt sie nicht', () => {
+  for (let s = 1; s <= 40; s++) {
+    const r = runde(2, s), hinaus = r.welt.durchgaenge.filter((d) => DURCHGAENGE[d.nr]!.hinaus);
+    assert.deepEqual(hinaus.filter((d) => d.zustand !== 'zu').map((d) => d.farbe).sort(), [0, 1, 2]);
+    assert.ok(hinaus.every((d) => (d.farbe === null) === (d.zustand === 'zu')));
+    assert.ok(r.sichtFuer(1).durchgaenge.every((d) => d.farbe === null));
+    assert.deepEqual(r.sichtFuer(0).durchgaenge.map((d) => d.farbe), r.welt.durchgaenge.map((d) => d.farbe), 'das Alien kennt sie');
+  }
 });
 
 test('Riegel für Riegel, und wer dabei ist, wenn der letzte aufgeht, ist ohne weiteren Druck im Garten, aber noch nicht frei', () => {

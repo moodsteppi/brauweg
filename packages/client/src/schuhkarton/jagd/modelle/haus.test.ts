@@ -6,7 +6,7 @@ import { ABLAGEN, DINGE, DINGMASS, DURCHGAENGE, HOCHPLATTEN, imKarton, INNEN, KA
 import { KRACHMACHER } from '@brauweg/schuhkarton-kern/jagd/krach';
 import { LOECHER } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import { KARTONWERTE } from '@brauweg/schuhkarton-kern/jagd/werte';
-import type { DingArt, DingStand, DurchgangSicht, DurchgangZustand, KastenSicht, Krater, Raum, SpielArt, WerkzeugSicht } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { Ausgangfarbe, DingArt, DingStand, DurchgangSicht, DurchgangZustand, KastenSicht, Krater, Raum, SpielArt, WerkzeugSicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { station } from '../../modelle/alien/pflicht';
 import { baueDinge, HEBEHOEHE, type Dingmodell } from './dinge';
@@ -35,7 +35,7 @@ function ecken(h: Hausmodell | Dingmodell, teil = /./): Vector3[] {
   return aus;
 }
 const dreiecke = (h: Hausmodell | Dingmodell): number => netze(h).reduce((s, n) => s + Math.min(n.geometry.index!.count, n.geometry.drawRange.count) / 3, 0);
-const alle = (zustand: DurchgangZustand, auf = 0): DurchgangSicht[] => DURCHGAENGE.map(({ nr }) => ({ nr, zustand, riegel: 3, auf, fortschritt: 0 }));
+const alle = (zustand: DurchgangZustand, auf = 0, farbe: Ausgangfarbe = 0): DurchgangSicht[] => DURCHGAENGE.map(({ nr, hinaus }) => ({ nr, zustand, riegel: 3, auf, fortschritt: 0, farbe: hinaus && zustand !== 'zu' ? farbe : null, drin: false }));
 const laufe = (h: Hausmodell, s: number): void => { for (let t = 0; t < s; t += 1 / 30) h.aktualisieren(1 / 30); };
 const knochen = (h: Hausmodell | Dingmodell, name: string): number[] => {
   let k: Bone | null = null;
@@ -290,8 +290,18 @@ describe('Ausgänge und Durchgänge', () => {
     const h = baueHaus({ guete: 'niedrig' }), da = (was: string): boolean => knochen(h, was)[0] !== 0;
     const bild = (): boolean[] => [da(`frage-${nr}`), da(`frei-${nr}-0`), da(`sperre-${nr}-0`), da(`balken-${nr}`)];
     h.durchgaenge(alle('verriegelt')); expect(bild()).toEqual([false, true, false, true]);
-    h.neu(); h.durchgaenge(DURCHGAENGE.map((d) => ({ nr: d.nr, zustand: 'unbekannt', riegel: 3, auf: 0, fortschritt: 0 })));
+    h.neu(); h.durchgaenge(DURCHGAENGE.map((d) => ({ nr: d.nr, zustand: 'unbekannt', riegel: 3, auf: 0, fortschritt: 0, farbe: null, drin: false })));
     expect(bild()).toEqual([true, false, false, false]);
+    h.entsorgen();
+  });
+
+  it.each(DURCHGAENGE.filter((d) => d.hinaus).map((d) => [d.art, d.nr] as const))('%s: Schild und Boden haben die Farbe des Ausgangs, immer genau eine; vernagelt oder unbekannt keine', (_, nr) => {
+    const h = baueHaus({ guete: 'niedrig' }), bunt = (): number[] => [0, 1, 2].filter((i) => knochen(h, `farbe-${nr}-${i}`)[0] !== 0);
+    for (const farbe of [0, 1, 2] as const) { h.neu(); h.durchgaenge(alle('verriegelt', 0, farbe)); expect(bunt()).toEqual([farbe]); }
+    // Mitten in der Runde tauscht niemand die Farbe; eine neue Runde ohne neu() soll trotzdem stimmen.
+    h.durchgaenge(alle('verriegelt', 0, 0)); expect(bunt()).toEqual([0]);
+    h.durchgaenge(alle('offen', 3, 0)); expect(bunt()).toEqual([0]);
+    h.durchgaenge(alle('zu')); expect(bunt()).toEqual([]);
     h.entsorgen();
   });
 
@@ -401,10 +411,11 @@ describe('Dinge zum Verstecken', () => {
     const { x, y, z } = ABLAGEN[6]!, art = 'spitzhacke', liegt = (): Vector3[] => ecken(m, /^(werkzeug|fundring)-/);
     expect(y, 'Diese Ablage liegt oben').toBeGreaterThan(3);
     expect(liegt()).toEqual([]);
-    bild([{ art, x, y, z, da: false }]);
-    expect(hoechste(liegt())).toBeGreaterThan(y + 0.7); expect(Math.min(...liegt().map((e) => e.y))).toBeGreaterThan(y); expect(liegt().every((e) => Math.hypot(e.x - x, e.z - z) < 1.5)).toBe(true);
+    bild([{ art, farbe: 1, x, y, z, da: false }]);
+    expect([0, 1, 2].filter((i) => ecken(m, new RegExp(`^fundring-${i}`)).length > 0), 'der Ring in seiner Farbe').toEqual([1]);
+    expect(hoechste(liegt())).toBeGreaterThan(y + 0.7); expect(Math.min(...liegt().map((e) => e.y))).toBeGreaterThan(y); expect(liegt().every((e) => Math.hypot(e.x - x, e.z - z) < 1.6)).toBe(true);
     expect(netze(m)).toHaveLength(aufrufe);
-    bild([{ art, x, y, z, da: true }]); expect(liegt()).toEqual([]);
+    bild([{ art, farbe: 1, x, y, z, da: true }]); expect(liegt()).toEqual([]);
     m.entsorgen();
   });
   it('die Bank hängt hoch unter der Hand und steht danach, wo sie sie abgestellt hat', () => {

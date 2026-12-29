@@ -25,7 +25,7 @@ export function neueWelt(sitze: readonly Sitz[]): Welt {
       haelt: null, schlag: null, griffPause: 0, schlagPause: 0, horchPause: 0, horcht: null, fehlgriffBis: 0, wehtBis: 0, schlagBis: 0, pannen: [], pflicht: null,
     },
     // Welcher Ausgang diese Runde vernagelt ist, würfelt durchgang.ts, und welcher Weg aus dem Schuhkarton führt, karton.ts.
-    durchgaenge: DURCHGAENGE.map((d) => ({ nr: d.nr, zustand: d.hinaus ? 'verriegelt' : d.karton && d.art !== 'leiter' ? 'zu' : 'offen', riegel: d.hinaus ? riegel : 0, auf: 0, fortschritt: 0, knackt: [], entdeckt: !d.hinaus })),
+    durchgaenge: DURCHGAENGE.map((d) => ({ nr: d.nr, zustand: d.hinaus ? 'verriegelt' : d.karton && d.art !== 'leiter' ? 'zu' : 'offen', riegel: d.hinaus ? riegel : 0, auf: 0, fortschritt: 0, knackt: [], entdeckt: !d.hinaus, farbe: null, drin: false })),
     // In welchen einer ist, würfelt kasten.ts.
     kaesten: KAESTEN.map((x) => ({ nr: x.nr, zustand: 'zu', riegel: kastenRiegel, auf: 0, fortschritt: 0, knackt: [] })),
     schluessel: { da: 0, noetig: schluessel },

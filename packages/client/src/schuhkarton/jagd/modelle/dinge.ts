@@ -11,13 +11,13 @@
 import { LOD, Matrix4, Sphere, Vector3, type Bone, type Camera } from 'three';
 
 import { BEIN, DINGE, dingBeine, DINGMASS, PLATTE, raumBei, type Ding, type Dingmass } from '@brauweg/schuhkarton-kern/jagd/arena';
-import type { DingArt, DingStand, Punkt, Punkt3, Raum, WerkzeugSicht } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { Ausgangfarbe, DingArt, DingStand, Punkt, Punkt3, Raum, WerkzeugSicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { DINGWERTE } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { rege, REGDAUER, seiteVon, WEISE, type Regung } from '../schlupf';
 import type { Bauart, Modell } from '../../modelle/schnittstellen';
 import { amBoden, Bastler, FARBE, FLECK, klemme, lage, mische, wuerfel, type Anstrich, type P2 } from '../../modelle/stil-haus';
-import { HOLZ, kasten, kreis, rundeck, type Zufall } from './formen';
+import { AUSGANGFARBEN, HOLZ, kasten, kreis, rundeck, type Zufall } from './formen';
 import { Blickwechsel } from './raumblick';
 import { BUCHFARBE, HAUFEN, KISSENFARBE, PLUESCHFARBE, SCHUHFARBE, SOCKENFARBE, SOHLE, STIEFELFARBE, TASCHENFARBE, TASSENFARBE, TOPFFARBE, TRUEMMER } from './truemmer';
 import { fundring, WERKZEUGE, werkzeugform } from './werkzeug';
@@ -287,15 +287,16 @@ export function baueDinge({ guete }: Bauart): Dingmodell {
   });
   // Höchstens drei liegen herum, aber welche, weiß vorher niemand.
   const funde = WERKZEUGE.map((art) => {
-    const teil = k.gelenk(`werkzeug-${art}`), ring = k.gelenk(`fundring-${art}`);
+    const teil = k.gelenk(`werkzeug-${art}`);
     k.an(teil, () => werkzeugform(k, art));
-    k.an(ring, () => fundring(k));
-    return { art, teil, ring, ort: null as Punkt3 | null };
+    return { art, teil, ort: null as Punkt3 | null, farbe: 0 as Ausgangfarbe };
   });
+  // Von jeder Farbe gibt es nur eines, also auch nur einen Ring.
+  const ringe = AUSGANGFARBEN.map((farbe, i) => { const ring = k.gelenk(`fundring-${i}`); k.an(ring, () => fundring(k, farbe)); return ring; });
   const { uniformen, entsorgen, verstecke } = k.fertig(gruppe, guete, guete === 'niedrig' ? 0.9 : 0.6), g = new Matrix4(), mass = new Vector3();
   let uhr = 0, wellen: { x: number; z: number; weit: number; ab: number }[] = [];
   const fern = (): Bone[] => teile.flatMap((t) => (t.wirft ? [] : [t.ding, ...t.haufen]));
-  const ohneFund = (): Bone[] => funde.flatMap((f) => (f.ort ? [] : [f.teil, f.ring]));
+  const ohneFund = (): Bone[] => [...funde.flatMap((f) => (f.ort ? [] : [f.teil])), ...ringe.filter((_, i) => !funde.some((f) => f.ort && f.farbe === i))];
   const sortiere = (): void => verstecke([...teile.flatMap((t) => (!t.da ? [t.ding, t.schatten, ...t.haufen] : t.bild === 'liegt' ? [t.ding] : t.haufen)), ...ohneFund()], fern(), fern());
   sortiere();
   const wechsel = new Blickwechsel(), kugel = new Sphere();
@@ -346,12 +347,12 @@ export function baueDinge({ guete }: Bauart): Dingmodell {
       let neu = false;
       for (const [i, f] of funde.entries()) {
         const w = werkzeuge.find((e) => e.art === f.art && !e.da);
-        if (f.ort?.x !== w?.x || f.ort?.z !== w?.z) { f.ort = w ? { x: w.x, y: w.y, z: w.z } : null; neu = true; }
+        if (f.ort?.x !== w?.x || f.ort?.z !== w?.z || (w && w.farbe !== f.farbe)) { f.ort = w ? { x: w.x, y: w.y, z: w.z } : null; f.farbe = w?.farbe ?? f.farbe; neu = true; }
         if (!f.ort) continue;
         // Schräg, damit man es von vorn und von oben erkennt.
         f.teil.matrix.copy(lage(f.ort.x, f.ort.y + 0.72 + 0.08 * Math.sin(uhr * 2.2 + i), f.ort.z, uhr * 0.9 + i, -0.85));
         const s = 1 + 0.08 * Math.sin(uhr * 4 + i);
-        f.ring.matrix.makeTranslation(f.ort.x, f.ort.y, f.ort.z).multiply(g.makeScale(s, 1, s));
+        ringe[f.farbe]!.matrix.makeTranslation(f.ort.x, f.ort.y, f.ort.z).multiply(g.makeScale(s, 1, s));
       }
       for (const d of dinge) {
         const seit = Math.max(0, zeit - d.seit), m = DINGMASS[DINGE[d.nr]!.art], t = teile[d.nr]!, bild = d.lage !== 'kaputt' ? 'heil' : seit < STAUCHEN ? 'bricht' : 'liegt';

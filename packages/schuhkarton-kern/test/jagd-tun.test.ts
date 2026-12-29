@@ -18,8 +18,8 @@ const vorhersage = (r: Runde, f: Mensch, { welt }: { welt: Welt } = r): TunWirku
 /** Drückt einmal und liest ab, was dabei geschehen ist. */
 function druecke(r: Runde, f: Mensch): TunWirkung | null {
   const ab = r.letztesEreignis, ging = r.handeln(f.sitz, { art: 'tun' });
-  const streich = gemeldet(r, 'streich').find((e) => e.nr > ab);
-  const wirkung: TunWirkung | null = streich ? { art: 'streich', nr: streich.stelle } : f.gang ? { art: 'hindurch', nr: f.gang.nr, rueck: f.gang.rueck }
+  const streich = gemeldet(r, 'streich').find((e) => e.nr > ab), angesetzt = gemeldet(r, 'angesetzt').find((e) => e.nr > ab);
+  const wirkung: TunWirkung | null = streich ? { art: 'streich', nr: streich.stelle } : angesetzt ? { art: 'ansetzen', nr: angesetzt.durchgang } : f.gang ? { art: 'hindurch', nr: f.gang.nr, rueck: f.gang.rueck }
     : !f.tutAn ? null : { art: f.tutAn.art === 'kasten' ? 'kasten' : 'knacken', nr: f.tutAn.nr };
   assert.equal(ging, wirkung !== null, `handeln() liefert ${ging}, geschehen ist ${JSON.stringify(wirkung)}`);
   return wirkung;
@@ -31,7 +31,7 @@ function druecke(r: Runde, f: Mensch): TunWirkung | null {
 const FREI = { x: 45.5, y: 0, z: 14 };
 /** Gerade noch nah genug am ersten Kästchen. */
 const AM_KASTEN = { ...KAESTEN[0]!, z: KAESTEN[0]!.z + KASTENMASS.t / 2 + KASTEN.reichweite - 0.01 };
-interface Szene { f: Mensch; stelle(ort: Punkt3): void; zustand(nr: number, z: DurchgangZustand): void; kasten(nr: number, z: KastenZustand): void; schluessel(da: number): void; werkzeug(): void }
+interface Szene { f: Mensch; stelle(ort: Punkt3): void; zustand(nr: number, z: DurchgangZustand): void; kasten(nr: number, z: KastenZustand): void; schluessel(da: number): void; werkzeug(): void; stand(nr: number, was: { drin?: boolean; auf?: number }): void }
 function szene(): Szene & { r: Runde } {
   const r = runde(2);
   // Weit in der Runde und ohne Panne: Dann sind auch die Streiche bereit.
@@ -44,7 +44,8 @@ function szene(): Szene & { r: Runde } {
     zustand: (nr, z) => { welt.durchgaenge[nr]!.zustand = z; },
     kasten: (nr, z) => { welt.kaesten[nr]!.zustand = z; },
     schluessel: (da) => { welt.schluessel.da = da; },
-    werkzeug: () => ruesteAus(r),
+    werkzeug: () => { const { da } = welt.schluessel; ruesteAus(r); welt.schluessel.da = da; for (const d of welt.durchgaenge) d.drin = false; },
+    stand: (nr, was) => { Object.assign(welt.durchgaenge[nr]!, was); },
   };
 }
 const FAELLE: [string, (s: Szene) => void, TunWirkung | null][] = [
@@ -55,8 +56,12 @@ const FAELLE: [string, (s: Szene) => void, TunWirkung | null][] = [
     [`vor ${d.art} ${d.nr}, vernagelt`, (s) => { s.stelle(d.a); s.zustand(d.nr, 'zu'); s.schluessel(99); }, null],
     ...(d.hinaus
       ? [
-        [`vor ${d.art}, verriegelt, alle Schlüssel und sein Werkzeug da`, (s: Szene) => { s.stelle(d.a); s.zustand(d.nr, 'verriegelt'); s.schluessel(99); s.werkzeug(); }, { art: 'knacken', nr: d.nr }] as (typeof FAELLE)[number],
-        [`vor ${d.art}, verriegelt, alle Schlüssel, aber kein Werkzeug`, (s: Szene) => { s.stelle(d.a); s.zustand(d.nr, 'verriegelt'); s.schluessel(99); }, null] as (typeof FAELLE)[number],
+        [`vor ${d.art}, verriegelt, alle Schlüssel und sein Werkzeug da`, (s: Szene) => { s.stelle(d.a); s.zustand(d.nr, 'verriegelt'); s.schluessel(99); s.werkzeug(); }, { art: 'ansetzen', nr: d.nr }] as (typeof FAELLE)[number],
+        [`vor ${d.art}, verriegelt, sein Werkzeug da, aber kein Schlüssel`, (s: Szene) => { s.stelle(d.a); s.zustand(d.nr, 'verriegelt'); s.schluessel(0); s.werkzeug(); }, { art: 'ansetzen', nr: d.nr }] as (typeof FAELLE)[number],
+        [`vor ${d.art}, verriegelt, alle Schlüssel, aber kein Werkzeug`, (s: Szene) => { s.stelle(d.a); s.zustand(d.nr, 'verriegelt'); s.schluessel(99); }, { art: 'knacken', nr: d.nr }] as (typeof FAELLE)[number],
+        [`vor ${d.art}, das Werkzeug steckt, alle Schlüssel da`, (s: Szene) => { s.stelle(d.a); s.zustand(d.nr, 'verriegelt'); s.schluessel(99); s.werkzeug(); s.stand(d.nr, { drin: true }); }, { art: 'knacken', nr: d.nr }] as (typeof FAELLE)[number],
+        [`vor ${d.art}, das Werkzeug steckt, Schlüssel fehlen`, (s: Szene) => { s.stelle(d.a); s.zustand(d.nr, 'verriegelt'); s.schluessel(0); s.werkzeug(); s.stand(d.nr, { drin: true }); }, null] as (typeof FAELLE)[number],
+        [`vor ${d.art}, die Schlösser sind auf, das Werkzeug fehlt`, (s: Szene) => { s.stelle(d.a); s.zustand(d.nr, 'verriegelt'); s.schluessel(99); s.stand(d.nr, { auf: 9 }); }, null] as (typeof FAELLE)[number],
         [`vor ${d.art}, verriegelt, einer fehlt noch`, (s: Szene) => { s.stelle(d.a); s.zustand(d.nr, 'verriegelt'); s.schluessel(zahlenFuer(2).schluessel - 1); }, null] as (typeof FAELLE)[number],
       ]
       : d.karton
@@ -98,8 +103,8 @@ test('Ganze Runden: Vorhersage und Wirkung stimmen immer überein', (t) => {
       // Unterwegs nimmt runde.ts keinen Druck an, und die Anzeige bietet dann auch keinen Knopf an.
       if (f.ort !== 'haus' || wirdGefuehrt(f) || f.gang || f.schlupf || f.liegt > 0) continue;
       const sagt = vorhersage(r, f);
-      // Vor einem Loch und für einen Streich steht ein Bot nur einen Takt lang, darum dort öfter.
-      if (zufall() > (['hindurch', 'streich'].includes(sagt?.art ?? '') ? 0.5 : 0.05)) continue;
+      // Wo es etwas zu tun gibt, steht ein Bot nur einen Takt lang, darum dort öfter.
+      if (zufall() > (sagt ? 0.5 : 0.05)) continue;
       // Der Bot lässt für diesen einen Druck los und spielt danach weiter.
       r.setzeBot(f.sitz, false);
       assert.deepEqual(druecke(r, f), sagt, `${menschen} Menschen, Startwert ${startwert}, Takt ${r.welt.takt}, Mensch ${f.id} bei ${f.x} ${f.y} ${f.z}`);
@@ -109,5 +114,5 @@ test('Ganze Runden: Vorhersage und Wirkung stimmen immer überein', (t) => {
     }
   }
   t.diagnostic(JSON.stringify(Object.fromEntries(gesehen)));
-  assert.equal(gesehen.size, 5, `nur ${[...gesehen.keys()].join(', ')} kamen vor`);
+  assert.equal(gesehen.size, 6, `nur ${[...gesehen.keys()].join(', ')} kamen vor`);
 });

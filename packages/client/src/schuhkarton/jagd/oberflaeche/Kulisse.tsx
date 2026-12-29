@@ -2,6 +2,7 @@
 import type { ReactNode } from 'react';
 
 import { FARBE } from '../../farben';
+import { AUSGANGFARBEN } from '../modelle/formen';
 
 export const TINTE = { stroke: FARBE.tinte, strokeWidth: 3, strokeLinejoin: 'round', strokeLinecap: 'round' } as const;
 /** Tapeten zweier Zimmer mit ihren Streifen, Dielen, Schnittkante der Wände, draußen. */
@@ -151,10 +152,10 @@ export const Klappe = ({ x, y, auf, loch = 128 }: { x: number; y: number; auf: n
   <g transform={`translate(${x} ${y - loch}) rotate(${-auf * 74})`}><rect x="-9" y="0" width="18" height={loch - 4} rx="5" fill={HOLZ} {...TINTE} strokeWidth="4" /></g>
 );
 
-/** Das grüne Schild über den Ausgängen, wie im Spiel. */
-export const Fluchtschild = ({ x, y, s = 1 }: { x: number; y: number; s?: number }): ReactNode => (
+/** Das Schild über den Ausgängen, wie im Spiel in der Farbe des Ausgangs. */
+export const Fluchtschild = ({ x, y, s = 1, farbe = AUSGANGFARBEN[0] }: { x: number; y: number; s?: number; farbe?: string }): ReactNode => (
   <g transform={`translate(${x} ${y}) scale(${s})`}>
-    <rect x="-42" y="-24" width="84" height="48" rx="7" fill="#6fae4e" {...TINTE} strokeWidth="4" />
+    <rect x="-42" y="-24" width="84" height="48" rx="7" fill={farbe} {...TINTE} strokeWidth="4" />
     <circle cx="-9" cy="-11" r="5.5" fill={FARBE.creme} /><path d="M-10 -4L-16 7L-24 12M-10 -4L-1 5L-3 15M-10 -4L2 -4M12 0H30M23 -7L30 0L23 7" fill="none" stroke={FARBE.creme} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
   </g>
 );

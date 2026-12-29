@@ -2,7 +2,7 @@
  * Die sieben Werkzeuge, mit denen ein Ausgang aufgeht. Jedes ist flach gebaut, etwa 1,3 m lang und nur an seinem Umriss zu erkennen: So
  * liest man es auf dem Boden, auf der Tafel am Ausgang und von oben gleich gut.
  *
- * Was herumliegt, dreht sich schräg über einem hellen Ring (`dinge.ts` zeichnet es mit); wo es liegt, sagt die Sicht.
+ * Was herumliegt, dreht sich schräg über einem Ring in der Farbe seines Ausgangs (`dinge.ts` zeichnet es mit); wo es liegt, sagt die Sicht.
  */
 import type { WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 
@@ -55,10 +55,10 @@ const FORM: Record<WerkzeugArt, (k: Bastler) => void> = {
 };
 export const werkzeugform = (k: Bastler, art: WerkzeugArt): void => FORM[art](k);
 
-/** Der helle Ring auf dem Boden darunter. Bei `y` = 0 liegt er knapp über den Dielen. */
-export function fundring(k: Bastler): void {
+/** Der Ring auf dem Boden darunter. Bei `y` = 0 liegt er knapp über den Dielen. */
+export function fundring(k: Bastler, farbe: string): void {
   k.bei(amBoden(0, 0.045, 0), () => {
-    k.blatt(kreis(0.92, 20), { farbe: '#ffe08a', muster: 'papier', linie: 1.6, linienfarbe: FARBE.senf, licht: [0.3, 0.45] }, [kreis(0.66, 20)]);
-    for (let i = 0; i < 8; i++) { const w = (i / 8) * 2 * Math.PI; k.zug([[Math.cos(w) * 1.02, Math.sin(w) * 1.02], [Math.cos(w) * 1.22, Math.sin(w) * 1.22]], FARBE.senf, 5, 0); }
+    k.blatt(kreis(1.1, 22), { farbe, muster: 'papier', linie: 1.6, licht: [0.35, 0.55] }, [kreis(0.7, 20)]);
+    for (let i = 0; i < 8; i++) { const w = (i / 8) * 2 * Math.PI; k.zug([[Math.cos(w) * 1.2, Math.sin(w) * 1.2], [Math.cos(w) * 1.46, Math.sin(w) * 1.46]], farbe, 7, 0); }
   });
 }

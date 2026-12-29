@@ -152,12 +152,12 @@ export const DURCHGANG = {
   /** Wie viele der sieben Ausgänge sich diese Runde öffnen lassen. */
   offenHaus: 3,
 } as const;
-/** Was die Menschen erst herausfinden müssen (erkunden.ts), in Metern und nie durch eine Mauer hindurch. */
+/** Was die Menschen erst herausfinden müssen (erkunden.ts), in Metern. Es zählt allein der Umkreis, auch durch eine Mauer hindurch: Niemand muss hinsehen. */
 export const ERKUNDEN = {
-  /** So nah sieht man, ob ein Ausgang vernagelt ist. */
-  ausgang: 7.5,
-  /** So weit fällt einem ein Werkzeug auf. Danach steht es bei allen auf der Karte. */
-  werkzeug: 11,
+  /** So nah weiß man, ob ein Ausgang vernagelt ist. */
+  ausgang: 9,
+  /** So weit spürt man ein Werkzeug auf. Danach steht es bei allen auf der Karte. */
+  werkzeug: 14,
   /** So nah geht man daran vorbei und hat es. */
   greifen: 1.1,
 } as const;

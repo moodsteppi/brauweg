@@ -5,7 +5,7 @@
 import { ABLAGEN, DURCHGAENGE, imKarton, KAESTEN, KARTONWEGE, KASTENMASS, LEITER, PAPPE, STARTPLAETZE, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import { LOECHER, TIEFE } from '@brauweg/schuhkarton-kern/jagd/tunnel';
-import type { AusgangArt, DurchgangArt, DurchgangZustand, KnackArt, Knackaufgabe, KnackSicht, MenschId, MenschSicht, PflichtStufe, Punkt3, Sicht, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { AusgangArt, Ausgangfarbe, DurchgangArt, DurchgangZustand, KnackArt, Knackaufgabe, KnackSicht, MenschId, MenschSicht, PflichtStufe, Punkt3, Sicht, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { neueKnackaufgabe } from '@brauweg/schuhkarton-kern/jagd/knack/index';
 import { KNACKSPIELE, SCHLAG } from '@brauweg/schuhkarton-kern/jagd/werte';
 
@@ -24,6 +24,8 @@ export function frischeSicht(rolle: 'mensch' | 'alien', menschen = 3, namen: rea
   s.uhr = { ...s.uhr, rest: 215 };
   // Jede Runde beginnt damit, dass das Alien fort ist; die Bilder zeigen das, wo es dazugehört.
   s.alien.pflicht = null;
+  // Vom Haus hat noch keiner etwas gesehen: Was man auf einem Bild kennt, sagt das Bild.
+  if (rolle === 'mensch') { s.werkzeuge = []; for (const d of s.durchgaenge) if (DURCHGAENGE[d.nr]!.hinaus) Object.assign(d, { zustand: 'unbekannt', farbe: null }); }
   return s;
 }
 
@@ -57,11 +59,13 @@ export function knackt(s: Sicht, ziel: KnackSicht['ziel'], art: KnackArt): void 
 }
 const KLAPPE = DURCHGAENGE.find((d) => d.art === 'klappe')!.nr;
 export const alleSchluessel = (s: Sicht): void => { s.schluessel.da = s.schluessel.noetig; };
+/** Die Farbe, die ein Ausgang auf diesen Bildern hat. */
+const farbeVon = (art: DurchgangArt): Ausgangfarbe | null => { const i = DURCHGAENGE.filter((d) => d.hinaus).findIndex((d) => d.art === art); return i < 0 ? null : (i % 3) as Ausgangfarbe; };
 /** Vor diesen Durchgang, auf der Seite, von der es hinausgeht. */
 export function vor(s: Sicht, art: DurchgangArt, zustand: DurchgangZustand, fortschritt = 0): void {
   const d = DURCHGAENGE.find((x) => x.art === art)!;
   stelle(s, d.a);
-  Object.assign(s.durchgaenge[d.nr]!, { zustand, fortschritt });
+  Object.assign(s.durchgaenge[d.nr]!, { zustand, fortschritt, farbe: zustand === 'zu' ? null : farbeVon(art) });
 }
 /** Vor diesen Weg aus dem Schuhkarton; nur er ist offen, und die Leiter, die es immer ist. */
 function amKartonweg(s: Sicht, art: DurchgangArt): void {
@@ -72,15 +76,17 @@ function amKartonweg(s: Sicht, art: DurchgangArt): void {
 /** Das Werkzeug für diesen Ausgang: in der Tasche, oder es liegt auf dieser Ablage. */
 export function werkzeug(s: Sicht, fuer: AusgangArt, liegtAuf: number | null = null): void {
   const art = WERKZEUG_FUER[fuer], { x, y, z } = ABLAGEN[liegtAuf ?? 0]!;
-  s.werkzeuge = [...s.werkzeuge.filter((w) => w.art !== art), { art, x, y, z, da: liegtAuf === null }];
+  s.werkzeuge = [...s.werkzeuge.filter((w) => w.art !== art), { art, farbe: farbeVon(fuer)!, x, y, z, da: liegtAuf === null }];
 }
 /** Was die Menschen über die Ausgänge wissen: Diese drei gehen auf, die anderen sind vernagelt. */
 export function kenntAusgaenge(s: Sicht, ...moeglich: AusgangArt[]): void {
-  for (const d of DURCHGAENGE) if (d.hinaus) s.durchgaenge[d.nr]!.zustand = moeglich.some((a) => a === d.art) ? 'verriegelt' : 'zu';
+  for (const d of DURCHGAENGE) if (d.hinaus) Object.assign(s.durchgaenge[d.nr]!, moeglich.some((a) => a === d.art) ? { zustand: 'verriegelt', farbe: farbeVon(d.art) } : { zustand: 'zu', farbe: null });
 }
+/** Das Werkzeug sitzt schon an diesem Ausgang. */
+export const steckt = (s: Sicht, art: AusgangArt): void => { s.durchgaenge.find((d) => DURCHGAENGE[d.nr]!.art === art)!.drin = true; };
 /** Vor einem Ausgang mit Schlössern, und alle Schlüssel und das Werkzeug sind da. */
 function riegel(s: Sicht, art: AusgangArt, auf = 0, fortschritt = 0): void {
-  vor(s, art, 'verriegelt', fortschritt); werkzeug(s, art);
+  vor(s, art, 'verriegelt', fortschritt); werkzeug(s, art); steckt(s, art);
   s.durchgaenge.find((d) => DURCHGAENGE[d.nr]!.art === art)!.auf = auf;
   alleSchluessel(s);
 }
@@ -123,11 +129,13 @@ export const SPIELBILDER = {
   tresor: mensch((s) => { vorKasten(s); s.kaesten[1]!.auf = 1; knackt(s, { art: 'kasten', nr: 1 }, 'tresor'); }),
   draht: mensch((s) => { riegel(s, 'klappe', 1, 0.4); knackt(s, { art: 'ausgang', nr: KLAPPE }, 'draht'); }),
   wippe: mensch((s) => { riegel(s, 'klappe', 2, 0.5); knackt(s, { art: 'ausgang', nr: KLAPPE }, 'wippe'); }),
-  schluesselFehlen: mensch((s) => { vor(s, 'klappe', 'verriegelt'); werkzeug(s, 'klappe'); }),
-  werkzeugFehlt: mensch((s) => { vor(s, 'mauerloch', 'verriegelt'); alleSchluessel(s); }),
+  schluesselFehlen: mensch((s) => { vor(s, 'klappe', 'verriegelt'); werkzeug(s, 'klappe'); steckt(s, 'klappe'); }),
+  /** Schlüssel fehlen noch, aber das Werkzeug kann schon hinein. */
+  ansetzen: mensch((s) => { vor(s, 'mauerloch', 'verriegelt'); werkzeug(s, 'mauerloch'); s.schluessel.da = 3; }),
+  werkzeugFehlt: mensch((s) => vor(s, 'mauerloch', 'verriegelt')),
   vernagelt: mensch((s) => vor(s, 'oberlicht', 'zu')),
-  /** Zwei Werkzeuge in der Tasche, eines liegt noch herum, und alle drei Ausgänge sind gefunden. */
-  taschen: mensch((s) => { kenntAusgaenge(s, 'klappe', 'mauerloch', 'abfluss'); werkzeug(s, 'klappe'); werkzeug(s, 'mauerloch'); werkzeug(s, 'abfluss', 5); }),
+  /** Ein Werkzeug steckt schon, eines ist in der Tasche, eines liegt noch herum, und alle drei Ausgänge sind gefunden. */
+  taschen: mensch((s) => { kenntAusgaenge(s, 'klappe', 'mauerloch', 'luke'); werkzeug(s, 'klappe'); steckt(s, 'klappe'); werkzeug(s, 'mauerloch', 5); werkzeug(s, 'luke'); }),
   riegel: mensch((s) => riegel(s, 'klappe', 1, 0.5)),
   brett: mensch((s) => vor(s, 'brett', 'offen')),
   zu: mensch((s) => vor(s, 'brett', 'zu')),

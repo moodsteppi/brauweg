@@ -65,6 +65,8 @@ export const ZUORDNUNG: Zuordnung = {
   knackZug: (e) => (e.gut ? 'knack_gut' : 'knack_fehler'),
   riegel: 'riegel',
   schluessel: (e) => (e.fehlen === 0 ? 'schluessel_alle' : 'schluessel'),
+  // Es rastet ein, und es war das richtige.
+  angesetzt: ['riegel', 'werkzeug_geholt'],
   ausgangOffen: 'ausgang_offen',
   entdeckt: (e) => (e.moeglich ? 'ausgang_entdeckt' : 'zugenagelt'),
   werkzeugGesehen: 'werkzeug_blinkt',

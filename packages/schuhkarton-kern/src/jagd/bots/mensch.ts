@@ -17,7 +17,7 @@ import { wirdGefuehrt } from '../bewegung.js';
 import { GARTENTORE, drinnen, tormitte } from '../grund.js';
 import { amWerk, wellenankunft } from '../horchen.js';
 import { untenDrin } from '../tunnel.js';
-import { alleSchluessel, hatWerkzeug, streicheAus } from '../tun.js';
+import { alleSchluessel, istVersorgt, streicheAus } from '../tun.js';
 import type { BotKontext, DurchgangZustand, Flaeche, Lauffigur, MenschSicht, Punkt, Punkt3, RegelteilFabrik, Sicht } from '../typen.js';
 import { ALIEN, DT, ERKUNDEN, HORCHEN, MENSCH, TRAGEN } from '../werte.js';
 import { geradeFrei, handlicht, inSpanne, kennung, knotenBei, lagemacher, netz, pflichtVon, sucheWege, weit, wegNach, type Karte, type Knoten, type Lage, type Wegstueck } from './gemeinsam.js';
@@ -104,7 +104,7 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
   function lerne({ s, ich, m }: Bild): void {
     for (const d of s.durchgaenge) if (d.zustand !== 'unbekannt') m.kennt.set(d.nr, d.zustand);
     if (untenDrin(ich.y)) return;
-    for (const [nr, p] of ABLAGEN.entries()) if (!m.abgesucht.has(nr) && weit(p, ich) < ERKUNDEN.werkzeug && freieSicht(ich, p)) m.abgesucht.add(nr);
+    for (const [nr, p] of ABLAGEN.entries()) if (!m.abgesucht.has(nr) && weit(p, ich) < ERKUNDEN.werkzeug) m.abgesucht.add(nr);
   }
   /** Ist das Alien da und kann etwas tun? */
   const alienDa = ({ alien }: Sicht): boolean => !pflichtVon(alien);
@@ -222,7 +222,7 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
   }
 
   /** Geht es hier hinaus, sobald alle Schlüssel da sind? */
-  const bereit = ({ s, m }: Bild, nr: number): boolean => { const weiss = m.kennt.get(nr); return weiss === 'offen' || (weiss === 'verriegelt' && hatWerkzeug(s.werkzeuge, nr)); };
+  const bereit = ({ s, m }: Bild, nr: number): boolean => { const weiss = m.kennt.get(nr); return weiss === 'offen' || (weiss === 'verriegelt' && istVersorgt(s.durchgaenge[nr]!, s.werkzeuge)); };
   /**
    * Was vor dem Ausbruch noch fehlt, das Nächste zuerst: Schlüssel, ein Ausgang, der geht, und sein Werkzeug. Mit einem Ausgang, für den es alles
    * hat, sucht niemand weiter.

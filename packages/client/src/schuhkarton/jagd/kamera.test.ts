@@ -1,13 +1,13 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 
-import { DINGE, DINGMASS, GRUND, HOCHPLATTEN, INNEN, KARTONWAENDE, MAUERN, MOEBEL, festmacher, STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DINGE, DINGMASS, GRUND, HOCHPLATTEN, INNEN, KARTONSACHEN, KARTONWAENDE, KARTONWEGE, liegtUeber, MAUERN, MOEBEL, festmacher, STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { menschSchritt, neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import { ALIEN, DT as TAKT } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import type { DingStand, Hausstand } from '@brauweg/schuhkarton-kern/jagd/typen';
 
-import { Alienkamera, ausDerFerne, bildbreite, hoeheUnter, hochkant, kurz, Menschkamera, richtungAus, stickZuWelt, strahlAufArena, Wackeln, zeigeflaechen, type Figurenlage, type Kameralage } from './kamera';
+import { Alienkamera, ausDerFerne, bildbreite, hoeheUnter, hochkant, kurz, Menschkamera, richtungAus, sprungziel, stickZuWelt, strahlAufArena, Wackeln, zeigeflaechen, type Figurenlage, type Kameralage } from './kamera';
 
 const DT = 1 / 60;
 /** Alles steht, wo es am Anfang der Runde steht. */
@@ -41,6 +41,62 @@ describe('Stick und Welt', () => {
     expect(stickZuWelt(1, 0, 0).x).toBeCloseTo(-1);
     expect(stickZuWelt(0, 1, Math.PI / 2).x).toBeCloseTo(1);
     expect(Math.hypot(...Object.values(stickZuWelt(1, 1, 0.7)))).toBeCloseTo(1);
+  });
+});
+
+describe('Sprungblick im Schuhkarton', () => {
+  const auf = (i: number, h = 0): Figurenlage => lage({ x: KARTONSACHEN[i]!.x, y: KARTONSACHEN[i]!.y + h, z: KARTONSACHEN[i]!.z });
+  const hinaus = (i: number) => KARTONWEGE.find((d) => liegtUeber(KARTONSACHEN[i]!, d.a.x, d.a.z))!;
+  const letzter = KARTONWEGE.at(-1)!, gierZu = (f: Figurenlage, p: { x: number; z: number }): number => Math.atan2(p.x - f.x, p.z - f.z);
+  /** So lange steht die Figur da, mit dem Blick, den die Szene ihr gäbe. */
+  const stehe = (k: Menschkamera, s: number, f: Figurenlage, weg = letzter): Kameralage => { let b = k.bild(0, f, QUER, false, null, sprungziel(f, weg)); for (let t = 0; t < s; t += DT) b = k.bild(DT, f, QUER, false, null, sprungziel(f, weg)); return b; };
+
+  it('auf jeder Sache ist die nächste das Ziel, auf der letzten der Weg hinaus, auf dem Boden keins', () => {
+    for (const weg of KARTONWEGE) {
+      const letzte = KARTONSACHEN.findIndex((m) => liegtUeber(m, weg.a.x, weg.a.z));
+      expect(letzte).toBeGreaterThan(2);
+      for (let i = 0; i < letzte; i++) expect(sprungziel(auf(i), weg)).toBe(KARTONSACHEN[i + 1]);
+      expect(sprungziel(auf(letzte), weg)).toBe(weg.b);
+      // Wer zu weit gesprungen ist, wird zurückgeschickt.
+      if (KARTONSACHEN[letzte + 1]) expect(sprungziel(auf(letzte + 1), weg)).toBe(KARTONSACHEN[letzte]);
+    }
+    expect(sprungziel(auf(0, 0.6), letzter)).toBe('flug');
+    expect(sprungziel(lage({ x: 25, y: 0, z: 34 }), letzter)).toBeNull(); expect(sprungziel(lage({ x: 25, y: 0.5, z: 34 }), letzter)).toBeNull();
+    expect(sprungziel(lage({ x: 8, y: 3.2, z: 34 }), letzter)).toBeNull(); expect(sprungziel(auf(0), undefined)).toBeNull();
+  });
+
+  it.each(GERAETE)('auf dem Würfel ist die nächste Sache nach einer Sekunde mitten im Bild, wohin man vorher auch geschaut hat: %s', (_, seiten) => {
+    for (let gier = -3; gier < 3.1; gier += 0.7) for (const i of [0, 1, 3]) {
+      const k = new Menschkamera(), f = auf(i), ziel = KARTONSACHEN[i + 1]!; k.neu(gier); k.drehe(0, 90);
+      let b = k.bild(0, f, seiten, false, null, ziel);
+      for (let t = 0; t < 1.3; t += DT) b = k.bild(DT, f, seiten, false, null, ziel);
+      expect(Math.abs(kurz(k.gier - gierZu(f, ziel)))).toBeLessThan(0.05);
+      const q = imBild(b, seiten, ziel);
+      expect(q.vorn).toBe(true); expect(Math.abs(q.x)).toBeLessThan(0.15); expect(Math.abs(q.y)).toBeLessThan(0.7);
+    }
+  });
+
+  it('im Flug bleibt sie auf dem Ziel, und erst nach der Landung dreht sie um die Ecke, ohne zu reißen', () => {
+    const k = new Menschkamera(); k.neu(0); stehe(k, 1.5, auf(0));
+    const hin = k.gier, a = auf(0), b = auf(1); let war = hin;
+    for (let s = 0; s <= 1; s += 0.025) { const f = lage({ x: a.x + (b.x - a.x) * s, z: a.z + (b.z - a.z) * s, y: 1 + 1.5 * Math.sin(Math.PI * s) + 0.7 * s, tempo: 5, winkel: 2 }); if (sprungziel(f, letzter) === 'flug') k.bild(DT, f, QUER, false, { x: 40, z: 40, kraft: 1 }, 'flug'); }
+    expect(Math.abs(kurz(k.gier - hin))).toBeLessThan(0.02);
+    for (let t = 0; t < 1.3; t += DT) { k.bild(DT, b, QUER, false, null, sprungziel(b, letzter)); expect(Math.abs(kurz(k.gier - war))).toBeLessThan(0.06); war = k.gier; }
+    expect(Math.abs(kurz(k.gier - gierZu(b, KARTONSACHEN[2]!)))).toBeLessThan(0.05);
+  });
+
+  it('wer selbst wischt, behält den Blick, solange der Finger liegt, und danach noch einen Moment; auf dem Boden bleibt er, wie er ist', () => {
+    const k = new Menschkamera(); k.neu(0); stehe(k, 1.5, auf(0));
+    k.halte(true); k.drehe(200, 0); const mein = k.gier;
+    stehe(k, 3, auf(0)); expect(k.gier).toBeCloseTo(mein, 3);
+    k.halte(false); stehe(k, 0.8, auf(0)); expect(k.gier).toBeCloseTo(mein, 3);
+    stehe(k, 2, auf(0)); expect(Math.abs(kurz(k.gier - gierZu(auf(0), KARTONSACHEN[1]!)))).toBeLessThan(0.05);
+    const unten = new Menschkamera(); unten.neu(1); stehe(unten, 2, lage({ x: 25, z: 34 })); expect(unten.gier).toBe(1);
+  });
+
+  it('über dem Loch im Boden steht man schon richtig: Dort kreiselt nichts', () => {
+    const i = KARTONSACHEN.findIndex((m) => KARTONWEGE.some((d) => d.art === 'bodenloch' && liegtUeber(m, d.a.x, d.a.z))), k = new Menschkamera(); k.neu(0.4);
+    stehe(k, 2, auf(i), hinaus(i)); expect(k.gier).toBeCloseTo(0.4, 5);
   });
 });
 

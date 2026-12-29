@@ -12,6 +12,7 @@ import en from '../../../i18n/en/schuhkarton-jagd';
 import { vergissVibration } from '../../oberflaeche/fuehlbar';
 import { holeSteuerung, vergissSteuerung } from '../eingabe/steuerung';
 import { SPIELBILDER, alleSchluessel, bildsicht, insKarton, istFrei, kaputt, kenntAusgaenge, pflicht, stelle, vor, werkzeug, type Bildname } from '../proben/spielbilder';
+import { AUSGANGFARBEN } from '../modelle/formen';
 import { Anzeige } from './Anzeige';
 import { STILLE, type Gehoert } from './hinweis';
 import { ECHO_S } from './Horchpfeile';
@@ -96,7 +97,7 @@ describe('Wenig auf dem Schirm', () => {
 
 describe('Mensch', () => {
   it.each<[Bildname, string[]]>([
-    ['mensch', ['Springen']], ['zu', ['Springen']], ['schluesselFehlen', ['Springen']], ['werkzeugFehlt', ['Springen']], ['vernagelt', ['Springen']], ['kasten', ['Knacken', 'Springen']], ['riegel', ['Knacken', 'Springen']], ['brett', ['Runter', 'Springen']], ['unterLoch', ['Hoch', 'Springen']], ['tunnel', ['Springen']], ['garten', ['Springen']],
+    ['mensch', ['Springen']], ['zu', ['Springen']], ['schluesselFehlen', ['Springen']], ['werkzeugFehlt', ['Springen']], ['ansetzen', ['Ansetzen', 'Springen']], ['vernagelt', ['Springen']], ['kasten', ['Knacken', 'Springen']], ['riegel', ['Knacken', 'Springen']], ['brett', ['Runter', 'Springen']], ['unterLoch', ['Hoch', 'Springen']], ['tunnel', ['Springen']], ['garten', ['Springen']],
     ['klappe', ['Raus!', 'Springen']], ['fenster', ['Raus!', 'Springen']], ['luke', ['Raus!', 'Springen']], ['gitter', ['Raus!', 'Springen']], ['mauerloch', ['Raus!', 'Springen']], ['oberlicht', ['Raus!', 'Springen']], ['abfluss', ['Raus!', 'Springen']],
     ['imKarton', ['Springen']], ['kartonrolle', ['Springen']], ['kartonloch', ['Springen']], ['kartonseil', ['Springen']], ['kartonleiter', ['Leiter', 'Springen']], ['aufLeiter', ['Leiter']], ['hand', ['Zappeln']], ['klettert', ['Ziehen', 'Springen']], ['unterwegs', []], ['liegt', []], ['frei', []],
   ])('%s: %j', (name, soll) => { zeige(name); expect(knoepfe()).toEqual(soll); });
@@ -159,8 +160,10 @@ describe('Mensch', () => {
   it('welche Werkzeuge man braucht, steht als Bilder da, und wer nichts sieht, hört es', () => {
     zeige('mensch'); expect(document.querySelector('.skj-taschen')).toBeNull(); cleanup();
     zeige('taschen');
-    expect([...document.querySelectorAll('.skj-taschen i')].map((i) => i.getAttribute('data-stand'))).toEqual(['da', 'da', 'liegt']);
-    screen.getByRole('img', { name: 'Ihr habt: Schraubenzieher, Spitzhacke. Es fehlt: Pömpel' });
+    expect([...document.querySelectorAll('.skj-taschen i')].map((i) => i.getAttribute('data-stand'))).toEqual(['drin', 'liegt', 'da']);
+    expect([...document.querySelectorAll<HTMLElement>('.skj-taschen i')].map((i) => i.style.getPropertyValue('--ausgang'))).toEqual([...AUSGANGFARBEN]);
+    expect(document.querySelectorAll('.skj-taschen .skj-haken')).toHaveLength(1);
+    screen.getByRole('img', { name: 'Ihr habt: Schraubenzieher, Bolzenschneider. Es fehlt: Spitzhacke' });
   });
   it('in der Hand gibt es nur einen Knopf: Der Ring läuft auf ihn zu, gedrückt wird mit Finger, E oder Leertaste, und jedes Mal, das saß, füllt ein Stück am Rand', () => {
     const voll = (): number => document.querySelectorAll('.skj-stuecke [data-voll]').length, ring = (): HTMLElement => document.querySelector<HTMLElement>('.skj-zugring')!;

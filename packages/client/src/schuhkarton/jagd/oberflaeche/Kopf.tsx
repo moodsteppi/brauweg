@@ -9,7 +9,8 @@ import { tf } from '../../../i18n/einsetzen';
 import { abonniere, holeEinstellungen, setzeEinstellungen } from '../../../klang';
 import { beimDruck } from '../../oberflaeche/druck';
 import { fuehle, kannVibrieren, setzeVibration } from '../../oberflaeche/fuehlbar';
-import { Gesicht, Haustierbild, Kartonbild, Lebenbild, Menuebild, Rausbild, Schluesselbild, Werkzeugbild } from './Bilder';
+import { Gesicht, Hakenbild, Haustierbild, Kartonbild, Lebenbild, Menuebild, Rausbild, Schluesselbild, Werkzeugbild } from './Bilder';
+import { farbstil } from './farbstil';
 import type { Andere, Bedarf, Lage } from './lage';
 import { nurHier, Steuerungswahl } from './Steuerungswahl';
 import { andererSatz, lebenSatz, uhrzeit, werkzeugName } from './texte';
@@ -26,12 +27,12 @@ export function Stand({ lage, offen, onMenue }: { lage: Lage; offen: boolean; on
   );
 }
 
-/** Welche Werkzeuge man braucht: blass, was noch niemand gesehen hat, und grün, was man schon hat. */
+/** Welche Werkzeuge man braucht, jedes in der Farbe seines Ausgangs: blass, was noch niemand gesehen hat, ausgefüllt, was man hat, und mit Haken, was schon steckt. */
 export function Taschen({ werkzeuge }: { werkzeuge: readonly Bedarf[] }): ReactNode {
   if (!werkzeuge.length) return null;
-  const da = werkzeuge.filter((w) => w.stand === 'da').map((w) => werkzeugName(w.art)), fehlt = werkzeuge.filter((w) => w.stand !== 'da').map((w) => werkzeugName(w.art));
+  const da = werkzeuge.filter((w) => w.stand === 'da' || w.stand === 'drin').map((w) => werkzeugName(w.art)), fehlt = werkzeuge.filter((w) => w.stand !== 'da' && w.stand !== 'drin').map((w) => werkzeugName(w.art));
   const satz = [da.length > 0 && tf('schuhkarton.jagd.taschen.da', { was: da.join(', ') }), fehlt.length > 0 && tf('schuhkarton.jagd.taschen.fehlt', { was: fehlt.join(', ') })].filter(Boolean).join('. ');
-  return <p className="skj-taschen" role="img" aria-label={satz}>{werkzeuge.map((w) => <i key={w.art} data-stand={w.stand}><Werkzeugbild art={w.art} /></i>)}</p>;
+  return <p className="skj-taschen" role="img" aria-label={satz}>{werkzeuge.map((w) => <i key={w.art} data-stand={w.stand} style={farbstil(w.farbe)}><Werkzeugbild art={w.art} />{w.stand === 'drin' && <Hakenbild />}</i>)}</p>;
 }
 
 /** Ein Schildchen je Mensch, um den es gerade geht. */

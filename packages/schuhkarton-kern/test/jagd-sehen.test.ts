@@ -69,14 +69,14 @@ test('unter jeder Art Ding und unter dem Boden fehlt die Figur ganz, und nichts 
 
 test('wie weit ein Ausgang geknackt ist, sieht es nur, wenn es hinsieht; was vernagelt ist, weiß es immer, die Menschen erst, wenn einer dort war', () => {
   const r = rundeMitAlien(1), [A, B, C] = AUSGAENGE.map((d) => d.nr) as [number, number, number], { durchgaenge } = r.welt, zu = { auf: 0, fortschritt: 0 }, { riegel } = durchgaenge[A]!;
-  Object.assign(durchgaenge[A]!, { zustand: 'verriegelt', auf: 1, fortschritt: 0.5 });
-  Object.assign(durchgaenge[B]!, { zustand: 'offen', auf: riegel, fortschritt: 1 });
-  Object.assign(durchgaenge[C]!, { zustand: 'zu', ...zu });
+  Object.assign(durchgaenge[A]!, { zustand: 'verriegelt', auf: 1, fortschritt: 0.5, farbe: 0, drin: true });
+  Object.assign(durchgaenge[B]!, { zustand: 'offen', auf: riegel, fortschritt: 1, farbe: 1, drin: true });
+  Object.assign(durchgaenge[C]!, { zustand: 'zu', ...zu, farbe: null, drin: false });
   for (const nr of [A, B, C]) durchgaenge[nr]!.entdeckt = true;
   handNach(r, { x: 25, z: 40 });
   const s = (sitz: number): object[] => r.sichtFuer(sitz).durchgaenge.slice(A, C + 1);
-  assert.deepEqual(s(0), [{ nr: A, zustand: 'verriegelt', riegel, ...zu }, { nr: B, zustand: 'verriegelt', riegel, ...zu }, { nr: C, zustand: 'zu', riegel, ...zu }]);
-  assert.deepEqual(s(1), [{ nr: A, zustand: 'verriegelt', riegel, auf: 1, fortschritt: 0.5 }, { nr: B, zustand: 'offen', riegel, auf: riegel, fortschritt: 1 }, { nr: C, zustand: 'zu', riegel, ...zu }]);
+  assert.deepEqual(s(0), [{ nr: A, zustand: 'verriegelt', riegel, ...zu, farbe: 0, drin: false }, { nr: B, zustand: 'verriegelt', riegel, ...zu, farbe: 1, drin: false }, { nr: C, zustand: 'zu', riegel, ...zu, farbe: null, drin: false }]);
+  assert.deepEqual(s(1), [{ nr: A, zustand: 'verriegelt', riegel, auf: 1, fortschritt: 0.5, farbe: 0, drin: true }, { nr: B, zustand: 'offen', riegel, auf: riegel, fortschritt: 1, farbe: 1, drin: true }, { nr: C, zustand: 'zu', riegel, ...zu, farbe: null, drin: false }]);
   handNach(r, DURCHGAENGE[A]!.a);
-  assert.deepEqual(s(0)[0], { nr: A, zustand: 'verriegelt', riegel, auf: 1, fortschritt: 0.5 });
+  assert.deepEqual(s(0)[0], { nr: A, zustand: 'verriegelt', riegel, auf: 1, fortschritt: 0.5, farbe: 0, drin: true });
 });

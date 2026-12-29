@@ -19,9 +19,9 @@ export { Sichtsender, sichtErgaenzen } from './sichtpost.js';
  * 9 sieben Ausgänge, die man erst finden muss, und Werkzeug dafür, 10 der Satz in ein Versteck und heraus, 11 fünf Menschen, ein Loch neben
  * jedem Glas und Ziehen beim Klettern, 12 die Mehrheit entscheidet, 13 vom Riegel ablassen, 14 Klettern im Haus, Kästchen und Werkzeug auch oben,
  * 15 der Schuhkarton statt des kleinen Hauses und der Gläser, der Fangkreis, 16 die Leiter im Schuhkarton, und oben läuft man ohne
- * Knopf hinaus, Zappeln im Takt.
+ * Knopf hinaus, Zappeln im Takt, 17 drei Farben für die Ausgänge, Werkzeug ansetzen und Schlösser knacken in beliebiger Reihenfolge.
  */
-export const PROTOKOLL = 16;
+export const PROTOKOLL = 17;
 export const PFAD = '/ws/schuhkarton';
 /** Raumcode: ohne 0, 1, I, L, O und U, weil Codes vorgelesen und abgetippt werden. */
 export const CODE_ZEICHEN = '23456789ABCDEFGHJKMNPQRSTVWXYZ';

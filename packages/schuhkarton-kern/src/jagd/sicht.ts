@@ -26,7 +26,7 @@ import { ALIEN, SPIEL, STOERT, lichtWeite } from './werte.js';
 /** alle · nur das Alien · nur die Menschen · alle, das Alien aber nur, wenn es die Stelle in diesem Augenblick sah. */
 type Empfaenger = 'alle' | 'alien' | 'menschen' | 'werSieht';
 export const EREIGNIS_FUER: Record<EreignisInhalt['art'], Empfaenger> = {
-  sprung: 'werSieht', landung: 'werSieht', schlupf: 'werSieht', durchgang: 'werSieht', ausgangOffen: 'werSieht', entdeckt: 'menschen', werkzeugGesehen: 'menschen', werkzeug: 'werSieht', horchen: 'alle', echo: 'alle', ausbruch: 'alle', scheppern: 'alien', krach: 'werSieht', laerm: 'alien',
+  sprung: 'werSieht', landung: 'werSieht', schlupf: 'werSieht', durchgang: 'werSieht', angesetzt: 'werSieht', ausgangOffen: 'werSieht', entdeckt: 'menschen', werkzeugGesehen: 'menschen', werkzeug: 'werSieht', horchen: 'alle', echo: 'alle', ausbruch: 'alle', scheppern: 'alien', krach: 'werSieht', laerm: 'alien',
   griffAnlauf: 'alle', fehlgriff: 'alle', gegriffen: 'alle', entwischt: 'alle', imKarton: 'alle', behalten: 'alle',
   knackZug: 'werSieht', riegel: 'werSieht', schluessel: 'werSieht', bekleckst: 'werSieht', dingHoch: 'alle', dingHin: 'alle', dingWeg: 'alle', entkommen: 'alle', endspurt: 'alle', ende: 'alle',
   schlagAnlauf: 'alle', schlag: 'alle', geworfen: 'alle', streich: 'werSieht', panne: 'alle', behoben: 'alle', alienGeht: 'alle', alienKommt: 'alle', alienDa: 'alle', spielZug: 'alien', spielFertig: 'alien',
@@ -137,15 +137,15 @@ function alienSicht(welt: Welt, alien: boolean): AlienSicht {
 /** Was vernagelt ist, weiß das Alien, die Menschen müssen erst nachsehen. Wie weit ein Ausgang geknackt ist, sieht das Alien nur, wenn es hinsieht; welcher Weg aus dem Schuhkarton führt, immer: Die anderen hat es ja selbst zugeklebt. */
 const durchgaengeSicht = (welt: Welt, alien: boolean): DurchgangSicht[] => welt.durchgaenge.map((s) => {
   const { a, hinaus } = DURCHGAENGE[s.nr]!, verborgen = alien && hinaus && s.zustand !== 'zu' && !siehtStelle(welt, a);
-  if (!alien && !s.entdeckt) return { nr: s.nr, zustand: 'unbekannt', riegel: s.riegel, auf: 0, fortschritt: 0 };
+  if (!alien && !s.entdeckt) return { nr: s.nr, zustand: 'unbekannt', riegel: s.riegel, auf: 0, fortschritt: 0, farbe: null, drin: false };
   return verborgen
-    ? { nr: s.nr, zustand: 'verriegelt', riegel: s.riegel, auf: 0, fortschritt: 0 }
-    : { nr: s.nr, zustand: s.zustand, riegel: s.riegel, auf: s.auf, fortschritt: r3(s.fortschritt) };
+    ? { nr: s.nr, zustand: 'verriegelt', riegel: s.riegel, auf: 0, fortschritt: 0, farbe: s.farbe, drin: false }
+    : { nr: s.nr, zustand: s.zustand, riegel: s.riegel, auf: s.auf, fortschritt: r3(s.fortschritt), farbe: s.farbe, drin: s.drin };
 });
 
 /** Schon die Liste sagt etwas: Welches Werkzeug es gibt, verrät, welche Ausgänge gehen. Darum fehlt ganz, was noch niemand gesehen hat. */
 const werkzeugSicht = (welt: Welt, alien: boolean): WerkzeugSicht[] =>
-  welt.werkzeuge.filter((w) => w.da || (alien ? siehtStelle(welt, w) : w.gesehen)).map((w) => ({ art: w.art, x: r3(w.x), y: w.y, z: r3(w.z), da: w.da }));
+  welt.werkzeuge.filter((w) => w.da || (alien ? siehtStelle(welt, w) : w.gesehen)).map((w) => ({ art: w.art, farbe: w.farbe, x: r3(w.x), y: w.y, z: r3(w.z), da: w.da }));
 
 const kaestenSicht = (welt: Welt, alien: boolean): KastenSicht[] => welt.kaesten.map((s) => {
   const verborgen = alien && s.zustand !== 'leer' && !siehtStelle(welt, KAESTEN[s.nr]!);

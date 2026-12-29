@@ -26,11 +26,15 @@
 .sk .skj-schluessel .skj-bild { width: 22px; height: 22px; }
 .skj-taschen { display: flex; align-items: center; gap: 2px; box-sizing: border-box; height: 40px; padding: 0 7px; border: 2px solid var(--tinte); border-radius: 999px; background: var(--creme); }
 /* Fehlt es noch, ist es nur ein Schatten; liegt es irgendwo, wippt es; in der Tasche ist es grün hinterlegt. */
-.skj-taschen i { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 7px; }
-.sk .skj-taschen .skj-bild { width: 20px; height: 20px; stroke-width: 4; }
+.skj-taschen i { position: relative; display: grid; place-items: center; box-sizing: border-box; width: 26px; height: 26px; border: 2.5px solid var(--ausgang, var(--tinte)); border-radius: 50%; }
+.sk .skj-taschen .skj-bild { width: 18px; height: 18px; stroke-width: 4; }
+.skj-haken { position: absolute; right: -5px; bottom: -5px; width: 15px; height: 15px; stroke-linecap: round; stroke-linejoin: round; }
+/* Das Werkzeug im Hinweis, auf der Farbe seines Ausgangs. */
+.skj-farbfeld { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--creme); box-shadow: inset 0 0 0 4px var(--ausgang, var(--tinte)); }
+.sk .skj-farbfeld .skj-bild { width: 21px; height: 21px; margin: 0; }
 .skj-taschen [data-stand='fehlt'] .skj-bild { opacity: 0.4; filter: grayscale(1); }
 .skj-taschen [data-stand='liegt'] { animation: skj-lockt 0.6s ease-in-out infinite alternate; }
-.skj-taschen [data-stand='da'] { background: var(--blattgruen); }
+.skj-taschen :is([data-stand='da'], [data-stand='drin']) { background: var(--ausgang, var(--blattgruen)); }
 .skj-schluessel[data-alle] { padding: 3px 6px; margin-right: -4px; border-radius: 99px; background: var(--blattgruen); }
 /* Rechts oben liegt bei Menschen die Karte, die Schildchen stehen dann nebeneinander unter der Zeit. */
 [data-rolle='mensch'] .skj-zeile { position: absolute; top: calc(var(--oben) + 47px); left: var(--links); display: flex; gap: 4px; }
@@ -58,7 +62,12 @@
 /* ------------------------------------------------ Der Wegpunkt: schwebt über der nächsten Stelle oder klebt am Rand */
 .sk .skj-wegpunkt { position: absolute; left: 0; top: 0; width: 0; height: 0; margin: 0; will-change: transform; }
 .skj-wegpunkt > span { position: absolute; translate: -50% -50%; display: grid; justify-items: center; align-content: center; width: 50px; height: 50px; border: 2px solid var(--tinte); border-radius: 50%; background: var(--senf); box-shadow: 0 0 0 2px #fbf7ecb0; }
-.skj-wegpunkt:is([data-art='ausgang'], [data-art='tor'], [data-art='bodenloch'], [data-art='wandloch'], [data-art='seil']) > span { background: var(--blattgruen); }
+.skj-wegpunkt:is([data-art='tor'], [data-art='bodenloch'], [data-art='wandloch'], [data-art='seil']) > span { background: var(--blattgruen); }
+/* Ein Ausgang und sein Werkzeug: ein dicker Rand in ihrer Farbe. Innen bleibt es hell, damit Bild und Meter zu lesen sind. */
+.skj-wegpunkt:is([data-art='ausgang'], [data-art='werkzeug']) > span { width: 54px; height: 54px; box-sizing: border-box; background: var(--creme); box-shadow: inset 0 0 0 5px var(--ausgang, var(--senf)), 0 0 0 2px #fbf7ecb0; }
+.skj-wegpunkt[data-art='ausgang'] > span { border-radius: 14px; }
+.sk .skj-wegpunkt:is([data-art='ausgang'], [data-art='werkzeug']) .skj-bild { width: 19px; height: 19px; }
+.skj-wegpunkt:is([data-art='ausgang'], [data-art='werkzeug']) b { font-size: 11.5px; }
 .sk .skj-wegpunkt .skj-bild { width: 22px; height: 22px; }
 .skj-wegpunkt b { font-size: 13px; font-weight: 900; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .skj-wegpunkt b[data-hinauf] { font-size: 11.5px; }
@@ -72,7 +81,7 @@
 /* ------------------------------------------------ Zu jedem Ausgang ein kleiner Pfeil: klein, weil es vier sind, und blass, solange Schlüssel fehlen */
 .skj-auswege { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .skj-auswege > span { position: absolute; left: 0; top: 0; width: 0; height: 0; will-change: transform; }
-.skj-auswege b { position: absolute; translate: -50% -50%; display: grid; place-items: center; box-sizing: border-box; width: 28px; height: 28px; border: 2px solid var(--tinte); border-radius: 9px; background: #4f8f45; box-shadow: 0 0 0 1.5px #fbf7ecc0; }
+.skj-auswege b { position: absolute; translate: -50% -50%; display: grid; place-items: center; box-sizing: border-box; width: 28px; height: 28px; border: 2px solid var(--tinte); border-radius: 9px; background: var(--ausgang, #4f8f45); box-shadow: 0 0 0 1.5px #fbf7ecc0; }
 .sk .skj-auswege .skj-bild { width: 20px; height: 20px; }
 /* Dort ist etwas kaputt: größer und rot, und es wippt. Steht die Hand davor, ist es grün wie der Knopf. */
 .skj-auswege [data-art='panne'] { z-index: 1; }
@@ -86,11 +95,10 @@
 .skj-auswege [data-art='karton'] i { left: -8px; top: -8px; width: 16px; height: 16px; transform: rotate(var(--dreh, 180deg)) translateY(-37px); }
 .skj-auswege [data-davor] b { background: #d5ebc2; box-shadow: 0 0 0 4px #57ad3f; }
 .skj-auswege i { position: absolute; left: -6px; top: -6px; width: 12px; height: 12px; transform: rotate(var(--dreh, 180deg)) translateY(-19px); background: var(--tinte); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
-.skj-auswege [data-zu] { opacity: 0.62; }
-.skj-auswege [data-zu] b { background: #6f8a72; }
-.skj-auswege [data-art='werkzeug'] b { border-radius: 50%; background: var(--senf); }
+.skj-auswege [data-zu] { opacity: 0.86; }
+.skj-auswege [data-art='werkzeug'] b { width: 32px; height: 32px; border-radius: 50%; background: radial-gradient(circle, var(--creme) 54%, var(--ausgang, var(--senf)) 58%); }
 /* Offen, oder ein Tor: Dort geht es jetzt wirklich hinaus. */
-.skj-auswege [data-offen] b { background: #57ad3f; animation: skj-lockt 0.6s ease-in-out infinite alternate; }
+.skj-auswege [data-offen] b { background: var(--ausgang, #57ad3f); animation: skj-lockt 0.6s ease-in-out infinite alternate; }
 
 /* Im Schuhkarton: die Leiter und der Sprungweg, so groß, dass man sie beim ersten Hinsehen liest. */
 .skj-auswege:has([data-art='easy']) { z-index: 1; }

@@ -4,11 +4,12 @@
  * Mensch: schräg von hinten und frei drehbar, sie schwenkt beim Laufen sanft nach. Wände halten sie nicht auf: Was zwischen ihr und
  * der Figur steht, nimmt `freiblick.ts` weg. Im Schuhkarton stünde sie sonst ständig an der Pappe und kröche der Figur in den Nacken.
  * Kommt das Alien nahe, zieht es den Blick sacht zu sich hin; wer selbst dreht, hat Vorrang, und solange sein Finger liegt, ganz allein.
+ * Wer im Schuhkarton auf einer der Sachen steht, dem zeigt sie von selbst die nächste, auf die er springen muss.
  * Alien: folgt der Hand; wie breit ihr Bild ist, hängt am Seitenverhältnis. Herausgezoomt zeigt sie alle vier Zimmer.
  * Wackeln: Erschütterungen legen sich über beide.
  */
-import { dingFlaeche, FEST, GRUND, HOCHPLATTEN, INNEN, KARTONWAENDE, klemme, liegtUeber, obersteFlaeche } from '@brauweg/schuhkarton-kern/jagd/arena';
-import type { DingStand, Flaeche, Punkt, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { dingFlaeche, FEST, GRUND, HOCHPLATTEN, imKarton, INNEN, KARTONSACHEN, KARTONWAENDE, klemme, liegtUeber, obersteFlaeche } from '@brauweg/schuhkarton-kern/jagd/arena';
+import type { DingStand, Durchgang, Flaeche, Punkt, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { ALIEN, MENSCH } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { KARTONSCHNITT } from './modelle/karton';
@@ -42,6 +43,26 @@ export interface Blickfang extends Punkt { kraft: number }
 
 /** Was die Kamera von der eigenen Figur wissen muss. */
 export interface Figurenlage extends Punkt3 { winkel: number; tempo: number }
+
+/** Tiefer steht man im Schuhkarton auf keiner der Sachen. */
+export const SPRUNGHOEHE = 0.7;
+/**
+ * Wohin man im Schuhkarton als Nächstes springt: von der Sache unter den Füßen zur nächsten auf dem Weg, und von der letzten hinaus. Die Sachen stehen in
+ * KARTONSACHEN schon der Reihe nach. `flug`: Er springt gerade, dann gilt das Ziel von eben. `null`: Er steht auf dem Boden oder ist gar nicht im Karton.
+ */
+export function sprungziel(f: Punkt3, weg: Durchgang | undefined): Punkt | 'flug' | null {
+  if (!weg || !imKarton(f) || f.y < SPRUNGHOEHE) return null;
+  const auf = KARTONSACHEN.findIndex((m) => liegtUeber(m, f.x, f.z) && Math.abs(f.y - m.y) < 0.03);
+  if (auf < 0) return 'flug';
+  const letzte = KARTONSACHEN.findIndex((m) => liegtUeber(m, weg.a.x, weg.a.z));
+  return auf === letzte ? weg.b : KARTONSACHEN[auf + Math.sign(letzte - auf)]!;
+}
+/**
+ * Der Blick zum nächsten Sprung. `straff` und `tempo` (Bogenmaß je Sekunde): In gut einer halben Sekunde
+ * ist die nächste Sache in der Mitte, auch um die Ecke. `nah`: Liegt das Ziel fast unter einem, bleibt die Richtung, sonst kreiselte das Bild. `steiler`: So viel mehr
+ * schaut sie hinab, damit man sieht, wo man landet, und nichts von hinten im Bild steht.
+ */
+const SPRUNG = { straff: 6, tempo: 3.4, nah: 0.7, steiler: 0.16 } as const;
 
 const ABSTAND = 4.3;
 /** Hochkant ist das Bild schmal; aus größerer Entfernung sieht man links und rechts genug. */
@@ -101,6 +122,7 @@ export class Menschkamera {
     this.ruhe = LANGE;
     this.gewischt = 0;
     this.schwenk = this.zug = 0;
+    this.ziel = null;
     if (gier !== undefined) this.gier = gier;
   }
 
@@ -120,14 +142,33 @@ export class Menschkamera {
   }
 
   private tief = 0;
+  /** Die Sache im Schuhkarton, zu der es als Nächstes geht, und in welcher Richtung sie liegt. */
+  private ziel: { ort: Punkt; gier: number } | null = null;
 
-  /** `seiten`: Breite durch Höhe des Bilds. `unten`: Die Figur ist im Tunnel. `fang`: das Alien in der Nähe. */
-  bild(dt: number, f: Figurenlage, seiten = 2, unten = false, fang: Blickfang | null = null): Kameralage & { figurZeigen: boolean } {
+  /** Dreht zum nächsten Sprung. Steht man auf einer neuen Sache, gilt, was man auf der letzten gewischt hat, nicht mehr. */
+  private zumSprung(dt: number, f: Figurenlage, sprung: Punkt | 'flug' | null): boolean {
+    if (sprung === null) this.ziel = null; else if (sprung !== 'flug') {
+      const weit = Math.hypot(sprung.x - f.x, sprung.z - f.z);
+      if (sprung !== this.ziel?.ort && !this.gehalten) this.ruhe = LANGE;
+      this.ziel = { ort: sprung, gier: weit > SPRUNG.nah ? Math.atan2(sprung.x - f.x, sprung.z - f.z) : this.ziel?.gier ?? this.gier };
+    }
+    if (!this.ziel) return false;
+    const frei = klemme((this.ruhe - RUHE) / 0.6, 0, 1), rest = kurz(this.ziel.gier - this.gier);
+    this.gier = kurz(this.gier + klemme(rest * (1 - Math.exp(-SPRUNG.straff * dt)), -SPRUNG.tempo * dt, SPRUNG.tempo * dt) * frei);
+    this.gewischt = naehere(this.gewischt, SPRUNG.steiler, SPRUNG.straff * frei, dt);
+    return true;
+  }
+
+  /** `seiten`: Breite durch Höhe des Bilds. `unten`: Die Figur ist im Tunnel. `fang`: das Alien in der Nähe. `sprung`: siehe `sprungziel`. */
+  bild(dt: number, f: Figurenlage, seiten = 2, unten = false, fang: Blickfang | null = null, sprung: Punkt | 'flug' | null = null): Kameralage & { figurZeigen: boolean } {
     this.ruhe = this.gehalten ? 0 : this.ruhe + dt;
+    // Beim Springen zählt nur der nächste Sprung: Weder schwenkt sie dem Lauf nach, noch zieht das Alien.
+    const springt = this.zumSprung(dt, f, sprung);
+    if (springt) fang = null;
     // Es fängt weich an, sonst risse es den Blick genau in dem Moment herum, in dem man ihn hingestellt hat.
     const frei = klemme((this.ruhe - RUHE) / 0.6, 0, 1), hoch = hochkant(seiten);
     // Der Sinus lässt sie in Ruhe, wenn man auf sie zuläuft: Sonst drehte sie sich mit, und aus Umkehren würde ein Kreis.
-    if (f.tempo > 0.5) this.gier = kurz(this.gier + Math.sin(f.winkel - this.gier) * klemme(f.tempo / MENSCH.tempo, 0, 1) * NACHSCHWENKEN * frei * dt);
+    if (f.tempo > 0.5 && !springt) this.gier = kurz(this.gier + Math.sin(f.winkel - this.gier) * klemme(f.tempo / MENSCH.tempo, 0, 1) * NACHSCHWENKEN * frei * dt);
     // Auch hier der Sinus: Ist es schon im Bild, lässt der Zug nach, und läuft es genau hinter einem her, pendelt der Blick nicht hin und her.
     const zu = fang ? kurz(Math.atan2(fang.x - f.x, fang.z - f.z) - this.gier) : 0, kraft = (fang?.kraft ?? 0) * klemme((this.ruhe - ZUG.ruhe) / 1.2, 0, 1), steht = f.tempo <= 0.5;
     if (steht) this.gier = kurz(this.gier + (Math.abs(zu) < Math.PI / 2 ? Math.sin(zu) : Math.sign(zu)) * kraft * ZUG.drehen * dt);

@@ -8,7 +8,7 @@
 import { DINGE, DINGMASS, HOCHPLATTEN, KARTONSACHEN, KASTENMASS, PAPPE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { imTakt, menschSchritt, neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import { anteil, knackSchritt, knackZug, neueKnackaufgabe, type Knackurteil } from '@brauweg/schuhkarton-kern/jagd/knack/index';
-import type { DingStand, Eingabe, Flaeche, KnackArt, Knackaufgabe, KnackZug, Lauffigur } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { Ausgangfarbe, DingStand, Eingabe, Flaeche, KnackArt, Knackaufgabe, KnackZug, Lauffigur } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { ALIEN, DINGWERTE, DURCHGANG, KARTONWERTE, KLETTERN, KNACKEN, MENSCH, SCHLAG } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import type { Knackstelle } from '../knackspiel/knackbuch';
@@ -49,6 +49,8 @@ export const MAUSWAND = 23.4;
 export const ENTE = { x: 26, r: 0.35, hoch: 0.3 } as const;
 /** Der Schraubenzieher für die Klappe. Wer nah genug herankommt, hat ihn, wie in der Runde. */
 export const FUNDPLATZ = { x: 27.4, z: TIEF } as const;
+/** Die Farbe des Ausgangs und des Schraubenziehers. */
+export const UEBUNGSFARBE: Ausgangfarbe = 0;
 /** Auf dieser Linie steht die Hauswand; hindurch geht es nur unten. */
 export const HAUSWAND = 29.4;
 /** Alles geht durch die ganze Tiefe der Bühne: Daran läuft niemand vorbei. */
@@ -82,6 +84,8 @@ export class MenschUebung {
   figur: Lauffigur = neueLauffigur({ x: 1.1, y: 0, z: 2.4 }, Math.PI / 2);
   /** Unterwegs am Seil oder durch die Klappe; `teil` läuft von 0 bis 1. `weg`: Orte und der Teil, bei dem man dort ist. */
   gang: { art: 'seil' | 'klappe'; weg: readonly { x: number; y: number; bei: number }[]; teil: number; dauer: number } | null = null;
+  /** Der Schraubenzieher sitzt an der Klappe. Wie in der Runde öffnet sie sich erst, wenn auch die Schlösser auf sind. */
+  angesetzt = false;
   readonly schloesser: Record<'kasten' | 'klappe', Schloesser> = { kasten: { auf: 0, fortschritt: 0 }, klappe: { auf: 0, fortschritt: 0 } };
   versteckt = 0;
   /** 0: Die Hand ist da, 1: Sie ist weg. */
@@ -127,6 +131,7 @@ export class MenschUebung {
     if (this.klettert) return { art: 'ziehen', stand: null, laeuft: false };
     const vor = this.vor();
     if (!vor) return { art: 'nichts', stand: null, laeuft: false };
+    if (vor === 'klappe' && !this.angesetzt) return { art: 'ansetzen', stand: null, laeuft: false, werkzeug: 'schraubenzieher', farbe: UEBUNGSFARBE };
     const { auf, fortschritt } = this.schloesser[vor];
     return { art: 'knacken', stand: (auf + fortschritt) / RIEGEL[vor].length, laeuft: this.knackt !== null };
   }
@@ -134,7 +139,8 @@ export class MenschUebung {
     if (this.gang || this.knackt) return;
     if (this.klettert) { this.zieht = true; return; }
     const vor = this.vor();
-    if (vor) this.stelleAufgabe(vor);
+    if (vor === 'klappe' && !this.angesetzt) this.angesetzt = true;
+    else if (vor) this.stelleAufgabe(vor);
   }
   /** Wie in der Runde: Wer oben ans Seil läuft, ist schon unterwegs. */
   private amSeil(): void {

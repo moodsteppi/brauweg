@@ -22,6 +22,7 @@ import './jagd.css';
 import { AlienKnoepfe, MenschKnoepfe } from './Knoepfe';
 import { AndereReihe, Menue, Stand, Taschen } from './Kopf';
 import { Laermbogen } from './Laermbogen';
+import { farbstil } from './farbstil';
 import { useLage, type Spielquelle } from './lage';
 import { verbindeTasten, type Tasten } from './tasten';
 import { hinweisSatz } from './texte';
@@ -49,7 +50,7 @@ export interface AnzeigeProps {
 function Hinweiszeile({ hinweis }: { hinweis: Hinweis }): ReactNode {
   return (
     <p key={hinweis.text} className="skj-hinweis" data-ton={hinweis.ton} role={hinweis.ton === 'ruhig' ? 'status' : 'alert'}>
-      {hinweis.spiel && <Pannenbild spiel={hinweis.spiel} />}{hinweis.werkzeug && <Werkzeugbild art={hinweis.werkzeug} />}<span>{hinweisSatz(hinweis)}</span>
+      {hinweis.spiel && <Pannenbild spiel={hinweis.spiel} />}{hinweis.werkzeug && <i className="skj-farbfeld" style={farbstil(hinweis.farbe)}><Werkzeugbild art={hinweis.werkzeug} /></i>}<span>{hinweisSatz(hinweis)}</span>
     </p>
   );
 }

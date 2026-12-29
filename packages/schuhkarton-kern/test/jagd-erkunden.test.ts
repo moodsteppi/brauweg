@@ -39,6 +39,7 @@ test('jeder Ausgang, der geht, hat genau ein Werkzeug, in einem anderen Zimmer, 
     for (const [i, w] of werkzeuge.entries()) {
       const { a } = AUSGAENGE.find((d) => d.nr === offen[i])!;
       assert.notEqual(raumBei(w.x, w.z), raumBei(a.x, a.z));
+      assert.equal(w.farbe, r.welt.durchgaenge[offen[i]!]!.farbe, 'dieselbe Farbe wie sein Ausgang');
       assert.deepEqual([w.gesehen, w.da], [false, false]);
       benutzt.add(`${w.x} ${w.z}`);
     }
@@ -62,11 +63,15 @@ test('am Anfang weiß kein Mensch, wo es hinausgeht; wer nah genug steht, sieht 
   assert.equal(gemeldet(r, 'entdeckt').length, 1, 'nur einmal');
 });
 
-test('durch eine Mauer hindurch entdeckt niemand etwas', () => {
-  const r = runde(1), luke = AUSGAENGE.find((d) => d.art === 'gitter')!;
+test('es zählt allein der Umkreis: Auch durch eine Mauer hindurch und aus dem Schuhkarton heraus wird entdeckt', () => {
+  const r = runde(1), gitter = AUSGAENGE.find((d) => d.art === 'gitter')!;
   // Im Schlafzimmer, gleich hinter der Mauer zum Wohnzimmer.
   stelle(r, { x: 3, z: 21 });
-  assert.equal(ausgaenge(r)[AUSGAENGE.indexOf(luke)], 'unbekannt');
+  assert.notEqual(ausgaenge(r)[AUSGAENGE.indexOf(gitter)], 'unbekannt');
+  const n = runde(1), [w] = n.welt.werkzeuge;
+  Object.assign(w!, { x: STARTPLAETZE[0]!.x, y: 0, z: STARTPLAETZE[0]!.z + 9 });
+  n.schritt();
+  assert.deepEqual([w!.gesehen, w!.da], [true, false]);
 });
 
 test('kennen sie alle drei, die gehen, oder alle vier, die nicht gehen, ist der Rest klar', () => {
@@ -83,7 +88,7 @@ test('kennen sie alle drei, die gehen, oder alle vier, die nicht gehen, ist der 
   }
 });
 
-test('Werkzeug: von weitem gesehen, im Vorbeigehen mitgenommen, und dann haben es alle und kennen den Ausgang dazu', () => {
+test('Werkzeug: von weitem entdeckt, samt dem Ausgang, zu dem es gehört, im Vorbeigehen mitgenommen, und dann haben es alle', () => {
   const r = runde(2, 3), [w] = r.welt.werkzeuge, sicht = (sitz: number): object[] => r.sichtFuer(sitz).werkzeuge;
   abseits(r);
   // Nur dieses eine liegt da.
@@ -93,15 +98,17 @@ test('Werkzeug: von weitem gesehen, im Vorbeigehen mitgenommen, und dann haben e
   assert.deepEqual(sicht(1), []);
   stelle(r, { x: 24, z: 36 - ERKUNDEN.werkzeug - 0.5 });
   assert.deepEqual(sicht(1), []);
-  stelle(r, { x: 24, z: 36 - 5 });
-  const da = (ja: boolean): object => ({ art: w!.art, x: 24, y: 0, z: 36, da: ja });
+  const dazu = AUSGAENGE.findIndex((d) => WERKZEUG_FUER[d.art as AusgangArt] === w!.art);
+  assert.equal(ausgaenge(r, 2)[dazu], 'unbekannt');
+  stelle(r, { x: 24, z: 36 - ERKUNDEN.werkzeug + 0.5 });
+  // Die Farbe sagt, wozu es gehört, also muss auch der Ausgang dazu auf der Karte stehen.
+  assert.equal(ausgaenge(r, 2)[dazu], 'verriegelt');
+  const da = (ja: boolean): object => ({ art: w!.art, farbe: w!.farbe, x: 24, y: 0, z: 36, da: ja });
   assert.deepEqual([sicht(1), sicht(2)], [[da(false)], [da(false)]]);
   assert.equal(gemeldet(r, 'werkzeugGesehen').length, 1);
   stelle(r, { x: 24.5, z: 36 });
   assert.deepEqual([sicht(1), sicht(2)], [[da(true)], [da(true)]]);
   assert.deepEqual(gemeldet(r, 'werkzeug').map((e) => [e.mensch, e.werkzeug]), [[0, w!.art]]);
-  const dazu = AUSGAENGE.findIndex((d) => WERKZEUG_FUER[d.art as AusgangArt] === w!.art);
-  assert.equal(ausgaenge(r, 2)[dazu], 'verriegelt');
 });
 
 test('das Alien kennt sein Haus: Es weiß, was vernagelt ist, sieht ein liegendes Werkzeug nur im Licht und ein mitgenommenes immer', () => {
@@ -117,7 +124,7 @@ test('das Alien kennt sein Haus: Es weiß, was vernagelt ist, sieht ein liegende
   assert.equal(sicht().length, 1);
 });
 
-test('wer in der Hand hängt oder unter dem Boden steckt, findet nichts', () => {
+test('wer in der Hand hängt, nimmt nichts mit', () => {
   const r = runde(2, 3), [w] = r.welt.werkzeuge, f = r.welt.menschen[0]!;
   abseits(r);
   r.schritt();

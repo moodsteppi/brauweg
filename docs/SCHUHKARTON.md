@@ -69,6 +69,9 @@ Wohnzimmer mit Sofa, Couchtisch, Fernseher und Sessel, Küche mit Esstisch, Stuh
     neun Sprossen, zusammen 15 s (`KARTONWERTE.leiter`). So kommt jeder heraus, auch wer keinen Sprung trifft; wer springen kann, ist zwei- bis dreimal so schnell. Als einziger Weg hier hat sie einen Knopf:
     Wer nur vorbeiläuft, soll nicht 15 s festhängen.
   - **Zwei große Schilder** hängen im Schuhkarton über den Wegen: EASY über der Leiter, HARD über dem offenen Weg, zu dem man springen muss. Was nicht im Bild ist, zeigen sie vom Rand aus.
+    Wer schon auf einer der Sachen steht, sieht nur noch HARD.
+  - **Der Blick geht von selbst zum nächsten Sprung** (`sprungziel` in `kamera.ts`): Sobald man auf dem Würfel oder einer anderen Sache steht, dreht die Kamera zur nächsten, von der letzten aus zum Weg
+    hinaus. Im Flug bleibt sie auf dem Ziel, das Alien zieht sie dabei nicht zu sich. Wer selbst wischt, behält den Blick, solange der Finger liegt, und knapp eine Sekunde danach.
   - **Loch, Rolle und Seil brauchen keinen Knopf**: Wer hineinläuft oder hineinspringt, ist hindurch (`laeuftHinein` in `tun.ts`).
   - Wer hinauskommt, ist unterwegs und 2 s danach nicht zu greifen, und **auf jeder Seite des Kartons liegt ein Loch** in ein anderes Zimmer, höchstens 2,1 m vom Weg entfernt. Davor zu warten lohnt sich für das Alien also nicht.
 - **Tunnel.** 18 Löcher führen unter den Boden, vier davon rund um den Schuhkarton. Dort unten **läuft** man frei herum, doppelt so schnell wie oben, und
@@ -76,14 +79,18 @@ Wohnzimmer mit Sofa, Couchtisch, Fernseher und Sessel, Küche mit Esstisch, Stuh
   keinen Weg. Die drei Netze mit je fünf Löchern reichen bis an den Schuhkarton und führen zusammen in alle vier Zimmer. Die Hand kommt nicht hinunter, aber beim Horchen spürt das Alien
   jeden, der dort ist. Durch jedes Loch fällt Licht; lauert die Hand darüber, wird es rot.
 - Durch die dicken Mauern führen außerdem vier **Mauselöcher**. Die Türen sind so groß wie das Alien.
-- **Schlüssel zuerst.** Im Haus stehen verschlossene Kästchen; über ihnen schwebt ein Schlüssel. Ohne alle nötigen
+- **Schlüssel.** Im Haus stehen verschlossene Kästchen; über ihnen schwebt ein Schlüssel. Ohne alle nötigen
   Schlüssel lässt sich kein Ausgang knacken. Es sind immer zwei bis drei Kästchen mehr da als nötig.
 - **Sieben Ausgänge, drei gehen.** Welche drei, würfelt jede Runde neu; die anderen vier sind zugenagelt. Die Menschen wissen es am Anfang nicht: Überall
-  hängt ein gelbes Fragezeichen, auf der Karte auch. Wer auf 7,5 m herankommt und freie Sicht hat, sieht, ob es hinausgeht, und ab da wissen es alle.
+  hängt ein gelbes Fragezeichen, auf der Karte auch. Sobald irgendein Mensch einmal auf 9 m herankommt, wissen es alle, auch durch eine Wand und ohne hinzusehen.
   Sind alle drei gefunden, die gehen, oder alle vier, die nicht gehen, ist der Rest klar. Das Alien weiß es von Anfang an, es wohnt dort.
-- **Jeder Ausgang braucht sein Werkzeug** (Tabelle). Es liegt in einem anderen Zimmer als der Ausgang, an einer von 16 Ablagen (`ABLAGEN`), und schwebt dort über einem gelben Ring. Ab 11 m
-  fällt es einem auf und steht dann bei allen auf der Karte; wer darüberläuft, hat es, und zwar für alle, wie die Schlüssel. Wer es aufhebt, erfährt
-  nebenbei, wo der Ausgang dazu ist. Neben dem Schild jedes Ausgangs hängt ein Bild des Werkzeugs. Regeln in `jagd/erkunden.ts`, Zahlen in `ERKUNDEN`.
+- **Jeder der drei hat eine Farbe:** Blau, Orange oder Pink (`AUSGANGFARBEN` in `modelle/formen.ts`), jede Runde neu verteilt. Schild, Tafel und Bodenring am Ausgang tragen sie, die Zeichen im Bild, die Karte
+  und die Zeile mit den Werkzeugen auch, und genauso der Ring unter seinem Werkzeug. Ausgänge sind dabei eckig, Werkzeuge rund.
+- **Jeder Ausgang braucht sein Werkzeug** (Tabelle). Es liegt in einem anderen Zimmer als der Ausgang, an einer von 16 Ablagen (`ABLAGEN`), und schwebt dort über einem Ring in seiner Farbe. War irgendein Mensch
+  einmal auf 14 m heran, steht es bei allen auf der Karte, ob er hingesehen hat oder nicht; wer darüberläuft, hat es, und zwar für alle, wie die Schlüssel. Mit dem Werkzeug kennt man
+  auch den Ausgang dazu. Neben dem Schild jedes Ausgangs hängt ein Bild des Werkzeugs. Regeln in `jagd/erkunden.ts`, Zahlen in `ERKUNDEN`.
+- **Werkzeug und Schlösser, in beliebiger Reihenfolge.** Das Werkzeug setzt man mit einem Druck an („Ansetzen“), auch wenn noch Schlüssel fehlen; die Schlösser knackt man mit allen Schlüsseln, auch wenn das Werkzeug
+  noch fehlt. Auf geht der Ausgang erst, wenn beides getan ist (`drin` und `auf` in `DurchgangStand`). Das Alien sieht wie bei den Schlössern nur aus der Nähe, was schon geschafft ist.
 - Einmal geknackt, bleibt ein Ausgang für alle offen.
 - **Vor dem Haus** liegt links, oben und rechts ein **Garten**, ringsum ein Zaun mit drei Toren. Von keinem Ausgang ist ein Tor geradeaus zu
   erreichen: Dazwischen liegen Hecken, Zäune, Kästen und Bäche mit Trittsteinen; wer danebentritt, watet mit 0,42-fachem Tempo. Ein geübter Läufer
@@ -228,14 +235,14 @@ danach 1,5 s laut, eine Schallwelle fände einen also auch im Stehen.
 ### Karte und Wegpunkt
 
 Damit Menschen sich in vier Zimmern zurechtfinden: Oben rechts liegt eine kleine **Karte** (Antippen macht sie groß) mit Zimmern, Kästchen, die
-noch zu sind, Werkzeugen, die man liegen sah, Ausgängen (Fragezeichen, solange niemand dort war, rotes Kreuz, wenn vernagelt), Mitspielern, dem Schuhkarton und immer den Tunneln samt ihren Löchern, jedes Netz in seiner Farbe; groß oder unter dem Boden sind sie kräftiger gezeichnet;
+noch zu sind, entdeckten Werkzeugen und Ausgängen, beide in der Farbe des Ausgangs (Fragezeichen, solange niemand in der Nähe war, rotes Kreuz, wenn vernagelt, heller Rand, wenn nichts mehr fehlt), Mitspielern, dem Schuhkarton und immer den Tunneln samt ihren Löchern, jedes Netz in seiner Farbe; groß oder unter dem Boden sind sie kräftiger gezeichnet;
 im Garten rückt sie weg, bis die Tore darauf sind. Über der nächsten Stelle, zu der man muss, schwebt ein
 **Zeichen** mit den Metern bis zum Ziel. Es führt von Tür zu Tür zum nächsten Kästchen. Sind genug Schlüssel da, führt es zu einem Ausgang, an dem nichts mehr fehlt, sonst zu einem Werkzeug, das daliegt, sonst zu einem
 Ausgang, vor dem noch niemand stand; im Garten zum Tor, unter dem Boden zum günstigsten Loch. Wo ein Werkzeug liegt, das noch keiner gesehen hat, sagt es nicht. Es klebt am
 Bildrand, wenn man woanders hinsieht. Beides verrät nichts über das Alien, und das Alien hat beides nicht.
 
-**Kleine grüne Pfeile** zeigen beiden Rollen, wo es hinausgeht: zu jedem Ausgang, von dem man weiß, dass er geht, blass, solange Schlüssel oder Werkzeug fehlen, hell,
-wenn er offen ist. Den Menschen zeigen gelbe runde Pfeile dazu jedes Werkzeug, das sie liegen sahen. Ist jemand im Garten, zeigen sie auf die Tore. Wohin schon das Zeichen führt, zeigt kein zweiter Pfeil.
+**Kleine Pfeile in der Farbe des Ausgangs** zeigen beiden Rollen, wo es hinausgeht: zu jedem Ausgang, von dem man weiß, dass er geht, etwas blasser, solange Schlüssel oder Werkzeug fehlen, pulsierend,
+wenn er offen ist. Den Menschen zeigen runde Pfeile in derselben Farbe dazu jedes entdeckte Werkzeug. Ist jemand im Garten, zeigen sie auf die Tore. Wohin schon das Zeichen führt, zeigt kein zweiter Pfeil.
 **Trägt das Alien jemanden,** zeigt stattdessen ein goldenes Zeichen zum Schuhkarton; die Pfeile zu den Ausgängen sind so lange weg.
 
 ## Pannen
@@ -531,7 +538,7 @@ der gleichnamigen `.ts` oder `.tsx`.
 ## Anzeige und Steuerung
 
 In der Runde stehen auf dem Bild: oben **eine** kleine Pille (Uhr, Schlüssel, eigene Leben; Antippen öffnet das Menü), für Menschen daneben die
-kleine Karte und unter der Pille eine Zeile mit den Werkzeugen, die sie brauchen (blass: fehlt, hell: liegt da, grün: dabei), darunter höchstens **ein** Hinweis (horcht das Alien, steht dort stattdessen „Stehen bleiben!“), am Rand die kleinen Pfeile zu den Ausgängen, und unter dem rechten Daumen für Menschen höchstens **zwei** Knöpfe, für das Alien vier: Greifen
+kleine Karte und unter der Pille eine Zeile mit den Werkzeugen, die sie brauchen (jedes in der Farbe seines Ausgangs; blass: fehlt, hell: liegt da, ausgefüllt: dabei, mit Haken: steckt schon), darunter höchstens **ein** Hinweis (horcht das Alien, steht dort stattdessen „Stehen bleiben!“), am Rand die kleinen Pfeile zu den Ausgängen, und unter dem rechten Daumen für Menschen höchstens **zwei** Knöpfe, für das Alien vier: Greifen
 groß, Horchen, Schlag und Übersicht klein. Horchen und Schlag zeigen ihre Pause als Ring. Der große der Menschen richtet sich nach der Lage (Durch, Knacken, Zappeln …) und fehlt, wenn es nichts zu tun gibt.
 Ist beim Alien etwas kaputt, zeigt ein rotes Zeichen dorthin; steht es davor, wird aus „Greifen“ ein grünes „Reparieren“. Ein Knackspiel legt sich als Karte darüber. Wer etwas Neues anzeigen will, ersetzt dafür etwas: Diese
 Grenze ist der Sinn der Anzeige. Alles gilt hochkant wie quer, auch die Minispiele.

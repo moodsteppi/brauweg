@@ -2,18 +2,19 @@
  * Durchgänge: welche diese Runde vernagelt sind, aufbrechen und hindurch.
  *
  * Aktionen: { art: 'tun' } vor einem Durchgang. Ist er offen, geht es sofort los; den Weg führt ab da bewegung.ts (Lauffigur.gang).
- *   Ist er verriegelt und sind alle Schlüssel (kasten.ts) und sein Werkzeug (erkunden.ts) da, macht sich die Figur daran zu schaffen: tutAn = { art: 'ausgang', nr }, zustand 'knackt', bis sie losläuft oder er
+ *   Ist er verriegelt, fehlt ihm zweierlei, und was zuerst kommt, ist gleich. Ist sein Werkzeug da (erkunden.ts), setzt der Druck es an, und das war es damit (`drin`).
+ *   Sind alle Schlüssel da (kasten.ts), macht sich die Figur an den Schlössern zu schaffen: tutAn = { art: 'ausgang', nr }, zustand 'knackt', bis sie losläuft oder er
  *   offen ist. Das Spiel dazu führt knacken.ts. Wer beim Aufgehen dabei ist, geht gleich hindurch, sonst bräuchte es genau im
  *   gefährlichsten Augenblick noch einen Druck. Der Weg aus dem Schuhkarton steht offen (karton.ts), und dort oben braucht es gar keinen Druck: Wer hineinläuft, ist
  *   unterwegs. Nur an der Leiter wird gedrückt, denn sie hält einen lange fest, und daran vorbei will man auch.
- * Schreibt: durchgaenge (zustand, knackt), Mensch.gang/tutAn/zustand/unangreifbarBis. Meldet: durchgang, ausgangOffen. Den Ausbruch meldet runde.ts, wenn
+ * Schreibt: durchgaenge (zustand, knackt, drin, farbe), Mensch.gang/tutAn/zustand/unangreifbarBis. Meldet: durchgang, angesetzt, ausgangOffen. Den Ausbruch meldet runde.ts, wenn
  *   die Bewegung am anderen Ende ankommt, und das Entkommen, wenn jemand durch ein Gartentor läuft.
- * Ausgelost wird in start(): DURCHGANG.offenHaus Ausgänge lassen sich öffnen, der Rest ist vernagelt. Bodenbretter sind immer offen.
+ * Ausgelost wird in start(): DURCHGANG.offenHaus Ausgänge lassen sich öffnen, jeder bekommt eine Farbe, der Rest ist vernagelt. Bodenbretter sind immer offen.
  */
 import { DURCHGAENGE, gangDauer, imKarton } from './arena.js';
 import { beginneGang, wirdGefuehrt } from './bewegung.js';
-import { gehtHindurch, kannKnacken, laeuftHinein, vorDurchgang } from './tun.js';
-import type { Aktion, Kontext, Mensch, RegelteilFabrik, Teilsicht } from './typen.js';
+import { gehtHindurch, kannAnsetzen, kannKnacken, laeuftHinein, vorDurchgang } from './tun.js';
+import type { Aktion, Ausgangfarbe, Kontext, Mensch, RegelteilFabrik, Teilsicht } from './typen.js';
 import { menschAnSitz } from './welt.js';
 import { DURCHGANG, MENSCH } from './werte.js';
 
@@ -40,6 +41,7 @@ export const durchgang: RegelteilFabrik = () => {
     start(k: Kontext): void {
       const ausgaenge = DURCHGAENGE.filter((d) => d.hinaus).map((d) => d.nr);
       for (const nr of auslosen(ausgaenge, DURCHGANG.offenHaus, k.zufall)) k.welt.durchgaenge[nr]!.zustand = 'zu';
+      ausgaenge.map((nr) => k.welt.durchgaenge[nr]!).filter((s) => s.zustand !== 'zu').forEach((s, i) => { s.farbe = i as Ausgangfarbe; });
     },
     schritt(k: Kontext, _dt: number): void {
       const { menschen, durchgaenge } = k.welt;
@@ -50,6 +52,8 @@ export const durchgang: RegelteilFabrik = () => {
         for (const f of daran) if (!knackt.includes(f)) f.tutAn = null;
         s.knackt = knackt.map((f) => f.id);
         if (s.zustand !== 'verriegelt' || s.auf < s.riegel) continue;
+        // Die Schlösser sind auf, aber ohne Werkzeug rührt sich nichts: Hier ist erst einmal nichts mehr zu tun.
+        if (!s.drin) { for (const f of knackt) f.tutAn = null; s.knackt = []; continue; }
         s.zustand = 'offen';
         s.fortschritt = 1;
         s.knackt = [];
@@ -69,7 +73,14 @@ export const durchgang: RegelteilFabrik = () => {
       const vor = vorDurchgang(f), stand = vor && k.welt.durchgaenge[vor.nr]!;
       if (!vor || !stand) return false;
       if (gehtHindurch(vor, stand.zustand)) { gehe(k, f, vor.nr, vor.rueck); return true; }
-      if (!kannKnacken(vor.nr, stand.zustand, k.welt)) return false;
+      const setztAn = kannAnsetzen(stand, k.welt);
+      if (!setztAn && !kannKnacken(stand, k.welt)) return false;
+      if (setztAn) {
+        stand.drin = true;
+        k.melde({ art: 'angesetzt', mensch: f.id, durchgang: vor.nr, ...DURCHGAENGE[vor.nr]!.a });
+        // Fehlen noch Schlösser, hat er die Hände wieder frei. Sonst springt es gleich auf, und er ist als Erster hindurch.
+        if (stand.auf < stand.riegel) return true;
+      }
       f.tutAn = { art: 'ausgang', nr: vor.nr };
       f.zustand = 'knackt';
       return true;

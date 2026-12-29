@@ -9,12 +9,13 @@ import { useEffect, useRef, useState } from 'react';
 import { ABLAGEN, DURCHGAENGE, drinnen, imKarton, KAESTEN, KARTON, KARTONSACHEN, LEITER, kreisGegen, liegtUeber, PAPPE, STATIONEN, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { GARTENTORE, tormitte } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { kartonweg } from '@brauweg/schuhkarton-kern/jagd/karton';
-import { alleSchluessel, hatWerkzeug, vorPanne, werkzeugFuer } from '@brauweg/schuhkarton-kern/jagd/tun';
+import { alleSchluessel, istVersorgt, vorPanne, werkzeugFuer } from '@brauweg/schuhkarton-kern/jagd/tun';
 import { LOECHER, tunnelBei, untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
-import type { DurchgangSicht, KartonwegArt, MenschId, MenschSicht, Phase, Punkt, Punkt3, Schluessel, Sicht, SpielArt, Stoerung, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { Ausgangfarbe, DurchgangSicht, KartonwegArt, MenschId, MenschSicht, Phase, Punkt, Punkt3, Schluessel, Sicht, SpielArt, Stoerung, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { DURCHGANG, KANTE, KARTONWERTE, STOERT, TUNNELWERTE } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import type { Zug } from '../vorhersage';
+import { SPRUNGHOEHE } from '../kamera';
 import { hinweisAlien, hinweisMensch, merke, STILLE, type Gehoert, type Hinweis, type Seit } from './hinweis';
 import { horchlage, type Horchlage } from './horchwarnung';
 import { wasTutTun, type Tat } from './tun';
@@ -54,6 +55,8 @@ export interface Ziel {
   /** `suche`: Hier könnte es hinausgehen, das weiß man erst dort. */
   art: 'schluessel' | 'ausgang' | 'werkzeug' | 'suche' | 'tor' | KartonwegArt;
   werkzeug?: WerkzeugArt;
+  /** Die des Ausgangs, zu dem es geht oder zu dem das Werkzeug gehört. */
+  farbe?: Ausgangfarbe | null;
   /** Wohin der erste Punkt des Wegs liegt. */
   grad: number;
   /** So viele Meter sind es noch, um alle Ecken. */
@@ -69,9 +72,9 @@ export interface Ziel {
 }
 /** Wo es hinausgeht, für den Pfeil dorthin (Auswege.tsx), und wo ein Werkzeug liegt; `nr` ist dann seine Ablage. */
 /** `easy` und `hard` gibt es nur im Schuhkarton: die Leiter, die dauert, aber immer klappt, und der Weg, zu dem man hinaufspringen muss. */
-export interface Ausweg { art: 'ausgang' | 'tor' | 'werkzeug' | 'easy' | 'hard'; nr: number; ort: Punkt3; offen: boolean; /** Es fehlen noch Schlüssel oder das Werkzeug. */ zu: boolean; werkzeug?: WerkzeugArt }
-/** Ein Werkzeug, von dem man weiß, dass man es braucht. */
-export interface Bedarf { art: WerkzeugArt; stand: 'fehlt' | 'liegt' | 'da' }
+export interface Ausweg { art: 'ausgang' | 'tor' | 'werkzeug' | 'easy' | 'hard'; nr: number; ort: Punkt3; offen: boolean; /** Es fehlen noch Schlüssel oder das Werkzeug. */ zu: boolean; werkzeug?: WerkzeugArt; farbe?: Ausgangfarbe | null }
+/** Ein Werkzeug, von dem man weiß, dass man es braucht. `drin`: Es steckt schon in seinem Ausgang. */
+export interface Bedarf { art: WerkzeugArt; farbe: Ausgangfarbe | null; stand: 'fehlt' | 'liegt' | 'da' | 'drin' }
 export interface AlienLage {
   /** Der Schirm gehört dem Minispiel. */
   weg: boolean;
@@ -155,20 +158,26 @@ function zielVon(sicht: Sicht, f: MenschSicht, gier: number): Ziel | null {
   const hin = (orte: readonly Punkt[]): Wegstueck | null => (unten ? vonUnten(f, orte) : weiter(f, orte)), nah = unten ? 0 : 1.2;
   if (!alle) return ziel('schluessel', hin(KAESTEN.filter((k) => sicht.kaesten[k.nr]?.zustand === 'zu')), nah);
   const wege = (passt: (d: DurchgangSicht) => boolean): Punkt[] => AUSGAENGE.filter((d) => passt(sicht.durchgaenge[d.nr]!)).map((d) => d.ort);
-  const offen = wege((d) => d.zustand === 'offen'), bereit = offen.length ? offen : wege((d) => d.zustand === 'verriegelt' && hatWerkzeug(sicht.werkzeuge, d.nr));
-  if (bereit.length) return ziel('ausgang', hin(bereit), nah);
+  const inFarbe = (z: Ziel | null, ende: Punkt | undefined): Ziel | null => z && { ...z, farbe: sicht.durchgaenge[AUSGAENGE.find((d) => d.ort === ende)!.nr]!.farbe };
+  const offen = wege((d) => d.zustand === 'offen'), bereit = offen.length ? offen : wege((d) => d.zustand === 'verriegelt' && istVersorgt(d, sicht.werkzeuge));
+  if (bereit.length) { const weg = hin(bereit); return inFarbe(ziel('ausgang', weg, nah), weg?.weg.at(-1)); }
   const liegen = sicht.werkzeuge.filter((w) => !w.da && ablage(w) >= 0);
   if (liegen.length) {
     const weg = hin(liegen.map((w) => ABLAGEN[ablage(w)]!)), ende = weg?.weg.at(-1), z = ziel('werkzeug', weg, 0);
-    return z && { ...z, werkzeug: liegen.find((w) => ABLAGEN[ablage(w)] === ende)!.art };
+    const { art: werkzeug, farbe } = liegen.find((w) => ABLAGEN[ablage(w)] === ende) ?? liegen[0]!;
+    return z && { ...z, werkzeug, farbe };
   }
   return ziel('suche', hin(wege((d) => d.zustand === 'unbekannt')), nah);
 }
 
 /** Was man für die Ausgänge braucht, die man kennt, und was man schon gesehen oder in der Tasche hat. */
 function bedarfAus({ werkzeuge, durchgaenge }: Sicht): Bedarf[] {
-  const kennt = new Set(durchgaenge.flatMap((d) => (d.zustand === 'offen' || d.zustand === 'verriegelt' ? [werkzeugFuer(d.nr)] : [])));
-  return Object.values(WERKZEUG_FUER).flatMap((art): Bedarf[] => { const w = werkzeuge.find((e) => e.art === art); return w ? [{ art, stand: w.da ? 'da' : 'liegt' }] : kennt.has(art) ? [{ art, stand: 'fehlt' }] : []; });
+  const kennt = durchgaenge.filter((d) => werkzeugFuer(d.nr) !== null && (d.zustand === 'offen' || d.zustand === 'verriegelt'));
+  // Nach Farbe sortiert: Dann steht jede immer an derselben Stelle, egal, was man zuerst findet.
+  return Object.values(WERKZEUG_FUER).flatMap((art): Bedarf[] => {
+    const w = werkzeuge.find((e) => e.art === art), d = kennt.find((e) => werkzeugFuer(e.nr) === art);
+    return w || d ? [{ art, farbe: d?.farbe ?? w?.farbe ?? null, stand: d && (d.drin || d.zustand === 'offen') ? 'drin' : !w ? 'fehlt' : w.da ? 'da' : 'liegt' }] : [];
+  }).sort((a, b) => (a.farbe ?? 3) - (b.farbe ?? 3));
 }
 
 /**
@@ -180,14 +189,15 @@ function auswegeAus(sicht: Sicht, f: MenschSicht | null, ziel: Ziel | null): Aus
   if (sicht.ergebnis || sicht.ich.rolle === 'alien' && (sicht.alien.pflicht || sicht.alien.traegt) || sicht.ich.rolle === 'mensch' && (!f || f.zustand === 'zappelt')) return [];
   if (f && imKarton(f)) {
     const offen = kartonweg(sicht.durchgaenge);
-    return f.gang !== null ? [] : [{ art: 'easy' as const, d: LEITER }, ...(offen ? [{ art: 'hard' as const, d: DURCHGAENGE[offen.nr]! }] : [])].map(({ art, d }) => ({ art, nr: d.nr, ort: d.a, offen: true, zu: false }));
+    // Wer schon oben springt, hat sich entschieden: EASY stünde ihm nur vor der Figur.
+    return f.gang !== null ? [] : [...(f.y < SPRUNGHOEHE ? [{ art: 'easy' as const, d: LEITER }] : []), ...(offen ? [{ art: 'hard' as const, d: DURCHGAENGE[offen.nr]! }] : [])].map(({ art, d }) => ({ art, nr: d.nr, ort: d.a, offen: true, zu: false }));
   }
   const laeuftDraussen = (m: MenschSicht): boolean => m.gang === null && m.zustand !== 'zappelt' && !untenDrin(m.y) && !drinnen(m);
   const tore = f ? laeuftDraussen(f) : sicht.menschen.some(laeuftDraussen), ohneSchluessel = !alleSchluessel(sicht.schluessel), dort = ziel?.weg.at(-1);
   const alle = tore ? TORE.map(({ nr, ort }): Ausweg => ({ art: 'tor', nr, ort, offen: true, zu: false })) : [...AUSGAENGE.flatMap(({ nr, ort }): Ausweg[] => {
-    const zustand = sicht.durchgaenge[nr]?.zustand;
-    return zustand === 'offen' || zustand === 'verriegelt' ? [{ art: 'ausgang', nr, ort, offen: zustand === 'offen', zu: zustand !== 'offen' && (ohneSchluessel || !hatWerkzeug(sicht.werkzeuge, nr)) }] : [];
-  }), ...(sicht.ich.rolle === 'mensch' ? sicht.werkzeuge.filter((w) => !w.da) : []).map((w): Ausweg => ({ art: 'werkzeug', nr: ablage(w), ort: { x: w.x, y: w.y, z: w.z }, offen: false, zu: false, werkzeug: w.art }))];
+    const d = sicht.durchgaenge[nr];
+    return d?.zustand === 'offen' || d?.zustand === 'verriegelt' ? [{ art: 'ausgang', nr, ort, farbe: d.farbe, offen: d.zustand === 'offen', zu: d.zustand !== 'offen' && ((ohneSchluessel && d.auf < d.riegel) || !istVersorgt(d, sicht.werkzeuge)) }] : [];
+  }), ...(sicht.ich.rolle === 'mensch' ? sicht.werkzeuge.filter((w) => !w.da) : []).map((w): Ausweg => ({ art: 'werkzeug', nr: ablage(w), ort: { x: w.x, y: w.y, z: w.z }, offen: false, zu: false, werkzeug: w.art, farbe: w.farbe }))];
   return alle.filter((a) => !dort || a.ort.x !== dort.x || a.ort.z !== dort.z);
 }
 

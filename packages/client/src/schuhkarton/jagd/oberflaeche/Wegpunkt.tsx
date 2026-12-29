@@ -7,6 +7,7 @@
 import { useEffect, useRef, type MutableRefObject, type ReactNode } from 'react';
 
 import { Ausgangbild, Fragebild, Schluesselbild, TatBild, Torbild, Werkzeugbild } from './Bilder';
+import { farbstil } from './farbstil';
 import type { Spielquelle, Ziel } from './lage';
 import { zielSatz } from './texte';
 
@@ -80,7 +81,7 @@ export function Wegpunkt({ quelle, ziel, platz }: { quelle: Spielquelle; ziel: Z
   }, [quelle, platz]);
   return (
     <p ref={zeichen} className="skj-wegpunkt" data-art={ziel.art} data-schritt={istKartonweg(ziel.art) ? (ziel.weg.length > 1 ? 'weiter' : 'letzter') : undefined} role="img" aria-label={zielSatz(ziel)}>
-      <i /><span><Zielbild ziel={ziel} /><b data-hinauf={ziel.hinauf || undefined}>{ziel.hinauf && '↑'}{ziel.weit} m</b></span>
+      <i /><span style={farbstil(ziel.farbe)}><Zielbild ziel={ziel} /><b data-hinauf={ziel.hinauf || undefined}>{ziel.hinauf && '↑'}{ziel.weit} m</b></span>
     </p>
   );
 }

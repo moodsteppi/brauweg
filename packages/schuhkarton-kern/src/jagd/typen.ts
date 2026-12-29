@@ -106,14 +106,19 @@ export interface Riegelstand {
   knackt: MenschId[];
 }
 /**
- * `zu`: diese Runde geht hier nichts. `verriegelt`: erst knacken; dafür braucht es alle Schlüssel und sein Werkzeug. Ein offener Ausgang bleibt
+ * `zu`: diese Runde geht hier nichts. `verriegelt`: Es fehlt noch etwas, die Schlösser oder das Werkzeug, in beliebiger Reihenfolge. Ein offener Ausgang bleibt
  * offen. Von den Wegen aus dem Karton steht immer einer offen (karton.ts).
  */
 export type DurchgangZustand = 'zu' | 'verriegelt' | 'offen';
-/** `entdeckt`: Die Menschen haben nachgesehen, ob es hier hinausgeht (erkunden.ts). Bretter kennen sie von Anfang an. */
-export interface DurchgangStand extends Riegelstand { zustand: DurchgangZustand; entdeckt: boolean }
-/** Ein Werkzeug irgendwo im Haus. `gesehen`: Einer der Menschen hat es entdeckt. `da`: Sie haben es, und zwar alle, wie die Schlüssel. */
-export interface WerkzeugStand extends Punkt3 { art: WerkzeugArt; gesehen: boolean; da: boolean }
+/** Welche der drei Farben ein Ausgang diese Runde hat. Sein Werkzeug hat dieselbe. Was für Farben das sind, entscheidet das Bild. */
+export type Ausgangfarbe = 0 | 1 | 2;
+/**
+ * `entdeckt`: Die Menschen wissen, ob es hier hinausgeht (erkunden.ts). Bretter kennen sie von Anfang an. `farbe`: nur an den Ausgängen, die diese
+ * Runde gehen. `drin`: Sein Werkzeug steckt schon; die Schlösser (`auf`) gehen davon nicht auf.
+ */
+export interface DurchgangStand extends Riegelstand { zustand: DurchgangZustand; entdeckt: boolean; farbe: Ausgangfarbe | null; drin: boolean }
+/** Ein Werkzeug irgendwo im Haus. `gesehen`: Einer der Menschen hat es entdeckt. `da`: Sie haben es, und zwar alle, wie die Schlüssel. `farbe`: die seines Ausgangs. */
+export interface WerkzeugStand extends Punkt3 { art: WerkzeugArt; farbe: Ausgangfarbe; gesehen: boolean; da: boolean }
 /** `leer`: steht schon beim Anpfiff offen, darin war nie etwas. */
 export type KastenZustand = 'leer' | 'zu' | 'offen';
 /** Ein Kästchen mit einem Schlüssel darin. Sind genug gesammelt, lassen sich die Ausgänge knacken. */
@@ -590,6 +595,8 @@ export type EreignisInhalt =
   | ({ art: 'riegel'; mensch: MenschId; rest: number } & Punkt3)
   /** Ein Kästchen ist offen; `fehlen` sind noch zu holen. Unter 0: einer mehr als nötig. */
   | ({ art: 'schluessel'; mensch: MenschId; kasten: number; fehlen: number } & Punkt3)
+  /** Jemand hat das Werkzeug an seinem Ausgang angesetzt. */
+  | ({ art: 'angesetzt'; mensch: MenschId; durchgang: number } & Punkt3)
   | ({ art: 'ausgangOffen'; durchgang: number } & Punkt3)
   /** Nur für die Menschen: Einer hat nachgesehen, ob es hier diese Runde hinausgeht. */
   | ({ art: 'entdeckt'; mensch: MenschId; durchgang: number; moeglich: boolean } & Punkt3)

@@ -3,7 +3,7 @@ import type { Eingabe, KnackZug } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { ALIEN, SCHLAG } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { describe, expect, it } from 'vitest';
 
-import { AlienUebung, ENTE, FUNDPLATZ, HAUSWAND, HOCKERPLATZ, KARTONKISTE, KARTONPLATZ, KASTENPLATZ, KREISPLATZ, LICHTSCHALTER, MAUSWAND, MENSCH_AUFGABEN, MenschUebung, SCHUHPLATZ, SEIL, TISCHPLATZ, UEBUNGSPAUSE, UEBUNGSZEIT, type Aufgabe } from './uebungslauf';
+import { AlienUebung, ENTE, FUNDPLATZ, HAUSWAND, HOCKERPLATZ, KARTONKISTE, KARTONPLATZ, KASTENPLATZ, KREISPLATZ, LICHTSCHALTER, MAUSWAND, MENSCH_AUFGABEN, MenschUebung, SCHUHPLATZ, SEIL, TISCHPLATZ, UEBUNGSFARBE, UEBUNGSPAUSE, UEBUNGSZEIT, type Aufgabe } from './uebungslauf';
 
 const DT = 1 / 20, STILL: Eingabe = { x: 0, z: 0, springen: false };
 /** Bei dieser Aufgabe, an dieser Stelle. */
@@ -143,6 +143,9 @@ describe('Übung Mensch', () => {
   });
   it('wer beim Knacken losläuft, hört auf; was geschafft ist, bleibt', () => {
     const u = bei('klappe', { x: HAUSWAND - 0.9 });
+    // Wie in der Runde: Der erste Druck setzt den Schraubenzieher an, der zweite fängt an zu knacken.
+    expect(u.tat()).toMatchObject({ art: 'ansetzen', werkzeug: 'schraubenzieher', farbe: UEBUNGSFARBE });
+    u.tun(); expect([u.knacktGerade, u.angesetzt, u.tat().art]).toEqual([false, true, 'knacken']);
     u.tun();
     for (let i = 0; i < 400 && u.schloesser.klappe.fortschritt < 0.3; i++) { const z = zugFuer(u); if (z) u.knacke(z); u.schritt(DT, STILL); }
     const weit = { ...u.schloesser.klappe };

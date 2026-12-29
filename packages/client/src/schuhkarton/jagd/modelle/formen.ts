@@ -11,6 +11,11 @@ import { FARBE, type Anstrich, type Bastler, type P2 } from '../../modelle/stil-
 export interface Kanten { x0: number; x1: number; z0: number; z1: number }
 /** Je Tunnelnetz eine Farbe, an seinen Löchern, auf der Karte und unten an den Wänden: So sieht man, welche zusammenhängen. */
 export const NETZFARBEN = ['#4f8fb0', '#e0a93a', '#a2588c', '#d9785f'] as const;
+/**
+ * Die drei Ausgänge einer Runde, nach Ausgangfarbe: blau, orange, pink. Schild und Boden am Ausgang, der Ring unter seinem Werkzeug, die Zeichen
+ * im Bild und die Karte haben dieselbe. Kräftiger als alles andere im Haus, damit man sie nicht mit einem Tunnel oder einer Figur verwechselt.
+ */
+export const AUSGANGFARBEN = ['#2474e5', '#f27a0a', '#e6308a'] as const;
 /** So tief liegt der Boden unter der Kellerluke. */
 export const GRUBE = TIEFE + 0.25;
 /** So tief schaut man von oben in die Pappröhren des Schuhkartons. */

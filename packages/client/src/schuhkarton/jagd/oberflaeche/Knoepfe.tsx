@@ -12,7 +12,8 @@ import { t } from '../../../i18n';
 import { beimDruck } from '../../oberflaeche/druck';
 import { fuehle } from '../../oberflaeche/fuehlbar';
 import type { Zug } from '../vorhersage';
-import { Abstellbild, Faustbild, Handbild, Hausbild, Horchbild, Pannenbild, Springbild, TatBild } from './Bilder';
+import { Abstellbild, Faustbild, Handbild, Hausbild, Horchbild, Pannenbild, Springbild, TatBild, Werkzeugbild } from './Bilder';
+import { farbstil } from './farbstil';
 import type { AlienLage, MenschLage } from './lage';
 import { tatName } from './texte';
 import { hatKnopf } from './tun';
@@ -91,10 +92,10 @@ export function MenschKnoepfe({ mensch: { tat, frei }, zug, onTun, onSpringen }:
   return (
     <div className="skj-knoepfe">
       {hatKnopf(tat.art) && (
-        <button key={tat.art} type="button" className="skj-gross skj-tun" data-tat={tat.art} {...beimDruck(onTun)}>
+        <button key={tat.art} type="button" className="skj-gross skj-tun" data-tat={tat.art} style={farbstil(tat.farbe)} {...beimDruck(onTun)}>
           {tat.stand !== null && (tat.art === 'zappeln' ? <Stuecke stand={tat.stand} /> : <Ring stand={tat.stand} />)}
           {(tat.art === 'ziehen' || tat.art === 'zappeln') && <Zugring zug={zug} art={tat.art} />}
-          <TatBild art={tat.art} /><b>{tatName(tat.art)}</b><kbd>E</kbd>
+          {tat.werkzeug ? <Werkzeugbild art={tat.werkzeug} /> : <TatBild art={tat.art} />}<b>{tatName(tat.art)}</b><kbd>E</kbd>
         </button>
       )}
       {/* In der Ecke, damit er stehen bleibt, wenn der große kommt und geht: Sonst träfe der Daumen den falschen. */}

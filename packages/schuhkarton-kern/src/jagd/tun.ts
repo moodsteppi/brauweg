@@ -73,11 +73,13 @@ export function vorDurchgang(f: Stehend): VorDurchgang | null {
   return bester;
 }
 
+/** Was man von einem Durchgang wissen muss, um dort etwas zu tun. */
+type Vorne = Pick<DurchgangSicht, 'nr' | 'zustand' | 'riegel' | 'auf' | 'drin'>;
 /** Was ringsum ist, aus Welt oder Sicht. */
 export interface TunLage {
   figur: Stehend;
   kaesten: readonly { nr: number; zustand: KastenZustand }[];
-  durchgaenge: readonly Pick<DurchgangSicht, 'nr' | 'zustand'>[];
+  durchgaenge: readonly Vorne[];
   schluessel: Schluessel;
   werkzeuge: readonly { art: WerkzeugArt; da: boolean }[];
   /** Wo gerade ein Streich geht (streicheAus). */
@@ -86,6 +88,8 @@ export interface TunLage {
 export const alleSchluessel = ({ da, noetig }: Schluessel): boolean => da >= noetig;
 /** Womit dieser Ausgang aufgeht; null bei einem Bodenbrett und im Schuhkarton. */
 export const werkzeugFuer = (nr: number): WerkzeugArt | null => { const { art } = DURCHGAENGE[nr]!; return art in WERKZEUG_FUER ? WERKZEUG_FUER[art as AusgangArt] : null; };
+/** Zu welchem Ausgang ein Werkzeug gehört. */
+export const ausgangZu = (art: WerkzeugArt): number => DURCHGAENGE.find((d) => werkzeugFuer(d.nr) === art)!.nr;
 export const hatWerkzeug = (werkzeuge: TunLage['werkzeuge'], nr: number): boolean => { const art = werkzeugFuer(nr); return art === null || werkzeuge.some((w) => w.art === art && w.da); };
 /** Aus dem Schuhkarton führt ein Weg nur hinaus, und gedrückt wird dort allein an der Leiter: In Loch, Rolle und Seil läuft man hinein (laeuftHinein). */
 export const gehtHindurch = ({ nr, rueck }: VorDurchgang, zustand: DurchgangSicht['zustand']): boolean => zustand === 'offen' && (!DURCHGAENGE[nr]!.karton || (!rueck && DURCHGAENGE[nr]!.art === 'leiter'));
@@ -93,7 +97,7 @@ export const gehtHindurch = ({ nr, rueck }: VorDurchgang, zustand: DurchgangSich
  * In welchen offenen Weg aus dem Schuhkarton läuft die Figur gerade hinein? In die Rolle fällt sie, in der Pappe zählt, ob sie bis an die Wand heran ist. Auch mitten
  * im Sprung: Wer dort weiter auf „Springen“ tippt, steht nie.
  */
-export function laeuftHinein(f: Punkt3, durchgaenge: TunLage['durchgaenge']): number | null {
+export function laeuftHinein(f: Punkt3, durchgaenge: readonly Pick<DurchgangSicht, 'nr' | 'zustand'>[]): number | null {
   return KARTONWEGE.find(({ nr, art, a, b }) => {
     if (durchgaenge[nr]?.zustand !== 'offen' || f.y < a.y - 0.05 || f.y > a.y + DURCHGANG.hoehe) return false;
     if (art === 'bodenloch') return weit(f, a) <= KARTONWERTE.hinein;
@@ -101,11 +105,17 @@ export function laeuftHinein(f: Punkt3, durchgaenge: TunLage['durchgaenge']): nu
     return dx * x + dz * z >= -KARTONWERTE.davor && Math.abs(dx * z - dz * x) <= KARTONWERTE.hinein;
   })?.nr ?? null;
 }
-/** Ein Ausgang braucht alle Schlüssel und sein Werkzeug. */
-export const kannKnacken = (nr: number, zustand: DurchgangSicht['zustand'], { schluessel, werkzeuge }: Pick<TunLage, 'schluessel' | 'werkzeuge'>): boolean =>
-  zustand === 'verriegelt' && alleSchluessel(schluessel) && hatWerkzeug(werkzeuge, nr);
+/** Das Werkzeug für diesen Ausgang steckt schon oder ist wenigstens in der Tasche. */
+export const istVersorgt = ({ nr, drin }: Pick<DurchgangSicht, 'nr' | 'drin'>, werkzeuge: TunLage['werkzeuge']): boolean => drin || hatWerkzeug(werkzeuge, nr);
+/**
+ * Ein Ausgang braucht zweierlei: Seine Schlösser gehen mit allen Schlüsseln auf, und sein Werkzeug muss angesetzt sein. Was zuerst kommt, ist gleich; auch
+ * wer noch Schlüssel sucht, kann das Werkzeug schon anbringen.
+ */
+export const kannKnacken = ({ zustand, auf, riegel }: Vorne, { schluessel }: Pick<TunLage, 'schluessel'>): boolean => zustand === 'verriegelt' && auf < riegel && alleSchluessel(schluessel);
+export const kannAnsetzen = ({ nr, zustand, drin }: Vorne, { werkzeuge }: Pick<TunLage, 'werkzeuge'>): boolean => zustand === 'verriegelt' && !drin && hatWerkzeug(werkzeuge, nr);
 export type TunWirkung =
   | { art: 'kasten'; nr: number }
+  | { art: 'ansetzen'; nr: number }
   | { art: 'knacken'; nr: number }
   | { art: 'hindurch'; nr: number; rueck: boolean }
   | { art: 'streich'; nr: number };
@@ -120,5 +130,7 @@ export function wirkungVonTun({ figur, kaesten, durchgaenge, schluessel, werkzeu
     return streich !== null && streiche[streich]?.bereit ? { art: 'streich', nr: streich } : null;
   }
   if (gehtHindurch(vor, zustand)) return { art: 'hindurch', ...vor };
-  return kannKnacken(vor.nr, zustand, { schluessel, werkzeuge }) ? { art: 'knacken', nr: vor.nr } : null;
+  // Das Werkzeug zuerst: Es ist mit einem Druck getan.
+  const d = durchgaenge[vor.nr]!;
+  return kannAnsetzen(d, { werkzeuge }) ? { art: 'ansetzen', nr: vor.nr } : kannKnacken(d, { schluessel }) ? { art: 'knacken', nr: vor.nr } : null;
 }

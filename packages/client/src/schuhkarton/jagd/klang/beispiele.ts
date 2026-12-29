@@ -30,6 +30,7 @@ const BEISPIELE: { readonly [A in EreignisInhalt['art']]: readonly Extract<Ereig
   knackZug: [{ art: 'knackZug', mensch: 0, gut: true, ...o }, { art: 'knackZug', mensch: 0, gut: false, ...o }],
   riegel: [{ art: 'riegel', mensch: 0, rest: 1, ...o }, { art: 'riegel', mensch: 0, rest: 0, ...o }],
   schluessel: [{ art: 'schluessel', mensch: 0, kasten: 2, fehlen: 2, ...o }, { art: 'schluessel', mensch: 0, kasten: 2, fehlen: 0, ...o }],
+  angesetzt: [{ art: 'angesetzt', mensch: 0, durchgang: 3, ...o }],
   ausgangOffen: [{ art: 'ausgangOffen', durchgang: 3, ...o }],
   entdeckt: [{ art: 'entdeckt', mensch: 0, durchgang: 3, moeglich: true, ...o }, { art: 'entdeckt', mensch: 0, durchgang: 3, moeglich: false, ...o }],
   werkzeugGesehen: [{ art: 'werkzeugGesehen', mensch: 0, werkzeug: 'saege', ...o }],

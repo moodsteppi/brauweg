@@ -28,8 +28,9 @@ const sagt = (r: Runde, f: Mensch): TatArt => tatVon(r, f).art;
 const STREICHTAT: Partial<Record<SpielArt, TatArt>> = { schalter: 'licht', teller: 'klirren', rohr: 'hahn' };
 /** Drückt einmal und liest ab, was dabei geschehen ist, in denselben Worten wie der Knopf. */
 function druecke(r: Runde, f: Mensch): TatArt {
-  const vorher = { gang: f.gang, zustand: f.zustand, unten: untenDrin(f.y) }, pannen = r.welt.alien.pannen.length;
+  const drin = (): number => r.welt.durchgaenge.filter((d) => d.drin).length, vorher = { gang: f.gang, zustand: f.zustand, unten: untenDrin(f.y), drin: drin() }, pannen = r.welt.alien.pannen.length;
   r.handeln(f.sitz, { art: 'tun' });
+  if (drin() > vorher.drin) return 'ansetzen';
   if (f.gang && f.gang !== vorher.gang) return vorher.unten ? 'hinauf' : DURCHGAENGE[f.gang.nr]!.art as TatArt;
   if (r.welt.alien.pannen.length > pannen) return STREICHTAT[r.welt.alien.pannen.at(-1)!.spiel]!;
   if (f.zustand === vorher.zustand) return 'nichts';
@@ -50,7 +51,8 @@ function szene() {
       const d = DURCHGAENGE.find((x) => x.art === art)!;
       versetze(f, d[ende]); Object.assign(welt.durchgaenge[d.nr]!, { zustand, entdeckt: true });
     },
-    inDieTasche: (fuer: AusgangArt): void => { welt.werkzeuge = [{ art: WERKZEUG_FUER[fuer], x: 0, y: 0, z: 0, gesehen: true, da: true }]; },
+    inDieTasche: (fuer: AusgangArt): void => { welt.werkzeuge = [{ art: WERKZEUG_FUER[fuer], farbe: 2, x: 0, y: 0, z: 0, gesehen: true, da: true }]; },
+    steckt: (art: AusgangArt): void => { welt.durchgaenge[DURCHGAENGE.find((d) => d.art === art)!.nr]!.drin = true; },
     vorKasten: (zustand: 'leer' | 'zu' | 'offen'): void => {
       const k = KAESTEN[2]!;
       versetze(f, { x: k.x, y: 0, z: k.z + KASTENMASS.t / 2 + 0.4 }); welt.kaesten[2]!.zustand = zustand;
@@ -73,9 +75,12 @@ describe('Ein Druck tut, was auf dem Knopf steht', () => {
     ['brett', 'hinein in den Geheimgang', (s) => s.vor('brett', 'offen')],
     ['hinauf', 'und von unten wieder heraus', (s) => s.vor('brett', 'offen', 'b')],
     ['nichts', 'zugenagelt', (s) => s.vor('brett', 'zu')],
-    ...Object.keys(WERKZEUG_FUER).map((a): [TatArt, string, (s: Szene) => void] => ['knacken', `${a}, Schlüssel und Werkzeug da`, (s) => { s.alleSchluessel(); s.inDieTasche(a as AusgangArt); s.vor(a as AusgangArt, 'verriegelt'); }]),
-    ['nichts', 'Haustür, es fehlen Schlüssel', (s) => { s.inDieTasche('klappe'); s.vor('klappe', 'verriegelt'); }],
-    ['nichts', 'Haustür, es fehlt der Schraubenzieher', (s) => { s.alleSchluessel(); s.inDieTasche('fenster'); s.vor('klappe', 'verriegelt'); }],
+    ...Object.keys(WERKZEUG_FUER).map((a): [TatArt, string, (s: Szene) => void] => ['ansetzen', `${a}, Schlüssel und Werkzeug da: erst das Werkzeug`, (s) => { s.alleSchluessel(); s.inDieTasche(a as AusgangArt); s.vor(a as AusgangArt, 'verriegelt'); }]),
+    ['knacken', 'Haustür, das Werkzeug steckt schon', (s) => { s.alleSchluessel(); s.vor('klappe', 'verriegelt'); s.steckt('klappe'); }],
+    ['ansetzen', 'Haustür, es fehlen noch Schlüssel', (s) => { s.inDieTasche('klappe'); s.vor('klappe', 'verriegelt'); }],
+    ['knacken', 'Haustür, es fehlt noch der Schraubenzieher', (s) => { s.alleSchluessel(); s.inDieTasche('fenster'); s.vor('klappe', 'verriegelt'); }],
+    ['nichts', 'Haustür, der Schraubenzieher steckt, es fehlen Schlüssel', (s) => { s.vor('klappe', 'verriegelt'); s.steckt('klappe'); }],
+    ['nichts', 'Haustür, es fehlt beides', (s) => s.vor('klappe', 'verriegelt')],
     ['klappe', '', (s) => s.vor('klappe', 'offen')],
     ['fenster', '', (s) => s.vor('fenster', 'offen')],
     ['luke', '', (s) => s.vor('luke', 'offen')],
@@ -128,13 +133,20 @@ describe('Ein Druck tut, was auf dem Knopf steht', () => {
     const { sicht, ich } = blick(s.r, s.f);
     expect(wasTutTun(sicht, ich)).toEqual({ art: 'knacken', stand: 0, laeuft: true }); expect(sicht.ich.knack).not.toBeNull();
   });
-  it('sagt vor einem Ausgang, was noch fehlt: erst das Werkzeug, dann die Schlüssel, und nur dort', () => {
+  it('sagt vor einem Ausgang, was noch fehlt: erst das Werkzeug, dann die Schlüssel, und nur dort; geht noch etwas, steht da der Knopf', () => {
     const s = szene(), fehlt = (): ReturnType<typeof wasFehlt> => { const { sicht, ich } = blick(s.r, s.f); return wasFehlt(sicht, ich); };
     expect(fehlt()).toBeNull();
     s.vor('klappe', 'verriegelt'); expect(fehlt()).toBe('schraubenzieher');
-    s.inDieTasche('klappe'); expect(fehlt()).toBe('schluessel');
+    s.inDieTasche('klappe'); expect(fehlt()).toBeNull();
+    s.steckt('klappe'); expect(fehlt()).toBe('schluessel');
     s.alleSchluessel(); expect(fehlt()).toBeNull();
+    const klappe = s.welt.durchgaenge[DURCHGAENGE.find((d) => d.art === 'klappe')!.nr]!; Object.assign(klappe, { drin: false, auf: klappe.riegel }); s.welt.werkzeuge = [];
+    expect(fehlt(), 'alle Schlösser offen, es fehlt nur noch das Werkzeug').toBe('schraubenzieher');
     s.vor('fenster', 'zu'); expect(fehlt()).toBeNull();
+  });
+  it('beim Ansetzen zeigt der Knopf das Werkzeug und die Farbe des Ausgangs', () => {
+    const s = szene(); s.inDieTasche('mauerloch'); s.vor('mauerloch', 'verriegelt'); s.welt.durchgaenge[DURCHGAENGE.find((d) => d.art === 'mauerloch')!.nr]!.farbe = 2;
+    expect(tatVon(s.r, s.f)).toEqual({ art: 'ansetzen', stand: null, laeuft: false, werkzeug: 'spitzhacke', farbe: 2 });
   });
 });
 

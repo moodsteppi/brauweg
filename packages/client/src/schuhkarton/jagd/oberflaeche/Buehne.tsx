@@ -7,9 +7,10 @@ import { AlienArm, MenschG, type Haltung } from '../../oberflaeche/rahmen/Figure
 import { alienEingabe, alienStick, type Zeiger as Fingerstelle } from '../eingabe/alien';
 import type { Fingerzeig, Nachlauf } from '../eingabe/nachlauf';
 import { useSteuerung } from '../eingabe/steuerung';
+import { AUSGANGFARBEN } from '../modelle/formen';
 import { WerkzeugG } from './Bilder';
 import { Echo, Ente, Fangkreis, Fluchtschild, Fortschritt, Garten, HAUSFARBE, Kaestchen, Karton, Kartonraum, Klappe, Knopfturm, Lichtschalter, Pappwand, Risse, Schachtelstapel, Schall, Schuh, Seil, Sterne, TINTE, Tisch, Truemmer, Wand, Wuerfel, Zeiger } from './Kulisse';
-import { ALIENBREITE, ENTE, FUNDPLATZ, HAUSWAND, HOCKERPLATZ, KARTONKISTE, KARTONPLATZ, KARTONTREPPE, KASTENPLATZ, KREISPLATZ, LICHTSCHALTER, MAUSWAND, RIEGEL, SCHUHPLATZ, SEIL, TISCHPLATZ, type AlienUebung, type Figur, type MenschUebung, type Punkt } from './uebungslauf';
+import { ALIENBREITE, ENTE, FUNDPLATZ, HAUSWAND, HOCKERPLATZ, KARTONKISTE, KARTONPLATZ, KARTONTREPPE, KASTENPLATZ, KREISPLATZ, LICHTSCHALTER, MAUSWAND, RIEGEL, SCHUHPLATZ, SEIL, TISCHPLATZ, UEBUNGSFARBE, type AlienUebung, type Figur, type MenschUebung, type Punkt } from './uebungslauf';
 
 /** Wie groß die Bühne gerade ist, in Bildpunkten; null, solange sie noch nirgends steht. */
 function useMass(flaeche: RefObject<Element | null>): { b: number; h: number } | null {
@@ -97,7 +98,7 @@ export function MenschBuehne({ u, kamera, ziel: hin }: { u: MenschUebung; kamera
       {u.handWeg < 0.5 && <Fangkreis x={px(hand)} y={mitte} r={px(KREISPLATZ.r)} className="skj-pulst" />}
       <Wand x={maus} y={mitte + 20} h={2400} loch={150} />
       <Wand x={aussen} y={mitte + 20} h={2400} /><Fluchtschild x={aussen - 74} y={py(2.4, 2)} />
-      {['stillhalten', 'werkzeug'].includes(u.aufgabe) && <><ellipse cx={px(FUNDPLATZ.x)} cy={py(0, FUNDPLATZ.z)} rx="46" ry="13" fill={FARBE.senf} fillOpacity="0.6" /><WerkzeugG x={px(FUNDPLATZ.x)} y={py(0.42, FUNDPLATZ.z)} s={1.3} art="schraubenzieher" /></>}
+      {['stillhalten', 'werkzeug'].includes(u.aufgabe) && <><ellipse cx={px(FUNDPLATZ.x)} cy={py(0, FUNDPLATZ.z)} rx="46" ry="13" fill={AUSGANGFARBEN[UEBUNGSFARBE]} fillOpacity="0.85" /><WerkzeugG x={px(FUNDPLATZ.x)} y={py(0.42, FUNDPLATZ.z)} s={1.3} art="schraubenzieher" /></>}
       {hin && !u.gang && <ellipse cx={px(hin.x)} cy={py(f.amBoden ? f.y : 0, hin.z)} rx="34" ry="11" fill="none" stroke={hin.leise ? FARBE.blattgruen : FARBE.creme} strokeWidth="8" />}
       {!figurHinten && kasten}
 

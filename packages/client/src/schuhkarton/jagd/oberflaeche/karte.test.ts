@@ -27,6 +27,7 @@ describe('Karte', () => {
     const s = frischeSicht('mensch'), raus = DURCHGAENGE.find((d) => d.art === 'klappe')!, stand = (): string[] => kartenlage(s, 0)!.ausgaenge.map((a) => a.stand), wo = (): string => kartenlage(s, 0)!.ausgaenge.find((a) => a.nr === raus.nr)!.stand;
     expect(stand()).toEqual(Array.from({ length: 7 }, () => 'frage'));
     kenntAusgaenge(s, 'klappe', 'luke', 'abfluss'); expect(stand().sort()).toEqual(['nichts', 'nichts', 'nichts', 'nichts', 'zu', 'zu', 'zu']);
+    expect(kartenlage(s, 0)!.ausgaenge.map((a) => a.farbe)).toEqual([0, null, 2, null, null, null, 0]);
     alleSchluessel(s); expect(wo()).toBe('zu');
     werkzeug(s, 'klappe'); expect(wo()).toBe('bereit');
     s.durchgaenge[raus.nr]!.zustand = 'offen'; expect(wo()).toBe('offen');
@@ -34,7 +35,7 @@ describe('Karte', () => {
   });
   it('ein Werkzeug steht darauf, solange es daliegt', () => {
     const s = frischeSicht('mensch');
-    werkzeug(s, 'luke', 3); expect(kartenlage(s, 0)!.werkzeuge).toEqual([expect.objectContaining({ art: 'bolzenschneider' })]);
+    werkzeug(s, 'luke', 3); expect(kartenlage(s, 0)!.werkzeuge).toEqual([expect.objectContaining({ art: 'bolzenschneider', farbe: 2 })]);
     werkzeug(s, 'luke'); expect(kartenlage(s, 0)!.werkzeuge).toEqual([]);
   });
   it('unter der Erde zeigt sie die Gänge, im Garten rückt sie weg, bis der Zaun darauf ist', () => {

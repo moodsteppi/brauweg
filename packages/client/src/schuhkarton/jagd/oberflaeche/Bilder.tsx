@@ -93,6 +93,8 @@ export const Pannenbild = ({ spiel }: { spiel: SpielArt }): ReactNode => <Bild>{
 
 export const WerkzeugG = ({ art, ...lage }: Lage & { art: WerkzeugArt }): ReactNode => <Gruppe {...lage}>{WERKZEUG[art]}</Gruppe>;
 export const Werkzeugbild = ({ art }: { art: WerkzeugArt }): ReactNode => <Bild>{WERKZEUG[art]}</Bild>;
+/** Erledigt. */
+export const Hakenbild = (): ReactNode => <svg className="skj-haken" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 13 5 5 9-12" fill="none" stroke={FARBE.tinte} strokeWidth="9" /><path d="m5 13 5 5 9-12" fill="none" stroke="#8fe06a" strokeWidth="4.5" /></svg>;
 /** Ob es hier hinausgeht, weiß noch niemand. */
 export const Fragebild = (): ReactNode => <Bild><path d="M14 15a10 9 0 1 1 15 8c-4 2-5 4-5 8M24 41v.1" fill="none" strokeWidth="7.5" /></Bild>;
 

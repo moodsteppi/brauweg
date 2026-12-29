@@ -6,14 +6,16 @@
  * tun.test.ts vergleicht die Beschriftung mit echten Runden.
  */
 import { DURCHGAENGE, imKarton, LEITER, PAPPE, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { alleSchluessel, hatWerkzeug, streicheAus, vorDurchgang, werkzeugFuer, wirkungVonTun, type TunLage } from '@brauweg/schuhkarton-kern/jagd/tun';
+import { alleSchluessel, istVersorgt, kannAnsetzen, kannKnacken, streicheAus, vorDurchgang, werkzeugFuer, wirkungVonTun, type TunLage } from '@brauweg/schuhkarton-kern/jagd/tun';
 import { untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
-import type { DurchgangArt, KartonwegArt, MenschSicht, Sicht, SpielArt, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { Ausgangfarbe, DurchgangArt, KartonwegArt, MenschSicht, Sicht, SpielArt, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 export type TatArt =
   | 'zappeln'
   /** Ein Kästchen oder ein Ausgang mit Schlössern. */
   | 'knacken'
+  /** Das Werkzeug an seinem Ausgang anbringen: ein Druck, und es sitzt. */
+  | 'ansetzen'
   /** Hindurch; jeder Durchgang hat sein eigenes Wort und Bild. Die Wege oben im Schuhkarton haben keinen Knopf, da läuft man hinein. */
   | Exclude<DurchgangArt, KartonwegArt>
   /** Unter einem Loch: wieder hinauf. */
@@ -30,6 +32,9 @@ export interface Tat {
   stand: number | null;
   /** Ist schon im Gang: Dann liegt das Knackspiel über dem Knopf, oder man ist auf der Leiter und wartet, bis der Ring voll ist. */
   laeuft: boolean;
+  /** Beim Ansetzen: was, und die Farbe des Ausgangs. */
+  werkzeug?: WerkzeugArt;
+  farbe?: Ausgangfarbe | null;
 }
 
 const tat = (art: TatArt, stand: number | null = null, laeuft = false): Tat => ({ art, stand, laeuft });
@@ -53,13 +58,14 @@ const STREICHTAT: Partial<Record<SpielArt, TatArt>> = { schalter: 'licht', telle
 const riegelStand = ({ riegel, auf, fortschritt }: { riegel: number; auf: number; fortschritt: number }): number => Math.min(1, (auf + fortschritt) / Math.max(1, riegel));
 
 /**
- * Steht vor einem Ausgang, für den noch etwas fehlt: erst das Werkzeug, denn das muss jemand finden, dann die Schlüssel. Dort gibt es
- * keinen Knopf, und das soll niemand für einen Fehler halten.
+ * Steht vor einem Ausgang, an dem man gerade nichts tun kann, weil etwas fehlt: erst das Werkzeug, denn das muss jemand finden, dann die Schlüssel.
+ * Dort gibt es keinen Knopf, und das soll niemand für einen Fehler halten.
  */
 export function wasFehlt(sicht: Sicht, ich: MenschSicht): WerkzeugArt | 'schluessel' | null {
   const vor = ich.gang === null ? vorDurchgang(ich) : null;
-  if (!vor || sicht.durchgaenge[vor.nr]?.zustand !== 'verriegelt') return null;
-  if (!hatWerkzeug(sicht.werkzeuge, vor.nr)) return werkzeugFuer(vor.nr);
+  const d = vor && sicht.durchgaenge[vor.nr];
+  if (!d || d.zustand !== 'verriegelt' || kannAnsetzen(d, sicht) || kannKnacken(d, sicht)) return null;
+  if (!istVersorgt(d, sicht.werkzeuge)) return werkzeugFuer(d.nr);
   return alleSchluessel(sicht.schluessel) ? null : 'schluessel';
 }
 
@@ -76,6 +82,7 @@ export function wasTutTun(sicht: Sicht, ich: MenschSicht): Tat {
   switch (wirkung.art) {
     case 'kasten': return tat('knacken', riegelStand(sicht.kaesten[wirkung.nr]!), ich.zustand === 'knackt');
     case 'knacken': return tat('knacken', riegelStand(sicht.durchgaenge[wirkung.nr]!), ich.zustand === 'knackt');
+    case 'ansetzen': return { ...tat('ansetzen'), werkzeug: werkzeugFuer(wirkung.nr)!, farbe: sicht.durchgaenge[wirkung.nr]!.farbe };
     case 'streich': return tat(STREICHTAT[STREICHE[wirkung.nr]!.spiel]!);
     case 'hindurch': return tat(untenDrin(ich.y) ? 'hinauf' : DURCHGAENGE[wirkung.nr]!.art as Exclude<DurchgangArt, KartonwegArt>);
   }
