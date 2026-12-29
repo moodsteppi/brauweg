@@ -128,6 +128,7 @@ uniform vec4 uFreiZ;     // dasselbe für +z
 uniform vec4 uFreiKasten[KOERPER]; // was im Weg steht: x von, x bis, z von, z bis
 uniform vec4 uFreiHoch[KOERPER];   // dazu y von, y bis (ab Kamera), wie weit es schon weg ist, und 1, wenn auch hinter der Figur nichts davon bleibt
 uniform vec4 uFreiLicht; // Mitte des Lichtkreises im Haus (x, z), sein Halbmesser, w = wie dunkel es ringsum ist; 0 = alles hell
+uniform vec2 uFreiGeist; // wie sehr es gerade durch eine Wand geistert, 0 bis 1, und eine laufende Uhr dazu
 vec3 freiPunkt() {
   float tief = 1.0 / gl_FragCoord.w;
   return vec3((gl_FragCoord.xy / uFreiBild.xy * 2.0 - 1.0) * uFreiBild.zw * tief, -tief);
@@ -188,6 +189,9 @@ void freiesLicht() {
   else if (hell > 0.0) hell *= freiTuer(m, o, MX, TUERX) * freiTuer(m.yx, o.yx, MZ, TUERZ) * freiTuer(m, o, HAUSX0, GARTENWEST) * freiTuer(m, o, HAUSX1, GARTENOST) * freiTuer(m.yx, o.yx, HAUSZ0, GARTENNORD);
   gl_FragColor.rgb *= mix(vec3(1.0), mix(vec3(0.3, 0.33, 0.46), vec3(1.0), hell), uFreiLicht.w);
 }
+void freierGeist() {
+  GEISTERLICHT
+}
 `.replace(/\bKOERPER\b/g, String(KOERPER_ZUGLEICH)).replace(/\bMX\b/g, zahl(MAUER.x)).replace(/\bMZ\b/g, zahl(MAUER.z))
   .replace(/\bHAUS([XZ][01])\b/g, (_, k: string) => zahl(INNEN[k.toLowerCase() as 'x0' | 'x1' | 'z0']))
   .replace(/\bGARTEN(WEST|OST|NORD)\b/g, (_, k: string) => { const t = GARTENTUEREN.find((g) => (k === 'NORD' ? g.achse === 'z' : g.achse === 'x' && g.seite === (k === 'OST' ? 1 : -1)))!; return `vec4(${[t.von, t.bis, t.von, t.bis].map(zahl).join(', ')})`; })
@@ -221,6 +225,17 @@ const DURCH_HAUT = `if (uFreiDurch > 0.0) {
   }`;
 
 /**
+ * Geht es durch eine Wand, leuchtet der Strich, der sonst Tinte ist, und über die Haut laufen helle Streifen nach oben. So erkennt man es auch im Augenwinkel:
+ * Gewöhnlich ist an ihm nichts hell.
+ */
+// Der Schatten am Boden steckt im selben Netz und bleibt dunkel.
+const GEIST_UMRISS = 'if (uFreiGeist.x > 0.0 && vDeckung > 0.95) gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.72, 0.95, 1.0), uFreiGeist.x);';
+const GEIST_HAUT = `if (uFreiGeist.x > 0.0) {
+    float streif = 0.5 + 0.5 * sin(dot(freiPunkt(), uFreiOben.xyz) * 5.0 - uFreiGeist.y * 9.0);
+    gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.58, 0.86, 1.0) * (0.55 + 0.45 * dot(gl_FragColor.rgb, vec3(0.3333))), uFreiGeist.x * (0.5 + 0.4 * streif));
+  }`;
+
+/**
  * `DURCH_HAUT` braucht `vViewPosition`; bei three steckt der Name in einem Baustein, der hier noch nicht eingesetzt ist. Das Haus ist aus
  * demselben Grundstoff, wird aber nie durchscheinend und spart sich die Rechnung.
  */
@@ -230,9 +245,12 @@ const KENNT_BLICK = /vViewPosition|lights_toon_pars_fragment/, BLEIBT_FEST = /vM
 export function mitFreiblick(fragment: string): string {
   if (fragment.includes('freierBlick();')) return fragment;
   const umriss = fragment.includes('varying float vDeckung');
-  const kopf = KOPF.replace('ZEICHEN', umriss ? ZEICHEN : '').replace('DURCH', umriss ? DURCH_UMRISS : fragment.includes('normal_pars_fragment') && KENNT_BLICK.test(fragment) && !BLEIBT_FEST.test(fragment) ? DURCH_HAUT : '');
-  return `${fragment.replace(/void\s+main\s*\(\s*(?:void)?\s*\)\s*\{/, (m) => `${kopf}${m.replace('main', 'freiHaupt')}`)}\nvoid main() {\n  freierBlick();\n  freiHaupt();\n  freiesLicht();\n}\n`;
+  const kopf = KOPF.replace('ZEICHEN', umriss ? ZEICHEN : '').replace('DURCH', umriss ? DURCH_UMRISS : fragment.includes('normal_pars_fragment') && KENNT_BLICK.test(fragment) && !BLEIBT_FEST.test(fragment) ? DURCH_HAUT : '').replace('GEISTERLICHT', umriss ? GEIST_UMRISS : GEIST_HAUT);
+  return `${fragment.replace(/void\s+main\s*\(\s*(?:void)?\s*\)\s*\{/, (m) => `${kopf}${m.replace('main', 'freiHaupt')}`)}\nvoid main() {\n  freierBlick();\n  freiHaupt();\n  freiesLicht();\n  freierGeist();\n}\n`;
 }
+
+/** So durchscheinend ist es in der Wand. Mehr, und man sähe nicht, wohin es will. */
+const GEISTERDURCH = 0.62;
 
 type Werte = Record<string, { value: number | Vector2 | Vector4 | Vector4[] }>;
 /**
@@ -252,7 +270,7 @@ export class Freiblick {
     uFreiFigur: { value: new Vector4(0, 0, -1, 0) }, uFreiBild: { value: new Vector4(1, 1, 1, 1) }, uFreiOben: { value: new Vector4(0, 1, 0, 0) },
     uFreiNah: { value: new Vector2(0, 0) }, uFreiHand: { value: new Vector4(0, 0, 0, 0) }, uFreiX: { value: new Vector4(0, 0, 0, 1) }, uFreiZ: { value: new Vector4(0, 0, 0, 1) },
     uFreiKasten: { value: Array.from({ length: KOERPER_ZUGLEICH }, () => new Vector4()) }, uFreiHoch: { value: Array.from({ length: KOERPER_ZUGLEICH }, () => new Vector4()) },
-    uFreiDurch: { value: 0 }, uFreiOberwelt: { value: new Vector2(0, 0) }, uFreiBoden: { value: -1e4 }, uFreiLicht: { value: new Vector4(0, 0, 1, 0) },
+    uFreiDurch: { value: 0 }, uFreiGeist: { value: new Vector2(0, 0) }, uFreiOberwelt: { value: new Vector2(0, 0) }, uFreiBoden: { value: -1e4 }, uFreiLicht: { value: new Vector4(0, 0, 1, 0) },
   };
   private readonly schon = new WeakSet<Material>();
   private readonly v = new Vector3();
@@ -310,6 +328,13 @@ export class Freiblick {
 
   /** Alienarm und Hand: 0 fest bis 1 fast weg. */
   durchsicht(anteil: number): void { this.u.uFreiDurch.value = klemme(anteil, 0, 1) * 0.94; }
+
+  /** Es geht durch eine Wand: `anteil` 0 bis 1, `uhr` in Sekunden. Nach `durchsicht` rufen; durchscheinend ist es dann mindestens zur Hälfte. */
+  geistere(anteil: number, uhr: number): void {
+    const a = anteil < 0.01 ? 0 : klemme(anteil, 0, 1);
+    this.u.uFreiGeist.value.set(a, uhr % 1000);
+    this.u.uFreiDurch.value = Math.max(this.u.uFreiDurch.value, a * GEISTERDURCH);
+  }
 
   /** Wer im Tunnel ist, sieht vom Haus darüber nichts: `anteil` 0 bis 1, `auge` ist die Höhe der Kamera. Vor `stelle` egal, je Bild. */
   oberwelt(anteil: number, auge: number): void { this.u.uFreiOberwelt.value.set(anteil, UNTERKANTE - auge); }

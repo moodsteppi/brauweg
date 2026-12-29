@@ -29,11 +29,13 @@ import type { Zeiger } from './eingabe/alien';
 import type { Fingerzeig } from './eingabe/nachlauf';
 import { Figuren } from './figuren';
 import { Freiblick } from './freiblick';
+import { GEISTERRINGE, geisterwellen } from './geisterwellen';
 import { Alienkamera, ausDerFerne, hoeheUnter, Menschkamera, sprungziel, strahlAufArena, Wackeln, zeigeflaechen, type Blickfang, type Kameralage } from './kamera';
 import type { Ohr } from './klang';
 import { JAGDMODELLE } from './modelle/auswahl';
 import { nimmVorrat, type Jagdvorrat } from './modelle/vorrat';
 import { baueWelle, VORWELLEN, wellenstart } from './modelle/welle';
+import { GEISTERT } from './klang/zuordnung';
 import { Ringe } from './modelle/wirkung';
 import { Pflichtblende } from './pflichtblende';
 import type { Ablaufbild, Spielablauf } from './spielablauf';
@@ -245,8 +247,8 @@ export class Szene {
       this.flecken.renderOrder = -2;
       this.szene.add(this.flecken);
     }
-    this.ringe = mensch ? null : new Ringe(ECHORINGE + MENSCHFARBE.length + ZIELRINGE, true);
-    this.bodenringe = mensch ? new Ringe(2 + ZIELRINGE, false) : null;
+    this.ringe = mensch ? null : new Ringe(ECHORINGE + MENSCHFARBE.length + ZIELRINGE + GEISTERRINGE, true);
+    this.bodenringe = mensch ? new Ringe(2 + ZIELRINGE + GEISTERRINGE, false) : null;
     for (const r of [this.ringe, this.bodenringe]) if (r) this.szene.add(r.netz);
 
     this.waechter = new ResizeObserver(() => this.groesse());
@@ -580,13 +582,28 @@ export class Szene {
     const zeit = b.hand ? s.zeit : mische(b.von.zeit, s.zeit, b.t);
     const nurHand = this.v.rolle === 'alien' || b.eigen === null;
     // Wer sich ein Stück losreißt, reißt an der Hand. Das Alien spürt es, und der in der Hand auch.
-    const riss = this.alien.stelle(a, s.dinge, zeit, hand, dt, !nurHand, s.menschen.find((m) => m.id === a.traegt?.id)?.zappeln ?? 0);
+    const riss = this.alien.stelle(a, s.dinge, zeit, hand, dt, s.menschen.find((m) => m.id === a.traegt?.id)?.zappeln ?? 0);
     if (riss && (this.v.rolle === 'alien' || a.traegt!.id === b.neu.ich.mensch)) this.wackeln.stoss(BEBEN.riss);
     this.vorrat.dinge.stelle({ dinge: s.dinge, werkzeuge: s.werkzeuge, zeit, hand: this.alien.ort, gemeint: a.anlauf?.ding ?? null });
     this.gesten.aktualisieren(dt);
     // Wer mit seinen Augen schaut, sieht nur Hand und Unterarm.
     this.vorrat.alien.nurHand(nurHand);
     this.vorrat.alien.aktualisieren(dt);
+    this.geistere(b.frisch);
+  }
+
+  /** Wie sehr es gerade durch eine Wand geistert. Die eigene Hand richtet sich nur nach sich selbst, denn vom Körper sieht das Alien nichts. */
+  private geist = 0;
+  private geistere(frisch: boolean): void {
+    const { alien } = this.vorrat, vorher = this.geist, hand = this.alien.ort, koerper = this.v.rolle === 'mensch' ? alien.geist : 0;
+    this.geist = Math.max(this.alien.geist, koerper);
+    // Man hört es, sobald es anfängt: So weiß auch das Zimmer dahinter Bescheid.
+    if (!frisch && vorher < 0.4 && this.geist >= 0.4) this.v.beiAlienschritt?.(koerper > this.alien.geist || !hand ? { x: alien.ort.x, y: 0, z: alien.ort.z } : hand, GEISTERT);
+  }
+  private stelleGeisterwellen(ringe: Ringe): void {
+    const { alien } = this.vorrat, hand = this.alien.ort;
+    if (hand) for (const r of geisterwellen({ x: hand.x, y: hand.y + 2.6, z: hand.z }, 1, 2.6, this.alien.geist, this.uhr)) ringe.ring(r);
+    if (this.v.rolle === 'mensch') for (const r of geisterwellen({ x: alien.ort.x, y: 5.4, z: alien.ort.z }, 1.8, 5, alien.geist, this.uhr)) ringe.ring(r);
   }
 
   private stelleMenschen(b: Ablaufbild, dt: number): void {
@@ -644,19 +661,21 @@ export class Szene {
       this.freiInHand.stelle(kamera, fuss, width, height, true);
       this.freiInHand.vorDerKamera(kamera, fuss);
       this.freiInHand.durchsicht(0);
+      this.freiInHand.geistere(this.geist, this.uhr);
     } else {
       const t = this.v.rolle === 'alien' ? alien.traegt : null, f = t && this.alien.haelt(t.id) ? this.figuren.gruppeVon(t.id) : null;
       this.frei.stelle(kamera, null, width, height);
       this.kuerzeArm(this.freiInHand, b, dt);
       this.freiInHand.durchsicht(DURCHSICHT * this.armRuhe);
+      this.freiInHand.geistere(this.geist, this.uhr);
       this.freiInHand.stelle(kamera, f ? f.getWorldPosition(this.p) : null, width, height, true);
     }
   }
   private seitenAlt = 0;
-  /** Das Alien selbst, solange es nah ist und man es sehen kann. Durch eine Mauer zieht es niemanden, über ihr schon. */
+  /** Das Alien selbst, solange es nah ist und man es sehen kann. Hinter einer Mauer zieht es niemanden. */
   private blickfang(f: Punkt3): Blickfang | null {
-    const { x, z, hoehe } = this.vorrat.alien.ort, kraft = ausDerFerne(Math.hypot(x - f.x, z - f.z), BLICKFANG.nah, BLICKFANG.weit);
-    return this.sanft || kraft <= 0 || untenDrin(f.y) || !(hoehe > 3 || freieSicht(f, { x, z })) ? null : { x, z, kraft };
+    const { x, z } = this.vorrat.alien.ort, kraft = ausDerFerne(Math.hypot(x - f.x, z - f.z), BLICKFANG.nah, BLICKFANG.weit);
+    return this.sanft || kraft <= 0 || untenDrin(f.y) || !freieSicht(f, { x, z }) ? null : { x, z, kraft };
   }
   private liegt = 0;
 
@@ -738,6 +757,7 @@ export class Szene {
     if (this.echos.some((e) => e.seit >= ECHO.dauer)) this.echos.splice(0, this.echos.length, ...this.echos.filter((e) => e.seit < ECHO.dauer));
     this.stelleSchritte(ringe, b);
     this.stelleZiel(ringe, b);
+    this.stelleGeisterwellen(ringe);
     ringe.fertig();
   }
   private stelleBodenringe(b: Ablaufbild, dt: number): void {
@@ -746,6 +766,7 @@ export class Szene {
     ringe.beginne();
     this.stelleWarnung(ringe, b, dt);
     this.stelleLaufziel(ringe, b);
+    this.stelleGeisterwellen(ringe);
     ringe.fertig();
   }
   /**

@@ -16,7 +16,7 @@ import { TEMPO } from './klang/musik';
 import { KLAENGE, KLANGNAMEN } from './klang/rezepte';
 import { faerbung, lageZu, OHR_MITTE, reichFaktor } from './klang/richtung';
 import { VORFAELLE } from './klang/beispiele';
-import { klaengeZu, type Rolle, type SpielArt } from './klang/zuordnung';
+import { GEISTERT, klaengeZu, type Rolle, type SpielArt } from './klang/zuordnung';
 
 class Param {
   value = 1;
@@ -234,11 +234,16 @@ describe('Schritte des Alien', () => {
     expect(ktx.quellen.length - m).toBe(KLAENGE.alien_schritt_selbst.baue(zufallAus(1)).length);
   });
 
-  it('mit mehr als einem ganzen Schritt landet es nach einem Satz; ein einzelner Schritt verklingt vorher', () => {
+  it('geht es durch eine Wand, heult es, auch für das Alien selbst; ein einzelner Schritt verklingt vorher', () => {
     klang.lage({ ...RUHIG, ohr });
-    const klirrt = KLAENGE.alien_landet.baue(zufallAus(1)), weit = { x: 10 + KLAENGE.alien_schritt.reicht! + 4, y: 0, z: 15 };
+    const heult = KLAENGE.alien_geist.baue(zufallAus(1)), weit = { x: 10 + KLAENGE.alien_schritt.reicht! + 4, y: 0, z: 15 };
     klang.schritt(weit, 1); expect(ktx.quellen).toHaveLength(0);
-    klang.schritt(weit, 2); expect(ktx.quellen).toHaveLength(klirrt.length);
+    klang.schritt(weit, GEISTERT); expect(ktx.quellen).toHaveLength(heult.length);
+    klang.entsorgen();
+    klang = new Jagdklang(pult, { zufall: 1, rolle: 'alien' });
+    klang.lage({ ...RUHIG, ohr });
+    const n = ktx.quellen.length;
+    klang.schritt({ x: 11, y: 0, z: 15 }, GEISTERT); expect(ktx.quellen.length - n).toBe(heult.length);
   });
 
   it('kaputte oder stumme Schritte werfen nicht und machen keinen Ton', () => {

@@ -30,14 +30,20 @@ export interface Ringbild {
   deckung: number;
   /** So viel vom Umlauf ist hell, der Rest blass: eine Uhr. Ohne Angabe ganz. */
   anteil?: number;
+  /** Er liegt nicht am Boden, sondern an einer Wand; dorthin schaut er, ein Schritt lang. */
+  wand?: Punkt;
 }
 
+const UNTEN = new Vector3(0, -1, 0);
 /** Zeichnet bis zu `hoechstens` Ringe mit einem Aufruf. Je Bild neu: `beginne`, `ring` für jeden, `fertig`. */
 export class Ringe {
   readonly netz: InstancedMesh;
   private readonly art: InstancedBufferAttribute;
   private readonly farbe = new Color();
   private readonly m = new Matrix4();
+  private readonly quer = new Vector3();
+  private readonly vorn = new Vector3();
+  private readonly gross = new Vector3();
   private zahl = 0;
 
   constructor(private readonly hoechstens: number, ueberAllem: boolean) {
@@ -76,7 +82,9 @@ export class Ringe {
   ring(r: Ringbild): void {
     if (this.zahl >= this.hoechstens || r.deckung <= 0.01 || r.radius <= 0) return;
     const i = this.zahl++;
-    this.netz.setMatrixAt(i, this.m.makeScale(r.radius, 1, r.radius).setPosition(r.x, r.y, r.z));
+    if (r.wand) this.m.makeBasis(this.quer.set(r.wand.z, 0, -r.wand.x), this.vorn.set(r.wand.x, 0, r.wand.z), UNTEN).scale(this.gross.set(r.radius, 1, r.radius));
+    else this.m.makeScale(r.radius, 1, r.radius);
+    this.netz.setMatrixAt(i, this.m.setPosition(r.x, r.y, r.z));
     this.netz.setColorAt(i, this.farbe.set(r.farbe));
     this.art.setXYZ(i, r.dick, r.deckung, r.anteil ?? 1);
   }

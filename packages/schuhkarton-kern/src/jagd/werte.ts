@@ -303,6 +303,11 @@ export const ALIEN = {
   /** Auf einen Griff hin schießt sie so viel schneller los: Wer getippt hat, will nicht zusehen, wie sie hinterherkommt. */
   sprint: 2.2,
   /**
+   * Durch Wände geht es wie ein Geist, und so viel langsamer ist die Hand, solange sie darin steckt. Hinter einer Mauer hat man damit einen Augenblick, in dem man
+   * sie kommen sieht, und durch die Tür ist es schneller da.
+   */
+  geistern: 0.42,
+  /**
    * Halbmesser des Fangkreises um die Hand, gemessen bis zur Mitte eines Menschen: Wer beim Zupacken darin zu sehen ist, wird gepackt. Genau so groß
    * wird er gezeichnet. Aus der Mitte kommt in der Zeit des Anlaufs niemand mehr heraus, vom Rand schon.
    */

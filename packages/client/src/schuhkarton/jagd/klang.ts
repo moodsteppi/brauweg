@@ -33,7 +33,7 @@ import { KLANG_DB } from './klang/aussteuerung';
 import { JagdMusik, Stufenwahl, type Musikstufe, type Wechsel } from './klang/musik';
 import { KLAENGE, type Klangname } from './klang/rezepte';
 import { AUSGLEICH_DB, baueWeg, hatRichtung, ladeOhrmuschel, lageZu, naeheFaktor, OHR_MITTE, reichFaktor, type Ohr, type Ort, type Richtungsweg } from './klang/richtung';
-import { klaengeZu, STIMME_ZU, type JagdEreignis, type Rolle } from './klang/zuordnung';
+import { GEISTERT, klaengeZu, STIMME_ZU, type JagdEreignis, type Rolle } from './klang/zuordnung';
 
 export type { Klangname } from './klang/rezepte';
 export type { Ohr, Ort } from './klang/richtung';
@@ -158,7 +158,7 @@ export class Jagdklang implements JagdKlang {
 
   schritt(ort: Ort, staerke: number): void {
     if (this.zu) return;
-    const name = this.rolle === 'alien' ? 'alien_schritt_selbst' : staerke > 1 ? 'alien_landet' : 'alien_schritt';
+    const name = staerke >= GEISTERT ? 'alien_geist' : this.rolle === 'alien' ? 'alien_schritt_selbst' : 'alien_schritt';
     this.spiele(name, ort, undefined, klemme(staerke));
   }
 

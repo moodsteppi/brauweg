@@ -2,7 +2,7 @@
  * Eine Runde Fangjagd ohne Server, zum Spielen, Ansehen und Messen. Schalter in der Adresse:
  *   rolle=mensch|alien   menschen=1..5   guete=hoch|niedrig   startwert=<Zahl>
  *   lage=start|karton (weg=0..4, auf=<nr>, winkel=<Bogenmaß>, ax=/az= Ort des Alien)|einwurf|wohn|kueche|schlaf|flur|tuer|garten|hindernis|tor|ausbruch|tunnel|tunnellang|tunnelhorchen|loch|tisch|busch|schnee|farbe|kasten|klappe|fenster|luke|gitter|kriechen|mauseloch|oben (nr=)|
- *        hand (gx=/gz= wohin es greift)|heben|wehen|schlag|satz|liegt|versteck (art=, nr=, quer=1)|truemmer|dunkel|rauch|kommt|weit|voll|pflicht|horchen|spuren   stellt eine
+ *        hand (gx=/gz= wohin es greift)|heben|wehen|schlag|geist|liegt|versteck (art=, nr=, quer=1)|truemmer|dunkel|rauch|kommt|weit|voll|pflicht|horchen|spuren   stellt eine
  *        Szene, dazu ausgang (art=klappe|fenster|luke|gitter|mauerloch|oberlicht|abfluss stand=frage|nichts|gefunden|bereit|offen und farbe=0|1|2), hinaus (art=…), werkzeuge, klettern|krach|streich|station|davor|raus|selbstraus (nr=<Zahl> wählt Krachmacher oder Streich); `weit` ist die Übersicht des Alien, `voll` ein Mensch in der Hand und alles offen (die teuersten Bilder sind `wohn` für die Menschen und `weit` fürs Alien), bei `horchen` klopft es alle vier Sekunden
  *   offen=1              alle Durchgänge stehen offen
  *   nurbild=1            ohne Anzeige und Eingabe, zum Ansehen des Hauses
@@ -213,8 +213,8 @@ const LAGEN: Record<string, () => (() => void) | void> = {
   rauch: () => { istDa(50, 34); panne('suppe'); setze(0, 47, 0, 38, 1.9); },
   // Es läuft zwischen zwei Zimmern hin und her.
   kommt: () => { istDa(26, 28); setze(0, 21, 0, 29, 0.4); return () => { if (rolle === 'mensch') { const t = welt.zeit % 16; if (t < 8) handUeber(40, 34); else handUeber(27, 28); } }; },
-  // Seine Hand wechselt über die Mauer hinweg das Zimmer; der Körper springt hinterher.
-  satz: () => { istDa(60, 14); setze(0, 50, 0, 41, 2.5); return () => { if (rolle === 'mensch') { if (welt.zeit % 8 < 4) handUeber(60, 14); else handUeber(58, 34); } }; },
+  // Es geistert durch die Mauer zwischen Schlafzimmer und Flur, hin und her: erst die Hand, dann der Körper. Der Mensch steht davor.
+  geist: () => { istDa(24, 19); setze(0, 50, 0, 15, -1.35); const ab = welt.zeit; return () => { if (rolle === 'mensch') handUeber((welt.zeit - ab) % 8 < 4 ? 43 : 24, 19); }; },
   // In der Hand, mitten im Zimmer. `gut`: So oft saß es schon.
   zappeln: () => {
     istDa(18, 36); const m = welt.menschen[0]!, a = welt.alien; setze(0, 18, 0, 36); setze(1, 21, 0, 38);

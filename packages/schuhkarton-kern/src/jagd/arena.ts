@@ -138,11 +138,16 @@ function stuecke(a: number, b: number, offen: readonly (readonly [number, number
 const laengs = (achse: 'x' | 'z', bei: number, dicke: number, [a, b]: readonly [number, number]): Rechteck =>
   (achse === 'x' ? von(bei - dicke / 2, bei + dicke / 2, a, b) : von(a, b, bei - dicke / 2, bei + dicke / 2));
 
-const durchbrueche = (achse: 'x' | 'z'): [number, number][] => [...TUEREN, ...MAUSELOECHER].filter((t) => t.achse === achse).map((t) => [t.von, t.bis]);
-export const MAUERN: readonly Flaeche[] = [
-  ...stuecke(INNEN.z0, INNEN.z1, durchbrueche('x')).map((s) => laengs('x', MAUER.x, MAUER.dicke, s)),
-  ...stuecke(INNEN.x0, INNEN.x1, durchbrueche('z')).map((s) => laengs('z', MAUER.z, MAUER.dicke, s)),
-].map((r, i) => ({ id: `mauer-${i}`, y: MAUER.hoehe, dicke: MAUER.hoehe, ...r }));
+const mauernMit = (offen: readonly Durchbruch[]): readonly Flaeche[] => {
+  const luecken = (achse: 'x' | 'z'): [number, number][] => offen.filter((t) => t.achse === achse).map((t) => [t.von, t.bis]);
+  return [
+    ...stuecke(INNEN.z0, INNEN.z1, luecken('x')).map((s) => laengs('x', MAUER.x, MAUER.dicke, s)),
+    ...stuecke(INNEN.x0, INNEN.x1, luecken('z')).map((s) => laengs('z', MAUER.z, MAUER.dicke, s)),
+  ].map((r, i) => ({ id: `mauer-${i}`, y: MAUER.hoehe, dicke: MAUER.hoehe, ...r }));
+};
+export const MAUERN = mauernMit([...TUEREN, ...MAUSELOECHER]);
+/** Dieselben für das Alien: Ein Mauseloch ist für seine Hand keine Lücke. */
+export const HANDMAUERN = mauernMit(TUEREN);
 
 const P = PAPPE.dicke;
 export const KARTONWAENDE: readonly Flaeche[] = [
@@ -252,8 +257,8 @@ export const KARTONMITTE = { x0: KARTON.x0 + 1.7, x1: KARTON.x1 - 1.7, z0: KARTO
 export const HANDHOCH = 5.7;
 /** Hängt etwas höher als das, läuft man darunter hindurch. Dort sucht auch die Hand, solange oben niemand steht, den sie meint. */
 const DURCHGANGSHOCH = 1.5;
-/** Hier hält die Hand nie an: Mauern und die hohen Schränke. Darüber hinweg geht sie, wie sie will. */
-export const HANDSPERREN: readonly Flaeche[] = [...MAUERN, ...MOEBEL.filter((m) => m.art === 'kuehlschrank' || m.art === 'riesenschrank' || m.art === 'riesenregal')];
+/** Hier hält die Hand nie an: Mauern und die hohen Schränke. Hindurch geht sie, wie sie will. */
+export const HANDSPERREN: readonly Flaeche[] = [...HANDMAUERN, ...MOEBEL.filter((m) => m.art === 'kuehlschrank' || m.art === 'riesenschrank' || m.art === 'riesenregal')];
 /** So viel Platz braucht sie daneben; an der Außenwand weniger, sonst käme sie an niemanden vor einem Ausgang heran. */
 const HANDRADIUS = 0.7, WANDNAH = 0.3;
 /**
@@ -270,6 +275,11 @@ export function amHohenVorbei(p: Punkt): Punkt {
   }
   return { x: klemme(x, GRUND.x0 + WANDNAH, GRUND.x1 - WANDNAH), z: klemme(z, GRUND.z0 + WANDNAH, GRUND.z1 - WANDNAH) };
 }
+
+/** Steckt die Hand hier in einer Wand? Genau dort, wo sie an ihr nie anhält; so bremst niemanden, was nur daneben geschieht. Eine offene Tür ist keine Wand. */
+export const inWand = ({ x, z }: Punkt): boolean => HANDMAUERN.some((f) => kreisGegen(x, z, HANDRADIUS - WANDRAND, f)) || HANDWAENDE.some((f) => kreisGegen(x, z, WANDNAH - WANDRAND, { id: '', y: 0, dicke: 0, ...f }));
+/** Wer genau an der Wand anhält, steckt noch nicht darin, auch wenn die Rechnung um ein Haar danebenliegt. */
+const WANDRAND = 0.01;
 
 export const STARTPLAETZE: readonly Punkt3[] = [{ x: 25, y: 0, z: 34.6 }, { x: 23.9, y: 0, z: 34.1 }, { x: 26.1, y: 0, z: 34.1 }, { x: 24.3, y: 0, z: 35.6 }, { x: 25.7, y: 0, z: 35.6 }];
 /**

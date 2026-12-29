@@ -97,7 +97,7 @@ export function MenschBuehne({ u, kamera, ziel: hin }: { u: MenschUebung; kamera
       <Tisch x={tisch} y={mitte + 26} b={px(TISCHPLATZ.b)} h={px(TISCHPLATZ.h) + 18} bein={px(TISCHPLATZ.bein)} />
       {u.handWeg < 0.5 && <Fangkreis x={px(hand)} y={mitte} r={px(KREISPLATZ.r)} className="skj-pulst" />}
       <Wand x={maus} y={mitte + 20} h={2400} loch={150} />
-      <Wand x={aussen} y={mitte + 20} h={2400} /><Fluchtschild x={aussen - 74} y={py(2.4, 2)} />
+      <Wand x={aussen} y={mitte + 20} h={2400} /><Fluchtschild x={aussen - 74} y={py(2.4, 2)} farbe={AUSGANGFARBEN[0]} />
       {['stillhalten', 'werkzeug'].includes(u.aufgabe) && <><ellipse cx={px(FUNDPLATZ.x)} cy={py(0, FUNDPLATZ.z)} rx="46" ry="13" fill={AUSGANGFARBEN[UEBUNGSFARBE]} fillOpacity="0.85" /><WerkzeugG x={px(FUNDPLATZ.x)} y={py(0.42, FUNDPLATZ.z)} s={1.3} art="schraubenzieher" /></>}
       {hin && !u.gang && <ellipse cx={px(hin.x)} cy={py(f.amBoden ? f.y : 0, hin.z)} rx="34" ry="11" fill="none" stroke={hin.leise ? FARBE.blattgruen : FARBE.creme} strokeWidth="8" />}
       {!figurHinten && kasten}

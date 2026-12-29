@@ -3,7 +3,7 @@
 Rundenspiel für einen bis vier Leute, eigene Seite `/schuhkarton`, kein `GameModule` und kein Kartentisch.
 Ein riesiges, freundliches Alien hat im Wohnzimmer einen Schuhkarton stehen, und darin beginnen ein bis fünf kleine Menschen.
 Sie springen darin von einer Sache zur nächsten hinauf, kommen durch ein Loch oder an einem Seil hinaus, klettern im Haus des Alien auf Tische, Sofa und Küchenzeile, sammeln Schlüssel,
-suchen einen Ausgang und das Werkzeug dafür, brechen aus und rennen durch den Garten zum Tor. Das Alien läuft durch seine vier Zimmer, springt über die Mauern und ihnen in den Garten nach,
+suchen einen Ausgang und das Werkzeug dafür, brechen aus und rennen durch den Garten zum Tor. Das Alien läuft durch seine vier Zimmer, geistert durch die Wände und ihnen in den Garten nach,
 greift nach ihnen, hebt Schuhe und Töpfe hoch, haut mit der Faust auf den Boden und steckt alle, die es erwischt, zurück in den Schuhkarton. Wen es dreimal fängt, den behält es als Haustier.
 Unterdessen geht in seinem Haus ab und zu etwas kaputt, manches davon mit Absicht. Leere Plätze spielen Bots.
 
@@ -12,7 +12,7 @@ man mit gebauten Leitern kletterte; dann ein Haus mit fünf Zimmern ([`SCHUHKART
 einziger großer Raum mit Verstecken, Knackspielen und Spuren ([`SCHUHKARTON-OFFENES-HAUS-PLAN.md`](SCHUHKARTON-OFFENES-HAUS-PLAN.md));
 seit dem 27.12.2026 das kleine Haus im Riesenhaus, mit Faustschlag, Zerstörung und Pannen
 ([`SCHUHKARTON-RIESENHAUS-PLAN.md`](SCHUHKARTON-RIESENHAUS-PLAN.md)). Seit dem 28.12.2026 kann man unter dem Boden laufen, und
-geflohen ist erst, wer durch das Gartentor ist; dazu kamen an dem Tag die sieben Ausgänge mit ihren Werkzeugen und der Weg des Alien über die Mauern.
+geflohen ist erst, wer durch das Gartentor ist; dazu kamen an dem Tag die sieben Ausgänge mit ihren Werkzeugen und der gerade Weg des Alien durch die Mauern.
 Seit dem 29.12.2026 ist es ein gewöhnliches Wohnhaus in Riesengröße, in dem man fast überall hinaufkommt, und der Schuhkarton ist zurück: Er ersetzt das kleine Haus **und** die Gläser. Die Pläne sagen, warum, das Alte liegt im Verlauf. Die
 Zahlen sind mit Bots eingestellt und noch nicht mit Leuten erspielt.
 
@@ -199,9 +199,10 @@ danach 1,5 s laut, eine Schallwelle fände einen also auch im Stehen.
 
 ### Alien
 
-- **Über alle Mauern.** Die Hand fährt geradeaus dorthin, wohin der Finger zeigt, auch in ein anderes Zimmer und in den Garten; Türen braucht sie nicht. Sehen, greifen,
-  schlagen und reparieren kann sie weiterhin nur, wovon sie keine Mauer trennt. Der Körper kommt nach: durch die Tür, wenn das kaum länger ist, sonst mit einem Satz über die
-  Mauer. Den sehen die Menschen kommen, und wo es landet, staubt und bebt es.
+- **Durch alle Wände, als Geist.** Die Hand fährt geradeaus dorthin, wohin der Finger zeigt, auch in ein anderes Zimmer und in den Garten; Türen braucht sie nicht. Solange sie
+  in einer Wand steckt (`inWand`), ist sie langsamer (`ALIEN.geistern`, 42 %): Eine Mauer kostet gut 0,3 s, eine Tür nichts. Sehen, greifen,
+  schlagen und reparieren kann sie weiterhin nur, wovon sie keine Mauer trennt. Der Körper kommt nach: durch die Tür, wenn das kaum länger ist, sonst selbst als
+  Geist geradeaus hindurch. Das sehen und hören alle: Es wird hellblau und durchscheinend, auf beiden Seiten der Wand laufen Ringe auseinander, und es heult.
 - **Sehen.** Einen Lichtkreis von 9,5 m um seine Hand, sonst ist das Haus dunkel; durch Mauern reicht er nicht, durch Türen schon. Nur
   darin gibt es für es Menschen, Spuren und den Stand eines Ausgangs. Die Übersicht zeigt das ganze Haus, aber nicht mehr Licht.
 - **Horchen.** Eine Fähigkeit mit eigenem Knopf und 8 s Pause: Es klopft auf den Boden, **eine** kleine Welle läuft voraus und findet niemanden, 0,52 s später kommt die große **Schallwelle**,
@@ -486,7 +487,9 @@ liegt im Ursprung und wird von der Szene bewegt, `entsorgen()` gibt Geometrien u
 es wird keine Modelldatei geladen.
 
 - **Der Körper des Alien ist Zierde.** Die Regeln kennen nur seine Hand. Wo es steht, rechnet jedes Gerät selbst aus dem Weg der Hand (`modelle/alien/koerperweg.ts`):
-  durch Türen, nie durch Mauern und Riesenmöbel, und wo das 5 m Umweg wären, mit einem Satz darüber hinweg (`SATZ`). Es stößt niemanden um und verrät dem Alien nichts.
+  durch Türen, nie durch Mauern und Riesenmöbel, und wo das 5 m Umweg wären, als Geist geradeaus hindurch (`GEISTERWEG`). Es stößt niemanden um und verrät dem Alien nichts.
+- **Als Geist** (`geist` in `alienfuehrung.ts` für die Hand, in `modelle/alien.ts` für Körper und Arm) macht der Freiblick aus dem Tintenstrich einen hellen und die Haut
+  durchscheinend (`geistere`); die Ringe auf der Wand rechnet `jagd/geisterwellen.ts`.
 - **Es sieht von sich nur Hand und Unterarm.** Dafür wird der vordere Teil desselben Netzes gezeichnet (`nurHand`); was es von sich sehen soll, muss vor `vonSich`
   gebaut werden. Schwebt die Hand, ist sie durchscheinend, packt sie zu, ist sie fest.
 - **Ist das Alien in der Nähe, spürt man es** (nur Menschen, `BEBEN` und `BLICKFANG` in `jagd/szene.ts`). Bei jedem Schritt wackelt das Bild und ein dumpfer Tritt ist zu hören, ab

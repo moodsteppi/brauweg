@@ -29,7 +29,7 @@ describe('Anleitung', () => {
       const satz = b.querySelector('p')!.textContent!;
       expect(satz).not.toContain('schuhkarton.'); expect(satz.split(/\s+/).length, satz).toBeLessThanOrEqual(12);
     }
-    // Zuletzt, worauf es ankommt: der Weg hinaus, für das Alien der Weg über die Mauern davor.
+    // Zuletzt, worauf es ankommt: der Weg hinaus, für das Alien der Weg durch die Mauern davor.
     expect(bilder.at(-1)!.textContent).toMatch(rolle === 'mensch' ? /Ausgang.*Gartentor|exit.*gate/i : /Mauern.*Tor|wall.*gate/i);
   });
   it('wechselt die Rolle, Escape schließt, „Kurz üben“ öffnet die Übung dieser Rolle', () => {

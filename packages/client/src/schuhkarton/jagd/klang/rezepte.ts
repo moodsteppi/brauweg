@@ -28,7 +28,7 @@ export const KLANGNAMEN = [
   'sieg_mensch', 'niederlage_mensch', 'sieg_alien', 'niederlage_alien', 'unentschieden',
   'panne_kessel', 'panne_fliege', 'panne_suppe', 'panne_kabel', 'panne_socken',
   'panne_rohr', 'panne_teller', 'panne_katze', 'panne_muell', 'panne_buecher', 'panne_lampe', 'panne_schalter', 'kessel_pfeift', 'behoben',
-  'alien_geht', 'alien_kommt', 'alien_da', 'alien_schritt', 'alien_landet', 'alien_schritt_selbst',
+  'alien_geht', 'alien_kommt', 'alien_da', 'alien_schritt', 'alien_geist', 'alien_schritt_selbst',
   'spiel_gut', 'spiel_fehler', 'spiel_geschafft',
 ] as const;
 export type Klangname = (typeof KLANGNAMEN)[number];
@@ -977,15 +977,15 @@ export const KLAENGE: Record<Klangname, Klang> = {
   // Kommen vom Bild, sobald ein Fuß aufsetzt. Die Pause ist kürzer als sein schnellster Schritt. Dumpf, und neben einem so laut, dass man
   // sie im Bauch hat: Wen es sucht, der soll es kommen hören. Zwei Zimmer weiter ist es nur noch ein Pochen.
   alien_schritt: { stufe: 'laut', wichtig: 3, pause: 0.12, reicht: 42, baue: (r) => [...stapf(r, 850), klack(streue(r, 260, 0.08), 0.012, 0.35, 0.14)] },
-  /** Nach dem Satz über eine Mauer: beide Füße kurz nacheinander, und was in den Schränken steht, klirrt nach. */
-  alien_landet: {
-    stufe: 'laut', wichtig: 4, pause: 0.3, reicht: 60,
+  /** Es geht durch eine Wand: ein Heulen, das hinauf- und wieder hinunterzieht, und Luft, die durch die Ritzen streicht. Auch das Alien hört es, denn so lange ist es langsamer. */
+  alien_geist: {
+    stufe: 'mittel', wichtig: 4, pause: 0.5, reicht: 50,
     baue: (r) => {
-      const fuesse = [[0, 1], [0.045, 0.8]] as const, klirrt = [[0.1, 0.8], [0.16, 0.5], [0.21, 0.65], [0.3, 0.35], [0.37, 0.2]] as const, h = streue(r, 140, 0.06), g = streue(r, 1900, 0.08);
+      const f = streue(r, 1, 0.05), zug: Bahn = [[0, 330 * f], [0.3, 590 * f], [0.85, 300 * f]], huelle: Bahn = [[0, 0], [0.14, 0.8], [0.34, 1], [0.85, 0]];
       return [
-        perk('triangle', h * 2.4, h * 0.75, 0.42, 1), perk('sine', h * 0.6, h * 0.36, 0.45, 0.45),
-        { quelle: 'rauschen', ab: 0, dauer: 0.34, laut: 1.2, huelle: schlaege(fuesse, 0.26, 0.34), filter: { art: 'lowpass', q: 0.8, bahn: [[0, 1100], [0.34, 260]] } },
-        { quelle: 'sine', ab: 0, dauer: 0.5, laut: 0.16, hoehe: [[0, g], [0.5, g * 0.99]], huelle: schlaege(klirrt, 0.06, 0.5) },
+        { quelle: 'triangle', ab: 0, dauer: 0.85, laut: 0.9, hoehe: beben(zug, 6.5, 0.035), huelle },
+        { quelle: 'sine', ab: 0.05, dauer: 0.8, laut: 0.4, hoehe: beben(zug.map(([t, w]) => [Math.max(0, t - 0.05), w * 2.02] as const), 7.5, 0.04), huelle: [[0, 0], [0.2, 0.7], [0.8, 0]] },
+        { quelle: 'rauschen', ab: 0, dauer: 0.8, laut: 0.8, huelle: [[0, 0], [0.25, 0.9], [0.8, 0]], filter: { art: 'bandpass', q: 2.2, bahn: [[0, 500], [0.3, 1700], [0.8, 420]] } },
       ];
     },
   },

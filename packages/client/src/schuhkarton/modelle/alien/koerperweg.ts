@@ -2,8 +2,8 @@
  * Wo das Alien steht und wohin es läuft. Der Server kennt nur seine Hand; der Körper ist Zierde und folgt ihr hier, auf jedem Gerät für sich.
  *
  * Er sucht sich einen freien Platz gut fünf Meter von der Hand, von dem aus keine Mauer dazwischen ist, und geht außen um die eigenen Möbel und
- * durch die Türen dorthin, auch durch Haustür und Balkontür in den Garten. Wäre das ein Umweg, springt es: in einem Satz über die Mauer oder das
- * Hausdach hinweg, das es nicht gibt. Gesucht wird auf einem Raster von einem Meter; gelaufen wird geradeaus zum fernsten Punkt des Wegs, der frei zu sehen
+ * durch die Türen dorthin, auch durch Haustür und Balkontür in den Garten. Wäre das ein Umweg, wird es zum Geist und schwebt geradeaus durch die Wand und alles,
+ * was sonst noch dazwischen steht. Gesucht wird auf einem Raster von einem Meter; gelaufen wird geradeaus zum fernsten Punkt des Wegs, der frei zu sehen
  * ist. Zeichnet nichts.
  */
 import { freieSicht, HOCHPLATTEN, INNEN, KARTON, MAUERN, MOEBEL, PAPPE } from '@brauweg/schuhkarton-kern/jagd/arena';
@@ -69,10 +69,10 @@ const ABSTAND = 5.4, NAH = 4.2, FERN = 7;
 const TREUE = 1.2;
 const NEU_SUCHEN = 0.2;
 /**
- * Der Satz über die Mauer. `umweg`: So viel kürzer als der Fußweg muss er sein. `hoch`: Damit kommen auch die Füße über zwölf Meter Mauer.
- * `dauer` samt Ausholen, je Meter etwas länger; nach der Landung sammelt es sich kurz.
+ * Geradeaus durch die Wand. `umweg`: So viel kürzer als der Fußweg muss es sein. Dabei schwebt es `hoch` über dem Boden, und zwar langsamer, als es rennt: Wer es
+ * aus der Wand kommen sieht, hat noch einen Augenblick. In `blende` Sekunden löst es sich auf und wird am Ende wieder fest; danach sammelt es sich kurz.
  */
-export const SATZ = { umweg: 5, hoch: 13.5, dauer: { von: 0.62, bis: 1.15, jeMeter: 0.028 }, ausholen: 0.15, pause: 0.3 } as const;
+export const GEISTERWEG = { umweg: 5, tempo: 13, dauer: { von: 0.7, bis: 2.6 }, hoch: 0.7, blende: 0.22, pause: 0.25 } as const;
 /** Meter je Sekunde. Seine Hand ist schneller, dafür ist der Arm lang. */
 const TEMPO = { schlendern: 4, rennen: 17, kraft: 30 } as const;
 const DREHEN = 5.5;
@@ -91,11 +91,11 @@ export class Koerperweg {
   winkel = 0;
   vx = 0;
   vz = 0;
-  /** So hoch sind seine Füße gerade über dem Boden; nur mitten im Satz mehr als 0. */
-  hoehe = 0;
-  /** Wie weit es zum Sprung in die Knie geht, 0 bis 1. */
-  duckt = 0;
-  private satz: { von: Punkt; nach: Punkt; t: number; dauer: number } | null = null;
+  /** Wie sehr es gerade ein Geist ist, 0 bis 1. Nur dann geht es durch Wände. */
+  geist = 0;
+  /** So hoch schweben seine Füße gerade über dem Boden; nur als Geist mehr als 0. */
+  get hoehe(): number { return GEISTERWEG.hoch * this.geist; }
+  private durch: { von: Punkt; nach: Punkt; t: number; dauer: number } | null = null;
   private ruhe = 0;
   private gestellt = false;
   private platz = -1;
@@ -107,11 +107,11 @@ export class Koerperweg {
 
   get tempo(): number { return Math.hypot(this.vx, this.vz); }
   /** Der nächste Schritt stellt es sofort an seinen Platz. */
-  neu(): void { this.gestellt = false; this.satz = null; this.hoehe = this.duckt = this.ruhe = 0; }
+  neu(): void { this.gestellt = false; this.durch = null; this.geist = this.ruhe = 0; }
 
   schritt(dt: number, ziel: Laufziel | null): void {
     this.ruhe = Math.max(0, this.ruhe - dt);
-    if (this.satz) { this.springe(dt, this.satz, ziel?.ort ?? null); return; }
+    if (this.durch) { this.geistere(dt, this.durch, ziel?.ort ?? null); return; }
     if (!ziel) { this.bremse(dt); return; }
     const { ort } = ziel, fest = ziel.winkel !== undefined;
     this.seit += dt;
@@ -129,9 +129,9 @@ export class Koerperweg {
       return;
     }
     const luft = Math.hypot(hx - this.x, hz - this.z);
-    if (luft > 1 && this.weit[this.platz]! > luft + SATZ.umweg) {
+    if (luft > 1 && this.weit[this.platz]! > luft + GEISTERWEG.umweg) {
       if (this.ruhe > 0) this.bremse(dt);
-      else this.satz = { von: { x: this.x, z: this.z }, nach: { x: hx, z: hz }, t: 0, dauer: klemme(SATZ.dauer.von + luft * SATZ.dauer.jeMeter, SATZ.dauer.von, SATZ.dauer.bis) };
+      else this.durch = { von: { x: this.x, z: this.z }, nach: { x: hx, z: hz }, t: 0, dauer: klemme(luft / GEISTERWEG.tempo, GEISTERWEG.dauer.von, GEISTERWEG.dauer.bis) };
       return;
     }
     this.laufe(dt, hx, hz);
@@ -147,21 +147,20 @@ export class Koerperweg {
     this.winkel += klemme(d * 6, -DREHEN, DREHEN) * dt;
   }
 
-  /** In die Knie, steil hoch, oben fast schweben und wie ein Stein herunter: So sieht man es von beiden Seiten der Mauer. */
-  private springe(dt: number, s: NonNullable<Koerperweg['satz']>, hand: Punkt | null): void {
-    s.t = Math.min(1, s.t + dt / s.dauer);
-    const u = Math.max(0, (s.t - SATZ.ausholen) / (1 - SATZ.ausholen)), weit = Math.hypot(s.nach.x - s.von.x, s.nach.z - s.von.z), tempo = u > 0 ? weit / (s.dauer * (1 - SATZ.ausholen)) : 0;
-    this.duckt = u > 0 ? 0 : s.t / SATZ.ausholen;
-    this.x = s.von.x + (s.nach.x - s.von.x) * u;
-    this.z = s.von.z + (s.nach.z - s.von.z) * u;
-    this.vx = ((s.nach.x - s.von.x) / (weit || 1)) * Math.min(tempo, TEMPO.rennen);
-    this.vz = ((s.nach.z - s.von.z) / (weit || 1)) * Math.min(tempo, TEMPO.rennen);
-    this.hoehe = SATZ.hoch * (1 - (2 * u - 1) ** 4);
+  /** Schwebt los, wird unterwegs durchscheinend und am Ziel wieder fest. Keine Wand hält es auf und kein Tisch. */
+  private geistere(dt: number, d: NonNullable<Koerperweg['durch']>, hand: Punkt | null): void {
+    d.t = Math.min(d.dauer, d.t + dt);
+    const u = d.t / d.dauer, dx = d.nach.x - d.von.x, dz = d.nach.z - d.von.z;
+    this.x = d.von.x + dx * u;
+    this.z = d.von.z + dz * u;
+    this.vx = dx / d.dauer;
+    this.vz = dz / d.dauer;
+    this.geist = klemme(Math.min(d.t, d.dauer - d.t) / GEISTERWEG.blende, 0, 1);
     if (hand) this.drehe(dt, Math.atan2(hand.x - this.x, hand.z - this.z));
-    if (s.t < 1) return;
-    this.satz = null;
-    this.vx = this.vz = this.hoehe = 0;
-    this.ruhe = SATZ.pause;
+    if (d.t < d.dauer) return;
+    this.durch = null;
+    this.vx = this.vz = this.geist = 0;
+    this.ruhe = GEISTERWEG.pause;
     this.seit = Infinity;
   }
 
@@ -238,8 +237,8 @@ export class Koerperweg {
   /** Weite Wege, unbequeme Abstände und eine Mauer dazwischen kosten. Ab `genug` rechnet es nicht zu Ende. */
   private preis(n: number, hand: Punkt, genug = Infinity): number {
     const ort = { x: mitteX(n), z: mitteZ(n) }, d = Math.hypot(ort.x - hand.x, ort.z - hand.z);
-    // Zu Fuß oder mit einem Satz, was kürzer ist.
-    const weg = Math.min(this.weit[n]!, this.gestellt ? Math.hypot(ort.x - this.x, ort.z - this.z) + SATZ.umweg : 0);
+    // Zu Fuß oder als Geist geradeaus, was kürzer ist.
+    const weg = Math.min(this.weit[n]!, this.gestellt ? Math.hypot(ort.x - this.x, ort.z - this.z) + GEISTERWEG.umweg : 0);
     const p = 0.45 * weg + 0.3 * Math.abs(d - ABSTAND) + 3 * Math.max(0, d - FERN) + 2.5 * Math.max(0, NAH - d);
     if (!(p < genug)) return Infinity;
     return p + (freieSicht(ort, hand, 0.5) ? 0 : 40) + (hinterMoebel(ort, hand) ? 12 : 0);

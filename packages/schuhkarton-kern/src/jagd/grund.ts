@@ -55,7 +55,8 @@ export const GARTENTUEREN: readonly (Oeffnung & { seite: -1 | 1 })[] = [
 ];
 /** Woran die Hand draußen und drinnen entlanggleitet: die Außenwände ohne ihre Türen. */
 export const HANDWAENDE: readonly Rechteck[] = [
-  von(UMRISS.x0, UMRISS.x1, INNEN.z1, UMRISS.z1),
+  // Hinter der Südwand ist nichts mehr: Sie reicht für die Hand weiter hinaus, damit sie immer nach drinnen ausweicht.
+  von(UMRISS.x0, UMRISS.x1, INNEN.z1, UMRISS.z1 + 4),
   ...GARTENTUEREN.flatMap((t) => {
     const aussen = t.bei + t.seite * AUSSENWAND, a = Math.min(t.bei, aussen), b = Math.max(t.bei, aussen), [l0, l1] = t.achse === 'x' ? [UMRISS.z0, UMRISS.z1] : [UMRISS.x0, UMRISS.x1];
     return [[l0, t.von], [t.bis, l1]].map(([u, v]) => (t.achse === 'x' ? von(a, b, u!, v!) : von(u!, v!, a, b)));

@@ -14,6 +14,8 @@ import type { Stimmung } from '../../klang/stimme';
 import type { Klangname } from './rezepte';
 
 export type { Rolle, SpielArt };
+/** Als Stärke eines Schritts: Da setzt kein Fuß auf, da geht es durch eine Wand. Ein Schritt selbst hat höchstens 1. */
+export const GEISTERT = 2;
 export type JagdEreignis = EreignisInhalt;
 export type Ereignisart = EreignisInhalt['art'];
 

@@ -46,9 +46,6 @@ export interface Handziel {
 /** Der Ärmel reicht bis hierhin (Anteil der Länge); Halbmesser an Schulter und Bund, nackt oben und am Handgelenk. Dünn: Er soll dem Alien nicht das halbe Haus verdecken. */
 const ARM = { gelenke: 15, aermel: 0.62, schulter: 0.98, ende: 0.42, bund: 0.84, oben: 0.5, gelenk: 0.08 } as const;
 
-/** So hoch hebt sich der Ellbogen über eine Mauer. Der Arm selbst bleibt als runder Bogen ein Stück darunter. */
-const UEBER_MAUER = 17;
-
 export class Arm {
   /** Geglätteter Greifpunkt in Gruppenmaßen. */
   readonly greifpunkt = new Vector3();
@@ -194,7 +191,7 @@ export class Arm {
   neu(): void { this.hatOrt = false; }
 
   /** `aussen`: waagerecht vom Körper weg; dorthin geht der Ellbogen. `ueber`: Eine Mauer steht dazwischen, bei 1 liegt der Ellbogen über ihr. */
-  aktualisieren(dt: number, schulter: Vector3, ziel: Handziel, unruhe: number, aussen: Vector3, ueber = 0): void {
+  aktualisieren(dt: number, schulter: Vector3, ziel: Handziel, unruhe: number, aussen: Vector3): void {
     if (!this.hatOrt) {
       this.greifpunkt.copy(ziel.ort);
       this.letzter.copy(ziel.ort);
@@ -231,7 +228,7 @@ export class Arm {
     this.teller.matrixWorldNeedsUpdate = true;
 
     this.bewegeFinger(unruhe);
-    this.bewegeArm(schulter, aussen, ueber);
+    this.bewegeArm(schulter, aussen);
     this.bewegeLast(dt);
   }
 
@@ -283,7 +280,7 @@ export class Arm {
   }
 
   /** Vom Handgelenk in Verlängerung der Hand weiter, über den Ellbogen zur Schulter. */
-  private bewegeArm(schulter: Vector3, aussen: Vector3, ueber: number): void {
+  private bewegeArm(schulter: Vector3, aussen: Vector3): void {
     const [w, an, ellbogen, oben_, ende] = this.ecken as [Vector3, Vector3, Vector3, Vector3, Vector3];
     w.copy(this.mitte).addScaledVector(this.Y, HANDGELENK);
     const weit = w.distanceTo(schulter);
@@ -292,10 +289,7 @@ export class Arm {
     // Der Ellbogen steht zur Seite und hängt durch; ganz gerade wird der Arm nie.
     ellbogen.lerpVectors(an, schulter, 0.5).addScaledVector(aussen, beuge * 0.7 + 0.2);
     ellbogen.y -= beuge * 0.35;
-    ellbogen.y += Math.max(0, UEBER_MAUER - ellbogen.y) * ueber;
     oben_.lerpVectors(ellbogen, schulter, 0.7).addScaledVector(aussen, 0.3);
-    // Vom Handgelenk steil hinauf, sonst schnitte der Bogen durch die Mauer.
-    an.y += (Math.max(an.y, UEBER_MAUER * 0.75) - an.y) * ueber;
     ende.copy(schulter);
 
     // Quadratischer Spline durch die Kantenmitten, dann gleich lange Stücke für die Gelenke.

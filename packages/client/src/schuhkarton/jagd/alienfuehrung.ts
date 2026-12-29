@@ -4,7 +4,7 @@
  */
 import type { Object3D } from 'three';
 
-import { DINGE, DINGMASS, freieSicht, PAPPE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DINGE, DINGMASS, inWand, PAPPE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import type { AlienSicht, DingStand, Punkt, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { ALIEN, SCHLAG } from '@brauweg/schuhkarton-kern/jagd/werte';
 
@@ -26,11 +26,8 @@ const FEST = /^(greifen|fehlgriff|wehen|schlagen)/;
 /** So schnell gleitet die gezeigte Hand ihrem Ort nach (m/s); etwas flinker als im Kern beim Zupacken, damit sie nie hinterherhinkt. */
 const HANDWEG = ALIEN.handTempo * ALIEN.sprint * 1.2;
 
-/**
- * Geht die Hand gleich über eine Mauer oder ist sie eben darüber hinweg, hebt sie sich über deren Oberkante. Der Server kennt nur ihren Ort am
- * Boden; ohne das führe sie vor den Augen der Menschen mitten durch die Wand. `vorher`: So viele Sekunden schaut sie voraus und zurück.
- */
-const UEBER = { hub: 11.5, vorher: 0.26, straff: 15, tempo: 3 } as const;
+/** Zum Geist wird sie schon kurz vor der Wand (`vorher`, s): Ihre Finger sind da längst darin. Je Sekunde löst sie sich so schnell auf und wird so schnell wieder fest. */
+const GEIST = { vorher: 0.1, auf: 22, fest: 7 } as const;
 
 export class Alienfuehrung {
   private ist = 'frei';
@@ -49,7 +46,7 @@ export class Alienfuehrung {
   get ruht(): boolean { return this.ist === 'frei'; }
 
   neu(): void {
-    this.hub = 0;
+    this.geist = 0;
     this.zuletzt = null;
     this.gesten.abbrechen();
     this.alien.neu();
@@ -58,10 +55,10 @@ export class Alienfuehrung {
     this.ort = null;
   }
 
-  /** `gezappelt`: wie weit sich der, den sie trägt, schon losgezappelt hat. `vonAussen`: Man schaut dem Alien zu, nicht mit seinen Augen. Es selbst sieht die Mauern nur halb hoch, da hüpfte die Hand ohne Grund. */
-  stelle(a: AlienSicht, dinge: readonly DingStand[], zeit: number, hand: Punkt, dt: number, vonAussen = false, gezappelt = 0): boolean {
+  /** `gezappelt`: wie weit sich der, den sie trägt, schon losgezappelt hat. */
+  stelle(a: AlienSicht, dinge: readonly DingStand[], zeit: number, hand: Punkt, dt: number, gezappelt = 0): boolean {
     this.uhr += dt;
-    this.hebe(hand, dt, vonAussen);
+    this.geistere(hand, dt);
     for (const [id, bis] of this.faellt) if (this.uhr >= bis) this.faellt.delete(id);
     this.stellePflicht(a);
     if (this.uhr >= this.launeBis) this.alien.stimmung('jagt');
@@ -71,7 +68,7 @@ export class Alienfuehrung {
     this.gezappelt = gezappelt;
     if (riss) this.gesten.reissen();
     if (soll === 'fort') { this.ort = null; return riss; }
-    this.gesten.fuehren(p, this.hub);
+    this.gesten.fuehren(p);
     // Beim Zupacken und Danebengreifen bleibt die Hand, wo sie zugriff, auch wenn der Finger längst weiter ist.
     if (!this.ort) this.ort = { ...p };
     else if (!FEST.test(soll)) {
@@ -84,15 +81,14 @@ export class Alienfuehrung {
   /** Die Stelle unter der Hand, wie man sie gerade sieht; `null`, solange sie fort ist. */
   ort: Punkt3 | null = null;
 
-  private hub = 0;
+  /** Wie sehr die Hand gerade ein Geist ist, 0 bis 1: solange sie in einer Wand steckt. */
+  geist = 0;
   private zuletzt: Punkt | null = null;
-  private hebe(hand: Punkt, dt: number, vonAussen: boolean): void {
-    const alt = this.zuletzt ?? hand;
+  private geistere(hand: Punkt, dt: number): void {
+    const alt = this.zuletzt ?? hand, v = dt > 0 ? GEIST.vorher / dt : 0;
     this.zuletzt = { x: hand.x, z: hand.z };
-    if (dt <= 0) return;
-    const vx = (hand.x - alt.x) / dt, vz = (hand.z - alt.z) / dt, bei = (s: number): Punkt => ({ x: hand.x + vx * s, z: hand.z + vz * s });
-    const drueber = vonAussen && Math.hypot(vx, vz) > UEBER.tempo && !freieSicht(bei(-UEBER.vorher * 0.5), bei(UEBER.vorher));
-    this.hub += ((drueber ? UEBER.hub : 0) - this.hub) * (1 - Math.exp(-UEBER.straff * dt));
+    const drin = inWand(hand) || inWand({ x: hand.x + (hand.x - alt.x) * v, z: hand.z + (hand.z - alt.z) * v });
+    this.geist += ((drin ? 1 : 0) - this.geist) * (1 - Math.exp(-(drin ? GEIST.auf : GEIST.fest) * dt));
   }
 
   private stellePflicht(a: AlienSicht): void {

@@ -5,8 +5,8 @@ import { GRUND, freieSicht, INNEN, KARTONMITTE, MAUER, STATIONEN } from '@brauwe
 import { HINDERNISSE } from '@brauweg/schuhkarton-kern/jagd/grund';
 import type { Punkt } from '@brauweg/schuhkarton-kern/jagd/typen';
 
-import { Gangart, LANDUNG } from './gangart';
-import { Koerperweg, platzDa } from './koerperweg';
+import { Gangart } from './gangart';
+import { GEISTERWEG, Koerperweg, platzDa } from './koerperweg';
 import { Netzbauer } from './netz';
 
 const BILD = 1 / 30;
@@ -26,18 +26,18 @@ describe('Der Weg des Körpers', () => {
     for (const [x, z] of [[MAUER.x, 5], [5, MAUER.z], [(KARTONMITTE.x0 + KARTONMITTE.x1) / 2, (KARTONMITTE.z0 + KARTONMITTE.z1) / 2], [INNEN.x0 + 0.5, 30], [GRUND.x0 + 0.5, 20]] as const) expect(platzDa(x, z), `${x}/${z}`).toBe(false);
   });
 
-  it('folgt der Hand durch alle Zimmer, geht dabei nie durch Mauern oder Möbel und springt darüber hinweg, wo es außen herum weit wäre', () => {
+  it('folgt der Hand durch alle Zimmer, geht nur als Geist durch Mauern und Möbel, wo es außen herum weit wäre, und ist dann langsamer', () => {
     const k = new Koerperweg();
-    let alt: Punkt | null = null, spruenge = 0, luft = false;
+    let alt: Punkt | null = null, wege = 0, geist = false;
     for (const hand of RUNDGANG) {
       am(k, hand, 6, () => {
-        if (k.hoehe === 0) expect(platzDa(k.x, k.z, 1.55), `${k.x}/${k.z}`).toBe(true);
-        // Über der Mauer selbst sind auch die Füße hoch genug, dass niemand sie hindurchgehen sieht.
-        else if (Math.min(Math.abs(k.x - MAUER.x), Math.abs(k.z - MAUER.z)) < 0.3) expect(k.hoehe, `${k.x}/${k.z}`).toBeGreaterThan(MAUER.hoehe - 1.5);
-        // Beim ersten Mal steht es sofort da, danach läuft oder springt es; versetzt wird es nie.
-        if (alt) expect(Math.hypot(k.x - alt.x, k.z - alt.z)).toBeLessThan((k.hoehe === 0 && !luft ? 18 : 62) * BILD);
-        if (k.hoehe > 0 && !luft) spruenge++;
-        luft = k.hoehe > 0;
+        if (k.geist === 0) expect(platzDa(k.x, k.z, 1.55), `${k.x}/${k.z}`).toBe(true);
+        // In der Mauer selbst ist es nie fest.
+        else if (Math.min(Math.abs(k.x - MAUER.x), Math.abs(k.z - MAUER.z)) < 0.3) expect(k.geist, `${k.x}/${k.z}`).toBeGreaterThan(0.6);
+        // Beim ersten Mal steht es sofort da, danach läuft oder schwebt es; versetzt wird es nie. Nur quer durchs ganze Haus muss es sich auch als Geist beeilen, sonst fehlte seiner Hand der Arm.
+        if (alt) expect(Math.hypot(k.x - alt.x, k.z - alt.z)).toBeLessThan((k.geist === 0 && !geist ? 18 : 24) * BILD);
+        if (k.geist > 0 && !geist) wege++;
+        geist = k.geist > 0;
         alt = { x: k.x, z: k.z };
       });
       const weit = Math.hypot(hand.x - k.x, hand.z - k.z);
@@ -48,13 +48,14 @@ describe('Der Weg des Körpers', () => {
       expect(Math.cos(Math.atan2(hand.x - k.x, hand.z - k.z) - k.winkel)).toBeGreaterThan(0.95);
       expect(k.tempo).toBeLessThan(0.1);
     }
-    expect(spruenge).toBeGreaterThan(3);
+    expect(wege).toBeGreaterThan(3);
+    expect(GEISTERWEG.tempo).toBeLessThan(17);
   });
 
   it('läuft Ausbrechern auch durch den Garten nach, über die Hecken hinweg, statt an der ersten stehen zu bleiben', () => {
     for (const weg of [[[50, 5], [50, -6], [40, -8], [26, -8], [10, -8]], [[25, 28], [25, 18], [6, 18], [-7, 18], [-8, 6]], [[60, 28], [50, 20], [62, 20], [75, 20], [75, 34]]] as const) {
       const k = new Koerperweg();
-      // Durch die Türen passt es nicht: Rechts springt es über die Außenwand.
+      // Durch die Türen passt es nicht: Rechts geistert es durch die Außenwand.
       for (const [x, z] of weg) am(k, { x, z }, 3);
       const [x, z] = weg.at(-1)!;
       expect(Math.hypot(k.x - x, k.z - z), `${x}/${z} von ${k.x.toFixed(1)}/${k.z.toFixed(1)}`).toBeLessThan(9);
@@ -108,24 +109,25 @@ describe('Schritte', () => {
     expect(Math.min(...tritte.slice(1).map((p, i) => p.distanceTo(tritte[i]!)))).toBeGreaterThan(0.5);
   });
 
-  it('springt mit beiden Beinen zugleich, holt vorher aus und landet mit einem einzigen schweren Schlag', () => {
-    const { g, k, fuss, bild } = gehe(), schlaege: [Vector3, number][] = [];
+  it('schwebt als Geist mit hängenden Beinen und setzt danach sacht wieder auf, ohne Schlag', () => {
+    const { g, k, fuss, bild } = gehe(), tritte: number[] = [];
     for (let i = 0; i < 20; i++) bild({ x: 13, z: 37 });
-    g.beiAufsetzen = (o, s) => { schlaege.push([new Vector3(o.x, o.y, o.z), s]); };
-    let hoch = 0, bilder = 0, geduckt = 0;
-    while (!schlaege.some(([, s]) => s === LANDUNG)) {
+    let bilder = 0, geister = 0, zurueck = 0;
+    while (geister === 0 || k.geist > 0) {
+      if (k.geist > 0 && geister++ === 0) g.beiAufsetzen = (_, s) => { tritte.push(s); };
       bild({ x: 64, z: 43 });
-      if (k.duckt > 0) { geduckt++; expect(k.hoehe).toBe(0); }
-      if (k.hoehe > 1) for (const seite of [1, -1]) expect(fuss(seite).y).toBeGreaterThanOrEqual(k.hoehe);
-      hoch = Math.max(hoch, k.hoehe);
-      expect(++bilder).toBeLessThan(2 / BILD);
+      if (k.geist === 1) for (const seite of [1, -1]) {
+        const f = fuss(seite);
+        expect(f.y).toBeCloseTo(k.hoehe);
+        zurueck = Math.max(zurueck, ((k.x - f.x) * k.vx + (k.z - f.z) * k.vz) / k.tempo);
+      }
+      expect(++bilder).toBeLessThan(4 / BILD);
     }
-    expect(geduckt).toBeGreaterThan(1);
-    expect(hoch).toBeGreaterThan(MAUER.hoehe);
-    const [ort] = schlaege.find(([, s]) => s === LANDUNG)!;
-    expect(Math.hypot(ort.x - k.x, ort.z - k.z)).toBeLessThan(0.1);
+    // Länger als ein Augenblick, sonst sähe man den Geist nicht.
+    expect(geister * BILD).toBeGreaterThan(0.6);
+    expect(zurueck).toBeGreaterThan(0.6);
     expect([fuss(1).y, fuss(-1).y]).toEqual([0, 0]);
-    for (let i = 0; i < 30; i++) bild({ x: 64, z: 43 });
-    expect(schlaege.filter(([, s]) => s === LANDUNG)).toHaveLength(1);
+    expect(tritte).toHaveLength(1);
+    expect(tritte[0]).toBeLessThan(0.5);
   });
 });

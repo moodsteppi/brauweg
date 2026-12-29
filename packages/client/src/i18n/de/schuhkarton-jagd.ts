@@ -158,7 +158,7 @@ export default {
   'schuhkarton.jagd.echo': 'Hier ist jemand',
   'schuhkarton.jagd.echo.draussen': 'Jemand rennt durch den Garten',
   'schuhkarton.jagd.hinweis.suchen': 'Such sie! „Horchen“ verrät, wer läuft oder arbeitet.',
-  'schuhkarton.jagd.hinweis.waende': 'Mauern halten dich nicht auf. Zieh die Hand einfach hinüber!',
+  'schuhkarton.jagd.hinweis.waende': 'Du kannst durch Wände! Darin bist du nur etwas langsamer.',
   'schuhkarton.jagd.hinweis.ausbruch': 'Ausbruch! Jemand rennt durch den Garten!',
   'schuhkarton.jagd.hinweis.nichtsGehoert': 'Nichts gehört. Alle halten still.',
   'schuhkarton.jagd.hinweis.gescheppert': 'Da hat etwas gescheppert! Horch mal.',
@@ -182,7 +182,7 @@ export default {
   'schuhkarton.jagd.anleitung.alien.2': 'Wer unversteckt im Kreis steht, wird gefangen. Ab in den Schuhkarton!',
   'schuhkarton.jagd.anleitung.alien.3': 'Heb Dinge hoch und schau darunter. Oder hau mit der Faust drauf!',
   'schuhkarton.jagd.anleitung.alien.4': 'Etwas ist kaputt? Lauf hin und reparier es.',
-  'schuhkarton.jagd.anleitung.alien.5': 'Ausbruch? Lauf über alle Mauern und fang ihn vor dem Tor!',
+  'schuhkarton.jagd.anleitung.alien.5': 'Ausbruch? Geh durch die Mauern und fang ihn vor dem Tor!',
   'schuhkarton.jagd.anleitung.ueben': 'Kurz üben',
 
   // Übung

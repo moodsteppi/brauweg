@@ -99,12 +99,13 @@ test('Ganze Runden: Vorhersage und Wirkung stimmen immer überein', (t) => {
   for (const menschen of [1, 2, 3] as const) for (const startwert of [201, 202]) {
     const r = runde(menschen, startwert, true), zufall = zufallAus(startwert * 31 + menschen);
     for (r.schritt(); !r.vorbei; r.schritt()) {
-      const f = r.welt.menschen[Math.floor(zufall() * menschen)]!;
       // Unterwegs nimmt runde.ts keinen Druck an, und die Anzeige bietet dann auch keinen Knopf an.
-      if (f.ort !== 'haus' || wirdGefuehrt(f) || f.gang || f.schlupf || f.liegt > 0) continue;
-      const sagt = vorhersage(r, f);
-      // Wo es etwas zu tun gibt, steht ein Bot nur einen Takt lang, darum dort öfter.
-      if (zufall() > (sagt ? 0.5 : 0.05)) continue;
+      const frei = r.welt.menschen.filter((f) => f.ort === 'haus' && !wirdGefuehrt(f) && !f.gang && !f.schlupf && f.liegt <= 0).map((f) => ({ f, sagt: vorhersage(r, f) }));
+      // An einem Ausgang steht ein Bot nur einen Takt lang und nur ein, zwei Mal je Runde: Das zählt immer. Am Kästchen nur selten,
+      // denn der Druck bricht ab, was er dort gerade tut: Sonst käme er nie zu einem Schlüssel.
+      const selten = frei.find(({ sagt }) => sagt?.art === 'ansetzen' || sagt?.art === 'knacken'), wahl = selten ?? frei[Math.floor(zufall() * frei.length)];
+      if (!wahl || (!selten && zufall() > (wahl.sagt?.art === 'kasten' ? 0.01 : wahl.sagt ? 0.5 : 0.05))) continue;
+      const { f, sagt } = wahl;
       // Der Bot lässt für diesen einen Druck los und spielt danach weiter.
       r.setzeBot(f.sitz, false);
       assert.deepEqual(druecke(r, f), sagt, `${menschen} Menschen, Startwert ${startwert}, Takt ${r.welt.takt}, Mensch ${f.id} bei ${f.x} ${f.y} ${f.z}`);

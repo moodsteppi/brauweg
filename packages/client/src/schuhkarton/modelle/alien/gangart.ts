@@ -11,12 +11,11 @@ import { FARBE, farbe } from './farben';
 import { bezier, klemme, mische, Schlauch, setzeKnochen, stufe, type Netzbauer } from './netz';
 import { STAND } from './stand';
 
-/** Aufsetzen eines Fußes: Ort am Boden und wie schwer, 0 bis 1; landet es nach einem Satz mit beiden zugleich, `LANDUNG`. */
+/** Aufsetzen eines Fußes: Ort am Boden und wie schwer, 0 bis 1. */
 export type Aufsetzen = (ort: { x: number; y: number; z: number }, staerke: number) => void;
 
-export const LANDUNG = 2;
-/** Im Sprung zieht es die Füße so weit an. */
-const ANGEZOGEN = 1.5;
+/** Als Geist zieht es die Beine so weit hinter sich her, und so leise setzt es danach wieder auf. */
+const NACHGEZOGEN = 1.3, SACHT = 0.35;
 
 /** So hoch sitzt der Knöchel über der Sohle. */
 const KNOECHEL = 0.8;
@@ -99,7 +98,7 @@ export class Gangart {
       this.feder = this.schwung = 0;
       for (const f of this.fuesse) { this.platz(f.ort, f.seite, k.x, k.z, k.winkel); f.winkel = k.winkel; f.t = -1; }
     }
-    if (k.hoehe > 0 || this.luft) { this.springe(dt, k); return; }
+    if (k.hoehe > 0 || this.luft) { this.schwebe(dt, k); return; }
     const tempo = Math.hypot(k.vx, k.vz), schwingt = this.fuesse.find((f) => f.t >= 0);
     if (!schwingt) this.hebe(k, tempo);
     for (const f of this.fuesse) {
@@ -125,21 +124,18 @@ export class Gangart {
     this.federe(dt);
   }
 
-  /** Beide Füße in der Luft unter dem Körper, einer etwas weiter vorn; unten stampfen sie zugleich auf. */
-  private springe(dt: number, k: { x: number; z: number; winkel: number; hoehe: number }): void {
-    const gelandet = k.hoehe <= 0, an = gelandet ? 0 : Math.min(ANGEZOGEN, k.hoehe * 0.4);
+  /** Beide Füße hängen unter dem Körper ein Stück nach hinten, einer etwas weiter. Unten setzt es sacht wieder auf. */
+  private schwebe(dt: number, k: { x: number; z: number; winkel: number; vx: number; vz: number; hoehe: number }): void {
+    this.luft = k.hoehe > 0;
+    const tempo = Math.hypot(k.vx, k.vz) || 1, zug = this.luft ? NACHGEZOGEN * Math.min(1, k.hoehe * 2) : 0;
     for (const f of this.fuesse) {
       this.platz(f.ort, f.seite, k.x, k.z, k.winkel);
-      f.ort.addScaledVector(this.v.set(Math.sin(k.winkel), 0, Math.cos(k.winkel)), an * f.seite * 0.45);
-      f.ort.y = k.hoehe + an * (f.seite > 0 ? 1 : 0.6);
+      f.ort.addScaledVector(this.v.set(-k.vx / tempo, 0, -k.vz / tempo), zug * (f.seite > 0 ? 1 : 0.6));
+      f.ort.y = k.hoehe;
       f.winkel = k.winkel;
       f.t = -1;
     }
-    this.luft = !gelandet;
-    if (gelandet) {
-      this.schwung -= 14;
-      this.beiAufsetzen?.({ x: k.x, y: 0, z: k.z }, LANDUNG);
-    }
+    if (!this.luft) { this.schwung -= 3; this.beiAufsetzen?.({ x: k.x, y: 0, z: k.z }, SACHT); }
     this.federe(dt);
   }
 
@@ -173,8 +169,8 @@ export class Gangart {
   lege(leib: Object3D, hueftX: number, hueftY: number, hueftZ: number): void {
     for (const f of this.fuesse) {
       const s = Math.sin(f.winkel), c = Math.cos(f.winkel);
-      // Abheben mit der Ferse, Aufsetzen mit der Ferse zuerst.
-      const kipp = f.t < 0 ? 0 : -0.55 * Math.sin(Math.PI * klemme(f.t * 2.2, 0, 1)) + 0.4 * Math.sin(Math.PI * klemme((f.t - 0.45) / 0.55, 0, 1));
+      // Abheben mit der Ferse, Aufsetzen mit der Ferse zuerst; schwebt es, hängen die Spitzen.
+      const kipp = this.luft ? -0.6 : f.t < 0 ? 0 : -0.55 * Math.sin(Math.PI * klemme(f.t * 2.2, 0, 1)) + 0.4 * Math.sin(Math.PI * klemme((f.t - 0.45) / 0.55, 0, 1));
       this.q.setFromAxisAngle(this.v.set(0, 1, 0), f.winkel + Math.PI).multiply(this.q2.setFromAxisAngle(this.v.set(1, 0, 0), kipp));
       setzeKnochen(f.knochen, f.ort, this.q);
       this.knoechel.set(0, KNOECHEL, 0.05).applyQuaternion(this.q).add(f.ort);

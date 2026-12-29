@@ -155,7 +155,7 @@ export default {
   'schuhkarton.jagd.echo': 'Someone is here',
   'schuhkarton.jagd.echo.draussen': 'Someone is running through the garden',
   'schuhkarton.jagd.hinweis.suchen': 'Find them! “Listen” gives away anyone moving or working.',
-  'schuhkarton.jagd.hinweis.waende': 'Walls can’t stop you. Just move your hand across!',
+  'schuhkarton.jagd.hinweis.waende': 'You can go through walls! You’re just a bit slower inside.',
   'schuhkarton.jagd.hinweis.ausbruch': 'Breakout! Someone is running through the garden!',
   'schuhkarton.jagd.hinweis.nichtsGehoert': 'Not a sound. They’re all keeping still.',
   'schuhkarton.jagd.hinweis.gescheppert': 'Something rattled! Listen for it.',
@@ -179,7 +179,7 @@ export default {
   'schuhkarton.jagd.anleitung.alien.2': 'You catch anyone in the circle who isn’t hiding. Into the shoebox!',
   'schuhkarton.jagd.anleitung.alien.3': 'Lift things and look underneath. Or smash them with your fist!',
   'schuhkarton.jagd.anleitung.alien.4': 'Something broke? Go there and fix it.',
-  'schuhkarton.jagd.anleitung.alien.5': 'Breakout? Run over every wall and catch them before the gate!',
+  'schuhkarton.jagd.anleitung.alien.5': 'Breakout? Go through the walls and catch them before the gate!',
   'schuhkarton.jagd.anleitung.ueben': 'Quick practice',
 
   // Übung

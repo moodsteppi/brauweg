@@ -1,7 +1,7 @@
 /** Der Garten: Wer aus dem Haus kommt, ist erst hinter einem Tor frei. Davor liegen Hindernisse, und das Alien hört jeden Schritt. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { AUSGAENGE, DINGE, FEST, INNEN, MAUER, amHohenVorbei, drinnen, freieSicht, imKarton, istFrei, kreisGegen, liegtUeber } from '../src/jagd/arena.js';
+import { AUSGAENGE, DINGE, FEST, INNEN, MAUER, TUEREN, amHohenVorbei, drinnen, freieSicht, imKarton, inWand, istFrei, kreisGegen, liegtUeber } from '../src/jagd/arena.js';
 import { lagemacher, knotenBei, netz, sucheWege, wegNach } from '../src/jagd/bots/gemeinsam.js';
 import { AUSSENWAENDE, BAECHE, GARTENTORE, GARTENTUEREN, GRUND, HINDERNISSE, imWasser, torBei, tormitte } from '../src/jagd/grund.js';
 import type { Runde } from '../src/jagd/runde.js';
@@ -82,8 +82,12 @@ test('den Ausbruch erfährt jeder sofort, mit der Stelle, an der er im Garten st
   }
 });
 
-test('das Alien langt über die Mauern hinaus: Die Hand ist von überall schnell draußen und schafft jeden von dort in den Schuhkarton', () => {
+test('das Alien langt durch die Wände hinaus: Die Hand ist von überall schnell draußen und schafft jeden von dort in den Schuhkarton', () => {
   const ecken = [{ x: GRUND.x0 + 2, z: GRUND.z0 + 2 }, { x: GRUND.x1 - 2, z: GRUND.z0 + 2 }, { x: GRUND.x0 + 2, z: 40 }, { x: GRUND.x1 - 2, z: 40 }];
+  // In jeder Wand geistert sie nur; so viel länger braucht sie dafür.
+  const zoegert = ((MAUER.dicke + 2 * 0.7) / ALIEN.handTempo) * (1 / ALIEN.geistern - 1);
+  const waende = (p: Punkt, g: Punkt): number => 1 + Number(p.x < MAUER.x !== g.x < MAUER.x) + Number(p.z < MAUER.z !== g.z < MAUER.z);
+  assert.ok(zoegert > 0.2 && zoegert < 0.5);
   for (const p of ecken) for (const g of [IM_KARTON, { x: 60, z: 8 }]) {
     const r = rundeMitAlien(1), da = weit(p, amHohenVorbei(p));
     assert.ok(da < 1e-9 && !drinnen(p));
@@ -91,17 +95,34 @@ test('das Alien langt über die Mauern hinaus: Die Hand ist von überall schnell
     zeige(r, p);
     let n = 0;
     for (; n < 12 * TAKT && weit(r.welt.alien.hand, p) > ALIEN.angekommen; n++) r.schritt();
-    // Geradeaus, ohne an einer Mauer zu warten: Dazu kommt nur das Anfahren und Abbremsen.
-    const soll = weit(p, g) / ALIEN.handTempo + 0.8;
+    // Geradeaus, ohne an einer Mauer stehen zu bleiben: Dazu kommt nur das Anfahren und Abbremsen.
+    const soll = weit(p, g) / ALIEN.handTempo + 0.8 + waende(p, g) * zoegert;
     assert.ok(n * DT < soll, `${p.x} ${p.z} von ${g.x} ${g.z}: ${(n * DT).toFixed(1)} s statt ${soll.toFixed(1)}`);
   }
-  for (const p of ecken) assert.ok(weit(p, IM_KARTON) / ALIEN.handTempo + 0.6 < TRAGEN.hoechstens, `${p.x} ${p.z}`);
+  for (const p of ecken) assert.ok(weit(p, IM_KARTON) / ALIEN.handTempo + 0.6 + waende(p, IM_KARTON) * zoegert < TRAGEN.hoechstens, `${p.x} ${p.z}`);
   // Und aus dem Haus auch jeden, der keinen Takt danebenliegt, höchstens aus der hintersten Ecke nicht.
   const los = TRAGEN.treffer * TRAGEN.takt - TRAGEN.fenster, hinten = [INNEN.x0 + 1, INNEN.x1 - 1].flatMap((x) => [INNEN.z0 + 1, INNEN.z1 - 1].map((z) => ({ x, z })));
   assert.ok(hinten.filter((p) => weit(p, IM_KARTON) / ALIEN.handTempo + 0.6 > los).length <= 1);
 });
 
-test('entwischt ihr jemand mitten über einer Mauer, landet er daneben auf dem Boden und steckt nirgends fest', () => {
+test('durch eine Wand geistert die Hand langsamer als durchs freie Zimmer, durch die Tür nicht, und stehen bleibt sie nie darin', () => {
+  const dauer = (von: Punkt, nach: Punkt): number => {
+    const r = rundeMitAlien(1);
+    handUeber(r, von);
+    zeige(r, nach);
+    let n = 0;
+    for (; n < 5 * TAKT && weit(r.welt.alien.hand, nach) > 0.05; n++) r.schritt();
+    return n * DT;
+  };
+  const tuer = TUEREN.find((t) => t.achse === 'x')!, mitte = (tuer.von + tuer.bis) / 2, quer = (z: number): number => dauer({ x: MAUER.x - 4, z }, { x: MAUER.x + 4, z });
+  const frei = quer(mitte), wand = quer(tuer.von - 4);
+  assert.ok(Math.abs(frei - 8 / ALIEN.handTempo) < 0.6, `${frei}`);
+  assert.ok(wand > frei + 0.2 && wand < frei + 0.7, `${wand} statt ${frei}`);
+  assert.ok(!inWand({ x: MAUER.x, z: mitte }) && inWand({ x: MAUER.x, z: tuer.von - 4 }) && inWand({ x: INNEN.x0 - 0.3, z: 30 }));
+  for (let x = GRUND.x0; x <= GRUND.x1; x += 1.3) for (let z = GRUND.z0; z <= GRUND.z1; z += 1.1) assert.ok(!inWand(amHohenVorbei({ x, z })), `${x} ${z}`);
+});
+
+test('entwischt ihr jemand mitten in einer Mauer, landet er daneben auf dem Boden und steckt nirgends fest', () => {
   const r = rundeMitAlien(1), f = r.welt.menschen[0]!, { alien } = r.welt;
   for (const p of [{ x: MAUER.x, z: 5 }, { x: MAUER.x, z: 27 }, { x: 10, z: MAUER.z }, { x: 60, z: MAUER.z }, { x: MAUER.x, z: MAUER.z }, { x: 20, z: INNEN.z0 - 0.6 }, { x: INNEN.x0 - 0.6, z: 10 }, { x: INNEN.x1 + 0.6, z: 35 }]) {
     Object.assign(f, { zustand: 'zappelt' });

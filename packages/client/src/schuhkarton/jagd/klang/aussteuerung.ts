@@ -107,7 +107,7 @@ export const KLANG_DB: Partial<Record<Klangname, number>> = {
   alien_kommt: -17.3,
   alien_da: -8.8,
   alien_schritt: -8.1,
-  alien_landet: -8.5,
+  alien_geist: -20.7,
   alien_schritt_selbst: -16.9,
   spiel_gut: -13.8,
   spiel_fehler: -23.3,
