@@ -12,20 +12,18 @@
 .skj-anleitung { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: clamp(6px, 2vh, 24px); padding: var(--oben) calc(var(--rechts) + 6px) var(--unten) calc(var(--links) + 6px); }
 .skj-anleitung header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .sk .skj-anleitung h2 { font-size: clamp(26px, 5.5vh, 50px); font-weight: 900; line-height: 1.05; }
-.skj-wahl { display: flex; flex: none; padding: 3px; border: 2px solid var(--tinte); border-radius: 18px; background: var(--creme); }
-.sk .skj-wahl button { min-height: 56px; border-color: transparent; background: none; }
-.sk .skj-wahl button[aria-checked='true'], .sk .skj-wahl button[aria-checked='true']:hover { background: var(--tinte); color: var(--creme); }
 .skj-anleitung ol { align-self: center; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: clamp(10px, 1.6vw, 28px); width: 100%; padding: 0; list-style: none; }
 .skj-anleitung li { display: grid; grid-template-rows: auto 1fr; gap: clamp(4px, 1.4vh, 16px); }
 .sk .skj-schirm.skj-anleitung li svg.sk-figur { height: auto; aspect-ratio: 320 / 300; }
 .skj-anleitung li p { font-size: clamp(16px, 2.7vh, 25px); font-weight: 800; line-height: 1.2; text-align: center; text-wrap: balance; }
-.skj-anleitung footer { display: flex; justify-content: center; gap: 12px; }
-.skj-anleitung footer button { flex: 0 1 260px; }
+.skj-anleitung footer { display: flex; align-items: center; justify-content: center; gap: 12px 16px; }
+.skj-anleitung footer > button { flex: 0 1 260px; }
+.skj-anleitung .skj-steuer { flex: 0 1 380px; }
 
 /* ------------------------------------------------ Übung */
 .skj-uebung { user-select: none; -webkit-user-select: none; }
 .skj-buehne { position: absolute; inset: 0; touch-action: none; overflow: hidden; }
-.skj-uebung[data-rolle='alien'] .skj-buehne { cursor: none; }
+.skj-uebung[data-rolle='alien'] .skj-buehne[data-steuerung='finger'] { cursor: none; }
 .skj-uebung .skj-ebene { pointer-events: none; }
 .sk .skj-uebung .skj-schrittzahl { position: absolute; top: var(--oben); left: var(--links); display: grid; gap: 4px; box-sizing: border-box; min-height: 44px; padding: 5px 16px 8px; border: 2px solid var(--tinte); border-radius: 18px; background: var(--creme); font-size: 17px; font-weight: 900; }
 .skj-schrittzahl > i { display: block; height: 7px; border-radius: 4px; background: #2d2a3233; overflow: hidden; }
@@ -96,11 +94,21 @@
   .skj-ende-leute li { font-size: 14px; }
   .skj-ende-leute li[data-lage='frei'] > span:last-child { padding: 1px 5px; }
 }
+/* Auf kleinen Handys zählen die Bilder und ihre Sätze: Vom Schalter für die Steuerung bleiben nur die beiden Knöpfe. Erklärt wird er im Menü. */
+@media (max-height: 700px) {
+  .skj-anleitung .skj-steuer { flex: 0 0 210px; display: block; }
+  .skj-anleitung .skj-steuer > :not(.skj-wahl) { display: none; }
+  .sk .skj-schirm.skj-anleitung .skj-steuer button { min-height: 56px; padding: 0 10px; font-size: 17px; }
+}
+@media (orientation: landscape) and (max-height: 400px) { .sk .skj-schirm.skj-anleitung li svg.sk-figur { width: 80%; margin-inline: auto; } }
 /* Hochkant: Anleitung als Liste, Ergebnis untereinander. */
 @media (orientation: portrait) and (max-width: 600px) {
   .skj-anleitung header { flex-direction: column; align-items: stretch; gap: 8px; text-align: center; }
   .sk .skj-anleitung h2 { font-size: min(34px, 8.6vw); }
-  .sk .skj-schirm > footer button { padding-inline: 12px; font-size: clamp(16px, 5vw, 22px); }
+  .sk .skj-schirm > footer > button { padding-inline: 12px; font-size: clamp(16px, 5vw, 22px); }
+  .skj-anleitung footer { flex-wrap: wrap; }
+  .skj-anleitung .skj-steuer, .skj-schirm.skj-anleitung .skj-steuer { flex: 1 0 100%; }
+  .skj-anleitung footer > button { flex: 1 1 0; }
   .skj-wahl button { flex: 1; }
   .skj-anleitung ol { grid-template-columns: minmax(0, 1fr); align-self: stretch; grid-auto-rows: minmax(0, 1fr); gap: 6px; min-height: 0; }
   .skj-anleitung li { grid-template: minmax(0, 1fr) / 34% minmax(0, 1fr); align-items: center; gap: 12px; min-height: 0; }
@@ -116,3 +124,4 @@
   .skj-preise { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (prefers-reduced-motion: reduce) { .skj-schirm, .skj-schirm * { animation: none !important; } }
+@media (orientation: portrait) and (max-height: 700px) { .skj-anleitung li p { font-size: 16px; line-height: 1.15; } }

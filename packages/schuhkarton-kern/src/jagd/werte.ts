@@ -227,8 +227,7 @@ export const HORCHEN = {
   weite: 83,
   /** So lange, nachdem man sie über sich laufen sah, zählt Stillhalten noch. Darin stecken Leitung und Daumen. */
   nachsicht: 0.2,
-  /** Jeder Zug am Riegel ist so lange zu hören, ein Fehler länger. */
-  zug: 0.4,
+  /** Wer an einem Riegel arbeitet, ist ohnehin zu hören. Nach einem Fehler scheppert es so lange nach, auch wenn er davon weggeht. */
   fehler: 2.5,
 } as const;
 
@@ -386,8 +385,11 @@ export const STREICH = {
   reichweite: 1.1,
   /** So viele gibt es in einer Runde, alle Menschen zusammen, jede Stelle nur einmal. Dazwischen liegt PANNE.ruhe. */
   jeRunde: 2,
-  /** Es klickt, klirrt oder quietscht: So lange ist man danach für die Schallwelle zu hören. */
-  laut: 1.5,
+  /**
+   * Es klickt, klirrt oder quietscht: So lange ist man danach für die Schallwelle zu hören. Der Druck selbst dauert nur einen Augenblick;
+   * horcht das Alien in dem Moment, soll die Welle einen trotzdem noch finden, auch zwei Zimmer weiter.
+   */
+  laut: 3,
 } as const;
 /** Wie jede Panne stört. Sechs Arten für zwölf Spiele: Sonst müsste man für jede eine neue Regel lernen. */
 export const STOERT: Record<SpielArt, Stoerung> = {

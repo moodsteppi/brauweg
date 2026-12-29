@@ -10,7 +10,7 @@
  *    Takten und Bestätigungen; ohne das läge die Figur nach jedem verspäteten Paket bis zu drei Schritte zu weit vorn.
  *  - Eine Abweichung verschwindet weich. Was davon übrig bleibt, misst `messung`.
  */
-import { amHohenVorbei, festmacher } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { amHohenVorbei, festmacher, GRUND, klemme } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { menschSchritt, wirdGefuehrt, type Vorfall } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import type { Aktion, AlienSicht, Eingabe, Lauffigur, Punkt, Punkt3, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { ALIEN, DT, PANNE, STOERT } from '@brauweg/schuhkarton-kern/jagd/werte';
@@ -221,17 +221,20 @@ const NACHGEBEN = 0.5;
 const UNEINS = { gefuehrt: 0.3, frei: 0.05 } as const;
 /** So lange wartet sie nach dem Schlagknopf auf die Antwort des Servers. */
 const FAUSTFRIST = 0.5;
+/** Weiter (m) läuft ihr das Ziel nicht voraus, wenn der Stick sie schiebt: Sonst glitte sie nach dem Loslassen noch weiter. */
+const LEINE = 0.6;
 
 /** Was die Hand laut Server gerade tut. */
 export type Handstand = Pick<AlienSicht, 'anlauf' | 'schlag' | 'traegt' | 'haelt' | 'pannen'>;
 
 /**
- * Die eigene Hand folgt dem Finger sofort. Nur waagerecht: Die Höhe ergibt sich aus der Fläche darunter, und sobald sie
+ * Die eigene Hand folgt dem Finger oder dem Stick sofort. Nur waagerecht: Die Höhe ergibt sich aus der Fläche darunter, und sobald sie
  * zupackt oder zuschlägt, zählt allein der Server.
  */
 export class Handfuehrung {
   private ziel: Punkt | null = null;
   private gefuehrt = false;
+  private schiebt = false;
   private ort: Punkt | null = null;
   private gesendet: Punkt | null = null;
   /**
@@ -244,12 +247,29 @@ export class Handfuehrung {
   /** 0: der Finger hat recht, 1: der Server. */
   private nach = 0;
 
-  neu(): void { this.ziel = this.ort = this.gesendet = this.auftrag = null; this.gefuehrt = false; this.rest = this.still = this.nach = 0; }
+  neu(): void { this.ziel = this.ort = this.gesendet = this.auftrag = null; this.gefuehrt = this.schiebt = false; this.rest = this.still = this.nach = 0; }
 
   get wohin(): Punkt | null { return this.ziel; }
 
   fuehre(p: Punkt): void { this.ziel = p; this.gefuehrt = true; }
   loslassen(): void { this.gefuehrt = false; }
+  /**
+   * Je Bild einmal: Der Stick schiebt sie in diese Richtung, so schnell, wie er ausschlägt. Das Ziel läuft ihr ein kleines Stück voraus und wartet,
+   * bis sie nachkommt. So bleibt es auch in einem Schrank nicht hängen: Ist das Ziel über die Mitte hinaus, springt sie auf die andere Seite.
+   */
+  schiebe(r: Punkt, dt: number): void {
+    if (Math.hypot(r.x, r.z) < 1e-3) {
+      if (this.schiebt && this.ort) { this.ziel = { ...this.ort }; this.gefuehrt = false; }
+      this.schiebt = false;
+      return;
+    }
+    // Wer eben getippt hat, will erst dorthin.
+    if (this.auftrag || !this.ort) return;
+    const von = this.schiebt && this.ziel ? this.ziel : this.ort, weg = ALIEN.handTempo * Math.min(dt, HOECHSTENS_NACHHOLEN);
+    this.schiebt = this.gefuehrt = true;
+    const an = amHohenVorbei(von);
+    this.ziel = Math.hypot(an.x - this.ort.x, an.z - this.ort.z) > LEINE ? { ...von } : { x: klemme(von.x + r.x * weg, GRUND.x0, GRUND.x1), z: klemme(von.z + r.z * weg, GRUND.z0, GRUND.z1) };
+  }
   /** Schießt sofort hin; liefert die Stelle, wie sie hinausgeht. */
   greife(p: Punkt, voll: boolean): Punkt {
     const ort = gerundet(p);

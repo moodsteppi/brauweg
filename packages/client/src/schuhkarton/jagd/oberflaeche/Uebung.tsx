@@ -10,7 +10,11 @@ import { t } from '../../../i18n';
 import { tf } from '../../../i18n/einsetzen';
 import { fuehle } from '../../oberflaeche/fuehlbar';
 import { Knackspiel } from '../knackspiel/Knackspiel';
-import { AlienBuehne, MenschBuehne, type Kamera } from './Buehne';
+import type { Zeiger } from '../eingabe/alien';
+import { menschZeigt } from '../eingabe/mensch';
+import { Nachlauf } from '../eingabe/nachlauf';
+import { useSteuerung } from '../eingabe/steuerung';
+import { AlienBuehne, MenschBuehne, zeigtAuf, type Kamera } from './Buehne';
 import type { Ton } from './hinweis';
 import './jagd.css';
 import './rahmen.css';
@@ -91,12 +95,26 @@ function MenschSeite({ danachSpiel, onNochmal, onFertig }: Seite): ReactNode {
   };
   const eingabe = useRef({ springen: false, unten: new Set<string>(), stick: null as null | { id: number; x: number; y: number; dx: number; dy: number } });
   const kamera = useRef<Kamera | null>(null);
+  // Dem Finger nach, wenn man so steuert: dieselbe Eingabe wie im Spiel, nur rechnet die flache Bühne die Stelle um.
+  const mitFinger = useSteuerung('mensch') === 'finger', [lauf] = useState(() => new Nachlauf()), finger = useRef<Zeiger | null>(null);
+  const zeigt = (z: Zeiger): ReturnType<typeof zeigtAuf> | null => kamera.current && zeigtAuf(buehne.current!, kamera.current, z, u.figur);
+  useEffect(() => {
+    if (!mitFinger) return;
+    const e = menschZeigt(buehne.current!, {
+      drehen: () => undefined,
+      zeiger: (z) => { finger.current = z; },
+      geheZu: (z) => { const p = zeigt(z); if (p) lauf.geheZu(p); },
+    });
+    return () => { e.entsorgen(); lauf.halt(); };
+  }, [mitFinger]);
   useLauf((dt) => {
     const { springen, unten, stick } = eingabe.current;
     let x = 0, z = 0;
     for (const code of unten) { x += LAUFTASTEN[code]![0]; z += LAUFTASTEN[code]![1]; }
     if (stick) { x = stick.dx / STICK; z = stick.dy / STICK; }
     const l = Math.max(1, Math.hypot(x, z));
+    if (x || z || u.gang) lauf.halt();
+    else if (mitFinger) ({ x, z } = lauf.richtung(u.figur, finger.current && zeigt(finger.current), false, dt));
     u.schritt(dt, { x: x / l, z: z / l, springen });
   });
   useWeiter(u.n);
@@ -124,19 +142,19 @@ function MenschSeite({ danachSpiel, onNochmal, onFertig }: Seite): ReactNode {
     <Rahmen rolle="mensch" n={u.n} von={u.aufgaben.length} zeit={u.zeit} ausgang={u.ausgang} danachSpiel={danachSpiel} onNochmal={onNochmal} onFertig={onFertig} satz={satz} ton={ton}>
       <div ref={buehne} className="skj-buehne" role="img" aria-label={t('schuhkarton.jagd.uebung.buehne')}
         onPointerDown={(e) => {
-          if (eingabe.current.stick || e.button > 0) return;
+          if (mitFinger || eingabe.current.stick || e.button > 0) return;
           try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* Der Finger ist schon wieder weg. */ }
           eingabe.current.stick = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0 };
         }}
         onPointerMove={(e) => { const s = eingabe.current.stick; if (s?.id === e.pointerId) { s.dx = e.clientX - s.x; s.dy = e.clientY - s.y; } }}
         onLostPointerCapture={(e) => { if (eingabe.current.stick?.id === e.pointerId) eingabe.current.stick = null; }}
         onPointerUp={(e) => { if (eingabe.current.stick?.id === e.pointerId) eingabe.current.stick = null; }}>
-        <MenschBuehne u={u} kamera={kamera} />
+        <MenschBuehne u={u} kamera={kamera} ziel={lauf.ziel} />
       </div>
       {stelle && <Knackspiel stelle={stelle} zeit={zeit} schicke={knacke} onWeg={laufeWeg} />}
       {!u.ausgang && !stelle && (
         <div className="skj-ebene">
-          <Stickbild dx={stick?.dx ?? 0} dy={stick?.dy ?? 0} />
+          {!mitFinger && <Stickbild dx={stick?.dx ?? 0} dy={stick?.dy ?? 0} />}
           <MenschKnoepfe mensch={{ tat, frei: tat.art !== 'unterwegs' }} onTun={tun} onSpringen={springen} />
         </div>
       )}

@@ -8,12 +8,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { setzeSprachwahl } from '../../../i18n';
 import { frischeSicht, insGlas, istFrei } from '../proben/spielbilder';
+import { holeSteuerung, setzeSteuerung, vergissSteuerung } from '../eingabe/steuerung';
 import { Anleitung } from './Anleitung';
 import { Ergebnis, auszeichnungen } from './Ergebnis';
 import { Uebung } from './Uebung';
 import { UEBUNGSZEIT } from './uebungslauf';
 
-beforeEach(() => { localStorage.clear(); setzeSprachwahl('de'); });
+beforeEach(() => { localStorage.clear(); vergissSteuerung(); setzeSprachwahl('de'); });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 describe('Anleitung', () => {
@@ -84,6 +85,40 @@ describe('Übung', () => {
     expect(griff()).toBe(gezogen);
     finger('pointerup', buehne, 1, 140); bild();
     expect(griff()).toBe('translate(0px, 0px)');
+  });
+});
+
+describe('Steuerung in Anleitung und Übung', () => {
+  const uhr = (): void => { vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] }); };
+  const bilder = (ms: number): void => { act(() => { vi.advanceTimersByTime(ms); }); };
+  const finger = (art: string, clientX: number, clientY: number): void => { fireEvent(document.querySelector('.skj-buehne')!, new PointerEvent(art, { bubbles: true, cancelable: true, pointerId: 1, pointerType: 'touch', clientX, clientY })); };
+
+  it('die Anleitung stellt immer die Rolle um, die man gerade liest', () => {
+    render(<Anleitung rolle="mensch" danachSpiel={false} onFertig={() => undefined} />);
+    const an = (): string => screen.getByRole('radiogroup', { name: 'Steuerung' }).querySelector('[aria-checked="true"]')!.textContent!;
+    expect(an()).toBe('Stick');
+    fireEvent.click(screen.getByRole('radio', { name: 'Alien' })); expect(an()).toBe('Finger');
+    fireEvent.click(screen.getByRole('radio', { name: 'Stick' })); expect(an()).toBe('Stick');
+    expect([holeSteuerung('mensch'), holeSteuerung('alien')]).toEqual(['stick', 'stick']);
+  });
+  it('Mensch: Mit dem Finger läuft die Figur in der Übung zu ihm hin, und der gemalte Stick ist weg', () => {
+    setzeSteuerung('mensch', 'finger'); uhr();
+    render(<Uebung rolle="mensch" onFertig={() => undefined} />);
+    expect(document.querySelector('.skj-stick')).toBeNull();
+    // Der Schatten unter der Figur hängt an ihr.
+    const ort = (): number => Number(/translate\(([-\d.]+)/.exec(document.querySelector('.skj-buehne ellipse[rx="30"][ry="9"]')!.parentElement!.getAttribute('transform')!)![1]);
+    bilder(100); const vorher = ort();
+    // Ohne Maße rechnet die Bühne mit zwei mal eins; ganz rechts ist damit weit vor ihr. Gezogen, sonst wäre es ein Tipp, und sie liefe weiter.
+    finger('pointerdown', 1.9, 0.6); finger('pointermove', 30, 0.6); bilder(700); const weiter = ort(); expect(weiter).toBeGreaterThan(vorher + 100);
+    finger('pointerup', 30, 0.6); bilder(400); const steht = ort(); bilder(400); expect(ort()).toBeCloseTo(steht, 0);
+  });
+  it('Alien: Mit dem Stick schieben auch die Tasten die Hand', () => {
+    setzeSteuerung('alien', 'stick'); uhr();
+    render(<Uebung rolle="alien" onFertig={() => undefined} />);
+    const bild = (): string => document.querySelector('.skj-buehne svg')!.innerHTML;
+    bilder(300); const vorher = bild(); bilder(100);
+    fireEvent.keyDown(window, { code: 'KeyD', key: 'd' }); bilder(300); fireEvent.keyUp(window, { code: 'KeyD', key: 'd' });
+    expect(bild()).not.toBe(vorher); expect(document.querySelector('.skj-buehne')!.getAttribute('data-steuerung')).toBe('stick');
   });
 });
 

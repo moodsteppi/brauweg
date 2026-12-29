@@ -13,6 +13,7 @@
  *   Befreite und eine Grenze fürs Bewachen des Glases. Zahlen: bots/werte.ts.
  */
 import { AUSGAENGE, GRUND, INNEN, STATIONEN, drinnen, freieSicht, klemme } from '../arena.js';
+import { amWerk } from '../horchen.js';
 import { richtungsWinkel } from '../krach.js';
 import { LOECHER, tunnelBei } from '../tunnel.js';
 import { alleSchluessel, vorPanne } from '../tun.js';
@@ -230,7 +231,7 @@ export const botAlienMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => ()
     let bester: MenschSicht | null = null, wert = Infinity;
     for (const f of s.menschen) {
       if (!greifbar(f) || (m.schont.get(f.id) ?? 0) > k.zeit || (k.zeit < m.meidetBis && amVollenGlas(s, f))) continue;
-      const w = weit(f, s.alien.hand) - (drinnen(f) ? 0 : JAGD.draussen) - (f.zustand === 'knackt' || f.zustand === 'befreit' ? JAGD.knackt : 0)
+      const w = weit(f, s.alien.hand) - (drinnen(f) ? 0 : JAGD.draussen) - (amWerk(f.zustand) ? JAGD.knackt : 0)
         + (m.ziel !== f.id ? 0 : k.zeit - m.zielSeit > JAGD.geduld ? 5 : -1.5);
       if (w < wert) { wert = w; bester = f; }
     }

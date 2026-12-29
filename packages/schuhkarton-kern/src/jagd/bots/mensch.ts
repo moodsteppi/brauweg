@@ -16,7 +16,7 @@ import { ABLAGEN, AUSGAENGE, DURCHGAENGE, GLASMASS, KAESTEN, KASTENMASS, STREICH
 import { wirdGefuehrt } from '../bewegung.js';
 import { schlagUm, zeigtStelle } from '../glasspiel.js';
 import { GARTENTORE, drinnen, tormitte } from '../grund.js';
-import { wellenankunft } from '../horchen.js';
+import { amWerk, wellenankunft } from '../horchen.js';
 import { untenDrin } from '../tunnel.js';
 import { alleSchluessel, hatWerkzeug, streicheAus } from '../tun.js';
 import type { BotKontext, DurchgangZustand, Flaeche, GlasNr, Lauffigur, MenschSicht, Punkt, Punkt3, RegelteilFabrik, Sicht } from '../typen.js';
@@ -152,14 +152,17 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
     return true;
   }
 
-  /** Gleich läuft die Schallwelle über ihn hinweg: stehen bleiben und die Finger vom Riegel. Im Versteck findet sie ihn ohnehin nicht, unten und im Garten hilft Stillhalten nichts. */
+  /**
+   * Gleich läuft die Schallwelle über ihn hinweg: einen leisen Schritt weg vom Riegel, denn dort hörte sie ihn immer, und stehen bleiben. Im
+   * Versteck findet sie ihn ohnehin nicht, unten und im Garten hilft Stillhalten nichts.
+   */
   function still(b: Bild): boolean {
     const { s, ich, f, m, k } = b, w = s.alien.horcht;
     if (!w || ich.geheim?.verdeckt || !drinnen(ich) || f.gang || f.hochzug || f.schlupf || !f.amBoden) return false;
     if (m.welle?.seit !== w.seit) m.welle = { seit: w.seit, haelt: k.zufall() < st.haeltStill };
     const da = wellenankunft(w, ich);
     if (!m.welle.haelt || k.zeit < da - STILL.vorher || k.zeit > da + HORCHEN.nachsicht + STILL.nachher) return false;
-    steh(b);
+    if (amWerk(ich.zustand)) laufe(b, -Math.sin(f.winkel) * STILL.schritt, -Math.cos(f.winkel) * STILL.schritt); else steh(b);
     return true;
   }
 
@@ -370,7 +373,7 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
     if (v.art === 'fort') { steh(b); return imLicht(b, ich) || k.zeit < m.wartetBis; }
     // Alle Schlüssel sind da, während er noch am letzten Kästchen sitzt: weiter zum Ausgang.
     const vorbei = v.art === 'schluessel' && alleSchluessel(s.schluessel);
-    if (!vorbei && (ich.zustand === 'knackt' || ich.zustand === 'befreit')) { steh(b); knacke(b); return true; }
+    if (!vorbei && amWerk(ich.zustand)) { steh(b); knacke(b); return true; }
     if (v.art === 'hinaus' && m.kennt.get(v.nr) === 'zu') return false;
     if (hatGesehen(b, v)) return false;
     if (v.art === 'schluessel' && (s.kaesten[v.nr]!.zustand !== 'zu' || alleSchluessel(s.schluessel))) return false;
@@ -411,7 +414,7 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
     // Draußen zählt nur noch das Tor.
     if (imGarten(ich) && m.vorhaben?.art !== 'tor') { verwerfe(m); m.neuUm = 0; }
     if (flucht(b) || still(b)) return;
-    const gebunden = m.uebergangSeit !== null || f.hochzug !== null || f.gang !== null || f.schlupf !== null || !f.amBoden, arbeitet = ich.zustand === 'knackt' || ich.zustand === 'befreit';
+    const gebunden = m.uebergangSeit !== null || f.hochzug !== null || f.gang !== null || f.schlupf !== null || !f.amBoden, arbeitet = amWerk(ich.zustand);
     // Kommt das Licht, entscheidet er sofort neu, sonst hin und wieder. Auch, wenn ihm eben das Versteck weggenommen wurde.
     // Mitten im Knacken nur dann, oder wenn es sich erledigt hat: Ohne Vorhaben säße er sonst bis zum Schluss an einem Kästchen, das niemand mehr braucht.
     const hell = imLicht(b, ich), ertappt = hell && k.zeit - m.gesuchtUm > WEGE.bedenken && (m.vorhaben?.art !== 'fort' || (m.weg.length === 0 && !ich.geheim?.verdeckt));

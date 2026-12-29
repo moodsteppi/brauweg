@@ -1,14 +1,14 @@
 /** Horchen: Die Welle läuft durchs ganze Haus und verrät, wer sich gerade bewegt. Stillhalten und Verstecke helfen dagegen; unter dem Boden spürt es jeden. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DINGE, KAESTEN, TIEFE } from '../src/jagd/arena.js';
+import { DINGE, GLAESER, KAESTEN, TIEFE } from '../src/jagd/arena.js';
 import { wellenankunft, wellenweite } from '../src/jagd/horchen.js';
 import type { Runde } from '../src/jagd/runde.js';
 import { LOECHER } from '../src/jagd/tunnel.js';
 import type { EreignisSicht, Mensch, Punkt3, SpielArt } from '../src/jagd/typen.js';
 import { versetze } from '../src/jagd/welt.js';
 import { DT, HORCHEN, KNACKEN, MENSCH, PANNE, TAKT } from '../src/jagd/werte.js';
-import { falscherZug, gib, handUeber, knackeBis, raeumeAus, repariere, runde, rundeMitAlien, takte } from './jagd-hilfe.js';
+import { falscherZug, gib, handUeber, raeumeAus, repariere, runde, rundeMitAlien, takte } from './jagd-hilfe.js';
 import { bis, stufe } from './jagd-spiele-hilfe.js';
 
 const horche = (r: Runde): boolean => r.handeln(0, { art: 'horchen' });
@@ -85,7 +85,7 @@ test('Im Versteck, in der Hand und im Glas meldet sie niemanden', () => {
   }
 });
 
-test('Am Riegel ist jeder Zug zu hören und ein Fehler lange; wer die Finger davon lässt, ist gleich wieder still', () => {
+test('Wer an einem Riegel sitzt, den hört es, auch wenn er den Daumen ruhen lässt; ein leiser Schritt davon weg genügt, nur ein Fehler klingt nach', () => {
   const k = KAESTEN[1]!;
   /** Einer knackt; `tu` läuft in jedem Takt mit der Zeit, bis die Welle da ist. */
   const horcheAmKasten = (tu: (r: Runde, rest: number) => void): number => {
@@ -99,11 +99,24 @@ test('Am Riegel ist jeder Zug zu hören und ein Fehler lange; wer die Finger dav
     return echos(r).length;
   };
   const fehler = (r: Runde): void => { const { knack } = r.welt.menschen[0]!; r.handeln(1, { art: 'knack', nr: knack!.nr + 1, zug: falscherZug(knack!.aufgabe, r.welt.zeit)! }); };
-  assert.equal(horcheAmKasten(() => {}), 0, 'nur davorstehen');
-  let einmal = false;
-  assert.equal(horcheAmKasten((r, rest) => { if (!einmal && rest < HORCHEN.fehler - 0.5) { einmal = true; fehler(r); } }), 1, 'ein Fehler eine ganze Weile vorher');
-  const nachZug = (vorher: number): number => { let schon = false; return horcheAmKasten((r, rest) => { if (!schon && rest < vorher) { schon = true; knackeBis(r, [1], () => r.welt.kaesten[k.nr]!.fortschritt > 0, 20); } }); };
-  assert.equal(nachZug(1.6), 0, 'der letzte Zug ist lange her');
+  /** Ein Takt mit halbem Stick, dann nichts mehr. */
+  const einmal = (vorher: number, tu: (r: Runde) => void): ((r: Runde, rest: number) => void) => { let schon = false; return (r, rest) => { if (!schon && rest < vorher) { schon = true; tu(r); } }; };
+  const weg = (r: Runde): void => { r.handeln(1, { art: 'laufen', x: 0, z: -0.4, springen: false }); r.schritt(); r.handeln(1, { art: 'laufen', x: 0, z: 0, springen: false }); };
+  assert.equal(horcheAmKasten(() => {}), 1, 'sitzt nur davor und wartet ab');
+  assert.equal(horcheAmKasten(einmal(0.4, weg)), 0, 'rechtzeitig losgelassen');
+  assert.equal(horcheAmKasten(einmal(HORCHEN.fehler - 0.5, (r) => { fehler(r); weg(r); })), 1, 'Fehler, dann losgelassen: Es scheppert noch nach');
+});
+
+test('Auch wer gerade jemanden aus dem Glas holt, ist zu hören', () => {
+  const g = GLAESER[0]!, { r, f } = lage({ x: g.x + 1.6, y: 0, z: g.z }, 2), anderer = r.welt.menschen[1]!;
+  handUeber(r, { x: 58, z: 6 });
+  Object.assign(anderer, { imGlas: 0, zustand: 'im_glas', x: g.x, z: g.z });
+  r.welt.glaeser[0]!.insassen.push(anderer.id);
+  assert.ok(r.handeln(1, { art: 'tun' }));
+  r.schritt();
+  assert.equal(f.zustand, 'befreit');
+  welle(r);
+  assert.deepEqual(echos(r).map((e) => e.mensch), [f.id]);
 });
 
 test('Scheppert es am Riegel, erfährt es das Alien ohne Ort, und nur, wenn es ihn nicht ohnehin sieht', () => {

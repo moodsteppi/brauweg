@@ -310,7 +310,7 @@ export interface Mensch extends Lauffigur {
   verdeckt: boolean;
   /** In eine Lache getreten: So viele Tritte sind noch satt, 0 = sauber. */
   sohle: number;
-  /** So lange ist zu hören, was er am Riegel tut: Eine Schallwelle findet ihn dann, auch wenn er steht. */
+  /** So lange klingt nach, was er angestellt hat (Fehler am Riegel, Streich, Krachmacher): Eine Schallwelle findet ihn dann, auch wenn er steht. */
   lautBis: number;
 }
 

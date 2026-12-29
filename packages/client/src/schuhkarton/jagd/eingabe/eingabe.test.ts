@@ -4,8 +4,9 @@ import { FEST } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { menschSchritt, neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import { DT, MENSCH } from '@brauweg/schuhkarton-kern/jagd/werte';
 
-import { alienEingabe, TIPP_MS, TIPP_PX, type AlienEingabe, type Zeiger } from './alien';
-import { laufAb, LEISE, menschEingabe, type MenschEingabe } from './mensch';
+import { alienEingabe, alienStick, TIPP_MS, TIPP_PX, type AlienEingabe, type Zeiger } from './alien';
+import { laufAb, menschEingabe, menschZeigt, type MenschEingabe, type MenschZeigt } from './mensch';
+import { LEISE } from './stick';
 
 let flaeche: HTMLElement;
 /** jsdom kennt keine Zeigerdaten an allen Ereignissen; hier zählen nur diese Felder. */
@@ -27,7 +28,7 @@ beforeEach(() => {
 });
 afterEach(() => { vi.useRealTimers(); document.body.replaceChildren(); });
 
-describe('Mensch', () => {
+describe('Mensch mit dem Stick', () => {
   let e: MenschEingabe, blick: { x: number; y: number };
   beforeEach(() => {
     blick = { x: 0, y: 0 };
@@ -132,7 +133,115 @@ describe('Mensch', () => {
   });
 });
 
-describe('Alien', () => {
+describe('Mensch, der dem Finger nachläuft', () => {
+  let e: MenschZeigt, blick: { x: number; y: number }, finger: Zeiger | null, hin: Zeiger[];
+  beforeEach(() => {
+    blick = { x: 0, y: 0 }; finger = null; hin = [];
+    e = menschZeigt(flaeche, { drehen: (x, y) => { blick.x += x; blick.y += y; }, zeiger: (z) => { finger = z; }, geheZu: (z) => { hin.push(z); } });
+  });
+  afterEach(() => e.entsorgen());
+  const maus = (art: string, x: number, y: number, mehr: Partial<PointerEvent>): void => zeiger(art, 1, x, y, { pointerType: 'mouse', ...mehr });
+
+  it('der erste Finger führt, egal wo er liegt, ein zweiter dreht den Blick', () => {
+    zeiger('pointerdown', 1, 700, 200); expect(finger).toEqual({ x: 700, y: 200 });
+    vi.advanceTimersByTime(TIPP_MS * 2);
+    zeiger('pointerdown', 2, 200, 100); zeiger('pointermove', 2, 230, 90);
+    expect(blick).toEqual({ x: 30, y: -10 }); expect(finger).toEqual({ x: 700, y: 200 });
+    zeiger('pointermove', 1, 600, 210); expect(finger).toEqual({ x: 600, y: 210 }); expect(blick.x).toBe(30);
+    zeiger('pointerup', 1, 600, 210); expect(finger).toBeNull();
+    // Der zweite führt danach nicht plötzlich: Er dreht weiter.
+    zeiger('pointermove', 2, 240, 90); expect(finger).toBeNull(); expect(blick.x).toBe(40);
+  });
+  it('kurz getippt schickt sie dorthin, wo er aufsetzte; länger gehalten oder gezogen heißt danach stehen bleiben', () => {
+    zeiger('pointerdown', 1, 300, 200); zeiger('pointermove', 1, 304, 203); zeiger('pointerup', 1, 304, 203);
+    expect(hin).toEqual([{ x: 300, y: 200 }]); expect(finger).toBeNull();
+    zeiger('pointerdown', 1, 300, 200); vi.advanceTimersByTime(TIPP_MS * 2); zeiger('pointerup', 1, 300, 200);
+    zeiger('pointerdown', 1, 300, 200); zeiger('pointermove', 1, 300 + TIPP_PX * 2, 200); zeiger('pointerup', 1, 300, 200);
+    expect(hin).toHaveLength(1);
+  });
+  it('zwei Finger zugleich drehen nur: So sieht man sich aus dem Versteck um, ohne herauszulaufen', () => {
+    zeiger('pointerdown', 1, 300, 200); zeiger('pointerdown', 2, 500, 200);
+    expect(finger).toBeNull();
+    zeiger('pointermove', 2, 520, 200); zeiger('pointermove', 1, 320, 200);
+    expect(blick.x).toBe(20); expect(finger).toBeNull();
+    zeiger('pointerup', 1, 320, 200); zeiger('pointerup', 2, 520, 200); expect(hin).toEqual([]);
+  });
+  it('mit der Maus führt die linke Taste und die rechte dreht, auch beide zugleich', () => {
+    maus('pointermove', 400, 200, { button: -1, buttons: 0 }); expect(finger).toBeNull();
+    maus('pointerdown', 400, 200, { button: 0, buttons: 1 }); expect(finger).toEqual({ x: 400, y: 200 });
+    vi.advanceTimersByTime(TIPP_MS * 2);
+    maus('pointermove', 400, 200, { button: 2, buttons: 3 }); maus('pointermove', 440, 200, { button: -1, buttons: 3 });
+    expect(blick.x).toBe(40); expect(finger).toEqual({ x: 440, y: 200 });
+    maus('pointermove', 440, 200, { button: 0, buttons: 2 }); expect(finger).toBeNull();
+    maus('pointermove', 450, 200, { button: -1, buttons: 2 }); expect(blick.x).toBe(50); expect(finger).toBeNull();
+    maus('pointerup', 450, 200, { button: 2, buttons: 0 }); maus('pointermove', 480, 200, { button: -1, buttons: 0 });
+    expect(blick.x).toBe(50); expect(hin).toEqual([]);
+  });
+  it('ein Finger, der von der Karte kommt, führt sofort, und WASD läuft auch so', () => {
+    laufAb(flaeche, { pointerId: 4, pointerType: 'touch', isPrimary: true }, { x: 700, y: 300 });
+    zeiger('pointermove', 4, 640, 300); expect(finger).toEqual({ x: 640, y: 300 });
+    taste('keydown', 'KeyW'); expect(e.richtung()).toEqual({ rechts: 0, vor: 1 });
+  });
+  it('verlorenes Fenster und Aufräumen lassen alles los', () => {
+    zeiger('pointerdown', 1, 300, 200); taste('keydown', 'KeyW');
+    window.dispatchEvent(new Event('blur'));
+    expect(finger).toBeNull(); expect(e.richtung()).toEqual({ rechts: 0, vor: 0 });
+    zeiger('pointerdown', 1, 300, 200); e.entsorgen(); expect(finger).toBeNull();
+    zeiger('pointerdown', 2, 300, 200); expect(finger).toBeNull();
+  });
+});
+
+describe('Alien mit dem Stick', () => {
+  let e: AlienEingabe, getan: string[], mensch: Zeiger | null;
+  beforeEach(() => {
+    getan = []; mensch = null;
+    e = alienStick(flaeche, {
+      greife: (z) => getan.push(`greift ${z.x} ${z.y}`), schlage: () => getan.push('schlägt'),
+      aufMensch: (z) => mensch !== null && Math.hypot(z.x - mensch.x, z.y - mensch.y) < 40, uebersicht: (an) => getan.push(an ? 'Haus' : 'nah'),
+    });
+  });
+  afterEach(() => e.entsorgen());
+  const RUHE = { rechts: 0, vor: 0 };
+
+  it('der linke Daumen schiebt die Hand wie sonst ein Mensch läuft, und Loslassen hält sie an', () => {
+    zeiger('pointerdown', 1, 120, 250); zeiger('pointermove', 1, 220, 250);
+    expect(e.richtung().rechts).toBeCloseTo(1);
+    // Grün hieße leise, und die Hand hört niemand.
+    zeiger('pointermove', 1, 140, 250); expect(flaeche.querySelector('.sk-stick')!.hasAttribute('data-leise')).toBe(false);
+    zeiger('pointerup', 1, 140, 250); expect(e.richtung()).toEqual(RUHE); expect(getan).toEqual([]);
+  });
+  it('rechts greift ein Tipp, auch während links geschoben wird; Ziehen tut dort nichts', () => {
+    zeiger('pointerdown', 1, 120, 250); zeiger('pointermove', 1, 120, 150);
+    zeiger('pointerdown', 2, 600, 200); zeiger('pointerup', 2, 600, 200); expect(getan).toEqual(['greift 600 200']);
+    zeiger('pointerdown', 2, 600, 200); zeiger('pointermove', 2, 700, 200); zeiger('pointerup', 2, 700, 200); expect(getan).toHaveLength(1);
+    expect(e.richtung().vor).toBeCloseTo(1);
+  });
+  it('auf einem Menschen greift rechts schon der Druck; unter dem linken Daumen erst ein Tipp', () => {
+    mensch = { x: 600, y: 200 };
+    zeiger('pointerdown', 2, 600, 200); expect(getan).toEqual(['greift 600 200']); zeiger('pointerup', 2, 600, 200); expect(getan).toHaveLength(1);
+    mensch = { x: 120, y: 250 };
+    zeiger('pointerdown', 1, 120, 250); expect(getan).toHaveLength(1);
+    zeiger('pointermove', 1, 220, 250); zeiger('pointerup', 1, 220, 250); expect(getan).toHaveLength(1);
+    zeiger('pointerdown', 1, 120, 250); zeiger('pointerup', 1, 120, 250); expect(getan.at(-1)).toBe('greift 120 250');
+  });
+  it('am PC schieben WASD oder Pfeile, mit Umschalt langsam, und die Maus klickt nur', () => {
+    taste('keydown', 'ArrowRight'); expect(e.richtung()).toEqual({ rechts: 1, vor: 0 });
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift' })); expect(e.richtung().rechts).toBeLessThan(0.6);
+    taste('keyup', 'ArrowRight');
+    zeiger('pointermove', 1, 500, 100, { pointerType: 'mouse', button: -1 }); expect(e.richtung()).toEqual(RUHE);
+    zeiger('pointerdown', 1, 500, 100, { pointerType: 'mouse', buttons: 1 }); zeiger('pointermove', 1, 500, 100, { pointerType: 'mouse', button: 2, buttons: 3 });
+    flaeche.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, cancelable: true }));
+    expect(getan).toEqual(['greift 500 100', 'schlägt', 'Haus']);
+  });
+  it('gesperrt schweigen Stick und Tasten, und was dabei gehalten wurde, schiebt danach nicht los', () => {
+    zeiger('pointerdown', 1, 120, 250); zeiger('pointermove', 1, 220, 250);
+    e.sperren(true); expect(e.richtung()).toEqual(RUHE);
+    taste('keydown', 'KeyD'); zeiger('pointerdown', 2, 600, 200); zeiger('pointerup', 2, 600, 200);
+    e.sperren(false); zeiger('pointermove', 1, 240, 250); expect(e.richtung()).toEqual(RUHE); expect(getan).toEqual([]);
+  });
+});
+
+describe('Alien mit dem Finger', () => {
   let e: AlienEingabe, stand: Zeiger | null, getan: string[], mensch: Zeiger | null;
   beforeEach(() => {
     stand = null; getan = []; mensch = null;

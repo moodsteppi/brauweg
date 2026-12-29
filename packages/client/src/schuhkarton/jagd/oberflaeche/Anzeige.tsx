@@ -114,7 +114,7 @@ export function Anzeige({ quelle, verbunden, knackt = false, tu, springen, onGre
         {dabei && mensch.versteckt && <p className="skj-versteckt" role="status"><Versteckbild />{t('schuhkarton.jagd.versteckt')}</p>}
         {dabei && !knackt && <MenschKnoepfe mensch={mensch} onTun={tun} onSpringen={huepfen} />}
         {jagt && <AlienKnoepfe alien={alien} onGreifen={greifen} onSchlag={schlag} onHorchen={horchen} onUebersicht={uebersicht} />}
-        {menue && <Menue vibration={vibration} onVibration={setVibration} onZu={() => setMenue(false)} onVerlassen={onVerlassen} />}
+        {menue && <Menue rolle={lage.rolle} vibration={vibration} onVibration={setVibration} onZu={() => setMenue(false)} onVerlassen={onVerlassen} />}
       </div>
     </div>
   );

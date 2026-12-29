@@ -1,11 +1,12 @@
 /**
  * Was ein Mensch tun muss, solange das Alien horcht: Erst läuft eine kleine Welle vorbei, das ist die Vorwarnung. Kurz bevor die große
  * ankommt, heißt es stehen bleiben, und dabei sieht man, ob man gerade zu hören ist. Danach steht da, ob es gut ging.
+ * Wer gerade an einem Schloss oder Glas arbeitet, ist immer zu hören und muss erst loslassen: Er bekommt den Befehl deshalb sofort.
  *
  * Reine Rechnung mit den Regeln des Kerns (horchen.ts); gezeichnet wird in Horchwarnung.tsx.
  */
 import { drinnen } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { wellenankunft } from '@brauweg/schuhkarton-kern/jagd/horchen';
+import { amWerk, wellenankunft } from '@brauweg/schuhkarton-kern/jagd/horchen';
 import { untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { MenschSicht, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { HORCHEN, MENSCH } from '@brauweg/schuhkarton-kern/jagd/werte';
@@ -14,11 +15,11 @@ import type { Echo } from './hinweis';
 
 export interface Horchlage {
   /**
-   * gleich: Sie kommt, lauf noch zu Ende. jetzt: stehen bleiben. finger: dasselbe am Schloss. gut: Sie ist durch und hat einen nicht gefunden.
+   * gleich: Sie kommt, lauf noch zu Ende. jetzt: stehen bleiben. finger: loslassen. gut: Sie ist durch und hat einen nicht gefunden.
    * sicher: im Versteck oder in einem Gang. unten: Dort hilft nichts.
    */
   art: 'gleich' | 'jetzt' | 'finger' | 'gut' | 'sicher' | 'unten';
-  /** Bewegt sich gerade: So fände sie einen. */
+  /** Bewegt sich oder arbeitet gerade: So fände sie einen. */
   laut: boolean;
   /** Welche Welle es ist, und wann sie über einen hinweg ist (Spielzeit, gerundet). */
   welle: number;
@@ -36,14 +37,14 @@ export function horchlage({ zeit, alien, ich: { figur } }: Sicht, ich: MenschSic
   const unten = untenDrin(ich.y);
   // Im Garten sieht es ohnehin jeden: Dort hilft nur rennen.
   if (!unten && ich.gang === null && !drinnen(ich)) return null;
-  const an = wellenankunft(w, ich), durch = an + HORCHEN.nachsicht, laut = ich.tempo > MENSCH.leise || !ich.amBoden || (figur?.hochzug ?? null) !== null;
-  const lage = (art: Horchlage['art']): Horchlage => ({ art, laut: laut && (art === 'gleich' || art === 'jetzt'), welle: w.seit, um: Math.round(durch * 10) / 10 });
+  const an = wellenankunft(w, ich), durch = an + HORCHEN.nachsicht, arbeitet = amWerk(ich.zustand), laut = arbeitet || ich.tempo > MENSCH.leise || !ich.amBoden || (figur?.hochzug ?? null) !== null;
+  const lage = (art: Horchlage['art']): Horchlage => ({ art, laut: laut && (art === 'gleich' || art === 'jetzt' || art === 'finger'), welle: w.seit, um: Math.round(durch * 10) / 10 });
   if (zeit >= durch) {
     const gehoert = echos.some((e) => e.mensch === ich.id && e.um >= w.seit);
     return !gehoert && !unten && zeit >= durch + DANACH[0] && zeit < durch + DANACH[1] ? lage('gut') : null;
   }
   if (unten) return lage('unten');
   if (ich.geheim?.verdeckt || ich.gang !== null) return lage('sicher');
-  if (an - zeit > VORHER) return lage('gleich');
-  return lage(ich.zustand === 'knackt' || ich.zustand === 'befreit' ? 'finger' : 'jetzt');
+  if (arbeitet) return lage('finger');
+  return lage(an - zeit > VORHER ? 'gleich' : 'jetzt');
 }

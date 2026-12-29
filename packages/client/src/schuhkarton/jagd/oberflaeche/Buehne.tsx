@@ -4,7 +4,9 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefO
 import { t } from '../../../i18n';
 import { FARBE, MENSCHFARBE } from '../../farben';
 import { AlienArm, MenschG, type Haltung } from '../../oberflaeche/rahmen/Figuren';
-import { alienEingabe, type Zeiger as Fingerstelle } from '../eingabe/alien';
+import { alienEingabe, alienStick, type Zeiger as Fingerstelle } from '../eingabe/alien';
+import type { Fingerzeig, Nachlauf } from '../eingabe/nachlauf';
+import { useSteuerung } from '../eingabe/steuerung';
 import { WerkzeugG } from './Bilder';
 import { Echo, Ente, Fluchtschild, Fortschritt, Garten, Glas, HAUSFARBE, Kaestchen, Klappe, Lichtschalter, Risse, Schall, Sterne, TINTE, Tisch, Truemmer, Wand, Zeiger } from './Kulisse';
 import { ALIENBREITE, ENTE, FUNDPLATZ, HAUSWAND, LICHTSCHALTER, KASTENPLATZ, MAUSWAND, RIEGEL, STERN, ALIENTISCH, TISCHGLAS, TISCHPLATZ, type AlienUebung, type Figur, type MenschUebung, type Punkt } from './uebungslauf';
@@ -31,6 +33,14 @@ const py = (y: number, z: number): number => -y * 100 - (VORN - z) * TIEFE;
 const HOCH = 600, BREIT = 560;
 
 export interface Kamera { x: number; y: number }
+type Mass = { b: number; h: number };
+const ausschnitt = (m: Mass): Mass => { const h = Math.max(HOCH, (BREIT * m.h) / m.b); return { b: (h * m.b) / m.h, h }; };
+/** Worauf ein Finger auf der Bühne zeigt, wie `Szene.zeigtAuf` im Spiel: auf den Boden in Höhe der Füße, und nie hinter die Wand. */
+export function zeigtAuf(el: Element, k: Kamera, z: Fingerstelle, f: { x: number; y: number; z: number }): Fingerzeig {
+  const r = el.getBoundingClientRect(), m = r.width && r.height ? { b: r.width, h: r.height } : { b: 2, h: 1 }, jePunkt = ausschnitt(m).b / m.b;
+  const x = k.x + (z.x - r.left) * jePunkt, y = k.y + (z.y - r.top) * jePunkt;
+  return { boden: { x: x / 100, z: Math.min(VORN, Math.max(0, VORN + (y + f.y * 100) / TIEFE)) }, weit: Math.hypot(x - px(f.x), y - py(f.y, f.z)) / 100 };
+}
 
 function haltung(u: MenschUebung): Haltung {
   if (!u.gang && !u.figur.amBoden) return 'jubelt';
@@ -51,9 +61,9 @@ function ziel(u: MenschUebung): { x: number; y: number } | null {
 
 const Streifen = ({ von, bis, farbe }: { von: number; bis: number; farbe: string }): ReactNode => Array.from({ length: Math.ceil((bis - von) / 80) }, (_, i) => <rect key={i} x={von + i * 80} y={-2400} width="26" height={2400} fill={farbe} />);
 
-export function MenschBuehne({ u, kamera }: { u: MenschUebung; kamera: RefObject<Kamera | null> & { current: Kamera | null } }): ReactNode {
+export function MenschBuehne({ u, kamera, ziel: hin }: { u: MenschUebung; kamera: RefObject<Kamera | null> & { current: Kamera | null }; ziel: Nachlauf['ziel'] }): ReactNode {
   const flaeche = useRef<SVGSVGElement>(null), mass = useMass(flaeche) ?? { b: 2, h: 1 };
-  const h = Math.max(HOCH, (BREIT * mass.h) / mass.b), bild = { b: (h * mass.b) / mass.h, h };
+  const bild = ausschnitt(mass);
   const f = u.figur, fx = px(f.x), fy = py(f.y, f.z);
   // Weich hinterher. Links von der Mitte, weil es immer nach rechts geht.
   const nx = fx - bild.b * 0.4, ny = fy - bild.h * 0.62, k = kamera.current;
@@ -78,6 +88,7 @@ export function MenschBuehne({ u, kamera }: { u: MenschUebung; kamera: RefObject
       <Wand x={maus} y={mitte + 20} h={2400} loch={150} />
       <Wand x={aussen} y={mitte + 20} h={2400} /><Fluchtschild x={aussen - 74} y={py(2.4, 2)} />
       {['stillhalten', 'werkzeug'].includes(u.aufgabe) && <><ellipse cx={px(FUNDPLATZ.x)} cy={py(0, FUNDPLATZ.z)} rx="46" ry="13" fill={FARBE.senf} fillOpacity="0.6" /><WerkzeugG x={px(FUNDPLATZ.x)} y={py(0.42, FUNDPLATZ.z)} s={1.3} art="schraubenzieher" /></>}
+      {hin && !u.gang && <ellipse cx={px(hin.x)} cy={py(f.amBoden ? f.y : 0, hin.z)} rx="34" ry="11" fill="none" stroke={hin.leise ? FARBE.blattgruen : FARBE.creme} strokeWidth="8" />}
       {!figurHinten && <Kaestchen x={px(KASTENPLATZ.x)} y={py(0, KASTENPLATZ.z) + 8} auf={u.n > 2} />}
 
       <g transform={`translate(${fx} ${fy - wippt})`}>
@@ -140,7 +151,7 @@ function zeigerZu(u: AlienUebung): Punkt | null {
 }
 
 export function AlienBuehne({ u }: { u: AlienUebung }): ReactNode {
-  const flaeche = useRef<HTMLDivElement>(null), mass = useMass(flaeche) ?? { b: ALIEN_B, h: ALIEN_H };
+  const flaeche = useRef<HTMLDivElement>(null), mass = useMass(flaeche) ?? { b: ALIEN_B, h: ALIEN_H }, art = useSteuerung('alien');
   // Dieselbe Eingabe wie im Spiel, nur rechnet hier die flache Bühne den Bildpunkt um: Was hier klappt, klappt auch dort.
   useEffect(() => {
     const el = flaeche.current!;
@@ -148,7 +159,7 @@ export function AlienBuehne({ u }: { u: AlienUebung }): ReactNode {
       const r = el.getBoundingClientRect(), { s, x, y } = lageAuf(r.width && r.height ? { b: r.width, h: r.height } : { b: ALIEN_B, h: ALIEN_H });
       return { x: (z.x - r.left - x) / s / 100, y: (BODEN - (z.y - r.top - y) / s) / 100 };
     };
-    const eingabe = alienEingabe(el, {
+    const eingabe = (art === 'stick' ? alienStick : alienEingabe)(el, {
       zeiger: (z) => { if (z) u.fuehre(ort(z)); },
       greife: (z) => u.greife(ort(z)),
       schlage: () => u.schlage(),
@@ -156,14 +167,15 @@ export function AlienBuehne({ u }: { u: AlienUebung }): ReactNode {
       // Hier ist ohnehin alles zu sehen.
       uebersicht: () => {},
     });
+    u.stick = () => { const { rechts, vor } = eingabe.richtung(); return { x: rechts, y: vor }; };
     return () => eingabe.entsorgen();
-  }, [u]);
+  }, [u, art]);
 
   const { s, x: links, y: oben } = lageAuf(mass), wackelt = u.bebt > 0 ? Math.sin(u.bebt * 70) * 8 : 0;
   const { tisch } = u, hx = u.hand.x * 100, hy = ay(u.hand.y + 0.9 * u.schlaegt), zeiger = zeigerZu(u);
   const imGlas = u.figuren.filter((f) => f.lage === 'glas');
   return (
-    <div ref={flaeche} className="skj-buehne" role="img" aria-label={t('schuhkarton.jagd.uebung.buehne')}>
+    <div ref={flaeche} className="skj-buehne" data-steuerung={art} role="img" aria-label={t('schuhkarton.jagd.uebung.buehne')}>
       <svg className="sk-figur" viewBox={`${-links / s} ${-oben / s} ${mass.b / s} ${mass.h / s}`} preserveAspectRatio="xMidYMid meet" aria-hidden="true">
         <g transform={`translate(${wackelt} ${Math.abs(wackelt) / 2})`}>
           <rect x={-2000} y={-2400} width={6000} height={3000} fill={HAUSFARBE.tapete} />

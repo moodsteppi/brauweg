@@ -7,6 +7,7 @@ import { t } from '../../../i18n';
 import './jagd.css';
 import './rahmen.css';
 import { LERNBILDER } from './Lernbilder';
+import { Steuerungswahl } from './Steuerungswahl';
 import { Uebung } from './Uebung';
 
 const ROLLEN = ['mensch', 'alien'] as const;
@@ -45,6 +46,7 @@ export function Anleitung({ rolle: erste, danachSpiel, onFertig }: {
         {LERNBILDER[rolle].map((bild, i) => <li key={i}>{bild}<p>{t(`schuhkarton.jagd.anleitung.${rolle}.${i + 1}`)}</p></li>)}
       </ol>
       <footer>
+        <Steuerungswahl rolle={rolle} />
         <button type="button" onClick={onFertig}>{danachSpiel ? t('schuhkarton.losSpielen') : t('schuhkarton.fertig')}</button>
         <button type="button" className="sk-haupt" onClick={() => setUebt(true)}>{t('schuhkarton.jagd.anleitung.ueben')}</button>
       </footer>

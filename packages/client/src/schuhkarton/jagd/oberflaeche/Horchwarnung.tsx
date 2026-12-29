@@ -28,7 +28,7 @@ export function Horchwarnung({ quelle, lage: { art, laut, um, welle } }: { quell
     male();
     return () => cancelAnimationFrame(bild);
   }, [quelle, welle]);
-  const satz = t(`schuhkarton.jagd.horcht.${art}`), dazu = befehl ? t(laut ? 'schuhkarton.jagd.horcht.laut' : art === 'finger' ? 'schuhkarton.jagd.horcht.still.finger' : 'schuhkarton.jagd.horcht.still') : null;
+  const satz = t(`schuhkarton.jagd.horcht.${art}`), dazu = befehl ? t(laut ? 'schuhkarton.jagd.horcht.laut' : 'schuhkarton.jagd.horcht.still') : null;
   return (
     <div className="skj-horcht" data-art={art} data-laut={laut || undefined}>
       <p role="alert">

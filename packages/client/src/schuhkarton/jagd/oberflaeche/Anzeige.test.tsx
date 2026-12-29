@@ -9,6 +9,7 @@ import { setzeSprachwahl } from '../../../i18n';
 import de from '../../../i18n/de/schuhkarton-jagd';
 import en from '../../../i18n/en/schuhkarton-jagd';
 import { vergissVibration } from '../../oberflaeche/fuehlbar';
+import { holeSteuerung, vergissSteuerung } from '../eingabe/steuerung';
 import { SPIELBILDER, alleSchluessel, bildsicht, insGlas, istFrei, kaputt, kenntAusgaenge, pflicht, vor, werkzeug, type Bildname } from '../proben/spielbilder';
 import { Anzeige } from './Anzeige';
 import { STILLE, type Gehoert } from './hinweis';
@@ -180,6 +181,20 @@ describe('Menü', () => {
     taste('Escape'); expect(screen.queryByRole('dialog')).toBeNull();
     taste('Escape'); fireEvent.click(knopf('Weiterspielen')); expect(screen.queryByRole('dialog')).toBeNull();
   });
+  it.each([['mensch', 'Stick', 'Finger', /läufst dem Finger nach/], ['alien', 'Finger', 'Stick', /Daumen schiebt die Hand/]] as const)('stellt die Steuerung der eigenen Rolle um: %s', (rolle, vorher, nachher, satz) => {
+    localStorage.clear(); vergissSteuerung();
+    zeige(rolle); taste('Escape');
+    const wahl = (name: string): HTMLElement => screen.getByRole('radio', { name });
+    expect(wahl(vorher).getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(wahl(nachher));
+    expect(wahl(nachher).getAttribute('aria-checked')).toBe('true'); expect(wahl(vorher).getAttribute('aria-checked')).toBe('false'); screen.getByText(satz);
+    expect([holeSteuerung('mensch'), holeSteuerung('alien')]).toEqual(rolle === 'mensch' ? ['finger', 'finger'] : ['stick', 'stick']);
+    // Pfeile auf dem Schalter schieben nicht auch noch die Figur.
+    const gehoert = vi.fn(); window.addEventListener('keydown', gehoert);
+    fireEvent.keyDown(wahl(nachher), { key: 'ArrowRight', code: 'ArrowRight' }); expect(gehoert).not.toHaveBeenCalled();
+    window.removeEventListener('keydown', gehoert);
+    localStorage.clear(); vergissSteuerung();
+  });
 });
 
 describe('Alien', () => {
@@ -255,7 +270,7 @@ describe('Alien', () => {
   });
   it('wen das Horchen verraten hat, der bekommt einen Pfeil, solange er nicht im Bild ist; er vergeht wieder', () => {
     zeige('alien');
-    const { alien, zeit } = jetzt!, pfeile = (): number => screen.queryAllByRole('img', { name: 'Hier hat sich jemand bewegt' }).length;
+    const { alien, zeit } = jetzt!, pfeile = (): number => screen.queryAllByRole('img', { name: 'Hier ist jemand' }).length;
     imBild = false;
     gehoert = { echos: [{ mensch: 0, x: alien.hand.x + 9, z: alien.hand.z, um: zeit }, { mensch: 0, x: alien.hand.x + 9, z: alien.hand.z + 1, um: zeit }, { mensch: 2, x: alien.hand.x, z: alien.hand.z - 9, um: zeit }], gescheppert: null, ausbruch: null, laerm: [], krach: [] };
     spaeter(undefined, 100); expect(pfeile()).toBe(2);

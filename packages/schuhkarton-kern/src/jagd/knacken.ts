@@ -9,10 +9,11 @@
  *   beginnt es dann von vorn.
  * Welches Spiel: am selben Kästchen oder Ausgang für dieselbe Person keines zweimal, und lieber eines, das lange nicht dran war. Wer
  *   weggeht und wiederkommt, bekommt dasselbe noch einmal, sonst würfelte man sich so ein leichtes.
- * Schreibt auch Mensch.lautBis: Wer am Riegel arbeitet, ist zu hören (horchen.ts). Meldet: knackZug, riegel, scheppern. Zahlen: KNACK, KNACKEN, KNACKSPIELE, HORCHEN, GLASWERTE.zuege.
+ * Schreibt auch Mensch.lautBis: Ein Fehler scheppert nach (horchen.ts). Meldet: knackZug, riegel, scheppern. Zahlen: KNACK, KNACKEN, KNACKSPIELE, HORCHEN, GLASWERTE.zuege.
  */
 import { klemme } from './arena.js';
 import { anteil, fehlerZeit, knackSchritt, knackZug, neueKnackaufgabe, type Knackurteil } from './knack/index.js';
+import { amWerk } from './horchen.js';
 import { siehtMensch } from './sicht.js';
 import type { Aktion, KnackArt, Kontext, Mensch, MenschId, Riegelstand, RegelteilFabrik, Teilsicht, TunZiel, Welt } from './typen.js';
 import { menschAnSitz } from './welt.js';
@@ -25,7 +26,7 @@ const AUSWAHL = 3;
 
 const standVon = (welt: Welt, ziel: Exclude<TunZiel, { art: 'glas' }>): Riegelstand => (ziel.art === 'kasten' ? welt.kaesten : welt.durchgaenge)[ziel.nr]!;
 const riegelFuer = (welt: Welt, ziel: TunZiel): number => (ziel.art === 'glas' ? 0 : standVon(welt, ziel).auf);
-export const amKnacken = (f: Mensch): boolean => f.tutAn !== null && (f.zustand === 'knackt' || f.zustand === 'befreit');
+export const amKnacken = (f: Mensch): boolean => f.tutAn !== null && amWerk(f.zustand);
 
 export const knacken: RegelteilFabrik = () => {
   /** Welches Spiel jemand an welchem Riegel hatte, und wann welches zuletzt dran war (laufende Nummer). */
@@ -64,9 +65,9 @@ export const knacken: RegelteilFabrik = () => {
   /** `um`: bis zu dieser Zeit ist gerechnet. */
   function werten(k: Kontext, f: Mensch, urteil: Knackurteil, um: number): void {
     const { zeit } = k.welt;
-    if (urteil !== 'nichts') f.lautBis = Math.max(f.lautBis, zeit + (urteil === 'falsch' ? HORCHEN.fehler : HORCHEN.zug));
     if (urteil === 'gut' || urteil === 'falsch') k.melde({ art: 'knackZug', mensch: f.id, gut: urteil === 'gut', x: f.x, y: f.y, z: f.z });
     if (urteil === 'falsch') {
+      f.lautBis = Math.max(f.lautBis, zeit + HORCHEN.fehler);
       // Ab dem Fehler, nicht ab jetzt: Der Server erfährt ihn später, und an der Wippe rutschte der Schlüssel dann schon wieder, während noch kein Daumen zählt.
       f.knack!.gesperrtBis = fehlerZeit(f.knack!.aufgabe, um) + KNACKEN.sperre;
       if (!siehtMensch(k.welt, f)) k.melde({ art: 'scheppern' });

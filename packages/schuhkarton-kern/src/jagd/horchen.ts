@@ -1,17 +1,18 @@
 /**
  * Horchen: Das Alien klopft auf den Boden und lauscht. Eine Schallwelle läuft von seiner Hand durchs ganze Haus; wer sich bewegt, wenn sie bei
- * ihm ankommt, den verrät sie. Alle sehen sie kommen, und dagegen hilft: stillhalten, schleichen, ein Versteck oder ein Mauseloch. Am Riegel
- * ist jeder Zug zu hören; wer einen Augenblick die Finger davon lässt, ist still. Nur unter dem Boden hilft nichts: Durch die Erde spürt es
- * jeden, auch wer sich nicht rührt.
+ * ihm ankommt, den verrät sie. Alle sehen sie kommen, und dagegen hilft: stillhalten, schleichen, ein Versteck oder ein Mauseloch.
+ * Wer gerade an einer Aufgabe sitzt (Kästchen, Ausgang, besetztes Glas), den hört es immer, auch wenn er den Daumen ruhen lässt: Er muss einen
+ * Schritt davon weg und dann stillhalten. Nach einem Streich oder einem Fehler am Riegel hilft auch das eine Weile nicht. Unter dem Boden
+ * hilft gar nichts: Durch die Erde spürt es jeden, auch wer sich nicht rührt.
  *
  * Aktionen: { art: 'horchen' }, wenn horchPause 0 ist, auch mit voller Hand. Pfeift der Kessel (Störung `taub`), geht es nicht.
- * Schreibt: alien.horcht (bis die Welle durch ist), horchPause (ab dem Drücken; sie steht, solange das Alien weg ist). Mensch.lautBis schreiben knacken.ts und krach.ts.
+ * Schreibt: alien.horcht (bis die Welle durch ist), horchPause (ab dem Drücken; sie steht, solange das Alien weg ist). Mensch.lautBis schreiben knacken.ts, streich.ts und krach.ts.
  * Meldet: horchen, echo. War das Alien mit seinem Minispiel schnell, darf es beim Zurückkommen sofort horchen. Zahlen: HORCHEN.
  */
 import { zaehle, stoert, pause } from './alien-hand.js';
 import { istWeg } from './sicht.js';
 import { untenDrin } from './tunnel.js';
-import type { Aktion, Kontext, Mensch, MenschId, RegelteilFabrik, Teilsicht, Welle } from './typen.js';
+import type { Aktion, Kontext, Mensch, MenschId, MenschZustand, RegelteilFabrik, Teilsicht, Welle } from './typen.js';
 import { HORCHEN, MENSCH } from './werte.js';
 
 /** So weit ist die Welle zu dieser Zeit. Das Gerät zeichnet sie mit derselben Rechnung. */
@@ -19,8 +20,10 @@ export const wellenweite = (w: Welle, zeit: number): number => Math.max(0, zeit 
 /** Wann sie an dieser Stelle ankommt. */
 export const wellenankunft = (w: Welle, p: { x: number; z: number }): number => w.seit + Math.hypot(p.x - w.x, p.z - w.z) / HORCHEN.tempo;
 
-/** Bewegt er sich, oder hört man ihn am Riegel? */
-export const istLaut = (f: Mensch, zeit: number): boolean => f.tempo > MENSCH.leise || !f.amBoden || f.hochzug !== null || zeit < f.lautBis;
+/** Sitzt er gerade an einer Aufgabe? Losgelassen hat er erst mit dem ersten Schritt davon weg. */
+export const amWerk = (zustand: MenschZustand): boolean => zustand === 'knackt' || zustand === 'befreit';
+/** Bewegt er sich, arbeitet er, oder klingt noch etwas nach? */
+export const istLaut = (f: Mensch, zeit: number): boolean => f.tempo > MENSCH.leise || !f.amBoden || f.hochzug !== null || amWerk(f.zustand) || zeit < f.lautBis;
 /** Findet die Welle ihn? */
 const verraten = (f: Mensch, zeit: number): boolean => untenDrin(f.y) || (!f.verdeckt && f.gang === null && istLaut(f, zeit));
 

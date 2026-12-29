@@ -105,6 +105,8 @@
 /* Hochkant liegt die Karte rechts oben: Der Satz rückt darunter. */
 @media (max-width: 760px) and (orientation: portrait) { .sk .skj-horcht p { top: calc(var(--oben) + 104px); } }
 @media (max-width: 340px) { .sk .skj-horcht p { top: calc(var(--oben) + 126px); } }
+/* Kleines Handy quer: Sonst schöbe sich die Tafel unter die Karte. */
+@media (max-width: 760px) and (orientation: landscape) { .sk .skj-horcht p { max-width: calc(100% - 300px); } .skj-horcht[data-art='finger'] b { font-size: 21px; } }
 @keyframes skj-bebt { to { opacity: 0.45; } }
 @keyframes skj-lockt { to { scale: 1.12; } }
 @keyframes skj-wackelt { from { transform: translateX(-3px) rotate(-0.6deg); } to { transform: translateX(3px) rotate(0.6deg); } }
@@ -200,8 +202,20 @@
 .sk .skj-menue p { font-size: 15px; line-height: 1.25; }
 .skj-menue label { display: grid; grid-template-columns: 6.5em 1fr; align-items: center; color: var(--tinte); font-weight: 800; }
 .sk .skj-menue input { width: 100%; min-height: 44px; margin: 0; padding: 0; border: 0; background: none; accent-color: var(--pflaume); touch-action: none; }
-.skj-menue > div { display: flex; flex-wrap: wrap; gap: 8px; }
-.sk .skj-menue > div button { flex: 1 1 auto; min-height: 56px; padding: 8px 14px; }
+.skj-menue-fuss { display: flex; flex-wrap: wrap; gap: 8px; }
+.sk .skj-menue-fuss button { flex: 1 1 auto; min-height: 56px; padding: 8px 14px; }
+/* Ein Schalter mit zwei Seiten: Rolle in der Anleitung, Steuerung im Menü. */
+.skj-wahl { display: flex; flex: none; padding: 3px; border: 2px solid var(--tinte); border-radius: 18px; background: var(--creme); }
+.sk .skj-wahl button { min-height: 56px; border-color: transparent; background: none; }
+.sk .skj-wahl button[aria-checked='true'], .sk .skj-wahl button[aria-checked='true']:hover { background: var(--tinte); color: var(--creme); }
+.skj-steuer { display: grid; grid-template-columns: 6.5em minmax(0, 1fr); align-items: center; gap: 2px 0; }
+.skj-steuer .skj-wahl button { flex: 1; }
+.sk .skj-steuer small { grid-column: 1 / -1; font-size: 15px; line-height: 1.25; opacity: 0.85; }
+/* Quer auf dem Handy ist es flach: Beide Regler teilen sich eine Zeile. */
+@media (max-height: 480px) {
+  .skj-menue { grid-template-columns: 1fr 1fr; gap: 6px 18px; width: min(620px, calc(100% - var(--links) - var(--rechts))); }
+  .skj-menue > :not(label) { grid-column: 1 / -1; }
+}
 /* Hinter dem offenen Menü stört alles andere nur. */
 [data-menue] :is(.skj-hinweis, .skj-knoepfe, .skj-versteckt, .skj-wegpunkt, .skj-karte, .skj-auswege, .skj-horcht p) { visibility: hidden; }
 

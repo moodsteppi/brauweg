@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { EreignisSicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 
-const szenen = vi.hoisted(() => [] as { ereignis: ReturnType<typeof vi.fn>; zeige: ReturnType<typeof vi.fn>; greifeBei: ReturnType<typeof vi.fn>; aufMensch: ReturnType<typeof vi.fn>; entsorgen: ReturnType<typeof vi.fn>; kameraMensch: { gier: number; drehe: ReturnType<typeof vi.fn> }; kameraAlien: { uebersicht: boolean }; ohr(): object; v: { zuLangsam(): void; beiAlienschritt(ort: object, staerke: number): void; abloesung?: { von: object } }; uebernimm: ReturnType<typeof vi.fn> }[]);
+const szenen = vi.hoisted(() => [] as { ereignis: ReturnType<typeof vi.fn>; zeige: ReturnType<typeof vi.fn>; greifeBei: ReturnType<typeof vi.fn>; aufMensch: ReturnType<typeof vi.fn>; entsorgen: ReturnType<typeof vi.fn>; kameraMensch: { gier: number; drehe: ReturnType<typeof vi.fn> }; kameraAlien: { uebersicht: boolean; eng?: boolean }; ohr(): object; v: { zuLangsam(): void; beiAlienschritt(ort: object, staerke: number): void; abloesung?: { von: object } }; uebernimm: ReturnType<typeof vi.fn> }[]);
 const klang = vi.hoisted(() => ({ verbinde: vi.fn(), weg: vi.fn(), gehoert: [] as string[] }));
 // jsdom hat keine Grafikkarte und keinen Lautsprecher; hier geht es nur darum, was wohin läuft.
 vi.mock('./szene', () => ({ Szene: class { constructor(v: object) { Object.assign(this, { v, uebernimm: vi.fn(), waermeVor: function* () { yield; }, ereignis: vi.fn(), zeige: vi.fn(), greifeBei: vi.fn(), aufMensch: vi.fn(() => false), entsorgen: vi.fn(), kameraMensch: { gier: 0, stickgier() { return this.gier; }, drehe: vi.fn() }, kameraAlien: { uebersicht: false }, ohr: () => ({ x: 1 }) }); szenen.push(this as never); } } }));
@@ -12,11 +12,13 @@ vi.mock('./klang/anschluss', () => ({ verbindeJagdKlang: klang.verbinde }));
 vi.mock('./modelle/vorrat', () => ({ Jagdvorrat: class { schritt() { return false; } entsorgen() {} } }));
 
 import { starteJagd } from './anschluss';
+import { setzeSteuerung, vergissSteuerung } from './eingabe/steuerung';
 import { Spielablauf } from './spielablauf';
 
 let flaeche: HTMLElement, ablauf: Spielablauf;
 beforeEach(() => {
   vi.useFakeTimers();
+  localStorage.clear(); vergissSteuerung();
   szenen.length = 0; klang.gehoert.length = 0; klang.weg.mockClear();
   klang.verbinde.mockReset().mockImplementation((q: { beiEreignis(f: (e: EreignisSicht) => void): () => void }) => { const ab = q.beiEreignis((e) => klang.gehoert.push(e.art)); return () => { ab(); klang.weg(); }; });
   flaeche = document.createElement('div');
@@ -130,6 +132,32 @@ describe('Anschluss', () => {
       schiebe(5);
       expect(zeige.mock.calls.filter(([z]) => z !== null)).toHaveLength(erwartet);
     }
+    j.entsorgen();
+  });
+
+  it('die Steuerung lässt sich mitten in der Runde umstellen: Der Mensch läuft dem Finger nach, und der alte Daumen gilt nicht mehr', () => {
+    const j = starteJagd({ flaeche, rolle: 'mensch', guete: 'niedrig', ablauf, klang: false }), s = szenen[0]! as unknown as { zeigtAuf: ReturnType<typeof vi.fn>; laufziel: object | null };
+    s.zeigtAuf = vi.fn(() => ({ boden: { x: 9, z: 5 }, weit: 4 }));
+    Object.defineProperty(ablauf.vorhersage, 'stand', { get: () => ({ x: 5, y: 0, z: 5, zustand: 'steht', imGlas: null }) });
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' })); expect(ablauf.richtung()).not.toEqual({ x: 0, z: 0 });
+    setzeSteuerung('alien', 'stick'); expect(ablauf.richtung()).not.toEqual({ x: 0, z: 0 });
+    setzeSteuerung('mensch', 'finger'); expect(ablauf.richtung()).toEqual({ x: 0, z: 0 }); expect(flaeche.querySelector('.sk-stick')).toBeNull();
+    zeiger('pointerdown', 50); expect(ablauf.richtung().x).toBeCloseTo(1); expect(s.laufziel).toMatchObject({ x: 9, z: 5 });
+    setzeSteuerung('mensch', 'stick'); expect(ablauf.richtung()).toEqual({ x: 0, z: 0 }); expect(s.laufziel).toBeNull();
+    j.entsorgen(); setzeSteuerung('mensch', 'finger'); expect(flaeche.children).toHaveLength(0);
+  });
+  it('mit dem Stick führt kein Finger die Hand des Alien, ein Tipp greift weiter, und gesperrt bleibt gesperrt', () => {
+    let frei = true;
+    Object.defineProperty(ablauf, 'handFrei', { get: () => frei });
+    const j = starteJagd({ flaeche, rolle: 'alien', guete: 'niedrig', ablauf }), s = szenen[0]!, d = (code: string): void => { window.dispatchEvent(new KeyboardEvent('keydown', { code })); };
+    expect(s.kameraAlien.eng).toBeFalsy();
+    setzeSteuerung('alien', 'stick'); s.zeige.mockClear(); expect(s.kameraAlien.eng).toBe(true);
+    zeiger('pointerdown', 50); zeiger('pointerup', 50);
+    expect(s.zeige).not.toHaveBeenCalled(); expect(s.greifeBei).toHaveBeenCalledOnce();
+    // Das Alien schaut nach hinten ins Haus: D ist rechts, W ist weg von einem.
+    d('KeyD'); expect(ablauf.richtung().x).toBeCloseTo(1); expect(ablauf.richtung().z).toBeCloseTo(0);
+    window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyD' })); d('KeyW'); expect(ablauf.richtung().z).toBeCloseTo(-1);
+    frei = false; vi.advanceTimersByTime(60); setzeSteuerung('alien', 'finger'); setzeSteuerung('alien', 'stick'); d('KeyW'); expect(ablauf.richtung()).toEqual({ x: 0, z: 0 });
     j.entsorgen();
   });
 });

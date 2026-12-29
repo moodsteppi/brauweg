@@ -7,7 +7,7 @@ import { neueAufgabe, spielFertig, spielZug } from '../src/jagd/spiele/index.js'
 import { streicheAus, vorStreich } from '../src/jagd/tun.js';
 import type { Mensch, SpielArt } from '../src/jagd/typen.js';
 import { versetze } from '../src/jagd/welt.js';
-import { DT, PANNE, SPIEL, STOERT, STREICH } from '../src/jagd/werte.js';
+import { DT, PANNE, SPIEL, STOERT, STREICH, TAKT } from '../src/jagd/werte.js';
 import { zufallAus } from '../src/zufall.js';
 import { HAUS, gemeldet, handUeber, rundeMitAlien, takte } from './jagd-hilfe.js';
 
@@ -23,6 +23,17 @@ function lage(nr = 0): { r: Runde; f: Mensch; tu: () => boolean; hin: (nr: numbe
 }
 const kaputt = (r: Runde): SpielArt[] => r.welt.alien.pannen.map((p) => p.spiel);
 const bereit = (r: Runde, sitz = 1): boolean[] => streicheAus(r.sichtFuer(sitz)).map((s) => s.bereit);
+
+test('Horcht das Alien in dem Augenblick, in dem etwas kaputtgeht, findet es ihn, auch wenn er sich danach nicht mehr rührt', () => {
+  const { r, f, tu } = lage(), ab = r.letztesEreignis;
+  assert.equal(tu(), true);
+  // Pfiffe jetzt der Kessel, könnte es nicht horchen; hier geht es nur um den, der es war.
+  r.welt.alien.pannen = [];
+  r.welt.alien.horchPause = 0;
+  assert.equal(r.handeln(0, { art: 'horchen' }), true);
+  takte(r, 5 * TAKT);
+  assert.deepEqual(r.sichtFuer(0, ab).ereignisse.flatMap((e) => (e.art === 'echo' ? [e.mensch] : [])), [f.id]);
+});
 
 test('drei Stellen in drei Zimmern, jede erreichbar und mit einer eigenen Störung', () => {
   assert.equal(new Set(STREICHE.map((s) => raumBei(s.x, s.z))).size, 3);

@@ -311,6 +311,30 @@ test('gilt ihm der Schatten, rennt er nach 0,25 bis 0,5 s los; übersieht er ihn
   }
 });
 
+test('sitzt er am Schloss und die Schallwelle kommt, lässt er meistens los, einen halben Schritt weit, und macht danach dort weiter', () => {
+  let still = 0, runden = 0;
+  for (const startwert of [2, 5, 8, 13, 21, 34]) {
+    const r = mit(rundeMitAlien(1, startwert), 'mittel', 'schwer'), f = r.welt.menschen[0]!;
+    raeumeAus(r);
+    r.setzeBot(1, true);
+    // Weit weg und dunkel: Er soll nur mit der Welle zu tun haben.
+    const fern = (): Punkt => ({ x: f.x < 34 ? 64 : 4, z: f.z < 20 ? 40 : 4 });
+    for (let i = 0; i < 60 / DT && f.zustand !== 'knackt'; i++) { handUeber(r, fern()); r.welt.alien.horchPause = 9; r.schritt(); }
+    if (f.zustand !== 'knackt') continue;
+    const ort = { x: f.x, z: f.z }, ab = r.letztesEreignis;
+    r.welt.alien.horchPause = 0;
+    assert.ok(r.handeln(0, { art: 'horchen' }));
+    let liess = false;
+    while (r.welt.alien.horcht) { r.schritt(); liess ||= f.zustand !== 'knackt'; assert.ok(weit(f, ort) < 0.5, 'er bleibt in Reichweite'); }
+    const gehoert = r.sichtFuer(0, ab).ereignisse.some((e) => e.art === 'echo');
+    runden++;
+    if (!gehoert) { assert.ok(liess); still++; }
+    for (let i = 0; i < 2 / DT && f.zustand !== 'knackt'; i++) r.schritt();
+    assert.equal(f.zustand, 'knackt', 'weiter geht es');
+  }
+  assert.ok(runden >= 5 && still >= runden - 2, `${still} von ${runden}`);
+});
+
 test('ein Gefangener bleibt nicht allein: Der andere holt ihn heraus', () => {
   let geholt = 0;
   for (let s = 1; s <= 6; s++) {

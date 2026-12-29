@@ -114,7 +114,7 @@ Am selben Kästchen oder Ausgang bekommt niemand dasselbe Spiel zweimal.
 - **Jedes Spiel hat seine eigene Bewegung**, keine kommt zweimal vor: Zeitpunkt treffen, rubbeln, Reihenfolge sehen, führen, suchen, merken,
   ausgleichen. Wer eines dazunimmt, prüft das zuerst. Eines dauert einen geübten Menschen zwei bis dreieinhalb Sekunden; länger ist
   niemand vor der Hand sicher.
-- Ein Fehler sperrt 0,7 s, gerechnet ab dem Fehler auf dem eigenen Bildschirm, und **scheppert**: Das hört das Alien, erfährt aber nicht, wo. Horcht es in den nächsten 2,5 s, hat es ihn.
+- Ein Fehler sperrt 0,7 s, gerechnet ab dem Fehler auf dem eigenen Bildschirm, und **scheppert**: Das hört das Alien, erfährt aber nicht, wo. Wer weiterknackt, ist beim Horchen ohnehin zu hören; nach einem Fehler hilft auch Weggehen erst nach 2,5 s.
 - Wer im Glas sitzt, hilft am Hebel mit, sobald außen jemand anfasst.
 
 ### Verstecken
@@ -168,13 +168,15 @@ danach 1,5 s laut, eine Schallwelle fände einen also auch im Stehen.
 - **Sehen.** Einen Lichtkreis von 9,5 m um seine Hand, sonst ist das Haus dunkel; durch Mauern reicht er nicht, durch Türen schon. Nur
   darin gibt es für es Menschen, Spuren und den Stand eines Ausgangs. Die Übersicht zeigt das ganze Haus, aber nicht mehr Licht.
 - **Horchen.** Eine Fähigkeit mit eigenem Knopf und 8 s Pause: Es klopft auf den Boden, **eine** kleine Welle läuft voraus und findet niemanden, 0,52 s später kommt die große **Schallwelle**,
-  durchs ganze Haus, auch durch Mauern, 24 m in der Sekunde. Sie verrät, wer sich in dem Augenblick bewegt, in dem sie bei ihm ankommt, und nur die
+  durchs ganze Haus, auch durch Mauern, 24 m in der Sekunde. Sie verrät, wer sich in dem Augenblick bewegt oder an etwas arbeitet, in dem sie bei ihm ankommt, und nur die
   Stelle, an der er da war: im Bild als Ringe auf dem Boden, sonst als Gesicht mit Pfeil am Rand, jeweils in seiner Farbe, 3 s lang.
   - **Dagegen hilft:** stillhalten, schleichen (bis 2,7 von 4,8 m/s), in einem Versteck stecken, im Mauseloch sein. **Unter dem Boden hilft nichts:** Dort spürt es jeden, auch wer
-    stillhält. Wer
-    gerade knackt, ist nach jedem Zug 0,4 s zu hören, nach einem Fehler 2,5 s. Auch wer in der Luft ist, wird gehört.
+    stillhält. Auch wer in der Luft ist, wird gehört.
+  - **Arbeit hört es immer** (`amWerk` in `jagd/horchen.ts`): Wer an einem Kästchen, einem Ausgang oder einem Glas sitzt, wird gefunden, auch wenn er gerade nichts antippt. Da hilft nur, einen
+    Schritt wegzugehen und stillzuhalten; was schon geknackt ist, bleibt. Nach einem Streich ist man 3 s lang zu hören, nach einem Fehler am Schloss 2,5 s.
+    Computergegner lassen deshalb los, sobald es klopft, und machen danach weiter.
   - **Die Menschen sehen und hören die Wellen kommen.** Erst steht da, dass es horcht, höchstens 1,1 s vor der großen „Stehen bleiben!“, groß und am
-    ganzen Bildrand: rot, solange man sich rührt, grün, sobald man steht. Danach steht da, ob es gut ging. 0,2 s verzeiht das Spiel für Leitung und Daumen.
+    ganzen Bildrand: rot, solange man sich rührt, grün, sobald man steht. Wer gerade arbeitet, liest sofort „Schritt weg und stillhalten!“. Danach steht da, ob es gut ging. 0,2 s verzeiht das Spiel für Leitung und Daumen.
   - Sonst erfährt das Alien über niemanden etwas, den es nicht sieht, außer im Garten. Dauerhafte Pfeile im Haus gibt es nicht mehr: Vor ihnen war niemand versteckt.
 - **Greifen: einmal tippen.** Gemeint ist, wer im Umkreis von 1,7 m um den Finger am nächsten steht. Die Hand schießt hin, holt 0,45 s aus,
   für alle zu sehen, und zielt dorthin, wo er dann wäre: Wer steht oder geradeaus rennt, hängt also darin. Entkommen kann, wer beim Schatten
@@ -237,7 +239,7 @@ lila Pfeil, solange es geht, und auf der Karte steht ein Blitz. Das Alien sieht 
 | Wasserhahn, Küche | aufdrehen | `rohr`, alles wird nass, und die Spuren sind weg |
 
 - Alle Menschen zusammen haben **zwei Streiche je Runde**, jede Stelle geht nur einmal. Bereit ist sie erst, wenn 45 s lang nichts kaputt war und das Alien nicht repariert hat.
-- Umsonst ist es nicht: Man ist danach 1,5 s laut, und das Alien weiß, wo eben jemand war.
+- Umsonst ist es nicht: Man ist danach 3 s laut, und das Alien weiß, wo eben jemand war. Horcht es in dieser Zeit, hat es ihn.
 
 | Stufe | Dauer | Das Alien | Was gilt |
 | --- | --- | --- | --- |
@@ -344,7 +346,8 @@ packages/client/src/schuhkarton
   jagd/modelle/krachzeug.ts, streichzeug.ts, koerbchen.ts   Krachmacher; Schnüre und Hahn mit ihren Pfeilen; die Körbchen auf dem Sofa
   jagd/anschluss.ts               Szene, Klang und Steuerung auf einer Fläche
   jagd/Spielflaeche.tsx           dieselbe Fläche mit Anzeige und Minispiel darüber
-  jagd/eingabe/                   Laufen, Umsehen, Hand; alle Knöpfe und übrigen Tasten gehören oberflaeche/tasten.ts
+  jagd/eingabe/                   Laufen, Umsehen, Hand; alle Knöpfe und übrigen Tasten gehören oberflaeche/tasten.ts. steuerung.ts merkt, womit man steuert, stick.ts ist der Stick
+                                  samt Lauftasten für beide Rollen, nachlauf.ts lässt die Figur dem Finger folgen
   jagd/oberflaeche/               Anzeige, Knöpfe, Karte, Wegpunkt, Anleitung, Übung, Ergebnis; wegweiser.ts rechnet den Weg von Tür zu Tür
   jagd/oberflaeche/Laermbogen.tsx   der leuchtende Rand, wenn es gekracht hat
   jagd/oberflaeche/Auswege.tsx, Horchwarnung.tsx   die Pfeile zu den Ausgängen und zu dem, was kaputt ist; „Stehen bleiben!“, gerechnet in horchwarnung.ts
@@ -506,22 +509,33 @@ Grenze ist der Sinn der Anzeige. Alles gilt hochkant wie quer, auch die Minispie
 
 | | Handy | PC |
 | --- | --- | --- |
-| Mensch läuft / sieht sich um | linker Daumen / rechts wischen | WASD oder Pfeile / Maus ziehen |
-| Mensch schleicht | Stick nur halb ziehen, der Knauf wird grün | Umschalt halten |
+| Mensch läuft / sieht sich um, mit **Stick** (voreingestellt) | linker Daumen / rechts wischen | WASD oder Pfeile / Maus ziehen |
+| … mit **Finger** oder Maus | sie läuft dem Finger nach, ein kurzer Tipp schickt sie hin / zweiter Finger wischt | linke Maustaste halten oder klicken / mit der rechten ziehen; WASD geht weiter |
+| Mensch schleicht | Stick nur halb ziehen, der Knauf wird grün; mit Finger: nah an der Figur bleiben, der Ring wird grün | Umschalt halten |
 | Mensch springt | kleiner Knopf | Leertaste |
 | Mensch tut (hindurch, knacken, befreien, zappeln, Streich) | großer Knopf | E |
 | Mensch klettert | gegen die Hecke laufen; springen heißt loslassen | ebenso |
 | Mensch schaut auf die Karte | die kleine Karte antippen | M |
 | Knackspiel | auf der Karte tippen, ziehen oder halten | ebenso mit der Maus; Tasten stehen in `jagd/knackspiel/` |
 | Spiel im Glas | die Stelle antippen, wenn der Ring zu ist | ebenso, oder Leertaste |
-| Alien führt die Hand | Finger ziehen, die Hand liegt genau darunter und ist durchsichtig | Maus |
+| Alien führt die Hand, mit **Finger** oder Maus (voreingestellt) | Finger ziehen, die Hand liegt genau darunter und ist durchsichtig | Maus |
+| … mit **Stick** oder Tasten | linker Daumen schiebt sie, wie ein Mensch läuft; getippt wird, wie sonst auch, irgendwo | WASD oder Pfeile, Umschalt für langsam; geklickt wird wie sonst |
 | Alien greift, hebt, weht weg, stellt ab | dorthin tippen, oder großer Knopf (nimmt den Nächsten bis 6 m) | linke Maustaste oder E |
 | Alien haut auf den Boden | Knopf „Schlag“, die Hand bleibt dabei unter dem anderen Finger | rechte Maustaste oder Leertaste |
 | Alien horcht | Knopf „Horchen“ | Q |
 | Alien repariert | hinlaufen, dann großer Knopf | hinlaufen, dann E |
-| Alien sieht das ganze Haus | kleiner Knopf oder zwei Finger zusammen | 1 oder Mausrad |
+| Alien sieht das ganze Haus | kleiner Knopf oder, wenn der Finger führt, zwei Finger zusammen | 1 oder Mausrad |
 
 Getippt wird großzügig: Ein Mensch zählt bis 56 Pixel neben dem Finger als getroffen, denn unter einem Daumen sieht ihn niemand genau.
 
-Das Menü an der Uhr öffnet zwei Regler, Musik und Geräusche. Sie stellen die gemeinsame Ton-Einstellung aus
+**Zwei Arten zu steuern** (`jagd/eingabe/steuerung.ts`): Jede Rolle kann auch das, was die andere voreingestellt hat. Umgestellt wird im Menü an der Uhr, auch mitten in der Runde, oder unter der Anleitung;
+jede Rolle merkt sich ihre Wahl für sich, auf diesem Gerät. Der Server erfährt davon nichts, er bekommt dieselben Befehle `laufen` und `hand`.
+
+- **Dem Finger nach** (`nachlauf.ts`): Sie läuft, solange er liegt, und steht, sobald er abhebt; sonst wäre niemand rechtzeitig still. Wie schnell, sagt der Abstand auf dem Bildschirm, nicht am Boden:
+  Den sieht man flach von hinten. Ein Tipp schickt sie bis zur Stelle; steht etwas im Weg, gibt sie nach 0,4 s auf. Der Ring am Boden zeigt, wohin.
+- **Hand mit Stick** (`Handfuehrung.schiebe`): Das Ziel läuft ihr höchstens 0,6 m voraus, damit sie beim Loslassen sofort steht, und an Schränken springt sie auf die andere Seite. Die Kamera bleibt
+  dabei enger an ihr (`Alienkamera.eng`), weil kein Finger sie mehr im Bild hält.
+- In beiden Arten bleiben alle Knöpfe, wie sie sind.
+
+Das Menü an der Uhr öffnet zwei Regler, Musik und Geräusche, und den Schalter für die Steuerung. Sie stellen die gemeinsame Ton-Einstellung aus
 `packages/client/src/klang.ts`; sie gilt also in allen Spielen und bleibt nach dem Neuladen.

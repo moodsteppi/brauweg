@@ -225,8 +225,13 @@ const MITTE = { x: (INNEN.x0 + INNEN.x1) / 2, z: (INNEN.z0 + INNEN.z1) / 2 } as 
 /** Darauf schaut die Übersicht, und so viel Luft bleibt ringsum. */
 const UEBERSICHT_Z = MITTE.z + 1.1, RAND = 1.03;
 
+/** Schiebt der Stick die Hand, begrenzt kein Finger sie auf das Bild: Dann bleibt sie nah an der Mitte, sonst liefe sie hochkant hinaus. */
+const STICKFELD = 0.15, STICKFOLGE = 9;
+
 export class Alienkamera {
   uebersicht = false;
+  /** Die Kamera bleibt dicht an der Hand. */
+  eng = false;
   private x: number = MITTE.x;
   private z: number = MITTE.z;
   private weite = 0;
@@ -238,14 +243,14 @@ export class Alienkamera {
 
   bild(dt: number, hand: Punkt, seiten: number): Kameralage {
     const breit = bildbreite(seiten), hoch = breit / seiten, s = Math.sin(ALIEN_NEIGUNG), c = Math.cos(ALIEN_NEIGUNG);
-    const halbB = (breit / 2) * RUHEFELD, halbT = hoch / 2 / s;
+    const feste = this.eng ? STICKFELD : 1, halbB = (breit / 2) * RUHEFELD * feste, halbT = (hoch / 2 / s) * feste;
     if (!this.gestellt) { this.x = hand.x; this.z = hand.z; }
     let x = klemme(this.x, hand.x - halbB, hand.x + halbB), z = klemme(this.z, hand.z - halbT * RUHE_UNTEN, hand.z + halbT * RUHE_OBEN);
     // Der Rand hält sie an: drinnen am Haus, mit einem Streifen Garten, und draußen am Zaun. Dazwischen gleitet sie, sonst spränge das Bild in der Tür.
     const feld = randUm(hand);
     x = zwischen(x, feld.x0 - 0.8 + breit / 2, feld.x1 + 0.8 - breit / 2);
     z = zwischen(z, feld.z0 - bisZumRand(hoch, OBERKANTE + 1.2, 1), INNEN.z1 + 0.6 - bisZumRand(hoch, 0, -1));
-    const folge = this.gestellt ? 3.2 : Infinity;
+    const folge = !this.gestellt ? Infinity : this.eng ? STICKFOLGE : 3.2;
     this.x = folge === Infinity ? x : naehere(this.x, x, folge, dt);
     this.z = folge === Infinity ? z : naehere(this.z, z, folge, dt);
     this.gestellt = true;

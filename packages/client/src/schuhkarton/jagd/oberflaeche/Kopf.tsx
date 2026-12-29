@@ -1,7 +1,7 @@
 /** Oben im Bild: ein Schild mit Zeit, Leben, Schlüsseln, zugleich das Menü, und wer gerade im Glas sitzt, draußen oder ein Haustier ist. */
-import { useSyncExternalStore, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+import { useSyncExternalStore, type PointerEvent, type ReactNode } from 'react';
 
-import type { MenschId } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { MenschId, Rolle } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { GLASWERTE } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { t } from '../../../i18n';
@@ -11,6 +11,7 @@ import { beimDruck } from '../../oberflaeche/druck';
 import { fuehle, kannVibrieren, setzeVibration } from '../../oberflaeche/fuehlbar';
 import { Gesicht, Glasbild, Haustierbild, Lebenbild, Menuebild, Pfeilbild, Rausbild, Schluesselbild, Werkzeugbild } from './Bilder';
 import type { Andere, Bedarf, Lage } from './lage';
+import { nurHier, Steuerungswahl } from './Steuerungswahl';
 import { andererSatz, lebenSatz, uhrzeit, werkzeugName } from './texte';
 
 export function Stand({ lage, offen, onMenue }: { lage: Lage; offen: boolean; onMenue: () => void }): ReactNode {
@@ -46,11 +47,9 @@ export function AndereReihe({ andere, name }: { andere: readonly Andere[]; name:
   );
 }
 
-/** Pfeiltasten verstellen den Regler und schieben dabei nicht auch noch die eigene Figur. */
-const nurRegler = (e: KeyboardEvent): void => { if (/^(?:Arrow|Page|Home|End)/.test(e.key)) e.stopPropagation(); };
 const gibFrei = (e: PointerEvent<HTMLInputElement>): void => e.currentTarget.blur();
 
-export function Menue({ vibration, onVibration, onZu, onVerlassen }: { vibration: boolean; onVibration: (an: boolean) => void; onZu: () => void; onVerlassen: () => void }): ReactNode {
+export function Menue({ rolle, vibration, onVibration, onZu, onVerlassen }: { rolle: Rolle; vibration: boolean; onVibration: (an: boolean) => void; onZu: () => void; onVerlassen: () => void }): ReactNode {
   // Dieselbe Einstellung wie im Rest von brauweg: Was hier verstellt wird, gilt auch dort und bleibt gespeichert.
   const ton = useSyncExternalStore(abonniere, holeEinstellungen, holeEinstellungen);
   return (
@@ -59,10 +58,11 @@ export function Menue({ vibration, onVibration, onZu, onVerlassen }: { vibration
       {(['musik', 'sounds'] as const).map((art) => (
         <label key={art}>
           <span>{t(`schuhkarton.spiel.ton.${art}`)}</span>
-          <input type="range" min={0} max={100} step={5} value={ton[art]} onChange={(e) => setzeEinstellungen({ [art]: Number(e.target.value) })} onKeyDown={nurRegler} onPointerUp={gibFrei} />
+          <input type="range" min={0} max={100} step={5} value={ton[art]} onChange={(e) => setzeEinstellungen({ [art]: Number(e.target.value) })} onKeyDown={nurHier} onPointerUp={gibFrei} />
         </label>
       ))}
-      <div>
+      <Steuerungswahl rolle={rolle} />
+      <div className="skj-menue-fuss">
         {kannVibrieren() && (
           <button type="button" role="switch" aria-checked={vibration} onClick={() => { setzeVibration(!vibration); onVibration(!vibration); fuehle('halten'); }}>
             {t('schuhkarton.spiel.vibration')}: {t(vibration ? 'schuhkarton.spiel.an' : 'schuhkarton.spiel.aus')}

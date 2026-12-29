@@ -33,8 +33,14 @@ describe('Horchwarnung', () => {
     const { s, an } = gehorcht(); s.zeit = an + HORCHEN.nachsicht + 0.5;
     expect(horchlage(s, ich(s), [{ mensch: ich(s).id, x: 1, z: 1, um: an }])).toBeNull();
   });
-  it('am Schloss heißt es Finger weg, im Versteck ist man sicher, unter der Erde nie', () => {
-    const schloss = gehorcht(bildsicht('schloss')); expect(schloss.art(schloss.an)).toBe('finger');
+  it('wer am Schloss oder am Glas arbeitet, ist auch ganz still zu hören und soll sofort loslassen', () => {
+    for (const zustand of ['knackt', 'befreit'] as const) {
+      const { s, an } = gehorcht(bildsicht('schloss')), da = { ...ich(s), tempo: 0, amBoden: true, zustand };
+      for (const zeit of [60, an - VORHER - 0.05, an]) { s.zeit = zeit; expect(horchlage(s, da, [])).toMatchObject({ art: 'finger', laut: true }); }
+      expect(horchlage(s, { ...da, zustand: 'steht' }, [])).toMatchObject({ art: 'jetzt', laut: false });
+    }
+  });
+  it('im Versteck ist man sicher, unter der Erde nie', () => {
     const versteckt = gehorcht(); ich(versteckt.s).geheim = { verdeckt: true }; expect(versteckt.art(versteckt.an)).toBe('sicher');
     const unten = gehorcht(); ich(unten.s).y = -2.2; ich(unten.s).geheim = { verdeckt: true };
     expect(unten.art(unten.an)).toBe('unten'); expect(unten.art(unten.an + 0.7)).toBeUndefined();

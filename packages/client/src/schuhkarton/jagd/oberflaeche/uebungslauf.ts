@@ -218,6 +218,8 @@ export const LICHTSCHALTER = { x: 4.3, y: 2.6, r: 0.9 } as const;
 const GREIFWEITE = 0.8;
 /** So schnell ist die Hand beim Finger (Meter je Sekunde). */
 const HANDTEMPO = 26;
+/** So schnell schiebt der Stick sie (m/s). */
+const STICKTEMPO = 8;
 /** So lange fliegt, wen der Schlag trifft, und so lange rennt jemand unter den Tisch oder aus dem Bild. */
 const FLUG = 0.7, RENNEN = 1.5;
 /** In der Übung wartet niemand die ganze Pause der Faust ab. */
@@ -279,6 +281,8 @@ export class AlienUebung {
   get voll(): boolean { return this.tisch.lage === 'gehoben' || this.getragen !== null; }
 
   // ------------------------------------------------ Was der Finger sagt
+  /** Wohin der Stick sie schiebt, wenn man so steuert; die Bühne hängt ihn daran. */
+  stick: () => Punkt = () => ({ x: 0, y: 0 });
   fuehre(p: Punkt): void { if (!this.auftrag && !this.ziel && !this.schlaegt) this.wohin = this.klemme(p); }
   /** Dorthin greifen oder, mit voller Hand, dort abstellen. */
   greife(p: Punkt): void {
@@ -323,6 +327,8 @@ export class AlienUebung {
     this.pause = Math.max(0, this.pause - dt);
     if (this.echo && (this.echo.rest -= dt) <= 0) this.echo = null;
     this.schalle(dt);
+    const { x, y } = this.stick();
+    if (x || y) this.fuehre({ x: this.hand.x + x * STICKTEMPO * dt, y: this.hand.y + y * STICKTEMPO * dt });
     this.fuehreHand(dt);
     for (const f of this.figuren) this.bewege(f, dt);
     if (!this.ausgang && this.zeit >= UEBUNGSZEIT) this.ausgang = 'zeitUm';

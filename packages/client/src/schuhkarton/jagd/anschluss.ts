@@ -2,11 +2,14 @@
  * Szene, Klang und Steuerung zusammen auf einer Fläche. `Spielflaeche` ruft das hier und legt die Anzeige darüber; Knöpfe
  * und Tasten außer Laufen, Umsehen und der Hand gehören dorthin.
  */
+import { wirdGefuehrt } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import type { EreignisSicht, Punkt3, Rolle } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import type { Guete } from '../modelle/schnittstellen';
-import { alienEingabe } from './eingabe/alien';
-import { menschEingabe } from './eingabe/mensch';
+import { alienEingabe, alienStick, type AlienZiele, type Zeiger } from './eingabe/alien';
+import { menschEingabe, menschZeigt } from './eingabe/mensch';
+import { Nachlauf } from './eingabe/nachlauf';
+import { beiSteuerung, holeSteuerung, type Steuerung } from './eingabe/steuerung';
 import { stickZuWelt } from './kamera';
 import { verbindeJagdKlang } from './klang/anschluss';
 import { Jagdvorrat } from './modelle/vorrat';
@@ -44,7 +47,7 @@ export function starteJagd(v: Jagdvorgabe): Jagd {
     flaeche.prepend(h);
     return h;
   };
-  let halter = baueHalter(), brichAb = nichts, gesperrt = false, sperre: (an: boolean) => void = nichts;
+  let halter = baueHalter(), brichAb = nichts, gesperrt = false;
   const tritte = new Set<(ort: Punkt3, staerke: number) => void>(), tritt = (ort: Punkt3, staerke: number): void => { for (const h of tritte) h(ort, staerke); };
 
   // Eingabe, Klang und Vorfälle fragen immer nach `szene`; beim Wechsel der Güte bleiben sie deshalb, wie sie sind, und kein
@@ -92,28 +95,62 @@ export function starteJagd(v: Jagdvorgabe): Jagd {
     }, v.rolle, { ohr: () => szene.ohr() },
   );
 
-  let ende: () => void;
-  if (v.rolle === 'mensch') {
+  /** Was gerade steuert. Der Schalter im Menü darf mitten in der Runde umgelegt werden. */
+  interface Griff { sperren(an: boolean): void; entsorgen(): void }
+  const mitStick = (): Griff => {
     const e = menschEingabe(flaeche, { drehen: (dx, dy) => szene.kameraMensch.drehe(dx, dy) });
     ablauf.richtung = () => { const r = e.richtung(); return stickZuWelt(r.rechts, r.vor, szene.kameraMensch.gier); };
-    ende = () => e.entsorgen();
-  } else {
-    const e = alienEingabe(flaeche, {
+    return { sperren: nichts, entsorgen: () => e.entsorgen() };
+  };
+  const demFingerNach = (): Griff => {
+    const lauf = new Nachlauf();
+    let finger: Zeiger | null = null;
+    const e = menschZeigt(flaeche, {
+      drehen: (dx, dy) => szene.kameraMensch.drehe(dx, dy),
+      zeiger: (z) => { finger = z; },
+      geheZu: (z) => { const f = ablauf.vorhersage.stand, p = f && szene.zeigtAuf(z, f); if (p) lauf.geheZu(p); },
+    });
+    ablauf.richtung = () => {
+      const f = ablauf.vorhersage.stand, { rechts, vor } = e.richtung(), tasten = rechts !== 0 || vor !== 0;
+      // In der Hand und im Glas führt der Server. Wer danach wieder steht, läuft nicht dem Tipp von vorhin nach.
+      if (!f || wirdGefuehrt(f) || tasten) lauf.halt();
+      const r = !f || wirdGefuehrt(f) ? { x: 0, z: 0 } : tasten ? stickZuWelt(rechts, vor, szene.kameraMensch.gier) : lauf.richtung(f, finger && szene.zeigtAuf(finger, f), e.langsam());
+      szene.laufziel = lauf.ziel;
+      return r;
+    };
+    return { sperren: nichts, entsorgen: () => { e.entsorgen(); szene.laufziel = null; } };
+  };
+  const hand = (art: Steuerung): Griff => {
+    const ziele: AlienZiele = {
       zeiger: (z) => szene.zeige(z),
       greife: (z) => szene.greifeBei(z),
       schlage: () => ablauf.schlage(),
       // Mit voller Hand hieße greifen abstellen: Wer den Gefangenen unter dem Finger zum Glas ziehen will, ließe ihn sofort fallen.
       aufMensch: (z) => !ablauf.haeltEtwas && szene.aufMensch(z),
       uebersicht: (an) => { szene.kameraAlien.uebersicht = an; },
-    });
-    sperre = (an) => e.sperren(an);
-    ende = () => e.entsorgen();
-  }
+    };
+    const e = (art === 'stick' ? alienStick : alienEingabe)(flaeche, ziele);
+    // Das Alien schaut immer nach −z.
+    ablauf.richtung = () => { const r = e.richtung(); return stickZuWelt(r.rechts, r.vor, Math.PI); };
+    szene.kameraAlien.eng = art === 'stick';
+    return e;
+  };
+  let art = holeSteuerung(rolle);
+  const nimm = (): Griff => rolle === 'alien' ? hand(art) : art === 'stick' ? mitStick() : demFingerNach();
+  let griff = nimm();
+  const abmelden = beiSteuerung(() => {
+    if (holeSteuerung(rolle) === art) return;
+    art = holeSteuerung(rolle);
+    // Erst loslassen, dann neu: Sonst liefe die Figur mit dem Daumen weiter, den es nicht mehr gibt.
+    griff.entsorgen();
+    griff = nimm();
+    griff.sperren(gesperrt);
+  });
 
   // Repariert das Alien etwas, gehören Finger und Maus dem Minispiel. Vor dem ersten Bild danach ist die Hand wieder frei.
-  const wache = v.rolle === 'alien' ? setInterval(() => {
+  const wache = rolle === 'alien' ? setInterval(() => {
     const fort = !ablauf.handFrei;
-    if (fort !== gesperrt) { gesperrt = fort; sperre(fort); }
+    if (fort !== gesperrt) { gesperrt = fort; griff.sperren(fort); }
   }, 30) : undefined;
 
   return {
@@ -122,7 +159,8 @@ export function starteJagd(v: Jagdvorgabe): Jagd {
       brichAb();
       clearInterval(wache);
       still();
-      ende();
+      abmelden();
+      griff.entsorgen();
       ablauf.beiEreignis = null;
       ablauf.richtung = () => ({ x: 0, z: 0 });
       szene.entsorgen();

@@ -6,12 +6,12 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { DINGE, DURCHGAENGE, MAUER, TUEREN, WAENDE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { amHohenVorbei, DINGE, DURCHGAENGE, GRUND, HANDSPERREN, MAUER, TUEREN, WAENDE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import { TIEFE, TUNNEL, tunnelBei } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { Aktion, Eingabe, Lauffigur, Punkt, Punkt3, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { DT, MENSCH, SCHLAG, TUNNELWERTE } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { ALIEN, DT, MENSCH, SCHLAG, TUNNELWERTE } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { Handfuehrung, Vorhersage, type Handstand } from './vorhersage';
 
@@ -255,5 +255,38 @@ describe('Hand des Alien', () => {
     };
     const warm = durch(RUHT), kalt = durch({ ...RUHT, pannen: [{ spiel: 'socken', seit: 0 }] });
     expect(warm).toBeLessThan(200); expect(kalt).toBeGreaterThan(warm * 1.2);
+  });
+
+  /** Der Stick zeigt so lange in eine Richtung; der Server ist überall einverstanden. */
+  const schieb = (h: Handfuehrung, r: Punkt, sekunden: number, senden: (a: Aktion) => void = () => undefined, stand: Handstand = RUHT): Punkt => {
+    let p = h.wohin ?? HIER;
+    for (let i = 0; i < sekunden * 60; i++) { h.schiebe(r, 1 / 60); p = h.bild(1 / 60, p, stand, senden); }
+    return p;
+  };
+  const ab = (von: Punkt): Handfuehrung => { const h = new Handfuehrung(); h.bild(1 / 60, von, RUHT, () => undefined); return h; };
+  it('der Stick schiebt sie, halb gezogen halb so schnell, und nach dem Loslassen steht sie sofort', () => {
+    const voll = schieb(ab(HIER), { x: 0, z: 1 }, 0.4), halb = schieb(ab(HIER), { x: 0, z: 0.5 }, 0.4);
+    expect(voll.z - HIER.z).toBeGreaterThan(ALIEN.handTempo * 0.4 * 0.8); expect(voll.z - HIER.z).toBeLessThan(ALIEN.handTempo * 0.4 * 1.05);
+    expect((halb.z - HIER.z) / (voll.z - HIER.z)).toBeCloseTo(0.5, 1);
+    const h = ab(HIER), da = schieb(h, { x: 0, z: 1 }, 0.4), gesendet: Aktion[] = [];
+    const danach = schieb(h, { x: 0, z: 0 }, 1, (a) => gesendet.push(a));
+    expect(weit(da, danach)).toBeLessThan(0.05);
+    // Der Server erfährt noch genau, wo sie stehen blieb, und dann ist Ruhe.
+    expect(gesendet.length).toBeLessThanOrEqual(1);
+  });
+  it('mit dem Stick kommt sie an jedem Schrank vorbei, statt für immer davor zu hängen', () => {
+    for (const s of HANDSPERREN.filter((f) => f.x - f.b / 2 > GRUND.x0 + 6 && f.x + f.b / 2 < GRUND.x1 - 6)) {
+      const von = amHohenVorbei({ x: s.x - s.b / 2 - 1, z: s.z }), p = schieb(ab(von), { x: 1, z: 0 }, (s.b + 5) / ALIEN.handTempo + 0.6);
+      expect(p.x, s.id).toBeGreaterThan(s.x);
+    }
+  });
+  it('am Rand des Grundstücks bleibt sie und kommt sofort zurück, wenn man umlenkt', () => {
+    const h = ab(HIER), p = schieb(h, { x: -1, z: 0 }, 6);
+    expect(p.x).toBeGreaterThan(GRUND.x0); expect(p.x).toBeLessThan(GRUND.x0 + 1);
+    expect(schieb(h, { x: 1, z: 0 }, 0.3).x).toBeGreaterThan(p.x + 2);
+  });
+  it('ein Tipp geht vor: Bis er beantwortet ist, lenkt der Stick sie nicht um', () => {
+    const h = ab(HIER); h.greife({ x: 27, z: 38 }, false);
+    expect(schieb(h, { x: -1, z: 0 }, 0.1).x).toBeCloseTo(27, 1);
   });
 });

@@ -67,7 +67,7 @@ export class Spielablauf {
   readonly verlauf = new Verlauf();
   readonly vorhersage = new Vorhersage();
   readonly hand = new Handfuehrung();
-  /** Laufrichtung in der Welt; die Szene hängt Stick und Kamera daran. */
+  /** Laufrichtung in der Welt; die Szene hängt Stick und Kamera daran. Beim Alien schiebt sie die Hand, wenn der Stick sie führt. */
   richtung: () => Punkt = () => ({ x: 0, z: 0 });
   /** Jeder Vorfall einmal, sobald er da ist: für Klang und kurze Bewegungen. */
   beiEreignis: ((e: EreignisSicht) => void) | null = null;
@@ -193,6 +193,7 @@ export class Spielablauf {
       }, m, this.senden, (v) => this.meldeVorfall(v, neu));
     } else if (!fort) {
       const a = b.von.alien, n = b.bis.alien;
+      this.hand.schiebe(this.richtung(), dt);
       hand = this.hand.bild(dt, { x: mische(a.hand.x, n.hand.x, b.t), z: mische(a.hand.z, n.hand.z, b.t) }, n, this.senden);
     }
     const frisch = this.frisch;

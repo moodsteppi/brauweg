@@ -25,6 +25,7 @@ import { SCHWEBEN } from '../modelle/alien/jagdgesten';
 import type { Guete } from '../modelle/schnittstellen';
 import { Alienfuehrung } from './alienfuehrung';
 import type { Zeiger } from './eingabe/alien';
+import type { Fingerzeig } from './eingabe/nachlauf';
 import { Figuren } from './figuren';
 import { Freiblick } from './freiblick';
 import { Alienkamera, ausDerFerne, hoeheUnter, Menschkamera, strahlAufArena, Wackeln, zeigeflaechen, type Blickfang, type Kameralage } from './kamera';
@@ -105,6 +106,10 @@ const ERDBEBEN = { ringe: 4, takt: 0.42 } as const;
 const SCHRITTRING = { weit: 1.9, takt: 0.55 } as const;
 /** Mehr als drei Menschen gibt es nicht; jeder zeigt höchstens vier Ringe und einen Punkt. */
 const ECHORINGE = 15;
+/** Zeigt der Finger eines Menschen über den Horizont, liegt die Stelle so weit weg (m): Es zählt nur noch die Richtung. */
+const FERN = 40;
+/** Der Ring dort, wohin die eigene Figur läuft. Weiter weg (m) steht keiner: Er läge als Strich am Horizont. */
+const LAUFRING = { radius: 0.42, sichtbar: 14 } as const;
 interface Echo { x: number; y: number; z: number; seit: number; mensch: MenschId; unten: boolean; staubt: number }
 
 /** Die Netze unter `o`, jedes für sich. Hängt eines an einem anderen, bleibt `o` ganz: Versteckt man das obere, wäre das untere mit weg. */
@@ -133,6 +138,10 @@ export class Szene {
   private readonly zeigbar = zeigeflaechen();
   /** Echos und Zielzeichen des Alien, über allem. */
   private readonly ringe: Ringe | null;
+  /** Wohin die eigene Figur läuft, wenn sie dem Finger folgt. */
+  private readonly laufring: Ringe | null;
+  /** Setzt die Eingabe. */
+  laufziel: (Punkt & { leise: boolean }) | null = null;
   private readonly echos: Echo[] = [];
   private readonly welle = baueWelle();
   private readonly himmel = new HemisphereLight('#ffffff', '#c9b48c', HIMMEL);
@@ -227,7 +236,8 @@ export class Szene {
       this.szene.add(this.flecken);
     }
     this.ringe = mensch ? null : new Ringe(ECHORINGE + 6, true);
-    if (this.ringe) this.szene.add(this.ringe.netz);
+    this.laufring = mensch ? new Ringe(2, false) : null;
+    for (const r of [this.ringe, this.laufring]) if (r) this.szene.add(r.netz);
 
     this.waechter = new ResizeObserver(() => this.groesse());
     this.waechter.observe(halter);
@@ -252,6 +262,7 @@ export class Szene {
     this.uhr = alt.uhr;
     this.wartet = alt.wartet;
     this.ziel = alt.ziel;
+    this.laufziel = alt.laufziel;
     this.armRuhe = alt.armRuhe;
     this.eigeneZeigen = alt.eigeneZeigen;
     this.unten = alt.unten;
@@ -341,6 +352,7 @@ export class Szene {
     this.vorrat.entsorgen();
     if (this.flecken) { this.flecken.geometry.dispose(); (this.flecken.material as MeshBasicMaterial).dispose(); this.flecken.dispose(); }
     this.ringe?.entsorgen();
+    this.laufring?.entsorgen();
     this.welle.entsorgen();
     this.sonne.dispose();
     this.renderer.dispose();
@@ -360,7 +372,7 @@ export class Szene {
    */
   *waermeVor(einzeln = true): Generator<void, void> {
     const { haus, dinge, spuren, alien, wirkung, tunnel, glaeser } = this.vorrat;
-    const stuecke = [haus.gruppe, dinge.gruppe, spuren.netz, alien.gruppe, wirkung.gruppe, ...(this.v.rolle === 'mensch' ? [tunnel.gruppe] : []), this.welle.netz, ...glaeser.map((g) => g.gruppe), ...this.figuren.gruppe.children, ...(this.ringe ? [this.ringe.netz] : []), ...(this.flecken ? [this.flecken] : [])]
+    const stuecke = [haus.gruppe, dinge.gruppe, spuren.netz, alien.gruppe, wirkung.gruppe, ...(this.v.rolle === 'mensch' ? [tunnel.gruppe] : []), this.welle.netz, ...glaeser.map((g) => g.gruppe), ...this.figuren.gruppe.children, ...[this.ringe, this.laufring].flatMap((r) => (r ? [r.netz] : [])), ...(this.flecken ? [this.flecken] : [])]
       .flatMap((o) => (einzeln && o.parent !== this.figuren.gruppe ? netze(o) : [o]));
     this.kamera.position.set(MITTE.x, 16, INNEN.z1 + 12);
     this.kamera.lookAt(MITTE.x, 0, MITTE.z);
@@ -433,11 +445,25 @@ export class Szene {
     this.ziel = this.strahl(this.zeiger);
     if (this.ziel) this.v.ablauf.fuehre(this.ziel);
   }
-  private strahl(z: Zeiger): Punkt | null {
+  /** Blickrichtung durch diese Stelle des Bildschirms, in `p`. */
+  private sehstrahl(z: Zeiger): Vector3 {
     const r = this.rand;
+    return this.p.set(((z.x - r.left) / r.width) * 2 - 1, 1 - ((z.y - r.top) / r.height) * 2, 0.5).unproject(this.kamera).sub(this.kamera.position).normalize();
+  }
+  private strahl(z: Zeiger): Punkt | null {
+    return this.lage ? strahlAufArena(this.kamera.position, this.sehstrahl(z), this.zeigbar(this.v.ablauf.sicht?.dinge ?? [])) : null;
+  }
+  /** Worauf ein Finger für die eigene Figur an `f` zeigt: auf den Boden in Höhe ihrer Füße. */
+  zeigtAuf(z: Zeiger, f: Punkt3): Fingerzeig | null {
     if (!this.lage) return null;
-    this.p.set(((z.x - r.left) / r.width) * 2 - 1, 1 - ((z.y - r.top) / r.height) * 2, 0.5).unproject(this.kamera).sub(this.kamera.position).normalize();
-    return strahlAufArena(this.kamera.position, this.p, this.zeigbar(this.v.ablauf.sicht?.dinge ?? []));
+    const o = this.kamera.position, { x, y, z: tief } = this.sehstrahl(z), flach = Math.hypot(x, tief) || 1, fuss = this.aufSchirm(f);
+    const weg = y < -1e-3 && o.y > f.y ? Math.min(FERN, ((f.y - o.y) / y) * flach) : FERN;
+    // So viele Bildpunkte ist ein Meter groß, der bei der Figur aufrecht steht.
+    const jeMeter = this.rand.height / (2 * Math.tan((this.kamera.fov * Math.PI) / 360) * Math.hypot(o.x - f.x, o.y - f.y, o.z - f.z));
+    return {
+      boden: { x: o.x + (x / flach) * weg, z: o.z + (tief / flach) * weg },
+      weit: fuss ? Math.hypot(fuss.x + this.rand.left - z.x, fuss.y + this.rand.top - z.y) / jeMeter : Infinity,
+    };
   }
 
   /** Wen das Alien greifen kann, so wie er gerade zu sehen ist. */
@@ -705,6 +731,7 @@ export class Szene {
   }
   /** Ringe über allem: wen es gehört hat, wohin es zielt und wen es gleich hätte. */
   private stelleZeichen(b: Ablaufbild, dt: number): void {
+    this.stelleLaufziel(b);
     const { ringe } = this;
     if (!ringe) return;
     ringe.beginne();
@@ -721,6 +748,18 @@ export class Szene {
     this.stelleSchritte(ringe, b);
     this.stelleZiel(ringe, b);
     ringe.fertig();
+  }
+  /** Grün wie der Knauf am Stick: So schleicht man dorthin. */
+  private stelleLaufziel({ eigen: e }: Ablaufbild): void {
+    const { laufring, laufziel: l } = this;
+    if (!laufring) return;
+    laufring.beginne();
+    if (l && e && !e.gefuehrt && Math.hypot(l.x - e.x, l.z - e.z) < LAUFRING.sichtbar) {
+      const ort = { x: l.x, y: e.figur.amBoden ? e.y + 0.05 : Math.max(0.05, e.y), z: l.z }, farbe = l.leise ? FARBE.blattgruen : FARBE.creme;
+      laufring.ring({ ...ort, radius: LAUFRING.radius + 0.05 * Math.sin(this.uhr * 8), dick: 0.24, farbe, deckung: 0.95 });
+      laufring.ring({ ...ort, radius: 0.1, dick: 1, farbe, deckung: 0.95 });
+    }
+    laufring.fertig();
   }
   /** Wen es durch die Erde gespürt hat: zitternde Ringe wie um einen Kiesel, und dreimal bricht Staub aus dem Boden. */
   private bebtDort(ringe: Ringe, e: Echo, t: number, farbe: string): void {

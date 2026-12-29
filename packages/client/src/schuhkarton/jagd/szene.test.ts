@@ -323,3 +323,17 @@ describe('Wer schon entkommen ist', () => {
     expect([u.uFreiHand.value.w > 0, u.uFreiNah.value.y > 0]).toEqual([true, true]);
   });
 });
+
+describe('Der Finger eines Menschen', () => {
+  it('zeigt auf den Boden in Höhe der Füße, und wie weit es ist, misst der Bildschirm', () => {
+    const b = buehne('mensch'); b.bild(b.alt, 40);
+    const f = b.ablauf.vorhersage.stand!, fuss = b.alt.aufSchirm(f)!, nah = b.alt.zeigtAuf(fuss, f)!;
+    expect(Math.hypot(nah.boden.x - f.x, nah.boden.z - f.z)).toBeLessThan(0.1); expect(nah.weit).toBeLessThan(0.05);
+    // Einen Meter neben ihr am Boden ist auch auf dem Schirm etwa einer.
+    const g = b.alt.kameraMensch.gier, neben = { x: f.x - Math.cos(g), y: f.y, z: f.z + Math.sin(g) }, z = b.alt.zeigtAuf(b.alt.aufSchirm(neben)!, f)!;
+    expect(Math.hypot(z.boden.x - neben.x, z.boden.z - neben.z)).toBeLessThan(0.1); expect(z.weit).toBeGreaterThan(0.85); expect(z.weit).toBeLessThan(1.2);
+    // Über dem Horizont zählt nur die Richtung: weit weg und geradeaus.
+    const oben = b.alt.zeigtAuf({ x: 422, y: 1 }, f)!, r = Math.atan2(oben.boden.x - f.x, oben.boden.z - f.z);
+    expect(Math.hypot(oben.boden.x - f.x, oben.boden.z - f.z)).toBeGreaterThan(8); expect(Math.cos(r - g)).toBeGreaterThan(0.9);
+  });
+});
