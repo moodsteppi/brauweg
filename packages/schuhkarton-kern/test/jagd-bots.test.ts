@@ -138,7 +138,8 @@ test('es geht einem Echo und einer frischen Spur nach, bevor es weitersucht', ()
       // Zur Zimmermitte hin, damit sie nicht unter einem Schrank liegt. Die Spur zeigt weiter: Dorthin will es, nicht zum Abdruck selbst.
       const ziel = was === 'echo' ? laut : { x: laut.x, z: laut.z + 2 };
       let nah = Infinity;
-      for (let i = 0; i < 5 / DT; i++) { unterDemBoden(r, f); r.schritt(); nah = Math.min(nah, weit(r.welt.alien.hand, ziel)); }
+      // Der Weg zum Echo kann durch eine Wand führen, und darin ist die Hand langsamer.
+      for (let i = 0; i < (was === 'echo' ? 6 : 5) / DT; i++) { unterDemBoden(r, f); r.schritt(); nah = Math.min(nah, weit(r.welt.alien.hand, ziel)); }
       if (nah < 1.2) dort++;
     }
     // Einem Abdruck geht es erst nach, wenn es dort fertig ist, wo es gerade sucht.

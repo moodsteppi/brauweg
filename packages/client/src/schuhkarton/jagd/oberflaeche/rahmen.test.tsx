@@ -19,18 +19,27 @@ beforeEach(() => { localStorage.clear(); vergissSteuerung(); setzeSprachwahl('de
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 describe('Anleitung', () => {
-  it.each([['mensch', 'de'], ['mensch', 'en'], ['alien', 'de'], ['alien', 'en']] as const)('%s auf %s: höchstens fünf Bilder, je ein kurzer Satz', (rolle, sprache) => {
+  it.each([['mensch', 'de'], ['mensch', 'en'], ['alien', 'de'], ['alien', 'en']] as const)('%s auf %s: drei Bildfolgen zu vier Bildern, je ein Titel und ein kurzer Satz', (rolle, sprache) => {
     setzeSprachwahl(sprache);
     render(<Anleitung rolle={rolle} danachSpiel={false} onFertig={() => undefined} />);
     const bilder = screen.getAllByRole('listitem');
-    expect(bilder.length).toBeLessThanOrEqual(5);
+    expect(bilder).toHaveLength(3);
     for (const b of bilder) {
-      expect(b.querySelector('svg')).not.toBeNull();
+      const blaetter = [...b.querySelectorAll('.skj-folge-bild')];
+      // Vier verschiedene Bilder: Ein doppeltes sähe aus, als hinge die Folge.
+      expect(new Set(blaetter.map((x) => x.innerHTML)).size).toBe(4);
+      const titel = b.querySelector('h3')!.textContent!;
+      expect(titel).not.toContain('schuhkarton.'); expect(titel.split(/\s+/).length, titel).toBeLessThanOrEqual(5);
       const satz = b.querySelector('p')!.textContent!;
       expect(satz).not.toContain('schuhkarton.'); expect(satz.split(/\s+/).length, satz).toBeLessThanOrEqual(12);
     }
     // Zuletzt, worauf es ankommt: der Weg hinaus, für das Alien der Weg durch die Mauern davor.
     expect(bilder.at(-1)!.textContent).toMatch(rolle === 'mensch' ? /Ausgang.*Gartentor|exit.*gate/i : /Mauern.*Tor|wall.*gate/i);
+  });
+  it('ohne Bewegung liegen alle vier Bilder einer Folge nebeneinander', () => {
+    const css = readFileSync(resolve('src/schuhkarton/jagd/oberflaeche/rahmen.css'), 'utf8'), ruhig = css.slice(css.indexOf('prefers-reduced-motion'));
+    expect(ruhig).toMatch(/\.skj-folge-bild \{ visibility: visible; transform:/);
+    for (const nr of [1, 2, 3, 4]) expect(css).toContain(`@keyframes skj-bild-${nr} `);
   });
   it('wechselt die Rolle, Escape schließt, „Kurz üben“ öffnet die Übung dieser Rolle', () => {
     const fertig = vi.fn();

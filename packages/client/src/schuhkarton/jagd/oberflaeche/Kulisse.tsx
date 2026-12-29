@@ -58,7 +58,7 @@ export const Knopfturm = ({ x, y, b, h, n = 4 }: { x: number; y: number; b: numb
 export const Schachtelstapel = ({ x, y, b, h, n = 3 }: { x: number; y: number; b: number; h: number; n?: number }): ReactNode => (
   <g transform={`translate(${x} ${y})`} {...TINTE} strokeWidth="4">
     {Array.from({ length: n }, (_, i) => (
-      <g key={i} transform={`translate(${[0, -5, 4][i % 3]} ${(-h * i) / n})`}><rect x={-b / 2 + 5} y={-h / n} width={b - 10} height={h / n} rx="4" fill={FARBE.creme} /><path d={`M${-b / 2 + 5} ${-h / n + 13}H${b / 2 - 5}M${-b / 2 + 5} -13H${b / 2 - 5}`} stroke={FARBE.terrakotta} strokeWidth="11" /><rect x={-b / 2 + 5} y={-h / n} width={b - 10} height={h / n} rx="4" fill="none" /></g>
+      <g key={i} transform={`translate(${[0, -5, 4][i % 3]} ${(-h * i) / n})`}><rect x={-b / 2 + 5} y={-h / n} width={b - 10} height={h / n} rx="4" fill={FARBE.creme} /><path d={`M${-b / 2 + 5} ${-h / n + 13}H${b / 2 - 5}M${-b / 2 + 5} -13H${b / 2 - 5}`} stroke={FARBE.terrakotta} strokeWidth="11" strokeLinecap="butt" /><rect x={-b / 2 + 5} y={-h / n} width={b - 10} height={h / n} rx="4" fill="none" /></g>
     ))}
   </g>
 );
@@ -125,14 +125,14 @@ export const Sterne = ({ x, y, className }: { x: number; y: number; className?: 
   </g>
 );
 
-/** Das Kästchen mit Schloss, Mitte unten bei (x, y). Mit `auf` klappt der Deckel hoch, und der Schlüssel schwebt heraus. */
-export const Kaestchen = ({ x, y, s = 1, auf = false }: { x: number; y: number; s?: number; auf?: boolean }): ReactNode => (
+/** Das Kästchen mit Schloss, Mitte unten bei (x, y). Mit `auf` klappt der Deckel hoch, und der Schlüssel schwebt heraus, wenn er nicht schon draußen ist (`leer`). */
+export const Kaestchen = ({ x, y, s = 1, auf = false, leer = false }: { x: number; y: number; s?: number; auf?: boolean; leer?: boolean }): ReactNode => (
   <g transform={`translate(${x} ${y}) scale(${s})`}>
     {auf && <path d="M-44 -44L-52 -84H36L44 -44Z" fill="#8a4b62" {...TINTE} />}
     <rect x="-46" y={auf ? -44 : -60} width="92" height={auf ? 44 : 60} rx="7" fill={FARBE.pflaume} {...TINTE} strokeWidth="4" />
     {!auf && <path d="M-46 -40H46" {...TINTE} />}
     {auf
-      ? <g transform="translate(-4 -112) rotate(-20)" fill="none"><path d="M0 9v34m0-3h12m-12-10h9" {...TINTE} strokeWidth="13" /><circle r="11" {...TINTE} strokeWidth="14" /><path d="M0 9v34m0-3h12m-12-10h9" {...TINTE} stroke={FARBE.senf} strokeWidth="6" /><circle r="11" {...TINTE} stroke={FARBE.senf} strokeWidth="7" /></g>
+      ? !leer && <g transform="translate(-4 -112) rotate(-20)" fill="none"><path d="M0 9v34m0-3h12m-12-10h9" {...TINTE} strokeWidth="13" /><circle r="11" {...TINTE} strokeWidth="14" /><path d="M0 9v34m0-3h12m-12-10h9" {...TINTE} stroke={FARBE.senf} strokeWidth="6" /><circle r="11" {...TINTE} stroke={FARBE.senf} strokeWidth="7" /></g>
       : <g><path d="M-9 -34v-8a9 9 0 0 1 18 0v8" fill="none" {...TINTE} strokeWidth="5" /><rect x="-15" y="-35" width="30" height="25" rx="5" fill={FARBE.senf} {...TINTE} /></g>}
   </g>
 );

@@ -88,7 +88,6 @@ const Gruppe = ({ x, y, s = 1, children }: { x: number; y: number; s?: number; c
   <g transform={`translate(${x} ${y}) scale(${s}) translate(-24 -24)`} fill="none" stroke={FARBE.tinte} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">{children}</g>
 );
 type Lage = { x: number; y: number; s?: number };
-export const PannenG = ({ spiel, ...lage }: Lage & { spiel: SpielArt }): ReactNode => <Gruppe {...lage}>{PANNE[spiel]}</Gruppe>;
 export const Pannenbild = ({ spiel }: { spiel: SpielArt }): ReactNode => <Bild>{PANNE[spiel]}</Bild>;
 
 export const WerkzeugG = ({ art, ...lage }: Lage & { art: WerkzeugArt }): ReactNode => <Gruppe {...lage}>{WERKZEUG[art]}</Gruppe>;

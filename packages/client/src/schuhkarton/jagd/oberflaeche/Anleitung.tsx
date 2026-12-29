@@ -1,4 +1,4 @@
-/** Die ganze Anleitung auf einen Blick: fünf Bilder je Rolle, unter jedem ein Satz. Wer mag, übt danach eine Minute. */
+/** Die ganze Anleitung auf einen Blick: drei kurze Bildfolgen je Rolle, daneben Titel und ein Satz. Wer mag, übt danach eine Minute. */
 import { useEffect, useState, type ReactNode } from 'react';
 
 import type { Rolle } from '@brauweg/schuhkarton-kern/jagd/typen';
@@ -43,7 +43,7 @@ export function Anleitung({ rolle: erste, danachSpiel, onFertig }: {
         </div>
       </header>
       <ol key={rolle}>
-        {LERNBILDER[rolle].map((bild, i) => <li key={i}>{bild}<p>{t(`schuhkarton.jagd.anleitung.${rolle}.${i + 1}`)}</p></li>)}
+        {LERNBILDER[rolle].map((bild, i) => <li key={i}>{bild}<div><h3>{t(`schuhkarton.jagd.anleitung.${rolle}.${i + 1}.titel`)}</h3><p>{t(`schuhkarton.jagd.anleitung.${rolle}.${i + 1}`)}</p></div></li>)}
       </ol>
       <footer>
         <Steuerungswahl rolle={rolle} />

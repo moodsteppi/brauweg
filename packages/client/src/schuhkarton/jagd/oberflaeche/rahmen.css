@@ -12,10 +12,30 @@
 .skj-anleitung { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: clamp(6px, 2vh, 24px); padding: var(--oben) calc(var(--rechts) + 6px) var(--unten) calc(var(--links) + 6px); }
 .skj-anleitung header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .sk .skj-anleitung h2 { font-size: clamp(26px, 5.5vh, 50px); font-weight: 900; line-height: 1.05; }
-.skj-anleitung ol { align-self: center; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: clamp(10px, 1.6vw, 28px); width: 100%; padding: 0; list-style: none; }
+.skj-anleitung ol { align-self: center; justify-self: center; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(12px, 2.4vw, 44px); width: min(100%, 165vh); padding: 0; list-style: none; }
 .skj-anleitung li { display: grid; grid-template-rows: auto 1fr; gap: clamp(4px, 1.4vh, 16px); }
-.sk .skj-schirm.skj-anleitung li svg.sk-figur { height: auto; aspect-ratio: 320 / 300; }
-.skj-anleitung li p { font-size: clamp(16px, 2.7vh, 25px); font-weight: 800; line-height: 1.2; text-align: center; text-wrap: balance; }
+.sk .skj-schirm.skj-anleitung li svg.sk-figur { height: auto; aspect-ratio: 4 / 3; }
+.skj-anleitung li > div { display: grid; align-content: start; gap: 2px; text-align: center; text-wrap: balance; }
+.sk .skj-anleitung li h3 { margin: 0; font-size: clamp(19px, 3.6vh, 32px); font-weight: 900; line-height: 1.1; }
+.skj-anleitung li p { font-size: clamp(16px, 2.6vh, 23px); font-weight: 700; line-height: 1.2; }
+/* Die Bildfolgen (Papier.tsx): vier Bilder reihum, hart geschnitten wie ein Daumenkino, das letzte bleibt länger stehen. Jede Folge blättert etwas nach der davor. */
+.skj-folge-bild { visibility: hidden; animation: 5.2s step-end calc(var(--folge) * 0.35s) infinite backwards; }
+.skj-folge-bild[data-bild='1'] { animation-name: skj-bild-1; }
+.skj-folge-bild[data-bild='2'] { animation-name: skj-bild-2; }
+.skj-folge-bild[data-bild='3'] { animation-name: skj-bild-3; }
+.skj-folge-bild[data-bild='4'] { animation-name: skj-bild-4; }
+@keyframes skj-bild-1 { 0% { visibility: visible; } 21%, 100% { visibility: hidden; } }
+@keyframes skj-bild-2 { 0% { visibility: hidden; } 21% { visibility: visible; } 42%, 100% { visibility: hidden; } }
+@keyframes skj-bild-3 { 0% { visibility: hidden; } 42% { visibility: visible; } 63%, 100% { visibility: hidden; } }
+@keyframes skj-bild-4 { 0% { visibility: hidden; } 63%, 100% { visibility: visible; } }
+.skj-lebt { transform-box: fill-box; transform-origin: 50% 100%; animation: skj-ruckelt 0.52s step-end infinite; }
+@keyframes skj-ruckelt { 0% { transform: none; } 50% { transform: translate(0.8px, -1px) rotate(1.4deg); } }
+.skj-puppe-schatten { opacity: 0.3; }
+.skj-puppe-schatten * { fill: #2d2a32; stroke: #2d2a32; }
+.skj-puppe-rand * { fill: #fbf7ec; stroke: #fbf7ec; stroke-width: 18px; stroke-linejoin: round; stroke-linecap: round; }
+.skj-puppe-rand :is([stroke-width='11'], [stroke-width='13'], [stroke-width='14'], [stroke-width='16'], [stroke-width='19']) { stroke-width: 26px; }
+.skj-umriss * { fill: #37346a; stroke: #1d1b3c; }
+.skj-geist * { fill: #9fdcff; fill-opacity: 0.3; stroke: #d7f2ff; }
 .skj-anleitung footer { display: flex; align-items: center; justify-content: center; gap: 12px 16px; }
 .skj-anleitung footer > button { flex: 0 1 260px; }
 .skj-anleitung .skj-steuer { flex: 0 1 380px; }
@@ -108,7 +128,14 @@
   .skj-anleitung .skj-steuer > :not(.skj-wahl) { display: none; }
   .sk .skj-schirm.skj-anleitung .skj-steuer button { min-height: 56px; padding: 0 10px; font-size: 17px; }
 }
-@media (orientation: landscape) and (max-height: 400px) { .sk .skj-schirm.skj-anleitung li svg.sk-figur { width: 80%; margin-inline: auto; } }
+/* Handy quer: Die Bilder nehmen sich, was Titel und Satz übrig lassen. */
+@media (orientation: landscape) and (max-height: 480px) {
+  .skj-anleitung ol { align-self: stretch; grid-template-rows: minmax(0, 1fr); width: 100%; min-height: 0; }
+  .skj-anleitung li { grid-template-rows: minmax(0, 1fr) auto; min-height: 0; }
+  .sk .skj-schirm.skj-anleitung li svg.sk-figur { height: 100%; min-height: 0; aspect-ratio: auto; }
+  .sk .skj-anleitung li h3 { font-size: min(20px, 2.2vw); white-space: nowrap; }
+  .skj-anleitung li p { font-size: min(18px, 2.1vw); line-height: 1.15; }
+}
 /* Hochkant: Anleitung als Liste, Ergebnis untereinander. */
 @media (orientation: portrait) and (max-width: 600px) {
   .skj-anleitung header { flex-direction: column; align-items: stretch; gap: 8px; text-align: center; }
@@ -119,9 +146,11 @@
   .skj-anleitung footer > button { flex: 1 1 0; }
   .skj-wahl button { flex: 1; }
   .skj-anleitung ol { grid-template-columns: minmax(0, 1fr); align-self: stretch; grid-auto-rows: minmax(0, 1fr); gap: 6px; min-height: 0; }
-  .skj-anleitung li { grid-template: minmax(0, 1fr) / 34% minmax(0, 1fr); align-items: center; gap: 12px; min-height: 0; }
+  .skj-anleitung li { grid-template: minmax(0, 1fr) / 55% minmax(0, 1fr); align-items: center; gap: 10px; min-height: 0; }
   .sk .skj-schirm.skj-anleitung li svg.sk-figur { height: 100%; min-height: 0; aspect-ratio: auto; }
-  .skj-anleitung li p { font-size: 17px; text-align: left; }
+  .skj-anleitung li > div { align-content: center; gap: 4px; text-align: left; text-wrap: wrap; }
+  .sk .skj-anleitung li h3 { font-size: 20px; }
+  .skj-anleitung li p { font-size: 16px; }
   .skj-ergebnis { grid-template: auto minmax(0, 1fr) auto auto / minmax(0, 1fr); padding-top: calc(var(--oben) + 16px); }
   .skj-ende-satz { text-align: center; }
   .sk .skj-ergebnis h2 { font-size: 34px; }
@@ -133,5 +162,17 @@
   .skj-ende-leute li[data-lage='frei'] > span:last-child { padding-inline: 4px; }
   .skj-preise { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-@media (prefers-reduced-motion: reduce) { .skj-schirm, .skj-schirm * { animation: none !important; } }
-@media (orientation: portrait) and (max-height: 700px) { .skj-anleitung li p { font-size: 16px; line-height: 1.15; } }
+@media (prefers-reduced-motion: reduce) { .skj-schirm, .skj-schirm * { animation: none !important; }
+  /* Ohne Bewegung liegen die vier Bilder nebeneinander. */
+  .skj-folge-bild { visibility: visible; transform: translate(calc(var(--spalte) * 151px + 9px), calc(var(--zeile) * 112px + 8px)) scale(0.472); }
+  .skj-folge-bild[data-bild='1'], .skj-folge-bild[data-bild='2'] { --zeile: 0; }
+  .skj-folge-bild[data-bild='3'], .skj-folge-bild[data-bild='4'] { --zeile: 1; }
+  .skj-folge-bild[data-bild='1'], .skj-folge-bild[data-bild='3'] { --spalte: 0; }
+  .skj-folge-bild[data-bild='2'], .skj-folge-bild[data-bild='4'] { --spalte: 1; }
+}
+@media (orientation: portrait) and (max-height: 700px) {
+  .sk .skj-anleitung h2 { font-size: min(28px, 6.6vw); }
+  .skj-anleitung li { grid-template-columns: 46% minmax(0, 1fr); }
+  .sk .skj-anleitung li h3 { font-size: 18px; }
+  .skj-anleitung li p { line-height: 1.12; }
+}

@@ -566,6 +566,10 @@ Grenze ist der Sinn der Anzeige. Alles gilt hochkant wie quer, auch die Minispie
 
 Getippt wird großzügig: Ein Mensch zählt bis 56 Pixel neben dem Finger als getroffen, denn unter einem Daumen sieht ihn niemand genau.
 
+**Anleitung** (`jagd/oberflaeche/Lernbilder.tsx`): drei Bildfolgen je Rolle zu vier Bildern, dazu ein Titel und ein Satz mit höchstens zwölf Wörtern. Sie sind ein Papiertheater im Pappausschnitt
+(`Papier.tsx`): Hintergründe sind flache Bögen ohne Tinte (`Bogen`), nur worauf es ankommt, ist eine ausgeschnittene Figur mit hellem Rand (`Puppe`). Das Umblättern macht allein das CSS (`skj-folge-bild`),
+wer weniger Bewegung eingestellt hat, sieht alle vier nebeneinander. Mehr als diese drei Sachen je Rolle gehören in die Übung oder in die Hinweise im Spiel.
+
 **Zwei Arten zu steuern** (`jagd/eingabe/steuerung.ts`): Jede Rolle kann auch das, was die andere voreingestellt hat. Umgestellt wird im Menü an der Uhr, auch mitten in der Runde, oder unter der Anleitung;
 jede Rolle merkt sich ihre Wahl für sich, auf diesem Gerät. Der Server erfährt davon nichts, er bekommt dieselben Befehle `laufen` und `hand`.
 
