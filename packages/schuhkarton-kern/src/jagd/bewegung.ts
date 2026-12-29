@@ -7,12 +7,12 @@
  * Körper: ein stehender Zylinder. Worauf er steht, entscheidet seine Mitte; woran er stößt, sein ganzer Umfang.
  * Dazu der Eingabepuffer, der aus unregelmäßig eintreffenden Nachrichten einen Schritt je Takt macht.
  */
-import { DURCHGAENGE, GRUND, flaecheUnter, gangDauer, gangOrt, istFrei, kanteBei, klemme, kreisGegen, liegtUeber, stehtImWeg, unterkante } from './arena.js';
+import { DURCHGAENGE, GRUND, flaecheUnter, gangDauer, gangOrt, istFrei, kanteBei, klemme, kreisGegen, liegtUeber, stehtImWeg, SPROSSEN_BIS, unterkante } from './arena.js';
 import { imWasser } from './grund.js';
 import { ansatz, drinPruefen, schluepfe } from './schluepfen.js';
 import { TIEFE, untenDrin, zwischenErde } from './tunnel.js';
-import type { DingStand, Eingabe, Flaeche, Kletterhalt, Lauffigur, MenschZustand, Punkt, Punkt3 } from './typen.js';
-import { GARTENWERTE, KANTE, KLETTERN, MENSCH, TUNNELWERTE } from './werte.js';
+import type { Armzug, DingStand, Eingabe, Flaeche, Kletterhalt, Lauffigur, MenschZustand, Punkt, Punkt3 } from './typen.js';
+import { GARTENWERTE, KANTE, KARTONWERTE, KLETTERN, MENSCH, TUNNELWERTE } from './werte.js';
 
 /** Was in einem Schritt geschah. runde.ts macht daraus Ereignisse, das Gerät Klang und Staub. */
 export type Vorfall =
@@ -51,7 +51,7 @@ export const lauffigurVon = (f: Lauffigur): Lauffigur => ({
   absprungY: f.absprungY, kanteBis: f.kanteBis,
   hochzug: f.hochzug && { ...f.hochzug, von: { ...f.hochzug.von }, nach: { ...f.hochzug.nach } },
   klettert: f.klettert && { ...f.klettert },
-  gang: f.gang && { ...f.gang, von: { ...f.gang.von } },
+  gang: f.gang && { ...f.gang, von: { ...f.gang.von }, zug: f.gang.zug && { ...f.gang.zug } },
   schlupf: f.schlupf && { ...f.schlupf, von: { ...f.schlupf.von }, nach: { ...f.schlupf.nach } },
   drin: f.drin,
   sprungWunsch: f.sprungWunsch, nachsicht: f.nachsicht, sprungUnten: f.sprungUnten, liegt: f.liegt,
@@ -84,7 +84,7 @@ export function menschSchritt(alt: Lauffigur, eingabe: Eingabe, dt: number, fest
   if (gedrueckt && f.liegt === 0) f.sprungWunsch = MENSCH.vorlauf;
 
   const lenkung = f.liegt > 0 ? { x: 0, z: 0 } : gelesen(eingabe);
-  if (f.gang) hindurch(f, dt, vorfaelle);
+  if (f.gang) hindurch(f, eingabe.zieht === true, dt, vorfaelle);
   else if (untenDrin(f.y)) imTunnelLaufen(f, lenkung, dt);
   else if (f.hochzug) hochziehen(f, fest, dt);
   else if (f.klettert) klettern(f, f.klettert, lenkung, eingabe.zieht === true, fest, dt, vorfaelle);
@@ -181,13 +181,28 @@ function griffBei(f: Lauffigur, richtung: Punkt, fest: readonly Flaeche[]): (Pun
 /** Sitzt ein Zug so viele Sekunden nach dem letzten? Danach färbt auch das Gerät seinen Ring. */
 export const imTakt = (seit: number): boolean => seit >= KLETTERN.zug.takt.von - EPS && seit <= KLETTERN.zug.takt.bis + EPS;
 
+const neuerZug = (): Armzug => ({ seit: 0, schwung: 0, folge: 0, patzer: 0, spaet: false });
 /** Ein Zug mit den Armen. Wer hämmert, fängt mit jedem Druck wieder von vorn an und kommt so nie in den Takt. */
-function ziehe(g: Kletterhalt): void {
+function ziehe(g: Armzug, wert: { gut: number; sonst: number }): void {
   if (g.seit < KLETTERN.zug.pause - EPS) return;
   const gut = imTakt(g.seit);
-  g.schwung = gut ? KLETTERN.zug.gut : Math.max(g.schwung, KLETTERN.zug.sonst);
+  g.schwung = gut ? wert.gut : Math.max(g.schwung, wert.sonst);
   g.folge = gut ? g.folge + 1 : 0;
+  if (!gut) { g.patzer++; g.spaet = g.seit > KLETTERN.zug.takt.bis; }
   g.seit = 0;
+}
+/** Ein Takt mit den Armen: zählt weiter, zieht, wenn gedrückt wurde, und sagt, wie viel vom Schwung dieser Takt voranbringt. */
+function schwinge(g: Armzug, zieht: boolean, dt: number, wert: { gut: number; sonst: number; tempo: number }): number {
+  g.seit = Math.round((g.seit + dt) * 1000) / 1000;
+  if (zieht) ziehe(g, wert);
+  else if (g.seit > KLETTERN.zug.takt.bis + KLETTERN.zug.nach + EPS) {
+    // Verpasst hat den Takt nur, wer schon mitmachte; wer gar nicht drückt, dem ruft niemand etwas zu.
+    if (g.folge > 0) { g.patzer++; g.spaet = true; }
+    g.folge = g.seit = 0;
+  }
+  const mehr = Math.min(g.schwung, wert.tempo * dt);
+  g.schwung = g.schwung - mehr < EPS ? 0 : g.schwung - mehr;
+  return mehr;
 }
 
 /**
@@ -218,10 +233,7 @@ function klettern(f: Lauffigur, wand: Kletterhalt, lenkung: Punkt, zieht: boolea
     return;
   }
   const hin = lenkung.x * wand.x + lenkung.z * wand.z, quer = lenkung.x * wand.z - lenkung.z * wand.x;
-  wand.seit = Math.round((wand.seit + dt) * 1000) / 1000;
-  if (zieht) ziehe(wand);
-  const mehr = Math.min(wand.schwung, KLETTERN.zug.tempo * dt);
-  wand.schwung = wand.schwung - mehr < EPS ? 0 : wand.schwung - mehr;
+  const mehr = schwinge(wand, zieht, dt, KLETTERN.zug);
   f.y += Math.max(0, hin) * KLETTERN.hinauf * griff.flink * dt + mehr;
   const p = freigeschoben(f.x + wand.z * quer * KLETTERN.seite * dt, f.y, f.z - wand.x * quer * KLETTERN.seite * dt, MENSCH.stufeLuft, fest);
   // Zur Seite nur, solange dort noch Wand ist.
@@ -239,19 +251,21 @@ function klettern(f: Lauffigur, wand: Kletterhalt, lenkung: Punkt, zieht: boolea
 
 /** Ob das gerade geht, prüft durchgang.ts. Ab hier läuft der Weg von allein, und niemand kehrt darin um. */
 export function beginneGang(f: Lauffigur, nr: number, rueck: boolean): void {
-  const dauer = gangDauer(DURCHGAENGE[nr]!);
+  const d = DURCHGAENGE[nr]!, dauer = gangDauer(d);
   f.hochzug = f.klettert = f.schlupf = null;
   f.amBoden = false;
   f.vx = f.vz = f.vy = 0;
   f.nachsicht = 0;
   f.sprungWunsch = 0;
-  f.gang = { nr, rueck, von: { x: f.x, y: f.y, z: f.z }, rest: dauer, dauer };
+  f.gang = { nr, rueck, von: { x: f.x, y: f.y, z: f.z }, rest: dauer, dauer, zug: d.art === 'leiter' ? neuerZug() : null };
   f.zustand = zustandVon(f, { x: 0, z: 0 });
 }
 
-function hindurch(f: Lauffigur, dt: number, vorfaelle: Vorfall[]): void {
+/** Von allein geht es immer. Auf der Leiter bringt jeder Zug im Takt sie ein Stück weiter, bis sie oben ist; danebenliegen kostet nichts. */
+function hindurch(f: Lauffigur, zieht: boolean, dt: number, vorfaelle: Vorfall[]): void {
   const g = f.gang!, vorher = { x: f.x, z: f.z };
-  g.rest = zaehle(g.rest, dt);
+  g.rest = zaehle(g.rest, dt + (g.zug ? schwinge(g.zug, zieht, dt, KARTONWERTE.zug) : 0));
+  if (g.zug && 1 - g.rest / g.dauer >= SPROSSEN_BIS) g.zug = null;
   const { winkel, ...ort } = gangOrt(g);
   Object.assign(f, ort);
   if (winkel !== null) f.winkel = winkel;
@@ -356,7 +370,7 @@ function gehenUndFallen(f: Lauffigur, lenkung: Punkt, fest: readonly Flaeche[], 
   const richtung = { x: lenkung.x / l, z: lenkung.z / l };
   // An der Hecke hält man sich einfach fest, indem man dagegenläuft; im Sprung erst, wenn es nicht mehr hinaufgeht, sonst verschenkte man das Stück.
   const wand = f.liegt === 0 && f.vy <= 0 && (f.amBoden || f.kanteBis >= f.y) ? griffBei(f, richtung, fest) : null;
-  if (wand) { f.klettert = { x: wand.x, z: wand.z, seit: 0, schwung: 0, folge: 0 }; f.amBoden = false; f.vx = f.vz = f.vy = 0; f.nachsicht = 0; f.tempo = 0; return; }
+  if (wand) { f.klettert = { x: wand.x, z: wand.z, ...neuerZug() }; f.amBoden = false; f.vx = f.vz = f.vy = 0; f.nachsicht = 0; f.tempo = 0; return; }
   if (f.amBoden) return;
   const kante = kanteBei(f, richtung, f.y + MENSCH.stufeLuft, Math.min(f.kanteBis, f.y + KANTE.arme), fest);
   // Wer noch genug Schwung hat, springt einfach hinauf; das ist schneller als hochziehen.

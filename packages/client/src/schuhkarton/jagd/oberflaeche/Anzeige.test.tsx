@@ -21,6 +21,8 @@ import type { Zug } from '../vorhersage';
 import { zugweite } from './Knoepfe';
 import type { Spielquelle } from './lage';
 
+/** Ein Zug, bei dem noch nichts danebenging. */
+const HEIL = { patzer: 0, spaet: false };
 let getan: Aktion[], hand: string[], gehuepft: boolean[], gezogen: number, zug: Zug | null, jetzt: Sicht | null, gehoert: Gehoert, uebersicht: boolean, imBild: boolean;
 
 function Spiel({ verbunden = true, knackt }: { verbunden?: boolean; knackt?: boolean }): ReactNode {
@@ -72,9 +74,10 @@ describe('Wenig auf dem Schirm', () => {
     expect(knoepfe()).toEqual(['Leiter', 'Springen']); expect(document.querySelector('.skj-ring-stand')).toBeNull();
     druecke(/Leiter/); expect(getan).toEqual([{ art: 'tun' }]);
     cleanup();
-    // Auf der Leiter wächst der Ring, und noch einmal drücken schickt nichts.
+    // Auf der Leiter zieht man im Takt, mit demselben Ring wie an der Hecke.
+    zug = { ...HEIL, seit: 0.5, folge: 0, sitzt: true };
     zeige('aufLeiter');
-    expect(document.querySelector('.skj-ring-stand')).not.toBeNull(); druecke(/Leiter/); expect(getan).toHaveLength(1);
+    expect(document.querySelector('.skj-zugring')).not.toBeNull(); druecke(/Ziehen/); expect([getan.length, gezogen]).toEqual([1, 1]);
   });
   it('in keinem Bild mehr als zwei Knöpfe unter dem Daumen, beim Alien vier und nie zwei Sätze, in keiner Sprache ein roher Schlüssel', () => {
     for (const sprache of ['de', 'en'] as const) for (const name of Object.keys(SPIELBILDER) as Bildname[]) {
@@ -99,7 +102,7 @@ describe('Mensch', () => {
   it.each<[Bildname, string[]]>([
     ['mensch', ['Springen']], ['zu', ['Springen']], ['schluesselFehlen', ['Springen']], ['werkzeugFehlt', ['Springen']], ['ansetzen', ['Ansetzen', 'Springen']], ['vernagelt', ['Springen']], ['kasten', ['Knacken', 'Springen']], ['riegel', ['Knacken', 'Springen']], ['brett', ['Runter', 'Springen']], ['unterLoch', ['Hoch', 'Springen']], ['tunnel', ['Springen']], ['garten', ['Springen']],
     ['klappe', ['Raus!', 'Springen']], ['fenster', ['Raus!', 'Springen']], ['luke', ['Raus!', 'Springen']], ['gitter', ['Raus!', 'Springen']], ['mauerloch', ['Raus!', 'Springen']], ['oberlicht', ['Raus!', 'Springen']], ['abfluss', ['Raus!', 'Springen']],
-    ['imKarton', ['Springen']], ['kartonrolle', ['Springen']], ['kartonloch', ['Springen']], ['kartonseil', ['Springen']], ['kartonleiter', ['Leiter', 'Springen']], ['aufLeiter', ['Leiter']], ['hand', ['Zappeln']], ['klettert', ['Ziehen', 'Springen']], ['unterwegs', []], ['liegt', []], ['frei', []],
+    ['imKarton', ['Springen']], ['kartonrolle', ['Springen']], ['kartonloch', ['Springen']], ['kartonseil', ['Springen']], ['kartonleiter', ['Leiter', 'Springen']], ['aufLeiter', ['Ziehen']], ['hand', ['Zappeln']], ['klettert', ['Ziehen', 'Springen']], ['unterwegs', []], ['liegt', []], ['frei', []],
   ])('%s: %j', (name, soll) => { zeige(name); expect(knoepfe()).toEqual(soll); });
 
   it('ein Druck genügt, mit Finger wie mit E, und Festhalten zählt nicht noch einmal', () => {
@@ -115,17 +118,17 @@ describe('Mensch', () => {
     expect(document.querySelector<HTMLElement>('.skj-wegpunkt')!.dataset.schritt).toBe('weiter');
   });
   it('an der Hecke zieht jeder Druck; der Ring läuft auf den Knopf zu, und sitzt der Zug, wird der Knopf grün', () => {
-    zug = { seit: 0.1, folge: 0, sitzt: false };
+    zug = { ...HEIL, seit: 0.1, folge: 0, sitzt: false };
     zeige('klettert');
     const ring = (): number => Number(/scale\((.*)\)/.exec(document.querySelector<HTMLElement>('.skj-zugring')!.style.transform)![1]);
     const weit = ring();
     expect(knopf(/Ziehen/).hasAttribute('data-sitzt')).toBe(false);
     druecke(/Ziehen/); lass(/Ziehen/); taste('KeyE'); taste('KeyE', { repeat: true });
     expect([gezogen, getan]).toEqual([2, []]);
-    zug = { seit: 0.5, folge: 0, sitzt: true }; spaeter();
+    zug = { ...HEIL, seit: 0.5, folge: 0, sitzt: true }; spaeter();
     expect(knopf(/Ziehen/).hasAttribute('data-sitzt')).toBe(true);
     expect(ring()).toBeLessThan(weit); expect(ring()).toBeLessThan(zugweite(KLETTERN.zug.takt.von)); expect(ring()).toBeGreaterThan(1);
-    zug = { seit: 0.9, folge: 0, sitzt: false }; spaeter();
+    zug = { ...HEIL, seit: 0.9, folge: 0, sitzt: false }; spaeter();
     expect(document.querySelector<HTMLElement>('.skj-zugring')!.style.opacity).toBe('0');
     // Springen heißt loslassen und zieht nicht.
     taste('Space'); hoch('Space'); expect([gezogen, gehuepft]).toEqual([2, [true, false]]);
@@ -167,18 +170,22 @@ describe('Mensch', () => {
   });
   it('in der Hand gibt es nur einen Knopf: Der Ring läuft auf ihn zu, gedrückt wird mit Finger, E oder Leertaste, und jedes Mal, das saß, füllt ein Stück am Rand', () => {
     const voll = (): number => document.querySelectorAll('.skj-stuecke [data-voll]').length, ring = (): HTMLElement => document.querySelector<HTMLElement>('.skj-zugring')!;
-    zug = { seit: 0.2, folge: 0, sitzt: false, schon: null };
+    zug = { ...HEIL, seit: 0.2, folge: 0, sitzt: false, schon: null };
     zeige('hand');
     expect(document.querySelectorAll('.skj-stuecke circle')).toHaveLength(TRAGEN.treffer); expect(voll()).toBe(0);
     druecke(/Zappeln/); lass(/Zappeln/); taste('KeyE'); taste('Space');
     expect([gezogen, getan, gehuepft]).toEqual([3, [], []]);
-    zug = { seit: TRAGEN.takt - 0.1, folge: 0, sitzt: true, schon: null }; spaeter();
+    zug = { ...HEIL, seit: TRAGEN.takt - 0.1, folge: 0, sitzt: true, schon: null }; spaeter();
     expect(knopf(/Zappeln/).hasAttribute('data-sitzt')).toBe(true); expect(ring().style.opacity).toBe('1');
-    zug = { seit: TRAGEN.takt - 0.05, folge: 1, sitzt: false, schon: 'gut' }; spaeter((s) => { s.menschen.find((m) => m.id === s.ich.mensch)!.zappeln = 1 / TRAGEN.treffer; });
+    zug = { ...HEIL, seit: TRAGEN.takt - 0.05, folge: 1, sitzt: false, schon: 'gut' }; spaeter((s) => { s.menschen.find((m) => m.id === s.ich.mensch)!.zappeln = 1 / TRAGEN.treffer; });
     // Bis zum nächsten Takt gibt es nichts zu treffen, also auch keinen Ring.
     expect([knopf(/Zappeln/).hasAttribute('data-sitzt'), knopf(/Zappeln/).hasAttribute('data-daneben'), ring().style.opacity, voll()]).toEqual([false, false, '0', 1]);
-    zug = { seit: 0.6, folge: 1, sitzt: false, schon: 'daneben' }; spaeter();
-    expect([knopf(/Zappeln/).hasAttribute('data-daneben'), voll()]).toEqual([true, 1]);
+    const ruf = (): string | null => document.querySelector('.skj-patzer')!.textContent;
+    expect(ruf()).toBe('');
+    zug = { ...HEIL, seit: 0.6, folge: 1, sitzt: false, schon: 'daneben', patzer: 1 }; spaeter();
+    expect([knopf(/Zappeln/).hasAttribute('data-daneben'), voll(), ruf()]).toEqual([true, 1, 'Zu früh!']);
+    zug = { ...HEIL, seit: 0.1, folge: 1, sitzt: false, schon: null, patzer: 2, spaet: true }; spaeter();
+    expect(ruf()).toBe('Zu spät!');
   });
   it('das Alien sieht am Knopf dasselbe: wie weit sich der in seiner Hand schon losgezappelt hat; ab der Hälfte warnt es der Hinweis', () => {
     const voll = (): number => document.querySelectorAll('.skj-greifen .skj-stuecke [data-voll]').length;

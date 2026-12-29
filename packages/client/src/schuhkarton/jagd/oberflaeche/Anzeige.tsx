@@ -64,7 +64,7 @@ export function Anzeige({ quelle, verbunden, knackt = false, tu, springen, onZie
     if (!mensch || !dabei) return;
     // Sitzt der Druck, spürt man es auch.
     if (brauchtTakt(mensch.tat.art)) { fuehle(quelle.zug()?.sitzt ? 'halten' : 'druck'); onZiehen(); return; }
-    if (mensch.tat.art === 'unterwegs' || (mensch.tat.art === 'leiter' && mensch.tat.laeuft)) return;
+    if (mensch.tat.art === 'unterwegs') return;
     // Auch „nichts“ geht mit der Taste an den Server: Vielleicht steht man dort schon vor etwas, das dieses Gerät noch nicht sieht.
     if (hatKnopf(mensch.tat.art)) fuehle('halten');
     tu({ art: 'tun' });

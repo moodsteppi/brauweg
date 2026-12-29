@@ -66,7 +66,7 @@ Wohnzimmer mit Sofa, Couchtisch, Fernseher und Sessel, Küche mit Esstisch, Stuh
   - **Der schwere Weg** hängt allein am Laufen und Springen: Wer jeden Sprung trifft, ist in fünf bis neun Sekunden draußen, wer oft danebentritt, braucht ein Vielfaches.
     Wer gut zielt, spart sich vom Würfel aus eine Sache.
   - **Der leichte Weg ist die Leiter** (`LEITER`). Sie steht in jeder Runde an derselben Stelle, und wer sie anfasst, klettert von allein hinaus, langsam und ohne dass etwas schiefgehen kann:
-    neun Sprossen, zusammen 15 s (`KARTONWERTE.leiter`). So kommt jeder heraus, auch wer keinen Sprung trifft; wer springen kann, ist zwei- bis dreimal so schnell. Als einziger Weg hier hat sie einen Knopf:
+    neun Sprossen, zusammen 15 s (`KARTONWERTE.leiter`). Wer dabei im Takt „Ziehen“ drückt, ist in rund 9 s oben (`KARTONWERTE.zug`), derselbe Ring wie beim Klettern; danebenliegen kostet nichts. So kommt jeder heraus, auch wer keinen Sprung trifft; wer springen kann, ist zwei- bis dreimal so schnell. Als einziger Weg hier hat sie einen Knopf:
     Wer nur vorbeiläuft, soll nicht 15 s festhängen.
   - **Zwei große Schilder** hängen im Schuhkarton über den Wegen: EASY über der Leiter, HARD über dem offenen Weg, zu dem man springen muss. Was nicht im Bild ist, zeigen sie vom Rand aus.
     Wer schon auf einer der Sachen steht, sieht nur noch HARD.
@@ -104,7 +104,7 @@ Wohnzimmer mit Sofa, Couchtisch, Fernseher und Sessel, Küche mit Esstisch, Stuh
   - Das Alien sieht Tische und Stühle als durchscheinende Platten (`modelle/tischglas.ts`): Es muss sehen, wer darunter läuft, und auch, worauf jemand steht.
 - **Klettern** muss man im Garten an Rankhecke, Efeumauer und Holzstoß, auf jedem Weg mindestens dreimal: dagegenlaufen, dann geht es mit 0,9 m/s nach oben und
   sonst nirgendwohin, je Hecke knapp drei Sekunden. **Wer den großen Knopf drückt („Ziehen“), ist schneller oben:** Im Takt gedrückt (0,40 bis 0,65 s nach dem
-  letzten Zug, dann ist der Ring am Knopf und der Knopf grün) bringt ein Zug 28 cm, wild gehämmert 4,5 cm; mit gutem Takt dauert eine Hecke rund ein Drittel
+  letzten Zug, dann liegt der Ring im grünen Streifen um den Knopf und der Knopf ist grün; wer nicht drückt, für den beginnt er nach 0,8 s von selbst wieder) bringt ein Zug 28 cm, wild gehämmert 4,5 cm; mit gutem Takt dauert eine Hecke rund ein Drittel
   kürzer. Zahlen in `KLETTERN.zug`, Regeln in `bewegung.ts`. Springen heißt loslassen. Die Hand braucht 0,95 s, um einen abzupflücken, doppelt so lange wie
   sonst, und genau so lange hat man Zeit, sich fallen zu lassen. Greift sie daneben, hängt sie 3,6 s in den Ranken. Das Alien selbst steigt darüber weg.
 - **Im Garten ist man immer zu hören.** Tritt jemand hinaus, bekommt das Alien einen Alarm, und solange er dort ist, zeigt ein Pfeil auf ihn.
@@ -205,7 +205,7 @@ danach 1,5 s laut, eine Schallwelle fände einen also auch im Stehen.
   Geist geradeaus hindurch. Das sehen und hören alle: Es wird hellblau und durchscheinend, auf beiden Seiten der Wand laufen Ringe auseinander, und es heult.
 - **Sehen.** Einen Lichtkreis von 9,5 m um seine Hand, sonst ist das Haus dunkel; durch Mauern reicht er nicht, durch Türen schon. Nur
   darin gibt es für es Menschen, Spuren und den Stand eines Ausgangs. Die Übersicht zeigt das ganze Haus, aber nicht mehr Licht.
-- **Horchen.** Eine Fähigkeit mit eigenem Knopf und 8 s Pause: Es klopft auf den Boden, **eine** kleine Welle läuft voraus und findet niemanden, 0,52 s später kommt die große **Schallwelle**,
+- **Horchen.** Eine Fähigkeit mit eigenem Knopf und 14 s Pause (bei 8 s standen die Menschen mehr still, als sie liefen): Es klopft auf den Boden, **eine** kleine Welle läuft voraus und findet niemanden, 0,52 s später kommt die große **Schallwelle**,
   durchs ganze Haus, auch durch Mauern, 24 m in der Sekunde. Sie verrät, wer sich in dem Augenblick bewegt oder an etwas arbeitet, in dem sie bei ihm ankommt, und nur die
   Stelle, an der er da war: im Bild als Ringe auf dem Boden, sonst als Gesicht mit Pfeil am Rand, jeweils in seiner Farbe, 3 s lang.
   - **Dagegen hilft:** stillhalten, schleichen (bis 2,7 von 4,8 m/s), in einem Versteck stecken, im Mauseloch sein. **Unter dem Boden hilft nichts:** Dort spürt es jeden, auch wer
@@ -229,14 +229,15 @@ danach 1,5 s laut, eine Schallwelle fände einen also auch im Stehen.
   Möbel und Schuhkarton halten.
 - **Die Hand** schafft 10,4 m/s, gut doppelt so viel wie ein Mensch. Schneller (bis 28.12.2026 waren es 13) war sie in einem Zimmer überall zugleich.
 - **Tragen und zappeln.** Wer in der Hand hängt, wird zum Schuhkarton gebracht, höchstens 12 s lang; dann wird die Hand von allein müde. Freizappeln geht im Takt (`TRAGEN`): Alle 1,4 s wird der Knopf
-  für 0,4 s grün, und jeder Druck darin zählt. **Vier Treffer machen frei**, früher als nach gut 5 s geht es also nie. In jedem Takt zählt nur ein Druck, wildes Tippen bringt nichts. Von den Ecken des Hauses
+  für 0,4 s grün, und jeder Druck darin zählt. **Vier Treffer machen frei**, früher als nach gut 5 s geht es also nie. In jedem Takt zählt nur ein Druck, wildes Tippen bringt nichts. Derselbe Ring wie beim Klettern zieht sich um den Knopf zusammen. Von den Ecken des Hauses
   bis zum Schuhkarton braucht die Hand 3 bis 6 s, aus dem Garten bis 8 s: Es gelingt, wenn das Alien trödelt oder von weit her kommt.
+  **Ging es daneben**, steht beim Zappeln, Klettern und auf der Leiter groß „Zu früh!“ oder „Zu spät!“ über dem Knopf (`Zug.patzer`, `Knoepfe.tsx`).
   Beide sehen es: Um den Knopf füllen sich vier Stücke, beim Menschen wie beim Alien, und bei jedem Treffer reißt es an der Hand, das Bild ruckt. Ab der Hälfte warnt das Alien ein Hinweis. Entwischt jemand, greift die Hand 1,2 s nicht. Hinein fällt man in die Mitte, unten, wo der Weg hinaus von vorn beginnt.
 
 ### Karte und Wegpunkt
 
 Damit Menschen sich in vier Zimmern zurechtfinden: Oben rechts liegt eine kleine **Karte** (Antippen macht sie groß) mit Zimmern, Kästchen, die
-noch zu sind, entdeckten Werkzeugen und Ausgängen, beide in der Farbe des Ausgangs (Fragezeichen, solange niemand in der Nähe war, rotes Kreuz, wenn vernagelt, heller Rand, wenn nichts mehr fehlt), Mitspielern, dem Schuhkarton und immer den Tunneln samt ihren Löchern, jedes Netz in seiner Farbe; groß oder unter dem Boden sind sie kräftiger gezeichnet;
+noch zu sind, entdeckten Werkzeugen und Ausgängen, beide in der Farbe des Ausgangs (Fragezeichen, solange niemand in der Nähe war, rotes Kreuz, wenn vernagelt, heller Rand, wenn nichts mehr fehlt), Mitspielern, dem Schuhkarton, den Stellen zum Sabotieren (Blitz) und immer den Tunneln samt ihren Löchern, jedes Netz in seiner Farbe; groß oder unter dem Boden sind sie kräftiger gezeichnet;
 im Garten rückt sie weg, bis die Tore darauf sind. Über der nächsten Stelle, zu der man muss, schwebt ein
 **Zeichen** mit den Metern bis zum Ziel. Es führt von Tür zu Tür zum nächsten Kästchen. Sind genug Schlüssel da, führt es zu einem Ausgang, an dem nichts mehr fehlt, sonst zu einem Werkzeug, das daliegt, sonst zu einem
 Ausgang, vor dem noch niemand stand; im Garten zum Tor, unter dem Boden zum günstigsten Loch. Wo ein Werkzeug liegt, das noch keiner gesehen hat, sagt es nicht. Es klebt am
@@ -265,11 +266,12 @@ seinen festen Ort im Haus, das Rohr in der Küche, den Lichtschalter im Schlafzi
 - Zwölf Spiele, aber nur sechs Störungen: Sonst müsste man für jedes eine neue Regel lernen. Es ist nie zweierlei auf einmal kaputt, und
   ein Spiel kommt erst wieder, wenn fünf andere dran waren. Das Licht geht in jeder Runde als Erstes oder Zweites aus.
 - Beim Anpfiff repariert es schon etwas (nie das Licht), 8 bis 12 s lang: der Vorsprung, um aus dem Schuhkarton und ins erste Versteck zu kommen.
-- **Selten.** Von allein kommt die erste Panne 45 bis 60 s nach seiner ersten Rückkehr, jede weitere 100 bis 130 s nach der letzten Reparatur, auch nach der eines Streichs. In den
-  letzten 30 s geht nichts mehr kaputt. Wer das Alien spielt, will jagen: Vorher kam es aus den Minispielen kaum heraus.
+- **Ab und zu.** Von allein kommt die erste Panne 30 bis 40 s nach seiner ersten Rückkehr, jede weitere 65 bis 85 s nach der letzten Reparatur, auch nach der eines Streichs. In den
+  letzten 30 s geht nichts mehr kaputt. Wer das Alien spielt, will jagen: Alle 20 bis 30 s kam es aus den Minispielen kaum heraus, alle zwei Minuten merkte man kaum etwas davon.
 
 **Streiche** (`jagd/streich.ts`): Drei Pannen können die Menschen selbst auslösen, zusätzlich zu denen, die von allein kommen. Über der Stelle schwebt ein
-lila Pfeil, solange es geht, und auf der Karte steht ein Blitz. Das Alien sieht beides nicht.
+lila Pfeil, solange es geht. Auf der Karte steht dort von Anfang an ein Blitz: grau, solange es noch nicht geht, gelb und größer, sobald es geht, und weg, wenn in dieser Runde nichts mehr
+geht (`vorbei` in `streicheAus`). Beim ersten gelben steht einmal da, was er heißt. Das Alien sieht nichts davon.
 
 | Stelle (`STREICHE`) | Was man tut | Panne |
 | --- | --- | --- |
@@ -277,7 +279,7 @@ lila Pfeil, solange es geht, und auf der Karte steht ein Blitz. Das Alien sieht 
 | Tellerregal, Wohnzimmer | an der Kordel ziehen | `teller`, es klirrt, und das Alien kann nicht horchen |
 | Wasserhahn, Küche | aufdrehen | `rohr`, alles wird nass, und die Spuren sind weg |
 
-- Alle Menschen zusammen haben **zwei Streiche je Runde**, jede Stelle geht nur einmal. Bereit ist sie erst, wenn 45 s lang nichts kaputt war und das Alien nicht repariert hat.
+- Alle Menschen zusammen haben **drei Streiche je Runde**, jede Stelle geht nur einmal. Bereit ist sie erst, wenn 25 s lang nichts kaputt war und das Alien nicht repariert hat.
 - Umsonst ist es nicht: Man ist danach 3 s laut, und das Alien weiß, wo eben jemand war. Horcht es in dieser Zeit, hat es ihn.
 
 | Stufe | Dauer | Das Alien | Was gilt |

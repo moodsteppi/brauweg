@@ -113,16 +113,16 @@ describe('Ein Druck tut, was auf dem Knopf steht', () => {
     s.vor('klappe', 'offen'); beginneGang(s.f, 2, false); expect(hatKnopf(sagt(s.r, s.f))).toBe(false);
     s.vor('klappe', 'offen'); s.f.y = 0.9; s.f.amBoden = false; expect(sagt(s.r, s.f)).toBe('nichts');
   });
-  it('auf der Leiter bleibt der Knopf stehen, sein Ring wächst mit jeder Sprosse bis ganz oben, und ein Druck darauf ändert nichts', () => {
-    const s = szene(), ringe: number[] = [];
+  it('auf der Leiter zieht man wie an einer Hecke, bis man oben ist; danach gibt es nichts mehr zu drücken', () => {
+    const s = szene(), arten: string[] = [];
     versetze(s.f, LEITER.a); druecke(s.r, s.f); s.r.schritt();
     while (s.f.gang) {
-      const { art, stand, laeuft } = tatVon(s.r, s.f), y = s.f.y;
-      expect([art, laeuft]).toEqual(['leiter', true]);
-      ringe.push(stand!); expect(s.r.handeln(s.f.sitz, { art: 'tun' }) && s.f.y !== y).toBe(false);
+      const { art } = tatVon(s.r, s.f);
+      if (arten.at(-1) !== art) arten.push(art);
+      if (art === 'ziehen') expect(s.f.gang.zug).not.toBeNull();
       s.r.schritt();
     }
-    expect(ringe).toEqual([...ringe].sort((a, b) => a - b)); expect(ringe[0]).toBeLessThan(0.05); expect(ringe.at(-1)).toBe(1);
+    expect(arten).toEqual(['ziehen', 'unterwegs']);
     expect(s.f.x).toBeLessThan(LEITER.a.x - PAPPE.dicke);
   });
   it('wer schon knackt, bricht mit einem zweiten Druck nichts ab', () => {
@@ -176,9 +176,9 @@ it('ganze Runden: Beschriftung und Wirkung stimmen immer überein', () => {
           expect(Math.round((f.zappeln - vorher) * TRAGEN.treffer), wo).toBe(ging && zappeltakt(zeit - traegt!.seit).druck === 'sitzt' ? 1 : 0);
         }
       } else if (tat.art === 'ziehen') {
-        // An der Hecke reist der Druck mit der Eingabe zum Laufen; „tun“ schickt der Knopf dort nie.
+        // An der Hecke und auf der Leiter reist der Druck mit der Eingabe zum Laufen; „tun“ schickt der Knopf dort nie.
         expect(getan, wo).toBe('nichts');
-        expect(f.klettert, wo).not.toBeNull();
+        expect(f.klettert ?? f.gang?.zug, wo).toBeTruthy();
       } else if (tat.laeuft) expect(['nichts', tat.art], wo).toContain(getan);
       else if (tat.art !== getan) {
         const daneben = RUNDUNG.some((x) => RUNDUNG.some((z) => wasTutTun(sicht, { ...ich, x: ich.x + x, z: ich.z + z }).art === getan));

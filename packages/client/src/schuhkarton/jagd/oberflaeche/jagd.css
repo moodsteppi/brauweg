@@ -202,16 +202,21 @@
 .skj-tun { animation: skj-herein 0.18s ease-out; }
 .sk .skj-knoepfe .skj-tun, .sk .skj-knoepfe .skj-tun:hover:not(:disabled) { background: var(--senf); }
 .sk .skj-knoepfe .skj-tun:is([data-tat='klappe'], [data-tat='fenster'], [data-tat='luke'], [data-tat='gitter'], [data-tat='mauerloch'], [data-tat='oberlicht'], [data-tat='abfluss'], [data-tat='leiter']), .sk .skj-knoepfe .skj-tun:is([data-tat='klappe'], [data-tat='fenster'], [data-tat='luke'], [data-tat='gitter'], [data-tat='mauerloch'], [data-tat='oberlicht'], [data-tat='abfluss'], [data-tat='leiter']):hover:not(:disabled) { background: var(--blattgruen); }
-.sk .skj-knoepfe .skj-tun[data-tat='zappeln'] { width: 132px; height: 132px; margin: 0 22px 22px 0; }
+.sk .skj-knoepfe .skj-tun[data-tat='zappeln'] { --zug: -16px; width: 132px; height: 132px; margin: 0 28px 28px 0; }
 .sk .skj-tun[data-tat='zappeln'] .skj-bild { width: 54px; height: 54px; }
 .skj-tun[data-tat='zappeln'] b { font-size: 19px; }
-/* Klettern: Der Ring zieht sich zusammen, und im grünen Streifen sitzt der Zug. Der Streifen reicht bis an den Rand des Knopfs. */
+/* Klettern, Leiter und Zappeln: Der Ring zieht sich zusammen, und im grünen Streifen sitzt der Zug. Der Streifen reicht bis an den Rand des Knopfs, beim Zappeln bis an die Stücke darum herum. */
 .sk .skj-knoepfe .skj-tun[data-tat='ziehen'] { width: 112px; height: 112px; margin-right: 18px; }
 .sk .skj-tun[data-tat='ziehen'] .skj-bild { width: 48px; height: 48px; }
 .skj-tun[data-tat='ziehen'] b { font-size: 16px; }
-.skj-tun:is([data-tat='ziehen']) > i { position: absolute; inset: -3px; border-radius: 50%; pointer-events: none; }
-.skj-zugstreifen { z-index: -1; background: #57ad3fb0; box-shadow: 0 0 0 2px #2d2a3280; }
+.skj-zugstreifen, .skj-zugring { position: absolute; inset: var(--zug, -3px); border-radius: 50%; pointer-events: none; }
+.skj-zugstreifen { background: radial-gradient(closest-side, transparent var(--loch), #57ad3fd0 calc(var(--loch) + 1%)); box-shadow: 0 0 0 2px #2d2a3280; }
 .skj-zugring { border: 5px solid var(--creme); outline: 2px solid var(--tinte); opacity: 0; }
+/* Nicht geschafft: groß und rot über dem Knopf, bis man es gelesen hat. */
+.skj-patzer { position: absolute; left: 50%; bottom: calc(100% + 34px); translate: -50% 0; padding: 4px 14px; border: 3px solid var(--tinte); border-radius: 14px; background: #a83a1c; color: #fff; font-size: 24px; font-style: normal; font-weight: 900; white-space: nowrap; pointer-events: none; opacity: 0; }
+.skj-patzer[data-ruft='0'] { animation: skj-patzer0 0.9s ease-out; } .skj-patzer[data-ruft='1'] { animation: skj-patzer1 0.9s ease-out; }
+@keyframes skj-patzer0 { 0% { opacity: 1; scale: 0.6; } 14% { scale: 1.12; } 24%, 78% { opacity: 1; scale: 1; } 100% { opacity: 0; } }
+@keyframes skj-patzer1 { 0% { opacity: 1; scale: 0.6; } 14% { scale: 1.12; } 24%, 78% { opacity: 1; scale: 1; } 100% { opacity: 0; } }
 .sk .skj-knoepfe .skj-tun[data-daneben], .sk .skj-knoepfe .skj-tun[data-daneben]:hover:not(:disabled) { background: #e2a08c; }
 .sk .skj-knoepfe .skj-tun[data-sitzt], .sk .skj-knoepfe .skj-tun[data-sitzt]:hover:not(:disabled) { background: #8fe06a; }
 .sk .skj-ring { position: absolute; inset: -8px; width: auto; height: auto; pointer-events: none; rotate: -90deg; }

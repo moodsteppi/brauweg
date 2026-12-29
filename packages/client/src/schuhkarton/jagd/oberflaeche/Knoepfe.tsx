@@ -3,7 +3,7 @@
  * Springen, beim Alien Greifen oder Abstellen, daneben der Faustschlag, darüber das Horchen und klein die Übersicht. Laufen und die Hand führen brauchen keinen.
  * Steht das Alien vor etwas Kaputtem, repariert der große Knopf.
  */
-import { useEffect, useRef, type PointerEvent, type ReactNode } from 'react';
+import { useEffect, useRef, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
 
 import type { SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { KLETTERN, TRAGEN } from '@brauweg/schuhkarton-kern/jagd/werte';
@@ -34,25 +34,25 @@ const Stuecke = ({ stand }: { stand: number }): ReactNode => (
   </svg>
 );
 
-/** So viel größer als der Knopf beginnt der Ring; am Ende des Takts liegt er auf seinem Rand. */
-const ZUGRING = 1.62;
-export interface Takt { von: number; bis: number }
-/** Von wann bis wann ein Druck sitzt, seit dem letzten Zug an der Hecke und je Takt in der Hand. */
-export const TAKTE: { ziehen: Takt; zappeln: Takt } = { ziehen: KLETTERN.zug.takt, zappeln: { von: TRAGEN.takt - TRAGEN.fenster, bis: TRAGEN.takt } };
-export const zugweite = (seit: number, bis: number = KLETTERN.zug.takt.bis): number => 1 + (ZUGRING - 1) * (1 - seit / bis);
+/**
+ * Von wann bis wann ein Druck sitzt, seit dem letzten Zug an der Hecke und je Takt in der Hand, und so viel größer als am Ende beginnt der Ring. Beim
+ * Ziehen endet er am Rand des Knopfs, beim Zappeln außen um die Stücke herum, die dort schon liegen (`--zug` in jagd.css).
+ */
+export const TAKTE = { ziehen: { ...KLETTERN.zug.takt, weit: 1.62 }, zappeln: { von: TRAGEN.takt - TRAGEN.fenster, bis: TRAGEN.takt, weit: 1.5 } } as const;
+export const zugweite = (seit: number, { bis, weit }: { bis: number; weit: number } = TAKTE.ziehen): number => 1 + (weit - 1) * (1 - seit / bis);
 
 /**
- * Klettern und Zappeln: Ein Ring zieht sich um den Knopf zusammen. Liegt er im grünen Streifen, sitzt der nächste Druck, und der Knopf wird grün.
- * Gezeichnet wird mit jedem Bild an React vorbei, denn der Streifen gilt nur einen Augenblick.
+ * Klettern, Leiter und Zappeln: Ein Ring zieht sich um den Knopf zusammen. Liegt er im grünen Streifen, sitzt der nächste Druck, und der Knopf wird grün.
+ * Ging es daneben, steht darüber „Zu früh!“ oder „Zu spät!“. Gezeichnet wird mit jedem Bild an React vorbei, denn der Streifen gilt nur einen Augenblick.
  */
 function Zugring({ zug, art }: { zug: () => Zug | null; art: keyof typeof TAKTE }): ReactNode {
-  const ring = useRef<HTMLElement>(null);
+  const ring = useRef<HTMLElement>(null), ruf = useRef<HTMLElement>(null);
   useEffect(() => {
-    const el = ring.current!, knopf = el.parentElement!;
-    let bild = 0, folge = 0, schon: Zug['schon'] = null;
+    const el = ring.current!, knopf = el.parentElement!, wort = ruf.current!;
+    let bild = 0, folge = 0, patzer: number | null = null;
     const male = (): void => {
       bild = requestAnimationFrame(male);
-      const z = zug(), weite = z && !z.schon ? zugweite(z.seit, TAKTE[art].bis) : 0;
+      const z = zug(), weite = z && !z.schon ? zugweite(z.seit, TAKTE[art]) : 0;
       el.style.transform = `scale(${weite.toFixed(3)})`;
       el.style.opacity = weite >= 1 ? '1' : '0';
       knopf.toggleAttribute('data-sitzt', z?.sitzt === true);
@@ -61,13 +61,20 @@ function Zugring({ zug, art }: { zug: () => Zug | null; art: keyof typeof TAKTE 
       if (z && z.folge > folge) {
         if (art === 'ziehen') knopf.animate?.([{ scale: 1.22 }, { scale: 1 }], { duration: 220, easing: 'ease-out' });
         else knopf.animate?.([0, 17, -14, 9, -5, 0].map((w, i) => ({ rotate: `${w}deg`, scale: 1 + 0.045 * (5 - i) })), { duration: 480, easing: 'ease-out' });
-      } else if (z?.schon === 'daneben' && schon !== 'daneben') knopf.animate?.([0, -5, 5, -3, 0].map((x) => ({ translate: `${x}px 0` })), { duration: 220 });
-      folge = z?.folge ?? 0; schon = z?.schon;
+      } else if (z && patzer !== null && z.patzer > patzer) {
+        // Daneben: Der Knopf zuckt, und darüber steht, woran es lag. Der Wechsel zwischen 0 und 1 lässt es jedes Mal neu aufspringen.
+        knopf.animate?.([0, -7, 7, -4, 0].map((x) => ({ translate: `${x}px 0` })), { duration: 260 });
+        fuehle('gesperrt');
+        wort.textContent = t(z.spaet ? 'schuhkarton.jagd.takt.spaet' : 'schuhkarton.jagd.takt.frueh');
+        wort.setAttribute('data-ruft', String(z.patzer % 2));
+      }
+      folge = z?.folge ?? 0; patzer = z ? z.patzer : null;
     };
     male();
     return () => cancelAnimationFrame(bild);
   }, [zug, art]);
-  return <><i className="skj-zugstreifen" style={{ transform: `scale(${zugweite(TAKTE[art].von, TAKTE[art].bis).toFixed(3)})` }} /><i ref={ring} className="skj-zugring" /></>;
+  const streifen = zugweite(TAKTE[art].von, TAKTE[art]);
+  return <><i className="skj-zugstreifen" style={{ transform: `scale(${streifen.toFixed(3)})`, '--loch': `${(100 / streifen).toFixed(1)}%` } as CSSProperties} /><i ref={ring} className="skj-zugring" /><em ref={ruf} className="skj-patzer" aria-hidden="true" /></>;
 }
 
 /** Wie lange der Sprungknopf unten ist, zählt; der Finger bleibt deshalb gefangen, auch wenn der Daumen rutscht. */

@@ -45,6 +45,22 @@ test('drei Stellen in drei Zimmern, jede erreichbar und mit einer eigenen Störu
   }
 });
 
+test('wo keiner mehr geht, wissen die Menschen es; das Alien nicht', () => {
+  const { r, tu, hin } = lage(), vorbei = (sitz = 1): boolean[] => streicheAus(r.sichtFuer(sitz)).map((s) => s.vorbei);
+  assert.deepEqual(vorbei(), [false, false, false]);
+  assert.equal(tu(), true);
+  // Solange es kaputt ist, geht nirgends einer, aber nur dieser hier ist für die Runde vorbei.
+  assert.deepEqual([bereit(r), vorbei()], [[false, false, false], [true, false, false]]);
+  assert.deepEqual(vorbei(0), [false, false, false]);
+  for (let nr = 1; nr < STREICH.jeRunde; nr++) {
+    r.welt.alien.pannen = [];
+    while (!bereit(r)[nr]) r.schritt();
+    hin(nr);
+    assert.equal(tu(), true);
+  }
+  assert.deepEqual(vorbei(), [true, true, true], `mehr als ${STREICH.jeRunde} gibt es nicht`);
+});
+
 test('ein Druck auf den großen Knopf, und es ist kaputt; das sieht jeder, und wer es war, ist kurz zu hören', () => {
   for (const { nr, spiel } of STREICHE) {
     const { r, f, tu } = lage(nr), ab = r.letztesEreignis;
@@ -69,7 +85,7 @@ test('außer Reichweite, vom Tisch aus und als Alien geht es nicht', () => {
   assert.deepEqual(kaputt(r), []);
 });
 
-test('jede Stelle geht einmal je Runde, zusammen zweimal, und dazwischen hat das Alien lange Ruhe', () => {
+test('jede Stelle geht einmal je Runde, und dazwischen hat das Alien lange Ruhe', () => {
   const { r, hin, tu } = lage(0), { alien } = r.welt;
   assert.ok(tu());
   hin(2);
@@ -82,7 +98,7 @@ test('jede Stelle geht einmal je Runde, zusammen zweimal, und dazwischen hat das
   assert.deepEqual(bereit(r), [false, true, true]);
   assert.ok(tu());
   for (let i = 0; i < (PANNE.ruhe + 1) / DT; i++) { alien.pannen = []; r.schritt(); }
-  assert.deepEqual(bereit(r), [false, false, false], 'mehr als zwei gibt es nicht');
+  assert.deepEqual(bereit(r), [false, true, false], 'die dritte Stelle war noch nicht dran');
 });
 
 test('ist etwas kaputt, repariert das Alien gerade oder ist die Runde fast um, geht keiner', () => {

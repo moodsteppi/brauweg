@@ -111,6 +111,8 @@ export const KLETTERN = {
   zug: {
     /** So lange nach dem letzten Zug sitzt der nächste: von, bis (Sekunden). */
     takt: { von: 0.4, bis: 0.65 },
+    /** So lange danach zählt ein Druck noch als zu spät; dann beginnt der Takt von selbst wieder, und der Ring läuft weiter, auch wenn niemand drückt. */
+    nach: 0.15,
     /** So viele Meter bringt ein Zug im Takt und einer daneben. */
     gut: 0.28,
     sonst: 0.045,
@@ -131,7 +133,7 @@ export const KARTONWERTE = {
   /** Wer so oft gefangen wurde, ist raus: Das Alien behält ihn als Haustier. Die anderen spielen weiter. */
   leben: 3,
   /**
-   * Sekunden vom Fuß der Leiter bis nach draußen, ganz ohne Können. Wer gut springt, ist in der Hälfte der Zeit draußen, sonst lohnte sich das Springen nicht;
+   * Sekunden vom Fuß der Leiter bis nach draußen, ganz ohne Können und ohne einen Druck. Wer gut springt, ist in der Hälfte der Zeit draußen, sonst lohnte sich das Springen nicht;
    * wer dreimal danebentritt, ist mit ihr schneller.
    */
   leiter: 15,
@@ -139,6 +141,11 @@ export const KARTONWERTE = {
   hinein: 0.55, davor: 0.15,
   /** So viele Sprossen, und nach jeder verschnauft sie so viel (Anteil der Zeit je Sprosse). */
   sprossen: 9, verschnaufen: 0.35,
+  /**
+   * Wer auf der Leiter im Takt zieht (KLETTERN.zug.takt), spart mit jedem Zug so viele Sekunden, daneben fast nichts; `tempo`: so viele davon je Sekunde.
+   * Sitzt jeder, dauert sie statt 15 rund 9 s. Kürzer darf es nicht werden, sonst springt niemand mehr. Verlieren kann man hier nichts.
+   */
+  zug: { gut: 0.45, sonst: 0.02, tempo: 2 },
 } as const;
 
 // ---------------------------------------------------------------- Durchgänge
@@ -257,7 +264,8 @@ export const SPUR = {
  * hilft nichts davon: Dort spürt es jeden Schritt und jeden Atemzug.
  */
 export const HORCHEN = {
-  pause: 8,
+  /** Alle 8 s war zu oft: Man stand mehr still, als man lief. */
+  pause: 14,
   /**
    * Vom Klopfen, bis die Welle losläuft. Beim Klopfen läuft eine kleine Welle voraus, die niemanden findet: Wer sie sieht, hat noch Zeit,
    * stehen zu bleiben. Für jeden kommt die große genau so viel später an als die kleine.
@@ -415,11 +423,11 @@ export const WEG = {
  */
 export const PANNE = {
   /** Sekunden bis zur ersten, nachdem es zum ersten Mal da ist, und von einer zur nächsten. */
-  erste: { von: 45, bis: 60 },
+  erste: { von: 30, bis: 40 },
   /** Gezählt ab dem Zurückkommen, auch nach einem Streich: Der zählt also statt einer von allein. */
-  naechste: { von: 100, bis: 130 },
+  naechste: { von: 65, bis: 85 },
   /** So lange hat es nach jeder Rückkehr sicher Ruhe, auch vor den Streichen der Menschen. */
-  ruhe: 45,
+  ruhe: 25,
   /** In so vielen letzten Sekunden der Runde geht nichts mehr kaputt. */
   keineVorEnde: 30,
   /** Ein Spiel kommt erst wieder, wenn so viele andere dran waren. */
@@ -438,7 +446,7 @@ export const STREICH = {
   /** So nah muss man an der Stelle stehen. */
   reichweite: 1.1,
   /** So viele gibt es in einer Runde, alle Menschen zusammen, jede Stelle nur einmal. Dazwischen liegt PANNE.ruhe. */
-  jeRunde: 2,
+  jeRunde: 3,
   /**
    * Es klickt, klirrt oder quietscht: So lange ist man danach für die Schallwelle zu hören. Der Druck selbst dauert nur einen Augenblick;
    * horcht das Alien in dem Moment, soll die Welle einen trotzdem noch finden, auch zwei Zimmer weiter.

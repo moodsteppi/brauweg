@@ -236,7 +236,7 @@ test('Durchgänge: beide Enden frei; die Bretter führen hinunter, die Ausgänge
 test('der Weg durch einen Durchgang: von da, wo er steht, bis genau ans andere Ende, ohne Sprung, unten bleibt der Kopf unter dem Boden', () => {
   for (const d of DURCHGAENGE) for (const rueck of d.hinaus ? [false] : [false, true]) {
     const dauer = gangDauer(d), [ein, aus] = rueck ? [d.b, d.a] : [d.a, d.b], von = { x: ein.x + 0.3, y: ein.y, z: ein.z - 0.2 };
-    const bei = (t: number): ReturnType<typeof gangOrt> => gangOrt({ nr: d.nr, rueck, von, rest: dauer * (1 - t), dauer });
+    const bei = (t: number): ReturnType<typeof gangOrt> => gangOrt({ nr: d.nr, rueck, von, rest: dauer * (1 - t), dauer, zug: null });
     let vor = bei(0), tief = 0;
     assert.ok(Math.hypot(vor.x - von.x, vor.y - von.y, vor.z - von.z) < 1e-9, d.art);
     for (let t = 0.01; t <= 1.0001; t += 0.01) {

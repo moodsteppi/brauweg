@@ -30,7 +30,7 @@ export interface Tat {
   art: TatArt;
   /** Wie weit es ist, 0 bis 1; null = es dauert nicht. */
   stand: number | null;
-  /** Ist schon im Gang: Dann liegt das Knackspiel über dem Knopf, oder man ist auf der Leiter und wartet, bis der Ring voll ist. */
+  /** Ist schon im Gang: Dann liegt das Knackspiel über dem Knopf. */
   laeuft: boolean;
   /** Beim Ansetzen: was, und die Farbe des Ausgangs. */
   werkzeug?: WerkzeugArt;
@@ -71,8 +71,8 @@ export function wasFehlt(sicht: Sicht, ich: MenschSicht): WerkzeugArt | 'schlues
 
 export function wasTutTun(sicht: Sicht, ich: MenschSicht): Tat {
   if (inDerHand(sicht, ich.id) || ich.zustand === 'zappelt') return tat('zappeln', ich.zappeln);
-  // Auf der Leiter gibt es nichts zu tun, als oben anzukommen. Der Ring sagt, wie weit es noch ist; drüben fällt man nur noch hinunter.
-  if (ich.gang === LEITER.nr) return tat('leiter', imKarton(ich) ? Math.min(1, ich.y / PAPPE.hoehe) : 1, true);
+  // Auf den Sprossen zieht man wie an einer Hecke: Sie bringen einen auch so hinauf, im Takt nur schneller. Oben am Rand fällt man nur noch hinunter.
+  if (ich.gang === LEITER.nr && imKarton(ich) && ich.y < PAPPE.hoehe - 0.01) return tat('ziehen');
   // Durch die Luft geflogen und noch nicht wieder auf den Beinen, oder mitten im Satz ins Versteck: Das ist auch ein Weg, auf dem kein Knopf etwas bewirkt.
   if (ich.gang !== null || ich.zustand === 'geworfen' || ich.zustand === 'schluepft') return tat('unterwegs');
 

@@ -1,8 +1,8 @@
 /** Die Karte gezeichnet: Was man immer darauf sehen soll, darf in keiner Lage fehlen. */
-import { AUSGAENGE, KARTONWAENDE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { AUSGAENGE, KARTONWAENDE, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { LOECHER, TUNNEL } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import { render } from '@testing-library/react';
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { frischeSicht, stelle } from '../proben/spielbilder';
 import { Kartenbild, kartenlage } from './Minikarte';
@@ -22,4 +22,21 @@ it.each([
     for (const w of KARTONWAENDE) expect(mitten.some((m) => Math.hypot(m.x - w.x, m.z - w.z) < 0.01), w.id).toBe(true);
     unmount();
   }
+});
+
+describe('wo man sabotieren kann', () => {
+  const blitze = (streich?: { bereit: boolean[]; vorbei: boolean[] }, ort = { x: 14, y: 0, z: 17 }): (string | null)[] => {
+    const s = frischeSicht('mensch');
+    stelle(s, ort);
+    if (streich) s.zusatz = { ...s.zusatz, streich };
+    const { container, unmount } = render(<Kartenbild lage={kartenlage(s, 0)!} weg={[]} gross={false} />), alle = [...container.querySelectorAll('[data-streich]')].map((e) => e.getAttribute('data-streich'));
+    unmount();
+    return alle;
+  };
+  it('steht von Anfang an auf der Karte, auch wenn es noch nicht geht', () => { expect(blitze()).toEqual(STREICHE.map(() => 'wartet')); });
+  it('leuchtet, wo es jetzt geht, und verschwindet, wo in dieser Runde nichts mehr geht', () => {
+    expect(blitze({ bereit: [false, true, true], vorbei: [true, false, false] })).toEqual(['bereit', 'bereit']);
+    expect(blitze({ bereit: [false, false, false], vorbei: [true, true, true] })).toEqual([]);
+  });
+  it('stört im Garten nicht mehr', () => { expect(blitze(undefined, { x: 30, y: 0, z: -4 })).toEqual([]); });
 });

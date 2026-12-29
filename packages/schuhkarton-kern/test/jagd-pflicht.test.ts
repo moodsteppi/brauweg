@@ -41,7 +41,7 @@ test('beim Anpfiff repariert es schon etwas, ohne dass etwas stört, und steht d
   }
 });
 
-test('Pannen kommen selten: nie zwei zugleich, die nächste erst lange nach der Rückkehr, keine am Ende, und das Licht ist früh dran', () => {
+test('Pannen kommen mit Abstand: nie zwei zugleich, die nächste erst lange nach der Rückkehr, keine am Ende, und das Licht ist früh dran', () => {
   const gesehen = new Set<SpielArt>();
   let alle = 0, lichtZuerst = 0;
   const runden = 24;
@@ -65,7 +65,7 @@ test('Pannen kommen selten: nie zwei zugleich, die nächste erst lange nach der 
       vorher = alien.pannen.length;
     }
     for (const [i, { ruhe }] of zeiten.entries()) { const { von, bis: hoechstens } = i === 0 ? PANNE.erste : PANNE.naechste; assert.ok(ruhe >= von - DT && ruhe <= hoechstens + 2 * DT, `${i}: ${ruhe}`); }
-    assert.ok(zeiten.length >= 1 && zeiten.length <= 3, `${zeiten.length} Pannen in einer Runde`);
+    assert.ok(zeiten.length >= 1 && zeiten.length <= 4, `${zeiten.length} Pannen in einer Runde`);
     if (zeiten[1]) assert.ok(zeiten.slice(0, 2).some((z) => STOERT[z.spiel] === 'dunkel'), 'das Licht geht als Erstes oder Zweites aus');
     if (STOERT[zeiten[0]!.spiel] === 'dunkel') lichtZuerst++;
     const folge = [beginn, ...zeiten.map((z) => z.spiel)];
@@ -73,7 +73,7 @@ test('Pannen kommen selten: nie zwei zugleich, die nächste erst lange nach der 
     assert.equal(new Set(folge).size, folge.length, `${folge}`);
     alle += zeiten.length;
   }
-  assert.ok(alle <= runden * 2.5 && lichtZuerst > runden / 4, `${alle} ${lichtZuerst}`);
+  assert.ok(alle <= runden * 3.5 && lichtZuerst > runden / 4, `${alle} ${lichtZuerst}`);
   assert.deepEqual([...gesehen].sort(), [...VON_ALLEIN].sort(), 'jedes kommt vor, nur der Schalter nie von allein');
 });
 

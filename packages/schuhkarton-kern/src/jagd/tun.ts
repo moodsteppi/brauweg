@@ -40,11 +40,11 @@ export function vorKasten(f: Stehend): number | null {
 
 /** An welcher Stelle für einen Streich steht die Figur? Egal, ob gerade einer geht. */
 export const vorStreich = (f: Stehend): number | null => (f.amBoden && !untenDrin(f.y) && f.y < 1 ? STREICHE.find((s) => weit(f, s) <= STREICH.reichweite + EPS)?.nr ?? null : null);
-/** Unter diesem Namen steht in `zusatz.streich`, wo gerade einer geht. */
-export const bereiteStreiche = 'bereit';
-export const streicheAus = ({ zusatz }: Pick<Sicht, 'zusatz'>): readonly { nr: number; bereit: boolean }[] => {
-  const roh = zusatz.streich?.[bereiteStreiche];
-  return STREICHE.map(({ nr }) => ({ nr, bereit: Array.isArray(roh) && roh[nr] === true }));
+/** Unter diesen Namen steht in `zusatz.streich`, wo gerade einer geht und wo in dieser Runde keiner mehr. */
+export const bereiteStreiche = 'bereit', vorbeieStreiche = 'vorbei';
+export const streicheAus = ({ zusatz }: Pick<Sicht, 'zusatz'>): readonly { nr: number; bereit: boolean; vorbei: boolean }[] => {
+  const ist = (name: string, nr: number): boolean => { const roh = zusatz.streich?.[name]; return Array.isArray(roh) && roh[nr] === true; };
+  return STREICHE.map(({ nr }) => ({ nr, bereit: ist(bereiteStreiche, nr), vorbei: ist(vorbeieStreiche, nr) }));
 };
 
 /** Was das Alien von hier aus reparieren kann: das nächste Kaputte in Reichweite seiner Hand, ohne Mauer dazwischen. */

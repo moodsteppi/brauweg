@@ -157,7 +157,7 @@ export const SPIELBILDER = {
   kartonleiter: mensch((s) => { insKarton(s, 0); vor(s, 'leiter', 'offen'); }),
   aufLeiter: mensch((s) => { insKarton(s, 0); stelle(s, { ...LEITER.a, y: PAPPE.hoehe / 2 }); ich(s).gang = LEITER.nr; ich(s).zustand = 'klettert'; }),
   garten: mensch((s) => { alleSchluessel(s); stelle(s, { x: 30, y: 0, z: -4 }); }),
-  klettert: mensch((s) => { alleSchluessel(s); stelle(s, { x: 44.2, y: 0.9, z: -6 }); ich(s).zustand = 'klettert'; s.ich.figur!.klettert = { x: -1, z: 0, seit: 0.5, schwung: 0, folge: 0 }; }),
+  klettert: mensch((s) => { alleSchluessel(s); stelle(s, { x: 44.2, y: 0.9, z: -6 }); ich(s).zustand = 'klettert'; s.ich.figur!.klettert = { x: -1, z: 0, seit: 0.5, schwung: 0, folge: 0, patzer: 0, spaet: false }; }),
   unterLoch: mensch((s) => stelle(s, { x: LOECHER[4]!.x, y: -TIEFE, z: LOECHER[4]!.z })),
   tunnel: mensch((s) => { const [a, b] = LOECHER; stelle(s, { x: (a!.x + b!.x) / 2, y: -TIEFE, z: (a!.z + b!.z) / 2 }); }),
   horcht: mensch((s) => { s.alien.horcht = { x: ich(s).x + 12, z: ich(s).z, seit: s.zeit }; }),

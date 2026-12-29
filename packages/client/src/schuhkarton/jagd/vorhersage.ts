@@ -49,8 +49,10 @@ export interface Eigenbild extends Punkt3 {
 /** Alles in Metern. `letzter`: So weit lag die Figur nach der letzten Bestätigung neben dem gezeigten Ort. */
 export interface Versatzmessung { letzter: number; groesster: number; anzahl: number; ueber5cm: number }
 
-/** Wie es mit dem Ziehen an der Hecke steht. `seit` zählt auch zwischen zwei Takten weiter, `sitzt`: Ein Druck jetzt träfe den Takt. */
+/** Wie es mit dem Ziehen an der Hecke oder auf der Leiter steht. `seit` zählt auch zwischen zwei Takten weiter, `sitzt`: Ein Druck jetzt träfe den Takt. */
 export interface Zug { seit: number; folge: number; sitzt: boolean;
+  /** So oft ging es schon daneben, und ob zuletzt zu spät statt zu früh. */
+  patzer: number; spaet: boolean;
   /** Nur in der Hand: Dort läuft der Takt weiter, gleich was man tut. So ging der Druck aus, der in diesem Takt schon kam; bis zum nächsten zählt keiner mehr. */
   schon?: 'gut' | 'daneben' | null }
 
@@ -83,8 +85,8 @@ export class Vorhersage {
   get stand(): Lauffigur | null { return this.jetzt; }
   /** null, solange sie nirgends hängt. */
   get zug(): Zug | null {
-    const g = this.jetzt?.klettert;
-    return g ? { seit: g.seit + this.rest, folge: g.folge, sitzt: imTakt(g.seit + DT) } : null;
+    const g = this.jetzt?.klettert ?? this.jetzt?.gang?.zug;
+    return g ? { seit: g.seit + this.rest, folge: g.folge, sitzt: imTakt(g.seit + DT), patzer: g.patzer, spaet: g.spaet } : null;
   }
 
   /** Neue Leitung oder neue Runde. Die Nummern zählen weiter: Eine schon benutzte verwürfe der Server als veraltet. */

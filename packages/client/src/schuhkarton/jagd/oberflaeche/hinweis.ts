@@ -7,7 +7,7 @@
  */
 import { DURCHGAENGE, drinnen, imKarton } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { kartonweg } from '@brauweg/schuhkarton-kern/jagd/karton';
-import { alleSchluessel, ausgangZu, istVersorgt, vorDurchgang, vorPanne, werkzeugFuer } from '@brauweg/schuhkarton-kern/jagd/tun';
+import { alleSchluessel, ausgangZu, istVersorgt, streicheAus, vorDurchgang, vorPanne, werkzeugFuer } from '@brauweg/schuhkarton-kern/jagd/tun';
 import { LOECHER, untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { Ausgangfarbe, DurchgangSicht, MenschId, MenschSicht, PflichtStufe, Phase, Punkt, Sicht, SpielArt, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { ALIEN, STOERT } from '@brauweg/schuhkarton-kern/jagd/werte';
@@ -64,6 +64,8 @@ export interface Seit {
   bekannt: { ausgaenge: readonly DurchgangSicht['zustand'][]; drin: readonly boolean[]; werkzeuge: Partial<Record<WerkzeugArt, boolean>> };
   fund: Fund | null;
   vernagelt: number;
+  /** Seit wann man, wieder draußen, zum ersten Mal etwas sabotieren konnte. */
+  streichSeit: number | null;
   /** Zeit der letzten Sicht: Springt sie zurück, hat eine neue Runde begonnen. */
   zuletzt: number;
 }
@@ -130,12 +132,13 @@ export function merke(vorher: Seit | null, sicht: Sicht): Seit {
     bekannt: { ausgaenge: sicht.durchgaenge.map((d) => d.zustand), drin: sicht.durchgaenge.map((d) => d.drin), werkzeuge: Object.fromEntries(sicht.werkzeuge.map((w) => [w.art, w.da])) },
     fund: fund ?? alt?.fund ?? null,
     vernagelt: (alt?.vernagelt ?? 0) + (fund?.art === 'vernagelt' ? 1 : 0),
+    streichSeit: alt?.streichSeit ?? (f && !imKasten && streicheAus(sicht).some((s) => s.bereit) ? zeit : null),
     zuletzt: zeit,
   };
 }
 
 /** So lange stehen die kurzen Hinweise (Sekunden). */
-export const KURZ = { karton: 5, insLoch: 3, kreis: 4, istWeg: 2.5, endspurt: 4, ziel: 6, panne: 4, wahl: 6, suchen: 5, gehoert: 2.5, unten: 5, garten: 4, ausbruch: 4, laut: 2.5, fund: 4 } as const;
+export const KURZ = { karton: 5, insLoch: 3, kreis: 4, istWeg: 2.5, endspurt: 4, ziel: 6, panne: 4, wahl: 6, suchen: 5, gehoert: 2.5, unten: 5, garten: 4, ausbruch: 4, laut: 2.5, fund: 4, streich: 6 } as const;
 /** Hebt oder pustet die Hand so nah etwas weg, ist es das eigene Versteck. */
 const MEIN_VERSTECK = 2.4;
 /** So viele Sekunden im Schuhkarton, dann steht da, dass es auch eine Leiter gibt. */
@@ -196,7 +199,7 @@ export function hinweisMensch(sicht: Sicht, ich: MenschSicht | null, tat: Tat | 
   if (ich.zustand === 'geworfen' && seit.wuerfe === 1) return { text: 'geworfen', ton: 'warnung' };
 
   // Dort holt einen niemand; was das Alien gerade tut, zählt erst draußen wieder.
-  if (nochImKarton(ich)) return kartonsatz(sicht, ich, tat, seit);
+  if (nochImKarton(ich)) return tat.art === 'ziehen' ? (seit.kartons <= ERKLAERT ? ruhig('sprossen') : null) : kartonsatz(sicht, ich, tat, seit);
 
   const { geste, hand } = alien;
   if ((geste === 'heben' || geste === 'wehen') && weit(ich, hand) < MEIN_VERSTECK) return { text: 'aufgedeckt', ton: 'warnung' };
@@ -229,6 +232,8 @@ export function hinweisMensch(sicht: Sicht, ich: MenschSicht | null, tat: Tat | 
   // Zum ersten Mal draußen: erst, was zu suchen ist, dann, was noch.
   if (seit.kartons === 1 && da === 0 && frisch(zeit, seit.rausSeit, KURZ.ziel)) return ruhig('sucht', noetig);
   if (seit.kartons === 1 && !frisch(zeit, seit.rausSeit, KURZ.ziel) && frisch(zeit, seit.rausSeit, 2 * KURZ.ziel)) return ruhig('erkunden');
+  // Einmal je Runde, was der Blitz auf der Karte heißt.
+  if (frisch(zeit, seit.streichSeit, KURZ.streich)) return ruhig('sabotage');
   // Jetzt führt kein Zeichen mehr irgendwohin: Wo ein Werkzeug liegt, das noch niemand gesehen hat, sagt einem keiner.
   return alleSchluessel(sicht.schluessel) && !wohin(sicht) ? ruhig('suchtWerkzeug') : null;
 }

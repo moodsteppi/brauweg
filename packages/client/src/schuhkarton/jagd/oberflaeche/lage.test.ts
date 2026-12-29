@@ -63,8 +63,8 @@ describe('Der eine Hinweis', () => {
       ich(s).gang = KARTONWEGE[0]!.nr; expect(lage(s).hinweis, name).toBeNull();
     }
   });
-  it('vor der Leiter und auf ihr schweigt er: Dort steht der große Knopf', () => {
-    for (const name of ['kartonleiter', 'aufLeiter'] as const) for (const um of [0.1, LEITERSATZ[0], LEITERSATZ[1]]) {
+  it('vor der Leiter schweigt er: Dort steht der große Knopf', () => {
+    for (const name of ['kartonleiter'] as const) for (const um of [0.1, LEITERSATZ[0], LEITERSATZ[1]]) {
       const s = bildsicht(name);
       s.zeit = um; expect(lage(s, { ...merke(null, s), kartonSeit: 0 }).hinweis, name).toBeNull();
     }
@@ -78,6 +78,12 @@ describe('Der eine Hinweis', () => {
     satz(28, (x) => { kenntAusgaenge(x, 'klappe', 'luke', 'gitter'); werkzeug(x, 'luke'); });
     expect(satz(40, alleSchluessel)).toBe('alleSchluessel');
     expect(satz(40 + KURZ.ziel)).toBeUndefined();
+  });
+  it('was der Blitz auf der Karte heißt, steht einmal da, sobald etwas zu sabotieren ist', () => {
+    const { satz } = verlauf('mensch', frischeSicht('mensch')), geht = (an: boolean) => (x: Sicht): void => { x.zusatz = { ...x.zusatz, streich: { bereit: [an, an, an] } }; };
+    satz(1); satz(10, (x) => stelle(x, FREI));
+    expect(satz(60, geht(true))).toBe('sabotage'); expect(satz(60 + KURZ.streich)).toBeUndefined();
+    satz(80, geht(false)); expect(satz(130, geht(true))).toBeUndefined();
   });
   it('wieder erwischt: Der neue Weg steht noch einmal da, das Hüpfen nicht mehr, und draußen heißt es „Ab ins Loch“, bevor es einen gleich noch einmal holt', () => {
     const { satz } = verlauf('mensch', frischeSicht('mensch'));

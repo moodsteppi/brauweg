@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { amHohenVorbei, DINGE, DURCHGAENGE, GRUND, HANDSPERREN, MAUER, TUEREN } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { amHohenVorbei, DINGE, DURCHGAENGE, GRUND, HANDSPERREN, LEITER, MAUER, TUEREN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import { TIEFE, TUNNEL, tunnelBei } from '@brauweg/schuhkarton-kern/jagd/tunnel';
@@ -174,6 +174,23 @@ describe('eigene Figur bei 120 ms und 5 % Verlust', () => {
     const ohne = dauer(0), mit = dauer(0.45);
     mit.oben.forEach((t, i) => expect(t).toBeLessThan(ohne.oben[i]! - 0.6));
     expect(mit.f.groesster).toBeLessThan(2.8);
+    expect(mit.f.daneben).toBeLessThan(0.05);
+  });
+
+  it('zieht sich auf der Leiter im Takt hinauf: Gerät und Server zählen dieselben Züge', () => {
+    const dauer = (alle: number): { f: ReturnType<typeof pruefe>; oben: number[] } => {
+      let zuletzt = -1;
+      const f = pruefe(`Leiter ${alle}`, { start: { ...LEITER.a }, sekunden: 17, tun: 0.6, eingabe: (t, _ort, figur) => {
+        if (t < zuletzt) zuletzt = -1;
+        const arm = figur.gang?.zug, zieht = alle > 0 && !!arm && arm.seit >= alle && t - zuletzt > 0.1;
+        if (zieht) zuletzt = t;
+        return { zieht };
+      } });
+      return { f, oben: f.fahrten.map(({ verlauf }) => verlauf.find((v) => v.y > 4)!.t) };
+    };
+    const ohne = dauer(0), mit = dauer(0.45);
+    mit.oben.forEach((t, i) => expect(t).toBeLessThan(ohne.oben[i]! - 4));
+    expect(mit.f.groesster).toBeLessThan(1);
     expect(mit.f.daneben).toBeLessThan(0.05);
   });
 

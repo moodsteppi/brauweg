@@ -5,10 +5,10 @@
  * Aktionen: { art: 'tun' } vor einer solchen Stelle, wenn sie bereit ist. Schreibt: alien.pannen. Meldet: streich, panne.
  * Bereit ist sie nicht, solange etwas kaputt ist oder das Alien repariert, und danach noch PANNE.ruhe Sekunden. Jede Stelle geht einmal je
  * Runde, alle zusammen STREICH.jeRunde-mal: Sonst käme das Alien aus den Minispielen nicht mehr heraus. Das steht in der Sicht der Menschen
- * (zusatz.streich.bereit), das Alien erfährt es nicht. Wo sie sind: STREICHE in arena.ts, Zahlen: STREICH.
+ * (zusatz.streich.bereit, und vorbei, wo in dieser Runde keiner mehr geht), das Alien erfährt es nicht. Wo sie sind: STREICHE in arena.ts, Zahlen: STREICH.
  */
 import { STREICHE } from './arena.js';
-import { bereiteStreiche, vorStreich } from './tun.js';
+import { bereiteStreiche, vorbeieStreiche, vorStreich } from './tun.js';
 import type { Aktion, Kontext, RegelteilFabrik, Teilsicht } from './typen.js';
 import { menschAnSitz } from './welt.js';
 import { PANNE, STREICH } from './werte.js';
@@ -17,8 +17,8 @@ export const streich: RegelteilFabrik = () => {
   /** Welche Stellen schon dran waren, und seit wann das Alien Ruhe hat. */
   const war = STREICHE.map(() => false);
   let ruheSeit = 0;
-  const bereit = ({ welt }: Kontext, nr: number): boolean => !war[nr] && war.filter(Boolean).length < STREICH.jeRunde
-    && welt.alien.pannen.length === 0 && welt.alien.pflicht === null && welt.zeit >= ruheSeit + PANNE.ruhe && welt.uhr.rest > PANNE.keineVorEnde;
+  const vorbei = ({ welt }: Kontext, nr: number): boolean => war[nr]! || war.filter(Boolean).length >= STREICH.jeRunde || welt.uhr.rest <= PANNE.keineVorEnde;
+  const bereit = (k: Kontext, nr: number): boolean => !vorbei(k, nr) && k.welt.alien.pannen.length === 0 && k.welt.alien.pflicht === null && k.welt.zeit >= ruheSeit + PANNE.ruhe;
   return {
     name: 'streich',
     start(_k: Kontext): void {},
@@ -38,6 +38,6 @@ export const streich: RegelteilFabrik = () => {
       k.melde({ art: 'panne', spiel });
       return true;
     },
-    sicht: (k: Kontext): Teilsicht | null => ({ nurMenschen: { [bereiteStreiche]: STREICHE.map(({ nr }) => bereit(k, nr)) } }),
+    sicht: (k: Kontext): Teilsicht | null => ({ nurMenschen: { [bereiteStreiche]: STREICHE.map(({ nr }) => bereit(k, nr)), [vorbeieStreiche]: STREICHE.map(({ nr }) => vorbei(k, nr)) } }),
   };
 };

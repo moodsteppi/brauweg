@@ -1,7 +1,7 @@
 /**
  * Die Karte der Menschen: das ganze Haus von oben, immer mit Norden oben, damit man es sich merken kann. Darauf die eigene Figur, die
  * anderen, was noch zu holen ist, und der Weg dorthin. Dazu immer die Tunnel, jedes Netz in seiner Farbe, und die Löcher, durch die man
- * hineinkommt. Im Garten rückt die Karte weg, bis die Tore darauf sind.
+ * hineinkommt, und wo man etwas sabotieren kann. Im Garten rückt die Karte weg, bis die Tore darauf sind.
  *
  * Vom Alien steht hier nichts, auch nicht, wenn man es gerade sieht: Wo es ist, muss man hören und sehen.
  */
@@ -30,8 +30,8 @@ export interface Kartenlage {
   ausgaenge: { nr: number; farbe: Ausgangfarbe | null; stand: 'frage' | 'nichts' | 'zu' | 'bereit' | 'offen' }[];
   /** Was man entdeckt hat und noch keiner geholt. */
   werkzeuge: (Punkt & { art: WerkzeugArt; farbe: Ausgangfarbe })[];
-  /** Nummern der Stellen, an denen man gerade einen Streich spielen kann. */
-  streiche: number[];
+  /** Wo man in dieser Runde noch einen Streich spielen kann, und ob es jetzt gleich geht. */
+  streiche: { nr: number; bereit: boolean }[];
   /** Alle Schlüssel sind da: Ab jetzt zählen die Ausgänge. */
   alle: boolean;
   /** Man steckt unter dem Boden, oder man ist schon im Garten. */
@@ -54,7 +54,7 @@ export function kartenlage(sicht: Sicht, gier: number): Kartenlage | null {
       return { nr, farbe: d?.farbe ?? null, stand: zustand === 'offen' ? 'offen' : zustand === 'verriegelt' ? ((alle || d!.auf >= d!.riegel) && istVersorgt(d!, sicht.werkzeuge) ? 'bereit' : 'zu') : zustand === 'zu' ? 'nichts' : 'frage' };
     }),
     werkzeuge: sicht.werkzeuge.filter((w) => !w.da).map(({ art, farbe, x, z }) => ({ art, farbe, x: zehntel(x), z: zehntel(z) })),
-    streiche: streicheAus(sicht).flatMap((s) => (s.bereit ? [s.nr] : [])),
+    streiche: streicheAus(sicht).flatMap(({ nr, bereit, vorbei }) => (vorbei ? [] : [{ nr, bereit }])),
     alle,
     unten: untenDrin(f.y),
     draussen: !untenDrin(f.y) && f.gang === null && !drinnen(f),
@@ -109,9 +109,12 @@ const Tunnelplan = memo(function Tunnelplan({ kraeftig, s }: { kraeftig: boolean
 const Schluessel = ({ x, z, s }: Punkt & { s: number }): ReactNode => (
   <g transform={`translate(${x} ${z}) scale(${s})`} fill="none" strokeLinecap="round"><path d="M0 0.4V3.6M0 3h1.7" stroke={FARBE.tinte} strokeWidth="2.6" /><circle cy="-1.1" r="1.7" stroke={FARBE.tinte} strokeWidth="2.9" /><path d="M0 0.4V3.6M0 3h1.7" stroke={FARBE.senf} strokeWidth="1.2" /><circle cy="-1.1" r="1.7" stroke={FARBE.senf} strokeWidth="1.5" /></g>
 );
-/** Hier kann man etwas anstellen. */
-const Streich = ({ x, z, s }: Punkt & { s: number }): ReactNode => (
-  <g transform={`translate(${x} ${z}) scale(${s})`} data-streich><circle r="2.3" fill={FARBE.pflaume} stroke={FARBE.tinte} strokeWidth="0.8" /><path d="M0.5 -1.6L-0.9 0.3H0.7L-0.4 1.7" fill="none" stroke={FARBE.creme} strokeWidth="0.8" strokeLinecap="round" strokeLinejoin="round" /></g>
+/** Hier kann man das Alien sabotieren: ein Blitz, gelb und größer, wenn es jetzt geht, sonst grau. Weg ist er erst, wenn in dieser Runde nichts mehr geht. */
+const Streich = ({ x, z, s, bereit }: Punkt & { s: number; bereit: boolean }): ReactNode => (
+  <g transform={`translate(${x} ${z}) scale(${bereit ? s * 1.2 : s})`} data-streich={bereit ? 'bereit' : 'wartet'}>
+    <circle r="3.5" fill={FARBE.creme} /><circle r="3" fill={bereit ? FARBE.tinte : '#77717c'} />
+    <path d="M0.9 -2.4L-1.6 0.5H-0.2L-0.9 2.4L1.6 -0.6H0.2Z" fill={bereit ? '#ffd34d' : FARBE.creme} stroke={bereit ? '#ffd34d' : FARBE.creme} strokeWidth="0.35" strokeLinejoin="round" />
+  </g>
 );
 const TUERFARBE = { offen: '#6fae4e', bereit: '#6fae4e', zu: '#b58449', frage: FARBE.senf } as const;
 /** In der Farbe des Ausgangs, die Gartentore grün. Wo nichts mehr fehlt, leuchtet es hell auf. */
@@ -143,7 +146,7 @@ export function Kartenbild({ lage, weg, gross }: { lage: Kartenlage; weg: readon
       <Tunnelplan kraeftig={gross || lage.unten} s={s} />
       {weg.length > 0 && <path d={`M${[ich, ...weg].map((p) => `${p.x} ${p.z}`).join('L')}`} fill="none" stroke={FARBE.pflaume} strokeWidth={gross ? 0.9 : 1.3} strokeDasharray={gross ? '1.6 1.3' : '2.2 1.8'} strokeLinejoin="round" />}
       {lage.ausgaenge.map(({ nr, stand, farbe }) => <Tuer key={nr} s={s} x={DURCHGAENGE[nr]!.a.x} z={DURCHGAENGE[nr]!.a.z} stand={stand} farbe={farbe} />)}
-      {!draussen && lage.streiche.map((nr) => <Streich key={nr} s={s} x={STREICHE[nr]!.x} z={STREICHE[nr]!.z} />)}
+      {!draussen && lage.streiche.map(({ nr, bereit }) => <Streich key={nr} s={s} x={STREICHE[nr]!.x} z={STREICHE[nr]!.z} bereit={bereit} />)}
       {!lage.alle && lage.kaesten.map((nr) => <Schluessel key={nr} s={s} x={KAESTEN[nr]!.x} z={KAESTEN[nr]!.z} />)}
       {weit && GARTENTORE.map((t) => { const { x, z } = tormitte(t); return <Tuer key={`tor${t.nr}`} s={s} x={x} z={z} stand={draussen ? 'offen' : 'zu'} />; })}
       {!draussen && lage.werkzeuge.map((w) => <Fund key={w.art} s={s} {...w} />)}

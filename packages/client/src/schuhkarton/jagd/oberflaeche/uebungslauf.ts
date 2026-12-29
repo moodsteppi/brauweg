@@ -111,7 +111,7 @@ export class MenschUebung {
   get imSchuh(): boolean { return this.figur.drin !== null; }
   get klettert(): boolean { return this.figur.klettert !== null; }
   /** Für den Ring um den Knopf, wie im Spiel. */
-  readonly zug = (): Zug | null => { const k = this.figur.klettert; return k && { seit: k.seit, folge: k.folge, sitzt: imTakt(k.seit) }; };
+  readonly zug = (): Zug | null => { const k = this.figur.klettert; return k && { seit: k.seit, folge: k.folge, sitzt: imTakt(k.seit), patzer: k.patzer, spaet: k.spaet }; };
   get knacktGerade(): boolean { return this.knackt !== null; }
   /** Für die Karte zum Knacken, in derselben Form wie im Spiel. Bei jedem Aufruf ein neues Objekt, wie eine neue Sicht. */
   get stelle(): Knackstelle | null {

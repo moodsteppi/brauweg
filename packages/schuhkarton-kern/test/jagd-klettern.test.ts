@@ -64,7 +64,7 @@ const oben = (drueckt: (seit: number, t: number) => boolean): number => {
 };
 
 test('Ziehen bringt einen schneller hinauf: im Takt am meisten, Hämmern etwas, und wer nichts drückt, verliert nichts', () => {
-  const { von, bis } = KLETTERN.zug.takt, ohne = oben(() => false), takt = oben((seit) => seit >= (von + bis) / 2 - DT), gehaemmert = oben((_, t) => t % 3 === 0), jederTakt = oben(() => true), zuSpaet = oben((seit) => seit >= bis + 0.3);
+  const { von, bis } = KLETTERN.zug.takt, ohne = oben(() => false), takt = oben((seit) => seit >= (von + bis) / 2 - DT), gehaemmert = oben((_, t) => t % 3 === 0), jederTakt = oben(() => true), zuSpaet = oben((seit) => seit >= bis + KLETTERN.zug.nach - DT);
   assert.ok(Math.abs(ohne - (EINE.h.y - KANTE.arme) / KLETTERN.hinauf) < 0.2);
   assert.ok(takt < ohne * 0.68 && takt > ohne * 0.5, `im Takt ${takt} statt ${ohne}`);
   assert.ok(gehaemmert < ohne * 0.85 && gehaemmert > takt * 1.15, `gehämmert ${gehaemmert}, im Takt ${takt}`);

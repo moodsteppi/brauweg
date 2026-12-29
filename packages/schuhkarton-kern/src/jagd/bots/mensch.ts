@@ -77,8 +77,8 @@ interface Merker {
   zappelt: { seit: number; nr: number; um: number } | null;
   versatz: Punkt;
   knack: Knackhand;
-  /** An der Hecke: So lange nach dem letzten Zug kommt der nächste. */
-  zugNach: number;
+  /** An der Hecke und auf der Leiter: Dann kommt der nächste Zug. null, solange er nirgends hängt. */
+  zugUm: number | null;
 }
 type Bild = { s: Sicht; ich: MenschSicht; f: Lauffigur; m: Merker; k: BotKontext; sitz: number; lage: Lage };
 
@@ -88,11 +88,11 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
   const neu = (k: BotKontext): Merker => ({
     gesehenUm: k.zeit, kennt: new Map(), laune: DURCHGAENGE.map(() => k.zufall() * VORHABEN.laune), suchlaune: ABLAGEN.map(() => k.zufall() * VORHABEN.laune), abgesucht: new Set(), kastenLaune: KAESTEN.map(() => k.zufall() * VORHABEN.laune), streichAb: k.zeit + inSpanne(VORHABEN.streich, k.zufall()) / 2, vorhaben: null, weg: [], neuUm: 0, gesuchtUm: -Infinity,
     uebergangSeit: null, hobAb: false, gesperrt: new Map(), gefahr: null, flucht: null, wartetBis: 0, ueberlegtBis: 0,
-    steckt: { x: 0, z: 0, seit: 0, zuletzt: 0 }, springt: false, welle: null, zappelt: null, versatz: { x: 0, z: 0 }, knack: neueKnackhand(), zugNach: st.zugtakt[0],
+    steckt: { x: 0, z: 0, seit: 0, zuletzt: 0 }, springt: false, welle: null, zappelt: null, versatz: { x: 0, z: 0 }, knack: neueKnackhand(), zugUm: null,
   });
   const laufe = ({ k, sitz, m, f }: Bild, x: number, z: number, springen = false): void => {
-    const zieht = f.klettert !== null && !springen && f.klettert.seit + DT >= m.zugNach;
-    if (zieht) m.zugNach = inSpanne(st.zugtakt, k.zufall());
+    const haengt = Boolean(f.klettert ?? f.gang?.zug), zieht = haengt && !springen && m.zugUm !== null && k.zeit + DT >= m.zugUm;
+    if (!haengt) m.zugUm = null; else if (zieht || m.zugUm === null) m.zugUm = k.zeit + inSpanne(st.zugtakt, k.zufall());
     k.handeln(sitz, { art: 'laufen', x, z, springen, zieht });
     m.springt = springen;
   };

@@ -5,7 +5,7 @@
  *   ausgelost. Er steht offen, liegt aber oben: Hin kommt man nur über die Sachen im Karton, von einer zur nächsten (KARTONSACHEN in arena.ts). Zu knacken
  *   gibt es nichts; wie lange jemand festsitzt, hängt daran, wie gut er läuft und springt.
  * Wer das nicht schafft oder nicht will, nimmt die Leiter (LEITER). Sie steht immer da, vom Boden aus, und bringt jeden ohne Können hinaus, dauert aber
- *   KARTONWERTE.leiter Sekunden. So sitzt niemand fest, und gut springen lohnt sich trotzdem.
+ *   KARTONWERTE.leiter Sekunden, im Takt gezogen (KARTONWERTE.zug) etwas weniger. So sitzt niemand fest, und gut springen lohnt sich trotzdem.
  * Steckt das Alien jemanden in den leeren Karton, klebt es den Weg zu, und ein anderer gilt. Sitzt noch jemand darin, bleibt er: Wer schon halb oben ist,
  *   soll nicht umkehren müssen.
  * Hinein kommt niemand von allein. Im Karton greift die Hand niemanden, dort sind sie ja schon. Wer herauskommt, ist kurz unangreifbar, damit

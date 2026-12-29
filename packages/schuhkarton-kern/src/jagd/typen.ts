@@ -240,19 +240,24 @@ export type MenschZustand =
 
 /**
  * Eine Eingabe für einen Takt. `springen` heißt: Der Knopf ist unten. Ein Sprung beginnt nur beim Herunterdrücken. `zieht`: In genau diesem
- * Takt kam ein Druck auf den großen Knopf; er zählt nur beim Klettern (KLETTERN.zug).
+ * Takt kam ein Druck auf den großen Knopf; er zählt nur beim Klettern (KLETTERN.zug) und auf der Leiter (KARTONWERTE.zug).
  */
 export interface Eingabe extends Punkt { springen: boolean; zieht?: boolean }
 
-/** Hängt an einer griffigen Wand; die Richtung zeigt zu ihr hin (Länge 1). */
-export interface Kletterhalt extends Punkt {
+/** Wie es mit dem Ziehen im Takt steht, an einer Wand oder auf der Leiter. */
+export interface Armzug {
   /** Sekunden seit dem letzten Zug oder seit sie sich festhält. */
   seit: number;
-  /** So viele Meter bringt der letzte Zug sie noch hinauf. */
+  /** So viel bringt der letzte Zug sie noch voran: an der Wand Meter, auf der Leiter Sekunden. */
   schwung: number;
   /** So viele Züge saßen hintereinander im Takt. */
   folge: number;
+  /** So oft ging es schon daneben, und ob das letzte Mal zu spät war, sonst zu früh. Danach ruft das Gerät es aus. */
+  patzer: number;
+  spaet: boolean;
 }
+/** Hängt an einer griffigen Wand; die Richtung zeigt zu ihr hin (Länge 1). */
+export interface Kletterhalt extends Punkt, Armzug {}
 
 /** Unterwegs durch einen Durchgang. Der Weg liegt fest, gangOrt() in arena.ts rechnet aus dem Rest den Ort. */
 export interface Gang {
@@ -264,6 +269,8 @@ export interface Gang {
   von: Punkt3;
   rest: number;
   dauer: number;
+  /** Nur auf den Sprossen der Leiter: Im Takt gezogen geht es schneller. Sonst null, auch schon oben am Rand. */
+  zug: Armzug | null;
 }
 
 /**

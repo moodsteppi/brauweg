@@ -140,7 +140,7 @@ export class Spielablauf {
     }
     this.gedrueckt = an;
   }
-  /** Ein Zug im Takt. An der Hecke wie ein Sprung bis zum nächsten Takt gemerkt, sonst bewirkt er nichts; in der Hand zappelt er. */
+  /** Ein Zug im Takt. An der Hecke und auf der Leiter wie ein Sprung bis zum nächsten Takt gemerkt, sonst bewirkt er nichts; in der Hand zappelt er. */
   ziehe(): void {
     const t = this.inDerHand();
     if (!t) { this.gezogen = true; return; }
@@ -149,12 +149,14 @@ export class Spielablauf {
     this.griff = { seit: t.seit, takt: nr, gut: druck === 'sitzt', treffer: g.treffer + (druck === 'sitzt' ? 1 : 0) };
     this.senden({ art: 'zappeln', um: t.um });
   }
-  /** Der Ring um den großen Knopf: beim Klettern der nächste Zug, in der Hand der laufende Takt. */
+  /** Der Ring um den großen Knopf: beim Klettern und auf der Leiter der nächste Zug, in der Hand der laufende Takt. */
   get zug(): Zug | null {
     const t = this.inDerHand();
     if (!t) return this.vorhersage.zug;
     const { nr, im, druck } = zappeltakt(t.um - t.seit), g = this.griff?.seit === t.seit ? this.griff : null, schon = g?.takt === nr ? (g.gut ? 'gut' : 'daneben') : null;
-    return { seit: im, folge: g?.treffer ?? 0, sitzt: druck === 'sitzt' && !schon, schon };
+    // Jeder Takt, der vorbei ist und nicht saß, ging daneben, auch wenn niemand gedrückt hat.
+    const folge = g?.treffer ?? 0, patzer = nr - (folge - (schon === 'gut' ? 1 : 0)) + (schon === 'daneben' ? 1 : 0);
+    return { seit: im, folge, sitzt: druck === 'sitzt' && !schon, schon, patzer, spaet: schon !== 'daneben' };
   }
   /** Seit wann die Hand einen hat, und welche Zeit im letzten Bild galt: Danach zeichnet der Ring, und danach wertet der Server. */
   private inDerHand(): { seit: number; um: number } | null {

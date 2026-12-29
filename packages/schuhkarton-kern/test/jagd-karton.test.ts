@@ -8,7 +8,7 @@ import type { Runde } from '../src/jagd/runde.js';
 import { LOECHER, untenDrin } from '../src/jagd/tunnel.js';
 import type { Durchgang, Mensch, Punkt3 } from '../src/jagd/typen.js';
 import { versetze } from '../src/jagd/welt.js';
-import { KANTE, KARTONWERTE, MENSCH, TAKT } from '../src/jagd/werte.js';
+import { DT, KANTE, KARTONWERTE, MENSCH, TAKT } from '../src/jagd/werte.js';
 import { zufallAus } from '../src/zufall.js';
 import { E, HAUS, IM_KARTON, gemeldet, greife, handUeber, runde, rundeMitAlien, schlage, spiele, takte } from './jagd-hilfe.js';
 
@@ -227,6 +227,31 @@ test('hinauf geht es Sprosse für Sprosse, nie zurück, erst oben über den Rand
   }
   assert.ok(Math.max(...hoehen) > PAPPE.hoehe - 0.05);
   assert.ok(pausen > 2 * KARTONWERTE.sprossen, `${pausen} Takte verschnauft`);
+});
+
+test('im Takt gezogen geht es auf der Leiter schneller; danebenliegen und hämmern kostet nichts und bringt fast nichts', () => {
+  // `takt`: so oft wird gedrückt (Sekunden); 0: gar nicht.
+  const dauer = (takt: number): number => {
+    const r = runde(1), f = alle(r)[0]!;
+    versetze(f, LEITER.a);
+    tun(r, f);
+    const los = r.welt.zeit;
+    let seit = 0, y = 0;
+    while (f.gang) {
+      const zieht = takt > 0 && (seit += DT) >= takt - 1e-9;
+      if (zieht) seit = 0;
+      r.handeln(f.sitz, { art: 'laufen', x: 0, z: 0, springen: false, zieht });
+      r.schritt();
+      if (imKarton(f)) { assert.ok(f.y >= y - 1e-9); y = f.y; }
+      assert.ok(f.gang?.zug === null || !f.gang || imKarton(f), 'oben am Rand ist nichts mehr zu ziehen');
+    }
+    assert.ok(istFrei(f.x, 0, f.z, HAUS) && f.y === 0);
+    return r.welt.zeit - los;
+  };
+  const { leiter } = KARTONWERTE, gut = dauer(0.55);
+  assert.ok(Math.abs(dauer(0) - leiter) < 0.11);
+  assert.ok(gut > 8 && gut < 10.5, `im Takt ${gut.toFixed(1)} s`);
+  for (const daneben of [0.15, 0.25, 0.9]) { const t = dauer(daneben); assert.ok(t <= leiter + 0.11 && t > leiter - 2, `alle ${daneben} s: ${t.toFixed(1)} s`); }
 });
 
 test('die Leiter steht immer offen: am Anfang, wenn das Alien jemanden hineinsteckt und auch, wenn alle darin sitzen', () => {

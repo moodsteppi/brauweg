@@ -532,6 +532,8 @@ const FREIHALTEN: readonly Punkt[] = [
 ];
 export const AUSGAENGE: readonly Durchgang[] = DURCHGAENGE.filter((d) => d.hinaus);
 export const gangDauer = (d: Durchgang): number => DURCHGANG.dauer[d.art];
+/** Bis zu diesem Anteil des Weges ist man auf den Sprossen, danach geht es über den Rand und hinunter. */
+export const SPROSSEN_BIS = 0.9;
 /** Wie hoch auf der Leiter, wenn von der Zeit dafür der Anteil `weit` um ist: ein Zug, verschnaufen, der nächste. */
 function sprosse(weit: number): number {
   const n = Math.min(weit * KARTONWERTE.sprossen, KARTONWERTE.sprossen - EPS), t = klemme((n % 1) / (1 - KARTONWERTE.verschnaufen), 0, 1);
@@ -557,7 +559,7 @@ export function gangOrt(gang: Gang): Punkt3 & { winkel: number | null } {
     // Hinaus aus der Pappe, dann der Sprung hinunter.
     ...(d.art === 'wandloch' ? [{ ...aus, y: ein.y, bei: 0.6 }] : []),
     ...(d.art === 'seil' ? [{ ...ein, y: PAPPE.hoehe, bei: 0.6 }, { ...aus, y: PAPPE.hoehe, bei: 0.8 }] : []),
-    ...(leiter ? [{ ...ein, y: PAPPE.hoehe, bei: 0.9 }, { ...aus, y: PAPPE.hoehe, bei: 0.94 }] : []),
+    ...(leiter ? [{ ...ein, y: PAPPE.hoehe, bei: SPROSSEN_BIS }, { ...aus, y: PAPPE.hoehe, bei: 0.94 }] : []),
     { ...aus, bei: 1 },
   ];
   const i = Math.max(1, wege.findIndex((w) => w.bei >= anteil)), a = wege[i - 1]!, b = wege[i]!, weit = klemme((anteil - a.bei) / (b.bei - a.bei), 0, 1), t = leiter && i === 2 ? sprosse(weit) : weit;

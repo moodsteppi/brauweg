@@ -34,8 +34,8 @@ const AM_KASTEN = { ...KAESTEN[0]!, z: KAESTEN[0]!.z + KASTENMASS.t / 2 + KASTEN
 interface Szene { f: Mensch; stelle(ort: Punkt3): void; zustand(nr: number, z: DurchgangZustand): void; kasten(nr: number, z: KastenZustand): void; schluessel(da: number): void; werkzeug(): void; stand(nr: number, was: { drin?: boolean; auf?: number }): void }
 function szene(): Szene & { r: Runde } {
   const r = runde(2);
-  // Weit in der Runde und ohne Panne: Dann sind auch die Streiche bereit.
-  while (r.welt.zeit < WEG.vorsprungHoechstens + PANNE.ruhe + 5) { r.welt.alien.pannen = []; r.schritt(); }
+  // Bis auch die Streiche bereit sind; das ist kurz vor der ersten Panne.
+  while (!streicheAus(r.sichtFuer(1)).every((s) => s.bereit)) { assert.ok(r.welt.zeit < WEG.vorsprungHoechstens + PANNE.erste.von); r.schritt(); }
   const { welt } = r, f = welt.menschen[0]!, g = welt.menschen[1]!;
   versetze(g, { x: 45.5, y: 0, z: 16 });
   return {
