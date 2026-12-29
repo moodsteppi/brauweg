@@ -31,7 +31,7 @@ const VORLAUF = 0.5;
 /** So weit (m) nach rechts, oben und zum Alien hin, gemessen vom Ohr der Probe. */
 const neben = (rechts: number, hoch: number, her: number): Ort => ({ x: OHR_MITTE.x + rechts, y: hoch, z: OHR_MITTE.z + her });
 const LAGE = {
-  ruhig: { naehe: 0, imGlas: false, endspurt: false }, jagd: { naehe: 1, imGlas: false, endspurt: false }, endspurt: { naehe: 1, imGlas: false, endspurt: true },
+  ruhig: { naehe: 0, gefangen: 0, endspurt: false }, jagd: { naehe: 1, gefangen: 0, endspurt: false }, endspurt: { naehe: 1, gefangen: 0, endspurt: true },
 } satisfies Partial<Record<Musikstufe, JagdLage>>;
 type Grundstufe = keyof typeof LAGE;
 const istGrundstufe = (s: Musikstufe): s is Grundstufe => Object.hasOwn(LAGE, s);

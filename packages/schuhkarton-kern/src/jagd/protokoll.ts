@@ -7,7 +7,7 @@ import { STAPELUNGEN } from './knack/latten.js';
 import { ROHRE } from './spiele/rohr.js';
 import type { Aktion, AlienAktion, KnackZug, Rolle, Seite, Sicht, SpielZug } from './typen.js';
 import type { Aenderung } from './sichtpost.js';
-import { GLASSPIEL, KNACK, KNACKFELD, SPIEL, SPIELE } from './werte.js';
+import { KNACK, KNACKFELD, SPIEL, SPIELE } from './werte.js';
 
 export { Sichtsender, sichtErgaenzen } from './sichtpost.js';
 
@@ -17,9 +17,10 @@ export { Sichtsender, sichtErgaenzen } from './sichtpost.js';
  * 4 das eine offene Haus, 5 das Riesenhaus mit Faust, Pannen und einzelnen Griffen, 6 Horchen, bunte Spuren und die neuen Minispiele,
  * 7 Tunnel zum Laufen, der Garten vor dem Haus und das Spiel im Glas, 8 Klettern, Krachmacher, Streiche und Reparieren vor Ort,
  * 9 sieben Ausgänge, die man erst finden muss, und Werkzeug dafür, 10 der Satz in ein Versteck und heraus, 11 fünf Menschen, ein Loch neben
- * jedem Glas und Ziehen beim Klettern, 12 die Mehrheit entscheidet, 13 vom Riegel ablassen.
+ * jedem Glas und Ziehen beim Klettern, 12 die Mehrheit entscheidet, 13 vom Riegel ablassen, 14 Klettern im Haus, Kästchen und Werkzeug auch oben,
+ * 15 der Schuhkarton statt des kleinen Hauses und der Gläser, der Fangkreis.
  */
-export const PROTOKOLL = 13;
+export const PROTOKOLL = 15;
 export const PFAD = '/ws/schuhkarton';
 /** Raumcode: ohne 0, 1, I, L, O und U, weil Codes vorgelesen und abgetippt werden. */
 export const CODE_ZEICHEN = '23456789ABCDEFGHJKMNPQRSTVWXYZ';
@@ -126,7 +127,6 @@ function leseKnack(roh: unknown): KnackZug | null {
   if (!zahl(um)) return null;
   switch (z.spiel) {
     case 'schloss': return { spiel: 'schloss', um };
-    case 'hebel': return seite(z.seite) ? { spiel: 'hebel', seite: z.seite, um } : null;
     case 'wischen': { const p = punkte(z.punkte); return p && typeof z.neu === 'boolean' ? { spiel: 'wischen', punkte: p, neu: z.neu, um } : null; }
     case 'latten': return stelle(z.nr, LATTEN) ? { spiel: 'latten', nr: z.nr, um } : null;
     case 'draht': { const p = punkte(z.punkte); return p && { spiel: 'draht', punkte: p, um }; }
@@ -156,7 +156,6 @@ export function leseAktion(roh: unknown): Aktion | null {
     case 'tun': return { art: 'tun' };
     case 'lassen': return { art: 'lassen' };
     case 'zappeln': return { art: 'zappeln' };
-    case 'glasschlag': return stelle(n.stelle, GLASSPIEL.stellen) && zahl(n.um) ? { art: 'glasschlag', stelle: n.stelle, um: n.um } : null;
     case 'hand':
     case 'greifen':
       if (!zahl(n.x) || !zahl(n.z)) return null;

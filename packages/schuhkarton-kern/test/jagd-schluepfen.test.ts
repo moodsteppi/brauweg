@@ -1,11 +1,13 @@
 /** Hinein in ein Versteck und wieder heraus: ein Satz von zwei Zehntelsekunden, bei dem niemand hängen bleibt. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DINGE, dingFlaeche, festmacher, istFrei, liegtUeber } from '../src/jagd/arena.js';
+import { DINGE, dingBeine, dingFlaeche, festmacher, istFrei, liegtUeber } from '../src/jagd/arena.js';
 import { menschSchritt, neueLauffigur, type Vorfall } from '../src/jagd/bewegung.js';
+import { ansatz } from '../src/jagd/schluepfen.js';
 import type { DingArt, DingStand, Lauffigur, Punkt } from '../src/jagd/typen.js';
 import { versetze } from '../src/jagd/welt.js';
 import { DT, MENSCH, SCHLUPF, TAKT } from '../src/jagd/werte.js';
+import { zufallAus } from '../src/zufall.js';
 import { E, fehlerhaft, gemeldet, greife, handUeber, rundeMitAlien, takte } from './jagd-hilfe.js';
 
 const dinge = (): DingStand[] => rundeMitAlien(1).welt.dinge.map((d) => ({ ...d }));
@@ -18,7 +20,7 @@ function laufe(start: Punkt | Lauffigur, eingabe: Punkt, n: number, stand: DingS
   const verlauf: Lauffigur[] = [], vorfaelle: Vorfall[] = [], fest = festmacher();
   for (let i = 0; i < n; i++) {
     jeTakt?.(f, i);
-    const hart = fest({ dinge: stand, waende: [] }), s = menschSchritt(f, E(eingabe.x, eingabe.z), DT, hart, stand);
+    const hart = fest({ dinge: stand }), s = menschSchritt(f, E(eingabe.x, eingabe.z), DT, hart, stand);
     f = s.figur;
     assert.equal(fehlerhaft(f, [], hart), null);
     verlauf.push(f);
@@ -29,7 +31,7 @@ function laufe(start: Punkt | Lauffigur, eingabe: Punkt, n: number, stand: DingS
 const SEITEN = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
 
 test('jedes Versteck, von jeder Seite: hinein in einem Satz, drinnen stehen bleiben, auf der anderen Seite wieder hinaus', () => {
-  const stand = dinge(), hart = festmacher()({ dinge: stand, waende: [] });
+  const stand = dinge(), hart = festmacher()({ dinge: stand });
   let saetze = 0, versuche = 0;
   for (const d of DINGE) for (const [x, z] of SEITEN) {
     const f = dingFlaeche(d.nr, d), halb = (x ? f.b : f.t) / 2, vorn = { x: d.x - x * (halb + 0.75), z: d.z - z * (halb + 0.75) };
@@ -60,7 +62,7 @@ test('jedes Versteck, von jeder Seite: hinein in einem Satz, drinnen stehen blei
 
 test('unterwegs springt nichts: Kein Takt trägt sie weiter als ein guter halber Meter, und nach hinten geht es nie', () => {
   const stand = dinge();
-  for (const art of ['schuh', 'busch', 'karton', 'tasse', 'kissen', 'papier', 'zeitung', 'tisch', 'bett', 'bank', 'hocker'] as const) {
+  for (const art of ['schuh', 'busch', 'karton', 'tasse', 'kissen', 'papier', 'zeitung', 'stiefel', 'tablett', 'bank', 'hocker'] as const) {
     const d = DINGE[erstes(art)]!, f = dingFlaeche(d.nr, d);
     const { verlauf } = laufe({ x: d.x - f.b / 2 - 0.6, z: d.z }, { x: 1, z: 0 }, 60, stand);
     for (let i = 1; i < verlauf.length; i++) {
@@ -77,7 +79,7 @@ test('eine Ecke streifen kostet nichts, und durch ein Tischbein führt kein Satz
   const l = laufe({ x: ecke.x - 0.8 + 0.12, z: ecke.z + 0.8 }, { x: r, z: -r }, 20, stand);
   assert.deepEqual(l.vorfaelle.filter((v) => v.art === 'schlupf'), []);
   // Auf ein Bein zu: Sie bleibt davor stehen, statt hindurchzuspringen.
-  const t = DINGE[erstes('tisch')]!, tf = dingFlaeche(t.nr, t), hart = festmacher()({ dinge: stand, waende: [] });
+  const t = DINGE[erstes('tablett')]!, tf = dingFlaeche(t.nr, t), hart = festmacher()({ dinge: stand });
   const bein = hart.find((h) => h.rund && Math.abs(h.x - t.x) < tf.b / 2 && Math.abs(h.z - t.z) < tf.t / 2)!;
   const vor = laufe({ x: bein.x, z: t.z + Math.sign(bein.z - t.z) * (tf.t / 2 + 0.7) }, { x: 0, z: -Math.sign(bein.z - t.z) }, 30, stand);
   assert.ok(vor.verlauf.every((g) => istFrei(g.x, g.y, g.z, hart)));
@@ -145,12 +147,22 @@ test('mitten im Satz kann das Alien zugreifen, und tun kann man so lange nichts'
 });
 
 test('streift der erste Takt ein Tischbein, gibt es keinen Satz und keine Meldung, sie läuft einfach weiter', () => {
-  // Aus einer Runde mit Computergegnern: Zwischen zwei Prüfpunkten des Wegs steht das Bein wenige Millimeter im Weg.
-  const stand = dinge(), hart = festmacher()({ dinge: stand, waende: [] }), start = { ...neueLauffigur({ x: 11.879451812336205, y: 0, z: 39.72496406482652 }), drin: 3 };
-  const { figur, vorfaelle } = menschSchritt(start, E(0.9998800712490524, 0.015486869244290217), DT, hart, stand);
-  assert.equal(figur.schlupf, null);
-  assert.deepEqual(vorfaelle, []);
-  assert.ok(figur.x > start.x);
+  // Zwischen zwei Prüfpunkten des Wegs steht das Bein wenige Millimeter im Weg: Der Satz scheint möglich und hängt dann doch. So kam es in einer Runde mit
+  // Computergegnern vor; hier werden solche Stellen gesucht.
+  const stand = dinge(), hart = festmacher()({ dinge: stand }), zufall = zufallAus(3);
+  let gefunden = 0;
+  for (const d of stand) for (const bein of dingBeine(d.nr, d)) for (let i = 0; i < 3000; i++) {
+    // Dicht am Bein, in irgendeine Richtung los.
+    const um = zufall() * 2 * Math.PI, w = zufall() * 2 * Math.PI, weit = bein.b / 2 + MENSCH.radius + zufall() * 0.05, weg = MENSCH.tempo * DT, r = { x: Math.sin(w), z: Math.cos(w) };
+    const start = { ...neueLauffigur({ x: bein.x + Math.sin(um) * weit, y: 0, z: bein.z + Math.cos(um) * weit }), drin: d.nr };
+    if (!liegtUeber(dingFlaeche(d.nr, d), start.x, start.z) || !istFrei(start.x, 0, start.z, hart) || !ansatz(start, { x: r.x * weg, z: r.z * weg }, stand, hart)) continue;
+    const { figur, vorfaelle } = menschSchritt(start, E(r.x, r.z), DT, hart, stand);
+    if (figur.schlupf) continue;
+    gefunden++;
+    assert.deepEqual(vorfaelle, [], `${start.x} ${start.z} nach ${w}`);
+    assert.ok(Math.hypot(figur.x - start.x, figur.z - start.z) > 0.02);
+  }
+  assert.ok(gefunden >= 5, 'keine solche Stelle gefunden, der Test prüft nichts');
 });
 
 test('gemeldet wird nur ein Satz, der auch beginnt: aus jeder Richtung, auch wenn das Alien etwas dicht danebengestellt hat', () => {
@@ -160,7 +172,7 @@ test('gemeldet wird nur ein Satz, der auch beginnt: aus jeder Richtung, auch wen
     const stand = dinge();
     // Ein paar Dinge stehen dicht beieinander, so wie nach einer halben Runde.
     for (let i = 0; i < 12; i++) { const a = stand[Math.floor(wuerfel() * stand.length)]!, b = stand[Math.floor(wuerfel() * stand.length)]!; if (a !== b) Object.assign(a, { x: b.x + (wuerfel() - 0.5) * 7, z: b.z + (wuerfel() - 0.5) * 7 }); }
-    const hart = festmacher()({ dinge: stand, waende: [] });
+    const hart = festmacher()({ dinge: stand });
     for (const d of stand) for (let i = 0; i < 12; i++) {
       const w = wuerfel() * Math.PI * 2, weit = wuerfel() * 5, p = { x: d.x + Math.cos(w) * weit, z: d.z + Math.sin(w) * weit }, r = wuerfel() * Math.PI * 2;
       if (!istFrei(p.x, 0, p.z, hart)) continue;

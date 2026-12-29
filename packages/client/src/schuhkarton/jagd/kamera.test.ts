@@ -1,9 +1,9 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 
-import { DINGE, GRUND, INNEN, MAUERN, MOEBEL, WAENDE, festmacher, STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DINGE, DINGMASS, GRUND, HOCHPLATTEN, INNEN, KARTONWAENDE, MAUERN, MOEBEL, festmacher, STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { menschSchritt, neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bewegung';
-import { DT as TAKT } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { ALIEN, DT as TAKT } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import type { DingStand, Hausstand } from '@brauweg/schuhkarton-kern/jagd/typen';
 
@@ -12,7 +12,7 @@ import { Alienkamera, ausDerFerne, bildbreite, hoeheUnter, hochkant, kurz, Mensc
 const DT = 1 / 60;
 /** Alles steht, wo es am Anfang der Runde steht. */
 const DA: readonly DingStand[] = DINGE.map((d) => ({ nr: d.nr, x: d.x, z: d.z, lage: 'steht', seit: 0, von: { x: d.x, z: d.z } }));
-const HAUSSTAND: Hausstand = { dinge: DA, waende: WAENDE.map(() => 0) };
+const HAUSSTAND: Hausstand = { dinge: DA };
 /** So weit dreht ein Bildpunkt den Blick. */
 const JE_PX = 0.0058;
 const QUER = 844 / 390, HOCHKANT = 390 / 844;
@@ -346,20 +346,20 @@ describe('Wackeln', () => {
 });
 
 describe('Sehstrahl ins Haus', () => {
-  const oben = zeigeflaechen(), OBEN = oben(DA), tisch = DINGE.find((d) => d.art === 'tisch' && d.x > 20)!;
-  const von = new Alienkamera().bild(0, tisch, QUER).ort;
+  const oben = zeigeflaechen(), OBEN = oben(DA, []), bank = DINGE.find((d) => d.art === 'bank')!;
+  const von = new Alienkamera().bild(0, bank, QUER).ort;
   const nach = (x: number, y: number, z: number, flaechen = OBEN) => { const l = weit({ x, y, z }, von); return strahlAufArena(von, { x: (x - von.x) / l, y: (y - von.y) / l, z: (z - von.z) / l }, flaechen); };
 
-  it('trifft die Tischplatte und nicht den Boden dahinter', () => {
-    const p = nach(tisch.x + 0.4, 1.5, tisch.z + 0.3)!;
-    expect(p.x).toBeCloseTo(tisch.x + 0.4);
-    expect(p.z).toBeCloseTo(tisch.z + 0.3);
+  it('trifft die Bank und nicht den Boden dahinter', () => {
+    const p = nach(bank.x + 0.4, DINGMASS.bank.h, bank.z + 0.3)!;
+    expect(p.x).toBeCloseTo(bank.x + 0.4);
+    expect(p.z).toBeCloseTo(bank.z + 0.3);
   });
-  it('hängt der Tisch in der Hand oder steht er woanders, zeigt man auf den Boden', () => {
-    const y = hoeheUnter(tisch, OBEN);
-    expect(y).toBeCloseTo(1.5);
-    expect(hoeheUnter(tisch, oben(DA.map((d) => (d.nr === tisch.nr ? { ...d, lage: 'gehoben' } : d))))).toBe(0);
-    expect(hoeheUnter(tisch, oben(DA.map((d) => (d.nr === tisch.nr ? { ...d, x: d.x + 6 } : d))))).toBe(0);
+  it('hängt die Bank in der Hand oder steht sie woanders, zeigt man auf den Boden', () => {
+    const y = hoeheUnter(bank, OBEN);
+    expect(y).toBeCloseTo(DINGMASS.bank.h);
+    expect(hoeheUnter(bank, oben(DA.map((d) => (d.nr === bank.nr ? { ...d, lage: 'gehoben' } : d)), []))).toBe(0);
+    expect(hoeheUnter(bank, oben(DA.map((d) => (d.nr === bank.nr ? { ...d, x: d.x + 6 } : d)), []))).toBe(0);
   });
   it('trifft jedes Möbel, jeden Tisch und jeden Busch oben, wo man es sieht', () => {
     expect(OBEN.length).toBeGreaterThan(DINGE.length + 20);
@@ -376,9 +376,21 @@ describe('Sehstrahl ins Haus', () => {
     expect(getroffen).toBeGreaterThan(DINGE.length + 15);
   });
   it('Wände sind für das Alien abgeschnitten: Darauf liegt keine Hand, und dahinter zeigt man auf den Boden', () => {
-    for (const w of [...WAENDE, ...MAUERN]) expect(hoeheUnter(w, OBEN), w.id).toBeLessThan(w.y);
+    // Gleich nördlich vom Schuhkarton liegt ein Loch: Wer darauf zeigt, meint nicht den Rand, der dort unsichtbar darüber steht.
+    for (let z = 26; z < 29.3; z += 0.2) { const p = nach(25, 0, z)!; expect(p.z, `${z}`).toBeCloseTo(z); }
+    // Für die Menschen steht die Pappe ganz da, und die Hand hebt sich über den Rand.
+    expect(hoeheUnter(KARTONWAENDE[2]!, zeigeflaechen(true)(DA, []))).toBe(KARTONWAENDE[2]!.y);
+    for (const w of [...KARTONWAENDE, ...MAUERN]) expect(hoeheUnter(w, OBEN), w.id).toBeLessThan(w.y);
     // Der Esstisch steht hoch über den Menschen. Wer dorthin zeigt, meint den Boden darunter.
     expect(hoeheUnter({ x: 48, z: 33 }, OBEN)).toBe(0);
+  });
+  it('steht oben jemand, zeigt man rund um ihn auf den Tisch, weiter weg und sobald er herunten ist wieder darunter', () => {
+    const { x, y, z } = HOCHPLATTEN.find((p) => p.art === 'esstisch')!, da = (hoehe: number) => oben(DA, [{ x: x + 3, y: hoehe, z: z + 2 }]);
+    for (const hoehe of [y, y + 1]) expect(hoeheUnter({ x: x + 2, z: z + 1 }, da(hoehe))).toBe(y);
+    expect(hoeheUnter({ x: x + 3 - ALIEN.umschau - 0.2, z: z + 2 }, da(y))).toBe(0);
+    expect(hoeheUnter({ x: x + 2, z: z + 1 }, da(0))).toBe(0);
+    const p = nach(x + 2, y, z + 1, da(y))!;
+    expect(p.x).toBeCloseTo(x + 2); expect(p.z).toBeCloseTo(z + 1);
   });
   it('trifft den Boden und bleibt im Garten; in den Himmel gibt es nichts', () => {
     const k = new Alienkamera().bild(0, { x: 25.4, z: 33.2 }, QUER).ort, l = weit({ x: 25.4, y: 0, z: 33.2 }, k), p = strahlAufArena(k, { x: (25.4 - k.x) / l, y: -k.y / l, z: (33.2 - k.z) / l }, OBEN)!;

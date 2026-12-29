@@ -1,7 +1,7 @@
 /** Bots in ganzen Runden: Sie finden hinaus, stehen nicht herum, kosten wenig und spielen jede Runde gleich, wenn sie gleich beginnt. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ABLAGEN, DURCHGAENGE, WERKZEUG_FUER, raumBei } from '../src/jagd/arena.js';
+import { ABLAGEN, DURCHGAENGE, WERKZEUG_FUER, imKarton, raumBei } from '../src/jagd/arena.js';
 import { FLUCHT, STAERKEN, type Staerke } from '../src/jagd/bots/werte.js';
 import type { Runde } from '../src/jagd/runde.js';
 import type { AusgangArt, Menschenzahl } from '../src/jagd/typen.js';
@@ -35,10 +35,10 @@ test('ohne Alien finden sie allein hinaus: Schlüssel holen, einen Ausgang aufbr
 test('auch wenn nur ein Ausgang nicht vernagelt ist, findet er ihn und sein Werkzeug, gleich welcher', () => {
   for (const { nr, art, a } of DURCHGAENGE.filter((d) => d.hinaus)) {
     // Wie im Spiel liegt das Werkzeug in einem anderen Zimmer.
-    const { x, z } = ABLAGEN.filter((p) => raumBei(p.x, p.z) !== raumBei(a.x, a.z))[nr % 12]!;
+    const { x, y, z } = ABLAGEN.filter((p) => raumBei(p.x, p.z) !== raumBei(a.x, a.z))[nr % 12]!;
     const r = ohneAlien(1, 5, 'mittel', ({ welt }) => {
       for (const d of DURCHGAENGE) if (d.hinaus) welt.durchgaenge[d.nr]!.zustand = d.nr === nr ? 'verriegelt' : 'zu';
-      welt.werkzeuge = [{ art: WERKZEUG_FUER[art as AusgangArt], x, z, gesehen: false, da: false }];
+      welt.werkzeuge = [{ art: WERKZEUG_FUER[art as AusgangArt], x, y, z, gesehen: false, da: false }];
     });
     assert.deepEqual([r.welt.ergebnis!.sieger, r.welt.durchgaenge[nr]!.zustand], ['menschen', 'offen'], art);
   }
@@ -57,11 +57,11 @@ for (const menschen of [1, 2, 3, 4, 5] as const) test(`${menschen} gegen das Ali
     }
     while (!r.vorbei) {
       r.schritt();
-      faenge += neu().filter((e) => e.art === 'imGlas').length;
+      faenge += neu().filter((e) => e.art === 'imKarton').length;
       r.welt.menschen.forEach((f, i) => {
         const a = steht[i]!; const { hand } = r.welt.alien;
-        if (Math.hypot(f.x - a.x, f.y - a.y, f.z - a.z) > 0.3 || f.ort !== 'haus' || f.imGlas !== null || f.zustand === 'zappelt') { steht[i] = { x: f.x, y: f.y, z: f.z, ohne: 0, hand: a.hand }; return; }
-        // Grund ist: Er knackt oder befreit, oder das Licht ist bei ihm (oder war es eben) und er hält sich versteckt.
+        if (Math.hypot(f.x - a.x, f.y - a.y, f.z - a.z) > 0.3 || f.ort !== 'haus' || imKarton(f) || f.zustand === 'zappelt') { steht[i] = { x: f.x, y: f.y, z: f.z, ohne: 0, hand: a.hand }; return; }
+        // Grund ist: Er knackt oder reißt auf, oder das Licht ist bei ihm (oder war es eben) und er hält sich versteckt.
         if (stufe(r) === null && Math.hypot(hand.x - f.x, hand.z - f.z) < ALIEN.licht + FLUCHT.vorsicht) a.hand = r.welt.zeit;
         if (!f.tutAn && r.welt.zeit - a.hand > 2) a.ohne += DT;
         assert.ok(a.ohne <= 6, `Startwert ${s}, ${f.id} steht bei ${f.x} ${f.y} ${f.z}, Zeit ${r.welt.zeit}`);

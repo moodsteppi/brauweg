@@ -1,15 +1,15 @@
 /** Was das Alien sieht: ein Lichtkreis um seine Hand. Was es hört, prüft jagd-horchen.test.ts. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { AUSGAENGE, DINGE, DURCHGAENGE, MAUER, STARTPLAETZE, freieSicht } from '../src/jagd/arena.js';
+import { AUSGAENGE, DINGE, DURCHGAENGE, MAUER, freieSicht } from '../src/jagd/arena.js';
 import type { Punkt3 } from '../src/jagd/typen.js';
 import { versetze } from '../src/jagd/welt.js';
 import { ALIEN, MENSCH, TAKT } from '../src/jagd/werte.js';
-import { handUeber as handNach, rundeMitAlien, takte } from './jagd-hilfe.js';
+import { IM_KARTON, handUeber as handNach, rundeMitAlien, takte } from './jagd-hilfe.js';
 
-test('das Alien sieht genau, was im Licht um seine Hand ist, auch im kleinen Haus, aber nicht durch Mauern; die Menschen sehen alles', () => {
+test('das Alien sieht genau, was im Licht um seine Hand ist, aber nicht durch Mauern; die Menschen sehen alles', () => {
   const r = rundeMitAlien(1), f = r.welt.menschen[0]!;
-  const orte: Punkt3[] = [STARTPLAETZE[0]!, { x: 25, y: 0, z: 40 }, { x: 24, y: 0, z: 12 }, { x: 45.5, y: 0, z: 12 }, { x: 41, y: 0, z: 27 }, { x: 58, y: 0, z: 21 }, { x: MAUER.x + 1.2, y: 0, z: 19 }];
+  const orte: Punkt3[] = [{ x: 18.8, y: 0, z: 31 }, { x: 25, y: 0, z: 40 }, { x: 24, y: 0, z: 12 }, { x: 45.5, y: 0, z: 12 }, { x: 41, y: 0, z: 27 }, { x: 58, y: 0, z: 21 }, { x: MAUER.x + 1.2, y: 0, z: 19 }];
   let gesehen = 0;
   for (const wo of orte) for (const hand of [...orte, { x: wo.x + ALIEN.licht - 0.1, z: wo.z }, { x: wo.x + ALIEN.licht + 0.1, z: wo.z }]) {
     versetze(f, wo);
@@ -30,14 +30,15 @@ test('das Alien sieht genau, was im Licht um seine Hand ist, auch im kleinen Hau
   }
 });
 
-test('Gefangene sieht es von überall, sonst niemanden im Dunkeln', () => {
+test('Wer im Schuhkarton sitzt, den sieht es von überall, sonst niemanden im Dunkeln', () => {
   const r = rundeMitAlien(2), [f, g] = r.welt.menschen;
   versetze(f!, { x: 24, y: 0, z: 12 });
+  versetze(g!, { x: 24, y: 0, z: 14 });
   handNach(r, { x: 58, z: 21 });
   r.schritt();
   assert.deepEqual(r.sichtFuer(0).menschen, []);
-  Object.assign(g!, { imGlas: 0, zustand: 'im_glas' });
-  r.welt.glaeser[0]!.insassen.push(g!.id);
+  versetze(g!, IM_KARTON);
+  r.schritt();
   assert.deepEqual(r.sichtFuer(0).menschen.map((m) => m.id), [1]);
 });
 

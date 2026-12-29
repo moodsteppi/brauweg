@@ -11,7 +11,7 @@ import { HAUS, gemeldet, handUeber, knackeBis, ruesteAus, runde, rundeMitAlien, 
 
 const davor = (nr: number): Punkt3 => {
   const k = KAESTEN[nr]!, tief = KASTENMASS.t / 2 + 0.5;
-  return [{ x: k.x, y: 0, z: k.z + tief }, { x: k.x, y: 0, z: k.z - tief }].find((o) => istFrei(o.x, 0, o.z, HAUS))!;
+  return [{ x: k.x, y: k.y, z: k.z + tief }, { x: k.x, y: k.y, z: k.z - tief }].find((o) => istFrei(o.x, o.y, o.z, HAUS))!;
 };
 /** Knackt dieses Kästchen mit allen Genannten bis zum Ende. */
 function oeffne(r: Runde, nr: number, wer: readonly number[]): void {

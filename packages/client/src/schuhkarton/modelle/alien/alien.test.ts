@@ -313,8 +313,8 @@ describe('Jagdgesten', () => {
     for (let i = 1; i < weiten.length; i++) expect(weiten[i]!).toBeLessThanOrEqual(weiten[i - 1]! + 1e-6);
     // Nach 0,2 von 0,45 s ist er sichtbar geschrumpft: So viel Zeit bleibt zum Ausweichen.
     expect(weiten[11]!).toBeLessThan(vorher * 0.8);
-    // Am Ende zeigt er den Umkreis, in dem sie zupackt.
-    expect(weiten.at(-1)!).toBeCloseTo(ALIEN.griffWeite, 2);
+    // Am Ende liegt er mitten im Fangkreis und deckt ihn nicht zu: Wie weit sie greift, sagt der.
+    expect(weiten.at(-1)!).toBeLessThan(ALIEN.griffWeite * 0.6);
   });
 
   it('macht ihn dabei dunkler', () => {
@@ -350,7 +350,7 @@ describe('Jagdgesten', () => {
     expect(zugriff).toBeCloseTo(0.3, 1);
   });
 
-  it('trägt einen Menschen zum Glas und wirft ihn hinein', () => {
+  it('trägt einen Menschen zum Schuhkarton und lässt ihn hineinfallen', () => {
     const { g, beide, mensch, szene } = spiel();
     const m = mensch({ x: 8, y: 0, z: 5 });
     g.greifen({ x: 8, y: 0, z: 5 }, { beiZugriff: () => g.tragen(m) });

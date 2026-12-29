@@ -1,5 +1,5 @@
 /**
- * Die Karte zum Knacken: acht kurze Spiele, die über dem unteren Rand des Bildes liegen. Das Haus bleibt darüber frei, denn wer hier
+ * Die Karte zum Knacken: sieben kurze Spiele, die über dem unteren Rand des Bildes liegen. Das Haus bleibt darüber frei, denn wer hier
  * spielt, muss die Hand kommen sehen. Hier stehen Rahmen, Finger und Tasten; jedes Spiel hat seine eigene Datei (teil.tsx). Gewertet
  * wird im Server; was man tut, zeigt die Karte sofort (knackbuch.ts).
  *
@@ -19,7 +19,6 @@ import { fuehle } from '../../oberflaeche/fuehlbar';
 import { aufBuehne, jetzt, useBilder } from '../minispiele/Buehne';
 import { Kreuzbild } from '../oberflaeche/Bilder';
 import { draht } from './Draht';
-import { hebel } from './Hebel';
 import { Knackbuch, type Knackbild, type Knackstelle, type Regung } from './knackbuch';
 import './knackspiel.css';
 import { latten } from './Latten';
@@ -35,7 +34,7 @@ import { wischen } from './Wischen';
 const WEG_PX = 44;
 const KARTE = { x: 0, y: 0, ...KNACKFELD };
 
-const TEILE = { schloss, hebel, wischen, latten, draht, tresor, merken, wippe } satisfies Record<KnackArt, unknown>;
+const TEILE = { schloss, wischen, latten, draht, tresor, merken, wippe } satisfies Record<KnackArt, unknown>;
 /** Die Aufgabe trägt ihr Spiel im Feld `art`; welches es ist, weiß der Übersetzer hier nicht mehr. */
 const teilFuer = (art: KnackArt): Spielteil<Knackaufgabe> => TEILE[art] as unknown as Spielteil<Knackaufgabe>;
 
@@ -111,10 +110,10 @@ export function Knackspiel({ stelle, zeit, schicke, onWeg, onAbbrechen, horcht =
     if (f && teil.zieht) hand.runter?.(f.ort, f.maus);
     fuehle('halten');
   }, [hand, teil]);
-  // Wer weggeht, lässt los, auch wenn der Finger noch auf dem Glas liegt.
+  // Wer weggeht, lässt los, auch wenn der Finger noch auf dem Bildschirm liegt.
   useEffect(() => () => { unten.clear(); griff.current.hoch?.(); }, [unten]);
 
-  const satzFuer = (b: Knackbild, um: number): string => (b.gesperrt ? `fehler.${art}` : stelle.knack.ziel.art === 'glas' ? 'glas' : teil.satz?.(b.aufgabe, um) ?? art);
+  const satzFuer = (b: Knackbild, um: number): string => (b.gesperrt ? `fehler.${art}` : teil.satz?.(b.aufgabe, um) ?? art);
   const satz = satzFuer(bild, uhr()), gezeigt = useRef(''), zuletzt = useRef(jetzt());
   gezeigt.current = `${satz} ${bild.fertig}`;
   useBilder((um) => {
@@ -153,11 +152,9 @@ export function Knackspiel({ stelle, zeit, schicke, onWeg, onAbbrechen, horcht =
       }}
       onPointerUp={(e) => lass(e.pointerId)} onPointerCancel={(e) => lass(e.pointerId)} onLostPointerCapture={(e) => lass(e.pointerId)} onContextMenu={(e) => e.preventDefault()}>
       <header>
-        {stelle.riegel > 0 && (
-          <span className="skk-riegel" aria-hidden="true">
-            {Array.from({ length: stelle.riegel }, (_, i) => <svg key={i} viewBox="-34 -42 68 88" data-auf={i < stelle.auf || undefined}><Schlossbild x={0} y={4} s={1} auf={i < stelle.auf} /></svg>)}
-          </span>
-        )}
+        <span className="skk-riegel" aria-hidden="true">
+          {Array.from({ length: stelle.riegel }, (_, i) => <svg key={i} viewBox="-34 -42 68 88" data-auf={i < stelle.auf || undefined}><Schlossbild x={0} y={4} s={1} auf={i < stelle.auf} /></svg>)}
+        </span>
         <p role="status">{t(`schuhkarton.jagd.knack.${satz}`)}</p>
       </header>
       <div ref={feld} className="skk-spiel" key={spiel}><Bild aufgabe={aufgabe} gesperrt={bild.gesperrt} tisch={tisch} hand={hand} /></div>

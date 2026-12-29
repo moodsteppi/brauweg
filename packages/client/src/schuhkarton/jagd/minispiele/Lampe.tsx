@@ -1,4 +1,4 @@
-/** Das Licht ist aus: Der Finger führt einen Lichtkegel über die Werkstattwand, drei herausgesprungene Sicherungen wollen gefunden und hineingedrückt werden. */
+/** Das Licht ist aus: Der Finger führt einen Lichtkegel über die Flurwand, drei herausgesprungene Sicherungen wollen gefunden und hineingedrückt werden. */
 import { memo, useRef, type ReactNode } from 'react';
 
 import type { LampeAufgabe } from '@brauweg/schuhkarton-kern/jagd/typen';

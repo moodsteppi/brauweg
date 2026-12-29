@@ -1,5 +1,5 @@
 /** Die Anzeige bedient wie ein Mensch: Finger, Tasten, Vorlesename. Feste Sichten kommen aus derselben Quelle wie die Probeseite. */
-import { GLAESER, STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import type { Aktion, Sicht, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { KLETTERN } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
@@ -11,7 +11,7 @@ import de from '../../../i18n/de/schuhkarton-jagd';
 import en from '../../../i18n/en/schuhkarton-jagd';
 import { vergissVibration } from '../../oberflaeche/fuehlbar';
 import { holeSteuerung, vergissSteuerung } from '../eingabe/steuerung';
-import { SPIELBILDER, alleSchluessel, bildsicht, insGlas, istFrei, kaputt, kenntAusgaenge, pflicht, vor, werkzeug, type Bildname } from '../proben/spielbilder';
+import { SPIELBILDER, alleSchluessel, bildsicht, insKarton, istFrei, kaputt, kenntAusgaenge, pflicht, stelle, vor, werkzeug, type Bildname } from '../proben/spielbilder';
 import { Anzeige } from './Anzeige';
 import { STILLE, type Gehoert } from './hinweis';
 import { ECHO_S } from './Horchpfeile';
@@ -31,6 +31,8 @@ function zeige(name: Bildname, mehr: { verbunden?: boolean; knackt?: boolean } =
   jetzt = bildsicht(name);
   render(<Spiel {...mehr} />);
 }
+/** Aus dem Schuhkarton heraus, mitten ins Wohnzimmer, und die Hand ist weit weg. */
+const heraus = (s: Sicht): void => { stelle(s, { x: 12, y: 0, z: 34 }); for (const x of s.stand) x.lage = 'haus'; };
 /** Neue Sicht vom Server, dann einen Blick der Anzeige später. */
 const spaeter = (aendere: (s: Sicht) => void = () => undefined, ms = 60): void => { act(() => { jetzt = structuredClone(jetzt!); aendere(jetzt); vi.advanceTimersByTime(ms); }); };
 const knopf = (name: RegExp | string): HTMLElement => screen.getByRole('button', { name });
@@ -50,11 +52,21 @@ afterEach(() => { cleanup(); vi.useRealTimers(); });
 describe('Wenig auf dem Schirm', () => {
   it('ein Mensch, der nur läuft, sieht das Schild, die Karte, den Wegpunkt zum nächsten Kästchen und den Sprungknopf, sonst nichts', () => {
     zeige('mensch');
-    spaeter((s) => { s.zeit = 30; });
+    spaeter(heraus); spaeter((s) => { s.zeit = 30; });
     expect(screen.getByRole('timer').textContent).toBe('3:35');
     expect(screen.getAllByRole('button').map((e) => e.getAttribute('aria-label'))).toEqual([`Noch 3:35, Noch 3 Leben, 0 von ${jetzt!.schluessel.noetig} Schlüsseln. Menü`, 'Karte', 'Springen']);
     expect(hinweise()).toEqual([]);
     expect(screen.getAllByRole('img').map((e) => e.getAttribute('aria-label'))).toEqual([expect.stringMatching(/^Zum nächsten Kästchen: .*, noch \d+\u00a0m$/)]);
+  });
+  it('im Schuhkarton nur die Karte, der Sprungknopf und ein Zeichen zum Weg hinaus; am Weg kommt der große Knopf dazu, ohne Balken und ohne Wartezeit', () => {
+    zeige('imKarton');
+    spaeter((s) => { s.zeit = 30; });
+    expect(knoepfe()).toEqual(['Springen']); expect(hinweise()).toEqual([]);
+    expect(screen.getAllByRole('img').map((e) => e.getAttribute('aria-label'))).toEqual([expect.stringMatching(/^Zum (Loch|Seil).*: .*, noch \d+\u00a0m/)]);
+    cleanup();
+    zeige('kartonseil');
+    expect(knoepfe()).toEqual(['Abseilen', 'Springen']); expect(document.querySelector('.skj-ring-stand')).toBeNull();
+    druecke(/Abseilen/); expect(getan).toEqual([{ art: 'tun' }]);
   });
   it('in keinem Bild mehr als zwei Knöpfe unter dem Daumen, beim Alien vier und nie zwei Sätze, in keiner Sprache ein roher Schlüssel', () => {
     for (const sprache of ['de', 'en'] as const) for (const name of Object.keys(SPIELBILDER) as Bildname[]) {
@@ -77,9 +89,9 @@ describe('Wenig auf dem Schirm', () => {
 
 describe('Mensch', () => {
   it.each<[Bildname, string[]]>([
-    ['mensch', ['Springen']], ['zu', ['Springen']], ['schluesselFehlen', ['Springen']], ['werkzeugFehlt', ['Springen']], ['vernagelt', ['Springen']], ['kasten', ['Knacken', 'Springen']], ['riegel', ['Knacken', 'Springen']], ['brett', ['Runter', 'Springen']], ['unterLoch', ['Hoch', 'Springen']], ['tunnel', ['Springen']], ['garten', ['Springen']], ['glasspiel', []],
+    ['mensch', ['Springen']], ['zu', ['Springen']], ['schluesselFehlen', ['Springen']], ['werkzeugFehlt', ['Springen']], ['vernagelt', ['Springen']], ['kasten', ['Knacken', 'Springen']], ['riegel', ['Knacken', 'Springen']], ['brett', ['Runter', 'Springen']], ['unterLoch', ['Hoch', 'Springen']], ['tunnel', ['Springen']], ['garten', ['Springen']],
     ['klappe', ['Raus!', 'Springen']], ['fenster', ['Raus!', 'Springen']], ['luke', ['Raus!', 'Springen']], ['gitter', ['Raus!', 'Springen']], ['mauerloch', ['Raus!', 'Springen']], ['oberlicht', ['Raus!', 'Springen']], ['abfluss', ['Raus!', 'Springen']],
-    ['befreien', ['Befreien', 'Springen']], ['hand', ['Zappeln']], ['hilfe', ['Helfen']], ['klettert', ['Ziehen', 'Springen']], ['imGlas', []], ['unterwegs', []], ['liegt', []], ['frei', []],
+    ['imKarton', ['Springen']], ['kartonrolle', ['Rutschen', 'Springen']], ['kartonloch', ['Klettern', 'Springen']], ['kartonseil', ['Abseilen', 'Springen']], ['hand', ['Zappeln']], ['klettert', ['Ziehen', 'Springen']], ['unterwegs', []], ['liegt', []], ['frei', []],
   ])('%s: %j', (name, soll) => { zeige(name); expect(knoepfe()).toEqual(soll); });
 
   it('ein Druck genügt, mit Finger wie mit E, und Festhalten zählt nicht noch einmal', () => {
@@ -161,18 +173,19 @@ describe('Mensch', () => {
     taste('KeyE');
     expect(getan).toEqual([]); expect(screen.getAllByRole('button')).toHaveLength(1);
   });
-  it('unter der Uhr steht nur, wer im Glas sitzt oder draußen ist', () => {
-    zeige('mensch');
+  it('unter der Uhr steht nur, wer im Schuhkarton sitzt oder draußen ist', () => {
+    zeige('mensch'); spaeter(heraus);
     expect(document.querySelectorAll('.skj-andere p')).toHaveLength(0);
-    spaeter((s) => { insGlas(s, 1, 0); istFrei(s, 2); });
-    screen.getByRole('img', { name: /^Ole sitzt im Glas, (vor|hinter) dir|^Ole sitzt im Glas, (rechts|links)/ }); screen.getByRole('img', { name: 'Fritzi ist draußen' });
+    spaeter((s) => { insKarton(s, 1); istFrei(s, 2); });
+    screen.getByRole('img', { name: 'Ole sitzt im Schuhkarton' }); screen.getByRole('img', { name: 'Fritzi ist draußen' });
   });
 });
 
 describe('Hinweise', () => {
-  it('erst die Schlüssel, dann der Ausgang; dazwischen ist Ruhe', () => {
+  it('erst aus dem Schuhkarton, dann die Schlüssel, dann der Ausgang; dazwischen ist Ruhe', () => {
     zeige('mensch');
-    expect(hinweise()).toEqual([`Sucht ${jetzt!.schluessel.noetig} Schlüssel! Folge dem Zeichen.`]);
+    expect(hinweise()).toEqual([de['schuhkarton.jagd.hinweis.karton.seil']]);
+    spaeter((s) => { s.zeit = 5; heraus(s); }); expect(hinweise()).toEqual([`Sucht ${jetzt!.schluessel.noetig} Schlüssel! Folge dem Zeichen.`]);
     spaeter((s) => { s.zeit = 12; }); expect(hinweise()).toEqual([de['schuhkarton.jagd.hinweis.erkunden']]);
     spaeter((s) => { s.zeit = 20; }); expect(hinweise()).toEqual([]);
     spaeter((s) => { kenntAusgaenge(s, 'klappe'); werkzeug(s, 'klappe'); }); spaeter((s) => { s.zeit = 60; alleSchluessel(s); }); expect(hinweise()).toEqual(['Alle Schlüssel da! Knackt einen Ausgang.']);
@@ -180,7 +193,7 @@ describe('Hinweise', () => {
   });
   it('eine Panne beim Alien: erst was los ist, dann groß „Es repariert, lauf!“, dann die Rückkehr', () => {
     zeige('mensch');
-    spaeter((s) => { s.zeit = 30; kaputt(s, 'kabel'); }); expect(hinweise()).toEqual([de['schuhkarton.jagd.hinweis.panne.kabel']]);
+    spaeter(heraus); spaeter((s) => { s.zeit = 30; kaputt(s, 'kabel'); }); expect(hinweise()).toEqual([de['schuhkarton.jagd.hinweis.panne.kabel']]);
     expect(document.querySelector('.skj-hinweis svg')).not.toBeNull();
     spaeter((s) => pflicht(s, 'geht')); expect(hinweise()).toEqual(['Es repariert, lauf!']);
     expect(document.querySelector('.skj-hinweis')!.getAttribute('data-ton')).toBe('gross');
@@ -244,14 +257,13 @@ describe('Alien', () => {
     druecke(/Schlag/); taste('Space'); druecke(/Abstellen/);
     expect(hand).toEqual(['greifen']); expect(knopf(/Schlag/).getAttribute('aria-disabled')).toBe('true');
   });
-  it('solange es jemanden trägt, führt zu jedem Glas ein Zeichen, das nächste zuerst, und keins mehr zu den Ausgängen', () => {
+  it('solange es jemanden trägt, führt ein Zeichen zum Schuhkarton und keins mehr zu den Ausgängen', () => {
     zeige('alien');
     const zeichen = (art: string): number => document.querySelectorAll(`.skj-auswege [data-art="${art}"]`).length;
-    expect([zeichen('glas'), zeichen('ausgang')]).toEqual([0, 3]);
+    expect([zeichen('karton'), zeichen('ausgang')]).toEqual([0, 3]);
     spaeter((s) => { s.alien.traegt = { id: 0, seit: s.zeit } as never; });
-    expect([zeichen('glas'), zeichen('ausgang'), document.querySelectorAll('.skj-auswege [data-nah]').length]).toEqual([GLAESER.length, 0, 1]);
-    expect(document.querySelector('.skj-auswege span')!.hasAttribute('data-nah')).toBe(true);
-    spaeter((s) => { s.alien.traegt = null; }); expect([zeichen('glas'), zeichen('ausgang')]).toEqual([0, 3]);
+    expect([zeichen('karton'), zeichen('ausgang')]).toEqual([1, 0]); expect(hinweise()).toEqual([de['schuhkarton.jagd.hinweis.inKarton']]);
+    spaeter((s) => { s.alien.traegt = null; }); expect([zeichen('karton'), zeichen('ausgang')]).toEqual([0, 3]);
   });
   it('nach dem Schlag läuft ein Ring, und so lange tut der Knopf nichts', () => {
     zeige('alienFaust');

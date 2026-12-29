@@ -1,11 +1,11 @@
 /**
  * Was ein Mensch tun muss, solange das Alien horcht: Erst läuft eine kleine Welle vorbei, das ist die Vorwarnung. Kurz bevor die große
  * ankommt, heißt es stehen bleiben, und dabei sieht man, ob man gerade zu hören ist. Danach steht da, ob es gut ging.
- * Wer gerade an einem Schloss oder Glas arbeitet, ist immer zu hören und muss erst abbrechen: Er bekommt den Befehl deshalb sofort.
+ * Wer gerade an einem Schloss arbeitet, ist immer zu hören und muss erst abbrechen: Er bekommt den Befehl deshalb sofort.
  *
  * Reine Rechnung mit den Regeln des Kerns (horchen.ts); gezeichnet wird in Horchwarnung.tsx.
  */
-import { drinnen } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { drinnen, imKarton } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { amWerk, wellenankunft } from '@brauweg/schuhkarton-kern/jagd/horchen';
 import { untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { MenschSicht, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
@@ -33,7 +33,8 @@ const DANACH = [0.25, 1.4] as const;
 
 export function horchlage({ zeit, alien, ich: { figur } }: Sicht, ich: MenschSicht | null, echos: readonly Echo[]): Horchlage | null {
   const w = alien.horcht;
-  if (!w || !ich || ich.imGlas !== null || ich.zustand === 'zappelt' || alien.traegt?.id === ich.id) return null;
+  // Im Schuhkarton weiß es ohnehin, wo man ist.
+  if (!w || !ich || imKarton(ich) || ich.zustand === 'zappelt' || alien.traegt?.id === ich.id) return null;
   const unten = untenDrin(ich.y);
   // Im Garten sieht es ohnehin jeden: Dort hilft nur rennen.
   if (!unten && ich.gang === null && !drinnen(ich)) return null;

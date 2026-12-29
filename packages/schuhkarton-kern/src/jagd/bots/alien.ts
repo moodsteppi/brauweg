@@ -10,14 +10,14 @@
  *   BotKontext.sichtFuer eines Menschen wirft (runde.ts).
  *
  * Fair bleibt er durch Zahlen, die sich in der Runde nicht ändern: Reaktion, danebengetippte Griffe und Atempause, eine Schonzeit für
- *   Befreite und eine Grenze fürs Bewachen des Glases. Zahlen: bots/werte.ts.
+ *   Entkommene und eine Grenze fürs Bewachen des Schuhkartons. Zahlen: bots/werte.ts.
  */
-import { AUSGAENGE, GRUND, INNEN, STATIONEN, drinnen, freieSicht, klemme } from '../arena.js';
+import { AUSGAENGE, GRUND, INNEN, KARTON, STATIONEN, bisKarton, drinnen, freieSicht, imKarton, klemme } from '../arena.js';
 import { amWerk } from '../horchen.js';
 import { richtungsWinkel } from '../krach.js';
 import { LOECHER, tunnelBei } from '../tunnel.js';
 import { alleSchluessel, vorPanne } from '../tun.js';
-import type { Aktion, BotKontext, MenschId, MenschSicht, Punkt, RegelteilFabrik, Sicht } from '../typen.js';
+import type { Aktion, BotKontext, Menschenzahl, MenschId, MenschSicht, Punkt, RegelteilFabrik, Sicht } from '../typen.js';
 import { ALIEN, DT, SCHLAG, SPIEL, lichtWeite } from '../werte.js';
 import { passt } from '../spiele/rohr.js';
 import { schalterLoesung } from '../spiele/schalter.js';
@@ -40,9 +40,9 @@ interface Merker {
   horchUm: number | null;
   /** Der jüngste Abdruck, dem er schon nachging. */
   spurUm: number;
-  /** Bis dahin lässt es ihn in Ruhe; gesetzt, wenn er aus dem Glas kommt. */
+  /** Bis dahin lässt es ihn in Ruhe; gesetzt, wenn er nach einem Fang aus dem Schuhkarton kommt. */
   schont: Map<MenschId, number>;
-  imGlas: Set<MenschId>;
+  imKarton: Set<MenschId>;
   ziel: MenschId | null;
   zielSeit: number;
   /** Ab hier hat es sich entschlossen; gedrückt wird nach der Reaktion. */
@@ -62,17 +62,17 @@ interface Merker {
   war: number[];
   geprueft: Map<number, number>;
   suche: Gang | null;
-  /** So lange hängt es schon am vollen Glas, und bis wann es davon wegbleibt. */
-  amGlasSeit: number | null;
+  /** So lange hängt es schon am Schuhkarton, in dem jemand sitzt, und bis wann es davon wegbleibt. */
+  amKartonSeit: number | null;
   meidetBis: number;
   spiel: Spielstand | null;
 }
 
-const greifbar = (f: MenschSicht): boolean => f.imGlas === null && !f.blinkt && f.zustand !== 'zappelt' && f.zustand !== 'im_glas';
+const greifbar = (f: MenschSicht): boolean => !imKarton(f) && !f.blinkt && f.zustand !== 'zappelt';
 /** Seine Runde: vor jedem Ausgang und dazwischen, so dass das Licht dabei überall hinkommt. `nr`: der Ausgang dort. */
 const RUNDE: readonly (Punkt & { nr: number | null })[] = [
   ...AUSGAENGE.map((d) => ({ x: klemme(d.a.x, 3, INNEN.x1 - 3), z: klemme(d.a.z, 3, INNEN.z1 - 3), nr: d.nr })),
-  ...[[27, 34], [28, 27], [12, 28], [45, 36], [53, 29], [58, 43], [38, 33], [25, 12], [18, 15], [27, 19], [44, 10], [57, 16], [40, 17]].map(([x, z]) => ({ x: x!, z: z!, nr: null })),
+  ...[[18.4, 36.6], [28, 27], [12, 28], [45, 36], [53, 29], [58, 43], [38, 33], [25, 12], [18, 15], [27, 19], [44, 10], [57, 16], [40, 17]].map(([x, z]) => ({ x: x!, z: z!, nr: null })),
 ];
 
 // ---------------------------------------------------------------- Die Minispiele
@@ -174,8 +174,8 @@ export const botAlienMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => ()
   const st: AlienStaerke = ALIENS[staerke];
   const merker = new Map<number, Merker>();
   const neu = (k: BotKontext): Merker => ({
-    gesehen: new Map(), gehoert: null, laerm: null, alarm: false, horchUm: null, spurUm: 0, schont: new Map(), imGlas: new Set(), ziel: null, zielSeit: 0, griffUm: 0, daneben: null, faust: false,
-    druck: null, abgelegt: false, repariertUm: null, ruheBis: k.zeit + st.reaktion[1], war: RUNDE.map(() => 0), geprueft: new Map(), suche: null, amGlasSeit: null, meidetBis: 0, spiel: null,
+    gesehen: new Map(), gehoert: null, laerm: null, alarm: false, horchUm: null, spurUm: 0, schont: new Map(), imKarton: new Set(), ziel: null, zielSeit: 0, griffUm: 0, daneben: null, faust: false,
+    druck: null, abgelegt: false, repariertUm: null, ruheBis: k.zeit + st.reaktion[1], war: RUNDE.map(() => 0), geprueft: new Map(), suche: null, amKartonSeit: null, meidetBis: 0, spiel: null,
   });
 
   function spiele(k: BotKontext, sitz: number, m: Merker, p: Pflichtblick): void {
@@ -212,25 +212,25 @@ export const botAlienMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => ()
       if (e.art === 'laerm' && k.zufall() < st.hoertHin) m.laerm = { richtung: e.richtung, um: k.zeit };
       if ((e.art === 'scheppern' || e.art === 'laerm') && m.horchUm !== null) m.horchUm = Math.min(m.horchUm, k.zeit + st.reaktion[1]);
     }
-    for (const { id, lage } of s.stand) {
-      if (lage === 'glas') m.imGlas.add(id); else if (m.imGlas.delete(id)) m.schont.set(id, k.zeit + JAGD.schonzeit);
+    for (const { id, lage, faenge } of s.stand) {
+      // Am Anfang sind alle darin, das zählt nicht.
+      if (lage === 'karton') { if (faenge > 0) m.imKarton.add(id); } else if (m.imKarton.delete(id)) m.schont.set(id, k.zeit + JAGD.schonzeit);
       if (lage !== 'haus') m.gesehen.delete(id);
     }
     for (const [id, p] of m.gesehen) if (k.zeit - p.um > JAGD.gedaechtnis) m.gesehen.delete(id);
     if (m.gehoert && k.zeit - m.gehoert.um > JAGD.gehoert) m.gehoert = null;
     if (m.laerm && k.zeit - m.laerm.um > JAGD.laerm) m.laerm = null;
-    // Vor dem vollen Glas zu warten lohnt sich nicht und macht keinem Spaß.
-    const voll = amVollenGlas(s, hand);
-    if (!voll) m.amGlasSeit = null;
-    else if ((m.amGlasSeit ??= k.zeit) < k.zeit - JAGD.bewachen) { m.meidetBis = k.zeit + JAGD.abstandDanach; m.amGlasSeit = k.zeit; m.suche = null; m.ziel = null; }
+    // Vor dem Schuhkarton zu warten lohnt sich nicht und macht keinem Spaß.
+    if (!amVollenKarton(s, hand)) m.amKartonSeit = null;
+    else if ((m.amKartonSeit ??= k.zeit) < k.zeit - JAGD.bewachen) { m.meidetBis = k.zeit + JAGD.abstandDanach; m.amKartonSeit = k.zeit; m.suche = null; m.ziel = null; }
   }
-  const amVollenGlas = (s: Sicht, p: Punkt): boolean => s.glaeser.some((g) => g.insassen.length > 0 && weit(g, p) < JAGD.glasnah);
+  const amVollenKarton = (s: Sicht, p: Punkt): boolean => bisKarton(p) < JAGD.kartonnah && s.stand.some((x) => x.lage === 'karton');
 
-  /** Wen es sich vornimmt: den Nächsten, und näher zählt, wer im Garten rennt, an einem Ausgang knackt oder jemanden befreit. */
+  /** Wen es sich vornimmt: den Nächsten, und näher zählt, wer im Garten rennt oder an einem Ausgang knackt. */
   function waehle(k: BotKontext, m: Merker, s: Sicht): MenschSicht | null {
     let bester: MenschSicht | null = null, wert = Infinity;
     for (const f of s.menschen) {
-      if (!greifbar(f) || (m.schont.get(f.id) ?? 0) > k.zeit || (k.zeit < m.meidetBis && amVollenGlas(s, f))) continue;
+      if (!greifbar(f) || (m.schont.get(f.id) ?? 0) > k.zeit || (k.zeit < m.meidetBis && amVollenKarton(s, f))) continue;
       const w = weit(f, s.alien.hand) - (drinnen(f) ? 0 : JAGD.draussen) - (amWerk(f.zustand) ? JAGD.knackt : 0)
         + (m.ziel !== f.id ? 0 : k.zeit - m.zielSeit > JAGD.geduld ? 5 : -1.5);
       if (w < wert) { wert = w; bester = f; }
@@ -245,7 +245,7 @@ export const botAlienMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => ()
   /** Niemand zu sehen. Verschwundene zuerst, dann das letzte Echo, dann Spuren, sonst seine Runde; und überall vielleicht ein Blick unter ein Ding. */
   function suche(k: BotKontext, m: Merker, s: Sicht): Gang {
     const { hand } = s.alien, licht = lichtWeite(s.alien.pannen), zufall = (): number => k.zufall(), bis = (): number => k.zeit + inSpanne(JAGD.umsehen, zufall());
-    const frei = (p: Punkt): boolean => k.zeit >= m.meidetBis || !amVollenGlas(s, p);
+    const frei = (p: Punkt): boolean => k.zeit >= m.meidetBis || !amVollenKarton(s, p);
     /** Das nächste Ding um diese Stelle, unter dem es nicht eben erst nachsah. `seit`: Da verschwand hier jemand; was davor war, zählt nicht. */
     const dingBei = (p: Punkt, seit = k.zeit - JAGD.wieder): Gang | null => {
       const d = s.dinge.filter((x) => x.lage === 'steht' && weit(x, p) < JAGD.umkreis && freieSicht(x, p) && frei(x) && (m.geprueft.get(x.nr) ?? -Infinity) < seit).sort((a, b) => weit(a, p) - weit(b, p))[0];
@@ -324,12 +324,12 @@ export const botAlienMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => ()
     const { alien } = s, { hand } = alien, zufall = (sp: Spanne): number => inSpanne(sp, k.zufall());
     const fuehre = ({ x, z }: Punkt): void => { k.handeln(sitz, { art: 'hand', x, z }); };
     const greife = ({ x, z }: Punkt, ding: boolean): void => { m.druck = { seit: k.zeit, holteAus: false, ding }; k.handeln(sitz, { art: 'greifen', x, z }); };
-    const verschnaufen = (): number => zufall(st.verschnaufen) * JAGD.atem[Math.max(0, s.stand.filter((x) => x.lage !== 'raus').length - 1)]!;
+    const verschnaufen = (): number => zufall(st.verschnaufen) * JAGD.atem[Math.max(1, s.stand.filter((x) => x.lage !== 'raus').length) as Menschenzahl];
     const fertig = (ruhe: number): void => { m.druck = null; m.ziel = null; m.abgelegt = false; m.ruheBis = k.zeit + ruhe; };
 
     if (alien.traegt) {
-      // Über dem Glas lässt die Hand von allein los.
-      fuehre(s.glaeser.reduce((a, b) => (weit(hand, a) <= weit(hand, b) ? a : b)));
+      // Über dem Schuhkarton lässt die Hand von allein los.
+      fuehre({ x: klemme(hand.x, KARTON.x0 + 1, KARTON.x1 - 1), z: klemme(hand.z, KARTON.z0 + 1, KARTON.z1 - 1) });
       m.druck = { seit: k.zeit, holteAus: true, ding: false };
       return;
     }
@@ -373,7 +373,7 @@ export const botAlienMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => ()
     }
     m.suche = null;
     if (m.ziel !== f.id) {
-      const w = k.zufall() * 2 * Math.PI, r = ALIEN.umkreis + 1 + k.zufall();
+      const w = k.zufall() * 2 * Math.PI, r = ALIEN.griffWeite + 0.8 + k.zufall();
       m.ziel = f.id;
       m.zielSeit = k.zeit;
       m.griffUm = k.zeit + zufall(st.reaktion);

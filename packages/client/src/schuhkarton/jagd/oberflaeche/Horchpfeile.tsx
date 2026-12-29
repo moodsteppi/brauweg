@@ -32,7 +32,7 @@ export function horchpfeile(quelle: Spielquelle): Horchpfeil[] {
     const p = quelle.imBild({ x: o.x, y: 0, z: o.z });
     return p && p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1 ? null : (Math.round((Math.atan2(o.x - hand.x, hand.z - o.z) * 180) / Math.PI) + 360) % 360;
   };
-  const draussen = s.menschen.filter((m) => m.imGlas === null && m.gang === null && m.zustand !== 'zappelt' && !untenDrin(m.y) && !drinnen(m));
+  const draussen = s.menschen.filter((m) => m.gang === null && m.zustand !== 'zappelt' && !untenDrin(m.y) && !drinnen(m));
   for (const m of draussen) {
     const grad = zeigt(m);
     if (grad !== null) pfeile.push({ mensch: m.id, grad, alter: 0, weit: Math.round(Math.hypot(m.x - hand.x, m.z - hand.z)) });
@@ -78,7 +78,7 @@ export function Horchpfeile({ quelle, stehen }: { quelle: Spielquelle; stehen?: 
     <div ref={halter} className="skj-echos">
       {pfeile.map(({ mensch, grad, alter, weit, x, y }) => (
         <span key={mensch} className="skj-echo" data-draussen={weit !== undefined || undefined} role="img" aria-label={t(weit === undefined ? 'schuhkarton.jagd.echo' : 'schuhkarton.jagd.echo.draussen')} style={{ left: x, top: y, opacity: 1 - alter ** 4 }}>
-          <Gesicht id={mensch} /><i style={{ transform: `rotate(${grad}deg) translateY(-34px)` }}><Pfeilbild grad={0} farbe={MENSCHFARBE[mensch]} /></i>{weit !== undefined && <b>{weit} m</b>}
+          <Gesicht id={mensch} /><i style={{ transform: `rotate(${grad}deg) translateY(-34px)` }}><Pfeilbild farbe={MENSCHFARBE[mensch]} /></i>{weit !== undefined && <b>{weit} m</b>}
         </span>
       ))}
     </div>

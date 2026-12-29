@@ -74,9 +74,10 @@
 .sk .skj-ende-leute svg.sk-figur { min-height: 0; max-height: 380px; align-self: end; }
 .skj-ende-leute b { max-width: 100%; font-weight: 900; overflow-wrap: anywhere; }
 .skj-ende-figur { position: relative; box-sizing: border-box; display: block; width: 100%; max-width: 24vh; height: 100%; min-height: 0; padding: 10% 14% 4px; }
-/* Im Glas: dieselbe umgedrehte Form wie überall, über die Figur gelegt. */
-[data-lage='glas'] .skj-ende-figur::after { content: ''; position: absolute; inset: 0 6% 0; border: 4px solid var(--tinte); border-bottom-width: 7px; border-radius: 38% 38% 0 0 / 26% 26% 0 0; background: #cfe5ea80; }
-.skj-ende-leute li[data-lage='frei'] > span:last-child { padding: 1px 8px; border-radius: 99px; background: var(--blattgruen); font-weight: 900; }
+/* Im Schuhkarton: Die Pappe steht vor den Beinen der Figur. */
+[data-lage='karton'] .skj-ende-figur svg { transform: translateY(-10%); }
+[data-lage='karton'] .skj-ende-figur::after { content: ''; position: absolute; inset: 68% 0 0; border: 4px solid var(--tinte); border-radius: 3px; background: linear-gradient(#e2bb84 0 30%, var(--tinte) 30% 39%, #cf9f63 39%); }
+.skj-ende-leute li[data-lage='frei'] > span:last-child { align-self: start; padding: 1px 8px; border-radius: 99px; background: var(--blattgruen); font-weight: 900; }
 .skj-preise { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; padding: 0; list-style: none; }
 .skj-preise li { display: grid; align-content: center; padding: 6px 12px 7px; border: 2px solid var(--tinte); border-radius: 14px; background: var(--creme); font-size: clamp(15px, 2.3vh, 21px); line-height: 1.15; }
 .skj-preise b { color: var(--pflaume); font-weight: 900; }

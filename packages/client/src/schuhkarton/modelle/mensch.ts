@@ -31,7 +31,7 @@ export interface Menschfigur {
   gruppe: Group;
   /** Was die Figur gerade tut. Darf jedes Bild gerufen werden; `tempo` in Hausmetern je Sekunde. */
   zustand: (name: MenschZustandsname, tempo?: number) => void;
-  /** Blinken über jedem Zustand, etwa zwei Sekunden nach der Befreiung. */
+  /** Blinken über jedem Zustand: Wer eben aus dem Schuhkarton kam, durch den greift das Alien eine Weile hindurch. */
   unangreifbar: (an: boolean) => void;
   /** Dicker heller Umriss, auch durch die Hand des Alien zu sehen: Diese Figur ist gemeint. */
   umrande: (an: boolean) => void;

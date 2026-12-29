@@ -55,8 +55,8 @@ async function aufbau(t: TestContext, wiederkommen = 45_000) {
 }
 type Leitung = Awaited<ReturnType<Awaited<ReturnType<typeof aufbau>>['verbinden']>>;
 
-/** Mitten in der Werkstatt, fünf Meter ringsum steht nichts. */
-const FREI = { x: 45.5, y: 0, z: 11 };
+/** Mitten im Schlafzimmer, fast drei Meter ringsum steht nichts. So viel Platz ist nirgends sonst im Haus. */
+const FREI = { x: 18, y: 0, z: 10 };
 /** Als wäre das Alien schon zurück: Die Hand hängt über freiem Boden, und der Mensch steht offen darunter. */
 function alienIstDa({ welt }: Runde): void {
   Object.assign(welt.alien, { pflicht: null, hand: { ...FREI, y: 2 }, handZiel: { x: FREI.x, z: FREI.z } });
@@ -328,7 +328,7 @@ test('Ist das Alien weg, geht über seine Leitung nichts aus dem Haus; der Mensc
   assert.match(post[0]!, /"menschen":\{"#":0\}/);
   assert.doesNotMatch(post[0]!.replace(/"hand":\{[^}]*\}/, ''), /"(?:x|z|zustand)":/);
   // Die letzte ist schon die Rückkehr. Dazwischen wird kein Feld des Hauses auch nur genannt.
-  assert.deepEqual(post.slice(1, -1).filter((n) => /"(?:menschen|durchgaenge|kaesten|spuren|zusatz|hand|glaeser)":/.test(n)), []);
+  assert.deepEqual(post.slice(1, -1).filter((n) => /"(?:menschen|durchgaenge|kaesten|spuren|zusatz|hand)":/.test(n)), []);
   assert.equal(ben.stand.sicht!.menschen.length, 1);
 });
 

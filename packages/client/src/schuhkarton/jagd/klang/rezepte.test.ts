@@ -2,11 +2,11 @@
  * Die Klänge der Fangjagd als Zahlen: saubere Rezepte, richtige Lautheit, Spitze unter dem Begrenzer, und nichts
  * außer der Hand steigt lange an. Wie es wirklich klingt, sagt kein Test; anhören geht mit probe.ts.
  */
-import { DINGE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DINGE, DURCHGAENGE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import { EREIGNIS_FUER, istVerborgen } from '@brauweg/schuhkarton-kern/jagd/sicht';
-import type { DingArt } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { DINGWERTE, SCHLAG, SPIELE, WEG } from '@brauweg/schuhkarton-kern/jagd/werte';
+import type { DingArt, KartonwegArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { ALIEN, DINGWERTE, DURCHGANG, SCHLAG, SPIELE, WEG } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { describe, expect, it } from 'vitest';
 import { instrumentRezept } from '../../klang/musik';
 import { handy, lautheit, wahreSpitze } from '../../klang/messen';
@@ -78,7 +78,7 @@ describe('Rezepte', () => {
   });
 
   it('Dauerklänge reihen sich ohne Lücke aneinander', () => {
-    for (const n of ['nesteln', 'aufschrauben', 'zappeln', 'kessel_pfeift', 'klettern'] as const) {
+    for (const n of ['nesteln', 'zappeln', 'kessel_pfeift', 'klettern'] as const) {
       expect(KLAENGE[n].pause - laenge(KLAENGE[n].baue(zufallAus(1))), n).toBeLessThan(0.15);
     }
   });
@@ -86,7 +86,8 @@ describe('Rezepte', () => {
 
 describe('Anlauf der Hand', () => {
   it('dauert genau so lange wie der Griff und steigt ohne Pause', () => {
-    for (const d of [undefined, 0.45, 0.9]) {
+    expect(ANLAUF_S).toBe(ALIEN.anlauf);
+    for (const d of [undefined, ALIEN.anlauf, 0.45, ALIEN.anlaufKlettern]) {
       const r = KLAENGE.griff_anlauf.baue(zufallAus(1), d);
       expect(laenge(r)).toBeCloseTo(d ?? ANLAUF_S, 6);
       expect(fehlerIn(r)).toEqual([]);
@@ -94,10 +95,18 @@ describe('Anlauf der Hand', () => {
     }
   });
 
-  it('ist nach 20 ms da: Wer erst am Ende gewarnt wird, weicht nicht mehr aus', () => {
-    const k = rechne(KLAENGE.griff_anlauf.baue(zufallAus(1)), 1);
-    const hoechst = (von: number, bis: number): number => Math.max(...k.slice(von * 48000, bis * 48000).map(Math.abs));
-    expect(hoechst(0.02, 0.05)).toBeGreaterThan(hoechst(0.3, 0.45) * 0.5);
+  it('ist nach 10 ms da: Wer erst am Ende gewarnt wird, weicht nicht mehr aus', () => {
+    for (const d of [ALIEN.anlauf, ALIEN.anlaufKlettern]) {
+      const k = rechne(KLAENGE.griff_anlauf.baue(zufallAus(1), d), 1);
+      const hoechst = (von: number, bis: number): number => Math.max(...k.slice(Math.round(von * 48000), Math.round(bis * 48000)).map(Math.abs));
+      expect(hoechst(0.01, 0.04), `${d} s`).toBeGreaterThan(hoechst(d - 0.1, d) * 0.6);
+    }
+  });
+
+  it('übertönt schon in seinen ersten 100 ms jeden anderen Klang, auch am Handy', () => {
+    const anfang = (n: Klangname): number => { const k = handy(rechne(KLAENGE[n].baue(zufallAus(1)), dbFaktor(KLANG_DB[n]!))).slice(0, 4800); return 10 * Math.log10(k.reduce((s, w) => s + w * w, 0) / k.length + 1e-12); };
+    const hand = anfang('griff_anlauf');
+    for (const n of KLANGNAMEN) if (n !== 'griff_anlauf') expect(hand - anfang(n), n).toBeGreaterThan(3);
   });
 
   it('ist lauter und wichtiger als alles andere', () => {
@@ -105,11 +114,11 @@ describe('Anlauf der Hand', () => {
     expect(KLAENGE.griff_anlauf.stufe).toBe('vorn');
   });
 
-  it('nichts anderes steigt länger als 0,3 s an', () => {
+  it('nichts anderes steigt so lang wie er, seit er nur noch 0,2 s hat', () => {
     for (const n of KLANGNAMEN) {
       if (n === 'griff_anlauf') continue;
       for (const s of KLAENGE[n].baue(zufallAus(1))) {
-        if (!s.hoehe || s.dauer <= 0.3) continue;
+        if (!s.hoehe || s.dauer < ALIEN.anlauf * 0.75) continue;
         expect(s.hoehe.at(-1)![1] / s.hoehe[0]![1], n).toBeLessThan(1.7);
       }
     }
@@ -136,7 +145,7 @@ describe('Zuordnung', () => {
   });
 
   it('jeder Klang wird gebraucht: von einem Vorfall oder einem Zustand', () => {
-    const da = new Set<string>(['nesteln', 'aufschrauben', 'zappeln', 'kessel_pfeift', 'klettern', 'alien_schritt', 'alien_landet', 'alien_schritt_selbst', ...FAELLE.flatMap(({ e, u }) => klaengeZu(e, u))]);
+    const da = new Set<string>(['nesteln', 'zappeln', 'kessel_pfeift', 'klettern', 'alien_schritt', 'alien_landet', 'alien_schritt_selbst', ...FAELLE.flatMap(({ e, u }) => klaengeZu(e, u))]);
     expect(KLANGNAMEN.filter((n) => !da.has(n))).toEqual([]);
   });
 
@@ -160,7 +169,7 @@ describe('Zuordnung', () => {
     const o = { x: 0, y: 0, z: 0 }, ding = (art: DingArt): number => DINGE.find((d) => d.art === art)!.nr;
     const schluessel = [2, 1, 0].map((fehlen) => zu({ art: 'schluessel', mensch: 0, kasten: 0, fehlen, ...o }));
     expect(schluessel).toEqual(['schluessel', 'schluessel', 'schluessel_alle']);
-    expect((['bett', 'karton'] as const).map((a) => zu({ art: 'dingHin', ding: ding(a), ...o }))).toEqual(['moebel_hin', 'karton_hin']);
+    expect((['hocker', 'karton'] as const).map((a) => zu({ art: 'dingHin', ding: ding(a), ...o }))).toEqual(['moebel_hin', 'karton_hin']);
   });
 
   it('der Schlüssel klingt erst nach dem Knackspiel: Der letzte gute Zug ist verklungen, ehe die Bläser einsetzen', () => {
@@ -179,16 +188,31 @@ describe('Zuordnung', () => {
 
   it('der Faustschlag klingt nach dem, was er trifft, aber nie nach mehr als zweierlei zugleich', () => {
     const nr = (art: DingArt): number => DINGE.find((d) => d.art === art)!.nr;
-    const schlag = (arten: readonly DingArt[], waende: number[] = []) => klaengeZu({ art: 'schlag', dinge: arten.map(nr), waende, x: 0, y: 0, z: 0 }, { rolle: 'mensch' });
+    const schlag = (arten: readonly DingArt[]) => klaengeZu({ art: 'schlag', dinge: arten.map(nr), x: 0, y: 0, z: 0 }, { rolle: 'mensch' });
     expect(schlag([])).toEqual(['einschlag']);
-    expect(schlag(['tisch'])).toEqual(['einschlag', 'holz_bricht']);
+    expect(schlag(['hocker'])).toEqual(['einschlag', 'holz_bricht']);
+    expect(schlag(['topf'])).toEqual(['einschlag', 'blech_beult']);
     expect(schlag(['tasse'])).toEqual(['einschlag', 'tasse_zerspringt']);
-    expect(schlag(['bett', 'hocker'], [2, 3])).toEqual(['einschlag', 'pappe_reisst', 'holz_bricht']);
-    expect(schlag(['kissen', 'tasse', 'tisch', 'karton'], [1])).toHaveLength(3);
+    expect(schlag(['bank', 'hocker', 'karton'])).toEqual(['einschlag', 'holz_bricht', 'pappe_reisst']);
+    expect(schlag(['kissen', 'tasse', 'hocker', 'karton'])).toHaveLength(3);
+  });
+
+  it('in den Schuhkarton plumpst man, und nur wenn ein neuer Weg gilt, ratscht danach das Klebeband', () => {
+    const rein = (zugeklebt: boolean) => klaengeZu({ art: 'imKarton', mensch: 0, faenge: 1, zugeklebt }, { rolle: 'mensch' });
+    expect([rein(false), rein(true)]).toEqual([['karton_rein'], ['karton_rein', 'klebeband']]);
+    // Erst der Plumps, dann das Band: Zugleich wäre es nur ein Geräusch.
+    expect(Math.min(...KLAENGE.klebeband.baue(zufallAus(1)).map((s) => s.ab))).toBeGreaterThan(0.3);
+  });
+
+  it('jeder Weg aus dem Karton klingt anders und dauert so lange, wie man unterwegs ist', () => {
+    const weg = (art: KartonwegArt) => klaengeZu({ art: 'durchgang', mensch: 0, durchgang: DURCHGAENGE.find((d) => d.art === art)!.nr, rueck: false, x: 0, y: 0, z: 0 }, { rolle: 'mensch' })[0]!;
+    const arten = ['bodenloch', 'wandloch', 'seil'] as const;
+    expect(arten.map(weg)).toEqual(['rolle_rutscht', 'pappe_schlupf', 'seil']);
+    for (const art of arten) expect(Math.abs(laenge(KLAENGE[weg(art)].baue(zufallAus(1))) - DURCHGANG.dauer[art]), art).toBeLessThan(0.5);
   });
 
   it('Neues aus einem neueren Server bleibt still, statt zu werfen', () => {
-    for (const e of [{ art: 'gibtsnicht' }, { art: 'toString' }, { art: 'panne', spiel: 'neu' }, { art: 'durchgang', durchgang: 99 }]) expect(klaengeZu(e as never, { rolle: 'mensch' })).toEqual([]);
+    for (const e of [{ art: 'gibtsnicht' }, { art: 'toString' }, { art: 'panne', spiel: 'neu' }, { art: 'durchgang', durchgang: 99 }, { art: 'schlupf', ding: 999 }]) expect(klaengeZu(e as never, { rolle: 'mensch' })).toEqual([]);
   });
 
   it('solange das Alien weg ist, hört es genau das, was auch der Kern ihm noch schickt', () => {

@@ -1,5 +1,5 @@
 /**
- * Entscheidet je Bildpunkt, was von Haus, Gläsern und Arm zu sehen ist. Ein Zimmer ist EIN Netz, einzelne Wände oder Tische lassen sich
+ * Entscheidet je Bildpunkt, was von Haus und Arm zu sehen ist. Ein Zimmer ist EIN Netz, einzelne Wände oder Tische lassen sich
  * darin nicht verstecken. Vier Dinge:
  *
  *  - Beim Menschen bleibt ein Kegel von der Kamera zur eigenen Figur frei: Fußboden über dem Kriechgang, Hocker, Büsche.
@@ -14,7 +14,7 @@
  */
 import { Vector2, Vector3, Vector4, type Material, type Object3D, type PerspectiveCamera, type WebGLRenderer } from 'three';
 
-import { HOCHPLATTEN, INNEN, KLEINHAUS, klemme, MAUER, MAUERN, MAUSELOECHER, MOEBEL, TUEREN, WAENDE, WAND } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { HOCHPLATTEN, INNEN, KARTON, klemme, MAUER, MAUERN, MAUSELOECHER, MOEBEL, PAPPE, TUEREN, unterkante } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { GARTENTUEREN } from '@brauweg/schuhkarton-kern/jagd/grund';
 import type { Punkt, Punkt3, Rechteck } from '@brauweg/schuhkarton-kern/jagd/typen';
 
@@ -22,8 +22,8 @@ import { auskunft } from './modelle/raumblick';
 
 /** Bis hier bleibt stehen, was wegfällt: Man sieht noch, wo es ist. */
 const FUSSLEISTE = 0.2;
-/** Halbe Dicke einer Wand des kleinen Hauses samt Leisten, mit dem, was draußen daran hängt (Blumenkästen, die offene Haustür), und was an den Mauern hängt (Rahmen, Bilder, Schlösser). */
-const NEBEN = 0.3, DRAUSSEN = 0.55, BEHANG = 0.5;
+/** So weit steht vor der Pappe des Schuhkartons innen etwas vor (ein Flicken) und außen (das Seil, der Aufkleber), und was an den Mauern hängt (Rahmen, Bilder, Schlösser). */
+const NEBEN = 0.13, DRAUSSEN = 0.4, BEHANG = 0.5;
 /** Bis hier reicht, was flach auf dem Boden liegt (Teppich, Fußmatte, Schnee). Und tiefer steht nur, wer unter den Dielen kriecht. */
 const BODEN = 0.07, KRIECHT = -0.3;
 /** So viele große Körper können zugleich im Weg sein. Mehr kreuzt der kurze Blick der Menschenkamera nie. */
@@ -39,12 +39,16 @@ export interface Koerper { name: string; aussen: boolean; x0: number; x1: number
 const AUSSEN: ReadonlySet<string> = new Set(['west', 'ost', 'nord', 'sued']);
 const um = (name: string, x0: number, x1: number, z0: number, z1: number, y1: number, teile: Koerper['teile'], y0 = FUSSLEISTE): Koerper => ({ name, aussen: AUSSEN.has(name), x0, x1, z0, z1, y0, y1, teile });
 const voll = (r: Rechteck, oben: number, unten = 0): Koerper['teile'][number] => ({ x: r.x, z: r.z, b: r.b, t: r.t, unten, oben });
-const huelle = (l: readonly Rechteck[]): Rechteck => {
-  const [x0, x1, z0, z1] = [Math.min(...l.map((r) => r.x - r.b / 2)), Math.max(...l.map((r) => r.x + r.b / 2)), Math.min(...l.map((r) => r.z - r.t / 2)), Math.max(...l.map((r) => r.z + r.t / 2))];
-  return { x: (x0 + x1) / 2, z: (z0 + z1) / 2, b: x1 - x0, t: z1 - z0 };
-};
-/** Höher sind weder Mauern noch Giebel, noch steht etwas darauf. */
-const HOCH = 14, GIEBEL = 6.2;
+/** Höher ist keine Mauer, noch steht etwas darauf. */
+const HOCH = 14;
+/** Die vier Seiten des Schuhkartons. Jede verschwindet im Ganzen, samt den Ecken; drinnen reicht sie kaum über die Pappe hinaus, sonst fehlte dem, was daran steht, eine Scheibe. */
+function kartonseiten(): Koerper[] {
+  const { x0, x1, z0, z1 } = KARTON, d = PAPPE.dicke, a = d + DRAUSSEN, oben = PAPPE.hoehe, laengs = { z: (z0 + z1) / 2, t: z1 - z0 + 2 * d }, quer = { x: (x0 + x1) / 2, b: x1 - x0 + 2 * d };
+  return [
+    um('karton-west', x0 - a, x0 + NEBEN, z0 - a, z1 + a, oben + 0.5, [voll({ x: x0 - d / 2, b: d, ...laengs }, oben)]), um('karton-ost', x1 - NEBEN, x1 + a, z0 - a, z1 + a, oben + 0.5, [voll({ x: x1 + d / 2, b: d, ...laengs }, oben)]),
+    um('karton-nord', x0 - a, x1 + a, z0 - a, z0 + NEBEN, oben + 0.5, [voll({ z: z0 - d / 2, t: d, ...quer }, oben)]), um('karton-sued', x0 - a, x1 + a, z1 - NEBEN, z1 + a, oben + 0.5, [voll({ z: z1 + d / 2, t: d, ...quer }, oben)]),
+  ];
+}
 
 function sammle(): Koerper[] {
   const { x0, x1, z0, z1 } = INNEN, h = MAUER.dicke / 2 + BEHANG, d = 1.2;
@@ -55,10 +59,6 @@ function sammle(): Koerper[] {
       return voll(achse === 'x' ? { x: bei, z: mitte, b: MAUER.dicke, t: lang } : { x: mitte, z: bei, b: lang, t: MAUER.dicke }, MAUER.hoehe);
     })];
   };
-  /** Von wo bis wo eine Wand des kleinen Hauses reicht; nach draußen weiter als nach drinnen, sonst fehlte dort den Möbeln eine Scheibe. */
-  const breit = (bei: number, von: number, bis: number): readonly [number, number] => [bei - (Math.abs(bei - von) < 0.01 ? DRAUSSEN : NEBEN), bei + (Math.abs(bei - bis) < 0.01 ? DRAUSSEN : NEBEN)];
-  const linien = new Map<string, { achse: 'x' | 'z'; bei: number }>();
-  for (const w of WAENDE) { const achse = w.b < w.t ? 'x' : 'z'; linien.set(`${achse}${w[achse].toFixed(2)}`, { achse, bei: w[achse] }); }
   /** Der Kasten um ein Möbel endet an den Wänden seines Zimmers: Was dahintersteht, verschwindet mit, aber nie die Wand, an der es lehnt. */
   const imZimmer = (r: Rechteck, rand: number): readonly [number, number, number, number] => {
     const halb = MAUER.dicke / 2, west = r.x < MAUER.x, nord = r.z < MAUER.z;
@@ -71,13 +71,10 @@ function sammle(): Koerper[] {
     um('ost', x1 - BEHANG, x1 + d, z0 - d, z1 + d, HOCH, [voll({ x: x1 + d / 4, z: (z0 + z1) / 2, b: d / 2, t: z1 - z0 + 2 }, HOCH)]),
     um('nord', x0 - d, x1 + d, z0 - d, z0 + BEHANG, HOCH, [voll({ x: (x0 + x1) / 2, z: z0 - d / 4, b: x1 - x0 + 2, t: d / 2 }, HOCH)]),
     um('sued', x0 - d, x1 + d, z1 - BEHANG, z1 + d, HOCH, [voll({ x: (x0 + x1) / 2, z: z1 + d / 4, b: x1 - x0 + 2, t: d / 2 }, HOCH)]),
-    // Eine Wand des kleinen Hauses zählt mitsamt ihren Türen: Wer hinausläuft, soll nicht durch die Tür hindurch zu sehen sein, sondern ganz.
-    ...[...linien.values()].map(({ achse, bei }) => um(`klein-${achse}${bei}`, ...(achse === 'x' ? [...breit(bei, KLEINHAUS.x0, KLEINHAUS.x1), KLEINHAUS.z0 - NEBEN, KLEINHAUS.z1 + NEBEN] as const : [KLEINHAUS.x0 - NEBEN, KLEINHAUS.x1 + NEBEN, ...breit(bei, KLEINHAUS.z0, KLEINHAUS.z1)] as const), GIEBEL, [
-      voll(huelle(WAENDE.filter((w) => (w.b < w.t) === (achse === 'x') && Math.abs(w[achse] - bei) < 0.01)), achse === 'x' ? GIEBEL : WAND.hoehe),
-    ])),
+    ...kartonseiten(),
     // Möbel, hinter denen man ganz verschwindet. Was darauf steht, geht mit.
-    ...MOEBEL.filter((m) => m.y > 1.6).map((m) => um(m.id, ...imZimmer(m, 0.35), m.y + 6, [voll(m, m.y)])),
-    ...HOCHPLATTEN.map((p) => um(p.art, ...imZimmer(p, 0.3), p.y + 6, [voll(p, p.y + (p.art === 'stuhl' ? 5 : 1), p.y - p.dicke - (p.art === 'esstisch' ? 1.5 : 0))], p.y - p.dicke - (p.art === 'esstisch' ? 1.6 : 0.1))),
+    ...MOEBEL.filter((m) => m.dicke > 1.6).map((m) => um(m.id, ...imZimmer(m, 0.35), m.y + 6, [voll(m, m.y, unterkante(m))], unterkante(m) + FUSSLEISTE)),
+    ...HOCHPLATTEN.map((p) => um(p.art, ...imZimmer(p, 0.3), p.y + 6, [voll(p, p.y, unterkante(p))], unterkante(p) - 0.1)),
   ];
 }
 export const KOERPER: readonly Koerper[] = sammle();
@@ -98,6 +95,8 @@ function trifft(a: Punkt3, b: Punkt3, r: Koerper['teile'][number]): boolean {
   }
   return false;
 }
+/** Steht die Figur darauf? Der Tisch unter den eigenen Füßen bleibt stehen, auch wenn man von schräg unten hinaufschaut. */
+const traegt = (r: Koerper['teile'][number], p: Punkt3): boolean => p.y > 1 && p.y > r.oben - 0.15 && Math.abs(p.x - r.x) < r.b / 2 + 0.3 && Math.abs(p.z - r.z) < r.t / 2 + 0.3;
 /**
  * Wer gerade durch die Außenwand schlüpft oder unter einer Mauer hindurchkriecht, steckt mitten darin. Dann muss sie ringsum weg, sonst
  * sähe man von der Flucht nur eine halbe Pappwand.
@@ -107,7 +106,7 @@ const stecktIn = (k: Koerper, p: Punkt3): boolean => { const rand = p.y < KRIECH
 export function davor(kamera: Punkt3, figur: Punkt3): Koerper[] {
   const l = Math.hypot(figur.x - kamera.x, figur.z - kamera.z) || 1, sx = (-(figur.z - kamera.z) / l) * 0.3, sz = ((figur.x - kamera.x) / l) * 0.3;
   const ziele = [[0, 0.5, 0], [0, 1.05, 0], [sx, 0.6, sz], [-sx, 0.6, -sz]].map(([x, y, z]) => ({ x: figur.x + x!, y: Math.max(0, figur.y) + y!, z: figur.z + z! }));
-  return KOERPER.filter((k) => stecktIn(k, figur) || k.teile.some((r) => ziele.some((z) => trifft(kamera, z, r))));
+  return KOERPER.filter((k) => stecktIn(k, figur) || k.teile.some((r) => !traegt(r, figur) && ziele.some((z) => trifft(kamera, z, r))));
 }
 /** Steht zwischen den beiden eine Wand? Auf Augenhöhe gefragt. */
 export const wandZwischen = (kamera: Punkt, figur: Punkt): boolean => davor({ ...kamera, y: 1 }, { ...figur, y: 0 }).length > 0;
@@ -222,8 +221,8 @@ const DURCH_HAUT = `if (uFreiDurch > 0.0) {
   }`;
 
 /**
- * `DURCH_HAUT` braucht `vViewPosition`; bei three steckt der Name in einem Baustein, der hier noch nicht eingesetzt ist. Haus und Gläser sind aus
- * demselben Grundstoff, werden aber nie durchscheinend und sparen sich die Rechnung.
+ * `DURCH_HAUT` braucht `vViewPosition`; bei three steckt der Name in einem Baustein, der hier noch nicht eingesetzt ist. Das Haus ist aus
+ * demselben Grundstoff, wird aber nie durchscheinend und spart sich die Rechnung.
  */
 const KENNT_BLICK = /vViewPosition|lights_toon_pars_fragment/, BLEIBT_FEST = /vMuster|vGlanz/;
 
@@ -340,7 +339,7 @@ export class Freiblick {
     // Die Finger liegen an der Figur an; von ihnen darf nichts davor stehen bleiben. Sonst reicht der freie Blick bis dicht an sie heran.
     f.set(this.v.x, this.v.y, this.v.z, schwebt ? 0.01 : 0.18);
     this.v.set(0, 1, 0).transformDirection(kamera.matrixWorldInverse);
-    // Was der Kamera auf der Nase sitzt (der offene Deckel eines Glases, eine Lampe), wäre ein Balken quer durchs Bild.
+    // Was der Kamera auf der Nase sitzt (ein Lampenschirm, ein Stuhlbein), wäre ein Balken quer durchs Bild.
     if (!schwebt) { const weit = o.distanceTo(fuss as Vector3); this.u.uFreiNah.value.set(weit * 0.32, weit * 0.36); }
     // Der Fußboden samt Teppich löst sich nie auf, sonst sähe man vorn im Bild in das Dunkle darunter. Nur wer selbst dort unten kriecht, muss hindurchsehen.
     this.u.uFreiBoden.value = schwebt || fuss.y < KRIECHT ? -1e4 : BODEN - o.y;

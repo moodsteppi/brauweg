@@ -8,7 +8,7 @@ import { gruen, zeigerOrt } from '../src/jagd/knack/schloss.js';
 import { striche } from '../src/jagd/knack/tresor.js';
 import { staubfeld } from '../src/jagd/knack/wischen.js';
 import type { KnackArt, Knackaufgabe, KnackZug, SchlossAufgabe, Seite, Stelle } from '../src/jagd/typen.js';
-import { DT, GLASWERTE, KNACK, KNACKEN, KNACKFELD, KNACKSPIELE } from '../src/jagd/werte.js';
+import { DT, KARTONWERTE, KNACK, KNACKEN, KNACKFELD, KNACKSPIELE } from '../src/jagd/werte.js';
 import { knackzug, neueKnackhand } from '../src/jagd/bots/knacker.js';
 import { zufallAus } from '../src/zufall.js';
 import { GEUEBT } from './jagd-hilfe.js';
@@ -18,7 +18,7 @@ const neu = <A extends KnackArt>(art: A, startwert = 1, zeit = 0): Von<A> => neu
 const FELD = ([x, y]: Stelle): boolean => x >= 0 && x <= KNACKFELD.b && y >= 0 && y <= KNACKFELD.h;
 
 test('Jedes Spiel ist mit dem zu schaffen, was in der Sicht steht, und dauert einen geübten Menschen zwischen einer und fünf Sekunden', () => {
-  for (const art of [...KNACKSPIELE, 'hebel'] as const) for (let s = 1; s <= 60; s++) {
+  for (const art of KNACKSPIELE) for (let s = 1; s <= 60; s++) {
     const a = neu(art, s), hand = neueKnackhand(), zufall = zufallAus(s);
     let zeit = 0, davor = 0;
     for (; anteil(a) < 1; zeit += DT) {
@@ -30,7 +30,7 @@ test('Jedes Spiel ist mit dem zu schaffen, was in der Sicht steht, und dauert ei
     }
     assert.ok(zeit >= KNACKEN.mindestens && zeit <= 5, `${art} ${s}: ${zeit} s`);
     // Ist es geschafft, nimmt es nichts mehr an.
-    assert.equal(knackZug(a, { spiel: art, um: zeit, nr: 0, feld: 0, seite: 'links', punkte: [0, 0], neu: true, stand: 0, druck: null } as unknown as KnackZug, zeit), 'nichts');
+    assert.equal(knackZug(a, { spiel: art, um: zeit, nr: 0, feld: 0, punkte: [0, 0], neu: true, stand: 0, druck: null } as unknown as KnackZug, zeit), 'nichts');
     assert.equal(knackSchritt(a, zeit + 9), 'nichts');
   }
 });
@@ -38,14 +38,14 @@ test('Jedes Spiel ist mit dem zu schaffen, was in der Sicht steht, und dauert ei
 test('Ein Zug für ein anderes Spiel ist ein Nachzügler und kein Fehler; gewürfelt wird nur am Anfang', () => {
   for (const art of KNACKSPIELE) {
     const a = neu(art), vorher = structuredClone(a);
-    assert.equal(knackZug(a, { spiel: 'hebel', seite: 'links', um: 1 }, 1), 'nichts');
+    assert.equal(knackZug(a, art === 'schloss' ? { spiel: 'merken', feld: 0, um: 1 } : { spiel: 'schloss', um: 1 }, 1), 'nichts');
     assert.deepEqual(a, vorher);
     // Was in der Aufgabe steht, geht unverändert als JSON über die Leitung.
     assert.deepEqual(JSON.parse(JSON.stringify(a)), a);
   }
 });
 
-// ---------------------------------------------------------------- Schloss, Hebel
+// ---------------------------------------------------------------- Schloss
 
 test('Schloss: Der Zeiger pendelt gleichmäßig, jedes grüne Feld bleibt lange genug grün, und das nächste liegt woanders', () => {
   const b: SchlossAufgabe = { art: 'schloss', seit: 10, tempo: 0.5, felder: [0, 0.5, 0], treffer: 0 };
@@ -57,12 +57,6 @@ test('Schloss: Der Zeiger pendelt gleichmäßig, jedes grüne Feld bleibt lange 
     assert.ok(a.felder.length === KNACK.schloss.treffer && KNACK.schloss.breite / a.tempo >= 0.15);
     a.felder.forEach((f, i) => assert.ok(f >= 0 && f + KNACK.schloss.breite <= 1 + 1e-9 && (i === 0 || Math.abs(f - a.felder[i - 1]!) >= KNACK.schloss.breite), `${a.felder}`));
   }
-});
-
-test('Hebel: zwölfmal im Wechsel; zweimal dieselbe Seite rutscht ab, danach darf man mit beiden anfangen', () => {
-  const a = neu('hebel'), zieh = (seite: Seite): Knackurteil => knackZug(a, { spiel: 'hebel', seite, um: 0 }, 0);
-  assert.deepEqual([zieh('rechts'), zieh('links'), zieh('links'), a.zuege], ['gut', 'gut', 'falsch', 2]);
-  assert.deepEqual([zieh('links'), a.zuege, anteil(a)], ['gut', 3, 3 / GLASWERTE.zuege]);
 });
 
 // ---------------------------------------------------------------- Wischen

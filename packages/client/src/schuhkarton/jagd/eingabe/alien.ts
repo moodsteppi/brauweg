@@ -158,7 +158,7 @@ export function alienStick(flaeche: HTMLElement, z: Omit<AlienZiele, 'zeiger'>):
       // Auch beim Aufmachen: Wer im Minispiel noch einen Pfeil hält, meint damit nicht die Hand.
       allesLos();
     },
-    // Auch die Tasten schweigen dann: An der Werkbank gehören die Pfeile dem Minispiel.
+    // Auch die Tasten schweigen dann: An der Fehlerstelle gehören die Pfeile dem Minispiel.
     richtung: () => (gesperrt ? { rechts: 0, vor: 0 } : stick.richtung()),
     entsorgen() {
       tipps.clear();

@@ -5,13 +5,14 @@
  * Solange das Alien repariert, sagt er nichts über die Zeit. Wie lange es noch dauert, weiß das Gerät nicht, und so zu tun, als
  * wüsste es das, brächte jemanden an einen Ausgang, wenn die Hand schon wieder da ist.
  */
-import { DURCHGAENGE, drinnen, imKleinhaus } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DURCHGAENGE, drinnen, imKarton } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { kartonweg } from '@brauweg/schuhkarton-kern/jagd/karton';
 import { alleSchluessel, hatWerkzeug, vorPanne, werkzeugFuer } from '@brauweg/schuhkarton-kern/jagd/tun';
-import { untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
+import { LOECHER, untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { AusgangArt, DurchgangSicht, MenschId, MenschSicht, PflichtStufe, Phase, Punkt, Sicht, SpielArt, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { STOERT } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { ALIEN, STOERT } from '@brauweg/schuhkarton-kern/jagd/werte';
 
-import { inDerHand, wasFehlt, wirdAngehoben, type Tat } from './tun';
+import { hatKnopf, inDerHand, wasFehlt, type Tat } from './tun';
 
 /** wichtig: Ab jetzt ist etwas anders. gross: jetzt handeln, kurz und riesig. warnung: du bist in Gefahr. ruhig: alles andere. */
 export type Ton = 'wichtig' | 'gross' | 'warnung' | 'ruhig';
@@ -39,6 +40,14 @@ export interface Seit {
   reparaturen: number;
   wuerfe: number;
   liegt: boolean;
+  /** Seit wann man im Schuhkarton sitzt, zum wievielten Mal, und seit wann man zuletzt wieder heraus ist. */
+  kartonSeit: number | null;
+  kartons: number;
+  rausSeit: number | null;
+  /** Das erste Mal, dass die Hand ganz in der Nähe zugriff, und beim Alien der erste Griff daneben. */
+  kreisSeit: number | null;
+  /** Das erste Mal, dass die Hand nah war und ein Loch auch, ohne dass man je unten war. */
+  lochSeit: number | null;
   /** Seit wann man zum ersten Mal unter dem Boden und seit wann man im Garten ist. */
   untenSeit: number | null;
   gartenSeit: number | null;
@@ -80,10 +89,18 @@ function fundAus({ bekannt }: Seit, { durchgaenge, werkzeuge, zeit }: Sicht): Fu
   return neu[0] ? fund('vernagelt', neu[0].nr) : null;
 }
 
+const weit = (a: Punkt, b: Punkt): number => Math.hypot(a.x - b.x, a.z - b.z);
+/** Auch wer schon durch das Loch oder am Seil unterwegs ist, zählt noch als im Schuhkarton. */
+const nochImKarton = (f: MenschSicht): boolean => (f.gang === null ? imKarton(f) : DURCHGAENGE[f.gang]!.karton);
+/** Der Kreis der Hand ist so nah, dass man ihn am Boden sieht. */
+const KREIS_NAH = 4;
+/** Ist die Hand so nah und ein Loch auch, ist es der beste Fluchtweg. */
+const HAND_NAH = 8, LOCH_NAH = 5;
+
 /** Bei jeder neuen Sicht: seit wann etwas gilt und wie oft es schon war. */
 export function merke(vorher: Seit | null, sicht: Sicht): Seit {
   const { zeit, ich, alien } = sicht, alt = vorher && zeit >= vorher.zuletzt ? vorher : null;
-  const stufe = alien.pflicht?.stufe ?? null, { phase } = sicht.uhr, f = ich.mensch === null ? undefined : sicht.menschen.find((m) => m.id === ich.mensch), liegt = f?.zustand === 'geworfen', klettert = f?.zustand === 'klettert';
+  const stufe = alien.pflicht?.stufe ?? null, { phase } = sicht.uhr, f = ich.mensch === null ? undefined : sicht.menschen.find((m) => m.id === ich.mensch), liegt = f?.zustand === 'geworfen', klettert = f?.zustand === 'klettert', imKasten = f !== undefined && nochImKarton(f);
   const fund = alt && ich.rolle === 'mensch' ? fundAus(alt, sicht) : null;
   const { horcht } = alien, liefSchon = alt !== null && alt.horchtVon !== null && alt.horchtBis === null;
   return {
@@ -94,6 +111,11 @@ export function merke(vorher: Seit | null, sicht: Sicht): Seit {
     reparaturen: (alt?.reparaturen ?? 0) + (stufe !== null && (alt?.stufe ?? null) === null ? 1 : 0),
     wuerfe: (alt?.wuerfe ?? 0) + (liegt && !alt?.liegt ? 1 : 0),
     liegt,
+    kartonSeit: imKasten ? alt?.kartonSeit ?? zeit : null,
+    kartons: (alt?.kartons ?? 0) + (imKasten && (alt?.kartonSeit ?? null) === null ? 1 : 0),
+    rausSeit: f && !imKasten && (alt?.kartonSeit ?? null) !== null ? zeit : alt?.rausSeit ?? null,
+    kreisSeit: alt?.kreisSeit ?? ((f ? alien.greift && !imKasten && weit(f, alien.hand) < KREIS_NAH : ich.rolle === 'alien' && alien.geste === 'fehlgriff') ? zeit : null),
+    lochSeit: alt?.lochSeit ?? (f && !imKasten && alien.pflicht === null && (alt?.untenSeit ?? null) === null && !untenDrin(f.y) && weit(f, alien.hand) < HAND_NAH && LOECHER.some((l) => weit(f, l) < LOCH_NAH) ? zeit : null),
     untenSeit: alt?.untenSeit ?? (f && untenDrin(f.y) ? zeit : null),
     gartenSeit: f && f.gang === null && !drinnen(f) ? alt?.gartenSeit ?? zeit : null,
     klettertSeit: klettert ? alt?.klettertSeit ?? zeit : null,
@@ -110,13 +132,13 @@ export function merke(vorher: Seit | null, sicht: Sicht): Seit {
 }
 
 /** So lange stehen die kurzen Hinweise (Sekunden). */
-export const KURZ = { raus: 5, istWeg: 2.5, endspurt: 4, ziel: 6, panne: 4, wahl: 6, suchen: 5, gehoert: 2.5, unten: 5, garten: 4, ausbruch: 4, laut: 2.5, fund: 4 } as const;
+export const KURZ = { karton: 5, insLoch: 3, kreis: 4, istWeg: 2.5, endspurt: 4, ziel: 6, panne: 4, wahl: 6, suchen: 5, gehoert: 2.5, unten: 5, garten: 4, ausbruch: 4, laut: 2.5, fund: 4 } as const;
 /** Hebt oder pustet die Hand so nah etwas weg, ist es das eigene Versteck. */
 const MEIN_VERSTECK = 2.4;
-/** So nah bei einem holt sie gerade aus, wenn sie einen selbst meint. */
-const MEINT_MICH = 1.8;
 /** Danach weiß man es. */
 const ERKLAERT = 2;
+/** Ab so vielen Metern vor etwas, das oben steht, steht da, dass man klettern kann. */
+const DAVOR = 9;
 
 const ruhig = (text: string, n?: number): Hinweis => (n === undefined ? { text, ton: 'ruhig' } : { text, ton: 'ruhig', n });
 const frisch = (zeit: number, seit: number | null, dauer: number): boolean => seit !== null && zeit - seit < dauer;
@@ -139,36 +161,45 @@ function schluesselsatz({ durchgaenge, werkzeuge }: Sicht): string {
   return moeglich.some((d) => d.zustand === 'offen' || hatWerkzeug(werkzeuge, d.nr)) ? 'alleSchluessel' : moeglich.length ? 'alleOhneWerkzeug' : 'alleOhneAusgang';
 }
 
-export function hinweisMensch(sicht: Sicht, ich: MenschSicht | null, tat: Tat | null, seit: Seit, { echos, krach }: Gehoert = STILLE): Hinweis | null {
+/** Im Schuhkarton: erst, was der Weg hinaus ist, beim ersten Mal danach, wie man hinaufkommt. Wohin, zeigt das Zeichen. */
+function kartonsatz({ zeit, durchgaenge }: Sicht, tat: Tat, { kartonSeit, kartons }: Seit): Hinweis | null {
+  const offen = kartonweg(durchgaenge);
+  if (!offen || hatKnopf(tat.art) || tat.art === 'unterwegs') return null;
+  if (frisch(zeit, kartonSeit, KURZ.karton)) return { text: `karton.${DURCHGAENGE[offen.nr]!.art}`, ton: 'gross' };
+  return kartons === 1 && frisch(zeit, kartonSeit, 2 * KURZ.karton) ? ruhig('huepfen') : null;
+}
+/**
+ * Neben dem Schuhkarton liegt an jeder Seite ein Loch. Wer eben wieder heraus ist, soll dorthin, bevor das Alien ihn gleich noch einmal holt; und
+ * wer noch nie unten war, erfährt davon, wenn die Hand kommt.
+ */
+const fluchtInsLoch = ({ zeit, alien }: Sicht, ich: MenschSicht, { kartons, rausSeit, lochSeit }: Seit): boolean =>
+  !untenDrin(ich.y) && !ich.geheim?.verdeckt && alien.pflicht === null && ((kartons > 1 && frisch(zeit, rausSeit, KURZ.insLoch)) || frisch(zeit, lochSeit, KURZ.insLoch));
+
+export function hinweisMensch(sicht: Sicht, ich: MenschSicht | null, tat: Tat | null, seit: Seit, { echos, krach }: Gehoert = STILLE, ziel: { hinauf: boolean; weit: number } | null = null): Hinweis | null {
   if (sicht.ergebnis || sicht.uhr.phase === 'ende') return null;
   const { zeit, alien } = sicht, stufe = alien.pflicht?.stufe ?? null;
-  if (!ich || !tat) return ruhig(sicht.stand.some((s) => s.id === sicht.ich.mensch && s.lage === 'raus') ? 'haustier' : sicht.stand.some((s) => s.lage === 'haus' || s.lage === 'glas') ? 'freiWarten' : 'frei');
+  if (!ich || !tat) return ruhig(sicht.stand.some((s) => s.id === sicht.ich.mensch && s.lage === 'raus') ? 'haustier' : sicht.stand.some((s) => s.lage === 'haus' || s.lage === 'karton') ? 'freiWarten' : 'frei');
   if (inDerHand(sicht, ich.id)) return { text: 'inHand', ton: 'warnung' };
   // Beim zweiten Mal weiß man es, und die Zeit im Liegen reicht kaum zum Lesen.
   if (ich.zustand === 'geworfen' && seit.wuerfe === 1) return { text: 'geworfen', ton: 'warnung' };
 
+  // Dort holt einen niemand; was das Alien gerade tut, zählt erst draußen wieder.
+  if (nochImKarton(ich)) return kartonsatz(sicht, tat, seit);
+
   const { geste, hand } = alien;
-  if ((geste === 'heben' || geste === 'wehen') && ich.imGlas === null && Math.hypot(ich.x - hand.x, ich.z - hand.z) < MEIN_VERSTECK) return { text: 'aufgedeckt', ton: 'warnung' };
+  if ((geste === 'heben' || geste === 'wehen') && weit(ich, hand) < MEIN_VERSTECK) return { text: 'aufgedeckt', ton: 'warnung' };
   // Weiter hinauf ist er zu langsam, aber loslassen geht noch.
-  if (ich.zustand === 'klettert' && alien.anlauf && Math.hypot(ich.x - alien.anlauf.x, ich.z - alien.anlauf.z) < MEINT_MICH) return { text: 'loslassen', ton: 'gross' };
+  if (ich.zustand === 'klettert' && alien.anlauf && weit(ich, alien.anlauf) <= ALIEN.griffWeite) return { text: 'loslassen', ton: 'gross' };
   if (stufe === 'kommt') return { text: 'kommt', ton: 'gross' };
-  // Beim Anpfiff ist es schon beim Reparieren: Da zählt nur, dass man aus dem kleinen Haus kommt.
-  if (zeit < KURZ.raus && stufe === 'weg') return imKleinhaus(ich.x, ich.z) ? { text: 'raus', ton: 'gross' } : null;
   if (stufe === 'geht' || (stufe === 'weg' && frisch(zeit, seit.stufeSeit, KURZ.istWeg))) return { text: 'istWeg', ton: 'gross' };
   if (echos.some((e) => e.mensch === ich.id && frisch(zeit, e.um, KURZ.gehoert) && zeit >= e.um)) return { text: 'gehoert', ton: 'warnung' };
   if (stufe === null && krach.length <= ERKLAERT && frisch(zeit, krach.at(-1) ?? null, KURZ.laut)) return { text: 'laut', ton: 'warnung' };
+  if (frisch(zeit, seit.kreisSeit, KURZ.kreis)) return { text: 'kreis', ton: 'warnung' };
+  if (ich.zustand !== 'klettert' && fluchtInsLoch(sicht, ich, seit)) return { text: 'insLoch', ton: 'gross' };
   // Was beim Horchen zu tun ist, sagt die Horchwarnung (horchwarnung.ts), viel größer als jede Zeile hier.
   if (ich.zustand === 'klettert') return seit.kletterungen <= ERKLAERT ? ruhig('klettern') : null;
   if (frisch(zeit, seit.gartenSeit, KURZ.garten)) return { text: 'garten', ton: 'gross' };
 
-  if (ich.imGlas !== null) {
-    if (tat.art === 'helfen') return ruhig('wirdBefreit');
-    // Mehr Tippen bringt nichts, aber draußen hebt noch jemand an: Dann zählt nicht die Uhr des Glases.
-    const glas = sicht.glaeser.find((g) => g.nr === ich.imGlas);
-    if (glas && wirdAngehoben(sicht, glas)) return ruhig('hilfeDa');
-    const um = sicht.zusatz.glas?.offenUm, offen = Array.isArray(um) ? um[ich.imGlas] : null;
-    return typeof offen === 'number' ? ruhig('imGlas', Math.max(1, Math.ceil(offen - zeit))) : null;
-  }
   // Über das Knacken selbst sagt die Karte alles.
   if (!tat.laeuft && seit.phase === 'endspurt' && frisch(zeit, seit.phaseSeit, KURZ.endspurt)) return { text: 'endspurt', ton: 'wichtig' };
   const fund = !tat.laeuft && frisch(zeit, seit.fund?.um ?? null, KURZ.fund) ? fundsatz(sicht, seit) : null;
@@ -178,12 +209,14 @@ export function hinweisMensch(sicht: Sicht, ich: MenschSicht | null, tat: Tat | 
   const panne = alien.pannen.find((p) => frisch(zeit, p.seit, KURZ.panne));
   if (panne && !alien.pflicht) return { text: `panne.${panne.spiel}`, ton: 'ruhig', spiel: panne.spiel };
   if (tat.laeuft) return null;
+  if (ziel?.hinauf && ziel.weit <= DAVOR && seit.kletterungen < ERKLAERT) return ruhig('hinauf');
   const { da, noetig } = sicht.schluessel, fehlen = Math.max(0, noetig - da);
   const fehlt = wasFehlt(sicht, ich);
   if (fehlt === 'schluessel') return ruhig(fehlen === 1 ? 'fehltEiner' : 'fehlen', fehlen);
   if (fehlt) return { text: 'fehltWerkzeug', ton: 'ruhig', werkzeug: fehlt };
-  if (da === 0 && zeit < KURZ.raus + KURZ.ziel) return ruhig('sucht', noetig);
-  if (zeit >= KURZ.raus + KURZ.ziel && zeit < KURZ.raus + 2 * KURZ.ziel) return ruhig('erkunden');
+  // Zum ersten Mal draußen: erst, was zu suchen ist, dann, was noch.
+  if (seit.kartons === 1 && da === 0 && frisch(zeit, seit.rausSeit, KURZ.ziel)) return ruhig('sucht', noetig);
+  if (seit.kartons === 1 && !frisch(zeit, seit.rausSeit, KURZ.ziel) && frisch(zeit, seit.rausSeit, 2 * KURZ.ziel)) return ruhig('erkunden');
   // Jetzt führt kein Zeichen mehr irgendwohin: Wo ein Werkzeug liegt, das noch niemand gesehen hat, sagt einem keiner.
   return alleSchluessel(sicht.schluessel) && !wohin(sicht) ? ruhig('suchtWerkzeug') : null;
 }
@@ -195,11 +228,13 @@ export function hinweisAlien(sicht: Sicht, seit: Seit, { echos, gescheppert, aus
   if (alien.pflicht) return null;
   // Es bleiben ein paar Sekunden, bis er am Tor ist.
   if (frisch(zeit, ausbruch, KURZ.ausbruch)) return { text: 'ausbruch', ton: 'warnung' };
-  if (alien.traegt) return ruhig('insGlas');
+  if (alien.traegt) return ruhig('inKarton');
   if (alien.haelt) return ruhig('abstellen');
   if (seit.phase === 'endspurt' && frisch(zeit, seit.phaseSeit, KURZ.endspurt)) return { text: 'endspurtAlien', ton: 'wichtig' };
   if (seit.reparaturen === 1 && frisch(zeit, seit.stufeSeit, KURZ.suchen)) return { text: 'suchen', ton: 'wichtig' };
   if (seit.reparaturen === 1 && frisch(zeit, seit.stufeSeit, 2 * KURZ.suchen)) return ruhig('waende');
+  // Wer danebengreift, lernt daran, was der Kreis bedeutet.
+  if (frisch(zeit, seit.kreisSeit, KURZ.kreis)) return ruhig('kreisAlien');
   // Steht die Hand schon davor, sagt der große Knopf, was zu tun ist.
   const davor = vorPanne(alien) !== null;
   if (!davor && alien.pannen.length && frisch(zeit, seit.panneSeit, KURZ.wahl)) return ruhig('wahl');

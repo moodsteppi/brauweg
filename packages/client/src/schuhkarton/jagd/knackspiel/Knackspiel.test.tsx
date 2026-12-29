@@ -64,12 +64,12 @@ describe('Alle Spiele', () => {
     expect(alle('.skk-riegel > svg[data-auf]')).toHaveLength(1);
     expect(karte().dataset.art).toBe(art);
   });
-  it('auch auf Englisch, und am Glas ohne Riegel', () => {
-    setzeSprachwahl('en');
-    zeige('hebel');
-    neu({ riegel: 0, auf: 0 }, { ziel: { art: 'glas', nr: 0 } });
-    expect(screen.getByRole('status').textContent).toBe('Lift the jar: left, right, left!');
-    expect(alle('.skk-riegel')).toHaveLength(0);
+  it('auch auf Englisch', () => {
+    zeige('latten');
+    const deutsch = screen.getByRole('status').textContent;
+    cleanup(); setzeSprachwahl('en'); zeige('latten');
+    expect(screen.getByRole('status').textContent).toMatch(/\S+ \S+/);
+    expect(screen.getByRole('status').textContent).not.toBe(deutsch);
   });
   it('der Balken wächst mit dem eigenen Zug, bevor der Server antwortet', () => {
     zeige('latten');
@@ -138,11 +138,6 @@ describe('Tasten', () => {
     expect(gesendet).toHaveLength(2);
     expect(karte().dataset.gesperrt).toBeUndefined();
   });
-  it('Hebel mit links und rechts im Wechsel', () => {
-    zeige('hebel');
-    taste('ArrowLeft'); taste('ArrowLeft', { repeat: true }); taste('ArrowRight');
-    expect(gesendet.map((z) => z.spiel === 'hebel' && z.seite)).toEqual(['links', 'rechts']);
-  });
   it('Latten mit der Ziffer auf dem Brett, gezählt von links nach rechts', () => {
     zeige('latten');
     const namen = ziffern(AUFGABEN.latten.bretter), orte = [...namen].sort((a, b) => a.n - b.n).map((z) => z.ort[0]);
@@ -201,13 +196,6 @@ describe('Finger', () => {
     tippe([200, 20]);
     expect(gesendet).toHaveLength(1);
     expect(karte().dataset.regung).toMatch(/^gut/);
-  });
-  it('beim Hebel zählt die Hälfte der Karte; ein Knopfdruck ohne Zeiger geht auch', () => {
-    zeige('hebel');
-    tippe([100, 130]); tippe([200, 10]);
-    fireEvent.click(screen.getByRole('button', { name: 'Links' }), { detail: 0 });
-    fireEvent.click(screen.getByRole('button', { name: 'Links' }), { detail: 1 });
-    expect(gesendet.map((z) => z.spiel === 'hebel' && z.seite)).toEqual(['links', 'rechts', 'links']);
   });
   it('Latten: das falsche Brett wackelt, und das darüber zeigt sich', () => {
     zeige('latten');

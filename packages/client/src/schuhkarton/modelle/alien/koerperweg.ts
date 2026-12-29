@@ -6,7 +6,7 @@
  * Hausdach hinweg, das es nicht gibt. Gesucht wird auf einem Raster von einem Meter; gelaufen wird geradeaus zum fernsten Punkt des Wegs, der frei zu sehen
  * ist. Zeichnet nichts.
  */
-import { freieSicht, HOCHPLATTEN, INNEN, KLEINHAUS, MAUERN, MOEBEL } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { freieSicht, HOCHPLATTEN, INNEN, KARTON, MAUERN, MOEBEL, PAPPE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { AUSSENWAND, GARTENTUEREN, GRIFFIG, GRUND, HANDWAENDE, HINDERNISSE } from '@brauweg/schuhkarton-kern/jagd/grund';
 import type { Punkt, Rechteck } from '@brauweg/schuhkarton-kern/jagd/typen';
 
@@ -18,13 +18,15 @@ const LEIBRADIUS = 1.6;
 const SCHRITTHOCH = 1.5;
 /** Durch schmalere Türen passt sein Kopf nicht. */
 const KOPFBREIT = 6;
+/** Vom Schuhkarton bleibt es weiter weg als von Möbeln: Dort sitzt jemand darin und sähe seine Schuhspitze durch die Pappe kommen. */
+const KARTONRAND = PAPPE.dicke + 0.7;
 /**
- * Woran es außen herumgeht: Mauern, seine großen Möbel, die Tische und das kleine Haus. Woran die Menschen im Garten hochklettern müssen,
+ * Woran es außen herumgeht: Mauern, seine großen Möbel, die Tische und der Schuhkarton. Woran die Menschen im Garten hochklettern müssen,
  * das reicht ihm nur bis ans Knie: Darüber steigt es weg, sonst bliebe es an der ersten Hecke stehen, und nur sein Arm liefe weiter.
  */
 const IM_WEG: readonly Rechteck[] = [
   ...MAUERN, ...HOCHPLATTEN, ...MOEBEL.filter((m) => m.y > SCHRITTHOCH && m.art !== 'lampenstange' && m.art !== 'saeule' && m.art !== 'stuhlbein'),
-  { x: (KLEINHAUS.x0 + KLEINHAUS.x1) / 2, z: (KLEINHAUS.z0 + KLEINHAUS.z1) / 2, b: KLEINHAUS.x1 - KLEINHAUS.x0, t: KLEINHAUS.z1 - KLEINHAUS.z0 },
+  { x: (KARTON.x0 + KARTON.x1) / 2, z: (KARTON.z0 + KARTON.z1) / 2, b: KARTON.x1 - KARTON.x0 + 2 * KARTONRAND, t: KARTON.z1 - KARTON.z0 + 2 * KARTONRAND },
   ...MOEBEL.filter((m) => m.art === 'lampenstange'),
   ...HANDWAENDE, ...HINDERNISSE.filter((h) => h.y > SCHRITTHOCH && !GRIFFIG.has(h.art)),
   ...GARTENTUEREN.filter((t) => t.bis - t.von < KOPFBREIT).map((t) => { const quer = t.bei + (t.seite * AUSSENWAND) / 2, m = (t.von + t.bis) / 2, l = t.bis - t.von; return t.achse === 'x' ? { x: quer, z: m, b: AUSSENWAND, t: l } : { x: m, z: quer, b: l, t: AUSSENWAND }; }),

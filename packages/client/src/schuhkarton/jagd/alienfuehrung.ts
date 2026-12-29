@@ -4,28 +4,27 @@
  */
 import type { Object3D } from 'three';
 
-import { DINGE, DINGMASS, freieSicht } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DINGE, DINGMASS, freieSicht, PAPPE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import type { AlienSicht, DingStand, Punkt, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { ALIEN, SCHLAG } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import type { Alien, Jagdgesten } from './modelle/auswahl';
 import { HEBEHOEHE } from './modelle/dinge';
-import { GLASINNEN } from './modelle/glas';
 
 /** Was die Hand auf der Bühne anfassen kann. */
 export interface Buehne {
   figur(id: number): Object3D | null;
-  /** In welchem Glas die Figur jetzt sitzt. */
-  glasVon(id: number): Punkt | null;
+  /** Wo im Schuhkarton die Figur jetzt steht; `null`, wenn sie nicht darin ist. */
+  imKarton(id: number): Punkt | null;
   /** Höhe der obersten Fläche an dieser Stelle, ohne Wände. */
   hoeheUnter(p: Punkt): number;
 }
 
-/** Vom Loslassen über dem Glas bis die Figur darin steht. */
-const EINWURF = 1;
+/** Vom Loslassen über dem Schuhkarton bis die Figur darin steht. */
+const EINWURF = 0.75;
 const FEST = /^(greifen|fehlgriff|wehen|schlagen)/;
-/** So schnell gleitet die gezeigte Hand ihrem Ort nach (m/s); etwas flinker als im Kern, damit sie nie hinterherhinkt. */
-const HANDWEG = ALIEN.handTempo * 1.2;
+/** So schnell gleitet die gezeigte Hand ihrem Ort nach (m/s); etwas flinker als im Kern beim Zupacken, damit sie nie hinterherhinkt. */
+const HANDWEG = ALIEN.handTempo * ALIEN.sprint * 1.2;
 
 /**
  * Geht die Hand gleich über eine Mauer oder ist sie eben darüber hinweg, hebt sie sich über deren Oberkante. Der Server kennt nur ihren Ort am
@@ -43,7 +42,7 @@ export class Alienfuehrung {
 
   constructor(private readonly alien: Alien, private readonly gesten: Jagdgesten, private readonly buehne: Buehne) {}
 
-  /** Hängt die Figur an der Hand oder fällt gerade ins Glas? Dann stellt die Szene sie nicht hin. */
+  /** Hängt die Figur an der Hand oder fällt gerade in den Schuhkarton? Dann stellt die Szene sie nicht hin. */
   haelt(id: number): boolean { return this.ist === `mensch:${id}` || this.faellt.has(id); }
   /** Schwebt die Hand nur über dem Haus? */
   get ruht(): boolean { return this.ist === 'frei'; }
@@ -107,9 +106,9 @@ export class Alienfuehrung {
     // `heben` hält an, bis jemand es ablöst; danach schwebt die Hand wieder von selbst.
     if (war === 'heben') g.abbrechen();
     if (war === 'mensch') {
-      const glas = buehne.glasVon(id);
-      if (glas && buehne.figur(id)) {
-        g.einwerfen({ x: glas.x, y: GLASINNEN.boden, z: glas.z });
+      const platz = buehne.imKarton(id);
+      if (platz && buehne.figur(id)) {
+        g.einwerfen({ x: platz.x, y: 0, z: platz.z }, { rand: PAPPE.hoehe });
         this.faellt.set(id, this.uhr + EINWURF);
       } else g.abbrechen();
     }

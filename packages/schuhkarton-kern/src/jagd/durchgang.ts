@@ -4,17 +4,17 @@
  * Aktionen: { art: 'tun' } vor einem Durchgang. Ist er offen, geht es sofort los; den Weg führt ab da bewegung.ts (Lauffigur.gang).
  *   Ist er verriegelt und sind alle Schlüssel (kasten.ts) und sein Werkzeug (erkunden.ts) da, macht sich die Figur daran zu schaffen: tutAn = { art: 'ausgang', nr }, zustand 'knackt', bis sie losläuft oder er
  *   offen ist. Das Spiel dazu führt knacken.ts. Wer beim Aufgehen dabei ist, geht gleich hindurch, sonst bräuchte es genau im
- *   gefährlichsten Augenblick noch einen Druck.
- * Schreibt: durchgaenge (zustand, knackt), Mensch.gang/tutAn/zustand. Meldet: durchgang, ausgangOffen. Den Ausbruch meldet runde.ts, wenn
+ *   gefährlichsten Augenblick noch einen Druck. Der Weg aus dem Schuhkarton steht offen (karton.ts).
+ * Schreibt: durchgaenge (zustand, knackt), Mensch.gang/tutAn/zustand/unangreifbarBis. Meldet: durchgang, ausgangOffen. Den Ausbruch meldet runde.ts, wenn
  *   die Bewegung am anderen Ende ankommt, und das Entkommen, wenn jemand durch ein Gartentor läuft.
  * Ausgelost wird in start(): DURCHGANG.offenHaus Ausgänge lassen sich öffnen, der Rest ist vernagelt. Bodenbretter sind immer offen.
  */
-import { DURCHGAENGE } from './arena.js';
+import { DURCHGAENGE, gangDauer } from './arena.js';
 import { beginneGang } from './bewegung.js';
-import { alleSchluessel, hatWerkzeug, vorDurchgang } from './tun.js';
+import { gehtHindurch, kannKnacken, vorDurchgang } from './tun.js';
 import type { Aktion, Kontext, Mensch, RegelteilFabrik, Teilsicht } from './typen.js';
 import { menschAnSitz } from './welt.js';
-import { DURCHGANG } from './werte.js';
+import { DURCHGANG, MENSCH } from './werte.js';
 
 /** Welche wegfallen, damit `offen` übrig bleiben. */
 export function auslosen(nummern: readonly number[], offen: number, zufall: () => number): number[] {
@@ -30,6 +30,8 @@ export const durchgang: RegelteilFabrik = () => {
     f.knack = null;
     k.melde({ art: 'durchgang', mensch: f.id, durchgang: nr, rueck, x: f.x, y: f.y, z: f.z });
     beginneGang(f, nr, rueck);
+    // Wer aus dem Schuhkarton kommt, ist unterwegs und noch kurz danach nicht zu greifen: Sonst brauchte die Hand nur davor zu warten.
+    if (DURCHGAENGE[nr]!.karton) f.unangreifbarBis = k.welt.zeit + gangDauer(DURCHGAENGE[nr]!) + MENSCH.unangreifbar;
   }
 
   return {
@@ -60,9 +62,9 @@ export const durchgang: RegelteilFabrik = () => {
       const f = menschAnSitz(k.welt, sitz);
       if (aktion.art !== 'tun' || !f) return false;
       const vor = vorDurchgang(f), stand = vor && k.welt.durchgaenge[vor.nr]!;
-      if (!vor || !stand || stand.zustand === 'zu') return false;
-      if (stand.zustand === 'offen') { gehe(k, f, vor.nr, vor.rueck); return true; }
-      if (!alleSchluessel(k.welt.schluessel) || !hatWerkzeug(k.welt.werkzeuge, vor.nr)) return false;
+      if (!vor || !stand) return false;
+      if (gehtHindurch(vor, stand.zustand)) { gehe(k, f, vor.nr, vor.rueck); return true; }
+      if (!kannKnacken(vor.nr, stand.zustand, k.welt)) return false;
       f.tutAn = { art: 'ausgang', nr: vor.nr };
       f.zustand = 'knackt';
       return true;

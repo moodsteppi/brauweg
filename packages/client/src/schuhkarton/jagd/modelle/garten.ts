@@ -18,23 +18,23 @@ const LATTE: Anstrich = { farbe: '#f3e3bf', muster: 'dielen', linie: 1.1 };
 const ZAUN = 2.5;
 const von = (r: { x: number; z: number; b: number; t: number }): Kanten => ({ x0: r.x - r.b / 2, x1: r.x + r.b / 2, z0: r.z - r.t / 2, z1: r.z + r.t / 2 });
 
-/** Ein Stück Lattenzaun längs x, vorn ist +z: spitze Latten auf zwei Querbalken. */
-function zaunstueck(k: Bastler, lang: number, hoch: number, fein: boolean): void {
+/** Ein Stück Lattenzaun längs x, vorn ist +z: spitze Latten auf zwei Querbalken. Die Balken trägt es nur auf den `seiten`, die je einer sieht. */
+function zaunstueck(k: Bastler, lang: number, hoch: number, fein: boolean, seiten: readonly number[] = [1, -1]): void {
   // Der Zaun ist lang: Auf schwachen Geräten sind die Latten breiter, das spart dort fast die Hälfte.
   const n = Math.max(1, Math.round(lang / (fein ? 1.05 : 1.8))), b = lang / n, oben: P2[] = [];
   for (let i = n - 1; i >= 0; i--) { const x = -lang / 2 + i * b; oben.push([x + b - 0.05, hoch - 0.35], [x + b / 2, hoch], [x + 0.05, hoch - 0.35], ...(i ? [[x, hoch - 0.62] as P2] : [])); }
   k.bei(lage(0, 0, 0.06), () => k.platte([[-lang / 2, 0.06], [lang / 2, 0.06], ...oben], 0.12, LATTE, LATTE, { ...LATTE, linie: 0 }));
-  for (const s of [1, -1]) k.bei(lage(0, 0, s * 0.066, s > 0 ? 0 : Math.PI), () => {
+  for (const s of seiten) k.bei(lage(0, 0, s * 0.066, s > 0 ? 0 : Math.PI), () => {
     for (let i = 1; i < n; i++) k.linie([-lang / 2 + i * b, 0.06, 0], [-lang / 2 + i * b, hoch - 0.62, 0], 1.2);
     for (const y of [0.5, hoch - 1.05]) k.bei(lage(0, y, 0.05), () => k.brett(lang, 0.24, 0.1, { ...HOLZ, linie: 1 }));
   });
 }
 /** Von a nach b auf der Linie des Zauns, die Lücken der Tore ausgelassen. */
-function zaunreihe(k: Bastler, fein: boolean, achse: 'x' | 'z', bei: number, von: number, bis: number, luecken: readonly (readonly [number, number])[]): void {
+function zaunreihe(k: Bastler, fein: boolean, achse: 'x' | 'z', bei: number, von: number, bis: number, luecken: readonly (readonly [number, number])[], seiten?: readonly number[]): void {
   let ab = von;
   for (const [a, b] of [...luecken, [bis, bis] as const]) {
     const n = Math.max(1, Math.ceil((a - ab) / 5.4)), l = (a - ab) / n;
-    for (let i = 0; i < n; i++) { const m = ab + (i + 0.5) * l; k.bei(achse === 'x' ? lage(bei, 0, m, R) : lage(m, 0, bei), () => zaunstueck(k, l, ZAUN, fein)); }
+    for (let i = 0; i < n; i++) { const m = ab + (i + 0.5) * l; k.bei(achse === 'x' ? lage(bei, 0, m, R) : lage(m, 0, bei), () => zaunstueck(k, l, ZAUN, fein, seiten)); }
     ab = b;
   }
 }
@@ -112,7 +112,7 @@ function hindernis(k: Bastler, h: Hindernis, z: Zufall, ecken: number): void {
         for (let i = 0; i < n; i++) k.bei(lage(-lang / 2 + (i + 0.5) * l, 0, 0), () => {
           k.quader(l, h.y, tief, { farbe: GRAS[(i + 1) % 3]!, muster: 'stift', gross: 2, linie: 1.3 }, 0.03, z);
           for (const s of [1, -1]) k.bei(lage(0, 0, s * (tief / 2 + 0.03), s > 0 ? 0 : Math.PI), () => {
-            for (let j = 0; j < (ecken > 10 ? 5 : 2); j++) k.bogen((z() - 0.5) * (l - 0.5), 0.2 + z() * (h.y - 0.6), 0.17, FARBE.laubTief, 2.2, 0.4, 2.7, 3);
+            for (let j = 0; j < (ecken > 10 ? 3 : 2); j++) k.bogen((z() - 0.5) * (l - 0.5), 0.2 + z() * (h.y - 0.6), 0.17, FARBE.laubTief, 2.2, 0.4, 2.7, 3);
             for (let j = 0; j < 3; j++) k.bei(lage((z() - 0.5) * (l - 0.5), 0.4 + z() * (h.y - 0.9), 0.01), () => k.blatt(kreis(0.14, 6), { farbe: BLUETEN[(i + j) % 4]! }));
           });
         });
@@ -140,10 +140,10 @@ function hindernis(k: Bastler, h: Hindernis, z: Zufall, ecken: number): void {
         griffig(k, lang, tief, h.y, false);
         break;
       }
-      case 'stein': k.drehkoerper([[h.b * 0.52, 0], [h.b * 0.5, h.y * 0.75], [h.b * 0.42, h.y], [0, h.y]], ecken > 10 ? 10 : 7, { farbe: z() < 0.5 ? '#c3c1b4' : '#b0b4ac', muster: 'stift', linie: 1.2 }, 0.5); break;
+      case 'stein': k.drehkoerper([[h.b * 0.52, 0], [h.b * 0.5, h.y * 0.75], [h.b * 0.42, h.y], [0, h.y]], ecken > 10 ? 8 : 6, { farbe: z() < 0.5 ? '#c3c1b4' : '#b0b4ac', muster: 'stift', linie: 1.2 }, 0.5); break;
       case 'topf': {
         const r = h.b / 2;
-        k.drehkoerper([[r * 0.68, 0], [r * 0.92, h.y * 0.72], [r, h.y * 0.74], [r, h.y], [r * 0.84, h.y], [r * 0.8, h.y - 0.1], [0, h.y - 0.1]], ecken > 10 ? 12 : 8, { farbe: FARBE.terrakotta, muster: 'stift', linie: 1.2 }, 0.5);
+        k.drehkoerper([[r * 0.68, 0], [r * 0.92, h.y * 0.72], [r, h.y * 0.74], [r, h.y], [r * 0.84, h.y], [r * 0.8, h.y - 0.1], [0, h.y - 0.1]], ecken > 10 ? 10 : 8, { farbe: FARBE.terrakotta, muster: 'stift', linie: 1.2 }, 0.5);
         for (let i = 0; i < 5; i++) { const w = i * 1.257 + z(); k.bei(lage(Math.sin(w) * r * 0.4, h.y - 0.1, Math.cos(w) * r * 0.4, w, 0.5), () => k.blatt([[-0.05, 0], [0.05, 0], [0.14, 0.3], [0, 0.6], [-0.14, 0.3]], { farbe: GRAS[i % 3]!, muster: 'stift', linie: 0.9 })); }
       }
     }
@@ -154,7 +154,7 @@ function hindernis(k: Bastler, h: Hindernis, z: Zufall, ecken: number): void {
 function baum(k: Bastler, x: number, z: number, g: number, ecken: number): void {
   k.bei(lage(x, 0, z, x + z), () => {
     k.drehkoerper([[0.7 * g, -0.1], [0.45 * g, 2 * g], [0.4 * g, 5 * g]], 7, { farbe: FARBE.holzTief, muster: 'dielen', linie: 1.3 });
-    for (const [dx, y, dz, r, f] of [[0, 7.2, 0, 2.9, 0], [1.9, 5.6, 0.8, 2, 1], [-1.8, 5.8, -0.5, 2.1, 2]] as const) k.bei(lage(dx * g, y * g, dz * g), () => k.kugel(r * g, Math.min(ecken, 9), { farbe: GRAS[f], muster: 'stift', gross: 3, linie: 1.4 }));
+    for (const [dx, y, dz, r, f] of [[0, 7.2, 0, 2.9, 0], [1.9, 5.6, 0.8, 2, 1], [-1.8, 5.8, -0.5, 2.1, 2]] as const) k.bei(lage(dx * g, y * g, dz * g), () => k.kugel(r * g, ecken > 10 ? 8 : 6, { farbe: GRAS[f], muster: 'stift', gross: 3, linie: 1.4 }));
   });
 }
 
@@ -181,9 +181,10 @@ export function baueGarten({ k, boden, fest }: Abteil, z: Zufall, fein: boolean)
   k.an(fest, () => {
     for (const h of HINDERNISSE) hindernis(k, h, z, ecken);
     const luecke = (nr: number): readonly [number, number] => { const t = GARTENTORE[nr]!; return [t.von - 0.44, t.bis + 0.44]; };
-    zaunreihe(k, fein, 'x', GRUND.x0, GRUND.z0, GRUND.z1, [luecke(0)]);
-    zaunreihe(k, fein, 'z', GRUND.z0, GRUND.x0, GRUND.x1, [luecke(1)]);
-    zaunreihe(k, fein, 'x', GRUND.x1, GRUND.z0, GRUND.z1, [luecke(2)]);
+    // Von außen sieht man den Zaun nur im Süden: Von dort schaut das Alien herein.
+    zaunreihe(k, fein, 'x', GRUND.x0, GRUND.z0, GRUND.z1, [luecke(0)], [1]);
+    zaunreihe(k, fein, 'z', GRUND.z0, GRUND.x0, GRUND.x1, [luecke(1)], [1]);
+    zaunreihe(k, fein, 'x', GRUND.x1, GRUND.z0, GRUND.z1, [luecke(2)], [-1]);
     zaunreihe(k, fein, 'z', GRUND.z1, GRUND.x0, UMRISS.x0, []);
     zaunreihe(k, fein, 'z', GRUND.z1, UMRISS.x1, GRUND.x1, []);
     for (const t of GARTENTORE) tor(k, fein, () => k.an(boden, () => k.bei(amBoden(0, 0.012, 1.7), () => {
@@ -191,7 +192,7 @@ export function baueGarten({ k, boden, fest }: Abteil, z: Zufall, fein: boolean)
       for (const y of [-0.65, 0.05]) k.zug([[-0.6, y], [0, y + 0.6], [0.6, y]], FARBE.laubTief, 7, 0.01);
     })), t);
     // Hinter dem Zaun: hohes Gras und Bäume. Dorthin will man.
-    for (let i = 0; i < (fein ? 90 : 46); i++) {
+    for (let i = 0; i < (fein ? 64 : 40); i++) {
       const w = z() * 236, d = 0.9 + z() ** 2 * 9, [x, zz] = w < 98 ? [GRUND.x0 + w, GRUND.z0 - d] : w < 159 ? [GRUND.x0 - d, GRUND.z0 + w - 98] : [GRUND.x1 + d, GRUND.z0 + Math.min(60, w - 159)];
       if (GARTENTORE.some((t) => { const m = tormitte(t); return Math.hypot(x - m.x, zz - m.z) < 4.5; })) continue;
       k.bei(lage(x, -0.04, zz, z() * 6.28), () => { for (let j = 0; j < 3; j++) k.bei(lage((j - 1) * 0.22, 0, (z() - 0.5) * 0.3, z() * 1.2 - 0.6, 0.12 + z() * 0.2, (j - 1) * -0.2), () => { const h = 1 + z() * 1.3; k.blatt([[-0.09, 0], [0.09, 0], [0.07, h * 0.6], [0, h], [-0.07, h * 0.6]], { farbe: GRAS[(i + j) % 3]!, muster: 'stift', linie: 0.9 }); }); });

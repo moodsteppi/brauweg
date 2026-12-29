@@ -140,7 +140,7 @@ describe('Anschluss', () => {
     flaeche.getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 300 }) as DOMRect;
     const j = starteJagd({ flaeche, rolle: 'mensch', guete: 'niedrig', ablauf, klang: false }), s = szenen[0]! as unknown as { zeigtAuf: ReturnType<typeof vi.fn>; laufziel: object | null };
     s.zeigtAuf = vi.fn(() => ({ boden: { x: 9, z: 5 }, weit: 4 }));
-    Object.defineProperty(ablauf.vorhersage, 'stand', { get: () => ({ x: 5, y: 0, z: 5, zustand: 'steht', imGlas: null }) });
+    Object.defineProperty(ablauf.vorhersage, 'stand', { get: () => ({ x: 5, y: 0, z: 5, zustand: 'steht' }) });
     window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' })); expect(ablauf.richtung()).not.toEqual({ x: 0, z: 0 });
     setzeSteuerung('alien', 'stick'); expect(ablauf.richtung()).not.toEqual({ x: 0, z: 0 });
     setzeSteuerung('mensch', 'finger'); expect(ablauf.richtung()).toEqual({ x: 0, z: 0 }); expect(flaeche.querySelector('.sk-stick')).toBeNull();

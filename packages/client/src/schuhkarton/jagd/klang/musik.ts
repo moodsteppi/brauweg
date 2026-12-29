@@ -157,12 +157,12 @@ export class Stufenwahl {
   private stufe: 'ruhig' | 'jagd' | 'endspurt' = 'ruhig';
   private gefahrUm = -Infinity;
 
-  waehle(naehe: number, imGlas: boolean, endspurt: boolean, um: number): 'ruhig' | 'jagd' | 'endspurt' {
+  waehle(naehe: number, gefangen: boolean, endspurt: boolean, um: number): 'ruhig' | 'jagd' | 'endspurt' {
     if (endspurt) this.stufe = 'endspurt';
     // Nach dem Endspurt kommt nur eine neue Runde, und die beginnt ruhig.
     else if (this.stufe === 'endspurt') { this.stufe = 'ruhig'; this.gefahrUm = -Infinity; }
     if (this.stufe === 'endspurt') return this.stufe;
-    if (naehe >= JAGD_AB || imGlas) { this.stufe = 'jagd'; this.gefahrUm = um; }
+    if (naehe >= JAGD_AB || gefangen) { this.stufe = 'jagd'; this.gefahrUm = um; }
     else if (naehe >= RUHE_UNTER) this.gefahrUm = um;
     else if (um - this.gefahrUm >= RUHE_NACH) this.stufe = 'ruhig';
     return this.stufe;

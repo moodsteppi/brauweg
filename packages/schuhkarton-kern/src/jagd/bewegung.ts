@@ -26,9 +26,9 @@ export type Vorfall =
 export interface Schritt { figur: Lauffigur; vorfaelle: Vorfall[] }
 
 /** Diese Figuren führt ein Regelteil, die Bewegung fasst sie nicht an. */
-const GEFUEHRT: ReadonlySet<MenschZustand> = new Set(['zappelt', 'im_glas', 'jubelt']);
+const GEFUEHRT: ReadonlySet<MenschZustand> = new Set(['zappelt', 'jubelt']);
 /** Diese Zustände bleiben, bis die Figur losläuft oder springt. */
-const GEBUNDEN: ReadonlySet<MenschZustand> = new Set(['befreit', 'knackt']);
+const GEBUNDEN: ReadonlySet<MenschZustand> = new Set(['knackt']);
 export const wirdGefuehrt = (f: { zustand: MenschZustand }): boolean => GEFUEHRT.has(f.zustand);
 
 const EPS = 1e-6;
@@ -161,15 +161,19 @@ function beginneHochzug(f: Lauffigur, nach: Punkt3): void {
 
 // ---------------------------------------------------------------- Klettern
 
-/** Die griffige Wand, auf die sie zuläuft und die höher reicht, als ihre Arme kommen: die Richtung dorthin. */
-function griffBei(f: Lauffigur, richtung: Punkt, fest: readonly Flaeche[]): Punkt | null {
+/** Hängt hier etwas über ihr, bevor `bis` erreicht ist, etwa die Tischplatte über der Innenseite eines Tischbeins? */
+const unterDach = (f: Punkt3, bis: number, fest: readonly Flaeche[]): boolean =>
+  fest.some((d) => { const u = unterkante(d); return u >= f.y + MENSCH.hoehe - EPS && u < bis - EPS && kreisGegen(f.x, f.z, MENSCH.radius - 1e-3, d) !== null; });
+/** Die griffige Wand, auf die sie zuläuft und die höher reicht, als ihre Arme kommen: die Richtung dorthin, und wievielmal so schnell wie an der Hecke es hinaufgeht. */
+function griffBei(f: Lauffigur, richtung: Punkt, fest: readonly Flaeche[]): (Punkt & { flink: number }) | null {
   const r = MENSCH.radius + KANTE.naehe;
   for (const k of fest) {
     if (!k.griffig || k.y <= f.y + KANTE.arme || unterkante(k) > f.y + EPS) continue;
     const dx = klemme(f.x, k.x - k.b / 2, k.x + k.b / 2) - f.x, dz = klemme(f.z, k.z - k.t / 2, k.z + k.t / 2) - f.z, d = Math.hypot(dx, dz);
     // Nur vor einer Seite, nicht um die Ecke herum: Dort fände sie oben keinen Platz.
-    if (d < EPS || d > r || (Math.abs(dx) > EPS && Math.abs(dz) > EPS) || (dx * richtung.x + dz * richtung.z) / d < KLETTERN.gerade) continue;
-    return { x: dx / d + 0, z: dz / d + 0 };
+    if (d < EPS || d > r || (Math.abs(dx) > EPS && Math.abs(dz) > EPS) || (dx * richtung.x + dz * richtung.z) / d < (k.griffig > 1 ? KLETTERN.geradeImHaus : KLETTERN.gerade)) continue;
+    if (unterDach(f, k.y, fest)) continue;
+    return { x: dx / d + 0, z: dz / d + 0, flink: k.griffig };
   }
   return null;
 }
@@ -201,7 +205,8 @@ function klettern(f: Lauffigur, wand: Kletterhalt, lenkung: Punkt, zieht: boolea
     springe(f, vorfaelle);
     return;
   }
-  if (f.sprungWunsch > 0 || !griffBei(f, wand, fest)) {
+  const griff = f.sprungWunsch > 0 ? null : griffBei(f, wand, fest);
+  if (!griff) {
     const ab = f.sprungWunsch > 0 ? KLETTERN.abstoss : 0;
     fallenLassen(f);
     f.vx = -wand.x * ab;
@@ -217,7 +222,7 @@ function klettern(f: Lauffigur, wand: Kletterhalt, lenkung: Punkt, zieht: boolea
   if (zieht) ziehe(wand);
   const mehr = Math.min(wand.schwung, KLETTERN.zug.tempo * dt);
   wand.schwung = wand.schwung - mehr < EPS ? 0 : wand.schwung - mehr;
-  f.y += Math.max(0, hin) * KLETTERN.hinauf * dt + mehr;
+  f.y += Math.max(0, hin) * KLETTERN.hinauf * griff.flink * dt + mehr;
   const p = freigeschoben(f.x + wand.z * quer * KLETTERN.seite * dt, f.y, f.z - wand.x * quer * KLETTERN.seite * dt, MENSCH.stufeLuft, fest);
   // Zur Seite nur, solange dort noch Wand ist.
   if (p && griffBei({ ...f, ...p }, wand, fest)) { f.x = p.x; f.z = p.z; }
@@ -351,7 +356,7 @@ function gehenUndFallen(f: Lauffigur, lenkung: Punkt, fest: readonly Flaeche[], 
   const richtung = { x: lenkung.x / l, z: lenkung.z / l };
   // An der Hecke hält man sich einfach fest, indem man dagegenläuft; im Sprung erst, wenn es nicht mehr hinaufgeht, sonst verschenkte man das Stück.
   const wand = f.liegt === 0 && f.vy <= 0 && (f.amBoden || f.kanteBis >= f.y) ? griffBei(f, richtung, fest) : null;
-  if (wand) { f.klettert = { ...wand, seit: 0, schwung: 0, folge: 0 }; f.amBoden = false; f.vx = f.vz = f.vy = 0; f.nachsicht = 0; f.tempo = 0; return; }
+  if (wand) { f.klettert = { x: wand.x, z: wand.z, seit: 0, schwung: 0, folge: 0 }; f.amBoden = false; f.vx = f.vz = f.vy = 0; f.nachsicht = 0; f.tempo = 0; return; }
   if (f.amBoden) return;
   const kante = kanteBei(f, richtung, f.y + MENSCH.stufeLuft, Math.min(f.kanteBis, f.y + KANTE.arme), fest);
   // Wer noch genug Schwung hat, springt einfach hinauf; das ist schneller als hochziehen.

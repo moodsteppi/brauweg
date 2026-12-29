@@ -80,6 +80,8 @@ export class Spielablauf {
   private gezogen = false;
   private gezappelt = -Infinity;
   private zeit = 0;
+  /** Wo die eigene Hand gerade zu sehen ist. */
+  private handOrt: Punkt | null = null;
   private spielNr = 0;
   private knackNr = 0;
   private frisch = true;
@@ -96,6 +98,7 @@ export class Spielablauf {
     this.uhr.neu();
     this.vorhersage.neu();
     this.hand.neu();
+    this.handOrt = null;
     this.allesLos();
     this.spielNr = this.knackNr = 0;
     this.frisch = true;
@@ -127,7 +130,7 @@ export class Spielablauf {
   springen(an: boolean): void {
     if (an && !this.gedrueckt) {
       const ich = this.ich();
-      if (ich && (ich.zustand === 'zappelt' || ich.imGlas !== null)) {
+      if (ich && ich.zustand === 'zappelt') {
         if (this.zeit - this.gezappelt < ZAPPEL_PAUSE) return;
         this.gezappelt = this.zeit;
         this.senden({ art: 'zappeln' });
@@ -140,7 +143,7 @@ export class Spielablauf {
   }
   /** Ein Zug an der Hecke. Wie ein Sprung bis zum nächsten Takt gemerkt; sonst bewirkt er nichts. */
   ziehe(): void { this.gezogen = true; }
-  /** Ein Druck genügt. Zum Knacken und Befreien öffnet sich danach ein kurzes Spiel; wer weitergeht, bricht es ab. */
+  /** Ein Druck genügt. Zum Knacken öffnet sich danach ein kurzes Spiel; wer weitergeht, bricht es ab. */
   tun(): void { this.senden({ art: 'tun' }); }
   /** Vom Riegel ablassen und still davor stehen bleiben. */
   lasse(): void { this.senden({ art: 'lassen' }); }
@@ -151,6 +154,8 @@ export class Spielablauf {
   loslassen(): void { this.hand.loslassen(); }
   /** Einmal getippt: dorthin und zupacken, mit voller Hand dorthin und abstellen. */
   greife(p: Punkt): void { if (this.handFrei) this.senden({ art: 'greifen', ...this.hand.greife(p, this.haeltEtwas) }); }
+  /** Für den großen Knopf: zupacken, wo die Hand ist. Wen sie im Kreis hat oder welches Ding unter ihr steht, entscheidet der Kern; mit voller Hand stellt sie dort ab. */
+  greifeHier(): void { if (this.handOrt) this.greife(this.handOrt); }
   /** Mit der Faust auf den Boden, dort, wo die Hand gerade ist. */
   schlage(): void {
     if (!this.handFrei) return;
@@ -166,13 +171,11 @@ export class Spielablauf {
     if (this.sicht?.alien.pflicht?.stufe !== 'weg') return;
     this.senden({ art: 'spiel', nr: ++this.spielNr, zug });
   }
-  /** Ein Zug beim Knacken oder Befreien; gibt seine Nummer zurück. Sie steigt über alle Schlösser hinweg weiter. */
+  /** Ein Zug beim Knacken; gibt seine Nummer zurück. Sie steigt über alle Schlösser hinweg weiter. */
   knackzug(zug: KnackZug): number {
     this.senden({ art: 'knack', nr: ++this.knackNr, zug });
     return this.knackNr;
   }
-  /** Ein Schlag von innen gegen das Glas, `um` ist die Serverzeit auf der Karte. */
-  glasschlag(stelle: number, um: number): void { this.senden({ art: 'glasschlag', stelle, um }); }
   allesLos(): void { this.gedrueckt = this.gemerkt = this.gezogen = false; }
 
   /** Kann das Alien seine Hand gerade steuern? */
@@ -201,6 +204,7 @@ export class Spielablauf {
       this.hand.schiebe(this.richtung(), dt);
       hand = this.hand.bild(dt, { x: mische(a.hand.x, n.hand.x, b.t), z: mische(a.hand.z, n.hand.z, b.t) }, n, this.senden);
     }
+    this.handOrt = hand;
     const frisch = this.frisch;
     this.frisch = false;
     return { ...b, neu, eigen, hand, fort, frisch };

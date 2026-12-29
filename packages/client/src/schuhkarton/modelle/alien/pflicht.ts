@@ -19,7 +19,7 @@ export interface PflichtAngaben {
   spiel: SpielArt;
 }
 
-/** Dorthin schaut es beim Werkeln: Kasten, Schrank und Regal stehen an der hinteren Wand, Zeile und Werkbank rechts; Lampe, Tonnen, Tellerbord und Katze stehen schräg dazu neben einer Tür. */
+/** Dorthin schaut es beim Werkeln: Kasten, Schrank und Regal stehen an der hinteren Wand, Zeile und Kommode rechts; Lampe, Tonnen, Tellerbord und Katze stehen schräg dazu neben einer Tür. */
 const SCHAUT: Record<SpielArt, number> = {
   kabel: Math.PI, socken: Math.PI, kessel: Math.PI / 2, suppe: Math.PI / 2, fliege: 2.27, rohr: Math.PI / 2, muell: -2.6, katze: 0.65, teller: -2.42, buecher: Math.PI, lampe: Math.PI / 2, schalter: Math.PI,
 };

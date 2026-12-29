@@ -136,9 +136,9 @@ function MenschSeite({ danachSpiel, onNochmal, onFertig }: Seite): ReactNode {
     return () => { window.removeEventListener('keydown', runter); window.removeEventListener('keyup', hoch); window.removeEventListener('blur', weg); };
   }, []);
 
-  const tat = u.tat(), stelle = u.ausgang ? null : u.stelle, stick = eingabe.current.stick, ton: Ton = u.zuruf ? (u.zuruf.text === 'istWeg' ? 'gross' : u.zuruf.text === 'gehoert' || u.zuruf.text === 'gequietscht' ? 'warnung' : 'wichtig') : u.aufgabe === 'stillhalten' ? 'wichtig' : 'ruhig';
+  const tat = u.tat(), stelle = u.ausgang ? null : u.stelle, stick = eingabe.current.stick, ton: Ton = u.zuruf ? (u.zuruf.text === 'gehoert' || u.zuruf.text === 'gequietscht' ? 'warnung' : 'wichtig') : u.aufgabe === 'verstecken' ? 'gross' : u.aufgabe === 'stillhalten' ? 'wichtig' : 'ruhig';
   // Beim Knacken steht der Satz auf der Karte, und unterwegs gibt es nichts zu tun.
-  const satz = stelle || u.gang ? '' : u.zuruf ? t(`schuhkarton.jagd.${u.zuruf.text === 'istWeg' ? 'hinweis.istWeg' : `uebung.${u.zuruf.text}`}`) : t(`schuhkarton.jagd.uebung.${u.aufgabe}`);
+  const satz = stelle || u.gang ? '' : u.klettert ? t('schuhkarton.jagd.hinweis.klettern') : t(`schuhkarton.jagd.uebung.${u.zuruf?.text ?? u.aufgabe}`);
   return (
     <Rahmen rolle="mensch" n={u.n} von={u.aufgaben.length} zeit={u.zeit} ausgang={u.ausgang} danachSpiel={danachSpiel} onNochmal={onNochmal} onFertig={onFertig} satz={satz} ton={ton}>
       <div ref={buehne} className="skj-buehne" role="img" aria-label={t('schuhkarton.jagd.uebung.buehne')}
@@ -156,7 +156,7 @@ function MenschSeite({ danachSpiel, onNochmal, onFertig }: Seite): ReactNode {
       {!u.ausgang && !stelle && (
         <div className="skj-ebene">
           {!mitFinger && <Stickbild dx={stick?.dx ?? 0} dy={stick?.dy ?? 0} />}
-          <MenschKnoepfe mensch={{ tat, frei: tat.art !== 'unterwegs' }} onTun={tun} onSpringen={springen} />
+          <MenschKnoepfe mensch={{ tat, frei: tat.art !== 'unterwegs' }} zug={u.zug} onTun={tun} onSpringen={springen} />
         </div>
       )}
     </Rahmen>
@@ -180,13 +180,13 @@ function AlienSeite({ danachSpiel, onNochmal, onFertig }: Seite): ReactNode {
   useLauf((dt) => u.schritt(dt));
   useWeiter(u.n);
   const spuere = (tu: () => void) => (): void => { fuehle('halten'); tu(); };
-  const greifen = spuere(() => { if (u.davor) u.repariere(); else u.greifeNaechsten(); }), schlag = spuere(() => u.schlage()), horchen = spuere(() => u.horche());
+  const greifen = spuere(() => { if (u.davor) u.repariere(); else u.greifeHier(); }), schlag = spuere(() => u.schlage()), horchen = spuere(() => u.horche());
   const tasten = useRef<Tasten | null>(null);
   tasten.current = { tun: greifen, springen: (an) => { if (an) schlag(); }, horchen, karte: () => undefined, zurueck: onFertig, ziffer: () => false };
   useEffect(() => verbindeTasten(() => tasten.current!), []);
   return (
     <Rahmen rolle="alien" n={u.n} von={u.aufgaben.length} zeit={u.zeit} ausgang={u.ausgang} danachSpiel={danachSpiel} onNochmal={onNochmal} onFertig={onFertig}
-      satz={t(`schuhkarton.jagd.uebung.${u.aufgabe}`)} ton="ruhig">
+      satz={t(`schuhkarton.jagd.uebung.${u.satz}`)} ton="ruhig">
       <AlienBuehne u={u} />
       {!u.ausgang && (
         <div className="skj-ebene" data-aufgabe={u.aufgabe}>

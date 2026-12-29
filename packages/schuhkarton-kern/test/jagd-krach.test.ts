@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DINGE, DINGMASS, DURCHGAENGE, GLAESER, INNEN, KAESTEN, KASTENMASS, LACHEN, MAUERN, MOEBEL, SCHNEE, STARTPLAETZE, STATIONEN, STREICHE, WAENDE, istFrei } from '../src/jagd/arena.js';
+import { DINGE, DINGMASS, DURCHGAENGE, INNEN, KAESTEN, KARTONWAENDE, KASTENMASS, LACHEN, MAUERN, MOEBEL, SCHNEE, STARTPLAETZE, STATIONEN, STREICHE, istFrei, unterkante } from '../src/jagd/arena.js';
 import { KRACHMACHER, RICHTUNGEN, aufKrach, grobeRichtung, krachBei, richtungsWinkel, type Krachmacher } from '../src/jagd/krach.js';
 import type { Runde } from '../src/jagd/runde.js';
+import { LOECHER } from '../src/jagd/tunnel.js';
 import type { Mensch, Punkt } from '../src/jagd/typen.js';
 import { versetze } from '../src/jagd/welt.js';
 import { DT, KRACH, KRACHARTEN, MENSCH } from '../src/jagd/werte.js';
@@ -38,11 +39,13 @@ test('sie liegen in allen vier Zimmern, von jeder Art gibt es welche, und keiner
   for (const k of KRACHMACHER) {
     const u = vom(k), was = `${k.art} ${k.x} ${k.z}`;
     assert.ok(u.x0 >= INNEN.x0 && u.x1 <= INNEN.x1 && u.z0 >= INNEN.z0 && u.z1 <= INNEN.z1, was);
-    for (const m of [...MOEBEL, ...WAENDE, ...(k.art === 'glocke' ? [] : MAUERN)]) assert.ok(!beruehrt(u, umriss(m, m.b, m.t)), `${was} in ${m.id}`);
+    for (const m of [...MOEBEL.filter((f) => unterkante(f) === 0), ...KARTONWAENDE, ...(k.art === 'glocke' ? [] : MAUERN)]) assert.ok(!beruehrt(u, umriss(m, m.b, m.t)), `${was} in ${m.id}`);
     for (const d of DINGE) assert.ok(!beruehrt(u, umriss(d, DINGMASS[d.art].b, DINGMASS[d.art].t)), `${was} unter ${d.art}`);
     for (const c of KAESTEN) assert.ok(!beruehrt(u, umriss(c, KASTENMASS.b, KASTENMASS.t), 0.7), `${was} vor einem Kästchen`);
-    for (const p of [...GLAESER, ...STARTPLAETZE, ...STREICHE, ...Object.values(STATIONEN), ...DURCHGAENGE.flatMap((d) => [d.a, d.b])]) assert.ok(!aufKrach(k, p.x, p.z, 0.3), `${was} bei ${p.x} ${p.z}`);
+    for (const p of [...STARTPLAETZE, ...STREICHE, ...Object.values(STATIONEN), ...DURCHGAENGE.flatMap((d) => [d.a, d.b])]) assert.ok(!aufKrach(k, p.x, p.z, 0.3), `${was} bei ${p.x} ${p.z}`);
     for (const l of [...LACHEN, ...SCHNEE]) assert.ok(k.art === 'glocke' || Math.hypot((k.x - l.x) / l.rx, (k.z - l.z) / l.rz) > 1, `${was} in einem Fleck`);
+    // Wer aus einem Loch steigt, soll nicht gleich darin stehen.
+    for (const l of LOECHER) assert.ok(!aufKrach(k, l.x, l.z, 0.5), `${was} über dem Loch bei ${l.x} ${l.z}`);
     for (const o of KRACHMACHER) assert.ok(o.nr <= k.nr || !beruehrt(u, vom(o)), `${was} auf ${o.art}`);
   }
 });

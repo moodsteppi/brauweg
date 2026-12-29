@@ -2,14 +2,16 @@
  * Die zwei Kameras der Fangjagd. Nur Rechnen: kein three.js, kein Browser, damit jede Regel hier geprüft werden kann.
  *
  * Mensch: schräg von hinten und frei drehbar, sie schwenkt beim Laufen sanft nach. Wände halten sie nicht auf: Was zwischen ihr und
- * der Figur steht, nimmt `freiblick.ts` weg. Im kleinen Haus stünde sie sonst ständig an einer Wand und kröche der Figur in den Nacken.
+ * der Figur steht, nimmt `freiblick.ts` weg. Im Schuhkarton stünde sie sonst ständig an der Pappe und kröche der Figur in den Nacken.
  * Kommt das Alien nahe, zieht es den Blick sacht zu sich hin; wer selbst dreht, hat Vorrang, und solange sein Finger liegt, ganz allein.
  * Alien: folgt der Hand; wie breit ihr Bild ist, hängt am Seitenverhältnis. Herausgezoomt zeigt sie alle vier Zimmer.
  * Wackeln: Erschütterungen legen sich über beide.
  */
-import { dingFlaeche, FEST, GRUND, INNEN, klemme, liegtUeber, obersteFlaeche } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { dingFlaeche, FEST, GRUND, HOCHPLATTEN, INNEN, KARTONWAENDE, klemme, liegtUeber, obersteFlaeche } from '@brauweg/schuhkarton-kern/jagd/arena';
 import type { DingStand, Flaeche, Punkt, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { MENSCH } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { ALIEN, MENSCH } from '@brauweg/schuhkarton-kern/jagd/werte';
+
+import { KARTONSCHNITT } from './modelle/karton';
 
 export interface Kameralage {
   ort: Punkt3;
@@ -295,24 +297,38 @@ const RANDNAH = 4;
 const zwischen = (w: number, a: number, b: number): number => (a > b ? (a + b) / 2 : klemme(w, a, b));
 
 /**
- * Nur, worüber die Hand auch schwebt. Mauern und alles Hohe sind für das Alien abgeschnitten, Tischplatten hoch über den Menschen sieht es
- * gar nicht: Darauf zeigt niemand.
+ * Nur, worüber die Hand auch schwebt. Mauern und alles Hohe sind für das Alien abgeschnitten, und durch Tischplatten schaut es hindurch: Auf
+ * die zeigt es erst, wenn oben jemand steht (`plattenUnter`).
  */
 const MOEBELOBEN = FEST.filter((f) => obersteFlaeche(f.x, f.z, [f]) !== null);
+/** Die Pappe des Schuhkartons nur so hoch, wie das Alien sie sieht. Sonst träfe sein Finger auf dem Boden dahinter einen Rand, der gar nicht zu sehen ist, und die Hand spränge dorthin. */
+const MIT_SCHNITT: readonly Flaeche[] = MOEBELOBEN.map((f) => (KARTONWAENDE.includes(f) ? { ...f, y: KARTONSCHNITT, dicke: KARTONSCHNITT } : f));
 /**
  * Worauf das Alien zeigen kann: Möbel und alles, was gerade steht. Anders als beim Stoßen (`festmacher`) zählen auch Büsche und
- * Kartons, sonst griffe die Hand hinter ihnen auf den Boden. Je Gerät einmal: Gemerkt wird die Liste zum letzten Stand.
+ * Kartons, sonst griffe die Hand hinter ihnen auf den Boden. Für die Menschen (`ganz`) ist der Schuhkarton so hoch, wie er ist: Dort muss die Hand
+ * über den Rand. Je Gerät einmal: Gemerkt wird die Liste zum letzten Stand.
  */
-export function zeigeflaechen(): (dinge: readonly DingStand[]) => readonly Flaeche[] {
-  let da: readonly DingStand[] | null = null, liste: readonly Flaeche[] = MOEBELOBEN;
-  return (dinge) => {
-    if (dinge === da) return liste;
-    da = dinge;
-    return (liste = [...MOEBELOBEN, ...dinge.filter((d) => d.lage === 'steht').map((d) => dingFlaeche(d.nr, d))]);
+export function zeigeflaechen(ganz = false): (dinge: readonly DingStand[], menschen: readonly Punkt3[]) => readonly Flaeche[] {
+  const fest = ganz ? MOEBELOBEN : MIT_SCHNITT;
+  let da: readonly DingStand[] | null = null, liste = fest;
+  return (dinge, menschen) => {
+    if (dinge !== da) { da = dinge; liste = [...fest, ...dinge.filter((d) => d.lage === 'steht').map((d) => dingFlaeche(d.nr, d))]; }
+    const oben = plattenUnter(menschen);
+    return oben.length ? [...liste, ...oben] : liste;
   };
 }
+/** Auf eine Tischplatte zeigt nur, wer dort oben jemanden sieht, und nur in seiner Nähe (`ALIEN.umschau`, wie die Hand selbst). Sonst käme sie nie darunter. */
+function plattenUnter(menschen: readonly Punkt3[]): Flaeche[] {
+  return menschen.filter((m) => m.y > 1).flatMap((m) => HOCHPLATTEN.flatMap((p): Flaeche[] => {
+    if (Math.abs(m.y - p.y) > KNAPP) return [];
+    const [x0, x1] = [Math.max(p.x - p.b / 2, m.x - ALIEN.umschau), Math.min(p.x + p.b / 2, m.x + ALIEN.umschau)], [z0, z1] = [Math.max(p.z - p.t / 2, m.z - ALIEN.umschau), Math.min(p.z + p.t / 2, m.z + ALIEN.umschau)];
+    return x0 < x1 && z0 < z1 ? [{ ...p, x: (x0 + x1) / 2, z: (z0 + z1) / 2, b: x1 - x0, t: z1 - z0 }] : [];
+  }));
+}
+/** Wer gerade springt, steht noch auf dem Tisch. */
+const KNAPP = 1.5;
 /** Worüber die Hand an dieser Stelle schwebt: Tisch, Schrank oder Boden, nie eine Wand. */
-export const hoeheUnter = (p: Punkt, flaechen: readonly Flaeche[]): number => obersteFlaeche(p.x, p.z, flaechen)?.y ?? 0;
+export const hoeheUnter = (p: Punkt, flaechen: readonly Flaeche[]): number => obersteFlaeche(p.x, p.z, flaechen, Infinity)?.y ?? 0;
 /**
  * Worauf ein Sehstrahl zuerst trifft, als Ort für die Hand. Wer auf den Tisch zeigt, meint den Tisch und nicht den Boden dahinter,
  * den eine einzige Ebene bei y = 0 träfe.

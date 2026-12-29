@@ -10,7 +10,7 @@ import { FARBE, MENSCHFARBE } from '../../farben';
 import { hatKnopf, type TatArt } from './tun';
 
 const { blaugrau, blattgruen, terrakotta, senf, pflaume, creme, papier } = FARBE;
-const HOLZ = '#d9a86c', WAND = '#e9d3ab', GLAS = '#cfe5ea', LOCH = '#4a3f4d', STAHL = '#d3dde0', ZIEGEL = '#c98d6c';
+const HOLZ = '#d9a86c', WAND = '#e9d3ab', GLAS = '#cfe5ea', LOCH = '#4a3f4d', STAHL = '#d3dde0', PAPPE = '#cf9f63', ZIEGEL = '#c98d6c';
 
 const Bild = ({ children }: { children: ReactNode }): ReactNode => <svg className="skj-bild" viewBox="0 0 48 48" aria-hidden="true">{children}</svg>;
 /** Eine kleine Figur; `x` und `y` sind die Mitte des Kopfes, die Füße stehen 18 tiefer. */
@@ -24,8 +24,6 @@ function pfeil(x: number, y: number, dx: number, dy: number): ReactNode {
 const Hand = (): ReactNode => (
   <path d="M15 27V13a3 3 0 0 1 6 0v9-13a3 3 0 0 1 6 0v13-11a3 3 0 0 1 6 0v12-7a3 3 0 0 1 6 0v13c0 8-5 13-12 13-6 0-9-3-12-8l-6-9c-2-4 3-6 5-3Z" fill={creme} />
 );
-/** Umgedrehtes Einmachglas. */
-const Glasform = (): ReactNode => <><path d="M9 43V14a9 9 0 0 1 9-9h12a9 9 0 0 1 9 9v29Z" fill={GLAS} /><path d="M5 43h38" /><path d="M15 15v9" stroke={creme} /></>;
 /** Die Figur auf allen vieren, nach rechts. */
 const Kriecher = ({ x, y }: { x: number; y: number }): ReactNode => (
   <g transform={`translate(${x} ${y})`}><path d="M-9 6V0a5 5 0 0 1 5-5H4V6Z" fill={blaugrau} /><path d="M-9 6v3M4 6v3" /><circle cx="8" cy="-7" r="5" fill={creme} /></g>
@@ -36,11 +34,12 @@ const Leiter = (): ReactNode => <><path d="M4 22h40v21H4Z" fill={LOCH} /><path d
 
 const TAT: Partial<Record<TatArt, ReactNode>> = {
   zappeln: <><circle cx="24" cy="12" r="6" fill={creme} /><path d="M18 34V25a6 6 0 0 1 12 0v9Z" fill={blaugrau} /><path d="m18 26-8-7m20 7 8-7M20 34l-6 8m14-8 6 8M5 28c-2 3-2 6 0 9m38-9c2 3 2 6 0 9" /></>,
-  helfen: <><Glasform /><Kerl x={24} y={22} /><path d="m15 28-3-5m21 5 3-5" /></>,
-  befreien: <><g transform="rotate(-20 24 40) translate(0 -3)"><Glasform /></g><Kerl x={30} y={25} /></>,
   knacken: <><path d="M12 22v-6a11 11 0 0 1 22 0" /><rect x="6" y="21" width="32" height="23" rx="5" fill={senf} /><path d="M22 30v7" strokeWidth="6" /><path d="M43 6 27 29" stroke={FARBE.tinte} strokeWidth="7" /><path d="M43 6 27 29" stroke={creme} strokeWidth="2.5" /></>,
   brett: <><Leiter /><path d="M36 3v13m-6-5 6 6 6-6" strokeWidth="4.5" /></>,
   hinauf: <><Leiter /><path d="M36 17V4m-6 5 6-6 6 6" strokeWidth="4.5" /></>,
+  bodenloch: <><path d="M9 24v14c0 9 30 9 30 0V24" fill={PAPPE} /><ellipse cx="24" cy="24" rx="15" ry="7" fill={LOCH} /><path d="M24 2v22m-8-8 8 8 8-8" stroke={FARBE.tinte} strokeWidth="9" /><path d="M24 2v22m-8-8 8 8 8-8" stroke={creme} strokeWidth="3.5" /></>,
+  wandloch: <><path d="M3 4h42v40H3Z" fill={PAPPE} /><path d="m12 37-3-11 5-10 8 1 7-6 9 7-1 9 3 9-9 3Z" fill={blattgruen} /><Kriecher x={22} y={31} /></>,
+  seil: <><path d="M3 4h42v11H3Z" fill={PAPPE} /><path d="M17 5v40" stroke={FARBE.tinte} strokeWidth="6.5" /><path d="M17 5v40" stroke={senf} strokeWidth="2.6" /><Kerl x={24} y={23} /><path d="M40 21v18m-5-5 5 5 5-5" strokeWidth="4" /></>,
   ziehen: <><path d="M27 5q9-4 17 0v40H27q-4-5 0-10-5-5 0-10-5-5 0-10-4-5 0-10Z" fill={blattgruen} /><Kerl x={16} y={20} /><path d="m18 26 8-8M8 17V5m-5 5 5-5 5 5" strokeWidth="4" /></>,
   klappe: <><path d="M4 4h40v39H4Z" fill={HOLZ} /><path d="M13 43V26q0-8 11-8t11 8v17Z" fill={blattgruen} /><Kriecher x={22} y={33} /></>,
   fenster: <><path d="M6 5h36v32H6Z" fill={GLAS} /><path d="M3 38h42" strokeWidth="6" /><path d="M24 5v31M6 21h36" /><path d="M10 9h11v24H10Z" fill={blattgruen} /><path d="m30 28 8-8m0 7v-7h-7" strokeWidth="4" /></>,
@@ -94,7 +93,8 @@ export const Werkzeugbild = ({ art }: { art: WerkzeugArt }): ReactNode => <Bild>
 /** Ob es hier hinausgeht, weiß noch niemand. */
 export const Fragebild = (): ReactNode => <Bild><path d="M14 15a10 9 0 1 1 15 8c-4 2-5 4-5 8M24 41v.1" fill="none" strokeWidth="7.5" /></Bild>;
 
-export const Glasbild = (): ReactNode => <Bild><Glasform /></Bild>;
+/** Der offene Schuhkarton, schräg von oben. */
+export const Kartonbild = (): ReactNode => <Bild><path d="M4 18 13 7h22l9 11Z" fill={LOCH} /><path d="M4 18h40v24H4Z" fill={PAPPE} /><path d="M4 26h40" /><path d="M20 34h8" strokeWidth="5" /></Bild>;
 /** Draußen im Garten. */
 export const Rausbild = (): ReactNode => <Bild><circle cx="37" cy="11" r="7" fill={senf} /><path d="M3 43q18-15 42-4v4Z" fill={blattgruen} /><Kerl x={19} y={15} /></Bild>;
 /** Ein Halsband mit Pfote: Das Alien hat ihn behalten. */
@@ -146,10 +146,8 @@ export const Krachbild = (): ReactNode => <Bild><path d="M24 3l5 10 10-5-3 11 10
 export const Kreuzbild = (): ReactNode => <Bild><path d="M7 7 41 41M41 7 7 41" /></Bild>;
 export const Menuebild = (): ReactNode => <Bild><path d="M8 14h32M8 24h32M8 34h32" strokeWidth="5" /></Bild>;
 
-/** Zeigt, wohin es geht. */
-export const Pfeilbild = ({ grad, farbe = senf }: { grad: number; farbe?: string }): ReactNode => (
-  <svg className="skj-bild skj-pfeil" viewBox="0 0 48 48" aria-hidden="true"><path style={{ transform: `rotate(${grad}deg)` }} d="M24 5 38 38 24 30 10 38Z" fill={farbe} /></svg>
-);
+/** Zeigt nach oben; wohin es wirklich geht, dreht das Element ringsum. */
+export const Pfeilbild = ({ farbe }: { farbe: string }): ReactNode => <Bild><path d="M24 5 38 38 24 30 10 38Z" fill={farbe} /></Bild>;
 
 /** Gesicht eines Menschen mit seinem Erkennungszeichen, damit niemand nur nach der Farbe gehen muss. */
 export const Gesicht = ({ id }: { id: MenschId }): ReactNode => (

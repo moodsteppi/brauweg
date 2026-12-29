@@ -1,7 +1,7 @@
 /** Maße und Zuschnitte, die Zimmer, Möbel und Dinge teilen. Hier steht keine Spielregel: Was Regel ist, kommt aus jagd/arena.ts. */
 import type { Bone } from 'three';
 
-import { INNEN, raumBei, TIEFE, WAND, type Fleck, type Moebel } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { HANDHOCH, INNEN, raumBei, TIEFE, type Fleck, type Moebel } from '@brauweg/schuhkarton-kern/jagd/arena';
 import type { Raum } from '@brauweg/schuhkarton-kern/jagd/typen';
 /** So dick sind die Außenwände; innen sitzen sie genau auf INNEN. */
 export { AUSSENWAND } from '@brauweg/schuhkarton-kern/jagd/grund';
@@ -13,16 +13,19 @@ export interface Kanten { x0: number; x1: number; z0: number; z1: number }
 export const NETZFARBEN = ['#4f8fb0', '#e0a93a', '#a2588c', '#d9785f'] as const;
 /** So tief liegt der Boden unter der Kellerluke. */
 export const GRUBE = TIEFE + 0.25;
+/** So tief schaut man von oben in die Pappröhren des Schuhkartons. */
+export const ROHRTIEFE = 1.1;
+/** Der Teppich im Wohnzimmer, unter dem Couchtisch. Er bleibt von allen Löchern im Boden weg: Die muss man von Weitem sehen. */
+export const TEPPICH: Kanten = { x0: 7.6, x1: 17.2, z0: 29.3, z1: 38.2 };
 /** So hoch bleiben Wände und Mauern für das Alien stehen. Katzenklappe und Gitter enden genau hier. */
 export const SCHNITT = 0.9;
-export const HALB = WAND.dicke / 2;
 /** So niedrig sind für das Alien die Möbel, um die seine Hand herumgreift. Höher verdeckten sie ihm den Boden dahinter. */
 export const MOEBELSCHNITT = 2;
-/** Die Hand schwebt über allem bis hierher (HANDHOCH im Kern). Darüber drückt die Sicht des Alien das Möbel zusammen. */
-const HANDHOCH = 4.4;
 const SCHLANK: ReadonlySet<Moebel['art']> = new Set(['saeule', 'stuhlbein', 'lampenstange']);
-/** So hoch ist ein Möbel in der Sicht des Alien. */
-export const sichthoehe = (m: Moebel): number => (SCHLANK.has(m.art) ? SCHNITT : m.y > HANDHOCH ? MOEBELSCHNITT : m.y);
+/** So hoch über dem Boden steht ein Möbel; das meiste ist unten. */
+export const fusshoehe = (m: Moebel): number => m.y - (m.dicke ?? m.y);
+/** So hoch ist ein Möbel in der Sicht des Alien. Über allem, was höher ist als die schwebende Hand, drückt sie es zusammen; was auf einem anderen steht, bleibt. */
+export const sichthoehe = (m: Moebel): number => (SCHLANK.has(m.art) ? SCHNITT : m.y > HANDHOCH && fusshoehe(m) === 0 ? MOEBELSCHNITT : m.y);
 
 /**
  * Ein Stück Haus mit eigenen Netzen: je Zimmer eines und der Garten. Was nicht im Bild ist, lässt die Grafikkarte so ganz aus.

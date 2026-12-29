@@ -1,5 +1,5 @@
 /**
- * Die Handbewegungen der Fangjagd: schweben, zugreifen, daneben greifen, tragen, ins Glas werfen, Dinge hochheben, wegwehen und mit der Faust
+ * Die Handbewegungen der Fangjagd: schweben, zugreifen, daneben greifen, tragen, in den Schuhkarton werfen, Dinge hochheben, wegwehen und mit der Faust
  * auf den Boden hauen.
  *
  * Eine Reihe gibt es nicht: Es läuft immer genau eine, und eine neue löst die alte ab. Der Server sagt, was geschieht; jede Geste mit fester Dauer nimmt
@@ -31,8 +31,8 @@ export interface Jagdgesten {
   fehlgriff(p: Punkt, a?: Zeitangaben): void;
   /** Hält `objekt` und schwebt; wohin, sagt danach `fuehren`. Das Gehaltene zappelt um den Anteil `zappeln`. */
   tragen(objekt: Object3D, zappeln?: number): void;
-  /** Vom Tragen aus: über das Glas, loslassen, das Gehaltene fällt auf den Boden des Glases. */
-  einwerfen(glas: Punkt, a?: Zeitangaben & { rand?: number; beiEinwurf?: () => void }): void;
+  /** Vom Tragen aus: über den Schuhkarton, `rand` hoch, loslassen; das Gehaltene fällt bei `platz` auf seinen Boden. */
+  einwerfen(platz: Punkt, a?: Zeitangaben & { rand?: number; beiEinwurf?: () => void }): void;
   /** Hält ein Ding an seiner Oberkante, `hoehe` über der Fläche; wohin, sagt danach `fuehren`. Das Ding stellt die Szene selbst dorthin. */
   heben(hoehe: number): void;
   /** Wischt mit der flachen Hand über `p` hinweg in Richtung `nach`; dabei geht eine Druckwelle los. */
@@ -172,7 +172,7 @@ export function baueJagdgesten(alien: Pick<Alien, 'hand' | 'halten' | 'welle'>, 
     tragen(objekt, wieviel = 1) {
       zappeln = klemme(zahl(wieviel, 1), 0, 1);
       starte({ name: 'tragen', t: 0, bild: () => {
-        // Hat der Server sie inzwischen befreit, ist hier nichts mehr zu tragen.
+        // Hat der Server sie inzwischen losgelassen, ist hier nichts mehr zu tragen.
         if (!last) return false;
         ort.y = Math.max(ort.y, schwebt(flaeche.y, TRAGEN));
         zeige(1, 'greifen', { neigung: zappelt(zeit) });
@@ -182,7 +182,7 @@ export function baueJagdgesten(alien: Pick<Alien, 'hand' | 'halten' | 'welle'>, 
       last = objekt;
     },
 
-    einwerfen(glas, { dauer = 0.35, seit, rand = 2.2, beiEinwurf } = {}) {
+    einwerfen(platz, { dauer = 0.16, seit, rand = 4.1, beiEinwurf } = {}) {
       const von = ort.clone();
       const ding = last;
       const eltern = { ist: null as Object3D | null };
@@ -201,18 +201,18 @@ export function baueJagdgesten(alien: Pick<Alien, 'hand' | 'halten' | 'welle'>, 
         name: 'tragen', t: 0,
         bild(t, dt) {
           const s = stufe(0, dauer * 0.8, t);
-          flaeche.set(glas.x, glas.y, glas.z);
-          ort.set(mische(von.x, glas.x, s), mische(von.y, schwebt(glas.y + rand, 1.5), s), mische(von.z, glas.z, s));
+          flaeche.set(platz.x, platz.y, platz.z);
+          ort.set(mische(von.x, platz.x, s), mische(von.y, schwebt(platz.y + rand, 1.5), s), mische(von.z, platz.z, s));
           zeige(t < dauer ? 1 : 0, 'greifen', { neigung: t < dauer ? zappelt(zeit) : 0, tempo: 18 });
           auf(t);
           if (t >= dauer && !liegt && ding && eltern.ist && ding.parent === eltern.ist) {
             tempo += 24 * dt;
             start.y -= tempo * dt;
             const weg = 1 - Math.exp(-14 * dt);
-            start.x += (glas.x - start.x) * weg;
-            start.z += (glas.z - start.z) * weg;
-            if (start.y <= glas.y) {
-              start.y = glas.y;
+            start.x += (platz.x - start.x) * weg;
+            start.z += (platz.z - start.z) * weg;
+            if (start.y <= platz.y) {
+              start.y = platz.y;
               liegt = true;
             }
             ding.position.copy(eltern.ist.worldToLocal(v.copy(start)));

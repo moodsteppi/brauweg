@@ -9,6 +9,7 @@
  * Aktionen: keine. Schreibt: Mensch.lautBis. Meldet: krach (wo und was, für die Menschen) und laerm (nur die Richtung, nur für das Alien).
  * Ist das Alien weg, hört es nichts. Zahlen: KRACH. Was wo liegt, steht hier und ändert sich nie; dass Dosen umgefallen sind, ist nur Bild.
  */
+import { imKarton } from './arena.js';
 import { wirdGefuehrt } from './bewegung.js';
 import { istWeg } from './sicht.js';
 import type { Kontext, KrachArt, Mensch, Punkt, Punkt3, RegelteilFabrik, Teilsicht } from './typen.js';
@@ -24,18 +25,18 @@ export const KRACHMACHER: readonly Krachmacher[] = [
   // In den vier Türen: links und rechts etwas, dazwischen eine Lücke.
   ...eckig('glocke', 0.3, 3.9, [34, 9.95], [34, 36.9]), ...eckig('glocke', 3.6, 0.3, [27.1, 23], [52, 23]),
   ...eckig('kruemel', 1.8, 2.4, [34, 14.6]), ...eckig('folie', 1.8, 2.6, [34, 32.6]), ...eckig('klavier', 2.6, 1, [22.5, 23]), ...eckig('folie', 2.6, 1.8, [47.5, 23]),
-  // Im kleinen Haus und vor seinen drei Wegen hinaus.
-  ...eckig('diele', 0.9, 1.6, [22.1, 39.3]), ...eckig('diele', 1.6, 0.9, [13.9, 29.9], [8.5, 38.3]), ...rund('ente', 0.35, [3.7, 39.9], [14.4, 40.2]),
+  // Rund um den Schuhkarton, auf jeder Seite eine Lücke.
+  ...eckig('diele', 0.9, 1.6, [18.7, 35.8]), ...eckig('diele', 1.6, 0.9, [27.6, 41], [27.6, 29.6]), ...rund('ente', 0.35, [21.4, 30.2]), ...eckig('folie', 1.6, 2.2, [22.6, 40]),
   // Wohnzimmer
-  ...rund('kruemel', 1, [3.4, 30.6], [24.4, 42.3]), ...rund('ente', 0.35, [23.2, 30.4]), ...rund('dosen', 0.55, [29.3, 31.2]), ...eckig('folie', 2.2, 1.6, [26.4, 31]), ...eckig('klavier', 2.6, 1, [28, 44.6]),
-  ...rund('murmeln', 0.8, [30.6, 41.9]),
+  ...rund('kruemel', 1, [3.8, 29.0], [18.0, 42.2]), ...rund('ente', 0.35, [6.6, 38.4], [17.6, 30.6]), ...rund('dosen', 0.55, [29.3, 28.6]), ...eckig('klavier', 2.6, 1, [9.6, 42.2]),
+  ...rund('murmeln', 0.8, [28.2, 39.4]),
   // Küche
-  ...rund('murmeln', 0.8, [36.6, 42.2], [58.6, 28.6]), ...rund('ente', 0.35, [48.6, 39.2], [63.6, 27.8]), ...rund('dosen', 0.55, [43.4, 39.2]), ...rund('kruemel', 1, [52.6, 39.2], [53.4, 31.2]),
+  ...rund('murmeln', 0.8, [36.6, 42.2], [58.6, 28.6]), ...rund('ente', 0.35, [48.6, 39.2], [62.9, 29]), ...rund('dosen', 0.55, [43.4, 39.2]), ...rund('kruemel', 1, [52.6, 39.2], [53.4, 31.2]),
   ...eckig('diele', 1.6, 0.9, [42, 34.4], [51.3, 44]), ...eckig('folie', 2.2, 1.6, [60.2, 25.2]),
   // Schlafzimmer
-  ...rund('ente', 0.35, [20.8, 8.2], [2.6, 17]), ...eckig('diele', 1.6, 0.9, [13.4, 12.3], [22, 14.4]), ...rund('kruemel', 1, [18.2, 15.6]), ...rund('murmeln', 0.8, [26.8, 14.2]),
+  ...rund('ente', 0.35, [20.8, 8.2], [2.6, 17]), ...eckig('diele', 1.6, 0.9, [13.4, 12.3], [22, 14.4]), ...rund('kruemel', 1, [18.2, 15.2]), ...rund('murmeln', 0.8, [27.3, 14.0]),
   ...eckig('folie', 2.2, 1.6, [8.4, 19.2]), ...rund('dosen', 0.55, [15.4, 19.4]), ...eckig('klavier', 2.6, 1, [24, 18.8]),
-  // Werkstatt
+  // Flur
   ...rund('dosen', 0.55, [45.4, 8.6]), ...rund('murmeln', 0.8, [50.4, 6.2]), ...rund('ente', 0.35, [56, 11.4], [40.4, 14.9]), ...eckig('folie', 2.2, 1.6, [45.6, 16.9]), ...rund('kruemel', 1, [50.4, 19.8]),
   ...eckig('diele', 1.6, 0.9, [38.6, 9.6], [60.4, 19.8]), ...eckig('klavier', 2.6, 1, [55, 20.6]), ...eckig('glocke', 3.4, 0.3, [49.8, 2.6]),
 ].map((k, nr) => ({ nr, ...k }));
@@ -55,7 +56,7 @@ export function grobeRichtung(von: Punkt, nach: Punkt, wackelt: number): number 
   return ((Math.round((w * RICHTUNGEN) / (2 * Math.PI)) % RICHTUNGEN) + RICHTUNGEN) % RICHTUNGEN;
 }
 
-const machtKrach = (f: Mensch): boolean => f.ort === 'haus' && f.imGlas === null && f.gang === null && !wirdGefuehrt(f) && f.liegt <= 0;
+const machtKrach = (f: Mensch): boolean => f.ort === 'haus' && !imKarton(f) && f.gang === null && !wirdGefuehrt(f) && f.liegt <= 0;
 
 export const krach: RegelteilFabrik = () => {
   /** Je Krachmacher: Vorher macht er keinen Ton mehr. */

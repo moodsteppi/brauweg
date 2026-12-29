@@ -153,7 +153,7 @@ export function baueAlien({ guete }: Bauart): Alien {
   koerper.receiveShadow = false;
   const umriss = new SkinnedMesh(umrissgeometrie, umrissstoff);
   umriss.name = 'alien-umriss';
-  // Die Bodenzeichen machen ihn durchscheinend: vor Gläsern und Glut malen, damit die nicht verschwinden.
+  // Die Bodenzeichen machen ihn durchscheinend: vor Tischglas und Glut malen, damit die nicht verschwinden.
   umriss.renderOrder = -1;
   for (const m of [koerper, umriss]) {
     m.bind(skelett, new Matrix4());

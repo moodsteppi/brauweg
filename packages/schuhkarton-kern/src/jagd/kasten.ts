@@ -31,7 +31,7 @@ export const kasten: RegelteilFabrik = () => ({
       schluessel.da++;
       for (const f of daran) f.tutAn = null;
       const wo = KAESTEN[s.nr]!;
-      k.melde({ art: 'schluessel', mensch: (knackt[0] ?? menschen[0]!).id, kasten: s.nr, fehlen: schluessel.noetig - schluessel.da, x: wo.x, y: 0, z: wo.z });
+      k.melde({ art: 'schluessel', mensch: (knackt[0] ?? menschen[0]!).id, kasten: s.nr, fehlen: schluessel.noetig - schluessel.da, x: wo.x, y: wo.y, z: wo.z });
     }
   },
   handeln({ welt }: Kontext, sitz: number, aktion: Aktion): boolean {

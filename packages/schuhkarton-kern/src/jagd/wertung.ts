@@ -12,7 +12,7 @@
  * Zusatz für die Anzeige (Sicht.zusatz.wertung): `auszeichnungen`, erst am Ende. Sie beruhen nur auf Gezähltem. Jede gibt es
  * höchstens einmal und jede Person bekommt höchstens eine; hat niemand etwas dafür getan, gibt es sie in dieser Runde nicht.
  */
-import { DURCHGAENGE } from './arena.js';
+import { DURCHGAENGE, imKarton } from './arena.js';
 import { siehtStelle } from './sicht.js';
 import { imGarten } from './welt.js';
 import type { Aktion, Ereignis, Kontext, Mensch, MenschId, RegelteilFabrik, Teilsicht, Welt } from './typen.js';
@@ -35,9 +35,9 @@ function entscheiden({ welt }: Kontext): void {
 
 /** Für Menschen in dieser Reihenfolge: Passt jemand auf mehrere, bekommt er eher die obere. */
 export const TITEL = {
-  meisteBefreiungen: { de: 'Meiste Befreiungen', en: 'Most rescues' },
   tueroeffner: { de: 'Türöffner', en: 'Door opener' },
   knappsteFlucht: { de: 'Knappste Flucht', en: 'Closest escape' },
+  schnellsterAusbruch: { de: 'Schnellster Ausbruch', en: 'Fastest breakout' },
   bestesVersteck: { de: 'Bestes Versteck', en: 'Best hiding spot' },
   laengsteUngefangen: { de: 'Längste Zeit ungefangen', en: 'Longest time uncaught' },
   meisteFaenge: { de: 'Meiste Fänge', en: 'Most catches' },
@@ -49,13 +49,15 @@ export interface Auszeichnung {
   art: AuszeichnungArt;
   sitz: number;
   titel: { de: string; en: string };
-  /** Die Zahl dahinter: Anzahl, Meter (Abstand der Hand bei der Flucht) oder Sekunden (geknackt, versteckt, ungefangen; vom Griff bis ins Glas). */
+  /** Die Zahl dahinter: Anzahl, Meter (Abstand der Hand bei der Flucht) oder Sekunden (geknackt, versteckt, ungefangen, im Schuhkarton; vom Griff bis dort hinein). */
   wert: number;
 }
 
 /** Was über einen Menschen gezählt wird. null = kam nicht vor. */
 interface Zaehler {
-  befreiungen: number;
+  /** So lange sitzt er schon im Schuhkarton, und so schnell war er bisher einmal wieder draußen. */
+  drin: number;
+  ausbruch: number | null;
   /** Sekunden an Kästchen und Ausgängen. */
   geknackt: number;
   /** Sekunden im Versteck, während das Licht der Hand darauf lag. */
@@ -74,16 +76,16 @@ const rund = (w: number): number => Math.round(w * 100) / 100;
 function fuerMenschen(welt: Welt, zaehler: ReadonlyMap<MenschId, Zaehler>): Auszeichnung[] {
   const abEins = (w: number): number | null => (w > 0 ? w : null);
   const wertung: [AuszeichnungArt, (z: Zaehler) => number | null][] = [
-    ['meisteBefreiungen', (z) => abEins(z.befreiungen)],
     ['tueroeffner', (z) => abEins(z.geknackt)],
     ['knappsteFlucht', (z) => z.flucht],
+    ['schnellsterAusbruch', (z) => z.ausbruch],
     ['bestesVersteck', (z) => abEins(z.versteckt)],
     ['laengsteUngefangen', (z) => abEins(z.laengste)],
   ];
   // Je Auszeichnung alle, die gleichauf an der Spitze liegen. Nur sie kommen in Frage: Der Zweite hat nicht die meisten.
   const spitzen = wertung.map(([art, wert]) => {
     const werte = welt.menschen.flatMap((f) => { const w = wert(zaehler.get(f.id)!); return w === null ? [] : [{ sitz: f.sitz, wert: rund(w) }]; });
-    const beste = art === 'knappsteFlucht' ? Math.min(...werte.map((e) => e.wert)) : Math.max(...werte.map((e) => e.wert));
+    const beste = art === 'knappsteFlucht' || art === 'schnellsterAusbruch' ? Math.min(...werte.map((e) => e.wert)) : Math.max(...werte.map((e) => e.wert));
     return werte.filter((e) => e.wert === beste).map((e): Auszeichnung => ({ art, sitz: e.sitz, titel: { ...TITEL[art] }, wert: e.wert }));
   });
   /** Probiert alle Verteilungen (höchstens drei Personen): Möglichst viele gehen nicht leer aus, sonst zählt die Reihenfolge oben. */
@@ -120,19 +122,23 @@ export const wertung: RegelteilFabrik = () => {
 
   function ereignisZaehlen(e: Ereignis): void {
     switch (e.art) {
-      case 'befreit': for (const id of e.von) zaehler.get(id)!.befreiungen++; break;
       case 'gegriffen': gegriffenUm.set(e.mensch, e.um); break;
-      case 'imGlas': {
+      case 'imKarton': {
         alien.faenge++;
-        zaehler.get(e.mensch)!.ungefangen = 0;
+        zaehler.get(e.mensch)!.ungefangen = zaehler.get(e.mensch)!.drin = 0;
         const um = gegriffenUm.get(e.mensch);
         if (um !== undefined) alien.schnellster = Math.min(alien.schnellster ?? Infinity, e.um - um);
+        break;
+      }
+      case 'durchgang': {
+        const z = zaehler.get(e.mensch)!;
+        if (DURCHGAENGE[e.durchgang]!.karton) { z.ausbruch = Math.min(z.ausbruch ?? Infinity, z.drin); z.drin = 0; }
         break;
       }
       case 'entkommen': {
         // Weiter weg war es keine knappe Flucht.
         const z = zaehler.get(e.mensch)!;
-        if (z.handNah <= ALIEN.lauerNaehe) z.flucht = z.handNah;
+        if (z.handNah <= ALIEN.knapp) z.flucht = z.handNah;
         break;
       }
     }
@@ -143,9 +149,12 @@ export const wertung: RegelteilFabrik = () => {
     for (const f of welt.menschen) {
       const z = zaehler.get(f.id)!;
       if (f.ort !== 'haus') continue;
-      if (f.imGlas === null) z.laengste = Math.max(z.laengste, z.ungefangen += dt);
+      if (imKarton(f)) z.drin += dt;
+      else {
+        z.laengste = Math.max(z.laengste, z.ungefangen += dt);
+      }
       if (f.zustand === 'knackt') z.geknackt += dt;
-      if (f.verdeckt && f.imGlas === null && !f.gang && siehtStelle(welt, f)) z.versteckt += dt;
+      if (f.verdeckt && !imKarton(f) && !f.gang && siehtStelle(welt, f)) z.versteckt += dt;
       z.handNah = (f.gang && DURCHGAENGE[f.gang.nr]!.hinaus) || imGarten(f) ? Math.min(z.handNah, Math.hypot(hand.x - f.x, hand.z - f.z)) : Infinity;
     }
   }
@@ -153,7 +162,7 @@ export const wertung: RegelteilFabrik = () => {
   return {
     name: 'wertung',
     start(k: Kontext): void {
-      for (const f of k.welt.menschen) zaehler.set(f.id, { befreiungen: 0, geknackt: 0, versteckt: 0, ungefangen: 0, laengste: 0, handNah: Infinity, flucht: null });
+      for (const f of k.welt.menschen) zaehler.set(f.id, { drin: 0, ausbruch: null, geknackt: 0, versteckt: 0, ungefangen: 0, laengste: 0, handNah: Infinity, flucht: null });
     },
     schritt(k: Kontext, dt: number): void {
       // Erst die Ereignisse: Wer in diesem Takt durchs Tor lief, dessen letzter Abstand zur Hand steht noch vom Takt davor.

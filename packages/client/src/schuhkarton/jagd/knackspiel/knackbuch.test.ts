@@ -14,7 +14,9 @@ const ARTEN = Object.keys(AUFGABEN) as KnackArt[];
 let gesendet: KnackZug[], buch: Knackbuch;
 const stelle = (aufgabe: Knackaufgabe, mehr: Partial<Knackstelle> = {}, nr = 0, gesperrtBis = 0): Knackstelle =>
   ({ knack: { ziel: { art: 'ausgang', nr: 2 }, aufgabe, nr, gesperrtBis }, riegel: 3, auf: 0, fortschritt: 0, ...mehr });
-const hebel = (seite: 'links' | 'rechts', um: number): KnackZug => ({ spiel: 'hebel', seite, um });
+/** Nimmt das oberste Brett weg: ein Zug, der immer gilt und den man der Aufgabe ansieht. */
+const brett = (um: number): KnackZug => ({ spiel: 'latten', nr: 3, um });
+const OBEN_WEG = [false, false, false, true], ALLE_DA = [false, false, false, false];
 /** Wann der Zeiger nach `ab` mitten im Grünen steht oder weit davon weg. */
 function wann(ab: number, drin: boolean, a = AUFGABEN.schloss): number {
   for (let um = ab; ; um += 0.01) { const { von, bis } = gruen(a), weg = Math.abs(zeigerOrt(a, um) - (von + bis) / 2); if (drin ? weg < 0.03 : weg > KNACK.schloss.breite) return um; }
@@ -22,7 +24,6 @@ function wann(ab: number, drin: boolean, a = AUFGABEN.schloss): number {
 /** Die ersten beiden Züge, mit denen es in jedem Spiel vorangeht. */
 const ZUEGE: { [A in KnackArt]: (um: number) => [KnackZug, KnackZug] } = {
   schloss: (um) => [{ spiel: 'schloss', um: wann(um, true) }, { spiel: 'schloss', um: wann(wann(um, true) + 0.05, true, { ...AUFGABEN.schloss, treffer: 1 }) }],
-  hebel: (um) => [hebel('links', um), hebel('rechts', um + 0.1)],
   wischen: (um) => [{ spiel: 'wischen', punkte: [40, 35, 160, 35], neu: true, um }, { spiel: 'wischen', punkte: [280, 35], neu: false, um: um + 0.1 }],
   latten: (um) => [{ spiel: 'latten', nr: 3, um }, { spiel: 'latten', nr: 2, um: um + 0.1 }],
   draht: (um) => { const [, b, c] = AUFGABEN.draht.bahn; return [{ spiel: 'draht', punkte: [...b!], um }, { spiel: 'draht', punkte: [...c!], um: um + 0.1 }]; },
@@ -37,11 +38,12 @@ const frisch = <A extends KnackArt>(art: A) => ({ ...structuredClone(AUFGABEN[ar
 beforeEach(() => { gesendet = []; buch = new Knackbuch((zug) => gesendet.push(structuredClone(zug))); });
 
 describe('Woran geknackt wird', () => {
-  it('Kästchen, Ausgang und Glas, mit dem Stand für alle', () => {
+  it('Kästchen und Ausgang, mit dem Stand für alle', () => {
     expect(knackstelle(bildsicht('mensch'))).toBeNull();
-    const glas = bildsicht('befreit');
-    expect(knackstelle(glas)).toMatchObject({ riegel: 0, auf: 0, fortschritt: glas.glaeser.find((g) => g.nr === glas.ich.knack!.ziel.nr)!.fortschritt });
-    expect(knackstelle(glas)!.knack.ziel.art).toBe('glas');
+    const s = bildsicht('schloss'), { knack } = s.ich;
+    Object.assign(s.kaesten[1]!, { riegel: 3, auf: 1, fortschritt: 0.4 }); Object.assign(s.durchgaenge[2]!, { riegel: 5, auf: 2, fortschritt: 0.6 });
+    knack!.ziel = { art: 'kasten', nr: 1 }; expect(knackstelle(s)).toEqual({ knack, riegel: 3, auf: 1, fortschritt: 0.4 });
+    knack!.ziel = { art: 'ausgang', nr: 2 }; expect(knackstelle(s)).toEqual({ knack, riegel: 5, auf: 2, fortschritt: 0.6 });
   });
 });
 
@@ -70,25 +72,25 @@ describe('Jeder Zug ist sofort zu sehen', () => {
     expect(buch.bild(b.um)!.aufgabe).toEqual(bilder[1]);
   });
   it('ein abgelehnter Zug fällt weg, sobald seine Nummer verbraucht ist', () => {
-    buch.sicht(stelle({ ...AUFGABEN.hebel }), 10);
-    buch.zug(hebel('links', T), T);
-    expect(buch.bild(T)!.aufgabe).toMatchObject({ zuege: 1 });
-    buch.sicht(stelle({ ...AUFGABEN.hebel }, {}, 1), T + 0.3);
-    expect(buch.bild(T + 0.3)!.aufgabe).toMatchObject({ zuege: 0, dran: null });
+    buch.sicht(stelle(frisch('latten')), 10);
+    buch.zug(brett(T), T);
+    expect(buch.bild(T)!.aufgabe).toMatchObject({ weg: OBEN_WEG });
+    buch.sicht(stelle(frisch('latten'), {}, 1), T + 0.3);
+    expect(buch.bild(T + 0.3)!.aufgabe).toMatchObject({ weg: ALLE_DA });
   });
   it('kommt gar keine Antwort, gilt er nach einer Weile als verloren', () => {
-    buch.sicht(stelle({ ...AUFGABEN.hebel }), 10);
-    buch.zug(hebel('links', T), T);
-    buch.sicht(stelle({ ...AUFGABEN.hebel }), T + 1.4);
-    expect(buch.bild(T + 1.4)!.aufgabe).toMatchObject({ zuege: 1 });
-    buch.sicht(stelle({ ...AUFGABEN.hebel }), T + 1.6);
-    expect(buch.bild(T + 1.6)!.aufgabe).toMatchObject({ zuege: 0 });
+    buch.sicht(stelle(frisch('latten')), 10);
+    buch.zug(brett(T), T);
+    buch.sicht(stelle(frisch('latten')), T + 1.4);
+    expect(buch.bild(T + 1.4)!.aufgabe).toMatchObject({ weg: OBEN_WEG });
+    buch.sicht(stelle(frisch('latten')), T + 1.6);
+    expect(buch.bild(T + 1.6)!.aufgabe).toMatchObject({ weg: ALLE_DA });
   });
   it('der Balken: was am Riegel steht plus der eigene Anteil, von dem der Server noch nichts weiß, und nie über voll', () => {
     buch.sicht(stelle(frisch('latten'), { fortschritt: 0.5 }), 10);
     buch.zug({ spiel: 'latten', nr: 3, um: T }, T);
     expect(buch.bild(T)!.fortschritt).toBeCloseTo(0.75);
-    buch.sicht(stelle({ ...AUFGABEN.latten, weg: [false, false, false, true] }, { fortschritt: 0.75 }, 1), T + 0.1);
+    buch.sicht(stelle({ ...AUFGABEN.latten, weg: OBEN_WEG }, { fortschritt: 0.75 }, 1), T + 0.1);
     expect(buch.bild(T + 0.1)!.fortschritt).toBeCloseTo(0.75);
     buch.zug({ spiel: 'latten', nr: 2, um: T + 0.1 }, T + 0.1); buch.zug({ spiel: 'latten', nr: 1, um: T + 0.2 }, T + 0.2);
     expect(buch.bild(T + 0.2)!.fortschritt).toBe(1);
@@ -97,12 +99,12 @@ describe('Jeder Zug ist sofort zu sehen', () => {
 
 describe('Ein neues Spiel', () => {
   it('nimmt kurz nichts an, auch nicht dasselbe Spiel am nächsten Riegel', () => {
-    buch.sicht(stelle({ ...AUFGABEN.hebel }), 10);
-    expect(buch.zug(hebel('links', 10.1), 10.1)).toBeNull();
+    buch.sicht(stelle(frisch('latten')), 10);
+    expect(buch.zug(brett(10.1), 10.1)).toBeNull();
     expect(gesendet).toEqual([]);
-    expect(buch.zug(hebel('links', T), T)).toBe('gut');
+    expect(buch.zug(brett(T), T)).toBe('gut');
     const war = buch.spiel;
-    buch.sicht(stelle({ ...AUFGABEN.hebel }, { auf: 1 }, 1), 12);
+    buch.sicht(stelle(frisch('latten'), { auf: 1 }, 1), 12);
     expect(buch.spiel).not.toBe(war);
     expect(buch.frei(12.1)).toBe(false);
     expect(buch.frei(12 + ANLAUF)).toBe(true);

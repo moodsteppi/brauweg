@@ -26,7 +26,7 @@ function nimm(r: Runde, nr: number): DingStand {
   assert.notEqual(d.lage, 'steht');
   return d;
 }
-const ganz = (r: Runde): Hausstand => ({ dinge: r.welt.dinge, waende: r.welt.waende });
+const ganz = (r: Runde): Hausstand => ({ dinge: r.welt.dinge });
 /** Hockt dort schon lange genug, dass ihn niemand sieht. */
 function versteckt(r: Runde, f: Mensch, p: Punkt): void { versetze(f, { x: p.x, y: 0, z: p.z }); takte(r, MENSCH.untertauchen * TAKT + 1); assert.ok(f.verdeckt); }
 
@@ -70,7 +70,7 @@ test('mit einem Ding in der Hand fängt sie niemanden: Ein Tipp auf den Entdeckt
 });
 
 test('ein Tipp stellt es dort ab, so nah wie möglich, und erst nach der Pause greift sie wieder', () => {
-  const r = rundeMitAlien(1), f = r.welt.menschen[0]!, d = nimm(r, eins('tisch')), frei = { x: d.x - 5, z: d.z + 2.5 };
+  const r = rundeMitAlien(1), f = r.welt.menschen[0]!, d = nimm(r, eins('tablett')), frei = { x: d.x - 5, z: d.z + 2.5 };
   greife(r, frei);
   for (let i = 0; i < 40 && d.lage === 'gehoben'; i++) r.schritt();
   const ab = r.welt.zeit, [hin] = gemeldet(r, 'dingHin');
@@ -85,7 +85,7 @@ test('ein Tipp stellt es dort ab, so nah wie möglich, und erst nach der Pause g
 });
 
 test('wer es sich im Anlauf anders überlegt, hebt es trotzdem; wer schon jemanden sieht, greift nach dem', () => {
-  const r = rundeMitAlien(1), f = r.welt.menschen[0]!, d = r.welt.dinge[eins('tisch')]!;
+  const r = rundeMitAlien(1), f = r.welt.menschen[0]!, d = r.welt.dinge[eins('tablett')]!;
   // Er läuft gerade erst unter den Tisch: Noch sieht sie ihn, also gilt der Griff ihm.
   handUeber(r, d);
   versetze(f, { x: d.x, y: 0, z: d.z });
@@ -105,7 +105,7 @@ test('wer es sich im Anlauf anders überlegt, hebt es trotzdem; wer schon jemand
 });
 
 test('wer auf dem Tisch steht, fällt, wenn er hochgeht, und läuft weiter', () => {
-  const r = rundeMitAlien(1), f = r.welt.menschen[0]!, d = r.welt.dinge[eins('tisch')]!;
+  const r = rundeMitAlien(1), f = r.welt.menschen[0]!, d = r.welt.dinge[eins('tablett')]!;
   // An der Ecke, weiter vom Finger, als sie noch nach ihm griffe.
   versetze(f, { x: d.x + 1.5, y: 1.5, z: d.z });
   r.schritt();
@@ -222,7 +222,7 @@ test('Tische stellen neben, auf und unter Leute, die springen und rennen: Nieman
 });
 
 test('sieht das Alien nicht hin, darf ein Tisch genau über jemanden kommen: Der steht dann darunter und ist nach dem Untertauchen versteckt', () => {
-  const r = rundeMitAlien(1), f = r.welt.menschen[0]!, d = nimm(r, eins('tisch')), ort = STATIONEN.kabel;
+  const r = rundeMitAlien(1), f = r.welt.menschen[0]!, d = nimm(r, eins('tablett')), ort = STATIONEN.kabel;
   versetze(f, { ...ort, y: 0 });
   // Es bückt sich zum Reparieren und lässt den Tisch fallen, wo es gerade steht.
   r.welt.alien.pannen.push({ spiel: 'kabel', seit: r.welt.zeit });

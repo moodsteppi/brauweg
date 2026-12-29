@@ -6,12 +6,13 @@
  */
 import { useEffect, useRef, useState } from 'react';
 
-import { ABLAGEN, DURCHGAENGE, drinnen, GLAESER, GLASMASS, KAESTEN, STATIONEN, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { ABLAGEN, DURCHGAENGE, drinnen, imKarton, KAESTEN, KARTON, KARTONSACHEN, kreisGegen, liegtUeber, PAPPE, STATIONEN, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { GARTENTORE, tormitte } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { kartonweg } from '@brauweg/schuhkarton-kern/jagd/karton';
 import { alleSchluessel, hatWerkzeug, vorPanne, werkzeugFuer } from '@brauweg/schuhkarton-kern/jagd/tun';
 import { LOECHER, tunnelBei, untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
-import type { DurchgangSicht, MenschId, MenschSicht, Phase, Punkt, Punkt3, Schluessel, Sicht, SpielArt, Stoerung, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { GLASWERTE, STOERT, TUNNELWERTE } from '@brauweg/schuhkarton-kern/jagd/werte';
+import type { DurchgangSicht, KartonwegArt, MenschId, MenschSicht, Phase, Punkt, Punkt3, Schluessel, Sicht, SpielArt, Stoerung, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { DURCHGANG, KANTE, KARTONWERTE, STOERT, TUNNELWERTE } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import type { Zug } from '../vorhersage';
 import { hinweisAlien, hinweisMensch, merke, STILLE, type Gehoert, type Hinweis, type Seit } from './hinweis';
@@ -21,6 +22,7 @@ import { gartenweiser, wegweiser, type Wegstueck } from './wegweiser';
 
 const SCHRITT = 5;
 const hundertstel = (w: number): number => Math.round(w * 100) / 100;
+const weitZu = (a: Punkt, b: Punkt): number => Math.hypot(a.x - b.x, a.z - b.z);
 
 /**
  * Wohin es von hier aus geht, in Grad im Uhrzeigersinn, 0 = geradeaus (am Bildschirm: nach oben). `gier` ist die Blickrichtung
@@ -32,17 +34,17 @@ export function richtung(von: Punkt, nach: Punkt, gier: number): number {
   return (Math.round((Math.atan2(rechts, vorn) * 180) / Math.PI / SCHRITT) * SCHRITT + 360) % 360;
 }
 
-/** Ein anderer Mensch, der nicht mehr frei im Haus herumläuft. Von allen anderen steht nichts da. */
-export interface Andere { id: MenschId; lage: 'glas' | 'frei' | 'raus'; /** Wohin es zu seinem Glas geht; nur für Menschen, die laufen können. */ grad: number | null }
+/** Ein anderer Mensch, der nicht frei im Haus herumläuft. Von allen anderen steht nichts da. */
+export interface Andere { id: MenschId; lage: 'karton' | 'frei' | 'raus' }
 export interface MenschLage {
   leben: number;
-  /** Noch im Haus, auch in der Hand oder im Glas. */
+  /** Noch im Haus, auch in der Hand oder im Schuhkarton. */
   drin: boolean;
   /** Steht oder läuft und darf springen. */
   frei: boolean;
   /** Unter etwas, wo das Alien nichts sieht und nicht greifen kann. */
   versteckt: boolean;
-  /** Der Weg zum nächsten Kästchen; sind alle Schlüssel da, zu einem Ausgang, an dem nichts mehr fehlt, zu einem Werkzeug oder dorthin, wo noch niemand nachgesehen hat; im Garten zum nächsten Tor. */
+  /** Im Schuhkarton der Weg hinaus. Sonst der zum nächsten Kästchen; sind alle Schlüssel da, zu einem Ausgang, an dem nichts mehr fehlt, zu einem Werkzeug oder dorthin, wo noch niemand nachgesehen hat; im Garten zum nächsten Tor. */
   ziel: Ziel | null;
   /** Das Alien horcht: stehen bleiben! */
   horcht: Horchlage | null;
@@ -50,7 +52,7 @@ export interface MenschLage {
 }
 export interface Ziel {
   /** `suche`: Hier könnte es hinausgehen, das weiß man erst dort. */
-  art: 'schluessel' | 'ausgang' | 'werkzeug' | 'suche' | 'tor';
+  art: 'schluessel' | 'ausgang' | 'werkzeug' | 'suche' | 'tor' | KartonwegArt;
   werkzeug?: WerkzeugArt;
   /** Wohin der erste Punkt des Wegs liegt. */
   grad: number;
@@ -60,6 +62,10 @@ export interface Ziel {
   weg: Punkt[];
   /** Man ist unter dem Boden: Der erste Punkt ist das Loch, durch das man hinauf muss. */
   unten: boolean;
+  /** So hoch liegt der erste Punkt, etwa auf dem Tisch. */
+  hoehe: number;
+  /** Das Ziel liegt höher, als man von hier aus springt. */
+  hinauf: boolean;
 }
 /** Wo es hinausgeht, für den Pfeil dorthin (Auswege.tsx), und wo ein Werkzeug liegt; `nr` ist dann seine Ablage. */
 export interface Ausweg { art: 'ausgang' | 'tor' | 'werkzeug'; nr: number; ort: Punkt3; offen: boolean; /** Es fehlen noch Schlüssel oder das Werkzeug. */ zu: boolean; werkzeug?: WerkzeugArt }
@@ -79,8 +85,8 @@ export interface AlienLage {
   taub: SpielArt | null;
   /** Was gerade kaputt ist, das Älteste zuerst. Zu jedem führt ein Zeichen (Auswege.tsx). */
   pannen: SpielArt[];
-  /** Solange es jemanden trägt: alle Gläser, das nächste zuerst. Zu jedem führt ein Zeichen, und nur dann. */
-  glaeser: number[];
+  /** Es trägt jemanden: Dann führt ein Zeichen zum Schuhkarton, und nur dann. */
+  karton: boolean;
   /** Davor ist die Hand gerade, und sie ist leer: Der große Knopf repariert. */
   davor: SpielArt | null;
 }
@@ -105,25 +111,45 @@ const ablage = (w: Punkt): number => ABLAGEN.findIndex((a) => Math.hypot(a.x - w
 const weiter = wegweiser(), imGarten = gartenweiser();
 
 /** Unter dem Boden geht es erst zu dem Loch, von dem aus es am kürzesten ist. Unten läuft man schneller, das zählt mit. */
-function vonUnten(f: Punkt, orte: readonly Punkt[], waende: readonly number[]): Wegstueck | null {
+function vonUnten(f: Punkt, orte: readonly Punkt[]): Wegstueck | null {
   const { netz } = tunnelBei(f.x, f.z).tunnel;
   let bestes: Wegstueck | null = null;
   for (const l of LOECHER) {
-    const weg = l.netz === netz ? weiter(l, orte, waende) : null;
+    const weg = l.netz === netz ? weiter(l, orte) : null;
     if (!weg) continue;
     const laenge = Math.hypot(l.x - f.x, l.z - f.z) / TUNNELWERTE.schnell + weg.laenge;
     if (!bestes || laenge < bestes.laenge) bestes = { weg: [l, ...weg.weg], laenge };
   }
   return bestes;
 }
+/** Im Sprung zählt noch die Sache, von der man kommt, bis man fast bei der nächsten ist: Sonst liefe das Zeichen einem davon. */
+const ABSPRUNG = 1.2, KNAPP_DARUNTER = 0.3;
+/** Auf der wievielten Sache im Schuhkarton steht man? −1: auf dem Boden. */
+const sacheUnter = (f: Punkt3): number => KARTONSACHEN.findIndex((m) => m.y <= f.y + KNAPP_DARUNTER && kreisGegen(f.x, f.z, ABSPRUNG, m) !== null);
+/** Aus dem Schuhkarton hinaus: das Zeichen steht über der nächsten Sache, auf die man springen muss, und zuletzt am Weg selbst. */
+function kartonziel(sicht: Sicht, f: MenschSicht, gier: number): Ziel | null {
+  const offen = kartonweg(sicht.durchgaenge);
+  if (!offen) return null;
+  const { art, a } = DURCHGAENGE[offen.nr]!, letzte = KARTONSACHEN.findIndex((m) => liegtUeber(m, a.x, a.z)), hier = sacheUnter(f);
+  const weg: Punkt3[] = [...(hier > letzte ? KARTONSACHEN.slice(letzte + 1, hier).reverse() : KARTONSACHEN.slice(hier + 1, letzte)), a].map(({ x, y, z }) => ({ x, y, z }));
+  const laenge = weg.reduce((n, p, i) => n + weitZu(p, i ? weg[i - 1]! : f), 0);
+  return laenge < DURCHGANG.reichweite && Math.abs(a.y - f.y) <= DURCHGANG.hoehe ? null
+    : { art: art as KartonwegArt, unten: false, grad: richtung(f, weg[0]!, gier), weit: Math.round(laenge), weg: weg.map(({ x, z }) => ({ x, z })), hoehe: weg[0]!.y, hinauf: a.y - f.y > KANTE.hoehe };
+}
 /** Wohin als Nächstes und auf welchem Weg. Ist man schon da, zeigt nichts mehr dorthin: Dann steht dort der Knopf. */
 function zielVon(sicht: Sicht, f: MenschSicht, gier: number): Ziel | null {
-  if (f.imGlas !== null || f.gang !== null || f.zustand === 'zappelt') return null;
+  if (f.gang !== null || f.zustand === 'zappelt') return null;
+  if (imKarton(f)) return kartonziel(sicht, f, gier);
   const unten = untenDrin(f.y), alle = alleSchluessel(sicht.schluessel);
-  const ziel = (art: Ziel['art'], weg: Wegstueck | null, ab: number): Ziel | null =>
-    (!weg || weg.laenge < ab ? null : { art, unten, grad: richtung(f, weg.weg[0]!, gier), weit: Math.round(weg.laenge), weg: weg.weg.map(({ x, z }) => ({ x, z })) });
-  if (!unten && !drinnen(f)) return ziel('tor', imGarten(f, TORE.map((t) => t.ort), []), 0);
-  const hin = (orte: readonly Punkt[]): Wegstueck | null => (unten ? vonUnten(f, orte, sicht.waende) : weiter(f, orte, sicht.waende)), nah = unten ? 0 : 1.2;
+  const ziel = (art: Ziel['art'], weg: Wegstueck | null, ab: number): Ziel | null => {
+    if (!weg) return null;
+    const ende: Punkt & Partial<Punkt3> = weg.weg.at(-1)!, hoehe = ende.y ?? 0, fehlt = hoehe - Math.max(0, f.y), hinauf = fehlt > KANTE.hoehe;
+    // Wer genau unter dem Tisch steht, auf dem es liegt, ist noch nicht da.
+    if (weg.laenge < ab && !hinauf) return null;
+    return { art, unten, grad: richtung(f, weg.weg[0]!, gier), weit: Math.round(Math.hypot(weg.laenge, hinauf ? fehlt : 0)), weg: weg.weg.map(({ x, z }) => ({ x, z })), hoehe: weg.weg.length === 1 ? hoehe : 0, hinauf };
+  };
+  if (!unten && !drinnen(f)) return ziel('tor', imGarten(f, TORE.map((t) => t.ort)), 0);
+  const hin = (orte: readonly Punkt[]): Wegstueck | null => (unten ? vonUnten(f, orte) : weiter(f, orte)), nah = unten ? 0 : 1.2;
   if (!alle) return ziel('schluessel', hin(KAESTEN.filter((k) => sicht.kaesten[k.nr]?.zustand === 'zu')), nah);
   const wege = (passt: (d: DurchgangSicht) => boolean): Punkt[] => AUSGAENGE.filter((d) => passt(sicht.durchgaenge[d.nr]!)).map((d) => d.ort);
   const offen = wege((d) => d.zustand === 'offen'), bereit = offen.length ? offen : wege((d) => d.zustand === 'verriegelt' && hatWerkzeug(sicht.werkzeuge, d.nr));
@@ -143,38 +169,37 @@ function bedarfAus({ werkzeuge, durchgaenge }: Sicht): Bedarf[] {
 }
 
 /**
- * Jeder Ausgang, durch den man hinauskann, soweit man es weiß, und jedes Werkzeug, das man liegen sah. Ist jemand im Garten, zählen für ihn und
+ * Jeder Ausgang, durch den man hinauskann, soweit man es weiß, und jedes Werkzeug, das man liegen sah. Im Schuhkarton steht nichts davon da. Ist jemand im Garten, zählen für ihn und
  * für das Alien nur noch die Tore. Wohin der Wegpunkt schon führt, zeigt kein zweiter Pfeil.
  */
 function auswegeAus(sicht: Sicht, f: MenschSicht | null, ziel: Ziel | null): Ausweg[] {
-  // Mit jemandem in der Hand zählen nur die Gläser.
-  if (sicht.ergebnis || sicht.ich.rolle === 'alien' && (sicht.alien.pflicht || sicht.alien.traegt) || sicht.ich.rolle === 'mensch' && (!f || f.imGlas !== null || f.zustand === 'zappelt')) return [];
-  const laeuftDraussen = (m: MenschSicht): boolean => m.imGlas === null && m.gang === null && m.zustand !== 'zappelt' && !untenDrin(m.y) && !drinnen(m);
+  // Mit jemandem in der Hand zählt nur der Schuhkarton.
+  if (sicht.ergebnis || sicht.ich.rolle === 'alien' && (sicht.alien.pflicht || sicht.alien.traegt) || sicht.ich.rolle === 'mensch' && (!f || imKarton(f) || f.zustand === 'zappelt')) return [];
+  const laeuftDraussen = (m: MenschSicht): boolean => m.gang === null && m.zustand !== 'zappelt' && !untenDrin(m.y) && !drinnen(m);
   const tore = f ? laeuftDraussen(f) : sicht.menschen.some(laeuftDraussen), ohneSchluessel = !alleSchluessel(sicht.schluessel), dort = ziel?.weg.at(-1);
   const alle = tore ? TORE.map(({ nr, ort }): Ausweg => ({ art: 'tor', nr, ort, offen: true, zu: false })) : [...AUSGAENGE.flatMap(({ nr, ort }): Ausweg[] => {
     const zustand = sicht.durchgaenge[nr]?.zustand;
     return zustand === 'offen' || zustand === 'verriegelt' ? [{ art: 'ausgang', nr, ort, offen: zustand === 'offen', zu: zustand !== 'offen' && (ohneSchluessel || !hatWerkzeug(sicht.werkzeuge, nr)) }] : [];
-  }), ...(sicht.ich.rolle === 'mensch' ? sicht.werkzeuge.filter((w) => !w.da) : []).map((w): Ausweg => ({ art: 'werkzeug', nr: ablage(w), ort: { x: w.x, y: 0, z: w.z }, offen: false, zu: false, werkzeug: w.art }))];
+  }), ...(sicht.ich.rolle === 'mensch' ? sicht.werkzeuge.filter((w) => !w.da) : []).map((w): Ausweg => ({ art: 'werkzeug', nr: ablage(w), ort: { x: w.x, y: w.y, z: w.z }, offen: false, zu: false, werkzeug: w.art }))];
   return alle.filter((a) => !dort || a.ort.x !== dort.x || a.ort.z !== dort.z);
 }
 
 /** Hier schwebt das Zeichen zu etwas Kaputtem: über dem Ding, nicht davor auf dem Boden. */
 export const pannenort = (spiel: SpielArt): Punkt3 => ({ ...STATIONEN[spiel], y: 4 });
-/** Und das zu einem Glas über dem Deckel. */
-export const glasort = (nr: number): Punkt3 => ({ x: GLAESER[nr]!.x, y: GLASMASS.hoehe + 1, z: GLAESER[nr]!.z });
+/** Und das zum Schuhkarton über seiner Mitte: Dort lässt die Hand los. */
+export const KARTONORT: Punkt3 = { x: (KARTON.x0 + KARTON.x1) / 2, y: PAPPE.hoehe, z: (KARTON.z0 + KARTON.z1) / 2 };
 
 /** In so vielen Schritten läuft der Ring um einen Knopf; dazwischen gleitet er von selbst (jagd.css). */
 const RINGSCHRITTE = 20;
 const ring = (rest: number, von: number): number | null => (rest > 0 ? Math.floor((1 - rest / Math.max(rest, von)) * RINGSCHRITTE) / RINGSCHRITTE : null);
-const weitZu = (a: Punkt, b: Punkt): number => Math.hypot(a.x - b.x, a.z - b.z);
-function alienLage({ alien, glaeser }: Sicht, { faustPause, horchPause }: Seit, uebersicht: boolean): AlienLage {
+function alienLage({ alien }: Sicht, { faustPause, horchPause }: Seit, uebersicht: boolean): AlienLage {
   const schuld = (was: Stoerung): SpielArt | null => alien.pannen.find((p) => STOERT[p.spiel] === was)?.spiel ?? null;
   const voll = alien.traegt !== null || alien.haelt !== null;
   return {
     weg: alien.pflicht !== null, uebersicht, voll,
     faust: ring(alien.eigen?.schlagPause ?? 0, faustPause), horchen: ring(alien.eigen?.horchPause ?? 0, horchPause),
     faustlos: schuld('faustlos'), taub: schuld('taub'),
-    glaeser: alien.traegt && !alien.pflicht ? [...glaeser].sort((a, b) => weitZu(a, alien.hand) - weitZu(b, alien.hand)).map((g) => g.nr) : [],
+    karton: alien.traegt !== null && !alien.pflicht,
     pannen: alien.pannen.map((p) => p.spiel), davor: voll || alien.pflicht ? null : vorPanne(alien),
   };
 }
@@ -182,11 +207,11 @@ function alienLage({ alien, glaeser }: Sicht, { faustPause, horchPause }: Seit, 
 function menschLage(sicht: Sicht, id: MenschId, f: MenschSicht | null, gier: number, { echos }: Gehoert): MenschLage {
   const tat: Tat = f ? wasTutTun(sicht, f) : { art: 'nichts', stand: null, laeuft: false };
   return {
-    leben: GLASWERTE.leben - (sicht.stand.find((s) => s.id === id)?.faenge ?? 0),
+    leben: KARTONWERTE.leben - (sicht.stand.find((s) => s.id === id)?.faenge ?? 0),
     drin: f !== null,
-    frei: f !== null && !['zappeln', 'helfen', 'warten', 'unterwegs'].includes(tat.art),
+    frei: f !== null && tat.art !== 'zappeln' && tat.art !== 'unterwegs',
     // Unter der Erde sieht es niemanden, aber es spürt jeden: „Versteckt“ wäre dort ein falsches Versprechen.
-    versteckt: f?.geheim?.verdeckt === true && f.imGlas === null && !untenDrin(f.y),
+    versteckt: f?.geheim?.verdeckt === true && !untenDrin(f.y),
     ziel: f && zielVon(sicht, f, gier),
     horcht: horchlage(sicht, f, echos),
     tat: { ...tat, stand: tat.stand === null ? null : hundertstel(tat.stand) },
@@ -202,14 +227,11 @@ export function lageAus(sicht: Sicht, seit: Seit, blick: Blick = { gier: Math.PI
   const mensch = ich.mensch === null ? null : menschLage(sicht, ich.mensch, f, blick.gier, gehoert);
   return {
     rolle: ich.rolle, phase: sicht.uhr.phase, rest: Math.ceil(sicht.uhr.rest), schluessel: { ...sicht.schluessel },
-    andere: sicht.stand.flatMap((s): Andere[] => {
-      if (s.id === ich.mensch || s.lage === 'haus') return [];
-      const glas = s.lage === 'glas' ? sicht.glaeser.find((g) => g.insassen.includes(s.id)) : undefined;
-      return [{ id: s.id, lage: s.lage, grad: glas && f && f.imGlas === null ? richtung(f, glas, blick.gier) : null }];
-    }),
+    // Wer selbst im Schuhkarton sitzt, sieht die anderen darin neben sich.
+    andere: sicht.stand.flatMap(({ id, lage }): Andere[] => (id === ich.mensch || lage === 'haus' || (lage === 'karton' && f && imKarton(f)) ? [] : [{ id, lage }])),
     auswege: auswegeAus(sicht, f, mensch?.ziel ?? null),
     werkzeuge: istAlien ? [] : bedarfAus(sicht),
-    hinweis: istAlien ? hinweisAlien(sicht, seit, gehoert) : hinweisMensch(sicht, f, mensch?.tat ?? null, seit, gehoert),
+    hinweis: istAlien ? hinweisAlien(sicht, seit, gehoert) : hinweisMensch(sicht, f, mensch?.tat ?? null, seit, gehoert, mensch?.ziel ?? null),
     mensch,
     alien: istAlien ? alienLage(sicht, seit, blick.uebersicht) : null,
   };

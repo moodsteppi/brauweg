@@ -52,9 +52,12 @@ for (let i = 0; i < runden; i++) {
   while (!raum.runde) await new Promise((r) => { setTimeout(r, 5); });
   const r = raum.runde, leitung = raum.leute.get(ich)!.ws!;
   for (const s of r.sitze) r.setzeBot(s.nr, true);
+  // Reißt die Leitung, käme unten nie ein Pong, und die Messung stünde für immer.
+  ws.once('close', () => { throw new Error('Der Server hat die Leitung mitten in der Messung geschlossen.'); });
+  let gemeldet = -Infinity;
   while (!r.vorbei) {
-    // Wer lange schweigt, dem macht der Server zu; auch das Spiel meldet sich so.
-    if (zeiten.length % 400 === 0) sende({ t: 'ping', z: 0 });
+    // Wer lange schweigt, dem macht der Server zu; auch das Spiel meldet sich so. Nach der Uhr, denn wie lange ein Takt dauert, hängt am Rechner.
+    if (performance.now() - gemeldet > 2000) { sende({ t: 'ping', z: 0 }); gemeldet = performance.now(); }
     const vorher = process.cpuUsage();
     for (let n = 0; n < BLOCK && !r.vorbei; n++) {
       innen.offen = 0;
@@ -72,6 +75,7 @@ for (let i = 0; i < runden; i++) {
   spielzeit += r.welt.zeit;
   // Alles Gesendete abwarten, damit die gezählten Sichten stimmen.
   await new Promise<void>((f) => { ws.once('pong', () => f()); ws.ping(); });
+  ws.removeAllListeners('close');
   ws.close();
 }
 await gateway.close();

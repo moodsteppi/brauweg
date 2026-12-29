@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { amHohenVorbei, DINGE, DURCHGAENGE, GRUND, HANDSPERREN, MAUER, TUEREN, WAENDE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { amHohenVorbei, DINGE, DURCHGAENGE, GRUND, HANDSPERREN, MAUER, TUEREN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import { TIEFE, TUNNEL, tunnelBei } from '@brauweg/schuhkarton-kern/jagd/tunnel';
@@ -180,7 +180,7 @@ describe('eigene Figur bei 120 ms und 5 % Verlust', () => {
   it('vom Faustschlag umgeworfen: fliegt mit dem Server, bleibt liegen, solange er es sagt, und läuft dann weiter', () => {
     let getroffen = 0;
     const fahrt: Fahrt = {
-      start: { x: 27, y: 0, z: 36 }, sekunden: 7, eingabe: (t) => (t < 2.6 ? {} : { z: t % 2 < 1 ? -1 : 1 }),
+      start: { x: 40, y: 0, z: 36.5 }, sekunden: 7, eingabe: (t) => (t < 2.6 ? {} : { z: t % 2 < 1 ? -1 : 1 }),
       vorbereiten: (r) => { while (r.welt.alien.pflicht) r.schritt(); getroffen = 0; },
       dabei: (r, t) => {
         const f = r.welt.menschen[0]!, { alien } = r.welt;
@@ -193,23 +193,11 @@ describe('eigene Figur bei 120 ms und 5 % Verlust', () => {
     expect(getroffen * DT).toBeGreaterThan(SCHLAG.liegen * 0.8);
     // Geflogen ist sie, und am Ende sind sich beide wieder einig.
     for (const x of fahrten) {
-      expect(Math.max(...x.verlauf.map((b) => b.y))).toBeGreaterThan(0.3); expect(Math.max(...x.verlauf.map((b) => b.x))).toBeGreaterThan(28);
+      expect(Math.max(...x.verlauf.map((b) => b.y))).toBeGreaterThan(0.3); expect(Math.max(...x.verlauf.map((b) => b.x))).toBeGreaterThan(41);
       expect(Math.hypot(x.v.stand!.x - x.server.x, x.v.stand!.y - x.server.y)).toBeLessThan(0.3);
     }
     expect(daneben).toBeLessThan(0.05);
   });
-  it('durch eine Wand, die gerade eingeschlagen wurde, läuft sie sofort hindurch, durch eine heile nie', () => {
-    const lauf = (kaputt: boolean) => fahre({
-      start: { x: 13, y: 0, z: 41 }, sekunden: 4, verlust: 0, eingabe: () => ({ z: 1 }),
-      dabei: (r, t) => { if (kaputt && t > 1.5) r.welt.waende = WAENDE.map(() => 1); },
-    });
-    const heil = lauf(false), offen = lauf(true);
-    expect(Math.max(...heil.verlauf.map((b) => b.z))).toBeLessThan(43);
-    expect(offen.verlauf.at(-1)!.z).toBeGreaterThan(43.5);
-    // Der Server lief schon hindurch, ehe das Gerät davon erfuhr: Mehr als dieses Stück ist es nie.
-    expect(offen.messung.groesster).toBeLessThan(1);
-  });
-
   it('kommt auch bei wirklich verschluckten Nachrichten wieder zusammen', () => {
     const f = fahre({ start: { x: 6, y: 0, z: 13 }, sekunden: 20, eingabe: (t) => (t < 17 ? flucht(t) : {}), verschluckt: true });
     console.info(`Verschluckt: größter Versatz ${cm(f.messung.groesster)}`);
@@ -219,7 +207,7 @@ describe('eigene Figur bei 120 ms und 5 % Verlust', () => {
 });
 
 describe('Hand des Alien', () => {
-  const RUHT: Handstand = { anlauf: null, schlag: null, traegt: null, haelt: null, pannen: [] }, /** Freier Boden mitten im Wohnzimmer. */ HIER = { x: 27, z: 34 };
+  const RUHT: Handstand = { anlauf: null, schlag: null, traegt: null, haelt: null, pannen: [] }, /** Mitten im Wohnzimmer über dem Schuhkarton: Die Hand schwebt darüber hinweg. */ HIER = { x: 27, z: 34 };
   /** Lässt so viele Sekunden vergehen, 60 Bilder je Sekunde; `server` steht, wo er steht. */
   const lass = (h: Handfuehrung, sekunden: number, server: Punkt, stand: Handstand = RUHT, senden: (a: Aktion) => void = () => undefined): Punkt => {
     let p = server;

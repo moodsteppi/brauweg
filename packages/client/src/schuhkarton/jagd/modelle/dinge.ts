@@ -1,5 +1,5 @@
 /**
- * Alles, worunter und worin man sich versteckt: Tische, Betten, Schuhe, Tassen, Kissen, Büsche, Papierhaufen, Zeitungszelte. Das Alien hebt
+ * Alles, worunter und worin man sich versteckt: Schuhe, Stiefel, Socken, Tassen, Töpfe, Taschen, Wäschekörbe, Kissen, Papierhaufen, Zeitungszelte. Das Alien hebt
  * sie hoch, pustet sie weg oder schlägt sie kaputt; wo jedes gerade ist und in welchem Zustand, sagt der Server, hier bewegt es sich dorthin.
  *
  * Maße und Beine kommen aus jagd/arena.ts (DINGMASS, dingBeine): Woran man sichtbar stößt, daran stößt man auch.
@@ -19,7 +19,7 @@ import type { Bauart, Modell } from '../../modelle/schnittstellen';
 import { amBoden, Bastler, FARBE, FLECK, klemme, lage, mische, wuerfel, type Anstrich, type P2 } from '../../modelle/stil-haus';
 import { HOLZ, kasten, kreis, rundeck, type Zufall } from './formen';
 import { Blickwechsel } from './raumblick';
-import { HAUFEN, KISSENFARBE, SCHUHFARBE, SOHLE, TASSENFARBE, TRUEMMER } from './truemmer';
+import { BUCHFARBE, HAUFEN, KISSENFARBE, PLUESCHFARBE, SCHUHFARBE, SOCKENFARBE, SOHLE, STIEFELFARBE, TASCHENFARBE, TASSENFARBE, TOPFFARBE, TRUEMMER } from './truemmer';
 import { fundring, WERKZEUGE, werkzeugform } from './werkzeug';
 
 type Bau = (k: Bastler, m: Dingmass, d: Ding, ecken: number, z: Zufall) => void;
@@ -33,24 +33,23 @@ function knaeuel(k: Bastler, r: number, h: number, a: Anstrich, z: Zufall, ecken
   k.drehkoerper(Array.from({ length: ringe + 1 }, (_, i): P2 => { const w = (i / ringe) * Math.PI / 2; return [i === ringe ? 0 : Math.cos(w) * r * (0.84 + z() * 0.16), Math.sin(w) * h]; }), n, a, 0.97);
 }
 
+/**
+ * Ein weicher Schlauch, der auf dem Boden liegt: Stiefel, Socke, Pantoffel. Je Stelle Ort, Richtung, halbe Breite und Höhe; die Unterseite bleibt unten.
+ * `offen`: ohne Deckel an den Enden, wenn dort das nächste Stück weitergeht.
+ */
+type Stelle = readonly [x: number, z: number, winkel: number, halb: number, hoch: number];
+function rohr(k: Bastler, stellen: readonly Stelle[], n: number, a: Anstrich, offen = false): void {
+  const ringe = stellen.map(([x, z, w, halb, hoch]) => Array.from({ length: n }, (_, i): readonly [number, number, number] => {
+    const g = (i / n) * 2 * Math.PI, quer = Math.cos(g) * halb;
+    return [x - Math.sin(w) * quer, (hoch / 2) * (1 - Math.sin(g)), z + Math.cos(w) * quer];
+  }));
+  const deckel = ([x, z, , , hoch]: Stelle): (readonly [number, number, number])[] => Array.from({ length: n }, () => [x, hoch / 2, z] as const);
+  k.haut(offen ? ringe : [deckel(stellen[0]!), ...ringe, deckel(stellen[stellen.length - 1]!)], a);
+}
+/** Die dunkle Öffnung am linken Ende: Dort kriecht man hinein. */
+const muendung = (k: Bastler, x: number, z: number, halb: number, hoch: number, mitte: number, n: number): void => k.bei(lage(x, mitte, z, -Math.PI / 2), () => k.blatt(kreis(1, n).map(([p, q]): P2 => [p * halb, q * hoch]), { farbe: '#3a2c2a', linie: 1.2 }));
+
 const BAU: Record<DingArt, Bau> = {
-  tisch(k, { b, t, h }, d) {
-    beine(k, d);
-    k.bei(lage(0, h - PLATTE, 0), () => k.quader(b, PLATTE, t, { ...HOLZ, muster: 'tischholz' }));
-    // Ein Läufer quer darüber: Von oben sieht man daran, dass dies eine Platte ist und kein Boden.
-    k.bei(amBoden(0, h + 0.008, 0), () => k.blatt(kasten(b * 0.94, t * 0.5), { farbe: TUCH[d.nr % 5]!, muster: 'stoff', linie: 0.9 }));
-    for (const s of [-1, 1]) k.bei(lage(0, h - PLATTE / 2, s * (t / 2 + 0.006), s > 0 ? 0 : Math.PI), () => k.zug([[-b * 0.45, 0], [b * 0.45, 0]], FARBE.creme, 1.8, 0));
-  },
-  bett(k, { b, t, h }, d) {
-    beine(k, d);
-    k.bei(lage(0, h - PLATTE, 0), () => k.quader(b, PLATTE * 0.6, t, { ...HOLZ, farbe: FARBE.terrakotta, muster: 'stift' }));
-    k.bei(lage(0, h - PLATTE * 0.4, 0), () => k.quader(b - 0.1, PLATTE * 0.4, t - 0.1, { farbe: FARBE.creme, muster: 'papier', linie: 0.9 }));
-    k.bei(amBoden(0, h + 0.008, 0), () => {
-      k.blatt([[-b * 0.2, -t * 0.47], [b * 0.48, -t * 0.47], [b * 0.48, t * 0.47], [-b * 0.2, t * 0.47]], { farbe: d.nr % 2 ? '#c98ba0' : '#8fb4c0', muster: 'stoff', linie: 1 });
-      k.blatt([[-b * 0.46, -t * 0.32], [-b * 0.26, -t * 0.32], [-b * 0.26, t * 0.32], [-b * 0.46, t * 0.32]], { farbe: '#f5e4b4', muster: 'stoff', linie: 1 });
-      for (const y of [-0.3, 0, 0.3]) k.zug([[-b * 0.18, y * t], [b * 0.46, y * t]], FARBE.creme, 3.4);
-    });
-  },
   bank(k, { b, t, h }, d) {
     beine(k, d);
     const n = 3;
@@ -129,6 +128,113 @@ const BAU: Record<DingArt, Bau> = {
       k.bei(lage(b * 0.22, l * 0.5, 0.006), () => k.blatt(kasten(b * 0.34, l * 0.24), { farbe: '#b9c7c9', muster: 'stift', linie: 1 }));
     });
   },
+  /** Fürs Frühstück im Bett: ein Brett mit hohem Rand, zwei Griffen und einer Serviette. */
+  tablett(k, { b, t, h }, d) {
+    beine(k, d);
+    const lack: Anstrich = { farbe: '#8fb4c0', muster: 'stift' };
+    k.bei(lage(0, h - PLATTE, 0), () => k.quader(b, PLATTE, t, lack));
+    k.bei(amBoden(0, h + 0.008, 0), () => { k.zug(kasten(b - 0.3, t - 0.3), FARBE.creme, 3, 0, true); k.blatt([[-0.5, -0.55], [0.75, -0.7], [0.9, 0.5], [-0.35, 0.65]], { farbe: TUCH[d.nr % 5]!, muster: 'karo', linie: 1 }); });
+    for (const s of [-1, 1]) k.bei(lage(s * (b / 2 - 0.05), h - 0.02, 0, Math.PI / 2), () => k.schlauch([[-0.55, 0, 0], [-0.45, 0.3, 0], [0.45, 0.3, 0], [0.55, 0, 0]], 0.07, 5, { farbe: FARBE.holzTief, linie: 1 }));
+  },
+  /** Ein Gummistiefel liegt auf der Seite: vorn ein dunkler Schacht, hinten die Sohle. */
+  stiefel(k, { b, t, h }, d, ecken) {
+    const gummi: Anstrich = { farbe: STIEFELFARBE[d.nr % STIEFELFARBE.length]!, muster: 'papier', linie: 1.4 }, n = Math.max(8, Math.min(12, ecken)), x = b / 2, s = -t * 0.17;
+    rohr(k, [[-x, s, 0, t * 0.33, h], [-x * 0.5, s, 0, t * 0.31, h * 0.96], [x * 0.05, s, 0, t * 0.28, h * 0.86], [x * 0.42, s * 0.8, 0.12, t * 0.32, h * 0.86], [x * 0.66, 0.02, 0, t * 0.46, h * 0.82], [x * 0.88, 0.04, 0, t * 0.48, h * 0.78]], n, gummi);
+    // Der Rand steht vor, dahinter ist es dunkel.
+    rohr(k, [[-x, s, 0, t * 0.36, h], [-x + 0.3, s, 0, t * 0.35, h]], n, { farbe: FARBE.creme, muster: 'stift', linie: 1.2 });
+    muendung(k, -x - 0.01, s, t * 0.27, h * 0.42, h / 2, n);
+    rohr(k, [[x * 0.87, 0.04, 0, t * 0.5, h * 0.84], [x * 0.99, 0.04, 0, t * 0.5, h * 0.84]], n, { farbe: '#3f3536', muster: 'papier', linie: 1.2 });
+    // Absatz und Schnalle.
+    k.bei(lage(x * 0.84, 0.12, -t * 0.42, 0), () => k.quader(0.34, h * 0.6, 0.34, { farbe: '#3f3536', linie: 1 }));
+    k.bei(lage(-x * 0.45, h * 0.98, s), () => k.quader(0.5, 0.06, 0.3, { farbe: FARBE.senf, linie: 1 }));
+  },
+  /** Plüsch, hinten offen: Vorn wölbt sich die Kappe wie ein Zelt, darauf sitzt ein Bommel. */
+  pantoffel(k, { b, t, h }, d, ecken) {
+    const plueschig: Anstrich = { farbe: PLUESCHFARBE[d.nr % PLUESCHFARBE.length]!, muster: 'flausch', gross: 2, linie: 1.4 }, n = Math.max(8, Math.min(12, ecken));
+    k.polster(SOHLE.map(([x, y]): P2 => [x * b, y * t]), [[1, 0], [1.02, 0.1], [0.98, 0.2], [0, 0.2]], { farbe: FARBE.holz, muster: 'papier', linie: 1.2 });
+    k.bei(lage(-0.02, 0.2, 0), () => k.bei(amBoden(0, 0, 0), () => k.blatt(SOHLE.map(([x, y]): P2 => [x * b * 0.9, y * t * 0.84]), { farbe: FARBE.creme, muster: 'flausch', linie: 1 }, [], 0.008)));
+    const kappe = [[-0.18, t * 0.46, h * 0.86], [0.1, t * 0.5, h * 0.98], [0.6, t * 0.5, h * 0.86], [1.1, t * 0.44, h * 0.62], [1.5, t * 0.26, h * 0.4]] as const;
+    rohr(k, kappe.map(([x, halb, hoch]) => [x, 0, 0, halb, hoch] as const), n, plueschig);
+    muendung(k, -0.19, 0, t * 0.38, h * 0.36, h * 0.43, n);
+    rohr(k, [[-0.3, 0, 0, t * 0.48, h * 0.9], [-0.1, 0, 0, t * 0.5, h * 0.95]], n, { farbe: FARBE.creme, muster: 'flausch', gross: 2, linie: 1.2 }, true);
+    k.bei(lage(0.55, h * 0.9, 0), () => k.kugel(0.26, 8, { farbe: FARBE.creme, muster: 'flausch', linie: 1.1 }));
+  },
+  /** Umgedreht wie die Tasse: Email mit dunklem Rand, zwei Henkel, auf dem Boden die Ringe der Herdplatte. */
+  topf(k, { b, h }, d, ecken) {
+    const r = b / 2, email: Anstrich = { farbe: TOPFFARBE[d.nr % TOPFFARBE.length]!, muster: 'papier', linie: 1.4 }, dunkel: Anstrich = { farbe: '#4a4447', muster: 'papier', linie: 1.2 }, n = Math.max(10, ecken);
+    k.drehkoerper([[r, 0], [r, 0.12], [r * 0.95, 0.14]], n, dunkel);
+    k.drehkoerper([[r * 0.95, 0.12], [r * 0.95, h - 0.14], [r * 0.9, h], [0, h]], n, email);
+    k.bei(amBoden(0, h + 0.008, 0), () => { k.blatt(kreis(r * 0.72, n), dunkel); for (const q of [0.5, 0.28]) k.bogen(0, 0, r * q, '#8d8478', 2.4); });
+    for (let i = 0; i < 6; i++) k.bei(lage(0, h * (i % 2 ? 0.36 : 0.62), 0, i * 1.047 + 0.5), () => k.bei(lage(0, 0, r * 0.955), () => k.blatt(kreis(0.13, 7), { farbe: FARBE.creme, linie: 0 })));
+    for (const s of [-1, 1]) k.schlauch([[s * r * 0.92, 0.42, -0.36], [s * r * 1.12, 0.42, -0.3], [s * r * 1.12, 0.42, 0.3], [s * r * 0.92, 0.42, 0.36]], 0.1, 6, dunkel);
+  },
+  /** Eine Handtasche steht offen: Klappe, Schnalle, ein Bügel zum Tragen. */
+  tasche(k, { b, t, h }, d, ecken) {
+    const leder: Anstrich = { farbe: TASCHENFARBE[d.nr % TASCHENFARBE.length]!, muster: 'papier', linie: 1.4 }, bauch = h * 0.86, um = rundeck(b, t, 0.4, 2);
+    k.polster(um, [[0.94, 0], [1, 0.12], [0.98, bauch * 0.6], [0.86, bauch], [0.6, bauch - 0.02], [0, bauch - 0.02]], leder);
+    // Vorn hängt die Klappe über den Rand, dahinter klafft der Spalt.
+    k.bei(amBoden(0, bauch + 0.006, 0), () => k.blatt(rundeck(b * 0.74, t * 0.36, 0.2, 2), { farbe: '#3a2c2a', linie: 1.2 }));
+    k.bei(lage(0, bauch * 0.98, t * 0.4, 0, -0.14), () => { k.platte([[-b * 0.36, 0], [-b * 0.32, -bauch * 0.48], [-b * 0.12, -bauch * 0.62], [b * 0.12, -bauch * 0.62], [b * 0.32, -bauch * 0.48], [b * 0.36, 0]], 0.08, leder, leder, leder); k.bei(lage(0, -bauch * 0.6, 0.03), () => k.quader(0.42, 0.24, 0.06, { farbe: FARBE.senf, linie: 1 })); });
+    k.bei(lage(0, bauch - 0.1, 0), () => k.schlauch([[-b * 0.3, 0, 0], [-b * 0.26, 0.34, 0], [-b * 0.1, 0.52, 0], [b * 0.1, 0.52, 0], [b * 0.26, 0.34, 0], [b * 0.3, 0, 0]], 0.08, Math.min(6, ecken), { farbe: '#6b4a35', linie: 1.2 }));
+    for (const s of [-1, 1]) k.bei(lage(s * b * 0.4, bauch * 0.12, t / 2 + 0.005), () => k.zug([[0, 0], [0, bauch * 0.62]], FARBE.creme, 1.6, 0));
+  },
+  /** Der Wäschekorb, randvoll: Geflecht, zwei Griffe, obenauf Hemden und eine Socke, die heraushängt. */
+  korb(k, { b, t, h }, d, _ecken, z) {
+    const flecht: Anstrich = { farbe: '#d9b878', muster: 'karo', gross: 2, linie: 1.3, linienfarbe: '#7a5a34' }, rand = h * 0.74;
+    k.polster(rundeck(b, t, 0.6, 2), [[0.86, 0], [0.92, rand * 0.5], [0.98, rand - 0.12], [1, rand - 0.12], [1, rand], [0.92, rand], [0.9, rand - 0.1], [0, rand - 0.1]], flecht);
+    for (const y of [0.24, 0.5, 0.76]) for (const s of [-1, 1]) { const g = 0.865 + 0.115 * y; k.bei(lage(0, rand * y, s * (t / 2) * g + s * 0.012, s > 0 ? 0 : Math.PI), () => k.zug([[-b * 0.36, 0], [b * 0.36, 0]], '#8a6a3c', 2.6, 0)); }
+    for (const s of [-1, 1]) k.bei(lage(s * b * 0.48, rand - 0.06, 0, Math.PI / 2), () => k.schlauch([[-0.4, 0, 0], [-0.3, 0.26, 0], [0.3, 0.26, 0], [0.4, 0, 0]], 0.08, 6, { farbe: '#b08a4c', linie: 1 }));
+    // Die Wäsche: vier weiche Haufen, jeder anders gefärbt.
+    for (const [i, [x, zz, g]] of ([[-0.95, -0.35, 0.78], [0.2, 0.4, 0.86], [1.0, -0.4, 0.72], [-0.2, -0.6, 0.6]] as const).entries()) k.bei(lage(x, rand - 0.2, zz, z() * 3), () => k.drehkoerper([[g, 0], [g * 0.96, 0.24], [g * 0.6, h - rand + 0.12 - i * 0.05], [0, h - rand + 0.2 - i * 0.05]], 7, { farbe: ['#f3ead6', '#8fb4c0', '#e7bdb0', '#dba63c'][(i + d.nr) % 4]!, muster: 'stoff', gross: 2, linie: 1.2 }, 0.6));
+    k.bei(lage(b * 0.18, rand + 0.04, t * 0.5 + 0.05, 0, 0.06), () => { k.platte([[-0.2, 0.06], [-0.2, -0.62], [0.06, -0.86], [0.36, -0.86], [0.36, -0.6], [0.2, -0.5], [0.2, 0.06]], 0.06, { farbe: FARBE.terrakotta, muster: 'stoff', linie: 1.2 }, {}, { farbe: FARBE.terrakotta }); for (const y of [-0.12, -0.28]) k.zug([[-0.18, y], [0.18, y]], FARBE.creme, 3.4); });
+  },
+  /** Aufgeschlagen hingestellt wie ein Dach: außen der Einband, darunter die Seiten. */
+  buch(k, { b, t, h }, d) {
+    const l = Math.hypot(t / 2, h) - 0.04, w = Math.atan2(t / 2, h), farbe = BUCHFARBE[d.nr % BUCHFARBE.length]!, seiten: Anstrich = { farbe: '#f5eedb', muster: 'stift', linie: 0.9 };
+    for (const s of [1, -1]) k.bei(lage(0, 0, s * (t / 2), s > 0 ? 0 : Math.PI, -w), () => {
+      k.platte([[-b / 2, 0], [b / 2, 0], [b / 2, l], [-b / 2, l]], 0.07, { farbe, muster: 'stoff', linie: 1.4 }, { farbe: '#f5eedb' }, { farbe });
+      k.bei(lage(0, 0.1, -0.08), () => k.platte(kasten(b - 0.2, l - 0.16).map(([x, y]): P2 => [x, y + (l - 0.16) / 2]), 0.16, seiten, seiten, seiten));
+      k.zug(kasten(b * 0.88, l * 0.84).map(([x, y]): P2 => [x, y + l / 2]), FARBE.senf, 2.2, 0.008, true);
+      if (s > 0) { k.bei(lage(0, l * 0.64, 0.01), () => k.blatt(kasten(b * 0.6, l * 0.24), { farbe: FARBE.creme, linie: 1 })); for (const [y, g] of [[0.68, 0.22], [0.6, 0.14]] as const) k.zug([[-b * g, l * y], [b * g, l * y]], FARBE.tinte, 3, 0.016); k.bogen(0, l * 0.28, 0.2, FARBE.senf, 3, 0, Math.PI * 2, 8); }
+    });
+    k.bei(lage(0, h - 0.08, 0, 0, 0, Math.PI / 2), () => k.drehkoerper([[0.1, -b / 2], [0.1, b / 2]], 6, { farbe, linie: 1 }));
+  },
+  /** Eine Ringelsocke, wie sie einer hat fallen lassen: Bündchen, Ringel, Ferse und Spitze. */
+  socke(k, { b, t, h }, d, ecken) {
+    const [grund, ringel] = SOCKENFARBE[d.nr % SOCKENFARBE.length]!, x = b / 2, s = -t * 0.2, n = Math.max(8, Math.min(10, ecken)), stoff = (farbe: string): Anstrich => ({ farbe, muster: 'stoff', gross: 3, linie: 1.2 });
+    const stellen = [[-x, s, 0, t * 0.3, h], [-x * 0.7, s, 0, t * 0.29, h * 0.98], [-x * 0.42, s, 0, t * 0.28, h * 0.92], [-x * 0.14, s, 0, t * 0.28, h * 0.84], [x * 0.14, s, 0, t * 0.28, h * 0.78], [x * 0.44, s, 0.2, t * 0.32, h * 0.74], [x * 0.7, -t * 0.02, 0.9, t * 0.3, h * 0.68], [x * 0.7, t * 0.26, 1.5, t * 0.27, h * 0.6], [x * 0.68, t * 0.42, 1.57, t * 0.16, h * 0.46]] as const;
+    for (const [i, farbe] of [FARBE.creme, grund, ringel, grund, ringel, FARBE.creme, grund, FARBE.creme].entries()) rohr(k, [stellen[i]!, stellen[i + 1]!], n, stoff(farbe), i > 0 && i < 7);
+    muendung(k, -x - 0.01, s, t * 0.24, h * 0.42, h / 2, n);
+  },
+  /** Eine Pudelmütze: der umgeschlagene Rand, ein Streifen, der Bommel. */
+  muetze(k, { b, h }, d, ecken) {
+    const r = b / 2, [grund, ringel] = SOCKENFARBE[(d.nr + 1) % SOCKENFARBE.length]!, n = Math.max(9, ecken), kuppe = h - 0.12;
+    k.drehkoerper([[r * 0.98, 0], [r, 0.1], [r, 0.4], [r * 0.93, 0.44]], n, { farbe: ringel, muster: 'stoff', gross: 3, linie: 1.3 });
+    k.drehkoerper([[r * 0.93, 0.4], [r * 0.88, kuppe * 0.62]], n, { farbe: grund, muster: 'stoff', gross: 3, linie: 1 });
+    k.drehkoerper([[r * 0.88, kuppe * 0.62], [r * 0.78, kuppe * 0.76]], n, { farbe: FARBE.creme, muster: 'stoff', gross: 3, linie: 1 });
+    k.drehkoerper([[r * 0.78, kuppe * 0.76], [r * 0.5, kuppe * 0.94], [0, kuppe]], n, { farbe: grund, muster: 'stoff', gross: 3, linie: 1 }, 0.4);
+    for (let i = 0; i < n; i++) { const w = (i / n) * 2 * Math.PI + 0.2; k.linie([Math.cos(w) * r * 1.01, 0.04, Math.sin(w) * r * 1.01], [Math.cos(w) * r * 1.01, 0.38, Math.sin(w) * r * 1.01], 1.6, FARBE.tinte); }
+    k.bei(lage(0, h - 0.02, 0), () => k.kugel(0.34, 8, { farbe: FARBE.creme, muster: 'flausch', linie: 1.2 }));
+  },
+  /** Eine Schuhschachtel mit Deckel: vorn der Aufkleber mit der Größe, an der Seite schaut Seidenpapier heraus. */
+  schachtel(k, { b, t, h }, d) {
+    const [unten, oben] = [['#f0e2c4', FARBE.terrakotta], ['#dfe8e6', '#5f97a8'], ['#f0dca8', FARBE.laubTief]][d.nr % 3] as [string, string];
+    k.quader(b - 0.14, h - 0.2, t - 0.14, { farbe: unten, muster: 'pappe', linie: 1.3 });
+    k.bei(lage(0.03, h - 0.52, 0, 0.02), () => k.quader(b - 0.02, 0.52, t - 0.02, { farbe: oben, muster: 'pappe', linie: 1.4 }));
+    k.bei(amBoden(0, h + 0.008, 0, 0.02), () => { k.blatt(kasten(b * 0.44, t * 0.4), { farbe: unten, linie: 1 }); k.zug([[-b * 0.12, 0.05], [b * 0.12, 0.05]], oben, 4.5); k.zug([[-b * 0.07, -0.14], [b * 0.07, -0.14]], oben, 3); });
+    for (const s of [-1, 1]) k.bei(lage(s * (b / 2 - 0.06), h * 0.34, 0, (s * Math.PI) / 2), () => { k.blatt(kasten(0.72, 0.5), { farbe: FARBE.weiss, linie: 1 }); k.zug([[-0.24, 0.1], [0.06, 0.1]], FARBE.tinte, 3); for (const x of [-0.24, -0.16, -0.06, 0.04, 0.1, 0.2]) k.zug([[x, -0.16], [x, -0.02]], FARBE.tinte, 2); });
+    k.bei(lage(-b * 0.2, h - 0.54, t / 2 - 0.06), () => k.blatt([[-0.5, 0], [-0.36, -0.26], [-0.1, -0.12], [0.1, -0.34], [0.34, -0.1], [0.5, 0]], { farbe: '#fbf3df', muster: 'papier', linie: 1 }));
+  },
+  /** Klopapier, umgekippt: außen die Rolle, in der Mitte die Pappröhre, ein Blatt hängt herunter. */
+  klorolle(k, { b, h }, _d, ecken) {
+    const r = h / 2, n = Math.max(12, ecken), weiss: Anstrich = { farbe: '#fbf7ec', muster: 'papier', linie: 1.3 };
+    k.bei(lage(0, r, 0, 0, 0, Math.PI / 2), () => k.drehkoerper([[r * 0.36, -b / 2], [r * 0.99, -b / 2], [r * 0.99, b / 2], [r * 0.36, b / 2]], n, weiss));
+    for (const s of [-1, 1]) k.bei(lage(s * (b / 2 + 0.006), r, 0, (s * Math.PI) / 2), () => {
+      k.blatt(kreis(r * 0.4, n), { farbe: FARBE.pappe, muster: 'pappe', linie: 1.2 }); k.blatt(kreis(r * 0.33, n), { farbe: '#3a2c2a', linie: 1 }, [], 0.006);
+      for (const q of [0.55, 0.7, 0.85]) k.bogen(0, 0, r * q, '#c9bfa8', 1.6, q * 4, q * 4 + 5, 10);
+    });
+    k.bei(lage(0, 0, r - 0.02), () => { k.platte([[-b / 2, 0.06], [-b * 0.3, 0.02], [0, 0.07], [b * 0.3, 0.02], [b / 2, 0.06], [b / 2, r + 0.1], [-b / 2, r + 0.1]], 0.03, weiss, weiss, weiss); for (let i = 0; i < 7; i++) k.zug([[-b * 0.46 + i * b * 0.14, r * 0.62], [-b * 0.39 + i * b * 0.14, r * 0.62]], '#b8ac98', 2.2); });
+  },
 };
 
 // ---------------------------------------------------------------- Bewegung
@@ -184,7 +290,7 @@ export function baueDinge({ guete }: Bauart): Dingmodell {
     const teil = k.gelenk(`werkzeug-${art}`), ring = k.gelenk(`fundring-${art}`);
     k.an(teil, () => werkzeugform(k, art));
     k.an(ring, () => fundring(k));
-    return { art, teil, ring, ort: null as Punkt | null };
+    return { art, teil, ring, ort: null as Punkt3 | null };
   });
   const { uniformen, entsorgen, verstecke } = k.fertig(gruppe, guete, guete === 'niedrig' ? 0.9 : 0.6), g = new Matrix4(), mass = new Vector3();
   let uhr = 0, wellen: { x: number; z: number; weit: number; ab: number }[] = [];
@@ -240,12 +346,12 @@ export function baueDinge({ guete }: Bauart): Dingmodell {
       let neu = false;
       for (const [i, f] of funde.entries()) {
         const w = werkzeuge.find((e) => e.art === f.art && !e.da);
-        if (f.ort?.x !== w?.x || f.ort?.z !== w?.z) { f.ort = w ? { x: w.x, z: w.z } : null; neu = true; }
+        if (f.ort?.x !== w?.x || f.ort?.z !== w?.z) { f.ort = w ? { x: w.x, y: w.y, z: w.z } : null; neu = true; }
         if (!f.ort) continue;
         // Schräg, damit man es von vorn und von oben erkennt.
-        f.teil.matrix.copy(lage(f.ort.x, 0.72 + 0.08 * Math.sin(uhr * 2.2 + i), f.ort.z, uhr * 0.9 + i, -0.85));
+        f.teil.matrix.copy(lage(f.ort.x, f.ort.y + 0.72 + 0.08 * Math.sin(uhr * 2.2 + i), f.ort.z, uhr * 0.9 + i, -0.85));
         const s = 1 + 0.08 * Math.sin(uhr * 4 + i);
-        f.ring.matrix.makeTranslation(f.ort.x, 0, f.ort.z).multiply(g.makeScale(s, 1, s));
+        f.ring.matrix.makeTranslation(f.ort.x, f.ort.y, f.ort.z).multiply(g.makeScale(s, 1, s));
       }
       for (const d of dinge) {
         const seit = Math.max(0, zeit - d.seit), m = DINGMASS[DINGE[d.nr]!.art], t = teile[d.nr]!, bild = d.lage !== 'kaputt' ? 'heil' : seit < STAUCHEN ? 'bricht' : 'liegt';

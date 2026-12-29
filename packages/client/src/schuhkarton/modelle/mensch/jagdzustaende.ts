@@ -1,6 +1,6 @@
 /**
  * Die Zustände der Fangjagd: springen, fallen, hochziehen, klettern, in ein Versteck schlüpfen und heraus, sich durch einen Spalt
- * quetschen, kriechen, ein Schloss knacken, im Glas sitzen und andere daraus befreien. Die Regeln dazu stehen im Kern; hier steht nur, wie es aussieht.
+ * quetschen, kriechen, ein Schloss knacken und als Haustier im Körbchen sitzen. Die Regeln dazu stehen im Kern; hier steht nur, wie es aussieht.
  *
  * Wer die Figur dabei bewegt, ist immer die Szene. Was hier von Hand gehalten wird (die Kante), richtet sich nach der
  * gemessenen Bewegung (`hoch`, `vor`) und bleibt deshalb im Raum stehen.
@@ -292,50 +292,6 @@ function knackt(p: Pose, l: Lauf): void {
   anstrengung(p, l, 0.35 + 0.2 * Math.abs(w));
 }
 
-/** So weit vor dem Ursprung steht die Scheibe, wenn die Figur dagegen klopft. */
-export const SCHEIBENABSTAND = 0.36;
-/** Ein Durchlauf im Glas: klopfen, dann umsehen. */
-export const GLASTAKT = 4.6;
-
-/** Im Marmeladenglas: mit den Fäusten an die Scheibe, dann die Hand über die Augen und Ausschau nach den anderen. */
-function imGlas(p: Pose, l: Lauf): void {
-  const { bau } = l, u = ((l.t + l.nummer * 0.55) % GLASTAKT) / GLASTAKT, schaut = spur(u, [0, 1], [0.05, 0], [0.5, 0], [0.57, 1], [1, 1]), klopft = 1 - schaut;
-  const h = welle(l.t * 2.6), faust = (g: number): number => Math.max(0, g * h) * klopft, seite = spur(u, [0.55, 0], [0.65, 1], [0.76, 1], [0.86, -1], [0.97, -1], [1, 0]) * schaut;
-  p.stauch += atem(l) * 0.012;
-  p.beckenZ += klopft * 0.16;
-  p.beuge += klopft * (0.16 + Math.abs(h) * 0.05);
-  p.kopfNick -= 0.14 * klopft;
-  p.kopfGier += seite * 0.95;
-  p.brustGier += seite * 0.3;
-  const hoch = bau.bein + bau.rumpf * 0.95, y = hoch + klopft * 0.05;
-  fasseAn(p, 'L', bau, 0.12, y, SCHEIBENABSTAND - 0.06 - faust(-1) * 0.12, { ell: 0.5, auf: 0.75 * schaut });
-  // Die Rechte klopft mit und geht dann als Sonnenschirm an die Stirn.
-  fasseAn(p, 'R', bau, 0.12, y, SCHEIBENABSTAND - 0.06 - faust(1) * 0.12, { ell: mische(0.5, 0.9, schaut), auf: 0, raum: klopft });
-  hand(p, 'R', { kopf: schaut, kx: 0.42, ky: 0.5, kz: 1.12 });
-  fuss(p, 'L', { x: 1.1, z: 0.16 * klopft });
-  fuss(p, 'R', { x: 1.1, z: -0.3 * klopft, kipp: 0.3 * klopft });
-  lege(p, { auge: 1.2, blickX: seite * 0.8, blickY: klopft * 0.4, zorn: -0.9, braue: 0.6, mundBreit: 0.7, mundBogen: mische(-0.7, -0.2, schaut), mundAuf: klopft * (0.35 + Math.abs(h) * 0.25) });
-}
-
-/** Ein Griff am Deckel: drehen, nachfassen. */
-export const DREHTAKT = 0.9;
-
-function befreit(p: Pose, l: Lauf): void {
-  const u = (l.t % DREHTAKT) / DREHTAKT, dreh = spur(u, [0, -1], [0.66, 1], [1, -1]), fasst = spur(u, [0.66, 0], [0.83, 1], [1, 0]), kraft = 1 - fasst;
-  lege(p, { beckenY: 1.03 });
-  p.stauch += 0.05;
-  p.gier += dreh * 0.12;
-  p.brustGier += dreh * 0.34;
-  p.neige -= dreh * 0.1;
-  p.kopfNick -= 0.28;
-  // Beide Hände wandern in dieselbe Richtung, also zählt x links nach außen und rechts nach innen.
-  for (const [s, g] of [['L', 1], ['R', -1]] as const) hand(p, s, { x: 0.3 + g * dreh * 0.3, y: 0.66 + fasst * 0.2, z: 0.66 - g * dreh * 0.12, ell: 0.7, auf: 0.3 });
-  fuesse(p, { x: 1.35, kipp: 0.42, dreh: 0.25 });
-  fuss(p, 'L', { z: 0.14 });
-  fuss(p, 'R', { z: -0.22 });
-  anstrengung(p, l, kraft * 0.85);
-}
-
 /** Als Haustier im Körbchen: Sie sitzt mit angezogenen Knien da, stützt den Kopf in die Hände und seufzt ab und zu. */
 function sitzt(p: Pose, l: Lauf): void {
   const t = l.t + l.nummer * 1.3, seufzt = spur((t % 5.2) / 5.2, [0, 0], [0.62, 0], [0.74, 1], [0.86, 0.6], [1, 0]), schaut = welle(t * 0.11);
@@ -370,9 +326,7 @@ export const JAGDZUSTAENDE = {
   rutscht_heraus: { haltung: rutschtHeraus, haerte: 36, haengt: true },
   quetscht: { haltung: quetscht, haerte: 18, haengt: true },
   kriecht: { haltung: kriecht, haerte: 18, haengt: true },
-  im_glas: { haltung: imGlas, haerte: 13 },
   knackt: { haltung: knackt, haerte: 17 },
-  befreit: { haltung: befreit, haerte: 15 },
   // Nur im Bild: Für den Kern ist, wer im Körbchen sitzt, nicht mehr da.
   sitzt: { haltung: sitzt, haerte: 12, haengt: true },
   unangreifbar: { haltung: laufen, gangart: GANGARTEN.laufen, blinkt: true },

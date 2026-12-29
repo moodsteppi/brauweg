@@ -27,16 +27,15 @@ const RUNDUNG = 0.001;
 /** Woran gearbeitet wird, mit dem, was daran schon geschafft ist. */
 export interface Knackstelle {
   knack: KnackSicht;
-  /** Wie viele Schlösser daran hängen und wie viele schon auf sind; am Glas keine. */
+  /** Wie viele Schlösser daran hängen und wie viele schon auf sind. */
   riegel: number;
   auf: number;
-  /** Am jetzigen Schloss oder am Glas, 0 bis 1, von allen zusammen. */
+  /** Am jetzigen Schloss, 0 bis 1, von allen zusammen. */
   fortschritt: number;
 }
 export function knackstelle(s: Sicht): Knackstelle | null {
   const { knack } = s.ich;
   if (!knack) return null;
-  if (knack.ziel.art === 'glas') return { knack, riegel: 0, auf: 0, fortschritt: s.glaeser.find((g) => g.nr === knack.ziel.nr)?.fortschritt ?? 0 };
   const { riegel, auf, fortschritt } = (knack.ziel.art === 'kasten' ? s.kaesten : s.durchgaenge)[knack.ziel.nr]!;
   return { knack, riegel, auf, fortschritt };
 }

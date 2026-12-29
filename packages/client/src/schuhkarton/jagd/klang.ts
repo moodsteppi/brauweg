@@ -5,12 +5,12 @@
  *     const klang = klangJagd(pult, { rolle: 'mensch' });
  *     klang.sicht(s);                              // jede neue Sicht, VOR ihren Ereignissen
  *     klang.ereignis(e);                           // e aus der Sicht des Servers; Ort in Hausmetern, falls es keinen nennt
- *     klang.lage({ naehe, imGlas, endspurt, ohr }); // jedes Bild erlaubt
+ *     klang.lage({ naehe, gefangen, endspurt, ohr }); // jedes Bild erlaubt
  *     klang.entsorgen();                           // danach für die nächste Runde neu bauen
  *
  * Was andauert, hat kein Ereignis. Dafür nimmt `ereignis` auch den Namen eines Klangs, und die Szene ruft ihn
  * jedes Bild, solange der Zustand gilt; die Klänge reihen sich von selbst aneinander:
- * `nesteln` (Zustand knackt), `aufschrauben` (befreit), `zappeln` (je Tippen), `klettern` (klettert), `kessel_pfeift` (solange der Kessel kaputt ist).
+ * `nesteln` (Zustand knackt), `zappeln` (je Tippen), `klettern` (klettert), `kessel_pfeift` (solange der Kessel kaputt ist).
  * Die Schritte des Alien meldet die Szene mit `schritt`, denn wann ein Fuß aufsetzt, weiß nur sie.
  *
  * Das Pult bringt der Aufrufer mit, samt Regler, Kontext und Wecken nach der ersten Berührung. Es bleibt nach
@@ -42,8 +42,8 @@ export type { JagdEreignis } from './klang/zuordnung';
 export interface JagdLage {
   /** Wie nah die Hand der eigenen Figur ist: 0 weit weg, 1 direkt über ihr. */
   naehe: number;
-  /** Sitzt jemand im Glas? Eine Zahl zählt die Gefangenen. */
-  imGlas: boolean | number;
+  /** So viele hat das Alien gefangen und in den Schuhkarton gesteckt. */
+  gefangen: number;
   endspurt: boolean;
   /** Wo man hinhört: die Kamera, die eigene Figur oder die Hand. Ohne Angabe bleibt das letzte, anfangs die Mitte des Hauses. */
   ohr?: Ohr;
@@ -166,7 +166,7 @@ export class Jagdklang implements JagdKlang {
     if (this.zu) return;
     if (l.ohr && [l.ohr.x, l.ohr.y, l.ohr.z, l.ohr.blick.x, l.ohr.blick.z].every(Number.isFinite)) this.ohr = l.ohr;
     if (this.vorbei) return;
-    this.musik.wuensche(this.stufe(this.wahl.waehle(klemme(l.naehe), Number(l.imGlas) > 0, l.endspurt, this.pult.ktx.currentTime)));
+    this.musik.wuensche(this.stufe(this.wahl.waehle(klemme(l.naehe), l.gefangen > 0, l.endspurt, this.pult.ktx.currentTime)));
     if (this.aufnahme) this.takt();
   }
 

@@ -1,16 +1,14 @@
 /**
- * Knacken: Wer an einem Kästchen, einem verriegelten Ausgang oder einem besetzten Glas arbeitet, spielt dabei kurze Geschicklichkeitsspiele.
+ * Knacken: Wer an einem Kästchen oder einem verriegelten Ausgang arbeitet, spielt dabei kurze Geschicklichkeitsspiele.
  *
- * Aktionen: { art: 'knack', nr, zug }, solange die eigene Figur knackt oder befreit. true heißt gewertet, auch als Fehler; false heißt
+ * Aktionen: { art: 'knack', nr, zug }, solange die eigene Figur knackt. true heißt gewertet, auch als Fehler; false heißt
  *   ohne Wirkung: verbrauchte Nummer, gesperrt oder kein möglicher Zug. { art: 'lassen' }: Er nimmt die Finger davon und ist im selben
  *   Augenblick still (horchen.ts). Weiter geht es mit { art: 'tun' }.
- * Schreibt: Mensch.knack (anlegen, austauschen, leeren) und den Fortschritt, an Kästchen und Ausgang
- *   (Riegelstand.auf, fortschritt) und am Glas (Glas.fortschritt). Was daraus folgt, entscheiden kasten.ts, durchgang.ts und glas.ts.
- *   Jede Person hat ihre eigene Aufgabe, was jeder schafft, zählt zusammen. Was geschafft ist, bleibt auch, wenn alle weglaufen; nur am Glas
- *   beginnt es dann von vorn.
+ * Schreibt: Mensch.knack (anlegen, austauschen, leeren) und den Fortschritt (Riegelstand.auf, fortschritt). Was daraus folgt, entscheiden kasten.ts
+ *   und durchgang.ts. Jede Person hat ihre eigene Aufgabe, was jeder schafft, zählt zusammen. Was geschafft ist, bleibt auch, wenn alle weglaufen.
  * Welches Spiel: am selben Kästchen oder Ausgang für dieselbe Person keines zweimal, und lieber eines, das lange nicht dran war. Wer
  *   weggeht und wiederkommt, bekommt dasselbe noch einmal, sonst würfelte man sich so ein leichtes.
- * Schreibt auch Mensch.tutAn/zustand (beim Ablassen). Meldet: knackZug, riegel, scheppern. Zahlen: KNACK, KNACKEN, KNACKSPIELE, GLASWERTE.zuege.
+ * Schreibt auch Mensch.tutAn/zustand (beim Ablassen). Meldet: knackZug, riegel, scheppern. Zahlen: KNACK, KNACKEN, KNACKSPIELE.
  */
 import { klemme } from './arena.js';
 import { anteil, fehlerZeit, knackSchritt, knackZug, neueKnackaufgabe, type Knackurteil } from './knack/index.js';
@@ -25,8 +23,7 @@ const EPS = 1e-9;
 /** Aus so vielen, die am längsten nicht dran waren, wird gelost. */
 const AUSWAHL = 3;
 
-const standVon = (welt: Welt, ziel: Exclude<TunZiel, { art: 'glas' }>): Riegelstand => (ziel.art === 'kasten' ? welt.kaesten : welt.durchgaenge)[ziel.nr]!;
-const riegelFuer = (welt: Welt, ziel: TunZiel): number => (ziel.art === 'glas' ? 0 : standVon(welt, ziel).auf);
+const standVon = (welt: Welt, ziel: TunZiel): Riegelstand => (ziel.art === 'kasten' ? welt.kaesten : welt.durchgaenge)[ziel.nr]!;
 export const amKnacken = (f: Mensch): boolean => f.tutAn !== null && amWerk(f.zustand);
 
 export const knacken: RegelteilFabrik = () => {
@@ -35,8 +32,8 @@ export const knacken: RegelteilFabrik = () => {
   let laufend = 0;
 
   function artFuer(k: Kontext, wer: MenschId, ziel: TunZiel): KnackArt {
-    if (ziel.art === 'glas') return 'hebel';
-    const hier = `${wer} ${ziel.art} ${ziel.nr} `, riegel = `${hier}${riegelFuer(k.welt, ziel)}`, schon = hatte.get(riegel);
+    const { auf } = standVon(k.welt, ziel);
+    const hier = `${wer} ${ziel.art} ${ziel.nr} `, riegel = `${hier}${auf}`, schon = hatte.get(riegel);
     if (schon) return schon;
     const war = new Set([...hatte].filter(([r]) => r.startsWith(hier)).map(([, art]) => art)), um = (art: KnackArt): number => zuletzt.get(`${wer} ${art}`) ?? 0;
     const lange = KNACKSPIELE.filter((art) => !war.has(art)).sort((a, b) => um(a) - um(b));
@@ -47,12 +44,11 @@ export const knacken: RegelteilFabrik = () => {
     return art;
   }
 
-  /** Rechnet dem Riegel oder dem Glas an, was seit dem letzten Mal dazukam. */
+  /** Rechnet dem Riegel an, was seit dem letzten Mal dazukam. */
   function verbuche(k: Kontext, f: Mensch): void {
     const { welt } = k, knack = f.knack!, ziel = f.tutAn!, soll = Math.min(anteil(knack.aufgabe), (welt.zeit - knack.seit) / KNACKEN.mindestens), dazu = soll - knack.gezaehlt;
     if (dazu <= 0) return;
     knack.gezaehlt = soll;
-    if (ziel.art === 'glas') { welt.glaeser[ziel.nr]!.fortschritt += dazu; return; }
     const s = standVon(welt, ziel);
     // Hat eben jemand anders diesen Riegel geöffnet, gehört die Arbeit nicht zum nächsten.
     if (s.auf !== knack.riegel) return;
@@ -81,11 +77,10 @@ export const knacken: RegelteilFabrik = () => {
       const { welt } = k;
       for (const f of welt.menschen) {
         if (!amKnacken(f)) { f.knack = null; continue; }
-        const ziel = f.tutAn!, riegel = riegelFuer(welt, ziel);
+        const ziel = f.tutAn!, { auf: riegel, riegel: alle } = standVon(welt, ziel);
         // Der letzte ist auf, gleich danach springt alles auf: Dafür kommt kein Spiel mehr.
-        if (ziel.art !== 'glas' && riegel >= standVon(welt, ziel).riegel) { f.knack = null; continue; }
-        // Am Glas kann jemand seinen Teil geschafft haben, und es ist noch zu.
-        if (!f.knack || f.knack.riegel !== riegel || f.knack.gezaehlt >= 1) {
+        if (riegel >= alle) { f.knack = null; continue; }
+        if (!f.knack || f.knack.riegel !== riegel) {
           // Die Nummer zählt weiter: Ein Zug für die alte Aufgabe, der noch unterwegs war, ist damit verbraucht.
           f.knack = {
             aufgabe: neueKnackaufgabe(artFuer(k, f.id, ziel), k.zufall, welt.zeit), nr: f.knack?.nr ?? 0, gesperrtBis: f.knack?.gesperrtBis ?? 0, riegel, seit: welt.zeit, gezaehlt: 0,

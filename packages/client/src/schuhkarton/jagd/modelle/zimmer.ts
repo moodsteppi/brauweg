@@ -6,26 +6,27 @@
  * Zwei Ansichten: Der Mensch steht zwischen zwölf Meter hohen Mauern. Für das Alien sind sie auf Kniehöhe abgeschnitten, sonst
  * verdeckte jede den Boden dahinter, und es griffe blind. Die Schnittfläche zeigt die Wellpappe: Hier geht es weiter hinauf.
  */
-import { GLAESER, GLASMASS, INNEN, KLEINHAUS, LACHEN, LOCHHOEHE, MAUER, MAUERN, MAUSELOECHER, SCHNEE, STATIONEN, TUEREN, type Durchbruch } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { INNEN, KARTON, LACHEN, LOCHHOEHE, MAUER, MAUERN, MAUSELOECHER, SCHNEE, STATIONEN, TUEREN, type Durchbruch } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { GARTENTUEREN } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { LOECHER } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { Raum } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { amBoden, FARBE, FLECK, lage, type Anstrich, type Bastler, type Muster, type P2 } from '../../modelle/stil-haus';
 import { ABFLUSS, FENSTER, GITTER, GITTERBREITE, KLAPPE, KLAPPENBREITE, LUKENMASS, MAUERLOCH, OBERLICHT, ROHRBREITE, SCHEIBE, TRUEMMERLOCH, zettel } from './ausgaenge';
-import { alsUmriss, AUSSENWAND, HOLZ, kasten, klecks, kreis, LEISTE, SCHNITT, SPURFARBEN, type Abteil, type Haus, type Kanten, type Zufall } from './formen';
+import { alsUmriss, AUSSENWAND, HOLZ, kasten, klecks, kreis, LEISTE, SCHNITT, SPURFARBEN, TEPPICH, type Abteil, type Haus, type Kanten, type Zufall } from './formen';
 import { TUEROBEN } from './gartentueren';
 
 const HALBMAUER = MAUER.dicke / 2, R = Math.PI / 2;
 /** Der freie Raum zwischen den Mauern. */
 export const RAUM: Readonly<Record<Raum, Kanten>> = {
   schlafzimmer: { x0: INNEN.x0, x1: MAUER.x - HALBMAUER, z0: INNEN.z0, z1: MAUER.z - HALBMAUER },
-  werkstatt: { x0: MAUER.x + HALBMAUER, x1: INNEN.x1, z0: INNEN.z0, z1: MAUER.z - HALBMAUER },
+  flur: { x0: MAUER.x + HALBMAUER, x1: INNEN.x1, z0: INNEN.z0, z1: MAUER.z - HALBMAUER },
   wohnzimmer: { x0: INNEN.x0, x1: MAUER.x - HALBMAUER, z0: MAUER.z + HALBMAUER, z1: INNEN.z1 },
   kueche: { x0: MAUER.x + HALBMAUER, x1: INNEN.x1, z0: MAUER.z + HALBMAUER, z1: INNEN.z1 },
 };
 const RAEUME = Object.keys(RAUM) as Raum[];
-const TAPETE: Readonly<Record<Raum, Muster>> = { schlafzimmer: 'schlafen', werkstatt: 'werken', wohnzimmer: 'wohnen', kueche: 'kueche' };
-const FUGENFARBE: Readonly<Record<Raum, string>> = { schlafzimmer: '#f1ead9', werkstatt: '#8b9a90', wohnzimmer: FARBE.creme, kueche: FARBE.creme };
+const TAPETE: Readonly<Record<Raum, Muster>> = { schlafzimmer: 'schlafen', flur: 'flur', wohnzimmer: 'wohnen', kueche: 'kueche' };
+const FUGENFARBE: Readonly<Record<Raum, string>> = { schlafzimmer: '#f1ead9', flur: '#f1ead9', wohnzimmer: FARBE.creme, kueche: FARBE.creme };
 export const SCHNITTKANTE: Anstrich = { muster: 'welle', linie: 1.1 };
 /** Oberkante der Türen des Alien. */
 const TUERHOEHE = 10.2;
@@ -258,11 +259,15 @@ function flecken(h: Haus, z: Zufall, ecken: number): void {
         // Funkeln.
         for (let i = 0; i < 18; i++) { const w = z() * 6.28, r = Math.sqrt(z()) * 0.85, x = Math.cos(w) * s.rx * r, y = Math.sin(w) * s.rz * r; for (const d of [0, 1]) k.linie([x - 0.1 * (1 - d), y - 0.1 * d, 0.014], [x + 0.1 * (1 - d), y + 0.1 * d, 0.014], 1.8, '#a9c3cf'); }
       });
-      for (let i = 0; i < 9; i++) { const w = (i / 9) * 6.28 + z() * 0.5, g = 0.18 + z() * 0.24; k.bei(lage(s.x + Math.cos(w) * s.rx * 0.98, 0, s.z + Math.sin(w) * s.rz * 0.98), () => k.kugel(g, Math.min(8, ecken), { farbe: '#f7fbfd', muster: 'papier', linie: 0.8, linienfarbe: '#a9c3cf' }, g * 0.45)); }
+      for (let i = 0; i < 9; i++) {
+        const w = (i / 9) * 6.28 + z() * 0.5, g = 0.18 + z() * 0.24, x = s.x + Math.cos(w) * s.rx * 0.98, zz = s.z + Math.sin(w) * s.rz * 0.98;
+        // Vor einem Loch liegt kein Klumpen: Dort will man hineinspringen.
+        if (LOECHER.every((l) => Math.hypot(l.x - x, l.z - zz) > 1.4 + g)) k.bei(lage(x, 0, zz), () => k.kugel(g, Math.min(8, ecken), { farbe: '#f7fbfd', muster: 'papier', linie: 0.8, linienfarbe: '#a9c3cf' }, g * 0.45));
+      }
     });
   }
   for (const l of LACHEN) {
-    const farbe = SPURFARBEN[l.farbe as 1 | 2 | 3], mehl = l.farbe === 3, { k, boden } = mehl ? h.kueche : h.werkstatt;
+    const farbe = SPURFARBEN[l.farbe as 1 | 2 | 3], mehl = l.farbe === 3, { k, boden } = mehl ? h.kueche : h.flur;
     k.an(boden, () => k.bei(amBoden(l.x, 0.026, l.z), () => {
       k.blatt(klecks(l, 1.02, n, z, mehl ? 0.05 : 0.14), { farbe, muster: mehl ? 'papier' : 'stift', linie: 1, linienfarbe: mehl ? FARBE.pappe : FARBE.tinte });
       // Ein Glanz am Rand, sonst sieht Farbe aus wie ein Loch.
@@ -275,9 +280,8 @@ function flecken(h: Haus, z: Zufall, ecken: number): void {
 function boeden(h: Haus, z: Zufall): void {
   const auf = (r: Raum, bau: (k: Bastler, f: Kanten) => void): void => { const { k, boden } = h[r]; k.an(boden, () => bau(k, RAUM[r])); };
   auf('wohnzimmer', (k, f) => {
-    const matte: Kanten = { x0: 22.2, x1: 32.9, z0: 29.4, z1: 45.4 };
-    dielen(k, z, f, ['#cf9f72', '#c79668', '#d6a97e', '#cb9a6c'], 1.32, 9.6, [matte, KLEINHAUS]);
-    teppich(k, matte, '#5f8f9c', FARBE.creme, FARBE.senf);
+    dielen(k, z, f, ['#cf9f72', '#c79668', '#d6a97e', '#cb9a6c'], 1.32, 9.6, [TEPPICH, KARTON]);
+    teppich(k, TEPPICH, '#5f8f9c', FARBE.creme, FARBE.senf);
   });
   auf('kueche', (k, f) => kacheln(k, f, 2.2, ['#eef1e6', '#a5c7c1']));
   auf('schlafzimmer', (k, f) => k.bei(amBoden(0, 0, 0), () => {
@@ -287,8 +291,8 @@ function boeden(h: Haus, z: Zufall): void {
     k.blatt(kreis(1, 36).map(([x, y]): P2 => [x * 5.9 + 21, y * 4.7 - 12.6]), { farbe: '#d98f8a', muster: 'flausch', linie: 0.9 }, [], 0.016);
     k.blatt(kreis(1, 32).map(([x, y]): P2 => [x * 3.7 + 21, y * 2.8 - 12.6]), { farbe: '#efd9a4', muster: 'flausch', linie: 0.9 }, [], 0.022);
   }));
-  // Werkstatt: helle Dielen, damit man die Farbe darauf sieht.
-  auf('werkstatt', (k, f) => dielen(k, z, f, ['#ded6c4', '#d5ccb8', '#e6dfce'], 1.5, 11.4));
+  // Im Flur helle Dielen, damit man die Farbe darauf sieht.
+  auf('flur', (k, f) => dielen(k, z, f, ['#ded6c4', '#d5ccb8', '#e6dfce'], 1.5, 11.4));
   // Schwellen in den Türen. An ihnen sieht das Alien auch von oben, wo es hindurchgeht.
   for (const t of TUEREN) {
     const quer = t.achse === 'x', mitte = (t.von + t.bis) / 2, x = quer ? MAUER.x : mitte, zz = quer ? mitte : MAUER.z, { k, boden } = h[quer ? (zz < MAUER.z ? 'schlafzimmer' : 'wohnzimmer') : x < MAUER.x ? 'wohnzimmer' : 'kueche'];
@@ -297,18 +301,24 @@ function boeden(h: Haus, z: Zufall): void {
       for (const s of [-1, 1]) k.zug([[(t.von - t.bis) / 2, s * (MAUER.dicke / 2 - 0.1)], [(t.bis - t.von) / 2, s * (MAUER.dicke / 2 - 0.1)]], FARBE.senf, 5, 0.006);
     }));
   }
-  // Wo die Gläser stehen, klebt ein Ring. So weiß man auch ohne Gefangene, wohin das Alien trägt.
-  for (const g of GLAESER) {
-    const { k, boden } = h[RAEUME.find((r) => { const f = RAUM[r]; return g.x > f.x0 && g.x < f.x1 && g.z > f.z0 && g.z < f.z1; })!];
-    k.an(boden, () => k.bei(amBoden(g.x, 0.03, g.z), () => {
-      const a = GLASMASS.radius + 0.02, b = GLASMASS.radius + 0.24;
-      k.blatt(kreis(b, 24), { farbe: FARBE.pflaume, muster: 'stift', linie: 1 }, [kreis(a, 24)]);
-      for (let i = 0; i < 12; i++) { const w = (i / 12) * 2 * Math.PI; k.linie([Math.cos(w) * a, Math.sin(w) * a, 0.006], [Math.cos(w) * b, Math.sin(w) * b, 0.006], 2.4, FARBE.creme); }
-    }));
-  }
 }
 
 // ---------------------------------------------------------------- Wandschmuck
+
+/** Über dem Schuhregal hängt, was man draußen anzieht: Mantel, Schal, Mütze und Schirm. Es endet über den Köpfen derer, die auf dem Regal stehen. */
+function garderobe({ k, oben }: Abteil): void {
+  k.an(oben, () => k.bei(lage(57.6, 0, RAUM.flur.z0), () => {
+    k.bei(lage(0, 9.6, 0.12), () => k.brett(6.4, 0.7, 0.24, { ...HOLZ, gross: 3, linie: 1.4 }));
+    k.bei(lage(0, 10.3, 0.7), () => k.brett(6.4, 0.24, 1.4, { ...HOLZ, gross: 3, linie: 1.4 }));
+    for (const x of [-2.5, -0.9, 0.8, 2.4]) k.schlauch([[x, 9.95, 0.24], [x, 9.9, 0.7], [x, 10.15, 0.8]], 0.08, 5, { farbe: FARBE.senf, linie: 1 });
+    const stueck = (x: number, tief: number, umriss: readonly P2[], a: Anstrich, mehr: () => void = () => undefined): void => k.bei(lage(x, 9.9, tief), () => { k.platte(umriss, 0.22, { ...a, linie: 1.4 }, a, a); mehr(); });
+    stueck(-2.3, 0.66, [[0, 0], [0.7, -0.5], [1.15, -2.4], [0.8, -2.5], [0.62, -1.5], [0.86, -4.2], [-0.86, -4.2], [-0.62, -1.5], [-0.8, -2.5], [-1.15, -2.4], [-0.7, -0.5]], { farbe: '#5f82a8', muster: 'stoff', gross: 4 }, () => { k.zug([[0, -0.3], [0, -4.1]], FARBE.tinte, 1.6, 0.01); for (const y of [-1, -1.8, -2.6, -3.4]) k.bei(lage(0.16, y, 0.012), () => k.blatt(kreis(0.1, 8), { farbe: FARBE.senf, linie: 0.8 })); });
+    stueck(-0.1, 0.6, [[-0.3, 0], [0.3, 0], [0.42, -3.6], [0.1, -3.6], [0, -1.2], [-0.12, -2.9], [-0.44, -2.9]], { farbe: '#dba63c', muster: 'karo', gross: 1.4 });
+    // Der Schirm ist zu, sein Griff hängt am Haken.
+    k.bei(lage(1.6, 0, 0.62), () => { k.drehkoerper([[0, 5.4], [0.06, 5.5], [0.34, 8.4], [0.1, 8.7]], 8, { farbe: '#c2604f', muster: 'stift', linie: 1.3 }); k.schlauch([[0, 8.6, 0], [0, 9.8, 0], [0.16, 10, 0], [0.34, 9.8, 0]], 0.07, 5, { farbe: FARBE.holzTief, linie: 1 }); });
+    k.bei(lage(2.5, 9, 0.7), () => { k.kugel(0.7, 9, { farbe: '#a9557a', muster: 'stoff', gross: 3, linie: 1.3 }, 0.62); k.bei(lage(0, -0.68, 0), () => k.drehkoerper([[0.72, 0], [0.76, 0.34], [0.7, 0.4]], 9, { farbe: FARBE.creme, muster: 'stoff', gross: 3, linie: 1.2 })); });
+  }));
+}
 
 /** Bilder hängen für das Alien auf Augenhöhe, für den Menschen also hoch oben: Er sieht vor allem den Rahmen von unten. */
 function schmuck(h: Haus): void {
@@ -318,9 +328,9 @@ function schmuck(h: Haus): void {
     for (const s of [-1, 1]) { k.bei(lage((s * (b + d)) / 2, -hh / 2 - d, 0.13), () => k.brett(d, hh + 2 * d, 0.26, { farbe, muster: 'tischholz', linie: 1.3 })); k.bei(lage(0, (s * (hh + d)) / 2 - d / 2, 0.13), () => k.brett(b, d, 0.26, { farbe, muster: 'tischholz', linie: 1.3 })); }
     k.blatt(kasten(b, hh), { muster, linie: 1 }, [], 0.08);
   });
-  const { wohnzimmer: w, kueche: q, schlafzimmer: s, werkstatt: e } = RAUM;
+  const { wohnzimmer: w, kueche: q, schlafzimmer: s, flur: e } = RAUM;
   bild('wohnzimmer', w.x0, 39, R, 4.2, 4.2, 'wirDrei', FARBE.holzTief);
-  bild('wohnzimmer', 11, w.z1, Math.PI, 5, 3.6, 'heftseite', FARBE.pflaume, 4);
+  bild('wohnzimmer', 11.8, w.z1, Math.PI, 5, 3.4, 'heftseite', FARBE.pflaume, 6.4);
   bild('wohnzimmer', 26.5, w.z1, Math.PI, 3.6, 3.6, 'herz', FARBE.senf, 6);
   bild('wohnzimmer', 12, w.z0, 0, 4.4, 3.4, 'wirDrei', FARBE.terrakotta, 7);
   bild('kueche', 44, q.z1, Math.PI, 3.4, 3.4, 'herz', FARBE.blaugrau);
@@ -328,15 +338,15 @@ function schmuck(h: Haus): void {
   bild('schlafzimmer', s.x0, 10.6, R, 3.2, 3.2, 'herz', FARBE.creme, 4);
   bild('schlafzimmer', 30.4, s.z0, 0, 3.6, 3.6, 'wirDrei', FARBE.senf);
   bild('schlafzimmer', 14, s.z1, Math.PI, 4.4, 3.6, 'wirDrei', FARBE.creme, 3.8);
-  bild('werkstatt', 58.5, e.z1, Math.PI, 5, 4, 'heftseite', FARBE.holzTief);
-  bild('werkstatt', 40, e.z1, Math.PI, 3.2, 3.2, 'herz', FARBE.holzTief, 4);
+  bild('flur', 58.5, e.z1, Math.PI, 5, 4, 'heftseite', FARBE.holzTief);
+  bild('flur', 40, e.z1, Math.PI, 3.2, 3.2, 'herz', FARBE.holzTief, 4);
   // Steckdosen: so groß wie ein halber Mensch, ein Stück über der Leiste.
   const dose = (r: Raum, x: number, z: number, dreh: number): void => an(r, x, 1.75, z, dreh, (k) => {
     k.bei(lage(0, -0.55, 0.05), () => k.brett(1.1, 1.1, 0.1, { farbe: FARBE.creme, muster: 'papier', linie: 1.3 }));
     k.bei(lage(0, 0, 0.104), () => { k.blatt(kreis(0.42, 16), { farbe: '#e2d8c4', linie: 1.1 }); for (const d of [-0.16, 0.16]) k.bei(lage(d, 0, 0.006), () => k.blatt(kreis(0.075, 8), { farbe: FARBE.tinte })); });
   });
   dose('wohnzimmer', 30.8, w.z0, 0); dose('wohnzimmer', w.x0, 33.6, R); dose('kueche', 56.6, q.z0, 0); dose('kueche', q.x0, 29, R); dose('kueche', 63, q.z1, Math.PI);
-  dose('schlafzimmer', s.x1, 18.6, -R); dose('schlafzimmer', s.x0, 12.8, R); dose('werkstatt', e.x0, 18.4, R);
+  dose('schlafzimmer', s.x1, 18.6, -R); dose('schlafzimmer', s.x0, 17.4, R); dose('flur', e.x0, 18.4, R);
 }
 
 /**
@@ -345,7 +355,7 @@ function schmuck(h: Haus): void {
  * liegt deshalb an jeder Station auch etwas am Boden, an dem man sie von oben erkennt.
  */
 function stationen(h: Haus): void {
-  const { k, fest, boden, oben } = h.werkstatt, x = STATIONEN.kabel.x - 1.55, blech: Anstrich = { farbe: '#8fa3a8', muster: 'stift', linie: 1.4 }, kabel = [FARBE.terrakotta, FARBE.senf, FARBE.laub] as const;
+  const { k, fest, boden, oben } = h.flur, x = STATIONEN.kabel.x - 1.55, blech: Anstrich = { farbe: '#8fa3a8', muster: 'stift', linie: 1.4 }, kabel = [FARBE.terrakotta, FARBE.senf, FARBE.laub] as const;
   k.an(fest, () => k.bei(lage(x, 0.5, 0.14), () => k.brett(2.3, SCHNITT - 0.5, 0.28, blech)));
   k.an(oben, () => k.bei(lage(x, SCHNITT, 0.14), () => {
     k.brett(2.3, 3.3, 0.28, blech);
@@ -453,8 +463,8 @@ function tellerUndBuecher(h: Haus): void {
     k.schlauch([[x - 1.9, 0.09, z + 0.4], [x - 0.6, 0.09, z - 0.9]], 0.08, 5, { farbe: FARBE.holz, linie: 1 });
   });
 
-  // Dem Regal in der Werkstatt rutschen die Bücher vom obersten Brett, zwei liegen schon unten.
-  const { k: w, boden: dielen, oben: hoch } = h.werkstatt, { x: bx, z: bz } = STATIONEN.buecher, seiten: Anstrich = { farbe: FARBE.creme, muster: 'papier', linie: 1.2 };
+  // Dem Bücherregal im Flur rutschen die Bücher vom obersten Brett, zwei liegen schon unten.
+  const { k: w, boden: dielen, oben: hoch } = h.flur, { x: bx, z: bz } = STATIONEN.buecher, seiten: Anstrich = { farbe: FARBE.creme, muster: 'papier', linie: 1.2 };
   w.an(hoch, () => {
     for (const [i, farbe] of [FARBE.terrakotta, '#4f86a8', FARBE.senf, FARBE.pflaume].entries()) w.bei(lage(bx - 2.6 + i * 0.62, 9, 1.7, 0, 0, -0.12 * i), () => w.quader(0.5, 1.5 + (i % 2) * 0.3, 1.3, papp(farbe)));
     w.bei(lage(bx + 1.6, 9.1, 2.5, 0.2, 0.32), () => { w.quader(1.6, 0.4, 1.4, papp('#5f9460')); w.bei(lage(0, 0.05, 0.03), () => w.quader(1.5, 0.3, 1.4, { ...seiten, linie: 0.8 })); });
@@ -467,15 +477,15 @@ function tellerUndBuecher(h: Haus): void {
 }
 
 function taschenlampe(h: Haus): void {
-  const { k, boden, oben } = h.werkstatt, { x, z } = STATIONEN.lampe;
+  const { k, boden, oben } = h.flur, { x, z } = STATIONEN.lampe;
   k.an(boden, () => {
     // Sie liegt noch an: In ihrem Schein liegen die Ersatzsicherungen.
     k.bei(amBoden(x + 1.5, 0.012, z - 1.3, 0.15), () => k.blatt([[-0.3, -0.6], [0.3, -0.6], [1.15, 1.2], [-1.15, 1.2]], { farbe: '#ffe08a', licht: [0.4, 0.8] }));
     liegt(k, x + 1.6, z + 0.4, 0.15, [[-0.24, -1.1], [0.24, -1.1], [0.24, 0.4], [0.46, 0.8], [0.46, 1.1], [-0.46, 1.1], [-0.46, 0.8], [-0.24, 0.4]], papp(FARBE.blaugrau), () => { k.blatt(kasten(0.92, 0.2).map(([a, b]): P2 => [a, b + 0.98]), { farbe: FARBE.senf, linie: 1 }, [], 0.008); k.blatt(kreis(0.11, 8).map(([a, b]): P2 => [a, b - 0.2]), { farbe: FARBE.terrakotta, linie: 1 }, [], 0.008); }, 0.16);
     for (const [a, b, w] of [[0.95, -2, 0.3], [1.9, -1.6, -0.2], [1.25, -1.15, 0.7]] as const) liegt(k, x + a, z + b, w, kasten(0.62, 0.7), papp(FARBE.creme, 1.2), () => { k.blatt(kreis(0.22, 10), { farbe: FARBE.terrakotta, linie: 1.1 }, [], 0.008); }, 0.1);
   });
-  // Und die Lampe auf der Werkbank ist aus.
-  k.an(oben, () => k.bei(lage(66.6, 5.5, z - 1.7), () => {
+  // Und die Lampe auf der Kommode ist aus.
+  k.an(oben, () => k.bei(lage(66.6, 5.5, z - 2.4), () => {
     k.drehkoerper([[0.6, 0], [0.6, 0.16], [0, 0.22]], 10, papp(FARBE.pflaume, 1.2));
     k.schlauch([[0, 0.1, 0], [0.5, 1.6, 0], [-0.5, 2.9, 0]], 0.09, 5, { farbe: '#c3cfd2', linie: 1 });
     k.bei(lage(-0.6, 2.9, 0, 0, 0, -0.5), () => k.drehkoerper([[0.8, -0.7], [0.3, 0.2], [0, 0.26]], 10, papp(FARBE.pflaume, 1.3)));
@@ -495,5 +505,6 @@ export function baueZimmer(h: Haus, z: Zufall, ecken: number): void {
   mauerkronen(h);
   aussen(h);
   schmuck(h);
+  garderobe(h.flur);
   stationen(h);
 }

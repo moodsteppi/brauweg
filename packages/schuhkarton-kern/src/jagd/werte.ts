@@ -53,7 +53,7 @@ export const MENSCH = {
   stufeLuft: 0.12,
   /** So lange sieht das Alien noch, wer eben in ein Versteck läuft. Ohne das wäre niemand zu fangen: Das nächste ist nie weit. */
   untertauchen: 0.8,
-  /** Nach dem Befreien unangreifbar. */
+  /** So lange greift die Hand durch den hindurch, der eben aus dem Schuhkarton kam. */
   unangreifbar: 2,
   /** Umgeworfen rutscht man noch: So schnell klingt das Tempo am Boden ab (je Sekunde). */
   reibung: 7,
@@ -103,8 +103,11 @@ export const KLETTERN = {
   seite: 0.7,
   /** Bis zu dieser Höhe heißt Springen noch: hinauf. */
   ganzUnten: 0.5,
-  /** So gerade muss man auf die Wand zulaufen, um sich festzuhalten (Kosinus). */
+  /** So gerade muss man auf die Wand zulaufen, um sich festzuhalten (Kosinus). An Möbeln gerader: An denen rennt man auch entlang. */
   gerade: 0.5,
+  geradeImHaus: 0.82,
+  /** So viel schneller geht es an Möbeln, Tischbeinen und Tischtüchern hinauf: Sie sind mehr als doppelt so hoch wie die Hecken. */
+  imHaus: 2,
   zug: {
     /** So lange nach dem letzten Zug sitzt der nächste: von, bis (Sekunden). */
     takt: { von: 0.4, bis: 0.65 },
@@ -126,7 +129,7 @@ export const KLETTERN = {
 
 export const DURCHGANG = {
   /** Sekunden von einem Ende zum anderen; beim Brett von oben nach unten oder zurück. */
-  dauer: { brett: 0.45, klappe: 0.8, fenster: 1.0, luke: 1.1, gitter: 1.0, mauerloch: 0.9, oberlicht: 1.7, abfluss: 1.1 } satisfies Record<DurchgangArt, number>,
+  dauer: { brett: 0.45, klappe: 0.8, fenster: 1.0, luke: 1.1, gitter: 1.0, mauerloch: 0.9, oberlicht: 1.7, abfluss: 1.1, bodenloch: 0.45, wandloch: 0.9, seil: 1.7 } satisfies Record<DurchgangArt, number>,
   /** So nah muss man stehen, waagerecht und in der Höhe. */
   reichweite: 0.95,
   hoehe: 0.4,
@@ -168,7 +171,7 @@ export const KASTEN = {
 
 /** Die Karte, auf der geknackt wird: In diesem Feld stehen alle Orte auf ihr, auf dem Handy rund ein Pixel je Einheit. */
 export const KNACKFELD = { b: 360, h: 140 } as const;
-/** Was an Kästchen und Ausgängen vorkommt. Am selben bekommt niemand eines zweimal; am Glas gibt es immer den Hebel. */
+/** Was an Kästchen und Ausgängen vorkommt. Am selben bekommt niemand eines zweimal. */
 export const KNACKSPIELE: readonly KnackArt[] = ['schloss', 'wischen', 'latten', 'draht', 'tresor', 'merken', 'wippe'];
 /** Knackspiele. Eines dauert einen geübten Menschen zwei bis dreieinhalb Sekunden: Länger ist niemand vor der Hand sicher. */
 export const KNACK = {
@@ -283,38 +286,40 @@ export const ALIEN = {
   handKraft: 56,
   /** Auf einen Griff hin schießt sie so viel schneller los: Wer getippt hat, will nicht zusehen, wie sie hinterherkommt. */
   sprint: 2.2,
-  /** Verzeihen beim Zielen: Wer in diesem Abstand vom Finger ist (bis zum Rand gemessen), gilt als gemeint. Auf dem Handy ist das gut eine Fingerbreite. */
-  umkreis: 1.7,
-  /** So nah an der Stelle beginnt der Anlauf; den Rest legt sie darin zurück. */
-  angekommen: 0.9,
+  /**
+   * Halbmesser des Fangkreises um die Hand, gemessen bis zur Mitte eines Menschen: Wer beim Zupacken darin zu sehen ist, wird gepackt. Genau so groß
+   * wird er gezeichnet. Aus der Mitte kommt in der Zeit des Anlaufs niemand mehr heraus, vom Rand schon.
+   */
+  griffWeite: 1.9,
+  /** So nah am Gemeinten legt sie den Kreis hin. Kleiner als der Kreis, aber nicht viel: Wer von ihr wegläuft, ist dann schon fast am Rand. */
+  angekommen: 1.2,
   /** Kommt sie so lange nicht hin, verfällt der Griff. */
   griffFrist: 2.5,
   /** So hoch schwebt die Hand über der obersten Fläche. */
   schweben: 1.6,
+  /** So weit um sich sieht sie nach, ob jemand oben auf dem Tisch steht oder darunter. */
+  umschau: 4,
   /** Tiefer kommt sie keiner Fläche: Sonst zöge sie, wen sie trägt, durch die Wand. */
   luft: 0.7,
   /** So viele Sekunden vor einer höheren Kante beginnt sie zu steigen. */
   voraus: 0.5,
   /**
-   * Gezielt wird dorthin, wo der Gemeinte am Ende des Anlaufs wäre, liefe er so weiter; dort liegt auch der Schatten. Wer steht oder
-   * geradeaus rennt, hängt also in der Hand. Entkommen kann, wer beim Schatten sofort einen Haken schlägt oder verschwindet: Bricht er
-   * aus, rückt die Stelle ihm nur so schnell nach.
+   * So lange liegt der Kreis fest auf dem Boden, für alle zu sehen, bis die Hand unten ist. Kurz genug, dass es sich nach Zupacken anfühlt, und lang
+   * genug für einen Satz zur Seite.
    */
-  anlauf: 0.45,
-  nachlauf: 1.5,
-  /** Anlauf, wenn ein besetztes Glas näher als `lauerNaehe` ist. */
-  anlaufLauern: 0.9,
-  lauerNaehe: 3,
+  anlauf: 0.2,
   /** Wer klettert, hält sich fest: So lange braucht sie, um ihn abzupflücken, und so lange hat er Zeit, loszulassen. */
   anlaufKlettern: 0.95,
-  griffWeite: 0.9,
   /** So viel höher oder tiefer darf er am Ende des Anlaufs sein. Ein Sprung reicht nicht, um ihr zu entgehen, ein Sturz von der Hecke schon. */
   griffHoehe: 1.3,
-  fehlgriffPause: 0.8,
+  /** Zusammen mit dem Anlauf so lang wie zwei Sätze eines Menschen: Wer danebengreift, soll ihn neu suchen müssen und nicht nur noch einmal drücken. */
+  fehlgriffPause: 1.1,
   /** Greift sie an der Hecke daneben, hängt sie so lange in den Ranken. Fast so lange, wie man braucht, um doch noch hinüberzukommen. */
   rankenPause: 3.6,
   /** Nachdem ihr jemand entwischt ist. */
   entwischtPause: 1.2,
+  /** Kam sie jemandem auf der Flucht so nah, war es knapp (wertung.ts). */
+  knapp: 3,
   /** So nah an der Ablage lässt sie los. */
   ablegen: 0.5,
   ablageFrist: 5,
@@ -332,7 +337,7 @@ export const SCHLAG = {
   wurf: { nah: 7, fern: 4.5, hoch: 4.6 },
   /** So lange liegt man; das meiste davon ist Flug und Rutschen. */
   liegen: 1.25,
-  /** So weit neben der Faust geht ein Ding oder ein Stück Wand noch kaputt. */
+  /** So weit neben der Faust geht ein Ding noch kaputt. */
   bruch: 1.1,
   griffPause: 0.4,
   pause: 9,
@@ -341,20 +346,20 @@ export const SCHLAG = {
 } as const;
 
 /**
- * Aus der Hand herauszuzappeln ist schwer: Selbst wer rast, braucht länger als die Hand von fast überall zum nächsten Glas. Es gelingt, wenn das
+ * Aus der Hand herauszuzappeln ist schwer: Selbst wer rast, braucht länger als die Hand von fast überall zum Schuhkarton. Es gelingt, wenn das
  * Alien trödelt, etwas an ihm klebt oder es jemanden aus der letzten Ecke des Gartens holt. Wer die Hand langsamer macht, gibt ihr hier mehr Zeit.
  */
 export const TRAGEN = {
-  hoechstens: 10,
-  /** Fleißiges Tippen verkürzt bis hierher; jedes Tippen um `schritt` Sekunden. */
-  mindestens: 5.5,
+  hoechstens: 12,
+  /** Fleißiges Tippen verkürzt bis hierher; jedes Tippen um `schritt` Sekunden. Weniger darf es nicht sein: So lange braucht die Hand aus der hintersten Ecke des Gartens bis zum Schuhkarton. */
+  mindestens: 8,
   schritt: 0.15,
 } as const;
 
 // ---------------------------------------------------------------- Pannen und Reparieren
 
 export const WEG = {
-  /** Beim Anpfiff repariert es schon etwas, mindestens so lange: der Vorsprung, um aus dem kleinen Haus und ins erste Versteck zu kommen. */
+  /** Beim Anpfiff repariert es schon etwas, mindestens so lange: der Vorsprung, um aus dem Schuhkarton und ins erste Versteck zu kommen. */
   vorsprung: 8,
   /** Und höchstens so lange. Wer das Minispiel zum ersten Mal sieht, soll nicht in ein Haus zurückkommen, in dem schon alles aufgeschlossen ist. */
   vorsprungHoechstens: 12,
@@ -488,34 +493,9 @@ export const SPIEL = {
   lampe: { abstand: 0.15, licht: 0.2, drittel: [{ von: 0.1, bis: 0.27 }, { von: 0.4, bis: 0.6 }, { von: 0.7, bis: 0.84 }], kurz: { von: 0.15, bis: 0.84 }, mitteFrei: 0.3 },
 } as const;
 
-// ---------------------------------------------------------------- Glas
+// ---------------------------------------------------------------- Schuhkarton
 
-export const GLASWERTE = {
+export const KARTONWERTE = {
   /** Wer so oft gefangen wurde, ist raus: Das Alien behält ihn als Haustier. Die anderen spielen weiter. */
   leben: 3,
-  /** Nach so vielen Sekunden geht es von selbst auf; ist niemand mehr frei, der helfen könnte, schon nach `alleDrin`. */
-  dauer: 25,
-  alleDrin: 10,
-  /** Wer sein Spiel im Glas fehlerlos schafft, spart diesen Anteil der Zeit, ganz ohne Hilfe von außen. */
-  spart: 0.25,
-  /** So viele gute Züge am Hebel befreien, gleich von wie vielen Leuten. */
-  zuege: 14,
-  /** Tippen von innen übernimmt höchstens diesen Anteil, je Tippen `schritt`. */
-  tippenHoechstens: 0.35,
-  schritt: 0.03,
-  reichweite: 0.8,
-} as const;
-/**
- * Das Spiel im Glas: Der Reihe nach leuchten Stellen auf der Scheibe auf, um jede zieht sich ein Ring zusammen. Wer die Stelle trifft, wenn er
- * genau sitzt, schlägt dort einen Riss hinein.
- */
-export const GLASSPIEL = {
-  /** So viele Stellen, und wie viele, wenn niemand mehr frei ist: Dann geht das Glas viel früher auf. */
-  stellen: 10, stellenAllein: 5,
-  /** Sekunden bis zur ersten, von einer zur nächsten, und so lange vorher ist eine zu sehen. */
-  vorlauf: 1.5, takt: 1.25, zeigt: 1.15,
-  /** So weit daneben ist es noch genau oder noch gut, und so viel zählt gut. */
-  genau: 0.12, gut: 0.26, halb: 0.6,
-  /** So weit liegen zwei Stellen nacheinander mindestens auseinander, und so weit vom Rand der Karte. */
-  abstand: 90, rand: 26,
 } as const;

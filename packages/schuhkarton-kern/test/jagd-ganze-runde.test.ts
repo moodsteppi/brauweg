@@ -27,6 +27,6 @@ test('über alle Besetzungen: Beide Seiten gewinnen, geflohen wird durch verschi
   assert.ok(mitBots.some((b) => b.sieger === 'alien') && mitBots.some((b) => b.sieger === 'menschen'), 'immer gewinnt dieselbe Seite');
   // Ob jeder Ausgang erreichbar ist, zeigt jagd-bots.test.ts; hier geht es darum, dass nicht alle denselben nehmen.
   assert.ok(Object.values(je).filter((n) => n > 0).length >= 2, `Alle fliehen durch denselben Ausgang: ${JSON.stringify(je)}`);
-  // Aus der Hand entwischt kaum je jemand, dafür sind die Gläser zu nah; das prüft jagd-fangen.test.ts.
-  for (const art of ['schluessel', 'riegel', 'knackZug', 'dingHoch', 'dingHin', 'dingWeg', 'gegriffen', 'imGlas', 'befreit', 'fehlgriff', 'bekleckst', 'horchen', 'echo', 'scheppern', 'panne', 'behoben', 'schlag', 'geworfen', 'spielFertig'] as const) assert.ok(summe(mitBots, art) > 0, `${art} kam in ${mitBots.length} Runden nie vor`);
+  // Aus der Hand entwischt kaum je jemand, dafür ist der Schuhkarton zu nah; das prüft jagd-fangen.test.ts.
+  for (const art of ['schluessel', 'riegel', 'knackZug', 'dingHoch', 'dingHin', 'dingWeg', 'gegriffen', 'imKarton', 'fehlgriff', 'bekleckst', 'horchen', 'echo', 'scheppern', 'panne', 'behoben', 'schlag', 'geworfen', 'spielFertig'] as const) assert.ok(summe(mitBots, art) > 0, `${art} kam in ${mitBots.length} Runden nie vor`);
 });

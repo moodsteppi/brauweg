@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DINGE, DURCHGAENGE, FEST, INNEN, LOCHHOEHE, MAUER, MAUSELOECHER, MOEBEL, OBERLICHT, OEFFNUNG, STARTPLAETZE, TIEFE, TUEREN, WAND, dingBeine, dingFlaeche, festmacher, gangDauer, imKleinhaus, liegtUeber, platzFuerDing, raumBei } from '../src/jagd/arena.js';
+import { DINGE, DURCHGAENGE, FEST, INNEN, LOCHHOEHE, MAUER, MAUERN, MAUSELOECHER, MOEBEL, OBERLICHT, STARTPLAETZE, TIEFE, TUEREN, PAPPE, dingBeine, dingFlaeche, festmacher, gangDauer, imKarton, liegtUeber, platzFuerDing, raumBei, unterkante } from '../src/jagd/arena.js';
 import { Eingabepuffer, beginneGang, lauffigurVon, menschSchritt, neueLauffigur } from '../src/jagd/bewegung.js';
 import type { Eingabe, Lauffigur } from '../src/jagd/typen.js';
 import { DT, KANTE, MENSCH } from '../src/jagd/werte.js';
@@ -9,7 +9,7 @@ import { E, HAUS, fehlerhaft, klotz, runde, spiele } from './jagd-hilfe.js';
 
 /** Ohne die Dinge ist hier ringsum fünf Meter Platz. */
 const FREI = { x: 45.5, y: 0, z: 9 };
-const tischNr = DINGE.find((d) => d.art === 'tisch' && d.x > MAUER.x)!.nr;
+const tischNr = DINGE.find((d) => d.art === 'bank' && d.x > MAUER.x)!.nr;
 /** Die Platte und die Beine, an denen man stößt. */
 const TISCH = dingFlaeche(tischNr, DINGE[tischNr]!), TISCHTEILE = [TISCH, ...dingBeine(tischNr, DINGE[tischNr]!)];
 const gipfel = (v: Lauffigur[]): number => Math.max(...v.map((f) => f.y));
@@ -85,17 +85,21 @@ test('Hochziehen dauert 0,35 s und geht ohne Sprung nicht', () => {
   assert.ok(spiele(start, 40, () => E(0, 1), block).verlauf.every((f) => f.y === 0));
 });
 
-test('jedes Möbel in Menschengröße und jedes Ding auf Beinen ist vom Boden aus zu erklimmen, die Riesenmöbel keins', () => {
+test('jedes Möbel in Menschengröße, jedes Ding auf Beinen und alles Griffige ist zu erklimmen, Schrank, Kühlschrank, Regal und Lampe nicht', () => {
   const beine = DINGE.map((d) => ({ ...dingFlaeche(d.nr, d), art: d.art, teile: dingBeine(d.nr, d) })).filter((d) => d.teile.length > 0);
   for (const m of [...MOEBEL.map((f) => ({ ...f, teile: [] })), ...beine]) {
+    // Was auf dem Tisch steht, von dort aus.
+    const unten = Math.max(0, unterkante(m) > 2 ? unterkante(m) : 0);
     let oben = false;
-    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) for (const ab of [0, 4, 8]) {
-      const start = { x: m.x - dx * (m.b / 2 + 0.9), y: 0, z: m.z - dz * (m.t / 2 + 0.9) };
+    // Die Rückenlehne eines Sofas und das Kopfende erreicht man von der Sitzfläche oder vom Bett aus.
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) for (const ab of [0, 4, 8]) for (const vomSitz of [false, true]) {
+      const start = { x: m.x - dx * (m.b / 2 + 0.9), y: unten, z: m.z - dz * (m.t / 2 + 0.9) };
+      if (vomSitz) { const sitz = MOEBEL.find((s) => ((s.art === 'riesensofa' && m.art === 'sofalehne') || (s.art === 'riesenbett' && m.art === 'kopfende')) && liegtUeber(s, start.x, start.z)); if (!sitz) continue; start.y = sitz.y; }
       if (fehlerhaft(neueLauffigur(start))) continue;
-      oben ||= spiele(start, 50, (i, f) => (f.y >= m.y - 1e-9 && liegtUeber(m, f.x, f.z) ? E() : E(dx, dz, i === ab)), m.teile.length ? [m, ...m.teile] : []).f.y === m.y;
+      oben ||= spiele(start, m.griffig ? 90 : 50, (i, f) => (f.y >= m.y - 1e-9 && liegtUeber(m, f.x, f.z) ? E() : E(dx, dz, i === ab)), m.teile.length ? [m, ...m.teile] : []).f.y === m.y;
     }
     // So weit reichen Sprung und Arme; was höher ist, gehört dem Alien.
-    assert.equal(oben, m.y <= KANTE.hoehe, `${m.art} ${m.id}`);
+    assert.equal(oben, m.griffig !== undefined || m.y - unten <= KANTE.hoehe, `${m.art} ${m.id}`);
   }
 });
 
@@ -110,7 +114,7 @@ test('jeder Durchgang führt in seiner Zeit ans andere Ende, und unterwegs ände
     assert.ok(davor.gang && s.f.gang === null, d.art);
     assert.deepEqual(s.vorfaelle, [{ art: 'durch', nr: d.nr }]);
     assert.ok(Math.hypot(s.f.x - aus.x, s.f.y - aus.y, s.f.z - aus.z) < 1e-9 && s.f.amBoden);
-    assert.ok(gipfel(s.verlauf) < (d.art === 'oberlicht' ? OBERLICHT + 0.01 : WAND.hoehe) && Math.min(...s.verlauf.map((v) => v.y)) >= -TIEFE);
+    assert.ok(gipfel(s.verlauf) < (d.art === 'oberlicht' ? OBERLICHT + 0.01 : d.a.y + (d.art === 'seil' ? PAPPE.hoehe + 0.8 : 3)) && Math.min(...s.verlauf.map((v) => v.y)) >= -TIEFE);
   }
 });
 
@@ -132,28 +136,28 @@ function zufallsweg(startwert: number, start: Lauffigur, n: number, jedes: (f: L
   }
 }
 
-test('kreuz und quer durchs Haus: 60.000 Eingaben, nie in einer Wand, nie auf einer Wand', () => {
+test('kreuz und quer durchs Haus: 60.000 Eingaben, nie in einer Wand, nie auf einer Mauer', () => {
   const hoehen = new Set<number>();
   const starts = [STARTPLAETZE[0]!, { x: 26, y: 0, z: 40 }, { x: 24, y: 0, z: 12 }, { x: 45.5, y: 0, z: 12 }, { x: 41, y: 0, z: 27 }, { x: 58, y: 0, z: 21 }];
   for (const [nr, start] of starts.entries()) zufallsweg(100 + nr, neueLauffigur(start), 10_000, (f) => {
-    assert.ok(f.y < WAND.hoehe - 0.3, `auf ${f.y} m`);
+    if (f.amBoden) assert.ok(MAUERN.every((m) => f.y < m.y), `auf ${f.y} m`);
     if (f.amBoden) hoehen.add(f.y);
   });
   assert.ok(hoehen.has(0) && hoehen.has(1.4) && hoehen.has(1.2), 'der Zufall kam nicht herum');
 });
 
-test('aus dem kleinen Haus geht es nur durch seine drei Öffnungen, von Zimmer zu Zimmer nur durch Türen und Mauselöcher: Hinüber kommt niemand', () => {
+test('über die Pappe des Schuhkartons springt und klettert niemand, von Zimmer zu Zimmer geht es nur durch Türen und Mauselöcher: Hinüber kommt niemand', () => {
   // Zufällig gegen die Wände, von beiden Seiten. Wer die Seite wechselt, tut es in einer Öffnung.
   const in_ = (o: { achse: 'x' | 'z'; bei: number; von: number; bis: number }, f: Lauffigur): boolean => {
     const [quer, laengs] = o.achse === 'x' ? [f.x, f.z] : [f.z, f.x];
     return Math.abs(quer - o.bei) < 0.4 && laengs > o.von && laengs < o.bis;
   };
-  const hinaus = [OEFFNUNG.haustuer, OEFFNUNG.hintertuer, OEFFNUNG.loch], durchs = [...TUEREN, ...MAUSELOECHER].map((t) => ({ ...t, bei: MAUER[t.achse] }));
+  const durchs = [...TUEREN, ...MAUSELOECHER].map((t) => ({ ...t, bei: MAUER[t.achse] }));
   let gewechselt = 0;
   for (const [nr, start] of [STARTPLAETZE[0]!, STARTPLAETZE[1]!, { x: 13, y: 0, z: 29 }, { x: 3.8, y: 0, z: 40 }, { x: 32, y: 0, z: 33 }, { x: 58, y: 0, z: 21 }].entries()) {
     let vorher: Lauffigur | null = null;
     zufallsweg(200 + nr, neueLauffigur(start), 10_000, (f) => {
-      if (vorher && imKleinhaus(vorher.x, vorher.z) !== imKleinhaus(f.x, f.z)) { gewechselt++; assert.ok(hinaus.some((o) => in_(o, f)), `${f.x} ${f.y} ${f.z}`); }
+      if (vorher) assert.equal(imKarton(vorher), imKarton(f), `${f.x} ${f.y} ${f.z}`);
       if (vorher && raumBei(vorher.x, vorher.z) !== raumBei(f.x, f.z)) { gewechselt++; assert.ok(durchs.some((o) => in_(o, f)), `${f.x} ${f.y} ${f.z}`); }
       vorher = f;
     });
@@ -171,7 +175,7 @@ test('ein Mauseloch ist hoch genug für die Kleinen, auch im Sprung stößt man 
 });
 
 test('nicht durch Boden und Wand, bei jedem Tempo', () => {
-  for (const tempo of [1, 4, 8, 12, 16, 25]) for (let w = 0; w < 12; w++) for (const [x, y, z] of [[TISCH.x, 2, TISCH.z], [24, 2, 12], [39, 1.8, 22], [1, 2.6, 15], [67.2, 1.6, 26], [8.4, 0, 30.4]] as const) {
+  for (const tempo of [1, 4, 8, 12, 16, 25]) for (let w = 0; w < 12; w++) for (const [x, y, z] of [[TISCH.x, 2, TISCH.z], [24, 2, 12], [39, 1.8, 22], [1, 2.6, 15.5], [67.2, 5.9, 26], [8.4, 0, 30.4]] as const) {
     for (const hoch of [-tempo, 0, Math.min(6, tempo)]) {
       const r = (w * Math.PI) / 6;
       const start: Lauffigur = { ...neueLauffigur({ x, y, z }), amBoden: false, zustand: 'faellt', vx: Math.sin(r) * tempo, vz: Math.cos(r) * tempo, vy: hoch };
@@ -183,7 +187,7 @@ test('nicht durch Boden und Wand, bei jedem Tempo', () => {
     }
   }
   // Senkrecht auf die dünne Tischplatte, schneller, als irgendetwas im Spiel wirft; und von unten dagegen.
-  for (const vy of [-5, -15, -30, -60]) assert.equal(spiele({ ...neueLauffigur({ x: TISCH.x, y: 6, z: TISCH.z }), amBoden: false, vy }, 40, () => E(), TISCHTEILE).f.y, TISCH.y);
+  for (const vy of [-5, -15, -30, -60]) assert.equal(spiele({ ...neueLauffigur({ x: TISCH.x, y: 4.2, z: TISCH.z }), amBoden: false, vy }, 40, () => E(), TISCHTEILE).f.y, TISCH.y);
   for (const vy of [5, 15, 30, 60]) assert.ok(gipfel(spiele({ ...neueLauffigur(TISCH), y: 0, amBoden: false, vy }, 40, () => E(), TISCHTEILE).verlauf) <= TISCH.y - TISCH.dicke - MENSCH.hoehe + 1e-9);
 });
 

@@ -33,8 +33,10 @@ export interface Tunnelbild {
 }
 export interface Tunnelmodell { gruppe: Group; stelle(b: Tunnelbild | null): void; aktualisieren(dt: number): void; entsorgen(): void }
 
+/** In dieser Reihenfolge zählen die Strecken ihre Enden. Zuletzt, wo man aus dem Schuhkarton herunterfällt. */
+const punkte = (n: (typeof TUNNELNETZE)[number]): Punkt[] => [...n.loecher, ...n.dazwischen, ...(n.karton ?? [])];
 function form(nr: number): BufferGeometry {
-  const n = TUNNELNETZE[nr]!, alle = [...n.loecher, ...n.dazwischen], ort: number[] = [], art: number[] = [], index: number[] = [];
+  const n = TUNNELNETZE[nr]!, alle = punkte(n), ort: number[] = [], art: number[] = [], index: number[] = [];
   const viereck = (e: readonly (readonly [number, number, number])[], a: number): void => { const i = ort.length / 3; for (const p of e) { ort.push(...p); art.push(a); } index.push(i, i + 1, i + 2, i, i + 2, i + 3); };
   const flach = (x0: number, x1: number, z0: number, z1: number, y: number, a: number): void => viereck([[x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0]], a);
   const xs = alle.map((p) => p.x), zs = alle.map((p) => p.z);
@@ -136,7 +138,7 @@ export function baueTunnel({ guete }: Bauart): Tunnelmodell {
   const kegel = new CylinderGeometry(0.62, 0.95, TIEFE + 1.4, fein ? 24 : 14, 1, true);
 
   const netze = TUNNELNETZE.map((n, nr) => {
-    const teil = new Group(), geometrie = form(nr), alle = [...n.loecher, ...n.dazwischen], k = new Bastler(), b = k.gelenk('fest');
+    const teil = new Group(), geometrie = form(nr), alle = punkte(n), k = new Bastler(), b = k.gelenk('fest');
     const netz = new Mesh(geometrie, erde);
     netz.frustumCulled = false;
     teil.add(netz);
@@ -158,6 +160,8 @@ export function baueTunnel({ guete }: Bauart): Tunnelmodell {
           for (let y = 0.3; y < TIEFE; y += 0.42) k.bei(lage(0, y, 0), () => k.quader(0.68, 0.08, 0.07, holz));
         });
       }
+      // Unter dem Schuhkarton liegt Seidenpapier. Hinauf führt hier nichts, also steht auch keine Leiter da und es fällt kein Licht herein.
+      for (const c of n.karton ?? []) for (const [dx, dz, g, dreh, farbe] of [[-0.3, 0.2, 0.5, 0.4, '#f1e6cd'], [0.35, -0.1, 0.42, 1.9, '#f6eedb'], [0.05, 0.45, 0.34, 2.8, '#dcb684']] as const) k.bei(amBoden(c.x + dx, -TIEFE + 0.02 + dreh * 0.004, c.z + dz, dreh), () => k.blatt([[-g, -g * 0.6], [g * 0.1, -g * 0.8], [g, -g * 0.3], [g * 0.7, g * 0.6], [-g * 0.6, g * 0.7]], { farbe, muster: 'papier', linie: 0.9 }));
       for (const [i, j] of n.strecken) {
         const p = alle[i]!, q = alle[j]!, l = Math.hypot(q.x - p.x, q.z - p.z), dx = (q.x - p.x) / l, dz = (q.z - p.z) / l;
         for (let t = 2.2; t < l - 1.2; t += 3.4) for (const s of [-1, 1]) {
@@ -184,7 +188,7 @@ export function baueTunnel({ guete }: Bauart): Tunnelmodell {
     stelle(b) {
       gruppe.visible = b !== null;
       if (!b) return;
-      const { n, strahlen } = netze[b.netz]!, alle = [...n.loecher, ...n.dazwischen];
+      const { n, strahlen } = netze[b.netz]!, alle = punkte(n);
       if (da !== b.netz) {
         netze.forEach((e, i) => { e.teil.visible = i === b.netz; });
         da = b.netz;

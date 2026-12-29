@@ -28,8 +28,8 @@ import { dinge } from './dinge.js';
 import { durchgang } from './durchgang.js';
 import { erkunden } from './erkunden.js';
 import { fangen } from './fangen.js';
-import { glas } from './glas.js';
 import { horchen } from './horchen.js';
+import { karton } from './karton.js';
 import { kasten } from './kasten.js';
 import { knacken } from './knacken.js';
 import { krach } from './krach.js';
@@ -47,18 +47,17 @@ const VOR_BEWEGUNG: readonly RegelteilFabrik[] = [pflicht];
 const BOTS: readonly RegelteilFabrik<BotKontext>[] = [botMensch, botAlien];
 /**
  * Nach der Bewegung. `dinge` lässt landen, was fliegt. `knacken` sieht, wer noch dabei ist, `kasten` und `durchgang` öffnen, was geknackt ist. Alle
- * vor dem Alien: Im Gleichstand gewinnt, wer hindurchwill. `fangen` liest, was die Hand gepackt hat, `glas`, wen `fangen` hineinsteckt.
+ * vor dem Alien: Im Gleichstand gewinnt, wer hindurchwill. `fangen` liest, was die Hand gepackt hat.
  * `erkunden` steht hinter `durchgang`, weil der erst auslost, welche Ausgänge gehen und welches Werkzeug es dafür braucht.
  * `schlag` kommt vor der Hand: Wen die Welle umwirft, den bekommt sie frühestens im nächsten Takt.
  * `krach` hört auf die Füße, vor `horchen`: Wer eben auf die Ente trat, ist für die Welle schon laut.
  * `horchen` läuft über alle hinweg, wenn feststeht, wer sich bewegt und wer versteckt ist. Die Wertung kommt zuletzt und sieht den fertigen Takt.
  */
-const NACH_BEWEGUNG: readonly RegelteilFabrik[] = [dinge, krach, knacken, kasten, durchgang, erkunden, schlag, alienHand, fangen, glas, spuren, streich, horchen, wertung];
+const NACH_BEWEGUNG: readonly RegelteilFabrik[] = [dinge, krach, knacken, kasten, durchgang, erkunden, schlag, alienHand, fangen, karton, spuren, streich, horchen, wertung];
 /**
- * Wer bei einer Aktion zuerst gefragt wird; wer true liefert, bekommt sie. Der große Knopf gilt zuerst dem Glas, dann dem Kästchen, dann dem Durchgang, zuletzt einem Streich.
- * Beim Zappeln fragt `fangen` (in der Hand) vor `glas` (darin): Beides zugleich gibt es nicht.
+ * Wer bei einer Aktion zuerst gefragt wird; wer true liefert, bekommt sie. Der große Knopf gilt zuerst dem Kästchen, dann dem Durchgang, zuletzt einem Streich.
  */
-const HANDELN: readonly string[] = ['pflicht', 'alien-hand', 'schlag', 'horchen', 'knacken', 'fangen', 'glas', 'kasten', 'durchgang', 'streich'];
+const HANDELN: readonly string[] = ['pflicht', 'alien-hand', 'schlag', 'horchen', 'knacken', 'fangen', 'kasten', 'durchgang', 'streich'];
 
 export interface RundenVorgabe { startwert: number; sitze: readonly SitzVorgabe[] }
 
@@ -125,7 +124,7 @@ export class Runde {
     for (const f of welt.menschen) this.bewegen(f, dt);
     this.verdeckungPruefen();
     for (const { teil, k } of this.nach) teil.schritt(k, dt);
-    // Noch einmal: Das Alien kann eben das Versteck hochgehoben oder jemanden ins Glas gesetzt haben.
+    // Noch einmal: Das Alien kann eben das Versteck hochgehoben oder jemanden in den Schuhkarton gesetzt haben.
     this.verdeckungPruefen();
     // Wer beim Abpfiff schon im Fenster hängt oder im Garten ist, hat noch einen Augenblick bis zum Tor.
     const fastDraussen = welt.zeit < welt.uhr.dauer + GARTENWERTE.nachspiel && welt.menschen.some((f) => (f.gang !== null && DURCHGAENGE[f.gang.nr]!.hinaus) || (imGarten(f) && !wirdGefuehrt(f)));
@@ -154,8 +153,8 @@ export class Runde {
       const f = menschAnSitz(this.welt, sitz);
       if (!f || f.ort !== 'haus') return false;
       if (aktion.art === 'laufen') { this.puffer.get(sitz)!.lege(aktion, aktion.folge); return true; }
-      // In der Hand, im Glas, im Durchgang, halb im Versteck und auf der Nase bleibt nur das Zappeln, im Glas dazu sein Spiel.
-      if (aktion.art !== 'zappeln' && aktion.art !== 'glasschlag' && (wirdGefuehrt(f) || f.gang || f.schlupf || f.liegt > 0)) return false;
+      // In der Hand, im Durchgang, halb im Versteck und auf der Nase bleibt nur das Zappeln.
+      if (aktion.art !== 'zappeln' && (wirdGefuehrt(f) || f.gang || f.schlupf || f.liegt > 0)) return false;
     }
     for (const { teil, k } of this.handelnde) if (teil.handeln(k, sitz, aktion)) return true;
     return false;

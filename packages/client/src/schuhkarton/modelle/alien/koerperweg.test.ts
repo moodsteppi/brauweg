@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Group, Vector3 } from 'three';
 
-import { GRUND, freieSicht, INNEN, KLEINHAUS, MAUER, STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { GRUND, freieSicht, INNEN, KARTONMITTE, MAUER, STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { HINDERNISSE } from '@brauweg/schuhkarton-kern/jagd/grund';
 import type { Punkt } from '@brauweg/schuhkarton-kern/jagd/typen';
 
@@ -17,13 +17,13 @@ const RUNDGANG: readonly Punkt[] = [
 const am = (k: Koerperweg, ort: Punkt, sekunden: number, je?: () => void): void => { for (let i = sekunden / BILD; i > 0; i--) { k.schritt(BILD, { ort }); je?.(); } };
 
 describe('Der Weg des Körpers', () => {
-  it('kennt Mauern, das kleine Haus und den Rand', () => {
-    expect(platzDa(27, 34)).toBe(true);
+  it('kennt Mauern, den Schuhkarton und den Rand', () => {
+    expect(platzDa(27, 27)).toBe(true);
     // Im Garten hat es Platz, dorthin läuft es den Ausbrechern nach.
     expect(platzDa(26, -8)).toBe(true);
     // Die Hecken, an denen Menschen hochklettern, reichen ihm nur bis ans Knie; ein hoher Zaun hält es auf.
     for (const art of ['rankhecke', 'holzstoss', 'zaun'] as const) { const h = HINDERNISSE.find((x) => x.art === art && x.z < 0)!; expect(platzDa(h.x, h.z), art).toBe(art !== 'zaun'); }
-    for (const [x, z] of [[MAUER.x, 5], [5, MAUER.z], [(KLEINHAUS.x0 + KLEINHAUS.x1) / 2, (KLEINHAUS.z0 + KLEINHAUS.z1) / 2], [INNEN.x0 + 0.5, 30], [GRUND.x0 + 0.5, 20]] as const) expect(platzDa(x, z), `${x}/${z}`).toBe(false);
+    for (const [x, z] of [[MAUER.x, 5], [5, MAUER.z], [(KARTONMITTE.x0 + KARTONMITTE.x1) / 2, (KARTONMITTE.z0 + KARTONMITTE.z1) / 2], [INNEN.x0 + 0.5, 30], [GRUND.x0 + 0.5, 20]] as const) expect(platzDa(x, z), `${x}/${z}`).toBe(false);
   });
 
   it('folgt der Hand durch alle Zimmer, geht dabei nie durch Mauern oder Möbel und springt darüber hinweg, wo es außen herum weit wäre', () => {
@@ -42,7 +42,7 @@ describe('Der Weg des Körpers', () => {
       });
       const weit = Math.hypot(hand.x - k.x, hand.z - k.z);
       expect(weit, `${hand.x}/${hand.z}`).toBeGreaterThan(3);
-      // Ins kleine Haus kommt es nicht hinein, dort muss der Arm weit hinüber.
+      // In den Schuhkarton tritt es nicht, dort muss der Arm weit hinüber.
       expect(weit, `${hand.x}/${hand.z}`).toBeLessThan(11);
       expect(freieSicht(k, hand, 0.5)).toBe(true);
       expect(Math.cos(Math.atan2(hand.x - k.x, hand.z - k.z) - k.winkel)).toBeGreaterThan(0.95);
@@ -54,7 +54,7 @@ describe('Der Weg des Körpers', () => {
   it('läuft Ausbrechern auch durch den Garten nach, über die Hecken hinweg, statt an der ersten stehen zu bleiben', () => {
     for (const weg of [[[50, 5], [50, -6], [40, -8], [26, -8], [10, -8]], [[25, 28], [25, 18], [6, 18], [-7, 18], [-8, 6]], [[60, 28], [50, 20], [62, 20], [75, 20], [75, 34]]] as const) {
       const k = new Koerperweg();
-      // Durchs Werkstatttor passt es nicht: Rechts springt es über die Außenwand.
+      // Durch die Türen passt es nicht: Rechts springt es über die Außenwand.
       for (const [x, z] of weg) am(k, { x, z }, 3);
       const [x, z] = weg.at(-1)!;
       expect(Math.hypot(k.x - x, k.z - z), `${x}/${z} von ${k.x.toFixed(1)}/${k.z.toFixed(1)}`).toBeLessThan(9);
@@ -91,7 +91,7 @@ describe('Schritte', () => {
   it('setzt die Füße abwechselnd auf und lässt den stehenden, wo er steht', () => {
     const { g, fuss, bild } = gehe(), tritte: Vector3[] = [];
     g.beiAufsetzen = (o, s) => { tritte.push(new Vector3(o.x, o.y, o.z)); expect(s).toBeGreaterThan(0.3); expect(s).toBeLessThanOrEqual(1); };
-    // Von der Werkstatt ins Schlafzimmer liegt die Tür fast auf dem Weg: Das läuft es.
+    // Vom Flur ins Schlafzimmer liegt die Tür fast auf dem Weg: Das läuft es.
     for (let i = 0; i < 20; i++) bild({ x: 62, z: 18 });
     const alt = [fuss(1), fuss(-1)];
     let gerutscht = 0;

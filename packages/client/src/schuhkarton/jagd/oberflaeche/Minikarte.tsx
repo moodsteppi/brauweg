@@ -7,7 +7,7 @@
  */
 import { memo, useEffect, useState, type ReactNode } from 'react';
 
-import { AUSGAENGE, DURCHGAENGE, drinnen, HOCHPLATTEN, INNEN, KAESTEN, KLEINHAUS, MAUER, MAUERN, MOEBEL, STREICHE, WAENDE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { AUSGAENGE, DURCHGAENGE, drinnen, HOCHPLATTEN, imKarton, INNEN, KAESTEN, KARTONWAENDE, MAUER, MAUERN, MOEBEL, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { BAECHE, GARTENTORE, GRUND, HINDERNISSE, tormitte, UMRISS } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { alleSchluessel, hatWerkzeug, streicheAus } from '@brauweg/schuhkarton-kern/jagd/tun';
 import { LOECHER, TUNNEL, untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
@@ -23,7 +23,7 @@ import type { Spielquelle, Ziel } from './lage';
 export interface Kartenlage {
   /** `grad` im Uhrzeigersinn, 0 = nach oben. Fehlt, wer unter dem Boden steckt oder in der Hand hängt, nur ohne Weg. */
   ich: Punkt & { id: MenschId; grad: number };
-  andere: (Punkt & { id: MenschId; glas: boolean })[];
+  andere: (Punkt & { id: MenschId; karton: boolean })[];
   /** Nummern der Kästchen, die noch zu sind. */
   kaesten: number[];
   /** Alle sieben: `frage`, solange es niemand weiß, und `nichts`, wo man es weiß und es nicht hinausgeht. `bereit`: Schlüssel und Werkzeug sind da. */
@@ -47,7 +47,7 @@ export function kartenlage(sicht: Sicht, gier: number): Kartenlage | null {
   const alle = alleSchluessel(sicht.schluessel);
   return {
     ich: { id: f.id, x: zehntel(f.x), z: zehntel(f.z), grad: Math.round((180 - (gier * 180) / Math.PI) / 5) * 5 },
-    andere: sicht.menschen.filter((m) => m.id !== f.id).map((m) => ({ id: m.id, x: zehntel(m.x), z: zehntel(m.z), glas: m.imGlas !== null })),
+    andere: sicht.menschen.filter((m) => m.id !== f.id).map((m) => ({ id: m.id, x: zehntel(m.x), z: zehntel(m.z), karton: imKarton(m) })),
     kaesten: KAESTEN.filter((k) => sicht.kaesten[k.nr]?.zustand === 'zu').map((k) => k.nr),
     ausgaenge: AUSGAENGE.map(({ nr }) => {
       const zustand = sicht.durchgaenge[nr]?.zustand;
@@ -61,22 +61,21 @@ export function kartenlage(sicht: Sicht, gier: number): Kartenlage | null {
   };
 }
 
-/** Zimmerböden wie im Haus, nur blasser: Wohnzimmer, Küche, Schlafzimmer, Werkstatt. */
+/** Zimmerböden wie im Haus, nur blasser: Wohnzimmer, Küche, Schlafzimmer, Flur. */
 const BODEN = [['#ecd3ad', 0, 1], ['#f0ece0', 1, 1], ['#b9d3d6', 0, 0], ['#e2dccb', 1, 0]] as const;
 const Kasten = ({ r }: { r: Rechteck }): ReactNode => <rect x={r.x - r.b / 2} y={r.z - r.t / 2} width={r.b} height={r.t} />;
 /** Nur was groß genug ist, um sich daran zurechtzufinden. */
-const GROSSES = [...MOEBEL.filter((m) => m.b * m.t > 11), ...HOCHPLATTEN];
+const GROSSES = [...MOEBEL.filter((m) => m.b * m.t > 11), ...HOCHPLATTEN.filter((p) => p.dicke < 1)];
 
-/** Ändert sich nur, wenn eine Wand des kleinen Hauses einstürzt. */
-const Grundriss = memo(function Grundriss({ kaputt }: { kaputt: string }): ReactNode {
+/** Ändert sich nie. */
+const Grundriss = memo(function Grundriss(): ReactNode {
   return (
     <g>
       {BODEN.map(([farbe, x, z]) => <rect key={farbe} x={x ? MAUER.x : INNEN.x0} y={z ? MAUER.z : INNEN.z0} width={INNEN.x1 / 2} height={INNEN.z1 / 2} fill={farbe} />)}
-      <rect x={KLEINHAUS.x0} y={KLEINHAUS.z0} width={KLEINHAUS.x1 - KLEINHAUS.x0} height={KLEINHAUS.z1 - KLEINHAUS.z0} fill="#f7e7a9" />
       <g fill={FARBE.tinte} fillOpacity="0.16">{GROSSES.map((m, i) => <Kasten key={i} r={m} />)}</g>
       <g fill={FARBE.tinte}>
         {MAUERN.map((m) => <Kasten key={m.id} r={m} />)}
-        {WAENDE.map((w, i) => kaputt[i] !== '1' && <Kasten key={w.id} r={{ ...w, b: Math.max(w.b, 0.7), t: Math.max(w.t, 0.7) }} />)}
+        {KARTONWAENDE.map((w) => <Kasten key={w.id} r={{ ...w, b: Math.max(w.b, 0.7), t: Math.max(w.t, 0.7) }} />)}
       </g>
       <rect x={INNEN.x0} y={INNEN.z0} width={INNEN.x1} height={INNEN.z1} fill="none" stroke={FARBE.tinte} strokeWidth="1.4" />
     </g>
@@ -132,13 +131,13 @@ const Fund = ({ x, z, s, art }: Punkt & { s: number; art: WerkzeugArt }): ReactN
 /** Nur das Haus, oder mit dem Garten ringsum. Beide gleich geformt, sonst spränge die Karte in der Höhe. */
 const KARTE_HAUS = '-3 -3 74 53', KARTE_WEIT = '-17.5 -21 103 73.8';
 
-export function Kartenbild({ lage, weg, kaputt, gross }: { lage: Kartenlage; weg: readonly Punkt[]; kaputt: string; gross: boolean }): ReactNode {
+export function Kartenbild({ lage, weg, gross }: { lage: Kartenlage; weg: readonly Punkt[]; gross: boolean }): ReactNode {
   // Auf der großen Karte müssen die Zeichen nicht mehr so viel größer sein als das, was sie zeigen.
   const { ich, draussen } = lage, weit = gross || draussen, s = gross ? 0.8 : draussen ? 1.3 : 1;
   return (
     <svg viewBox={weit ? KARTE_WEIT : KARTE_HAUS} aria-hidden="true" style={{ stroke: 'none' }}>
       {weit && <Gartenplan />}
-      <Grundriss kaputt={kaputt} />
+      <Grundriss />
       <Tunnelplan kraeftig={gross || lage.unten} s={s} />
       {weg.length > 0 && <path d={`M${[ich, ...weg].map((p) => `${p.x} ${p.z}`).join('L')}`} fill="none" stroke={FARBE.pflaume} strokeWidth={gross ? 0.9 : 1.3} strokeDasharray={gross ? '1.6 1.3' : '2.2 1.8'} strokeLinejoin="round" />}
       {lage.ausgaenge.map(({ nr, stand }) => <Tuer key={nr} s={s} x={DURCHGAENGE[nr]!.a.x} z={DURCHGAENGE[nr]!.a.z} stand={stand} />)}
@@ -147,8 +146,7 @@ export function Kartenbild({ lage, weg, kaputt, gross }: { lage: Kartenlage; weg
       {weit && GARTENTORE.map((t) => { const { x, z } = tormitte(t); return <Tuer key={`tor${t.nr}`} s={s} x={x} z={z} stand={draussen ? 'offen' : 'zu'} />; })}
       {!draussen && lage.werkzeuge.map((w) => <Fund key={w.art} s={s} {...w} />)}
       {lage.andere.map((a) => (
-        <g key={a.id} transform={`translate(${a.x} ${a.z}) scale(${s})`} data-glas={a.glas || undefined}>
-          {a.glas && <circle r="3.6" fill="#cfe5ea" stroke={FARBE.tinte} strokeWidth="0.8" />}
+        <g key={a.id} transform={`translate(${a.x} ${a.z}) scale(${s})`} data-karton={a.karton || undefined}>
           <circle r="1.9" fill={MENSCHFARBE[a.id]} stroke={FARBE.tinte} strokeWidth="0.9" />
         </g>
       ))}
@@ -162,14 +160,14 @@ export function Kartenbild({ lage, weg, kaputt, gross }: { lage: Kartenlage; weg
 const TAKT_MS = 100;
 
 export function Minikarte({ quelle, ziel, gross, onGross }: { quelle: Spielquelle; ziel: Ziel | null; gross: boolean; onGross: () => void }): ReactNode {
-  const [bild, setBild] = useState<{ lage: Kartenlage; kaputt: string } | null>(null);
+  const [bild, setBild] = useState<Kartenlage | null>(null);
   useEffect(() => {
     let zuletzt = '';
     const lies = (): void => {
       const s = quelle.sicht(), lage = s && kartenlage(s, quelle.blick().gier);
       if (!s || !lage) return;
-      const neu = { lage, kaputt: s.waende.map((w) => (w ? 1 : 0)).join('') }, text = JSON.stringify(neu);
-      if (text !== zuletzt) { zuletzt = text; setBild(neu); }
+      const text = JSON.stringify(lage);
+      if (text !== zuletzt) { zuletzt = text; setBild(lage); }
     };
     lies();
     const uhr = setInterval(lies, TAKT_MS);
@@ -178,7 +176,7 @@ export function Minikarte({ quelle, ziel, gross, onGross }: { quelle: Spielquell
   if (!bild) return null;
   return (
     <button type="button" className="skj-karte" data-gross={gross || undefined} aria-expanded={gross} aria-label={t('schuhkarton.jagd.karte')} {...beimDruck(onGross)}>
-      <Kartenbild {...bild} weg={ziel?.weg ?? []} gross={gross} /><kbd>M</kbd>
+      <Kartenbild lage={bild} weg={ziel?.weg ?? []} gross={gross} /><kbd>M</kbd>
     </button>
   );
 }

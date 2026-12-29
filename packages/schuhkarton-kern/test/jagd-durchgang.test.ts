@@ -23,7 +23,7 @@ test('jede Runde lassen sich drei der sieben Ausgänge öffnen, welche, wechselt
     const r = runde(2, s), { durchgaenge } = r.welt, hinaus = durchgaenge.filter((d) => DURCHGAENGE[d.nr]!.hinaus);
     assert.equal(hinaus.filter((d) => d.zustand === 'verriegelt').length, DURCHGANG.offenHaus);
     assert.ok(hinaus.every((d) => d.riegel === zahlenFuer(2).riegel && d.auf === 0));
-    assert.ok(durchgaenge.filter((d) => !DURCHGAENGE[d.nr]!.hinaus).every((d) => d.zustand === 'offen'));
+    assert.ok(durchgaenge.filter((d) => !DURCHGAENGE[d.nr]!.hinaus && !DURCHGAENGE[d.nr]!.karton).every((d) => d.zustand === 'offen'));
     for (const d of hinaus) if (d.zustand !== 'zu') offen.set(d.nr, (offen.get(d.nr) ?? 0) + 1);
   }
   assert.equal(offen.size, 7);

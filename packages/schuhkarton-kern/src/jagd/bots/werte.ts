@@ -4,6 +4,8 @@
  * Getrennt von ../werte.ts, damit sich die Stärke der Bots ändern lässt, ohne das Spiel zu verändern. Zeiten in Sekunden,
  *   Weiten in Metern. Keine Zahl wächst mit der Dauer der Runde: Der Bot soll am Ende nicht besser sein als am Anfang.
  */
+import type { Menschenzahl } from '../typen.js';
+
 export const STAERKEN = ['leicht', 'mittel', 'schwer'] as const;
 export type Staerke = (typeof STAERKEN)[number];
 export type Spanne = readonly [von: number, bis: number];
@@ -22,26 +24,23 @@ export interface MenschStaerke {
   haeltStill: number;
   /** Anteil der Gefahren, die er zu spät bemerkt; dann gilt `reaktion` doppelt. */
   uebersieht: number;
-  /** Knackspiele: So lange sieht er sich ein neues an; Pause zwischen zwei Tippern, am Hebel kürzer; und wie oft ein Zug danebengeht. */
+  /** Knackspiele: So lange sieht er sich ein neues an; Pause zwischen zwei Tippern; und wie oft ein Zug danebengeht. */
   ansehen: Spanne;
   zug: Spanne;
-  hebel: Spanne;
   verzieht: number;
   /** Tempo beim Wischen und am Draht (Einheiten der Karte je Sekunde), am Tresor (ganze Leiste je Sekunde), und wie oft er an der Wippe nachdrückt. */
   wischt: number;
   zieht: number;
   sucht: number;
   kippt: Spanne;
-  /** Im Glas: So viele Sekunden schlägt er höchstens zu früh oder zu spät zu. */
-  glas: number;
   /** An der Hecke: So lange nach dem letzten Zug zieht er sich wieder ein Stück hinauf. Im Takt liegt nur ein Teil davon (KLETTERN.zug). */
   zugtakt: Spanne;
 }
 /** Mittel denkt so lange nach wie jemand, der die Runde zum zweiten Mal spielt: Schneller war er gegen ein Alien, das noch übt, nach 45 s draußen. */
 export const MENSCHEN: Record<Staerke, MenschStaerke> = {
-  leicht: { reaktion: [0.4, 0.5], ungenau: 0.22, denken: [0.4, 1.2], haeltStill: 0.35, uebersieht: 0.3, ansehen: [0.5, 0.9], zug: [0.45, 0.8], hebel: [0.22, 0.34], verzieht: 0.2, wischt: 650, zieht: 120, sucht: 0.4, kippt: [0.16, 0.26], glas: 0.45, zugtakt: [0.3, 1.1] },
-  mittel: { reaktion: [0.3, 0.45], ungenau: 0.14, denken: [0.7, 2], haeltStill: 0.45, uebersieht: 0.18, ansehen: [0.6, 1], zug: [0.35, 0.65], hebel: [0.17, 0.28], verzieht: 0.12, wischt: 850, zieht: 150, sucht: 0.5, kippt: [0.12, 0.2], glas: 0.3, zugtakt: [0.35, 0.85] },
-  schwer: { reaktion: [0.25, 0.32], ungenau: 0.06, denken: [0.05, 0.25], haeltStill: 0.9, uebersieht: 0.05, ansehen: [0.25, 0.4], zug: [0.28, 0.45], hebel: [0.13, 0.2], verzieht: 0.05, wischt: 1100, zieht: 200, sucht: 0.7, kippt: [0.08, 0.14], glas: 0.14, zugtakt: [0.42, 0.62] },
+  leicht: { reaktion: [0.4, 0.5], ungenau: 0.22, denken: [0.4, 1.2], haeltStill: 0.35, uebersieht: 0.3, ansehen: [0.5, 0.9], zug: [0.45, 0.8], verzieht: 0.2, wischt: 650, zieht: 120, sucht: 0.4, kippt: [0.16, 0.26], zugtakt: [0.3, 1.1] },
+  mittel: { reaktion: [0.3, 0.45], ungenau: 0.14, denken: [0.7, 2], haeltStill: 0.45, uebersieht: 0.18, ansehen: [0.6, 1], zug: [0.35, 0.65], verzieht: 0.12, wischt: 850, zieht: 150, sucht: 0.5, kippt: [0.12, 0.2], zugtakt: [0.35, 0.85] },
+  schwer: { reaktion: [0.25, 0.32], ungenau: 0.06, denken: [0.05, 0.25], haeltStill: 0.9, uebersieht: 0.05, ansehen: [0.25, 0.4], zug: [0.28, 0.45], verzieht: 0.05, wischt: 1100, zieht: 200, sucht: 0.7, kippt: [0.08, 0.14], zugtakt: [0.42, 0.62] },
 };
 
 /** Knackspiele, gleich für alle Stärken. */
@@ -106,10 +105,6 @@ export const WEGE = {
 
 /** Was die Menschen vorhaben, siehe mensch.ts. */
 export const VORHABEN = {
-  /** Geht das Glas ohnehin so bald auf, lässt er den Gefangenen drin. */
-  glasGleichAuf: 4,
-  /** Hängt die Hand so nah am Glas, versucht er es nicht. */
-  glasBewacht: 9,
   /** So viele Sekunden mehr zählt ein Kästchen, ein Ausgang, an dem er erst nachsehen muss, und eine Stelle, an der vielleicht Werkzeug liegt. */
   schluessel: 4, hinsehen: 2, suchen: 5,
   /** So lange rechnet er für einen Riegel. */
@@ -130,8 +125,10 @@ export const VORHABEN = {
 } as const;
 
 export const FLUCHT = {
-  /** Ein Anlauf, der so nah liegt, gilt ihm. */
-  anlauf: 1.7,
+  /** Liegt er im Fangkreis oder so knapp daneben, gilt er ihm. */
+  daneben: 0.3,
+  /** Schießt die Hand erst heran, erschrickt er, sobald sie so nah ist: Im Anlauf selbst reicht die Zeit für niemanden. */
+  heran: 5,
   /** So viele Meter vor dem Rand des Lichts lässt er alles fallen. */
   vorsicht: 1,
   /** So lange läuft er quer, bevor er neu entscheidet. */
@@ -158,12 +155,12 @@ export const JAGD = {
   draussen: 25, greifnah: 6,
   /** Echos in diesem Abstand gehören zur selben Welle. */
   echoFolge: 3.5,
-  /** Wer gerade knackt oder jemanden befreit, zählt so viele Meter näher. */
+  /** Wer gerade knackt, zählt so viele Meter näher. */
   knackt: 4,
   /** Wen es eben gefangen hat, lässt es nach dem Freikommen so lange in Ruhe. */
   schonzeit: 6,
-  /** Um ein volles Glas macht es einen Bogen: höchstens so lange am Stück näher als `glasnah`. */
-  bewachen: 3, glasnah: 4, abstandDanach: 6,
+  /** Um den Schuhkarton macht es einen Bogen, solange jemand darin sitzt: höchstens so lange am Stück näher als `kartonnah`. */
+  bewachen: 3, kartonnah: 4, abstandDanach: 6,
   /** Länger hängt es nicht über demselben Opfer, ohne zuzupacken. */
   geduld: 5,
   /** So lange sieht es sich an einer Stelle um, bevor es weiterzieht. */
@@ -180,8 +177,8 @@ export const JAGD = {
   faustNah: 3.5,
   /** So weit stellt es weg, was es gehoben hat. */
   wegstellen: 3.2,
-  /** Die Atempause mal so viel bei 1, 2, 3 Menschen. Mit dieser Zahl stellt man ein, wie oft die Menschen gewinnen. */
-  atem: [3.2, 4.6, 4.2] as readonly number[],
+  /** Die Atempause mal so viel, je nachdem, wie viele Menschen noch im Spiel sind. Mit dieser Zahl stellt man ein, wie oft die Menschen gewinnen. */
+  atem: { 1: 8, 2: 6, 3: 2.8, 4: 2.6, 5: 1.9 } as Readonly<Record<Menschenzahl, number>>,
 } as const;
 
 /** Minispiele: Aus der geplanten Dauer und der Zahl der guten Züge wird das Tempo gerechnet. */

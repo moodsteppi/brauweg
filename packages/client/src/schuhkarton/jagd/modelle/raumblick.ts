@@ -4,7 +4,7 @@
  */
 import { Box3, Frustum, Group, LOD, Matrix4, Sphere, Vector3, type Camera } from 'three';
 
-import { DURCHGAENGE, INNEN, klemme, LOCHHOEHE, MAUER, MAUSELOECHER, raumBei, TUEREN, WAENDE, WAND } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DURCHGAENGE, INNEN, KARTONWAENDE, KARTONWEGE, klemme, LOCHHOEHE, MAUER, MAUSELOECHER, PAPPE, raumBei, TUEREN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { GARTENTUEREN } from '@brauweg/schuhkarton-kern/jagd/grund';
 import type { Raum } from '@brauweg/schuhkarton-kern/jagd/typen';
 
@@ -27,32 +27,27 @@ const DURCHBLICKE = [
   achse, von, bis, aussen, kasten: achse === 'x' ? kasten(MAUER.x - 0.6, MAUER.x + 0.6, oben, von, bis) : kasten(von, bis, oben, MAUER.z - 0.6, MAUER.z + 0.6),
 }));
 const raumkasten = (west: boolean, nord: boolean): { west: boolean; nord: boolean; kasten: Box3 } => ({ west, nord, kasten: kasten(west ? INNEN.x0 - UEBERSTAND : MAUER.x - HERUEBER, west ? MAUER.x + HERUEBER : INNEN.x1 + UEBERSTAND, DECKE, nord ? INNEN.z0 - UEBERSTAND : MAUER.z - HERUEBER, nord ? MAUER.z + HERUEBER : INNEN.z1 + UEBERSTAND) });
-const RAEUME: Record<Raum, ReturnType<typeof raumkasten>> = { schlafzimmer: raumkasten(true, true), werkstatt: raumkasten(false, true), wohnzimmer: raumkasten(true, false), kueche: raumkasten(false, false) };
+const RAEUME: Record<Raum, ReturnType<typeof raumkasten>> = { schlafzimmer: raumkasten(true, true), flur: raumkasten(false, true), wohnzimmer: raumkasten(true, false), kueche: raumkasten(false, false) };
 export const ALLE_RAEUME = Object.keys(RAEUME) as Raum[];
 const AUSGAENGE = DURCHGAENGE.filter((d) => d.hinaus && d.art !== 'luke').map(({ a, art }) => kasten(a.x - 2, a.x + 2, art === 'oberlicht' ? 7 : 5, a.z - 2, a.z + 2)).concat(GARTENTUEREN.map((t) => (t.achse === 'x' ? kasten(t.bei - 1, t.bei + 1, 10, t.von, t.bis) : kasten(t.von, t.bis, 10, t.bei - 1, t.bei + 1))));
 
 /**
- * Was man zum Aussortieren über das Spiel wissen muss. Es hängt an der Kamera: Nur sie haben Haus, Dinge und Gläser beim Zeichnen gemeinsam.
- * Solange niemand etwas sagt, steht keine Wand des kleinen Hauses im Weg.
+ * Was man zum Aussortieren über das Spiel wissen muss. Es hängt an der Kamera: Nur sie haben Haus und Dinge beim Zeichnen gemeinsam.
  */
-export interface Auskunft { /** Die Wände sind für das Alien abgeschnitten. */ tief: boolean; /** Je Wand des kleinen Hauses, die noch steht, ein Bit. */ stehen: number; /** Die Figur kriecht unter den Dielen; dann fallen ringsum ganze Wände weg. */ kriecht: boolean }
+export interface Auskunft { /** Die Wände sind für das Alien abgeschnitten. */ tief: boolean; /** Die Figur kriecht unter den Dielen; dann fallen ringsum ganze Wände weg. */ kriecht: boolean }
 const AUSKUNFT = new WeakMap<Camera, Auskunft>();
 export function auskunft(kamera: Camera): Auskunft {
   let a = AUSKUNFT.get(kamera);
-  if (!a) AUSKUNFT.set(kamera, (a = { tief: false, stehen: 0, kriecht: false }));
+  if (!a) AUSKUNFT.set(kamera, (a = { tief: false, kriecht: false }));
   return a;
 }
-/** Die stehenden Wände des kleinen Hauses als durchgehende Strecken; Lücken sind Türen und was das Alien herausgeschlagen hat. */
+/** Die Wände des Schuhkartons. Wo ein Loch in der Pappe ist, sieht man hindurch: Dort zählt sie nicht. */
 interface Pappwand { achse: 'x' | 'z'; bei: number; von: number; bis: number }
-function pappwaende(stehen: number): Pappwand[] {
-  const aus: Pappwand[] = [];
-  const alle = WAENDE.flatMap((w, i): Pappwand[] => { const achse = w.b < w.t ? 'x' : 'z', [mitte, lang] = achse === 'x' ? [w.z, w.t] : [w.x, w.b]; return stehen & (1 << i) ? [{ achse, bei: w[achse], von: mitte - lang / 2, bis: mitte + lang / 2 }] : []; });
-  for (const w of alle.sort((a, b) => a.von - b.von)) {
-    const davor = aus.find((e) => e.achse === w.achse && Math.abs(e.bei - w.bei) < 0.01 && w.von - e.bis < 0.02);
-    if (davor) davor.bis = Math.max(davor.bis, w.bis); else aus.push(w);
-  }
-  return aus;
-}
+const PAPPWAENDE: readonly Pappwand[] = KARTONWAENDE.flatMap((w): Pappwand[] => {
+  const achse = w.b < w.t ? 'x' : 'z', quer = achse === 'x' ? 'z' : 'x', halb = Math.max(w.b, w.t) / 2, bei = w[achse];
+  const loecher = KARTONWEGE.filter((d) => d.art === 'wandloch' && Math.abs(d.a[achse] - bei) < 1).map((d) => d.a[quer]).sort((a, b) => a - b);
+  return [...loecher, Infinity].map((l, i) => ({ achse, bei, von: i ? loecher[i - 1]! + 0.9 : w[quer] - halb, bis: Math.min(l - 0.9, w[quer] + halb) }));
+});
 
 const m = new Matrix4();
 export class Blickfeld implements Blick {
@@ -66,14 +61,13 @@ export class Blickfeld implements Blick {
   /** Die Außenwand löst sich womöglich auf: weil die Kamera an ihr steht oder schon davor, oder weil die Figur dahinter ist. */
   private wandWeg = false;
   private pappe: readonly Pappwand[] = [];
-  private stehen = 0;
 
   setze(kamera: Camera): void {
     const { x, y, z } = this.ort.copy(kamera.position);
     kamera.getWorldDirection(this.nach);
     this.blick.setFromProjectionMatrix(m.multiplyMatrices(kamera.projectionMatrix, kamera.matrixWorldInverse));
-    const { tief, stehen, kriecht } = auskunft(kamera), wie = tief || kriecht || y > WAND.hoehe - 0.1 ? 0 : stehen;
-    if (wie !== this.stehen) { this.stehen = wie; this.pappe = pappwaende(wie); }
+    const { tief, kriecht } = auskunft(kamera);
+    this.pappe = tief || kriecht || y > PAPPE.hoehe - 0.1 ? [] : PAPPWAENDE;
     // Wer mit dem Rücken zur Außenwand steht, dessen Kamera schwebt vor dem Haus.
     const ix = klemme(x, INNEN.x0 + 0.1, INNEN.x1 - 0.1), iz = klemme(z, INNEN.z0 + 0.1, INNEN.z1 - 0.1);
     this.hier = tief || y > MAUER.hoehe ? null : raumBei(ix, iz);
@@ -113,7 +107,7 @@ export class Blickfeld implements Blick {
     const quer = achse === 'x' ? 'z' : 'x', hin = bei - this.ort[achse], dahinter = s[achse] - bei, dx = s.x - this.ort.x, dz = s.z - this.ort.z, d = Math.hypot(dx, dz);
     if (hin * dahinter <= 0 || Math.abs(dahinter) < s.weit) return false;
     // Die Wand ist niedriger als eine Mauer: Von der Oberkante der Sache aus fällt der Blick schräg zur Kamera.
-    if (this.ort.y + Math.max(0, s.oben - this.ort.y) * (Math.abs(hin) / (Math.abs(hin + dahinter) - s.weit)) > WAND.hoehe - 0.1) return false;
+    if (this.ort.y + Math.max(0, s.oben - this.ort.y) * (Math.abs(hin) / (Math.abs(hin + dahinter) - s.weit)) > PAPPE.hoehe - 0.1) return false;
     const w = Math.atan2(dz, dx), auf = Math.asin(s.weit / d);
     let u = Infinity, o = -Infinity, nah = Infinity;
     for (const e of [w - auf, w + auf]) {
@@ -135,7 +129,7 @@ export class Blickwechsel extends Blickfeld {
   private readonly v = new Vector3();
   /** Liefert, ob seit dem letzten Ja genug anders ist. */
   neu(kamera: Camera): boolean {
-    const linse = kamera.projectionMatrix.elements[0]! + kamera.projectionMatrix.elements[5]! * 7, a = auskunft(kamera), stand = a.stehen * 4 + (a.tief ? 2 : 0) + (a.kriecht ? 1 : 0);
+    const linse = kamera.projectionMatrix.elements[0]! + kamera.projectionMatrix.elements[5]! * 7, a = auskunft(kamera), stand = (a.tief ? 2 : 0) + (a.kriecht ? 1 : 0);
     if (this.ort.distanceTo(kamera.position) < 0.25 && kamera.getWorldDirection(this.v).dot(this.nach) > 0.9998 && linse === this.linse && stand === this.stand) return false;
     this.linse = linse; this.stand = stand;
     this.setze(kamera);

@@ -9,7 +9,7 @@
  *
  * Alles Hörbare steht in der Sicht dieses Geräts; mehr als sein Bildschirm darf auch der Lautsprecher nicht verraten.
  */
-import { STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { KARTON, STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { richtungsWinkel } from '@brauweg/schuhkarton-kern/jagd/krach';
 import type { EreignisSicht, MenschSicht, Rolle, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { SchuhkartonKlang, type Pult } from '../../klang';
@@ -25,30 +25,32 @@ const HAND = { nah: 1.5, fern: 8 } as const;
 /** So weit weg (m) klingt für das Alien jeder Lärm. */
 const LAERM_WEIT = 9;
 
+/** Mitten im Schuhkarton: Dort landet, wen die Hand hineinsteckt. */
+const KARTONORT: Ort = { x: (KARTON.x0 + KARTON.x1) / 2, y: 0, z: (KARTON.z0 + KARTON.z1) / 2 };
 /** So lange klingt `panne_kessel` allein (s). */
 const KESSELBEGINN = 1.4;
 
 const eigene = (s: Sicht): MenschSicht | undefined => s.menschen.find((m) => m.id === s.ich.mensch);
 
-/** Für Menschen zählt die eigene Figur, für das Alien die nächste, die es sieht. */
+/** Für Menschen zählt die eigene Figur, für das Alien die nächste, die es sieht. Im Schuhkarton greift die Hand niemanden, dort ist es ruhig. */
 export function lageAus(s: Sicht): JagdLage {
-  const ich = eigene(s), gejagt = s.ich.rolle === 'alien' ? s.menschen.filter((m) => m.imGlas === null) : ich ? [ich] : [];
+  const ich = eigene(s), drin = new Set(s.stand.filter((m) => m.lage === 'karton').map((m) => m.id));
+  const gejagt = (s.ich.rolle === 'alien' ? s.menschen : ich ? [ich] : []).filter((m) => !drin.has(m.id));
   const weit = Math.min(...gejagt.map((m) => Math.hypot(m.x - s.alien.hand.x, m.z - s.alien.hand.z)));
   return {
     naehe: Math.min(1, Math.max(0, (HAND.fern - weit) / (HAND.fern - HAND.nah))),
-    imGlas: s.stand.filter((m) => m.lage === 'glas').length,
+    // Am Anfang sitzen alle darin, ohne dass etwas passiert ist: Gefangen ist erst, wen die Hand hineingesteckt hat.
+    gefangen: s.stand.filter((m) => m.lage === 'karton' && m.faenge > 0).length,
     endspurt: s.uhr.phase === 'endspurt',
   };
 }
 
-/** Der Ort zu Vorfällen, die nur ein Glas oder eine Figur nennen. */
+/** Der Ort zu Vorfällen, die selbst keinen nennen. */
 export function ortZu(e: EreignisSicht, s: Sicht | null): Ort | undefined {
   if (!s) return undefined;
   // Von einem Lärm weiß das Alien nur, in welcher Himmelsrichtung er war: Von dort soll er kommen, gleich wie weit es wirklich ist.
   if (e.art === 'laerm') { const w = richtungsWinkel(e.richtung), { hand } = s.alien; return { x: hand.x + Math.sin(w) * LAERM_WEIT, y: 0, z: hand.z + Math.cos(w) * LAERM_WEIT }; }
-  if (!(e.art === 'imGlas' || e.art === 'befreit')) return undefined;
-  const g = s.glaeser.find((x) => x.nr === e.glas);
-  return g && { x: g.x, y: 0, z: g.z };
+  return e.art === 'imKarton' ? KARTONORT : undefined;
 }
 
 /** Was gerade andauert. Jedes Bild gerufen, reihen sich die Klänge von selbst aneinander. */
@@ -59,7 +61,6 @@ export function dauerklaenge(s: Sicht, vorher: Sicht | null): { name: Klangname;
   if (kessel && s.zeit - kessel.seit > KESSELBEGINN) rufe.push({ name: 'kessel_pfeift', ort: STATIONEN.kessel });
   for (const m of s.menschen) {
     if (m.zustand === 'knackt') rufe.push({ name: 'nesteln', ort: m });
-    if (m.zustand === 'befreit') rufe.push({ name: 'aufschrauben', ort: m });
     const eben = vorher?.menschen.find((v) => v.id === m.id);
     // Wer still in den Ranken hängt, raschelt nicht.
     if (m.zustand === 'klettert' && eben && eben.y !== m.y) rufe.push({ name: 'klettern', ort: m });

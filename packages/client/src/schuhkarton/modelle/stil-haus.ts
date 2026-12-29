@@ -147,13 +147,21 @@ const SCHICHTEN: readonly { name: string; kachel: number; grund: string; bild?: 
       rund(c, '#f0b7a8', x - 0.045, y + 0.036, 0.007); rund(c, '#f0b7a8', x + 0.027, y + 0.051, 0.007);
     }
   } },
-  { name: 'werken', kachel: 4, grund: '#b9c7bd', male(c, z) {
-    schraffur(c, z, '#a4b5aa', 60, 0.006);
-    // Lochwand.
-    for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) { rund(c, '#8b9d92', (i + 0.5) / 8, (j + 0.5) / 8, 0.011); rund(c, '#5c6b63', (i + 0.5) / 8, (j + 0.5) / 8 + 0.002, 0.007); }
-    for (const x of [0, 0.5]) { strich(c, '#cfdad2', 0.008, x, -0.1, x, 1.1); strich(c, '#8b9d92', 0.004, x + 0.007, -0.1, x + 0.007, 1.1); }
+  { name: 'flur', kachel: 4.8, grund: '#dcb8a6', male(c, z) {
+    for (let i = 0; i < 6; i += 2) { c.fillStyle = '#d5ad9a'; c.fillRect(i / 6, 0, 1 / 6, 1); }
+    schraffur(c, z, '#c99f8c', 50, 0.004);
+    for (let i = 0; i < 6; i++) strich(c, '#efd9cb', 0.006, i / 6, 0, i / 6, 1);
+    // Schlüssel und Schirme, immer abwechselnd.
+    for (const [x, y] of [[1 / 12, 0.22], [7 / 12, 0.72]] as const) {
+      rund(c, '#f6ead9', x, y - 0.05, 0.03); rund(c, '#d5ad9a', x, y - 0.05, 0.014);
+      strich(c, '#f6ead9', 0.013, x, y - 0.02, x, y + 0.08, x + 0.03, y + 0.08); strich(c, '#f6ead9', 0.013, x, y + 0.05, x + 0.022, y + 0.05);
+    }
+    for (const [x, y] of [[5 / 12, 0.24], [11 / 12, 0.74]] as const) {
+      c.fillStyle = '#a4586a'; c.beginPath(); c.arc(x, y, 0.06, Math.PI, 0); c.fill();
+      strich(c, '#7d3f50', 0.008, x, y - 0.07, x, y + 0.06, x + 0.012, y + 0.072, x + 0.024, y + 0.06);
+    }
   } },
-  // Das kleine Haus der Menschen: Ziegel, so klein wie sie selbst.
+  // Die Mauer im Garten.
   { name: 'ziegel', kachel: 1.6, grund: '#e9cdb6', male(c, z) {
     const toene = ['#c2604f', '#b9564a', '#cc6d58', '#b55f4c'];
     for (let j = 0; j < 6; j++) for (let i = -1; i < 4; i++) {
@@ -212,7 +220,7 @@ const SCHICHTEN: readonly { name: string; kachel: number; grund: string; bild?: 
     strich(c, '#c2604f', 0.012, 0.72, 0.31, 0.78, 0.35, 0.8, 0.28);
   } },
 ];
-export type Muster = 'papier' | 'dielen' | 'pappe' | 'welle' | 'stift' | 'wohnen' | 'schlafen' | 'kueche' | 'werken' | 'ziegel' | 'flausch' | 'karo' | 'band' | 'stoff' | 'tischholz' | 'wirDrei' | 'herz' | 'heftseite';
+export type Muster = 'papier' | 'dielen' | 'pappe' | 'welle' | 'stift' | 'wohnen' | 'schlafen' | 'kueche' | 'flur' | 'ziegel' | 'flausch' | 'karo' | 'band' | 'stoff' | 'tischholz' | 'wirDrei' | 'herz' | 'heftseite';
 const SCHICHT = new Map(SCHICHTEN.map((s, i) => [s.name, { nummer: i, kachel: s.kachel, bild: s.bild === true }]));
 
 function maleMuster(guete: Guete): DataArrayTexture {
@@ -800,7 +808,7 @@ export class Bastler {
 
 /** Kantenlänge der Stücke, in die Ortsfestes zerfällt. Kleinere sparen mehr Dreiecke, müssen aber öfter neu sortiert werden. */
 const STUECK = 6;
-/** Unten und oben getrennt: Hinter den Wänden des kleinen Hauses schaut von einem großen Möbel nur der obere Teil hervor. */
+/** Unten und oben getrennt: Hinter der Pappe des Schuhkartons schaut von einem großen Möbel nur der obere Teil hervor. */
 const GESCHOSS = 3;
 /** So viel mehr als das Bild gilt als sichtbar, und so weit reicht ein Schatten von außen hinein. */
 const RESERVE = 0.6, SCHATTENWEIT = 4;

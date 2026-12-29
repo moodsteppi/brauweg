@@ -2,10 +2,8 @@
  * Alle Modelle einer Jagd, gebaut bevor sie gebraucht werden: im Warteraum je freiem Augenblick ein Stück, der Rest beim
  * Start. Danach baut niemand mehr im Bildtakt.
  */
-import { GLAESER } from '@brauweg/schuhkarton-kern/jagd/arena';
-
 import type { Guete } from '../../modelle/schnittstellen';
-import { JAGDMODELLE, type Alien, type Dingmodell, type Glasmodell, type Hausmodell, type Menschfigur, type Spurenmodell, type Tunnelmodell, type Wirkungsmodell } from './auswahl';
+import { JAGDMODELLE, type Alien, type Dingmodell, type Hausmodell, type Menschfigur, type Spurenmodell, type Tunnelmodell, type Wirkungsmodell } from './auswahl';
 
 export class Jagdvorrat {
   haus!: Hausmodell;
@@ -14,7 +12,6 @@ export class Jagdvorrat {
   alien!: Alien;
   wirkung!: Wirkungsmodell;
   tunnel!: Tunnelmodell;
-  readonly glaeser: Glasmodell[] = [];
   readonly menschen = new Map<number, Menschfigur>();
   private readonly offen: (() => { entsorgen: () => void })[];
   private readonly fertig: { entsorgen: () => void }[] = [];
@@ -30,7 +27,6 @@ export class Jagdvorrat {
       () => (this.wirkung = JAGDMODELLE.wirkung(a)),
       () => (this.tunnel = JAGDMODELLE.tunnel(a)),
       ...([0, 1, 2, 3, 4] as const).map((farbe) => () => { const m = JAGDMODELLE.mensch({ ...a, farbe }); this.menschen.set(farbe, m); return m; }),
-      ...GLAESER.map(() => () => { const g = JAGDMODELLE.glas(a); this.glaeser.push(g); return g; }),
     ];
   }
 

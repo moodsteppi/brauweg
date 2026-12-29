@@ -1,4 +1,4 @@
-/** Die Tasten auf den Karten der Menschen: beim Knacken und im Glas. Am PC spielen Leertaste, Pfeile und Ziffern. */
+/** Die Tasten auf der Karte zum Knacken. Am PC spielen Leertaste, Pfeile und Ziffern. */
 import { useLayoutEffect, useRef, useState } from 'react';
 
 import type { Taste } from './teil';

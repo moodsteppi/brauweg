@@ -113,7 +113,7 @@ export function starteJagd(v: Jagdvorgabe): Jagd {
     });
     ablauf.richtung = () => {
       const f = ablauf.vorhersage.stand, { rechts, vor } = e.richtung(), tasten = rechts !== 0 || vor !== 0;
-      // In der Hand und im Glas führt der Server. Wer danach wieder steht, läuft nicht dem Tipp von vorhin nach.
+      // In der Hand führt der Server. Wer danach wieder steht, läuft nicht dem Tipp von vorhin nach.
       if (!f || wirdGefuehrt(f) || tasten) lauf.halt();
       const r = !f || wirdGefuehrt(f) ? { x: 0, z: 0 } : tasten ? stickZuWelt(rechts, vor, szene.kameraMensch.gier) : lauf.richtung(f, finger && szene.zeigtAuf(finger, f), e.langsam());
       szene.laufziel = lauf.ziel;
@@ -126,7 +126,7 @@ export function starteJagd(v: Jagdvorgabe): Jagd {
       zeiger: (z) => szene.zeige(z),
       greife: (z) => szene.greifeBei(z),
       schlage: () => ablauf.schlage(),
-      // Mit voller Hand hieße greifen abstellen: Wer den Gefangenen unter dem Finger zum Glas ziehen will, ließe ihn sofort fallen.
+      // Mit voller Hand hieße greifen abstellen: Wer den Gefangenen unter dem Finger zum Schuhkarton ziehen will, ließe ihn sofort fallen.
       aufMensch: (z) => !ablauf.haeltEtwas && szene.aufMensch(z),
       uebersicht: (an) => { szene.kameraAlien.uebersicht = an; },
     };

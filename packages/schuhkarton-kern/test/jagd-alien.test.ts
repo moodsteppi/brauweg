@@ -1,16 +1,16 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { handSchritt } from '../src/jagd/alien-hand.js';
-import { DINGE, DINGMASS, DURCHGAENGE, GLAESER, GRUND, MAUER, MAUERN, STARTPLAETZE, dingFlaeche, gangDauer, kreisGegen, obersteFlaeche } from '../src/jagd/arena.js';
+import { DINGE, DINGMASS, DURCHGAENGE, GRUND, KARTON, MAUER, MAUERN, dingFlaeche, gangDauer, imKarton, kreisGegen, obersteFlaeche } from '../src/jagd/arena.js';
 import { HANDWAENDE } from '../src/jagd/grund.js';
 import { beginneGang } from '../src/jagd/bewegung.js';
 import type { Runde } from '../src/jagd/runde.js';
 import type { Mensch, Punkt, Punkt3 } from '../src/jagd/typen.js';
 import { versetze, wirfUm } from '../src/jagd/welt.js';
 import { ALIEN, DT, MENSCH, PANNE, SCHLAG, TAKT } from '../src/jagd/werte.js';
-import { HAUS, gemeldet, greife, handUeber, raeumeAus, rundeMitAlien, takte, zeige } from './jagd-hilfe.js';
+import { HAUS, IM_KARTON, gemeldet, greife, handUeber, raeumeAus, rundeMitAlien, takte, zeige } from './jagd-hilfe.js';
 
-/** Freier Boden mitten in der Werkstatt, sobald die Dinge ausgeräumt sind. */
+/** Freier Boden mitten im Flur, sobald die Dinge ausgeräumt sind. */
 const FREI: Punkt3 = { x: 43, y: 0, z: 10 };
 const in_ = (sekunden: number): number => Math.round(sekunden * TAKT);
 
@@ -27,14 +27,6 @@ function tippe(r: Runde, p: Punkt): void { handUeber(r, p); assert.ok(greife(r, 
 function warte(r: Runde): void { for (let i = 0; i < 80 && (r.welt.alien.griff || r.welt.alien.anlauf); i++) r.schritt(); }
 let folge = 0;
 const laufe = (r: Runde, sitz: number, x: number, z: number): void => { r.handeln(sitz, { art: 'laufen', folge: ++folge, x, z, springen: false }); };
-function besetzeGlas(r: Runde, nr: 0 | 1 | 2 | 3, mensch: number): void {
-  const f = r.welt.menschen[mensch]!, g = r.welt.glaeser[nr]!;
-  versetze(f, { x: g.x, y: 0, z: g.z });
-  f.zustand = 'im_glas';
-  f.imGlas = nr;
-  f.imGlasSeit = r.welt.zeit;
-  g.insassen.push(f.id);
-}
 
 describe('Die Hand folgt', () => {
   it('wird nie schneller als erlaubt und kommt genau an, ohne darüber hinauszuschwingen', () => {
@@ -54,7 +46,7 @@ describe('Die Hand folgt', () => {
 
   it('schwebt über der obersten Fläche und kommt auf dem Weg keiner zu nah, auch durch die Türen in ein anderes Zimmer', () => {
     let ab: Punkt = FREI;
-    // Quer durchs Haus: über Tische und Gläser, ins kleine Haus, auf Sofa und Bett.
+    // Quer durchs Haus: über Tische und Schränke, in den Schuhkarton, auf Sofa und Bett.
     for (const ziel of [{ x: 49.4, z: 10.6 }, { x: 25, z: 12 }, { x: 6, z: 5 }, { x: 12, z: 26 }, { x: 10.6, z: 40.2 }, { x: 21, z: 36 }, { x: 28, z: 42 }, { x: 55.6, z: 33.5 }, { x: 62, z: 27 }, FREI]) {
       const r = rundeMitAlien();
       handUeber(r, ab);
@@ -102,15 +94,56 @@ describe('Greifen', () => {
     assert.ok(Math.abs(gegriffen!.um - anlauf.um - ALIEN.anlauf) < 1e-6);
   });
 
-  it('knapp daneben getippt gilt trotzdem dem Menschen, weit daneben nicht', () => {
-    for (const [abstand, gepackt] of [[1.2, true], [ALIEN.umkreis + MENSCH.radius - 0.05, true], [2.4, false]] as const) {
+  it('der Kreis lügt nicht: Wer darin steht und zu sehen ist, hängt in der Hand, wer knapp daneben steht, nicht', () => {
+    for (const [abstand, gepackt] of [[0, true], [1.2, true], [ALIEN.griffWeite - 0.05, true], [ALIEN.griffWeite + 0.05, false], [ALIEN.griffWeite + 1, false]] as const) for (const w of [0, 1, 2.2, 4]) {
       const r = runde();
       stelle(r, 0, FREI);
-      tippe(r, { x: FREI.x + abstand, z: FREI.z });
+      tippe(r, { x: FREI.x + Math.sin(w) * abstand, z: FREI.z + Math.cos(w) * abstand });
       warte(r);
-      assert.equal(r.welt.alien.traegt?.id === 0, gepackt, `${abstand}`);
+      assert.equal(r.welt.alien.traegt?.id === 0, gepackt, `${abstand} in Richtung ${w}`);
       assert.equal(gemeldet(r, 'fehlgriff').length, gepackt ? 0 : 1);
     }
+  });
+
+  it('stehen zwei im Kreis, nimmt sie den Näheren an der Mitte', () => {
+    const r = runde(2);
+    stelle(r, 0, { ...FREI, x: FREI.x + 1.1 });
+    stelle(r, 1, { ...FREI, x: FREI.x - 0.4 });
+    tippe(r, FREI);
+    warte(r);
+    assert.equal(r.welt.alien.traegt?.id, 1);
+  });
+
+  it('solange die Hand herunterkommt, liegt der Kreis still auf dem Boden, und alle sehen ihn; wen sie meint, weiß nur das Alien', () => {
+    const r = runde(2), f = stelle(r, 0, FREI);
+    tippe(r, FREI);
+    r.schritt();
+    const { x, z } = r.welt.alien.anlauf!;
+    for (let i = 0; i < in_(ALIEN.anlauf) - 1; i++) {
+      laufe(r, 1, 1, 0);
+      r.schritt();
+      const p = r.welt.alien.anlauf!;
+      assert.deepEqual([p.x, p.z], [x, z], 'er läuft niemandem nach');
+      for (const sitz of [0, 1, 2]) {
+        const s = r.sichtFuer(sitz).alien.anlauf!;
+        assert.ok(Math.hypot(s.x - x, s.z - z) < 0.01 && s.dauer === ALIEN.anlauf);
+        assert.equal(s.mensch, sitz === 0 ? f.id : null);
+        assert.ok(r.sichtFuer(sitz).alien.greift);
+      }
+    }
+  });
+
+  it('auch wer die Hand kommen sieht, sieht schon den Kreis; führt sie nur oder ist sie voll, sieht er keinen', () => {
+    const r = runde(2), greift = (): boolean[] => [0, 1, 2].map((sitz) => r.sichtFuer(sitz).alien.greift);
+    stelle(r, 0, FREI);
+    handUeber(r, { x: FREI.x + 9, z: FREI.z });
+    assert.deepEqual(greift(), [false, false, false]);
+    greife(r, FREI);
+    r.schritt();
+    assert.equal(r.welt.alien.anlauf, null, 'sie ist noch unterwegs');
+    assert.deepEqual(greift(), [true, true, true]);
+    while (!r.welt.alien.traegt) r.schritt();
+    assert.deepEqual(greift(), [false, false, false]);
   });
 
   it('auch aus der Entfernung: Sie schießt hin, ohne dass jemand den Finger führen muss', () => {
@@ -124,7 +157,7 @@ describe('Greifen', () => {
     assert.ok(r.welt.zeit - vorher < ALIEN.anlauf + 0.6, `${r.welt.zeit - vorher}`);
   });
 
-  it('wer geradeaus rennt, hängt in der Hand, in jede Richtung: Sie zielt dorthin, wo er gleich ist', () => {
+  it('ist die Hand genau über einem, hilft Rennen nicht mehr, egal wohin', () => {
     for (let i = 0; i < 8; i++) {
       const w = (i / 8) * 2 * Math.PI, x = Math.sin(w), z = Math.cos(w), r = runde(), f = stelle(r, 0, FREI);
       for (let n = 0; n < 6; n++) { laufe(r, 1, x, z); r.schritt(); }
@@ -134,15 +167,26 @@ describe('Greifen', () => {
     }
   });
 
-  it('entkommen kann, wer beim Schatten einen Haken schlägt', () => {
-    for (const [x, z] of [[0, 1], [0, -1], [-1, 0]] as const) {
+  it('kommt sie erst angeschossen, entkommt, wer vor ihr wegrennt; wer stehen bleibt, quer rennt oder ihr entgegenläuft, nicht', () => {
+    for (const [x, z, gepackt] of [[1, 0, false], [0, 0, true], [0, 1, true], [-1, 0, true]] as const) {
       const r = runde(), f = stelle(r, 0, FREI);
-      for (let n = 0; n < 6; n++) { laufe(r, 1, 1, 0); r.schritt(); }
-      tippe(r, f);
+      handUeber(r, { x: FREI.x - 6, z: FREI.z });
+      for (let n = 0; n < 4; n++) { laufe(r, 1, x, z); r.schritt(); }
+      greife(r, f);
+      for (let n = 0; n < 60 && !r.welt.alien.traegt && !gemeldet(r, 'fehlgriff').length; n++) { laufe(r, 1, x, z); r.schritt(); }
+      assert.equal(r.welt.alien.traegt?.id === 0, gepackt, `${x} ${z}`);
+    }
+  });
+
+  it('wer am Rand des Kreises steht und beim ersten Bild hinausrennt, entkommt', () => {
+    for (const s of [-1, 1]) {
+      const r = runde();
+      stelle(r, 0, { ...FREI, x: FREI.x + s * 1.4 });
+      tippe(r, FREI);
       r.schritt();
       assert.ok(r.welt.alien.anlauf);
-      for (let n = 0; n < in_(ALIEN.anlauf) + 1; n++) { laufe(r, 1, x, z); r.schritt(); }
-      assert.equal(r.welt.alien.traegt, null, `gepackt bei ${x} ${z}`);
+      while (r.welt.alien.anlauf) { laufe(r, 1, s, 0); r.schritt(); }
+      assert.equal(r.welt.alien.traegt, null);
       assert.equal(gemeldet(r, 'fehlgriff').length, 1);
     }
   });
@@ -223,22 +267,7 @@ describe('Greifen', () => {
     assert.equal(gemeldet(r, 'griffAnlauf').length, 0);
   });
 
-  it('am besetzten Glas dauert der Anlauf länger, am leeren nicht', () => {
-    for (const besetzt of [true, false]) {
-      const r = runde(3), nah = { x: GLAESER[3]!.x + 1.2, y: 0, z: GLAESER[3]!.z };
-      if (besetzt) besetzeGlas(r, 3, 1);
-      tippe(r, nah);
-      r.schritt();
-      assert.equal(r.welt.alien.anlauf!.dauer, besetzt ? ALIEN.anlaufLauern : ALIEN.anlauf);
-    }
-    const weit = runde(3);
-    besetzeGlas(weit, 3, 1);
-    tippe(weit, { x: GLAESER[3]!.x + ALIEN.lauerNaehe + 0.2, z: GLAESER[3]!.z });
-    weit.schritt();
-    assert.equal(weit.welt.alien.anlauf!.dauer, ALIEN.anlauf);
-  });
-
-  it('frisch befreit ist man kurz unangreifbar', () => {
+  it('wer eben aus dem Schuhkarton kam, ist kurz unangreifbar', () => {
     const r = runde(), f = stelle(r, 0, FREI);
     f.unangreifbarBis = r.welt.zeit + MENSCH.unangreifbar;
     tippe(r, FREI);
@@ -261,22 +290,22 @@ describe('Greifen', () => {
 });
 
 describe('Mit voller Hand', () => {
-  it('ein Tipp auf das Glas trägt ihn hin, und dort lässt sie von allein los', () => {
+  it('ein Tipp auf den Schuhkarton trägt ihn hin, und dort lässt sie von allein los', () => {
     const r = runde(), f = stelle(r, 0, FREI);
     tippe(r, FREI);
     warte(r);
-    greife(r, GLAESER[3]!);
-    for (let i = 0; i < 60 && r.welt.alien.traegt; i++) r.schritt();
-    assert.deepEqual([f.imGlas, f.faenge], [3, 1]);
+    greife(r, IM_KARTON);
+    for (let i = 0; i < 90 && r.welt.alien.traegt; i++) r.schritt();
+    assert.deepEqual([imKarton(f), f.faenge], [true, 1]);
   });
 
   it('darüberziehen genügt auch', () => {
     const r = runde(), f = stelle(r, 0, FREI);
     tippe(r, FREI);
     warte(r);
-    zeige(r, GLAESER[3]!);
-    for (let i = 0; i < 60 && r.welt.alien.traegt; i++) r.schritt();
-    assert.equal(f.imGlas, 3);
+    zeige(r, IM_KARTON);
+    for (let i = 0; i < 90 && r.welt.alien.traegt; i++) r.schritt();
+    assert.ok(imKarton(f));
   });
 
   it('daneben getippt lässt sie ihn dort los', () => {
@@ -285,12 +314,12 @@ describe('Mit voller Hand', () => {
     warte(r);
     greife(r, hin);
     for (let i = 0; i < 60 && r.welt.alien.traegt; i++) r.schritt();
-    assert.equal(f.imGlas, null);
+    assert.deepEqual([imKarton(f), f.faenge], [false, 0]);
     assert.ok(Math.hypot(f.x - hin.x, f.z - hin.z) <= ALIEN.ablegen + 1e-6);
   });
 });
 
-const TISCH = DINGE.find((d) => d.art === 'tisch' && d.x > MAUER.x)!, PLATTE = dingFlaeche(TISCH.nr, TISCH);
+const TISCH = DINGE.find((d) => d.art === 'bank' && d.x > MAUER.x)!, PLATTE = dingFlaeche(TISCH.nr, TISCH);
 
 describe('Verstecke', () => {
   /** Jemand hockt hier schon so lange, dass ihn nichts mehr verrät. */
@@ -333,13 +362,6 @@ describe('Verstecke', () => {
     r.welt.alien.griff = { x: TISCH.x, z: TISCH.z + 0.4, mensch: f.id, seit: r.welt.zeit };
     warte(r);
     assert.deepEqual([r.welt.alien.traegt, r.welt.alien.haelt?.nr], [null, TISCH.nr]);
-  });
-
-  it('das kleine Haus schützt vor nichts: Es ist oben offen', () => {
-    const r = runde(), f = stelle(r, 0, STARTPLAETZE[0]!);
-    tippe(r, f);
-    warte(r);
-    assert.equal(r.welt.alien.traegt?.id, f.id);
   });
 
   it('im Mauseloch ist niemand zu packen, davor schon', () => {

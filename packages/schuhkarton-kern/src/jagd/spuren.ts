@@ -4,7 +4,7 @@
  *
  * Aktionen: keine. Schreibt: welt.spuren, Mensch.sohle. Meldet: bekleckst. Zahlen: SPUR, Flächen: SCHNEE, LACHEN.
  */
-import { LACHEN, SCHNEE, aufFleck } from './arena.js';
+import { LACHEN, SCHNEE, aufFleck, imKarton } from './arena.js';
 import { wirdGefuehrt } from './bewegung.js';
 import type { Aktion, Kontext, Mensch, MenschId, Punkt, RegelteilFabrik, Spur, Teilsicht } from './typen.js';
 import { SPUR } from './werte.js';
@@ -42,7 +42,7 @@ export const spuren: RegelteilFabrik = () => {
       const { welt } = k;
       welt.spuren.forEach((s, i) => { if (s && welt.zeit - s.um >= spurDauer(s)) welt.spuren[i] = null; });
       for (const f of welt.menschen) {
-        if (f.ort !== 'haus' || f.imGlas !== null || f.gang || wirdGefuehrt(f) || !f.amBoden || Math.abs(f.y) > 0.05) { zuletzt.delete(f.id); continue; }
+        if (f.ort !== 'haus' || imKarton(f) || f.gang || wirdGefuehrt(f) || !f.amBoden || Math.abs(f.y) > 0.05) { zuletzt.delete(f.id); continue; }
         const z = zuletzt.get(f.id);
         if (z && Math.hypot(f.x - z.x, f.z - z.z) < SPUR.schritt) continue;
         const links = !(z?.links ?? false);

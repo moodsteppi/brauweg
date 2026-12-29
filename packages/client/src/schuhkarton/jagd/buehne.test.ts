@@ -2,7 +2,7 @@
 import { Group, Mesh, MeshToonMaterial, Object3D, PerspectiveCamera, ShaderLib, Vector3, type Bone, type Material, type Vector2, type Vector4 } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 
-import { DINGE, GLAESER, MOEBEL, WAENDE, festmacher, obersteFlaeche } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DINGE, MOEBEL, PAPPE, festmacher, obersteFlaeche } from '@brauweg/schuhkarton-kern/jagd/arena';
 import type { AlienSicht, DingStand, Hausstand, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { SCHLAG } from '@brauweg/schuhkarton-kern/jagd/werte';
 
@@ -40,7 +40,7 @@ describe('Pflichtblende', () => {
 
 describe('Haltung der Menschen', () => {
   it('nimmt den Zustand des Kerns; nur das Hochziehen braucht die Höhe statt des Tempos', () => {
-    for (const zustand of ['steht', 'laeuft', 'quetscht', 'kriecht', 'knackt', 'befreit'] as const) expect(haltungAus({ zustand, tempo: 3, amBoden: true })).toEqual({ name: zustand, tempo: 3 });
+    for (const zustand of ['steht', 'laeuft', 'quetscht', 'kriecht', 'knackt'] as const) expect(haltungAus({ zustand, tempo: 3, amBoden: true })).toEqual({ name: zustand, tempo: 3 });
     expect(haltungAus({ zustand: 'zieht_hoch', tempo: 0, amBoden: false, hoch: 0.7 }).tempo).toBeCloseTo(2);
   });
   it('klettern sieht nach Klettern aus', () => { expect(haltungAus({ zustand: 'klettert', tempo: 0, amBoden: false })).toEqual({ name: 'klettert', tempo: 0 }); });
@@ -52,20 +52,20 @@ describe('Haltung der Menschen', () => {
 
 /** Alles steht, wo es am Anfang der Runde steht. */
 const STEHT: readonly DingStand[] = DINGE.map((d) => ({ nr: d.nr, x: d.x, z: d.z, lage: 'steht', seit: 0, von: { x: d.x, z: d.z } }));
-const HAUSSTAND: Hausstand = { dinge: STEHT, waende: WAENDE.map(() => 0) };
+const HAUSSTAND: Hausstand = { dinge: STEHT };
 
 describe('Alien führen', () => {
   const alien = (m: Partial<AlienSicht> = {}): AlienSicht => ({
-    hand: { x: 8, y: 1.6, z: 16 }, geste: 'ruhig', anlauf: null, traegt: null, haelt: null, schlag: null, pannen: [], pflicht: null, horcht: null, ...m,
+    hand: { x: 8, y: 1.6, z: 16 }, geste: 'ruhig', greift: false, anlauf: null, traegt: null, haelt: null, schlag: null, pannen: [], pflicht: null, horcht: null, ...m,
   });
   function stelle() {
     const getan: string[] = [], angaben: unknown[][] = [], figuren = new Map<number, Object3D>();
     const gesten = new Proxy({} as Record<string, unknown>, { get: (_, n) => (...a: unknown[]) => { if (n !== 'fuehren') { getan.push(String(n)); angaben.push(a); } return a.length; } });
     const modell = { blick: vi.fn(), pflicht: vi.fn(), stimmung: vi.fn(), neu: vi.fn() };
-    let glas: { x: number; z: number } | null = null, flaeche = 0;
-    const b: Buehne = { figur: (id) => figuren.get(id) ?? null, glasVon: () => glas, hoeheUnter: () => flaeche };
+    let karton: { x: number; z: number } | null = null, flaeche = 0;
+    const b: Buehne = { figur: (id) => figuren.get(id) ?? null, imKarton: () => karton, hoeheUnter: () => flaeche };
     const f = new Alienfuehrung(modell as never, gesten as never, b);
-    return { f, getan, angaben, figuren, modell, liegtAuf: (h: number) => { flaeche = h; }, insGlas: () => { glas = { x: 2.2, z: 11.6 }; }, zeige: (a: AlienSicht, dt = 0.05) => f.stelle(a, STEHT, 10, a.hand, dt) };
+    return { f, getan, angaben, figuren, modell, liegtAuf: (h: number) => { flaeche = h; }, insKarton: () => { karton = { x: 25, z: 34.6 }; }, zeige: (a: AlienSicht, dt = 0.05) => f.stelle(a, STEHT, 10, a.hand, dt) };
   }
   it('hat für jede Tätigkeit ein Wort, und die Pflicht geht vor', () => {
     expect(gesteAus(alien())).toBe('frei');
@@ -90,16 +90,17 @@ describe('Alien führen', () => {
     expect(s.getan).toEqual(['schlagen']);
     expect([s.f.ort!.x, s.f.ort!.z]).toEqual([9, 17]);
   });
-  it('nimmt die Figur auch, wenn sie erst nach der Meldung da ist, und wirft sie ins Glas', () => {
+  it('nimmt die Figur auch, wenn sie erst nach der Meldung da ist, und wirft sie über den Rand in den Schuhkarton', () => {
     const s = stelle(), a = alien({ traegt: { id: 1, seit: 9 } });
     s.zeige(a);
     expect([s.getan, s.f.haelt(1)]).toEqual([[], false]);
     s.figuren.set(1, new Object3D());
     s.zeige(a); s.zeige(a);
     expect([s.getan, s.f.haelt(1)]).toEqual([['tragen'], true]);
-    s.insGlas();
+    s.insKarton();
     s.zeige(alien());
     expect(s.getan).toEqual(['tragen', 'einwerfen']);
+    expect(s.angaben[1]).toEqual([{ x: 25, y: 0, z: 34.6 }, { rand: PAPPE.hoehe }]);
     // Bis sie unten steht, gehört sie noch dem Wurf.
     expect(s.f.haelt(1)).toBe(true);
     for (let i = 0; i < 25; i++) s.zeige(alien());
@@ -121,7 +122,7 @@ describe('Alien führen', () => {
     s.zeige(alien());
     expect(s.f.ort!.y).toBe(1.5);
   });
-  it('ein Tisch: heben, solange sie ihn hält, danach ist sie wieder frei', () => {
+  it('eine Kiste: heben, solange sie sie hält, danach ist sie wieder frei', () => {
     const s = stelle(), a = alien({ haelt: { nr: 4, seit: 9 } });
     for (let i = 0; i < 5; i++) s.zeige(a);
     expect([s.getan, s.f.ruht]).toEqual([['heben'], false]);
@@ -149,8 +150,8 @@ describe('Behalten', () => {
     const v = new Jagdvorrat('niedrig');
     while (v.schritt());
     const zeige = (lage: 'haus' | 'raus', unten = false): { da: boolean; ort: number[] } => {
-      const f = new Figuren(v.menschen), ich = { id: 0, x: 40, y: 0, z: 30, winkel: 0, tempo: 0, vy: 0, amBoden: true, zustand: 'steht', gang: null, imGlas: null, blinkt: false };
-      const s = { ich: { mensch: 0, rolle: 'mensch' }, glaeser: [], stand: [{ id: 0, lage: 'haus', faenge: 0 }, { id: 1, lage, faenge: lage === 'raus' ? 3 : 0 }], ...HAUSSTAND, menschen: [ich] } as unknown as Sicht;
+      const f = new Figuren(v.menschen), ich = { id: 0, x: 40, y: 0, z: 30, winkel: 0, tempo: 0, vy: 0, amBoden: true, zustand: 'steht', gang: null, blinkt: false };
+      const s = { ich: { mensch: 0, rolle: 'mensch' }, stand: [{ id: 0, lage: 'haus', faenge: 0 }, { id: 1, lage, faenge: lage === 'raus' ? 3 : 0 }], ...HAUSSTAND, menschen: [ich] } as unknown as Sicht;
       f.stelle({ von: s, bis: s, neu: s, t: 1, eigen: null } as unknown as Ablaufbild, 0.016, () => false, true, festmacher()(HAUSSTAND), unten);
       const { visible, position } = v.menschen.get(1)!.gruppe;
       return { da: visible, ort: position.toArray() };
@@ -167,13 +168,13 @@ describe('Schattenfleck unter der Figur', () => {
     const v = new Jagdvorrat('niedrig');
     while (v.schritt());
     const f = new Figuren(v.menschen);
-    const s = { ich: { mensch: null }, glaeser: [], stand: [], ...HAUSSTAND, menschen: [{ id: 1, x: 8, y: 0, z: 16, winkel: 0, tempo: 0, vy: 0, amBoden: true, zustand: 'steht', gang: null, imGlas: null, blinkt: false, ...m }] } as unknown as Sicht;
+    const s = { ich: { mensch: null }, stand: [], ...HAUSSTAND, menschen: [{ id: 1, x: 8, y: 0, z: 16, winkel: 0, tempo: 0, vy: 0, amBoden: true, zustand: 'steht', gang: null, blinkt: false, ...m }] } as unknown as Sicht;
     f.stelle({ von: s, bis: s, neu: s, t: 1, eigen: null } as unknown as Ablaufbild, 0.016, () => false, true, festmacher()(HAUSSTAND));
     v.entsorgen();
     return f.flecken;
   };
   it('liegt beim Sprung über einer Kiste obenauf und wird mit der Höhe kleiner', () => {
-    const kiste = MOEBEL.find((m) => m.y > 1 && m.y < 2.4 && m.b > 2 && m.t > 1.5)!, luft = { amBoden: false, zustand: 'springt' };
+    const kiste = MOEBEL.find((m) => m.art === 'fernsehbank')!, luft = { amBoden: false, zustand: 'springt' };
     expect(flecken({ ...luft, x: kiste.x, z: kiste.z, y: kiste.y + 0.6 })[0]![1]).toBeCloseTo(kiste.y);
     const [[, tief, , gross]] = flecken({}) as [[number, number, number, number]], [[, , , klein]] = flecken({ ...luft, y: 0.8 }) as [[number, number, number, number]];
     expect(tief).toBe(0);
@@ -322,7 +323,7 @@ describe('Modelle', () => {
     const v = new Jagdvorrat('niedrig');
     let n = 1;
     while (v.schritt()) n++;
-    expect([n, v.menschen.size, v.glaeser.length]).toEqual([15, 5, GLAESER.length]);
+    expect([n, v.menschen.size]).toEqual([11, 5]);
     const weg = vi.spyOn(v.haus, 'entsorgen');
     v.entsorgen(); v.entsorgen();
     expect(weg).toHaveBeenCalledTimes(1);

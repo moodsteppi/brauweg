@@ -48,7 +48,7 @@ export const AUSSENWAENDE: readonly Flaeche[] = [
 export interface Oeffnung { achse: 'x' | 'z'; bei: number; von: number; bis: number }
 /** Nur für das Alien. `seite`: In diese Richtung geht es hinaus. */
 export const GARTENTUEREN: readonly (Oeffnung & { seite: -1 | 1 })[] = [
-  // Die Haustür, unten darin die Katzenklappe; die Balkontür im Schlafzimmer; das Tor der Werkstatt.
+  // Die Haustür, unten darin die Katzenklappe; die Balkontür im Schlafzimmer; die breite Seitentür im Flur.
   { achse: 'z', bei: INNEN.z0, seite: -1, von: 45, bis: 55 },
   { achse: 'x', bei: INNEN.x0, seite: -1, von: 14.8, bis: 22 },
   { achse: 'x', bei: INNEN.x1, seite: 1, von: 18, bis: 22.4 },
@@ -115,4 +115,4 @@ export const HINDERNISSE: readonly Hindernis[] = ([
   ['rankhecke', von(UMRISS.x1, GRUND.x1, 22.8, 24)], ['zaun', von(73.4, GRUND.x1, 10.4, 10.7)], ['holzstoss', von(UMRISS.x1, 73.4, 10, 11.1)], ['efeumauer', von(75.6, 76.6, GRUND.z0, 10.4)], ['rankhecke', von(79.4, 80.6, GRUND.z0, 10.4)],
   ...[[-6, 27], [-11.6, 20.6], [-8, 6], [3, -8], [14, -5.6], [51.6, -9.6], [54.4, -5], [72, -9], [76.6, 26], [80, 31], [75, 38]].map(([x, z]): [HindernisArt, Rechteck] => ['topf', { x: x!, z: z!, b: 1.4, t: 1.4 }]),
   ...BAECHE.flatMap(steine).map((r): [HindernisArt, Rechteck] => ['stein', r]),
-] as [HindernisArt, Rechteck][]).map(([art, r], i) => ({ ...klotz(`garten-${i}`, HOEHE[art], r), art, ...(RUND.has(art) ? { rund: true } : {}), ...(GRIFFIG.has(art) ? { griffig: true } : {}), ...(art === 'zaun' ? { spitz: true } : {}) }));
+] as [HindernisArt, Rechteck][]).map(([art, r], i) => ({ ...klotz(`garten-${i}`, HOEHE[art], r), art, ...(RUND.has(art) ? { rund: true } : {}), ...(GRIFFIG.has(art) ? { griffig: 1 } : {}), ...(art === 'zaun' ? { spitz: true } : {}) }));

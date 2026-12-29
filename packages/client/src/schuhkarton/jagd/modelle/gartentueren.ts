@@ -1,5 +1,5 @@
 /**
- * Die drei Türen, durch die das Alien in den Garten langt: Haustür, Balkontür und Werkstatttor. Es sind halbe Türen wie am Stall: Unten
+ * Die drei Türen, durch die das Alien in den Garten langt: Balkontür, Haustür und Hintertür. Es sind halbe Türen wie am Stall: Unten
  * bleibt ein Stück zu, gerade so hoch wie die abgeschnittene Wand in der Sicht des Alien, und kein Mensch kommt darüber. Oben gehen zwei
  * Flügel auf, sobald jemand im Garten ist oder die Hand dort hinauswill.
  */
@@ -15,7 +15,7 @@ export const TUEROBEN = 11.2;
 type Tuer = (typeof GARTENTUEREN)[number];
 const R = Math.PI / 2, LACK = ['#4f8a97', '#b5677d', '#7d9464'] as const;
 /** In welchem Zimmer sie sitzt, in der Reihenfolge von GARTENTUEREN. */
-const ZIMMER = ['werkstatt', 'schlafzimmer', 'werkstatt'] as const;
+const ZIMMER = ['flur', 'schlafzimmer', 'flur'] as const;
 /** Sekunden, bis ein Flügel offen steht, und wie weit er aufgeht. */
 const DAUER = 0.4, WEIT = 1.9;
 /** Von innen gesehen: x läuft an der Wand entlang, +z zeigt ins Zimmer, der Ursprung liegt in der Mitte der Tür an der Innenseite der Wand. */

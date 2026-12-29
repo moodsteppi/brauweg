@@ -8,7 +8,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { setzeSprachwahl } from '../../../i18n';
-import { frischeSicht, insGlas, istFrei } from '../proben/spielbilder';
+import { frischeSicht, insKarton, istFrei } from '../proben/spielbilder';
 import { holeSteuerung, setzeSteuerung, vergissSteuerung } from '../eingabe/steuerung';
 import { Anleitung } from './Anleitung';
 import { Ergebnis, auszeichnungen } from './Ergebnis';
@@ -70,7 +70,7 @@ describe('Übung', () => {
     fireEvent.pointerDown(screen.getByRole('button', { name: /Horchen/ }), { button: 0, pointerId: 4 }); bilder(1200);
     expect(dran()).toBe('greifen');
     fireEvent.pointerDown(screen.getByRole('button', { name: /Greifen/ }), { button: 0, pointerId: 4 }); bilder(1500);
-    expect(dran()).toBe('glas');
+    expect(dran()).toBe('karton');
   });
   it('ein zweiter Finger auf Springen lässt den Stick des ersten stehen', () => {
     vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] });
@@ -110,8 +110,10 @@ describe('Steuerung in Anleitung und Übung', () => {
     const ort = (): number => Number(/translate\(([-\d.]+)/.exec(document.querySelector('.skj-buehne ellipse[rx="30"][ry="9"]')!.parentElement!.getAttribute('transform')!)![1]);
     bilder(100); const vorher = ort();
     // Ohne Maße rechnet die Bühne mit zwei mal eins; ganz rechts ist damit weit vor ihr. Gezogen, sonst wäre es ein Tipp, und sie liefe weiter.
-    finger('pointerdown', 1.9, 0.6); finger('pointermove', 30, 0.6); bilder(700); const weiter = ort(); expect(weiter).toBeGreaterThan(vorher + 100);
-    finger('pointerup', 30, 0.6); bilder(400); const steht = ort(); bilder(400); expect(ort()).toBeCloseTo(steht, 0);
+    finger('pointerdown', 1.9, 0.6); finger('pointermove', 30, 0.6); bilder(700); const weiter = ort(); expect(weiter).toBeGreaterThan(vorher + 40);
+    // Am Würfel ist Schluss, bis man springt. Zurück geht es, solange der Finger zieht, und keinen Schritt weiter.
+    finger('pointermove', -30, 0.6); bilder(120); finger('pointerup', -30, 0.6); bilder(400); const steht = ort(); expect(steht).toBeLessThan(weiter - 20); expect(steht).toBeGreaterThan(40);
+    bilder(400); expect(ort()).toBeCloseTo(steht, 0);
   });
   it('Alien: Mit dem Stick schieben auch die Tasten die Hand', () => {
     setzeSteuerung('alien', 'stick'); uhr();
@@ -128,9 +130,9 @@ describe('Ergebnis', () => {
     const s = frischeSicht(rolle);
     s.uhr.phase = 'ende';
     s.ergebnis = { sieger, grund: sieger === 'alien' ? 'zeitUm' : 'entkommen' };
-    const lage = (id: number, wo: 'frei' | 'raus'): void => { s.stand.find((x) => x.id === id)!.lage = wo; };
+    const lage = (id: number, wo: 'frei' | 'raus' | 'haus'): void => { s.stand.find((x) => x.id === id)!.lage = wo; };
     if (sieger === 'menschen') { istFrei(s, 0); istFrei(s, 1); istFrei(s, 2); }
-    else { lage(0, 'raus'); insGlas(s, 2, 0); }
+    else { lage(0, 'raus'); lage(1, 'haus'); insKarton(s, 2); }
     s.zusatz.wertung = { auszeichnungen: [{ sitz: 1, titel: { de: 'Türöffner', en: 'Door opener' } }, { sitz: 'x' }, null, { sitz: 2 }] } as never;
     return s;
   };
@@ -147,7 +149,7 @@ describe('Ergebnis', () => {
   it('gewinnt das Alien, steht bei jedem, wo er zuletzt war', () => {
     render(<Ergebnis sicht={ende('alien')} gastgeber={null} onNochmal={() => undefined} onVerlassen={() => undefined} />);
     screen.getByText('Verloren'); screen.getByText('Die Zeit ist um.');
-    expect(screen.getAllByRole('listitem').map((e) => e.textContent).slice(0, 4)).toEqual(['KarlaAlien', 'MiaHaustier', 'Olenoch im Haus', 'Fritziim Glas']);
+    expect(screen.getAllByRole('listitem').map((e) => e.textContent).slice(0, 4)).toEqual(['KarlaAlien', 'MiaHaustier', 'Olenoch im Haus', 'Fritziim Schuhkarton']);
   });
   it('ging es nicht für alle gleich aus, steht die Zahl da; die Mehrheit gewinnt, auch für den, der es nicht geschafft hat', () => {
     for (const [frei, von, grund, rolle, titel, wie, satz] of [

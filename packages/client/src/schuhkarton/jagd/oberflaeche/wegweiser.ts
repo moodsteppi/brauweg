@@ -1,12 +1,13 @@
 /**
- * Der Weg für Wegpunkt und Karte: wohin man als Nächstes muss, um an eine Stelle im Haus zu kommen, durch Türen, Mauselöcher, die Öffnungen
- * des kleinen Hauses und die Lücken, die das Alien hineingeschlagen hat. Ohne das führte er quer durch die Mauern.
+ * Der Weg für Wegpunkt und Karte: wohin man als Nächstes muss, um an eine Stelle im Haus zu kommen, durch Türen und Mauselöcher und um den
+ * Schuhkarton herum. Ohne das führte er quer durch die Mauern.
  *
  * Vor und hinter jedem Durchlass steht ein Wegpunkt; verbunden ist, was sich ohne Wand dazwischen sieht. Möbel zählen nicht, um die läuft
  * jeder von selbst herum. Die Gänge unter dem Boden auch nicht: Die soll man selbst entdecken. Für den Garten gibt es ein eigenes Netz: um
- * die Ecken des Hauses und durch die Lücken in den Zäunen. Über Hecken springt oder klettert man, die zählen nicht.
+ * die Ecken des Hauses und durch die Lücken in den Zäunen. Über Hecken springt oder klettert man, die zählen nicht. Im Schuhkarton führt der
+ * Weg über die Sachen darin; den kennt lage.ts.
  */
-import { MAUER, MAUERN, MAUSELOECHER, OEFFNUNG, TUEREN, WAENDE, WAND } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { KARTON, KARTONWAENDE, MAUER, MAUERN, MAUSELOECHER, PAPPE, TUEREN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { AUSSENWAENDE, HINDERNISSE, UMRISS } from '@brauweg/schuhkarton-kern/jagd/grund';
 import type { Punkt, Rechteck } from '@brauweg/schuhkarton-kern/jagd/typen';
 
@@ -30,39 +31,39 @@ function trifft(a: Punkt, b: Punkt, r: Rechteck): boolean {
   return true;
 }
 
+type Paar = readonly [Punkt, Punkt];
 /** Je ein Punkt zu beiden Seiten; `quer` ist die Achse, über die man hindurchgeht. */
-const paar = (quer: 'x' | 'z', bei: number, laengs: number, dicke: number): [Punkt, Punkt] => {
+const paar = (quer: 'x' | 'z', bei: number, laengs: number, dicke: number): Paar => {
   const d = dicke / 2 + DAVOR;
   return quer === 'x' ? [{ x: bei - d, z: laengs }, { x: bei + d, z: laengs }] : [{ x: laengs, z: bei - d }, { x: laengs, z: bei + d }];
 };
 const mitte = (o: { von: number; bis: number }): number => (o.von + o.bis) / 2;
 /** Durch eine breite Tür geht man auch am Rand; ein Punkt allein in der Mitte machte Umwege. */
-const DURCHLAESSE: readonly [Punkt, Punkt][] = [
+const DURCHLAESSE: readonly Paar[] = [
   ...TUEREN.flatMap((t) => [t.von + 1, mitte(t), t.bis - 1].map((l) => paar(t.achse, MAUER[t.achse], l, MAUER.dicke))),
   ...MAUSELOECHER.map((l) => paar(l.achse, MAUER[l.achse], mitte(l), MAUER.dicke)),
-  ...Object.values(OEFFNUNG).map((o) => paar(o.achse, o.bei, mitte(o), WAND.dicke)),
 ];
+/** Ein Punkt neben jeder Ecke eines Kastens, damit der Weg um ihn herumführt. Er ist sein eigenes Gegenüber. */
+const ecken = ({ x0, x1, z0, z1 }: { x0: number; x1: number; z0: number; z1: number }, weg: number): Paar[] =>
+  [x0 - weg, x1 + weg].flatMap((x) => [z0 - weg, z1 + weg].map((z): Paar => [{ x, z }, { x, z }]));
 
 interface Netz { punkte: Punkt[]; nachbarn: { nr: number; laenge: number }[][]; sieht(a: Punkt, b: Punkt): boolean; /** Je Ziel die Länge des Wegs von jedem Punkt und der nächste darauf. */ wege: Map<Punkt, Wege> }
 interface Wege { rest: number[]; danach: (number | null)[] }
 
 /** Durch welche Wände es nicht geht, und die Punkte vor und hinter jedem Durchlass. Die beiden eines Paars gehören zusammen. */
-type Plan = (waende: readonly number[]) => { steht: readonly Rechteck[]; paare: readonly [Punkt, Punkt][] };
-const HAUSPLAN: Plan = (waende) => ({
-  steht: [...MAUERN, ...WAENDE.filter((_, i) => !waende[i])],
-  paare: [...DURCHLAESSE, ...WAENDE.filter((_, i) => waende[i]).map((w) => (w.b < w.t ? paar('x', w.x, w.z, w.b) : paar('z', w.z, w.x, w.t)))],
-});
+interface Plan { steht: readonly Rechteck[]; paare: readonly Paar[] }
+const HAUSPLAN: Plan = { steht: [...MAUERN, ...KARTONWAENDE], paare: [...DURCHLAESSE, ...ecken(KARTON, PAPPE.dicke + DAVOR)] };
 const UM_DIE_ECKE = 1.2;
-const GARTENPLAN: Plan = () => ({
+const GARTENPLAN: Plan = {
   steht: [...AUSSENWAENDE, ...HINDERNISSE.filter((h) => h.art === 'zaun')],
   paare: [
-    ...[UMRISS.x0 - UM_DIE_ECKE, UMRISS.x1 + UM_DIE_ECKE].map((x): [Punkt, Punkt] => [{ x, z: UMRISS.z0 - UM_DIE_ECKE }, { x, z: UMRISS.z0 - UM_DIE_ECKE }]),
+    ...[UMRISS.x0 - UM_DIE_ECKE, UMRISS.x1 + UM_DIE_ECKE].map((x): Paar => [{ x, z: UMRISS.z0 - UM_DIE_ECKE }, { x, z: UMRISS.z0 - UM_DIE_ECKE }]),
     ...HINDERNISSE.filter((h) => h.art === 'kasten' || h.griffig).map((h) => (h.b < h.t ? paar('x', h.x, h.z, h.b) : paar('z', h.z, h.x, h.t))),
   ],
-});
+};
 
-function baueNetz(plan: Plan, waende: readonly number[]): Netz {
-  const { steht, paare } = plan(waende), sieht = (a: Punkt, b: Punkt): boolean => !steht.some((r) => trifft(a, b, r));
+function baueNetz({ steht, paare }: Plan): Netz {
+  const sieht = (a: Punkt, b: Punkt): boolean => !steht.some((r) => trifft(a, b, r));
   const punkte = paare.flat(), nachbarn: Netz['nachbarn'] = punkte.map(() => []);
   punkte.forEach((p, i) => {
     for (let j = i + 1; j < punkte.length; j++) {
@@ -96,14 +97,12 @@ function wegeNach(netz: Netz, ziel: Punkt): Wege {
 export interface Wegstueck { /** Von hier an: Zum ersten Punkt geht es geradeaus, der letzte ist das Ziel. */ weg: Punkt[]; /** So weit ist es im Ganzen. */ laenge: number }
 
 interface Fund { laenge: number; ueber: number | null; ziel: Punkt }
-/** Jedes Gerät braucht nur einen je Netz; neu gerechnet wird, wenn eine Wand fällt. `ziele` müssen immer dieselben Objekte sein. */
-export type Wegweiser = (von: Punkt, ziele: readonly Punkt[], waende: readonly number[]) => Wegstueck | null;
+/** Jedes Gerät braucht nur einen je Netz. `ziele` müssen immer dieselben Objekte sein. */
+export type Wegweiser = (von: Punkt, ziele: readonly Punkt[]) => Wegstueck | null;
 export const gartenweiser = (): Wegweiser => wegweiser(GARTENPLAN);
 export function wegweiser(plan: Plan = HAUSPLAN): Wegweiser {
-  let stand: string | null = null, netz: Netz;
-  return (von, ziele, waende) => {
-    const jetzt = waende.map((w) => (w ? 1 : 0)).join('');
-    if (jetzt !== stand) { stand = jetzt; netz = baueNetz(plan, waende); }
+  const netz = baueNetz(plan);
+  return (von, ziele) => {
     let bestes: Fund | null = null;
     const nimm = (laenge: number, ueber: number | null, ziel: Punkt): void => { if (!bestes || laenge < bestes.laenge) bestes = { laenge, ueber, ziel }; };
     const zuSehen = netz.punkte.flatMap((p, nr) => (netz.sieht(von, p) ? [{ nr, laenge: weit(von, p) }] : []));

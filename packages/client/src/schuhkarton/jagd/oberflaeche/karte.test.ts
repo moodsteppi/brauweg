@@ -2,7 +2,7 @@
 import { DURCHGAENGE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { describe, expect, it } from 'vitest';
 
-import { alleSchluessel, frischeSicht, ich, insGlas, istFrei, kenntAusgaenge, stelle, werkzeug } from '../proben/spielbilder';
+import { alleSchluessel, frischeSicht, ich, insKarton, istFrei, kenntAusgaenge, stelle, werkzeug } from '../proben/spielbilder';
 import { auswegRaender, ausweichen } from './Auswege';
 import { echoPlatz } from './Horchpfeile';
 import { kartenlage } from './Minikarte';
@@ -14,11 +14,12 @@ describe('Karte', () => {
     // gier π schaut nach −z, und das ist auf der Karte oben.
     expect([grad(Math.PI), grad(Math.PI / 2), grad(0), grad(-Math.PI / 2)]).toEqual([0, 90, 180, 270]);
   });
-  it('zeigt die Mitspieler, wer im Glas sitzt, was noch zu holen ist, und wer draußen ist, nicht mehr', () => {
-    const s = frischeSicht('mensch'); insGlas(s, 1, 0); istFrei(s, 2);
+  it('zeigt die Mitspieler, wer im Schuhkarton sitzt, was noch zu holen ist, und wer draußen ist, nicht mehr', () => {
+    const s = frischeSicht('mensch'); insKarton(s, 1); istFrei(s, 2);
     s.kaesten.forEach((k, i) => { k.zustand = i === 1 ? 'zu' : 'leer'; });
     const k = kartenlage(s, 0)!;
-    expect(k.andere).toEqual([expect.objectContaining({ id: 1, glas: true })]);
+    expect(k.andere).toEqual([expect.objectContaining({ id: 1, karton: true })]);
+    Object.assign(s.menschen.find((m) => m.id === 1)!, { x: 12, z: 34 }); expect(kartenlage(s, 0)!.andere).toEqual([{ id: 1, x: 12, z: 34, karton: false }]);
     expect([k.ich.id, k.kaesten, k.alle]).toEqual([ich(s).id, [1], false]);
     alleSchluessel(s); expect(kartenlage(s, 0)!.alle).toBe(true);
   });

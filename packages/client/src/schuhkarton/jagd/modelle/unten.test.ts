@@ -7,7 +7,6 @@ import { wellenweite } from '@brauweg/schuhkarton-kern/jagd/horchen';
 import { LOECHER, TIEFE, TUNNELNETZE } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import { HORCHEN, MENSCH, TUNNELWERTE } from '@brauweg/schuhkarton-kern/jagd/werte';
 
-import { baueGlas } from './glas';
 import { baueHaus } from './haus';
 import { baueTunnel, LAUERT, SCHNITTHOEHE, type Tunnelbild } from './tunnelbau';
 import { baueWelle, VORWELLEN, wellenstart } from './welle';
@@ -74,17 +73,5 @@ describe('Gartentüren', () => {
       fluegel(nr).forEach((v, i) => expect(v).toBeCloseTo(zu[i]!, 4));
     });
     h.entsorgen();
-  });
-});
-
-describe('Sprünge im Glas', () => {
-  it('werden mit jedem guten Schlag mehr, ohne einen Aufruf zu kosten, und sind im leeren Glas weg', () => {
-    const m = baueGlas({ guete: 'niedrig' }), klar = sichtbar(m.gruppe).find((n) => (n as SkinnedMesh).isSkinnedMesh && (n as SkinnedMesh).skeleton.bones.length > 2) as SkinnedMesh;
-    const da = (lage: 'besetzt' | 'leer', risse: number): number => { m.zustand(lage, { risse }); return klar.skeleton.bones.slice(2).filter((b) => b.scale.x > 0).length; };
-    const stand = [0, 0.1, 0.35, 0.6, 1].map((r) => da('besetzt', r));
-    expect(stand[0]).toBe(0); expect(stand[1]).toBeGreaterThan(0); expect(stand.at(-1)).toBe(klar.skeleton.bones.length - 2);
-    expect([...stand].sort((a, b) => a - b)).toEqual(stand);
-    expect(da('leer', 1)).toBe(0);
-    m.entsorgen();
   });
 });

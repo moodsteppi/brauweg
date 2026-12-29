@@ -1,49 +1,44 @@
 /**
- * Der Faustschlag: Die Hand holt aus und haut auf den Boden. Eine Schockwelle wirft alle im Umkreis um, auch wer sich versteckt; was direkt
- * unter der Faust ist, geht kaputt und bleibt es: Dinge und Stücke der Wände vom kleinen Haus. Zurück bleibt eine Delle mit Rissen.
+ * Der Faustschlag: Die Hand holt aus und haut auf den Boden. Eine Schockwelle wirft alle im Umkreis um, auch wer sich versteckt; Dinge
+ * direkt unter der Faust gehen kaputt und bleiben es. Zurück bleibt eine Delle mit Rissen.
  *
  * Aktionen: { art: 'schlag' }, dort, wo die Hand gerade ist, wenn schlagPause 0, die Hand leer und nichts `faustlos` ist. Ein bestellter Griff verfällt.
- *   Nicht getroffen wird, wer unter dem Boden kriecht, hinter einer Mauer ist, im Glas sitzt oder gerade erst befreit wurde. Im
+ *   Nicht getroffen wird, wer unter dem Boden kriecht, hinter einer Mauer ist, im Schuhkarton sitzt oder eben erst herauskam. Im
  *   Mauseloch schützt die Mauer nur vor dem Griff, nicht vor der Welle.
  * Schreibt: alien.schlag (bis zum Einschlag), schlagPause (ab dem Drücken; sie steht, solange das Alien weg ist), schlagBis, griffPause;
- *   dinge und waende (kaputt), krater, Figuren über wirfUm() aus welt.ts.
+ *   dinge (kaputt), krater, Figuren über wirfUm() aus welt.ts.
  * Meldet: schlagAnlauf, schlag, geworfen. Zahlen: SCHLAG.
  */
-import { WAENDE, amHohenVorbei, dingFlaeche, freieSicht, obersteFlaeche, untenDrin } from './arena.js';
+import { amHohenVorbei, dingFlaeche, freieSicht, imKarton, obersteFlaeche, untenDrin } from './arena.js';
 import { handFrei, istUm, pause, stoert, zaehle } from './alien-hand.js';
 import { wirdGefuehrt } from './bewegung.js';
 import { istWeg } from './sicht.js';
 import type { Aktion, Kontext, Punkt, Punkt3, Rechteck, RegelteilFabrik, Teilsicht, Welt } from './typen.js';
 import { wirfUm } from './welt.js';
-import { SCHLAG } from './werte.js';
+import { ALIEN, SCHLAG } from './werte.js';
 
 /** Vom Punkt bis zum Rand des Grundrisses; darin 0. */
 const bisRand = (p: Punkt, f: Rechteck): number => Math.hypot(Math.max(0, Math.abs(p.x - f.x) - f.b / 2), Math.max(0, Math.abs(p.z - f.z) - f.t / 2));
 
 /** Was unter der Faust liegt, ist Kleinholz. Liefert, was es traf. */
-function zertruemmere(welt: Welt, ort: Punkt3): { dinge: number[]; waende: number[] } {
-  const dinge: number[] = [], waende: number[] = [];
+function zertruemmere(welt: Welt, ort: Punkt3): number[] {
+  const dinge: number[] = [];
   for (const d of welt.dinge) {
     if (d.lage !== 'steht' || bisRand(ort, dingFlaeche(d.nr, d)) > SCHLAG.bruch) continue;
     Object.assign(d, { lage: 'kaputt', von: { x: d.x, z: d.z }, seit: welt.zeit });
     dinge.push(d.nr);
   }
-  WAENDE.forEach((w, i) => {
-    if (welt.waende[i] || bisRand(ort, w) > SCHLAG.bruch) return;
-    welt.waende[i] = welt.zeit;
-    waende.push(i);
-  });
-  return { dinge, waende };
+  return dinge;
 }
 
 function einschlag(k: Kontext, ort: Punkt3): void {
-  const { welt } = k, bruch = zertruemmere(welt, ort);
+  const { welt } = k, dinge = zertruemmere(welt, ort);
   // Erst jetzt messen: Die Delle ist im Boden, nicht in der Luft, wo eben noch die Tischplatte war.
-  const y = obersteFlaeche(ort.x, ort.z, k.fest)?.y ?? 0;
+  const y = obersteFlaeche(ort.x, ort.z, k.fest, ort.y)?.y ?? 0;
   welt.krater.push({ x: ort.x, y, z: ort.z, um: welt.zeit });
-  k.melde({ art: 'schlag', ...bruch, x: ort.x, y, z: ort.z });
+  k.melde({ art: 'schlag', dinge, x: ort.x, y, z: ort.z });
   for (const f of welt.menschen) {
-    if (f.ort !== 'haus' || wirdGefuehrt(f) || f.gang || untenDrin(f.y) || welt.zeit < f.unangreifbarBis || !freieSicht(ort, f)) continue;
+    if (f.ort !== 'haus' || wirdGefuehrt(f) || f.gang || untenDrin(f.y) || imKarton(f) || welt.zeit < f.unangreifbarBis || !freieSicht(ort, f)) continue;
     const d = Math.hypot(f.x - ort.x, f.z - ort.z);
     if (d > SCHLAG.umkreis) continue;
     k.melde({ art: 'geworfen', mensch: f.id, x: f.x, y: f.y, z: f.z });
@@ -69,7 +64,7 @@ export const schlag: RegelteilFabrik = () => ({
     const { welt } = k, a = welt.alien;
     if (aktion.art !== 'schlag' || a.schlagPause > 0 || !handFrei(welt) || stoert(welt, 'faustlos')) return false;
     // Mitten über einer Mauer gedrückt: Sie landet daneben auf dem Boden.
-    const { x, z } = amHohenVorbei(a.hand), y = obersteFlaeche(x, z, k.fest)?.y ?? 0;
+    const { x, z } = amHohenVorbei(a.hand), y = obersteFlaeche(x, z, k.fest, a.hand.y - ALIEN.luft)?.y ?? 0;
     a.griff = null;
     a.schlag = { x, y, z, seit: welt.zeit, dauer: SCHLAG.anlauf };
     a.schlagPause = pause(welt, SCHLAG.pause);

@@ -95,18 +95,21 @@ interface Stueck { t: number; dauer: number; ort: Vector3; weg: Vector3; gross: 
 const leer = (): Stueck => ({ t: 1, dauer: 1, ort: new Vector3(), weg: new Vector3(), gross: 1, dreh: 0, wirbel: 0, achse: new Vector3(0, 1, 0), form: new Vector3(1, 1, 1) });
 
 /** Aus welchem Papier ein Ding war: Daraus sind auch seine Splitter. */
-const SPLITTER: Record<DingArt | 'wand', readonly string[]> = {
-  tisch: [FARBE.holz, FARBE.holzTief, FARBE.pappeHell], bank: [FARBE.holz, FARBE.holzTief, FARBE.terrakotta], hocker: [FARBE.holz, FARBE.holzTief, FARBE.senf],
-  bett: [FARBE.holzTief, FARBE.blaugrau, FARBE.creme], karton: [FARBE.pappe, FARBE.pappeHell, FARBE.band], schuh: [FARBE.terrakotta, FARBE.creme, FARBE.pflaume],
+const SPLITTER: Record<DingArt, readonly string[]> = {
+  bank: [FARBE.holz, FARBE.holzTief, FARBE.blaugrau], hocker: [FARBE.holz, FARBE.holzTief, FARBE.senf], tablett: [FARBE.blaugrau, FARBE.holzTief, FARBE.creme],
+  schachtel: [FARBE.terrakotta, FARBE.creme, FARBE.pappeHell], stiefel: [FARBE.senf, FARBE.tinte, FARBE.creme], pantoffel: [FARBE.pflaume, FARBE.creme, FARBE.holz],
+  topf: [FARBE.terrakotta, FARBE.tinte, FARBE.blaugrau], tasche: [FARBE.pflaume, FARBE.holzTief, FARBE.senf], korb: [FARBE.band, FARBE.holz, FARBE.creme],
+  buch: [FARBE.papier, FARBE.weiss, FARBE.pflaume], socke: [FARBE.blaugrau, FARBE.terrakotta, FARBE.creme], muetze: [FARBE.senf, FARBE.pflaume, FARBE.creme],
+  klorolle: [FARBE.weiss, FARBE.papier, FARBE.pappe], karton: [FARBE.pappe, FARBE.pappeHell, FARBE.band], schuh: [FARBE.terrakotta, FARBE.creme, FARBE.pflaume],
   tasse: [FARBE.blaugrau, FARBE.creme, FARBE.weiss], kissen: [FARBE.senf, FARBE.creme, FARBE.weiss], busch: [FARBE.laub, FARBE.laubTief, FARBE.blattgruen],
-  papier: [FARBE.papier, FARBE.weiss, FARBE.creme], zeitung: [FARBE.papier, FARBE.creme, FARBE.weiss], wand: [FARBE.pappe, FARBE.pappeHell, FARBE.papier, FARBE.pappeTief],
+  papier: [FARBE.papier, FARBE.weiss, FARBE.creme], zeitung: [FARBE.papier, FARBE.creme, FARBE.weiss],
 };
 
 /** So viele Fetzen lösen sich, wenn jemand hineinspringt. */
-const GERASCHEL: Partial<Record<DingArt, number>> = { busch: 9, papier: 7, zeitung: 3, kissen: 3 };
+const GERASCHEL: Partial<Record<DingArt, number>> = { busch: 9, papier: 7, zeitung: 3, kissen: 3, korb: 3, klorolle: 4, schachtel: 2 };
 
 /** Ein Schlag: wo, wie weit seine Welle reicht, und was dabei zu Bruch ging. */
-export interface Einschlag { ort: Punkt3; umkreis: number; bruch: readonly (DingArt | 'wand')[] }
+export interface Einschlag { ort: Punkt3; umkreis: number; bruch: readonly DingArt[] }
 
 export interface Wirkungsmodell extends Modell {
   einschlag(e: Einschlag): void;

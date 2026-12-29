@@ -54,9 +54,9 @@ class Nachbau {
   createBuffer(_k: number, n: number): unknown { const d = new Float32Array(n); return { getChannelData: () => d }; }
 }
 
-const RUHIG: JagdLage = { naehe: 0, imGlas: false, endspurt: false };
-const JAGD: JagdLage = { naehe: 1, imGlas: false, endspurt: false };
-const ENDSPURT: JagdLage = { naehe: 0, imGlas: 0, endspurt: true };
+const RUHIG: JagdLage = { naehe: 0, gefangen: 0, endspurt: false };
+const JAGD: JagdLage = { naehe: 1, gefangen: 0, endspurt: false };
+const ENDSPURT: JagdLage = { naehe: 0, gefangen: 0, endspurt: true };
 
 let ktx: Nachbau;
 let pult: Pult;
@@ -104,7 +104,7 @@ describe('Ereignisse', () => {
     klang.ereignis('gibtsnicht' as never); klang.ereignis('toString' as never); klang.ereignis({ art: 'panne' } as never);
     expect(ktx.quellen).toHaveLength(0);
     klang.ereignis('landung', { x: NaN }); klang.ereignis({ art: 'griffAnlauf', dauer: NaN, x: NaN, y: 0, z: 0 });
-    klang.lage({ naehe: NaN, imGlas: NaN, endspurt: false, ohr: { x: NaN, y: 0, z: 0, blick: { x: 0, z: 0 } } }); klang.takt();
+    klang.lage({ naehe: NaN, gefangen: NaN, endspurt: false, ohr: { x: NaN, y: 0, z: 0, blick: { x: 0, z: 0 } } }); klang.takt();
     for (const p of ktx.panner) for (const w of [p.positionX, p.positionY, p.positionZ]) expect(w.value).not.toBeNaN();
   });
 
@@ -131,7 +131,7 @@ describe('Ereignisse', () => {
 
 describe('Anlauf der Hand', () => {
   it('klingt auch bei vollem Pult, und bis zum Griff verdrängt ihn nichts', () => {
-    for (const n of ['riegel', 'glas_zu', 'gegriffen', 'ausgang_offen', 'befreit'] as const) klang.ereignis(n);
+    for (const n of ['riegel', 'karton_rein', 'gegriffen', 'ausgang_offen', 'klebeband'] as const) klang.ereignis(n);
     const vorher = ktx.quellen.length;
     klang.ereignis({ art: 'griffAnlauf', dauer: 0.45, x: 12, y: 3, z: 6 });
     const eigene = ktx.quellen.slice(vorher);
@@ -347,7 +347,7 @@ describe('Das Alien repariert', () => {
       stelle(stufe);
       const gehoert = KLANGNAMEN.filter((n) => klingt(() => klang.ereignis(n)));
       expect(gehoert).toEqual(KLANGNAMEN.filter((n) => KLAENGE[n].imHaus));
-      for (const n of ['nesteln', 'gitter', 'landung', 'sprung', 'befreit', 'echo', 'riegel', 'schluessel_alle', 'moebel_hin', 'ausgang_offen'] as const) expect(gehoert).not.toContain(n);
+      for (const n of ['nesteln', 'gitter', 'landung', 'sprung', 'karton_rein', 'echo', 'riegel', 'schluessel_alle', 'moebel_hin', 'ausgang_offen'] as const) expect(gehoert).not.toContain(n);
       expect(gehoert).toContain('entkommen');
       // Auch die eigene Stimme sagte sonst, dass jemand entwischt ist.
       expect(klingt(() => klang.ereignis({ art: 'entwischt', mensch: 0, grund: 'losgelassen', x: 1, y: 0, z: 1 }))).toBe(false);

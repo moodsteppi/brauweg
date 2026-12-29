@@ -53,12 +53,6 @@ export function knackzug(h: Knackhand, { ziel, aufgabe: a, gesperrtBis }: KnackS
       const z = zeigerOrt(a, zeit), { von, bis } = gruen(a), drin = z >= von + 0.02 && z <= bis - 0.02;
       return drin !== h.verzieht ? tippe({ spiel: 'schloss', um }) : null;
     }
-    case 'hebel': {
-      const zug = tippe({ spiel: 'hebel', seite: h.verzieht && a.dran ? (a.dran === 'links' ? 'rechts' : 'links') : a.dran ?? 'links', um }, st.hebel);
-      // Zwölfmal hintereinander dasselbe: Da vertut man sich seltener als beim Zielen.
-      h.verzieht &&= zufall() < 0.25;
-      return zug;
-    }
     case 'wischen': {
       const neu = h.weit === 0, bis = h.weit + st.wischt * KNACKEN_BOT.alle, punkte: number[] = [];
       for (let w = neu ? 0 : h.weit; w < bis; w += 20) punkte.push(...lappen(w));

@@ -1,12 +1,12 @@
 /**
  * Der Wegpunkt der Menschen: ein Zeichen, das über der Stelle schwebt, zu der man als Nächstes muss, mit den Metern bis zum Ziel. Er führt
- * von Tür zu Tür und nicht durch die Mauer. Liegt die Stelle nicht im Bild, klebt er am Rand und zeigt dorthin.
+ * von Tür zu Tür und nicht durch die Mauer, im Schuhkarton von einer Sache zur nächsten. Liegt die Stelle nicht im Bild, klebt er am Rand und zeigt dorthin.
  *
  * Bewegt wird er mit jedem Bild an React vorbei; nur Meter und Zeichen kommen von dort.
  */
 import { useEffect, useRef, type MutableRefObject, type ReactNode } from 'react';
 
-import { Ausgangbild, Fragebild, Schluesselbild, Torbild, Werkzeugbild } from './Bilder';
+import { Ausgangbild, Fragebild, Schluesselbild, TatBild, Torbild, Werkzeugbild } from './Bilder';
 import type { Spielquelle, Ziel } from './lage';
 import { zielSatz } from './texte';
 
@@ -35,6 +35,18 @@ export function platzAmSchirm(p: { x: number; y: number } | null, grad: number, 
   return { x: mx + dx * s, y: my + dy * s, rand: true, dreh: (Math.atan2(dx, -dy) * 180) / Math.PI };
 }
 
+/** Was am Ziel wartet; die Wege aus dem Schuhkarton sehen aus wie auf dem Knopf, der oben erscheint. */
+function Zielbild({ ziel: { art, werkzeug } }: { ziel: Ziel }): ReactNode {
+  switch (art) {
+    case 'schluessel': return <Schluesselbild />;
+    case 'tor': return <Torbild />;
+    case 'suche': return <Fragebild />;
+    case 'werkzeug': return werkzeug ? <Werkzeugbild art={werkzeug} /> : null;
+    case 'ausgang': return <Ausgangbild />;
+    default: return <TatBild art={art} />;
+  }
+}
+
 /** `platz`: Hier hinein schreibt er, wo er gerade ist, damit die kleinen Pfeile zu den Ausgängen ihm ausweichen. */
 export function Wegpunkt({ quelle, ziel, platz }: { quelle: Spielquelle; ziel: Ziel; platz?: MutableRefObject<{ x: number; y: number } | null> }): ReactNode {
   const zeichen = useRef<HTMLParagraphElement>(null), jetzt = useRef(ziel);
@@ -46,9 +58,9 @@ export function Wegpunkt({ quelle, ziel, platz }: { quelle: Spielquelle; ziel: Z
     const rest = { x: 0, y: 0 };
     const male = (um: number): void => {
       bild = requestAnimationFrame(male);
-      const { weg, grad, unten } = jetzt.current, ort = weg[0]!, punkt = `${ort.x} ${ort.z}`, dt = Math.min(0.1, Math.max(0, (um - zuletzt) / 1000));
+      const { weg, grad, unten, hoehe } = jetzt.current, ort = weg[0]!, punkt = `${ort.x} ${ort.z}`, dt = Math.min(0.1, Math.max(0, (um - zuletzt) / 1000));
       zuletzt = um;
-      const p = platzAmSchirm(quelle.imBild({ x: ort.x, y: unten ? AN_DER_LEITER : HOCH, z: ort.z }), grad, rahmen);
+      const p = platzAmSchirm(quelle.imBild({ x: ort.x, y: unten ? AN_DER_LEITER : HOCH + hoehe, z: ort.z }), grad, rahmen);
       // Beim Sprung bleibt es erst, wo es war, und holt den Abstand dann auf; beim Umsehen klebt es ohne Verzug an seiner Stelle.
       if (alt && (alt.punkt !== punkt || alt.rand !== p.rand)) { rest.x = alt.x - p.x; rest.y = alt.y - p.y; }
       const bleibt = Math.exp(-dt / GLEITEN);
@@ -66,7 +78,7 @@ export function Wegpunkt({ quelle, ziel, platz }: { quelle: Spielquelle; ziel: Z
   }, [quelle, platz]);
   return (
     <p ref={zeichen} className="skj-wegpunkt" data-art={ziel.art} role="img" aria-label={zielSatz(ziel)}>
-      <i /><span>{ziel.art === 'schluessel' ? <Schluesselbild /> : ziel.art === 'tor' ? <Torbild /> : ziel.art === 'suche' ? <Fragebild /> : ziel.werkzeug ? <Werkzeugbild art={ziel.werkzeug} /> : <Ausgangbild />}<b>{ziel.weit} m</b></span>
+      <i /><span><Zielbild ziel={ziel} /><b data-hinauf={ziel.hinauf || undefined}>{ziel.hinauf && '↑'}{ziel.weit} m</b></span>
     </p>
   );
 }

@@ -7,7 +7,6 @@ import { KANTE, SCHLAG } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import type { MenschZustandsname } from '../modelle/mensch';
 import type { Menschfigur } from './modelle/auswahl';
-import { GLASINNEN, GLASPLAETZE } from './modelle/glas';
 import { KOERBCHEN } from './modelle/koerbchen';
 import { hub, schlupfhaltung, weiseVon } from './schlupf';
 import { ortVon, type Ablaufbild } from './spielablauf';
@@ -80,27 +79,21 @@ export class Figuren {
       if (f.gehalten && !inHand) { gruppe.scale.setScalar(1); gruppe.rotation.set(0, 0, 0); }
       f.gehalten = inHand;
       const l = eigen && !eigen.gefuehrt ? eigen.figur : m;
-      const glas = m.imGlas === null ? undefined : b.bis.glaeser.find((g) => g.nr === m.imGlas);
-      const hoch = inHand || glas ? 0 : this.schluepfe(f, l.schlupf, o, dt);
+      const hoch = inHand ? 0 : this.schluepfe(f, l.schlupf, o, dt);
       if (!inHand) {
-        if (glas) {
-          const [x, z] = GLASPLAETZE[glas.insassen.length]?.[glas.insassen.indexOf(id)] ?? [0, 0];
-          gruppe.position.set(glas.x + x, GLASINNEN.boden, glas.z + z);
-        } else {
-          this.drehe(f, l.zustand === 'geworfen', o.x - gruppe.position.x, o.z - gruppe.position.z, o.winkel, dt);
-          gruppe.position.set(o.x, o.y + hoch, o.z);
-        }
+        this.drehe(f, l.zustand === 'geworfen', o.x - gruppe.position.x, o.z - gruppe.position.z, o.winkel, dt);
+        gruppe.position.set(o.x, o.y + hoch, o.z);
         gruppe.rotation.y = o.winkel + f.dreh;
       }
 
-      // Befreien und Knacken kennt nur der Server; die Vorhersage steht dabei bloß still.
-      const zustand = l !== m && l.zustand === 'steht' && (m.zustand === 'befreit' || m.zustand === 'knackt') ? m.zustand : l.zustand;
+      // Das Knacken kennt nur der Server; die Vorhersage steht dabei bloß still.
+      const zustand = l !== m && l.zustand === 'steht' && m.zustand === 'knackt' ? m.zustand : l.zustand;
       const { name, tempo } = haltungAus({ zustand, tempo: l.tempo, amBoden: l.amBoden, hoch: hochVon(l), rest: SCHLAG.liegen - (f.geworfen ?? 0), schlupf: l.schlupf });
       f.modell.zustand(name, tempo);
       f.modell.unangreifbar(m.blinkt);
       f.modell.aktualisieren(dt);
 
-      if (gruppe.visible && !glas && !inHand && l.gang === null) {
+      if (gruppe.visible && !inHand && l.gang === null) {
         const p = gruppe.position, y = l.amBoden || p.y < -0.5 ? p.y - hoch : flaecheUnter(p.x, p.z, p.y + 0.1, fest)?.y ?? 0;
         // Je höher der Sprung, desto kleiner der Fleck: Daran sieht man, wie weit es hinabgeht.
         this.flecken.push([p.x, y, p.z, 0.8 * Math.max(0.45, 1 - (p.y - y) * 0.16)]);

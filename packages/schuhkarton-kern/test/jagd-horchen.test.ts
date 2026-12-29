@@ -1,14 +1,14 @@
 /** Horchen: Die Welle läuft durchs ganze Haus und verrät, wer sich gerade bewegt. Stillhalten und Verstecke helfen dagegen; unter dem Boden spürt es jeden. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DINGE, GLAESER, KAESTEN, TIEFE } from '../src/jagd/arena.js';
+import { DINGE, KAESTEN, KARTONWEGE, TIEFE } from '../src/jagd/arena.js';
 import { wellenankunft, wellenweite } from '../src/jagd/horchen.js';
 import type { Runde } from '../src/jagd/runde.js';
 import { LOECHER } from '../src/jagd/tunnel.js';
 import type { EreignisSicht, Mensch, Punkt3, SpielArt } from '../src/jagd/typen.js';
 import { versetze } from '../src/jagd/welt.js';
 import { DT, HORCHEN, KNACKEN, MENSCH, PANNE, TAKT } from '../src/jagd/werte.js';
-import { falscherZug, gib, handUeber, raeumeAus, repariere, runde, rundeMitAlien, takte } from './jagd-hilfe.js';
+import { IM_KARTON, falscherZug, gib, handUeber, raeumeAus, repariere, runde, rundeMitAlien, takte } from './jagd-hilfe.js';
 import { bis, stufe } from './jagd-spiele-hilfe.js';
 
 const horche = (r: Runde): boolean => r.handeln(0, { art: 'horchen' });
@@ -68,11 +68,11 @@ test('Unter dem Boden spürt es jeden, auch wer sich nicht rührt', () => {
   }
 });
 
-test('Im Versteck, in der Hand und im Glas meldet sie niemanden', () => {
-  const tisch = DINGE.find((d) => d.art === 'tisch') ?? DINGE[0]!;
+test('Im Versteck, in der Hand und im Schuhkarton meldet sie niemanden', () => {
+  const tisch = DINGE.find((d) => d.art === 'bank')!;
   const faelle: [string, (f: Mensch, r: Runde) => void][] = [
     ['unter einem Ding', (f, r) => { r.welt.dinge.forEach((d, i) => { d.lage = 'steht'; d.x = DINGE[i]!.x; d.z = DINGE[i]!.z; }); versetze(f, { x: tisch.x, y: 0, z: tisch.z }); }],
-    ['im Glas', (f, r) => { Object.assign(f, { imGlas: 0, zustand: 'im_glas' }); r.welt.glaeser[0]!.insassen.push(f.id); }],
+    ['im Schuhkarton: Dort sieht es ihn ohnehin', (f) => versetze(f, IM_KARTON)],
   ];
   for (const [was, setze] of faelle) {
     const { r, f } = lage(BAHN, 2);
@@ -108,18 +108,6 @@ test('Wer an einem Riegel sitzt, den hört es, auch wenn er den Daumen ruhen lä
   assert.equal(horcheAmKasten(einmal(0.1, lassen)), 0, 'im letzten Augenblick abgebrochen');
   assert.equal(horcheAmKasten(einmal(0.4, (r) => { fehler(r); lassen(r); })), 0, 'Fehler, dann abgebrochen');
   assert.equal(horcheAmKasten(einmal(0.4, (r) => { lassen(r); assert.ok(r.handeln(1, { art: 'tun' })); })), 1, 'abgebrochen und zu früh weitergemacht');
-});
-
-test('Auch wer gerade jemanden aus dem Glas holt, ist zu hören', () => {
-  const g = GLAESER[0]!, { r, f } = lage({ x: g.x + 1.6, y: 0, z: g.z }, 2), anderer = r.welt.menschen[1]!;
-  handUeber(r, { x: 58, z: 6 });
-  Object.assign(anderer, { imGlas: 0, zustand: 'im_glas', x: g.x, z: g.z });
-  r.welt.glaeser[0]!.insassen.push(anderer.id);
-  assert.ok(r.handeln(1, { art: 'tun' }));
-  r.schritt();
-  assert.equal(f.zustand, 'befreit');
-  welle(r);
-  assert.deepEqual(echos(r).map((e) => e.mensch), [f.id]);
 });
 
 test('Scheppert es am Riegel, erfährt es das Alien ohne Ort, und nur, wenn es ihn nicht ohnehin sieht', () => {

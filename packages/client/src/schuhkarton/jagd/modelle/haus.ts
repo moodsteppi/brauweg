@@ -1,12 +1,11 @@
 /**
- * Das Riesenhaus des Alien: vier Zimmer im Ring, im Wohnzimmer das kleine Haus der Menschen, ringsum der Garten.
+ * Das Haus des Alien: vier Zimmer im Ring, im Wohnzimmer der Schuhkarton mit den Menschen, ringsum der Garten.
  *
  * Kosten: Je Zimmer drei Zeichenaufrufe und für den Garten drei, alle mit denselben Werkstoffen, dazu einer für alle Dellen im Boden.
  * Ein Zimmer, das niemand sehen kann, wird gar nicht erst gezeichnet, und von den übrigen nur, was im Blickfeld liegt.
  */
 import { Group, type Bone } from 'three';
 
-import { WAENDE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import type { DurchgangSicht, KastenSicht, Krater, MenschId } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import type { Bauart, Modell } from '../../modelle/schnittstellen';
@@ -15,7 +14,7 @@ import { Ausgaenge } from './ausgaenge';
 import { SCHNITT, type Abteil, type Haus, type Ort } from './formen';
 import { baueGarten } from './garten';
 import { Gartentueren } from './gartentueren';
-import { Kleinhaus } from './kleinhaus';
+import { baueKarton } from './karton';
 import { Krachzeug } from './krachzeug';
 import { baueMoebel, Kaesten } from './moebelbau';
 import { auskunft, Blickwechsel, Sichtgruppe } from './raumblick';
@@ -23,6 +22,7 @@ import { hochplatten } from './riesenmoebel';
 import { baueRisse } from './risse';
 import { Koerbchen } from './koerbchen';
 import { Streichzeug } from './streichzeug';
+import { baueTischglas } from './tischglas';
 import { baueZimmer, LOCHSTAUCHUNG } from './zimmer';
 
 export { SCHNITT } from './formen';
@@ -35,8 +35,7 @@ export interface Hausmodell extends Modell {
   kaesten: (k: readonly KastenSicht[]) => void;
   /** Je Bild: welche der drei Gartentüren das Alien gerade offen hat. */
   gartentueren: (auf: readonly boolean[]) => void;
-  /** `Sicht.waende` und `Sicht.krater`, je Bild. Zu sehen ist beides nach dem nächsten `aktualisieren`. */
-  waende: (stand: readonly number[], zeit: number) => void;
+  /** `Sicht.krater`, je Bild. */
   krater: (liste: readonly Krater[], zeit: number) => void;
   /** Ereignisse `krach` und `streich`: Genau dieser Krachmacher wackelt, genau dieser Griff bewegt sich. */
   krach: (stelle: number) => void;
@@ -51,7 +50,7 @@ export interface Hausmodell extends Modell {
 
 /** Sekunden, bis die Wände unten oder oben sind. */
 const SENKZEIT = 0.6;
-const ORTE: readonly Ort[] = ['schlafzimmer', 'werkstatt', 'wohnzimmer', 'kueche', 'garten'];
+const ORTE: readonly Ort[] = ['schlafzimmer', 'flur', 'wohnzimmer', 'kueche', 'garten'];
 
 export function baueHaus({ guete }: Bauart): Hausmodell {
   const fein = guete === 'hoch', ecken = fein ? 16 : 9, z = wuerfel(11), gruppe = new Group(), satz = new Stoffsatz(guete);
@@ -59,15 +58,16 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
   const h = Object.fromEntries(ORTE.map((o) => { const k = new Bastler(), je = (was: string): Bone => k.gelenk(`${was}-${o}`); return [o, { k, boden: je('boden'), fest: je('fest'), krone: je('krone'), wand: je('wand'), oben: je('oben'), loch: je('loch') }]; })) as Record<Ort, Abteil> satisfies Haus;
   baueZimmer(h, z, ecken);
   baueGarten(h.garten, z, fein);
-  hochplatten(h, ecken);
-  const pressen = baueMoebel(h, ecken), kaesten = new Kaesten(h), wege = new Ausgaenge(h, z), tueren = new Gartentueren(h), krach = new Krachzeug(h, wuerfel(23), fein), streiche = new Streichzeug(h), koerbchen = new Koerbchen(h), klein = new Kleinhaus(h.wohnzimmer, z), risse = baueRisse(fein);
-  const ortsfest = [...ORTE.flatMap((o) => { const { boden, fest, krone, wand, oben, loch } = h[o]; return [boden, fest, krone, wand, oben, loch]; }), ...pressen.map((p) => p.bone), ...klein.ortsfest()], bereiche = [...kaesten.bereiche(), ...tueren.bereiche(), ...wege.bereiche(), ...krach.bereiche(), ...streiche.bereiche(), ...koerbchen.bereiche()];
-  let draussen = true, stehen = 0;
+  hochplatten(h);
+  baueKarton(h.wohnzimmer, wuerfel(31));
+  const pressen = baueMoebel(h, ecken), kaesten = new Kaesten(h), wege = new Ausgaenge(h, z), tueren = new Gartentueren(h), krach = new Krachzeug(h, wuerfel(23), fein), streiche = new Streichzeug(h), koerbchen = new Koerbchen(h), risse = baueRisse(fein);
+  const ortsfest = [...ORTE.flatMap((o) => { const { boden, fest, krone, wand, oben, loch } = h[o]; return [boden, fest, krone, wand, oben, loch]; }), ...pressen.map((p) => p.bone)], bereiche = [...kaesten.bereiche(), ...tueren.bereiche(), ...wege.bereiche(), ...krach.bereiche(), ...streiche.bereiche(), ...koerbchen.bereiche()];
+  let draussen = true;
   const fertig = ORTE.map((o): Fertig => {
     const wechsel = new Blickwechsel();
     let da = true;
     const teil = new Sichtgruppe((kamera) => {
-      Object.assign(auskunft(kamera), { tief: tief > 0, stehen });
+      Object.assign(auskunft(kamera), { tief: tief > 0 });
       if (!wechsel.neu(kamera)) return da;
       da = o === 'garten' || wechsel.raum(o);
       if (o === 'garten' && wechsel.garten() !== draussen) { draussen = !draussen; sortiere(); }
@@ -80,8 +80,10 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
     return f;
   });
   gruppe.add(risse.netz);
+  const platten = baueTischglas();
+  gruppe.add(platten.netz);
 
-  let rolle: Ansicht | null = null, tief = 0, ziel = 0, waende: readonly number[] = [], krater: readonly Krater[] = [], zeit = 0, sortiert = false;
+  let rolle: Ansicht | null = null, tief = 0, ziel = 0, sortiert = false;
   function stelleWaende(): void {
     const t = 1 - tief * tief * (3 - 2 * tief);
     for (const o of ORTE) {
@@ -90,14 +92,14 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
       oben.matrix.makeScale(1, tief < 0.4 ? 1 : 0, 1);
       loch.matrix.makeScale(1, 1 + (LOCHSTAUCHUNG - 1) * (1 - t), 1);
     }
+    platten.stelle(1 - t);
     for (const p of pressen) p.bone.matrix.makeScale(1, 1 + (p.anteil - 1) * (1 - t), 1);
-    klein.stelle(waende, krater, zeit, 1 - t, true);
     sortiert = false;
   }
   /** Was niemand sehen kann, kommt aus der Dreiecksliste. Der Boden wirft keinen Schatten, und die hohen Wände auch nicht: Darunter läge das ganze Haus im Dunkeln. */
   function sortiere(): void {
     sortiert = true;
-    const weg = [...klein.verborgen(tief), ...wege.verborgen(), ...tueren.verborgen(tief), ...kaesten.verborgen(), ...krach.verborgen(), ...streiche.verborgen(tief), ...koerbchen.verborgen()], je = new Set(weg);
+    const weg = [...wege.verborgen(tief), ...tueren.verborgen(tief), ...kaesten.verborgen(), ...krach.verborgen(), ...streiche.verborgen(tief), ...koerbchen.verborgen()], je = new Set(weg);
     ORTE.forEach((o, i) => {
       const { boden, fest, krone, wand, oben, k } = h[o];
       if (tief >= 1) { je.add(wand); je.add(oben); }
@@ -118,8 +120,7 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
     },
     durchgaenge(alle) { wege.setze(alle); },
     kaesten(alle) { kaesten.setze(alle); },
-    waende(stand, jetzt) { waende = stand; zeit = jetzt; stehen = WAENDE.reduce((s, _, i) => (stand[i] ? s : s | (1 << i)), 0); },
-    krater(liste, jetzt) { krater = liste; risse.stelle(liste, jetzt); },
+    krater(liste, jetzt) { risse.stelle(liste, jetzt); },
     gartentueren(auf) { tueren.setze(auf); },
     krach(stelle) { krach.macht(stelle); },
     streich(stelle) { streiche.zieht(stelle); },
@@ -130,8 +131,8 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
       satz.uniformen.uZeit.value += dt;
       const wegeNeu = wege.aktualisieren(dt), tuerenNeu = tueren.aktualisieren(dt, tief), kaestenNeu = kaesten.aktualisieren(dt), krachNeu = krach.aktualisieren(dt), streicheNeu = streiche.aktualisieren(dt), korbNeu = koerbchen.aktualisieren();
       if (tief !== ziel) { tief = klemme(tief + (Math.sign(ziel - tief) * dt) / SENKZEIT); stelleWaende(); }
-      if (klein.stelle(waende, krater, zeit, tief, false) || wegeNeu || tuerenNeu || kaestenNeu || krachNeu || streicheNeu || korbNeu || !sortiert) sortiere();
+      if (wegeNeu || tuerenNeu || kaestenNeu || krachNeu || streicheNeu || korbNeu || !sortiert) sortiere();
     },
-    entsorgen() { for (const f of fertig) f.entsorgen(); satz.entsorgen(); risse.entsorgen(); },
+    entsorgen() { for (const f of fertig) f.entsorgen(); satz.entsorgen(); risse.entsorgen(); platten.entsorgen(); },
   };
 }

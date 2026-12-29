@@ -1,5 +1,5 @@
 /** `verbindeJagdKlang` an echten Sichten aus dem Regelkern, dazu das Verleihen des Pults durch SchuhkartonKlang. */
-import { GLAESER, STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { imKarton, STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import type { EreignisInhalt, EreignisSicht, Rolle, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -26,21 +26,21 @@ const mit = (e: EreignisInhalt): EreignisSicht => ({ ...e, um: 1 });
 
 describe('Was die Sicht hergibt', () => {
   it('Gefahr folgt dem Abstand der Hand zur eigenen Figur, beim Alien zur nächsten', () => {
-    const hand = (dx: number, rolle: Rolle = 'mensch') => lageAus(sicht('mensch', (s) => { const m = s.menschen.find((x) => x.id === s.ich.mensch)!; s.menschen = [m]; if (rolle === 'alien') Object.assign(s.ich, { rolle, mensch: null }); s.alien.hand = { x: m.x + dx, y: 3, z: m.z }; })).naehe;
+    const hand = (dx: number, rolle: Rolle = 'mensch') => lageAus(sicht('mensch', (s) => { const m = s.menschen.find((x) => x.id === s.ich.mensch)!; s.menschen = [m]; for (const x of s.stand) x.lage = 'haus'; if (rolle === 'alien') Object.assign(s.ich, { rolle, mensch: null }); s.alien.hand = { x: m.x + dx, y: 3, z: m.z }; })).naehe;
     expect([hand(0), hand(20), hand(0, 'alien'), hand(20, 'alien')]).toEqual([1, 0, 1, 0]);
     expect(hand(5)).toBeGreaterThan(hand(6));
     // Entkommen oder nichts zu sehen: keine Gefahr und keine kaputte Zahl.
     expect(lageAus(sicht('mensch', (s) => { s.menschen = []; })).naehe).toBe(0);
   });
-  it('zählt, wer im Glas sitzt', () => {
-    expect(lageAus(sicht('mensch', (s) => { s.stand[0]!.lage = 'glas'; s.stand[1]!.lage = 'frei'; })).imGlas).toBe(1);
+  it('am Anfang sitzen alle im Schuhkarton, und das ist noch keine Jagd; gefangen ist, wen die Hand hineingesteckt hat', () => {
+    const ueberMir = (s: Sicht): void => { const m = s.menschen.find((x) => x.id === s.ich.mensch)!; s.alien.hand = { x: m.x, y: 3, z: m.z }; };
+    expect(lageAus(sicht('mensch', ueberMir))).toMatchObject({ naehe: 0, gefangen: 0 });
+    expect(lageAus(sicht('mensch', (s) => { s.stand[0]!.faenge = 1; Object.assign(s.stand[1]!, { lage: 'frei', faenge: 1 }); })).gefangen).toBe(1);
   });
-  it('findet den Ort des Glases', () => {
-    const s = sicht('mensch', (n) => { n.menschen[0]!.imGlas = 1; });
-    const g = { x: GLAESER[1]!.x, y: 0, z: GLAESER[1]!.z };
-    expect(ortZu(mit({ art: 'imGlas', mensch: 0, glas: 1, faenge: 1 }), s)).toEqual(g);
-    expect(ortZu(mit({ art: 'befreit', mensch: 0, glas: 1, von: [] }), s)).toEqual(g);
-    expect(ortZu(mit({ art: 'endspurt' }), s)).toBeUndefined();
+  it('wer in den Karton gesteckt wird, klingt von dort', () => {
+    const ort = ortZu(mit({ art: 'imKarton', mensch: 0, faenge: 1, zugeklebt: true }), sicht())!;
+    expect(imKarton({ x: ort.x, y: ort.y ?? 0, z: ort.z! })).toBe(true);
+    expect(ortZu(mit({ art: 'endspurt' }), sicht())).toBeUndefined();
   });
   it('Menschen hören aus der Kamera, das Alien unter seiner Hand', () => {
     const kamera = { x: 24, y: 55, z: 50, blick: { x: 0, z: -1 } };
@@ -53,7 +53,7 @@ describe('Was die Sicht hergibt', () => {
   it('macht aus Zuständen Dauerklänge', () => {
     const namen = (f: (s: Sicht) => void, vorher: Sicht | null = null) => dauerklaenge(sicht('mensch', f), vorher).map((r) => r.name);
     expect(namen(() => {})).toEqual([]);
-    expect(namen((s) => { s.menschen[0]!.zustand = 'knackt'; s.menschen[1]!.zustand = 'befreit'; })).toEqual(['nesteln', 'aufschrauben']);
+    expect(namen((s) => { s.menschen[0]!.zustand = 'knackt'; })).toEqual(['nesteln']);
     expect(namen((s) => { s.menschen[0]!.zappeln = 0.4; }, sicht())).toEqual(['zappeln']);
   });
   it('der Kessel pfeift vom Herd her weiter, solange er kaputt ist, und fällt seinem eigenen Anfang nicht ins Wort', () => {

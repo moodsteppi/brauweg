@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { DINGE, DURCHGAENGE, GLAESER, INNEN, MAUER, MOEBEL, STARTPLAETZE, STATIONEN, drinnen, freieSicht } from '../src/jagd/arena.js';
+import { DINGE, DURCHGAENGE, INNEN, KARTONWEGE, MAUER, MOEBEL, STARTPLAETZE, STATIONEN, bisKarton, drinnen, freieSicht, imKarton } from '../src/jagd/arena.js';
 import { lagemacher, netz, sucheWege, wegNach, weit } from '../src/jagd/bots/gemeinsam.js';
 import { JAGD, MENSCHEN, STAERKEN, type Staerke } from '../src/jagd/bots/werte.js';
 import type { Runde } from '../src/jagd/runde.js';
@@ -13,7 +13,7 @@ import { versetze } from '../src/jagd/welt.js';
 import { ALIEN, DT, SPIELE, WEG, lichtWeite } from '../src/jagd/werte.js';
 import { zufallAus } from '../src/zufall.js';
 import { botsVon, lausche, mit, mitschrift } from './jagd-bots-hilfe.js';
-import { handUeber, raeumeAus, repariere, runde, rundeMitAlien, takte, zeige } from './jagd-hilfe.js';
+import { IM_KARTON, handUeber, raeumeAus, repariere, runde, rundeMitAlien, takte, zeige } from './jagd-hilfe.js';
 import { bis, stufe } from './jagd-spiele-hilfe.js';
 
 /** Wo am Anfang der Runde was steht. */
@@ -29,7 +29,7 @@ function unterDemBoden(r: Runde, f: Mensch, nr = 1): void {
 
 test('Bots kommen an nichts als die Sicht: kein Import der Welt, der Runde oder eines Regelteils', () => {
   // Die Spiele, tun, krach und horchen rechnen nur: Damit weiß ein Gerät, wo der Zeiger steht, was der Knopf gerade bewirkt, wo etwas quietscht und wann die Welle da ist.
-  const erlaubt = /^(\.\/(gemeinsam|werte|knacker)|\.\.\/(typen|werte|arena|grund|tunnel|glasspiel|bewegung|horchen|krach|tun|knack\/[a-z]+|spiele\/(rohr|teller|schalter)))\.js$/;
+  const erlaubt = /^(\.\/(gemeinsam|werte|knacker)|\.\.\/(typen|werte|arena|grund|tunnel|karton|bewegung|horchen|krach|tun|knack\/[a-z]+|spiele\/(rohr|teller|schalter)))\.js$/;
   for (const datei of ['mensch', 'alien', 'knacker', 'gemeinsam', 'werte']) {
     const text = readFileSync(new URL(`../../src/jagd/bots/${datei}.ts`, import.meta.url), 'utf8');
     for (const [, woher] of text.matchAll(/from '([^']+)'/g)) assert.match(woher!, erlaubt, `${datei}.ts`);
@@ -173,17 +173,17 @@ test('von zweien gleich weit weg jagt es den, der gerade an etwas arbeitet', () 
   }
 });
 
-test('es bewacht kein volles Glas: höchstens ein paar Sekunden am Stück ist es in der Nähe', () => {
+test('es bewacht den vollen Schuhkarton nicht: höchstens ein paar Sekunden am Stück ist es in der Nähe', () => {
   for (let s = 1; s <= 5; s++) {
     const r = rundeMitAlien(2, s), [f, g] = r.welt.menschen;
     r.setzeBot(0, true);
+    f!.faenge = 1;
     let nah = 0, laengste = 0;
     while (r.welt.zeit < 70) {
-      Object.assign(f!, { imGlas: 0, zustand: 'im_glas', imGlasSeit: r.welt.zeit, x: GLAESER[0]!.x, z: GLAESER[0]!.z });
-      r.welt.glaeser[0]!.insassen = [0];
+      versetze(f!, IM_KARTON);
       unterDemBoden(r, g!);
       r.schritt();
-      nah = stufe(r) === null && weit(r.welt.alien.hand, GLAESER[0]!) < JAGD.glasnah ? nah + DT : 0;
+      nah = stufe(r) === null && bisKarton(r.welt.alien.hand) < JAGD.kartonnah ? nah + DT : 0;
       laengste = Math.max(laengste, nah);
     }
     assert.ok(laengste < JAGD.bewachen + 2, `Startwert ${s}: ${laengste} s`);
@@ -297,16 +297,18 @@ test('gilt ihm der Schatten, rennt er nach 0,25 bis 0,5 s los; übersieht er ihn
   };
   for (const staerke of STAERKEN) {
     const { reaktion, uebersieht } = MENSCHEN[staerke];
-    let spaet = 0, n = 0;
+    let spaet = 0, n = 0, zufaellig = 0;
     for (let s = 1; s <= 40; s++) {
       const mitSchatten = lauf(staerke, s, true), ohne = lauf(staerke, s, false);
       if (!ohne.offen) continue;
       const anders = mitSchatten.aktionen.findIndex((a, i) => a !== ohne.aktionen[i]), nach = (anders + 1) * DT - AB;
+      // Würfelt er in dem Takt, in dem er erschrickt, noch etwas anderes aus, fällt auch das anders aus. Das hat mit dem Schatten nichts zu tun.
+      if (anders >= 0 && nach < reaktion[0] - 1e-6) { zufaellig++; continue; }
       n++;
       assert.ok(anders >= 0 && nach >= 0.25 - 1e-6 && nach <= 2 * reaktion[1] + 2 * DT, `${staerke}, Startwert ${s}: ${nach} s`);
       if (nach > reaktion[1] + 2 * DT) spaet++;
     }
-    assert.ok(n >= 15, `${staerke}: nur ${n} im Offenen`);
+    assert.ok(n >= 15 && zufaellig <= 2, `${staerke}: nur ${n} im Offenen, ${zufaellig} zu früh`);
     assert.ok(spaet / n <= uebersieht + 0.2, `${staerke}: ${spaet} von ${n} zu spät`);
   }
 });
@@ -316,6 +318,8 @@ test('sitzt er am Schloss und die Schallwelle kommt, lässt er meistens los, ein
   for (const startwert of [2, 5, 8, 13, 21, 34]) {
     const r = mit(rundeMitAlien(1, startwert), 'mittel', 'schwer'), f = r.welt.menschen[0]!;
     raeumeAus(r);
+    // Draußen: Am Schuhkarton arbeitete er sonst zuerst, und durch dessen Loch schlüpft er danach.
+    versetze(f, { x: 43, y: 0, z: 10 });
     r.setzeBot(1, true);
     // Weit weg und dunkel: Er soll nur mit der Welle zu tun haben.
     const fern = (): Punkt => ({ x: f.x < 34 ? 64 : 4, z: f.z < 20 ? 40 : 4 });
@@ -335,34 +339,14 @@ test('sitzt er am Schloss und die Schallwelle kommt, lässt er meistens los, ein
   assert.ok(runden >= 5 && still >= runden - 2, `${still} von ${runden}`);
 });
 
-test('ein Gefangener bleibt nicht allein: Der andere holt ihn heraus', () => {
-  let geholt = 0;
-  for (let s = 1; s <= 6; s++) {
-    const r = rundeMitAlien(2, s), f = r.welt.menschen[0]!, g = r.welt.glaeser[s % 2]!, neu = lausche(r);
-    r.setzeBot(2, true);
-    // Hängt die Hand über dem Glas, geht niemand dorthin; darum am anderen Ende des Hauses.
-    zeige(r, s % 2 ? { x: 24, z: 12 } : { x: 58, z: 21 });
-    takte(r, 60);
-    versetze(f, { x: g.x, y: 0, z: g.z });
-    f.imGlas = g.nr; f.zustand = 'im_glas'; f.imGlasSeit = r.welt.zeit; f.faenge = 1;
-    g.insassen.push(f.id);
-    const bald = r.welt.zeit + 24;
-    while (r.welt.zeit < bald && !geholtVon(neu(), r.welt.menschen[1]!.id)) r.schritt();
-    if (f.imGlas === null && r.welt.zeit < bald) geholt++;
-  }
-  assert.equal(geholt, 6);
-});
-const geholtVon = (e: Ereignis[], wer: MenschId): boolean => e.some((x) => x.art === 'befreit' && x.von.includes(wer));
-
-test('oben auf einem Glas bleibt er nicht stehen: Dort kennt das Wegenetz keine Stelle', () => {
-  for (let s = 1; s <= 5; s++) {
-    const r = runde(1, s), f = r.welt.menschen[0]!, g = GLAESER[s % 2]!;
-    r.setzeBot(1, true);
-    versetze(f, { x: g.x + 0.3, y: 1.8, z: g.z });
-    r.schritt();
-    assert.ok(f.y > 1.5, 'steht nicht auf dem Glas');
-    takte(r, 60);
-    assert.ok(f.y < 1.6, `Startwert ${s}: steht noch bei ${f.x} ${f.y} ${f.z}`);
+test('aus dem Schuhkarton klettern sie von selbst heraus, gleich welcher Weg es ist, und brauchen dafür so lange wie ein geübter Mensch', () => {
+  for (const weg of KARTONWEGE) {
+    const r = runde(3, 5), draussen = new Map<number, number>();
+    for (const d of KARTONWEGE) r.welt.durchgaenge[d.nr]!.zustand = d === weg ? 'offen' : 'zu';
+    for (const sitz of [1, 2, 3]) r.setzeBot(sitz, true);
+    while (draussen.size < 3 && r.welt.zeit < 25) { r.schritt(); for (const f of r.welt.menschen) if (!imKarton(f) && !draussen.has(f.id)) draussen.set(f.id, r.welt.zeit); }
+    const zeiten = [...draussen.values()];
+    assert.ok(zeiten.length === 3 && Math.min(...zeiten) > 4 && Math.max(...zeiten) < 20, `${weg.art} ${weg.nr}: ${zeiten}`);
   }
 });
 
@@ -387,9 +371,9 @@ test('das Alien fängt, wer im Offenen steht, und am Anfang haben alle Vorsprung
     r.setzeBot(0, true);
     mit(r, staerke);
     versetze(f, { x: 45.5, y: 0, z: 12 });
-    while (f.imGlas === null && r.welt.zeit < 80) r.schritt();
-    assert.ok(f.imGlas !== null && r.welt.zeit > WEG.vorsprung + 4, `${staerke}: ${r.welt.zeit}`);
-    assert.ok(neu().some((e) => e.art === 'imGlas'));
+    while (f.faenge === 0 && r.welt.zeit < 80) r.schritt();
+    assert.ok(f.faenge > 0 && r.welt.zeit > WEG.vorsprung + 4, `${staerke}: ${r.welt.zeit}`);
+    assert.ok(neu().some((e) => e.art === 'imKarton'));
   }
 });
 

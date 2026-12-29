@@ -19,7 +19,7 @@ import { kurz } from './kamera';
 
 /** Nach einem Ruckler wird so viel nachgeholt; mehr wäre ein Satz durchs halbe Zimmer. */
 const HOECHSTENS_NACHHOLEN = 0.25;
-/** Weiter daneben ist es kein Fehler, sondern ein anderer Ort: gegriffen, ins Glas gesetzt, befreit. */
+/** Weiter daneben ist es kein Fehler, sondern ein anderer Ort: gegriffen oder in den Schuhkarton gesetzt. */
 const SPRUNG = 3;
 /** So schnell verschwindet eine Abweichung, je Sekunde. */
 const GLAETTEN = 9;
@@ -43,7 +43,7 @@ export interface Eigenbild extends Punkt3 {
   winkel: number;
   tempo: number;
   figur: Lauffigur;
-  /** Der Server führt sie gerade: in der Hand oder im Glas. */
+  /** Der Server führt sie gerade: in der Hand, oder er setzt sie in den Schuhkarton. */
   gefuehrt: boolean;
 }
 /** Alles in Metern. `letzter`: So weit lag die Figur nach der letzten Bestätigung neben dem gezeigten Ort. */

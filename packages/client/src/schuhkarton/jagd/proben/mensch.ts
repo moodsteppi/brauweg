@@ -13,14 +13,14 @@
  * Standbilder rechnen mit festen Zeitschritten, also zeigt derselbe Aufruf immer dasselbe Bild.
  */
 import {
-  ACESFilmicToneMapping, BoxGeometry, Color, CylinderGeometry, DirectionalLight, DoubleSide, Group, HemisphereLight, Mesh, MeshToonMaterial,
-  PCFShadowMap, PerspectiveCamera, PlaneGeometry, Scene, TorusGeometry, Vector3, WebGLRenderer, type Object3D,
+  ACESFilmicToneMapping, BoxGeometry, Color, DirectionalLight, Group, HemisphereLight, Mesh, MeshToonMaterial,
+  PCFShadowMap, PerspectiveCamera, PlaneGeometry, Scene, Vector3, WebGLRenderer, type Object3D,
 } from 'three';
 
 import { KLETTERN, SCHLAG, SCHLUPF } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { baueMensch, type Menschfigur } from '../../modelle/mensch';
-import { JAGDZUSTAENDE, KANTENABSTAND, SCHEIBENABSTAND, ZIEHDAUER } from '../../modelle/mensch/jagdzustaende';
+import { JAGDZUSTAENDE, KANTENABSTAND, ZIEHDAUER } from '../../modelle/mensch/jagdzustaende';
 import { ZUSTAENDE, type Zustandsname } from '../../modelle/mensch/zustaende';
 import { hub, RANDHOCH, type Schlupfweise } from '../schlupf';
 
@@ -46,7 +46,7 @@ const weiseIn = (z: Schlupfname): Schlupfweise => z.split('_')[0] as Schlupfweis
 const PHASEN: Record<Exclude<Jagdname, Schlupfname>, { zeiten: readonly [number, number, number, number]; zeigt: number }> = {
   springt: { zeiten: [0.05, 0.12, 0.22, 0.34], zeigt: 2 }, faellt: { zeiten: [0.1, 0.32, 0.45, 0.62], zeigt: 1 }, zieht_hoch: { zeiten: [0.05, 0.14, 0.23, 0.34], zeigt: 1 },
   quetscht: { zeiten: [0.3, 0.5, 0.7, 0.9], zeigt: 1 }, kriecht: { zeiten: [0.8, 0.95, 1.1, 1.25], zeigt: 1 }, knackt: { zeiten: [0.8, 1, 1.2, 1.4], zeigt: 1 },
-  klettert: { zeiten: [0.3, 0.5, 0.7, 0.9], zeigt: 1 }, im_glas: { zeiten: [0.8, 1, 3.1, 4.1], zeigt: 0 }, befreit: { zeiten: [0.9, 1.2, 1.5, 1.68], zeigt: 1 },
+  klettert: { zeiten: [0.3, 0.5, 0.7, 0.9], zeigt: 1 },
   unangreifbar: { zeiten: [0.8, 0.9, 1, 1.1], zeigt: 2 }, sitzt: { zeiten: [1, 2.6, 3.5, 4.2], zeigt: 0 },
   fliegt: { zeiten: [0.05, 0.15, 0.27, 0.4], zeigt: 1 }, liegt: { zeiten: [0.06, 0.4, 0.98, 1.12], zeigt: 1 },
 };
@@ -92,13 +92,6 @@ function jagdrequisite(z: Jagdname, g: Group): Object3D | null {
     const m = kiste(0.86, KANTE, 0.7, '#c9a06a');
     m.position.z = KANTENABSTAND + 0.35;
     g.add(m);
-  } else if (z === 'im_glas') {
-    // Nur das Stück des Glases vor der Figur; der ganze Zylinder hat 0,9 m Halbmesser.
-    const r = 0.9, bogen = { ab: -0.62, weit: 1.24 }, glas = new Mesh(new CylinderGeometry(r, r, 1.5, 24, 1, true, bogen.ab, bogen.weit).translate(0, 0.75, SCHEIBENABSTAND - r),
-      new MeshToonMaterial({ color: '#cfe6ec', transparent: true, opacity: 0.3, side: DoubleSide, depthWrite: false }));
-    const rand = new Mesh(new TorusGeometry(r, 0.016, 6, 24, bogen.weit).rotateZ(Math.PI / 2 - bogen.weit / 2).rotateX(Math.PI / 2), stoff('#5f97a8'));
-    rand.position.set(0, 1.5, SCHEIBENABSTAND - r);
-    g.add(glas, rand);
   } else if (z === 'klettert') {
     const m = kiste(1.1, 3, 0.5, '#5e8a4a');
     m.position.z = 0.3 + 0.25;
@@ -106,10 +99,6 @@ function jagdrequisite(z: Jagdname, g: Group): Object3D | null {
   } else if (z === 'knackt') {
     const m = kiste(0.9, 0.7, 0.5, '#6d3b52');
     m.position.z = 0.7;
-    g.add(m);
-  } else if (z === 'befreit') {
-    const m = new Mesh(new CylinderGeometry(0.34, 0.34, 0.12, 24), stoff('#c2604f'));
-    m.position.set(0, 0.98, 0.52);
     g.add(m);
   } else if (z === 'klettert_hinein') {
     const m = kiste(1.6, RANDHOCH, 0.12, '#c2604f');
@@ -177,7 +166,7 @@ interface Blick { von: readonly [number, number, number]; auf: readonly [number,
 const VORN: Blick = { von: [1.5, 2, 5.2], auf: [0, 0.6, 0], weit: 21 };
 const OBEN: Blick = { von: [0, 5.2, 3.4], auf: [0, 0.45, 0], weit: 20 };
 const HINTEN: Blick = { von: [-1.5, 2.2, -5.2], auf: [0, 0.6, 0], weit: 21 };
-const ABSTAND: Partial<Record<Zustandsname, number>> = { zappeln: 1.1, im_glas: 1.3, knackt: 1.3 };
+const ABSTAND: Partial<Record<Zustandsname, number>> = { zappeln: 1.1, knackt: 1.3 };
 const kamera = new PerspectiveCamera(30, 1, 0.1, 80);
 
 /** Zeichnet in ein Feld eines Rasters; `x`, `y` zählen von oben links. */

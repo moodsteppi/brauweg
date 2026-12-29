@@ -23,9 +23,10 @@ export interface Stumm { stumm: string }
 export type Antwort = Klangname | readonly Klangname[] | Stumm;
 type Zuordnung = { readonly [A in Ereignisart]: Antwort | ((e: Extract<EreignisInhalt, { art: A }>, u: Umstand) => Antwort) };
 
-const DURCHGANG: Record<DurchgangArt, Klangname> = { brett: 'dielen', klappe: 'klappe', fenster: 'klappe', luke: 'dielen', gitter: 'gitter', mauerloch: 'broeckeln', oberlicht: 'seil', abfluss: 'rohr_rutscht' };
-/** Der Karton ist aus Pappe, alles andere zum Heben aus Holz. */
-const istKarton = (ding: number): boolean => DINGE[ding]?.art === 'karton';
+const DURCHGANG: Record<DurchgangArt, Klangname> = { brett: 'dielen', klappe: 'klappe', fenster: 'klappe', luke: 'dielen', gitter: 'gitter', mauerloch: 'broeckeln', oberlicht: 'seil', abfluss: 'rohr_rutscht', bodenloch: 'rolle_rutscht', wandloch: 'pappe_schlupf', seil: 'seil' };
+/** Beim Heben klingt Hohles aus Pappe anders als der Rest. */
+const PAPPE: ReadonlySet<DingArt | undefined> = new Set(['karton', 'schachtel', 'klorolle']);
+const ausPappe = (ding: number): boolean => PAPPE.has(DINGE[ding]?.art);
 const PANNE: Record<SpielArt, Klangname> = {
   kessel: 'panne_kessel', fliege: 'panne_fliege', suppe: 'panne_suppe', kabel: 'panne_kabel', socken: 'panne_socken',
   rohr: 'panne_rohr', teller: 'panne_teller', katze: 'panne_katze', muell: 'panne_muell', buecher: 'panne_buecher', lampe: 'panne_lampe', schalter: 'panne_schalter',
@@ -33,15 +34,16 @@ const PANNE: Record<SpielArt, Klangname> = {
 const KRACH: Record<KrachArt, Klangname> = {
   ente: 'ente_quietscht', diele: 'diele_knarrt', glocke: 'gloeckchen', folie: 'folie_knallt', kruemel: 'kruemel_knirschen', dosen: 'dosen_fallen', klavier: 'klavier_klimpert', murmeln: 'murmeln_rollen',
 };
-/** Wie es klingt, wenn die Faust es trifft. */
-const BRUCH: Record<DingArt, Klangname> = {
-  tisch: 'holz_bricht', bett: 'holz_bricht', bank: 'holz_bricht', hocker: 'holz_bricht', karton: 'pappe_reisst', papier: 'pappe_reisst', zeitung: 'pappe_reisst',
-  busch: 'pappe_reisst', schuh: 'stoff_platzt', kissen: 'stoff_platzt', tasse: 'tasse_zerspringt',
-};
-/** Wie es klingt, wenn jemand hineinschlüpft oder heraus. */
-const VERSTECK: Record<DingArt, Klangname> = {
-  busch: 'versteck_laub', papier: 'versteck_papier', zeitung: 'versteck_papier', karton: 'versteck_pappe', schuh: 'versteck_stoff', kissen: 'versteck_stoff',
-  tasse: 'versteck_tasse', tisch: 'versteck_moebel', bett: 'versteck_moebel', bank: 'versteck_moebel', hocker: 'versteck_moebel',
+/** Woraus die Dinge sind, und wie es klingt: Das erste, wenn die Faust es trifft, das zweite, wenn jemand hineinschlüpft oder heraus. */
+const STOFF: Record<DingArt, readonly [bruch: Klangname, versteck: Klangname]> = {
+  hocker: ['holz_bricht', 'versteck_moebel'], bank: ['holz_bricht', 'versteck_moebel'], tablett: ['holz_bricht', 'versteck_moebel'],
+  karton: ['pappe_reisst', 'versteck_pappe'], schachtel: ['pappe_reisst', 'versteck_pappe'], klorolle: ['pappe_reisst', 'versteck_pappe'],
+  papier: ['pappe_reisst', 'versteck_papier'], zeitung: ['pappe_reisst', 'versteck_papier'], buch: ['pappe_reisst', 'versteck_papier'],
+  // Das Geflecht knackt wie Holz und raschelt wie der Busch.
+  korb: ['holz_bricht', 'versteck_laub'], busch: ['pappe_reisst', 'versteck_laub'],
+  schuh: ['stoff_platzt', 'versteck_stoff'], stiefel: ['stoff_platzt', 'versteck_stoff'], pantoffel: ['stoff_platzt', 'versteck_stoff'], kissen: ['stoff_platzt', 'versteck_stoff'],
+  tasche: ['stoff_platzt', 'versteck_stoff'], socke: ['stoff_platzt', 'versteck_stoff'], muetze: ['stoff_platzt', 'versteck_stoff'],
+  tasse: ['tasse_zerspringt', 'versteck_tasse'], topf: ['blech_beult', 'versteck_tasse'],
 };
 /** Trifft sie vieles auf einmal, klingen davon höchstens so viele Arten: Mehr wäre nur noch Rauschen. */
 const BRUECHE = 2;
@@ -51,15 +53,14 @@ export const ZUORDNUNG: Zuordnung = {
   fehlgriff: (e) => (e.ranken ? 'ranken_halten' : 'fehlgriff'),
   gegriffen: 'gegriffen',
   entwischt: 'entwischt',
-  imGlas: 'glas_zu',
+  imKarton: (e) => (e.zugeklebt ? ['karton_rein', 'klebeband'] : 'karton_rein'),
   behalten: 'haustier',
-  befreit: 'befreit',
-  dingHoch: (e) => (istKarton(e.ding) ? 'karton_hoch' : 'moebel_hoch'),
-  dingHin: (e) => (istKarton(e.ding) ? 'karton_hin' : 'moebel_hin'),
+  dingHoch: (e) => (ausPappe(e.ding) ? 'karton_hoch' : 'moebel_hoch'),
+  dingHin: (e) => (ausPappe(e.ding) ? 'karton_hin' : 'moebel_hin'),
   dingWeg: 'weggeweht',
   sprung: 'sprung',
   landung: 'landung',
-  schlupf: (e) => VERSTECK[DINGE[e.ding]?.art as DingArt],
+  schlupf: (e) => STOFF[DINGE[e.ding]?.art as DingArt]?.[1],
   durchgang: (e) => DURCHGANG[DURCHGAENGE[e.durchgang]?.art as DurchgangArt],
   knackZug: (e) => (e.gut ? 'knack_gut' : 'knack_fehler'),
   riegel: 'riegel',
@@ -76,12 +77,10 @@ export const ZUORDNUNG: Zuordnung = {
   krach: (e) => KRACH[KRACHMACHER[e.stelle]?.art as KrachArt],
   laerm: 'laerm',
   streich: 'streich',
-  riss: (e) => (e.gut ? 'glas_riss' : 'glas_daneben'),
   ausbruch: 'ausbruch',
   entkommen: 'entkommen',
   schlagAnlauf: 'schlag_anlauf',
-  // Die Wände des kleinen Hauses sind aus Pappe.
-  schlag: ({ dinge, waende }) => ['einschlag', ...[...new Set<Klangname>([...waende.map((): Klangname => 'pappe_reisst'), ...dinge.flatMap((nr) => (DINGE[nr] ? [BRUCH[DINGE[nr].art]] : []))])].slice(0, BRUECHE)],
+  schlag: ({ dinge }) => ['einschlag', ...[...new Set(dinge.flatMap((nr) => (DINGE[nr] ? [STOFF[DINGE[nr].art][0]] : [])))].slice(0, BRUECHE)],
   geworfen: 'geworfen',
   panne: (e) => PANNE[e.spiel],
   behoben: (e, u) => (u.rolle === 'alien' ? { stumm: 'Sein Minispiel hat im selben Augenblick schon gejubelt.' } : 'behoben'),

@@ -26,7 +26,7 @@ describe('Ins Versteck schlüpfen', () => {
     expect(name('busch', false)).toBe('springt_hinein');
     expect(name('schuh', true)).toBe('klettert_heraus');
     expect(name('karton', false)).toBe('hebt_hinein');
-    expect(name('tisch', false)).toBe('rutscht_hinein');
+    expect(name('bank', false)).toBe('rutscht_hinein');
     // Fehlt die Angabe (altes Bild aus dem Verlauf), läuft die Figur einfach weiter.
     expect(haltungAus({ zustand: 'schluepft', tempo: 4, amBoden: true }).name).toBe('laeuft');
     for (const d of DINGE) for (const raus of [false, true]) expect(schlupfhaltung(d.nr, raus)).toMatch(/^(springt|klettert|hebt|rutscht)_(hinein|heraus)$/);

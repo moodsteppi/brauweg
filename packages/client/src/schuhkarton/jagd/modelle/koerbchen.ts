@@ -12,7 +12,7 @@ import { kreis, type Haus } from './formen';
 
 const SOFA = MOEBEL.find((m) => m.art === 'riesensofa')!, HOCH = SOFA.y;
 /** Zwischen den Armlehnen sind 8,5 m frei: So groß passen fünf nebeneinander, jedes zweite ein Stück weiter hinten. */
-const MASS = 0.78, platz = (i: number): Punkt3 => ({ x: SOFA.x + (i - 2) * 1.7, y: HOCH + 0.13, z: SOFA.z + (i % 2 ? 0.78 : 1.12) });
+const MASS = 0.78, platz = (i: number): Punkt3 => ({ x: SOFA.x + (i - 2) * 1.7, y: HOCH + 0.13, z: SOFA.z + (i % 2 ? 0.18 : 0.52) });
 /** Je Mensch eines, in der Reihenfolge der Nummern. Auf der Sitzfläche vor den Rückenkissen. */
 export const KOERBCHEN: Readonly<Record<MenschId, Punkt3>> = { 0: platz(0), 1: platz(1), 2: platz(2), 3: platz(3), 4: platz(4) };
 const POLSTER = ['#d8743f', '#3f8fb0', '#7a9a3c', '#5c63a8', '#d9a532'] as const;

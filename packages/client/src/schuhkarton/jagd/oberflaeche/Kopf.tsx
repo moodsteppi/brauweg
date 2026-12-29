@@ -1,15 +1,15 @@
-/** Oben im Bild: ein Schild mit Zeit, Leben, Schlüsseln, zugleich das Menü, und wer gerade im Glas sitzt, draußen oder ein Haustier ist. */
+/** Oben im Bild: ein Schild mit Zeit, Leben, Schlüsseln, zugleich das Menü, und wer gerade im Schuhkarton sitzt, draußen oder ein Haustier ist. */
 import { useSyncExternalStore, type PointerEvent, type ReactNode } from 'react';
 
 import type { MenschId, Rolle } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { GLASWERTE } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { KARTONWERTE } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { t } from '../../../i18n';
 import { tf } from '../../../i18n/einsetzen';
 import { abonniere, holeEinstellungen, setzeEinstellungen } from '../../../klang';
 import { beimDruck } from '../../oberflaeche/druck';
 import { fuehle, kannVibrieren, setzeVibration } from '../../oberflaeche/fuehlbar';
-import { Gesicht, Glasbild, Haustierbild, Lebenbild, Menuebild, Pfeilbild, Rausbild, Schluesselbild, Werkzeugbild } from './Bilder';
+import { Gesicht, Haustierbild, Kartonbild, Lebenbild, Menuebild, Rausbild, Schluesselbild, Werkzeugbild } from './Bilder';
 import type { Andere, Bedarf, Lage } from './lage';
 import { nurHier, Steuerungswahl } from './Steuerungswahl';
 import { andererSatz, lebenSatz, uhrzeit, werkzeugName } from './texte';
@@ -21,7 +21,7 @@ export function Stand({ lage, offen, onMenue }: { lage: Lage; offen: boolean; on
     <button type="button" className="skj-stand" data-endspurt={endspurt || undefined} aria-expanded={offen} aria-label={`${satz}. ${t('schuhkarton.spiel.menue')}`} {...beimDruck(onMenue)}>
       <Menuebild /><b role="timer">{zeit}</b>
       <span className="skj-schluessel" data-alle={da >= noetig || undefined}><Schluesselbild />{Math.min(da, noetig)}/{noetig}</span>
-      {leben !== null && <span className="skj-leben" data-leben={leben}>{Array.from({ length: GLASWERTE.leben }, (_, i) => <Lebenbild key={i} da={i < leben} />)}</span>}
+      {leben !== null && <span className="skj-leben" data-leben={leben}>{Array.from({ length: KARTONWERTE.leben }, (_, i) => <Lebenbild key={i} da={i < leben} />)}</span>}
     </button>
   );
 }
@@ -40,7 +40,7 @@ export function AndereReihe({ andere, name }: { andere: readonly Andere[]; name:
     <div className="skj-andere" data-reihen={andere.length}>
       {andere.map((a) => (
         <p key={a.id} data-lage={a.lage} role="img" aria-label={andererSatz(a, name(a.id))}>
-          <Gesicht id={a.id} />{a.lage === 'glas' ? <Glasbild /> : a.lage === 'raus' ? <Haustierbild /> : <Rausbild />}{a.grad !== null && <Pfeilbild grad={a.grad} />}
+          <Gesicht id={a.id} />{a.lage === 'karton' ? <Kartonbild /> : a.lage === 'raus' ? <Haustierbild /> : <Rausbild />}
         </p>
       ))}
     </div>

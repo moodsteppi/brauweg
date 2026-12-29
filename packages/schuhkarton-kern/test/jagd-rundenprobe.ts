@@ -2,19 +2,19 @@
  * Kein Test, sondern das Werkzeug für jagd-ganze-runde.test.ts und jagd-wilde-runde.test.ts: ganze Runden aus lauter echten Teilen, nichts
  * ausgetauscht, nichts versetzt, gehandelt wird nur über handeln(). Zwei Dateien, damit sie nebeneinander laufen: Ein Bot denkt gründlich, eine Runde kostet Sekunden.
  *
- * Zwei Arten. Mit Bots wird gespielt, wie man es soll: horchen, stillhalten, sich verstecken, knacken, Dinge umstellen, fangen, befreien, entkommen. In den wilden drückt jeder
+ * Zwei Arten. Mit Bots wird gespielt, wie man es soll: horchen, stillhalten, sich verstecken, knacken, Dinge umstellen, fangen, ausbrechen, entkommen. In den wilden drückt jeder
  * Sitz abwechselnd Unsinn und lässt den Bot weiterspielen; das kommt an Stellen, an die kein Bot geht. In beiden gilt nach jedem Takt dasselbe (pruefeTakt).
  * Scheitert etwas, nennt die Meldung Startwert und Takt; damit läuft die Runde genauso noch einmal.
  *
  * Andere Startwerte: FANGJAGD_AB=61 FANGJAGD_RUNDEN=20 (je Besetzung).
  */
 import assert from 'node:assert/strict';
-import { DURCHGAENGE, GLASMASS, KAESTEN, festmacher } from '../src/jagd/arena.js';
+import { DURCHGAENGE, KAESTEN, festmacher } from '../src/jagd/arena.js';
 import { menschSchritt, wirdGefuehrt } from '../src/jagd/bewegung.js';
 import type { Runde } from '../src/jagd/runde.js';
 import { istWeg } from '../src/jagd/sicht.js';
 import type { Aktion, DingStand, DurchgangArt, Ereignis, EreignisInhalt, Flaeche, Mensch, Menschenzahl, MenschId, Sicht } from '../src/jagd/typen.js';
-import { DT, DURCHGANG, GARTENWERTE, GLASWERTE, RUNDE, zahlenFuer } from '../src/jagd/werte.js';
+import { DT, DURCHGANG, GARTENWERTE, KARTONWERTE, RUNDE, zahlenFuer } from '../src/jagd/werte.js';
 import { zufallAus } from '../src/zufall.js';
 import { E, falschGestellt, fehlerhaft, runde } from './jagd-hilfe.js';
 
@@ -30,7 +30,6 @@ const DARF_WEG: ReadonlySet<EreignisInhalt['art']> = new Set(['panne', 'behoben'
 
 function pruefeAbwesend(s: Sicht, wo: string): void {
   assert.deepEqual([s.menschen, s.zusatz], [[], {}], `${wo}: Das Alien ist weg und sieht etwas`);
-  assert.ok(s.glaeser.every((g) => g.insassen.length === 0 && g.fortschritt === 0), `${wo}: Gläser`);
   assert.ok(s.durchgaenge.every((d) => d.fortschritt === 0 && d.auf === 0 && (!DURCHGAENGE[d.nr]!.hinaus || d.zustand !== 'offen')), `${wo}: Ausgänge`);
   assert.ok(s.kaesten.every((k) => k.fortschritt === 0 && k.auf === 0 && k.zustand !== 'offen') && s.spuren.every((p) => p === null), `${wo}: Kästchen und Spuren`);
   const { traegt, anlauf, haelt, schlag } = s.alien;
@@ -39,28 +38,26 @@ function pruefeAbwesend(s: Sicht, wo: string): void {
 }
 
 function pruefeZahlen(r: Runde, wo: string): void {
-  const { alien, menschen, glaeser, durchgaenge, kaesten, schluessel, dinge } = r.welt;
+  const { alien, menschen, durchgaenge, kaesten, schluessel, dinge } = r.welt;
   const anteil = (n: number, was: string): void => assert.ok(n >= 0 && n <= 1 + EPS, `${wo}: ${was} ist ${n}`);
   for (const f of menschen) {
     anteil(f.zappeln, 'Zappeln');
-    assert.ok(Number.isInteger(f.faenge) && f.faenge >= 0 && f.faenge <= GLASWERTE.leben, `${wo}: ${f.faenge} Fänge`);
+    assert.ok(Number.isInteger(f.faenge) && f.faenge >= 0 && f.faenge <= KARTONWERTE.leben, `${wo}: ${f.faenge} Fänge`);
   }
-  for (const g of glaeser) {
-    anteil(g.fortschritt, 'Glas');
-    assert.deepEqual(menschen.filter((f) => f.imGlas === g.nr).map((f) => f.id).sort(), [...g.insassen].sort(), `${wo}: Glas ${g.nr}`);
-  }
+  // Aus dem Schuhkarton führt immer genau ein Weg, offen oder noch zu: Niemand sitzt je ohne Ausweg fest.
+  assert.equal(durchgaenge.filter((d) => DURCHGAENGE[d.nr]!.karton && d.zustand !== 'zu').length, 1, `${wo}: Schuhkarton`);
   for (const [art, staende] of [['ausgang', durchgaenge], ['kasten', kaesten]] as const) for (const d of staende) {
     anteil(d.fortschritt, `${art} ${d.nr}`);
     assert.ok(d.auf <= d.riegel, `${wo}: ${art} ${d.nr} hat ${d.auf} von ${d.riegel} Riegeln auf`);
-    // Wen die Hand eben gepackt hat, der knackte in diesem Takt noch.
-    for (const f of menschen) assert.equal(d.knackt.includes(f.id) && !wirdGefuehrt(f), f.tutAn?.art === art && f.tutAn.nr === d.nr, `${wo}: Mensch ${f.id} an ${art} ${d.nr}`);
+    // Wen die Hand eben gepackt oder die Faust umgeworfen hat, der knackte in diesem Takt noch.
+    for (const f of menschen) assert.equal(d.knackt.includes(f.id) && !wirdGefuehrt(f) && f.liegt <= 0, f.tutAn?.art === art && f.tutAn.nr === d.nr, `${wo}: Mensch ${f.id} an ${art} ${d.nr}`);
     if (d.zustand !== 'verriegelt' && d.zustand !== 'zu') assert.equal(d.knackt.length, 0);
   }
   assert.equal(durchgaenge.filter((d) => DURCHGAENGE[d.nr]!.hinaus && d.zustand !== 'zu').length, DURCHGANG.offenHaus);
   // Jeder Schlüssel stammt aus genau einem Kästchen, und ohne alle ist kein Riegel an einem Ausgang auf.
   assert.equal(kaesten.filter((k) => k.zustand === 'offen').length, schluessel.da, `${wo}: Schlüssel`);
   assert.equal(kaesten.filter((k) => k.zustand !== 'leer').length, zahlenFuer(menschen.length as Menschenzahl).kaesten);
-  if (schluessel.da < schluessel.noetig) assert.ok(durchgaenge.every((d) => d.auf === 0), `${wo}: Ein Ausgang geht ohne Schlüssel auf`);
+  if (schluessel.da < schluessel.noetig) assert.ok(durchgaenge.every((d) => d.auf === 0 || DURCHGAENGE[d.nr]!.karton), `${wo}: Ein Ausgang geht ohne Schlüssel auf`);
   assert.ok(alien.griffPause >= 0, `${wo}: Pausen`);
   // In der Hand ist immer nur eins: ein Mensch oder ein Ding.
   assert.ok(!(alien.haelt && alien.traegt), `${wo}: Hand`);
@@ -81,10 +78,7 @@ const kommtWeg = (f: Mensch, fest: readonly Flaeche[], dinge: readonly DingStand
 function pruefeMenschen(r: Runde, vorher: readonly Flaeche[], fest: readonly Flaeche[], wo: string): void {
   for (const f of r.welt.menschen) {
     if (f.ort !== 'haus') continue;
-    if (wirdGefuehrt(f)) {
-      if (f.imGlas !== null) assert.ok(Math.hypot(f.x - r.welt.glaeser[f.imGlas]!.x, f.z - r.welt.glaeser[f.imGlas]!.z) < GLASMASS.radius, `${wo}: Mensch ${f.id} nicht in seinem Glas`);
-      continue;
-    }
+    if (wirdGefuehrt(f)) continue;
     // Hinaus in den Garten und hinunter in die Tunnel geht es nur durch einen Durchgang, in eine Wand oder in die Erde nie.
     const fehler = fehlerhaft(f, [], vorher);
     assert.equal(fehler, null, `${wo}: Mensch ${f.id} ${fehler}`);
@@ -129,7 +123,7 @@ export function spiele(menschen: Menschenzahl, startwert: number, bots: boolean)
   assert.ok(welt.ergebnis, `Startwert ${startwert}: ohne Ergebnis`);
   const frei = welt.menschen.filter((f) => f.ort === 'frei').length;
   assert.equal(welt.ergebnis.sieger, frei * 2 > welt.menschen.length ? 'menschen' : frei * 2 === welt.menschen.length ? 'unentschieden' : 'alien', 'Die Mehrheit entscheidet');
-  for (const f of welt.menschen) assert.equal(f.ort === 'raus', f.faenge >= GLASWERTE.leben, `Mensch ${f.id}: ${f.faenge} Fänge, ${f.ort}`);
+  for (const f of welt.menschen) assert.equal(f.ort === 'raus', f.faenge >= KARTONWERTE.leben, `Mensch ${f.id}: ${f.faenge} Fänge, ${f.ort}`);
   return { ...b, sieger: welt.ergebnis.sieger!, grund: welt.ergebnis.grund, dauer: welt.zeit };
 }
 
@@ -144,12 +138,12 @@ function wilde(r: Runde, startwert: number): () => void {
       let a: Aktion;
       if (s.rolle === 'alien') {
         // Meist dorthin, wo jemand ist, und dann eine Weile gehalten: Ins Leere gegriffen wird auch so genug.
-        const ziel = welt.menschen[Math.floor(zufall() * welt.menschen.length)]!, glas = welt.glaeser[Math.floor(zufall() * welt.glaeser.length)]!, hin = welt.alien.traegt ? glas : ziel;
+        const ziel = welt.menschen[Math.floor(zufall() * welt.menschen.length)]!, hin = welt.alien.traegt ? { x: 21 + zufall() * 8, z: 32 + zufall() * 5 } : ziel;
         a = w < 0.35 ? { art: 'hand', x: hin.x, z: hin.z } : w < 0.65 ? { art: 'greifen', x: hin.x, z: hin.z } : w < 0.75 ? { art: 'schlag' } : w < 0.78 ? { art: 'horchen' } : w < 0.8 ? { art: 'reparieren', spiel: welt.alien.pannen[0]?.spiel ?? 'suppe' }
           : { art: w < 0.9 ? 'hand' : 'greifen', x: zufall() * 78 - 5, z: zufall() * 56 - 5 };
       } else {
         const f = welt.menschen.find((x) => x.sitz === s.nr)!, kasten = KAESTEN[Math.floor(zufall() * KAESTEN.length)]!;
-        a = w < 0.25 ? { art: 'tun' } : w < 0.35 ? { art: 'zappeln' } : w < 0.5 ? { art: 'knack', nr: (f.knack?.nr ?? 0) + 1, zug: { spiel: 'hebel', seite: zufall() < 0.5 ? 'links' : 'rechts', um: welt.zeit } }
+        a = w < 0.25 ? { art: 'tun' } : w < 0.35 ? { art: 'zappeln' } : w < 0.5 ? { art: 'knack', nr: (f.knack?.nr ?? 0) + 1, zug: zufall() < 0.5 ? { spiel: 'schloss', um: welt.zeit } : { spiel: 'latten', nr: Math.floor(zufall() * 4), um: welt.zeit } }
           : w < 0.7 ? { art: 'laufen', x: (kasten.x - f.x) / 9, z: (kasten.z - f.z) / 9, springen: zufall() < 0.4 } : { art: 'laufen', x: zahl(), z: zahl(), springen: zufall() < 0.4 };
       }
       r.handeln(s.nr, a);

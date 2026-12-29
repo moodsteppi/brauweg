@@ -2,7 +2,7 @@
 /** Der Spielablauf gegen den echten Regelkern, vor allem das Weggehen und Wiederkommen des Alien. */
 import { describe, expect, it } from 'vitest';
 
-import { DINGE, STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DINGE, raumBei, STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import type { Aktion, EreignisSicht, Punkt, Sicht, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
@@ -30,8 +30,8 @@ function spiele(sitz: 0 | 1) {
 
 type Spiel = ReturnType<typeof spiele>;
 const stufe = (s: Spiel): string | undefined => s.r.welt.alien.pflicht?.stufe;
-/** Der Anpfiff ist vorbei, das Alien steht mitten im Wohnzimmer. */
-function imWohnzimmer(sitz: 0 | 1 = 0, hand: Punkt = { x: 27, z: 34 }): Spiel {
+/** Der Anpfiff ist vorbei, die Hand ist mitten im Wohnzimmer, links vom Schuhkarton. */
+function imWohnzimmer(sitz: 0 | 1 = 0, hand: Punkt = { x: 12, z: 34 }): Spiel {
   const s = spiele(sitz);
   s.bis(() => stufe(s) === undefined);
   Object.assign(s.r.welt.alien, { hand: { ...hand, y: ALIEN.schweben }, handZiel: { ...hand } });
@@ -115,32 +115,55 @@ describe('Das Alien repariert', () => {
 describe('Greifen und schlagen', () => {
   it('je Tipp genau ein Griff, dorthin, wo getippt wurde; Ziehen schickt nie einen', () => {
     const s = imWohnzimmer();
-    for (let i = 0; i < 20; i++) { s.a.fuehre({ x: 27 + i * 0.1, z: 34 }); s.takt(); }
+    for (let i = 0; i < 20; i++) { s.a.fuehre({ x: 12 + i * 0.1, z: 34 }); s.takt(); }
     expect(new Set(s.gesendet.map((a) => a.art))).toEqual(new Set(['hand']));
     s.gesendet.length = 0;
-    s.a.greife({ x: 29.123, z: 35 });
+    s.a.greife({ x: 14.123, z: 35 });
     for (let i = 0; i < 20; i++) s.takt();
-    expect(s.gesendet).toEqual([{ art: 'greifen', x: 29.12, z: 35 }]);
+    expect(s.gesendet).toEqual([{ art: 'greifen', x: 14.12, z: 35 }]);
   });
   it('ein Tipp auf einen Menschen fängt ihn, der nächste stellt ihn dort ab', () => {
     const s = imWohnzimmer(), { alien } = s.r.welt;
-    stell(s, { x: 29, z: 35 }); s.takt();
-    s.a.greife({ x: 29, z: 35 });
+    stell(s, { x: 14, z: 35 }); s.takt();
+    s.a.greife({ x: 14, z: 35 });
     s.bis(() => alien.traegt !== null); s.takt();
     expect(s.a.haeltEtwas).toBe(true);
     for (let i = 0; i < 6; i++) s.takt();
-    s.a.greife({ x: 25, z: 30 });
+    s.a.greife({ x: 10, z: 32 });
     s.bis(() => alien.traegt === null);
     const m = s.r.welt.menschen[0]!;
-    expect(Math.hypot(m.x - 25, m.z - 30)).toBeLessThan(1);
+    expect(Math.hypot(m.x - 10, m.z - 32)).toBeLessThan(1);
     expect(s.gesendet.filter((a) => a.art === 'greifen')).toHaveLength(2);
+  });
+  it('der große Knopf greift, wo die Hand ist: wen der Kreis dort erreicht, sonst ins Leere, und mit voller Hand stellt er dort ab', () => {
+    const s = imWohnzimmer(), { alien, menschen: [m] } = s.r.welt, griffe = (): Aktion[] => s.gesendet.filter((a) => a.art === 'greifen');
+    s.a.fuehre({ x: 12, z: 34 });
+    // Gerade noch außerhalb: Der Knopf sucht niemanden, der weiter weg steht.
+    stell(s, { x: 12 + ALIEN.griffWeite + 0.4, z: 34 }); for (let i = 0; i < 40; i++) s.takt();
+    s.a.greifeHier();
+    expect(griffe()).toEqual([{ art: 'greifen', x: expect.closeTo(12, 1), z: expect.closeTo(34, 1) }]);
+    s.bis(() => alien.griffPause > 0); expect(alien.traegt).toBeNull();
+    s.bis(() => alien.griffPause <= 0);
+    stell(s, { x: 12 + ALIEN.griffWeite - 0.4, z: 34 }); s.takt();
+    s.a.greifeHier();
+    s.bis(() => alien.traegt !== null);
+    s.a.fuehre({ x: 10, z: 32 }); for (let i = 0; i < 30; i++) s.takt();
+    s.a.greifeHier();
+    s.bis(() => alien.traegt === null);
+    expect(griffe()).toHaveLength(3); expect(Math.hypot(m!.x - 10, m!.z - 32)).toBeLessThan(1);
+  });
+  it('der große Knopf ist stumm, solange die Hand fort ist', () => {
+    const s = spiele(0);
+    s.takt(); expect(stufe(s)).toBeDefined();
+    s.a.greifeHier();
+    expect(s.gesendet).toEqual([]);
   });
   it('die Hand auf dem Schirm steht beim Zuschlagen still und bleibt beim Server', () => {
     const s = imWohnzimmer(), { alien } = s.r.welt;
     // Der Test hat die Hand versetzt; auf dem Schirm läuft sie erst noch dorthin.
-    s.a.fuehre({ x: 27, z: 34 }); for (let i = 0; i < 15; i++) s.takt();
+    s.a.fuehre({ x: 12, z: 34 }); for (let i = 0; i < 15; i++) s.takt();
     s.a.schlage();
-    s.a.fuehre({ x: 31, z: 40 });
+    s.a.fuehre({ x: 16, z: 40 });
     s.bilder.length = 0;
     for (let i = 0; i < Math.floor(SCHLAG.anlauf / DT); i++) s.takt();
     for (const b of s.bilder) expect(Math.hypot(b.hand!.x - alien.hand.x, b.hand!.z - alien.hand.z)).toBeLessThan(0.3);
@@ -158,7 +181,7 @@ describe('Eingaben', () => {
   });
 
   it('durch einen Busch: Der Satz hinein und der heraus werden je einmal gemeldet, sofort, und die Figur bleibt beim Server', () => {
-    const s = imWohnzimmer(1), m = s.r.welt.menschen[0]!, busch = DINGE[13]!, gemeldet: EreignisSicht[] = [];
+    const s = imWohnzimmer(1), m = s.r.welt.menschen[0]!, busch = DINGE.find((d) => d.art === 'busch' && raumBei(d.x, d.z) === 'kueche')!, gemeldet: EreignisSicht[] = [];
     stell(s, { x: busch.x - 3, z: busch.z });
     for (let i = 0; i < 10; i++) s.takt();
     s.a.beiEreignis = (e) => { if (e.art === 'schlupf') gemeldet.push(e); };
@@ -172,7 +195,7 @@ describe('Eingaben', () => {
     }
     expect(server).toBe(true);
     expect(saetze * DT).toBeGreaterThanOrEqual(SCHLUPF.dauer);
-    expect(gemeldet.map((e) => (e.art === 'schlupf' ? [e.ding, e.raus] : null))).toEqual([[13, false], [13, true]]);
+    expect(gemeldet.map((e) => (e.art === 'schlupf' ? [e.ding, e.raus] : null))).toEqual([[busch.nr, false], [busch.nr, true]]);
   });
 
   it('in der Hand heißt Springen zappeln, und schneller als erlaubt zählt nicht', () => {
@@ -187,9 +210,9 @@ describe('Eingaben', () => {
 
   it('vom Schlag umgeworfen: Die eigene Figur fliegt und liegt wie beim Server, und erst danach läuft sie wieder', () => {
     const s = imWohnzimmer(1), m = s.r.welt.menschen[0]!, { alien } = s.r.welt;
-    stell(s, { x: 29, z: 34 });
+    stell(s, { x: 14, z: 34 });
     for (let i = 0; i < 10; i++) s.takt();
-    s.a.richtung = () => ({ x: 1, z: 0 });
+    s.a.richtung = () => ({ x: -1, z: 0 });
     s.r.handeln(0, { art: 'schlag' });
     s.bis(() => m.liegt > 0 && !alien.schlag);
     s.takt();

@@ -17,9 +17,6 @@ export const hinweisSatz = (h: Hinweis): string => (h.text === 'kaputt' && h.spi
 export const uhrzeit = (sekunden: number): string => `${Math.floor(sekunden / 60)}:${String(sekunden % 60).padStart(2, '0')}`;
 export const lebenSatz = (n: number): string => tn('schuhkarton.jagd.leben', n);
 
-export const richtungSatz = (grad: number): string => t(`schuhkarton.jagd.richtung.${(['vorn', 'rechts', 'hinten', 'links'] as const)[Math.round(grad / 90) % 4]!}`);
-export const zielSatz = ({ art, grad, weit }: Ziel): string => `${t(`schuhkarton.jagd.ziel.${art}`)}: ${richtungSatz(grad)}, ${tf('schuhkarton.jagd.meter', { n: weit })}`;
-export function andererSatz({ lage, grad }: Andere, name: string): string {
-  const satz = tf(`schuhkarton.jagd.andere.${lage}`, { name });
-  return grad === null ? satz : `${satz}, ${richtungSatz(grad)}`;
-}
+const richtungSatz = (grad: number): string => t(`schuhkarton.jagd.richtung.${(['vorn', 'rechts', 'hinten', 'links'] as const)[Math.round(grad / 90) % 4]!}`);
+export const zielSatz = ({ art, grad, weit, hinauf }: Ziel): string => `${t(`schuhkarton.jagd.ziel.${art}`)}: ${richtungSatz(grad)}, ${tf('schuhkarton.jagd.meter', { n: weit })}${hinauf ? `, ${t('schuhkarton.jagd.ziel.oben')}` : ''}`;
+export const andererSatz = ({ lage }: Andere, name: string): string => tf(`schuhkarton.jagd.andere.${lage}`, { name });

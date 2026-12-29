@@ -3,7 +3,7 @@ import type { Woerterbuch } from '../woerterbuch';
 /** Englische Texte, Bereich „schuhkarton“. */
 export default {
   // Eingang
-  'schuhkarton.vorrede': 'A giant alien is grabbing for you. Get out of the little house, find the keys and run!',
+  'schuhkarton.vorrede': 'A giant alien is grabbing for you. Get out of the shoebox, find the keys and run!',
   'schuhkarton.nichtHier': 'Shoebox is not available here yet.',
   'schuhkarton.titel': 'Shoebox',
   'schuhkarton.startseite': 'Back to the home page',

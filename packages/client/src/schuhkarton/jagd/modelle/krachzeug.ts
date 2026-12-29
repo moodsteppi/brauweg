@@ -89,7 +89,7 @@ const BAU: Readonly<Record<KrachArt, Bau>> = {
     const n = ecken > 6 ? 7 : 5;
     for (let i = 0; i < n; i++) {
       const w = i * 2.4 + z() * 0.5, r = (lang / 2) * (i === 0 ? 0 : 0.4 + 0.5 * z()), g = 0.1 + z() * 0.045;
-      k.bei(lage(Math.cos(w) * r, g, Math.sin(w) * r), () => k.kugel(g, Math.max(6, ecken - 2), { ...papp(BUNT[i % 5]!, 1.2), licht: [0.15, 0.25] }));
+      k.bei(lage(Math.cos(w) * r, g, Math.sin(w) * r), () => k.kugel(g, 6, { ...papp(BUNT[i % 5]!, 1.2), licht: [0.15, 0.25] }));
     }
   },
 };

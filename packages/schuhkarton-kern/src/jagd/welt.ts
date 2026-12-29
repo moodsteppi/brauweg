@@ -2,7 +2,7 @@
  * Eine neue Welt anlegen und die Handgriffe, die mehrere Regelteile brauchen. Was hier steht, soll kein Regelteil noch einmal
  * selbst schreiben.
  */
-import { DINGE, DURCHGAENGE, GLAESER, KAESTEN, STARTPLAETZE, STATIONEN, WAENDE, drinnen, istVerdeckt, untenDrin } from './arena.js';
+import { DINGE, DURCHGAENGE, KAESTEN, STARTPLAETZE, STATIONEN, drinnen, istVerdeckt, untenDrin } from './arena.js';
 import { fallenLassen, neueLauffigur } from './bewegung.js';
 import type { Kontext, Mensch, Menschenzahl, MenschId, Punkt, Punkt3, Sitz, Welt } from './typen.js';
 import { ALIEN, MENSCH, RUNDE, SCHLAG, SPUR, zahlenFuer } from './werte.js';
@@ -15,7 +15,7 @@ export function neueWelt(sitze: readonly Sitz[]): Welt {
     uhr: { phase: 'spiel', rest: RUNDE.dauer, dauer: RUNDE.dauer, frisch: false },
     menschen: sitze.flatMap((s): Mensch[] => (s.mensch === null ? [] : [{
       ...neueLauffigur(STARTPLAETZE[s.mensch]!),
-      id: s.mensch, sitz: s.nr, ort: 'haus', tutAn: null, knack: null, faenge: 0, imGlas: null, imGlasSeit: 0, glasspiel: null, zappeln: 0,
+      id: s.mensch, sitz: s.nr, ort: 'haus', tutAn: null, knack: null, faenge: 0, zappeln: 0,
       unangreifbarBis: 0, deckungSeit: null, verdeckt: false, sohle: 0, lautBis: 0,
     }])),
     alien: {
@@ -24,16 +24,14 @@ export function neueWelt(sitze: readonly Sitz[]): Welt {
       hand: { ...STATIONEN.fliege, y: ALIEN.schweben }, handZiel: { ...STATIONEN.fliege }, griff: null, ablage: null, anlauf: null, traegt: null,
       haelt: null, schlag: null, griffPause: 0, schlagPause: 0, horchPause: 0, horcht: null, fehlgriffBis: 0, wehtBis: 0, schlagBis: 0, pannen: [], pflicht: null,
     },
-    glaeser: GLAESER.map((g) => ({ nr: g.nr, x: g.x, z: g.z, insassen: [], befreier: [], fortschritt: 0, risse: 0 })),
-    // Welcher Ausgang diese Runde vernagelt ist, würfelt durchgang.ts.
-    durchgaenge: DURCHGAENGE.map((d) => ({ nr: d.nr, zustand: d.hinaus ? 'verriegelt' : 'offen', riegel: d.hinaus ? riegel : 0, auf: 0, fortschritt: 0, knackt: [], entdeckt: !d.hinaus })),
+    // Welcher Ausgang diese Runde vernagelt ist, würfelt durchgang.ts, und welcher Weg aus dem Schuhkarton führt, karton.ts.
+    durchgaenge: DURCHGAENGE.map((d) => ({ nr: d.nr, zustand: d.hinaus ? 'verriegelt' : d.karton ? 'zu' : 'offen', riegel: d.hinaus ? riegel : 0, auf: 0, fortschritt: 0, knackt: [], entdeckt: !d.hinaus })),
     // In welchen einer ist, würfelt kasten.ts.
     kaesten: KAESTEN.map((x) => ({ nr: x.nr, zustand: 'zu', riegel: kastenRiegel, auf: 0, fortschritt: 0, knackt: [] })),
     schluessel: { da: 0, noetig: schluessel },
     // Welche es braucht und wo sie liegen, würfelt erkunden.ts.
     werkzeuge: [],
     dinge: DINGE.map((d) => ({ nr: d.nr, x: d.x, z: d.z, lage: 'steht', von: { x: d.x, z: d.z }, seit: 0 })),
-    waende: WAENDE.map(() => 0),
     krater: [],
     spuren: Array.from({ length: SPUR.plaetze }, () => null),
     ergebnis: null,
@@ -53,16 +51,16 @@ export function deckungPruefen(welt: Welt, f: Mensch): void {
 
 // ---------------------------------------------------------------- Menschen
 
-/** Bricht alles ab, woran die Figur gerade ist: Hochziehen, Durchgang, Befreien, Knacken. */
+/** Bricht alles ab, woran die Figur gerade ist: Hochziehen, Durchgang, Knacken. */
 export function loesen(f: Mensch): void {
   f.tutAn = null;
   f.knack = null;
   if (f.hochzug || f.klettert || f.gang) fallenLassen(f);
-  else if (f.zustand === 'befreit' || f.zustand === 'knackt' || f.schlupf) f.zustand = 'steht';
+  else if (f.zustand === 'knackt' || f.schlupf) f.zustand = 'steht';
   f.schlupf = null;
 }
 
-/** Setzt eine Figur stehend an einen Ort, zum Beispiel neben das offene Glas. Ob dort Platz ist, prüft der Aufrufer. */
+/** Setzt eine Figur stehend an einen Ort, zum Beispiel in den Schuhkarton. Ob dort Platz ist, prüft der Aufrufer. */
 export function versetze(f: Mensch, ort: Punkt3): void {
   loesen(f);
   const { sprungUnten } = f;

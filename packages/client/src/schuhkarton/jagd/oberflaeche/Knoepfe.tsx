@@ -70,13 +70,13 @@ function Sprungknopf({ onSpringen }: { onSpringen: (an: boolean) => void }): Rea
   );
 }
 
-export function MenschKnoepfe({ mensch: { tat, frei }, zug, onTun, onSpringen }: { mensch: Pick<MenschLage, 'tat' | 'frei'>; /** Fehlt in der Übung: Dort klettert niemand. */ zug?: () => Zug | null; onTun: () => void; onSpringen: (an: boolean) => void }): ReactNode {
+export function MenschKnoepfe({ mensch: { tat, frei }, zug, onTun, onSpringen }: { mensch: Pick<MenschLage, 'tat' | 'frei'>; zug: () => Zug | null; onTun: () => void; onSpringen: (an: boolean) => void }): ReactNode {
   return (
     <div className="skj-knoepfe">
       {hatKnopf(tat.art) && (
         <button key={tat.art} type="button" className="skj-gross skj-tun" data-tat={tat.art} data-tippen={istTippen(tat.art) || undefined} {...beimDruck(onTun)}>
           {tat.stand !== null && <Ring stand={tat.stand} />}
-          {tat.art === 'ziehen' && zug && <Zugring zug={zug} />}
+          {tat.art === 'ziehen' && <Zugring zug={zug} />}
           <TatBild art={tat.art} /><b>{tatName(tat.art)}</b><kbd>E</kbd>
         </button>
       )}

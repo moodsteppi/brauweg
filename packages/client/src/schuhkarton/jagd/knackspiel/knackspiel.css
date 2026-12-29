@@ -19,20 +19,14 @@
 
 /* Abbrechen sitzt über der Karte, rechts am Daumen und nie auf dem Spiel. Horcht das Alien, soll man ihn sofort finden. */
 .skk-ab { position: absolute; right: 4px; bottom: calc(100% + 9px); cursor: default; }
-.sk .skk .skk-ab button { display: flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 18px 0 13px; border-radius: 99px; font-size: 17px; font-weight: 900; }
+.sk .skk-ab button { position: relative; display: flex; align-items: center; gap: 8px; box-sizing: border-box; min-height: 46px; padding: 0 18px 0 13px; border-width: 3px; border-radius: 99px; background: var(--creme); font-size: 17px; font-weight: 900; touch-action: none; }
+.sk .skk-ab button:hover:not(:disabled) { background: var(--creme); }
+.sk .skk-ab button:active { transform: translateY(3px); }
 .sk .skk-ab .skj-bild { width: 17px; height: 17px; stroke-width: 7; }
-.sk .skk .skk-ab button[data-ruft], .sk .skk .skk-ab button[data-ruft]:hover:not(:disabled) { min-height: 58px; padding: 0 24px 0 18px; font-size: 21px; color: #fff; background: #a83a1c; animation: skk-ruft 0.32s ease-in-out infinite alternate; }
+.sk .skk-ab button[data-ruft], .sk .skk-ab button[data-ruft]:hover:not(:disabled) { min-height: 58px; padding: 0 24px 0 18px; font-size: 21px; color: #fff; background: #a83a1c; animation: skk-ruft 0.32s ease-in-out infinite alternate; }
 
-/* ------------------------------------------------ Schloss, Hebel */
+/* ------------------------------------------------ Schloss */
 .skk-verblasst { opacity: 0; animation: skk-verblasst 0.3s ease-out; }
-.skk-hebel { display: grid; grid-template-columns: 1fr 27% 1fr; gap: 8px; height: 100%; }
-.sk .skk button { position: relative; box-sizing: border-box; display: grid; place-items: center; min-width: 0; min-height: 0; padding: 0; border-width: 3px; border-radius: 18px; background: var(--creme); touch-action: none; }
-.sk .skk button:hover:not(:disabled) { background: var(--creme); }
-.sk .skk button:active { transform: translateY(3px); }
-.sk .skk button[data-dran], .sk .skk button[data-dran]:hover:not(:disabled) { background: var(--senf); }
-.sk .skk-pfeil { display: block; width: 54px; height: 54px; }
-.sk .skk-stange { width: 100%; height: 100%; min-height: 0; stroke: none; overflow: visible; }
-.skk-stange g { transform-origin: 60px 110px; transition: transform 70ms ease-out; }
 
 /* ------------------------------------------------ Wischen, Latten */
 .skk-lappen[data-ruht] > g { animation: skk-wischt 0.9s ease-in-out infinite alternate; }
@@ -109,22 +103,3 @@
   .skk, .skk *, .skk[data-regung] { animation: none !important; transition: none !important; }
   .skk-griff[data-ruht] .skk-puls { opacity: 0.9; }
 }
-
-/* ------------------------------------------------ Das Glas von innen: dieselbe Karte, nur eine Scheibe statt eines Schlosses */
-.skg { cursor: pointer; touch-action: none; }
-.skg header { position: relative; justify-content: space-between; }
-.skg header p { flex: 1; text-align: left; }
-.skg-gespart { flex: none; padding: 3px 9px; border: 2px solid var(--tinte); border-radius: 99px; background: #9ccf7f; font-size: 15px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
-.skg-scheibe { fill: #cfe5ea; stroke: var(--tinte); stroke-width: 3; }
-.skg-sprung { fill: none; stroke-linecap: round; stroke-linejoin: round; animation: skg-kracht 0.16s ease-out; }
-.skg-ziel circle { fill: var(--senf); stroke: var(--tinte); stroke-width: 3.5; }
-.skg-ziel path { stroke: var(--tinte); stroke-width: 5; stroke-linecap: round; }
-.skg-ziel .skg-ring { fill: none; stroke: var(--pflaume); stroke-width: 6; }
-.skg-ziel[data-jetzt] circle:first-child { fill: #7cc857; }
-.skg-ziel[data-jetzt] .skg-ring { stroke: #2f7a24; stroke-width: 8; }
-.skg-reihe { display: flex; gap: 4px; }
-.skg-reihe i { flex: 1; height: 9px; box-sizing: border-box; border: 2px solid var(--tinte); border-radius: 9px; background: var(--creme); }
-.skg-reihe i[data-wert='genau'] { background: #57ad3f; } .skg-reihe i[data-wert='gut'] { background: #b5d98f; } .skg-reihe i[data-wert='daneben'] { background: #d98a75; }
-.skk[data-regung='genau0'] { animation: skk-gut0 0.2s ease-out; } .skk[data-regung='genau1'] { animation: skk-gut1 0.2s ease-out; }
-.skk[data-regung='daneben0'] { animation: skk-fehler0 0.32s linear; } .skk[data-regung='daneben1'] { animation: skk-fehler1 0.32s linear; }
-@keyframes skg-kracht { from { opacity: 0; stroke-width: 12; } }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { DURCHGAENGE, KAESTEN, freieSicht } from '../src/jagd/arena.js';
+import { DURCHGAENGE, KAESTEN, freieSicht, imKarton } from '../src/jagd/arena.js';
 import * as neu from '../src/jagd/protokoll.js';
 import { HANDELN, Runde, TAKTFOLGE } from '../src/jagd/runde.js';
 import type { Aktion, KnackZug, Punkt, Sicht } from '../src/jagd/typen.js';
@@ -46,8 +46,8 @@ test('Besetzung: ein Alien, ein bis fünf Menschen; je mehr es sind, desto mehr 
 });
 
 test('jede Kennung in HANDELN gibt es, und kein Regelteil fehlt darin', () => {
-  // Diese nehmen keine Aktion entgegen: Was die Hand mit den Dingen tut, folgt aus ihrem Griff, und die anderen sehen und zählen nur.
-  const teile = TAKTFOLGE.filter((n) => n !== 'bewegung' && !n.startsWith('bot-') && !['dinge', 'erkunden', 'krach', 'spuren', 'wertung'].includes(n));
+  // Diese nehmen keine Aktion entgegen: Was die Hand mit den Dingen tut, folgt aus ihrem Griff, der Schuhkarton geht wie jeder Durchgang auf, und die anderen sehen und zählen nur.
+  const teile = TAKTFOLGE.filter((n) => n !== 'bewegung' && !n.startsWith('bot-') && !['dinge', 'erkunden', 'karton', 'krach', 'spuren', 'wertung'].includes(n));
   assert.deepEqual([...HANDELN].sort(), [...teile].sort());
   assert.equal(new Set(TAKTFOLGE).size, TAKTFOLGE.length);
   assert.ok(TAKTFOLGE.indexOf('pflicht') < TAKTFOLGE.indexOf('bewegung') && TAKTFOLGE.at(-1) === 'wertung');
@@ -63,14 +63,14 @@ function wild(r: Runde, startwert: number, n: number, jedes: (r: Runde, i: numbe
   /** Meist richtig, sonst käme kein Riegel je ein Stück weit; ab und zu daneben oder für ein anderes Spiel. */
   const knack = (sitz: number): KnackZug => {
     const a = r.welt.menschen.find((f) => f.sitz === sitz)!.knack?.aufgabe, { zeit } = r.welt;
-    if (!a || zufall() < 0.1) return { spiel: 'hebel', seite: zufall() < 0.5 ? 'links' : 'rechts', um: zeit };
+    if (!a || zufall() < 0.1) return zufall() < 0.5 ? { spiel: 'schloss', um: zeit } : { spiel: 'merken', feld: 1, um: zeit };
     const f = r.welt.menschen.find((x) => x.sitz === sitz)!;
     return (zufall() < 0.95 ? knackzug(haende[sitz]!, knackSicht(f)!, zeit, GEUEBT, zufall) : falscherZug(a, zeit)) ?? { spiel: 'merken', feld: 0, um: zeit };
   };
   let ziel: Punkt = { x: 34, z: 35 };
   for (let i = 0; i < n; i++) {
     if (i % 25 === 0) { const f = r.welt.menschen[Math.floor(zufall() * r.welt.menschen.length)]!; ziel = zufall() < 0.6 ? { x: f.x, z: f.z } : { x: zufall() * 68, z: zufall() * 46 }; }
-    if (i % 160 === 80) for (const f of r.welt.menschen) if (f.ort === 'haus' && f.imGlas === null && f.zustand !== 'zappelt') { const k = KAESTEN[Math.floor(zufall() * KAESTEN.length)]!; versetze(f, { x: k.x, y: 0, z: k.z - 0.7 }); r.ruhen(f.sitz); }
+    if (i % 160 === 80) for (const f of r.welt.menschen) if (f.ort === 'haus' && f.zustand !== 'zappelt') { const k = KAESTEN[Math.floor(zufall() * KAESTEN.length)]!; versetze(f, { x: k.x, y: 0, z: k.z - 0.7 }); r.ruhen(f.sitz); }
     for (const s of r.sitze) {
       if (s.rolle === 'alien') {
         const [panne] = r.welt.alien.pannen;
@@ -112,7 +112,7 @@ test('nur wer darf: fremde Rolle, unbekannter Sitz, in der Hand; und Ruhen läss
   assert.equal(r.handeln(1, { art: 'hand', x: 3, z: 3 }), false);
   assert.equal(r.handeln(1, { art: 'greifen', x: 3, z: 3 }), false);
   assert.equal(r.handeln(1, { art: 'schlag' }), false);
-  assert.equal(r.handeln(0, { art: 'knack', nr: 1, zug: { spiel: 'hebel', seite: 'links', um: 0 } }), false);
+  assert.equal(r.handeln(0, { art: 'knack', nr: 1, zug: { spiel: 'schloss', um: 0 } }), false);
   assert.equal(r.handeln(9, { art: 'zappeln' }), false);
   assert.equal(r.handeln(1, { art: 'tun' }), false, 'mitten im Raum gibt es nichts zu tun');
   f.zustand = 'zappelt';
@@ -157,7 +157,7 @@ test('nichts Verborgenes rutscht durch: eine ganze wilde Runde, jede Sicht und j
     for (const m of s.menschen) {
       assert.ok(!weg);
       assert.equal(m.geheim, undefined);
-      if (m.imGlas !== null || m.zustand === 'zappelt') continue;
+      if (imKarton(m) || m.zustand === 'zappelt') continue;
       gesehen++;
       assert.ok(imLicht(m), `Mensch ${m.id} im Dunkeln`);
       assert.ok(!welt.menschen[m.id]!.verdeckt, `Mensch ${m.id} im Versteck`);
@@ -180,7 +180,6 @@ test('die Sicht anzusehen verändert nichts, und sie teilt nichts mit der Welt',
   s.ich.figur!.x = 99;
   s.menschen[0]!.geheim!.verdeckt = false;
   s.durchgaenge[0]!.zustand = 'zu';
-  s.glaeser[0]!.insassen.push(1);
   s.kaesten[0]!.zustand = 'offen';
   s.schluessel.da = 9;
   s.dinge[0]!.von.x = 99;
@@ -190,14 +189,13 @@ test('die Sicht anzusehen verändert nichts, und sie teilt nichts mit der Welt',
 // ---------------------------------------------------------------- Protokoll
 
 test('Protokoll: Fassung 1 war das Spiel mit Tag und Nacht, 2 das Bauen im Schuhkarton, 3 das Haus mit fünf Zimmern, 4 das eine offene Haus, 5 das Riesenhaus mit Pfeilen am Schloss, 6 das ohne Garten, 7 das mit der Karte statt des Wegs zur Reparatur, 10 das mit höchstens drei Menschen; ein Gerät von damals wird abgewiesen', () => {
-  assert.equal(neu.PROTOKOLL, 13);
+  assert.equal(neu.PROTOKOLL, 15);
   assert.ok(neu.PLAETZE.at(-1) === 6 && neu.PLAETZE_VORGABE === 4 && neu.PLAETZE.includes(neu.PLAETZE_VORGABE));
   assert.equal(neu.PFAD, '/ws/schuhkarton');
 });
 
 test('leseAktion lässt nur Sauberes durch', () => {
-  assert.deepEqual(neu.leseAktion({ art: 'glasschlag', stelle: 3, um: 1.5, boese: 1 }), { art: 'glasschlag', stelle: 3, um: 1.5 });
-  for (const boese of [{ stelle: -1, um: 1 }, { stelle: 0.5, um: 1 }, { stelle: 99, um: 1 }, { stelle: 1 }, { stelle: 1, um: 'x' }]) assert.equal(neu.leseAktion({ art: 'glasschlag', ...boese }), null);
+  assert.equal(neu.leseAktion({ art: 'glasschlag', stelle: 3, um: 1.5 }), null, 'Gläser gibt es nicht mehr');
   assert.deepEqual(neu.leseAktion({ art: 'laufen', x: 3, z: 4, springen: true, folge: 2, boese: 1 }), { art: 'laufen', x: 0.6, z: 0.8, springen: true, folge: 2 });
   assert.deepEqual(neu.leseAktion({ art: 'laufen', x: 0, z: 1, springen: false, zieht: true, folge: 3 }), { art: 'laufen', x: 0, z: 1, springen: false, zieht: true, folge: 3 });
   assert.equal(neu.leseAktion({ art: 'laufen', x: 0, z: 1, springen: false, zieht: 1 }), null);
@@ -205,17 +203,17 @@ test('leseAktion lässt nur Sauberes durch', () => {
   assert.deepEqual(neu.leseAktion({ art: 'greifen', x: 3, z: 4, boese: 1 }), { art: 'greifen', x: 3, z: 4 });
   assert.ok(Object.is((neu.leseAktion({ art: 'laufen', x: -0, z: 1, springen: false }) as { x: number }).x, 0));
   for (const a of [
-    { art: 'tun' }, { art: 'lassen' }, { art: 'zappeln' }, { art: 'schlag' }, { art: 'reparieren', spiel: 'kabel' }, { art: 'aufhoeren' }, { art: 'spiel', nr: 1, zug: { spiel: 'schalter', nr: 3 } }, { art: 'horchen' }, { art: 'knack', nr: 1, zug: { spiel: 'schloss', um: 12.3 } }, { art: 'knack', nr: 2, zug: { spiel: 'hebel', seite: 'links', um: 1 } },
+    { art: 'tun' }, { art: 'lassen' }, { art: 'zappeln' }, { art: 'schlag' }, { art: 'reparieren', spiel: 'kabel' }, { art: 'aufhoeren' }, { art: 'spiel', nr: 1, zug: { spiel: 'schalter', nr: 3 } }, { art: 'horchen' }, { art: 'knack', nr: 1, zug: { spiel: 'schloss', um: 12.3 } }, 
     { art: 'knack', nr: 3, zug: { spiel: 'wischen', punkte: [0, 0, 360, 140], neu: true, um: 2 } }, { art: 'knack', nr: 4, zug: { spiel: 'latten', nr: 0, um: 0 } }, { art: 'knack', nr: 5, zug: { spiel: 'draht', punkte: [250.5, 70], um: 2 } },
     { art: 'knack', nr: 6, zug: { spiel: 'merken', feld: 3, um: 2 } }, { art: 'knack', nr: 7, zug: { spiel: 'wippe', druck: null, um: 2 } }, { art: 'knack', nr: 8, zug: { spiel: 'wippe', druck: 'rechts', um: 2 } },
   ]) assert.deepEqual(neu.leseAktion(a), a);
   for (const a of [
     null, 1, 'laufen', [], {}, { art: 'fliegen' }, { art: 'laufen', x: NaN, z: 0, springen: false }, { art: 'laufen', x: 0, z: 0 },
     { art: 'laufen', x: 0, z: 0, springen: false, folge: 0 }, { art: 'laufen', x: 0, z: 0, springen: false, folge: 1.5 },
-    { art: 'knack', zug: { spiel: 'hebel', seite: 'links', um: 1 } }, { art: 'knack', nr: 0, zug: { spiel: 'hebel', seite: 'links', um: 1 } }, { art: 'knack', nr: 1, zug: { spiel: 'hebel', seite: 'oben', um: 1 } }, { art: 'knack', nr: 1, zug: { spiel: 'hebel', seite: 'links' } },
+    { art: 'knack', zug: { spiel: 'schloss', um: 1 } }, { art: 'knack', nr: 0, zug: { spiel: 'schloss', um: 1 } }, { art: 'knack', nr: 1, zug: { spiel: 'schloss' } },
     { art: 'knack', nr: 1, zug: { spiel: 'schloss', um: NaN } }, { art: 'knack', nr: 1, zug: { spiel: 'wischen', punkte: [1, 2, 3], neu: true, um: 1 } }, { art: 'knack', nr: 1, zug: { spiel: 'wischen', punkte: [1, 2], um: 1 } }, { art: 'knack', nr: 1, zug: { spiel: 'draht', punkte: [], um: 1 } }, { art: 'knack', nr: 1, zug: { spiel: 'draht', punkte: Array(50).fill(1), um: 1 } },
     { art: 'knack', nr: 1, zug: { spiel: 'draht', punkte: [1, NaN], um: 1 } }, { art: 'knack', nr: 1, zug: { spiel: 'merken', feld: 1.5, um: 1 } }, { art: 'knack', nr: 1, zug: { spiel: 'wippe', druck: 'mitte', um: 1 } }, { art: 'knack', nr: 1, zug: { spiel: 'latten', nr: -1, um: 1 } },
-    { art: 'knack', nr: 1 }, { art: 'knack', nr: 1, zug: { spiel: 'suppe', winkel: 1 } }, { art: 'spiel', nr: 1, zug: { spiel: 'hebel', seite: 'links', um: 1 } },
+    { art: 'knack', nr: 1 }, { art: 'knack', nr: 1, zug: { spiel: 'suppe', winkel: 1 } }, { art: 'spiel', nr: 1, zug: { spiel: 'schloss', um: 1 } },
     // Die Pfeile und die Schraube von Fassung 5.
     { art: 'knack', nr: 1, zug: { spiel: 'pfeile', richtung: 'hoch' } }, { art: 'knack', nr: 1, zug: { spiel: 'schraube', haelt: true, um: 2 } },
     { art: 'greifen' }, { art: 'greifen', x: 1, z: NaN }, { art: 'reparieren' }, { art: 'spiel', nr: 1, zug: { spiel: 'schalter', nr: 4 } }, { art: 'spiel', nr: 1, zug: { spiel: 'schalter', nr: 0.5 } }, { art: 'reparieren', spiel: 'tee' }, { art: 'reparieren', spiel: 'toString' },

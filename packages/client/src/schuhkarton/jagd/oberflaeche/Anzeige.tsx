@@ -36,7 +36,7 @@ export interface AnzeigeProps {
   springen: (an: boolean) => void;
   /** An der Hecke ein Stück höher ziehen. */
   onZiehen: () => void;
-  /** Alles Weitere gibt es nur beim Alien. Nimmt den Nächsten, den man sieht, oder stellt ab, was es hält. */
+  /** Alles Weitere gibt es nur beim Alien. Greift dort zu, wo die Hand gerade ist, oder stellt ab, was sie hält. */
   onGreifen: () => void;
   onSchlag: () => void;
   onHorchen: () => void;
@@ -64,7 +64,7 @@ export function Anzeige({ quelle, verbunden, knackt = false, tu, springen, onZie
     if (istTippen(mensch.tat.art)) { fuehle('druck'); tu({ art: 'zappeln' }); return; }
     // Sitzt der Zug, spürt man es auch.
     if (mensch.tat.art === 'ziehen') { fuehle(quelle.zug()?.sitzt ? 'halten' : 'druck'); onZiehen(); return; }
-    if (mensch.tat.art === 'warten' || mensch.tat.art === 'unterwegs') return;
+    if (mensch.tat.art === 'unterwegs') return;
     // Auch „nichts“ geht mit der Taste an den Server: Vielleicht steht man dort schon vor etwas, das dieses Gerät noch nicht sieht.
     if (hatKnopf(mensch.tat.art)) fuehle('halten');
     tu({ art: 'tun' });
@@ -108,7 +108,7 @@ export function Anzeige({ quelle, verbunden, knackt = false, tu, springen, onZie
       {jagt && <Laermbogen quelle={quelle} />}
       {jagt && <Horchpfeile quelle={quelle} stehen={gesichter} />}
       {dabei && mensch.ziel && !knackt && <Wegpunkt quelle={quelle} ziel={mensch.ziel} platz={wegpunkt} />}
-      {!knackt && !ende && <Auswege quelle={quelle} rolle={lage.rolle} auswege={lage.auswege} pannen={jagt ? alien.pannen : undefined} glaeser={jagt ? alien.glaeser : undefined} davor={alien?.davor} wegpunkt={wegpunkt} gesichter={gesichter} />}
+      {!knackt && !ende && <Auswege quelle={quelle} rolle={lage.rolle} auswege={lage.auswege} pannen={jagt ? alien.pannen : undefined} karton={jagt && alien.karton} davor={alien?.davor} wegpunkt={wegpunkt} gesichter={gesichter} />}
       {horcht && <Horchwarnung quelle={quelle} lage={horcht} />}
       <div className="skj-ebene">
         {!alien?.weg && <Stand lage={lage} offen={menue} onMenue={() => { fuehle('druck'); setMenue((an) => !an); }} />}

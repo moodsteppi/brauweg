@@ -30,12 +30,12 @@ function frei(menschen: Menschenzahl = 1): Runde { const r = runde(menschen); ra
 test('jeder Tritt am Boden bleibt stehen, links und rechts im Wechsel, und trägt, wer es war; im Schnee ist er satt', () => {
   const r = frei();
   // Von rechts herein, links hört der Schnee an der Mauer auf; und am Tischbein vorbei.
-  const z = KUECHE!.z - 0.6, meter = 2 * KUECHE!.rx + 3;
+  const vor = 1.5, z = KUECHE!.z - vor, meter = 2 * KUECHE!.rx + 3, rand = KUECHE!.rx * Math.sqrt(1 - (vor / KUECHE!.rz) ** 2);
   gehe(r, { x: KUECHE!.x + KUECHE!.rx + 4, z }, { x: -1, z: 0 }, meter);
   const spuren = da(r);
   assert.ok(spuren.length >= meter / (SPUR.schritt + 0.25) - 1 && spuren.length <= meter / SPUR.schritt, `${spuren.length} Tritte`);
   spuren.forEach((s, i) => {
-    if (Math.abs(Math.abs(s.x - KUECHE!.x) - KUECHE!.rx) > 0.3) assert.equal(s.satt, aufFleck(KUECHE!, s.x, z), `bei ${s.x}`);
+    if (Math.abs(Math.abs(s.x - KUECHE!.x) - rand) > 0.3) assert.equal(s.satt, aufFleck(KUECHE!, s.x, z), `bei ${s.x}`);
     assert.equal(s.wer, 0);
     assert.ok(Math.abs(Math.abs(s.z - z) - SPUR.breite) < 0.01 && Math.abs(s.winkel + Math.PI / 2) < 0.01, 'neben der Mitte, in Laufrichtung');
     if (i === 0) return;
@@ -49,7 +49,7 @@ test('jeder Tritt am Boden bleibt stehen, links und rechts im Wechsel, und träg
 
 test('auf jedem Boden, und zu dritt hat jeder seine eigenen', () => {
   const r = frei(3);
-  // Wohnzimmer, Schlafzimmer, Werkstatt
+  // Wohnzimmer, Schlafzimmer, Flur
   const orte = [{ x: 24, z: 41 }, { x: 24, z: 12 }, { x: 45.5, z: 8 }];
   r.welt.menschen.forEach((f, i) => versetze(f, { ...orte[i]!, y: 0 }));
   r.schritt();
@@ -102,7 +102,7 @@ test('wer in eine Lache tritt, hinterlässt danach ' + SPUR.tritte + ' satte Tri
 test('Spuren verblassen: gewöhnliche nach ' + SPUR.dauer + ' s, satte nach ' + SPUR.satt + ' s', () => {
   assert.deepEqual([spurDauer({ satt: false }), spurDauer({ satt: true })], [SPUR.dauer, SPUR.satt]);
   const r = frei();
-  gehe(r, { x: KUECHE!.x + KUECHE!.rx + 3, z: KUECHE!.z }, { x: -1, z: 0 }, 5);
+  gehe(r, { x: KUECHE!.x + KUECHE!.rx + 3, z: KUECHE!.z - 1.5 }, { x: -1, z: 0 }, 5);
   const alle = da(r).map((s) => ({ ...s })), bis = r.welt.zeit + SPUR.satt + 0.1;
   assert.ok(alle.some((s) => s.satt) && alle.some((s) => !s.satt));
   while (r.welt.zeit < bis) {

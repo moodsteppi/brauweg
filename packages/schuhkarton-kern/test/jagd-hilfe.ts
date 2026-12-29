@@ -1,4 +1,4 @@
-import { AUSGAENGE, BODEN, WERKZEUG_FUER, FEST_GANZ as FEST, GRUND, INNEN, STATIONEN, TIEFE, dingFlaeche, festmacher, flaecheUnter, istFrei, obersteFlaeche } from '../src/jagd/arena.js';
+import { AUSGAENGE, BODEN, WERKZEUG_FUER, FEST, GRUND, KARTON, INNEN, STATIONEN, TIEFE, dingFlaeche, festmacher, flaecheUnter, istFrei, obersteFlaeche, unterkante } from '../src/jagd/arena.js';
 import { menschSchritt, neueLauffigur, type Vorfall } from '../src/jagd/bewegung.js';
 import { Runde } from '../src/jagd/runde.js';
 import { knackzug, neueKnackhand } from '../src/jagd/bots/knacker.js';
@@ -8,7 +8,7 @@ import { bedeckt } from '../src/jagd/knack/latten.js';
 import { zeigt } from '../src/jagd/knack/merken.js';
 import { gruen, zeigerOrt } from '../src/jagd/knack/schloss.js';
 import { imTunnel, untenDrin } from '../src/jagd/tunnel.js';
-import type { AusgangArt, DingStand, DurchgangArt, Eingabe, Ereignis, Flaeche, KnackArt, Knackaufgabe, KnackSicht, KnackZug, Lauffigur, Mensch, Menschenzahl, Punkt, Punkt3, Rechteck, SitzVorgabe, SpielArt } from '../src/jagd/typen.js';
+import type { AusgangArt, DingStand, Eingabe, Ereignis, Flaeche, KnackArt, Knackaufgabe, KnackSicht, KnackZug, Lauffigur, Mensch, Menschenzahl, Punkt, Punkt3, Rechteck, SitzVorgabe, SpielArt } from '../src/jagd/typen.js';
 import { menschAnSitz } from '../src/jagd/welt.js';
 import { ALIEN, DT, KNACKFELD, MENSCH } from '../src/jagd/werte.js';
 import { zufallAus } from '../src/zufall.js';
@@ -18,13 +18,15 @@ export const sitze = (menschen: Menschenzahl, bot = false): SitzVorgabe[] => [
   ...Array.from({ length: menschen }, (_, i) => ({ rolle: 'mensch' as const, name: `Mensch ${i + 1}`, bot })),
 ];
 /** Die Nummer dieses Ausgangs. */
-export const ausgang = (art: Exclude<DurchgangArt, 'brett'>): number => AUSGAENGE.find((d) => d.art === art)!.nr;
+export const ausgang = (art: AusgangArt): number => AUSGAENGE.find((d) => d.art === art)!.nr;
 /** Alle haben, was es zum Ausbrechen braucht: die Schlüssel und das Werkzeug für jeden Ausgang, auch für einen, den der Test selbst aufmacht. */
 export function ruesteAus({ welt }: Runde): void {
   welt.schluessel.da = Math.max(welt.schluessel.da, welt.schluessel.noetig);
-  welt.werkzeuge = AUSGAENGE.map((d) => ({ art: WERKZEUG_FUER[d.art as AusgangArt], x: d.a.x, z: d.a.z, gesehen: true, da: true }));
+  welt.werkzeuge = AUSGAENGE.map((d) => ({ art: WERKZEUG_FUER[d.art as AusgangArt], x: d.a.x, z: d.a.z, y: 0, gesehen: true, da: true }));
 }
 export const runde = (menschen: Menschenzahl = 2, startwert = 7, bot = false): Runde => new Runde({ startwert, sitze: sitze(menschen, bot) });
+/** Mitten im Schuhkarton: Dort fängt jeder an, und dorthin trägt ihn das Alien. */
+export const IM_KARTON: Punkt3 = { x: (KARTON.x0 + KARTON.x1) / 2, y: 0, z: (KARTON.z0 + KARTON.z1) / 2 };
 /** Das Haus, wie es am Anfang der Runde steht: mit allen Tischen. */
 export const HAUS: readonly Flaeche[] = festmacher()(runde().welt);
 /** Eine Runde, in der das Alien schon da ist und so bald nichts kaputtgeht. */
@@ -62,7 +64,7 @@ export function falschGestellt(dinge: readonly DingStand[]): string | null {
   const da = dinge.filter((d) => d.lage !== 'gehoben' && d.lage !== 'kaputt').map((d) => dingFlaeche(d.nr, d));
   for (const [i, f] of da.entries()) {
     if (f.x - f.b / 2 < INNEN.x0 || f.x + f.b / 2 > INNEN.x1 || f.z - f.t / 2 < INNEN.z0 || f.z + f.t / 2 > INNEN.z1) return `${f.id} ragt hinaus`;
-    const fest = FEST.find((k) => k !== BODEN && ineinander(f, k));
+    const fest = FEST.find((k) => k !== BODEN && unterkante(k) < f.y && ineinander(f, k));
     if (fest) return `${f.id} steht in ${fest.id}`;
     const anderes = da.find((g, j) => j > i && ineinander(f, g));
     if (anderes) return `${f.id} steht in ${anderes.id}`;
@@ -73,7 +75,7 @@ export function falschGestellt(dinge: readonly DingStand[]): string | null {
 // ---------------------------------------------------------------- Knacken
 
 /** Spielt fehlerlos und zügig: So schnell ist ein geübter Mensch, wenn er weiß, was kommt. */
-export const GEUEBT: MenschStaerke = { ...MENSCHEN.schwer, ansehen: [0.15, 0.15], zug: [0.25, 0.25], hebel: [0.12, 0.12], verzieht: 0 };
+export const GEUEBT: MenschStaerke = { ...MENSCHEN.schwer, ansehen: [0.15, 0.15], zug: [0.25, 0.25], verzieht: 0 };
 export const knackSicht = (f: Mensch): KnackSicht | null => f.knack && f.tutAn && { ziel: f.tutAn, aufgabe: f.knack.aufgabe, nr: f.knack.nr, gesperrtBis: f.knack.gesperrtBis };
 /** Setzt jemanden, der schon knackt, an dieses Spiel. */
 export function gib(r: Runde, f: Mensch, art: KnackArt, zufall = zufallAus(5)): void {
@@ -83,7 +85,6 @@ export function gib(r: Runde, f: Mensch, art: KnackArt, zufall = zufallAus(5)): 
 export function falscherZug(a: Knackaufgabe, um: number): KnackZug | null {
   switch (a.art) {
     case 'schloss': { const { von, bis } = gruen(a); return [um, um - DT, um + DT].every((t) => { const z = zeigerOrt(a, t); return z < von || z > bis; }) ? { spiel: 'schloss', um } : null; }
-    case 'hebel': return a.dran && { spiel: 'hebel', seite: a.dran === 'links' ? 'rechts' : 'links', um };
     case 'latten': { const nr = a.bretter.findIndex((_, i) => !a.weg[i] && bedeckt(a, i)); return nr < 0 ? null : { spiel: 'latten', nr, um }; }
     case 'draht': return { spiel: 'draht', punkte: [a.spitze[0], a.spitze[1] < KNACKFELD.h / 2 ? 0 : KNACKFELD.h], um };
     case 'merken': return zeigt(a, um) ? null : { spiel: 'merken', feld: [0, 1, 2, 3].find((i) => !a.ziele.includes(i))!, um };
@@ -137,6 +138,6 @@ export function fehlerhaft(f: Lauffigur, zusatz: readonly Flaeche[] = [], fest: 
   // Am Boden darf der Rand der Figur über eine Stufe ragen, die sie hinaufläuft. Beim Hinunterfallen ist ihr Rand noch kurz über
   // der Kante, bis der nächste Schritt sie danebenschiebt: stufeLuft und ein Takt Fall. Beim Hochfliegen stößt der Rand des Kopfs
   // genauso kurz von unten an eine Tischkante.
-  if (!f.hochzug && !(f.vy > 0 && istFrei(f.x, f.y - (f.vy + (MENSCH.schwerkraft * DT) / 2) * DT + 1e-6, f.z, fest)) && !istFrei(f.x, f.y + (f.amBoden ? 0.3 : 0.12 + Math.max(0, -f.vy) * DT), f.z, fest) && !istFrei(f.x, f.y, f.z, fest)) return `steckt in etwas: ${f.x} ${f.y} ${f.z}`;
+  if (!f.hochzug && !(f.vy > 0 && istFrei(f.x, f.y - (f.vy + (MENSCH.schwerkraft * DT) / 2) * DT + 1e-6, f.z, fest)) && fest.some((k) => !istFrei(f.x, f.y + (f.amBoden ? 0.3 : 0.12 + Math.max(0, -f.vy) * DT), f.z, [k]) && !istFrei(f.x, f.y, f.z, [k]))) return `steckt in etwas: ${f.x} ${f.y} ${f.z}`;
   return null;
 }

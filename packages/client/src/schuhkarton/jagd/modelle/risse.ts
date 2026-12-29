@@ -6,11 +6,11 @@
  */
 import { BufferGeometry, Color, DoubleSide, DynamicDrawUsage, Float32BufferAttribute, InstancedBufferAttribute, InstancedMesh, Matrix4, ShaderMaterial } from 'three';
 
-import { aufFleck, imKleinhaus, klemme, LACHEN, MOEBEL, raumBei, SCHNEE, type Moebel } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { aufFleck, imKarton, klemme, LACHEN, MOEBEL, raumBei, SCHNEE, type Moebel } from '@brauweg/schuhkarton-kern/jagd/arena';
 import type { Krater } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { FARBE, lage, wuerfel } from '../../modelle/stil-haus';
-import { SPURFARBEN } from './formen';
+import { SPURFARBEN, TEPPICH } from './formen';
 
 export interface Rissmodell { netz: InstancedMesh; stelle: (liste: readonly Krater[], zeit: number) => void; entsorgen: () => void }
 
@@ -79,17 +79,17 @@ function form(fein: boolean): BufferGeometry {
 
 /** Farbe des Bodens an dieser Stelle. */
 function boden({ x, y, z }: Krater, m: Moebel | null): string {
-  if (m) return m.art === 'riesensofa' ? '#a9557a' : m.art === 'riesenbett' ? '#e3b558' : m.art === 'werkzeugkiste' ? '#c2503f' : m.art === 'truhe' ? '#dfeaee' : FARBE.holz;
+  if (m) return m.art === 'riesensofa' || m.art === 'armlehne' || m.art === 'sofalehne' ? '#a9557a' : m.art === 'riesenbett' ? '#e3b558' : FARBE.holz;
   if (y > 0.05) return FARBE.holz;
   if (SCHNEE.some((f) => aufFleck(f, x, z))) return '#eef6fa';
   const lache = LACHEN.find((f) => aufFleck(f, x, z));
   if (lache) return SPURFARBEN[lache.farbe as 1 | 2 | 3];
-  if (imKleinhaus(x, z)) return '#e6cfa6';
+  if (imKarton({ x, y, z })) return '#cda06c';
   switch (raumBei(x, z)) {
     case 'kueche': return '#dce7de';
     case 'schlafzimmer': return '#bba9cb';
-    case 'werkstatt': return '#e2dac8';
-    default: return x > 22.2 && x < 32.9 && z > 29.4 && z < 45.4 ? '#6f9caa' : '#d6a97e';
+    case 'flur': return '#e2dac8';
+    default: return x > TEPPICH.x0 && x < TEPPICH.x1 && z > TEPPICH.z0 && z < TEPPICH.z1 ? '#6f9caa' : '#d6a97e';
   }
 }
 /** Auf einem Möbel darf sie nicht über dessen Rand hinausreichen. */

@@ -6,7 +6,7 @@
  * Schreibt: welt.dinge, alien.haelt, alien.griffPause, alien.wehtBis. Meldet: dingHoch, dingHin, dingWeg.
  * Der eigene Takt lässt nur Fliegendes landen. Zahlen: DINGWERTE, Maße: DINGMASS.
  */
-import { DINGE, DINGMASS, freieSicht, platzFuerDing } from './arena.js';
+import { DINGE, DINGMASS, freieSicht, imKarton, platzFuerDing } from './arena.js';
 import { pause } from './alien-hand.js';
 import { siehtMensch } from './sicht.js';
 import type { Aktion, DingStand, Kontext, Punkt, RegelteilFabrik, Teilsicht, Welt } from './typen.js';
@@ -19,7 +19,7 @@ export const dingweise = (nr: number): 'heben' | 'wehen' => DINGMASS[DINGE[nr]!.
  * Hier soll kein Ding hin. Wer gerade in der Luft oder an einer Kante hängt, steckte sonst in der Platte. Und wen das Alien sieht, den soll es
  * nicht aus Versehen wieder verstecken.
  */
-const freizuhalten = (welt: Welt): Punkt[] => welt.menschen.filter((f) => f.ort === 'haus' && f.imGlas === null && !f.gang && f.zustand !== 'zappelt' && (f.y > 0.15 || siehtMensch(welt, f)));
+const freizuhalten = (welt: Welt): Punkt[] => welt.menschen.filter((f) => f.ort === 'haus' && !imKarton(f) && !f.gang && f.zustand !== 'zappelt' && (f.y > 0.15 || siehtMensch(welt, f)));
 const ortVon = (d: DingStand): Punkt => ({ x: d.x, z: d.z });
 
 /** In die Hand. Wer darunter war, steht ab jetzt im Licht, und wer darauf stand, fällt. */

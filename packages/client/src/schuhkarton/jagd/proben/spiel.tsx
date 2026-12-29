@@ -21,7 +21,7 @@ import { Warteraum } from '../../oberflaeche/rahmen/Warteraum';
 import { Anleitung } from '../oberflaeche/Anleitung';
 import { Ergebnis } from '../oberflaeche/Ergebnis';
 import { Uebung } from '../oberflaeche/Uebung';
-import { frischeSicht, insGlas, LANGE_NAMEN, NAMEN } from './spielbilder';
+import { frischeSicht, insKarton, LANGE_NAMEN, NAMEN } from './spielbilder';
 
 const wahl = new URLSearchParams(location.search), name = wahl.get('bild') ?? 'anleitung';
 const menschen = Math.max(1, Math.min(5, Math.round(Number(wahl.get('menschen') ?? 3) || 3)));
@@ -33,11 +33,11 @@ const melde = (was: string) => (): void => { console.info(was); };
 function Ende(): ReactNode {
   const s = frischeSicht(rolle, menschen, namen), frei = Math.max(0, Math.min(menschen, Number(wahl.get('frei') ?? menschen) || 0)), zeit = wahl.has('zeit');
   s.uhr = { ...s.uhr, phase: 'ende', rest: 96 };
-  // Lief die Zeit ab, sind manche noch im Haus oder im Glas; sonst hat das Alien jeden behalten, der nicht frei ist.
-  for (const [i, x] of s.stand.entries()) { if (i < frei) x.lage = 'frei'; else if (!zeit || i % 3 === 2) x.lage = 'raus'; else if (i % 3 === 1) insGlas(s, x.id as MenschId, i === 1 ? 0 : 1); }
+  // Lief die Zeit ab, sind manche noch im Haus oder im Schuhkarton; sonst hat das Alien jeden behalten, der nicht frei ist.
+  for (const [i, x] of s.stand.entries()) { if (i < frei) x.lage = 'frei'; else if (!zeit || i % 3 === 2) x.lage = 'raus'; else if (i % 3 === 1) insKarton(s, x.id as MenschId); else x.lage = 'haus'; }
   s.ergebnis = { sieger: siegerVon(s.stand.map((x) => ({ ort: x.lage === 'frei' ? 'frei' : 'haus' }))), grund: zeit ? 'zeitUm' : frei === menschen ? 'entkommen' : frei ? 'geteilt' : 'dreimalGefangen' };
   // Echte Titel aus dem Kern, darunter die längsten: Ausgedachte zeigten hier einen Umbruch, den es im Spiel nie gibt.
-  s.zusatz.wertung = { auszeichnungen: ([['laengsteUngefangen', 1], ['meisteBefreiungen', 2], ['tueroeffner', 3], ['schnellsterFang', 0]] as const)
+  s.zusatz.wertung = { auszeichnungen: ([['laengsteUngefangen', 1], ['schnellsterAusbruch', 2], ['tueroeffner', 3], ['schnellsterFang', 0]] as const)
     .map(([art, sitz]) => ({ art, sitz, titel: { ...TITEL[art] }, wert: 1 })) };
 
   return <Ergebnis sicht={s} gastgeber={wahl.has('gast') ? namen[2]! : null} onNochmal={melde('nochmal')} onVerlassen={melde('verlassen')} />;

@@ -17,8 +17,8 @@ const gehen = (r: Runde): number[] => AUSGAENGE.filter((d) => r.welt.durchgaenge
 
 test('Ablagen: frei, zu Fuß erreichbar, vier in jedem Zimmer, und keine liegt vor einem Ausgang oder am Start', () => {
   for (const p of ABLAGEN) {
-    assert.ok(istFrei(p.x, 0, p.z, HAUS), `${p.x} ${p.z} ist belegt`);
-    assert.ok(knotenBei(netz(), { ...p, y: 0 }, 1) >= 0, `${p.x} ${p.z} ist nicht zu erreichen`);
+    assert.ok(istFrei(p.x, p.y, p.z, HAUS), `${p.x} ${p.z} ist belegt`);
+    assert.ok(knotenBei(netz(), p, 1) >= 0, `${p.x} ${p.z} ist nicht zu erreichen`);
     for (const d of AUSGAENGE) assert.ok(Math.hypot(d.a.x - p.x, d.a.z - p.z) > 2, `${p.x} ${p.z} liegt vor ${d.art}`);
     for (const s of STARTPLAETZE) assert.ok(Math.hypot(s.x - p.x, s.z - p.z) > ERKUNDEN.greifen, `${p.x} ${p.z} liegt am Start`);
     // Auch die Dinge stehen am Anfang nicht darauf.
@@ -27,6 +27,7 @@ test('Ablagen: frei, zu Fuß erreichbar, vier in jedem Zimmer, und keine liegt v
   const je = new Map<string, number>();
   for (const p of ABLAGEN) je.set(raumBei(p.x, p.z)!, (je.get(raumBei(p.x, p.z)!) ?? 0) + 1);
   assert.deepEqual([...je.values()], [4, 4, 4, 4]);
+  assert.deepEqual(ABLAGEN.filter((p) => p.y > 0).map((p) => raumBei(p.x, p.z)), ['wohnzimmer', 'kueche', 'schlafzimmer', 'flur'], 'in jedem Zimmer eine oben');
 });
 
 test('jeder Ausgang, der geht, hat genau ein Werkzeug, in einem anderen Zimmer, und jede Ablage kommt vor', () => {
@@ -87,13 +88,13 @@ test('Werkzeug: von weitem gesehen, im Vorbeigehen mitgenommen, und dann haben e
   abseits(r);
   // Nur dieses eine liegt da.
   r.welt.werkzeuge = [w!];
-  Object.assign(w!, { x: 24, z: 36 });
+  Object.assign(w!, { x: 24, y: 0, z: 36 });
   r.welt.dinge.forEach((d) => { d.lage = 'fliegt'; d.seit = Infinity; });
   assert.deepEqual(sicht(1), []);
   stelle(r, { x: 24, z: 36 - ERKUNDEN.werkzeug - 0.5 });
   assert.deepEqual(sicht(1), []);
   stelle(r, { x: 24, z: 36 - 5 });
-  const da = (ja: boolean): object => ({ art: w!.art, x: 24, z: 36, da: ja });
+  const da = (ja: boolean): object => ({ art: w!.art, x: 24, y: 0, z: 36, da: ja });
   assert.deepEqual([sicht(1), sicht(2)], [[da(false)], [da(false)]]);
   assert.equal(gemeldet(r, 'werkzeugGesehen').length, 1);
   stelle(r, { x: 24.5, z: 36 });
@@ -116,13 +117,15 @@ test('das Alien kennt sein Haus: Es weiß, was vernagelt ist, sieht ein liegende
   assert.equal(sicht().length, 1);
 });
 
-test('wer im Glas sitzt, durchs Haus getragen wird oder unter dem Boden steckt, findet nichts', () => {
+test('wer in der Hand hängt oder unter dem Boden steckt, findet nichts', () => {
   const r = runde(2, 3), [w] = r.welt.werkzeuge, f = r.welt.menschen[0]!;
   abseits(r);
   r.schritt();
   versetze(f, { x: w!.x, y: 0, z: w!.z });
-  Object.assign(f, { imGlas: 0, zustand: 'im_glas' });
-  r.welt.glaeser[0]!.insassen.push(f.id);
+  // Die Hand trägt ihn darüber hinweg.
+  f.zustand = 'zappelt';
+  r.welt.alien.hand = { x: w!.x, y: 3, z: w!.z };
+  r.welt.alien.traegt = { id: f.id, seit: r.welt.zeit };
   r.schritt();
   assert.equal(w!.da, false);
 });

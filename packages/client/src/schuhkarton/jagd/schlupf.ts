@@ -1,6 +1,6 @@
 /**
- * Wie es aussieht, wenn jemand in ein Versteck schlüpft oder heraus: In Busch und Papierhaufen springt man, in den Schuh klettert man, Karton, Tasse
- * und Kissen hebt man an, unter Möbel und Zeitung rutscht man. Wann, wo und wie lange, sagt der Kern (`SCHLUPF`); hier steht nur, was Figur und Ding dabei tun.
+ * Wie es aussieht, wenn jemand in ein Versteck schlüpft oder heraus: In Busch und Papierhaufen springt man, in Schuh, Tasche und Korb klettert man, Karton,
+ * Tasse und Mütze hebt man an, unter Möbel, Buch und Zeitung und in die Socke rutscht man. Wann, wo und wie lange, sagt der Kern (`SCHLUPF`); hier steht nur, was Figur und Ding dabei tun.
  */
 import { Matrix4, Vector3 } from 'three';
 
@@ -12,8 +12,9 @@ import type { MenschZustandsname } from '../modelle/mensch';
 
 export type Schlupfweise = 'springt' | 'klettert' | 'hebt' | 'rutscht';
 export const WEISE: Record<DingArt, Schlupfweise> = {
-  busch: 'springt', papier: 'springt', schuh: 'klettert', karton: 'hebt', tasse: 'hebt', kissen: 'hebt',
-  tisch: 'rutscht', bett: 'rutscht', bank: 'rutscht', hocker: 'rutscht', zeitung: 'rutscht',
+  busch: 'springt', papier: 'springt', schuh: 'klettert', stiefel: 'klettert', pantoffel: 'klettert', tasche: 'klettert', korb: 'klettert', klorolle: 'klettert',
+  karton: 'hebt', schachtel: 'hebt', tasse: 'hebt', topf: 'hebt', kissen: 'hebt', muetze: 'hebt',
+  bank: 'rutscht', hocker: 'rutscht', tablett: 'rutscht', zeitung: 'rutscht', buch: 'rutscht', socke: 'rutscht',
 };
 export const weiseVon = (ding: number): Schlupfweise => WEISE[DINGE[ding]?.art ?? 'busch'];
 
@@ -79,8 +80,8 @@ export function rege(ziel: Matrix4, r: Regung, x: number, z: number, t: number):
       return;
     }
     case 'rutscht': {
-      // Möbel stehen fest und zittern nur; eine Zeitung bauscht sich.
-      const luft = r.art === 'zeitung' ? 1 : 0.16, s = schwingt(t - 0.03, 4, 7) * luft;
+      // Möbel stehen fest und zittern nur; Zeitung und Socke bauschen sich.
+      const luft = r.art === 'zeitung' || r.art === 'socke' ? 1 : r.art === 'buch' ? 0.4 : 0.16, s = schwingt(t - 0.03, 4, 7) * luft;
       kippe(ziel, x, z, r.seite, 0.12 * s, 1 + 0.08 * s, 1 - 0.1 * s);
     }
   }
