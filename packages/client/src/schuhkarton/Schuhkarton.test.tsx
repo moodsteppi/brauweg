@@ -139,7 +139,7 @@ describe('Sofort spielen', () => {
     await eingang();
     const vorher = Leitung.letzte;
     fireEvent.click(screen.getByRole('button', { name: 'Sofort spielen' }));
-    expect(screen.getByRole('dialog', { name: 'Anleitung' })).toHaveTextContent('Raus aus dem Haus!');
+    expect(screen.getByRole('dialog', { name: 'Anleitung' })).toHaveTextContent('Bringt die Mehrheit raus!');
     expect(Leitung.letzte).toBe(vorher);
     fireEvent.click(screen.getByRole('button', { name: 'Spielen' }));
     verbinde();

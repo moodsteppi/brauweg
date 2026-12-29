@@ -60,7 +60,7 @@ const BEISPIELE: { readonly [A in EreignisInhalt['art']]: readonly Extract<Ereig
   spielFertig: [{ art: 'spielFertig', schnell: true }],
   endspurt: [{ art: 'endspurt' }],
   ende: [
-    { art: 'ende', ergebnis: { sieger: 'menschen', grund: 'entkommen' } }, { art: 'ende', ergebnis: { sieger: 'alien', grund: 'zeitUm' } }, { art: 'ende', ergebnis: { sieger: 'beide', grund: 'geteilt' } },
+    { art: 'ende', ergebnis: { sieger: 'menschen', grund: 'entkommen' } }, { art: 'ende', ergebnis: { sieger: 'alien', grund: 'zeitUm' } }, { art: 'ende', ergebnis: { sieger: 'unentschieden', grund: 'geteilt' } },
     { art: 'ende', ergebnis: { sieger: null, grund: 'abgebrochen' } }, { art: 'ende', ergebnis: null },
   ],
 };

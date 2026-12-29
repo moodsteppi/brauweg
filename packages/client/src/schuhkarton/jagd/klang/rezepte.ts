@@ -25,7 +25,7 @@ export const KLANGNAMEN = [
   'schlag_anlauf', 'einschlag', 'holz_bricht', 'pappe_reisst', 'tasse_zerspringt', 'stoff_platzt', 'geworfen',
   'griff_anlauf', 'fehlgriff', 'ranken_halten', 'gegriffen', 'entwischt', 'zappeln', 'glas_zu', 'haustier', 'glas_riss', 'glas_daneben', 'aufschrauben', 'befreit',
   'sprung', 'landung', 'versteck_laub', 'versteck_papier', 'versteck_pappe', 'versteck_stoff', 'versteck_tasse', 'versteck_moebel', 'klettern', 'bekleckst', 'ausbruch', 'entkommen', 'endspurt',
-  'sieg_mensch', 'niederlage_mensch', 'sieg_alien', 'niederlage_alien', 'halb_gewonnen',
+  'sieg_mensch', 'niederlage_mensch', 'sieg_alien', 'niederlage_alien', 'unentschieden',
   'panne_kessel', 'panne_fliege', 'panne_suppe', 'panne_kabel', 'panne_socken',
   'panne_rohr', 'panne_teller', 'panne_katze', 'panne_muell', 'panne_buecher', 'panne_lampe', 'panne_schalter', 'kessel_pfeift', 'behoben',
   'alien_geht', 'alien_kommt', 'alien_da', 'alien_schritt', 'alien_landet', 'alien_schritt_selbst',
@@ -754,7 +754,7 @@ export const KLAENGE: Record<Klangname, Klang> = {
       kalimba(60, 0, 0.7, 0.45), kalimba(55, 0.76, 0.4, 0.45), kalimba(55, 1.14, 1, 0.5), kalimba(64, 1.3, 0.9, 0.4),
     ],
   },
-  halb_gewonnen: {
+  unentschieden: {
     stufe: 'laut', wichtig: 5, pause: 2, mitte: true, imHaus: true,
     // Beginnt wie der Sieg, bleibt oben hängen und setzt sich dann achselzuckend: nicht verloren, nicht gewonnen. Für beide Seiten derselbe.
     baue: () => [

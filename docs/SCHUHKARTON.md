@@ -27,12 +27,12 @@ hier sind zum Nachlesen; weichen sie ab, gilt der Code.
 ### Ziel
 
 - Eine Runde dauert höchstens 300 s, die letzten 45 s heißen **Endspurt**.
-- **Die Menschen** gewinnen, wenn alle durch ein Gartentor sind.
+- **Die Mehrheit entscheidet.** Sind am Ende mehr Menschen durch ein Gartentor als nicht, gewinnen die Menschen, und zwar alle, auch wer es
+  selbst nicht geschafft hat. Hat das Alien mehr behalten, gewinnt es. Bei genau der Hälfte ist es **unentschieden** (`sieger: 'unentschieden'`).
 - **Wer zum dritten Mal gefangen wird, ist raus**, und zwar nur er: Das Alien behält ihn als Haustier, für alle zu sehen in einem Körbchen auf dem
   Riesensofa. Die anderen spielen weiter und brauchen ab da nur noch so viele Schlüssel, wie zu so wenigen nötig wären; schon geholte bleiben.
-- **Das Alien** gewinnt, wenn es alle behalten hat, oder mit Ablauf der Zeit, solange noch niemand entkommen ist.
-- **Halb gewonnen** (`sieger: 'beide'`) haben beide Seiten, wenn am Ende manche frei sind und andere nicht: Das Alien wollte alle behalten, die
-  Menschen wollten alle frei sein. Entschieden wird das nur in `wertung.ts`, sobald niemand mehr im Haus ist, und beim Ablauf der Zeit in `runde.ts`.
+- Gespielt wird, bis niemand mehr im Haus ist, auch wenn die Mehrheit schon feststeht. Läuft vorher die Zeit ab, zählt für das Alien, wer noch
+  drin ist. Beides rechnet `siegerVon` in `wertung.ts`.
 - Ist beim Abpfiff noch jemand im Garten oder steigt gerade hinaus, läuft die Runde bis zu 24 s weiter.
 
 ### Das Haus
@@ -208,7 +208,7 @@ danach 1,5 s laut, eine Schallwelle fände einen also auch im Stehen.
 ### Karte und Wegpunkt
 
 Damit Menschen sich in vier Zimmern zurechtfinden: Oben rechts liegt eine kleine **Karte** (Antippen macht sie groß) mit Zimmern, Kästchen, die
-noch zu sind, Werkzeugen, die man liegen sah, Ausgängen (Fragezeichen, solange niemand dort war, rotes Kreuz, wenn vernagelt), Mitspielern, Gläsern und den Löchern in den Farben ihrer Netze. Groß oder unter dem Boden zeigt sie auch die Tunnel;
+noch zu sind, Werkzeugen, die man liegen sah, Ausgängen (Fragezeichen, solange niemand dort war, rotes Kreuz, wenn vernagelt), Mitspielern, Gläsern und immer den Tunneln samt ihren Löchern, jedes Netz in seiner Farbe; groß oder unter dem Boden sind sie kräftiger gezeichnet;
 im Garten rückt sie weg, bis die Tore darauf sind. Über der nächsten Stelle, zu der man muss, schwebt ein
 **Zeichen** mit den Metern bis zum Ziel. Es führt von Tür zu Tür zum nächsten Kästchen. Sind genug Schlüssel da, führt es zu einem Ausgang, an dem nichts mehr fehlt, sonst zu einem Werkzeug, das daliegt, sonst zu einem
 Ausgang, vor dem noch niemand stand; im Garten zum Tor, unter dem Boden zum günstigsten Loch. Wo ein Werkzeug liegt, das noch keiner gesehen hat, sagt es nicht. Es klebt am
@@ -465,7 +465,7 @@ es wird keine Modelldatei geladen.
   gebaut werden. Schwebt die Hand, ist sie durchscheinend, packt sie zu, ist sie fest.
 - **Ist das Alien in der Nähe, spürt man es** (nur Menschen, `BEBEN` und `BLICKFANG` in `jagd/szene.ts`). Bei jedem Schritt wackelt das Bild und ein dumpfer Tritt ist zu hören, ab
   25 m leise, nah kräftig, durch Mauern hindurch. Ab 21 m zieht es die Kamera sacht zu sich, aber nur, wenn man es sehen könnte: im Laufen höchstens 20 Grad weit und ohne dass sich
-  der Stick mitdreht, im Stehen ganz herum. Wer selbst wischt, hat Vorrang, und 2,2 s danach zieht es noch nicht wieder. Mit „weniger Bewegung“ zieht es gar nicht.
+  der Stick mitdreht, im Stehen ganz herum. Wer selbst dreht, hat immer Vorrang: Solange der Finger liegt, steht der Blick still, auch wenn er nicht zieht (`Menschkamera.halte`), und noch 4 s danach zieht es nicht wieder. Mit „weniger Bewegung“ zieht es gar nicht.
 - **Der Schlag wartet auf das Bild.** `schlag` und kaputte Dinge zeigt die Szene erst, wenn die Faust im verzögerten Bild unten ist, sonst bräche der Tisch vorher.
 - **Gezeichnet wird nur, was zu sehen ist** (`jagd/modelle/raumblick.ts`): Mauern und Pappwände verdecken, und was dahinter liegt, fällt weg. Wer ein bewegliches Teil baut,
   gibt in `fertig(…)` aus `modelle/stil-haus.ts` seinen `bereich` an, sonst wird es immer gezeichnet. Kurze Striche und Schatten fallen in der Ferne weg.
@@ -491,7 +491,7 @@ die Szene von selbst auf `niedrig` (ohne Schattenkarte); ein Handy beginnt dort.
 | --- | --- | --- |
 | Serverlast und Leitung, durch das echte Gateway mit Bots | `node packages/server/dist/test/schuhkarton-rechenzeit.js [Runden] [Plätze]` | zu sechst 4,2 ms Prozessorzeit je Takt (8,5 % eines Kerns), zu viert 2,9 ms (5,9 %); 3 bis 4 kB/s je Leitung |
 | Wie oft und wie lange das Alien weg ist | `node packages/schuhkarton-kern/dist/test/jagd-weg-simulation.js [Runden] [gespielt\|niemand\|kosten]` | siehe „Pannen“ |
-| Siegquote, Bots gegen Bots, je Besetzung, mittlere Stärke | `node packages/schuhkarton-kern/dist/test/jagd-ausgleich-simulation.js 48 --ab 9001` | Menschen / halb / Alien: allein 21 / 0 / 79 %, zu zweit 21 / 29 / 50 %, zu dritt 41 / 55 / 5 % (44 Runden, ± 15), zu viert 0 / 86 / 14 %, zu fünft 0 / 93 / 7 % (sonst je 14 Runden, also ± 25). Von allen Menschen entkommen zu dritt 73 %, zu viert 48 %, zu fünft 43 %: Dass alle durchkommen, ist zu so vielen selten, halb gewonnen die Regel. Eine Runde dauert 105 bis 209 s |
+| Siegquote, Bots gegen Bots, je Besetzung, mittlere Stärke | `node packages/schuhkarton-kern/dist/test/jagd-ausgleich-simulation.js 24 --ab 700` | Menschen / unentschieden / Alien: allein 20 / 0 / 80 % (40 Runden, ± 13), zu zweit 25 / 30 / 45 % (40, ± 14), zu dritt 80 / 0 / 20 % (30, ± 15), zu viert 50 / 33 / 17 % (24, ± 20), zu fünft 60 / 0 / 40 % (20, ± 22). Zu einer ungeraden Zahl gibt es kein Unentschieden; zu dritt genügen zwei, das ist für die Menschen die leichteste Besetzung. Eine Runde dauert im Schnitt 119 bis 211 s |
 | Zeichenaufrufe, Dreiecke, Bilder je Sekunde | `probe.szene.messung` in der Konsole von `runde.html` | 8 bis 43 Aufrufe; 7.000 (Tunnel) bis 88.000 Dreiecke bei `niedrig`, bis 118.000 bei `hoch`; schräg durchs ganze Haus bei `hoch` einzelne Blicke bis 131.000 |
 | Lautheit der Klänge | `aussteuern()` aus `jagd/klang/probe.ts`, Aufruf steht im Kopf der Datei | Tafel in `jagd/klang/aussteuerung.ts` |
 
@@ -507,7 +507,7 @@ der gleichnamigen `.ts` oder `.tsx`.
 | `runde.html?rolle=alien&menschen=3&lage=pflicht` | eine ganze Runde zum Spielen, jeder Raum, jeder Weg, Garten (`garten`, `hindernis`, `tor`, `ausbruch`), Tunnel (`tunnel`, `tunnellang`, `loch`), Glas (`glas`), Horchen (`lage=horchen`), Spuren (`lage=spuren`), Ausgänge (`ausgang` mit `art=mauerloch\|…` und `stand=frage\|nichts\|gefunden\|bereit\|offen`, `hinaus`), Werkzeuge (`werkzeuge`), Klettern (`klettern`, mit `zieht=1` im Takt), Krachmacher und Streiche (`krach`, `streich`, mit `nr=`), Verstecke (`versteck` mit `art=busch\|schuh\|…`, `nr=`, `quer=1`, `ruht=` Sekunden darin), Reparieren am Ort (`station`, `davor`) und Behaltene (`raus`, `selbstraus`) als gestellte Lage, auch mit Verzug und Verlust auf der Leitung |
 | `minispiele.html?spiel=socken` | die zwölf Minispiele des Alien mit Zeit und Fehlern; `ab=geht\|weg`, `anpfiff=1` |
 | `knacken.html` | die Knackspiele der Menschen, einzeln oder alle nebeneinander |
-| `spiel.html?bild=anleitung` | Anleitung, Übung, Warteraum und Ergebnis mit festem Inhalt; `bild=ergebnis&sieger=beide` für halb gewonnen, `bild=warteraum&menschen=5` zu sechst |
+| `spiel.html?bild=anleitung` | Anleitung, Übung, Warteraum und Ergebnis mit festem Inhalt; `bild=ergebnis&menschen=4&frei=2` für unentschieden, `zeit=1` für abgelaufene Zeit, `bild=warteraum&menschen=5` zu sechst |
 | `mensch.html?bild=jagd` | die Menschen in jedem Zustand, `bild=springt_hinein` und so weiter einzeln |
 
 ## Anzeige und Steuerung
@@ -520,8 +520,8 @@ Grenze ist der Sinn der Anzeige. Alles gilt hochkant wie quer, auch die Minispie
 
 | | Handy | PC |
 | --- | --- | --- |
-| Mensch läuft / sieht sich um, mit **Stick** (voreingestellt) | linker Daumen / rechts wischen | WASD oder Pfeile / Maus ziehen |
-| … mit **Finger** oder Maus | sie läuft dem Finger nach, ein kurzer Tipp schickt sie hin / zweiter Finger wischt | linke Maustaste halten oder klicken / mit der rechten ziehen; WASD geht weiter |
+| Mensch läuft / sieht sich um, mit **Stick** (voreingestellt) | linker Daumen / rechts ziehen, auch von einem Knopf aus | WASD oder Pfeile / Maus ziehen |
+| … mit **Finger** oder Maus | sie läuft dem Finger nach, ein kurzer Tipp schickt sie hin / rechts ziehen, auch von einem Knopf aus, oder zweiter Finger | linke Maustaste halten oder klicken / mit der rechten ziehen; WASD geht weiter |
 | Mensch schleicht | Stick nur halb ziehen, der Knauf wird grün; mit Finger: nah an der Figur bleiben, der Ring wird grün | Umschalt halten |
 | Mensch springt | kleiner Knopf | Leertaste |
 | Mensch tut (hindurch, knacken, befreien, zappeln, ziehen, Streich) | großer Knopf | E |
@@ -543,7 +543,7 @@ Getippt wird großzügig: Ein Mensch zählt bis 56 Pixel neben dem Finger als ge
 jede Rolle merkt sich ihre Wahl für sich, auf diesem Gerät. Der Server erfährt davon nichts, er bekommt dieselben Befehle `laufen` und `hand`.
 
 - **Dem Finger nach** (`nachlauf.ts`): Sie läuft, solange er liegt, und steht, sobald er abhebt; sonst wäre niemand rechtzeitig still. Wie schnell, sagt der Abstand auf dem Bildschirm, nicht am Boden:
-  Den sieht man flach von hinten. Ein Tipp schickt sie bis zur Stelle; steht etwas im Weg, gibt sie nach 0,4 s auf. Der Ring am Boden zeigt, wohin.
+  Den sieht man flach von hinten. Wer in den rechten 40 % des Bilds aufsetzt (`DREHSEITE`), dreht den Blick; links aufgesetzt darf der Finger zum Laufen überallhin. Ein Tipp schickt sie bis zur Stelle; steht etwas im Weg, gibt sie nach 0,4 s auf. Der Ring am Boden zeigt, wohin.
 - **Hand mit Stick** (`Handfuehrung.schiebe`): Das Ziel läuft ihr höchstens 0,6 m voraus, damit sie beim Loslassen sofort steht, und an Schränken springt sie auf die andere Seite. Die Kamera bleibt
   dabei enger an ihr (`Alienkamera.eng`), weil kein Finger sie mehr im Bild hält.
 - In beiden Arten bleiben alle Knöpfe, wie sie sind.

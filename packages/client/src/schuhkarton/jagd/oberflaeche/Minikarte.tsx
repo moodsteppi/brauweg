@@ -1,7 +1,7 @@
 /**
  * Die Karte der Menschen: das ganze Haus von oben, immer mit Norden oben, damit man es sich merken kann. Darauf die eigene Figur, die
- * anderen, was noch zu holen ist, und der Weg dorthin. Dazu die Löcher im Boden, jedes in der Farbe seines Tunnels: Gleiche Farbe heißt, sie
- * hängen zusammen. Groß oder unter der Erde sieht man auch, wie. Im Garten rückt die Karte weg, bis die Tore darauf sind.
+ * anderen, was noch zu holen ist, und der Weg dorthin. Dazu immer die Tunnel, jedes Netz in seiner Farbe, und die Löcher, durch die man
+ * hineinkommt. Im Garten rückt die Karte weg, bis die Tore darauf sind.
  *
  * Vom Alien steht hier nichts, auch nicht, wenn man es gerade sieht: Wo es ist, muss man hören und sehen.
  */
@@ -98,12 +98,12 @@ const Gartenplan = memo(function Gartenplan(): ReactNode {
     </g>
   );
 });
-/** Die Löcher im Boden, und mit `ganz` auch die Gänge dazwischen. */
-const Tunnelplan = memo(function Tunnelplan({ ganz, s }: { ganz: boolean; s: number }): ReactNode {
+/** Die Tunnel und ihre Löcher. Wer drinsteckt (`unten`) oder die Karte groß macht, sieht sie kräftig; sonst schmaler, damit die Zimmer lesbar bleiben. */
+const Tunnelplan = memo(function Tunnelplan({ kraeftig, s }: { kraeftig: boolean; s: number }): ReactNode {
   return (
-    <g strokeLinecap="round">
-      {ganz && [2.3, 1.2].map((dick, lage) => <g key={dick}>{TUNNEL.map(({ netz, a, b }, i) => <path key={i} d={`M${a.x} ${a.z}L${b.x} ${b.z}`} stroke={lage ? NETZFARBEN[netz] : FARBE.tinte} strokeWidth={dick} />)}</g>)}
-      {LOECHER.map((l, i) => <circle key={i} cx={l.x} cy={l.z} r={ganz ? 1.5 : 1.3 * s} fill={ganz ? FARBE.tinte : NETZFARBEN[l.netz]} stroke={ganz ? NETZFARBEN[l.netz] : FARBE.tinte} strokeWidth={ganz ? 1 : 0.6} />)}
+    <g strokeLinecap="round" data-tunnel>
+      {(kraeftig ? [2.3, 1.2] : [1.9 * s, 1.1 * s]).map((dick, lage) => <g key={lage}>{TUNNEL.map(({ netz, a, b }, i) => <path key={i} d={`M${a.x} ${a.z}L${b.x} ${b.z}`} stroke={lage ? NETZFARBEN[netz] : FARBE.tinte} strokeWidth={dick} />)}</g>)}
+      {LOECHER.map((l, i) => <circle key={i} cx={l.x} cy={l.z} r={kraeftig ? 1.5 : 1.35 * s} fill={FARBE.tinte} stroke={NETZFARBEN[l.netz]} strokeWidth={kraeftig ? 1 : 0.8 * s} />)}
     </g>
   );
 });
@@ -139,7 +139,7 @@ export function Kartenbild({ lage, weg, kaputt, gross }: { lage: Kartenlage; weg
     <svg viewBox={weit ? KARTE_WEIT : KARTE_HAUS} aria-hidden="true" style={{ stroke: 'none' }}>
       {weit && <Gartenplan />}
       <Grundriss kaputt={kaputt} />
-      {!draussen && <Tunnelplan ganz={gross || lage.unten} s={s} />}
+      <Tunnelplan kraeftig={gross || lage.unten} s={s} />
       {weg.length > 0 && <path d={`M${[ich, ...weg].map((p) => `${p.x} ${p.z}`).join('L')}`} fill="none" stroke={FARBE.pflaume} strokeWidth={gross ? 0.9 : 1.3} strokeDasharray={gross ? '1.6 1.3' : '2.2 1.8'} strokeLinejoin="round" />}
       {lage.ausgaenge.map(({ nr, stand }) => <Tuer key={nr} s={s} x={DURCHGAENGE[nr]!.a.x} z={DURCHGAENGE[nr]!.a.z} stand={stand} />)}
       {!draussen && lage.streiche.map((nr) => <Streich key={nr} s={s} x={STREICHE[nr]!.x} z={STREICHE[nr]!.z} />)}

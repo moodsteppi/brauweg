@@ -132,10 +132,23 @@ describe('Kamera des Menschen', () => {
           war = b;
         }
         // Auch danach bleibt es eine ganze Weile so; erst dann zieht es wieder, und das weich.
-        for (let t = 0; t < 2; t += DT) { const b = k.bild(DT, lage(), QUER, false, bei(1.5)); expect(kurz(b.gier - war.gier)).toBeCloseTo(0, 6); }
+        for (let t = 0; t < 3.8; t += DT) { const b = k.bild(DT, lage(), QUER, false, bei(1.5)); expect(kurz(b.gier - war.gier)).toBeCloseTo(0, 6); }
         const weiter = mit(k, 0.6, bei(1.5)).gier - war.gier;
         expect(weiter).toBeGreaterThan(0); expect(weiter).toBeLessThan(0.3);
       }
+    });
+    it.each([{}, { tempo: 4, winkel: 2 }])('solange der Finger liegt, bleibt der Blick stehen, wie lange er auch stillhält und wie nah es ist: %o', (m) => {
+      const k = new Menschkamera();
+      const war = mit(k, 1.5, bei(1.5), m);
+      k.halte(true);
+      expect(kurz(k.bild(DT, lage(m), QUER, false, bei(1.5)).gier - war.gier)).toBeCloseTo(0, 6);
+      expect(kurz(mit(k, 12, bei(1.5), m).gier - war.gier)).toBeCloseTo(0, 6);
+      k.drehe(-80, 0);
+      expect(kurz(mit(k, 6, bei(1.5), m).gier - war.gier)).toBeCloseTo(80 * JE_PX, 6);
+      // Losgelassen hat er noch eine Weile Vorrang, dann schaut die Kamera wieder selbst.
+      k.halte(false);
+      expect(kurz(mit(k, 0.8, bei(1.5), m).gier - war.gier)).toBeCloseTo(80 * JE_PX, 6);
+      expect(Math.abs(kurz(mit(k, 8, bei(-1.5), m).gier - war.gier - 80 * JE_PX))).toBeGreaterThan(0.2);
     });
     it('läuft es genau hinter einem her, pendelt der Blick nicht', () => {
       const k = new Menschkamera();

@@ -3,7 +3,7 @@
  *
  * Mensch: schräg von hinten und frei drehbar, sie schwenkt beim Laufen sanft nach. Wände halten sie nicht auf: Was zwischen ihr und
  * der Figur steht, nimmt `freiblick.ts` weg. Im kleinen Haus stünde sie sonst ständig an einer Wand und kröche der Figur in den Nacken.
- * Kommt das Alien nahe, zieht es den Blick sacht zu sich hin; wer selbst wischt, hat Vorrang.
+ * Kommt das Alien nahe, zieht es den Blick sacht zu sich hin; wer selbst dreht, hat Vorrang, und solange sein Finger liegt, ganz allein.
  * Alien: folgt der Hand; wie breit ihr Bild ist, hängt am Seitenverhältnis. Herausgezoomt zeigt sie alle vier Zimmer.
  * Wackeln: Erschütterungen legen sich über beide.
  */
@@ -61,9 +61,9 @@ const NACHSCHWENKEN = 1.05;
 /**
  * Das nahe Alien zieht den Blick zu sich. `blick`: höchstens so weit (Bogenmaß) kreist die Kamera dafür um die Figur, während man läuft. Der
  * Stick bleibt dabei, wo er ist: Sonst liefe man im Bogen auf es zu. `drehen`: Wer steht, dessen Blick folgt ihm auch ganz herum, so schnell
- * höchstens (Bogenmaß je Sekunde). `ruhe`: So lange nach dem Wischen zieht es gar nicht. Wer den Blick wegdreht, meint das so.
+ * höchstens (Bogenmaß je Sekunde). `ruhe`: So lange, nachdem der Finger weg ist, zieht es gar nicht. Wer den Blick wegdreht, meint das so.
  */
-const ZUG = { blick: 0.34, drehen: 1.1, straff: 2.6, ruhe: 2.2 } as const;
+const ZUG = { blick: 0.34, drehen: 1.1, straff: 2.6, ruhe: 4 } as const;
 /** Tiefer als so viele Meter über dem Boden steht sie nie, sonst schaute sie von unten durch die Dielen. */
 const LUFT = 0.45;
 /** Unten im Tunnel schaut sie steil in den aufgeschnittenen Gang, sonst verdeckte dessen vordere Wand die Figur, und von weiter weg: Man läuft doppelt so schnell. */
@@ -90,6 +90,7 @@ export class Menschkamera {
   /** Um so viel steiler oder flacher als von selbst. */
   private gewischt = 0;
   private ruhe = LANGE;
+  private gehalten = false;
   private blick: Punkt3 | null = null;
 
   /** Neue Runde, oder die Figur steht plötzlich woanders. */
@@ -110,11 +111,17 @@ export class Menschkamera {
     this.ruhe = 0;
   }
 
+  /** Ein Finger liegt zum Umsehen auf. Hält er still, bleibt auch der Blick stehen: Weder schwenkt die Kamera nach, noch zieht das Alien sie zu sich. */
+  halte(an: boolean): void {
+    if (an) this.drehe(0, 0);
+    this.gehalten = an;
+  }
+
   private tief = 0;
 
   /** `seiten`: Breite durch Höhe des Bilds. `unten`: Die Figur ist im Tunnel. `fang`: das Alien in der Nähe. */
   bild(dt: number, f: Figurenlage, seiten = 2, unten = false, fang: Blickfang | null = null): Kameralage & { figurZeigen: boolean } {
-    this.ruhe += dt;
+    this.ruhe = this.gehalten ? 0 : this.ruhe + dt;
     // Es fängt weich an, sonst risse es den Blick genau in dem Moment herum, in dem man ihn hingestellt hat.
     const frei = klemme((this.ruhe - RUHE) / 0.6, 0, 1), hoch = hochkant(seiten);
     // Der Sinus lässt sie in Ruhe, wenn man auf sie zuläuft: Sonst drehte sie sich mit, und aus Umkehren würde ein Kreis.

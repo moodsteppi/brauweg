@@ -17,9 +17,9 @@ export { Sichtsender, sichtErgaenzen } from './sichtpost.js';
  * 4 das eine offene Haus, 5 das Riesenhaus mit Faust, Pannen und einzelnen Griffen, 6 Horchen, bunte Spuren und die neuen Minispiele,
  * 7 Tunnel zum Laufen, der Garten vor dem Haus und das Spiel im Glas, 8 Klettern, Krachmacher, Streiche und Reparieren vor Ort,
  * 9 sieben Ausgänge, die man erst finden muss, und Werkzeug dafür, 10 der Satz in ein Versteck und heraus, 11 fünf Menschen, ein Loch neben
- * jedem Glas und Ziehen beim Klettern.
+ * jedem Glas und Ziehen beim Klettern, 12 die Mehrheit entscheidet.
  */
-export const PROTOKOLL = 11;
+export const PROTOKOLL = 12;
 export const PFAD = '/ws/schuhkarton';
 /** Raumcode: ohne 0, 1, I, L, O und U, weil Codes vorgelesen und abgetippt werden. */
 export const CODE_ZEICHEN = '23456789ABCDEFGHJKMNPQRSTVWXYZ';

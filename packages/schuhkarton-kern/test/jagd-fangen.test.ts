@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { DINGE, DURCHGAENGE, GLAESER, GLASMASS, MOEBEL, gangDauer, istFrei, raumBei, type Ding } from '../src/jagd/arena.js';
 import { GARTENTORE, GRUND, torBei, tormitte } from '../src/jagd/grund.js';
 import type { Runde } from '../src/jagd/runde.js';
-import type { EreignisInhalt, EreignisSicht, GlasNr, Kontext, Mensch, MenschId } from '../src/jagd/typen.js';
+import type { EreignisInhalt, EreignisSicht, GlasNr, Kontext, Mensch, Menschenzahl, MenschId } from '../src/jagd/typen.js';
 import { imGarten, loesen, versetze } from '../src/jagd/welt.js';
 import { ALIEN, DT, GARTENWERTE, GLASWERTE, JE_ZAHL, KNACKEN, MENSCH, RUNDE, TAKT, TRAGEN } from '../src/jagd/werte.js';
 import { TITEL, type Auszeichnung } from '../src/jagd/wertung.js';
@@ -16,7 +16,7 @@ import { GEUEBT, falscherZug, greife, handUeber, knackSicht, knackeBis, raeumeAu
 // der Spieler zeigt, und in Schwebehöhe: So gilt alles hier auch, wenn die echte Hand mitläuft.
 
 /** Das Alien ist da, und kein Tisch steht im Weg: Hier geht es nur um Hand und Glas. */
-function runde(menschen: 1 | 2 | 3 = 2, startwert = 7): Runde {
+function runde(menschen: Menschenzahl = 2, startwert = 7): Runde {
   const r = rundeMitAlien(menschen, startwert);
   raeumeAus(r);
   return r;
@@ -403,13 +403,13 @@ beide('wer zum dritten Mal gefangen wird, ist allein raus: Er tut nichts mehr, d
   assert.equal(mensch(r, 1).imGlas, null);
 });
 
-beide('halb gewonnen: Die einen sind entkommen, die anderen hat das Alien behalten, gleich in welcher Reihenfolge', () => {
-  for (const [zahl, behaelt] of [[2, [0]], [2, [1]], [3, [0]], [3, [1, 2]]] as const) for (const erstFlucht of [true, false]) {
-    const r = runde(zahl), frei = ([0, 1, 2] as MenschId[]).slice(0, zahl).filter((id) => !(behaelt as readonly number[]).includes(id));
+beide('die Mehrheit entscheidet, gleich in welcher Reihenfolge; bei Gleichstand ist es unentschieden', () => {
+  for (const [zahl, behaelt, sieger] of [[2, [0], 'unentschieden'], [2, [1], 'unentschieden'], [3, [0], 'menschen'], [3, [1, 2], 'alien'], [4, [0], 'menschen'], [4, [0, 3], 'unentschieden'], [4, [0, 1, 2], 'alien'], [5, [1, 4], 'menschen'], [5, [0, 2, 3], 'alien']] as const) for (const erstFlucht of [true, false]) {
+    const r = runde(zahl), frei = ([0, 1, 2, 3, 4] as MenschId[]).slice(0, zahl).filter((id) => !(behaelt as readonly number[]).includes(id));
     const flucht = (): void => { for (const id of frei) { assert.ok(!r.vorbei); fliehe(r, id); } }, fang = (): void => { for (const id of behaelt) { assert.ok(!r.vorbei); letzterFang(r, id); } };
     if (erstFlucht) { flucht(); fang(); } else { fang(); flucht(); }
-    assert.deepEqual(r.welt.ergebnis, { sieger: 'beide', grund: 'geteilt' });
-    for (const s of r.sitze) assert.deepEqual(r.sichtFuer(s.nr).ergebnis, { sieger: 'beide', grund: 'geteilt' });
+    assert.deepEqual(r.welt.ergebnis, { sieger, grund: 'geteilt' }, `${zahl} Menschen, behalten: ${behaelt.join(', ')}`);
+    for (const s of r.sitze) assert.deepEqual(r.sichtFuer(s.nr).ergebnis, { sieger, grund: 'geteilt' });
   }
 });
 
@@ -439,10 +439,10 @@ function gleichzeitig(r: Runde, gefangen: MenschId, flieht: MenschId): void {
   r.schritt();
   assert.deepEqual([mensch(r, gefangen).faenge, mensch(r, flieht).ort], [GLASWERTE.leben, 'frei']);
 }
-beide('der letzte Fang und die letzte Flucht im selben Takt: halb gewonnen', () => {
+beide('der letzte Fang und die letzte Flucht im selben Takt: unentschieden', () => {
   const r = runde(2);
   gleichzeitig(r, 0, 1);
-  assert.deepEqual(r.welt.ergebnis, { sieger: 'beide', grund: 'geteilt' });
+  assert.deepEqual(r.welt.ergebnis, { sieger: 'unentschieden', grund: 'geteilt' });
 });
 
 beide('Zeit um: Wer schon im Ausgang steckt oder im Garten ist, hat noch einen Augenblick bis zum Tor, wer davor steht, nicht', () => {
@@ -462,14 +462,14 @@ beide('Zeit um: Wer schon im Ausgang steckt oder im Garten ist, hat noch einen A
   }
 });
 
-beide('Zeit um: Ist schon jemand draußen, hat jeder halb gewonnen; wer noch drin ist, bleibt beim Alien', () => {
-  for (const zahl of [2, 3] as const) {
+beide('Zeit um: Wer noch drin ist, bleibt beim Alien, und die Mehrheit entscheidet', () => {
+  for (const [zahl, fliehen, sieger] of [[2, 1, 'unentschieden'], [3, 1, 'alien'], [3, 2, 'menschen'], [5, 2, 'alien']] as const) {
     const r = runde(zahl);
-    fliehe(r, 0);
+    for (let id = 0; id < fliehen; id++) fliehe(r, id as MenschId);
     assert.ok(!r.vorbei);
-    versetze(mensch(r, 1), FELD);
+    versetze(mensch(r, fliehen as MenschId), FELD);
     takte(r, RUNDE.dauer * TAKT - r.welt.takt + 1);
-    assert.deepEqual(r.welt.ergebnis, { sieger: 'beide', grund: 'zeitUm' });
+    assert.deepEqual(r.welt.ergebnis, { sieger, grund: 'zeitUm' });
   }
 });
 

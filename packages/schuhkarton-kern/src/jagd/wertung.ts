@@ -3,12 +3,11 @@
  *
  * Aktionen: keine. Schreibt: welt.ergebnis. Sobald es steht, beendet runde.ts die Runde nach diesem Takt.
  * Gespielt wird, solange noch jemand im Haus oder im Garten ist. Wer zu oft gefangen wurde, ist allein raus (fangen.ts), die anderen
- * machen weiter. Danach entscheidet, was aus allen geworden ist:
- * - Alle sind draußen → { sieger: 'menschen', grund: 'entkommen' }.
- * - Das Alien hat alle behalten → { sieger: 'alien', grund: 'dreimalGefangen' }.
- * - Teils, teils → { sieger: 'beide', grund: 'geteilt' }: Es wollte alle behalten, sie wollten alle hinaus, beides klappte nur halb.
- * - Zeit um setzt runde.ts selbst, wenn hier nichts steht: Wer im letzten Takt entkommt, gewinnt also noch. Wer dann noch drin ist,
- *    bleibt beim Alien; ist schon jemand draußen, hat auch dann jeder halb gewonnen.
+ * machen weiter, auch wenn die Mehrheit schon feststeht: Jeder soll zu Ende spielen dürfen. Danach entscheidet die Mehrheit (`siegerVon`):
+ * - Mehr sind draußen als nicht → die Menschen. Das Alien hat mehr behalten → das Alien. Genau die Hälfte → unentschieden.
+ * - Der Grund sagt, wie es dazu kam: 'entkommen' (alle draußen), 'dreimalGefangen' (alle behalten) oder 'geteilt'.
+ * - Zeit um setzt runde.ts selbst, wenn hier nichts steht: Wer im letzten Takt entkommt, zählt also noch. Wer dann noch drin ist,
+ *    bleibt beim Alien.
  *
  * Zusatz für die Anzeige (Sicht.zusatz.wertung): `auszeichnungen`, erst am Ende. Sie beruhen nur auf Gezähltem. Jede gibt es
  * höchstens einmal und jede Person bekommt höchstens eine; hat niemand etwas dafür getan, gibt es sie in dieser Runde nicht.
@@ -16,16 +15,20 @@
 import { DURCHGAENGE } from './arena.js';
 import { siehtStelle } from './sicht.js';
 import { imGarten } from './welt.js';
-import type { Aktion, Ereignis, Kontext, MenschId, RegelteilFabrik, Teilsicht, Welt } from './typen.js';
+import type { Aktion, Ereignis, Kontext, Mensch, MenschId, RegelteilFabrik, Teilsicht, Welt } from './typen.js';
 import { ALIEN } from './werte.js';
+
+/** Wer nicht draußen ist, zählt für das Alien. */
+export function siegerVon(menschen: readonly Pick<Mensch, 'ort'>[]): 'menschen' | 'alien' | 'unentschieden' {
+  const frei = menschen.filter((f) => f.ort === 'frei').length, behalten = menschen.length - frei;
+  return frei > behalten ? 'menschen' : frei < behalten ? 'alien' : 'unentschieden';
+}
 
 function entscheiden({ welt }: Kontext): void {
   if (welt.ergebnis) return;
   const { menschen } = welt, frei = menschen.filter((f) => f.ort === 'frei').length;
   if (menschen.some((f) => f.ort === 'haus')) return;
-  if (frei === menschen.length) welt.ergebnis = { sieger: 'menschen', grund: 'entkommen' };
-  else if (frei === 0) welt.ergebnis = { sieger: 'alien', grund: 'dreimalGefangen' };
-  else welt.ergebnis = { sieger: 'beide', grund: 'geteilt' };
+  welt.ergebnis = { sieger: siegerVon(menschen), grund: frei === menschen.length ? 'entkommen' : frei === 0 ? 'dreimalGefangen' : 'geteilt' };
 }
 
 // ---------------------------------------------------------------- Auszeichnungen

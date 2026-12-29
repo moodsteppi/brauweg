@@ -104,7 +104,8 @@ function MenschSeite({ danachSpiel, onNochmal, onFertig }: Seite): ReactNode {
       drehen: () => undefined,
       zeiger: (z) => { finger.current = z; },
       geheZu: (z) => { const p = zeigt(z); if (p) lauf.geheZu(p); },
-    });
+      // Hier steht die Kamera fest, also führt der Finger überall.
+    }, 1);
     return () => { e.entsorgen(); lauf.halt(); };
   }, [mitFinger]);
   useLauf((dt) => {

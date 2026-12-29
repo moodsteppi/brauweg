@@ -128,7 +128,7 @@ export function spiele(menschen: Menschenzahl, startwert: number, bots: boolean)
   }
   assert.ok(welt.ergebnis, `Startwert ${startwert}: ohne Ergebnis`);
   const frei = welt.menschen.filter((f) => f.ort === 'frei').length;
-  assert.equal(welt.ergebnis.sieger, frei === welt.menschen.length ? 'menschen' : frei ? 'beide' : 'alien', 'Alle draußen: die Menschen. Niemand: das Alien. Sonst beide halb');
+  assert.equal(welt.ergebnis.sieger, frei * 2 > welt.menschen.length ? 'menschen' : frei * 2 === welt.menschen.length ? 'unentschieden' : 'alien', 'Die Mehrheit entscheidet');
   for (const f of welt.menschen) assert.equal(f.ort === 'raus', f.faenge >= GLASWERTE.leben, `Mensch ${f.id}: ${f.faenge} Fänge, ${f.ort}`);
   return { ...b, sieger: welt.ergebnis.sieger!, grund: welt.ergebnis.grund, dauer: welt.zeit };
 }

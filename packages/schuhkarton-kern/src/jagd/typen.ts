@@ -508,8 +508,8 @@ export type SpielZug =
 
 /** `geteilt`: Die einen sind entkommen, die anderen hat das Alien behalten. */
 export type Endgrund = 'entkommen' | 'zeitUm' | 'dreimalGefangen' | 'geteilt' | 'abgebrochen';
-/** `beide`: halb gewonnen. Ein Teil der Menschen ist frei, der Rest blieb beim Alien. */
-export interface Ergebnis { sieger: 'menschen' | 'alien' | 'beide' | null; grund: Endgrund }
+/** `unentschieden`: Genau die Hälfte ist frei. `null` heißt abgebrochen. */
+export interface Ergebnis { sieger: 'menschen' | 'alien' | 'unentschieden' | null; grund: Endgrund }
 
 // ---------------------------------------------------------------- Welt
 

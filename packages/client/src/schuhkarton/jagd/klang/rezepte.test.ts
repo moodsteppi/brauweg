@@ -144,8 +144,8 @@ describe('Zuordnung', () => {
     const klang = (sieger: 'menschen' | 'alien', rolle: 'mensch' | 'alien') => klaengeZu({ art: 'ende', ergebnis: { sieger, grund: 'zeitUm' } }, { rolle });
     expect([klang('menschen', 'mensch'), klang('alien', 'mensch'), klang('alien', 'alien'), klang('menschen', 'alien')].flat())
       .toEqual(['sieg_mensch', 'niederlage_mensch', 'sieg_alien', 'niederlage_alien']);
-    // Halb gewonnen haben beide, also hören auch beide dasselbe.
-    for (const rolle of ['mensch', 'alien'] as const) expect(klaengeZu({ art: 'ende', ergebnis: { sieger: 'beide', grund: 'geteilt' } }, { rolle })).toEqual(['halb_gewonnen']);
+    // Unentschieden ist es für beide, also hören auch beide dasselbe.
+    for (const rolle of ['mensch', 'alien'] as const) expect(klaengeZu({ art: 'ende', ergebnis: { sieger: 'unentschieden', grund: 'geteilt' } }, { rolle })).toEqual(['unentschieden']);
   });
 
   it('das Horchen und sein Echo haben einen Ort, das Scheppern nicht: Wo es war, muss das Alien erhorchen', () => {

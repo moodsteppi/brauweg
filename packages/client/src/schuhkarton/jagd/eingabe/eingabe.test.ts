@@ -5,7 +5,7 @@ import { menschSchritt, neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bew
 import { DT, MENSCH } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { alienEingabe, alienStick, TIPP_MS, TIPP_PX, type AlienEingabe, type Zeiger } from './alien';
-import { laufAb, menschEingabe, menschZeigt, type MenschEingabe, type MenschZeigt } from './mensch';
+import { DREHSEITE, laufAb, menschEingabe, menschZeigt, type MenschEingabe, type MenschZeigt } from './mensch';
 import { LEISE } from './stick';
 
 let flaeche: HTMLElement;
@@ -29,14 +29,39 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers(); document.body.replaceChildren(); });
 
 describe('Mensch mit dem Stick', () => {
-  let e: MenschEingabe, blick: { x: number; y: number };
+  let e: MenschEingabe, blick: { x: number; y: number }, haelt: boolean;
   beforeEach(() => {
-    blick = { x: 0, y: 0 };
+    blick = { x: 0, y: 0 }; haelt = false;
     e = menschEingabe(flaeche, {
-      drehen: (x, y) => { blick.x += x; blick.y += y; },
+      drehen: (x, y) => { blick.x += x; blick.y += y; }, haelt: (an) => { haelt = an; },
     });
   });
   afterEach(() => e.entsorgen());
+
+  it('solange rechts ein Finger liegt, gehört ihm der Blick, auch wenn er stillhält; links nicht', () => {
+    zeiger('pointerdown', 1, 120, 250); expect(haelt).toBe(false);
+    zeiger('pointerdown', 2, 600, 200); expect(haelt).toBe(true);
+    zeiger('pointerup', 1, 120, 250); expect(haelt).toBe(true);
+    zeiger('pointerup', 2, 600, 200); expect(haelt).toBe(false);
+    for (const weg of [() => zeiger('pointercancel', 2, 600, 200), () => window.dispatchEvent(new Event('blur')), () => e.entsorgen()]) {
+      zeiger('pointerdown', 2, 600, 200); expect(haelt).toBe(true);
+      weg(); expect(haelt).toBe(false);
+    }
+  });
+  it('wer auf einem Knopf aufsetzt und zieht, dreht auch; ein Druck darauf, der nur etwas rutscht, nicht', () => {
+    const leiste = document.createElement('div'), knopf = document.createElement('button');
+    leiste.className = 'skj-knoepfe'; leiste.append(knopf); document.body.append(leiste);
+    zeiger('pointerdown', 3, 780, 340, {}, knopf); zeiger('pointermove', 3, 780 - TIPP_PX + 1, 340, {}, knopf);
+    expect([blick.x, haelt]).toEqual([0, false]);
+    // Ab da zählt jeder Punkt, und der Weg bis dahin wird nicht nachgeholt: Sonst ruckte das Bild.
+    zeiger('pointermove', 3, 760, 340, {}, knopf); expect([blick.x, haelt]).toEqual([0, true]);
+    zeiger('pointermove', 3, 730, 345, {}, knopf); expect(blick).toEqual({ x: -30, y: 5 });
+    // Der linke Daumen läuft dabei weiter, und ein zweiter Finger rechts nimmt ihm den Blick nicht weg.
+    zeiger('pointerdown', 1, 120, 250); zeiger('pointermove', 1, 120, 150); expect(e.richtung().vor).toBeCloseTo(1);
+    zeiger('pointerdown', 4, 600, 200); zeiger('pointermove', 4, 500, 200); expect(blick.x).toBe(-30);
+    zeiger('pointerup', 3, 730, 345, {}, knopf); expect(haelt).toBe(false);
+    zeiger('pointermove', 3, 600, 345, {}, knopf); expect(blick.x).toBe(-30);
+  });
 
   it('laufen und wischen geht zugleich, und der eine Finger merkt nichts vom Ende des anderen', () => {
     zeiger('pointerdown', 1, 120, 250);
@@ -134,6 +159,8 @@ describe('Mensch mit dem Stick', () => {
 });
 
 describe('Mensch, der dem Finger nachläuft', () => {
+  /** Links davon führt ein Finger, rechts davon dreht er. */
+  const GRENZE = 844 * DREHSEITE;
   let e: MenschZeigt, blick: { x: number; y: number }, finger: Zeiger | null, hin: Zeiger[];
   beforeEach(() => {
     blick = { x: 0, y: 0 }; finger = null; hin = [];
@@ -142,8 +169,28 @@ describe('Mensch, der dem Finger nachläuft', () => {
   afterEach(() => e.entsorgen());
   const maus = (art: string, x: number, y: number, mehr: Partial<PointerEvent>): void => zeiger(art, 1, x, y, { pointerType: 'mouse', ...mehr });
 
-  it('der erste Finger führt, egal wo er liegt, ein zweiter dreht den Blick', () => {
-    zeiger('pointerdown', 1, 700, 200); expect(finger).toEqual({ x: 700, y: 200 });
+  it('rechts gezogen dreht der Finger den Blick, auch als einziger, und sie läuft nicht los', () => {
+    zeiger('pointerdown', 1, GRENZE + 5, 200); expect(finger).toBeNull();
+    zeiger('pointermove', 1, GRENZE - 200, 190); expect(blick).toEqual({ x: -205, y: -10 }); expect(finger).toBeNull();
+    zeiger('pointerup', 1, GRENZE - 200, 190); expect(hin).toEqual([]);
+    // Knapp daneben führt er, und ein kurzer Tipp schickt sie auch rechts los.
+    zeiger('pointerdown', 1, GRENZE - 5, 200); expect(finger).toEqual({ x: GRENZE - 5, y: 200 });
+    vi.advanceTimersByTime(TIPP_MS * 2); zeiger('pointerup', 1, GRENZE - 5, 200);
+    zeiger('pointerdown', 1, 800, 120); zeiger('pointerup', 1, 801, 121); expect(hin).toEqual([{ x: 800, y: 120 }]);
+  });
+  it('beide Daumen zugleich: links läuft, rechts dreht, und keiner stört den anderen', () => {
+    zeiger('pointerdown', 1, 200, 200); zeiger('pointerdown', 2, 700, 200); expect(finger).toEqual({ x: 200, y: 200 });
+    zeiger('pointermove', 2, 660, 200); expect(blick.x).toBe(-40); expect(finger).toEqual({ x: 200, y: 200 });
+    // Ein Tipp rechts lenkt sie nicht vom linken Finger ab.
+    zeiger('pointerup', 2, 660, 200); zeiger('pointerdown', 2, 700, 200); zeiger('pointerup', 2, 700, 200); expect(hin).toEqual([]);
+    zeiger('pointermove', 1, 700, 200); expect(finger).toEqual({ x: 700, y: 200 }); expect(blick.x).toBe(-40);
+  });
+  it('wo es nichts zu drehen gibt, führt der Finger überall', () => {
+    e.entsorgen(); e = menschZeigt(flaeche, { drehen: () => undefined, zeiger: (z) => { finger = z; }, geheZu: () => undefined }, 1);
+    zeiger('pointerdown', 1, 843, 200); expect(finger).toEqual({ x: 843, y: 200 });
+  });
+  it('liegt links schon einer, dreht ein zweiter überall den Blick', () => {
+    zeiger('pointerdown', 1, 300, 200); zeiger('pointermove', 1, 700, 200); expect(finger).toEqual({ x: 700, y: 200 });
     vi.advanceTimersByTime(TIPP_MS * 2);
     zeiger('pointerdown', 2, 200, 100); zeiger('pointermove', 2, 230, 90);
     expect(blick).toEqual({ x: 30, y: -10 }); expect(finger).toEqual({ x: 700, y: 200 });
@@ -159,7 +206,7 @@ describe('Mensch, der dem Finger nachläuft', () => {
     zeiger('pointerdown', 1, 300, 200); zeiger('pointermove', 1, 300 + TIPP_PX * 2, 200); zeiger('pointerup', 1, 300, 200);
     expect(hin).toHaveLength(1);
   });
-  it('zwei Finger zugleich drehen nur: So sieht man sich aus dem Versteck um, ohne herauszulaufen', () => {
+  it('links zwei Finger zugleich drehen nur: So sieht man sich aus dem Versteck um, ohne herauszulaufen', () => {
     zeiger('pointerdown', 1, 300, 200); zeiger('pointerdown', 2, 500, 200);
     expect(finger).toBeNull();
     zeiger('pointermove', 2, 520, 200); zeiger('pointermove', 1, 320, 200);

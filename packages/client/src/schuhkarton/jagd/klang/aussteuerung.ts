@@ -88,7 +88,7 @@ export const KLANG_DB: Partial<Record<Klangname, number>> = {
   niederlage_mensch: -12.4,
   sieg_alien: -20.7,
   niederlage_alien: -14.9,
-  halb_gewonnen: -14.1,
+  unentschieden: -14.1,
   panne_kessel: -24.6,
   panne_fliege: -11.2,
   panne_suppe: -12.1,

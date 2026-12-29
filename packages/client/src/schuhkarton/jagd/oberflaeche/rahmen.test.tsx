@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 import type { Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { siegerVon } from '@brauweg/schuhkarton-kern/jagd/wertung';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -35,7 +36,7 @@ describe('Anleitung', () => {
     const fertig = vi.fn();
     render(<Anleitung rolle="mensch" danachSpiel={false} onFertig={fertig} />);
     fireEvent.click(screen.getByRole('radio', { name: 'Alien' }));
-    screen.getByText('Lass keinen raus!');
+    screen.getByText('Fang die Mehrheit!');
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(fertig).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole('button', { name: 'Kurz üben' }));
@@ -123,21 +124,20 @@ describe('Steuerung in Anleitung und Übung', () => {
 });
 
 describe('Ergebnis', () => {
-  const ende = (sieger: 'menschen' | 'alien' | 'beide', rolle: 'mensch' | 'alien' = 'mensch', mia: 'frei' | 'raus' = 'frei'): Sicht => {
+  const ende = (sieger: 'menschen' | 'alien', rolle: 'mensch' | 'alien' = 'mensch'): Sicht => {
     const s = frischeSicht(rolle);
     s.uhr.phase = 'ende';
-    s.ergebnis = { sieger, grund: sieger === 'alien' ? 'zeitUm' : sieger === 'beide' ? 'geteilt' : 'entkommen' } as Sicht['ergebnis'];
+    s.ergebnis = { sieger, grund: sieger === 'alien' ? 'zeitUm' : 'entkommen' };
     const lage = (id: number, wo: 'frei' | 'raus'): void => { s.stand.find((x) => x.id === id)!.lage = wo; };
     if (sieger === 'menschen') { istFrei(s, 0); istFrei(s, 1); istFrei(s, 2); }
-    else if (sieger === 'alien') { lage(0, 'raus'); insGlas(s, 2, 0); }
-    else { lage(0, mia); lage(1, mia === 'frei' ? 'raus' : 'frei'); lage(2, 'frei'); }
+    else { lage(0, 'raus'); insGlas(s, 2, 0); }
     s.zusatz.wertung = { auszeichnungen: [{ sitz: 1, titel: { de: 'Türöffner', en: 'Door opener' } }, { sitz: 'x' }, null, { sitz: 2 }] } as never;
     return s;
   };
   it('sagt, wer gewonnen hat, wer entkommen ist und wer was bekommt', () => {
     const nochmal = vi.fn();
     render(<Ergebnis sicht={ende('menschen')} gastgeber={null} onNochmal={nochmal} onVerlassen={() => undefined} />);
-    screen.getByRole('heading', { name: 'Die Menschen sind raus!' }); screen.getByText('Gewonnen'); screen.getByText('Alle sind entkommen.');
+    screen.getByRole('heading', { name: 'Die Menschen gewinnen!' }); screen.getByText('Gewonnen'); screen.getByText('Alle sind entkommen.');
     const leute = screen.getAllByRole('listitem').map((e) => e.textContent);
     expect(leute.slice(0, 4)).toEqual(['KarlaAlien', 'Miaentkommen', 'Oleentkommen', 'Fritzientkommen']);
     expect(within(screen.getByRole('list', { name: 'Auszeichnungen' })).getAllByRole('listitem').map((e) => e.textContent)).toEqual(['TüröffnerMia']);
@@ -149,13 +149,19 @@ describe('Ergebnis', () => {
     screen.getByText('Verloren'); screen.getByText('Die Zeit ist um.');
     expect(screen.getAllByRole('listitem').map((e) => e.textContent).slice(0, 4)).toEqual(['KarlaAlien', 'MiaHaustier', 'Olenoch im Haus', 'Fritziim Glas']);
   });
-  it('sind nur ein paar entkommen, haben beide Seiten halb gewonnen, und jeder liest, was es für ihn heißt', () => {
-    for (const [rolle, mia, satz] of [
-      ['mensch', 'frei', 'Du bist frei, aber nicht alle haben es geschafft.'], ['mensch', 'raus', 'Du bleibst ein Haustier, aber andere sind frei.'], ['alien', 'frei', 'Du wolltest alle behalten, aber ein paar sind dir entwischt.'],
+  it('ging es nicht für alle gleich aus, steht die Zahl da; die Mehrheit gewinnt, auch für den, der es nicht geschafft hat', () => {
+    for (const [frei, von, grund, rolle, titel, wie, satz] of [
+      [3, 5, 'geteilt', 'mensch', 'Die Menschen gewinnen!', 'Gewonnen', 'Entkommen: 3 von 5.'], [3, 5, 'geteilt', 'alien', 'Die Menschen gewinnen!', 'Verloren', 'Entkommen: 3 von 5.'],
+      [1, 3, 'geteilt', 'mensch', 'Das Alien gewinnt!', 'Verloren', 'Entkommen: 1 von 3.'], [1, 3, 'zeitUm', 'alien', 'Das Alien gewinnt!', 'Gewonnen', 'Die Zeit ist um. Entkommen: 1 von 3.'],
+      [1, 2, 'geteilt', 'mensch', 'Unentschieden!', null, 'Genau die Hälfte ist entkommen.'], [2, 4, 'zeitUm', 'alien', 'Unentschieden!', null, 'Genau die Hälfte ist entkommen.'],
     ] as const) {
-      render(<Ergebnis sicht={ende('beide', rolle, mia)} gastgeber={null} onNochmal={() => undefined} onVerlassen={() => undefined} />);
-      screen.getByRole('heading', { name: 'Nur ein paar sind frei!' }); screen.getByText('Halb gewonnen!'); screen.getByText(satz);
-      expect(screen.queryByText('Gewonnen')).toBeNull(); expect(screen.queryByText('Verloren')).toBeNull();
+      const s = frischeSicht(rolle, von);
+      // Mensch 0 bin ich, und ausgerechnet der blieb beim Alien.
+      for (const x of s.stand) x.lage = x.id >= von - frei ? 'frei' : 'raus';
+      s.uhr.phase = 'ende'; s.ergebnis = { sieger: siegerVon(s.stand.map((x) => ({ ort: x.lage === 'frei' ? 'frei' : 'raus' }))), grund };
+      render(<Ergebnis sicht={s} gastgeber={null} onNochmal={() => undefined} onVerlassen={() => undefined} />);
+      screen.getByRole('heading', { name: titel }); screen.getByText(satz);
+      for (const wort of ['Gewonnen', 'Verloren']) expect(screen.queryByText(wort) !== null, `${frei} von ${von}, ${rolle}: ${wort}`).toBe(wort === wie);
       cleanup();
     }
   });

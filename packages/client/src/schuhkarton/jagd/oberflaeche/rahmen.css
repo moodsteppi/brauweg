@@ -67,7 +67,6 @@
 .skj-ende-satz { align-self: center; display: grid; gap: clamp(2px, 1.2vh, 14px); }
 .sk .skj-ende-satz small { font-size: clamp(17px, 3vh, 26px); font-weight: 900; opacity: 1; color: #8f3526; }
 .sk .skj-ende-satz small[data-sieg] { color: #3a6322; }
-.sk .skj-ende-satz small[data-sieg='halb'] { color: #7a5200; }
 .sk .skj-ergebnis h2 { margin: 0; font-size: clamp(32px, 8.4vh, 62px); font-weight: 900; line-height: 1; text-wrap: balance; }
 .skj-ende-satz p { font-size: clamp(18px, 3.4vh, 28px); }
 .skj-ende-leute { display: grid; align-self: center; grid-template: minmax(0, 1fr) auto auto / minmax(0, 1.1fr); grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); column-gap: 6px; height: 100%; max-height: 460px; min-height: 0; padding: 0; list-style: none; }

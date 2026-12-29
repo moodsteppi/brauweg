@@ -28,15 +28,16 @@ export function Ergebnis({ sicht, gastgeber, onNochmal, onVerlassen }: {
 }): ReactNode {
   const { ergebnis: e, ich, sitze, stand } = sicht, sieger = e?.sieger ?? null;
   const gewonnen = sieger === (ich.rolle === 'alien' ? 'alien' : 'menschen');
-  const grund = e?.grund ?? 'abgebrochen', preise = auszeichnungen(sicht.zusatz);
-  // Teils, teils: Jeder liest, was es für ihn heißt.
-  const halb = sieger !== 'beide' ? null : ich.rolle === 'alien' ? 'alien' : stand.find((s) => s.id === ich.mensch)?.lage === 'frei' ? 'frei' : 'raus';
+  const grund = e?.grund ?? 'abgebrochen', preise = auszeichnungen(sicht.zusatz), frei = stand.filter((s) => s.lage === 'frei').length;
+  // Die Mehrheit entscheidet, also steht die Zahl da, sobald es nicht für alle gleich ausging.
+  const zahl = frei > 0 && frei < stand.length ? tf('schuhkarton.jagd.ende.zahl', { frei, von: stand.length }) : '';
+  const satz = sieger === 'unentschieden' ? t('schuhkarton.jagd.ende.haelfte') : grund === 'geteilt' ? zahl : [t(`schuhkarton.jagd.ende.grund.${grund}`), zahl].filter(Boolean).join(' ');
   return (
     <div className="skj-schirm skj-ergebnis" data-sieger={sieger ?? undefined} role="dialog" aria-modal="true" aria-label={t('schuhkarton.ende')}>
       <div className="skj-ende-satz">
-        {sieger && <small data-sieg={halb ? 'halb' : gewonnen || undefined}>{halb ? t('schuhkarton.jagd.ende.halb') : gewonnen ? t('schuhkarton.ende.gewonnen') : t('schuhkarton.ende.verloren')}</small>}
+        {(sieger === 'menschen' || sieger === 'alien') && <small data-sieg={gewonnen || undefined}>{gewonnen ? t('schuhkarton.ende.gewonnen') : t('schuhkarton.ende.verloren')}</small>}
         <h2>{sieger ? t(`schuhkarton.jagd.ende.${sieger}`) : t('schuhkarton.jagd.ende.abgebrochen')}</h2>
-        <p>{halb ? t(`schuhkarton.jagd.ende.halb.${halb}`) : t(`schuhkarton.jagd.ende.grund.${grund}`)}</p>
+        <p>{satz}</p>
       </div>
       <ul className="skj-ende-leute">
         <li className="skj-ende-alien"><AlienBild laune={sieger === 'alien' ? 'froh' : sieger === 'menschen' ? 'traurig' : 'ruhig'} /><b>{sitze.find((s) => s.rolle === 'alien')?.name}</b><span>{t('schuhkarton.rolle.alien')}</span></li>

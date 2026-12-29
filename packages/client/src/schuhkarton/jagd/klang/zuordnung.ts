@@ -94,7 +94,7 @@ export const ZUORDNUNG: Zuordnung = {
   ende: (e, u) => {
     const sieger = e.ergebnis?.sieger;
     if (!sieger) return { stumm: 'Abgebrochen: Niemand hat gewonnen oder verloren.' };
-    if (sieger === 'beide') return 'halb_gewonnen';
+    if (sieger === 'unentschieden') return 'unentschieden';
     return `${(sieger === 'alien') === (u.rolle === 'alien') ? 'sieg' : 'niederlage'}_${u.rolle}`;
   },
 };

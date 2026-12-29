@@ -7,7 +7,7 @@ import type { EreignisSicht, Punkt3, Rolle } from '@brauweg/schuhkarton-kern/jag
 
 import type { Guete } from '../modelle/schnittstellen';
 import { alienEingabe, alienStick, type AlienZiele, type Zeiger } from './eingabe/alien';
-import { menschEingabe, menschZeigt } from './eingabe/mensch';
+import { menschEingabe, menschZeigt, type MenschZiele } from './eingabe/mensch';
 import { Nachlauf } from './eingabe/nachlauf';
 import { beiSteuerung, holeSteuerung, type Steuerung } from './eingabe/steuerung';
 import { stickZuWelt } from './kamera';
@@ -97,8 +97,9 @@ export function starteJagd(v: Jagdvorgabe): Jagd {
 
   /** Was gerade steuert. Der Schalter im Menü darf mitten in der Runde umgelegt werden. */
   interface Griff { sperren(an: boolean): void; entsorgen(): void }
+  const umsehen: MenschZiele = { drehen: (dx, dy) => szene.kameraMensch.drehe(dx, dy), haelt: (an) => szene.kameraMensch.halte(an) };
   const mitStick = (): Griff => {
-    const e = menschEingabe(flaeche, { drehen: (dx, dy) => szene.kameraMensch.drehe(dx, dy) });
+    const e = menschEingabe(flaeche, umsehen);
     ablauf.richtung = () => { const r = e.richtung(); return stickZuWelt(r.rechts, r.vor, szene.kameraMensch.gier); };
     return { sperren: nichts, entsorgen: () => e.entsorgen() };
   };
@@ -106,7 +107,7 @@ export function starteJagd(v: Jagdvorgabe): Jagd {
     const lauf = new Nachlauf();
     let finger: Zeiger | null = null;
     const e = menschZeigt(flaeche, {
-      drehen: (dx, dy) => szene.kameraMensch.drehe(dx, dy),
+      ...umsehen,
       zeiger: (z) => { finger = z; },
       geheZu: (z) => { const f = ablauf.vorhersage.stand, p = f && szene.zeigtAuf(z, f); if (p) lauf.geheZu(p); },
     });

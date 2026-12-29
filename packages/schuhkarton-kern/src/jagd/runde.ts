@@ -37,7 +37,7 @@ import { pflicht } from './pflicht.js';
 import { schlag } from './schlag.js';
 import { spuren } from './spuren.js';
 import { streich } from './streich.js';
-import { wertung } from './wertung.js';
+import { siegerVon, wertung } from './wertung.js';
 
 /**
  * Ganz vorn steht `pflicht`: Geht das Alien, gilt das für den ganzen Takt, und niemand rechnet noch mit einer vollen Hand.
@@ -129,7 +129,7 @@ export class Runde {
     this.verdeckungPruefen();
     // Wer beim Abpfiff schon im Fenster hängt oder im Garten ist, hat noch einen Augenblick bis zum Tor.
     const fastDraussen = welt.zeit < welt.uhr.dauer + GARTENWERTE.nachspiel && welt.menschen.some((f) => (f.gang !== null && DURCHGAENGE[f.gang.nr]!.hinaus) || (imGarten(f) && !wirdGefuehrt(f)));
-    if (!welt.ergebnis && welt.uhr.rest <= 0 && !fastDraussen) welt.ergebnis = { sieger: welt.menschen.some((f) => f.ort === 'frei') ? 'beide' : 'alien', grund: 'zeitUm' };
+    if (!welt.ergebnis && welt.uhr.rest <= 0 && !fastDraussen) welt.ergebnis = { sieger: siegerVon(welt.menschen), grund: 'zeitUm' };
     if (!welt.ergebnis) return;
     welt.uhr.frisch = welt.uhr.phase !== 'ende';
     welt.uhr.phase = 'ende';
