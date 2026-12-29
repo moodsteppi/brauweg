@@ -62,6 +62,10 @@
 .sk .skj-wegpunkt .skj-bild { width: 22px; height: 22px; }
 .skj-wegpunkt b { font-size: 13px; font-weight: 900; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .skj-wegpunkt b[data-hinauf] { font-size: 11.5px; }
+/* Im Schuhkarton nur die nächste Sache, auf die man springt, klein; den Weg selbst zeigt das Schild HARD, da wäre es ein zweites. */
+.skj-wegpunkt[data-schritt='weiter'] { scale: 0.72; }
+.skj-wegpunkt[data-schritt='weiter'] b { display: none; }
+.skj-wegpunkt[data-schritt='letzter'] { opacity: 0; }
 /* Die Spitze läuft um das runde Zeichen herum. */
 .skj-wegpunkt > i { position: absolute; left: -10px; top: -10px; width: 20px; height: 20px; transform: rotate(var(--dreh, 180deg)) translateY(-27px); background: var(--tinte); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
 
@@ -87,6 +91,13 @@
 .skj-auswege [data-art='werkzeug'] b { border-radius: 50%; background: var(--senf); }
 /* Offen, oder ein Tor: Dort geht es jetzt wirklich hinaus. */
 .skj-auswege [data-offen] b { background: #57ad3f; animation: skj-lockt 0.6s ease-in-out infinite alternate; }
+
+/* Im Schuhkarton: die Leiter und der Sprungweg, so groß, dass man sie beim ersten Hinsehen liest. */
+.skj-auswege:has([data-art='easy']) { z-index: 1; }
+.skj-auswege :is([data-art='easy'], [data-art='hard']) b { width: auto; height: auto; padding: 5px 13px 6px; border-width: 3px; border-radius: 13px; background: #2f7d2b; box-shadow: 0 0 0 3px #fbf7ec; color: #fff; font-size: 30px; font-weight: 900; line-height: 1; letter-spacing: 0.03em; white-space: nowrap; paint-order: stroke fill; -webkit-text-stroke: 4px var(--tinte); }
+.skj-auswege :is([data-art='easy'], [data-art='hard']) i { left: -23px; top: -17px; width: 46px; height: 34px; transform: translate(calc(var(--quer, 0) * 80px), calc(var(--hoch, 1) * 45px)) rotate(var(--dreh, 180deg)); }
+.skj-auswege :is([data-art='easy'], [data-art='hard']) i::after { content: ''; position: absolute; inset: 6px 7px 4px; background: #2f7d2b; clip-path: inherit; }
+.skj-auswege [data-art='hard'] b, .skj-auswege [data-art='hard'] i::after { background: #c23a1e; }
 
 /* ------------------------------------------------ „Stehen bleiben!“: im oberen Drittel, und der Rand leuchtet mit */
 .skj-horcht { position: absolute; inset: 0; pointer-events: none; --ton: var(--senf); }
@@ -155,7 +166,10 @@
 .skj-knoepfe { position: absolute; right: calc(var(--rechts) + 4px); bottom: calc(var(--unten) + 4px); display: flex; align-items: end; gap: 12px; pointer-events: none; }
 .sk .skj-knoepfe button { box-sizing: border-box; display: grid; justify-items: center; align-content: center; padding: 0; border-radius: 50%; line-height: 1.05; }
 .sk .skj-knoepfe button:active { transform: scale(0.94); }
-.sk .skj-knoepfe .skj-klein, .sk .skj-knoepfe .skj-klein:hover { width: 60px; height: 60px; background: #fbf7ecc8; }
+.sk .skj-knoepfe .skj-klein, .sk .skj-knoepfe .skj-klein:hover { background: #fbf7ecc8; }
+/* So groß wie der große: Gesprungen wird andauernd, und dabei schaut niemand auf den Daumen. */
+.sk .skj-knoepfe .skj-springen, .sk .skj-knoepfe .skj-springen:hover { width: 96px; height: 96px; border-width: 3px; background: #fbf7ece6; }
+.sk .skj-springen .skj-bild { width: 52px; height: 52px; }
 .sk .skj-knoepfe .skj-gross { width: 92px; height: 92px; border-width: 3px; gap: 1px; }
 .sk .skj-gross .skj-bild { width: 38px; height: 38px; }
 .skj-gross b { max-width: 6em; font-size: 14px; font-weight: 900; text-align: center; }
@@ -179,10 +193,10 @@
 /* Er springt ins Auge, wenn es etwas zu tun gibt; sonst ist er nicht da. */
 .skj-tun { animation: skj-herein 0.18s ease-out; }
 .sk .skj-knoepfe .skj-tun, .sk .skj-knoepfe .skj-tun:hover:not(:disabled) { background: var(--senf); }
-.sk .skj-knoepfe .skj-tun:is([data-tat='klappe'], [data-tat='fenster'], [data-tat='luke'], [data-tat='gitter'], [data-tat='mauerloch'], [data-tat='oberlicht'], [data-tat='abfluss'], [data-tat='bodenloch'], [data-tat='wandloch'], [data-tat='seil']), .sk .skj-knoepfe .skj-tun:is([data-tat='klappe'], [data-tat='fenster'], [data-tat='luke'], [data-tat='gitter'], [data-tat='mauerloch'], [data-tat='oberlicht'], [data-tat='abfluss'], [data-tat='bodenloch'], [data-tat='wandloch'], [data-tat='seil']):hover:not(:disabled) { background: var(--blattgruen); }
-.sk .skj-knoepfe .skj-tun[data-tippen] { width: 128px; height: 128px; }
-.sk .skj-tun[data-tippen] .skj-bild { width: 54px; height: 54px; }
-.skj-tun[data-tippen] b { font-size: 19px; }
+.sk .skj-knoepfe .skj-tun:is([data-tat='klappe'], [data-tat='fenster'], [data-tat='luke'], [data-tat='gitter'], [data-tat='mauerloch'], [data-tat='oberlicht'], [data-tat='abfluss'], [data-tat='leiter']), .sk .skj-knoepfe .skj-tun:is([data-tat='klappe'], [data-tat='fenster'], [data-tat='luke'], [data-tat='gitter'], [data-tat='mauerloch'], [data-tat='oberlicht'], [data-tat='abfluss'], [data-tat='leiter']):hover:not(:disabled) { background: var(--blattgruen); }
+.sk .skj-knoepfe .skj-tun[data-tat='zappeln'] { width: 132px; height: 132px; margin: 0 22px 22px 0; }
+.sk .skj-tun[data-tat='zappeln'] .skj-bild { width: 54px; height: 54px; }
+.skj-tun[data-tat='zappeln'] b { font-size: 19px; }
 /* Klettern: Der Ring zieht sich zusammen, und im grünen Streifen sitzt der Zug. Der Streifen reicht bis an den Rand des Knopfs. */
 .sk .skj-knoepfe .skj-tun[data-tat='ziehen'] { width: 112px; height: 112px; margin-right: 18px; }
 .sk .skj-tun[data-tat='ziehen'] .skj-bild { width: 48px; height: 48px; }
@@ -190,11 +204,16 @@
 .skj-tun:is([data-tat='ziehen']) > i { position: absolute; inset: -3px; border-radius: 50%; pointer-events: none; }
 .skj-zugstreifen { z-index: -1; background: #57ad3fb0; box-shadow: 0 0 0 2px #2d2a3280; }
 .skj-zugring { border: 5px solid var(--creme); outline: 2px solid var(--tinte); opacity: 0; }
+.sk .skj-knoepfe .skj-tun[data-daneben], .sk .skj-knoepfe .skj-tun[data-daneben]:hover:not(:disabled) { background: #e2a08c; }
 .sk .skj-knoepfe .skj-tun[data-sitzt], .sk .skj-knoepfe .skj-tun[data-sitzt]:hover:not(:disabled) { background: #8fe06a; }
 .sk .skj-ring { position: absolute; inset: -8px; width: auto; height: auto; pointer-events: none; rotate: -90deg; }
 .skj-ring circle { fill: none; stroke-width: 8; stroke-linecap: butt; }
 .skj-ring-bahn { stroke: #2d2a3255; }
 .skj-ring-stand { stroke: var(--pflaume); stroke-dasharray: 1 2; transition: stroke-dashoffset 120ms linear; }
+/* Losgezappelt: Je Mal, das saß, ein Stück um den Knopf herum; auf ihm läge es über der Schrift. */
+.sk .skj-stuecke { position: absolute; inset: -12px; width: calc(100% + 24px); height: calc(100% + 24px); pointer-events: none; rotate: -90deg; }
+.skj-stuecke circle { fill: none; stroke: #fbf7ecb0; stroke-width: 9; transition: stroke 0.15s; }
+.skj-stuecke circle[data-voll] { stroke: var(--pflaume); }
 /* Du bist versteckt: unten in der Mitte, nah an der eigenen Figur, wo man ohnehin hinsieht. */
 .sk .skj-versteckt { position: absolute; left: 50%; bottom: calc(var(--unten) + 16px); translate: -50% 0; display: flex; align-items: center; gap: 6px; padding: 4px 14px 4px 8px; border: 2px solid var(--tinte); border-radius: 999px; background: #d5ebc2; font-size: 16px; font-weight: 900; animation: skj-herein 0.18s ease-out; }
 .sk .skj-versteckt .skj-bild { width: 28px; height: 28px; }

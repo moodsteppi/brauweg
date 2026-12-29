@@ -7,7 +7,7 @@
  */
 import { Matrix4, type Bone } from 'three';
 
-import { DURCHGAENGE, INNEN, PAPPE, OBERLICHT as OBERLICHT_UNTEN, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DURCHGAENGE, INNEN, KARTONWEGE, PAPPE, OBERLICHT as OBERLICHT_UNTEN, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { GARTENTUEREN } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { LOECHER } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { AusgangArt, DurchgangSicht } from '@brauweg/schuhkarton-kern/jagd/typen';
@@ -84,7 +84,8 @@ export class Ausgaenge {
     this.mauerloch(h, wuerfel(41));
     this.oberlicht(h, wuerfel(43));
     this.abfluss(h, wuerfel(47));
-    for (const d of DURCHGAENGE) if (d.karton) { const { frei, sperre, seil } = this.wege[d.nr]!; baueKartonweg(abteilBei(h, d.a.x, d.a.z), d, { frei: frei[0]!, flicken: sperre[0]!, seil }); }
+    // Die Leiter steht immer da und gehört zur Pappe selbst (karton.ts).
+    for (const d of KARTONWEGE) { const { frei, sperre, seil } = this.wege[d.nr]!; baueKartonweg(abteilBei(h, d.a.x, d.a.z), d, { frei: frei[0]!, flicken: sperre[0]!, seil }); }
     this.wege.forEach((_, nr) => this.stelle(nr));
   }
   /** Was sich bewegt oder kommt und geht, bleibt an seinem Ende des Weges; Balken und Schlösser hängen innen. */
@@ -95,7 +96,7 @@ export class Ausgaenge {
   }
   /** Kreuze, Zettel, Balken und Schlösser, die es gerade nicht gibt. `tief`: Die Pappe des Schuhkartons ist für das Alien abgeschnitten, und was oben an ihr hing, schwebte sonst in der Luft. */
   *verborgen(tief: number): Generator<Bone> {
-    if (tief > 0) for (const d of DURCHGAENGE) if (d.karton && d.art !== 'bodenloch') { const { frei, sperre, seil } = this.wege[d.nr]!; yield* [...frei, ...sperre, ...(seil ? [seil] : [])]; }
+    if (tief > 0) for (const d of KARTONWEGE) if (d.art !== 'bodenloch') { const { frei, sperre, seil } = this.wege[d.nr]!; yield* [...frei, ...sperre, ...(seil ? [seil] : [])]; }
     for (const w of this.wege) for (const b of [...w.frei, ...w.sperre, ...(w.balken ? [w.balken] : []), ...(w.frage ? [w.frage] : []), ...(w.seil ? [w.seil] : []), ...(w.reihe?.gelenke ?? [])]) if (istWeg(b)) yield b;
   }
 

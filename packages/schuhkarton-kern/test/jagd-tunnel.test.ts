@@ -52,9 +52,9 @@ test('durchs Loch im Boden des Schuhkartons geht es in ein Netz: Unten sucht man
   for (const loch of KARTONWEGE.filter((d) => d.art === 'bodenloch')) {
     const r = rundeMitAlien(2), wer = r.welt.menschen;
     for (const d of KARTONWEGE) r.welt.durchgaenge[d.nr]!.zustand = d === loch ? 'offen' : 'zu';
-    for (const f of wer) { versetze(f, loch.a); assert.ok(r.handeln(f.sitz, { art: 'tun' })); }
+    for (const f of wer) versetze(f, loch.a);
     greife(r, wer[0]!);
-    takte(r, Math.ceil(gangDauer(loch) * TAKT) + 1);
+    takte(r, Math.ceil(gangDauer(loch) * TAKT) + 2);
     assert.ok(wer.every((f) => untenDrin(f.y) && f.verdeckt && !imKarton(f)), `Loch ${loch.nr}`);
     const { netz } = tunnelBei(loch.b.x, loch.b.z).tunnel;
     assert.ok(LOECHER.filter((l) => l.netz === netz).length >= 3);

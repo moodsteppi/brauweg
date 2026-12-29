@@ -74,8 +74,10 @@ export interface Spur extends Punkt {
 export type AusgangArt = 'klappe' | 'fenster' | 'luke' | 'gitter' | 'mauerloch' | 'oberlicht' | 'abfluss';
 /** Womit man aus dem Schuhkarton kommt: ein Loch im Boden hinunter in die Tunnel, ein Loch in der Pappe oder ein Seil über den Rand. */
 export type KartonwegArt = 'bodenloch' | 'wandloch' | 'seil';
+/** Auch aus dem Schuhkarton, aber ohne Springen: Sie steht immer da und braucht ihre Zeit. */
+export type LeiterArt = 'leiter';
 /** Ein loses Bodenbrett führt hinunter in die Tunnel (tunnel.ts) und wieder herauf, ein Ausgang hinaus in den Garten. */
-export type DurchgangArt = 'brett' | KartonwegArt | AusgangArt;
+export type DurchgangArt = 'brett' | KartonwegArt | LeiterArt | AusgangArt;
 /** Zu jedem Ausgang gehört eines (WERKZEUG_FUER in arena.ts). */
 export type WerkzeugArt = 'schraubenzieher' | 'brechstange' | 'bolzenschneider' | 'saege' | 'spitzhacke' | 'greifhaken' | 'poempel';
 export interface Durchgang {
@@ -308,7 +310,7 @@ export interface Mensch extends Lauffigur {
   knack: Knack | null;
   /** Wie oft schon zurück in den Karton gesteckt. */
   faenge: number;
-  /** Fortschritt beim Zappeln in der Hand, 0 bis 1. */
+  /** So weit hat er sich aus der Hand schon losgezappelt, 0 bis 1. */
   zappeln: number;
   /** Wer eben aus dem Karton kam, blinkt: Das Alien greift durch ihn hindurch. */
   unangreifbarBis: number;
@@ -529,7 +531,8 @@ export type MenschAktion =
   | { art: 'tun' }
   /** Vom Riegel ablassen, ohne einen Schritt zu tun. Ab da ist man still; was geschafft ist, bleibt. */
   | { art: 'lassen' }
-  | { art: 'zappeln' }
+  /** In der Hand im Takt gedrückt (tun.ts, zappeltakt). `um` wie bei KnackZug: Gewertet wird, was man sah. */
+  | { art: 'zappeln'; um: number }
   /** Ein Zug im Knackspiel. `nr` zählt das Gerät hoch (Sicht: ich.knack.nr); jede Nummer gilt nur einmal. */
   | { art: 'knack'; nr: number; zug: KnackZug };
 

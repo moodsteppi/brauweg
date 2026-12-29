@@ -6,15 +6,16 @@
 import { useEffect, useRef, type PointerEvent, type ReactNode } from 'react';
 
 import type { SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { KLETTERN } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { KLETTERN, TRAGEN } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { t } from '../../../i18n';
 import { beimDruck } from '../../oberflaeche/druck';
+import { fuehle } from '../../oberflaeche/fuehlbar';
 import type { Zug } from '../vorhersage';
 import { Abstellbild, Faustbild, Handbild, Hausbild, Horchbild, Pannenbild, Springbild, TatBild } from './Bilder';
 import type { AlienLage, MenschLage } from './lage';
 import { tatName } from './texte';
-import { hatKnopf, istTippen } from './tun';
+import { hatKnopf } from './tun';
 
 const Ring = ({ stand }: { stand: number }): ReactNode => (
   <svg className="skj-ring" viewBox="0 0 100 100" aria-hidden="true">
@@ -23,40 +24,56 @@ const Ring = ({ stand }: { stand: number }): ReactNode => (
   </svg>
 );
 
+/** Wie weit sich jemand schon losgezappelt hat: ein Stück im Knopf für jedes Mal, das saß. Beim Menschen und beim Alien dasselbe Bild. */
+const Stuecke = ({ stand }: { stand: number }): ReactNode => (
+  <svg className="skj-stuecke" viewBox="0 0 100 100" aria-hidden="true">
+    {Array.from({ length: TRAGEN.treffer }, (_, i) => (
+      <circle key={i} cx="50" cy="50" r="45" pathLength={TRAGEN.treffer} strokeDasharray={`0.84 ${TRAGEN.treffer}`} strokeDashoffset={-i - 0.08} data-voll={i < Math.round(stand * TRAGEN.treffer) || undefined} />
+    ))}
+  </svg>
+);
+
 /** So viel größer als der Knopf beginnt der Ring; am Ende des Takts liegt er auf seinem Rand. */
 const ZUGRING = 1.62;
-export const zugweite = (seit: number): number => 1 + (ZUGRING - 1) * (1 - seit / KLETTERN.zug.takt.bis);
+export interface Takt { von: number; bis: number }
+/** Von wann bis wann ein Druck sitzt, seit dem letzten Zug an der Hecke und je Takt in der Hand. */
+export const TAKTE: { ziehen: Takt; zappeln: Takt } = { ziehen: KLETTERN.zug.takt, zappeln: { von: TRAGEN.takt - TRAGEN.fenster, bis: TRAGEN.takt } };
+export const zugweite = (seit: number, bis: number = KLETTERN.zug.takt.bis): number => 1 + (ZUGRING - 1) * (1 - seit / bis);
 
 /**
- * Klettern: Ein Ring zieht sich um den Knopf zusammen. Liegt er im grünen Streifen, sitzt der nächste Zug, und der Knopf wird grün. Gezeichnet
- * wird mit jedem Bild an React vorbei, denn der Streifen gilt nur eine Viertelsekunde.
+ * Klettern und Zappeln: Ein Ring zieht sich um den Knopf zusammen. Liegt er im grünen Streifen, sitzt der nächste Druck, und der Knopf wird grün.
+ * Gezeichnet wird mit jedem Bild an React vorbei, denn der Streifen gilt nur einen Augenblick.
  */
-function Zugring({ zug }: { zug: () => Zug | null }): ReactNode {
+function Zugring({ zug, art }: { zug: () => Zug | null; art: keyof typeof TAKTE }): ReactNode {
   const ring = useRef<HTMLElement>(null);
   useEffect(() => {
     const el = ring.current!, knopf = el.parentElement!;
-    let bild = 0, folge = 0;
+    let bild = 0, folge = 0, schon: Zug['schon'] = null;
     const male = (): void => {
       bild = requestAnimationFrame(male);
-      const z = zug(), weite = z ? zugweite(z.seit) : 0;
+      const z = zug(), weite = z && !z.schon ? zugweite(z.seit, TAKTE[art].bis) : 0;
       el.style.transform = `scale(${weite.toFixed(3)})`;
       el.style.opacity = weite >= 1 ? '1' : '0';
       knopf.toggleAttribute('data-sitzt', z?.sitzt === true);
-      // Der Zug saß: Der Knopf federt einmal.
-      if (z && z.folge > folge) knopf.animate?.([{ scale: 1.22 }, { scale: 1 }], { duration: 220, easing: 'ease-out' });
-      folge = z?.folge ?? 0;
+      knopf.toggleAttribute('data-daneben', z?.schon === 'daneben');
+      // Es saß: Der Knopf federt einmal, in der Hand wirft es ihn hin und her. Daneben zittert er nur.
+      if (z && z.folge > folge) {
+        if (art === 'ziehen') knopf.animate?.([{ scale: 1.22 }, { scale: 1 }], { duration: 220, easing: 'ease-out' });
+        else knopf.animate?.([0, 17, -14, 9, -5, 0].map((w, i) => ({ rotate: `${w}deg`, scale: 1 + 0.045 * (5 - i) })), { duration: 480, easing: 'ease-out' });
+      } else if (z?.schon === 'daneben' && schon !== 'daneben') knopf.animate?.([0, -5, 5, -3, 0].map((x) => ({ translate: `${x}px 0` })), { duration: 220 });
+      folge = z?.folge ?? 0; schon = z?.schon;
     };
     male();
     return () => cancelAnimationFrame(bild);
-  }, [zug]);
-  return <><i className="skj-zugstreifen" style={{ transform: `scale(${zugweite(KLETTERN.zug.takt.von).toFixed(3)})` }} /><i ref={ring} className="skj-zugring" /></>;
+  }, [zug, art]);
+  return <><i className="skj-zugstreifen" style={{ transform: `scale(${zugweite(TAKTE[art].von, TAKTE[art].bis).toFixed(3)})` }} /><i ref={ring} className="skj-zugring" /></>;
 }
 
 /** Wie lange der Sprungknopf unten ist, zählt; der Finger bleibt deshalb gefangen, auch wenn der Daumen rutscht. */
 function Sprungknopf({ onSpringen }: { onSpringen: (an: boolean) => void }): ReactNode {
   const hoch = (): void => onSpringen(false);
   return (
-    <button type="button" className="skj-klein skj-springen" aria-label={t('schuhkarton.jagd.springen')}
+    <button type="button" className="skj-springen" aria-label={t('schuhkarton.jagd.springen')}
       onPointerDown={(e: PointerEvent<HTMLButtonElement>) => {
         if (e.button > 0) return;
         e.preventDefault();
@@ -74,9 +91,9 @@ export function MenschKnoepfe({ mensch: { tat, frei }, zug, onTun, onSpringen }:
   return (
     <div className="skj-knoepfe">
       {hatKnopf(tat.art) && (
-        <button key={tat.art} type="button" className="skj-gross skj-tun" data-tat={tat.art} data-tippen={istTippen(tat.art) || undefined} {...beimDruck(onTun)}>
-          {tat.stand !== null && <Ring stand={tat.stand} />}
-          {tat.art === 'ziehen' && <Zugring zug={zug} />}
+        <button key={tat.art} type="button" className="skj-gross skj-tun" data-tat={tat.art} {...beimDruck(onTun)}>
+          {tat.stand !== null && (tat.art === 'zappeln' ? <Stuecke stand={tat.stand} /> : <Ring stand={tat.stand} />)}
+          {(tat.art === 'ziehen' || tat.art === 'zappeln') && <Zugring zug={zug} art={tat.art} />}
           <TatBild art={tat.art} /><b>{tatName(tat.art)}</b><kbd>E</kbd>
         </button>
       )}
@@ -98,11 +115,17 @@ function Pausenknopf({ art, taste, stand, aus, schuld, bild, onDruck }: {
   );
 }
 
-export function AlienKnoepfe({ alien: { uebersicht, voll, davor, faust, faustlos, horchen, taub }, onGreifen, onSchlag, onHorchen, onUebersicht }: {
-  alien: Pick<AlienLage, 'uebersicht' | 'voll' | 'davor' | 'faust' | 'faustlos' | 'horchen' | 'taub'>; /** Was der große Knopf gerade sagt: greifen, abstellen oder reparieren. */ onGreifen: () => void; onSchlag: () => void; onHorchen: () => void;
+export function AlienKnoepfe({ alien: { uebersicht, voll, zappelt = null, davor, faust, faustlos, horchen, taub }, onGreifen, onSchlag, onHorchen, onUebersicht }: {
+  alien: Partial<Pick<AlienLage, 'zappelt'>> & Pick<AlienLage, 'uebersicht' | 'voll' | 'davor' | 'faust' | 'faustlos' | 'horchen' | 'taub'>; /** Was der große Knopf gerade sagt: greifen, abstellen oder reparieren. */ onGreifen: () => void; onSchlag: () => void; onHorchen: () => void;
   /** Fehlt in der Übung: Dort ist ohnehin alles zu sehen. */
   onUebersicht?: () => void;
 }): ReactNode {
+  // Wer sich ein Stück losreißt, reißt auch am Knopf: Dorthin hat man den Daumen schon ausgestreckt.
+  const gross = useRef<HTMLButtonElement>(null), vorher = useRef(0);
+  useEffect(() => {
+    if (zappelt !== null && zappelt > vorher.current) { fuehle('warnung'); gross.current?.animate?.([0, -13, 11, -7, 4, 0].map((w) => ({ rotate: `${w}deg` })), { duration: 480, easing: 'ease-out' }); }
+    vorher.current = zappelt ?? 0;
+  }, [zappelt]);
   return (
     <div className="skj-knoepfe skj-hand">
       {onUebersicht && (
@@ -112,7 +135,8 @@ export function AlienKnoepfe({ alien: { uebersicht, voll, davor, faust, faustlos
       )}
       <Pausenknopf art="horchen" taste="Q" stand={horchen} aus={false} schuld={taub} bild={<Horchbild />} onDruck={onHorchen} />
       <Pausenknopf art="schlag" taste="␣" stand={faust} aus={voll} schuld={faustlos} bild={<Faustbild />} onDruck={onSchlag} />
-      <button type="button" className="skj-gross skj-greifen" data-voll={voll || undefined} data-davor={davor ?? undefined} {...beimDruck(onGreifen)}>
+      <button ref={gross} type="button" className="skj-gross skj-greifen" data-voll={voll || undefined} data-davor={davor ?? undefined} {...beimDruck(onGreifen)}>
+        {zappelt !== null && <Stuecke stand={zappelt} />}
         {voll ? <Abstellbild /> : davor ? <Pannenbild spiel={davor} /> : <Handbild />}<b>{t(voll ? 'schuhkarton.jagd.abstellen' : davor ? 'schuhkarton.jagd.reparieren' : 'schuhkarton.jagd.greifen')}</b><kbd>E</kbd>
       </button>
     </div>

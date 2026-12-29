@@ -7,15 +7,21 @@
  * Alles hier rechnet nur; Welt und Sicht passen beide darauf. Wer gar nicht drücken darf (in der Hand, schon draußen), den weisen runde.ts und
  * die Regelteile vorher ab.
  */
-import { DURCHGAENGE, KAESTEN, KASTENMASS, STATIONEN, STREICHE, WERKZEUG_FUER, freieSicht } from './arena.js';
+import { DURCHGAENGE, KAESTEN, KARTONWEGE, KASTENMASS, STATIONEN, STREICHE, WERKZEUG_FUER, freieSicht } from './arena.js';
 import { untenDrin } from './tunnel.js';
 import type { AusgangArt, DurchgangSicht, KastenZustand, Panne, Punkt, Punkt3, Schluessel, Sicht, SpielArt, WerkzeugArt } from './typen.js';
-import { DURCHGANG, KASTEN, MENSCH, STREICH, TUNNELWERTE, WEG } from './werte.js';
+import { DURCHGANG, KARTONWERTE, KASTEN, MENSCH, STREICH, TRAGEN, TUNNELWERTE, WEG } from './werte.js';
 
 /** Gegen die Rundung aufgelaufener Schritte. */
 const EPS = 1e-9;
 
 export interface Stehend extends Punkt3 { amBoden: boolean }
+
+/** In der Hand: der wievielte Takt, wie weit er ist und was ein Druck jetzt täte. Wer hämmert, trifft jeden Takt zu früh. */
+export function zappeltakt(seit: number): { nr: number; im: number; druck: 'sitzt' | 'daneben' | 'nichts' } {
+  const nr = Math.max(0, Math.floor((seit + EPS) / TRAGEN.takt)), im = Math.max(0, seit - nr * TRAGEN.takt);
+  return { nr, im, druck: im >= TRAGEN.takt - TRAGEN.fenster - EPS ? 'sitzt' : im < TRAGEN.zuSpaet - EPS ? 'nichts' : 'daneben' };
+}
 
 const weit = (a: Punkt, b: Punkt): number => Math.hypot(a.x - b.x, a.z - b.z);
 
@@ -81,8 +87,20 @@ export const alleSchluessel = ({ da, noetig }: Schluessel): boolean => da >= noe
 /** Womit dieser Ausgang aufgeht; null bei einem Bodenbrett und im Schuhkarton. */
 export const werkzeugFuer = (nr: number): WerkzeugArt | null => { const { art } = DURCHGAENGE[nr]!; return art in WERKZEUG_FUER ? WERKZEUG_FUER[art as AusgangArt] : null; };
 export const hatWerkzeug = (werkzeuge: TunLage['werkzeuge'], nr: number): boolean => { const art = werkzeugFuer(nr); return art === null || werkzeuge.some((w) => w.art === art && w.da); };
-/** Aus dem Schuhkarton führt ein Weg nur hinaus. */
-export const gehtHindurch = ({ nr, rueck }: VorDurchgang, zustand: DurchgangSicht['zustand']): boolean => zustand === 'offen' && !(rueck && DURCHGAENGE[nr]!.karton);
+/** Aus dem Schuhkarton führt ein Weg nur hinaus, und gedrückt wird dort allein an der Leiter: In Loch, Rolle und Seil läuft man hinein (laeuftHinein). */
+export const gehtHindurch = ({ nr, rueck }: VorDurchgang, zustand: DurchgangSicht['zustand']): boolean => zustand === 'offen' && (!DURCHGAENGE[nr]!.karton || (!rueck && DURCHGAENGE[nr]!.art === 'leiter'));
+/**
+ * In welchen offenen Weg aus dem Schuhkarton läuft die Figur gerade hinein? In die Rolle fällt sie, in der Pappe zählt, ob sie bis an die Wand heran ist. Auch mitten
+ * im Sprung: Wer dort weiter auf „Springen“ tippt, steht nie.
+ */
+export function laeuftHinein(f: Punkt3, durchgaenge: TunLage['durchgaenge']): number | null {
+  return KARTONWEGE.find(({ nr, art, a, b }) => {
+    if (durchgaenge[nr]?.zustand !== 'offen' || f.y < a.y - 0.05 || f.y > a.y + DURCHGANG.hoehe) return false;
+    if (art === 'bodenloch') return weit(f, a) <= KARTONWERTE.hinein;
+    const l = weit(a, b), x = (b.x - a.x) / l, z = (b.z - a.z) / l, dx = f.x - a.x, dz = f.z - a.z;
+    return dx * x + dz * z >= -KARTONWERTE.davor && Math.abs(dx * z - dz * x) <= KARTONWERTE.hinein;
+  })?.nr ?? null;
+}
 /** Ein Ausgang braucht alle Schlüssel und sein Werkzeug. */
 export const kannKnacken = (nr: number, zustand: DurchgangSicht['zustand'], { schluessel, werkzeuge }: Pick<TunLage, 'schluessel' | 'werkzeuge'>): boolean =>
   zustand === 'verriegelt' && alleSchluessel(schluessel) && hatWerkzeug(werkzeuge, nr);

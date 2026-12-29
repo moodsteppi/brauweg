@@ -1,11 +1,11 @@
-import { ABLAGEN, DURCHGAENGE, KAESTEN, KARTONSACHEN, KARTONWEGE, STARTPLAETZE, STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { ABLAGEN, DURCHGAENGE, KAESTEN, KARTONSACHEN, KARTONWEGE, LEITER, STARTPLAETZE, STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { GARTENTORE } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { LOECHER, TIEFE } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { Punkt3, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { describe, expect, it } from 'vitest';
 
 import { alleSchluessel, bildsicht, frischeSicht, ich, imGarten, insKarton, istFrei, kaputt, kenntAusgaenge, pflicht, stelle, vor, werkzeug } from '../proben/spielbilder';
-import { KURZ, merke, STILLE, type Gehoert, type Seit } from './hinweis';
+import { KURZ, LEITERSATZ, merke, STILLE, type Gehoert, type Seit } from './hinweis';
 import { lageAus, richtung, type Lage } from './lage';
 import { zielSatz } from './texte';
 
@@ -46,17 +46,27 @@ describe('Wer rechts oben steht', () => {
 });
 
 describe('Der eine Hinweis', () => {
-  it.each(KARTONWEGE.map((d) => [d.art, d.nr] as const))('am Anfang im Schuhkarton: erst, was der Weg hinaus ist (%s, %i), dann, wie man hinaufkommt, dann ist Ruhe', (art, nr) => {
+  it.each(KARTONWEGE.map((d) => [d.art, d.nr] as const))('am Anfang im Schuhkarton: erst, was der Weg hinaus ist (%s, %i), dann, wie man hinaufkommt, dann, dass es auch eine Leiter gibt, dann ist Ruhe', (art, nr) => {
     const { s, satz } = verlauf('mensch', frischeSicht('mensch'));
     expect(satz(0.1, (x) => kartonweg(x, nr))).toBe(`karton.${art}`); expect(lage(s).hinweis!.ton).toBe('gross');
     expect(satz(0.1 + KURZ.karton)).toBe('huepfen');
-    expect(satz(0.1 + 2 * KURZ.karton)).toBeUndefined();
+    expect(satz(0.1 + 2 * KURZ.karton)).toBe('leiter');
+    expect(satz(0.1 + 3 * KURZ.karton)).toBeUndefined();
+    // Wer dann immer noch darin sitzt, bekommt es noch einmal gesagt.
+    expect(satz(0.1 + LEITERSATZ[1])).toBe('leiter');
+    expect(satz(0.1 + LEITERSATZ[1] + KURZ.karton)).toBeUndefined();
   });
-  it('oben am Weg schweigt er: Dort steht der große Knopf, und auch unterwegs hinaus steht nichts da', () => {
-    for (const name of ['kartonrolle', 'kartonloch', 'kartonseil'] as const) {
+  it('oben am Weg heißt es weiterlaufen, denn einen Knopf gibt es da nicht; beim dritten Mal weiß man es', () => {
+    for (const name of ['kartonrolle', 'kartonloch', 'kartonseil'] as const) for (const [kartons, soll] of [[1, 'hinein'], [2, 'hinein'], [3, undefined]] as const) {
       const s = bildsicht(name);
-      expect(lage(s).hinweis, name).toBeNull();
+      expect(lage(s, { ...merke(null, s), kartons }).hinweis?.text, name).toBe(soll);
       ich(s).gang = KARTONWEGE[0]!.nr; expect(lage(s).hinweis, name).toBeNull();
+    }
+  });
+  it('vor der Leiter und auf ihr schweigt er: Dort steht der große Knopf', () => {
+    for (const name of ['kartonleiter', 'aufLeiter'] as const) for (const um of [0.1, LEITERSATZ[0], LEITERSATZ[1]]) {
+      const s = bildsicht(name);
+      s.zeit = um; expect(lage(s, { ...merke(null, s), kartonSeit: 0 }).hinweis, name).toBeNull();
     }
   });
   it('draußen dann, was zu tun ist; danach ist Ruhe, bis alle Schlüssel da sind', () => {
@@ -98,7 +108,7 @@ describe('Der eine Hinweis', () => {
     expect(satz(31, ruht)).toBe('kreis'); expect(satz(30 + KURZ.kreis)).toBeUndefined();
     expect(satz(50, greift(1.5))).toBeUndefined();
     const drin = verlauf('mensch', frischeSicht('mensch')); drin.satz(1);
-    expect(drin.satz(30, greift(1.5))).toBeUndefined();
+    expect(drin.satz(40, greift(1.5))).toBeUndefined();
   });
   it('das Alien lernt den Kreis beim ersten Griff daneben', () => {
     const { satz } = verlauf('alien');
@@ -346,7 +356,7 @@ describe('Der Pfeil zum nächsten Ziel', () => {
     // Das Gitter liegt im Zimmer schräg gegenüber: Der Pfeil zeigt zur Tür nach links, nicht auf die Mauer davor.
     s.durchgaenge[gitter!.nr]!.zustand = 'offen'; const { grad } = lage(s).mensch!.ziel!; expect(grad).toBeGreaterThan(220); expect(grad).toBeLessThan(280);
   });
-  it.each(KARTONWEGE.map((d) => [d.art, d.nr] as const))('im Schuhkarton führt er von einer Sache zur nächsten hinauf, bis zum offenen Weg (%s, %i); oben steht dort der Knopf', (art, nr) => {
+  it.each(KARTONWEGE.map((d) => [d.art, d.nr] as const))('im Schuhkarton führt er von einer Sache zur nächsten hinauf, bis zum offenen Weg (%s, %i); oben läuft man ohne Knopf weiter', (art, nr) => {
     const s = frischeSicht('mensch'), { a } = DURCHGAENGE[nr]!, ziel = () => lage(s).mensch!.ziel;
     kartonweg(s, nr); alleSchluessel(s);
     stelle(s, STARTPLAETZE[0]!);
@@ -357,7 +367,7 @@ describe('Der Pfeil zum nächsten Ziel', () => {
     for (const m of KARTONSACHEN.slice(0, ziel()!.weg.length - 1)) { stelle(s, { x: m.x, y: m.y, z: m.z }); const z = ziel(); if (z) { rest.push(z.weg.length); expect(z.weg[0]).not.toEqual({ x: m.x, z: m.z }); } }
     expect(rest).toEqual([...rest].sort((x, y) => y - x)); expect(new Set(rest).size).toBe(rest.length);
     stelle(s, a);
-    expect(ziel()).toBeNull(); expect(lage(s).mensch!.tat.art).toBe(art); expect(lage(s).auswege).toEqual([]);
+    expect(ziel()).toBeNull(); expect(lage(s).mensch!.tat.art).toBe('nichts'); expect(lage(s).auswege.map((w) => w.nr)).toEqual([LEITER.nr, nr]);
   });
   it('in der Hand und beim Alien steht keiner', () => {
     expect([bildsicht('hand'), bildsicht('alien')].map((s) => lage(s).mensch?.ziel ?? null)).toEqual([null, null]);
@@ -386,6 +396,12 @@ describe('Unter der Erde und im Garten', () => {
     // Zu dem, wohin schon der Wegpunkt führt, zeigt kein zweiter.
     for (const art of ['klappe', 'fenster', 'luke'] as const) werkzeug(s, art);
     expect(blass()).toEqual([false, false]);
+  });
+  it('im Schuhkarton hängt EASY über der Leiter und HARD über dem Weg, der in dieser Runde offen ist; auf der Leiter und draußen keins von beiden', () => {
+    const s = frischeSicht('mensch'), offen = s.durchgaenge.find((d) => d.zustand === 'offen' && KARTONWEGE.some((w) => w.nr === d.nr))!;
+    expect(lage(s).auswege.map((a) => [a.art, a.nr, a.ort])).toEqual([['easy', LEITER.nr, LEITER.a], ['hard', offen.nr, DURCHGAENGE[offen.nr]!.a]]);
+    ich(s).gang = LEITER.nr; expect(lage(s).auswege).toEqual([]);
+    expect(lage(draussen()).auswege).toEqual([]);
   });
   it('nur solange das Alien jemanden trägt, zeigt ein Zeichen zum Schuhkarton; die Ausgänge schweigen so lange', () => {
     const a = ruheAlien(), karton = (): boolean => lage(a).alien!.karton;

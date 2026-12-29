@@ -9,9 +9,11 @@ import type {
   Aktion, EreignisSicht, KnackZug, Punkt, Punkt3, Sicht, SpielArt, SpielZug,
 } from '@brauweg/schuhkarton-kern/jagd/typen';
 import type { Vorfall } from '@brauweg/schuhkarton-kern/jagd/bewegung';
+import { zappeltakt } from '@brauweg/schuhkarton-kern/jagd/tun';
+import { DT } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { mische, mischeWinkel, VERSATZ, Zeitabgleich } from '../abgleich';
-import { Handfuehrung, Vorhersage, type Eigenbild } from './vorhersage';
+import { Handfuehrung, Vorhersage, type Eigenbild, type Zug } from './vorhersage';
 
 /** Solange das Alien etwas repariert, sieht und steuert es nichts vom Haus. */
 export const istFort = (s: Sicht): boolean => s.ich.rolle === 'alien' && s.alien.pflicht !== null;
@@ -60,8 +62,6 @@ export interface Ablaufbild {
   frisch: boolean;
 }
 
-/** In der Hand heißt „Springen“ Zappeln. Schneller tippt niemand, und der Server zählt ohnehin nicht mehr. */
-const ZAPPEL_PAUSE = 0.06;
 
 export class Spielablauf {
   readonly verlauf = new Verlauf();
@@ -78,7 +78,8 @@ export class Spielablauf {
   private gedrueckt = false;
   private gemerkt = false;
   private gezogen = false;
-  private gezappelt = -Infinity;
+  /** Das eigene Zappeln in diesem Griff: der letzte Takt, in dem gedrückt wurde, wie der Druck ausging und wie viele schon saßen. */
+  private griff: { seit: number; takt: number; gut: boolean; treffer: number } | null = null;
   private zeit = 0;
   /** Wo die eigene Hand gerade zu sehen ist. */
   private handOrt: Punkt | null = null;
@@ -131,9 +132,7 @@ export class Spielablauf {
     if (an && !this.gedrueckt) {
       const ich = this.ich();
       if (ich && ich.zustand === 'zappelt') {
-        if (this.zeit - this.gezappelt < ZAPPEL_PAUSE) return;
-        this.gezappelt = this.zeit;
-        this.senden({ art: 'zappeln' });
+        this.ziehe();
         return;
       }
       // Bis zum nächsten Takt gemerkt: Ein kurzer Tipp läge sonst ganz zwischen zweien und wäre nie passiert.
@@ -141,8 +140,27 @@ export class Spielablauf {
     }
     this.gedrueckt = an;
   }
-  /** Ein Zug an der Hecke. Wie ein Sprung bis zum nächsten Takt gemerkt; sonst bewirkt er nichts. */
-  ziehe(): void { this.gezogen = true; }
+  /** Ein Zug im Takt. An der Hecke wie ein Sprung bis zum nächsten Takt gemerkt, sonst bewirkt er nichts; in der Hand zappelt er. */
+  ziehe(): void {
+    const t = this.inDerHand();
+    if (!t) { this.gezogen = true; return; }
+    const { nr, druck } = zappeltakt(t.um - t.seit), g = this.griff?.seit === t.seit ? this.griff : { seit: t.seit, takt: -1, gut: false, treffer: 0 };
+    if (druck === 'nichts' || nr <= g.takt) return;
+    this.griff = { seit: t.seit, takt: nr, gut: druck === 'sitzt', treffer: g.treffer + (druck === 'sitzt' ? 1 : 0) };
+    this.senden({ art: 'zappeln', um: t.um });
+  }
+  /** Der Ring um den großen Knopf: beim Klettern der nächste Zug, in der Hand der laufende Takt. */
+  get zug(): Zug | null {
+    const t = this.inDerHand();
+    if (!t) return this.vorhersage.zug;
+    const { nr, im, druck } = zappeltakt(t.um - t.seit), g = this.griff?.seit === t.seit ? this.griff : null, schon = g?.takt === nr ? (g.gut ? 'gut' : 'daneben') : null;
+    return { seit: im, folge: g?.treffer ?? 0, sitzt: druck === 'sitzt' && !schon, schon };
+  }
+  /** Seit wann die Hand einen hat, und welche Zeit im letzten Bild galt: Danach zeichnet der Ring, und danach wertet der Server. */
+  private inDerHand(): { seit: number; um: number } | null {
+    const s = this.sicht, t = s?.alien.traegt;
+    return t && t.id === s.ich.mensch ? { seit: t.seit, um: this.serverzeit(this.zeit) - DT } : null;
+  }
   /** Ein Druck genügt. Zum Knacken öffnet sich danach ein kurzes Spiel; wer weitergeht, bricht es ab. */
   tun(): void { this.senden({ art: 'tun' }); }
   /** Vom Riegel ablassen und still davor stehen bleiben. */

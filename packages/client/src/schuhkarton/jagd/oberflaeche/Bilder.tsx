@@ -4,10 +4,10 @@
  */
 import type { ReactNode } from 'react';
 
-import type { MenschId, SpielArt, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { KartonwegArt, MenschId, SpielArt, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { FARBE, MENSCHFARBE } from '../../farben';
-import { hatKnopf, type TatArt } from './tun';
+import type { TatArt } from './tun';
 
 const { blaugrau, blattgruen, terrakotta, senf, pflaume, creme, papier } = FARBE;
 const HOLZ = '#d9a86c', WAND = '#e9d3ab', GLAS = '#cfe5ea', LOCH = '#4a3f4d', STAHL = '#d3dde0', PAPPE = '#cf9f63', ZIEGEL = '#c98d6c';
@@ -32,7 +32,9 @@ const Kriecher = ({ x, y }: { x: number; y: number }): ReactNode => (
 /** Ein Loch im Boden, aus dem eine Leiter schaut. */
 const Leiter = (): ReactNode => <><path d="M4 22h40v21H4Z" fill={LOCH} /><path d="M9 12v28m14-28v28M9 18h14M9 26h14M9 34h14" stroke={FARBE.tinte} strokeWidth="7.5" /><path d="M9 12v28m14-28v28M9 18h14M9 26h14M9 34h14" stroke={senf} strokeWidth="3" /></>;
 
-const TAT: Partial<Record<TatArt, ReactNode>> = {
+/** Auch die Wege aus dem Schuhkarton: Sie haben keinen Knopf, aber ein Zeichen, das hinzeigt. */
+type Bildart = TatArt | KartonwegArt;
+const TAT: Partial<Record<Bildart, ReactNode>> = {
   zappeln: <><circle cx="24" cy="12" r="6" fill={creme} /><path d="M18 34V25a6 6 0 0 1 12 0v9Z" fill={blaugrau} /><path d="m18 26-8-7m20 7 8-7M20 34l-6 8m14-8 6 8M5 28c-2 3-2 6 0 9m38-9c2 3 2 6 0 9" /></>,
   knacken: <><path d="M12 22v-6a11 11 0 0 1 22 0" /><rect x="6" y="21" width="32" height="23" rx="5" fill={senf} /><path d="M22 30v7" strokeWidth="6" /><path d="M43 6 27 29" stroke={FARBE.tinte} strokeWidth="7" /><path d="M43 6 27 29" stroke={creme} strokeWidth="2.5" /></>,
   brett: <><Leiter /><path d="M36 3v13m-6-5 6 6 6-6" strokeWidth="4.5" /></>,
@@ -40,6 +42,7 @@ const TAT: Partial<Record<TatArt, ReactNode>> = {
   bodenloch: <><path d="M9 24v14c0 9 30 9 30 0V24" fill={PAPPE} /><ellipse cx="24" cy="24" rx="15" ry="7" fill={LOCH} /><path d="M24 2v22m-8-8 8 8 8-8" stroke={FARBE.tinte} strokeWidth="9" /><path d="M24 2v22m-8-8 8 8 8-8" stroke={creme} strokeWidth="3.5" /></>,
   wandloch: <><path d="M3 4h42v40H3Z" fill={PAPPE} /><path d="m12 37-3-11 5-10 8 1 7-6 9 7-1 9 3 9-9 3Z" fill={blattgruen} /><Kriecher x={22} y={31} /></>,
   seil: <><path d="M3 4h42v11H3Z" fill={PAPPE} /><path d="M17 5v40" stroke={FARBE.tinte} strokeWidth="6.5" /><path d="M17 5v40" stroke={senf} strokeWidth="2.6" /><Kerl x={24} y={23} /><path d="M40 21v18m-5-5 5 5 5-5" strokeWidth="4" /></>,
+  leiter: <><path d="M3 4h42v40H3Z" fill={PAPPE} /><path d="M10 3v42M26 3v42M10 12h16M10 22h16M10 32h16M10 41h16" stroke={FARBE.tinte} strokeWidth="7" /><path d="M10 3v42M26 3v42M10 12h16M10 22h16M10 32h16M10 41h16" stroke={senf} strokeWidth="3" /><path d="M37 40V10m-6 7 6-7 6 7" stroke={FARBE.tinte} strokeWidth="8" /><path d="M37 40V10m-6 7 6-7 6 7" stroke={creme} strokeWidth="3.5" /></>,
   ziehen: <><path d="M27 5q9-4 17 0v40H27q-4-5 0-10-5-5 0-10-5-5 0-10-4-5 0-10Z" fill={blattgruen} /><Kerl x={16} y={20} /><path d="m18 26 8-8M8 17V5m-5 5 5-5 5 5" strokeWidth="4" /></>,
   klappe: <><path d="M4 4h40v39H4Z" fill={HOLZ} /><path d="M13 43V26q0-8 11-8t11 8v17Z" fill={blattgruen} /><Kriecher x={22} y={33} /></>,
   fenster: <><path d="M6 5h36v32H6Z" fill={GLAS} /><path d="M3 38h42" strokeWidth="6" /><path d="M24 5v31M6 21h36" /><path d="M10 9h11v24H10Z" fill={blattgruen} /><path d="m30 28 8-8m0 7v-7h-7" strokeWidth="4" /></>,
@@ -49,7 +52,7 @@ const TAT: Partial<Record<TatArt, ReactNode>> = {
   abfluss: <><circle cx="27" cy="25" r="19" fill={STAHL} /><circle cx="27" cy="25" r="13.5" fill={LOCH} /><Kriecher x={20} y={34} /></>,
   luke: <><path d="M4 30 24 20l20 10-20 13Z" fill={LOCH} /><path d="M24 20 44 30V11L24 3Z" fill={HOLZ} /><Kerl x={20} y={15} /></>,
 };
-export const TatBild = ({ art }: { art: TatArt }): ReactNode => (hatKnopf(art) ? <Bild>{TAT[art] ?? STREICH[art]}</Bild> : null);
+export const TatBild = ({ art }: { art: Bildart }): ReactNode => { const bild = TAT[art] ?? STREICH[art]; return bild ? <Bild>{bild}</Bild> : null; };
 
 /** Womit ein Ausgang aufgeht; jedes liegt schräg im Feld. */
 const Doppelt = ({ d, farbe, dick }: { d: string; farbe: string; dick: number }): ReactNode => <g fill="none"><path d={d} stroke={FARBE.tinte} strokeWidth={dick + 6} /><path d={d} stroke={farbe} strokeWidth={dick} /></g>;
@@ -79,7 +82,7 @@ const PANNE: Record<SpielArt, ReactNode> = {
   lampe: <><path d="M14 4h20l7 18H7Z" fill={senf} /><path d="M24 22v18M14 44h20" strokeWidth="6" /><path d="M24 29l-6 5m13-20-5-6-4 8 6 4" stroke={FARBE.tinte} /><path d="M40 28l5 4M40 36h6" stroke={terrakotta} strokeWidth="4" /></>,
 };
 /** Ein Streich zeigt, was danach kaputt ist. */
-const STREICH: Partial<Record<TatArt, ReactNode>> = { licht: PANNE.schalter, klirren: PANNE.teller, hahn: PANNE.rohr };
+const STREICH: Partial<Record<Bildart, ReactNode>> = { licht: PANNE.schalter, klirren: PANNE.teller, hahn: PANNE.rohr };
 /** Dieselben Zeichnungen als Gruppe, für die großen Bilder in Anleitung und Übung. (x, y) ist die Mitte, 48 breit. */
 const Gruppe = ({ x, y, s = 1, children }: { x: number; y: number; s?: number; children: ReactNode }): ReactNode => (
   <g transform={`translate(${x} ${y}) scale(${s}) translate(-24 -24)`} fill="none" stroke={FARBE.tinte} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">{children}</g>

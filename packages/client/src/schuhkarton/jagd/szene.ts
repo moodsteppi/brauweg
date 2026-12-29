@@ -62,6 +62,8 @@ const BEBEN = {
   // Wen es sucht, der soll seine Schritte in den Knochen spüren, auch durch die Mauer; nach dem Satz darüber hinweg erst recht.
   schritt: { kraft: 0.66, nah: 5, weit: 25 }, schrittSelbst: 0.1,
   ding: { kraft: 0.55, nah: 2, weit: 14 }, dingSelbst: 0.3,
+  // Jemand reißt an der Hand, die ihn trägt.
+  riss: 0.45,
   // Die kleine Welle des Horchens klopft nur an; die große spürt man, wenn sie unter einem durchläuft.
   klopf: { kraft: 0.3, nah: 4, weit: 26 }, klopfSelbst: 0.12, welle: 0.6, welleUnten: 0.9,
 } as const;
@@ -576,7 +578,9 @@ export class Szene {
     const hand = b.hand ?? { x: mische(b.von.alien.hand.x, a.hand.x, b.t), z: mische(b.von.alien.hand.z, a.hand.z, b.t) };
     const zeit = b.hand ? s.zeit : mische(b.von.zeit, s.zeit, b.t);
     const nurHand = this.v.rolle === 'alien' || b.eigen === null;
-    this.alien.stelle(a, s.dinge, zeit, hand, dt, !nurHand);
+    // Wer sich ein Stück losreißt, reißt an der Hand. Das Alien spürt es, und der in der Hand auch.
+    const riss = this.alien.stelle(a, s.dinge, zeit, hand, dt, !nurHand, s.menschen.find((m) => m.id === a.traegt?.id)?.zappeln ?? 0);
+    if (riss && (this.v.rolle === 'alien' || a.traegt!.id === b.neu.ich.mensch)) this.wackeln.stoss(BEBEN.riss);
     this.vorrat.dinge.stelle({ dinge: s.dinge, werkzeuge: s.werkzeuge, zeit, hand: this.alien.ort, gemeint: a.anlauf?.ding ?? null });
     this.gesten.aktualisieren(dt);
     // Wer mit seinen Augen schaut, sieht nur Hand und Unterarm.

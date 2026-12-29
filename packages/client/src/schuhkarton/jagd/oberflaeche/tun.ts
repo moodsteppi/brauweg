@@ -5,17 +5,17 @@
  * ihm nur die Sicht zurechtgelegt und aus der Antwort eine Beschriftung. Dazu kommt, wer gerade gar nicht drücken kann.
  * tun.test.ts vergleicht die Beschriftung mit echten Runden.
  */
-import { DURCHGAENGE, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DURCHGAENGE, imKarton, LEITER, PAPPE, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { alleSchluessel, hatWerkzeug, streicheAus, vorDurchgang, werkzeugFuer, wirkungVonTun, type TunLage } from '@brauweg/schuhkarton-kern/jagd/tun';
 import { untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
-import type { DurchgangArt, MenschSicht, Sicht, SpielArt, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { DurchgangArt, KartonwegArt, MenschSicht, Sicht, SpielArt, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 export type TatArt =
   | 'zappeln'
   /** Ein Kästchen oder ein Ausgang mit Schlössern. */
   | 'knacken'
-  /** Hindurch; jeder Durchgang hat sein eigenes Wort und Bild. */
-  | DurchgangArt
+  /** Hindurch; jeder Durchgang hat sein eigenes Wort und Bild. Die Wege oben im Schuhkarton haben keinen Knopf, da läuft man hinein. */
+  | Exclude<DurchgangArt, KartonwegArt>
   /** Unter einem Loch: wieder hinauf. */
   | 'hinauf'
   /** An der Hecke: mit den Armen nachhelfen. */
@@ -28,13 +28,13 @@ export interface Tat {
   art: TatArt;
   /** Wie weit es ist, 0 bis 1; null = es dauert nicht. */
   stand: number | null;
-  /** Ist schon im Gang: Dann liegt das Knackspiel über dem Knopf. */
+  /** Ist schon im Gang: Dann liegt das Knackspiel über dem Knopf, oder man ist auf der Leiter und wartet, bis der Ring voll ist. */
   laeuft: boolean;
 }
 
 const tat = (art: TatArt, stand: number | null = null, laeuft = false): Tat => ({ art, stand, laeuft });
-/** Jetzt zählt nur schnelles Tippen, und der Sprungknopf tippt mit. */
-export const istTippen = (art: TatArt): boolean => art === 'zappeln';
+/** Hier zählt ein Druck nur im Takt; der Ring um den Knopf zeigt, wann. */
+export const brauchtTakt = (art: TatArt): boolean => art === 'zappeln' || art === 'ziehen';
 const OHNE_KNOPF: ReadonlySet<TatArt> = new Set(['unterwegs', 'nichts']);
 export const hatKnopf = (art: TatArt): boolean => !OHNE_KNOPF.has(art);
 
@@ -64,7 +64,9 @@ export function wasFehlt(sicht: Sicht, ich: MenschSicht): WerkzeugArt | 'schlues
 }
 
 export function wasTutTun(sicht: Sicht, ich: MenschSicht): Tat {
-  if (inDerHand(sicht, ich.id) || ich.zustand === 'zappelt') return tat('zappeln');
+  if (inDerHand(sicht, ich.id) || ich.zustand === 'zappelt') return tat('zappeln', ich.zappeln);
+  // Auf der Leiter gibt es nichts zu tun, als oben anzukommen. Der Ring sagt, wie weit es noch ist; drüben fällt man nur noch hinunter.
+  if (ich.gang === LEITER.nr) return tat('leiter', imKarton(ich) ? Math.min(1, ich.y / PAPPE.hoehe) : 1, true);
   // Durch die Luft geflogen und noch nicht wieder auf den Beinen, oder mitten im Satz ins Versteck: Das ist auch ein Weg, auf dem kein Knopf etwas bewirkt.
   if (ich.gang !== null || ich.zustand === 'geworfen' || ich.zustand === 'schluepft') return tat('unterwegs');
 
@@ -75,6 +77,6 @@ export function wasTutTun(sicht: Sicht, ich: MenschSicht): Tat {
     case 'kasten': return tat('knacken', riegelStand(sicht.kaesten[wirkung.nr]!), ich.zustand === 'knackt');
     case 'knacken': return tat('knacken', riegelStand(sicht.durchgaenge[wirkung.nr]!), ich.zustand === 'knackt');
     case 'streich': return tat(STREICHTAT[STREICHE[wirkung.nr]!.spiel]!);
-    case 'hindurch': return tat(untenDrin(ich.y) ? 'hinauf' : DURCHGAENGE[wirkung.nr]!.art);
+    case 'hindurch': return tat(untenDrin(ich.y) ? 'hinauf' : DURCHGAENGE[wirkung.nr]!.art as Exclude<DurchgangArt, KartonwegArt>);
   }
 }

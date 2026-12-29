@@ -39,6 +39,7 @@ export class Alienfuehrung {
   private launeBis = 0;
   private readonly faellt = new Map<number, number>();
   private uhr = 0;
+  private gezappelt = 0;
 
   constructor(private readonly alien: Alien, private readonly gesten: Jagdgesten, private readonly buehne: Buehne) {}
 
@@ -57,8 +58,8 @@ export class Alienfuehrung {
     this.ort = null;
   }
 
-  /** `vonAussen`: Man schaut dem Alien zu, nicht mit seinen Augen. Es selbst sieht die Mauern nur halb hoch, da hüpfte die Hand ohne Grund. */
-  stelle(a: AlienSicht, dinge: readonly DingStand[], zeit: number, hand: Punkt, dt: number, vonAussen = false): void {
+  /** `gezappelt`: wie weit sich der, den sie trägt, schon losgezappelt hat. `vonAussen`: Man schaut dem Alien zu, nicht mit seinen Augen. Es selbst sieht die Mauern nur halb hoch, da hüpfte die Hand ohne Grund. */
+  stelle(a: AlienSicht, dinge: readonly DingStand[], zeit: number, hand: Punkt, dt: number, vonAussen = false, gezappelt = 0): boolean {
     this.uhr += dt;
     this.hebe(hand, dt, vonAussen);
     for (const [id, bis] of this.faellt) if (this.uhr >= bis) this.faellt.delete(id);
@@ -66,7 +67,10 @@ export class Alienfuehrung {
     if (this.uhr >= this.launeBis) this.alien.stimmung('jagt');
     const soll = gesteAus(a), p = { x: hand.x, y: this.buehne.hoeheUnter(hand), z: hand.z };
     if (soll !== this.ist) this.wechsle(a, dinge, soll, zeit, p);
-    if (soll === 'fort') { this.ort = null; return; }
+    const riss = gezappelt > this.gezappelt && soll.startsWith('mensch');
+    this.gezappelt = gezappelt;
+    if (riss) this.gesten.reissen();
+    if (soll === 'fort') { this.ort = null; return riss; }
     this.gesten.fuehren(p, this.hub);
     // Beim Zupacken und Danebengreifen bleibt die Hand, wo sie zugriff, auch wenn der Finger längst weiter ist.
     if (!this.ort) this.ort = { ...p };
@@ -75,6 +79,7 @@ export class Alienfuehrung {
       Object.assign(o, { x: o.x + (p.x - o.x) * f, y: o.y + (p.y - o.y) * f, z: o.z + (p.z - o.z) * f });
     }
     this.alien.blick({ x: p.x, y: p.y + 0.8, z: p.z });
+    return riss;
   }
   /** Die Stelle unter der Hand, wie man sie gerade sieht; `null`, solange sie fort ist. */
   ort: Punkt3 | null = null;

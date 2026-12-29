@@ -43,7 +43,7 @@ function spieleMensch(denkt: number): { u: MenschUebung; rufe: Set<string>; arte
     seit += DT;
     let e = STILL;
     if (seit > denkt) switch (u.aufgabe) {
-      case 'hinaus': if (u.tat().art === 'seil') u.tun(); else { const springt = u.zeit >= druck; if (springt) druck = u.zeit + 0.5; e = { ...STILL, x: 1, springen: springt }; } break;
+      case 'hinaus': { const springt = u.zeit >= druck; if (springt) druck = u.zeit + 0.5; e = { ...STILL, x: 1, springen: springt }; break; }
       case 'verstecken': if (!u.imSchuh) e = { ...STILL, x: 1 }; break;
       case 'klettern': if (u.klettert && u.zeit >= druck) { u.tun(); druck = u.zeit + 0.5; } e = { ...STILL, x: 1 }; break;
       case 'geheimweg': e = { ...STILL, x: 1 }; break;
@@ -88,9 +88,10 @@ describe('Übung Mensch', () => {
     // Ohne Springen kommt niemand über den Würfel.
     druecke(4, { ...STILL, x: 1 }); expect([u.figur.x < KARTONPLATZ.x1 / 2, u.tat().art]).toEqual([true, 'nichts']);
     u.tun(); expect(u.gang).toBeNull();
-    for (let i = 0; i < 400 && u.tat().art !== 'seil'; i++) u.schritt(DT, { ...STILL, x: 1, springen: i % 10 === 0 });
-    expect(u.figur.y).toBeCloseTo(SEIL.h, 1);
-    u.tun(); let hoch = 0;
+    // Oben braucht es keinen Knopf: Wer ans Seil läuft, ist unterwegs.
+    for (let i = 0; i < 400 && !u.gang; i++) u.schritt(DT, { ...STILL, x: 1, springen: i % 10 === 0 });
+    expect(u.gang?.art).toBe('seil'); expect(u.figur.y).toBeGreaterThanOrEqual(SEIL.h - 0.05);
+    let hoch = 0;
     while (u.gang) { u.schritt(DT, STILL); hoch = Math.max(hoch, u.figur.y); }
     expect(hoch).toBeCloseTo(KARTONPLATZ.h, 0); expect(u.figur.y).toBe(0);
     expect(u.aufgabe).toBe('verstecken'); expect(Math.abs(u.figur.x - KREISPLATZ.x)).toBeLessThan(KREISPLATZ.r);

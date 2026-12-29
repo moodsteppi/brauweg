@@ -4,14 +4,15 @@
  * Aktionen: { art: 'tun' } vor einem Durchgang. Ist er offen, geht es sofort los; den Weg führt ab da bewegung.ts (Lauffigur.gang).
  *   Ist er verriegelt und sind alle Schlüssel (kasten.ts) und sein Werkzeug (erkunden.ts) da, macht sich die Figur daran zu schaffen: tutAn = { art: 'ausgang', nr }, zustand 'knackt', bis sie losläuft oder er
  *   offen ist. Das Spiel dazu führt knacken.ts. Wer beim Aufgehen dabei ist, geht gleich hindurch, sonst bräuchte es genau im
- *   gefährlichsten Augenblick noch einen Druck. Der Weg aus dem Schuhkarton steht offen (karton.ts).
+ *   gefährlichsten Augenblick noch einen Druck. Der Weg aus dem Schuhkarton steht offen (karton.ts), und dort oben braucht es gar keinen Druck: Wer hineinläuft, ist
+ *   unterwegs. Nur an der Leiter wird gedrückt, denn sie hält einen lange fest, und daran vorbei will man auch.
  * Schreibt: durchgaenge (zustand, knackt), Mensch.gang/tutAn/zustand/unangreifbarBis. Meldet: durchgang, ausgangOffen. Den Ausbruch meldet runde.ts, wenn
  *   die Bewegung am anderen Ende ankommt, und das Entkommen, wenn jemand durch ein Gartentor läuft.
  * Ausgelost wird in start(): DURCHGANG.offenHaus Ausgänge lassen sich öffnen, der Rest ist vernagelt. Bodenbretter sind immer offen.
  */
-import { DURCHGAENGE, gangDauer } from './arena.js';
-import { beginneGang } from './bewegung.js';
-import { gehtHindurch, kannKnacken, vorDurchgang } from './tun.js';
+import { DURCHGAENGE, gangDauer, imKarton } from './arena.js';
+import { beginneGang, wirdGefuehrt } from './bewegung.js';
+import { gehtHindurch, kannKnacken, laeuftHinein, vorDurchgang } from './tun.js';
 import type { Aktion, Kontext, Mensch, RegelteilFabrik, Teilsicht } from './typen.js';
 import { menschAnSitz } from './welt.js';
 import { DURCHGANG, MENSCH } from './werte.js';
@@ -57,6 +58,10 @@ export const durchgang: RegelteilFabrik = () => {
       }
       // Fertig, abgelöst oder unterbrochen. Das gilt auch für die Kästchen; kasten.ts war schon dran.
       for (const f of menschen) if (f.zustand === 'knackt' && f.tutAn?.art !== 'ausgang' && f.tutAn?.art !== 'kasten') f.zustand = 'steht';
+      for (const f of menschen) {
+        const nr = f.ort === 'haus' && !f.gang && !wirdGefuehrt(f) && imKarton(f) ? laeuftHinein(f, durchgaenge) : null;
+        if (nr !== null) gehe(k, f, nr, false);
+      }
     },
     handeln(k: Kontext, sitz: number, aktion: Aktion): boolean {
       const f = menschAnSitz(k.welt, sitz);

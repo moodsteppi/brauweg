@@ -25,8 +25,8 @@
  */
 import { AUSSENWAENDE, AUSSENWAND, GARTENTUEREN, GRUND, HANDWAENDE, HINDERNISSE, INNEN, UMRISS, drinnen } from './grund.js';
 import { KARTONLOECHER, LOECHER, TIEFE, untenDrin } from './tunnel.js';
-import type { AusgangArt, DingArt, DingStand, Durchgang, DurchgangArt, Flaeche, Gang, Hausstand, KartonwegArt, Punkt, Punkt3, Raum, Rechteck, SpielArt, WerkzeugArt } from './typen.js';
-import { DURCHGANG, KANTE, KLETTERN, MENSCH } from './werte.js';
+import type { AusgangArt, DingArt, DingStand, Durchgang, DurchgangArt, Flaeche, Gang, Hausstand, KartonwegArt, LeiterArt, Punkt, Punkt3, Raum, Rechteck, SpielArt, WerkzeugArt } from './typen.js';
+import { DURCHGANG, KANTE, KARTONWERTE, KLETTERN, MENSCH } from './werte.js';
 
 export { AUSSENWAND, GRUND, INNEN, drinnen } from './grund.js';
 export { TIEFE, untenDrin } from './tunnel.js';
@@ -461,9 +461,9 @@ export const LACHEN: readonly Lache[] = [
 export const liegtUeber = (f: Flaeche, x: number, z: number): boolean => (f.rund
   ? Math.hypot(x - f.x, z - f.z) <= f.b / 2 + EPS
   : Math.abs(x - f.x) <= f.b / 2 + EPS && Math.abs(z - f.z) <= f.t / 2 + EPS);
-const KARTONWEG: ReadonlySet<DurchgangArt> = new Set<KartonwegArt>(['bodenloch', 'wandloch', 'seil']);
+const AUS_KARTON: ReadonlySet<DurchgangArt> = new Set<KartonwegArt | LeiterArt>(['bodenloch', 'wandloch', 'seil', 'leiter']);
 const durchgang = (art: DurchgangArt, a: Punkt3, b: Punkt3): Omit<Durchgang, 'nr'> => {
-  const karton = KARTONWEG.has(art);
+  const karton = AUS_KARTON.has(art);
   return { art, a, b, hinaus: art !== 'brett' && !karton, karton, unten: art === 'brett' || art === 'luke' || art === 'bodenloch' };
 };
 /** Die Wege aus dem Schuhkarton beginnen oben auf dem, was davor steht. */
@@ -492,8 +492,13 @@ export const DURCHGAENGE: readonly Durchgang[] = [
   // Über jedem Loch im Boden steht eine Papprolle: Hinein geht es nur von oben.
   ...KARTONLOECHER.map(({ x, z }) => durchgang('bodenloch', obenAuf({ x, z }), { x, y: -TIEFE, z })),
   ausKarton('wandloch', 'x', 1, 34.55), ausKarton('wandloch', 'z', 1, 24.1), ausKarton('seil', 'z', 1, 25.9),
+  // Die Leiter steht immer da, vom Boden aus, in der einen Lücke, über die beim Springen niemand muss.
+  durchgang('leiter', { x: KARTON.x0 + 0.55, y: 0, z: 36.0 }, { x: KARTON.x0 - PAPPE.dicke - 0.6, y: 0, z: 36.0 }),
 ].map((d, nr) => ({ ...d, nr }));
-export const KARTONWEGE: readonly Durchgang[] = DURCHGAENGE.filter((d) => d.karton);
+/** Die Wege, zu denen man hinaufspringen muss. Einer davon gilt. */
+export const KARTONWEGE: readonly Durchgang[] = DURCHGAENGE.filter((d) => d.karton && d.art !== 'leiter');
+/** Damit kommt jeder hinaus, nur langsam. */
+export const LEITER: Durchgang = DURCHGAENGE.find((d) => d.art === 'leiter')!;
 /** Womit man ihn aufbekommt: Die Katzenklappe ist festgeschraubt, das Fenster klemmt, an der Luke hängt eine Kette, und das Rohr ist verstopft. */
 export const WERKZEUG_FUER: Readonly<Record<AusgangArt, WerkzeugArt>> = {
   klappe: 'schraubenzieher', fenster: 'brechstange', luke: 'bolzenschneider', gitter: 'saege', mauerloch: 'spitzhacke', oberlicht: 'greifhaken', abfluss: 'poempel',
@@ -517,29 +522,35 @@ const FREIHALTEN: readonly Punkt[] = [
 ];
 export const AUSGAENGE: readonly Durchgang[] = DURCHGAENGE.filter((d) => d.hinaus);
 export const gangDauer = (d: Durchgang): number => DURCHGANG.dauer[d.art];
+/** Wie hoch auf der Leiter, wenn von der Zeit dafür der Anteil `weit` um ist: ein Zug, verschnaufen, der nächste. */
+function sprosse(weit: number): number {
+  const n = Math.min(weit * KARTONWERTE.sprossen, KARTONWERTE.sprossen - EPS), t = klemme((n % 1) / (1 - KARTONWERTE.verschnaufen), 0, 1);
+  return (Math.floor(n) + t * t * (3 - 2 * t)) / KARTONWERTE.sprossen;
+}
 
 /** So hoch (m) liegt die Unterkante des Oberlichts: höher, als jemand springt oder sich zieht. */
 export const OBERLICHT = 4.2;
 
 /**
  * Wo jemand ist, der sich seit `gang.dauer - gang.rest` Sekunden durch diesen Durchgang bewegt. Zuerst an das Ende heran, an dem
- * er losging, dann hindurch: ins Loch oder heraus, unter der Wand durch, am Fenster über das Fensterbrett, am Seil hinauf zum Oberlicht oder über den Rand vom Karton. `winkel`: dorthin schaut
+ * er losging, dann hindurch: ins Loch oder heraus, unter der Wand durch, am Fenster über das Fensterbrett, am Seil hinauf zum Oberlicht oder über den Rand vom Karton, auf der Leiter Sprosse für Sprosse. `winkel`: dorthin schaut
  * er dabei; null = wie vorher, im Loch geht es nur auf und ab.
  */
 export function gangOrt(gang: Gang): Punkt3 & { winkel: number | null } {
   const d = DURCHGAENGE[gang.nr]!, [ein, aus] = gang.rueck ? [d.b, d.a] : [d.a, d.b], anteil = 1 - gang.rest / gang.dauer;
-  const sims = d.art === 'fenster' ? d.a.y + 0.25 : null, loch = d.art === 'brett' || d.art === 'bodenloch';
+  const sims = d.art === 'fenster' ? d.a.y + 0.25 : null, loch = d.art === 'brett' || d.art === 'bodenloch', leiter = d.art === 'leiter';
   const wege: (Punkt3 & { bei: number })[] = [
-    { ...gang.von, bei: 0 }, { ...ein, bei: loch ? 0.25 : 0.12 },
+    { ...gang.von, bei: 0 }, { ...ein, bei: loch ? 0.25 : leiter ? 0.03 : 0.12 },
     ...(d.art === 'luke' ? [{ ...ein, y: -TIEFE, bei: 0.24 }, { ...aus, y: -TIEFE, bei: 0.86 }] : []),
     ...(sims !== null ? [{ x: INNEN.x1 - 0.1, y: sims, z: ein.z, bei: 0.4 }, { x: INNEN.x1 + 0.6, y: sims, z: ein.z, bei: 0.62 }] : []),
     ...(d.art === 'oberlicht' ? [{ ...ein, y: OBERLICHT, bei: 0.62 }, { x: ein.x, y: OBERLICHT, z: INNEN.z0 - 1, bei: 0.82 }] : []),
     // Hinaus aus der Pappe, dann der Sprung hinunter.
     ...(d.art === 'wandloch' ? [{ ...aus, y: ein.y, bei: 0.6 }] : []),
     ...(d.art === 'seil' ? [{ ...ein, y: PAPPE.hoehe, bei: 0.6 }, { ...aus, y: PAPPE.hoehe, bei: 0.8 }] : []),
+    ...(leiter ? [{ ...ein, y: PAPPE.hoehe, bei: 0.9 }, { ...aus, y: PAPPE.hoehe, bei: 0.94 }] : []),
     { ...aus, bei: 1 },
   ];
-  const i = Math.max(1, wege.findIndex((w) => w.bei >= anteil)), a = wege[i - 1]!, b = wege[i]!, t = klemme((anteil - a.bei) / (b.bei - a.bei), 0, 1);
+  const i = Math.max(1, wege.findIndex((w) => w.bei >= anteil)), a = wege[i - 1]!, b = wege[i]!, weit = klemme((anteil - a.bei) / (b.bei - a.bei), 0, 1), t = leiter && i === 2 ? sprosse(weit) : weit;
   return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: a.z + (b.z - a.z) * t, winkel: loch ? null : Math.atan2(aus.x - ein.x, aus.z - ein.z) };
 }
 

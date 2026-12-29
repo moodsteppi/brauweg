@@ -35,12 +35,14 @@ export interface MenschStaerke {
   kippt: Spanne;
   /** An der Hecke: So lange nach dem letzten Zug zieht er sich wieder ein Stück hinauf. Im Takt liegt nur ein Teil davon (KLETTERN.zug). */
   zugtakt: Spanne;
+  /** In der Hand: So oft trifft er den Takt. */
+  zappelt: number;
 }
 /** Mittel denkt so lange nach wie jemand, der die Runde zum zweiten Mal spielt: Schneller war er gegen ein Alien, das noch übt, nach 45 s draußen. */
 export const MENSCHEN: Record<Staerke, MenschStaerke> = {
-  leicht: { reaktion: [0.4, 0.5], ungenau: 0.22, denken: [0.4, 1.2], haeltStill: 0.35, uebersieht: 0.3, ansehen: [0.5, 0.9], zug: [0.45, 0.8], verzieht: 0.2, wischt: 650, zieht: 120, sucht: 0.4, kippt: [0.16, 0.26], zugtakt: [0.3, 1.1] },
-  mittel: { reaktion: [0.3, 0.45], ungenau: 0.14, denken: [0.7, 2], haeltStill: 0.45, uebersieht: 0.18, ansehen: [0.6, 1], zug: [0.35, 0.65], verzieht: 0.12, wischt: 850, zieht: 150, sucht: 0.5, kippt: [0.12, 0.2], zugtakt: [0.35, 0.85] },
-  schwer: { reaktion: [0.25, 0.32], ungenau: 0.06, denken: [0.05, 0.25], haeltStill: 0.9, uebersieht: 0.05, ansehen: [0.25, 0.4], zug: [0.28, 0.45], verzieht: 0.05, wischt: 1100, zieht: 200, sucht: 0.7, kippt: [0.08, 0.14], zugtakt: [0.42, 0.62] },
+  leicht: { reaktion: [0.4, 0.5], ungenau: 0.22, denken: [0.4, 1.2], haeltStill: 0.35, uebersieht: 0.3, ansehen: [0.5, 0.9], zug: [0.45, 0.8], verzieht: 0.2, wischt: 650, zieht: 120, sucht: 0.4, kippt: [0.16, 0.26], zugtakt: [0.3, 1.1], zappelt: 0.45 },
+  mittel: { reaktion: [0.3, 0.45], ungenau: 0.14, denken: [0.7, 2], haeltStill: 0.45, uebersieht: 0.18, ansehen: [0.6, 1], zug: [0.35, 0.65], verzieht: 0.12, wischt: 850, zieht: 150, sucht: 0.5, kippt: [0.12, 0.2], zugtakt: [0.35, 0.85], zappelt: 0.65 },
+  schwer: { reaktion: [0.25, 0.32], ungenau: 0.06, denken: [0.05, 0.25], haeltStill: 0.9, uebersieht: 0.05, ansehen: [0.25, 0.4], zug: [0.28, 0.45], verzieht: 0.05, wischt: 1100, zieht: 200, sucht: 0.7, kippt: [0.08, 0.14], zugtakt: [0.42, 0.62], zappelt: 0.9 },
 };
 
 /** Knackspiele, gleich für alle Stärken. */
@@ -117,7 +119,6 @@ export const VORHABEN = {
   treue: 3,
   /** Ist der letzte Riegel so weit, macht er fertig, auch wenn das Licht kommt. */
   gleichOffen: 0.6,
-  tippen: 0.16,
   /** So oft hat er Lust auf einen Streich, und weiter läuft er dafür nicht (Sekunden). */
   streich: [25, 60] as Spanne, streichWeit: 6,
   /** So viel näher muss ein anderes Gartentor sein, bevor er unterwegs umkehrt. */

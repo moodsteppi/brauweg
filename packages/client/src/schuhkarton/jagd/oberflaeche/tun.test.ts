@@ -2,13 +2,14 @@
  * Hält der Knopf, was er verspricht? Die Beschriftung kommt aus der Sicht, gedrückt wird in einer echten Runde, und was dabei
  * geschah, steht danach in ihrer Welt.
  */
-import { DURCHGAENGE, KAESTEN, KARTONWEGE, KASTENMASS, STREICHE, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DURCHGAENGE, KAESTEN, KARTONWEGE, KASTENMASS, LEITER, PAPPE, STREICHE, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { beginneGang } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import { untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { AusgangArt, DurchgangArt, DurchgangZustand, Mensch, MenschSicht, Punkt3, Sicht, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { zappeltakt } from '@brauweg/schuhkarton-kern/jagd/tun';
 import { versetze } from '@brauweg/schuhkarton-kern/jagd/welt';
-import { PANNE } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { PANNE, TRAGEN } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { describe, expect, it } from 'vitest';
 
 import { zufallAus } from '../../klang/schicht';
@@ -21,14 +22,15 @@ const blick = (r: Runde, f: Mensch): { sicht: Sicht; ich: MenschSicht } => {
   const sicht = r.sichtFuer(f.sitz);
   return { sicht, ich: sicht.menschen.find((m) => m.id === f.id)! };
 };
-const sagt = (r: Runde, f: Mensch): TatArt => { const { sicht, ich } = blick(r, f); return wasTutTun(sicht, ich).art; };
+const tatVon = (r: Runde, f: Mensch) => { const { sicht, ich } = blick(r, f); return wasTutTun(sicht, ich); };
+const sagt = (r: Runde, f: Mensch): TatArt => tatVon(r, f).art;
 
 const STREICHTAT: Partial<Record<SpielArt, TatArt>> = { schalter: 'licht', teller: 'klirren', rohr: 'hahn' };
 /** Drückt einmal und liest ab, was dabei geschehen ist, in denselben Worten wie der Knopf. */
 function druecke(r: Runde, f: Mensch): TatArt {
   const vorher = { gang: f.gang, zustand: f.zustand, unten: untenDrin(f.y) }, pannen = r.welt.alien.pannen.length;
   r.handeln(f.sitz, { art: 'tun' });
-  if (f.gang && f.gang !== vorher.gang) return vorher.unten ? 'hinauf' : DURCHGAENGE[f.gang.nr]!.art;
+  if (f.gang && f.gang !== vorher.gang) return vorher.unten ? 'hinauf' : DURCHGAENGE[f.gang.nr]!.art as TatArt;
   if (r.welt.alien.pannen.length > pannen) return STREICHTAT[r.welt.alien.pannen.at(-1)!.spiel]!;
   if (f.zustand === vorher.zustand) return 'nichts';
   return f.zustand === 'knackt' ? 'knacken' : 'nichts';
@@ -82,10 +84,12 @@ describe('Ein Druck tut, was auf dem Knopf steht', () => {
     ['oberlicht', '', (s) => s.vor('oberlicht', 'offen')],
     ['abfluss', '', (s) => s.vor('abfluss', 'offen')],
     ...KARTONWEGE.flatMap(({ nr, art }): [TatArt, string, (s: Szene) => void][] => [
-      [art, `aus dem Schuhkarton, Weg ${nr}`, (s) => s.amKartonweg(nr, nr)],
+      ['nichts', `${art}, Weg ${nr}: Da läuft man hinein, ein Knopf hielte nur auf`, (s) => s.amKartonweg(nr, nr)],
       ['nichts', `Weg ${nr} ist zugeklebt`, (s) => s.amKartonweg(nr, KARTONWEGE.find((d) => d.nr !== nr)!.nr)],
       ['nichts', `Weg ${nr} führt nicht wieder hinein`, (s) => s.amKartonweg(nr, nr, 'b')],
     ]),
+    ['leiter', 'steht immer offen, gleich welcher Weg gilt', (s) => { s.amKartonweg(KARTONWEGE[0]!.nr, KARTONWEGE[0]!.nr); versetze(s.f, LEITER.a); }],
+    ['nichts', 'von außen führt sie nicht hinein', (s) => versetze(s.f, LEITER.b)],
     ...(['licht', 'klirren', 'hahn'] as const).flatMap((tat, nr): [TatArt, string, (s: Szene) => void][] => {
       const am = (s: Szene): void => { versetze(s.f, { x: STREICHE[nr]!.x, y: 0, z: STREICHE[nr]!.z }); s.welt.alien.pflicht = null; s.welt.zeit = 2 * PANNE.ruhe; };
       return [
@@ -103,6 +107,18 @@ describe('Ein Druck tut, was auf dem Knopf steht', () => {
     const s = szene();
     s.vor('klappe', 'offen'); beginneGang(s.f, 2, false); expect(hatKnopf(sagt(s.r, s.f))).toBe(false);
     s.vor('klappe', 'offen'); s.f.y = 0.9; s.f.amBoden = false; expect(sagt(s.r, s.f)).toBe('nichts');
+  });
+  it('auf der Leiter bleibt der Knopf stehen, sein Ring wächst mit jeder Sprosse bis ganz oben, und ein Druck darauf ändert nichts', () => {
+    const s = szene(), ringe: number[] = [];
+    versetze(s.f, LEITER.a); druecke(s.r, s.f); s.r.schritt();
+    while (s.f.gang) {
+      const { art, stand, laeuft } = tatVon(s.r, s.f), y = s.f.y;
+      expect([art, laeuft]).toEqual(['leiter', true]);
+      ringe.push(stand!); expect(s.r.handeln(s.f.sitz, { art: 'tun' }) && s.f.y !== y).toBe(false);
+      s.r.schritt();
+    }
+    expect(ringe).toEqual([...ringe].sort((a, b) => a - b)); expect(ringe[0]).toBeLessThan(0.05); expect(ringe.at(-1)).toBe(1);
+    expect(s.f.x).toBeLessThan(LEITER.a.x - PAPPE.dicke);
   });
   it('wer schon knackt, bricht mit einem zweiten Druck nichts ab', () => {
     const s = szene();
@@ -139,9 +155,14 @@ it('ganze Runden: Beschriftung und Wirkung stimmen immer überein', () => {
       versuche++;
       gesehen.set(tat.art, (gesehen.get(tat.art) ?? 0) + 1);
       if (tat.art === 'zappeln' || tat.art === 'unterwegs') {
-        // Hier ist der Knopf zum Tippen da oder gar nicht: Drücken darf nichts bewirken, Tippen genau dann, wenn er es anbietet.
+        // Hier ist der Knopf zum Zappeln da oder gar nicht: „tun“ darf nichts bewirken, Zappeln genau dann, wenn er es anbietet und der Druck sitzt.
         expect(getan, wo).toBe('nichts');
-        expect(r.handeln(f.sitz, { art: 'zappeln' }), `${wo}: ${tat.art}`).toBe(tat.art === 'zappeln');
+        const { traegt } = r.welt.alien, vorher = f.zappeln, zeit = r.welt.zeit, ging = r.handeln(f.sitz, { art: 'zappeln', um: zeit });
+        if (tat.art === 'unterwegs') expect(ging, wo).toBe(false);
+        else {
+          expect(tat.stand, wo).toBeCloseTo(vorher, 2);
+          expect(Math.round((f.zappeln - vorher) * TRAGEN.treffer), wo).toBe(ging && zappeltakt(zeit - traegt!.seit).druck === 'sitzt' ? 1 : 0);
+        }
       } else if (tat.art === 'ziehen') {
         // An der Hecke reist der Druck mit der Eingabe zum Laufen; „tun“ schickt der Knopf dort nie.
         expect(getan, wo).toBe('nichts');
@@ -155,7 +176,6 @@ it('ganze Runden: Beschriftung und Wirkung stimmen immer überein', () => {
       r.setzeBot(f.sitz, true);
     }
   }
-  expect(KARTONWEGE.some((d) => gesehen.has(d.art)), 'kein Weg aus dem Schuhkarton').toBe(true);
   expect(gesehen.size, `nur ${[...gesehen.keys()].join(', ')} kamen vor`).toBeGreaterThanOrEqual(6);
   expect(gerundet, `${gerundet} von ${versuche} hingen an der Rundung`).toBeLessThanOrEqual(versuche / 100);
 }, 120_000);

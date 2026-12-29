@@ -1,14 +1,14 @@
-/** Der Schuhkarton: Hier fängt jeder an, hier landet, wer gefangen wird, und hinaus führt immer genau ein Weg, zu dem man hinaufspringen muss. */
+/** Der Schuhkarton: Hier fängt jeder an, hier landet, wer gefangen wird. Hinaus führt immer genau ein Weg, zu dem man hinaufspringen muss, und die langsame Leiter. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DURCHGAENGE, KARTON, KARTONMITTE, KARTONSACHEN, KARTONWEGE, PAPPE, STARTPLAETZE, bisKarton, gangDauer, imKarton, istFrei, raumBei } from '../src/jagd/arena.js';
+import { DURCHGAENGE, KARTON, KARTONMITTE, KARTONSACHEN, KARTONWEGE, LEITER, PAPPE, STARTPLAETZE, bisKarton, gangDauer, imKarton, istFrei, raumBei } from '../src/jagd/arena.js';
 import { wirdGefuehrt } from '../src/jagd/bewegung.js';
 import { kartonweg } from '../src/jagd/karton.js';
 import type { Runde } from '../src/jagd/runde.js';
 import { LOECHER, untenDrin } from '../src/jagd/tunnel.js';
 import type { Durchgang, Mensch, Punkt3 } from '../src/jagd/typen.js';
 import { versetze } from '../src/jagd/welt.js';
-import { KANTE, MENSCH, TAKT } from '../src/jagd/werte.js';
+import { KANTE, KARTONWERTE, MENSCH, TAKT } from '../src/jagd/werte.js';
 import { zufallAus } from '../src/zufall.js';
 import { E, HAUS, IM_KARTON, gemeldet, greife, handUeber, runde, rundeMitAlien, schlage, spiele, takte } from './jagd-hilfe.js';
 
@@ -87,7 +87,45 @@ test('wer vom Würfel aus gut zielt, spart eine Sache, mehr nicht: Um den halben
   }
 });
 
-test('aus dem Karton kommt, wer oben am Weg steht und drückt; danach ist er draußen oder im Tunnel und kurz nicht zu greifen', () => {
+test('oben läuft man einfach hinein, gleich aus welcher Richtung und ohne einen Druck; wer davor stehen bleibt, bleibt stehen', () => {
+  for (const d of KARTONWEGE) {
+    const l = Math.hypot(d.b.x - d.a.x, d.b.z - d.a.z), zu = d.art === 'bodenloch' ? { x: 0, z: 1 } : { x: (d.b.x - d.a.x) / l, z: (d.b.z - d.a.z) / l };
+    let gelaufen = 0;
+    for (let i = 0; i < 8; i++) for (const ab of [0.45, 0.7, 0.9]) {
+      const w = (i / 8) * 2 * Math.PI, von = { x: d.a.x + Math.sin(w) * ab, y: d.a.y, z: d.a.z + Math.cos(w) * ab };
+      // Nur, wo neben dem Weg noch etwas zum Stehen ist, und von dort, wo es noch nicht losgeht.
+      if (!istFrei(von.x, von.y, von.z, HAUS) || !imKarton(von) || (d.art !== 'bodenloch' && (von.x - d.a.x) * zu.x + (von.z - d.a.z) * zu.z > -0.3)) continue;
+      const r = setzeWeg(runde(1), d), f = alle(r)[0]!, unterwegs = (): number | undefined => f.gang?.nr;
+      versetze(f, von);
+      takte(r, 10);
+      if (!f.amBoden || Math.abs(f.y - d.a.y) > 0.05) continue;
+      assert.equal(unterwegs(), undefined, `${d.art} ${d.nr}: steht nur davor`);
+      assert.equal(tun(r, f), false, 'einen Knopf gibt es dort nicht');
+      for (let t = 0; t < 12 && unterwegs() === undefined; t++) { const dx = d.a.x - f.x, dz = d.a.z - f.z, n = Math.hypot(dx, dz); r.handeln(1, { art: 'laufen', x: dx / n, z: dz / n, springen: false }); r.schritt(); }
+      assert.equal(unterwegs(), d.nr, `${d.art} ${d.nr} aus Richtung ${i}`);
+      assert.equal(gemeldet(r, 'durchgang').length, 1);
+      gelaufen++;
+    }
+    assert.ok(d.art === 'bodenloch' || gelaufen > 0, `${d.art} ${d.nr}: nie geprüft`);
+  }
+});
+
+test('wer aus dem Lauf auf die Sache mit dem Weg springt und weiterläuft, ist hinaus, ohne anzuhalten, auch wenn er dabei andauernd springt', () => {
+  for (const d of KARTONWEGE) for (const huepft of [false, true]) {
+    const i = KARTONSACHEN.findIndex((m) => Math.hypot(m.x - d.a.x, m.z - d.a.z) < 1.4 && Math.abs(m.y - d.a.y) < 0.01), von = KARTONSACHEN[i - 1]!;
+    const r = setzeWeg(runde(1), d), f = alle(r)[0]!;
+    versetze(f, { x: von.x, y: von.y, z: von.z });
+    let zeit = 0;
+    for (; zeit < 3 * TAKT && !f.gang; zeit++) {
+      const dx = d.a.x - f.x, dz = d.a.z - f.z, n = Math.hypot(dx, dz);
+      r.handeln(1, { art: 'laufen', x: dx / n, z: dz / n, springen: huepft ? zeit >= 2 && zeit % 10 < 5 : zeit >= 2 });
+      r.schritt();
+    }
+    assert.equal(f.gang?.nr, d.nr, `${d.art} ${d.nr} ${huepft}`);
+  }
+});
+
+test('aus dem Karton kommt, wer oben in den Weg läuft; danach ist er draußen oder im Tunnel und kurz nicht zu greifen', () => {
   for (const d of KARTONWEGE) {
     const r = setzeWeg(runde(2), d), [f, g] = alle(r) as [Mensch, Mensch];
     // Am Boden darunter geht nichts, man muss hinauf.
@@ -95,8 +133,7 @@ test('aus dem Karton kommt, wer oben am Weg steht und drückt; danach ist er dra
     assert.equal(tun(r, g), false);
     versetze(f, d.a);
     assert.ok(istFrei(d.a.x, d.a.y, d.a.z, HAUS));
-    assert.ok(tun(r, f));
-    takte(r, Math.ceil(gangDauer(d) * TAKT) + 1);
+    takte(r, Math.ceil(gangDauer(d) * TAKT) + 2);
     assert.ok(!imKarton(f) && f.gang === null && !wirdGefuehrt(f), `${d.art} ${d.nr}`);
     assert.equal(untenDrin(f.y), d.art === 'bodenloch');
     if (!untenDrin(f.y)) assert.ok(istFrei(f.x, f.y, f.z, HAUS) && bisKarton(f) > MENSCH.radius);
@@ -106,11 +143,13 @@ test('aus dem Karton kommt, wer oben am Weg steht und drückt; danach ist er dra
     const zu = KARTONWEGE.find((x) => x !== d)!;
     versetze(g, zu.a);
     assert.equal(tun(r, g), false, `${zu.art} ${zu.nr}`);
+    takte(r, 5);
+    assert.ok(g.gang === null && imKarton(g), `${zu.art} ${zu.nr}`);
   }
 });
 
 test('hinein geht es nie: weder durch das offene Loch noch am Seil hinauf noch aus dem Tunnel', () => {
-  for (const d of KARTONWEGE) {
+  for (const d of [...KARTONWEGE, LEITER]) {
     const r = setzeWeg(runde(1), d), f = alle(r)[0]!;
     versetze(f, d.b);
     assert.equal(tun(r, f), false, d.art);
@@ -123,7 +162,9 @@ test('niemand springt oder klettert über den Rand, auch nicht von ganz oben, gl
   const hoechste = Math.max(...KARTONSACHEN.map((m) => m.y));
   assert.ok(PAPPE.hoehe > hoechste + MENSCH.sprung);
   for (let s = 0; s < 4; s++) {
-    const r = setzeWeg(runde(5, s + 1), KARTONWEGE[s]!), zufall = zufallAus(s);
+    // Alles zugeklebt: Durch einen offenen Weg liefen sie ja hinaus.
+    const r = runde(5, s + 1), zufall = zufallAus(s);
+    for (const d of KARTONWEGE) r.welt.durchgaenge[d.nr]!.zustand = 'zu';
     for (let i = 0; i < 40 * TAKT; i++) {
       // Immer wieder hinauf, sonst springen alle nur unten herum.
       if (i % 60 === 0) for (const f of alle(r)) { const m = KARTONSACHEN[Math.floor(zufall() * KARTONSACHEN.length)]!; versetze(f, { x: m.x, y: m.y, z: m.z }); }
@@ -144,6 +185,70 @@ test('gleich draußen vor jedem Weg liegt ein Loch im Boden, und durch die Tunne
   const erreichbar = new Set(ringsum.flatMap((l) => LOECHER.filter((m) => m.netz === l.netz).map((m) => raumBei(m.x, m.z))));
   assert.equal(erreichbar.size, 4, 'zusammen kommt man in jedes Zimmer');
   for (const d of KARTONWEGE) if (!untenDrin(d.b.y)) assert.ok(ringsum.some((l) => Math.hypot(l.x - d.b.x, l.z - d.b.z) < 2.6), `${d.art} ${d.nr}: kein Loch in der Nähe`);
+});
+
+// ---------------------------------------------------------------- Die Leiter
+
+test('die Leiter bringt jeden hinaus, der nur hinläuft und drückt: von jedem Startplatz, ohne einen Sprung, gleich welcher Weg gerade gilt', () => {
+  for (let s = 1; s <= 12; s++) {
+    const r = runde(5, s);
+    for (const f of alle(r)) {
+      let los: number | null = null;
+      while (imKarton(f) || f.gang) {
+        assert.ok(r.welt.zeit < 12 * KARTONWERTE.leiter, `Startwert ${s}, Mensch ${f.id} kommt nicht an`);
+        if (!f.gang) {
+          const dx = LEITER.a.x - f.x, dz = LEITER.a.z - f.z, l = Math.hypot(dx, dz);
+          if (l > 0.3) r.handeln(f.sitz, { art: 'laufen', x: dx / l, z: dz / l, springen: false });
+          else { assert.ok(tun(r, f)); los = r.welt.zeit; }
+        }
+        r.schritt();
+        assert.ok(!f.gang || f.gang.nr === LEITER.nr);
+      }
+      assert.ok(Math.abs(r.welt.zeit - los! - KARTONWERTE.leiter) < 0.11, `${r.welt.zeit - los!} s`);
+      assert.ok(f.y === 0 && istFrei(f.x, 0, f.z, HAUS) && bisKarton(f) > MENSCH.radius && !wirdGefuehrt(f));
+      assert.ok(f.unangreifbarBis > r.welt.zeit + MENSCH.unangreifbar - 0.2);
+    }
+  }
+});
+
+test('hinauf geht es Sprosse für Sprosse, nie zurück, erst oben über den Rand und nie durch die Pappe', () => {
+  const r = runde(1), f = alle(r)[0]!, hoehen: number[] = [];
+  versetze(f, LEITER.a);
+  tun(r, f);
+  let pausen = 0;
+  while (f.gang) {
+    const y = f.y, war = imKarton(f);
+    r.schritt();
+    if (!war) continue;
+    assert.ok(f.y >= y - 1e-9);
+    if (hoehen.length && y > 0 && f.y - y < 1e-9) pausen++;
+    if (f.x < KARTON.x0 - 1e-9) assert.ok(Math.abs(f.y - PAPPE.hoehe) < 0.7, `${f.x} ${f.y}`);
+    hoehen.push(f.y);
+  }
+  assert.ok(Math.max(...hoehen) > PAPPE.hoehe - 0.05);
+  assert.ok(pausen > 2 * KARTONWERTE.sprossen, `${pausen} Takte verschnauft`);
+});
+
+test('die Leiter steht immer offen: am Anfang, wenn das Alien jemanden hineinsteckt und auch, wenn alle darin sitzen', () => {
+  for (let s = 1; s <= 10; s++) {
+    const r = rundeMitAlien(2, s), [f, g] = alle(r) as [Mensch, Mensch], offen = (): boolean => r.welt.durchgaenge[LEITER.nr]!.zustand === 'offen' && r.sichtFuer(f.sitz).durchgaenge[LEITER.nr]!.zustand === 'offen';
+    assert.ok(offen());
+    versetze(g, { x: 43, y: 0, z: 9 });
+    hinein(r, f);
+    assert.ok(offen());
+    hinein(r, g);
+    assert.ok(offen() && kartonweg(r.welt.durchgaenge)!.nr !== LEITER.nr);
+  }
+});
+
+test('gut springen lohnt sich: Die Leiter dauert mindestens anderthalbmal so lang wie der Weg der Bots', () => {
+  const zeiten: number[] = [];
+  for (let s = 1; s <= 10; s++) {
+    const r = runde(3, s, true);
+    while (r.welt.zeit < 40 && zeiten.length < 3 * s) { r.schritt(); for (const e of gemeldet(r, 'durchgang')) if (KARTONWEGE.some((d) => d.nr === e.durchgang) && e.um < 40) zeiten.push(e.um); }
+  }
+  const mittel = zeiten.reduce((a, b) => a + b, 0) / zeiten.length;
+  assert.ok(KARTONWERTE.leiter > 1.5 * mittel, `Bots im Mittel ${mittel.toFixed(1)} s`);
 });
 
 // ---------------------------------------------------------------- Das Alien und der Karton

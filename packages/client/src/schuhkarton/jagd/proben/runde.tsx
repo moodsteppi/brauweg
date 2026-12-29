@@ -12,14 +12,14 @@
  */
 import { createRoot } from 'react-dom/client';
 
-import { AUSGAENGE, DINGE, DURCHGAENGE, KARTON, KARTONSACHEN, KARTONWEGE, STATIONEN, STREICHE, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { AUSGAENGE, DINGE, DURCHGAENGE, KARTON, KARTONSACHEN, KARTONWEGE, LEITER, STATIONEN, STREICHE, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { beginneGang, neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import { KRACHMACHER } from '@brauweg/schuhkarton-kern/jagd/krach';
 import { leseAktion } from '@brauweg/schuhkarton-kern/jagd/protokoll';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import { LOECHER, TIEFE } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { Aktion, AusgangArt, Durchgang, DurchgangArt, Rolle, Sicht, SpielArt, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { TAKT } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { TAKT, TRAGEN } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { wirfUm } from '@brauweg/schuhkarton-kern/jagd/welt';
 
 import '@fontsource-variable/nunito';
@@ -89,6 +89,12 @@ const LAGEN: Record<string, () => (() => void) | void> = {
     istDa(zahl('ax', 34), zahl('az', 30)); oeffneKartonweg(zahl('weg', 0));
     const auf = wahl.get('auf') === null ? null : KARTONSACHEN[zahl('auf', 0)]!, winkel = zahl('winkel', 0);
     setze(0, auf?.x ?? 25, auf?.y ?? 0, auf?.z ?? 34.6, winkel); setze(1, 23.4, 0, 33.8, 1); setze(2, 26.8, 0, 35.8, -2);
+  },
+  // Auf der Leiter. `sek` lang ist er schon unterwegs.
+  leiter: () => {
+    istDa(34, 30); oeffneKartonweg(zahl('weg', 0));
+    setze(0, LEITER.a.x, 0, LEITER.a.z, zahl('winkel', -Math.PI / 2)); setze(1, 23.4, 0, 33.8, 1); setze(2, 26.8, 0, 35.8, -2);
+    beginneGang(welt.menschen[0]!, LEITER.nr, false); welt.menschen[0]!.gang!.rest -= zahl('sek', 0);
   },
   // Es hat ihn in der Hand und lässt ihn gleich in den Schuhkarton fallen.
   einwurf: () => {
@@ -206,6 +212,12 @@ const LAGEN: Record<string, () => (() => void) | void> = {
   kommt: () => { istDa(26, 28); setze(0, 21, 0, 29, 0.4); return () => { if (rolle === 'mensch') { const t = welt.zeit % 16; if (t < 8) handUeber(40, 34); else handUeber(27, 28); } }; },
   // Seine Hand wechselt über die Mauer hinweg das Zimmer; der Körper springt hinterher.
   satz: () => { istDa(60, 14); setze(0, 50, 0, 41, 2.5); return () => { if (rolle === 'mensch') { if (welt.zeit % 8 < 4) handUeber(60, 14); else handUeber(58, 34); } }; },
+  // In der Hand, mitten im Zimmer. `gut`: So oft saß es schon.
+  zappeln: () => {
+    istDa(18, 36); const m = welt.menschen[0]!, a = welt.alien; setze(0, 18, 0, 36); setze(1, 21, 0, 38);
+    a.traegt = { id: m.id, seit: welt.zeit }; m.zustand = 'zappelt'; let da = false;
+    return () => { if (da || !a.traegt) return; da = welt.zeit - a.traegt.seit > 0.3; if (da) m.zappeln = zahl('gut', 2) / TRAGEN.treffer; };
+  },
   weit: () => { istDa(30, 30); setze(0, 26, 0, 32); setze(1, 40, 0, 34); setze(2, 50, 0, 12); },
   // Ein Mensch in der Hand, einer im Schuhkarton, alles offen: mehr bewegt sich nie zugleich.
   voll: () => {

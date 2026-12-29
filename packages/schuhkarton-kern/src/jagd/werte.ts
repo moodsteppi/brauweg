@@ -125,11 +125,27 @@ export const KLETTERN = {
   daneben: [0, 0.35, -0.35, 0.7, -0.7] as readonly number[],
 } as const;
 
+// ---------------------------------------------------------------- Schuhkarton
+
+export const KARTONWERTE = {
+  /** Wer so oft gefangen wurde, ist raus: Das Alien behält ihn als Haustier. Die anderen spielen weiter. */
+  leben: 3,
+  /**
+   * Sekunden vom Fuß der Leiter bis nach draußen, ganz ohne Können. Wer gut springt, ist in der Hälfte der Zeit draußen, sonst lohnte sich das Springen nicht;
+   * wer dreimal danebentritt, ist mit ihr schneller.
+   */
+  leiter: 15,
+  /** So weit (m) neben der Mitte eines Lochs oder Seils nimmt es einen mit, und so weit davor schon: Wer oben ist, läuft einfach hinein. */
+  hinein: 0.55, davor: 0.15,
+  /** So viele Sprossen, und nach jeder verschnauft sie so viel (Anteil der Zeit je Sprosse). */
+  sprossen: 9, verschnaufen: 0.35,
+} as const;
+
 // ---------------------------------------------------------------- Durchgänge
 
 export const DURCHGANG = {
   /** Sekunden von einem Ende zum anderen; beim Brett von oben nach unten oder zurück. */
-  dauer: { brett: 0.45, klappe: 0.8, fenster: 1.0, luke: 1.1, gitter: 1.0, mauerloch: 0.9, oberlicht: 1.7, abfluss: 1.1, bodenloch: 0.45, wandloch: 0.9, seil: 1.7 } satisfies Record<DurchgangArt, number>,
+  dauer: { brett: 0.45, klappe: 0.8, fenster: 1.0, luke: 1.1, gitter: 1.0, mauerloch: 0.9, oberlicht: 1.7, abfluss: 1.1, bodenloch: 0.45, wandloch: 0.9, seil: 1.7, leiter: KARTONWERTE.leiter } satisfies Record<DurchgangArt, number>,
   /** So nah muss man stehen, waagerecht und in der Höhe. */
   reichweite: 0.95,
   hoehe: 0.4,
@@ -346,14 +362,20 @@ export const SCHLAG = {
 } as const;
 
 /**
- * Aus der Hand herauszuzappeln ist schwer: Selbst wer rast, braucht länger als die Hand von fast überall zum Schuhkarton. Es gelingt, wenn das
- * Alien trödelt, etwas an ihm klebt oder es jemanden aus der letzten Ecke des Gartens holt. Wer die Hand langsamer macht, gibt ihr hier mehr Zeit.
+ * Aus der Hand kommt, wer im Takt zappelt. Der Takt steht fest und beginnt mit dem Zupacken; am Ende eines jeden ist ein kurzer Augenblick, in dem ein
+ * Druck sitzt. Auch wer nie danebenliegt, braucht dafür also immer gleich lange: So lange hat das Alien mindestens Zeit. Aus fast jeder Ecke des
+ * Hauses schafft es die Hand damit bis zum Schuhkarton, wenn sie nicht trödelt, aus dem Garten nicht mehr.
  */
 export const TRAGEN = {
+  /** Sekunden von einem Mal zum nächsten, und so lange davor sitzt ein Druck schon. */
+  takt: 1.4,
+  fenster: 0.4,
+  /** So oft muss er sitzen. */
+  treffer: 4,
+  /** Gleich nach dem Takt zählt ein Druck gar nicht: Er war für den letzten gemeint und verdürbe sonst den nächsten. */
+  zuSpaet: 0.3,
+  /** So lange hält sie höchstens; dann ermüdet sie von allein. */
   hoechstens: 12,
-  /** Fleißiges Tippen verkürzt bis hierher; jedes Tippen um `schritt` Sekunden. Weniger darf es nicht sein: So lange braucht die Hand aus der hintersten Ecke des Gartens bis zum Schuhkarton. */
-  mindestens: 8,
-  schritt: 0.15,
 } as const;
 
 // ---------------------------------------------------------------- Pannen und Reparieren
@@ -493,9 +515,3 @@ export const SPIEL = {
   lampe: { abstand: 0.15, licht: 0.2, drittel: [{ von: 0.1, bis: 0.27 }, { von: 0.4, bis: 0.6 }, { von: 0.7, bis: 0.84 }], kurz: { von: 0.15, bis: 0.84 }, mitteFrei: 0.3 },
 } as const;
 
-// ---------------------------------------------------------------- Schuhkarton
-
-export const KARTONWERTE = {
-  /** Wer so oft gefangen wurde, ist raus: Das Alien behält ihn als Haustier. Die anderen spielen weiter. */
-  leben: 3,
-} as const;

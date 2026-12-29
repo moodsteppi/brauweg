@@ -116,7 +116,7 @@ function gelesen(e: Punkt): Punkt {
 
 function zustandVon(f: Lauffigur, lenkung: Punkt): MenschZustand {
   if (f.liegt > 0) return 'geworfen';
-  if (f.gang) { const { art } = DURCHGAENGE[f.gang.nr]!; return art === 'gitter' ? 'quetscht' : art === 'oberlicht' ? 'klettert' : 'kriecht'; }
+  if (f.gang) { const { art } = DURCHGAENGE[f.gang.nr]!; return art === 'gitter' ? 'quetscht' : art === 'oberlicht' || art === 'leiter' ? 'klettert' : 'kriecht'; }
   if (f.hochzug) return 'zieht_hoch';
   if (f.klettert) return 'klettert';
   if (f.schlupf) return 'schluepft';

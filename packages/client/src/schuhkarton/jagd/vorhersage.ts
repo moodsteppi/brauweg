@@ -50,7 +50,9 @@ export interface Eigenbild extends Punkt3 {
 export interface Versatzmessung { letzter: number; groesster: number; anzahl: number; ueber5cm: number }
 
 /** Wie es mit dem Ziehen an der Hecke steht. `seit` zählt auch zwischen zwei Takten weiter, `sitzt`: Ein Druck jetzt träfe den Takt. */
-export interface Zug { seit: number; folge: number; sitzt: boolean }
+export interface Zug { seit: number; folge: number; sitzt: boolean;
+  /** Nur in der Hand: Dort läuft der Takt weiter, gleich was man tut. So ging der Druck aus, der in diesem Takt schon kam; bis zum nächsten zählt keiner mehr. */
+  schon?: 'gut' | 'daneben' | null }
 
 interface Offen { folge: number; eingabe: Eingabe; gesendet: boolean }
 

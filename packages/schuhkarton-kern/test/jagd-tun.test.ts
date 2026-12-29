@@ -51,7 +51,7 @@ const FAELLE: [string, (s: Szene) => void, TunWirkung | null][] = [
   ['weit weg von allem', (s) => s.stelle(FREI), null],
   ['mitten im Schuhkarton', (s) => s.stelle(IM_KARTON), null],
   ...DURCHGAENGE.flatMap((d): typeof FAELLE => [
-    [`vor ${d.art} ${d.nr}, offen`, (s) => { s.stelle(d.a); s.zustand(d.nr, 'offen'); }, { art: 'hindurch', nr: d.nr, rueck: false }],
+    [`vor ${d.art} ${d.nr}, offen`, (s) => { s.stelle(d.a); s.zustand(d.nr, 'offen'); }, d.karton && d.art !== 'leiter' ? null : { art: 'hindurch', nr: d.nr, rueck: false }],
     [`vor ${d.art} ${d.nr}, vernagelt`, (s) => { s.stelle(d.a); s.zustand(d.nr, 'zu'); s.schluessel(99); }, null],
     ...(d.hinaus
       ? [

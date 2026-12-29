@@ -45,7 +45,7 @@ export function Spielflaeche({ rolle, verbunden, ablauf, tu, onVerlassen, onSzen
     blick: () => ({ gier: szene.current?.kameraMensch.gier ?? 0, uebersicht: szene.current?.kameraAlien.uebersicht ?? false }),
     gehoert: () => gehoert.current,
     imBild: (ort) => szene.current?.imBild(ort) ?? null,
-    zug: () => ablauf.vorhersage.zug,
+    zug: () => ablauf.zug,
   }));
 
   useEffect(() => {

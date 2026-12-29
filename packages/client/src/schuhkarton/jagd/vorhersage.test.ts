@@ -11,7 +11,7 @@ import { neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import { TIEFE, TUNNEL, tunnelBei } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { Aktion, Eingabe, Lauffigur, Punkt, Punkt3, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { ALIEN, DT, MENSCH, SCHLAG, TUNNELWERTE } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { ALIEN, DT, DURCHGANG, MENSCH, SCHLAG, TUNNELWERTE } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { Handfuehrung, Vorhersage, type Handstand } from './vorhersage';
 
@@ -118,7 +118,7 @@ describe('eigene Figur bei 120 ms und 5 % Verlust', () => {
   // Durch alle Löcher im Boden geht es gleich tief hinunter: Eines steht für alle.
   it.each(DURCHGAENGE.filter((d, i, alle) => !d.hinaus && alle.findIndex((e) => e.art === d.art) === i))('durch: $art', ({ nr, a, b }) => {
     const f = pruefe('Durchgang', {
-      start: a, sekunden: 7, tun: 0.6, eingabe: () => ({}),
+      start: a, sekunden: 7 + DURCHGANG.dauer[DURCHGAENGE[nr]!.art], tun: 0.6, eingabe: () => ({}),
       vorbereiten: (r) => { r.welt.durchgaenge[nr]!.zustand = 'offen'; },
     });
     for (const x of f.fahrten) {

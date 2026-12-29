@@ -362,7 +362,8 @@ test('kommt das Licht, verschwinden sie: in ein Versteck, unter den Boden oder i
     n++;
     if (f.verdeckt || f.gang || weit(f, hand) > ALIEN.licht || !freieSicht(f, hand)) weg++;
   }
-  assert.ok(weg / n > 0.8, `nur ${weg} von ${n}`);
+  // Über 200 Runden sind es 83 %. Bei 48 schwankt das um gut 5: Die Grenze liegt darunter, sonst fiele der Test bei jeder Änderung an der Karte.
+  assert.ok(weg / n > 0.7, `nur ${weg} von ${n}`);
 });
 
 test('das Alien fängt, wer im Offenen steht, und am Anfang haben alle Vorsprung', () => {

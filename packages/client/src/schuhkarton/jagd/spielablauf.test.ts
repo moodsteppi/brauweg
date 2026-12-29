@@ -6,7 +6,7 @@ import { DINGE, raumBei, STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena'
 import { neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import type { Aktion, EreignisSicht, Punkt, Sicht, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { ALIEN, DT, SCHLAG, SCHLUPF } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { ALIEN, DT, SCHLAG, SCHLUPF, TRAGEN } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { ortVon, Spielablauf, type Ablaufbild } from './spielablauf';
 
@@ -198,14 +198,29 @@ describe('Eingaben', () => {
     expect(gemeldet.map((e) => (e.art === 'schlupf' ? [e.ding, e.raus] : null))).toEqual([[busch.nr, false], [busch.nr, true]]);
   });
 
-  it('in der Hand heißt Springen zappeln, und schneller als erlaubt zählt nicht', () => {
-    const s = spiele(1), m = s.r.welt.menschen[0]!;
-    s.takt();
-    s.a.empfange({ ...s.a.sicht!, takt: s.a.sicht!.takt + 1, menschen: s.a.sicht!.menschen.map((x) => ({ ...x, zustand: 'zappelt' as const })) }, 1);
-    s.gesendet.length = 0;
-    for (let i = 0; i < 5; i++) { s.a.springen(true); s.a.springen(false); }
-    expect(s.gesendet).toEqual([{ art: 'zappeln' }]);
-    expect(m.vy).toBe(0);
+  /** Die Hand hat ihn, schwebt mitten im Zimmer und will nirgendwohin. */
+  const gepackt = (): Spiel => {
+    const s = imWohnzimmer(1), m = s.r.welt.menschen[0]!, { alien } = s.r.welt;
+    stell(s, { x: 12, z: 34 }); m.zustand = 'zappelt'; alien.traegt = { id: 0, seit: s.r.welt.zeit };
+    s.takt(); s.gesendet.length = 0;
+    return s;
+  };
+  it('in der Hand heißt Springen zappeln: Je Takt geht nur ein Druck hinaus, und wer hämmert, liegt jedes Mal daneben', () => {
+    const s = gepackt(), m = s.r.welt.menschen[0]!, takte = Math.round((3 * TRAGEN.takt) / DT) - 4;
+    for (let i = 0; i < takte; i++) { s.a.springen(true); s.a.springen(false); s.takt(); }
+    expect(s.gesendet.map((a) => a.art)).toEqual(['zappeln', 'zappeln', 'zappeln']);
+    expect([m.zappeln, m.vy, s.a.zug]).toEqual([0, 0, expect.objectContaining({ folge: 0, sitzt: false, schon: 'daneben' })]);
+  });
+  it('wer drückt, sobald der Knopf grün ist, ist nach vier Malen los, und was das Gerät für einen Treffer hält, hält auch der Server dafür', () => {
+    const s = gepackt(), { alien, menschen } = s.r.welt, seit = alien.traegt!.seit;
+    let treffer = 0;
+    for (let i = 0; i < 400 && alien.traegt; i++) {
+      if (s.a.zug!.sitzt) { s.a.ziehe(); expect(s.a.zug).toMatchObject({ folge: ++treffer, sitzt: false, schon: 'gut' }); expect(menschen[0]!.zappeln).toBeCloseTo(treffer / TRAGEN.treffer); }
+      s.takt();
+    }
+    expect(treffer).toBe(TRAGEN.treffer); expect(alien.traegt).toBeNull();
+    expect(s.r.welt.zeit - seit).toBeLessThan(TRAGEN.treffer * TRAGEN.takt);
+    s.takt(); s.takt(); expect(s.a.zug).toBeNull();
   });
 
   it('vom Schlag umgeworfen: Die eigene Figur fliegt und liegt wie beim Server, und erst danach läuft sie wieder', () => {

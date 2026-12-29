@@ -9,7 +9,7 @@ import { DINGE, DINGMASS, HOCHPLATTEN, KARTONSACHEN, KASTENMASS, PAPPE } from '@
 import { imTakt, menschSchritt, neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import { anteil, knackSchritt, knackZug, neueKnackaufgabe, type Knackurteil } from '@brauweg/schuhkarton-kern/jagd/knack/index';
 import type { DingStand, Eingabe, Flaeche, KnackArt, Knackaufgabe, KnackZug, Lauffigur } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { ALIEN, DINGWERTE, DURCHGANG, KLETTERN, KNACKEN, MENSCH, SCHLAG } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { ALIEN, DINGWERTE, DURCHGANG, KARTONWERTE, KLETTERN, KNACKEN, MENSCH, SCHLAG } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import type { Knackstelle } from '../knackspiel/knackbuch';
 import type { Zug } from '../vorhersage';
@@ -115,11 +115,10 @@ export class MenschUebung {
     return k && { knack: { ziel: { art: k.woran === 'kasten' ? 'kasten' : 'ausgang', nr: 0 }, aufgabe: { ...k.aufgabe }, nr: this.nr, gesperrtBis: k.gesperrtBis }, riegel: RIEGEL[k.woran].length, ...this.schloesser[k.woran] };
   }
 
-  /** Wovor sie steht. Am Seil gibt es nichts zu knacken, da geht es gleich hinunter. */
-  private vor(): 'seil' | 'kasten' | 'klappe' | null {
+  /** Wovor sie steht. */
+  private vor(): 'kasten' | 'klappe' | null {
     const f = this.figur, { aufgabe } = this, auf = (h: number): boolean => Math.abs(f.y - h) <= DURCHGANG.hoehe;
     if (!f.amBoden) return null;
-    if (aufgabe === 'hinaus') return auf(SEIL.h) && Math.abs(f.x - SEIL.x) <= DURCHGANG.reichweite ? 'seil' : null;
     if (aufgabe === 'kasten' && auf(TISCHPLATZ.h) && Math.hypot(Math.max(0, Math.abs(f.x - KASTENPLATZ.x) - KASTENMASS.b / 2), Math.max(0, Math.abs(f.z - KASTENPLATZ.z) - KASTENMASS.t / 2)) < 0.9) return 'kasten';
     return aufgabe === 'klappe' && auf(0) && Math.abs(f.x - (HAUSWAND - WANDABSTAND)) <= DURCHGANG.reichweite ? 'klappe' : null;
   }
@@ -127,16 +126,21 @@ export class MenschUebung {
     if (this.gang) return { art: 'unterwegs', stand: null, laeuft: false };
     if (this.klettert) return { art: 'ziehen', stand: null, laeuft: false };
     const vor = this.vor();
-    if (!vor || vor === 'seil') return { art: vor ?? 'nichts', stand: null, laeuft: false };
+    if (!vor) return { art: 'nichts', stand: null, laeuft: false };
     const { auf, fortschritt } = this.schloesser[vor];
     return { art: 'knacken', stand: (auf + fortschritt) / RIEGEL[vor].length, laeuft: this.knackt !== null };
   }
   tun(): void {
     if (this.gang || this.knackt) return;
     if (this.klettert) { this.zieht = true; return; }
-    const vor = this.vor(), { x, y } = this.figur, drueben = KARTONPLATZ.x1 + PAPPE.dicke + 0.6;
-    if (vor === 'seil') this.gang = { art: 'seil', weg: [{ x, y, bei: 0 }, { x: SEIL.x, y, bei: 0.12 }, { x: SEIL.x, y: KARTONPLATZ.h, bei: 0.6 }, { x: drueben, y: KARTONPLATZ.h, bei: 0.8 }, { x: drueben, y: 0, bei: 1 }], teil: 0, dauer: DURCHGANG.dauer.seil };
-    else if (vor) this.stelleAufgabe(vor);
+    const vor = this.vor();
+    if (vor) this.stelleAufgabe(vor);
+  }
+  /** Wie in der Runde: Wer oben ans Seil läuft, ist schon unterwegs. */
+  private amSeil(): void {
+    const { x, y } = this.figur, drueben = KARTONPLATZ.x1 + PAPPE.dicke + 0.6;
+    if (y < SEIL.h - 0.05 || y > SEIL.h + DURCHGANG.hoehe || x < SEIL.x - KARTONWERTE.davor) return;
+    this.gang = { art: 'seil', weg: [{ x, y, bei: 0 }, { x: SEIL.x, y, bei: 0.12 }, { x: SEIL.x, y: KARTONPLATZ.h, bei: 0.6 }, { x: drueben, y: KARTONPLATZ.h, bei: 0.8 }, { x: drueben, y: 0, bei: 1 }], teil: 0, dauer: DURCHGANG.dauer.seil };
   }
   /** Abgebrochen: Er steht still davor, und was geschafft ist, bleibt. */
   lasse(): void { this.knackt = null; }
@@ -179,6 +183,7 @@ export class MenschUebung {
     this.platt = Math.max(0, this.platt - dt);
     this.handWeg = naeher(this.handWeg, ['verstecken', 'geheimweg', 'stillhalten'].includes(this.aufgabe) ? 0 : 1, dt * 1.5);
     if (this.gang) this.hindurch(dt); else this.laufe(dt, e);
+    if (this.aufgabe === 'hinaus' && !this.gang) this.amSeil();
     if (this.knackt) this.werte(knackSchritt(this.knackt.aufgabe, this.zeit));
     if (this.aufgabe === 'stillhalten') this.horche(dt, e);
     if (this.aufgabe === 'verstecken') this.versteckt = this.imSchuh ? this.versteckt + dt : 0;

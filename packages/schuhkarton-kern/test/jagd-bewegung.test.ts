@@ -109,12 +109,12 @@ test('jeder Durchgang führt in seiner Zeit ans andere Ende, und unterwegs ände
   for (const d of DURCHGAENGE) for (const rueck of d.hinaus ? [false] : [false, true]) {
     const [ein, aus] = rueck ? [d.b, d.a] : [d.a, d.b], f = neueLauffigur(ein);
     beginneGang(f, d.nr, rueck);
-    assert.equal(f.zustand, d.art === 'gitter' ? 'quetscht' : d.art === 'oberlicht' ? 'klettert' : 'kriecht');
+    assert.equal(f.zustand, d.art === 'gitter' ? 'quetscht' : d.art === 'oberlicht' || d.art === 'leiter' ? 'klettert' : 'kriecht');
     const n = Math.ceil(gangDauer(d) / DT - 1e-6), s = spiele(f, n, (i) => E(Math.sin(i), Math.cos(i), i % 3 === 0)), davor = s.verlauf.at(-2)!;
     assert.ok(davor.gang && s.f.gang === null, d.art);
     assert.deepEqual(s.vorfaelle, [{ art: 'durch', nr: d.nr }]);
     assert.ok(Math.hypot(s.f.x - aus.x, s.f.y - aus.y, s.f.z - aus.z) < 1e-9 && s.f.amBoden);
-    assert.ok(gipfel(s.verlauf) < (d.art === 'oberlicht' ? OBERLICHT + 0.01 : d.a.y + (d.art === 'seil' ? PAPPE.hoehe + 0.8 : 3)) && Math.min(...s.verlauf.map((v) => v.y)) >= -TIEFE);
+    assert.ok(gipfel(s.verlauf) < (d.art === 'oberlicht' ? OBERLICHT + 0.01 : d.a.y + (d.art === 'seil' || d.art === 'leiter' ? PAPPE.hoehe + 0.8 : 3)) && Math.min(...s.verlauf.map((v) => v.y)) >= -TIEFE);
   }
 });
 

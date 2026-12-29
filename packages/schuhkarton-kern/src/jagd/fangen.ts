@@ -3,7 +3,7 @@
  *
  * Übernimmt von alien-hand.ts, sobald alien.traegt auf einen Menschen zeigt.
  *
- * Aktionen: { art: 'zappeln' } von dem, der in der Hand ist.
+ * Aktionen: { art: 'zappeln' } von dem, der in der Hand ist. Es zählt nur im Takt (zappeltakt in tun.ts) und je Takt nur der erste Druck.
  * Schreibt: Ort der getragenen Figur (sie hängt an alien.hand), zappeln, faenge, alien.traegt (leeren).
  * Wann die Hand loslässt, sagt laesstLos() in alien-hand.ts: über dem Schuhkarton von allein, sonst dort, wohin getippt wurde.
  * - Über dem Schuhkarton, auch wenn er sich in dem Augenblick loszappelt: Er fällt hinein, mitten auf den Boden, faenge + 1. Saß sonst niemand
@@ -12,15 +12,16 @@
  *   wären. Ob die Runde damit zu Ende ist, sagt wertung.ts.
  * - Losgelassen daneben oder zu lange getragen: fallenLassen() aus bewegung.ts.
  * Schreibt dabei auch: ort, Welt.schluessel.noetig.
- * Meldet: entwischt (mit Grund), imKarton, behalten. Zahlen: TRAGEN, KARTONWERTE.leben, JE_ZAHL. Orte: KARTONMITTE.
+ * Meldet: entwischt (mit Grund), imKarton, behalten. Zahlen: TRAGEN, KNACKEN.leitung, KARTONWERTE.leben, JE_ZAHL. Orte: KARTONMITTE.
  */
 import { laesstLos } from './alien-hand.js';
 import { GRUND, INNEN, KARTONMITTE, bisKarton, drinnen, imKarton, istFrei, klemme } from './arena.js';
 import { fallenLassen } from './bewegung.js';
 import { neuerWeg } from './karton.js';
+import { zappeltakt } from './tun.js';
 import type { Aktion, EreignisInhalt, Flaeche, Kontext, Mensch, Menschenzahl, Punkt3, RegelteilFabrik, Teilsicht, Welt } from './typen.js';
 import { menschAnSitz, menschVon, versetze } from './welt.js';
-import { JE_ZAHL, KARTONWERTE, MENSCH, TRAGEN } from './werte.js';
+import { JE_ZAHL, KARTONWERTE, KNACKEN, MENSCH, TRAGEN } from './werte.js';
 
 type Grund = Extract<EreignisInhalt, { art: 'entwischt' }>['grund'];
 
@@ -48,8 +49,8 @@ export function freieStelle(fest: readonly Flaeche[], ort: Punkt3): Punkt3 {
 }
 
 export const fangen: RegelteilFabrik = () => {
-  /** Der laufende Griff; `seit` unterscheidet zwei Griffe nach derselben Figur. */
-  let griff: { id: number; seit: number } | null = null;
+  /** Der laufende Griff; `seit` unterscheidet zwei Griffe nach derselben Figur. `takt`: der letzte, in dem schon gedrückt wurde. */
+  let griff: { id: number; seit: number; takt: number } | null = null;
 
   /** Mit dem Kopf an der Hand, die Füße nie unter dem Boden. */
   function haengeAnHand(welt: Welt, f: Mensch): void {
@@ -103,12 +104,11 @@ export const fangen: RegelteilFabrik = () => {
       const f = menschVon(welt, t.id);
       if (!f || f.ort !== 'haus') { a.traegt = null; return; }
       if (griff?.id !== t.id || griff.seit !== t.seit) {
-        griff = { id: t.id, seit: t.seit };
+        griff = { id: t.id, seit: t.seit, takt: -1 };
         f.zappeln = 0;
       }
       haengeAnHand(welt, f);
-      const hoechstens = TRAGEN.hoechstens - f.zappeln * (TRAGEN.hoechstens - TRAGEN.mindestens);
-      const grund: Grund | null = welt.zeit - t.seit >= hoechstens - EPS ? 'gezappelt' : laesstLos(welt) ? 'losgelassen' : null;
+      const grund: Grund | null = f.zappeln >= 1 - EPS || welt.zeit - t.seit >= TRAGEN.hoechstens - EPS ? 'gezappelt' : laesstLos(welt) ? 'losgelassen' : null;
       if (!grund) return;
       a.traegt = null;
       if (bisKarton(a.hand) === 0) inDenKarton(k, f); else entwischt(k, f, grund);
@@ -116,9 +116,11 @@ export const fangen: RegelteilFabrik = () => {
     handeln({ welt }: Kontext, sitz: number, aktion: Aktion): boolean {
       if (aktion.art !== 'zappeln') return false;
       const f = menschAnSitz(welt, sitz), t = welt.alien.traegt;
-      if (!f || t?.id !== f.id) return false;
-      // Schnelleres Tippen als vorgesehen bringt nichts: Unter TRAGEN.mindestens geht es auch mit vollem Balken nicht.
-      f.zappeln = Math.min(1, f.zappeln + TRAGEN.schritt / (TRAGEN.hoechstens - TRAGEN.mindestens));
+      if (!f || t?.id !== f.id || griff?.seit !== t.seit) return false;
+      const { nr, druck } = zappeltakt(klemme(aktion.um, welt.zeit - KNACKEN.leitung, welt.zeit) - t.seit);
+      if (druck === 'nichts' || nr <= griff.takt) return false;
+      griff.takt = nr;
+      if (druck === 'sitzt') f.zappeln = Math.min(1, f.zappeln + 1 / TRAGEN.treffer);
       return true;
     },
     sicht(_k: Kontext): Teilsicht | null { return null; },

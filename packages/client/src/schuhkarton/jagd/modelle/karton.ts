@@ -5,12 +5,14 @@
  *
  * Die Wege hinaus gehören dazu (KARTONWEGE im Kern), und alle beginnen oben auf den Sachen: zwei Pappröhren über einem Loch im Boden, zwei
  * Löcher in der Pappe und ein Seil über den Rand. Offen ist immer genau einer. Der leuchtet, und ein grüner Pfeil zeigt auf ihn, damit man
- * ihn schon vom Boden aus findet. Die anderen sind zugeklebt oder vollgestopft; hängt das Seil gerade nicht, ist dort nur Wand.
+ * ihn schon vom Boden aus findet. Die anderen sind zugeklebt oder vollgestopft; hängt das Seil gerade nicht, ist dort nur Wand. Dazu lehnt
+ * immer die Leiter aus Streichhölzern an der Pappe (LEITER): Sie trägt Gelb statt Grün, damit niemand sie für den schnellen Weg hält.
  */
 import { Matrix4, type Bone } from 'three';
 
-import { KARTON, KARTONSACHEN, KARTONWAENDE, KARTONWEGE, PAPPE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { KARTON, KARTONSACHEN, KARTONWAENDE, KARTONWEGE, LEITER, PAPPE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { TUNNELNETZE } from '@brauweg/schuhkarton-kern/jagd/tunnel';
+import { KARTONWERTE } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { amBoden, FARBE, FLECK, lage, type Anstrich, type Bastler, type P2 } from '../../modelle/stil-haus';
 import { alsUmriss, kasten, kreis, NETZFARBEN, ROHRTIEFE, type Abteil, type Zufall } from './formen';
@@ -77,7 +79,7 @@ function huepfbogen(k: Bastler, von: P2, bis: P2): void {
 function bemalung({ k, wand: hoch, boden }: Abteil, z: Zufall): void {
   const an = (w: (typeof WAND_INNEN)[number], x: number, y: number, bau: () => void): void => k.an(hoch, () => k.bei(w.m, () => k.bei(lage(x, y, 0.014), bau)));
   // Fünf Tage je Bündel; das letzte ist noch nicht voll.
-  an(WEST, 0.1, 2.3, () => { for (let g = 0; g < 4; g++) { const n = g === 3 ? 3 : 4; for (let i = 0; i < n; i++) k.zug([[g * 0.5 - 0.95 + i * 0.1, -0.2 + z() * 0.05], [g * 0.5 - 0.93 + i * 0.1, 0.2 + z() * 0.05]], '#7a4a34', 4); if (n === 4) k.zug([[g * 0.5 - 1.02, -0.14], [g * 0.5 - 0.58, 0.16]], '#7a4a34', 4); } });
+  an(WEST, 0.62, 2.3, () => { for (let g = 0; g < 4; g++) { const n = g === 3 ? 3 : 4; for (let i = 0; i < n; i++) k.zug([[g * 0.5 - 0.95 + i * 0.1, -0.2 + z() * 0.05], [g * 0.5 - 0.93 + i * 0.1, 0.2 + z() * 0.05]], '#7a4a34', 4); if (n === 4) k.zug([[g * 0.5 - 1.02, -0.14], [g * 0.5 - 0.58, 0.16]], '#7a4a34', 4); } });
   an(OST, OST.stelle({ x: 0, z: 33 }), 1.3, () => { k.blatt(kasten(1.5, 1.2), { farbe: '#bfe0ea', muster: 'stift', linie: 2.4 }); k.zug([[0, -0.6], [0, 0.6]], '#5f7f92', 5, 0.01); k.zug([[-0.75, 0], [0.75, 0]], '#5f7f92', 5, 0.01); k.bogen(0.4, 0.3, 0.16, FARBE.senf, 6); k.zug([[-0.6, -0.46], [-0.3, -0.2], [0, -0.46], [0.34, -0.16], [0.62, -0.46]], FARBE.laub, 5, 0.012); });
   // Drei Leute, Hand in Hand, und ein durchgestrichenes Alien.
   an(SUED, SUED.stelle({ x: 22.7, z: 0 }), 1.3, () => {
@@ -110,9 +112,30 @@ function bemalung({ k, wand: hoch, boden }: Abteil, z: Zufall): void {
   });
 }
 
+/** Halbe Breite der Leiter, und so weit steht sie von der Pappe ab: Dazwischen ist Platz für die Füße, davor klettert, wer auf ihr ist. */
+const LEITERBREIT = 0.36, LEITERWEIT = 0.16;
+/** Zwei Holme und je Zug eine Sprosse, alles Streichhölzer. Unten bleibt sie auch für das Alien stehen, so weit wie die Pappe. */
+function leiter({ k, fest, wand: hoch }: Abteil): void {
+  const holz: Anstrich = { farbe: '#f3cf5b', muster: 'stift', linie: 1.6 }, kopf: Anstrich = { farbe: FARBE.terrakotta, muster: 'papier', linie: 1 }, abstand = H / KARTONWERTE.sprossen;
+  const holme = (u: number, o: number): void => { for (const s of [-1, 1]) k.bei(lage(s * LEITERBREIT, u, LEITERWEIT), () => k.quader(0.12, o - u, 0.1, holz)); };
+  const sprossen = (u: number, o: number): void => { for (let i = 1; i < KARTONWERTE.sprossen; i++) { const y = i * abstand; if (y >= u && y < o) k.bei(lage(0, y - 0.05, LEITERWEIT + 0.05), () => k.quader(2 * LEITERBREIT + 0.26, 0.1, 0.1, holz)); } };
+  k.bei(WEST.m, () => k.bei(lage(WEST.stelle(LEITER.a), 0, 0), () => {
+    k.an(fest, () => { holme(0, KARTONSCHNITT); sprossen(0, KARTONSCHNITT); });
+    k.an(hoch, () => {
+      holme(KARTONSCHNITT, H + 0.35); sprossen(KARTONSCHNITT, H);
+      for (const s of [-1, 1]) k.bei(lage(s * LEITERBREIT, H + 0.35, LEITERWEIT), () => k.quader(0.18, 0.2, 0.16, kopf));
+      // Eine Uhr mit Pfeil nach oben, mit Wachsmalstift an die Pappe gemalt: Hier geht es hinauf, aber es dauert.
+      k.bei(lage(0.76, 2.05, 0.014), () => { k.bogen(0, 0, 0.21, '#a8611f', 6); k.zug([[0, 0.13], [0, 0], [0.1, -0.04]], '#a8611f', 5); });
+      k.bei(lage(0.76, 2.72, 0.014), () => { k.zug([[0, -0.32], [0, 0.28]], '#a8611f', 7); k.zug([[-0.18, 0.08], [0, 0.3], [0.18, 0.08]], '#a8611f', 7); });
+      k.bei(lage(0, 1.9, 0.05), () => k.fleck(FLECK.schein, 1.0, 2.0, '#ffe2a0', 0.32, 0.38));
+    });
+  }));
+}
+
 export function baueKarton(a: Abteil, z: Zufall): void {
   KARTONWAENDE.forEach((_, nr) => wand(a, nr));
   bemalung(a, z);
+  leiter(a);
 }
 
 // ---------------------------------------------------------------- Wege hinaus

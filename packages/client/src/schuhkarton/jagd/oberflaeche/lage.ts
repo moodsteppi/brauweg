@@ -6,7 +6,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 
-import { ABLAGEN, DURCHGAENGE, drinnen, imKarton, KAESTEN, KARTON, KARTONSACHEN, kreisGegen, liegtUeber, PAPPE, STATIONEN, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { ABLAGEN, DURCHGAENGE, drinnen, imKarton, KAESTEN, KARTON, KARTONSACHEN, LEITER, kreisGegen, liegtUeber, PAPPE, STATIONEN, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { GARTENTORE, tormitte } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { kartonweg } from '@brauweg/schuhkarton-kern/jagd/karton';
 import { alleSchluessel, hatWerkzeug, vorPanne, werkzeugFuer } from '@brauweg/schuhkarton-kern/jagd/tun';
@@ -68,7 +68,8 @@ export interface Ziel {
   hinauf: boolean;
 }
 /** Wo es hinausgeht, für den Pfeil dorthin (Auswege.tsx), und wo ein Werkzeug liegt; `nr` ist dann seine Ablage. */
-export interface Ausweg { art: 'ausgang' | 'tor' | 'werkzeug'; nr: number; ort: Punkt3; offen: boolean; /** Es fehlen noch Schlüssel oder das Werkzeug. */ zu: boolean; werkzeug?: WerkzeugArt }
+/** `easy` und `hard` gibt es nur im Schuhkarton: die Leiter, die dauert, aber immer klappt, und der Weg, zu dem man hinaufspringen muss. */
+export interface Ausweg { art: 'ausgang' | 'tor' | 'werkzeug' | 'easy' | 'hard'; nr: number; ort: Punkt3; offen: boolean; /** Es fehlen noch Schlüssel oder das Werkzeug. */ zu: boolean; werkzeug?: WerkzeugArt }
 /** Ein Werkzeug, von dem man weiß, dass man es braucht. */
 export interface Bedarf { art: WerkzeugArt; stand: 'fehlt' | 'liegt' | 'da' }
 export interface AlienLage {
@@ -87,6 +88,8 @@ export interface AlienLage {
   pannen: SpielArt[];
   /** Es trägt jemanden: Dann führt ein Zeichen zum Schuhkarton, und nur dann. */
   karton: boolean;
+  /** So weit hat sich der, den es trägt, schon losgezappelt, 0 bis 1; null: Es trägt niemanden. */
+  zappelt: number | null;
   /** Davor ist die Hand gerade, und sie ist leer: Der große Knopf repariert. */
   davor: SpielArt | null;
 }
@@ -136,7 +139,7 @@ function kartonziel(sicht: Sicht, f: MenschSicht, gier: number): Ziel | null {
   return laenge < DURCHGANG.reichweite && Math.abs(a.y - f.y) <= DURCHGANG.hoehe ? null
     : { art: art as KartonwegArt, unten: false, grad: richtung(f, weg[0]!, gier), weit: Math.round(laenge), weg: weg.map(({ x, z }) => ({ x, z })), hoehe: weg[0]!.y, hinauf: a.y - f.y > KANTE.hoehe };
 }
-/** Wohin als Nächstes und auf welchem Weg. Ist man schon da, zeigt nichts mehr dorthin: Dann steht dort der Knopf. */
+/** Wohin als Nächstes und auf welchem Weg. Ist man schon da, zeigt nichts mehr dorthin: Dann steht dort der Knopf, oder man läuft einfach weiter. */
 function zielVon(sicht: Sicht, f: MenschSicht, gier: number): Ziel | null {
   if (f.gang !== null || f.zustand === 'zappelt') return null;
   if (imKarton(f)) return kartonziel(sicht, f, gier);
@@ -169,12 +172,16 @@ function bedarfAus({ werkzeuge, durchgaenge }: Sicht): Bedarf[] {
 }
 
 /**
- * Jeder Ausgang, durch den man hinauskann, soweit man es weiß, und jedes Werkzeug, das man liegen sah. Im Schuhkarton steht nichts davon da. Ist jemand im Garten, zählen für ihn und
+ * Jeder Ausgang, durch den man hinauskann, soweit man es weiß, und jedes Werkzeug, das man liegen sah. Im Schuhkarton stehen dafür die beiden Wege aus ihm heraus da. Ist jemand im Garten, zählen für ihn und
  * für das Alien nur noch die Tore. Wohin der Wegpunkt schon führt, zeigt kein zweiter Pfeil.
  */
 function auswegeAus(sicht: Sicht, f: MenschSicht | null, ziel: Ziel | null): Ausweg[] {
   // Mit jemandem in der Hand zählt nur der Schuhkarton.
-  if (sicht.ergebnis || sicht.ich.rolle === 'alien' && (sicht.alien.pflicht || sicht.alien.traegt) || sicht.ich.rolle === 'mensch' && (!f || imKarton(f) || f.zustand === 'zappelt')) return [];
+  if (sicht.ergebnis || sicht.ich.rolle === 'alien' && (sicht.alien.pflicht || sicht.alien.traegt) || sicht.ich.rolle === 'mensch' && (!f || f.zustand === 'zappelt')) return [];
+  if (f && imKarton(f)) {
+    const offen = kartonweg(sicht.durchgaenge);
+    return f.gang !== null ? [] : [{ art: 'easy' as const, d: LEITER }, ...(offen ? [{ art: 'hard' as const, d: DURCHGAENGE[offen.nr]! }] : [])].map(({ art, d }) => ({ art, nr: d.nr, ort: d.a, offen: true, zu: false }));
+  }
   const laeuftDraussen = (m: MenschSicht): boolean => m.gang === null && m.zustand !== 'zappelt' && !untenDrin(m.y) && !drinnen(m);
   const tore = f ? laeuftDraussen(f) : sicht.menschen.some(laeuftDraussen), ohneSchluessel = !alleSchluessel(sicht.schluessel), dort = ziel?.weg.at(-1);
   const alle = tore ? TORE.map(({ nr, ort }): Ausweg => ({ art: 'tor', nr, ort, offen: true, zu: false })) : [...AUSGAENGE.flatMap(({ nr, ort }): Ausweg[] => {
@@ -192,7 +199,7 @@ export const KARTONORT: Punkt3 = { x: (KARTON.x0 + KARTON.x1) / 2, y: PAPPE.hoeh
 /** In so vielen Schritten läuft der Ring um einen Knopf; dazwischen gleitet er von selbst (jagd.css). */
 const RINGSCHRITTE = 20;
 const ring = (rest: number, von: number): number | null => (rest > 0 ? Math.floor((1 - rest / Math.max(rest, von)) * RINGSCHRITTE) / RINGSCHRITTE : null);
-function alienLage({ alien }: Sicht, { faustPause, horchPause }: Seit, uebersicht: boolean): AlienLage {
+function alienLage({ alien, menschen }: Sicht, { faustPause, horchPause }: Seit, uebersicht: boolean): AlienLage {
   const schuld = (was: Stoerung): SpielArt | null => alien.pannen.find((p) => STOERT[p.spiel] === was)?.spiel ?? null;
   const voll = alien.traegt !== null || alien.haelt !== null;
   return {
@@ -200,6 +207,7 @@ function alienLage({ alien }: Sicht, { faustPause, horchPause }: Seit, uebersich
     faust: ring(alien.eigen?.schlagPause ?? 0, faustPause), horchen: ring(alien.eigen?.horchPause ?? 0, horchPause),
     faustlos: schuld('faustlos'), taub: schuld('taub'),
     karton: alien.traegt !== null && !alien.pflicht,
+    zappelt: alien.traegt && (menschen.find((m) => m.id === alien.traegt!.id)?.zappeln ?? 0),
     pannen: alien.pannen.map((p) => p.spiel), davor: voll || alien.pflicht ? null : vorPanne(alien),
   };
 }
@@ -209,7 +217,7 @@ function menschLage(sicht: Sicht, id: MenschId, f: MenschSicht | null, gier: num
   return {
     leben: KARTONWERTE.leben - (sicht.stand.find((s) => s.id === id)?.faenge ?? 0),
     drin: f !== null,
-    frei: f !== null && tat.art !== 'zappeln' && tat.art !== 'unterwegs',
+    frei: f !== null && tat.art !== 'zappeln' && tat.art !== 'unterwegs' && f.gang === null,
     // Unter der Erde sieht es niemanden, aber es spürt jeden: „Versteckt“ wäre dort ein falsches Versprechen.
     versteckt: f?.geheim?.verdeckt === true && !untenDrin(f.y),
     ziel: f && zielVon(sicht, f, gier),
@@ -244,7 +252,7 @@ export interface Spielquelle {
   gehoert(): Gehoert;
   /** Wo diese Stelle im Bild liegt, von links oben (0) bis rechts unten (1), auch daneben; `null` hinter der Kamera. */
   imBild(ort: Punkt3): { x: number; y: number } | null;
-  /** Beim Klettern: wie es mit dem nächsten Zug steht. */
+  /** Beim Klettern und in der Hand: wie es mit dem nächsten Druck im Takt steht. */
   zug(): Zug | null;
 }
 

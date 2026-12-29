@@ -95,7 +95,10 @@ test('das Alien langt über die Mauern hinaus: Die Hand ist von überall schnell
     const soll = weit(p, g) / ALIEN.handTempo + 0.8;
     assert.ok(n * DT < soll, `${p.x} ${p.z} von ${g.x} ${g.z}: ${(n * DT).toFixed(1)} s statt ${soll.toFixed(1)}`);
   }
-  for (const p of ecken) assert.ok(weit(p, IM_KARTON) / ALIEN.handTempo + 0.6 < TRAGEN.mindestens, `${p.x} ${p.z}`);
+  for (const p of ecken) assert.ok(weit(p, IM_KARTON) / ALIEN.handTempo + 0.6 < TRAGEN.hoechstens, `${p.x} ${p.z}`);
+  // Und aus dem Haus auch jeden, der keinen Takt danebenliegt, höchstens aus der hintersten Ecke nicht.
+  const los = TRAGEN.treffer * TRAGEN.takt - TRAGEN.fenster, hinten = [INNEN.x0 + 1, INNEN.x1 - 1].flatMap((x) => [INNEN.z0 + 1, INNEN.z1 - 1].map((z) => ({ x, z })));
+  assert.ok(hinten.filter((p) => weit(p, IM_KARTON) / ALIEN.handTempo + 0.6 > los).length <= 1);
 });
 
 test('entwischt ihr jemand mitten über einer Mauer, landet er daneben auf dem Boden und steckt nirgends fest', () => {

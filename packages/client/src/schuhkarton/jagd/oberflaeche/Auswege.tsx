@@ -3,6 +3,8 @@
  * dorthin. Das Alien sieht immer alle drei, es muss ja wissen, was es bewacht; Menschen nur, was sie schon gefunden haben. Solange Schlüssel oder
  * Werkzeug fehlen, sind sie blass. Ein gelbes führt zu einem Werkzeug, das jemand liegen sah.
  *
+ * Im Schuhkarton sind es zwei große Schilder: EASY hängt über der Leiter, HARD über dem Weg, zu dem man hinaufspringt.
+ *
  * Trägt das Alien jemanden, zeigt stattdessen nur ein großes auf den Schuhkarton.
  *
  * Genauso, nur größer und rot, für alles, was beim Alien kaputt ist: Es muss hinlaufen und dort reparieren.
@@ -12,8 +14,9 @@
  */
 import { useEffect, useRef, type MutableRefObject, type ReactNode } from 'react';
 
-import type { SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { Punkt3, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 
+import { t } from '../../../i18n';
 import { Fluchtbild, Kartonbild, Pannenbild, Werkzeugbild } from './Bilder';
 import { KARTONORT, pannenort, richtung, type Ausweg, type Spielquelle } from './lage';
 import { platzAmSchirm, type Platz, type Raender, type Rahmen } from './Wegpunkt';
@@ -23,7 +26,10 @@ const RAND = 27, ABSTAND = 36, VOM_WEGPUNKT = 48, VOM_GESICHT = 62, HOCH = 2.4;
 /** Dasselbe für das Zeichen zu etwas Kaputtem: Es ist größer. */
 const PANNE_RAND = 36, PANNE_ABSTAND = 54;
 /** Und so viel tiefer beginnt es oben: Mit seiner Spitze läge es sonst auf dem Hinweis, der gerade dazu auffordert. */
-const PANNE_OBEN = { hoch: 42, quer: 30 } as const;
+const PANNE_OBEN = { hoch: 42, quer: 58 } as const;
+/** Und für die beiden Schilder im Schuhkarton (px), halb so breit und so hoch, wie sie mit ihrer Spitze sind. */
+const SCHILD = { breit: 100, hoch: 66, abstand: 150 } as const;
+const istSchild = (art: Ausweg['art']): art is 'easy' | 'hard' => art === 'easy' || art === 'hard';
 type Stelle = { x: number; y: number };
 
 /** `knoepfe`: Dort fangen sie an und reichen bis in die rechte untere Ecke. */
@@ -36,13 +42,13 @@ const SCHRITT = 3;
  * Schiebt ein Zeichen am Rand entlang zur nächsten Stelle, an der es weder auf den Knöpfen noch auf einem anderen liegt. Was über seinem
  * Ausgang schwebt, bleibt dort, außer die Knöpfe verdecken es: Dann steht es links daneben und zeigt hin.
  */
-export function ausweichen(p: Platz, { links, rechts, oben, unten }: Raender, knoepfe: Stelle | null, andere: readonly (Stelle & { weg: number })[]): Platz {
-  const verdeckt = knoepfe !== null && p.x > knoepfe.x - RAND && p.y > knoepfe.y - RAND;
-  if (!p.rand) return verdeckt ? { x: knoepfe.x - RAND, y: p.y, rand: true, dreh: 90 } : p;
+export function ausweichen(p: Platz, { links, rechts, oben, unten }: Raender, knoepfe: Stelle | null, andere: readonly (Stelle & { weg: number })[], rx = RAND, ry = RAND): Platz {
+  const verdeckt = knoepfe !== null && p.x > knoepfe.x - rx && p.y > knoepfe.y - ry;
+  if (!p.rand) return verdeckt ? { x: knoepfe.x - rx, y: p.y, rand: true, dreh: 90 } : p;
   // Der freie Rand als ein Weg: rechts von den Knöpfen hinauf, oben hinüber, links hinunter und unten wieder bis an die Knöpfe.
   // Auf einem flachen Schirm reichen die Knöpfe bis dorthin hinauf, wo er anfängt: Dann beginnt er oben links von ihnen.
-  const flach = knoepfe !== null && knoepfe.y - RAND < oben, halt = knoepfe ? knoepfe.x - RAND : rechts;
-  const ecken: Stelle[] = [...(flach ? [{ x: halt, y: oben }] : [{ x: rechts, y: knoepfe ? knoepfe.y - RAND : unten }, { x: rechts, y: oben }]), { x: links, y: oben }, { x: links, y: unten }, { x: halt, y: unten }];
+  const flach = knoepfe !== null && knoepfe.y - ry < oben, halt = knoepfe ? knoepfe.x - rx : rechts;
+  const ecken: Stelle[] = [...(flach ? [{ x: halt, y: oben }] : [{ x: rechts, y: knoepfe ? knoepfe.y - ry : unten }, { x: rechts, y: oben }]), { x: links, y: oben }, { x: links, y: unten }, { x: halt, y: unten }];
   const stuecke = ecken.slice(1).map((e, i) => { const von = ecken[i]!; return { von, bis: e, lang: Math.hypot(e.x - von.x, e.y - von.y) }; });
   const bei = (weg: number): Stelle | null => {
     if (weg < 0) return null;
@@ -91,15 +97,18 @@ export function Auswege({ quelle, rolle, auswege, pannen = KEINE, karton = false
       const raender = auswegRaender(rahmen, rolle), w = wegpunkt?.current;
       const belegt = [...(w ? [{ x: w.x, y: w.y, weg: VOM_WEGPUNKT }] : []), ...(gesichter?.current ?? []).map(({ x, y }) => ({ x, y, weg: VOM_GESICHT }))];
       const mehr = PANNE_RAND - RAND, weiter: Raender = { links: raender.links + mehr, rechts: raender.rechts - mehr, oben: raender.oben + (rahmen.h > rahmen.b ? PANNE_OBEN.hoch : PANNE_OBEN.quer), unten: raender.unten - mehr };
+      const schilder: Raender = { links: SCHILD.breit, rechts: rahmen.b - SCHILD.breit, oben: raender.oben + SCHILD.hoch - RAND, unten: rahmen.h - SCHILD.hoch };
       // Wohin mit dem Gefangenen, kommt zuerst, dann was kaputt ist: Davor rücken die Ausgänge zur Seite.
-      const zeichen = [...(jetzt.current.karton ? [{ ort: KARTONORT, r: weiter, weg: PANNE_ABSTAND }] : []), ...jetzt.current.pannen.map((spiel) => ({ ort: pannenort(spiel), r: weiter, weg: PANNE_ABSTAND })), ...jetzt.current.auswege.map(({ ort }) => ({ ort: { ...ort, y: ort.y + HOCH }, r: raender, weg: ABSTAND }))];
-      zeichen.forEach(({ ort, r, weg }, i) => {
+      const zeichen: { ort: Punkt3; r: Raender; weg: number; schild?: boolean }[] = [...(jetzt.current.karton ? [{ ort: KARTONORT, r: weiter, weg: PANNE_ABSTAND }] : []), ...jetzt.current.pannen.map((spiel) => ({ ort: pannenort(spiel), r: weiter, weg: PANNE_ABSTAND })), ...jetzt.current.auswege.map(({ art, ort }) => ({ ort: { ...ort, y: ort.y + HOCH }, ...(istSchild(art) ? { r: schilder, weg: SCHILD.abstand, schild: true } : { r: raender, weg: ABSTAND }) }))];
+      zeichen.forEach(({ ort, r, weg, schild }, i) => {
         const kind = el.children[i] as HTMLElement | undefined;
         if (!kind) return;
-        const p = ausweichen(platzAmSchirm(quelle.imBild(ort), gradZu(quelle, ort), rahmen, r, 0), r, knoepfe, belegt);
+        const p = ausweichen(platzAmSchirm(quelle.imBild(ort), gradZu(quelle, ort), rahmen, r, 0), r, knoepfe, belegt, ...(schild ? [SCHILD.breit, SCHILD.hoch] : []));
         belegt.push({ x: p.x, y: p.y, weg });
         kind.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)`;
         kind.style.setProperty('--dreh', `${p.dreh.toFixed(0)}deg`);
+        // Um das breite Schild läuft die Spitze in einem Oval.
+        if (schild) { const w = (p.dreh * Math.PI) / 180; kind.style.setProperty('--quer', Math.sin(w).toFixed(2)); kind.style.setProperty('--hoch', (-Math.cos(w)).toFixed(2)); }
       });
     };
     male(performance.now());
@@ -110,7 +119,7 @@ export function Auswege({ quelle, rolle, auswege, pannen = KEINE, karton = false
       {karton && <span data-art="karton"><i /><b><Kartonbild /></b></span>}
       {pannen.map((spiel) => <span key={spiel} data-art="panne" data-davor={spiel === davor || undefined}><i /><b><Pannenbild spiel={spiel} /></b></span>)}
       {auswege.map((a) => (
-        <span key={`${a.art}${a.nr}`} data-art={a.art} data-offen={a.offen || undefined} data-zu={a.zu || undefined}><i /><b>{a.werkzeug ? <Werkzeugbild art={a.werkzeug} /> : <Fluchtbild />}</b></span>
+        <span key={`${a.art}${a.nr}`} data-art={a.art} data-offen={a.offen || undefined} data-zu={a.zu || undefined}><i /><b>{istSchild(a.art) ? t(`schuhkarton.jagd.${a.art}`) : a.werkzeug ? <Werkzeugbild art={a.werkzeug} /> : <Fluchtbild />}</b></span>
       ))}
     </div>
   );

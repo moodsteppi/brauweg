@@ -19,7 +19,7 @@ import { amWerk, wellenankunft } from '../horchen.js';
 import { untenDrin } from '../tunnel.js';
 import { alleSchluessel, hatWerkzeug, streicheAus } from '../tun.js';
 import type { BotKontext, DurchgangZustand, Flaeche, Lauffigur, MenschSicht, Punkt, Punkt3, RegelteilFabrik, Sicht } from '../typen.js';
-import { ALIEN, DT, ERKUNDEN, HORCHEN, MENSCH } from '../werte.js';
+import { ALIEN, DT, ERKUNDEN, HORCHEN, MENSCH, TRAGEN } from '../werte.js';
 import { geradeFrei, handlicht, inSpanne, kennung, knotenBei, lagemacher, netz, pflichtVon, sucheWege, weit, wegNach, type Karte, type Knoten, type Lage, type Wegstueck } from './gemeinsam.js';
 import { knackzug, neueKnackhand, type Knackhand } from './knacker.js';
 import { BLICK, FLUCHT, MENSCHEN, STILL, VORHABEN, WEGE, type MenschStaerke, type Staerke } from './werte.js';
@@ -73,7 +73,8 @@ interface Merker {
   springt: boolean;
   /** Die Welle, vor der er gerade überlegt hat, und ob er dabei stillhält. */
   welle: { seit: number; haelt: boolean } | null;
-  tippUm: number;
+  /** In der Hand: der nächste Druck, und für welchen Griff und Takt. */
+  zappelt: { seit: number; nr: number; um: number } | null;
   versatz: Punkt;
   knack: Knackhand;
   /** An der Hecke: So lange nach dem letzten Zug kommt der nächste. */
@@ -87,7 +88,7 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
   const neu = (k: BotKontext): Merker => ({
     gesehenUm: k.zeit, kennt: new Map(), laune: DURCHGAENGE.map(() => k.zufall() * VORHABEN.laune), suchlaune: ABLAGEN.map(() => k.zufall() * VORHABEN.laune), abgesucht: new Set(), kastenLaune: KAESTEN.map(() => k.zufall() * VORHABEN.laune), streichAb: k.zeit + inSpanne(VORHABEN.streich, k.zufall()) / 2, vorhaben: null, weg: [], neuUm: 0, gesuchtUm: -Infinity,
     uebergangSeit: null, hobAb: false, gesperrt: new Map(), gefahr: null, flucht: null, wartetBis: 0, ueberlegtBis: 0,
-    steckt: { x: 0, z: 0, seit: 0, zuletzt: 0 }, springt: false, welle: null, tippUm: 0, versatz: { x: 0, z: 0 }, knack: neueKnackhand(), zugNach: st.zugtakt[0],
+    steckt: { x: 0, z: 0, seit: 0, zuletzt: 0 }, springt: false, welle: null, zappelt: null, versatz: { x: 0, z: 0 }, knack: neueKnackhand(), zugNach: st.zugtakt[0],
   });
   const laufe = ({ k, sitz, m, f }: Bild, x: number, z: number, springen = false): void => {
     const zieht = f.klettert !== null && !springen && f.klettert.seit + DT >= m.zugNach;
@@ -324,7 +325,9 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
       steh(b);
       // Noch halb im Versteck daneben: Da ginge er nicht hindurch und hielte es für versperrt.
       if (f.schlupf) return true;
-      if (!f.gang && !k.handeln(b.sitz, { art: 'tun' })) { if (!DURCHGAENGE[kante.gang!]!.karton) m.kennt.set(kante.gang!, 'zu'); verwerfe(m); m.neuUm = 0; }
+      // Aus dem Schuhkarton geht es oben von selbst; nur an der Leiter drückt man auch dort.
+      const { karton, art } = DURCHGAENGE[kante.gang!]!;
+      if (!f.gang && (!karton || art === 'leiter') && !k.handeln(b.sitz, { art: 'tun' })) { if (!karton) m.kennt.set(kante.gang!, 'zu'); verwerfe(m); m.neuUm = 0; }
       return true;
     }
     const r = kante.richtung ?? { x: 0, z: 0 };
@@ -371,7 +374,15 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
     lerne(b);
     if (wirdGefuehrt(ich)) {
       verwerfe(m); m.flucht = null; m.gefahr = null;
-      if (ich.zustand === 'zappelt' && k.zeit >= m.tippUm) { m.tippUm = k.zeit + VORHABEN.tippen * (0.8 + k.zufall() * 0.6); k.handeln(b.sitz, { art: 'zappeln' }); }
+      const griff = s.alien.traegt;
+      if (ich.zustand === 'zappelt' && griff) {
+        const plan = (nr: number): NonNullable<typeof m.zappelt> => {
+          const { takt, fenster, zuSpaet } = TRAGEN, frueh = takt - fenster;
+          return { seit: griff.seit, nr, um: griff.seit + nr * takt + (k.zufall() < st.zappelt ? frueh + 0.8 * fenster * k.zufall() : zuSpaet + (frueh - zuSpaet) * k.zufall()) };
+        };
+        if (m.zappelt?.seit !== griff.seit) m.zappelt = plan(0);
+        if (k.zeit >= m.zappelt.um) { k.handeln(b.sitz, { art: 'zappeln', um: k.zeit }); m.zappelt = plan(m.zappelt.nr + 1); }
+      }
       return;
     }
     // Umgeworfen: Danach liegt er woanders und denkt neu nach.

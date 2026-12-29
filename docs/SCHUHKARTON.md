@@ -63,8 +63,13 @@ Wohnzimmer mit Sofa, Couchtisch, Fernseher und Sessel, Küche mit Esstisch, Stuh
     nur auf den Würfel, von dort Sprung für Sprung weiter; wer danebentritt, fängt unten wieder an.
   - **Jedes Mal ein anderer Weg** (`KARTONWEGE`): zwei Löcher im Boden, erreichbar von oben durch eine Papprolle und gleich im Tunnel, zwei Löcher in der Wand, ein Seil über den Rand. Einer gilt, welcher, wird
     ausgelost, und neu, sobald das Alien jemanden in den **leeren** Karton steckt; sitzt noch jemand darin, bleibt er, damit niemand kurz vor dem Ziel umkehren muss. Regeln in `jagd/karton.ts`.
-  - **Eine Wartezeit gibt es nicht.** Früher ging ein Glas nach 25 s auf. Jetzt hängt es allein am Laufen und Springen: Wer jeden Sprung trifft, ist in fünf bis neun Sekunden draußen, wer oft danebentritt, braucht ein Vielfaches.
+  - **Der schwere Weg** hängt allein am Laufen und Springen: Wer jeden Sprung trifft, ist in fünf bis neun Sekunden draußen, wer oft danebentritt, braucht ein Vielfaches.
     Wer gut zielt, spart sich vom Würfel aus eine Sache.
+  - **Der leichte Weg ist die Leiter** (`LEITER`). Sie steht in jeder Runde an derselben Stelle, und wer sie anfasst, klettert von allein hinaus, langsam und ohne dass etwas schiefgehen kann:
+    neun Sprossen, zusammen 15 s (`KARTONWERTE.leiter`). So kommt jeder heraus, auch wer keinen Sprung trifft; wer springen kann, ist zwei- bis dreimal so schnell. Als einziger Weg hier hat sie einen Knopf:
+    Wer nur vorbeiläuft, soll nicht 15 s festhängen.
+  - **Zwei große Schilder** hängen im Schuhkarton über den Wegen: EASY über der Leiter, HARD über dem offenen Weg, zu dem man springen muss. Was nicht im Bild ist, zeigen sie vom Rand aus.
+  - **Loch, Rolle und Seil brauchen keinen Knopf**: Wer hineinläuft oder hineinspringt, ist hindurch (`laeuftHinein` in `tun.ts`).
   - Wer hinauskommt, ist unterwegs und 2 s danach nicht zu greifen, und **auf jeder Seite des Kartons liegt ein Loch** in ein anderes Zimmer, höchstens 2,1 m vom Weg entfernt. Davor zu warten lohnt sich für das Alien also nicht.
 - **Tunnel.** 18 Löcher führen unter den Boden, vier davon rund um den Schuhkarton. Dort unten **läuft** man frei herum, doppelt so schnell wie oben, und
   sucht sich aus, wo man wieder hinaufklettert. Die Löcher gehören zu vier Netzen, jedes mit seiner Farbe am Rand; zwischen den Netzen gibt es
@@ -215,9 +220,10 @@ danach 1,5 s laut, eine Schallwelle fände einen also auch im Stehen.
 - **Zerstörung.** Was die Faust direkt trifft (bis 1,1 m daneben), geht kaputt und bleibt es bis zum Ende der Runde: jedes Ding, in dem man sich verstecken kann. Im Boden bleibt eine Delle mit Rissen.
   Möbel und Schuhkarton halten.
 - **Die Hand** schafft 10,4 m/s, gut doppelt so viel wie ein Mensch. Schneller (bis 28.12.2026 waren es 13) war sie in einem Zimmer überall zugleich.
-- **Tragen.** Wer in der Hand hängt, wird von allein zum Schuhkarton gebracht, höchstens 12 s lang. Wer rast, kommt bis auf
-  8 s herunter. Das reicht selten, denn von fast überall ist die Hand vorher dort: Es gelingt, wenn das Alien trödelt oder jemanden aus der
-  letzten Ecke des Gartens holt. Entwischt jemand, greift die Hand 1,2 s nicht. Hinein fällt man in die Mitte, unten, wo der Weg hinaus von vorn beginnt.
+- **Tragen und zappeln.** Wer in der Hand hängt, wird zum Schuhkarton gebracht, höchstens 12 s lang; dann wird die Hand von allein müde. Freizappeln geht im Takt (`TRAGEN`): Alle 1,4 s wird der Knopf
+  für 0,4 s grün, und jeder Druck darin zählt. **Vier Treffer machen frei**, früher als nach gut 5 s geht es also nie. In jedem Takt zählt nur ein Druck, wildes Tippen bringt nichts. Von den Ecken des Hauses
+  bis zum Schuhkarton braucht die Hand 3 bis 6 s, aus dem Garten bis 8 s: Es gelingt, wenn das Alien trödelt oder von weit her kommt.
+  Beide sehen es: Um den Knopf füllen sich vier Stücke, beim Menschen wie beim Alien, und bei jedem Treffer reißt es an der Hand, das Bild ruckt. Ab der Hälfte warnt das Alien ein Hinweis. Entwischt jemand, greift die Hand 1,2 s nicht. Hinein fällt man in die Mitte, unten, wo der Weg hinaus von vorn beginnt.
 
 ### Karte und Wegpunkt
 
@@ -535,7 +541,7 @@ Grenze ist der Sinn der Anzeige. Alles gilt hochkant wie quer, auch die Minispie
 | Mensch läuft / sieht sich um, mit **Stick** (voreingestellt) | linker Daumen / rechts ziehen, auch von einem Knopf aus | WASD oder Pfeile / Maus ziehen |
 | … mit **Finger** oder Maus | sie läuft dem Finger nach, ein kurzer Tipp schickt sie hin / rechts ziehen, auch von einem Knopf aus, oder zweiter Finger | linke Maustaste halten oder klicken / mit der rechten ziehen; WASD geht weiter |
 | Mensch schleicht | Stick nur halb ziehen, der Knauf wird grün; mit Finger: nah an der Figur bleiben, der Ring wird grün | Umschalt halten |
-| Mensch springt | kleiner Knopf | Leertaste |
+| Mensch springt | runder Knopf unten rechts (96 px, der größte, solange es nichts zu tun gibt) | Leertaste |
 | Mensch tut (hindurch, knacken, zappeln, ziehen, Streich) | großer Knopf | E |
 | Mensch klettert | gegen Tischbein, Möbel oder Hecke laufen, dabei im Takt auf den großen Knopf; springen heißt loslassen | ebenso, der große Knopf ist E |
 | Mensch schaut auf die Karte | die kleine Karte antippen | M |

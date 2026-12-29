@@ -25,7 +25,7 @@ import { Laermbogen } from './Laermbogen';
 import { useLage, type Spielquelle } from './lage';
 import { verbindeTasten, type Tasten } from './tasten';
 import { hinweisSatz } from './texte';
-import { hatKnopf, istTippen } from './tun';
+import { brauchtTakt, hatKnopf } from './tun';
 
 export interface AnzeigeProps {
   quelle: Spielquelle;
@@ -61,16 +61,15 @@ export function Anzeige({ quelle, verbunden, knackt = false, tu, springen, onZie
 
   const tun = (): void => {
     if (!mensch || !dabei) return;
-    if (istTippen(mensch.tat.art)) { fuehle('druck'); tu({ art: 'zappeln' }); return; }
-    // Sitzt der Zug, spürt man es auch.
-    if (mensch.tat.art === 'ziehen') { fuehle(quelle.zug()?.sitzt ? 'halten' : 'druck'); onZiehen(); return; }
-    if (mensch.tat.art === 'unterwegs') return;
+    // Sitzt der Druck, spürt man es auch.
+    if (brauchtTakt(mensch.tat.art)) { fuehle(quelle.zug()?.sitzt ? 'halten' : 'druck'); onZiehen(); return; }
+    if (mensch.tat.art === 'unterwegs' || (mensch.tat.art === 'leiter' && mensch.tat.laeuft)) return;
     // Auch „nichts“ geht mit der Taste an den Server: Vielleicht steht man dort schon vor etwas, das dieses Gerät noch nicht sieht.
     if (hatKnopf(mensch.tat.art)) fuehle('halten');
     tu({ art: 'tun' });
   };
   const huepfen = (an: boolean): void => {
-    if (an && mensch && istTippen(mensch.tat.art)) { tun(); return; }
+    if (an && mensch && mensch.tat.art === 'zappeln') { tun(); return; }
     if (an) { if (!dabei || !mensch.frei) return; fuehle('druck'); }
     springen(an);
   };

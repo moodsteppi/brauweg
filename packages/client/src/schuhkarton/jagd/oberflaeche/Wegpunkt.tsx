@@ -47,6 +47,8 @@ function Zielbild({ ziel: { art, werkzeug } }: { ziel: Ziel }): ReactNode {
   }
 }
 
+const istKartonweg = (art: Ziel['art']): boolean => art === 'bodenloch' || art === 'wandloch' || art === 'seil';
+
 /** `platz`: Hier hinein schreibt er, wo er gerade ist, damit die kleinen Pfeile zu den Ausgängen ihm ausweichen. */
 export function Wegpunkt({ quelle, ziel, platz }: { quelle: Spielquelle; ziel: Ziel; platz?: MutableRefObject<{ x: number; y: number } | null> }): ReactNode {
   const zeichen = useRef<HTMLParagraphElement>(null), jetzt = useRef(ziel);
@@ -77,7 +79,7 @@ export function Wegpunkt({ quelle, ziel, platz }: { quelle: Spielquelle; ziel: Z
     return () => { cancelAnimationFrame(bild); window.removeEventListener('resize', miss); if (platz) platz.current = null; };
   }, [quelle, platz]);
   return (
-    <p ref={zeichen} className="skj-wegpunkt" data-art={ziel.art} role="img" aria-label={zielSatz(ziel)}>
+    <p ref={zeichen} className="skj-wegpunkt" data-art={ziel.art} data-schritt={istKartonweg(ziel.art) ? (ziel.weg.length > 1 ? 'weiter' : 'letzter') : undefined} role="img" aria-label={zielSatz(ziel)}>
       <i /><span><Zielbild ziel={ziel} /><b data-hinauf={ziel.hinauf || undefined}>{ziel.hinauf && '↑'}{ziel.weit} m</b></span>
     </p>
   );

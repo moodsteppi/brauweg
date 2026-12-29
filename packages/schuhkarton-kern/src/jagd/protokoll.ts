@@ -18,9 +18,10 @@ export { Sichtsender, sichtErgaenzen } from './sichtpost.js';
  * 7 Tunnel zum Laufen, der Garten vor dem Haus und das Spiel im Glas, 8 Klettern, Krachmacher, Streiche und Reparieren vor Ort,
  * 9 sieben Ausgänge, die man erst finden muss, und Werkzeug dafür, 10 der Satz in ein Versteck und heraus, 11 fünf Menschen, ein Loch neben
  * jedem Glas und Ziehen beim Klettern, 12 die Mehrheit entscheidet, 13 vom Riegel ablassen, 14 Klettern im Haus, Kästchen und Werkzeug auch oben,
- * 15 der Schuhkarton statt des kleinen Hauses und der Gläser, der Fangkreis.
+ * 15 der Schuhkarton statt des kleinen Hauses und der Gläser, der Fangkreis, 16 die Leiter im Schuhkarton, und oben läuft man ohne
+ * Knopf hinaus, Zappeln im Takt.
  */
-export const PROTOKOLL = 15;
+export const PROTOKOLL = 16;
 export const PFAD = '/ws/schuhkarton';
 /** Raumcode: ohne 0, 1, I, L, O und U, weil Codes vorgelesen und abgetippt werden. */
 export const CODE_ZEICHEN = '23456789ABCDEFGHJKMNPQRSTVWXYZ';
@@ -155,7 +156,7 @@ export function leseAktion(roh: unknown): Aktion | null {
     }
     case 'tun': return { art: 'tun' };
     case 'lassen': return { art: 'lassen' };
-    case 'zappeln': return { art: 'zappeln' };
+    case 'zappeln': return zahl(n.um) ? { art: 'zappeln', um: n.um } : null;
     case 'hand':
     case 'greifen':
       if (!zahl(n.x) || !zahl(n.z)) return null;

@@ -1,7 +1,7 @@
 /** Die Anzeige bedient wie ein Mensch: Finger, Tasten, Vorlesename. Feste Sichten kommen aus derselben Quelle wie die Probeseite. */
 import { STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import type { Aktion, Sicht, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { KLETTERN } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { KLETTERN, TRAGEN } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -58,15 +58,22 @@ describe('Wenig auf dem Schirm', () => {
     expect(hinweise()).toEqual([]);
     expect(screen.getAllByRole('img').map((e) => e.getAttribute('aria-label'))).toEqual([expect.stringMatching(/^Zum nächsten Kästchen: .*, noch \d+\u00a0m$/)]);
   });
-  it('im Schuhkarton nur die Karte, der Sprungknopf und ein Zeichen zum Weg hinaus; am Weg kommt der große Knopf dazu, ohne Balken und ohne Wartezeit', () => {
+  it('im Schuhkarton nur die Karte, der Sprungknopf und ein Zeichen zum Weg hinaus; oben am Weg läuft man ohne Knopf hinein, und nur vor der Leiter kommt der große dazu', () => {
     zeige('imKarton');
-    spaeter((s) => { s.zeit = 30; });
+    spaeter((s) => { s.zeit = 40; });
     expect(knoepfe()).toEqual(['Springen']); expect(hinweise()).toEqual([]);
     expect(screen.getAllByRole('img').map((e) => e.getAttribute('aria-label'))).toEqual([expect.stringMatching(/^Zum (Loch|Seil).*: .*, noch \d+\u00a0m/)]);
     cleanup();
     zeige('kartonseil');
-    expect(knoepfe()).toEqual(['Abseilen', 'Springen']); expect(document.querySelector('.skj-ring-stand')).toBeNull();
-    druecke(/Abseilen/); expect(getan).toEqual([{ art: 'tun' }]);
+    expect(knoepfe()).toEqual(['Springen']); expect(hinweise()).toEqual(['Einfach weiterlaufen!']);
+    cleanup();
+    zeige('kartonleiter');
+    expect(knoepfe()).toEqual(['Leiter', 'Springen']); expect(document.querySelector('.skj-ring-stand')).toBeNull();
+    druecke(/Leiter/); expect(getan).toEqual([{ art: 'tun' }]);
+    cleanup();
+    // Auf der Leiter wächst der Ring, und noch einmal drücken schickt nichts.
+    zeige('aufLeiter');
+    expect(document.querySelector('.skj-ring-stand')).not.toBeNull(); druecke(/Leiter/); expect(getan).toHaveLength(1);
   });
   it('in keinem Bild mehr als zwei Knöpfe unter dem Daumen, beim Alien vier und nie zwei Sätze, in keiner Sprache ein roher Schlüssel', () => {
     for (const sprache of ['de', 'en'] as const) for (const name of Object.keys(SPIELBILDER) as Bildname[]) {
@@ -91,7 +98,7 @@ describe('Mensch', () => {
   it.each<[Bildname, string[]]>([
     ['mensch', ['Springen']], ['zu', ['Springen']], ['schluesselFehlen', ['Springen']], ['werkzeugFehlt', ['Springen']], ['vernagelt', ['Springen']], ['kasten', ['Knacken', 'Springen']], ['riegel', ['Knacken', 'Springen']], ['brett', ['Runter', 'Springen']], ['unterLoch', ['Hoch', 'Springen']], ['tunnel', ['Springen']], ['garten', ['Springen']],
     ['klappe', ['Raus!', 'Springen']], ['fenster', ['Raus!', 'Springen']], ['luke', ['Raus!', 'Springen']], ['gitter', ['Raus!', 'Springen']], ['mauerloch', ['Raus!', 'Springen']], ['oberlicht', ['Raus!', 'Springen']], ['abfluss', ['Raus!', 'Springen']],
-    ['imKarton', ['Springen']], ['kartonrolle', ['Rutschen', 'Springen']], ['kartonloch', ['Klettern', 'Springen']], ['kartonseil', ['Abseilen', 'Springen']], ['hand', ['Zappeln']], ['klettert', ['Ziehen', 'Springen']], ['unterwegs', []], ['liegt', []], ['frei', []],
+    ['imKarton', ['Springen']], ['kartonrolle', ['Springen']], ['kartonloch', ['Springen']], ['kartonseil', ['Springen']], ['kartonleiter', ['Leiter', 'Springen']], ['aufLeiter', ['Leiter']], ['hand', ['Zappeln']], ['klettert', ['Ziehen', 'Springen']], ['unterwegs', []], ['liegt', []], ['frei', []],
   ])('%s: %j', (name, soll) => { zeige(name); expect(knoepfe()).toEqual(soll); });
 
   it('ein Druck genügt, mit Finger wie mit E, und Festhalten zählt nicht noch einmal', () => {
@@ -100,6 +107,11 @@ describe('Mensch', () => {
     expect(getan).toEqual([{ art: 'tun' }]);
     taste('KeyE'); taste('KeyE', { repeat: true }); hoch('KeyE');
     expect(getan).toEqual([{ art: 'tun' }, { art: 'tun' }]);
+  });
+  it('im Schuhkarton stehen groß EASY und HARD da, und das Zeichen daneben führt nur von Sache zu Sache', () => {
+    zeige('imKarton');
+    expect([...document.querySelectorAll('.skj-auswege b')].map((b) => b.textContent)).toEqual(['EASY', 'HARD']);
+    expect(document.querySelector<HTMLElement>('.skj-wegpunkt')!.dataset.schritt).toBe('weiter');
   });
   it('an der Hecke zieht jeder Druck; der Ring läuft auf den Knopf zu, und sitzt der Zug, wird der Knopf grün', () => {
     zug = { seit: 0.1, folge: 0, sitzt: false };
@@ -150,10 +162,29 @@ describe('Mensch', () => {
     expect([...document.querySelectorAll('.skj-taschen i')].map((i) => i.getAttribute('data-stand'))).toEqual(['da', 'da', 'liegt']);
     screen.getByRole('img', { name: 'Ihr habt: Schraubenzieher, Spitzhacke. Es fehlt: Pömpel' });
   });
-  it('in der Hand gibt es nur einen Knopf, und jeder Druck zappelt', () => {
+  it('in der Hand gibt es nur einen Knopf: Der Ring läuft auf ihn zu, gedrückt wird mit Finger, E oder Leertaste, und jedes Mal, das saß, füllt ein Stück am Rand', () => {
+    const voll = (): number => document.querySelectorAll('.skj-stuecke [data-voll]').length, ring = (): HTMLElement => document.querySelector<HTMLElement>('.skj-zugring')!;
+    zug = { seit: 0.2, folge: 0, sitzt: false, schon: null };
     zeige('hand');
-    druecke(/Zappeln/); lass(/Zappeln/); druecke(/Zappeln/); taste('Space');
-    expect(getan).toEqual([{ art: 'zappeln' }, { art: 'zappeln' }, { art: 'zappeln' }]); expect(gehuepft).toEqual([]);
+    expect(document.querySelectorAll('.skj-stuecke circle')).toHaveLength(TRAGEN.treffer); expect(voll()).toBe(0);
+    druecke(/Zappeln/); lass(/Zappeln/); taste('KeyE'); taste('Space');
+    expect([gezogen, getan, gehuepft]).toEqual([3, [], []]);
+    zug = { seit: TRAGEN.takt - 0.1, folge: 0, sitzt: true, schon: null }; spaeter();
+    expect(knopf(/Zappeln/).hasAttribute('data-sitzt')).toBe(true); expect(ring().style.opacity).toBe('1');
+    zug = { seit: TRAGEN.takt - 0.05, folge: 1, sitzt: false, schon: 'gut' }; spaeter((s) => { s.menschen.find((m) => m.id === s.ich.mensch)!.zappeln = 1 / TRAGEN.treffer; });
+    // Bis zum nächsten Takt gibt es nichts zu treffen, also auch keinen Ring.
+    expect([knopf(/Zappeln/).hasAttribute('data-sitzt'), knopf(/Zappeln/).hasAttribute('data-daneben'), ring().style.opacity, voll()]).toEqual([false, false, '0', 1]);
+    zug = { seit: 0.6, folge: 1, sitzt: false, schon: 'daneben' }; spaeter();
+    expect([knopf(/Zappeln/).hasAttribute('data-daneben'), voll()]).toEqual([true, 1]);
+  });
+  it('das Alien sieht am Knopf dasselbe: wie weit sich der in seiner Hand schon losgezappelt hat; ab der Hälfte warnt es der Hinweis', () => {
+    const voll = (): number => document.querySelectorAll('.skj-greifen .skj-stuecke [data-voll]').length;
+    zeige('alienTraegt'); jetzt!.menschen.find((m) => m.id === jetzt!.alien.traegt!.id)!.zappeln = 0; expect(voll()).toBe(0); expect(hinweise()).toEqual([de['schuhkarton.jagd.hinweis.inKarton']]);
+    for (const [zappeln, satz] of [[0.25, 'inKarton'], [0.5, 'reisstSichLos'], [0.75, 'reisstSichLos']] as const) {
+      spaeter((s) => { s.menschen.find((m) => m.id === s.alien.traegt!.id)!.zappeln = zappeln; });
+      expect(voll()).toBe(zappeln * TRAGEN.treffer); expect(hinweise()).toEqual([de[`schuhkarton.jagd.hinweis.${satz}`]]);
+    }
+    cleanup(); zeige('alien'); expect(document.querySelector('.skj-stuecke')).toBeNull();
   });
   it('die Karte wird auf Tipp oder M groß und wieder klein; vom Alien steht nichts darauf', () => {
     zeige('mensch');

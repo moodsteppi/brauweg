@@ -362,6 +362,13 @@ describe('Jagdgesten', () => {
     const ort = m.getWorldPosition(new Vector3());
     expect(ort.y).toBeGreaterThan(1);
     expect(Math.hypot(ort.x - 5, ort.z - 9)).toBeLessThan(0.8);
+    // Reißt es an der Hand, schwankt sie und kommt wieder zur Ruhe.
+    const ruhig = ort.clone();
+    const haelt = (bilder: number): void => { for (let i = 0; i < bilder; i++) (g.fuehren({ x: 5, y: 0, z: 9 }), beide.aktualisieren(1 / 60)); };
+    g.reissen(); haelt(4);
+    m.updateWorldMatrix(true, false); expect(m.getWorldPosition(ort).distanceTo(ruhig)).toBeGreaterThan(0.1);
+    haelt(72);
+    m.updateWorldMatrix(true, false); expect(m.getWorldPosition(ort).distanceTo(ruhig)).toBeLessThan(0.35);
     let drin = 0;
     g.einwerfen({ x: 4, y: 0, z: 10.8 }, { beiEinwurf: () => drin++ });
     laufe(beide, 1.3);

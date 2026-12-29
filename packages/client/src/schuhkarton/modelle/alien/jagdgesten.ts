@@ -31,6 +31,8 @@ export interface Jagdgesten {
   fehlgriff(p: Punkt, a?: Zeitangaben): void;
   /** Hält `objekt` und schwebt; wohin, sagt danach `fuehren`. Das Gehaltene zappelt um den Anteil `zappeln`. */
   tragen(objekt: Object3D, zappeln?: number): void;
+  /** Das Gehaltene reißt kräftig an der Hand. Zu sehen, solange getragen wird. */
+  reissen(): void;
   /** Vom Tragen aus: über den Schuhkarton, `rand` hoch, loslassen; das Gehaltene fällt bei `platz` auf seinen Boden. */
   einwerfen(platz: Punkt, a?: Zeitangaben & { rand?: number; beiEinwurf?: () => void }): void;
   /** Hält ein Ding an seiner Oberkante, `hoehe` über der Fläche; wohin, sagt danach `fuehren`. Das Ding stellt die Szene selbst dorthin. */
@@ -65,6 +67,9 @@ const LIEGEN = 0.2;
 /** Das Zustoßen am Ende des Anlaufs, gleich lang bei kurzem und langem Anlauf. */
 const STOSS = 0.15;
 
+/** Ein Riss an der Hand: wie lange sie davon schwankt, wie schnell, wie weit zur Seite und hinauf, wie schräg, und wie weit die Finger aufgehen. */
+const RISS = { dauer: 0.7, takt: 24, weit: 0.55, hoch: 0.35, neigung: 0.6, offen: 0.35 } as const;
+
 interface Lauf {
   name: Jagdgeste;
   t: number;
@@ -86,6 +91,8 @@ export function baueJagdgesten(alien: Pick<Alien, 'hand' | 'halten' | 'welle'>, 
   let lauf: Lauf | null = null;
   let last: Object3D | null = null;
   let zappeln = 0;
+  // Nicht −∞: Der Sinus davon ist keine Zahl, und die Hand wäre weg.
+  let gerissen = -9;
   let zeit = 0;
   /** Wo die Hand zuletzt war und über welcher Fläche. */
   const ort = new Vector3(27, schweben, 34);
@@ -175,12 +182,17 @@ export function baueJagdgesten(alien: Pick<Alien, 'hand' | 'halten' | 'welle'>, 
         // Hat der Server sie inzwischen losgelassen, ist hier nichts mehr zu tragen.
         if (!last) return false;
         ort.y = Math.max(ort.y, schwebt(flaeche.y, TRAGEN));
-        zeige(1, 'greifen', { neigung: zappelt(zeit) });
+        // Reißt es an ihr, wirft es die Hand hin und her, und die Finger geben nach.
+        const seit = zeit - gerissen, k = seit < RISS.dauer ? (1 - seit / RISS.dauer) ** 1.5 : 0, w = Math.sin(seit * RISS.takt) * k;
+        ort.x += w * RISS.weit; ort.y += Math.abs(w) * RISS.hoch;
+        zeige(1 - RISS.offen * k, 'greifen', { neigung: zappelt(zeit) + w * RISS.neigung, tempo: k > 0 ? 30 : undefined });
         return true;
       } }, 0);
       if (last !== objekt) alien.halten(objekt);
       last = objekt;
     },
+
+    reissen() { gerissen = zeit; },
 
     einwerfen(platz, { dauer = 0.16, seit, rand = 4.1, beiEinwurf } = {}) {
       const von = ort.clone();

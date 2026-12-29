@@ -132,7 +132,9 @@ export const wertung: RegelteilFabrik = () => {
       }
       case 'durchgang': {
         const z = zaehler.get(e.mensch)!;
-        if (DURCHGAENGE[e.durchgang]!.karton) { z.ausbruch = Math.min(z.ausbruch ?? Infinity, z.drin); z.drin = 0; }
+        // Über die Leiter ist keine Leistung, und gemeldet wird sie schon am Fuß.
+        const { karton, art } = DURCHGAENGE[e.durchgang]!;
+        if (karton && art !== 'leiter') { z.ausbruch = Math.min(z.ausbruch ?? Infinity, z.drin); z.drin = 0; }
         break;
       }
       case 'entkommen': {

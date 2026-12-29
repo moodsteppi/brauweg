@@ -2,7 +2,7 @@
  * Die Klänge der Fangjagd als Zahlen: saubere Rezepte, richtige Lautheit, Spitze unter dem Begrenzer, und nichts
  * außer der Hand steigt lange an. Wie es wirklich klingt, sagt kein Test; anhören geht mit probe.ts.
  */
-import { DINGE, DURCHGAENGE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DINGE, DURCHGAENGE, LEITER } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import { EREIGNIS_FUER, istVerborgen } from '@brauweg/schuhkarton-kern/jagd/sicht';
 import type { DingArt, KartonwegArt } from '@brauweg/schuhkarton-kern/jagd/typen';
@@ -208,6 +208,9 @@ describe('Zuordnung', () => {
     const weg = (art: KartonwegArt) => klaengeZu({ art: 'durchgang', mensch: 0, durchgang: DURCHGAENGE.find((d) => d.art === art)!.nr, rueck: false, x: 0, y: 0, z: 0 }, { rolle: 'mensch' })[0]!;
     const arten = ['bodenloch', 'wandloch', 'seil'] as const;
     expect(arten.map(weg)).toEqual(['rolle_rutscht', 'pappe_schlupf', 'seil']);
+    // Die Leiter knarrt einmal beim Aufsteigen; danach klingt jeder Zug für sich.
+    const leiter = klaengeZu({ art: 'durchgang', mensch: 0, durchgang: LEITER.nr, rueck: false, x: 0, y: 0, z: 0 }, { rolle: 'mensch' });
+    expect(leiter).toHaveLength(1); expect(arten.map(weg)).not.toContain(leiter[0]);
     for (const art of arten) expect(Math.abs(laenge(KLAENGE[weg(art)].baue(zufallAus(1))) - DURCHGANG.dauer[art]), art).toBeLessThan(0.5);
   });
 

@@ -2,9 +2,10 @@
 import { InstancedMesh, Matrix4, Mesh, PerspectiveCamera, SkinnedMesh, Vector3, type Bone, type LOD, type Object3D, type ShaderMaterial } from 'three';
 import { describe, expect, it } from 'vitest';
 
-import { ABLAGEN, DINGE, DINGMASS, DURCHGAENGE, HOCHPLATTEN, imKarton, INNEN, KAESTEN, KARTON, KARTONSACHEN, KARTONWAENDE, KARTONWEGE, KASTENMASS, LOCHHOEHE, MAUER, MAUERN, MAUSELOECHER, MOEBEL, PAPPE, STATIONEN, TUEREN, type Durchbruch } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { ABLAGEN, DINGE, DINGMASS, DURCHGAENGE, HOCHPLATTEN, imKarton, INNEN, KAESTEN, KARTON, KARTONSACHEN, KARTONWAENDE, KARTONWEGE, KASTENMASS, LEITER, LOCHHOEHE, MAUER, MAUERN, MAUSELOECHER, MOEBEL, PAPPE, STATIONEN, TUEREN, type Durchbruch } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { KRACHMACHER } from '@brauweg/schuhkarton-kern/jagd/krach';
 import { LOECHER } from '@brauweg/schuhkarton-kern/jagd/tunnel';
+import { KARTONWERTE } from '@brauweg/schuhkarton-kern/jagd/werte';
 import type { DingArt, DingStand, DurchgangSicht, DurchgangZustand, KastenSicht, Krater, Raum, SpielArt, WerkzeugSicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { station } from '../../modelle/alien/pflicht';
@@ -205,6 +206,18 @@ describe('Der Schuhkarton', () => {
     for (const e of teil('sperre')) expect(Math.abs(e.y - d.a.y)).toBeLessThan(1.6);
     h.ansicht('alien'); laufe(h, 1);
     if (art !== 'bodenloch') for (const zustand of ['offen', 'zu'] as const) { h.durchgaenge(alle(zustand)); laufe(h, 1); expect([...teil('frei'), ...teil('sperre'), ...ecken(h, new RegExp(`^seil-${nr}$`))]).toEqual([]); }
+    h.entsorgen();
+  });
+  it('die Leiter lehnt innen an der Pappe, vom Boden bis über den Rand; dem Alien ragt sie nicht höher als die Pappe in den Blick', () => {
+    const h = hausFuer('mensch'), an = (e: Vector3): boolean => imKarton(e) && Math.abs(e.z - LEITER.a.z) < 0.5 && e.x > KARTON.x0 + 0.1 && e.x < LEITER.a.x - 0.15;
+    laufe(h, 1);
+    const p = ecken(h, /./).filter(an), hoehen = p.map((e) => e.y);
+    expect(Math.min(...hoehen)).toBeLessThan(0.05); expect(Math.max(...hoehen)).toBeGreaterThan(PAPPE.hoehe);
+    // Zu jedem Zug eine Sprosse, auf die sie tritt.
+    for (let i = 1; i < KARTONWERTE.sprossen; i++) expect(p.some((e) => Math.abs(e.y - (i * PAPPE.hoehe) / KARTONWERTE.sprossen) < 0.06 && Math.abs(e.z - LEITER.a.z) > 0.4), `Sprosse ${i}`).toBe(true);
+    h.ansicht('alien'); laufe(h, 1);
+    const q = ecken(h, /./).filter(an).map((e) => e.y);
+    expect(Math.max(...q)).toBeLessThanOrEqual(KARTONSCHNITT + 0.05); expect(Math.max(...q)).toBeGreaterThan(KARTONSCHNITT - 0.3);
     h.entsorgen();
   });
   it('das Seil hängt innen bis auf die Fläche und außen bis auf den Boden', () => {

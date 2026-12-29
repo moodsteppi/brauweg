@@ -45,7 +45,7 @@ function pruefeZahlen(r: Runde, wo: string): void {
     assert.ok(Number.isInteger(f.faenge) && f.faenge >= 0 && f.faenge <= KARTONWERTE.leben, `${wo}: ${f.faenge} Fänge`);
   }
   // Aus dem Schuhkarton führt immer genau ein Weg, offen oder noch zu: Niemand sitzt je ohne Ausweg fest.
-  assert.equal(durchgaenge.filter((d) => DURCHGAENGE[d.nr]!.karton && d.zustand !== 'zu').length, 1, `${wo}: Schuhkarton`);
+  assert.equal(durchgaenge.filter((d) => DURCHGAENGE[d.nr]!.karton && DURCHGAENGE[d.nr]!.art !== 'leiter' && d.zustand !== 'zu').length, 1, `${wo}: Schuhkarton`);
   for (const [art, staende] of [['ausgang', durchgaenge], ['kasten', kaesten]] as const) for (const d of staende) {
     anteil(d.fortschritt, `${art} ${d.nr}`);
     assert.ok(d.auf <= d.riegel, `${wo}: ${art} ${d.nr} hat ${d.auf} von ${d.riegel} Riegeln auf`);
@@ -143,7 +143,7 @@ function wilde(r: Runde, startwert: number): () => void {
           : { art: w < 0.9 ? 'hand' : 'greifen', x: zufall() * 78 - 5, z: zufall() * 56 - 5 };
       } else {
         const f = welt.menschen.find((x) => x.sitz === s.nr)!, kasten = KAESTEN[Math.floor(zufall() * KAESTEN.length)]!;
-        a = w < 0.25 ? { art: 'tun' } : w < 0.35 ? { art: 'zappeln' } : w < 0.5 ? { art: 'knack', nr: (f.knack?.nr ?? 0) + 1, zug: zufall() < 0.5 ? { spiel: 'schloss', um: welt.zeit } : { spiel: 'latten', nr: Math.floor(zufall() * 4), um: welt.zeit } }
+        a = w < 0.25 ? { art: 'tun' } : w < 0.35 ? { art: 'zappeln', um: welt.zeit } : w < 0.5 ? { art: 'knack', nr: (f.knack?.nr ?? 0) + 1, zug: zufall() < 0.5 ? { spiel: 'schloss', um: welt.zeit } : { spiel: 'latten', nr: Math.floor(zufall() * 4), um: welt.zeit } }
           : w < 0.7 ? { art: 'laufen', x: (kasten.x - f.x) / 9, z: (kasten.z - f.z) / 9, springen: zufall() < 0.4 } : { art: 'laufen', x: zahl(), z: zahl(), springen: zufall() < 0.4 };
       }
       r.handeln(s.nr, a);

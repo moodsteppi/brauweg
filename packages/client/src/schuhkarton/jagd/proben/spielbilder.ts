@@ -2,7 +2,7 @@
  * Feste Sichten für die Tests der Anzeige und für die Probeseite. Grundlage ist immer eine echte Runde; geändert wird nur, was das
  * Bild zeigen soll. So bleibt jedes Feld vorhanden, das die Sicht wirklich hat.
  */
-import { ABLAGEN, DURCHGAENGE, imKarton, KAESTEN, KASTENMASS, STARTPLAETZE, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { ABLAGEN, DURCHGAENGE, imKarton, KAESTEN, KARTONWEGE, KASTENMASS, LEITER, PAPPE, STARTPLAETZE, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import { LOECHER, TIEFE } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { AusgangArt, DurchgangArt, DurchgangZustand, KnackArt, Knackaufgabe, KnackSicht, MenschId, MenschSicht, PflichtStufe, Punkt3, Sicht, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
@@ -63,10 +63,10 @@ export function vor(s: Sicht, art: DurchgangArt, zustand: DurchgangZustand, fort
   stelle(s, d.a);
   Object.assign(s.durchgaenge[d.nr]!, { zustand, fortschritt });
 }
-/** Vor diesen Weg aus dem Schuhkarton; nur er ist offen. */
+/** Vor diesen Weg aus dem Schuhkarton; nur er ist offen, und die Leiter, die es immer ist. */
 function amKartonweg(s: Sicht, art: DurchgangArt): void {
   insKarton(s, 0);
-  for (const d of DURCHGAENGE) if (d.karton) s.durchgaenge[d.nr]!.zustand = 'zu';
+  for (const d of KARTONWEGE) s.durchgaenge[d.nr]!.zustand = 'zu';
   vor(s, art, 'offen');
 }
 /** Das Werkzeug für diesen Ausgang: in der Tasche, oder es liegt auf dieser Ablage. */
@@ -102,7 +102,11 @@ export interface Spielbild { rolle: 'mensch' | 'alien'; aendere: (s: Sicht) => v
 const mensch = (aendere: (s: Sicht) => void): Spielbild => ({ rolle: 'mensch', aendere: (s) => { alleDraussen(s); aendere(s); } });
 /** Beim Alien ist die Runde schon ein Weilchen alt, sonst stünde überall noch der Satz vom Anfang. */
 const alien = (aendere: (s: Sicht) => void): Spielbild => ({ rolle: 'alien', aendere: (s) => { s.zeit = 60; alleDraussen(s); aendere(s); } });
-const packt = (s: Sicht, id: MenschId): void => { s.alien.traegt = { id, seit: 1 }; };
+/** Wen es in der Hand hat, sieht das Alien immer. */
+const packt = (s: Sicht, id: MenschId): void => {
+  s.alien.traegt = { id, seit: 1 };
+  if (!s.menschen.some((m) => m.id === id)) s.menschen.push({ ...frischeSicht('mensch').menschen.find((m) => m.id === id)!, ...s.alien.hand, zustand: 'zappelt' });
+};
 
 /** Der erste Mensch rennt durch den Garten. Dort sieht ihn auch das Alien, das sonst nur sieht, wer im selben Zimmer ist. */
 export function imGarten(s: Sicht): void {
@@ -141,6 +145,9 @@ export const SPIELBILDER = {
   kartonrolle: mensch((s) => amKartonweg(s, 'bodenloch')),
   kartonloch: mensch((s) => amKartonweg(s, 'wandloch')),
   kartonseil: mensch((s) => amKartonweg(s, 'seil')),
+  /** Vor der Leiter und halb hinauf. */
+  kartonleiter: mensch((s) => { insKarton(s, 0); vor(s, 'leiter', 'offen'); }),
+  aufLeiter: mensch((s) => { insKarton(s, 0); stelle(s, { ...LEITER.a, y: PAPPE.hoehe / 2 }); ich(s).gang = LEITER.nr; ich(s).zustand = 'klettert'; }),
   garten: mensch((s) => { alleSchluessel(s); stelle(s, { x: 30, y: 0, z: -4 }); }),
   klettert: mensch((s) => { alleSchluessel(s); stelle(s, { x: 44.2, y: 0.9, z: -6 }); ich(s).zustand = 'klettert'; s.ich.figur!.klettert = { x: -1, z: 0, seit: 0.5, schwung: 0, folge: 0 }; }),
   unterLoch: mensch((s) => stelle(s, { x: LOECHER[4]!.x, y: -TIEFE, z: LOECHER[4]!.z })),
