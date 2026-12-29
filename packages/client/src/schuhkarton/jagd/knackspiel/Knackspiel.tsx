@@ -3,9 +3,10 @@
  * spielt, muss die Hand kommen sehen. Hier stehen Rahmen, Finger und Tasten; jedes Spiel hat seine eigene Datei (teil.tsx). Gewertet
  * wird im Server; was man tut, zeigt die Karte sofort (knackbuch.ts).
  *
- * Weglaufen bricht ab. Wo nur getippt wird, wird aus einem Zug mit dem Finger wieder Laufen: Die Karte gibt ihn an die Spielfläche
+ * Abbrechen geht jederzeit: mit dem Knopf über der Karte (`onAbbrechen`), und dann steht man sofort still, oder indem man wegläuft. Horcht das
+ * Alien gerade, drängt der Knopf (`horcht`). Wo nur getippt wird, wird aus einem Zug mit dem Finger wieder Laufen: Die Karte gibt ihn an die Spielfläche
  * darunter ab (`onWeg`). Wo der Finger selbst zieht oder hält, geht das nur neben der Karte. Am PC spielen Leertaste, Pfeile und
- * Ziffern, gelaufen wird mit WASD.
+ * Ziffern, Q bricht ab, gelaufen wird mit WASD.
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 
@@ -13,8 +14,10 @@ import type { KnackArt, KnackZug, Knackaufgabe, Stelle } from '@brauweg/schuhkar
 import { DT, KNACKFELD } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { t } from '../../../i18n';
+import { beimDruck } from '../../oberflaeche/druck';
 import { fuehle } from '../../oberflaeche/fuehlbar';
 import { aufBuehne, jetzt, useBilder } from '../minispiele/Buehne';
+import { Kreuzbild } from '../oberflaeche/Bilder';
 import { draht } from './Draht';
 import { hebel } from './Hebel';
 import { Knackbuch, type Knackbild, type Knackstelle, type Regung } from './knackbuch';
@@ -43,13 +46,16 @@ export interface KnackspielProps {
   schicke: (zug: KnackZug) => number;
   /** Der Finger will laufen: Die Spielfläche übernimmt ihn dort, wo er aufgesetzt hat. */
   onWeg?: (e: PointerEvent, ab: { x: number; y: number }) => void;
+  onAbbrechen?: () => void;
+  /** Eine Schallwelle ist unterwegs und fände ihn hier. */
+  horcht?: boolean;
 }
 
 // ---------------------------------------------------------------- Karte
 
 interface Finger { x: number; y: number; ort: Stelle; maus: boolean }
 
-export function Knackspiel({ stelle, zeit, schicke, onWeg }: KnackspielProps): ReactNode {
+export function Knackspiel({ stelle, zeit, schicke, onWeg, onAbbrechen, horcht = false }: KnackspielProps): ReactNode {
   const karte = useRef<HTMLDivElement>(null), feld = useRef<HTMLDivElement>(null), stand = useRef<HTMLElement>(null), schickt = useRef(schicke), [, zeichne] = useReducer((n: number) => n + 1, 0);
   schickt.current = schicke;
   /**
@@ -70,7 +76,7 @@ export function Knackspiel({ stelle, zeit, schicke, onWeg }: KnackspielProps): R
 
   const uhrzeit = useRef(uhr);
   uhrzeit.current = uhr;
-  const griff = useRef<Hand>({}), unten = useTasten((was) => griff.current.taste?.(was), () => lassAlles.current());
+  const griff = useRef<Hand>({}), unten = useTasten((was) => griff.current.taste?.(was), () => lassAlles.current(), onAbbrechen);
   const tisch = useMemo((): Tisch => {
     const zeitJetzt = (): number => uhrzeit.current();
     let letztes: Knackbild | null = null;
@@ -157,6 +163,12 @@ export function Knackspiel({ stelle, zeit, schicke, onWeg }: KnackspielProps): R
       <div ref={feld} className="skk-spiel" key={spiel}><Bild aufgabe={aufgabe} gesperrt={bild.gesperrt} tisch={tisch} hand={hand} /></div>
       {teil.taste && <kbd>{t(`schuhkarton.jagd.knack.taste.${teil.taste}`)}</kbd>}
       <span className="skk-stand" aria-hidden="true"><i ref={stand} /></span>
+      {onAbbrechen && (
+        // Der Druck gehört nicht dem Spiel darunter.
+        <span className="skk-ab" onPointerDown={(e) => e.stopPropagation()}>
+          <button type="button" data-ruft={horcht || undefined} {...beimDruck(() => { fuehle('druck'); onAbbrechen(); })}><Kreuzbild /><b>{t('schuhkarton.jagd.knack.abbrechen')}</b><kbd>Q</kbd></button>
+        </span>
+      )}
     </div>
   );
 }

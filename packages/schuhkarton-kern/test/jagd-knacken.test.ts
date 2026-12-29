@@ -3,12 +3,13 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DURCHGAENGE, GLAESER, GLASMASS, KAESTEN, KASTENMASS, istFrei } from '../src/jagd/arena.js';
 import { knackzug, neueKnackhand } from '../src/jagd/bots/knacker.js';
+import { istLaut } from '../src/jagd/horchen.js';
 import { bedeckt } from '../src/jagd/knack/latten.js';
 import { zeigerOrt } from '../src/jagd/knack/schloss.js';
 import type { Runde } from '../src/jagd/runde.js';
 import type { KnackArt, KnackZug, LattenAufgabe, Mensch, Punkt3, SchlossAufgabe } from '../src/jagd/typen.js';
 import { versetze } from '../src/jagd/welt.js';
-import { DT, HORCHEN, KNACK, KNACKEN, KNACKSPIELE, TAKT } from '../src/jagd/werte.js';
+import { DT, KNACK, KNACKEN, KNACKSPIELE, TAKT } from '../src/jagd/werte.js';
 import { zufallAus } from '../src/zufall.js';
 import { GEUEBT, HAUS, falscherZug, gemeldet, gib, knackSicht, knackeBis, ruesteAus, runde, takte } from './jagd-hilfe.js';
 
@@ -50,7 +51,6 @@ for (const art of ['schloss', 'latten', 'draht', 'merken'] as const) test(`${art
   const bisher = vorher();
   assert.ok(zug(falsch), 'gewertet, wenn auch als Fehler');
   assert.deepEqual([vorher(), urteile(r)], [bisher, [false]]);
-  assert.ok(f!.lautBis >= r.welt.zeit + HORCHEN.fehler - 1e-9);
   const ab = r.welt.zeit;
   while (r.welt.zeit - ab < KNACKEN.sperre - 1e-6) { assert.equal(zug({ ...falsch, um: r.welt.zeit }), false, `nach ${r.welt.zeit - ab} s`); r.schritt(); }
   assert.deepEqual([vorher(), urteile(r)], [bisher, [false]], 'Gesperrt gedrückt ist kein zweiter Fehler.');
@@ -58,10 +58,9 @@ for (const art of ['schloss', 'latten', 'draht', 'merken'] as const) test(`${art
 });
 
 test('Fällt der Schlüssel von der Wippe, ist das ein Fehler, obwohl niemand gedrückt hat', () => {
-  const { r, f: [f], stand } = am('wippe');
+  const { r, stand } = am('wippe');
   takte(r, 2 * TAKT);
   assert.ok(urteile(r).length >= 1 && urteile(r).every((g) => !g) && stand.fortschritt === 0);
-  assert.ok(f!.lautBis > r.welt.zeit);
 });
 test('Nach dem Sturz endet die Sperre in dem Augenblick, in dem der Schlüssel wieder rutscht, auch wenn der Server spät davon erfährt', () => {
   const { r, f: [f] } = am('wippe');
@@ -99,6 +98,24 @@ test('Auch am nächsten Kästchen kommt erst alles, was noch nie dran war; die R
     anfang.add(folge.slice(0, 2).join());
   }
   assert.ok(anfang.size >= 10, `nur ${anfang.size} verschiedene Anfänge`);
+});
+
+test('Abbrechen: Man steht im selben Augenblick still davor, der Riegel bleibt, wie weit er war, und mit dem großen Knopf geht es weiter', () => {
+  const { r, f: [f], stand } = am('latten');
+  Object.assign(stand, { auf: 1, fortschritt: 0 });
+  r.schritt();
+  stand.fortschritt = 0.4;
+  const { x, z } = f!, { art } = f!.knack!.aufgabe;
+  assert.ok(r.handeln(1, { art: 'lassen' }));
+  assert.deepEqual([f!.knack, f!.tutAn, f!.zustand], [null, null, 'steht']);
+  assert.ok(!istLaut(f!, r.welt.zeit), 'nichts mehr zu hören');
+  assert.equal(r.handeln(1, { art: 'lassen' }), false, 'zweimal geht nicht');
+  takte(r, 5);
+  assert.deepEqual([f!.x, f!.z, stand.auf, stand.fortschritt, stand.knackt], [x, z, 1, 0.4, []]);
+  assert.ok(r.handeln(1, { art: 'tun' }));
+  r.schritt();
+  assert.equal(f!.knack!.aufgabe.art, art, 'dasselbe Spiel');
+  assert.deepEqual([stand.auf, stand.fortschritt], [1, 0.4]);
 });
 
 test('Wer weggeht und wiederkommt, bekommt dasselbe Spiel neu, der Riegel bleibt, wie weit er war', () => {

@@ -114,7 +114,7 @@ export default {
   // Es horcht: groß im Bild, was jetzt zu tun ist
   'schuhkarton.jagd.horcht.gleich': 'Es horcht! Gleich stehen bleiben!',
   'schuhkarton.jagd.horcht.jetzt': 'Stehen bleiben!',
-  'schuhkarton.jagd.horcht.finger': 'Schritt weg und stillhalten!',
+  'schuhkarton.jagd.horcht.finger': 'Abbrechen und stillhalten!',
   'schuhkarton.jagd.horcht.laut': 'Sonst hört es dich!',
   'schuhkarton.jagd.horcht.still': 'Gut so, nicht bewegen.',
   'schuhkarton.jagd.horcht.gut': 'Puh, nicht gehört!',
@@ -174,7 +174,7 @@ export default {
   'schuhkarton.jagd.anleitung.alien': 'Fang die Mehrheit!',
   'schuhkarton.jagd.anleitung.mensch.1': 'Knackt Kästchen. Darin sind Schlüssel.',
   'schuhkarton.jagd.anleitung.mensch.2': 'Versteck dich! Oder spring in ein Loch und lauf unten weiter.',
-  'schuhkarton.jagd.anleitung.mensch.3': 'Krach verrät dich! Horcht es: loslassen und stehen bleiben.',
+  'schuhkarton.jagd.anleitung.mensch.3': 'Krach verrät dich! Horcht es: abbrechen und stehen bleiben.',
   'schuhkarton.jagd.anleitung.mensch.4': 'Nur drei Ausgänge gehen auf. Findet sie und das Werkzeug dafür!',
   'schuhkarton.jagd.anleitung.mensch.5': 'Alles beisammen? Zum Ausgang, über die Hecken, durchs Gartentor!',
   'schuhkarton.jagd.anleitung.alien.1': 'Horch! Laufen und Arbeiten hörst du. Leuchtet der Rand, krachte es dort.',

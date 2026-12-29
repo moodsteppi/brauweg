@@ -12,7 +12,7 @@ import { Knackspiel } from './Knackspiel';
 import { ziffern } from './Latten';
 
 const ARTEN = Object.keys(AUFGABEN) as KnackArt[], { ziele } = AUFGABEN.merken;
-let gesendet: KnackZug[], jetzt: number, bild: Map<number, FrameRequestCallback>, nr: number, weg: ReturnType<typeof vi.fn>, stelle: Knackstelle, neu: (mehr?: Partial<Knackstelle>, knack?: Partial<Knackstelle['knack']>) => void, geh: () => void;
+let gesendet: KnackZug[], jetzt: number, bild: Map<number, FrameRequestCallback>, nr: number, weg: ReturnType<typeof vi.fn>, ab: ReturnType<typeof vi.fn>, horcht: boolean, stelle: Knackstelle, neu: (mehr?: Partial<Knackstelle>, knack?: Partial<Knackstelle['knack']>) => void, geh: () => void;
 
 /** Lässt so viel Zeit vergehen, Bild für Bild. */
 function warte(sekunden: number): void {
@@ -21,7 +21,7 @@ function warte(sekunden: number): void {
 /** Zeigt die Karte und wartet, bis das Spiel etwas annimmt. Die Wippe liefe sonst schon seit 0. */
 function zeige(art: KnackArt, aufgabe: Partial<Knackaufgabe> = {}): void {
   stelle = { knack: { ziel: { art: 'ausgang', nr: 2 }, aufgabe: { ...structuredClone(AUFGABEN[art]), ...(art === 'wippe' && { seit: jetzt }), ...aufgabe } as Knackaufgabe, nr: 0, gesperrtBis: 0 }, riegel: 3, auf: 1, fortschritt: 0 };
-  const karte = () => <Knackspiel stelle={stelle} zeit={() => jetzt} schicke={(z) => { gesendet.push(structuredClone(z)); return ++nr; }} onWeg={weg} />;
+  const karte = () => <Knackspiel stelle={stelle} zeit={() => jetzt} schicke={(z) => { gesendet.push(structuredClone(z)); return ++nr; }} onWeg={weg} onAbbrechen={ab} horcht={horcht} />;
   const { rerender, unmount } = render(karte());
   neu = (mehr = {}, knack = {}) => { stelle = { ...stelle, ...mehr, knack: { ...stelle.knack, ...knack } }; rerender(karte()); };
   geh = unmount;
@@ -46,7 +46,7 @@ function zielt(drin: boolean, treffer = 0): void {
 const mitte = (feld: number): Stelle => [(feld % 4) * 90 + 45, feld < 4 ? 35 : 105];
 
 beforeEach(() => {
-  gesendet = []; jetzt = 10; nr = 0; weg = vi.fn(); bild = new Map(); setzeSprachwahl('de');
+  gesendet = []; jetzt = 10; nr = 0; weg = vi.fn(); ab = vi.fn(); horcht = false; bild = new Map(); setzeSprachwahl('de');
   let n = 0;
   vi.stubGlobal('requestAnimationFrame', (f: FrameRequestCallback) => { bild.set(++n, f); return n; });
   vi.stubGlobal('cancelAnimationFrame', (id: number) => { bild.delete(id); });
@@ -76,6 +76,31 @@ describe('Alle Spiele', () => {
     taste(`Digit${ziffern(AUFGABEN.latten.bretter)[3]!.n}`);
     warte(1 / 60);
     expect(document.querySelector<HTMLElement>('.skk-stand > i')!.style.transform).toBe('scaleX(0.250)');
+  });
+});
+
+describe('Abbrechen', () => {
+  const knopf = (): HTMLElement => screen.getByRole('button', { name: /Abbrechen/ });
+  it.each(ARTEN)('%s: der Knopf bricht ab, und der Druck darauf ist kein Zug im Spiel', (art) => {
+    zeige(art);
+    const vorher = gesendet.length;
+    fireEvent.pointerDown(knopf(), { pointerId: 7, pointerType: 'touch' }); fireEvent.pointerUp(knopf(), { pointerId: 7, pointerType: 'touch' });
+    expect(ab).toHaveBeenCalledTimes(1);
+    expect(weg).not.toHaveBeenCalled();
+    expect(gesendet.slice(vorher).filter((z) => z.spiel !== 'wippe')).toEqual([]);
+    expect(druecke()).toEqual(art === 'wippe' ? [null] : []);
+  });
+  it('am PC mit Q, Festhalten zählt einmal; die Taste kommt nirgends sonst an', () => {
+    const hoert = vi.fn();
+    window.addEventListener('keydown', hoert);
+    zeige('schloss');
+    expect(taste('KeyQ')).toBe(false); taste('KeyQ', { repeat: true });
+    expect([ab.mock.calls.length, hoert.mock.calls.length, gesendet]).toEqual([1, 0, []]);
+    window.removeEventListener('keydown', hoert);
+  });
+  it('er drängt erst, wenn es horcht', () => {
+    zeige('latten'); expect(knopf().dataset.ruft).toBeUndefined();
+    horcht = true; neu(); expect(knopf().dataset.ruft).toBe('true');
   });
 });
 

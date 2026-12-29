@@ -21,6 +21,7 @@ import { Knackspiel } from './knackspiel/Knackspiel';
 import { Minispiel } from './minispiele/Minispiel';
 import { Anzeige } from './oberflaeche/Anzeige';
 import { STILLE, type Gehoert } from './oberflaeche/hinweis';
+import { horchlage } from './oberflaeche/horchwarnung';
 import type { Spielquelle } from './oberflaeche/lage';
 import type { Spielablauf } from './spielablauf';
 import type { Szene } from './szene';
@@ -77,11 +78,15 @@ export function Spielflaeche({ rolle, verbunden, ablauf, tu, onVerlassen, onSzen
 
   // ------------------------------------------------------------ Das kleine Spiel
 
-  const [stelle, setStelle] = useState<Knackstelle | null>(null), [glas, setGlas] = useState<Glasstelle | null>(null);
+  const [stelle, setStelle] = useState<Knackstelle | null>(null), [glas, setGlas] = useState<Glasstelle | null>(null), [horcht, setHorcht] = useState(false);
   const zeit = useCallback(() => ablauf.serverzeit(), [ablauf]);
   useEffect(() => {
     if (rolle !== 'mensch') return;
-    ablauf.beiSicht = (s) => { setStelle(knackstelle(s)); setGlas(glasstelle(s)); };
+    ablauf.beiSicht = (s) => {
+      setStelle(knackstelle(s));
+      setGlas(glasstelle(s));
+      setHorcht(horchlage(s, s.menschen.find((f) => f.id === s.ich.mensch) ?? null, [])?.art === 'finger');
+    };
     return () => { ablauf.beiSicht = null; setStelle(null); setGlas(null); };
   }, [ablauf, rolle]);
   /** Wer vom Schloss weg will, zieht einfach: Der Finger gehört ab da der Spielfläche, als hätte er dort aufgesetzt. */
@@ -125,7 +130,7 @@ export function Spielflaeche({ rolle, verbunden, ablauf, tu, onVerlassen, onSzen
       <Anzeige quelle={quelle} verbunden={verbunden} knackt={knackt} tu={tu} springen={(an) => ablauf.springen(an)} onZiehen={() => ablauf.ziehe()}
         onGreifen={() => szene.current?.greifeNaechsten()} onSchlag={() => ablauf.schlage()} onHorchen={() => ablauf.horche()} onReparieren={(spiel) => ablauf.repariere(spiel)}
         onUebersicht={(an) => { if (szene.current) szene.current.kameraAlien.uebersicht = an; }} onVerlassen={onVerlassen} />
-      {stelle && <Knackspiel stelle={stelle} zeit={zeit} schicke={(zug) => ablauf.knackzug(zug)} onWeg={laufeWeg} />}
+      {stelle && <Knackspiel stelle={stelle} zeit={zeit} schicke={(zug) => ablauf.knackzug(zug)} onWeg={laufeWeg} onAbbrechen={() => ablauf.lasse()} horcht={horcht} />}
       {glas && <Glaskarte stelle={glas} zeit={zeit} schicke={(nr, um) => ablauf.glasschlag(nr, um)} />}
       {/* Vor dem Anpfiff steht das Alien nirgends davor: Dann geht die Karte in der Mitte auf. */}
       {aufgabe && <Minispiel {...aufgabe} von={aufgabe.pannen.some((p) => p.spiel === aufgabe.pflicht.spiel) ? szene.current?.imBild({ ...STATIONEN[aufgabe.pflicht.spiel], y: 3 }) ?? null : null} tu={tu} />}

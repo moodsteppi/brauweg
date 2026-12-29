@@ -3,7 +3,7 @@
  * Riegeln, und jeder Zug geht durch `leseAktion` wie über die Leitung. Ohne Schalter wählt man unten ein Spiel. Schalter in der Adresse:
  *   spiel=schloss|hebel|wischen|latten|draht|tresor|merken|wippe   immer wieder dieses
  *   spiel=alle                     der Reihe nach, wie der Server sie auslost
- *   saat=<Zahl>   verzug=<ms je Richtung>   en=1
+ *   saat=<Zahl>   verzug=<ms je Richtung>   en=1   horcht=1 (der Knopf zum Abbrechen drängt)
  * Oben links stehen Zeit und Fehler je Spiel. Auf `window.probe` liegen die Runde, jeder gesendete Zug und die Zeiten; `gezeigt` zählt
  * die Fehler auf der Karte, `gewertet` die des Servers.
  */
@@ -59,7 +59,7 @@ function Probe(): ReactNode {
     <div className="sk">
       <div className="sk-spiel" style={{ background: '#b9c9b0' }}>
         {probe.zeiten.length > 0 && <ul className="liste">{probe.zeiten.slice(-5).map((z, i) => <li key={i}>{NAMEN[z.spiel]}: {z.sekunden.toFixed(1)} s, Fehler: {z.fehler}</li>)}</ul>}
-        {s ? <Knackspiel stelle={s} zeit={zeit} schicke={schicke} onWeg={() => { console.info('weg'); }} /> : <div className="wahl">{ARTEN.map((a) => <button key={a} type="button" onClick={() => starte(a)}>{NAMEN[a]}</button>)}</div>}
+        {s ? <Knackspiel stelle={s} zeit={zeit} schicke={schicke} onWeg={() => { console.info('weg'); }} onAbbrechen={() => { console.info('abgebrochen'); }} horcht={wahl.has('horcht')} /> : <div className="wahl">{ARTEN.map((a) => <button key={a} type="button" onClick={() => starte(a)}>{NAMEN[a]}</button>)}</div>}
       </div>
     </div>
   );

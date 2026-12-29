@@ -15,14 +15,18 @@ export const EREIGNISSE_MERKEN = 200;
 /** Fünf Minuten: Wer das Haus noch nicht kennt, sucht Ausgang und Werkzeug lange. */
 export const RUNDE = { dauer: 300, endspurt: 45 } as const;
 
-/** Zu mehreren knackt es sich schneller, und das Alien hat nur eine Hand: Darum wächst die Arbeit etwas stärker als die Zahl der Menschen. */
+/**
+ * Zu mehreren knackt es sich schneller, und das Alien hat nur eine Hand: Darum wächst die Arbeit etwas stärker als die Zahl der Menschen.
+ * An jedem Kästchen hängen drei oder vier Riegel: Wer es in einem Zug schafft, muss Glück haben, denn dazwischen horcht das Alien, und dann
+ * heißt es abbrechen und danach weitermachen.
+ */
 export const JE_ZAHL: Record<Menschenzahl, Omit<Zahlen, 'menschen'>> = {
-  1: { kaesten: 6, schluessel: 3, kastenRiegel: 2, riegel: 1 },
-  2: { kaesten: 7, schluessel: 5, kastenRiegel: 2, riegel: 2 },
-  3: { kaesten: 9, schluessel: 7, kastenRiegel: 2, riegel: 3 },
+  1: { kaesten: 6, schluessel: 3, kastenRiegel: 3, riegel: 1 },
+  2: { kaesten: 7, schluessel: 5, kastenRiegel: 3, riegel: 2 },
+  3: { kaesten: 9, schluessel: 7, kastenRiegel: 3, riegel: 3 },
   // Mehr Kästchen gibt es nicht; ab hier hat jedes mehr Riegel, und an einem dürfen mehrere zugleich arbeiten.
-  4: { kaesten: 9, schluessel: 8, kastenRiegel: 3, riegel: 4 },
-  5: { kaesten: 9, schluessel: 8, kastenRiegel: 4, riegel: 5 },
+  4: { kaesten: 9, schluessel: 7, kastenRiegel: 4, riegel: 4 },
+  5: { kaesten: 9, schluessel: 7, kastenRiegel: 4, riegel: 5 },
 };
 export const zahlenFuer = (menschen: Menschenzahl): Zahlen => ({ menschen, ...JE_ZAHL[menschen] });
 
@@ -246,8 +250,6 @@ export const HORCHEN = {
   weite: 83,
   /** So lange, nachdem man sie über sich laufen sah, zählt Stillhalten noch. Darin stecken Leitung und Daumen. */
   nachsicht: 0.2,
-  /** Wer an einem Riegel arbeitet, ist ohnehin zu hören. Nach einem Fehler scheppert es so lange nach, auch wenn er davon weggeht. */
-  fehler: 2.5,
 } as const;
 
 // ---------------------------------------------------------------- Krachmacher

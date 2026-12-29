@@ -1,7 +1,7 @@
 /**
  * Was ein Mensch tun muss, solange das Alien horcht: Erst läuft eine kleine Welle vorbei, das ist die Vorwarnung. Kurz bevor die große
  * ankommt, heißt es stehen bleiben, und dabei sieht man, ob man gerade zu hören ist. Danach steht da, ob es gut ging.
- * Wer gerade an einem Schloss oder Glas arbeitet, ist immer zu hören und muss erst loslassen: Er bekommt den Befehl deshalb sofort.
+ * Wer gerade an einem Schloss oder Glas arbeitet, ist immer zu hören und muss erst abbrechen: Er bekommt den Befehl deshalb sofort.
  *
  * Reine Rechnung mit den Regeln des Kerns (horchen.ts); gezeichnet wird in Horchwarnung.tsx.
  */
@@ -15,7 +15,7 @@ import type { Echo } from './hinweis';
 
 export interface Horchlage {
   /**
-   * gleich: Sie kommt, lauf noch zu Ende. jetzt: stehen bleiben. finger: loslassen. gut: Sie ist durch und hat einen nicht gefunden.
+   * gleich: Sie kommt, lauf noch zu Ende. jetzt: stehen bleiben. finger: abbrechen. gut: Sie ist durch und hat einen nicht gefunden.
    * sicher: im Versteck oder in einem Gang. unten: Dort hilft nichts.
    */
   art: 'gleich' | 'jetzt' | 'finger' | 'gut' | 'sicher' | 'unten';

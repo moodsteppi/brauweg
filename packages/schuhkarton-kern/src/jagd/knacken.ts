@@ -2,14 +2,15 @@
  * Knacken: Wer an einem Kästchen, einem verriegelten Ausgang oder einem besetzten Glas arbeitet, spielt dabei kurze Geschicklichkeitsspiele.
  *
  * Aktionen: { art: 'knack', nr, zug }, solange die eigene Figur knackt oder befreit. true heißt gewertet, auch als Fehler; false heißt
- *   ohne Wirkung: verbrauchte Nummer, gesperrt oder kein möglicher Zug.
+ *   ohne Wirkung: verbrauchte Nummer, gesperrt oder kein möglicher Zug. { art: 'lassen' }: Er nimmt die Finger davon und ist im selben
+ *   Augenblick still (horchen.ts). Weiter geht es mit { art: 'tun' }.
  * Schreibt: Mensch.knack (anlegen, austauschen, leeren) und den Fortschritt, an Kästchen und Ausgang
  *   (Riegelstand.auf, fortschritt) und am Glas (Glas.fortschritt). Was daraus folgt, entscheiden kasten.ts, durchgang.ts und glas.ts.
  *   Jede Person hat ihre eigene Aufgabe, was jeder schafft, zählt zusammen. Was geschafft ist, bleibt auch, wenn alle weglaufen; nur am Glas
  *   beginnt es dann von vorn.
  * Welches Spiel: am selben Kästchen oder Ausgang für dieselbe Person keines zweimal, und lieber eines, das lange nicht dran war. Wer
  *   weggeht und wiederkommt, bekommt dasselbe noch einmal, sonst würfelte man sich so ein leichtes.
- * Schreibt auch Mensch.lautBis: Ein Fehler scheppert nach (horchen.ts). Meldet: knackZug, riegel, scheppern. Zahlen: KNACK, KNACKEN, KNACKSPIELE, HORCHEN, GLASWERTE.zuege.
+ * Schreibt auch Mensch.tutAn/zustand (beim Ablassen). Meldet: knackZug, riegel, scheppern. Zahlen: KNACK, KNACKEN, KNACKSPIELE, GLASWERTE.zuege.
  */
 import { klemme } from './arena.js';
 import { anteil, fehlerZeit, knackSchritt, knackZug, neueKnackaufgabe, type Knackurteil } from './knack/index.js';
@@ -17,7 +18,7 @@ import { amWerk } from './horchen.js';
 import { siehtMensch } from './sicht.js';
 import type { Aktion, KnackArt, Kontext, Mensch, MenschId, Riegelstand, RegelteilFabrik, Teilsicht, TunZiel, Welt } from './typen.js';
 import { menschAnSitz } from './welt.js';
-import { HORCHEN, KNACKEN, KNACKSPIELE } from './werte.js';
+import { KNACKEN, KNACKSPIELE } from './werte.js';
 
 /** Gegen die Rundung aufgelaufener Schritte. */
 const EPS = 1e-9;
@@ -64,10 +65,8 @@ export const knacken: RegelteilFabrik = () => {
 
   /** `um`: bis zu dieser Zeit ist gerechnet. */
   function werten(k: Kontext, f: Mensch, urteil: Knackurteil, um: number): void {
-    const { zeit } = k.welt;
     if (urteil === 'gut' || urteil === 'falsch') k.melde({ art: 'knackZug', mensch: f.id, gut: urteil === 'gut', x: f.x, y: f.y, z: f.z });
     if (urteil === 'falsch') {
-      f.lautBis = Math.max(f.lautBis, zeit + HORCHEN.fehler);
       // Ab dem Fehler, nicht ab jetzt: Der Server erfährt ihn später, und an der Wippe rutschte der Schlüssel dann schon wieder, während noch kein Daumen zählt.
       f.knack!.gesperrtBis = fehlerZeit(f.knack!.aufgabe, um) + KNACKEN.sperre;
       if (!siehtMensch(k.welt, f)) k.melde({ art: 'scheppern' });
@@ -98,6 +97,12 @@ export const knacken: RegelteilFabrik = () => {
     },
     handeln(k: Kontext, sitz: number, aktion: Aktion): boolean {
       const { welt } = k, f = menschAnSitz(welt, sitz);
+      if (aktion.art === 'lassen') {
+        if (!f || !amKnacken(f)) return false;
+        f.tutAn = f.knack = null;
+        f.zustand = 'steht';
+        return true;
+      }
       if (aktion.art !== 'knack' || !f?.knack || !amKnacken(f) || aktion.nr <= f.knack.nr) return false;
       const { zug } = aktion;
       // Auch ein abgewiesener Zug verbraucht seine Nummer: Das Gerät zählt einfach weiter und muss nichts nachfragen.

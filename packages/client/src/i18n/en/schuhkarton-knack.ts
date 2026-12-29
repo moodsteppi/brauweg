@@ -20,6 +20,7 @@ export default {
   'schuhkarton.jagd.knack.fehler.tresor': 'Wait a moment!',
   'schuhkarton.jagd.knack.fehler.merken': 'Wrong! Look once more.',
   'schuhkarton.jagd.knack.fehler.wippe': 'It fell! Try again.',
+  'schuhkarton.jagd.knack.abbrechen': 'Stop',
   'schuhkarton.jagd.knack.links': 'Left',
   'schuhkarton.jagd.knack.rechts': 'Right',
   'schuhkarton.jagd.knack.taste.leer': 'Space',

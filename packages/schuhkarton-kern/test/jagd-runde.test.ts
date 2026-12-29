@@ -190,7 +190,7 @@ test('die Sicht anzusehen verändert nichts, und sie teilt nichts mit der Welt',
 // ---------------------------------------------------------------- Protokoll
 
 test('Protokoll: Fassung 1 war das Spiel mit Tag und Nacht, 2 das Bauen im Schuhkarton, 3 das Haus mit fünf Zimmern, 4 das eine offene Haus, 5 das Riesenhaus mit Pfeilen am Schloss, 6 das ohne Garten, 7 das mit der Karte statt des Wegs zur Reparatur, 10 das mit höchstens drei Menschen; ein Gerät von damals wird abgewiesen', () => {
-  assert.equal(neu.PROTOKOLL, 12);
+  assert.equal(neu.PROTOKOLL, 13);
   assert.ok(neu.PLAETZE.at(-1) === 6 && neu.PLAETZE_VORGABE === 4 && neu.PLAETZE.includes(neu.PLAETZE_VORGABE));
   assert.equal(neu.PFAD, '/ws/schuhkarton');
 });
@@ -205,7 +205,7 @@ test('leseAktion lässt nur Sauberes durch', () => {
   assert.deepEqual(neu.leseAktion({ art: 'greifen', x: 3, z: 4, boese: 1 }), { art: 'greifen', x: 3, z: 4 });
   assert.ok(Object.is((neu.leseAktion({ art: 'laufen', x: -0, z: 1, springen: false }) as { x: number }).x, 0));
   for (const a of [
-    { art: 'tun' }, { art: 'zappeln' }, { art: 'schlag' }, { art: 'reparieren', spiel: 'kabel' }, { art: 'aufhoeren' }, { art: 'spiel', nr: 1, zug: { spiel: 'schalter', nr: 3 } }, { art: 'horchen' }, { art: 'knack', nr: 1, zug: { spiel: 'schloss', um: 12.3 } }, { art: 'knack', nr: 2, zug: { spiel: 'hebel', seite: 'links', um: 1 } },
+    { art: 'tun' }, { art: 'lassen' }, { art: 'zappeln' }, { art: 'schlag' }, { art: 'reparieren', spiel: 'kabel' }, { art: 'aufhoeren' }, { art: 'spiel', nr: 1, zug: { spiel: 'schalter', nr: 3 } }, { art: 'horchen' }, { art: 'knack', nr: 1, zug: { spiel: 'schloss', um: 12.3 } }, { art: 'knack', nr: 2, zug: { spiel: 'hebel', seite: 'links', um: 1 } },
     { art: 'knack', nr: 3, zug: { spiel: 'wischen', punkte: [0, 0, 360, 140], neu: true, um: 2 } }, { art: 'knack', nr: 4, zug: { spiel: 'latten', nr: 0, um: 0 } }, { art: 'knack', nr: 5, zug: { spiel: 'draht', punkte: [250.5, 70], um: 2 } },
     { art: 'knack', nr: 6, zug: { spiel: 'merken', feld: 3, um: 2 } }, { art: 'knack', nr: 7, zug: { spiel: 'wippe', druck: null, um: 2 } }, { art: 'knack', nr: 8, zug: { spiel: 'wippe', druck: 'rechts', um: 2 } },
   ]) assert.deepEqual(neu.leseAktion(a), a);

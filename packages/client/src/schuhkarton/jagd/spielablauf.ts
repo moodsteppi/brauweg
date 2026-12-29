@@ -142,6 +142,8 @@ export class Spielablauf {
   ziehe(): void { this.gezogen = true; }
   /** Ein Druck genügt. Zum Knacken und Befreien öffnet sich danach ein kurzes Spiel; wer weitergeht, bricht es ab. */
   tun(): void { this.senden({ art: 'tun' }); }
+  /** Vom Riegel ablassen und still davor stehen bleiben. */
+  lasse(): void { this.senden({ art: 'lassen' }); }
 
   /** Dorthin soll die Hand. Gegriffen wird damit nie. */
   fuehre(p: Punkt): void { if (this.handFrei) this.hand.fuehre(p); }

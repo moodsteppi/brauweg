@@ -111,6 +111,8 @@ export class MenschUebung {
     const vor = this.gang || this.knackt ? null : this.vor();
     if (vor) this.stelleAufgabe(vor);
   }
+  /** Abgebrochen: Er steht still davor, und was geschafft ist, bleibt. */
+  lasse(): void { this.knackt = null; }
   private stelleAufgabe(woran: 'kasten' | 'klappe'): void {
     this.knackt = { woran, aufgabe: neueKnackaufgabe(RIEGEL[woran][this.schloesser[woran].auf]!, this.zufall, this.zeit), gesperrtBis: this.knackt?.gesperrtBis ?? 0, gezaehlt: 0 };
   }

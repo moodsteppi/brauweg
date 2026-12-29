@@ -17,9 +17,9 @@ export { Sichtsender, sichtErgaenzen } from './sichtpost.js';
  * 4 das eine offene Haus, 5 das Riesenhaus mit Faust, Pannen und einzelnen Griffen, 6 Horchen, bunte Spuren und die neuen Minispiele,
  * 7 Tunnel zum Laufen, der Garten vor dem Haus und das Spiel im Glas, 8 Klettern, Krachmacher, Streiche und Reparieren vor Ort,
  * 9 sieben Ausgänge, die man erst finden muss, und Werkzeug dafür, 10 der Satz in ein Versteck und heraus, 11 fünf Menschen, ein Loch neben
- * jedem Glas und Ziehen beim Klettern, 12 die Mehrheit entscheidet.
+ * jedem Glas und Ziehen beim Klettern, 12 die Mehrheit entscheidet, 13 vom Riegel ablassen.
  */
-export const PROTOKOLL = 12;
+export const PROTOKOLL = 13;
 export const PFAD = '/ws/schuhkarton';
 /** Raumcode: ohne 0, 1, I, L, O und U, weil Codes vorgelesen und abgetippt werden. */
 export const CODE_ZEICHEN = '23456789ABCDEFGHJKMNPQRSTVWXYZ';
@@ -154,6 +154,7 @@ export function leseAktion(roh: unknown): Aktion | null {
       return n.folge === undefined ? lauf : { ...lauf, folge: n.folge as number };
     }
     case 'tun': return { art: 'tun' };
+    case 'lassen': return { art: 'lassen' };
     case 'zappeln': return { art: 'zappeln' };
     case 'glasschlag': return stelle(n.stelle, GLASSPIEL.stellen) && zahl(n.um) ? { art: 'glasschlag', stelle: n.stelle, um: n.um } : null;
     case 'hand':

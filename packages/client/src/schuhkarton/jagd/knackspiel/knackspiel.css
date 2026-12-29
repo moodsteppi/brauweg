@@ -17,6 +17,12 @@
 .skk-stand { display: block; height: 11px; box-sizing: border-box; border: 2.5px solid var(--tinte); border-radius: 9px; background: var(--creme); overflow: hidden; }
 .skk-stand > i { display: block; height: 100%; background: #6fae4e; transform-origin: left; transform: scaleX(0); transition: transform 90ms linear; }
 
+/* Abbrechen sitzt über der Karte, rechts am Daumen und nie auf dem Spiel. Horcht das Alien, soll man ihn sofort finden. */
+.skk-ab { position: absolute; right: 4px; bottom: calc(100% + 9px); cursor: default; }
+.sk .skk .skk-ab button { display: flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 18px 0 13px; border-radius: 99px; font-size: 17px; font-weight: 900; }
+.sk .skk-ab .skj-bild { width: 17px; height: 17px; stroke-width: 7; }
+.sk .skk .skk-ab button[data-ruft], .sk .skk .skk-ab button[data-ruft]:hover:not(:disabled) { min-height: 58px; padding: 0 24px 0 18px; font-size: 21px; color: #fff; background: #a83a1c; animation: skk-ruft 0.32s ease-in-out infinite alternate; }
+
 /* ------------------------------------------------ Schloss, Hebel */
 .skk-verblasst { opacity: 0; animation: skk-verblasst 0.3s ease-out; }
 .skk-hebel { display: grid; grid-template-columns: 1fr 27% 1fr; gap: 8px; height: 100%; }
@@ -84,6 +90,7 @@
 @keyframes skk-gut1 { 40% { scale: 1.02; border-color: #4d8a30; background: #dcedc8; } }
 @keyframes skk-fehler0 { 20%, 60% { translate: -9px 0; } 40%, 80% { translate: 9px 0; } }
 @keyframes skk-fehler1 { 20%, 60% { translate: -9px 0; } 40%, 80% { translate: 9px 0; } }
+@keyframes skk-ruft { to { scale: 1.08; } }
 @keyframes skk-verblasst { from { opacity: 0.9; } }
 @keyframes skk-wischt { from { translate: -6px 0; } to { translate: 26px 0; } }
 @keyframes skk-wackelt { from { translate: -2.5px 0; rotate: -2deg; } to { translate: 2.5px 0; rotate: 2deg; } }

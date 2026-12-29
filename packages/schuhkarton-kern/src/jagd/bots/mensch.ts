@@ -157,7 +157,7 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
   }
 
   /**
-   * Gleich läuft die Schallwelle über ihn hinweg: einen leisen Schritt weg vom Riegel, denn dort hörte sie ihn immer, und stehen bleiben. Im
+   * Gleich läuft die Schallwelle über ihn hinweg: vom Riegel ablassen, denn dort hörte sie ihn immer, und stehen bleiben. Danach macht er weiter. Im
    * Versteck findet sie ihn ohnehin nicht, unten und im Garten hilft Stillhalten nichts.
    */
   function still(b: Bild): boolean {
@@ -166,7 +166,8 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
     if (m.welle?.seit !== w.seit) m.welle = { seit: w.seit, haelt: k.zufall() < st.haeltStill };
     const da = wellenankunft(w, ich);
     if (!m.welle.haelt || k.zeit < da - STILL.vorher || k.zeit > da + HORCHEN.nachsicht + STILL.nachher) return false;
-    if (amWerk(ich.zustand)) laufe(b, -Math.sin(f.winkel) * STILL.schritt, -Math.cos(f.winkel) * STILL.schritt); else steh(b);
+    if (amWerk(ich.zustand)) k.handeln(b.sitz, { art: 'lassen' });
+    steh(b);
     return true;
   }
 

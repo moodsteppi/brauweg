@@ -85,7 +85,7 @@ test('Im Versteck, in der Hand und im Glas meldet sie niemanden', () => {
   }
 });
 
-test('Wer an einem Riegel sitzt, den hört es, auch wenn er den Daumen ruhen lässt; ein leiser Schritt davon weg genügt, nur ein Fehler klingt nach', () => {
+test('Wer an einem Riegel sitzt, den hört es, auch wenn er den Daumen ruhen lässt; abbrechen oder ein leiser Schritt davon weg genügt, auch gleich nach einem Fehler', () => {
   const k = KAESTEN[1]!;
   /** Einer knackt; `tu` läuft in jedem Takt mit der Zeit, bis die Welle da ist. */
   const horcheAmKasten = (tu: (r: Runde, rest: number) => void): number => {
@@ -103,8 +103,11 @@ test('Wer an einem Riegel sitzt, den hört es, auch wenn er den Daumen ruhen lä
   const einmal = (vorher: number, tu: (r: Runde) => void): ((r: Runde, rest: number) => void) => { let schon = false; return (r, rest) => { if (!schon && rest < vorher) { schon = true; tu(r); } }; };
   const weg = (r: Runde): void => { r.handeln(1, { art: 'laufen', x: 0, z: -0.4, springen: false }); r.schritt(); r.handeln(1, { art: 'laufen', x: 0, z: 0, springen: false }); };
   assert.equal(horcheAmKasten(() => {}), 1, 'sitzt nur davor und wartet ab');
-  assert.equal(horcheAmKasten(einmal(0.4, weg)), 0, 'rechtzeitig losgelassen');
-  assert.equal(horcheAmKasten(einmal(HORCHEN.fehler - 0.5, (r) => { fehler(r); weg(r); })), 1, 'Fehler, dann losgelassen: Es scheppert noch nach');
+  const lassen = (r: Runde): void => { assert.ok(r.handeln(1, { art: 'lassen' })); };
+  assert.equal(horcheAmKasten(einmal(0.4, weg)), 0, 'rechtzeitig weggegangen');
+  assert.equal(horcheAmKasten(einmal(0.1, lassen)), 0, 'im letzten Augenblick abgebrochen');
+  assert.equal(horcheAmKasten(einmal(0.4, (r) => { fehler(r); lassen(r); })), 0, 'Fehler, dann abgebrochen');
+  assert.equal(horcheAmKasten(einmal(0.4, (r) => { lassen(r); assert.ok(r.handeln(1, { art: 'tun' })); })), 1, 'abgebrochen und zu früh weitergemacht');
 });
 
 test('Auch wer gerade jemanden aus dem Glas holt, ist zu hören', () => {
@@ -132,7 +135,6 @@ test('Scheppert es am Riegel, erfährt es das Alien ohne Ort, und nur, wenn es i
     const e = r.sichtFuer(0).ereignisse.filter((x) => x.art === 'scheppern');
     assert.equal(e.length, soll);
     if (e[0]) assert.deepEqual(Object.keys(e[0]).sort(), ['art', 'um'], 'kein Ort dabei');
-    assert.ok(f.lautBis >= r.welt.zeit + KNACKEN.sperre);
   }
 });
 

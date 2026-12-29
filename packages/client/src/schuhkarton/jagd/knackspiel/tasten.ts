@@ -4,6 +4,8 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import type { Taste } from './teil';
 
 const PFEILE: Record<string, readonly [taste: Taste, x: number, y: number]> = { ArrowLeft: ['links', -1, 0], ArrowRight: ['rechts', 1, 0], ArrowUp: ['hoch', 0, -1], ArrowDown: ['runter', 0, 1] };
+/** Bricht das Knacken ab. */
+const ABBRECHEN = 'KeyQ';
 /** Was diese Taste auf der Karte bedeutet; undefined: nichts, sie gehört jemand anderem. */
 function tasteFuer(code: string): Taste | undefined {
   if (code === 'Space' || code === 'KeyE') return 'druck';
@@ -15,17 +17,19 @@ function tasteFuer(code: string): Taste | undefined {
  * Tasten auf der Karte. Sie hört vor allen anderen zu und gibt nichts davon weiter: Dieselben Pfeile laufen sonst los und brächen das
  * Knacken ab, die Leertaste spränge, und eine Ziffer täte, was sie in der Anzeige tut. Liefert die Pfeile, die gerade liegen.
  */
-export function useTasten(taste: (t: Taste) => void, lass: () => void): Set<string> {
-  const [unten] = useState(() => new Set<string>()), neu = useRef({ taste, lass });
-  useLayoutEffect(() => { neu.current = { taste, lass }; });
+export function useTasten(taste: (t: Taste) => void, lass: () => void, abbrechen?: () => void): Set<string> {
+  const [unten] = useState(() => new Set<string>()), neu = useRef({ taste, lass, abbrechen });
+  useLayoutEffect(() => { neu.current = { taste, lass, abbrechen }; });
   // Schon mit dem ersten Bild der Karte, nicht erst danach.
   useLayoutEffect(() => {
     const runter = (e: KeyboardEvent): void => {
-      const was = tasteFuer(e.code);
-      if (was === undefined || e.ctrlKey || e.metaKey || e.altKey || (e.target instanceof HTMLElement && e.target.closest('[role=dialog]'))) return;
+      const ab = e.code === ABBRECHEN && neu.current.abbrechen, was = tasteFuer(e.code);
+      if ((was === undefined && !ab) || e.ctrlKey || e.metaKey || e.altKey || (e.target instanceof HTMLElement && e.target.closest('[role=dialog]'))) return;
       e.preventDefault();
       e.stopImmediatePropagation();
       if (e.repeat) return;
+      if (ab) { ab(); return; }
+      if (was === undefined) return;
       if (PFEILE[e.code]) unten.add(e.code);
       neu.current.taste(was);
     };

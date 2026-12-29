@@ -152,7 +152,7 @@ function MenschSeite({ danachSpiel, onNochmal, onFertig }: Seite): ReactNode {
         onPointerUp={(e) => { if (eingabe.current.stick?.id === e.pointerId) eingabe.current.stick = null; }}>
         <MenschBuehne u={u} kamera={kamera} ziel={lauf.ziel} />
       </div>
-      {stelle && <Knackspiel stelle={stelle} zeit={zeit} schicke={knacke} onWeg={laufeWeg} />}
+      {stelle && <Knackspiel stelle={stelle} zeit={zeit} schicke={knacke} onWeg={laufeWeg} onAbbrechen={() => u.lasse()} />}
       {!u.ausgang && !stelle && (
         <div className="skj-ebene">
           {!mitFinger && <Stickbild dx={stick?.dx ?? 0} dy={stick?.dy ?? 0} />}

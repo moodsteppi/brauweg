@@ -111,7 +111,7 @@ export default {
   // It is listening: what to do right now, in big letters
   'schuhkarton.jagd.horcht.gleich': 'It’s listening! Get ready to stop!',
   'schuhkarton.jagd.horcht.jetzt': 'Stand still!',
-  'schuhkarton.jagd.horcht.finger': 'Step away and keep still!',
+  'schuhkarton.jagd.horcht.finger': 'Stop and keep still!',
   'schuhkarton.jagd.horcht.laut': 'Or it will hear you!',
   'schuhkarton.jagd.horcht.still': 'Good. Don’t move.',
   'schuhkarton.jagd.horcht.gut': 'Phew, not heard!',
@@ -171,7 +171,7 @@ export default {
   'schuhkarton.jagd.anleitung.alien': 'Catch most of them!',
   'schuhkarton.jagd.anleitung.mensch.1': 'Pick the boxes. There are keys inside.',
   'schuhkarton.jagd.anleitung.mensch.2': 'Hide! Or jump into a hole and run on under the house.',
-  'schuhkarton.jagd.anleitung.mensch.3': 'Noise gives you away! If it listens: let go, stand still.',
+  'schuhkarton.jagd.anleitung.mensch.3': 'Noise gives you away! If it listens: stop and stand still.',
   'schuhkarton.jagd.anleitung.mensch.4': 'Only three exits can be opened. Find them and the right tool!',
   'schuhkarton.jagd.anleitung.mensch.5': 'Got everything? To the exit, over the hedges, through the gate!',
   'schuhkarton.jagd.anleitung.alien.1': 'Listen! You hear moving and working. Glowing edge? Noise came from there.',

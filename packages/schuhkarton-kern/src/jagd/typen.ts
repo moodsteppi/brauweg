@@ -323,7 +323,7 @@ export interface Mensch extends Lauffigur {
   verdeckt: boolean;
   /** In eine Lache getreten: So viele Tritte sind noch satt, 0 = sauber. */
   sohle: number;
-  /** So lange klingt nach, was er angestellt hat (Fehler am Riegel, Streich, Krachmacher): Eine Schallwelle findet ihn dann, auch wenn er steht. */
+  /** So lange klingt nach, was er angestellt hat (Streich, Krachmacher): Eine Schallwelle findet ihn dann, auch wenn er steht. */
   lautBis: number;
 }
 
@@ -548,6 +548,8 @@ export type MenschAktion =
   | { art: 'laufen'; x: number; z: number; springen: boolean; zieht?: boolean; folge?: number }
   /** Der große Knopf: befreien, knacken, hindurch. Ein Druck genügt. */
   | { art: 'tun' }
+  /** Vom Riegel oder Glas ablassen, ohne einen Schritt zu tun. Ab da ist man still; am Riegel bleibt, was geschafft ist. */
+  | { art: 'lassen' }
   | { art: 'zappeln' }
   /** Im Glas auf eine Stelle geschlagen. `um` wie bei KnackZug. */
   | { art: 'glasschlag'; stelle: number; um: number }

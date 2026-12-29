@@ -94,19 +94,21 @@ hier sind zum Nachlesen; weichen sie ab, gilt der Code.
 
 | Menschen | Kästchen mit Schlüssel | davon nötig | Riegel je Kästchen | Riegel je Ausgang |
 | --- | --- | --- | --- | --- |
-| 1 | 6 | 3 | 2 | 1 |
-| 2 | 7 | 5 | 2 | 2 |
-| 3 | 9 | 7 | 2 | 3 |
-| 4 | 9 | 8 | 3 | 4 |
-| 5 | 9 | 8 | 4 | 5 |
+| 1 | 6 | 3 | 3 | 1 |
+| 2 | 7 | 5 | 3 | 2 |
+| 3 | 9 | 7 | 3 | 3 |
+| 4 | 9 | 7 | 4 | 4 |
+| 5 | 9 | 7 | 4 | 5 |
 
 Wer allein ist, muss alles selbst ablaufen und braucht deshalb weniger Schlüssel; an den Ausgängen sind es weniger Riegel als früher, weil das Suchen dazugekommen ist.
-Mehr als neun Kästchen gibt es nicht. Zu viert und zu fünft hat deshalb jedes mehr Riegel, und mehrere knacken zusammen an einem.
+Mehr als neun Kästchen gibt es nicht. Zu viert und zu fünft hat deshalb jedes einen Riegel mehr, und mehrere knacken zusammen an einem.
+Drei bis vier Spiele je Kästchen heißt: Meist horcht das Alien einmal dazwischen. Dann bricht man ab und macht danach weiter.
 
 ### Knacken
 
 Wer am Kästchen, am Ausgang oder am besetzten Glas den großen Knopf drückt, bekommt ein kurzes Geschicklichkeitsspiel, je Riegel eins.
-Weglaufen bricht ab, was geschafft ist, bleibt. Alle, die daran arbeiten, zählen zusammen, jede Person mit ihrer eigenen Aufgabe.
+**Abbrechen** geht jederzeit, mit dem Knopf über der Karte (am PC Q) oder durch Weglaufen; was geschafft ist, bleibt. Mit dem Knopf (`{ art: 'lassen' }`) steht man
+im selben Augenblick still davor und ist nicht mehr zu hören. Solange eine Schallwelle unterwegs ist, wird er groß und rot. Alle, die daran arbeiten, zählen zusammen, jede Person mit ihrer eigenen Aufgabe.
 Am selben Kästchen oder Ausgang bekommt niemand dasselbe Spiel zweimal.
 
 | Spiel | Aufgabe | Fehler |
@@ -123,7 +125,7 @@ Am selben Kästchen oder Ausgang bekommt niemand dasselbe Spiel zweimal.
 - **Jedes Spiel hat seine eigene Bewegung**, keine kommt zweimal vor: Zeitpunkt treffen, rubbeln, Reihenfolge sehen, führen, suchen, merken,
   ausgleichen. Wer eines dazunimmt, prüft das zuerst. Eines dauert einen geübten Menschen zwei bis dreieinhalb Sekunden; länger ist
   niemand vor der Hand sicher.
-- Ein Fehler sperrt 0,7 s, gerechnet ab dem Fehler auf dem eigenen Bildschirm, und **scheppert**: Das hört das Alien, erfährt aber nicht, wo. Wer weiterknackt, ist beim Horchen ohnehin zu hören; nach einem Fehler hilft auch Weggehen erst nach 2,5 s.
+- Ein Fehler sperrt 0,7 s, gerechnet ab dem Fehler auf dem eigenen Bildschirm, und **scheppert**: Das hört das Alien, erfährt aber nicht, wo. Wer weiterknackt, ist beim Horchen ohnehin zu hören; wer abbricht, ist sofort still, auch gleich nach einem Fehler.
 - Wer im Glas sitzt, hilft am Hebel mit, sobald außen jemand anfasst.
 
 ### Verstecken
@@ -181,11 +183,11 @@ danach 1,5 s laut, eine Schallwelle fände einen also auch im Stehen.
   Stelle, an der er da war: im Bild als Ringe auf dem Boden, sonst als Gesicht mit Pfeil am Rand, jeweils in seiner Farbe, 3 s lang.
   - **Dagegen hilft:** stillhalten, schleichen (bis 2,7 von 4,8 m/s), in einem Versteck stecken, im Mauseloch sein. **Unter dem Boden hilft nichts:** Dort spürt es jeden, auch wer
     stillhält. Auch wer in der Luft ist, wird gehört.
-  - **Arbeit hört es immer** (`amWerk` in `jagd/horchen.ts`): Wer an einem Kästchen, einem Ausgang oder einem Glas sitzt, wird gefunden, auch wenn er gerade nichts antippt. Da hilft nur, einen
-    Schritt wegzugehen und stillzuhalten; was schon geknackt ist, bleibt. Nach einem Streich ist man 3 s lang zu hören, nach einem Fehler am Schloss 2,5 s.
-    Computergegner lassen deshalb los, sobald es klopft, und machen danach weiter.
+  - **Arbeit hört es immer** (`amWerk` in `jagd/horchen.ts`): Wer an einem Kästchen, einem Ausgang oder einem Glas sitzt, wird gefunden, auch wenn er gerade nichts antippt. Da hilft nur,
+    abzubrechen und stillzuhalten; was schon geknackt ist, bleibt. Nach einem Streich ist man 3 s lang zu hören, auch wer danach stillhält.
+    Computergegner brechen deshalb ab, kurz bevor die Welle da ist, und machen danach weiter.
   - **Die Menschen sehen und hören die Wellen kommen.** Erst steht da, dass es horcht, höchstens 1,1 s vor der großen „Stehen bleiben!“, groß und am
-    ganzen Bildrand: rot, solange man sich rührt, grün, sobald man steht. Wer gerade arbeitet, liest sofort „Schritt weg und stillhalten!“. Danach steht da, ob es gut ging. 0,2 s verzeiht das Spiel für Leitung und Daumen.
+    ganzen Bildrand: rot, solange man sich rührt, grün, sobald man steht. Wer gerade arbeitet, liest sofort „Abbrechen und stillhalten!“, und der Knopf dafür drängt. Danach steht da, ob es gut ging. 0,2 s verzeiht das Spiel für Leitung und Daumen.
   - Sonst erfährt das Alien über niemanden etwas, den es nicht sieht, außer im Garten. Dauerhafte Pfeile im Haus gibt es nicht mehr: Vor ihnen war niemand versteckt.
 - **Greifen: einmal tippen.** Gemeint ist, wer im Umkreis von 1,7 m um den Finger am nächsten steht. Die Hand schießt hin, holt 0,45 s aus,
   für alle zu sehen, und zielt dorthin, wo er dann wäre: Wer steht oder geradeaus rennt, hängt also darin. Entkommen kann, wer beim Schatten
@@ -527,7 +529,7 @@ Grenze ist der Sinn der Anzeige. Alles gilt hochkant wie quer, auch die Minispie
 | Mensch tut (hindurch, knacken, befreien, zappeln, ziehen, Streich) | großer Knopf | E |
 | Mensch klettert | gegen die Hecke laufen, dabei im Takt auf den großen Knopf; springen heißt loslassen | ebenso, der große Knopf ist E |
 | Mensch schaut auf die Karte | die kleine Karte antippen | M |
-| Knackspiel | auf der Karte tippen, ziehen oder halten | ebenso mit der Maus; Tasten stehen in `jagd/knackspiel/` |
+| Knackspiel | auf der Karte tippen, ziehen oder halten; „Abbrechen“ darüber | ebenso mit der Maus, Q bricht ab; Tasten stehen in `jagd/knackspiel/` |
 | Spiel im Glas | die Stelle antippen, wenn der Ring zu ist | ebenso, oder Leertaste |
 | Alien führt die Hand, mit **Finger** oder Maus (voreingestellt) | Finger ziehen, die Hand liegt genau darunter und ist durchsichtig | Maus |
 | … mit **Stick** oder Tasten | linker Daumen schiebt sie, wie ein Mensch läuft; getippt wird, wie sonst auch, irgendwo | WASD oder Pfeile, Umschalt für langsam; geklickt wird wie sonst |

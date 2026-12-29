@@ -53,8 +53,8 @@ export const KNACKEN_BOT = {
   /** Wippe: So weit denkt er voraus, und so nah an der Mitte lässt er los. */
   voraus: 0.3, ruhig: 0.1,
 } as const;
-/** Eine Schallwelle: So lange vorher bleibt er stehen, und so lange danach rührt er sich noch nicht. `schritt`: So weit drückt er den Stick, um einen Riegel loszulassen, und das ist leise. */
-export const STILL = { vorher: 0.35, nachher: 0.3, schritt: 0.4 } as const;
+/** Eine Schallwelle: So lange vorher bleibt er stehen, und so lange danach rührt er sich noch nicht. */
+export const STILL = { vorher: 0.35, nachher: 0.3 } as const;
 
 export interface AlienStaerke {
   /** Vom Entschluss bis zum Druck. */
