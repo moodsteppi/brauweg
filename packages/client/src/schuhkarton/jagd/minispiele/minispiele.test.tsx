@@ -1,4 +1,7 @@
-/** Die Minispiele mit dem Finger gespielt, gegen eine echte Runde, quer und hochkant. Die Bühne liegt hier 1 : 1 im Bild. */
+/**
+ * Die Minispiele mit dem Finger gespielt, gegen eine echte Runde, quer und hochkant. Jeder Finger geht den ganzen Weg: von einem Punkt auf dem
+ * Bildschirm eines Handys durch die Kamera auf das Werkfeld in der Welt.
+ */
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,6 +15,7 @@ import { wackelt } from '@brauweg/schuhkarton-kern/jagd/spiele/teller';
 import type { Aktion, PflichtSicht, PflichtStufe, SpielArt, SpielSicht, SpielZug } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { DT, SPIEL, SPIELE, STOERT, WEG } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import type { BufferGeometry, Mesh, ShaderMaterial } from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import jagdDe from '../../../i18n/de/schuhkarton-jagd';
@@ -22,6 +26,10 @@ import { setzeGeraet, vergissGeraet } from '../eingabe/geraet';
 import { verbindeGeraete } from '../eingabe/geraete';
 import { Probepad } from '../eingabe/padprobe';
 import type { Padknopf } from '../eingabe/padwerte';
+import { ARM } from '../werkfeld/hand';
+import { durchblick, type Durchblick } from '../werkfeld/lage';
+import { JE, type Teil } from '../werkfeld/modell';
+import type { Werkfeld } from '../werkfeld/werkfeld';
 import { QUERFELD, aufBuehne, feldFuer, type Feld, type Ort } from './Buehne';
 import { Minispiel } from './Minispiel';
 
@@ -38,7 +46,7 @@ class Tisch {
   private readonly neu: (e: React.ReactElement) => void;
   private jetzige: Aktion[] = [];
   constructor(readonly art: SpielArt, ab: PflichtStufe = 'weg', private readonly leitung = 0, anpfiff = false) {
-    feld = feldFuer(art, hochkant);
+    feld = feldFuer(art, hochkant); blick = durchblick(art, bild().width / bild().height);
     // Jede Runde beginnt mitten in einer Aufgabe, und da ist noch nichts kaputt.
     const merke = `${art}-${anpfiff}`;
     let startwert = runden.get(merke) ?? 0;
@@ -64,7 +72,7 @@ class Tisch {
   private bild(): React.ReactElement {
     this.sichten.push(structuredClone(this.r.sichtFuer(0, this.r.letztesEreignis)));
     const s = this.sichten[Math.max(0, this.sichten.length - 1 - this.leitung)]!;
-    return <Minispiel pflicht={s.alien.pflicht} pannen={s.alien.pannen} zeit={s.zeit} tu={(a) => { this.getan.push(a); this.jetzige.push(a); }} />;
+    return <Minispiel pflicht={s.alien.pflicht} pannen={s.alien.pannen} zeit={s.zeit} haenge={haenge} tu={(a) => { this.getan.push(a); this.jetzige.push(a); }} />;
   }
   takt(n = 1): void {
     for (let i = 0; i < n; i++) {
@@ -90,7 +98,9 @@ class Tisch {
 /** Auf dem Bildschirm ist es geschafft. Beim Server gilt es erst ab `WEG.schnellstens`. */
 const geschafft = (): boolean => document.querySelector('.skm-kopf[data-fertig]') !== null;
 const flaeche = (): Element => document.querySelector('.skm-finger')!;
-const an = (o: Ort, mehr = {}): object => ({ clientX: o.x, clientY: o.y, pointerId: 1, button: 0, ...mehr });
+/** Das Bild eines Handys, links eine Kerbe. */
+const bild = (): { left: number; top: number; width: number; height: number } => (hochkant ? { left: 0, top: 0, width: 390, height: 844 } : { left: 47, top: 0, width: 797, height: 390 });
+const an = (o: Ort, mehr = {}): object => { const s = blick.zumSchirm(o), r = bild(); return { clientX: r.left + s.x * r.width, clientY: r.top + s.y * r.height, pointerId: 1, button: 0, ...mehr }; };
 const runter = (o: Ort, mehr = {}): void => { fireEvent.pointerDown(flaeche(), an(o, mehr)); };
 const zieh = (o: Ort, mehr = {}): void => { fireEvent.pointerMove(flaeche(), an(o, mehr)); };
 const hoch = (o: Ort, mehr = {}): void => { fireEvent.pointerUp(flaeche(), an(o, mehr)); };
@@ -99,7 +109,10 @@ const MAUS = { pointerType: 'mouse' };
 const taste = (code: string): void => { fireEvent.keyDown(window, { code }); fireEvent.keyUp(window, { code }); };
 
 /** Hält jemand das Handy hochkant? Danach richten sich alle Stellen hier unten. */
-let hochkant = false, feld: Feld = QUERFELD;
+let hochkant = false, feld: Feld = QUERFELD, blick: Durchblick, werk: Werkfeld | null = null;
+const haenge = (w: Werkfeld | null): void => { werk = w; };
+/** Was von diesen Teilen gerade in der Welt zu sehen ist, und wo. */
+const stehen = (name: string): NonNullable<Teil['ort']>[] => werk!.alle(name).flatMap((e) => e.ort ?? []);
 const KANNE: Ort = { x: 250, y: 150 };
 const fliegeBei = (a: { x: number; y: number }): Ort => (hochkant ? { x: 195 + a.x * 330, y: -20 + a.y * 420 } : { x: 120 + a.x * 480, y: 58 + a.y * 294 });
 const imTopf = (w: number, weite = 70): Ort => ({ x: 360 + Math.cos(w) * weite, y: 206 + Math.sin(w) * weite });
@@ -173,6 +186,8 @@ function guterZug(t: Tisch): void {
     case 'schalter': tippe(schalter(schalterLoesung(t.aufgabe('schalter').an)[0]!));
   }
 }
+/** Wo der Lichtkegel gerade steht. */
+const kegel = (): Ort => { const { x, y } = (werk!.gruppe.getObjectByName('nacht') as Mesh<BufferGeometry, ShaderMaterial>).material.uniforms.uWo!.value as Ort; return { x: x / JE, y: -y / JE }; };
 /** Schiebt den Korb unter das Buch, das auf dem Bildschirm als nächstes unten ankommt. */
 function zieheKorb(t: Tisch, daneben = false): void {
   const x = t.eigen.aufgabe?.art === 'buecher' ? t.eigen.aufgabe.plan.find((b) => b.landet > t.schirm)?.x ?? 0.5 : 0.5;
@@ -183,7 +198,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['performance', 'requestAnimationFrame', 'cancelAnimationFrame', 'setTimeout', 'clearTimeout', 'Date'] });
   hochkant = false;
   vi.stubGlobal('matchMedia', () => ({ matches: hochkant, addEventListener: () => undefined, removeEventListener: () => undefined }));
-  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(() => ({ left: feld.x, top: feld.y, width: feld.b, height: feld.h }) as DOMRect);
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(() => bild() as DOMRect);
 });
 afterEach(async () => {
   cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers();
@@ -222,11 +237,11 @@ describe.each(SPIELE)('%s', (art) => {
   });
   it('zeigt vorher, wie es geht, und hört auf, sobald man selbst anfängt', () => {
     const t = new Tisch(art);
-    const ringe = (): string[] => { const r: string[] = []; for (let i = 0; i < 60; i++) { t.takt(); r.push(document.querySelector<SVGGElement>('.skm-ring')!.style.opacity); } return r; };
-    expect(ringe()).toContain('1');
+    const ringe = (): number => { let r = 0; for (let i = 0; i < 60; i++) { t.takt(); r += stehen('ring').length; } return r; };
+    expect(ringe()).toBeGreaterThan(0);
     runter({ x: 5, y: 5 }); hoch({ x: 5, y: 5 });
     t.sekunden(1);
-    expect(ringe()).not.toContain('1');
+    expect(ringe()).toBe(0);
   });
 
   it('nimmt außerhalb von „weg“ nichts an', () => {
@@ -318,7 +333,7 @@ describe('Der Ruf, wenn etwas danebenging', () => {
     gebrummt.mockClear();
     tu(t);
     expect([ruf(), mal()]).toEqual([(jagdDe as Record<string, string>)[`schuhkarton.jagd.patzer.${wort}`], '1']);
-    expect(document.querySelector('.skm-ruettel')!.getAttribute('data-fehler')).toBe('a');
+    expect(document.querySelector('.skm-warnrand')!.getAttribute('data-fehler')).toBe('1');
     // Der Fehler kommt auch noch vom Server. Das ist derselbe.
     t.sekunden(0.3);
     expect(gebrummt.mock.calls.filter(([m]) => Array.isArray(m) && m.join() === '12,50,12')).toHaveLength(1);
@@ -381,17 +396,17 @@ describe('Spiele, deren ganze Aufgabe schon da ist', () => {
   it('Rohr: Es dreht sich sofort, und jede Taste zählt, auch wenn noch keine bestätigt ist', () => {
     const t = new Tisch('rohr', 'weg', 3);
     t.sekunden(0.5);
-    const letztes = structuredClone(t.aufgabe('rohr').teile[5]!), dreht = (): string => document.querySelectorAll<SVGGElement>('.skm-dreht')[5]!.style.transform, vorher = dreht();
+    const letztes = structuredClone(t.aufgabe('rohr').teile[5]!), dreht = (): number => stehen('rohrstueck')[5]!.dreh!, vorher = dreht();
     tippe(rohr(letztes));
     act(() => { vi.advanceTimersByTime(20); });
     expect(dreht()).not.toBe(vorher);
     tippe(rohr(letztes)); tippe(rohr(letztes));
-    act(() => { vi.advanceTimersByTime(20); });
-    expect(dreht()).toBe(`rotate(${letztes.dreh * 90 + 270}deg)`);
+    act(() => { vi.advanceTimersByTime(400); });
+    expect(dreht()).toBeCloseTo(letztes.dreh * 90 + 270, 0);
     expect(t.zuege('rohr')).toHaveLength(3);
     t.takt(10);
     expect(t.aufgabe('rohr').teile[5]!.dreh).toBe((letztes.dreh + 3) % 4);
-    expect(dreht()).toBe(`rotate(${letztes.dreh * 90 + 270}deg)`);
+    expect(dreht()).toBeCloseTo(letztes.dreh * 90 + 270, 0);
   });
   it('Rohr: Mauer ist kein Rohr, und Tasten wählen und drehen', () => {
     const t = new Tisch('rohr');
@@ -400,7 +415,7 @@ describe('Spiele, deren ganze Aufgabe schon da ist', () => {
     for (let spalte = 0; spalte < 3; spalte++) for (let zeile = 0; zeile < 3; zeile++) if (!teile.some((e) => e.spalte === spalte && e.zeile === zeile)) tippe(rohr({ spalte, zeile }));
     expect(t.zuege('rohr')).toEqual([]);
     for (let i = 0; i < 40 && !geschafft(); i++) {
-      const jetzige = t.aufgabe('rohr'), dran = jetzige.teile[jetzige.voll]!, wahl = (): Ort => { const [, x, y] = /translate\((.+?) (.+?)\)/.exec(document.querySelector('path[stroke-width="8"]')?.getAttribute('transform') ?? '') ?? []; return { x: Number(x), y: Number(y) }; };
+      const jetzige = t.aufgabe('rohr'), dran = jetzige.teile[jetzige.voll]!, wahl = (): Ort => stehen('wahl')[0]!;
       taste('Space');
       t.takt(2);
       if (geschafft()) break;
@@ -480,9 +495,10 @@ describe('Spiele, deren ganze Aufgabe schon da ist', () => {
     const a = t.aufgabe('teller'), ruhig = a.faellt.indexOf(Math.max(...a.faellt));
     tippe(teller(ruhig));
     expect(t.warnt).toBe(true);
-    const lage = (): string[] => [...document.querySelectorAll('.skm-streif')].map((e) => e.getAttribute('stroke-dashoffset')!);
+    const lage = (): number[] => stehen('teller').map((e) => e.wende!);
     act(() => { vi.advanceTimersByTime(20); });
     const vorher = lage();
+    expect(vorher).toHaveLength(4);
     t.sekunden(0.5);
     expect(lage()).toEqual(vorher);
     expect(zaehleFehler(t, 0.6)).toEqual({ gezeigt: 0, dort: 0 });
@@ -520,7 +536,8 @@ describe('Spiele, deren ganze Aufgabe schon da ist', () => {
       const x = 0.5 + 0.3 * Math.sin(i / 3);
       zieh(korb(x));
       act(() => { vi.advanceTimersByTime(17); });
-      expect(document.querySelector('.skm-bild')).not.toBeNull();
+      // Nach einem verpassten Buch schüttelt er sich.
+      if (!t.warnt) expect(stehen('korb')[0]!.x).toBeCloseTo(korb(x).x, 5);
       t.takt();
     }
     const zuege = t.zuege('buecher').slice(vorher), plan = SPIEL.buecher.anzahl;
@@ -551,16 +568,16 @@ describe('Spiele, deren ganze Aufgabe schon da ist', () => {
     hochkant = wie === 'hochkant';
     const t = new Tisch('lampe', 'weg', 2);
     t.sekunden(0.5);
-    const s = t.aufgabe('lampe').sicherungen, wo = sicherung(s[0]!), kegel = (): string => document.querySelector('.skm-nacht > g')!.getAttribute('transform')!;
+    const s = t.aufgabe('lampe').sicherungen, wo = sicherung(s[0]!);
     leuchte(wo);
     expect(t.zuege('lampe')).toEqual([]);
     t.sekunden(0.5);
     const vorher = kegel();
-    expect(vorher).toBe(`translate(${wo.x.toFixed(1)} ${wo.y.toFixed(1)})`);
+    expect(Math.hypot(vorher.x - wo.x, vorher.y - wo.y)).toBeLessThan(0.5);
     tippe(wo);
     expect(t.punkte).toBe(1);
     t.sekunden(0.4);
-    expect(kegel()).toBe(vorher);
+    expect(Math.hypot(kegel().x - vorher.x, kegel().y - vorher.y)).toBeLessThan(0.01);
     expect(t.aufgabe('lampe').drin).toEqual([true, false, false]);
     const [zug] = t.zuege('lampe');
     expect([zug!.nr, zug!.lang, zug!.kurz].map((x) => Math.round(x * 100))).toEqual([0, Math.round(s[0]!.lang * 100), Math.round(s[0]!.kurz * 100)]);
@@ -583,7 +600,8 @@ describe('Spiele, deren ganze Aufgabe schon da ist', () => {
   it('Schalter: Jeder legt seine Nachbarn mit um, die Ziffern gehen auch, und weniger Licht als vorher ist kein Fehler', () => {
     const t = new Tisch('schalter', 'weg', 3);
     t.sekunden(0.5);
-    const an = (): boolean[] => [...document.querySelectorAll('[data-schalter]')].map((e) => (e as SVGElement).dataset.an !== undefined), vorher = an();
+    // Je Schalter zwei Hebel, einer an und einer aus; zu sehen ist immer nur einer.
+    const an = (): boolean[] => { act(() => { vi.advanceTimersByTime(300); }); return [0, 1, 2, 3].map((nr) => { const [a, b] = werk!.alle('birne').slice(2 * nr, 2 * nr + 2) as [Teil, Teil]; expect((a.ort === null) !== (b.ort === null)).toBe(true); return a.ort !== null; }); }, vorher = an();
     tippe(schalter(1));
     expect(an()).toEqual(vorher.map((x, i) => (i <= 2 ? !x : x)));
     taste('Digit4');
@@ -596,13 +614,17 @@ describe('Spiele, deren ganze Aufgabe schon da ist', () => {
     tippe({ x: 5, y: 5 });
     expect(t.zuege('schalter')).toHaveLength(2);
   });
-  it('Lampe: Was im Licht liegt, verrät sonst nichts: Alle liegen in der Nacht unter dem Ring', () => {
+  it('Lampe: Was nicht im Licht liegt, verrät die Welt nicht: Es ist gar nicht da', () => {
     const t = new Tisch('lampe');
     t.sekunden(0.5);
-    const nacht = document.querySelector('.skm-nacht')!;
-    expect(document.querySelectorAll('[data-sicherung]')).toHaveLength(3);
-    for (const s of document.querySelectorAll('[data-sicherung]')) expect(s.compareDocumentPosition(nacht) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(nacht.querySelectorAll('g')).toHaveLength(1);
+    const orte = t.aufgabe('lampe').sicherungen.map(sicherung);
+    for (const ecke of [{ x: 40, y: 40 }, { x: 680, y: 320 }, { x: 360, y: 180 }, orte[0]!, orte[1]!]) {
+      zieh(ecke, MAUS); t.takt(2);
+      const k = kegel(), nah = orte.filter((o) => Math.hypot(o.x - k.x, o.y - k.y) < 60).length, weit = orte.filter((o) => Math.hypot(o.x - k.x, o.y - k.y) < 160).length;
+      expect(stehen('sicherung').length).toBeGreaterThanOrEqual(nah);
+      expect(stehen('sicherung').length).toBeLessThanOrEqual(weit);
+      expect(stehen('ruf')).toHaveLength(stehen('sicherung').length);
+    }
   });
 });
 
@@ -628,25 +650,23 @@ it.each(['kabel', 'socken'] as const)('%s: Fällt der letzte Zug mit dem Weggehe
   t.takt(4);
   expect(document.querySelector<HTMLElement>('.skm')!.dataset.stufe).toBe('kommt');
   expect(t.punkte).toBe(4);
-  expect(document.querySelectorAll(art === 'kabel' ? '.skm-steckt' : '.skm-socke[data-weg]')).toHaveLength(art === 'kabel' ? 4 : 8);
+  t.sekunden(0.6);
+  if (art === 'kabel') expect(stehen('stecker').map((s) => Math.round(s.x))).toEqual([0, 1, 2, 3].map(() => Math.round(stehen('stecker')[0]!.x)));
+  else expect(stehen('socke')).toHaveLength(1);
 });
 
 describe('Rahmen', () => {
-  it('die Karte geht dort auf, wo es kaputt ist, und geht dorthin zurück; ein Rand vom Haus bleibt immer zu sehen', () => {
-    const pflicht: PflichtSicht = { stufe: 'geht', spiel: 'kabel' }, pannen = [{ spiel: 'kabel' as const, seit: 0 }], vorgabe = { pflicht: { ...pflicht, eigen: { aufgabe: null, sperre: 0, fertig: false } as never }, pannen, zeit: 0, tu: () => undefined };
-    const { rerender } = render(<Minispiel {...vorgabe} von={{ x: 0.82, y: 0.3 }} />), karte = (): CSSStyleDeclaration => document.querySelector<HTMLElement>('.skm-karte')!.style;
-    expect([karte().getPropertyValue('--skm-x'), karte().getPropertyValue('--skm-y')]).toEqual(['82%', '30%']);
-    // Das Haus steht dahinter still; käme später eine andere Stelle, spränge die Karte.
-    rerender(<Minispiel {...vorgabe} von={{ x: 0.1, y: 1.4 }} />);
-    expect(karte().getPropertyValue('--skm-x')).toBe('82%');
-    // Auch zurück geht sie dorthin, obwohl die Kamera dann schon wieder losfliegt.
-    rerender(<Minispiel {...vorgabe} pflicht={{ ...vorgabe.pflicht, stufe: 'kommt' }} von={null} fliegt />);
-    expect([karte().getPropertyValue('--skm-x'), document.querySelector('.skm')!.hasAttribute('data-zu')]).toEqual(['82%', false]);
+  it('davor liegt keine Karte und kein Schleier: Außer der schmalen Leiste ist alles Welt', () => {
+    new Tisch('kabel');
+    const skm = document.querySelector('.skm')!;
+    expect([...skm.children].map((e) => e.className)).toEqual(['skm-finger', 'skm-leiste']);
+    expect([...document.querySelector('.skm-leiste')!.children].map((e) => e.classList[0])).toEqual(['skm-warnrand', 'skm-kopf', 'skj-patzer', 'skm-weg']);
+    // Auf dem Glas stehen nur Tasten, und beim Spielen mit dem Finger nicht einmal die.
+    expect(document.querySelector('.skm-glas')!.innerHTML).toBe('');
     const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'minispiele.css'), 'utf8');
-    expect(css).toMatch(/\.skm-karte \{[^}]*transform-origin: var\(--skm-x, 50%\) var\(--skm-y, 50%\)/);
-    expect(css).not.toMatch(/rotateY|perspective/);
+    expect(css).not.toMatch(/skm-karte|skm-aufgehen|skm-zugehen/);
   });
-  it('solange die Kamera noch hinfliegt, ist von der Karte nichts da; mit der Ankunft geht sie von vorn auf, auch mitten im Spiel', () => {
+  it('solange die Kamera noch hinfliegt, zählt kein Finger, und die Leiste fehlt; mit der Ankunft kommt sie, auch mitten im Spiel', () => {
     const vorgabe = (stufe: PflichtStufe, zeit: number) => ({ pflicht: { stufe, spiel: 'kabel' as const, eigen: { aufgabe: null, sperre: 0, fertig: false, seit: 10, nr: 0 } as never }, pannen: [{ spiel: 'kabel' as const, seit: 0 }], zeit, tu: () => undefined });
     const skm = (): HTMLElement => document.querySelector<HTMLElement>('.skm')!, ab = (): string => skm().style.getPropertyValue('--skm-ab');
     for (const [stufe, danach] of [['geht', 'weg'], ['weg', 'weg']] as const) {
@@ -654,18 +674,30 @@ describe('Rahmen', () => {
       expect([skm().hasAttribute('data-zu'), ab()]).toEqual([true, '']);
       rerender(<Minispiel {...vorgabe(stufe, 11)} fliegt />);
       expect(skm().hasAttribute('data-zu')).toBe(true);
-      rerender(<Minispiel {...vorgabe(stufe, 11.1)} von={{ x: 0.5, y: 0.52 }} />);
-      expect([skm().hasAttribute('data-zu'), ab(), document.querySelector<HTMLElement>('.skm-karte')!.style.getPropertyValue('--skm-y')]).toEqual([false, '0s', '52%']);
-      // Danach steht das fest: Mit einer anderen Zahl finge die Bewegung von vorn an.
-      rerender(<Minispiel {...vorgabe(danach, 14)} von={{ x: 0.5, y: 0.52 }} />);
+      rerender(<Minispiel {...vorgabe(stufe, 11.1)} />);
+      expect([skm().hasAttribute('data-zu'), ab()]).toEqual([false, '0s']);
+      // Danach steht das fest: Mit einer anderen Zahl finge die Bewegung von vorn an. Auch der Heimflug nimmt sie nicht weg.
+      rerender(<Minispiel {...vorgabe(danach, 14)} />);
       expect(ab()).toBe('0s');
+      rerender(<Minispiel {...vorgabe('kommt', 15)} fliegt />);
+      expect([skm().hasAttribute('data-zu'), ab()]).toEqual([false, '0s']);
       cleanup();
     }
-    const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'minispiele.css'), 'utf8');
-    expect(css).toMatch(/\.skm\[data-zu\] \{ visibility: hidden/);
-    expect(css).toMatch(/\.skm-karte \{ animation: skm-aufgehen 0\.4s [^;]*var\(--skm-ab, 0s\) both/);
+    expect(readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'minispiele.css'), 'utf8')).toMatch(/\.skm\[data-zu\][^{]*\{ visibility: hidden/);
   });
-  it('wer mitten im Spiel zuschaltet und nichts zu fliegen hat, sieht sie offen', () => {
+  it('die Teile stehen schon auf dem Hinflug da, und beim Wechsel zwischen quer und hochkant werden sie neu gebaut', () => {
+    const alle: (Werkfeld | null)[] = [], merke = (w: Werkfeld | null): void => { alle.push(w); };
+    const vorgabe = { pflicht: { stufe: 'geht' as const, spiel: 'kabel' as const, eigen: { aufgabe: null, sperre: 0, fertig: false, seit: 10, nr: 0 } as never }, pannen: [], zeit: 10, tu: () => undefined, haenge: merke };
+    const { unmount } = render(<Minispiel {...vorgabe} fliegt />);
+    expect([alle.length, alle[0]!.hoch, alle[0]!.alle('hand').length]).toEqual([1, false, 1]);
+    unmount();
+    // Danach hängt nichts mehr in der Welt, und die Grafikkarte bekommt alles zurück.
+    expect([alle.length, alle[1], alle[0]!.gruppe.children.length]).toEqual([2, null, 0]);
+    hochkant = true;
+    render(<Minispiel {...vorgabe} fliegt />);
+    expect(alle.at(-1)!.hoch).toBe(true);
+  });
+  it('wer mitten im Spiel zuschaltet und nichts zu fliegen hat, sieht die Leiste gleich', () => {
     new Tisch('kabel', 'weg');
     expect([document.querySelector('.skm')!.hasAttribute('data-zu'), document.querySelector<HTMLElement>('.skm')!.style.getPropertyValue('--skm-ab')]).toEqual([false, '-9s']);
   });
@@ -693,17 +725,17 @@ describe('Rahmen', () => {
     expect(container.innerHTML).toBe('');
     expect(render(<Minispiel pflicht={null} pannen={[]} zeit={0} tu={() => undefined} />).container.innerHTML).toBe('');
   });
-  it('mit dem Hingehen kommt die Karte und geht mit dem Umdrehen wieder; was liegen bleibt, ist weiter kaputt', () => {
+  it('mit dem Hingehen steht es in der Welt und ist nach dem Heimweg wieder fort; was liegen bleibt, ist weiter kaputt', () => {
     const t = new Tisch('socken', 'geht');
     expect(document.querySelector<HTMLElement>('.skm')!.dataset.stufe).toBe('geht');
     expect(document.querySelector('.skm-kopf')!.textContent).toContain(de['schuhkarton.minispiel.panne.socken']);
     t.sekunden(WEG.dauer.geht + WEG.hoechstens + 0.1);
     expect(document.querySelector<HTMLElement>('.skm')!.dataset.stufe).toBe('kommt');
     expect(document.querySelector('.skm-kopf')!.textContent).toBe(de['schuhkarton.minispiel.bleibtKaputt']);
-    // Die Leine hängt noch voll, auch wenn die Sicht keine Aufgabe mehr nennt.
-    expect(document.querySelectorAll('.skm-socke')).toHaveLength(9);
+    // Das Laken liegt noch voll, auch wenn die Sicht keine Aufgabe mehr nennt.
+    expect(stehen('socke')).toHaveLength(9);
     t.sekunden(WEG.dauer.kommt + 0.1);
-    expect(document.querySelector('.skm')).toBeNull();
+    expect([document.querySelector('.skm'), werk]).toEqual([null, null]);
   });
   it('nur der erste Finger zählt', () => {
     const t = new Tisch('kabel');
@@ -721,10 +753,9 @@ describe('Rahmen', () => {
       new Tisch(art);
       // So weit reicht das Bild auf einem langen Handy über das Feld hinaus.
       const mehr = h ? (feld.b * 844) / 390 - feld.h : 0, oben = feld.y - mehr / 2, unten = feld.y + feld.h + mehr / 2;
-      const hand = document.querySelector('.skm-hand')!;
-      const [, dreh, s] = /rotate\((.+?)\) scale\((.+?)\)/.exec(hand.firstElementChild!.getAttribute('transform')!)!.map(Number);
-      // Beim Drücken wird die ganze Hand bis auf 0,92 kleiner.
-      const lang = Number(/M-24 128V(\d+)H24/.exec(hand.innerHTML)![1]) * s * 0.92, w = (dreh * Math.PI) / 180;
+      // Mit welchem Winkel und wie groß die Hand gebaut ist, steht im Spiel; beim Drücken wird sie bis auf 0,92 kleiner.
+      const [, dreh, s] = /useHand\('\w+', (-?\d+), ([\d.]+)\)/.exec(readFileSync(join(dirname(fileURLToPath(import.meta.url)), `${art[0]!.toUpperCase()}${art.slice(1)}.tsx`), 'utf8'))!.map(Number) as [number, number, number];
+      const lang = ARM * s * 0.92, w = (dreh * Math.PI) / 180;
       for (const x of [feld.x, feld.x + feld.b / 2, feld.x + feld.b]) for (const y of [oben, feld.y, unten]) {
         const ende = { x: x - Math.sin(w) * lang, y: y + Math.cos(w) * lang };
         expect(ende.x < feld.x || ende.x > feld.x + feld.b || ende.y > unten, `${art} ${h ? 'hochkant' : 'quer'} bei ${x}, ${Math.round(y)}`).toBe(true);
@@ -757,15 +788,6 @@ describe.each([['de', de], ['en', en]] as const)('Texte %s', (_, w) => {
   });
 });
 
-it('wer weniger Bewegung will, bekommt Überblenden statt Aufgehen', () => {
-  const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'minispiele.css'), 'utf8');
-  const ruhig = css.slice(css.indexOf('prefers-reduced-motion'));
-  expect(ruhig).not.toContain('skm-aufgehen');
-  expect(ruhig).not.toContain('skm-zugehen');
-  expect(ruhig).toMatch(/\.skm-karte \{ animation: skm-blende/);
-  expect(ruhig).toMatch(/data-stufe='kommt'\] \.skm-karte \{ animation: skm-ausblenden/);
-});
-
 /** Ohne Finger: Beide kennen nur vier Richtungen, einen Knopf und, dass man ihn halten kann. */
 interface Bedienung { richtung(x: number, y: number): void; knopf(an: boolean): void; weg(): void }
 const mitPad = (): Bedienung => {
@@ -788,9 +810,11 @@ describe.each([['Controller', mitPad], ['Tastatur', mitTasten]] as const)('Mit %
   afterEach(() => { b.weg(); runde.remove(); vergissGeraet(); });
   const drueck = (t: Tisch): void => { b.knopf(true); t.takt(); b.knopf(false); t.takt(); };
   const schritt = (t: Tisch, x: number, y: number): void => { b.richtung(x, y); t.takt(); b.richtung(0, 0); t.takt(); };
-  const wo = (was: string): Ort => { const [, x, y] = /translate\((-?[\d.]+) (-?[\d.]+)\)/.exec(document.querySelector(was)!.getAttribute('transform')!)!; return { x: Number(x), y: Number(y) }; };
+  const wo = (was: string): Ort => (was === 'kegel' ? kegel() : stehen(was)[0]!);
   /** Fliegt oder springt mit dem Zeiger dorthin. */
-  const fahre = (t: Tisch, ziel: () => Ort, was = '.skm-zeiger', halte = true): void => {
+  const fahre = (t: Tisch, ziel: () => Ort, was = 'zeiger', halte = true): void => {
+    // Mit der Tastatur kommt der Zeiger erst, wenn ihn jemand holt.
+    if (was === 'zeiger' && stehen(was).length === 0) schritt(t, 1, 0);
     for (let i = 0; i < 40; i++) {
       const o = wo(was), z = ziel(), dx = z.x - o.x, dy = z.y - o.y;
       if (Math.hypot(dx, dy) < (halte ? 26 : 20)) break;
@@ -798,17 +822,17 @@ describe.each([['Controller', mitPad], ['Tastatur', mitTasten]] as const)('Mit %
     }
     b.richtung(0, 0);
   };
-  /** Wohin die Schleuder gerade zeigt, im Bogenmaß: So steht es an der gestrichelten Linie. */
-  const zielt = (): number => (Number(/^translate\(0(?:\.0)? \S+ rotate\((\S+)\)$/.exec([...document.querySelectorAll('g')].map((g) => g.getAttribute('transform') ?? '').find((x) => /^translate\(0(?:\.0)? \S+ rotate\(/.test(x))!)![1]) * Math.PI) / 180;
-  const RAHMEN = 'path[stroke-width="8"][stroke-linejoin=round][fill=none]';
+  /** Wohin die Schleuder gerade zeigt, im Bogenmaß: So liegt die Linie aus Punkten; quer ist geradeaus rechts. */
+  const zielt = (): number => ((stehen('linie')[0]!.dreh! - 90) * Math.PI) / 180;
+  const RAHMEN = 'wahl';
   const ZUG: Record<SpielArt, (t: Tisch) => void> = {
     kessel: (t) => { const c = t.aufgabe('kessel').becher!; b.knopf(true); t.sekunden((c.von + c.bis) / 2 / c.tempo); b.knopf(false); t.takt(); },
-    fliege: (t) => { fahre(t, () => fliegeBei(t.aufgabe('fliege')), '.skm-zeiger', false); drueck(t); },
+    fliege: (t) => { fahre(t, () => fliegeBei(t.aufgabe('fliege')), 'zeiger', false); drueck(t); },
     // Mit dem Stick im Kreis, mit den Pfeilen halten und rechtzeitig loslassen.
     suppe: (t) => { const vorher = t.punkte; for (let i = 0, w = 0; i < 80 && t.punkte === vorher; i++, w += 2 * Math.PI * 1.1 * DT) { if (womit === 'Controller') b.richtung(Math.cos(w), Math.sin(w)); else b.richtung(i % 20 < 11 ? 1 : 0, 0); t.takt(); } },
     kabel: (t) => { const a = t.aufgabe('kabel'), i = a.verbunden.indexOf(null); fahre(t, () => kabel(i)); drueck(t); fahre(t, () => stecker(passt(a, i))); drueck(t); },
     socken: (t) => { for (const i of paar(t.aufgabe('socken'))) { fahre(t, () => socke(i)); drueck(t); } },
-    rohr: (t) => { const ziel = t.aufgabe('rohr').teile.find((e) => !rohrPasst(e))!; if (!document.querySelector(RAHMEN)) schritt(t, 1, 0); fahre(t, () => rohr(ziel), RAHMEN); drueck(t); },
+    rohr: (t) => { const ziel = t.aufgabe('rohr').teile.find((e) => !rohrPasst(e))!; if (stehen(RAHMEN).length === 0) schritt(t, 1, 0); fahre(t, () => rohr(ziel), RAHMEN); drueck(t); },
     muell: (t) => { while (t.r.welt.zeit < t.aufgabe('muell').tauschtBis) t.takt(); schritt(t, richtig(t.aufgabe('muell')) === 'links' ? -1 : 1, 0); },
     katze: (t) => {
       const a = t.aufgabe('katze'), ziel = a.naepfe[a.treffer]!.winkel;
@@ -817,8 +841,8 @@ describe.each([['Controller', mitPad], ['Tastatur', mitTasten]] as const)('Mit %
       b.richtung(0, 0); t.takt(); drueck(t); t.takt(8);
     },
     teller: (t) => { for (let i = 0; i < 60 && !t.eigen.fertig; i++) { const a = t.aufgabe('teller'), nr = a.faellt.findIndex((_, j) => wackelt(a, j, t.r.welt.zeit) > 0.05); if (nr >= 0) { fahre(t, () => teller(nr)); drueck(t); return; } t.takt(); } },
-    buecher: (t) => { const vorher = t.punkte; for (let i = 0; i < 60 && t.punkte === vorher && !t.eigen.fertig; i++) { const x = t.eigen.aufgabe?.art === 'buecher' ? t.eigen.aufgabe.plan.find((e) => e.landet > t.schirm)?.x ?? 0.5 : 0.5, ist = wo('g:has(> .skm-wink)').x; b.richtung(Math.abs(korb(x).x - ist) > 20 ? Math.sign(korb(x).x - ist) : 0, 0); t.takt(); } b.richtung(0, 0); },
-    lampe: (t) => { const a = t.aufgabe('lampe'); fahre(t, () => sicherung(a.sicherungen[a.drin.indexOf(false)]!), '.skm-nacht > g', false); drueck(t); },
+    buecher: (t) => { const vorher = t.punkte; for (let i = 0; i < 60 && t.punkte === vorher && !t.eigen.fertig; i++) { const x = t.eigen.aufgabe?.art === 'buecher' ? t.eigen.aufgabe.plan.find((e) => e.landet > t.schirm)?.x ?? 0.5 : 0.5, ist = wo('korb').x; b.richtung(Math.abs(korb(x).x - ist) > 20 ? Math.sign(korb(x).x - ist) : 0, 0); t.takt(); } b.richtung(0, 0); },
+    lampe: (t) => { const a = t.aufgabe('lampe'); fahre(t, () => sicherung(a.sicherungen[a.drin.indexOf(false)]!), 'kegel', false); drueck(t); },
     schalter: (t) => { const nr = schalterLoesung(t.aufgabe('schalter').an)[0]!; fahre(t, () => schalter(nr)); drueck(t); },
   };
   it.each(SPIELE)('%s lässt sich durchspielen', (art) => {

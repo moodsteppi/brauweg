@@ -1,31 +1,36 @@
 /**
  * Was das Alien repariert, auf dem Gerät. Hinein geht `sicht.alien.pflicht` samt Serverzeit, heraus ein Aufruf je Zug; keine
- * eigene Verbindung, keine eigene Wertung. Liegt über dem Haus und braucht einen Elternteil mit `.sk` und fester Fläche:
+ * eigene Verbindung, keine eigene Wertung. Gespielt wird im Haus selbst: Das Spiel baut sein Kaputtes als Werkfeld an die Station (werkfeld/) und gibt es
+ * der Szene mit `haenge`. Darüber liegt nur eine durchsichtige Fläche für den Finger und eine schmale Leiste mit Satz, Punkten und „Weggehen“. Braucht einen
+ * Elternteil mit `.sk`, der genauso groß ist wie das Bild vom Haus:
  *
- *   <Minispiel pflicht={sicht.alien.pflicht} pannen={sicht.alien.pannen} zeit={sicht.zeit} fliegt={fliegt} von={stelle} tu={tu} />
+ *   <Minispiel pflicht={sicht.alien.pflicht} pannen={sicht.alien.pannen} zeit={sicht.zeit} fliegt={fliegt} guete={guete} haenge={haenge} tu={tu} />
  *
- * `geht`  erst fliegt die Kamera hin (`fliegt`), dann geht die Karte aus dem Kaputten heraus auf; das Haus dahinter bleibt stehen und wird dunkel
+ * `geht`  die Kamera fliegt hin (`fliegt`); dort liegt schon, was kaputt ist. Ist sie da, kommt die Leiste, und das Haus ringsum wird dunkler
  * `weg`   das Spiel; gute Züge und Fehler spürt man sofort, die Sicht korrigiert (zugbuch.ts). Wer genug hat, geht weg
- * `kommt` kurz das Ergebnis, dann geht die Karte dorthin zurück, und die Kamera fliegt heim
+ * `kommt` kurz das Ergebnis; die Kamera fliegt schon heim, und was man repariert hat, bleibt heil liegen
  *
  * Wichtig für den Einbau: `pflicht` je Sicht als neues Objekt hereingeben und nicht zwischenspeichern, daran hängt die Korrektur.
  */
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type CSSProperties, type ReactNode, type RefObject } from 'react';
 
 import type { Aktion, OffeneAufgabe, Panne, PflichtSicht, PflichtStufe, SpielArt, SpielSicht, SpielZug } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { spielFertig, type Urteil } from '@brauweg/schuhkarton-kern/jagd/spiele/index';
 import { WEG } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { t } from '../../../i18n';
-import { FARBE } from '../../farben';
 import { beimDruck } from '../../oberflaeche/druck';
 import { fuehle } from '../../oberflaeche/fuehlbar';
+import type { Guete } from '../../modelle/stil-haus';
+import { Funken, type Funke } from '../werkfeld/Funken';
+import { durchblick, istHoch } from '../werkfeld/lage';
+import { Werkfeld } from '../werkfeld/werkfeld';
 import { Buecher } from './Buecher';
 import { empfangePad, RANG } from '../eingabe/padquelle';
 import { Kreuzbild } from '../oberflaeche/Bilder';
 import { Patzer, type Ruf } from '../oberflaeche/Patzer';
 import { Zeichen } from '../oberflaeche/Zeichen';
-import { Annahme, MITTE, ausschnitt, feldFuer, jetzt, useBilder, useHochkant, type Offenteil, type Ort, type Spielteil } from './Buehne';
+import { Annahme, MITTE, jetzt, useBilder, useHochkant, type Offenteil, type Ort, type Spielteil, type Werkstatt } from './Buehne';
 import { Fliege } from './Fliege';
 import { Kabel } from './Kabel';
 import { Katze } from './Katze';
@@ -61,25 +66,41 @@ export interface MinispielVorgabe {
   pannen: readonly Panne[];
   /** `sicht.zeit` derselben Sicht. */
   zeit: number;
-  /** Wo das Kaputte im Bild ist, von links oben (0) bis rechts unten (1). Dort geht die Karte auf; ohne Angabe in der Mitte. */
-  von?: { x: number; y: number } | null;
-  /** Die Kamera ist noch unterwegs dorthin (anflug.ts): Bis sie da ist, bleibt die Karte zu, auch wenn das Spiel schon läuft. */
+  /** Die Kamera ist noch unterwegs dorthin (anflug.ts): Bis sie da ist, fehlt die Leiste, und kein Finger zählt, auch wenn das Spiel schon läuft. */
   fliegt?: boolean;
+  /** Wie fein gebaut wird; am besten so wie das Haus. */
+  guete?: Guete;
+  /** Bekommt das Werkfeld, sobald es steht, und null, wenn es wieder weg ist. Muss über alle Aufrufe dieselbe Funktion bleiben. */
+  haenge?(w: Werkfeld | null): void;
   tu(a: Extract<Aktion, { art: 'spiel' | 'aufhoeren' }>): void;
 }
 
-export function Minispiel({ pflicht, pannen, zeit, von = null, fliegt = false, tu }: MinispielVorgabe): ReactNode {
+export function Minispiel({ pflicht, pannen, zeit, fliegt = false, guete = 'niedrig', haenge, tu }: MinispielVorgabe): ReactNode {
   // Ohne `eigen` ist es die Sicht eines Menschen: Der erfährt nicht, was das Alien gerade tut.
   if (!pflicht?.eigen) return null;
-  return <Karte key={pflicht.spiel} von={von} fliegt={fliegt} stufe={pflicht.stufe} spiel={pflicht.spiel} kaputt={pannen.some((p) => p.spiel === pflicht.spiel)} eigen={pflicht.eigen} zeit={zeit} tu={tu} />;
+  return <Reparatur key={pflicht.spiel} guete={guete} haenge={haenge} fliegt={fliegt} stufe={pflicht.stufe} spiel={pflicht.spiel} kaputt={pannen.some((p) => p.spiel === pflicht.spiel)} eigen={pflicht.eigen} zeit={zeit} tu={tu} />;
 }
 
 /** Wie weit eine Stufe beim ersten Blick schon war. Danach zählen die Bewegungen selbst weiter, sonst ruckten sie mit jeder Sicht. */
 const versatz = (sekunden: number): CSSProperties => ({ '--skm-seit': `${-Math.max(0, sekunden).toFixed(2)}s` }) as CSSProperties;
 
-interface Funke extends Ort { nr: number; nach: number }
+/** So breit ist das Bild je Höhe. Bis es gemessen ist, eines wie auf dem Handy. */
+function useSeiten(flaeche: RefObject<HTMLDivElement | null>): number {
+  const hoch = useHochkant(), [gemessen, setze] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const miss = (): void => { const r = flaeche.current!.getBoundingClientRect(); setze(r.width > 0 && r.height > 0 ? r.width / r.height : null); };
+    miss();
+    if (typeof ResizeObserver === 'undefined') return;
+    const w = new ResizeObserver(miss);
+    w.observe(flaeche.current!);
+    return () => w.disconnect();
+  }, [hoch]);
+  return gemessen ?? (hoch ? 390 / 844 : 844 / 390);
+}
+/** So lange ruckt das Feld nach einem Fehler, und so weit (Sekunden, Einheiten). */
+const RUCK = { dauer: 0.4, weit: 9 } as const;
 
-function Karte({ stufe, spiel, kaputt, eigen, zeit, von, fliegt, tu }: { von: MinispielVorgabe['von']; fliegt: boolean; stufe: PflichtStufe; spiel: SpielArt; kaputt: boolean; eigen: Eigen; zeit: number; tu: MinispielVorgabe['tu'] }): ReactNode {
+function Reparatur({ stufe, spiel, kaputt, eigen, zeit, fliegt, guete, haenge, tu }: { guete: Guete; haenge: MinispielVorgabe['haenge']; fliegt: boolean; stufe: PflichtStufe; spiel: SpielArt; kaputt: boolean; eigen: Eigen; zeit: number; tu: MinispielVorgabe['tu'] }): ReactNode {
   const [, zeichneNeu] = useState(0);
   const [angefangen, faengtAn] = useState(false);
   /** Ist es eine Panne oder nur das vor dem Anpfiff? Der erste Blick zählt: Mit dem letzten guten Zug ist sie behoben und steht in keiner Sicht mehr. */
@@ -98,7 +119,7 @@ function Karte({ stufe, spiel, kaputt, eigen, zeit, von, fliegt, tu }: { von: Mi
     return istOffen(spiel) ? new Vorausbuch(schicke, spiel, uhr, jetzt()) : new Zugbuch(schicke, Zugbuch.abstandFuer(spiel), jetzt());
   }, [stufe === 'weg', spiel]);
   const letzterStand = useRef<Stand | null>(null);
-  /** Solange die Karte zugeht, bleibt der letzte stehen. */
+  /** Solange die Kamera heimfliegt, bleibt der letzte stehen. */
   const stand = useCallback((): Stand | null => {
     const s = buch instanceof Vorausbuch ? buch.stand(jetzt()) : null;
     if (s) letzterStand.current = s;
@@ -176,19 +197,24 @@ function Karte({ stufe, spiel, kaputt, eigen, zeit, von, fliegt, tu }: { von: Mi
     if (eben.current === 'weg' && stufe === 'kommt' && !fertig && !gegangen.current) setzeRuf({ wort: 'zeitUm' });
     eben.current = stufe;
   }, [stufe]);
-  const hoch = useHochkant(), feld = feldFuer(spiel, hoch);
-  const annahme = useMemo(() => ({ offen, beginnt: () => faengtAn(true), feld: feldFuer(spiel, hoch) }), [offen, spiel, hoch]);
+  const flaeche = useRef<HTMLDivElement>(null), seiten = useSeiten(flaeche), hoch = istHoch(seiten);
+  const werk = useMemo(() => new Werkfeld(spiel, hoch, guete), [spiel, hoch, guete]);
+  useEffect(() => { haenge?.(werk); return () => { haenge?.(null); werk.entsorgen(); }; }, [werk, haenge]);
+  const [sanft] = useState(() => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false), ruckt = useRef(-1);
+  useLayoutEffect(() => { if (fehlerNr > 0 && !sanft) ruckt.current = jetzt(); }, [fehlerNr]);
+  useBilder((um) => {
+    werk.zeit(um);
+    if (ruckt.current < 0) return;
+    const t = (um - ruckt.current) / RUCK.dauer, k = Math.max(0, 1 - t) * RUCK.weit;
+    werk.ruecke(Math.sin(t * 21) * k, Math.cos(t * 17) * k * 0.3);
+    if (t >= 1) ruckt.current = -1;
+  });
 
-  /**
-   * Wo und wann sie aufgeht. Nur der erste Blick nach dem Flug zählt: Danach steht das Haus still, und die Karte geht dorthin zurück, wo sie herkam. Ohne
-   * Flug war sie schon mit der Stufe aufgegangen; wer später zuschaltet, sieht sie offen.
-   */
-  const auf = useRef<{ ab: string; wo: CSSProperties } | null>(null), [ohneFlug] = useState(!fliegt);
-  if (!fliegt) auf.current ??= {
-    ab: !ohneFlug ? '0s' : stufe === 'geht' ? `${-Math.max(0, zeit - eigen.seit).toFixed(2)}s` : '-9s',
-    wo: { '--skm-x': `${Math.round(klemme(von?.x ?? 0.5) * 100)}%`, '--skm-y': `${Math.round(klemme(von?.y ?? 0.5) * 100)}%` } as CSSProperties,
-  };
-  const zu = auf.current === null;
+  /** Wann die Leiste kommt: mit der Ankunft. Nur die erste zählt; auf dem Heimflug bleibt sie, bis das Ergebnis gelesen ist. Wer später zuschaltet und nichts zu fliegen hat, sieht sie gleich. */
+  const ab = useRef<string | null>(null), [ohneFlug] = useState(!fliegt);
+  if (!fliegt) ab.current ??= !ohneFlug ? '0s' : stufe === 'geht' ? `${-Math.max(0, zeit - eigen.seit).toFixed(2)}s` : '-9s';
+  const zu = ab.current === null;
+  const annahme = useMemo((): Werkstatt => ({ offen: offen && !zu, beginnt: () => faengtAn(true), feld: werk.lage.feld, werk, blick: durchblick(spiel, seiten), seiten, sanft }), [offen, zu, werk, seiten, sanft]);
 
   // Vor dem Anpfiff gibt es nichts, wohin es könnte.
   const kannWeg = offen && panne, darfWeg = kannWeg && zeit - eigen.seit >= WEG.aufhoeren, gehWeg = (): void => { fuehle('druck'); gegangen.current = true; tuJetzt.current({ art: 'aufhoeren' }); }, wegJetzt = useRef<(() => void) | null>(null);
@@ -196,7 +222,7 @@ function Karte({ stufe, spiel, kaputt, eigen, zeit, von, fliegt, tu }: { von: Mi
   useEffect(() => {
     const ab = new AbortController();
     window.addEventListener('keydown', (e) => { if (e.code === 'KeyQ' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) wegJetzt.current?.(); }, { signal: ab.signal });
-    // Auch solange die Karte erst aufgeht oder schon zugeht, gehört der Controller ihr: Sonst schlüge A hinter ihr noch einmal zu.
+    // Auch solange die Kamera noch fliegt, gehört der Controller dem Spiel: Sonst schlüge A im Haus noch einmal zu.
     const abPad = empfangePad({ rang: RANG.kleinesSpiel, bild: (p) => { if (p.neu.has('nein')) wegJetzt.current?.(); } });
     return () => { ab.abort(); abPad(); };
   }, []);
@@ -205,22 +231,13 @@ function Karte({ stufe, spiel, kaputt, eigen, zeit, von, fliegt, tu }: { von: Mi
   const satz = t(`schuhkarton.minispiel.${fertig ? (panne ? `heil.${spiel}` : 'geschafft') : stufe !== 'kommt' ? `satz.${spiel}` : panne ? 'bleibtKaputt' : 'liegenlassen'}`);
   const wozu = fertig || stufe === 'kommt' ? null : t(`schuhkarton.minispiel.${panne ? `panne.${spiel}` : 'vorher'}`);
   return (
-    <div className="skm" data-stufe={stufe} data-zu={zu || undefined} style={{ ...stil, '--skm-ab': auf.current?.ab } as CSSProperties}>
-      <div className="skm-schleier" />
-      <div className="skm-karte" data-spiel={spiel} style={auf.current?.wo}><div className="skm-innen">
-        <div className="skm-ruettel" data-fehler={fehlerNr === 0 ? undefined : fehlerNr % 2 ? 'a' : 'b'}>
-          <Annahme.Provider value={annahme}>
-            <Teil aufgabe={aufgabe} punkte={punkte} unterwegs={unterwegs} gesperrt={gesperrt} fertig={fertig} hoch={hoch} vormachen={!zu && !angefangen && !fertig && stufe !== 'kommt'} melde={melde} fehler={fehler} stand={stand} ziehe={ziehe} schau={schau} />
-          </Annahme.Provider>
-          <svg className="skm-bild skm-funken" viewBox={ausschnitt(feld)} aria-hidden="true">
-            {funken.map((f) => (
-              <g key={f.nr} transform={`translate(${f.x} ${f.y})`} style={{ '--skm-nach': `${f.nach}s` } as CSSProperties}>
-                {Array.from({ length: 9 }, (_, i) => <g key={i} transform={`rotate(${i * 40 + 12})`}><path className="skm-schnipsel" d={i % 2 ? 'M-6 -7L7 -4L4 8L-8 5Z' : 'M0 -9L8 6L-8 6Z'} fill={SCHNIPSEL[i % SCHNIPSEL.length]} stroke={FARBE.tinte} strokeWidth="2" /></g>)}
-              </g>
-            ))}
-          </svg>
-        </div>
-        <div className="skm-warnrand" data-an={gesperrt || undefined} />
+    <div ref={flaeche} className="skm" data-stufe={stufe} data-spiel={spiel} data-zu={zu || undefined} style={{ ...stil, '--skm-ab': ab.current ?? undefined } as CSSProperties}>
+      <Annahme.Provider value={annahme}>
+        <Teil aufgabe={aufgabe} punkte={punkte} unterwegs={unterwegs} gesperrt={gesperrt} fertig={fertig} hoch={hoch} vormachen={!zu && !angefangen && !fertig && stufe !== 'kommt'} melde={melde} fehler={fehler} stand={stand} ziehe={ziehe} schau={schau} />
+        <Funken funken={funken} />
+      </Annahme.Provider>
+      <div className="skm-leiste">
+        <div className="skm-warnrand" data-an={gesperrt || undefined} data-fehler={fehlerNr || undefined} />
         <div className="skm-kopf" data-fertig={fertig || undefined}>
           <div>{wozu && <small>{wozu}</small>}<p role="status">{satz}</p></div>
           {anzahl > 0 && <span className="skm-punkte" aria-hidden="true">{Array.from({ length: anzahl }, (_, i) => <i key={i} data-an={i < punkte || undefined} />)}</span>}
@@ -229,10 +246,8 @@ function Karte({ stufe, spiel, kaputt, eigen, zeit, von, fliegt, tu }: { von: Mi
         <Patzer ruf={ruf} />
         {/* Ab wann der Knopf da ist, sagt minispiele.css (WEG.aufhoeren). */}
         {kannWeg && <button type="button" className="skm-weg" {...beimDruck(gehWeg)}><Kreuzbild /><b>{t('schuhkarton.minispiel.weggehen')}</b><Zeichen griff="abbrechen" /></button>}
-      </div></div>
+      </div>
     </div>
   );
 }
-const klemme = (n: number): number => Math.min(1, Math.max(0, n));
 const NICHTS: Zugbuch['unterwegs'] = [];
-const SCHNIPSEL = [FARBE.senf, FARBE.creme, FARBE.blattgruen, FARBE.terrakotta];

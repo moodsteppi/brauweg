@@ -382,9 +382,9 @@ geht (`vorbei` in `streicheAus`). Beim ersten gelben steht einmal da, was er hei
 
 | Stufe | Dauer | Das Alien | Was gilt |
 | --- | --- | --- | --- |
-| `geht` | 1,5 s | hockt sich davor, hingelaufen ist es schon; so lange fliegt die Kamera hin und geht die Karte auf. Auch die Runde beginnt damit | Hände leer (ein Schuh darin wird abgestellt), das Haus ist aus seiner Sicht verschwunden |
+| `geht` | 1,5 s | hockt sich davor, hingelaufen ist es schon; so lange fliegt die Kamera hin, und die Leiste oben geht auf. Auch die Runde beginnt damit | Hände leer (ein Schuh darin wird abgestellt), das Haus ist aus seiner Sicht verschwunden |
 | `weg` | 2,5 bis 15 s, beim Anpfiff 8 bis 12 s | spielt das Minispiel | Ist es fertig, kommt es zurück, und die Panne ist behoben; nach 15 s kommt es auch so, aber die Panne bleibt. Nach 1,5 s kann es mit „Weggehen“ aufhören, dann bleibt sie ebenfalls |
-| `kommt` | 1,25 s (bis 30.12.2026 1,9 s: Man wartete, statt zu spielen) | dreht sich um: erst das Ergebnis, dann geht die Karte zu, und die Kamera fliegt zurück | sieht noch nichts |
+| `kommt` | 1,25 s (bis 30.12.2026 1,9 s: Man wartete, statt zu spielen) | dreht sich um: erst das Ergebnis, dann geht die Leiste zu, und die Kamera fliegt zurück | sieht noch nichts |
 
 - Wen es beim Weggehen in der Hand hat, der ist frei (`entwischt`, Grund `losgelassen`). Das zählt nicht als Fang.
 - In weniger als 8 s fertig: Beim Zurückkommen kann es sofort horchen, auch wenn die Pause noch liefe.
@@ -392,16 +392,29 @@ geht (`vorbei` in `streicheAus`). Beim ersten gelben steht einmal da, was er hei
   `Minispiel.tsx`); läuft die Zeit ab, „Zeit um!“.
 
 **Der Flug zum Kaputten** (`jagd/anflug.ts`). Zwischen Jagd und Minispiel gibt es keinen Schnitt: Die Kamera fliegt in 1,05 s von genau dort, wo sie im letzten Bild stand, im Bogen über
-Mauern und Möbel vor den Gegenstand und schaut am Ende frontal und nah darauf. Erst dann wächst die Karte dort heraus. Danach geht sie dorthin zurück, und die Kamera ist in 0,83 s wieder über der
+Mauern und Möbel vor den Gegenstand und steht am Ende so nah davor, dass das Kaputte gerade ganz im Bild ist. Dort wird es repariert, mitten im Haus. Danach ist die Kamera in 0,83 s wieder über der
 Hand. Schneller ruckte der Flug (`anflug.test.ts`). Das gilt für alle zwölf Spiele und auch für das erste beim Anpfiff.
 
 - **Wann**, sagt allein der Server mit der Stufe; `FLUG` füllt nur `WEG.dauer`. Wer das eine ändert, prüft das andere (`anflug.test.ts`). Kommt die Meldung spät, fliegt sie schneller, und bis sie
-  da ist, bleibt die Karte zu, auch wenn das Spiel schon läuft.
-- **Was am Ende im Bild ist**, steht je Spiel in `BLICKE`. Ein neues Spiel braucht dort eine Zeile. Der Test fliegt jede Strecke aus jeder Richtung und in vier Bildformaten ab: kein Sprung, nichts im Weg, und der
+  da ist, bleibt die Leiste zu, auch wenn das Spiel schon läuft.
+- **Was am Ende im Bild ist**, steht je Spiel in `STATION` (`werkfeld/lage.ts`), quer und hochkant getrennt. Ein neues Spiel braucht dort eine Zeile. Der Test fliegt jede Strecke aus jeder Richtung und in vier Bildformaten ab: kein Sprung, nichts im Weg, und der
   Gegenstand wandert im Bild stetig zur Mitte.
 - Die abgeschnittenen Wände wachsen dabei wieder hoch (`Hausmodell.heben`), sonst hinge der Sicherungskasten in der Luft. Das Licht wandert mit, die eigene Hand löst sich auf.
 - **Verraten** wird nichts: Solange `pflicht` gesetzt ist, schickt der Server dem Alien keine Menschen, keine Spuren und keine offenen Kästchen (`sicht.ts`).
 - Wer „weniger Bewegung“ eingestellt hat, sieht statt des Flugs die alte Ansicht in 0,3 s in die neue übergehen.
+
+**Repariert wird in der Welt** (`jagd/werkfeld/`). Es geht keine Karte auf: Rohre, Stecker, Teller, Socken stehen als Modelle aus derselben Pappe wie das Haus an ihrem Platz, und man fasst sie dort an.
+Darüber liegt nur eine schmale Leiste mit Satz, Fortschritt, Zeit und „Weggehen“, dazu der Ruf nach einem Fehler. Die anderen sehen weiter nur, dass das Alien davor hockt.
+
+- **Das Werkfeld** ist eine Ebene an der Station, zur Kamera gewandt, 720 × 360 Einheiten quer, hochkant ein schmales hohes Feld. Mit diesen Koordinaten rechnen die Spiele; `lage.ts` legt sie in die Welt. Der Finger
+  wird zum Strahl der Kamera, und wo der die Ebene trifft, ist seine Stelle (`durchblick`). Getroffen wird großzügig, im Umkreis von mindestens 64 Einheiten.
+- **Logik und Bild sind getrennt:** `minispiele/<Spiel>.tsx` weiß, was gerade gilt, und stellt in jedem Bild die Teile; gebaut werden sie in `werkfeld/<spiel>.ts` mit `Modell` (`modell.ts`): Umriss als Pfad, daraus
+  Pappe, Schlauch oder Band. Alles aus einer `schicht` teilt sich drei Netze, gleich wie viele Teile sich darin bewegen. Ein Werkfeld kommt so mit höchstens 24 Zeichenaufrufen aus.
+- **Das Haus kostet dabei nichts** (`werkbild.ts`): Das Werkfeld ist eine eigene Szene und wird mit derselben Kamera über das Haus gezeichnet. Steht die Kamera, hält die Grafikkarte das Haus als Bild fest; danach
+  wird nur noch das Werkfeld gezeichnet, mit einem dunklen Rand darum. Deshalb bewegt sich im Haus währenddessen auch nichts.
+- **Nichts steht doppelt da:** Was das Werkfeld selbst baut (Kessel, Suppentopf, Tellerregal, Tonnendeckel, das kaputte Rohrstück), blendet `ERSETZT` in `werkbild.ts` am Haus so lange aus.
+- **Ein neues Spiel** braucht eine Station in `lage.ts`, einen Bau in `werkfeld/`, seine Logik in `minispiele/` und einen Lösungsweg in `minispiele.test.tsx`. `werkfeld.test.tsx` prüft dann von selbst, dass es nichts
+  im Speicher zurücklässt, sparsam zeichnet und seine Teile dort stehen, wo der Finger sie trifft.
 
 | Spiel | Aufgabe | Fehler | Zahlen (`SPIEL`) |
 | --- | --- | --- | --- |
@@ -493,6 +506,7 @@ packages/client/src/schuhkarton
   jagd/spielablauf.ts             Zeitabgleich + Verlauf + Vorhersage = ein Bild
   jagd/szene.ts, jagd/kamera.ts   three.js im Bildtakt, ohne React; auch Wackeln, Trefferstopp und Blitz
   jagd/anflug.ts                  der Flug zu dem, was das Alien repariert, und zurück; nur Rechnung
+  jagd/werkfeld/                  das Kaputte als Modell an seiner Station: lage.ts sagt, wo es steht und wohin der Finger zeigt, modell.ts baut, werkbild.ts legt es über das Haus, je Spiel eine Datei
   jagd/zuschauerkamera.ts         Übersicht, freier Flug und Folgen für alle, die nicht mehr mitspielen; nur Rechnung
   jagd/freiblick.ts               was wegfällt oder dunkel ist: Wände vor der Figur, alles außerhalb des Lichts
   jagd/schlupf.ts                 wie es aussieht, wenn jemand ins Versteck schlüpft: Haltung, Höhe, was das Ding dabei tut
@@ -511,7 +525,7 @@ packages/client/src/schuhkarton
   jagd/modelle/krachbewegung.ts   die Szenen der Krachmacher als reine Rechnung über die Zeit, und wann darin etwas aufschlägt (`AUFPRALL`)
   jagd/modelle/klappern.ts        was lose steht oder hängt und bei einem Beben klappert; das Nachfedern von Türen und Deckeln
   jagd/anschluss.ts               Szene, Klang und Steuerung auf einer Fläche
-  jagd/Spielflaeche.tsx           dieselbe Fläche mit Anzeige und Minispiel darüber
+  jagd/Spielflaeche.tsx           dieselbe Fläche mit Anzeige und der Leiste des Minispiels darüber
   jagd/eingabe/                   Laufen, Umsehen, Hand; alle Knöpfe und übrigen Tasten gehören oberflaeche/tasten.ts. steuerung.ts merkt, womit man steuert, stick.ts ist der Stick
                                   samt Lauftasten für beide Rollen, nachlauf.ts lässt die Figur dem Finger folgen
   jagd/gefuehl/                   was man bei welchem Ereignis spürt, am Handy und am Controller
@@ -773,7 +787,7 @@ der gleichnamigen `.ts` oder `.tsx`.
 | Seite | Zeigt |
 | --- | --- |
 | `runde.html?rolle=alien&menschen=3&lage=pflicht` | eine ganze Runde zum Spielen, jeder Raum, jeder Weg, Garten (`garten`, `hindernis`, `tor`, `ausbruch`), Tunnel (`tunnel`, `tunnellang`, `loch`), Rohre (`rohreingang` mit `nr=0…7`, `weit=`, `seite=`, `hinein=1` läuft hinein; `rohr` mit `x=`, `z=`, `winkel=`, `horcht=1`), Kleiderschrank (`schrank` mit `spalte=0…5`, `reihe=0…2`), jede andere Stelle (`ort` mit `x=`, `z=`, `winkel=`, die Hand bei `ax=`, `az=`; ohne Angabe hinter dem Fernseher), Schuhkarton (`karton` mit `weg=0…4` für die Art des Auswegs und `auf=` für die Sache, auf der man steht, `einwurf`), Zimmer (`wohn`, `kueche`, `schlaf`, `flur`), oben auf den Möbeln (`oben`), Horchen (`lage=horchen`), Spuren (`lage=spuren`), Ausgänge (`ausgang` mit `art=mauerloch\|…` und `stand=frage\|nichts\|gefunden\|bereit\|offen`, `hinaus`), Durchgänge in Schleife (`hindurch` mit `nr=` oder `kartonweg=0…4`, `rueck=1`), Werkzeuge (`werkzeuge`), Klettern (`klettern`, mit `zieht=1` im Takt), Krachmacher (`krach` mit `nr=`), Schleudern und Aufstehen (`wurf`, alle elf Sekunden, `tippt=` Drücke je Sekunde, `fremd=1` schleudert einen anderen auf einen), Sabotagen (`streich` mit `nr=0…2`, `los=1` löst sie aus, `fremd=1` tut es jemand anderes), Verstecke (`versteck` mit `art=busch\|schuh\|…`, `nr=`, `quer=1`, `ruht=` Sekunden darin), Reparieren am Ort (`station`, `davor` mit `spiel=` und `dx=`, `dz=` für die Stelle der Hand; `pflicht` mit `spiel=`) und Behaltene (`raus`, mit `alle=1` alle anderen; `selbstraus`; mit `gleich=1` erst nach zwei Sekunden, dann sieht man das Hineinfallen) als gestellte Lage, auch mit Verzug und Verlust auf der Leitung |
-| `minispiele.html?spiel=socken` | die zwölf Minispiele des Alien mit Zeit und Fehlern; `ab=geht\|weg`, `anpfiff=1` |
+| `minispiele.html?spiel=socken` | die zwölf Minispiele des Alien mit Zeit und Fehlern, nur das Werkfeld ohne das Haus dahinter; `ab=geht\|weg`, `anpfiff=1`, `punkte=` für einen Zwischenstand, `fehler=1`, `guete=hoch`; im Haus zeigt sie `runde.html` mit `lage=pflicht` |
 | `knacken.html` | die Knackspiele der Menschen, einzeln oder alle nebeneinander |
 | `spiel.html?bild=anleitung` | Anleitung, Übung, Warteraum und Ergebnis mit festem Inhalt; `bild=ergebnis&menschen=4&frei=2` für unentschieden, `zeit=1` für abgelaufene Zeit, `bild=warteraum&menschen=5` zu sechst, `bild=uebung&rolle=alien&schritt=4` für eine Aufgabe der Übung |
 | `mensch.html?bild=jagd` | die Menschen in jedem Zustand, `bild=springt_hinein` und so weiter einzeln, `nur=5` nur eine Figur; in `runde.html` spielt man sie mit `skin=5` |

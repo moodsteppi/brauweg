@@ -12,6 +12,8 @@ const SPIELE = Object.keys(STATIONEN) as SpielArt[];
 /** Hochkant am Handy, quer am Handy, am großen Bildschirm und beinahe quadratisch. */
 const SEITEN = [390 / 844, 844 / 390, 16 / 9, 1.1] as const;
 const BILD = 1 / 60;
+/** Deren Werkfeld liegt am Boden oder auf dem Topf. */
+const LIEGT: ReadonlySet<SpielArt> = new Set(['socken', 'katze', 'suppe']);
 const abstand = (a: Punkt3, b: Punkt3): number => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 
 /** Die Spielkamera, wie sie über dieser Hand zur Ruhe gekommen ist. */
@@ -49,7 +51,7 @@ const stecktIn = (p: Punkt3): Flaeche | undefined => FEST.find((f) => f.id !== B
 describe('Der Flug zum Kaputten', () => {
   it('beginnt genau bei der alten Kamera und endet frontal und nah davor', () => {
     for (const { was, spiel, seiten, von, ende } of faelle()) {
-      const ziel = flugziel(spiel);
+      const ziel = flugziel(spiel, seiten);
       erwarteGleich(flug(von, spiel, seiten, 0), von, was);
       erwarteGleich(flug(von, spiel, seiten, 1), ende, was);
       // Es ist das, was an dieser Station steht, genau in der Bildmitte und näher als vorher.
@@ -59,14 +61,14 @@ describe('Der Flug zum Kaputten', () => {
       expect(weit, was).toBeLessThan(10.5);
       expect(weit, was).toBeLessThan(abstand(von.ort, ziel) / 2);
       // Frontal: Nur was am Boden liegt, sieht man von schräg oben.
-      if (spiel !== 'socken') expect(ende.neigung, was).toBeLessThan(0.3);
+      if (!LIEGT.has(spiel)) expect(ende.neigung, was).toBeLessThan(0.3);
       expect(ende.oeffnung, `${was} ${seiten}`).toBeLessThanOrEqual(72);
     }
   });
 
   it('springt zwischen zwei Bildern nie, dreht sich ruhig und fährt weich an und weich ein', () => {
     for (const { was, spiel, seiten, von } of faelle()) {
-      const ziel = flugziel(spiel), n = Math.round(FLUG.zurueck / BILD);
+      const ziel = flugziel(spiel, seiten), n = Math.round(FLUG.zurueck / BILD);
       let alt = von, tempo = 0;
       for (let i = 1; i <= n; i++) {
         const l = flug(von, spiel, seiten, i / n), weg = abstand(l.ort, alt.ort), nah = abstand(alt.ort, ziel);
@@ -97,7 +99,7 @@ describe('Der Flug zum Kaputten', () => {
     for (const { was, spiel, seiten, von } of faelle()) {
       let vorher = Infinity;
       for (let i = 0; i <= 60; i++) {
-        const l = flug(von, spiel, seiten, i / 60), { quer, hoch, tief } = imBlick(l, flugziel(spiel)), rand = Math.tan((l.oeffnung * Math.PI) / 360);
+        const l = flug(von, spiel, seiten, i / 60), { quer, hoch, tief } = imBlick(l, flugziel(spiel, seiten)), rand = Math.tan((l.oeffnung * Math.PI) / 360);
         // 0 in der Mitte, 1 am Rand. Mancher Gegenstand liegt beim Losfliegen noch draußen; auf halbem Weg ist jeder drin.
         const weit = Math.max(Math.abs(hoch) / rand, Math.abs(quer) / (rand * seiten));
         expect(tief, `${was} ${i}`).toBeGreaterThan(0);
@@ -150,7 +152,7 @@ describe('Die Kamera, während das Alien repariert', () => {
     }
   });
 
-  it('bleibt stehen, bis das Ergebnis gelesen und die Karte zu ist, und kommt genau dort an, wo die Spielkamera inzwischen ist', () => {
+  it('bleibt stehen, bis das Ergebnis gelesen und die Leiste zu ist, und kommt genau dort an, wo die Spielkamera inzwischen ist', () => {
     const a = new Anflug(), hin = bis(a, (s) => auftrag('geht', s), () => SPIELT, SPIELT, () => a.da);
     // Die Hand wird schon wieder geführt, während die Kamera noch fliegt.
     const spiel = (i: number): Kameralage => ({ ...SPIELT, ort: { ...SPIELT.ort, x: SPIELT.ort.x + i * 0.02 } });
@@ -171,11 +173,11 @@ describe('Die Kamera, während das Alien repariert', () => {
   it('auch das Licht wandert mit, statt zu springen, und ist am Ende um das Kaputte', () => {
     const a = new Anflug(), um = { ...HAND, weit: 7 };
     a.bild(BILD, null, SPIELT, null, S);
-    let alt = a.licht(um), l = SPIELT;
-    const mit = (p: Flugauftrag, ort: typeof um): void => { l = a.bild(BILD, p, SPIELT, l, S); const neu = a.licht(ort); expect(Math.hypot(neu.x - alt.x, neu.z - alt.z)).toBeLessThan(0.6); expect(Math.abs(neu.weit - alt.weit)).toBeLessThan(0.3); alt = neu; };
+    let alt = a.licht(um, S), l = SPIELT;
+    const mit = (p: Flugauftrag, ort: typeof um): void => { l = a.bild(BILD, p, SPIELT, l, S); const neu = a.licht(ort, S); expect(Math.hypot(neu.x - alt.x, neu.z - alt.z)).toBeLessThan(0.6); expect(Math.abs(neu.weit - alt.weit)).toBeLessThan(0.3); alt = neu; };
     // Mit der Reparatur springt die Hand an ihre Stelle.
     for (let i = 0; i < 80; i++) mit(auftrag('geht', i * BILD), { ...STATIONEN.kabel, weit: 7 });
-    expect(Math.hypot(alt.x - flugziel('kabel').x, alt.z - flugziel('kabel').z)).toBeLessThan(1e-9);
+    expect(Math.hypot(alt.x - flugziel('kabel', S).x, alt.z - flugziel('kabel', S).z)).toBeLessThan(1e-9);
     for (let i = 0; i < 130; i++) mit(auftrag('kommt', i * BILD), { ...STATIONEN.kabel, weit: 7 });
     expect(alt).toEqual({ ...STATIONEN.kabel, weit: 7 });
   });
@@ -187,16 +189,16 @@ describe('Die Kamera, während das Alien repariert', () => {
     let l = a.bild(BILD, auftrag('geht', 0), SPIELT, SPIELT, S);
     erwarteGleich(l, endlage('kabel', S), 'gleich da');
     expect([a.da, a.waende, a.blendet(auftrag('geht', 0.1))]).toEqual([false, 1, false]);
-    // Die Karte wartet, bis die Blende vorbei ist.
+    // Die Leiste wartet, bis die Blende vorbei ist.
     expect(bis(a, (s) => auftrag('geht', s), () => SPIELT, l, () => a.da).s).toBeLessThanOrEqual(FLUG.blende + BILD);
     expect([a.blendet(auftrag('kommt', 0.2)), a.blendet(auftrag('kommt', FLUG.zurueckAb))]).toEqual([false, true]);
     l = a.bild(BILD, auftrag('kommt', FLUG.zurueckAb), SPIELT, l, S);
     expect([l, a.waende]).toEqual([SPIELT, 0]);
   });
 
-  it('Flug und Karte passen in die Stufen des Servers: Es geht keine Spielzeit verloren', () => {
-    // So lange geht die Karte auf (minispiele.css).
-    expect(FLUG.hin + 0.4).toBeLessThanOrEqual(WEG.dauer.geht);
+  it('Flug und Leiste passen in die Stufen des Servers: Es geht keine Spielzeit verloren', () => {
+    // So lange geht die Leiste auf (minispiele.css).
+    expect(FLUG.hin + 0.25).toBeLessThanOrEqual(WEG.dauer.geht);
     expect(FLUG.zurueckAb + FLUG.zurueck).toBeLessThanOrEqual(WEG.dauer.kommt);
   });
 

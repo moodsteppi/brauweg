@@ -1,6 +1,6 @@
 /**
  * Der Flug der Kamera zu dem, was kaputt ist, und zurück: Repariert das Alien etwas, fliegt sie von genau dort, wo sie gerade steht, vor den
- * Gegenstand und schaut am Ende frontal und nah darauf. Erst dann geht dort die Karte mit dem Minispiel auf (minispiele/). Danach geht es
+ * Gegenstand und schaut am Ende frontal und nah darauf. Dort steht das Kaputte als echtes Modell (werkfeld/) und wird an Ort und Stelle repariert. Danach geht es
  * denselben Weg zurück in die Spielkamera. Nur Rechnen: kein three.js, kein Browser, damit jede Regel hier geprüft werden kann.
  *
  * Geschnitten wird nie: Der Flug beginnt immer bei der Lage aus dem letzten Bild, und zurück endet er bei der Lage, die die Spielkamera in
@@ -11,52 +11,25 @@ import type { PflichtStufe, Punkt, Punkt3, SpielArt } from '@brauweg/schuhkarton
 import { klemme } from '@brauweg/schuhkarton-kern/jagd/arena';
 
 import { kurz, richtungAus, type Kameralage } from './kamera';
+import { endlage, istHoch, spaet as spaetFuer, werklage } from './werkfeld/lage';
 
 export const FLUG = {
-  /** Sekunden hin, gezählt ab dem Beginn von `geht`. Danach bleibt bis `weg` genau die Zeit, in der die Karte aufgeht (minispiele.css). */
+  /** Sekunden hin, gezählt ab dem Beginn von `geht`. Danach bleibt bis `weg` ein Augenblick, in dem man sieht, was kaputt ist. */
   hin: 1.05,
   /** Kommt die Meldung spät, etwa weil am Anfang der Runde noch geladen wird, fliegt sie schneller, aber nie schneller als so. */
   eilig: 0.6,
-  /** So lange nach dem Beginn von `kommt` ist das Ergebnis gelesen und die Karte wieder zu; dann geht es zurück, und das kürzer. */
+  /** So lange nach dem Beginn von `kommt` ist das Ergebnis gelesen; dann geht es zurück, und das kürzer. */
   zurueckAb: 0.42,
   zurueck: 0.83,
   /** Wer weniger Bewegung will, sieht statt des Flugs die alte Ansicht in die neue übergehen (Sekunden). */
   blende: 0.3,
 } as const;
 
-/** Was am Ende im Bild ist. `gier` und `neigung` wie bei der Kamera, `breit` und `hoch` der Gegenstand mit etwas Luft, `platz`: So weit kann sie davor zurück. `spaet` siehe SPAET. */
-interface Blick { ziel: Punkt3; gier: number; neigung: number; breit: number; hoch: number; platz: number; spaet?: number }
-const NORD = Math.PI, OST = Math.PI / 2;
-/** Die Dinge selbst stehen in modelle/zimmer.ts, riesenmoebel.ts und sabotage/. */
-const BLICKE: Readonly<Record<SpielArt, Blick>> = {
-  kabel: { ziel: { x: 45.65, y: 2.7, z: 0.3 }, gier: NORD, neigung: 0.12, breit: 3.2, hoch: 4.8, platz: 9 },
-  kessel: { ziel: { x: 65.8, y: 6.4, z: 30.6 }, gier: OST, neigung: 0.2, breit: 3.4, hoch: 3, platz: 8 },
-  suppe: { ziel: { x: 65.7, y: 6.3, z: 39.4 }, gier: OST, neigung: 0.26, breit: 3.8, hoch: 3, platz: 8 },
-  // Der offene Schrank unter der Spüle und oben der Hahn. Gegenüber steht der Esstisch: Weiter weg wäre sie unter der Platte.
-  rohr: { ziel: { x: 63.6, y: 3.6, z: 36 }, gier: OST, neigung: 0.29, breit: 3, hoch: 5, platz: 3.4, spaet: 5 },
-  // Liegen flach auf dem Teppich.
-  socken: { ziel: { x: 16.1, y: 0.1, z: 7.1 }, gier: NORD, neigung: 0.92, breit: 5.6, hoch: 4, platz: 9 },
-  // Sie schwirrt um den Schirm der Stehlampe.
-  fliege: { ziel: { x: 31, y: 9, z: 26 }, gier: 2.27, neigung: 0.08, breit: 5.4, hoch: 5.8, platz: 9 },
-  muell: { ziel: { x: 43.7, y: 1.8, z: 24.2 }, gier: NORD, neigung: 0.16, breit: 4.6, hoch: 4.2, platz: 9, spaet: 2.8 },
-  // Sie steht dicht an der Mauer, vor der der Napf liegt; deshalb von schräg vorn.
-  katze: { ziel: { x: 32.9, y: 1.7, z: 19.8 }, gier: OST - 0.5, neigung: 0.16, breit: 4.4, hoch: 4, platz: 9, spaet: 3 },
-  teller: { ziel: { x: 19.45, y: 5.6, z: 23.8 }, gier: NORD, neigung: 0.06, breit: 4.2, hoch: 4.2, platz: 9 },
-  buecher: { ziel: { x: 39.9, y: 9.9, z: 2.2 }, gier: NORD, neigung: 0.1, breit: 4.6, hoch: 3, platz: 10 },
-  lampe: { ziel: { x: 66.6, y: 7, z: 9 }, gier: OST, neigung: 0.16, breit: 3.2, hoch: 3.6, platz: 8 },
-  schalter: { ziel: { x: 31.3, y: 2, z: 0.6 }, gier: NORD, neigung: 0.2, breit: 2.8, hoch: 3.2, platz: 8 },
-};
-/** Dorthin schaut sie am Ende, und dort geht die Karte auf. */
-export const flugziel = (spiel: SpielArt): Punkt3 => BLICKE[spiel].ziel;
+/** Dorthin schaut sie am Ende: auf die Mitte des Werkfelds. Wo sie dafür steht, rechnet werkfeld/lage.ts aus. */
+export const flugziel = (spiel: SpielArt, seiten: number): Punkt3 => werklage(spiel, istHoch(seiten)).mitte;
+export { endlage };
 
 const GRAD = Math.PI / 180;
-/** So weit offen ist sie vor dem Gegenstand, wenn der Platz reicht, und wo er hochkant nicht reicht, höchstens. */
-const OEFFNUNG = 46, WEIT_OFFEN = 72;
-/** Wo die Kamera steht, wenn sie da ist. `seiten` ist Breite durch Höhe des Bildes. */
-export function endlage(spiel: SpielArt, seiten: number): Kameralage {
-  const { ziel, gier, neigung, breit, hoch, platz } = BLICKE[spiel], halb = Math.max(hoch, breit / seiten) / 2, weit = Math.min(platz, halb / Math.tan((OEFFNUNG / 2) * GRAD)), r = richtungAus(gier, neigung);
-  return { ort: { x: ziel.x - r.x * weit, y: ziel.y - r.y * weit, z: ziel.z - r.z * weit }, gier, neigung, oeffnung: Math.min(WEIT_OFFEN, (2 * Math.atan(halb / weit)) / GRAD) };
-}
 
 /** Beginnt und endet ohne Ruck: Auch die Beschleunigung ist an beiden Enden null. */
 export const weich = (t: number): number => { const u = klemme(t, 0, 1); return u * u * u * (u * (u * 6 - 15) + 10); };
@@ -87,7 +60,7 @@ function blickAuf(ort: Punkt3, p: Punkt3, quer: number, hoch: number): { gier: n
  * wandert. Folgte der Blick nur dem Bogen, rutschte er beim Näherkommen erst einmal zum Rand hinaus.
  */
 export function flug(spielkamera: Kameralage, spiel: SpielArt, seiten: number, t: number): Kameralage {
-  const ende = endlage(spiel, seiten), { ziel, spaet = SPAET } = BLICKE[spiel], s = weich(t), nah = frueh(s, HERAN), a = spielkamera, r = richtungAus(a.gier, a.neigung), weitA = Math.max(1, (a.ort.y - ziel.y) / Math.max(0.2, -r.y)), weitB = Math.hypot(ende.ort.x - ziel.x, ende.ort.y - ziel.y, ende.ort.z - ziel.z);
+  const ende = endlage(spiel, seiten), ziel = flugziel(spiel, seiten), spaet = spaetFuer(spiel) ?? SPAET, s = weich(t), nah = frueh(s, HERAN), a = spielkamera, r = richtungAus(a.gier, a.neigung), weitA = Math.max(1, (a.ort.y - ziel.y) / Math.max(0.2, -r.y)), weitB = Math.hypot(ende.ort.x - ziel.x, ende.ort.y - ziel.y, ende.ort.z - ziel.z);
   const gier = a.gier + kurz(ende.gier - a.gier) * nah, neigung = mische(a.neigung, ende.neigung, s ** spaet) + BUCKEL * Math.max(0, STEIL - a.neigung) * Math.sin(Math.PI * s), weit = mischeMal(weitA, weitB, nah), b = richtungAus(gier, neigung);
   const ort = (k: 'x' | 'y' | 'z'): number => mische(a.ort[k] + r[k] * weitA, ziel[k], frueh(s, HIN)) - b[k] * weit;
   const o = { x: ort('x'), y: ort('y'), z: ort('z') }, enge = Math.tan((a.oeffnung / 2) * GRAD), offen = mischeMal(enge, Math.tan((ende.oeffnung / 2) * GRAD), s), da = imBlick(a, ziel), noch = ((1 - s) ** 2 * offen) / enge;
@@ -120,7 +93,7 @@ export class Anflug {
   /** Wovor sie steht oder wohin sie gerade fliegt; `null` in der Spielkamera. */
   get vor(): SpielArt | null { return this.t > 0 || this.hin ? this.spiel : null; }
   get unterwegs(): boolean { return this.hin ? this.t < 1 : this.t > 0; }
-  /** Angekommen: Jetzt darf die Karte aufgehen. */
+  /** Angekommen: Jetzt wird repariert. */
   get da(): boolean { return this.hin && this.t >= 1; }
   /** Wie weit die Wände dafür oben sein müssen. */
   get waende(): number { return this.vor === null ? 0 : this.ruhig ? (this.hin ? 1 : 0) : waendeOben(this.t); }
@@ -152,10 +125,10 @@ export class Anflug {
     return flug(this.von ?? spielkamera, vor, seiten, this.t);
   }
   /** Das Licht wandert mit hin und zurück, statt zu springen. `spiel`: der Kreis ohne den Flug. Nach `bild` fragen. */
-  licht(spiel: Lichtkreis): Lichtkreis {
+  licht(spiel: Lichtkreis, seiten: number): Lichtkreis {
     const { vor } = this, von = this.lichtVon ?? spiel, s = this.ruhig ? Number(this.hin) : weich(this.t);
     if (vor === null) return (this.lichtZuletzt = spiel);
-    const ziel = BLICKE[vor].ziel;
+    const ziel = flugziel(vor, seiten);
     return (this.lichtZuletzt = { x: mische(von.x, ziel.x, s), z: mische(von.z, ziel.z, s), weit: mische(von.weit, HELL, s) });
   }
 }

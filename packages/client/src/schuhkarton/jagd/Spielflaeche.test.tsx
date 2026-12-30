@@ -6,7 +6,7 @@ import { versetze } from '@brauweg/schuhkarton-kern/jagd/welt';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const jagd = vi.hoisted(() => ({ start: vi.fn(), entsorgen: vi.fn() }));
+const jagd = vi.hoisted(() => ({ start: vi.fn(), entsorgen: vi.fn(), werkfeld: vi.fn() }));
 // jsdom hat keine Grafikkarte. Was Szene, Klang und Eingabe tun, prüfen ihre eigenen Tests.
 vi.mock('./anschluss', () => ({ starteJagd: jagd.start }));
 
@@ -15,10 +15,11 @@ import { Probepad } from './eingabe/padprobe';
 import { horchePads } from './eingabe/padquelle';
 import { Spielablauf } from './spielablauf';
 import { Spielflaeche } from './Spielflaeche';
+import { Werkfeld } from './werkfeld/werkfeld';
 import { Zuschauerkamera } from './zuschauerkamera';
 
 let runde: Runde, ablauf: Spielablauf, getan: Aktion[], rolle: Rolle, kamera: { uebersicht: boolean }, zuschauer: Zuschauerkamera;
-const szene = (kameraAlien: { uebersicht: boolean }) => ({ kameraMensch: { gier: 0 }, kameraAlien, zuschauer, imBild: () => null });
+const szene = (kameraAlien: { uebersicht: boolean }) => ({ kameraMensch: { gier: 0 }, kameraAlien, zuschauer, imBild: () => null, werkfeld: jagd.werkfeld });
 const post = (): void => ablauf.empfange(JSON.parse(JSON.stringify(runde.sichtFuer(rolle === 'alien' ? 0 : 1))) as Sicht, runde.welt.zeit);
 /** Ein Takt der Runde, danach ein Blick der Oberfläche. */
 const weiter = (): void => act(() => { runde.schritt(); post(); vi.advanceTimersByTime(60); });
@@ -39,6 +40,7 @@ beforeEach(() => {
   // Am Anfang ist das Alien fort. Hier geht es darum, was geschieht, wenn es da ist.
   while (runde.welt.alien.pflicht) runde.schritt();
   jagd.entsorgen.mockReset();
+  jagd.werkfeld.mockReset();
   kamera = { uebersicht: false };
   zuschauer = new Zuschauerkamera(false);
   jagd.start.mockReset().mockImplementation(() => ({ szene: szene(kamera), entsorgen: jagd.entsorgen }));
@@ -169,30 +171,36 @@ describe('Das Alien repariert', () => {
 
   const zu = (): boolean => document.querySelector('.skm')!.hasAttribute('data-zu'), ankunft = (wo: { x: number; y: number } | null): void => act(() => { jagd.start.mock.calls[0]![0].beiAnkunft(wo); });
 
-  it('öffnet das Minispiel, sobald die Kamera davorsteht, genau dort, und räumt es danach weg', () => {
+  it('zeigt die Leiste, sobald die Kamera davorsteht, und räumt danach alles weg', () => {
     zeige('alien');
     expect(buehne()).toBeNull();
     act(() => { repariere(); });
     weiter();
     expect(zu()).toBe(true);
+    // Was kaputt ist, steht schon auf dem Hinflug in der Welt.
+    expect(jagd.werkfeld.mock.lastCall![0]).toBeInstanceOf(Werkfeld);
+    // Wird das Gerät dabei zu langsam, zieht das Angefangene in die neue Szene um.
+    act(() => jagd.start.mock.calls[0]![0].beiWechsel(szene(kamera)));
+    expect(jagd.werkfeld.mock.lastCall![0]).toBeInstanceOf(Werkfeld);
     ankunft({ x: 0.5, y: 0.47 });
-    expect([zu(), document.querySelector<HTMLElement>('.skm-karte')!.style.getPropertyValue('--skm-y')]).toEqual([false, '47%']);
+    expect(zu()).toBe(false);
     act(() => { while (runde.welt.alien.pflicht?.stufe !== 'weg') runde.schritt(); });
     weiter();
     expect(buehne()).not.toBeNull();
-    // Beim Umdrehen fliegt sie wieder fort. Die Karte geht dann zu und nicht verloren.
+    // Beim Umdrehen fliegt sie wieder fort. Die Leiste geht dann zu und nicht verloren.
     act(() => { while (runde.welt.alien.pflicht?.stufe !== 'kommt') runde.schritt(); });
     weiter(); ankunft(null);
     expect(zu()).toBe(false);
     act(() => { while (runde.welt.alien.pflicht) runde.schritt(); });
     weiter();
     expect(buehne()).toBeNull();
+    expect(jagd.werkfeld.mock.lastCall![0]).toBeNull();
     // Beim Verlassen hört die Spielfläche auf zuzuhören.
     cleanup();
     expect(ablauf.beiSicht).toBeNull();
   });
 
-  it('ohne Grafikkarte fliegt nichts: Dann ist die Karte gleich da', () => {
+  it('ohne Grafikkarte fliegt nichts: Dann ist die Leiste gleich da', () => {
     jagd.start.mockImplementation(() => { throw new Error('kein WebGL'); });
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     zeige('alien');

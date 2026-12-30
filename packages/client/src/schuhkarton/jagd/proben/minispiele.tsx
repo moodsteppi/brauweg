@@ -1,16 +1,19 @@
 /**
  * Die Minispiele des Alien zum Selbstspielen: Dahinter läuft eine echte Runde, jeder Zug geht durch `leseAktion` wie über die
- * Leitung. Ohne Schalter wählt man unten ein Spiel und sieht danach Zeit und Fehler. Schalter in der Adresse:
- *   spiel=kessel|fliege|suppe|kabel|socken|rohr|muell|katze|teller|buecher|lampe   sofort dieses
+ * Leitung. Zu sehen ist nur das Werkfeld, aus der Kamera, vor der es im Haus steht; das Haus selbst fehlt, damit die Seite schnell da ist.
+ * Mit Haus und Kameraflug: runde.html?rolle=alien&lage=pflicht&spiel=kabel. Ohne Schalter wählt man unten ein Spiel und sieht danach Zeit und Fehler. Schalter in der Adresse:
+ *   spiel=kessel|fliege|suppe|kabel|socken|rohr|muell|katze|teller|buecher|lampe|schalter   sofort dieses
  *   ab=geht|weg                              Stufe, in der es losgeht (Voreinstellung geht)
  *   anpfiff=1                                das erste der Runde: Da ist noch nichts kaputt, und es ist schon dort (nicht mit kabel und lampe: Im Dunkeln beginnt keine)
  *   punkte=<n>                               so viele gute Züge sind schon getan; bei den Tellern so viele Sekunden durchgehalten
  *   fehler=1                                 immer wieder ein falscher Zug, für Bilder
- *   verzug=<ms je Richtung>   saat=<Zahl>   en=1   ohnehaus=1
+ *   guete=hoch                               mit Schatten und feinen Linien, wie auf einem guten Gerät
+ *   verzug=<ms je Richtung>   saat=<Zahl>   en=1
  * Auf `window.probe` liegen die Runde, jeder gesendete Zug und die Zeiten.
  */
-import { useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { Color, PerspectiveCamera, WebGLRenderer } from 'three';
 
 import { leseAktion } from '@brauweg/schuhkarton-kern/jagd/protokoll';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
@@ -27,9 +30,12 @@ import { setzeSprachwahl } from '../../../i18n';
 import { verbindeGeraete } from '../eingabe/geraete';
 import { Minispiel } from '../minispiele/Minispiel';
 import { fortschritt } from '../minispiele/zugbuch';
+import { richtungAus } from '../kamera';
+import { endlage } from '../werkfeld/lage';
+import type { Werkfeld } from '../werkfeld/werkfeld';
 
 const wahl = new URLSearchParams(location.search);
-const verzug = Math.max(0, Number(wahl.get('verzug')) || 0);
+const verzug = Math.max(0, Number(wahl.get('verzug')) || 0), guete = wahl.get('guete') === 'hoch' ? 'hoch' : 'niedrig';
 // Ausdrücklich auch Deutsch: Die Wahl bleibt im Speicher des Browsers liegen.
 setzeSprachwahl(wahl.has('en') ? 'en' : 'de');
 const NAMEN: Record<SpielArt, string> = {
@@ -144,12 +150,38 @@ setInterval(() => {
   while (faellig <= um) { faellig += 1000 / TAKT; schritt(); }
 }, 10);
 
+let werk: Werkfeld | null = null;
+const haenge = (w: Werkfeld | null): void => { werk = w; };
+/** Zeichnet das Werkfeld so, wie es szene.ts nach der Ankunft tut, nur vor einer leeren Wand. */
+function Welt(): ReactNode {
+  const flaeche = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const canvas = flaeche.current!, r = new WebGLRenderer({ canvas, antialias: true }), kamera = new PerspectiveCamera();
+    r.shadowMap.enabled = guete === 'hoch';
+    r.setClearColor(new Color('#5d5566'));
+    let nr = 0;
+    const bild = (): void => {
+      nr = requestAnimationFrame(bild);
+      const { clientWidth: b, clientHeight: h } = canvas;
+      r.setPixelRatio(Math.min(2, devicePixelRatio)); r.setSize(b, h, false);
+      if (!werk) { r.clear(); return; }
+      const { ort, gier, neigung, oeffnung } = endlage(werk.spiel, b / h), hin = richtungAus(gier, neigung);
+      Object.assign(kamera, { fov: oeffnung, aspect: b / h, near: 0.1, far: 80 });
+      kamera.position.set(ort.x, ort.y, ort.z); kamera.lookAt(ort.x + hin.x, ort.y + hin.y, ort.z + hin.z); kamera.updateProjectionMatrix();
+      r.render(werk.szene, kamera);
+    };
+    bild();
+    return () => { cancelAnimationFrame(nr); r.dispose(); };
+  }, []);
+  return <canvas ref={flaeche} className="welt" />;
+}
+
 function Probe(): ReactNode {
   const s = useSyncExternalStore((f) => { hoerer.add(f); return () => { hoerer.delete(f); }; }, () => sicht);
   const z = probe.zeiten.at(-1);
   return (
     <div className="sk">
-      {!wahl.has('ohnehaus') && <iframe id="haus" title="Haus" src="./runde.html?rolle=alien&nurbild=1" />}
+      <Welt />
       <div className="sk-spiel" style={{ background: 'none' }}>
         {!s && (
           <div className="wahl">
@@ -157,7 +189,7 @@ function Probe(): ReactNode {
             {SPIELE.map((art) => <button key={art} type="button" data-spiel={art} onClick={() => starte(art)}>{NAMEN[art]}</button>)}
           </div>
         )}
-        {s && <Minispiel pflicht={s.alien.pflicht} pannen={s.alien.pannen} zeit={s.zeit} tu={tu} />}
+        {s && <Minispiel pflicht={s.alien.pflicht} pannen={s.alien.pannen} zeit={s.zeit} guete={guete} haenge={haenge} tu={tu} />}
       </div>
     </div>
   );

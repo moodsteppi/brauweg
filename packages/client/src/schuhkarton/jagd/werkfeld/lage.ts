@@ -1,0 +1,119 @@
+/**
+ * Wo in der Welt repariert wird. Jede Station hat ein Werkfeld: eine Ebene am kaputten Ding, zur Kamera am Ende des Flugs gewandt. Auf ihr liegen
+ * die Teile des Minispiels als echte Modelle (werkfeld.ts), und auf ihr landet der Finger: Sein Strahl von der Kamera trifft die Ebene, und die
+ * Stelle dort ist dieselbe Koordinate, mit der die Spiele schon immer rechnen (720 × 360 quer, hochkant ein schmales hohes Feld).
+ *
+ * Nur Rechnen: kein three.js, kein Browser. Die Kamera steht beim Spielen still und genau in `endlage`; deshalb braucht das Treffen keine Szene
+ * und lässt sich für jedes Bildmaß hin und zurück prüfen.
+ */
+import type { Punkt3, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+
+import { richtungAus, type Kameralage } from '../kamera';
+
+/** Eine Stelle auf dem Feld, nach rechts und nach UNTEN gezählt. */
+export interface Ort { x: number; y: number }
+export interface Feld extends Ort { b: number; h: number }
+export const QUERFELD: Feld = { x: 0, y: 0, b: 720, h: 360 };
+/** Die Mitte ist in beiden Feldern dieselbe Stelle, x = 360. Nur der Kessel steht etwas links davon. */
+const HOCHFELD: Feld = { x: 160, y: -130, b: 400, h: 580 };
+export const feldFuer = (spiel: SpielArt, hoch: boolean): Feld => (!hoch ? QUERFELD : spiel === 'kessel' ? { ...HOCHFELD, x: 104, b: 424 } : HOCHFELD);
+/** Ab so viel Breite je Höhe gilt das Bild als quer; genau so fragt es auch `useHochkant`. */
+export const istHoch = (seiten: number): boolean => seiten <= 1;
+
+/** Ein Platz für das Feld: seine Mitte in der Welt und wie viele Meter eine Einheit dort misst. */
+interface Platz { mitte: Punkt3; mass: number }
+interface Station {
+  quer: Platz;
+  hoch: Platz;
+  /** Wohin die Kamera schaut. */
+  gier: number;
+  neigung: number;
+  /** 0: Das Feld steht wie eine Wand. Eine Vierteldrehung: Es liegt am Boden oder auf dem Topf. */
+  kipp?: number;
+  /** So weit kann die Kamera davor zurück, bevor etwas im Weg steht (Meter). Reicht das nicht, macht sie weiter auf. */
+  platz: number;
+  /** Was davon ganz im Bild sein muss, wenn es weniger ist als das Feld. */
+  sicht?: { quer: Feld; hoch: Feld };
+  /** Wie spät sie sich im Anflug davor hinuntersenkt (anflug.ts). */
+  spaet?: number;
+}
+const NORD = Math.PI, OST = Math.PI / 2, LIEGT = Math.PI / 2;
+const p = (x: number, y: number, z: number, mass: number): Platz => ({ mitte: { x, y, z }, mass });
+/** Die Dinge selbst stehen in modelle/zimmer.ts, riesenmoebel.ts und sabotage/. */
+const STATION: Readonly<Record<SpielArt, Station>> = {
+  // Der Sicherungskasten im Flur. Links davon ragt das Bücherregal vor, quer rückt das Feld deshalb nach rechts.
+  kabel: { quer: p(47.6, 2.8, 0.6, 0.0083), hoch: p(45.75, 3.1, 0.6, 0.0072), gier: NORD, neigung: 0.1, platz: 8 },
+  // Auf der Arbeitsplatte (5,5 m hoch). Der Kessel des Spiels steht genau dort, wo sonst der blaue steht.
+  kessel: { quer: p(65.4, 6.74, 32.35, 0.0093), hoch: p(65.4, 6.8, 31.85, 0.0085), gier: OST, neigung: 0.2, platz: 7 },
+  // Von oben in den roten Topf: Das Feld ist sein Rand.
+  suppe: { quer: p(65.94, 7.08, 39.4, 0.0094), hoch: p(66.13, 7.08, 39.4, 0.0094), gier: OST, neigung: 1.08, kipp: LIEGT, platz: 5.5, sicht: { quer: { x: 184, y: 50, b: 352, h: 310 }, hoch: { x: 194, y: 110, b: 332, h: 200 } } },
+  // Der offene Schrank unter der Spüle. Gegenüber steht der Esstisch: Weiter weg wäre sie unter seiner Platte.
+  rohr: { quer: p(63.24, 2.85, 36, 0.0058), hoch: p(63.24, 2.75, 36, 0.0044), gier: OST, neigung: 0.16, platz: 2.88, spaet: 5.8 },
+  // Auf dem Teppich im Schlafzimmer, wo die Wäsche liegt.
+  socken: { quer: p(17.4, 0.14, 9.3, 0.009), hoch: p(17.2, 0.14, 9.5, 0.0082), gier: NORD, neigung: 1.2, kipp: LIEGT, platz: 8 },
+  // Vor dem Schirm der Stehlampe.
+  fliege: { quer: p(28.5, 8.9, 28.1, 0.0112), hoch: p(28.5, 8.9, 28.1, 0.0092), gier: 2.27, neigung: 0.04, platz: 8 },
+  muell: { quer: p(44.9, 1.28, 25.2, 0.008), hoch: p(44.2, 1.45, 25.2, 0.0061), gier: NORD, neigung: 0.17, platz: 4, spaet: 2.6 },
+  katze: { quer: p(30.6, 0.12, 18.1, 0.0095), hoch: p(30.2, 0.12, 17.5, 0.0078), gier: OST, neigung: 1.12, kipp: LIEGT, platz: 8, spaet: 3 },
+  // Statt des kleinen Regals eines, auf dem sich vier Teller drehen.
+  teller: { quer: p(19.6, 5.9, 24.7, 0.0085), hoch: p(19.75, 6.3, 24.7, 0.0076), gier: NORD, neigung: 0.16, platz: 8 },
+  // Vor dem Bücherregal: Das obere Brett ist das oberste vom Regal (9 m).
+  buecher: { quer: p(40.4, 8.2, 4.9, 0.0095), hoch: p(40.4, 7.45, 4.9, 0.0085), gier: NORD, neigung: 0.08, platz: 9 },
+  // Die Lochwand mit dem Werkzeug auf der Kommode.
+  lampe: { quer: p(64.2, 7.4, 10.3, 0.0105), hoch: p(64.2, 7.9, 9.6, 0.0082), gier: OST, neigung: 0.05, platz: 8 },
+  schalter: { quer: p(30.1, 2.65, 0.9, 0.0085), hoch: p(31.3, 2.9, 0.9, 0.0076), gier: NORD, neigung: 0.1, platz: 8 },
+};
+
+/** Das Feld einer Station, wie es für dieses Bildmaß in der Welt liegt. */
+export interface Werklage extends Platz { feld: Feld; /** Muss ganz im Bild sein. */ sicht: Feld; /** Stelle des Felds, die in `mitte` liegt. */ um: Ort; rechts: Punkt3; oben: Punkt3; vorn: Punkt3 }
+export function werklage(spiel: SpielArt, hoch: boolean): Werklage {
+  const s = STATION[spiel], { gier: g, kipp: k = 0 } = s, feld = feldFuer(spiel, hoch);
+  return {
+    ...(hoch ? s.hoch : s.quer), feld, sicht: s.sicht?.[hoch ? 'hoch' : 'quer'] ?? feld, um: { x: feld.x + feld.b / 2, y: feld.y + feld.h / 2 },
+    rechts: { x: -Math.cos(g), y: 0, z: Math.sin(g) }, oben: { x: Math.sin(g) * Math.sin(k), y: Math.cos(k), z: Math.cos(g) * Math.sin(k) }, vorn: { x: -Math.sin(g) * Math.cos(k), y: Math.sin(k), z: -Math.cos(g) * Math.cos(k) },
+  };
+}
+export const spaet = (spiel: SpielArt): number | undefined => STATION[spiel].spaet;
+
+const mal = (a: Punkt3, f: number, b: Punkt3 = { x: 0, y: 0, z: 0 }): Punkt3 => ({ x: b.x + a.x * f, y: b.y + a.y * f, z: b.z + a.z * f }), skalar = (a: Punkt3, b: Punkt3): number => a.x * b.x + a.y * b.y + a.z * b.z;
+/** Eine Stelle des Felds in der Welt, `tief` Einheiten davor. */
+export function zurWelt(l: Werklage, o: Ort, tief = 0): Punkt3 {
+  return mal(l.vorn, tief * l.mass, mal(l.oben, (l.um.y - o.y) * l.mass, mal(l.rechts, (o.x - l.um.x) * l.mass, l.mitte)));
+}
+
+const GRAD = Math.PI / 180;
+/** So weit offen ist die Kamera vor dem Feld, wenn der Platz reicht, und wo er hochkant nicht reicht, höchstens. */
+const OEFFNUNG = 46, WEIT_OFFEN = 72;
+/** So viel vom Bild bleibt neben dem Feld frei. */
+const RAND = 0.98;
+interface Achsen { hin: Punkt3; rechts: Punkt3; oben: Punkt3 }
+const achsen = (gier: number, neigung: number): Achsen => ({ hin: richtungAus(gier, neigung), rechts: { x: -Math.cos(gier), y: 0, z: Math.sin(gier) }, oben: { x: Math.sin(gier) * Math.sin(neigung), y: Math.cos(neigung), z: Math.cos(gier) * Math.sin(neigung) } });
+
+/** Wo die Kamera beim Reparieren steht: so nah, dass alle vier Ecken von dem, was man sehen muss, gerade noch im Bild sind. `seiten` ist Breite durch Höhe des Bildes. */
+export function endlage(spiel: SpielArt, seiten: number): Kameralage {
+  const { gier, neigung, platz } = STATION[spiel], l = werklage(spiel, istHoch(seiten)), a = achsen(gier, neigung), { sicht: f } = l;
+  const ecken = [[f.x, f.y], [f.x + f.b, f.y], [f.x, f.y + f.h], [f.x + f.b, f.y + f.h]].map(([x, y]) => { const e = zurWelt(l, { x: x!, y: y! }), v = { x: e.x - l.mitte.x, y: e.y - l.mitte.y, z: e.z - l.mitte.z }; return { raus: Math.max(Math.abs(skalar(v, a.rechts)) / seiten, Math.abs(skalar(v, a.oben))) / RAND, vor: skalar(v, a.hin) }; });
+  const auf = Math.tan((OEFFNUNG / 2) * GRAD), weit = Math.min(platz, Math.max(...ecken.map((e) => e.raus / auf - e.vor)));
+  const offen = Math.max(...ecken.map((e) => e.raus / (weit + e.vor)));
+  return { ort: mal(a.hin, -weit, l.mitte), gier, neigung, oeffnung: Math.min(WEIT_OFFEN, Math.max(OEFFNUNG, (2 * Math.atan(offen)) / GRAD)) };
+}
+
+/** Wie weit vor dem Feld das liegt, was man anfasst (Einheiten): die Oberseite der Teile. Ohne das träfe man am Rand des Bildes daneben. */
+export const GRIFF = 16;
+/** Ein Blick durch das fertige Bild auf das Feld einer Station. Einmal je Bildmaß rechnen, dann für jeden Finger fragen. */
+export interface Durchblick { lage: Werklage; /** Abstand der Kamera von der Feldmitte in Einheiten. */ weit: number; aufFeld(u: number, v: number, tief?: number): Ort; zumSchirm(o: Ort, tief?: number): Ort }
+export function durchblick(spiel: SpielArt, seiten: number): Durchblick {
+  const l = werklage(spiel, istHoch(seiten)), k = endlage(spiel, seiten), a = achsen(k.gier, k.neigung), auf = Math.tan((k.oeffnung / 2) * GRAD), zurMitte = { x: l.mitte.x - k.ort.x, y: l.mitte.y - k.ort.y, z: l.mitte.z - k.ort.z };
+  return {
+    lage: l, weit: Math.hypot(zurMitte.x, zurMitte.y, zurMitte.z) / l.mass,
+    /** `u` und `v`: Anteil der Bildbreite von links und der Bildhöhe von oben. */
+    aufFeld(u, v, tief = GRIFF) {
+      const r = mal(a.rechts, (u * 2 - 1) * auf * seiten, mal(a.oben, (1 - v * 2) * auf, a.hin)), t = (skalar(zurMitte, l.vorn) + tief * l.mass) / skalar(r, l.vorn), da = { x: r.x * t - zurMitte.x, y: r.y * t - zurMitte.y, z: r.z * t - zurMitte.z };
+      return { x: l.um.x + skalar(da, l.rechts) / l.mass, y: l.um.y - skalar(da, l.oben) / l.mass };
+    },
+    zumSchirm(o, tief = GRIFF) {
+      const w = zurWelt(l, o, tief), v = { x: w.x - k.ort.x, y: w.y - k.ort.y, z: w.z - k.ort.z }, t = skalar(v, a.hin);
+      return { x: (skalar(v, a.rechts) / (t * auf * seiten) + 1) / 2, y: (1 - skalar(v, a.oben) / (t * auf)) / 2 };
+    },
+  };
+}
