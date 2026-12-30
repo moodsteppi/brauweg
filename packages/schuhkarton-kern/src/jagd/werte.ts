@@ -223,7 +223,7 @@ export const KASTEN = {
 /** Die Karte, auf der geknackt wird: In diesem Feld stehen alle Orte auf ihr, auf dem Handy rund ein Pixel je Einheit. */
 export const KNACKFELD = { b: 360, h: 140 } as const;
 /** Was an Kästchen und Ausgängen vorkommt. Am selben bekommt niemand eines zweimal. */
-export const KNACKSPIELE: readonly KnackArt[] = ['schloss', 'wischen', 'latten', 'draht', 'tresor', 'merken', 'wippe'];
+export const KNACKSPIELE: readonly KnackArt[] = ['schloss', 'wischen', 'latten', 'draht', 'tresor', 'merken', 'wippe', 'trennen', 'knoten', 'welle'];
 /** Knackspiele. Eines dauert einen geübten Menschen zwei bis dreieinhalb Sekunden: Länger ist niemand vor der Hand sicher. */
 export const KNACK = {
   schloss: { treffer: 3, /** Wie oft je Sekunde der Zeiger hinüberpendelt. */ tempo: { von: 0.75, bis: 1.05 }, breite: 0.2 },
@@ -243,6 +243,24 @@ export const KNACK = {
     jeSekunde: 40, mitte: 1 / 3, halten: 2, verliert: 2, kippt: 8, kraft: 10, bremst: 0.8,
     anfang: { lage: 0.12, schwung: 0.36 }, stoesse: 7, stossAb: 0.3, stossAlle: 0.6, stoss: { von: 0.3, bis: 0.6 },
   },
+  /**
+   * Maße im Feld von -1 bis 1. Die Punkte liegen auf einem lockeren Raster, `auseinander` voneinander und mindestens `luft` neben der Linie, die sie
+   * trennt; von jeder Sorte einer höchstens `davor` weiter weg. Näher als `nah` an der Linie zählt nicht. Unter `flach` zählt keine Richtung mehr richtig, dann entscheidet der Schub.
+   */
+  trennen: {
+    jeSorte: 3, raster: 7, rand: 0.76, streut: 0.05, auseinander: 0.42, luft: 0.22, davor: 0.14, nah: 0.07, flach: 0.08,
+    /** Die gesuchte Linie: so lang sind ihre Gewichte, so weit neben der Mitte liegt sie höchstens. */
+    lang: 0.7, schub: 0.3,
+    /** Am Anfang ist sie um so viel verdreht (Bogenmaß) und so weit verschoben, und ein Regler allein genügt nie; `probe`: in diesen Schritten nachgesehen. */
+    verdreht: { von: 0.9, bis: 1.9 }, anfang: 0.35, versuche: 60, probe: 0.05,
+    halten: 0.35,
+  },
+  /** `reihen`: In dieser Folge läuft die Schnur durch die Knöpfe im Oval, jede kreuzt sich mindestens dreimal und ist mit höchstens drei Knöpfen zu entwirren (prüft der Test). `luft`: So nah darf ein fremder Faden an einen Knopf. */
+  knoten: {
+    knoepfe: 6, reihen: [[0, 1, 4, 5, 2, 3], [0, 1, 4, 3, 5, 2], [0, 1, 3, 5, 2, 4]], oval: { b: 134, h: 43 }, streut: 6, rand: 20, luft: 18, halten: 0.35,
+  },
+  /** `genau`: So viel darf fehlen, dann liegt sie in der Rille. `weg`: So viel fehlt am Anfang, in beidem. */
+  welle: { wellen: { von: 1.5, bis: 4, genau: 0.13, weg: { von: 0.7, bis: 1.2 } }, hoehe: { von: 14, bis: 52, genau: 5, weg: { von: 12, bis: 19 } }, halten: 0.35 },
 } as const;
 export const KNACKEN = {
   /** So lange nimmt das Spiel nach einem Fehler nichts an. */

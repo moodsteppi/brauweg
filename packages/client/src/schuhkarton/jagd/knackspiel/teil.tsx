@@ -37,6 +37,8 @@ export interface Hand {
   runter?(ort: Stelle, maus: boolean): void;
   zieht?(ort: Stelle): void;
   hoch?(): void;
+  /** Das Mausrad über der Karte, in Rasten; nach oben ist mehr als 0. */
+  rad?(ort: Stelle, rasten: number): void;
   /** Einmal je Druck. */
   taste?(taste: Taste): void;
   /** In jedem Bild: Was liegt, wirkt weiter. `dt` in Sekunden. */
@@ -63,6 +65,9 @@ const zwischen = (v: number, bis: number): number => Math.round(Math.min(bis, Ma
 export const aufKarte = ([x, y]: Stelle): Stelle => [zwischen(x, KNACKFELD.b), zwischen(y, KNACKFELD.h)];
 
 export const Svg = ({ children }: { children: ReactNode }): ReactNode => <svg className="skk-bild" viewBox={FELD} aria-hidden="true">{children}</svg>;
+
+/** Der Ring um das Runde, das die Tasten gerade meinen; zu sehen, sobald darüber `data-wahl` steht. */
+export const Wahlring = ({ r }: { r: number }): ReactNode => <g className="skk-wahlring" fill="none"><circle r={r} stroke={FARBE.tinte} strokeWidth="9" /><circle r={r} stroke="#ffd84d" strokeWidth="5" /></g>;
 
 /** Ein Vorhängeschloss; der Bügel springt mit `auf` hoch. */
 export const Schlossbild = ({ x, y, s, auf }: { x: number; y: number; s: number; auf: boolean }): ReactNode => (

@@ -18,7 +18,7 @@ import { gedeckt } from './deckung.js';
 import type {
   Stelle,
   Alien, AlienGeste, AlienSicht, DingStand, DurchgangSicht, Ereignis, EreignisInhalt, EreignisSicht, KastenSicht, Knackaufgabe, KnackSicht, Mensch, MenschSicht, MenschStand, PflichtSicht,
-  Punkt, Punkt3, Rolle, Sicht, Sitz, Spielaufgabe, SpielSicht, Spur, StreichSicht, Teilsicht, Welt, WerkzeugSicht,
+  Punkt, Punkt3, Rolle, Sicht, Sitz, Spielaufgabe, SpielSicht, Spur, StreichSicht, Teilsicht, Wellenform, Welt, WerkzeugSicht,
 } from './typen.js';
 import { fliegeOrt } from './spiele/fliege.js';
 import { hastJetzt } from './spiele/suppe.js';
@@ -179,7 +179,8 @@ const streicheSicht = (welt: Welt, alien: boolean): StreichSicht[] => welt.strei
   return s.stufe === 'setztAn' ? [] : [{ ...da, mensch: null }];
 });
 
-const s3 = ([x, y]: Stelle): Stelle => [r3(x), r3(y)];
+const s3 = ([x, y]: Stelle): Stelle => [r3(x), r3(y)], form = ({ wellen, hoehe }: Wellenform): Wellenform => ({ wellen: r3(wellen), hoehe: r3(hoehe) });
+const seit = ({ drinSeit, offen }: { drinSeit: number | null; offen: boolean }): { drinSeit: number | null; offen: boolean } => ({ drinSeit: drinSeit === null ? null : r3(drinSeit), offen });
 /** Die Aufgabe geht ganz ans Gerät, es rechnet damit voraus. Sie zu verbergen brächte nur dem etwas, der sein eigenes Spiel verdirbt. */
 function knackaufgabe(a: Knackaufgabe): Knackaufgabe {
   switch (a.art) {
@@ -187,12 +188,15 @@ function knackaufgabe(a: Knackaufgabe): Knackaufgabe {
     case 'wischen': return { art: 'wischen', staub: [...a.staub], letzte: a.letzte && s3(a.letzte) };
     case 'latten': return { art: 'latten', bretter: a.bretter.map((l) => ({ x: r3(l.x), y: r3(l.y), winkel: r3(l.winkel), lang: r3(l.lang) })), weg: [...a.weg] };
     case 'draht': return { art: 'draht', bahn: a.bahn.map(s3), spitze: s3(a.spitze), weit: r3(a.weit), bogen: a.bogen };
-    case 'tresor': return { art: 'tresor', ort: r3(a.ort), stand: r3(a.stand), drinSeit: a.drinSeit === null ? null : r3(a.drinSeit), offen: a.offen };
+    case 'tresor': return { art: 'tresor', ort: r3(a.ort), stand: r3(a.stand), ...seit(a) };
     case 'merken': return { art: 'merken', ziele: [...a.ziele], gefunden: [...a.gefunden], zeigtBis: r3(a.zeigtBis) };
     case 'wippe': return {
       art: 'wippe', seit: r3(a.seit), schritt: a.schritt, lage: r3(a.lage), schwung: r3(a.schwung), druck: a.druck, gehalten: r3(a.gehalten), hin: a.hin,
       stoesse: a.stoesse.map((s) => ({ schritt: s.schritt, kraft: s.kraft })),
     };
+    case 'trennen': return { art: 'trennen', punkte: a.punkte.map((p) => ({ x: r3(p.x), y: r3(p.y), stern: p.stern })), gewichte: [r3(a.gewichte[0]), r3(a.gewichte[1]), r3(a.gewichte[2])], ...seit(a) };
+    case 'knoten': return { art: 'knoten', knoepfe: a.knoepfe.map(s3), ...seit(a) };
+    case 'welle': return { art: 'welle', ziel: form(a.ziel), hier: form(a.hier), ...seit(a) };
   }
 }
 const knackSicht = (f: Mensch): KnackSicht | null =>

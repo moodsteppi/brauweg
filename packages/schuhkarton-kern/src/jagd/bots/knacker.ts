@@ -3,11 +3,13 @@
  * schickt dieselben Züge wie ein Gerät, auch bei den Spielen, in denen der Finger liegen bleibt. Zahlen: bots/werte.ts (MENSCHEN, KNACKEN_BOT).
  */
 import { knackSchritt } from '../knack/index.js';
+import { gewirr } from '../knack/knoten.js';
 import { bedeckt } from '../knack/latten.js';
 import { gruen, zeigerOrt } from '../knack/schloss.js';
 import { zeigt } from '../knack/merken.js';
-import type { KnackSicht, KnackZug, Stelle } from '../typen.js';
-import { KNACKFELD } from '../werte.js';
+import { besteLinie } from '../knack/trennen.js';
+import type { Gewichte, KnackSicht, KnackZug, Stelle } from '../typen.js';
+import { KNACK, KNACKFELD } from '../werte.js';
 import { inSpanne } from './gemeinsam.js';
 import { KNACKEN_BOT, type MenschStaerke } from './werte.js';
 
@@ -20,8 +22,10 @@ export interface Knackhand {
   verzieht: boolean;
   /** So weit ist er schon gewischt oder gezogen (Einheiten der Karte). */
   weit: number;
+  /** Diesen Regler oder Knopf hat er gerade in der Hand, und dorthin will er damit. */
+  greift: { nr: number; hin: number | Stelle } | null;
 }
-export const neueKnackhand = (): Knackhand => ({ woran: '', um: 0, verzieht: false, weit: 0 });
+export const neueKnackhand = (): Knackhand => ({ woran: '', um: 0, verzieht: false, weit: 0, greift: null });
 
 /** Sein Weg mit dem Lappen: oben hin, unten zurück, immer im Kreis. */
 function lappen(weit: number): Stelle {
@@ -40,10 +44,23 @@ function entlang(bahn: readonly Stelle[], weit: number): Stelle {
   return bahn.at(-1)!;
 }
 
+/** Welcher Knopf wohin, damit sich möglichst wenig kreuzt; bei gleich viel der kürzeste Weg. Er sieht immer nur den nächsten Zug, wie jemand am Handy. */
+function entwirre(knoepfe: readonly Stelle[]): { nr: number; hin: Stelle } {
+  const { b, h } = KNACKFELD, { rand } = KNACK.knoten, beste = { nr: 0, hin: knoepfe[0]!, wert: Infinity };
+  for (let nr = 0; nr < knoepfe.length; nr++) for (let s = 0; s <= 8; s++) for (let z = 0; z <= 4; z++) {
+    const hin: Stelle = [rand + (s * (b - 2 * rand)) / 8, rand + (z * (h - 2 * rand)) / 4], { kreuze, faeden } = gewirr(knoepfe.map((k, i) => (i === nr ? hin : k)));
+    const wert = 100 * (kreuze.length + faeden.size) + Math.hypot(hin[0] - knoepfe[nr]![0], hin[1] - knoepfe[nr]![1]) / 10;
+    if (wert < beste.wert) Object.assign(beste, { nr, hin, wert });
+  }
+  return beste;
+}
+/** Von hier dorthin, aber höchstens so weit. */
+const naeher = (von: number, nach: number, weit: number): number => von + Math.max(-weit, Math.min(weit, nach - von));
+
 /** Der nächste Zug, oder null, solange er noch schaut oder wartet. */
 export function knackzug(h: Knackhand, { ziel, aufgabe: a, gesperrtBis }: KnackSicht, zeit: number, st: MenschStaerke, zufall: () => number): KnackZug | null {
   const woran = `${ziel.art} ${ziel.nr} ${a.art}`, um = zeit;
-  if (h.woran !== woran) { h.woran = woran; h.um = zeit + inSpanne(st.ansehen, zufall()); h.verzieht = zufall() < st.verzieht; h.weit = 0; }
+  if (h.woran !== woran) { h.woran = woran; h.um = zeit + inSpanne(st.ansehen, zufall()); h.verzieht = zufall() < st.verzieht; h.weit = 0; h.greift = null; }
   if (zeit < gesperrtBis) { h.um = Math.max(h.um, gesperrtBis + KNACKEN_BOT.schreck); h.verzieht = false; return null; }
   if (zeit < h.um) return null;
   /** Ein Zug, nach dem er kurz schaut, was als Nächstes kommt. */
@@ -94,6 +111,39 @@ export function knackzug(h: Knackhand, { ziel, aufgabe: a, gesperrtBis }: KnackS
       // Er drückt gegen das, wohin der Schlüssel gleich rutscht. In der Mitte lässt er los.
       const gleich = jetzt.lage + jetzt.schwung * KNACKEN_BOT.voraus, druck = Math.abs(gleich) < KNACKEN_BOT.ruhig ? null : gleich > 0 ? 'links' : 'rechts';
       return { spiel: 'wippe', druck, um };
+    }
+    case 'trennen': {
+      h.um = zeit + KNACKEN_BOT.alle;
+      // Trennt sie schon, lässt er die Finger davon.
+      if (a.drinSeit !== null) return { spiel: 'trennen', gewichte: a.gewichte, um };
+      if (!h.greift) {
+        const soll = besteLinie(a.punkte), fehlt = soll.map((v, i) => Math.abs(v - a.gewichte[i]!)), nr = fehlt.indexOf(Math.max(...fehlt));
+        // Einmal dreht er zu weit und muss zurück.
+        h.greift = { nr, hin: h.verzieht ? Math.max(-1, Math.min(1, soll[nr]! + Math.sign(soll[nr]! - a.gewichte[nr]!) * 0.5)) : soll[nr]! };
+        h.verzieht = false;
+      }
+      const { nr } = h.greift, hin = h.greift.hin as number, neu = a.gewichte.map((v, i) => (i === nr ? naeher(v, hin, st.dreht * KNACKEN_BOT.alle) : v)) as Gewichte;
+      if (neu[nr] === hin) { h.greift = null; h.um = zeit + inSpanne(st.zug, zufall()); }
+      return { spiel: 'trennen', gewichte: neu, um };
+    }
+    case 'knoten': {
+      h.um = zeit + KNACKEN_BOT.alle;
+      if (a.drinSeit !== null) return { spiel: 'knoten', nr: 0, ort: a.knoepfe[0]!, um };
+      if (!h.greift) {
+        h.greift = entwirre(a.knoepfe);
+        // Einmal zieht er den richtigen Knopf nur halb so weit, wie er müsste.
+        if (h.verzieht) { const [x, y] = a.knoepfe[h.greift.nr]!, [zx, zy] = h.greift.hin as Stelle; h.greift.hin = [(x + zx) / 2, (y + zy) / 2]; h.verzieht = false; }
+      }
+      const { nr } = h.greift, [zx, zy] = h.greift.hin as Stelle, [x, y] = a.knoepfe[nr]!, fehlt = Math.hypot(zx - x, zy - y), k = Math.min(1, (st.schiebt * KNACKEN_BOT.alle) / (fehlt || 1));
+      if (k === 1) { h.greift = null; h.um = zeit + inSpanne(st.zug, zufall()); }
+      return { spiel: 'knoten', nr, ort: [x + (zx - x) * k, y + (zy - y) * k], um };
+    }
+    case 'welle': {
+      h.um = zeit + KNACKEN_BOT.alle;
+      const { wellen: W, hoehe: H } = KNACK.welle, { hier, ziel } = a, weit = st.dehnt * KNACKEN_BOT.alle;
+      // Einmal zieht er sie so weit in die Länge, dass er zurückmuss.
+      if (h.verzieht && Math.abs(ziel.wellen - hier.wellen) < W.genau) { h.verzieht = false; return { spiel: 'welle', wellen: ziel.wellen > 2.5 ? ziel.wellen - 0.5 : ziel.wellen + 0.5, hoehe: hier.hoehe, um }; }
+      return { spiel: 'welle', wellen: naeher(hier.wellen, ziel.wellen, weit), hoehe: naeher(hier.hoehe, ziel.hoehe, (weit * (H.bis - H.von)) / (W.bis - W.von)), um };
     }
   }
 }

@@ -156,12 +156,21 @@ Am selben Kästchen oder Ausgang bekommt niemand dasselbe Spiel zweimal.
 | `tresor` | den Regler dorthin schieben, wo alle fünf Striche leuchten, und kurz bleiben | gibt es nicht |
 | `merken` | hinter acht Klappen drei Zahnräder kurz sehen, dann wiederfinden | falsche Klappe, die Räder zeigen sich noch einmal |
 | `wippe` | den Schlüssel auf einem kippenden Brett zwei Sekunden lang in der Mitte halten | heruntergerutscht, ein Teil der Zeit ist weg |
+| `trennen` | an drei Drehreglern eine Linie einstellen, die Sterne und Kugeln trennt, und kurz so lassen | gibt es nicht |
+| `knoten` | sechs Knöpfe, durch die eine Schnur läuft, auseinanderziehen, bis sich nichts mehr kreuzt | gibt es nicht |
+| `welle` | eine Schnur in Wellen in die Rille ziehen, quer die Länge, hoch die Höhe, und kurz so lassen | gibt es nicht |
 
 Bei jedem Fehler wackelt die Karte und wird rot, darüber steht groß ein Wort („Daneben!“, „Berührt!“, `RUF` in `Knackspiel.tsx`), auf ihr der Satz, woran es lag.
 
 - **Jedes Spiel hat seine eigene Bewegung**, keine kommt zweimal vor: Zeitpunkt treffen, rubbeln, Reihenfolge sehen, führen, suchen, merken,
-  ausgleichen. Wer eines dazunimmt, prüft das zuerst. Eines dauert einen geübten Menschen zwei bis dreieinhalb Sekunden; länger ist
+  ausgleichen, drehen, entwirren, strecken. Wer eines dazunimmt, prüft das zuerst. Eines dauert einen geübten Menschen zwei bis dreieinhalb Sekunden; länger ist
   niemand vor der Hand sicher.
+- **`trennen` ist ein Perzeptron zum Anfassen**: `w1·x + w2·y + b > 0` heißt, die Stelle gehört den Sternen. Das Feld geht in beiden Richtungen von −1 bis 1, die drei Regler sind `w1`, `w2` und `b`,
+  und die Formel steht klein darunter; ein Fachwort kommt im Spiel nicht vor. Das Vorzeichen zählt: Liegt die Linie richtig, aber falsch herum, sind alle Punkte falsch. Die Aufgabe entsteht aus einer Lösung, neben deren Linie Platz bleibt,
+  und ein einzelner Regler genügt am Anfang praktisch nie (in 3000 gemessenen Aufgaben kein einziges Mal). Gedreht wird am Rand im Kreis oder mit einem Strich quer oder hoch, was der Finger meint, erkennt `drehgriff.ts`; am PC auch mit dem Mausrad.
+- Was man einstellt (`tresor`, `trennen`, `knoten`, `welle`), geht erst auf, wenn es eine Drittelsekunde so bleibt (`knack/einstellen.ts`): Im Vorbeiziehen gewinnt niemand.
+- **Tasten in den dreien**: Bei `trennen` sucht hoch und runter den Regler aus (ebenso der Druck), quer dreht ihn je Druck einen Schritt von 0,1, und wer liegen lässt, dreht weiter; jede Aufgabe geht auch in solchen Schritten auf. Am PC hat dazu jeder Regler zwei
+  Ziffern, eine für weniger und eine für mehr. Bei `knoten` nimmt der Druck den nächsten Knopf, eine Ziffer genau diesen, und die Pfeile ziehen ihn; bei `welle` ziehen nur die Pfeile. Was liegt, liest `pfeilhand.ts`: Schräg ist nicht schneller, halb gezogen zählt halb.
 - Ein Fehler sperrt 0,7 s, gerechnet ab dem Fehler auf dem eigenen Bildschirm, und **scheppert**: Das hört das Alien, erfährt aber nicht, wo. Wer weiterknackt, ist beim Horchen ohnehin zu hören; wer abbricht, ist sofort still, auch gleich nach einem Fehler.
 
 ### Verstecken
@@ -444,7 +453,7 @@ packages/schuhkarton-kern/src/jagd            Regeln: ohne Netz, ohne Uhr, ohne 
   tun.ts                                      was der große Knopf gerade tut; Regeln und Anzeige fragen beide hier
   durchgang.ts  kasten.ts  erkunden.ts        Wege und Ausgänge; Kästchen und Schlüssel; welche Ausgänge gehen und wo das Werkzeug liegt
   grund.ts  tunnel.ts  rohre.ts               Garten mit Zaun, Toren und Hindernissen; Löcher, Netze und Laufen unter dem Boden; Öffnungen und Laufen in den Rohren
-  knacken.ts  knack/                          wer woran arbeitet; die sieben Knackspiele, je eine Datei
+  knacken.ts  knack/                          wer woran arbeitet; die zehn Knackspiele, je eine Datei
   alien-hand.ts  fangen.ts  schlag.ts          führen und Fangkreis; tragen und in den Karton; Faust, Welle und Zerstörung
   handlauf.ts                                 wie die Hand läuft, für Kern und Gerät dieselbe Rechnung
   karton.ts                                   welcher Weg aus dem Schuhkarton gerade gilt
@@ -489,7 +498,7 @@ packages/client/src/schuhkarton
   jagd/oberflaeche/Patzer.tsx     der große Ruf, wenn etwas danebenging, für Knöpfe, Knackspiele und Minispiele
   jagd/oberflaeche/Laermbogen.tsx   der leuchtende Rand, wenn es gekracht hat
   jagd/oberflaeche/Auswege.tsx, Horchwarnung.tsx   die Pfeile zu den Ausgängen und zu dem, was kaputt ist; „Stehen bleiben!“, gerechnet in horchwarnung.ts
-  jagd/knackspiel/                die sieben Knackspiele als Karte über dem Bild
+  jagd/knackspiel/                die zehn Knackspiele als Karte über dem Bild
   jagd/minispiele/  jagd/modelle/  jagd/klang/  jagd/proben/
 ```
 

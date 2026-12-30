@@ -23,7 +23,8 @@ export { Sichtsender, sichtErgaenzen } from './sichtpost.js';
  * 18 Ziehen im Takt auf der Leiter, 19 Zurücklaufen lässt beim Klettern los, und von einer Kante springt man hinunter,
  * 20 das Alien kann Menschen schleudern, und jeder sucht sich seine Figur aus: Skins in Lobby und Sitzen,
  * 21 Deckung hinter Möbeln und das Labyrinth im Kleiderschrank, 22 über einem Loch im Boden ist kein Boden
- * mehr, und durch die Wände führen Rohre, 23 Sabotagen laufen als Maschinen ab: Laser, Dominosteine, Aufziehauto.
+ * mehr, und durch die Wände führen Rohre, 23 Sabotagen laufen als Maschinen ab: Laser, Dominosteine, Aufziehauto, und zum Knacken gibt es Trennen,
+ * Entwirren und die Welle.
  */
 export const PROTOKOLL = 23;
 export const PFAD = '/ws/schuhkarton';
@@ -100,7 +101,8 @@ const ALIEN_ARTEN: ReadonlySet<string> = new Set<AlienAktion['art']>(['hand', 'g
 export const rolleVon = (aktion: Aktion): Rolle => (ALIEN_ARTEN.has(aktion.art) ? 'alien' : 'mensch');
 
 const stelle = (v: unknown, anzahl: number): v is number => zahl(v) && Number.isInteger(v) && v >= 0 && v < anzahl;
-const anteil = (v: unknown): v is number => zahl(v) && v >= 0 && v <= 1;
+const zwischen = (v: unknown, von: number, bis: number): v is number => zahl(v) && v >= von && v <= bis;
+const anteil = (v: unknown): v is number => zwischen(v, 0, 1);
 const seite = (v: unknown): v is Seite => v === 'links' || v === 'rechts';
 /** So viele Punkte darf ein Zug tragen: Ein Gerät mit 120 Bildern je Sekunde schickt alle 80 ms höchstens zehn. */
 export const PUNKTE_HOECHSTENS = 24;
@@ -144,6 +146,12 @@ function leseKnack(roh: unknown): KnackZug | null {
     case 'tresor': return anteil(z.stand) ? { spiel: 'tresor', stand: z.stand, um } : null;
     case 'merken': return stelle(z.feld, KNACK.merken.klappen) ? { spiel: 'merken', feld: z.feld, um } : null;
     case 'wippe': return z.druck === null || seite(z.druck) ? { spiel: 'wippe', druck: z.druck, um } : null;
+    case 'trennen': { const g = z.gewichte; return Array.isArray(g) && g.length === 3 && g.every((v) => zwischen(v, -1, 1)) ? { spiel: 'trennen', gewichte: [g[0], g[1], g[2]], um } : null; }
+    case 'knoten': { const p = punkte(z.ort); return p?.length === 2 && stelle(z.nr, KNACK.knoten.knoepfe) ? { spiel: 'knoten', nr: z.nr, ort: [p[0]!, p[1]!], um } : null; }
+    case 'welle': {
+      const { wellen, hoehe } = KNACK.welle;
+      return zwischen(z.wellen, wellen.von, wellen.bis) && zwischen(z.hoehe, hoehe.von, hoehe.bis) ? { spiel: 'welle', wellen: z.wellen, hoehe: z.hoehe, um } : null;
+    }
     default: return null;
   }
 }

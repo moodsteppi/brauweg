@@ -10,10 +10,13 @@
 import type { Knackaufgabe, KnackArt, KnackZug } from '../typen.js';
 import { KNACK, KNACKEN } from '../werte.js';
 import { draht } from './draht.js';
+import { knoten } from './knoten.js';
 import { latten } from './latten.js';
 import { merken } from './merken.js';
 import { schloss } from './schloss.js';
+import { trennen } from './trennen.js';
 import { tresor } from './tresor.js';
+import { welle } from './welle.js';
 import { wippe } from './wippe.js';
 import { wischen } from './wischen.js';
 
@@ -32,7 +35,7 @@ export interface Knackspiel<A, Z> {
 }
 
 type Alle = { [S in KnackArt]: Knackspiel<Extract<Knackaufgabe, { art: S }>, Extract<KnackZug, { spiel: S }>> };
-const ALLE: Alle = { schloss, wischen, latten, draht, tresor, merken, wippe };
+const ALLE: Alle = { schloss, wischen, latten, draht, tresor, merken, wippe, trennen, knoten, welle };
 /** Die Aufgabe trägt ihr Spiel im Feld `art`; welches es ist, weiß der Übersetzer hier nicht mehr. */
 const spielFuer = (art: KnackArt): Knackspiel<Knackaufgabe, KnackZug> => ALLE[art] as unknown as Knackspiel<Knackaufgabe, KnackZug>;
 

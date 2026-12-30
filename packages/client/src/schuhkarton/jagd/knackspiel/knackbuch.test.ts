@@ -1,13 +1,14 @@
 import { neueKnackhand, knackzug } from '@brauweg/schuhkarton-kern/jagd/bots/knacker';
 import { MENSCHEN } from '@brauweg/schuhkarton-kern/jagd/bots/werte';
-import { staubfeld } from '@brauweg/schuhkarton-kern/jagd/knack/wischen';
 import { gruen, zeigerOrt } from '@brauweg/schuhkarton-kern/jagd/knack/schloss';
+import { besteLinie } from '@brauweg/schuhkarton-kern/jagd/knack/trennen';
+import { staubfeld } from '@brauweg/schuhkarton-kern/jagd/knack/wischen';
 import type { DrahtAufgabe, KnackArt, KnackZug, Knackaufgabe, WippeAufgabe } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { DT, KNACK, KNACKEN } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { AUFGABEN, bildsicht } from '../proben/spielbilder';
-import { ANLAUF, Knackbuch, knackstelle, LEBENSZEICHEN, SENDETAKT, type Knackstelle, type Regung } from './knackbuch';
+import { ANLAUF, Knackbuch, knackstelle, LEBENSZEICHEN, sammelt, SENDETAKT, type Knackstelle, type Regung, type Sammelzug } from './knackbuch';
 import { Knackprobe } from './knackprobe';
 
 const ARTEN = Object.keys(AUFGABEN) as KnackArt[];
@@ -30,6 +31,9 @@ const ZUEGE: { [A in KnackArt]: (um: number) => [KnackZug, KnackZug] } = {
   tresor: (um) => [{ spiel: 'tresor', stand: 0.5, um }, { spiel: 'tresor', stand: AUFGABEN.tresor.ort, um: um + 0.1 }],
   merken: (um) => [{ spiel: 'merken', feld: AUFGABEN.merken.ziele[0]!, um }, { spiel: 'merken', feld: AUFGABEN.merken.ziele[1]!, um: um + 0.1 }],
   wippe: (um) => [{ spiel: 'wippe', druck: AUFGABEN.wippe.lage > 0 ? 'links' : 'rechts', um }, { spiel: 'wippe', druck: null, um: um + 0.1 }],
+  trennen: (um) => [{ spiel: 'trennen', gewichte: [0.1, -0.2, 0.3], um }, { spiel: 'trennen', gewichte: besteLinie(AUFGABEN.trennen.punkte), um: um + 0.1 }],
+  knoten: (um) => [{ spiel: 'knoten', nr: 0, ort: [60, 50], um }, { spiel: 'knoten', nr: 4, ort: [300, 100], um: um + 0.1 }],
+  welle: (um) => [{ spiel: 'welle', wellen: 2, hoehe: 30, um }, { spiel: 'welle', ...AUFGABEN.welle.ziel, um: um + 0.1 }],
 };
 const T = 10 + ANLAUF;
 /** Die Wippe fiele bis dahin mehrmals, wenn sie schon seit 0 liefe. */
@@ -54,7 +58,7 @@ describe('Jeder Zug ist sofort zu sehen', () => {
     buch.sicht(erste, 10);
     const [a, b] = ZUEGE[art](T), bilder: Knackaufgabe[] = [];
     for (const z of [a, b]) {
-      expect(z.spiel === 'wischen' || z.spiel === 'draht' || z.spiel === 'tresor' ? buch.sammle(z, z.um) : buch.zug(z, z.um)).not.toBe('fehler');
+      expect(sammelt(z) ? buch.sammle(z, z.um) : buch.zug(z, z.um)).not.toBe('fehler');
       bilder.push(structuredClone(buch.bild(z.um)!.aufgabe));
     }
     buch.leere(b.um);
@@ -65,7 +69,7 @@ describe('Jeder Zug ist sofort zu sehen', () => {
     // Der Server kennt erst den ersten Zug, dann beide: Es springt nichts zurück.
     const server = new Knackbuch(() => 0);
     server.sicht(erste, 10);
-    if (gesendet[0]!.spiel === 'wischen' || gesendet[0]!.spiel === 'draht' || gesendet[0]!.spiel === 'tresor') server.sammle(gesendet[0], a.um); else server.zug(gesendet[0]!, a.um);
+    if (sammelt(gesendet[0]!)) server.sammle(gesendet[0], a.um); else server.zug(gesendet[0]!, a.um);
     buch.sicht(stelle(structuredClone(server.bild(a.um)!.aufgabe), {}, 1), b.um);
     expect(buch.bild(b.um)!.aufgabe).toEqual(bilder[1]);
     buch.sicht(stelle(bilder[1]!, {}, gesendet.length), b.um);
@@ -193,6 +197,33 @@ describe('Was hinausgeht', () => {
     expect(gesendet.slice(1).every((z) => z.spiel === 'tresor' && z.stand === AUFGABEN.tresor.ort)).toBe(true);
     expect(gesendet[1]!.um - T).toBeLessThan(LEBENSZEICHEN + 0.02);
   });
+  it.each([
+    ['trennen', { spiel: 'trennen', gewichte: besteLinie(AUFGABEN.trennen.punkte), um: T }],
+    ['knoten', { spiel: 'knoten', nr: 0, ort: [40, 60], um: T }],
+    ['welle', { spiel: 'welle', ...AUFGABEN.welle.ziel, um: T }],
+  ] as const)('%s: Bleibt es dabei, meldet es sich ohne Bewegung und geht genau einmal auf', (art, zug) => {
+    const a = frisch(art);
+    // Frei liegende Knöpfe reihum, bis auf den einen, der noch quer hängt.
+    if (a.art === 'knoten') a.knoepfe = [[300, 70], [120, 30], [200, 30], [280, 40], [200, 115], [120, 115]];
+    buch.sicht(stelle(a), 10);
+    expect(buch.bild(T)!.aufgabe).toMatchObject({ drinSeit: null });
+    buch.sammle(structuredClone(zug) as unknown as Sammelzug, T);
+    const regungen: Regung[] = [];
+    for (let um = T; um < T + 0.6; um += 1 / 60) regungen.push(buch.schritt(um));
+    expect(regungen.filter(Boolean)).toEqual(['gut']);
+    // Was es wiederholt, ändert beim Server nichts.
+    expect(gesendet.length).toBeGreaterThan(1);
+    const server = new Knackbuch(() => 0);
+    server.sicht(stelle(structuredClone(a)), 10);
+    for (const z of gesendet) if (sammelt(z)) server.sammle(z, z.um);
+    expect(server.bild(T + 0.6)!.aufgabe).toEqual(buch.bild(T + 0.6)!.aufgabe);
+  });
+  it('Knoten: Wechselt der Finger den Knopf, geht der letzte Ort des vorigen noch hinaus; sonst zählt nur der neueste', () => {
+    buch.sicht(stelle(frisch('knoten')), 10);
+    for (const [nr, x, um] of [[1, 50, T], [1, 60, T + 0.01], [1, 70, T + 0.02], [3, 200, T + 0.03], [3, 210, T + 0.04]] as const) buch.sammle({ spiel: 'knoten', nr, ort: [x, 70], um }, um);
+    buch.leere(T + 0.05);
+    expect(gesendet.map((z) => z.spiel === 'knoten' && [z.nr, z.ort[0]])).toEqual([[1, 50], [1, 70], [3, 210]]);
+  });
   it('die Wippe wiederholt ihren Stand viermal je Sekunde', () => {
     const a = frisch('wippe') as WippeAufgabe, druck = a.lage > 0 ? 'links' as const : 'rechts' as const;
     buch.sicht(stelle(a), 10);
@@ -227,7 +258,7 @@ function gegenDenServer(art: KnackArt, verzug: number, saat: number, sekunden = 
     // Am nächsten Riegel fängt auch seine Hand von vorn an.
     if (geraet.spiel !== spiel) { spiel = geraet.spiel; Object.assign(hand, neueKnackhand()); }
     const zug = geraet.frei(zeit) || b.gesperrt ? knackzug(hand, { ziel: { art: 'kasten', nr: 1 }, aufgabe: b.aufgabe, nr: 0, gesperrtBis: b.gesperrt ? zeit + DT : 0 }, zeit, MENSCHEN.leicht, zufall) : null;
-    if (zug) zeige(zug.spiel === 'wischen' || zug.spiel === 'draht' || zug.spiel === 'tresor' ? geraet.sammle(zug, zeit) : geraet.zug(zug, zeit));
+    if (zug) zeige(sammelt(zug) ? geraet.sammle(zug, zeit) : geraet.zug(zug, zeit));
     zeige(geraet.schritt(zeit));
   }
   // Was ganz am Ende geschah, war vielleicht noch unterwegs.
@@ -247,7 +278,8 @@ describe('Gerät und Server sind sich einig', () => {
       geschafft += e.geschafft; fehler += e.gezeigt.length;
     }
     expect(geschafft).toBeGreaterThan(2);
-    if (art !== 'wischen' && art !== 'tresor') expect(fehler).toBeGreaterThan(0);
+    // Beim Wischen und wo man nur einstellt, kann nichts schiefgehen.
+    if (['wischen', 'tresor', 'trennen', 'knoten', 'welle'].includes(art)) expect(fehler).toBe(0); else expect(fehler).toBeGreaterThan(0);
   });
 });
 

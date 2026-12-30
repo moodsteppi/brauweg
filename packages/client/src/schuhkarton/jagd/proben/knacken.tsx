@@ -1,7 +1,7 @@
 /**
  * Die kurzen Spiele der Menschen zum Selbstspielen: Dahinter läuft eine echte Runde, ein Mensch sitzt vor einem Kästchen mit vielen
  * Riegeln, und jeder Zug geht durch `leseAktion` wie über die Leitung. Ohne Schalter wählt man unten ein Spiel. Schalter in der Adresse:
- *   spiel=schloss|wischen|latten|draht|tresor|merken|wippe   immer wieder dieses
+ *   spiel=schloss|wischen|latten|draht|tresor|merken|wippe|trennen|knoten|welle   immer wieder dieses
  *   spiel=alle                     der Reihe nach, wie der Server sie auslost
  *   saat=<Zahl>   verzug=<ms je Richtung>   en=1   horcht=1 (der Knopf zum Abbrechen drängt)
  * Oben links stehen Zeit und Fehler je Spiel. Auf `window.probe` liegen die Runde, jeder gesendete Zug und die Zeiten; `gezeigt` zählt
@@ -25,7 +25,7 @@ import { Knackspiel } from '../knackspiel/Knackspiel';
 const wahl = new URLSearchParams(location.search), verzug = Math.max(0, Number(wahl.get('verzug')) || 0);
 // Ausdrücklich auch Deutsch: Die Wahl bleibt im Speicher des Browsers liegen.
 setzeSprachwahl(wahl.has('en') ? 'en' : 'de');
-const NAMEN: Record<KnackArt, string> = { schloss: 'Schloss', wischen: 'Wischen', latten: 'Latten', draht: 'Draht', tresor: 'Tresor', merken: 'Merken', wippe: 'Wippe' };
+const NAMEN: Record<KnackArt, string> = { schloss: 'Schloss', wischen: 'Wischen', latten: 'Latten', draht: 'Draht', tresor: 'Tresor', merken: 'Merken', wippe: 'Wippe', trennen: 'Trennen', knoten: 'Knoten', welle: 'Welle' };
 
 let server: Knackprobe | null = null, stelle: Knackstelle | null = null, nr = 0, faellig = 0;
 const probe = { get runde() { return server?.runde; }, get zeiten() { return server?.zeiten ?? []; }, get gewertet() { return server?.gewertet ?? 0; }, getan: [] as { zug: KnackZug; um: number }[], gezeigt: 0, starte };

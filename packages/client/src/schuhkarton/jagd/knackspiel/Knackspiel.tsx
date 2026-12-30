@@ -1,5 +1,5 @@
 /**
- * Die Karte zum Knacken: sieben kurze Spiele, die über dem unteren Rand des Bildes liegen. Das Haus bleibt darüber frei, denn wer hier
+ * Die Karte zum Knacken: zehn kurze Spiele, die über dem unteren Rand des Bildes liegen. Das Haus bleibt darüber frei, denn wer hier
  * spielt, muss die Hand kommen sehen. Hier stehen Rahmen, Finger und Tasten; jedes Spiel hat seine eigene Datei (teil.tsx). Gewertet
  * wird im Server; was man tut, zeigt die Karte sofort (knackbuch.ts).
  *
@@ -20,7 +20,9 @@ import { aufBuehne, jetzt, useBilder } from '../minispiele/Buehne';
 import { Kreuzbild } from '../oberflaeche/Bilder';
 import { Patzer, type Ruf } from '../oberflaeche/Patzer';
 import { draht } from './Draht';
+import { rasten } from './drehgriff';
 import { Knackbuch, type Knackbild, type Knackstelle, type Regung } from './knackbuch';
+import { knoten } from './Knoten';
 import './knackspiel.css';
 import { latten } from './Latten';
 import { merken } from './Merken';
@@ -28,6 +30,8 @@ import { schloss } from './Schloss';
 import { pfeile, useTasten } from './tasten';
 import { Schlossbild, type Hand, type Spielteil, type Tisch } from './teil';
 import { tresor } from './Tresor';
+import { trennen } from './Trennen';
+import { welle } from './Welle';
 import { wippe } from './Wippe';
 import { wischen } from './Wischen';
 
@@ -35,9 +39,11 @@ import { wischen } from './Wischen';
 const WEG_PX = 44;
 const KARTE = { x: 0, y: 0, ...KNACKFELD };
 
-const TEILE = { schloss, wischen, latten, draht, tresor, merken, wippe } satisfies Record<KnackArt, unknown>;
-/** Was groß dasteht, wenn es danebenging; warum, sagt der Satz auf der Karte. Beim Wischen und am Tresor geht nichts schief. */
-const RUF: Readonly<Record<KnackArt, Ruf>> = { schloss: 'daneben', wischen: 'daneben', latten: 'falsch', draht: 'beruehrt', tresor: 'daneben', merken: 'falsch', wippe: 'gekippt' };
+const TEILE = { schloss, wischen, latten, draht, tresor, merken, wippe, trennen, knoten, welle } satisfies Record<KnackArt, unknown>;
+/** Was groß dasteht, wenn es danebenging; warum, sagt der Satz auf der Karte. Beim Wischen und überall, wo man nur einstellt, geht nichts schief. */
+const RUF: Readonly<Record<KnackArt, Ruf>> = {
+  schloss: 'daneben', wischen: 'daneben', latten: 'falsch', draht: 'beruehrt', tresor: 'daneben', merken: 'falsch', wippe: 'gekippt', trennen: 'daneben', knoten: 'daneben', welle: 'daneben',
+};
 /** Die Aufgabe trägt ihr Spiel im Feld `art`; welches es ist, weiß der Übersetzer hier nicht mehr. */
 const teilFuer = (art: KnackArt): Spielteil<Knackaufgabe> => TEILE[art] as unknown as Spielteil<Knackaufgabe>;
 
@@ -134,10 +140,22 @@ export function Knackspiel({ stelle, zeit, schicke, onWeg, onAbbrechen, horcht =
     if (gezeigt.current !== da) { gezeigt.current = da; zeichne(); }
   });
 
-  const aufFeld = (e: PointerEvent): Stelle => {
+  const aufFeld = (e: { clientX: number; clientY: number }): Stelle => {
     const o = aufBuehne((feld.current ?? karte.current)!.getBoundingClientRect(), e.clientX, e.clientY, KARTE);
     return [o.x, o.y];
   };
+  const amRad = useRef<(e: WheelEvent) => void>(() => undefined);
+  amRad.current = (e) => {
+    if (!hand.rad || e.deltaY === 0) return;
+    e.preventDefault();
+    hand.rad(aufFeld(e), rasten(e.deltaY));
+  };
+  useEffect(() => {
+    // React hört auf das Rad nur mit, ohne es aufhalten zu können: Dann rollte die Seite darunter.
+    const el = karte.current!, rollt = (e: WheelEvent): void => amRad.current(e);
+    el.addEventListener('wheel', rollt, { passive: false });
+    return () => el.removeEventListener('wheel', rollt);
+  }, []);
   return (
     <div ref={karte} className="skk" data-art={art} data-gesperrt={bild.gesperrt || undefined} data-fertig={bild.fertig || undefined} data-regung={regung && `${regung.art}${regung.nr % 2}`} role="group" aria-label={t(`schuhkarton.jagd.knack.${art}`)}
       onPointerDown={(e) => {

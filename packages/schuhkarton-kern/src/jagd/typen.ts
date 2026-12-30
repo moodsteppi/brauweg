@@ -139,7 +139,7 @@ export interface Schluessel { da: number; noetig: number }
  * Person hat ihre eigene Aufgabe, alle zählen zusammen. Die Aufgabe steht von Anfang an fest und geht ganz ans Gerät: Es rechnet mit
  * denselben Regeln (knack/) und zeigt jeden Zug und jeden Fehler sofort.
  */
-export type KnackArt = 'schloss' | 'wischen' | 'latten' | 'draht' | 'tresor' | 'merken' | 'wippe';
+export type KnackArt = 'schloss' | 'wischen' | 'latten' | 'draht' | 'tresor' | 'merken' | 'wippe' | 'trennen' | 'knoten' | 'welle';
 export type Seite = 'links' | 'rechts';
 /** Eine Stelle auf der Karte, im Feld KNACKFELD (werte.ts). */
 export type Stelle = [x: number, y: number];
@@ -171,7 +171,20 @@ export interface WippeAufgabe {
   hin: number;
   stoesse: { schritt: number; kraft: number }[];
 }
-export type Knackaufgabe = SchlossAufgabe | WischAufgabe | LattenAufgabe | DrahtAufgabe | TresorAufgabe | MerkAufgabe | WippeAufgabe;
+/** Ein Punkt im Koordinatenfeld, x nach rechts und y nach oben, beide -1 bis 1: ein Stern oder eine Kugel. */
+export interface Trennpunkt { x: number; y: number; stern: boolean }
+/** Wie bei einem Perzeptron: So sehr zählt x, so sehr zählt y, und so viel kommt immer dazu. Jedes -1 bis 1. */
+export type Gewichte = [x: number, y: number, schub: number];
+/** Sterne und Kugeln mit einer Linie trennen. Sie läuft, wo x, y und Schub zusammen 0 ergeben; die Sterne gehören dorthin, wo es mehr ist. */
+export interface TrennAufgabe { art: 'trennen'; punkte: Trennpunkt[]; gewichte: Gewichte; drinSeit: number | null; offen: boolean }
+/** Eine Schnur, die sich kreuzt, entwirren. `knoepfe`: wo sie liegen, in der Reihenfolge, in der die Schnur hindurchläuft; vom letzten geht sie zum ersten. */
+export interface KnotenAufgabe { art: 'knoten'; knoepfe: Stelle[]; drinSeit: number | null; offen: boolean }
+/** `wellen`: So viele passen auf die Karte. `hoehe`: von der Mitte bis zum Berg, in Einheiten der Karte. */
+export interface Wellenform { wellen: number; hoehe: number }
+/** Eine Schnur in Wellen in ihre Rille legen. */
+export interface WelleAufgabe { art: 'welle'; ziel: Wellenform; hier: Wellenform; drinSeit: number | null; offen: boolean }
+export type Knackaufgabe =
+  | SchlossAufgabe | WischAufgabe | LattenAufgabe | DrahtAufgabe | TresorAufgabe | MerkAufgabe | WippeAufgabe | TrennAufgabe | KnotenAufgabe | WelleAufgabe;
 /**
  * Ein Zug. `um`: So stand die Serverzeit auf dem Bildschirm, als der Finger kam. Gewertet wird, was man sah, höchstens KNACKEN.leitung
  * zurück; ohne das träfe man mit einer langsamen Leitung nie ins Grüne. `punkte`: der Weg seit dem letzten Zug, x und y abwechselnd.
@@ -186,6 +199,10 @@ export type KnackZug = { um: number } & (
   | { spiel: 'tresor'; stand: number }
   | { spiel: 'merken'; feld: number }
   | { spiel: 'wippe'; druck: Seite | null }
+  /** Auch diese drei melden sich wie der Tresor, solange es stimmt: immer der ganze Stand, nicht das Stück seit eben. */
+  | { spiel: 'trennen'; gewichte: Gewichte }
+  | { spiel: 'knoten'; nr: number; ort: Stelle }
+  | ({ spiel: 'welle' } & Wellenform)
 );
 export interface Knack {
   aufgabe: Knackaufgabe;

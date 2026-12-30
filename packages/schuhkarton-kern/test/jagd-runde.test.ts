@@ -218,6 +218,7 @@ test('leseAktion lässt nur Sauberes durch', () => {
     { art: 'tun' }, { art: 'lassen' }, { art: 'zappeln', um: 3 }, { art: 'schlag' }, { art: 'reparieren', spiel: 'kabel' }, { art: 'aufhoeren' }, { art: 'spiel', nr: 1, zug: { spiel: 'schalter', nr: 3 } }, { art: 'horchen' }, { art: 'knack', nr: 1, zug: { spiel: 'schloss', um: 12.3 } }, 
     { art: 'knack', nr: 3, zug: { spiel: 'wischen', punkte: [0, 0, 360, 140], neu: true, um: 2 } }, { art: 'knack', nr: 4, zug: { spiel: 'latten', nr: 0, um: 0 } }, { art: 'knack', nr: 5, zug: { spiel: 'draht', punkte: [250.5, 70], um: 2 } },
     { art: 'knack', nr: 6, zug: { spiel: 'merken', feld: 3, um: 2 } }, { art: 'knack', nr: 7, zug: { spiel: 'wippe', druck: null, um: 2 } }, { art: 'knack', nr: 8, zug: { spiel: 'wippe', druck: 'rechts', um: 2 } },
+    { art: 'knack', nr: 9, zug: { spiel: 'trennen', gewichte: [-1, 0.25, 1], um: 2 } }, { art: 'knack', nr: 9, zug: { spiel: 'knoten', nr: 5, ort: [20, 120], um: 2 } }, { art: 'knack', nr: 9, zug: { spiel: 'welle', wellen: 1.5, hoehe: 52, um: 2 } },
   ]) assert.deepEqual(neu.leseAktion(a), a);
   for (const a of [
     null, 1, 'laufen', [], {}, { art: 'fliegen' }, { art: 'laufen', x: NaN, z: 0, springen: false }, { art: 'laufen', x: 0, z: 0 },
@@ -225,6 +226,10 @@ test('leseAktion lässt nur Sauberes durch', () => {
     { art: 'knack', zug: { spiel: 'schloss', um: 1 } }, { art: 'knack', nr: 0, zug: { spiel: 'schloss', um: 1 } }, { art: 'knack', nr: 1, zug: { spiel: 'schloss' } },
     { art: 'knack', nr: 1, zug: { spiel: 'schloss', um: NaN } }, { art: 'knack', nr: 1, zug: { spiel: 'wischen', punkte: [1, 2, 3], neu: true, um: 1 } }, { art: 'knack', nr: 1, zug: { spiel: 'wischen', punkte: [1, 2], um: 1 } }, { art: 'knack', nr: 1, zug: { spiel: 'draht', punkte: [], um: 1 } }, { art: 'knack', nr: 1, zug: { spiel: 'draht', punkte: Array(50).fill(1), um: 1 } },
     { art: 'knack', nr: 1, zug: { spiel: 'draht', punkte: [1, NaN], um: 1 } }, { art: 'knack', nr: 1, zug: { spiel: 'merken', feld: 1.5, um: 1 } }, { art: 'knack', nr: 1, zug: { spiel: 'wippe', druck: 'mitte', um: 1 } }, { art: 'knack', nr: 1, zug: { spiel: 'latten', nr: -1, um: 1 } },
+    ...[[0, 0], [0, 0, 0, 0], [0, 0, 1.01], [0, NaN, 0], [0, '0', 0], [0, Infinity, 0], undefined, 0, { 0: 0, 1: 0, 2: 0, length: 3 }].map((gewichte) => ({ art: 'knack', nr: 1, zug: { spiel: 'trennen', gewichte, um: 1 } })),
+    ...[[6, [50, 50]], [-1, [50, 50]], [0.5, [50, 50]], [0, [50]], [0, [50, 50, 50]], [0, [NaN, 50]], [0, [50, Infinity]], [0, null], [undefined, [50, 50]]].map(([nr, ort]) => ({ art: 'knack', nr: 1, zug: { spiel: 'knoten', nr, ort, um: 1 } })),
+    ...[[1.4, 20], [4.1, 20], [2, 13], [2, 53], [NaN, 20], [2, NaN], ['2', 20], [2, undefined]].map(([wellen, hoehe]) => ({ art: 'knack', nr: 1, zug: { spiel: 'welle', wellen, hoehe, um: 1 } })),
+    { art: 'knack', nr: 1, zug: { spiel: 'trennen', gewichte: [0, 0, 0] } }, { art: 'knack', nr: 1, zug: { spiel: 'knoten', nr: 0, ort: [50, 50], um: NaN } }, { art: 'knack', nr: 1, zug: { spiel: 'welle', wellen: 2, hoehe: 20, um: '1' } },
     { art: 'knack', nr: 1 }, { art: 'knack', nr: 1, zug: { spiel: 'suppe', winkel: 1 } }, { art: 'spiel', nr: 1, zug: { spiel: 'schloss', um: 1 } },
     // Die Pfeile und die Schraube von Fassung 5.
     { art: 'knack', nr: 1, zug: { spiel: 'pfeile', richtung: 'hoch' } }, { art: 'knack', nr: 1, zug: { spiel: 'schraube', haelt: true, um: 2 } },

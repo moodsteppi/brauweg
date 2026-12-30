@@ -1,6 +1,9 @@
 /** Die Karte, bedient wie ein Mensch: mit Tasten, mit dem Finger, und weglaufen muss immer gehen. */
+import { neueKnackaufgabe } from '@brauweg/schuhkarton-kern/jagd/knack/index';
+import { gewirr } from '@brauweg/schuhkarton-kern/jagd/knack/knoten';
 import { gruen, zeigerOrt } from '@brauweg/schuhkarton-kern/jagd/knack/schloss';
-import type { KnackArt, KnackZug, Knackaufgabe, Stelle } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { besteLinie, liegtRichtig } from '@brauweg/schuhkarton-kern/jagd/knack/trennen';
+import type { Gewichte, KnackArt, KnackZug, Knackaufgabe, Stelle, Wellenform } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { DT, KNACK, KNACKEN, KNACKFELD } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -11,6 +14,7 @@ import { AUFGABEN } from '../proben/spielbilder';
 import type { Knackstelle } from './knackbuch';
 import { Knackspiel } from './Knackspiel';
 import { ziffern } from './Latten';
+import { SCHRITT } from './Trennen';
 
 const ARTEN = Object.keys(AUFGABEN) as KnackArt[], { ziele } = AUFGABEN.merken;
 let gesendet: KnackZug[], jetzt: number, bild: Map<number, FrameRequestCallback>, nr: number, weg: ReturnType<typeof vi.fn>, ab: ReturnType<typeof vi.fn>, horcht: boolean, stelle: Knackstelle, neu: (mehr?: Partial<Knackstelle>, knack?: Partial<Knackstelle['knack']>) => void, geh: () => void;
@@ -333,8 +337,166 @@ describe('Finger', () => {
   });
 });
 
+describe('Einstellen: Trennen, Knoten, Welle', () => {
+  const letzter = <S extends KnackArt>(spiel: S): Extract<KnackZug, { spiel: S }> => gesendet.filter((z): z is Extract<KnackZug, { spiel: S }> => z.spiel === spiel).at(-1)!;
+  /** Mitten der drei Regler auf der Karte. */
+  const regler = (nr: number): Stelle => [177 + 73.2 * nr, 69], { punkte, gewichte } = AUFGABEN.trennen, soll = besteLinie(punkte);
+  /** Hält die Taste, bis der Wert da ist, den sie bewegt. */
+  const halte = (code: string, wert: () => number, ziel: number): void => { const hin = Math.sign(ziel - wert()); taste(code); for (let i = 0; i < 400 && (ziel - wert()) * hin > 0; i++) warte(1 / 60); los(code); warte(1 / 60); };
+
+  /** So viele einzelne Schritte braucht jeder Regler; mit dem Schritt der Tasten geht jede Aufgabe auf. */
+  const schritteFuer = ({ punkte, gewichte }: Pick<Extract<Knackaufgabe, { art: 'trennen' }>, 'punkte' | 'gewichte'>): Gewichte | null => {
+    const nah = [0, -1, 1, -2, 2, -3, 3], da = besteLinie(punkte).map((v, i) => Math.round((v - gewichte[i]!) / SCHRITT));
+    for (const a of nah) for (const b of nah) for (const c of nah) {
+      const n: Gewichte = [da[0]! + a, da[1]! + b, da[2]! + c], g = gewichte.map((v, i) => Math.min(1, Math.max(-1, v + n[i]! * SCHRITT))) as Gewichte;
+      if (punkte.every((p) => liegtRichtig(g, p))) return n;
+    }
+    return null;
+  }, schritte = schritteFuer(AUFGABEN.trennen)!;
+  const drueck = (code: string, mal = 1): void => { for (let i = 0; i < mal; i++) { taste(code); warte(1 / 60); los(code); warte(1 / 60); } };
+
+  it('Trennen geht auch in einzelnen Schritten immer auf', () => {
+    let n = 48271;
+    const wuerfel = (): number => (n = (n * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 300; i++) { const a = neueKnackaufgabe('trennen', wuerfel, 0); expect(a.art === 'trennen' && schritteFuer(a), `Aufgabe ${i}`).toBeTruthy(); }
+  });
+  it('Trennen nur mit Ziffern: je Regler eine für weniger und eine für mehr, jeder Druck ein Schritt', () => {
+    zeige('trennen');
+    schritte.forEach((n, nr) => drueck(`Digit${2 * nr + (n > 0 ? 2 : 1)}`, Math.abs(n)));
+    warte(0.5);
+    expect(karte().dataset.fertig).toBe('true');
+    expect(karte().dataset.regung).toMatch(/^gut/);
+    expect(gesendet.length).toBeLessThan(60);
+  });
+  it('Trennen nur mit einzelnen Drücken auf Pfeile und Leertaste, wie am Steuerkreuz', () => {
+    zeige('trennen');
+    // Der erste Druck zeigt nur, wo es losgeht.
+    drueck('Space');
+    schritte.forEach((n, nr) => { if (nr > 0) drueck('Space'); drueck(n > 0 ? 'ArrowRight' : 'ArrowLeft', Math.abs(n)); });
+    warte(0.5);
+    expect(karte().dataset.fertig).toBe('true');
+  });
+  it('Trennen: Ein Druck dreht genau einen Schritt, und wer die Taste liegen lässt, dreht weiter', () => {
+    zeige('trennen', { gewichte: [0, 0, 0] });
+    drueck('ArrowRight'); warte(0.5);
+    expect(letzter('trennen').gewichte).toEqual([0.1, 0, 0]);
+    taste('ArrowRight'); warte(0.25); expect(letzter('trennen').gewichte).toEqual([0.2, 0, 0]);
+    warte(0.4); expect(letzter('trennen').gewichte[0]).toBeGreaterThan(0.35);
+    los('ArrowRight'); warte(0.1);
+    const { gewichte: [bis] } = letzter('trennen');
+    warte(0.5); expect(letzter('trennen').gewichte[0]).toBe(bis);
+    drueck('ArrowUp'); drueck('ArrowLeft'); warte(0.1);
+    expect(letzter('trennen').gewichte).toEqual([bis, 0, -0.1]);
+    // Eine Ziffer, die es hier nicht gibt, tut nichts.
+    drueck('Digit7'); warte(0.1); expect(letzter('trennen').gewichte).toEqual([bis, 0, -0.1]);
+  });
+  it('Trennen nur mit Pfeilen: hoch und runter wählt, quer dreht; so reicht auch ein Steuerkreuz', () => {
+    zeige('trennen');
+    expect(alle('.skk-regler[data-wahl]')).toHaveLength(0);
+    for (const nr of [0, 1, 2]) {
+      if (nr > 0) { taste('ArrowDown'); los('ArrowDown'); }
+      halte(soll[nr]! > gewichte[nr]! ? 'ArrowRight' : 'ArrowLeft', () => (gesendet.length ? letzter('trennen').gewichte : gewichte)[nr]!, soll[nr]!);
+      expect([...alle('.skk-regler')].map((e) => e.hasAttribute('data-wahl'))).toEqual([0, 1, 2].map((i) => i === nr));
+    }
+    warte(0.5);
+    expect(karte().dataset.fertig).toBe('true');
+    // Wer wieder den Finger nimmt, braucht den Rahmen nicht.
+    finger('pointerDown', regler(0)); warte(1 / 60);
+    expect(alle('.skk-regler[data-wahl]')).toHaveLength(0);
+  });
+  it('Trennen mit dem Finger: im Kreis am Rand, quer durch die Mitte, und ein Finger im Feld dreht nichts', () => {
+    zeige('trennen', { gewichte: [0, 0, 0] });
+    finger('pointerDown', [70, 70]); finger('pointerMove', [20, 100]); finger('pointerUp'); warte(0.1);
+    expect(gesendet).toEqual([]);
+    const [x, y] = regler(1), am = (grad: number): Stelle => [x + 26 * Math.sin((grad * Math.PI) / 180), y - 26 * Math.cos((grad * Math.PI) / 180)];
+    finger('pointerDown', am(0)); for (let g = 5; g <= 90; g += 5) finger('pointerMove', am(g)); finger('pointerUp');
+    // Eine Vierteldrehung nach rechts; am Anschlag wären es 135 Grad.
+    expect(letzter('trennen').gewichte).toEqual([0, expect.closeTo(90 / 135, 1), 0]);
+    const [bx, by] = regler(2);
+    finger('pointerDown', [bx, by]); for (let i = 0; i <= 30; i += 5) finger('pointerMove', [bx - i, by]); finger('pointerUp');
+    expect(letzter('trennen').gewichte[2]).toBeLessThan(-0.3); expect(letzter('trennen').gewichte[2]).toBeGreaterThan(-0.5);
+    // Weit über den Anschlag hinaus und ein Stück zurück: Er folgt sofort.
+    finger('pointerDown', [bx, by]); for (let i = 0; i <= 300; i += 10) finger('pointerMove', [bx - i, by]);
+    warte(0.1); expect(letzter('trennen').gewichte[2]).toBe(-1);
+    finger('pointerMove', [bx - 280, by]); warte(0.1); expect(letzter('trennen').gewichte[2]).toBeGreaterThan(-0.8);
+  });
+  it('Trennen mit dem Mausrad: nur der Regler unter der Maus, und die Seite rollt nicht; anderswo rollt sie', () => {
+    zeige('trennen', { gewichte: [0, 0, 0] });
+    const rad = (ort: Stelle, deltaY: number): boolean => fireEvent.wheel(karte(), { deltaY, clientX: ort[0], clientY: ort[1] });
+    expect(rad(regler(0), -100)).toBe(false); rad(regler(0), -100); rad(regler(2), 100); warte(0.1);
+    const { gewichte: [a, b, c] } = letzter('trennen');
+    expect([a, b, c]).toEqual([0.2, 0, -0.1]);
+    cleanup(); gesendet = []; zeige('welle');
+    expect(rad([100, 100], -100)).toBe(true);
+    expect(gesendet).toEqual([]);
+  });
+  it('Trennen zeigt, was stimmt: Haken an jedem richtigen Punkt, und die Formel in der Schreibweise der Sprache', () => {
+    const g: Gewichte = [0.6, -0.25, 0.04];
+    zeige('trennen', { gewichte: g });
+    expect([...alle('.skk-sorte')].map((e) => e.hasAttribute('data-gut'))).toEqual(punkte.map((p) => liegtRichtig(g, p)));
+    const formel = (): (string | null)[] => [...alle('.skk-regler text:not(.skk-ziffer text)')].map((e) => e.textContent);
+    expect(formel()).toEqual(['0,6x', '− 0,2y', '+ 0,0']);
+    cleanup(); setzeSprachwahl('en'); zeige('trennen', { gewichte: g });
+    expect(formel()[0]).toBe('0.6x');
+    expect(screen.getByRole('status').textContent).toBe('Turn until the line splits them!');
+  });
+  it('Knoten mit dem Finger: Der nächste Knopf kommt mit, ohne zu springen, und bleibt auf der Karte', () => {
+    zeige('knoten');
+    const [x, y] = AUFGABEN.knoten.knoepfe[2]!;
+    finger('pointerDown', [x + 9, y + 5]); warte(0.1);
+    expect(gesendet).toEqual([]);
+    expect(alle('.skk-knopf[data-hat]')).toHaveLength(1);
+    finger('pointerMove', [x + 9, y + 5 + (y > 70 ? -20 : 20)]); warte(0.1);
+    expect(letzter('knoten')).toMatchObject({ nr: 2, ort: [x, y + (y > 70 ? -20 : 20)] });
+    finger('pointerMove', [-400, -400]); finger('pointerUp'); warte(1 / 60);
+    expect(letzter('knoten').ort).toEqual([KNACK.knoten.rand, KNACK.knoten.rand]);
+    expect(alle('.skk-faden[data-stoert]')).toHaveLength(gewirr(AUFGABEN.knoten.knoepfe.map((k, i) => (i === 2 ? letzter('knoten').ort : k))).faeden.size);
+  });
+  it('Knoten nur mit Tasten: Ziffer oder Leertaste wählt, die Pfeile ziehen', () => {
+    // Bis auf den ersten liegen sie schon richtig.
+    zeige('knoten', { knoepfe: [[300, 70], [120, 30], [200, 30], [280, 40], [200, 115], [120, 115]] });
+    taste('Digit6'); warte(1 / 60); expect(alle('.skk-knopf')[5]!.hasAttribute('data-hat')).toBe(true);
+    expect(alle('.skk-knopf[data-wahl]')).toHaveLength(1);
+    taste('Space'); warte(1 / 60); expect(alle('.skk-knopf')[0]!.hasAttribute('data-hat')).toBe(true);
+    halte('ArrowLeft', () => (gesendet.length ? letzter('knoten').ort[0] : 300), 50);
+    warte(0.5);
+    expect(gesendet.every((z) => z.spiel === 'knoten' && z.nr === 0)).toBe(true);
+    expect(karte().dataset.fertig).toBe('true');
+    expect(alle('.skk-faden[data-gut]')).toHaveLength(6);
+  });
+  it('Knoten: Der erste Druck zeigt nur, welcher gemeint ist, und mit dem Finger ist der Ring wieder weg', () => {
+    zeige('knoten');
+    const gemeint = (): number[] => [...alle('.skk-knopf')].flatMap((k, i) => (k.hasAttribute('data-wahl') ? [i] : []));
+    expect(gemeint()).toEqual([]);
+    drueck('Space'); expect(gemeint()).toEqual([0]);
+    drueck('Space'); expect(gemeint()).toEqual([1]);
+    finger('pointerDown', AUFGABEN.knoten.knoepfe[3]!); warte(1 / 60);
+    expect(gemeint()).toEqual([]);
+    expect(alle('.skk-knopf[data-hat]')).toHaveLength(1);
+  });
+  it('Welle mit dem Finger: quer die Länge, hoch die Höhe, beides in einem Zug; erst liegenbleiben öffnet', () => {
+    zeige('welle');
+    const { hier, ziel } = AUFGABEN.welle, dx = (hier.wellen - ziel.wellen) * 75, dy = (hier.hoehe - ziel.hoehe) * 2, von: Stelle = [180 - dx / 2, 70 - dy / 2];
+    finger('pointerDown', von); warte(1 / 60);
+    expect(gesendet).toEqual([]);
+    for (let i = 1; i <= 10; i++) { finger('pointerMove', [von[0] + (dx * i) / 10, von[1] + (dy * i) / 10]); warte(1 / 60); }
+    expect(alle('.skk-mass[data-gut]')).toHaveLength(2);
+    expect(karte().dataset.fertig).toBeUndefined();
+    warte(0.5);
+    expect(karte().dataset.fertig).toBe('true');
+  });
+  it('Welle nur mit Pfeilen', () => {
+    zeige('welle');
+    const { hier, ziel } = AUFGABEN.welle, jetztIst = (): Wellenform => (gesendet.length ? letzter('welle') : hier);
+    halte(ziel.wellen < hier.wellen ? 'ArrowRight' : 'ArrowLeft', () => jetztIst().wellen, ziel.wellen);
+    halte(ziel.hoehe > hier.hoehe ? 'ArrowUp' : 'ArrowDown', () => jetztIst().hoehe, ziel.hoehe);
+    warte(0.5);
+    expect(karte().dataset.fertig).toBe('true');
+  });
+});
+
 describe('Weglaufen', () => {
-  const zieht = new Set<KnackArt>(['wischen', 'draht', 'tresor', 'wippe']);
+  const zieht = new Set<KnackArt>(['wischen', 'draht', 'tresor', 'wippe', 'trennen', 'knoten', 'welle']);
   it.each(ARTEN)('%s', (art) => {
     zeige(art);
     finger('pointerDown', [300, 100]); finger('pointerMove', [280, 100]);

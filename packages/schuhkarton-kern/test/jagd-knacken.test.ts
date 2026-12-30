@@ -73,7 +73,7 @@ test('Nach dem Sturz endet die Sperre in dem Augenblick, in dem der Schlüssel w
 
 // ---------------------------------------------------------------- Welches Spiel kommt
 
-test('Am selben Kästchen bekommt niemand ein Spiel zweimal, und es kommen alle sieben vor, bevor sich eines wiederholt', () => {
+test('Am selben Kästchen bekommt niemand ein Spiel zweimal, und es kommen alle zehn vor, bevor sich eines wiederholt', () => {
   for (let s = 1; s <= 12; s++) {
     const { r, f: [f], stand } = am(null, 1, s), hier: KnackArt[] = [];
     stand.riegel = KNACKSPIELE.length;
