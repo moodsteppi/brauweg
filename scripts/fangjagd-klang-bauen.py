@@ -470,14 +470,16 @@ def messe(x, ort):
 
 HERKUNFT_KOPF = """# Fangjagd: Herkunft der Aufnahmen
 
-Erzeugt von `scripts/fangjagd-klang-bauen.py`, nicht von Hand ändern. Alle Quellen stehen unter **CC0 1.0** (gemeinfrei, ohne Pflicht zur Nennung).
+Erzeugt von `scripts/fangjagd-klang-bauen.py`, nicht von Hand ändern. Alle Quellen stehen laut Angabe der Sammlungen unter **CC0 1.0** (gemeinfrei, ohne Pflicht zur Nennung).
 
 | Paket (npm) | Kürzel | Lizenzangabe | Was drin ist |
 |---|---|---|---|
 | `game-sound-effects` | `ordner/datei` | README: alle Klänge CC0 1.0 | Kenney (`impact-sounds`, `rpg-audio`, `sci-fi-sounds`), OpenGameArt (`opengameart`), Freesound über FSD50K (`freesound`) |
 | `media-cut-workbench-sounds-sfx` | `media-cut/nummer` | `sounds.json`: `CC0-1.0` je Datei | Aufnahmen aus den in Klammern genannten Sammlungen; die gerechneten Klänge des Pakets sind ausgeschlossen |
 
-Die einzelnen Urheber je Datei nennt `game-sound-effects` nicht, nur die Sammlung. Geschnitten, gefiltert, gemischt und auf gleiche Lautheit gebracht hat sie das Skript.
+**Noch zu prüfen, bevor die Tonspur in die Produktion geht:** Bei den Aufnahmen aus `opengameart/` und `freesound/` ist die Lizenz nicht auf der Seite jeder einzelnen Datei nachgesehen, sondern der Sammlung geglaubt. Urheber und Ursprung je Datei stehen nicht im npm-Paket; laut dessen README listet sie `more-sounds.json` in seinem Repo. Die Kenney-Pakete sind dieselben wie in `docs/KLANG.md`.
+
+Geschnitten, gefiltert, gemischt und auf gleiche Lautheit gebracht hat sie das Skript.
 
 | Stück in der Tonspur | Gemischt aus |
 |---|---|

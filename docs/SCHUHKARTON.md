@@ -696,7 +696,7 @@ die Szene von selbst auf `niedrig` (ohne Schattenkarte); ein Handy beginnt dort.
 
 **Was es in echt gibt, klingt aus echten Aufnahmen; was nur das Spiel kennt, bleibt gerechnet.** Alle Aufnahmen liegen in EINER Datei, der Tonspur
 (`public/klang/fangjagd/aufnahmen.mp3`, rund 694 kB, 48 kbit/s mono: kleiner als sonst üblich, weil es kurze Geräusche sind). Woraus jedes Stück gemischt ist, steht in
-[schuhkarton/klang-herkunft.md](schuhkarton/klang-herkunft.md); alles ist CC0.
+[schuhkarton/klang-herkunft.md](schuhkarton/klang-herkunft.md); laut den Sammlungen ist alles CC0, was davon noch einzeln nachzusehen ist, steht dort.
 
 - **Nie Stille, nie ein Fehler.** Die Spur lädt mit der Szene, das Spiel wartet nicht darauf. Solange sie fehlt (offline, langsames Netz, kaputte Datei), spielt dasselbe Ereignis seine
   gerechnete Fassung aus `rezepte.ts`. Beide sind gleich laut ausgesteuert. Deshalb braucht **jeder** Klang ein gerechnetes Rezept, auch wenn er in `echt.ts` steht.

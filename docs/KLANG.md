@@ -28,7 +28,7 @@ Seite nachgesehen, nicht der Sammlung geglaubt, in der sie stehen.
 
 ### Fangjagd
 
-Eine eigene Tonspur aus CC0-Aufnahmen (`public/klang/fangjagd/aufnahmen.mp3`, 48 kbit/s, 32 kHz). Herkunft je Stück:
+Eine eigene Tonspur aus Aufnahmen, die ihre Sammlungen als CC0 führen (`public/klang/fangjagd/aufnahmen.mp3`, 48 kbit/s, 32 kHz). Herkunft je Stück, und was vor der Produktion noch einzeln nachzusehen ist:
 [schuhkarton/klang-herkunft.md](schuhkarton/klang-herkunft.md); wie sie gebaut wird und was gerechnet bleibt: [SCHUHKARTON.md](SCHUHKARTON.md), „Klang“.
 
 ### Musik — OpenGameArt
