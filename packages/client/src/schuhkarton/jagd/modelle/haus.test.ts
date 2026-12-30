@@ -60,8 +60,8 @@ const hoechste = (l: readonly Vector3[]): number => Math.max(-9, ...l.map((e) =>
 const fernste = (l: readonly Vector3[], ort: { x: number; z: number }): number => Math.max(0, ...l.map((e) => Math.hypot(e.x - ort.x, e.z - ort.z)));
 
 describe('Das Haus', () => {
-  // Rund 6000 davon sind die drei Sabotage-Maschinen.
-  it.each([['hoch', 'mensch', 144_500], ['hoch', 'alien', 130_000], ['niedrig', 'mensch', 116_000], ['niedrig', 'alien', 101_500]] as const)('kostet bei Güte %s in der Sicht %s je Zimmer drei Zeichenaufrufe und im Ganzen weniger als %i Dreiecke', (guete, rolle, grenze) => {
+  // Rund 6000 davon sind die drei Sabotage-Maschinen, gut 6000 die vier Arten von Gängen unter dem Boden samt ihren Eingängen.
+  it.each([['hoch', 'mensch', 153_000], ['hoch', 'alien', 138_500], ['niedrig', 'mensch', 122_500], ['niedrig', 'alien', 108_000]] as const)('kostet bei Güte %s in der Sicht %s je Zimmer drei Zeichenaufrufe und im Ganzen weniger als %i Dreiecke', (guete, rolle, grenze) => {
     const h = hausFuer(rolle, guete);
     // Das Alien hat eines mehr: die durchscheinenden Tischplatten.
     expect(netze(h).filter((n) => n.visible)).toHaveLength(rolle === 'alien' ? 16 : 15);
@@ -263,9 +263,10 @@ describe('Die Löcher im Boden', () => {
     for (const [nr, l] of LOECHER.entries()) {
       const rand = (r: { x0: number; x1: number; z0: number; z1: number }): number => Math.hypot(Math.max(r.x0 - l.x, 0, l.x - r.x1), Math.max(r.z0 - l.z, 0, l.z - r.z1));
       for (const [was, r] of [['Teppich', TEPPICH], ['Schuhkarton', KARTON], ...MOEBEL.filter((m) => m.dicke === m.y).map((m) => [m.id, { x0: m.x - m.b / 2, x1: m.x + m.b / 2, z0: m.z - m.t / 2, z1: m.z + m.t / 2 }] as const)] as const) expect(rand(r), `Loch ${nr}: ${was}`).toBeGreaterThan(0.95);
-      const hier = p.filter((e) => Math.hypot(e.x - l.x, e.z - l.z) < 1.3), ring = hier.filter((e) => e.y > 0.05 && Math.abs(Math.hypot(e.x - l.x, e.z - l.z) - 1.28) < 0.01);
-      expect(ring.length, `Loch ${nr}`).toBeGreaterThan(10);
-      expect(hoechste(hier) - Math.min(...ring.map((e) => e.y)), `Loch ${nr}`).toBeLessThan(0.02);
+      // Der Rand ist rund, zackig oder eckig, aber überall 1,28 m weit und das Unterste vom Loch.
+      const hier = p.filter((e) => Math.hypot(e.x - l.x, e.z - l.z) < 1.3), rand128 = p.filter((e) => e.y > 0.05 && e.y < 0.08 && (Math.abs(Math.hypot(e.x - l.x, e.z - l.z) - 1.28) < 0.01 || (Math.abs(Math.abs(e.x - l.x) - 1.28) < 0.01 && Math.abs(Math.abs(e.z - l.z) - 1.28) < 0.01)));
+      expect(rand128.length, `Loch ${nr}`).toBeGreaterThanOrEqual(4);
+      expect(hoechste(hier) - Math.min(...rand128.map((e) => e.y)), `Loch ${nr}`).toBeLessThan(0.02);
     }
     h.entsorgen();
   });

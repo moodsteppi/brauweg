@@ -117,7 +117,7 @@ describe('Ergebnis', () => {
     const lage = (id: number, wo: 'frei' | 'raus' | 'haus'): void => { s.stand.find((x) => x.id === id)!.lage = wo; };
     if (sieger === 'menschen') { istFrei(s, 0); istFrei(s, 1); istFrei(s, 2); }
     else { lage(0, 'raus'); lage(1, 'haus'); insKarton(s, 2); }
-    s.zusatz.wertung = { auszeichnungen: [{ sitz: 1, titel: { de: 'Türöffner', en: 'Door opener' } }, { sitz: 'x' }, null, { sitz: 2 }] } as never;
+    s.zusatz.wertung = { entkommen: sieger === 'menschen' ? [1, 0, 2] : [], auszeichnungen: [{ sitz: 1, titel: { de: 'Türöffner', en: 'Door opener' } }, { sitz: 'x' }, null, { sitz: 2 }] } as never;
     return s;
   };
   it('sagt, wer gewonnen hat, wer entkommen ist und wer was bekommt', () => {
@@ -125,15 +125,15 @@ describe('Ergebnis', () => {
     render(<Ergebnis sicht={ende('menschen')} gastgeber={null} onNochmal={nochmal} onVerlassen={() => undefined} />);
     screen.getByRole('heading', { name: 'Die Menschen gewinnen!' }); screen.getByText('Gewonnen'); screen.getByText('Alle sind entkommen.');
     const leute = screen.getAllByRole('listitem').map((e) => e.textContent);
-    expect(leute.slice(0, 4)).toEqual(['KarlaAlien', 'Miaentkommen', 'Oleentkommen', 'Fritzientkommen']);
-    expect(within(screen.getByRole('list', { name: 'Auszeichnungen' })).getAllByRole('listitem').map((e) => e.textContent)).toEqual(['TüröffnerMia']);
+    // Ole war zuerst draußen. Die Auszeichnung steht bei dem, der sie bekommen hat, und nirgends sonst.
+    expect(leute).toEqual(['1Oleentkommen', '2MiaentkommenTüröffner', '3Fritzientkommen', 'KarlaAlien']);
     fireEvent.click(screen.getByRole('button', { name: 'Noch mal' }));
     expect(nochmal).toHaveBeenCalledTimes(1);
   });
   it('gewinnt das Alien, steht bei jedem, wo er zuletzt war', () => {
     render(<Ergebnis sicht={ende('alien')} gastgeber={null} onNochmal={() => undefined} onVerlassen={() => undefined} />);
     screen.getByText('Verloren'); screen.getByText('Die Zeit ist um.');
-    expect(screen.getAllByRole('listitem').map((e) => e.textContent).slice(0, 4)).toEqual(['KarlaAlien', 'Miaim Glas', 'Olenoch im Haus', 'Fritziim Schuhkarton']);
+    expect(screen.getAllByRole('listitem').map((e) => e.textContent).slice(0, 4)).toEqual(['1KarlaAlien', 'Miaim GlasTüröffner', 'Olenoch im Haus', 'Fritziim Schuhkarton']);
   });
   it('ging es nicht für alle gleich aus, steht die Zahl da; die Mehrheit gewinnt, auch für den, der es nicht geschafft hat', () => {
     for (const [frei, von, grund, rolle, titel, wie, satz] of [

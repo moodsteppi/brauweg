@@ -7,11 +7,11 @@
  * Alles hier rechnet nur; Welt und Sicht passen beide darauf. Wer gar nicht drücken darf (in der Hand, schon draußen), den weisen runde.ts und
  * die Regelteile vorher ab.
  */
-import { DURCHGAENGE, KAESTEN, KARTONWEGE, KASTENMASS, STATIONEN, STREICHE, WERKZEUG_FUER, freieSicht } from './arena.js';
+import { DURCHGAENGE, KAESTEN, KARTON, KARTONMITTE, KARTONWEGE, KASTENMASS, STATIONEN, STREICHE, WERKZEUG_FUER, bisKarton, freieSicht, klemme } from './arena.js';
 import { imRohr } from './rohre.js';
 import { untenDrin } from './tunnel.js';
 import type { AusgangArt, DurchgangSicht, KastenZustand, Panne, Punkt, Punkt3, Schluessel, Sicht, SpielArt, StreichStufe, WerkzeugArt } from './typen.js';
-import { DURCHGANG, KARTONWERTE, KASTEN, MENSCH, STREICH, TRAGEN, TUNNELWERTE, WEG } from './werte.js';
+import { DURCHGANG, KARTONWERTE, KASTEN, MENSCH, STREICH, TRAGEN, TUNNELWERTE, WEG, WURF } from './werte.js';
 
 /** Gegen die Rundung aufgelaufener Schritte. */
 const EPS = 1e-9;
@@ -138,4 +138,21 @@ export function wirkungVonTun({ figur, kaesten, durchgaenge, schluessel, werkzeu
   // Das Werkzeug zuerst: Es ist mit einem Druck getan.
   const d = durchgaenge[vor.nr]!;
   return kannAnsetzen(d, { werkzeuge }) ? { art: 'ansetzen', nr: vor.nr } : kannKnacken(d, { schluessel }) ? { art: 'knacken', nr: vor.nr } : null;
+}
+
+// ---------------------------------------------------------------- In den Schuhkarton werfen
+
+/**
+ * Wo im Schuhkarton er landet, wenn er von `von` in Richtung `hin` (Länge 1) geworfen wird. null: zu weit weg, daran vorbei, eine Mauer dazwischen.
+ * Auch das Gerät fragt danach: Der Knopf sagt vorher, dass es passt.
+ */
+export function wurfplatz(von: Punkt, hin: Punkt): Punkt | null {
+  const { weite, daneben } = WURF.karton, { x0, x1, z0, z1 } = KARTONMITTE, weit = bisKarton(von);
+  if (weit === 0 || weit > weite) return null;
+  // Wo der Strahl der Mitte am nächsten kommt; von dort die nächste Stelle, an der auch die Hand ablegen würde.
+  const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, l = (mx - von.x) * hin.x + (mz - von.z) * hin.z;
+  if (l <= 0) return null;
+  const x = von.x + hin.x * l, z = von.z + hin.z * l, platz = { x: klemme(x, x0, x1), z: klemme(z, z0, z1) };
+  if (x < KARTON.x0 - daneben || x > KARTON.x1 + daneben || z < KARTON.z0 - daneben || z > KARTON.z1 + daneben) return null;
+  return freieSicht(von, platz) ? platz : null;
 }

@@ -13,9 +13,10 @@ import type { Raum } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { amBoden, FARBE, FLECK, lage, type Anstrich, type Bastler, type Muster, type P2 } from '../../modelle/stil-haus';
 import { ABFLUSS, FENSTER, GITTER, GITTERBREITE, KLAPPE, KLAPPENBREITE, LUKENMASS, MAUERLOCH, OBERLICHT, ROHRBREITE, SCHEIBE, TRUEMMERLOCH, zettel } from './ausgaenge';
-import { alsUmriss, AUSSENWAND, HOLZ, kasten, klecks, kreis, LEISTE, SCHNITT, SPURFARBEN, TEPPICH, type Abteil, type Haus, type Kanten, type Zufall } from './formen';
+import { alsUmriss, AUSSENWAND, HOLZ, kasten, klecks, kreis, LEISTE, SCHNITT, SCHNITTKANTE, SOCKELFUELLUNG, SPURFARBEN, TEPPICH, type Abteil, type Haus, type Kanten, type Zufall } from './formen';
 import { TUEROBEN } from './gartentueren';
 import { lose, type Los } from './klappern';
+import { RAHMEN } from './tuerrahmen';
 
 const HALBMAUER = MAUER.dicke / 2, R = Math.PI / 2;
 /** Der freie Raum zwischen den Mauern. */
@@ -28,7 +29,6 @@ export const RAUM: Readonly<Record<Raum, Kanten>> = {
 const RAEUME = Object.keys(RAUM) as Raum[];
 const TAPETE: Readonly<Record<Raum, Muster>> = { schlafzimmer: 'schlafen', flur: 'flur', wohnzimmer: 'wohnen', kueche: 'kueche' };
 const FUGENFARBE: Readonly<Record<Raum, string>> = { schlafzimmer: '#f1ead9', flur: '#f1ead9', wohnzimmer: FARBE.creme, kueche: FARBE.creme };
-export const SCHNITTKANTE: Anstrich = { muster: 'welle', linie: 1.1 };
 /** Oberkante der Türen des Alien. */
 const TUERHOEHE = 10.2;
 const LEISTENHOEHE = 0.55;
@@ -85,7 +85,7 @@ function seite(a: Abteil, l: number, auf: readonly Loch[], r: Raum, z: Zufall): 
   for (const o of [...auf, { a: l, b: l, unten: 0, oben: 0, art: 'ausgang' } as Loch]) {
     feld(a, ab, o.a, 0, MAUER.hoehe, tapete);
     // Die Leiste reicht bis an den Türrahmen, nicht dahinter.
-    const vorn = auf.find((e) => e.b === ab)?.art === 'tuer' ? RAHMEN : 0, hinten = o.art === 'tuer' && o.b > o.a ? RAHMEN : 0, x0 = ab + vorn, x1 = o.a - hinten;
+    const vorn = auf.find((e) => e.b === ab)?.art === 'tuer' ? RAHMEN.breit : 0, hinten = o.art === 'tuer' && o.b > o.a ? RAHMEN.breit : 0, x0 = ab + vorn, x1 = o.a - hinten;
     if (x1 - x0 > 0.05) k.an(fest, () => {
       k.bei(lage((x0 + x1) / 2, 0, 0.05), () => k.brett(x1 - x0, LEISTENHOEHE, 0.1, leiste));
       k.linie([x0, LEISTENHOEHE - 0.12, 0.104], [x1, LEISTENHOEHE - 0.12, 0.104], 0.7);
@@ -105,16 +105,15 @@ function seite(a: Abteil, l: number, auf: readonly Loch[], r: Raum, z: Zufall): 
   k.an(wand, () => k.bei(lage(l / 2, MAUER.hoehe - 0.7, 0.18), () => k.brett(l, 0.7, 0.36, leiste)));
 }
 
-const RAHMEN = 0.95;
 function rahmen(a: Abteil, x0: number, x1: number): void {
-  const lack: Anstrich = { ...LEISTE, linie: 1.3 };
+  const lack: Anstrich = { ...LEISTE, linie: 1.3 }, { breit, vor } = RAHMEN;
   for (const [x, s] of [[x0, -1], [x1, 1]] as const) {
-    pfosten(a, x + (s * RAHMEN) / 2, RAHMEN, TUERHOEHE, 0.16, lack);
-    pfosten(a, x + s * RAHMEN * 0.5, RAHMEN * 0.4, TUERHOEHE - 0.3, 0.07, { ...lack, linie: 0.8 }, 0.16);
+    pfosten(a, x + (s * breit) / 2, breit, TUERHOEHE, 0.16, lack);
+    pfosten(a, x + (s * breit) / 2, breit * 0.4, TUERHOEHE - 0.3, vor - 0.17, { ...lack, linie: 0.8 }, 0.16);
     // Klötzchen am Fuß.
-    a.k.an(a.fest, () => a.k.bei(lage(x + (s * (RAHMEN + 0.1)) / 2, 0, 0.12), () => a.k.brett(RAHMEN + 0.1, 0.62, 0.24, lack)));
+    a.k.an(a.fest, () => a.k.bei(lage(x + (s * (breit + 0.1)) / 2, 0, vor / 2), () => a.k.brett(breit + 0.1, 0.62, vor, lack)));
   }
-  a.k.an(a.wand, () => a.k.bei(lage((x0 + x1) / 2, TUERHOEHE, 0.1), () => a.k.brett(x1 - x0 + 2 * RAHMEN + 0.3, 0.9, 0.24, lack)));
+  a.k.an(a.wand, () => a.k.bei(lage((x0 + x1) / 2, TUERHOEHE, 0.1), () => a.k.brett(x1 - x0 + 2 * breit + 0.3, 0.9, vor, lack)));
 }
 
 /** Gefressener Rand: Er bleibt überall ein wenig außerhalb der Öffnung im Kern. Wo man Wand sieht, ist auch welche. */
@@ -138,6 +137,19 @@ function mauseloch(k: Bastler, tapete: Anstrich, z: Zufall, mitte: number): void
 }
 
 /** Schnittflächen der Mauern und die Laibungen der Türen; an den Kreuzungen gehört die Fläche einer Mauer allein, sonst flimmerte sie. */
+/** Siehe SOCKELFUELLUNG: in jeder Mauer und in der Außenwand, nur nicht in Türen und Löchern. */
+function fuellungen(h: Haus): void {
+  const { x0, x1, z0, z1 } = INNEN, d = AUSSENWAND, e = 0.05, kreuz = { a: MAUER.x - HALBMAUER, b: MAUER.x + HALBMAUER, unten: 0 };
+  for (const [achse, bei, seite, dick, von, bis] of [['z', z0, -d, d, x0 - d, x1 + d], ['z', z1, 0, d, x0 - d, x1 + d], ['x', x0, -d, d, z0, z1], ['x', x1, 0, d, z0, z1], ['x', MAUER.x, -HALBMAUER, MAUER.dicke, z0, z1], ['z', MAUER.z, -HALBMAUER, MAUER.dicke, x0, x1]] as const) {
+    let ab: number = von;
+    for (const o of [...loecher(achse, bei, von, bis, (w) => w), ...(achse === 'z' && bei === MAUER.z ? [kreuz] : [])].filter((l) => l.unten < SOCKELFUELLUNG).sort((p, q) => p.a - q.a).concat({ a: bis, b: bis, unten: 0 })) {
+      const quer = [bei + seite + e, bei + seite + dick - e] as const, m = (ab + o.a) / 2, [x, z] = achse === 'x' ? [bei, m] : [m, bei];
+      const a = dick === d ? h.garten : h[z < MAUER.z ? (x < MAUER.x ? 'schlafzimmer' : 'flur') : x < MAUER.x ? 'wohnzimmer' : 'kueche'];
+      if (o.a - ab > 4 * e) a.k.an(a.fest, () => a.k.bei(amBoden(0, SOCKELFUELLUNG, 0), () => a.k.blatt(alsUmriss(achse === 'x' ? { x0: quer[0], x1: quer[1], z0: ab + e, z1: o.a - e } : { x0: ab + e, x1: o.a - e, z0: quer[0], z1: quer[1] }), SCHNITTKANTE)));
+      ab = o.b;
+    }
+  }
+}
 function mauerkronen(h: Haus): void {
   const krone = (a: Abteil, x0: number, x1: number, z0: number, z1: number): void => { if (x1 - x0 > 0.01 && z1 - z0 > 0.01) a.k.an(a.krone, () => a.k.bei(amBoden(0, SCHNITT, 0), () => a.k.blatt(alsUmriss({ x0, x1, z0, z1 }), SCHNITTKANTE))); };
   const west = MAUER.x - HALBMAUER, ost = MAUER.x + HALBMAUER;
@@ -504,6 +516,7 @@ export function baueZimmer(h: Haus, z: Zufall, ecken: number): void {
     ] as const) a.k.bei(m, () => seite(a, l, auf, r, z));
   }
   mauerkronen(h);
+  fuellungen(h);
   aussen(h);
   schmuck(h);
   garderobe(h.flur);

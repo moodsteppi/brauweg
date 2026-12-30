@@ -1,5 +1,5 @@
 /** Die Bildfolgen der Anleitung: drei je Rolle, je vier Bilder. Titel und Satz stehen darunter, im Bild nur EASY und HARD, wie im Spiel. */
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 
 import { FARBE, SKINFARBE } from '../../farben';
 import { AlienArm, AlienG, MenschG } from '../../oberflaeche/rahmen/Figuren';
@@ -53,10 +53,16 @@ const AmTisch = ({ children, da = 2, dazu = 0 }: { children: ReactNode; /** So v
     {children}
   </>
 );
+/** Das Alien rechts horcht: Die Welle läuft nach links durchs Zimmer, vorn schon über den Menschen hinweg. */
+const Horchwelle = (): ReactNode => (
+  <g className="skj-horchwelle" fill="none" strokeLinecap="round">{[236, 200, 164, 128, 92].map((r, i) => { const d = `M${272 - r * 0.7} ${150 - r * 0.72}A${r} ${r} 0 0 0 ${272 - r * 0.7} ${150 + r * 0.72}`; return <g key={r} style={{ '--welle': 4 - i } as CSSProperties}><path d={d} stroke="#173840" strokeWidth={17 - i * 1.5} /><path d={d} stroke={FARBE.senf} strokeWidth={10 - i} /></g>; })}</g>
+);
+/** Dasselbe Schild, das im Spiel vor der Welle warnt: stehen bleiben. */
+const Halt = ({ x, y }: { x: number; y: number }): ReactNode => <Puppe lebt><circle cx={x} cy={y} r="25" fill="#e2402f" {...TINTE} strokeWidth="4.5" /><path transform={`translate(${x - 21} ${y - 21}) scale(0.84)`} d="M12 27V14a3 3 0 0 1 6 0v8-13a3 3 0 0 1 6 0v12-14a3 3 0 0 1 6 0v15-10a3 3 0 0 1 6 0v18c0 9-5 14-13 14-6 0-9-3-12-8l-6-9c-2-4 3-6 5-3Z" fill={FARBE.creme} {...TINTE} strokeWidth="3.4" strokeLinejoin="round" /></Puppe>;
 const Sammeln: readonly [ReactNode, ReactNode, ReactNode, ReactNode] = [
   <AmTisch key="1"><Puppe><Fund x={62} y={196} nr={0} /></Puppe><Puppe lebt><Kaestchen x={246} y={118} s={0.6} /></Puppe><Puppe><MenschG id={1} x={194} y={120} s={0.42} haltung="zieht" miene="ruhig" /></Puppe></AmTisch>,
   <AmTisch key="2" da={3}><Puppe><Fund x={62} y={196} nr={0} /></Puppe><Zacken x={246} y={92} r={36} farbe="#f7dc93" n={12} /><Puppe><Kaestchen x={246} y={118} s={0.52} auf leer /></Puppe><Puppe lebt><Schluessel x={246} y={74} s={0.7} /></Puppe><Puppe><MenschG id={1} x={194} y={120} s={0.42} haltung="jubelt" /></Puppe></AmTisch>,
-  <AmTisch key="3" da={3}><Spur d="M196 100Q150 70 122 160" /><Puppe><Fund x={62} y={196} nr={0} /></Puppe><Puppe><Kaestchen x={246} y={118} s={0.52} auf leer /></Puppe><Puppe lebt><g transform="translate(236 0) scale(-1 1)"><MenschG id={1} x={116} y={222} s={0.5} haltung="zieht" /></g></Puppe></AmTisch>,
+  <AmTisch key="3" da={3}><Horchwelle /><Puppe><Fund x={36} y={200} nr={0} s={0.85} /></Puppe><Puppe lebt><AlienG x={272} y={150} s={0.72} laune="suchend" blick={[-10, 4]} /></Puppe><Puppe><MenschG id={1} x={112} y={222} s={0.54} haltung="steht" miene="erschrocken" /></Puppe><Halt x={112} y={106} /></AmTisch>,
   <AmTisch key="4" da={3} dazu={1}><Zacken x={72} y={112} r={50} farbe="#f7dc93" n={12} /><Puppe><Kaestchen x={246} y={118} s={0.52} auf leer /></Puppe><Puppe lebt><MenschG id={1} x={72} y={222} s={0.5} haltung="jubelt" /><Fund x={72} y={112} nr={0} s={1.05} /></Puppe></AmTisch>,
 ];
 

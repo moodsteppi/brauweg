@@ -353,7 +353,7 @@ describe('Der Ruf, wenn etwas danebenging', () => {
     const v = new Tisch('kabel');
     v.sekunden(0.5);
     for (let i = 0; i < 4; i++) { guterZug(v); v.takt(6); }
-    v.sekunden(WEG.mindestens);
+    v.sekunden(WEG.mindestens - 1);
     expect([document.querySelector<HTMLElement>('.skm')!.dataset.stufe, ruf()]).toEqual(['kommt', '']);
   });
   it('nimmt keinen Finger an und bleibt auch dem, der weniger Bewegung will', () => {

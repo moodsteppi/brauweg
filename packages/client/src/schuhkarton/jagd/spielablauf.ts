@@ -10,7 +10,7 @@ import type {
 } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { amHohenVorbei, DURCHGAENGE, festmacher, freieSicht, imKarton } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { aufprallVon, gerappelt, type Vorfall } from '@brauweg/schuhkarton-kern/jagd/bewegung';
-import { zappeltakt } from '@brauweg/schuhkarton-kern/jagd/tun';
+import { wurfplatz, zappeltakt } from '@brauweg/schuhkarton-kern/jagd/tun';
 import { ALIEN, DT, STOERT } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { mische, mischeWinkel, VERSATZ, Zeitabgleich } from '../abgleich';
@@ -203,6 +203,8 @@ export class Spielablauf {
     if (!this.haeltEtwas && !a.anlauf && !a.schlag && !a.eigen?.schlagPause && !a.pannen.some((p) => STOERT[p.spiel] === 'faustlos')) this.hand.halte();
     this.senden({ art: 'schlag' });
   }
+  /** Würfe sie jetzt, wen sie trägt, landete er im Schuhkarton. */
+  get wirftHinein(): boolean { return this.sicht?.alien.traegt != null && this.handOrt !== null && wurfplatz(this.handOrt, this.hand.wurfrichtung) !== null; }
   /** Auf den Boden klopfen und lauschen. Geht auch mit voller Hand. */
   horche(): void { if (this.handFrei) this.senden({ art: 'horchen' }); }
   repariere(spiel: SpielArt): void { if (this.handFrei) this.senden({ art: 'reparieren', spiel }); }

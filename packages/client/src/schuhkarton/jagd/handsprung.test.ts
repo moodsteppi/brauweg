@@ -174,7 +174,7 @@ const FAELLE: Record<string, Fall> = {
 };
 
 /**
- * Selbst fährt die Hand höchstens 10,4 m/s. Holt sie nach einer Handlung auf oder wischt sie etwas weg, darf sie schneller sein, aber kein Bild lang einen halben
+ * Selbst fährt die Hand höchstens 9,4 m/s. Holt sie nach einer Handlung auf oder wischt sie etwas weg, darf sie schneller sein, aber kein Bild lang einen halben
  * Meter weiter. Vorher waren es bis zu 97 m/s, beim Kreis noch mehr.
  */
 const SCHNELL = 30, RUCK = 12;

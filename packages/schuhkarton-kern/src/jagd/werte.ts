@@ -350,10 +350,10 @@ export const KRACHARTEN: Record<KrachArt, { wann: 'immer' | 'schnell'; hoch: num
 export const ALIEN = {
   /** Halbmesser des Lichtkreises um die Hand. Nur darin, und nur im selben Zimmer oder durch eine Tür, sieht es Menschen, Spuren und wie weit ein Ausgang ist. */
   licht: 9.5,
-  /** Gut doppelt so schnell wie ein Mensch. Schneller war sie in einem Zimmer überall zugleich. */
-  handTempo: 10.4,
+  /** Knapp doppelt so schnell wie ein Mensch. Schneller war sie in einem Zimmer überall zugleich. */
+  handTempo: 9.4,
   /** Meter je Sekunde im Quadrat. Aus dem Stand braucht die Hand damit 0,2 s bis zum Höchsttempo. */
-  handKraft: 56,
+  handKraft: 50,
   /** Auf einen Griff hin schießt sie so viel schneller los: Wer getippt hat, will nicht zusehen, wie sie hinterherkommt. */
   sprint: 2.2,
   /**
@@ -441,6 +441,13 @@ export const WURF = {
   ab: 1.6,
   /** Auf wen es höchstens so weit weg noch zielt, und wie viele Meter je Sekunde es dafür schnell sein darf. */
   weite: 9, schnellstens: 14, langsamstens: 5,
+  /**
+   * In den Schuhkarton: So nah (m) muss er an der Pappe sein, und so weit darf die Richtung an ihm vorbeigehen. Der Flug beginnt dann steiler, höchstens mit
+   * `steil`, damit er um `ueber` Meter über den Rand kommt.
+   */
+  karton: { weite: 8, daneben: 1.2, steil: 14, ueber: 0.6 },
+  /** Ab so vielen Metern je Sekunde zählt, wohin die Hand gerade gleitet, als Richtung für den Wurf aus dem Stand. */
+  gelaufen: 1.5,
   /** So lange liegt er, vom Abwurf an, wenn er nichts tut. */
   liegen: 7,
   /**
@@ -459,8 +466,8 @@ export const WURF = {
 } as const;
 
 export const TRAGEN = {
-  /** Sekunden von einem Mal zum nächsten, und so lange davor sitzt ein Druck schon. */
-  takt: 1.4,
+  /** Sekunden von einem Mal zum nächsten, und so lange davor sitzt ein Druck schon. Je langsamer die Hand, desto länger: Sonst kommt sie mit niemandem mehr an. */
+  takt: 1.5,
   fenster: 0.4,
   /** So oft muss er sitzen. */
   treffer: 4,
@@ -481,12 +488,14 @@ export const WEG = {
   reichweite: 3.2,
   /**
    * Hinhocken und sich wieder umdrehen. So lange braucht auch das Bild des Alien (client `jagd/anflug.ts`, FLUG): Erst fliegt seine Kamera zu dem, was
-   * kaputt ist, dann geht dort die Karte auf, und zurück erst die Karte zu und dann der Flug. Kürzer, und das Spiel liefe schon, ehe man es sieht.
+   * kaputt ist, dann geht dort die Karte auf, und zurück erst die Karte zu und dann der Flug. Hin kürzer, und das Spiel liefe schon, ehe man es sieht.
+   * Zurück geht es so schnell, wie man dem Bild noch folgen kann: Wer fertig ist, will weiterspielen.
    */
-  dauer: { geht: 1.5, kommt: 1.9 },
+  dauer: { geht: 1.5, kommt: 1.25 },
   /** Aufhören kann es erst nach so vielen Sekunden, und beim Vorsprung gar nicht. */
   aufhoeren: 1.5,
-  mindestens: 4,
+  /** Weg ist es aber immer ein paar Sekunden, auch wenn es sofort fertig ist: So lange haben die Menschen freie Bahn. */
+  mindestens: 2.5,
   /** Länger bleibt es nicht: Dann ist es zurück, und die Panne ist noch da. */
   hoechstens: 15,
   /** Unter so vielen Sekunden fertig: Beim Zurückkommen kann es sofort horchen. */

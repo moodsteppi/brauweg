@@ -14,7 +14,7 @@ import { amHohenVorbei, DINGE, DINGMASS, festmacher, GRUND, klemme } from '@brau
 import { imTakt, lauffigurVon, menschSchritt, rappleAuf, wirdGefuehrt, type Vorfall } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import { auslauf, handTakt, vorlauf, type Handlauf } from '@brauweg/schuhkarton-kern/jagd/handlauf';
 import type { Aktion, AlienSicht, Eingabe, Flaeche, Lauffigur, Punkt, Punkt3, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { ALIEN, DT, SCHLAG, STOERT } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { ALIEN, DT, SCHLAG, STOERT, WURF } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { kurz } from './kamera';
 
@@ -313,10 +313,17 @@ export class Handfuehrung {
   neu(): void {
     this.ziel = this.lauf = this.dann = this.ort = this.gesendet = this.auftrag = this.gebunden = this.gesehen = this.seitDruck = null;
     this.gefuehrt = this.schiebt = false;
+    this.gelaufen = { x: 0, z: -1 };
     this.rest = this.still = this.nach = this.nachlauf = this.gegen = 0;
   }
 
   get wohin(): Punkt | null { return this.ziel; }
+  private gelaufen: Punkt = { x: 0, z: -1 };
+  /** Dorthin flöge, wen sie jetzt wirft (Länge 1), wie im Kern: wohin sie will, und steht sie, wohin sie zuletzt lief. */
+  get wurfrichtung(): Punkt {
+    const x = this.ziel && this.ort ? this.ziel.x - this.ort.x : 0, z = this.ziel && this.ort ? this.ziel.z - this.ort.z : 0, l = Math.hypot(x, z);
+    return l > 0.3 ? { x: x / l, z: z / l } : this.gelaufen;
+  }
   /** Solange sie etwas tut, was sie an eine Stelle bindet: diese Stelle. */
   get fest(): Punkt | null { return this.gebunden ?? this.auftrag; }
   /** Solange das so ist oder noch so aussieht: wohin sie danach geht. */
@@ -385,6 +392,8 @@ export class Handfuehrung {
       }
       this.lauf = this.dann;
       this.dann = this.takt(this.lauf, stand, umfeld);
+      const x = this.dann.ort.x - this.lauf.ort.x, z = this.dann.ort.z - this.lauf.ort.z, l = Math.hypot(x, z);
+      if (l > WURF.gelaufen * DT) this.gelaufen = { x: x / l, z: z / l };
     }
     // Der angefangene Takt wird schon gezeigt: So hinkt sie keinen Augenblick hinterher. Ihr Tempo geht dabei von einem in das andere über.
     const { lauf, dann } = this, t = this.rest / DT, wo = (k: 'x' | 'z'): number => bogen(lauf.ort[k], lauf.v[k], dann.ort[k], dann.v[k], t), o = (this.ort = { x: wo('x'), z: wo('z') });

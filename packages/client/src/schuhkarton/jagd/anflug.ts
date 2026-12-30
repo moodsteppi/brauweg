@@ -18,8 +18,8 @@ export const FLUG = {
   /** Kommt die Meldung spät, etwa weil am Anfang der Runde noch geladen wird, fliegt sie schneller, aber nie schneller als so. */
   eilig: 0.6,
   /** So lange nach dem Beginn von `kommt` ist das Ergebnis gelesen und die Karte wieder zu; dann geht es zurück, und das kürzer. */
-  zurueckAb: 1.0,
-  zurueck: 0.85,
+  zurueckAb: 0.42,
+  zurueck: 0.83,
   /** Wer weniger Bewegung will, sieht statt des Flugs die alte Ansicht in die neue übergehen (Sekunden). */
   blende: 0.3,
 } as const;

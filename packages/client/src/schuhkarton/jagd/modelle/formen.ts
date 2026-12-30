@@ -58,6 +58,13 @@ export const kasten = (b: number, h: number): P2[] => [[-b / 2, -h / 2], [b / 2,
 export const rundeck = (b: number, t: number, r: number, teile = 2): P2[] =>
   ([[1, 1], [-1, 1], [-1, -1], [1, -1]] as const).flatMap(([sx, sy], ecke) => Array.from({ length: teile + 1 }, (_, i): P2 => { const w = ((ecke + i / teile) * Math.PI) / 2; return [sx * (b / 2 - r) + Math.cos(w) * r, sy * (t / 2 - r) + Math.sin(w) * r]; }));
 /** Umriss einer Bodenfläche in der Zeichenebene von `amBoden`, die nach hinten zählt. */
+/**
+ * Von einer Wand, die der Kamera im Weg steht, bleibt unten ein Sockel (FUSSLEISTE in freiblick.ts). Etwas tiefer liegt in jeder ein Blatt, das man sonst nie sieht: Es
+ * füllt den Sockel, sonst schaute man in etwas Hohles.
+ */
+export const SOCKELFUELLUNG = 0.14;
+/** So sieht aufgeschnittene Pappe aus. */
+export const SCHNITTKANTE: Anstrich = { muster: 'welle', linie: 1.1 };
 export const alsUmriss = (f: Kanten): P2[] => [[f.x0, -f.z1], [f.x1, -f.z1], [f.x1, -f.z0], [f.x0, -f.z0]];
 /** Ein verlaufener Fleck um seine Mitte. Er bleibt innerhalb der Ellipse aus dem Kern: Wo keine Farbe liegt, darf keine kleben bleiben, und umgekehrt nur knapp. */
 export const klecks = (f: Fleck, anteil: number, ecken: number, z: Zufall, zacken = 0.1): P2[] =>

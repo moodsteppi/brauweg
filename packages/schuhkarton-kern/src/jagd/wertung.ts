@@ -9,7 +9,8 @@
  * - Zeit um setzt runde.ts selbst, wenn hier nichts steht: Wer im letzten Takt entkommt, zählt also noch. Wer dann noch drin ist,
  *    bleibt beim Alien.
  *
- * Zusatz für die Anzeige (Sicht.zusatz.wertung): `auszeichnungen`, erst am Ende. Sie beruhen nur auf Gezähltem. Jede gibt es
+ * Zusatz für die Anzeige (Sicht.zusatz.wertung), erst am Ende: `entkommen` nennt alle, die draußen sind, den Ersten zuerst; danach stehen sie auf dem Treppchen.
+ * Und `auszeichnungen`. Sie beruhen nur auf Gezähltem. Jede gibt es
  * höchstens einmal und jede Person bekommt höchstens eine; hat niemand etwas dafür getan, gibt es sie in dieser Runde nicht.
  */
 import { DURCHGAENGE, imKarton } from './arena.js';
@@ -118,6 +119,8 @@ export const wertung: RegelteilFabrik = () => {
   const alien: AlienZaehler = { faenge: 0, schnellster: null };
   const gegriffenUm = new Map<MenschId, number>();
   let letztesEreignis = 0;
+  /** Wer draußen ist, in der Reihenfolge, in der sie es schafften. */
+  const draussen: MenschId[] = [];
   let auszeichnungen: Auszeichnung[] | null = null;
 
   function ereignisZaehlen(e: Ereignis): void {
@@ -138,6 +141,7 @@ export const wertung: RegelteilFabrik = () => {
         break;
       }
       case 'entkommen': {
+        draussen.push(e.mensch);
         // Weiter weg war es keine knappe Flucht.
         const z = zaehler.get(e.mensch)!;
         if (z.handNah <= ALIEN.knapp) z.flucht = z.handNah;
@@ -177,7 +181,7 @@ export const wertung: RegelteilFabrik = () => {
     },
     handeln(_k: Kontext, _sitz: number, _aktion: Aktion): boolean { return false; },
     sicht(_k: Kontext): Teilsicht | null {
-      return auszeichnungen && { alle: { auszeichnungen: auszeichnungen.map((a) => ({ ...a, titel: { ...a.titel } })) } };
+      return auszeichnungen && { alle: { entkommen: [...draussen], auszeichnungen: auszeichnungen.map((a) => ({ ...a, titel: { ...a.titel } })) } };
     },
   };
 };

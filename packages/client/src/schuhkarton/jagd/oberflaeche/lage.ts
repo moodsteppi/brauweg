@@ -99,6 +99,8 @@ export interface AlienLage {
   karton: boolean;
   /** So weit hat sich der, den es trägt, schon losgezappelt, 0 bis 1; null: Es trägt niemanden. */
   zappelt: number | null;
+  /** Wirft es ihn jetzt, landet er im Schuhkarton. */
+  hinein: boolean;
   /** Davor ist die Hand gerade, und sie ist leer: Der große Knopf repariert. */
   davor: SpielArt | null;
   /** Nur in der Übung. Im Spiel sucht das Alien selbst. */
@@ -242,7 +244,7 @@ function alienLage({ alien, menschen }: Sicht, { faustPause, horchPause }: Seit,
     faust: ring(alien.eigen?.schlagPause ?? 0, faustPause), horchen: ring(alien.eigen?.horchPause ?? 0, horchPause),
     faustlos: schuld('faustlos'), taub: schuld('taub'),
     karton: alien.traegt !== null && !alien.pflicht,
-    ziel: null,
+    ziel: null, hinein: false,
     zappelt: alien.traegt && (menschen.find((m) => m.id === alien.traegt!.id)?.zappeln ?? 0),
     pannen: alien.pannen.map((p) => p.spiel), davor: voll || alien.pflicht ? null : vorPanne(alien),
   };
@@ -264,21 +266,24 @@ function menschLage(sicht: Sicht, id: MenschId, f: MenschSicht | null, gier: num
   };
 }
 
-/** In der Übung zeigt der Wegpunkt auch auf Dinge, die er im Spiel verschweigt, und zwar geradewegs: Der Übungsplatz ist ein Zimmer. */
-function uebungsziel({ art, ort }: Uebungsziel, von: Punkt, gier: number): Ziel | null {
+/**
+ * In der Übung zeigt der Wegpunkt auch auf Dinge, die er im Spiel verschweigt, und zwar geradewegs: Der Übungsplatz ist ein Zimmer. `da`: Näher schweigt er.
+ */
+function uebungsziel({ art, ort }: Uebungsziel, von: Punkt, gier: number, da = 1): Ziel | null {
   const weit = weitZu(von, ort);
-  return weit < 1 ? null : { art, unten: false, grad: richtung(von, ort, gier), weit: Math.round(weit), weg: [{ x: ort.x, z: ort.z }], hoehe: 0, hinauf: false };
+  return weit < da ? null : { art, unten: false, grad: richtung(von, ort, gier), weit: Math.round(weit), weg: [{ x: ort.x, z: ort.z }], hoehe: 0, hinauf: false };
 }
 
 /** Wie das eigene Bild gerade steht. */
-export interface Blick { gier: number; uebersicht: boolean; zuschauer?: Pick<ZuschauLage, 'art' | 'ziel' | 'filmt'> }
+export interface Blick { gier: number; uebersicht: boolean; /** Nur beim Alien: AlienLage.hinein. */ hinein?: boolean; zuschauer?: Pick<ZuschauLage, 'art' | 'ziel' | 'filmt'> }
 
 export function lageAus(sicht: Sicht, seit: Seit, blick: Blick = { gier: Math.PI, uebersicht: false }, gehoert: Gehoert = STILLE, uebung: Uebungsziel | null = null): Lage {
   const { ich } = sicht, istAlien = ich.rolle === 'alien';
   const f = ich.mensch === null ? null : sicht.menschen.find((m) => m.id === ich.mensch) ?? null;
   const mensch = ich.mensch === null ? null : menschLage(sicht, ich.mensch, f, blick.gier, gehoert);
   const schaut = mensch !== null && !mensch.drin && !sicht.ergebnis, { art, ziel: gefolgt, filmt } = blick.zuschauer ?? { art: 'haus' as const, ziel: null, filmt: false };
-  if (uebung && mensch?.frei && f && !untenDrin(f.y)) mensch.ziel = uebungsziel(uebung, f, blick.gier);
+  // Zum Versteck führt er, bis man wirklich darin ist: Einen Schritt davor stand man sonst ratlos da.
+  if (uebung && mensch?.frei && f && !untenDrin(f.y)) mensch.ziel = uebung.art === 'versteck' && mensch.versteckt ? null : uebungsziel(uebung, f, blick.gier, uebung.art === 'versteck' ? 0.2 : undefined);
   return {
     rolle: ich.rolle, phase: sicht.uhr.phase, rest: Math.ceil(sicht.uhr.rest), schluessel: { ...sicht.schluessel },
     // Wer selbst im Schuhkarton sitzt, sieht die anderen darin neben sich.
@@ -289,7 +294,7 @@ export function lageAus(sicht: Sicht, seit: Seit, blick: Blick = { gier: Math.PI
     hinweis: istAlien ? hinweisAlien(sicht, seit, gehoert) : schaut && filmt ? null : hinweisMensch(sicht, f, mensch?.tat ?? null, seit, gehoert, mensch?.ziel ?? null),
     mensch,
     // Oben im Bild ist beim Alien immer hinten im Haus.
-    alien: istAlien ? { ...alienLage(sicht, seit, blick.uebersicht), ziel: uebung && uebungsziel(uebung, sicht.alien.hand, Math.PI) } : null,
+    alien: istAlien ? { ...alienLage(sicht, seit, blick.uebersicht), hinein: sicht.alien.traegt !== null && blick.hinein === true, ziel: uebung && uebungsziel(uebung, sicht.alien.hand, Math.PI) } : null,
     zuschauen: schaut ? { art, filmt, ziel: art === 'folgen' ? gefolgt : null, da: sicht.menschen.map(({ id }) => ({ id, skin: skinVon(sicht.sitze, id) })) } : null,
   };
 }

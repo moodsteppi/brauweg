@@ -12,7 +12,7 @@
 import {
   AddEquation, BackSide, Bone, Box3, BufferGeometry, Color, CustomBlending, DataArrayTexture, DataTexture, DoubleSide, Float32BufferAttribute,
   LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshToonMaterial, OneFactor, OneMinusSrcAlphaFactor, Quaternion,
-  RedFormat, RepeatWrapping, SRGBColorSpace, ShaderMaterial, ShapeUtils, Skeleton, SkinnedMesh, Uint16BufferAttribute, Vector2,
+  Int16BufferAttribute, RedFormat, RepeatWrapping, SRGBColorSpace, ShaderMaterial, ShapeUtils, Skeleton, SkinnedMesh, Uint16BufferAttribute, Uint8BufferAttribute, Vector2,
   Sphere, Vector3, type Frustum, type Material, type Object3D,
 } from 'three';
 
@@ -299,8 +299,8 @@ function flaechenstoff(muster: DataArrayTexture, verlauf: DataTexture, u: Unifor
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u, { uMuster: { value: muster } });
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float aMuster;\nattribute vec2 aLicht;\nvarying vec3 vMuster;\nvarying vec2 vEigen;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMuster = vec3(uv, aMuster);\nvEigen = aLicht;');
+      .replace('#include <common>', `#include <common>\n${STUECK_GLSL}\nattribute float aMuster;\nattribute vec2 aLicht;\nvarying vec3 vMuster;\nvarying vec2 vEigen;`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n{ ${LAGE_GLSL} }\nvMuster = vec3(uv, aMuster);\nvEigen = aLicht;`);
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform highp sampler2DArray uMuster;\nuniform float uTag;\nvarying vec3 vMuster;\nvarying vec2 vEigen;')
       .replace('#include <map_fragment>', 'diffuseColor.rgb *= texture(uMuster, vec3(vMuster.xy, floor(vMuster.z + 0.5))).rgb;')
@@ -311,11 +311,24 @@ function flaechenstoff(muster: DataArrayTexture, verlauf: DataTexture, u: Unifor
   return m;
 }
 
+/** So viele Meter ist der größte Wert, den Ort und halbes Maß eines Gegenstands haben können; gepackt sind sie in 16 und 8 Bit. */
+export const STUECKORT = 96, STUECKMASS = 12.75;
+/**
+ * Jede Ecke kennt den Gegenstand, zu dem sie gehört: seine Mitte, sein halbes Maß und ob er für sich steht. Damit lässt jagd/freiblick.ts
+ * ihn im Ganzen verschwinden, statt ihn dort durchzuschneiden, wo er in etwas hineinragt. Ohne den freien Blick rechnet hier niemand damit.
+ */
+const STUECK_GLSL = /* glsl */ `
+  attribute vec4 aStueck;
+  attribute vec4 aHalb;
+  mat4 stueckLage = mat4(1.0);
+  // Wie sehr eine Ecke am Umriss liegt: 1 für Striche, sonst wie weit ihre Fläche von der Kamera wegzeigt.
+  float stueckRand = 1.0;`;
 const LAGE_GLSL = /* glsl */ `
   mat4 lage = modelViewMatrix;
   #ifdef USE_SKINNING
     lage = modelViewMatrix * bindMatrixInverse * getBoneMatrix(skinIndex.x) * bindMatrix;
-  #endif`;
+  #endif
+  stueckLage = lage;`;
 
 /**
  * Tuschelinien. Kanten sind Bänder, die sich zur Kamera drehen; runde Körper bekommen eine leicht
@@ -329,6 +342,7 @@ function linienstoff(u: Uniformen): ShaderMaterial {
     vertexShader: /* glsl */ `
       #include <common>
       #include <skinning_pars_vertex>
+      ${STUECK_GLSL}
       attribute vec3 aEnde;
       attribute vec2 aSeite;
       varying vec3 vFarbe;
@@ -338,7 +352,9 @@ function linienstoff(u: Uniformen): ShaderMaterial {
         vec4 p = lage * vec4(position, 1.0);
         float breite = clamp(-p.z * 0.002, 0.01, 0.045) * aSeite.y;
         if (aSeite.x == 0.0) {
-          p.xyz += normalize(mat3(lage) * aEnde) * breite;
+          vec3 n = normalize(mat3(lage) * aEnde);
+          stueckRand = 1.0 - abs(dot(n, normalize(p.xyz)));
+          p.xyz += n * breite;
         } else {
           vec4 q = lage * vec4(aEnde, 1.0);
           // Kanten, die hinter die Kamera laufen, an der Nahebene kappen; sonst klappen sie um.
@@ -381,6 +397,7 @@ function fleckenstoff(u: Uniformen): ShaderMaterial {
     vertexShader: /* glsl */ `
       #include <common>
       #include <skinning_pars_vertex>
+      ${STUECK_GLSL}
       attribute vec2 aLicht;
       attribute vec3 aMass;
       varying vec2 vOrt;
@@ -474,15 +491,21 @@ class Topf {
   readonly ort: number[] = [];
   readonly farbe: number[] = [];
   readonly knochen: number[] = [];
+  /** Zu welchem Gegenstand die Ecke gehört. */
+  readonly stueck: number[] = [];
   index: number[] = [];
   readonly mehr: Record<string, { groesse: number; werte: number[] }> = {};
   constructor(...felder: [string, number][]) { for (const [n, g] of felder) this.mehr[n] = { groesse: g, werte: [] }; }
   get zahl(): number { return this.ort.length / 3; }
-  geometrie(beweglich: boolean): BufferGeometry {
+  geometrie(beweglich: boolean, { ort, halb }: Stueckmass): BufferGeometry {
     const g = new BufferGeometry();
     g.setAttribute('position', new Float32BufferAttribute(this.ort, 3));
     g.setAttribute('color', new Float32BufferAttribute(this.farbe, 3));
     for (const [n, f] of Object.entries(this.mehr)) g.setAttribute(n, new Float32BufferAttribute(f.werte, f.groesse));
+    const mitte = new Int16Array(this.zahl * 4), weite = new Uint8Array(this.zahl * 4);
+    this.stueck.forEach((nr, k) => { for (let e = 0; e < 4; e++) { mitte[k * 4 + e] = ort[nr * 4 + e]!; weite[k * 4 + e] = halb[nr * 4 + e]!; } });
+    g.setAttribute('aStueck', new Int16BufferAttribute(mitte, 4, true));
+    g.setAttribute('aHalb', new Uint8BufferAttribute(weite, 4, true));
     if (beweglich) {
       const n = this.zahl, i = new Uint16Array(n * 4), w = new Float32Array(n * 4);
       for (let k = 0; k < n; k++) { i[k * 4] = this.knochen[k]!; w[k * 4] = 1; }
@@ -494,6 +517,18 @@ class Topf {
   }
 }
 
+/** Mitte und halbes Maß je Gegenstand, vier Zahlen je Nummer und schon gepackt; die vierte der Mitte sagt, ob er für sich steht. */
+interface Stueckmass { ort: Int16Array; halb: Uint8Array }
+function vermiss(toepfe: readonly Topf[], fuerSich: readonly boolean[]): Stueckmass {
+  const n = fuerSich.length, min = new Float32Array(n * 3).fill(Infinity), max = new Float32Array(n * 3).fill(-Infinity), ort = new Int16Array(n * 4), halb = new Uint8Array(n * 4);
+  for (const t of toepfe) t.stueck.forEach((nr, i) => { for (let e = 0; e < 3; e++) { const w = t.ort[i * 3 + e]!, k = nr * 3 + e; if (w < min[k]!) min[k] = w; if (w > max[k]!) max[k] = w; } });
+  for (let nr = 0; nr < n; nr++) {
+    for (let e = 0; e < 3; e++) { const a = min[nr * 3 + e]!, b = max[nr * 3 + e]!; ort[nr * 4 + e] = Math.round((klemme((a + b) / 2 / STUECKORT, -1, 1) || 0) * 32767); halb[nr * 4 + e] = Math.round((klemme((b - a) / 2 / STUECKMASS) || 0) * 255); }
+    ort[nr * 4 + 3] = fuerSich[nr] ? 32767 : 0;
+  }
+  return { ort, halb };
+}
+
 export class Bastler {
   private readonly flaechen = new Topf(['normal', 3], ['uv', 2], ['aMuster', 1], ['aLicht', 2]);
   private readonly linien = new Topf(['aEnde', 3], ['aSeite', 2]);
@@ -502,6 +537,9 @@ export class Bastler {
   get gelenke(): readonly Bone[] { return this.knochen; }
   private hier = new Matrix4();
   private jetzt = 0;
+  /** Je Gegenstand, ob er für sich steht. Der letzte ist der, an dem gerade gebaut wird, solange `offen` ist. */
+  private readonly stuecke: boolean[] = [];
+  private offen = false;
 
   /** Neues bewegliches Teil. Was danach unter `an` gebaut wird, steht in seinen eigenen Maßen. */
   gelenk(name: string): Bone {
@@ -525,11 +563,26 @@ export class Bastler {
     this.hier = vorher;
   }
 
+  /**
+   * Was `bau` baut, ist EIN Gegenstand, der für sich steht: ein Möbel, ein Busch, ein Ball. Steht er zwischen Kamera und Figur, wird er im
+   * Ganzen durchscheinend, und mit einer Wand, an der er steht, verschwindet er nicht zur Hälfte. Alles muss in denselben Maßen gebaut
+   * sein, also an einem Gelenk oder an solchen, die im Haus stehen, wo sie gebaut sind. Ohne `stueck` gilt jedes Blatt und jeder Quader für sich
+   * und gehört zu der Wand oder dem Boden, wo seine Mitte liegt.
+   */
+  stueck(bau: () => void): void { this.eines(bau, true); }
+  private eines(bau: () => void, fuerSich = false): void {
+    if (this.offen) { bau(); return; }
+    this.offen = true;
+    this.stuecke.push(fuerSich);
+    try { bau(); } finally { this.offen = false; }
+  }
+
   private ecke(p: Vector3, n: Vector3, u: number, v: number, a: Anstrich, ton: Color): number {
     const t = this.flaechen, s = SCHICHT.get(a.muster ?? 'papier')!;
     t.ort.push(p.x, p.y, p.z);
     t.farbe.push(ton.r, ton.g, ton.b);
     t.knochen.push(this.jetzt);
+    t.stueck.push(this.stuecke.length - 1);
     t.mehr.normal!.werte.push(n.x, n.y, n.z);
     const kachel = s.kachel * (a.gross ?? 1);
     if (s.bild) t.mehr.uv!.werte.push(u, 1 - v);
@@ -544,12 +597,14 @@ export class Bastler {
   private richtung(x: number, y: number, z: number): Vector3 { return new Vector3(x, y, z).transformDirection(this.hier); }
 
   /** Kante als Tuscheband. */
-  linie(a: readonly [number, number, number], b: readonly [number, number, number], breite = 1, farbe: string = FARBE.tinte): void {
+  linie(a: readonly [number, number, number], b: readonly [number, number, number], breite = 1, farbe: string = FARBE.tinte): void { this.eines(() => this.striche(a, b, breite, farbe)); }
+  private striche(a: readonly [number, number, number], b: readonly [number, number, number], breite: number, farbe: string): void {
     const t = this.linien, p = this.punkt(...a), q = this.punkt(...b), c = alsFarbe(farbe), n = t.zahl;
     for (const [v, w, s] of [[p, q, 1], [p, q, -1], [q, p, 1], [q, p, -1]] as const) {
       t.ort.push(v.x, v.y, v.z);
       t.farbe.push(c.r, c.g, c.b);
       t.knochen.push(this.jetzt);
+      t.stueck.push(this.stuecke.length - 1);
       t.mehr.aEnde!.werte.push(w.x, w.y, w.z);
       t.mehr.aSeite!.werte.push(s, breite);
     }
@@ -557,10 +612,10 @@ export class Bastler {
   }
   /** Buntstiftzug in der Zeichenebene (z = 0). */
   zug(punkte: readonly P2[], farbe: string, breite = 1.6, z = 0.006, zu = false): void {
-    for (let i = 0; i < punkte.length - (zu ? 0 : 1); i++) {
+    this.eines(() => { for (let i = 0; i < punkte.length - (zu ? 0 : 1); i++) {
       const a = punkte[i]!, b = punkte[(i + 1) % punkte.length]!;
       this.linie([a[0], a[1], z], [b[0], b[1], z], breite, farbe);
-    }
+    } });
   }
   bogen(x: number, y: number, r: number, farbe: string, breite = 1.6, von = 0, bis = Math.PI * 2, teile = 12): void {
     this.zug(Array.from({ length: teile + 1 }, (_, i): P2 => {
@@ -570,7 +625,8 @@ export class Bastler {
   }
 
   /** Flaches Stück Papier in der Zeichenebene, Vorderseite nach +z. Umriss gegen den Uhrzeiger. */
-  blatt(umriss: readonly P2[], a: Anstrich = {}, loecher: readonly (readonly P2[])[] = [], z = 0, umgedreht = false): void {
+  blatt(umriss: readonly P2[], a: Anstrich = {}, loecher: readonly (readonly P2[])[] = [], z = 0, umgedreht = false): void { this.eines(() => this.papier(umriss, a, loecher, z, umgedreht)); }
+  private papier(umriss: readonly P2[], a: Anstrich, loecher: readonly (readonly P2[])[], z: number, umgedreht: boolean): void {
     const ton = alsFarbe(a.farbe ?? FARBE.weiss), n = this.richtung(0, 0, umgedreht ? -1 : 1);
     const alle = [...umriss, ...loecher.flat()];
     let [x0, y0, b, h] = [0, 0, 1, 1];
@@ -591,7 +647,8 @@ export class Bastler {
   }
 
   /** Ausgeschnittene Pappe: Vorderseite bei z = 0, Rückseite bei −dicke, dazwischen die Schnittkante. */
-  platte(umriss: readonly P2[], dicke: number, vorn: Anstrich, hinten: Anstrich, rand: Anstrich, loecher: readonly (readonly P2[])[] = []): void {
+  platte(umriss: readonly P2[], dicke: number, vorn: Anstrich, hinten: Anstrich, rand: Anstrich, loecher: readonly (readonly P2[])[] = []): void { this.eines(() => this.pappe(umriss, dicke, vorn, hinten, rand, loecher)); }
+  private pappe(umriss: readonly P2[], dicke: number, vorn: Anstrich, hinten: Anstrich, rand: Anstrich, loecher: readonly (readonly P2[])[]): void {
     this.blatt(umriss, vorn, loecher);
     this.blatt(umriss, hinten, loecher, -dicke, true);
     const ton = alsFarbe(rand.farbe ?? FARBE.weiss), linie = rand.linie ?? 0;
@@ -613,7 +670,8 @@ export class Bastler {
   /** Quader, der mit seiner Rückseite (−z) an etwas anliegt: Leiste, Schublade, Bilderrahmen. Hinten ist nichts, und nur vorn sind Kanten; das ist die Hälfte der Dreiecke. */
   brett(b: number, h: number, t: number, a: Anstrich = {}): void { this.quader(b, h, t, a, 0, undefined, true); }
   /** Quader: x und z mittig, y ab Unterkante. `schief` verzieht die Ecken wie bei Handarbeit. */
-  quader(b: number, h: number, t: number, a: Anstrich = {}, schief = 0, z: () => number = () => 0.5, anliegend = false): void {
+  quader(b: number, h: number, t: number, a: Anstrich = {}, schief = 0, z: () => number = () => 0.5, anliegend = false): void { this.eines(() => this.klotz(b, h, t, a, schief, z, anliegend)); }
+  private klotz(b: number, h: number, t: number, a: Anstrich, schief: number, z: () => number, anliegend: boolean): void {
     const d = (): number => (z() - 0.5) * 2 * schief;
     const e = [0, 1, 2, 3, 4, 5, 6, 7].map((i): [number, number, number] => [(i & 1 ? b : -b) / 2 + d(), (i & 2 ? h : 0) + (i & 2 ? d() : 0), (i & 4 ? t : -t) / 2 + d()]);
     const seiten: [number, number, number, number, number, number, number, number, number][] = [
@@ -636,7 +694,8 @@ export class Bastler {
   }
 
   /** Netz aus Ringen, geschlossen in der Spalte. Normalen aus den Nachbarn, Knicke je nach `hart`. */
-  private ringe(ringe: readonly (readonly Vector3[])[], a: Anstrich, hart: number): void {
+  private ringe(ringe: readonly (readonly Vector3[])[], a: Anstrich, hart: number): void { this.eines(() => this.netz(ringe, a, hart)); }
+  private netz(ringe: readonly (readonly Vector3[])[], a: Anstrich, hart: number): void {
     const n = ringe[0]!.length, m = ringe.length, ton = alsFarbe(a.farbe ?? FARBE.weiss);
     // Flächennormale je Viereck; entartete Vierecke an den Polen bekommen die des Nachbarn über die Mittelung.
     const fn = Array.from({ length: m - 1 }, (_, i) => Array.from({ length: n }, (_, j) => {
@@ -680,6 +739,7 @@ export class Bastler {
       t.ort.push(p.x, p.y, p.z);
       t.farbe.push(c.r, c.g, c.b);
       t.knochen.push(this.jetzt);
+      t.stueck.push(this.stuecke.length - 1);
       t.mehr.aEnde!.werte.push(s.x, s.y, s.z);
       t.mehr.aSeite!.werte.push(0, linie);
     }
@@ -735,13 +795,15 @@ export class Bastler {
   }
 
   /** Weicher Fleck in der Zeichenebene, `b` und `h` sind halbe Maße. */
-  fleck(form: number, b: number, h: number, farbe: string, tag: number, nacht: number, schub = 0): void {
+  fleck(form: number, b: number, h: number, farbe: string, tag: number, nacht: number, schub = 0): void { this.eines(() => this.hauch(form, b, h, farbe, tag, nacht, schub)); }
+  private hauch(form: number, b: number, h: number, farbe: string, tag: number, nacht: number, schub: number): void {
     const t = this.flecken, c = alsFarbe(farbe), n = t.zahl;
     for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) {
       const p = this.punkt(u * b + v * schub, v * h, 0);
       t.ort.push(p.x, p.y, p.z);
       t.farbe.push(c.r, c.g, c.b);
       t.knochen.push(this.jetzt);
+      t.stueck.push(this.stuecke.length - 1);
       t.mehr.uv!.werte.push(u, v);
       t.mehr.aLicht!.werte.push(tag, nacht);
       t.mehr.aMass!.werte.push(b, h, form);
@@ -762,7 +824,7 @@ export class Bastler {
       this.linien.index = index.filter((_, i) => { const e = index[i - (i % 3)]! * 2; return seite[e] === 0 || seite[e + 1]! > ohneBis; });
     }
     const beweglich = this.knochen.length > 0, eigen = satz ? null : new Stoffsatz(guete), { stoffe, uniformen } = satz ?? eigen!;
-    const toepfe = [this.flaechen, this.linien, this.flecken], geometrien = toepfe.map((t) => t.geometrie(beweglich));
+    const toepfe = [this.flaechen, this.linien, this.flecken], mass = vermiss(toepfe, this.stuecke), geometrien = toepfe.map((t) => t.geometrie(beweglich, mass));
     // Die Teile stehen schon in den Maßen ihres Gelenks, also ist jede Bindelage die Einheit.
     const skelett = beweglich ? new Skeleton(this.knochen, this.knochen.map(() => new Matrix4())) : null;
     if (skelett) eltern.add(...this.knochen);

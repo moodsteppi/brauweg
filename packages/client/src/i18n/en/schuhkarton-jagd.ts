@@ -156,6 +156,7 @@ export default {
   'schuhkarton.jagd.abstellen': 'Put down',
   'schuhkarton.jagd.schlag': 'Smash',
   'schuhkarton.jagd.werfen': 'Throw',
+  'schuhkarton.jagd.hinein': 'Dunk!',
   'schuhkarton.jagd.horchen': 'Listen',
   'schuhkarton.jagd.reparieren': 'Fix it',
   'schuhkarton.jagd.panne.dunkel': 'Light is out',

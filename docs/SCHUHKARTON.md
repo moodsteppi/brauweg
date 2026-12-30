@@ -38,6 +38,9 @@ hier sind zum Nachlesen; weichen sie ab, gilt der Code.
 - Gespielt wird, bis niemand mehr im Haus ist, auch wenn die Mehrheit schon feststeht. Läuft vorher die Zeit ab, zählt für das Alien, wer noch
   drin ist. Beides rechnet `siegerVon` in `wertung.ts`.
 - Ist beim Abpfiff noch jemand im Garten oder steigt gerade hinaus, läuft die Runde bis zu 24 s weiter.
+- **Am Ende steht ein Siegertreppchen** (`plaetze` in `oberflaeche/Ergebnis.tsx`). Gewinnen die Menschen, steht oben, wer zuerst draußen war, danach die anderen in der Reihenfolge ihrer Flucht (`zusatz.wertung.entkommen`).
+  Gewinnt das Alien, steht es oben und dahinter, wer trotzdem entkam. Beim Unentschieden teilen sich das Alien und der erste Ausbrecher den ersten Platz. Die Stufen sind Schuhkartons. Wer keinen Platz hat, steht daneben;
+  die Auszeichnungen stehen bei dem, der sie bekommen hat.
 
 ### Das Haus
 
@@ -85,6 +88,9 @@ Wohnzimmer mit Sofa, Couchtisch, Fernseher und Sessel, Küche mit Esstisch, Stuh
   - **Über einem Loch ist kein Boden** (`DURCHGANG.loch`). Wer darauf zuläuft, läuft am Rand entlang daran vorbei (`amLochVorbei` in `bewegung.ts`), und wer im Sprung darüber herunterkommt,
     fällt hinein (`fallen`, ebenda). Hinein geht es vom Rand aus mit einem Satz, heraus landet man links daneben (`ankunft` in `arena.ts`), bei der Kellerluke genauso. Bis 30.12.2026 lief man
     über Löcher hinweg und stand nach dem Hochkommen mitten darüber in der Luft. Wer ein Loch dazustellt, lässt `jagd-loch.test.ts` laufen: Es prüft, dass daneben Platz ist und kein Krachmacher liegt.
+  - **Jedes Netz sieht anders aus**, oben am Eingang (`modelle/loecher.ts`) wie unten im Gang (`modelle/tunnelbau.ts`, `modelle/gangschmuck.ts`); welches wie, sagt `GANGARTEN`. **Schacht:** ein Lüftungsschacht aus Blech, oben
+    ein aufgeklapptes Gitter. **Stollen:** Balken und Bretter, oben eine Falltür. **Loch:** ein gegrabener Gang mit Wurzeln, oben nur aufgebrochene Dielen. **Kanal:** Ziegel, Moos und Wasser, oben ein Gullydeckel.
+  - Im Kanal ist bei x 53, z 24,6 eine kleine runde **Nische** in der Wand (`NISCHE`), darin sitzt ein uraltes, bemoostes Skelett. Sie ist nur Bild: Hinein kommt niemand, und die Regeln kennen sie nicht.
 - **Rohre.** Durch acht runde Öffnungen in Möbeln und Wänden, in jedem Zimmer zwei, läuft man in ein Netz aus Blechrohren in den Mauern; siehe „Die Rohre“.
 - Durch die dicken Mauern führen außerdem vier **Mauselöcher**. Die Türen sind so groß wie das Alien.
 - **Schlüssel.** Im Haus stehen verschlossene Kästchen; über ihnen schwebt ein Schlüssel. Ohne alle nötigen
@@ -296,10 +302,12 @@ danach 1,5 s laut, eine Schallwelle fände einen also auch im Stehen.
 - **Was sie tut, bindet sie an eine Stelle, den Spieler nicht.** Holt die Hand aus oder packt sie zu, liegt sie so lange fest. Wer dabei weiterlenkt, sieht einen **zweiten Kreis**: gestrichelt,
   mit einem gelben Punkt und einer Spur aus Punkten zeigt er, wohin sie danach geht, und läuft sofort mit dem Stick oder dem Finger mit. Danach gleitet sie dort in einem Zug hinüber.
 - **Werfen.** Trägt die Hand jemanden, heißt der Schlag-Knopf „Werfen“ (`WURF`): Er fliegt auf den nächsten anderen zu, den das Alien im
-  Umkreis von 9 m sieht, sonst dorthin, wohin die Hand gerade will. Er liegt 7 s ab dem Abwurf, und schnelles Tippen kürzt das (siehe „Aufstehen“); wen er im Flug streift, liegt so lange wie
+  Umkreis von 9 m sieht, sonst dorthin, wohin die Hand gerade läuft oder, wenn sie steht, zuletzt lief. Er liegt 7 s ab dem Abwurf, und schnelles Tippen kürzt das (siehe „Aufstehen“); wen er im Flug streift, liegt so lange wie
   nach dem Faustschlag. So hält es am Ausgang mehrere zugleich auf. Dafür ist die Hand leer, und wer nicht gleich wieder gepackt wird, ist frei.
   Packt es ihn binnen 8 s wieder, zählt sein Zappeln weiter. Der Computergegner wirft nur nach jemandem, der schon durch den Garten rennt, und **wen er
   geschleudert hat, lässt er liegen, bis der wieder steht** (`warf` in `bots/alien.ts`): Sonst schwebte die Hand über ihm, bis sie wieder greifen darf, und bei 7 s hätte er nie eine Wahl.
+- **In den Schuhkarton werfen.** Liegt der Karton in Wurfrichtung und höchstens 8 m weg, fliegt der Getragene im Bogen über den Rand und landet darin: Das zählt wie dort abgestellt. Der Knopf ist dann gelb und heißt
+  „Rein!“. Ein Wurf knapp daneben (bis 1,2 m) geht auch noch hinein. Er hat Vorrang vor dem nächsten Menschen im Umkreis. Ob es klappt, rechnet `wurfplatz` in `tun.ts`, für Kern und Knopf dieselbe Funktion; Zahlen in `WURF.karton`.
 - **Aufstehen: schnell tippen.** Wen das Alien geschleudert hat, dessen Knopf heißt „Aufstehen“ und pocht viermal je Sekunde. Jeder Druck spart 0,2 s, bis er bestenfalls **4 s nach dem Abwurf** steht
   (`WURF.aufrappeln`): 15 Drücke, knapp vier je Sekunde. Zwei in weniger als 0,07 s zählen als einer. Nach dem Faustschlag und wer nur mitgerissen wurde (gut eine Sekunde) gibt es das nicht.
   - **Eine Rechnung für alle**: `rappleAuf` in `jagd/bewegung.ts`. Der Druck reist als `{ art: 'zappeln', um }` wie der in der Hand, mit der Uhr des Geräts; so zählt jeder, auch wenn die Leitung mehrere bündelt. Die
@@ -311,10 +319,10 @@ danach 1,5 s laut, eine Schallwelle fände einen also auch im Stehen.
   - Zum Ansehen: `runde.html?lage=wurf&tippt=5`, mit `rolle=alien` aus seiner Sicht, ohne `tippt` bleibt er die vollen 7 s liegen.
 - **Zerstörung.** Was die Faust direkt trifft (bis 1,1 m daneben), geht kaputt und bleibt es bis zum Ende der Runde: jedes Ding, in dem man sich verstecken kann. Im Boden bleibt eine Delle mit Rissen.
   Möbel und Schuhkarton halten.
-- **Die Hand** schafft 10,4 m/s, gut doppelt so viel wie ein Mensch. Schneller (bis 28.12.2026 waren es 13) war sie in einem Zimmer überall zugleich.
-- **Tragen und zappeln.** Wer in der Hand hängt, wird zum Schuhkarton gebracht, höchstens 12 s lang; dann wird die Hand von allein müde. Freizappeln geht im Takt (`TRAGEN`): Alle 1,4 s wird der Knopf
+- **Die Hand** schafft 9,4 m/s, knapp doppelt so viel wie ein Mensch. Schneller (bis 28.12.2026 waren es 13, bis 30.12.2026 10,4) war sie in einem Zimmer überall zugleich.
+- **Tragen und zappeln.** Wer in der Hand hängt, wird zum Schuhkarton gebracht, höchstens 12 s lang; dann wird die Hand von allein müde. Freizappeln geht im Takt (`TRAGEN`): Alle 1,5 s wird der Knopf
   für 0,4 s grün, und jeder Druck darin zählt. **Vier Treffer machen frei**, früher als nach gut 5 s geht es also nie. In jedem Takt zählt nur ein Druck, wildes Tippen bringt nichts. Derselbe Ring wie beim Klettern zieht sich um den Knopf zusammen. Von den Ecken des Hauses
-  bis zum Schuhkarton braucht die Hand 3 bis 6 s, aus dem Garten bis 8 s: Es gelingt, wenn das Alien trödelt oder von weit her kommt.
+  bis zum Schuhkarton braucht die Hand 3 bis 6 s, aus dem Garten bis 9 s: Es gelingt, wenn das Alien trödelt oder von weit her kommt.
   **Ging es daneben**, steht beim Zappeln, Klettern und auf der Leiter groß „Zu früh!“ oder „Zu spät!“ über dem Knopf (`Zug.patzer`, `Knoepfe.tsx`). Derselbe Ruf steht in
   jedem Knackspiel und jedem Minispiel, in dem etwas danebengehen kann (`oberflaeche/Patzer.tsx`): ein Wort, dazu wackelt es und brummt kurz.
   Beide sehen es: Um den Knopf füllen sich vier Stücke, beim Menschen wie beim Alien, und bei jedem Treffer reißt es an der Hand, das Bild ruckt. Ab der Hälfte warnt das Alien ein Hinweis. Entwischt jemand, greift die Hand 1,2 s nicht. Hinein fällt man in die Mitte, unten, wo der Weg hinaus von vorn beginnt.
@@ -375,8 +383,8 @@ geht (`vorbei` in `streicheAus`). Beim ersten gelben steht einmal da, was er hei
 | Stufe | Dauer | Das Alien | Was gilt |
 | --- | --- | --- | --- |
 | `geht` | 1,5 s | hockt sich davor, hingelaufen ist es schon; so lange fliegt die Kamera hin und geht die Karte auf. Auch die Runde beginnt damit | Hände leer (ein Schuh darin wird abgestellt), das Haus ist aus seiner Sicht verschwunden |
-| `weg` | 4 bis 15 s, beim Anpfiff 8 bis 12 s | spielt das Minispiel | Ist es fertig, kommt es zurück, und die Panne ist behoben; nach 15 s kommt es auch so, aber die Panne bleibt. Nach 1,5 s kann es mit „Weggehen“ aufhören, dann bleibt sie ebenfalls |
-| `kommt` | 1,9 s | dreht sich um: erst das Ergebnis, dann geht die Karte zu, und die Kamera fliegt zurück | sieht noch nichts |
+| `weg` | 2,5 bis 15 s, beim Anpfiff 8 bis 12 s | spielt das Minispiel | Ist es fertig, kommt es zurück, und die Panne ist behoben; nach 15 s kommt es auch so, aber die Panne bleibt. Nach 1,5 s kann es mit „Weggehen“ aufhören, dann bleibt sie ebenfalls |
+| `kommt` | 1,25 s (bis 30.12.2026 1,9 s: Man wartete, statt zu spielen) | dreht sich um: erst das Ergebnis, dann geht die Karte zu, und die Kamera fliegt zurück | sieht noch nichts |
 
 - Wen es beim Weggehen in der Hand hat, der ist frei (`entwischt`, Grund `losgelassen`). Das zählt nicht als Fang.
 - In weniger als 8 s fertig: Beim Zurückkommen kann es sofort horchen, auch wenn die Pause noch liefe.
@@ -384,8 +392,8 @@ geht (`vorbei` in `streicheAus`). Beim ersten gelben steht einmal da, was er hei
   `Minispiel.tsx`); läuft die Zeit ab, „Zeit um!“.
 
 **Der Flug zum Kaputten** (`jagd/anflug.ts`). Zwischen Jagd und Minispiel gibt es keinen Schnitt: Die Kamera fliegt in 1,05 s von genau dort, wo sie im letzten Bild stand, im Bogen über
-Mauern und Möbel vor den Gegenstand und schaut am Ende frontal und nah darauf. Erst dann wächst die Karte dort heraus. Danach geht sie dorthin zurück, und die Kamera ist in 0,85 s wieder über der
-Hand. Das gilt für alle zwölf Spiele und auch für das erste beim Anpfiff.
+Mauern und Möbel vor den Gegenstand und schaut am Ende frontal und nah darauf. Erst dann wächst die Karte dort heraus. Danach geht sie dorthin zurück, und die Kamera ist in 0,83 s wieder über der
+Hand. Schneller ruckte der Flug (`anflug.test.ts`). Das gilt für alle zwölf Spiele und auch für das erste beim Anpfiff.
 
 - **Wann**, sagt allein der Server mit der Stufe; `FLUG` füllt nur `WEG.dauer`. Wer das eine ändert, prüft das andere (`anflug.test.ts`). Kommt die Meldung spät, fliegt sie schneller, und bis sie
   da ist, bleibt die Karte zu, auch wenn das Spiel schon läuft.
@@ -652,8 +660,12 @@ es wird keine Modelldatei geladen.
 - **Gezeichnet wird nur, was zu sehen ist** (`jagd/modelle/raumblick.ts`): Mauern und der Schuhkarton verdecken, und was dahinter liegt, fällt weg. Wer ein bewegliches Teil baut,
   gibt in `fertig(…)` aus `modelle/stil-haus.ts` seinen `bereich` an, sonst wird es immer gezeichnet. Kurze Striche und Schatten fallen in der Ferne weg.
 - **Blick beim Knacken** (`Menschkamera.platz`): Quer liegt die Karte rechts und verdeckte die eigene Figur. Die Kamera schwenkt so weit, dass sie links daneben steht; Stick und Karte des Hauses merken davon nichts.
-- **Freier Blick** (`jagd/freiblick.ts`): Was zwischen Kamera und Figur steht, löst sich auf, der Boden nie, und auch nicht der Tisch, auf dem man steht. Was an einer Wand des
-  Schuhkartons hängt, geht mit ihr.
+- **Die Kamera bleibt vor den Dingen stehen** (`jagd/kameraarm.ts`). Steht der Mensch dicht an einem Möbel oder einer Wand, rückt sie an ihn heran, statt darin zu stecken: heran schnell, zurück gemächlich. Näher als 2,1 m
+  (hochkant 2,6 m) kommt sie nicht (`HERAN` in `kamera.ts`), und dabei schaut sie etwas steiler hinab. Kleines hält sie nicht auf, sonst ruckte sie an jedem Stuhlbein.
+- **Freier Blick** (`jagd/freiblick.ts`): Was dann noch zwischen Kamera und Figur steht, geht im Ganzen, nie als Loch: **Ein Gegenstand wird durchscheinend** und behält seinen Umriss, **eine Wand fällt weg** bis auf einen
+  niedrigen Sockel und sieht an der Schnittkante aus wie massive Pappe. Der Boden bleibt immer, und auch der Tisch, auf dem man steht. Was an einer Wand hängt, geht mit ihr.
+  - Damit die Grafikkarte weiß, was zusammengehört, trägt jede Ecke Mitte und Größe ihres Gegenstands (`aStueck`, `aHalb` in `modelle/stil-haus.ts`). **Wer ein neues Ding baut, fasst es in `k.stueck(() => …)` ein**, sonst
+    verschwinden nur einzelne Bretter davon. Wände gehören in `KOERPER`, mit allem, was davor vorsteht (Türrahmen).
 - Wer im System „weniger Bewegung“ eingestellt hat (`prefers-reduced-motion`), sieht nur noch 15 % des Wackelns und keinen Blitz, und das Alien zieht den Blick nicht zu sich.
   Krachmacher zucken dann nur, statt umzufallen, Loses zittert höchstens, und nichts federt nach.
 - **Was klingt, rührt sich auch.** Bewegt wird nur das Bild: Für den Kern steht der Topf fest, auch wenn er kippelt, und ein Krachmacher liegt immer an derselben Stelle.
@@ -800,6 +812,7 @@ Getippt wird großzügig: Ein Mensch zählt bis 56 Pixel neben dem Finger als ge
 **Anleitung** (`jagd/oberflaeche/Lernbilder.tsx`): drei Bildfolgen je Rolle zu vier Bildern, dazu ein Titel und ein Satz mit höchstens zwölf Wörtern. Sie sind ein Papiertheater im Pappausschnitt
 (`Papier.tsx`): Hintergründe sind flache Bögen ohne Tinte (`Bogen`), nur worauf es ankommt, ist eine ausgeschnittene Figur mit hellem Rand (`Puppe`). Das Umblättern macht allein das CSS (`skj-folge-bild`),
 wer weniger Bewegung eingestellt hat, sieht alle vier nebeneinander. Mehr als diese drei Sachen je Rolle gehören in die Übung oder in die Hinweise im Spiel.
+Quer am iPhone liegt das Bild fest hinter dem Text (`position: absolute` samt `grid-row: 1 / 2`): Safari rechnet die Höhe eines SVG in einer Rasterzeile sonst nach seiner Breite und schiebt es über die Schrift.
 
 **Kurz üben.** Die Übung ist das echte Spiel: dieselbe Szene, dieselben Knöpfe, dieselben Regeln. Auf dem Gerät läuft dafür eine `Runde` aus dem Kern ohne Server (`uebungslauf.ts`), und
 `Uebung.tsx` hängt sie an dieselbe `Spielflaeche` wie eine Runde. Übungsplatz ist das Wohnzimmer mit dem Schuhkarton: ein Kästchen mit einem Schloss, die Säge und das Gitter in ihrer Farbe, sonst ist alles zu.
@@ -809,7 +822,8 @@ steht der Satz zur Aufgabe, statt der Uhr die Nummer. `uebungslauf.test.ts` spie
 
 - **Als Ladebild:** Wer einen Raum betritt, sieht sie, während `vorrat.ts` baut; unten läuft ein Balken mit, und „Los“ geht erst, wenn alles da ist (höchstens 8 s, `LAEDT_HOECHSTENS`). „Nicht mehr anzeigen“ merkt sich das Gerät
   (`anleitungAus()` in `Anleitung.tsx`), danach gibt es sie nur noch im Eingang, für jede Rolle.
-- **Karte ansehen** (`Kartenschau.tsx`) zeigt im Eingang dasselbe Haus wie die kleine Karte im Spiel, groß und mit allen Ausgängen, Kästchen, Tunneln und Stellen zum Sabotieren.
+- **Karte ansehen** (`Kartenschau.tsx`) zeigt im Eingang das ganze Haus mit Zimmernamen, Schuhkarton, Ausgängen, Kästchen, Gartentoren und Stellen zum Sabotieren. Die Legende steht unter der Karte und ist zum Antippen: Dann
+  steht nur noch diese eine Sorte da, größer, mit einem Satz dazu. Tunnel und Rohre sieht man nur so, sonst liegt alles übereinander.
 
 **Finger, Tasten oder Controller** (`jagd/eingabe/geraet.ts`): Es gilt, was zuletzt benutzt wurde, und danach richtet sich, was auf den Knöpfen steht: der Name der Taste, das Zeichen des Controllers, beim Finger
 nichts (`Zeichen.tsx`). Der Bildschirm-Stick ist nur beim Finger da. Anstecken geht jederzeit, auch mitten in der Runde; der erste Knopf schaltet dabei nur um und tut noch nichts. Der Server erfährt davon nichts,

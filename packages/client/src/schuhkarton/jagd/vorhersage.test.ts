@@ -256,7 +256,7 @@ describe('Hand des Alien', () => {
     h.fuehre({ x: 30, z: 34 });
     const p = lass(h, 0.3, HIER, RUHT, (a) => gesendet.push(a));
     expect(gesendet).toEqual([{ art: 'hand', x: 30, z: 34 }]);
-    expect(p.x).toBeGreaterThan(29);
+    expect(p.x).toBeGreaterThan(28.7);
   });
   it('gibt nach, wenn der Server sie auf Dauer woanders sieht, und folgt ihm beim Zupacken', () => {
     const h = new Handfuehrung();
@@ -303,6 +303,16 @@ describe('Hand des Alien', () => {
     for (let i = 0; i < sekunden * 60; i++) { h.schiebe(r, 1 / 60); p = h.bild(1 / 60, p, stand, senden); }
     return p;
   };
+  it('geworfen wird, wohin die Hand läuft, und steht sie, wohin sie zuletzt lief', () => {
+    const h = new Handfuehrung();
+    h.bild(1 / 60, HIER, RUHT, () => undefined);
+    const da = schieb(h, { x: 1, z: 0 }, 0.4);
+    expect(h.wurfrichtung.x).toBeGreaterThan(0.95);
+    lass(h, 1, { x: da.x + 1.5, z: da.z });
+    expect(h.wurfrichtung.x).toBeGreaterThan(0.95);
+    schieb(h, { x: 0, z: 1 }, 0.6);
+    expect(h.wurfrichtung.z).toBeGreaterThan(0.9);
+  });
   const ab = (von: Punkt): Handfuehrung => { const h = new Handfuehrung(); h.bild(1 / 60, von, RUHT, () => undefined); return h; };
   it('der Stick schiebt sie, halb gezogen halb so schnell, und nach dem Loslassen gleitet sie auf kürzestem Weg aus', () => {
     // Erst kommt sie in Fahrt, dann zählt das Tempo.
@@ -326,7 +336,7 @@ describe('Hand des Alien', () => {
   it('am Rand des Grundstücks bleibt sie und kommt sofort zurück, wenn man umlenkt', () => {
     const h = ab(HIER), p = schieb(h, { x: -1, z: 0 }, 6);
     expect(p.x).toBeGreaterThan(GRUND.x0); expect(p.x).toBeLessThan(GRUND.x0 + 1);
-    expect(schieb(h, { x: 1, z: 0 }, 0.3).x).toBeGreaterThan(p.x + 2);
+    expect(schieb(h, { x: 1, z: 0 }, 0.3).x).toBeGreaterThan(p.x + 1.8);
   });
   it('ein Tipp geht vor: Bis er beantwortet ist, lenkt der Stick sie nicht um', () => {
     const h = ab(HIER); h.greife({ x: 27, z: 38 }, false);

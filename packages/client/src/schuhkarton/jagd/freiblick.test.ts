@@ -7,8 +7,10 @@ import { DECKMOEBEL, gedeckt } from '@brauweg/schuhkarton-kern/jagd/deckung';
 import type { Punkt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { DECKUNG } from '@brauweg/schuhkarton-kern/jagd/werte';
 
-import { davor, Freiblick, KOERPER, mitFreiblick, wandZwischen } from './freiblick';
+import { davor, Freiblick, KOERPER, mitFreiblick, mitFreiecke, wandZwischen } from './freiblick';
 import { baueHaus } from './modelle/haus';
+import { JAGDMODELLE } from './modelle/auswahl';
+import { STUECKMASS, STUECKORT } from '../modelle/stil-haus';
 
 /** So steht die Kamera eines Menschen, der von ihr weg in Richtung (dx, dz) schaut. */
 const hinter = (p: Punkt, dx: number, dz: number, weit = 4.3): { x: number; y: number; z: number } => ({ x: p.x - dx * weit, y: 3, z: p.z - dz * weit });
@@ -68,6 +70,12 @@ describe('Im Weg', () => {
     });
     expect(schwebt).toEqual([]);
     h.entsorgen();
+  });
+  it('steckt die Kamera in einem Möbel, ist es sofort ganz weg, sonst bleibt ein Umriss', () => {
+    const f = new Freiblick(), k = new PerspectiveCamera(62, 0.5, 0.12, 140), r = KOERPER.find((e) => e.geist && e.teile.length === 1 && e.teile[0]!.unten <= 0.1)!.teile[0]!, hoch = (f as unknown as { u: { uFreiHoch: { value: Vector4[] } } }).u.uFreiHoch.value;
+    const staerke = (y: number): number => { k.position.set(r.x, y, r.z); f.stelle(k, { x: r.x, y: 0, z: r.z + r.t / 2 + 1 }, 390, 844, false, 0); return Math.max(0, ...hoch.filter((h) => h.w < 0).map((h) => h.z)); };
+    expect(staerke((r.unten + r.oben) / 2)).toBe(2);
+    expect(staerke(r.oben + 1)).toBe(1);
   });
   it('ein Möbel nimmt nie die Wand mit, an der es lehnt', () => {
     const halb = MAUER.dicke / 2;
@@ -144,9 +152,37 @@ describe('Licht', () => {
   });
 });
 
+describe('Ganze Gegenstände', () => {
+  it('jede Ecke eines Gegenstands kennt dessen Mitte und Maß und liegt darin: Sonst löste er sich mitten im Bild halb auf', () => {
+    for (const modell of [baueHaus({ guete: 'hoch' }), JAGDMODELLE.dinge({ guete: 'hoch' })]) {
+      let frei = 0;
+      modell.gruppe.traverse((o) => {
+        const stueck = o instanceof Mesh ? o.geometry.getAttribute('aStueck') : undefined, halb = stueck && (o as Mesh).geometry.getAttribute('aHalb'), ort = stueck && (o as Mesh).geometry.getAttribute('position');
+        if (!stueck || !halb || !ort) return;
+        for (let i = 0; i < stueck.count; i++) {
+          // Wände und Böden sind länger, als das Maß reicht; sie werden geschnitten und nicht als Ganzes durchscheinend.
+          if (stueck.getW(i) < 0.5) continue;
+          frei++;
+          for (const a of ['getX', 'getY', 'getZ'] as const) if (Math.abs(ort[a](i) - stueck[a](i) * STUECKORT) > halb[a](i) * STUECKMASS + 0.06) throw new Error(`${o.name}: Ecke ${i} (${[ort.getX(i), ort.getY(i), ort.getZ(i)].map((n) => n.toFixed(2)).join()}) liegt außerhalb ihres Stücks, Maß ${[halb.getX(i), halb.getY(i), halb.getZ(i)].map((n) => (n * STUECKMASS).toFixed(2)).join()}`);
+        }
+      });
+      expect(frei).toBeGreaterThan(1000);
+      modell.entsorgen();
+    }
+  });
+  it('der Zusatz für die Ecken steht nur einmal darin, nur wo es Stücke gibt, und ohne Platzhalter', () => {
+    const ohne = 'void main() {\n  x;\n}', mit = mitFreiecke(`mat4 stueckLage;\n${ohne}`);
+    expect(mitFreiecke(ohne)).toBe(ohne);
+    expect(mitFreiecke(mit)).toBe(mit);
+    expect(mit.match(/void main\(\)/g)).toHaveLength(1);
+    expect(mit).not.toMatch(/\b(?:KOERPER|STUECKORT|STUECKMASS|VORFIGUR|NEBENAN|NEBENHER|VARYINGS)\b/);
+    expect(mitFreiblick('void main() {}', true)).not.toMatch(/\b(?:VARYINGS|GEGENSTAND|WAND|NAHES)\b/);
+  });
+});
+
 describe('Übergänge', () => {
   const werte = (f: Freiblick): Record<string, { value: Vector4 }> => {
-    const stoff = new MeshToonMaterial(), g = new Group(), s = { uniforms: {} as Record<string, { value: Vector4 }>, fragmentShader: 'void main() {}' };
+    const stoff = new MeshToonMaterial(), g = new Group(), s = { uniforms: {} as Record<string, { value: Vector4 }>, vertexShader: 'void main() {}', fragmentShader: 'void main() {}' };
     g.add(new Mesh(undefined, stoff)); f.anwenden(g); stoff.onBeforeCompile(s as never, null as never);
     return s.uniforms;
   };

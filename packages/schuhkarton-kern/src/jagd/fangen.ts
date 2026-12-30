@@ -12,21 +12,22 @@
  * - Beim letzten Leben ist er raus (behalte). Die anderen spielen weiter und brauchen ab da nur so viele Schlüssel, wie zu so wenigen nötig
  *   wären. Ob die Runde damit zu Ende ist, sagt wertung.ts.
  * - Losgelassen daneben oder zu lange getragen: fallenLassen() aus bewegung.ts.
- * - Geschleudert (`werfen`): Er fliegt auf den nächsten anderen zu, den das Alien sieht, sonst dorthin, wohin die Hand will, bleibt viel länger liegen als
+ * - Geschleudert (`werfen`): Zeigt die Richtung der Hand auf den nahen Schuhkarton, fliegt er über den Rand hinein und zählt dort wie abgelegt (wurfplatz,
+ *   landet). Sonst fliegt er auf den nächsten anderen zu, den das Alien sieht, sonst dorthin, wohin die Hand will oder zuletzt lief, bleibt viel länger liegen als
  *   nach einem Faustschlag, wenn er nicht schnell drückt, und reißt im Flug um, wen er streift. Wieder zu packen ist er sofort; was er schon gezappelt hat, behält er dabei.
  * Schreibt dabei auch: ort, Welt.schluessel.noetig.
  * Meldet: entwischt (mit Grund), imKarton, behalten, geschleudert, geworfen. Zahlen: TRAGEN, WURF, KNACKEN.leitung, KARTONWERTE.leben, JE_ZAHL. Orte: KARTONMITTE.
  */
 import { laesstLos, pause } from './alien-hand.js';
-import { GRUND, INNEN, KARTONMITTE, bisKarton, drinnen, freieSicht, imKarton, inWand, istFrei, klemme } from './arena.js';
+import { GRUND, INNEN, KARTON, KARTONMITTE, PAPPE, bisKarton, drinnen, freieSicht, imKarton, inWand, istFrei, klemme } from './arena.js';
 import { fallenLassen, rappleAuf } from './bewegung.js';
 import { neuerWeg } from './karton.js';
 import { laesstSichUmwerfen } from './schlag.js';
 import { istWeg, siehtMensch } from './sicht.js';
-import { zappeltakt } from './tun.js';
-import type { Aktion, EreignisInhalt, Flaeche, Kontext, Mensch, MenschId, Menschenzahl, Punkt3, RegelteilFabrik, Teilsicht, Welt } from './typen.js';
+import { wurfplatz, zappeltakt } from './tun.js';
+import type { Aktion, EreignisInhalt, Flaeche, Kontext, Mensch, MenschId, Menschenzahl, Punkt, Punkt3, RegelteilFabrik, Teilsicht, Welt } from './typen.js';
 import { menschAnSitz, menschVon, schleudere, versetze, wirfUm } from './welt.js';
-import { JE_ZAHL, KARTONWERTE, KNACKEN, MENSCH, TRAGEN, WURF } from './werte.js';
+import { DT, JE_ZAHL, KARTONWERTE, KNACKEN, MENSCH, TRAGEN, WURF } from './werte.js';
 
 type Grund = Extract<EreignisInhalt, { art: 'entwischt' }>['grund'];
 
@@ -53,11 +54,36 @@ export function freieStelle(fest: readonly Flaeche[], ort: Punkt3): Punkt3 {
   return { x, y: ort.y, z };
 }
 
+/** Der Schwung, mit dem er von `von` aus auf `platz` am Boden des Schuhkartons landet und vorher über den Rand kommt. */
+function schwungHinein(von: Punkt3, platz: Punkt): Punkt3 {
+  const dx = platz.x - von.x, dz = platz.z - von.z, g = MENSCH.schwerkraft, { steil, ueber } = WURF.karton;
+  for (let y: number = WURF.hoch; ; y += 0.5) {
+    const dauer = (y + Math.sqrt(y * y + 2 * g * von.y)) / g, x = dx / dauer, z = dz / dauer;
+    if (y >= steil) return { x, y, z };
+    // Die Pappe ist dick: Auch über ihrer Innenkante muss er noch hoch genug sein.
+    const hoch = (t: number): number => von.y + y * t - (g * t * t) / 2;
+    let kommt = true;
+    for (let t = 0; t < dauer && kommt; t += 0.02) {
+      const p = { x: von.x + x * t, z: von.z + z * t }, innen = p.x > KARTON.x0 + MENSCH.radius && p.x < KARTON.x1 - MENSCH.radius && p.z > KARTON.z0 + MENSCH.radius && p.z < KARTON.z1 - MENSCH.radius;
+      if (innen) break;
+      if (bisKarton(p) < MENSCH.radius) kommt = hoch(t) >= PAPPE.hoehe + ueber;
+    }
+    if (kommt) return { x, y, z };
+  }
+}
+
 export const fangen: RegelteilFabrik = () => {
   /** Der laufende Griff; `seit` unterscheidet zwei Griffe nach derselben Figur. `takt`: der letzte, in dem schon gedrückt wurde. */
   let griff: { id: number; seit: number; takt: number } | null = null;
   /** Wer zuletzt geschleudert wurde. `getroffen`: wen er in diesem Flug schon umgerissen hat; `null` = er fliegt nicht mehr. */
   let wurf: { id: MenschId; um: number; getroffen: Set<MenschId> | null } | null = null;
+  /** Dorthin lief die Hand zuletzt (Länge 1). Wer stehen bleibt und wirft, meint diese Richtung. */
+  let gelaufen: Punkt = { x: 0, z: -1 }, zuvor: Punkt | null = null;
+  function merkeLauf({ x, z }: Punkt): void {
+    const dx = zuvor ? x - zuvor.x : 0, dz = zuvor ? z - zuvor.z : 0, l = Math.hypot(dx, dz);
+    if (l > WURF.gelaufen * DT) gelaufen = { x: dx / l, z: dz / l };
+    zuvor = { x, z };
+  }
 
   /** Mit dem Kopf an der Hand, die Füße nie unter dem Boden. */
   function haengeAnHand(welt: Welt, f: Mensch): void {
@@ -82,13 +108,15 @@ export const fangen: RegelteilFabrik = () => {
     haengeAnHand(welt, f);
     Object.assign(f, freieStelle(k.fest, f));
     f.y += WURF.ab;
+    const zx = a.handZiel.x - f.x, zz = a.handZiel.z - f.z, zl = Math.hypot(zx, zz), will = zl > 0.3 ? { x: zx / zl, z: zz / zl } : gelaufen, platz = wurfplatz(f, will);
     const weitweg = (m: Mensch): number => Math.hypot(m.x - f.x, m.z - f.z);
-    const ziel = welt.menschen.filter((m) => m.id !== f.id && laesstSichUmwerfen(welt, m) && !m.verdeckt && weitweg(m) <= WURF.weite && siehtMensch(welt, m) && freieSicht(f, m)).sort((m, n) => weitweg(m) - weitweg(n))[0];
-    // Ohne Ziel dorthin, wohin die Hand gerade will, und steht sie still, von sich weg.
-    const dx = (ziel ?? a.handZiel).x - f.x, dz = (ziel ?? a.handZiel).z - f.z, l = Math.hypot(dx, dz), hin = l > 0.3 ? { x: dx / l, z: dz / l } : { x: 0, z: -1 };
+    // Wer auf den Schuhkarton zugeht, meint ihn, auch wenn daneben jemand läuft.
+    const ziel = platz ? undefined : welt.menschen.filter((m) => m.id !== f.id && laesstSichUmwerfen(welt, m) && !m.verdeckt && weitweg(m) <= WURF.weite && siehtMensch(welt, m) && freieSicht(f, m)).sort((m, n) => weitweg(m) - weitweg(n))[0];
+    // Ohne Ziel dorthin, wohin die Hand gerade will, und steht sie still, dorthin, wohin sie zuletzt lief.
+    const hier = platz ?? ziel, dx = hier ? hier.x - f.x : 0, dz = hier ? hier.z - f.z : 0, l = Math.hypot(dx, dz), hin = l > 0.3 ? { x: dx / l, z: dz / l } : will;
     const hoeher = f.y - (ziel?.y ?? 0), dauer = (WURF.hoch + Math.sqrt(Math.max(0, WURF.hoch ** 2 + 2 * MENSCH.schwerkraft * hoeher))) / MENSCH.schwerkraft;
     const tempo = ziel ? klemme(l / dauer, WURF.langsamstens, WURF.schnellstens) : WURF.tempo;
-    schleudere(f, { x: hin.x * tempo, y: WURF.hoch, z: hin.z * tempo }, WURF.liegen);
+    schleudere(f, platz ? schwungHinein(f, platz) : { x: hin.x * tempo, y: WURF.hoch, z: hin.z * tempo }, WURF.liegen);
     f.aufrappeln = { rest: WURF.liegen - WURF.aufrappeln.schnellstens, um: 0 };
     f.winkel = Math.atan2(hin.x, hin.z);
     a.traegt = null;
@@ -101,6 +129,14 @@ export const fangen: RegelteilFabrik = () => {
     wurf = { id: f.id, um: welt.zeit, getroffen: new Set() };
     k.melde({ art: 'geschleudert', mensch: f.id, x: f.x, y: f.y, z: f.z });
     return true;
+  }
+
+  /** Kommt er im Schuhkarton auf, ist er abgeliefert, als hätte die Hand ihn dort losgelassen. */
+  function landet(k: Kontext): void {
+    const f = wurf && menschVon(k.welt, wurf.id);
+    if (!f || f.ort !== 'haus' || f.zustand !== 'geworfen' || !f.amBoden || !imKarton(f)) return;
+    wurf = null;
+    inDenKarton(k, f);
   }
 
   /** Solange er fliegt und rutscht, reißt er um, wem er zu nahe kommt. */
@@ -144,6 +180,8 @@ export const fangen: RegelteilFabrik = () => {
     start(_k: Kontext): void {},
     schritt(k: Kontext, _dt: number): void {
       const { welt } = k, a = welt.alien, t = a.traegt;
+      merkeLauf(a.hand);
+      landet(k);
       reisstUm(k);
       // Hat ein anderer Regelteil die Hand geleert, hinge die Figur sonst für immer in der Luft.
       for (const f of welt.menschen) {

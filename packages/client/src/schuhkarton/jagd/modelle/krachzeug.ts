@@ -144,7 +144,7 @@ export class Krachzeug {
     const ecken = fein ? 9 : 6;
     this.liste = KRACHMACHER.map((m) => {
       const { k, fest, boden } = abteilBei(h, m.x, m.z), { lang, tief, dreh } = masse(m), mass: Mass = { nr: m.nr, lang, tief, platz: platzUm(m), fein }, s = szene(m.art, mass), wo = lage(m.x, 0, m.z, dreh);
-      const teil = (i: number): Bone => { const b = k.gelenk(i ? `krach-${m.nr}-${i}` : `krach-${m.nr}`); k.an(b, () => { if (m.art === 'folie' && i > 0 && i < 5) k.bei(s.ruhe[i]!.clone().invert().multiply(s.ruhe[0]!), () => BAU.folie(k, i, mass, ecken, z)); else BAU[m.art](k, i, mass, ecken, z); }); return b; };
+      const teil = (i: number): Bone => { const b = k.gelenk(i ? `krach-${m.nr}-${i}` : `krach-${m.nr}`); k.an(b, () => k.stueck(() => { if (m.art === 'folie' && i > 0 && i < 5) k.bei(s.ruhe[i]!.clone().invert().multiply(s.ruhe[0]!), () => BAU.folie(k, i, mass, ecken, z)); else BAU[m.art](k, i, mass, ecken, z); })); return b; };
       const teile = s.ruhe.map((_, i) => teil(i)), noten = m.art === 'klavier' ? { bones: Array.from({ length: NOTEN }, (_, i) => teil(teile.length + i)), seit: [Infinity, Infinity], tritte: [{ w: 0, x: 0 }, { w: 0, x: 0 }], zuletzt: 1 } : null;
       if (m.art === 'glocke') k.an(fest, () => k.bei(wo, () => garnrollen(k, lang, ecken)));
       if (m.art === 'dosen') k.an(boden, () => k.bei(amBoden(m.x, 0.036, m.z), () => k.fleck(FLECK.rund, m.r + 0.12, m.r + 0.12, FARBE.loch, 0.4, 0.4)));

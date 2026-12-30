@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DINGE, DURCHGAENGE, gangDauer, imKarton, istFrei, KARTON, KARTONWEGE, LEITER, MOEBEL, raumBei, type Ding } from '../src/jagd/arena.js';
+import { DINGE, DURCHGAENGE, gangDauer, imKarton, istFrei, KARTON, KARTONWEGE, LEITER, MOEBEL, PAPPE, raumBei, type Ding } from '../src/jagd/arena.js';
 import { GARTENTORE, GRUND, torBei, tormitte } from '../src/jagd/grund.js';
 import { Runde } from '../src/jagd/runde.js';
 import type { EreignisInhalt, EreignisSicht, Kontext, Mensch, Menschenzahl, MenschId } from '../src/jagd/typen.js';
-import { imGarten, loesen, versetze, wirfUm } from '../src/jagd/welt.js';
-import { zappeltakt } from '../src/jagd/tun.js';
+import { entkommen, imGarten, loesen, versetze, wirfUm } from '../src/jagd/welt.js';
+import { wurfplatz, zappeltakt } from '../src/jagd/tun.js';
 import { ALIEN, DT, GARTENWERTE, JE_ZAHL, KARTONWERTE, KNACKEN, MENSCH, RUNDE, SCHLAG, TAKT, TRAGEN, WURF } from '../src/jagd/werte.js';
 import { TITEL, type Auszeichnung } from '../src/jagd/wertung.js';
 import { zufallAus } from '../src/zufall.js';
@@ -302,6 +302,79 @@ beide('wie hart er aufkommt, steht in der Meldung: am Boden einmal, an einer Wan
   const [wand, boden, mehr] = fliege(0, -8);
   assert.ok(wand?.wand && wand.wand.z > 0.95 && wand.wucht! > WURF.tempo - 1 && wand.y > 0.5, JSON.stringify(wand));
   assert.ok(boden && !boden.wand && boden.wucht! < frei[0]!.wucht! && !mehr);
+});
+
+/** Die Hand steht bei `ort`, hält jemanden und will nach `hin`. */
+function haeltBei(ort: { x: number; z: number }, hin: { x: number; z: number }, menschen: Menschenzahl = 2): ReturnType<typeof haelt> {
+  const h = haelt(menschen), a = h.r.welt.alien;
+  Object.assign(a.hand, ort); Object.assign(a.handZiel, hin);
+  versetze(h.g, { x: 60, y: 0, z: 5 });
+  return h;
+}
+const KARTONRAND = [
+  { wo: 'von links', ort: { x: KARTON.x0 - 5, z: 34.5 } }, { wo: 'von hinten, dicht davor', ort: { x: 25, z: KARTON.z0 - 0.9 } }, { wo: 'von hinten', ort: { x: 24, z: KARTON.z0 - 6 } },
+  { wo: 'über die Ecke', ort: { x: KARTON.x0 - 4, z: KARTON.z0 - 4 } }, { wo: 'von vorn', ort: { x: 26, z: KARTON.z1 + 4 } },
+];
+
+beide('nah am Schuhkarton in seine Richtung geworfen fliegt er über den Rand hinein und zählt dort genau wie abgelegt', () => {
+  for (const { wo, ort } of KARTONRAND) {
+    const { r, f } = haeltBei(ort, { x: 25, z: 34.5 });
+    let hoechstens = 0, ueber = Infinity;
+    assert.ok(wirf(r), wo);
+    for (let i = 0; i < sekunden(3) && f.zustand === 'geworfen'; i++) {
+      r.schritt();
+      hoechstens = Math.max(hoechstens, f.y);
+      const amRand = f.x > KARTON.x0 - 0.3 && f.x < KARTON.x1 + 0.3 && f.z > KARTON.z0 - 0.3 && f.z < KARTON.z1 + 0.3 && !imKarton(f);
+      if (amRand) ueber = Math.min(ueber, f.y);
+    }
+    assert.ok(imKarton(f) && f.y === 0 && f.faenge === 1 && f.zustand === 'steht', `${wo}: ${JSON.stringify([f.x, f.y, f.z, f.faenge, f.zustand])}`);
+    assert.ok(ueber > PAPPE.hoehe && hoechstens < 12, `${wo}: ${ueber} m über dem Rand, ${hoechstens} m hoch`);
+    assert.deepEqual([gemeldet(r, 'geschleudert').length, gemeldet(r, 'imKarton').map((e) => [e.mensch, e.faenge])], [1, [[0, 1]]], wo);
+  }
+});
+
+beide('auf den Schuhkarton zu geht vor: Steht daneben jemand, fliegt er trotzdem hinein; am Karton vorbei gilt wieder der Nächste', () => {
+  const wurf = (hin: { x: number; z: number }): [boolean, string] => {
+    const { r, f, g } = haeltBei({ x: 25, z: KARTON.z0 - 4 }, hin);
+    versetze(g, { x: 21, y: 0, z: KARTON.z0 - 4.5 });
+    assert.ok(wirf(r));
+    let getroffen = 'nicht';
+    bis(r, () => { if (g.zustand === 'geworfen') getroffen = 'umgerissen'; return f.amBoden && Math.hypot(f.vx, f.vz) < 0.1; });
+    return [imKarton(f), getroffen];
+  };
+  assert.deepEqual(wurf({ x: 25, z: 34 }), [true, 'nicht']);
+  assert.deepEqual(wurf({ x: 32, z: KARTON.z0 - 5 }), [false, 'umgerissen']);
+});
+
+beide('zu weit weg oder hinter einer Mauer landet er nicht im Schuhkarton', () => {
+  for (const [ort, hin] of [[{ x: KARTON.x0 - WURF.karton.weite - 1.5, z: 34 }, { x: 25, z: 34 }], [{ x: 36.5, z: 41.5 }, { x: 25, z: 34 }]] as const) {
+    const { r, f } = haeltBei(ort, hin);
+    const l = Math.hypot(hin.x - ort.x, hin.z - ort.z);
+    assert.equal(wurfplatz(f, { x: (hin.x - ort.x) / l, z: (hin.z - ort.z) / l }), null);
+    assert.ok(wirf(r));
+    bis(r, () => f.amBoden && Math.hypot(f.vx, f.vz) < 0.1);
+    assert.ok(!imKarton(f) && f.faenge === 0, JSON.stringify(ort));
+  }
+});
+
+beide('beim letzten Leben ist auch der Hineingeworfene raus', () => {
+  const { r, f } = haeltBei({ x: KARTON.x0 - 4, z: 34 }, { x: 25, z: 34 }, 3);
+  f.faenge = KARTONWERTE.leben - 1;
+  assert.ok(wirf(r));
+  bis(r, () => f.ort === 'raus');
+  assert.deepEqual([gemeldet(r, 'behalten').map((e) => e.mensch), r.welt.alien.traegt], [[0], null]);
+});
+
+beide('steht die Hand still, wirft sie dorthin, wohin sie zuletzt lief', () => {
+  const { r, f, g } = haelt(), a = r.welt.alien;
+  versetze(g, { x: 5, y: 0, z: 40 });
+  a.handZiel = { x: a.hand.x + 6, z: a.hand.z };
+  takte(r, sekunden(1.5));
+  assert.ok(Math.abs(a.hand.x - a.handZiel.x) < 0.3, 'sie steht');
+  const { x, z } = a.hand;
+  assert.ok(wirf(r));
+  bis(r, () => f.amBoden && Math.hypot(f.vx, f.vz) < 0.1);
+  assert.ok(f.x - x > 5 && Math.abs(f.z - z) < 1, `${f.x - x} nach rechts, ${f.z - z} nach vorn`);
 });
 
 /** Schleudert ihn und zählt, wie lange er liegt, während er `jeSekunde` Mal drückt, gleichmäßig und nach der Uhr seines Geräts. */
@@ -639,6 +712,14 @@ const auszeichnungen = (r: Runde): Auszeichnung[] => (r.sichtFuer(0).zusatz.wert
 const kurz = (r: Runde): [number, string][] => auszeichnungen(r).map((a) => [a.sitz, a.art]);
 const abpfeifen = (r: Runde): void => { r.welt.ergebnis = { sieger: 'alien', grund: 'zeitUm' }; r.schritt(); };
 
+beide('am Ende steht da, wer zuerst draußen war und wer danach, vorher nicht', () => {
+  const r = runde(3), draussen = (): unknown => r.sichtFuer(0).zusatz.wertung?.entkommen;
+  handNach(r, 60, 40);
+  for (const id of [2, 0] as MenschId[]) { entkommen(kontext(r), mensch(r, id), 0); takte(r, 2); }
+  assert.equal(draussen(), undefined);
+  abpfeifen(r);
+  assert.deepEqual(draussen(), [2, 0]);
+});
 beide('über die Leiter ist kein schneller Ausbruch: Die Auszeichnung gibt es nur fürs Springen', () => {
   const r = runde(2), f = mensch(r, 0 as MenschId);
   handNach(r, 60, 40);

@@ -799,8 +799,8 @@ export const KLAENGE: Record<Klangname, Klang> = {
     stufe: 'laut', wichtig: 5, pause: 1, mitte: true, imHaus: true,
     // Dam, dam, daaam, und das Geschirr klirrt mit. Wer nicht hinsieht, weiß trotzdem: weg hier.
     baue: () => [
-      blaeser(57, 0, 0.2, 0.8), blaeser(57, 0.26, 0.2, 0.8), blaeser(58, 0.52, 0.75, 1), perk('triangle', 180, 70, 0.3, 0.8, 0.52),
-      { quelle: 'sine', ab: 0.02, dauer: 1.3, laut: 0.3, hoehe: beben([[0, 1750], [1.3, 1720]], 13, 0.02), huelle: schlaege([[0, 0.4], [0.26, 0.6], [0.52, 1]], 0.4, 1.3) },
+      blaeser(57, 0, 0.16, 0.8), blaeser(57, 0.2, 0.16, 0.8), blaeser(58, 0.4, 0.6, 1), perk('triangle', 180, 70, 0.3, 0.8, 0.4),
+      { quelle: 'sine', ab: 0.02, dauer: 1, laut: 0.3, hoehe: beben([[0, 1750], [1, 1720]], 13, 0.02), huelle: schlaege([[0, 0.4], [0.2, 0.6], [0.4, 1]], 0.4, 1) },
     ],
   },
   alien_da: {

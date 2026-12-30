@@ -167,21 +167,31 @@ export const ZEICHEN: Record<Zeichen, ReactNode> = {
   rohr: <><path d="M-4.6 0H4.6" stroke={ROHRFARBE} strokeWidth="1.6" strokeDasharray="1.6 1" /><circle r="2.3" fill={FARBE.creme} stroke={ROHRFARBE} strokeWidth="1.5" /></>,
   tor: <Tuer x={0} z={0} s={1} stand="offen" />,
 };
-const ZIMMER = [['schlaf', 0, 0], ['flur', 1, 0], ['wohn', 0, 1], ['kueche', 1, 1]] as const;
-/** Das ganze Haus mit Garten vor dem Spiel, ohne eine Runde: Alles, was immer am selben Ort ist, und wie die Zimmer heißen. */
-export function Hausplan(): ReactNode {
-  const s = 0.95;
+/** Wie die Zimmer heißen und wo dafür Platz ist, ohne dass ein Zeichen darauf liegt. */
+const ZIMMER = [['schlaf', 19, 19], ['flur', 53, 9], ['wohn', 21.5, 43.6], ['kueche', 53, 43.6]] as const;
+/** Das Haus mit einem Streifen Garten; die Zäune mit den Toren liegen weiter draußen. */
+const PLAN = { x: -6, z: -7.5, b: 80, t: 59 } as const;
+/** Ein Tor steht am Rand in seiner Richtung. */
+const amRand = (von: number, n: number, bis: number): number => Math.min(Math.max(n, von + 3.8), bis - 3.8);
+/**
+ * Das ganze Haus vor dem Spiel, ohne eine Runde: alles, was immer am selben Ort ist, und wie die Zimmer heißen. Alles zugleich deckt sich gegenseitig zu.
+ * Deshalb fehlen darin die Wege in Boden und Wänden, und mit `nur` steht eine einzige Sorte da, dafür größer.
+ */
+export function Hausplan({ nur }: { nur: Zeichen | null }): ReactNode {
+  const s = nur === null ? 0.95 : 1.25, da = (z: Zeichen): boolean => nur === null || nur === z;
   return (
-    <svg className="skj-hausplan" viewBox={KARTE_WEIT} aria-hidden="true" style={{ stroke: 'none' }}>
-      <Gartenplan /><Grundriss /><Tunnelplan kraeftig s={s} /><Rohrplan kraeftig s={s} />
-      {AUSGAENGE.map(({ nr }) => <Tuer key={nr} s={s} x={DURCHGAENGE[nr]!.a.x} z={DURCHGAENGE[nr]!.a.z} stand="frage" />)}
-      {KAESTEN.map((k) => <Schluessel key={k.nr} s={s} x={k.x} z={k.z} />)}
-      {STREICHE.map((e) => <Streich key={e.nr} s={s} x={e.x} z={e.z} bereit />)}
-      {GARTENTORE.map((tor) => { const { x, z } = tormitte(tor); return <Tuer key={`tor${tor.nr}`} s={s} x={x} z={z} stand="offen" />; })}
-      <g transform={`translate(${(KARTON.x0 + KARTON.x1) / 2} ${(KARTON.z0 + KARTON.z1) / 2}) scale(1.5)`}>{ZEICHEN.karton}</g>
-      <g fill={FARBE.tinte} stroke={FARBE.creme} strokeWidth="1.3" strokeLinejoin="round" paintOrder="stroke" fontSize="3.8" fontWeight="900" textAnchor="middle">
-        {ZIMMER.map(([name, x, z]) => <text key={name} x={((x ? MAUER.x : INNEN.x0) + (x ? INNEN.x1 : MAUER.x)) / 2} y={z ? INNEN.z1 - 4 : INNEN.z0 + 6}>{t(`schuhkarton.karte.zimmer.${name}`)}</text>)}
+    <svg viewBox={`${PLAN.x} ${PLAN.z} ${PLAN.b} ${PLAN.t}`} aria-hidden="true" style={{ stroke: 'none' }}>
+      <rect x={UMRISS.x0} y={UMRISS.z0} width={UMRISS.x1 - UMRISS.x0} height={UMRISS.z1 - UMRISS.z0} fill={FARBE.tinte} />
+      <Grundriss />
+      {nur === 'tunnel' && <Tunnelplan kraeftig s={s} />}{nur === 'rohr' && <Rohrplan kraeftig s={s} />}
+      <g fill={FARBE.tinte} stroke={FARBE.creme} strokeWidth="1.1" strokeLinejoin="round" paintOrder="stroke" fontSize="3.8" fontWeight="900" textAnchor="middle">
+        {ZIMMER.map(([name, x, z]) => <text key={name} x={x} y={z}>{t(`schuhkarton.karte.zimmer.${name}`)}</text>)}
       </g>
+      {da('karton') && <g data-zeichen="karton" transform={`translate(${(KARTON.x0 + KARTON.x1) / 2} ${(KARTON.z0 + KARTON.z1) / 2}) scale(${nur ? 1.8 : 1.2})`}>{ZEICHEN.karton}</g>}
+      {da('ausgang') && AUSGAENGE.map(({ nr }) => <Tuer key={nr} s={s} x={DURCHGAENGE[nr]!.a.x} z={DURCHGAENGE[nr]!.a.z} stand="frage" />)}
+      {da('kasten') && KAESTEN.map((k) => <g key={k.nr} data-zeichen="kasten"><Schluessel s={s * 0.9} x={k.x} z={k.z - 1} /></g>)}
+      {da('streich') && STREICHE.map((e) => <Streich key={e.nr} s={s} x={e.x} z={e.z} bereit />)}
+      {da('tor') && GARTENTORE.map((tor) => { const { x, z } = tormitte(tor); return <g key={tor.nr} data-zeichen="tor"><Tuer s={s} x={amRand(PLAN.x, x, PLAN.x + PLAN.b)} z={amRand(PLAN.z, z, PLAN.z + PLAN.t)} stand="offen" /></g>; })}
     </svg>
   );
 }

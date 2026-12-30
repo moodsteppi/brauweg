@@ -67,7 +67,7 @@ export function Spielflaeche({ rolle, verbunden, ablauf, tu, onVerlassen, uebung
   uebt.current = uebung;
   const [quelle] = useState<Spielquelle>(() => ({
     sicht: () => ablauf.sicht,
-    blick: () => ({ gier: szene.current?.kameraMensch.gier ?? 0, uebersicht: szene.current?.kameraAlien.uebersicht ?? false, ...(szene.current && { zuschauer: { art: szene.current.zuschauer.art, ziel: szene.current.zuschauer.ziel, filmt: szene.current.filmt } }) }),
+    blick: () => ({ gier: szene.current?.kameraMensch.gier ?? 0, uebersicht: szene.current?.kameraAlien.uebersicht ?? false, hinein: ablauf.wirftHinein, ...(szene.current && { zuschauer: { art: szene.current.zuschauer.art, ziel: szene.current.zuschauer.ziel, filmt: szene.current.filmt } }) }),
     gehoert: () => gehoert.current,
     imBild: (ort) => szene.current?.imBild(ort) ?? null,
     zug: () => ablauf.zug,

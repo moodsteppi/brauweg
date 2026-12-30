@@ -159,6 +159,7 @@ export default {
   'schuhkarton.jagd.abstellen': 'Abstellen',
   'schuhkarton.jagd.schlag': 'Schlag',
   'schuhkarton.jagd.werfen': 'Werfen',
+  'schuhkarton.jagd.hinein': 'Rein!',
   'schuhkarton.jagd.horchen': 'Horchen',
   'schuhkarton.jagd.reparieren': 'Reparieren',
   'schuhkarton.jagd.panne.dunkel': 'Licht aus',

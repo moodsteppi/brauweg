@@ -81,8 +81,9 @@ function griffig(k: Bastler, lang: number, tief: number, hoch: number, sprossen:
 function hindernis(k: Bastler, h: Hindernis, z: Zufall, ecken: number): void {
   const laengs = h.b >= h.t, lang = laengs ? h.b : h.t, tief = laengs ? h.t : h.b, dreh = laengs ? 0 : R;
   // Ohne Schatten am Fuß schwebte es: Draußen reicht die Sonne der Schattenkarte nicht hin.
-  k.bei(amBoden(h.x, 0.012, h.z, dreh), () => k.fleck(FLECK.kante, lang / 2 + 0.25, tief / 2 + 0.35, FARBE.loch, 0.24, 0.24));
-  k.bei(lage(h.x, 0, h.z, dreh), () => {
+  // Unter einem runden Topf ist er rund, und auf einem Stein im Bach liegt er über dem Wasser.
+  k.bei(amBoden(h.x, h.rund ? 0.03 : 0.012, h.z, dreh), () => (h.rund ? k.fleck(FLECK.rund, lang / 2 + 0.45, tief / 2 + 0.45, FARBE.loch, 0.5, 0.5) : k.fleck(FLECK.kante, lang / 2 + 0.25, tief / 2 + 0.35, FARBE.loch, 0.24, 0.24)));
+  k.bei(lage(h.x, 0, h.z, dreh), () => k.stueck(() => {
     switch (h.art) {
       case 'hecke': {
         // Geschnitten in Stücken, jedes in seinem Grün; obenauf ein paar Blüten.
@@ -147,15 +148,15 @@ function hindernis(k: Bastler, h: Hindernis, z: Zufall, ecken: number): void {
         for (let i = 0; i < 5; i++) { const w = i * 1.257 + z(); k.bei(lage(Math.sin(w) * r * 0.4, h.y - 0.1, Math.cos(w) * r * 0.4, w, 0.5), () => k.blatt([[-0.05, 0], [0.05, 0], [0.14, 0.3], [0, 0.6], [-0.14, 0.3]], { farbe: GRAS[i % 3]!, muster: 'stift', linie: 0.9 })); }
       }
     }
-  });
+  }));
 }
 
 /** Ein Baum aus Pappe, hinter dem Zaun: ein Stamm und drei Kugeln Laub. */
 function baum(k: Bastler, x: number, z: number, g: number, ecken: number): void {
-  k.bei(lage(x, 0, z, x + z), () => {
+  k.bei(lage(x, 0, z, x + z), () => k.stueck(() => {
     k.drehkoerper([[0.7 * g, -0.1], [0.45 * g, 2 * g], [0.4 * g, 5 * g]], 7, { farbe: FARBE.holzTief, muster: 'dielen', linie: 1.3 });
     for (const [dx, y, dz, r, f] of [[0, 7.2, 0, 2.9, 0], [1.9, 5.6, 0.8, 2, 1], [-1.8, 5.8, -0.5, 2.1, 2]] as const) k.bei(lage(dx * g, y * g, dz * g), () => k.kugel(r * g, ecken > 10 ? 8 : 6, { farbe: GRAS[f], muster: 'stift', gross: 3, linie: 1.4 }));
-  });
+  }));
 }
 
 export function baueGarten({ k, boden, fest }: Abteil, z: Zufall, fein: boolean): void {

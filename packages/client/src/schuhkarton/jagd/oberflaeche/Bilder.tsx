@@ -148,6 +148,13 @@ export const Wurfbild = (): ReactNode => (
     <path d="M4 44C4 31 8 23 15 18" stroke={terrakotta} strokeWidth="5" /><g transform="translate(29 20) rotate(58) scale(1.55)"><Kerl x={0} y={-9} /></g>
   </Bild>
 );
+/** Jemand fliegt im Bogen in den offenen Schuhkarton. */
+export const Einwurfbild = (): ReactNode => (
+  <Bild>
+    <path d="M3 27C5 13 13 5 22 5" stroke={terrakotta} strokeWidth="4" /><g transform="translate(31 17) rotate(105) scale(1.25)"><Kerl x={0} y={-9} /></g>
+    <path d="M12 29h32l-3 16H15Z" fill="#d9a866" /><path d="M12 29 5 34M44 29l3 5" />
+  </Bild>
+);
 /** Ein großes Ohr, und etwas kommt an. */
 export const Horchbild = (): ReactNode => (
   <Bild>

@@ -1,14 +1,16 @@
 /** Tunnel, Rohre, Schallwelle und Gartentüren: Das Bild muss dort sein, wo die Regeln es haben, und darf nichts kosten, solange es niemand sieht. */
-import { Mesh, type Bone, type Object3D, type ShaderMaterial, type SkinnedMesh } from 'three';
+import { Mesh, Vector3, type Bone, type Object3D, type ShaderMaterial, type SkinnedMesh } from 'three';
 import { describe, expect, it } from 'vitest';
 
 import { GARTENTUEREN } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { wellenweite } from '@brauweg/schuhkarton-kern/jagd/horchen';
 import { ROHRE, ROHRLOECHER } from '@brauweg/schuhkarton-kern/jagd/rohre';
-import { LOECHER, TIEFE, TUNNELNETZE } from '@brauweg/schuhkarton-kern/jagd/tunnel';
+import { LOECHER, TIEFE, tunnelBei, TUNNELNETZE } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import { HORCHEN, MENSCH, ROHRWERTE, TUNNELWERTE } from '@brauweg/schuhkarton-kern/jagd/werte';
 
+import { NETZFARBEN } from './formen';
 import { baueHaus } from './haus';
+import { GANGARTEN } from './loecher';
 import { baueRohre, ROHRSCHNITT, ROHRWEITE, type Rohrbild } from './rohrbau';
 import { baueTunnel, LAUERT, SCHNITTHOEHE, type Tunnelbild } from './tunnelbau';
 import { baueWelle, VORWELLEN, wellenstart } from './welle';
@@ -39,6 +41,31 @@ describe('Tunnel', () => {
       expect(rot({ x: l.x + 400, z: l.z })).toEqual(n.loecher.map(() => 0));
     }
     expect(TUNNELNETZE.flatMap((n) => n.loecher)).toHaveLength(LOECHER.length);
+    m.entsorgen();
+  });
+  it('jedes Netz ist etwas anderes, und im Lüftungsschacht drehen sich die Ventilatoren', () => {
+    expect(new Set(GANGARTEN).size).toBe(TUNNELNETZE.length); expect(NETZFARBEN).toHaveLength(TUNNELNETZE.length);
+    const m = baueTunnel({ guete: 'niedrig' }), gang = (): unknown => (sichtbar(m.gruppe).map((s) => s.material as ShaderMaterial).find((s) => s.uniforms?.uGang))!.uniforms.uGang!.value;
+    expect(TUNNELNETZE.map((_, nr) => { m.stelle(bild(nr)); return gang(); })).toEqual([0, 1, 2, 3]);
+    m.stelle(bild(GANGARTEN.indexOf('schacht')));
+    const knochen: Bone[] = []; m.gruppe.traverseVisible((o) => { if (o.name.startsWith('luefter-')) knochen.push(o as Bone); });
+    expect(knochen.length).toBeGreaterThan(1);
+    const vorher = knochen.map((b) => b.matrix.toArray()); m.aktualisieren(0.2);
+    knochen.forEach((b, i) => expect(b.matrix.toArray()).not.toEqual(vorher[i]));
+    m.entsorgen();
+  });
+  it('was in den Gängen steht, steht an der Wand: Im Weg ist nichts, wogegen man nicht läuft', () => {
+    const m = baueTunnel({ guete: 'hoch' }), v = new Vector3();
+    TUNNELNETZE.forEach((n, nr) => {
+      m.stelle(bild(nr));
+      const flaechen = sichtbar(m.gruppe).find((s) => s.name === 'flaechen') as SkinnedMesh, ort = flaechen.geometry.getAttribute('position'), knochen = flaechen.geometry.getAttribute('skinIndex');
+      for (let i = 0; i < ort.count; i++) {
+        v.fromBufferAttribute(ort, i).applyMatrix4(flaechen.skeleton.bones[knochen.getX(i)]!.matrix);
+        // Leitern stehen unter den Löchern, und worauf man tritt, ist flach.
+        if (v.y < -TIEFE + 0.1 || n.loecher.some((l) => Math.hypot(l.x - v.x, l.z - v.z) < 1.4)) continue;
+        expect(tunnelBei(v.x, v.z).daneben, `Netz ${nr}: ${v.x.toFixed(1)}, ${v.z.toFixed(1)}`).toBeGreaterThan(TUNNELWERTE.halb);
+      }
+    });
     m.entsorgen();
   });
   it('der Kopf schaut über den Schnitt, sonst verdeckte die vordere Wand die Figur', () => {

@@ -1,6 +1,6 @@
 // @vitest-environment node
 /** Die Übung wird durchgespielt wie von jemandem, der sie zum ersten Mal sieht: Er weiß nur, was Wegpunkt, Knopf und Satz ihm sagen. */
-import { LEITER, STATIONEN, imKarton } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DURCHGAENGE, LEITER, STATIONEN, imKarton } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { knackzug, neueKnackhand } from '@brauweg/schuhkarton-kern/jagd/bots/knacker';
 import { MENSCHEN } from '@brauweg/schuhkarton-kern/jagd/bots/werte';
 import type { Aktion, Punkt, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
@@ -109,6 +109,27 @@ describe('Übung im echten Haus: Mensch', () => {
     expect(gehoert).toBe(true);
     expect(u.stand.aufgabe).toBe('streich');
   });
+  // Am 30.12.2026 trug ihn die Hand quer über den Schuhkarton und ließ ihn hineinfallen; dann hieß es drinnen „Ab in den Schuh!“.
+  it.each(DURCHGAENGE.filter((d) => imKarton(d.a) && !imKarton(d.b) && d.art !== 'bodenloch').map((d) => [d.art, `${d.b.x.toFixed(1)} ${d.b.z.toFixed(1)}`, d.b] as const))('wer über %s hinauskommt, wird gepackt, zappelt sich los und steht danach neben dem Schuhkarton (%s)', (_art, _wo, ort) => {
+    for (const lauf of [0, 1, 2]) for (const zappelt of [true, false]) {
+      const u = new Uebungsrunde('mensch'), { menschen: [m], alien: a } = u.runde.welt, zufall = wuerfel(5);
+      Object.assign(m!, { x: ort.x, y: 0, z: ort.z, amBoden: true });
+      let folge = 0, gepackt = false, zurueck = false;
+      for (let i = 0; i < 60 * TAKT && MENSCH_AUFGABEN.indexOf(u.stand.aufgabe as never) < 2; i++) {
+        // Er steht da, läuft weg oder läuft im Kreis.
+        if (!a.traegt) u.tu({ art: 'laufen', x: lauf === 1 ? 1 : lauf ? Math.cos(i / 20) : 0, z: lauf === 2 ? Math.sin(i / 20) : 0, springen: false, folge: ++folge });
+        else { gepackt = true; if (zappelt && zufall() < 0.1) u.tu({ art: 'zappeln', um: u.runde.welt.zeit }); }
+        u.schritt();
+        zurueck ||= gepackt && u.stand.aufgabe === 'hinaus';
+      }
+      expect([gepackt, zurueck, u.stand.aufgabe, imKarton(m!)], `Lauf ${lauf}, zappelt ${zappelt}`).toEqual([true, false, 'verstecken', false]);
+    }
+  });
+  it('wo der andere seine Runden dreht, ist rundherum freier Boden: kein Möbel, kein Loch', () => {
+    const u = new Uebungsrunde('alien'), m = u.runde.welt.menschen[0]!, orte: Punkt[] = [];
+    for (let i = 0; i < 12 * TAKT; i++) { u.schritt(); expect([m.y, m.zustand === 'klettert'], `nach ${(i / TAKT).toFixed(1)} s`).toEqual([0, false]); orte.push({ x: m.x, z: m.z }); }
+    for (const d of DURCHGAENGE) for (const l of [d.a, d.b]) if (l.y === 0) for (const p of orte) expect(weit(p, l), `Loch ${d.nr}`).toBeGreaterThan(1.5);
+  });
   it('gefangen zu werden kostet hier nie die Runde', () => {
     const u = new Uebungsrunde('mensch'), m = u.runde.welt.menschen[0]!;
     m.faenge = 2; u.schritt();
@@ -142,7 +163,8 @@ describe('Übung im echten Haus: Alien', () => {
   it('trägt es ihn lange herum, entwischt er hier nicht', () => {
     const u = bei('alien', 'greifen');
     for (let i = 0; i < 20 * TAKT && u.stand.aufgabe === 'greifen'; i++) { const m = u.runde.welt.menschen[0]!; if (i % 20 === 0) u.tu({ art: 'greifen', x: m.x, z: m.z }); u.schritt(); }
-    warte(u, 40);
+    // Weg vom Schuhkarton: Dort ließe es ihn fallen, und die Aufgabe wäre geschafft.
+    warte(u, 40, () => u.tu({ art: 'hand', x: 12, z: 33 }));
     expect(u.runde.welt.alien.traegt).not.toBeNull();
   });
 });
@@ -167,6 +189,12 @@ describe('Was die Übung anzeigt', () => {
     Object.assign(m.runde.welt.menschen[0]!, { x: 25, y: 0, z: 40, amBoden: true });
     const s = m.sicht();
     expect(lageAus(s, merke(null, s), undefined, STILLE, m.stand.ziel).mensch!.ziel?.art).toBe('versteck');
+    // Einen Schritt vor dem Schuh zeigt er noch hinein, darin schweigt er.
+    const f = m.runde.welt.menschen[0]!, schuh = m.stand.ziel!.ort, zeigt = (): unknown => { const x = m.sicht(); return lageAus(x, merke(null, x), undefined, STILLE, { art: 'versteck', ort: schuh }).mensch!.ziel?.art; };
+    Object.assign(f, { x: schuh.x - 0.3, z: schuh.z + 0.9 });
+    expect(zeigt()).toBe('versteck');
+    Object.assign(f, { ...schuh, verdeckt: true });
+    expect(zeigt()).toBeUndefined();
     const a = bei('alien', 'schlagen'), b = a.sicht(), hier = a.stand.ziel!.ort;
     expect(lageAus(b, merke(null, b), undefined, STILLE, a.stand.ziel).alien!.ziel?.art).toBe('versteck');
     Object.assign(b.alien.hand, { x: hier.x, z: hier.z });

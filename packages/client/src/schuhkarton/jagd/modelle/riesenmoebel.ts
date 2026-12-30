@@ -270,7 +270,7 @@ export const PLATTENFARBE = { esstisch: '#c98f5a', couchtisch: '#a8653f', stuhl:
 export function hochplatten(h: Haus): void {
   for (const p of HOCHPLATTEN) {
     const { k, oben } = abteilBei(h, p.x, p.z), { b, t, dicke, y } = p, lack: Anstrich = { farbe: PLATTENFARBE.stuhl, muster: 'stift', linie: 1.4 };
-    k.an(oben, () => k.bei(lage(p.x, y - dicke, p.z), () => {
+    k.an(oben, () => k.bei(lage(p.x, y - dicke, p.z), () => k.stueck(() => {
       switch (p.art) {
         case 'stuhl': k.quader(b, dicke, t, lack); break;
         case 'rueckenlehne':
@@ -293,6 +293,6 @@ export function hochplatten(h: Haus): void {
           k.bei(amBoden(51.2 - p.x, dicke + 0.02, 0), () => { k.blatt(kasten(3.6, t), { muster: 'karo', linie: 1.2 }); for (const s of [-1, 1]) k.zug([[s * 1.7, -t / 2], [s * 1.7, t / 2]], FARBE.terrakotta, 4, 0.006); });
           break;
       }
-    }));
+    })));
   }
 }

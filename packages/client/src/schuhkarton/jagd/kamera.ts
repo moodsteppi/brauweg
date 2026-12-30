@@ -1,8 +1,8 @@
 /**
  * Die zwei Kameras der Fangjagd. Nur Rechnen: kein three.js, kein Browser, damit jede Regel hier geprüft werden kann.
  *
- * Mensch: schräg von hinten und frei drehbar, sie schwenkt beim Laufen sanft nach. Wände halten sie nicht auf: Was zwischen ihr und
- * der Figur steht, nimmt `freiblick.ts` weg. Im Schuhkarton stünde sie sonst ständig an der Pappe und kröche der Figur in den Nacken.
+ * Mensch: schräg von hinten und frei drehbar, sie schwenkt beim Laufen sanft nach. Vor Möbeln und Wänden hält sie an und rückt dafür näher an die
+ * Figur (kameraarm.ts), aber nicht bis in den Nacken: Was dann noch zwischen ihr und der Figur steht, nimmt `freiblick.ts` weg.
  * Kommt das Alien nahe, zieht es den Blick sacht zu sich hin; wer selbst dreht, hat Vorrang, und solange sein Finger liegt, ganz allein.
  * Wer im Schuhkarton auf einer der Sachen steht, dem zeigt sie von selbst die nächste, auf die er springen muss.
  * Alien: folgt der Hand; wie breit ihr Bild ist, hängt am Seitenverhältnis. Herausgezoomt zeigt sie alle vier Zimmer.
@@ -12,6 +12,7 @@ import { dingFlaeche, FEST, GRUND, HOCHPLATTEN, imKarton, INNEN, KARTONSACHEN, K
 import type { DingStand, Durchgang, Flaeche, Punkt, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { ALIEN, MENSCH } from '@brauweg/schuhkarton-kern/jagd/werte';
 
+import { freierArm } from './kameraarm';
 import { KARTONSCHNITT } from './modelle/karton';
 
 export interface Kameralage {
@@ -67,6 +68,11 @@ const SPRUNG = { straff: 6, tempo: 3.4, nah: 0.7, steiler: 0.16 } as const;
 const ABSTAND = 4.3;
 /** Hochkant ist das Bild schmal; aus größerer Entfernung sieht man links und rechts genug. */
 const ABSTAND_HOCHKANT = 5.4;
+/**
+ * Näher als `nah` (quer, hochkant) rückt sie nicht heran. `steiler`: So viel mehr schaut sie dabei hinab, damit die Figur nicht den Weg verdeckt. Heran geht es
+ * schnell, sonst steckte sie so lange im Möbel; zurück gemächlich, sonst zuckte das Bild an jeder Lücke.
+ */
+const HERAN = { nah: 2.1, hochkant: 2.6, steiler: 0.2, hinein: 16, hinaus: 2.6 } as const;
 const AUGE = 1.1;
 /** Flach genug, dass der Boden vor der Figur und darüber noch ein Stück vom Alien im Bild ist. Steiler sähe man nur seine Füße. */
 const NEIGUNG = 0.33;
@@ -126,6 +132,7 @@ export class Menschkamera {
     this.ruhe = LANGE;
     this.gewischt = 0;
     this.schwenk = this.zug = 0;
+    this.arm = null;
     this.ziel = null;
     if (gier !== undefined) this.gier = gier;
   }
@@ -145,6 +152,8 @@ export class Menschkamera {
     this.gehalten = an;
   }
 
+  /** So viele Meter steht sie gerade hinter der Figur. */
+  private arm: number | null = null;
   private tief = 0;
   /** Wie weit sie schon steht, wie sie im Kleiderschrank soll, 0 bis 1. */
   private irrt = 0;
@@ -192,9 +201,17 @@ export class Menschkamera {
     }
     const auge = this.blick!, je = (oben: number, tief: number): number => oben + (tief - oben) * this.tief;
     const eng = (sonst: number, darin: number): number => sonst + (darin - sonst) * this.irrt;
-    const l = je(eng(ABSTAND + (ABSTAND_HOCHKANT - ABSTAND) * hoch, IRRGANG.abstand + (IRRGANG.hochkant - IRRGANG.abstand) * hoch), TUNNEL.abstand + (TUNNEL.hochkant - TUNNEL.abstand) * hoch);
-    const neigung = je(eng(NEIGUNG + (NEIGUNG_HOCHKANT - NEIGUNG) * hoch + this.gewischt, IRRGANG.neigung + klemme(this.gewischt, ...IRRGANG.wischen)), TUNNEL.neigung + klemme(this.gewischt, ...TUNNELWISCHEN)), gier = this.gier + this.zug, r = richtungAus(gier, neigung);
-    const ort = { x: auge.x - r.x * l, y: Math.max(LUFT, auge.y - r.y * l), z: auge.z - r.z * l };
+    const weit = je(eng(ABSTAND + (ABSTAND_HOCHKANT - ABSTAND) * hoch, IRRGANG.abstand + (IRRGANG.hochkant - IRRGANG.abstand) * hoch), TUNNEL.abstand + (TUNNEL.hochkant - TUNNEL.abstand) * hoch);
+    const sonst = je(eng(NEIGUNG + (NEIGUNG_HOCHKANT - NEIGUNG) * hoch + this.gewischt, IRRGANG.neigung + klemme(this.gewischt, ...IRRGANG.wischen)), TUNNEL.neigung + klemme(this.gewischt, ...TUNNELWISCHEN)), gier = this.gier + this.zug;
+    const nah = HERAN.nah + (HERAN.hochkant - HERAN.nah) * hoch, steil = (l: number): number => sonst + HERAN.steiler * (1 - klemme((l - nah) / (weit - nah), 0, 1));
+    const bei = (l: number, neigung: number): Punkt3 => { const r = richtungAus(gier, neigung); return { x: auge.x - r.x * l, y: Math.max(LUFT, auge.y - r.y * l), z: auge.z - r.z * l }; };
+    // Näher heran schaut sie steiler hinab, und dort kann wieder etwas anderes im Weg sein: Also noch einmal, bis es passt.
+    let dahin = weit;
+    for (let mal = 0; mal < 4; mal++) { const s = weit * freierArm(auge, bei(weit, steil(dahin))); if (s >= dahin) break; dahin = s; }
+    // Im Tunnel und im Kleiderschrank schaut sie von oben hinein.
+    const soweit = Math.max(nah, dahin + (weit - dahin) * Math.max(this.tief, this.irrt));
+    this.arm = this.arm === null || !b ? soweit : naehere(this.arm, soweit, soweit < this.arm ? HERAN.hinein : HERAN.hinaus, dt);
+    const neigung = steil(this.arm), ort = bei(this.arm, neigung);
     const oeffnung = menschOeffnung(seiten);
     // Nur der Blick schwenkt, die Kamera bleibt stehen: Was zwischen ihr und der Figur steht, ändert sich dadurch nicht. Der Stick auch nicht.
     const mitte = Math.min(0.5, this.platz - NEBEN_DER_KARTE / seiten);

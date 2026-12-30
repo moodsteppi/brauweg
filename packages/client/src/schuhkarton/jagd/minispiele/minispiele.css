@@ -16,10 +16,10 @@
 .skm[data-zu] .skm-karte, .skm[data-zu] .skm-schleier { animation: none; }
 .skm-schleier { animation: skm-blende 0.35s linear var(--skm-ab, 0s) both; }
 .skm-karte { animation: skm-aufgehen 0.4s cubic-bezier(0.25, 1.15, 0.45, 1) var(--skm-ab, 0s) both; }
-/* Erst sieht man, dass es geschafft ist, dann geht sie zu. Ist sie zu (1 s, FLUG.zurueckAb), fliegt die Kamera zurück. */
+/* Erst sieht man, dass es geschafft ist, dann geht sie zu. Ist sie zu (0,42 s, FLUG.zurueckAb), fliegt die Kamera zurück. */
 .skm[data-stufe='kommt'] { pointer-events: none; }
-.skm[data-stufe='kommt'] .skm-karte { animation: skm-zugehen 0.32s cubic-bezier(0.5, 0, 0.8, 0.4) calc(var(--skm-seit) + 0.7s) both; }
-.skm[data-stufe='kommt'] .skm-schleier { animation: skm-ausblenden 0.32s linear calc(var(--skm-seit) + 0.7s) both; }
+.skm[data-stufe='kommt'] .skm-karte { animation: skm-zugehen 0.2s cubic-bezier(0.5, 0, 0.8, 0.4) calc(var(--skm-seit) + 0.22s) both; }
+.skm[data-stufe='kommt'] .skm-schleier { animation: skm-ausblenden 0.2s linear calc(var(--skm-seit) + 0.22s) both; }
 /* Weggehen: quer in der Ecke neben dem Feld, hochkant darunter. Kommt erst, wenn die Regeln es erlauben (1,5 s). */
 .sk .skm-weg, .sk .skm-weg:hover {
   position: absolute; right: 7px; top: 7px; z-index: 2; box-sizing: border-box; display: grid; place-items: center; width: 42px; height: 42px; min-height: 0; padding: 0; border: 3px solid var(--tinte); border-radius: 50%; background: var(--creme); color: var(--tinte);

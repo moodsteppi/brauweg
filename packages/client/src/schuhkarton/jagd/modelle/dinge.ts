@@ -280,16 +280,16 @@ export function baueDinge({ guete }: Bauart): Dingmodell {
   gruppe.name = 'dinge';
   const teile: Teil[] = DINGE.map((d) => {
     const m = DINGMASS[d.art], ding = k.gelenk(`ding-${d.nr}`), schatten = k.gelenk(`schatten-${d.nr}`), haufen = Array.from({ length: HAUFEN }, (_, i) => k.gelenk(`truemmer-${d.nr}-${i}`));
-    k.an(ding, () => BAU[d.art](k, m, d, ecken, z));
+    k.an(ding, () => k.stueck(() => BAU[d.art](k, m, d, ecken, z)));
     k.an(schatten, () => k.bei(amBoden(0, 0.04, 0), () => k.fleck(m.rund ? FLECK.rund : FLECK.kasten, m.b / 2 + 0.35, m.t / 2 + 0.35, FARBE.tinte, 0.5, 0.5)));
-    haufen.forEach((b, i) => k.an(b, () => TRUEMMER[d.art](k, m, d, z, i)));
+    haufen.forEach((b, i) => k.an(b, () => k.stueck(() => TRUEMMER[d.art](k, m, d, z, i))));
     // Rundes liegt jedes Mal anders, Eckiges nur gewendet: Sonst ragte es weiter hinaus, als es vorher stand.
     return { ding, schatten, haufen, dreh: m.rund ? d.nr * 2.4 : (d.nr % 2) * Math.PI, bild: 'heil', raum: raumBei(d.x, d.z), x: NaN, z: NaN, ruht: false, regung: null, weit: Math.hypot(m.b, m.t) / 2 + 1.8, oben: m.h + WELLE.hoch + 0.2, da: true, wirft: true };
   });
   // Höchstens drei liegen herum, aber welche, weiß vorher niemand.
   const funde = WERKZEUGE.map((art) => {
     const teil = k.gelenk(`werkzeug-${art}`);
-    k.an(teil, () => werkzeugform(k, art));
+    k.an(teil, () => k.stueck(() => werkzeugform(k, art)));
     return { art, teil, ort: null as Punkt3 | null, farbe: 0 as Ausgangfarbe };
   });
   // Von jeder Farbe gibt es nur eines, also auch nur einen Ring.

@@ -5,7 +5,7 @@ import { KAESTEN, KASTENMASS, LACHEN, MOEBEL, type Moebel, type MoebelArt } from
 import type { KastenSicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { amBoden, Bastler, FARBE, FLECK, klemme, lage, type Anstrich, type P2, type Saeule } from '../../modelle/stil-haus';
-import { abteilBei, fusshoehe, HOLZ, kasten, kreis, ROHRTIEFE, rundeck, sichthoehe, SPURFARBEN, type Haus } from './formen';
+import { abteilBei, fusshoehe, HOLZ, kasten, kreis, ROHRTIEFE, rundeck, SCHNITTKANTE, sichthoehe, SOCKELFUELLUNG, SPURFARBEN, type Haus } from './formen';
 import { lose, nachfedern, NACHFEDERN } from './klappern';
 import { RIESENBAU } from './riesenmoebel';
 import { istWeg, Schlossreihe } from './schloesser';
@@ -194,7 +194,9 @@ export function baueMoebel(h: Haus, ecken: number): Presse[] {
     // Alles gleich Hohe in einem Zimmer teilt sich ein Gelenk: Gedrückt wird es ab dem Boden, wo es steht, ist gleich.
     const art = `${fest.name}-${m.y}${schattenlos ? '-schrank' : ''}`;
     if (anteil < 1 && !je.has(art)) { const bone = k.gelenk(`presse-${art}`); je.set(art, bone); pressen.push({ bone, anteil, schattenlos }); }
-    const traeger = anteil < 1 ? je.get(art)! : fest, bau = (): void => k.bei(lage(m.x, fuss, m.z), () => (riese ? riese(k, hier, ecken, oben) : MOEBELBAU[m.art]!(k, hier, ecken, nr)));
+    const traeger = anteil < 1 ? je.get(art)! : fest, alles = (): void => k.bei(lage(m.x, fuss, m.z), () => (riese ? riese(k, hier, ecken, oben) : MOEBELBAU[m.art]!(k, hier, ecken, nr)));
+    // Die Bretter vom Kleiderschrank sind Wände: Sie stehen nicht für sich, und gefüllt sind sie auch.
+    const bau = schattenlos ? (): void => { alles(); k.bei(amBoden(m.x, SOCKELFUELLUNG, m.z), () => k.blatt(kasten(m.b - 0.06, m.t - 0.06), SCHNITTKANTE)); } : (): void => k.stueck(alles);
     if (KIPPELT.has(m.art)) lose(k, traeger, { art: 'steht', ort: { x: m.x, y: fuss, z: m.z }, ...(m.rund ? { weit: m.b * 0.46 } : { weit: m.b / 2, tief: m.t / 2 }), hoch: hier.y, ragt: Math.hypot(m.b, m.t) / 2, klirrt: KLIRRT.has(m.art) }, bau); else k.an(traeger, bau);
   });
   schrankinneres(h);
@@ -229,17 +231,17 @@ export class Kaesten {
       const { k, fest } = abteilBei(h, x, z), deckel = k.gelenk(`kasten-deckel-${nr}`), schluessel = k.gelenk(`kasten-schluessel-${nr}`), tief = KH - 0.12;
       k.an(fest, () => {
         k.bei(amBoden(x, y + 0.03, z), () => k.fleck(FLECK.kasten, KB / 2 + 0.3, KT / 2 + 0.3, FARBE.tinte, 0.5, 0.5));
-        k.bei(lage(x, y, z), () => {
+        k.bei(lage(x, y, z), () => k.stueck(() => {
           k.quader(KB, tief, KT, holz);
           for (const s of [-1, 1]) k.bei(lage(s * KB * 0.36, 0, 0), () => k.quader(0.1, tief + 0.01, KT + 0.02, band));
           k.bei(amBoden(0, tief + 0.008, 0), () => k.blatt(kasten(KB - 0.14, KT - 0.14), { farbe: '#3a2622', linie: 1 }));
-        });
+        }));
       });
       // Der Deckel klappt nach hinten auf, die Schlösser hängen vorn.
-      k.an(deckel, () => k.bei(lage(0, 0, KT / 2), () => {
+      k.an(deckel, () => k.bei(lage(0, 0, KT / 2), () => k.stueck(() => {
         k.quader(KB + 0.04, 0.12, KT + 0.04, holz);
         for (const s of [-1, 1]) k.bei(lage(s * KB * 0.36, 0, 0), () => k.quader(0.1, 0.13, KT + 0.06, band));
-      }));
+      })));
       const reihe = new Schlossreihe(k, `kasten-${nr}`, lage(x, y + KH - 0.14, z + KT / 2 + 0.05), 2, 0.34, 0.8);
       k.an(schluessel, () => schluesselform(k, 0.75));
       return { deckel, schluessel, reihe, offen: 0, ziel: 0, steht: Infinity, heraus: 0, da: null, zustand: null };

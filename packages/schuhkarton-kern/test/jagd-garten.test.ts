@@ -179,7 +179,8 @@ test('auch wenn die Hand beim Ausbruch in der hintersten Ecke des Hauses ist, ho
     // Sie weiß erst nach einem Augenblick Bescheid, und dann läuft sie nur hinterher, statt ihm den Weg abzuschneiden.
     while (f.ort === 'haus' && n++ < GARTENWERTE.nachspiel * TAKT) { if (n > 0.8 * TAKT) zeige(r, f); r.schritt(); if (weit(r.welt.alien.hand, f) < 2) nah++; }
     assert.equal(f.ort, 'frei', d.art);
-    assert.ok(nah >= 2.5 * TAKT, `${d.art}: nur ${nah * DT} s zum Zugreifen, von ${hand.x} ${hand.z}`);
+    // Ein Griff daneben, und noch einer.
+    assert.ok(nah * DT >= 2 * ALIEN.anlauf + ALIEN.fehlgriffPause, `${d.art}: nur ${nah * DT} s zum Zugreifen, von ${hand.x} ${hand.z}`);
   }
 });
 

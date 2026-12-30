@@ -14,9 +14,10 @@ import { LOECHER } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { AusgangArt, Ausgangfarbe, DurchgangSicht, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { amBoden, Bastler, FARBE, FLECK, klemme, lage, schnitt, wuerfel, type Anstrich, type P2, type Saeule } from '../../modelle/stil-haus';
-import { abteilBei, AUSGANGFARBEN, AUSSENWAND, HOLZ, kasten, kreis, LEISTE, NETZFARBEN, SCHNITT, type Abteil, type Haus, type Zufall } from './formen';
+import { abteilBei, AUSGANGFARBEN, AUSSENWAND, HOLZ, kasten, kreis, LEISTE, SCHNITT, type Abteil, type Haus, type Zufall } from './formen';
 import { baueKartonweg } from './karton';
 import { nachfedern, NACHFEDERN } from './klappern';
+import { baueLoch } from './loecher';
 import { fluchtmann, fragezeichen, tafelrahmen, werkzeugtafel } from './schilder';
 import { istWeg, Schlossreihe } from './schloesser';
 
@@ -39,7 +40,8 @@ const R = Math.PI / 2, HALB = AUSSENWAND / 2;
 
 /** Klebezettel auf dem Boden, der Pfeil zeigt zum Durchgang: grün vor den Mauselöchern, hell vor einem Ausgang, der ja schon seine eigene Farbe hat. Bei `dreh` = 0 zeigt er nach −z. */
 export function zettel(k: Bastler, x: number, z: number, dreh: number, zufall: Zufall, y = 0, farbe: string = FARBE.blattgruen): void {
-  k.bei(amBoden(x, y + 0.03, z, dreh + (zufall() - 0.5) * 0.14), () => {
+  // Er liegt auf dem Farbring des Ausgangs, nicht halb darunter.
+  k.bei(amBoden(x, y + 0.05, z, dreh + (zufall() - 0.5) * 0.14), () => {
     k.blatt(schnitt(-0.4, -0.4, 0.4, 0.4, zufall, 0.02), { farbe, muster: 'papier', linie: 1 });
     k.zug([[0, -0.25], [0, 0.25]], FARBE.tinte, 4.4, 0.008);
     k.zug([[-0.2, 0.05], [0, 0.27], [0.2, 0.05]], FARBE.tinte, 4.4, 0.008);
@@ -117,24 +119,10 @@ export class Ausgaenge {
     for (const w of this.wege) for (const b of [...w.frei, ...w.farben, ...w.sperre, ...(w.balken ? [w.balken] : []), ...(w.frage ? [w.frage] : []), ...(w.seil ? [w.seil] : []), ...(w.reihe?.gelenke ?? [])]) if (istWeg(b)) yield b;
   }
 
-  /** Ein Loch im Boden: Die Dielen liegen daneben, eine Leiter schaut heraus. Die Farbe sagt, zu welchem Tunnelnetz es gehört; auf der Karte ist es dieselbe. */
+  /** Ein Loch im Boden, je Tunnelnetz ein anderes (loecher.ts). */
   private loch(h: Haus, d: D, z: Zufall): void {
-    const w = this.wege[d.nr]!, { x, z: zz } = d.a, { k, fest, boden } = abteilBei(h, x, zz), farbe = NETZFARBEN[LOECHER[d.nr]!.netz]!;
-    // Eine Spur höher als alles andere, was flach liegt: Ein Loch darf unter nichts verschwinden.
-    k.an(boden, () => k.bei(amBoden(x, 0.056, zz), () => {
-      // Der breite Rand leuchtet ein wenig, damit man ihn auch im Dunkeln und von der anderen Seite des Zimmers sieht.
-      k.blatt(kreis(1.28, 20), { farbe, muster: 'stift', linie: 1.6, licht: [0.3, 0.55] });
-      k.blatt(kreis(0.92, 16).map(([a, b]): P2 => [a * (1 + (z() - 0.5) * 0.06), b * (1 + (z() - 0.5) * 0.06)]), { farbe: '#2a1f1d', linie: 1.6 }, [], 0.004);
-      k.blatt(kreis(0.6, 12).map(([a, b]): P2 => [a, b - 0.14]), { farbe: '#120c0b' }, [], 0.008);
-    }));
-    k.an(fest, () => {
-      const holm: Anstrich = { ...HOLZ, farbe, linie: 1.1 };
-      k.bei(lage(x, 0, zz - 0.62, 0, 0.12), () => {
-        for (const s of [-1, 1]) k.bei(lage(s * 0.3, 0, 0), () => k.quader(0.1, 0.72, 0.1, holm));
-        k.bei(lage(0, 0.42, 0), () => k.quader(0.6, 0.08, 0.08, holm));
-      });
-    });
-    k.an(w.teile[0]!, () => { for (const s of [-1, 1]) k.bei(lage(0, 0, s * 0.24), () => k.quader(1.8, 0.07, 0.46, { ...HOLZ, farbe: '#e8c894' })); });
+    const w = this.wege[d.nr]!, { x, z: zz } = d.a, abteil = abteilBei(h, x, zz), { k } = abteil;
+    baueLoch(abteil, w.teile[0]!, LOECHER[d.nr]!.netz, { x, z: zz }, z);
     k.an(w.sperre[0]!, () => k.bei(amBoden(x, 0.1, zz), () => kreuz(k, 1.9, 0.9)));
   }
 

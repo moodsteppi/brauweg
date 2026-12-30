@@ -27,10 +27,10 @@ import type { Blick, Spielquelle } from './lage';
 
 /** Ein Zug, bei dem noch nichts danebenging. */
 const HEIL = { patzer: 0, spaet: false };
-let getan: Aktion[], hand: string[], gehuepft: boolean[], gezogen: number, zug: Zug | null, jetzt: Sicht | null, gehoert: Gehoert, uebersicht: boolean, imBild: boolean, blick: NonNullable<Blick['zuschauer']>, geschaut: unknown[], gerappelt: number | null;
+let getan: Aktion[], hand: string[], gehuepft: boolean[], gezogen: number, zug: Zug | null, jetzt: Sicht | null, gehoert: Gehoert, uebersicht: boolean, imBild: boolean, blick: NonNullable<Blick['zuschauer']>, geschaut: unknown[], gerappelt: number | null, hinein: boolean;
 
 function Spiel({ verbunden = true, knackt }: { verbunden?: boolean; knackt?: boolean }): ReactNode {
-  const [quelle] = useState<Spielquelle>(() => ({ sicht: () => jetzt, blick: () => ({ gier: Math.PI, uebersicht, zuschauer: blick }), gehoert: () => gehoert, imBild: () => (imBild ? { x: 0.5, y: 0.5 } : null), zug: () => zug, gerappelt: () => gerappelt }));
+  const [quelle] = useState<Spielquelle>(() => ({ sicht: () => jetzt, blick: () => ({ gier: Math.PI, uebersicht, zuschauer: blick, hinein }), gehoert: () => gehoert, imBild: () => (imBild ? { x: 0.5, y: 0.5 } : null), zug: () => zug, gerappelt: () => gerappelt }));
   return <Anzeige quelle={quelle} verbunden={verbunden} knackt={knackt} tu={(a) => getan.push(a)} springen={(an) => gehuepft.push(an)} onZiehen={() => { gezogen++; }}
     onGreifen={() => hand.push('greifen')} onSchlag={() => hand.push('schlag')} onHorchen={() => hand.push('horchen')} onReparieren={(spiel: SpielArt) => hand.push(spiel)} onUebersicht={(an) => { uebersicht = an; }} onZuschauen={(was) => geschaut.push(was)} onVerlassen={() => undefined} />;
 }
@@ -51,7 +51,7 @@ const hinweise = (): string[] => [...document.querySelectorAll('.skj-hinweis')].
 const knoepfe = (): (string | null)[] => [...document.querySelectorAll('.skj-knoepfe button')].map((e) => e.getAttribute('aria-label') ?? e.querySelector('b')!.textContent);
 
 beforeEach(() => {
-  getan = []; hand = []; gehuepft = []; gezogen = 0; zug = null; gehoert = STILLE; uebersicht = false; imBild = true; blick = { art: 'haus', ziel: null, filmt: false }; geschaut = []; gerappelt = null;
+  hinein = false; getan = []; hand = []; gehuepft = []; gezogen = 0; zug = null; gehoert = STILLE; uebersicht = false; imBild = true; blick = { art: 'haus', ziel: null, filmt: false }; geschaut = []; gerappelt = null;
   localStorage.clear(); vergissVibration(); setzeSprachwahl('de'); vi.useFakeTimers();
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
@@ -247,6 +247,14 @@ describe('Mensch', () => {
     expect([getan, gehuepft]).toEqual([[], []]);
     for (const f of enden) f();
     vergissGeraet();
+  });
+  it('liegt der Schuhkarton in Wurfrichtung, heißt der Knopf „Rein!“ statt „Werfen“', () => {
+    const wurf = (): (string | undefined)[] => ['werfen', 'hinein'].map((art) => document.querySelector(`.skj-${art}`)?.textContent ?? undefined);
+    zeige('alienTraegt'); expect(wurf()).toEqual([de['schuhkarton.jagd.werfen'], undefined]);
+    hinein = true; spaeter(() => undefined); expect(wurf()).toEqual([undefined, de['schuhkarton.jagd.hinein']]);
+    fireEvent.pointerDown(document.querySelector('.skj-hinein')!); expect(hand).toEqual(['schlag']);
+    // Mit leerer Hand schlägt derselbe Knopf.
+    spaeter((s) => { s.alien.traegt = null; }); expect(wurf()).toEqual([undefined, undefined]);
   });
   it('das Alien sieht am Knopf dasselbe: wie weit sich der in seiner Hand schon losgezappelt hat; ab der Hälfte warnt es der Hinweis', () => {
     const voll = (): number => document.querySelectorAll('.skj-greifen .skj-stuecke [data-voll]').length;

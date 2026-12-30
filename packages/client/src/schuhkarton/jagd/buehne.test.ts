@@ -247,7 +247,7 @@ describe('Freiblick', () => {
     // Einmal, auch wenn beide Rollen dasselbe Modell herrichten.
     expect(stoff.customProgramCacheKey().match(/\|frei/g)).toHaveLength(1);
     expect(stoff.customProgramCacheKey()).not.toBe(vorher);
-    const s = { uniforms: {} as Record<string, { value: { w: number; x: number } }>, fragmentShader: 'void main() {}' };
+    const s = { uniforms: {} as Record<string, { value: { w: number; x: number } }>, vertexShader: 'void main() {}', fragmentShader: 'void main() {}' };
     stoff.onBeforeCompile(s as never, null as never);
     const k = new PerspectiveCamera(60, 2, 0.1, 100);
     f.stelle(k, { x: 0, y: 0, z: -4 }, 800, 400);
@@ -261,7 +261,7 @@ describe('Freiblick', () => {
     geist.onBeforeCompile = (s, r) => grund.onBeforeCompile(s, r);
     g.add(new Mesh(undefined, grund), new Mesh(undefined, geist));
     f.anwenden(g);
-    const s = { uniforms: {} as Record<string, unknown>, fragmentShader: 'void main() {}' };
+    const s = { uniforms: {} as Record<string, unknown>, vertexShader: 'void main() {}', fragmentShader: 'void main() {}' };
     geist.onBeforeCompile(s as never, null as never);
     expect(s.fragmentShader.match(/uniform vec4 uFreiFigur/g)).toHaveLength(1);
     expect(s.fragmentShader.match(/freierBlick\(\);/g)).toHaveLength(1);

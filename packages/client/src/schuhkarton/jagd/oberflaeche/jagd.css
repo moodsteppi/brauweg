@@ -196,6 +196,8 @@
 .skj-hand .skj-horchen { grid-column: 2; }
 .sk .skj-pause .skj-bild { width: 32px; height: 32px; }
 .skj-pause b { font-size: 13px; font-weight: 900; }
+/* Jetzt geworfen landet er im Schuhkarton. */
+.sk .skj-hand .skj-pause.skj-hinein, .sk .skj-hand .skj-pause.skj-hinein:hover { background: var(--senf); }
 .skj-pause[aria-disabled='true'] > :is(.skj-bild, b) { opacity: 0.4; }
 .sk .skj-pause .skj-ring { inset: -7px; }
 .skj-pause .skj-ring-stand { transition-duration: 0.5s; }

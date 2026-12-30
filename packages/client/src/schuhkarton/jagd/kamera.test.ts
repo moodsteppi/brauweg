@@ -19,7 +19,8 @@ const QUER = 844 / 390, HOCHKANT = 390 / 844;
 /** Handys quer und hochkant, ein kleines, ein Tablet, ein Rechner. */
 const GERAETE: readonly (readonly [string, number])[] = [['quer', QUER], ['hochkant', HOCHKANT], ['klein hochkant', 320 / 568], ['Tablet', 768 / 1024], ['Rechner', 1400 / 900]];
 
-const lage = (m: Partial<Figurenlage> = {}): Figurenlage => ({ x: 8, y: 0, z: 14, winkel: 0, tempo: 0, ...m });
+/** Mitten im Flur: Ringsum steht nichts, was die Kamera aufhielte. */
+const lage = (m: Partial<Figurenlage> = {}): Figurenlage => ({ x: 47, y: 0, z: 14, winkel: 0, tempo: 0, ...m });
 const laufe = (k: Menschkamera, s: number, f: (t: number) => Partial<Figurenlage>, seiten = QUER) => {
   let b = k.bild(0, lage(f(0)), seiten);
   for (let t = 0; t < s; t += DT) b = k.bild(DT, lage(f(t)), seiten);
@@ -118,12 +119,12 @@ describe('Kamera des Menschen', () => {
     for (let gier = -3; gier < 3.1; gier += 0.5) {
       const k = new Menschkamera();
       k.neu(gier);
-      const b = laufe(k, 1, () => ({ winkel: gier }), seiten), vor = (m: number) => ({ x: 8 + Math.sin(gier) * m, y: 0, z: 14 + Math.cos(gier) * m });
+      const b = laufe(k, 1, () => ({ winkel: gier }), seiten), vor = (m: number) => ({ x: 47 + Math.sin(gier) * m, y: 0, z: 14 + Math.cos(gier) * m });
       expect(b.figurZeigen).toBe(true);
       // Schräg von hinten oben: weder waagerecht noch senkrecht auf die Haare.
       expect(b.neigung).toBeGreaterThan(0.3);
       expect(b.neigung).toBeLessThan(0.8);
-      for (const p of [{ x: 8, y: 1.1, z: 14 }, vor(0), vor(2), vor(5)]) {
+      for (const p of [{ x: 47, y: 1.1, z: 14 }, vor(0), vor(2), vor(5)]) {
         const q = imBild(b, seiten, p);
         expect(q.vorn).toBe(true);
         expect(Math.max(Math.abs(q.x), Math.abs(q.y))).toBeLessThan(1);
@@ -169,7 +170,7 @@ describe('Kamera des Menschen', () => {
       return b;
     };
     /** Rundum, zehn Meter weg. Die Figur steht bei 8/14 und schaut nach +z. */
-    const bei = (w: number, kraft = 1) => ({ x: 8 + Math.sin(w) * 10, z: 14 + Math.cos(w) * 10, kraft });
+    const bei = (w: number, kraft = 1) => ({ x: 47 + Math.sin(w) * 10, z: 14 + Math.cos(w) * 10, kraft });
 
     it.each([-3, -1.6, -0.6, 0.6, 1.6, 3])('wer steht, dessen Blick geht sacht zu ihm hin, auch ganz herum: %f', (w) => {
       const k = new Menschkamera(), eins = mit(k, 0.5, bei(w)).gier;
@@ -187,7 +188,7 @@ describe('Kamera des Menschen', () => {
       expect(Math.abs(k.gier)).toBeLessThan(1e-9);
       expect(b.gier * Math.sign(w)).toBeGreaterThan(0.15); expect(b.gier * Math.sign(w)).toBeLessThan(0.4);
       // Die Figur bleibt dabei in der Mitte: Die Kamera kreist um sie und schaut nicht an ihr vorbei.
-      expect(imBild(b, QUER, { x: 8, y: 0.6, z: 14 }).x).toBeCloseTo(0, 5);
+      expect(imBild(b, QUER, { x: 47, y: 0.6, z: 14 }).x).toBeCloseTo(0, 5);
       expect(Math.abs(mit(k, 3, null, lauf).gier)).toBeLessThan(0.01);
     });
     it('wer den Blick wegzieht, hat Vorrang, und nichts springt dabei', () => {
@@ -251,9 +252,9 @@ describe('Kamera des Menschen', () => {
   it('liegt quer die Karte rechts, steht die Figur links daneben; danach ist alles wie vorher', () => {
     for (const [breite, hoehe, karte] of [[640, 360, 282], [844, 390, 448], [667, 375, 295]] as const) {
       const k = new Menschkamera(), seiten = breite / hoehe, vorher = laufe(k, 1, () => ({}), seiten);
-      expect(imBild(vorher, seiten, { x: 8, y: 0.6, z: 14 }).x).toBeCloseTo(0, 5);
+      expect(imBild(vorher, seiten, { x: 47, y: 0.6, z: 14 }).x).toBeCloseTo(0, 5);
       k.platz = karte / breite;
-      const b = laufe(k, 1, () => ({}), seiten), x = ((imBild(b, seiten, { x: 8, y: 0.6, z: 14 }).x + 1) / 2) * breite;
+      const b = laufe(k, 1, () => ({}), seiten), x = ((imBild(b, seiten, { x: 47, y: 0.6, z: 14 }).x + 1) / 2) * breite;
       expect(x).toBeLessThan(karte - 40); expect(x).toBeGreaterThan(karte - 130);
       // Stick und Karte des Hauses richten sich weiter danach, wohin man gelaufen ist.
       expect(k.gier).toBe(vorher.gier); expect(weit(b.ort, vorher.ort)).toBeLessThan(1e-9);
@@ -274,7 +275,7 @@ describe('Kamera des Menschen', () => {
     for (const [name, seiten] of GERAETE) {
       const k = new Menschkamera();
       k.drehe(0, -400);
-      const b = laufe(k, 1, () => ({}), seiten), scheitel = imBild(b, seiten, { x: 8, y: 11, z: 14 + 13 }), fuss = imBild(b, seiten, { x: 8, y: 0.3, z: 14 });
+      const b = laufe(k, 1, () => ({}), seiten), scheitel = imBild(b, seiten, { x: 47, y: 11, z: 14 + 13 }), fuss = imBild(b, seiten, { x: 47, y: 0.3, z: 14 });
       expect(scheitel.y, name).toBeLessThan(1);
       expect(fuss.y, name).toBeGreaterThan(-0.9);
     }
@@ -282,7 +283,7 @@ describe('Kamera des Menschen', () => {
 
   it('im Kriechgang bleibt die Figur im Bild, obwohl sie unter dem Boden ist', () => {
     for (const [, seiten] of GERAETE) {
-      const b = laufe(new Menschkamera(), 1, () => ({ y: -0.9 }), seiten), q = imBild(b, seiten, { x: 8, y: -0.5, z: 14 });
+      const b = laufe(new Menschkamera(), 1, () => ({ y: -0.9 }), seiten), q = imBild(b, seiten, { x: 47, y: -0.5, z: 14 });
       expect(Math.max(Math.abs(q.x), Math.abs(q.y))).toBeLessThan(0.8);
     }
   });
@@ -298,10 +299,10 @@ describe('Kamera des Menschen', () => {
 
   it('gleitet hinterher; nur wer plötzlich woanders steht, bekommt sofort das neue Bild', () => {
     const k = new Menschkamera(), a = laufe(k, 1, () => ({})).ort;
-    const nah = k.bild(DT, lage({ x: 10 }), QUER).ort;
+    const nah = k.bild(DT, lage({ x: 49 }), QUER).ort;
     expect(nah.x - a.x).toBeGreaterThan(0.1);
     expect(nah.x - a.x).toBeLessThan(1);
-    expect(k.bild(DT, lage({ x: 22, z: 5 }), QUER).ort.x).toBeCloseTo(22, 5);
+    expect(k.bild(DT, lage({ x: 60, z: 17 }), QUER).ort.x).toBeCloseTo(60, 5);
   });
 
   const FEST = festmacher()(HAUSSTAND);

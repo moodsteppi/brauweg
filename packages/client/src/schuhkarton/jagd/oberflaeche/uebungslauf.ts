@@ -5,7 +5,7 @@
  * Gerechnet wird mit der Runde aus dem Kern: Was hier klappt, klappt auch im Spiel. Den anderen (die Hand oder den Menschen) führt ein festes Drehbuch. Es darf
  * die Welt dafür zurechtrücken (Pausen kürzen, jemanden hinsetzen), aber nie an den Regeln drehen. Hängen bleiben kann man nirgends: Was misslingt, beginnt von vorn.
  */
-import { ABLAGEN, AUSGAENGE, DINGE, KAESTEN, STATIONEN, STREICHE, WERKZEUG_FUER, imKarton } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { ABLAGEN, AUSGAENGE, DINGE, KAESTEN, KARTON, STATIONEN, STREICHE, WERKZEUG_FUER, bisKarton, imKarton } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import { wellenweite } from '@brauweg/schuhkarton-kern/jagd/horchen';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
@@ -32,17 +32,31 @@ const weit = (a: Punkt, b: Punkt): number => Math.hypot(a.x - b.x, a.z - b.z);
 const amAusgang = <T extends Punkt>(orte: readonly T[]): T => orte.reduce((a, b) => (weit(b, AUSGANG.a) < weit(a, AUSGANG.a) ? b : a));
 const KASTEN = amAusgang(KAESTEN.filter((k) => k.y === 0)), ABLAGE = amAusgang(ABLAGEN.filter((a) => a.y === 0));
 const STREICH = amAusgang(STREICHE), SCHUH = DINGE.find((d) => d.art === 'schuh')!;
-/** Hier wartet die Hand, hier hält sie den, den sie hat, und von hier horcht sie: weit genug weg, dass man die Welle kommen sieht. */
+/** Hier wartet die Hand, hier beginnt, wer eine spätere Aufgabe probt, und von hier horcht sie: weit genug weg, dass man die Welle kommen sieht. */
 const RUHE: Punkt = { x: 31, z: 26 }, FREI: Punkt = { x: 17.8, z: 35.4 }, HORCHPLATZ: Punkt = { x: 32, z: 44 };
-/** Hier beginnt die Hand des Alien, und hier dreht der Mensch seine Runden, im Dunkeln, bis es ihn hört. */
-const HANDSTART: Punkt = { x: 11, z: 33 }, RUNDEN: Punkt = { x: 25, z: 42 }, LIEGT: Punkt = { x: 17.8, z: 41 };
+/** So weit neben dem Schuhkarton hält die Hand den, den sie hat. */
+const NEBEN_KARTON = 2.6;
+/**
+ * Wohin sie ihn hebt: gerade weg vom Schuhkarton, nach der Seite, auf der sie ihn gepackt hat. Quer darüber ließe sie ihn hineinfallen, wie im Spiel, und die
+ * Aufgabe danach schickte ihn in den Schuh, während er drinnen säße.
+ */
+function nebenKarton({ x, z }: Punkt, um = NEBEN_KARTON): Punkt {
+  const west = KARTON.x0 - x, ost = x - KARTON.x1, nord = KARTON.z0 - z, sued = z - KARTON.z1, am = Math.max(west, ost, nord, sued);
+  if (am >= um) return { x, z };
+  return am === west ? { x: KARTON.x0 - um, z } : am === nord ? { x, z: KARTON.z0 - um } : am === sued ? { x, z: KARTON.z1 + um } : { x: KARTON.x1 + um, z };
+}
+/**
+ * Hier beginnt die Hand des Alien, und hier dreht der Mensch seine Runden, im Dunkeln, bis es ihn hört. Dort muss rundherum freier Boden sein: Bis 30.12.2026 lief
+ * er halb im Sofa und neben einem Loch, und fiel er hinein, bekam ihn die Hand nie zu fassen.
+ */
+const HANDSTART: Punkt = { x: 11, z: 33 }, RUNDEN: Punkt = { x: 25, z: 24.5 }, LIEGT: Punkt = { x: 17.8, z: 41 };
 /** Unter eines davon kriecht er, unter das erste, das noch steht. */
 const UNTERSCHLUPF = [DINGE.find((d) => d.art === 'hocker')!, ...DINGE.filter((d) => d.art === 'tablett' || d.art === 'klorolle' || d.art === 'busch')];
 /** Was das Alien am Ende repariert. */
 const PANNE: SpielArt = 'teller';
 
-/** Sekunden: so lange liegt man im Versteck, so lange jagt die Hand einen höchstens, so lange steht ein Zuruf, so lange nach dem Aufruf horcht es, so selten muss man auf eine Pause warten. */
-const VERSTECKT = 1.2, JAGT_HOECHSTENS = 20, ZURUF = 2, VOR_DEM_HORCHEN = 1.8, PAUSE = 1.5;
+/** Sekunden: so lange liegt man im Versteck, so lange sucht die Hand einen höchstens, so weit zielt sie voraus, so lange steht ein Zuruf, so lange nach dem Aufruf horcht es, so selten muss man auf eine Pause warten. */
+const VERSTECKT = 1.2, JAGT_HOECHSTENS = 20, VORHALT = 0.25, ZURUF = 2, VOR_DEM_HORCHEN = 1.8, PAUSE = 1.5;
 
 interface Schritt {
   beginn?: () => void;
@@ -181,7 +195,7 @@ export class Uebungsrunde {
 
   private fuerMensch(): Record<(typeof MENSCH_AUFGABEN)[number], Schritt> {
     const { welt, runde } = this, a = welt.alien, m = this.mensch;
-    let gehalten = false, welle: 'wartet' | 'laeuft' = 'wartet', ab = 0, gehoert = false;
+    let gehalten: Punkt | null = null, welle: 'wartet' | 'laeuft' = 'wartet', ab = 0, gehoert = false;
     /** Nach dem Streich läuft es hin und räumt auf, bis die Übung vorbei ist. */
     const raeumtAuf = (): void => {
       if (a.pflicht) { if (a.pflicht.stufe === 'weg') a.pflicht.seit = welt.zeit; return; }
@@ -195,14 +209,19 @@ export class Uebungsrunde {
       hinaus: { satz: () => (m.gang?.zug ? 'ziehen' : 'hinaus'), fuehre: () => this.hand(RUHE), geschafft: () => !imKarton(m) && !m.gang && m.amBoden && m.y < 1 },
       zappeln: {
         ton: 'gross',
+        beginn: () => { gehalten = null; },
         fuehre: () => {
-          if (a.traegt) { gehalten = true; this.hand(FREI); return; }
+          if (a.traegt) { gehalten ??= nebenKarton(a.hand); this.hand(gehalten); return; }
           if (gehalten) return;
-          this.hand(m);
-          if (weit(a.hand, m) < ALIEN.griffWeite / 2 && welt.zeit > m.unangreifbarBis && !a.anlauf) runde.handeln(0, { art: 'greifen', x: m.x, z: m.z });
+          // Dorthin, wo er gleich ist: Wer wegläuft, liefe sonst immer gerade noch aus dem Kreis. Und nie über den Schuhkarton, dort fiele er gleich wieder hinein; an seiner Wand reicht der Kreis auch von etwas weiter außen.
+          const hin = nebenKarton({ x: m.x + m.vx * VORHALT, z: m.z + m.vz * VORHALT }, ALIEN.griffWeite * 0.7);
+          this.hand(hin);
+          if (weit(a.hand, hin) < ALIEN.griffWeite / 2 && bisKarton(a.hand) > 0 && welt.zeit > m.unangreifbarBis && !a.anlauf) runde.handeln(0, { art: 'greifen', ...hin });
         },
-        // Wer sich zu gut versteckt, hat hier nichts mehr zu lernen.
-        geschafft: () => (gehalten ? !a.traegt && m.amBoden : this.laeuftSeit > JAGT_HOECHSTENS),
+        // Wer sich so gut versteckt, hat hier nichts mehr zu lernen. Jeden anderen packt sie, vorher geht es nicht weiter.
+        geschafft: () => (gehalten ? !a.traegt && m.amBoden && !imKarton(m) : this.laeuftSeit > JAGT_HOECHSTENS && (m.verdeckt || untenDrin(m.y))),
+        // Saß er am Ende doch wieder drin, klettert er noch einmal hinaus.
+        zurueck: () => !a.traegt && m.amBoden && imKarton(m),
         satz: () => (a.traegt ? 'zappeln' : 'handKommt'),
       },
       verstecken: {
@@ -244,7 +263,7 @@ export class Uebungsrunde {
     const entwischt = (): boolean => !a.traegt && m.zustand !== 'zappelt' && !imKarton(m);
     return {
       horchen: { ton: 'wichtig', beginn: () => { this.setze(RUNDEN); }, fuehre: laeuft, geschafft: () => this.echo() || a.traegt !== null },
-      greifen: { ziel: { art: 'mensch', ort: RUNDEN }, fuehre: laeuft, geschafft: () => a.traegt !== null },
+      greifen: { ziel: { art: 'mensch', ort: RUNDEN }, fuehre: laeuft, geschafft: () => a.traegt !== null || imKarton(m) },
       karton: { fuehre: () => this.haeltFest(), geschafft: () => !a.traegt && imKarton(m), zurueck: entwischt },
       schlagen: {
         ton: 'wichtig', ziel: { art: 'versteck', ort: UNTERSCHLUPF[0]! },
@@ -255,7 +274,8 @@ export class Uebungsrunde {
       benommen: {
         ton: 'gross',
         beginn: () => { if (imKarton(m)) this.setze(LIEGT); if (m.liegt <= 0 && !a.traegt) wirfUm(m, { x: m.x - 1, z: m.z }, 0.3); },
-        fuehre: () => { if (!a.traegt) m.liegt = Math.max(m.liegt, 1); },
+        // Fiel er ihr gleich wieder in den Schuhkarton, liegt er eben noch einmal hier.
+        fuehre: () => { if (a.traegt) return; if (imKarton(m)) this.setze(LIEGT); m.liegt = Math.max(m.liegt, 1); },
         geschafft: () => a.traegt !== null,
       },
       werfen: { ton: 'wichtig', fuehre: () => this.haeltFest(), geschafft: () => !a.traegt && m.zustand === 'geworfen', zurueck: () => !a.traegt && m.zustand !== 'zappelt' },
