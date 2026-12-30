@@ -5,7 +5,7 @@ import { FARBE, SKINFARBE } from '../../farben';
 import { AlienArm, AlienG, MenschG } from '../../oberflaeche/rahmen/Figuren';
 import { AUSGANGFARBEN } from '../modelle/formen';
 import { WerkzeugG } from './Bilder';
-import { Echo, Fangkreis, Fluchtschild, Kaestchen, Karton, Knopfturm, Risse, Schachtelstapel, Schuh, Sterne, TINTE, Wuerfel } from './Kulisse';
+import { Echo, Fangkreis, Fluchtschild, Kaestchen, Karton, Knopfturm, Risse, Schachtelstapel, Schuh, TINTE, Wuerfel } from './Kulisse';
 import { Bildfolge, Bogen, Puppe, Spur, Zacken, Zettel } from './Papier';
 
 const BLAU = AUSGANGFARBEN[0], ALARM = '#e2402f';
@@ -134,7 +134,7 @@ const Fangen: readonly [ReactNode, ReactNode, ReactNode, ReactNode] = [
   <ImZimmer key="4"><Zacken x={242} y={138} r={64} farbe="#f7dc93" /><Puppe><Karton x={242} y={220} b={122} h={62} tief={28}><MenschG id={0} x={0} y={-30} s={0.58} miene="erschrocken" /></Karton></Puppe><Puppe lebt><AlienG x={90} y={148} s={0.76} laune="froh" blick={[9, 2]} /></Puppe></ImZimmer>,
 ];
 
-/* ------------------------------------------------ Alien: horchen und zuschlagen */
+/* ------------------------------------------------ Alien: horchen, zuschlagen, werfen */
 const ImDunkeln = ({ children }: { children: ReactNode }): ReactNode => (
   <>
     <rect width="320" height="240" fill="#2d2b56" /><Bogen d="M120 170V84H214V60H330V170Z" farbe="#37346a" hoch={0} /><Bogen d="M-10 172L140 168L330 173V250H-10Z" farbe="#43407c" />
@@ -145,11 +145,13 @@ const ImDunkeln = ({ children }: { children: ReactNode }): ReactNode => (
 const Welle = ({ r, n }: { r: number; n: number }): ReactNode => (
   <g fill="none" strokeLinecap="round">{Array.from({ length: n }, (_, i) => { const q = r - i * 25, quer = q * 0.62, d = `M${62 + quer} ${146 - q * 0.78}A${q} ${q} 0 0 1 ${62 + quer} ${146 + q * 0.78}`; return <g key={i} opacity={1 - i * 0.2}><path d={d} stroke="#1d1b3c" strokeWidth={16 - i * 2} /><path d={d} stroke={FARBE.senf} strokeWidth={9 - i * 1.5} /></g>; })}</g>
 );
+/** Der Weg, den der Arm beim Ausholen nimmt. */
+const Schwung = ({ d }: { d: string }): ReactNode => <path d={d} fill="none" stroke={FARBE.creme} strokeOpacity="0.75" strokeWidth="6" strokeLinecap="round" />;
 const Horchen: readonly [ReactNode, ReactNode, ReactNode, ReactNode] = [
-  <ImDunkeln key="1"><g className="skj-umriss"><Schuh x={236} y={216} b={132} h={84} /></g><Welle r={112} n={2} /><Puppe lebt><AlienG x={62} y={146} s={0.72} laune="suchend" blick={[10, 0]} /></Puppe></ImDunkeln>,
-  <ImDunkeln key="2"><Welle r={186} n={4} /><Echo x={232} y={214} farbe={SKINFARBE[1]} /><g className="skj-umriss"><Schuh x={236} y={216} b={132} h={84} drin /></g><Puppe lebt><MenschG id={1} x={216} y={212} s={0.56} haltung="zieht" miene="erschrocken" /></Puppe><Puppe><AlienG x={62} y={146} s={0.72} laune="suchend" blick={[10, 2]} /></Puppe></ImDunkeln>,
-  <ImDunkeln key="3"><Zacken x={164} y={168} r={96} farbe={FARBE.senf} n={13} /><Risse x={164} y={218} s={0.95} /><Puppe><Schuh x={168} y={220} b={168} h={30} /></Puppe><Puppe><g transform="rotate(32 264 100)"><MenschG id={1} x={266} y={146} s={0.56} haltung="jubelt" miene="erschrocken" /></g></Puppe><Puppe lebt><AlienArm x={158} y={204} s={1.1} laenge={200} faust /></Puppe></ImDunkeln>,
-  <ImDunkeln key="4"><Bogen d="M150 206Q152 184 226 183T304 206Q300 228 226 229T150 206Z" farbe="#5a57a0" hoch={0} /><Puppe><g transform="translate(186 206) scale(-1 1) rotate(-86)"><MenschG id={1} s={0.56} haltung="steht" miene="ruhig" /></g></Puppe><Puppe lebt><Sterne x={246} y={150} /></Puppe><Puppe><AlienG x={74} y={146} s={0.72} laune="froh" blick={[10, 6]} /></Puppe></ImDunkeln>,
+  <ImDunkeln key="1"><Welle r={186} n={4} /><Echo x={232} y={214} farbe={SKINFARBE[1]} /><g className="skj-umriss"><Schuh x={236} y={216} b={132} h={84} drin /></g><Puppe lebt><MenschG id={1} x={216} y={212} s={0.56} haltung="zieht" miene="erschrocken" /></Puppe><Puppe><AlienG x={62} y={146} s={0.72} laune="suchend" blick={[10, 2]} /></Puppe></ImDunkeln>,
+  <ImDunkeln key="2"><Zacken x={164} y={168} r={96} farbe={FARBE.senf} n={13} /><Risse x={164} y={218} s={0.95} /><Puppe><Schuh x={168} y={220} b={168} h={30} /></Puppe><Puppe><g transform="rotate(32 264 100)"><MenschG id={1} x={266} y={146} s={0.56} haltung="jubelt" miene="erschrocken" /></g></Puppe><Puppe lebt><AlienArm x={158} y={204} s={1.1} laenge={200} faust /></Puppe></ImDunkeln>,
+  <ImDunkeln key="3"><Schwung d="M250 74Q214 26 150 30M238 108Q212 66 164 62" /><Puppe lebt><g transform="rotate(30 200 -70)"><g transform="rotate(12 200 120)"><MenschG id={1} x={200} y={208} s={0.6} haltung="steht" miene="erschrocken" /></g><AlienArm x={200} y={128} s={0.95} laenge={260} /></g></Puppe></ImDunkeln>,
+  <ImDunkeln key="4"><Zacken x={232} y={150} r={66} farbe={FARBE.senf} n={12} /><Spur d="M104 92Q148 58 196 112" /><Puppe><g transform="rotate(20 40 -70)"><AlienArm x={96} y={84} s={0.95} laenge={260} /></g></Puppe><Puppe lebt><g transform="rotate(118 232 150)"><MenschG id={1} x={232} y={186} s={0.6} haltung="jubelt" miene="erschrocken" /></g></Puppe></ImDunkeln>,
 ];
 
 /* ------------------------------------------------ Alien: keinen entkommen lassen */
