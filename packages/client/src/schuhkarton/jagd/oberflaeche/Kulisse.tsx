@@ -74,13 +74,6 @@ export const Echo = ({ x, y, farbe, className }: { x: number; y: number; farbe: 
   <g transform={`translate(${x} ${y})`} fill="none" className={className}>{[42, 76].map((r) => <g key={r}><ellipse rx={r} ry={r * 0.32} {...TINTE} strokeWidth="13" /><ellipse rx={r} ry={r * 0.32} stroke={farbe} strokeWidth="8" /></g>)}</g>
 );
 
-/** Sterne über dem Kopf von jemandem, der benommen daliegt. */
-export const Sterne = ({ x, y, className }: { x: number; y: number; className?: string }): ReactNode => (
-  <g transform={`translate(${x} ${y})`}>
-    <g className={className} fill={FARBE.senf} {...TINTE}>{[[-26, 2], [0, -10], [26, 2]].map(([a, b]) => <path key={a} transform={`translate(${a} ${b})`} d="m0 -11 3 8 8 1-6 5 2 8-7-5-7 5 2-8-6-5 8-1Z" />)}</g>
-  </g>
-);
-
 /** Das Kästchen mit Schloss, Mitte unten bei (x, y). Mit `auf` klappt der Deckel hoch, und der Schlüssel schwebt heraus, wenn er nicht schon draußen ist (`leer`). */
 export const Kaestchen = ({ x, y, s = 1, auf = false, leer = false }: { x: number; y: number; s?: number; auf?: boolean; leer?: boolean }): ReactNode => (
   <g transform={`translate(${x} ${y}) scale(${s})`}>

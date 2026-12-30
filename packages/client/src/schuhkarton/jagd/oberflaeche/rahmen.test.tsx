@@ -35,6 +35,8 @@ describe('Anleitung', () => {
       const satz = b.querySelector('p')!.textContent!;
       expect(satz).not.toContain('schuhkarton.'); expect(satz.split(/\s+/).length, satz).toBeLessThanOrEqual(12);
     }
+    // Die drei Griffe des Aliens gehören alle hinein, auch das Werfen.
+    if (rolle === 'alien') expect(bilder[1]!.textContent).toMatch(/Horchen.*zuschlagen.*werfen|Listen.*hit.*throw/);
     // Zuletzt, worauf es ankommt: der Weg hinaus, für das Alien der Weg durch die Mauern davor.
     expect(bilder.at(-1)!.textContent).toMatch(rolle === 'mensch' ? /Sabotage.*Ausgang.*Gartentor|Sabotage.*exit.*gate/i : /Mauern.*Tor|wall.*gate/i);
   });
