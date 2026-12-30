@@ -393,6 +393,7 @@ test('Cup-Buchung: die Laufzeit gibt die Bestätigungspflicht weiter, Vorgabe an
     const party = {
       partyId,
       gameId,
+      module: requireModule(gameId),
       tableId: partyId,
       seats: sitze.map((x) => ({ index: x.seat, accountId: x.accountId, permanentBot: x.bot })),
       leftSeats: new Set<number>(),

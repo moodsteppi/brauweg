@@ -43,7 +43,7 @@ const NAMEN = ['Anna', 'Bert', 'Cara', 'Dirk', 'Emil', 'Fred'];
 
 async function tisch(
   t: Lauf,
-  gameId: 'golf' | 'kegeln' | 'wuerfelglanz' | 'tabro' | 'eiland' | 'bauernskat' | 'maumau',
+  gameId: 'golf' | 'kegeln' | 'wuerfelglanz' | 'tabro' | 'eiland' | 'bauernskat' | 'maumau' | 'wizard',
   menschen: number,
   /** `verbunden`: so viele Konten gelten beim Beginn als verbunden, sonst keines. */
   o: { sitze?: number; runden?: number; optionen?: RuntimeOptions; verbunden?: number } = {},
@@ -476,6 +476,20 @@ test('Bauernskat: geht einer vor der Hälfte der Runden, gibt es keine Cup-Pokal
   assert.equal(x.party.segmentsWritten, 1, 'eine von vier Runden');
   assert.deepEqual(x.ausgaenge, ['abgebrochen']);
   assert.deepEqual(await pokalKonten(x), []);
+});
+
+test('Zauberer: geht der Führende in der letzten Runde, rückt er im Cup trotzdem hinter die Gebliebenen', async (t) => {
+  // Der Zauberer meldet mit der letzten Runde zugleich das Ende der Partie.
+  const x = await tisch(t, 'wizard', 3, { runden: 1 });
+  await x.h.runtime.verlasseLaufendenTisch(x.id, kontoVon(x, 0));
+  x.party.state = { ...(x.party.state as object), scores: { 0: 10_000, 1: 0, 2: 0 } };
+  await spieleOhneSitz(x, 0);
+
+  assert.deepEqual(x.ausgaenge, ['abgeschlossen']);
+  assert.equal(x.party.module.standings(x.party.state).find((st) => st.seat === 0)!.place, 1);
+  assert.deepEqual(await pokalKonten(x), [kontoVon(x, 1), kontoVon(x, 2)].sort());
+  const plaetze = (await x.h.ctx.db.select().from(s.cupPokal)).map((z) => z.platz);
+  assert.ok(plaetze.includes(1) && plaetze.every((p) => p <= 2), `Plätze ${plaetze.join(', ')}`);
 });
 
 test('Mau-Mau zu dritt: geht einer nach der Hälfte, teilen sich die beiden anderen die vorderen Plätze', async (t) => {
