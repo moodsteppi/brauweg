@@ -12,7 +12,7 @@ import { E, HAUS, IM_KARTON, gemeldet, greife, handUeber, raeumeAus, runde, rund
 
 const weit = (a: Punkt, b: Punkt): number => Math.hypot(a.x - b.x, a.z - b.z);
 const wegVon = (nr: number): { dauer: number; klettert: number; tor: number } => {
-  const n = netz(), lage = lagemacher()(runde().welt), karte = sucheWege(n, { start: knotenBei(n, AUSGAENGE[nr]!.b), zu: new Set(), gesperrt: new Set(), hand: null, lage });
+  const n = netz(), lage = lagemacher()(runde().welt), karte = sucheWege(n, { start: knotenBei(n, AUSGAENGE[nr]!.b), zu: new Set(), gesperrt: new Set(), haende: [], lage });
   const [bestes] = GARTENTORE.map((t) => ({ tor: t.nr, ziel: knotenBei(n, { ...tormitte(t), y: 0 }, 2) })).map((t) => ({ ...t, dauer: karte.dauer[t.ziel]! })).sort((a, b) => a.dauer - b.dauer);
   return { dauer: bestes!.dauer, tor: bestes!.tor, klettert: wegNach(karte, bestes!.ziel).filter((w) => HINDERNISSE.some((h) => h.griffig && liegtUeber(h, n.knoten[w.kante.nach]!.x, n.knoten[w.kante.nach]!.z)) && w.kante.art === 'springen').length };
 };

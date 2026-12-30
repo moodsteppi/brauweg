@@ -10,7 +10,7 @@ import { bildhoehe, ebeneVon, type Ebene } from './ebene';
 import type { MenschZustandsname } from '../modelle/mensch';
 import type { Tritt } from '../modelle/mensch/tritte';
 import type { Menschfigur } from './modelle/auswahl';
-import { GLAS, glaslage, GLASPLATZ, GLASZEITEN } from './modelle/glaslage';
+import { GLAESER, GLAS, glaslage, GLASPLATZ, GLASZEITEN } from './modelle/glaslage';
 import { hub, schlupfhaltung, weiseVon } from './schlupf';
 import { AUTO, DOMINO, LASER, zeiten } from './modelle/sabotage/ablauf';
 import { ortVon, type Ablaufbild } from './spielablauf';
@@ -82,7 +82,7 @@ export class Figuren {
       this.gruppe.add(gruppe);
       horche((t) => { if (this.geht) beiTritt?.(t, this.geht, gruppe.position.y); });
     }
-    for (const id of [0, 1, 2, 3, 4] as const) this.liste.set(id, { modell: modelle.get(id)!, da: false, ...VERGESSEN, imGlas: null, skin: id });
+    for (const id of GLAESER) this.liste.set(id, { modell: modelle.get(id)!, da: false, ...VERGESSEN, imGlas: null, skin: id });
   }
 
   /**

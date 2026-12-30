@@ -54,6 +54,7 @@ export interface JagdLage {
 
 /** Was der Klang aus der Sicht braucht. Eine ganze Sicht passt darauf. */
 export interface JagdKlangSicht {
+  /** Beim Menschen erst, wenn alle Aliens weg sind (`pflichtFuer`). */
   alien: { pflicht: Pick<PflichtSicht, 'stufe' | 'spiel'> | null };
   /** Was die Sabotagen gerade machen; ohne die beiden ist keine im Gang. */
   zeit?: number;

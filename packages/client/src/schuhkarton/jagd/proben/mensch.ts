@@ -1,5 +1,5 @@
 /**
- * Probeseite der sechs Menschenfiguren. Ohne Schalter zum Anfassen, mit `?bild=` als Standbild:
+ * Probeseite der acht Menschenfiguren. Ohne Schalter zum Anfassen, mit `?bild=` als Standbild:
  *
  *   ?bild=alle              alle nebeneinander, von vorn, von der Seite, von hinten und von oben
  *   ?bild=<zustand>         vier Bilder des Ablaufs: schräg von vorn, von oben, von hinten
@@ -263,7 +263,7 @@ function standbild(name: string): void {
     }
   } else if (name === 'fern') {
     // Jeder tut etwas anderes, wie im Spiel; so sieht man, ob Farbe und Umriss reichen.
-    const wer: readonly (readonly [Zustandsname, number, number, number])[] = [['laufen', -2.2, 0.4, 2.2], ['kriecht', 0.2, 1.2, -0.9], ['zappeln', 2.3, -0.6, 0.6], ['laufen', -1.2, -1.9, 0.5], ['stehen', 1, 2.7, -0.4], ['laufen', 2.6, 2.1, -2.4]];
+    const wer: readonly (readonly [Zustandsname, number, number, number])[] = [['laufen', -2.2, 0.4, 2.2], ['kriecht', 0.2, 1.2, -0.9], ['zappeln', 2.3, -0.6, 0.6], ['laufen', -1.2, -1.9, 0.5], ['stehen', 1, 2.7, -0.4], ['laufen', 2.6, 2.1, -2.4], ['laufen', -2.9, 2.5, 1.2], ['stehen', 0.9, -2.7, 0.3]];
     plaetze.forEach((p, i) => {
       const [z, x, tiefe, gier] = wer[i]!;
       p.traeger.position.set(x, 0, tiefe);

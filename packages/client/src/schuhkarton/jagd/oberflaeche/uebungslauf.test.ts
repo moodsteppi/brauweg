@@ -142,14 +142,14 @@ describe('Übung im echten Haus: Alien', () => {
     const v = alien(new Uebungsrunde('alien'));
     expect(v.aufgaben).toEqual([...ALIEN_AUFGABEN]);
     expect(v.sekunden - v.dauer.panne!).toBeLessThan(40);
-    const { u } = v, a = u.runde.welt.alien;
+    const { u } = v, w = u.runde.welt, a = w.alien;
     u.tu({ art: 'hand', ...stelle('teller') }); warte(u, 6);
     u.tu({ art: 'reparieren', spiel: 'teller' }); warte(u, 1);
     expect(a.pflicht?.spiel).toBe('teller');
     // Mittendrin aufgehört: Es liegt noch da, und die Aufgabe steht noch.
     warte(u, 4); u.tu({ art: 'aufhoeren' }); warte(u, 4);
-    expect([a.pannen.length, u.stand.aufgabe, u.stand.fertig]).toEqual([1, 'panne', false]);
-    a.pannen = []; u.schritt();
+    expect([w.pannen.length, u.stand.aufgabe, u.stand.fertig]).toEqual([1, 'panne', false]);
+    w.pannen = []; u.schritt();
     expect(u.stand.fertig).toBe(true);
   }, 60_000);
   it('lässt es ihn vor dem Schuhkarton fallen, heißt es wieder „Greifen“', () => {

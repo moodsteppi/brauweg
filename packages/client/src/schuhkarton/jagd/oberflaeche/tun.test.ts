@@ -100,7 +100,7 @@ describe('Ein Druck tut, was auf dem Knopf steht', () => {
       const am = (s: Szene): void => { versetze(s.f, { x: STREICHE[nr]!.x, y: 0, z: STREICHE[nr]!.z }); s.welt.alien.pflicht = null; s.welt.zeit = 2 * PANNE.ruhe; };
       return [
         [tat, 'eine Sabotage', am],
-        ['nichts', `${tat}, aber das ist schon kaputt`, (s) => { am(s); s.welt.alien.pannen.push({ spiel: STREICHE[nr]!.spiel, seit: 0 }); }],
+        ['nichts', `${tat}, aber das ist schon kaputt`, (s) => { am(s); s.welt.pannen.push({ spiel: STREICHE[nr]!.spiel, seit: 0 }); }],
       ];
     }),
   ])('%s %s', (soll, _wo, baue) => {

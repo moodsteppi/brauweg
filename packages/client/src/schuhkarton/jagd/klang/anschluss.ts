@@ -11,9 +11,11 @@
  */
 import { festmacher, KARTON, STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { richtungsWinkel } from '@brauweg/schuhkarton-kern/jagd/krach';
+import { aliensIn } from '@brauweg/schuhkarton-kern/jagd/tun';
 import type { EreignisSicht, MenschSicht, Rolle, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { WURF } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { SchuhkartonKlang, type Pult } from '../../klang';
+import { pflichtFuer } from '../oberflaeche/aliens';
 import { klangJagd, type JagdKlang, type JagdLage, type Klangmelder } from '../klang';
 import { bodenAus, landestaerke } from './bildklang';
 import { Bildtakt, wartetAufsBild } from './bildtakt';
@@ -40,8 +42,10 @@ const eigene = (s: Sicht): MenschSicht | undefined => s.menschen.find((m) => m.i
 /** Für Menschen zählt die eigene Figur, für das Alien die nächste, die es sieht. Im Schuhkarton greift die Hand niemanden, dort ist es ruhig. */
 export function lageAus(s: Sicht): JagdLage {
   const ich = eigene(s), drin = new Set(s.stand.filter((m) => m.lage === 'karton').map((m) => m.id));
+  // Vor zwei Aliens zittert ein Mensch wie vor dem näheren; ein Alien hört seine eigene Jagd.
+  const haende = s.ich.rolle === 'alien' ? [s.alien] : aliensIn(s);
   const gejagt = (s.ich.rolle === 'alien' ? s.menschen : ich ? [ich] : []).filter((m) => !drin.has(m.id));
-  const weit = Math.min(...gejagt.map((m) => Math.hypot(m.x - s.alien.hand.x, m.z - s.alien.hand.z)));
+  const weit = Math.min(...gejagt.flatMap((m) => haende.map(({ hand }) => Math.hypot(m.x - hand.x, m.z - hand.z))));
   return {
     naehe: Math.min(1, Math.max(0, (HAND.fern - weit) / (HAND.fern - HAND.nah))),
     // Am Anfang sitzen alle darin, ohne dass etwas passiert ist: Gefangen ist erst, wen die Hand hineingesteckt hat.
@@ -125,7 +129,7 @@ export function verbindeJagdKlang(netz: Jagdquelle, rolle: Rolle, wahl: Anschlus
     if (!s) return;
     // Die Uhr springt zurück: eine neue Runde. Ihre Musik darf wieder spielen.
     if (vorher && s.takt < vorher.takt) { neu(); vorher = null; takt.leeren(); }
-    klang?.sicht(s);
+    klang?.sicht({ zeit: s.zeit, streiche: s.streiche, alien: { pflicht: pflichtFuer(s) } });
     takt.spaetestens(s.zeit);
     if (s.uhr.phase !== 'ende') {
       klang?.lage({ ...lageAus(s), ohr: ohrAus(s, wahl.ohr?.()) });

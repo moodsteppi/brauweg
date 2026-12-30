@@ -15,6 +15,7 @@
 import { DURCHGAENGE, KAESTEN, STATIONEN, STREICHE, drinnen, freieSicht, imKarton, istVerdeckt, untenDrin } from './arena.js';
 import { lauffigurVon } from './bewegung.js';
 import { gedeckt } from './deckung.js';
+import { alsAlien } from './welt.js';
 import type {
   Stelle,
   Alien, AlienGeste, AlienSicht, DingStand, DurchgangSicht, Ereignis, EreignisInhalt, EreignisSicht, KastenSicht, Knackaufgabe, KnackSicht, Mensch, MenschSicht, MenschStand, PflichtSicht,
@@ -37,8 +38,8 @@ const AUCH_WEG: ReadonlySet<EreignisInhalt['art']> = new Set<EreignisInhalt['art
   'panne', 'behoben', 'alienGeht', 'alienKommt', 'alienDa', 'spielZug', 'spielFertig', 'ausbruch', 'entkommen', 'endspurt', 'ende',
 ]);
 
-/** Ein Ereignis und ob das Alien die Stelle in diesem Augenblick nicht sah. */
-export interface Gemerkt { ereignis: Ereignis; verborgen: boolean }
+/** Ein Ereignis und, je Alien, ob es die Stelle in diesem Augenblick nicht sah. */
+export interface Gemerkt { ereignis: Ereignis; verborgen: readonly boolean[] }
 
 /** Tausendstel reichen dem Auge und halten die Nachricht kurz. */
 const r3 = (v: number): number => Math.round(v * 1000) / 1000 || 0;
@@ -47,8 +48,8 @@ const p3 = (p: Punkt3): Punkt3 => ({ x: r3(p.x), y: r3(p.y), z: r3(p.z) });
 /** Das Alien repariert gerade etwas: Es sieht nichts vom Haus, und seine Hand tut nichts. */
 export const istWeg = ({ alien }: Pick<Welt, 'alien'>): boolean => alien.pflicht !== null;
 /** Liegt die Stelle im Licht um die Hand, ohne Mauer oder hohes Möbel dazwischen? Im Garten ist es überall hell, dort deckt nur ein Baum. */
-export const siehtStelle = ({ alien, alien: { hand } }: Pick<Welt, 'alien'>, p: Punkt & { y?: number }): boolean =>
-  alien.pflicht === null && (!drinnen(p) || (Math.hypot(p.x - hand.x, p.z - hand.z) <= lichtWeite(alien.pannen) && freieSicht(hand, p))) && !gedeckt(hand, p);
+export const siehtStelle = ({ alien, alien: { hand }, pannen }: Pick<Welt, 'alien' | 'pannen'>, p: Punkt & { y?: number }): boolean =>
+  alien.pflicht === null && (!drinnen(p) || (Math.hypot(p.x - hand.x, p.z - hand.z) <= lichtWeite(pannen) && freieSicht(hand, p))) && !gedeckt(hand, p);
 /** In der Hand und im Schuhkarton sieht das Alien jeden, auch im Dunkeln. */
 export const siehtMensch = (welt: Welt, f: Mensch): boolean =>
   !istWeg(welt) && (imKarton(f) || f.zustand === 'zappelt' || (!f.verdeckt && siehtStelle(welt, f)));
@@ -59,7 +60,7 @@ function menschSicht(welt: Welt, f: Mensch, alien: boolean): MenschSicht {
     gang: f.gang?.nr ?? null, schlupf: f.schlupf && { ding: f.schlupf.ding, raus: f.schlupf.raus }, zappeln: r3(f.zappeln), blinkt: welt.zeit < f.unangreifbarBis,
   };
   // Gedeckt sagt nichts darüber, wo die Hand ist, was sie nicht ohnehin sähen: Menschen sehen sie immer.
-  if (!alien) sicht.geheim = { verdeckt: f.verdeckt, gedeckt: !f.verdeckt && !imKarton(f) && gedeckt(welt.alien.hand, f) };
+  if (!alien) sicht.geheim = { verdeckt: f.verdeckt, gedeckt: !f.verdeckt && !imKarton(f) && welt.aliens.every((a) => gedeckt(a.hand, f)) };
   if (f.zustand === 'geworfen') sicht.liegt = r3(f.liegt);
   return sicht;
 }
@@ -124,10 +125,10 @@ function pflichtSicht(welt: Welt, alien: boolean): PflichtSicht | null {
 
 function alienSicht(welt: Welt, alien: boolean): AlienSicht {
   const a = welt.alien, pflicht = pflichtSicht(welt, alien), eigen = { griffPause: r3(a.griffPause), schlagPause: r3(a.schlagPause), horchPause: r3(a.horchPause) };
-  const pannen = a.pannen.map((p) => ({ spiel: p.spiel, seit: r3(p.seit) }));
-  if (alien && a.pflicht) return { hand: { ...STATIONEN[a.pflicht.spiel], y: ALIEN.schweben }, geste: gesteVon(welt), greift: false, anlauf: null, traegt: null, haelt: null, schlag: null, horcht: null, pannen, pflicht, eigen };
+  const pannen = welt.pannen.map((p) => ({ spiel: p.spiel, seit: r3(p.seit) }));
+  if (alien && a.pflicht) return { nr: a.nr, hand: { ...STATIONEN[a.pflicht.spiel], y: ALIEN.schweben }, geste: gesteVon(welt), greift: false, anlauf: null, traegt: null, haelt: null, schlag: null, horcht: null, pannen, pflicht, eigen };
   const sicht: AlienSicht = {
-    hand: p3(a.hand), geste: gesteVon(welt),
+    nr: a.nr, hand: p3(a.hand), geste: gesteVon(welt),
     // Wem der Griff gilt, erfährt nur das Alien: Der Schatten zeigt den anderen genug.
     anlauf: a.anlauf && { ...p3(a.anlauf), seit: r3(a.anlauf.seit), dauer: a.anlauf.dauer, ding: a.anlauf.ding, mensch: alien ? a.anlauf.mensch : null },
     greift: a.anlauf !== null || (a.griff !== null && a.griffPause === 0 && !a.traegt && !a.schlag),
@@ -169,7 +170,7 @@ const dingSicht = (d: DingStand): DingStand => ({ nr: d.nr, x: r3(d.x), z: r3(d.
 function spurenSicht(welt: Welt, alien: boolean): (Spur | null)[] {
   if (!alien) return [...welt.spuren];
   // Im Rauch ist auf dem Boden nichts zu erkennen, und das Wasser spült alles weg.
-  if (istWeg(welt) || welt.alien.pannen.some((p) => STOERT[p.spiel] === 'spurlos')) return welt.spuren.map(() => null);
+  if (istWeg(welt) || welt.pannen.some((p) => STOERT[p.spiel] === 'spurlos')) return welt.spuren.map(() => null);
   return welt.spuren.map((s) => (s && siehtStelle(welt, s) ? s : null));
 }
 
@@ -204,18 +205,21 @@ const knackSicht = (f: Mensch): KnackSicht | null =>
   f.knack && f.tutAn && { ziel: { ...f.tutAn }, aufgabe: knackaufgabe(f.knack.aufgabe), nr: f.knack.nr, gesperrtBis: r3(f.knack.gesperrtBis) };
 
 
-/** Entscheidet beim Melden, ob das Alien die Stelle gerade nicht sehen kann. */
+/** Entscheidet beim Melden, ob das Alien (welt.alien) die Stelle gerade nicht sehen kann. */
 export function istVerborgen(welt: Welt, e: EreignisInhalt): boolean {
   if (istWeg(welt)) return !AUCH_WEG.has(e.art);
   if (EREIGNIS_FUER[e.art] === 'menschen') return true;
   return EREIGNIS_FUER[e.art] === 'werSieht' && 'y' in e && (!siehtStelle(welt, e) || istVerdeckt(e.x, e.y, e.z, welt.dinge));
 }
 /** `weg`: Auch was kurz vor dem Weggehen geschah, kommt dann nicht mehr an, sonst stünde im ersten leeren Bild noch ein Ort. */
-const darfEreignis = (g: Gemerkt, rolle: Rolle, weg: boolean): boolean => {
-  const { art } = g.ereignis;
+const darfEreignis = ({ ereignis: { art, alien }, verborgen }: Gemerkt, rolle: Rolle, weg: boolean, ich: number): boolean => {
   if (rolle === 'mensch') return EREIGNIS_FUER[art] !== 'alien';
-  return !g.verborgen && (!weg || AUCH_WEG.has(art));
+  // Was nur ein Alien angeht, geht auch nur an dieses: sein Zug, sein Krach.
+  if (EREIGNIS_FUER[art] === 'alien' && alien !== undefined && alien !== ich) return false;
+  return !verborgen[ich] && (!weg || AUCH_WEG.has(art));
 };
+/** Vom anderen Alien, während es selbst repariert: nur, wo es ist. Was es dort tut, stünde sonst im Bild, obwohl es dem Haus den Rücken kehrt. */
+const nurOrt = (a: AlienSicht): AlienSicht => ({ ...a, geste: a.pflicht?.stufe ?? 'ruhig', anlauf: null, greift: false, traegt: null, haelt: null, schlag: null, horcht: null });
 function ereignisSicht(e: Ereignis): EreignisSicht {
   const { nr: _nr, ...rest } = e;
   return { ...rest, um: r3(e.um) } as EreignisSicht;
@@ -230,6 +234,7 @@ export interface Sichtangaben {
   zusaetze: readonly { name: string; sicht: Teilsicht | null }[];
 }
 
+/** Gebaut wird aus der Sicht von `welt.alien`: beim Alien es selbst, bei den Menschen das erste. */
 export function baueSicht({ welt, sitze, sitz, ack, ereignisse, zusaetze }: Sichtangaben): Sicht {
   const alien = sitz.rolle === 'alien', weg = alien && istWeg(welt);
   const eigene = welt.menschen.find((f) => f.id === sitz.mensch && f.ort === 'haus');
@@ -257,7 +262,8 @@ export function baueSicht({ welt, sitze, sitz, ack, ereignisse, zusaetze }: Sich
     krater: welt.krater.map((e) => ({ ...p3(e), um: r3(e.um) })),
     spuren: spurenSicht(welt, alien),
     alien: alienSicht(welt, alien),
-    ereignisse: ereignisse.filter((g) => darfEreignis(g, sitz.rolle, weg)).map((g) => ereignisSicht(g.ereignis)),
+    weitere: welt.aliens.filter((a) => a !== welt.alien).map((a) => { const s = alsAlien(welt, a, () => alienSicht(welt, false)); return weg ? nurOrt(s) : s; }),
+    ereignisse: ereignisse.filter((g) => darfEreignis(g, sitz.rolle, weg, welt.alien.nr)).map((g) => ereignisSicht(g.ereignis)),
     ergebnis: welt.ergebnis ? { sieger: welt.ergebnis.sieger, grund: welt.ergebnis.grund } : null,
     zusatz,
   };

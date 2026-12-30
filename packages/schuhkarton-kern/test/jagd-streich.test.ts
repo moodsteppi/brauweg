@@ -16,8 +16,8 @@ function lage(nr = 0): { r: Runde; f: Mensch; tu: () => boolean; hin: (nr: numbe
   handUeber(r, { x: 60, z: 12 });
   hin(nr);
   // Erst die eine Panne von allein, dann die Ruhe danach: Ab hier kommt ihm nur noch ein Streich dazwischen.
-  while (r.welt.alien.pannen.length === 0) r.schritt();
-  r.welt.alien.pannen = [];
+  while (r.welt.pannen.length === 0) r.schritt();
+  r.welt.pannen = [];
   while (!bereit(r)[nr]) r.schritt();
   const tu = (): boolean => r.handeln(1, { art: 'tun' });
   return { r, f, hin, tu, ganz: (n) => { hin(n); assert.equal(tu(), true); bis(r, n, 'trifft'); } };
@@ -25,7 +25,7 @@ function lage(nr = 0): { r: Runde; f: Mensch; tu: () => boolean; hin: (nr: numbe
 /** Spielt weiter, bis die Maschine so weit ist, und einen Takt mehr. */
 const bis = (r: Runde, nr: number, was: 'los' | 'trifft'): void => { const { seit } = r.welt.streiche.at(-1)!; while (r.welt.zeit < seit + STREICH.ablauf[nr]![was] + DT / 2) r.schritt(); };
 const laeuft = (r: Runde, sitz = 1): StreichSicht[] => r.sichtFuer(sitz).streiche;
-const kaputt = (r: Runde): SpielArt[] => r.welt.alien.pannen.map((p) => p.spiel);
+const kaputt = (r: Runde): SpielArt[] => r.welt.pannen.map((p) => p.spiel);
 const bereit = (r: Runde, sitz = 1): boolean[] => streicheAus(r.sichtFuer(sitz)).map((s) => s.bereit);
 
 test('Horcht das Alien, während jemand ansetzt, findet es ihn, auch wenn er sich danach nicht mehr rührt', () => {
@@ -55,7 +55,7 @@ test('wo keiner mehr geht, wissen die Menschen es; das Alien nicht', () => {
   assert.deepEqual([bereit(r), vorbei()], [[false, false, false], [true, false, false]]);
   assert.deepEqual(vorbei(0), [false, false, false]);
   for (let nr = 1; nr < STREICH.jeRunde; nr++) {
-    r.welt.alien.pannen = [];
+    r.welt.pannen = [];
     while (!bereit(r)[nr]) r.schritt();
     ganz(nr);
   }
@@ -106,22 +106,22 @@ test('jede Stelle geht einmal je Runde, und dazwischen hat das Alien lange Ruhe'
   hin(2);
   assert.equal(tu(), false, 'es ist noch etwas kaputt');
   r.schritt();
-  alien.pannen = [];
+  r.welt.pannen = [];
   takte(r, Math.round((PANNE.ruhe - 1) / DT));
   assert.deepEqual([tu(), bereit(r)], [false, [false, false, false]], 'heil, aber noch Ruhe');
-  for (let i = 0; i < 2 / DT; i++) { alien.pannen = []; r.schritt(); }
+  for (let i = 0; i < 2 / DT; i++) { r.welt.pannen = []; r.schritt(); }
   assert.deepEqual(bereit(r), [false, true, true]);
   ganz(2);
-  for (let i = 0; i < (PANNE.ruhe + 1) / DT; i++) { alien.pannen = []; r.schritt(); }
+  for (let i = 0; i < (PANNE.ruhe + 1) / DT; i++) { r.welt.pannen = []; r.schritt(); }
   assert.deepEqual(bereit(r), [false, true, false], 'die dritte Stelle war noch nicht dran');
 });
 
 test('ist etwas kaputt, repariert das Alien gerade oder ist die Runde fast um, geht keiner', () => {
   const { r } = lage(0), { alien, uhr } = r.welt, nein = [false, false, false];
   assert.deepEqual(bereit(r), [true, true, true]);
-  alien.pannen = [{ spiel: 'kessel', seit: 0 }];
+  r.welt.pannen = [{ spiel: 'kessel', seit: 0 }];
   assert.deepEqual(bereit(r), nein);
-  alien.pannen = [];
+  r.welt.pannen = [];
   assert.deepEqual(bereit(r), [true, true, true]);
   uhr.rest = PANNE.keineVorEnde - 1;
   assert.deepEqual(bereit(r), nein);

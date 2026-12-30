@@ -1,7 +1,7 @@
 /**
  * Nach der Runde: ein Siegertreppchen aus Schuhkartons, und mit einem Tipp noch einmal.
  *
- * Auf Platz 1 steht das Gewinnerteam: das Alien, oder bei den Menschen, wer zuerst draußen war. Danach kommt, wer als Nächstes entkommen ist. Wer nicht
+ * Auf Platz 1 steht das Gewinnerteam: das Alien (sind es zwei, stehen sie nebeneinander auf einer Stufe), oder bei den Menschen, wer zuerst draußen war. Danach kommt, wer als Nächstes entkommen ist. Wer nicht
  * entkommen ist oder verloren hat, steht daneben am Boden. Eine Auszeichnung steht unter dem, der sie bekommen hat.
  */
 import type { CSSProperties, ReactNode } from 'react';
@@ -28,7 +28,7 @@ export function auszeichnungen(zusatz: Sicht['zusatz']): { sitz: number; titel: 
 }
 
 type Lage = Sicht['stand'][number]['lage'];
-/** `mensch`: null = das Alien. `platz`: null = steht nicht in der Wertung. */
+/** `mensch`: null = das Alien oder beide. `platz`: null = steht nicht in der Wertung. */
 export interface Platz { mensch: MenschId | null; platz: number | null; lage: Lage | null }
 
 /** Alle in der Reihenfolge, in der sie dastehen. */
@@ -59,27 +59,27 @@ export function Ergebnis({ sicht, gastgeber, onNochmal, onVerlassen }: {
 }): ReactNode {
   const { ergebnis: e, ich, sitze, stand } = sicht, sieger = e?.sieger ?? null;
   const gewonnen = sieger === (ich.rolle === 'alien' ? 'alien' : 'menschen');
-  const grund = e?.grund ?? 'abgebrochen', preise = auszeichnungen(sicht.zusatz), frei = stand.filter((s) => s.lage === 'frei').length;
+  const zwei = sitze.filter((s) => s.rolle === 'alien').length > 1, grund = e?.grund ?? 'abgebrochen', preise = auszeichnungen(sicht.zusatz), frei = stand.filter((s) => s.lage === 'frei').length;
   // Die Mehrheit entscheidet, also steht die Zahl da, sobald es nicht für alle gleich ausging.
   const zahl = frei > 0 && frei < stand.length ? tf('schuhkarton.jagd.ende.zahl', { frei, von: stand.length }) : '';
   const satz = sieger === 'unentschieden' ? t('schuhkarton.jagd.ende.haelfte') : grund === 'geteilt' ? zahl : [t(`schuhkarton.jagd.ende.grund.${grund}`), zahl].filter(Boolean).join(' ');
   const alle = plaetze(sicht), oben = alle.filter((p) => p.platz !== null).slice(0, STUFEN), unten = alle.filter((p) => !oben.includes(p));
 
   const einer = ({ mensch, platz, lage }: Platz, i: number): ReactNode => {
-    const sitz = sitze.find((s) => (mensch === null ? s.rolle === 'alien' : s.mensch === mensch)), stufe = oben.length > i && oben[i]!.mensch === mensch ? platz : null;
+    const leute = sitze.filter((s) => (mensch === null ? s.rolle === 'alien' : s.mensch === mensch)), stufe = oben.length > i && oben[i]!.mensch === mensch ? platz : null;
     return (
-      <li key={mensch ?? 'alien'} data-stufe={stufe ?? undefined} data-lage={lage ?? undefined} data-ich={(sitz && sitz.nr === ich.sitz) || undefined} style={{ '--nr': i } as CSSProperties}>
+      <li key={mensch ?? 'alien'} data-stufe={stufe ?? undefined} data-lage={lage ?? undefined} data-paar={leute.length > 1 || undefined} style={{ '--nr': i } as CSSProperties}>
         <span className="skj-ende-buehne">
           <span className="skj-ende-figur">
             {mensch === null
-              ? <AlienBild laune={sieger === 'alien' ? 'froh' : sieger === 'menschen' ? 'traurig' : 'ruhig'} />
+              ? leute.map((s, nr) => <AlienBild key={s.nr} nr={nr} laune={sieger === 'alien' ? 'froh' : sieger === 'menschen' ? 'traurig' : 'ruhig'} />)
               : <MenschBild id={skinVon(sitze, mensch)} haltung={lage === 'frei' ? 'jubelt' : 'steht'} miene={lage === 'frei' ? 'froh' : lage === 'haus' ? 'ruhig' : 'erschrocken'} />}
           </span>
           {stufe !== null && <i className="skj-stufe">{stufe}</i>}
         </span>
-        <b>{stufe === null && platz !== null && `${platz}. `}{sitz?.name}</b>
-        <span className="skj-ende-lage">{mensch === null ? t('schuhkarton.rolle.alien') : t(`schuhkarton.jagd.ende.lage.${lage!}`)}</span>
-        <span className="skj-ende-preise">{preise.filter((p) => p.sitz === sitz?.nr).map((p) => <em key={p.titel}><Schleife />{p.titel}</em>)}</span>
+        <span className="skj-ende-namen">{leute.map((s, nr) => <b key={s.nr} data-ich={s.nr === ich.sitz || undefined}>{nr === 0 && stufe === null && platz !== null && `${platz}. `}{s.name}</b>)}</span>
+        <span className="skj-ende-lage">{mensch === null ? t(leute.length > 1 ? 'schuhkarton.rolle.aliens' : 'schuhkarton.rolle.alien') : t(`schuhkarton.jagd.ende.lage.${lage!}`)}</span>
+        <span className="skj-ende-preise">{preise.filter((p) => leute.some((s) => s.nr === p.sitz)).map((p) => <em key={`${p.sitz}${p.titel}`}><Schleife />{p.titel}</em>)}</span>
       </li>
     );
   };
@@ -87,12 +87,12 @@ export function Ergebnis({ sicht, gastgeber, onNochmal, onVerlassen }: {
     <div className="skj-schirm skj-ergebnis" data-sieger={sieger ?? undefined} role="dialog" aria-modal="true" aria-label={t('schuhkarton.ende')}>
       <div className="skj-ende-satz">
         {(sieger === 'menschen' || sieger === 'alien') && <small data-sieg={gewonnen || undefined}>{gewonnen ? t('schuhkarton.ende.gewonnen') : t('schuhkarton.ende.verloren')}</small>}
-        <h2>{sieger ? t(`schuhkarton.jagd.ende.${sieger}`) : t('schuhkarton.jagd.ende.abgebrochen')}</h2>
+        <h2>{sieger ? t(`schuhkarton.jagd.ende.${sieger === 'alien' && zwei ? 'aliens' : sieger}`) : t('schuhkarton.jagd.ende.abgebrochen')}</h2>
         <p>{satz}</p>
       </div>
       <div className="skj-ende-leute">
         {oben.length > 0 && <ol className="skj-podest" data-zahl={oben.length} style={{ '--zahl': oben.length } as CSSProperties}>{oben.map(einer)}</ol>}
-        {unten.length > 0 && <ul className="skj-daneben" data-zahl={unten.length} style={{ '--zahl': unten.length } as CSSProperties}>{unten.map((p) => einer(p, oben.length + alle.length))}</ul>}
+        {unten.length > 0 && <ul className="skj-daneben" style={{ '--zahl': unten.length + (zwei && unten.some((p) => p.mensch === null) ? 1 : 0) } as CSSProperties}>{unten.map((p) => einer(p, oben.length + alle.length))}</ul>}
       </div>
       <footer>
         <button type="button" className="sk-still" data-pad-zurueck="waehlen" onClick={onVerlassen}><Symbol art="verlassen" />{t('schuhkarton.verlassen')}</button>

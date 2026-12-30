@@ -120,7 +120,7 @@ test('muss das Alien gehen, stellt es ab, was es in der Hand hat', () => {
   const r = rundeMitAlien(1), d = nimm(r, eins('bank'));
   zeige(r, { x: 43, z: 10 });
   takte(r, 10);
-  r.welt.alien.pannen.push({ spiel: 'kabel', seit: r.welt.zeit });
+  r.welt.pannen.push({ spiel: 'kabel', seit: r.welt.zeit });
   assert.ok(repariere(r, 'kabel'));
   assert.deepEqual([d.lage, r.welt.alien.haelt], ['steht', null]);
   assert.ok(dingPasst(d.nr, d, r.welt.dinge));
@@ -225,7 +225,7 @@ test('sieht das Alien nicht hin, darf ein Tisch genau über jemanden kommen: Der
   const r = rundeMitAlien(1), f = r.welt.menschen[0]!, d = nimm(r, eins('tablett')), ort = STATIONEN.kabel;
   versetze(f, { ...ort, y: 0 });
   // Es bückt sich zum Reparieren und lässt den Tisch fallen, wo es gerade steht.
-  r.welt.alien.pannen.push({ spiel: 'kabel', seit: r.welt.zeit });
+  r.welt.pannen.push({ spiel: 'kabel', seit: r.welt.zeit });
   repariere(r, 'kabel');
   assert.deepEqual([d.lage, d.x, d.z], ['steht', ort.x, ort.z]);
   assert.ok(istFrei(f.x, f.y, f.z, festmacher()(ganz(r))));

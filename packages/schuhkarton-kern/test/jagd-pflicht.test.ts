@@ -14,7 +14,7 @@ const nah = (a: number, b: number, text = ''): void => assert.ok(Math.abs(a - b)
 /** Der Kontext eines Regelteils, um wie einer zu melden. */
 const kontext = (r: Runde): Kontext => (r as unknown as { nach: { k: Kontext }[] }).nach[0]!.k;
 /** Macht genau das kaputt; der Zufall kommt so bald nicht dazwischen. */
-function stoere(r: Runde, ...spiele: SpielArt[]): void { for (const spiel of spiele) r.welt.alien.pannen.push({ spiel, seit: r.welt.zeit }); }
+function stoere(r: Runde, ...spiele: SpielArt[]): void { for (const spiel of spiele) r.welt.pannen.push({ spiel, seit: r.welt.zeit }); }
 /** Das Alien ist da, und dieses ist kaputt. */
 function mitPanne(spiel: SpielArt = 'kabel', menschen: 1 | 2 | 3 = 2): Runde { const r = rundeMitAlien(menschen); stoere(r, spiel); return r; }
 /** Löst sein Spiel mit einem Zug: Bis auf den letzten Schritt ist es fertig. Die Spiele selbst prüft jagd-spiele. */
@@ -32,7 +32,7 @@ test('beim Anpfiff geht es gleich an die erste Reparatur, ohne dass etwas stört
   for (let s = 1; s <= 12; s++) {
     const r = runde(2, s), { alien } = r.welt, { spiel } = alien.pflicht!;
     // Auch hier erst das Hinhocken: So lange fliegt seine Kamera von oben zu dem, was es repariert. Dort ist es aber schon, und niemand hört es gehen.
-    assert.deepEqual([stufe(r), alien.pannen, alien.hand.x, alien.hand.z, gemeldet(r, 'alienGeht').length], ['geht', [], STATIONEN[spiel].x, STATIONEN[spiel].z, 0]);
+    assert.deepEqual([stufe(r), r.welt.pannen, alien.hand.x, alien.hand.z, gemeldet(r, 'alienGeht').length], ['geht', [], STATIONEN[spiel].x, STATIONEN[spiel].z, 0]);
     bis(r, () => stufe(r) !== 'geht');
     nah(r.welt.zeit, WEG.dauer.geht);
     assert.equal(stufe(r), 'weg');
@@ -55,18 +55,18 @@ test('Pannen kommen mit Abstand: nie zwei zugleich, die nächste erst lange nach
     let da = r.welt.zeit, vorher = 0;
     while (!r.vorbei) {
       r.schritt();
-      assert.ok(alien.pannen.length <= 1, 'nie zwei zugleich');
-      if (alien.pannen.length > vorher) {
-        zeiten.push({ spiel: alien.pannen[0]!.spiel, ruhe: r.welt.zeit - da });
+      assert.ok(r.welt.pannen.length <= 1, 'nie zwei zugleich');
+      if (r.welt.pannen.length > vorher) {
+        zeiten.push({ spiel: r.welt.pannen[0]!.spiel, ruhe: r.welt.zeit - da });
         assert.ok(r.welt.zeit <= RUNDE.dauer - PANNE.keineVorEnde + DT);
         // Es geht sofort hin und ist so schnell fertig, wie es darf: Mehr Pannen kann es in einer Runde nicht geben.
-        repariere(r, alien.pannen[0]!.spiel);
+        repariere(r, r.welt.pannen[0]!.spiel);
         bis(r, () => stufe(r) === 'weg');
         loese(r);
         bis(r, () => stufe(r) === null);
         da = r.welt.zeit;
       }
-      vorher = alien.pannen.length;
+      vorher = r.welt.pannen.length;
     }
     for (const [i, { ruhe }] of zeiten.entries()) { const { von, bis: hoechstens } = i === 0 ? PANNE.erste : PANNE.naechste; assert.ok(ruhe >= von - DT && ruhe <= hoechstens + 2 * DT, `${i}: ${ruhe}`); }
     assert.ok(zeiten.length >= 1 && zeiten.length <= 4, `${zeiten.length} Pannen in einer Runde`);
@@ -85,7 +85,7 @@ test('was kaputt ist, bleibt es, bis das Alien hingeht: Dableiben darf es, solan
   const r = mitPanne('kabel');
   takte(r, 200);
   assert.equal(stufe(r), null);
-  assert.ok(r.welt.alien.pannen.some((p) => p.spiel === 'kabel'));
+  assert.ok(r.welt.pannen.some((p) => p.spiel === 'kabel'));
   assert.ok(gemeldet(r, 'alienGeht').length === 0, 'geschickt wird es nie');
 });
 
@@ -124,7 +124,7 @@ test('mittendrin aufhören: Es dreht sich um und ist wieder da, kaputt bleibt es
   assert.equal(stufe(r), 'kommt');
   takte(r, Math.round(WEG.dauer.kommt / DT) + 1);
   assert.equal(stufe(r), null);
-  assert.deepEqual([r.welt.alien.pannen.some((p) => p.spiel === 'suppe'), gemeldet(r, 'behoben').length], [true, 0]);
+  assert.deepEqual([r.welt.pannen.some((p) => p.spiel === 'suppe'), gemeldet(r, 'behoben').length], [true, 0]);
   assert.ok(repariere(r, 'suppe'), 'und gleich noch einmal');
 
   const q = runde(2);
@@ -140,9 +140,9 @@ test('der Weg: kurz hinhocken, das Spiel, heil, umdrehen, und die Hand ist dort,
     nah(r.welt.zeit - ab, WEG.dauer.geht);
     assert.equal(alien.pflicht!.spiel, spiel);
     takte(r, 100);
-    assert.ok(alien.pannen.some((p) => p.spiel === spiel), 'noch nicht heil');
+    assert.ok(r.welt.pannen.some((p) => p.spiel === spiel), 'noch nicht heil');
     loese(r);
-    assert.ok(!alien.pannen.some((p) => p.spiel === spiel));
+    assert.ok(!r.welt.pannen.some((p) => p.spiel === spiel));
     assert.deepEqual(gemeldet(r, 'behoben').map((e) => e.spiel), [spiel]);
     const fertig = r.welt.zeit;
     bis(r, () => stufe(r) === null);
@@ -160,7 +160,7 @@ test('schafft es das Spiel nicht, ist es nach 15 s wieder da, und die Panne ist 
   bis(r, () => stufe(r) === 'kommt');
   nah(r.welt.zeit - ab, WEG.hoechstens);
   bis(r, () => stufe(r) === null);
-  assert.ok(r.welt.alien.pannen.some((p) => p.spiel === 'fliege'));
+  assert.ok(r.welt.pannen.some((p) => p.spiel === 'fliege'));
   assert.deepEqual(gemeldet(r, 'behoben'), []);
   assert.ok(repariere(r, 'fliege'), 'und gleich noch einmal');
 });
@@ -174,16 +174,16 @@ test('auch nach dem Reparieren eines Streichs hat es so lange Ruhe wie nach eine
     loese(r);
     bis(r, () => stufe(r) === null);
     const da = r.welt.zeit;
-    bis(r, () => alien.pannen.length > 0);
+    bis(r, () => r.welt.pannen.length > 0);
     assert.ok(r.welt.zeit - da >= PANNE.naechste.von - DT, `${r.welt.zeit - da}`);
   }
 });
 
 test('lässt es etwas kaputt, kommt nichts Neues dazu', () => {
   const r = rundeMitAlien(2), { alien } = r.welt;
-  bis(r, () => alien.pannen.length > 0);
-  const erste = alien.pannen[0]!;
-  while (!r.vorbei) { r.schritt(); assert.deepEqual(alien.pannen, [erste]); }
+  bis(r, () => r.welt.pannen.length > 0);
+  const erste = r.welt.pannen[0]!;
+  while (!r.vorbei) { r.schritt(); assert.deepEqual(r.welt.pannen, [erste]); }
 });
 
 // ---------------------------------------------------------------- Was eine Panne kostet
@@ -327,7 +327,7 @@ test('während es weg ist, steht in seiner Sicht nichts aus dem Haus; die Gegenp
   const r = mitKlappe(3), leben = trubel(r);
   // Schon vorher ist etwas los: Auch das darf nicht nachkommen.
   for (let i = 0; i < 80; i++) { leben(); r.schritt(); }
-  r.welt.alien.pannen = [];
+  r.welt.pannen = [];
   gehe(r);
   const stand = { nr: r.letztesEreignis };
   const gefunden = new Set<string>(), arten = new Set<string>();
@@ -360,7 +360,7 @@ test('während es weg ist, steht in seiner Sicht nichts aus dem Haus; die Gegenp
   assert.ok(wegTakte > 250);
   assert.deepEqual([...gefunden].sort(), [...VERRAETER].sort(), 'ohne die Sperre stünde all das darin');
   // Wieder da: Es sieht das Haus, aber nichts, was in der Zwischenzeit geschah, kommt nach.
-  r.welt.alien.pannen = [];
+  r.welt.pannen = [];
   handUeber(r, { x: 25, z: 9 });
   const danach = r.sichtFuer(0, 0);
   assert.ok(danach.menschen.length > 0);
@@ -402,10 +402,10 @@ test('die Menschen erfahren die Stufe und was heil ist, aber nicht, wie es im Mi
   const stufen = new Set<string>();
   for (const q of [faul, fleissig]) { stoere(q, 'suppe'); repariere(q, 'suppe'); }
   a = b = faul.letztesEreignis;
-  while (fleissig.welt.alien.pannen.length) {
+  while (fleissig.welt.pannen.length) {
     faul.schritt(); fleissig.schritt();
     spiele();
-    if (!fleissig.welt.alien.pannen.length) break;
+    if (!fleissig.welt.pannen.length) break;
     const s = faul.sichtFuer(1, a);
     assert.equal(JSON.stringify(s), JSON.stringify(fleissig.sichtFuer(1, b)));
     a = faul.letztesEreignis; b = fleissig.letztesEreignis;

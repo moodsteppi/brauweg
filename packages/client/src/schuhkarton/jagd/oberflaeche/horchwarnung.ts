@@ -9,10 +9,12 @@ import { drinnen, imKarton } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { amWerk, wellenankunft } from '@brauweg/schuhkarton-kern/jagd/horchen';
 import { imRohr } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import { untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
-import type { MenschSicht, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { aliensIn } from '@brauweg/schuhkarton-kern/jagd/tun';
+import type { AlienSicht, MenschSicht, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { HORCHEN, MENSCH, ROHRWERTE } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import type { Echo } from './hinweis';
+import { inDerHand } from './tun';
 
 export interface Horchlage {
   /**
@@ -32,10 +34,17 @@ export const VORHER = 1.1;
 /** So lange steht danach da, dass es gut ging (s). Ob es ein Echo gab, sagt der Server etwas später. */
 const DANACH = [0.25, 1.4] as const;
 
-export function horchlage({ zeit, alien, ich: { figur } }: Sicht, ich: MenschSicht | null, echos: readonly Echo[]): Horchlage | null {
-  const w = alien.horcht;
+/** Laufen zwei Wellen zugleich, gilt die, bei der man etwas tun muss; bei gleichem Rang die, die zuerst da ist. */
+const RANG: Record<Horchlage['art'], number> = { finger: 0, jetzt: 0, unten: 1, gleich: 2, sicher: 3, gut: 4 };
+
+export function horchlage(sicht: Sicht, ich: MenschSicht | null, echos: readonly Echo[]): Horchlage | null {
   // Im Schuhkarton weiß es ohnehin, wo man ist.
-  if (!w || !ich || imKarton(ich) || ich.zustand === 'zappelt' || alien.traegt?.id === ich.id) return null;
+  if (!ich || imKarton(ich) || ich.zustand === 'zappelt' || inDerHand(sicht, ich.id)) return null;
+  const lagen = aliensIn(sicht).flatMap(({ horcht }) => (horcht && beiWelle(horcht, sicht, ich, echos)) ?? []);
+  return lagen.sort((a, b) => RANG[a.art] - RANG[b.art] || a.um - b.um)[0] ?? null;
+}
+
+function beiWelle(w: NonNullable<AlienSicht['horcht']>, { zeit, ich: { figur } }: Sicht, ich: MenschSicht, echos: readonly Echo[]): Horchlage | null {
   const rohr = imRohr(ich.y), unten = untenDrin(ich.y) && !rohr;
   // Im Garten sieht es ohnehin jeden: Dort hilft nur rennen.
   if (!unten && !rohr && ich.gang === null && !drinnen(ich)) return null;

@@ -16,7 +16,7 @@ export const JAGDMODELLE: {
   dinge: (a: Bauart) => Dingmodell;
   spuren: () => Spurenmodell;
   mensch: (a: Menschauftrag) => Menschfigur;
-  alien: (a: Bauart) => Alien;
+  alien: (a: Bauart & { nr?: number }) => Alien;
   gesten: (a: Alien, schweben?: Schweben) => Jagdgesten;
   wirkung: (a: Bauart) => Wirkungsmodell;
   tunnel: (a: Bauart) => Tunnelmodell;

@@ -7,7 +7,7 @@ import { STAPELUNGEN } from './knack/latten.js';
 import { ROHRE } from './spiele/rohr.js';
 import type { Aktion, AlienAktion, KnackZug, Rolle, Seite, Sicht, SkinId, SpielZug } from './typen.js';
 import type { Aenderung } from './sichtpost.js';
-import { KNACK, KNACKFELD, SPIEL, SPIELE } from './werte.js';
+import { KNACK, KNACKFELD, SPIEL, SPIELE, aliensFuer } from './werte.js';
 
 export { Sichtsender, sichtErgaenzen } from './sichtpost.js';
 
@@ -25,9 +25,9 @@ export { Sichtsender, sichtErgaenzen } from './sichtpost.js';
  * 21 Deckung hinter Möbeln und das Labyrinth im Kleiderschrank, 22 über einem Loch im Boden ist kein Boden
  * mehr, und durch die Wände führen Rohre, 23 Sabotagen laufen als Maschinen ab: Laser, Dominosteine, Aufziehauto, 24 zum Knacken gibt es
  * Trennen, Entwirren und die Welle, und wer geschleudert wurde, tippt sich auf die Beine, 25 der gegrabene Ausgang mit der Schaufel, und im
- * Garten stehen Bäume und Sträucher.
+ * Garten stehen Bäume und Sträucher, 26 bis zu acht Plätze und ab sechs davon zwei Aliens.
  */
-export const PROTOKOLL = 25;
+export const PROTOKOLL = 26;
 export const PFAD = '/ws/schuhkarton';
 /** Raumcode: ohne 0, 1, I, L, O und U, weil Codes vorgelesen und abgetippt werden. */
 export const CODE_ZEICHEN = '23456789ABCDEFGHJKMNPQRSTVWXYZ';
@@ -38,12 +38,21 @@ export const SCHLUESSEL_MUSTER = /^[a-f0-9]{48}$/;
 export const GRUPPE_MUSTER = /^[a-f0-9-]{36}\.\d{1,9}$/;
 export const NAME_LAENGE = 20;
 
-export type Plaetze = 2 | 3 | 4 | 5 | 6;
+export type Plaetze = 2 | 3 | 4 | 5 | 6 | 7 | 8;
 /** So viele Plätze lassen sich einstellen, und so viele hat ein neuer Raum. */
-export const PLAETZE: readonly Plaetze[] = [2, 3, 4, 5, 6];
+export const PLAETZE: readonly Plaetze[] = [2, 3, 4, 5, 6, 7, 8];
 export const PLAETZE_VORGABE: Plaetze = 4;
-/** Wer das Alien spielt: ein Teilnehmer (seine Kennung), ein Bot oder der Zufall. */
-export type AlienWahl = 'zufall' | 'bot' | (string & {});
+/** Wer ein Alien spielt: ein Teilnehmer (seine Kennung) oder ein Bot. */
+export type AlienWahl = 'bot' | (string & {});
+/**
+ * Passt diese Wahl in den Raum? Höchstens so viele, wie es Aliens gibt (aliensFuer in werte.ts), niemand zweimal und nicht mehr Bots, als Plätze
+ * frei sind. Wer fehlt, wird ausgelost; ganz leer heißt: alle.
+ */
+export const passtAlienWahl = (wahl: readonly AlienWahl[], leute: readonly { id: string }[], plaetze: number): boolean => {
+  const personen = wahl.filter((w) => w !== 'bot');
+  return wahl.length <= aliensFuer(plaetze) && new Set(personen).size === personen.length && personen.every((w) => leute.some((p) => p.id === w))
+    && wahl.length - personen.length <= plaetze - leute.length;
+};
 
 /** Wer hereinkommt, wünscht sich `skin`; ist die Figur vergeben oder fehlt der Wunsch, gibt es die nächste freie. */
 export type AnServer =
@@ -54,7 +63,8 @@ export type AnServer =
   /** Wiederkommen auf den eigenen Platz. */
   | { t: 'weiter'; v: number; code: string; schluessel: string }
   | { t: 'plaetze'; plaetze: Plaetze }
-  | { t: 'alien'; wer: AlienWahl }
+  /** Immer die ganze Wahl, nicht nur, was dazukam. */
+  | { t: 'aliens'; wer: readonly AlienWahl[] }
   /** Die eigene Figur, für jeden im Raum und nicht nur den Gastgeber. Nur im Warteraum. */
   | { t: 'skin'; skin: SkinId }
   | { t: 'start' }
@@ -71,7 +81,8 @@ export interface Lobby {
   ich: string;
   gastgeber: string;
   plaetze: Plaetze;
-  alien: AlienWahl;
+  /** Wen der Gastgeber dafür ausgesucht hat, siehe passtAlienWahl. */
+  aliens: readonly AlienWahl[];
   leute: LobbyPlatz[];
   /** Was für die Bots übrig bleibt, je freiem Platz eine Figur. */
   bots: SkinId[];

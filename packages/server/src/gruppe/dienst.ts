@@ -64,7 +64,7 @@ export type Teamgroesse = 'solo' | 'duo' | 'trio' | 'squad';
 export const GRUPPENZIELE = ['raid', 'schuhkarton'] as const;
 export type Gruppenziel = (typeof GRUPPENZIELE)[number];
 /** Mehr passen dort nicht zusammen; beim Raid teilt sich eine große Gruppe auf mehrere Teams auf. */
-const ZIEL_MAX: Partial<Record<Gruppenziel, number>> = { schuhkarton: 6 };
+const ZIEL_MAX: Partial<Record<Gruppenziel, number>> = { schuhkarton: 8 };
 export const GRUPPE_MAX = 12;
 /** Gilt als online, wer so lange zuletzt nachgefragt hat. */
 export const ONLINE_MS = 15_000;

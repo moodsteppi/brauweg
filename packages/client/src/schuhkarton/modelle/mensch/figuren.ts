@@ -1,18 +1,21 @@
 /**
- * Die sechs Figuren. Maße in Hausmetern, Farben aus der gemeinsamen Farbreihe.
+ * Die acht Figuren. Maße in Hausmetern, Farben aus der gemeinsamen Farbreihe.
  *
  * Man soll sie auch ohne Farbe auseinanderhalten: 0 ist lang und dünn mit hoher Haartolle, 1 ist klein und
  * rund mit zwei Haarknoten, 2 steckt in einem glockigen Mantel unter einer großen Zipfelmütze, 3 trägt
  * Regenmantel und Südwester, 4 ist zierlich unter einer dicken Lockenwolke mit Haarband, 5 ist ein Pinguin im
- * Frack, mit Fliege und dicken Ohrenschützern. Von oben, wie das Alien sie sieht, zählen vor allem Tolle, Knoten,
- * Mütze, die hinten lange Krempe, die Locken und zwischen den Ohrenschützern der Schnabel.
+ * Frack, mit Fliege und dicken Ohrenschützern, 6 steckt in einem Dino-Kostüm mit Zacken und dickem Schwanz, 7 kocht, mit
+ * Halstuch, Schürze und hoher, bauschiger Mütze. Von oben, wie das Alien sie sieht, zählen vor allem Tolle, Knoten, Mütze,
+ * die hinten lange Krempe, die Locken, zwischen den Ohrenschützern der Schnabel, die Zackenreihe, die in den Schwanz
+ * übergeht, und das große weiße Rund der Kochmütze.
  *
- * Die Leitfarben folgen SKINFARBE im Client: 0 Blaugrau, 1 Terrakotta, 2 Blattgrün, 3 Senf, 4 Flieder, 5 Rosa.
+ * Die Leitfarben folgen SKINFARBE im Client: 0 Blaugrau, 1 Terrakotta, 2 Blattgrün, 3 Senf, 4 Flieder, 5 Rosa,
+ * 6 Türkis, 7 Königsblau.
  */
 import type { SkinId } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 export type FigurNummer = SkinId;
-export type Kopfschmuck = 'tolle' | 'knoten' | 'muetze' | 'suedwester' | 'locken' | 'pinguin';
+export type Kopfschmuck = 'tolle' | 'knoten' | 'muetze' | 'suedwester' | 'locken' | 'pinguin' | 'dino' | 'kochmuetze';
 
 export interface Koerperbau {
   /** Höhe der Hüfte über der Sohle. */
@@ -118,5 +121,27 @@ export const FIGUREN: Record<FigurNummer, Koerperbau> = {
       oben: '#4e5a78', saum: '#fbf7ec', hose: '#f08a24', schuh: '#f08a24', akzent: '#f07ba6',
     },
     schwung: 1.2, takt: 1.05, watschelt: 0.17,
+  },
+  6: {
+    bein: 0.225, huefte: 0.084, beinDicke: 0.052, schuh: [0.065, 0.05, 0.088],
+    rumpf: 0.285, profil: [[0, 0.162], [0.22, 0.19], [0.5, 0.18], [0.8, 0.138], [1, 0.1]], tiefe: 0.94, boden: 0.075,
+    hals: -0.005, schulter: 0.13, arm: 0.275, armDicke: 0.045, hand: 0.05,
+    kopf: [0.188, 0.178, 0.18], schmuck: 'dino',
+    farben: {
+      haut: '#f4d0ac', hautDunkel: '#dda981', wange: '#ea9684', haar: '#8a5230',
+      oben: '#34c3ae', saum: '#f6efc4', hose: '#34c3ae', schuh: '#1f9786', akzent: '#ffc94d',
+    },
+    schwung: 1.25, takt: 1.1,
+  },
+  7: {
+    bein: 0.27, huefte: 0.074, beinDicke: 0.043, schuh: [0.056, 0.046, 0.094],
+    rumpf: 0.265, profil: [[0, 0.16], [0.2, 0.172], [0.5, 0.162], [0.82, 0.128], [1, 0.08]], tiefe: 0.9, boden: 0.06,
+    hals: 0.005, schulter: 0.122, arm: 0.295, armDicke: 0.042, hand: 0.051,
+    kopf: [0.18, 0.172, 0.174], schmuck: 'kochmuetze',
+    farben: {
+      haut: '#a26b48', hautDunkel: '#824e31', wange: '#c2604f', haar: '#33232a',
+      oben: '#fbf7ec', saum: '#fbf7ec', hose: '#3b4353', schuh: '#c2604f', akzent: '#3651c4',
+    },
+    schwung: 1.05, takt: 1,
   },
 };

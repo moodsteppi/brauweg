@@ -53,7 +53,7 @@ test('von beiden Eingängen führt ein Weg im Netz der Bots zum Kästchen und zu
   raeumeAus(r);
   const lage = lagemacher()(r.welt);
   for (const [name, ab] of Object.entries(DRAUSSEN)) {
-    const karte = sucheWege(n, { start: knotenBei(n, boden(ab)), lage, zu: new Set<number>(), gesperrt: new Set<string>(), hand: null });
+    const karte = sucheWege(n, { start: knotenBei(n, boden(ab)), lage, zu: new Set<number>(), gesperrt: new Set<string>(), haende: [] });
     const vor = n.knoten.filter((k) => kasten(k) === TRUHE.nr).sort((a, b) => karte.dauer[a.nr]! - karte.dauer[b.nr]!)[0]!;
     const andere = knotenBei(n, boden(name === 'spalt' ? DRAUSSEN.loch : DRAUSSEN.spalt));
     for (const ziel of [vor.nr, andere]) {

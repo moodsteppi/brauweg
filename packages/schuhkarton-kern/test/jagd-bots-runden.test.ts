@@ -7,8 +7,7 @@ import type { Runde } from '../src/jagd/runde.js';
 import type { AusgangArt, Menschenzahl } from '../src/jagd/typen.js';
 import { ALIEN, DT, RUNDE } from '../src/jagd/werte.js';
 import { botsVon, lausche, mit } from './jagd-bots-hilfe.js';
-import { runde, takte } from './jagd-hilfe.js';
-import { stufe } from './jagd-spiele-hilfe.js';
+import { BESETZUNGEN, runde, takte } from './jagd-hilfe.js';
 
 /** Eine Runde ohne Hand, bis alle draußen sind oder die Zeit um ist. */
 function ohneAlien(menschen: Menschenzahl, startwert: number, staerke: Staerke, vorher: (r: Runde) => void = () => {}): Runde {
@@ -46,10 +45,10 @@ test('auch wenn nur ein Ausgang nicht vernagelt ist, findet er ihn und sein Werk
 
 // ---------------------------------------------------------------- Ganze Runden
 
-for (const menschen of [1, 2, 3, 4, 5] as const) test(`${menschen} gegen das Alien, ganze Runden: Niemand steht grundlos länger als 6 s, und kein Takt dauert zu lange`, () => {
+for (const [menschen, aliens] of BESETZUNGEN) test(`${menschen} gegen ${aliens === 1 ? 'das Alien' : 'zwei Aliens'}, ganze Runden: Niemand steht grundlos länger als 6 s, und kein Takt dauert zu lange`, () => {
   let kosten = Infinity, faenge = 0;
   for (let s = 1; s <= 2; s++) {
-    const r = runde(menschen, s, true), neu = lausche(r), steht = r.welt.menschen.map((f) => ({ x: f.x, y: f.y, z: f.z, ohne: 0, hand: 0 }));
+    const r = runde(menschen, s, true, aliens), neu = lausche(r), steht = r.welt.menschen.map((f) => ({ x: f.x, y: f.y, z: f.z, ohne: 0, hand: 0 }));
     let ms = 0;
     for (const { teil } of botsVon(r)) {
       const echt = teil.schritt.bind(teil);
@@ -59,15 +58,15 @@ for (const menschen of [1, 2, 3, 4, 5] as const) test(`${menschen} gegen das Ali
       r.schritt();
       faenge += neu().filter((e) => e.art === 'imKarton').length;
       r.welt.menschen.forEach((f, i) => {
-        const a = steht[i]!; const { hand } = r.welt.alien;
+        const a = steht[i]!;
         if (Math.hypot(f.x - a.x, f.y - a.y, f.z - a.z) > 0.3 || f.ort !== 'haus' || imKarton(f) || f.zustand === 'zappelt') { steht[i] = { x: f.x, y: f.y, z: f.z, ohne: 0, hand: a.hand }; return; }
         // Grund ist: Er knackt oder reißt auf, oder das Licht ist bei ihm (oder war es eben) und er hält sich versteckt.
-        if (stufe(r) === null && Math.hypot(hand.x - f.x, hand.z - f.z) < ALIEN.licht + FLUCHT.vorsicht) a.hand = r.welt.zeit;
+        if (r.welt.aliens.some(({ pflicht, hand }) => pflicht === null && Math.hypot(hand.x - f.x, hand.z - f.z) < ALIEN.licht + FLUCHT.vorsicht)) a.hand = r.welt.zeit;
         if (!f.tutAn && r.welt.zeit - a.hand > 2) a.ohne += DT;
         assert.ok(a.ohne <= 6, `Startwert ${s}, ${f.id} steht bei ${f.x} ${f.y} ${f.z}, Zeit ${r.welt.zeit}`);
       });
     }
-    kosten = Math.min(kosten, ms / r.welt.takt / (menschen + 1));
+    kosten = Math.min(kosten, ms / r.welt.takt / (menschen + aliens));
   }
   // Rechenzeit statt Uhr und davon die beste Runde: Auf einem vollen Rechner wartet der Prozess, und mit der Uhr wurden so aus
   // 0,03 ms einmal 0,86.

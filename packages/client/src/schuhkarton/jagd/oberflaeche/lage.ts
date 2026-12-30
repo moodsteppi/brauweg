@@ -317,7 +317,7 @@ export function lageAus(sicht: Sicht, seit: Seit, blick: Blick = { gier: Math.PI
     mensch,
     // Oben im Bild ist beim Alien immer hinten im Haus.
     alien: istAlien ? { ...alienLage(sicht, seit, blick.uebersicht), hinein: sicht.alien.traegt !== null && blick.hinein === true, ziel: uebung && uebungsziel(uebung, sicht.alien.hand, Math.PI) } : null,
-    zuschauen: schaut ? { art, filmt, ziel: art === 'folgen' ? gefolgt : null, da: sicht.menschen.map(({ id }) => ({ id, skin: skinVon(sicht.sitze, id) })) } : null,
+    zuschauen: schaut ? { art, filmt, ziel: art === 'folgen' ? gefolgt : null, aliens: 1 + sicht.weitere.length, da: sicht.menschen.map(({ id }) => ({ id, skin: skinVon(sicht.sitze, id) })) } : null,
   };
 }
 

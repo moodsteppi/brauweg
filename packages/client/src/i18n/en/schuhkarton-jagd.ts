@@ -122,6 +122,7 @@ export default {
   'schuhkarton.jagd.zuschauen.folgen': 'Follow',
   'schuhkarton.jagd.zuschauen.folge': 'Follow {wer}',
   'schuhkarton.jagd.zuschauen.alien': 'the alien',
+  'schuhkarton.jagd.zuschauen.alienNr': 'Alien {nr}',
   'schuhkarton.jagd.hinweis.freiWarten': 'You’re free! Take a look around.',
   'schuhkarton.jagd.hinweis.frei': 'You’re out!',
   'schuhkarton.jagd.hinweis.haustier': 'Lid on! Now watch the others.',
@@ -250,6 +251,7 @@ export default {
   // Ergebnis
   'schuhkarton.jagd.ende.menschen': 'The humans win!',
   'schuhkarton.jagd.ende.alien': 'The alien wins!',
+  'schuhkarton.jagd.ende.aliens': 'The aliens win!',
   'schuhkarton.jagd.ende.unentschieden': "It's a draw!",
   'schuhkarton.jagd.ende.abgebrochen': 'Round cancelled',
   'schuhkarton.jagd.ende.grund.entkommen': 'Everyone escaped.',

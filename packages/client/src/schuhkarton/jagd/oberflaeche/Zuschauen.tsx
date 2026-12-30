@@ -10,7 +10,7 @@ import { t } from '../../../i18n';
 import { tf } from '../../../i18n/einsetzen';
 import { SKINFARBE } from '../../farben';
 import { beimDruck } from '../../oberflaeche/druck';
-import type { Folgeziel, Zuschauart } from '../zuschauerkamera';
+import { ALIENZIELE, type Folgeziel, type Zuschauart } from '../zuschauerkamera';
 import { Aliengesicht, Fliegbild, Folgebild, Gesicht, Hausbild } from './Bilder';
 import { Zeichen } from './Zeichen';
 import './zuschauen.css';
@@ -23,16 +23,18 @@ export interface ZuschauLage {
   ziel: Folgeziel | null;
   /** Wer noch im Haus oder im Schuhkarton ist. */
   da: { id: MenschId; skin: SkinId }[];
+  /** Wie viele Aliens jagen. */
+  aliens: number;
 }
 
 /** `name`: wie die Mitspieler heißen. */
-export function Zuschauerreihe({ lage: { ziel, da }, name, onFolge }: { lage: ZuschauLage; name: (id: MenschId) => string; onFolge: (z: Folgeziel) => void }): ReactNode {
+export function Zuschauerreihe({ lage: { ziel, da, aliens }, name, onFolge }: { lage: ZuschauLage; name: (id: MenschId) => string; onFolge: (z: Folgeziel) => void }): ReactNode {
   const knopf = (z: Folgeziel, wer: string, bild: ReactNode, farbe?: string): ReactNode => (
     <button key={z} type="button" aria-pressed={ziel === z} aria-label={tf('schuhkarton.jagd.zuschauen.folge', { wer })} style={farbe ? { borderColor: farbe } : undefined} {...beimDruck(() => onFolge(z))}>{bild}</button>
   );
   return (
     <div className="skj-schauen">
-      {knopf('alien', t('schuhkarton.jagd.zuschauen.alien'), <Aliengesicht />)}
+      {ALIENZIELE.slice(0, aliens).map((z, nr) => knopf(z, aliens > 1 ? tf('schuhkarton.jagd.zuschauen.alienNr', { nr: nr + 1 }) : t('schuhkarton.jagd.zuschauen.alien'), <Aliengesicht nr={nr} />))}
       {da.map(({ id, skin }) => knopf(id, name(id), <Gesicht id={skin} />, SKINFARBE[skin]))}
     </div>
   );

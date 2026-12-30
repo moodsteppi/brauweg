@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { Kameralage } from './kamera';
 import { AUTO, DOMINO, LASER, zeiten } from './modelle/sabotage/ablauf';
-import { GLASPLATZ, GLASZEITEN } from './modelle/glaslage';
+import { GLAESER, GLASPLATZ, GLASZEITEN } from './modelle/glaslage';
 import { FILM, filmlage, GLASFILM, Sabotagefilm } from './sabotagefilm';
 
 const NAMEN: Record<number, string> = { [AUTO]: 'Auto', [DOMINO]: 'Dominosteine', [LASER]: 'Laser' };
@@ -42,13 +42,12 @@ describe.each([AUTO, DOMINO, LASER])('Der Film zu Sabotage %i', (nr) => {
 });
 
 describe('Der Film zum Einmachglas', () => {
-  const ALLE = [0, 1, 2, 3, 4] as const;
-  it.each(ALLE)('Glas %i: Die Kamera steckt nirgends, auch nicht in einem anderen Glas, und schaut über die Bücher auf den, der drinsitzt', (id) => {
+  it.each(GLAESER)('Glas %i: Die Kamera steckt nirgends, auch nicht in einem anderen Glas, und schaut über die Bücher auf den, der drinsitzt', (id) => {
     const wer = GLASPLATZ[id];
     for (const ruhig of [false, true]) for (let t = 0; t < 4.6; t += 1 / 30) {
       const { ort, ziel } = filmlage(GLASFILM + id, t, 1.8, ruhig);
       expect(steckt(ort), `bei ${t.toFixed(2)}`).toBeNull();
-      for (const b of ALLE) expect(Math.hypot(ort.x - GLASPLATZ[b].x, ort.z - GLASPLATZ[b].z), `Glas ${b}`).toBeGreaterThan(1.2);
+      for (const b of GLAESER) expect(Math.hypot(ort.x - GLASPLATZ[b].x, ort.z - GLASPLATZ[b].z), `Glas ${b}`).toBeGreaterThan(1.2);
       expect(Math.hypot(ziel.x - wer.x, ziel.z - wer.z)).toBeLessThan(0.01);
       if (t < GLASZEITEN.zu) continue;
       // Vom Auge bis zur Brust liegt nichts dazwischen.

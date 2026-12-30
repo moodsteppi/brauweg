@@ -54,6 +54,12 @@
 .sk .sk-buehne:is([data-zahl='5'], [data-zahl='6']) .sk-platz { flex-basis: clamp(90px, 15vw, 260px); grid-template-rows: minmax(0, 1fr) 24px 32px; padding-inline: 1px; }
 .sk .sk-buehne:is([data-zahl='5'], [data-zahl='6']) .sk-platz-lage { font-size: 14px; line-height: 16px; text-align: center; max-width: 7em; }
 .sk .sk-buehne:is([data-zahl='5'], [data-zahl='6'])::before { height: 92px; }
+/* Ab sieben stehen sie dicht an dicht. */
+.sk-buehne:is([data-zahl='7'], [data-zahl='8']) { gap: 0; }
+.sk .sk-buehne:is([data-zahl='7'], [data-zahl='8']) .sk-platz { flex-basis: clamp(76px, 12vw, 200px); grid-template-rows: minmax(0, 1fr) 24px 32px; padding-inline: 1px; }
+.sk .sk-buehne:is([data-zahl='7'], [data-zahl='8']) .sk-platz > b { font-size: 15px; }
+.sk .sk-buehne:is([data-zahl='7'], [data-zahl='8']) .sk-platz-lage { font-size: 13px; line-height: 16px; text-align: center; max-width: 7em; }
+.sk .sk-buehne:is([data-zahl='7'], [data-zahl='8'])::before { height: 92px; }
 .sk .sk-buehne-satz { min-height: 24px; padding: 10px 16px 0; font-size: 18px; text-align: center; }
 .sk-raumfuss { justify-content: center; padding: 8px var(--rechts) var(--unten) var(--links); }
 .sk-plaetze { display: flex; align-items: center; gap: 10px; font-weight: 800; }
@@ -63,7 +69,7 @@
 .sk-platzregler[aria-disabled] { opacity: 0.6; cursor: default; }
 .sk-platzregler > i { position: absolute; top: 3px; bottom: 3px; left: calc(var(--ort) * (100% / var(--zahl)) + 3px); width: calc(100% / var(--zahl) - 6px); border-radius: 13px; background: var(--tinte); transition: left 0.24s cubic-bezier(0.3, 1.6, 0.5, 1); }
 .sk-platzregler[data-zieht] > i { transition: none; }
-.sk .sk-platzregler button, .sk .sk-platzregler button:hover:not(:disabled) { position: relative; flex: 1 0 48px; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 13px; background: none; font-size: 19px; font-weight: 900; touch-action: inherit; cursor: inherit; }
+.sk .sk-platzregler button, .sk .sk-platzregler button:hover:not(:disabled) { position: relative; flex: 1 1 48px; min-width: clamp(24px, 4.2vw, 48px); min-height: 0; padding: 0; border: 0; border-radius: 13px; background: none; font-size: 19px; font-weight: 900; touch-action: inherit; cursor: inherit; }
 .sk .sk-platzregler button[data-an], .sk .sk-platzregler button[data-an]:hover:not(:disabled) { color: var(--creme); }
 .sk .sk-platzregler[aria-disabled] button:disabled { opacity: 1; }
 .sk .sk-los[aria-checked='true'] { background: var(--tinte); color: var(--creme); opacity: 1; }
@@ -97,6 +103,9 @@
   .sk-raumfuss { gap: 6px; }
   .sk .sk-raumfuss button.sk-los { padding-inline: 10px; }
   .sk-raumfuss .sk-riesig { min-width: 0; flex: 1 1 0; margin-left: 4px; }
+  /* Zu acht ist jeder Platz nur gut sechzig Punkte breit: „bis jemand kommt“ bräuchte drei Zeilen. */
+  .sk .sk-buehne:is([data-zahl='7'], [data-zahl='8']) .sk-platz > b { font-size: 13px; letter-spacing: -0.02em; }
+  .sk .sk-buehne:is([data-zahl='7'], [data-zahl='8']) .sk-platz-lage { font-size: 12px; letter-spacing: -0.02em; line-height: 13px; }
 }
 @media (orientation: portrait) {
   .sk-eingang { grid-template: auto auto / minmax(0, 1fr); align-content: start; gap: 8px; padding: calc(var(--oben) + 48px) var(--rechts) var(--unten) var(--links); }
@@ -110,11 +119,12 @@
   .sk .sk-platz { flex: 1 1 0; padding: 0 2px; grid-template: minmax(0, 1fr) 24px 34px / minmax(0, 1fr); }
   .sk .sk-platz[aria-checked='true'] { flex-grow: 1.4; }
   .sk .sk-platz-lage { font-size: 14px; line-height: 16px; text-align: center; }
-  /* Drei nebeneinander, jede Reihe mit ihrem eigenen Tisch; zu fünft stehen die zwei der zweiten Reihe in der Mitte. */
-  .sk .sk-buehne:is([data-zahl='5'], [data-zahl='6']) { display: grid; grid-template: repeat(2, minmax(0, 1fr)) / repeat(6, minmax(0, 1fr)); gap: 0; align-content: stretch; background: linear-gradient(to top, var(--blaugrau) 74px, var(--tinte) 74px 77px, transparent 77px) 0 0 / 100% 50%; }
-  .sk .sk-buehne:is([data-zahl='5'], [data-zahl='6'])::before { display: none; }
-  .sk .sk-buehne:is([data-zahl='5'], [data-zahl='6']) .sk-platz { grid-column: span 2; min-height: 0; grid-template-rows: minmax(0, 1fr) 22px 32px; padding-bottom: 8px; }
-  .sk .sk-buehne[data-zahl='5'] .sk-platz:nth-child(4) { grid-column: 2 / span 2; }
+  /* Zwei Reihen, jede mit ihrem eigenen Tisch: bis sechs je drei nebeneinander, darüber vier. Wer in der zweiten Reihe übrig ist, steht in der Mitte. */
+  .sk .sk-buehne:is([data-zahl='5'], [data-zahl='6'], [data-zahl='7'], [data-zahl='8']) { display: grid; grid-template: repeat(2, minmax(0, 1fr)) / repeat(6, minmax(0, 1fr)); gap: 0; align-content: stretch; background: linear-gradient(to top, var(--blaugrau) 74px, var(--tinte) 74px 77px, transparent 77px) 0 0 / 100% 50%; }
+  .sk .sk-buehne:is([data-zahl='7'], [data-zahl='8']) { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+  .sk .sk-buehne:is([data-zahl='5'], [data-zahl='6'], [data-zahl='7'], [data-zahl='8'])::before { display: none; }
+  .sk .sk-buehne:is([data-zahl='5'], [data-zahl='6'], [data-zahl='7'], [data-zahl='8']) .sk-platz { grid-column: span 2; min-height: 0; grid-template-rows: minmax(0, 1fr) 22px 32px; padding-bottom: 8px; }
+  .sk .sk-buehne[data-zahl='5'] .sk-platz:nth-child(4), .sk .sk-buehne[data-zahl='7'] .sk-platz:nth-child(5) { grid-column: 2 / span 2; }
   .sk-raumfuss { flex-wrap: wrap; justify-content: space-between; }
   .sk-plaetze { flex: 1 1 100%; }
   .sk-platzregler { flex: 1; }

@@ -1,7 +1,8 @@
-/** Der Warteraum: alle Plätze als Figuren nebeneinander. Wer das Alien sein soll, tippt man einfach an. */
+/** Der Warteraum: alle Plätze als Figuren nebeneinander. Wer ein Alien sein soll, tippt man einfach an. */
 import { useEffect, useState, type ReactNode } from 'react';
 
 import type { AlienWahl, AnServer, Lobby } from '@brauweg/schuhkarton-kern/jagd/protokoll';
+import { aliensFuer } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { t } from '../../../i18n';
 import { tf } from '../../../i18n/einsetzen';
@@ -15,8 +16,8 @@ import { plaetzeVon, type Platz } from './rollen';
 import { Symbol } from './Symbole';
 import { teileRaum, type Geteilt } from './teilen';
 
-function PlatzBild({ p }: { p: Platz }): ReactNode {
-  return p.rolle === 'alien' ? <AlienBild laune={p.da ? 'froh' : 'schlaeft'} className="sk-atmet" /> : <MenschBild id={p.skin} offen={p.rolle === 'offen'} />;
+function PlatzBild({ p, alien }: { p: Platz; alien: number }): ReactNode {
+  return p.rolle === 'alien' ? <AlienBild nr={alien} laune={p.da ? 'froh' : 'schlaeft'} className="sk-atmet" /> : <MenschBild id={p.skin} offen={p.rolle === 'offen'} />;
 }
 
 export function Warteraum({ lobby, hinweis, getrennt, senden, onVerlassen }: {
@@ -38,9 +39,9 @@ export function Warteraum({ lobby, hinweis, getrennt, senden, onVerlassen }: {
     return () => clearTimeout(u);
   }, [nr]);
 
-  const waehle = (wer: AlienWahl): void => senden({ t: 'alien', wer });
+  const waehle = (wer: readonly AlienWahl[]): void => senden({ t: 'aliens', wer });
   const gastgeber = lobby.leute.find((p) => p.id === lobby.gastgeber)?.name ?? '';
-  const zufall = lobby.alien === 'zufall';
+  const zufall = lobby.aliens.length === 0, zwei = aliensFuer(lobby.plaetze) > 1;
   return (
     <div className="sk-warteraum">
       <header className="sk-raumkopf">
@@ -50,13 +51,13 @@ export function Warteraum({ lobby, hinweis, getrennt, senden, onVerlassen }: {
         <button type="button" onClick={() => setFreunde(true)}><Symbol art="freunde" />{t('schuhkarton.freunde')}</button>
       </header>
 
-      <div className="sk-buehne" role="radiogroup" aria-label={t('schuhkarton.wahl')} data-zahl={lobby.plaetze}>
-        {plaetzeVon(lobby).map((p, i) => {
+      <div className="sk-buehne" role={zwei ? 'group' : 'radiogroup'} aria-label={t(zwei ? 'schuhkarton.wahlZwei' : 'schuhkarton.wahl')} data-zahl={lobby.plaetze}>
+        {plaetzeVon(lobby).map((p, i, alle) => {
           const name = p.name ?? tf('schuhkarton.bot', { n: p.bot ?? 1 });
           const lage = p.id === null ? t('schuhkarton.freierPlatz') : p.da ? t('schuhkarton.bereit') : t('schuhkarton.weg');
           const inhalt = (
             <>
-              <PlatzBild p={p} />
+              <PlatzBild p={p} alien={alle.slice(0, i).filter((a) => a.rolle === 'alien').length} />
               <b>{name}{p.id === lobby.ich && <small> ({t('schuhkarton.du')})</small>}</b>
               <span className="sk-platz-lage" id={`sk-lage-${i}`} data-bereit={(p.id !== null && p.da) || undefined}>{lage}</span>
             </>
@@ -64,7 +65,7 @@ export function Warteraum({ lobby, hinweis, getrennt, senden, onVerlassen }: {
           return p.wahl === null
             ? <div key={i} className="sk-platz" data-bot>{inhalt}</div>
             : (
-              <button key={i} type="button" className="sk-platz" role="radio" aria-label={name} aria-describedby={`sk-lage-${i}`} aria-checked={p.rolle === 'alien'}
+              <button key={i} type="button" className="sk-platz" role={zwei ? 'checkbox' : 'radio'} aria-label={name} aria-describedby={`sk-lage-${i}`} aria-checked={p.rolle === 'alien'}
                 data-bot={p.bot !== null || undefined} data-weg={!p.da || undefined} disabled={!chef} onClick={() => waehle(p.wahl!)}>{inhalt}</button>
             );
         })}
@@ -76,8 +77,9 @@ export function Warteraum({ lobby, hinweis, getrennt, senden, onVerlassen }: {
         {getrennt ? t('schuhkarton.wiederkommen')
           : hinweis && nr !== weggelesen ? <span key={nr} role="alert">{grundText(hinweis.grund)}</span>
             : geteilt === 'nein' ? t('schuhkarton.teilenGehtNicht')
-              : !chef ? tf('schuhkarton.wahlGast', { name: gastgeber })
-                : zufall ? t('schuhkarton.losHinweis') : t('schuhkarton.wahlHinweis')}
+              : !chef ? tf(zwei ? 'schuhkarton.wahlGastZwei' : 'schuhkarton.wahlGast', { name: gastgeber })
+                : zwei ? t(zufall ? 'schuhkarton.losHinweisZwei' : lobby.aliens.length === 1 ? 'schuhkarton.wahlHinweisNochEins' : 'schuhkarton.wahlHinweisZwei')
+                  : zufall ? t('schuhkarton.losHinweis') : t('schuhkarton.wahlHinweis')}
       </p>
 
       <footer className="sk-raumfuss">
@@ -85,7 +87,7 @@ export function Warteraum({ lobby, hinweis, getrennt, senden, onVerlassen }: {
           <span aria-hidden="true">{t('schuhkarton.plaetze')}</span>
           <Platzregler plaetze={lobby.plaetze} mindestens={lobby.leute.length} gesperrt={!chef} onWahl={(n) => senden({ t: 'plaetze', plaetze: n })} />
         </div>
-        <button type="button" className="sk-los" role="radio" aria-checked={zufall} disabled={!chef} onClick={() => waehle('zufall')}><Symbol art="wuerfel" />{t('schuhkarton.auslosen')}</button>
+        <button type="button" className="sk-los" role="radio" aria-checked={zufall} disabled={!chef} onClick={() => waehle([])}><Symbol art="wuerfel" />{t(zwei ? 'schuhkarton.auslosenZwei' : 'schuhkarton.auslosen')}</button>
         {chef && <button type="button" className="sk-haupt sk-riesig" data-pad-haupt disabled={getrennt} onClick={() => senden({ t: 'start' })}><Symbol art="los" />{t('schuhkarton.los')}</button>}
       </footer>
       {freunde && <Freunde lobby={lobby} onZu={() => setFreunde(false)} />}

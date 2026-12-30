@@ -3,16 +3,17 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DURCHGAENGE } from '../src/jagd/arena.js';
 import type { Ereignis } from '../src/jagd/typen.js';
+import { BESETZUNGEN } from './jagd-hilfe.js';
 import { AB, berichte, runden, spiele, type Befund } from './jagd-rundenprobe.js';
 
 const JE = runden(3);
 const summe = (alle: readonly Befund[], art: Ereignis['art']): number => alle.reduce((n, b) => n + (b.zahl.get(art) ?? 0), 0);
 
 const mitBots: Befund[] = [];
-for (const menschen of [1, 2, 3, 4, 5] as const) {
-  test(`${JE} Runden mit Bots, ${menschen} gegen das Alien: Jede endet, und niemand steckt fest`, (t) => {
+for (const [nr, besetzung] of BESETZUNGEN.entries()) {
+  test(`${JE} Runden mit Bots, ${besetzung[0]} gegen ${besetzung[1] === 1 ? 'das Alien' : 'zwei Aliens'}: Jede endet, und niemand steckt fest`, (t) => {
     // Je Besetzung andere Startwerte: Welche Ausgänge vernagelt sind, hängt nur am Startwert.
-    const alle = Array.from({ length: JE }, (_, i) => spiele(menschen, AB + (menschen - 1) * JE + i, true));
+    const alle = Array.from({ length: JE }, (_, i) => spiele(besetzung, AB + nr * JE + i, true));
     mitBots.push(...alle);
     t.diagnostic(`Menschen gewinnen ${alle.filter((b) => b.sieger === 'menschen').length} von ${JE}`);
     berichte(alle, (text) => t.diagnostic(text));

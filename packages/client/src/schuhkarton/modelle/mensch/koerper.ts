@@ -24,6 +24,7 @@ const GLIEDKNOCHEN = 5;
 /** Härte, Reibung, Durchhang und Grenze des Nachschwungs. */
 const FEDER: Record<Kopfschmuck, readonly [number, number, number, number]> = {
   tolle: [240, 10, 0.03, 0.06], knoten: [330, 11, 0.02, 0.045], muetze: [110, 7, 0.1, 0.17], suedwester: [260, 9, 0.02, 0.05], locken: [280, 9, 0.012, 0.022], pinguin: [260, 8, 0.02, 0.04],
+  dino: [210, 8, 0.02, 0.045], kochmuetze: [170, 8, 0.025, 0.06],
 };
 /** Die Lockenwolke als Kugel im Raum des Kopfes: Darauf liegt der Kopf, und die Hände bleiben draußen. */
 const WOLKE = { mitte: new Vector3(0, 0.06, -0.085), radius: 0.255 } as const;
@@ -36,6 +37,17 @@ const SCHNABEL = { v: -0.2, lang: 0.13 } as const;
 const OHRSCHUTZ = 0.05;
 /** Um diese Achse im Raum des Beckens heben sich die Frackschöße, und dort enden sie. */
 const SCHOESSE = { y: 0.06, z: -0.2, tief: -0.112, hinten: -0.232 } as const;
+/** Der Kamm des Dinos. Auf der Kapuze: Winkel vom Scheitel nach hinten, Höhe, halbe Länge. Auf dem Rücken: Anteil des Rumpfs, Höhe, halbe Länge. */
+const KAMM = {
+  kopf: [[-0.1, 0.058, 0.04], [0.47, 0.088, 0.052], [1.04, 0.086, 0.052], [1.58, 0.062, 0.044]],
+  ruecken: [[0.8, 0.058, 0.04], [0.52, 0.066, 0.046], [0.24, 0.06, 0.044]],
+} as const;
+/** So dick ist die Kapuze, in Anteilen des Kopfs. */
+const KAPUZE = 0.11;
+/** Der Schwanz im Raum des Beckens: So weit hinter dem Körper endet er. */
+const SCHWANZ = { lang: 0.27, hinten: 0.21, hoch: 0.045 } as const;
+/** Die Kochmütze steht auf dieser Achse, ab `fuss` ist sie weich. Die Haube reicht um `mitte` herum `weit` zur Seite und `hoch` nach oben und unten. */
+const KOCHMUETZE = { achse: new Vector3(0, 1, -0.3).normalize(), fuss: 0.16, mitte: new Vector3(0, 0.27, -0.045), weit: 0.272, hoch: 0.115 } as const;
 /** Ruhelage einer Flosse: seitlich ab und etwas nach vorn, die breite Seite waagerecht. Von dort dreht sie sich ohne Umschlag überallhin, wo Hände hinkommen. */
 const FLOSSE = Object.fromEntries((['L', 'R'] as const).map((s) => {
   const r = new Vector3(s === 'L' ? 0.95 : -0.95, 0, 0.3).normalize();
@@ -44,8 +56,8 @@ const FLOSSE = Object.fromEntries((['L', 'R'] as const).map((s) => {
 
 interface Arm { schlauch: number[]; hand: number; daumen: number; finger: number }
 interface Bein { schlauch: number[]; schuh: number }
-/** Ring um Kopf oder Hals: `mitte(w)` läuft einmal herum oder nur über den `bogen`, der Querschnitt ist `a` breit und `b` dick. */
-type Wulst = (knochen: number, farbe: string, mitte: (w: number, p: Vector3) => void, hoch: Vector3, a: number, b: number, bogen?: readonly [von: number, bis: number]) => void;
+/** Ring um Kopf oder Hals: `mitte(w)` läuft einmal herum oder nur über den `bogen`, der Querschnitt ist `a` breit und `b` dick. `netz` spart, wo er dünn ist. */
+type Wulst = (knochen: number, farbe: string, mitte: (w: number, p: Vector3) => void, hoch: Vector3, a: number, b: number, bogen?: readonly [von: number, bis: number], netz?: readonly [um: number, quer: number]) => void;
 
 /** Weiche Kurve durch das Rumpfprofil. */
 function profilradius(profil: Koerperbau['profil'], t: number): number {
@@ -96,7 +108,7 @@ export class Koerper {
   private readonly knoechel: number;
 
   constructor(private readonly gruppe: Object3D, private readonly bau: Koerperbau, werkstoffe: Werkstoffe, guete: Guete) {
-    const n = (this.netz = new Netzbauer(gruppe)), f = bau.farben, fein = guete === 'hoch', vogel = bau.schmuck === 'pinguin';
+    const n = (this.netz = new Netzbauer(gruppe)), f = bau.farben, fein = guete === 'hoch', vogel = bau.schmuck === 'pinguin', dino = bau.schmuck === 'dino';
     const [kx, ky, kz] = bau.kopf;
     this.knoechel = knoechel(bau);
     this.beinlaenge = beinlaenge(bau);
@@ -105,7 +117,7 @@ export class Koerper {
       ? [{ farbe: f.saum, bis: 0.1 }, { farbe: f.oben, bis: 1 }]
       : bau.schmuck === 'knoten'
         ? [{ farbe: f.hose, bis: 0.2 }, { farbe: f.oben, bis: 0.44 }, { farbe: f.saum, bis: 0.54 }, { farbe: f.oben, bis: 1 }]
-        : bau.schmuck === 'suedwester' || vogel
+        : bau.schmuck === 'suedwester' || vogel || dino
           ? [{ farbe: f.oben, bis: 1 }]
           : [{ farbe: f.hose, bis: bau.schmuck === 'locken' ? 0.5 : 0.16 }, { farbe: f.oben, bis: 1 }];
     const r0 = profilradius(bau.profil, 0);
@@ -164,6 +176,7 @@ export class Koerper {
           if (p.y > 0) p.y *= 1.25 - 0.35 * (p.z / sl);
         },
       });
+      if (dino) for (const z of [-1, 0, 1]) n.kugel(schuh, f.saum, [z * sb * 0.58, sh * 0.72 - this.knoechel, sl * (z ? 1.1 : 1.22)], [0.014, 0.015, 0.018], [3, 5], { umriss: 0.5 });
       return { schlauch, schuh };
     };
     this.beine = { L: bein('L'), R: bein('R') };
@@ -171,7 +184,8 @@ export class Koerper {
     // Kopf
     this.kopf = n.neuerKnochen();
     n.kugel(this.kopf, f.haut, [0, 0, 0], bau.kopf, fein ? [12, 17] : [9, 12]);
-    if (!vogel) for (const s of [1, -1]) n.kugel(this.kopf, f.haut, [s * kx * 0.98, -ky * 0.1, -kz * 0.05], [kx * 0.17, ky * 0.21, kz * 0.13], fein ? [5, 6] : [4, 6]);
+    // Unter der Kapuze stecken auch die Ohren.
+    if (!vogel && !dino) for (const s of [1, -1]) n.kugel(this.kopf, f.haut, [s * kx * 0.98, -ky * 0.1, -kz * 0.05], [kx * 0.17, ky * 0.21, kz * 0.13], fein ? [5, 6] : [4, 6]);
     const nase = this.aufKopf(0, -0.12, v1);
     if (!vogel) n.kugel(this.kopf, f.hautDunkel, [nase.x, nase.y, nase.z], [0.019, 0.017, 0.017], [5, 7], { umriss: 0 });
     for (const s of [1, -1]) {
@@ -230,8 +244,8 @@ export class Koerper {
     const n = this.netz, { bau } = this, f = bau.farben, [kx, ky, kz] = bau.kopf;
     const raster = fein ? ([7, 18] as const) : ([5, 14] as const);
     const brust = this.rumpf[3]!;
-    const wulst: Wulst = (knochen, farbe, mitte, hoch, a, b, [von, bis] = [0, Math.PI * 2]) => {
-      const um = fein ? 18 : 14, quer = fein ? 6 : 5, m = new Vector3(), aussen = new Vector3(), c = farbton(farbe);
+    const wulst: Wulst = (knochen, farbe, mitte, hoch, a, b, [von, bis] = [0, Math.PI * 2], [um, quer] = fein ? [18, 6] : [14, 5]) => {
+      const m = new Vector3(), aussen = new Vector3(), c = farbton(farbe);
       n.ringe(Array.from({ length: um + 1 }, (_, i) => {
         mitte(von + (i / um) * (bis - von), m);
         aussen.copy(m).addScaledVector(hoch, -m.dot(hoch)).normalize();
@@ -265,6 +279,8 @@ export class Koerper {
     if (bau.schmuck === 'suedwester') return this.baueSuedwester(fein, wulst);
     if (bau.schmuck === 'locken') return this.baueLocken(fein, wulst);
     if (bau.schmuck === 'pinguin') return this.baueFrack(fein, wulst);
+    if (bau.schmuck === 'dino') return this.baueDino(fein);
+    if (bau.schmuck === 'kochmuetze') return this.baueKoch(fein, wulst);
     // Mütze: Haarsaum darunter, Kappe, heller Umschlag, Zipfel mit Bommel.
     const polachse = new Vector3(0, 1, -0.3).normalize();
     n.schale(this.kopf, f.haar, bau.kopf, new Vector3(0, 1, -0.4), (a) => 1.72 - 0.26 * Math.cos(a) + 0.05 * Math.cos(3 * a), raster, 0.05);
@@ -397,6 +413,90 @@ export class Koerper {
     return [schopf, schoesse];
   }
 
+  /** Eine Zacke: von vorn schmal, von der Seite breit, die Spitze nach hinten gelegt. Sie steht auf dem Ursprung ihres Knochens entlang +y, vorn ist +z; `lage` stellt sie woandershin. */
+  private zacke(knochen: number, hoch: number, lang: number, lage?: Matrix4): void {
+    const c = farbton(this.bau.farben.akzent), um = 6, punkt = (x: number, y: number, z: number): Vector3 => { const p = new Vector3(x, y, z); return lage ? p.applyMatrix4(lage) : p; };
+    this.netz.ringe([[-0.18, 1], [0.5, 0.66]].map(([y, r]) => Array.from({ length: um }, (_, j) => {
+      const w = (j / um) * Math.PI * 2;
+      return punkt(Math.cos(w) * 0.027 * r!, y! * hoch, Math.sin(w) * lang * r! - Math.max(0, y!) * hoch * 0.2);
+    })), { farbe: () => c, gewicht: () => [[knochen, 1]], umriss: 0.8 }, undefined, punkt(0, hoch, -hoch * 0.42));
+  }
+
+  /** Kapuze mit Schnauze, Augen und Zähnen über der Stirn, heller Bauch, ein Kamm vom Scheitel bis auf den dicken Schwanz. */
+  private baueDino(fein: boolean): number[] {
+    const n = this.netz, { bau } = this, f = bau.farben, [kx, ky, kz] = bau.kopf;
+    // Vom Hinterkopf aus nach vorn gezogen; das Gesicht schaut heraus.
+    n.schale(this.kopf, f.oben, bau.kopf, new Vector3(0, 0.25, -1), (a) => 2.12 - 0.14 * Math.cos(a), fein ? [5, 16] : [4, 14], KAPUZE);
+    // Die Schnauze zeigt von oben, wohin er schaut.
+    n.kugel(this.kopf, f.oben, [0, ky * 0.93, kz * 0.62], [kx * 0.56, ky * 0.25, kz * 0.52], fein ? [5, 10] : [4, 8], { form: (p) => { if (p.y < 0) p.y *= 0.55; } });
+    for (const s of [1, -1]) {
+      n.kugel(this.kopf, f.saum, [s * kx * 0.47, ky * 1.11, kz * 0.36], [0.034, 0.036, 0.032], fein ? [5, 8] : [4, 6]);
+      n.kugel(this.kopf, TINTE, [s * kx * 0.49, ky * 1.14, kz * 0.36 + 0.025], [0.013, 0.018, 0.009], fein ? [4, 6] : [3, 5], { umriss: 0 });
+      n.kugel(this.kopf, f.schuh, [s * kx * 0.2, ky * 1.08, kz * 1.0], [0.01, 0.007, 0.01], [3, 5], { umriss: 0 });
+      // Zähne: kleine Spitzen nach unten
+      for (const [x, z] of [[0.13, 1.06], [0.36, 0.95]] as const) n.kugel(this.kopf, '#fbf7ec', [s * kx * x, ky * 0.79, kz * z], [0.015, 0.021, 0.009], [3, 4], { umriss: 0.4, form: (p) => { p.x *= 0.55 + 0.45 * (p.y / 0.021); } });
+    }
+    // Ein Haarbüschel lugt hervor.
+    this.aufKopf(0.16, 0.72, v1, 1.02);
+    n.kugel(this.kopf, f.haar, [v1.x, v1.y, v1.z], [0.05, 0.026, 0.022], [4, 6], { form: (p) => { p.y -= p.x * 0.35; } });
+
+    this.auflage(f.saum, [[-0.24, 0, 0.045], [-0.14, 0, 0.1], [0, 0, 0.132], [0.2, 0, 0.145], [0.42, 0, 0.14], [0.62, 0, 0.12], [0.8, 0, 0.09], [0.93, 0, 0.062]], 0.013, 0.5);
+    // Querfalten wie auf dem Bauch einer Echse
+    for (const [t, halb] of [[0.1, 0.108], [0.34, 0.112], [0.58, 0.095]] as const) this.auflage('#dccf93', [[t - 0.014, 0, halb], [t + 0.014, 0, halb]], 0.0155, 0);
+
+    const kamm = [...KAMM.kopf, ...KAMM.ruecken].map(([, hoch, lang]) => { const k = n.neuerKnochen(); this.zacke(k, hoch, lang); return k; });
+    const dick = (t: number): number => mische(0.098, 0.034, Math.pow(t, 0.85)), schwanz = n.schlauch({
+      gelenke: GLIEDKNOCHEN, laenge: SCHWANZ.lang, ringe: 5, spalten: fein ? 9 : 8, radius: dick, farben: [{ farbe: f.oben, bis: 1 }], offen: { anfang: true },
+    });
+    // Zwei Zacken sitzen fest auf dem Schwanz. In dessen Ruhelage ist +z oben und +y hinten.
+    for (const [i, hoch] of [[2, 0.05], [3, 0.042]] as const) {
+      const t = i / (GLIEDKNOCHEN - 1) + 0.04;
+      this.zacke(schwanz[i]!, hoch, 0.032, new Matrix4().makeBasis(v1.set(1, 0, 0), v2.set(0, 0, 1), v3.set(0, -1, 0)).setPosition(0, t * SCHWANZ.lang, dick(t) * 0.94));
+    }
+    return [...kamm, ...schwanz];
+  }
+
+  /** Hohe Kochmütze mit bauschiger Haube, Halstuch, Schürze mit Schleife und Kochlöffel. */
+  private baueKoch(fein: boolean, wulst: Wulst): number[] {
+    const n = this.netz, { bau } = this, f = bau.farben, [kx, , kz] = bau.kopf, weiss = farbton(f.saum), band = farbton(f.akzent);
+    n.schale(this.kopf, f.haar, bau.kopf, new Vector3(0, 1, -0.5), (a) => 1.76 - 0.27 * Math.cos(a) + 0.05 * Math.cos(3 * a), fein ? [4, 14] : [4, 12], 0.12);
+    // Ein einziges Netz vom Bund bis zur Haube: unten hält es der Kopf, oben ein eigener Knochen. Dazwischen biegt sich der Stoff, statt zu knicken.
+    const haube = n.neuerKnochen(), um = fein ? 20 : 15, falten = 5, { achse, fuss } = KOCHMUETZE, x = new Vector3(1, 0, 0), z = new Vector3().crossVectors(x, achse);
+    /** Höhe über der Kopfmitte, Radius, Bausch der Falten, Anteil des Haubenknochens. */
+    const zeilen: readonly (readonly [number, number, number, number])[] = [
+      [0.078, 0.15, 0, 0], [0.068, 0.181, 0, 0], [0.101, 0.183, 0, 0], [0.101, 0.1825, 0, 0], [0.156, 0.179, 0, 0],
+      [0.176, 0.198, 0.4, 0.25], [0.214, 0.242, 1, 0.65], [0.272, 0.262, 1, 1], [0.328, 0.238, 1, 1], [0.372, 0.145, 0.7, 1],
+    ];
+    n.ringe(zeilen.map(([h, r, bausch]) => Array.from({ length: um }, (_, j) => {
+      const w = (j / um) * Math.PI * 2, weit = r * (1.05 - 0.2 * bausch * (1 - Math.abs(Math.sin((w * falten) / 2))));
+      // Der Bund sitzt nach hinten geneigt, die Haube richtet sich darüber wieder auf.
+      return new Vector3().addScaledVector(achse, h).addScaledVector(x, Math.sin(w) * weit).addScaledVector(z, (Math.cos(w) * weit * kz) / kx + Math.max(0, h - fuss) * 0.14);
+    })), { farbe: (ring) => (ring < 3 ? band : weiss), gewicht: (ring) => { const g = zeilen[ring]![3]; return [[this.kopf, 1 - g], [haube, g]]; }, umriss: 1 }, undefined, new Vector3().addScaledVector(achse, 0.368).addScaledVector(z, 0.03));
+
+    // Halstuch: vorn geknotet, hinten hängt der Zipfel, den die anderen von hinten sehen.
+    const brust = this.rumpf[3]!, y = bau.rumpf * 0.985;
+    wulst(brust, f.akzent, (w, p) => p.set(Math.sin(w) * 0.094, y - Math.cos(w) * 0.01, Math.cos(w) * 0.084), HOCH, 0.032, 0.024, undefined, [14, 5]);
+    n.kugel(brust, f.akzent, [0, y - 0.02, 0.112], [0.025, 0.022, 0.018], [4, 6]);
+    for (const s of [1, -1]) n.kugel(brust, f.akzent, [s * 0.03, y - 0.05, 0.116], [0.02, 0.034, 0.011], fein ? [4, 6] : [4, 5], { form: (p) => { p.x = p.x * (0.75 - p.y * 12) - s * p.y * 0.7; } });
+    this.auflage(f.akzent, [[0.97, Math.PI, 0.096], [0.84, Math.PI, 0.068], [0.7, Math.PI, 0.02]], 0.014, 0.8);
+
+    // Schürze: unten breit um den Bauch, oben ein Latz, hinten gebunden
+    this.auflage(f.akzent, [[-0.13, 0, 0.09], [0, 0, 0.15], [0.2, 0, 0.17], [0.43, 0, 0.165], [0.47, 0, 0.085], [0.6, 0, 0.08], [0.7, 0, 0.072]], 0.014, 0.8);
+    const taille = 0.42, r = profilradius(bau.profil, taille), h = bau.rumpf * taille, hinten = r * bau.tiefe, bund = this.rumpf[1]!;
+    wulst(bund, f.akzent, (w, p) => p.set(Math.sin(w) * r, h, Math.cos(w) * hinten), HOCH, 0.014, 0.012, [0.9, Math.PI * 2 - 0.9], [fein ? 12 : 9, 4]);
+    for (const s of [1, -1]) {
+      n.kugel(bund, f.akzent, [s * 0.036, h + 0.006, -hinten - 0.012], [0.035, 0.024, 0.014], [4, 6], { form: (p) => { p.y *= 0.55 + 0.6 * Math.max(0, (p.x * s) / 0.035 + 0.35); } });
+      n.kugel(bund, f.akzent, [s * 0.022, h - 0.05, -hinten - 0.012], [0.014, 0.036, 0.008], [4, 5], { form: (p) => { p.x -= s * p.y * 0.45; } });
+    }
+    // Der Löffel steckt im Latz.
+    const vorn = profilradius(bau.profil, 0.66) * bau.tiefe * 0.94;
+    n.kugel(this.rumpf[2]!, '#dcb684', [0.046, bau.rumpf * 0.6, vorn + 0.016], [0.008, 0.052, 0.007], [3, 5], { umriss: 0.5 });
+    n.kugel(this.rumpf[2]!, '#dcb684', [0.046, bau.rumpf * 0.79, vorn + 0.01], [0.021, 0.027, 0.011], [4, 6], { umriss: 0.6 });
+    // Latztasche
+    this.auflage('#fbf7ec', [[0.14, 0, 0.055], [0.16, 0, 0.055]], 0.0175, 0);
+    return [haube];
+  }
+
   /** Punkt auf dem Gesicht: `u`, `v` in Kopfradien von der Mitte. */
   private aufKopf(u: number, v: number, aus: Vector3, ab = 1): Vector3 {
     const [x, y, z] = this.bau.kopf;
@@ -480,6 +580,7 @@ export class Koerper {
     let halb = Math.hypot(v1.x * bau.kopf[0], v1.y * ky, v1.z * kz) * 1.07 + 0.008;
     if (bau.schmuck === 'locken') halb = Math.max(halb, WOLKE.radius * 0.96 - v1.dot(WOLKE.mitte));
     if (bau.schmuck === 'pinguin') halb = Math.max(halb, Math.abs(v1.x) * (bau.kopf[0] + OHRSCHUTZ) + 0.03, -v1.z * (kz + SCHNABEL.lang * 0.75) - v1.y * ky * SCHNABEL.v + 0.012);
+    if (bau.schmuck === 'dino') halb *= 1.045;
     this.kopfmitte.y = Math.max(this.kopfmitte.y, halb);
     this.kopfmatrix.compose(this.kopfmitte, qk, gross.set(1, 1, 1));
     this.setze(this.kopf, this.kopfmitte, qk);
@@ -697,6 +798,21 @@ export class Koerper {
       this.setze(schmuck[1]!, v1, qt.premultiply(dreh));
     } else if (bau.schmuck === 'locken') {
       this.setzeAmKopf(schmuck[0]!, v1.copy(weg), qt.identity(), 1, 1);
+    } else if (bau.schmuck === 'dino') {
+      this.kamm(weg, eng);
+      this.schwanz(weg, eng);
+    } else if (bau.schmuck === 'kochmuetze') {
+      const { achse, fuss, mitte, weit, hoch } = KOCHMUETZE;
+      // Beim Aufkommen staucht sich die Haube, im Türspalt wird sie schmal. Sie dreht sich um den Rand des Bunds.
+      const y = 1 + klemme(weg.y * 2.4, -0.16, 0.12) + 0.06 * eng, quer = (1 - (y - 1) * 0.5) * (1 - 0.3 * eng);
+      qt.setFromUnitVectors(HOCH, v3.set(weg.x, 0.2, weg.z).normalize());
+      v3.copy(achse).multiplyScalar(fuss);
+      v1.copy(v3).sub(v4.set(v3.x * quer, v3.y * y, v3.z * quer).applyQuaternion(qt));
+      // Liegt sie, weicht die weiche Haube dem Boden aus, statt darin zu stecken.
+      v2.copy(HOCH).applyQuaternion(qu.copy(qk).invert());
+      const auf = v2.dot(achse), tief = this.kopfmitte.y + v2.dot(mitte) - Math.hypot(weit * Math.sqrt(Math.max(0, 1 - auf * auf)), hoch * auf);
+      if (tief < 0.015) v1.addScaledVector(v2, 0.015 - tief);
+      this.setzeAmKopf(schmuck[0]!, v1, qt, quer, y);
     } else if (bau.schmuck === 'suedwester') {
       // Die Nackenkrempe wippt und legt sich an, wo sie sonst im Boden steckte. Im Türspalt drückt es die ganze Krempe an den Hut.
       v2.copy(HOCH).applyQuaternion(qu.copy(qk).invert());
@@ -720,6 +836,42 @@ export class Koerper {
       this.lege(schmuck.slice(0, GLIEDKNOCHEN), v3, v4, v5, 0.36);
       this.setze(schmuck[GLIEDKNOCHEN]!, v5, qt);
     }
+  }
+
+  /** Stellt jede Zacke auf Kapuze und Rücken. Alle nicken mit, die hinteren mehr, und wo sie sonst im Boden steckten, legen sie sich flach, auf dem Rücken auch im Türspalt. */
+  private kamm(weg: Vector3, eng: number): void {
+    const { bau, schmuck, rumpforte, rumpfdreh } = this, [, ky, kz] = bau.kopf, achse = v6.set(1, 0, 0), stelle = (k: number, ort: Vector3, dreh: Quaternion, hoch: number): void => {
+      const steigt = v2.copy(HOCH).applyQuaternion(dreh).y * hoch;
+      this.setze(k, ort, dreh, 1, Math.min(k < schmuck[KAMM.kopf.length]! ? 1 : 1 - 0.7 * eng, steigt < 0 ? klemme((ort.y - 0.012) / -steigt, 0.12, 1) : 1), 1);
+    };
+    const nickt = klemme(weg.z * 5 - weg.y * 4, -0.35, 0.35), kippt = klemme(-weg.x * 6, -0.35, 0.35);
+    KAMM.kopf.forEach(([w, hoch], i) => {
+      v1.set(0, Math.cos(w) * ky, -Math.sin(w) * kz).multiplyScalar(1 + KAPUZE * 0.9).applyQuaternion(qk).add(this.kopfmitte);
+      qt.setFromAxisAngle(achse, -Math.atan2(Math.sin(w) / kz, Math.cos(w) / ky) + nickt * (0.4 + i * 0.2)).premultiply(qu.setFromAxisAngle(VORN, kippt * (0.4 + i * 0.2))).premultiply(qk);
+      stelle(schmuck[i]!, v1, qt, hoch);
+    });
+    KAMM.ruecken.forEach(([t, hoch], j) => {
+      const g = t * (RUMPFKNOCHEN - 1), i = Math.min(RUMPFKNOCHEN - 2, Math.floor(g));
+      qf.slerpQuaternions(rumpfdreh[i]!, rumpfdreh[i + 1]!, g - i);
+      v1.set(0, 0, -profilradius(bau.profil, t) * bau.tiefe).applyQuaternion(qf).add(v3.lerpVectors(rumpforte[i]!, rumpforte[i + 1]!, g - i));
+      qt.setFromAxisAngle(achse, -Math.PI / 2 + 0.22 * (1 - j) + nickt * 0.5).premultiply(qf);
+      stelle(schmuck[KAMM.kopf.length + j]!, v1, qt, hoch);
+    });
+  }
+
+  /** Der Schwanz schwingt der Bewegung nach. Unter dem Boden wäre er in der Hocke und im Liegen: Dann hebt er sich und weicht zu den Füßen hin aus. Im Türspalt klemmt sie ihn zwischen die Beine. */
+  private schwanz(weg: Vector3, eng: number): void {
+    const { bau } = this, dreh = this.rumpfdreh[0]!, fuss = this.rumpforte[0]!, r = profilradius(bau.profil, 0) * bau.tiefe;
+    const punkt = (aus: Vector3, x: number, y: number, z: number, frei: number, hin: number): Vector3 => {
+      aus.set(x, y, z).applyQuaternion(dreh).add(fuss);
+      const fehlt = frei - aus.y;
+      if (fehlt > 0) aus.addScaledVector(v6.set(0, -1, 0).applyQuaternion(dreh), fehlt * hin).y = Math.max(aus.y, frei);
+      return aus;
+    };
+    punkt(v3, 0, 0.035, -r * 0.62, 0.1, 0);
+    punkt(v4, weg.x * 0.8, -0.03 + weg.y * 0.5, -r - 0.1 + 0.085 * eng, 0.075, 0.5);
+    punkt(v5, weg.x * 3 * (1 - eng), mische(SCHWANZ.hoch, -0.17, eng) + weg.y * 1.8, mische(-r - SCHWANZ.hinten, -r * 0.75, eng) + weg.z * 0.6, 0.045, 1.1);
+    this.lege(this.schmuck.slice(-GLIEDKNOCHEN), v3, v4, v5, SCHWANZ.lang, 1, dreh);
   }
 
   entsorgen(): void {

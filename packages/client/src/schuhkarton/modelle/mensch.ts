@@ -1,5 +1,5 @@
 /**
- * Einer der Menschen, sechs Figuren stehen zur Wahl. Von außen sagt man nur, was er tut; wie er sich dabei bewegt, steht hier:
+ * Einer der Menschen, acht Figuren stehen zur Wahl. Von außen sagt man nur, was er tut; wie er sich dabei bewegt, steht hier:
  *
  *   zustaende.ts → Zielhaltung · gang.ts → Füße · pose.ts → weicher Wechsel · koerper.ts → Knochen
  *   jagdzustaende.ts, landung.ts, aufprall.ts, benommen.ts → was die Fangjagd dazubringt

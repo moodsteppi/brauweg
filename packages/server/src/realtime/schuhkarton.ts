@@ -15,13 +15,13 @@ import type { Duplex } from 'node:stream';
 import { WebSocket, WebSocketServer } from 'ws';
 import {
   CODE_LAENGE, CODE_MUSTER, CODE_ZEICHEN, ERSETZT, GRUPPE_MUSTER, NAME_LAENGE, PFAD, PLAETZE, PLAETZE_VORGABE, PROTOKOLL, SCHLUESSEL_MUSTER,
-  Sichtsender, leseAktion, type AlienWahl, type AnClient, type Fehlergrund, type Lobby, type Plaetze,
+  Sichtsender, leseAktion, passtAlienWahl, type AlienWahl, type AnClient, type Fehlergrund, type Lobby, type Plaetze,
 } from '@brauweg/schuhkarton-kern/jagd/protokoll';
 import { netzWeiter } from '@brauweg/schuhkarton-kern/jagd/bots/gemeinsam';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import { istSkin, verteileSkins } from '@brauweg/schuhkarton-kern/jagd/skins';
 import type { SitzVorgabe, SkinId } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { TAKT } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { TAKT, aliensFuer } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { herkunftErlaubt } from './ws-herkunft.js';
 
 const GRENZEN = {
@@ -59,7 +59,7 @@ interface Raum {
   leerSeit: number;
   gastgeber: string;
   plaetze: Plaetze;
-  alien: AlienWahl;
+  aliens: readonly AlienWahl[];
   leute: Map<string, Person>;
   runde: Runde | null;
 }
@@ -72,6 +72,12 @@ class Absage extends Error {
 const botSkins = (raum: Raum): SkinId[] => {
   const eigene = [...raum.leute.values()].map((p) => p.skin);
   return verteileSkins([...eigene, ...Array.from({ length: raum.plaetze - eigene.length }, () => null)]).slice(eigene.length);
+};
+
+/** Die Wahl geht nur noch zum Teil auf: Was nicht mehr in den Raum passt, fällt weg und wird ausgelost. */
+const stutzeAliens = (raum: Raum): void => {
+  const leute = [...raum.leute.values()];
+  raum.aliens = raum.aliens.reduce<AlienWahl[]>((bisher, w) => (passtAlienWahl([...bisher, w], leute, raum.plaetze) ? [...bisher, w] : bisher), []);
 };
 
 const istPlaetze = (v: unknown): v is Plaetze => PLAETZE.some((n) => n === v);
@@ -252,7 +258,7 @@ export class SchuhkartonGateway {
       raum.leute.set(person.id, person);
       if (n.t === 'gruppe' && n.chef === true) raum.gastgeber = person.id; else raum.gastgeber ||= person.id;
       // Ein Bot als Alien braucht einen freien Platz.
-      if (raum.alien === 'bot' && raum.leute.size === raum.plaetze) raum.alien = 'zufall';
+      stutzeAliens(raum);
     }
     person.ws = ws;
     person.wegSeit = 0;
@@ -293,7 +299,7 @@ export class SchuhkartonGateway {
       this.lobbySenden(raum);
       return;
     }
-    if (!['plaetze', 'alien', 'start', 'nochmal'].includes(n.t as string)) throw new Absage('ungueltig');
+    if (!['plaetze', 'aliens', 'start', 'nochmal'].includes(n.t as string)) throw new Absage('ungueltig');
     if (raum.gastgeber !== person.id) throw new Absage('nurGastgeber');
     if (n.t === 'nochmal') {
       if (!raum.runde?.vorbei) return;
@@ -305,12 +311,12 @@ export class SchuhkartonGateway {
         if (!istPlaetze(n.plaetze)) throw new Absage('ungueltig');
         if (n.plaetze < raum.leute.size) throw new Absage('zuVieleLeute');
         raum.plaetze = n.plaetze;
-        if (raum.alien === 'bot' && raum.leute.size === raum.plaetze) raum.alien = 'zufall';
-      } else if (n.t === 'alien') {
-        const wer = typeof n.wer === 'string' ? n.wer : '';
-        if (wer !== 'zufall' && wer !== 'bot' && !raum.leute.has(wer)) throw new Absage('ungueltig');
-        if (wer === 'bot' && raum.leute.size === raum.plaetze) throw new Absage('voll');
-        raum.alien = wer;
+        stutzeAliens(raum);
+      } else if (n.t === 'aliens') {
+        const { wer } = n;
+        if (!Array.isArray(wer) || !wer.every((w): w is string => typeof w === 'string')) throw new Absage('ungueltig');
+        if (!passtAlienWahl(wer, [...raum.leute.values()], raum.plaetze)) throw new Absage(wer.includes('bot') && raum.leute.size === raum.plaetze ? 'voll' : 'ungueltig');
+        raum.aliens = [...wer];
       } else this.starten(raum);
     }
     this.lobbySenden(raum);
@@ -325,23 +331,25 @@ export class SchuhkartonGateway {
     do code = Array.from({ length: CODE_LAENGE }, () => CODE_ZEICHEN[randomInt(CODE_ZEICHEN.length)]).join('');
     while (this.raeume.has(code));
     const jetzt = Date.now();
-    const raum: Raum = { code, gruppe, ip, seit: jetzt, leerSeit: jetzt, gastgeber: '', plaetze, alien: 'zufall', leute: new Map(), runde: null };
+    const raum: Raum = { code, gruppe, ip, seit: jetzt, leerSeit: jetzt, gastgeber: '', plaetze, aliens: [], leute: new Map(), runde: null };
     this.raeume.set(code, raum);
     return raum;
   }
 
-  /** Freie Plätze füllen Bots; der Zufall fürs Alien geht über alle Plätze, auch die der Bots. */
+  /** Freie Plätze füllen Bots. Wer Alien wird, ohne dass es jemand aussuchte, lost der Zufall unter allen übrigen Plätzen aus, auch denen der Bots. */
   private starten(raum: Raum): void {
     const leute: (Person | null)[] = [...raum.leute.values()];
     while (leute.length < raum.plaetze) leute.push(null);
-    const alien = raum.alien === 'zufall' ? randomInt(leute.length)
-      : raum.alien === 'bot' ? leute.indexOf(null)
-        : leute.findIndex((p) => p?.id === raum.alien);
+    const aliens = new Set<number>();
+    // Mehrere Bots: der erste freie Platz, dann der nächste.
+    for (const w of raum.aliens) aliens.add(leute.findIndex((p, i) => (w === 'bot' ? p === null && !aliens.has(i) : p?.id === w)));
+    const uebrige = leute.map((_, i) => i).filter((i) => !aliens.has(i));
+    while (aliens.size < aliensFuer(leute.length)) aliens.add(uebrige.splice(randomInt(uebrige.length), 1)[0]!);
     const uebrig = botSkins(raum);
     let bots = 0;
     const sitze: SitzVorgabe[] = leute.map((p, i) => {
       if (p) { p.sitz = i; p.letztesEreignis = 0; p.sender = new Sichtsender(); }
-      return { rolle: i === alien ? 'alien' : 'mensch', name: p?.name ?? `Bot ${++bots}`, bot: p === null, skin: p?.skin ?? uebrig[bots - 1]! };
+      return { rolle: aliens.has(i) ? 'alien' : 'mensch', name: p?.name ?? `Bot ${++bots}`, bot: p === null, skin: p?.skin ?? uebrig[bots - 1]! };
     });
     raum.runde = new Runde({ startwert: randomInt(2 ** 32), sitze });
   }
@@ -350,7 +358,7 @@ export class SchuhkartonGateway {
     if (raum.runde && !raum.runde.vorbei && person.sitz !== null) raum.runde.setzeBot(person.sitz, true);
     raum.leute.delete(person.id);
     person.ws = null;
-    if (raum.alien === person.id) raum.alien = 'zufall';
+    raum.aliens = raum.aliens.filter((w) => w !== person.id);
     this.gastgeberPruefen(raum);
   }
 
@@ -395,7 +403,7 @@ export class SchuhkartonGateway {
     for (const p of raum.leute.values()) {
       if (!p.ws) continue;
       const lobby: Lobby = {
-        code: raum.code, ich: p.id, gastgeber: raum.gastgeber, plaetze: raum.plaetze, alien: raum.alien, leute, bots, laeuft: raum.runde !== null,
+        code: raum.code, ich: p.id, gastgeber: raum.gastgeber, plaetze: raum.plaetze, aliens: raum.aliens, leute, bots, laeuft: raum.runde !== null,
       };
       this.senden(p.ws, { t: 'lobby', lobby });
     }

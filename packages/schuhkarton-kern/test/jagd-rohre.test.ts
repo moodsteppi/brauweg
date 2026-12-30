@@ -97,7 +97,7 @@ test('im Rohr läuft man schneller als im Zimmer und langsamer als im Tunnel, bl
 
 /** Läuft im Rohr die Strecke entlang, die der Wegesucher findet, und an der anderen Öffnung hinaus. */
 function durch(r: Runde, f: Mensch, von: number, nach: number): void {
-  const n = netz(), karte = sucheWege(n, { start: knotenBei(n, drin(von)), zu: new Set(DURCHGAENGE.map((d) => d.nr)), gesperrt: new Set(), hand: null, lage: lagemacher()(r.welt) });
+  const n = netz(), karte = sucheWege(n, { start: knotenBei(n, drin(von)), zu: new Set(DURCHGAENGE.map((d) => d.nr)), gesperrt: new Set(), haende: [], lage: lagemacher()(r.welt) });
   for (const { kante } of wegNach(karte, knotenBei(n, drin(nach)))) { const p = n.knoten[kante.nach]!; for (let i = 0; i < 20 && weit(f, p) > 0.3; i++) lauf(r, zu(f, p)); }
   for (let i = 0; i < 40 && untenDrin(f.y); i++) lauf(r, weit(f, drin(nach)) > 0.3 && !f.gang && Math.abs((f.x - drin(nach).x) * ROHRLOECHER[nach]!.nz + (f.z - drin(nach).z) * ROHRLOECHER[nach]!.nx) > 0.3 ? zu(f, drin(nach)) : heraus(nach));
 }
@@ -160,7 +160,7 @@ test('horcht es, dröhnt das Blech: Es findet jeden, der sich darin bewegt, auch
 
 test('ein Bot findet den Weg durch die Rohre hinein, hindurch und heraus, wenn es der kürzeste ist', () => {
   const n = netz(), bretter = new Set(DURCHGAENGE.filter((d) => d.art !== 'rohrloch').map((d) => d.nr));
-  const karte = sucheWege(n, { start: knotenBei(n, davor(0)), zu: bretter, gesperrt: new Set(), hand: null, lage: lagemacher()(runde(1).welt) });
+  const karte = sucheWege(n, { start: knotenBei(n, davor(0)), zu: bretter, gesperrt: new Set(), haende: [], lage: lagemacher()(runde(1).welt) });
   const weg = wegNach(karte, knotenBei(n, davor(4)));
   assert.deepEqual(weg.flatMap(({ kante }) => (kante.art === 'gang' ? [kante.gang] : [])), [ROHRGAENGE[0]!.nr, ROHRGAENGE[4]!.nr]);
   for (const [nr] of ROHRLOECHER.entries()) for (const p of [davor(nr), drin(nr)]) assert.ok(knotenBei(n, p, 1) >= 0 && Number.isFinite(karte.dauer[knotenBei(n, p, 1)]!), `Öffnung ${nr}`);

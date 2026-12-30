@@ -72,7 +72,7 @@ async function zuZweit(verbinden: () => Promise<Leitung>, plaetze: Plaetze = 2) 
   ben.senden({ t: 'beitreten', v, name: 'Ben', code: za.code.toLowerCase() });
   const zb = await ben.warte('zugang');
   await anna.warte('lobby', (n) => n.lobby.leute.length === 2);
-  anna.senden({ t: 'alien', wer: za.ich });
+  anna.senden({ t: 'aliens', wer: [za.ich] });
   anna.senden({ t: 'start' });
   const sa = await anna.bis('Sicht Anna', () => anna.stand.sicht);
   const sb = await ben.bis('Sicht Ben', () => ben.stand.sicht);
@@ -184,7 +184,7 @@ test('Lobby: nur der Gastgeber stellt ein, Bots füllen auf, voll ist voll', asy
   const ben = await verbinden();
   ben.senden({ t: 'beitreten', v, name: 'Ben', code: z.code });
   await ben.warte('zugang');
-  for (const n of [{ t: 'start' }, { t: 'plaetze', plaetze: 4 }, { t: 'alien', wer: 'bot' }]) {
+  for (const n of [{ t: 'start' }, { t: 'plaetze', plaetze: 4 }, { t: 'aliens', wer: ['bot'] }]) {
     ben.senden(n);
     assert.deepEqual(await ben.warte('fehler'), { t: 'fehler', grund: 'nurGastgeber', fatal: false });
   }
@@ -195,10 +195,10 @@ test('Lobby: nur der Gastgeber stellt ein, Bots füllen auf, voll ist voll', asy
   const cem = await verbinden();
   cem.senden({ t: 'beitreten', v, name: 'Cem', code: z.code });
   assert.equal((await cem.warte('fehler')).grund, 'voll');
-  anna.senden({ t: 'alien', wer: 'bot' });
+  anna.senden({ t: 'aliens', wer: ['bot'] });
   assert.equal((await anna.warte('fehler')).grund, 'voll', 'ein Bot braucht einen freien Platz');
   anna.senden({ t: 'plaetze', plaetze: 4 });
-  anna.senden({ t: 'alien', wer: 'bot' });
+  anna.senden({ t: 'aliens', wer: ['bot'] });
   anna.senden({ t: 'start' });
   const s = await ben.bis('Sicht', () => ben.stand.sicht);
   assert.deepEqual(s.sitze.map((x) => [x.rolle, x.bot]), [['mensch', false], ['mensch', false], ['alien', true], ['mensch', true]]);
@@ -223,7 +223,7 @@ test('Zu sechst: ein Alien gegen fünf, jeder mit seiner eigenen Farbe; wer kein
   assert.equal((await gina.warte('fehler')).grund, 'voll');
   anna.senden({ t: 'plaetze', plaetze: 5 });
   assert.equal((await anna.warte('fehler')).grund, 'zuVieleLeute');
-  anna.senden({ t: 'alien', wer: z.ich });
+  anna.senden({ t: 'aliens', wer: [z.ich] });
   anna.senden({ t: 'start' });
   const sichten = await Promise.all(alle.map((l) => l.bis('Sicht', () => l.stand.sicht)));
   assert.deepEqual(sichten.map((s) => [s.ich.rolle, s.ich.mensch]), [['alien', null], ...[0, 1, 2, 3, 4].map((n) => ['mensch', n])]);
@@ -261,7 +261,7 @@ test('Figuren: Jeder sucht sich eine aus, keine gibt es zweimal, und Bots nehmen
   ben.senden({ t: 'skin', skin: 2 });
   assert.deepEqual(await figuren(anna, (s) => s[1] === 2), [5, 2, 1, 0]);
   // Was Ben nicht mehr trägt, ist wieder frei; auch das Alien darf wählen.
-  anna.senden({ t: 'alien', wer: za.ich });
+  anna.senden({ t: 'aliens', wer: [za.ich] });
   anna.senden({ t: 'skin', skin: 0 });
   assert.deepEqual(await figuren(cem, (s) => s[0] === 0), [0, 2, 1, 3]);
 
@@ -297,7 +297,7 @@ for (const rolle of ['alien', 'mensch'] as const) {
     // Dieselben Nachrichten, die der Knopf im Client schickt.
     anna.senden({ t: 'neu', v, name: 'Anna', plaetze: 4 });
     const { ich, code } = await anna.warte('zugang');
-    anna.senden({ t: 'alien', wer: rolle === 'alien' ? ich : 'bot' });
+    anna.senden({ t: 'aliens', wer: [rolle === 'alien' ? ich : 'bot'] });
     anna.senden({ t: 'start' });
     const s = await anna.bis('Sicht', () => anna.stand.sicht);
     assert.equal(s.ich.rolle, rolle);

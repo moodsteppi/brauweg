@@ -14,6 +14,7 @@ import { wurfplatz, zappeltakt } from '@brauweg/schuhkarton-kern/jagd/tun';
 import { ALIEN, DT, STOERT } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { mische, mischeWinkel, VERSATZ, Zeitabgleich } from '../abgleich';
+import { traegerVon } from './oberflaeche/aliens';
 import { Handfuehrung, Vorhersage, type Eigenbild, type Zug } from './vorhersage';
 
 /** Solange das Alien etwas repariert, sieht und steuert es nichts vom Haus. */
@@ -179,8 +180,8 @@ export class Spielablauf {
   get gerappelt(): number | null { const f = this.vorhersage.stand; return f && gerappelt(f); }
   /** Seit wann die Hand einen hat, und welche Zeit im letzten Bild galt: Danach zeichnet der Ring, und danach wertet der Server. */
   private inDerHand(): { seit: number; um: number } | null {
-    const s = this.sicht, t = s?.alien.traegt;
-    return t && t.id === s.ich.mensch ? { seit: t.seit, um: this.serverzeit(this.zeit) - DT } : null;
+    const s = this.sicht, t = s && traegerVon(s, s.ich.mensch)?.traegt;
+    return t ? { seit: t.seit, um: this.serverzeit(this.zeit) - DT } : null;
   }
   /** Ein Druck genügt. Zum Knacken öffnet sich danach ein kurzes Spiel; wer weitergeht, bricht es ab. */
   tun(): void { this.senden({ art: 'tun' }); }

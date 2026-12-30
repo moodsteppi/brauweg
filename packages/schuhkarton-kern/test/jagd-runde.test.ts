@@ -10,7 +10,7 @@ import { entkommen, versetze } from '../src/jagd/welt.js';
 import { DT, RUNDE, TAKT, lichtWeite, zahlenFuer } from '../src/jagd/werte.js';
 import { zufallAus } from '../src/zufall.js';
 import { knackzug, neueKnackhand } from '../src/jagd/bots/knacker.js';
-import { falscherZug, GEUEBT, knackSicht, repariere, runde, sitze, takte } from './jagd-hilfe.js';
+import { BESETZUNGEN, falscherZug, GEUEBT, knackSicht, repariere, runde, sitze, takte } from './jagd-hilfe.js';
 
 test('die Uhr: 300 Sekunden, die letzten 45 sind Endspurt, dann gewinnt das Alien', () => {
   const ende = RUNDE.dauer * TAKT, spurt = (RUNDE.dauer - RUNDE.endspurt) * TAKT;
@@ -35,21 +35,24 @@ test('die Uhr: 300 Sekunden, die letzten 45 sind Endspurt, dann gewinnt das Alie
   assert.equal(r.handeln(1, { art: 'laufen', x: 1, z: 0, springen: false }), false);
 });
 
-test('Besetzung: ein Alien, ein bis fünf Menschen; je mehr es sind, desto mehr ist zu knacken', () => {
-  assert.throws(() => new Runde({ startwert: 1, sitze: sitze(2).slice(1) }));
-  assert.throws(() => new Runde({ startwert: 1, sitze: sitze(1).slice(0, 1) }));
-  assert.throws(() => new Runde({ startwert: 1, sitze: [...sitze(5), ...sitze(1).slice(1)] }));
+test('Besetzung: zwei bis acht Sitze, ab sechs davon zwei Aliens; je mehr Menschen es sind, desto mehr ist zu knacken', () => {
+  assert.throws(() => new Runde({ startwert: 1, sitze: sitze(2).slice(1) }), 'ohne Alien');
+  assert.throws(() => new Runde({ startwert: 1, sitze: sitze(1).slice(0, 1) }), 'ohne Menschen');
+  assert.throws(() => runde(3, 1, false, 2), 'zu fünft zwei Aliens');
+  assert.throws(() => runde(5, 1, false, 1), 'zu sechst nur eines');
+  assert.throws(() => new Runde({ startwert: 1, sitze: [...sitze(6), ...sitze(1).slice(1)] }), 'neun');
+  assert.deepEqual(BESETZUNGEN.map(([m, a]) => runde(m, 1, false, a).welt.aliens.map((x) => [x.nr, x.sitz])), BESETZUNGEN.map(([, a]) => (a === 2 ? [[0, 0], [1, 1]] : [[0, 0]])));
   // Alle Riegel bis hinaus, wenn sich niemand vergeblich abmüht.
-  const alle = ([1, 2, 3, 4, 5] as const).map((n) => { const z = zahlenFuer(n); return z.schluessel * z.kastenRiegel + z.riegel; });
+  const alle = ([1, 2, 3, 4, 5, 6] as const).map((n) => { const z = zahlenFuer(n); return z.schluessel * z.kastenRiegel + z.riegel; });
   assert.ok(alle.every((n, i) => i === 0 || n > alle[i - 1]!), `${alle}`);
   for (const [i, n] of alle.entries()) assert.ok(n / (i + 1) < alle[0]! * 1.25, `${i + 1}: je Kopf nicht viel mehr als allein`);
-  assert.deepEqual(runde(5).sitze.map((s) => s.mensch), [null, 0, 1, 2, 3, 4]);
+  assert.deepEqual(runde(5).sitze.map((s) => s.mensch), [null, null, 0, 1, 2, 3, 4]);
 });
 
 test('Skins: jede Figur einmal, Wünsche zuerst, und der Sitz bleibt davon unberührt', () => {
   assert.deepEqual(verteileSkins([null, null, null]), [0, 1, 2]);
   assert.deepEqual(verteileSkins([5, null, 0, 5, null, null]), [5, 1, 0, 2, 3, 4], 'der erste gewinnt, auch gegen jemanden ohne Wunsch davor');
-  assert.deepEqual([0, 5, 6, -1, 0.5, '1', null, undefined].map(istSkin), [true, true, ...Array<boolean>(6).fill(false)]);
+  assert.deepEqual([0, 7, 8, -1, 0.5, '1', null, undefined].map(istSkin), [true, true, ...Array<boolean>(6).fill(false)]);
   const vorgabe = sitze(4), r = new Runde({ startwert: 1, sitze: vorgabe.map((s, i) => ({ ...s, skin: ([3, 5, 5, 0] as const)[i] })) });
   // Das Alien hat eine ausgesucht und trägt sie nicht; deshalb darf sie auch jemand anders haben.
   assert.deepEqual(r.sitze.map((s) => [s.mensch, s.skin]), [[null, null], [0, 5], [1, 1], [2, 0], [3, 2]]);
@@ -85,7 +88,7 @@ function wild(r: Runde, startwert: number, n: number, jedes: (r: Runde, i: numbe
     if (i % 160 === 80) for (const f of r.welt.menschen) if (f.ort === 'haus' && f.zustand !== 'zappelt') { const k = KAESTEN[Math.floor(zufall() * KAESTEN.length)]!; versetze(f, { x: k.x, y: 0, z: k.z - 0.7 }); r.ruhen(f.sitz); }
     for (const s of r.sitze) {
       if (s.rolle === 'alien') {
-        const [panne] = r.welt.alien.pannen;
+        const [panne] = r.welt.pannen;
         r.handeln(s.nr, i % 25 === 3 ? { art: 'greifen', ...ziel } : i % 100 === 60 ? { art: 'schlag' } : { art: 'hand', ...ziel });
         if (i % 900 === 899 && panne) repariere(r, panne.spiel);
         continue;
@@ -163,7 +166,7 @@ test('nichts Verborgenes rutscht durch: eine ganze wilde Runde, jede Sicht und j
   const r = runde(3, 21), { welt } = r, wo = { kasten: 0, ausgang: 0, spur: 0, ereignis: 0 };
   let nr = 0, verborgen = 0, gesehen = 0;
   wild(r, 9, RUNDE.dauer * TAKT, () => {
-    const s: Sicht = r.sichtFuer(0, nr), { hand } = welt.alien, weg = welt.alien.pflicht !== null, licht = lichtWeite(welt.alien.pannen);
+    const s: Sicht = r.sichtFuer(0, nr), { hand } = welt.alien, weg = welt.alien.pflicht !== null, licht = lichtWeite(welt.pannen);
     const imLicht = (p: Punkt): boolean => !weg && Math.hypot(p.x - hand.x, p.z - hand.z) <= licht + 1e-3 && freieSicht(hand, p);
     nr = r.letztesEreignis;
     for (const m of s.menschen) {
@@ -200,9 +203,9 @@ test('die Sicht anzusehen verändert nichts, und sie teilt nichts mit der Welt',
 
 // ---------------------------------------------------------------- Protokoll
 
-test('Protokoll: Fassung 1 war das Spiel mit Tag und Nacht, 2 das Bauen im Schuhkarton, 3 das Haus mit fünf Zimmern, 4 das eine offene Haus, 5 das Riesenhaus mit Pfeilen am Schloss, 6 das ohne Garten, 7 das mit der Karte statt des Wegs zur Reparatur, 10 das mit höchstens drei Menschen; ein Gerät von damals wird abgewiesen', () => {
-  assert.equal(neu.PROTOKOLL, 25);
-  assert.ok(neu.PLAETZE.at(-1) === 6 && neu.PLAETZE_VORGABE === 4 && neu.PLAETZE.includes(neu.PLAETZE_VORGABE));
+test('Protokoll: Fassung 1 war das Spiel mit Tag und Nacht, 2 das Bauen im Schuhkarton, 3 das Haus mit fünf Zimmern, 4 das eine offene Haus, 5 das Riesenhaus mit Pfeilen am Schloss, 6 das ohne Garten, 7 das mit der Karte statt des Wegs zur Reparatur, 10 das mit höchstens drei Menschen, 25 das mit immer nur einem Alien; ein Gerät von damals wird abgewiesen', () => {
+  assert.equal(neu.PROTOKOLL, 26);
+  assert.ok(neu.PLAETZE.at(-1) === 8 && neu.PLAETZE_VORGABE === 4 && neu.PLAETZE.includes(neu.PLAETZE_VORGABE));
   assert.equal(neu.PFAD, '/ws/schuhkarton');
 });
 

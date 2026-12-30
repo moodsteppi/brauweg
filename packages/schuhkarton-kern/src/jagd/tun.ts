@@ -10,11 +10,14 @@
 import { DURCHGAENGE, KAESTEN, KARTON, KARTONMITTE, KARTONWEGE, KASTENMASS, STATIONEN, STREICHE, WERKZEUG_FUER, bisKarton, freieSicht, klemme } from './arena.js';
 import { imRohr } from './rohre.js';
 import { untenDrin } from './tunnel.js';
-import type { AusgangArt, DurchgangSicht, KastenZustand, Panne, Punkt, Punkt3, Schluessel, Sicht, SpielArt, StreichStufe, WerkzeugArt } from './typen.js';
+import type { AlienSicht, AusgangArt, DurchgangSicht, KastenZustand, Panne, Punkt, Punkt3, Schluessel, Sicht, SpielArt, StreichStufe, WerkzeugArt } from './typen.js';
 import { DURCHGANG, KARTONWERTE, KASTEN, MENSCH, STREICH, TRAGEN, TUNNELWERTE, WEG, WURF } from './werte.js';
 
 /** Gegen die Rundung aufgelaufener Schritte. */
 const EPS = 1e-9;
+
+/** Alle Aliens einer Sicht, das eigene oder erste vorn. */
+export const aliensIn = ({ alien, weitere }: Pick<Sicht, 'alien' | 'weitere'>): AlienSicht[] => [alien, ...weitere];
 
 export interface Stehend extends Punkt3 { amBoden: boolean }
 

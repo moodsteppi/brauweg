@@ -46,7 +46,7 @@ function rundeMit(art: SpielArt, ab: Ab): Runde {
     r.schritt();
     if (wahl.has('anpfiff') && STOERT[art] !== 'dunkel') { if (alien.pflicht?.spiel !== art) continue; return r; }
     while (alien.pflicht && !r.vorbei) r.schritt();
-    alien.pannen = [{ spiel: art, seit: r.welt.zeit }];
+    r.welt.pannen = [{ spiel: art, seit: r.welt.zeit }];
     Object.assign(alien.hand, STATIONEN[art]);
     if (!r.handeln(0, { art: 'reparieren', spiel: art })) continue;
     while (ab === 'weg' && alien.pflicht?.stufe === 'geht') r.schritt();

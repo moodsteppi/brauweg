@@ -38,7 +38,7 @@ function pruefeAbwesend(s: Sicht, wo: string): void {
 }
 
 function pruefeZahlen(r: Runde, wo: string): void {
-  const { alien, menschen, durchgaenge, kaesten, schluessel, dinge } = r.welt;
+  const { aliens, menschen, durchgaenge, kaesten, schluessel, dinge } = r.welt;
   const anteil = (n: number, was: string): void => assert.ok(n >= 0 && n <= 1 + EPS, `${wo}: ${was} ist ${n}`);
   for (const f of menschen) {
     anteil(f.zappeln, 'Zappeln');
@@ -59,10 +59,15 @@ function pruefeZahlen(r: Runde, wo: string): void {
   assert.equal(kaesten.filter((k) => k.zustand === 'offen').length, schluessel.da, `${wo}: Schlüssel`);
   assert.equal(kaesten.filter((k) => k.zustand !== 'leer').length, zahlenFuer(menschen.length as Menschenzahl).kaesten);
   if (schluessel.da < schluessel.noetig) assert.ok(durchgaenge.every((d) => d.auf === 0 || DURCHGAENGE[d.nr]!.karton), `${wo}: Ein Ausgang geht ohne Schlüssel auf`);
-  assert.ok(alien.griffPause >= 0, `${wo}: Pausen`);
-  // In der Hand ist immer nur eins: ein Mensch oder ein Ding.
-  assert.ok(!(alien.haelt && alien.traegt), `${wo}: Hand`);
-  assert.deepEqual(dinge.filter((d) => d.lage === 'gehoben').map((d) => d.nr), alien.haelt ? [alien.haelt.nr] : [], `${wo}: gehoben`);
+  assert.ok(aliens.every((a) => a.griffPause >= 0), `${wo}: Pausen`);
+  // In einer Hand ist immer nur eins, ein Mensch oder ein Ding, und in zwei Händen nie dasselbe.
+  assert.ok(aliens.every((a) => !(a.haelt && a.traegt)), `${wo}: Hand`);
+  assert.deepEqual(dinge.filter((d) => d.lage === 'gehoben').map((d) => d.nr), aliens.flatMap((a) => (a.haelt ? [a.haelt.nr] : [])).sort((a, b) => a - b), `${wo}: gehoben`);
+  const getragen = aliens.flatMap((a) => (a.traegt ? [a.traegt.id] : []));
+  assert.equal(new Set(getragen).size, getragen.length, `${wo}: zwei Hände, ein Mensch`);
+  // Ein Ding ist nur einmal kaputt, und daran sitzt höchstens eines.
+  const dran = aliens.flatMap((a) => (a.pflicht ? [a.pflicht.spiel] : []));
+  assert.equal(new Set(dran).size, dran.length, `${wo}: beide an derselben Reparatur`);
 }
 
 /** Kommt die Figur aus eigener Kraft weg? Gefragt mit derselben Bewegung wie im Spiel. */
@@ -89,30 +94,30 @@ function pruefeMenschen(r: Runde, vorher: readonly Flaeche[], fest: readonly Fla
 
 // ---------------------------------------------------------------- Eine Runde
 
-export interface Befund { menschen: number; startwert: number; sieger: string; grund: string; dauer: number; /** Je Flucht der Ausgang. */ fluchten: DurchgangArt[]; weg: number; /** Wie oft was geschah. */ zahl: Map<Ereignis['art'], number> }
+export interface Befund { menschen: number; aliens: number; startwert: number; sieger: string; grund: string; dauer: number; /** Je Flucht der Ausgang. */ fluchten: DurchgangArt[]; weg: number; /** Wie oft was geschah. */ zahl: Map<Ereignis['art'], number> }
 
-export function spiele(menschen: Menschenzahl, startwert: number, bots: boolean): Befund {
-  const r = runde(menschen, startwert, true), { welt } = r, wild = bots ? null : wilde(r, startwert);
+export function spiele([menschen, aliens]: readonly [Menschenzahl, number], startwert: number, bots: boolean): Befund {
+  const r = runde(menschen, startwert, true, aliens), { welt } = r, wild = bots ? null : wilde(r, startwert);
   const ereignisse = r as unknown as { gemerkt: { ereignis: Ereignis }[] };
-  const b: Befund = { menschen, startwert, sieger: '', grund: '', dauer: 0, fluchten: [], weg: 0, zahl: new Map() };
+  const b: Befund = { menschen, aliens, startwert, sieger: '', grund: '', dauer: 0, fluchten: [], weg: 0, zahl: new Map() };
   const zuletzt = new Map<MenschId, DurchgangArt>(), festFuer = festmacher();
-  let nr = 0, alienNr = 0, haus: readonly Flaeche[] | null = null;
+  let nr = 0, bisher = 0, haus: readonly Flaeche[] | null = null;
   while (!r.vorbei) {
     // Wer gerade durch einen Ausgang klettert oder im Garten ist, während die Zeit abläuft, hat noch das Nachspiel.
-    assert.ok(welt.takt < (RUNDE.dauer + GARTENWERTE.nachspiel + 1) / DT, `${menschen} Menschen, Startwert ${startwert}: Die Runde endet nicht`);
+    assert.ok(welt.takt < (RUNDE.dauer + GARTENWERTE.nachspiel + 1) / DT, `${menschen} gegen ${aliens}, Startwert ${startwert}: Die Runde endet nicht`);
     wild?.();
     // Damit hat die Bewegung in diesem Takt gerechnet. Stellt die Hand danach jemandem ein Tischbein in den Weg, schiebt ihn erst der nächste Takt daneben.
     const vorher = festFuer(welt);
     r.schritt();
-    const wo = `${menschen} Menschen, Startwert ${startwert}${bots ? '' : ' (wild)'}, Takt ${welt.takt}`;
+    const wo = `${menschen} gegen ${aliens}, Startwert ${startwert}${bots ? '' : ' (wild)'}, Takt ${welt.takt}`;
     pruefeZahlen(r, wo);
     const fest = festFuer(welt);
     // Nur wenn sich etwas bewegt hat; Büsche ändern an `fest` nichts, darum auch jede Sekunde einmal.
     if (fest !== haus || welt.takt % 20 === 0) assert.equal(falschGestellt(welt.dinge), null, wo);
     haus = fest;
     pruefeMenschen(r, vorher, fest, wo);
-    if (istWeg(welt) && !r.vorbei) { pruefeAbwesend(r.sichtFuer(welt.alien.sitz, alienNr), wo); b.weg++; }
-    alienNr = r.letztesEreignis;
+    for (const alien of welt.aliens) if (istWeg({ alien }) && !r.vorbei) { pruefeAbwesend(r.sichtFuer(alien.sitz, bisher), wo); b.weg++; }
+    bisher = r.letztesEreignis;
     for (const { ereignis: e } of ereignisse.gemerkt) {
       if (e.nr <= nr) continue;
       nr = e.nr;
@@ -139,8 +144,8 @@ function wilde(r: Runde, startwert: number): () => void {
       let a: Aktion;
       if (s.rolle === 'alien') {
         // Meist dorthin, wo jemand ist, und dann eine Weile gehalten: Ins Leere gegriffen wird auch so genug.
-        const ziel = welt.menschen[Math.floor(zufall() * welt.menschen.length)]!, hin = welt.alien.traegt ? { x: 21 + zufall() * 8, z: 32 + zufall() * 5 } : ziel;
-        a = w < 0.35 ? { art: 'hand', x: hin.x, z: hin.z } : w < 0.65 ? { art: 'greifen', x: hin.x, z: hin.z } : w < 0.75 ? { art: 'schlag' } : w < 0.78 ? { art: 'horchen' } : w < 0.8 ? { art: 'reparieren', spiel: welt.alien.pannen[0]?.spiel ?? 'suppe' }
+        const ziel = welt.menschen[Math.floor(zufall() * welt.menschen.length)]!, hin = welt.aliens.find((x) => x.sitz === s.nr)!.traegt ? { x: 21 + zufall() * 8, z: 32 + zufall() * 5 } : ziel;
+        a = w < 0.35 ? { art: 'hand', x: hin.x, z: hin.z } : w < 0.65 ? { art: 'greifen', x: hin.x, z: hin.z } : w < 0.75 ? { art: 'schlag' } : w < 0.78 ? { art: 'horchen' } : w < 0.8 ? { art: 'reparieren', spiel: welt.pannen[0]?.spiel ?? 'suppe' }
           : { art: w < 0.9 ? 'hand' : 'greifen', x: zufall() * 78 - 5, z: zufall() * 56 - 5 };
       } else {
         const f = welt.menschen.find((x) => x.sitz === s.nr)!, kasten = KAESTEN[Math.floor(zufall() * KAESTEN.length)]!;

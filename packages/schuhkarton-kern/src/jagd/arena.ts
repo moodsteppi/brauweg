@@ -329,7 +329,7 @@ export const bremst = (p: Punkt): boolean => inWand(p) || imSchrank(p);
 /** Wer genau an der Wand anhält, steckt noch nicht darin, auch wenn die Rechnung um ein Haar danebenliegt. */
 const WANDRAND = 0.01;
 
-export const STARTPLAETZE: readonly Punkt3[] = [{ x: 25, y: 0, z: 34.6 }, { x: 23.9, y: 0, z: 34.1 }, { x: 26.1, y: 0, z: 34.1 }, { x: 24.3, y: 0, z: 35.6 }, { x: 25.7, y: 0, z: 35.6 }];
+export const STARTPLAETZE: readonly Punkt3[] = [{ x: 25, y: 0, z: 34.6 }, { x: 23.9, y: 0, z: 34.1 }, { x: 26.1, y: 0, z: 34.1 }, { x: 24.3, y: 0, z: 35.6 }, { x: 25.7, y: 0, z: 35.6 }, { x: 25, y: 0, z: 33.6 }];
 /**
  * Wo das Alien repariert, was gerade kaputt ist: Dorthin muss es laufen (WEG.reichweite), dort steht es mit dem Rücken zum Zimmer, und dort ist seine Hand danach
  * wieder. In der Küche stehen Herd, Spüle und Mülltonnen, im Flur hängt der Sicherungskasten neben dem kippenden Bücherregal, und auf der

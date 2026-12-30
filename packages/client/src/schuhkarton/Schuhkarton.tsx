@@ -18,7 +18,7 @@ import { Spielflaeche } from './jagd/Spielflaeche';
 import { ladeZugang, Netz } from './netz';
 import { Eingang, saubererCode } from './oberflaeche/rahmen/Eingang';
 import { AlienBild } from './oberflaeche/rahmen/Figuren';
-import { naechstesAlien, type Rollenwahl } from './oberflaeche/rahmen/rollen';
+import { naechsteAliens, type Rollenwahl } from './oberflaeche/rahmen/rollen';
 import { Warteraum } from './oberflaeche/rahmen/Warteraum';
 import { grundText } from './text';
 import './schuhkarton.css';
@@ -103,7 +103,7 @@ export default function Schuhkarton(): ReactNode {
     // Der Raum entsteht schon hinter dem Ladeschirm; los geht es erst, wenn man ihn wegtippt.
     if (!lobby || !rolle || aufbau === null) return;
     sofortAls.current = null;
-    if (rolle !== 'zufall') netz.senden({ t: 'alien', wer: rolle === 'alien' ? lobby.ich : 'bot' });
+    if (rolle !== 'zufall') netz.senden({ t: 'aliens', wer: [rolle === 'alien' ? lobby.ich : 'bot'] });
     netz.senden({ t: 'start' });
   }, [aufbau, lobby, netz]);
   useEffect(() => {
@@ -140,7 +140,7 @@ export default function Schuhkarton(): ReactNode {
             onNochmal={() => {
               setAufbau(absage);
               netz.senden({ t: 'nochmal' });
-              netz.senden({ t: 'alien', wer: naechstesAlien(lobby, sicht.sitze, kopf.rolle) });
+              netz.senden({ t: 'aliens', wer: naechsteAliens(lobby, sicht.sitze, sicht.ich.sitz) });
               netz.senden({ t: 'start' });
             }} />
         )}

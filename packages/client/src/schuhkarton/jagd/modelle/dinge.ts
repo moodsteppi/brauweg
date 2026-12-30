@@ -258,10 +258,10 @@ export interface Dingbild {
   werkzeuge: readonly WerkzeugSicht[];
   /** Serverzeit, zu der dieses Bild gehört. */
   zeit: number;
-  /** Fläche unter der Hand, wie man sie gerade sieht; null, solange sie fort ist. */
-  hand: Punkt3 | null;
-  /** Danach greift die Hand gerade: Es zittert schon. */
-  gemeint: number | null;
+  /** Fläche unter der Hand, die dieses Ding hält, wie man sie gerade sieht; null, solange sie fort ist. */
+  hand: (ding: number) => Punkt3 | null;
+  /** Danach greift gerade eine Hand: Es zittert schon. */
+  gemeint: readonly number[];
 }
 export interface Dingmodell extends Modell {
   stelle: (b: Dingbild) => void;
@@ -374,13 +374,13 @@ export function baueDinge({ guete }: Bauart): Dingmodell {
         const raum = d.lage === 'gehoben' || d.lage === 'fliegt' ? null : raumBei(d.x, d.z);
         if (bild !== t.bild || raum !== t.raum || (d.x !== t.x && !t.da)) { t.bild = bild; t.raum = raum; t.ruht = false; t.da = t.wirft = true; neu = true; }
         const hoch = wellen.length > 0 && (d.lage === 'steht' || bild === 'liegt') ? hopser(d.x, d.z) : 0;
-        if (t.ruht && hoch === 0 && d.nr !== gemeint && !t.regung && d.x === t.x && d.z === t.z && (d.lage === 'steht' || bild === 'liegt')) continue;
+        if (t.ruht && hoch === 0 && !gemeint.includes(d.nr) && !t.regung && d.x === t.x && d.z === t.z && (d.lage === 'steht' || bild === 'liegt')) continue;
         t.x = d.x; t.z = d.z; t.ruht = false;
         if (d.lage === 'kaputt') {
           zerbrich(t, d.x, d.z, seit, hoch);
           t.ruht = seit > STILL && hoch === 0;
         } else if (d.lage === 'gehoben') {
-          const s = weich(seit / HEBEN), h = hand ?? { x: d.x, y: 0, z: d.z };
+          const s = weich(seit / HEBEN), h = hand(d.nr) ?? { x: d.x, y: 0, z: d.z };
           setze(d.nr, mische(d.von.x, h.x, s), mische(0, h.y + HEBEHOEHE, s), mische(d.von.z, h.z, s), 0, Math.sin(uhr * 5.2) * 0.05 * s, Math.sin(uhr * 4.1 + 1) * 0.06 * s);
         } else if (d.lage === 'fliegt') {
           const f = klemme(seit / DINGWERTE.flug), dx = d.x - d.von.x, dz = d.z - d.von.z, l = Math.hypot(dx, dz) || 1, roll = Math.sin(f * Math.PI) * 0.9;
@@ -389,7 +389,7 @@ export function baueDinge({ guete }: Bauart): Dingmodell {
           const s = weich(seit / HEBEN);
           setze(d.nr, mische(d.von.x, d.x, s), HEBEHOEHE * (1 - s), mische(d.von.z, d.z, s));
         } else {
-          const w = d.nr === gemeint ? Math.sin(uhr * 52) : 0, kippelt = d.lage === 'steht' && (d.von.x !== d.x || d.von.z !== d.z) && !sanft ? kippeln(seit - (m.weise === 'heben' ? HEBEN : DINGWERTE.flug), m) : null;
+          const w = gemeint.includes(d.nr) ? Math.sin(uhr * 52) : 0, kippelt = d.lage === 'steht' && (d.von.x !== d.x || d.von.z !== d.z) && !sanft ? kippeln(seit - (m.weise === 'heben' ? HEBEN : DINGWERTE.flug), m) : null;
           setze(d.nr, d.x + w * 0.03, hoch + (kippelt?.hoch ?? 0), d.z, 0, hoch * 0.12 + (kippelt?.vor ?? 0), w * 0.018 + hoch * 0.1 + (kippelt?.quer ?? 0));
           if (t.regung && uhr - t.regung.ab >= REGDAUER) t.regung = null;
           if (t.regung) rege(t.ding.matrix, t.regung, d.x, d.z, uhr - t.regung.ab);

@@ -191,21 +191,38 @@ describe('Mensch: Haltungen', () => {
     // Der Pinguin ist kurz und rund.
     expect(masse[5]!.breit).toBeGreaterThan(masse[4]!.breit * 1.1);
     expect(masse[5]!.hoch).toBeLessThan(masse[0]!.hoch);
+    // Der Dino ist klein, und mit seiner Mütze ragt der Koch über alle anderen Kinder seiner Statur.
+    expect(masse[6]!.hoch).toBeLessThan(masse[4]!.hoch);
+    expect(masse[7]!.hoch).toBeGreaterThan(masse[4]!.hoch + 0.05);
   });
 
-  it('von oben zeigt die Krempe nach hinten, und die Locken sind breiter als der Kopf', () => {
-    const kopf = (farbe: FigurNummer): { vorn: number; hinten: number; breit: number } => {
+  it('von oben zeigt die Krempe nach hinten, die Locken und die Kochmütze sind breiter als der Kopf, und der Dino hat Zacken und Schwanz', () => {
+    const kopf = (farbe: FigurNummer): { vorn: number; hinten: number; breit: number; schwanz: number } => {
       const m = baueMensch({ farbe, guete: 'niedrig' });
       m.aktualisieren(BILD);
-      const oben = ecken(m).filter((p) => p.y > 0.62), weit = (w: (p: Vector3) => number): number => Math.max(...oben.map(w));
+      const alle = ecken(m), oben = alle.filter((p) => p.y > 0.62), weit = (w: (p: Vector3) => number): number => Math.max(...oben.map(w));
       m.entsorgen();
-      return { vorn: weit((p) => p.z), hinten: weit((p) => -p.z), breit: weit((p) => p.x) + weit((p) => -p.x) };
+      return { vorn: weit((p) => p.z), hinten: weit((p) => -p.z), breit: weit((p) => p.x) + weit((p) => -p.x), schwanz: Math.max(...alle.filter((p) => p.y < 0.4).map((p) => -p.z)) };
     };
-    const hut = kopf(3), locken = kopf(4), pinguin = kopf(5);
+    const hut = kopf(3), locken = kopf(4), pinguin = kopf(5), dino = kopf(6), koch = kopf(7);
     expect(pinguin.vorn, 'der Schnabel zeigt, wohin er schaut').toBeGreaterThan(FIGUREN[5].kopf[2] + 0.06);
     expect(pinguin.breit, 'die Ohrenschützer stehen ab').toBeGreaterThan(FIGUREN[5].kopf[0] * 2 + 0.06);
     expect(hut.hinten).toBeGreaterThan(hut.vorn + 0.08);
     expect(locken.breit).toBeGreaterThan(FIGUREN[4].kopf[0] * 2 * 1.35);
+    expect(koch.breit).toBeGreaterThan(FIGUREN[7].kopf[0] * 2 * 1.35);
+    expect(dino.hinten, 'die Zacken stehen hinten über die Kapuze').toBeGreaterThan(FIGUREN[6].kopf[2] * 1.11 + 0.03);
+    // Nur sein Schwanz schaut unten weit heraus; daran erkennt man ihn auch, wenn der Kopf verdeckt ist.
+    for (const n of NUMMERN) if (n !== 6) expect(dino.schwanz, `Schwanz neben Figur ${n}`).toBeGreaterThan(kopf(n).schwanz + 0.08);
+  });
+
+  it('im Liegen legen sich Zacken und Schwanz an, und die Kochmütze weicht dem Boden aus', () => {
+    for (const n of [6, 7] as const) {
+      const m = baueMensch({ farbe: n, guete: 'niedrig' });
+      m.zustand('liegt', 1.2);
+      for (let t = 0; t < 0.9; t += BILD) { m.zustand('liegt', 1.2 - t); m.aktualisieren(BILD); }
+      expect(Math.min(...ecken(m).map((p) => p.y)), `Figur ${n}`).toBeGreaterThan(-0.02);
+      m.entsorgen();
+    }
   });
 
   it('der Pinguin watschelt: Er wiegt sich viel weiter zur Seite als die anderen', () => {
@@ -398,8 +415,8 @@ describe('Mensch: benommen', () => {
 
 describe('Mensch: Last fürs Gerät', () => {
   it('keine Figur hat mehr Dreiecke als vor der Fangjagd', () => {
-    // Gemessen am Stand davor, Farbe und Umriss zusammen. 3, 4 und 5 kamen später dazu und dürfen höchstens so viel kosten wie die teuerste alte.
-    const vorher = { hoch: [12_864, 12_592, 14_340, 14_340, 14_340, 14_340], niedrig: [6_456, 6_552, 7_172, 7_172, 7_172, 7_172] };
+    // Gemessen am Stand davor, Farbe und Umriss zusammen. Ab 3 kamen alle später dazu und dürfen höchstens so viel kosten wie die teuerste alte.
+    const vorher = { hoch: [12_864, 12_592, ...Array<number>(6).fill(14_340)], niedrig: [6_456, 6_552, ...Array<number>(6).fill(7_172)] };
     for (const guete of ['hoch', 'niedrig'] as const) for (const farbe of NUMMERN) {
       const m = baueMensch({ farbe, guete }), zahl = netze(m).reduce((a, k) => a + (k.geometry.index?.count ?? 0) / 3, 0);
       m.entsorgen();
@@ -407,7 +424,7 @@ describe('Mensch: Last fürs Gerät', () => {
     }
   });
 
-  it('braucht am Handy zu dritt unter 20 % der erlaubten Dreiecke und zu fünft unter 30 %', () => {
+  it('braucht am Handy zu dritt unter 20 % der erlaubten Dreiecke, zu fünft unter 30 % und zu sechst unter 33 %', () => {
     const dreiecke = (guete: 'hoch' | 'niedrig'): number[] => NUMMERN.map((farbe) => {
       const m = baueMensch({ farbe, guete });
       expect(netze(m)).toHaveLength(2);
@@ -416,9 +433,10 @@ describe('Mensch: Last fürs Gerät', () => {
       return s;
     }).sort((a, b) => b - a), summe = (zahlen: number[]): number => zahlen.reduce((a, b) => a + b, 0);
     const niedrig = dreiecke('niedrig');
-    // Immer die teuersten, damit es für jede Auswahl gilt: Mehr als fünf stehen nie im Bild.
+    // Immer die teuersten, damit es für jede Auswahl gilt: Mehr als sechs stehen nie im Bild, denn zu acht sind zwei Aliens dabei.
     expect(summe(niedrig.slice(0, 3))).toBeLessThan(24_000);
     expect(summe(niedrig.slice(0, 5))).toBeLessThan(36_000);
+    expect(summe(niedrig.slice(0, 6))).toBeLessThan(39_600);
     expect(summe(dreiecke('hoch').slice(0, 5))).toBeLessThan(45_000);
   });
 

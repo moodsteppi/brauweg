@@ -15,8 +15,9 @@ import { menschAnSitz } from '../src/jagd/welt.js';
 import { ALIEN, DT, KNACKFELD, MENSCH } from '../src/jagd/werte.js';
 import { zufallAus } from '../src/zufall.js';
 
-export const sitze = (menschen: Menschenzahl, bot = false): SitzVorgabe[] => [
-  { rolle: 'alien', name: 'Alien', bot },
+/** Zu viert gibt es beides: fünf Plätze mit einem Alien, sechs mit zweien. */
+export const sitze = (menschen: Menschenzahl, bot = false, aliens = menschen > 4 ? 2 : 1): SitzVorgabe[] => [
+  ...Array.from({ length: aliens }, (_, i) => ({ rolle: 'alien' as const, name: i === 0 ? 'Alien' : 'Zweites Alien', bot })),
   ...Array.from({ length: menschen }, (_, i) => ({ rolle: 'mensch' as const, name: `Mensch ${i + 1}`, bot })),
 ];
 /** Die Nummer dieses Ausgangs. */
@@ -27,7 +28,9 @@ export function ruesteAus({ welt }: Runde): void {
   welt.werkzeuge = AUSGAENGE.map((d, i) => ({ art: WERKZEUG_FUER[d.art as AusgangArt], farbe: (i % 3) as Ausgangfarbe, x: d.a.x, z: d.a.z, y: 0, gesehen: true, da: true }));
   for (const d of AUSGAENGE) welt.durchgaenge[d.nr]!.drin = true;
 }
-export const runde = (menschen: Menschenzahl = 2, startwert = 7, bot = false): Runde => new Runde({ startwert, sitze: sitze(menschen, bot) });
+export const runde = (menschen: Menschenzahl = 2, startwert = 7, bot = false, aliens?: number): Runde => new Runde({ startwert, sitze: sitze(menschen, bot, aliens) });
+/** Alle Besetzungen, die es gibt: wie viele Menschen, wie viele Aliens. */
+export const BESETZUNGEN: readonly (readonly [Menschenzahl, number])[] = [[1, 1], [2, 1], [3, 1], [4, 1], [4, 2], [5, 2], [6, 2]];
 /** Mitten im Schuhkarton: Dort fängt jeder an, und dorthin trägt ihn das Alien. */
 export const IM_KARTON: Punkt3 = { x: (KARTON.x0 + KARTON.x1) / 2, y: 0, z: (KARTON.z0 + KARTON.z1) / 2 };
 /** Das Haus, wie es am Anfang der Runde steht: mit allen Tischen. */

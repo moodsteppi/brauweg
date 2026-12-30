@@ -10,10 +10,12 @@ import { klemme } from '../../modelle/stil-haus';
 export const TISCH = HOCHPLATTEN.find((p) => p.art === 'couchtisch')!;
 /** Innen so weit und bis zum Hals so hoch (m): Man kann darin stehen und die Hände an die Scheibe legen. */
 export const GLAS = { radius: 0.7, hoch: 2.02, boden: 0.12, /** So weit vor der Mitte steht er: dicht an der Scheibe. */ vorn: 0.3 } as const;
-/** Fünf nebeneinander, hinten auf dem Tisch; davor liegen die Bücher. */
-const platz = (i: number): Punkt3 => ({ x: TISCH.x + (i - 2) * 1.58, y: TISCH.y + GLAS.boden, z: TISCH.z - TISCH.t / 2 + 0.85 + (i % 2 ? 0.16 : 0) });
+/** Mehr Menschen spielen nie mit. */
+export const GLAESER = [0, 1, 2, 3, 4, 5] as const satisfies readonly MenschId[];
+/** Hinten auf dem Tisch und auf Lücke, damit sechs in die Breite passen und jeder zwischen zweien hindurch zu sehen ist; davor liegen die Bücher. */
+const platz = (i: number): Punkt3 => ({ x: TISCH.x + (i - 2.5) * 1.29, y: TISCH.y + GLAS.boden, z: TISCH.z - TISCH.t / 2 + (i % 2 ? 1.6 : 0.78) });
 /** Je Mensch eines, in der Reihenfolge der Nummern: die Mitte des Glases auf der Höhe, auf der er steht. */
-export const GLASPLATZ: Readonly<Record<MenschId, Punkt3>> = { 0: platz(0), 1: platz(1), 2: platz(2), 3: platz(3), 4: platz(4) };
+export const GLASPLATZ: Readonly<Record<MenschId, Punkt3>> = { 0: platz(0), 1: platz(1), 2: platz(2), 3: platz(3), 4: platz(4), 5: platz(5) };
 
 /** Sekunden: So lange fällt er, dann kommt der Deckel herunter, und bis dann ist er zugedreht. */
 export const GLASZEITEN = { faellt: 0.5, deckelAb: 0.62, deckelDrauf: 0.9, zu: 1.75 } as const;

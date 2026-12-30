@@ -14,7 +14,7 @@ import { Color, Group, Object3D, Skeleton, SkinnedMesh, Matrix4, Vector3 } from 
 import { freieSicht } from '@brauweg/schuhkarton-kern/jagd/arena';
 
 import { Arm, type Handform, type Handziel } from './alien/arm';
-import { FARBE, farbe } from './alien/farben';
+import { FARBE, farbe, inFarben } from './alien/farben';
 import { Gangart, type Aufsetzen } from './alien/gangart';
 import { Koerperweg } from './alien/koerperweg';
 import { Kopf } from './alien/kopf';
@@ -105,7 +105,10 @@ const WACH = { lidOben: 62, lidUnten: -62, fuehlerAussen: 0.12, fuehlerKringel: 
 /** So viele Bilder spielt es nach `neu` im Stillen ab, damit Kopf und Arme schon da sind, wo sie hingehören. */
 const EINSCHWINGEN = 24;
 
-export function baueAlien({ guete }: Bauart): Alien {
+/** `nr`: das wievielte Alien es ist; das zweite hat andere Farben. */
+export function baueAlien({ guete, nr = 0 }: Bauart & { nr?: number }): Alien { return inFarben(nr, () => baue(guete)); }
+
+function baue(guete: Guete): Alien {
   const fein = guete === 'hoch';
   const { groesse } = STAND;
   const gruppe = new Group();

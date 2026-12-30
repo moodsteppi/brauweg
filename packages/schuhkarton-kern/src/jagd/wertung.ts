@@ -89,7 +89,7 @@ function fuerMenschen(welt: Welt, zaehler: ReadonlyMap<MenschId, Zaehler>): Ausz
     const beste = art === 'knappsteFlucht' || art === 'schnellsterAusbruch' ? Math.min(...werte.map((e) => e.wert)) : Math.max(...werte.map((e) => e.wert));
     return werte.filter((e) => e.wert === beste).map((e): Auszeichnung => ({ art, sitz: e.sitz, titel: { ...TITEL[art] }, wert: e.wert }));
   });
-  /** Probiert alle Verteilungen (höchstens drei Personen): Möglichst viele gehen nicht leer aus, sonst zählt die Reihenfolge oben. */
+  /** Probiert alle Verteilungen: Möglichst viele gehen nicht leer aus, sonst zählt die Reihenfolge oben. */
   const verteile = (nr: number, vergeben: readonly number[]): Auszeichnung[] => {
     if (nr === spitzen.length) return [];
     let beste: Auszeichnung[] | null = null;
@@ -104,19 +104,20 @@ function fuerMenschen(welt: Welt, zaehler: ReadonlyMap<MenschId, Zaehler>): Ausz
   return verteile(0, []);
 }
 
-/** Das Alien ist allein auf seiner Seite, also entscheidet, was seine Runde ausgemacht hat. */
-function fuerAlien(welt: Welt, z: AlienZaehler): Auszeichnung[] {
-  const ehre = (art: AuszeichnungArt, wert: number): Auszeichnung[] => [{ art, sitz: welt.alien.sitz, titel: { ...TITEL[art] }, wert: rund(wert) }];
+/** Allein entscheidet, was seine Runde ausgemacht hat. Zu zweit bekommt das eine den Titel für die meisten Fänge, das andere den für den schnellsten; bei Gleichstand das erste. */
+function fuerAliens(welt: Welt, zaehler: readonly AlienZaehler[]): Auszeichnung[] {
+  const ehre = (art: AuszeichnungArt, nr: number, wert: number): Auszeichnung => ({ art, sitz: welt.aliens[nr]!.sitz, titel: { ...TITEL[art] }, wert: rund(wert) });
+  const meiste = zaehler.reduce((a, z, i) => (z.faenge > (zaehler[a]?.faenge ?? 1) ? i : a), -1);
+  const schnell = zaehler.reduce((a, z, i) => (i !== meiste && z.schnellster !== null && z.schnellster < (zaehler[a]?.schnellster ?? Infinity) ? i : a), -1);
   // Ein einziger Fang sind nicht „die meisten“.
-  if (z.faenge > 1) return ehre('meisteFaenge', z.faenge);
-  return z.schnellster === null ? [] : ehre('schnellsterFang', z.schnellster);
+  return [...(meiste < 0 ? [] : [ehre('meisteFaenge', meiste, zaehler[meiste]!.faenge)]), ...(schnell < 0 ? [] : [ehre('schnellsterFang', schnell, zaehler[schnell]!.schnellster!)])];
 }
 
 // ---------------------------------------------------------------- Regelteil
 
 export const wertung: RegelteilFabrik = () => {
   const zaehler = new Map<MenschId, Zaehler>();
-  const alien: AlienZaehler = { faenge: 0, schnellster: null };
+  let aliens: AlienZaehler[] = [];
   const gegriffenUm = new Map<MenschId, number>();
   let letztesEreignis = 0;
   /** Wer draußen ist, in der Reihenfolge, in der sie es schafften. */
@@ -127,6 +128,7 @@ export const wertung: RegelteilFabrik = () => {
     switch (e.art) {
       case 'gegriffen': gegriffenUm.set(e.mensch, e.um); break;
       case 'imKarton': {
+        const alien = aliens[e.alien ?? 0]!;
         alien.faenge++;
         zaehler.get(e.mensch)!.ungefangen = zaehler.get(e.mensch)!.drin = 0;
         const um = gegriffenUm.get(e.mensch);
@@ -151,7 +153,6 @@ export const wertung: RegelteilFabrik = () => {
   }
 
   function zaehlen({ welt }: Kontext, dt: number): void {
-    const { hand } = welt.alien;
     for (const f of welt.menschen) {
       const z = zaehler.get(f.id)!;
       if (f.ort !== 'haus') continue;
@@ -160,14 +161,15 @@ export const wertung: RegelteilFabrik = () => {
         z.laengste = Math.max(z.laengste, z.ungefangen += dt);
       }
       if (f.zustand === 'knackt') z.geknackt += dt;
-      if (f.verdeckt && !imKarton(f) && !f.gang && siehtStelle(welt, f)) z.versteckt += dt;
-      z.handNah = (f.gang && DURCHGAENGE[f.gang.nr]!.hinaus) || imGarten(f) ? Math.min(z.handNah, Math.hypot(hand.x - f.x, hand.z - f.z)) : Infinity;
+      if (f.verdeckt && !imKarton(f) && !f.gang && welt.aliens.some((alien) => siehtStelle({ alien, pannen: welt.pannen }, f))) z.versteckt += dt;
+      z.handNah = (f.gang && DURCHGAENGE[f.gang.nr]!.hinaus) || imGarten(f) ? Math.min(z.handNah, ...welt.aliens.map(({ hand }) => Math.hypot(hand.x - f.x, hand.z - f.z))) : Infinity;
     }
   }
 
   return {
     name: 'wertung',
     start(k: Kontext): void {
+      aliens = k.welt.aliens.map(() => ({ faenge: 0, schnellster: null }));
       for (const f of k.welt.menschen) zaehler.set(f.id, { drin: 0, ausbruch: null, geknackt: 0, versteckt: 0, ungefangen: 0, laengste: 0, handNah: Infinity, flucht: null });
     },
     schritt(k: Kontext, dt: number): void {
@@ -177,7 +179,7 @@ export const wertung: RegelteilFabrik = () => {
       zaehlen(k, dt);
       entscheiden(k);
       // „Zeit um“ setzt runde.ts erst nach diesem Aufruf.
-      if (k.welt.ergebnis || k.welt.uhr.rest <= 0) auszeichnungen = [...fuerMenschen(k.welt, zaehler), ...fuerAlien(k.welt, alien)];
+      if (k.welt.ergebnis || k.welt.uhr.rest <= 0) auszeichnungen = [...fuerMenschen(k.welt, zaehler), ...fuerAliens(k.welt, aliens)];
     },
     handeln(_k: Kontext, _sitz: number, _aktion: Aktion): boolean { return false; },
     sicht(_k: Kontext): Teilsicht | null {

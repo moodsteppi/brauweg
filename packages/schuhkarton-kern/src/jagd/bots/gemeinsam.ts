@@ -12,7 +12,8 @@ import { HINDERNISSE, imWasser } from '../grund.js';
 import { krachBei } from '../krach.js';
 import { ROHREBENE, imRohr, passtInsRohr } from '../rohre.js';
 import { imTunnel, lochBei, untenDrin } from '../tunnel.js';
-import type { Flaeche, Hausstand, Lauffigur, OffeneAufgabe, Panne, Punkt, Punkt3 } from '../typen.js';
+import { aliensIn } from '../tun.js';
+import type { Flaeche, Hausstand, Lauffigur, OffeneAufgabe, Punkt, Punkt3, Sicht } from '../typen.js';
 import { DT, GARTENWERTE, MENSCH, ROHRWERTE, TUNNELWERTE, lichtWeite } from '../werte.js';
 import { FLUCHT, WEGE, type Spanne } from './werte.js';
 
@@ -250,8 +251,8 @@ export interface Suche {
   zu: ReadonlySet<number>;
   /** Übergänge, die eben nicht klappten, als `von>nach`. */
   gesperrt: ReadonlySet<string>;
-  /** Hier hängt die Hand: In ihrem Licht wird offenes Gelände teuer, in ihrer Nähe sehr. Bis zu dem Rand, an dem er alles fallen lässt; sonst führte ihn der Weg am Licht entlang immer wieder hinein und zurück. */
-  hand: (Punkt & { licht: number }) | null;
+  /** Hier hängt eine Hand: In ihrem Licht wird offenes Gelände teuer, in ihrer Nähe sehr. Bis zu dem Rand, an dem er alles fallen lässt; sonst führte ihn der Weg am Licht entlang immer wieder hinein und zurück. */
+  haende: readonly (Punkt & { licht: number })[];
   lage: Lage;
 }
 export interface Karte { dauer: Float64Array; ueber: (NetzKante | null)[]; von: Int32Array }
@@ -280,9 +281,14 @@ export function sucheWege(n: Netz, s: Suche): Karte {
   const { kanten, ab, nach, kosten, geht, krach } = n.tafel, { zu, deckt } = s.lage;
   /** Je Knoten, wie viel teurer ihn die Hand macht; 0 heißt: noch nicht gefragt. Gefragt wird sonst einmal je Kante, achtmal so oft. */
   const teurer = new Float64Array(knoten.length);
-  const wegenHand = (hand: NonNullable<Suche['hand']>, nr: number): number => {
-    const z = knoten[nr]!, d = deckt[nr] ? Infinity : weit(z, hand);
-    return d < hand.licht + FLUCHT.vorsicht && freieSicht(hand, z) && !gedeckt(hand, z) ? (d < WEGE.handnah ? WEGE.unterHand : WEGE.gesehen) : 1;
+  const wegenHand = (nr: number): number => {
+    const z = knoten[nr]!;
+    let mal = 1;
+    for (const hand of s.haende) {
+      const d = deckt[nr] ? Infinity : weit(z, hand);
+      if (d < hand.licht + FLUCHT.vorsicht && freieSicht(hand, z) && !gedeckt(hand, z)) mal = Math.max(mal, d < WEGE.handnah ? WEGE.unterHand : WEGE.gesehen);
+    }
+    return mal;
   };
   dauer[s.start] = 0;
   rein(s.start, 0);
@@ -299,7 +305,7 @@ export function sucheWege(n: Netz, s: Suche): Karte {
         if ((gang !== undefined && s.zu.has(gang)) || (s.gesperrt.size > 0 && s.gesperrt.has(kennung(nr, z)))) continue;
       }
       let w = kosten[e]!;
-      if (s.hand) w *= teurer[z] ||= wegenHand(s.hand, z);
+      if (s.haende.length > 0) w *= teurer[z] ||= wegenHand(z);
       w += krach[e]!;
       if (hier + w >= dauer[z]!) continue;
       dauer[z] = hier + w; von[z] = nr; ueber[z] = kanten[e]!;
@@ -349,6 +355,6 @@ export type Spielblick =
  * ist das Alien eben immer da.
  */
 export const pflichtVon = (alien: object): Pflichtblick | null => (alien as { pflicht?: Pflichtblick | null }).pflicht ?? null;
-/** Wo die Hand ist und wie weit ihr Licht gerade reicht; null, solange das Alien weg ist. */
-export const handlicht = (alien: { hand: Punkt; pannen: readonly Panne[] }): (Punkt & { licht: number }) | null =>
-  (pflichtVon(alien) ? null : { x: alien.hand.x, z: alien.hand.z, licht: lichtWeite(alien.pannen) });
+/** Wo gerade eine Hand ist und wie weit ihr Licht reicht. Wer weg ist, fehlt. */
+export const handlichter = (s: Pick<Sicht, 'alien' | 'weitere'>): (Punkt & { licht: number })[] =>
+  aliensIn(s).filter((a) => !pflichtVon(a)).map(({ hand, pannen }) => ({ x: hand.x, z: hand.z, licht: lichtWeite(pannen) }));

@@ -7,6 +7,7 @@ import type { ReactNode } from 'react';
 import type { KartonwegArt, SkinId, SpielArt, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { FARBE, SKINFARBE } from '../../farben';
+import { ALIENFARBEN } from '../../modelle/alien/palette';
 import type { TatArt } from './tun';
 
 const { blaugrau, blattgruen, terrakotta, senf, pflaume, creme, papier } = FARBE;
@@ -178,7 +179,7 @@ export const Gesicht = ({ id }: { id: SkinId }): ReactNode => (
   <Bild>
     {id === 1 && <><circle cx="10" cy="11" r="6" fill="#3a2430" /><circle cx="38" cy="11" r="6" fill="#3a2430" /></>}
     {id === 4 && <path d="M6 33a7.5 7.5 0 0 1-2-13a7.5 7.5 0 0 1 6-11a8 8 0 0 1 14-4a8 8 0 0 1 14 4a7.5 7.5 0 0 1 6 11a7.5 7.5 0 0 1-2 13Z" fill="#4d3034" />}
-    <circle cx="24" cy="25" r="16" fill={id === 5 ? '#4e5a78' : creme} />
+    <circle cx="24" cy="25" r="16" fill={id === 5 ? '#4e5a78' : id === 6 ? SKINFARBE[6] : creme} />
     {id === 0 && <path d="M9 37c8 6 22 6 30 0v8H9Z" fill={SKINFARBE[0]} />}
     {id === 1 && <path d="M8 22C8 9 40 9 40 22 30 17 18 17 8 22Z" fill="#3a2430" />}
     {id === 2 && <path d="M7 20C9 8 24 1 40 3c-4 4-1 10 0 17Z" fill={SKINFARBE[2]} />}
@@ -190,14 +191,22 @@ export const Gesicht = ({ id }: { id: SkinId }): ReactNode => (
       <ellipse cx="7" cy="26" rx="4.5" ry="7" fill={SKINFARBE[5]} /><ellipse cx="41" cy="26" rx="4.5" ry="7" fill={SKINFARBE[5]} />
       <path d="M18.5 31.5Q24 25 29.5 31.5 24 38 18.5 31.5Z" fill={FARBE.schnabel} strokeWidth="2.2" />
     </>}
-    <path d={id === 5 ? 'M17.5 24h.1M30.5 24h.1' : 'M18 26h.1M30 26h.1'} strokeWidth="5" />
+    {id === 6 && <>
+      <path d="M18 11 26 1l4 10Z" fill="#ffc94d" /><ellipse cx="24" cy="29.5" rx="11.5" ry="9.5" fill={creme} />
+      <circle cx="13" cy="11" r="5.5" fill={creme} /><circle cx="35" cy="11" r="5.5" fill={creme} /><path d="M13 11h.1M35 11h.1" strokeWidth="4" /><path d="M20 16h.1M28 16h.1" strokeWidth="2.6" />
+    </>}
+    {id === 7 && <>
+      <path d="M12 18C2 17 2 7 11 7 13 1 21 0 24 3 28 0 36 1 37 7c9 0 9 10-1 11Z" fill="#fff" /><path d="M10 15h28v6.5H10Z" fill={SKINFARBE[7]} />
+      <path d="M10 36c8 6 20 6 28 0l-1 6-9 1-4 4-4-4-9-1Z" fill={SKINFARBE[7]} />
+    </>}
+    <path d={id === 5 ? 'M17.5 24h.1M30.5 24h.1' : id > 5 ? 'M18.5 29h.1M29.5 29h.1' : 'M18 26h.1M30 26h.1'} strokeWidth="5" />
   </Bild>
 );
 /** Dasselbe vom Alien. */
-export const Aliengesicht = (): ReactNode => (
+export const Aliengesicht = ({ nr = 0 }: { nr?: number }): ReactNode => (
   <Bild>
     <path d="M17 13 11 4M31 13l6-9" /><circle cx="10" cy="5" r="3.5" fill={terrakotta} /><circle cx="38" cy="5" r="3.5" fill={terrakotta} />
-    <path d="M24 10c12 0 19 7 19 16S35 43 24 43 5 35 5 26s7-16 19-16Z" fill={pflaume} />
+    <path d="M24 10c12 0 19 7 19 16S35 43 24 43 5 35 5 26s7-16 19-16Z" fill={ALIENFARBEN[nr]} />
     <circle cx="16" cy="25" r="6.5" fill={creme} /><circle cx="32" cy="25" r="6.5" fill={creme} /><path d="M17 26h.1M31 26h.1" strokeWidth="6" /><path d="M18 36q6 4 12 0" />
   </Bild>
 );

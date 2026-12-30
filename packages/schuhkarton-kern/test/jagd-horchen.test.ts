@@ -143,7 +143,7 @@ test('Alle sehen die Welle und die Echos: Wen es gehört hat, der weiß es und k
 
 test('Danach braucht es ' + HORCHEN.pause + ' s; mit voller Hand geht es, bei pfeifendem Kessel nicht', () => {
   const { r } = lage(BAHN);
-  const stoere = (...arten: SpielArt[]): void => { r.welt.alien.pannen = arten.map((spiel) => ({ spiel, seit: r.welt.zeit })); };
+  const stoere = (...arten: SpielArt[]): void => { r.welt.pannen = arten.map((spiel) => ({ spiel, seit: r.welt.zeit })); };
   assert.ok(horche(r) && !horche(r));
   let n = 0;
   while (r.welt.alien.horchPause > 0) { r.schritt(); n++; assert.ok(n <= HORCHEN.pause * TAKT + 1); }
@@ -163,7 +163,7 @@ test('Danach braucht es ' + HORCHEN.pause + ' s; mit voller Hand geht es, bei pf
 test('Geht es weg, ist die Welle vorbei und die Pause steht; war es schnell, darf es danach sofort wieder', () => {
   const { r, f } = lage(BAHN);
   assert.ok(horche(r));
-  r.welt.alien.pannen = [{ spiel: 'kabel', seit: r.welt.zeit }];
+  r.welt.pannen = [{ spiel: 'kabel', seit: r.welt.zeit }];
   assert.ok(repariere(r, 'kabel'));
   bis(r, () => stufe(r) !== null, () => laufe(r, 0, 1));
   takte(r, 2);

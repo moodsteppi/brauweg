@@ -111,7 +111,7 @@ test('die Richtung wackelt über die Grenzen hinweg, aber nie weiter als bis zur
 
 test('repariert das Alien gerade, hört es nichts, und danach kommt auch nichts nach', () => {
   const { r, f } = allein();
-  r.welt.alien.pannen.push({ spiel: 'suppe', seit: r.welt.zeit });
+  r.welt.pannen.push({ spiel: 'suppe', seit: r.welt.zeit });
   assert.ok(repariere(r, 'suppe'));
   const ab = r.letztesEreignis;
   hinweg(r, f, einer('ente'), 1);

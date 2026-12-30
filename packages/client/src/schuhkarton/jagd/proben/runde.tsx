@@ -1,6 +1,6 @@
 /**
  * Eine Runde Fangjagd ohne Server, zum Spielen, Ansehen und Messen. Schalter in der Adresse:
- *   rolle=mensch|alien   menschen=1..5   guete=hoch|niedrig   startwert=<Zahl>
+ *   rolle=mensch|alien   menschen=1..6   aliens=2 (das zweite steht bei ax2=/az2=)   guete=hoch|niedrig   startwert=<Zahl>
  *   lage=start|karton (weg=0..4, auf=<nr>, winkel=<Bogenmaß>, ax=/az= Ort des Alien)|einwurf|wohn|kueche|schlaf|flur|tuer|garten|hindernis|tor|ausbruch|tunnel|tunnellang|tunnelhorchen|loch|tisch|busch|schnee|farbe|kasten|klappe|fenster|luke|gitter|kriechen|mauseloch|oben (nr=)|
  *        schrank (spalte=0..5, reihe=0..2, winkel=, ax=/az=)|rohreingang (nr=0..7, weit=, hinein=1)|rohr (x=, z=, winkel=, horcht=1)|ort (x=, y=, z=, winkel=, ax=/az=)|
  *        hand (gx=/gz= wohin es greift)|heben|wehen|schlag|wurf (tippt=<Drücke je Sekunde>, fremd=1)|geist|liegt|versteck (art=, nr=, quer=1)|truemmer|dunkel|rauch|kommt|weit|voll|pflicht (spiel=<SpielArt>)|horchen|spuren   stellt eine
@@ -39,13 +39,13 @@ const wahl = new URLSearchParams(location.search);
 const zahl = (name: string, sonst: number): number => { const n = Number(wahl.get(name) ?? sonst); return Number.isFinite(n) ? n : sonst; };
 const lage = wahl.get('lage') ?? '';
 const rolle: Rolle = wahl.get('rolle') === 'alien' || lage === 'weit' ? 'alien' : 'mensch';
-const menschen = Math.max(1, Math.min(5, Math.round(zahl('menschen', 3))));
+const menschen = Math.max(1, Math.min(6, Math.round(zahl('menschen', 3))));
 const skin = zahl('skin', 0);
 const verzug = Math.max(0, zahl('verzug', 0)), verlust = zahl('verlust', 0) / 100;
 
 const runde = new Runde({
   startwert: zahl('startwert', 7),
-  sitze: [{ rolle: 'alien', name: 'Alien', bot: false }, ...Array.from({ length: menschen }, (_, i) => ({ rolle: 'mensch' as const, name: `Mensch ${i + 1}`, bot: false, ...(i === 0 && istSkin(skin) ? { skin } : {}) }))],
+  sitze: [{ rolle: 'alien', name: 'Alien', bot: false }, ...Array.from({ length: menschen }, (_, i) => ({ rolle: 'mensch' as const, name: `Mensch ${i + 1}`, bot: false, ...(i === 0 && istSkin(skin) ? { skin } : {}) })), ...(zahl('aliens', 1) > 1 ? [{ rolle: 'alien' as const, name: 'Alien 2', bot: false }] : [])],
 });
 const sitz = rolle === 'alien' ? 0 : 1, { welt } = runde;
 for (let i = zahl('ab', 0) * TAKT; i > 0; i--) runde.schritt();
@@ -61,10 +61,14 @@ const gehtHindurch = (nr: number): (() => void) => () => {
 const handUeber = (x: number, z: number): void => { Object.assign(welt.alien.handZiel, { x, z }); };
 
 /** Das Alien ist im Haus und hat gerade nichts zu tun; sonst wäre es in den ersten Sekunden jeder Runde fort. Nichts geht kaputt. */
-const istDa = (x = 27, z = 34): void => { welt.alien.pflicht = null; Object.assign(welt.alien.hand, { x, z }); handUeber(x, z); };
+const istDa = (x = 27, z = 34): void => {
+  welt.alien.pflicht = null; Object.assign(welt.alien.hand, { x, z }); handUeber(x, z);
+  const b = welt.aliens[1], ort = { x: zahl('ax2', x + 7), z: zahl('az2', z + 2) };
+  if (b) { b.pflicht = null; Object.assign(b.hand, ort); Object.assign(b.handZiel, ort); }
+};
 /** `spiel=` in der Adresse, falls es so eines gibt. */
 const spielWahl = (): SpielArt | null => { const s = wahl.get('spiel'); return s !== null && s in STATIONEN ? s as SpielArt : null; };
-const panne = (spiel: SpielArt): void => { welt.alien.pannen = [{ spiel, seit: welt.zeit }]; };
+const panne = (spiel: SpielArt): void => { welt.pannen = [{ spiel, seit: welt.zeit }]; };
 /** Der nächste Griff und der nächste Schlag gehen sofort. */
 const bereit = (): void => { Object.assign(welt.alien, { griffPause: 0, schlagPause: 0, horchPause: 0 }); };
 /** Die Farbe, die ein Ausgang hier hat; `farbe=0|1|2` legt sie fest. */

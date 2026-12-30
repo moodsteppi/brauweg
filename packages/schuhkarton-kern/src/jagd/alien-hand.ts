@@ -36,7 +36,7 @@ export const zaehle = (rest: number, dt: number): number => (rest - dt < EPS ? 0
 /** Ist seit `seit` so viel Zeit vergangen? */
 export const istUm = (welt: Welt, seit: number, dauer: number): boolean => welt.zeit >= seit + dauer - EPS;
 /** Stört gerade eine Panne auf diese Art? */
-export const stoert = ({ alien }: Pick<Welt, 'alien'>, wie: Stoerung): boolean => alien.pannen.some((p) => STOERT[p.spiel] === wie);
+export const stoert = ({ pannen }: Pick<Welt, 'pannen'>, wie: Stoerung): boolean => pannen.some((p) => STOERT[p.spiel] === wie);
 /** So lange dauert diese Pause der Hand, wenn gerade etwas an ihr klebt oder kitzelt. */
 export const pause = (welt: Welt, sekunden: number): number => sekunden * (stoert(welt, 'zaeh') ? PANNE.zaeh : 1);
 

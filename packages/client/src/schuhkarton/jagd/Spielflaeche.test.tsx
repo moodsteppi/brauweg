@@ -155,7 +155,7 @@ describe('Knöpfe', () => {
 
 describe('Das Alien repariert', () => {
   /** Etwas ist kaputt, und die Hand steht davor. */
-  const stehtVor = (spiel: SpielArt): void => { Object.assign(runde.welt.alien.hand, STATIONEN[spiel]); Object.assign(runde.welt.alien.handZiel, STATIONEN[spiel]); runde.welt.alien.pannen = [{ spiel, seit: runde.welt.zeit }]; };
+  const stehtVor = (spiel: SpielArt): void => { Object.assign(runde.welt.alien.hand, STATIONEN[spiel]); Object.assign(runde.welt.alien.handZiel, STATIONEN[spiel]); runde.welt.pannen = [{ spiel, seit: runde.welt.zeit }]; };
   const repariere = (): void => { stehtVor('kabel'); expect(runde.handeln(0, { art: 'reparieren', spiel: 'kabel' })).toBe(true); };
   const buehne = (): Element | null => document.querySelector('.skm-finger');
 

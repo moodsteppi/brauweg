@@ -19,8 +19,8 @@ const am = (k: Koerperweg, ort: Punkt, sekunden: number, je?: () => void): void 
 describe('Der Weg des Körpers', () => {
   it('kennt Mauern, den Schuhkarton und den Rand', () => {
     expect(platzDa(27, 27)).toBe(true);
-    // Im Garten hat es Platz, dorthin läuft es den Ausbrechern nach.
-    expect(platzDa(26, -8)).toBe(true);
+    // Im Garten hat es zwischen den Bäumen Platz, dorthin läuft es den Ausbrechern nach.
+    expect(platzDa(24, -5)).toBe(true);
     // Die Hecken, an denen Menschen hochklettern, reichen ihm nur bis ans Knie; ein hoher Zaun hält es auf.
     for (const art of ['rankhecke', 'holzstoss', 'zaun'] as const) { const h = HINDERNISSE.find((x) => x.art === art && x.z < 0)!; expect(platzDa(h.x, h.z), art).toBe(art !== 'zaun'); }
     for (const [x, z] of [[MAUER.x, 5], [5, MAUER.z], [(KARTONMITTE.x0 + KARTONMITTE.x1) / 2, (KARTONMITTE.z0 + KARTONMITTE.z1) / 2], [INNEN.x0 + 0.5, 30], [GRUND.x0 + 0.5, 20]] as const) expect(platzDa(x, z), `${x}/${z}`).toBe(false);

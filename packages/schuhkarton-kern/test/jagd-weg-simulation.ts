@@ -28,7 +28,7 @@ for (const [teil, name, tempoFuer] of [['gespielt', 'gespielt, Tempo 0,7 bis 1,3
     let n = 0, blindSeit = 0, wegSeit = 0, blindSumme = 0, vorher = stufe(r), spiel: SpielArt = r.welt.alien.pflicht!.spiel;
     while (!r.vorbei) {
       r.schritt();
-      const p = r.welt.alien.pflicht, [panne] = r.welt.alien.pannen;
+      const p = r.welt.alien.pflicht, [panne] = r.welt.pannen;
       // Es ist immer schon dort: Gemessen wird das Spiel, nicht der Weg.
       if (!p && panne) repariere(r, panne.spiel);
       if (p && spiele) spiele();

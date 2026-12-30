@@ -6,8 +6,8 @@
  * Aktionen: { art: 'tun' } vor einer solchen Stelle, wenn sie bereit ist. Ab da ist die Figur `sabotiert`: Sie wird an die Maschine geführt und ist gebunden, bis die
  *   losgeht (STREICH.ablauf, los). Wird sie vorher gepackt oder umgeworfen, war nichts, und die Stelle ist wieder bereit. Danach läuft alles von allein, sie ist frei,
  *   und erst mit dem Einschlag (`trifft`) ist etwas kaputt.
- * Schreibt: welt.streiche, alien.pannen, von dieser Figur Ort, Blick, Zustand und lautBis. Meldet: streich beim Ansetzen, panne beim Einschlag.
- * Bereit ist keine, solange etwas kaputt ist, eine andere läuft oder das Alien repariert, und danach noch PANNE.ruhe Sekunden. Jede geht einmal je Runde, alle
+ * Schreibt: welt.streiche, welt.pannen, von dieser Figur Ort, Blick, Zustand und lautBis. Meldet: streich beim Ansetzen, panne beim Einschlag.
+ * Bereit ist keine, solange etwas kaputt ist, eine andere läuft oder ein Alien repariert, und danach noch PANNE.ruhe Sekunden. Jede geht einmal je Runde, alle
  * zusammen STREICH.jeRunde-mal: Sonst käme das Alien aus den Minispielen nicht mehr heraus. Das steht in der Sicht der Menschen (zusatz.streich.bereit, und vorbei, wo in
  * dieser Runde keiner mehr geht), das Alien erfährt es nicht. Was gerade läuft, steht in Sicht.streiche. Wo sie sind: STREICHE und MASCHINEN in arena.ts.
  */
@@ -38,7 +38,7 @@ export const streich: RegelteilFabrik = () => {
   const vorbei = (k: Kontext, nr: number): boolean =>
     war(k, nr) || k.welt.streiche.filter((s) => s.stufe !== 'setztAn').length >= STREICH.jeRunde || k.welt.uhr.rest <= PANNE.keineVorEnde;
   const bereit = (k: Kontext, nr: number): boolean =>
-    !vorbei(k, nr) && !streichLaeuft(k.welt) && k.welt.alien.pannen.length === 0 && k.welt.alien.pflicht === null && k.welt.zeit >= ruheSeit + PANNE.ruhe;
+    !vorbei(k, nr) && !streichLaeuft(k.welt) && k.welt.pannen.length === 0 && k.welt.aliens.every((a) => a.pflicht === null) && k.welt.zeit >= ruheSeit + PANNE.ruhe;
 
   function weiter(k: Kontext, s: StreichStand, dt: number): void {
     const { welt } = k, seit = welt.zeit - s.seit + EPS, { los, trifft } = STREICH.ablauf[s.nr]!;
@@ -53,7 +53,7 @@ export const streich: RegelteilFabrik = () => {
     if (seit < trifft) return;
     s.stufe = 'vorbei';
     const { spiel } = STREICHE[s.nr]!;
-    welt.alien.pannen.push({ spiel, seit: welt.zeit });
+    welt.pannen.push({ spiel, seit: welt.zeit });
     k.melde({ art: 'panne', spiel });
   }
 
@@ -62,7 +62,7 @@ export const streich: RegelteilFabrik = () => {
     start(_k: Kontext): void {},
     schritt(k: Kontext, dt: number): void {
       const { welt } = k;
-      if (welt.alien.pannen.length > 0 || welt.alien.pflicht) ruheSeit = welt.zeit;
+      if (welt.pannen.length > 0 || welt.aliens.some((a) => a.pflicht)) ruheSeit = welt.zeit;
       for (const s of welt.streiche) if (s.stufe !== 'vorbei') weiter(k, s, dt);
     },
     handeln(k: Kontext, sitz: number, aktion: Aktion): boolean {

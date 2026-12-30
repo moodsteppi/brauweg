@@ -26,7 +26,7 @@ class Leitung {
 }
 const sag = (n: AnClient): void => act(() => Leitung.letzte!.onmessage!({ data: JSON.stringify(n) }));
 const lobby = (mehr: Partial<Lobby> = {}): AnClient => ({ t: 'lobby', lobby: {
-  code: 'ABC234', ich: 'p1', gastgeber: 'p1', plaetze: 3, alien: 'zufall', laeuft: false, bots: [2, 3, 4],
+  code: 'ABC234', ich: 'p1', gastgeber: 'p1', plaetze: 3, aliens: [], laeuft: false, bots: [2, 3, 4],
   leute: [{ id: 'p1', name: 'Bo', da: true, skin: 0 }, { id: 'p2', name: 'Kim', da: false, skin: 1 }], ...mehr } });
 /** Der Name aus dem Konto ist da, die Knöpfe gehen. */
 const bereit = (name: RegExp | string = /^Sofort spielen|^Raum ABC234/): Promise<void> => waitFor(() => { expect(screen.getByRole('button', { name })).toBeEnabled(); });
@@ -150,11 +150,11 @@ describe('Sofort spielen', () => {
     await eingang();
     fireEvent.click(screen.getByRole('button', { name: 'Sofort spielen' }));
     verbinde();
-    expect(Leitung.letzte!.gesendet).toMatchObject([{ t: 'neu', name: 'Bo', plaetze: 4 }, { t: 'alien', wer: 'bot' }, { t: 'start' }]);
+    expect(Leitung.letzte!.gesendet).toMatchObject([{ t: 'neu', name: 'Bo', plaetze: 4 }, { t: 'aliens', wer: ['bot'] }, { t: 'start' }]);
     expect(screen.queryByRole('button', { name: 'Los gehts' })).toBeNull();
   });
 
-  it.each([['Alien', [{ t: 'alien', wer: 'p1' }, { t: 'start' }]], ['Zufall', [{ t: 'start' }]]])('nimmt die gewählte Rolle: %s', async (rolle, folge) => {
+  it.each([['Alien', [{ t: 'aliens', wer: ['p1'] }, { t: 'start' }]], ['Zufall', [{ t: 'start' }]]])('nimmt die gewählte Rolle: %s', async (rolle, folge) => {
     await eingang();
     fireEvent.click(screen.getByRole('radio', { name: rolle }));
     fireEvent.click(screen.getByRole('button', { name: 'Sofort spielen' }));
@@ -174,7 +174,7 @@ describe('Sofort spielen', () => {
     verbinde();
     expect(Leitung.letzte!.gesendet).toMatchObject([{ t: 'neu' }]);
     fireEvent.click(await screen.findByRole('button', { name: 'Spielen' }));
-    expect(Leitung.letzte!.gesendet.slice(1)).toEqual([{ t: 'alien', wer: 'bot' }, { t: 'start' }]);
+    expect(Leitung.letzte!.gesendet.slice(1)).toEqual([{ t: 'aliens', wer: ['bot'] }, { t: 'start' }]);
     expect(localStorage.getItem('schuhkarton-anleitung')).toBe('1');
   });
   it('„Nicht mehr anzeigen“ geht sofort weiter und gilt ab dann; nachlesen kann man sie am Eingang', async () => {
@@ -235,7 +235,7 @@ describe('Lobby', () => {
     expect(screen.getByRole('radio', { name: '2' })).toBeEnabled();
     fireEvent.click(screen.getByRole('radio', { name: 'Kim' }));
     fireEvent.click(screen.getByRole('button', { name: 'Los gehts' }));
-    expect(Leitung.letzte!.gesendet.slice(1)).toEqual([{ t: 'alien', wer: 'p2' }, { t: 'start' }]);
+    expect(Leitung.letzte!.gesendet.slice(1)).toEqual([{ t: 'aliens', wer: ['p2'] }, { t: 'start' }]);
   });
 
   it('lässt Gäste zusehen, aber nichts verstellen', async () => {
@@ -307,7 +307,7 @@ describe('Runde', () => {
     zeige('mensch', true, { plaetze: 2, leute: [{ id: 'p2', name: 'A', da: true, skin: 1 }, { id: 'p1', name: 'M', da: true, skin: 0 }] });
     const vorher = Leitung.letzte!.gesendet.length;
     fireEvent.click(screen.getByRole('button', { name: 'Noch mal' }));
-    expect(Leitung.letzte!.gesendet.slice(vorher)).toEqual([{ t: 'nochmal' }, { t: 'alien', wer: 'p1' }, { t: 'start' }]);
+    expect(Leitung.letzte!.gesendet.slice(vorher)).toEqual([{ t: 'nochmal' }, { t: 'aliens', wer: ['p1'] }, { t: 'start' }]);
     sag(lobby({ laeuft: false }));
     expect(screen.queryByRole('button', { name: 'Los gehts' })).toBeNull();
   });

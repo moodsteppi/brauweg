@@ -46,7 +46,7 @@ for (let i = 0; i < runden; i++) {
   sende({ t: 'neu', v: PROTOKOLL, name: 'Mess', plaetze });
   while (!zugang) await new Promise((r) => { setTimeout(r, 5); });
   const { ich, code } = zugang as Extract<AnClient, { t: 'zugang' }>;
-  sende({ t: 'alien', wer: i % 2 ? ich : 'bot' });
+  sende({ t: 'aliens', wer: [i % 2 ? ich : 'bot'] });
   sende({ t: 'start' });
   const raum = innen.raeume.get(code)!;
   while (!raum.runde) await new Promise((r) => { setTimeout(r, 5); });

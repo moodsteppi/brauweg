@@ -27,7 +27,11 @@ export const JE_ZAHL: Record<Menschenzahl, Omit<Zahlen, 'menschen'>> = {
   // Mehr Kästchen werden es nicht, ein Platz bleibt immer leer; ab hier hat jedes mehr Riegel, und an einem dürfen mehrere zugleich arbeiten.
   4: { kaesten: 9, schluessel: 7, kastenRiegel: 4, riegel: 4 },
   5: { kaesten: 9, schluessel: 7, kastenRiegel: 4, riegel: 5 },
+  6: { kaesten: 9, schluessel: 7, kastenRiegel: 4, riegel: 6 },
 };
+/** So viele Sitze hat eine Runde höchstens, und ab so vielen jagen zwei Aliens statt eines. */
+export const SITZE = { hoechstens: 8, zweiAliens: 6, aliens: 2 } as const;
+export const aliensFuer = (sitze: number): number => (sitze >= SITZE.zweiAliens ? SITZE.aliens : 1);
 export const zahlenFuer = (menschen: Menschenzahl): Zahlen => ({ menschen, ...JE_ZAHL[menschen] });
 
 // ---------------------------------------------------------------- Menschen
@@ -314,6 +318,8 @@ export const SPUR = {
 export const HORCHEN = {
   /** Alle 8 s war zu oft: Man stand mehr still, als man lief. */
   pause: 14,
+  /** Zwei Aliens klopfen jedes für sich. Damit man nicht doppelt so oft stillsteht, wartet jedes so viel länger. */
+  zuZweit: 1.7,
   /**
    * Vom Klopfen, bis die Welle losläuft. Beim Klopfen läuft eine kleine Welle voraus, die niemanden findet: Wer sie sieht, hat noch Zeit,
    * stehen zu bleiben. Für jeden kommt die große genau so viel später an als die kleine.

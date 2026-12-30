@@ -104,7 +104,7 @@ test('nach der Rückkehr fängt es von vorn an: dort, wo es repariert hat, und w
     handUeber(r, vorher);
     for (let i = 0; i < 20; i++) { versetze(f, { ...vorher, y: 0 }); r.schritt(); }
     assert.equal(r.sichtFuer(0).menschen.length, 1);
-    r.welt.alien.pannen = [{ spiel: 'suppe', seit: r.welt.zeit }];
+    r.welt.pannen = [{ spiel: 'suppe', seit: r.welt.zeit }];
     assert.ok(repariere(r, 'suppe'));
     r.setzeBot(0, true);
     bis(r, () => stufe(r) === null, () => unterDemBoden(r, f));
@@ -131,7 +131,7 @@ test('es sucht das Haus ab: Sieht und hört es niemanden, war sein Licht nach ei
     let nachgesehen = 0;
     for (let da = 0; da < 60;) {
       // Es geht nur ums Suchen: Kaputt ist hier nie etwas.
-      r.welt.alien.pannen = [];
+      r.welt.pannen = [];
       unterDemBoden(r, f);
       r.schritt();
       if (r.vorbei) break;
@@ -139,7 +139,7 @@ test('es sucht das Haus ab: Sieht und hört es niemanden, war sein Licht nach ei
       da += DT;
       if (r.welt.alien.haelt?.seit === r.welt.zeit) { gehoben++; nachgesehen++; }
       nachgesehen += r.welt.dinge.filter((d) => d.lage === 'fliegt' && d.seit === r.welt.zeit).length;
-      const { hand, pannen } = r.welt.alien;
+      const { alien: { hand }, pannen } = r.welt;
       for (const p of punkte) if (weit(p, hand) < lichtWeite(pannen) && freieSicht(p, hand)) war.add(p);
     }
     assert.ok(war.size > punkte.length * 0.75, `Startwert ${s}: nur ${war.size} von ${punkte.length}`);
@@ -241,7 +241,7 @@ test('Minispiele: jede Stärke schafft alle zwölf in 5,5 bis 13 s, stärkere we
       while (!r.vorbei) {
         // Es geht nur um die Spiele; dazwischen ruht der Bot.
         r.setzeBot(0, stufe(r) === 'geht' || stufe(r) === 'weg');
-        if (stufe(r) === null) { const spiel = SPIELE[i++ % SPIELE.length]!; r.welt.alien.pannen = [{ spiel, seit: r.welt.zeit }]; repariere(r, spiel); }
+        if (stufe(r) === null) { const spiel = SPIELE[i++ % SPIELE.length]!; r.welt.pannen = [{ spiel, seit: r.welt.zeit }]; repariere(r, spiel); }
         const { pflicht } = r.welt.alien;
         r.schritt();
         if (stufe(r) === 'kommt' && vorher === 'weg') begonnen++;
@@ -265,7 +265,7 @@ test('Minispiele: jede Stärke schafft alle zwölf in 5,5 bis 13 s, stärkere we
 
 // ---------------------------------------------------------------- Wege
 
-const suche = (start: number, zu: number[] = []): ReturnType<typeof sucheWege> => sucheWege(netz(), { start, zu: new Set(zu), gesperrt: new Set(), hand: null, lage: LAGE });
+const suche = (start: number, zu: number[] = []): ReturnType<typeof sucheWege> => sucheWege(netz(), { start, zu: new Set(zu), gesperrt: new Set(), haende: [], lage: LAGE });
 
 test('das Wegenetz: Vom Start kommt man überallhin und zu jedem Ausgang, auch ohne die losen Bretter', () => {
   const n = netz(), start = n.knoten.findIndex((k) => k.y === 0 && weit(k, STARTPLAETZE[0]!) < 0.6);

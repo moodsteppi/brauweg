@@ -201,7 +201,7 @@ describe('Der Flug zum Kaputten', () => {
   function davor(rolle: 'alien' | 'mensch') {
     const gemeldet: ({ x: number; y: number } | null)[] = [], b = buehne(rolle, undefined, (wo) => gemeldet.push(wo)), { alien } = b.r.welt, ort = { x: STATIONEN.kabel.x - 2, z: STATIONEN.kabel.z + 1.5 };
     Object.assign(alien.hand, ort); Object.assign(alien.handZiel, ort);
-    alien.pannen = [{ spiel: 'kabel', seit: b.r.welt.zeit }];
+    b.r.welt.pannen = [{ spiel: 'kabel', seit: b.r.welt.zeit }];
     b.ablauf.loslassen();
     b.bild(b.alt, 60);
     const lage = (): Kameralage => (b.alt as unknown as { lage: Kameralage }).lage;

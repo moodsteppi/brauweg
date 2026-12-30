@@ -108,6 +108,13 @@
 .skj-ende-figur { position: relative; display: block; width: 88%; height: 52%; min-height: 0; }
 .skj-daneben .skj-ende-figur { height: 60%; }
 .sk .skj-ende-figur svg.sk-figur { width: 100%; height: 100%; min-height: 0; }
+/* Zwei Aliens auf einer Stufe: Schulter an Schulter, das eigene Grün und Pflaume bleiben beide zu sehen. */
+.sk [data-paar] .skj-ende-figur { display: flex; justify-content: center; width: 100%; }
+.sk [data-paar] .skj-ende-figur svg.sk-figur { flex: 1 1 0; min-width: 0; margin-inline: -3%; }
+/* Neben dem Treppchen hat jedes seine eigene Spalte, auf der Stufe steht je Name eine Zeile. */
+.skj-daneben li[data-paar] { grid-column: span 2; grid-template-columns: minmax(0, 1fr); }
+.skj-daneben [data-paar] :is(.skj-ende-namen, .skj-ende-preise) { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: start; width: 100%; }
+.skj-podest [data-paar] b { -webkit-line-clamp: 1; margin-top: 2px; overflow-wrap: normal; word-break: break-all; hyphens: none; }
 /* Eine Stufe ist ein Schuhkarton mit Deckel. */
 .skj-stufe { position: relative; flex: none; box-sizing: border-box; display: grid; place-items: center; width: 100%; height: 44%; padding-top: 8px; border: 3px solid var(--tinte); background: linear-gradient(90deg, #c8955a 0 7%, #d9a866 7%); color: var(--tinte); font-size: clamp(20px, 5vh, 62px); font-size: min(27cqh, 62px); font-style: normal; font-weight: 900; line-height: 1; }
 .skj-stufe::before { content: ''; position: absolute; inset: -3px -6px auto; height: 9px; border: 3px solid var(--tinte); border-radius: 3px; background: #e2bb84; }
@@ -121,7 +128,8 @@
 [data-lage='karton'] .skj-ende-figur svg { transform: translateY(-10%); }
 [data-lage='karton'] .skj-ende-figur::after { content: ''; position: absolute; inset: 68% 6% 0; border: 4px solid var(--tinte); border-radius: 3px; background: linear-gradient(#e2bb84 0 30%, var(--tinte) 30% 36%, #d9a866 36%); }
 .skj-ende-leute b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; max-width: 100%; margin-top: 5px; font-weight: 900; overflow-wrap: anywhere; hyphens: auto; }
-.skj-ende-leute [data-ich] b { padding: 0 8px; border-radius: 8px; background: var(--creme); }
+.skj-ende-namen { display: grid; justify-items: center; max-width: 100%; }
+.skj-ende-leute b[data-ich] { padding: 0 8px; border-radius: 8px; background: var(--creme); }
 .skj-ende-leute li[data-lage='frei'] .skj-ende-lage { padding: 1px 8px; border-radius: 99px; background: var(--blattgruen); font-weight: 900; }
 .skj-ende-preise { display: grid; justify-items: center; gap: 4px; width: 100%; padding-top: 6px; }
 .skj-ende-preise em { display: grid; justify-items: center; box-sizing: border-box; max-width: 100%; padding: 0 5px 5px; border: 2px solid var(--tinte); border-radius: 11px; background: var(--creme); color: var(--pflaume); font-size: clamp(12.5px, 2vh, 17px); font-style: normal; font-weight: 900; line-height: 1.1; overflow-wrap: anywhere; hyphens: auto; }
@@ -149,6 +157,8 @@
   .sk .skj-schirm.skj-anleitung li svg.sk-figur { height: 100%; min-height: 0; aspect-ratio: auto; position: absolute; inset: 0; grid-row: 1 / 2; }
   .sk .skj-anleitung li h3 { font-size: min(20px, 2.2vw); white-space: nowrap; }
   .skj-ende-preise em { padding-inline: 3px; font-size: 11.5px; letter-spacing: -0.02em; }
+  .skj-ende-leute:has(.skj-daneben li:nth-child(4)) .skj-ende-lage { padding-inline: 4px !important; font-size: 11px; letter-spacing: -0.03em; }
+  .skj-daneben [data-paar] em { padding-inline: 1px; font-size: 11px; letter-spacing: -0.04em; }
   .skj-anleitung li p { font-size: min(18px, 2.1vw); line-height: 1.15; }
 }
 /* Hochkant: Anleitung als Liste, Ergebnis untereinander. */
@@ -177,6 +187,8 @@
   .skj-ende-leute li { font-size: min(15px, 3.7vw); }
   .skj-ende-leute:has(li:nth-child(3)) li { font-size: min(14px, 3.4vw); letter-spacing: -0.02em; }
   .skj-ende-leute li[data-lage='frei'] .skj-ende-lage { padding-inline: 5px; }
+  .skj-ende-leute:has(.skj-daneben li:nth-child(4)) .skj-daneben .skj-ende-lage { padding-inline: 4px; font-size: 12px; }
+  .skj-daneben [data-paar] em { padding-inline: 1px; font-size: 11.5px; letter-spacing: -0.04em; }
   .skj-ende-satz { text-align: center; }
   .sk .skj-ergebnis h2 { font-size: 34px; }
 }

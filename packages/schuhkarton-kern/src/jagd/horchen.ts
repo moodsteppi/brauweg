@@ -66,7 +66,7 @@ export const horchen: RegelteilFabrik = () => {
       if (aktion.art !== 'horchen' || a.horchPause > 0 || stoert(welt, 'taub')) return false;
       erreicht.clear();
       a.horcht = { x: a.hand.x, z: a.hand.z, seit: welt.zeit + HORCHEN.anlauf };
-      a.horchPause = pause(welt, HORCHEN.pause);
+      a.horchPause = pause(welt, HORCHEN.pause * (welt.aliens.length > 1 ? HORCHEN.zuZweit : 1));
       k.melde({ art: 'horchen', x: a.hand.x, y: 0, z: a.hand.z });
       return true;
     },

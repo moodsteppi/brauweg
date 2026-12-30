@@ -177,7 +177,7 @@ test('eine neue Runde ist wieder heil', () => {
 
 test('die Fliege verlängert auch diese Pause, und beim Reparieren läuft sie nicht weiter', () => {
   const r = leer(1), a = r.welt.alien;
-  a.pannen.push({ spiel: 'fliege', seit: r.welt.zeit });
+  r.welt.pannen.push({ spiel: 'fliege', seit: r.welt.zeit });
   handUeber(r, FREI);
   schlage(r);
   assert.ok(Math.abs(a.schlagPause - SCHLAG.pause * PANNE.zaeh) < EPS);

@@ -25,7 +25,7 @@ class Leitung {
 const SCHLUESSEL = 'a'.repeat(48);
 const zugang: AnClient = { t: 'zugang', code: 'ABC234', schluessel: SCHLUESSEL, ich: 'p1' };
 const lobby = (laeuft = false): AnClient => ({
-  t: 'lobby', lobby: { code: 'ABC234', ich: 'p1', gastgeber: 'p1', plaetze: 2, alien: 'zufall', leute: [{ id: 'p1', name: 'Bo', da: true, skin: 0 }], bots: [1], laeuft } satisfies Lobby,
+  t: 'lobby', lobby: { code: 'ABC234', ich: 'p1', gastgeber: 'p1', plaetze: 2, aliens: [], leute: [{ id: 'p1', name: 'Bo', da: true, skin: 0 }], bots: [1], laeuft } satisfies Lobby,
 });
 
 let netz: Netz;

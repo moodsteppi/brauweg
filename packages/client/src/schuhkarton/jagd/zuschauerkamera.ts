@@ -15,7 +15,11 @@ import { weich } from './anflug';
 import { Alienkamera, kurz, Menschkamera, menschOeffnung, richtungAus, type Figurenlage, type Kameralage } from './kamera';
 
 export type Zuschauart = 'haus' | 'frei' | 'folgen';
-export type Folgeziel = MenschId | 'alien';
+export type Folgeziel = MenschId | 'alien' | 'alien1';
+/** Ab sechs Plätzen gibt es zwei Aliens. */
+export const ALIENZIELE = ['alien', 'alien1'] as const satisfies readonly Folgeziel[];
+/** Welches Alien das ist; null bei einem Menschen. */
+export const alienNr = (z: Folgeziel): number | null => (z === 'alien' ? 0 : z === 'alien1' ? 1 : null);
 /** Was Finger, Tasten und Controller gerade wollen, je −1 bis 1. */
 export interface Lenkung { rechts: number; vor: number; hoch: number }
 const RUHT: Lenkung = { rechts: 0, vor: 0, hoch: 0 };
@@ -149,9 +153,9 @@ export class Zuschauerkamera {
     this.frisch = true;
   }
   private frisch = false;
-  /** Der Knopf geht reihum: erst das Alien, dann jeder, der noch da ist. */
-  folgeNaechstem(da: readonly MenschId[]): void {
-    const alle: Folgeziel[] = ['alien', ...da], i = this.ziel === null ? -1 : alle.indexOf(this.ziel);
+  /** Der Knopf geht reihum: erst die Aliens, dann jeder, der noch da ist. */
+  folgeNaechstem(da: readonly MenschId[], aliens = 1): void {
+    const alle: Folgeziel[] = [...ALIENZIELE.slice(0, aliens), ...da], i = this.ziel === null ? -1 : alle.indexOf(this.ziel);
     // Wer sich gerade losgerissen hat, will erst einmal zu dem zurück, dem er folgte.
     this.folge(this.art === 'folgen' || i < 0 ? alle[(i + 1) % alle.length]! : alle[i]!);
   }
@@ -218,7 +222,7 @@ export class Zuschauerkamera {
   private soll(dt: number, l: Lenkung, wo: Zuschauerbild['wo']): Kameralage | null {
     if (this.art === 'haus') return this.oben.bild(1e3, { x: 0, z: 0 }, this.seiten);
     if (this.art === 'folgen') {
-      const f = this.ziel === null ? null : wo(this.ziel), m = this.ziel === 'alien' ? ALIEN_MASS : 1;
+      const f = this.ziel === null ? null : wo(this.ziel), m = this.ziel !== null && alienNr(this.ziel) !== null ? ALIEN_MASS : 1;
       if (!f) return null;
       if (this.frisch) { this.hinten.neu(f.winkel); this.frisch = false; }
       // Fürs Alien ist einfach alles kleiner gerechnet und danach wieder groß.

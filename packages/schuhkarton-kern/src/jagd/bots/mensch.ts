@@ -19,10 +19,10 @@ import { GARTENTORE, drinnen, tormitte } from '../grund.js';
 import { amWerk, wellenankunft } from '../horchen.js';
 import { ROHRLOECHER, imRohr } from '../rohre.js';
 import { untenDrin } from '../tunnel.js';
-import { alleSchluessel, istVersorgt, streicheAus } from '../tun.js';
+import { aliensIn, alleSchluessel, istVersorgt, streicheAus } from '../tun.js';
 import type { BotKontext, DurchgangZustand, Flaeche, Lauffigur, MenschSicht, Punkt, Punkt3, RegelteilFabrik, Sicht } from '../typen.js';
 import { ALIEN, DT, ERKUNDEN, HORCHEN, MENSCH, TRAGEN, WURF } from '../werte.js';
-import { geradeFrei, handlicht, inSpanne, kennung, knotenBei, lagemacher, netz, pflichtVon, sucheWege, weit, wegNach, type Karte, type Knoten, type Lage, type Wegstueck } from './gemeinsam.js';
+import { geradeFrei, handlichter, inSpanne, kennung, knotenBei, lagemacher, netz, pflichtVon, sucheWege, weit, wegNach, type Karte, type Knoten, type Lage, type Wegstueck } from './gemeinsam.js';
 import { knackzug, neueKnackhand, type Knackhand } from './knacker.js';
 import { BLICK, FLUCHT, MENSCHEN, STILL, VORHABEN, WEGE, type MenschStaerke, type Staerke } from './werte.js';
 
@@ -111,9 +111,9 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
     for (const [nr, p] of ABLAGEN.entries()) if (!m.abgesucht.has(nr) && weit(p, ich) < ERKUNDEN.werkzeug) m.abgesucht.add(nr);
   }
   /** Ist das Alien da und kann etwas tun? */
-  const alienDa = ({ alien }: Sicht): boolean => !pflichtVon(alien);
+  const alienDa = (s: Sicht): boolean => aliensIn(s).some((a) => !pflichtVon(a));
   /** In seinem Licht, oder kurz davor. Mauern und hohe Möbel halten es auf, und der Boden auch; im Schuhkarton greift es niemanden. */
-  const imLicht = ({ s }: Bild, p: Punkt3): boolean => { const h = handlicht(s.alien); return h !== null && !untenDrin(p.y) && !imKarton(p) && weit(h, p) < h.licht + FLUCHT.vorsicht && freieSicht(h, p) && !gedeckt(h, p); };
+  const imLicht = ({ s }: Bild, p: Punkt3): boolean => !untenDrin(p.y) && !imKarton(p) && handlichter(s).some((h) => weit(h, p) < h.licht + FLUCHT.vorsicht && freieSicht(h, p) && !gedeckt(h, p));
 
   // -------------------------------------------------------------- Fliehen
 
@@ -136,7 +136,7 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
 
   /** true, wenn er gerade flieht oder sich versteckt und sonst nichts tut. */
   function flucht(b: Bild): boolean {
-    const { s, ich, f, m, k } = b, { alien } = s;
+    const { s, ich, f, m, k } = b;
     if (m.flucht) {
       const dx = m.flucht.ort.x - ich.x, dz = m.flucht.ort.z - ich.z, l = Math.hypot(dx, dz);
       if (k.zeit < m.flucht.bis && l > 0.25) { laufe(b, dx / l, dz / l, steckt(b)); return true; }
@@ -144,9 +144,12 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
     }
     if (f.hochzug || (!f.amBoden && !f.klettert) || untenDrin(f.y) || imKarton(f)) return false;
     // Unter dem Tisch zählt nur, ob die Hand genau diesen Tisch will.
-    const schatten = alien.anlauf ?? (alien.greift ? { ...alien.hand, ding: null } : null), nah = alien.anlauf ? ALIEN.griffWeite + FLUCHT.daneben : FLUCHT.heran, unter = ich.geheim?.verdeckt ? versteckBei(ich.x, ich.y, ich.z, s.dinge)?.nr ?? null : null;
-    const gilt = schatten && (unter === null ? schatten.ding === null && weit(schatten, ich) < nah : schatten.ding === unter);
-    if (!gilt) { m.gefahr = null; return false; }
+    const unter = ich.geheim?.verdeckt ? versteckBei(ich.x, ich.y, ich.z, s.dinge)?.nr ?? null : null;
+    const schatten = aliensIn(s).map(({ anlauf, greift, hand }) => {
+      const p = anlauf ?? (greift ? { ...hand, ding: null } : null), nah = anlauf ? ALIEN.griffWeite + FLUCHT.daneben : FLUCHT.heran;
+      return p && (unter === null ? p.ding === null && weit(p, ich) < nah : p.ding === unter) ? p : null;
+    }).find((p) => p !== null);
+    if (!schatten) { m.gefahr = null; return false; }
     m.gefahr ??= { seit: k.zeit, reaktion: inSpanne(st.reaktion, k.zufall()) * (k.zufall() < st.uebersieht ? 2 : 1) };
     if (k.zeit - m.gefahr.seit < m.gefahr.reaktion) return false;
     // An der Hecke kommt er nicht weg, nur hinunter.
@@ -162,11 +165,11 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
    * Versteck findet sie ihn ohnehin nicht, unten und im Garten hilft Stillhalten nichts (in den Rohren schon), und im Schuhkarton sieht es ihn sowieso.
    */
   function still(b: Bild): boolean {
-    const { s, ich, f, m, k } = b, w = s.alien.horcht;
+    const { s, ich, f, m, k } = b, w = aliensIn(s).map((a) => a.horcht).filter((x) => x !== null).sort((x, y) => wellenankunft(x, ich) - wellenankunft(y, ich)).find((x) => k.zeit <= wellenankunft(x, ich) + HORCHEN.nachsicht + STILL.nachher);
     if (!w || (imRohr(ich.y) ? false : ich.geheim?.verdeckt || !drinnen(ich)) || imKarton(ich) || f.gang || f.hochzug || f.schlupf || !f.amBoden) return false;
     if (m.welle?.seit !== w.seit) m.welle = { seit: w.seit, haelt: k.zufall() < st.haeltStill };
     const da = wellenankunft(w, ich);
-    if (!m.welle.haelt || k.zeit < da - STILL.vorher || k.zeit > da + HORCHEN.nachsicht + STILL.nachher) return false;
+    if (!m.welle!.haelt || k.zeit < da - STILL.vorher || k.zeit > da + HORCHEN.nachsicht + STILL.nachher) return false;
     if (amWerk(ich.zustand)) k.handeln(b.sitz, { art: 'lassen' });
     steh(b);
     return true;
@@ -174,10 +177,10 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
 
   /** Das nächste Versteck oder das nächste Dunkel, je nachdem, was schneller geht. */
   function fort(b: Bild, karte: Karte): Vorhaben | null {
-    const { k, s, lage } = b, n = netz(), { hand } = s.alien;
+    const { k, s, lage } = b, n = netz(), haende = aliensIn(s).map((a) => a.hand);
     let beste: Knoten | null = null, wert = Infinity;
     for (const x of n.knoten) {
-      const verdeckt = lage.deckt[x.nr] === 1, d = karte.dauer[x.nr]! - (verdeckt ? FLUCHT.liebsterTisch : 0) + (verdeckt && weit(x, hand) < FLUCHT.handnah ? FLUCHT.handnahKostet : 0);
+      const verdeckt = lage.deckt[x.nr] === 1, d = karte.dauer[x.nr]! - (verdeckt ? FLUCHT.liebsterTisch : 0) + (verdeckt && haende.some((hand) => weit(x, hand) < FLUCHT.handnah) ? FLUCHT.handnahKostet : 0);
       if (d >= wert || !(verdeckt || !imLicht(b, x))) continue;
       wert = d; beste = x;
     }
@@ -190,8 +193,8 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
     for (const [weg, bis] of m.gesperrt) if (bis < k.zeit) m.gesperrt.delete(weg);
     const zu = new Set(DURCHGAENGE.filter((d) => (d.karton ? s.durchgaenge[d.nr]!.zustand !== 'offen' : m.kennt.get(d.nr) === 'zu')).map((d) => d.nr));
     // Im Garten hängt die Hand ohnehin gleich über ihm und kommt mit. Machte sie dort jeden Weg teuer, liefe er vor ihr hin und her, statt zum Tor.
-    const licht = handlicht(s.alien), hand = licht && imGarten(ich) && weit(licht, ich) < FLUCHT.klebt ? null : licht;
-    return sucheWege(netz(), { start: knotenBei(netz(), ich), zu, gesperrt: new Set(m.gesperrt.keys()), hand, lage });
+    const haende = handlichter(s).filter((h) => !imGarten(ich) || weit(h, ich) >= FLUCHT.klebt);
+    return sucheWege(netz(), { start: knotenBei(netz(), ich), zu, gesperrt: new Set(m.gesperrt.keys()), haende, lage });
   }
 
   /** Das Kästchen, das er am schnellsten offen hätte. Jeder nimmt sich ein eigenes, solange es genug gibt. */
@@ -385,14 +388,14 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
     lerne(b);
     if (wirdGefuehrt(ich)) {
       verwerfe(m); m.flucht = null; m.gefahr = null;
-      const griff = s.alien.traegt;
+      const griff = aliensIn(s).find((a) => a.traegt?.id === ich.id)?.traegt;
       if (ich.zustand === 'zappelt' && griff) {
         const plan = (nr: number): NonNullable<typeof m.zappelt> => {
           const { takt, fenster, zuSpaet } = TRAGEN, frueh = takt - fenster;
           return { seit: griff.seit, nr, um: griff.seit + nr * takt + (k.zufall() < st.zappelt ? frueh + 0.8 * fenster * k.zufall() : zuSpaet + (frueh - zuSpaet) * k.zufall()) };
         };
         if (m.zappelt?.seit !== griff.seit) m.zappelt = plan(0);
-        if (k.zeit >= m.zappelt.um) { k.handeln(b.sitz, { art: 'zappeln', um: k.zeit }); m.zappelt = plan(m.zappelt.nr + 1); }
+        if (k.zeit >= m.zappelt!.um) { k.handeln(b.sitz, { art: 'zappeln', um: k.zeit }); m.zappelt = plan(m.zappelt!.nr + 1); }
       }
       return;
     }

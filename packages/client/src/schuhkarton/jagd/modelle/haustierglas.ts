@@ -11,10 +11,10 @@ import type { MenschId } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { FARBE, lage, type Anstrich, type Saeule } from '../../modelle/stil-haus';
 import { kreis, type Haus } from './formen';
-import { GLAS, glaslage, GLASPLATZ, GLASZEITEN, TISCH } from './glaslage';
+import { GLAESER, GLAS, glaslage, GLASPLATZ, GLASZEITEN, TISCH } from './glaslage';
 
-const HALS = 0.56, FERTIG = 9, IDS = [0, 1, 2, 3, 4] as const;
-const DECKEL = ['#d8743f', '#3f8fb0', '#7a9a3c', '#5c63a8', '#d9a532'] as const;
+const HALS = 0.56, FERTIG = 9;
+const DECKEL = ['#d8743f', '#3f8fb0', '#7a9a3c', '#5c63a8', '#d9a532', '#a9527f'] as const;
 
 export class Haustierglaeser {
   /** Das Durchsichtige an allen zusammen. */
@@ -25,7 +25,7 @@ export class Haustierglaeser {
 
   constructor({ wohnzimmer: { k } }: Haus, ecken = 20) {
     const { radius: r, hoch: h, boden } = GLAS, rand: Anstrich = { farbe: '#a9cfd6', linie: 1.4 }, stroh: Anstrich = { farbe: '#dcb45c', muster: 'flausch', linie: 1 };
-    this.liste = IDS.map((id) => {
+    this.liste = GLAESER.map((id) => {
       const fuss = k.gelenk(`glas-${id}`), deckel = k.gelenk(`glasdeckel-${id}`), blech: Anstrich = { farbe: DECKEL[id], linie: 1.5 };
       k.an(fuss, () => {
         k.drehkoerper([[0, 0], [r - 0.03, 0], [r + 0.03, 0.05], [r, boden], [0, boden]], ecken, rand);
@@ -73,7 +73,7 @@ export class Haustierglaeser {
           gl_FragColor = vec4(farbe, max(max(0.1 + 0.3 * milch, streif * 0.62), tinte * 0.9));
           #include <colorspace_fragment>
         }`,
-    }), IDS.length);
+    }), GLAESER.length);
     this.netz.name = 'haustierglas';
     this.netz.instanceMatrix.setUsage(DynamicDrawUsage);
     this.netz.frustumCulled = false;

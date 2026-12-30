@@ -40,7 +40,7 @@ export interface SpielflaecheProps {
 function schaue(k: Zuschauerkamera | undefined, was: Parameters<AnzeigeProps['onZuschauen']>[0], s: Sicht | null): void {
   if (!k) return;
   if (was === 'haus') { if (k.art === 'haus') k.fliege(); else k.ganzesHaus(); }
-  else if (was === 'naechster') k.folgeNaechstem(s?.menschen.map((m) => m.id) ?? []);
+  else if (was === 'naechster') k.folgeNaechstem(s?.menschen.map((m) => m.id) ?? [], 1 + (s?.weitere.length ?? 0));
   else k.folge(was.folge);
 }
 

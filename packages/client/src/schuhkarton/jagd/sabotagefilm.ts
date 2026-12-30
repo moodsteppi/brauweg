@@ -10,7 +10,7 @@ import { MASCHINEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import type { MenschId, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { hochkant, kurz, type Kameralage } from './kamera';
-import { GLASPLATZ, GLASZEITEN } from './modelle/glaslage';
+import { GLAESER, GLASPLATZ, GLASZEITEN } from './modelle/glaslage';
 import { AUTO, autoLage, DOMINO, LASER, LASERZEITEN, zeiten } from './modelle/sabotage/ablauf';
 
 export const FILM = {
@@ -50,7 +50,7 @@ interface Film {
 }
 /** Je Sabotage und je Glas. `ruhig`: Wer weniger Bewegung eingestellt hat, sieht nur diese stehenden Bilder, jedes ab seiner Zeit, mit einer Blende dazwischen. */
 const FILME: Readonly<Record<number, Film>> = {
-  ...Object.fromEntries(([0, 1, 2, 3, 4] as const satisfies readonly MenschId[]).map((id) => [GLASFILM + id, glasfilm(GLASPLATZ[id])])),
+  ...Object.fromEntries(GLAESER.map((id) => [GLASFILM + id, glasfilm(GLASPLATZ[id])])),
   [AUTO]: {
     stuetzen: [
       { t: 0, ort: [30.1, 1.5, 12.5], ziel: [31.8, 0.7, 11.1], offen: 50 },

@@ -7,7 +7,7 @@ const gespuert = vi.hoisted(() => [] as { rang: number; pulse: { ms: number; kra
 vi.mock('../../oberflaeche/fuehlbar', () => ({ spuere: (g: never) => { gespuert.push(g); return true; } }));
 import { VERSATZ } from '../../abgleich';
 import { GEISTERT } from '../klang/zuordnung';
-import { GLASPLATZ } from '../modelle/glaslage';
+import { GLAESER, GLASPLATZ } from '../modelle/glaslage';
 import { verbindeGefuehl } from './anschluss';
 
 let zeit = 0, ereignis: (e: EreignisSicht) => void, schritt: (ort: Punkt3, staerke: number) => void, klinge: (name: string, ort: Punkt3, staerke?: number) => void, weg: () => void, sicht: Sicht;
@@ -69,7 +69,7 @@ describe('Menschen', () => {
   });
   it('im Glas spürt man den eigenen Plumps und den eigenen Deckel, nicht die der anderen und nicht das Klopfen', () => {
     verbinde('mensch', (s) => { s.ich.figur = null; });
-    const meins = GLASPLATZ[ich() as MenschId], anderes = GLASPLATZ[((ich() + 1) % 5) as MenschId];
+    const meins = GLASPLATZ[ich() as MenschId], anderes = GLASPLATZ[((ich() + 1) % GLAESER.length) as MenschId];
     for (const n of ['glas_rein', 'deckel_schraubt', 'glas_klopft']) klinge(n, anderes); expect(gespuert).toHaveLength(0);
     for (const n of ['glas_rein', 'deckel_schraubt', 'glas_klopft']) klinge(n, meins); expect(gespuert).toHaveLength(2);
   });

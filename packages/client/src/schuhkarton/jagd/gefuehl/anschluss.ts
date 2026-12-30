@@ -8,6 +8,7 @@
  */
 import { untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import { wellenankunft } from '@brauweg/schuhkarton-kern/jagd/horchen';
+import { aliensIn } from '@brauweg/schuhkarton-kern/jagd/tun';
 import type { EreignisSicht, Punkt3, Rolle, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { VERSATZ } from '../../abgleich';
@@ -31,7 +32,9 @@ export interface Gefuehlsquelle {
 const eigenes = (e: EreignisSicht, s: Sicht): boolean => 'mensch' in e && e.mensch === s.ich.mensch && (e.art === 'sprung' || e.art === 'landung' || e.art === 'schlupf' || e.art === 'durchgang');
 
 export function verbindeGefuehl(quelle: Gefuehlsquelle, rolle: Rolle, wahl: { ohr?(): Punkt3 | undefined } = {}): () => void {
-  let wartet: EreignisSicht[] = [], takt = -1, war: number | null = null;
+  let wartet: EreignisSicht[] = [], takt = -1;
+  /** Je Alien die Welle, die schon durch einen hindurch ist. */
+  const war = new Map<number, number>();
   const gib = (a: Antwort): void => { if (!('stumm' in a)) spuere(a); };
   const ich = (): Punkt3 | null => quelle.ablauf.sicht?.ich.figur ?? null;
   const weit = (o: Punkt3): number => { const f = ich(), k = f ?? wahl.ohr?.(); return k ? (f ? Math.hypot(o.x - k.x, o.z - k.z) : Math.hypot(o.x - k.x, o.y - k.y, o.z - k.z)) : Infinity; };
@@ -40,7 +43,7 @@ export function verbindeGefuehl(quelle: Gefuehlsquelle, rolle: Rolle, wahl: { oh
     const s = quelle.ablauf.sicht;
     if (!s) return;
     // Eine neue Runde: Was von der alten noch wartet, geschieht nicht mehr.
-    if (s.takt < takt) { wartet = []; war = null; }
+    if (s.takt < takt) { wartet = []; war.clear(); }
     takt = s.takt;
     // Das Alien sieht immer das Neueste, die Menschen das Bild von eben.
     const zeit = rolle === 'alien' ? Infinity : quelle.ablauf.serverzeit() - VERSATZ;
@@ -50,13 +53,16 @@ export function verbindeGefuehl(quelle: Gefuehlsquelle, rolle: Rolle, wahl: { oh
       for (const e of jetzt) gib(antwortAuf(e, umstand(s)));
     }
     // Von der Welle weiß der Kern nur, wen sie verrät. Spüren soll sie jeder, unter dem sie hindurchläuft.
-    const w = s.alien.horcht, f = ich();
-    if (rolle !== 'mensch' || !w || !f || war === w.seit) return;
-    const da = wellenankunft(w, f);
-    if (zeit < da) return;
-    war = w.seit;
-    // Wer erst dazukam, als sie schon durch war, spürt nichts mehr.
-    if (zeit - da < 0.4) gib(welle(untenDrin(f.y)));
+    const f = ich();
+    if (rolle !== 'mensch' || !f) return;
+    for (const { nr, horcht: w } of aliensIn(s)) {
+      if (!w || war.get(nr) === w.seit) continue;
+      const da = wellenankunft(w, f);
+      if (zeit < da) continue;
+      war.set(nr, w.seit);
+      // Wer erst dazukam, als sie schon durch war, spürt nichts mehr.
+      if (zeit - da < 0.4) gib(welle(untenDrin(f.y)));
+    }
   };
   const abEreignis = quelle.beiEreignis((e) => {
     const s = quelle.ablauf.sicht;

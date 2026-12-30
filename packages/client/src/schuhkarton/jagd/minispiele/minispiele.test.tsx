@@ -48,7 +48,7 @@ class Tisch {
       r.schritt();
       if (!anpfiff) {
         while (alien.pflicht && !r.vorbei) r.schritt();
-        alien.pannen = [{ spiel: art, seit: r.welt.zeit }];
+        r.welt.pannen = [{ spiel: art, seit: r.welt.zeit }];
         // Repariert wird nur dort, wo es kaputt ist.
         Object.assign(alien.hand, STATIONEN[art]);
         r.handeln(0, { art: 'reparieren', spiel: art });

@@ -26,7 +26,7 @@ import { laesstSichUmwerfen } from './schlag.js';
 import { istWeg, siehtMensch } from './sicht.js';
 import { wurfplatz, zappeltakt } from './tun.js';
 import type { Aktion, EreignisInhalt, Flaeche, Kontext, Mensch, MenschId, Menschenzahl, Punkt, Punkt3, RegelteilFabrik, Teilsicht, Welt } from './typen.js';
-import { menschAnSitz, menschVon, schleudere, versetze, wirfUm } from './welt.js';
+import { haelterVon, menschAnSitz, menschVon, schleudere, versetze, wirfUm } from './welt.js';
 import { DT, JE_ZAHL, KARTONWERTE, KNACKEN, MENSCH, TRAGEN, WURF } from './werte.js';
 
 type Grund = Extract<EreignisInhalt, { art: 'entwischt' }>['grund'];
@@ -185,7 +185,7 @@ export const fangen: RegelteilFabrik = () => {
       reisstUm(k);
       // Hat ein anderer Regelteil die Hand geleert, hinge die Figur sonst für immer in der Luft.
       for (const f of welt.menschen) {
-        if (f.id !== t?.id && f.zustand === 'zappelt') entwischt(k, f, 'losgelassen');
+        if (f.zustand === 'zappelt' && !haelterVon(welt, f.id)) entwischt(k, f, 'losgelassen');
       }
       if (!t) { griff = null; return; }
       const f = menschVon(welt, t.id);

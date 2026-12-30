@@ -418,13 +418,13 @@ describe('Verstecke', () => {
 describe('Pannen bremsen die Hand', () => {
   it('die Fliege verlängert jede Pause, nasse Socken machen langsam', () => {
     const r = runde();
-    r.welt.alien.pannen.push({ spiel: 'fliege', seit: r.welt.zeit });
+    r.welt.pannen.push({ spiel: 'fliege', seit: r.welt.zeit });
     tippe(r, FREI);
     while (!gemeldet(r, 'fehlgriff').length) r.schritt();
     assert.ok(Math.abs(r.welt.alien.griffPause - ALIEN.fehlgriffPause * PANNE.zaeh) < 1e-6);
     const weg = (nass: boolean): number => {
       const q = runde();
-      if (nass) q.welt.alien.pannen.push({ spiel: 'socken', seit: q.welt.zeit });
+      if (nass) q.welt.pannen.push({ spiel: 'socken', seit: q.welt.zeit });
       handUeber(q, FREI);
       zeige(q, { x: 60, z: 10 });
       takte(q, 20);

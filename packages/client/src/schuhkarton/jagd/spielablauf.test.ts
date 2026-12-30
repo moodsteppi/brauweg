@@ -55,7 +55,7 @@ describe('Das Alien repariert', () => {
     s.a.fuehre(davor('fliege'));
     s.takt();
     expect(s.a.handFrei).toBe(true);
-    s.r.welt.alien.pannen = [{ spiel: 'fliege', seit: s.r.welt.zeit }];
+    s.r.welt.pannen = [{ spiel: 'fliege', seit: s.r.welt.zeit }];
     s.takt();
     s.a.repariere('fliege');
     expect(s.gesendet.at(-1)).toEqual({ art: 'reparieren', spiel: 'fliege' });
@@ -92,7 +92,7 @@ describe('Das Alien repariert', () => {
   it('Züge im Minispiel gehen nur in `weg` hinaus und zählen je Reparatur von vorn', () => {
     const s = imWohnzimmer(0, davor('kabel'));
     for (let mal = 0; mal < 2; mal++) {
-      s.r.welt.alien.pannen = [{ spiel: 'kabel', seit: s.r.welt.zeit }]; s.takt();
+      s.r.welt.pannen = [{ spiel: 'kabel', seit: s.r.welt.zeit }]; s.takt();
       s.a.repariere('kabel'); s.takt();
       expect(stufe(s)).toBe('geht');
       s.gesendet.length = 0;
@@ -107,7 +107,7 @@ describe('Das Alien repariert', () => {
 
   it('für den Menschen läuft alles weiter', () => {
     const s = imWohnzimmer(1, davor('kabel'));
-    s.r.welt.alien.pannen = [{ spiel: 'kabel', seit: s.r.welt.zeit }];
+    s.r.welt.pannen = [{ spiel: 'kabel', seit: s.r.welt.zeit }];
     s.r.handeln(0, { art: 'reparieren', spiel: 'kabel' });
     s.bilder.length = 0;
     s.bis(() => stufe(s) === 'weg');

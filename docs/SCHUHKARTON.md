@@ -1,7 +1,7 @@
 # Schuhkarton
 
-Rundenspiel für einen bis vier Leute, eigene Seite `/schuhkarton`, kein `GameModule` und kein Kartentisch.
-Ein riesiges, freundliches Alien hat im Wohnzimmer einen Schuhkarton stehen, und darin beginnen ein bis fünf kleine Menschen.
+Rundenspiel für einen bis acht Leute, eigene Seite `/schuhkarton`, kein `GameModule` und kein Kartentisch.
+Ein riesiges, freundliches Alien hat im Wohnzimmer einen Schuhkarton stehen, und darin beginnen ein bis sechs kleine Menschen. Ab sechs Plätzen wohnt dort noch ein zweites.
 Sie springen darin von einer Sache zur nächsten hinauf, kommen durch ein Loch oder an einem Seil hinaus, klettern im Haus des Alien auf Tische, Sofa und Küchenzeile, sammeln Schlüssel,
 suchen einen Ausgang und das Werkzeug dafür, brechen aus und rennen durch den Garten zum Tor. Das Alien läuft durch seine vier Zimmer, geistert durch die Wände und ihnen in den Garten nach,
 greift nach ihnen, hebt Schuhe und Töpfe hoch, haut mit der Faust auf den Boden und steckt alle, die es erwischt, zurück in den Schuhkarton. Wen es dreimal fängt, den behält es in einem Einmachglas.
@@ -21,9 +21,16 @@ Sichtbar ist das Spiel auf Staging und in der Entwicklung, in der Produktion nic
 
 ## Regeln
 
-Ein Alien gegen einen bis fünf Menschen, also **zwei bis sechs Plätze**; voreingestellt sind vier (`PLAETZE_VORGABE` in `jagd/protokoll.ts`). Leere Plätze spielen Bots.
+**Zwei bis acht Plätze**, voreingestellt vier (`PLAETZE_VORGABE` in `jagd/protokoll.ts`). Bis fünf Plätze jagt ein Alien, **ab sechs jagen zwei** (`SITZE` und `aliensFuer` in `jagd/werte.ts`):
 
-Wer man ist, sucht man sich im Warteraum aus: Schal, Dutts, Mütze, Regenhut, Locken oder Pinguin. Jede Figur gibt es je Raum nur einmal; spielen können alle dasselbe.
+| Plätze | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Aliens | 1 | 1 | 1 | 1 | 2 | 2 | 2 |
+| Menschen | 1 | 2 | 3 | 4 | 4 | 5 | 6 |
+
+Leere Plätze spielen Bots.
+
+Wer man ist, sucht man sich im Warteraum aus: Schal, Dutts, Mütze, Regenhut, Locken, Pinguin, Dino oder Kochmütze. Jede Figur gibt es je Raum nur einmal; spielen können alle dasselbe.
 
 Jede Zahl steht in `packages/schuhkarton-kern/src/jagd/werte.ts`, jedes Maß in `jagd/arena.ts`, `jagd/grund.ts` (Garten), `jagd/tunnel.ts` und `jagd/rohre.ts`, sonst nirgends. Die Tabellen
 hier sind zum Nachlesen; weichen sie ab, gilt der Code.
@@ -152,7 +159,7 @@ Wohnzimmer mit Sofa, Couchtisch, Fernseher und Sessel, Küche mit Esstisch, Stuh
 | 5 | 9 | 7 | 4 | 5 |
 
 Wer allein ist, muss alles selbst ablaufen und braucht deshalb weniger Schlüssel; an den Ausgängen sind es weniger Riegel als früher, weil das Suchen dazugekommen ist.
-Mehr als neun Kästchen gibt es nicht, bei zehn Plätzen (`KAESTEN` in `arena.ts`): Einer bleibt immer leer, und das kann auch der im Kleiderschrank sein. Zu viert und zu fünft hat deshalb jedes einen Riegel mehr, und mehrere knacken zusammen an einem.
+Mehr als neun Kästchen gibt es nicht, bei zehn Plätzen (`KAESTEN` in `arena.ts`): Einer bleibt immer leer, und das kann auch der im Kleiderschrank sein. Ab vier Menschen hat deshalb jedes einen Riegel mehr, und mehrere knacken zusammen an einem.
 Drei bis vier Spiele je Kästchen heißt: Meist horcht das Alien einmal dazwischen. Dann bricht man ab und macht danach weiter.
 
 ### Knacken
@@ -336,6 +343,21 @@ danach 1,5 s laut, eine Schallwelle fände einen also auch im Stehen.
   jedem Knackspiel und jedem Minispiel, in dem etwas danebengehen kann (`oberflaeche/Patzer.tsx`): ein Wort, dazu wackelt es und brummt kurz.
   Beide sehen es: Um den Knopf füllen sich vier Stücke, beim Menschen wie beim Alien, und bei jedem Treffer reißt es an der Hand, das Bild ruckt. Ab der Hälfte warnt das Alien ein Hinweis. Entwischt jemand, greift die Hand 1,2 s nicht. Hinein fällt man in die Mitte, unten, wo der Weg hinaus von vorn beginnt.
 
+### Zwei Aliens
+
+Das zweite ist grün, sonst können beide dasselbe. Sie sind ein Team und gewinnen oder verlieren zusammen.
+
+- **Jedes für sich:** Hand, Licht, Faust, alle Pausen und das Spiel, an dem es gerade repariert. Wen das eine in der Hand hat, den bekommt das andere nicht, und was das eine in seinem Licht sieht, sieht das andere
+  nicht. Ein Mensch steht hinter einem Schrank erst gedeckt, wenn er es vor beiden Händen ist.
+- **Zusammen:** das Haus mit allem, was darin kaputtgeht. Eine Panne stört beide, eines repariert sie, das andere jagt weiter; vor derselben hocken nie beide. Beim Anpfiff repariert jedes etwas anderes, so bleibt der Vorsprung
+  derselbe. Neues geht erst kaputt, wenn niemand mehr repariert.
+- **Horchen:** Jedes klopft für sich, was die Welle findet, erfahren beide. Dafür wartet jedes danach 1,7-mal so lange (`HORCHEN.zuZweit`), sonst stünden die Menschen doppelt so oft still. Laufen zwei Wellen zugleich, warnt das Spiel vor der dringenderen.
+- **Computergegner** teilen sich auf: Wen das andere näher hat, den überlassen sie ihm, auf der Runde halten sie Abstand, und das Kaputte nimmt, wer näher daran ist (`ueberlaesst`, `verteilt`, `wartetAufAnderes` in `bots/werte.ts`).
+- **Auf dem Treppchen** stehen beide zusammen auf einer Stufe. Eines bekommt „Meiste Fänge“, das andere „Schnellster Fang“.
+- **Im Code:** `welt.aliens` sind alle, `welt.alien` ist das, für das gerade gerechnet wird (`alsAlien` in `welt.ts`): Die Teile `pflicht`, `schlag`, `alienHand`, `fangen` und `horchen` laufen je Alien einmal, mit eigenen Merkern und eigenem
+  Zufall. Wer eine Regel für alle schreibt, geht über `welt.aliens`. In der Sicht ist `alien` beim Alien es selbst und bei den Menschen das erste, `weitere` sind die übrigen; `aliensIn(sicht)` gibt alle. Ereignisse tragen ab zwei Aliens dessen Nummer (`alien`).
+  Mit nur einem Alien rechnet das Spiel Takt für Takt dasselbe wie vorher.
+
 ### Karte und Wegpunkt
 
 Damit Menschen sich in vier Zimmern zurechtfinden: Oben rechts liegt eine kleine **Karte** (Antippen macht sie groß) mit Zimmern, Kästchen, die
@@ -475,7 +497,7 @@ cd packages/client && npx vitest run src/schuhkarton
 ```
 packages/schuhkarton-kern/src/jagd            Regeln: ohne Netz, ohne Uhr, ohne Browser; Zufall nur aus dem Startwert
   runde.ts  typen.ts  werte.ts  arena.ts      Reihenfolge, Vertrag, Zahlen, Maße
-  skins.ts                                    die sechs Figuren und wer welche bekommt
+  skins.ts                                    die acht Figuren und wer welche bekommt
   sicht.ts  protokoll.ts  sichtpost.ts        was hinausgeht, was hereindarf, wie es verschickt wird
   tun.ts                                      was der große Knopf gerade tut; Regeln und Anzeige fragen beide hier
   durchgang.ts  kasten.ts  erkunden.ts        Wege und Ausgänge; Kästchen und Schlüssel; welche Ausgänge gehen und wo das Werkzeug liegt
@@ -583,16 +605,16 @@ nicht Gestaltung: Auch wer die Leitung mitliest, erfährt nichts.
 - **Plätze** stellt man mit einem Regler ein, der sich ziehen und wischen lässt und einrastet (`Platzregler.tsx`). Jeder Knopf im Eingang, Warteraum und Ergebnis hat ein Symbol (`Symbole.tsx`).
 - Wer nach 45 s nicht zurück ist, dessen Platz spielt ein Bot. Kommt die Person später in derselben Runde zurück, bekommt
   sie ihn wieder.
-- **Sitz und Skin sind zweierlei.** Der Sitz (`MenschId`, 0 bis 4) ist die Nummer in den Regeln, der Skin (`SkinId`, 0 bis 5) nur, wie jemand aussieht: Modell,
+- **Sitz und Skin sind zweierlei.** Der Sitz (`MenschId`, 0 bis 5) ist die Nummer in den Regeln, der Skin (`SkinId`, 0 bis 7) nur, wie jemand aussieht: Modell,
   Leitfarbe (`SKINFARBE`), Gesicht, Warteraumbild. Keine Regel fragt nach dem Skin, Größe und Kollision sind für alle gleich. Die Zuordnung kommt vom Server und steht
   in der Lobby (`leute[].skin`, `bots`) und in der Sicht (`sitze[].skin`); im Client fragt jede Farbe und jedes Gesicht `skinVon(sitze, id)`, nie die Sitznummer.
 - **Wer welche Figur bekommt** (`verteileSkins` in `jagd/skins.ts`): Wünsche zuerst, bei gleichen der frühere Platz; wer keinen hat, und die Bots nehmen die niedrigste freie. Was ein Bot
   im Warteraum gerade hätte, ist also frei. Auch das Alien darf wählen, es gilt, sobald es Mensch ist. Während der Runde steht die Wahl fest, wer wiederkommt, hat seine Figur noch.
 - Das Gerät merkt sich nur, was man selbst angetippt hat (`schuhkarton-skin`), und wünscht es sich in jedem neuen Raum. Ist es belegt, bekommt man eine freie, die Wahl bleibt gemerkt.
-- „Alien auslosen“ würfelt über alle Plätze, auch die der Bots.
+- **Wer Alien wird,** tippt der Gastgeber an. Ab sechs Plätzen sind es zwei: Antippen nimmt dazu oder weg, ein drittes löst das zuerst gewählte ab. „Aliens auslosen“ würfelt über alle Plätze, auch die der Bots, und wen niemand gewählt hat, den lost der Start aus. Nach der Runde sind die Nächsten dran.
 - **Mit der Gruppe von der Startseite** gibt es keinen Code: Startet, wer führt, öffnen alle `/schuhkarton?gruppe=<Gruppe>.<Nummer>`
   und landen im selben Warteraum. Wer die Gruppe führt, wird Gastgeber, auch wenn sein Gerät langsamer lädt; der Raum wächst
-  von vier bis sechs Plätze mit. Jeder Start hat eine neue Nummer und damit einen neuen Raum. Die Wahl selbst liegt in der Gruppe
+  von vier bis acht Plätze mit; eine Gruppe mit neun weist der Server beim Wählen ab (`ZIEL_MAX`). Jeder Start hat eine neue Nummer und damit einen neuen Raum. Die Wahl selbst liegt in der Gruppe
   (`GRUPPENZIELE` in `server/src/gruppe/dienst.ts`, `gruppenziel` im Client); ein Spiel mit eigener Seite, das dort fehlt, kann
   eine Gruppe nicht wählen und bleibt auf dem Modus davor.
 - **Knackspiele entscheidet der Server**, das Gerät zeigt sie nur voraus (`jagd/knackspiel/knackbuch.ts`). Die ganze Aufgabe
@@ -616,7 +638,7 @@ JSON über WebSocket; Typen in `jagd/protokoll.ts`. `PROTOKOLL` hochzählen, sob
 | --- | --- |
 | `neu {name, plaetze}`, `beitreten {name, code}`, `gruppe {name, gruppe, chef}`, `weiter {code, schluessel}` | erste Nachricht der Leitung; die ersten drei auch mit der gewünschten Figur `skin` |
 | `skin {skin}` | jeder für sich, nur im Warteraum; belegt → `fehler {grund: 'skinVergeben'}` |
-| `plaetze`, `alien`, `start`, `nochmal` | nur Gastgeber |
+| `plaetze`, `aliens {wer}`, `start`, `nochmal` | nur Gastgeber; `wer` sind Kennungen oder `bot`, höchstens so viele, wie es Aliens gibt, leer heißt auslosen |
 | `tun {a}` | eine Aktion der Runde |
 | `ping {z}`, `verlassen` | |
 
@@ -645,6 +667,8 @@ es wird keine Modelldatei geladen.
   in `koerper.ts`, dazu Gesicht (`Bilder.tsx`), Warteraumbild (`Figuren.tsx`) und Namen in `i18n`. Die Haltungen rechnen in Bein- und Armlängen und gelten dann von selbst; `mensch.test.ts` prüft jede in jedem Zustand.
 - **Der Pinguin** ist dieselbe Figur mit kurzen Beinen: Flossen statt Hände, Schwimmfüße, Schnabel, Frack. Statt beim Gehen gegenzuhalten, kippt er über den Fuß, der trägt (`watschelt`). Die Frackschöße heben sich,
   wo sie sonst im Boden steckten.
+- **Dino und Kochmütze** weichen ebenso aus: Zacken legen sich flach, der Schwanz geht zu den Füßen hin weg und klemmt im Türspalt zwischen den Beinen, die weiche Haube wird dort schmal. Bund und Haube sind ein Netz
+  zwischen Kopf und eigenem Knochen, deshalb biegt sich der Stoff, statt zu knicken. Leitfarbe der Kochmütze ist Königsblau, weil Orange auf Karte und Boden zwischen Terrakotta und Senf läge.
 
 - **Der Körper des Alien ist Zierde.** Die Regeln kennen nur seine Hand. Wo es steht, rechnet jedes Gerät selbst aus dem Weg der Hand (`modelle/alien/koerperweg.ts`):
   durch Türen, nie durch Mauern und Riesenmöbel, und wo das 5 m Umweg wären, als Geist geradeaus hindurch (`GEISTERWEG`). Es stößt niemanden um und verrät dem Alien nichts.
@@ -870,7 +894,7 @@ jede Rolle merkt sich ihre Wahl für sich, auf diesem Gerät. Überall ist es di
 | Umsehen | rechts ziehen | Maus | rechter Stick |
 | Vor und zurück | zwei Finger auseinander und zusammen | Mausrad | – |
 | „Ganzes Haus“ oder „Fliegen“ | Knopf | M | B |
-| „Folgen“, reihum: Alien, dann jeder, der noch da ist | Knopf, oder ein Gesicht unter der Uhr antippen | E | Y |
+| „Folgen“, reihum: das Alien oder beide, dann jeder, der noch da ist | Knopf, oder ein Gesicht unter der Uhr antippen | E | Y |
 
 Weit oben sind die Wände abgeschnitten und vom Alien ist nur die Hand mit dem Unterarm da, weiter unten steht beides ganz; dazwischen liegen zwei Meter Abstand (`UMSCHALTEN`), damit an der Grenze nichts flackert. Um jeden
 Mitspieler liegt ein Ring in seiner Farbe, von weitem größer. Am Protokoll ändert das nichts: Wer nicht mehr mitspielt, bekam schon immer alles zu sehen. Eingabe: `eingabe/zuschauer.ts`; Anzeige: `oberflaeche/Zuschauen.tsx`.

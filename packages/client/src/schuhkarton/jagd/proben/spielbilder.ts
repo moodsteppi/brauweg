@@ -9,15 +9,15 @@ import type { AusgangArt, Ausgangfarbe, DurchgangArt, DurchgangZustand, KnackArt
 import { neueKnackaufgabe } from '@brauweg/schuhkarton-kern/jagd/knack/index';
 import { KNACKSPIELE, SCHLAG, WURF } from '@brauweg/schuhkarton-kern/jagd/werte';
 
-export const NAMEN = ['Karla', 'Mia', 'Ole', 'Fritzi', 'Juna', 'Enno'] as const;
+export const NAMEN = ['Karla', 'Mia', 'Ole', 'Fritzi', 'Juna', 'Enno', 'Lotte', 'Piet'] as const;
 /** So lang, wie das Namensfeld sie zulässt. */
-export const LANGE_NAMEN = ['Karoline Sonnenstern', 'Maximiliane Wunderer', 'Bartholomäus Knöpfle', 'Friederike Pappenhof', 'Konstantin Wolkenmeier', 'Annemarie Silberbach'] as const;
+export const LANGE_NAMEN = ['Karoline Sonnenstern', 'Maximiliane Wunderer', 'Bartholomäus Knöpfle', 'Friederike Pappenhof', 'Konstantin Wolkenmeier', 'Annemarie Silberbach', 'Leopoldine Kirschbaum', 'Valentin Apfelstrudel'] as const;
 
-/** Sicht des Alien (Sitz 0) oder des ersten Menschen (Sitz 1) auf eine frische Runde: Die Menschen sitzen noch alle im Schuhkarton. */
-export function frischeSicht(rolle: 'mensch' | 'alien', menschen = 3, namen: readonly string[] = NAMEN): Sicht {
+/** Sicht des Alien (Sitz 0) oder des ersten Menschen (Sitz 1) auf eine frische Runde, das zweite Alien sitzt ganz hinten: Die Menschen sitzen noch alle im Schuhkarton. */
+export function frischeSicht(rolle: 'mensch' | 'alien', menschen = 3, namen: readonly string[] = NAMEN, aliens = 1): Sicht {
   const runde = new Runde({
     startwert: 5,
-    sitze: [{ rolle: 'alien', name: namen[0]!, bot: false }, ...Array.from({ length: menschen }, (_, i) => ({ rolle: 'mensch' as const, name: namen[i + 1]!, bot: false }))],
+    sitze: [{ rolle: 'alien', name: namen[0]!, bot: false }, ...Array.from({ length: menschen }, (_, i) => ({ rolle: 'mensch' as const, name: namen[i + 1]!, bot: false })), ...(aliens > 1 ? [{ rolle: 'alien' as const, name: namen[menschen + 1]!, bot: false }] : [])],
   });
   runde.schritt();
   const s = structuredClone(runde.sichtFuer(rolle === 'alien' ? 0 : 1));

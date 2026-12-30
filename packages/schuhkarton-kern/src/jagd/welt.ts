@@ -4,11 +4,17 @@
  */
 import { DINGE, DURCHGAENGE, GRABUNG, KAESTEN, STARTPLAETZE, STATIONEN, drinnen, istVerdeckt, untenDrin } from './arena.js';
 import { fallenLassen, neueLauffigur } from './bewegung.js';
-import type { Kontext, Mensch, Menschenzahl, MenschId, Punkt, Punkt3, Sitz, Welt } from './typen.js';
+import type { Alien, Kontext, Mensch, Menschenzahl, MenschId, Punkt, Punkt3, Sitz, Welt } from './typen.js';
 import { ALIEN, DURCHGANG, MENSCH, RUNDE, SCHLAG, SPUR, zahlenFuer } from './werte.js';
 
 export function neueWelt(sitze: readonly Sitz[]): Welt {
   const { riegel, kastenRiegel, schluessel } = zahlenFuer(sitze.filter((s) => s.rolle === 'mensch').length as Menschenzahl);
+  const aliens = sitze.filter((s) => s.rolle === 'alien').map((s, nr): Alien => ({
+    nr, sitz: s.nr,
+    // Wo es wirklich beginnt, entscheidet pflicht.ts: Beim Anpfiff ist es am Reparieren.
+    hand: { ...STATIONEN.fliege, y: ALIEN.schweben }, handZiel: { ...STATIONEN.fliege }, griff: null, ablage: null, anlauf: null, traegt: null,
+    haelt: null, schlag: null, griffPause: 0, schlagPause: 0, horchPause: 0, horcht: null, fehlgriffBis: 0, wehtBis: 0, wurf: null, schlagBis: 0, pflicht: null,
+  }));
   return {
     takt: 0,
     zeit: 0,
@@ -18,12 +24,7 @@ export function neueWelt(sitze: readonly Sitz[]): Welt {
       id: s.mensch, sitz: s.nr, ort: 'haus', tutAn: null, knack: null, faenge: 0, zappeln: 0,
       unangreifbarBis: 0, deckungSeit: null, verdeckt: false, sohle: 0, lautBis: 0,
     }])),
-    alien: {
-      sitz: sitze.find((s) => s.rolle === 'alien')!.nr,
-      // Wo es wirklich beginnt, entscheidet pflicht.ts: Beim Anpfiff ist es am Reparieren.
-      hand: { ...STATIONEN.fliege, y: ALIEN.schweben }, handZiel: { ...STATIONEN.fliege }, griff: null, ablage: null, anlauf: null, traegt: null,
-      haelt: null, schlag: null, griffPause: 0, schlagPause: 0, horchPause: 0, horcht: null, fehlgriffBis: 0, wehtBis: 0, wurf: null, schlagBis: 0, pannen: [], pflicht: null,
-    },
+    aliens, alien: aliens[0]!, pannen: [],
     // Welcher Ausgang diese Runde vernagelt ist, würfelt durchgang.ts, und welcher Weg aus dem Schuhkarton führt, karton.ts.
     durchgaenge: DURCHGAENGE.map((d) => ({ nr: d.nr, zustand: d.hinaus ? 'verriegelt' : d.karton && d.art !== 'leiter' ? 'zu' : 'offen', riegel: d === GRABUNG ? riegel * DURCHGANG.grabung : d.hinaus ? riegel : 0, auf: 0, fortschritt: 0, knackt: [], entdeckt: !d.hinaus, farbe: null, drin: false })),
     // In welchen einer ist, würfelt kasten.ts.
@@ -38,6 +39,15 @@ export function neueWelt(sitze: readonly Sitz[]): Welt {
     ergebnis: null,
   };
 }
+
+/** Rechnet mit diesem Alien als `welt.alien` und stellt danach wieder ein, was vorher galt. */
+export function alsAlien<T>(welt: Welt, alien: Alien, tu: () => T): T {
+  const vorher = welt.alien;
+  welt.alien = alien;
+  try { return tu(); } finally { welt.alien = vorher; }
+}
+/** Welches ihn in der Hand hat. */
+export const haelterVon = (welt: Pick<Welt, 'aliens'>, id: MenschId): Alien | undefined => welt.aliens.find((a) => a.traegt?.id === id);
 
 export const menschVon = (welt: Welt, id: MenschId): Mensch | undefined => welt.menschen.find((f) => f.id === id);
 export const menschAnSitz = (welt: Welt, sitz: number): Mensch | undefined => welt.menschen.find((f) => f.sitz === sitz);

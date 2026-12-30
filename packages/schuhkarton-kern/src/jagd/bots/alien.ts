@@ -249,6 +249,7 @@ export const botAlienMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => ()
     for (const f of s.menschen) {
       if (!greifbar(f) || f.id === m.warf || (m.schont.get(f.id) ?? 0) > k.zeit || (k.zeit < m.meidetBis && amVollenKarton(s, f))) continue;
       const w = weit(f, s.alien.hand) - (drinnen(f) ? 0 : JAGD.draussen) - (amWerk(f.zustand) ? JAGD.knackt : 0)
+        + (s.weitere.some((a) => !pflichtVon(a) && !a.traegt && weit(f, a.hand) < weit(f, s.alien.hand)) ? JAGD.ueberlaesst : 0)
         + (m.ziel !== f.id ? 0 : k.zeit - m.zielSeit > JAGD.geduld ? 5 : -1.5);
       if (w < wert) { wert = w; bester = f; }
     }
@@ -312,7 +313,8 @@ export const botAlienMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => ()
     let ziel: Punkt & { eng?: boolean } = hand, wert = -Infinity;
     RUNDE.forEach((p, i) => {
       if (weit(p, hand) < (p.eng ? DECKUNG.nah : licht * 0.5) || !frei(p)) return;
-      const w = Math.min(JAGD.lange, k.zeit - m.war[i]!) - (p.eng ? JAGD.eng : 0) + (p.nr === null ? 0 : s.durchgaenge[p.nr]!.zustand === 'zu' ? -15 : alleSchluessel(s.schluessel) ? 14 : -6) + zufall() * 12 - weit(hand, p) * 0.5;
+      const w = Math.min(JAGD.lange, k.zeit - m.war[i]!) - (p.eng ? JAGD.eng : 0) + (p.nr === null ? 0 : s.durchgaenge[p.nr]!.zustand === 'zu' ? -15 : alleSchluessel(s.schluessel) ? 14 : -6) + zufall() * 12 - weit(hand, p) * 0.5
+        - Math.max(0, ...s.weitere.filter((a) => !pflichtVon(a)).map((a) => JAGD.verteilt - weit(a.hand, p)));
       if (w > wert) { wert = w; ziel = p; }
     });
     return hin(ziel.eng ? ziel : { x: ziel.x + zufall() * 4 - 2, z: ziel.z + zufall() * 4 - 2 });
@@ -326,6 +328,9 @@ export const botAlienMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => ()
     if (pannen.length === 0) { m.repariertUm = null; return false; }
     m.repariertUm ??= k.zeit + inSpanne(st.repariert, k.zufall());
     if (k.zeit < m.repariertUm || jemandDa) return false;
+    // Zu zweit geht nur eines: das nähere, oder das, das schon dabei ist.
+    const naechste = (a: Punkt): number => Math.min(...pannen.map((p) => weit(a, STATIONEN[p.spiel])));
+    if (s.weitere.some((a) => pflichtVon(a) || (!a.traegt && naechste(a.hand) < naechste(hand) && k.zeit < m.repariertUm! + JAGD.wartetAufAnderes))) return false;
     const spiel = vorPanne({ hand, pannen });
     if (spiel && k.handeln(sitz, { art: 'reparieren', spiel })) { m.repariertUm = null; return true; }
     const { x, z } = pannen.map((p) => STATIONEN[p.spiel]).reduce((a, b) => (weit(hand, a) <= weit(hand, b) ? a : b));
@@ -346,7 +351,7 @@ export const botAlienMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => ()
     const { alien } = s, { hand } = alien, zufall = (sp: Spanne): number => inSpanne(sp, k.zufall());
     const fuehre = ({ x, z }: Punkt): void => { k.handeln(sitz, { art: 'hand', x, z }); };
     const greife = ({ x, z }: Punkt, ding: boolean): void => { m.druck = { seit: k.zeit, holteAus: false, ding }; k.handeln(sitz, { art: 'greifen', x, z }); };
-    const verschnaufen = (): number => zufall(st.verschnaufen) * JAGD.atem[Math.max(1, s.stand.filter((x) => x.lage !== 'raus').length) as Menschenzahl];
+    const verschnaufen = (): number => zufall(st.verschnaufen) * JAGD.atem[Math.max(1, s.stand.filter((x) => x.lage !== 'raus').length) as Menschenzahl] * (s.weitere.length > 0 ? JAGD.atemZuZweit : 1);
     const fertig = (ruhe: number): void => { m.druck = null; m.ziel = null; m.abgelegt = false; m.ruheBis = k.zeit + ruhe; };
 
     if (alien.traegt) {

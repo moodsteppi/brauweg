@@ -11,7 +11,8 @@ export class Jagdvorrat {
   haus!: Hausmodell;
   dinge!: Dingmodell;
   spuren!: Spurenmodell;
-  alien!: Alien;
+  /** Zwei, auch wenn diesmal nur eines mitspielt: Wie viele Plätze es werden, steht erst beim Start fest. */
+  readonly aliens: Alien[] = [];
   wirkung!: Wirkungsmodell;
   tunnel!: Tunnelmodell;
   rohre!: Rohrmodell;
@@ -27,7 +28,7 @@ export class Jagdvorrat {
       () => (this.haus = JAGDMODELLE.haus(a)),
       () => (this.dinge = JAGDMODELLE.dinge(a)),
       () => (this.spuren = JAGDMODELLE.spuren()),
-      () => (this.alien = JAGDMODELLE.alien(a)),
+      ...[0, 1].map((nr) => () => (this.aliens[nr] = JAGDMODELLE.alien({ ...a, nr }))),
       () => (this.wirkung = JAGDMODELLE.wirkung(a)),
       () => (this.tunnel = JAGDMODELLE.tunnel(a)),
       () => (this.rohre = JAGDMODELLE.rohre()),

@@ -6,10 +6,12 @@
  * tun.test.ts vergleicht die Beschriftung mit echten Runden.
  */
 import { DURCHGAENGE, LEITER, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { alleSchluessel, istVersorgt, kannAnsetzen, kannKnacken, streicheAus, vorDurchgang, werkzeugFuer, wirkungVonTun, type TunLage } from '@brauweg/schuhkarton-kern/jagd/tun';
+import { aliensIn, alleSchluessel, istVersorgt, kannAnsetzen, kannKnacken, streicheAus, vorDurchgang, werkzeugFuer, wirkungVonTun, type TunLage } from '@brauweg/schuhkarton-kern/jagd/tun';
 import { untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { Ausgangfarbe, DurchgangArt, KartonwegArt, MenschSicht, Sicht, SpielArt, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { ALIEN } from '@brauweg/schuhkarton-kern/jagd/werte';
+
+import { traegerVon } from './aliens';
 
 export type TatArt =
   | 'zappeln'
@@ -49,8 +51,8 @@ export const brauchtTempo = (art: TatArt): boolean => art === 'aufstehen';
 export const hatKnopf = (art: TatArt): boolean => !OHNE_KNOPF.has(art);
 
 /** Die Hand holt aus, und er hängt an der Wand in ihrem Griff: Weiter hinauf ist er zu langsam, aber abspringen geht noch. */
-export const handDroht = ({ alien }: Sicht, ich: MenschSicht): boolean => ich.zustand === 'klettert' && alien.anlauf !== null && Math.hypot(ich.x - alien.anlauf.x, ich.z - alien.anlauf.z) <= ALIEN.griffWeite;
-export const inDerHand = (sicht: Sicht, id: number): boolean => sicht.alien.traegt?.id === id;
+export const handDroht = (sicht: Sicht, ich: MenschSicht): boolean => ich.zustand === 'klettert' && aliensIn(sicht).some(({ anlauf }) => anlauf !== null && Math.hypot(ich.x - anlauf.x, ich.z - anlauf.z) <= ALIEN.griffWeite);
+export const inDerHand = (sicht: Sicht, id: number): boolean => traegerVon(sicht, id) !== undefined;
 
 const ringsum = (sicht: Sicht, ich: MenschSicht): TunLage => ({
   figur: ich,

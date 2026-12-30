@@ -65,7 +65,7 @@ export const krach: RegelteilFabrik = () => {
     name: 'krach',
     start(_k: Kontext): void {},
     schritt(k: Kontext, _dt: number): void {
-      const { welt } = k, { hand } = welt.alien;
+      const { welt } = k;
       for (const f of welt.menschen) {
         if (!machtKrach(f) || f.tempo < KRACH.ruht) continue;
         const da = krachBei(f, MENSCH.radius * 0.5);
@@ -73,9 +73,11 @@ export const krach: RegelteilFabrik = () => {
         wiederUm[da.nr] = welt.zeit + KRACHARTEN[da.art].pause;
         f.lautBis = Math.max(f.lautBis, welt.zeit + KRACH.laut);
         k.melde({ art: 'krach', stelle: da.nr, mensch: f.id, x: f.x, y: f.y, z: f.z });
-        // Auch wenn es weg ist, wird gewürfelt: Sonst hinge der Zufall der Runde daran.
-        const richtung = grobeRichtung(hand, f, (k.zufall() * 2 - 1) * KRACH.wackelt);
-        if (!istWeg(welt)) k.melde({ art: 'laerm', richtung });
+        for (const alien of welt.aliens) {
+          // Auch wenn es weg ist, wird gewürfelt: Sonst hinge der Zufall der Runde daran.
+          const richtung = grobeRichtung(alien.hand, f, (k.zufall() * 2 - 1) * KRACH.wackelt);
+          if (!istWeg({ alien })) k.melde({ art: 'laerm', richtung }, alien.nr);
+        }
       }
     },
     handeln: () => false,

@@ -1,6 +1,6 @@
 /**
  * Misst den Ausgleich der Fangjagd: Bots gegen Bots, je Besetzung. Aufruf nach dem Bauen:
- * `node dist/test/jagd-ausgleich-simulation.js [Runden] [--menschen 1,2,3,4,5] [--staerke mittel] [--alien schwer]
+ * `node dist/test/jagd-ausgleich-simulation.js [Runden] [--menschen 1,2,3,4,4+2,5+2,6+2] [--staerke mittel] [--alien schwer]
  *  [--faeden 6] [--ab 1] [--setze '{"JAGD.geduld":4,"JE_ZAHL.1.riegel":4}']`.
  *
  * Ohne `--staerke` nur mittel, denn im Spiel laufen Bots immer auf mittel. `--staerke leicht,mittel,schwer` rechnet alle drei;
@@ -18,11 +18,12 @@ import * as BOTWERTE from '../src/jagd/bots/werte.js';
 import type { BotKontext, Endgrund, Ereignis, Menschenzahl, MenschId, Regelteil } from '../src/jagd/typen.js';
 import { siehtMensch } from '../src/jagd/sicht.js';
 import * as WERTE from '../src/jagd/werte.js';
-import { runde } from './jagd-hilfe.js';
+import { BESETZUNGEN, runde } from './jagd-hilfe.js';
+import { alsAlien } from '../src/jagd/welt.js';
 
 
 type Staerke = BOTWERTE.Staerke;
-interface Auftrag { menschen: Menschenzahl; staerke: Staerke; alien: Staerke; startwert: number }
+interface Auftrag { menschen: Menschenzahl; aliens: number; staerke: Staerke; alien: Staerke; startwert: number }
 interface Befund {
   auftrag: Auftrag;
   sieg: boolean;
@@ -78,7 +79,7 @@ const KURZ = 60;
 
 function spiele(a: Auftrag): Befund {
   const beginn = process.threadCpuUsage();
-  const r = runde(a.menschen, a.startwert, true), { welt } = r;
+  const r = runde(a.menschen, a.startwert, true, a.aliens), { welt } = r;
   const innen = r as unknown as { bots: { teil: Regelteil<BotKontext>; k: BotKontext }[]; gemerkt: { ereignis: Ereignis }[] };
   // Die Runde selbst kennt keine Stärke, sie nimmt immer die mittlere.
   for (const b of innen.bots) {
@@ -92,11 +93,12 @@ function spiele(a: Auftrag): Befund {
   while (!r.vorbei) {
     const unter = welt.menschen.map((f) => (f.ort === 'haus' && !imKarton(f) ? versteckBei(f.x, f.y, f.z, welt.dinge)?.nr ?? null : null));
     r.schritt();
-    const weg = welt.alien.pflicht !== null;
+    // Zu zweit: nur, wenn gerade beide weg sind.
+    const weg = welt.aliens.every((x) => x.pflicht !== null);
     if (!weg) da += DT;
     if (weg) wegSeit ??= welt.zeit;
     else if (wegSeit !== null) { b.weg.push(welt.zeit - wegSeit); wegSeit = null; }
-    for (const f of welt.menschen) if (f.ort === 'haus' && !imKarton(f)) { b.frei += DT; if (siehtMensch(welt, f)) b.gesehen += DT; if (f.verdeckt) b.versteckt += DT; if (f.gang === null) b.ausStart ??= welt.zeit; }
+    for (const f of welt.menschen) if (f.ort === 'haus' && !imKarton(f)) { b.frei += DT; if (welt.aliens.some((x) => alsAlien(welt, x, () => siehtMensch(welt, f)))) b.gesehen += DT; if (f.verdeckt) b.versteckt += DT; if (f.gang === null) b.ausStart ??= welt.zeit; }
     for (const { ereignis: e } of innen.gemerkt) {
       if (e.nr <= nr) continue;
       nr = e.nr;
@@ -178,10 +180,10 @@ if (!isMainThread) {
   setPriority(constants.priority.PRIORITY_BELOW_NORMAL);
   const wahl = (name: string, sonst: string): string => { const i = process.argv.indexOf(`--${name}`); return i < 0 ? sonst : process.argv[i + 1]!; };
   const anzahl = Number(process.argv[2] ?? 100), ab = Number(wahl('ab', '1')), zahlen = JSON.parse(wahl('setze', '{}')) as Record<string, unknown>;
-  const besetzungen = wahl('menschen', '1,2,3,4,5').split(',').map((s) => Number(s) as Menschenzahl), staerken = wahl('staerke', 'mittel').split(',') as Staerke[];
+  const besetzungen = wahl('menschen', BESETZUNGEN.map((b) => b.join('+')).join(',')).split(',').map((s) => s.split('+').map(Number) as [Menschenzahl, number?]).map(([m, a = m > 4 ? 2 : 1]) => [m, a] as const), staerken = wahl('staerke', 'mittel').split(',') as Staerke[];
   setze(zahlen);
   const auftraege: Auftrag[] = [];
-  for (let i = 0; i < anzahl; i++) for (const staerke of staerken) for (const menschen of besetzungen) auftraege.push({ menschen, staerke, alien: wahl('alien', staerke) as Staerke, startwert: ab + i });
+  for (let i = 0; i < anzahl; i++) for (const staerke of staerken) for (const [menschen, aliens] of besetzungen) auftraege.push({ menschen, aliens, staerke, alien: wahl('alien', staerke) as Staerke, startwert: ab + i });
   const befunde: Befund[] = [], offen = auftraege.reverse();
   await Promise.all(Array.from({ length: Number(wahl('faeden', String(Math.max(1, availableParallelism() >> 1)))) }, () => new Promise<void>((fertig, fehler) => {
     const w = new Worker(new URL(import.meta.url), { workerData: { zahlen } });
@@ -191,8 +193,8 @@ if (!isMainThread) {
     naechster();
   })));
   if (Object.keys(zahlen).length > 0) console.log(`Mit ${JSON.stringify(zahlen)}`);
-  for (const staerke of staerken) for (const menschen of besetzungen) {
-    zeile(`${menschen} ${menschen === 1 ? 'Mensch' : 'Menschen'}, ${staerke} gegen ${wahl('alien', staerke)}`, befunde.filter((b) => b.auftrag.staerke === staerke && b.auftrag.menschen === menschen));
+  for (const staerke of staerken) for (const [menschen, aliens] of besetzungen) {
+    zeile(`${menschen} ${menschen === 1 ? 'Mensch' : 'Menschen'}, ${aliens === 1 ? 'ein Alien' : 'zwei Aliens'}, ${staerke} gegen ${wahl('alien', staerke)}`, befunde.filter((b) => b.auftrag.staerke === staerke && b.auftrag.menschen === menschen && b.auftrag.aliens === aliens));
   }
   zeile('Alles zusammen', befunde);
 }

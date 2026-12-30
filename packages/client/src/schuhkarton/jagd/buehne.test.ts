@@ -69,7 +69,7 @@ const HAUSSTAND: Hausstand = { dinge: STEHT, streiche: [] };
 
 describe('Alien führen', () => {
   const alien = (m: Partial<AlienSicht> = {}): AlienSicht => ({
-    hand: { x: 8, y: 1.6, z: 16 }, geste: 'ruhig', greift: false, anlauf: null, traegt: null, haelt: null, schlag: null, pannen: [], pflicht: null, horcht: null, ...m,
+    nr: 0, hand: { x: 8, y: 1.6, z: 16 }, geste: 'ruhig', greift: false, anlauf: null, traegt: null, haelt: null, schlag: null, pannen: [], pflicht: null, horcht: null, ...m,
   });
   function stelle() {
     const getan: string[] = [], angaben: unknown[][] = [], figuren = new Map<number, Object3D>();
@@ -280,7 +280,8 @@ describe('Freiblick', () => {
       });
       return aus;
     };
-    expect(durch(v.alien.gruppe)).toEqual([true, true]);
+    expect(durch(v.aliens[0]!.gruppe)).toEqual([true, true]);
+    expect(durch(v.aliens[1]!.gruppe)).toEqual([true, true]);
     expect(durch(v.haus.gruppe)).not.toContain(true);
     v.entsorgen();
   });
@@ -375,7 +376,7 @@ describe('Modelle', () => {
     const v = new Jagdvorrat('niedrig');
     let n = 1;
     while (v.schritt()) n++;
-    expect([n, v.menschen.size]).toEqual([13, 6]);
+    expect([n, v.menschen.size]).toEqual([16, 8]);
     const weg = vi.spyOn(v.haus, 'entsorgen');
     v.entsorgen(); v.entsorgen();
     expect(weg).toHaveBeenCalledTimes(1);

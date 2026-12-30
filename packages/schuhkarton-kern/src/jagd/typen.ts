@@ -224,10 +224,10 @@ export interface Knack {
 
 export type Rolle = 'alien' | 'mensch';
 /** Nummer des Menschen in der Runde, in der Reihenfolge der Sitze. Wie er aussieht, sagt sein Skin. */
-export type MenschId = 0 | 1 | 2 | 3 | 4;
+export type MenschId = 0 | 1 | 2 | 3 | 4 | 5;
 /** Aussehen und Leitfarbe eines Menschen (skins.ts). Nur Ansicht: Keine Regel fragt danach. */
-export type SkinId = 0 | 1 | 2 | 3 | 4 | 5;
-export type Menschenzahl = 1 | 2 | 3 | 4 | 5;
+export type SkinId = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
+export type Menschenzahl = 1 | 2 | 3 | 4 | 5 | 6;
 
 /** Ohne `skin` bekommt der Sitz die nächste freie Figur. */
 export interface SitzVorgabe { rolle: Rolle; name: string; bot: boolean; skin?: SkinId }
@@ -391,6 +391,8 @@ export interface Griff extends Punkt {
 export interface Welle extends Punkt { seit: number }
 
 export interface Alien {
+  /** Das wievielte, ab 0. Ab sechs Plätzen sind es zwei (aliensFuer in werte.ts). */
+  nr: number;
   sitz: number;
   hand: Punkt3;
   /** Wohin der Spieler zeigt. Die Höhe bestimmt alien-hand.ts aus der Fläche darunter. Schreibt runde.ts. */
@@ -418,8 +420,6 @@ export interface Alien {
   wurf: (Punkt & { seit: number }) | null;
   /** So lange liegt die Faust nach dem Schlag noch da. */
   schlagBis: number;
-  /** Was im Haus gerade nicht geht. Stört nur das Alien und bleibt, bis es selbst hingeht. Schreibt pflicht.ts. */
-  pannen: Panne[];
   /** Es ist beim Reparieren; null, solange es im Haus unterwegs ist. Schreibt allein pflicht.ts, gefragt wird über istWeg(). */
   pflicht: Pflicht | null;
 }
@@ -553,7 +553,14 @@ export interface Welt {
   zeit: number;
   uhr: Uhr;
   menschen: Mensch[];
+  aliens: Alien[];
+  /**
+   * Das, um das es gerade geht: Jeder Regelteil, der ein Alien führt, läuft einmal je Alien, und runde.ts stellt es vorher hier ein. So muss keiner von ihnen
+   * wissen, wie viele es sind. Wer nach allen fragt, nimmt `aliens`. Zwischen den Aufrufen steht hier das erste.
+   */
   alien: Alien;
+  /** Was im Haus gerade nicht geht. Stört nur die Aliens, alle zugleich, und bleibt, bis eines hingeht. Schreiben pflicht.ts und streich.ts. */
+  pannen: Panne[];
   /** Je Eintrag in DURCHGAENGE, KAESTEN und DINGE einer, in derselben Reihenfolge. */
   durchgaenge: DurchgangStand[];
   kaesten: KastenStand[];
@@ -692,9 +699,10 @@ export type EreignisInhalt =
   | { art: 'endspurt' }
   | { art: 'ende'; ergebnis: Ergebnis | null };
 
-export type Ereignis = EreignisInhalt & { nr: number; um: number };
+/** `alien`: Dieses war es, oder nur dieses geht es etwas an. Fehlt, solange es bloß eines gibt oder es keinem gehört. */
+export type Ereignis = EreignisInhalt & { nr: number; um: number; alien?: number };
 /** Ohne `nr`: Eine Lücke in der Zählung würde dem Alien verraten, dass gerade etwas Verdecktes geschah. */
-export type EreignisSicht = EreignisInhalt & { um: number };
+export type EreignisSicht = EreignisInhalt & { um: number; alien?: number };
 
 // ---------------------------------------------------------------- Sicht (was über die Leitung geht)
 
@@ -760,6 +768,8 @@ export interface PflichtSicht {
 }
 
 export interface AlienSicht {
+  /** Alien.nr */
+  nr: number;
   hand: Punkt3;
   /** Aus dem Zustand abgeleitet, fürs Modell. */
   geste: AlienGeste;
@@ -806,7 +816,10 @@ export interface Sicht {
   krater: Krater[];
   /** Feste Plätze wie in der Welt; was das Alien nicht sieht, ist bei ihm null. */
   spuren: (Spur | null)[];
+  /** Beim Alien es selbst, bei den Menschen das erste. */
   alien: AlienSicht;
+  /** Die übrigen; leer, solange es nur eines gibt. Ein Alien sieht vom anderen, was auch die Menschen sehen. */
+  weitere: AlienSicht[];
   /** Was seit der letzten Sicht geschah; jedes kommt genau einmal. */
   ereignisse: EreignisSicht[];
   ergebnis: Ergebnis | null;
@@ -848,10 +861,11 @@ export interface Kontext {
   readonly sitze: readonly Sitz[];
   /** Zufall aus dem Startwert, 0 bis unter 1. Jeder Regelteil hat eine eigene Folge. */
   zufall(): number;
-  melde(ereignis: EreignisInhalt): void;
+  /** `alien`: nur, wenn es ein anderes betrifft als das, für das der Regelteil gerade läuft. */
+  melde(ereignis: EreignisInhalt, alien?: number): void;
   /** Nummer des jüngsten Ereignisses; wer später fragen will, was neu ist, merkt sie sich. */
   readonly letztesEreignis: number;
-  /** So hört ein Regelteil auf einen anderen (alien-hand.ts auf `entwischt`), ohne dass beide sich kennen. */
+  /** So hört ein Regelteil auf einen anderen (alien-hand.ts auf `entwischt`), ohne dass beide sich kennen. Wer für ein Alien läuft, hört nichts von dem, was das andere tat. */
   ereignisseSeit(nr: number): readonly Ereignis[];
   /** Woran man in diesem Augenblick stößt: das Haus und die Dinge, die gerade stehen. */
   readonly fest: readonly Flaeche[];
@@ -883,3 +897,5 @@ export interface Regelteil<K = Kontext> {
   sicht(k: K): Teilsicht | null;
 }
 export type RegelteilFabrik<K = Kontext> = () => Regelteil<K>;
+/** Läuft einmal je Alien. Der äußere Aufruf legt an, was sich alle teilen, der innere, was jedes für sich hat. */
+export type AlienteilFabrik = () => RegelteilFabrik;

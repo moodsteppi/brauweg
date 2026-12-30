@@ -199,7 +199,7 @@ export class Uebungsrunde {
     /** Nach dem Streich läuft es hin und räumt auf, bis die Übung vorbei ist. */
     const raeumtAuf = (): void => {
       if (a.pflicht) { if (a.pflicht.stufe === 'weg') a.pflicht.seit = welt.zeit; return; }
-      const kaputt = a.pannen[0];
+      const kaputt = welt.pannen[0];
       if (!kaputt) return;
       this.hand(STATIONEN[kaputt.spiel]);
       runde.handeln(0, { art: 'reparieren', spiel: kaputt.spiel });
@@ -251,7 +251,7 @@ export class Uebungsrunde {
           return false;
         },
       },
-      streich: { ziel: { art: 'streich', ort: STREICH }, fuehre: () => this.hand(RUHE), geschafft: () => a.pannen.length > 0 || a.pflicht !== null },
+      streich: { ziel: { art: 'streich', ort: STREICH }, fuehre: () => this.hand(RUHE), geschafft: () => welt.pannen.length > 0 || a.pflicht !== null },
       kasten: { fuehre: raeumtAuf, geschafft: () => welt.schluessel.da >= welt.schluessel.noetig },
       werkzeug: { fuehre: raeumtAuf, geschafft: () => welt.werkzeuge[0]!.da },
       ausgang: { fuehre: raeumtAuf, geschafft: () => m.ort !== 'haus' || imGarten(m) },
@@ -279,7 +279,7 @@ export class Uebungsrunde {
         geschafft: () => a.traegt !== null,
       },
       werfen: { ton: 'wichtig', fuehre: () => this.haeltFest(), geschafft: () => !a.traegt && m.zustand === 'geworfen', zurueck: () => !a.traegt && m.zustand !== 'zappelt' },
-      panne: { ton: 'wichtig', beginn: () => { a.pannen = [{ spiel: PANNE, seit: welt.zeit }]; }, geschafft: () => a.pannen.length === 0 && !a.pflicht },
+      panne: { ton: 'wichtig', beginn: () => { welt.pannen = [{ spiel: PANNE, seit: welt.zeit }]; }, geschafft: () => welt.pannen.length === 0 && !a.pflicht },
     };
   }
 }

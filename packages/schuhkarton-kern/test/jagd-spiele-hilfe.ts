@@ -89,7 +89,7 @@ export const stufe = (r: Runde): string | null => r.welt.alien.pflicht?.stufe ??
 export function rundeMit(art: SpielArt, ab = 1): Runde {
   if (STOERT[art] === 'dunkel') {
     const r = rundeMitAlien(2, ab);
-    r.welt.alien.pannen.push({ spiel: art, seit: r.welt.zeit });
+    r.welt.pannen.push({ spiel: art, seit: r.welt.zeit });
     repariere(r, art);
     return bis(r, () => stufe(r) === 'weg');
   }

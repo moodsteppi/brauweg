@@ -187,7 +187,15 @@ export const JAGD = {
   /** So weit stellt es weg, was es gehoben hat. */
   wegstellen: 3.2,
   /** Die Atempause mal so viel, je nachdem, wie viele Menschen noch im Spiel sind. Mit dieser Zahl stellt man ein, wie oft die Menschen gewinnen. */
-  atem: { 1: 5.8, 2: 5.1, 3: 2.6, 4: 2.3, 5: 1.7 } as Readonly<Record<Menschenzahl, number>>,
+  atem: { 1: 5.8, 2: 5.1, 3: 2.6, 4: 2.3, 5: 1.7, 6: 1.7 } as Readonly<Record<Menschenzahl, number>>,
+  /** Zu zweit ruht jedes so viel länger: Sonst käme niemand mehr hinaus. */
+  atemZuZweit: 2.2,
+  /** Wen das andere Alien näher hat, den überlässt es ihm: So viele Meter weiter weg zählt er. */
+  ueberlaesst: 8,
+  /** Auf seiner Runde bleibt es dem anderen so weit fern, damit beide zusammen mehr sehen. */
+  verteilt: 22,
+  /** Und das Kaputte überlässt es dem, das näher daran ist; bleibt der weg, geht es nach so vielen Sekunden doch. */
+  wartetAufAnderes: 8,
 } as const;
 
 /** Minispiele: Aus der geplanten Dauer und der Zahl der guten Züge wird das Tempo gerechnet. */

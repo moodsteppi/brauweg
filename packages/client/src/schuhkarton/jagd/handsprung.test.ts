@@ -74,9 +74,9 @@ function spiele(rolle: Rolle, fuehrung: Fuehrung, leitung: number, fall: Fall): 
   offen.push(szene);
   ablauf.beiEreignis = (e) => szene.ereignis(e);
   szene.kameraAlien.eng = fuehrung === 'stick';
-  const innen = szene as unknown as { lage: Kameralage; vorrat: { alien: { gruppe: Object3D } }; ringe: Ringe | null; bodenringe: Ringe | null };
+  const innen = szene as unknown as { lage: Kameralage; vorrat: { aliens: { gruppe: Object3D }[] }; ringe: Ringe | null; bodenringe: Ringe | null };
   // Der Handteller: der erste Knochen nach den Gelenken des Greifarms.
-  const knochen = (innen.vorrat.alien.gruppe.getObjectByName('alien-koerper') as SkinnedMesh).skeleton.bones, teller = knochen[knochen.findIndex((k, i) => i > 0 && k.name === '' && knochen[i - 1]!.name === 'arm1')]!;
+  const knochen = (innen.vorrat.aliens[0]!.gruppe.getObjectByName('alien-koerper') as SkinnedMesh).skeleton.bones, teller = knochen[knochen.findIndex((k, i) => i > 0 && k.name === '' && knochen[i - 1]!.name === 'arm1')]!;
   const ringe: Ringbild[] = [], netz = (innen.ringe ?? innen.bodenringe)!, echt = netz.ring.bind(netz);
   vi.spyOn(netz, 'ring').mockImplementation((b) => { ringe.push({ ...b }); echt(b); });
 
@@ -166,11 +166,11 @@ const FAELLE: Record<string, Fall> = {
   horchen: { von: WOHN, hin: { x: 25, z: 30 }, sekunden: 2, tu: (s, t) => s.einmal('horch', 0.4, t, () => s.ablauf.horche()) },
   reparieren: {
     von: { x: STATIONEN.kabel.x - 2, z: STATIONEN.kabel.z + 1.5 }, hin: { x: STATIONEN.kabel.x - 14, z: STATIONEN.kabel.z + 6 }, sekunden: 6,
-    vorbereiten: (r) => { r.welt.alien.pannen = [{ spiel: 'kabel', seit: r.welt.zeit }]; },
+    vorbereiten: (r) => { r.welt.pannen = [{ spiel: 'kabel', seit: r.welt.zeit }]; },
     tu: (s, t) => { s.einmal('rep', 0.05, t, () => s.ablauf.repariere('kabel')); if (s.r.welt.alien.pflicht?.stufe === 'weg') s.r.handeln(0, { art: 'aufhoeren' }); },
   },
   wand: { von: { x: 28, z: 28 }, hin: { x: 42, z: 28 }, sekunden: 2.4, tu: () => undefined },
-  langsam: { von: WOHN, hin: { x: 25, z: 30 }, sekunden: 2.6, vorbereiten: (r) => { r.welt.alien.pannen = [{ spiel: 'socken', seit: r.welt.zeit }]; }, tu: (s, t) => s.einmal('schlag', 0.5, t, () => s.ablauf.schlage()) },
+  langsam: { von: WOHN, hin: { x: 25, z: 30 }, sekunden: 2.6, vorbereiten: (r) => { r.welt.pannen = [{ spiel: 'socken', seit: r.welt.zeit }]; }, tu: (s, t) => s.einmal('schlag', 0.5, t, () => s.ablauf.schlage()) },
 };
 
 /**

@@ -13,12 +13,12 @@ import { aufprallVon, Eingabepuffer, menschSchritt, wirdGefuehrt } from './beweg
 import { rolleVon } from './protokoll.js';
 import { baueSicht, istVerborgen, istWeg, type Gemerkt } from './sicht.js';
 import type {
-  Aktion, BotKontext, EreignisInhalt, Kontext, Mensch, Menschenzahl, MenschId, Regelteil, RegelteilFabrik, Sicht, Sitz, SitzVorgabe,
+  Aktion, Alien, AlienteilFabrik, BotKontext, EreignisInhalt, Kontext, Mensch, Menschenzahl, MenschId, Regelteil, RegelteilFabrik, Sicht, Sitz, SitzVorgabe,
   Welt, Zahlen,
 } from './typen.js';
 import { torBei } from './grund.js';
-import { deckungPruefen, entkommen, imGarten, menschAnSitz, neueWelt } from './welt.js';
-import { DT, EREIGNISSE_MERKEN, GARTENWERTE, RUNDE, zahlenFuer } from './werte.js';
+import { alsAlien, deckungPruefen, entkommen, imGarten, menschAnSitz, neueWelt } from './welt.js';
+import { DT, EREIGNISSE_MERKEN, GARTENWERTE, RUNDE, aliensFuer, zahlenFuer } from './werte.js';
 import { startwertFuer, zufallAus } from '../zufall.js';
 
 import { alienHand } from './alien-hand.js';
@@ -40,11 +40,16 @@ import { spuren } from './spuren.js';
 import { streich } from './streich.js';
 import { siegerVon, wertung } from './wertung.js';
 
+/** Ein Regelteil, der einmal da ist, oder einer, den jedes Alien für sich hat. */
+type Eintrag = { einmal: RegelteilFabrik } | { jeAlien: AlienteilFabrik };
+const einmal = (fabrik: RegelteilFabrik): Eintrag => ({ einmal: fabrik });
+/** Für jedes Alien ein eigener, der mit den anderen nichts teilt. */
+const jeAlien = (fabrik: RegelteilFabrik): Eintrag => ({ jeAlien: () => fabrik });
 /**
  * Ganz vorn steht `pflicht`: Geht das Alien, gilt das für den ganzen Takt, und niemand rechnet noch mit einer vollen Hand.
  * Danach denken die Bots, mit dem, was ein Gerät jetzt sähe.
  */
-const VOR_BEWEGUNG: readonly RegelteilFabrik[] = [pflicht];
+const VOR_BEWEGUNG: readonly Eintrag[] = [{ jeAlien: pflicht }];
 const BOTS: readonly RegelteilFabrik<BotKontext>[] = [botMensch, botAlien];
 /**
  * Nach der Bewegung. `dinge` lässt landen, was fliegt. `knacken` sieht, wer noch dabei ist, `kasten` und `durchgang` öffnen, was geknackt ist. Alle
@@ -54,7 +59,9 @@ const BOTS: readonly RegelteilFabrik<BotKontext>[] = [botMensch, botAlien];
  * `krach` hört auf die Füße, vor `horchen`: Wer eben auf die Ente trat, ist für die Welle schon laut.
  * `horchen` läuft über alle hinweg, wenn feststeht, wer sich bewegt und wer versteckt ist. Die Wertung kommt zuletzt und sieht den fertigen Takt.
  */
-const NACH_BEWEGUNG: readonly RegelteilFabrik[] = [dinge, krach, knacken, kasten, durchgang, erkunden, schlag, alienHand, fangen, karton, spuren, streich, horchen, wertung];
+const NACH_BEWEGUNG: readonly Eintrag[] = [
+  ...[dinge, krach, knacken, kasten, durchgang, erkunden].map(einmal), ...[schlag, alienHand, fangen].map(jeAlien), ...[karton, spuren, streich].map(einmal), jeAlien(horchen), einmal(wertung),
+];
 /**
  * Wer bei einer Aktion zuerst gefragt wird; wer true liefert, bekommt sie. Der große Knopf gilt zuerst dem Kästchen, dann dem Durchgang, zuletzt einem Streich.
  */
@@ -62,7 +69,8 @@ const HANDELN: readonly string[] = ['pflicht', 'alien-hand', 'schlag', 'horchen'
 
 export interface RundenVorgabe { startwert: number; sitze: readonly SitzVorgabe[] }
 
-interface Angemeldet { teil: Regelteil; k: Kontext }
+/** `alien`: Nur für dieses läuft er. */
+interface Angemeldet { teil: Regelteil; k: Kontext; alien: Alien | null }
 
 export class Runde {
   /** Nur für Tests und Regelteile. Der Server gibt nie etwas daraus weiter, sondern ruft sichtFuer(). */
@@ -83,8 +91,8 @@ export class Runde {
 
   constructor({ startwert, sitze }: RundenVorgabe) {
     const menschen = sitze.filter((s) => s.rolle === 'mensch').length;
-    if (sitze.length - menschen !== 1 || menschen < 1 || menschen > 5) {
-      throw new Error('Eine Runde braucht genau ein Alien und ein bis fünf Menschen.');
+    if (menschen < 1 || menschen > 6 || sitze.length - menschen !== aliensFuer(sitze.length)) {
+      throw new Error('Eine Runde hat zwei bis acht Sitze, ab sechs davon zwei Aliens, darunter eines.');
     }
     let figur = 0;
     const skins = verteileSkins(sitze.flatMap((s) => (s.rolle === 'mensch' ? [s.skin ?? null] : [])));
@@ -96,21 +104,27 @@ export class Runde {
     this.welt = neueWelt(this.sitze);
     for (const s of this.sitze) if (s.rolle === 'mensch') this.puffer.set(s.nr, new Eingabepuffer());
 
-    const anmelden = (fabrik: RegelteilFabrik): Angemeldet => {
+    const anmelden = (fabrik: RegelteilFabrik, alien: Alien | null): Angemeldet => {
       const teil = fabrik();
-      return { teil, k: this.kontextFuer(zufallAus(startwertFuer(startwert, teil.name))) };
+      // Das erste Alien würfelt mit derselben Folge, mit der es allein würfelt.
+      return { teil, alien, k: this.kontextFuer(zufallAus(startwertFuer(startwert, alien?.nr ? `${teil.name}-${alien.nr}` : teil.name)), alien) };
     };
-    this.vor = VOR_BEWEGUNG.map(anmelden);
+    const alleAnmelden = (e: Eintrag): Angemeldet[] => {
+      if ('einmal' in e) return [anmelden(e.einmal, null)];
+      const je = e.jeAlien();
+      return this.welt.aliens.map((a) => anmelden(je, a));
+    };
+    this.vor = VOR_BEWEGUNG.flatMap(alleAnmelden);
     this.bots = BOTS.map((fabrik) => {
       const teil = fabrik();
       return { teil, k: this.botKontextFuer(zufallAus(startwertFuer(startwert, teil.name))) };
     });
-    this.nach = NACH_BEWEGUNG.map(anmelden);
+    this.nach = NACH_BEWEGUNG.flatMap(alleAnmelden);
     const alle = [...this.vor, ...this.nach];
-    this.handelnde = HANDELN.map((name) => alle.find((a) => a.teil.name === name)!);
-    for (const { teil, k } of this.vor) teil.start(k);
+    this.handelnde = HANDELN.flatMap((name) => alle.filter((a) => a.teil.name === name));
+    for (const a of this.vor) this.mit(a, () => a.teil.start(a.k));
     for (const { teil, k } of this.bots) teil.start(k);
-    for (const { teil, k } of this.nach) teil.start(k);
+    for (const a of this.nach) this.mit(a, () => a.teil.start(a.k));
   }
 
   /** Zu Ende gespielt. Die Welt steht dann still, die letzte Sicht bleibt abrufbar. */
@@ -124,11 +138,11 @@ export class Runde {
     // Auf Millisekunden: Die aufgelaufene Rundung käme sonst als andere Zahl beim Gerät an, als der Server rechnet.
     welt.zeit = Math.round((welt.zeit + dt) * 1000) / 1000;
     this.uhrStellen();
-    for (const { teil, k } of this.vor) teil.schritt(k, dt);
+    for (const a of this.vor) this.mit(a, () => a.teil.schritt(a.k, dt));
     for (const { teil, k } of this.bots) teil.schritt(k, dt);
     for (const f of welt.menschen) this.bewegen(f, dt);
     this.verdeckungPruefen();
-    for (const { teil, k } of this.nach) teil.schritt(k, dt);
+    for (const a of this.nach) this.mit(a, () => a.teil.schritt(a.k, dt));
     // Noch einmal: Das Alien kann eben das Versteck hochgehoben oder jemanden in den Schuhkarton gesetzt haben.
     this.verdeckungPruefen();
     // Wer beim Abpfiff schon im Fenster hängt oder im Garten ist, hat noch einen Augenblick bis zum Tor.
@@ -146,34 +160,34 @@ export class Runde {
    * Sitz das gerade darf. false = ohne Wirkung.
    */
   handeln(sitz: number, aktion: Aktion): boolean {
-    const s = this.sitze[sitz];
+    const s = this.sitze[sitz], alien = this.alienAn(sitz);
     if (this.beendet || !s || rolleVon(aktion) !== s.rolle) return false;
-    // Die eine Stelle, an der das Alien nichts tun kann, solange es weg ist.
-    if (s.rolle === 'alien' && aktion.art !== 'spiel' && aktion.art !== 'aufhoeren' && istWeg(this.welt)) return false;
-    if (aktion.art === 'hand') {
-      this.welt.alien.handZiel = { x: aktion.x, z: aktion.z };
+    // Die eine Stelle, an der ein Alien nichts tun kann, solange es weg ist.
+    if (alien && aktion.art !== 'spiel' && aktion.art !== 'aufhoeren' && istWeg({ alien })) return false;
+    if (alien && aktion.art === 'hand') {
+      alien.handZiel = { x: aktion.x, z: aktion.z };
       return true;
     }
-    if (s.rolle === 'mensch') {
+    if (!alien) {
       const f = menschAnSitz(this.welt, sitz);
       if (!f || f.ort !== 'haus') return false;
       if (aktion.art === 'laufen') { this.puffer.get(sitz)!.lege(aktion, aktion.folge); return true; }
       // In der Hand, im Durchgang, halb im Versteck und auf der Nase bleibt nur das Zappeln; wer geschleudert wurde, rappelt sich damit auf.
       if (aktion.art !== 'zappeln' && (wirdGefuehrt(f) || f.gang || f.schlupf || f.liegt > 0)) return false;
     }
-    for (const { teil, k } of this.handelnde) if (teil.handeln(k, sitz, aktion)) return true;
-    return false;
+    // Ein Alien fragt nur seine eigenen Teile. Ein Mensch fragt alle: Welches ihn in der Hand hat, weiß erst der Teil.
+    return this.handelnde.some((a) => (!alien || !a.alien || a.alien === alien) && this.mit(a, () => a.teil.handeln(a.k, sitz, aktion)));
   }
 
   /** Die gefilterte Sicht eines Sitzes, mit allen Ereignissen nach `seitEreignis`. Verändert nichts. */
   sichtFuer(sitz: number, seitEreignis = 0): Sicht {
     const s = this.sitze[sitz];
     if (!s) throw new Error(`Sitz ${sitz} gibt es nicht.`);
-    return baueSicht({
+    return alsAlien(this.welt, this.alienAn(sitz) ?? this.welt.aliens[0]!, () => baueSicht({
       welt: this.welt, sitze: this.sitze, sitz: s, ack: this.puffer.get(sitz)?.ack ?? 0,
       ereignisse: this.gemerkt.filter((g) => g.ereignis.nr > seitEreignis),
       zusaetze: [...this.vor, ...this.nach].map(({ teil, k }) => ({ name: teil.name, sicht: teil.sicht(k) })),
-    });
+    }));
   }
 
   /** Ein Bot übernimmt den Sitz oder gibt ihn zurück. */
@@ -192,8 +206,13 @@ export class Runde {
     this.puffer.get(sitz)?.leeren();
     const f = menschAnSitz(this.welt, sitz);
     if (f) f.tutAn = null;
-    if (this.sitze[sitz]?.rolle === 'alien') this.welt.alien.griff = null;
+    const alien = this.alienAn(sitz);
+    if (alien) alien.griff = null;
   }
+
+  private alienAn(sitz: number): Alien | undefined { return this.welt.aliens.find((a) => a.sitz === sitz); }
+  /** Läuft er für ein Alien, ist das so lange `welt.alien`. */
+  private mit<T>({ alien }: Angemeldet, tu: () => T): T { return alien ? alsAlien(this.welt, alien, tu) : tu(); }
 
   private uhrStellen(): void {
     const { welt } = this, { uhr } = welt;
@@ -227,19 +246,23 @@ export class Runde {
     for (const f of this.welt.menschen) deckungPruefen(this.welt, f);
   }
 
-  private melde(inhalt: EreignisInhalt): void {
-    this.gemerkt.push({ ereignis: { ...inhalt, nr: ++this.letztesEreignis, um: this.welt.zeit }, verborgen: istVerborgen(this.welt, inhalt) });
+  private melde(inhalt: EreignisInhalt, alien?: number): void {
+    const { welt } = this, { aliens } = welt;
+    this.gemerkt.push({
+      ereignis: { ...inhalt, nr: ++this.letztesEreignis, um: welt.zeit, ...(alien !== undefined && aliens.length > 1 ? { alien } : {}) },
+      verborgen: aliens.map((a) => alsAlien(welt, a, () => istVerborgen(welt, inhalt))),
+    });
     if (this.gemerkt.length > EREIGNISSE_MERKEN) this.gemerkt.shift();
   }
 
-  private kontextFuer(zufall: () => number): Kontext {
+  private kontextFuer(zufall: () => number, alien: Alien | null): Kontext {
     const runde = this;
     return {
       welt: this.welt, zahlen: this.zahlen, sitze: this.sitze, zufall,
       get letztesEreignis() { return runde.letztesEreignis; },
       get fest() { return runde.festFuer(runde.welt); },
-      melde: (e) => this.melde(e),
-      ereignisseSeit: (nr) => this.gemerkt.filter((g) => g.ereignis.nr > nr).map((g) => g.ereignis),
+      melde: (e, von) => this.melde(e, von ?? alien?.nr),
+      ereignisseSeit: (nr) => this.gemerkt.map((g) => g.ereignis).filter((e) => e.nr > nr && (!alien || e.alien === undefined || e.alien === alien.nr)),
     };
   }
 
@@ -266,7 +289,8 @@ export class Runde {
 }
 
 /** Alle Regelteile in der Reihenfolge des Taktes, für Anleitung und Tests. */
+const nameVon = (e: Eintrag): string => ('einmal' in e ? e.einmal() : e.jeAlien()()).name;
 export const TAKTFOLGE: readonly string[] = [
-  ...VOR_BEWEGUNG.map((f) => f().name), ...BOTS.map((f) => f().name), 'bewegung', ...NACH_BEWEGUNG.map((f) => f().name),
+  ...VOR_BEWEGUNG.map(nameVon), ...BOTS.map((f) => f().name), 'bewegung', ...NACH_BEWEGUNG.map(nameVon),
 ];
 export { HANDELN };
