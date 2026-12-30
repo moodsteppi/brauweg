@@ -258,6 +258,29 @@ describe('Controller', () => {
     expect(gesendet.flatMap((z) => (z.spiel === 'merken' ? [z.feld] : [])).sort((x, y) => x - y)).toEqual([...ziele].sort((x, y) => x - y));
     expect(karte().dataset.fertig).toBe('true');
   });
+  it('Trennen: Das Steuerkreuz sucht den Regler aus und dreht je Druck einen Schritt', () => {
+    zeige('trennen', { gewichte: [0, 0, 0] });
+    druecke1('nachRechts'); druecke1('nachRechts'); druecke1('runter'); druecke1('nachLinks'); warte(0.1);
+    expect(gesendet.at(-1)).toMatchObject({ gewichte: [0.2, -0.1, 0] });
+    druecke1('ja'); pad.stick(0.45, 0); warte(1); pad.stick(0, 0); warte(0.1);
+    const { gewichte: [x, y, schub] } = gesendet.at(-1) as Extract<KnackZug, { spiel: 'trennen' }>;
+    expect([x, y]).toEqual([0.2, -0.1]); expect(schub).toBeGreaterThan(0.05);
+  });
+  it('Knoten: A nimmt den nächsten Knopf, der Stick zieht ihn, und beide stehen als Zeichen da', () => {
+    zeige('knoten', { knoepfe: [[300, 70], [120, 30], [200, 30], [280, 40], [200, 115], [120, 115]] });
+    expect(alle('.skk > kbd[data-pad] > *')).toHaveLength(2);
+    druecke1('ja'); pad.stick(-1, 0); warte(250 / 230); pad.stick(0, 0); warte(0.5);
+    expect(karte().dataset.fertig).toBe('true');
+  });
+  it('Welle: Der Stick zieht sie in beide Richtungen', () => {
+    zeige('welle');
+    const { hier, ziel } = AUFGABEN.welle, ist = (): Wellenform => (gesendet.at(-1) as Wellenform | undefined) ?? hier;
+    for (let i = 0; i < 300 && karte().dataset.fertig !== 'true'; i++) {
+      const dw = ist().wellen - ziel.wellen, dh = ist().hoehe - ziel.hoehe;
+      pad.stick(Math.abs(dw) > 0.02 ? Math.sign(dw) * 0.8 : 0, Math.abs(dh) > 0.8 ? Math.sign(dh) * 0.8 : 0); warte(b);
+    }
+    expect(karte().dataset.fertig).toBe('true');
+  });
   it('Wippe: Der Stick drückt links und rechts, die Mitte lässt los', () => {
     zeige('wippe');
     for (const x of [-1, 1, 0]) { pad.stick(x, 0); warte(b); }

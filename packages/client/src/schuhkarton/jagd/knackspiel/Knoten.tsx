@@ -26,7 +26,7 @@ const GARN = [FARBE.terrakotta, FARBE.blaugrau, FARBE.senf, FARBE.pflaume, FARBE
 interface Knopfhand extends Hand { /** Diesen Knopf hat er gerade, mit dem Finger oder mit den Tasten. */ hat(): number | null; /** Diesen ziehen die Pfeile; null, solange niemand Tasten benutzt. */ wahl(): number | null; benutzt(): boolean }
 export const knoten: Spielteil<Aufgabe<'knoten'>, Knopfhand> = {
   zieht: true,
-  taste: 'pfeile',
+  taste: 'wahl',
   hand(tisch) {
     let griff: { nr: number; versatz: Stelle } | null = null, wahl = 0, mitTasten = false, benutzt = false, zog = false;
     /** Was ein halb gezogener Stick noch nicht weit genug schob, zählt im nächsten Bild mit. */
