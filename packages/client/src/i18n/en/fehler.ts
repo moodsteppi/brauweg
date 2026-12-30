@@ -102,6 +102,12 @@ export default {
   'error.playerUnknown': "This player doesn't exist.",
   'error.friendSelf': "You're already friends with yourself.",
   'error.freundescodeUnbekannt': 'Nobody has this friend code.',
+  // News pflegt nur das Team über das brotool; Spieler sehen diese Sätze nie.
+  'error.newsBild': 'This picture doesn’t work: PNG, JPG or WebP only, and not too large.',
+  'error.newsKnopf': 'A button needs both a label and a target.',
+  'error.newsUnbekannt': 'This news item no longer exists.',
+  'error.newsZeitraum': 'The end must be after the start.',
+  'error.newsZiel': 'This target doesn’t exist.',
   'error.vorschlagWeg': 'That suggestion is gone.',
   'error.fuehrungWaehltSelbst': 'You lead the group and pick directly.',
   'error.alreadyFriends': "You're already friends.",

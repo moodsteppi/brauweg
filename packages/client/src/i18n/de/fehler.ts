@@ -113,6 +113,12 @@ export default {
   'error.friendSelf': 'Mit dir selbst bist du schon befreundet.',
   'error.alreadyFriends': 'Ihr seid schon Freunde.',
   'error.freundescodeUnbekannt': 'Zu diesem Freundescode gibt es niemanden.',
+  // News pflegt nur das Team über das brotool; Spieler sehen diese Sätze nie.
+  'error.newsBild': 'Dieses Bild geht nicht: nur PNG, JPG oder WebP, und nicht zu groß.',
+  'error.newsKnopf': 'Zum Knopf gehören Beschriftung und Ziel.',
+  'error.newsUnbekannt': 'Diese News gibt es nicht mehr.',
+  'error.newsZeitraum': 'Das Ende muss nach dem Beginn liegen.',
+  'error.newsZiel': 'Dieses Ziel gibt es nicht.',
   'error.vorschlagWeg': 'Diesen Vorschlag gibt es nicht mehr.',
   'error.fuehrungWaehltSelbst': 'Du führst die Gruppe und wählst direkt.',
   'error.friendRequestUnknown': 'Diese Anfrage gibt es nicht mehr.',
