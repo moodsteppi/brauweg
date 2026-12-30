@@ -27,7 +27,7 @@ export const FLUG = {
 /** Was am Ende im Bild ist. `gier` und `neigung` wie bei der Kamera, `breit` und `hoch` der Gegenstand mit etwas Luft, `platz`: So weit kann sie davor zurück. `spaet` siehe SPAET. */
 interface Blick { ziel: Punkt3; gier: number; neigung: number; breit: number; hoch: number; platz: number; spaet?: number }
 const NORD = Math.PI, OST = Math.PI / 2;
-/** Die Dinge selbst stehen in modelle/zimmer.ts, riesenmoebel.ts und streichzeug.ts. */
+/** Die Dinge selbst stehen in modelle/zimmer.ts, riesenmoebel.ts und sabotage/. */
 const BLICKE: Readonly<Record<SpielArt, Blick>> = {
   kabel: { ziel: { x: 45.65, y: 2.7, z: 0.3 }, gier: NORD, neigung: 0.12, breit: 3.2, hoch: 4.8, platz: 9 },
   kessel: { ziel: { x: 65.8, y: 6.4, z: 30.6 }, gier: OST, neigung: 0.2, breit: 3.4, hoch: 3, platz: 8 },

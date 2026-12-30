@@ -20,7 +20,7 @@ import { STATIONEN, klemme } from './arena.js';
 import { stelleAb } from './dinge.js';
 import { standVon } from './sicht.js';
 import { fehlerUm, istSpaet, neueAufgabe, spielFertig, spielSchritt, spielZug, type Urteil } from './spiele/index.js';
-import { vorPanne } from './tun.js';
+import { streichLaeuft, vorPanne } from './tun.js';
 import type { Aktion, Kontext, Pflicht, PflichtStufe, RegelteilFabrik, SpielArt, Teilsicht } from './typen.js';
 import { ALIEN, KNACKEN, PANNE, SPIEL, STOERT, VON_ALLEIN, WEG } from './werte.js';
 
@@ -103,7 +103,8 @@ export const pflicht: RegelteilFabrik = () => {
   /** Geht wieder etwas kaputt? Nur, wenn gerade alles heil ist. */
   function pannen(k: Kontext): void {
     const { welt } = k, { alien } = welt;
-    if (welt.zeit < panneUm - EPS || alien.pflicht || alien.pannen.length > 0) return;
+    // Auch nicht, solange eine Sabotage läuft: Gleich ist ohnehin etwas kaputt.
+    if (welt.zeit < panneUm - EPS || alien.pflicht || alien.pannen.length > 0 || streichLaeuft(welt)) return;
     panneUm = Infinity;
     // Zu spät in der Runde: Dann lohnt kein Weg mehr.
     const spiel = welt.uhr.rest < PANNE.keineVorEnde ? null : naechstePanne(k);

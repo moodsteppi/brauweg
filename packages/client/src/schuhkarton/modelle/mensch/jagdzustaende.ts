@@ -1,17 +1,19 @@
 /**
  * Die Zustände der Fangjagd: springen, fallen, hochziehen, klettern, in ein Versteck schlüpfen und heraus, sich durch einen Spalt
- * quetschen, kriechen, ein Schloss knacken und als Haustier im Körbchen sitzen. Die Regeln dazu stehen im Kern; hier steht nur, wie es aussieht.
+ * quetschen, kriechen, ein Schloss knacken und im Einmachglas an die Scheibe klopfen. Die Regeln dazu stehen im Kern; hier steht nur, wie es aussieht.
  *
  * Wer die Figur dabei bewegt, ist immer die Szene. Was hier von Hand gehalten wird (die Kante), richtet sich nach der
  * gemessenen Bewegung (`hoch`, `vor`) und bleibt deshalb im Raum stehen.
  */
 import { SCHLUPF } from '@brauweg/schuhkarton-kern/jagd/werte';
 
+import { KLOPFEN, klopfzeit } from '../../jagd/modelle/glaslage';
 import type { Koerperbau } from './figuren';
 import { GANGARTEN } from './gang';
 import { anstrengung, atem, laufen, type Lauf, type Zustandsart } from './grundhaltung';
 import { fuesse, fuss, haende, hand, lege, type Pose, type Seite } from './pose';
 import { klemme, mische, spur, stufe, welle } from './rechnen';
+import { SABOTAGEHALTUNGEN } from './sabotagehaltungen';
 
 /** Hand an einen Punkt vor der Figur, in Metern; `x` zählt nach außen. */
 const fasseAn = (p: Pose, s: Seite, bau: Koerperbau, x: number, y: number, z: number, mehr: { ell?: number; auf?: number; raum?: number } = {}): void =>
@@ -292,7 +294,26 @@ function knackt(p: Pose, l: Lauf): void {
   anstrengung(p, l, 0.35 + 0.2 * Math.abs(w));
 }
 
-/** Als Haustier im Körbchen: Sie sitzt mit angezogenen Knien da, stützt den Kopf in die Hände und seufzt ab und zu. */
+/** Im Einmachglas: Erst steht sie an der Scheibe und schaut hinaus, dann hämmert sie dagegen, und weil niemand kommt, setzt sie sich hin. */
+function imGlas(p: Pose, l: Lauf): void {
+  const { bau } = l, t = klopfzeit(l.t, l.nummer), haemmert = stufe(KLOPFEN.von, KLOPFEN.von + 0.2, t) * stufe(KLOPFEN.bis, KLOPFEN.bis - 0.2, t), schaut = welle(l.t * 0.23) * (1 - haemmert);
+  if (l.t > 1.2 && t > KLOPFEN.sitzt) { sitzt(p, l); return; }
+  // Die ersten Augenblicke schaut sie nach oben: Da kommt der Deckel.
+  const deckel = stufe(1.5, 0.9, l.t), schulter = bau.bein + bau.rumpf, r = welle(t / (2 * KLOPFEN.takt));
+  lege(p, { beckenY: 0.96, beckenZ: 0.1, kipp: 0.1 + 0.05 * haemmert });
+  p.beuge += 0.1 * (1 - deckel);
+  p.stauch += atem(l) * 0.012;
+  p.kopfNick += -0.62 * deckel + 0.06 * haemmert * Math.abs(r);
+  p.kopfGier += schaut * 0.5 * (1 - deckel);
+  haende(p, { x: 0.5, y: 0.3, z: 0.5, ell: 0.5, auf: 0.9 });
+  // Der eine Handteller liegt an, der andere schlägt; beide auf der Innenseite der Scheibe.
+  for (const [s, v] of [['L', 1], ['R', -1]] as const) fasseAn(p, s, bau, 0.27, schulter + 0.26 + 0.05 * v * schaut + 0.1 * haemmert * Math.max(0, v * r), 0.36 - 0.24 * haemmert * Math.max(0, v * r), { ell: 0.6, auf: 0.95 - 0.7 * haemmert });
+  fuss(p, 'L', { x: 1.2, z: 0.12, dreh: 0.2, knie: 0.2 });
+  fuss(p, 'R', { x: 1.2, z: -0.16, dreh: 0.2, knie: 0.2 });
+  lege(p, { auge: 1.18 + 0.12 * deckel, braue: 0.8, zorn: mische(-0.7, 0.5, haemmert), blickX: schaut * 0.7, blickY: -0.7 * deckel, mundBreit: 0.6 + 0.3 * haemmert, mundBogen: -0.5, mundAuf: Math.max(0.5 * deckel, haemmert * (0.35 + 0.4 * Math.abs(r))) });
+}
+
+/** Danach: Sie sitzt mit angezogenen Knien da, stützt den Kopf in die Hände und seufzt ab und zu. */
 function sitzt(p: Pose, l: Lauf): void {
   const t = l.t + l.nummer * 1.3, seufzt = spur((t % 5.2) / 5.2, [0, 0], [0.62, 0], [0.74, 1], [0.86, 0.6], [1, 0]), schaut = welle(t * 0.11);
   lege(p, { beckenY: 0.3, beckenZ: -0.3 });
@@ -327,7 +348,8 @@ export const JAGDZUSTAENDE = {
   quetscht: { haltung: quetscht, haerte: 18, haengt: true },
   kriecht: { haltung: kriecht, haerte: 18, haengt: true },
   knackt: { haltung: knackt, haerte: 17 },
-  // Nur im Bild: Für den Kern ist, wer im Körbchen sitzt, nicht mehr da.
-  sitzt: { haltung: sitzt, haerte: 12, haengt: true },
+  ...SABOTAGEHALTUNGEN,
+  // Nur im Bild: Für den Kern ist, wer im Glas sitzt, nicht mehr da.
+  im_glas: { haltung: imGlas, haerte: 14, haengt: true },
   unangreifbar: { haltung: laufen, gangart: GANGARTEN.laufen, blinkt: true },
 } as const satisfies Record<string, Zustandsart>;

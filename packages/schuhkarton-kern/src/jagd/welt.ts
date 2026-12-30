@@ -32,6 +32,7 @@ export function neueWelt(sitze: readonly Sitz[]): Welt {
     // Welche es braucht und wo sie liegen, würfelt erkunden.ts.
     werkzeuge: [],
     dinge: DINGE.map((d) => ({ nr: d.nr, x: d.x, z: d.z, lage: 'steht', von: { x: d.x, z: d.z }, seit: 0 })),
+    streiche: [],
     krater: [],
     spuren: Array.from({ length: SPUR.plaetze }, () => null),
     ergebnis: null,
@@ -56,7 +57,7 @@ export function loesen(f: Mensch): void {
   f.tutAn = null;
   f.knack = null;
   if (f.hochzug || f.klettert || f.gang) fallenLassen(f);
-  else if (f.zustand === 'knackt' || f.schlupf) f.zustand = 'steht';
+  else if (f.zustand === 'knackt' || f.zustand === 'sabotiert' || f.schlupf) f.zustand = 'steht';
   f.schlupf = null;
 }
 

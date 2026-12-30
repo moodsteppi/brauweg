@@ -9,7 +9,7 @@ import { untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { AusgangArt, DurchgangArt, DurchgangZustand, Mensch, MenschSicht, Punkt3, Sicht, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { zappeltakt } from '@brauweg/schuhkarton-kern/jagd/tun';
 import { versetze } from '@brauweg/schuhkarton-kern/jagd/welt';
-import { PANNE, TRAGEN } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { PANNE, STREICH as STREICHABLAUF, TAKT, TRAGEN } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { describe, expect, it } from 'vitest';
 
 import { zufallAus } from '../../klang/schicht';
@@ -25,14 +25,14 @@ const blick = (r: Runde, f: Mensch): { sicht: Sicht; ich: MenschSicht } => {
 const tatVon = (r: Runde, f: Mensch) => { const { sicht, ich } = blick(r, f); return wasTutTun(sicht, ich); };
 const sagt = (r: Runde, f: Mensch): TatArt => tatVon(r, f).art;
 
-const STREICHTAT: Partial<Record<SpielArt, TatArt>> = { schalter: 'licht', teller: 'klirren', rohr: 'hahn' };
+const STREICHTAT: Partial<Record<SpielArt, TatArt>> = { schalter: 'auto', teller: 'domino', rohr: 'laser' };
 /** Drückt einmal und liest ab, was dabei geschehen ist, in denselben Worten wie der Knopf. */
 function druecke(r: Runde, f: Mensch): TatArt {
-  const drin = (): number => r.welt.durchgaenge.filter((d) => d.drin).length, vorher = { gang: f.gang, zustand: f.zustand, unten: untenDrin(f.y), drin: drin() }, pannen = r.welt.alien.pannen.length;
+  const drin = (): number => r.welt.durchgaenge.filter((d) => d.drin).length, vorher = { gang: f.gang, zustand: f.zustand, unten: untenDrin(f.y), drin: drin() };
   r.handeln(f.sitz, { art: 'tun' });
   if (drin() > vorher.drin) return 'ansetzen';
   if (f.gang && f.gang !== vorher.gang) return vorher.unten ? 'hinauf' : DURCHGAENGE[f.gang.nr]!.art as TatArt;
-  if (r.welt.alien.pannen.length > pannen) return STREICHTAT[r.welt.alien.pannen.at(-1)!.spiel]!;
+  if (f.zustand === 'sabotiert' && vorher.zustand !== 'sabotiert') return STREICHTAT[STREICHE[r.welt.streiche.at(-1)!.nr]!.spiel]!;
   if (f.zustand === vorher.zustand) return 'nichts';
   return f.zustand === 'knackt' ? 'knacken' : 'nichts';
 }
@@ -95,10 +95,10 @@ describe('Ein Druck tut, was auf dem Knopf steht', () => {
     ]),
     ['leiter', 'steht immer offen, gleich welcher Weg gilt', (s) => { s.amKartonweg(KARTONWEGE[0]!.nr, KARTONWEGE[0]!.nr); versetze(s.f, LEITER.a); }],
     ['nichts', 'von außen führt sie nicht hinein', (s) => versetze(s.f, LEITER.b)],
-    ...(['licht', 'klirren', 'hahn'] as const).flatMap((tat, nr): [TatArt, string, (s: Szene) => void][] => {
+    ...(['auto', 'domino', 'laser'] as const).flatMap((tat, nr): [TatArt, string, (s: Szene) => void][] => {
       const am = (s: Szene): void => { versetze(s.f, { x: STREICHE[nr]!.x, y: 0, z: STREICHE[nr]!.z }); s.welt.alien.pflicht = null; s.welt.zeit = 2 * PANNE.ruhe; };
       return [
-        [tat, 'ein Streich', am],
+        [tat, 'eine Sabotage', am],
         ['nichts', `${tat}, aber das ist schon kaputt`, (s) => { am(s); s.welt.alien.pannen.push({ spiel: STREICHE[nr]!.spiel, seit: 0 }); }],
       ];
     }),
@@ -112,6 +112,13 @@ describe('Ein Druck tut, was auf dem Knopf steht', () => {
     const s = szene();
     s.vor('klappe', 'offen'); beginneGang(s.f, 2, false); expect(hatKnopf(sagt(s.r, s.f))).toBe(false);
     s.vor('klappe', 'offen'); s.f.y = 0.9; s.f.amBoden = false; expect(sagt(s.r, s.f)).toBe('nichts');
+  });
+  it('mit beiden Händen an der Maschine gibt es keinen Knopf, bis sie losgeht', () => {
+    const s = szene(), e = STREICHE[0]!;
+    versetze(s.f, { x: e.x, y: 0, z: e.z }); s.welt.alien.pflicht = null; s.welt.zeit = 2 * PANNE.ruhe; druecke(s.r, s.f);
+    expect(sagt(s.r, s.f)).toBe('unterwegs');
+    for (let i = 0; i <= STREICHABLAUF.ablauf[0]!.los * TAKT; i++) s.r.schritt();
+    expect([s.f.zustand, sagt(s.r, s.f)]).toEqual(['steht', 'nichts']);
   });
   it('auf der Leiter zieht man wie an einer Hecke, bis man oben ist; danach gibt es nichts mehr zu drücken', () => {
     const s = szene(), arten: string[] = [];

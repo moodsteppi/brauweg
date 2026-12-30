@@ -6,7 +6,7 @@
  * nach der Rückkehr ein Bild von vor zehn Sekunden in das neue, und eine Figur blitzte dort auf, wo sie längst nicht mehr ist.
  */
 import type {
-  Aktion, EreignisSicht, KnackZug, Punkt, Punkt3, Sicht, SpielArt, SpielZug,
+  Aktion, Eingabe, EreignisSicht, KnackZug, Punkt, Punkt3, Sicht, SpielArt, SpielZug,
 } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { DURCHGAENGE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import type { Vorfall } from '@brauweg/schuhkarton-kern/jagd/bewegung';
@@ -75,6 +75,13 @@ export class Spielablauf {
   /** Jede neue Sicht einmal, für das Minispiel des Alien. */
   beiSicht: ((s: Sicht) => void) | null = null;
 
+  /**
+   * Läuft gerade der Film der eigenen Sabotage (sabotagefilm.ts)? Setzt die Szene. Wer den Stick dabei nur noch hält, bleibt solange stehen, statt blind loszulaufen; wer ihn loslässt und neu
+   * drückt oder springt, will weg: Dann ruft das `beiAufbruch`, und der Film ist aus.
+   */
+  filmt = false;
+  beiAufbruch: (() => void) | null = null;
+  private losgelassen = false;
   private readonly uhr = new Zeitabgleich();
   private gedrueckt = false;
   private gemerkt = false;
@@ -219,7 +226,7 @@ export class Spielablauf {
       eigen = this.vorhersage.bild(dt, () => {
         const springen = this.gedrueckt || this.gemerkt, zieht = this.gezogen;
         this.gemerkt = this.gezogen = false;
-        return { ...this.richtung(), springen, zieht };
+        return this.imFilm({ ...this.richtung(), springen, zieht });
       }, m, this.senden, (v) => this.meldeVorfall(v, neu));
     } else if (!fort) {
       const a = b.von.alien, n = b.bis.alien;
@@ -230,6 +237,14 @@ export class Spielablauf {
     const frisch = this.frisch;
     this.frisch = false;
     return { ...b, neu, eigen, hand, fort, frisch };
+  }
+
+  private imFilm(e: Eingabe): Eingabe {
+    if (!this.filmt) { this.losgelassen = false; return e; }
+    if (e.x === 0 && e.z === 0 && !e.springen) { this.losgelassen = true; return e; }
+    if (!this.losgelassen) return { ...e, x: 0, z: 0, springen: false };
+    this.beiAufbruch?.();
+    return e;
   }
 
   private ich() { const s = this.sicht; return s?.menschen.find((m) => m.id === s.ich.mensch) ?? null; }

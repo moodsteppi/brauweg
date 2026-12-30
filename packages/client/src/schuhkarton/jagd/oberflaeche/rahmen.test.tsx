@@ -132,7 +132,7 @@ describe('Ergebnis', () => {
   it('gewinnt das Alien, steht bei jedem, wo er zuletzt war', () => {
     render(<Ergebnis sicht={ende('alien')} gastgeber={null} onNochmal={() => undefined} onVerlassen={() => undefined} />);
     screen.getByText('Verloren'); screen.getByText('Die Zeit ist um.');
-    expect(screen.getAllByRole('listitem').map((e) => e.textContent).slice(0, 4)).toEqual(['KarlaAlien', 'MiaHaustier', 'Olenoch im Haus', 'Fritziim Schuhkarton']);
+    expect(screen.getAllByRole('listitem').map((e) => e.textContent).slice(0, 4)).toEqual(['KarlaAlien', 'Miaim Glas', 'Olenoch im Haus', 'Fritziim Schuhkarton']);
   });
   it('ging es nicht für alle gleich aus, steht die Zahl da; die Mehrheit gewinnt, auch für den, der es nicht geschafft hat', () => {
     for (const [frei, von, grund, rolle, titel, wie, satz] of [

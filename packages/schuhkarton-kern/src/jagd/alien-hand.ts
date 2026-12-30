@@ -21,7 +21,7 @@
  * Zahlen: ALIEN, DINGWERTE, PANNE.
  */
 import { DINGE, DINGMASS, INNEN, PAPPE, amHohenVorbei, bisKarton, bremst, dingUnter, freieSicht, imKarton, istFrei, klemme, kreisGegen, obersteFlaeche } from './arena.js';
-import { wirdGefuehrt } from './bewegung.js';
+import { unerreichbar } from './bewegung.js';
 import { HINDERNISSE } from './grund.js';
 import { dingweise, hebe, stelleAb, wehe } from './dinge.js';
 import { istWeg, siehtMensch } from './sicht.js';
@@ -78,7 +78,7 @@ const imHaus = ({ x, z }: Punkt): Punkt => ({ x: klemme(x, INNEN.x0, INNEN.x1), 
 
 /** Wer sich versteckt, den darf auch das Zielen nicht verraten; deshalb fragen Zielen und Zupacken dasselbe. */
 const greifbar = (welt: Welt, f: Mensch): boolean =>
-  f.ort === 'haus' && !imKarton(f) && !wirdGefuehrt(f) && !f.verdeckt && welt.zeit >= f.unangreifbarBis;
+  f.ort === 'haus' && !imKarton(f) && !unerreichbar(f) && !f.verdeckt && welt.zeit >= f.unangreifbarBis;
 
 /** Der nächste greifbare Mensch, dessen Mitte höchstens `weite` von `p` weg ist. */
 function naechster(welt: Welt, p: Punkt, weite: number, passt: (f: Mensch) => boolean = () => true): Mensch | null {

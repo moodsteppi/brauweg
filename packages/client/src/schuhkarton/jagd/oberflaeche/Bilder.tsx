@@ -81,8 +81,12 @@ const PANNE: Record<SpielArt, ReactNode> = {
   schalter: <><rect x="9" y="3" width="30" height="42" rx="5" fill={creme} /><rect x="17" y="11" width="14" height="26" rx="7" fill={LOCH} /><circle cx="24" cy="30" r="7" fill={terrakotta} /></>,
   lampe: <><path d="M14 4h20l7 18H7Z" fill={senf} /><path d="M24 22v18M14 44h20" strokeWidth="6" /><path d="M24 29l-6 5m13-20-5-6-4 8 6 4" stroke={FARBE.tinte} /><path d="M40 28l5 4M40 36h6" stroke={terrakotta} strokeWidth="4" /></>,
 };
-/** Ein Streich zeigt, was danach kaputt ist. */
-const STREICH: Partial<Record<Bildart, ReactNode>> = { licht: PANNE.schalter, klirren: PANNE.teller, hahn: PANNE.rohr };
+/** Womit man sabotiert: das Aufziehauto, die Dominosteine, die Laserpistole. */
+const STREICH: Partial<Record<Bildart, ReactNode>> = {
+  auto: <><path d="M9 22V11M3 6h12v5H3Z" fill={senf} /><path d="M3 34v-9l9-3 5-9h14l7 9 7 2v10Z" fill={terrakotta} /><path d="M19 22l2-5h7l4 5Z" fill={GLAS} /><circle cx="14" cy="36" r="6.5" fill={LOCH} /><circle cx="35" cy="36" r="6.5" fill={LOCH} /></>,
+  domino: <><path d="M3 43h42" strokeWidth="5" /><path d="M35 8h9v34h-9Z" fill={creme} /><path d="m21 14 9-3 9 29-9 3Z" fill={creme} transform="rotate(-2 30 28)" /><path d="m5 22 7-6 19 23-7 5Z" fill={creme} /><path d="M39.5 17v.1M39.5 32v.1M28 21v.1M32 33v.1M13 23v.1M22 34v.1" strokeWidth="5" /></>,
+  laser: <><path d="M31 15h16" stroke={FARBE.tinte} strokeWidth="10" /><path d="M31 15h16" stroke="#ff5fc8" strokeWidth="5" /><path d="M3 9h22l7 3v7l-7 3H15l-3 5h-3l-4-5H3Z" fill={pflaume} /><path d="M7 21h10l-3 22H4Z" fill={pflaume} /><path d="M17 24c6 0 6 8-1 8" fill="none" /><path d="M12 9V4h8v5" fill={senf} /></>,
+};
 /** Dieselben Zeichnungen als Gruppe, für die großen Bilder in Anleitung und Übung. (x, y) ist die Mitte, 48 breit. */
 const Gruppe = ({ x, y, s = 1, children }: { x: number; y: number; s?: number; children: ReactNode }): ReactNode => (
   <g transform={`translate(${x} ${y}) scale(${s}) translate(-24 -24)`} fill="none" stroke={FARBE.tinte} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">{children}</g>
@@ -101,12 +105,12 @@ export const Fragebild = (): ReactNode => <Bild><path d="M14 15a10 9 0 1 1 15 8c
 export const Kartonbild = (): ReactNode => <Bild><path d="M4 18 13 7h22l9 11Z" fill={LOCH} /><path d="M4 18h40v24H4Z" fill={PAPPE} /><path d="M4 26h40" /><path d="M20 34h8" strokeWidth="5" /></Bild>;
 /** Draußen im Garten. */
 export const Rausbild = (): ReactNode => <Bild><circle cx="37" cy="11" r="7" fill={senf} /><path d="M3 43q18-15 42-4v4Z" fill={blattgruen} /><Kerl x={19} y={15} /></Bild>;
-/** Ein Halsband mit Pfote: Das Alien hat ihn behalten. */
-export const Haustierbild = (): ReactNode => (
+/** Im Einmachglas mit Deckel: Das Alien hat ihn behalten. */
+export const Glasbild = (): ReactNode => (
   <Bild>
-    <ellipse cx="24" cy="13" rx="20" ry="9" fill="none" stroke={FARBE.tinte} strokeWidth="10" /><ellipse cx="24" cy="13" rx="20" ry="9" fill="none" stroke={terrakotta} strokeWidth="5" />
-    <circle cx="24" cy="33" r="13" fill={senf} />
-    <path d="M24 36v.1" strokeWidth="9" /><path d="M17 30v.1M22 26v.1M27 26v.1M31 30v.1" strokeWidth="5" />
+    <path d="M12 12h24l4 6v23q0 4-4 4H12q-4 0-4-4V18Z" fill={GLAS} />
+    <path d="M17 45V34a7 7 0 0 1 14 0v11Z" fill={blaugrau} /><circle cx="24" cy="25" r="6" fill={creme} />
+    <path d="M9 3h30v9H9Z" fill={terrakotta} /><path d="M17 7.5v.1M24 7.5v.1M31 7.5v.1" strokeWidth="4" /><path d="M13 21v14" stroke={creme} strokeWidth="3.5" />
   </Bild>
 );
 /** Der goldene Schlüssel, wie er über den Kästchen schwebt. */

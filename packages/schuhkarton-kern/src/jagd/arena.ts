@@ -340,10 +340,44 @@ export const STATIONEN: Readonly<Record<SpielArt, Punkt>> = {
   rohr: { x: 61.0, z: 36.0 }, muell: { x: 46.2, z: 27.4 }, katze: { x: 30.0, z: 16.4 }, teller: { x: 22.4, z: 27.0 }, buecher: { x: 40.4, z: 6.4 }, lampe: { x: 61.0, z: 11.4 },
   schalter: { x: 31.0, z: 4.2 },
 };
-/** Hier können die Menschen selbst etwas anstellen (streich.ts), in drei verschiedenen Zimmern: Schnur am Lichtschalter, Schnur am Tellerregal, Hahn unter der Spüle. */
-export const STREICHE: readonly (Punkt & { nr: number; spiel: SpielArt })[] = [
-  { nr: 0, spiel: 'schalter', x: 31.4, z: 0.9 }, { nr: 1, spiel: 'teller', x: 19.8, z: 24.7 }, { nr: 2, spiel: 'rohr', x: 62.9, z: 34.6 },
+/**
+ * Womit die Menschen selbst etwas anstellen (streich.ts), in drei verschiedenen Zimmern. Vorn ist überall, wohin es losgeht.
+ *   auto    Ein Aufziehauto fährt von `z` nach Norden über die Rampe (ein Lineal auf Radiergummis) und mitten in den Lichtschalter an der Wand; dort bleibt es liegen.
+ *   domino  Fünf Dominosteine in einer Reihe, jeder größer als der davor. Der letzte kracht in das Tellerregal. `z` ist die Kante, über die ein Stein kippt.
+ *   laser   Die Laserpistole des Alien steht auf ihrem Griff und zielt unter dem Esstisch hindurch auf das Rohr im Spülenschrank. `x` von hinten bis zur Mündung.
+ */
+export const MASCHINEN = {
+  auto: { x: 31.9, z: 10.2, b: 1.05, t: 1.7, h: 1.0, rampe: { b: 0.9, von: 6.7, bis: 4.9, hoch: 0.72 }, schalter: { x: 31.4, y: 1.5, z: 0.32 }, wrack: { x: 31.55, z: 0.95 } },
+  domino: {
+    x: 19.45, steine: [
+      { h: 1.5, b: 0.56, t: 0.23, z: 29.51 }, { h: 2.1, b: 0.78, t: 0.32, z: 28.79 }, { h: 2.8, b: 1.04, t: 0.42, z: 27.97 }, { h: 3.6, b: 1.33, t: 0.54, z: 27.03 }, { h: 4.6, b: 1.7, t: 0.69, z: 25.94 },
+    ], brett: { y: 3.9, z: 24.1 },
+  },
+  laser: { z: 36, von: 39.9, bis: 44.7, unten: 1.9, oben: 2.95, dick: 0.9, griff: { x: 40.95, b: 0.9, t: 0.6 }, abzug: { x: 41.85, y: 0.8 }, stuetze: { x: 43.9, b: 0.35, t: 1.1 }, muendung: { x: 44.7, y: 2.45 }, ziel: { x: 63.44, y: 2.45 } },
+} as const;
+/** Wo man für jede steht und wohin man dabei schaut (Bogenmaß wie Lauffigur.winkel): hinter dem Schlüssel des Autos, hinter dem ersten Stein, neben dem Abzug. */
+export const STREICHE: readonly (Punkt & { nr: number; spiel: SpielArt; winkel: number })[] = [
+  { nr: 0, spiel: 'schalter', x: MASCHINEN.auto.x, z: 11.56, winkel: Math.PI }, { nr: 1, spiel: 'teller', x: MASCHINEN.domino.x, z: 30.06, winkel: Math.PI },
+  { nr: 2, spiel: 'rohr', x: 41.4, z: 36.66, winkel: Math.PI / 2 },
 ];
+/** Alles davon, was stehen bleibt. Oben hält sich niemand: Von einem Dominostein fiele man in die Lücke dahinter. Auch umgekippt lehnen sie noch auf denselben Füßen. */
+export const MASCHINENTEILE: readonly Flaeche[] = (() => {
+  const { auto: { x, rampe }, domino, laser: l } = MASCHINEN, stufen = 4, tief = (rampe.von - rampe.bis) / stufen;
+  return [
+    ...domino.steine.map((s, i): Flaeche => ({ id: `domino-${i}`, x: domino.x, z: s.z + s.t / 2, b: s.b, t: s.t, y: s.h, dicke: s.h, spitz: true })),
+    // Die Rampe sind vier niedrige Stufen: Man läuft einfach hinauf.
+    ...Array.from({ length: stufen }, (_, i): Flaeche => { const hoch = (rampe.hoch * (i + 0.5)) / stufen; return { id: `rampe-${i}`, x, z: rampe.von - (i + 0.5) * tief, b: rampe.b, t: tief, y: hoch, dicke: hoch }; }),
+    { id: 'laser-griff', x: l.griff.x, z: l.z, b: l.griff.b, t: l.griff.t, y: l.unten, dicke: l.unten, spitz: true },
+    { id: 'laser-stuetze', x: l.stuetze.x, z: l.z, b: l.stuetze.b, t: l.stuetze.t, y: l.unten, dicke: l.unten, spitz: true },
+    { id: 'laser-lauf', ...von(l.von, l.bis, l.z - l.dick / 2, l.z + l.dick / 2), y: l.oben, dicke: l.oben - l.unten, spitz: true },
+  ];
+})();
+/** Das Auto steht erst da, ist unterwegs gar nicht im Weg und liegt danach unter dem Schalter an der Wand. */
+export function autoFlaeche(streiche: Hausstand['streiche']): Flaeche[] {
+  const stufe = streiche?.find((s) => STREICHE[s.nr]!.spiel === 'schalter')?.stufe, { x, z, b, t, h, wrack } = MASCHINEN.auto;
+  if (stufe === 'laeuft') return [];
+  return [stufe === 'vorbei' ? { id: 'auto', x: wrack.x, z: wrack.z, b: 1.3, t: 2 * wrack.z, y: h, dicke: h } : { id: 'auto', x, z, b, t, y: h, dicke: h }];
+}
 
 export const KASTENMASS = { b: 0.9, t: 0.7, h: 0.5 } as const;
 /** Kästchen mit Schloss, übers ganze Haus verteilt. Welche diese Runde einen Schlüssel haben, würfelt kasten.ts; die anderen stehen offen da. */
@@ -356,7 +390,7 @@ export const KAESTEN: readonly (Punkt3 & { nr: number })[] = [
 
 /** Alles, was die ganze Runde bleibt, wo es ist. Was beweglich ist, legt festmacher() dazu. */
 export const FEST: readonly Flaeche[] = [
-  BODEN, ...MAUERN, ...KARTONWAENDE, ...MOEBEL, ...HOCHPLATTEN, ...AUSSENWAENDE, ...HINDERNISSE,
+  BODEN, ...MAUERN, ...KARTONWAENDE, ...MOEBEL, ...HOCHPLATTEN, ...MASCHINENTEILE, ...AUSSENWAENDE, ...HINDERNISSE,
   // Über einem Mauseloch geht die Mauer weiter: Wer darin springt, stößt sich den Kopf.
   ...MAUSELOECHER.map((l, i): Flaeche => ({ id: `sturz-${i}`, ...laengs(l.achse, MAUER[l.achse], MAUER.dicke, [l.von, l.bis]), y: MAUER.hoehe, dicke: MAUER.hoehe - LOCHHOEHE })),
   SCHRANKSTURZ,
@@ -399,16 +433,16 @@ const ding = (art: DingArt, x: number, z: number): Omit<Ding, 'nr'> => ({ art, x
 /** Wo die Dinge am Anfang stehen. Von jeder freien Stelle aus ist eines höchstens VERSTECKWEITE entfernt; das prüft jagd-arena.test.ts. */
 export const DINGE: readonly Ding[] = [
   // Wohnzimmer
-  ding('kissen', 10.3, 29.9), ding('pantoffel', 2.4, 26.8), ding('zeitung', 2.4, 36.2), ding('socke', 5.6, 41.0), ding('schuh', 19.0, 28.6), ding('tablett', 12.0, 38.6),
+  ding('kissen', 10.3, 29.9), ding('pantoffel', 2.4, 26.8), ding('zeitung', 2.4, 36.2), ding('socke', 5.6, 41.0), ding('tasse', 17.3, 29.1), ding('tablett', 12.0, 38.6),
   ding('buch', 5.6, 33.0), ding('klorolle', 16.2, 33.0), ding('tasse', 14.8, 41.0), ding('papier', 20.6, 40.0), ding('hocker', 15.8, 38.4), ding('busch', 22.6, 28.4),
-  ding('tasse', 32.0, 30.6), ding('zeitung', 28.4, 25.6), ding('pantoffel', 31.0, 40.4), ding('kissen', 14.6, 28.9), ding('muetze', 30.7, 43.7), ding('karton', 2.6, 44.5),
+  ding('tasse', 32.0, 30.6), ding('zeitung', 28.4, 25.6), ding('pantoffel', 31.0, 40.4), ding('schuh', 14.0, 28.9), ding('muetze', 30.7, 43.7), ding('karton', 2.6, 44.5),
   // Küche
   ding('tasse', 37.6, 30.6), ding('zeitung', 40.0, 41.4), ding('schachtel', 43.6, 26.0), ding('topf', 37.6, 35.0), ding('karton', 47.0, 44.0), ding('busch', 46.6, 35.4),
   ding('kissen', 49.6, 30.4), ding('bank', 55.6, 33.5), ding('papier', 55.2, 39.0), ding('schachtel', 51.0, 26.4), ding('hocker', 61.4, 32.9), ding('topf', 61.7, 43.4), ding('tasse', 61.0, 37.0),
   ding('klorolle', 56.6, 43.6), ding('tasche', 61.8, 27.3), ding('papier', 42.6, 32.6),
   // Schlafzimmer
   ding('schuh', 20.4, 9.6), ding('pantoffel', 13.9, 5.6), ding('pantoffel', 8.4, 15.4), ding('buch', 5.4, 20.2), ding('socke', 11.6, 20.6), ding('korb', 18.4, 17.9),
-  ding('socke', 24.8, 15.7), ding('tasse', 25.6, 8.6), ding('hocker', 28.6, 9.6), ding('muetze', 28.7, 2.0), ding('kissen', 27.6, 20.2), ding('zeitung', 31.0, 16.4), ding('papier', 15.6, 13.6),
+  ding('socke', 24.8, 15.7), ding('tasse', 25.6, 8.6), ding('hocker', 28.6, 9.6), ding('pantoffel', 28.7, 2.0), ding('kissen', 27.6, 20.2), ding('zeitung', 31.0, 16.4), ding('papier', 15.6, 13.6),
   // Flur: Hier ziehen sie die Schuhe aus.
   ding('stiefel', 37.2, 6.4), ding('schuh', 42.6, 6.8), ding('bank', 43.0, 12.8), ding('busch', 37.0, 17.6), ding('zeitung', 41.0, 20.8), ding('schuh', 48.6, 15.6),
   ding('pantoffel', 53.6, 9.6), ding('stiefel', 54.4, 5.6), ding('karton', 53.2, 18.4), ding('schuh', 61.6, 4.4), ding('tasche', 60.0, 8.4), ding('muetze', 58.4, 11.4), ding('pantoffel', 59.4, 16.4),
@@ -432,19 +466,20 @@ export function dingBeine(nr: number, ort: Punkt): Flaeche[] {
 }
 
 /**
- * Woran man gerade stößt: das Feste und die Dinge auf Beinen, die stehen. Was in der Hand hängt, fliegt oder
+ * Woran man gerade stößt: das Feste, das Aufziehauto und die Dinge auf Beinen, die stehen. Was in der Hand hängt, fliegt oder
  * in Trümmern liegt, stößt niemanden, und in Schuhe und Kartons schlüpft man hinein.
  *
  * Liefert dieselbe Liste, solange sich nichts bewegt hat: Sie wird in jedem Takt und vom Gerät je Bild gebraucht. Jede Runde und jedes
  * Gerät macht sich seinen eigenen Rechner, sonst rührten zwei Runden in derselben Liste.
  */
 export function festmacher(): (stand: Hausstand) => readonly Flaeche[] {
-  let da = '', liste: readonly Flaeche[] = FEST;
-  return ({ dinge }) => {
-    const stehend = dinge.filter((d) => d.lage === 'steht' && DINGMASS[DINGE[d.nr]!.art].beine), jetzt = stehend.map((d) => `${d.nr}:${d.x}:${d.z}`).join(' ');
+  let da: string | null = null, liste: readonly Flaeche[] = FEST;
+  return ({ dinge, streiche }) => {
+    const stehend = dinge.filter((d) => d.lage === 'steht' && DINGMASS[DINGE[d.nr]!.art].beine), auto = autoFlaeche(streiche);
+    const jetzt = `${auto[0]?.z ?? ''} ${stehend.map((d) => `${d.nr}:${d.x}:${d.z}`).join(' ')}`;
     if (jetzt === da) return liste;
     da = jetzt;
-    return liste = [...FEST, ...stehend.flatMap((d) => [dingFlaeche(d.nr, d), ...dingBeine(d.nr, d)])];
+    return liste = [...FEST, ...auto, ...stehend.flatMap((d) => [dingFlaeche(d.nr, d), ...dingBeine(d.nr, d)])];
   };
 }
 
@@ -467,6 +502,8 @@ export function dingUnter(x: number, z: number, dinge: readonly DingStand[], dan
   return bestes;
 }
 
+/** Hier fährt das Auto entlang: Darauf stellt das Alien nichts ab. */
+const AUTOSTRECKE: Rechteck = von(MASCHINEN.auto.x - 0.7, MASCHINEN.auto.x + 0.7, 0, STREICHE[0]!.z + 0.4);
 /** Berühren sich zwei Grundrisse, wenn dazwischen `luft` frei bleiben soll? Rundes zählt hier als sein Viereck, das ist nie zu knapp. */
 const zuNah = (a: Rechteck, b: Rechteck, luft: number): boolean => Math.abs(a.x - b.x) < (a.b + b.b) / 2 + luft && Math.abs(a.z - b.z) < (a.t + b.t) / 2 + luft;
 /** Eine Figur passt gerade noch vorbei. */
@@ -483,7 +520,7 @@ export function dingPasst(nr: number, ort: Punkt, dinge: readonly DingStand[], l
   const m = DINGMASS[DINGE[nr]!.art], f = dingFlaeche(nr, ort), luft = m.beine ? GASSE : 0.05;
   if (f.x - f.b / 2 < INNEN.x0 + luft || f.x + f.b / 2 > INNEN.x1 - luft || f.z - f.t / 2 < INNEN.z0 + luft || f.z + f.t / 2 > INNEN.z1 - luft) return false;
   if (zuNah(f, von(KARTON.x0, KARTON.x1, KARTON.z0, KARTON.z1), luft)) return false;
-  if (FEST.some((k) => k !== BODEN && unterkante(k) < m.h && zuNah(f, k, luft))) return false;
+  if (FEST.some((k) => k !== BODEN && unterkante(k) < m.h && zuNah(f, k, luft)) || zuNah(f, AUTOSTRECKE, 0)) return false;
   if (dinge.some((d) => d.nr !== nr && (d.lage === 'steht' || d.lage === 'fliegt') && zuNah(f, dingFlaeche(d.nr, d), m.beine && DINGMASS[DINGE[d.nr]!.art].beine ? GASSE : 0.1))) return false;
   if (FREIHALTEN.some((e) => zuNah(f, { x: e.x, z: e.z, b: 0, t: 0 }, VORPLATZ))) return false;
   return !leute.some((p) => zuNah(f, { x: p.x, z: p.z, b: 2 * MENSCH.radius, t: 2 * MENSCH.radius }, 0));

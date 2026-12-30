@@ -121,10 +121,12 @@ export interface Einschlag { ort: Punkt3; umkreis: number; bruch: readonly DingA
 
 export interface Wirkungsmodell extends Modell {
   einschlag(e: Einschlag): void;
-  /** Ein Fuß oder ein schweres Möbel setzt auf. `staerke` 0 bis 1. */
-  staub(ort: Punkt3, staerke: number): void;
+  /** Ein Fuß oder ein schweres Möbel setzt auf. `staerke` 0 bis 1. `klein`: So viel kleiner sind die Wölkchen, wenn die Kamera dicht davor steht. */
+  staub(ort: Punkt3, staerke: number, klein?: number): void;
   /** Jemand schlüpft hier in ein Ding dieser Art oder heraus: Aus dem Busch fliegen Blätter, aus dem Haufen Papier. Von Möbeln löst sich nichts. */
   geraschel(ort: Punkt, art: DingArt): void;
+  /** Funken, Wassertropfen oder Scherben in diesen Farben. `wucht`: 1 = wie bei einem Faustschlag. */
+  spritzt(ort: Punkt3, was: { zahl: number; farben: readonly string[]; wucht: number; gross: number }): void;
   /** Alles Laufende vergessen, etwa beim Beginn einer Runde. */
   neu(): void;
 }
@@ -282,9 +284,12 @@ export function baueWirkung({ guete }: Bauart): Wirkungsmodell {
       const toene = SPLITTER[art], n = Math.round((GERASCHEL[art] ?? 0) * (fein ? 1 : 0.6));
       for (let i = 0; i < n; i++) stueck({ x, y: 0.5, z }, toene[i % toene.length]!, zufall(0.14, 0.26), 0.3);
     },
-    staub(ort, staerke) {
+    spritzt(ort, { zahl, farben, wucht, gross }) {
+      for (let i = 0, n = Math.round(zahl * (fein ? 1 : 0.6)); i < n; i++) stueck({ x: ort.x, y: Math.max(0, ort.y - 0.7), z: ort.z }, farben[i % farben.length]!, gross * zufall(0.8, 1.3), wucht);
+    },
+    staub(ort, staerke, klein = 1) {
       const n = Math.round((fein ? 8 : 5) * (0.5 + 0.5 * staerke));
-      for (let i = 0; i < n; i++) wolke(ort, ((i + zufall(-0.3, 0.3)) / n) * Math.PI * 2, 1.2 + 0.4 * staerke, zufall(4, 7) * (0.6 + 0.5 * staerke), zufall(0.3, 0.9), zufall(0.32, 0.6) * (0.7 + 0.5 * staerke), zufall(0.45, 0.75), i % 3 ? FARBE.papier : FARBE.creme);
+      for (let i = 0; i < n; i++) wolke(ort, ((i + zufall(-0.3, 0.3)) / n) * Math.PI * 2, (1.2 + 0.4 * staerke) * klein, zufall(4, 7) * (0.6 + 0.5 * staerke) * klein, zufall(0.3, 0.9), zufall(0.32, 0.6) * (0.7 + 0.5 * staerke) * klein, zufall(0.45, 0.75), i % 3 ? FARBE.papier : FARBE.creme);
     },
     neu() {
       wellen.length = 0;

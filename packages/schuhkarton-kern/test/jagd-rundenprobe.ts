@@ -82,7 +82,7 @@ function pruefeMenschen(r: Runde, vorher: readonly Flaeche[], fest: readonly Fla
     // Hinaus in den Garten und hinunter in die Tunnel geht es nur durch einen Durchgang, in eine Wand oder in die Erde nie.
     const fehler = fehlerhaft(f, [], vorher);
     assert.equal(fehler, null, `${wo}: Mensch ${f.id} ${fehler}`);
-    if (r.welt.takt % 60 === f.id * 20 && !f.gang && !f.hochzug) assert.ok(kommtWeg(f, fest, r.welt.dinge), `${wo}: Mensch ${f.id} sitzt fest bei ${f.x} ${f.y} ${f.z}`);
+    if (r.welt.takt % 60 === f.id * 20 && !f.gang && !f.hochzug && f.liegt <= 0) assert.ok(kommtWeg(f, fest, r.welt.dinge), `${wo}: Mensch ${f.id} sitzt fest bei ${f.x} ${f.y} ${f.z}`);
   }
 }
 

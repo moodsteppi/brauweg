@@ -12,13 +12,13 @@
  *  - solange es weg ist (istWeg), nichts aus dem Haus außer, wer entkommt.
  * Was die Menschen nicht erfahren: welcher Ausgang diese Runde aufgeht und wo ein Werkzeug liegt, ehe einer von ihnen dort war (erkunden.ts), wie lange seine Pausen dauern, wie lange es noch wegbleibt und wie sein Minispiel steht.
  */
-import { DURCHGAENGE, KAESTEN, STATIONEN, drinnen, freieSicht, imKarton, istVerdeckt } from './arena.js';
+import { DURCHGAENGE, KAESTEN, STATIONEN, STREICHE, drinnen, freieSicht, imKarton, istVerdeckt } from './arena.js';
 import { lauffigurVon } from './bewegung.js';
 import { gedeckt } from './deckung.js';
 import type {
   Stelle,
   Alien, AlienGeste, AlienSicht, DingStand, DurchgangSicht, Ereignis, EreignisInhalt, EreignisSicht, KastenSicht, Knackaufgabe, KnackSicht, Mensch, MenschSicht, MenschStand, PflichtSicht,
-  Punkt, Punkt3, Rolle, Sicht, Sitz, Spielaufgabe, SpielSicht, Spur, Teilsicht, Welt, WerkzeugSicht,
+  Punkt, Punkt3, Rolle, Sicht, Sitz, Spielaufgabe, SpielSicht, Spur, StreichSicht, Teilsicht, Welt, WerkzeugSicht,
 } from './typen.js';
 import { fliegeOrt } from './spiele/fliege.js';
 import { hastJetzt } from './spiele/suppe.js';
@@ -172,6 +172,13 @@ function spurenSicht(welt: Welt, alien: boolean): (Spur | null)[] {
   return welt.spuren.map((s) => (s && siehtStelle(welt, s) ? s : null));
 }
 
+/** Wer gerade erst ansetzt, den verrät nur das Licht des Alien. Danach ist die Maschine für jeden zu sehen, aber wer es war, noch immer nicht. */
+const streicheSicht = (welt: Welt, alien: boolean): StreichSicht[] => welt.streiche.flatMap((s): StreichSicht[] => {
+  const da = { nr: s.nr, stufe: s.stufe, seit: r3(s.seit), mensch: s.mensch };
+  if (!alien || (s.stufe !== 'vorbei' && siehtStelle(welt, STREICHE[s.nr]!))) return [da];
+  return s.stufe === 'setztAn' ? [] : [{ ...da, mensch: null }];
+});
+
 const s3 = ([x, y]: Stelle): Stelle => [r3(x), r3(y)];
 /** Die Aufgabe geht ganz ans Gerät, es rechnet damit voraus. Sie zu verbergen brächte nur dem etwas, der sein eigenes Spiel verdirbt. */
 function knackaufgabe(a: Knackaufgabe): Knackaufgabe {
@@ -241,6 +248,7 @@ export function baueSicht({ welt, sitze, sitz, ack, ereignisse, zusaetze }: Sich
     schluessel: { da: welt.schluessel.da, noetig: welt.schluessel.noetig },
     werkzeuge: werkzeugSicht(welt, alien),
     dinge: welt.dinge.map(dingSicht),
+    streiche: streicheSicht(welt, alien),
     krater: welt.krater.map((e) => ({ ...p3(e), um: r3(e.um) })),
     spuren: spurenSicht(welt, alien),
     alien: alienSicht(welt, alien),

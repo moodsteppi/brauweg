@@ -2,7 +2,7 @@
 import { Color, InstancedMesh, Matrix4, Mesh, PerspectiveCamera, SkinnedMesh, Vector3, type Bone, type LOD, type Object3D, type ShaderMaterial } from 'three';
 import { describe, expect, it } from 'vitest';
 
-import { ABLAGEN, DINGE, DINGMASS, DURCHGAENGE, HOCHPLATTEN, imKarton, INNEN, KAESTEN, KARTON, KARTONSACHEN, KARTONWAENDE, KARTONWEGE, KASTENMASS, LEITER, LOCHHOEHE, MAUER, MAUERN, MAUSELOECHER, MOEBEL, PAPPE, STATIONEN, TUEREN, type Durchbruch } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { ABLAGEN, DINGE, DINGMASS, DURCHGAENGE, HOCHPLATTEN, imKarton, INNEN, KAESTEN, KARTON, KARTONSACHEN, KARTONWAENDE, KARTONWEGE, KASTENMASS, LEITER, LOCHHOEHE, MAUER, MAUERN, MAUSELOECHER, MASCHINENTEILE, MOEBEL, PAPPE, STATIONEN, TUEREN, type Durchbruch } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { KRACHMACHER } from '@brauweg/schuhkarton-kern/jagd/krach';
 import { SKINS } from '@brauweg/schuhkarton-kern/jagd/skins';
 import { ROHRLOECHER, rohrDavor } from '@brauweg/schuhkarton-kern/jagd/rohre';
@@ -15,7 +15,7 @@ import { baueDinge, HEBEHOEHE, type Dingmodell } from './dinge';
 import { sichthoehe, TEPPICH } from './formen';
 import { baueHaus, SCHNITT, type Hausmodell } from './haus';
 import { KARTONSCHNITT } from './karton';
-import { KOERBCHEN } from './koerbchen';
+import { GLAS, glaslage, GLASPLATZ, GLASZEITEN } from './glaslage';
 import { ALLE_RAEUME, auskunft, Blickfeld } from './raumblick';
 import { baueSpuren } from './spuren';
 import { TRUEMMERHOEHE } from './truemmer';
@@ -118,10 +118,11 @@ describe('Das Haus', () => {
   });
 
   it('ringsum ist Garten, und an den Stationen liegt, was das Alien repariert', () => {
-    const h = hausFuer('mensch'), p = ecken(h).filter(ohneKrach);
+    // Ohne das Stück Rohr, das der Laser trifft: Es hängt am Rand der Station oben in der Leitung.
+    const h = hausFuer('mensch'), p = ecken(h, /^(?!sabotage-)/).filter(ohneKrach);
     expect(Math.min(...p.map((e) => e.x))).toBeLessThan(INNEN.x0 - 40);
-    // So flach, dass jeder darüberläuft. Die Platte des Riesentischs hängt hoch darüber.
-    const moebel = MOEBEL.map((m) => ueber(m, 0.55));
+    // So flach, dass jeder darüberläuft. Die Platte des Riesentischs hängt hoch darüber, und die Rampe des Aufziehautos kennt der Kern.
+    const moebel = [...MOEBEL, ...MASCHINENTEILE].map((m) => ueber(m, 0.55));
     for (const art of ['kabel', 'socken', 'rohr', 'muell', 'katze', 'teller', 'buecher', 'lampe', 'schalter'] as const) {
       const s = STATIONEN[art], da = p.filter((e) => Math.hypot(e.x - s.x, e.z - s.z) < 2.1 && e.y > 0.005 && e.y < 5 && [...KAESTEN, ...LOECHER].every((k) => Math.hypot(e.x - k.x, e.z - k.z) > 1.1) && !moebel.some((m) => m(e)));
       expect(da.length, art).toBeGreaterThan(20);
@@ -274,7 +275,7 @@ describe('Was der Schlag anrichtet', () => {
   it('jeder Krater ist eine Delle an seiner Stelle, wächst schnell und bleibt; alle zusammen kosten einen Aufruf', () => {
     const h = hausFuer('mensch'), l: Krater[] = Array.from({ length: 40 }, (_, i) => ({ x: 3 + i * 1.5, y: i % 5 === 0 ? 1.5 : 0, z: 27 + (i % 4), um: i }));
     let risse: InstancedMesh | null = null;
-    h.gruppe.traverse((o) => { if (o instanceof InstancedMesh) { expect(risse).toBeNull(); risse = o; } });
+    h.gruppe.traverse((o) => { if (o instanceof InstancedMesh && o.name === 'risse') { expect(risse).toBeNull(); risse = o; } });
     const wo = (i: number): number[] => { const m = new Matrix4(); risse!.getMatrixAt(i, m); return [m.elements[12]!, m.elements[14]!, m.elements[0]!]; };
     h.krater(l, 60);
     expect(risse!.count).toBe(40);
@@ -490,35 +491,50 @@ describe('Was Krach macht, was man anstellen kann und wer behalten wurde', () =>
     expect([da('krach'), da('krach-liegt')]).toEqual([true, false]);
     h.entsorgen();
   });
-  it('über einem Streich schwebt ein Pfeil, solange er geht, und nur für die Menschen', () => {
+  it('über einer Sabotage schwebt ein Pfeil, solange sie geht, und nur für die Menschen', () => {
     for (const rolle of ['mensch', 'alien'] as const) {
       const h = hausFuer(rolle), pfeil = (nr: number): number => ecken(h, new RegExp(`^streich-pfeil-${nr}$`)).length;
       expect([0, 1, 2].map(pfeil)).toEqual([0, 0, 0]);
-      h.streiche([{ nr: 0, bereit: true }, { nr: 1, bereit: false }, { nr: 2, bereit: true }]); laufe(h, 0.1);
+      h.sabotagen([{ nr: 0, bereit: true, t: null }, { nr: 1, bereit: false, t: null }, { nr: 2, bereit: true, t: null }], new Set(), 0.1); laufe(h, 0.1);
       expect([0, 1, 2].map((nr) => pfeil(nr) > 0), rolle).toEqual(rolle === 'mensch' ? [true, false, true] : [false, false, false]);
       h.entsorgen();
     }
   });
-  it('ein Körbchen steht auf dem Sofa, sobald jemand behalten wurde, seines und kein anderes, für beide Seiten', () => {
+  it('ein Einmachglas steht auf dem Couchtisch, sobald jemand behalten wurde, seines und kein anderes, für beide Seiten', () => {
     for (const rolle of ['mensch', 'alien'] as const) {
-      const h = hausFuer(rolle), korb = (id: number): number => ecken(h, new RegExp(`^korb-${id}$`)).length, sofa = MOEBEL.find((m) => m.art === 'riesensofa')!;
-      expect([0, 1, 2, 3, 4].map(korb)).toEqual([0, 0, 0, 0, 0]);
-      h.koerbchen([1]); laufe(h, 0.1);
-      expect([0, 1, 2, 3, 4].map((id) => korb(id) > 0), rolle).toEqual([false, true, false, false, false]);
-      for (const { x, y, z } of ecken(h, /^korb-1$/)) { expect(Math.abs(x - sofa.x)).toBeLessThan(sofa.b / 2); expect(Math.abs(z - sofa.z)).toBeLessThan(sofa.t / 2 + 0.1); expect(y).toBeGreaterThan(sofa.y - 0.1); }
+      const h = hausFuer(rolle), glas = (id: number): number => ecken(h, new RegExp(`^glas-${id}$`)).length, durchsichtig = h.gruppe.getObjectByName('haustierglas') as InstancedMesh;
+      expect([[0, 1, 2, 3, 4].map(glas), durchsichtig.visible]).toEqual([[0, 0, 0, 0, 0], false]);
+      h.glaeser([1], false); laufe(h, 0.1);
+      expect([0, 1, 2, 3, 4].map((id) => glas(id) > 0), rolle).toEqual([false, true, false, false, false]);
+      expect([durchsichtig.visible, durchsichtig.count]).toEqual([true, 1]);
       h.neu(); laufe(h, 0.1);
-      expect(korb(1)).toBe(0);
+      expect([glas(1), durchsichtig.visible]).toEqual([0, false]);
       h.entsorgen();
     }
   });
-  it('alle fünf Körbchen passen nebeneinander zwischen die Armlehnen', () => {
-    const h = hausFuer('mensch'), sofa = MOEBEL.find((m) => m.art === 'riesensofa')!, alle = [0, 1, 2, 3, 4] as const;
-    h.koerbchen(alle); laufe(h, 0.1);
-    const weit = alle.map((id) => Math.max(...ecken(h, new RegExp(`^korb-${id}$`)).map(({ x, z }) => Math.hypot(x - KOERBCHEN[id].x, z - KOERBCHEN[id].z))));
+  it('erst fällt er hinein, dann kommt der Deckel und dreht sich fest', () => {
+    const h = hausFuer('mensch'), deckel = (): number => Math.min(...ecken(h, /^glasdeckel-2$/).map((e) => e.y)), zu = GLASPLATZ[2].y + GLAS.hoch - 0.06;
+    h.glaeser([2], false); laufe(h, GLASZEITEN.faellt);
+    expect(deckel()).toBeGreaterThan(zu + 2);
+    laufe(h, GLASZEITEN.zu);
+    expect(deckel()).toBeCloseTo(zu, 1);
+    expect(glaslage(GLASZEITEN.zu)).toMatchObject({ figur: 0 });
+    expect(glaslage(GLASZEITEN.zu).deckel).toBeCloseTo(0, 5);
+    // Wer erst dazukommt, sieht das fertige Glas.
+    const g = hausFuer('mensch');
+    g.glaeser([2], true); laufe(g, 0.02);
+    expect(Math.min(...ecken(g, /^glasdeckel-2$/).map((e) => e.y))).toBeCloseTo(zu, 1);
+    h.entsorgen(); g.entsorgen();
+  });
+  it('alle fünf Gläser passen nebeneinander auf den Tisch, und keines steht in den Büchern', () => {
+    const h = hausFuer('mensch'), tisch = HOCHPLATTEN.find((p) => p.art === 'couchtisch')!, buecher = MOEBEL.find((m) => m.art === 'buecher' && m.y > 3)!, alle = [0, 1, 2, 3, 4] as const;
+    h.glaeser(alle, true); laufe(h, 0.1);
     for (const a of alle) {
-      // Daneben fangen die Armlehnen an.
-      expect(Math.abs(KOERBCHEN[a].x - sofa.x) + weit[a]!, `Körbchen ${a}`).toBeLessThan(sofa.b / 2);
-      for (const b of alle) if (b > a) expect(Math.hypot(KOERBCHEN[a].x - KOERBCHEN[b].x, KOERBCHEN[a].z - KOERBCHEN[b].z), `${a} und ${b}`).toBeGreaterThan(weit[a]! + weit[b]!);
+      const p = GLASPLATZ[a], weit = Math.max(...ecken(h, new RegExp(`^glas-${a}$`)).map(({ x, z }) => Math.hypot(x - p.x, z - p.z)));
+      expect(Math.abs(p.x - tisch.x) + weit, `Glas ${a}`).toBeLessThan(tisch.b / 2);
+      expect(Math.abs(p.z - tisch.z) + weit, `Glas ${a}`).toBeLessThan(tisch.t / 2);
+      expect(p.z + weit, `Glas ${a} und die Bücher`).toBeLessThan(buecher.z - buecher.t / 2);
+      for (const b of alle) if (b > a) expect(Math.hypot(p.x - GLASPLATZ[b].x, p.z - GLASPLATZ[b].z), `${a} und ${b}`).toBeGreaterThan(2 * weit);
     }
     h.entsorgen();
   });

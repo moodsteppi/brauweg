@@ -14,7 +14,7 @@ import { Figuren, haltungAus } from './figuren';
 import { Freiblick, mitFreiblick } from './freiblick';
 import { Alienkamera } from './kamera';
 import { JAGDMODELLE } from './modelle/auswahl';
-import { KOERBCHEN } from './modelle/koerbchen';
+import { GLAS, GLASPLATZ, GLASZEITEN } from './modelle/glaslage';
 import { Jagdvorrat } from './modelle/vorrat';
 import { Pflichtblende } from './pflichtblende';
 import type { Ablaufbild } from './spielablauf';
@@ -64,7 +64,7 @@ describe('Haltung der Menschen', () => {
 
 /** Alles steht, wo es am Anfang der Runde steht. */
 const STEHT: readonly DingStand[] = DINGE.map((d) => ({ nr: d.nr, x: d.x, z: d.z, lage: 'steht', seit: 0, von: { x: d.x, z: d.z } }));
-const HAUSSTAND: Hausstand = { dinge: STEHT };
+const HAUSSTAND: Hausstand = { dinge: STEHT, streiche: [] };
 
 describe('Alien führen', () => {
   const alien = (m: Partial<AlienSicht> = {}): AlienSicht => ({
@@ -165,19 +165,22 @@ describe('Alien führen', () => {
 });
 
 describe('Behalten', () => {
-  it('wer raus ist, sitzt in seinem Körbchen auf dem Sofa, auch wenn die Sicht ihn nicht mehr als Figur nennt; aus dem Tunnel sieht man ihn nicht', () => {
+  it('wer raus ist, steht in seinem Glas auf dem Tisch, auch wenn die Sicht ihn nicht mehr als Figur nennt; aus dem Tunnel sieht man ihn nicht', () => {
     const v = new Jagdvorrat('niedrig');
     while (v.schritt());
-    const zeige = (lage: 'haus' | 'raus', ebene: Ebene = 'oben'): { da: boolean; ort: number[] } => {
+    const zeige = (lage: 'haus' | 'raus', ebene: Ebene = 'oben', sekunden = 9): { da: boolean; ort: number[] } => {
       const f = new Figuren(v.menschen), ich = { id: 0, x: 40, y: 0, z: 30, winkel: 0, tempo: 0, vy: 0, amBoden: true, zustand: 'steht', gang: null, blinkt: false };
       const s = { ich: { mensch: 0, rolle: 'mensch' }, sitze: [], stand: [{ id: 0, lage: 'haus', faenge: 0 }, { id: 1, lage, faenge: lage === 'raus' ? 3 : 0 }], ...HAUSSTAND, menschen: [ich] } as unknown as Sicht;
-      f.stelle({ von: s, bis: s, neu: s, t: 1, eigen: null } as unknown as Ablaufbild, 0.016, () => false, true, festmacher()(HAUSSTAND), ebene);
+      for (let t = 0; t <= sekunden; t += 0.1) f.stelle({ von: s, bis: s, neu: s, t: 1, eigen: null } as unknown as Ablaufbild, 0.1, () => false, true, festmacher()(HAUSSTAND), ebene);
       const { visible, position } = v.menschen.get(1)!.gruppe;
       return { da: visible, ort: position.toArray() };
     };
     expect(zeige('haus').da).toBe(false);
     for (const ebene of ['tunnel', 'rohr'] as const) expect(zeige('raus', ebene).da).toBe(false);
-    expect(zeige('raus')).toEqual({ da: true, ort: [KOERBCHEN[1].x, KOERBCHEN[1].y, KOERBCHEN[1].z] });
+    expect(zeige('raus')).toEqual({ da: true, ort: [GLASPLATZ[1].x, GLASPLATZ[1].y, GLASPLATZ[1].z + GLAS.vorn] });
+    // Gerade erst behalten: Er fällt von oben hinein.
+    expect(zeige('raus', 'oben', 0).ort[1]).toBeGreaterThan(GLASPLATZ[1].y + 2);
+    expect(zeige('raus', 'oben', GLASZEITEN.faellt + 0.1).ort[1]).toBeCloseTo(GLASPLATZ[1].y, 5);
     v.entsorgen();
   });
 });

@@ -403,11 +403,10 @@ function rohrUndTonnen(h: Haus): void {
     liegt(k, rx + 1.7, rz + 1.2, 1.1, [[-0.16, -1.3], [0.16, -1.3], [0.16, 0.5], [0.5, 0.8], [0.42, 1.25], [0.16, 0.95], [-0.16, 0.95], [-0.42, 1.25], [-0.5, 0.8], [-0.16, 0.5]], papp(FARBE.terrakotta));
   });
   k.an(oben, () => {
-    // Der Schrank unter der Spüle steht offen, und darin hängt ein Rohr ins Leere.
+    // Der Schrank unter der Spüle steht offen. Das mittlere Stück vom Rohr darin ist beweglich (sabotage/laser.ts): Es bricht heraus, wenn der Laser trifft.
     k.bei(lage(zeile, 0, rz, -R), () => {
       k.blatt([[-1.15, 0.6], [1.15, 0.6], [1.15, 4.5], [-1.15, 4.5]], { farbe: '#4a3a3c', linie: 1.6 });
-      for (const [p, a] of [[[[-0.3, 3.1], [0.3, 3.1], [0.3, 4.4], [-0.3, 4.4]], metall], [[[-0.42, 3], [0.42, 3], [0.42, 3.24], [-0.42, 3.24]], muffe], [[[-1.05, 1.1], [0.3, 1.1], [0.3, 2.1], [-0.3, 2.1], [-0.3, 1.7], [-1.05, 1.7]], metall], [[[-0.42, 1.96], [0.42, 1.96], [0.42, 2.2], [-0.42, 2.2]], muffe]] as const) k.blatt(p, a, [], 0.02);
-      for (const [x, y] of [[0, 2.72], [-0.34, 2.56], [0.36, 2.5]] as const) k.blatt([[x, y + 0.26], [x - 0.12, y], [x, y - 0.13], [x + 0.12, y]], { farbe: '#6fb1d0', linie: 1 }, [], 0.02);
+      for (const [p, a] of [[[[-0.26, 3.1], [0.26, 3.1], [0.26, 4.4], [-0.26, 4.4]], metall], [[[-1.05, 0.9], [0.26, 0.9], [0.26, 2.1], [-0.26, 2.1], [-0.26, 1.42], [-1.05, 1.42]], metall]] as const) k.blatt(p, a, [], 0.02);
     });
     // Der Hahn über dem Becken.
     k.schlauch([[67.2, 5.5, rz], [67.2, 7, rz], [66.9, 7.4, rz], [66.4, 7.4, rz], [66.2, 6.9, rz]], 0.15, 6, metall);
@@ -449,12 +448,9 @@ function katze(h: Haus): void {
 }
 
 function tellerUndBuecher(h: Haus): void {
-  const { k, boden, oben } = h.wohnzimmer, { x, z } = STATIONEN.teller, glasur = ['#4f86a8', FARBE.laub, FARBE.pflaume, FARBE.senf] as const;
+  const { k, boden } = h.wohnzimmer, { x, z } = STATIONEN.teller, glasur = ['#4f86a8', FARBE.laub, FARBE.pflaume, FARBE.senf] as const;
   const bild = (farbe: string, r: number) => (): void => { k.blatt(kreis(r * 0.78, 14), { farbe, linie: 1.1 }, [], 0.008); k.blatt(kreis(r * 0.42, 12), { farbe: FARBE.creme, linie: 1 }, [], 0.016); };
-  k.an(oben, () => k.bei(lage(19.45, 0, RAUM.wohnzimmer.z0), () => {
-    for (const y of [3.9, 6]) k.bei(lage(0, y, 0.25), () => k.brett(2.3, 0.2, 0.5, { ...HOLZ, linie: 1.3 }));
-    for (const [i, farbe] of glasur.entries()) k.bei(lage(i % 2 ? 0.58 : -0.58, (i < 2 ? 4.1 : 6.2) + 0.56, 0.3, 0, -0.1), () => { k.platte(kreis(0.56, 14), 0.08, papp(FARBE.creme), papp(FARBE.creme), papp(FARBE.creme)); bild(farbe, 0.56)(); });
-  }));
+  // Das Regal darüber mit den Tellern, die herunterfallen, bewegt sich: sabotage/domino.ts.
   k.an(boden, () => {
     liegt(k, x - 1.6, z - 1.6, 0, kreis(0.85, 16), papp(FARBE.creme), bild(glasur[0], 0.85));
     liegt(k, x + 1.0, z - 1.9, 0, kreis(0.7, 16), papp(FARBE.creme), bild(glasur[2], 0.7));

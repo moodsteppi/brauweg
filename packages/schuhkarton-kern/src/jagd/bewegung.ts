@@ -29,10 +29,12 @@ export type Vorfall =
 export interface Schritt { figur: Lauffigur; vorfaelle: Vorfall[] }
 
 /** Diese Figuren führt ein Regelteil, die Bewegung fasst sie nicht an. */
-const GEFUEHRT: ReadonlySet<MenschZustand> = new Set(['zappelt', 'jubelt']);
+const GEFUEHRT: ReadonlySet<MenschZustand> = new Set(['zappelt', 'jubelt', 'sabotiert']);
 /** Diese Zustände bleiben, bis die Figur losläuft oder springt. */
 const GEBUNDEN: ReadonlySet<MenschZustand> = new Set(['knackt']);
 export const wirdGefuehrt = (f: { zustand: MenschZustand }): boolean => GEFUEHRT.has(f.zustand);
+/** In der Hand oder schon entkommen: Den packt und den wirft niemand mehr. Wer an einer Sabotage hängt, wird zwar geführt, ist aber leichte Beute. */
+export const unerreichbar = (f: { zustand: MenschZustand }): boolean => wirdGefuehrt(f) && f.zustand !== 'sabotiert';
 
 const EPS = 1e-6;
 /** Weiter als das bewegt sich nichts am Stück, sonst springt eine schnelle Figur durch die Wand. */

@@ -18,7 +18,7 @@ import { wellenankunft, wellenweite } from '@brauweg/schuhkarton-kern/jagd/horch
 import { imRohr } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import { tunnelBei, untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { AlienSicht, EreignisSicht, Flaeche, MenschId, Punkt, Punkt3, Rolle, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { ALIEN, HORCHEN, lichtWeite, SCHLAG } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { ALIEN, HORCHEN, lichtWeite, SCHLAG, STREICH } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { mische } from '../abgleich';
 import { SKINFARBE } from '../farben';
@@ -38,11 +38,15 @@ import { Alienkamera, ausDerFerne, hoeheUnter, Menschkamera, sprungziel, strahlA
 import type { Ohr } from './klang';
 import { JAGDMODELLE } from './modelle/auswahl';
 import { SCHNITT } from './modelle/formen';
+import { glasklaenge, GLASPLATZ, type Glasklang } from './modelle/glaslage';
+import { AUTO, lichtAus, marken, zeiten, type Filmklang } from './modelle/sabotage/ablauf';
+import type { Sabotagelage } from './modelle/sabotage/maschinen';
 import { nimmVorrat, type Jagdvorrat } from './modelle/vorrat';
 import { baueWelle, VORWELLEN, wellenstart } from './modelle/welle';
 import { GEISTERT } from './klang/zuordnung';
 import { Ringe } from './modelle/wirkung';
 import { Pflichtblende } from './pflichtblende';
+import { GLASFILM, Sabotagefilm, type Filmauftrag } from './sabotagefilm';
 import type { Ablaufbild, Spielablauf } from './spielablauf';
 
 export interface Messung { aufrufe: number; dreiecke: number; bilderJeSekunde: number }
@@ -56,6 +60,8 @@ export interface SzeneVorgabe {
   beiAlienschritt?: (ort: Punkt3, staerke: number) => void;
   /** Die Kamera des Alien steht vor dem Kaputten (anflug.ts), und dort im Bild ist es (siehe `imBild`); `null`, sobald sie wieder fortfliegt. */
   beiAnkunft?: (wo: { x: number; y: number } | null) => void;
+  /** Etwas auf dem Bild macht genau jetzt ein Geräusch: wo im Haus, und wie laut (0 bis 1). Für alles, wovon der Kern nur weiß, dass es geschieht, und nicht, in welchem Bild. */
+  beiKlang?: (name: Filmklang | Glasklang, ort: Punkt3, staerke?: number) => void;
   /** Einmalig, wenn das Gerät die Güte dauerhaft nicht schafft. */
   zuLangsam?: () => void;
   /**
@@ -74,6 +80,8 @@ const BEBEN = {
   ding: { kraft: 0.55, nah: 2, weit: 14 }, dingSelbst: 0.3,
   // Jemand reißt an der Hand, die ihn trägt.
   riss: 0.45,
+  // Eine Sabotage: der Knall am Ende und auf dem Weg dorthin jeder Schuss und jeder Stein.
+  sabotage: { kraft: 1, nah: 4, weit: 22 }, sabotageSelbst: 0.35,
   // Die kleine Welle des Horchens klopft nur an; die große spürt man, wenn sie unter einem durchläuft.
   klopf: { kraft: 0.3, nah: 4, weit: 26 }, klopfSelbst: 0.12, welle: 0.6, welleUnten: 0.9,
 } as const;
@@ -92,6 +100,10 @@ const DURCHSICHT = 0.65;
  * dann der freie Blick; sonst bliebe genau das stehen, was ihn verdeckt.
  */
 const LIEGT = 0.35;
+/** So viel dunkler wird es im Film, wenn das Aufziehauto den Lichtschalter trifft. */
+const FILM_DUNKEL = 0.72;
+/** So weit (m) vor dem, was der Film zeigt, endet der freie Blick. */
+const VOR_FILMZIEL = 1.8;
 const HIMMEL = 1.6;
 const MITTE = { x: (INNEN.x0 + INNEN.x1) / 2, z: (INNEN.z0 + INNEN.z1) / 2 } as const;
 /** So oft fragt das Aufwärmen höchstens nach, ob die Programme übersetzt sind; danach zeichnet es trotzdem. */
@@ -145,6 +157,7 @@ export class Szene {
   readonly kameraAlien: Alienkamera;
   readonly blende: Pflichtblende;
   private readonly flug: Anflug;
+  private readonly film: Sabotagefilm;
   private readonly renderer: WebGLRenderer;
   private readonly szene = new Scene();
   private readonly kamera = new PerspectiveCamera(50, 1, 0.12, 190);
@@ -210,6 +223,7 @@ export class Szene {
     this.kameraMensch = abloesung?.von.kameraMensch ?? new Menschkamera();
     this.kameraAlien = abloesung?.von.kameraAlien ?? new Alienkamera();
     this.flug = abloesung?.von.flug ?? new Anflug(this.sanft);
+    this.film = abloesung?.von.film ?? new Sabotagefilm(this.sanft);
     this.renderer = new WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     this.frei = new Freiblick(this.renderer);
     this.freiInHand = new Freiblick(this.renderer);
@@ -365,7 +379,6 @@ export class Szene {
     if (e.art === 'echo' && this.ringe) this.echos.push({ x: e.x, y: imRohr(e.y) ? SCHNITT : Math.max(0, e.y), z: e.z, seit: 0, mensch: e.mensch, unten: e.unten && !imRohr(e.y), staubt: 0 });
     if (e.art === 'schlag' || e.art === 'dingHin') this.wartet.push(e);
     if (e.art === 'krach') this.vorrat.haus.krach(e.stelle);
-    if (e.art === 'streich') this.vorrat.haus.streich(e.stelle);
   }
 
   entsorgen(): void {
@@ -373,6 +386,8 @@ export class Szene {
     this.entsorgt = true;
     cancelAnimationFrame(this.laeuft);
     this.waechter.disconnect();
+    // Nur den eigenen Rückruf: Löst eine andere Szene diese ab, hat sie ihren schon gesetzt.
+    if (this.v.ablauf.beiAufbruch === this.filmAus) this.v.ablauf.beiAufbruch = null;
     this.vorrat.entsorgen();
     if (this.flecken) { this.flecken.geometry.dispose(); (this.flecken.material as MeshBasicMaterial).dispose(); this.flecken.dispose(); }
     this.ringe?.entsorgen();
@@ -424,6 +439,9 @@ export class Szene {
     for (const o of verborgen) o.visible = false;
   }
 
+  /** Wer während des Films weglaufen will, bekommt die Kamera zurück. */
+  private readonly filmAus = (): void => this.film.abbrechen();
+
   private readonly zeichne = (ms: number): void => {
     if (this.entsorgt || !this.vorn) return;
     this.laeuft = requestAnimationFrame(this.zeichne);
@@ -435,7 +453,7 @@ export class Szene {
     const b = this.v.ablauf.bild(performance.now() / 1000);
     if (!b) return;
     if (!this.blende.bild(dt, b.fort, b.neu.alien.pflicht?.stufe ?? null, this.flug.unterwegs)) return;
-    if (this.lage && this.flug.blendet(this.auftrag(b))) this.blendeUeber();
+    if (this.lage && (this.flug.blendet(this.auftrag(b)) || (!b.frisch && this.film.blendet(this.filmauftrag(b))))) this.blendeUeber();
     this.stelle(b, dt);
     this.renderer.render(this.szene, this.kamera);
     // Bis zum nächsten Bild zählt wieder die ruhige Kamera: für den Finger und für alles, was über einer Figur steht.
@@ -452,6 +470,53 @@ export class Szene {
   private auftrag({ neu }: Ablaufbild): Flugauftrag | null {
     const p = this.v.rolle === 'alien' ? neu.alien.pflicht : null;
     return p && { stufe: p.stufe, spiel: p.spiel, seit: p.eigen ? Math.max(0, neu.zeit - p.eigen.seit) : 0 };
+  }
+  /** Die eigene Sabotage, solange man dabeisteht. Wen die Hand packt oder die Faust umwirft, der muss wieder sehen, wo er ist. Und wer raus ist, sieht einmal, wie er im Glas landet. */
+  private filmauftrag({ von, bis, t, neu, eigen }: Ablaufbild): Filmauftrag | null {
+    const ich = neu.ich.mensch;
+    if (ich !== null && !eigen && bis.stand.some((e) => e.id === ich && e.lage === 'raus')) return { nr: GLASFILM + ich, t: this.figuren.imGlas(ich)?.seit ?? 0 };
+    const s = ich === null ? undefined : bis.streiche.find((e) => e.mensch === ich), zeit = mische(von.zeit, bis.zeit, t), m = neu.menschen.find((e) => e.id === ich);
+    return !s || !eigen || !m || zeit < s.seit || neu.uhr.phase === 'ende' || m.zustand === 'zappelt' || m.zustand === 'geworfen' ? null : { nr: s.nr, t: zeit - s.seit };
+  }
+  /** Wer schon wie lange im Einmachglas ist, im letzten Bild. */
+  private readonly glasWar = new Map<MenschId, number>();
+  /** Plumps, Deckel, Klopfen: was man aus den Gläsern hört, im selben Augenblick, in dem man es sieht. */
+  private hoereGlaeser({ neu, frisch }: Ablaufbild): void {
+    if (frisch) this.glasWar.clear();
+    for (const { id } of neu.stand) {
+      const g = this.figuren.imGlas(id), ort = GLASPLATZ[id];
+      if (!g) { this.glasWar.delete(id); continue; }
+      for (const klang of glasklaenge(g.nummer, this.glasWar.get(id) ?? g.seit, g.seit)) {
+        this.v.beiKlang?.(klang, ort, 1);
+        if (klang === 'glas_rein' && id === neu.ich.mensch) this.wackeln.stoss(0.35);
+      }
+      this.glasWar.set(id, g.seit);
+    }
+  }
+  /** Wie weit jede Sabotage im letzten Bild war. */
+  private readonly sabotageWar = new Map<number, number>();
+  private stelleSabotagen(b: Ablaufbild, zeit: number, dt: number): void {
+    const { haus, wirkung } = this.vorrat, lagen = streicheAus(b.bis).map(({ nr, bereit }): Sabotagelage => {
+      const s = b.bis.streiche.find((e) => e.nr === nr);
+      return { nr, bereit, t: s && zeit >= s.seit ? zeit - s.seit : null };
+    });
+    haus.sabotagen(lagen, new Set(b.bis.alien.pannen.map((p) => p.spiel)), dt);
+    if (b.frisch) this.sabotageWar.clear();
+    for (const { nr, t } of lagen) {
+      const vorher = this.sabotageWar.get(nr);
+      if (t === null) { this.sabotageWar.delete(nr); continue; }
+      this.sabotageWar.set(nr, t);
+      if (b.frisch || (vorher === undefined && t > zeiten(nr).los)) continue;
+      for (const m of marken(nr, vorher ?? 0, t)) {
+        if (m.klang) this.v.beiKlang?.(m.klang, m.ort, m.staerke ?? 1);
+        if (m.staub) wirkung.staub({ ...m.ort, y: Math.max(0, m.ort.y - 0.3) }, m.staub, 0.42);
+        if (m.teile) wirkung.spritzt(m.ort, m.teile);
+        // Im Film ist man mittendrin, auch wenn die Figur am anderen Ende des Zimmers steht.
+        const dabei = this.film.an;
+        if (m.beben) { if (dabei) this.wackeln.stoss(m.beben); else this.bebe(m.ort, { ...BEBEN.sabotage, kraft: m.beben }, BEBEN.sabotageSelbst * m.beben); }
+        if (m.blitz && !this.sanft && (dabei || this.weitWeg(m.ort) < BEBEN.sabotage.weit)) this.blitz = Math.max(this.blitz, m.blitz * (dabei ? 1 : 0.6));
+      }
+    }
   }
   /** Statt des Flugs, wenn weniger Bewegung eingestellt ist: Die alte Ansicht bleibt als Bild liegen und vergeht über der neuen. */
   private blendeUeber(): void {
@@ -564,8 +629,8 @@ export class Szene {
     for (; this.vorlauf > 0; this.vorlauf--) this.stelleAlien(b, 0.1);
     vorrat.haus.durchgaenge(b.bis.durchgaenge);
     vorrat.haus.kaesten(b.bis.kaesten);
-    vorrat.haus.streiche(streicheAus(b.bis));
-    vorrat.haus.koerbchen(b.bis.stand.filter((s) => s.lage === 'raus').map((s) => s.id));
+    this.stelleSabotagen(b, zeit, dt);
+    vorrat.haus.glaeser(b.bis.stand.filter((s) => s.lage === 'raus').map((s) => s.id), b.frisch);
     vorrat.haus.krater(b.bis.krater, zeit);
     vorrat.haus.gartentueren(this.offeneTueren(b));
     vorrat.spuren.stelle(b.bis.spuren, b.bis.zeit, b.bis.sitze);
@@ -575,8 +640,10 @@ export class Szene {
     this.stelleTunnel(b, netz, zeit);
     this.stelleZeichen(b, dt);
     this.blitz *= Math.exp(-BLITZ.fall * dt);
-    this.himmel.intensity = HIMMEL * (1 - UNTEN_DUNKEL * this.unten) + BLITZ.hell * this.blitz;
-    this.sonne.intensity = 2 * (1 - UNTEN_DUNKEL * this.unten);
+    // Wer dem Auto zusieht, sieht auch, wie das Licht ausgeht.
+    const film = this.film.an ? this.filmauftrag(b) : null, hell = (1 - UNTEN_DUNKEL * this.unten) * (1 - FILM_DUNKEL * (film?.nr === AUTO ? lichtAus(film.t) : 0));
+    this.himmel.intensity = HIMMEL * hell + BLITZ.hell * this.blitz;
+    this.sonne.intensity = 2 * hell;
     vorrat.haus.aktualisieren(dt);
     vorrat.dinge.aktualisieren(dt);
     vorrat.wirkung.aktualisieren(zier);
@@ -666,6 +733,7 @@ export class Szene {
 
   private stelleMenschen(b: Ablaufbild, dt: number): void {
     this.figuren.stelle(b, dt, (id) => this.alien.haelt(id), this.eigeneZeigen, this.fest(b.bis), this.unten > 0.5 ? (this.imBlech ? 'rohr' : 'tunnel') : 'oben');
+    this.hoereGlaeser(b);
     if (!this.flecken) return;
     const l = this.figuren.flecken;
     // Der Abstand hängt an der Entfernung: Aus der Übersicht flimmerte ein Fleck einen Zentimeter über dem Boden.
@@ -685,13 +753,20 @@ export class Szene {
       const ort = inHand && g ? g.getWorldPosition(this.p) : { x: e.x, y: bildhoehe(e.y), z: e.z };
       if (b.frisch) this.kameraMensch.neu(e.winkel);
       const k = this.kameraMensch.bild(dt, { x: ort.x, y: ort.y, z: ort.z, winkel: e.winkel, tempo: e.gefuehrt ? 0 : e.tempo }, kamera.aspect, this.netzUnten(b) !== null, inHand ? null : this.blickfang(e), inHand || e.gefuehrt ? null : sprungziel(e, DURCHGAENGE[kartonweg(b.neu.durchgaenge)?.nr ?? -1]), !inHand && !untenDrin(e.y) && imSchrank(ort));
-      this.eigeneZeigen = k.figurZeigen;
-      l = k;
+      const film = this.film.bild(b.frisch ? null : this.filmauftrag(b), k, this.lage, kamera.aspect);
+      this.eigeneZeigen = film !== null || k.figurZeigen;
+      this.filmziel = film?.ziel ?? null;
+      l = film?.lage ?? k;
     } else {
       if (b.frisch) this.kameraAlien.springe();
       l = this.flug.bild(dt, this.auftrag(b), this.kameraAlien.bild(dt, b.hand ?? alien.hand, kamera.aspect), this.lage, kamera.aspect);
+      // Danach blendet sie über das Haus, und dort schaut er weiter zu.
+      l = this.film.bild(b.frisch ? null : this.filmauftrag(b), l, this.lage, kamera.aspect)?.lage ?? l;
     }
-    const fliegt = this.flug.vor !== null;
+    const fliegt = this.flug.vor !== null, imFilm = e !== null && this.film.an;
+    this.v.ablauf.beiAufbruch = this.filmAus;
+    this.v.ablauf.filmt = imFilm && (this.filmauftrag(b)?.t ?? 0) >= STREICH.ablauf[0]!.los;
+    if (this.v.halter.classList.contains('sk-film') !== imFilm) this.v.halter.classList.toggle('sk-film', imFilm);
 
     this.lage = l;
     kamera.position.set(l.ort.x, l.ort.y, l.ort.z);
@@ -699,7 +774,7 @@ export class Szene {
     this.ruhig.copy(kamera.quaternion);
     const w = this.wackeln.bild(dt), auf = (l.oeffnung * Math.PI) / 180;
     kamera.rotation.set(-l.neigung + w.neigung * auf, l.gier + Math.PI + w.gier * auf, w.kippen, 'YXZ');
-    const nah = e ? 0.12 : fliegt ? 0.3 : 1;
+    const imGlas = !e && this.film.an, nah = e || imGlas ? 0.12 : fliegt ? 0.3 : 1;
     if (kamera.fov !== l.oeffnung || kamera.near !== nah || this.seitenAlt !== kamera.aspect) {
       Object.assign(kamera, { fov: l.oeffnung, near: nah });
       this.seitenAlt = kamera.aspect;
@@ -708,7 +783,7 @@ export class Szene {
     const { width, height } = this.renderer.domElement, sofort = b.frisch ? 0 : dt;
     // Wer entkommen ist, schaut mit den Augen des Alien zu, aber ohne dessen Dunkelheit: Verraten kann er nichts mehr.
     const zuschauer = this.v.rolle === 'mensch' && !e;
-    this.vorrat.haus.ansicht(this.v.rolle === 'alien' || zuschauer ? 'alien' : 'mensch');
+    this.vorrat.haus.ansicht(this.v.rolle === 'alien' || (zuschauer && !imGlas) ? 'alien' : 'mensch');
     this.vorrat.haus.heben(this.flug.waende);
     const licht = this.flug.licht({ ...(b.hand ?? alien.hand), weit: lichtWeite(alien.pannen) });
     this.frei.licht(this.v.rolle === 'alien' && b.neu.uhr.phase !== 'ende' ? licht : null, licht.weit, sofort);
@@ -718,6 +793,8 @@ export class Szene {
       const fuss = { x: o.x, y: bildhoehe(o.y), z: o.z };
       const liegt = !inHand && (e.gefuehrt ? menschen.find((m) => m.id === ich.mensch) : e.figur)?.zustand === 'geworfen' ? LIEGT : 0;
       this.liegt = b.frisch ? liegt : this.liegt + (liegt - this.liegt) * (1 - Math.exp(-9 * dt));
+      // Im Film soll frei sein, worauf sie schaut, aber nur bis kurz davor: Sonst löste sich die Maschine selbst auf.
+      if (imFilm && this.filmziel) { const w = l.ort, r = this.filmziel, d = Math.hypot(r.x - w.x, r.y - w.y, r.z - w.z), k = Math.max(0, 1 - VOR_FILMZIEL / d); Object.assign(fuss, { x: w.x + (r.x - w.x) * k, y: w.y + (r.y - w.y) * k - 0.6, z: w.z + (r.z - w.z) * k }); }
       this.frei.stelle(kamera, { x: fuss.x + Math.sin(l.gier) * this.liegt, y: fuss.y, z: fuss.z + Math.cos(l.gier) * this.liegt }, width, height, false, sofort);
       this.freiInHand.stelle(kamera, fuss, width, height, true);
       this.freiInHand.vorDerKamera(kamera, fuss);
@@ -733,6 +810,7 @@ export class Szene {
     }
   }
   private seitenAlt = 0;
+  private filmziel: Punkt3 | null = null;
   /** Das Alien selbst, solange es nah ist und man es sehen kann. Hinter einer Mauer zieht es niemanden. */
   private blickfang(f: Punkt3): Blickfang | null {
     const { x, z } = this.vorrat.alien.ort, kraft = ausDerFerne(Math.hypot(x - f.x, z - f.z), BLICKFANG.nah, BLICKFANG.weit);

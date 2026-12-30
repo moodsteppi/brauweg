@@ -132,7 +132,7 @@ export const KLETTERN = {
 // ---------------------------------------------------------------- Schuhkarton
 
 export const KARTONWERTE = {
-  /** Wer so oft gefangen wurde, ist raus: Das Alien behält ihn als Haustier. Die anderen spielen weiter. */
+  /** Wer so oft gefangen wurde, ist raus: Das Alien behält ihn (im Einmachglas). Die anderen spielen weiter. */
   leben: 3,
   /**
    * Sekunden vom Fuß der Leiter bis nach draußen, ganz ohne Können und ohne einen Druck. Wer gut springt, ist in der Hälfte der Zeit draußen, sonst lohnte sich das Springen nicht;
@@ -500,17 +500,28 @@ export const PANNE = {
   langsam: 0.68,
   // spurlos, taub und faustlos brauchen keine Zahl: Dann geht es gar nicht.
 } as const;
-/** Was die Menschen selbst anstellen (streich.ts). */
+/** Was die Menschen selbst anstellen (streich.ts): am Riesenlaser abdrücken, Dominosteine umstoßen, das Aufziehauto loslassen. */
 export const STREICH = {
   /** So nah muss man an der Stelle stehen. */
   reichweite: 1.1,
   /** So viele gibt es in einer Runde, alle Menschen zusammen, jede Stelle nur einmal. Dazwischen liegt PANNE.ruhe. */
   jeRunde: 3,
   /**
-   * Es klickt, klirrt oder quietscht: So lange ist man danach für die Schallwelle zu hören. Der Druck selbst dauert nur einen Augenblick;
-   * horcht das Alien in dem Moment, soll die Welle einen trotzdem noch finden, auch zwei Zimmer weiter.
+   * Es knarzt, schabt oder ratscht: So lange ist man ab dem Ansetzen für die Schallwelle zu hören. Horcht das Alien in dem Moment, soll die Welle
+   * einen noch finden, auch zwei Zimmer weiter.
    */
   laut: 3,
+  /** In so kurzer Zeit steht, wer drückt, an der Maschine, egal wo in Reichweite er war. */
+  hin: 0.25,
+  /**
+   * Je Stelle, in Sekunden ab dem Druck: Bis `los` ist gebunden, wer es tut; so lange kann ihn das Alien noch davon abhalten. Dann läuft es von allein, bei `trifft` ist
+   * es kaputt, und bis `ende` schaut seine Kamera zu. Nach denselben Zahlen bewegt der Client alles (jagd/modelle/sabotage).
+   */
+  ablauf: [
+    { los: 1.3, trifft: 3.1, ende: 4.3 },
+    { los: 0.9, trifft: 3.3, ende: 5.2 },
+    { los: 1.0, trifft: 2.7, ende: 4.1 },
+  ] as readonly { los: number; trifft: number; ende: number }[],
 } as const;
 /** Wie jede Panne stört. Sechs Arten für zwölf Spiele: Sonst müsste man für jede eine neue Regel lernen. */
 export const STOERT: Record<SpielArt, Stoerung> = {

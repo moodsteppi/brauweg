@@ -1,4 +1,4 @@
-/** Oben im Bild: ein Schild mit Zeit, Leben, Schlüsseln, zugleich das Menü, und wer gerade im Schuhkarton sitzt, draußen oder ein Haustier ist. */
+/** Oben im Bild: ein Schild mit Zeit, Leben, Schlüsseln, zugleich das Menü, und wer gerade im Schuhkarton sitzt, draußen oder im Glas ist. */
 import { useSyncExternalStore, type PointerEvent, type ReactNode } from 'react';
 
 import type { MenschId, Rolle } from '@brauweg/schuhkarton-kern/jagd/typen';
@@ -10,7 +10,7 @@ import { abonniere, holeEinstellungen, setzeEinstellungen } from '../../../klang
 import { beimDruck } from '../../oberflaeche/druck';
 import { fuehle, kannVibrieren, setzeVibration } from '../../oberflaeche/fuehlbar';
 import { Symbol } from '../../oberflaeche/rahmen/Symbole';
-import { Gesicht, Hakenbild, Haustierbild, Kartonbild, Lebenbild, Menuebild, Rausbild, Schluesselbild, Werkzeugbild } from './Bilder';
+import { Gesicht, Glasbild, Hakenbild, Kartonbild, Lebenbild, Menuebild, Rausbild, Schluesselbild, Werkzeugbild } from './Bilder';
 import { farbstil } from './farbstil';
 import type { Andere, Bedarf, Lage } from './lage';
 import { nurHier, Steuerungswahl } from './Steuerungswahl';
@@ -43,7 +43,7 @@ export function AndereReihe({ andere, name }: { andere: readonly Andere[]; name:
     <div className="skj-andere" data-reihen={andere.length}>
       {andere.map((a) => (
         <p key={a.id} data-lage={a.lage} role="img" aria-label={andererSatz(a, name(a.id))}>
-          <Gesicht id={a.skin} />{a.lage === 'karton' ? <Kartonbild /> : a.lage === 'raus' ? <Haustierbild /> : <Rausbild />}
+          <Gesicht id={a.skin} />{a.lage === 'karton' ? <Kartonbild /> : a.lage === 'raus' ? <Glasbild /> : <Rausbild />}
         </p>
       ))}
     </div>

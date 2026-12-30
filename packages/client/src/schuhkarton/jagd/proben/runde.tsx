@@ -25,7 +25,7 @@ import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import { LOECHER, TIEFE } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import { ausgangZu } from '@brauweg/schuhkarton-kern/jagd/tun';
 import type { Aktion, AusgangArt, Ausgangfarbe, Durchgang, DurchgangArt, Rolle, Sicht, SpielArt, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { TAKT, TRAGEN } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { PANNE, TAKT, TRAGEN } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { wirfUm } from '@brauweg/schuhkarton-kern/jagd/welt';
 
 import '@fontsource-variable/nunito';
@@ -299,13 +299,28 @@ const LAGEN: Record<string, () => (() => void) | void> = {
     istDa(m.x + 14 > 60 ? m.x - 14 : m.x + 14, m.z); setze(0, m.x - 2, 0, m.z, Math.PI / 2);
     return () => { if (Math.abs(welt.menschen[0]!.x - m.x) > 2.4) setze(0, m.x - 2.2, 0, m.z, Math.PI / 2); runde.handeln(1, { art: 'laufen', x: 1, z: 0, springen: false, folge: welt.takt + 1 }); };
   },
-  streich: () => { const s = STREICHE[Math.round(zahl('nr', 0))]!; istDa(48, 14); setze(0, s.x, 0, s.z + (s.nr === 2 ? 0 : 0.3), 2.6); },
+  // Vor einer Sabotage, `nr` wie in STREICHE. Mit `los=1` drückt er sofort; `fremd=1`: Ein anderer tut es, und man sieht zu.
+  streich: () => {
+    const s = STREICHE[Math.round(zahl('nr', 0))]!, wer = wahl.get('fremd') === '1' ? 1 : 0;
+    istDa(s.nr === 0 ? 48 : 10, s.nr === 0 ? 40 : 8); setze(wer, s.x, 0, s.z, s.winkel); if (wer) setze(0, s.x + zahl('dx', 5), 0, s.z + zahl('dz', 3), -2.2);
+    // Gleich zu Beginn geht noch keine.
+    welt.zeit += PANNE.ruhe;
+    return () => { if (wahl.get('los') === '1' && welt.streiche.length === 0) runde.handeln(wer + 1, { art: 'tun' }); };
+  },
   // Das Licht ist aus: Der Pfeil zeigt den Weg zum Schalter. Bei `davor` ist die Hand schon dort.
   station: () => { istDa(33, 40); panne('schalter'); setze(0, 26.6, 0, 28); },
   davor: () => { const art = spielWahl() ?? STREICHE[Math.round(zahl('nr', 0))]!.spiel; istDa(STATIONEN[art].x + zahl('dx', 0), STATIONEN[art].z + zahl('dz', 0)); panne(art); setze(0, 26.6, 0, 28); },
-  // Einer wurde behalten und sitzt im Körbchen; bei `selbstraus` ist man es selbst.
-  raus: () => { istDa(24, 27); setze(0, 13, 0, 31, Math.PI); Object.assign(welt.menschen[1]!, { ort: 'raus', faenge: 3 }); },
-  selbstraus: () => { istDa(24, 27); setze(1, 13, 0, 31, Math.PI); Object.assign(welt.menschen[0]!, { ort: 'raus', faenge: 3 }); },
+  // Einer wurde behalten und sitzt im Einmachglas (`alle=1`: alle anderen auch); mit `gleich=1` erst nach zwei Sekunden, dann sieht man ihn hineinfallen. Bei `selbstraus` ist man es selbst.
+  raus: () => {
+    const ab = welt.zeit + (wahl.get('gleich') === '1' ? 2 : 0), wen = wahl.get('alle') === '1' ? welt.menschen.slice(1) : [welt.menschen[1]!], tu = (): void => { if (welt.zeit >= ab) for (const m of wen) Object.assign(m, { ort: 'raus', faenge: 3 }); };
+    istDa(zahl('ax', 24), zahl('az', 27)); setze(0, zahl('x', 12), zahl('y', 0), zahl('z', 38.5), zahl('w', Math.PI)); tu();
+    return tu;
+  },
+  selbstraus: () => {
+    const ab = welt.zeit + (wahl.get('gleich') === '1' ? 2 : 0);
+    istDa(24, 27); setze(1, 13, 0, 38, Math.PI); setze(0, 34, 0, 30, 1);
+    return () => { if (welt.zeit >= ab) Object.assign(welt.menschen[0]!, { ort: 'raus', faenge: 3 }); };
+  },
   // Etwas ist kaputt und das Alien geht hin; ab da laufen alle drei Stufen von selbst.
   pflicht: () => { const art = spielWahl() ?? 'kabel', ort = STATIONEN[art]; istDa(ort.x, ort.z); panne(art); setze(0, 44, 0, 14, 1.9); runde.handeln(0, { art: 'reparieren', spiel: art }); },
 };

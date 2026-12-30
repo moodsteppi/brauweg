@@ -9,17 +9,27 @@ import { KANTE, SCHLAG } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { bildhoehe, ebeneVon, type Ebene } from './ebene';
 import type { MenschZustandsname } from '../modelle/mensch';
 import type { Menschfigur } from './modelle/auswahl';
-import { KOERBCHEN } from './modelle/koerbchen';
+import { GLAS, glaslage, GLASPLATZ, GLASZEITEN } from './modelle/glaslage';
 import { hub, schlupfhaltung, weiseVon } from './schlupf';
+import { AUTO, DOMINO, LASER, zeiten } from './modelle/sabotage/ablauf';
 import { ortVon, type Ablaufbild } from './spielablauf';
 
-/** `rest`: Sekunden, bis ein Umgeworfener wieder steht. `schlupf`: in welches Versteck er gerade schlüpft oder aus welchem heraus. */
-export interface Haltungslage { zustand: MenschZustand; tempo: number; amBoden: boolean; hoch?: number; rest?: number; schlupf?: Pick<Schlupf, 'ding' | 'raus'> | null }
+/**
+ * `rest`: Sekunden, bis ein Umgeworfener wieder steht. `schlupf`: in welches Versteck er gerade schlüpft oder aus welchem heraus. `sabotage`: welche er angefangen hat und
+ * wie lange das her ist.
+ */
+export interface Haltungslage {
+  zustand: MenschZustand; tempo: number; amBoden: boolean; hoch?: number; rest?: number; schlupf?: Pick<Schlupf, 'ding' | 'raus'> | null; sabotage?: { nr: number; t: number } | null;
+}
+const HANDGRIFF: Readonly<Record<number, MenschZustandsname>> = { [AUTO]: 'kurbelt', [DOMINO]: 'schiebt', [LASER]: 'zieht_ab' };
 
 /** Welche Haltung das Modell zeigt und wie schnell. */
 export function haltungAus(l: Haltungslage): { name: MenschZustandsname; tempo: number } {
   if (l.zustand === 'zieht_hoch') return { name: 'zieht_hoch', tempo: (l.hoch ?? 0) / KANTE.dauer };
   if (l.zustand === 'geworfen') return l.amBoden ? { name: 'liegt', tempo: l.rest ?? SCHLAG.liegen } : { name: 'fliegt', tempo: l.tempo };
+  if (l.zustand === 'sabotiert') return { name: HANDGRIFF[l.sabotage?.nr ?? DOMINO]!, tempo: l.sabotage?.t ?? 0 };
+  // Losgelassen schaut er zu, was daraus wird, solange er dabei stehen bleibt.
+  if (l.zustand === 'steht' && l.sabotage && l.sabotage.t < zeiten(l.sabotage.nr).ende) return { name: 'staunt', tempo: zeiten(l.sabotage.nr).trifft - l.sabotage.t };
   if (l.zustand === 'schluepft') return { name: l.schlupf ? schlupfhaltung(l.schlupf.ding, l.schlupf.raus) : 'laeuft', tempo: l.tempo };
   return { name: l.zustand, tempo: l.tempo };
 }
@@ -32,6 +42,9 @@ interface Figur {
   dreh: number;
   /** Unterwegs in ein Versteck oder heraus, und wie lange schon. */
   schlupf: { ding: number; raus: boolean; seit: number } | null;
+  /** So lange ist er schon im Einmachglas; `null` = noch im Spiel. */
+  imGlas: number | null;
+  skin: number;
 }
 /** So schnell dreht sich die Figur in die Flugrichtung und nach dem Aufstehen wieder zurück. */
 const DREHRATE = 13;
@@ -45,7 +58,7 @@ export class Figuren {
   /** `modelle`: je Skin eines. `beiSchlupf`: Eben beginnt jemand, in dieses Versteck zu schlüpfen oder heraus. Das Versteck soll sich im selben Bild rühren. */
   constructor(private readonly modelle: ReadonlyMap<number, Menschfigur>, private readonly beiSchlupf?: (ding: number, raus: boolean, ort: Punkt) => void) {
     for (const { gruppe } of modelle.values()) { gruppe.visible = false; this.gruppe.add(gruppe); }
-    for (const id of [0, 1, 2, 3, 4] as const) this.liste.set(id, { modell: modelle.get(id)!, da: false, gehalten: false, geworfen: null, dreh: 0, schlupf: null });
+    for (const id of [0, 1, 2, 3, 4] as const) this.liste.set(id, { modell: modelle.get(id)!, da: false, gehalten: false, geworfen: null, dreh: 0, schlupf: null, imGlas: null, skin: id });
   }
 
   /**
@@ -61,10 +74,12 @@ export class Figuren {
       f.modell.umrande(false);
       modell.gruppe.scale.setScalar(1);
       modell.gruppe.rotation.set(0, 0, 0);
-      Object.assign(f, { modell, da: false, gehalten: false, geworfen: null, dreh: 0, schlupf: null });
+      Object.assign(f, { modell, da: false, gehalten: false, geworfen: null, dreh: 0, schlupf: null, imGlas: null, skin: skins[id]! });
     }
   }
 
+  /** So viele Sekunden ist er schon im Einmachglas, und die Nummer seiner Figur, nach der er klopft; `null` = noch im Spiel. */
+  imGlas(id: MenschId): { seit: number; nummer: number } | null { const f = this.liste.get(id); return !f || f.imGlas === null ? null : { seit: f.imGlas, nummer: f.skin }; }
   umrande(id: MenschId, an: boolean): void { this.liste.get(id)?.modell.umrande(an); }
   gruppeVon(id: number): Group | null { const f = this.liste.get(id as MenschId); return f?.da ? f.modell.gruppe : null; }
 
@@ -72,25 +87,29 @@ export class Figuren {
   stelle(b: Ablaufbild, dt: number, haelt: (id: number) => boolean, eigeneZeigen: boolean, fest: readonly Flaeche[], ebene: Ebene = 'oben'): void {
     this.flecken.length = 0;
     this.besetze(b.neu.sitze);
+    const zeit = b.von.zeit + (b.bis.zeit - b.von.zeit) * b.t, sabotage = new Map(b.bis.streiche.flatMap((s) => (s.mensch === null || zeit < s.seit ? [] : [[s.mensch, { nr: s.nr, t: zeit - s.seit }] as const])));
     const ich = b.neu.ich.mensch;
     for (const [id, f] of this.liste) {
       const eigen = id === ich ? b.eigen : null, m = (eigen ? b.neu : b.bis).menschen.find((e) => e.id === id), o = eigen ?? ortVon(b.von, b.bis, b.t, id);
       const { gruppe } = f.modell, inHand = haelt(id);
       f.da = m !== undefined && o !== null;
       if (!f.da && !inHand) {
-        // Wer raus ist, sitzt als Haustier im Körbchen.
-        gruppe.visible = ebene === 'oben' && b.neu.stand.some((s) => s.id === id && s.lage === 'raus');
-        if (!gruppe.visible) continue;
-        const korb = KOERBCHEN[id];
-        gruppe.position.set(korb.x, korb.y, korb.z);
+        // Wer raus ist, landet im Einmachglas: Er fällt hinein, und danach klopft er an die Scheibe.
+        const drin = b.bis.stand.some((s) => s.id === id && s.lage === 'raus');
+        f.imGlas = !drin ? null : f.imGlas === null ? (b.frisch ? 9 : 0) : f.imGlas + dt;
+        gruppe.visible = ebene === 'oben' && drin;
+        if (f.imGlas === null || !gruppe.visible) continue;
+        const { x, y, z } = GLASPLATZ[id];
+        gruppe.position.set(x, y + glaslage(f.imGlas).figur, z + GLAS.vorn);
         gruppe.rotation.set(0, 0, 0);
         gruppe.scale.setScalar(1);
         Object.assign(f, { gehalten: false, geworfen: null, dreh: 0, schlupf: null });
-        f.modell.zustand('sitzt');
+        f.modell.zustand(f.imGlas < GLASZEITEN.faellt ? 'faellt' : 'im_glas');
         f.modell.unangreifbar(false);
         f.modell.aktualisieren(dt);
         continue;
       }
+      f.imGlas = null;
       gruppe.visible = id === ich ? eigeneZeigen || inHand : o === null ? ebene === 'oben' : ebene === 'oben' ? ebeneVon(o.y) !== 'rohr' : ebeneVon(o.y) === ebene;
       if (!m || !o) { f.modell.aktualisieren(dt); continue; }
 
@@ -104,9 +123,9 @@ export class Figuren {
         gruppe.rotation.y = o.winkel + f.dreh;
       }
 
-      // Das Knacken kennt nur der Server; die Vorhersage steht dabei bloß still.
-      const zustand = l !== m && l.zustand === 'steht' && m.zustand === 'knackt' ? m.zustand : l.zustand;
-      const { name, tempo } = haltungAus({ zustand, tempo: l.tempo, amBoden: l.amBoden, hoch: hochVon(l), rest: l.liegt ?? SCHLAG.liegen - (f.geworfen ?? 0), schlupf: l.schlupf });
+      // Das Knacken und die Sabotage kennt nur der Server; die Vorhersage steht dabei bloß still.
+      const zustand = l !== m && l.zustand === 'steht' && (m.zustand === 'knackt' || m.zustand === 'sabotiert') ? m.zustand : l.zustand;
+      const { name, tempo } = haltungAus({ zustand, tempo: l.tempo, amBoden: l.amBoden, hoch: hochVon(l), rest: l.liegt ?? SCHLAG.liegen - (f.geworfen ?? 0), schlupf: l.schlupf, sabotage: sabotage.get(id) ?? null });
       f.modell.zustand(name, tempo);
       f.modell.unangreifbar(m.blinkt);
       f.modell.aktualisieren(dt);

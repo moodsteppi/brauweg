@@ -11,7 +11,7 @@
  */
 import { amHohenVorbei, dingFlaeche, freieSicht, imKarton, obersteFlaeche, untenDrin } from './arena.js';
 import { handFrei, istUm, pause, stoert, zaehle } from './alien-hand.js';
-import { wirdGefuehrt } from './bewegung.js';
+import { unerreichbar } from './bewegung.js';
 import { istWeg } from './sicht.js';
 import type { Aktion, Kontext, Mensch, Punkt, Punkt3, Rechteck, RegelteilFabrik, Teilsicht, Welt } from './typen.js';
 import { wirfUm } from './welt.js';
@@ -33,7 +33,7 @@ function zertruemmere(welt: Welt, ort: Punkt3): number[] {
 
 /** Nicht im Karton, unter dem Boden, in einem Durchgang oder in der Hand. */
 export const laesstSichUmwerfen = (welt: Pick<Welt, 'zeit'>, f: Mensch): boolean =>
-  f.ort === 'haus' && !wirdGefuehrt(f) && !f.gang && !untenDrin(f.y) && !imKarton(f) && welt.zeit >= f.unangreifbarBis;
+  f.ort === 'haus' && !unerreichbar(f) && !f.gang && !untenDrin(f.y) && !imKarton(f) && welt.zeit >= f.unangreifbarBis;
 
 function einschlag(k: Kontext, ort: Punkt3): void {
   const { welt } = k, dinge = zertruemmere(welt, ort);

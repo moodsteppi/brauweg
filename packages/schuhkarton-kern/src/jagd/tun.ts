@@ -10,7 +10,7 @@
 import { DURCHGAENGE, KAESTEN, KARTONWEGE, KASTENMASS, STATIONEN, STREICHE, WERKZEUG_FUER, freieSicht } from './arena.js';
 import { imRohr } from './rohre.js';
 import { untenDrin } from './tunnel.js';
-import type { AusgangArt, DurchgangSicht, KastenZustand, Panne, Punkt, Punkt3, Schluessel, Sicht, SpielArt, WerkzeugArt } from './typen.js';
+import type { AusgangArt, DurchgangSicht, KastenZustand, Panne, Punkt, Punkt3, Schluessel, Sicht, SpielArt, StreichStufe, WerkzeugArt } from './typen.js';
 import { DURCHGANG, KARTONWERTE, KASTEN, MENSCH, STREICH, TRAGEN, TUNNELWERTE, WEG } from './werte.js';
 
 /** Gegen die Rundung aufgelaufener Schritte. */
@@ -47,6 +47,9 @@ export const streicheAus = ({ zusatz }: Pick<Sicht, 'zusatz'>): readonly { nr: n
   const ist = (name: string, nr: number): boolean => { const roh = zusatz.streich?.[name]; return Array.isArray(roh) && roh[nr] === true; };
   return STREICHE.map(({ nr }) => ({ nr, bereit: ist(bereiteStreiche, nr), vorbei: ist(vorbeieStreiche, nr) }));
 };
+
+/** Ist eine Sabotage angefangen, aber noch nichts kaputt? So lange geht keine zweite, und von allein geht auch nichts kaputt. */
+export const streichLaeuft = ({ streiche }: { streiche: readonly { stufe: StreichStufe }[] }): boolean => streiche.some((s) => s.stufe !== 'vorbei');
 
 /** Was das Alien von hier aus reparieren kann: das nächste Kaputte in Reichweite seiner Hand, ohne Mauer dazwischen. */
 export function vorPanne({ hand, pannen }: { hand: Punkt; pannen: readonly Panne[] }): SpielArt | null {

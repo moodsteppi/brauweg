@@ -1,41 +1,79 @@
 /**
- * Streiche: An drei Stellen im Haus können die Menschen selbst etwas anstellen. Licht aus, Teller zum Klirren bringen, Wasser aufdrehen.
- * Das stört das Alien wie jede Panne, und heil wird es auch nur, wenn es hinläuft und repariert. Dafür weiß es, wo eben jemand war.
+ * Sabotagen: An drei Stellen im Haus können die Menschen selbst etwas anstellen. Am Riesenlaser des Alien abdrücken, bis er das Rohr trifft, Dominosteine
+ * umstoßen, bis der letzte ins Tellerregal kracht, das Aufziehauto loslassen, bis es im Lichtschalter steckt. Das stört das Alien wie jede Panne, und heil wird es auch
+ * nur, wenn es hinläuft und repariert. Dafür weiß es, wo eben jemand war.
  *
- * Aktionen: { art: 'tun' } vor einer solchen Stelle, wenn sie bereit ist. Schreibt: alien.pannen. Meldet: streich, panne.
- * Bereit ist sie nicht, solange etwas kaputt ist oder das Alien repariert, und danach noch PANNE.ruhe Sekunden. Jede Stelle geht einmal je
- * Runde, alle zusammen STREICH.jeRunde-mal: Sonst käme das Alien aus den Minispielen nicht mehr heraus. Das steht in der Sicht der Menschen
- * (zusatz.streich.bereit, und vorbei, wo in dieser Runde keiner mehr geht), das Alien erfährt es nicht. Wo sie sind: STREICHE in arena.ts, Zahlen: STREICH.
+ * Aktionen: { art: 'tun' } vor einer solchen Stelle, wenn sie bereit ist. Ab da ist die Figur `sabotiert`: Sie wird an die Maschine geführt und ist gebunden, bis die
+ *   losgeht (STREICH.ablauf, los). Wird sie vorher gepackt oder umgeworfen, war nichts, und die Stelle ist wieder bereit. Danach läuft alles von allein, sie ist frei,
+ *   und erst mit dem Einschlag (`trifft`) ist etwas kaputt.
+ * Schreibt: welt.streiche, alien.pannen, von dieser Figur Ort, Blick, Zustand und lautBis. Meldet: streich beim Ansetzen, panne beim Einschlag.
+ * Bereit ist keine, solange etwas kaputt ist, eine andere läuft oder das Alien repariert, und danach noch PANNE.ruhe Sekunden. Jede geht einmal je Runde, alle
+ * zusammen STREICH.jeRunde-mal: Sonst käme das Alien aus den Minispielen nicht mehr heraus. Das steht in der Sicht der Menschen (zusatz.streich.bereit, und vorbei, wo in
+ * dieser Runde keiner mehr geht), das Alien erfährt es nicht. Was gerade läuft, steht in Sicht.streiche. Wo sie sind: STREICHE und MASCHINEN in arena.ts.
  */
 import { STREICHE } from './arena.js';
-import { bereiteStreiche, vorbeieStreiche, vorStreich } from './tun.js';
-import type { Aktion, Kontext, RegelteilFabrik, Teilsicht } from './typen.js';
-import { menschAnSitz } from './welt.js';
+import { bereiteStreiche, streichLaeuft, vorbeieStreiche, vorStreich } from './tun.js';
+import type { Aktion, Kontext, Mensch, RegelteilFabrik, StreichStand, Teilsicht } from './typen.js';
+import { menschAnSitz, menschVon } from './welt.js';
 import { PANNE, STREICH } from './werte.js';
 
+/** Zeiten laufen in Takten auf; ohne den Spielraum käme mancher Wechsel einen Takt zu spät. */
+const EPS = 1e-6;
+
+/** Führt ihn an die Maschine: in der Zeit, die dafür noch bleibt, den Rest des Wegs. */
+function fuehre(f: Mensch, s: StreichStand, seit: number, dt: number): void {
+  const ziel = STREICHE[s.nr]!, rest = Math.max(0, STREICH.hin - seit), anteil = Math.min(1, dt / (rest + dt)), dreh = ziel.winkel - f.winkel;
+  f.x += (ziel.x - f.x) * anteil;
+  f.y += (0 - f.y) * anteil;
+  f.z += (ziel.z - f.z) * anteil;
+  // Auf dem kürzeren Weg herum.
+  f.winkel += Math.atan2(Math.sin(dreh), Math.cos(dreh)) * anteil;
+  f.absprungY = f.kanteBis = f.y;
+}
+
 export const streich: RegelteilFabrik = () => {
-  /** Welche Stellen schon dran waren, und seit wann das Alien Ruhe hat. */
-  const war = STREICHE.map(() => false);
+  /** Seit wann das Alien Ruhe hat. */
   let ruheSeit = 0;
-  const vorbei = ({ welt }: Kontext, nr: number): boolean => war[nr]! || war.filter(Boolean).length >= STREICH.jeRunde || welt.uhr.rest <= PANNE.keineVorEnde;
-  const bereit = (k: Kontext, nr: number): boolean => !vorbei(k, nr) && k.welt.alien.pannen.length === 0 && k.welt.alien.pflicht === null && k.welt.zeit >= ruheSeit + PANNE.ruhe;
+  const war = ({ welt }: Kontext, nr: number): boolean => welt.streiche.some((s) => s.nr === nr && s.stufe !== 'setztAn');
+  const vorbei = (k: Kontext, nr: number): boolean =>
+    war(k, nr) || k.welt.streiche.filter((s) => s.stufe !== 'setztAn').length >= STREICH.jeRunde || k.welt.uhr.rest <= PANNE.keineVorEnde;
+  const bereit = (k: Kontext, nr: number): boolean =>
+    !vorbei(k, nr) && !streichLaeuft(k.welt) && k.welt.alien.pannen.length === 0 && k.welt.alien.pflicht === null && k.welt.zeit >= ruheSeit + PANNE.ruhe;
+
+  function weiter(k: Kontext, s: StreichStand, dt: number): void {
+    const { welt } = k, seit = welt.zeit - s.seit + EPS, { los, trifft } = STREICH.ablauf[s.nr]!;
+    if (s.stufe === 'setztAn') {
+      const f = menschVon(welt, s.mensch);
+      // In der Hand, umgeworfen oder gar nicht mehr da: Dann hat er losgelassen.
+      if (f?.zustand !== 'sabotiert') { welt.streiche = welt.streiche.filter((e) => e !== s); return; }
+      if (seit < los) { fuehre(f, s, seit, dt); return; }
+      f.zustand = 'steht';
+      s.stufe = 'laeuft';
+    }
+    if (seit < trifft) return;
+    s.stufe = 'vorbei';
+    const { spiel } = STREICHE[s.nr]!;
+    welt.alien.pannen.push({ spiel, seit: welt.zeit });
+    k.melde({ art: 'panne', spiel });
+  }
+
   return {
     name: 'streich',
     start(_k: Kontext): void {},
-    schritt({ welt }: Kontext, _dt: number): void {
+    schritt(k: Kontext, dt: number): void {
+      const { welt } = k;
       if (welt.alien.pannen.length > 0 || welt.alien.pflicht) ruheSeit = welt.zeit;
+      for (const s of welt.streiche) if (s.stufe !== 'vorbei') weiter(k, s, dt);
     },
     handeln(k: Kontext, sitz: number, aktion: Aktion): boolean {
       const { welt } = k, f = menschAnSitz(welt, sitz);
       if (aktion.art !== 'tun' || !f) return false;
       const nr = vorStreich(f);
       if (nr === null || !bereit(k, nr)) return false;
-      const { spiel } = STREICHE[nr]!;
-      welt.alien.pannen.push({ spiel, seit: welt.zeit });
-      war[nr] = true;
+      welt.streiche.push({ nr, stufe: 'setztAn', seit: welt.zeit, mensch: f.id });
+      Object.assign(f, { zustand: 'sabotiert', tempo: 0, vx: 0, vz: 0, vy: 0, sprungWunsch: 0 });
       f.lautBis = Math.max(f.lautBis, welt.zeit + STREICH.laut);
       k.melde({ art: 'streich', stelle: nr, mensch: f.id, x: f.x, y: f.y, z: f.z });
-      k.melde({ art: 'panne', spiel });
       return true;
     },
     sicht: (k: Kontext): Teilsicht | null => ({ nurMenschen: { [bereiteStreiche]: STREICHE.map(({ nr }) => bereit(k, nr)), [vorbeieStreiche]: STREICHE.map(({ nr }) => vorbei(k, nr)) } }),

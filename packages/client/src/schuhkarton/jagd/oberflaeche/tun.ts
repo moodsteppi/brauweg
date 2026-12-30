@@ -23,8 +23,8 @@ export type TatArt =
   | 'hinauf'
   /** An der Hecke: mit den Armen nachhelfen. */
   | 'ziehen'
-  /** Streiche, die das Alien ärgern: Lichtschalter, Tellerregal, Wasserhahn. */
-  | 'licht' | 'klirren' | 'hahn'
+  /** Sabotagen: das Aufziehauto in den Lichtschalter, die Dominosteine ins Tellerregal, den Laser aufs Wasserrohr. */
+  | 'auto' | 'domino' | 'laser'
   /** Hier geht gerade nichts: Der Knopf springt, oder es gibt ihn nicht. */
   | 'unterwegs' | 'nichts';
 export interface Tat {
@@ -56,7 +56,7 @@ const ringsum = (sicht: Sicht, ich: MenschSicht): TunLage => ({
   werkzeuge: sicht.werkzeuge,
   streiche: streicheAus(sicht),
 });
-const STREICHTAT: Partial<Record<SpielArt, TatArt>> = { schalter: 'licht', teller: 'klirren', rohr: 'hahn' };
+const STREICHTAT: Partial<Record<SpielArt, TatArt>> = { schalter: 'auto', teller: 'domino', rohr: 'laser' };
 /** Wie weit es an diesen Schlössern insgesamt ist. */
 const riegelStand = ({ riegel, auf, fortschritt }: { riegel: number; auf: number; fortschritt: number }): number => Math.min(1, (auf + fortschritt) / Math.max(1, riegel));
 
@@ -76,8 +76,8 @@ export function wasTutTun(sicht: Sicht, ich: MenschSicht): Tat {
   if (inDerHand(sicht, ich.id) || ich.zustand === 'zappelt') return tat('zappeln', ich.zappeln);
   // Auf den Sprossen zieht man wie an einer Hecke: Sie bringen einen auch so hinauf, im Takt nur schneller. Oben am Rand fällt man nur noch hinunter.
   if (ich.gang === LEITER.nr && (ich.zustand === 'laeuft' || ich.zustand === 'klettert')) return tat('ziehen');
-  // Durch die Luft geflogen und noch nicht wieder auf den Beinen, oder mitten im Satz ins Versteck: Das ist auch ein Weg, auf dem kein Knopf etwas bewirkt.
-  if (ich.gang !== null || ich.zustand === 'geworfen' || ich.zustand === 'schluepft') return tat('unterwegs');
+  // Durch die Luft geflogen und noch nicht wieder auf den Beinen, mitten im Satz ins Versteck oder mit beiden Händen an einer Maschine: Da bewirkt kein Knopf etwas.
+  if (ich.gang !== null || ich.zustand === 'geworfen' || ich.zustand === 'schluepft' || ich.zustand === 'sabotiert') return tat('unterwegs');
 
   if (ich.zustand === 'klettert') return tat(handDroht(sicht, ich) ? 'nichts' : 'ziehen');
   const wirkung = wirkungVonTun(ringsum(sicht, ich));

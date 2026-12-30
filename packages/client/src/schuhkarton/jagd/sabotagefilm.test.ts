@@ -1,0 +1,98 @@
+import { DINGE, DINGMASS, FEST, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import type { Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { describe, expect, it } from 'vitest';
+
+import type { Kameralage } from './kamera';
+import { AUTO, DOMINO, LASER, zeiten } from './modelle/sabotage/ablauf';
+import { GLASPLATZ, GLASZEITEN } from './modelle/glaslage';
+import { FILM, filmlage, GLASFILM, Sabotagefilm } from './sabotagefilm';
+
+const NAMEN: Record<number, string> = { [AUTO]: 'Auto', [DOMINO]: 'Dominosteine', [LASER]: 'Laser' };
+const SPIEL: Kameralage = { ort: { x: 30, y: 3, z: 20 }, gier: 0.4, neigung: 0.3, oeffnung: 55 };
+/** So nah (m) darf nichts vor die Linse, sonst schaut man hinein. */
+const LUFT = 0.13;
+const zeitpunkte = (nr: number): number[] => Array.from({ length: Math.round(zeiten(nr).ende * 60) }, (_, i) => i / 60);
+
+/** Worin steckt dieser Punkt? */
+function steckt({ x, y, z }: Punkt3): string | null {
+  for (const f of FEST) if (Math.abs(x - f.x) < f.b / 2 + LUFT && Math.abs(z - f.z) < f.t / 2 + LUFT && y < f.y + LUFT && y > f.y - (f.dicke ?? f.y) - LUFT) return f.id;
+  for (const d of DINGE) { const m = DINGMASS[d.art]; if (Math.hypot(x - d.x, z - d.z) < Math.hypot(m.b, m.t) / 2 + LUFT && y < m.h + LUFT) return `${d.art} ${d.nr}`; }
+  return null;
+}
+
+describe.each([AUTO, DOMINO, LASER])('Der Film zu Sabotage %i', (nr) => {
+  it(`${NAMEN[nr]}: Die Kamera steckt nie in Boden, Mauer, Möbel oder Ding`, () => {
+    for (const ruhig of [false, true]) for (const t of zeitpunkte(nr)) {
+      const { ort } = filmlage(nr, t, 1.8, ruhig);
+      expect(steckt(ort), `bei ${t.toFixed(2)}`).toBeNull();
+      expect(ort.y).toBeGreaterThan(0.3);
+    }
+  });
+  it('sie fährt, sie springt nicht', () => {
+    let alt = filmlage(nr, 0, 1.8);
+    for (const t of zeitpunkte(nr)) {
+      const l = filmlage(nr, t, 1.8);
+      // Dem Strahl des Lasers jagt sie nach; das ist die schnellste Fahrt.
+      expect(Math.hypot(l.ort.x - alt.ort.x, l.ort.y - alt.ort.y, l.ort.z - alt.ort.z), `bei ${t.toFixed(2)}`).toBeLessThan(1.4);
+      expect(Math.abs(Math.atan2(Math.sin(l.gier - alt.gier), Math.cos(l.gier - alt.gier))), `Drehung bei ${t.toFixed(2)}`).toBeLessThan(0.16);
+      alt = l;
+    }
+  });
+  it('auf einem hochkant gehaltenen Handy sieht sie weiter', () => { expect(filmlage(nr, 1, 0.5).oeffnung).toBeGreaterThan(filmlage(nr, 1, 1.8).oeffnung + 8); });
+});
+
+describe('Der Film zum Einmachglas', () => {
+  const ALLE = [0, 1, 2, 3, 4] as const;
+  it.each(ALLE)('Glas %i: Die Kamera steckt nirgends, auch nicht in einem anderen Glas, und schaut über die Bücher auf den, der drinsitzt', (id) => {
+    const wer = GLASPLATZ[id];
+    for (const ruhig of [false, true]) for (let t = 0; t < 4.6; t += 1 / 30) {
+      const { ort, ziel } = filmlage(GLASFILM + id, t, 1.8, ruhig);
+      expect(steckt(ort), `bei ${t.toFixed(2)}`).toBeNull();
+      for (const b of ALLE) expect(Math.hypot(ort.x - GLASPLATZ[b].x, ort.z - GLASPLATZ[b].z), `Glas ${b}`).toBeGreaterThan(1.2);
+      expect(Math.hypot(ziel.x - wer.x, ziel.z - wer.z)).toBeLessThan(0.01);
+      if (t < GLASZEITEN.zu) continue;
+      // Vom Auge bis zur Brust liegt nichts dazwischen.
+      for (let u = 0.02; u < 0.75; u += 0.02) expect(steckt({ x: ort.x + (wer.x - ort.x) * u, y: ort.y + (wer.y + 0.75 - ort.y) * u, z: ort.z + (wer.z - ort.z) * u }), `Blick bei ${t.toFixed(2)}`).toBeNull();
+    }
+  });
+  it('er fängt mit einem Schnitt an und endet mit einem, beide Male mit einer Blende', () => {
+    const f = new Sabotagefilm(), nr = GLASFILM + 2;
+    expect(f.blendet({ nr, t: 0 })).toBe(true);
+    expect(f.bild({ nr, t: 0 }, SPIEL, SPIEL, 1.8)!.lage.ort).toEqual(filmlage(nr, 0, 1.8).ort);
+    expect(f.blendet({ nr, t: 1 })).toBe(false);
+    expect(f.bild({ nr, t: 1 }, SPIEL, SPIEL, 1.8)).not.toBeNull();
+    expect(f.blendet({ nr, t: 9 })).toBe(true);
+    expect(f.bild({ nr, t: 9 }, SPIEL, SPIEL, 1.8)).toBeNull();
+  });
+});
+
+describe('Wann er läuft', () => {
+  it('fährt aus der Spielkamera heraus, und nach dem Ende gehört das Bild wieder ihr', () => {
+    const f = new Sabotagefilm(), { ende } = zeiten(LASER);
+    expect(f.bild(null, SPIEL, SPIEL, 1.8)).toBeNull();
+    const a = f.bild({ nr: LASER, t: 0 }, SPIEL, SPIEL, 1.8)!;
+    expect(a.lage).toEqual(SPIEL);
+    expect(f.bild({ nr: LASER, t: FILM.hin }, SPIEL, a.lage, 1.8)!.lage.ort).toEqual(filmlage(LASER, FILM.hin, 1.8).ort);
+    expect(f.an).toBe(true);
+    expect(f.bild({ nr: LASER, t: ende }, SPIEL, a.lage, 1.8)).toBeNull();
+    expect(f.an).toBe(false);
+  });
+  it('wer ihn wegdrückt, bekommt ihn nicht wieder, den nächsten aber schon', () => {
+    const f = new Sabotagefilm();
+    f.bild({ nr: AUTO, t: 1 }, SPIEL, SPIEL, 1.8); f.abbrechen();
+    expect(f.bild({ nr: AUTO, t: 1.1 }, SPIEL, SPIEL, 1.8)).toBeNull();
+    expect(f.bild({ nr: DOMINO, t: 0.1 }, SPIEL, SPIEL, 1.8)).not.toBeNull();
+  });
+  it('bei weniger Bewegung steht das Bild, und statt einer Fahrt wird überblendet', () => {
+    const f = new Sabotagefilm(true), orte = new Set<string>();
+    let blenden = 0;
+    for (const t of [...zeitpunkte(LASER), zeiten(LASER).ende]) {
+      if (f.blendet({ nr: LASER, t })) blenden++;
+      const b = f.bild({ nr: LASER, t }, SPIEL, SPIEL, 1.8);
+      if (b) orte.add(JSON.stringify(b.lage));
+    }
+    expect([orte.size, blenden]).toEqual([3, 4]);
+  });
+});
+
+it('jede Sabotage im Kern hat ihren Film', () => { expect(STREICHE.map((s) => s.nr).sort()).toEqual([AUTO, DOMINO, LASER].sort()); });

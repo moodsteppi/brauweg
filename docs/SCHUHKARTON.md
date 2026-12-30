@@ -4,7 +4,7 @@ Rundenspiel für einen bis vier Leute, eigene Seite `/schuhkarton`, kein `GameMo
 Ein riesiges, freundliches Alien hat im Wohnzimmer einen Schuhkarton stehen, und darin beginnen ein bis fünf kleine Menschen.
 Sie springen darin von einer Sache zur nächsten hinauf, kommen durch ein Loch oder an einem Seil hinaus, klettern im Haus des Alien auf Tische, Sofa und Küchenzeile, sammeln Schlüssel,
 suchen einen Ausgang und das Werkzeug dafür, brechen aus und rennen durch den Garten zum Tor. Das Alien läuft durch seine vier Zimmer, geistert durch die Wände und ihnen in den Garten nach,
-greift nach ihnen, hebt Schuhe und Töpfe hoch, haut mit der Faust auf den Boden und steckt alle, die es erwischt, zurück in den Schuhkarton. Wen es dreimal fängt, den behält es als Haustier.
+greift nach ihnen, hebt Schuhe und Töpfe hoch, haut mit der Faust auf den Boden und steckt alle, die es erwischt, zurück in den Schuhkarton. Wen es dreimal fängt, den behält es in einem Einmachglas.
 Unterdessen geht in seinem Haus ab und zu etwas kaputt, manches davon mit Absicht. Leere Plätze spielen Bots.
 
 Im Code heißt das Spiel **Fangjagd** und liegt in `jagd/`. Seine fünf Fassungen: bis zum 25.12.2026 eine offene Schachtel, aus der
@@ -33,8 +33,8 @@ hier sind zum Nachlesen; weichen sie ab, gilt der Code.
 - Eine Runde dauert höchstens 300 s, die letzten 45 s heißen **Endspurt**.
 - **Die Mehrheit entscheidet.** Sind am Ende mehr Menschen durch ein Gartentor als nicht, gewinnen die Menschen, und zwar alle, auch wer es
   selbst nicht geschafft hat. Hat das Alien mehr behalten, gewinnt es. Bei genau der Hälfte ist es **unentschieden** (`sieger: 'unentschieden'`).
-- **Wer zum dritten Mal gefangen wird, ist raus**, und zwar nur er: Das Alien behält ihn als Haustier, für alle zu sehen in einem Körbchen auf dem
-  Riesensofa. Die anderen spielen weiter und brauchen ab da nur noch so viele Schlüssel, wie zu so wenigen nötig wären; schon geholte bleiben.
+- **Wer zum dritten Mal gefangen wird, ist raus**, und zwar nur er: Das Alien behält ihn, für alle zu sehen in einem Einmachglas auf dem
+  Couchtisch. Er selbst sieht einmal, wie er hineinfällt und der Deckel zugeht, danach schaut er zu. Die anderen spielen weiter und brauchen ab da nur noch so viele Schlüssel, wie zu so wenigen nötig wären; schon geholte bleiben.
 - Gespielt wird, bis niemand mehr im Haus ist, auch wenn die Mehrheit schon feststeht. Läuft vorher die Zeit ab, zählt für das Alien, wer noch
   drin ist. Beides rechnet `siegerVon` in `wertung.ts`.
 - Ist beim Abpfiff noch jemand im Garten oder steigt gerade hinaus, läuft die Runde bis zu 24 s weiter.
@@ -266,7 +266,7 @@ danach 1,5 s laut, eine Schallwelle fände einen also auch im Stehen.
   - **Dagegen hilft:** stillhalten, schleichen (bis 2,7 von 4,8 m/s), in einem Versteck stecken, im Mauseloch sein. **Unter dem Boden hilft nichts:** Dort spürt es jeden, auch wer
     stillhält. In den Rohren umgekehrt: Wer stillhält, ist sicher, aber auch Schleichen dröhnt. Auch wer in der Luft ist, wird gehört.
   - **Arbeit hört es immer** (`amWerk` in `jagd/horchen.ts`): Wer an einem Kästchen oder einem Ausgang sitzt, wird gefunden, auch wenn er gerade nichts antippt. Da hilft nur,
-    abzubrechen und stillzuhalten; was schon geknackt ist, bleibt. Nach einem Streich ist man 3 s lang zu hören, auch wer danach stillhält.
+    abzubrechen und stillzuhalten; was schon geknackt ist, bleibt. Bei einer Sabotage ist man 3 s lang zu hören, auch wer danach stillhält.
     Computergegner brechen deshalb ab, kurz bevor die Welle da ist, und machen danach weiter.
   - **Die Menschen sehen und hören die Wellen kommen.** Erst steht da, dass es horcht, höchstens 1,1 s vor der großen „Stehen bleiben!“, groß und am
     ganzen Bildrand: rot, solange man sich rührt, grün, sobald man steht. Wer gerade arbeitet, liest sofort „Abbrechen und stillhalten!“, und der Knopf dafür drängt. Danach steht da, ob es gut ging. 0,2 s verzeiht das Spiel für Leitung und Daumen.
@@ -326,21 +326,26 @@ seinen festen Ort im Haus, das Rohr in der Küche, den Lichtschalter im Schlafzi
 - Zwölf Spiele, aber nur sechs Störungen: Sonst müsste man für jedes eine neue Regel lernen. Es ist nie zweierlei auf einmal kaputt, und
   ein Spiel kommt erst wieder, wenn fünf andere dran waren. Das Licht geht in jeder Runde als Erstes oder Zweites aus.
 - Beim Anpfiff repariert es schon etwas (nie das Licht): erst der Flug dorthin, dann 8 bis 12 s das Spiel. Das ist der Vorsprung, um aus dem Schuhkarton und ins erste Versteck zu kommen.
-- **Ab und zu.** Von allein kommt die erste Panne 30 bis 40 s nach seiner ersten Rückkehr, jede weitere 65 bis 85 s nach der letzten Reparatur, auch nach der eines Streichs. In den
+- **Ab und zu.** Von allein kommt die erste Panne 30 bis 40 s nach seiner ersten Rückkehr, jede weitere 65 bis 85 s nach der letzten Reparatur, auch nach der einer Sabotage. In den
   letzten 30 s geht nichts mehr kaputt. Wer das Alien spielt, will jagen: Alle 20 bis 30 s kam es aus den Minispielen kaum heraus, alle zwei Minuten merkte man kaum etwas davon.
 
-**Streiche** (`jagd/streich.ts`): Drei Pannen können die Menschen selbst auslösen, zusätzlich zu denen, die von allein kommen. Über der Stelle schwebt ein
+**Sabotagen** (`jagd/streich.ts`, im Code heißen sie Streiche): Drei Pannen können die Menschen selbst auslösen, zusätzlich zu denen, die von allein kommen. Über der Stelle schwebt ein
 lila Pfeil, solange es geht. Auf der Karte steht dort von Anfang an ein Blitz: grau, solange es noch nicht geht, gelb und größer, sobald es geht, und weg, wenn in dieser Runde nichts mehr
 geht (`vorbei` in `streicheAus`). Beim ersten gelben steht einmal da, was er heißt. Das Alien sieht nichts davon.
 
-| Stelle (`STREICHE`) | Was man tut | Panne |
+| Stelle (`STREICHE`) | Was geschieht | Panne |
 | --- | --- | --- |
-| Lichtschalter, Schlafzimmer | an der Schnur ziehen | `schalter`, es wird dunkel; das gibt es nur als Streich |
-| Tellerregal, Wohnzimmer | an der Kordel ziehen | `teller`, es klirrt, und das Alien kann nicht horchen |
-| Wasserhahn, Küche | aufdrehen | `rohr`, alles wird nass, und die Spuren sind weg |
+| Aufziehauto, Schlafzimmer | Man zieht es auf und lässt los; es rast über die Rampe und steckt im Lichtschalter | `schalter`, es wird dunkel; das gibt es nur als Sabotage |
+| Dominosteine, Wohnzimmer | Man stemmt den kleinsten um; der letzte, viermal so hoch wie ein Mensch, kracht ins Tellerregal | `teller`, es klirrt, und das Alien kann nicht horchen |
+| Riesenlaser, Küche | Man hängt sich an den Abzug; er lädt, feuert quer durch die Küche und trifft das Rohr unter der Spüle | `rohr`, alles wird nass, und die Spuren sind weg |
 
-- Alle Menschen zusammen haben **drei Streiche je Runde**, jede Stelle geht nur einmal. Bereit ist sie erst, wenn 25 s lang nichts kaputt war und das Alien nicht repariert hat.
-- Umsonst ist es nicht: Man ist danach 3 s laut, und das Alien weiß, wo eben jemand war. Horcht es in dieser Zeit, hat es ihn.
+- Alle Menschen zusammen haben **drei Sabotagen je Runde**, jede Stelle geht nur einmal. Bereit ist sie erst, wenn 25 s lang nichts kaputt war und das Alien nicht repariert hat.
+- Umsonst ist es nicht: Man ist 3 s laut, und das Alien weiß, wo eben jemand war. Horcht es in dieser Zeit, hat es ihn.
+- **Der Ablauf** (`STREICH.ablauf`): Bis `los` ist man gebunden und wird an die Maschine geführt. Packt einen das Alien vorher oder wirft es einen um, war nichts, und die Stelle ist
+  wieder bereit. Danach läuft alles von allein, und erst bei `trifft` ist etwas kaputt. Bewegung, Klang, Staub und Beben rechnen mit denselben Zeiten (`modelle/sabotage/ablauf.ts`).
+- **Der Film** (`sabotagefilm.ts`): Wer auslöst, sieht bis `ende` zu; die Kamera folgt dem Auto, den Steinen, dem Strahl. Alle anderen sehen dasselbe im Haus, aber mit ihrer
+  eigenen Kamera. Ab `los` darf man weg: Stick loslassen und neu drücken oder springen beendet ihn. Wer nur weiter drückt, bleibt stehen, sonst liefe er blind los. Wen das Alien
+  packt oder umwirft, der hat sein Bild sofort zurück. Bei „weniger Bewegung“ stehen die Einstellungen still, und es wird überblendet.
 
 | Stufe | Dauer | Das Alien | Was gilt |
 | --- | --- | --- | --- |
@@ -462,7 +467,10 @@ packages/client/src/schuhkarton
   jagd/modelle/tunnelbau.ts, gartentueren.ts   was man unter dem Boden sieht; die drei Türen, durch die das Alien hinausläuft
   jagd/modelle/rohrbau.ts, rohrloecher.ts   die Rohre von innen; Öffnungen und Leitungen, wie man sie im Haus und von außen sieht
   jagd/ebene.ts                   oben, Tunnel oder Rohr, und auf welcher Höhe man jemanden dafür zeichnet
-  jagd/modelle/krachzeug.ts, streichzeug.ts, koerbchen.ts   Krachmacher; Schnüre und Hahn mit ihren Pfeilen; die Körbchen auf dem Sofa
+  jagd/modelle/krachzeug.ts       Krachmacher
+  jagd/modelle/haustierglas.ts, glaslage.ts   die Einmachgläser auf dem Couchtisch; was darin wann geschieht und klingt
+  jagd/modelle/sabotage/          Aufziehauto, Dominosteine, Riesenlaser: ablauf.ts rechnet, wo was wann ist, der Rest baut es
+  jagd/sabotagefilm.ts            die Kamerafahrten beim Sabotieren und die ins Einmachglas
   jagd/anschluss.ts               Szene, Klang und Steuerung auf einer Fläche
   jagd/Spielflaeche.tsx           dieselbe Fläche mit Anzeige und Minispiel darüber
   jagd/eingabe/                   Laufen, Umsehen, Hand; alle Knöpfe und übrigen Tasten gehören oberflaeche/tasten.ts. steuerung.ts merkt, womit man steuert, stick.ts ist der Stick
@@ -634,7 +642,7 @@ der gleichnamigen `.ts` oder `.tsx`.
 
 | Seite | Zeigt |
 | --- | --- |
-| `runde.html?rolle=alien&menschen=3&lage=pflicht` | eine ganze Runde zum Spielen, jeder Raum, jeder Weg, Garten (`garten`, `hindernis`, `tor`, `ausbruch`), Tunnel (`tunnel`, `tunnellang`, `loch`), Rohre (`rohreingang` mit `nr=0…7`, `weit=`, `seite=`, `hinein=1` läuft hinein; `rohr` mit `x=`, `z=`, `winkel=`, `horcht=1`), Kleiderschrank (`schrank` mit `spalte=0…5`, `reihe=0…2`), jede andere Stelle (`ort` mit `x=`, `z=`, `winkel=`, die Hand bei `ax=`, `az=`; ohne Angabe hinter dem Fernseher), Schuhkarton (`karton` mit `weg=0…4` für die Art des Auswegs und `auf=` für die Sache, auf der man steht, `einwurf`), Zimmer (`wohn`, `kueche`, `schlaf`, `flur`), oben auf den Möbeln (`oben`), Horchen (`lage=horchen`), Spuren (`lage=spuren`), Ausgänge (`ausgang` mit `art=mauerloch\|…` und `stand=frage\|nichts\|gefunden\|bereit\|offen`, `hinaus`), Durchgänge in Schleife (`hindurch` mit `nr=` oder `kartonweg=0…4`, `rueck=1`), Werkzeuge (`werkzeuge`), Klettern (`klettern`, mit `zieht=1` im Takt), Krachmacher und Streiche (`krach`, `streich`, mit `nr=`), Verstecke (`versteck` mit `art=busch\|schuh\|…`, `nr=`, `quer=1`, `ruht=` Sekunden darin), Reparieren am Ort (`station`, `davor` mit `spiel=` und `dx=`, `dz=` für die Stelle der Hand; `pflicht` mit `spiel=`) und Behaltene (`raus`, `selbstraus`) als gestellte Lage, auch mit Verzug und Verlust auf der Leitung |
+| `runde.html?rolle=alien&menschen=3&lage=pflicht` | eine ganze Runde zum Spielen, jeder Raum, jeder Weg, Garten (`garten`, `hindernis`, `tor`, `ausbruch`), Tunnel (`tunnel`, `tunnellang`, `loch`), Rohre (`rohreingang` mit `nr=0…7`, `weit=`, `seite=`, `hinein=1` läuft hinein; `rohr` mit `x=`, `z=`, `winkel=`, `horcht=1`), Kleiderschrank (`schrank` mit `spalte=0…5`, `reihe=0…2`), jede andere Stelle (`ort` mit `x=`, `z=`, `winkel=`, die Hand bei `ax=`, `az=`; ohne Angabe hinter dem Fernseher), Schuhkarton (`karton` mit `weg=0…4` für die Art des Auswegs und `auf=` für die Sache, auf der man steht, `einwurf`), Zimmer (`wohn`, `kueche`, `schlaf`, `flur`), oben auf den Möbeln (`oben`), Horchen (`lage=horchen`), Spuren (`lage=spuren`), Ausgänge (`ausgang` mit `art=mauerloch\|…` und `stand=frage\|nichts\|gefunden\|bereit\|offen`, `hinaus`), Durchgänge in Schleife (`hindurch` mit `nr=` oder `kartonweg=0…4`, `rueck=1`), Werkzeuge (`werkzeuge`), Klettern (`klettern`, mit `zieht=1` im Takt), Krachmacher (`krach` mit `nr=`), Sabotagen (`streich` mit `nr=0…2`, `los=1` löst sie aus, `fremd=1` tut es jemand anderes), Verstecke (`versteck` mit `art=busch\|schuh\|…`, `nr=`, `quer=1`, `ruht=` Sekunden darin), Reparieren am Ort (`station`, `davor` mit `spiel=` und `dx=`, `dz=` für die Stelle der Hand; `pflicht` mit `spiel=`) und Behaltene (`raus`, mit `alle=1` alle anderen; `selbstraus`; mit `gleich=1` erst nach zwei Sekunden, dann sieht man das Hineinfallen) als gestellte Lage, auch mit Verzug und Verlust auf der Leitung |
 | `minispiele.html?spiel=socken` | die zwölf Minispiele des Alien mit Zeit und Fehlern; `ab=geht\|weg`, `anpfiff=1` |
 | `knacken.html` | die Knackspiele der Menschen, einzeln oder alle nebeneinander |
 | `spiel.html?bild=anleitung` | Anleitung, Übung, Warteraum und Ergebnis mit festem Inhalt; `bild=ergebnis&menschen=4&frei=2` für unentschieden, `zeit=1` für abgelaufene Zeit, `bild=warteraum&menschen=5` zu sechst, `bild=uebung&rolle=alien&schritt=4` für eine Aufgabe der Übung |
@@ -654,7 +662,7 @@ Grenze ist der Sinn der Anzeige. Alles gilt hochkant wie quer, auch die Minispie
 | … mit **Finger** oder Maus | sie läuft dem Finger nach, ein kurzer Tipp schickt sie hin / rechts ziehen, auch von einem Knopf aus, oder zweiter Finger | linke Maustaste halten oder klicken / mit der rechten ziehen; WASD geht weiter |
 | Mensch schleicht | Stick nur halb ziehen, der Knauf wird grün; mit Finger: nah an der Figur bleiben, der Ring wird grün | Umschalt halten |
 | Mensch springt | der Knopf unten rechts, solange nichts in Reichweite ist | Leertaste |
-| Mensch tut (hindurch, knacken, zappeln, ziehen, Streich) | derselbe Knopf | Leertaste oder E |
+| Mensch tut (hindurch, knacken, zappeln, ziehen, Sabotage) | derselbe Knopf | Leertaste oder E |
 | Mensch klettert | gegen Tischbein, Möbel oder Hecke laufen, dabei im Takt auf den Knopf; zurücklaufen heißt loslassen | ebenso |
 | Mensch schaut auf die Karte | die kleine Karte antippen | M |
 | Knackspiel | auf der Karte tippen, ziehen oder halten; „Abbrechen“ darüber | ebenso mit der Maus, Q bricht ab; Tasten stehen in `jagd/knackspiel/` |

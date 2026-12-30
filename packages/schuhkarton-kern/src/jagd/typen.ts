@@ -54,7 +54,14 @@ export interface DingStand extends Punkt {
 }
 
 /** Was sich am Haus ändert und wovon abhängt, woran man stößt (festmacher in arena.ts). */
-export interface Hausstand { dinge: readonly DingStand[] }
+export interface Hausstand { dinge: readonly DingStand[]; /** Das Aufziehauto (STREICHE in arena.ts) steht erst da, fährt dann los und liegt am Ende an der Wand. */ streiche?: readonly Pick<StreichStand, 'nr' | 'stufe'>[] }
+/**
+ * `setztAn`: Er zieht, schiebt oder kurbelt noch und ist so lange gebunden; packt ihn in dieser Zeit jemand, war nichts. `laeuft`: Jetzt macht die Maschine von allein
+ * weiter, er ist frei. `vorbei`: Es ist kaputt, und was davon übrig ist, bleibt bis zum Ende der Runde liegen.
+ */
+export type StreichStufe = 'setztAn' | 'laeuft' | 'vorbei';
+/** Eine Sabotage, die in dieser Runde jemand angefangen hat. `seit`: wann er ansetzte; wie weit alles danach ist, folgt allein daraus (STREICH.ablauf). */
+export interface StreichStand { nr: number; stufe: StreichStufe; seit: number; mensch: MenschId }
 /** Hier schlug die Faust ein. Bleibt bis zum Ende der Runde; `y` ist die Höhe der Fläche. */
 export interface Krater extends Punkt3 { um: number }
 
@@ -239,8 +246,8 @@ export type MenschZustand =
   | 'knackt'
   // Von der Schockwelle umgeworfen: fliegt, rutscht und liegt, bis `liegt` abgelaufen ist. So lange zählt keine Eingabe.
   | 'geworfen'
-  // Schreiben Regelteile. Die Bewegung rührt die Figur nicht an, bis der Zustand ein anderer ist.
-  | 'zappelt' | 'jubelt';
+  // Schreiben Regelteile. Die Bewegung rührt die Figur nicht an, bis der Zustand ein anderer ist. `sabotiert`: am Abzug, am Dominostein, am Schlüssel des Autos.
+  | 'zappelt' | 'jubelt' | 'sabotiert';
 
 /**
  * Eine Eingabe für einen Takt. `springen` heißt: Der Knopf ist unten. Ein Sprung beginnt nur beim Herunterdrücken. `zieht`: In genau diesem
@@ -320,7 +327,7 @@ export type TunZiel = { art: 'kasten'; nr: number } | { art: 'ausgang'; nr: numb
 export interface Mensch extends Lauffigur {
   id: MenschId;
   sitz: number;
-  /** 'frei' = hinter dem Gartentor, 'raus' = so oft gefangen, dass das Alien ihn als Haustier behält. Beide spielen nicht mehr mit. Im Garten zählt noch 'haus'. */
+  /** 'frei' = hinter dem Gartentor, 'raus' = so oft gefangen, dass das Alien ihn in einem Einmachglas behält. Beide spielen nicht mehr mit. Im Garten zählt noch 'haus'. */
   ort: 'haus' | 'frei' | 'raus';
   tutAn: TunZiel | null;
   knack: Knack | null;
@@ -529,6 +536,8 @@ export interface Welt {
   /** Für jeden Ausgang, der diese Runde aufgeht, eines. */
   werkzeuge: WerkzeugStand[];
   dinge: DingStand[];
+  /** In der Reihenfolge, in der sie jemand begann. */
+  streiche: StreichStand[];
   /** In der Reihenfolge der Schläge. */
   krater: Krater[];
   /** Feste Zahl von Plätzen (SPUR.plaetze), der älteste Abdruck wird überschrieben. */
@@ -642,7 +651,7 @@ export type EreignisInhalt =
   | ({ art: 'geschleudert'; mensch: MenschId } & Punkt3)
   /** Die Schockwelle oder jemand, der angeflogen kommt, wirft ihn um. */
   | ({ art: 'geworfen'; mensch: MenschId } & Punkt3)
-  /** Ein Mensch hat selbst etwas angestellt; die `panne` dazu kommt gleich danach. `stelle`: ihre Nummer in STREICHE. */
+  /** Ein Mensch macht sich an einer Sabotage zu schaffen; die `panne` dazu kommt erst mit dem Einschlag (STREICH.ablauf). `stelle`: ihre Nummer in STREICHE. */
   | ({ art: 'streich'; stelle: number; mensch: MenschId } & Punkt3)
   /** Im Haus geht etwas kaputt, und es ist wieder heil. */
   | { art: 'panne'; spiel: SpielArt }
@@ -693,6 +702,7 @@ export interface MenschStand { id: MenschId; lage: 'haus' | 'karton' | 'frei' | 
 export interface DurchgangSicht extends Omit<DurchgangStand, 'knackt' | 'entdeckt' | 'zustand'> { zustand: DurchgangZustand | 'unbekannt' }
 export type WerkzeugSicht = Omit<WerkzeugStand, 'gesehen'>;
 export type KastenSicht = Omit<KastenStand, 'knackt'>;
+export interface StreichSicht extends Omit<StreichStand, 'mensch'> { mensch: MenschId | null }
 /** Das eigene Knackspiel. `ziel`: woran. */
 export interface KnackSicht { ziel: TunZiel; aufgabe: Knackaufgabe; nr: number; gesperrtBis: number }
 
@@ -765,6 +775,8 @@ export interface Sicht {
   /** Nur, was dieser Sitz davon weiß: die Menschen, was sie gefunden haben, das Alien, was in seinem Licht liegt und was sie schon haben. */
   werkzeuge: WerkzeugSicht[];
   dinge: DingStand[];
+  /** Solange jemand erst ansetzt, erfährt das Alien nur davon, wenn es die Stelle sieht, und wer es war, auch danach nur dann. Was von selbst läuft, hört und sieht jeder. */
+  streiche: StreichSicht[];
   /** Wo die Faust einschlug, weiß jeder: Man sieht es noch im Dunkeln. */
   krater: Krater[];
   /** Feste Plätze wie in der Welt; was das Alien nicht sieht, ist bei ihm null. */

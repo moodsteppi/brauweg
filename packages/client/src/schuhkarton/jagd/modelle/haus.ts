@@ -6,7 +6,7 @@
  */
 import { Group, type Bone } from 'three';
 
-import type { DurchgangSicht, KastenSicht, Krater, MenschId } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { DurchgangSicht, KastenSicht, Krater, MenschId, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import type { Bauart, Modell } from '../../modelle/schnittstellen';
 import { Bastler, klemme, Stoffsatz, wuerfel, type Fertig } from '../../modelle/stil-haus';
@@ -21,8 +21,8 @@ import { auskunft, Blickwechsel, Sichtgruppe } from './raumblick';
 import { hochplatten } from './riesenmoebel';
 import { baueRisse } from './risse';
 import { rohrloecher } from './rohrloecher';
-import { Koerbchen } from './koerbchen';
-import { Streichzeug } from './streichzeug';
+import { Haustierglaeser } from './haustierglas';
+import { Sabotagen, type Sabotagelage } from './sabotage/maschinen';
 import { baueTischglas } from './tischglas';
 import { baueZimmer, LOCHSTAUCHUNG } from './zimmer';
 
@@ -40,13 +40,12 @@ export interface Hausmodell extends Modell {
   gartentueren: (auf: readonly boolean[]) => void;
   /** `Sicht.krater`, je Bild. */
   krater: (liste: readonly Krater[], zeit: number) => void;
-  /** Ereignisse `krach` und `streich`: Genau dieser Krachmacher wackelt, genau dieser Griff bewegt sich. */
+  /** Ereignis `krach`: Genau dieser Krachmacher wackelt. */
   krach: (stelle: number) => void;
-  streich: (stelle: number) => void;
-  /** Je Bild: welche Streiche bereit sind (`streicheAus`). */
-  streiche: (alle: readonly { nr: number; bereit: boolean }[]) => void;
-  /** Je Bild: wer raus ist. Für den steht ein Körbchen auf dem Riesensofa. */
-  koerbchen: (raus: readonly MenschId[]) => void;
+  /** Je Bild: welche Sabotagen bereit sind, wie weit jede schon abgelaufen ist, und was gerade kaputt ist. */
+  sabotagen: (alle: readonly Sabotagelage[], kaputt: ReadonlySet<SpielArt>, dt: number) => void;
+  /** Je Bild: wer raus ist. Für den steht ein Einmachglas auf dem Couchtisch. `sofort`: Der Deckel ist schon drauf. */
+  glaeser: (raus: readonly MenschId[], sofort: boolean) => void;
   /** Neue Runde: Der nächste Stand steht sofort da, nichts fällt oder klappt erst noch auf. */
   neu: () => void;
 }
@@ -64,8 +63,8 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
   hochplatten(h);
   baueKarton(h.wohnzimmer, wuerfel(31));
   rohrloecher(h);
-  const pressen = baueMoebel(h, ecken), kaesten = new Kaesten(h), wege = new Ausgaenge(h, z), tueren = new Gartentueren(h), krach = new Krachzeug(h, wuerfel(23), fein), streiche = new Streichzeug(h), koerbchen = new Koerbchen(h), risse = baueRisse(fein);
-  const ortsfest = [...ORTE.flatMap((o) => { const { boden, fest, krone, wand, oben, loch } = h[o]; return [boden, fest, krone, wand, oben, loch]; }), ...pressen.map((p) => p.bone)], bereiche = [...kaesten.bereiche(), ...tueren.bereiche(), ...wege.bereiche(), ...krach.bereiche(), ...streiche.bereiche(), ...koerbchen.bereiche()];
+  const pressen = baueMoebel(h, ecken), kaesten = new Kaesten(h), wege = new Ausgaenge(h, z), tueren = new Gartentueren(h), krach = new Krachzeug(h, wuerfel(23), fein), sabotagen = new Sabotagen(h), glaeser = new Haustierglaeser(h), risse = baueRisse(fein);
+  const ortsfest = [...ORTE.flatMap((o) => { const { boden, fest, krone, wand, oben, loch } = h[o]; return [boden, fest, krone, wand, oben, loch]; }), ...pressen.map((p) => p.bone)], bereiche = [...kaesten.bereiche(), ...tueren.bereiche(), ...wege.bereiche(), ...krach.bereiche(), ...sabotagen.bereiche(), ...glaeser.bereiche()];
   let draussen = true;
   const fertig = ORTE.map((o): Fertig => {
     const wechsel = new Blickwechsel();
@@ -86,6 +85,7 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
   gruppe.add(risse.netz);
   const platten = baueTischglas();
   gruppe.add(platten.netz);
+  gruppe.add(sabotagen.gruppe, glaeser.netz);
 
   const innen = pressen.filter((p) => p.schattenlos).map((p) => p.bone);
   let rolle: Ansicht | null = null, tief = 0, ziel = 0, gehoben = 0, sortiert = false;
@@ -105,7 +105,7 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
   /** Was niemand sehen kann, kommt aus der Dreiecksliste. Der Boden wirft keinen Schatten, und die hohen Wände auch nicht: Darunter läge das ganze Haus im Dunkeln. */
   function sortiere(): void {
     sortiert = true;
-    const weg = [...wege.verborgen(tief), ...tueren.verborgen(tief), ...kaesten.verborgen(), ...krach.verborgen(), ...streiche.verborgen(tief), ...koerbchen.verborgen()], je = new Set(weg);
+    const weg = [...wege.verborgen(tief), ...tueren.verborgen(tief), ...kaesten.verborgen(), ...krach.verborgen(), ...sabotagen.verborgen(tief), ...glaeser.verborgen()], je = new Set(weg);
     ORTE.forEach((o, i) => {
       const { boden, fest, krone, wand, oben, k } = h[o];
       if (tief >= 1) { je.add(wand); je.add(oben); }
@@ -135,16 +135,15 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
     krater(liste, jetzt) { risse.stelle(liste, jetzt); },
     gartentueren(auf) { tueren.setze(auf); },
     krach(stelle) { krach.macht(stelle); },
-    streich(stelle) { streiche.zieht(stelle); },
-    streiche(alle) { streiche.setze(alle); },
-    koerbchen(raus) { koerbchen.setze(raus); },
-    neu() { wege.neu(); kaesten.neu(); tueren.neu(); krach.neu(); streiche.neu(); koerbchen.neu(); sortiert = false; },
+    sabotagen(alle, kaputt, dt) { sabotagen.setze(alle, kaputt, dt); },
+    glaeser(raus, sofort) { glaeser.setze(raus, sofort); },
+    neu() { wege.neu(); kaesten.neu(); tueren.neu(); krach.neu(); sabotagen.neu(); glaeser.neu(); sortiert = false; },
     aktualisieren(dt) {
       satz.uniformen.uZeit.value += dt;
-      const wegeNeu = wege.aktualisieren(dt), tuerenNeu = tueren.aktualisieren(dt, tief), kaestenNeu = kaesten.aktualisieren(dt), krachNeu = krach.aktualisieren(dt), streicheNeu = streiche.aktualisieren(dt), korbNeu = koerbchen.aktualisieren();
+      const wegeNeu = wege.aktualisieren(dt), tuerenNeu = tueren.aktualisieren(dt, tief), kaestenNeu = kaesten.aktualisieren(dt), krachNeu = krach.aktualisieren(dt), sabotagenNeu = sabotagen.aktualisieren(dt, klemme((0.9 - tief) / 0.6)), glasNeu = glaeser.aktualisieren(dt);
       if (gehoben === 0 && tief !== ziel) { tief = klemme(tief + (Math.sign(ziel - tief) * dt) / SENKZEIT); stelleWaende(); }
-      if (wegeNeu || tuerenNeu || kaestenNeu || krachNeu || streicheNeu || korbNeu || !sortiert) sortiere();
+      if (wegeNeu || tuerenNeu || kaestenNeu || krachNeu || sabotagenNeu || glasNeu || !sortiert) sortiere();
     },
-    entsorgen() { for (const f of fertig) f.entsorgen(); satz.entsorgen(); risse.entsorgen(); platten.entsorgen(); },
+    entsorgen() { for (const f of fertig) f.entsorgen(); satz.entsorgen(); risse.entsorgen(); platten.entsorgen(); sabotagen.entsorgen(); glaeser.entsorgen(); },
   };
 }

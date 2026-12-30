@@ -1,4 +1,4 @@
-/** Nach der Runde: wer gewonnen hat und warum, wer entkommen und wer Haustier ist, Auszeichnungen, und mit einem Tipp noch einmal. */
+/** Nach der Runde: wer gewonnen hat und warum, wer entkommen und wer im Glas sitzt, Auszeichnungen, und mit einem Tipp noch einmal. */
 import type { ReactNode } from 'react';
 
 import type { Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';

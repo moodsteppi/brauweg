@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  AUSGAENGE, BODEN, DINGE, DINGMASS, DURCHGAENGE, FEST, HANDSPERREN, HOCHPLATTEN, INNEN, KAESTEN, KARTON, KARTONSACHEN, KARTONWAENDE, KARTONWEGE, KASTENMASS, LACHEN, LEITER, LOCHHOEHE, MAUER, MAUERN, MAUSELOECHER, MOEBEL, PAPPE, SCHNEE, STARTPLAETZE, STATIONEN, TIEFE, TUEREN,
+  AUSGAENGE, BODEN, DINGE, DINGMASS, DURCHGAENGE, FEST, MASCHINENTEILE, STREICHE, autoFlaeche, HANDSPERREN, HOCHPLATTEN, INNEN, KAESTEN, KARTON, KARTONSACHEN, KARTONWAENDE, KARTONWEGE, KASTENMASS, LACHEN, LEITER, LOCHHOEHE, MAUER, MAUERN, MAUSELOECHER, MOEBEL, PAPPE, SCHNEE, STARTPLAETZE, STATIONEN, TIEFE, TUEREN,
   SCHRANK, VERSTECKWEITE, amHohenVorbei, ankunft, bisKarton, imSchrank, aufFleck, dingBeine, dingFlaeche, dingPasst, dingUnter, drinnen, festmacher, flaecheUnter, gangDauer, gangHaltung, gangOrt, springtAb, freieSicht, imKarton, inMauer, istFrei, istVerdeckt, kanteBei, kreisGegen,
   liegtUeber, obersteFlaeche, platzFuerDing, raumBei, unterkante, versteckBei,
 } from '../src/jagd/arena.js';
@@ -138,7 +138,7 @@ test('verstecken geht überall: Von jeder freien Stelle ist es nicht weit, auch 
 
 test('Möbel und Kästchen: nicht ineinander, an die Wand gerückt oder mit Platz dahinter', () => {
   // Die Fächer im Kleiderschrank sind eng: Neben dem Kästchen darin ist so wenig Platz wie an einer Wand.
-  const fach = MOEBEL.filter((m) => m.y === SCHRANK.innen && imSchrank(m)), wand = [...KARTONWAENDE, ...MAUERN], garten: Flaeche[] = [...AUSSENWAENDE, ...HINDERNISSE], steht = FEST.filter((f) => f !== BODEN && !wand.includes(f) && !garten.includes(f) && !f.id.startsWith('sturz'));
+  const fach = MOEBEL.filter((m) => m.y === SCHRANK.innen && imSchrank(m)), wand = [...KARTONWAENDE, ...MAUERN], garten: Flaeche[] = [...AUSSENWAENDE, ...HINDERNISSE], steht = FEST.filter((f) => f !== BODEN && !MASCHINENTEILE.includes(f) && !wand.includes(f) && !garten.includes(f) && !f.id.startsWith('sturz'));
   assert.equal(steht.length, MOEBEL.length + HOCHPLATTEN.length + KAESTEN.length);
   // Oben auf einem Möbel: ganz auf seiner Fläche und mit Platz zum nächsten.
   const oben = steht.filter((f) => unterkante(f) > 0 && !HOCHPLATTEN.includes(f as (typeof HOCHPLATTEN)[number]));
@@ -157,6 +157,18 @@ test('Möbel und Kästchen: nicht ineinander, an die Wand gerückt oder mit Plat
     for (const l of [a.x - a.b / 2 - INNEN.x0, INNEN.x1 - a.x - a.b / 2, a.z - a.t / 2 - INNEN.z0, INNEN.z1 - a.z - a.t / 2]) assert.ok(l > -1e-9 && (l < 0.35 || l >= breit), `${a.id} am Rand: ${l}`);
   }
   for (const p of HOCHPLATTEN) if (p.art !== 'tischtuch' && p.art !== 'rueckenlehne') assert.equal(MOEBEL.filter((m) => m.griffig && m.y === p.y && Math.abs(Math.abs(m.x - p.x) - p.b / 2) < 1e-9 && Math.abs(Math.abs(m.z - p.z) - p.t / 2) < 1e-9).length, 4, `${p.art}: an jeder Ecke ein Bein, an dem es außen hinaufgeht`);
+});
+
+test('die Maschinen der Sabotagen: Sie stehen frei, man kommt überall vorbei, und vor jeder ist Platz', () => {
+  const auto = autoFlaeche([]), wrack = autoFlaeche([{ nr: 0, stufe: 'vorbei' }]), sonst = FEST.filter((f) => f !== BODEN && !MASCHINENTEILE.includes(f));
+  assert.deepEqual([auto.length, wrack.length, autoFlaeche([{ nr: 0, stufe: 'laeuft' }]).length], [1, 1, 0], 'Unterwegs stößt es niemanden.');
+  for (const a of [...MASCHINENTEILE, ...auto]) for (const f of sonst) {
+    if (darueber(f, a.y)) continue;
+    const l = luecke(a, f);
+    assert.ok(l >= breit, `${a.id} und ${f.id}: ${l}`);
+  }
+  assert.ok(wrack.every((w) => sonst.every((f) => f.id.startsWith('mauer') || f.id.startsWith('aussen') || darueber(f, w.y) || luecke(w, f) >= breit)), 'Auch am Schalter liegt es niemandem im Weg.');
+  for (const s of STREICHE) assert.ok(istFrei(s.x, 0, s.z, [...FEST, ...auto]), `${s.nr}: Hier steht man.`);
 });
 
 test('zu Beginn steht kein Ding in etwas anderem, und jedes dort, wo das Alien es auch hinstellen dürfte', () => {
@@ -198,7 +210,7 @@ test('unter dem Finger: Das nächste Ding zählt, auch knapp daneben, aber nur, 
 
 test('das Haus zum Anstoßen: Nur Dinge auf Beinen kommen dazu, und die Liste ist dieselbe, bis sich etwas bewegt', () => {
   const fest = festmacher(), dinge = anfang(), stand = ganz(dinge), vorher = fest(stand), mitBeinen = DINGE.filter((d) => DINGMASS[d.art].beine);
-  assert.equal(vorher.length, FEST.length + 5 * mitBeinen.length);
+  assert.equal(vorher.length, FEST.length + 1 + 5 * mitBeinen.length, 'Dazu kommt nur noch das Aufziehauto.');
   assert.equal(fest(ganz()), vorher);
   dinge.find((d) => d.nr === mitBeinen[0]!.nr)!.lage = 'gehoben';
   assert.equal(fest(stand).length, vorher.length - 5, 'Wer ihn trägt, nimmt Platte und Beine mit.');
@@ -211,7 +223,8 @@ test('Schuhkarton: innen nur der Parcours, die Pappe zu hoch und zu glatt, und d
   for (const f of HAUS) {
     if (f === BODEN || KARTONWAENDE.includes(f)) continue;
     if (KARTONSACHEN.some((m) => m.id === f.id)) assert.ok(f.x - f.b / 2 >= KARTON.x0 && f.x + f.b / 2 <= KARTON.x1 && f.z - f.t / 2 >= KARTON.z0 && f.z + f.t / 2 <= KARTON.z1, `${f.id} steckt in der Pappe`);
-    else assert.ok(luecke(innen, f) > 1.5, `${f.id}: ${luecke(innen, f)}`);
+    // Auf den Maschinen der Sabotagen steht niemand, und so hoch wie die Pappe kommt von ihrer Spitze auch keiner. Vorbeilaufen kann man.
+    else assert.ok(luecke(innen, f) > (f.spitz && f.y + MENSCH.sprung < PAPPE.hoehe ? PAPPE.dicke + breit + 0.2 : 1.5), `${f.id}: ${luecke(innen, f)}`);
   }
   for (const d of anfang()) assert.ok(luecke(innen, dingFlaeche(d.nr, d)) > PAPPE.dicke, `${d.nr}`);
   assert.ok(PAPPE.hoehe > Math.max(...KARTONSACHEN.map((m) => m.y)) + MENSCH.sprung, 'Auch von ganz oben springt niemand hinüber.');

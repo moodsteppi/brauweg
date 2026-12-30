@@ -109,7 +109,7 @@ export class Uebungsrunde {
   schritt(): void {
     if (this.fertig) return;
     const { welt } = this;
-    // Hier wird niemand Haustier.
+    // Hier behält das Alien niemanden.
     this.mensch.faenge = 0;
     if (this.zuruf && welt.zeit >= this.zuruf.bis) this.zuruf = null;
     this.schritte[this.n]!.fuehre?.();

@@ -65,15 +65,21 @@ const Sammeln: readonly [ReactNode, ReactNode, ReactNode, ReactNode] = [
 const Blitz = ({ x, y, s = 1 }: { x: number; y: number; s?: number }): ReactNode => (
   <g transform={`translate(${x} ${y}) scale(${s})`}><circle r="20" fill={FARBE.tinte} stroke={FARBE.creme} strokeWidth="3" /><path d="M6 -16L-10.5 3.5H-1.5L-6 16L10.5 -4H1.5Z" fill="#ffd34d" stroke="#ffd34d" strokeWidth="2" strokeLinejoin="round" /></g>
 );
-/** Am Lichtschalter: Wer an der Schnur zieht, dem Alien wird es dunkel. */
-const AmSchalter = ({ children, dunkel = false }: { children: ReactNode; dunkel?: boolean }): ReactNode => (
+/** Die Dominobahn vor dem Geschirr: Wer den ersten Stein umstößt, dem Alien fallen die Teller vom Bord. `um`: So viele Steine liegen schon schräg. */
+const AmDomino = ({ children, um = 0 }: { children: ReactNode; um?: number }): ReactNode => (
   <>
-    <rect width="320" height="240" fill={dunkel ? '#2d2b56' : '#c5b3da'} />{!dunkel && <path d="M206 34H254L318 206H142Z" fill="#f7dc93" opacity="0.8" />}
-    <Bogen d="M-10 200L160 196L330 201V250H-10Z" farbe={dunkel ? '#43407c' : '#a78dc2'} />
-    <path d="M230 -10V26" fill="none" stroke={FARBE.tinte} strokeWidth="5" /><Puppe><path d="M204 44Q206 22 230 20Q254 22 256 44Z" fill={dunkel ? '#6a5f97' : FARBE.senf} {...TINTE} strokeWidth="4" /></Puppe>
-    <Puppe><rect x="34" y="34" width="40" height="52" rx="8" fill={FARBE.creme} {...TINTE} strokeWidth="4" /><path d={dunkel ? 'M54 60V146' : 'M54 60V122'} fill="none" {...TINTE} strokeWidth="4" /><circle cx="54" cy={dunkel ? 150 : 126} r="7" fill={ALARM} {...TINTE} strokeWidth="3.5" /></Puppe>
+    <rect width="320" height="240" fill="#c5b3da" /><Bogen d="M-10 200L160 196L330 201V250H-10Z" farbe="#a78dc2" />
+    <Puppe><path d="M96 74H222V86H96ZM112 86V104M206 86V104" fill="#c98f55" {...TINTE} strokeWidth="4" /></Puppe>
+    {[0, 1, 2, 3, 4].map((i) => <Puppe key={i}><g transform={`translate(${100 + i * 23} 218) rotate(${i < um ? 34 - i * 3 : 0})`}><rect x="-6" y={-46} width="12" height="46" rx="3" fill={FARBE.creme} {...TINTE} strokeWidth="3.5" /><path d="M-6 -23H6" {...TINTE} strokeWidth="3" /><circle cy="-34" r="2.6" fill={FARBE.tinte} /><circle cy="-12" r="2.6" fill={FARBE.tinte} /></g></Puppe>)}
     {children}
   </>
+);
+/** Ein Teller, hochkant auf (x, y); mit `dreh` fällt er gerade. */
+const Teller = ({ x, y, dreh = 0 }: { x: number; y: number; dreh?: number }): ReactNode => (
+  <Puppe><g transform={`translate(${x} ${y}) rotate(${dreh}) translate(0 -19)`}><circle r="18" fill={FARBE.creme} {...TINTE} strokeWidth="4" /><circle r="10" fill="none" stroke={BLAU} strokeWidth="3.5" /></g></Puppe>
+);
+const Scherben = ({ x, y }: { x: number; y: number }): ReactNode => (
+  <Puppe><g fill={FARBE.creme} {...TINTE} strokeWidth="3"><path d={`M${x - 26} ${y}l10 -15 9 14ZM${x - 4} ${y + 3}l6 -20 13 17ZM${x + 18} ${y}l13 -11 3 13Z`} /></g></Puppe>
 );
 const AmAusgang = ({ children }: { children: ReactNode }): ReactNode => (
   <>
@@ -101,8 +107,8 @@ const Hecke = (): ReactNode => <Bogen d="M112 216V150Q112 134 128 136Q136 122 15
 /** Der Arm waagrecht von links; die Fingerspitzen liegen bei (x, y). */
 const ArmQuer = ({ x, y, s = 0.8, dreh = -90 }: { x: number; y: number; s?: number; dreh?: number }): ReactNode => <g transform={`translate(${x} ${y}) rotate(${dreh})`}><AlienArm x={0} y={0} s={s} laenge={360} /></g>;
 const Fliehen: readonly [ReactNode, ReactNode, ReactNode, ReactNode] = [
-  <AmSchalter key="1"><Puppe><Blitz x={104} y={52} /></Puppe><Puppe><AlienG x={232} y={150} s={0.72} laune="froh" blick={[8, 4]} /></Puppe><Puppe lebt><MenschG id={3} x={62} y={222} s={0.56} haltung="jubelt" miene="ruhig" /></Puppe></AmSchalter>,
-  <AmSchalter key="2" dunkel><Zacken x={54} y={62} r={48} farbe="#ffd34d" /><Puppe><Blitz x={54} y={62} s={1.3} /></Puppe><Puppe lebt><AlienG x={232} y={150} s={0.72} laune="suchend" blick={[10, -6]} /></Puppe><text x="146" y="120" textAnchor="middle" fill={FARBE.creme} fontSize="52" fontWeight="900">?</text><Spur d="M22 214H62" /><Puppe lebt><g transform="rotate(9 104 220)"><MenschG id={3} x={106} y={222} s={0.56} haltung="zieht" /></g></Puppe></AmSchalter>,
+  <AmDomino key="1"><Teller x={126} y={74} /><Teller x={162} y={74} /><Teller x={198} y={74} /><Puppe><AlienG x={264} y={150} s={0.52} laune="froh" blick={[10, 2]} /></Puppe><Puppe><Blitz x={48} y={132} /></Puppe><Puppe lebt><MenschG id={3} x={56} y={224} s={0.56} haltung="zieht" miene="ruhig" /></Puppe></AmDomino>,
+  <AmDomino key="2" um={5}><Teller x={122} y={74} dreh={14} /><Puppe lebt><Teller x={176} y={124} dreh={38} /></Puppe><Zacken x={250} y={204} r={40} farbe="#ffd34d" /><Puppe lebt><AlienG x={264} y={118} s={0.52} laune="suchend" blick={[-4, 12]} /></Puppe><Scherben x={250} y={220} /><Spur d="M14 214H44" /><Puppe lebt><g transform="translate(112 0) scale(-1 1) rotate(9 56 220)"><MenschG id={3} x={56} y={222} s={0.56} haltung="jubelt" /></g></Puppe></AmDomino>,
   <AmAusgang key="3"><Puppe lebt><g transform="rotate(8 206 220)"><MenschG id={3} x={212} y={224} s={0.6} haltung="zieht" /></g></Puppe></AmAusgang>,
   <ImGarten key="4"><Hecke /><Tor /><Zacken x={268} y={168} r={50} farbe="#f7dc93" /><Puppe><ArmQuer x={196} y={112} s={0.72} dreh={-80} /></Puppe><path d="M204 96l12 -9M209 114h15M205 132l12 9" stroke={FARBE.tinte} strokeWidth="5" strokeLinecap="round" /><Puppe lebt><MenschG id={3} x={268} y={218} s={0.56} haltung="jubelt" /></Puppe></ImGarten>,
 ];
