@@ -6,8 +6,9 @@ import type { Object3D } from 'three';
 
 import { DINGE, DINGMASS, inWand, PAPPE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import type { AlienSicht, DingStand, Punkt, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { ALIEN, SCHLAG } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { SCHLAG } from '@brauweg/schuhkarton-kern/jagd/werte';
 
+import { Feder, Gleiter } from '../gleiten';
 import type { Alien, Jagdgesten } from './modelle/auswahl';
 import { HEBEHOEHE } from './modelle/dinge';
 
@@ -22,9 +23,10 @@ export interface Buehne {
 
 /** Vom Loslassen über dem Schuhkarton bis die Figur darin steht. */
 const EINWURF = 0.75;
-const FEST = /^(greifen|fehlgriff|wehen|werfen|schlagen)/;
-/** So schnell gleitet die gezeigte Hand ihrem Ort nach (m/s); etwas flinker als im Kern beim Zupacken, damit sie nie hinterherhinkt. */
-const HANDWEG = ALIEN.handTempo * ALIEN.sprint * 1.2;
+/** In diesem Anteil des Anlaufs, höchstens so lange (s), gleitet sie an die Stelle, an der sie ausholt oder zupackt: rechtzeitig, und nicht schneller als nötig. */
+const HIN = { anteil: 0.65, hoechstens: 0.2 } as const;
+/** So straff (je Sekunde) folgt die Höhe der Fläche unter ihr, wenn sie über eine Kante kommt. */
+const STUFE = 34;
 
 /** Zum Geist wird sie schon kurz vor der Wand (`vorher`, s): Ihre Finger sind da längst darin. Je Sekunde löst sie sich so schnell auf und wird so schnell wieder fest. */
 const GEIST = { vorher: 0.1, auf: 22, fest: 7 } as const;
@@ -52,8 +54,9 @@ export class Alienfuehrung {
     this.alien.neu();
     this.faellt.clear();
     this.ist = 'frei';
-    this.ort = null;
+    this.verschwinde();
   }
+  private verschwinde(): void { this.ort = null; this.gleiter.neu(); this.hoehe.neu(); }
 
   /** `gezappelt`: wie weit sich der, den sie trägt, schon losgezappelt hat. */
   stelle(a: AlienSicht, dinge: readonly DingStand[], zeit: number, hand: Punkt, dt: number, gezappelt = 0): boolean {
@@ -62,22 +65,23 @@ export class Alienfuehrung {
     for (const [id, bis] of this.faellt) if (this.uhr >= bis) this.faellt.delete(id);
     this.stellePflicht(a);
     if (this.uhr >= this.launeBis) this.alien.stimmung('jagt');
-    const soll = gesteAus(a), p = { x: hand.x, y: this.buehne.hoeheUnter(hand), z: hand.z };
-    if (soll !== this.ist) this.wechsle(a, dinge, soll, zeit, p);
+    const soll = gesteAus(a);
+    if (soll === 'fort') this.verschwinde();
+    else {
+      // Holt sie aus oder packt sie zu, liegt sie im Kern fest. Keinen Augenblick länger: Danach fährt sie dort sofort weiter, und hier gleitet sie hinterher, statt zu warten und dann zu springen.
+      const liegt = a.schlag ?? a.anlauf, p = this.gleiter.bild(liegt ?? hand, liegt ? `${liegt.seit}` : '', dt, liegt ? Math.min(HIN.hoechstens, HIN.anteil * liegt.dauer) : undefined);
+      this.ort = { x: p.x, y: this.hoehe.bild(liegt?.y ?? this.buehne.hoeheUnter(p), dt, STUFE), z: p.z };
+      this.gesten.fuehren(this.ort);
+    }
+    if (soll !== this.ist) this.wechsle(a, dinge, soll, zeit);
     const riss = gezappelt > this.gezappelt && soll.startsWith('mensch');
     this.gezappelt = gezappelt;
     if (riss) this.gesten.reissen();
-    if (soll === 'fort') { this.ort = null; return riss; }
-    this.gesten.fuehren(p);
-    // Beim Zupacken und Danebengreifen bleibt die Hand, wo sie zugriff, auch wenn der Finger längst weiter ist.
-    if (!this.ort) this.ort = { ...p };
-    else if (!FEST.test(soll)) {
-      const o = this.ort, l = Math.hypot(p.x - o.x, p.y - o.y, p.z - o.z), f = l > 0 ? Math.min(1, (HANDWEG * dt) / l) : 1;
-      Object.assign(o, { x: o.x + (p.x - o.x) * f, y: o.y + (p.y - o.y) * f, z: o.z + (p.z - o.z) * f });
-    }
-    this.alien.blick({ x: p.x, y: p.y + 0.8, z: p.z });
+    if (this.ort) this.alien.blick({ x: this.ort.x, y: this.ort.y + 0.8, z: this.ort.z });
     return riss;
   }
+  private readonly gleiter = new Gleiter();
+  private readonly hoehe = new Feder();
   /** Die Stelle unter der Hand, wie man sie gerade sieht; `null`, solange sie fort ist. */
   ort: Punkt3 | null = null;
 
@@ -101,17 +105,17 @@ export class Alienfuehrung {
 
   private laune(name: 'triumphiert' | 'veraergert', dauer: number): void { this.launeBis = this.uhr + dauer; this.alien.stimmung(name); }
 
-  private wechsle(a: AlienSicht, dinge: readonly DingStand[], soll: string, zeit: number, p: { x: number; y: number; z: number }): void {
+  private wechsle(a: AlienSicht, dinge: readonly DingStand[], soll: string, zeit: number): void {
     const { gesten: g, buehne } = this, [war, nr] = this.ist.split(':'), id = Number(nr);
     this.ist = soll;
     // `heben` hält an, bis jemand es ablöst; danach schwebt die Hand wieder von selbst.
-    if (war === 'heben') g.abbrechen();
+    if (war === 'heben') g.loslassen();
     if (war === 'mensch') {
       const platz = buehne.imKarton(id);
       if (platz && buehne.figur(id)) {
         g.einwerfen({ x: platz.x, y: 0, z: platz.z }, { rand: PAPPE.hoehe });
         this.faellt.set(id, this.uhr + EINWURF);
-      } else if (soll !== 'werfen') g.abbrechen();
+      } else if (soll !== 'werfen') g.loslassen();
     }
     switch (soll.split(':')[0]) {
       case 'heben': g.heben(HEBEHOEHE + DINGMASS[DINGE[a.haelt!.nr]!.art].h); break;
@@ -121,15 +125,14 @@ export class Alienfuehrung {
         break;
       }
       case 'mensch': { const f = buehne.figur(a.traegt!.id); if (f) { g.tragen(f); this.laune('triumphiert', 2.4); } else this.ist = 'frei'; break; }
-      case 'greifen': g.greifen({ ...a.anlauf! }, { dauer: a.anlauf!.dauer, seit: Math.max(0, zeit - a.anlauf!.seit) }); break;
+      case 'greifen': g.greifen(this.ort!, { dauer: a.anlauf!.dauer, seit: Math.max(0, zeit - a.anlauf!.seit) }); break;
       case 'werfen': g.werfen(a.wurf ?? { x: 0, z: -1 }); this.laune('triumphiert', 1.4); break;
-      case 'fehlgriff': g.fehlgriff(p); this.laune('veraergert', 1.6); break;
+      case 'fehlgriff': g.fehlgriff(this.ort!); this.laune('veraergert', 1.6); break;
       // Nach dem Aufschlag heißt sie nur noch `schlagen`: Die Geste von eben läuft dann weiter.
       case 'schlagen': {
         const s = a.schlag;
         if (!s) break;
-        this.ort = { x: s.x, y: s.y, z: s.z };
-        g.schlagen(this.ort, { dauer: s.dauer, umkreis: SCHLAG.umkreis, seit: Math.max(0, zeit - s.seit) });
+        g.schlagen(this.ort!, { dauer: s.dauer, umkreis: SCHLAG.umkreis, seit: Math.max(0, zeit - s.seit) });
         break;
       }
       default:

@@ -20,12 +20,13 @@
  * Entwischt ihr jemand, egal wie, hat sie Pause: Sonst packte sie ihn im Fallen gleich wieder.
  * Zahlen: ALIEN, DINGWERTE, PANNE.
  */
-import { DINGE, DINGMASS, INNEN, PAPPE, amHohenVorbei, bisKarton, bremst, dingUnter, freieSicht, imKarton, istFrei, klemme, kreisGegen, obersteFlaeche } from './arena.js';
+import { DINGE, DINGMASS, amHohenVorbei, bisKarton, dingUnter, freieSicht, imKarton, istFrei, kreisGegen } from './arena.js';
 import { unerreichbar } from './bewegung.js';
 import { HINDERNISSE } from './grund.js';
 import { dingweise, hebe, stelleAb, wehe } from './dinge.js';
+import { flaechenHoehe, handTakt, imHaus } from './handlauf.js';
 import { istWeg, siehtMensch } from './sicht.js';
-import type { Aktion, Alien, Flaeche, Griff, Kontext, Mensch, Punkt, RegelteilFabrik, Stoerung, Teilsicht, Welt } from './typen.js';
+import type { Aktion, Alien, Griff, Kontext, Mensch, Punkt, RegelteilFabrik, Stoerung, Teilsicht, Welt } from './typen.js';
 import { loesen, menschVon } from './welt.js';
 import { ALIEN, DINGWERTE, MENSCH, PANNE, STOERT } from './werte.js';
 
@@ -51,28 +52,6 @@ export function laesstLos({ alien: a, zeit }: Welt): boolean {
   if (a.traegt && bisKarton(a.hand) === 0) return true;
   return a.ablage !== null && (abstand(a.ablage, a.hand) <= ALIEN.ablegen || zeit - a.ablage.seit >= ALIEN.ablageFrist);
 }
-
-// ---------------------------------------------------------------- Bewegung
-
-/**
- * Ein Takt der Hand: Sie beschleunigt und bremst mit ALIEN.handKraft, wird nie schneller als `tempo` und kommt genau
- * auf dem Ziel zur Ruhe, statt darüber hinauszuschwingen.
- */
-export function handSchritt(ort: Punkt, v: Punkt, ziel: Punkt, dt: number, tempo: number = ALIEN.handTempo, kraft: number = ALIEN.handKraft): { ort: Punkt; v: Punkt } {
-  const dx = ziel.x - ort.x, dz = ziel.z - ort.z, d = Math.hypot(dx, dz);
-  if (d < 2e-3 && Math.hypot(v.x, v.z) <= kraft * dt) return { ort: { x: ziel.x, z: ziel.z }, v: { x: 0, z: 0 } };
-  // Größtes Tempo, bei dem dieser Takt samt Bremsweg noch bis zum Ziel reicht: v·dt + v²/2a = d.
-  const soll = Math.min(tempo, kraft * (Math.sqrt(dt * dt + (2 * d) / kraft) - dt)), f = d > 0 ? soll / d : 0;
-  const ax = dx * f - v.x, az = dz * f - v.z, a = Math.hypot(ax, az), g = a > kraft * dt ? (kraft * dt) / a : 1;
-  const neu = { x: v.x + ax * g, z: v.z + az * g };
-  return { ort: { x: ort.x + neu.x * dt, z: ort.z + neu.z * dt }, v: neu };
-}
-
-/** Feiner als die Pappe vom Schuhkarton, sonst übersähe die Hand sie. */
-const SCHRITTWEITE = PAPPE.dicke / 2;
-const flaechenHoehe = (p: Punkt, fest: readonly Flaeche[], hand: number): number => obersteFlaeche(p.x, p.z, fest, hand)?.y ?? 0;
-
-const imHaus = ({ x, z }: Punkt): Punkt => ({ x: klemme(x, INNEN.x0, INNEN.x1), z: klemme(z, INNEN.z0, INNEN.z1) });
 
 // ---------------------------------------------------------------- Was die Hand bekommt
 
@@ -102,10 +81,7 @@ export const alienHand: RegelteilFabrik = () => {
   let bleibt = false;
 
   /** Die Stelle, zu der sie gerade will. */
-  function zielVon(welt: Welt): Punkt {
-    const a = welt.alien, ziel = a.schlag ?? a.anlauf ?? a.griff ?? a.ablage ?? a.handZiel;
-    return a.haelt ? imHaus(ziel) : ziel;
-  }
+  const zielVon = ({ alien: a }: Welt): Punkt => a.schlag ?? a.anlauf ?? a.griff ?? a.ablage ?? a.handZiel;
 
   /** So hoch ist der, den sie meint, sonst der Nächste, den sie um sich sieht: Steht er auf dem Tisch, geht sie darüber. Ohne beides sucht sie darunter. Was sie trägt, trägt sie über den Tisch, wenn es von dort kommt. */
   function suchhoehe(welt: Welt): number {
@@ -115,28 +91,14 @@ export const alienHand: RegelteilFabrik = () => {
     return Math.max(0, f?.y ?? 0);
   }
 
+  /** Wie sie sich bewegt, steht in handlauf.ts: Dieselbe Rechnung führt sie auf dem Gerät des Alien voraus. */
   function bewegen({ welt, fest }: Kontext, dt: number): void {
-    const a = welt.alien, sucht = suchhoehe(welt), eilt = a.griff !== null || a.anlauf !== null, ziel = amHohenVorbei(zielVon(welt));
-    const gebremst = bremst(a.hand), tempo = ALIEN.handTempo * (eilt ? ALIEN.sprint : 1) * (stoert(welt, 'langsam') ? PANNE.langsam : 1) * (gebremst ? ALIEN.geistern : 1);
-    // In der Wand bremst sie sofort: Mit ihrer gewöhnlichen Kraft wäre sie halb hindurch, bevor man etwas davon merkt.
-    const s = handSchritt(a.hand, v, ziel, dt, tempo, ALIEN.handKraft * (eilt || gebremst ? 2 * ALIEN.sprint : 1));
-    // Sie steigt vor der Kante, nicht erst darüber.
-    const weg = abstand(ziel, s.ort), weit = Math.min(weg, tempo * ALIEN.voraus);
-    let hoehe = flaechenHoehe(s.ort, fest, sucht);
-    for (let d = SCHRITTWEITE; d < weit + SCHRITTWEITE; d += SCHRITTWEITE) {
-      const t = Math.min(d, weit) / (weg || 1);
-      hoehe = Math.max(hoehe, flaechenHoehe({ x: s.ort.x + (ziel.x - s.ort.x) * t, z: s.ort.z + (ziel.z - s.ort.z) * t }, fest, sucht));
-    }
-    // Wer an einem Tischbein hängt, ist höher als der Boden darunter.
-    if (weg < ALIEN.umschau && (a.griff ?? a.anlauf)?.mensch != null) hoehe = Math.max(hoehe, sucht);
-    // Was sie hält, hängt unter ihr und soll über die anderen Möbel hinweg.
-    const last = a.haelt ? DINGMASS[DINGE[a.haelt.nr]!.art].h : 0;
-    const h = handSchritt({ x: a.hand.y, z: 0 }, { x: vHoch, z: 0 }, { x: hoehe + ALIEN.schweben + last, z: 0 }, dt);
-    vHoch = h.v.x;
-    // Ist sie noch zu tief, wartet sie an der Kante, bis sie darüber hinwegkommt.
-    const frei = h.ort.x >= flaechenHoehe(s.ort, fest, sucht) + ALIEN.luft;
-    v = frei ? s.v : { x: 0, z: 0 };
-    a.hand = { x: frei ? s.ort.x : a.hand.x, y: h.ort.x, z: frei ? s.ort.z : a.hand.z };
+    const a = welt.alien, meint = a.anlauf ?? a.griff;
+    const n = handTakt({ ort: a.hand, v, hoch: vHoch }, {
+      ziel: zielVon(welt), eilt: meint !== null, langsam: stoert(welt, 'langsam'), last: a.haelt ? DINGMASS[DINGE[a.haelt.nr]!.art].h : null,
+      sucht: suchhoehe(welt), meint: meint?.mensch != null,
+    }, fest, dt);
+    a.hand = n.ort; v = n.v; vHoch = n.hoch;
   }
 
   function beginneAnlauf(k: Kontext, g: Griff): void {

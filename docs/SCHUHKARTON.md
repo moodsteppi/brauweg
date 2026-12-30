@@ -284,6 +284,8 @@ danach 1,5 s laut, eine Schallwelle fände einen also auch im Stehen.
 - **Faustschlag.** Nach 0,45 s Ausholen kracht die Faust dort auf den Boden, wo die Hand ist. Die Welle wirft alle im Umkreis von 5,5 m
   um, auch wer im Versteck sitzt, aber nicht durch Mauern. Wer liegt, liegt gut eine Sekunde; die Hand greift schon nach 0,4 s wieder.
   Der nächste Schlag geht erst nach 9 s.
+- **Was sie tut, bindet sie an eine Stelle, den Spieler nicht.** Holt die Hand aus oder packt sie zu, liegt sie so lange fest. Wer dabei weiterlenkt, sieht einen **zweiten Kreis**: gestrichelt,
+  mit einem gelben Punkt und einer Spur aus Punkten zeigt er, wohin sie danach geht, und läuft sofort mit dem Stick oder dem Finger mit. Danach gleitet sie dort in einem Zug hinüber.
 - **Werfen.** Trägt die Hand jemanden, heißt der Schlag-Knopf „Werfen“ (`WURF`): Er fliegt auf den nächsten anderen zu, den das Alien im
   Umkreis von 9 m sieht, sonst dorthin, wohin die Hand gerade will. Er liegt 2,8 s ab dem Abwurf; wen er im Flug streift, liegt so lange wie
   nach dem Faustschlag. So hält es am Ausgang mehrere zugleich auf. Dafür ist die Hand leer, und wer nicht gleich wieder gepackt wird, ist frei.
@@ -444,6 +446,7 @@ packages/schuhkarton-kern/src/jagd            Regeln: ohne Netz, ohne Uhr, ohne 
   grund.ts  tunnel.ts  rohre.ts               Garten mit Zaun, Toren und Hindernissen; Löcher, Netze und Laufen unter dem Boden; Öffnungen und Laufen in den Rohren
   knacken.ts  knack/                          wer woran arbeitet; die sieben Knackspiele, je eine Datei
   alien-hand.ts  fangen.ts  schlag.ts          führen und Fangkreis; tragen und in den Karton; Faust, Welle und Zerstörung
+  handlauf.ts                                 wie die Hand läuft, für Kern und Gerät dieselbe Rechnung
   karton.ts                                   welcher Weg aus dem Schuhkarton gerade gilt
   pflicht.ts  streich.ts  krach.ts            Pannen und Reparieren; was die Menschen anstellen; was Krach macht
   dinge.ts  schluepfen.ts  deckung.ts         heben und wegwehen; der Satz ins Versteck und heraus; wen ein hohes Möbel vor dem Alien verdeckt
@@ -458,6 +461,7 @@ packages/client/src/schuhkarton
   klang/                          Pult, Messen und Musikgerüst; was klingt, steht in jagd/klang
   oberflaeche/rahmen/             Eingang, Warteraum, Figurenwahl, Freunde einladen
   skin.ts                         welche Figur auf einem Platz sitzt, und die auf dem Gerät gemerkte Wahl
+  gleiten.ts                      Übergänge ohne Sprung: `Gleiter` für Orte, `Feder` für Höhen und Größen
   jagd/spielablauf.ts             Zeitabgleich + Verlauf + Vorhersage = ein Bild
   jagd/szene.ts, jagd/kamera.ts   three.js im Bildtakt, ohne React; auch Wackeln, Trefferstopp und Blitz
   jagd/anflug.ts                  der Flug zu dem, was das Alien repariert, und zurück; nur Rechnung
@@ -600,6 +604,10 @@ es wird keine Modelldatei geladen.
 
 - **Der Körper des Alien ist Zierde.** Die Regeln kennen nur seine Hand. Wo es steht, rechnet jedes Gerät selbst aus dem Weg der Hand (`modelle/alien/koerperweg.ts`):
   durch Türen, nie durch Mauern und Riesenmöbel, und wo das 5 m Umweg wären, als Geist geradeaus hindurch (`GEISTERWEG`). Es stößt niemanden um und verrät dem Alien nichts.
+- **Nichts an der Hand springt.** Gerät und Kern rechnen sie mit derselben Funktion (`handTakt` in `jagd/handlauf.ts` im Kern), Takt für Takt mit genau dem Ziel, das hinausgeht; der Schlag trifft deshalb dort, wo sie beim
+  Drücken gezeichnet war. Nach einem Schlag oder Griff gibt das Gerät sie um den Weg der Nachrichten früher frei (`binde` in `vorhersage.ts`), sonst liefe der Kern ihr ein Stück voraus. Was seine Vorgabe wechselt, geht durch
+  `Gleiter`: der gezeigte Ort in `alienfuehrung.ts`, der rote Kreis der Menschen in `szene.ts`. Die Gesten (`jagdgesten.ts`) sagen nur, wie weit die Hand **neben** der geführten Stelle ist, und gehen mit ihr mit; wer eine neue baut,
+  beginnt beim jetzigen Abstand (`abstand()`) und endet im Schweben. `jagd/handsprung.test.ts` misst jede Handlung Bild für Bild: nie schneller als 30 m/s, nie mehr als 12 m/s Unterschied von einem Bild zum nächsten.
 - **Als Geist** (`geist` in `alienfuehrung.ts` für die Hand, in `modelle/alien.ts` für Körper und Arm) macht der Freiblick aus dem Tintenstrich einen hellen und die Haut
   durchscheinend (`geistere`); die Ringe auf der Wand rechnet `jagd/geisterwellen.ts`.
 - **Es sieht von sich nur Hand und Unterarm.** Dafür wird der vordere Teil desselben Netzes gezeichnet (`nurHand`); was es von sich sehen soll, muss vor `vonSich`
@@ -722,8 +730,8 @@ jede Rolle merkt sich ihre Wahl für sich, auf diesem Gerät. Überall ist es di
 
 - **Dem Finger nach** (`nachlauf.ts`): Sie läuft, solange er liegt, und steht, sobald er abhebt; sonst wäre niemand rechtzeitig still. Wie schnell, sagt der Abstand auf dem Bildschirm, nicht am Boden:
   Den sieht man flach von hinten. Wer in den rechten 40 % des Bilds aufsetzt (`DREHSEITE`), dreht den Blick; links aufgesetzt darf der Finger zum Laufen überallhin. Ein Tipp schickt sie bis zur Stelle; steht etwas im Weg, gibt sie nach 0,4 s auf. Der Ring am Boden zeigt, wohin.
-- **Hand mit Stick** (`Handfuehrung.schiebe`): Das Ziel läuft ihr höchstens 0,6 m voraus, damit sie beim Loslassen sofort steht, und an Schränken springt sie auf die andere Seite. Die Kamera bleibt
-  dabei enger an ihr (`Alienkamera.eng`), weil kein Finger sie mehr im Bild hält.
+- **Hand mit Stick** (`Handfuehrung.schiebe`): Das Ziel läuft ihr gerade so weit voraus, dass sie nicht schon wieder bremst (`vorlauf`), bei vollem Ausschlag so weit, dass sie rechtzeitig über Möbel steigt.
+  Lässt man los, gleitet sie auf dem kürzesten Bremsweg aus (`auslauf`, knapp 1 m), und an Schränken springt sie auf die andere Seite. Die Kamera bleibt dabei enger an ihr (`Alienkamera.eng`), weil kein Finger sie mehr im Bild hält.
 - In beiden Arten bleiben alle Knöpfe, wie sie sind.
 
 Das Menü an der Uhr öffnet zwei Regler, Musik und Geräusche, und den Schalter für die Steuerung. Sie stellen die gemeinsame Ton-Einstellung aus

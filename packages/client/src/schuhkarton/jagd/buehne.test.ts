@@ -92,15 +92,18 @@ describe('Alien führen', () => {
     for (let i = 0; i < 20; i++) s.zeige(a);
     expect(s.getan).toEqual(['greifen']);
   });
-  it('schlägt einmal zu, so spät eingestiegen, wie die Meldung kam, und die Hand bleibt am Einschlag', () => {
+  it('schlägt einmal zu, so spät eingestiegen, wie die Meldung kam, liegt bis zum Einschlag fest und gleitet dann der Hand nach', () => {
     const s = stelle(), schlag = { x: 9, y: 0, z: 17, seit: 9.9, dauer: 0.45 };
     for (let i = 0; i < 8; i++) s.zeige(alien({ schlag, geste: 'schlagen' }));
     const [ort, wie] = s.angaben[0] as [object, { seit: number }];
     expect([s.getan, ort, wie]).toEqual([['schlagen'], { x: 9, y: 0, z: 17 }, { dauer: 0.45, umkreis: SCHLAG.umkreis, seit: expect.closeTo(0.1, 5) as number }]);
-    // Der Aufschlag ist gemeldet, die Hand liegt noch da: Das ist dieselbe Geste und keine neue.
-    for (let i = 0; i < 4; i++) s.zeige(alien({ hand: { x: 20, y: 0, z: 17 }, geste: 'schlagen' }));
-    expect(s.getan).toEqual(['schlagen']);
     expect([s.f.ort!.x, s.f.ort!.z]).toEqual([9, 17]);
+    // Der Aufschlag ist gemeldet, und im Kern fährt sie schon weiter: Das ist dieselbe Geste und keine neue. Sie folgt in einem Zug und schießt nicht darüber hinaus.
+    let alt = 9, groesster = 0;
+    for (let i = 0; i < 24; i++) { s.zeige(alien({ hand: { x: 12, y: 0, z: 17 }, geste: 'schlagen' }), 1 / 60); groesster = Math.max(groesster, s.f.ort!.x - alt); expect(s.f.ort!.x).toBeGreaterThanOrEqual(alt - 1e-9); alt = s.f.ort!.x; }
+    expect(s.getan).toEqual(['schlagen']);
+    expect(alt).toBeCloseTo(12, 5);
+    expect(groesster).toBeLessThan(0.5);
   });
   it('nimmt die Figur auch, wenn sie erst nach der Meldung da ist, und wirft sie über den Rand in den Schuhkarton', () => {
     const s = stelle(), a = alien({ traegt: { id: 1, seit: 9 } });
@@ -125,15 +128,15 @@ describe('Alien führen', () => {
     for (let i = 0; i < 4; i++) s.zeige(alien({ geste: 'werfen', wurf: { x: 0, z: 1 } }));
     expect([s.getan, s.angaben[1], s.f.haelt(1)]).toEqual([['tragen', 'werfen'], [{ x: 0, z: 1 }], false]);
   });
-  it('nach einem Fehlgriff steht die Hand noch, wo sie zugriff, während der Finger schon weiter ist', () => {
-    const s = stelle(), da = { x: 8, y: 1.6, z: 16 }, dort = { x: 11, y: 1.6, z: 16 };
-    s.zeige(alien({ hand: da }));
-    for (let i = 0; i < 20; i++) s.zeige(alien({ hand: dort, geste: 'fehlgriff' }));
-    expect(s.f.ort!.x).toBe(8);
-    s.zeige(alien({ hand: dort }));
-    expect(s.f.ort!.x).toBeGreaterThan(8);
-    for (let i = 0; i < 20; i++) s.zeige(alien({ hand: dort }));
-    expect(s.f.ort!.x).toBeCloseTo(11);
+  it('nach einem Fehlgriff folgt sie sofort wieder, statt stehen zu bleiben und dann nachzuspringen', () => {
+    const s = stelle(), hand = { x: 8, y: 1.6, z: 16 };
+    s.zeige(alien({ hand, anlauf: { x: 8, y: 0, z: 16, seit: 9.8, dauer: 0.2 } as never }), 1 / 60);
+    // Der Finger zieht derweil weiter, und die gezeigte Hand zieht mit.
+    let x = 8;
+    for (let i = 0; i < 60; i++) {
+      x += 0.1; s.zeige(alien({ hand: { ...hand, x }, geste: 'fehlgriff' }), 1 / 60);
+      if (i > 14) expect(s.f.ort!.x).toBeCloseTo(x, 5);
+    }
   });
   it('liegt auf dem, was unter ihr ist', () => {
     const s = stelle();
@@ -146,7 +149,7 @@ describe('Alien führen', () => {
     for (let i = 0; i < 5; i++) s.zeige(a);
     expect([s.getan, s.f.ruht]).toEqual([['heben'], false]);
     s.zeige(alien());
-    expect([s.getan, s.f.ruht]).toEqual([['heben', 'abbrechen'], true]);
+    expect([s.getan, s.f.ruht]).toEqual([['heben', 'loslassen'], true]);
   });
   it('ein Busch: wehen, einmal', () => {
     const s = stelle(), busch = DINGE.find((d) => d.art === 'busch')!, fliegt = STEHT.map((d): DingStand => (d.nr === busch.nr ? { ...d, x: d.x + 4, lage: 'fliegt', seit: 9.9 } : d));

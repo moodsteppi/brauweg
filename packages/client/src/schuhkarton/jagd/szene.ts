@@ -18,9 +18,10 @@ import { wellenankunft, wellenweite } from '@brauweg/schuhkarton-kern/jagd/horch
 import { imRohr } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import { tunnelBei, untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { AlienSicht, DurchgangArt, EreignisSicht, Flaeche, MenschId, Punkt, Punkt3, Rolle, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { ALIEN, HORCHEN, lichtWeite, SCHLAG, STREICH } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { ALIEN, DT, HORCHEN, lichtWeite, SCHLAG, STREICH } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { mische } from '../abgleich';
+import { Feder, Gleiter } from '../gleiten';
 import { SKINFARBE } from '../farben';
 import { skinVon } from '../skin';
 import { FARBE } from '../modelle/stil-haus';
@@ -135,12 +136,18 @@ const SCHRITTRING = { weit: 1.9, takt: 0.55 } as const;
 const MENSCHEN = 5;
 /** Mehr als fünf Menschen gibt es nicht; jeder zeigt höchstens vier Ringe und einen Punkt. Dazu kommen je Mensch ein Ring für seine Schritte und die Ringe für das Ziel. */
 const ECHORINGE = MENSCHEN * (ERDBEBEN.ringe + 1);
-/** Fläche, Füllung, Rand und heller Strich des Fangkreises, seine Mitte, und der kleine Ring um den, den es hätte. */
-const ZIELRINGE = 6;
+/** So viele Punkte verbinden die Hand höchstens mit der Stelle, zu der sie danach geht. */
+const WEGPUNKTE = 5;
+/** Fläche, Füllung, Rand und heller Strich des Fangkreises, seine Mitte, und der kleine Ring um den, den es hätte. Dazu Kreis, Punkt und Weg für danach. */
+const ZIELRINGE = 6 + 2 + WEGPUNKTE;
 /** Kräftiger als alles im Haus: Auf Holz, Teppich und Fliesen muss man ihn sofort sehen. */
 const WARNFARBE = '#e2331c';
-/** So hoch über der Fläche liegt der Kreis, und so schnell (je Sekunde) folgt er für die Menschen der heranschießenden Hand. */
-const UEBER_BODEN = 0.06, WARNFOLGE = 30;
+/** So hoch über der Fläche liegt der Kreis, und so lange (s) braucht er für die Menschen bis an die Stelle, an der die Hand zupackt. */
+const UEBER_BODEN = 0.06, WARNHIN = 0.1;
+/** So straff (je Sekunde) gehen Höhe und Weite eines Kreises mit, statt an jeder Kante zu springen. */
+const STUFE = 34, WEITET = 24;
+/** Der Kreis für danach: ab so viel Abstand (m) von der Hand, so viele Striche, so viele Umläufe je Sekunde, und so schnell (je Sekunde) kommt und geht er. */
+const DANACH = { ab: 0.45, striche: 14, dreht: 0.12, da: 22, fort: 13 } as const;
 /** Zeigt der Finger eines Menschen über den Horizont, liegt die Stelle so weit weg (m): Es zählt nur noch die Richtung. */
 const FERN = 40;
 /** Der Ring dort, wohin die eigene Figur läuft. Weiter weg (m) steht keiner: Er läge als Strich am Horizont. */
@@ -638,7 +645,7 @@ export class Szene {
     this.trage(b.hand ? b.neu.zeit : zeit);
     this.steht = Math.max(0, this.steht - dt);
     const zier = this.steht > 0 ? dt * 0.08 : dt;
-    this.stelleAlien(b, zier);
+    this.stelleAlien(b, dt, zier);
     for (; this.vorlauf > 0; this.vorlauf--) this.stelleAlien(b, 0.1);
     vorrat.haus.durchgaenge(b.bis.durchgaenge);
     vorrat.haus.kaesten(b.bis.kaesten);
@@ -716,7 +723,8 @@ export class Szene {
     return b.fort && this.handWeg < 1;
   }
 
-  private stelleAlien(b: Ablaufbild, dt: number): void {
+  /** `zier`: Im Augenblick des Einschlags hält die Geste an, der Weg der Hand nicht: Sie holte ihn sonst auf einen Schlag nach. */
+  private stelleAlien(b: Ablaufbild, dt: number, zier = dt): void {
     // Die eigene Hand folgt dem Neuesten, die fremde dem, was man auch von den Figuren sieht.
     const s = b.hand ? b.neu : b.bis, loestSichAuf = b.fort && this.v.rolle === 'alien' && this.handWeg < 1, a = loestSichAuf ? leereHand(s.alien) : s.alien;
     const hand = b.hand ?? (loestSichAuf ? this.handOrt : null) ?? { x: mische(b.von.alien.hand.x, a.hand.x, b.t), z: mische(b.von.alien.hand.z, a.hand.z, b.t) };
@@ -726,7 +734,7 @@ export class Szene {
     const riss = this.alien.stelle(a, s.dinge, zeit, hand, dt, s.menschen.find((m) => m.id === a.traegt?.id)?.zappeln ?? 0);
     if (riss && (this.v.rolle === 'alien' || a.traegt!.id === b.neu.ich.mensch)) this.wackeln.stoss(BEBEN.riss);
     this.vorrat.dinge.stelle({ dinge: s.dinge, werkzeuge: s.werkzeuge, zeit, hand: this.alien.ort, gemeint: a.anlauf?.ding ?? null });
-    this.gesten.aktualisieren(dt);
+    this.gesten.aktualisieren(zier);
     // Wer mit seinen Augen schaut, sieht nur Hand und Unterarm.
     this.vorrat.alien.nurHand(nurHand);
     this.vorrat.alien.aktualisieren(dt);
@@ -775,7 +783,7 @@ export class Szene {
       l = film?.lage ?? k;
     } else {
       if (b.frisch) this.kameraAlien.springe();
-      l = this.flug.bild(dt, this.auftrag(b), this.kameraAlien.bild(dt, b.hand ?? alien.hand, kamera.aspect), this.lage, kamera.aspect);
+      l = this.flug.bild(dt, this.auftrag(b), this.kameraAlien.bild(dt, (b.hand && this.alien.ort) ?? b.hand ?? alien.hand, kamera.aspect), this.lage, kamera.aspect);
       // Danach blendet sie über das Haus, und dort schaut er weiter zu.
       l = this.film.bild(b.frisch ? null : this.filmauftrag(b), l, this.lage, kamera.aspect)?.lage ?? l;
     }
@@ -917,7 +925,7 @@ export class Szene {
     }
     if (this.echos.some((e) => e.seit >= ECHO.dauer)) this.echos.splice(0, this.echos.length, ...this.echos.filter((e) => e.seit < ECHO.dauer));
     this.stelleSchritte(ringe, b);
-    this.stelleZiel(ringe, b);
+    this.stelleZiel(ringe, b, dt);
     this.stelleGeisterwellen(ringe);
     ringe.fertig();
   }
@@ -937,15 +945,20 @@ export class Szene {
    */
   private stelleWarnung(ringe: Ringe, { neu }: Ablaufbild, dt: number): void {
     const { greift, anlauf, hand } = neu.alien;
+    // Meldungen kommen zwanzigmal je Sekunde. Er läuft von einer zur nächsten, statt mit jeder einen Satz zu machen, und kennt den Weg der Hand schon, wenn er erscheint.
+    const w = this.warnweg, auf = (): Punkt => ({ x: mische(w.von.x, w.bis.x, w.t), z: mische(w.von.z, w.bis.z, w.t) });
+    if (w.takt !== neu.takt) Object.assign(w, { von: Math.abs(neu.takt - w.takt) > 4 ? hand : auf(), bis: hand, takt: neu.takt, t: 0 });
+    w.t = Math.min(1, w.t + dt / DT);
     // Gilt der Griff einem Ding, dann zittert das; einen Kreis gibt es dafür nicht.
-    if (!greift || (anlauf && anlauf.ding !== null) || neu.uhr.phase === 'ende') { this.warnort = null; return; }
-    const w = this.warnort, nach = 1 - Math.exp(-WARNFOLGE * dt);
-    const p = (this.warnort = anlauf || !w ? { x: (anlauf ?? hand).x, z: (anlauf ?? hand).z } : { x: mische(w.x, hand.x, nach), z: mische(w.z, hand.z, nach) });
-    const ort = { ...p, y: (anlauf ? anlauf.y : hoeheUnter(p, this.zeigbar(neu))) + UEBER_BODEN };
+    if (!greift || (anlauf && anlauf.ding !== null) || neu.uhr.phase === 'ende') { this.warnort.neu(); this.warnhoehe.neu(); return; }
+    const p = this.warnort.bild(anlauf ?? auf(), anlauf ? `${anlauf.seit}` : '', dt, WARNHIN);
+    const ort = { ...p, y: this.warnhoehe.bild(anlauf ? anlauf.y : hoeheUnter(p, this.zeigbar(neu)), dt, STUFE) + UEBER_BODEN };
     this.fangkreis(ringe, ort, WARNFARBE, anlauf);
   }
-  /** Wo der Kreis zuletzt lag, solange er mit der Hand unterwegs ist. */
-  private warnort: Punkt | null = null;
+  /** Von welcher Meldung zu welcher die Hand gerade unterwegs ist. */
+  private readonly warnweg = { von: { x: 0, z: 0 }, bis: { x: 0, z: 0 }, takt: -9, t: 1 };
+  private readonly warnort = new Gleiter();
+  private readonly warnhoehe = new Feder();
   /** Genau so groß wie im Kern: Wer mit der Mitte darin steht, wird gepackt. Im Anlauf füllt sich die Fläche von innen bis an den Rand. */
   private fangkreis(ringe: Ringe, ort: Punkt3, farbe: string, anlauf: { seit: number; dauer: number } | null): void {
     ringe.ring({ ...ort, radius: ALIEN.griffWeite, dick: 1, farbe, deckung: 0.3 });
@@ -982,24 +995,27 @@ export class Szene {
   }
   /**
    * Der Kreis unter der Hand zeigt dem Alien, in welchem Bereich es Menschen fangen kann, solange die Hand leer ist: hell, wenn einer darin steht, den es sieht.
-   * Mit voller Hand zeigt er, wo sie abstellt.
+   * Mit voller Hand zeigt er, wo sie abstellt. Er liegt immer unter der Hand, die man sieht.
    */
-  private stelleZiel(ringe: Ringe, { neu }: Ablaufbild): void {
-    const { alien } = neu, hand = this.alien.ort, { anlauf } = alien, voll = alien.traegt !== null || alien.haelt !== null, p = anlauf ?? (voll ? this.ziel : null) ?? hand;
+  private stelleZiel(ringe: Ringe, { neu, danach }: Ablaufbild, dt: number): void {
+    const { alien } = neu, p = this.alien.ort, { anlauf } = alien, voll = alien.traegt !== null || alien.haelt !== null;
     let wen: MenschId | null = null;
-    if (p && hand && neu.uhr.phase !== 'ende') {
-      const boden = anlauf ? anlauf.y : hoeheUnter(p, this.zeigbar(neu)), ort = { x: p.x, y: boden + UEBER_BODEN, z: p.z }, pause = alien.eigen?.griffPause ?? 0, frei = pause <= 0;
+    if (p && neu.uhr.phase !== 'ende') {
+      const ort = { x: p.x, y: p.y + UEBER_BODEN, z: p.z }, pause = alien.eigen?.griffPause ?? 0, frei = pause <= 0;
       if (pause > 0) this.pauseVon = Math.max(this.pauseVon, pause); else this.pauseVon = 0;
-      const ding = anlauf && anlauf.ding !== null ? DINGMASS[DINGE[anlauf.ding]!.art] : null, sucht = !voll && !ding && alien.schlag === null, drin = sucht ? this.naechster(p, ALIEN.griffWeite, boden) : null;
+      const ding = anlauf && anlauf.ding !== null ? DINGMASS[DINGE[anlauf.ding]!.art] : null, sucht = !voll && !ding && alien.schlag === null, drin = sucht ? this.naechster(p, ALIEN.griffWeite, p.y) : null;
       // Tippt der Finger auf einen, der weiter weg steht, schießt die Hand zu ihm hin: Auch das soll man vorher sehen.
       if (sucht) wen = anlauf?.mensch ?? drin ?? (this.zeiger ? this.menschBei(this.zeiger) : null);
+      const radius = this.zielweite.bild(voll ? 0.9 : ding ? Math.hypot(ding.b, ding.t) / 2 + 0.2 : ALIEN.griffWeite, dt, WEITET);
       if (sucht && anlauf) this.fangkreis(ringe, ort, FARBE.senf, anlauf);
       // Ist sie gesperrt, läuft der Kreis wie eine Uhr wieder voll.
       else ringe.ring({
-        ...ort, radius: voll ? 0.9 : ding ? Math.hypot(ding.b, ding.t) / 2 + 0.2 : ALIEN.griffWeite, dick: 0.12, farbe: frei ? (drin !== null || anlauf ? FARBE.senf : FARBE.creme) : FARBE.terrakotta,
+        ...ort, radius, dick: 0.12, farbe: frei ? (drin !== null || anlauf ? FARBE.senf : FARBE.creme) : FARBE.terrakotta,
         deckung: frei ? 0.9 : 0.8, anteil: frei ? 1 : 1 - pause / this.pauseVon,
       });
       ringe.ring({ ...ort, radius: 0.14, dick: 1, farbe: frei ? FARBE.creme : FARBE.terrakotta, deckung: 0.9 });
+      // Mit voller Hand heißt Tippen abstellen: Dann zeigt der zweite Kreis, wo der Finger ist.
+      this.stelleDanach(ringe, danach ?? (voll ? this.ziel : null), p, radius, dt);
       const m = wen === null ? null : this.ortVon(wen);
       if (m) ringe.ring({ x: m.x, y: m.y + 0.05, z: m.z, radius: 0.78 + 0.07 * Math.sin(this.uhr * 9), dick: 0.24, farbe: FARBE.lampe, deckung: 1 });
     }
@@ -1008,6 +1024,26 @@ export class Szene {
     if (wen !== null) this.figuren.umrande(wen, true);
     this.umrandet = wen;
   }
+  private readonly zielweite = new Feder();
+  /**
+   * Der zweite Kreis: Holt die Hand gerade aus oder packt sie zu, liegt sie fest, der Spieler lenkt aber schon weiter. Dünn und gestrichelt, damit ihn niemand mit
+   * dem Bereich verwechselt, der gleich getroffen wird; eine Spur aus Punkten führt von der Hand dorthin. Ist die Hand unterwegs, vergeht er.
+   */
+  private stelleDanach(ringe: Ringe, wohin: Punkt | null, hand: Punkt, radius: number, dt: number): void {
+    const d = this.danach, da = wohin !== null && Math.hypot(wohin.x - hand.x, wohin.z - hand.z) > DANACH.ab;
+    if (da) {
+      d.y.wert = d.deckung < 0.02 ? null : d.y.wert;
+      Object.assign(d, { x: wohin.x, z: wohin.z, hoehe: d.y.bild(hoeheUnter(wohin, this.zeigbar(this.v.ablauf.sicht)), dt, STUFE) });
+    }
+    d.deckung += ((da ? 1 : 0) - d.deckung) * (1 - Math.exp(-(da ? DANACH.da : DANACH.fort) * dt));
+    if (d.deckung < 0.02) return;
+    const ort = { x: d.x, y: d.hoehe + UEBER_BODEN, z: d.z }, x = ort.x - hand.x, z = ort.z - hand.z, weit = Math.hypot(x, z), farbe = FARBE.creme;
+    ringe.ring({ ...ort, radius, dick: 0.1, striche: DANACH.striche, anteil: this.sanft ? 0 : this.uhr * DANACH.dreht * DANACH.striche, farbe, deckung: d.deckung });
+    ringe.ring({ ...ort, radius: 0.28, dick: 1, farbe: FARBE.lampe, deckung: d.deckung });
+    const n = Math.min(WEGPUNKTE, Math.floor((weit - 0.5) / 0.4));
+    for (let i = 1; i <= n; i++) ringe.ring({ x: hand.x + (x * i) / (n + 1), y: ort.y, z: hand.z + (z * i) / (n + 1), radius: 0.12, dick: 1, farbe, deckung: 0.9 * d.deckung });
+  }
+  private readonly danach = { x: 0, z: 0, hoehe: 0, y: new Feder(), deckung: 0 };
   /** Länge der laufenden Pause, damit die Uhr im Zielkreis bei null beginnt. */
   private pauseVon = 0;
 }

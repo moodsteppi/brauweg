@@ -29,6 +29,9 @@ const BOGEN_TEILE = 12, ECKEN = 5;
 /** Größte Öffnung zwischen Daumen und Finger. */
 const SPANNE = 3.4;
 
+/** So straff dreht sich die Hand, je Sekunde und Stufe. */
+const WENDE = 16;
+
 const oben = new Vector3(0, 1, 0);
 
 export interface Handziel {
@@ -55,6 +58,8 @@ export class Arm {
   private readonly finger: Schlauch[] = [];
   private readonly teller: Bone;
   private readonly richtung = new Vector3(0, -1, 0);
+  /** Läuft der Richtung voraus: Zwei Stufen hintereinander, sonst drehte sich die Hand mit einem Ruck los, wenn sie flach wird. */
+  private readonly wende = new Vector3(0, -1, 0);
   private griff = 0;
   private flach = 0;
   private faust = 0;
@@ -196,10 +201,12 @@ export class Arm {
       this.greifpunkt.copy(ziel.ort);
       this.letzter.copy(ziel.ort);
       this.richtung.copy(ziel.richtung);
+      this.wende.copy(ziel.richtung);
       this.hatOrt = true;
     }
     ziehVektor(this.greifpunkt, ziel.ort, ziel.tempo ?? 11, dt);
-    ziehVektor(this.richtung, ziel.richtung, 9, dt);
+    ziehVektor(this.wende, ziel.richtung, WENDE, dt);
+    ziehVektor(this.richtung, this.wende, WENDE, dt);
     if (this.richtung.lengthSq() < 1e-4) this.richtung.set(0, -1, 0);
     this.griff = zieh(this.griff, klemme(ziel.griff, 0, 1), 15, dt);
     this.flach = zieh(this.flach, ziel.form === 'flach' ? 1 : 0, 10, dt);

@@ -30,6 +30,8 @@ export interface Ringbild {
   deckung: number;
   /** So viel vom Umlauf ist hell, der Rest blass: eine Uhr. Ohne Angabe ganz. */
   anteil?: number;
+  /** Aus so vielen Strichen statt durchgezogen, um `anteil` Umläufe weitergedreht. */
+  striche?: number;
   /** Er liegt nicht am Boden, sondern an einer Wand; dorthin schaut er, ein Schritt lang. */
   wand?: Punkt;
 }
@@ -64,6 +66,8 @@ export class Ringe {
           float rand = max(smoothstep(1.0 - tinte - k, 1.0 - tinte, r), innen <= 0.0 ? 0.0 : smoothstep(innen + tinte + k, innen + tinte, r));
           float uhr = fract(atan(vOrt.x, -vOrt.y) / 6.2831853);
           float hell = uhr <= vArt.z ? 1.0 : 0.28;
+          // Über eins steht vor dem Komma die Zahl der Striche und dahinter, wie weit sie gedreht sind.
+          if (vArt.z >= 2.0) { float s = abs(fract(uhr * floor(vArt.z) + fract(vArt.z)) - 0.5), ks = fwidth(uhr * floor(vArt.z)); if (ks < 0.5) drin *= smoothstep(0.31 + ks, 0.31 - ks, s); hell = 1.0; }
           gl_FragColor = vec4(mix(vFarbe, vec3(0.026, 0.023, 0.032), rand * 0.85), drin * vArt.y * hell);
           #include <colorspace_fragment>
         }`,
@@ -86,7 +90,7 @@ export class Ringe {
     else this.m.makeScale(r.radius, 1, r.radius);
     this.netz.setMatrixAt(i, this.m.setPosition(r.x, r.y, r.z));
     this.netz.setColorAt(i, this.farbe.set(r.farbe));
-    this.art.setXYZ(i, r.dick, r.deckung, r.anteil ?? 1);
+    this.art.setXYZ(i, r.dick, r.deckung, r.striche ? r.striche + Math.min(0.99, (((r.anteil ?? 0) % 1) + 1) % 1) : r.anteil ?? 1);
   }
   fertig(): void {
     this.netz.count = this.zahl;

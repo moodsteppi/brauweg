@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { handSchritt } from '../src/jagd/alien-hand.js';
+import { auslauf, handSchritt, vorlauf } from '../src/jagd/handlauf.js';
 import { ankunft, DINGE, DINGMASS, DURCHGAENGE, GRUND, HANDSPERREN, KARTON, MAUER, MAUERN, dingFlaeche, gangDauer, imKarton, kreisGegen, obersteFlaeche } from '../src/jagd/arena.js';
 import { HANDWAENDE } from '../src/jagd/grund.js';
 import { beginneGang } from '../src/jagd/bewegung.js';
@@ -29,6 +29,16 @@ let folge = 0;
 const laufe = (r: Runde, sitz: number, x: number, z: number): void => { r.handeln(sitz, { art: 'laufen', folge: ++folge, x, z, springen: false }); };
 
 describe('Die Hand folgt', () => {
+  it('hält ein Ziel im Vorlauf ihr volles Tempo, und aus voller Fahrt kommt sie im Auslauf ohne Umkehren zum Stehen', () => {
+    let s = { ort: { x: 0, z: 0 }, v: { x: 0, z: 0 } };
+    const vor = vorlauf(ALIEN.handTempo) + 0.01;
+    for (let i = 0; i < 20; i++) s = handSchritt(s.ort, s.v, { x: s.ort.x + vor, z: 0 }, DT);
+    assert.ok(Math.abs(s.v.x - ALIEN.handTempo) < 0.01, `${s.v.x}`);
+    const halt = auslauf(s);
+    let alt = s.ort.x;
+    for (let i = 0; i < 20; i++) { s = handSchritt(s.ort, s.v, halt, DT); assert.ok(s.ort.x >= alt - 1e-9, `Schritt ${i}`); alt = s.ort.x; }
+    assert.ok(Math.abs(alt - halt.x) < 0.01);
+  });
   it('wird nie schneller als erlaubt und kommt genau an, ohne darüber hinauszuschwingen', () => {
     let s = { ort: { x: 0, z: 0 }, v: { x: 0, z: 0 } };
     const ziel = { x: 9, z: 4 }, laenge = Math.hypot(9, 4);

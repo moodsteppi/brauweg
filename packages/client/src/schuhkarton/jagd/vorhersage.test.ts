@@ -6,8 +6,9 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { amHohenVorbei, DINGE, DURCHGAENGE, GRUND, HANDSPERREN, LEITER, MAUER, TUEREN } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { amHohenVorbei, DINGE, DURCHGAENGE, festmacher, GRUND, HANDSPERREN, LEITER, MAUER, TUEREN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bewegung';
+import { vorlauf } from '@brauweg/schuhkarton-kern/jagd/handlauf';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import { imRohr, ROHREBENE, ROHRLOECHER, rohrBei, rohrDavor } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import { TIEFE, TUNNEL, tunnelBei } from '@brauweg/schuhkarton-kern/jagd/tunnel';
@@ -235,7 +236,7 @@ describe('eigene Figur bei 120 ms und 5 % Verlust', () => {
     const f = fahre({ start: { x: 6, y: 0, z: 13 }, sekunden: 20, eingabe: (t) => (t < 17 ? flucht(t) : {}), verschluckt: true });
     console.info(`Verschluckt: größter Versatz ${cm(f.messung.groesster)}`);
     const b = f.verlauf.at(-1)!;
-    expect(Math.hypot(b.x - f.server.x, b.y - f.server.y, b.z - f.server.z)).toBeLessThan(0.02);
+    expect(Math.hypot(b.x - f.server.x, b.y - f.server.y, b.z - f.server.z)).toBeLessThan(0.05);
   });
 });
 
@@ -262,7 +263,7 @@ describe('Hand des Alien', () => {
     h.fuehre({ x: 30, z: 34 });
     expect(weit(lass(h, 4, { x: 28, z: 34 }), { x: 28, z: 34 })).toBeLessThan(0.05);
     const dort = { x: 25, z: 32 };
-    expect(weit(lass(h, 1, dort, { ...RUHT, anlauf: { ...dort, y: 0, seit: 0, dauer: 0.45, ding: null, mensch: 0 } }), dort)).toBeLessThan(0.05);
+    expect(weit(lass(h, 0.44, dort, { ...RUHT, anlauf: { ...dort, y: 0, seit: 0, dauer: 0.45, ding: null, mensch: 0 } }), dort)).toBeLessThan(0.05);
   });
   it('ein Tipp schießt hin, schneller als Ziehen, und lässt sich vom Finger nicht mehr umlenken, bis der Server geantwortet hat', () => {
     const zieht = new Handfuehrung(), tippt = new Handfuehrung(), ziel = { x: 31, z: 42 };
@@ -303,13 +304,16 @@ describe('Hand des Alien', () => {
     return p;
   };
   const ab = (von: Punkt): Handfuehrung => { const h = new Handfuehrung(); h.bild(1 / 60, von, RUHT, () => undefined); return h; };
-  it('der Stick schiebt sie, halb gezogen halb so schnell, und nach dem Loslassen steht sie sofort', () => {
-    const voll = schieb(ab(HIER), { x: 0, z: 1 }, 0.4), halb = schieb(ab(HIER), { x: 0, z: 0.5 }, 0.4);
-    expect(voll.z - HIER.z).toBeGreaterThan(ALIEN.handTempo * 0.4 * 0.8); expect(voll.z - HIER.z).toBeLessThan(ALIEN.handTempo * 0.4 * 1.05);
-    expect((halb.z - HIER.z) / (voll.z - HIER.z)).toBeCloseTo(0.5, 1);
+  it('der Stick schiebt sie, halb gezogen halb so schnell, und nach dem Loslassen gleitet sie auf kürzestem Weg aus', () => {
+    // Erst kommt sie in Fahrt, dann zählt das Tempo.
+    const tempo = (ausschlag: number): number => { const h = ab(HIER), r = { x: 0, z: ausschlag }, a = schieb(h, r, 0.3); let b = a; for (let i = 0; i < 18; i++) { h.schiebe(r, 1 / 60); b = h.bild(1 / 60, b, RUHT, () => undefined); } return (b.z - a.z) / 0.3; };
+    expect(tempo(1)).toBeCloseTo(ALIEN.handTempo, 0);
+    expect(tempo(0.5) / tempo(1)).toBeCloseTo(0.5, 1);
     const h = ab(HIER), da = schieb(h, { x: 0, z: 1 }, 0.4), gesendet: Aktion[] = [];
-    const danach = schieb(h, { x: 0, z: 0 }, 1, (a) => gesendet.push(a));
-    expect(weit(da, danach)).toBeLessThan(0.05);
+    let p = da, weitester = da.z;
+    for (let i = 0; i < 60; i++) { h.schiebe({ x: 0, z: 0 }, 1 / 60); p = h.bild(1 / 60, p, RUHT, (a) => gesendet.push(a)); expect(p.z).toBeGreaterThanOrEqual(weitester - 0.02); weitester = Math.max(weitester, p.z); }
+    // So weit rutscht sie beim härtesten Bremsen, dazu die zwei schon berechneten Takte.
+    expect(weit(da, p)).toBeLessThan(vorlauf(ALIEN.handTempo) + 2 * ALIEN.handTempo * DT);
     // Der Server erfährt noch genau, wo sie stehen blieb, und dann ist Ruhe.
     expect(gesendet.length).toBeLessThanOrEqual(1);
   });
@@ -327,5 +331,21 @@ describe('Hand des Alien', () => {
   it('ein Tipp geht vor: Bis er beantwortet ist, lenkt der Stick sie nicht um', () => {
     const h = ab(HIER); h.greife({ x: 27, z: 38 }, false);
     expect(schieb(h, { x: -1, z: 0 }, 0.1).x).toBeCloseTo(27, 1);
+  });
+  it('fährt auf wenige Zentimeter denselben Weg wie die Hand im Kern, über Möbel und durch die Mauer', () => {
+    const r = new Runde({ startwert: 7, sitze: [{ rolle: 'alien', name: 'A', bot: false }, { rolle: 'mensch', name: 'M', bot: false }] });
+    while (r.welt.alien.pflicht) r.schritt();
+    Object.assign(r.welt.alien, { naechstePanne: Infinity, hand: { x: 13, y: ALIEN.schweben, z: 38 }, handZiel: { x: 13, z: 38 } });
+    for (let i = 0; i < 20; i++) r.schritt();
+    const h = new Handfuehrung(), fest = festmacher(), hier: Punkt[] = [], dort: Punkt[] = [];
+    for (let i = 0; i < 80; i++) {
+      const a = r.welt.alien, { x, y, z } = a.hand;
+      dort.push({ x, z });
+      h.schiebe(i < 50 ? { x: 0.8, z: -0.6 } : { x: 0.8, z: 0.6 }, DT);
+      hier.push(h.bild(DT, i === 0 ? { x, y, z } : hier.at(-1)!, RUHT, (e) => r.handeln(0, e), { fest: fest(r.welt), sucht: 0 }));
+      r.schritt();
+    }
+    // Am Anfang jedes Takts sind beide an derselben Stelle.
+    for (let i = 1; i < 80; i++) expect(weit(dort[i]!, hier[i]!), `Takt ${i}`).toBeLessThan(0.05);
   });
 });

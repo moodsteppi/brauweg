@@ -398,10 +398,10 @@ describe('Jagdgesten', () => {
     g.fuehren({ x: 24, y: 0, z: 15 });
     laufe(beide, 1);
     g.wehen({ x: 24, y: 0.4, z: 15 }, { x: 3, z: 0 });
-    laufe(beide, 0.1);
     const anfang = x();
-    laufe({ aktualisieren: (dt) => (beide.aktualisieren(dt), (groesste = Math.max(groesste, weite(a, 'druckwelle')))) }, 0.3);
-    expect(x()).toBeGreaterThan(anfang + 1);
+    let weitester = anfang;
+    laufe({ aktualisieren: (dt) => (beide.aktualisieren(dt), (groesste = Math.max(groesste, weite(a, 'druckwelle'))), (weitester = Math.max(weitester, x()))) }, 0.4);
+    expect(weitester).toBeGreaterThan(anfang + 1);
     expect(groesste).toBeGreaterThan(1.5);
     expect(groesste).toBeLessThanOrEqual(2.4);
     laufe(beide, 1);

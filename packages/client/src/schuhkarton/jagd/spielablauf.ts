@@ -8,10 +8,10 @@
 import type {
   Aktion, Eingabe, EreignisSicht, KnackZug, Punkt, Punkt3, Sicht, SpielArt, SpielZug,
 } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { DURCHGAENGE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { amHohenVorbei, DURCHGAENGE, festmacher, freieSicht, imKarton } from '@brauweg/schuhkarton-kern/jagd/arena';
 import type { Vorfall } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import { zappeltakt } from '@brauweg/schuhkarton-kern/jagd/tun';
-import { DT } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { ALIEN, DT, STOERT } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { mische, mischeWinkel, VERSATZ, Zeitabgleich } from '../abgleich';
 import { Handfuehrung, Vorhersage, type Eigenbild, type Zug } from './vorhersage';
@@ -57,6 +57,8 @@ export interface Ablaufbild {
   eigen: Eigenbild | null;
   /** Nur beim Alien: die eigene Hand, waagerecht. */
   hand: Punkt | null;
+  /** Nur solange die eigene Hand an einer Stelle liegt, weil sie gerade etwas tut: Dorthin geht sie danach. */
+  danach: Punkt | null;
   /** Das Haus ist nicht zu sehen; die Szene lässt stehen, was sie zuletzt gezeigt hat. */
   fort: boolean;
   /** Erstes Bild einer neuen Folge: alles sofort hinstellen, nichts hingleiten lassen. */
@@ -91,6 +93,8 @@ export class Spielablauf {
   private zeit = 0;
   /** Wo die eigene Hand gerade zu sehen ist. */
   private handOrt: Punkt | null = null;
+  /** Worüber die eigene Hand hinwegmuss. */
+  private readonly fest = festmacher();
   private spielNr = 0;
   private knackNr = 0;
   private frisch = true;
@@ -189,7 +193,7 @@ export class Spielablauf {
     if (!this.handFrei) return;
     const a = this.sicht!.alien;
     if (a.traegt) { this.senden({ art: 'werfen' }); return; }
-    if (!this.haeltEtwas && !a.anlauf && !a.schlag && !a.eigen?.schlagPause) this.hand.halte();
+    if (!this.haeltEtwas && !a.anlauf && !a.schlag && !a.eigen?.schlagPause && !a.pannen.some((p) => STOERT[p.spiel] === 'faustlos')) this.hand.halte();
     this.senden({ art: 'schlag' });
   }
   /** Auf den Boden klopfen und lauschen. Geht auch mit voller Hand. */
@@ -220,7 +224,7 @@ export class Spielablauf {
     const neu = this.sicht;
     if (!neu) return null;
     const fort = istFort(neu), b = this.verlauf.bild(this.uhr.serverzeit(jetzt) - VERSATZ)!;
-    let eigen: Eigenbild | null = null, hand: Punkt | null = null;
+    let eigen: Eigenbild | null = null, hand: Punkt | null = null, danach: Punkt | null = null;
     if (neu.ich.rolle === 'mensch') {
       const m = ortVon(b.von, b.bis, b.t, neu.ich.mensch);
       eigen = this.vorhersage.bild(dt, () => {
@@ -231,12 +235,13 @@ export class Spielablauf {
     } else if (!fort) {
       const a = b.von.alien, n = b.bis.alien;
       this.hand.schiebe(this.richtung(), dt);
-      hand = this.hand.bild(dt, { x: mische(a.hand.x, n.hand.x, b.t), z: mische(a.hand.z, n.hand.z, b.t) }, n, this.senden);
+      hand = this.hand.bild(dt, { x: mische(a.hand.x, n.hand.x, b.t), y: n.hand.y, z: mische(a.hand.z, n.hand.z, b.t) }, n, this.senden, { fest: this.fest(neu), sucht: suchhoehe(neu, this.handOrt ?? n.hand) });
+      danach = this.hand.danach && amHohenVorbei(this.hand.danach);
     }
     this.handOrt = hand;
     const frisch = this.frisch;
     this.frisch = false;
-    return { ...b, neu, eigen, hand, fort, frisch };
+    return { ...b, neu, eigen, hand, danach, fort, frisch };
   }
 
   private imFilm(e: Eingabe): Eingabe {
@@ -263,6 +268,21 @@ export class Spielablauf {
   private schonGemeldet(e: EreignisSicht): boolean {
     return (e.art === 'sprung' || e.art === 'landung' || e.art === 'schlupf' || (e.art === 'durchgang' && DURCHGAENGE[e.durchgang]?.art === 'rohrloch')) && e.mensch === this.sicht?.ich.mensch && this.vorhersage.stand !== null;
   }
+}
+
+/** So hoch steht, wen die Hand trägt, meint oder als Nächsten um sich sieht; sonst sucht sie am Boden. Wie im Kern, nur mit denen, die zu sehen sind. */
+function suchhoehe({ alien: a, menschen }: Sicht, hand: Punkt): number {
+  if (a.traegt) return Math.max(0, a.hand.y - ALIEN.luft);
+  const meint = a.anlauf && menschen.find((m) => m.id === a.anlauf!.mensch);
+  if (meint) return Math.max(0, meint.y);
+  let hoch = 0, weite: number = a.haelt ? 0 : ALIEN.umschau;
+  for (const m of menschen) {
+    const d = Math.hypot(m.x - hand.x, m.z - hand.z);
+    if (d > weite || m.blinkt || imKarton(m) || !freieSicht(hand, m)) continue;
+    weite = d;
+    hoch = Math.max(0, m.y);
+  }
+  return hoch;
 }
 
 /** Ort einer Figur zwischen zwei Sichten; liegt zu viel dazwischen, ist sie umgesetzt worden und gleitet nicht. */

@@ -10,10 +10,11 @@
  *    Takten und Bestätigungen; ohne das läge die Figur nach jedem verspäteten Paket bis zu drei Schritte zu weit vorn.
  *  - Eine Abweichung verschwindet weich. Was davon übrig bleibt, misst `messung`.
  */
-import { amHohenVorbei, bremst, festmacher, GRUND, klemme } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { amHohenVorbei, DINGE, DINGMASS, festmacher, GRUND, klemme } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { imTakt, menschSchritt, wirdGefuehrt, type Vorfall } from '@brauweg/schuhkarton-kern/jagd/bewegung';
-import type { Aktion, AlienSicht, Eingabe, Lauffigur, Punkt, Punkt3, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { ALIEN, DT, PANNE, STOERT } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { auslauf, handTakt, vorlauf, type Handlauf } from '@brauweg/schuhkarton-kern/jagd/handlauf';
+import type { Aktion, AlienSicht, Eingabe, Flaeche, Lauffigur, Punkt, Punkt3, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { ALIEN, DT, SCHLAG, STOERT } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { kurz } from './kamera';
 
@@ -234,22 +235,42 @@ export class Vorhersage {
 const NACHGEBEN = 0.5;
 /** Ab so vielen Metern gilt das, je nachdem, ob noch ein Finger darauf besteht. */
 const UNEINS = { gefuehrt: 0.3, frei: 0.05 } as const;
-/** So lange wartet sie nach dem Schlagknopf auf die Antwort des Servers. */
-const FAUSTFRIST = 0.5;
-/** Weiter (m) läuft ihr das Ziel nicht voraus, wenn der Stick sie schiebt: Sonst glitte sie nach dem Loslassen noch weiter. */
-const LEINE = 0.6;
+/** Länger (s) braucht eine Antwort höchstens; mehr war kein Weg, sondern ein Aussetzer. */
+const WEG = 0.4;
+/** Bei vollem Ausschlag liegt das Ziel so viel (m) weiter voraus als nötig: Kommt eine Nachricht zu spät, bremste die Hand im Kern sonst jedes Mal ab. */
+const RESERVE = 0.5;
+/** Ab diesem Ausschlag ist der Stick ganz gedrückt. */
+const VOLL = 0.98;
+/** So weit voraus liegt das Ziel, wenn der Stick sie schiebt: gerade so weit, dass sie so schnell läuft, wie er ausschlägt. Näher daran bremste sie schon wieder. */
+const leine = (ausschlag: number): number => vorlauf(ALIEN.handTempo * ausschlag) + (ausschlag > VOLL ? RESERVE : 0);
+/** Weiter (m) läuft ihr das Ziel nicht davon, solange sie festliegt: Danach ist sie in einem kurzen Zug dort. */
+const LEINE = 2.5;
+/** Ist der Stick ganz gedrückt und der Weg frei, liegt das Ziel so weit voraus, dass sie schon steigt, bevor sie vor einem Möbel steht (`ALIEN.voraus`). Sonst wartete sie an jeder Kante. */
+const WEIT = ALIEN.handTempo * (ALIEN.voraus + 2 * DT);
+/** So lange (s) gilt nach einer Handlung noch die Stelle, die der Spieler währenddessen gewählt hat, auch wenn der Stick jetzt woandershin zeigt. */
+const NACHLAUF = 0.3;
 
 /** Was die Hand laut Server gerade tut. */
 export type Handstand = Pick<AlienSicht, 'anlauf' | 'schlag' | 'traegt' | 'haelt' | 'pannen'>;
+/** Worüber sie dabei hinwegmuss: Möbel und Wände, und so hoch steht, wen sie sucht. */
+export interface Handumfeld { fest: readonly Flaeche[]; sucht: number }
+const LEER: Handumfeld = { fest: [], sucht: 0 };
 
 /**
- * Die eigene Hand folgt dem Finger oder dem Stick sofort. Nur waagerecht: Die Höhe ergibt sich aus der Fläche darunter, und sobald sie
- * zupackt oder zuschlägt, zählt allein der Server.
+ * Die eigene Hand folgt dem Finger oder dem Stick sofort, mit derselben Rechnung wie im Kern (`handTakt`) und Takt für Takt mit genau dem Ziel, das hinausgeht.
+ * Eine Nachricht später tut die Hand dort also dasselbe, und wo sie zuschlägt, ist sie hier gerade.
+ *
+ * Holt sie aus oder packt sie zu, liegt sie fest (`fest`), beim Kern und hier. Der Spieler lenkt trotzdem weiter: `wohin` läuft mit, und danach geht sie dorthin.
+ * Los darf sie hier um den Weg der Nachrichten früher, als es zu sehen ist: Der Kern hört erst später davon. Sonst liefe er ihr nach jedem Schlag ein Stück voraus,
+ * und der nächste träfe nicht dort, wo sie gezeichnet ist.
  */
 export class Handfuehrung {
   private ziel: Punkt | null = null;
   private gefuehrt = false;
   private schiebt = false;
+  /** Zwischen diesen beiden Takten ist sie gerade zu sehen, an der Stelle `ort`. Der spätere steht fest, sobald sein Ziel hinausgegangen ist; was der Spieler danach tut, gilt ab dem nächsten. */
+  private lauf: Handlauf | null = null;
+  private dann: Handlauf | null = null;
   private ort: Punkt | null = null;
   private gesendet: Punkt | null = null;
   /**
@@ -257,72 +278,147 @@ export class Handfuehrung {
    * sie es ja auch. `art`: Eilig ist nur ein Griff.
    */
   private auftrag: (Punkt & { art: 'greifen' | 'abstellen' | 'schlagen'; rest: number }) | null = null;
+  /** Hier holt sie laut Server gerade aus oder packt zu, und so lange noch. */
+  private gebunden: (Punkt & { rest: number }) | null = null;
+  /** Von wann der letzte Schlag oder Griff ist, den der Server gemeldet hat. */
+  private gesehen: number | null = null;
+  /** Seit dem Schlagknopf, bis er antwortet; so lange (s) brauchen Hin- und Rückweg. */
+  private seitDruck: number | null = null;
+  private weg = 0;
+  private nachlauf = 0;
+  /** So weit (m) hat der Stick sie schon gegen etwas gedrückt, worin sie nicht stehen kann. */
+  private gegen = 0;
   private rest = 0;
   private still = 0;
   /** 0: der Finger hat recht, 1: der Server. */
   private nach = 0;
 
-  neu(): void { this.ziel = this.ort = this.gesendet = this.auftrag = null; this.gefuehrt = this.schiebt = false; this.rest = this.still = this.nach = 0; }
+  neu(): void {
+    this.ziel = this.lauf = this.dann = this.ort = this.gesendet = this.auftrag = this.gebunden = this.gesehen = this.seitDruck = null;
+    this.gefuehrt = this.schiebt = false;
+    this.rest = this.still = this.nach = this.nachlauf = this.gegen = 0;
+  }
 
   get wohin(): Punkt | null { return this.ziel; }
+  /** Solange sie etwas tut, was sie an eine Stelle bindet: diese Stelle. */
+  get fest(): Punkt | null { return this.gebunden ?? this.auftrag; }
+  /** Solange das so ist oder noch so aussieht: wohin sie danach geht. */
+  get danach(): Punkt | null { return this.fest || this.nachlauf > 0 ? this.ziel : null; }
 
   fuehre(p: Punkt): void { this.ziel = p; this.gefuehrt = true; }
   loslassen(): void { this.gefuehrt = false; }
-  /**
-   * Je Bild einmal: Der Stick schiebt sie in diese Richtung, so schnell, wie er ausschlägt. Das Ziel läuft ihr ein kleines Stück voraus und wartet,
-   * bis sie nachkommt. So bleibt es auch in einem Schrank nicht hängen: Ist das Ziel über die Mitte hinaus, springt sie auf die andere Seite.
-   */
+  /** Je Bild einmal: Der Stick schiebt sie in diese Richtung, so schnell, wie er ausschlägt. Liegt sie fest, schiebt er so lange nur ihr Ziel. */
   schiebe(r: Punkt, dt: number): void {
-    if (Math.hypot(r.x, r.z) < 1e-3) {
-      if (this.schiebt && this.ort) { this.ziel = { ...this.ort }; this.gefuehrt = false; }
+    const l = Math.hypot(r.x, r.z), h = this.dann;
+    if (l < 1e-3) {
+      // Sie gleitet aus, statt über die Stelle hinauszuschießen und zurückzukommen.
+      if (this.schiebt && h) { if (!this.fest) this.ziel = auslauf(h); this.gefuehrt = false; }
       this.schiebt = false;
+      this.gegen = 0;
       return;
     }
-    // Wer eben getippt hat, will erst dorthin.
-    if (this.auftrag || !this.ort) return;
-    const von = this.schiebt && this.ziel ? this.ziel : this.ort, weg = ALIEN.handTempo * Math.min(dt, HOECHSTENS_NACHHOLEN);
+    if (!h) return;
+    const von = this.schiebt && this.ziel ? this.ziel : this.fest ?? h.ort, weg = ALIEN.handTempo * Math.min(dt, HOECHSTENS_NACHHOLEN);
     this.schiebt = this.gefuehrt = true;
-    const an = amHohenVorbei(von);
-    this.ziel = Math.hypot(an.x - this.ort.x, an.z - this.ort.z) > LEINE ? { ...von } : { x: klemme(von.x + r.x * weg, GRUND.x0, GRUND.x1), z: klemme(von.z + r.z * weg, GRUND.z0, GRUND.z1) };
+    if (this.fest || this.nachlauf > 0) {
+      // Liegt sie plötzlich weiter weg fest als gedacht, wird die Leine nach und nach kürzer.
+      const a = this.fest ?? h.ort, x = von.x + r.x * weg - a.x, z = von.z + r.z * weg - a.z, f = Math.min(1, Math.max(LEINE, Math.hypot(von.x - a.x, von.z - a.z) - 2 * weg) / (Math.hypot(x, z) || 1));
+      this.ziel = aufGrund({ x: a.x + x * f, z: a.z + z * f });
+      return;
+    }
+    // Steht dort ein Schrank, kommt sie nur bis davor. Drückt der Stick weiter, bis das Ziel über dessen Mitte hinaus ist, geht sie auf die andere Seite.
+    const vor = leine(l), bei = (d: number): Punkt => aufGrund({ x: h.ort.x + (r.x / l) * d, z: h.ort.z + (r.z / l) * d });
+    const kommt = (p: Punkt): boolean => { const an = amHohenVorbei(p); return ((an.x - h.ort.x) * r.x + (an.z - h.ort.z) * r.z) / l >= vor / 2; };
+    if (kommt(bei(vor))) {
+      this.gegen = 0;
+      if (l > VOLL) for (let d = WEIT; d > vor; d -= 0.5) { const p = bei(d); if (stehtFrei(p)) { this.ziel = p; return; } }
+    } else if (!kommt(bei(vor + this.gegen))) this.gegen += l * weg;
+    this.ziel = bei(vor + this.gegen);
   }
   /** Schießt sofort hin; liefert die Stelle, wie sie hinausgeht. */
   greife(p: Punkt, voll: boolean): Punkt {
     const ort = gerundet(p);
-    this.ziel = this.gesendet = ort;
+    // Liegt sie fest, lehnt der Kern den Griff ab: Dann geht die Stelle als gewöhnliches Ziel noch einmal hinaus.
+    this.gesendet = this.fest ? null : ort;
+    this.ziel = ort;
     this.auftrag = { ...ort, art: voll ? 'abstellen' : 'greifen', rest: voll ? ALIEN.ablageFrist : ALIEN.griffFrist };
     return { ...ort };
   }
   /** Bleibt für den Faustschlag, wo sie ist. */
-  halte(): void { if (this.ort) this.auftrag = { ...this.ort, art: 'schlagen', rest: FAUSTFRIST }; }
+  halte(): void {
+    if (!this.ort) return;
+    this.auftrag = { ...this.ort, art: 'schlagen', rest: SCHLAG.anlauf };
+    this.seitDruck = 0;
+    // Der Stick hielt das Ziel weit voraus, um sie zu ziehen. Jetzt führt er es von ihr weg, dorthin, wohin sie danach soll.
+    if (this.schiebt) this.ziel = { ...this.ort };
+  }
 
   /** `server`: wo sie laut Verlauf ist. */
-  bild(dt: number, server: Punkt, stand: Handstand, senden: (a: Aktion) => void): Punkt {
+  bild(dt: number, server: Punkt & { y?: number }, stand: Handstand, senden: (a: Aktion) => void, umfeld: Handumfeld = LEER): Punkt {
+    this.lauf ??= { ort: { x: server.x, y: server.y ?? ALIEN.schweben, z: server.z }, v: { x: 0, z: 0 }, hoch: 0 };
+    this.dann ??= this.lauf;
+    this.binde(dt, stand);
+
     this.rest += Math.min(dt, HOECHSTENS_NACHHOLEN);
-    if (this.rest >= DT && this.ziel) {
-      this.rest %= DT;
-      const n = gerundet(this.ziel), g = this.gesendet;
-      if (!g || g.x !== n.x || g.z !== n.z) { this.gesendet = n; senden({ art: 'hand', ...n }); }
+    while (this.rest >= DT) {
+      this.rest -= DT;
+      if (this.ziel) {
+        const n = gerundet(this.ziel), g = this.gesendet;
+        if (!g || g.x !== n.x || g.z !== n.z) { this.gesendet = n; senden({ art: 'hand', ...n }); }
+      }
+      this.lauf = this.dann;
+      this.dann = this.takt(this.lauf, stand, umfeld);
     }
-    const o = (this.ort ??= { x: server.x, z: server.z }), gebunden = stand.anlauf !== null || stand.schlag !== null;
-    const a = this.auftrag;
-    if (a && ((a.rest -= dt) <= 0 || (a.art === 'abstellen' ? !stand.traegt && !stand.haelt : gebunden))) this.auftrag = null;
-    const wohin = this.auftrag ?? this.ziel;
-    if (gebunden || !wohin) {
-      const f = 1 - Math.exp(-dt * GLAETTEN);
-      o.x += (server.x - o.x) * f;
-      o.z += (server.z - o.z) * f;
-      this.still = this.nach = 0;
-      return { ...o };
+    // Der angefangene Takt wird schon gezeigt: So hinkt sie keinen Augenblick hinterher. Ihr Tempo geht dabei von einem in das andere über.
+    const { lauf, dann } = this, t = this.rest / DT, wo = (k: 'x' | 'z'): number => bogen(lauf.ort[k], lauf.v[k], dann.ort[k], dann.v[k], t), o = (this.ort = { x: wo('x'), z: wo('z') });
+    const wohin = this.fest ?? this.ziel;
+    if (!wohin) {
+      // Noch hat niemand sie geführt: Sie gleitet dem Server nach.
+      const f = 1 - Math.exp(-dt * GLAETTEN), nach = (h: Handlauf): Handlauf => ({ ...h, ort: { x: h.ort.x + (server.x - h.ort.x) * f, y: server.y ?? h.ort.y, z: h.ort.z + (server.z - h.ort.z) * f } });
+      this.lauf = nach(lauf);
+      this.dann = nach(dann);
+      return o;
     }
-    // Wie im Kern: geradeaus durch die Wände, darin langsamer; auf einen Griff hin schneller, mit kalten Füßen langsamer.
-    const ziel = amHohenVorbei(wohin), dx = ziel.x - o.x, dz = ziel.z - o.z, d = Math.hypot(dx, dz);
-    const tempo = ALIEN.handTempo * (this.auftrag?.art === 'greifen' ? ALIEN.sprint : 1) * (stand.pannen.some((p) => STOERT[p.spiel] === 'langsam') ? PANNE.langsam : 1) * (bremst(o) ? ALIEN.geistern : 1);
-    if (d > 1e-6) { const f = Math.min(1, (tempo * dt) / d); Object.assign(o, { x: o.x + dx * f, z: o.z + dz * f }); }
-    this.still = d < 0.02 ? this.still + dt : 0;
+    const ziel = amHohenVorbei(wohin);
+    this.still = !this.gebunden && Math.hypot(ziel.x - o.x, ziel.z - o.z) < 0.02 ? this.still + dt : 0;
     const uneins = this.still > NACHGEBEN && Math.hypot(server.x - o.x, server.z - o.z) > (this.gefuehrt ? UNEINS.gefuehrt : UNEINS.frei);
     this.nach += ((uneins ? 1 : 0) - this.nach) * (1 - Math.exp(-dt * 6));
     return { x: o.x + (server.x - o.x) * this.nach, z: o.z + (server.z - o.z) * this.nach };
   }
+
+  /** Was der Server von ihr weiß und wie lange das hier noch gilt. */
+  private binde(dt: number, stand: Handstand): void {
+    const liegt = stand.schlag ?? stand.anlauf, war = this.gebunden, a = this.auftrag;
+    if (this.seitDruck !== null && (this.seitDruck += dt) > 1) this.seitDruck = null;
+    if (liegt && liegt.seit !== this.gesehen) {
+      this.gesehen = liegt.seit;
+      const druck = stand.schlag ? this.seitDruck : null;
+      if (druck !== null) { this.weg = Math.min(WEG, druck); this.seitDruck = null; }
+      this.gebunden = { x: liegt.x, z: liegt.z, rest: liegt.dauer - (druck ?? this.weg) };
+      this.auftrag = null;
+    } else if (a && ((a.rest -= dt) <= 0 || (a.art === 'abstellen' && !stand.traegt && !stand.haelt))) this.auftrag = null;
+    if (!liegt || (this.gebunden && (this.gebunden.rest -= dt) <= 0)) this.gebunden = null;
+    // Solange man sie noch zuschlagen sieht, führt der Spieler weiter den Kreis für danach.
+    this.nachlauf = (war || a?.art === 'schlagen') && !this.fest ? NACHLAUF : Math.max(liegt && !this.fest ? dt : 0, this.nachlauf - dt);
+  }
+
+  /** Ein Takt wie im Kern. Liegt sie fest, bremst sie so hart wie vor einem Griff: Der Kern schwingt dort unter der Faust aus, zu sehen wäre es hier. */
+  private takt(h: Handlauf, stand: Handstand, { fest, sucht }: Handumfeld): Handlauf {
+    const ziel = this.fest ?? (this.ziel && gerundet(this.ziel));
+    if (!ziel) return { ...h, v: { x: 0, z: 0 } };
+    return handTakt(h, {
+      ziel, eilt: this.gebunden !== null || (this.auftrag !== null && this.auftrag.art !== 'abstellen'), langsam: stand.pannen.some((p) => STOERT[p.spiel] === 'langsam'),
+      last: stand.haelt ? DINGMASS[DINGE[stand.haelt.nr]!.art].h : null, sucht, meint: stand.anlauf?.mensch != null,
+    }, fest, DT);
+  }
+}
+/** Von `a` nach `b` in einem Takt, mit diesem Tempo am Anfang und am Ende. */
+function bogen(a: number, va: number, b: number, vb: number, t: number): number {
+  const d = b - a, p = va * DT - d, q = d - vb * DT;
+  return a + d * t + t * (1 - t) * (p * (1 - t) + q * t);
 }
 const rund = (w: number): number => Math.round(w * 100) / 100 + 0;
 const gerundet = (p: Punkt): Punkt => ({ x: rund(p.x), z: rund(p.z) });
+/** Am Rand und in einem Schrank stünde das Ziel daneben, und sie liefe schräg. */
+const stehtFrei = (p: Punkt): boolean => { const an = amHohenVorbei(p); return an.x === p.x && an.z === p.z; };
+const aufGrund = (p: Punkt): Punkt => ({ x: klemme(p.x, GRUND.x0, GRUND.x1), z: klemme(p.z, GRUND.z0, GRUND.z1) });
