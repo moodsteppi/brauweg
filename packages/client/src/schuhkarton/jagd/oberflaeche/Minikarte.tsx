@@ -7,7 +7,7 @@
  */
 import { memo, useEffect, useState, type ReactNode } from 'react';
 
-import { AUSGAENGE, DURCHGAENGE, drinnen, HOCHPLATTEN, imKarton, INNEN, KAESTEN, KARTON, KARTONWAENDE, MAUER, MAUERN, MOEBEL, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { AUSGAENGE, DURCHGAENGE, drinnen, HOCHPLATTEN, imKarton, imSchrank, INNEN, KAESTEN, KARTON, KARTONWAENDE, MAUER, MAUERN, MOEBEL, SCHRANK, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { BAECHE, GARTENTORE, GRUND, HINDERNISSE, tormitte, UMRISS } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { alleSchluessel, istVersorgt, streicheAus } from '@brauweg/schuhkarton-kern/jagd/tun';
 import { LOECHER, TUNNEL, untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
@@ -68,12 +68,17 @@ const Kasten = ({ r }: { r: Rechteck }): ReactNode => <rect x={r.x - r.b / 2} y=
 /** Nur was groß genug ist, um sich daran zurechtzufinden. */
 const GROSSES = [...MOEBEL.filter((m) => m.b * m.t > 11), ...HOCHPLATTEN.filter((p) => p.dicke < 1)];
 
+/** Der Kleiderschrank ist innen ein Labyrinth: Seine Wände sind auf der Karte so dick, dass man die Gänge auch auf der kleinen erkennt. */
+const SCHRANKPLAN = MOEBEL.filter((m) => imSchrank(m)).map((m) => ({ ...m, b: Math.max(m.b, 0.45), t: Math.max(m.t, 0.45) }));
+
 /** Ändert sich nie. */
 const Grundriss = memo(function Grundriss(): ReactNode {
   return (
     <g>
       {BODEN.map(([farbe, x, z]) => <rect key={farbe} x={x ? MAUER.x : INNEN.x0} y={z ? MAUER.z : INNEN.z0} width={INNEN.x1 / 2} height={INNEN.z1 / 2} fill={farbe} />)}
       <g fill={FARBE.tinte} fillOpacity="0.16">{GROSSES.map((m, i) => <Kasten key={i} r={m} />)}</g>
+      <rect x={SCHRANK.x0} y={SCHRANK.z0} width={SCHRANK.x1 - SCHRANK.x0} height={SCHRANK.z1 - SCHRANK.z0} fill="#f6dfb6" />
+      <g fill="#8a4b33" data-schrank>{SCHRANKPLAN.map((m) => <Kasten key={m.id} r={m} />)}</g>
       <g fill={FARBE.tinte}>
         {MAUERN.map((m) => <Kasten key={m.id} r={m} />)}
         {KARTONWAENDE.map((w) => <Kasten key={w.id} r={{ ...w, b: Math.max(w.b, 0.7), t: Math.max(w.t, 0.7) }} />)}

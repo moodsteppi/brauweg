@@ -12,13 +12,14 @@
  * Fair bleibt er durch Zahlen, die sich in der Runde nicht ändern: Reaktion, danebengetippte Griffe und Atempause, eine Schonzeit für
  *   Entkommene und eine Grenze fürs Bewachen des Schuhkartons. Zahlen: bots/werte.ts.
  */
-import { AUSGAENGE, GRUND, INNEN, KARTON, STATIONEN, bisKarton, drinnen, freieSicht, imKarton, klemme } from '../arena.js';
+import { AUSGAENGE, GRUND, INNEN, KARTON, STATIONEN, bisKarton, drinnen, fachMitte, freieSicht, imKarton, klemme } from '../arena.js';
+import { GAENGE } from '../deckung.js';
 import { amWerk } from '../horchen.js';
 import { richtungsWinkel } from '../krach.js';
 import { LOECHER, tunnelBei } from '../tunnel.js';
 import { alleSchluessel, vorPanne } from '../tun.js';
 import type { Aktion, BotKontext, Menschenzahl, MenschId, MenschSicht, Punkt, RegelteilFabrik, Sicht } from '../typen.js';
-import { ALIEN, DT, SCHLAG, SPIEL, lichtWeite } from '../werte.js';
+import { ALIEN, DECKUNG, DT, SCHLAG, SPIEL, lichtWeite } from '../werte.js';
 import { passt } from '../spiele/rohr.js';
 import { schalterLoesung } from '../spiele/schalter.js';
 import { wackelt } from '../spiele/teller.js';
@@ -69,10 +70,14 @@ interface Merker {
 }
 
 const greifbar = (f: MenschSicht): boolean => !imKarton(f) && !f.blinkt && f.zustand !== 'zappelt';
-/** Seine Runde: vor jedem Ausgang und dazwischen, so dass das Licht dabei überall hinkommt. `nr`: der Ausgang dort. */
-const RUNDE: readonly (Punkt & { nr: number | null })[] = [
+/**
+ * Seine Runde: vor jedem Ausgang und dazwischen, so dass das Licht dabei überall hinkommt. `nr`: der Ausgang dort.
+ * `eng`: hinter den hohen Möbeln und im Kleiderschrank. Dorthin sieht es von draußen nicht, es muss die Hand hineinstecken.
+ */
+const RUNDE: readonly (Punkt & { nr: number | null; eng?: boolean })[] = [
   ...AUSGAENGE.map((d) => ({ x: klemme(d.a.x, 3, INNEN.x1 - 3), z: klemme(d.a.z, 3, INNEN.z1 - 3), nr: d.nr })),
   ...[[18.4, 36.6], [28, 27], [12, 28], [45, 36], [53, 29], [58, 43], [38, 33], [25, 12], [18, 15], [27, 19], [44, 10], [57, 16], [40, 17]].map(([x, z]) => ({ x: x!, z: z!, nr: null })),
+  ...[...GAENGE, fachMitte(1, 1), fachMitte(4, 1)].map(({ x, z }) => ({ x, z, nr: null, eng: true })),
 ];
 
 // ---------------------------------------------------------------- Die Minispiele
@@ -204,7 +209,7 @@ export const botAlienMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => ()
 
   function merke(k: BotKontext, m: Merker, s: Sicht): void {
     const { hand } = s.alien, licht = lichtWeite(s.alien.pannen);
-    RUNDE.forEach((p, i) => { if (weit(p, hand) < licht * 0.5) m.war[i] = k.zeit; });
+    RUNDE.forEach((p, i) => { if (weit(p, hand) < (p.eng ? DECKUNG.nah : licht * 0.5)) m.war[i] = k.zeit; });
     for (const f of s.menschen) if (greifbar(f)) m.gesehen.set(f.id, { x: f.x, z: f.z, um: k.zeit });
     for (const e of s.ereignisse) {
       // Von mehreren Echos geht es dem nächsten nach.
@@ -287,13 +292,13 @@ export const botAlienMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => ()
     }
     if (zufall() < JAGD.schautVerdacht) { const d = dingBei(hand); if (d) return d; }
     // Sind alle Schlüssel da, sieht es an den Ausgängen öfter nach; vorher ist dort niemand. Und wo es lange nicht war.
-    let ziel: Punkt = hand, wert = -Infinity;
+    let ziel: Punkt & { eng?: boolean } = hand, wert = -Infinity;
     RUNDE.forEach((p, i) => {
-      if (weit(p, hand) < licht * 0.5 || !frei(p)) return;
-      const w = Math.min(JAGD.lange, k.zeit - m.war[i]!) + (p.nr === null ? 0 : s.durchgaenge[p.nr]!.zustand === 'zu' ? -15 : alleSchluessel(s.schluessel) ? 14 : -6) + zufall() * 12 - weit(hand, p) * 0.5;
+      if (weit(p, hand) < (p.eng ? DECKUNG.nah : licht * 0.5) || !frei(p)) return;
+      const w = Math.min(JAGD.lange, k.zeit - m.war[i]!) - (p.eng ? JAGD.eng : 0) + (p.nr === null ? 0 : s.durchgaenge[p.nr]!.zustand === 'zu' ? -15 : alleSchluessel(s.schluessel) ? 14 : -6) + zufall() * 12 - weit(hand, p) * 0.5;
       if (w > wert) { wert = w; ziel = p; }
     });
-    return hin({ x: ziel.x + zufall() * 4 - 2, z: ziel.z + zufall() * 4 - 2 });
+    return hin(ziel.eng ? ziel : { x: ziel.x + zufall() * 4 - 2, z: ziel.z + zufall() * 4 - 2 });
   }
 
   // -------------------------------------------------------------- Ein Takt

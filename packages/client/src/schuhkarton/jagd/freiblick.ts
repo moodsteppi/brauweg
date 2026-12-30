@@ -5,7 +5,8 @@
  *  - Beim Menschen bleibt ein Kegel von der Kamera zur eigenen Figur frei: Fußboden über dem Kriechgang, Hocker, Büsche.
  *  - Steht etwas Großes davor (eine Wand, eine Mauer, der Schrank, die Tischplatte über ihm), fällt es im Ganzen weg, soweit es vor der
  *    Figur steht. Ein Kegel reichte dafür nicht: Man sähe durch ein Loch in eine Tapete.
- *  - Beim Alien ist nur hell, was der Server ihm zeigt: der Kreis um seine Hand, bis zur Mauer und durch offene Türen. Das ist keine
+ *  - Beim Alien ist nur hell, was der Server ihm zeigt: der Kreis um seine Hand, bis zur Mauer und durch offene Türen, und dahinter, wo ein
+ *    hohes Möbel den Blick verstellt, ein Schatten; im Kleiderschrank nur, was dicht unter der Hand ist. Das ist keine
  *    Zierde: Was im Dunkeln geschieht, schickt der Server nicht, und ein heller leerer Boden sähe aus, als wäre niemand dort.
  *  - Arm und Hand des Alien lassen sich durchscheinend stellen, damit es sieht, wonach es greift.
  *
@@ -14,9 +15,11 @@
  */
 import { Vector2, Vector3, Vector4, type Material, type Object3D, type PerspectiveCamera, type WebGLRenderer } from 'three';
 
-import { HOCHPLATTEN, INNEN, KARTON, klemme, MAUER, MAUERN, MAUSELOECHER, MOEBEL, PAPPE, TUEREN, unterkante } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { FEST, HANDHOCH, HOCHPLATTEN, imSchrank, INNEN, KARTON, klemme, MAUER, MAUERN, MAUSELOECHER, MOEBEL, PAPPE, SCHRANK, TUEREN, unterkante } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DECKMOEBEL } from '@brauweg/schuhkarton-kern/jagd/deckung';
 import { GARTENTUEREN } from '@brauweg/schuhkarton-kern/jagd/grund';
 import type { Punkt, Punkt3, Rechteck } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { DECKUNG } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { auskunft } from './modelle/raumblick';
 
@@ -26,11 +29,12 @@ const FUSSLEISTE = 0.2;
 const NEBEN = 0.13, DRAUSSEN = 0.4, BEHANG = 0.5;
 /** Bis hier reicht, was flach auf dem Boden liegt (Teppich, Fußmatte, Schnee). Und tiefer steht nur, wer unter den Dielen kriecht. */
 const BODEN = 0.07, KRIECHT = -0.3;
-/** So viele große Körper können zugleich im Weg sein. Mehr kreuzt der kurze Blick der Menschenkamera nie. */
-const KOERPER_ZUGLEICH = 4;
+/** So viele große Körper können zugleich im Weg sein. Mehr kreuzt der kurze Blick der Menschenkamera nie, auch nicht im Kleiderschrank. */
+const KOERPER_ZUGLEICH = 6;
 /** Hier hören Dielen und Möbel nach unten auf. */
 const UNTERKANTE = -0.5;
 const zahl = (n: number): string => n.toFixed(2);
+const vier = (k: { x0: number; x1: number; z0: number; z1: number }): string => `vec4(${[k.x0, k.x1, k.z0, k.z1].map(zahl).join(', ')})`;
 
 // ---------------------------------------------------------------- Was im Weg stehen kann
 
@@ -65,6 +69,12 @@ function sammle(): Koerper[] {
     return [Math.max(r.x - r.b / 2 - rand, west ? x0 : MAUER.x + halb), Math.min(r.x + r.b / 2 + rand, west ? MAUER.x - halb : x1), Math.max(r.z - r.t / 2 - rand, nord ? z0 : MAUER.z + halb), Math.min(r.z + r.t / 2 + rand, nord ? MAUER.z - halb : z1)]
       .map((v, i) => v + (i % 2 ? -0.02 : 0.02)) as [number, number, number, number];
   };
+  /** Eine Wand vom Kleiderschrank: außen mit allem, was daran hängt, innen nur sie selbst, sonst fehlte der nächsten ein Stück. */
+  const schrankwand = (r: Rechteck): readonly [number, number, number, number] => {
+    const { x0: a, x1: b, z0: c, z1: d } = SCHRANK, [west, ost, nord, sued] = [r.x - r.b / 2, r.x + r.b / 2, r.z - r.t / 2, r.z + r.t / 2], dran = 0.42, frei = 0.03;
+    return [west - (west < a + 0.01 && r.b < r.t ? dran : frei), ost + (ost > b - 0.01 && r.b < r.t ? dran : frei), nord - (nord < c + 0.01 && r.t < r.b ? dran : frei), sued + (sued > d - 0.01 && r.t < r.b ? dran : frei)];
+  };
+  const sturz = FEST.find((f) => f.id === 'sturz-schrank')!;
   return [
     um('mauer-x', MAUER.x - h, MAUER.x + h, z0 - 1, z1 + 1, HOCH, mauer('x')), um('mauer-z', x0 - 1, x1 + 1, MAUER.z - h, MAUER.z + h, HOCH, mauer('z')),
     um('west', x0 - d, x0 + BEHANG, z0 - d, z1 + d, HOCH, [voll({ x: x0 - d / 4, z: (z0 + z1) / 2, b: d / 2, t: z1 - z0 + 2 }, HOCH)]),
@@ -73,7 +83,8 @@ function sammle(): Koerper[] {
     um('sued', x0 - d, x1 + d, z1 - BEHANG, z1 + d, HOCH, [voll({ x: (x0 + x1) / 2, z: z1 + d / 4, b: x1 - x0 + 2, t: d / 2 }, HOCH)]),
     ...kartonseiten(),
     // Möbel, hinter denen man ganz verschwindet. Was darauf steht, geht mit.
-    ...MOEBEL.filter((m) => m.dicke > 1.6).map((m) => um(m.id, ...imZimmer(m, 0.35), m.y + 6, [voll(m, m.y, unterkante(m))], unterkante(m) + FUSSLEISTE)),
+    ...MOEBEL.filter((m) => m.dicke > 1.6).map((m) => um(m.id, ...(imSchrank(m) ? schrankwand(m) : imZimmer(m, 0.35)), m.y + 6, [voll(m, m.y, unterkante(m))], unterkante(m) + FUSSLEISTE)),
+    um(sturz.id, ...schrankwand(sturz), sturz.y + 6, [voll(sturz, sturz.y, unterkante(sturz))], unterkante(sturz) - 0.2),
     ...HOCHPLATTEN.map((p) => um(p.art, ...imZimmer(p, 0.3), p.y + 6, [voll(p, p.y, unterkante(p))], unterkante(p) - 0.1)),
   ];
 }
@@ -179,6 +190,23 @@ float freiTuer(vec2 hier, vec2 dort, float bei, vec4 tueren) {
   float weich = 0.05 + 0.05 * abs(b);
   return smoothstep(-weich, weich, d);
 }
+// Dieselbe Regel wie gedeckt() im Kern, mit weichen Rändern: Steht dieses Möbel zwischen Hand und Stelle, und liegt sie dicht dahinter? 0 im Schatten, 1 hell.
+float freiMoebel(vec2 hand, vec2 o, vec4 k, float niedrig) {
+  vec2 mitte = vec2(k.x + k.y, k.z + k.w) * 0.5, halb = vec2(k.y - k.x, k.w - k.z) * 0.5, ab = abs(o - mitte) - halb;
+  // Was darauf steht, sieht es. Und von oben schaut es auf beiden Seiten hinunter.
+  if (max(ab.x, ab.y) < 0.02 || (niedrig > 0.5 && all(lessThan(abs(hand - mitte), halb)))) return 1.0;
+  float dahinter = length(max(ab, 0.0));
+  if (dahinter > DICHT) return 1.0;
+  vec2 d = o - hand, e = vec2(abs(d.x) < 0.001 ? 0.001 : d.x, abs(d.y) < 0.001 ? 0.001 : d.y), p = (mitte - halb - hand) / e, q = (mitte + halb - hand) / e;
+  float durch = min(1.0, min(max(p.x, q.x), max(p.y, q.y))) - max(0.0, max(min(p.x, q.x), min(p.y, q.y)));
+  return 1.0 - smoothstep(0.0, 0.35, durch * length(d)) * smoothstep(0.0, 0.3, DICHT - dahinter);
+}
+float freiDeckung(vec2 hand, vec2 o) {
+  float weit = length(o - hand), nah = 1.0 - smoothstep(NAH - 0.25, NAH + 0.15, weit), hell = 1.0;
+  if (o.x > SCHRANK.x && o.x < SCHRANK.y && o.y > SCHRANK.z && o.y < SCHRANK.w) return nah;
+  DECKMOEBEL
+  return max(hell, nah);
+}
 void freiesLicht() {
   if (uFreiLicht.w <= 0.0) return;
   vec3 p = freiPunkt();
@@ -187,12 +215,15 @@ void freiesLicht() {
   // Draußen im Garten ist es immer hell: Dort sieht das Alien jeden. Hinein fällt das Licht nur durch die Gartentüren.
   if (o.x < HAUSX0 || o.x > HAUSX1 || o.y < HAUSZ0) hell = 1.0;
   else if (hell > 0.0) hell *= freiTuer(m, o, MX, TUERX) * freiTuer(m.yx, o.yx, MZ, TUERZ) * freiTuer(m, o, HAUSX0, GARTENWEST) * freiTuer(m, o, HAUSX1, GARTENOST) * freiTuer(m.yx, o.yx, HAUSZ0, GARTENNORD);
+  if (hell > 0.0 && o.x > HAUSX0 && o.x < HAUSX1 && o.y > HAUSZ0) hell *= freiDeckung(m, o);
   gl_FragColor.rgb *= mix(vec3(1.0), mix(vec3(0.3, 0.33, 0.46), vec3(1.0), hell), uFreiLicht.w);
 }
 void freierGeist() {
   GEISTERLICHT
 }
-`.replace(/\bKOERPER\b/g, String(KOERPER_ZUGLEICH)).replace(/\bMX\b/g, zahl(MAUER.x)).replace(/\bMZ\b/g, zahl(MAUER.z))
+`.replace('DECKMOEBEL', DECKMOEBEL.map((k) => `hell = min(hell, freiMoebel(hand, o, ${vier(k)}, ${k.y <= HANDHOCH ? '1.0' : '0.0'}));`).join('\n  '))
+  .replace(/\bSCHRANK\b/g, vier(SCHRANK)).replace(/\bDICHT\b/g, zahl(DECKUNG.dicht)).replace(/\bNAH\b/g, zahl(DECKUNG.nah))
+  .replace(/\bKOERPER\b/g, String(KOERPER_ZUGLEICH)).replace(/\bMX\b/g, zahl(MAUER.x)).replace(/\bMZ\b/g, zahl(MAUER.z))
   .replace(/\bHAUS([XZ][01])\b/g, (_, k: string) => zahl(INNEN[k.toLowerCase() as 'x0' | 'x1' | 'z0']))
   .replace(/\bGARTEN(WEST|OST|NORD)\b/g, (_, k: string) => { const t = GARTENTUEREN.find((g) => (k === 'NORD' ? g.achse === 'z' : g.achse === 'x' && g.seite === (k === 'OST' ? 1 : -1)))!; return `vec4(${[t.von, t.bis, t.von, t.bis].map(zahl).join(', ')})`; })
   .replace(/\bTUER([XZ])\b/g, (_, a: string) => `vec4(${TUEREN.filter((t) => t.achse === a.toLowerCase()).flatMap((t) => [t.von, t.bis]).map(zahl).join(', ')})`);

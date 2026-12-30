@@ -11,7 +11,7 @@
  * Ding in der Hand fängt sie niemanden; nach dem Abstellen hat sie kurz Pause (dinge.ts).
  * Wer an einer Hecke hängt, hält sich fest: Das dauert länger, und lässt er rechtzeitig los, greift sie in die Ranken und hängt darin (rankenPause).
  * Zeigt der Finger in ein anderes Zimmer oder in den Garten, geht sie geradeaus durch die Wand wie ein Geist und ist so lange langsamer (geistern); sehen und
- * packen kann sie weiterhin nur, wovon keine Mauer sie trennt. Ein Ding trägt sie nicht hinaus: Im Garten soll sich niemand verstecken können.
+ * packen kann sie weiterhin nur, wovon keine Mauer sie trennt. In den Kleiderschrank langt sie von oben hinein und wühlt sich dort genauso langsam vor. Ein Ding trägt sie nicht hinaus: Im Garten soll sich niemand verstecken können.
  *
  * Aktionen: { art: 'greifen', x, z }. { art: 'hand' } hat runde.ts schon in alien.handZiel übersetzt.
  * Schreibt: alien.hand, griff, ablage, anlauf, traegt, griffPause, fehlgriffBis; haelt und die Dinge über dinge.ts.
@@ -20,7 +20,7 @@
  * Entwischt ihr jemand, egal wie, hat sie Pause: Sonst packte sie ihn im Fallen gleich wieder.
  * Zahlen: ALIEN, DINGWERTE, PANNE.
  */
-import { DINGE, DINGMASS, INNEN, PAPPE, amHohenVorbei, bisKarton, dingUnter, freieSicht, imKarton, inWand, istFrei, klemme, kreisGegen, obersteFlaeche } from './arena.js';
+import { DINGE, DINGMASS, INNEN, PAPPE, amHohenVorbei, bisKarton, bremst, dingUnter, freieSicht, imKarton, istFrei, klemme, kreisGegen, obersteFlaeche } from './arena.js';
 import { wirdGefuehrt } from './bewegung.js';
 import { HINDERNISSE } from './grund.js';
 import { dingweise, hebe, stelleAb, wehe } from './dinge.js';
@@ -117,9 +117,9 @@ export const alienHand: RegelteilFabrik = () => {
 
   function bewegen({ welt, fest }: Kontext, dt: number): void {
     const a = welt.alien, sucht = suchhoehe(welt), eilt = a.griff !== null || a.anlauf !== null, ziel = amHohenVorbei(zielVon(welt));
-    const geistert = inWand(a.hand), tempo = ALIEN.handTempo * (eilt ? ALIEN.sprint : 1) * (stoert(welt, 'langsam') ? PANNE.langsam : 1) * (geistert ? ALIEN.geistern : 1);
+    const gebremst = bremst(a.hand), tempo = ALIEN.handTempo * (eilt ? ALIEN.sprint : 1) * (stoert(welt, 'langsam') ? PANNE.langsam : 1) * (gebremst ? ALIEN.geistern : 1);
     // In der Wand bremst sie sofort: Mit ihrer gewöhnlichen Kraft wäre sie halb hindurch, bevor man etwas davon merkt.
-    const s = handSchritt(a.hand, v, ziel, dt, tempo, ALIEN.handKraft * (eilt || geistert ? 2 * ALIEN.sprint : 1));
+    const s = handSchritt(a.hand, v, ziel, dt, tempo, ALIEN.handKraft * (eilt || gebremst ? 2 * ALIEN.sprint : 1));
     // Sie steigt vor der Kante, nicht erst darüber.
     const weg = abstand(ziel, s.ort), weit = Math.min(weg, tempo * ALIEN.voraus);
     let hoehe = flaechenHoehe(s.ort, fest, sucht);

@@ -115,10 +115,10 @@ test('durch eine Wand geistert die Hand langsamer als durchs freie Zimmer, durch
     return n * DT;
   };
   const tuer = TUEREN.find((t) => t.achse === 'x')!, mitte = (tuer.von + tuer.bis) / 2, quer = (z: number): number => dauer({ x: MAUER.x - 4, z }, { x: MAUER.x + 4, z });
-  const frei = quer(mitte), wand = quer(tuer.von - 4);
+  const frei = quer(mitte), wand = quer(tuer.von - 2);
   assert.ok(Math.abs(frei - 8 / ALIEN.handTempo) < 0.6, `${frei}`);
   assert.ok(wand > frei + 0.2 && wand < frei + 0.7, `${wand} statt ${frei}`);
-  assert.ok(!inWand({ x: MAUER.x, z: mitte }) && inWand({ x: MAUER.x, z: tuer.von - 4 }) && inWand({ x: INNEN.x0 - 0.3, z: 30 }));
+  assert.ok(!inWand({ x: MAUER.x, z: mitte }) && inWand({ x: MAUER.x, z: tuer.von - 2 }) && inWand({ x: INNEN.x0 - 0.3, z: 30 }));
   for (let x = GRUND.x0; x <= GRUND.x1; x += 1.3) for (let z = GRUND.z0; z <= GRUND.z1; z += 1.1) assert.ok(!inWand(amHohenVorbei({ x, z })), `${x} ${z}`);
 });
 

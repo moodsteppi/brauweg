@@ -164,8 +164,15 @@ describe('Mensch', () => {
   it('sagt, wenn das Alien einen nicht sieht', () => {
     zeige('versteckt');
     expect(document.querySelector('.skj-versteckt')!.textContent).toBe('Versteckt');
-    spaeter((s) => { s.menschen[0]!.geheim = { verdeckt: false }; });
+    spaeter((s) => { s.menschen[0]!.geheim = { verdeckt: false, gedeckt: false }; });
     expect(document.querySelector('.skj-versteckt')).toBeNull();
+  });
+  it('sagt auch, wenn ihn nur ein Möbel verdeckt, mit demselben Zeichen', () => {
+    zeige('gedeckt');
+    const da = document.querySelector('.skj-versteckt')!;
+    expect(da.textContent).toBe('In Deckung'); expect(da.querySelector('svg')).not.toBeNull();
+    spaeter((s) => { s.menschen[0]!.geheim = { verdeckt: true, gedeckt: true }; });
+    expect(document.querySelector('.skj-versteckt')!.textContent).toBe('Versteckt');
   });
   it('der Schlüsselzähler wird grün, wenn es reicht, und zählt nicht darüber hinaus', () => {
     zeige('mensch');

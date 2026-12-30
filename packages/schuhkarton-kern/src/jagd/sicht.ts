@@ -5,7 +5,7 @@
  * verborgen, bis es hier jemand ausdrücklich freigibt. Nie die Welt oder ein Stück davon mit `...` übernehmen.
  *
  * Was das Alien nicht erfährt:
- *  - wer außerhalb des Lichtkreises um seine Hand oder hinter einer Mauer ist, wer sich in oder unter einem Ding versteckt, im Mauseloch
+ *  - wer außerhalb des Lichtkreises um seine Hand, hinter einer Mauer oder dicht hinter einem hohen Möbel ist (deckung.ts), wer sich in oder unter einem Ding versteckt, im Mauseloch
  *    steckt oder unter dem Boden läuft: Die Figur fehlt ganz, statt markiert zu sein. Immer sieht es nur Gefangene und wer im Garten ist,
  *    denn dort hört es jeden Schritt;
  *  - was im Dunkeln geschieht, außer wen seine Schallwelle findet (horchen.ts) und aus welcher groben Richtung ein Krachmacher zu hören war (krach.ts), welche Spuren dort liegen und wie weit ein Ausgang geknackt ist;
@@ -14,6 +14,7 @@
  */
 import { DURCHGAENGE, KAESTEN, STATIONEN, drinnen, freieSicht, imKarton, istVerdeckt } from './arena.js';
 import { lauffigurVon } from './bewegung.js';
+import { gedeckt } from './deckung.js';
 import type {
   Stelle,
   Alien, AlienGeste, AlienSicht, DingStand, DurchgangSicht, Ereignis, EreignisInhalt, EreignisSicht, KastenSicht, Knackaufgabe, KnackSicht, Mensch, MenschSicht, MenschStand, PflichtSicht,
@@ -45,9 +46,9 @@ const p3 = (p: Punkt3): Punkt3 => ({ x: r3(p.x), y: r3(p.y), z: r3(p.z) });
 
 /** Das Alien repariert gerade etwas: Es sieht nichts vom Haus, und seine Hand tut nichts. */
 export const istWeg = ({ alien }: Pick<Welt, 'alien'>): boolean => alien.pflicht !== null;
-/** Liegt die Stelle im Licht um die Hand, ohne Mauer dazwischen? Im Garten ist es hell, und jeder Schritt im Kies ist zu hören. */
-export const siehtStelle = ({ alien, alien: { hand } }: Pick<Welt, 'alien'>, p: Punkt): boolean =>
-  alien.pflicht === null && (!drinnen(p) || (Math.hypot(p.x - hand.x, p.z - hand.z) <= lichtWeite(alien.pannen) && freieSicht(hand, p)));
+/** Liegt die Stelle im Licht um die Hand, ohne Mauer oder hohes Möbel dazwischen? Im Garten ist es hell, und jeder Schritt im Kies ist zu hören. */
+export const siehtStelle = ({ alien, alien: { hand } }: Pick<Welt, 'alien'>, p: Punkt & { y?: number }): boolean =>
+  alien.pflicht === null && (!drinnen(p) || (Math.hypot(p.x - hand.x, p.z - hand.z) <= lichtWeite(alien.pannen) && freieSicht(hand, p) && !gedeckt(hand, p)));
 /** In der Hand und im Schuhkarton sieht das Alien jeden, auch im Dunkeln. */
 export const siehtMensch = (welt: Welt, f: Mensch): boolean =>
   !istWeg(welt) && (imKarton(f) || f.zustand === 'zappelt' || (!f.verdeckt && siehtStelle(welt, f)));
@@ -57,7 +58,8 @@ function menschSicht(welt: Welt, f: Mensch, alien: boolean): MenschSicht {
     id: f.id, ...p3(f), winkel: r3(f.winkel), tempo: r3(f.tempo), vy: r3(f.vy), amBoden: f.amBoden, zustand: f.zustand,
     gang: f.gang?.nr ?? null, schlupf: f.schlupf && { ding: f.schlupf.ding, raus: f.schlupf.raus }, zappeln: r3(f.zappeln), blinkt: welt.zeit < f.unangreifbarBis,
   };
-  if (!alien) sicht.geheim = { verdeckt: f.verdeckt };
+  // Gedeckt sagt nichts darüber, wo die Hand ist, was sie nicht ohnehin sähen: Menschen sehen sie immer.
+  if (!alien) sicht.geheim = { verdeckt: f.verdeckt, gedeckt: !f.verdeckt && drinnen(f) && !imKarton(f) && gedeckt(welt.alien.hand, f) };
   if (f.zustand === 'geworfen') sicht.liegt = r3(f.liegt);
   return sicht;
 }

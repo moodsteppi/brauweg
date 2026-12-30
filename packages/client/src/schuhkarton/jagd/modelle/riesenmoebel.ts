@@ -18,9 +18,9 @@ const KOPFFREI = 1.9;
 const STAHL: Anstrich = { farbe: '#aebcbf', muster: 'stift', linie: 1.1 };
 
 /** Vor einer Schrankseite stehen: x nach rechts, y nach oben, die Fläche bei z = 0. */
-const vor = (k: Bastler, weit: number, dreh: number, bau: () => void): void => k.bei(lage(Math.sin(dreh) * weit, 0, Math.cos(dreh) * weit, dreh), bau);
+export const vor = (k: Bastler, weit: number, dreh: number, bau: () => void): void => k.bei(lage(Math.sin(dreh) * weit, 0, Math.cos(dreh) * weit, dreh), bau);
 /** Schublade oder Schranktür mit abgesetztem Feld und Griff. `griff`: waagerecht, senkrecht oder ein Knopf. */
-function front(k: Bastler, x: number, y: number, b: number, h: number, a: Anstrich, griff: 'quer' | 'hoch' | 'knopf', wo = 0): void {
+export function front(k: Bastler, x: number, y: number, b: number, h: number, a: Anstrich, griff: 'quer' | 'hoch' | 'knopf', wo = 0): void {
   k.bei(lage(x, y, 0.06), () => k.brett(b, h, 0.12, a));
   k.bei(lage(x, y + h / 2, 0.128), () => k.zug(kasten(b - 0.44, h - 0.4), FARBE.tinte, 0.8, 0, true));
   const metall: Anstrich = { farbe: FARBE.senf, muster: 'stift', linie: 1.1 };
@@ -50,7 +50,7 @@ function stehschuh(k: Bastler, farbe: string): void {
   k.bei(amBoden(-0.8, 0.96, 0), () => k.blatt(kasten(0.6, 0.4), { farbe: '#3a2c2a' }));
 }
 
-type Bau = (k: Bastler, m: Moebel, ecken: number, oben: Bone) => void;
+export type Bau = (k: Bastler, m: Moebel, ecken: number, oben: Bone) => void;
 export const RIESENBAU: Partial<Record<MoebelArt, Bau>> = {
   /** Nur der Sitz. Lehnen und Rücken sind eigene Möbel, sie schließen dicht an. */
   riesensofa(k, m) {
@@ -139,17 +139,6 @@ export const RIESENBAU: Partial<Record<MoebelArt, Bau>> = {
     const holz: Anstrich = { ...HOLZ, farbe: '#b5794a', gross: 3, linie: 1.4 };
     k.quader(b, h, t, holz);
     vor(k, b / 2, R, () => { for (const z of [-1, 0, 1]) k.bei(lage((z * t) / 3.2, h - 1.25, 0.01), () => k.zug(kasten(2.6, 1.7), FARBE.holzTief, 2.4, 0.004, true)); });
-  },
-
-  riesenschrank(k, { b, t, y: h }) {
-    const lack: Anstrich = { farbe: '#d98f6a', muster: 'tischholz', linie: 1.4 }, tuer: Anstrich = { ...lack, farbe: '#e4a57f', linie: 1.2 };
-    k.quader(b, h - 0.5, t - 0.14, lack);
-    k.bei(lage(0, h - 0.5, 0), () => k.quader(b, 0.5, t, { ...lack, farbe: '#b9704d' }));
-    vor(k, t / 2 - 0.12, 0, () => {
-      for (const s of [-1, 1]) { front(k, (s * b) / 4, 2, b / 2 - 0.2, h - 2.7, tuer, 'hoch', -s * (b / 4 - 0.45)); front(k, (s * b) / 4, 0.3, b / 2 - 0.2, 1.5, tuer, 'quer'); }
-      // Ein Ärmel klemmt in der Tür.
-      k.bei(lage(0.1, 0, 0.14), () => k.blatt([[-0.3, 2.5], [0.4, 2.3], [0.5, 4.6], [0, 5], [-0.1, 4.6]], { farbe: '#8fb4c0', muster: 'stoff', gross: 3, linie: 1.3 }));
-    });
   },
 
   nachttisch(k, { b, t, y: h }, ecken, oben) {

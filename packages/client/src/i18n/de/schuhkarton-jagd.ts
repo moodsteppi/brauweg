@@ -34,6 +34,7 @@ export default {
   'schuhkarton.jagd.meter': 'noch {n}\u00a0m',
   'schuhkarton.jagd.karte': 'Karte',
   'schuhkarton.jagd.versteckt': 'Versteckt',
+  'schuhkarton.jagd.gedeckt': 'In Deckung',
 
   // Der große Knopf: was er gerade tut
   'schuhkarton.jagd.springen': 'Springen',

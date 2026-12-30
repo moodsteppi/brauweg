@@ -10,7 +10,7 @@
  *    Takten und Bestätigungen; ohne das läge die Figur nach jedem verspäteten Paket bis zu drei Schritte zu weit vorn.
  *  - Eine Abweichung verschwindet weich. Was davon übrig bleibt, misst `messung`.
  */
-import { amHohenVorbei, festmacher, GRUND, inWand, klemme } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { amHohenVorbei, bremst, festmacher, GRUND, klemme } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { imTakt, menschSchritt, wirdGefuehrt, type Vorfall } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import type { Aktion, AlienSicht, Eingabe, Lauffigur, Punkt, Punkt3, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { ALIEN, DT, PANNE, STOERT } from '@brauweg/schuhkarton-kern/jagd/werte';
@@ -315,7 +315,7 @@ export class Handfuehrung {
     }
     // Wie im Kern: geradeaus durch die Wände, darin langsamer; auf einen Griff hin schneller, mit kalten Füßen langsamer.
     const ziel = amHohenVorbei(wohin), dx = ziel.x - o.x, dz = ziel.z - o.z, d = Math.hypot(dx, dz);
-    const tempo = ALIEN.handTempo * (this.auftrag?.art === 'greifen' ? ALIEN.sprint : 1) * (stand.pannen.some((p) => STOERT[p.spiel] === 'langsam') ? PANNE.langsam : 1) * (inWand(o) ? ALIEN.geistern : 1);
+    const tempo = ALIEN.handTempo * (this.auftrag?.art === 'greifen' ? ALIEN.sprint : 1) * (stand.pannen.some((p) => STOERT[p.spiel] === 'langsam') ? PANNE.langsam : 1) * (bremst(o) ? ALIEN.geistern : 1);
     if (d > 1e-6) { const f = Math.min(1, (tempo * dt) / d); Object.assign(o, { x: o.x + dx * f, z: o.z + dz * f }); }
     this.still = d < 0.02 ? this.still + dt : 0;
     const uneins = this.still > NACHGEBEN && Math.hypot(server.x - o.x, server.z - o.z) > (this.gefuehrt ? UNEINS.gefuehrt : UNEINS.frei);

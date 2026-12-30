@@ -24,7 +24,7 @@ export const JE_ZAHL: Record<Menschenzahl, Omit<Zahlen, 'menschen'>> = {
   1: { kaesten: 6, schluessel: 3, kastenRiegel: 3, riegel: 1 },
   2: { kaesten: 7, schluessel: 5, kastenRiegel: 3, riegel: 2 },
   3: { kaesten: 9, schluessel: 7, kastenRiegel: 3, riegel: 3 },
-  // Mehr Kästchen gibt es nicht; ab hier hat jedes mehr Riegel, und an einem dürfen mehrere zugleich arbeiten.
+  // Mehr Kästchen werden es nicht, ein Platz bleibt immer leer; ab hier hat jedes mehr Riegel, und an einem dürfen mehrere zugleich arbeiten.
   4: { kaesten: 9, schluessel: 7, kastenRiegel: 4, riegel: 4 },
   5: { kaesten: 9, schluessel: 7, kastenRiegel: 4, riegel: 5 },
 };
@@ -316,7 +316,7 @@ export const ALIEN = {
   sprint: 2.2,
   /**
    * Durch Wände geht es wie ein Geist, und so viel langsamer ist die Hand, solange sie darin steckt. Hinter einer Mauer hat man damit einen Augenblick, in dem man
-   * sie kommen sieht, und durch die Tür ist es schneller da.
+   * sie kommen sieht, und durch die Tür ist es schneller da. Im Kleiderschrank wühlt sie sich genauso langsam durch die Mäntel.
    */
   geistern: 0.42,
   /**
@@ -362,6 +362,14 @@ export const ALIEN = {
  * Der Faustschlag: Er wirft um, wer in der Nähe ist, auch im Versteck, und zertrümmert, was direkt darunter ist. Danach kann die Hand fast
  * sofort wieder greifen, aber lange nicht wieder schlagen.
  */
+/** Halbe Deckung hinter hohen Möbeln und im Kleiderschrank (deckung.ts). */
+export const DECKUNG = {
+  /** So nah an der Hand sieht sie einen auch dort. Größer als der Fangkreis: Wen sie packen könnte, den sieht sie auch, und niemand steht unangreifbar im Spalt. */
+  nah: 2.4,
+  /** Höchstens so weit hinter dem Möbel steht man in seiner Deckung. Die Gänge dahinter sind 1,2 bis 1,5 m breit. */
+  dicht: 1.6,
+} as const;
+
 export const SCHLAG = {
   /** So lange holt sie sichtbar aus: Wer aufpasst, ist dann schon im Mauseloch oder weg. */
   anlauf: 0.45,

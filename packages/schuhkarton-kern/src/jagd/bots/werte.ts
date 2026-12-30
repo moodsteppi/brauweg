@@ -170,6 +170,8 @@ export const JAGD = {
   umsehen: [0.8, 1.8] as Spanne,
   /** Wo es zuletzt war, merkt es sich so viele Sekunden. Kürzer, und es übersieht in vier Zimmern ganze Ecken. */
   lange: 90,
+  /** Hinter die Möbel und in den Kleiderschrank steckt es die Hand seltener: So viele Sekunden mehr müssen seit dem letzten Mal vergangen sein. */
+  eng: 8,
   /** So oft sieht es unter einem Ding nach, wenn dort eben jemand verschwand, wenn es dort etwas hörte, und so oft auf Verdacht. */
   schautSicher: 0.85, schautGehoert: 0.6, schautVerdacht: 0.4,
   /** Verstecke in diesem Umkreis kommen dafür in Frage; dasselbe erst wieder nach so vielen Sekunden. */
@@ -181,7 +183,7 @@ export const JAGD = {
   /** So weit stellt es weg, was es gehoben hat. */
   wegstellen: 3.2,
   /** Die Atempause mal so viel, je nachdem, wie viele Menschen noch im Spiel sind. Mit dieser Zahl stellt man ein, wie oft die Menschen gewinnen. */
-  atem: { 1: 8, 2: 6, 3: 2.8, 4: 2.6, 5: 1.9 } as Readonly<Record<Menschenzahl, number>>,
+  atem: { 1: 5.8, 2: 5.1, 3: 2.6, 4: 2.3, 5: 1.7 } as Readonly<Record<Menschenzahl, number>>,
 } as const;
 
 /** Minispiele: Aus der geplanten Dauer und der Zahl der guten Züge wird das Tempo gerechnet. */

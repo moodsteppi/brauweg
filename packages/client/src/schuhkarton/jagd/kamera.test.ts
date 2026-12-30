@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 
-import { DINGE, DINGMASS, GRUND, HOCHPLATTEN, INNEN, KARTONSACHEN, KARTONWAENDE, KARTONWEGE, liegtUeber, MAUERN, MOEBEL, festmacher, STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DINGE, DINGMASS, GRUND, HOCHPLATTEN, INNEN, KARTONSACHEN, KARTONWAENDE, KARTONWEGE, liegtUeber, MAUERN, MOEBEL, festmacher, SCHRANK, STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { menschSchritt, neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import { ALIEN, DT as TAKT } from '@brauweg/schuhkarton-kern/jagd/werte';
 
@@ -97,6 +97,19 @@ describe('Sprungblick im Schuhkarton', () => {
   it('über dem Loch im Boden steht man schon richtig: Dort kreiselt nichts', () => {
     const i = KARTONSACHEN.findIndex((m) => KARTONWEGE.some((d) => d.art === 'bodenloch' && liegtUeber(m, d.a.x, d.a.z))), k = new Menschkamera(); k.neu(0.4);
     stehe(k, 2, auf(i), hinaus(i)); expect(k.gier).toBeCloseTo(0.4, 5);
+  });
+});
+
+describe('Im Kleiderschrank', () => {
+  it.each(GERAETE)('schaut sie über die Stapel hinweg in die Gänge, und draußen steht sie wieder wie immer: %s', (_, seiten) => {
+    const k = new Menschkamera(), stehe = (irrt: boolean): Kameralage => { let b!: Kameralage; for (let t = 0; t < 2; t += DT) b = k.bild(DT, lage(), seiten, false, null, null, irrt); return b; };
+    const vorher = stehe(false), darin = stehe(true), nachher = stehe(false);
+    expect(darin.neigung).toBeGreaterThan(vorher.neigung + 0.3);
+    // Hinter einer Wand, die 1,4 m vor der Figur steht, ist der Boden im nächsten Fach zu sehen.
+    expect(1.9 / Math.tan(darin.neigung)).toBeLessThan(SCHRANK.fach);
+    expect(darin.ort.y).toBeLessThan(8);
+    for (const wert of ['neigung', 'oeffnung'] as const) expect(nachher[wert]).toBeCloseTo(vorher[wert], 2);
+    expect(nachher.ort.y).toBeCloseTo(vorher.ort.y, 1);
   });
 });
 

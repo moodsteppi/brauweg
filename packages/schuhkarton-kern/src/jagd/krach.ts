@@ -28,7 +28,7 @@ export const KRACHMACHER: readonly Krachmacher[] = [
   // Rund um den Schuhkarton, auf jeder Seite eine Lücke.
   ...eckig('diele', 0.9, 1.6, [18.7, 35.8]), ...eckig('diele', 1.6, 0.9, [27.6, 41], [27.6, 29.6]), ...rund('ente', 0.35, [21.4, 30.2]), ...eckig('folie', 1.6, 2.2, [22.6, 40]),
   // Wohnzimmer
-  ...rund('kruemel', 1, [3.8, 29.0], [18.0, 42.2]), ...rund('ente', 0.35, [6.6, 38.4], [17.6, 30.6]), ...rund('dosen', 0.55, [29.3, 28.6]), ...eckig('klavier', 2.6, 1, [9.6, 42.2]),
+  ...rund('kruemel', 1, [3.8, 29.0], [18.0, 42.2]), ...rund('ente', 0.35, [6.6, 38.4], [17.6, 30.6]), ...rund('dosen', 0.55, [29.3, 28.6]), ...eckig('klavier', 2.6, 1, [9.6, 41.0]),
   ...rund('murmeln', 0.8, [28.2, 39.4]),
   // Küche
   ...rund('murmeln', 0.8, [36.6, 42.2], [58.6, 28.6]), ...rund('ente', 0.35, [48.6, 39.2], [62.9, 29]), ...rund('dosen', 0.55, [43.4, 39.2]), ...rund('kruemel', 1, [52.6, 39.2], [53.4, 31.2]),

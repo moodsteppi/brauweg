@@ -29,8 +29,8 @@ function frei(menschen: Menschenzahl = 1): Runde { const r = runde(menschen); ra
 
 test('jeder Tritt am Boden bleibt stehen, links und rechts im Wechsel, und trägt, wer es war; im Schnee ist er satt', () => {
   const r = frei();
-  // Von rechts herein, links hört der Schnee an der Mauer auf; und am Tischbein vorbei.
-  const vor = 1.5, z = KUECHE!.z - vor, meter = 2 * KUECHE!.rx + 3, rand = KUECHE!.rx * Math.sqrt(1 - (vor / KUECHE!.rz) ** 2);
+  // Von rechts herein, links hört der Schnee an der Mauer auf; am Tischbein und am Kühlschrank vorbei.
+  const vor = -1.5, z = KUECHE!.z - vor, meter = 2 * KUECHE!.rx + 3, rand = KUECHE!.rx * Math.sqrt(1 - (vor / KUECHE!.rz) ** 2);
   gehe(r, { x: KUECHE!.x + KUECHE!.rx + 4, z }, { x: -1, z: 0 }, meter);
   const spuren = da(r);
   assert.ok(spuren.length >= meter / (SPUR.schritt + 0.25) - 1 && spuren.length <= meter / SPUR.schritt, `${spuren.length} Tritte`);

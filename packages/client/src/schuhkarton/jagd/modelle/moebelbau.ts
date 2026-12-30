@@ -8,6 +8,7 @@ import { amBoden, Bastler, FARBE, FLECK, klemme, lage, type Anstrich, type P2, t
 import { abteilBei, fusshoehe, HOLZ, kasten, kreis, ROHRTIEFE, rundeck, sichthoehe, SPURFARBEN, type Haus } from './formen';
 import { RIESENBAU } from './riesenmoebel';
 import { istWeg, Schlossreihe } from './schloesser';
+import { SCHRANKBAU, schrankinneres } from './schrank';
 
 const STAHL: Anstrich = { farbe: '#aebcbf', muster: 'stift', linie: 1.1 };
 const SCHNEEWEISS: Anstrich = { farbe: '#f7fbfd', muster: 'papier', linie: 0.8, linienfarbe: '#a9c3cf' };
@@ -180,18 +181,19 @@ const MOEBELBAU: Partial<Record<MoebelArt, (k: Bastler, m: Moebel, ecken: number
   },
 };
 
-/** Ein Gelenk, das ein zu hohes Möbel für das Alien auf diesen Anteil zusammendrückt. */
-export interface Presse { bone: Bone; anteil: number }
+/** Ein Gelenk, das ein zu hohes Möbel für das Alien auf diesen Anteil zusammendrückt. `schattenlos`: Es wirft keinen Schatten, sonst wäre es im Kleiderschrank dunkel. */
+export interface Presse { bone: Bone; anteil: number; schattenlos: boolean }
 export function baueMoebel(h: Haus, ecken: number): Presse[] {
   const pressen: Presse[] = [], je = new Map<string, Bone>();
   MOEBEL.forEach((m, nr) => {
-    const { k, fest, oben } = abteilBei(h, m.x, m.z), anteil = sichthoehe(m) / m.y, riese = RIESENBAU[m.art], fuss = fusshoehe(m), hier = { ...m, y: m.y - fuss };
-    k.an(fest, () => k.bei(amBoden(m.x, fuss + 0.024, m.z), () => k.fleck(m.rund ? FLECK.rund : FLECK.kasten, m.b / 2 + 0.5, m.t / 2 + 0.5, FARBE.tinte, 0.5, 0.5)));
+    const { k, fest, oben } = abteilBei(h, m.x, m.z), anteil = sichthoehe(m) / m.y, riese = RIESENBAU[m.art] ?? SCHRANKBAU[m.art], schattenlos = m.art in SCHRANKBAU, fuss = fusshoehe(m), hier = { ...m, y: m.y - fuss };
+    k.an(fest, () => k.bei(amBoden(m.x, fuss + 0.024, m.z), () => k.fleck(m.rund ? FLECK.rund : FLECK.kasten, m.b / 2 + (schattenlos ? 0.22 : 0.5), m.t / 2 + (schattenlos ? 0.22 : 0.5), FARBE.tinte, 0.5, 0.5)));
     // Alles gleich Hohe in einem Zimmer teilt sich ein Gelenk: Gedrückt wird es ab dem Boden, wo es steht, ist gleich.
-    const art = `${fest.name}-${m.y}`;
-    if (anteil < 1 && !je.has(art)) { const bone = k.gelenk(`presse-${art}`); je.set(art, bone); pressen.push({ bone, anteil }); }
+    const art = `${fest.name}-${m.y}${schattenlos ? '-schrank' : ''}`;
+    if (anteil < 1 && !je.has(art)) { const bone = k.gelenk(`presse-${art}`); je.set(art, bone); pressen.push({ bone, anteil, schattenlos }); }
     k.an(anteil < 1 ? je.get(art)! : fest, () => k.bei(lage(m.x, fuss, m.z), () => (riese ? riese(k, hier, ecken, oben) : MOEBELBAU[m.art]!(k, hier, ecken, nr))));
   });
+  schrankinneres(h);
   return pressen;
 }
 

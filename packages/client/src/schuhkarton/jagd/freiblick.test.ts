@@ -2,8 +2,10 @@
 import { Group, Mesh, MeshToonMaterial, PerspectiveCamera, ShaderLib, SkinnedMesh, Vector2, Vector3, type Vector4 } from 'three';
 import { describe, expect, it } from 'vitest';
 
-import { freieSicht, HOCHPLATTEN, INNEN, KARTON, MAUER, MOEBEL, PAPPE, TUEREN } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { fachMitte, freieSicht, HANDHOCH, HOCHPLATTEN, imSchrank, INNEN, KARTON, MAUER, MOEBEL, PAPPE, TUEREN } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DECKMOEBEL, gedeckt } from '@brauweg/schuhkarton-kern/jagd/deckung';
 import type { Punkt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { DECKUNG } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { davor, Freiblick, KOERPER, mitFreiblick, wandZwischen } from './freiblick';
 import { baueHaus } from './modelle/haus';
@@ -44,6 +46,11 @@ describe('Im Weg', () => {
   it('durch eine offene Tür schaut man, ohne dass die Mauer verschwindet', () => {
     const t = TUEREN.find((e) => e.achse === 'x' && e.von > MAUER.z)!;
     expect(namen({ x: MAUER.x + 1.4, z: (t.von + t.bis) / 2 }, 1, 0)).not.toContain('mauer-x');
+  });
+  it('im Kleiderschrank steht nie mehr im Weg, als sich zugleich auflösen kann', () => {
+    let meist = 0;
+    for (let s = 0; s < 6; s++) for (let r = 0; r < 3; r++) for (let w = 0; w < 6.3; w += 0.2) meist = Math.max(meist, namen(fachMitte(s, r), Math.sin(w), Math.cos(w)).length);
+    expect(meist).toBeGreaterThan(1); expect(meist).toBeLessThanOrEqual(6);
   });
   it('was am Schuhkarton hängt, verschwindet mit seiner Seite: der Aufkleber, das Seil, die Flicken', () => {
     const h = baueHaus({ guete: 'hoch' }), schwebt: string[] = [];
@@ -86,7 +93,35 @@ const tuer = (hier: readonly [number, number], dort: readonly [number, number], 
   return s * s * (3 - 2 * s);
 };
 
+/** Dieselbe Rechnung wie `freiDeckung` im Zusatz: 0 im Schatten eines Möbels, 1 hell. */
+const weich = (a: number, b: number, w: number): number => { const s = Math.min(1, Math.max(0, (w - a) / (b - a))); return s * s * (3 - 2 * s); };
+const deckung = (hand: Punkt, o: Punkt): number => {
+  const weit = Math.hypot(o.x - hand.x, o.z - hand.z), nah = 1 - weich(DECKUNG.nah - 0.25, DECKUNG.nah + 0.15, weit);
+  if (imSchrank(o)) return nah;
+  return Math.max(nah, Math.min(...DECKMOEBEL.map((k) => {
+    const ab = [Math.max(k.x0 - o.x, o.x - k.x1), Math.max(k.z0 - o.z, o.z - k.z1)] as const, dahinter = Math.hypot(Math.max(0, ab[0]), Math.max(0, ab[1]));
+    if (Math.max(...ab) < 0.02 || dahinter > DECKUNG.dicht || (k.y <= HANDHOCH && hand.x > k.x0 && hand.x < k.x1 && hand.z > k.z0 && hand.z < k.z1)) return 1;
+    const [dx, dz] = [o.x - hand.x, o.z - hand.z].map((d) => (Math.abs(d) < 0.001 ? 0.001 : d)) as [number, number], p = [(k.x0 - hand.x) / dx, (k.z0 - hand.z) / dz] as const, q = [(k.x1 - hand.x) / dx, (k.z1 - hand.z) / dz] as const;
+    const durch = Math.min(1, Math.max(p[0], q[0]), Math.max(p[1], q[1])) - Math.max(0, Math.min(p[0], q[0]), Math.min(p[1], q[1]));
+    return 1 - weich(0, 0.35, durch * Math.hypot(dx, dz)) * weich(0, 0.3, DECKUNG.dicht - dahinter);
+  })));
+};
+
 describe('Licht', () => {
+  it('lässt dunkel, was ein hohes Möbel oder der Kleiderschrank verdeckt, und sonst nichts', () => {
+    let hell = 0, dunkel = 0;
+    for (const hand of [{ x: 11, z: 38 }, { x: 11, z: 44 }, { x: 3, z: 45.4 }, { x: 40, z: 9 }, { x: 60, z: 10 }, { x: 24, z: 10 }, { x: 21, z: 4 }, { x: 46, z: 30 }]) for (let x = 0.4; x < 68; x += 0.55) for (let z = 0.4; z < 46; z += 0.55) {
+      const licht = deckung(hand, { x, z }), auf = DECKMOEBEL.some((k) => x > k.x0 - 0.03 && x < k.x1 + 0.03 && z > k.z0 - 0.03 && z < k.z1 + 0.03);
+      // Auf und in den Möbeln steht am Boden niemand, und am weichen Rand darf beides sein.
+      if (Math.hypot(x - hand.x, z - hand.z) > 9.5 || (auf && !imSchrank({ x, z })) || (licht > 0.03 && licht < 0.97)) continue;
+      const zu = gedeckt(hand, { x, z });
+      // Dasselbe gilt für einen Blick, der ein Möbel nur an der Ecke streift.
+      if ([[0.1, 0], [-0.1, 0], [0, 0.1], [0, -0.1]].some(([a, b]) => gedeckt(hand, { x: x + a!, z: z + b! }) !== zu)) continue;
+      expect(licht < 0.5, `${hand.x},${hand.z} -> ${x.toFixed(2)},${z.toFixed(2)}`).toBe(zu);
+      if (licht > 0.5) hell++; else dunkel++;
+    }
+    expect(Math.min(hell, dunkel)).toBeGreaterThan(300);
+  });
   it('fällt genau dorthin, wohin das Alien im Kern freie Sicht hat', () => {
     let hell = 0, dunkel = 0;
     for (const hand of [{ x: 28, z: 34 }, { x: 40, z: 12 }, { x: 25, z: 20 }, { x: 50, z: 26 }, { x: 33, z: 24.4 }]) for (let x = 1; x < 68; x += 1.7) for (let z = 1; z < 46; z += 1.7) {
@@ -104,7 +139,8 @@ describe('Licht', () => {
     const text = mitFreiblick('void main() {}');
     for (const { von, bis } of TUEREN) expect(text).toContain(`${von.toFixed(2)}, ${bis.toFixed(2)}`);
     for (const bei of [MAUER.x, MAUER.z]) expect(text).toContain(`${bei.toFixed(2)}, vec4(`);
-    expect(text).not.toMatch(/KOERPER|\bM[XZ]\b|TUER[XZ]|ZEICHEN|\bDURCH\b/);
+    for (const k of DECKMOEBEL) expect(text).toContain(`freiMoebel(hand, o, vec4(${[k.x0, k.x1, k.z0, k.z1].map((n) => n.toFixed(2)).join(', ')})`);
+    expect(text).not.toMatch(/DECKMOEBEL|SCHRANK|DICHT|\bNAH\b|KOERPER|\bM[XZ]\b|TUER[XZ]|ZEICHEN|\bDURCH\b/);
   });
 });
 

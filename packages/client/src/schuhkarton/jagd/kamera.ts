@@ -91,6 +91,8 @@ const ZUG = { blick: 0.34, drehen: 1.1, straff: 2.6, ruhe: 4 } as const;
 const LUFT = 0.45;
 /** Unten im Tunnel schaut sie steil in den aufgeschnittenen Gang, sonst verdeckte dessen vordere Wand die Figur, und von weiter weg: Man läuft doppelt so schnell. */
 const TUNNEL = { abstand: 8.2, hochkant: 9.4, neigung: 1.02, auge: 0.6 } as const, TUNNELWISCHEN = [-0.14, 0.4] as const;
+/** Im Kleiderschrank schaut sie so steil in den Gang, dass sie über die Wäschestapel hinwegsieht: Man sieht, wo es weitergeht. `rate`: so schnell steht sie dort. */
+const IRRGANG = { abstand: 5, hochkant: 6.2, neigung: 0.98, wischen: [-0.5, 0.35], rate: 5 } as const;
 const OEFFNUNG = 60;
 /** So breit (Grad) soll das Bild mindestens sein, und so weit darf es dafür senkrecht aufgehen. */
 const MINDESTBREITE = 46, OEFFNUNG_HOECHSTENS = 80;
@@ -142,6 +144,8 @@ export class Menschkamera {
   }
 
   private tief = 0;
+  /** Wie weit sie schon steht, wie sie im Kleiderschrank soll, 0 bis 1. */
+  private irrt = 0;
   /** Die Sache im Schuhkarton, zu der es als Nächstes geht, und in welcher Richtung sie liegt. */
   private ziel: { ort: Punkt; gier: number } | null = null;
 
@@ -159,8 +163,8 @@ export class Menschkamera {
     return true;
   }
 
-  /** `seiten`: Breite durch Höhe des Bilds. `unten`: Die Figur ist im Tunnel. `fang`: das Alien in der Nähe. `sprung`: siehe `sprungziel`. */
-  bild(dt: number, f: Figurenlage, seiten = 2, unten = false, fang: Blickfang | null = null, sprung: Punkt | 'flug' | null = null): Kameralage & { figurZeigen: boolean } {
+  /** `seiten`: Breite durch Höhe des Bilds. `unten`: Die Figur ist im Tunnel. `fang`: das Alien in der Nähe. `sprung`: siehe `sprungziel`. `irrt`: Sie ist im Kleiderschrank. */
+  bild(dt: number, f: Figurenlage, seiten = 2, unten = false, fang: Blickfang | null = null, sprung: Punkt | 'flug' | null = null, irrt = false): Kameralage & { figurZeigen: boolean } {
     this.ruhe = this.gehalten ? 0 : this.ruhe + dt;
     // Beim Springen zählt nur der nächste Sprung: Weder schwenkt sie dem Lauf nach, noch zieht das Alien.
     const springt = this.zumSprung(dt, f, sprung);
@@ -176,6 +180,7 @@ export class Menschkamera {
 
     // Unter der Kellerluke bleibt sie über den Dielen, der Boden davor löst sich auf. Im Tunnel gibt es darüber nichts mehr.
     this.tief = this.blick ? naehere(this.tief, unten ? 1 : 0, 9, dt) : unten ? 1 : 0;
+    this.irrt = this.blick ? naehere(this.irrt, irrt ? 1 : 0, IRRGANG.rate, dt) : irrt ? 1 : 0;
     const soll = { x: f.x, y: unten ? f.y + TUNNEL.auge : Math.max(f.y, 0) + AUGE, z: f.z }, b = this.blick;
     if (!b || Math.hypot(soll.x - b.x, soll.y - b.y, soll.z - b.z) > 4) this.blick = soll; else {
       b.x = naehere(b.x, soll.x, 18, dt);
@@ -184,8 +189,9 @@ export class Menschkamera {
       b.y = naehere(b.y, soll.y, 9, dt);
     }
     const auge = this.blick!, je = (oben: number, tief: number): number => oben + (tief - oben) * this.tief;
-    const l = je(ABSTAND + (ABSTAND_HOCHKANT - ABSTAND) * hoch, TUNNEL.abstand + (TUNNEL.hochkant - TUNNEL.abstand) * hoch);
-    const neigung = je(NEIGUNG + (NEIGUNG_HOCHKANT - NEIGUNG) * hoch + this.gewischt, TUNNEL.neigung + klemme(this.gewischt, ...TUNNELWISCHEN)), gier = this.gier + this.zug, r = richtungAus(gier, neigung);
+    const eng = (sonst: number, darin: number): number => sonst + (darin - sonst) * this.irrt;
+    const l = je(eng(ABSTAND + (ABSTAND_HOCHKANT - ABSTAND) * hoch, IRRGANG.abstand + (IRRGANG.hochkant - IRRGANG.abstand) * hoch), TUNNEL.abstand + (TUNNEL.hochkant - TUNNEL.abstand) * hoch);
+    const neigung = je(eng(NEIGUNG + (NEIGUNG_HOCHKANT - NEIGUNG) * hoch + this.gewischt, IRRGANG.neigung + klemme(this.gewischt, ...IRRGANG.wischen)), TUNNEL.neigung + klemme(this.gewischt, ...TUNNELWISCHEN)), gier = this.gier + this.zug, r = richtungAus(gier, neigung);
     const ort = { x: auge.x - r.x * l, y: Math.max(LUFT, auge.y - r.y * l), z: auge.z - r.z * l };
     const oeffnung = klemme((2 * Math.atan(Math.tan((MINDESTBREITE * GRAD) / 2) / seiten)) / GRAD, OEFFNUNG, OEFFNUNG_HOECHSTENS);
     // Nur der Blick schwenkt, die Kamera bleibt stehen: Was zwischen ihr und der Figur steht, ändert sich dadurch nicht. Der Stick auch nicht.

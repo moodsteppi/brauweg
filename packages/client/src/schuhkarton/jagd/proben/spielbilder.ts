@@ -122,7 +122,8 @@ export function imGarten(s: Sicht): void {
 export const SPIELBILDER = {
   /** Wie jede Runde beginnt: im Schuhkarton. */
   mensch: { rolle: 'mensch', aendere: () => undefined },
-  versteckt: mensch((s) => { ich(s).geheim = { verdeckt: true }; }),
+  versteckt: mensch((s) => { ich(s).geheim = { verdeckt: true, gedeckt: false }; }),
+  gedeckt: mensch((s) => { ich(s).geheim = { verdeckt: false, gedeckt: true }; }),
   aufgedeckt: mensch((s) => { s.alien.geste = 'heben'; s.alien.hand = { x: ich(s).x, y: 2.4, z: ich(s).z }; }),
   kasten: mensch((s) => vorKasten(s)),
   schloss: mensch((s) => { vorKasten(s); s.kaesten[1]!.fortschritt = 1 / 3; knackt(s, { art: 'kasten', nr: 1 }, 'schloss'); }),

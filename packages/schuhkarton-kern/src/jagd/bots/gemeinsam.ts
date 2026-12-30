@@ -7,6 +7,7 @@
  */
 import { BODEN, DURCHGAENGE, FEST, GRUND, HOCHPLATTEN, MOEBEL, TIEFE, dingBeine, dingFlaeche, festmacher, flaecheUnter, freieSicht, gangDauer, inMauer, istFrei as passt, liegtUeber } from '../arena.js';
 import { menschSchritt, neueLauffigur } from '../bewegung.js';
+import { gedeckt } from '../deckung.js';
 import { HINDERNISSE, imWasser } from '../grund.js';
 import { krachBei } from '../krach.js';
 import { imTunnel, untenDrin } from '../tunnel.js';
@@ -274,7 +275,7 @@ export function sucheWege(n: Netz, s: Suche): Karte {
   const teurer = new Float64Array(knoten.length);
   const wegenHand = (hand: NonNullable<Suche['hand']>, nr: number): number => {
     const z = knoten[nr]!, d = deckt[nr] ? Infinity : weit(z, hand);
-    return d < hand.licht + FLUCHT.vorsicht && freieSicht(hand, z) ? (d < WEGE.handnah ? WEGE.unterHand : WEGE.gesehen) : 1;
+    return d < hand.licht + FLUCHT.vorsicht && freieSicht(hand, z) && !gedeckt(hand, z) ? (d < WEGE.handnah ? WEGE.unterHand : WEGE.gesehen) : 1;
   };
   dauer[s.start] = 0;
   rein(s.start, 0);

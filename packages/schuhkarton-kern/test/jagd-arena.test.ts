@@ -2,11 +2,12 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   AUSGAENGE, BODEN, DINGE, DINGMASS, DURCHGAENGE, FEST, HANDSPERREN, HOCHPLATTEN, INNEN, KAESTEN, KARTON, KARTONSACHEN, KARTONWAENDE, KARTONWEGE, KASTENMASS, LACHEN, LEITER, LOCHHOEHE, MAUER, MAUERN, MAUSELOECHER, MOEBEL, PAPPE, SCHNEE, STARTPLAETZE, STATIONEN, TIEFE, TUEREN,
-  VERSTECKWEITE, amHohenVorbei, bisKarton, aufFleck, dingBeine, dingFlaeche, dingPasst, dingUnter, drinnen, festmacher, flaecheUnter, gangDauer, gangHaltung, gangOrt, springtAb, freieSicht, imKarton, inMauer, istFrei, istVerdeckt, kanteBei, kreisGegen,
+  SCHRANK, VERSTECKWEITE, amHohenVorbei, bisKarton, imSchrank, aufFleck, dingBeine, dingFlaeche, dingPasst, dingUnter, drinnen, festmacher, flaecheUnter, gangDauer, gangHaltung, gangOrt, springtAb, freieSicht, imKarton, inMauer, istFrei, istVerdeckt, kanteBei, kreisGegen,
   liegtUeber, obersteFlaeche, platzFuerDing, raumBei, unterkante, versteckBei,
 } from '../src/jagd/arena.js';
 import { lagemacher, netz, type Knoten } from '../src/jagd/bots/gemeinsam.js';
 import { WEGE } from '../src/jagd/bots/werte.js';
+import { imGang } from '../src/jagd/deckung.js';
 import { AUSSENWAENDE, HINDERNISSE } from '../src/jagd/grund.js';
 import { LOECHER, imTunnel, untenDrin } from '../src/jagd/tunnel.js';
 import { vorDurchgang, vorKasten } from '../src/jagd/tun.js';
@@ -112,7 +113,8 @@ test('in jedem Ding ist man verdeckt, darauf und daneben nicht, und nur solange 
 test('verstecken geht überall: Von jeder freien Stelle ist es nicht weit, auch zu Fuß nicht', () => {
   const flaechen = DINGE.map((d) => dingFlaeche(d.nr, d));
   for (let x = 0; x <= INNEN.x1; x += 0.25) for (let z = 0; z <= INNEN.z1; z += 0.25) {
-    if (!istFrei(x, 0, z, HAUS)) continue;
+    // Hinter den Möbeln und im Kleiderschrank ist man schon gedeckt, und hinaus geht es dort nur an zwei Stellen.
+    if (!istFrei(x, 0, z, HAUS) || imSchrank({ x, z }) || imGang({ x, z })) continue;
     const weit = Math.min(...flaechen.map((f) => (f.rund ? Math.hypot(x - f.x, z - f.z) - f.b / 2 : Math.hypot(Math.max(0, Math.abs(x - f.x) - f.b / 2), Math.max(0, Math.abs(z - f.z) - f.t / 2)))));
     assert.ok(weit <= VERSTECKWEITE, `${x} ${z}: ${weit.toFixed(2)} m`);
   }
@@ -130,11 +132,12 @@ test('verstecken geht überall: Von jeder freien Stelle ist es nicht weit, auch 
     }
     offen = [...naechste];
   }
-  for (const k of knoten) if (k.y === 0 && drinnen(k) && !imKarton(k) && !lage.zu[k.nr]) assert.ok(weg[k.nr]! <= VERSTECKWEITE + WEGE.raster, `${k.x} ${k.z}: ${weg[k.nr]!.toFixed(2)} m zu laufen`);
+  for (const k of knoten) if (k.y === 0 && drinnen(k) && !imKarton(k) && !imSchrank(k) && !imGang(k) && !lage.zu[k.nr]) assert.ok(weg[k.nr]! <= VERSTECKWEITE + WEGE.raster, `${k.x} ${k.z}: ${weg[k.nr]!.toFixed(2)} m zu laufen`);
 });
 
 test('Möbel und Kästchen: nicht ineinander, an die Wand gerückt oder mit Platz dahinter', () => {
-  const wand = [...KARTONWAENDE, ...MAUERN], garten: Flaeche[] = [...AUSSENWAENDE, ...HINDERNISSE], steht = FEST.filter((f) => f !== BODEN && !wand.includes(f) && !garten.includes(f) && !f.id.startsWith('sturz'));
+  // Die Fächer im Kleiderschrank sind eng: Neben dem Kästchen darin ist so wenig Platz wie an einer Wand.
+  const fach = MOEBEL.filter((m) => m.y === SCHRANK.innen && imSchrank(m)), wand = [...KARTONWAENDE, ...MAUERN], garten: Flaeche[] = [...AUSSENWAENDE, ...HINDERNISSE], steht = FEST.filter((f) => f !== BODEN && !wand.includes(f) && !garten.includes(f) && !f.id.startsWith('sturz'));
   assert.equal(steht.length, MOEBEL.length + HOCHPLATTEN.length + KAESTEN.length);
   // Oben auf einem Möbel: ganz auf seiner Fläche und mit Platz zum nächsten.
   const oben = steht.filter((f) => unterkante(f) > 0 && !HOCHPLATTEN.includes(f as (typeof HOCHPLATTEN)[number]));
@@ -146,6 +149,8 @@ test('Möbel und Kästchen: nicht ineinander, an die Wand gerückt oder mit Plat
   }
   for (const a of steht.filter((f) => unterkante(f) === 0)) {
     // Lehne und Sofa gehören zusammen und stehen aneinander, die Lampenstange steckt in ihrem Fuß.
+    if (KAESTEN.some((k) => a.id === `kasten-${k.nr}` && imSchrank(k))) { for (const w of fach) { const l = luecke(a, w); assert.ok(l > 0.2 && (l < 0.35 || l >= breit), `${a.id} und ${w.id}: ${l}`); } continue; }
+    if (fach.includes(a as (typeof fach)[number])) continue;
     for (const b of steht) if (a !== b && unterkante(b) === 0 && !(a.id.startsWith('moebel') && b.id.startsWith('moebel') && (Math.abs(luecke(a, b)) < 1e-9 || [a, b].some((f) => (f as { art?: string }).art === 'lampenstange')))) assert.ok(luecke(a, b) >= breit, `${a.id} und ${b.id}: ${luecke(a, b)}`);
     for (const w of wand) { const l = luecke(a, w); assert.ok(l > -1e-9 && (l < 0.35 || l >= breit), `${a.id} und ${w.id}: ${l}`); }
     for (const l of [a.x - a.b / 2 - INNEN.x0, INNEN.x1 - a.x - a.b / 2, a.z - a.t / 2 - INNEN.z0, INNEN.z1 - a.z - a.t / 2]) assert.ok(l > -1e-9 && (l < 0.35 || l >= breit), `${a.id} am Rand: ${l}`);

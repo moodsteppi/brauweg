@@ -412,7 +412,7 @@ describe('Unter der Erde und im Garten', () => {
   it('unten führt der Wegpunkt zu einem Loch desselben Tunnels, und „Versteckt“ steht dort nie: Es spürt einen ja', () => {
     const s = frischeSicht('mensch');
     for (const l of LOECHER) {
-      unter(s, l); ich(s).geheim = { verdeckt: true };
+      unter(s, l); ich(s).geheim = { verdeckt: true, gedeckt: false };
       const { ziel, versteckt } = lage(s).mensch!;
       expect(ziel!.unten).toBe(true); expect(versteckt).toBe(false);
       expect(LOECHER.filter((n) => n.netz === l.netz).map(({ x, z }) => ({ x, z }))).toContainEqual(ziel!.weg[0]);

@@ -42,8 +42,8 @@ describe('Horchwarnung', () => {
     expect(horchlage(s, { ...da, zustand: 'steht' }, [])).toMatchObject({ art: 'jetzt', laut: false });
   });
   it('im Versteck ist man sicher, unter der Erde nie', () => {
-    const versteckt = gehorcht(); ich(versteckt.s).geheim = { verdeckt: true }; expect(versteckt.art(versteckt.an)).toBe('sicher');
-    const unten = gehorcht(); ich(unten.s).y = -TIEFE; ich(unten.s).geheim = { verdeckt: true };
+    const versteckt = gehorcht(); ich(versteckt.s).geheim = { verdeckt: true, gedeckt: false }; expect(versteckt.art(versteckt.an)).toBe('sicher');
+    const unten = gehorcht(); ich(unten.s).y = -TIEFE; ich(unten.s).geheim = { verdeckt: true, gedeckt: false };
     expect(unten.art(unten.an)).toBe('unten'); expect(unten.art(unten.an + 0.7)).toBeUndefined();
   });
   it('im Schuhkarton, in der Hand und im Garten hilft Stehenbleiben nichts: Dann steht nichts da', () => {

@@ -52,7 +52,7 @@ const ohneKrach = (e: Vector3): boolean => !KRACHMACHER.some((m) => ueber({ x: m
 const hoechste = (l: readonly Vector3[]): number => Math.max(-9, ...l.map((e) => e.y));
 
 describe('Das Haus', () => {
-  it.each([['hoch', 'mensch', 133_000], ['hoch', 'alien', 116_000], ['niedrig', 'mensch', 102_000], ['niedrig', 'alien', 88_000]] as const)('kostet bei Güte %s in der Sicht %s je Zimmer drei Zeichenaufrufe und im Ganzen weniger als %i Dreiecke', (guete, rolle, grenze) => {
+  it.each([['hoch', 'mensch', 133_000], ['hoch', 'alien', 118_000], ['niedrig', 'mensch', 104_000], ['niedrig', 'alien', 90_000]] as const)('kostet bei Güte %s in der Sicht %s je Zimmer drei Zeichenaufrufe und im Ganzen weniger als %i Dreiecke', (guete, rolle, grenze) => {
     const h = hausFuer(rolle, guete);
     // Das Alien hat eines mehr: die durchscheinenden Tischplatten.
     expect(netze(h).filter((n) => n.visible)).toHaveLength(rolle === 'alien' ? 16 : 15);
@@ -118,7 +118,7 @@ describe('Das Haus', () => {
     h.entsorgen();
   });
 
-  it.each([['rohr', 63.44, 36, 0.3, 2.2], ['muell', 43.8, 23.9, 0.4, 2.2], ['katze', 33.2, 20.8, 0.3, 2.2], ['teller', 19.45, 23.9, 0.4, 2.2], ['buecher', 40.4, 1.7, 0.6, 2.2], ['lampe', 66.6, 9, 0.7, 5.7]] as const)('%s: Auf Augenhöhe des Alien ist es zu erkennen, und zwar nur für die Menschen, sonst verdeckte es ihm den Boden', (art, x, z, rand, ab) => {
+  it.each([['rohr', 63.44, 36, 0.3, 2.2], ['muell', 43.8, 23.9, 0.4, 2.2], ['katze', 33.2, 20.8, 0.3, 2.2], ['teller', 19.45, 23.9, 0.4, 2.2], ['buecher', 40.4, 1.7, 0.6, 2.2], ['lampe', 65.7, 9, 0.7, 5.7]] as const)('%s: Auf Augenhöhe des Alien ist es zu erkennen, und zwar nur für die Menschen, sonst verdeckte es ihm den Boden', (art, x, z, rand, ab) => {
     const h = hausFuer('mensch'), hier = (): Vector3[] => ecken(h).filter((e) => Math.abs(e.x - x) < rand && Math.abs(e.z - z) < rand + 0.6 && e.y > ab && !KAESTEN.some((k) => ueber({ x: k.x, z: k.z, b: KASTENMASS.b, t: KASTENMASS.t }, 0.3)(e)));
     // Es steht dort, wohin es an der Station schaut.
     expect(richtungZu(art, x, z)).toBeGreaterThan(0.75);

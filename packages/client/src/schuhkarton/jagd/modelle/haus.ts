@@ -83,6 +83,7 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
   const platten = baueTischglas();
   gruppe.add(platten.netz);
 
+  const innen = pressen.filter((p) => p.schattenlos).map((p) => p.bone);
   let rolle: Ansicht | null = null, tief = 0, ziel = 0, sortiert = false;
   function stelleWaende(): void {
     const t = 1 - tief * tief * (3 - 2 * tief);
@@ -105,7 +106,7 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
       if (tief >= 1) { je.add(wand); je.add(oben); }
       if (tief <= 0) je.add(krone);
       if (o === 'garten' && !draussen) { je.add(boden); je.add(wand); je.add(fest); }
-      fertig[i]!.verstecke(k.gelenke.filter((b) => je.has(b)), [boden, krone, wand, oben]);
+      fertig[i]!.verstecke(k.gelenke.filter((b) => je.has(b)), [boden, krone, wand, oben, ...innen]);
     });
   }
   stelleWaende();

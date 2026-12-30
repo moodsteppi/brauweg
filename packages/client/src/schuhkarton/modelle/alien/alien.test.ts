@@ -277,7 +277,7 @@ describe('Greifen im Haus', () => {
       const a = amHaus();
       a.stimmung(stimmung);
       a.blick({ x: 2, y: 0, z: 3 });
-      a.hand({ x: 12, y: 3, z: 6 }, 0);
+      a.hand({ x: 12, y: 3, z: 9 }, 0);
       laufe(a, 3);
       const e = knochen(a, 'kopf').matrix.elements;
       return e[8]! / Math.abs(e[10]!);

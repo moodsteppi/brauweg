@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { handSchritt } from '../src/jagd/alien-hand.js';
-import { DINGE, DINGMASS, DURCHGAENGE, GRUND, KARTON, MAUER, MAUERN, dingFlaeche, gangDauer, imKarton, kreisGegen, obersteFlaeche } from '../src/jagd/arena.js';
+import { DINGE, DINGMASS, DURCHGAENGE, GRUND, HANDSPERREN, KARTON, MAUER, MAUERN, dingFlaeche, gangDauer, imKarton, kreisGegen, obersteFlaeche } from '../src/jagd/arena.js';
 import { HANDWAENDE } from '../src/jagd/grund.js';
 import { beginneGang } from '../src/jagd/bewegung.js';
 import type { Runde } from '../src/jagd/runde.js';
@@ -73,7 +73,7 @@ describe('Die Hand folgt', () => {
       zeige(r, ziel);
       for (let i = 0; i < 160; i++) { r.schritt(); const { x, z } = r.welt.alien.hand; assert.ok(x > GRUND.x0 && x < GRUND.x1 && z > GRUND.z0 && z < GRUND.z1, `${x} ${z}`); }
       const { x, z } = r.welt.alien.hand;
-      assert.ok([...MAUERN, ...HANDWAENDE].every((w) => kreisGegen(x, z, 0.1, { id: '', y: 0, dicke: 0, ...w }) === null) && !(x > 36.7 && x < 44.1 && z > 0 && z < 2.9), `${x} ${z}`);
+      assert.ok([...MAUERN, ...HANDWAENDE].every((w) => kreisGegen(x, z, 0.1, { id: '', y: 0, dicke: 0, ...w }) === null) && HANDSPERREN.every((w) => kreisGegen(x, z, 0.25, w) === null), `${x} ${z}`);
     }
   });
 });

@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { AUSGAENGE, DINGE, DURCHGAENGE, MAUER, freieSicht } from '../src/jagd/arena.js';
+import { gedeckt } from '../src/jagd/deckung.js';
 import type { Punkt3 } from '../src/jagd/typen.js';
 import { versetze } from '../src/jagd/welt.js';
 import { ALIEN, MENSCH, TAKT } from '../src/jagd/werte.js';
@@ -9,13 +10,13 @@ import { IM_KARTON, handUeber as handNach, rundeMitAlien, takte } from './jagd-h
 
 test('das Alien sieht genau, was im Licht um seine Hand ist, aber nicht durch Mauern; die Menschen sehen alles', () => {
   const r = rundeMitAlien(1), f = r.welt.menschen[0]!;
-  const orte: Punkt3[] = [{ x: 18.8, y: 0, z: 31 }, { x: 25, y: 0, z: 40 }, { x: 24, y: 0, z: 12 }, { x: 45.5, y: 0, z: 12 }, { x: 41, y: 0, z: 27 }, { x: 58, y: 0, z: 21 }, { x: MAUER.x + 1.2, y: 0, z: 19 }];
+  const orte: Punkt3[] = [{ x: 18.8, y: 0, z: 31 }, { x: 25, y: 0, z: 40 }, { x: 24, y: 0, z: 12 }, { x: 45.5, y: 0, z: 12 }, { x: 43.4, y: 0, z: 27 }, { x: 58, y: 0, z: 21 }, { x: MAUER.x + 1.2, y: 0, z: 19 }];
   let gesehen = 0;
   for (const wo of orte) for (const hand of [...orte, { x: wo.x + ALIEN.licht - 0.1, z: wo.z }, { x: wo.x + ALIEN.licht + 0.1, z: wo.z }]) {
     versetze(f, wo);
     handNach(r, hand);
     r.schritt();
-    const soll = Math.hypot(wo.x - hand.x, wo.z - hand.z) <= ALIEN.licht && freieSicht(hand, wo);
+    const soll = Math.hypot(wo.x - hand.x, wo.z - hand.z) <= ALIEN.licht && freieSicht(hand, wo) && !gedeckt(hand, wo);
     if (soll) gesehen++;
     assert.equal(r.sichtFuer(0).menschen.length, soll ? 1 : 0, `Hand ${hand.x} ${hand.z}, Mensch ${wo.x} ${wo.z}`);
     assert.equal(r.sichtFuer(1).menschen.length, 1);

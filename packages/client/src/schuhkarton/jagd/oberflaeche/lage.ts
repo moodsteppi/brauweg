@@ -47,6 +47,8 @@ export interface MenschLage {
   frei: boolean;
   /** Unter etwas, wo das Alien nichts sieht und nicht greifen kann. */
   versteckt: boolean;
+  /** Nicht versteckt, aber hinter einem hohen Möbel oder im Kleiderschrank: Von dort, wo die Hand gerade ist, sieht es ihn nicht. */
+  gedeckt: boolean;
   /** Im Schuhkarton der Weg hinaus. Sonst der zum nächsten Kästchen; sind alle Schlüssel da, zu einem Ausgang, an dem nichts mehr fehlt, zu einem Werkzeug oder dorthin, wo noch niemand nachgesehen hat; im Garten zum nächsten Tor. */
   ziel: Ziel | null;
   /** Das Alien horcht: stehen bleiben! */
@@ -237,6 +239,7 @@ function menschLage(sicht: Sicht, id: MenschId, f: MenschSicht | null, gier: num
     frei: f !== null && tat.art !== 'zappeln' && tat.art !== 'unterwegs' && f.gang === null,
     // Unter der Erde sieht es niemanden, aber es spürt jeden: „Versteckt“ wäre dort ein falsches Versprechen.
     versteckt: f?.geheim?.verdeckt === true && !untenDrin(f.y),
+    gedeckt: f?.geheim?.gedeckt === true,
     ziel: f && zielVon(sicht, f, gier),
     horcht: horchlage(sicht, f, echos),
     tat: { ...tat, stand: tat.stand === null ? null : hundertstel(tat.stand) },

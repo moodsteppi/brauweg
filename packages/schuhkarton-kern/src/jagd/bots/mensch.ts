@@ -14,6 +14,7 @@
  */
 import { ABLAGEN, AUSGAENGE, DURCHGAENGE, KAESTEN, KASTENMASS, STREICHE, flaecheUnter, freieSicht, imKarton, istFrei, versteckBei } from '../arena.js';
 import { wirdGefuehrt } from '../bewegung.js';
+import { gedeckt } from '../deckung.js';
 import { GARTENTORE, drinnen, tormitte } from '../grund.js';
 import { amWerk, wellenankunft } from '../horchen.js';
 import { untenDrin } from '../tunnel.js';
@@ -108,8 +109,8 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
   }
   /** Ist das Alien da und kann etwas tun? */
   const alienDa = ({ alien }: Sicht): boolean => !pflichtVon(alien);
-  /** In seinem Licht, oder kurz davor. Mauern halten es auf, und der Boden auch; im Schuhkarton greift es niemanden. */
-  const imLicht = ({ s }: Bild, p: Punkt3): boolean => { const h = handlicht(s.alien); return h !== null && !untenDrin(p.y) && !imKarton(p) && weit(h, p) < h.licht + FLUCHT.vorsicht && freieSicht(h, p); };
+  /** In seinem Licht, oder kurz davor. Mauern und hohe Möbel halten es auf, und der Boden auch; im Schuhkarton greift es niemanden. */
+  const imLicht = ({ s }: Bild, p: Punkt3): boolean => { const h = handlicht(s.alien); return h !== null && !untenDrin(p.y) && !imKarton(p) && weit(h, p) < h.licht + FLUCHT.vorsicht && freieSicht(h, p) && !gedeckt(h, p); };
 
   // -------------------------------------------------------------- Fliehen
 

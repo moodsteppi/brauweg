@@ -1,5 +1,5 @@
 /** Die Karte gezeichnet: Was man immer darauf sehen soll, darf in keiner Lage fehlen. */
-import { AUSGAENGE, KARTONWAENDE, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { AUSGAENGE, imSchrank, KARTONWAENDE, MOEBEL, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { LOECHER, TUNNEL } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
@@ -9,7 +9,7 @@ import { Kartenbild, kartenlage } from './Minikarte';
 
 it.each([
   ['im Haus', { x: 14, y: 0, z: 17 }], ['unter dem Boden', { x: 14, y: -2.2, z: 17 }], ['im Garten', { x: 30, y: 0, z: -4 }],
-])('die Tunnel, der Schuhkarton und alle Ausgänge stehen immer darauf, klein wie groß: %s', (_, ort) => {
+])('die Tunnel, der Schuhkarton, die Gänge im Kleiderschrank und alle Ausgänge stehen immer darauf, klein wie groß: %s', (_, ort) => {
   const s = frischeSicht('mensch');
   stelle(s, ort);
   for (const gross of [false, true]) {
@@ -20,6 +20,7 @@ it.each([
     expect(container.querySelectorAll('[data-ausgang]').length).toBeGreaterThanOrEqual(AUSGAENGE.length);
     const mitten = [...container.querySelectorAll('rect')].map((r) => { const [x, y, b, h] = ['x', 'y', 'width', 'height'].map((n) => Number(r.getAttribute(n))) as [number, number, number, number]; return { x: x + b / 2, z: y + h / 2 }; });
     for (const w of KARTONWAENDE) expect(mitten.some((m) => Math.hypot(m.x - w.x, m.z - w.z) < 0.01), w.id).toBe(true);
+    expect(container.querySelectorAll('[data-schrank] rect')).toHaveLength(MOEBEL.filter((m) => imSchrank(m)).length);
     unmount();
   }
 });

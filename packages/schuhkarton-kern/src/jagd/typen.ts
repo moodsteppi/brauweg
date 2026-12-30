@@ -680,8 +680,8 @@ export interface MenschSicht extends Punkt3 {
   zappeln: number;
   /** Eben erst aus dem Karton und unangreifbar. */
   blinkt: boolean;
-  /** Nur für Menschen, beim Alien fehlt das Feld. */
-  geheim?: { verdeckt: boolean };
+  /** Nur für Menschen, beim Alien fehlt das Feld. `verdeckt`: im Versteck, `gedeckt`: gerade nur hinter einem Möbel oder im Kleiderschrank (deckung.ts). */
+  geheim?: { verdeckt: boolean; gedeckt: boolean };
   /** Nur, solange er umgeworfen ist: So viele Sekunden noch, bis er wieder steht. */
   liegt?: number;
 }

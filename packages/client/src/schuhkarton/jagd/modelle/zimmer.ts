@@ -466,8 +466,8 @@ function tellerUndBuecher(h: Haus): void {
   // Dem Bücherregal im Flur rutschen die Bücher vom obersten Brett, zwei liegen schon unten.
   const { k: w, boden: dielen, oben: hoch } = h.flur, { x: bx, z: bz } = STATIONEN.buecher, seiten: Anstrich = { farbe: FARBE.creme, muster: 'papier', linie: 1.2 };
   w.an(hoch, () => {
-    for (const [i, farbe] of [FARBE.terrakotta, '#4f86a8', FARBE.senf, FARBE.pflaume].entries()) w.bei(lage(bx - 2.6 + i * 0.62, 9, 1.7, 0, 0, -0.12 * i), () => w.quader(0.5, 1.5 + (i % 2) * 0.3, 1.3, papp(farbe)));
-    w.bei(lage(bx + 1.6, 9.1, 2.5, 0.2, 0.32), () => { w.quader(1.6, 0.4, 1.4, papp('#5f9460')); w.bei(lage(0, 0.05, 0.03), () => w.quader(1.5, 0.3, 1.4, { ...seiten, linie: 0.8 })); });
+    for (const [i, farbe] of [FARBE.terrakotta, '#4f86a8', FARBE.senf, FARBE.pflaume].entries()) w.bei(lage(bx - 2.6 + i * 0.62, 9, bz - 3.5, 0, 0, -0.12 * i), () => w.quader(0.5, 1.5 + (i % 2) * 0.3, 1.3, papp(farbe)));
+    w.bei(lage(bx + 1.6, 9.1, bz - 2.7, 0.2, 0.32), () => { w.quader(1.6, 0.4, 1.4, papp('#5f9460')); w.bei(lage(0, 0.05, 0.03), () => w.quader(1.5, 0.3, 1.4, { ...seiten, linie: 0.8 })); });
   });
   w.an(dielen, () => {
     liegt(w, bx - 1.5, bz - 1.2, 0.4, kasten(1.3, 1.7), papp(FARBE.terrakotta), () => { w.blatt(kasten(0.8, 0.5).map(([a, b]): P2 => [a, b + 0.3]), { farbe: FARBE.creme, linie: 1.1 }, [], 0.008); w.zug([[-0.5, -0.85], [-0.5, 0.85]], FARBE.tinte, 1.6, 0.008); }, 0.17);
@@ -485,7 +485,7 @@ function taschenlampe(h: Haus): void {
     for (const [a, b, w] of [[0.95, -2, 0.3], [1.9, -1.6, -0.2], [1.25, -1.15, 0.7]] as const) liegt(k, x + a, z + b, w, kasten(0.62, 0.7), papp(FARBE.creme, 1.2), () => { k.blatt(kreis(0.22, 10), { farbe: FARBE.terrakotta, linie: 1.1 }, [], 0.008); }, 0.1);
   });
   // Und die Lampe auf der Kommode ist aus.
-  k.an(oben, () => k.bei(lage(66.6, 5.5, z - 2.4), () => {
+  k.an(oben, () => k.bei(lage(65.7, 5.5, z - 2.4), () => {
     k.drehkoerper([[0.6, 0], [0.6, 0.16], [0, 0.22]], 10, papp(FARBE.pflaume, 1.2));
     k.schlauch([[0, 0.1, 0], [0.5, 1.6, 0], [-0.5, 2.9, 0]], 0.09, 5, { farbe: '#c3cfd2', linie: 1 });
     k.bei(lage(-0.6, 2.9, 0, 0, 0, -0.5), () => k.drehkoerper([[0.8, -0.7], [0.3, 0.2], [0, 0.26]], 10, papp(FARBE.pflaume, 1.3)));
