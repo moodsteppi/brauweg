@@ -186,7 +186,7 @@ const LAGEN: Record<string, () => (() => void) | void> = {
     const weg = wahl.get('kartonweg'), d = weg === null ? DURCHGAENGE[zahl('nr', 0)]! : KARTONWEGE[Number(weg)]!, rueck = wahl.get('rueck') === '1', von = rueck ? d.b : d.a;
     if (weg !== null) oeffneKartonweg(Number(weg)); else Object.assign(welt.durchgaenge[d.nr]!, { zustand: 'offen' });
     istDa(d.a.x + 14, d.a.z + 6); setze(0, von.x, von.y, von.z);
-    return () => { const f = welt.menschen[0]!; if (!f.gang || f.gang.rest < 0.06) { f.gang = null; beginneGang(f, d.nr, rueck); } };
+    return () => { const f = welt.menschen[0]!; if (!f.gang || f.gang.rest < 0.06) { f.gang = null; setze(0, von.x, von.y, von.z); beginneGang(f, d.nr, rueck); } };
   },
   kriechen: () => { istDa(26, 20); setze(0, DURCHGAENGE[0]!.a.x, 0, DURCHGAENGE[0]!.a.z, Math.PI); return gehtHindurch(0); },
   mauseloch: () => { istDa(28, 36); setze(0, 32.4, 0, 43, Math.PI / 2); setze(1, 34, 0, 43); },
