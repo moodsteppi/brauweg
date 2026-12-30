@@ -6,6 +6,7 @@ import { DINGE, raumBei, ROHRGAENGE, STATIONEN } from '@brauweg/schuhkarton-kern
 import { neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import { imRohr, ROHRLOECHER, rohrDavor } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
+import { LOECHER, untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { Aktion, EreignisSicht, Punkt, Sicht, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { ALIEN, DT, SCHLAG, SCHLUPF, TRAGEN } from '@brauweg/schuhkarton-kern/jagd/werte';
 
@@ -14,14 +15,16 @@ import { ortVon, Spielablauf, type Ablaufbild } from './spielablauf';
 function spiele(sitz: 0 | 1) {
   const r = new Runde({ startwert: 7, sitze: [{ rolle: 'alien', name: 'A', bot: false }, { rolle: 'mensch', name: 'M', bot: false }] });
   const gesendet: Aktion[] = [], a = new Spielablauf((x) => { gesendet.push(x); r.handeln(sitz, x); });
-  let zeit = 0;
+  let zeit = 0, gesehen = 0;
   const bilder: Ablaufbild[] = [];
   return {
     r, a, gesendet, bilder,
     /** Drei Bilder je Takt. */
     takt(): Ablaufbild {
       r.schritt();
-      a.empfange(JSON.parse(JSON.stringify(r.sichtFuer(sitz))) as Sicht, zeit);
+      // Wie der Server: Jedes Ereignis geht nur einmal hinaus.
+      a.empfange(JSON.parse(JSON.stringify(r.sichtFuer(sitz, gesehen))) as Sicht, zeit);
+      gesehen = r.letztesEreignis;
       for (let i = 0; i < 3; i++) { zeit += DT / 3; bilder.push(a.bild(zeit)!); }
       return bilder.at(-1)!;
     },
@@ -226,6 +229,20 @@ describe('Eingaben', () => {
       expect(imRohr(m.y)).toBe(drin);
     }
     expect(gemeldet.map((e) => (e.art === 'durchgang' ? [e.durchgang, e.rueck] : null))).toEqual([[ROHRGAENGE[2]!.nr, false], [ROHRGAENGE[2]!.nr, true]]);
+  });
+
+  it('in ein Loch im Boden gesprungen: Das klingt genau einmal', () => {
+    const s = imWohnzimmer(1, { x: 60, z: 40 }), m = s.r.welt.menschen[0]!, l = LOECHER[1]!, gemeldet: EreignisSicht[] = [];
+    stell(s, { x: l.x - 1.6, z: l.z });
+    for (let i = 0; i < 10; i++) s.takt();
+    s.a.beiEreignis = (e) => { if (e.art === 'durchgang') gemeldet.push(e); };
+    s.a.richtung = () => ({ x: 0.5, z: 0 });
+    s.a.springen(true); s.a.springen(false);
+    for (let i = 0; i < 40 && m.y > -1; i++) s.takt();
+    s.a.richtung = () => ({ x: 0, z: 0 });
+    for (let i = 0; i < 20; i++) s.takt();
+    expect(untenDrin(m.y)).toBe(true);
+    expect(gemeldet.map((e) => (e.art === 'durchgang' ? [e.durchgang, e.rueck] : null))).toEqual([[1, false]]);
   });
 
   /** Die Hand hat ihn, schwebt mitten im Zimmer und will nirgendwohin. */
