@@ -21,21 +21,26 @@ import { baueSpuren } from './spuren';
 import { TRUEMMERHOEHE } from './truemmer';
 
 const netze = (h: Hausmodell | Dingmodell): Mesh[] => { const l: Mesh[] = []; h.gruppe.traverse((o) => { if ((o as Mesh).isMesh && !(o instanceof InstancedMesh)) l.push(o as Mesh); }); return l; };
-/** Alle gezeichneten Ecken der Flächen in der Welt, so wie die Grafikkarte sie setzt; mit `teil` nur die an Gelenken, die so heißen. */
-function ecken(h: Hausmodell | Dingmodell, teil = /./): Vector3[] {
+/**
+ * Alle gezeichneten Ecken der Flächen in der Welt, so wie die Grafikkarte sie setzt, je mit dem Namen ihres Gelenks (ohne Gelenk: null);
+ * mit `teil` nur die an Gelenken, die so heißen. Jeder Aufruf geht das ganze Haus durch: Wer viele Gelenke ansieht, ruft einmal auf und teilt selbst auf.
+ */
+function eckenJe(h: Hausmodell | Dingmodell, teil = /./): [string | null, Vector3][] {
   h.gruppe.updateMatrixWorld(true);
-  const aus: Vector3[] = [];
+  const aus: [string | null, Vector3][] = [];
   for (const netz of netze(h).filter((n) => n.name === 'flaechen')) {
     const { index, drawRange } = netz.geometry, ort = netz.geometry.getAttribute('position');
     if (netz instanceof SkinnedMesh) netz.skeleton.update();
     for (const i of new Set((index!.array as Uint16Array).subarray(drawRange.start, drawRange.start + Math.min(index!.count, drawRange.count)))) {
-      if (netz instanceof SkinnedMesh && !teil.test(netz.skeleton.bones[netz.geometry.getAttribute('skinIndex').getX(i)]!.name)) continue;
+      const gelenk = netz instanceof SkinnedMesh ? netz.skeleton.bones[netz.geometry.getAttribute('skinIndex').getX(i)]!.name : null;
+      if (gelenk !== null && !teil.test(gelenk)) continue;
       const v = new Vector3().fromBufferAttribute(ort, i);
-      aus.push((netz instanceof SkinnedMesh ? netz.applyBoneTransform(i, v) : v).applyMatrix4(netz.matrixWorld));
+      aus.push([gelenk, (netz instanceof SkinnedMesh ? netz.applyBoneTransform(i, v) : v).applyMatrix4(netz.matrixWorld)]);
     }
   }
   return aus;
 }
+const ecken = (h: Hausmodell | Dingmodell, teil?: RegExp): Vector3[] => eckenJe(h, teil).map(([, e]) => e);
 const dreiecke = (h: Hausmodell | Dingmodell): number => netze(h).reduce((s, n) => s + Math.min(n.geometry.index!.count, n.geometry.drawRange.count) / 3, 0);
 const alle = (zustand: DurchgangZustand, auf = 0, farbe: Ausgangfarbe = 0): DurchgangSicht[] => DURCHGAENGE.map(({ nr, hinaus }) => ({ nr, zustand, riegel: 3, auf, fortschritt: 0, farbe: hinaus && zustand !== 'zu' ? farbe : null, drin: false }));
 const laufe = (h: Hausmodell, s: number): void => { for (let t = 0; t < s; t += 1 / 30) h.aktualisieren(1 / 30); };
@@ -51,6 +56,8 @@ const richtungZu = (art: SpielArt, x: number, z: number): number => { const { or
 /** Krachmacher liegen mit Absicht im Weg; man läuft über sie hinweg. */
 const ohneKrach = (e: Vector3): boolean => !KRACHMACHER.some((m) => ueber({ x: m.x, z: m.z, b: m.b || 2 * m.r, t: m.t || 2 * m.r }, 0.35)(e));
 const hoechste = (l: readonly Vector3[]): number => Math.max(-9, ...l.map((e) => e.y));
+/** Wie weit die fernste Ecke waagerecht von einem Ort weg ist. */
+const fernste = (l: readonly Vector3[], ort: { x: number; z: number }): number => Math.max(0, ...l.map((e) => Math.hypot(e.x - ort.x, e.z - ort.z)));
 
 describe('Das Haus', () => {
   it.each([['hoch', 'mensch', 138_000], ['hoch', 'alien', 121_500], ['niedrig', 'mensch', 109_500], ['niedrig', 'alien', 93_000]] as const)('kostet bei Güte %s in der Sicht %s je Zimmer drei Zeichenaufrufe und im Ganzen weniger als %i Dreiecke', (guete, rolle, grenze) => {
@@ -185,10 +192,15 @@ describe('Das Haus', () => {
       h.kaesten(KAESTEN.map(({ nr }) => ({ nr, zustand: zustand === 'offen' ? 'offen' : 'zu', riegel: 2, auf: 1, fortschritt: 0 })));
       for (let i = 0; i < 6; i++) {
         laufe(h, 0.2);
+        const alles = eckenJe(h, /^(teil|frei|sperre|balken|schloss|kasten)-/), an = (teil: RegExp): Vector3[] => alles.filter(([gelenk]) => gelenk === null || teil.test(gelenk)).map(([, e]) => e);
         for (const { nr, a, b } of DURCHGAENGE) for (const [ende, p] of [a, b].entries()) {
-          for (const e of ecken(h, new RegExp(`^(teil|frei|sperre)-${nr}-${ende}$${ende ? '' : `|^balken-${nr}$|^schloss-ausgang-${nr}-`}`))) { expect(Math.hypot(e.x - p.x, e.z - p.z), `Weg ${nr}`).toBeLessThan(p.y > 1 ? 5.8 : 3.6); expect(e.y).toBeLessThan(p.y + 6); }
+          const l = an(new RegExp(`^(teil|frei|sperre)-${nr}-${ende}$${ende ? '' : `|^balken-${nr}$|^schloss-ausgang-${nr}-`}`));
+          expect(fernste(l, p), `Weg ${nr}`).toBeLessThan(p.y > 1 ? 5.8 : 3.6); expect(hoechste(l), `Weg ${nr}`).toBeLessThan(p.y + 6);
         }
-        for (const { nr, x, y, z } of KAESTEN) for (const e of ecken(h, new RegExp(`^kasten-(deckel|schluessel)-${nr}$|^schloss-kasten-${nr}-`))) { expect(Math.hypot(e.x - x, e.z - z), `Kästchen ${nr}`).toBeLessThan(1.7); expect(e.y).toBeLessThan(y + KASTENMASS.h + 2.8); }
+        for (const { nr, x, y, z } of KAESTEN) {
+          const l = an(new RegExp(`^kasten-(deckel|schluessel)-${nr}$|^schloss-kasten-${nr}-`));
+          expect(fernste(l, { x, z }), `Kästchen ${nr}`).toBeLessThan(1.7); expect(hoechste(l), `Kästchen ${nr}`).toBeLessThan(y + KASTENMASS.h + 2.8);
+        }
       }
     }
     h.entsorgen();
