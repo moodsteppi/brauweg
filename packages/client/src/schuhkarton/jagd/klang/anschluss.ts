@@ -107,7 +107,8 @@ export function verbindeJagdKlang(netz: Jagdquelle, rolle: Rolle, wahl: Anschlus
   const gib = (e: EreignisSicht, ort?: Ort): void => {
     klang?.ereignis(e, ort);
     const s = netz.ablauf.sicht;
-    if (e.art === 'landung' && s) klang?.klinge(`schritt_${untergrundBei(e, bodenAus(s, fest(s)))}`, e, landestaerke(e.hoehe));
+    // Wer geflogen kommt, landet nicht auf den Füßen.
+    if (e.art === 'landung' && e.wucht === undefined && s) klang?.klinge(`schritt_${untergrundBei(e, bodenAus(s, fest(s)))}`, e, landestaerke(e.hoehe));
   };
   const takt = new Bildtakt<{ e: EreignisSicht; ort?: Ort }>(({ e, ort }) => gib(e, ort));
   const neu = (): void => { klang?.entsorgen(); klang = pult && klangJagd(pult, { rolle, spur: spur.da }); };

@@ -4,6 +4,7 @@
  */
 import { Matrix4, Quaternion, Skeleton, SkinnedMesh, Sphere, Vector3, Euler, type Object3D } from 'three';
 
+import { Benommen } from './benommen';
 import { beinlaenge, knoechel, type Koerperbau, type Kopfschmuck } from './figuren';
 import { Nachschwung } from './nachschwung';
 import { farbton, Netzbauer } from './netz';
@@ -88,8 +89,8 @@ export class Koerper {
   private readonly mund: number[];
   private readonly mundOffen: number;
   private readonly schmuck: number[];
-  private readonly sterne: number[];
-  private sternuhr = 0;
+  /** Sterne und Spiralaugen, wenn ihr schlecht ist. */
+  readonly benommen: Benommen;
   private readonly schwung: Nachschwung;
   private readonly beinlaenge: number;
   private readonly knoechel: number;
@@ -207,13 +208,6 @@ export class Koerper {
     this.schmuck = this.baueHaar(fein);
     this.schwung = new Nachschwung(...FEDER[bau.schmuck]);
 
-    this.sterne = Array.from({ length: 3 }, () => {
-      const k = n.neuerKnochen(), c = farbton('#ffb700');
-      const zacken = Array.from({ length: 10 }, (_, j) => new Vector3(0, j % 2 ? 0.031 : 0.07, 0).applyAxisAngle(VORN, (j / 10) * Math.PI * 2));
-      n.ringe([zacken], { farbe: () => c, gewicht: () => [[k, 1]], umriss: 0.7 }, new Vector3(0, 0, -0.018), new Vector3(0, 0, 0.018));
-      return k;
-    });
-
     const geometrie = n.fertig(), skelett = new Skeleton(n.knochen, n.bindelagen);
     const netz = (stoff: Werkstoffe['farbe'] | Werkstoffe['umriss']): SkinnedMesh => {
       const m = new SkinnedMesh(geometrie, stoff);
@@ -229,6 +223,7 @@ export class Koerper {
     this.farbnetz.receiveShadow = guete === 'hoch';
     this.umrissnetz = netz(werkstoffe.umriss);
     this.umrissnetz.name = 'umriss';
+    this.benommen = new Benommen(gruppe, bau, werkstoffe, fein);
   }
 
   private baueHaar(fein: boolean): number[] {
@@ -496,7 +491,7 @@ export class Koerper {
     this.lauf(p, inGruppe, 'R');
     this.greife(p, inGruppe, 'L');
     this.greife(p, inGruppe, 'R');
-    this.sternenkranz(p, dt);
+    this.benommen.stelle(p, this.kopfmatrix, this.kopfmitte, dt);
   }
 
   private lauf(p: Pose, inGruppe: (v: Vector3) => Vector3, s: Seite): void {
@@ -598,22 +593,11 @@ export class Koerper {
     this.setze(arm.finger, v1, qt, mische(0.05, 1, z), z);
   }
 
-  /** Der Kranz liegt immer waagerecht über dem Kopf, auch wenn der im Liegen zur Seite kippt. Ohne Sterne stecken sie winzig im Rumpf. */
-  private sternenkranz(p: Pose, dt: number): void {
-    const [kx, ky] = this.bau.kopf, da = klemme(p.sterne, 0, 1);
-    this.sternuhr += dt;
-    this.sterne.forEach((nr, i) => {
-      const w = this.sternuhr * 5.2 + (i * Math.PI * 2) / 3;
-      v1.set(Math.cos(w) * (kx + 0.1), ky * 0.95 + Math.sin(w * 2) * 0.025, Math.sin(w) * (kx + 0.1)).add(this.kopfmitte);
-      qt.setFromEuler(eul.set(-1.05, Math.PI / 2 - w, w * 1.5));
-      this.setze(nr, da > 0.02 ? v1 : this.rumpforte[1]!, qt, da);
-    });
-  }
-
   /** Umriss vor alles zeichnen, die Figur gleich danach: So bleibt sie heil, während ihr heller Rand durch die Hand scheint. */
   vorn(an: boolean): void {
     this.umrissnetz.renderOrder = an ? 4 : 0;
     this.farbnetz.renderOrder = an ? 5 : 0;
+    this.benommen.folge(an ? 5 : 0, an ? 4 : 0);
   }
 
   private gesicht(p: Pose): void {
@@ -641,15 +625,17 @@ export class Koerper {
       }
     };
 
-    const offen = stufe(0.12, 0.3, p.auge), abstand = 0.36, blickX = p.blickX * 0.1, blickY = p.blickY * 0.09;
+    // Drehen sich Spiralen, sind da keine Augen und keine Lider.
+    const sieht = 1 - stufe(0.05, 0.6, p.schwindel), offen = stufe(0.12, 0.3, p.auge) * sieht, abstand = 0.36, blickX = p.blickX * 0.1, blickY = p.blickY * 0.09;
     for (const s of ['L', 'R'] as const) {
       const m = s === 'L' ? 1 : -1, u = m * abstand + blickX, v = 0.06 + blickY;
       this.aufKopf(u, v, v1, 1.004);
       this.setzeAmKopf(this.augen[s], v1, flach(v1, 0), offen * mische(0.92, 1.05, p.auge), offen * p.auge * 1.02, offen);
+      if (sieht < 1) { this.aufKopf(m * abstand * 1.06, 0.07, v1, 1.012); this.benommen.augen[s].compose(v1, flach(v1, 0), gross.set(1, 1, 1)); }
       strich(this.lider[s], (t, aus) => {
         const x = t * 2 - 1;
         return this.aufKopf(m * abstand + x * 0.15, 0.02 + p.lid * 0.13 * (0.5 - x * x), aus, 1.004);
-      }, 1 - offen);
+      }, sieht * (1 - stufe(0.12, 0.3, p.auge)));
       const bu = m * (abstand + 0.02), bv = 0.42 + p.braue * 0.13 + blickY * 0.4;
       // Außen nach innen; bei zorn 1 liegt das innere Ende tiefer.
       this.aufKopf(bu, bv, v1, 1.09);
@@ -667,7 +653,8 @@ export class Koerper {
     }
     strich(this.mund, (t, aus) => {
       const x = t * 2 - 1;
-      return this.aufKopf(x * 0.21 * p.mundBreit, mv + p.mundBogen * 0.17 * (x * x - 0.45), aus, 1.005);
+      // Flau: eine Welle, auf einer Seite höher.
+      return this.aufKopf(x * 0.21 * p.mundBreit, mv + p.mundBogen * 0.17 * (x * x - 0.45) + p.flau * (0.075 * Math.sin(x * 5.4 + 0.5) + 0.07 * x), aus, 1.005 + p.flau * 0.012);
     }, 1 - stufe(0.08, 0.2, auf));
     const weit = stufe(0.05, 0.2, auf);
     this.aufKopf(0, mv - 0.02, v1, 1.003);
@@ -739,6 +726,7 @@ export class Koerper {
     this.farbnetz.geometry.dispose();
     this.farbnetz.skeleton.dispose();
     for (const k of this.netz.knochen) k.removeFromParent();
+    this.benommen.entsorgen();
     this.farbnetz.removeFromParent();
     this.umrissnetz.removeFromParent();
   }

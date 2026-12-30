@@ -9,6 +9,7 @@ import { TIEFE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { SKINS } from '@brauweg/schuhkarton-kern/jagd/skins';
 
 import { baueMensch, type Menschfigur, type MenschZustandsname } from '../mensch';
+import { STERNE } from './benommen';
 import { FIGUREN, type FigurNummer } from './figuren';
 import { JAGDZUSTAENDE, KANTENABSTAND, ZIEHDAUER } from './jagdzustaende';
 import { KERNZUSTAENDE, ZUSTAENDE, type Zustandsname } from './zustaende';
@@ -320,6 +321,43 @@ describe('Mensch: Fangjagd', () => {
     m.entsorgen();
   });
 
+});
+
+describe('Mensch: benommen', () => {
+  const benommen = (m: Menschfigur): Object3D => m.gruppe.getObjectByName('benommen')!;
+  /** So viele Sterne kreisen gerade: Ihre Knochen sind die ersten fünf, und wer weg ist, ist winzig. */
+  const sterne = (m: Menschfigur): number => benommen(m).children.filter((k): k is Bone => k instanceof Bone).slice(0, STERNE).filter((k) => new Vector3().setFromMatrixScale(k.matrix).x > 0.05).length;
+  const liege = (m: Menschfigur, von: number, bis: number, dauer: number): void => { for (let t = von; t < bis; t += BILD) { m.zustand('liegt', dauer - t); m.aktualisieren(BILD); } };
+
+  it('liegt sie, kreisen fünf Sterne, und einer nach dem anderen verschwindet, bis sie steht', () => {
+    for (const dauer of [1.25, 7]) {
+      const m = baueMensch({ farbe: 0, guete: 'niedrig' }), gezaehlt: number[] = [];
+      m.zustand('stehen');
+      rechne(m, 0.3);
+      expect(benommen(m).visible).toBe(false);
+      for (let i = 0; i < 20; i++) { liege(m, (i / 20) * dauer, ((i + 1) / 20) * dauer, dauer); gezaehlt.push(sterne(m)); }
+      expect(Math.max(...gezaehlt)).toBe(5);
+      const abwaerts = gezaehlt.slice(gezaehlt.indexOf(5));
+      expect(abwaerts).toEqual([...abwaerts].sort((a, b) => b - a));
+      expect(new Set(abwaerts).size, `${dauer} s`).toBeGreaterThanOrEqual(5);
+    }
+  });
+
+  it('steht sie wieder, ist ihr noch einen Augenblick flau, dann ist alles weg und sie so groß wie zuvor', () => {
+    const m = baueMensch({ farbe: 2, guete: 'niedrig' });
+    m.zustand('liegt', 1.25);
+    m.pralle(1, false);
+    m.aktualisieren(BILD);
+    expect(m.gruppe.scale.y).toBeLessThan(0.75);
+    expect(m.gruppe.scale.x).toBeGreaterThan(1.15);
+    liege(m, 0, 1.25, 1.25);
+    m.zustand('stehen');
+    rechne(m, 0.2);
+    expect(benommen(m).visible).toBe(true);
+    rechne(m, 1.6);
+    expect(benommen(m).visible).toBe(false);
+    expect(m.gruppe.scale.toArray()).toEqual([1, 1, 1]);
+  });
 });
 
 describe('Mensch: Last fürs Gerät', () => {

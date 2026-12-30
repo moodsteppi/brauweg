@@ -71,7 +71,7 @@ export function versetze(f: Mensch, ort: Punkt3): void {
 /** Sie fliegt mit diesem Schwung davon und kann `liegen` Sekunden lang nichts tun. */
 export function schleudere(f: Mensch, schwung: Punkt3, liegen: number): void {
   loesen(f);
-  Object.assign(f, { vx: schwung.x, vz: schwung.z, vy: schwung.y, amBoden: false, nachsicht: 0, sprungWunsch: 0, absprungY: f.y, kanteBis: f.y, liegt: liegen, zustand: 'geworfen' });
+  Object.assign(f, { vx: schwung.x, vz: schwung.z, vy: schwung.y, amBoden: false, nachsicht: 0, sprungWunsch: 0, absprungY: f.y, kanteBis: f.y, liegt: liegen, zustand: 'geworfen', tempo: Math.hypot(schwung.x, schwung.z) });
 }
 
 /** Eine Schockwelle von `ort`: Sie fliegt davon weg und bleibt einen Augenblick liegen. `naehe`: 1 dicht daran, 0 am Rand. */

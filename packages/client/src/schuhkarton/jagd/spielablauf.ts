@@ -9,7 +9,7 @@ import type {
   Aktion, Eingabe, EreignisSicht, KnackZug, Punkt, Punkt3, Sicht, SpielArt, SpielZug,
 } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { amHohenVorbei, DURCHGAENGE, festmacher, freieSicht, imKarton } from '@brauweg/schuhkarton-kern/jagd/arena';
-import type { Vorfall } from '@brauweg/schuhkarton-kern/jagd/bewegung';
+import { aufprallVon, type Vorfall } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import { zappeltakt } from '@brauweg/schuhkarton-kern/jagd/tun';
 import { ALIEN, DT, STOERT } from '@brauweg/schuhkarton-kern/jagd/werte';
 
@@ -260,7 +260,7 @@ export class Spielablauf {
     if (!this.beiEreignis || m === null || !f) return;
     const ort = { x: f.x, y: f.y, z: f.z, mensch: m, um: s.zeit };
     if (v.art === 'sprung') this.beiEreignis({ art: 'sprung', ...ort });
-    if (v.art === 'landung') this.beiEreignis({ art: 'landung', hoehe: v.hoehe, ...ort });
+    if (v.art === 'landung') this.beiEreignis({ art: 'landung', hoehe: v.hoehe, ...aufprallVon(v), ...ort });
     if (v.art === 'schlupf') this.beiEreignis({ art: 'schlupf', ding: v.ding, raus: v.raus, ...ort, ...v.aussen });
     // In ein Loch gefallen ist auch ein Gang, aber den Weg durch ein Loch meldet der Server: Mit dem Knopf entscheidet nur er darüber.
     if (v.art === 'gang' && DURCHGAENGE[v.nr]?.art === 'rohrloch') this.beiEreignis({ art: 'durchgang', durchgang: v.nr, rueck: v.rueck, ...ort });

@@ -26,8 +26,8 @@ export const RUHE = {
   /** braue: Höhe; zorn: 1 = innen unten (angestrengt), −1 = innen oben (besorgt). */
   braue: 0, zorn: 0,
   mundBreit: 1, mundBogen: 0.45, mundAuf: 0,
-  /** 1 = drei Sterne kreisen um den Kopf. */
-  sterne: 0,
+  /** Benommen (benommen.ts). sterne: 1 = alle fünf kreisen um den Kopf, darunter werden es weniger; schwindel: Spiralen statt Augen; flau: grüne Wangen, schiefer Mund. */
+  sterne: 0, schwindel: 0, flau: 0,
 };
 export type Pose = typeof RUHE;
 export type Feld = keyof Pose;

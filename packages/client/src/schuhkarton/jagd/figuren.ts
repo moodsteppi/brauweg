@@ -46,14 +46,27 @@ interface Figur {
   /** So lange ist er schon im Einmachglas; `null` = noch im Spiel. */
   imGlas: number | null;
   skin: number;
+  /** Prallt gerade von einer Wand ab: wohin, wie hart, seit wann. */
+  prall: { hin: Punkt; wucht: number; seit: number } | null;
+  /** Sekunden seit dem letzten Wölkchen hinter ihr, solange sie rutscht. */
+  staubt: number;
 }
 /** So schnell dreht sich die Figur in die Flugrichtung und nach dem Aufstehen wieder zurück. */
 const DREHRATE = 13;
+/** So weit (m) und so lange (s) federt sie im Bild von einer Wand zurück. In den Regeln fällt sie daran herunter, und dort kommt sie auch wieder an. */
+const ABPRALL = { weit: 0.75, dauer: 0.42 } as const;
+/** Rutscht sie schneller als so viele Meter je Sekunde, staubt es, alle so viele Sekunden ein Wölkchen. */
+const STAUBT = { ab: 1.1, takt: 0.045 } as const;
+/** Was bei einem Neuanfang vergessen ist. */
+const VERGESSEN = { gehalten: false, geworfen: null, dreh: 0, schlupf: null, prall: null, staubt: 0 } as const;
+const HIER: Punkt = { x: 0, z: 0 };
 
 export class Figuren {
   readonly gruppe = new Group();
   /** Runde Flecken unter den Füßen: x, y, z, Größe. */
   readonly flecken: [number, number, number, number][] = [];
+  /** Wo in diesem Bild ein Wölkchen aufsteigt, weil dort jemand über den Boden rutscht, und wie schnell. */
+  readonly rutscher: { ort: Punkt3; tempo: number }[] = [];
   private readonly liste = new Map<MenschId, Figur>();
 
   /** Wo der steht, der sich gerade bewegt; `null`: Von ihm hört man nichts. */
@@ -69,7 +82,7 @@ export class Figuren {
       this.gruppe.add(gruppe);
       horche((t) => { if (this.geht) beiTritt?.(t, this.geht, gruppe.position.y); });
     }
-    for (const id of [0, 1, 2, 3, 4] as const) this.liste.set(id, { modell: modelle.get(id)!, da: false, gehalten: false, geworfen: null, dreh: 0, schlupf: null, imGlas: null, skin: id });
+    for (const id of [0, 1, 2, 3, 4] as const) this.liste.set(id, { modell: modelle.get(id)!, da: false, ...VERGESSEN, imGlas: null, skin: id });
   }
 
   /**
@@ -85,18 +98,27 @@ export class Figuren {
       f.modell.umrande(false);
       modell.gruppe.scale.setScalar(1);
       modell.gruppe.rotation.set(0, 0, 0);
-      Object.assign(f, { modell, da: false, gehalten: false, geworfen: null, dreh: 0, schlupf: null, imGlas: null, skin: skins[id]! });
+      Object.assign(f, { modell, da: false, ...VERGESSEN, imGlas: null, skin: skins[id]! });
     }
   }
 
   /** So viele Sekunden ist er schon im Einmachglas, und die Nummer seiner Figur, nach der er klopft; `null` = noch im Spiel. */
   imGlas(id: MenschId): { seit: number; nummer: number } | null { const f = this.liste.get(id); return !f || f.imGlas === null ? null : { seit: f.imGlas, nummer: f.skin }; }
   umrande(id: MenschId, an: boolean): void { this.liste.get(id)?.modell.umrande(an); }
+  /** Jemand schlägt auf, `wucht` 0 bis 1; mit `wand` an etwas, das dorthin schaut. */
+  pralle(id: MenschId, wucht: number, wand?: Punkt): void {
+    const f = this.liste.get(id);
+    if (!f || f.gehalten) return;
+    f.modell.pralle(wucht, wand !== undefined);
+    if (wand) f.prall = { hin: wand, wucht, seit: 0 };
+  }
+  /** Wer von hoch oben zuschaut, bekommt größere Sterne um einen Benommenen. */
+  sterngroesse(mal: number): void { for (const m of this.modelle.values()) m.sterngroesse(mal); }
   gruppeVon(id: number): Group | null { const f = this.liste.get(id as MenschId); return f?.da ? f.modell.gruppe : null; }
 
   /** `haelt`: Das Alien hat sie in der Hand, dann bestimmt dessen Hand den Ort. `ebene`: Wer selbst im Tunnel oder im Rohr ist, sieht nur, wer auch dort ist. */
   stelle(b: Ablaufbild, dt: number, haelt: (id: number) => boolean, eigeneZeigen: boolean, fest: readonly Flaeche[], ebene: Ebene = 'oben'): void {
-    this.flecken.length = 0;
+    this.flecken.length = this.rutscher.length = 0;
     this.besetze(b.neu.sitze);
     const zeit = b.von.zeit + (b.bis.zeit - b.von.zeit) * b.t, sabotage = new Map(b.bis.streiche.flatMap((s) => (s.mensch === null || zeit < s.seit ? [] : [[s.mensch, { nr: s.nr, t: zeit - s.seit }] as const])));
     const ich = b.neu.ich.mensch;
@@ -114,7 +136,7 @@ export class Figuren {
         gruppe.position.set(x, y + glaslage(f.imGlas).figur, z + GLAS.vorn);
         gruppe.rotation.set(0, 0, 0);
         gruppe.scale.setScalar(1);
-        Object.assign(f, { gehalten: false, geworfen: null, dreh: 0, schlupf: null });
+        Object.assign(f, VERGESSEN);
         f.modell.zustand(f.imGlas < GLASZEITEN.faellt ? 'faellt' : 'im_glas');
         f.modell.unangreifbar(false);
         f.modell.aktualisieren(dt);
@@ -130,8 +152,10 @@ export class Figuren {
       const hoch = inHand ? 0 : this.schluepfe(f, l.schlupf, o, dt);
       if (!inHand) {
         this.drehe(f, l.zustand === 'geworfen', o.x - gruppe.position.x, o.z - gruppe.position.z, o.winkel, dt);
-        gruppe.position.set(o.x, bildhoehe(o.y) + hoch, o.z);
+        const weg = this.federe(f, dt);
+        gruppe.position.set(o.x + weg.x, bildhoehe(o.y) + hoch, o.z + weg.z);
         gruppe.rotation.y = o.winkel + f.dreh;
+        this.staube(f, l.zustand === 'geworfen' && l.amBoden && gruppe.visible ? l.tempo : 0, dt);
       }
 
       // Das Knacken und die Sabotage kennt nur der Server; die Vorhersage steht dabei bloß still.
@@ -150,6 +174,24 @@ export class Figuren {
         this.flecken.push([p.x, y, p.z, 0.8 * Math.max(0.45, 1 - (p.y - y) * 0.16)]);
       }
     }
+  }
+
+  /** Wie weit sie gerade neben dem steht, was die Regeln sagen, weil sie von einer Wand abprallt. */
+  private federe(f: Figur, dt: number): Punkt {
+    const p = f.prall;
+    if (!p) return HIER;
+    p.seit += dt;
+    if (p.seit >= ABPRALL.dauer) { f.prall = null; return HIER; }
+    const weit = ABPRALL.weit * p.wucht * Math.sin(Math.PI * Math.sqrt(p.seit / ABPRALL.dauer));
+    return { x: p.hin.x * weit, z: p.hin.z * weit };
+  }
+  private staube(f: Figur, tempo: number, dt: number): void {
+    if (tempo < STAUBT.ab) { f.staubt = 0; return; }
+    f.staubt += dt;
+    if (f.staubt < STAUBT.takt) return;
+    f.staubt = 0;
+    const { x, y, z } = f.modell.gruppe.position;
+    this.rutscher.push({ ort: { x, y, z }, tempo });
   }
 
   /** Merkt sich, seit wann, und liefert, wie hoch über dem Boden sie dabei ist. */

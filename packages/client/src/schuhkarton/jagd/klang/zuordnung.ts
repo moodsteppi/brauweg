@@ -62,7 +62,8 @@ export const ZUORDNUNG: Zuordnung = {
   dingHin: (e) => (ausPappe(e.ding) ? 'karton_hin' : 'moebel_hin'),
   dingWeg: 'weggeweht',
   sprung: 'sprung',
-  landung: 'landung',
+  // Wer durch die Luft flog, fällt auf den Rücken, und das klingt schon im Bild (`ruecken` in bildklang.ts). Hier kommt nur dazu, dass es eingeschlagen hat.
+  landung: (e) => (e.wucht === undefined ? 'landung' : e.wucht >= 9 ? 'einschlag' : { stumm: 'Den Sturz auf den Rücken lässt das Bild klingen.' }),
   schlupf: (e) => STOFF[DINGE[e.ding]?.art as DingArt]?.[1],
   durchgang: (e) => DURCHGANG[DURCHGAENGE[e.durchgang]?.art as DurchgangArt],
   knackZug: (e) => (e.gut ? 'knack_gut' : 'knack_fehler'),

@@ -39,6 +39,8 @@ const MERKLICH = 0.12;
 const nah = (weg: number, von: number, bis: number, bau: (k: number) => Gefuehl): Antwort => { const k = ausDerFerne(weg, von, bis); return k < MERKLICH ? WEIT : bau(k); };
 /** Ab so tief (m) spürt man die Beine, und ab `voll` geht es nicht härter. */
 const FALL = { ab: 1.2, voll: 3.5 } as const;
+/** So schnell (m/s) schlägt auf, wer umgeworfen oder geschleudert wurde: ab `sanft` spürt man mehr als den Sturz, ab `hart` nicht noch mehr. */
+const WUCHT = { sanft: 5, hart: 18 } as const;
 
 export const ZUORDNUNG: Tafel = {
   // -------------------------------------------------------- Die Hand
@@ -61,6 +63,11 @@ export const ZUORDNUNG: Tafel = {
   // -------------------------------------------------------- Der eigene Weg
   sprung: KNOPF,
   landung: (e, u) => {
+    if (e.wucht !== undefined) {
+      const k = Math.max(0, Math.min(1, (e.wucht - WUCHT.sanft) / (WUCHT.hart - WUCHT.sanft)));
+      return e.mensch === u.ich ? g(3, dumpf(60 + 90 * k, 0.5 + 0.5 * k, 30), dumpf(30 + 40 * k, 0.3 + 0.4 * k))
+        : u.rolle === 'alien' ? g(2, dumpf(35 + 45 * k, 0.3 + 0.5 * k)) : nah(u.weit(e), 2, 12, (n) => g(2, dumpf(30 + 50 * k * n, 0.15 + 0.55 * k * n)));
+    }
     if (e.mensch !== u.ich) return FREMD;
     const k = Math.min(1, (e.hoehe - FALL.ab) / (FALL.voll - FALL.ab));
     return k <= 0 ? { stumm: 'Ein gewöhnlicher Hüpfer ist kein Aufprall.' } : g(2, dumpf(30 + 80 * k, 0.35 + 0.6 * k));

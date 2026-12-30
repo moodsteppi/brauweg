@@ -432,6 +432,53 @@ describe('Klang im selben Bild', () => {
   });
 });
 
+describe('Ein Geschleuderter schlägt auf', () => {
+  interface Innen { wackeln: { stoss(s: number): void }; blitz: number; steht: number; sanft: boolean; film: { an: boolean }; vorrat: { wirkung: { aufprall(a: unknown): void }; menschen: ReadonlyMap<number, { gruppe: Object3D }> } }
+  /** Mensch 1 schlägt `weit` Meter neben der eigenen Figur auf, `um` Sekunden nach dem jüngsten Stand vom Server. */
+  const erlebe = ({ wer = 1, weit = 3, wucht = 15, um = 0.5, stelle = () => undefined }: { wer?: number; weit?: number; wucht?: number; um?: number; stelle?: (i: Innen) => void }) => {
+    const b = buehne('mensch');
+    b.bild(b.alt, 5);
+    const innen = b.alt as unknown as Innen;
+    stelle(innen);
+    const stoss = vi.spyOn(innen.wackeln, 'stoss'), aufprall = vi.spyOn(innen.vorrat.wirkung, 'aufprall'), { ich, zeit } = b.ablauf.sicht!;
+    b.alt.ereignis({ art: 'landung', mensch: wer, hoehe: 1, um: zeit + um, x: ich.figur!.x + weit, y: 0, z: ich.figur!.z, wucht } as never);
+    let hell = 0;
+    const schau = (): void => { hell = Math.max(hell, innen.blitz); };
+    b.bild(b.alt, 4, 1, schau);
+    const frueh = aufprall.mock.calls.length;
+    b.bild(b.alt, 20, 1, schau);
+    return { frueh, spaet: aufprall.mock.calls.length, bild: aufprall.mock.calls[0]?.[0] as { wucht: number; ruhig: boolean } | undefined, stoss: Math.max(0, ...stoss.mock.calls.map(([s]) => s)), hell };
+  };
+
+  it('bei anderen erst, wenn das Bild so weit ist, bei einem selbst sofort, denn das rechnet das Gerät schon voraus', () => {
+    expect(erlebe({})).toMatchObject({ frueh: 0, spaet: 1 });
+    expect(erlebe({ wer: 0, weit: 0 })).toMatchObject({ frueh: 1, spaet: 1 });
+  });
+
+  it('wackelt für den Geworfenen, für die anderen je nach Entfernung und Wucht', () => {
+    const selbst = erlebe({ wer: 0, weit: 0 }).stoss, nah = erlebe({ weit: 2 }).stoss, fern = erlebe({ weit: 12 }).stoss, sacht = erlebe({ weit: 2, wucht: 7 }).stoss;
+    expect(selbst).toBeGreaterThan(0.6);
+    expect(nah).toBeGreaterThan(fern * 1.8);
+    expect(nah).toBeGreaterThan(sacht * 1.5);
+    expect(fern).toBeGreaterThan(0);
+  });
+
+  it('bei „weniger Bewegung“ bleibt das Bild still und dunkel, der Staub ist trotzdem da', () => {
+    const laut = erlebe({ wer: 0, weit: 0 }), ruhig = erlebe({ wer: 0, weit: 0, stelle: (i) => { i.sanft = true; } });
+    expect(laut.hell).toBeGreaterThan(0.2);
+    expect(ruhig).toMatchObject({ spaet: 1, stoss: 0, hell: 0, bild: { ruhig: true } });
+  });
+
+  it('wer nach einem Sprung landet, macht davon nichts', () => {
+    const b = buehne('mensch');
+    b.bild(b.alt, 5);
+    const aufprall = vi.spyOn((b.alt as unknown as Innen).vorrat.wirkung, 'aufprall');
+    b.alt.ereignis({ art: 'landung', mensch: 0, hoehe: 3, um: 0, x: 0, y: 0, z: 0 } as never);
+    b.bild(b.alt, 4);
+    expect(aufprall).not.toHaveBeenCalled();
+  });
+});
+
 describe('Die eigene Figur', () => {
   it('liegt im Bild da, wo sie rechnet, und nach einem Fang gleitet nichts quer durchs Haus', () => {
     const b = buehne('mensch');

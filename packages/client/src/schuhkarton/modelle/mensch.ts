@@ -2,7 +2,7 @@
  * Einer der Menschen, sechs Figuren stehen zur Wahl. Von außen sagt man nur, was er tut; wie er sich dabei bewegt, steht hier:
  *
  *   zustaende.ts → Zielhaltung · gang.ts → Füße · pose.ts → weicher Wechsel · koerper.ts → Knochen
- *   jagdzustaende.ts, landung.ts → was die Fangjagd dazubringt
+ *   jagdzustaende.ts, landung.ts, aufprall.ts, benommen.ts → was die Fangjagd dazubringt
  *
  * Ursprung zwischen den Füßen auf dem Boden, Blick nach +z, 1 Einheit = 1 Hausmeter.
  *
@@ -14,6 +14,7 @@
  */
 import { Group, Vector3 } from 'three';
 
+import { Quetschung, Taumel } from './mensch/aufprall';
 import { FIGUREN, type FigurNummer } from './mensch/figuren';
 import { Gang } from './mensch/gang';
 import { Koerper, type Guete } from './mensch/koerper';
@@ -38,6 +39,10 @@ export interface Menschfigur {
   umrande: (an: boolean) => void;
   /** Meldet aus `aktualisieren` jeden Fuß, der aufsetzt, und jede Hand, die zugreift. */
   horche: (f: Trittmelder) => void;
+  /** Sie schlägt gerade auf, `wucht` 0 bis 1: am Boden, oder mit `wand` im Flug gegen etwas. */
+  pralle: (wucht: number, wand: boolean) => void;
+  /** So viel größer kreisen die Sterne, wenn ihr schlecht ist: Von hoch oben wären sie sonst Staubkörner. */
+  sterngroesse: (mal: number) => void;
   aktualisieren: (dt: number) => void;
   entsorgen: () => void;
 }
@@ -54,11 +59,11 @@ const BLINKTAKT = 2.5;
 export function baueMensch({ farbe, guete }: Menschauftrag): Menschfigur {
   const bau = FIGUREN[farbe], gruppe = new Group(), werkstoffe = baueWerkstoffe();
   gruppe.name = `mensch-${farbe}`;
-  const koerper = new Koerper(gruppe, bau, werkstoffe, guete), gang = new Gang(bau), uebergang = new Uebergang(), landung = new Landung(), tritte = new Tritte();
+  const koerper = new Koerper(gruppe, bau, werkstoffe, guete), gang = new Gang(bau), uebergang = new Uebergang(), landung = new Landung(), tritte = new Tritte(), quetschung = new Quetschung(), taumel = new Taumel();
   let melde: Trittmelder = () => undefined;
 
   const soll = neuePose(), ablage = neuePose();
-  let zustand: Zustandsname = 'stehen', art: Zustandsart = ZUSTAENDE.stehen, tempo = 0;
+  let zustand: Zustandsname = 'stehen', art: Zustandsart = ZUSTAENDE.stehen, tempo = 0, anfang = 0, wucht = 0;
   let t = 0, zeit = 0;
   let blinktAn = false, licht = 0, lichtIst = 0;
 
@@ -102,7 +107,7 @@ export function baueMensch({ farbe, guete }: Menschauftrag): Menschfigur {
     Object.assign(soll, RUHE);
     const p = gruppe.position, w = gruppe.rotation.y;
     art.haltung(soll, {
-      t, zeit, gang, bau, nummer: farbe, tempo,
+      t, zeit, gang, bau, nummer: farbe, tempo, anfang, wucht,
       hoch: p.y - beginn.y, vor: (p.x - beginn.x) * Math.sin(w) + (p.z - beginn.z) * Math.cos(w),
     });
   }
@@ -119,11 +124,14 @@ export function baueMensch({ farbe, guete }: Menschauftrag): Menschfigur {
       const z = alsZustand(name);
       tempo = neu;
       if (z === zustand) return;
-      const vorher = art;
+      const vorher = art, lag = zustand === 'liegt';
+      anfang = neu;
       zustand = z;
       art = ZUSTAENDE[z];
       t = 0;
       beginn.copy(gruppe.position);
+      if (lag && !art.haengt) taumel.beginne(); else if (art.haengt || art.luft) taumel.vergiss();
+      if (z === 'gehoben' || z === 'zappeln') quetschung.vergiss();
       const landet = vorher.luft && !art.luft && !art.haengt;
       if (landet) landung.lande(falltempo > 0.5 ? falltempo : FALLTEMPO, art.gangart !== undefined && neu > 0.5);
       // Aus der Luft muss der Fuß beim Aufkommen schon unten sein.
@@ -132,6 +140,8 @@ export function baueMensch({ farbe, guete }: Menschauftrag): Menschfigur {
     unangreifbar(an) { blinktAn = an; },
     horche(f) { melde = f; },
     umrande(an) { werkstoffe.umrande(an); koerper.vorn(an); },
+    pralle(neu, wand) { wucht = neu; quetschung.pralle(neu, wand); },
+    sterngroesse(mal) { koerper.benommen.sterngroesse = mal; },
     aktualisieren(dt) {
       t += dt;
       zeit += dt;
@@ -142,6 +152,8 @@ export function baueMensch({ farbe, guete }: Menschauftrag): Menschfigur {
       const p = uebergang.rechne(soll, dt);
       lege(ablage, p);
       landung.schritt(ablage, dt);
+      taumel.schritt(ablage, dt);
+      quetschung.schritt(gruppe.scale, dt);
       ablage.auge *= blinzeln();
       gruppe.updateWorldMatrix(true, false);
       koerper.anwenden(ablage, t, dt);

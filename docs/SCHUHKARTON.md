@@ -466,6 +466,7 @@ packages/client/src/schuhkarton
   Schuhkarton.tsx                 Eingang, Warteraum, Runde, Ergebnis
   netz.ts                         Leitung, Wiederkommen, setzt die Sicht aus den Änderungen zusammen
   modelle/alien, modelle/mensch   Alien und Menschen; alien/koerperweg.ts und gangart.ts: wo das Alien steht und wie es geht
+  modelle/mensch/benommen.ts, aufprall.ts   Sterne, Spiralaugen und grüne Wangen; wie sie beim Aufschlagen platt wird und danach noch schwankt
   modelle/stil-haus.ts            Netze, Papptöne und Schraffur, aus denen alles gebaut ist
   klang/                          Pult, Messen und Musikgerüst; was klingt, steht in jagd/klang
   oberflaeche/rahmen/             Eingang, Warteraum, Figurenwahl, Freunde einladen
@@ -480,7 +481,7 @@ packages/client/src/schuhkarton
   jagd/modelle/haus.ts            das Haus aus den Listen des Kerns; zimmer.ts, riesenmoebel.ts, moebelbau.ts, schrank.ts (der Kleiderschrank mit dem Labyrinth), tischglas.ts, karton.ts, garten.ts, ausgaenge.ts und schloesser.ts gehören dazu
   jagd/modelle/raumblick.ts       was von welcher Kamera aus zu sehen ist
   jagd/modelle/dinge.ts, truemmer.ts, risse.ts, spuren.ts   was sich bewegt, was davon übrig bleibt, Risse im Boden, Abdrücke
-  jagd/modelle/wirkung.ts, welle.ts   Einschlag: Staub, Splitter, Schockwelle; die Schallwellen beim Horchen
+  jagd/modelle/wirkung.ts, welle.ts   Einschlag und Aufprall: Staub, Splitter, Schockwelle, Brandfleck; die Schallwellen beim Horchen
   jagd/modelle/werkzeug.ts, schilder.ts   die sieben Werkzeuge; Fragezeichen, Fluchtschild und Werkzeugtafel an den Ausgängen
   jagd/modelle/tunnelbau.ts, gartentueren.ts   was man unter dem Boden sieht; die drei Türen, durch die das Alien hinausläuft
   jagd/modelle/rohrbau.ts, rohrloecher.ts   die Rohre von innen; Öffnungen und Leitungen, wie man sie im Haus und von außen sieht
@@ -632,6 +633,12 @@ es wird keine Modelldatei geladen.
   25 m leise, nah kräftig, durch Mauern hindurch. Ab 21 m zieht es die Kamera sacht zu sich, aber nur, wenn man es sehen könnte: im Laufen höchstens 20 Grad weit und ohne dass sich
   der Stick mitdreht, im Stehen ganz herum. Wer selbst dreht, hat immer Vorrang: Solange der Finger liegt, steht der Blick still, auch wenn er nicht zieht (`Menschkamera.halte`), und noch 4 s danach zieht es nicht wieder. Mit „weniger Bewegung“ zieht es gar nicht.
 - **Der Schlag wartet auf das Bild.** `schlag` und kaputte Dinge zeigt die Szene erst, wenn die Faust im verzögerten Bild unten ist, sonst bräche der Tisch vorher.
+- **Wer umgeworfen aufschlägt, schlägt ein** (`Szene.pralle`). Das Ereignis `landung` trägt dafür `wucht`, das Tempo beim Aufkommen in m/s, und `wand`, wenn er im Flug oder im Rutschen gegen etwas prallt; wer nur springt, hat
+  keine. Nach dem Faustschlag sind es sieben bis acht, aus der Hand geschleudert 13 bis 20. Daraus wird eine Zahl von 0 bis 1 (`WUCHT`), und an ihr hängt alles: Zackenblitz, Druckwelle, Staub, Splitter und Sterne
+  (`wirkung.aufprall`), der verblassende Fleck mit Rissen, wie weit Möbel hüpfen und Loses klappert, das Wackeln (`BEBEN.aufprall`) und ab der Hälfte der kurze Halt des Bilds. Die Figur wird platt, prallt ab und zieht beim Rutschen eine
+  Staubfahne. Bei anderen wartet das auf das Bild, bei der eigenen Figur kommt es sofort aus der Vorhersage. Mit „weniger Bewegung“ bleiben Staub und Splitter, aber nichts wackelt, blitzt oder hält an.
+- **Wer liegt, dem ist schlecht** (`modelle/mensch/benommen.ts`): fünf Sterne, Spiralaugen, grüne Wangen, wackelnder Kopf. Das Netz dafür hängt neben der Figur und wird nur gezeichnet, solange es gebraucht wird. Je kürzer er noch
+  liegt, desto weniger Sterne sind es. Steht er wieder, schwankt er noch 1,3 s, darf dabei aber schon laufen. Wer von oben zuschaut, sieht die Sterne größer (`STERNE_VON_OBEN`).
 - **Gezeichnet wird nur, was zu sehen ist** (`jagd/modelle/raumblick.ts`): Mauern und der Schuhkarton verdecken, und was dahinter liegt, fällt weg. Wer ein bewegliches Teil baut,
   gibt in `fertig(…)` aus `modelle/stil-haus.ts` seinen `bereich` an, sonst wird es immer gezeichnet. Kurze Striche und Schatten fallen in der Ferne weg.
 - **Blick beim Knacken** (`Menschkamera.platz`): Quer liegt die Karte rechts und verdeckte die eigene Figur. Die Kamera schwenkt so weit, dass sie links daneben steht; Stick und Karte des Hauses merken davon nichts.
@@ -654,6 +661,7 @@ es wird keine Modelldatei geladen.
   | Schloss, Riegel, Ausgang offen, Schlüssel | das Schloss zittert und fällt, der Balken fällt, es geht auf und federt nach; der Deckel des Kästchens schlägt an, der Schlüssel steigt heraus |
   | Gartentür | beide Flügel schlagen an und federn (`nachfedern`) |
   | Griff, Fang, Wurf, Sprung, Landung, Ausbruch | Hand und Figuren selbst |
+  | ein Geschleuderter schlägt auf | Staub, Splitter und Schockwelle, Möbel hüpfen, bis 9 m weit klappert alles Lose |
   | Scheppern und Lärm beim Alien | nichts, mit Absicht: Es darf nicht wissen, wo es war. Nur der Bildrand leuchtet |
 
 - **Etwas Loses bauen:** `lose(k, traeger, …)` aus `klappern.ts` statt `k.an(traeger, …)`. Es bekommt ein eigenes Gelenk, wird mit seinem Träger für das Alien gestaucht oder weggelassen und klappert von selbst mit. Jedes Gelenk

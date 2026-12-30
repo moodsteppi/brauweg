@@ -226,6 +226,11 @@ describe('Zuordnung', () => {
     expect(schlag(['kissen', 'tasse', 'hocker', 'karton'])).toHaveLength(3);
   });
 
+  it('wer geschleudert wird, schlägt ein; wer springt, kommt auf; wer nur umfällt, klingt allein im Bild', () => {
+    const landet = (wucht?: number) => klaengeZu({ art: 'landung', mensch: 0, hoehe: 1, x: 0, y: 0, z: 0, wucht }, { rolle: 'mensch' });
+    expect([landet(), landet(7.5), landet(15)]).toEqual([['landung'], [], ['einschlag']]);
+  });
+
   it('in den Schuhkarton plumpst man, und nur wenn ein neuer Weg gilt, ratscht danach das Klebeband', () => {
     const rein = (zugeklebt: boolean) => klaengeZu({ art: 'imKarton', mensch: 0, faenge: 1, zugeklebt }, { rolle: 'mensch' });
     expect([rein(false), rein(true)]).toEqual([['karton_rein'], ['karton_rein', 'klebeband']]);

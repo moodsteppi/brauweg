@@ -84,6 +84,8 @@ const BEBEN = {
   // Wen es sucht, der soll seine Schritte in den Knochen spüren, auch durch die Mauer; nach dem Satz darüber hinweg erst recht.
   schritt: { kraft: 0.66, nah: 5, weit: 25 }, schrittSelbst: 0.1,
   ding: { kraft: 0.55, nah: 2, weit: 14 }, dingSelbst: 0.3,
+  // Ein Geschleuderter kommt auf: am stärksten für ihn selbst, und das Alien soll spüren, was es angerichtet hat.
+  aufprall: { kraft: 1, nah: 1.5, weit: 17 }, aufprallSelbst: 0.78,
   // Jemand reißt an der Hand, die ihn trägt.
   riss: 0.45,
   // Eine Sabotage: der Knall am Ende und auf dem Weg dorthin jeder Schuss und jeder Stein.
@@ -93,13 +95,19 @@ const BEBEN = {
 } as const;
 /** So weit (Meter) und so kräftig (1: der Faustschlag) klappert dabei, was im Haus lose steht und hängt. */
 const KLIRRT = {
-  schlag: { weit: 14, kraft: 1.15 }, ding: { weit: 7, kraft: 0.55 }, klopf: { weit: 34, kraft: 0.75 }, panne: { weit: 6, kraft: 1 }, schritt: { weit: 8, kraft: 0.3 },
+  schlag: { weit: 14, kraft: 1.15 }, ding: { weit: 7, kraft: 0.55 }, klopf: { weit: 34, kraft: 0.75 }, aufprall: { weit: 9, kraft: 0.9 }, panne: { weit: 6, kraft: 1 }, schritt: { weit: 8, kraft: 0.3 },
 } as const;
 const LOECHRIG: ReadonlySet<DurchgangArt | undefined> = new Set<DurchgangArt>(['bodenloch', 'wandloch', 'rohrloch']);
 /** Im Augenblick des Einschlags steht alles, was nur Zierde ist, so lange fast still; Orte und Regeln laufen weiter. */
 const STEHT = 0.06;
 /** Um so viel heller wird es beim Einschlag, und so schnell vergeht das. */
 const BLITZ = { hell: 1.1, fall: 16 } as const;
+/** Wie hart ein Aufprall aussieht: `sanft` m/s sind noch nichts, ab `hart` ist es das Äußerste. Nach dem Faustschlag sind es sieben bis acht, aus der Hand geschleudert bis zu zwanzig. */
+const WUCHT = { sanft: 5, hart: 18 } as const;
+/** Ab `steht` (0 bis 1) hält das Bild einen Augenblick an, und es blitzt. So weit (m) hüpft, was herumsteht, schwach und mit voller Wucht. */
+const AUFPRALL = { steht: 0.45, huepft: [1.5, 5] } as const;
+/** So viel größer sind die Sterne um einen Benommenen für den, der von oben zuschaut. */
+const STERNE_VON_OBEN = 1.75;
 /** Fingerbreit (CSS-Pixel): Wer so nah am Finger zu sehen ist, ist gemeint. */
 const FINGER = 56;
 /** So nah am Kaputten (px) heißt Tippen: reparieren. */
@@ -411,7 +419,7 @@ export class Szene {
     if (e.art === 'echo' && this.ringe) this.echos.push({ x: e.x, y: imRohr(e.y) ? SCHNITT : Math.max(0, e.y), z: e.z, seit: 0, mensch: e.mensch, unten: e.unten && !imRohr(e.y), staubt: 0 });
     // Eine Panne von allein hat kein Bild, auf das sie warten könnte. Hat eine Sabotage sie ausgelöst, bebt es erst mit dem Einschlag.
     const imFilm = e.art === 'panne' && STREICHE.some((s) => s.spiel === e.spiel && this.sabotageWar.has(s.nr));
-    if (e.art === 'schlag' || e.art === 'dingHin' || imFilm) this.wartet.push(e);
+    if (e.art === 'schlag' || e.art === 'dingHin' || (e.art === 'landung' && e.wucht !== undefined) || imFilm) this.wartet.push(e);
     if (e.art === 'krach') { this.vorrat.haus.krach(e.stelle, e); this.krachklang.krach(e.stelle, e, this.sanft); }
     if (e.art === 'durchgang') {
       this.vorrat.haus.durch(e.durchgang);
@@ -683,7 +691,7 @@ export class Szene {
     }
     const netz = this.netzUnten(b);
     this.unten = b.frisch ? (netz === null ? 0 : 1) : Math.max(0, Math.min(1, this.unten + (netz === null ? -dt : dt) / HINUNTER));
-    this.trage(b.hand ? b.neu.zeit : zeit);
+    this.trage(b.hand ? b.neu.zeit : zeit, zeit);
     this.v.beiBild?.(zeit);
     this.steht = Math.max(0, this.steht - dt);
     const zier = this.steht > 0 ? dt * 0.08 : dt;
@@ -716,11 +724,13 @@ export class Szene {
     if (this.unten > 0) vorrat.tunnel.aktualisieren(dt);
   }
 
-  /** Was inzwischen auf dem Bild geschehen ist: Einschläge und abgestellte Möbel. */
-  private trage(zeit: number): void {
+  /** Was inzwischen auf dem Bild geschehen ist: Einschläge, abgestellte Möbel und wer eben aufschlägt. `zeit`: So weit ist die Hand, `figuren`: so weit sind die anderen. */
+  private trage(zeit: number, figuren: number): void {
     if (this.wartet.length === 0) return;
-    const jetzt = this.wartet.filter((e) => e.um <= zeit);
-    this.wartet = this.wartet.filter((e) => e.um > zeit);
+    // Der eigene Sturz kommt aus der Vorhersage und ist schon auf dem Bild.
+    const reif = (e: EreignisSicht): boolean => (e.art === 'landung' ? this.selbst(e.mensch) || e.um <= figuren : e.um <= zeit);
+    const jetzt = this.wartet.filter(reif);
+    this.wartet = this.wartet.filter((e) => !jetzt.includes(e));
     const { wirkung, dinge } = this.vorrat;
     for (const e of jetzt) {
       if (e.art === 'schlag') {
@@ -736,8 +746,27 @@ export class Szene {
         wirkung.staub(e, 0.4 + 0.6 * schwer);
         this.klappere(e, KLIRRT.ding, 0.4 + 0.6 * schwer);
         this.bebe(e, { ...BEBEN.ding, kraft: BEBEN.ding.kraft * (0.4 + 0.6 * schwer) }, BEBEN.dingSelbst * schwer);
-      } else if (e.art === 'panne') this.klappere(STATIONEN[e.spiel], KLIRRT.panne);
+      } else if (e.art === 'landung') this.pralle(e);
+      else if (e.art === 'panne') this.klappere(STATIONEN[e.spiel], KLIRRT.panne);
     }
+  }
+  private selbst(mensch: number): boolean { return this.v.ablauf.sicht?.ich.mensch === mensch; }
+  /** Ein Umgeworfener schlägt auf, am Boden oder an einer Wand. Je weiter er flog, desto mehr geht dabei hoch. */
+  private pralle({ mensch, wucht = 0, wand, ...ort }: Extract<EreignisSicht, { art: 'landung' }>): void {
+    const { wirkung, dinge } = this.vorrat, selbst = this.selbst(mensch), k = Math.max(0, Math.min(1, (wucht - WUCHT.sanft) / (WUCHT.hart - WUCHT.sanft)));
+    this.figuren.pralle(mensch, k, wand);
+    if (k <= 0) return;
+    const stelle = { x: ort.x, y: bildhoehe(ort.y), z: ort.z };
+    wirkung.aufprall({ ort: stelle, wucht: k, wand, ruhig: this.sanft });
+    dinge.huepfe(ort, mische(AUFPRALL.huepft[0], AUFPRALL.huepft[1], k));
+    this.klappere(stelle, KLIRRT.aufprall, k);
+    // Wer gerade einem Film zusieht, dem wackelt niemand anders das Bild. Und wer Ruhe eingestellt hat, dem gar nichts.
+    if (this.sanft || (this.film.an && !selbst)) return;
+    this.bebe(ort, { ...BEBEN.aufprall, kraft: BEBEN.aufprall.kraft * Math.sqrt(k) }, BEBEN.aufprallSelbst * Math.sqrt(k));
+    const nah = this.v.rolle === 'alien' ? 0.5 : selbst ? 0.8 : 0.6 * ausDerFerne(this.weitWeg(ort), 2, 12);
+    if (k < AUFPRALL.steht || nah <= 0) return;
+    this.blitz = Math.max(this.blitz, nah * k);
+    this.steht = STEHT;
   }
   /** Was dort lose steht oder hängt, klappert, und Geschirr hört man auch. */
   private klappere(ort: Punkt, { weit, kraft }: { weit: number; kraft: number }, anteil = 1): void { this.krachklang.klirre(this.vorrat.haus.beben(ort, weit, kraft * anteil)); }
@@ -807,6 +836,8 @@ export class Szene {
     this.bildklang.boden = bodenAus(b.bis, this.fest(b.bis));
     this.figuren.stelle(b, dt, (id) => this.alien.haelt(id), this.eigeneZeigen, this.bildklang.boden.fest, this.unten > 0.5 ? (this.imBlech ? 'rohr' : 'tunnel') : 'oben');
     this.hoereGlaeser(b);
+    this.figuren.sterngroesse(b.eigen ? 1 : STERNE_VON_OBEN);
+    for (const { ort, tempo } of this.figuren.rutscher) this.vorrat.wirkung.fahne(ort, tempo);
     if (!this.flecken) return;
     const l = this.figuren.flecken;
     // Der Abstand hängt an der Entfernung: Aus der Übersicht flimmerte ein Fleck einen Zentimeter über dem Boden.

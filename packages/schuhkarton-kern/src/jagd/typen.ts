@@ -624,8 +624,8 @@ export type EreignisInhalt =
   | ({ art: 'dingHin'; ding: number } & Punkt3)
   | ({ art: 'dingWeg'; ding: number } & Punkt3)
   | ({ art: 'sprung'; mensch: MenschId } & Punkt3)
-  /** `hoehe`: So tief ging es, gemessen vom Absprung. */
-  | ({ art: 'landung'; mensch: MenschId; hoehe: number } & Punkt3)
+  /** `hoehe`: So tief ging es, gemessen vom Absprung. `wucht` und `wand` nur bei einem, den das Alien schlug oder schleuderte (Aufprall in bewegung.ts). */
+  | ({ art: 'landung'; mensch: MenschId; hoehe: number; wucht?: number; wand?: Punkt } & Punkt3)
   /** Jemand schlüpft in ein Versteck oder heraus. Der Ort liegt immer davor, dort sieht ihn das Alien. */
   | ({ art: 'schlupf'; mensch: MenschId; ding: number; raus: boolean } & Punkt3)
   /** Jemand geht hindurch. */

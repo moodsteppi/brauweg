@@ -285,6 +285,31 @@ beide('ohne Ziel fliegt er dorthin, wohin die Hand will, landet frei im Haus und
   assert.ok(istFrei(f.x, f.y, f.z, kontext(r).fest)); assert.equal(f.zustand, 'geworfen'); assert.ok(r.welt.zeit >= f.unangreifbarBis);
 });
 
+beide('wie hart er aufkommt, steht in der Meldung: am Boden einmal, an einer Wand vorher noch einmal, und wohin sie schaut', () => {
+  const fliege = (dx: number, dz: number) => {
+    const { r, f } = haelt(1), { hand, handZiel } = r.welt.alien;
+    Object.assign(handZiel, { x: hand.x + dx, z: hand.z + dz });
+    assert.ok(wirf(r));
+    bis(r, () => f.amBoden && Math.hypot(f.vx, f.vz) < 0.1);
+    return gemeldet(r, 'landung').filter((e) => e.wucht !== undefined);
+  };
+  const frei = fliege(-8, 0);
+  assert.equal(frei.length, 1);
+  assert.ok(frei[0]!.wucht! > WURF.tempo && frei[0]!.wucht! < 25 && !frei[0]!.wand, JSON.stringify(frei));
+  // Die Außenwand ist drei Meter entfernt: Er stößt im Flug dagegen und fällt davor herunter.
+  const [wand, boden, mehr] = fliege(0, -8);
+  assert.ok(wand?.wand && wand.wand.z > 0.95 && wand.wucht! > WURF.tempo - 1 && wand.y > 0.5, JSON.stringify(wand));
+  assert.ok(boden && !boden.wand && boden.wucht! < frei[0]!.wucht! && !mehr);
+});
+
+test('wer selbst springt, kommt ohne Wucht auf', () => {
+  const r = runde(1), f = mensch(r, 0);
+  versetze(f, FELD);
+  laufe(r, 0, 1, true);
+  takte(r, sekunden(1.2));
+  assert.deepEqual(gemeldet(r, 'landung').map((e) => ['wucht' in e, 'wand' in e]), [[false, false]]);
+});
+
 beide('gleich nach dem Zupacken, mit leerer Hand oder mit einem Ding darin wirft es nicht', () => {
   const r = runde(), f = mensch(r, 0);
   assert.equal(wirf(r), false);

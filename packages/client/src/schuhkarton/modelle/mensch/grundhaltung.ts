@@ -17,6 +17,10 @@ export interface Lauf {
   nummer: number;
   /** Was die Szene als Tempo mitgibt, in m/s. */
   tempo: number;
+  /** Dasselbe im ersten Augenblick des Zustands: Daran sieht man, wie viel davon schon vorbei ist. */
+  anfang: number;
+  /** Wie hart sie zuletzt aufkam, 0 bis 1. */
+  wucht: number;
   /** Weg der Figur seit Beginn des Zustands, in Metern: nach oben und nach vorn. */
   hoch: number;
   vor: number;

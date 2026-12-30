@@ -65,25 +65,31 @@ function fliegt(p: Pose, l: Lauf): void {
 
 /** So lange vor dem Ende setzt sie sich auf und kommt auf die Beine. */
 const AUFRAPPELN = 0.42;
+/** Erst nach so vielen Sekunden drehen sich die Augen: Im Augenblick des Aufpralls kneift sie sie zu. */
+const KNEIFT = 0.2;
+/** So hoch und so lange springt sie nach dem Aufprall noch einmal vom Boden ab, und danach ein zweites Mal ein wenig. */
+const ABPRALL = { hoch: 0.95, dauer: 0.32, zweiter: 0.2 } as const;
 /**
  * Alle viere von sich gestreckt, über dem Kopf kreisen Sterne; am Ende rappelt sie sich auf. Wie lange sie noch liegt, sagt das `tempo`
- * in Sekunden: Mit dem letzten Bild muss sie stehen, denn ab da darf sie laufen.
+ * in Sekunden: Mit dem letzten Bild muss sie stehen, denn ab da darf sie laufen. Je weniger davon übrig ist, desto weniger Sterne sind es noch.
  */
 function liegt(p: Pose, l: Lauf): void {
   const B = l.bau.bein, auf = 1 - stufe(0, AUFRAPPELN, l.tempo), a = welle(l.t * 0.9), b = welle(l.t * 0.9 + 0.25);
   // Erst sitzt sie, dann schiebt sie sich über die Hocke hoch.
   const sitzt = stufe(0, 0.45, auf), steht = stufe(0.4, 1, auf), ruecken = l.bau.profil[1]![1] * l.bau.tiefe;
-  // Beim Aufprall federt sie einmal vom Boden ab.
-  const prall = Math.max(0, Math.sin(Math.min(1, l.t / 0.2) * Math.PI)) * 0.16;
-  lege(p, { beckenY: mische(0.97, 0.9, sitzt * (1 - steht)), kipp: mische(-1.5, 0, stufe(0.05, 0.75, auf)), wurzelY: mische(ruecken / B - 0.97 + prall, 0, steht), roll: a * 0.04 * (1 - auf) });
-  p.beuge += sitzt * (1 - steht) * 0.7;
-  p.kopfRoll += a * 0.3 * (1 - steht);
-  p.kopfNick += 0.12 + b * 0.12;
-  hand(p, 'L', { x: mische(0.92, 0.45, sitzt), y: mische(0.12 + a * 0.05, -0.75, sitzt), z: mische(-0.12, -0.35 * (1 - steht), sitzt), ell: 0.4, auf: 0.4 * (1 - steht) });
-  hand(p, 'R', { x: mische(0.86, 0.45, sitzt), y: mische(-0.32 - a * 0.05, -0.75, sitzt), z: mische(-0.12, -0.35 * (1 - steht), sitzt), ell: 0.4, auf: 0.4 * (1 - steht) });
-  fuss(p, 'L', { x: mische(2.3, 1.2, sitzt), z: mische(-0.05, 0.35 * (1 - steht), sitzt), y: mische(0, 0.3 * (1 - steht), sitzt), dreh: 0.45, knie: 0.3 });
-  fuss(p, 'R', { x: mische(1.9, 1.2, sitzt), z: mische(0.12, 0.1 * (1 - steht), sitzt), y: mische(0.16, 0.3 * (1 - steht), sitzt), dreh: 0.45, knie: 0.3 });
-  lege(p, { sterne: 1 - stufe(0.5, 0.9, auf), auge: 0.5 + 0.4 * steht, blickX: a * 0.9 * (1 - steht), blickY: b * 0.7 * (1 - steht), zorn: -0.7, braue: 0.6, mundBreit: 0.6, mundBogen: -0.35, mundAuf: 0.26 });
+  // Beim Aufprall prallt sie ab, je härter, desto höher, und Arme und Beine fliegen ihr hinterher.
+  const { dauer, zweiter } = ABPRALL, bogen = (von: number, lang: number): number => { const u = (l.t - von) / lang; return u > 0 && u < 1 ? 4 * u * (1 - u) : 0; };
+  const prall = (0.16 + ABPRALL.hoch * l.wucht) * (bogen(0, dauer) + 0.24 * bogen(dauer, zweiter)), schlenkert = Math.min(1, prall * 1.6), rest = l.tempo / Math.max(0.05, l.anfang);
+  lege(p, { beckenY: mische(0.97, 0.9, sitzt * (1 - steht)), kipp: mische(-1.5, 0, stufe(0.05, 0.75, auf)), wurzelY: mische(ruecken / B - 0.97 + prall * 0.28 / B, 0, steht), roll: a * 0.05 * (1 - auf) });
+  p.beuge += sitzt * (1 - steht) * 0.7 + schlenkert * 0.5;
+  p.kopfRoll += a * 0.42 * (1 - steht);
+  p.kopfNick += 0.12 + b * 0.18 + schlenkert * 0.35;
+  hand(p, 'L', { x: mische(0.92, 0.45, sitzt), y: mische(0.12 + a * 0.05, -0.75, sitzt), z: mische(-0.12, -0.35 * (1 - steht), sitzt) + schlenkert * 0.75, ell: 0.4, auf: 0.4 * (1 - steht) });
+  hand(p, 'R', { x: mische(0.86, 0.45, sitzt), y: mische(-0.32 - a * 0.05, -0.75, sitzt), z: mische(-0.12, -0.35 * (1 - steht), sitzt) + schlenkert * 0.6, ell: 0.4, auf: 0.4 * (1 - steht) });
+  fuss(p, 'L', { x: mische(2.3, 1.2, sitzt), z: mische(-0.05, 0.35 * (1 - steht), sitzt) + schlenkert * 0.5, y: mische(0, 0.3 * (1 - steht), sitzt), dreh: 0.45, knie: 0.3 });
+  fuss(p, 'R', { x: mische(1.9, 1.2, sitzt), z: mische(0.12, 0.1 * (1 - steht), sitzt) + schlenkert * 0.35, y: mische(0.16, 0.3 * (1 - steht), sitzt), dreh: 0.45, knie: 0.3 });
+  const kneift = 1 - stufe(KNEIFT * 0.6, KNEIFT, l.t);
+  lege(p, { sterne: klemme((rest - 0.05) / 0.8, 0, 1), schwindel: 1 - kneift, flau: 1 - kneift, auge: 0.05 + 0.75 * (1 - kneift), lid: 0.4, zorn: mische(-0.7, 0.9, kneift), braue: 0.6 * (1 - kneift), mundBreit: mische(1.15, 0.9, kneift), mundBogen: -0.25, mundAuf: 0.7 * kneift });
 }
 
 /** So lange dauert das Hochziehen an einer Kante. */

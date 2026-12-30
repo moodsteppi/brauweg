@@ -19,13 +19,19 @@ import { DURCHGANG, GARTENWERTE, KANTE, KARTONWERTE, KLETTERN, MENSCH, ROHRWERTE
 export type Vorfall =
   | { art: 'sprung' }
   /** So tief ging es, gemessen von der Absprungfläche; negativ, wenn es hinaufging. */
-  | { art: 'landung'; hoehe: number }
+  | ({ art: 'landung'; hoehe: number } & Aufprall)
   /** Eben in ein Rohr hineingelaufen oder daraus heraus, oder aus der Luft in ein Loch im Boden gefallen: Das braucht keinen Druck und geschieht darum hier. */
   | { art: 'gang'; nr: number; rueck: boolean }
   /** Am anderen Ende eines Durchgangs angekommen. */
   | { art: 'durch'; nr: number }
   /** Eben losgeschlüpft, in dieses Versteck hinein oder heraus. `aussen`: der Ort davor, egal in welche Richtung. */
   | { art: 'schlupf'; ding: number; raus: boolean; aussen: Punkt };
+/** Nur, wenn einer nicht gesprungen ist, sondern flog, weil ihn das Alien schlug oder schleuderte. `wucht`: so schnell war er dabei, in m/s. `wand`: Er prallte im Flug gegen etwas, das dorthin schaut, ein Schritt lang; ohne sie war es der Boden. */
+export interface Aufprall { wucht?: number; wand?: Punkt }
+const rund = (v: number): number => Math.round(v * 100) / 100 + 0;
+/** Was davon über die Leitung geht; bei einem gewöhnlichen Sprung nichts. */
+export const aufprallVon = ({ wucht, wand }: Aufprall): Aufprall =>
+  ({ ...(wucht !== undefined && { wucht: rund(wucht) }), ...(wand && { wand: { x: rund(wand.x), z: rund(wand.z) } }) });
 export interface Schritt { figur: Lauffigur; vorfaelle: Vorfall[] }
 
 /** Diese Figuren führt ein Regelteil, die Bewegung fasst sie nicht an. */
@@ -39,6 +45,8 @@ export const unerreichbar = (f: { zustand: MenschZustand }): boolean => wirdGefu
 const EPS = 1e-6;
 /** Weiter als das bewegt sich nichts am Stück, sonst springt eine schnelle Figur durch die Wand. */
 const STUECK = 0.1;
+/** So schnell (m/s) muss einer auf eine Wand zufliegen, damit es ein Aufprall ist und kein Entlangschrammen. */
+const PRALLT = 3;
 const sprungTempo = (hoehe: number): number => Math.sqrt(2 * MENSCH.schwerkraft * hoehe);
 /** Zählt herunter; der Rest einer Rundung gilt als abgelaufen, sonst dauert alles einen Takt zu lang. */
 const zaehle = (rest: number, dt: number): number => (rest - dt < EPS ? 0 : rest - dt);
@@ -366,9 +374,10 @@ function springe(f: Lauffigur, vorfaelle: Vorfall[]): void {
 
 function gehenUndFallen(f: Lauffigur, lenkung: Punkt, fest: readonly Flaeche[], dt: number, vorfaelle: Vorfall[]): void {
   const tempo = MENSCH.tempo * (f.amBoden && f.y < 0.05 && imWasser(f.x, f.z) ? GARTENWERTE.waten : 1), eigen = { x: lenkung.x * tempo, z: lenkung.z * tempo };
-  let vx = eigen.x, vz = eigen.z;
+  let vx = eigen.x, vz = eigen.z, war = f.tempo;
   if (f.amBoden && f.liegt > 0) {
     const rest = Math.exp(-MENSCH.reibung * dt);
+    war *= rest;
     vx = f.vx; vz = f.vz;
     f.vx *= rest; f.vz *= rest;
   } else if (f.amBoden) {
@@ -399,6 +408,7 @@ function gehenUndFallen(f: Lauffigur, lenkung: Punkt, fest: readonly Flaeche[], 
   }
   f.tempo = Math.min(Math.hypot(f.x - vonX, f.z - vonZ) / dt, Math.hypot(vx, vz));
   if (!f.amBoden && !stand) f.nachsicht = zaehle(f.nachsicht, dt);
+  if (f.liegt > 0) pralle(war, { x: vx, z: vz }, { x: (f.x - vonX) / dt, z: (f.z - vonZ) / dt }, vorfaelle);
 
   const l = Math.hypot(lenkung.x, lenkung.z);
   if (l === 0) return;
@@ -411,6 +421,19 @@ function gehenUndFallen(f: Lauffigur, lenkung: Punkt, fest: readonly Flaeche[], 
   const kante = kanteBei(f, richtung, f.y + MENSCH.stufeLuft, Math.min(f.kanteBis, f.y + KANTE.arme), fest);
   // Wer noch genug Schwung hat, springt einfach hinauf; das ist schneller als hochziehen.
   if (kante && !(f.vy > 0 && f.y + (f.vy * f.vy) / (2 * MENSCH.schwerkraft) >= kante.y)) beginneHochzug(f, kante.nach);
+}
+
+/**
+ * Was einem Geschleuderten an Tempo fehlt, nimmt ihm eine Wand. Er drückt weiter dagegen, bis er daran heruntergefallen ist; gemeldet wird nur der
+ * eine Takt, in dem er den größeren Teil davon verlor. `war`: Tempo im Takt davor, `wollte` und `kam`: Weg in diesem, alles in m/s.
+ */
+function pralle(war: number, wollte: Punkt, kam: Punkt, vorfaelle: Vorfall[]): void {
+  const fx = kam.x - wollte.x, fz = kam.z - wollte.z, l = Math.hypot(fx, fz);
+  if (l < EPS) return;
+  const wand = { x: fx / l, z: fz / l }, wucht = -(wollte.x * wand.x + wollte.z * wand.z), schnell = Math.hypot(wollte.x, wollte.z);
+  // So schnell gleitet er an ihr entlang weiter.
+  const entlang = Math.sqrt(Math.max(0, schnell ** 2 - wucht ** 2)), halb = (schnell - entlang) / 2;
+  if (wucht >= PRALLT && war - Math.hypot(kam.x, kam.z) >= halb && war > entlang + halb) vorfaelle.push({ art: 'landung', hoehe: 0, wucht, wand });
 }
 
 function bleibeAmBoden(f: Lauffigur, fest: readonly Flaeche[]): void {
@@ -439,7 +462,8 @@ function fallen(f: Lauffigur, fest: readonly Flaeche[], h: number, vorfaelle: Vo
   // Über einem Loch geht es einfach weiter hinunter. Wer umgeworfen wurde, bleibt oben und rutscht an den Rand: Ein Schlag soll niemanden vor dem Alien retten.
   const loch = hoehe < 0.05 && f.liegt === 0 ? lochBei(f.x, f.z, DURCHGANG.loch.faellt) : null;
   if (loch) { beginneGang(f, loch.nr, false); vorfaelle.push({ art: 'gang', nr: loch.nr, rueck: false }); return; }
-  vorfaelle.push({ art: 'landung', hoehe: f.absprungY - hoehe });
+  // `tempo` ist noch das vom Takt davor: Wer an der Wand hinunterrutscht, kommt nicht mit der vollen Wucht des Wurfs an.
+  vorfaelle.push({ art: 'landung', hoehe: f.absprungY - hoehe, ...(f.liegt > 0 && { wucht: Math.hypot(f.tempo, f.vy) }) });
   aufBoden(f);
 }
 

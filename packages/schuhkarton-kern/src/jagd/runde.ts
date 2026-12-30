@@ -9,7 +9,7 @@
  * entkommt, `verdeckt` und wohin die Hand soll.
  */
 import { DURCHGAENGE, festmacher } from './arena.js';
-import { Eingabepuffer, menschSchritt, wirdGefuehrt } from './bewegung.js';
+import { aufprallVon, Eingabepuffer, menschSchritt, wirdGefuehrt } from './bewegung.js';
 import { rolleVon } from './protokoll.js';
 import { baueSicht, istVerborgen, istWeg, type Gemerkt } from './sicht.js';
 import type {
@@ -214,7 +214,7 @@ export class Runde {
     for (const v of vorfaelle) {
       const ort = { x: f.x, y: f.y, z: f.z };
       if (v.art === 'sprung') this.melde({ art: 'sprung', mensch: f.id, ...ort });
-      else if (v.art === 'landung') this.melde({ art: 'landung', mensch: f.id, hoehe: Math.max(0, v.hoehe), ...ort });
+      else if (v.art === 'landung') this.melde({ art: 'landung', mensch: f.id, hoehe: Math.max(0, v.hoehe), ...aufprallVon(v), ...ort });
       else if (v.art === 'schlupf') this.melde({ art: 'schlupf', mensch: f.id, ding: v.ding, raus: v.raus, ...v.aussen, y: 0 });
       else if (v.art === 'gang') { f.tutAn = null; f.knack = null; this.melde({ art: 'durchgang', mensch: f.id, durchgang: v.nr, rueck: v.rueck, ...ort }); }
       else if (DURCHGAENGE[v.nr]!.hinaus) this.melde({ art: 'ausbruch', mensch: f.id, durchgang: v.nr, ...ort });

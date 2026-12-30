@@ -1,8 +1,8 @@
 /**
  * Was für Augenblicke auf dem Bild steht: Staub, Splitter und Ringe am Boden. Dazu die Zeichen, mit denen das Alien zielt.
  *
- * Alles hat eine feste Zahl und wird wiederverwendet; ist der Vorrat leer, trifft es das älteste Stück. Vier Zeichenaufrufe höchstens:
- * Wolken, Splitter, Ringe auf dem Boden, Ringe über allem. Was gerade nichts zeigt, zeichnet nicht.
+ * Alles hat eine feste Zahl und wird wiederverwendet; ist der Vorrat leer, trifft es das älteste Stück. Fünf Zeichenaufrufe höchstens:
+ * Wolken, Splitter, Schmauchflecken, Ringe auf dem Boden, Ringe über allem. Was gerade nichts zeigt, zeichnet nicht.
  *
  * Der Staub ist gezeichnet wie der Rest des Hauses: helle Kleckse mit Tintenrand. Wo sich zwei überdecken, verschwindet der Rand dazwischen,
  * und aus vielen wird eine Wolke. Das macht die Tiefe: Der Rand liegt ein Stück hinter seinem Klecks.
@@ -13,6 +13,7 @@ import {
 
 import type { DingArt, Punkt, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 
+import { STERNGELB } from '../../modelle/mensch/benommen';
 import type { Bauart, Modell } from '../../modelle/schnittstellen';
 import { FARBE } from '../../modelle/stil-haus';
 
@@ -103,8 +104,10 @@ export class Ringe {
 
 // ---------------------------------------------------------------- Staub und Splitter
 
-interface Stueck { t: number; dauer: number; ort: Vector3; weg: Vector3; gross: number; dreh: number; wirbel: number; achse: Vector3; form: Vector3 }
-const leer = (): Stueck => ({ t: 1, dauer: 1, ort: new Vector3(), weg: new Vector3(), gross: 1, dreh: 0, wirbel: 0, achse: new Vector3(0, 1, 0), form: new Vector3(1, 1, 1) });
+/** Was eines der flachen Bilder zeigt, die immer zur Kamera schauen: Staub, ein Sternchen, oder den Zackenstern eines Aufpralls. */
+const WOLKE = 0, STERN = 1, ZACKEN = 2;
+interface Stueck { t: number; dauer: number; ort: Vector3; weg: Vector3; gross: number; dreh: number; wirbel: number; achse: Vector3; form: Vector3; bild: number }
+const leer = (): Stueck => ({ t: 1, dauer: 1, ort: new Vector3(), weg: new Vector3(), gross: 1, dreh: 0, wirbel: 0, achse: new Vector3(0, 1, 0), form: new Vector3(1, 1, 1), bild: WOLKE });
 
 /** Aus welchem Papier ein Ding war: Daraus sind auch seine Splitter. */
 const SPLITTER: Record<DingArt, readonly string[]> = {
@@ -122,9 +125,15 @@ const GERASCHEL: Partial<Record<DingArt, number>> = { busch: 9, papier: 7, zeitu
 
 /** Ein Schlag: wo, wie weit seine Welle reicht, und was dabei zu Bruch ging. */
 export interface Einschlag { ort: Punkt3; umkreis: number; bruch: readonly DingArt[] }
+/** Ein Mensch kommt auf, den das Alien geschleudert hat. `wucht`: 1 = so weit es werfen kann. `wand`: Er prallt an etwas, das dorthin schaut. `ruhig`: ohne den hellen Zackenstern. */
+export interface Aufprallbild { ort: Punkt3; wucht: number; wand?: Punkt | undefined; ruhig?: boolean }
 
 export interface Wirkungsmodell extends Modell {
   einschlag(e: Einschlag): void;
+  /** Druckwelle, Staub, Splitter und Sternchen; auf dem Boden bleibt für ein paar Sekunden ein Fleck. */
+  aufprall(a: Aufprallbild): void;
+  /** Er rutscht noch: ein Wölkchen hinter ihm. Je Aufruf eines. */
+  fahne(ort: Punkt3, tempo: number): void;
   /** Ein Fuß oder ein schweres Möbel setzt auf. `staerke` 0 bis 1. `klein`: So viel kleiner sind die Wölkchen, wenn die Kamera dicht davor steht. */
   staub(ort: Punkt3, staerke: number, klein?: number): void;
   /** Jemand schlüpft hier in ein Ding dieser Art oder heraus: Aus dem Busch fliegen Blätter, aus dem Haufen Papier. Von Möbeln löst sich nichts. */
@@ -142,30 +151,57 @@ function zufallsfolge(start: number): (a?: number, b?: number) => number {
 }
 
 const WELLE = { dauer: 0.5, zweite: 0.09 } as const;
+/** So weit (m) reicht die Druckwelle eines Aufpralls, schwach und mit voller Wucht. */
+const PRALLWELLE = [1.3, 3.8] as const;
+/** So viele Schmauchflecken gibt es zugleich, und so lange (s) sieht man einen; auf den letzten zwei Fünfteln verblasst er. */
+const FLECKEN = 6, FLECK = { dauer: 6, ab: 0.6 } as const;
+/** So hoch über dem Boden liegt einer: unter den Ringen, über Teppich und Spuren. */
+const FLECKHOEHE = 0.045;
 
 export function baueWirkung({ guete }: Bauart): Wirkungsmodell {
-  const fein = guete === 'hoch', WOLKEN = fein ? 64 : 36, STUECKE = fein ? 56 : 30;
+  const fein = guete === 'hoch', WOLKEN = fein ? 80 : 52, STUECKE = fein ? 56 : 34;
   const gruppe = new Group(), zufall = zufallsfolge(977);
   gruppe.name = 'wirkung';
 
   const stoffWolke = new ShaderMaterial({
     vertexShader: /* glsl */ `
-      varying vec2 vOrt; varying vec3 vFarbe; varying float vTief;
+      attribute vec2 aBild; // was es zeigt, und wie weit es gedreht ist
+      varying vec2 vOrt; varying vec3 vFarbe; varying float vTief; varying float vBild;
       void main() {
         vec4 mitte = modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
-        float gross = length(instanceMatrix[0].xyz);
-        vOrt = position.xy; vFarbe = instanceColor;
-        mitte.xy += position.xy * gross;
+        float gross = length(instanceMatrix[0].xyz), c = cos(aBild.y), s = sin(aBild.y);
+        vOrt = position.xy; vFarbe = instanceColor; vBild = aBild.x;
+        // Der Zackenstern steckte halb im Boden: Er rückt auf die Kamera zu, bis er davor ist.
+        if (aBild.x > 1.5) mitte.xyz *= 1.0 - min(0.5, gross * 0.9 / length(mitte.xyz));
+        mitte.xy += mat2(c, s, -s, c) * position.xy * gross;
         gl_Position = projectionMatrix * mitte;
         // So weit rückt der Tintenrand nach hinten, umgerechnet in Tiefe des Bilds.
         vec4 fern = projectionMatrix * (mitte - vec4(0.0, 0.0, gross * 1.8, 0.0));
         vTief = (fern.z / fern.w - gl_Position.z / gl_Position.w) * 0.5;
       }`,
     fragmentShader: /* glsl */ `
-      varying vec2 vOrt; varying vec3 vFarbe; varying float vTief;
+      varying vec2 vOrt; varying vec3 vFarbe; varying float vTief; varying float vBild;
+      // Wie weit der Rand eines Sterns in dieser Richtung ist: zwischen Spitze und Kerbe gerade, wie mit der Schere geschnitten.
+      float zacke(float w, float n, float kerbe) {
+        float a = 3.1415927 / n, d = abs(mod(w, 2.0 * a) - a), k = a - d;
+        // Gerade von der Spitze (1, 0) zur Kerbe (kerbe, a).
+        vec2 q = kerbe * vec2(cos(a), sin(a)), e = q - vec2(1.0, 0.0);
+        return e.y / (e.y * cos(k) - e.x * sin(k));
+      }
       void main() {
         float r = length(vOrt);
         if (r > 1.0) discard;
+        if (vBild > 0.5) {
+          float w = atan(vOrt.x, vOrt.y) + 6.2831853, stern = vBild < 1.5 ? 1.0 : 0.0;
+          float weit = stern > 0.5 ? zacke(w, 5.0, 0.5) * 0.94 : zacke(w, 11.0, 0.62) * (0.82 + 0.17 * sin(w * 4.0 + 1.0)), k = fwidth(r);
+          if (r > weit) discard;
+          float rand = step(weit - clamp(2.4 * k, 0.05, 0.24), r);
+          vec3 ton = stern > 0.5 ? vFarbe : mix(vec3(1.0), vFarbe, step(weit * 0.6, r));
+          gl_FragColor = vec4(mix(ton, vec3(0.026, 0.023, 0.032), rand), 1.0);
+          gl_FragDepth = gl_FragCoord.z;
+          #include <colorspace_fragment>
+          return;
+        }
         // Überall gleich dünn, wie die Linien am Haus; an kleinen Wölkchen entsprechend schmaler.
         float rand = step(1.0 - clamp(2.0 * fwidth(r), 0.03, 0.2), r);
         // Unten ein Schattenbogen, sonst wären es Pappscheiben.
@@ -186,21 +222,69 @@ export function baueWirkung({ guete }: Bauart): Wirkungsmodell {
     n.visible = false;
     gruppe.add(n);
   }
-  const boden = new Ringe(6, false);
+  const bilder = new InstancedBufferAttribute(new Float32Array(WOLKEN * 2), 2).setUsage(DynamicDrawUsage);
+  wolken.geometry.setAttribute('aBild', bilder);
+  const boden = new Ringe(10, false);
   gruppe.add(boden.netz);
+
+  // Schmauch mit Rissen, gemalt statt gebaut: Er liegt flach da, und nach ein paar Sekunden ist er fort.
+  const stoffFleck = new ShaderMaterial({
+    transparent: true, depthWrite: false,
+    vertexShader: /* glsl */ `
+      attribute vec3 aFleck; varying vec3 vFleck; varying vec2 vOrt;
+      void main() { vFleck = aFleck; vOrt = position.xz; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }`,
+    fragmentShader: /* glsl */ `
+      varying vec3 vFleck; varying vec2 vOrt; // vFleck: wie sehr er noch da ist, welcher es ist, wie weit er schon gewachsen ist
+      void main() {
+        float r = length(vOrt) / max(0.01, vFleck.z), w = atan(vOrt.x, vOrt.y), s = vFleck.y;
+        float rand = 0.46 + 0.06 * sin(w * 3.0 + s) + 0.05 * sin(w * 7.0 - s * 2.0) + 0.03 * sin(w * 13.0 + s * 5.0), k = fwidth(r) + 1e-4;
+        float russ = smoothstep(rand + k, rand - k, r) * 0.34 + smoothstep(rand * 0.62 + k, rand * 0.62 - k, r) * 0.22;
+        // Neun Risse, jeder anders lang und mit einem Knick.
+        float n = w / 6.2831853 * 9.0 + s, nr = floor(n), lang = 0.62 + 0.36 * fract(sin(nr * 12.9 + s * 3.7) * 43758.5);
+        float quer = abs(fract(n) - 0.5 + 0.13 * sin(r * 9.0 + nr * 2.0)) * r * 0.7, breit = 0.035 * (1.0 - r / lang);
+        float riss = r > 0.12 && r < lang ? smoothstep(breit + k, breit - k, quer) : 0.0;
+        float da = max(russ, riss * 0.85) * vFleck.x;
+        if (da < 0.01) discard;
+        gl_FragColor = vec4(0.026, 0.023, 0.032, da);
+        #include <colorspace_fragment>
+      }`,
+  });
+  const flecken = new InstancedMesh(new PlaneGeometry(2, 2).rotateX(-Math.PI / 2), stoffFleck, FLECKEN), fleckart = new InstancedBufferAttribute(new Float32Array(FLECKEN * 3), 3).setUsage(DynamicDrawUsage);
+  flecken.geometry.setAttribute('aFleck', fleckart);
+  flecken.frustumCulled = false;
+  flecken.renderOrder = -2;
+  flecken.visible = false;
+  gruppe.add(flecken);
+  const gefleckt = Array.from({ length: FLECKEN }, () => ({ t: Infinity }));
+  let naechsterFleck = 0;
 
   const staubt = Array.from({ length: WOLKEN }, leer), fliegt = Array.from({ length: STUECKE }, leer);
   let naechsteWolke = 0, naechstesStueck = 0;
-  const wellen: { t: number; ort: Punkt3; umkreis: number }[] = [];
+  const wellen: { t: number; ort: Punkt3; umkreis: number; wand?: Punkt | undefined }[] = [];
   const m = new Matrix4(), q = new Quaternion(), v = new Vector3();
 
   function wolke(ort: Punkt3, winkel: number, abstand: number, tempo: number, hoch: number, gross: number, dauer: number, ton: string): void {
     const i = naechsteWolke++ % WOLKEN, s = staubt[i]!;
-    Object.assign(s, { t: 0, dauer, gross });
+    Object.assign(s, { t: 0, dauer, gross, bild: WOLKE, dreh: 0, wirbel: 0 });
     s.ort.set(ort.x + Math.sin(winkel) * abstand, ort.y + gross * 0.35, ort.z + Math.cos(winkel) * abstand);
     s.weg.set(Math.sin(winkel) * tempo, hoch, Math.cos(winkel) * tempo);
     wolken.setColorAt(i, farbe.set(ton));
     wolken.instanceColor!.needsUpdate = true;
+  }
+  function sternchen(ort: Punkt3, hin: Vector3, gross: number, dauer: number, ton: string, bild = STERN): void {
+    const i = naechsteWolke++ % WOLKEN, s = staubt[i]!;
+    Object.assign(s, { t: 0, dauer, gross, bild, dreh: zufall(0, 6), wirbel: bild === STERN ? zufall(-9, 9) : 0 });
+    s.ort.set(ort.x, ort.y, ort.z);
+    s.weg.copy(hin);
+    wolken.setColorAt(i, farbe.set(ton));
+    wolken.instanceColor!.needsUpdate = true;
+  }
+  function schmauch({ x, y, z }: Punkt3, gross: number): void {
+    const i = naechsterFleck++ % FLECKEN;
+    gefleckt[i]!.t = 0;
+    fleckart.setY(i, zufall(0, 6));
+    flecken.setMatrixAt(i, m.makeRotationY(zufall(0, 6)).scale(v.set(gross, 1, gross)).setPosition(x, y + FLECKHOEHE, z));
+    flecken.instanceMatrix.needsUpdate = true;
   }
   /** `wucht`: 1 = ein Faustschlag. */
   function stueck(ort: Punkt3, ton: string, gross: number, wucht = 1): void {
@@ -220,6 +304,18 @@ export function baueWirkung({ guete }: Bauart): Wirkungsmodell {
     staubt.forEach((s, i) => {
       if (s.t >= 1) { wolken.setMatrixAt(i, m.makeScale(0, 0, 0)); return; }
       s.t = Math.min(1, s.t + dt / s.dauer);
+      s.dreh += s.wirbel * dt;
+      bilder.setXY(i, s.bild, s.dreh);
+      if (s.bild !== WOLKE) {
+        // Sternchen fliegen im Bogen und platzen am Ende weg; der Zackenstern steht, wo er ist.
+        s.weg.multiplyScalar(Math.exp(-1.6 * dt));
+        if (s.bild === STERN) s.weg.y -= FALLEN * 0.7 * dt;
+        s.ort.addScaledVector(s.weg, dt);
+        const r = s.gross * (s.bild === STERN ? Math.min(1, 0.3 + s.t * 7) * Math.sqrt(1 - s.t ** 5) : (0.5 + 0.5 * Math.min(1, s.t * 3)) * (s.t > 0.7 ? 1 - (s.t - 0.7) / 0.3 : 1));
+        wolken.setMatrixAt(i, m.makeScale(r, r, r).setPosition(s.ort));
+        da = true;
+        return;
+      }
       s.weg.multiplyScalar(Math.exp(-5.5 * dt));
       s.ort.addScaledVector(s.weg, dt);
       s.ort.y += 0.5 * dt;
@@ -229,7 +325,7 @@ export function baueWirkung({ guete }: Bauart): Wirkungsmodell {
       da = true;
     });
     wolken.visible = da;
-    wolken.instanceMatrix.needsUpdate = true;
+    wolken.instanceMatrix.needsUpdate = bilder.needsUpdate = true;
   }
   function stelleSplitter(dt: number): void {
     let da = false;
@@ -252,6 +348,18 @@ export function baueWirkung({ guete }: Bauart): Wirkungsmodell {
     splitter.visible = da;
     splitter.instanceMatrix.needsUpdate = true;
   }
+  function stelleFlecken(dt: number): void {
+    let da = false;
+    gefleckt.forEach((s, i) => {
+      s.t += dt;
+      const t = s.t / FLECK.dauer;
+      fleckart.setX(i, t < 1 ? 1 - Math.max(0, t - FLECK.ab) / (1 - FLECK.ab) : 0);
+      fleckart.setZ(i, Math.min(1, 0.4 + s.t * 7));
+      da ||= t < 1;
+    });
+    flecken.visible = da;
+    fleckart.needsUpdate = true;
+  }
   function stelleWellen(dt: number): void {
     boden.beginne();
     for (let i = wellen.length - 1; i >= 0; i--) {
@@ -263,7 +371,7 @@ export function baueWirkung({ guete }: Bauart): Wirkungsmodell {
         const t = (w.t - spaeter) / WELLE.dauer;
         if (t <= 0 || t >= 1) continue;
         const { x, y, z } = w.ort;
-        boden.ring({ x, y: y + 0.07, z, radius: Math.max(0.5, w.umkreis * (1 - (1 - t) ** 3)), dick: dick * (1 - 0.6 * t), farbe: FARBE.weiss, deckung: deckung * (1 - t ** 3) });
+        boden.ring({ x, y: w.wand ? y : y + 0.07, z, ...(w.wand && { wand: w.wand }), radius: Math.max(0.5, w.umkreis * (1 - (1 - t) ** 3)), dick: dick * (1 - 0.6 * t), farbe: FARBE.weiss, deckung: deckung * (1 - t ** 3) });
       }
     }
     boden.fertig();
@@ -284,6 +392,33 @@ export function baueWirkung({ guete }: Bauart): Wirkungsmodell {
         stueck(ort, toene[Math.floor(zufall(0, toene.length))]!, arten ? zufall(0.3, 0.75) : zufall(0.16, 0.34));
       }
     },
+    aufprall({ ort, wucht: k, wand, ruhig }) {
+      const weit = PRALLWELLE[0] + (PRALLWELLE[1] - PRALLWELLE[0]) * k, z = (von: number, bis: number): number => von + (bis - von) * k;
+      // An der Wand liegt die Stelle einen Körper weit von ihm weg, und der Staub fällt an ihr herunter.
+      const da = wand ? { x: ort.x - wand.x * 0.3, y: ort.y + 0.5, z: ort.z - wand.z * 0.3 } : ort;
+      wellen.push({ t: 0, ort: wand ? { x: da.x + wand.x * 0.12, y: da.y, z: da.z + wand.z * 0.12 } : { ...ort }, umkreis: wand ? weit * 0.6 : weit, wand });
+      if (!wand && k > 0.15) schmauch(ort, ort.y > 0.05 ? Math.min(0.8, z(0.5, 1.7)) : z(0.5, 1.7));
+      const n = Math.round((fein ? 20 : 13) * (0.45 + 0.55 * k)), nachAussen = wand ? Math.atan2(wand.x, wand.z) : 0;
+      // Der Staub rollt als Kranz nach außen, an der Wand nur zu der Seite, die frei ist; in der Mitte steigt er auf.
+      for (let i = 0; i < n; i++) {
+        const w = wand ? nachAussen + ((i + 0.5) / n - 0.5) * 2.9 : ((i + zufall(-0.3, 0.3)) / n) * Math.PI * 2;
+        wolke(da, w, z(0.25, 0.7), z(4.5, 11) * zufall(0.75, 1.2), wand ? zufall(-2.5, 1.5) : zufall(0.5, 1.8), z(0.22, 0.5) * zufall(0.7, 1.25), z(0.5, 0.9) * zufall(0.8, 1.15), i % 3 ? FARBE.papier : FARBE.creme);
+      }
+      // Dicht beieinander und jede etwas höher als die vorige: So wird daraus eine quellende Säule und keine Handvoll Bälle.
+      const saeule = Math.round((fein ? 14 : 9) * k);
+      for (let i = 0; i < saeule; i++) wolke(da, i * 2.4, zufall(0.05, 0.3), zufall(0.5, 1.5), (1 + (6.5 * i) / saeule) * (0.55 + 0.45 * k), zufall(0.24, 0.42) * z(0.8, 1.1), zufall(0.55, 0.85), i % 3 ? FARBE.papier : FARBE.creme);
+      const toene = [FARBE.papier, FARBE.holz, FARBE.weiss, FARBE.holzTief, FARBE.pappeHell];
+      for (let i = 0; i < Math.round((fein ? 16 : 10) * (0.25 + 0.75 * k)); i++) stueck(da, toene[i % toene.length]!, zufall(0.12, 0.3) * z(0.7, 1.25), z(0.3, 0.75));
+      for (let i = 0; i < Math.round(z(3, fein ? 9 : 7)); i++) {
+        const w = wand ? nachAussen + zufall(-1.2, 1.2) : zufall(0, Math.PI * 2), schnell = zufall(2, 4.5) * z(0.7, 1.3);
+        sternchen({ x: da.x, y: da.y + 0.25, z: da.z }, v.set(Math.sin(w) * schnell, zufall(3, 6.5) * z(0.75, 1.15), Math.cos(w) * schnell), zufall(0.17, 0.3) * z(0.8, 1.15), zufall(0.6, 1), i % 3 ? STERNGELB : FARBE.weiss);
+      }
+      if (!ruhig && k > 0.1) sternchen({ x: da.x, y: da.y + 0.3, z: da.z }, v.set(0, 0, 0), z(0.6, 1.9), 0.17, STERNGELB, ZACKEN);
+    },
+    fahne(ort, tempo) {
+      const k = Math.min(1, tempo / 9);
+      wolke(ort, zufall(0, 6.3), zufall(0, 0.2), zufall(0.4, 1.2), zufall(0.4, 1.1), zufall(0.2, 0.34) * (0.6 + 0.6 * k), zufall(0.35, 0.6), zufall() < 0.6 ? FARBE.papier : FARBE.creme);
+    },
     geraschel({ x, z }, art) {
       const toene = SPLITTER[art], n = Math.round((GERASCHEL[art] ?? 0) * (fein ? 1 : 0.6));
       for (let i = 0; i < n; i++) stueck({ x, y: 0.5, z }, toene[i % toene.length]!, zufall(0.14, 0.26), 0.3);
@@ -298,11 +433,13 @@ export function baueWirkung({ guete }: Bauart): Wirkungsmodell {
     neu() {
       wellen.length = 0;
       for (const s of [...staubt, ...fliegt]) s.t = 1;
+      for (const s of gefleckt) s.t = Infinity;
     },
-    aktualisieren(dt) { stelleStaub(dt); stelleSplitter(dt); stelleWellen(dt); },
+    aktualisieren(dt) { stelleStaub(dt); stelleSplitter(dt); stelleFlecken(dt); stelleWellen(dt); },
     entsorgen() {
-      for (const n of [wolken, splitter]) { n.geometry.dispose(); n.dispose(); }
+      for (const n of [wolken, splitter, flecken]) { n.geometry.dispose(); n.dispose(); }
       stoffWolke.dispose();
+      stoffFleck.dispose();
       stoffSplitter.dispose();
       boden.entsorgen();
       gruppe.removeFromParent();
