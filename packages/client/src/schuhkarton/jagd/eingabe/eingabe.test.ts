@@ -5,6 +5,7 @@ import { menschSchritt, neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bew
 import { DT, MENSCH } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { alienEingabe, alienStick, TIPP_MS, TIPP_PX, type AlienEingabe, type Zeiger } from './alien';
+import { DANEBEN } from './daneben';
 import { DREHSEITE, laufAb, menschEingabe, menschZeigt, type MenschEingabe, type MenschZeigt } from './mensch';
 import { LEISE } from './stick';
 
@@ -380,4 +381,55 @@ describe('Alien mit dem Finger', () => {
     zeiger('pointermove', 1, 340, 200); zeiger('pointerup', 1, 340, 200);
     expect(stand).toBeNull(); expect(getan).toEqual([]);
   });
+});
+
+describe('Alien tippt knapp neben die Knöpfe', () => {
+  let e: AlienEingabe, getan: string[], mensch: Zeiger | null;
+  /** Der Viererblock wie im Spiel quer, mit einem Streifen neben der Kamera rechts davon: großer Knopf in der Ecke, darüber Horchen, links Schlag. */
+  const BLOCK = { greifen: [700, 294, 92], horchen: [709, 208, 74], schlag: [614, 303, 74], uebersicht: [623, 217, 56] } as const;
+  const start = (art: typeof alienStick | typeof alienEingabe): void => {
+    getan = []; mensch = null;
+    const knoepfe = document.createElement('div'); knoepfe.className = 'skj-hand'; document.body.append(knoepfe);
+    for (const [name, [left, top, weit]] of Object.entries(BLOCK)) {
+      const knopf = document.createElement('button');
+      knopf.getBoundingClientRect = () => ({ left, top, right: left + weit, bottom: top + weit, width: weit, height: weit }) as DOMRect;
+      knopf.addEventListener('pointerdown', () => getan.push(name)); knoepfe.append(knopf);
+    }
+    e = art(flaeche, {
+      zeiger: (z: Zeiger | null) => { if (z) getan.push(`führt ${z.x} ${z.y}`); }, greife: (z) => getan.push(`greift ${z.x} ${z.y}`), schlage: () => getan.push('schlägt'),
+      aufMensch: (z) => mensch !== null && Math.hypot(z.x - mensch.x, z.y - mensch.y) < 40, uebersicht: () => getan.push('Haus'),
+    });
+  };
+  const tippe = (x: number, y: number, mehr: Partial<PointerEvent> = {}): string[] => { getan = []; zeiger('pointerdown', 5, x, y, mehr); zeiger('pointermove', 5, x + 2, y, mehr); zeiger('pointerup', 5, x + 2, y, mehr); return getan; };
+  afterEach(() => e.entsorgen());
+
+  it.each([['Finger', alienEingabe], ['Stick', alienStick]] as const)('mit %s: Lücke, Ecke und der Streifen am Rand drücken den nächsten Knopf, und die Hand bleibt, wo sie ist', (_, art) => {
+    start(art);
+    expect(tippe(840, 388)).toEqual(['greifen']);
+    expect(tippe(815, 330)).toEqual(['greifen']);
+    expect(tippe(694, 330)).toEqual(['greifen']);
+    expect(tippe(604, 340)).toEqual(['schlag']);
+    expect(tippe(830, 240)).toEqual(['horchen']);
+    expect(tippe(650, 200)).toEqual(['uebersicht']);
+  });
+  it('weiter weg gilt der Tipp dem Haus, mit dem Stick erst ein Stück später', () => {
+    const x = BLOCK.schlag[0] - (DANEBEN.finger + DANEBEN.stick) / 2;
+    start(alienEingabe); expect(tippe(x, 340)).toContain(`greift ${x} 340`); e.entsorgen(); document.querySelector('.skj-hand')!.remove();
+    start(alienStick); expect(tippe(x, 340)).toEqual(['schlag']); expect(tippe(BLOCK.schlag[0] - DANEBEN.stick - 5, 340)).toEqual([`greift ${BLOCK.schlag[0] - DANEBEN.stick - 5} 340`]);
+  });
+  it('steht dort jemand, wird er gepackt, und die Maus trifft genau, wohin sie zeigt', () => {
+    start(alienStick); mensch = { x: 690, y: 200 };
+    expect(tippe(690, 205)).toEqual(['greift 690 205']);
+    mensch = null; getan = []; zeiger('pointerdown', 1, 694, 330, { pointerType: 'mouse', buttons: 1 }); expect(getan).toEqual(['greift 694 330']);
+  });
+  it('führt schon ein Finger, stört der zweite neben dem Knopf ihn nicht und zoomt nicht', () => {
+    start(alienEingabe); zeiger('pointerdown', 1, 300, 200);
+    expect(tippe(694, 330)).toEqual(['greifen']);
+    getan = []; zeiger('pointermove', 1, 320, 200); expect(getan).toEqual(['führt 320 200']);
+  });
+  it('der linke Daumen bekommt immer den Stick, auch dicht neben dem Block', () => {
+    start(alienStick); flaeche.getBoundingClientRect = () => ({ left: 0, top: 0, width: 1240, height: 390 }) as DOMRect;
+    zeiger('pointerdown', 1, 600, 340); zeiger('pointermove', 1, 500, 340); expect(getan).toEqual([]); expect(e.richtung().rechts).toBeLessThan(0);
+  });
+  it('gesperrt drückt daneben nichts', () => { start(alienStick); e.sperren(true); expect(tippe(694, 330)).toEqual([]); });
 });

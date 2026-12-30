@@ -8,11 +8,12 @@
  * `alienStick`, wie ein Mensch läuft. Handy: Der linke Daumen schiebt die Hand mit dem Stick. Ein Tipp, gleich wo, greift weiterhin dort.
  *   PC: WASD oder Pfeile schieben sie, mit Umschalt langsam; die Maus führt nicht, klickt aber wie sonst.
  *
- * Alles mit einem Knopf gehört der Anzeige.
+ * Alles mit einem Knopf gehört der Anzeige. Auch ein Tipp knapp daneben, wenn dort niemand steht (daneben.ts).
  *
  * Weitergegeben wird die Stelle auf dem Bildschirm, nicht der Punkt im Haus: Die Kamera fährt der Hand nach, und unter
  * einem ruhenden Finger liegt im nächsten Bild ein anderer Ort. Den rechnet die Szene je Bild.
  */
+import { DANEBEN, druckDaneben } from './daneben';
 import { baueStick, type Richtung } from './stick';
 
 /** Ein Tipp ist kürzer und wandert weniger als das. Alles andere ist Ziehen und greift nie. */
@@ -59,6 +60,7 @@ export function alienEingabe(flaeche: HTMLElement, z: AlienZiele): AlienEingabe 
     try { flaeche.setPointerCapture(e.pointerId); } catch { /* Der Finger ist schon wieder weg. */ }
     const ort = stelle(e);
     if (e.pointerType === 'mouse') { z.zeiger(ort); mausTaste(e); return; }
+    if (!z.aufMensch(ort) && druckDaneben(flaeche, e, ort, DANEBEN.finger)) return;
     finger.set(e.pointerId, ort);
     if (finger.size > 1) { nurZoom = true; abstand = weite(); lassLos(); return; }
     nurZoom = false;
@@ -125,6 +127,7 @@ export function alienStick(flaeche: HTMLElement, z: Omit<AlienZiele, 'zeiger'>):
     if (e.pointerType === 'mouse') { mausTaste(e); return; }
     try { flaeche.setPointerCapture(e.pointerId); } catch { /* Der Finger ist schon wieder weg. */ }
     const r = flaeche.getBoundingClientRect(), ort = { x: e.clientX, y: e.clientY }, schiebt = !stick.liegt && ort.x - r.left < r.width * 0.5;
+    if (!schiebt && !z.aufMensch(ort) && druckDaneben(flaeche, e, ort, DANEBEN.stick)) return;
     if (schiebt) stick.beginne(e);
     // Unter dem linken Daumen steht oft zufällig jemand. Der greift deshalb erst, wenn er nur getippt hat.
     if (!schiebt && z.aufMensch(ort)) z.greife(ort); else tipps.set(e.pointerId, { ...ort, um: e.timeStamp });

@@ -881,7 +881,7 @@ Grenze ist der Sinn der Anzeige. Alles gilt hochkant wie quer, auch die Minispie
 | Knackspiel | auf der Karte tippen, ziehen oder halten; „Abbrechen“ darüber | Leertaste, Pfeile, Maus; Q bricht ab | A, linker Stick oder Steuerkreuz; B bricht ab |
 | Alien führt die Hand, mit **Finger** (voreingestellt) | Finger ziehen, die Hand liegt genau darunter und ist durchsichtig | Maus, oder WASD und Pfeile (Umschalt: langsam) | linker Stick (LT: langsam) |
 | … mit **Stick** (nur am Handy zu wählen) | linker Daumen schiebt sie, wie ein Mensch läuft; getippt wird, wie sonst auch, irgendwo | – | – |
-| Alien greift, hebt, weht weg, stellt ab, repariert | dorthin tippen, oder großer Knopf (greift dort, wo die Hand ist) | linke Maustaste oder E | A oder RT |
+| Alien greift, hebt, weht weg, stellt ab, repariert | dorthin tippen, oder großer Knopf (greift dort, wo die Hand ist). Knapp neben einem Knopf zählt der Tipp für den nächsten, außer dort steht jemand (`eingabe/daneben.ts`) | linke Maustaste oder E | A oder RT |
 | Alien haut auf den Boden, mit jemandem in der Hand wirft es ihn | Knopf „Schlag“ oder „Werfen“, die Hand bleibt dabei unter dem anderen Finger | rechte Maustaste oder Leertaste | X |
 | Alien horcht | Knopf „Horchen“ | Q | Y |
 | Alien sieht das ganze Haus | kleiner Knopf oder, wenn der Finger führt, zwei Finger zusammen | M, 1 oder Mausrad | B |
