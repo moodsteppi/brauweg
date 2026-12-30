@@ -32,7 +32,7 @@ export const KLANGNAMEN = [
   'sprung', 'landung', 'versteck_laub', 'versteck_papier', 'versteck_pappe', 'versteck_stoff', 'versteck_tasse', 'versteck_moebel', 'bekleckst', 'ausbruch', 'entkommen', 'endspurt',
   'sieg_mensch', 'niederlage_mensch', 'sieg_alien', 'niederlage_alien', 'unentschieden',
   'panne_kessel', 'panne_fliege', 'panne_suppe', 'panne_kabel', 'panne_socken',
-  'panne_rohr', 'panne_teller', 'panne_katze', 'panne_muell', 'panne_buecher', 'panne_lampe', 'panne_schalter', 'panne_fernseher', 'kessel_pfeift', 'fernseher_laeuft', 'behoben',
+  'panne_rohr', 'panne_teller', 'panne_katze', 'panne_muell', 'panne_buecher', 'panne_lampe', 'panne_schalter', 'panne_fernseher', 'kessel_pfeift', 'fernseher_laeuft', 'behoben', 'flitzer_faehrt',
   'alien_geht', 'alien_kommt', 'alien_da', 'alien_schritt', 'alien_geist', 'alien_schritt_selbst',
   'spiel_gut', 'spiel_fehler', 'spiel_geschafft',
   ...SCHRITTNAMEN, ...BILDNAMEN, ...KRACHNAMEN, ...FILMNAMEN,
@@ -643,6 +643,17 @@ export const KLAENGE: Record<Klangname, Klang> = {
       return [
         { quelle: 'sine', ab: 0, dauer: 2, laut: 0.8, hoehe: beben([[0, PFIFF], [2, PFIFF]], 11, 0.012), huelle },
         { quelle: 'rauschen', ab: 0, dauer: 2, laut: 0.7, huelle, filter: { art: 'bandpass', q: 0.8, bahn: [[0, 4200], [2, 4200]] } },
+      ];
+    },
+  },
+  flitzer_faehrt: {
+    stufe: 'leise', wichtig: 2, pause: 1.12,
+    // Solange er fährt: Das Federwerk schnurrt gleichmäßig, die Räder rattern über die Dielen.
+    baue: (r) => {
+      const huelle: Bahn = [[0, 0], [0.06, 1], [1.12, 1], [1.2, 0]], raeder: Bahn = Array.from({ length: 34 }, (_, i): [number, number] => [i * 0.035, i % 2 ? 0.15 : 0.6 + r() * 0.4]);
+      return [
+        { quelle: 'sawtooth', ab: 0, dauer: 1.2, laut: 0.9, hoehe: beben([[0, 205], [1.2, 205]], 21, 0.03), huelle, filter: { art: 'bandpass', q: 0.9, bahn: [[0, 1100], [1.2, 1100]] } },
+        { quelle: 'rauschen', ab: 0, dauer: 1.2, laut: 0.6, huelle: [[0, 0], ...raeder.slice(1), [1.2, 0]], filter: { art: 'bandpass', q: 1.2, bahn: [[0, 1700], [1.2, 1700]] } },
       ];
     },
   },

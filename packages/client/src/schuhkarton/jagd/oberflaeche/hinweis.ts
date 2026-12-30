@@ -74,6 +74,8 @@ export interface Seit {
   vernagelt: number;
   /** Seit wann man, wieder draußen, zum ersten Mal etwas sabotieren konnte. */
   streichSeit: number | null;
+  /** Seit wann man zum ersten Mal im Flitzer sitzt. */
+  flitzerSeit: number | null;
   /** Seit wann man nur noch zuschaut. */
   zuschautSeit: number | null;
   /** Zeit der letzten Sicht: Springt sie zurück, hat eine neue Runde begonnen. */
@@ -146,13 +148,14 @@ export function merke(vorher: Seit | null, sicht: Sicht): Seit {
     fund: fund ?? alt?.fund ?? null,
     vernagelt: (alt?.vernagelt ?? 0) + (fund?.art === 'vernagelt' ? 1 : 0),
     streichSeit: alt?.streichSeit ?? (f && !imKasten && streicheAus(sicht).some((s) => s.bereit) ? zeit : null),
+    flitzerSeit: alt?.flitzerSeit ?? (f?.zustand === 'faehrt' ? zeit : null),
     zuschautSeit: ich.mensch !== null && !f ? alt?.zuschautSeit ?? zeit : null,
     zuletzt: zeit,
   };
 }
 
 /** So lange stehen die kurzen Hinweise (Sekunden). */
-export const KURZ = { zuschauen: 9, karton: 5, insLoch: 3, kreis: 4, istWeg: 2.5, endspurt: 4, ziel: 6, panne: 4, wahl: 6, suchen: 5, gehoert: 2.5, unten: 5, garten: 4, ausbruch: 4, laut: 2.5, fund: 4, streich: 6 } as const;
+export const KURZ = { zuschauen: 9, karton: 5, insLoch: 3, kreis: 4, istWeg: 2.5, endspurt: 4, ziel: 6, panne: 4, wahl: 6, suchen: 5, gehoert: 2.5, unten: 5, garten: 4, ausbruch: 4, laut: 2.5, fund: 4, streich: 6, flitzer: 4 } as const;
 /** Hebt oder pustet die Hand so nah etwas weg, ist es das eigene Versteck. */
 const MEIN_VERSTECK = 2.4;
 /** So viele Sekunden im Schuhkarton, dann steht da, dass es auch eine Leiter gibt. */
@@ -218,17 +221,20 @@ export function hinweisMensch(sicht: Sicht, ich: MenschSicht | null, tat: Tat | 
   // Dort holt einen niemand; was das Alien gerade tut, zählt erst draußen wieder.
   if (nochImKarton(ich)) return tat.art === 'ziehen' ? (seit.kartons <= ERKLAERT ? ruhig('sprossen') : null) : kartonsatz(sicht, ich, tat, seit);
 
-  if (aliensIn(sicht).some(({ geste, hand }) => (geste === 'heben' || geste === 'wehen') && weit(ich, hand) < MEIN_VERSTECK)) return { text: 'aufgedeckt', ton: 'warnung' };
+  if (aliensIn(sicht).some(({ geste, hand, flitzer }) => ((geste === 'heben' && !flitzer) || geste === 'wehen') && weit(ich, hand) < MEIN_VERSTECK)) return { text: 'aufgedeckt', ton: 'warnung' };
   if (handDroht(sicht, ich)) return { text: 'loslassen', ton: 'gross' };
   if (stufe === 'kommt') return { text: 'kommt', ton: 'gross' };
   if (stufe === 'geht' || (stufe === 'weg' && frisch(zeit, seit.stufeSeit, KURZ.istWeg))) return { text: 'istWeg', ton: 'gross' };
   if (echos.some((e) => e.mensch === ich.id && frisch(zeit, e.um, KURZ.gehoert) && zeit >= e.um)) return { text: 'gehoert', ton: 'warnung' };
   if (stufe === null && krach.length <= ERKLAERT && frisch(zeit, krach.at(-1) ?? null, KURZ.laut)) return { text: 'laut', ton: 'warnung' };
   if (frisch(zeit, seit.kreisSeit, KURZ.kreis)) return { text: 'kreis', ton: 'warnung' };
-  if (ich.zustand !== 'klettert' && fluchtInsLoch(sicht, ich, seit)) return { text: 'insLoch', ton: 'gross' };
+  // Mit dem Flitzer passt niemand hinein.
+  if (ich.zustand !== 'klettert' && ich.zustand !== 'faehrt' && fluchtInsLoch(sicht, ich, seit)) return { text: 'insLoch', ton: 'gross' };
   // Was beim Horchen zu tun ist, sagt die Horchwarnung (horchwarnung.ts), viel größer als jede Zeile hier.
   if (ich.zustand === 'klettert') return seit.kletterungen <= ERKLAERT ? ruhig('klettern') : null;
   if (frisch(zeit, seit.gartenSeit, KURZ.garten)) return { text: 'garten', ton: 'gross' };
+
+  if (ich.zustand === 'faehrt' && frisch(zeit, seit.flitzerSeit, KURZ.flitzer)) return { text: 'flitzer', ton: 'gross' };
 
   // Über das Knacken selbst sagt die Karte alles.
   if (!tat.laeuft && seit.phase === 'endspurt' && frisch(zeit, seit.phaseSeit, KURZ.endspurt)) return { text: 'endspurt', ton: 'wichtig' };
@@ -244,7 +250,7 @@ export function hinweisMensch(sicht: Sicht, ich: MenschSicht | null, tat: Tat | 
   const fehlt = wasFehlt(sicht, ich);
   if (fehlt === 'schluessel') return ruhig(fehlen === 1 ? 'fehltEiner' : 'fehlen', fehlen);
   if (fehlt) return { text: 'fehltWerkzeug', ton: 'ruhig', werkzeug: fehlt };
-  if (ziel?.hinauf && ziel.weit <= DAVOR && seit.kletterungen < ERKLAERT) return ruhig('hinauf');
+  if (ziel?.hinauf && ziel.weit <= DAVOR && seit.kletterungen < ERKLAERT && ich.zustand !== 'faehrt') return ruhig('hinauf');
   // Zum ersten Mal draußen: erst, was zu suchen ist, dann, was noch.
   if (seit.kartons === 1 && da === 0 && frisch(zeit, seit.rausSeit, KURZ.ziel)) return ruhig('sucht', noetig);
   if (seit.kartons === 1 && !frisch(zeit, seit.rausSeit, KURZ.ziel) && frisch(zeit, seit.rausSeit, 2 * KURZ.ziel)) return ruhig('erkunden');
@@ -266,6 +272,7 @@ export function hinweisAlien(sicht: Sicht, seit: Seit, { echos, gescheppert, aus
   // Ab der Hälfte eilt es.
   if (alien.traegt) return (sicht.menschen.find((m) => m.id === alien.traegt!.id)?.zappeln ?? 0) >= 0.5 ? { text: 'reisstSichLos', ton: 'warnung' } : ruhig('inKarton');
   if (alien.haelt) return ruhig('abstellen');
+  if (alien.flitzer) return ruhig('flitzerHand');
   if (seit.phase === 'endspurt' && frisch(zeit, seit.phaseSeit, KURZ.endspurt)) return { text: 'endspurtAlien', ton: 'wichtig' };
   if (seit.reparaturen === 1 && frisch(zeit, seit.stufeSeit, KURZ.suchen)) return { text: 'suchen', ton: 'wichtig' };
   if (seit.reparaturen === 1 && frisch(zeit, seit.stufeSeit, 2 * KURZ.suchen)) return ruhig('waende');

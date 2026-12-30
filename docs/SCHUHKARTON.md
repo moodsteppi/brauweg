@@ -280,6 +280,20 @@ danach 1,5 s laut, eine Schallwelle fände einen also auch im Stehen.
   Fadenring, prallen ab und kullern zurück. Vom Turm fällt jede Dose für sich, rollt aus, liegt und hüpft wieder an ihren Platz. Auf der Klaviermatte drücken sich die Tasten nacheinander ein, und Noten steigen auf.
 - Eine Szene ist immer kürzer als die Pause des Kerns (`KRACHARTEN`): Bis es wieder losgehen kann, liegt alles, wo es hingehört.
 
+### Der Flitzer
+
+Ein gelbes Spielzeugauto, mit dem Menschen durchs Haus fahren (`jagd/flitzer.ts`, Zahlen `FLITZER`). **Es steht in jeder Runde irgendwo anders** auf freiem Boden, nie an einem Loch, einem Kästchen,
+einer Sabotage-Stelle, einem Ausgang oder dicht am Schuhkarton.
+
+- **Fahren:** Daneben heißt der Knopf „Fahren“, darin „Raus“. Der Stick sagt wie beim Laufen, wohin; die Schnauze braucht einen Augenblick, bis sie dorthin zeigt. Höchstens 7,6 m/s, zu Fuß sind es 4,8. Springen,
+  klettern, knacken und verstecken geht darin nicht, und in Mauselöcher, unter Schuhe und in den Garten passt es nicht. Wer in Fahrt aussteigt, lässt es weiterrollen; es wirft um, wem es dabei zu nahe kommt.
+- **Es ist laut:** Wer damit fährt, wird vom Horchen gefunden wie einer, der rennt, und jeder Krachmacher unter den Rädern geht los. Ein Zusammenstoß (`rumms`) verrät nichts: Ihn hört nur, wer hinsieht.
+- **Das Alien hebt es hoch** wie ein Ding. Sitzt jemand darin, hat es ihn mit: Er zappelt sich frei wie sonst, oder es lässt ihn in den Schuhkarton fallen und behält das Auto.
+- **Es schlägt darauf:** Die Schockwelle wirft den Fahrer hinaus wie jeden anderen, und das Auto bekommt einen Stoß.
+- **Es wirft das Auto,** mit Fahrer oder leer, mit demselben Knopf wie einen Menschen. Beim ersten Aufprall fliegt der Fahrer in hohem Bogen hinaus; wie lange er liegt, läuft da schon. Kaputt geht es nie.
+- Computergegner fahren nicht. Ein Bot-Alien greift nach dem, der darin sitzt, und wirft das leere Auto gleich wieder weg.
+- **Auf der Karte** der Menschen steht es, solange es dasteht. Fährt jemand, sieht man ihn; hat es die Hand, steht es nirgends, sonst verriete es, wo sie ist. Das Alien sieht es nur im Licht seiner Hand.
+
 ### Spuren
 
 - **Jeder Tritt bleibt stehen**, überall im Haus, in der Farbe dessen, der lief: 40 s lang, blasser gegen Ende. Zu dritt wird es schnell
@@ -529,6 +543,7 @@ packages/schuhkarton-kern/src/jagd            Regeln: ohne Netz, ohne Uhr, ohne 
   pflicht.ts  streich.ts  krach.ts            Pannen und Reparieren; was die Menschen anstellen; was Krach macht
   dinge.ts  schluepfen.ts  deckung.ts         heben und wegwehen; der Satz ins Versteck und heraus; wen ein hohes Möbel vor dem Alien verdeckt
   spuren.ts  horchen.ts                       Abdrücke; Schallwelle und Echo
+  flitzer.ts                                  das Auto: einsteigen, heben, werfen, ausrollen; wie es fährt, steht in bewegung.ts
   spiele/  bots/                              dreizehn Minispiele des Alien, zwei Bots
 packages/server/src/realtime/schuhkarton.ts   Räume, Plätze, Takt, Wiederkommen
 packages/client/src/schuhkarton
@@ -557,6 +572,7 @@ packages/client/src/schuhkarton
   jagd/modelle/rohrbau.ts, rohrloecher.ts   die Rohre von innen; Öffnungen und Leitungen, wie man sie im Haus und von außen sieht
   jagd/ebene.ts                   oben, Tunnel oder Rohr, und auf welcher Höhe man jemanden dafür zeichnet
   jagd/modelle/krachzeug.ts       Krachmacher
+  jagd/modelle/flitzer.ts, jagd/flitzerfuehrung.ts   das Auto samt Rädern, Federn und Überschlag; woran es im Bild gerade hängt: am Fahrer, an der Hand oder an nichts
   jagd/modelle/haustierglas.ts, glaslage.ts   die Einmachgläser auf dem Couchtisch; was darin wann geschieht und klingt
   jagd/modelle/sabotage/          Aufziehauto, Dominosteine, Riesenlaser: ablauf.ts rechnet, wo was wann ist, der Rest baut es
   jagd/sabotagefilm.ts            die Kamerafahrten beim Sabotieren und die ins Einmachglas
@@ -697,6 +713,9 @@ es wird keine Modelldatei geladen.
   Drücken gezeichnet war. Nach einem Schlag oder Griff gibt das Gerät sie um den Weg der Nachrichten früher frei (`binde` in `vorhersage.ts`), sonst liefe der Kern ihr ein Stück voraus. Was seine Vorgabe wechselt, geht durch
   `Gleiter`: der gezeigte Ort in `alienfuehrung.ts`, der rote Kreis der Menschen in `szene.ts`. Die Gesten (`jagdgesten.ts`) sagen nur, wie weit die Hand **neben** der geführten Stelle ist, und gehen mit ihr mit; wer eine neue baut,
   beginnt beim jetzigen Abstand (`abstand()`) und endet im Schweben. `jagd/handsprung.test.ts` misst jede Handlung Bild für Bild: nie schneller als 30 m/s, nie mehr als 12 m/s Unterschied von einem Bild zum nächsten.
+- **Der Flitzer hängt im Bild immer an etwas** (`jagd/flitzerfuehrung.ts`): an der eigenen Figur, die vorausgerechnet wird, an der gezeichneten Hand oder an seinem eigenen Weg. Wechselt das, gleitet er in
+  einer Zehntelsekunde hinüber. Die Figur sitzt umgekehrt auf ihm (`Autositz` in `figuren.ts`) und kippt mit. Nase, Schräglage, Räder und Überschlag rechnet das Modell aus der Bewegung. Er hat seinen eigenen
+  Freiblick (`autofrei` in `szene.ts`): Vor der Figur wird er durchscheinend, sitzt sie darin, bleibt er ganz.
 - **Als Geist** (`geist` in `alienfuehrung.ts` für die Hand, in `modelle/alien.ts` für Körper und Arm) macht der Freiblick aus dem Tintenstrich einen hellen und die Haut
   durchscheinend (`geistere`); die Ringe auf der Wand rechnet `jagd/geisterwellen.ts`.
 - **Es sieht von sich nur Hand und Unterarm.** Dafür wird der vordere Teil desselben Netzes gezeichnet (`nurHand`); was es von sich sehen soll, muss vor `vonSich`
@@ -826,7 +845,7 @@ der gleichnamigen `.ts` oder `.tsx`.
 
 | Seite | Zeigt |
 | --- | --- |
-| `runde.html?rolle=alien&menschen=3&lage=pflicht` | eine ganze Runde zum Spielen, jeder Raum, jeder Weg, Garten (`garten`, `hindernis`, `tor`, `ausbruch`), Tunnel (`tunnel`, `tunnellang`, `loch`), Rohre (`rohreingang` mit `nr=0…7`, `weit=`, `seite=`, `hinein=1` läuft hinein; `rohr` mit `x=`, `z=`, `winkel=`, `horcht=1`), Kleiderschrank (`schrank` mit `spalte=0…5`, `reihe=0…2`), jede andere Stelle (`ort` mit `x=`, `z=`, `winkel=`, die Hand bei `ax=`, `az=`; ohne Angabe hinter dem Fernseher), Schuhkarton (`karton` mit `weg=0…4` für die Art des Auswegs und `auf=` für die Sache, auf der man steht, `einwurf`), Zimmer (`wohn`, `kueche`, `schlaf`, `flur`), oben auf den Möbeln (`oben`), Horchen (`lage=horchen`), Spuren (`lage=spuren`), Ausgänge (`ausgang` mit `art=mauerloch\|…` und `stand=frage\|nichts\|gefunden\|bereit\|offen`, `hinaus`), Durchgänge in Schleife (`hindurch` mit `nr=` oder `kartonweg=0…4`, `rueck=1`), Werkzeuge (`werkzeuge`), Klettern (`klettern`, mit `zieht=1` im Takt), Krachmacher (`krach` mit `nr=`), Schleudern und Aufstehen (`wurf`, alle elf Sekunden, `tippt=` Drücke je Sekunde, `fremd=1` schleudert einen anderen auf einen), Sabotagen (`streich` mit `nr=0…2`, `los=1` löst sie aus, `fremd=1` tut es jemand anderes), Verstecke (`versteck` mit `art=busch\|schuh\|…`, `nr=`, `quer=1`, `ruht=` Sekunden darin), Reparieren am Ort (`station`, `davor` mit `spiel=` und `dx=`, `dz=` für die Stelle der Hand; `pflicht` mit `spiel=`) und Behaltene (`raus`, mit `alle=1` alle anderen; `selbstraus`; mit `gleich=1` erst nach zwei Sekunden, dann sieht man das Hineinfallen) als gestellte Lage, auch mit Verzug und Verlust auf der Leitung |
+| `runde.html?rolle=alien&menschen=3&lage=pflicht` | eine ganze Runde zum Spielen, jeder Raum, jeder Weg, Garten (`garten`, `hindernis`, `tor`, `ausbruch`), Tunnel (`tunnel`, `tunnellang`, `loch`), Rohre (`rohreingang` mit `nr=0…7`, `weit=`, `seite=`, `hinein=1` läuft hinein; `rohr` mit `x=`, `z=`, `winkel=`, `horcht=1`), Kleiderschrank (`schrank` mit `spalte=0…5`, `reihe=0…2`), jede andere Stelle (`ort` mit `x=`, `z=`, `winkel=`, die Hand bei `ax=`, `az=`; ohne Angabe hinter dem Fernseher), Flitzer (`flitzer` mit `faehrt=1`, `aus=<Sekunden>`; `flitzerhand` mit `faehrt=1`, `wirft=<Sekunden>`; `flitzerschlag`), Schuhkarton (`karton` mit `weg=0…4` für die Art des Auswegs und `auf=` für die Sache, auf der man steht, `einwurf`), Zimmer (`wohn`, `kueche`, `schlaf`, `flur`), oben auf den Möbeln (`oben`), Horchen (`lage=horchen`), Spuren (`lage=spuren`), Ausgänge (`ausgang` mit `art=mauerloch\|…` und `stand=frage\|nichts\|gefunden\|bereit\|offen`, `hinaus`), Durchgänge in Schleife (`hindurch` mit `nr=` oder `kartonweg=0…4`, `rueck=1`), Werkzeuge (`werkzeuge`), Klettern (`klettern`, mit `zieht=1` im Takt), Krachmacher (`krach` mit `nr=`), Schleudern und Aufstehen (`wurf`, alle elf Sekunden, `tippt=` Drücke je Sekunde, `fremd=1` schleudert einen anderen auf einen), Sabotagen (`streich` mit `nr=0…2`, `los=1` löst sie aus, `fremd=1` tut es jemand anderes), Verstecke (`versteck` mit `art=busch\|schuh\|…`, `nr=`, `quer=1`, `ruht=` Sekunden darin), Reparieren am Ort (`station`, `davor` mit `spiel=` und `dx=`, `dz=` für die Stelle der Hand; `pflicht` mit `spiel=`) und Behaltene (`raus`, mit `alle=1` alle anderen; `selbstraus`; mit `gleich=1` erst nach zwei Sekunden, dann sieht man das Hineinfallen) als gestellte Lage, auch mit Verzug und Verlust auf der Leitung |
 | `minispiele.html?spiel=socken` | die dreizehn Minispiele des Alien mit Zeit und Fehlern, nur das Werkfeld ohne das Haus dahinter; `ab=geht\|weg`, `anpfiff=1`, `punkte=` für einen Zwischenstand, `fehler=1`, `guete=hoch`; im Haus zeigt sie `runde.html` mit `lage=pflicht` |
 | `knacken.html` | die Knackspiele der Menschen, einzeln oder alle nebeneinander |
 | `spiel.html?bild=anleitung` | Anleitung, Übung, Warteraum und Ergebnis mit festem Inhalt; `bild=ergebnis&menschen=4&frei=2` für unentschieden, `zeit=1` für abgelaufene Zeit, `bild=warteraum&menschen=5` zu sechst, `bild=uebung&rolle=alien&schritt=4` für eine Aufgabe der Übung |

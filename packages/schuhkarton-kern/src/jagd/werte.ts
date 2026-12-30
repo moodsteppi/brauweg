@@ -298,6 +298,34 @@ export const DINGWERTE = {
   umkreis: 0.35,
 } as const;
 
+/** Das Spielzeugauto zum Mitfahren. */
+export const FLITZER = {
+  /** Meter je Sekunde: Zu Fuß sind es 4.8, die Hand schafft 9.4. Dafür hört man es weithin, und unter Schuhen und in Mauselöchern hat es nichts verloren. */
+  tempo: 7.6,
+  /** So schnell wird es schneller, bremst beim Gegenlenken und rollt aus, wenn niemand lenkt (m/s²). */
+  gas: 9, bremse: 14, rollt: 6,
+  /** Bogenmaß je Sekunde, um die sich die Schnauze zum Stick hindreht. In einer engen Kurve bleibt vom Tempo nur der Anteil `eng`. */
+  dreh: 3.8, eng: 0.35,
+  /** Es stößt mit einem Kreis an, weil es sich auf der Stelle drehen können muss, auch in einer Ecke. */
+  radius: 0.55, hoehe: 0.5,
+  /** So nah muss man stehen, um einzusteigen, und so viel höher oder tiefer darf man dabei sein. */
+  reichweite: 1.35, hoch: 0.8,
+  /** Verliert der Fahrer so viele m/s auf einmal, hat es gerummst; darunter schrammt er nur entlang. */
+  rumms: 3,
+  /** So kräftig drückt der Motor gegen das, was im Weg steht (m/s). */
+  schiebt: 2,
+  /** Ohne Fahrer: So schnell klingt das Tempo am Boden ab (je Sekunde), und so viel davon wirft eine Wand zurück. Langsamer als `ruht` steht es. */
+  reibung: 1.7, abprall: 0.4, ruht: 0.25,
+  /** Schneller als das wirft es um, wem es ohne Fahrer dabei zu nahe kommt (m). */
+  reisst: 3, trifft: 1.2,
+  /** Beim Aufprall wirft es seinen Fahrer in Flugrichtung hinaus (m/s). */
+  auswurf: { vor: 4.5, hoch: 5.5 },
+  /** Von der Faust bekommt es einen Stoß, dicht daran und am Rand der Welle. */
+  stoss: { nah: 9, fern: 4, hoch: 4 },
+  /** Hier steht es am Anfang, je Runde woanders: So weit rundherum ist frei, und so weit sind Löcher und alles mit einem eigenen Knopf weg. */
+  start: { frei: 0.9, loch: 1.9, knopf: 2.6, karton: 3 },
+} as const;
+
 /** Jeder Tritt am Boden bleibt eine Weile stehen, in der Farbe dessen, der lief. */
 export const SPUR = {
   /** Reicht für fünf, die gut die Hälfte der Zeit rennen; danach überschreibt der neue den ältesten. */

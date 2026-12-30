@@ -241,7 +241,7 @@ describe('eigene Figur bei 120 ms und 5 % Verlust', () => {
 });
 
 describe('Hand des Alien', () => {
-  const RUHT: Handstand = { anlauf: null, schlag: null, traegt: null, haelt: null, pannen: [] }, /** Mitten im Wohnzimmer über dem Schuhkarton: Die Hand schwebt darüber hinweg. */ HIER = { x: 27, z: 34 };
+  const RUHT: Handstand = { anlauf: null, schlag: null, traegt: null, haelt: null, flitzer: null, pannen: [] }, /** Mitten im Wohnzimmer über dem Schuhkarton: Die Hand schwebt darüber hinweg. */ HIER = { x: 27, z: 34 };
   /** Lässt so viele Sekunden vergehen, 60 Bilder je Sekunde; `server` steht, wo er steht. */
   const lass = (h: Handfuehrung, sekunden: number, server: Punkt, stand: Handstand = RUHT, senden: (a: Aktion) => void = () => undefined): Punkt => {
     let p = server;

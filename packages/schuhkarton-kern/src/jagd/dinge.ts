@@ -10,7 +10,7 @@ import { DINGE, DINGMASS, freieSicht, imKarton, platzFuerDing } from './arena.js
 import { pause } from './alien-hand.js';
 import { siehtMensch } from './sicht.js';
 import type { Aktion, DingStand, Kontext, Punkt, RegelteilFabrik, Teilsicht, Welt } from './typen.js';
-import { DINGWERTE } from './werte.js';
+import { DINGWERTE, FLITZER } from './werte.js';
 
 const EPS = 1e-6;
 export const dingweise = (nr: number): 'heben' | 'wehen' => DINGMASS[DINGE[nr]!.art].weise;
@@ -20,6 +20,8 @@ export const dingweise = (nr: number): 'heben' | 'wehen' => DINGMASS[DINGE[nr]!.
  * nicht aus Versehen wieder verstecken.
  */
 const freizuhalten = (welt: Welt): Punkt[] => welt.menschen.filter((f) => f.ort === 'haus' && !imKarton(f) && !f.gang && f.zustand !== 'zappelt' && (f.y > 0.15 || siehtMensch(welt, f)));
+/** Der Flitzer darf auch nicht darunter: Er käme nicht mehr heraus, ohne hindurchzufahren. Seine Mitte und vier Stellen am Rand reichen dafür. */
+const flitzerplatz = ({ flitzer: fl }: Welt): Punkt[] => (fl && fl.lage !== 'hand' ? [[0, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]].map(([i, j]) => ({ x: fl.x + i! * FLITZER.radius, z: fl.z + j! * FLITZER.radius })) : []);
 const ortVon = (d: DingStand): Punkt => ({ x: d.x, z: d.z });
 
 /** In die Hand. Wer darunter war, steht ab jetzt im Licht, und wer darauf stand, fällt. */
@@ -36,7 +38,7 @@ export function hebe(k: Kontext, nr: number): void {
 export function stelleAb(k: Kontext): void {
   const { welt } = k, a = welt.alien;
   if (!a.haelt) return;
-  const d = welt.dinge[a.haelt.nr]!, ort = platzFuerDing(d.nr, a.hand, welt.dinge, freizuhalten(welt)) ?? d.von;
+  const d = welt.dinge[a.haelt.nr]!, ort = platzFuerDing(d.nr, a.hand, welt.dinge, [...freizuhalten(welt), ...flitzerplatz(welt)]) ?? d.von;
   d.lage = 'steht';
   d.von = { x: a.hand.x, z: a.hand.z };
   d.x = ort.x;
@@ -55,7 +57,7 @@ export function wehe(k: Kontext, nr: number): void {
   // Es fliegt nicht gegen die nächste Wand und bleibt daran kleben: Die Richtung mit dem kürzesten Umweg gewinnt.
   let ziel: Punkt = von, wert = Infinity;
   for (let i = 0; i < 8; i++) {
-    const w = ab + (i * Math.PI) / 4, soll = { x: von.x + Math.sin(w) * weit, z: von.z + Math.cos(w) * weit }, p = platzFuerDing(nr, soll, welt.dinge);
+    const w = ab + (i * Math.PI) / 4, soll = { x: von.x + Math.sin(w) * weit, z: von.z + Math.cos(w) * weit }, p = platzFuerDing(nr, soll, welt.dinge, flitzerplatz(welt));
     if (!p || !freieSicht(von, p)) continue;
     const umweg = Math.hypot(p.x - soll.x, p.z - soll.z) + (Math.hypot(p.x - von.x, p.z - von.z) < weite.von * 0.75 ? 10 : 0);
     if (umweg < wert) { wert = umweg; ziel = p; }

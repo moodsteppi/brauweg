@@ -5,7 +5,7 @@
 import { SKINS } from '@brauweg/schuhkarton-kern/jagd/skins';
 
 import type { Guete } from '../../modelle/schnittstellen';
-import { JAGDMODELLE, type Alien, type Dingmodell, type Hausmodell, type Menschfigur, type Rohrmodell, type Spurenmodell, type Tunnelmodell, type Wirkungsmodell } from './auswahl';
+import { JAGDMODELLE, type Alien, type Dingmodell, type Flitzermodell, type Hausmodell, type Menschfigur, type Rohrmodell, type Spurenmodell, type Tunnelmodell, type Wirkungsmodell } from './auswahl';
 
 export class Jagdvorrat {
   haus!: Hausmodell;
@@ -16,6 +16,7 @@ export class Jagdvorrat {
   wirkung!: Wirkungsmodell;
   tunnel!: Tunnelmodell;
   rohre!: Rohrmodell;
+  flitzer!: Flitzermodell;
   /** Je Skin eine Figur, auch die, die diesmal niemand trägt: Gebaut wird, bevor alle ausgesucht haben. */
   readonly menschen = new Map<number, Menschfigur>();
   private readonly offen: (() => { entsorgen: () => void })[];
@@ -32,6 +33,7 @@ export class Jagdvorrat {
       () => (this.wirkung = JAGDMODELLE.wirkung(a)),
       () => (this.tunnel = JAGDMODELLE.tunnel(a)),
       () => (this.rohre = JAGDMODELLE.rohre()),
+      () => (this.flitzer = JAGDMODELLE.flitzer(a)),
       ...SKINS.map((farbe) => () => { const m = JAGDMODELLE.mensch({ ...a, farbe }); this.menschen.set(farbe, m); return m; }),
     ];
   }

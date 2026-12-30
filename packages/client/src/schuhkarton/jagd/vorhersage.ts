@@ -14,7 +14,7 @@ import { amHohenVorbei, DINGE, DINGMASS, festmacher, GRUND, klemme } from '@brau
 import { imTakt, lauffigurVon, menschSchritt, rappleAuf, wirdGefuehrt, type Vorfall } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import { auslauf, handTakt, vorlauf, type Handlauf } from '@brauweg/schuhkarton-kern/jagd/handlauf';
 import type { Aktion, AlienSicht, Eingabe, Flaeche, Lauffigur, Punkt, Punkt3, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { ALIEN, DT, SCHLAG, STOERT, WURF } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { ALIEN, DT, FLITZER, SCHLAG, STOERT, WURF } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { kurz } from './kamera';
 
@@ -268,7 +268,7 @@ const WEIT = ALIEN.handTempo * (ALIEN.voraus + 2 * DT);
 const NACHLAUF = 0.3;
 
 /** Was die Hand laut Server gerade tut. */
-export type Handstand = Pick<AlienSicht, 'anlauf' | 'schlag' | 'traegt' | 'haelt' | 'pannen'>;
+export type Handstand = Pick<AlienSicht, 'anlauf' | 'schlag' | 'traegt' | 'haelt' | 'flitzer' | 'pannen'>;
 /** Worüber sie dabei hinwegmuss: Möbel und Wände, und so hoch steht, wen sie sucht. */
 export interface Handumfeld { fest: readonly Flaeche[]; sucht: number }
 const LEER: Handumfeld = { fest: [], sucht: 0 };
@@ -422,7 +422,7 @@ export class Handfuehrung {
       if (druck !== null) { this.weg = Math.min(WEG, druck); this.seitDruck = null; }
       this.gebunden = { x: liegt.x, z: liegt.z, rest: liegt.dauer - (druck ?? this.weg) };
       this.auftrag = null;
-    } else if (a && ((a.rest -= dt) <= 0 || (a.art === 'abstellen' && !stand.traegt && !stand.haelt))) this.auftrag = null;
+    } else if (a && ((a.rest -= dt) <= 0 || (a.art === 'abstellen' && !stand.traegt && !stand.haelt && !stand.flitzer))) this.auftrag = null;
     if (!liegt || (this.gebunden && (this.gebunden.rest -= dt) <= 0)) this.gebunden = null;
     // Solange man sie noch zuschlagen sieht, führt der Spieler weiter den Kreis für danach.
     this.nachlauf = (war || a?.art === 'schlagen') && !this.fest ? NACHLAUF : Math.max(liegt && !this.fest ? dt : 0, this.nachlauf - dt);
@@ -434,7 +434,7 @@ export class Handfuehrung {
     if (!ziel) return { ...h, v: { x: 0, z: 0 } };
     return handTakt(h, {
       ziel, eilt: this.gebunden !== null || (this.auftrag !== null && this.auftrag.art !== 'abstellen'), langsam: stand.pannen.some((p) => STOERT[p.spiel] === 'langsam'),
-      last: stand.haelt ? DINGMASS[DINGE[stand.haelt.nr]!.art].h : null, sucht, meint: stand.anlauf?.mensch != null,
+      last: stand.haelt ? DINGMASS[DINGE[stand.haelt.nr]!.art].h : stand.flitzer ? FLITZER.hoehe : null, sucht, meint: stand.anlauf?.mensch != null,
     }, fest, DT);
   }
 }

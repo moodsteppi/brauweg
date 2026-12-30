@@ -27,7 +27,7 @@ import { AUSSENWAENDE, AUSSENWAND, BAECHE, GARTENTORE, GARTENTUEREN, GRUND, HAND
 import { GRABSTELLE, KARTONLOECHER, LOECHER, TIEFE, untenDrin } from './tunnel.js';
 import { ROHREBENE, ROHRLOECHER, rohrDavor, rohrDrin } from './rohre.js';
 import type { AusgangArt, DingArt, DingStand, Durchgang, DurchgangArt, Flaeche, Gang, Hausstand, KartonwegArt, LeiterArt, MenschZustand, Punkt, Punkt3, Raum, Rechteck, SpielArt, WerkzeugArt } from './typen.js';
-import { DURCHGANG, KANTE, KARTONWERTE, KLETTERN, MENSCH } from './werte.js';
+import { DURCHGANG, FLITZER, KANTE, KARTONWERTE, KLETTERN, MENSCH } from './werte.js';
 
 export { AUSSENWAND, GRUND, INNEN, drinnen } from './grund.js';
 export { TIEFE, untenDrin } from './tunnel.js';
@@ -476,8 +476,21 @@ export function dingBeine(nr: number, ort: Punkt): Flaeche[] {
   }));
 }
 
+/** Der geparkte Flitzer: niedrig genug, um hinaufzuspringen. */
+export const flitzerFlaeche = ({ x, y, z }: Punkt3): Flaeche => ({ id: 'flitzer', x, z, b: 2 * FLITZER.radius, t: 2 * FLITZER.radius, y: y + FLITZER.hoehe, dicke: FLITZER.hoehe, rund: true });
+/** Da passt er nicht hinein, und da soll ihn auch niemand hineinwerfen: Mauselöcher, Kleiderschrank, Schuhkarton. So hoch, dass er nirgends darauf liegen bleibt. */
+const FLITZERSPERREN: readonly Flaeche[] = [
+  ...MAUSELOECHER.map((m) => laengs(m.achse, MAUER[m.achse], MAUER.dicke, [m.von, m.bis])),
+  von(SCHRANK.x0, SCHRANK.x1, SCHRANK.z0, SCHRANK.z1), von(KARTON.x0 - P, KARTON.x1 + P, KARTON.z0 - P, KARTON.z1 + P),
+].map((r, i) => ({ id: `flitzersperre-${i}`, y: 99, dicke: 99, ...r }));
+/** Woran der Flitzer stößt: an allem, was `fest` ist, dazu an Schuhen und Kartons, in die ein Mensch einfach hineinschlüpft. Nur worin er bei `ort` schon steckt, weil es eben auf ihm landete, da fährt er heraus; `null`: ohne Ausnahme. */
+export const flitzerKoerper = (fest: readonly Flaeche[], dinge: readonly DingStand[], ort: Punkt | null): readonly Flaeche[] => [
+  ...fest.filter((f) => f.id !== 'flitzer'), ...FLITZERSPERREN,
+  ...dinge.filter((d) => d.lage === 'steht' && !DINGMASS[DINGE[d.nr]!.art].beine).map((d) => dingFlaeche(d.nr, d)).filter((f) => !ort || !liegtUeber(f, ort.x, ort.z)),
+];
+
 /**
- * Woran man gerade stößt: das Feste, das Aufziehauto und die Dinge auf Beinen, die stehen. Was in der Hand hängt, fliegt oder
+ * Woran man gerade stößt: das Feste, das Aufziehauto, der geparkte Flitzer und die Dinge auf Beinen, die stehen. Was in der Hand hängt, fliegt oder
  * in Trümmern liegt, stößt niemanden, und in Schuhe und Kartons schlüpft man hinein.
  *
  * Liefert dieselbe Liste, solange sich nichts bewegt hat: Sie wird in jedem Takt und vom Gerät je Bild gebraucht. Jede Runde und jedes
@@ -485,9 +498,9 @@ export function dingBeine(nr: number, ort: Punkt): Flaeche[] {
  */
 export function festmacher(): (stand: Hausstand) => readonly Flaeche[] {
   let da: string | null = null, liste: readonly Flaeche[] = FEST;
-  return ({ dinge, streiche }) => {
-    const stehend = dinge.filter((d) => d.lage === 'steht' && DINGMASS[DINGE[d.nr]!.art].beine), auto = autoFlaeche(streiche);
-    const jetzt = `${auto[0]?.z ?? ''} ${stehend.map((d) => `${d.nr}:${d.x}:${d.z}`).join(' ')}`;
+  return ({ dinge, streiche, flitzer }) => {
+    const stehend = dinge.filter((d) => d.lage === 'steht' && DINGMASS[DINGE[d.nr]!.art].beine), auto = [...autoFlaeche(streiche), ...(flitzer?.lage === 'steht' ? [flitzerFlaeche(flitzer)] : [])];
+    const jetzt = `${auto.map((f) => `${f.x}:${f.y}:${f.z}`).join()} ${stehend.map((d) => `${d.nr}:${d.x}:${d.z}`).join(' ')}`;
     if (jetzt === da) return liste;
     da = jetzt;
     return liste = [...FEST, ...auto, ...stehend.flatMap((d) => [dingFlaeche(d.nr, d), ...dingBeine(d.nr, d)])];
@@ -517,6 +530,7 @@ export function dingUnter(x: number, z: number, dinge: readonly DingStand[], dan
 const AUTOSTRECKE: Rechteck = von(MASCHINEN.auto.x - 0.7, MASCHINEN.auto.x + 0.7, 0, STREICHE[0]!.z + 0.4);
 /** Berühren sich zwei Grundrisse, wenn dazwischen `luft` frei bleiben soll? Rundes zählt hier als sein Viereck, das ist nie zu knapp. */
 const zuNah = (a: Rechteck, b: Rechteck, luft: number): boolean => Math.abs(a.x - b.x) < (a.b + b.b) / 2 + luft && Math.abs(a.z - b.z) < (a.t + b.t) / 2 + luft;
+export const aufAutostrecke = ({ x, z }: Punkt, rand: number): boolean => zuNah({ x, z, b: 0, t: 0 }, AUTOSTRECKE, rand);
 /** Was im Garten wächst, bleibt im Garten, alles andere im Haus. Im Bach und vor einem Tor steht nichts. */
 const beete = (f: Rechteck, luft: number): boolean => f.x - f.b / 2 > GRUND.x0 + luft && f.x + f.b / 2 < GRUND.x1 - luft && f.z - f.t / 2 > GRUND.z0 + luft && f.z + f.t / 2 < GRUND.z1 - luft
   && !zuNah(f, von(UMRISS.x0, UMRISS.x1, UMRISS.z0, UMRISS.z1), luft) && !BAECHE.some((b) => zuNah(f, b, 0)) && !GARTENTORE.some((t) => zuNah(f, { ...tormitte(t), b: 0, t: 0 }, 1.4));
@@ -783,10 +797,10 @@ export const stehtImWeg = (f: Flaeche, y: number, stufe: number): boolean => f.y
 const aufGrund = (x: number, z: number, r: number): boolean => x >= GRUND.x0 + r - EPS && x <= GRUND.x1 - r + EPS && z >= GRUND.z0 + r - EPS && z <= GRUND.z1 - r + EPS;
 
 /** Passt eine Figur mit den Füßen auf y hierher, ohne in etwas zu stecken? */
-export const istFrei = (x: number, y: number, z: number, fest: readonly Flaeche[]): boolean =>
-  aufGrund(x, z, MENSCH.radius)
+export const istFrei = (x: number, y: number, z: number, fest: readonly Flaeche[], r: number = MENSCH.radius): boolean =>
+  aufGrund(x, z, r)
   // Ein Tausendstel kleiner, sonst gilt eine gerade herausgeschobene Figur durch Rundung weiter als drin.
-  && !fest.some((f) => stehtImWeg(f, y, 0) && kreisGegen(x, z, MENSCH.radius - 1e-3, f) !== null);
+  && !fest.some((f) => stehtImWeg(f, y, 0) && kreisGegen(x, z, r - 1e-3, f) !== null);
 
 // ---------------------------------------------------------------- Kanten
 

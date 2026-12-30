@@ -12,14 +12,15 @@ import { zufallAus } from '../src/zufall.js';
 import { IM_KARTON, ausgang, gemeldet, ruesteAus, runde } from './jagd-hilfe.js';
 
 const vorhersage = (r: Runde, f: Mensch, { welt }: { welt: Welt } = r): TunWirkung | null => wirkungVonTun({
-  figur: f, kaesten: welt.kaesten, durchgaenge: welt.durchgaenge, schluessel: welt.schluessel, werkzeuge: welt.werkzeuge, streiche: streicheAus(r.sichtFuer(f.sitz)),
+  figur: f, kaesten: welt.kaesten, durchgaenge: welt.durchgaenge, schluessel: welt.schluessel, werkzeuge: welt.werkzeuge, streiche: streicheAus(r.sichtFuer(f.sitz)), flitzer: welt.flitzer,
 });
 
 /** Drückt einmal und liest ab, was dabei geschehen ist. */
 function druecke(r: Runde, f: Mensch): TunWirkung | null {
   const ab = r.letztesEreignis, ging = r.handeln(f.sitz, { art: 'tun' });
   const streich = gemeldet(r, 'streich').find((e) => e.nr > ab), angesetzt = gemeldet(r, 'angesetzt').find((e) => e.nr > ab);
-  const wirkung: TunWirkung | null = streich ? { art: 'streich', nr: streich.stelle } : angesetzt ? { art: 'ansetzen', nr: angesetzt.durchgang } : f.gang ? { art: 'hindurch', nr: f.gang.nr, rueck: f.gang.rueck }
+  const auto = [...gemeldet(r, 'einsteigen'), ...gemeldet(r, 'aussteigen')].find((e) => e.nr > ab);
+  const wirkung: TunWirkung | null = auto ? { art: auto.art } : streich ? { art: 'streich', nr: streich.stelle } : angesetzt ? { art: 'ansetzen', nr: angesetzt.durchgang } : f.gang ? { art: 'hindurch', nr: f.gang.nr, rueck: f.gang.rueck }
     : !f.tutAn ? null : { art: f.tutAn.art === 'kasten' ? 'kasten' : 'knacken', nr: f.tutAn.nr };
   assert.equal(ging, wirkung !== null, `handeln() liefert ${ging}, geschehen ist ${JSON.stringify(wirkung)}`);
   return wirkung;
@@ -115,5 +116,5 @@ test('Ganze Runden: Vorhersage und Wirkung stimmen immer überein', (t) => {
     }
   }
   t.diagnostic(JSON.stringify(Object.fromEntries(gesehen)));
-  assert.equal(gesehen.size, 6, `nur ${[...gesehen.keys()].join(', ')} kamen vor`);
+  assert.equal(gesehen.size, 7, `nur ${[...gesehen.keys()].join(', ')} kamen vor`);
 });

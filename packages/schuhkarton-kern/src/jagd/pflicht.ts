@@ -19,6 +19,7 @@
  */
 import { STATIONEN, klemme } from './arena.js';
 import { stelleAb } from './dinge.js';
+import { lassFlitzer } from './flitzer.js';
 import { standVon } from './sicht.js';
 import { fehlerUm, istSpaet, neueAufgabe, spielFertig, spielSchritt, spielZug, type Urteil } from './spiele/index.js';
 import { streichLaeuft, vorPanne } from './tun.js';
@@ -33,6 +34,7 @@ const zwischen = (k: Kontext, { von, bis }: { von: number; bis: number }): numbe
 function haendeLeeren(k: Kontext): void {
   const a = k.welt.alien;
   stelleAb(k);
+  lassFlitzer(k);
   a.anlauf = a.griff = a.ablage = a.schlag = null;
 }
 

@@ -52,6 +52,8 @@ export default {
   'schuhkarton.jagd.tat.domino': 'Umstoßen!',
   'schuhkarton.jagd.tat.laser': 'Laser!',
   'schuhkarton.jagd.tat.fernseher': 'TV an!',
+  'schuhkarton.jagd.tat.einsteigen': 'Fahren',
+  'schuhkarton.jagd.tat.aussteigen': 'Raus',
   'schuhkarton.jagd.tat.klappe': 'Raus!',
   'schuhkarton.jagd.tat.fenster': 'Raus!',
   'schuhkarton.jagd.tat.luke': 'Raus!',
@@ -106,6 +108,7 @@ export default {
   'schuhkarton.jagd.hinweis.sprossen': 'Drück „Ziehen“, sobald der Knopf grün ist! Dann geht es schneller.',
   'schuhkarton.jagd.hinweis.klettern': 'Drück „Ziehen“, sobald der Knopf grün ist! Zurücklaufen lässt los.',
   'schuhkarton.jagd.hinweis.loslassen': 'Die Hand! Spring ab!',
+  'schuhkarton.jagd.hinweis.flitzer': 'Gib Gas! Aber Vorsicht: Das Auto ist laut.',
   'schuhkarton.jagd.hinweis.laut': 'Das war laut! Jetzt weiß es grob, wo du bist.',
   'schuhkarton.jagd.hinweis.gehoert': 'Es hat dich gehört! Weg hier!',
   'schuhkarton.jagd.hinweis.panne.kabel': 'Beim Alien ist das Licht aus. Es sieht wenig.',
@@ -209,6 +212,7 @@ export default {
   'schuhkarton.jagd.hinweis.inKarton': 'Ab in den Schuhkarton! Stell ihn dort ab.',
   'schuhkarton.jagd.hinweis.wirf': 'Da rennt noch wer! Wirf!',
   'schuhkarton.jagd.hinweis.abstellen': 'Stell es ab, wo du willst.',
+  'schuhkarton.jagd.hinweis.flitzerHand': 'Wirf das Auto! Oder stell es ab.',
   'schuhkarton.jagd.hinweis.endspurtAlien': 'Endspurt! Halt sie noch auf.',
 
   // Anleitung

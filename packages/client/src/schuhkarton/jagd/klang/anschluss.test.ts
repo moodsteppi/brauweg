@@ -61,6 +61,11 @@ describe('Was die Sicht hergibt', () => {
     expect(namen(liegt(4.9, 40.1), sicht('mensch', liegt(5, 40)))).toEqual([]);
     expect(namen(liegt(4.7, 40.1), sicht('mensch', liegt(5, 40)))).toEqual(['zappeln']);
   });
+  it('der Flitzer schnurrt nur, solange einer damit fährt', () => {
+    const rufe = (o: object) => dauerklaenge(sicht('mensch', (s) => { s.flitzer = { x: 20, y: 0, z: 20, winkel: 0, tempo: 5, lage: 'faehrt', fahrer: 1, ...o }; }), null);
+    expect(rufe({})).toMatchObject([{ name: 'flitzer_faehrt', ort: { x: 20, z: 20 } }]);
+    for (const o of [{ tempo: 0 }, { lage: 'rollt', fahrer: null }, { lage: 'hand' }, { lage: 'steht', fahrer: null }]) expect(rufe(o)).toEqual([]);
+  });
   it('der Kessel pfeift vom Herd her weiter, solange er kaputt ist, und fällt seinem eigenen Anfang nicht ins Wort', () => {
     const rufe = (seit: number, spiel: 'kessel' | 'kabel' | 'fernseher' = 'kessel') => dauerklaenge(sicht('mensch', (s) => { s.zeit = 40; s.alien.pannen = [{ spiel, seit }]; }), null);
     expect(rufe(30)).toEqual([{ name: 'kessel_pfeift', ort: STATIONEN.kessel }]);

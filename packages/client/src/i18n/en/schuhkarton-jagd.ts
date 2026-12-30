@@ -49,6 +49,8 @@ export default {
   'schuhkarton.jagd.tat.domino': 'Push!',
   'schuhkarton.jagd.tat.laser': 'Laser!',
   'schuhkarton.jagd.tat.fernseher': 'TV on!',
+  'schuhkarton.jagd.tat.einsteigen': 'Drive',
+  'schuhkarton.jagd.tat.aussteigen': 'Hop out',
   'schuhkarton.jagd.tat.klappe': 'Get out!',
   'schuhkarton.jagd.tat.fenster': 'Get out!',
   'schuhkarton.jagd.tat.luke': 'Get out!',
@@ -103,6 +105,7 @@ export default {
   'schuhkarton.jagd.hinweis.sprossen': 'Hit “Pull” when the button turns green! It gets you up faster.',
   'schuhkarton.jagd.hinweis.klettern': 'Hit “Pull” when the button turns green! Walk back to let go.',
   'schuhkarton.jagd.hinweis.loslassen': 'The hand! Jump off!',
+  'schuhkarton.jagd.hinweis.flitzer': 'Step on it! But careful: the car is loud.',
   'schuhkarton.jagd.hinweis.laut': 'That was loud! Now it roughly knows where you are.',
   'schuhkarton.jagd.hinweis.gehoert': 'It heard you! Get away!',
   'schuhkarton.jagd.hinweis.panne.kabel': 'The alien’s light is out. It can’t see much.',
@@ -206,6 +209,7 @@ export default {
   'schuhkarton.jagd.hinweis.inKarton': 'Into the shoebox! Put them down there.',
   'schuhkarton.jagd.hinweis.wirf': 'Another one’s running! Throw!',
   'schuhkarton.jagd.hinweis.abstellen': 'Put it down wherever you like.',
+  'schuhkarton.jagd.hinweis.flitzerHand': 'Throw the car! Or put it down.',
   'schuhkarton.jagd.hinweis.endspurtAlien': 'Final sprint! Keep them in.',
 
   // Anleitung

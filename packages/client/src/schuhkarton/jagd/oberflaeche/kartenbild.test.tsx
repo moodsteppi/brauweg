@@ -31,6 +31,18 @@ it.each([
   }
 });
 
+it('der Flitzer steht darauf, solange er dasteht; fährt einer oder hat ihn die Hand, fehlt er', () => {
+  const s = frischeSicht('mensch');
+  stelle(s, { x: 14, y: 0, z: 17 });
+  const da = (o: object | null): number => {
+    s.flitzer = o && { x: 40, y: 0, z: 30, winkel: 1, tempo: 0, lage: 'steht', fahrer: null, ...o };
+    const { container, unmount } = render(<Kartenbild lage={kartenlage(s, 0)!} weg={[]} gross={false} />), n = container.querySelectorAll('[data-flitzer]').length;
+    unmount();
+    return n;
+  };
+  expect([da({}), da({ lage: 'rollt' }), da({ lage: 'faehrt', fahrer: 1 }), da({ lage: 'hand' }), da(null)]).toEqual([1, 1, 0, 0, 0]);
+});
+
 describe('wo man sabotieren kann', () => {
   const blitze = (streich?: { bereit: boolean[]; vorbei: boolean[] }, ort = { x: 14, y: 0, z: 17 }): (string | null)[] => {
     const s = frischeSicht('mensch');

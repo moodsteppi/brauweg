@@ -6,7 +6,7 @@ import type { Object3D } from 'three';
 
 import { DINGE, DINGMASS, inWand, PAPPE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import type { AlienSicht, DingStand, Punkt, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { SCHLAG } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { FLITZER, SCHLAG } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { Feder, Gleiter } from '../gleiten';
 import type { Alien, Jagdgesten } from './modelle/auswahl';
@@ -30,6 +30,9 @@ const STUFE = 34;
 
 /** Zum Geist wird sie schon kurz vor der Wand (`vorher`, s): Ihre Finger sind da längst darin. Je Sekunde löst sie sich so schnell auf und wird so schnell wieder fest. */
 const GEIST = { vorher: 0.1, auf: 22, fest: 7 } as const;
+
+/** So viel höher hält sie den Flitzer, wenn jemand darin sitzt: Dessen Kopf muss noch unter ihre Finger passen. */
+const KOPFHOCH = 0.45;
 
 export class Alienfuehrung {
   private ist = 'frei';
@@ -74,7 +77,7 @@ export class Alienfuehrung {
       this.gesten.fuehren(this.ort);
     }
     if (soll !== this.ist) this.wechsle(a, dinge, soll, zeit);
-    const riss = gezappelt > this.gezappelt && soll.startsWith('mensch');
+    const riss = gezappelt > this.gezappelt && a.traegt !== null;
     this.gezappelt = gezappelt;
     if (riss) this.gesten.reissen();
     if (this.ort) this.alien.blick({ x: this.ort.x, y: this.ort.y + 0.8, z: this.ort.z });
@@ -118,7 +121,7 @@ export class Alienfuehrung {
       } else if (soll !== 'werfen') g.loslassen();
     }
     switch (soll.split(':')[0]) {
-      case 'heben': g.heben(HEBEHOEHE + DINGMASS[DINGE[a.haelt!.nr]!.art].h); break;
+      case 'heben': g.heben(HEBEHOEHE + (a.haelt ? DINGMASS[DINGE[a.haelt.nr]!.art].h : FLITZER.hoehe + KOPFHOCH)); break;
       case 'wehen': {
         const d = dinge.filter((e) => e.lage === 'fliegt').sort((e, f) => f.seit - e.seit)[0];
         if (d) g.wehen({ x: d.von.x, y: 0.4, z: d.von.z }, { x: d.x - d.von.x, z: d.z - d.von.z }, { seit: Math.max(0, zeit - d.seit) });
@@ -143,6 +146,8 @@ export class Alienfuehrung {
 /** Ein Wort je Tätigkeit; ändert es sich, beginnt eine neue Geste. */
 export function gesteAus(a: AlienSicht): string {
   if (a.pflicht) return 'fort';
+  // Auch mit jemandem darin hält sie das Auto und nicht ihn.
+  if (a.flitzer) return 'heben:flitzer';
   if (a.traegt) return `mensch:${a.traegt.id}`;
   if (a.haelt) return `heben:${a.haelt.nr}`;
   if (a.anlauf) return `greifen:${a.anlauf.seit}`;

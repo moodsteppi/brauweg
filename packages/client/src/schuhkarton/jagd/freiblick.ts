@@ -465,6 +465,9 @@ export class Freiblick {
     this.u.uFreiHand.value.w = 0;
   }
 
+  /** Hier bleibt alles stehen, auch dicht vor der Kamera. Nach `stelle` mit `null` rufen. */
+  ganz(): void { this.u.uFreiNah.value.set(0, 0); }
+
   /** Alienarm und Hand: 0 fest bis 1 fast weg. */
   durchsicht(anteil: number): void { this.u.uFreiDurch.value = klemme(anteil, 0, 1) * 0.94; }
 
