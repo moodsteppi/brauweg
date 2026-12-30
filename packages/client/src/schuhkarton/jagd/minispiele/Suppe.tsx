@@ -7,7 +7,8 @@ import type { SpielSicht, SuppeAufgabe } from '@brauweg/schuhkarton-kern/jagd/ty
 import { SPIEL } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { FARBE } from '../../farben';
-import { Band, Buehne, Druckring, Hand, Pappe, STRICH, Wand, setze, useBilder, type Ort, type Spielteil } from './Buehne';
+import { useGeraet } from '../eingabe/geraet';
+import { Band, Buehne, Druckring, Hand, Pappe, Pfeiltasten, STRICH, Taste, Wand, gehalten, pfeil, setze, useBilder, useTasten, type Ort, type Spielteil } from './Buehne';
 
 const TOPF: Ort = { x: 360, y: 206 }, RAND = 138, INNEN = 116;
 /** Näher an der Mitte ist die Richtung des Fingers nur Zittern. */
@@ -15,6 +16,11 @@ const MITTE = 14;
 /** Abstand zwischen zwei Zügen in Sekunden: rund 18 je Sekunde, die Regel erwartet 10 bis 20. */
 const SENDEN = 0.055;
 const KREIS = 2 * Math.PI;
+/**
+ * Pfeile rechts und links rühren: Wer hält, wird immer schneller und muss rechtzeitig loslassen, wie mit dem Finger auch. Runden je Sekunde, und je
+ * Sekunde so viel mehr oder weniger. Der Stick rührt selbst, sobald er weit genug draußen ist.
+ */
+const TASTE = { ab: 0.55, mehr: 0.55, weniger: 1.6, hoechstens: 2.4 } as const, STICK_AB = 0.6;
 /** Umfang des Hastrings, damit er sich als Strich füllen lässt. */
 const RING = KREIS * (RAND - 6);
 
@@ -68,9 +74,16 @@ export function Suppe({ aufgabe, punkte, unterwegs, gesperrt, fertig, hoch, vorm
     if (aufgabe && unterwegs.length === 0 && Math.abs(Math.abs(e.gedreht) - aufgabe.runden) > 0.6) e.gedreht = (Math.sign(e.gedreht) || 1) * aufgabe.runden;
   }, [aufgabe, unterwegs]);
 
+  /** Mit den Pfeilen: Tempo und Winkel. */
+  const dreht = useRef(0), ohneFinger = useRef(false);
+  const unten = useTasten((code) => (pfeil(code)?.x ?? 0) !== 0);
   useBilder((t) => {
-    const l = lage.current, dt = Math.min(0.05, t - l.um), f = finger.current;
+    const l = lage.current, dt = Math.min(0.05, t - l.um), s = unten.stick, weit = Math.hypot(s.x, s.y), richtung = weit > 0 ? 0 : gehalten(unten).x;
     l.um = t;
+    if (richtung && Math.sign(dreht.current) !== -richtung) dreht.current = richtung * Math.min(TASTE.hoechstens, Math.max(TASTE.ab, Math.abs(dreht.current)) + TASTE.mehr * dt);
+    else dreht.current = Math.sign(dreht.current) * Math.max(0, Math.abs(dreht.current) - TASTE.weniger * dt);
+    if (weit > STICK_AB) { finger.current = { winkel: Math.atan2(s.y, s.x), weite: 74 }; ohneFinger.current = true; } else if (dreht.current) { const w = l.winkel + dreht.current * KREIS * dt; finger.current = { winkel: Math.atan2(Math.sin(w), Math.cos(w)), weite: 70 }; ohneFinger.current = true; } else if (ohneFinger.current) { finger.current = null; ohneFinger.current = false; }
+    const f = finger.current;
     let { winkel, weite } = l;
     if (f) { winkel = f.winkel; weite = f.weite; } else if (vormachen) { winkel = ((t * 0.8 * KREIS) % KREIS) - Math.PI; weite = 70; }
     const weg = ((winkel - l.winkel) / KREIS) - Math.round((winkel - l.winkel) / KREIS);
@@ -122,9 +135,11 @@ export function Suppe({ aufgabe, punkte, unterwegs, gesperrt, fertig, hoch, vorm
       ))}
       {gesperrt && <g className="skm-spritzt">{[20, 75, 130, 200, 260, 320].map((w) => <path key={w} transform={`translate(${TOPF.x} ${TOPF.y}) rotate(${w}) translate(0 -158)`} d="M0 -18Q13 4 0 12Q-13 4 0 -18Z" fill="#dd9540" {...STRICH} />)}</g>}
       <g ref={loeffel}><path d="M6 6L46 42" stroke={FARBE.tinte} strokeWidth="17" strokeLinecap="round" /><path d="M6 6L46 42" stroke="#c99a5f" strokeWidth="10" strokeLinecap="round" /><ellipse rx="22" ry="17" transform="rotate(42)" fill="#c99a5f" {...STRICH} strokeWidth="4" /><ellipse rx="13" ry="9" transform="rotate(42)" fill="#a97b43" /></g>
+      {!hoch && <Ruehrtasten />}
       <Druckring ref={ring} />
       <Hand ref={hand} griff="greift" dreh={-34} s={0.86} />
     </Buehne>
   );
 }
+const Ruehrtasten = (): ReactNode => (useGeraet() === 'pad' ? <Pfeiltasten x={-34} y={326} /> : <><Taste x={34} y={326} an={180} /><Taste x={68} y={326} an={0} /></>);
 const wo = (winkel: number, weite: number): Ort => ({ x: TOPF.x + Math.cos(winkel) * weite, y: TOPF.y + Math.sin(winkel) * weite });

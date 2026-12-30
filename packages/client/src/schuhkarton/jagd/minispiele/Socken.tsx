@@ -5,7 +5,7 @@ import { spielZug } from '@brauweg/schuhkarton-kern/jagd/spiele/index';
 import type { Muster, SpielSicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { FARBE } from '../../farben';
-import { Band, Buehne, Druckring, Hand, Pappe, SPIELFARBE, STRICH, Wand, entlang, jetzt, setze, useBilder, type Ort, type Spielteil } from './Buehne';
+import { Band, Buehne, Druckring, Hand, Pappe, SPIELFARBE, STRICH, Wand, Zeigertasten, entlang, jetzt, setze, useBilder, type Ort, type Spielteil } from './Buehne';
 import { sockenVoraus } from './voraus';
 
 /** Quer oben fünf, unten vier auf Lücke; hochkant drei Leinen zu dreien. Der Punkt ist die Wäscheklammer. */
@@ -91,7 +91,7 @@ export function Socken({ aufgabe, unterwegs, gesperrt, fertig, hoch, vormachen, 
   };
 
   return (
-    <Buehne finger={{ runter: tipptAn }}>
+    <Buehne finger={{ runter: tipptAn }} zeiger={{ ab: mitte(0), halte: PLATZ.map((_, i) => mitte(i)).filter((_, i) => !lage?.weg[i]) }}>
       <Hof hoch={hoch} />
       {lage && lage.socken.map((s, i) => {
         const weg = lage.weg[i]!, p = PLATZ[i]!, id = `stoff${nr}${i}`, an = gewaehlt === i && !weg;
@@ -110,6 +110,7 @@ export function Socken({ aufgabe, unterwegs, gesperrt, fertig, hoch, vormachen, 
         );
       })}
       <g transform={hoch ? `translate(${KORB.x - KORB_QUER.x} ${KORB.y - KORB_QUER.y})` : undefined}><Korb /></g>
+      {!hoch && <Zeigertasten x={34} y={326} />}
       <Druckring ref={ring} />
       <Hand ref={hand} griff="zeigt" dreh={-24} s={0.84} />
     </Buehne>

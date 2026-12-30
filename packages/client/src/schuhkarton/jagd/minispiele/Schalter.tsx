@@ -4,7 +4,7 @@ import { memo, useRef, type ReactNode } from 'react';
 import type { SchalterAufgabe } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { FARBE } from '../../farben';
-import { Buehne, Druckring, Hand, STRICH, Taste, Wand, entlang, setze, useBilder, useTasten, type Offenteil, type Ort } from './Buehne';
+import { Buehne, Druckring, Hand, STRICH, Taste, Wand, Zeigertasten, entlang, setze, useBilder, useTasten, type Offenteil, type Ort } from './Buehne';
 
 /** Mitte des ersten Schalters, Abstand zum nächsten, halbe Breite und Höhe eines Schalters, und wie weit darüber seine Birne hängt. */
 interface Leiste { x: number; y: number; je: number; b: number; h: number; birne: number }
@@ -63,7 +63,7 @@ export function Schalter({ gesperrt, fertig, hoch, vormachen, stand, ziehe }: Of
       jeder: true,
       // Die ganze Spalte zählt, auch die Birne darüber.
       runter: (o) => { const nr = Math.round((o.x - l.x) / l.je); if (nr >= 0 && nr < 4 && Math.abs(o.y - (l.y - l.birne / 2)) < l.h + l.birne / 2 + 14) lege(nr); },
-    }}>
+    }} zeiger={{ ab: mitte(0), halte: [0, 1, 2, 3].map(mitte) }}>
       <Wand farbe="#c8b6d2" linie="#b7a3c4" />
       <path d="M-900 330H1620V1060H-900Z" fill="#8f7a9c" /><path d="M-900 330H1620" {...STRICH} strokeWidth="5" opacity={hoch ? 0 : 1} />
       {/* So dunkel ist es noch. Darüber liegen Birnen und Schalter: Die sieht man immer. */}
@@ -81,6 +81,7 @@ export function Schalter({ gesperrt, fertig, hoch, vormachen, stand, ziehe }: Of
           </g>
         );
       })}
+      {!hoch && <Zeigertasten x={34} y={326} />}
       <Druckring ref={ring} />
       <Hand ref={hand} griff="zeigt" dreh={-24} s={0.84} className={gesperrt ? 'skm-aua' : undefined} />
     </Buehne>

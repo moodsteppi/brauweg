@@ -8,7 +8,7 @@ import { spielZug } from '@brauweg/schuhkarton-kern/jagd/spiele/index';
 import type { Form, Kabelende, SpielSicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { FARBE } from '../../farben';
-import { Band, Buehne, Druckring, Hand, Pappe, SPIELFARBE, STRICH, Wand, entlang, setze, useBilder, type Ort, type Spielteil } from './Buehne';
+import { Band, Buehne, Druckring, Hand, Pappe, SPIELFARBE, STRICH, Wand, Zeigertasten, entlang, setze, useBilder, type Ort, type Spielteil } from './Buehne';
 import { kabelVoraus } from './voraus';
 
 /** Wo die Enden sitzen und wie weit neben der Mitte es noch greift oder steckt: Ziele von 150 × 70, hochkant 150 × 96. */
@@ -109,7 +109,8 @@ export function Kabel({ aufgabe, punkte, unterwegs, gesperrt, fertig, hoch, vorm
 
   const hell = fertig || punkte >= 4;
   return (
-    <Buehne finger={{ runter: greift, zieht: (o) => { if (finger.current) finger.current = o; }, hoch: laesstLos }}>
+    <Buehne finger={{ runter: greift, zieht: (o) => { if (finger.current) finger.current = o; }, hoch: laesstLos }}
+      zeiger={{ zieht: true, ab: { x: LINKS, y: zeile(0) }, halte: [LINKS, RECHTS].flatMap((x) => [0, 1, 2, 3].map((i) => ({ x, y: zeile(i) }))) }}>
       <defs>
         <radialGradient ref={lampe} id={`taschenlampe${nr}`} gradientUnits="userSpaceOnUse" cx="360" cy="300" r="210">
           <stop offset="0" stopColor="#141226" stopOpacity="0" /><stop offset="0.45" stopColor="#141226" stopOpacity="0.35" /><stop offset="1" stopColor="#141226" />
@@ -138,6 +139,7 @@ export function Kabel({ aufgabe, punkte, unterwegs, gesperrt, fertig, hoch, vorm
           })}
         </g>
       )}
+      {!hoch && <Zeigertasten x={34} y={326} />}
       <Druckring ref={ring} />
       <Hand ref={hand} griff={zieht !== null ? 'greift' : 'zeigt'} dreh={-24} s={0.84} />
     </Buehne>

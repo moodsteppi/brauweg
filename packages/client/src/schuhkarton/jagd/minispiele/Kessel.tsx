@@ -5,7 +5,7 @@ import { spielSchritt, spielZug } from '@brauweg/schuhkarton-kern/jagd/spiele/in
 import type { Becher, KesselAufgabe, SpielSicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { FARBE } from '../../farben';
-import { Band, Buehne, Druckring, Hand, Pappe, STRICH, Wand, jetzt, setze, useBilder, type Ort, type Spielteil } from './Buehne';
+import { Band, Buehne, Druckring, Hand, Pappe, STRICH, Taste, Wand, jetzt, setze, useBilder, useTasten, type Ort, type Spielteil } from './Buehne';
 
 /** Becher: Mitte, Innenseite oben und unten. Der Füllstand läuft genau zwischen `rand` und `boden`. */
 const BECHER = { x: 416, rand: 166, boden: 306, oben: 60, unten: 47 } as const;
@@ -78,6 +78,7 @@ export function Kessel({ aufgabe, punkte, gesperrt, fertig, hoch, vormachen, mel
     melde(zug, spielZug(a, zug, jetzt()), { x: BECHER.x, y: hoehe(stand) }, undefined, stand < zeigt.von ? 'frueh' : 'spaet');
   };
 
+  useTasten((code) => { if (code !== 'Space' && code !== 'Enter') return false; drueckt.current = true; return true; }, laesstLos);
   useBilder((t) => {
     const l = lage.current, dt = Math.min(0.05, t - l.um);
     l.um = t;
@@ -154,6 +155,7 @@ export function Kessel({ aufgabe, punkte, gesperrt, fertig, hoch, vormachen, mel
         <path d="M-42 -28C-44 -76 14 -82 38 -30" fill="none" stroke={FARBE.senf} strokeWidth="7" strokeLinecap="round" />
         <g ref={pfiff}><g className="skm-pfiff"><path d="M90 -48q8 -12 2 -22M102 -44q16 -6 18 -20M106 -32q14 4 24 -4" fill="none" stroke={FARBE.creme} strokeWidth="8" strokeLinecap="round" /><path d="M90 -48q8 -12 2 -22M102 -44q16 -6 18 -20M106 -32q14 4 24 -4" fill="none" stroke={FARBE.tinte} strokeWidth="2.6" strokeLinecap="round" /></g></g>
       </g>
+      {!hoch && <Taste x={371} y={366} an="leer" />}
       <Druckring ref={ring} />
       <Hand ref={hand} griff="greift" dreh={38} s={0.86} />
     </Buehne>

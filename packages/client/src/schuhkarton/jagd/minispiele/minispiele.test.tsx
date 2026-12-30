@@ -18,6 +18,10 @@ import jagdDe from '../../../i18n/de/schuhkarton-jagd';
 import de from '../../../i18n/de/schuhkarton-minispiele';
 import en from '../../../i18n/en/schuhkarton-minispiele';
 import { vergissVibration } from '../../oberflaeche/fuehlbar';
+import { setzeGeraet, vergissGeraet } from '../eingabe/geraet';
+import { verbindeGeraete } from '../eingabe/geraete';
+import { Probepad } from '../eingabe/padprobe';
+import type { Padknopf } from '../eingabe/padwerte';
 import { QUERFELD, aufBuehne, feldFuer, type Feld, type Ort } from './Buehne';
 import { Minispiel } from './Minispiel';
 
@@ -516,7 +520,7 @@ describe('Spiele, deren ganze Aufgabe schon da ist', () => {
       const x = 0.5 + 0.3 * Math.sin(i / 3);
       zieh(korb(x));
       act(() => { vi.advanceTimersByTime(17); });
-      expect(document.querySelector('.skm-taste')).not.toBeNull();
+      expect(document.querySelector('.skm-bild')).not.toBeNull();
       t.takt();
     }
     const zuege = t.zuege('buecher').slice(vorher), plan = SPIEL.buecher.anzahl;
@@ -760,4 +764,67 @@ it('wer weniger Bewegung will, bekommt Überblenden statt Aufgehen', () => {
   expect(ruhig).not.toContain('skm-zugehen');
   expect(ruhig).toMatch(/\.skm-karte \{ animation: skm-blende/);
   expect(ruhig).toMatch(/data-stufe='kommt'\] \.skm-karte \{ animation: skm-ausblenden/);
+});
+
+/** Ohne Finger: Beide kennen nur vier Richtungen, einen Knopf und, dass man ihn halten kann. */
+interface Bedienung { richtung(x: number, y: number): void; knopf(an: boolean): void; weg(): void }
+const mitPad = (): Bedienung => {
+  const pad = new Probepad(), ab = pad.steck(), weg = verbindeGeraete();
+  setzeGeraet('pad');
+  return { richtung: (x, y) => pad.stick(x, y), knopf: (an) => pad.knopf('ja', an), weg: () => { weg(); ab(); } };
+};
+const mitTasten = (): Bedienung => {
+  const unten = new Set<string>(), weg = verbindeGeraete();
+  const halte = (code: string, an: boolean): void => { if (an === unten.has(code)) return; if (an) unten.add(code); else unten.delete(code); (an ? fireEvent.keyDown : fireEvent.keyUp)(window, { code }); };
+  setzeGeraet('tasten');
+  return { richtung: (x, y) => { halte('ArrowLeft', x < -0.4); halte('ArrowRight', x > 0.4); halte('ArrowUp', y < -0.4); halte('ArrowDown', y > 0.4); }, knopf: (an) => halte('Space', an), weg };
+};
+describe.each([['Controller', mitPad], ['Tastatur', mitTasten]] as const)('Mit %s', (womit, nimm) => {
+  let b: Bedienung;
+  // Nur in einer Runde gehören die Pfeile dem Spiel, sonst wandern sie von Knopf zu Knopf.
+  const runde = document.createElement('div');
+  runde.className = 'sk-spiel';
+  beforeEach(() => { document.body.append(runde); b = nimm(); });
+  afterEach(() => { b.weg(); runde.remove(); vergissGeraet(); });
+  const drueck = (t: Tisch): void => { b.knopf(true); t.takt(); b.knopf(false); t.takt(); };
+  const schritt = (t: Tisch, x: number, y: number): void => { b.richtung(x, y); t.takt(); b.richtung(0, 0); t.takt(); };
+  const wo = (was: string): Ort => { const [, x, y] = /translate\((-?[\d.]+) (-?[\d.]+)\)/.exec(document.querySelector(was)!.getAttribute('transform')!)!; return { x: Number(x), y: Number(y) }; };
+  /** Fliegt oder springt mit dem Zeiger dorthin. */
+  const fahre = (t: Tisch, ziel: () => Ort, was = '.skm-zeiger', halte = true): void => {
+    for (let i = 0; i < 40; i++) {
+      const o = wo(was), z = ziel(), dx = z.x - o.x, dy = z.y - o.y;
+      if (Math.hypot(dx, dy) < (halte ? 26 : 20)) break;
+      if (halte) { schritt(t, Math.abs(dx) >= Math.abs(dy) ? Math.sign(dx) : 0, Math.abs(dx) >= Math.abs(dy) ? 0 : Math.sign(dy)); t.takt(); } else { b.richtung(Math.abs(dx) > 8 ? Math.sign(dx) : 0, Math.abs(dy) > 8 ? Math.sign(dy) : 0); t.takt(); }
+    }
+    b.richtung(0, 0);
+  };
+  /** Wohin die Schleuder gerade zeigt, im Bogenmaß: So steht es an der gestrichelten Linie. */
+  const zielt = (): number => (Number(/^translate\(0(?:\.0)? \S+ rotate\((\S+)\)$/.exec([...document.querySelectorAll('g')].map((g) => g.getAttribute('transform') ?? '').find((x) => /^translate\(0(?:\.0)? \S+ rotate\(/.test(x))!)![1]) * Math.PI) / 180;
+  const RAHMEN = 'path[stroke-width="8"][stroke-linejoin=round][fill=none]';
+  const ZUG: Record<SpielArt, (t: Tisch) => void> = {
+    kessel: (t) => { const c = t.aufgabe('kessel').becher!; b.knopf(true); t.sekunden((c.von + c.bis) / 2 / c.tempo); b.knopf(false); t.takt(); },
+    fliege: (t) => { fahre(t, () => fliegeBei(t.aufgabe('fliege')), '.skm-zeiger', false); drueck(t); },
+    // Mit dem Stick im Kreis, mit den Pfeilen halten und rechtzeitig loslassen.
+    suppe: (t) => { const vorher = t.punkte; for (let i = 0, w = 0; i < 80 && t.punkte === vorher; i++, w += 2 * Math.PI * 1.1 * DT) { if (womit === 'Controller') b.richtung(Math.cos(w), Math.sin(w)); else b.richtung(i % 20 < 11 ? 1 : 0, 0); t.takt(); } },
+    kabel: (t) => { const a = t.aufgabe('kabel'), i = a.verbunden.indexOf(null); fahre(t, () => kabel(i)); drueck(t); fahre(t, () => stecker(passt(a, i))); drueck(t); },
+    socken: (t) => { for (const i of paar(t.aufgabe('socken'))) { fahre(t, () => socke(i)); drueck(t); } },
+    rohr: (t) => { const ziel = t.aufgabe('rohr').teile.find((e) => !rohrPasst(e))!; if (!document.querySelector(RAHMEN)) schritt(t, 1, 0); fahre(t, () => rohr(ziel), RAHMEN); drueck(t); },
+    muell: (t) => { while (t.r.welt.zeit < t.aufgabe('muell').tauschtBis) t.takt(); schritt(t, richtig(t.aufgabe('muell')) === 'links' ? -1 : 1, 0); },
+    katze: (t) => {
+      const a = t.aufgabe('katze'), ziel = a.naepfe[a.treffer]!.winkel;
+      schritt(t, 0, 1);
+      for (let i = 0; i < 60 && Math.abs(ziel - zielt()) > 0.04; i++) { b.richtung(0, Math.sign(ziel - zielt())); t.takt(); }
+      b.richtung(0, 0); t.takt(); drueck(t); t.takt(8);
+    },
+    teller: (t) => { for (let i = 0; i < 60 && !t.eigen.fertig; i++) { const a = t.aufgabe('teller'), nr = a.faellt.findIndex((_, j) => wackelt(a, j, t.r.welt.zeit) > 0.05); if (nr >= 0) { fahre(t, () => teller(nr)); drueck(t); return; } t.takt(); } },
+    buecher: (t) => { const vorher = t.punkte; for (let i = 0; i < 60 && t.punkte === vorher && !t.eigen.fertig; i++) { const x = t.eigen.aufgabe?.art === 'buecher' ? t.eigen.aufgabe.plan.find((e) => e.landet > t.schirm)?.x ?? 0.5 : 0.5, ist = wo('g:has(> .skm-wink)').x; b.richtung(Math.abs(korb(x).x - ist) > 20 ? Math.sign(korb(x).x - ist) : 0, 0); t.takt(); } b.richtung(0, 0); },
+    lampe: (t) => { const a = t.aufgabe('lampe'); fahre(t, () => sicherung(a.sicherungen[a.drin.indexOf(false)]!), '.skm-nacht > g', false); drueck(t); },
+    schalter: (t) => { const nr = schalterLoesung(t.aufgabe('schalter').an)[0]!; fahre(t, () => schalter(nr)); drueck(t); },
+  };
+  it.each(SPIELE)('%s lässt sich durchspielen', (art) => {
+    const t = new Tisch(art);
+    t.sekunden(0.5);
+    for (let i = 0; i < 30 && !t.eigen.fertig && t.r.welt.alien.pflicht!.stufe === 'weg'; i++) { if (!geschafft()) ZUG[art](t); t.takt(4); }
+    expect(t.eigen.fertig).toBe(true);
+  });
 });

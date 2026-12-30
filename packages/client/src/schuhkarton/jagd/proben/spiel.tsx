@@ -22,6 +22,7 @@ import '../../oberflaeche/rahmen/rahmen.css';
 import { setzeSprachwahl } from '../../../i18n';
 import { Eingang } from '../../oberflaeche/rahmen/Eingang';
 import { Warteraum } from '../../oberflaeche/rahmen/Warteraum';
+import { verbindeGeraete } from '../eingabe/geraete';
 import { Anleitung } from '../oberflaeche/Anleitung';
 import { Ergebnis } from '../oberflaeche/Ergebnis';
 import { Kartenschau } from '../oberflaeche/Kartenschau';
@@ -63,6 +64,7 @@ function Tor(): ReactNode {
 }
 
 const zu = melde('fertig');
+verbindeGeraete();
 createRoot(document.getElementById('root')!).render(
   <div className={name === 'warteraum' || name === 'eingang' ? 'sk sk-voll' : 'sk'}>
     {name === 'uebung' ? <Uebung rolle={rolle} ab={Number(wahl.get('schritt') ?? 1) - 1} onFertig={zu} /> : name === 'ergebnis' ? <Ende /> : name === 'warteraum' ? <Raum /> : name === 'eingang' ? <Tor /> : name === 'karte' ? <Kartenschau onZu={zu} /> : <Anleitung rolle={rolle} laden={wahl.has('laden') ? { anteil: Number(wahl.get('laden')), fest: !wahl.has('zufall'), sofort: true } : null} onFertig={zu} />}

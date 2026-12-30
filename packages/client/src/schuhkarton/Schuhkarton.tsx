@@ -9,6 +9,7 @@ import { t } from '../i18n';
 import { apiBase } from '../laufzeit';
 import { imUmfang } from '../umfang';
 import { ersteGuete } from './guete';
+import { useGeraete } from './jagd/eingabe/geraete';
 import { bereiteVor } from './jagd/modelle/vorrat';
 import { Anleitung, anleitungAus } from './jagd/oberflaeche/Anleitung';
 import { Ergebnis } from './jagd/oberflaeche/Ergebnis';
@@ -41,6 +42,7 @@ function setzeAdresse(code: string | null): void {
 }
 
 export default function Schuhkarton(): ReactNode {
+  useGeraete();
   const [netz] = useState(() => new Netz());
   const stand = useSyncExternalStore(netz.abonnieren, netz.holeStand);
   /** Aus dem Konto, sonst „Gast“; null, bis die Antwort da ist. Hier im Spiel wählt man keinen eigenen. */

@@ -12,6 +12,7 @@ import { t } from '../../i18n';
 import { ersteGuete, merkeNiedrig } from '../guete';
 import type { Guete } from '../modelle/schnittstellen';
 import { starteJagd } from './anschluss';
+import { useGeraete } from './eingabe/geraete';
 import { laufAb } from './eingabe/mensch';
 import { knackstelle, type Knackstelle } from './knackspiel/knackbuch';
 import { Knackspiel } from './knackspiel/Knackspiel';
@@ -36,6 +37,7 @@ export interface SpielflaecheProps {
 }
 
 export function Spielflaeche({ rolle, verbunden, ablauf, tu, onVerlassen, uebung, onSzene }: SpielflaecheProps): ReactNode {
+  useGeraete();
   const flaeche = useRef<HTMLDivElement>(null), szene = useRef<Szene | null>(null);
   const [guete, setGuete] = useState<Guete>(ersteGuete), [ohneBild, setOhneBild] = useState(false);
   /** Dort im Bild ist das Kaputte, sobald die Kamera des Alien davorsteht. Vorher gibt es noch keine Karte. */

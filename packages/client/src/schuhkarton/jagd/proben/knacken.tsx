@@ -18,6 +18,7 @@ import '../../../styles.css';
 import '../../schuhkarton.css';
 import { setzeSprachwahl } from '../../../i18n';
 import { Zeitabgleich } from '../../abgleich';
+import { verbindeGeraete } from '../eingabe/geraete';
 import type { Knackstelle } from '../knackspiel/knackbuch';
 import { Knackprobe } from '../knackspiel/knackprobe';
 import { Knackspiel } from '../knackspiel/Knackspiel';
@@ -66,4 +67,5 @@ function Probe(): ReactNode {
 }
 const erstes = wahl.get('spiel');
 if (erstes === 'alle' || KNACKSPIELE.includes(erstes as KnackArt)) starte(erstes as KnackArt | 'alle');
+verbindeGeraete();
 createRoot(document.getElementById('root')!).render(<Probe />);

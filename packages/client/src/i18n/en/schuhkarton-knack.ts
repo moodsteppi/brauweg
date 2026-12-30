@@ -2,7 +2,7 @@ import type { Woerterbuch } from '../woerterbuch';
 
 /** Englische Texte, Bereich „schuhkarton-knack“. Erklärung siehe die deutsche Datei. */
 export default {
-  'schuhkarton.jagd.knack.schloss': 'Tap when it’s in the green!',
+  'schuhkarton.jagd.knack.schloss': 'Press when it’s in the green!',
   'schuhkarton.jagd.knack.wischen': 'Wipe the dust away!',
   'schuhkarton.jagd.knack.latten': 'Always the top board!',
   'schuhkarton.jagd.knack.draht': 'Pull the wire through!',
@@ -24,6 +24,4 @@ export default {
   'schuhkarton.jagd.knack.fehler.knoten': 'Wait a moment!',
   'schuhkarton.jagd.knack.fehler.welle': 'Wait a moment!',
   'schuhkarton.jagd.knack.abbrechen': 'Stop',
-  'schuhkarton.jagd.knack.taste.leer': 'Space',
-  'schuhkarton.jagd.knack.taste.pfeile': 'Arrow keys',
 } satisfies Woerterbuch;

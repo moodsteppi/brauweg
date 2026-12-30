@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { setzeSprachwahl } from '../../../i18n';
 import { frischeSicht, insKarton, istFrei } from '../proben/spielbilder';
+import { vergissGeraet } from '../eingabe/geraet';
 import { holeSteuerung, vergissSteuerung } from '../eingabe/steuerung';
 import * as vorrat from '../modelle/vorrat';
 import { Anleitung } from './Anleitung';
@@ -16,7 +17,7 @@ import { Ergebnis, auszeichnungen } from './Ergebnis';
 import { Uebung } from './Uebung';
 import { Uebungsrunde } from './uebungslauf';
 
-beforeEach(() => { localStorage.clear(); vergissSteuerung(); setzeSprachwahl('de'); });
+beforeEach(() => { localStorage.clear(); vergissSteuerung(); vergissGeraet(); setzeSprachwahl('de'); });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 describe('Anleitung', () => {
@@ -69,7 +70,7 @@ describe('Übung', () => {
     expect(screen.getByRole('status').style.getPropertyValue('--geladen')).toBe('0.4');
     act(() => gebaut(1));
     baut.mockRestore();
-    await waitFor(() => expect(document.querySelector('.skj-hinweis')?.textContent).toBe('Irgendwo läuft jemand. Tipp auf „Horchen“!'), { timeout: 20_000 });
+    await waitFor(() => expect(document.querySelector('.skj-hinweis')?.textContent).toBe('Irgendwo läuft jemand. Drück „Horchen“!'), { timeout: 20_000 });
     screen.getByText('1/7');
     // Keine Uhr, die abläuft.
     expect(screen.queryByRole('timer')).toBeNull();

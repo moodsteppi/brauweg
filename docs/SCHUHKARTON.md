@@ -696,27 +696,30 @@ der gleichnamigen `.ts` oder `.tsx`.
 
 In der Runde stehen auf dem Bild: oben **eine** kleine Pille (Uhr, Schlüssel, eigene Leben; Antippen öffnet das Menü), für Menschen daneben die
 kleine Karte und unter der Pille eine Zeile mit den Werkzeugen, die sie brauchen (jedes in der Farbe seines Ausgangs; blass: fehlt, hell: liegt da, ausgefüllt: dabei, mit Haken: steckt schon), darunter höchstens **ein** Hinweis (horcht das Alien, steht dort stattdessen „Stehen bleiben!“), am Rand die kleinen Pfeile zu den Ausgängen, und unter dem rechten Daumen für Menschen **ein einziger** Knopf, für das Alien vier: Greifen
-groß, Horchen, Schlag und Übersicht klein. Horchen und Schlag zeigen ihre Pause als Ring. Der Knopf der Menschen springt; ist etwas in Reichweite, tut er stattdessen genau das (Runter, Knacken, Sabotage, Zappeln, Ziehen …) und zeigt es mit Bild und Wort.
+groß, Horchen, Schlag und Übersicht klein. Mit Tastatur oder Controller steht an jedem Knopf, was ihn drückt. Horchen und Schlag zeigen ihre Pause als Ring. Der Knopf der Menschen springt; ist etwas in Reichweite, tut er stattdessen genau das (Runter, Knacken, Sabotage, Zappeln, Ziehen …) und zeigt es mit Bild und Wort.
 Ist beim Alien etwas kaputt, zeigt ein rotes Zeichen dorthin; steht es davor, wird aus „Greifen“ ein grünes „Reparieren“. Ein Knackspiel legt sich als Karte darüber. Wer etwas Neues anzeigen will, ersetzt dafür etwas: Diese
 Grenze ist der Sinn der Anzeige. Alles gilt hochkant wie quer, auch die Minispiele.
 
-| | Handy | PC |
-| --- | --- | --- |
-| Mensch läuft / sieht sich um, mit **Stick** (voreingestellt) | linker Daumen / rechts ziehen, auch von einem Knopf aus | WASD oder Pfeile / Maus ziehen |
-| … mit **Finger** oder Maus | sie läuft dem Finger nach, ein kurzer Tipp schickt sie hin / rechts ziehen, auch von einem Knopf aus, oder zweiter Finger | linke Maustaste halten oder klicken / mit der rechten ziehen; WASD geht weiter |
-| Mensch schleicht | Stick nur halb ziehen, der Knauf wird grün; mit Finger: nah an der Figur bleiben, der Ring wird grün | Umschalt halten |
-| Mensch springt | der Knopf unten rechts, solange nichts in Reichweite ist | Leertaste |
-| Mensch tut (hindurch, knacken, zappeln, ziehen, Sabotage) | derselbe Knopf | Leertaste oder E |
-| Mensch klettert | gegen Tischbein, Möbel oder Hecke laufen, dabei im Takt auf den Knopf; zurücklaufen heißt loslassen | ebenso |
-| Mensch schaut auf die Karte | die kleine Karte antippen | M |
-| Knackspiel | auf der Karte tippen, ziehen oder halten; „Abbrechen“ darüber | ebenso mit der Maus, Q bricht ab; Tasten stehen in `jagd/knackspiel/` |
-| Alien führt die Hand, mit **Finger** oder Maus (voreingestellt) | Finger ziehen, die Hand liegt genau darunter und ist durchsichtig | Maus |
-| … mit **Stick** oder Tasten | linker Daumen schiebt sie, wie ein Mensch läuft; getippt wird, wie sonst auch, irgendwo | WASD oder Pfeile, Umschalt für langsam; geklickt wird wie sonst |
-| Alien greift, hebt, weht weg, stellt ab | dorthin tippen, oder großer Knopf (greift dort, wo die Hand ist) | linke Maustaste oder E |
-| Alien haut auf den Boden, mit jemandem in der Hand wirft es ihn | Knopf „Schlag“ oder „Werfen“, die Hand bleibt dabei unter dem anderen Finger | rechte Maustaste oder Leertaste |
-| Alien horcht | Knopf „Horchen“ | Q |
-| Alien repariert | hinlaufen, dann großer Knopf | hinlaufen, dann E |
-| Alien sieht das ganze Haus | kleiner Knopf oder, wenn der Finger führt, zwei Finger zusammen | 1 oder Mausrad |
+| | Handy | Tastatur und Maus | Controller |
+| --- | --- | --- | --- |
+| Mensch läuft, mit **Stick** (voreingestellt) | linker Daumen | WASD oder Pfeile | linker Stick |
+| … mit **Finger** (nur am Handy zu wählen) | sie läuft dem Finger nach, ein kurzer Tipp schickt sie hin | – | – |
+| Mensch sieht sich um | rechts ziehen, auch von einem Knopf aus | Maus; ein Klick fängt sie, Esc gibt sie frei. Ungefangen: ziehen | rechter Stick |
+| Mensch schleicht | Stick nur halb ziehen, der Knauf wird grün; mit Finger: nah an der Figur bleiben, der Ring wird grün | Umschalt halten | Stick halb, LT halten oder Stick drücken (rastet ein, bis man steht) |
+| Mensch springt oder tut etwas (hindurch, knacken, zappeln, ziehen, Sabotage) | der eine Knopf unten rechts | Leertaste oder linke Maustaste; E tut nur, was in Reichweite ist, und springt nie | A oder RT |
+| Mensch klettert | gegen Tischbein, Möbel oder Hecke laufen, dabei im Takt auf den Knopf; zurücklaufen heißt loslassen | ebenso | ebenso |
+| Mensch schaut auf die Karte | die kleine Karte antippen | M | Y |
+| Knackspiel | auf der Karte tippen, ziehen oder halten; „Abbrechen“ darüber | Leertaste, Pfeile, Maus; Q bricht ab | A, linker Stick oder Steuerkreuz; B bricht ab |
+| Alien führt die Hand, mit **Finger** (voreingestellt) | Finger ziehen, die Hand liegt genau darunter und ist durchsichtig | Maus, oder WASD und Pfeile (Umschalt: langsam) | linker Stick (LT: langsam) |
+| … mit **Stick** (nur am Handy zu wählen) | linker Daumen schiebt sie, wie ein Mensch läuft; getippt wird, wie sonst auch, irgendwo | – | – |
+| Alien greift, hebt, weht weg, stellt ab, repariert | dorthin tippen, oder großer Knopf (greift dort, wo die Hand ist) | linke Maustaste oder E | A oder RT |
+| Alien haut auf den Boden, mit jemandem in der Hand wirft es ihn | Knopf „Schlag“ oder „Werfen“, die Hand bleibt dabei unter dem anderen Finger | rechte Maustaste oder Leertaste | X |
+| Alien horcht | Knopf „Horchen“ | Q | Y |
+| Alien sieht das ganze Haus | kleiner Knopf oder, wenn der Finger führt, zwei Finger zusammen | M, 1 oder Mausrad | B |
+| Minispiel des Alien | tippen, ziehen, halten | Pfeile und Leertaste, oder Maus; Q geht weg | linker Stick und A; B geht weg |
+| Menü, Eingang, Warteraum, Ergebnis | tippen | Pfeile und Eingabetaste, Esc zurück | Steuerkreuz oder Stick, A, B zurück; Start öffnet das Menü |
+
+Die Buchstaben gelten für Xbox; auf dem Bild steht, was auf dem Controller in der Hand steht (PlayStation: Kreuz, Kreis, Quadrat, Dreieck; bei Nintendo liegt A rechts, und A bleibt „ja“).
 
 Getippt wird großzügig: Ein Mensch zählt bis 56 Pixel neben dem Finger als getroffen, denn unter einem Daumen sieht ihn niemand genau.
 
@@ -734,8 +737,21 @@ steht der Satz zur Aufgabe, statt der Uhr die Nummer. `uebungslauf.test.ts` spie
   (`anleitungAus()` in `Anleitung.tsx`), danach gibt es sie nur noch im Eingang, für jede Rolle.
 - **Karte ansehen** (`Kartenschau.tsx`) zeigt im Eingang dasselbe Haus wie die kleine Karte im Spiel, groß und mit allen Ausgängen, Kästchen, Tunneln und Stellen zum Sabotieren.
 
-**Zwei Arten zu steuern** (`jagd/eingabe/steuerung.ts`): Jede Rolle kann auch das, was die andere voreingestellt hat. Umgestellt wird im Menü an der Uhr, auch mitten in der Runde, oder unter der Anleitung;
-jede Rolle merkt sich ihre Wahl für sich, auf diesem Gerät. Überall ist es dieselbe Wahl aus zwei Symbolen, Stick und Finger, unter der Überschrift „Steuerung“ (`Steuerungswahl.tsx`). Der Server erfährt davon nichts, er bekommt dieselben Befehle `laufen` und `hand`.
+**Finger, Tasten oder Controller** (`jagd/eingabe/geraet.ts`): Es gilt, was zuletzt benutzt wurde, und danach richtet sich, was auf den Knöpfen steht: der Name der Taste, das Zeichen des Controllers, beim Finger
+nichts (`Zeichen.tsx`). Der Bildschirm-Stick ist nur beim Finger da. Anstecken geht jederzeit, auch mitten in der Runde; der erste Knopf schaltet dabei nur um und tut noch nichts. Der Server erfährt davon nichts,
+er bekommt dieselben Befehle `laufen` und `hand`.
+
+- **Wer gerade zuhört** (`padquelle.ts`): Der Controller wird an einer Stelle abgefragt und geht immer an den obersten Empfänger, erst das Fenster, dann das Knack- oder Minispiel, dann die Runde. Ein Knopf, der beim Wechsel noch
+  unten ist, zählt erst nach dem Loslassen: So springt niemand, weil er gerade ein Menü bestätigt hat. Wer etwas Neues baut, das Knöpfe braucht, ruft `empfangePad({ rang, bild })`.
+- **Kurven** (`padwerte.ts`): Totzone als Kreis; der Laufstick steigt flach, damit halb gezogen sicher leise ist, der Blickstick ist in der Mitte fein und am Rand schnell.
+- **Wandern** (`navigation.ts`): In Menüs und außerhalb der Runde springen Pfeile, Steuerkreuz und Stick zum nächsten Knopf in dieser Richtung. Ein Fenster markiert mit `data-pad-haupt`, wo der Rahmen anfängt, und mit
+  `data-pad-zurueck`, was B oder Esc drückt.
+- **Zeiger in den Minispielen** (`Buehne.tsx`): Ein Spiel, das auf das Bild tippen lässt, gibt der Bühne `zeiger={{ ab, halte }}`. Damit führen Stick oder Pfeile einen Zeiger von Halt zu Halt (ohne `halte` fliegt er frei),
+  und das Spiel bekommt dieselben Aufrufe wie vom Finger. `minispiele.test.tsx` spielt alle zwölf mit Controller und mit Tasten durch.
+- **Kameratempo**: ein Regler im Menü für Maus und Blickstick, je Gerät gemerkt (`empfindlichkeit.ts`). Er steht nur beim Menschen da und nur, wenn gerade nicht mit dem Finger gespielt wird.
+
+**Zwei Arten zu steuern** (`jagd/eingabe/steuerung.ts`) gibt es nur am Touchscreen: Jede Rolle kann auch das, was die andere voreingestellt hat. Umgestellt wird im Menü an der Uhr, auch mitten in der Runde, oder unter der Anleitung;
+jede Rolle merkt sich ihre Wahl für sich, auf diesem Gerät. Überall ist es dieselbe Wahl aus zwei Symbolen, Stick und Finger, unter der Überschrift „Steuerung“ (`Steuerungswahl.tsx`). Mit Tasten oder Controller steht an derselben Stelle kurz, was welche tut (`Belegung.tsx`).
 
 - **Dem Finger nach** (`nachlauf.ts`): Sie läuft, solange er liegt, und steht, sobald er abhebt; sonst wäre niemand rechtzeitig still. Wie schnell, sagt der Abstand auf dem Bildschirm, nicht am Boden:
   Den sieht man flach von hinten. Wer in den rechten 40 % des Bilds aufsetzt (`DREHSEITE`), dreht den Blick; links aufgesetzt darf der Finger zum Laufen überallhin. Ein Tipp schickt sie bis zur Stelle; steht etwas im Weg, gibt sie nach 0,4 s auf. Der Ring am Boden zeigt, wohin.
@@ -743,5 +759,13 @@ jede Rolle merkt sich ihre Wahl für sich, auf diesem Gerät. Überall ist es di
   Lässt man los, gleitet sie auf dem kürzesten Bremsweg aus (`auslauf`, knapp 1 m), und an Schränken springt sie auf die andere Seite. Die Kamera bleibt dabei enger an ihr (`Alienkamera.eng`), weil kein Finger sie mehr im Bild hält.
 - In beiden Arten bleiben alle Knöpfe, wie sie sind.
 
-Das Menü an der Uhr öffnet zwei Regler, Musik und Geräusche, und den Schalter für die Steuerung. Sie stellen die gemeinsame Ton-Einstellung aus
-`packages/client/src/klang.ts`; sie gilt also in allen Spielen und bleibt nach dem Neuladen.
+Das Menü an der Uhr öffnet zwei Regler, Musik und Geräusche, den Schalter für die Vibration und die Steuerung. Die Regler stellen die gemeinsame Ton-Einstellung aus
+`packages/client/src/klang.ts`; sie gilt also in allen Spielen und bleibt nach dem Neuladen. Die Vibration merkt sich das Gerät; der Schalter steht nur da, wo auch etwas vibrieren kann. Wer sie am Handy selbst abgestellt hat, spürt auch hier nichts.
+
+**Vibration** (`jagd/gefuehl/`): am Handy über `fuehlen.ts`, mit dem Controller in der Hand über dessen Motoren. `zuordnung.ts` sagt zu jedem Ereignis, was man spürt, wie `klang/zuordnung.ts` für den Ton; die Tafel ist vollständig, still
+bleibt eines nur mit Grund. Eigenes ist stark, Fremdes höchstens ein Tick, und die Entfernung zählt nur bei dem, was dieses Gerät ohnehin zeigt oder hören lässt: Rütteln darf niemanden verraten.
+
+- **Nie zu viel** (`motor.ts`): Je Sekunde ist nur ein kleines Stück erlaubt. Jedes Gefühl hat einen Rang von 0 (eigener Knopf) bis 3 (entscheidet die Runde); Wichtiges bekommt mehr und unterbricht Unwichtiges, nie umgekehrt.
+- **Neues Ereignis im Kern:** eine Zeile in `zuordnung.ts`; ohne sie bricht die Typprüfung.
+- **Ein Augenblick in einer Szene**, den der Server nicht meldet: `ruettle('einschlag')` aus `stoesse.ts`, genau dann, wenn es im Bild geschieht. Es gibt `klick`, `schuss`, `einschlag` und `beben`; ein zweiter Wert macht es schwächer.
+- **Am eigenen Knopf** (gelungen, daneben): die kurzen Muster aus `schuhkarton/oberflaeche/fuehlbar.ts`.

@@ -5,13 +5,18 @@
  * mehreren Spielen vorkommen (Hand, Pappe, Klebeband). Ziele sind mindestens 64 Einheiten groß: Bei 844 × 390 wie bei 390 × 844 ist
  * eine Einheit rund ein Pixel, auf den kleinsten Handys (667 × 375, 320 × 568) noch 0,9 und 0,75.
  */
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, useSyncExternalStore, type PointerEvent, type ReactNode, type Ref } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type PointerEvent, type ReactNode, type Ref } from 'react';
 
 import type { Farbe, OffeneAufgabe, SpielArt, SpielSicht, SpielZug } from '@brauweg/schuhkarton-kern/jagd/typen';
 import type { Urteil } from '@brauweg/schuhkarton-kern/jagd/spiele/index';
 
 import { FARBE } from '../../farben';
+import { useGeraet, usePadArt } from '../eingabe/geraet';
+import { FENSTER } from '../eingabe/navigation';
+import { empfangePad, RANG } from '../eingabe/padquelle';
+import { kreuzVon, NULL, type Ausschlag, type Kreuz } from '../eingabe/padwerte';
 import type { Ruf } from '../oberflaeche/Patzer';
+import { Padbild, type Padzeichenart } from '../oberflaeche/Zeichen';
 import type { Stand } from './vorausbuch';
 import type { Offen, Regung } from './zugbuch';
 
@@ -89,7 +94,72 @@ export const ausschnitt = (f: Feld): string => `${f.x} ${f.y} ${f.b} ${f.h}`;
 /** Nimmt der Rahmen gerade Eingaben an, was tut er bei der ersten, und welches Feld gilt? */
 export const Annahme = createContext<{ offen: boolean; beginnt(): void; feld: Feld }>({ offen: false, beginnt: () => undefined, feld: QUERFELD });
 
-export function Buehne({ finger, children }: { finger: Finger; children: ReactNode }): ReactNode {
+/**
+ * Zeigen ohne Finger: Stick oder Pfeile führen einen Zeiger, A oder die Leertaste tippt dort. Das Spiel merkt davon nichts, es bekommt dieselben
+ * Aufrufe wie vom Finger.
+ */
+export interface Zeigerart {
+  /** Hier steht er zuerst. */
+  ab: Ort;
+  /** Stellen, von denen er zur nächsten springt. Fehlt: Er fliegt frei. */
+  halte?: readonly Ort[];
+  /** Was er antippt, hängt an ihm, bis noch einmal gedrückt wird. */
+  zieht?: boolean;
+}
+/** So schnell fliegt der freie Zeiger, Einheiten je Sekunde. */
+const ZEIGER_TEMPO = 560;
+/** Der nächste Halt in dieser Richtung: Der Weg zählt einfach, der Versatz quer doppelt. */
+export function naechsterHalt(von: Ort, p: Ort, halte: readonly Ort[]): Ort | null {
+  let best: Ort | null = null, wert = Infinity;
+  for (const h of halte) {
+    const vor = (h.x - von.x) * p.x + (h.y - von.y) * p.y, quer = Math.abs((h.x - von.x) * p.y) + Math.abs((h.y - von.y) * p.x);
+    if (vor > 4 && vor + 2 * quer < wert) { wert = vor + 2 * quer; best = h; }
+  }
+  return best;
+}
+function Zeigerbild({ art, finger }: { art: Zeigerart; finger: Finger }): ReactNode {
+  const { offen, feld } = useContext(Annahme), geraet = useGeraet(), bild = useRef<SVGGElement>(null), hier = useRef(art.ab), hin = useRef(art.ab), um = useRef(jetzt()), haengt = useRef(false), [da, zeige] = useState(false);
+  // Hochkant oder quer liegt alles woanders.
+  useLayoutEffect(() => { hier.current = hin.current = art.ab; }, [feld]);
+  // Mit dem Controller gibt es keinen anderen Zeiger, also sieht man ihn gleich; mit der Tastatur erst, wenn ihn jemand holt, denn dort ist auch die Maus.
+  useEffect(() => { zeige(geraet === 'pad'); }, [geraet]);
+  useEffect(() => {
+    const weg = (): void => zeige(false);
+    window.addEventListener('pointerdown', weg);
+    return () => window.removeEventListener('pointerdown', weg);
+  }, []);
+  const unten = useTasten((code) => {
+    const p = pfeil(code);
+    if (!p && code !== 'Space' && code !== 'Enter') return false;
+    zeige(true);
+    if (p) { if (art.halte) hin.current = naechsterHalt(hin.current, p, art.halte) ?? hin.current; return true; }
+    hier.current = hin.current;
+    if (haengt.current) { haengt.current = false; finger.hoch?.(hin.current); return true; }
+    finger.runter?.(hin.current, true);
+    if (art.zieht) haengt.current = true;
+    return true;
+  });
+  useEffect(() => { if (!offen && haengt.current) { haengt.current = false; finger.hoch?.(hier.current); } }, [offen]);
+  useBilder((t) => {
+    const dt = Math.min(0.05, t - um.current), h = hier.current;
+    um.current = t;
+    if (art.halte) hier.current = { x: h.x + (hin.current.x - h.x) * (1 - Math.exp(-dt * 22)), y: h.y + (hin.current.y - h.y) * (1 - Math.exp(-dt * 22)) };
+    else {
+      const p = gehalten(unten), rand = 24;
+      hier.current = hin.current = { x: Math.min(feld.x + feld.b - rand, Math.max(feld.x + rand, h.x + p.x * ZEIGER_TEMPO * dt)), y: Math.min(feld.y + feld.h - rand, Math.max(feld.y + rand, h.y + p.y * ZEIGER_TEMPO * dt)) };
+    }
+    if (haengt.current) finger.zieht?.(hier.current, true);
+    setze(bild.current, hier.current);
+  });
+  return (
+    <g ref={bild} className="skm-zeiger" opacity={da && offen ? 1 : 0}>
+      {[{ stroke: FARBE.tinte, strokeWidth: 12 }, { stroke: '#fff6cf', strokeWidth: 6 }].map((s, i) => <path key={i} d="M27 0A27 27 0 1 1 -27 0A27 27 0 1 1 27 0ZM0 -38V-20M0 38V20M-38 0H-20M38 0H20" fill="none" strokeLinecap="round" {...s} />)}
+      <circle r="4.5" fill="#fff6cf" stroke={FARBE.tinte} strokeWidth="2.5" />
+    </g>
+  );
+}
+
+export function Buehne({ finger, zeiger, children }: { finger: Finger; zeiger?: Zeigerart; children: ReactNode }): ReactNode {
   const { offen, beginnt, feld } = useContext(Annahme);
   const bild = useRef<SVGSVGElement>(null), einer = useRef<number | null>(null), letzter = useRef<Ort>({ x: 0, y: 0 });
   const ort = (e: PointerEvent): Ort => (letzter.current = aufBuehne(bild.current!.getBoundingClientRect(), e.clientX, e.clientY, feld));
@@ -125,32 +195,49 @@ export function Buehne({ finger, children }: { finger: Finger; children: ReactNo
       onLostPointerCapture={endet}
       onContextMenu={(e) => e.preventDefault()}
     >
-      <svg ref={bild} className="skm-bild" viewBox={ausschnitt(feld)} preserveAspectRatio="xMidYMid meet" aria-hidden="true">{children}</svg>
+      <svg ref={bild} className="skm-bild" viewBox={ausschnitt(feld)} preserveAspectRatio="xMidYMid meet" aria-hidden="true">{children}{zeiger && <Zeigerbild art={zeiger} finger={finger} />}</svg>
     </div>
   );
 }
 
+export interface Unten { readonly current: ReadonlySet<string>; /** Wohin der linke Stick gerade zeigt, Länge höchstens 1. */ readonly stick: Ausschlag }
+const PADCODE: Readonly<Record<Kreuz, string>> = { hoch: 'ArrowUp', runter: 'ArrowDown', links: 'ArrowLeft', rechts: 'ArrowRight' };
 /**
- * Die Tasten am PC. `druck` bekommt den `code` jeder neu gedrückten Taste und sagt, ob sie hier etwas tut; zurück kommt, was gerade unten ist,
- * für alles, was so lange läuft, wie man hält.
+ * Tasten und Controller. `druck` bekommt den `code` jeder neu gedrückten Taste und sagt, ob sie hier etwas tut, `los` den jeder, die danach wieder
+ * oben ist; zurück kommt, was gerade unten ist, für alles, was so lange läuft, wie man hält. Der Controller spricht dieselbe Sprache: A ist die
+ * Leertaste, Steuerkreuz und Stick sind die Pfeile. So kennt jedes Spiel nur eine Bedienung und lässt sich mit beidem spielen.
  */
-export function useTasten(druck: (code: string) => boolean): { readonly current: ReadonlySet<string> } {
-  const { offen, beginnt } = useContext(Annahme), unten = useRef(new Set<string>()), neu = useRef(druck);
-  useLayoutEffect(() => { neu.current = druck; });
+export function useTasten(druck: (code: string) => boolean, los?: (code: string) => void): Unten {
+  const { offen, beginnt } = useContext(Annahme), [unten] = useState(() => ({ current: new Set<string>(), stick: NULL as Ausschlag })), neu = useRef({ druck, los });
+  useLayoutEffect(() => { neu.current = { druck, los }; });
   useEffect(() => {
     if (!offen) return;
-    const gehalten = unten.current, runter = (e: KeyboardEvent): void => {
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (!e.repeat && neu.current(e.code)) { gehalten.add(e.code); beginnt(); }
+    const gehalten = unten.current;
+    const nimm = (code: string): void => { if (neu.current.druck(code)) { gehalten.add(code); beginnt(); } }, gib = (code: string): void => { if (gehalten.delete(code)) neu.current.los?.(code); };
+    const runter = (e: KeyboardEvent): void => {
+      if (e.ctrlKey || e.metaKey || e.altKey || imFenster(e.target)) return;
+      if (!e.repeat) nimm(e.code);
       // Sonst rollte die Seite mit den Pfeilen, und die Leertaste drückte den Knopf, auf dem noch der Fokus steht.
       if (gehalten.has(e.code)) e.preventDefault();
     };
-    const hoch = (e: KeyboardEvent): void => { gehalten.delete(e.code); }, leer = (): void => gehalten.clear();
+    const hoch = (e: KeyboardEvent): void => gib(e.code), leer = (): void => { unten.stick = NULL; for (const c of [...gehalten]) gib(c); };
     window.addEventListener('keydown', runter);
     window.addEventListener('keyup', hoch);
     // Wer das Fenster wechselt, lässt die Taste woanders los.
     window.addEventListener('blur', leer);
+    let zeigt: string | null = null;
+    const abPad = empfangePad({
+      rang: RANG.kleinesSpiel, lass() { zeigt = null; leer(); },
+      bild(p) {
+        const k = kreuzVon(p), code = k && PADCODE[k];
+        unten.stick = p.links;
+        if (code !== zeigt) { if (zeigt) gib(zeigt); zeigt = code; if (code) nimm(code); }
+        if (p.neu.has('ja')) nimm('Space');
+        if (p.los.has('ja')) gib('Space');
+      },
+    });
     return () => {
+      abPad();
       leer();
       window.removeEventListener('keydown', runter);
       window.removeEventListener('keyup', hoch);
@@ -159,10 +246,16 @@ export function useTasten(druck: (code: string) => boolean): { readonly current:
   }, [offen]);
   return unten;
 }
+const imFenster = (z: EventTarget | null): boolean => z instanceof HTMLElement && z.closest(FENSTER) !== null;
 const PFEIL: Readonly<Record<string, Ort>> = { ArrowLeft: { x: -1, y: 0 }, KeyA: { x: -1, y: 0 }, ArrowRight: { x: 1, y: 0 }, KeyD: { x: 1, y: 0 }, ArrowUp: { x: 0, y: -1 }, KeyW: { x: 0, y: -1 }, ArrowDown: { x: 0, y: 1 }, KeyS: { x: 0, y: 1 } };
 export const pfeil = (code: string): Ort | null => PFEIL[code] ?? null;
-/** Wohin alle gehaltenen Pfeile zusammen zeigen. */
-export const gehalten = (unten: ReadonlySet<string>): Ort => { const s = { x: 0, y: 0 }; for (const c of unten) { const p = PFEIL[c]; if (p) { s.x += p.x; s.y += p.y; } } return { x: Math.sign(s.x), y: Math.sign(s.y) }; };
+/** Wohin der Stick oder alle gehaltenen Pfeile zusammen zeigen. Der Stick auch nur ein wenig. */
+export const gehalten = ({ current, stick }: Unten): Ort => {
+  if (stick.x || stick.y) return stick;
+  const s = { x: 0, y: 0 };
+  for (const c of current) { const p = PFEIL[c]; if (p) { s.x += p.x; s.y += p.y; } }
+  return { x: Math.sign(s.x), y: Math.sign(s.y) };
+};
 
 /** Ruft `male` in jedem Bild. Bewegung geht so am React-Baum vorbei; der zeichnet nur neu, wenn die Sicht kommt. */
 export function useBilder(male: (zeit: number) => void): void {
@@ -245,9 +338,14 @@ export function Hand({ ref, griff, dreh = -20, s = 1, className }: { ref?: Ref<S
   );
 }
 
-/** Eine Taste zum Ansehen, Mitte bei (x, y). Zu sehen nur, wo es eine Maus gibt. `an`: ein Pfeil in Grad (0 zeigt nach rechts), ein Zeichen oder die Leertaste. */
+/**
+ * Eine Taste zum Ansehen, Mitte bei (x, y), je nachdem, womit gerade gespielt wird; mit dem Finger keine. `an`: ein Pfeil in Grad (0 zeigt nach
+ * rechts), ein Zeichen oder die Leertaste. Zeichen, etwa Ziffern, gibt es am Controller nicht.
+ */
 export function Taste({ x, y, an }: { x: number; y: number; an: number | string | 'leer' }): ReactNode {
-  const b = an === 'leer' ? 40 : 15;
+  const geraet = useGeraet(), b = an === 'leer' ? 40 : 15;
+  if (geraet === 'finger') return null;
+  if (geraet === 'pad') return an === 'leer' ? <Padtaste x={x} y={y} an="ja" /> : typeof an === 'number' ? <Padtaste x={x} y={y} an={(['nachRechts', 'runter', 'nachLinks', 'hoch'] as const)[((an / 90) % 4 + 4) % 4]!} /> : null;
   return (
     <g className="skm-taste" transform={`translate(${x} ${y})`}>
       <path d={`M${-b} -13H${b}V17H${-b}Z`} fill={FARBE.tinte} {...STRICH} />
@@ -258,9 +356,16 @@ export function Taste({ x, y, an }: { x: number; y: number; an: number | string 
     </g>
   );
 }
+const Padtaste = ({ x, y, an }: { x: number; y: number; an: Padzeichenart }): ReactNode => <g className="skm-taste" transform={`translate(${x} ${y}) scale(1.15)`}><Padbild an={an} familie={usePadArt()} /></g>;
 
-/** Die vier Pfeiltasten, wie sie auf der Tastatur liegen, unten links beginnend bei (x, y). */
-export const Pfeiltasten = ({ x, y }: { x: number; y: number }): ReactNode => <><Taste x={x + 34} y={y - 34} an={-90} /><Taste x={x} y={y} an={180} /><Taste x={x + 34} y={y} an={90} /><Taste x={x + 68} y={y} an={0} /></>;
+/** Die vier Pfeiltasten, wie sie auf der Tastatur liegen, unten links beginnend bei (x, y); am Controller ist es der eine Stick. */
+export function Pfeiltasten({ x, y }: { x: number; y: number }): ReactNode {
+  return useGeraet() === 'pad' ? <Padtaste x={x + 68} y={y} an="stickLinks" /> : <><Taste x={x + 34} y={y - 34} an={-90} /><Taste x={x} y={y} an={180} /><Taste x={x + 34} y={y} an={90} /><Taste x={x + 68} y={y} an={0} /></>;
+}
+/** Stick und A, wo der Zeiger spielt. Nur am Controller: Am PC ist die Maus da. */
+export function Zeigertasten({ x, y }: { x: number; y: number }): ReactNode {
+  return useGeraet() === 'pad' ? <><Padtaste x={x} y={y} an="stickLinks" /><Padtaste x={x + 44} y={y} an="ja" /></> : null;
+}
 
 /** Setzt eine Gruppe an einen Ort. */
 export function setze(el: SVGGElement | null, o: Ort, zusatz = ''): void { el?.setAttribute('transform', `translate(${o.x.toFixed(1)} ${o.y.toFixed(1)})${zusatz}`); }

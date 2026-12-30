@@ -12,6 +12,8 @@ import type { Aktion, MenschId, SpielArt } from '@brauweg/schuhkarton-kern/jagd/
 import { t } from '../../../i18n';
 import { fuehle, vibrationAn } from '../../oberflaeche/fuehlbar';
 import { Symbol } from '../../oberflaeche/rahmen/Symbole';
+import { useGeraet } from '../eingabe/geraet';
+import { beiMausweg, brauchtZeiger, useKlickrat } from '../eingabe/mausblick';
 import { Auswege } from './Auswege';
 import { Pannenbild, Versteckbild, Werkzeugbild } from './Bilder';
 import type { Hinweis, Ton } from './hinweis';
@@ -24,11 +26,13 @@ import { AlienKnoepfe, MenschKnoepfe } from './Knoepfe';
 import { AndereReihe, Menue, Stand, Taschen } from './Kopf';
 import { Laermbogen } from './Laermbogen';
 import { farbstil } from './farbstil';
-import { useLage, type Spielquelle } from './lage';
+import { useLage, type Lage, type Spielquelle } from './lage';
+import { verbindePadtasten } from './padtasten';
 import { verbindeTasten, type Tasten } from './tasten';
 import { hinweisSatz } from './texte';
 import { brauchtTakt, hatKnopf } from './tun';
 import type { Uebungsziel } from './uebungslauf';
+import { Zeichen } from './Zeichen';
 
 export interface AnzeigeProps {
   quelle: Spielquelle;
@@ -68,7 +72,7 @@ export function Anzeige({ quelle, verbunden, knackt = false, tu, springen, onZie
   const tun = (): void => {
     if (!mensch || !dabei) return;
     // Sitzt der Druck, spürt man es auch.
-    if (brauchtTakt(mensch.tat.art)) { fuehle(quelle.zug()?.sitzt ? 'halten' : 'druck'); onZiehen(); return; }
+    if (brauchtTakt(mensch.tat.art)) { fuehle(quelle.zug()?.sitzt ? 'sitzt' : 'druck'); onZiehen(); return; }
     if (mensch.tat.art === 'unterwegs') return;
     // Auch „nichts“ geht mit der Taste an den Server: Vielleicht steht man dort schon vor etwas, das dieses Gerät noch nicht sieht.
     if (hatKnopf(mensch.tat.art)) fuehle('halten');
@@ -93,15 +97,24 @@ export function Anzeige({ quelle, verbunden, knackt = false, tu, springen, onZie
   const horchen = (): void => { if (jagt && !alien.taub && alien.horchen === null) { fuehle('halten'); onHorchen(); } };
   const karte = (): void => { fuehle('druck'); setKarteGross((an) => !an); };
 
-  const tasten = useRef<Tasten | null>(null);
+  const ueberspringt = uebung?.satz && !alien?.weg && !menue ? uebung.onUeberspringen : undefined;
+  const tasten = useRef<Tasten | null>(null), rolle = useRef<Lage['rolle'] | null>(null);
+  rolle.current = lage?.rolle ?? null;
   tasten.current = {
     tun: alien ? greifen : tun,
     springen: alien ? (an) => { if (an) schlag(); } : druck,
     horchen, karte: alien ? uebersicht : () => { if (dabei) karte(); },
-    zurueck: () => setMenue((an) => !an),
+    zurueck: () => { if (!ende) setMenue((an) => !an); },
+    ueberspringen: ueberspringt,
     ziffer: (n) => { if (!alien || n !== 1) return false; uebersicht(); return true; },
   };
   useEffect(() => verbindeTasten(() => tasten.current!), []);
+  useEffect(() => verbindePadtasten(() => rolle.current, () => tasten.current!), []);
+
+  // Die gefangene Maus dreht den Blick. Braucht etwas anderes den Zeiger, gibt das Spiel sie so lange her.
+  const geraet = useGeraet(), klickrat = useKlickrat(), zeigt = menue || knackt || !dabei || uebung?.satz === null;
+  useEffect(() => { brauchtZeiger(zeigt); return () => brauchtZeiger(false); }, [zeigt]);
+  useEffect(() => beiMausweg(() => setMenue(true)), []);
 
   // Beim Knacken verdeckte sie, was im Haus kommt, und gelesen hat man sie da schon.
   // Und der Knopf unter dem Finger ist weg, bevor der ihn loslässt.
@@ -127,12 +140,13 @@ export function Anzeige({ quelle, verbunden, knackt = false, tu, springen, onZie
       <div className="skj-ebene">
         {!alien?.weg && <Stand lage={lage} schritt={uebung?.schritt} offen={menue} onMenue={() => { fuehle('druck'); setMenue((an) => !an); }} />}
         {!alien?.weg && <div className="skj-zeile">{dabei && <Taschen werkzeuge={lage.werkzeuge} />}
-          {!uebung ? <AndereReihe andere={lage.andere} name={name} /> : uebung.satz && !menue && <button type="button" className="skj-raus" onClick={uebung.onUeberspringen}><Symbol art="weiter" />{t('schuhkarton.ueberspringen')}</button>}
+          {!uebung ? <AndereReihe andere={lage.andere} name={name} /> : uebung.satz && !menue && <button type="button" className="skj-raus" onClick={uebung.onUeberspringen}><Symbol art="weiter" />{t('schuhkarton.ueberspringen')}<Zeichen griff="weiter" /></button>}
         </div>}
         {dabei && <Minikarte quelle={quelle} ziel={mensch.ziel} gross={karteGross} onGross={karte} />}
         {!verbunden ? <p className="skj-hinweis" data-ton="ruhig" role="status"><span>{t('schuhkarton.spiel.verbindungWeg')}</span></p> : uebung ? uebung.satz && !knackt && !alien?.weg && <p key={uebung.satz} className="skj-hinweis" data-ton={uebung.ton} role="status"><span>{uebung.satz}</span></p>
           : hinweis && <Hinweiszeile hinweis={hinweis} />}
         {dabei && (mensch.versteckt || mensch.gedeckt) && <p className="skj-versteckt" data-halb={!mensch.versteckt || undefined} role="status"><Versteckbild />{t(mensch.versteckt ? 'schuhkarton.jagd.versteckt' : 'schuhkarton.jagd.gedeckt')}</p>}
+        {klickrat && !zeigt && geraet === 'tasten' && <p className="skj-klickrat"><Symbol art="maus" />{t('schuhkarton.jagd.klickenUmsehen')}</p>}
         {dabei && !knackt && <MenschKnoepfe mensch={mensch} zug={quelle.zug} onDruck={druck} />}
         {jagt && <AlienKnoepfe alien={alien} onGreifen={greifen} onSchlag={schlag} onHorchen={horchen} onUebersicht={uebersicht} />}
         {menue && <Menue rolle={lage.rolle} uebt={!!uebung} vibration={vibration} onVibration={setVibration} onZu={() => setMenue(false)} onVerlassen={onVerlassen} />}

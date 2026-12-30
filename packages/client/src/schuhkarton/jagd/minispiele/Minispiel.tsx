@@ -21,8 +21,10 @@ import { FARBE } from '../../farben';
 import { beimDruck } from '../../oberflaeche/druck';
 import { fuehle } from '../../oberflaeche/fuehlbar';
 import { Buecher } from './Buecher';
+import { empfangePad, RANG } from '../eingabe/padquelle';
 import { Kreuzbild } from '../oberflaeche/Bilder';
 import { Patzer, type Ruf } from '../oberflaeche/Patzer';
+import { Zeichen } from '../oberflaeche/Zeichen';
 import { Annahme, MITTE, ausschnitt, feldFuer, jetzt, useBilder, useHochkant, type Offenteil, type Ort, type Spielteil } from './Buehne';
 import { Fliege } from './Fliege';
 import { Kabel } from './Kabel';
@@ -188,6 +190,17 @@ function Karte({ stufe, spiel, kaputt, eigen, zeit, von, fliegt, tu }: { von: Mi
   };
   const zu = auf.current === null;
 
+  // Vor dem Anpfiff gibt es nichts, wohin es könnte.
+  const kannWeg = offen && panne, darfWeg = kannWeg && zeit - eigen.seit >= WEG.aufhoeren, gehWeg = (): void => { fuehle('druck'); gegangen.current = true; tuJetzt.current({ art: 'aufhoeren' }); }, wegJetzt = useRef<(() => void) | null>(null);
+  wegJetzt.current = darfWeg ? gehWeg : null;
+  useEffect(() => {
+    const ab = new AbortController();
+    window.addEventListener('keydown', (e) => { if (e.code === 'KeyQ' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) wegJetzt.current?.(); }, { signal: ab.signal });
+    // Auch solange die Karte erst aufgeht oder schon zugeht, gehört der Controller ihr: Sonst schlüge A hinter ihr noch einmal zu.
+    const abPad = empfangePad({ rang: RANG.kleinesSpiel, bild: (p) => { if (p.neu.has('nein')) wegJetzt.current?.(); } });
+    return () => { ab.abort(); abPad(); };
+  }, []);
+
   const Teil = SPIEL_TEIL[spiel];
   const satz = t(`schuhkarton.minispiel.${fertig ? (panne ? `heil.${spiel}` : 'geschafft') : stufe !== 'kommt' ? `satz.${spiel}` : panne ? 'bleibtKaputt' : 'liegenlassen'}`);
   const wozu = fertig || stufe === 'kommt' ? null : t(`schuhkarton.minispiel.${panne ? `panne.${spiel}` : 'vorher'}`);
@@ -214,8 +227,8 @@ function Karte({ stufe, spiel, kaputt, eigen, zeit, von, fliegt, tu }: { von: Mi
           {stufe !== 'kommt' && <span className="skm-zeit" aria-hidden="true"><i data-laeuft={stufe === 'weg' || undefined} data-steht={fertig || undefined} style={{ animationDuration: `${panne ? WEG.hoechstens : WEG.vorsprungHoechstens}s` }} /></span>}
         </div>
         <Patzer ruf={ruf} />
-        {/* Vor dem Anpfiff gibt es nichts, wohin es könnte. Ab wann der Knopf da ist, sagt minispiele.css (WEG.aufhoeren). */}
-        {offen && panne && <button type="button" className="skm-weg" {...beimDruck(() => { fuehle('druck'); gegangen.current = true; tuJetzt.current({ art: 'aufhoeren' }); })}><Kreuzbild /><b>{t('schuhkarton.minispiel.weggehen')}</b></button>}
+        {/* Ab wann der Knopf da ist, sagt minispiele.css (WEG.aufhoeren). */}
+        {kannWeg && <button type="button" className="skm-weg" {...beimDruck(gehWeg)}><Kreuzbild /><b>{t('schuhkarton.minispiel.weggehen')}</b><Zeichen griff="abbrechen" /></button>}
       </div></div>
     </div>
   );

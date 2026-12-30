@@ -24,6 +24,7 @@ import '@fontsource-variable/nunito';
 import '../../../styles.css';
 import '../../schuhkarton.css';
 import { setzeSprachwahl } from '../../../i18n';
+import { verbindeGeraete } from '../eingabe/geraete';
 import { Minispiel } from '../minispiele/Minispiel';
 import { fortschritt } from '../minispiele/zugbuch';
 
@@ -163,4 +164,5 @@ function Probe(): ReactNode {
 }
 const erstes = SPIELE.find((a) => a === wahl.get('spiel')), ab = wahl.get('ab') === 'weg' ? 'weg' : 'geht';
 if (erstes) starte(erstes, ab);
+verbindeGeraete();
 createRoot(document.getElementById('root')!).render(<Probe />);

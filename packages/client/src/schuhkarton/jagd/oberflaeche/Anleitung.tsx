@@ -73,12 +73,12 @@ export function Anleitung({ rolle: erste, laden = null, onFertig }: {
         {laden === null ? (
           <>
             <button type="button" onClick={() => setUebt(true)}><Symbol art="ziel" />{t('schuhkarton.jagd.anleitung.ueben')}</button>
-            <button type="button" className="sk-haupt" onClick={onFertig}><Symbol art="haken" />{t('schuhkarton.fertig')}</button>
+            <button type="button" className="sk-haupt" data-pad-haupt onClick={onFertig}><Symbol art="haken" />{t('schuhkarton.fertig')}</button>
           </>
         ) : (
           <>
             <button type="button" className="skj-nicht-mehr" onClick={() => { stelleAnleitungAb(); onFertig(); }}><Symbol art="nichtMehr" />{t('schuhkarton.jagd.anleitung.nichtMehr')}</button>
-            <button type="button" className="sk-haupt skj-laedt" disabled={!fertig} style={{ '--geladen': fertig ? 1 : laden.anteil } as CSSProperties} onClick={onFertig}>
+            <button type="button" className="sk-haupt skj-laedt" data-pad-haupt disabled={!fertig} style={{ '--geladen': fertig ? 1 : laden.anteil } as CSSProperties} onClick={onFertig}>
               {fertig ? <><Symbol art={laden.sofort ? 'los' : 'weiter'} />{t(laden.sofort ? 'schuhkarton.losSpielen' : 'schuhkarton.inDenRaum')}</> : t('schuhkarton.laedt')}
             </button>
           </>

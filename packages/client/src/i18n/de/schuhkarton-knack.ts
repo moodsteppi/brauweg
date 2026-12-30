@@ -2,7 +2,7 @@ import type { Woerterbuch } from '../woerterbuch';
 
 /** Deutsche Texte, Bereich „schuhkarton-knack“: die kurzen Spiele der Menschen am Kästchen und am Ausgang. Höchstens sieben Wörter: Gelesen wird, während die Hand kommt. */
 export default {
-  'schuhkarton.jagd.knack.schloss': 'Tipp, wenn’s im Grünen ist!',
+  'schuhkarton.jagd.knack.schloss': 'Drück, wenn’s im Grünen ist!',
   'schuhkarton.jagd.knack.wischen': 'Wisch den Staub weg!',
   'schuhkarton.jagd.knack.latten': 'Immer das oberste Brett!',
   'schuhkarton.jagd.knack.draht': 'Zieh den Draht hindurch!',
@@ -24,6 +24,4 @@ export default {
   'schuhkarton.jagd.knack.fehler.knoten': 'Kurz warten!',
   'schuhkarton.jagd.knack.fehler.welle': 'Kurz warten!',
   'schuhkarton.jagd.knack.abbrechen': 'Abbrechen',
-  'schuhkarton.jagd.knack.taste.leer': 'Leertaste',
-  'schuhkarton.jagd.knack.taste.pfeile': 'Pfeiltasten',
 } satisfies Woerterbuch;

@@ -4,7 +4,7 @@ import { memo, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { SpielSicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { FARBE } from '../../farben';
-import { Band, Buehne, Druckring, Hand, Pappe, STRICH, Wand, entlang, jetzt, setze, useBilder, type Feld, type Ort, type Spielteil } from './Buehne';
+import { Band, Buehne, Druckring, Hand, Pappe, STRICH, Wand, Zeigertasten, entlang, jetzt, setze, useBilder, type Feld, type Ort, type Spielteil } from './Buehne';
 
 /** Das Flugfeld der Regeln (0 bis 1) auf der Bühne. Der Umkreis ist dort eine Ellipse, quer rund 115 × 70, hochkant 80 × 100. */
 const FLUG_QUER: Feld = { x: 120, y: 58, b: 480, h: 294 }, FLUG_HOCH: Feld = { x: 195, y: -20, b: 330, h: 420 };
@@ -88,7 +88,7 @@ export function Fliege({ aufgabe, punkte, gesperrt, fertig, hoch, vormachen, mel
   };
 
   return (
-    <Buehne finger={{ runter: schlaegt }}>
+    <Buehne finger={{ runter: schlaegt }} zeiger={{ ab: { x: 360, y: 200 } }}>
       <Zimmer />
       <g className="skm-lampe" data-stoss={gesperrt || undefined}>
         <path d="M360 -700V92" stroke={FARBE.tinte} strokeWidth="6" />
@@ -104,6 +104,7 @@ export function Fliege({ aufgabe, punkte, gesperrt, fertig, hoch, vormachen, mel
           <g className="skm-taumelt"><Fluegeltier /></g>
         </g>
       )}
+      {!hoch && <Zeigertasten x={34} y={326} />}
       <Druckring ref={ring} />
       <Hand ref={hand} griff="flach" dreh={-26} className={gesperrt ? 'skm-aua' : undefined} />
     </Buehne>

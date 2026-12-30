@@ -18,6 +18,7 @@ import type { AlienLage, MenschLage } from './lage';
 import { rufe } from './Patzer';
 import { tatName } from './texte';
 import { hatKnopf } from './tun';
+import { Zeichen } from './Zeichen';
 
 const Ring = ({ stand }: { stand: number }): ReactNode => (
   <svg className="skj-ring" viewBox="0 0 100 100" aria-hidden="true">
@@ -96,7 +97,7 @@ export function MenschKnoepfe({ mensch: { tat, frei }, zug, onDruck }: { mensch:
           onClick={(e) => { if (e.detail === 0) { onDruck(true); hoch(); } }}>
           {hat && tat.stand !== null && (tat.art === 'zappeln' ? <Stuecke stand={tat.stand} /> : <Ring stand={tat.stand} />)}
           {(tat.art === 'ziehen' || tat.art === 'zappeln') && <Zugring key={tat.art} zug={zug} art={tat.art} />}
-          {!hat ? <Springbild /> : tat.werkzeug ? <Werkzeugbild art={tat.werkzeug} /> : <TatBild art={tat.art} />}{hat && <b>{tatName(tat.art)}</b>}<kbd>␣</kbd>
+          {!hat ? <Springbild /> : tat.werkzeug ? <Werkzeugbild art={tat.werkzeug} /> : <TatBild art={tat.art} />}{hat && <b>{tatName(tat.art)}</b>}<Zeichen griff="gross" />
         </button>
       )}
     </div>
@@ -104,13 +105,13 @@ export function MenschKnoepfe({ mensch: { tat, frei }, zug, onDruck }: { mensch:
 }
 
 /** Ein Knopf mit Pause. Er bleibt drückbar, auch wenn gerade nichts geht: Ein gesperrter ließe den Finger auf das Haus dahinter durch. */
-function Pausenknopf({ art, taste, stand, aus, schuld, bild, onDruck }: {
-  art: 'schlag' | 'werfen' | 'horchen'; taste: string; stand: number | null; aus: boolean; /** Diese Panne ist schuld, dass gar nichts geht. */ schuld: SpielArt | null; bild: ReactNode; onDruck: () => void;
+function Pausenknopf({ art, stand, aus, schuld, bild, onDruck }: {
+  art: 'schlag' | 'werfen' | 'horchen'; stand: number | null; aus: boolean; /** Diese Panne ist schuld, dass gar nichts geht. */ schuld: SpielArt | null; bild: ReactNode; onDruck: () => void;
 }): ReactNode {
   return (
     <button type="button" className={`skj-pause skj-${art}`} aria-disabled={aus || schuld !== null || stand !== null} {...beimDruck(onDruck)}>
       {stand !== null && !schuld && <Ring stand={stand} />}
-      {bild}<b>{t(`schuhkarton.jagd.${art}`)}</b>{schuld && <i className="skj-schuld"><Pannenbild spiel={schuld} /></i>}<kbd>{taste}</kbd>
+      {bild}<b>{t(`schuhkarton.jagd.${art}`)}</b>{schuld && <i className="skj-schuld"><Pannenbild spiel={schuld} /></i>}<Zeichen griff={art === 'horchen' ? 'horchen' : 'schlag'} />
     </button>
   );
 }
@@ -130,17 +131,17 @@ export function AlienKnoepfe({ alien: { uebersicht, voll, zappelt = null, davor,
     <div className="skj-knoepfe skj-hand">
       {onUebersicht && (
         <button type="button" className="skj-klein skj-uebersicht" aria-pressed={uebersicht} aria-label={t('schuhkarton.jagd.uebersicht')} {...beimDruck(onUebersicht)}>
-          {uebersicht ? <Handbild /> : <Hausbild />}<kbd>1</kbd>
+          {uebersicht ? <Handbild /> : <Hausbild />}<Zeichen griff="uebersicht" />
         </button>
       )}
-      <Pausenknopf art="horchen" taste="Q" stand={horchen} aus={false} schuld={taub} bild={<Horchbild />} onDruck={onHorchen} />
+      <Pausenknopf art="horchen" stand={horchen} aus={false} schuld={taub} bild={<Horchbild />} onDruck={onHorchen} />
       {/* Hat sie jemanden, ist es derselbe Knopf: Schlagen kann sie dann ohnehin nicht. */}
       {zappelt !== null
-        ? <Pausenknopf art="werfen" taste="␣" stand={null} aus={false} schuld={null} bild={<Wurfbild />} onDruck={onSchlag} />
-        : <Pausenknopf art="schlag" taste="␣" stand={faust} aus={voll} schuld={faustlos} bild={<Faustbild />} onDruck={onSchlag} />}
+        ? <Pausenknopf art="werfen" stand={null} aus={false} schuld={null} bild={<Wurfbild />} onDruck={onSchlag} />
+        : <Pausenknopf art="schlag" stand={faust} aus={voll} schuld={faustlos} bild={<Faustbild />} onDruck={onSchlag} />}
       <button ref={gross} type="button" className="skj-gross skj-greifen" data-voll={voll || undefined} data-davor={davor ?? undefined} {...beimDruck(onGreifen)}>
         {zappelt !== null && <Stuecke stand={zappelt} />}
-        {voll ? <Abstellbild /> : davor ? <Pannenbild spiel={davor} /> : <Handbild />}<b>{t(voll ? 'schuhkarton.jagd.abstellen' : davor ? 'schuhkarton.jagd.reparieren' : 'schuhkarton.jagd.greifen')}</b><kbd>E</kbd>
+        {voll ? <Abstellbild /> : davor ? <Pannenbild spiel={davor} /> : <Handbild />}<b>{t(voll ? 'schuhkarton.jagd.abstellen' : davor ? 'schuhkarton.jagd.reparieren' : 'schuhkarton.jagd.greifen')}</b><Zeichen griff="greifen" />
       </button>
     </div>
   );

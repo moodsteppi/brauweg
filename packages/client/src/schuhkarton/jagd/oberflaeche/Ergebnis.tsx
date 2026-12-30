@@ -57,9 +57,9 @@ export function Ergebnis({ sicht, gastgeber, onNochmal, onVerlassen }: {
         </ul>
       )}
       <footer>
-        <button type="button" className="sk-still" onClick={onVerlassen}><Symbol art="verlassen" />{t('schuhkarton.verlassen')}</button>
+        <button type="button" className="sk-still" data-pad-zurueck="waehlen" onClick={onVerlassen}><Symbol art="verlassen" />{t('schuhkarton.verlassen')}</button>
         {gastgeber === null
-          ? <button type="button" className="sk-haupt" autoFocus onClick={onNochmal}><Symbol art="nochmal" />{t('schuhkarton.jagd.ende.nochmal')}</button>
+          ? <button type="button" className="sk-haupt" autoFocus data-pad-haupt onClick={onNochmal}><Symbol art="nochmal" />{t('schuhkarton.jagd.ende.nochmal')}</button>
           : <p role="status">{tf('schuhkarton.wartetAufGastgeber', { name: gastgeber })}</p>}
       </footer>
     </div>

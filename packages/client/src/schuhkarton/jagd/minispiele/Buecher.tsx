@@ -70,7 +70,7 @@ export function Buecher({ punkte, gesperrt, fertig, hoch, vormachen, stand, zieh
 
   const unten = useTasten((code) => pfeil(code)?.x !== undefined && pfeil(code)!.x !== 0);
   useBilder((t) => {
-    const dt = Math.min(0.05, t - letztes.current), richtung = gehalten(unten.current).x;
+    const dt = Math.min(0.05, t - letztes.current), richtung = gehalten(unten).x;
     letztes.current = t;
     if (richtung) wo.current = klemme(wo.current + richtung * SCHIEBT * dt);
     const vorab = stand(), x = wo.current;

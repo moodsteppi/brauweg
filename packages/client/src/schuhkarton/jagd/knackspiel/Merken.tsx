@@ -2,23 +2,28 @@
 import { useRef } from 'react';
 
 import { zeigt } from '@brauweg/schuhkarton-kern/jagd/knack/merken';
+import type { Stelle } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { KNACK, KNACKFELD } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { FARBE } from '../../farben';
 import { useBilder } from '../minispiele/Buehne';
-import { DUNKELGRUEN, GRUEN, HAKEN, RAND, ROT, SAND, Svg, Ziffer, type Aufgabe, type Hand, type Spielteil } from './teil';
+import { Auswahl, DUNKELGRUEN, GRUEN, HAKEN, RAND, ROT, SAND, Svg, Wahlrahmen, Ziffer, type Aufgabe, type Hand, type Spielteil } from './teil';
 
 const { klappen } = KNACK.merken, SPALTEN = klappen / 2, B = KNACKFELD.b / SPALTEN, H = KNACKFELD.h / 2;
 /** Acht Zähne, damit niemand es für eine Blume hält: eckig und mit einem Loch. */
 const RAD = Array.from({ length: 8 }, (_, i) => { const w = (i * 45 * Math.PI) / 180, p = (r: number, d: number): string => `${(Math.cos(w + d) * r).toFixed(1)} ${(Math.sin(w + d) * r).toFixed(1)}`; return `${p(17, -0.27)}L${p(25, -0.18)}L${p(25, 0.18)}L${p(17, 0.27)}`; });
 const ZAHNRAD = `M${RAD.join('L')}Z`;
 
-interface Merkhand extends Hand { falsch(): number | null }
+const ORTE = Array.from({ length: klappen }, (_, i): Stelle => [((i % SPALTEN) + 0.5) * B, (Math.floor(i / SPALTEN) + 0.5) * H]);
+
+interface Merkhand extends Hand { falsch(): number | null; /** Diese Klappe meinen Pfeile oder Stick. */ gewaehlt(): number | null }
 export const merken: Spielteil<Aufgabe<'merken'>, Merkhand> = {
   zieht: false,
+  taste: 'wahl',
   satz: (a, zeit) => (zeigt(a, zeit) ? null : 'merken.wo'),
   hand(tisch) {
     let falsch: number | null = null;
+    const wahl = new Auswahl();
     const tippe = (feld: number): void => {
       const a = tisch.bild().aufgabe;
       // Solange sie offen stehen, ist jeder Tipp zu früh, und Gefundenes bleibt gefunden.
@@ -28,15 +33,19 @@ export const merken: Spielteil<Aufgabe<'merken'>, Merkhand> = {
     };
     return {
       falsch: () => falsch,
-      runter([x, y]) { if (x >= 0 && x < KNACKFELD.b && y >= 0 && y < KNACKFELD.h) tippe(Math.floor(x / B) + SPALTEN * Math.floor(y / H)); },
-      taste: (was) => { if (typeof was === 'number') tippe(was - 1); },
+      gewaehlt: () => wahl.nr,
+      runter([x, y]) { wahl.nr = null; if (x >= 0 && x < KNACKFELD.b && y >= 0 && y < KNACKFELD.h) tippe(Math.floor(x / B) + SPALTEN * Math.floor(y / H)); },
+      taste: (was) => { if (typeof was === 'number') tippe(was - 1); else if (was !== 'druck') wahl.schiebe(was, ORTE); else if (wahl.nr === null) wahl.erste(ORTE); else tippe(wahl.nr); },
     };
   },
   Bild({ aufgabe: a, gesperrt, tisch, hand }) {
-    const tueren = useRef<(SVGGElement | null)[]>([]);
+    const tueren = useRef<(SVGGElement | null)[]>([]), rahmen = useRef<SVGGElement | null>(null);
     useBilder(() => {
       const { aufgabe } = tisch.bild(), alle = zeigt(aufgabe, tisch.zeit());
       tueren.current.forEach((g, i) => g?.toggleAttribute('data-offen', alle || aufgabe.gefunden.includes(i)));
+      const nr = hand.gewaehlt();
+      rahmen.current!.setAttribute('visibility', nr === null ? 'hidden' : 'visible');
+      if (nr !== null) rahmen.current!.setAttribute('transform', `translate(${(nr % SPALTEN) * B} ${Math.floor(nr / SPALTEN) * H})`);
     });
     return (
       <Svg>
@@ -61,6 +70,7 @@ export const merken: Spielteil<Aufgabe<'merken'>, Merkhand> = {
             </g>
           );
         })}
+        <Wahlrahmen halter={(g) => { rahmen.current = g; }} x={5} y={4} breit={B - 10} hoch={H - 8} rund={9} />
       </Svg>
     );
   },

@@ -39,15 +39,22 @@ function Lauf({ rolle, ab, onNochmal, onFertig }: { rolle: Rolle; ab: number; on
   // Jede geschaffte Aufgabe kommt auch in der Hand an.
   const { n, von, satz, ton, ziel, fertig } = stand, vorher = useRef(0);
   useEffect(() => { if (n > vorher.current || fertig) fuehle('erfuellt'); vorher.current = n; }, [n, fertig]);
+  // Esc und B heißen hier dasselbe wie „Fertig“. Vor allen anderen, sonst ginge dahinter das Menü auf.
+  useEffect(() => {
+    if (!fertig) return;
+    const taste = (e: KeyboardEvent): void => { if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); onFertig(); } };
+    window.addEventListener('keydown', taste, true);
+    return () => window.removeEventListener('keydown', taste, true);
+  }, [fertig, onFertig]);
   const uebung = useMemo(() => ({ schritt: `${n + 1}/${von}`, satz: fertig ? null : t(`schuhkarton.jagd.uebung.${satz}`), ton, ziel, onUeberspringen: onFertig }), [n, von, satz, ton, ziel, fertig, onFertig]);
   return (
     <>
       <Spielflaeche rolle={rolle} verbunden ablauf={ablauf} tu={(a) => u.tu(a)} onVerlassen={onFertig} uebung={uebung} />
       {fertig && (
         <div className="skj-schluss">
-          <div>
+          <div role="dialog" aria-modal="true" aria-label={t('schuhkarton.jagd.uebung.geschafft')}>
             <h2 role="status">{t('schuhkarton.jagd.uebung.geschafft')}</h2>
-            <button type="button" className="sk-haupt" autoFocus onClick={onFertig}><Symbol art="haken" />{t('schuhkarton.fertig')}</button>
+            <button type="button" className="sk-haupt" autoFocus data-pad-haupt onClick={onFertig}><Symbol art="haken" />{t('schuhkarton.fertig')}</button>
             <button type="button" onClick={onNochmal}><Symbol art="ziel" />{t('schuhkarton.jagd.uebung.nochmal')}</button>
           </div>
         </div>

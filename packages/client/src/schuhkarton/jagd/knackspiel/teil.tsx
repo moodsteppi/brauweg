@@ -12,6 +12,8 @@ import type { KnackArt, KnackZug, Knackaufgabe, Stelle } from '@brauweg/schuhkar
 import { KNACKFELD } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { FARBE } from '../../farben';
+import { useGeraet } from '../eingabe/geraet';
+import { Padzeichen, tastenname } from '../oberflaeche/Zeichen';
 import type { Knackbild, Regung, Sammelzug } from './knackbuch';
 
 export type Aufgabe<S extends KnackArt> = Extract<Knackaufgabe, { art: S }>;
@@ -28,7 +30,7 @@ export interface Tisch<A extends Knackaufgabe = Knackaufgabe> {
   sammle(zug: Sammelzug): Regung;
   /** Was noch wartet, geht jetzt hinaus. */
   leere(): void;
-  /** Welche Pfeiltasten liegen, je Richtung -1, 0 oder 1. Von zwei entgegengesetzten gilt die spätere. */
+  /** Wohin Pfeiltasten (je Richtung -1, 0 oder 1; von zwei entgegengesetzten gilt die spätere) oder der Stick zeigen, der auch nur ein wenig. */
   pfeile(): { x: number; y: number };
 }
 export type Taste = 'druck' | 'links' | 'rechts' | 'hoch' | 'runter' | number;
@@ -48,8 +50,8 @@ export interface Bildprops<A extends Knackaufgabe, H extends Hand = Hand> { aufg
 export interface Spielteil<A extends Knackaufgabe, H extends Hand = Hand> {
   /** Der Finger bleibt liegen und gehört dem Spiel. Bei den anderen wird aus einem Zug wieder Laufen. */
   zieht: boolean;
-  /** Welche Tasten es am PC sind; Ziffern stehen auf den Sachen selbst. */
-  taste?: 'leer' | 'pfeile';
+  /** Welche Tasten es sind. `wahl`: Pfeile suchen aus, der Druck nimmt es; am PC geht es auch mit den Ziffern, die auf den Sachen stehen. */
+  taste: 'leer' | 'pfeile' | 'wahl';
   /** Ein anderer Satz als am Anfang, wenn sich mitten im Spiel ändert, was zu tun ist: sein Schlüssel in den Texten. */
   satz?(aufgabe: A, zeit: number): string | null;
   hand(tisch: Tisch<A>): H;
@@ -81,8 +83,43 @@ export const Schlossbild = ({ x, y, s, auf }: { x: number; y: number; s: number;
   </g>
 );
 
-/** Die Zifferntaste dazu, nur am PC zu sehen. */
-export const Ziffer = ({ x, y, n }: { x: number; y: number; n: number }): ReactNode => (
+/** Womit man hier spielt, über dem Rand der Karte; mit dem Finger steht dort nichts. */
+export function Spieltasten({ art }: { art: 'leer' | 'pfeile' | 'wahl' }): ReactNode {
+  const geraet = useGeraet();
+  if (geraet === 'pad') return <kbd data-pad aria-hidden="true">{art !== 'leer' && <Padzeichen an="stickLinks" />}{art !== 'pfeile' && <Padzeichen an="ja" />}</kbd>;
+  return geraet === 'tasten' && art !== 'wahl' ? <kbd aria-hidden="true">{tastenname(art)}</kbd> : null;
+}
+
+/** Der Rahmen um das, was Pfeile oder Stick gerade meinen. */
+export const Wahlrahmen = ({ halter, x, y, breit, hoch, rund }: { halter: (g: SVGGElement | null) => void; x: number; y: number; breit: number; hoch: number; rund: number }): ReactNode => (
+  <g ref={halter} visibility="hidden" fill="none">
+    {([[FARBE.tinte, 11], ['#ffd84d', 6]] as const).map(([farbe, dick]) => <rect key={dick} x={x} y={y} width={breit} height={hoch} rx={rund} stroke={farbe} strokeWidth={dick} />)}
+  </g>
+);
+/** Merkt sich, was Pfeile oder Stick meinen: der nächste Ort in dieser Richtung. Vor dem ersten Druck ist nichts gewählt. */
+export class Auswahl {
+  nr: number | null = null;
+  /** `orte`: null, was es nicht mehr gibt. */
+  schiebe(t: Taste, orte: readonly (Stelle | null)[]): void {
+    const p = ({ links: [-1, 0], rechts: [1, 0], hoch: [0, -1], runter: [0, 1] } as const)[t as 'links'];
+    if (!p) return;
+    const von = this.nr === null ? null : orte[this.nr] ?? null;
+    if (!von) { this.erste(orte); return; }
+    let best = Infinity;
+    orte.forEach((o, i) => {
+      if (!o || i === this.nr) return;
+      const vor = (o[0] - von[0]) * p[0] + (o[1] - von[1]) * p[1], quer = Math.abs((o[0] - von[0]) * p[1]) + Math.abs((o[1] - von[1]) * p[0]), w = vor + 2 * quer;
+      if (vor > 2 && w < best) { best = w; this.nr = i; }
+    });
+  }
+  /** Der linke oberste. */
+  erste(orte: readonly (Stelle | null)[]): void {
+    this.nr = orte.reduce<number | null>((b, o, i) => (o && (b === null || o[0] + o[1] < orte[b]![0] + orte[b]![1]) ? i : b), null);
+  }
+}
+
+/** Die Zifferntaste dazu, nur mit der Tastatur zu sehen. */
+export const Ziffer = ({ x, y, n }: { x: number; y: number; n: number }): ReactNode => useGeraet() !== 'tasten' ? null : (
   <g className="skk-ziffer" transform={`translate(${x} ${y})`}>
     <rect x="-9" y="-10" width="18" height="20" rx="5" fill={FARBE.tinte} stroke={FARBE.creme} strokeWidth="1.5" />
     <text y="5" textAnchor="middle" fill={FARBE.creme}>{n}</text>

@@ -44,7 +44,7 @@ export function Warteraum({ lobby, hinweis, getrennt, senden, onVerlassen }: {
   return (
     <div className="sk-warteraum">
       <header className="sk-raumkopf">
-        <button type="button" className="sk-still" onClick={onVerlassen}><Symbol art="verlassen" />{t('schuhkarton.verlassen')}</button>
+        <button type="button" className="sk-still" data-pad-zurueck="waehlen" onClick={onVerlassen}><Symbol art="verlassen" />{t('schuhkarton.verlassen')}</button>
         <p className="sk-raumcode"><small>{t('schuhkarton.code')}</small><strong>{lobby.code}</strong></p>
         <button type="button" onClick={() => void teileRaum(lobby).then(setGeteilt)}><Symbol art={geteilt === 'kopiert' ? 'haken' : 'teilen'} />{geteilt === 'kopiert' ? t('schuhkarton.kopiert') : t('schuhkarton.teilen')}</button>
         <button type="button" onClick={() => setFreunde(true)}><Symbol art="freunde" />{t('schuhkarton.freunde')}</button>
@@ -86,7 +86,7 @@ export function Warteraum({ lobby, hinweis, getrennt, senden, onVerlassen }: {
           <Platzregler plaetze={lobby.plaetze} mindestens={lobby.leute.length} gesperrt={!chef} onWahl={(n) => senden({ t: 'plaetze', plaetze: n })} />
         </div>
         <button type="button" className="sk-los" role="radio" aria-checked={zufall} disabled={!chef} onClick={() => waehle('zufall')}><Symbol art="wuerfel" />{t('schuhkarton.auslosen')}</button>
-        {chef && <button type="button" className="sk-haupt sk-riesig" disabled={getrennt} onClick={() => senden({ t: 'start' })}><Symbol art="los" />{t('schuhkarton.los')}</button>}
+        {chef && <button type="button" className="sk-haupt sk-riesig" data-pad-haupt disabled={getrennt} onClick={() => senden({ t: 'start' })}><Symbol art="los" />{t('schuhkarton.los')}</button>}
       </footer>
       {freunde && <Freunde lobby={lobby} onZu={() => setFreunde(false)} />}
     </div>

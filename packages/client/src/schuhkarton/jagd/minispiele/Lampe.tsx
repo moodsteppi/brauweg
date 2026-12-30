@@ -71,7 +71,7 @@ export function Lampe({ gesperrt, fertig, hoch, vormachen, stand, ziehe }: Offen
   });
 
   useBilder((t) => {
-    const dt = Math.min(0.05, t - letztes.current), p = gehalten(unten.current), k = kegel.current, z = ziel.current;
+    const dt = Math.min(0.05, t - letztes.current), p = gehalten(unten), k = kegel.current, z = ziel.current;
     letztes.current = t;
     if (p.x || p.y) kegel.current = klemme({ x: k.x + p.x * SCHIEBT * dt, y: k.y + p.y * SCHIEBT * dt });
     else if (z) { const g = z.sofort ? 1 : 0.45; kegel.current = { x: k.x + (z.wo.x - k.x) * g, y: k.y + (z.wo.y - k.y) * g }; }

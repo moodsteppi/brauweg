@@ -7,9 +7,12 @@ import type { EreignisSicht, Punkt3, Rolle } from '@brauweg/schuhkarton-kern/jag
 
 import type { Guete } from '../modelle/schnittstellen';
 import { alienEingabe, alienStick, type AlienZiele, type Zeiger } from './eingabe/alien';
-import { menschEingabe, menschZeigt, type MenschZiele } from './eingabe/mensch';
+import { beiGeraet, holeGeraet } from './eingabe/geraet';
+import { menschEingabe, menschZeigt } from './eingabe/mensch';
 import { Nachlauf } from './eingabe/nachlauf';
 import { beiSteuerung, holeSteuerung, type Steuerung } from './eingabe/steuerung';
+import { verbindeZusatz } from './eingabe/zusatz';
+import { verbindeGefuehl } from './gefuehl/anschluss';
 import { stickZuWelt } from './kamera';
 import { verbindeJagdKlang } from './klang/anschluss';
 import { Jagdvorrat } from './modelle/vorrat';
@@ -40,6 +43,7 @@ export interface Jagd {
 }
 
 const nichts = (): void => undefined;
+const NIRGENDS = { rechts: 0, vor: 0 } as const;
 
 export function starteJagd(v: Jagdvorgabe): Jagd {
   const { flaeche, ablauf, rolle } = v;
@@ -90,20 +94,20 @@ export function starteJagd(v: Jagdvorgabe): Jagd {
   ablauf.beiEreignis = (e) => { for (const h of hoerer) h(e); };
   // Der Klang hört auf den Spielablauf und nicht auf das Netz: Nur dort steht der eigene Sprung schon, bevor der Server
   // geantwortet hat, und nur einmal.
-  const still = v.klang === false ? nichts : verbindeJagdKlang(
-    {
-      ablauf,
-      beiEreignis: (f) => { hoerer.add(f); return () => hoerer.delete(f); },
-      beiAlienschritt: (f) => { tritte.add(f); return () => tritte.delete(f); },
-    }, v.rolle, { ohr: () => szene.ohr() },
-  );
+  const quelle = {
+    ablauf,
+    beiEreignis: (f: (e: EreignisSicht) => void) => { hoerer.add(f); return () => { hoerer.delete(f); }; },
+    beiAlienschritt: (f: (ort: Punkt3, staerke: number) => void) => { tritte.add(f); return () => { tritte.delete(f); }; },
+  };
+  const still = v.klang === false ? nichts : verbindeJagdKlang(quelle, v.rolle, { ohr: () => szene.ohr() });
+  const taub = verbindeGefuehl(quelle, v.rolle, { ohr: () => szene.ohr() });
 
   /** Was gerade steuert. Der Schalter im Menü darf mitten in der Runde umgelegt werden. */
   interface Griff { sperren(an: boolean): void; entsorgen(): void }
-  const umsehen: MenschZiele = { drehen: (dx, dy) => szene.kameraMensch.drehe(dx, dy), haelt: (an) => szene.kameraMensch.halte(an) };
+  const zusatz = verbindeZusatz(flaeche, rolle, { drehen: (dx, dy) => szene.kameraMensch.drehe(dx, dy), haelt: (an) => szene.kameraMensch.halte(an) }), { umsehen } = zusatz;
   const mitStick = (): Griff => {
     const e = menschEingabe(flaeche, umsehen);
-    ablauf.richtung = () => { const r = e.richtung(); return stickZuWelt(r.rechts, r.vor, szene.kameraMensch.gier); };
+    ablauf.richtung = () => { const r = e.richtung(), z = zusatz.richtung(); return stickZuWelt(r.rechts + z.rechts, r.vor + z.vor, szene.kameraMensch.gier); };
     return { sperren: nichts, entsorgen: () => e.entsorgen() };
   };
   const demFingerNach = (): Griff => {
@@ -125,8 +129,10 @@ export function starteJagd(v: Jagdvorgabe): Jagd {
     return { sperren: nichts, entsorgen: () => { e.entsorgen(); szene.laufziel = null; } };
   };
   const hand = (art: Steuerung): Griff => {
+    // Tasten und Controller schieben die Hand auch dann, wenn sonst die Maus sie führt. Die übernimmt wieder, sobald sie sich danach bewegt.
+    let schiebt = false, zuletzt = false;
     const ziele: AlienZiele = {
-      zeiger: (z) => szene.zeige(z),
+      zeiger: (z) => { if (schiebt) return; if (z && zuletzt) { zuletzt = false; szene.kameraAlien.eng = art === 'stick'; } szene.zeige(z); },
       greife: (z) => szene.greifeBei(z),
       schlage: () => ablauf.schlage(),
       // Mit voller Hand hieße greifen abstellen: Wer den Gefangenen unter dem Finger zum Schuhkarton ziehen will, ließe ihn sofort fallen.
@@ -135,26 +141,35 @@ export function starteJagd(v: Jagdvorgabe): Jagd {
     };
     const e = (art === 'stick' ? alienStick : alienEingabe)(flaeche, ziele);
     // Das Alien schaut immer nach −z.
-    ablauf.richtung = () => { const r = e.richtung(); return stickZuWelt(r.rechts, r.vor, Math.PI); };
+    ablauf.richtung = () => {
+      if (gesperrt) return { x: 0, z: 0 };
+      const r = e.richtung(), z = art === 'stick' ? NIRGENDS : zusatz.richtung(), an = z.rechts !== 0 || z.vor !== 0;
+      if (an && !schiebt) { szene.zeige(null); szene.kameraAlien.eng = zuletzt = true; }
+      schiebt = an;
+      return stickZuWelt(r.rechts + z.rechts, r.vor + z.vor, Math.PI);
+    };
     szene.kameraAlien.eng = art === 'stick';
     return e;
   };
-  let art = holeSteuerung(rolle);
+  // Stick oder Finger ist eine Frage am Touchscreen. Mit Tastatur, Maus oder Controller läuft der Mensch wie mit dem Stick, und die Hand folgt der Maus.
+  const gilt = (): Steuerung => (holeGeraet() === 'finger' ? holeSteuerung(rolle) : rolle === 'mensch' ? 'stick' : 'finger');
+  let art = gilt();
   const nimm = (): Griff => rolle === 'alien' ? hand(art) : art === 'stick' ? mitStick() : demFingerNach();
   let griff = nimm();
-  const abmelden = beiSteuerung(() => {
-    if (holeSteuerung(rolle) === art) return;
-    art = holeSteuerung(rolle);
+  const wechsleArt = (): void => {
+    if (gilt() === art) return;
+    art = gilt();
     // Erst loslassen, dann neu: Sonst liefe die Figur mit dem Daumen weiter, den es nicht mehr gibt.
     griff.entsorgen();
     griff = nimm();
     griff.sperren(gesperrt);
-  });
+  };
+  const abSteuerung = beiSteuerung(wechsleArt), abGeraet = beiGeraet(wechsleArt);
 
   // Repariert das Alien etwas, gehören Finger und Maus dem Minispiel. Vor dem ersten Bild danach ist die Hand wieder frei.
   const wache = rolle === 'alien' ? setInterval(() => {
     const fort = !ablauf.handFrei;
-    if (fort !== gesperrt) { gesperrt = fort; griff.sperren(fort); }
+    if (fort !== gesperrt) { gesperrt = fort; griff.sperren(fort); zusatz.loslassen(); }
   }, 30) : undefined;
 
   return {
@@ -163,8 +178,11 @@ export function starteJagd(v: Jagdvorgabe): Jagd {
       brichAb();
       clearInterval(wache);
       still();
-      abmelden();
+      taub();
+      abSteuerung();
+      abGeraet();
       griff.entsorgen();
+      zusatz.entsorgen();
       ablauf.beiEreignis = null;
       ablauf.richtung = () => ({ x: 0, z: 0 });
       szene.entsorgen();

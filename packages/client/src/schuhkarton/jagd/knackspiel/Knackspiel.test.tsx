@@ -10,6 +10,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { setzeSprachwahl } from '../../../i18n';
 import { vergissVibration } from '../../oberflaeche/fuehlbar';
+import { setzeGeraet, vergissGeraet } from '../eingabe/geraet';
+import { empfangePad, horchePads, RANG } from '../eingabe/padquelle';
+import { Probepad } from '../eingabe/padprobe';
+import type { Padknopf, Padstand } from '../eingabe/padwerte';
 import { AUFGABEN } from '../proben/spielbilder';
 import type { Knackstelle } from './knackbuch';
 import { Knackspiel } from './Knackspiel';
@@ -191,6 +195,93 @@ describe('Tasten', () => {
     expect(gesendet[0]).toMatchObject({ spiel: 'wischen', neu: true });
     expect(gesendet.flatMap((z) => (z.spiel === 'wischen' ? z.punkte : [])).at(-2)!).toBeGreaterThan(200);
     expect(gesendet.length).toBeLessThan(8);
+  });
+});
+
+describe('Controller', () => {
+  let pad: Probepad, ende: () => void;
+  beforeEach(() => { pad = new Probepad(); const ab = pad.steck(), weg = horchePads(); setzeGeraet('pad'); ende = () => { weg(); ab(); vergissGeraet(); }; });
+  afterEach(() => ende());
+  const b = 1 / 60, druecke1 = (k: Padknopf): void => { pad.knopf(k); warte(b); pad.knopf(k, false); warte(b); };
+  const rahmen = (): number => [...alle('.skk-latte')].findIndex((l) => l.querySelector('g[visibility="visible"]'));
+  it('Schloss: A oder der rechte Trigger im Grünen, gehalten zählt es einmal', () => {
+    zeige('schloss');
+    zielt(true); pad.knopf('ja'); warte(0.2);
+    expect(gesendet).toHaveLength(1); expect(karte().dataset.regung).toMatch(/^gut/);
+    pad.knopf('ja', false); zielt(true, 1); druecke1('rt');
+    expect(gesendet).toHaveLength(2);
+  });
+  it('B bricht ab', () => { zeige('latten'); druecke1('nein'); expect([ab.mock.calls.length, gesendet]).toEqual([1, []]); });
+  it('A, mit dem man das Schloss anfing, spielt nicht schon mit', () => {
+    const runde = empfangePad({ rang: RANG.spiel, bild: () => undefined });
+    warte(b); pad.knopf('ja'); warte(b);
+    zeige('schloss');
+    expect(gesendet).toEqual([]);
+    pad.knopf('ja', false); warte(b); druecke1('ja');
+    expect(gesendet).toHaveLength(1);
+    runde();
+  });
+  it('umsehen kann man sich dabei weiter, laufen nicht', () => {
+    let zuletzt: Padstand | null = null;
+    const runde = empfangePad({ rang: RANG.spiel, bild: (p) => { zuletzt = p; } });
+    zeige('draht'); pad.stick(1, 0); pad.blick(1, 0); warte(b);
+    expect([zuletzt!.links.x, zuletzt!.rechts.x]).toEqual([0, 1]);
+    runde();
+  });
+  it('Latten: Der Stick sucht das Brett aus, A nimmt es, und danach steht der Rahmen auf einem, das noch da ist', () => {
+    zeige('latten');
+    expect(rahmen()).toBe(-1);
+    pad.stick(1, 0); warte(b); pad.stick(0, 0); warte(b);
+    expect(rahmen()).toBeGreaterThanOrEqual(0);
+    for (const weg of [3, 2]) {
+      const orte = ziffern(AUFGABEN.latten.bretter).map((z) => z.ort);
+      for (let i = 0; i < 12 && rahmen() !== weg; i++) {
+        const [x, y] = orte[rahmen()]!, [zx, zy] = orte[weg]!, quer = Math.abs(zx - x) >= Math.abs(zy - y);
+        pad.stick(quer ? Math.sign(zx - x) : 0, quer ? 0 : Math.sign(zy - y)); warte(b); pad.stick(0, 0); warte(b);
+      }
+      expect(rahmen()).toBe(weg);
+      druecke1('ja');
+      expect(alle('.skk-latte')[rahmen()]!.dataset.weg).toBeUndefined();
+    }
+    expect(gesendet.map((z) => z.spiel === 'latten' && z.nr)).toEqual([3, 2]);
+  });
+  it('Merken: mit dem Steuerkreuz von Klappe zu Klappe', () => {
+    zeige('merken');
+    druecke1('runter');
+    let hier = 0;
+    for (const z of [...ziele].sort((x, y) => x - y)) {
+      if (z >= 4 && hier < 4) { druecke1('runter'); hier += 4; }
+      while (hier % 4 < z % 4) { druecke1('nachRechts'); hier++; }
+      while (hier % 4 > z % 4) { druecke1('nachLinks'); hier--; }
+      druecke1('ja');
+    }
+    expect(gesendet.flatMap((z) => (z.spiel === 'merken' ? [z.feld] : [])).sort((x, y) => x - y)).toEqual([...ziele].sort((x, y) => x - y));
+    expect(karte().dataset.fertig).toBe('true');
+  });
+  it('Wippe: Der Stick drückt links und rechts, die Mitte lässt los', () => {
+    zeige('wippe');
+    for (const x of [-1, 1, 0]) { pad.stick(x, 0); warte(b); }
+    expect(druecke()).toEqual([null, 'links', 'rechts', null]);
+  });
+  it.each([[1, 0.15, 0.3], [0.45, 0.02, 0.15]] as const)('Tresor: auf %f gezogen wandert der Regler entsprechend, auch wenn es je Bild kaum etwas ist', (weit, von, bis) => {
+    zeige('tresor');
+    pad.stick(AUFGABEN.tresor.stand === 0 ? weit : -weit, 0); warte(0.5); pad.stick(0, 0); warte(0.1);
+    const weg = Math.abs(gesendet.flatMap((z) => (z.spiel === 'tresor' ? [z.stand] : [])).at(-1)! - AUFGABEN.tresor.stand);
+    expect(weg).toBeGreaterThan(von); expect(weg).toBeLessThan(bis);
+  });
+  it.each([1, 0.4])('Draht: Der Stick zieht die Spitze, auf %f gezogen entsprechend langsam', (weit) => {
+    zeige('draht');
+    const { bahn, spitze } = AUFGABEN.draht, dx = bahn[1]![0] - bahn[0]![0], dy = bahn[1]![1] - bahn[0]![1], l = Math.hypot(dx, dy);
+    pad.stick((dx / l) * weit, (dy / l) * weit); warte(0.3); pad.stick(0, 0); warte(0.1);
+    const punkte = gesendet.flatMap((z) => (z.spiel === 'draht' ? z.punkte : [])), weg = Math.hypot(punkte.at(-2)! - spitze[0], punkte.at(-1)! - spitze[1]);
+    if (weit === 1) expect(weg).toBeGreaterThan(20); else { expect(weg).toBeGreaterThan(1); expect(weg).toBeLessThan(20); }
+    expect(karte().dataset.gesperrt).toBeUndefined();
+  });
+  it('Wischen: Der Stick führt den Lappen', () => { zeige('wischen'); pad.stick(1, 0); warte(0.4); pad.stick(0, 0); warte(0.1); expect(gesendet.flatMap((z) => (z.spiel === 'wischen' ? z.punkte : [])).at(-2)!).toBeGreaterThan(200); });
+  it('auf der Karte steht der Knopf und keine Taste', () => {
+    zeige('latten');
+    expect(alle('.skk > kbd .skj-padzeichen, .skk kbd[data-pad] .skj-padzeichen').length).toBeGreaterThanOrEqual(2);
+    expect(alle('.skk-ziffer')).toHaveLength(0);
   });
 });
 

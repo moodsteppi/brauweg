@@ -6,10 +6,13 @@
 .sk .skj-ebene button { pointer-events: auto; position: relative; touch-action: none; }
 .sk .skj-ebene p { margin: 0; }
 .sk .skj-bild { display: block; flex: none; width: 34px; height: 34px; overflow: visible; fill: none; stroke: var(--tinte); stroke-width: 3; }
-.skj-ebene kbd { display: none; }
-@media (hover: hover) and (pointer: fine) {
-  .skj-ebene kbd { position: absolute; top: -5px; left: -5px; display: grid; place-items: center; min-width: 22px; height: 22px; padding: 0 5px; box-sizing: border-box; border-radius: 7px; background: var(--tinte); color: var(--creme); font: inherit; font-size: 13px; font-weight: 800; line-height: 1; }
-}
+/* Die Taste oder der Knopf dazu (Zeichen.tsx). Mit dem Finger steht davon nichts im Bild. */
+.skj-ebene kbd { position: absolute; top: -6px; left: -6px; display: grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; box-sizing: border-box; border-radius: 7px; background: var(--tinte); color: var(--creme); font: inherit; font-size: 13px; font-weight: 800; line-height: 1; white-space: nowrap; }
+.skj-ebene kbd[data-pad] { padding: 0; height: auto; background: none; }
+.sk .skj-padzeichen, .sk kbd > svg.skj-padzeichen { display: block; flex: none; width: 30px; height: 30px; border-radius: 0; overflow: visible; stroke: none; opacity: 1; }
+/* An den runden Knöpfen wächst ein langes Wort nach außen, sonst läge es auf dem Bild. */
+.skj-knoepfe kbd { left: auto; right: 70%; }
+.skj-padzeichen text, .skm-taste text { font-family: 'Nunito Variable', system-ui, sans-serif; }
 
 /* ------------------------------------------------ Oben */
 .sk .skj-ebene .skj-stand { position: absolute; top: var(--oben); left: var(--links); display: flex; align-items: center; gap: 7px; min-width: 0; min-height: 40px; padding: 0 12px; border-radius: 999px; }
@@ -229,6 +232,9 @@
 .sk .skj-versteckt { position: absolute; left: 50%; bottom: calc(var(--unten) + 16px); translate: -50% 0; display: flex; align-items: center; gap: 6px; padding: 4px 14px 4px 8px; border: 2px solid var(--tinte); border-radius: 999px; background: #d5ebc2; font-size: 16px; font-weight: 900; animation: skj-herein 0.18s ease-out; }
 .sk .skj-versteckt .skj-bild { width: 28px; height: 28px; }
 
+.sk .skj-klickrat { position: absolute; left: 50%; bottom: calc(var(--unten) + 64px); translate: -50% 0; display: flex; align-items: center; gap: 6px; padding: 5px 14px 5px 9px; border-radius: 999px; background: #2d2a32d0; color: var(--creme); font-size: 15px; font-weight: 800; }
+.sk .skj-klickrat svg { width: 20px; height: 20px; }
+
 /* ------------------------------------------------ Wen das Alien gehört hat, am Rand */
 .skj-echos { position: absolute; inset: 0; pointer-events: none; }
 .skj-echo { position: absolute; translate: -50% -50%; display: grid; place-items: center; width: 40px; height: 40px; border: 2px solid var(--tinte); border-radius: 50%; background: var(--creme); box-shadow: 0 0 0 3px #fff6cf90; }
@@ -268,6 +274,17 @@
 .skj-menue .skj-steuer { grid-template-columns: 6.5em auto minmax(0, 1fr); justify-items: start; align-items: center; gap: 2px 12px; }
 .skj-menue .skj-steuer > b { font-weight: 800; }
 .sk .skj-menue .skj-steuer small { display: block; font-size: 14px; line-height: 1.2; opacity: 0.85; }
+/* Hochkant passt er nicht mehr daneben. */
+@media (max-width: 560px) {
+  .skj-menue .skj-steuer { grid-template-columns: 6.5em minmax(0, 1fr); }
+  .skj-menue .skj-steuer small { grid-column: 1 / -1; }
+}
+/* Mit Tastatur und Controller steht dort die Belegung: je Taste ein Wort. */
+.skj-steuer.skj-belegung ul { display: flex; flex-wrap: wrap; gap: 5px 14px; margin: 0; padding: 0; list-style: none; }
+.skj-steuer.skj-belegung li { display: flex; align-items: center; gap: 5px; font-size: 14px; font-weight: 700; line-height: 1.1; white-space: nowrap; }
+.sk .skj-belegung :is(.skj-padzeichen, svg) { width: 24px; height: 24px; }
+.sk .skj-belegung kbd { position: static; display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; box-sizing: border-box; border-radius: 6px; background: var(--tinte); color: var(--creme); font: inherit; font-size: 12.5px; font-weight: 800; line-height: 1; }
+.skj-menue .skj-belegung { grid-template-columns: minmax(0, 1fr); gap: 7px; padding: 4px 0 8px; }
 /* Quer auf dem Handy ist es flach: Beide Regler teilen sich eine Zeile. */
 @media (max-height: 480px) {
   .skj-menue { grid-template-columns: 1fr 1fr; gap: 6px 18px; width: min(620px, calc(100% - var(--links) - var(--rechts))); }

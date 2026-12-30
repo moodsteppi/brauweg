@@ -6,7 +6,7 @@ import type { TellerAufgabe } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { WEG } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { FARBE } from '../../farben';
-import { Buehne, Druckring, Hand, Pappe, STRICH, Taste, Wand, entlang, jetzt, setze, useBilder, useTasten, type Offenteil, type Ort } from './Buehne';
+import { Buehne, Druckring, Hand, Pappe, STRICH, Taste, Wand, Zeigertasten, entlang, jetzt, setze, useBilder, useTasten, type Offenteil, type Ort } from './Buehne';
 
 /** Mitte jedes Tellers, sein Boden, und das Tippfeld um ihn herum (halbe Breite, nach oben, nach unten). */
 interface Reihe { teller: readonly (Ort & { boden: number })[]; feld: { b: number; oben: number; unten: number }; leiste: { x0: number; x1: number; y: number }; s: number; ruht: Ort }
@@ -108,7 +108,7 @@ export function Teller({ gesperrt, fertig, hoch, vormachen, stand, ziehe, schau 
   useTasten((code) => { const nr = /^(?:Digit|Numpad)([1-4])$/.exec(code)?.[1]; if (!nr) return false; stosse(Number(nr) - 1); return true; });
 
   return (
-    <Buehne finger={{ jeder: true, runter: (o) => { const nr = teller.findIndex((p) => Math.abs(o.x - p.x) <= feld.b && o.y >= p.y - feld.oben && o.y <= p.y + feld.unten); if (nr >= 0) stosse(nr); } }}>
+    <Buehne finger={{ jeder: true, runter: (o) => { const nr = teller.findIndex((p) => Math.abs(o.x - p.x) <= feld.b && o.y >= p.y - feld.oben && o.y <= p.y + feld.unten); if (nr >= 0) stosse(nr); } }} zeiger={{ ab: teller[0]!, halte: teller }}>
       <Buehnenbild hoch={hoch} />
       {teller.map((p, i) => (
         <g key={i}>

@@ -59,7 +59,7 @@ export function Eingang(p: EingangProps): ReactNode {
         {p.meldung && <p className="sk-hinweis" role="alert">{p.meldung}</p>}
         {p.onZurueckZumPlatz && <button type="button" className="sk-haupt" onClick={p.onZurueckZumPlatz}><Symbol art="nochmal" />{t('schuhkarton.nochmalVersuchen')}</button>}
         {mitLink ? (
-          <button type="button" className="sk-haupt sk-riesig" disabled={p.beschaeftigt} onClick={p.onBeitreten}><Symbol art="hinein" />{tf('schuhkarton.raumCodeBeitreten', { code: p.code })}</button>
+          <button type="button" className="sk-haupt sk-riesig" data-pad-haupt disabled={p.beschaeftigt} onClick={p.onBeitreten}><Symbol art="hinein" />{tf('schuhkarton.raumCodeBeitreten', { code: p.code })}</button>
         ) : !tippt && (
           <>
             <div className="sk-schalter" role="radiogroup" aria-label={t('schuhkarton.ichSpiele')}>
@@ -67,7 +67,7 @@ export function Eingang(p: EingangProps): ReactNode {
                 <button key={r} type="button" role="radio" aria-checked={rolle === r} onClick={() => waehle(r)}><Symbol art={bild} />{t(text)}</button>
               ))}
             </div>
-            <button type="button" className="sk-haupt sk-riesig" disabled={p.beschaeftigt} onClick={() => p.onSofort(rolle)}><Symbol art="los" />{t('schuhkarton.sofort')}</button>
+            <button type="button" className="sk-haupt sk-riesig" data-pad-haupt disabled={p.beschaeftigt} onClick={() => p.onSofort(rolle)}><Symbol art="los" />{t('schuhkarton.sofort')}</button>
           </>
         )}
         {tippt ? (
@@ -75,7 +75,7 @@ export function Eingang(p: EingangProps): ReactNode {
             <input value={p.code} placeholder={t('schuhkarton.code')} aria-label={t('schuhkarton.code')} autoFocus inputMode="text" autoCapitalize="characters"
               autoComplete="off" spellCheck={false} className="sk-code-feld" onChange={(e) => p.setCode(saubererCode(e.target.value))} />
             <button type="submit" className="sk-haupt" disabled={p.beschaeftigt || !gueltig}><Symbol art="hinein" />{t('schuhkarton.mitspielen')}</button>
-            <button type="button" onClick={() => setTippt(false)}><Symbol art="zurueck" />{t('schuhkarton.zurueck')}</button>
+            <button type="button" data-pad-zurueck onClick={() => setTippt(false)}><Symbol art="zurueck" />{t('schuhkarton.zurueck')}</button>
           </form>
         ) : (
           <div className="sk-paar">

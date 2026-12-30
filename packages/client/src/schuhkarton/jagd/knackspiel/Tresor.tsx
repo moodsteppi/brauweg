@@ -19,7 +19,7 @@ export const tresor: Spielteil<Aufgabe<'tresor'>> = {
   zieht: true,
   taste: 'pfeile',
   hand(tisch) {
-    let finger: number | null = null;
+    let finger: number | null = null, rest = 0;
     const schiebe = (stand: number): void => { if (tisch.bild().aufgabe.stand !== stand) tisch.sammle({ spiel: 'tresor', stand, um: tisch.zeit() }); };
     // Der Regler kommt zum Finger, egal wie hoch der auf der Karte liegt.
     const nach = ([x]: readonly [number, number]): void => { finger = rund((x - LEISTE.x) / LEISTE.b); schiebe(finger); };
@@ -28,7 +28,12 @@ export const tresor: Spielteil<Aufgabe<'tresor'>> = {
       hoch() { finger = null; tisch.leere(); },
       bild(dt) {
         const { x } = tisch.pfeile(), { stand } = tisch.bild().aufgabe;
-        if (finger !== null) schiebe(finger); else if (x) schiebe(rund(stand + x * Math.max(0.002, TEMPO * dt)));
+        if (finger !== null) { schiebe(finger); return; }
+        if (!x) { rest = 0; return; }
+        // Der Stand hat drei Stellen. Was ein halb gezogener Stick darunter schiebt, zählt im nächsten Bild mit.
+        const genau = stand + rest + x * TEMPO * dt, neu = rund(genau);
+        rest = neu === rund(stand) ? genau - stand : 0;
+        schiebe(neu);
       },
     };
   },

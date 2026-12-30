@@ -30,6 +30,8 @@ export const draht: Spielteil<Aufgabe<'draht'>, Drahthand> = {
     let versatz: Stelle | null = null, wartet: { ort: Stelle; maus: boolean } | null = null, daneben = 0;
     // Tasten, die schon lagen, als das Spiel kam oder als man anstieß, zählen erst nach dem Loslassen.
     let losgelassen = false, zieht = false;
+    // Ein halb gezogener Stick kommt je Bild keinen ganzen Ruck weit: Was fehlt, zählt im nächsten mit.
+    const rest: [number, number] = [0, 0];
     const ziehe = (nach: Stelle): boolean => {
       const [x, y] = aufKarte(nach), [sx, sy] = tisch.bild().aufgabe.spitze;
       if (Math.hypot(x - sx, y - sy) < RUCK) return true;
@@ -54,12 +56,14 @@ export const draht: Spielteil<Aufgabe<'draht'>, Drahthand> = {
         const { x, y } = tisch.pfeile(), zog = zieht;
         zieht = false;
         if (wartet && tisch.frei()) packe(wartet.ort, wartet.maus);
-        if (!x && !y) { losgelassen = true; if (zog) tisch.leere(); return; }
+        if (!x && !y) { losgelassen = true; rest[0] = rest[1] = 0; if (zog) tisch.leere(); return; }
         if (versatz || !losgelassen || !tisch.frei()) return;
         const [sx, sy] = tisch.bild().aufgabe.spitze;
-        // Zu kleine Schritte sammeln sich nicht an, also nie weniger als ein Ruck.
-        const weit = (v: number, tempo: number): number => v * Math.max(RUCK, tempo * dt);
-        zieht = losgelassen = ziehe([sx + weit(x, TEMPO[0]), sy + weit(y, TEMPO[1])]);
+        rest[0] += x * TEMPO[0] * dt; rest[1] += y * TEMPO[1] * dt;
+        if (Math.hypot(...rest) < RUCK) { zieht = zog; return; }
+        const nach: Stelle = [sx + rest[0], sy + rest[1]];
+        rest[0] = rest[1] = 0;
+        zieht = losgelassen = ziehe(nach);
       },
     };
   },

@@ -21,6 +21,7 @@ import { skinVon } from '../../skin';
 import { AUSGANGFARBEN, NETZFARBEN, ROHRFARBE } from '../modelle/formen';
 import { WerkzeugG } from './Bilder';
 import type { Spielquelle, Ziel } from './lage';
+import { Zeichen as Tastenzeichen } from './Zeichen';
 
 export interface Kartenlage {
   /** `grad` im Uhrzeigersinn, 0 = nach oben. Fehlt, wer unter dem Boden steckt oder in der Hand hängt, nur ohne Weg. */
@@ -234,7 +235,7 @@ export function Minikarte({ quelle, ziel, gross, onGross }: { quelle: Spielquell
   if (!bild) return null;
   return (
     <button type="button" className="skj-karte" data-gross={gross || undefined} aria-expanded={gross} aria-label={t('schuhkarton.jagd.karte')} {...beimDruck(onGross)}>
-      <Kartenbild lage={bild} weg={ziel?.weg ?? []} gross={gross} /><kbd>M</kbd>
+      <Kartenbild lage={bild} weg={ziel?.weg ?? []} gross={gross} /><Tastenzeichen griff="karte" />
     </button>
   );
 }

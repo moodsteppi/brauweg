@@ -96,13 +96,11 @@
 .skk-uhr { transform-box: fill-box; transform-origin: center; transition: scale 0.12s; }
 .skk-uhr[data-zaehlt] { scale: 1.1; }
 
-/* ------------------------------------------------ Tasten, nur am PC */
-.skk kbd, .skk-ziffer { display: none; }
-@media (hover: hover) and (pointer: fine) {
-  .skk kbd { position: absolute; top: -19px; left: 14px; display: grid; place-items: center; min-width: 24px; height: 22px; padding: 0 8px; box-sizing: border-box; border-radius: 7px; background: var(--tinte); color: var(--creme); font: inherit; font-size: 13px; font-weight: 800; line-height: 1; }
-  .skk button kbd { top: -6px; left: -6px; padding: 0 5px; }
-  .skk-ziffer { display: inline; }
-}
+/* ------------------------------------------------ Tasten und Knöpfe (Zeichen.tsx) */
+.skk kbd { position: absolute; top: -19px; left: 14px; display: flex; align-items: center; justify-content: center; gap: 3px; min-width: 24px; height: 22px; padding: 0 8px; box-sizing: border-box; border-radius: 7px; background: var(--tinte); color: var(--creme); font: inherit; font-size: 13px; font-weight: 800; line-height: 1; }
+.skk button kbd { top: -6px; left: -6px; padding: 0 5px; }
+.skk kbd[data-pad] { top: -23px; height: auto; padding: 0; background: none; }
+.skk button kbd[data-pad] { top: -11px; left: -9px; }
 
 /* Zwei gleiche Bewegungen mit zwei Namen, sonst liefe die zweite Regung hintereinander nicht noch einmal ab. */
 .skk[data-regung='gut0'] { animation: skk-gut0 0.2s ease-out; } .skk[data-regung='gut1'] { animation: skk-gut1 0.2s ease-out; }

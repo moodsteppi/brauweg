@@ -1,12 +1,13 @@
 /** Vier Bretter vor der Klappe. Antippen nimmt eines weg, aber nur, wenn nichts mehr darauf liegt. */
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { bedeckt, latteBei, ueberdeckt } from '@brauweg/schuhkarton-kern/jagd/knack/latten';
 import type { Latte, LattenAufgabe, Stelle } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { KNACK, KNACKFELD } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { FARBE } from '../../farben';
-import { RAND, SAND, Schlossbild, Svg, Ziffer, type Aufgabe, type Hand, type Spielteil } from './teil';
+import { useBilder } from '../minispiele/Buehne';
+import { Auswahl, RAND, SAND, Schlossbild, Svg, Wahlrahmen, Ziffer, type Aufgabe, type Hand, type Spielteil } from './teil';
 
 const { breite: H } = KNACK.latten;
 /** Nachbarn im Stapel unterscheiden sich deutlich; was oben liegt, sagt die Farbe nicht. */
@@ -29,11 +30,13 @@ export function ziffern(bretter: readonly Latte[]): { ort: Stelle; n: number }[]
   return orte.map((ort, i) => ({ ort, n: reihe.indexOf(i) + 1 }));
 }
 
-interface Lattenhand extends Hand { /** Dieses Brett ging eben nicht. */ falsch(): number | null }
+interface Lattenhand extends Hand { /** Dieses Brett ging eben nicht. */ falsch(): number | null; /** Dieses meinen Pfeile oder Stick. */ gewaehlt(): number | null }
 export const latten: Spielteil<Aufgabe<'latten'>, Lattenhand> = {
   zieht: false,
+  taste: 'wahl',
   hand(tisch) {
     let falsch: number | null = null;
+    const wahl = new Auswahl(), orte = (): (Stelle | null)[] => { const a = tisch.bild().aufgabe; return ziffern(a.bretter).map((z, i) => (a.weg[i] ? null : z.ort)); };
     const nimm = (nr: number | null | undefined): void => {
       const a = tisch.bild().aufgabe;
       if (nr === null || nr === undefined || a.weg[nr] !== false) return;
@@ -42,11 +45,22 @@ export const latten: Spielteil<Aufgabe<'latten'>, Lattenhand> = {
     };
     return {
       falsch: () => falsch,
-      runter: (ort) => nimm(latteBei(tisch.bild().aufgabe, ort)),
-      taste: (was) => { if (typeof was === 'number') nimm(ziffern(tisch.bild().aufgabe.bretter).findIndex((z) => z.n === was)); },
+      gewaehlt: () => wahl.nr,
+      runter: (ort) => { wahl.nr = null; nimm(latteBei(tisch.bild().aufgabe, ort)); },
+      taste: (was) => {
+        if (typeof was === 'number') { nimm(ziffern(tisch.bild().aufgabe.bretter).findIndex((z) => z.n === was)); return; }
+        if (was !== 'druck') { wahl.schiebe(was, orte()); return; }
+        // Ohne Wahl zeigt der erste Druck nur, wo sie beginnt.
+        if (wahl.nr === null) { wahl.erste(orte()); return; }
+        nimm(wahl.nr);
+        // Ist es weg, meint sie das nächste.
+        if (tisch.bild().aufgabe.weg[wahl.nr]) wahl.erste(orte());
+      },
     };
   },
   Bild({ aufgabe: a, gesperrt, hand }) {
+    const rahmen = useRef<(SVGGElement | null)[]>([]);
+    useBilder(() => rahmen.current.forEach((r, i) => r?.setAttribute('visibility', hand.gewaehlt() === i ? 'visible' : 'hidden')));
     const [namen] = useState(() => ziffern(a.bretter)), falsch = gesperrt ? hand.falsch() : null;
     /** Liegt auf dem, das eben nicht ging: Das muss zuerst weg. */
     const stoert = (nr: number): boolean => falsch !== null && nr > falsch && !a.weg[nr] && ueberdeckt(a.bretter[nr]!, a.bretter[falsch]!) > 0;
@@ -63,6 +77,7 @@ export const latten: Spielteil<Aufgabe<'latten'>, Lattenhand> = {
               <rect className="skk-brett" x={-l.lang / 2} y={-H / 2} width={l.lang} height={H} rx="5" fill={HOLZ[nr % HOLZ.length]} {...RAND} />
               <path d={`M${-l.lang / 2 + 22} -8H${l.lang * 0.1}M${-l.lang * 0.05} 7H${l.lang / 2 - 24}M${l.lang * 0.2} -6H${l.lang / 2 - 26}`} stroke={FARBE.tinte} strokeWidth="2" strokeLinecap="round" opacity="0.4" />
               {[-1, 1].map((s) => <circle key={s} cx={s * (l.lang / 2 - 10)} r="3.6" fill={FARBE.tinte} />)}
+              <Wahlrahmen halter={(g) => { rahmen.current[nr] = g; }} x={-l.lang / 2 + 1} y={-H / 2 + 1} breit={l.lang - 2} hoch={H - 2} rund={4} />
             </g>
             <Ziffer x={namen[nr]!.ort[0]} y={namen[nr]!.ort[1]} n={namen[nr]!.n} />
           </g>

@@ -107,7 +107,7 @@ export function Katze({ gesperrt, fertig, hoch, vormachen, stand, ziehe }: Offen
   useBilder((t) => {
     const dt = Math.min(0.05, t - letztes.current), f = flugJetzt.current, s = stand()?.aufgabe, ziel = s?.naepfe[s.treffer];
     letztes.current = t;
-    if (taste.current !== null) { const p = gehalten(unten.current); taste.current = Math.max(-0.6, Math.min(0.6, taste.current + (hoch ? p.x || p.y : p.y || p.x) * DREHT * dt)); }
+    if (taste.current !== null) { const p = gehalten(unten); taste.current = Math.max(-0.6, Math.min(0.6, taste.current + (hoch ? p.x || p.y : p.y || p.x) * DREHT * dt)); }
 
     // Was das Gummi zeigt: den Finger, die Tasten oder beim Vormachen die Hand.
     let soll: Ort = { x: 0, y: 0 }, zeigt: Ort = vormachen ? ruht : { x: ruht.x + 40, y: ruht.y + 260 }, druck = false;

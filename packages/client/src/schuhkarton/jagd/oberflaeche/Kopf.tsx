@@ -9,6 +9,8 @@ import { tf } from '../../../i18n/einsetzen';
 import { abonniere, holeEinstellungen, setzeEinstellungen } from '../../../klang';
 import { beimDruck } from '../../oberflaeche/druck';
 import { fuehle, kannVibrieren, setzeVibration } from '../../oberflaeche/fuehlbar';
+import { setzeTempo, TEMPO, useTempo } from '../eingabe/empfindlichkeit';
+import { useGeraet } from '../eingabe/geraet';
 import { Symbol } from '../../oberflaeche/rahmen/Symbole';
 import { Gesicht, Glasbild, Hakenbild, Kartonbild, Lebenbild, Menuebild, Rausbild, Schluesselbild, Werkzeugbild } from './Bilder';
 import { farbstil } from './farbstil';
@@ -54,7 +56,7 @@ const gibFrei = (e: PointerEvent<HTMLInputElement>): void => e.currentTarget.blu
 
 export function Menue({ rolle, uebt = false, vibration, onVibration, onZu, onVerlassen }: { rolle: Rolle; uebt?: boolean; vibration: boolean; onVibration: (an: boolean) => void; onZu: () => void; onVerlassen: () => void }): ReactNode {
   // Dieselbe Einstellung wie im Rest von brauweg: Was hier verstellt wird, gilt auch dort und bleibt gespeichert.
-  const ton = useSyncExternalStore(abonniere, holeEinstellungen, holeEinstellungen);
+  const ton = useSyncExternalStore(abonniere, holeEinstellungen, holeEinstellungen), geraet = useGeraet(), tempo = useTempo();
   return (
     <div className="skj-menue" role="dialog" aria-label={t('schuhkarton.spiel.menue')}>
       {!uebt && <p>{t('schuhkarton.spiel.laeuftWeiter')} {t('schuhkarton.spiel.botUebernimmt')}</p>}
@@ -64,6 +66,13 @@ export function Menue({ rolle, uebt = false, vibration, onVibration, onZu, onVer
           <input type="range" min={0} max={100} step={5} value={ton[art]} onChange={(e) => setzeEinstellungen({ [art]: Number(e.target.value) })} onKeyDown={nurHier} onPointerUp={gibFrei} />
         </label>
       ))}
+      {/* Am Finger klebt das Bild; ein Tempo gibt es nur für Maus und Controller, und nur, wer sich umsehen kann, braucht es. */}
+      {rolle === 'mensch' && geraet !== 'finger' && (
+        <label>
+          <span>{t('schuhkarton.jagd.kameratempo')}</span>
+          <input type="range" min={TEMPO.von} max={TEMPO.bis} step={1} value={tempo} onChange={(e) => setzeTempo(Number(e.target.value))} onKeyDown={nurHier} onPointerUp={gibFrei} />
+        </label>
+      )}
       <Steuerungswahl rolle={rolle} />
       <div className="skj-menue-fuss">
         {kannVibrieren() && (
@@ -72,7 +81,7 @@ export function Menue({ rolle, uebt = false, vibration, onVibration, onZu, onVer
           </button>
         )}
         <button type="button" onClick={onVerlassen}><Symbol art="verlassen" />{t('schuhkarton.spiel.verlassen')}</button>
-        <button type="button" className="sk-haupt" autoFocus onClick={onZu}><Symbol art="los" />{t('schuhkarton.spiel.weiter')}</button>
+        <button type="button" className="sk-haupt" autoFocus data-pad-haupt onClick={onZu}><Symbol art="los" />{t('schuhkarton.spiel.weiter')}</button>
       </div>
     </div>
   );

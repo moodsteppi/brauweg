@@ -56,7 +56,7 @@ describe('Anschluss', () => {
     const beiWechsel = vi.fn(), j = starteJagd({ flaeche, rolle: 'mensch', guete: 'hoch', ablauf, beiWechsel }), alt = szenen[0]!;
     window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' }));
     alt.v.zuLangsam();
-    vi.advanceTimersToNextTimer();
+    vi.advanceTimersByTime(30);
     // Die neue entsteht verdeckt daneben, und solange gehört alles noch der alten.
     expect([szenen.length, j.szene === (alt as object), halter()]).toEqual([2, true, 2]);
     expect(szenen[1]!.v.abloesung!.von).toBe(alt);
@@ -108,7 +108,7 @@ describe('Anschluss', () => {
     klang.verbinde.mockImplementation((q: { beiAlienschritt(f: (ort: object, staerke: number) => void): () => void }) => { tritt = vi.fn(); const ab = q.beiAlienschritt(tritt); return () => { ab(); klang.weg(); }; });
     const j = starteJagd({ flaeche, rolle: 'alien', guete: 'hoch', ablauf }), alt = szenen[0]!, ort = { x: 1, y: 0, z: 2 };
     alt.v.beiAlienschritt(ort, 0.5); expect(tritt).toHaveBeenCalledExactlyOnceWith(ort, 0.5);
-    alt.v.zuLangsam(); vi.advanceTimersToNextTimer();
+    alt.v.zuLangsam(); vi.advanceTimersByTime(30);
     szenen[1]!.v.beiAlienschritt(ort, 1); expect(tritt).toHaveBeenCalledOnce();
     gehen();
     const neu = szenen[1]!;

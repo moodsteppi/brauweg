@@ -6,7 +6,7 @@
  * Abbrechen geht jederzeit: mit dem Knopf über der Karte (`onAbbrechen`), und dann steht man sofort still, oder indem man wegläuft. Horcht das
  * Alien gerade, drängt der Knopf (`horcht`). Wo nur getippt wird, wird aus einem Zug mit dem Finger wieder Laufen: Die Karte gibt ihn an die Spielfläche
  * darunter ab (`onWeg`). Wo der Finger selbst zieht oder hält, geht das nur neben der Karte. Am PC spielen Leertaste, Pfeile und
- * Ziffern, Q bricht ab, gelaufen wird mit WASD.
+ * Ziffern, Q bricht ab, gelaufen wird mit WASD. Am Controller spielen A und der linke Stick, B bricht ab.
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 
@@ -19,6 +19,7 @@ import { fuehle } from '../../oberflaeche/fuehlbar';
 import { aufBuehne, jetzt, useBilder } from '../minispiele/Buehne';
 import { Kreuzbild } from '../oberflaeche/Bilder';
 import { Patzer, type Ruf } from '../oberflaeche/Patzer';
+import { Zeichen } from '../oberflaeche/Zeichen';
 import { draht } from './Draht';
 import { rasten } from './drehgriff';
 import { Knackbuch, type Knackbild, type Knackstelle, type Regung } from './knackbuch';
@@ -28,7 +29,7 @@ import { latten } from './Latten';
 import { merken } from './Merken';
 import { schloss } from './Schloss';
 import { pfeile, useTasten } from './tasten';
-import { Schlossbild, type Hand, type Spielteil, type Tisch } from './teil';
+import { Schlossbild, Spieltasten, type Hand, type Spielteil, type Tisch } from './teil';
 import { tresor } from './Tresor';
 import { trennen } from './Trennen';
 import { welle } from './Welle';
@@ -87,7 +88,7 @@ export function Knackspiel({ stelle, zeit, schicke, onWeg, onAbbrechen, horcht =
 
   const uhrzeit = useRef(uhr);
   uhrzeit.current = uhr;
-  const griff = useRef<Hand>({}), unten = useTasten((was) => griff.current.taste?.(was), () => lassAlles.current(), onAbbrechen);
+  const griff = useRef<Hand>({}), liegt = useTasten((was) => griff.current.taste?.(was), () => lassAlles.current(), onAbbrechen);
   const tisch = useMemo((): Tisch => {
     const zeitJetzt = (): number => uhrzeit.current();
     let letztes: Knackbild | null = null;
@@ -99,9 +100,9 @@ export function Knackspiel({ stelle, zeit, schicke, onWeg, onAbbrechen, horcht =
       tu: (zug) => zeige(buch.zug(zug, zug.um)),
       sammle: (zug) => zeige(buch.sammle(zug, zug.um)),
       leere: () => buch.leere(zeitJetzt()),
-      pfeile: () => pfeile(unten),
+      pfeile: () => pfeile(liegt),
     };
-  }, [buch, spiel, unten, zeige]);
+  }, [buch, spiel, liegt, zeige]);
   const hand = useMemo(() => { tisch.bild(); return teil.hand(tisch); }, [teil, tisch]);
 
   const finger = useRef(new Map<number, Finger>()), aktiv = useRef<number | null>(null);
@@ -123,7 +124,7 @@ export function Knackspiel({ stelle, zeit, schicke, onWeg, onAbbrechen, horcht =
     fuehle('halten');
   }, [hand, teil]);
   // Wer weggeht, lässt los, auch wenn der Finger noch auf dem Bildschirm liegt.
-  useEffect(() => () => { unten.clear(); griff.current.hoch?.(); }, [unten]);
+  useEffect(() => () => { liegt.unten.clear(); griff.current.hoch?.(); }, [liegt]);
 
   const satzFuer = (b: Knackbild, um: number): string => (b.gesperrt ? `fehler.${art}` : teil.satz?.(b.aufgabe, um) ?? art);
   const satz = satzFuer(bild, uhr()), gezeigt = useRef(''), zuletzt = useRef(jetzt());
@@ -182,13 +183,13 @@ export function Knackspiel({ stelle, zeit, schicke, onWeg, onAbbrechen, horcht =
         <p role="status">{t(`schuhkarton.jagd.knack.${satz}`)}</p>
       </header>
       <div ref={feld} className="skk-spiel" key={spiel}><Bild aufgabe={aufgabe} gesperrt={bild.gesperrt} tisch={tisch} hand={hand} /></div>
-      {teil.taste && <kbd>{t(`schuhkarton.jagd.knack.taste.${teil.taste}`)}</kbd>}
+      {teil.taste && <Spieltasten art={teil.taste} />}
       <span className="skk-stand" aria-hidden="true"><i ref={stand} /></span>
       <Patzer ruf={ruf} />
       {onAbbrechen && (
         // Der Druck gehört nicht dem Spiel darunter.
         <span className="skk-ab" onPointerDown={(e) => e.stopPropagation()}>
-          <button type="button" data-ruft={horcht || undefined} {...beimDruck(() => { fuehle('druck'); onAbbrechen(); })}><Kreuzbild /><b>{t('schuhkarton.jagd.knack.abbrechen')}</b><kbd>Q</kbd></button>
+          <button type="button" data-ruft={horcht || undefined} {...beimDruck(() => { fuehle('druck'); onAbbrechen(); })}><Kreuzbild /><b>{t('schuhkarton.jagd.knack.abbrechen')}</b><Zeichen griff="abbrechen" /></button>
         </span>
       )}
     </div>
