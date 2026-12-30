@@ -2,6 +2,7 @@
  * Alles rund um die Runde mit festem Inhalt: Warteraum, Anleitung, Übung und Ergebnis. Die Anzeige in der Runde zeigt `runde.html`, dort mit
  * echter Szene dahinter. Schalter in der Adresse:
  *   bild=eingang|warteraum|anleitung|karte|uebung|ergebnis   rolle=mensch|alien   frei=0..5 (so viele sind entkommen)   zeit=1 (die Zeit lief ab)
+ *   schritt=1..8 (bei dieser Aufgabe beginnt die Übung)
  *   laden=0..1 (Anleitung als Ladeschirm, so weit ist er)   zufall=1 (dabei steht die Rolle noch nicht fest)
  *   menschen=1..5 (Ergebnis und Warteraum; dort steht das Alien dazu)   leute=1..6 (so viele Geräte im Warteraum, der Rest sind Bots)
  *   gast=1 (nicht Gastgeber)   lang=1 (längste Namen)   en=1
@@ -64,6 +65,6 @@ function Tor(): ReactNode {
 const zu = melde('fertig');
 createRoot(document.getElementById('root')!).render(
   <div className={name === 'warteraum' || name === 'eingang' ? 'sk sk-voll' : 'sk'}>
-    {name === 'uebung' ? <Uebung rolle={rolle} onFertig={zu} /> : name === 'ergebnis' ? <Ende /> : name === 'warteraum' ? <Raum /> : name === 'eingang' ? <Tor /> : name === 'karte' ? <Kartenschau onZu={zu} /> : <Anleitung rolle={rolle} laden={wahl.has('laden') ? { anteil: Number(wahl.get('laden')), fest: !wahl.has('zufall'), sofort: true } : null} onFertig={zu} />}
+    {name === 'uebung' ? <Uebung rolle={rolle} ab={Number(wahl.get('schritt') ?? 1) - 1} onFertig={zu} /> : name === 'ergebnis' ? <Ende /> : name === 'warteraum' ? <Raum /> : name === 'eingang' ? <Tor /> : name === 'karte' ? <Kartenschau onZu={zu} /> : <Anleitung rolle={rolle} laden={wahl.has('laden') ? { anteil: Number(wahl.get('laden')), fest: !wahl.has('zufall'), sofort: true } : null} onFertig={zu} />}
   </div>,
 );

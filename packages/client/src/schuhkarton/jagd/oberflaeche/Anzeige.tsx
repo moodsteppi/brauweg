@@ -11,9 +11,10 @@ import type { Aktion, MenschId, SpielArt } from '@brauweg/schuhkarton-kern/jagd/
 
 import { t } from '../../../i18n';
 import { fuehle, vibrationAn } from '../../oberflaeche/fuehlbar';
+import { Symbol } from '../../oberflaeche/rahmen/Symbole';
 import { Auswege } from './Auswege';
 import { Pannenbild, Versteckbild, Werkzeugbild } from './Bilder';
-import type { Hinweis } from './hinweis';
+import type { Hinweis, Ton } from './hinweis';
 import { Horchpfeile } from './Horchpfeile';
 import { Horchwarnung } from './Horchwarnung';
 import { Minikarte } from './Minikarte';
@@ -27,6 +28,7 @@ import { useLage, type Spielquelle } from './lage';
 import { verbindeTasten, type Tasten } from './tasten';
 import { hinweisSatz } from './texte';
 import { brauchtTakt, hatKnopf } from './tun';
+import type { Uebungsziel } from './uebungslauf';
 
 export interface AnzeigeProps {
   quelle: Spielquelle;
@@ -45,7 +47,10 @@ export interface AnzeigeProps {
   /** Das ganze Haus oder die Hand von nah. */
   onUebersicht: (an: boolean) => void;
   onVerlassen: () => void;
+  uebung?: UebungAnzeige;
 }
+/** Was die Übung statt Uhr und Hinweis zeigt. `satz`: null, wenn sie vorbei ist. */
+export interface UebungAnzeige { schritt: string; satz: string | null; ton: Ton; ziel: Uebungsziel | null; onUeberspringen: () => void }
 
 function Hinweiszeile({ hinweis }: { hinweis: Hinweis }): ReactNode {
   return (
@@ -55,7 +60,7 @@ function Hinweiszeile({ hinweis }: { hinweis: Hinweis }): ReactNode {
   );
 }
 
-export function Anzeige({ quelle, verbunden, knackt = false, tu, springen, onZiehen, onGreifen, onSchlag, onHorchen, onReparieren, onUebersicht, onVerlassen }: AnzeigeProps): ReactNode {
+export function Anzeige({ quelle, verbunden, knackt = false, tu, springen, onZiehen, onGreifen, onSchlag, onHorchen, onReparieren, onUebersicht, onVerlassen, uebung }: AnzeigeProps): ReactNode {
   const lage = useLage(quelle);
   const [menue, setMenue] = useState(false), [karteGross, setKarteGross] = useState(false), [vibration, setVibration] = useState(vibrationAn);
   const mensch = lage?.mensch ?? null, alien = lage?.alien ?? null, ende = lage?.phase === 'ende', dabei = mensch !== null && mensch.drin && !ende;
@@ -116,17 +121,21 @@ export function Anzeige({ quelle, verbunden, knackt = false, tu, springen, onZie
       {jagt && <Laermbogen quelle={quelle} />}
       {jagt && <Horchpfeile quelle={quelle} stehen={gesichter} />}
       {dabei && mensch.ziel && !knackt && <Wegpunkt quelle={quelle} ziel={mensch.ziel} platz={wegpunkt} />}
+      {jagt && alien.ziel && <Wegpunkt quelle={quelle} ziel={alien.ziel} platz={wegpunkt} />}
       {!knackt && !ende && <Auswege quelle={quelle} rolle={lage.rolle} auswege={lage.auswege} pannen={jagt ? alien.pannen : undefined} karton={jagt && alien.karton} davor={alien?.davor} wegpunkt={wegpunkt} gesichter={gesichter} />}
       {horcht && <Horchwarnung quelle={quelle} lage={horcht} />}
       <div className="skj-ebene">
-        {!alien?.weg && <Stand lage={lage} offen={menue} onMenue={() => { fuehle('druck'); setMenue((an) => !an); }} />}
-        {!alien?.weg && <div className="skj-zeile">{dabei && <Taschen werkzeuge={lage.werkzeuge} />}<AndereReihe andere={lage.andere} name={name} /></div>}
+        {!alien?.weg && <Stand lage={lage} schritt={uebung?.schritt} offen={menue} onMenue={() => { fuehle('druck'); setMenue((an) => !an); }} />}
+        {!alien?.weg && <div className="skj-zeile">{dabei && <Taschen werkzeuge={lage.werkzeuge} />}
+          {!uebung ? <AndereReihe andere={lage.andere} name={name} /> : uebung.satz && !menue && <button type="button" className="skj-raus" onClick={uebung.onUeberspringen}><Symbol art="weiter" />{t('schuhkarton.ueberspringen')}</button>}
+        </div>}
         {dabei && <Minikarte quelle={quelle} ziel={mensch.ziel} gross={karteGross} onGross={karte} />}
-        {!verbunden ? <p className="skj-hinweis" data-ton="ruhig" role="status"><span>{t('schuhkarton.spiel.verbindungWeg')}</span></p> : hinweis && <Hinweiszeile hinweis={hinweis} />}
+        {!verbunden ? <p className="skj-hinweis" data-ton="ruhig" role="status"><span>{t('schuhkarton.spiel.verbindungWeg')}</span></p> : uebung ? uebung.satz && !knackt && !alien?.weg && <p key={uebung.satz} className="skj-hinweis" data-ton={uebung.ton} role="status"><span>{uebung.satz}</span></p>
+          : hinweis && <Hinweiszeile hinweis={hinweis} />}
         {dabei && mensch.versteckt && <p className="skj-versteckt" role="status"><Versteckbild />{t('schuhkarton.jagd.versteckt')}</p>}
         {dabei && !knackt && <MenschKnoepfe mensch={mensch} zug={quelle.zug} onDruck={druck} />}
         {jagt && <AlienKnoepfe alien={alien} onGreifen={greifen} onSchlag={schlag} onHorchen={horchen} onUebersicht={uebersicht} />}
-        {menue && <Menue rolle={lage.rolle} vibration={vibration} onVibration={setVibration} onZu={() => setMenue(false)} onVerlassen={onVerlassen} />}
+        {menue && <Menue rolle={lage.rolle} uebt={!!uebung} vibration={vibration} onVibration={setVibration} onZu={() => setMenue(false)} onVerlassen={onVerlassen} />}
       </div>
     </div>
   );

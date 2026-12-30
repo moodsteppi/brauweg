@@ -16,13 +16,14 @@ import type { Andere, Bedarf, Lage } from './lage';
 import { nurHier, Steuerungswahl } from './Steuerungswahl';
 import { andererSatz, lebenSatz, uhrzeit, werkzeugName } from './texte';
 
-export function Stand({ lage, offen, onMenue }: { lage: Lage; offen: boolean; onMenue: () => void }): ReactNode {
-  const zeit = uhrzeit(lage.rest), endspurt = lage.phase === 'endspurt', leben = lage.mensch?.leben ?? null, { da, noetig } = lage.schluessel;
-  const satz = [tf('schuhkarton.jagd.uhr', { zeit }), endspurt && t('schuhkarton.jagd.endspurt'), leben !== null && lebenSatz(leben), tf('schuhkarton.jagd.schluessel', { da: Math.min(da, noetig), noetig })].filter(Boolean).join(', ');
+/** `schritt`: In der Übung läuft keine Uhr, und Leben kostet sie auch keine. Dort steht, die wievielte Aufgabe es ist. */
+export function Stand({ lage, schritt, offen, onMenue }: { lage: Lage; schritt?: string; offen: boolean; onMenue: () => void }): ReactNode {
+  const zeit = uhrzeit(lage.rest), endspurt = lage.phase === 'endspurt', leben = schritt ? null : lage.mensch?.leben ?? null, { da, noetig } = lage.schluessel;
+  const satz = [schritt ? `${t('schuhkarton.jagd.uebung')} ${schritt}` : tf('schuhkarton.jagd.uhr', { zeit }), endspurt && t('schuhkarton.jagd.endspurt'), leben !== null && lebenSatz(leben), !schritt && tf('schuhkarton.jagd.schluessel', { da: Math.min(da, noetig), noetig })].filter(Boolean).join(', ');
   return (
     <button type="button" className="skj-stand" data-endspurt={endspurt || undefined} aria-expanded={offen} aria-label={`${satz}. ${t('schuhkarton.spiel.menue')}`} {...beimDruck(onMenue)}>
-      <Menuebild /><b role="timer">{zeit}</b>
-      <span className="skj-schluessel" data-alle={da >= noetig || undefined}><Schluesselbild />{Math.min(da, noetig)}/{noetig}</span>
+      <Menuebild />{schritt ? <b>{schritt}</b> : <b role="timer">{zeit}</b>}
+      {!schritt && <span className="skj-schluessel" data-alle={da >= noetig || undefined}><Schluesselbild />{Math.min(da, noetig)}/{noetig}</span>}
       {leben !== null && <span className="skj-leben" data-leben={leben}>{Array.from({ length: KARTONWERTE.leben }, (_, i) => <Lebenbild key={i} da={i < leben} />)}</span>}
     </button>
   );
@@ -51,12 +52,12 @@ export function AndereReihe({ andere, name }: { andere: readonly Andere[]; name:
 
 const gibFrei = (e: PointerEvent<HTMLInputElement>): void => e.currentTarget.blur();
 
-export function Menue({ rolle, vibration, onVibration, onZu, onVerlassen }: { rolle: Rolle; vibration: boolean; onVibration: (an: boolean) => void; onZu: () => void; onVerlassen: () => void }): ReactNode {
+export function Menue({ rolle, uebt = false, vibration, onVibration, onZu, onVerlassen }: { rolle: Rolle; uebt?: boolean; vibration: boolean; onVibration: (an: boolean) => void; onZu: () => void; onVerlassen: () => void }): ReactNode {
   // Dieselbe Einstellung wie im Rest von brauweg: Was hier verstellt wird, gilt auch dort und bleibt gespeichert.
   const ton = useSyncExternalStore(abonniere, holeEinstellungen, holeEinstellungen);
   return (
     <div className="skj-menue" role="dialog" aria-label={t('schuhkarton.spiel.menue')}>
-      <p>{t('schuhkarton.spiel.laeuftWeiter')} {t('schuhkarton.spiel.botUebernimmt')}</p>
+      {!uebt && <p>{t('schuhkarton.spiel.laeuftWeiter')} {t('schuhkarton.spiel.botUebernimmt')}</p>}
       {(['musik', 'sounds'] as const).map((art) => (
         <label key={art}>
           <span>{t(`schuhkarton.spiel.ton.${art}`)}</span>

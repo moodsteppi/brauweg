@@ -1,4 +1,4 @@
-/** Wände, Möbel und Sachen für die gezeichneten Szenen in Anleitung und Übung. Farben stehen in den Teilen, nicht im CSS. */
+/** Wände, Möbel und Sachen für die gezeichneten Szenen in der Anleitung und am Eingang. Farben stehen in den Teilen, nicht im CSS. */
 import type { ReactNode } from 'react';
 
 import { FARBE } from '../../farben';
@@ -13,15 +13,6 @@ const HOLZ = '#d9a86c';
 /** Pappe: im Licht, vorn und innen im Schatten. */
 const PAPPE = { hell: '#e2bb84', vorn: '#cf9f63', innen: '#a97b45' } as const;
 
-/** Der Fußboden in der Schrägsicht: oben die Fläche (`t` hoch), darunter die Schnittkante. (x, y) ist die vordere Kante links. */
-export const Platte = ({ x, y, b, t, dicke = 14 }: { x: number; y: number; b: number; t: number; dicke?: number }): ReactNode => (
-  <g>
-    <rect x={x} y={y - t} width={b} height={t} fill={HAUSFARBE.dielen} {...TINTE} />
-    <rect x={x} y={y} width={b} height={dicke} fill={HAUSFARBE.kante} {...TINTE} />
-    <path d={`M${x + 8} ${y + dicke / 2}H${x + b - 8}`} stroke={HAUSFARBE.dunkel} strokeWidth="3" strokeDasharray="7 6" fill="none" />
-  </g>
-);
-
 /** Der offene Schuhkarton von vorn, Mitte unten bei (x, y): hinten die Innenseite, davor, wer darin sitzt, vorn die Pappe. `tief`: So weit sieht man von oben hinein. */
 export const Karton = ({ x, y, b = 240, h = 95, tief = 46, children }: { x: number; y: number; b?: number; h?: number; tief?: number; children?: ReactNode }): ReactNode => (
   <g transform={`translate(${x} ${y})`} {...TINTE} strokeWidth="4">
@@ -30,18 +21,6 @@ export const Karton = ({ x, y, b = 240, h = 95, tief = 46, children }: { x: numb
     <path d={`M${-b / 2} ${-h}H${b / 2}V0H${-b / 2}Z`} fill={PAPPE.vorn} /><path d={`M${-b / 2} ${-h}H${b / 2}V${-h + 15}H${-b / 2}Z`} fill={PAPPE.hell} />
     <path d={`M${-b * 0.16} ${-h * 0.42}H${b * 0.16}`} strokeWidth="7" />
   </g>
-);
-/** Der Schuhkarton von innen: Rückwand, Boden und die linke Seite; die rechte ist eine Pappwand, denn vor ihr läuft man. (x, y) ist unten links. */
-export const Kartonraum = ({ x, y, b, h, dick = 30, hinten = 40 }: { x: number; y: number; b: number; h: number; dick?: number; hinten?: number }): ReactNode => (
-  <g transform={`translate(${x} ${y})`} {...TINTE} strokeWidth="4">
-    <rect x="0" y={-h - hinten} width={b} height={h + hinten} fill={PAPPE.hell} /><path d={`M0 ${-hinten}H${b}V0H0Z`} fill={PAPPE.vorn} />
-    <path d={`M${b * 0.16} ${-h * 0.72 - hinten}h${b * 0.2}m-${b * 0.2} 34h${b * 0.13}`} stroke={PAPPE.innen} strokeWidth="9" fill="none" />
-    <rect x={-dick / 2} y={-h} width={dick} height={h} fill={PAPPE.vorn} />
-  </g>
-);
-/** Eine Seite des Kartons im Schnitt, Mitte unten bei (x, y). */
-export const Pappwand = ({ x, y, h, dick = 30 }: { x: number; y: number; h: number; dick?: number }): ReactNode => (
-  <g transform={`translate(${x} ${y})`}><rect x={-dick / 2} y={-h} width={dick} height={h} fill={PAPPE.vorn} {...TINTE} strokeWidth="4" /><path d={`M0 ${-h + 12}V-12`} stroke={PAPPE.innen} strokeWidth="5" strokeDasharray="12 9" /></g>
 );
 /** Womit man im Karton hinaufkommt, jede Sache Mitte unten bei (x, y): der Spielwürfel, die gestapelten Knöpfe, die Streichholzschachteln. */
 export const Wuerfel = ({ x, y, b, h }: { x: number; y: number; b: number; h: number }): ReactNode => (
@@ -62,12 +41,6 @@ export const Schachtelstapel = ({ x, y, b, h, n = 3 }: { x: number; y: number; b
     ))}
   </g>
 );
-/** Ein Seil, das über die Kante hängt: links bis `innen` hinunter, rechts bis auf den Boden. (x, y) liegt oben auf der Kante. */
-export const Seil = ({ x, y, innen, aussen, dick = 30 }: { x: number; y: number; innen: number; aussen: number; dick?: number }): ReactNode => {
-  const d = `M${-dick / 2 - 14} ${innen}V6Q${-dick / 2 - 14} -12 0 -12T${dick / 2 + 14} 6V${aussen}`;
-  return <g transform={`translate(${x} ${y})`} fill="none" strokeLinecap="round"><path d={d} stroke={FARBE.tinte} strokeWidth="15" /><path d={d} stroke={FARBE.senf} strokeWidth="9" /><path d={d} stroke={HAUSFARBE.dunkel} strokeWidth="9" strokeDasharray="3 13" strokeLinecap="butt" /></g>;
-};
-
 /** Ein Schuh, Spitze rechts, Mitte unten bei (x, y): groß genug, um hineinzukriechen. Vorn wird er durchsichtig, sobald jemand darin steckt (`drin`). */
 export const Schuh = ({ x, y, b = 360, h = 160, drin = false }: { x: number; y: number; b?: number; h?: number; drin?: boolean }): ReactNode => (
   <g transform={`translate(${x} ${y}) scale(${b / 360} ${h / 160})`} {...TINTE} strokeWidth="5">
@@ -91,28 +64,11 @@ export const Tisch = ({ x, y, b = 190, h = 150, schatten = true, bein, children 
   </g>
 );
 
-/** Was die Faust von einem Tisch übrig lässt, Mitte unten bei (x, y). */
-export const Truemmer = ({ x, y, s = 1 }: { x: number; y: number; s?: number }): ReactNode => (
-  <g transform={`translate(${x} ${y}) scale(${s})`} fill={HOLZ} {...TINTE} strokeWidth="4">
-    <path d="M-92 -8L-14 -44L-6 -30L4 -34L-2 -18L-84 14Z" /><path d="M96 -4L22 -48L16 -32L6 -36L12 -16L86 18Z" />
-    <path d="M-52 14L-58 2L-6 -4L-2 8Z" /><path d="M34 20L30 8L74 22L70 32Z" /><path d="M-22 26l12 -8 8 12 -14 4Z" />
-  </g>
-);
-
 /** Risse im Boden rund um den Einschlag. */
 export const Risse = ({ x, y, s = 1 }: { x: number; y: number; s?: number }): ReactNode => (
   <path transform={`translate(${x} ${y}) scale(${s})`} d="M-24 6L-58 14L-78 6L-116 16M24 6L54 16L82 8L118 20M-8 10L-22 26L-14 38M12 10L24 28" fill="none" stroke={HAUSFARBE.dunkel} strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
 );
 
-/** Eine Schallwelle von der Seite, die nach rechts läuft: drei Bögen, der vorderste am kräftigsten. (x, y) ist ihr Fuß. */
-export const Schall = ({ x, y, h = 170, links = false }: { x: number; y: number; h?: number; links?: boolean }): ReactNode => (
-  <g transform={`translate(${x} ${y}) scale(${links ? -1 : 1} 1)`} fill="none">
-    {[0, 1, 2].map((i) => {
-      const d = `M${-i * 34 - 26} 0Q${-i * 34 + 26} ${-h / 2} ${-i * 34 - 26} ${-h}`;
-      return <g key={i} opacity={1 - i * 0.28}><path d={d} {...TINTE} strokeWidth={17 - i * 4} /><path d={d} {...TINTE} stroke={FARBE.senf} strokeWidth={10 - i * 3} /></g>;
-    })}
-  </g>
-);
 /** Ringe am Boden in der Farbe dessen, der sich verraten hat. */
 export const Echo = ({ x, y, farbe, className }: { x: number; y: number; farbe: string; className?: string }): ReactNode => (
   <g transform={`translate(${x} ${y})`} fill="none" className={className}>{[42, 76].map((r) => <g key={r}><ellipse rx={r} ry={r * 0.32} {...TINTE} strokeWidth="13" /><ellipse rx={r} ry={r * 0.32} stroke={farbe} strokeWidth="8" /></g>)}</g>
@@ -146,11 +102,6 @@ export const Wand = ({ x, y, h = 330, b = 44, loch = 128 }: { x: number; y: numb
   </g>
 );
 
-/** Die Katzenklappe in einer solchen Wand: hängt oben und geht mit `auf` (0 bis 1) nach rechts auf. */
-export const Klappe = ({ x, y, auf, loch = 128 }: { x: number; y: number; auf: number; loch?: number }): ReactNode => (
-  <g transform={`translate(${x} ${y - loch}) rotate(${-auf * 74})`}><rect x="-9" y="0" width="18" height={loch - 4} rx="5" fill={HOLZ} {...TINTE} strokeWidth="4" /></g>
-);
-
 /** Das Schild über den Ausgängen, wie im Spiel in der Farbe des Ausgangs; grün, wo keiner bestimmten gemeint ist. */
 export const Fluchtschild = ({ x, y, s = 1, farbe = '#6fae4e' }: { x: number; y: number; s?: number; farbe?: string }): ReactNode => (
   <g transform={`translate(${x} ${y}) scale(${s})`}>
@@ -168,28 +119,7 @@ export const Garten = ({ x, y, b, h }: { x: number; y: number; b: number; h: num
   </g>
 );
 
-/** Die Quietscheente; (x, y) ist ihr Platz auf dem Boden. Tritt jemand darauf, ist sie platt. */
-export const Ente = ({ x, y, s = 1, platt = false }: { x: number; y: number; s?: number; platt?: boolean }): ReactNode => (
-  <g transform={`translate(${x} ${y}) scale(${s} ${platt ? s * 0.45 : s})`} {...TINTE}>
-    <path d="M-32 -14C-36 -34 -18 -30 -6 -26C-10 -52 20 -58 22 -36C22 -28 18 -24 22 -18C24 -4 12 0 -6 0C-22 0 -30 -4 -32 -14Z" fill={FARBE.senf} /><path d="M21 -40l14 4 -13 6Z" fill={FARBE.terrakotta} /><path d="M-16 -16q10 8 18 -2" fill="none" /><circle cx="10" cy="-40" r="2.6" fill={FARBE.tinte} stroke="none" />
-    {platt && <path d="M-44 -30l-14 -14M44 -34l12 -16M0 -66v-18" strokeWidth="6" fill="none" />}
-  </g>
-);
 /** Der Lichtschalter; (x, y) ist seine Mitte. */
 export const Lichtschalter = ({ x, y, s = 1, an }: { x: number; y: number; s?: number; an: boolean }): ReactNode => (
   <g transform={`translate(${x} ${y}) scale(${s})`} {...TINTE}><rect x="-24" y="-34" width="48" height="68" rx="8" fill={FARBE.creme} /><rect x="-10" y="-20" width="20" height="40" rx="10" fill={an ? '#c9e6b4' : '#d8c3a5'} /><circle cy={an ? -10 : 10} r="11" fill={an ? '#6fae4e' : FARBE.terrakotta} /></g>
-);
-/** Dicker Pfeil mit der Spitze bei (x, y); 0 Grad zeigt nach unten. */
-export const Zeiger = ({ x, y, s = 1, dreh = 0, className }: { x: number; y: number; s?: number; dreh?: number; className?: string }): ReactNode => (
-  <g transform={`translate(${x} ${y}) rotate(${dreh}) scale(${s})`}>
-    <path className={className} d="M0 0L-24 -28H-10V-62H10V-28H24Z" fill={FARBE.senf} {...TINTE} strokeWidth="4" />
-  </g>
-);
-
-/** Der Ring um die Hand, während sie ausholt. */
-export const Fortschritt = ({ x, y, r, stand }: { x: number; y: number; r: number; stand: number }): ReactNode => (
-  <g transform={`translate(${x} ${y}) rotate(-90)`} fill="none">
-    <circle r={r} stroke={FARBE.tinte} strokeWidth="15" /><circle r={r} stroke={FARBE.creme} strokeWidth="9" />
-    <circle r={r} stroke={FARBE.pflaume} strokeWidth="9" pathLength="1" strokeDasharray="1 2" strokeDashoffset={1 - Math.min(1, stand)} />
-  </g>
 );

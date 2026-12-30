@@ -58,46 +58,23 @@
 }
 
 /* ------------------------------------------------ Übung */
+/* Darin läuft das echte Spiel (jagd.css). Hier steht nur, was dazukommt. */
 .skj-uebung { user-select: none; -webkit-user-select: none; }
-.skj-buehne { position: absolute; inset: 0; touch-action: none; overflow: hidden; }
-.skj-uebung[data-rolle='alien'] .skj-buehne[data-steuerung='finger'] { cursor: none; }
-.skj-uebung .skj-ebene { pointer-events: none; }
-.sk .skj-uebung .skj-schrittzahl { position: absolute; top: var(--oben); left: var(--links); display: grid; gap: 4px; box-sizing: border-box; min-height: 44px; padding: 5px 16px 8px; border: 2px solid var(--tinte); border-radius: 18px; background: var(--creme); font-size: 17px; font-weight: 900; }
-.skj-schrittzahl > i { display: block; height: 7px; border-radius: 4px; background: #2d2a3233; overflow: hidden; }
-.skj-schrittzahl i i { display: block; height: 100%; background: var(--pflaume); transform-origin: left; }
-.sk .skj-uebung .skj-raus { position: absolute; top: var(--oben); right: var(--rechts); min-height: 44px; padding: 4px 16px; }
+.skj-baut { position: absolute; left: 50%; top: 50%; translate: -50% -50%; isolation: isolate; box-sizing: border-box; width: min(320px, 80%); padding: 16px 24px; border: 3px solid var(--tinte); border-radius: 18px; background: var(--creme); overflow: hidden; font-size: 20px; font-weight: 900; text-align: center; }
+.skj-baut::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--senf); transform: scaleX(var(--geladen)); transform-origin: left; transition: transform 0.2s; }
+.skj-uebung .skj-zeile { position: absolute; top: calc(var(--oben) + 47px); left: var(--links); display: flex; gap: 4px; }
+/* Oben links steht nur, die wievielte Aufgabe es ist. Hochkant kommt der Satz unter die Reihe mit „Überspringen“, bei beiden Rollen. */
+.skj-uebung .skj-ebene { --schild: 104px; }
+@media (max-width: 760px) and (orientation: portrait) { .sk .skj-uebung .skj-anzeige .skj-ebene .skj-hinweis { top: calc(var(--oben) + 102px); } }
+.sk .skj-uebung .skj-raus { position: relative; display: flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 14px; border-width: 2px; border-radius: 999px; font-size: 16px; }
+@media (max-width: 380px) { .sk .skj-uebung .skj-raus { gap: 4px; padding: 0 9px; font-size: 14px; } }
 .skj-raus::after { content: ''; position: absolute; inset: -8px; }
-.sk .skj-uebung .skj-hinweis { top: var(--oben); max-width: calc(100% - 370px); font-size: 19px; }
-.sk .skj-uebung .skj-hinweis[data-ton='gross'] { font-size: 28px; }
-.sk .skj-uebung .skj-hinweis[data-ton='ruhig'] { animation: skj-herein 0.2s ease-out; }
-.skj-stick { position: absolute; left: calc(var(--links) + 22px); bottom: calc(var(--unten) + 14px); width: 112px; height: 112px; box-sizing: border-box; border: 3px solid var(--tinte); border-radius: 50%; background: #fbf7ec99; }
-.skj-stick > i { position: absolute; inset: 30px; border: 3px solid var(--tinte); border-radius: 50%; background: var(--creme); }
-.skj-ebene .skj-stick kbd { top: -10px; left: calc(50% - 13px); }
-.skj-ebene .skj-stick kbd:nth-of-type(2) { top: calc(50% - 13px); left: -12px; }
-.skj-ebene .skj-stick kbd:nth-of-type(3) { top: auto; bottom: -10px; }
-.skj-ebene .skj-stick kbd:nth-of-type(4) { top: calc(50% - 13px); left: auto; right: -12px; }
-.skj-huepft { animation: skj-huepft 0.8s ease-in-out infinite alternate; }
-.skj-pulst { animation: skj-pulst 0.3s ease-in-out infinite alternate; }
-.skj-dunkelt { animation: skj-dunkelt 0.3s ease-out; }
-.skj-lauert { animation: skj-huepft 2.2s ease-in-out infinite alternate; }
-.skj-zwinkert { animation: skj-zwinkert 2.4s linear infinite; transform-box: fill-box; transform-origin: center; }
-@keyframes skj-huepft { to { translate: 0 -14px; } }
-@keyframes skj-pulst { to { opacity: 0.35; } }
-@keyframes skj-dunkelt { from { opacity: 0; } }
-@keyframes skj-zwinkert { 0%, 92%, 100% { scale: 1; } 96% { scale: 1 0.1; } }
-/* Was gerade dran ist, zuckt: der Schlag, wenn jemand unter dem Tisch steckt, und davor der Knopf zum Reparieren (jagd.css). */
-.skj-uebung [data-aufgabe='schlagen'] .skj-schlag[aria-disabled='false'], .skj-uebung [data-aufgabe='horchen'] .skj-horchen { animation: skj-warnen 0.35s ease-in-out infinite alternate; }
 /* Erst nach einem Augenblick bedienbar: Der letzte schnelle Tipper träfe sonst schon einen der Knöpfe. */
 .skj-schluss { animation: skj-noch-nicht 0.6s; }
 @keyframes skj-noch-nicht { 0%, 99% { pointer-events: none; } }
 .skj-schluss { position: absolute; inset: 0; display: grid; place-items: center; background: #2d2a3299; }
 .skj-schluss > div { display: grid; gap: 12px; width: min(360px, 86%); padding: 20px 24px 24px; border: 3px solid var(--tinte); border-radius: 24px; background: var(--creme); text-align: center; animation: skj-herein 0.25s ease-out; }
 .sk .skj-schluss h2 { font-size: 32px; font-weight: 900; line-height: 1.1; }
-/* Nur wo oben kein Platz ist, rückt der Satz darunter: Quer stünde er sonst vor der Figur. */
-@media (max-width: 620px) {
-  .sk .skj-uebung .skj-hinweis { top: calc(var(--oben) + 56px); max-width: calc(100% - var(--links) - var(--rechts)); }
-}
-@media (max-width: 350px) { .sk .skj-uebung :is(.skj-schrittzahl, .skj-raus) { padding-inline: 11px; font-size: 16px; } }
 
 /* ------------------------------------------------ Ergebnis */
 .skj-ergebnis { display: grid; grid-template: minmax(0, 1fr) auto auto / minmax(0, 3.4fr) minmax(0, 7fr); gap: clamp(6px, 2vh, 28px) clamp(10px, 3vw, 56px); padding: calc(var(--oben) + 4px) calc(var(--rechts) + 10px) var(--unten) calc(var(--links) + 10px); animation: skj-kommt 0.35s 1.2s both; }

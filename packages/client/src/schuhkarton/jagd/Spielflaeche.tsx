@@ -17,7 +17,7 @@ import { laufAb } from './eingabe/mensch';
 import { knackstelle, type Knackstelle } from './knackspiel/knackbuch';
 import { Knackspiel } from './knackspiel/Knackspiel';
 import { Minispiel } from './minispiele/Minispiel';
-import { Anzeige } from './oberflaeche/Anzeige';
+import { Anzeige, type UebungAnzeige } from './oberflaeche/Anzeige';
 import { STILLE, type Gehoert } from './oberflaeche/hinweis';
 import { horchlage } from './oberflaeche/horchwarnung';
 import type { Spielquelle } from './oberflaeche/lage';
@@ -30,22 +30,27 @@ export interface SpielflaecheProps {
   ablauf: Spielablauf;
   tu: (a: Aktion) => void;
   onVerlassen: () => void;
+  /** Nur in der Übung: der Satz zur Aufgabe und wohin sie schickt. */
+  uebung?: UebungAnzeige;
   /** Für Proben und Messungen. */
   onSzene?: (s: Szene | null) => void;
 }
 
-export function Spielflaeche({ rolle, verbunden, ablauf, tu, onVerlassen, onSzene }: SpielflaecheProps): ReactNode {
+export function Spielflaeche({ rolle, verbunden, ablauf, tu, onVerlassen, uebung, onSzene }: SpielflaecheProps): ReactNode {
   const flaeche = useRef<HTMLDivElement>(null), szene = useRef<Szene | null>(null);
   const [guete, setGuete] = useState<Guete>(ersteGuete), [ohneBild, setOhneBild] = useState(false);
   /** Die Güte wechselt innerhalb der laufenden Jagd. Hinge der Aufbau an ihr, risse er dabei die ganze Szene ab. */
   const aktuell = useRef(guete);
   const gehoert = useRef<Gehoert>(STILLE);
+  const uebt = useRef(uebung);
+  uebt.current = uebung;
   const [quelle] = useState<Spielquelle>(() => ({
     sicht: () => ablauf.sicht,
     blick: () => ({ gier: szene.current?.kameraMensch.gier ?? 0, uebersicht: szene.current?.kameraAlien.uebersicht ?? false }),
     gehoert: () => gehoert.current,
     imBild: (ort) => szene.current?.imBild(ort) ?? null,
     zug: () => ablauf.zug,
+    ziel: () => uebt.current?.ziel ?? null,
   }));
 
   useEffect(() => {
@@ -126,7 +131,7 @@ export function Spielflaeche({ rolle, verbunden, ablauf, tu, onVerlassen, onSzen
       {ohneBild && <p className="sk-meldung" role="alert">{t('schuhkarton.spiel.ohneWebgl')}</p>}
       <Anzeige quelle={quelle} verbunden={verbunden} knackt={knackt} tu={tu} springen={(an) => ablauf.springen(an)} onZiehen={() => ablauf.ziehe()}
         onGreifen={() => ablauf.greifeHier()} onSchlag={() => ablauf.schlage()} onHorchen={() => ablauf.horche()} onReparieren={(spiel) => ablauf.repariere(spiel)}
-        onUebersicht={(an) => { if (szene.current) szene.current.kameraAlien.uebersicht = an; }} onVerlassen={onVerlassen} />
+        onUebersicht={(an) => { if (szene.current) szene.current.kameraAlien.uebersicht = an; }} onVerlassen={onVerlassen} uebung={uebung} />
       {stelle && <Knackspiel stelle={stelle} zeit={zeit} schicke={(zug) => ablauf.knackzug(zug)} onWeg={laufeWeg} onAbbrechen={() => ablauf.lasse()} horcht={horcht} />}
       {/* Vor dem Anpfiff steht das Alien nirgends davor: Dann geht die Karte in der Mitte auf. */}
       {aufgabe && <Minispiel {...aufgabe} von={aufgabe.pannen.some((p) => p.spiel === aufgabe.pflicht.spiel) ? szene.current?.imBild({ ...STATIONEN[aufgabe.pflicht.spiel], y: 3 }) ?? null : null} tu={tu} />}

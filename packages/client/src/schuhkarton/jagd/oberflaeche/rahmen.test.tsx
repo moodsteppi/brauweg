@@ -4,16 +4,17 @@ import { resolve } from 'node:path';
 
 import type { Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { siegerVon } from '@brauweg/schuhkarton-kern/jagd/wertung';
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { setzeSprachwahl } from '../../../i18n';
 import { frischeSicht, insKarton, istFrei } from '../proben/spielbilder';
-import { holeSteuerung, setzeSteuerung, vergissSteuerung } from '../eingabe/steuerung';
+import { holeSteuerung, vergissSteuerung } from '../eingabe/steuerung';
+import * as vorrat from '../modelle/vorrat';
 import { Anleitung } from './Anleitung';
 import { Ergebnis, auszeichnungen } from './Ergebnis';
 import { Uebung } from './Uebung';
-import { UEBUNGSZEIT } from './uebungslauf';
+import { Uebungsrunde } from './uebungslauf';
 
 beforeEach(() => { localStorage.clear(); vergissSteuerung(); setzeSprachwahl('de'); });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
@@ -54,55 +55,49 @@ describe('Anleitung', () => {
 });
 
 describe('Übung', () => {
-  it.each(['mensch', 'alien'] as const)('%s: dauert höchstens 90 s, auch wenn niemand etwas tut, und immer nur ein Hinweis', (rolle) => {
-    expect(UEBUNGSZEIT).toBeLessThanOrEqual(90);
-    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance', 'setTimeout', 'clearTimeout'] });
-    render(<Uebung rolle={rolle} onFertig={() => undefined} />);
-    expect(document.querySelectorAll('.skj-hinweis')).toHaveLength(1);
-    act(() => { vi.advanceTimersByTime((UEBUNGSZEIT - 2) * 1000); });
-    expect(screen.queryByText('Das reicht zum Üben.')).toBeNull();
-    act(() => { vi.advanceTimersByTime(4000); });
-    screen.getByText('Das reicht zum Üben.');
-    expect(document.querySelectorAll('.skj-hinweis')).toHaveLength(0);
-  }, 30_000);
-
-  it('Alien: die Hand folgt dem Finger, und nur ein kurzer Tipp greift', () => {
-    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance', 'setTimeout', 'clearTimeout'] });
+  /** Kein Gerät zeichnet hier: Die Szene fehlt, Runde, Anzeige und Knöpfe sind echt. */
+  const starte = async (rolle: 'mensch' | 'alien', onFertig = (): void => undefined): Promise<void> => {
+    render(<Uebung rolle={rolle} onFertig={onFertig} />);
+    await waitFor(() => expect(document.querySelector('.skj-hinweis')).not.toBeNull(), { timeout: 20_000 });
+  };
+  it('zeigt erst, wie weit das Haus gebaut ist, dann das echte Spiel mit der ersten Aufgabe', async () => {
+    let gebaut = (_: number): void => undefined;
+    const baut = vi.spyOn(vorrat, 'bereiteVor').mockImplementation((_guete, melde) => { gebaut = melde!; return () => undefined; });
     render(<Uebung rolle="alien" onFertig={() => undefined} />);
-    const ebene = document.querySelector('[data-aufgabe]')!, dran = (): string | null => ebene.getAttribute('data-aufgabe');
-    const bilder = (ms: number): void => { act(() => { vi.advanceTimersByTime(ms); }); };
-    expect(dran()).toBe('horchen');
-    expect([...document.querySelectorAll('.skj-knoepfe button b')].map((e) => e.textContent)).toEqual(['Horchen', 'Schlag', 'Greifen']);
-    // Wen es nicht gehört hat, den sieht es nicht: Vorher greift es ins Leere.
-    fireEvent.pointerDown(screen.getByRole('button', { name: /Greifen/ }), { button: 0, pointerId: 4 }); bilder(1500);
-    expect(dran()).toBe('horchen');
-    fireEvent.pointerDown(screen.getByRole('button', { name: /Horchen/ }), { button: 0, pointerId: 4 }); bilder(1200);
-    expect(dran()).toBe('greifen');
-    fireEvent.pointerDown(screen.getByRole('button', { name: /Greifen/ }), { button: 0, pointerId: 4 }); bilder(1500);
-    expect(dran()).toBe('karton');
-  });
-  it('ein zweiter Finger auf Springen lässt den Stick des ersten stehen', () => {
-    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] });
+    act(() => gebaut(0.4));
+    expect(screen.getByRole('status').textContent).toBe('Lädt …');
+    expect(screen.getByRole('status').style.getPropertyValue('--geladen')).toBe('0.4');
+    act(() => gebaut(1));
+    baut.mockRestore();
+    await waitFor(() => expect(document.querySelector('.skj-hinweis')?.textContent).toBe('Irgendwo läuft jemand. Tipp auf „Horchen“!'), { timeout: 20_000 });
+    screen.getByText('1/7');
+    // Keine Uhr, die abläuft.
+    expect(screen.queryByRole('timer')).toBeNull();
+    expect(document.querySelectorAll('.skj-hinweis')).toHaveLength(1);
+  }, 30_000);
+  it('„Überspringen“ hört auf, und im Menü steht nichts von anderen, die weiterspielen', async () => {
+    const fertig = vi.fn();
+    await starte('mensch', fertig);
+    fireEvent.click(screen.getByRole('button', { name: /Menü|Pause/ }));
+    expect(screen.queryByText(/Das Spiel läuft weiter/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Überspringen' })).toBeNull();
+    fireEvent.keyDown(window, { key: 'Escape', code: 'Escape' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Überspringen' }));
+    expect(fertig).toHaveBeenCalledTimes(1);
+  }, 30_000);
+  it('am Ende steht „Geschafft!“, und „Noch mal üben“ fängt vorn an', async () => {
+    const schritt = vi.spyOn(Uebungsrunde.prototype, 'stand', 'get').mockReturnValue({ n: 7, von: 8, aufgabe: 'ausgang', satz: 'ausgang', ton: 'ruhig', ziel: null, fertig: true });
     render(<Uebung rolle="mensch" onFertig={() => undefined} />);
-    const buehne = document.querySelector('.skj-buehne')!, griff = (): string => (document.querySelector('.skj-stick > i') as HTMLElement).style.transform;
-    const bild = (): void => { act(() => { vi.advanceTimersByTime(40); }); };
-    const finger = (art: string, ort: Element, pointerId: number, clientX: number): void => { fireEvent(ort, new PointerEvent(art, { bubbles: true, cancelable: true, pointerId, clientX, clientY: 200 })); };
-    finger('pointerdown', buehne, 1, 100); finger('pointermove', buehne, 1, 140); bild();
-    const gezogen = griff();
-    expect(gezogen).not.toBe('translate(0px, 0px)');
-    const springen = screen.getByRole('button', { name: /Springen/ });
-    finger('pointerdown', springen, 2, 700); finger('pointerup', springen, 2, 700); finger('pointerup', buehne, 2, 700); bild();
-    expect(griff()).toBe(gezogen);
-    finger('pointerup', buehne, 1, 140); bild();
-    expect(griff()).toBe('translate(0px, 0px)');
-  });
+    await screen.findByText('Geschafft!', undefined, { timeout: 20_000 });
+    expect(document.querySelectorAll('.skj-hinweis')).toHaveLength(0);
+    schritt.mockRestore();
+    fireEvent.click(screen.getByRole('button', { name: 'Noch mal üben' }));
+    await waitFor(() => screen.getByText('1/8'), { timeout: 20_000 });
+    expect(screen.queryByText('Geschafft!')).toBeNull();
+  }, 40_000);
 });
 
-describe('Steuerung in Anleitung und Übung', () => {
-  const uhr = (): void => { vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] }); };
-  const bilder = (ms: number): void => { act(() => { vi.advanceTimersByTime(ms); }); };
-  const finger = (art: string, clientX: number, clientY: number): void => { fireEvent(document.querySelector('.skj-buehne')!, new PointerEvent(art, { bubbles: true, cancelable: true, pointerId: 1, pointerType: 'touch', clientX, clientY })); };
-
+describe('Steuerung in der Anleitung', () => {
   it('die Anleitung stellt immer die Rolle um, die man gerade liest', () => {
     render(<Anleitung rolle="mensch" onFertig={() => undefined} />);
     const an = (): string => screen.getByRole('radiogroup', { name: 'Steuerung' }).querySelector('[aria-checked="true"]')!.textContent!;
@@ -110,27 +105,6 @@ describe('Steuerung in Anleitung und Übung', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Alien' })); expect(an()).toBe('Finger');
     fireEvent.click(screen.getByRole('radio', { name: 'Stick' })); expect(an()).toBe('Stick');
     expect([holeSteuerung('mensch'), holeSteuerung('alien')]).toEqual(['stick', 'stick']);
-  });
-  it('Mensch: Mit dem Finger läuft die Figur in der Übung zu ihm hin, und der gemalte Stick ist weg', () => {
-    setzeSteuerung('mensch', 'finger'); uhr();
-    render(<Uebung rolle="mensch" onFertig={() => undefined} />);
-    expect(document.querySelector('.skj-stick')).toBeNull();
-    // Der Schatten unter der Figur hängt an ihr.
-    const ort = (): number => Number(/translate\(([-\d.]+)/.exec(document.querySelector('.skj-buehne ellipse[rx="30"][ry="9"]')!.parentElement!.getAttribute('transform')!)![1]);
-    bilder(100); const vorher = ort();
-    // Ohne Maße rechnet die Bühne mit zwei mal eins; ganz rechts ist damit weit vor ihr. Gezogen, sonst wäre es ein Tipp, und sie liefe weiter.
-    finger('pointerdown', 1.9, 0.6); finger('pointermove', 30, 0.6); bilder(700); const weiter = ort(); expect(weiter).toBeGreaterThan(vorher + 40);
-    // Am Würfel ist Schluss, bis man springt. Zurück geht es, solange der Finger zieht, und keinen Schritt weiter.
-    finger('pointermove', -30, 0.6); bilder(120); finger('pointerup', -30, 0.6); bilder(400); const steht = ort(); expect(steht).toBeLessThan(weiter - 20); expect(steht).toBeGreaterThan(40);
-    bilder(400); expect(ort()).toBeCloseTo(steht, 0);
-  });
-  it('Alien: Mit dem Stick schieben auch die Tasten die Hand', () => {
-    setzeSteuerung('alien', 'stick'); uhr();
-    render(<Uebung rolle="alien" onFertig={() => undefined} />);
-    const bild = (): string => document.querySelector('.skj-buehne svg')!.innerHTML;
-    bilder(300); const vorher = bild(); bilder(100);
-    fireEvent.keyDown(window, { code: 'KeyD', key: 'd' }); bilder(300); fireEvent.keyUp(window, { code: 'KeyD', key: 'd' });
-    expect(bild()).not.toBe(vorher); expect(document.querySelector('.skj-buehne')!.getAttribute('data-steuerung')).toBe('stick');
   });
 });
 

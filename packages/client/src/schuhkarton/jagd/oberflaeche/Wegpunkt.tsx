@@ -6,7 +6,7 @@
  */
 import { useEffect, useRef, type MutableRefObject, type ReactNode } from 'react';
 
-import { Ausgangbild, Fragebild, Schluesselbild, TatBild, Torbild, Werkzeugbild } from './Bilder';
+import { Ausgangbild, Fragebild, Gesicht, Schluesselbild, TatBild, Torbild, Versteckbild, Werkzeugbild } from './Bilder';
 import { farbstil } from './farbstil';
 import type { Spielquelle, Ziel } from './lage';
 import { zielSatz } from './texte';
@@ -44,6 +44,9 @@ function Zielbild({ ziel: { art, werkzeug } }: { ziel: Ziel }): ReactNode {
     case 'suche': return <Fragebild />;
     case 'werkzeug': return werkzeug ? <Werkzeugbild art={werkzeug} /> : null;
     case 'ausgang': return <Ausgangbild />;
+    case 'versteck': return <Versteckbild />;
+    case 'streich': return <TatBild art="klirren" />;
+    case 'mensch': return <Gesicht id={0} />;
     default: return <TatBild art={art} />;
   }
 }

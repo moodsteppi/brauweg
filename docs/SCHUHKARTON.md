@@ -561,7 +561,7 @@ der gleichnamigen `.ts` oder `.tsx`.
 | `runde.html?rolle=alien&menschen=3&lage=pflicht` | eine ganze Runde zum Spielen, jeder Raum, jeder Weg, Garten (`garten`, `hindernis`, `tor`, `ausbruch`), Tunnel (`tunnel`, `tunnellang`, `loch`), Schuhkarton (`karton` mit `weg=0…4` für die Art des Auswegs und `auf=` für die Sache, auf der man steht, `einwurf`), Zimmer (`wohn`, `kueche`, `schlaf`, `flur`), oben auf den Möbeln (`oben`), Horchen (`lage=horchen`), Spuren (`lage=spuren`), Ausgänge (`ausgang` mit `art=mauerloch\|…` und `stand=frage\|nichts\|gefunden\|bereit\|offen`, `hinaus`), Werkzeuge (`werkzeuge`), Klettern (`klettern`, mit `zieht=1` im Takt), Krachmacher und Streiche (`krach`, `streich`, mit `nr=`), Verstecke (`versteck` mit `art=busch\|schuh\|…`, `nr=`, `quer=1`, `ruht=` Sekunden darin), Reparieren am Ort (`station`, `davor`) und Behaltene (`raus`, `selbstraus`) als gestellte Lage, auch mit Verzug und Verlust auf der Leitung |
 | `minispiele.html?spiel=socken` | die zwölf Minispiele des Alien mit Zeit und Fehlern; `ab=geht\|weg`, `anpfiff=1` |
 | `knacken.html` | die Knackspiele der Menschen, einzeln oder alle nebeneinander |
-| `spiel.html?bild=anleitung` | Anleitung, Übung, Warteraum und Ergebnis mit festem Inhalt; `bild=ergebnis&menschen=4&frei=2` für unentschieden, `zeit=1` für abgelaufene Zeit, `bild=warteraum&menschen=5` zu sechst |
+| `spiel.html?bild=anleitung` | Anleitung, Übung, Warteraum und Ergebnis mit festem Inhalt; `bild=ergebnis&menschen=4&frei=2` für unentschieden, `zeit=1` für abgelaufene Zeit, `bild=warteraum&menschen=5` zu sechst, `bild=uebung&rolle=alien&schritt=4` für eine Aufgabe der Übung |
 | `mensch.html?bild=jagd` | die Menschen in jedem Zustand, `bild=springt_hinein` und so weiter einzeln, `nur=5` nur eine Figur; in `runde.html` spielt man sie mit `skin=5` |
 
 ## Anzeige und Steuerung
@@ -595,6 +595,12 @@ Getippt wird großzügig: Ein Mensch zählt bis 56 Pixel neben dem Finger als ge
 **Anleitung** (`jagd/oberflaeche/Lernbilder.tsx`): drei Bildfolgen je Rolle zu vier Bildern, dazu ein Titel und ein Satz mit höchstens zwölf Wörtern. Sie sind ein Papiertheater im Pappausschnitt
 (`Papier.tsx`): Hintergründe sind flache Bögen ohne Tinte (`Bogen`), nur worauf es ankommt, ist eine ausgeschnittene Figur mit hellem Rand (`Puppe`). Das Umblättern macht allein das CSS (`skj-folge-bild`),
 wer weniger Bewegung eingestellt hat, sieht alle vier nebeneinander. Mehr als diese drei Sachen je Rolle gehören in die Übung oder in die Hinweise im Spiel.
+
+**Kurz üben.** Die Übung ist das echte Spiel: dieselbe Szene, dieselben Knöpfe, dieselben Regeln. Auf dem Gerät läuft dafür eine `Runde` aus dem Kern ohne Server (`uebungslauf.ts`), und
+`Uebung.tsx` hängt sie an dieselbe `Spielflaeche` wie eine Runde. Übungsplatz ist das Wohnzimmer mit dem Schuhkarton: ein Kästchen mit einem Schloss, die Säge und das Gitter in ihrer Farbe, sonst ist alles zu.
+Die Uhr steht still, nichts geht von selbst kaputt, und gefangen zu werden kostet keine Leben. Der Mensch hat acht Aufgaben (hinaus, zappeln, verstecken, stillhalten, ablenken, Kästchen, Säge, Ausgang), das Alien
+sieben (horchen, greifen, in den Schuhkarton, Schlag, benommen greifen, werfen, reparieren). Den Gegner führt ein Drehbuch; was misslingt, beginnt von vorn, und „Überspringen“ steht immer da. Statt des Hinweises
+steht der Satz zur Aufgabe, statt der Uhr die Nummer. `uebungslauf.test.ts` spielt beide Rollen ganz durch. Wer im Haus etwas verstellt, sieht dort, ob die Übung noch aufgeht.
 
 - **Als Ladebild:** Wer einen Raum betritt, sieht sie, während `vorrat.ts` baut; unten läuft ein Balken mit, und „Los“ geht erst, wenn alles da ist (höchstens 8 s, `LAEDT_HOECHSTENS`). „Nicht mehr anzeigen“ merkt sich das Gerät
   (`anleitungAus()` in `Anleitung.tsx`), danach gibt es sie nur noch im Eingang, für jede Rolle.

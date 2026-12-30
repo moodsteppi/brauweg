@@ -20,6 +20,7 @@ import { SPRUNGHOEHE } from '../kamera';
 import { hinweisAlien, hinweisMensch, merke, STILLE, type Gehoert, type Hinweis, type Seit } from './hinweis';
 import { horchlage, type Horchlage } from './horchwarnung';
 import { wasTutTun, type Tat } from './tun';
+import type { Uebungsziel } from './uebungslauf';
 import { gartenweiser, wegweiser, type Wegstueck } from './wegweiser';
 
 const SCHRITT = 5;
@@ -54,7 +55,7 @@ export interface MenschLage {
 }
 export interface Ziel {
   /** `suche`: Hier könnte es hinausgehen, das weiß man erst dort. */
-  art: 'schluessel' | 'ausgang' | 'werkzeug' | 'suche' | 'tor' | KartonwegArt;
+  art: 'schluessel' | 'ausgang' | 'werkzeug' | 'suche' | 'tor' | KartonwegArt | Uebungsziel['art'];
   werkzeug?: WerkzeugArt;
   /** Die des Ausgangs, zu dem es geht oder zu dem das Werkzeug gehört. */
   farbe?: Ausgangfarbe | null;
@@ -96,6 +97,8 @@ export interface AlienLage {
   zappelt: number | null;
   /** Davor ist die Hand gerade, und sie ist leer: Der große Knopf repariert. */
   davor: SpielArt | null;
+  /** Nur in der Übung. Im Spiel sucht das Alien selbst. */
+  ziel: Ziel | null;
 }
 export interface Lage {
   rolle: 'mensch' | 'alien';
@@ -156,8 +159,10 @@ function zielVon(sicht: Sicht, f: MenschSicht, gier: number): Ziel | null {
     return { art, unten, grad: richtung(f, weg.weg[0]!, gier), weit: Math.round(Math.hypot(weg.laenge, hinauf ? fehlt : 0)), weg: weg.weg.map(({ x, z }) => ({ x, z })), hoehe: weg.weg.length === 1 ? hoehe : 0, hinauf };
   };
   if (!unten && !drinnen(f)) return ziel('tor', imGarten(f, TORE.map((t) => t.ort)), 0);
-  const hin = (orte: readonly Punkt[]): Wegstueck | null => (unten ? vonUnten(f, orte) : weiter(f, orte)), nah = unten ? 0 : 1.2;
-  if (!alle) return ziel('schluessel', hin(KAESTEN.filter((k) => sicht.kaesten[k.nr]?.zustand === 'zu')), nah);
+  const hin = (orte: readonly Punkt[]): Wegstueck | null => (unten ? vonUnten(f, orte) : weiter(f, orte)),
+    // Erst, wo der Knopf angeht, darf der Wegpunkt weg; an ein Kästchen reicht man weiter heran.
+    vorKaestchen = unten ? 0 : 1.2, nah = unten ? 0 : DURCHGANG.reichweite * 0.9;
+  if (!alle) return ziel('schluessel', hin(KAESTEN.filter((k) => sicht.kaesten[k.nr]?.zustand === 'zu')), vorKaestchen);
   const wege = (passt: (d: DurchgangSicht) => boolean): Punkt[] => AUSGAENGE.filter((d) => passt(sicht.durchgaenge[d.nr]!)).map((d) => d.ort);
   const inFarbe = (z: Ziel | null, ende: Punkt | undefined): Ziel | null => z && { ...z, farbe: sicht.durchgaenge[AUSGAENGE.find((d) => d.ort === ende)!.nr]!.farbe };
   const offen = wege((d) => d.zustand === 'offen'), bereit = offen.length ? offen : wege((d) => d.zustand === 'verriegelt' && istVersorgt(d, sicht.werkzeuge));
@@ -218,6 +223,7 @@ function alienLage({ alien, menschen }: Sicht, { faustPause, horchPause }: Seit,
     faust: ring(alien.eigen?.schlagPause ?? 0, faustPause), horchen: ring(alien.eigen?.horchPause ?? 0, horchPause),
     faustlos: schuld('faustlos'), taub: schuld('taub'),
     karton: alien.traegt !== null && !alien.pflicht,
+    ziel: null,
     zappelt: alien.traegt && (menschen.find((m) => m.id === alien.traegt!.id)?.zappeln ?? 0),
     pannen: alien.pannen.map((p) => p.spiel), davor: voll || alien.pflicht ? null : vorPanne(alien),
   };
@@ -237,13 +243,20 @@ function menschLage(sicht: Sicht, id: MenschId, f: MenschSicht | null, gier: num
   };
 }
 
+/** In der Übung zeigt der Wegpunkt auch auf Dinge, die er im Spiel verschweigt, und zwar geradewegs: Der Übungsplatz ist ein Zimmer. */
+function uebungsziel({ art, ort }: Uebungsziel, von: Punkt, gier: number): Ziel | null {
+  const weit = weitZu(von, ort);
+  return weit < 1 ? null : { art, unten: false, grad: richtung(von, ort, gier), weit: Math.round(weit), weg: [{ x: ort.x, z: ort.z }], hoehe: 0, hinauf: false };
+}
+
 /** Wie das eigene Bild gerade steht. */
 export interface Blick { gier: number; uebersicht: boolean }
 
-export function lageAus(sicht: Sicht, seit: Seit, blick: Blick = { gier: Math.PI, uebersicht: false }, gehoert: Gehoert = STILLE): Lage {
+export function lageAus(sicht: Sicht, seit: Seit, blick: Blick = { gier: Math.PI, uebersicht: false }, gehoert: Gehoert = STILLE, uebung: Uebungsziel | null = null): Lage {
   const { ich } = sicht, istAlien = ich.rolle === 'alien';
   const f = ich.mensch === null ? null : sicht.menschen.find((m) => m.id === ich.mensch) ?? null;
   const mensch = ich.mensch === null ? null : menschLage(sicht, ich.mensch, f, blick.gier, gehoert);
+  if (uebung && mensch?.frei && f && !untenDrin(f.y)) mensch.ziel = uebungsziel(uebung, f, blick.gier);
   return {
     rolle: ich.rolle, phase: sicht.uhr.phase, rest: Math.ceil(sicht.uhr.rest), schluessel: { ...sicht.schluessel },
     // Wer selbst im Schuhkarton sitzt, sieht die anderen darin neben sich.
@@ -252,7 +265,8 @@ export function lageAus(sicht: Sicht, seit: Seit, blick: Blick = { gier: Math.PI
     werkzeuge: istAlien ? [] : bedarfAus(sicht),
     hinweis: istAlien ? hinweisAlien(sicht, seit, gehoert) : hinweisMensch(sicht, f, mensch?.tat ?? null, seit, gehoert, mensch?.ziel ?? null),
     mensch,
-    alien: istAlien ? alienLage(sicht, seit, blick.uebersicht) : null,
+    // Oben im Bild ist beim Alien immer hinten im Haus.
+    alien: istAlien ? { ...alienLage(sicht, seit, blick.uebersicht), ziel: uebung && uebungsziel(uebung, sicht.alien.hand, Math.PI) } : null,
   };
 }
 
@@ -265,6 +279,8 @@ export interface Spielquelle {
   imBild(ort: Punkt3): { x: number; y: number } | null;
   /** Beim Klettern und in der Hand: wie es mit dem nächsten Druck im Takt steht. */
   zug(): Zug | null;
+  /** Wohin die Übung gerade schickt. */
+  ziel?(): Uebungsziel | null;
 }
 
 /** Schaut alle 50 ms nach und zeichnet nur neu, wenn sich etwas Sichtbares geändert hat. */
@@ -276,7 +292,7 @@ export function useLage(quelle: Spielquelle): Lage | null {
       const s = quelle.sicht();
       if (!s) return;
       seit.current = merke(seit.current, s);
-      const neu = lageAus(s, seit.current, quelle.blick(), quelle.gehoert()), text = JSON.stringify(neu);
+      const neu = lageAus(s, seit.current, quelle.blick(), quelle.gehoert(), quelle.ziel?.() ?? null), text = JSON.stringify(neu);
       if (text !== zuletzt) { zuletzt = text; setLage(neu); }
     };
     lies();
