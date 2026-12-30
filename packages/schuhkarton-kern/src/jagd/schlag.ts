@@ -6,12 +6,13 @@
  *   Nicht getroffen wird, wer unter dem Boden kriecht, hinter einer Mauer ist, im Schuhkarton sitzt oder eben erst herauskam. Im
  *   Mauseloch schützt die Mauer nur vor dem Griff, nicht vor der Welle.
  * Schreibt: alien.schlag (bis zum Einschlag), schlagPause (ab dem Drücken; sie steht, solange das Alien weg ist), schlagBis, griffPause;
- *   dinge (kaputt), krater, Figuren über wirfUm() aus welt.ts.
+ *   dinge (kaputt), krater, Figuren über wirfUm() aus welt.ts, den Flitzer über stosseFlitzer().
  * Meldet: schlagAnlauf, schlag, geworfen. Zahlen: SCHLAG.
  */
 import { amHohenVorbei, dingFlaeche, freieSicht, imKarton, obersteFlaeche, untenDrin } from './arena.js';
 import { handFrei, istUm, pause, stoert, zaehle } from './alien-hand.js';
 import { unerreichbar } from './bewegung.js';
+import { stosseFlitzer } from './flitzer.js';
 import { istWeg } from './sicht.js';
 import type { Aktion, Kontext, Mensch, Punkt, Punkt3, Rechteck, RegelteilFabrik, Teilsicht, Welt } from './typen.js';
 import { wirfUm } from './welt.js';
@@ -48,6 +49,8 @@ function einschlag(k: Kontext, ort: Punkt3): void {
     k.melde({ art: 'geworfen', mensch: f.id, x: f.x, y: f.y, z: f.z });
     wirfUm(f, ort, 1 - d / SCHLAG.umkreis);
   }
+  // Danach: Wer darin saß, ist eben hinausgeflogen.
+  stosseFlitzer(welt, ort);
 }
 
 export const schlag: RegelteilFabrik = () => ({

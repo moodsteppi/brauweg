@@ -9,12 +9,12 @@
  * Andere Startwerte: FANGJAGD_AB=61 FANGJAGD_RUNDEN=20 (je Besetzung).
  */
 import assert from 'node:assert/strict';
-import { DURCHGAENGE, KAESTEN, festmacher } from '../src/jagd/arena.js';
+import { DURCHGAENGE, KAESTEN, drinnen, festmacher, flitzerKoerper, istFrei } from '../src/jagd/arena.js';
 import { menschSchritt, wirdGefuehrt } from '../src/jagd/bewegung.js';
 import type { Runde } from '../src/jagd/runde.js';
 import { istWeg } from '../src/jagd/sicht.js';
 import type { Aktion, DingStand, DurchgangArt, Ereignis, EreignisInhalt, Flaeche, Mensch, Menschenzahl, MenschId, Sicht } from '../src/jagd/typen.js';
-import { DT, DURCHGANG, GARTENWERTE, KARTONWERTE, RUNDE, zahlenFuer } from '../src/jagd/werte.js';
+import { DT, DURCHGANG, FLITZER, GARTENWERTE, KARTONWERTE, MENSCH, RUNDE, zahlenFuer } from '../src/jagd/werte.js';
 import { zufallAus } from '../src/zufall.js';
 import { E, falschGestellt, fehlerhaft, runde } from './jagd-hilfe.js';
 
@@ -32,8 +32,8 @@ function pruefeAbwesend(s: Sicht, wo: string): void {
   assert.deepEqual([s.menschen, s.zusatz], [[], {}], `${wo}: Das Alien ist weg und sieht etwas`);
   assert.ok(s.durchgaenge.every((d) => d.fortschritt === 0 && d.auf === 0 && (!DURCHGAENGE[d.nr]!.hinaus || d.zustand !== 'offen')), `${wo}: Ausgänge`);
   assert.ok(s.kaesten.every((k) => k.fortschritt === 0 && k.auf === 0 && k.zustand !== 'offen') && s.spuren.every((p) => p === null), `${wo}: Kästchen und Spuren`);
-  const { traegt, anlauf, haelt, schlag } = s.alien;
-  assert.deepEqual([traegt, anlauf, haelt, schlag], [null, null, null, null], `${wo}: Hand`);
+  const { traegt, anlauf, haelt, flitzer, schlag } = s.alien;
+  assert.deepEqual([traegt, anlauf, haelt, flitzer, schlag, s.flitzer], [null, null, null, null, null, null], `${wo}: Hand`);
   for (const e of s.ereignisse) assert.ok(DARF_WEG.has(e.art), `${wo}: erfährt ${e.art}`);
 }
 
@@ -68,6 +68,19 @@ function pruefeZahlen(r: Runde, wo: string): void {
   // Ein Ding ist nur einmal kaputt, und daran sitzt höchstens eines.
   const dran = aliens.flatMap((a) => (a.pflicht ? [a.pflicht.spiel] : []));
   assert.equal(new Set(dran).size, dran.length, `${wo}: beide an derselben Reparatur`);
+}
+
+/** Genau einer sitzt darin oder keiner, und wo es ist, wissen Auto, Fahrer und Hand gleich. */
+function pruefeFlitzer(r: Runde, fest: readonly Flaeche[], wo: string): void {
+  const { flitzer: fl, menschen, aliens, dinge } = r.welt, halter = aliens.filter((a) => a.flitzer);
+  assert.ok(fl, `${wo}: kein Flitzer`);
+  assert.deepEqual(menschen.filter((f) => f.fahrt).map((f) => f.id), fl.fahrer === null ? [] : [fl.fahrer], `${wo}: Fahrer`);
+  assert.equal(halter.length, fl.lage === 'hand' ? 1 : 0, `${wo}: Flitzer in der Hand`);
+  assert.ok(halter.every((a) => !a.haelt && (a.traegt?.id ?? null) === fl.fahrer), `${wo}: Hand mit Flitzer`);
+  if (fl.lage === 'hand') return;
+  assert.ok(drinnen(fl) && fl.y >= -EPS && [fl.x, fl.y, fl.z, fl.winkel, fl.tempo].every(Number.isFinite), `${wo}: Flitzer bei ${fl.x} ${fl.y} ${fl.z}`);
+  if (fl.lage === 'steht') assert.ok(istFrei(fl.x, fl.y, fl.z, flitzerKoerper(fest, dinge, fl).filter((f) => f.y > fl.y + MENSCH.stufe), FLITZER.radius - 0.05), `${wo}: Flitzer steckt bei ${fl.x} ${fl.y} ${fl.z}`);
+  if (fl.lage === 'faehrt') { const f = menschen[fl.fahrer!]!; assert.deepEqual([fl.x, fl.y, fl.z], [f.x, f.y, f.z], `${wo}: fährt ohne ihn`); }
 }
 
 /** Kommt die Figur aus eigener Kraft weg? Gefragt mit derselben Bewegung wie im Spiel. */
@@ -116,6 +129,7 @@ export function spiele([menschen, aliens]: readonly [Menschenzahl, number], star
     if (fest !== haus || welt.takt % 20 === 0) assert.equal(falschGestellt(welt.dinge), null, wo);
     haus = fest;
     pruefeMenschen(r, vorher, fest, wo);
+    pruefeFlitzer(r, fest, wo);
     for (const alien of welt.aliens) if (istWeg({ alien }) && !r.vorbei) { pruefeAbwesend(r.sichtFuer(alien.sitz, bisher), wo); b.weg++; }
     bisher = r.letztesEreignis;
     for (const { ereignis: e } of ereignisse.gemerkt) {

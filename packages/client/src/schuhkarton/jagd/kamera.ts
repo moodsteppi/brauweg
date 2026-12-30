@@ -10,7 +10,7 @@
  */
 import { dingFlaeche, FEST, GRUND, HOCHPLATTEN, imKarton, INNEN, KARTONSACHEN, KARTONWAENDE, klemme, liegtUeber, obersteFlaeche } from '@brauweg/schuhkarton-kern/jagd/arena';
 import type { DingStand, Durchgang, Flaeche, Punkt, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { ALIEN, MENSCH } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { ALIEN, FLITZER, MENSCH } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { freierArm } from './kameraarm';
 import { KARTONSCHNITT } from './modelle/karton';
@@ -43,7 +43,7 @@ export function stickZuWelt(rechts: number, vor: number, gier: number): Punkt {
 export interface Blickfang extends Punkt { kraft: number }
 
 /** Was die Kamera von der eigenen Figur wissen muss. */
-export interface Figurenlage extends Punkt3 { winkel: number; tempo: number }
+export interface Figurenlage extends Punkt3 { winkel: number; tempo: number; faehrt?: boolean }
 
 /** Tiefer steht man im Schuhkarton auf keiner der Sachen. */
 export const SPRUNGHOEHE = 0.7;
@@ -87,6 +87,11 @@ const RUHE = 0.9;
 const LANGE = 60;
 /** Bogenmaß je Sekunde. Mehr, und wer nur zur Seite ausweicht, läuft im Kreis. */
 const NACHSCHWENKEN = 1.05;
+/**
+ * Im Auto gehört beides zusammen: Wer den Stick zur Seite hält, fährt eine Kurve, und die Kamera bleibt hinter dem Heck. `schwenkt`: so viel rascher als zu Fuß.
+ * `weiter`: so viel (m) weiter weg steht sie bei voller Fahrt, damit man sieht, worauf man zurast.
+ */
+const FAHRT = { schwenkt: 1.9, weiter: 1.1, rate: 2.5 } as const;
 /**
  * Das nahe Alien zieht den Blick zu sich. `blick`: höchstens so weit (Bogenmaß) kreist die Kamera dafür um die Figur, während man läuft. Der
  * Stick bleibt dabei, wo er ist: Sonst liefe man im Bogen auf es zu. `drehen`: Wer steht, dessen Blick folgt ihm auch ganz herum, so schnell
@@ -157,6 +162,8 @@ export class Menschkamera {
   private tief = 0;
   /** Wie weit sie schon steht, wie sie im Kleiderschrank soll, 0 bis 1. */
   private irrt = 0;
+  /** Wie schnell sie gerade fährt, geglättet, 0 bis 1. */
+  private fahrt = 0;
   /** Die Sache im Schuhkarton, zu der es als Nächstes geht, und in welcher Richtung sie liegt. */
   private ziel: { ort: Punkt; gier: number } | null = null;
 
@@ -183,7 +190,8 @@ export class Menschkamera {
     // Es fängt weich an, sonst risse es den Blick genau in dem Moment herum, in dem man ihn hingestellt hat.
     const frei = klemme((this.ruhe - RUHE) / 0.6, 0, 1), hoch = hochkant(seiten);
     // Der Sinus lässt sie in Ruhe, wenn man auf sie zuläuft: Sonst drehte sie sich mit, und aus Umkehren würde ein Kreis.
-    if (f.tempo > 0.5 && !springt) this.gier = kurz(this.gier + Math.sin(f.winkel - this.gier) * klemme(f.tempo / MENSCH.tempo, 0, 1) * NACHSCHWENKEN * frei * dt);
+    if (f.tempo > 0.5 && !springt) this.gier = kurz(this.gier + Math.sin(f.winkel - this.gier) * klemme(f.tempo / MENSCH.tempo, 0, 1) * NACHSCHWENKEN * (f.faehrt ? FAHRT.schwenkt : 1) * frei * dt);
+    this.fahrt = naehere(this.fahrt, f.faehrt ? klemme(f.tempo / FLITZER.tempo, 0, 1) : 0, FAHRT.rate, dt);
     // Auch hier der Sinus: Ist es schon im Bild, lässt der Zug nach, und läuft es genau hinter einem her, pendelt der Blick nicht hin und her.
     const zu = fang ? kurz(Math.atan2(fang.x - f.x, fang.z - f.z) - this.gier) : 0, kraft = (fang?.kraft ?? 0) * klemme((this.ruhe - ZUG.ruhe) / 1.2, 0, 1), steht = f.tempo <= 0.5;
     if (steht) this.gier = kurz(this.gier + (Math.abs(zu) < Math.PI / 2 ? Math.sin(zu) : Math.sign(zu)) * kraft * ZUG.drehen * dt);
@@ -201,7 +209,7 @@ export class Menschkamera {
     }
     const auge = this.blick!, je = (oben: number, tief: number): number => oben + (tief - oben) * this.tief;
     const eng = (sonst: number, darin: number): number => sonst + (darin - sonst) * this.irrt;
-    const weit = je(eng(ABSTAND + (ABSTAND_HOCHKANT - ABSTAND) * hoch, IRRGANG.abstand + (IRRGANG.hochkant - IRRGANG.abstand) * hoch), TUNNEL.abstand + (TUNNEL.hochkant - TUNNEL.abstand) * hoch);
+    const weit = je(eng(ABSTAND + (ABSTAND_HOCHKANT - ABSTAND) * hoch + FAHRT.weiter * this.fahrt, IRRGANG.abstand + (IRRGANG.hochkant - IRRGANG.abstand) * hoch), TUNNEL.abstand + (TUNNEL.hochkant - TUNNEL.abstand) * hoch);
     const sonst = je(eng(NEIGUNG + (NEIGUNG_HOCHKANT - NEIGUNG) * hoch + this.gewischt, IRRGANG.neigung + klemme(this.gewischt, ...IRRGANG.wischen)), TUNNEL.neigung + klemme(this.gewischt, ...TUNNELWISCHEN)), gier = this.gier + this.zug;
     const nah = HERAN.nah + (HERAN.hochkant - HERAN.nah) * hoch, steil = (l: number): number => sonst + HERAN.steiler * (1 - klemme((l - nah) / (weit - nah), 0, 1));
     const bei = (l: number, neigung: number): Punkt3 => { const r = richtungAus(gier, neigung); return { x: auge.x - r.x * l, y: Math.max(LUFT, auge.y - r.y * l), z: auge.z - r.z * l }; };

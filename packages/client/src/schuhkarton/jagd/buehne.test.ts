@@ -56,6 +56,11 @@ describe('Haltung der Menschen', () => {
     for (const zustand of ['steht', 'laeuft', 'quetscht', 'kriecht', 'knackt'] as const) expect(haltungAus({ zustand, tempo: 3, amBoden: true })).toEqual({ name: zustand, tempo: 3 });
     expect(haltungAus({ zustand: 'zieht_hoch', tempo: 0, amBoden: false, hoch: 0.7 }).tempo).toBeCloseTo(2);
   });
+  it('im Flitzer sitzt man, auch wenn er durch die Luft fliegt; erst daneben liegt man', () => {
+    expect(haltungAus({ zustand: 'faehrt', tempo: 6, amBoden: true, imAuto: true })).toEqual({ name: 'faehrt', tempo: 6 });
+    expect(haltungAus({ zustand: 'geworfen', tempo: 6, amBoden: false, rest: 1, imAuto: true }).name).toBe('haengt_im_auto');
+    expect(haltungAus({ zustand: 'geworfen', tempo: 6, amBoden: false, rest: 1 }).name).toBe('fliegt');
+  });
   it('klettern sieht nach Klettern aus', () => { expect(haltungAus({ zustand: 'klettert', tempo: 0, amBoden: false })).toEqual({ name: 'klettert', tempo: 0 }); });
   it('wer umgeworfen wird, rudert in der Luft und liegt danach, bis die Zeit um ist', () => {
     expect(haltungAus({ zustand: 'geworfen', tempo: 7, amBoden: false, rest: 1 })).toEqual({ name: 'fliegt', tempo: 7 });
@@ -69,7 +74,7 @@ const HAUSSTAND: Hausstand = { dinge: STEHT, streiche: [] };
 
 describe('Alien führen', () => {
   const alien = (m: Partial<AlienSicht> = {}): AlienSicht => ({
-    nr: 0, hand: { x: 8, y: 1.6, z: 16 }, geste: 'ruhig', greift: false, anlauf: null, traegt: null, haelt: null, schlag: null, pannen: [], pflicht: null, horcht: null, ...m,
+    nr: 0, hand: { x: 8, y: 1.6, z: 16 }, geste: 'ruhig', greift: false, anlauf: null, traegt: null, haelt: null, flitzer: null, schlag: null, pannen: [], pflicht: null, horcht: null, ...m,
   });
   function stelle() {
     const getan: string[] = [], angaben: unknown[][] = [], figuren = new Map<number, Object3D>();
@@ -376,7 +381,7 @@ describe('Modelle', () => {
     const v = new Jagdvorrat('niedrig');
     let n = 1;
     while (v.schritt()) n++;
-    expect([n, v.menschen.size]).toEqual([16, 8]);
+    expect([n, v.menschen.size]).toEqual([17, 8]);
     const weg = vi.spyOn(v.haus, 'entsorgen');
     v.entsorgen(); v.entsorgen();
     expect(weg).toHaveBeenCalledTimes(1);

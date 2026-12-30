@@ -35,6 +35,8 @@ export interface Kartenlage {
   werkzeuge: (Punkt & { art: WerkzeugArt; farbe: Ausgangfarbe })[];
   /** Wo man in dieser Runde noch einen Streich spielen kann, und ob es jetzt gleich geht. */
   streiche: { nr: number; bereit: boolean }[];
+  /** Der Flitzer, solange er für jeden dasteht. In der Hand fehlt er: Er verriete, wo sie ist. */
+  flitzer: (Punkt & { grad: number }) | null;
   /** Alle Schlüssel sind da: Ab jetzt zählen die Ausgänge. */
   alle: boolean;
   /** Man steckt unter dem Boden, in einem Rohr, oder man ist schon im Garten. */
@@ -48,7 +50,7 @@ const zehntel = (n: number): number => Math.round(n * 10) / 10;
 export function kartenlage(sicht: Sicht, gier: number): Kartenlage | null {
   const f = sicht.menschen.find((m) => m.id === sicht.ich.mensch);
   if (!f) return null;
-  const alle = alleSchluessel(sicht.schluessel);
+  const alle = alleSchluessel(sicht.schluessel), fl = sicht.flitzer;
   return {
     ich: { skin: skinVon(sicht.sitze, f.id), x: zehntel(f.x), z: zehntel(f.z), grad: Math.round((180 - (gier * 180) / Math.PI) / 5) * 5 },
     andere: sicht.menschen.filter((m) => m.id !== f.id).map((m) => ({ id: m.id, skin: skinVon(sicht.sitze, m.id), x: zehntel(m.x), z: zehntel(m.z), karton: imKarton(m) })),
@@ -59,6 +61,7 @@ export function kartenlage(sicht: Sicht, gier: number): Kartenlage | null {
     }),
     werkzeuge: sicht.werkzeuge.filter((w) => !w.da).map(({ art, farbe, x, z }) => ({ art, farbe, x: zehntel(x), z: zehntel(z) })),
     streiche: streicheAus(sicht).flatMap(({ nr, bereit, vorbei }) => (vorbei ? [] : [{ nr, bereit }])),
+    flitzer: fl && fl.fahrer === null && fl.lage !== 'hand' ? { x: zehntel(fl.x), z: zehntel(fl.z), grad: Math.round((180 - (fl.winkel * 180) / Math.PI) / 5) * 5 } : null,
     alle,
     unten: untenDrin(f.y) && !imRohr(f.y),
     rohr: imRohr(f.y),
@@ -140,6 +143,13 @@ const Streich = ({ x, z, s, bereit }: Punkt & { s: number; bereit: boolean }): R
     <path d="M0.9 -2.4L-1.6 0.5H-0.2L-0.9 2.4L1.6 -0.6H0.2Z" fill={bereit ? '#ffd34d' : FARBE.creme} stroke={bereit ? '#ffd34d' : FARBE.creme} strokeWidth="0.35" strokeLinejoin="round" />
   </g>
 );
+/** Der Flitzer von oben, gelb wie in echt, die Nase voraus. */
+const Auto = ({ x, z, grad, s }: Punkt & { grad: number; s: number }): ReactNode => (
+  <g transform={`translate(${x} ${z}) rotate(${grad}) scale(${s})`} data-flitzer strokeLinejoin="round">
+    <path d="M-2.3 -2H2.3M-2.3 2H2.3" stroke={FARBE.tinte} strokeWidth="1.7" /><path d="M-1.6 -2.4Q0 -4 1.6 -2.4V3H-1.6Z" fill="#f7bd3c" stroke={FARBE.creme} strokeWidth="2" paintOrder="stroke" />
+    <path d="M-1.6 -2.4Q0 -4 1.6 -2.4V3H-1.6Z" fill="none" stroke={FARBE.tinte} strokeWidth="0.8" /><path d="M-0.8 -0.5H0.8V1.7H-0.8Z" fill={FARBE.tinte} />
+  </g>
+);
 const TUERFARBE = { offen: '#6fae4e', bereit: '#6fae4e', zu: '#b58449', frage: FARBE.senf } as const;
 /** In der Farbe des Ausgangs, die Gartentore grün. Wo nichts mehr fehlt, leuchtet es hell auf. */
 const Tuer = ({ x, z, s, stand, farbe = null }: Punkt & { s: number; farbe?: Ausgangfarbe | null; stand: Kartenlage['ausgaenge'][number]['stand'] }): ReactNode => (
@@ -214,6 +224,7 @@ export function Kartenbild({ lage, weg, gross }: { lage: Kartenlage; weg: readon
       {!draussen && lage.streiche.map(({ nr, bereit }) => <Streich key={nr} s={s} x={STREICHE[nr]!.x} z={STREICHE[nr]!.z} bereit={bereit} />)}
       {!lage.alle && lage.kaesten.map((nr) => <Schluessel key={nr} s={s} x={KAESTEN[nr]!.x} z={KAESTEN[nr]!.z} />)}
       {weit && GARTENTORE.map((t) => { const { x, z } = tormitte(t); return <Tuer key={`tor${t.nr}`} s={s} x={x} z={z} stand={draussen ? 'offen' : 'zu'} />; })}
+      {lage.flitzer && <Auto s={s * 1.1} {...lage.flitzer} />}
       {!draussen && lage.werkzeuge.map((w) => <Fund key={w.art} s={s} {...w} />)}
       {lage.andere.map((a) => (
         <g key={a.id} transform={`translate(${a.x} ${a.z}) scale(${s})`} data-karton={a.karton || undefined}>

@@ -25,9 +25,10 @@ export { Sichtsender, sichtErgaenzen } from './sichtpost.js';
  * 21 Deckung hinter Möbeln und das Labyrinth im Kleiderschrank, 22 über einem Loch im Boden ist kein Boden
  * mehr, und durch die Wände führen Rohre, 23 Sabotagen laufen als Maschinen ab: Laser, Dominosteine, Aufziehauto, 24 zum Knacken gibt es
  * Trennen, Entwirren und die Welle, und wer geschleudert wurde, tippt sich auf die Beine, 25 der gegrabene Ausgang mit der Schaufel, und im
- * Garten stehen Bäume und Sträucher, 26 bis zu acht Plätze und ab sechs davon zwei Aliens.
+ * Garten stehen Bäume und Sträucher, 26 bis zu acht Plätze und ab sechs davon zwei Aliens,
+ * 27 der Flitzer.
  */
-export const PROTOKOLL = 26;
+export const PROTOKOLL = 27;
 export const PFAD = '/ws/schuhkarton';
 /** Raumcode: ohne 0, 1, I, L, O und U, weil Codes vorgelesen und abgetippt werden. */
 export const CODE_ZEICHEN = '23456789ABCDEFGHJKMNPQRSTVWXYZ';

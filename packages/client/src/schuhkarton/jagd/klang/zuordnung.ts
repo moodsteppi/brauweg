@@ -87,6 +87,13 @@ export const ZUORDNUNG: Zuordnung = {
   entkommen: 'entkommen',
   schlagAnlauf: 'schlag_anlauf',
   schlag: ({ dinge }) => ['einschlag', ...[...new Set(dinge.flatMap((nr) => (DINGE[nr] ? [STOFF[DINGE[nr].art][0]] : [])))].slice(0, BRUECHE)],
+  einsteigen: 'auto_springt',
+  aussteigen: 'sprung',
+  // Ein Streifer scheppert, erst ein richtiger Aufprall kracht.
+  rumms: (e) => (e.wucht >= 6 ? 'auto_kracht' : 'dose_scheppert'),
+  flitzerHoch: (e) => (e.mensch === null ? 'moebel_hoch' : { stumm: 'Dass sie jemanden hat, klingt schon.' }),
+  flitzerWurf: (e) => (e.mensch === null ? 'weggeweht' : { stumm: 'Wer darin sitzt, wird mit geschleudert, und das klingt schon.' }),
+  flitzerKracht: 'auto_kracht',
   geworfen: 'geworfen',
   geschleudert: ['weggeweht', 'geworfen'],
   // Wer die Sabotage hat krachen hören, braucht nicht noch einen Alarm. Das Alien schon: Es soll hin.

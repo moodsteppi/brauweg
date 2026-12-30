@@ -99,6 +99,8 @@ export interface AlienLage {
   karton: boolean;
   /** So weit hat sich der, den es trägt, schon losgezappelt, 0 bis 1; null: Es trägt niemanden. */
   zappelt: number | null;
+  /** Es hat jemanden oder den Flitzer: Die Faust wirft dann. */
+  wirft: boolean;
   /** Wirft es ihn jetzt, landet er im Schuhkarton. */
   hinein: boolean;
   /** Davor ist die Hand gerade, und sie ist leer: Der große Knopf repariert. */
@@ -260,13 +262,13 @@ const RINGSCHRITTE = 20;
 const ring = (rest: number, von: number): number | null => (rest > 0 ? Math.floor((1 - rest / Math.max(rest, von)) * RINGSCHRITTE) / RINGSCHRITTE : null);
 function alienLage({ alien, menschen }: Sicht, { faustPause, horchPause }: Seit, uebersicht: boolean): AlienLage {
   const schuld = (was: Stoerung): SpielArt | null => alien.pannen.find((p) => STOERT[p.spiel] === was)?.spiel ?? null;
-  const voll = alien.traegt !== null || alien.haelt !== null;
+  const wirft = alien.traegt !== null || alien.flitzer !== null, voll = wirft || alien.haelt !== null;
   return {
     weg: alien.pflicht !== null, uebersicht, voll,
     faust: ring(alien.eigen?.schlagPause ?? 0, faustPause), horchen: ring(alien.eigen?.horchPause ?? 0, horchPause),
     faustlos: schuld('faustlos'), taub: schuld('taub'),
     karton: alien.traegt !== null && !alien.pflicht,
-    ziel: null, hinein: false,
+    ziel: null, wirft, hinein: false,
     zappelt: alien.traegt && (menschen.find((m) => m.id === alien.traegt!.id)?.zappeln ?? 0),
     pannen: alien.pannen.map((p) => p.spiel), davor: voll || alien.pflicht ? null : vorPanne(alien),
   };

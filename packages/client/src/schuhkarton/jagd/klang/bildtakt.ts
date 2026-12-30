@@ -19,10 +19,10 @@ import type { Ereignisart } from './zuordnung';
  */
 const WER: Partial<Record<Ereignisart, 'hand' | 'figur' | 'haus'>> = {
   fehlgriff: 'hand', gegriffen: 'hand', imKarton: 'hand', geschleudert: 'hand', schlag: 'hand',
-  dingHoch: 'hand', dingHin: 'hand', dingWeg: 'hand', horchen: 'hand',
+  dingHoch: 'hand', dingHin: 'hand', dingWeg: 'hand', horchen: 'hand', flitzerHoch: 'hand', flitzerWurf: 'hand',
   // Ob gezappelt oder losgelassen: Zu sehen ist, wie jemand fällt. Den eigenen Fall kennt die Vorhersage nicht, solange die Hand führt.
-  entwischt: 'haus', geworfen: 'haus', ausgangOffen: 'haus',
-  sprung: 'figur', landung: 'figur', schlupf: 'figur', durchgang: 'figur',
+  entwischt: 'haus', geworfen: 'haus', ausgangOffen: 'haus', flitzerKracht: 'haus',
+  sprung: 'figur', landung: 'figur', schlupf: 'figur', durchgang: 'figur', einsteigen: 'figur', aussteigen: 'figur', rumms: 'figur',
 };
 /** Diese Durchgänge beginnt die Vorhersage selbst, die übrigen führt der Server. */
 const vorhergesagt = (e: EreignisSicht): boolean => e.art !== 'durchgang' || DURCHGAENGE[e.durchgang]?.art === 'rohrloch';

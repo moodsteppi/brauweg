@@ -88,12 +88,16 @@ const PANNE: Record<SpielArt, ReactNode> = {
   lampe: <><path d="M14 4h20l7 18H7Z" fill={senf} /><path d="M24 22v18M14 44h20" strokeWidth="6" /><path d="M24 29l-6 5m13-20-5-6-4 8 6 4" stroke={FARBE.tinte} /><path d="M40 28l5 4M40 36h6" stroke={terrakotta} strokeWidth="4" /></>,
   fernseher: FLIMMERT,
 };
-/** Womit man sabotiert: das Aufziehauto, die Dominosteine, die Laserpistole, der Fernseher. */
+/** Der Flitzer von der Seite, die Nase rechts. */
+const Cabrio = (): ReactNode => <><path d="M3 38V25l5-3h7l3 8h10l3-7 11 4q4 2 4 6v5Z" fill={senf} /><path d="m29 24-5-8" strokeWidth="4" /><circle cx="13" cy="38" r="6.5" fill={LOCH} /><circle cx="36" cy="38" r="6.5" fill={LOCH} /><path d="M13 38v.1M36 38v.1" stroke={creme} strokeWidth="5" /></>;
+/** Womit man sabotiert: das Aufziehauto, die Dominosteine, die Laserpistole, der Fernseher. Und der Flitzer. */
 const STREICH: Partial<Record<Bildart, ReactNode>> = {
   auto: <><path d="M9 22V11M3 6h12v5H3Z" fill={senf} /><path d="M3 34v-9l9-3 5-9h14l7 9 7 2v10Z" fill={terrakotta} /><path d="M19 22l2-5h7l4 5Z" fill={GLAS} /><circle cx="14" cy="36" r="6.5" fill={LOCH} /><circle cx="35" cy="36" r="6.5" fill={LOCH} /></>,
   domino: <><path d="M3 43h42" strokeWidth="5" /><path d="M35 8h9v34h-9Z" fill={creme} /><path d="m21 14 9-3 9 29-9 3Z" fill={creme} transform="rotate(-2 30 28)" /><path d="m5 22 7-6 19 23-7 5Z" fill={creme} /><path d="M39.5 17v.1M39.5 32v.1M28 21v.1M32 33v.1M13 23v.1M22 34v.1" strokeWidth="5" /></>,
   laser: <><path d="M31 15h16" stroke={FARBE.tinte} strokeWidth="10" /><path d="M31 15h16" stroke="#ff5fc8" strokeWidth="5" /><path d="M3 9h22l7 3v7l-7 3H15l-3 5h-3l-4-5H3Z" fill={pflaume} /><path d="M7 21h10l-3 22H4Z" fill={pflaume} /><path d="M17 24c6 0 6 8-1 8" fill="none" /><path d="M12 9V4h8v5" fill={senf} /></>,
   fernseher: FLIMMERT,
+  einsteigen: <><Kerl x={22} y={12} /><path d="M22 3v9m-4-4 4 4 4-4" stroke={terrakotta} strokeWidth="3.5" /><Cabrio /></>,
+  aussteigen: <><Cabrio /><path d="M22 25C22 9 32 5 41 9m-6-6 6 6-8 4" strokeWidth="4.5" /></>,
 };
 /** Dieselben Zeichnungen als Gruppe, für die großen Bilder in Anleitung und Übung. (x, y) ist die Mitte, 48 breit. */
 const Gruppe = ({ x, y, s = 1, children }: { x: number; y: number; s?: number; children: ReactNode }): ReactNode => (

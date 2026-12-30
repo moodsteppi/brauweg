@@ -366,6 +366,8 @@ export const botAlienMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => ()
       m.druck = { seit: k.zeit, holteAus: true, ding: false };
       return;
     }
+    // Das Auto hat es nur mitgenommen, weil jemand darin saß, oder aus Versehen: weg damit.
+    if (alien.flitzer) { if (k.handeln(sitz, { art: 'werfen' })) fertig(0); return; }
     if (alien.haelt) {
       if (m.abgelegt) return;
       const opfer = s.menschen.filter((f) => greifbar(f) && f.id !== m.warf).sort((a, b) => weit(a, hand) - weit(b, hand))[0], w = k.zufall() * 2 * Math.PI;

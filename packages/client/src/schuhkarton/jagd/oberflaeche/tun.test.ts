@@ -34,6 +34,8 @@ function druecke(r: Runde, f: Mensch): TatArt {
   if (f.gang && f.gang !== vorher.gang) return vorher.unten && !DURCHGAENGE[f.gang.nr]!.hinaus ? 'hinauf' : DURCHGAENGE[f.gang.nr]!.art as TatArt;
   if (f.zustand === 'sabotiert' && vorher.zustand !== 'sabotiert') return STREICHTAT[STREICHE[r.welt.streiche.at(-1)!.nr]!.spiel]!;
   if (f.zustand === vorher.zustand) return 'nichts';
+  if (f.zustand === 'faehrt') return 'einsteigen';
+  if (vorher.zustand === 'faehrt') return 'aussteigen';
   return f.zustand === 'knackt' ? 'knacken' : 'nichts';
 }
 
@@ -43,6 +45,8 @@ const FREI: Punkt3 = { x: 24, y: 0, z: 20 };
 function szene() {
   const r = neueRunde(3, 5, false);
   r.schritt();
+  // Er steht jedes Mal woanders: hier in der Ecke, wo er keinem in die Quere kommt.
+  Object.assign(r.welt.flitzer!, { x: 66, z: 44 });
   const { welt } = r, [f, g, h] = welt.menschen as [Mensch, Mensch, Mensch];
   versetze(f, FREI); versetze(g, { x: 26, y: 0, z: 20 }); versetze(h, { x: 27, y: 0, z: 20 });
   return {
@@ -58,6 +62,8 @@ function szene() {
       versetze(f, { x: k.x, y: 0, z: k.z + KASTENMASS.t / 2 + 0.4 }); welt.kaesten[2]!.zustand = zustand;
     },
     alleSchluessel: (): void => { welt.schluessel.da = welt.schluessel.noetig; },
+    /** Der Flitzer steht zwischen den beiden ersten. */
+    amFlitzer: (): void => { Object.assign(welt.flitzer!, { x: 25, y: 0, z: 20, winkel: 0, lage: 'steht', fahrer: null }); },
     /** Vor diesem Weg aus dem Schuhkarton, oben oder schon draußen; offen ist nur einer. */
     amKartonweg: (nr: number, offen: number, ende: 'a' | 'b' = 'a'): void => {
       for (const d of KARTONWEGE) welt.durchgaenge[d.nr]!.zustand = d.nr === offen ? 'offen' : 'zu';
@@ -103,6 +109,11 @@ describe('Ein Druck tut, was auf dem Knopf steht', () => {
         ['nichts', `${tat}, aber das ist schon kaputt`, (s) => { am(s); s.welt.pannen.push({ spiel: STREICHE[nr]!.spiel, seit: 0 }); }],
       ];
     }),
+    ['einsteigen', 'neben dem Flitzer', (s) => s.amFlitzer()],
+    ['nichts', 'neben dem Flitzer, aber darin sitzt schon jemand', (s) => { s.amFlitzer(); druecke(s.r, s.g); }],
+    ['nichts', 'der Flitzer rollt noch', (s) => { s.amFlitzer(); s.welt.flitzer!.lage = 'rollt'; }],
+    ['aussteigen', 'darin', (s) => { s.amFlitzer(); druecke(s.r, s.f); }],
+    ['aussteigen', 'darin, neben einem Kästchen: Der Knopf gilt nur dem Auto', (s) => { s.amFlitzer(); druecke(s.r, s.f); s.vorKasten('zu'); s.f.fahrt = { tempo: 0 }; s.f.zustand = 'faehrt'; }],
   ])('%s %s', (soll, _wo, baue) => {
     const s = szene();
     baue(s);

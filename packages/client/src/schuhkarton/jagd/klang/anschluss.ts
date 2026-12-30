@@ -39,6 +39,9 @@ const KESSELBEGINN = 1.4;
 /** Und so lange der Vorspann im Fernseher (s). Danach redet er von der Bank her weiter, bis ihn jemand ausmacht. */
 const FILMBEGINN = 1.2, FERNSEHER: Ort = { x: MASCHINEN.fernseher.x, y: MASCHINEN.fernseher.y + 2, z: MASCHINEN.fernseher.vorn };
 
+/** Langsamer (m/s) schnurrt der Flitzer nicht. */
+const ROLLT = 0.6;
+
 const eigene = (s: Sicht): MenschSicht | undefined => s.menschen.find((m) => m.id === s.ich.mensch);
 
 /** Für Menschen zählt die eigene Figur, für das Alien die nächste, die es sieht. Im Schuhkarton greift die Hand niemanden, dort ist es ruhig. */
@@ -72,6 +75,8 @@ export function dauerklaenge(s: Sicht, vorher: Sicht | null): { name: Klangname;
   if (kessel && s.zeit - kessel.seit > KESSELBEGINN) rufe.push({ name: 'kessel_pfeift', ort: STATIONEN.kessel });
   const film = s.alien.pannen.find((p) => p.spiel === 'fernseher');
   if (film && s.zeit - film.seit > FILMBEGINN) rufe.push({ name: 'fernseher_laeuft', ort: FERNSEHER });
+  const auto = s.flitzer;
+  if (auto?.lage === 'faehrt' && auto.tempo > ROLLT) rufe.push({ name: 'flitzer_faehrt', ort: auto });
   for (const m of s.menschen) {
     if (m.zustand === 'knackt') rufe.push({ name: 'nesteln', ort: m });
     const eben = vorher?.menschen.find((v) => v.id === m.id);

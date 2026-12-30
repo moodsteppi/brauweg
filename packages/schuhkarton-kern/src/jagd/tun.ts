@@ -1,7 +1,7 @@
 /**
  * Was ein Druck auf den großen Knopf bewirkt, für den Kern und für das Gerät.
  *
- * Die Regelteile (kasten, durchgang, streich, beim Alien pflicht) entscheiden in handeln() mit genau diesen Prüfungen, und wirkungVonTun() fragt sie in der
+ * Die Regelteile (kasten, durchgang, streich, flitzer, beim Alien pflicht) entscheiden in handeln() mit genau diesen Prüfungen, und wirkungVonTun() fragt sie in der
  * Reihenfolge von HANDELN aus runde.ts ab. Damit beschriftet das Gerät den Knopf. Ob beides zusammenpasst, prüft jagd-tun.test.ts.
  *
  * Alles hier rechnet nur; Welt und Sicht passen beide darauf. Wer gar nicht drücken darf (in der Hand, schon draußen), den weisen runde.ts und
@@ -10,8 +10,8 @@
 import { DURCHGAENGE, KAESTEN, KARTON, KARTONMITTE, KARTONWEGE, KASTENMASS, STATIONEN, STREICHE, WERKZEUG_FUER, bisKarton, freieSicht, klemme } from './arena.js';
 import { imRohr } from './rohre.js';
 import { untenDrin } from './tunnel.js';
-import type { AlienSicht, AusgangArt, DurchgangSicht, KastenZustand, Panne, Punkt, Punkt3, Schluessel, Sicht, SpielArt, StreichStufe, WerkzeugArt } from './typen.js';
-import { DURCHGANG, KARTONWERTE, KASTEN, MENSCH, STREICH, TRAGEN, TUNNELWERTE, WEG, WURF } from './werte.js';
+import type { AlienSicht, AusgangArt, DurchgangSicht, FlitzerSicht, KastenZustand, Lauffigur, Panne, Punkt, Punkt3, Schluessel, Sicht, SpielArt, StreichStufe, WerkzeugArt } from './typen.js';
+import { DURCHGANG, FLITZER, KARTONWERTE, KASTEN, MENSCH, STREICH, TRAGEN, TUNNELWERTE, WEG, WURF } from './werte.js';
 
 /** Gegen die Rundung aufgelaufener Schritte. */
 const EPS = 1e-9;
@@ -19,7 +19,8 @@ const EPS = 1e-9;
 /** Alle Aliens einer Sicht, das eigene oder erste vorn. */
 export const aliensIn = ({ alien, weitere }: Pick<Sicht, 'alien' | 'weitere'>): AlienSicht[] => [alien, ...weitere];
 
-export interface Stehend extends Punkt3 { amBoden: boolean }
+/** `fahrt`: Wer im Flitzer sitzt, kommt an nichts heran, er steigt erst aus. */
+export interface Stehend extends Punkt3 { amBoden: boolean; fahrt?: Lauffigur['fahrt'] }
 
 /** In der Hand: der wievielte Takt, wie weit er ist und was ein Druck jetzt täte. Wer hämmert, trifft jeden Takt zu früh. */
 export function zappeltakt(seit: number): { nr: number; im: number; druck: 'sitzt' | 'daneben' | 'nichts' } {
@@ -31,7 +32,7 @@ const weit = (a: Punkt, b: Punkt): number => Math.hypot(a.x - b.x, a.z - b.z);
 
 /** Vor welchem Kästchen steht die Figur? Egal, ob etwas darin ist. */
 export function vorKasten(f: Stehend): number | null {
-  if (!f.amBoden || untenDrin(f.y)) return null;
+  if (!f.amBoden || f.fahrt || untenDrin(f.y)) return null;
   let bester: number | null = null, wert: number = KASTEN.reichweite + EPS;
   for (const k of KAESTEN) {
     // Steht es oben auf dem Tisch, reicht niemand vom Boden aus hin.
@@ -43,7 +44,7 @@ export function vorKasten(f: Stehend): number | null {
 }
 
 /** An welcher Stelle für einen Streich steht die Figur? Egal, ob gerade einer geht. */
-export const vorStreich = (f: Stehend): number | null => (f.amBoden && !untenDrin(f.y) ? STREICHE.find((s) => Math.abs(f.y - s.y) < 1 && weit(f, s) <= STREICH.reichweite + EPS)?.nr ?? null : null);
+export const vorStreich = (f: Stehend): number | null => (f.amBoden && !f.fahrt && !untenDrin(f.y) ? STREICHE.find((s) => Math.abs(f.y - s.y) < 1 && weit(f, s) <= STREICH.reichweite + EPS)?.nr ?? null : null);
 /** Unter diesen Namen steht in `zusatz.streich`, wo gerade einer geht und wo in dieser Runde keiner mehr. */
 export const bereiteStreiche = 'bereit', vorbeieStreiche = 'vorbei';
 export const streicheAus = ({ zusatz }: Pick<Sicht, 'zusatz'>): readonly { nr: number; bereit: boolean; vorbei: boolean }[] => {
@@ -69,7 +70,7 @@ export function vorPanne({ hand, pannen }: { hand: Punkt; pannen: readonly Panne
 export interface VorDurchgang { nr: number; /** Steht am Ende `b`: unten im Tunnel unter einem Loch oder außen am Schuhkarton. */ rueck: boolean }
 /** Vor welchem Durchgang steht die Figur, oder unter welchem Loch? Egal, ob er offen ist. In die Rohre läuft man einfach hinein (rohre.ts), sie zählen hier nicht. */
 export function vorDurchgang(f: Stehend): VorDurchgang | null {
-  if (!f.amBoden || imRohr(f.y)) return null;
+  if (!f.amBoden || f.fahrt || imRohr(f.y)) return null;
   const unten = untenDrin(f.y);
   let bester: VorDurchgang | null = null, wert = Infinity;
   for (const d of DURCHGAENGE) for (const rueck of d.art === 'rohrloch' ? [] : d.hinaus ? [false] : [false, true]) {
@@ -80,6 +81,10 @@ export function vorDurchgang(f: Stehend): VorDurchgang | null {
   }
   return bester;
 }
+
+/** Steht die Figur neben dem geparkten Flitzer oder darauf? */
+export const vorFlitzer = (f: Stehend, fl: Pick<FlitzerSicht, 'x' | 'y' | 'z' | 'lage'> | null): boolean =>
+  fl?.lage === 'steht' && f.amBoden && !f.fahrt && weit(f, fl) <= FLITZER.reichweite + EPS && Math.abs(f.y - fl.y) <= FLITZER.hoch && freieSicht(f, fl);
 
 /** Was man von einem Durchgang wissen muss, um dort etwas zu tun. */
 type Vorne = Pick<DurchgangSicht, 'nr' | 'zustand' | 'riegel' | 'auf' | 'drin'>;
@@ -92,6 +97,7 @@ export interface TunLage {
   werkzeuge: readonly { art: WerkzeugArt; da: boolean }[];
   /** Wo gerade ein Streich geht (streicheAus). */
   streiche: readonly { nr: number; bereit: boolean }[];
+  flitzer: Pick<FlitzerSicht, 'x' | 'y' | 'z' | 'lage'> | null;
 }
 export const alleSchluessel = ({ da, noetig }: Schluessel): boolean => da >= noetig;
 /** Womit dieser Ausgang aufgeht; null bei einem Bodenbrett und im Schuhkarton. */
@@ -126,10 +132,18 @@ export type TunWirkung =
   | { art: 'ansetzen'; nr: number }
   | { art: 'knacken'; nr: number }
   | { art: 'hindurch'; nr: number; rueck: boolean }
-  | { art: 'streich'; nr: number };
+  | { art: 'streich'; nr: number }
+  | { art: 'einsteigen' }
+  | { art: 'aussteigen' };
 
 /** null = der Druck bewirkt nichts. */
-export function wirkungVonTun({ figur, kaesten, durchgaenge, schluessel, werkzeuge, streiche }: TunLage): TunWirkung | null {
+export function wirkungVonTun(lage: TunLage): TunWirkung | null {
+  const { figur, flitzer } = lage;
+  if (figur.fahrt) return figur.amBoden ? { art: 'aussteigen' } : null;
+  return wirkungAmOrt(lage) ?? (vorFlitzer(figur, flitzer) ? { art: 'einsteigen' } : null);
+}
+/** Alles, was seinen festen Platz hat, geht dem Flitzer vor: Der lässt sich wegfahren. */
+function wirkungAmOrt({ figur, kaesten, durchgaenge, schluessel, werkzeuge, streiche }: TunLage): TunWirkung | null {
   const kasten = vorKasten(figur);
   if (kasten !== null && kaesten[kasten]?.zustand === 'zu') return { art: 'kasten', nr: kasten };
   const vor = vorDurchgang(figur), zustand = vor && durchgaenge[vor.nr]?.zustand;

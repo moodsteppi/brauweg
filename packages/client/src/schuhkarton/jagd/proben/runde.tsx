@@ -24,7 +24,7 @@ import { istSkin } from '@brauweg/schuhkarton-kern/jagd/skins';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import { LOECHER, TIEFE } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import { ausgangZu } from '@brauweg/schuhkarton-kern/jagd/tun';
-import type { Aktion, AusgangArt, Ausgangfarbe, Durchgang, DurchgangArt, Rolle, Sicht, SpielArt, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { Aktion, AusgangArt, Ausgangfarbe, Durchgang, DurchgangArt, Mensch, Rolle, Sicht, SpielArt, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { PANNE, TAKT, TRAGEN } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { wirfUm } from '@brauweg/schuhkarton-kern/jagd/welt';
 
@@ -93,6 +93,10 @@ const alle = (sekunden: number, tu: (nr: number) => void): (() => void) => {
 };
 const greift = (x: number, z: number): void => { runde.handeln(0, { art: 'greifen', x, z }); };
 
+/** Der Flitzer steht hier. */
+const parkt = (x: number, z: number, winkel: number): void => { Object.assign(welt.flitzer!, neueLauffigur({ x, y: 0, z }, winkel), { lage: 'steht', fahrer: null }); };
+const versetzt = (m: Mensch, x: number, z: number): void => { Object.assign(m, neueLauffigur({ x, y: 0, z }, welt.flitzer!.winkel)); };
+
 /** Nur dieser Weg aus dem Schuhkarton steht offen. */
 const oeffneKartonweg = (nr: number): void => { for (const [i, d] of KARTONWEGE.entries()) welt.durchgaenge[d.nr]!.zustand = i === Math.round(nr) ? 'offen' : 'zu'; };
 /** Szenen zum Hinstellen. Jede gibt zurück, was in jedem Takt nachgeführt werden muss. */
@@ -117,6 +121,34 @@ const LAGEN: Record<string, () => (() => void) | void> = {
     const m = welt.menschen[0]!, a = welt.alien, mitte = { x: (KARTON.x0 + KARTON.x1) / 2, z: (KARTON.z0 + KARTON.z1) / 2 };
     setze(1, 23.4, 0, 33.8, 1); Object.assign(a, { traegt: { id: m.id, seit: welt.zeit } }); Object.assign(a.hand, { x: 32.6, z: 40 }); handUeber(32.6, 40); m.zustand = 'zappelt';
     return () => { if (a.traegt) runde.handeln(0, { art: 'greifen', ...mitte }); };
+  },
+  // Neben dem Flitzer. `faehrt=1`: Er steigt ein und dreht seine Runden; `aus=<Sekunden>`: So lange danach springt er in voller Fahrt hinaus.
+  flitzer: () => {
+    const x = zahl('x', 13), z = zahl('z', 40), faehrt = zahl('faehrt', 0) > 0, aus = zahl('aus', 0), ab = welt.zeit;
+    istDa(zahl('ax', 40), zahl('az', 12)); parkt(x, z, zahl('winkel', 0.6)); setze(0, x + 1.1, 0, z + 0.2, zahl('blick', -1.6)); setze(1, x + 2.6, 0, z - 3, -1);
+    let draussen = false;
+    return () => {
+      const m = welt.menschen[0]!, t = welt.zeit - ab, w = t * zahl('kurve', 0.9);
+      if (!faehrt || draussen) return;
+      if (!m.fahrt) { if (t > 0.6) runde.handeln(1, { art: 'tun' }); return; }
+      runde.handeln(1, { art: 'laufen', x: Math.sin(w), z: Math.cos(w), springen: false, folge: welt.takt + 1 });
+      if (aus > 0 && t > aus + 0.6) { draussen = true; runde.handeln(1, { art: 'tun' }); }
+    };
+  },
+  // In der Hand: leer oder mit Fahrer (`faehrt=1`). `wirft=<Sekunden>`: So lange danach wirft sie ihn nach rechts, `schlaegt=` haut daneben.
+  flitzerhand: () => {
+    const x = zahl('x', 13), z = zahl('z', 40), a = welt.alien, m = welt.menschen[0]!, ab = welt.zeit, wirft = zahl('wirft', 0);
+    istDa(x, z); parkt(x, z, 0.6); setze(0, x + 4, 0, z - 1, -1.6); setze(1, x + 3, 0, z - 6, -1);
+    if (zahl('faehrt', 0)) { versetzt(m, x, z); welt.flitzer!.fahrer = m.id; m.fahrt = { tempo: 0 }; m.zustand = 'faehrt'; }
+    greift(x, z);
+    return () => { if (wirft > 0 && a.flitzer && welt.zeit > ab + wirft) { a.handZiel = { x: a.hand.x + 1, z: a.hand.z - 0.3 }; runde.handeln(0, { art: 'werfen' }); } };
+  },
+  // Die Faust neben dem Fahrer.
+  flitzerschlag: () => {
+    const x = zahl('x', 13), z = zahl('z', 40), m = welt.menschen[0]!;
+    istDa(x + 1.6, z - 0.8); parkt(x, z, 0.6); versetzt(m, x, z); welt.flitzer!.fahrer = m.id; m.fahrt = { tempo: 0 }; m.zustand = 'faehrt';
+    let um = welt.zeit + zahl('nach', 1);
+    return () => { if (welt.zeit > um) { um = Infinity; bereit(); runde.handeln(0, { art: 'schlag' }); } };
   },
   wohn: () => { istDa(18, 36); setze(0, 15.4, 0, 40.4, -2.6); setze(1, 18.6, 0, 30.6); },
   kueche: () => { istDa(50, 34); setze(0, 38, 0, 39, 2.2); setze(1, 42, 0, 37.4); },

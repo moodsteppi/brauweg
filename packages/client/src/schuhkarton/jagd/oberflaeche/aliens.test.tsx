@@ -50,7 +50,7 @@ describe('Zwei Aliens', () => {
   });
   it('gewinnen sie, stehen beide auf der ersten Stufe, jedes mit seinem Namen', () => {
     const { s } = zuSechst();
-    s.ergebnis = { sieger: 'alien', grund: 'alleGefangen' } as Sicht['ergebnis'];
+    s.ergebnis = { sieger: 'alien', grund: 'dreimalGefangen' } as Sicht['ergebnis'];
     render(<Ergebnis sicht={s} gastgeber={null} onNochmal={() => undefined} onVerlassen={() => undefined} />);
     const erste = document.querySelector('.skj-podest [data-stufe="1"]')!;
     expect([...erste.querySelectorAll('b')].map((b) => b.textContent)).toEqual(['Anna', 'Fred']);

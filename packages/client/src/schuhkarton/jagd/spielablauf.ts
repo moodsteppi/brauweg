@@ -196,11 +196,11 @@ export class Spielablauf {
   greife(p: Punkt): void { if (this.handFrei) this.senden({ art: 'greifen', ...this.hand.greife(p, this.haeltEtwas) }); }
   /** Für den großen Knopf: zupacken, wo die Hand ist. Wen sie im Kreis hat oder welches Ding unter ihr steht, entscheidet der Kern; mit voller Hand stellt sie dort ab. */
   greifeHier(): void { if (this.handOrt) this.greife(this.handOrt); }
-  /** Mit der Faust auf den Boden, dort, wo die Hand gerade ist. Hat sie jemanden, wirft sie ihn stattdessen weg. */
+  /** Mit der Faust auf den Boden, dort, wo die Hand gerade ist. Hat sie jemanden oder den Flitzer, wirft sie den stattdessen weg. */
   schlage(): void {
     if (!this.handFrei) return;
     const a = this.sicht!.alien;
-    if (a.traegt) { this.senden({ art: 'werfen' }); return; }
+    if (a.traegt || a.flitzer) { this.senden({ art: 'werfen' }); return; }
     if (!this.haeltEtwas && !a.anlauf && !a.schlag && !a.eigen?.schlagPause && !a.pannen.some((p) => STOERT[p.spiel] === 'faustlos')) this.hand.halte();
     this.senden({ art: 'schlag' });
   }
@@ -224,7 +224,7 @@ export class Spielablauf {
   /** Kann das Alien seine Hand gerade steuern? */
   get handFrei(): boolean { const s = this.sicht; return !!s && s.ich.rolle === 'alien' && !istFort(s); }
   /** Hat sie jemanden oder ein Ding? Dann heißt Tippen abstellen. */
-  get haeltEtwas(): boolean { const a = this.sicht?.alien; return !!a && (a.traegt !== null || a.haelt !== null); }
+  get haeltEtwas(): boolean { const a = this.sicht?.alien; return !!a && (a.traegt !== null || a.haelt !== null || a.flitzer !== null); }
 
   // -------------------------------------------------------------- Bild
 
@@ -264,19 +264,20 @@ export class Spielablauf {
 
   private ich() { const s = this.sicht; return s?.menschen.find((m) => m.id === s.ich.mensch) ?? null; }
 
-  /** Der eigene Sprung, der eigene Satz ins Versteck und der eigene Weg in ein Rohr klingen sofort, nicht erst nach der Antwort des Servers; dessen Meldung fällt dafür weg. */
+  /** Der eigene Sprung, der eigene Unfall, der eigene Satz ins Versteck und der eigene Weg in ein Rohr klingen sofort, nicht erst nach der Antwort des Servers; dessen Meldung fällt dafür weg. */
   private meldeVorfall(v: Vorfall, s: Sicht): void {
     const m = s.ich.mensch, f = this.vorhersage.stand;
     if (!this.beiEreignis || m === null || !f) return;
     const ort = { x: f.x, y: f.y, z: f.z, mensch: m, um: s.zeit };
     if (v.art === 'sprung') this.beiEreignis({ art: 'sprung', ...ort });
     if (v.art === 'landung') this.beiEreignis({ art: 'landung', hoehe: v.hoehe, ...aufprallVon(v), ...ort });
+    if (v.art === 'rumms') this.beiEreignis({ art: 'rumms', wucht: v.wucht, ...ort });
     if (v.art === 'schlupf') this.beiEreignis({ art: 'schlupf', ding: v.ding, raus: v.raus, ...ort, ...v.aussen });
     // In ein Loch gefallen ist auch ein Gang, aber den Weg durch ein Loch meldet der Server: Mit dem Knopf entscheidet nur er darüber.
     if (v.art === 'gang' && DURCHGAENGE[v.nr]?.art === 'rohrloch') this.beiEreignis({ art: 'durchgang', durchgang: v.nr, rueck: v.rueck, ...ort });
   }
   private schonGemeldet(e: EreignisSicht): boolean {
-    return (e.art === 'sprung' || e.art === 'landung' || e.art === 'schlupf' || (e.art === 'durchgang' && DURCHGAENGE[e.durchgang]?.art === 'rohrloch')) && e.mensch === this.sicht?.ich.mensch && this.vorhersage.stand !== null;
+    return (e.art === 'sprung' || e.art === 'landung' || e.art === 'schlupf' || e.art === 'rumms' || (e.art === 'durchgang' && DURCHGAENGE[e.durchgang]?.art === 'rohrloch')) && e.mensch === this.sicht?.ich.mensch && this.vorhersage.stand !== null;
   }
 }
 
@@ -285,7 +286,7 @@ function suchhoehe({ alien: a, menschen }: Sicht, hand: Punkt): number {
   if (a.traegt) return Math.max(0, a.hand.y - ALIEN.luft);
   const meint = a.anlauf && menschen.find((m) => m.id === a.anlauf!.mensch);
   if (meint) return Math.max(0, meint.y);
-  let hoch = 0, weite: number = a.haelt ? 0 : ALIEN.umschau;
+  let hoch = 0, weite: number = a.haelt || a.flitzer ? 0 : ALIEN.umschau;
   for (const m of menschen) {
     const d = Math.hypot(m.x - hand.x, m.z - hand.z);
     if (d > weite || m.blinkt || imKarton(m) || !freieSicht(hand, m)) continue;

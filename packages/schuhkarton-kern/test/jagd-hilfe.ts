@@ -28,7 +28,12 @@ export function ruesteAus({ welt }: Runde): void {
   welt.werkzeuge = AUSGAENGE.map((d, i) => ({ art: WERKZEUG_FUER[d.art as AusgangArt], farbe: (i % 3) as Ausgangfarbe, x: d.a.x, z: d.a.z, y: 0, gesehen: true, da: true }));
   for (const d of AUSGAENGE) welt.durchgaenge[d.nr]!.drin = true;
 }
-export const runde = (menschen: Menschenzahl = 2, startwert = 7, bot = false, aliens?: number): Runde => new Runde({ startwert, sitze: sitze(menschen, bot, aliens) });
+/** Ohne den Flitzer, sobald ein Test selbst spielt: Der steht sonst mal hier, mal da, und der große Knopf gälte plötzlich ihm. */
+export function runde(menschen: Menschenzahl = 2, startwert = 7, bot = false, aliens?: number): Runde {
+  const r = new Runde({ startwert, sitze: sitze(menschen, bot, aliens) });
+  if (!bot) r.welt.flitzer = null;
+  return r;
+}
 /** Alle Besetzungen, die es gibt: wie viele Menschen, wie viele Aliens. */
 export const BESETZUNGEN: readonly (readonly [Menschenzahl, number])[] = [[1, 1], [2, 1], [3, 1], [4, 1], [4, 2], [5, 2], [6, 2]];
 /** Mitten im Schuhkarton: Dort fängt jeder an, und dorthin trägt ihn das Alien. */

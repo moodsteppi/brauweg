@@ -85,8 +85,11 @@ function laufeWeiter(alt: Sicht): Sicht {
 function leiteAb(s: Sicht): Sicht {
   const { figur, mensch } = s.ich;
   if (!figur) return s;
+  const { flitzer: fl } = s;
   return {
     ...s,
+    // Er macht seinem Fahrer alles nach.
+    flitzer: fl && figur.fahrt && fl.fahrer === mensch ? { ...fl, x: r3(figur.x), y: r3(figur.y), z: r3(figur.z), winkel: r3(figur.winkel), tempo: r3(figur.tempo) } : fl,
     menschen: s.menschen.map((m) => (m.id !== mensch ? m : {
       ...m, x: r3(figur.x), y: r3(figur.y), z: r3(figur.z), winkel: r3(figur.winkel), tempo: r3(figur.tempo), vy: r3(figur.vy),
       amBoden: figur.amBoden, zustand: figur.zustand, gang: figur.gang?.nr ?? null,

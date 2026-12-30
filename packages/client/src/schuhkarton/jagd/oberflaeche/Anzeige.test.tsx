@@ -256,6 +256,12 @@ describe('Mensch', () => {
     // Mit leerer Hand schlägt derselbe Knopf.
     spaeter((s) => { s.alien.traegt = null; }); expect(wurf()).toEqual([undefined, undefined]);
   });
+  it('hat das Alien den leeren Flitzer, wirft derselbe Knopf ihn, und der Hinweis sagt es', () => {
+    zeige('alienFlitzer'); expect(hinweise()).toEqual([de['schuhkarton.jagd.hinweis.flitzerHand']]);
+    fireEvent.pointerDown(document.querySelector('.skj-werfen')!); expect(hand).toEqual(['schlag']);
+    // Ein Ding wirft sie nicht: Das stellt sie nur ab.
+    cleanup(); zeige('alienHaelt'); expect(document.querySelector('.skj-werfen')).toBeNull();
+  });
   it('das Alien sieht am Knopf dasselbe: wie weit sich der in seiner Hand schon losgezappelt hat; ab der Hälfte warnt es der Hinweis', () => {
     const voll = (): number => document.querySelectorAll('.skj-greifen .skj-stuecke [data-voll]').length;
     zeige('alienTraegt'); jetzt!.menschen.find((m) => m.id === jetzt!.alien.traegt!.id)!.zappeln = 0; expect(voll()).toBe(0); expect(hinweise()).toEqual([de['schuhkarton.jagd.hinweis.inKarton']]);

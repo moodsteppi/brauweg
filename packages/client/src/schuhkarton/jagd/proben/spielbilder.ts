@@ -189,6 +189,7 @@ export const SPIELBILDER = {
   alienTraegt: alien((s) => packt(s, 2)),
   alienFaust: alien((s) => { s.alien.eigen = { griffPause: 0.4, schlagPause: SCHLAG.pause, horchPause: 0 }; }),
   alienHaelt: alien((s) => { s.alien.haelt = { nr: 4, seit: 59 }; s.alien.geste = 'heben'; }),
+  alienFlitzer: alien((s) => { s.alien.flitzer = { seit: 59 }; s.alien.geste = 'heben'; s.flitzer = { ...s.alien.hand, winkel: 0, tempo: 0, lage: 'hand', fahrer: null }; }),
 } satisfies Record<string, Spielbild>;
 export type Bildname = keyof typeof SPIELBILDER;
 /** Fertige Sicht zu einem dieser Bilder. */

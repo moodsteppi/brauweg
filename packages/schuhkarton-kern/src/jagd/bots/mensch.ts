@@ -406,6 +406,8 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
       if (k.zeit >= m.rappelt) { if (k.zufall() < st.zappelt) k.handeln(b.sitz, { art: 'zappeln', um: k.zeit }); m.rappelt += takt; }
     } else m.rappelt = null;
     if (f.liegt > 0) { verwerfe(m); m.flucht = null; m.gefahr = null; m.neuUm = 0; return; }
+    // Fahren hat er nie gelernt: Er sitzt nur darin, wenn er eben für jemanden einsprang.
+    if (f.fahrt) { steh(b); k.handeln(b.sitz, { art: 'tun' }); return; }
     if (f.gang && !m.weg.length) { steh(b); return; }
     if (m.vorhaben && hatGesehen(b, m.vorhaben) && m.uebergangSeit === null) { verwerfe(m); m.neuUm = 0; }
     // Draußen zählt nur noch das Tor.

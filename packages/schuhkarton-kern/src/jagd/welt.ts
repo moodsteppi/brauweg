@@ -14,7 +14,7 @@ export function neueWelt(sitze: readonly Sitz[]): Welt {
     nr, sitz: s.nr,
     // Wo es wirklich beginnt, entscheidet pflicht.ts: Beim Anpfiff ist es am Reparieren.
     hand: { ...STATIONEN.fliege, y: ALIEN.schweben }, handZiel: { ...STATIONEN.fliege }, griff: null, ablage: null, anlauf: null, traegt: null,
-    haelt: null, schlag: null, griffPause: 0, schlagPause: 0, horchPause: 0, horcht: null, fehlgriffBis: 0, wehtBis: 0, wurf: null, schlagBis: 0, pflicht: null,
+    haelt: null, flitzer: null, schlag: null, griffPause: 0, schlagPause: 0, horchPause: 0, horcht: null, fehlgriffBis: 0, wehtBis: 0, wurf: null, schlagBis: 0, pflicht: null,
   }));
   return {
     takt: 0,
@@ -34,6 +34,8 @@ export function neueWelt(sitze: readonly Sitz[]): Welt {
     // Welche es braucht und wo sie liegen, würfelt erkunden.ts.
     werkzeuge: [],
     dinge: DINGE.map((d) => ({ nr: d.nr, x: d.x, z: d.z, lage: 'steht', von: { x: d.x, z: d.z }, seit: 0 })),
+    // Wo er steht, würfelt flitzer.ts.
+    flitzer: null,
     streiche: [],
     krater: [],
     spuren: Array.from({ length: SPUR.plaetze }, () => null),
@@ -63,13 +65,14 @@ export function deckungPruefen(welt: Welt, f: Mensch): void {
 
 // ---------------------------------------------------------------- Menschen
 
-/** Bricht alles ab, woran die Figur gerade ist: Hochziehen, Durchgang, Knacken. */
+/** Bricht alles ab, woran die Figur gerade ist: Hochziehen, Durchgang, Knacken, Fahren. */
 export function loesen(f: Mensch): void {
   f.tutAn = null;
   f.knack = null;
   if (f.hochzug || f.klettert || f.gang) fallenLassen(f);
-  else if (f.zustand === 'knackt' || f.zustand === 'sabotiert' || f.schlupf) f.zustand = 'steht';
+  else if (f.zustand === 'knackt' || f.zustand === 'sabotiert' || f.zustand === 'faehrt' || f.schlupf) f.zustand = 'steht';
   f.schlupf = null;
+  f.fahrt = null;
 }
 
 /** Setzt eine Figur stehend an einen Ort, zum Beispiel in den Schuhkarton. Ob dort Platz ist, prüft der Aufrufer. */

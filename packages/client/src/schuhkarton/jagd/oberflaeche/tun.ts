@@ -29,6 +29,8 @@ export type TatArt =
   | 'ziehen'
   /** Sabotagen: das Aufziehauto in den Lichtschalter, die Dominosteine ins Tellerregal, den Laser aufs Wasserrohr. */
   | 'auto' | 'domino' | 'laser' | 'fernseher'
+  /** Der Flitzer: hinein und wieder heraus. */
+  | 'einsteigen' | 'aussteigen'
   /** Hier geht gerade nichts: Der Knopf springt, oder es gibt ihn nicht. */
   | 'unterwegs' | 'nichts';
 export interface Tat {
@@ -55,12 +57,14 @@ export const handDroht = (sicht: Sicht, ich: MenschSicht): boolean => ich.zustan
 export const inDerHand = (sicht: Sicht, id: number): boolean => traegerVon(sicht, id) !== undefined;
 
 const ringsum = (sicht: Sicht, ich: MenschSicht): TunLage => ({
-  figur: ich,
+  // Wer fährt, steigt nur aus: Das Auto steht zwischen ihm und allem anderen.
+  figur: { ...ich, fahrt: ich.zustand === 'faehrt' ? { tempo: 0 } : null },
   kaesten: sicht.kaesten,
   durchgaenge: sicht.durchgaenge,
   schluessel: sicht.schluessel,
   werkzeuge: sicht.werkzeuge,
   streiche: streicheAus(sicht),
+  flitzer: sicht.flitzer,
 });
 const STREICHTAT: Partial<Record<SpielArt, TatArt>> = { schalter: 'auto', teller: 'domino', rohr: 'laser', fernseher: 'fernseher' };
 /** Wie weit es an diesen Schlössern insgesamt ist. */
@@ -94,6 +98,7 @@ export function wasTutTun(sicht: Sicht, ich: MenschSicht): Tat {
     case 'knacken': return tat('knacken', riegelStand(sicht.durchgaenge[wirkung.nr]!), ich.zustand === 'knackt');
     case 'ansetzen': return { ...tat('ansetzen'), werkzeug: werkzeugFuer(wirkung.nr)!, farbe: sicht.durchgaenge[wirkung.nr]!.farbe };
     case 'streich': return tat(STREICHTAT[STREICHE[wirkung.nr]!.spiel]!);
+    case 'einsteigen': case 'aussteigen': return tat(wirkung.art);
     // Durch das Loch, das er selbst gegraben hat, geht es nicht wieder hinauf ins Haus, sondern hinaus.
     case 'hindurch': return tat(untenDrin(ich.y) && !DURCHGAENGE[wirkung.nr]!.hinaus ? 'hinauf' : DURCHGAENGE[wirkung.nr]!.art as Exclude<DurchgangArt, KartonwegArt | 'rohrloch'>);
   }

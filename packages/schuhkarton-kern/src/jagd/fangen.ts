@@ -15,12 +15,14 @@
  * - Geschleudert (`werfen`): Zeigt die Richtung der Hand auf den nahen Schuhkarton, fliegt er über den Rand hinein und zählt dort wie abgelegt (wurfplatz,
  *   landet). Sonst fliegt er auf den nächsten anderen zu, den das Alien sieht, sonst dorthin, wohin die Hand will oder zuletzt lief, bleibt viel länger liegen als
  *   nach einem Faustschlag, wenn er nicht schnell drückt, und reißt im Flug um, wen er streift. Wieder zu packen ist er sofort; was er schon gezappelt hat, behält er dabei.
+ * - Sitzt er im Flitzer (flitzer.ts), fliegt der mit; nur in den Schuhkarton kippt sie den Menschen allein. Den leeren Flitzer schleudert sie genauso.
  * Schreibt dabei auch: ort, Welt.schluessel.noetig.
  * Meldet: entwischt (mit Grund), imKarton, behalten, geschleudert, geworfen. Zahlen: TRAGEN, WURF, KNACKEN.leitung, KARTONWERTE.leben, JE_ZAHL. Orte: KARTONMITTE.
  */
 import { laesstLos, pause } from './alien-hand.js';
 import { GRUND, INNEN, KARTON, KARTONMITTE, PAPPE, bisKarton, drinnen, freieSicht, imKarton, inWand, istFrei, klemme } from './arena.js';
 import { fallenLassen, rappleAuf } from './bewegung.js';
+import { abwurfplatz, schickeLos } from './flitzer.js';
 import { neuerWeg } from './karton.js';
 import { laesstSichUmwerfen } from './schlag.js';
 import { istWeg, siehtMensch } from './sicht.js';
@@ -38,8 +40,8 @@ const EPS = 1e-9;
  * Die nächste Stelle auf dieser Höhe, an der eine Figur fällt, ohne in etwas zu stecken, in Ringen um `ort`, zuerst zur Mitte des Hauses hin.
  * Nie auf der anderen Seite der Außenwand. `fest`: woran man gerade stößt.
  */
-export function freieStelle(fest: readonly Flaeche[], ort: Punkt3): Punkt3 {
-  const r = MENSCH.radius, im = drinnen(ort), rand = im ? INNEN : GRUND;
+export function freieStelle(fest: readonly Flaeche[], ort: Punkt3, r: number = MENSCH.radius): Punkt3 {
+  const im = drinnen(ort), rand = im ? INNEN : GRUND;
   const x = klemme(ort.x, rand.x0 + r, rand.x1 - r), z = klemme(ort.z, rand.z0 + r, rand.z1 - r);
   const vorn = Math.atan2((INNEN.x0 + INNEN.x1) / 2 - x, (INNEN.z0 + INNEN.z1) / 2 - z);
   for (let weit = 0; weit <= rand.x1 - rand.x0; weit += r) {
@@ -48,7 +50,7 @@ export function freieStelle(fest: readonly Flaeche[], ort: Punkt3): Punkt3 {
     for (let i = 0; i < plaetze; i++) {
       const seite = i % 2 ? (i + 1) / 2 : -i / 2, winkel = vorn + (seite * 2 * Math.PI) / plaetze;
       const p = { x: x + Math.sin(winkel) * weit, y: ort.y, z: z + Math.cos(winkel) * weit };
-      if (drinnen(p) === im && istFrei(p.x, p.y, p.z, fest)) return p;
+      if (drinnen(p) === im && istFrei(p.x, p.y, p.z, fest, r)) return p;
     }
   }
   return { x, y: ort.y, z };
@@ -102,32 +104,42 @@ export const fangen: RegelteilFabrik = () => {
   }
 
   function wirf(k: Kontext): boolean {
-    const { welt } = k, a = welt.alien, t = a.traegt, f = t && menschVon(welt, t.id);
+    const { welt } = k, a = welt.alien, t = a.traegt, f = (t && menschVon(welt, t.id)) ?? null, auto = a.flitzer && welt.flitzer, seit = (t ?? a.flitzer)?.seit;
     // Mitten in der Wand steckte er darin fest.
-    if (!f || griff?.seit !== t.seit || welt.zeit - t.seit < WURF.fruehestens - EPS || inWand(a.hand) || istWeg(welt)) return false;
-    haengeAnHand(welt, f);
-    Object.assign(f, freieStelle(k.fest, f));
-    f.y += WURF.ab;
-    const zx = a.handZiel.x - f.x, zz = a.handZiel.z - f.z, zl = Math.hypot(zx, zz), will = zl > 0.3 ? { x: zx / zl, z: zz / zl } : gelaufen, platz = wurfplatz(f, will);
-    const weitweg = (m: Mensch): number => Math.hypot(m.x - f.x, m.z - f.z);
+    if (seit === undefined || (t && (!f || griff?.seit !== t.seit)) || welt.zeit - seit < WURF.fruehestens - EPS || inWand(a.hand) || istWeg(welt)) return false;
+    if (f) haengeAnHand(welt, f);
+    const von = auto ? abwurfplatz(k) : freieStelle(k.fest, f!);
+    von.y += WURF.ab;
+    const zx = a.handZiel.x - von.x, zz = a.handZiel.z - von.z, zl = Math.hypot(zx, zz), will = zl > 0.3 ? { x: zx / zl, z: zz / zl } : gelaufen, platz = f && wurfplatz(von, will);
+    const weitweg = (m: Mensch): number => Math.hypot(m.x - von.x, m.z - von.z);
     // Wer auf den Schuhkarton zugeht, meint ihn, auch wenn daneben jemand läuft.
-    const ziel = platz ? undefined : welt.menschen.filter((m) => m.id !== f.id && laesstSichUmwerfen(welt, m) && !m.verdeckt && weitweg(m) <= WURF.weite && siehtMensch(welt, m) && freieSicht(f, m)).sort((m, n) => weitweg(m) - weitweg(n))[0];
+    const ziel = platz ? undefined : welt.menschen.filter((m) => m !== f && laesstSichUmwerfen(welt, m) && !m.verdeckt && weitweg(m) <= WURF.weite && siehtMensch(welt, m) && freieSicht(von, m)).sort((m, n) => weitweg(m) - weitweg(n))[0];
     // Ohne Ziel dorthin, wohin die Hand gerade will, und steht sie still, dorthin, wohin sie zuletzt lief.
-    const hier = platz ?? ziel, dx = hier ? hier.x - f.x : 0, dz = hier ? hier.z - f.z : 0, l = Math.hypot(dx, dz), hin = l > 0.3 ? { x: dx / l, z: dz / l } : will;
-    const hoeher = f.y - (ziel?.y ?? 0), dauer = (WURF.hoch + Math.sqrt(Math.max(0, WURF.hoch ** 2 + 2 * MENSCH.schwerkraft * hoeher))) / MENSCH.schwerkraft;
+    const hier = platz ?? ziel, dx = hier ? hier.x - von.x : 0, dz = hier ? hier.z - von.z : 0, l = Math.hypot(dx, dz), hin = l > 0.3 ? { x: dx / l, z: dz / l } : will;
+    const hoeher = von.y - (ziel?.y ?? 0), dauer = (WURF.hoch + Math.sqrt(Math.max(0, WURF.hoch ** 2 + 2 * MENSCH.schwerkraft * hoeher))) / MENSCH.schwerkraft;
     const tempo = ziel ? klemme(l / dauer, WURF.langsamstens, WURF.schnellstens) : WURF.tempo;
-    schleudere(f, platz ? schwungHinein(f, platz) : { x: hin.x * tempo, y: WURF.hoch, z: hin.z * tempo }, WURF.liegen);
-    f.aufrappeln = { rest: WURF.liegen - WURF.aufrappeln.schnellstens, um: 0 };
-    f.winkel = Math.atan2(hin.x, hin.z);
-    a.traegt = null;
+    const schwung = platz ? schwungHinein(von, platz) : { x: hin.x * tempo, y: WURF.hoch, z: hin.z * tempo }, winkel = Math.atan2(hin.x, hin.z);
+    if (f) {
+      Object.assign(f, von);
+      schleudere(f, schwung, WURF.liegen);
+      f.aufrappeln = { rest: WURF.liegen - WURF.aufrappeln.schnellstens, um: 0 };
+      f.winkel = winkel;
+      a.traegt = null;
+      griff = null;
+      wurf = { id: f.id, um: welt.zeit, getroffen: new Set() };
+      k.melde({ art: 'geschleudert', mensch: f.id, ...von });
+    }
+    if (auto && !platz) {
+      a.flitzer = null;
+      schickeLos(auto, von, schwung, winkel);
+      if (f) f.fahrt = { tempo: 0 };
+      k.melde({ art: 'flitzerWurf', mensch: f?.id ?? null, ...von });
+    }
     a.ablage = null;
     a.wurf = { ...hin, seit: welt.zeit };
     a.griffPause = Math.max(a.griffPause, pause(welt, WURF.pause));
     // Geworfen und geschlagen wird mit demselben Knopf: Ein Doppeltipp soll nicht beides tun.
     a.schlagPause = Math.max(a.schlagPause, WURF.pause);
-    griff = null;
-    wurf = { id: f.id, um: welt.zeit, getroffen: new Set() };
-    k.melde({ art: 'geschleudert', mensch: f.id, x: f.x, y: f.y, z: f.z });
     return true;
   }
 

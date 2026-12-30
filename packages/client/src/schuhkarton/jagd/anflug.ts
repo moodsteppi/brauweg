@@ -11,7 +11,7 @@ import type { PflichtStufe, Punkt, Punkt3, SpielArt } from '@brauweg/schuhkarton
 import { klemme } from '@brauweg/schuhkarton-kern/jagd/arena';
 
 import { kurz, richtungAus, type Kameralage } from './kamera';
-import { endlage, istHoch, spaet as spaetFuer, werklage } from './werkfeld/lage';
+import { bogenZu, endlage, istHoch, werklage, type Bogen } from './werkfeld/lage';
 
 export const FLUG = {
   /** Sekunden hin, gezählt ab dem Beginn von `geht`. Danach bleibt bis `weg` ein Augenblick, in dem man sieht, was kaputt ist. */
@@ -37,10 +37,10 @@ const mische = (a: number, b: number, t: number): number => a + (b - a) * t;
 /** Gleich viel näher je Schritt, statt gleich viele Meter: Sonst schösse sie am Ende auf den Gegenstand zu. */
 const mischeMal = (a: number, b: number, t: number): number => a * (b / a) ** t;
 /**
- * Sie schaut früh hin (HIN), dreht sich und kommt heran (HERAN), solange sie noch hoch über Mauern und Schränken ist, erst noch etwas steiler von oben
- * (BUCKEL, höchstens STEIL), und senkt sich zuletzt (SPAET) im Bogen davor hinunter. Bei 1 ginge alles gleichzeitig, und sie flöge schräg durch die Mauer.
+ * Sie schaut früh hin (hin), dreht sich (dreht) und kommt heran (heran), solange sie noch hoch über Mauern und Schränken ist, erst noch etwas steiler von oben
+ * (buckel, höchstens steil), und senkt sich zuletzt (spaet) im Bogen davor hinunter. Bei 1 ginge alles gleichzeitig, und sie flöge schräg durch die Mauer.
  */
-const HIN = 2.4, HERAN = 1.9, SPAET = 2, STEIL = 1.28, BUCKEL = 0.8;
+const SONST: Bogen = { hin: 2.4, heran: 1.9, dreht: 1.9, spaet: 2, steil: 1.28, buckel: 0.8 };
 const frueh = (s: number, wie: number): number => 1 - (1 - s) ** wie;
 
 /** Wo ein Punkt im Bild ist: `quer` nach rechts und `hoch` nach oben, von der Mitte an gerechnet und in Längen je Meter Tiefe. */
@@ -60,9 +60,9 @@ function blickAuf(ort: Punkt3, p: Punkt3, quer: number, hoch: number): { gier: n
  * wandert. Folgte der Blick nur dem Bogen, rutschte er beim Näherkommen erst einmal zum Rand hinaus.
  */
 export function flug(spielkamera: Kameralage, spiel: SpielArt, seiten: number, t: number): Kameralage {
-  const ende = endlage(spiel, seiten), ziel = flugziel(spiel, seiten), spaet = spaetFuer(spiel) ?? SPAET, s = weich(t), nah = frueh(s, HERAN), a = spielkamera, r = richtungAus(a.gier, a.neigung), weitA = Math.max(1, (a.ort.y - ziel.y) / Math.max(0.2, -r.y)), weitB = Math.hypot(ende.ort.x - ziel.x, ende.ort.y - ziel.y, ende.ort.z - ziel.z);
-  const gier = a.gier + kurz(ende.gier - a.gier) * nah, neigung = mische(a.neigung, ende.neigung, s ** spaet) + BUCKEL * Math.max(0, STEIL - a.neigung) * Math.sin(Math.PI * s), weit = mischeMal(weitA, weitB, nah), b = richtungAus(gier, neigung);
-  const ort = (k: 'x' | 'y' | 'z'): number => mische(a.ort[k] + r[k] * weitA, ziel[k], frueh(s, HIN)) - b[k] * weit;
+  const ende = endlage(spiel, seiten), ziel = flugziel(spiel, seiten), { hin, heran, dreht, spaet, steil, buckel } = { ...SONST, ...bogenZu(spiel) }, s = weich(t), nah = frueh(s, heran), a = spielkamera, r = richtungAus(a.gier, a.neigung), weitA = Math.max(1, (a.ort.y - ziel.y) / Math.max(0.2, -r.y)), weitB = Math.hypot(ende.ort.x - ziel.x, ende.ort.y - ziel.y, ende.ort.z - ziel.z);
+  const gier = a.gier + kurz(ende.gier - a.gier) * frueh(s, dreht), neigung = mische(a.neigung, ende.neigung, s ** spaet) + buckel * Math.max(0, steil - a.neigung) * Math.sin(Math.PI * s), weit = mischeMal(weitA, weitB, nah), b = richtungAus(gier, neigung);
+  const ort = (k: 'x' | 'y' | 'z'): number => mische(a.ort[k] + r[k] * weitA, ziel[k], frueh(s, hin)) - b[k] * weit;
   const o = { x: ort('x'), y: ort('y'), z: ort('z') }, enge = Math.tan((a.oeffnung / 2) * GRAD), offen = mischeMal(enge, Math.tan((ende.oeffnung / 2) * GRAD), s), da = imBlick(a, ziel), noch = ((1 - s) ** 2 * offen) / enge;
   return { ort: o, ...blickAuf(o, ziel, da.quer * noch, da.hoch * noch), oeffnung: (2 * Math.atan(offen)) / GRAD };
 }

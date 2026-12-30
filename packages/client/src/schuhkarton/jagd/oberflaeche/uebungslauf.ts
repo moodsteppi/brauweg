@@ -89,6 +89,8 @@ export class Uebungsrunde {
   /** `ab`: Für Proben beginnt es gleich mit dieser Aufgabe, gezählt ab 0. */
   constructor(readonly rolle: Rolle, skin?: SkinId, ab = 0) {
     this.runde = new Runde({ startwert: 7, sitze: [{ rolle: 'alien', name: 'Alien', bot: false }, { rolle: 'mensch', name: 'Mensch', bot: false, ...(skin === undefined ? {} : { skin }) }] });
+    // Der Flitzer steht jede Runde woanders: Hier läge er nur im Weg.
+    this.runde.welt.flitzer = null;
     this.sitz = rolle === 'alien' ? 0 : 1;
     this.stelleAuf();
     this.gezeigt = this.gelesen = this.runde.letztesEreignis;

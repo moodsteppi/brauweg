@@ -5,8 +5,9 @@
  * Wer die Figur dabei bewegt, ist immer die Szene. Was hier von Hand gehalten wird (die Kante), richtet sich nach der
  * gemessenen Bewegung (`hoch`, `vor`) und bleibt deshalb im Raum stehen.
  */
-import { SCHLUPF } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { FLITZER, SCHLUPF } from '@brauweg/schuhkarton-kern/jagd/werte';
 
+import { LENKRAD } from '../../jagd/modelle/flitzer';
 import { KLOPFEN, klopfzeit } from '../../jagd/modelle/glaslage';
 import type { Koerperbau } from './figuren';
 import { GANGARTEN } from './gang';
@@ -345,6 +346,36 @@ function sitzt(p: Pose, l: Lauf): void {
   lege(p, { auge: 0.85 - seufzt * 0.6, lid: -0.8, blickX: schaut * 0.6, blickY: -0.35, zorn: -1, braue: 0.5, mundBreit: 0.6, mundBogen: -0.75, mundAuf: seufzt * 0.3 });
 }
 
+/** Auf dem Polster, die Füße auf den Pedalen. Alles, was im Flitzer geschieht, beginnt so. */
+function imSitz(p: Pose, l: Lauf): void {
+  lege(p, { beckenY: 0.32, beckenZ: -0.12, kipp: -0.05 });
+  p.stauch += atem(l) * 0.008;
+  fuesse(p, { x: 1.05, y: 0.1, z: 0.9, kipp: -0.45, dreh: 0.12, knie: 0.25 });
+}
+/** Am Steuer: vorgebeugt, je schneller, desto mehr, und es rüttelt an ihr. */
+function faehrt(p: Pose, l: Lauf): void {
+  const flott = klemme(l.tempo / FLITZER.tempo, 0, 1), rumpelt = Math.sin(l.zeit * 47) * flott, schaut = welle(l.t * 0.21) * (1 - flott);
+  imSitz(p, l);
+  p.beuge += 0.1 + flott * 0.2;
+  p.stauch += rumpelt * 0.012;
+  p.kopfNick += -0.06 - flott * 0.12 + rumpelt * 0.02;
+  p.kopfGier += schaut * 0.5;
+  for (const [s, g] of [['L', 1], ['R', -1]] as const) fasseAn(p, s, l.bau, LENKRAD.r * 0.95, LENKRAD.y + 0.02 + g * 0.01 * rumpelt, LENKRAD.z, { ell: 0.55, auf: 0.15 });
+  lege(p, { auge: 1.05 + flott * 0.15, blickX: schaut * 0.6, braue: 0.25 + flott * 0.35, zorn: flott * 0.5, mundBreit: 0.9 + flott * 0.25, mundBogen: 0.75, mundAuf: 0.08 + flott * 0.34 });
+}
+/** Das ganze Auto hängt in der Hand, und sie sitzt noch darin: Sie wirft die Arme hoch und strampelt. */
+function haengtImAuto(p: Pose, l: Lauf): void {
+  const w = l.t * 3.1, a = welle(w), b = welle(w + 0.25);
+  imSitz(p, l);
+  p.beuge += 0.1 + b * 0.12;
+  p.brustGier += b * 0.32;
+  p.kopfRoll -= a * 0.18;
+  p.kopfNick -= 0.2;
+  hand(p, 'L', { x: 0.7, y: 0.45 + a * 0.4, z: 0.3 + b * 0.35, ell: 0.8, auf: 0.5 });
+  hand(p, 'R', { x: 0.7, y: 0.45 - a * 0.4, z: 0.3 - b * 0.35, ell: 0.8, auf: 0.5 });
+  lege(p, { auge: 1.35, blickY: 0.7, braue: 1, zorn: -0.9, mundBreit: 0.9, mundBogen: -0.3, mundAuf: 0.6 + b * 0.15 });
+}
+
 /** Schlüssel sind die Namen, die auch der Kern der Fangjagd verwendet. */
 export const JAGDZUSTAENDE = {
   springt: { haltung: springt, haerte: 26, luft: true },
@@ -366,6 +397,9 @@ export const JAGDZUSTAENDE = {
   quetscht: { haltung: quetscht, haerte: 18, haengt: true },
   kriecht: { haltung: kriecht, haerte: 18, haengt: true },
   knackt: { haltung: knackt, haerte: 17 },
+  // Was mit dem Auto geschieht, spielt das Auto; sie federt darin nicht noch einmal für sich.
+  faehrt: { haltung: faehrt, haerte: 18, haengt: true },
+  haengt_im_auto: { haltung: haengtImAuto, haerte: 18, haengt: true },
   ...SABOTAGEHALTUNGEN,
   // Nur im Bild: Für den Kern ist, wer im Glas sitzt, nicht mehr da.
   im_glas: { haltung: imGlas, haerte: 14, haengt: true },

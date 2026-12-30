@@ -99,6 +99,8 @@ const GEMISCHT: Partial<Record<Klangname, Mischung>> = {
   fernseher_an: (_, nimm) => [
     nimm('strom_knistert', { laut: 0.5, tempo: 1.9, filter: { art: 'highpass', q: 0.7, bahn: [[0, 900], [0.6, 900]] } }), ...VORSPANN.slice(0, 2).map(([midi, ab, dauer]) => blaeser(midi, 0.42 + ab, dauer, 0.7)),
   ],
+  // Dasselbe Blechspielzeug wie im Film, nur größer: also langsamer und tiefer.
+  flitzer_faehrt: (_, nimm) => [nimm('auto_faehrt', { streu: IM_TAKT })],
   // Es stampft auf und reibt sich die Hände.
   alien_da: (_, nimm) => [nimm('alien_schritt'), nimm('versteck_stoff', { ab: 0.24, laut: 0.5, tempo: 0.9 })],
   // Die eigenen Füße: dieselben Tritte, dumpf wie durch den eigenen Körper.

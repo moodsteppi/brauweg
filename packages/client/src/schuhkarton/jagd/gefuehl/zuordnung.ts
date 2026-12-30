@@ -60,6 +60,14 @@ export const ZUORDNUNG: Tafel = {
   dingHin: (e, u) => (u.rolle === 'alien' ? g(2, dumpf(45, 0.5)) : nah(u.weit(e), 1, 12, (k) => g(2, dumpf(30 + 40 * k, 0.2 + 0.5 * k)))),
   dingWeg: (e, u) => (u.rolle === 'alien' ? { stumm: 'Die Bewegung der Hand war schon zu spüren.' } : nah(u.weit(e), 1, 8, (k) => g(1, dumpf(30, 0.5 * k)))),
 
+  // -------------------------------------------------------- Der Flitzer
+  einsteigen: (e, u) => (e.mensch === u.ich ? g(2, dumpf(30, 0.5, 40), fein(30, 0.5)) : FREMD),
+  aussteigen: (e, u) => (e.mensch === u.ich ? g(1, fein(20, 0.4)) : FREMD),
+  rumms: (e, u) => { const k = Math.min(1, e.wucht / 8); return e.mensch === u.ich ? g(3, dumpf(40 + 70 * k, 0.4 + 0.6 * k, 30), dumpf(35, 0.5 * k)) : nah(u.weit(e), 2, 9, (n) => g(1, dumpf(30, 0.5 * k * n))); },
+  flitzerHoch: (e, u) => (e.mensch !== null ? { stumm: 'Dass sie jemanden hat, war schon zu spüren.' } : u.rolle === 'alien' ? g(1, dumpf(35, 0.45)) : nah(u.weit(e), 1, 8, (k) => g(1, dumpf(30, 0.4 * k)))),
+  flitzerWurf: (e, u) => (e.mensch !== null ? { stumm: 'Wer darin sitzt, wird mit geschleudert, und das war schon zu spüren.' } : u.rolle === 'alien' ? g(3, dumpf(65, 0.75)) : FREMD),
+  flitzerKracht: (e, u) => (e.mensch === u.ich ? g(3, dumpf(130, 1, 40), dumpf(60, 0.6)) : u.rolle === 'alien' ? g(2, dumpf(60, 0.6)) : nah(u.weit(e), 2, 12, (k) => g(2, dumpf(30 + 40 * k, 0.2 + 0.5 * k)))),
+
   // -------------------------------------------------------- Der eigene Weg
   sprung: KNOPF,
   landung: (e, u) => {

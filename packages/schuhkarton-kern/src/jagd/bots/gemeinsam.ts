@@ -5,7 +5,7 @@
  *   Das dauert, und so lange stünde auf dem Server jedes Spiel still. Darum geht es in kurzen Stücken (netzWeiter), und der Server fängt
  *   damit an, bevor jemand spielt; wer es früher braucht, rechnet den Rest am Stück (netz). Was sich bewegt (Tischbeine, Verstecke), rechnet jeder Bot in seiner `Lage` dazu, wenn das Alien etwas umstellt.
  */
-import { ankunft, autoFlaeche, BODEN, DURCHGAENGE, FEST, GRUND, HOCHPLATTEN, MOEBEL, TIEFE, dingBeine, dingFlaeche, festmacher, flaecheUnter, freieSicht, gangDauer, inMauer, istFrei as passt, liegtUeber } from '../arena.js';
+import { ankunft, autoFlaeche, flitzerFlaeche, BODEN, DURCHGAENGE, FEST, GRUND, HOCHPLATTEN, MOEBEL, TIEFE, dingBeine, dingFlaeche, festmacher, flaecheUnter, freieSicht, gangDauer, inMauer, istFrei as passt, liegtUeber, unterkante } from '../arena.js';
 import { menschSchritt, neueLauffigur } from '../bewegung.js';
 import { gedeckt } from '../deckung.js';
 import { HINDERNISSE, imWasser } from '../grund.js';
@@ -224,7 +224,7 @@ export function lagemacher(): (stand: Hausstand) => Lage {
   const festFuer = festmacher();
   let da = '', lage: Lage | null = null;
   return (stand) => {
-    const { dinge, streiche } = stand, auto = autoFlaeche(streiche), jetzt = `${auto[0]?.z ?? ''} ${dinge.map((d) => `${d.lage}${d.x},${d.z}`).join()}`;
+    const { dinge, streiche, flitzer } = stand, auto = [...autoFlaeche(streiche), ...(flitzer?.lage === 'steht' ? [flitzerFlaeche(flitzer)] : [])], jetzt = `${auto.map((a) => `${a.x}:${a.z}`).join()} ${dinge.map((d) => `${d.lage}${d.x},${d.z}`).join()}`;
     if (lage && jetzt === da) return lage;
     da = jetzt;
     const { knoten, zellen } = netz(), zu = new Uint8Array(knoten.length), deckt = immerGedeckt().slice();
@@ -232,7 +232,7 @@ export function lagemacher(): (stand: Hausstand) => Lage {
     const um = (f: Flaeche, rand: number, tu: (k: Knoten) => void): void => {
       for (let i = spalte(f.x - f.b / 2 - rand); i <= spalte(f.x + f.b / 2 + rand); i++) for (let j = zeile(f.z - f.t / 2 - rand); j <= zeile(f.z + f.t / 2 + rand); j++) for (const nr of zellen[i * TIEF + j]!) tu(knoten[nr]!);
     };
-    for (const a of auto) um(a, MENSCH.radius, (k) => { if (Math.abs(k.y) < 0.5 && Math.abs(k.x - a.x) < a.b / 2 + MENSCH.radius && Math.abs(k.z - a.z) < a.t / 2 + MENSCH.radius) zu[k.nr] = 1; });
+    for (const a of auto) um(a, MENSCH.radius, (k) => { if (Math.abs(k.y - unterkante(a)) < 0.5 && Math.abs(k.x - a.x) < a.b / 2 + MENSCH.radius && Math.abs(k.z - a.z) < a.t / 2 + MENSCH.radius) zu[k.nr] = 1; });
     for (const d of dinge) {
       if (d.lage !== 'steht') continue;
       const f = dingFlaeche(d.nr, d);

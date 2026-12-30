@@ -54,7 +54,20 @@ export interface DingStand extends Punkt {
 }
 
 /** Was sich am Haus ändert und wovon abhängt, woran man stößt (festmacher in arena.ts). */
-export interface Hausstand { dinge: readonly DingStand[]; /** Das Aufziehauto (STREICHE in arena.ts) steht erst da, fährt dann los und liegt am Ende an der Wand. */ streiche?: readonly Pick<StreichStand, 'nr' | 'stufe'>[] }
+export interface Hausstand {
+  dinge: readonly DingStand[];
+  /** Das Aufziehauto (STREICHE in arena.ts) steht erst da, fährt dann los und liegt am Ende an der Wand. */
+  streiche?: readonly Pick<StreichStand, 'nr' | 'stufe'>[];
+  /** Nur geparkt steht es im Weg. */
+  flitzer?: (Punkt3 & Pick<Flitzer, 'lage'>) | null;
+}
+/** `steht`: geparkt. `faehrt`: Jemand sitzt darin und lenkt. `hand`: Ein Alien hat es, mit oder ohne Fahrer. `rollt`: Niemand lenkt; es fliegt, rutscht oder rollt aus. */
+export type FlitzerLage = 'steht' | 'faehrt' | 'hand' | 'rollt';
+/**
+ * Das Spielzeugauto, mit dem Menschen fahren (flitzer.ts). Es bewegt sich nach denselben Regeln wie eine Figur, deshalb ist es eine: Solange jemand
+ * lenkt, macht es ihm alles nach, sonst fliegt und rutscht es wie ein Geschleuderter.
+ */
+export interface Flitzer extends Lauffigur { lage: FlitzerLage; /** Wer darin sitzt, auch in der Hand und im Flug. */ fahrer: MenschId | null }
 /**
  * `setztAn`: Er zieht, schiebt oder kurbelt noch und ist so lange gebunden; packt ihn in dieser Zeit jemand, war nichts. `laeuft`: Jetzt macht die Maschine von allein
  * weiter, er ist frei. `vorbei`: Es ist kaputt, und was davon übrig ist, bleibt bis zum Ende der Runde liegen.
@@ -266,6 +279,8 @@ export type MenschZustand =
   | 'knackt'
   // Von der Schockwelle umgeworfen: fliegt, rutscht und liegt, bis `liegt` abgelaufen ist. So lange zählt keine Eingabe.
   | 'geworfen'
+  // Sitzt im Flitzer und lenkt ihn.
+  | 'faehrt'
   // Schreiben Regelteile. Die Bewegung rührt die Figur nicht an, bis der Zustand ein anderer ist. `sabotiert`: am Abzug, am Dominostein, am Schlüssel des Autos.
   | 'zappelt' | 'jubelt' | 'sabotiert';
 
@@ -333,6 +348,8 @@ export interface Lauffigur extends Punkt3 {
   schlupf: Schlupf | null;
   /** In diesem Ding steckt sie; null = in keinem. */
   drin: number | null;
+  /** Sitzt im Flitzer, auch wenn ihn gerade eine Hand hält oder er durch die Luft fliegt. `tempo`: so schnell dreht der Motor ihn gerade, in m/s. */
+  fahrt: { tempo: number } | null;
   /** Vorlauf: Der Sprung ist gewünscht. Nachsicht: Der Boden ist gerade erst weg. */
   sprungWunsch: number;
   nachsicht: number;
@@ -406,6 +423,8 @@ export interface Alien {
   traegt: { id: MenschId; seit: number } | null;
   /** Das Ding in der Hand. Bis es abgestellt ist, fängt sie niemanden. */
   haelt: { nr: number; seit: number } | null;
+  /** Der Flitzer in der Hand. Sitzt jemand darin, steht der zugleich in `traegt`. */
+  flitzer: { seit: number } | null;
   /** Die Faust holt aus; am Ende von `dauer` schlägt sie genau hier ein. */
   schlag: (Punkt3 & { seit: number; dauer: number }) | null;
   /** Restsekunden bis zum nächsten Griff, bis zum nächsten Schlag und bis zum nächsten Horchen. */
@@ -572,6 +591,8 @@ export interface Welt {
   /** Für jeden Ausgang, der diese Runde aufgeht, eines. */
   werkzeuge: WerkzeugStand[];
   dinge: DingStand[];
+  /** null: In dieser Runde gibt es keinen, etwa beim Üben. */
+  flitzer: Flitzer | null;
   /** In der Reihenfolge, in der sie jemand begann. */
   streiche: StreichStand[];
   /** In der Reihenfolge der Schläge. */
@@ -590,7 +611,7 @@ export type MenschAktion =
    * genau ein Takt Weg je Nachricht, bestätigt über Sicht.ich.ack. Ohne `folge` (Bots): gilt bis zur nächsten.
    */
   | { art: 'laufen'; x: number; z: number; springen: boolean; zieht?: boolean; folge?: number }
-  /** Der große Knopf: knacken, hindurch, etwas anstellen. Ein Druck genügt. */
+  /** Der große Knopf: knacken, hindurch, etwas anstellen, in den Flitzer steigen und wieder heraus. Ein Druck genügt. */
   | { art: 'tun' }
   /** Vom Riegel ablassen, ohne einen Schritt zu tun. Ab da ist man still; was geschafft ist, bleibt. */
   | { art: 'lassen' }
@@ -609,7 +630,7 @@ export type AlienAktion =
   | { art: 'greifen'; x: number; z: number }
   /** Mit der Faust auf den Boden, dort, wo die Hand gerade ist. */
   | { art: 'schlag' }
-  /** Wen sie trägt, schleudert sie weg: auf den nächsten anderen, den sie sieht, sonst dorthin, wohin sie gerade will. */
+  /** Wen sie trägt, schleudert sie weg, und den Flitzer auch: auf den nächsten anderen, den sie sieht, sonst dorthin, wohin sie gerade will. */
   | { art: 'werfen' }
   /** Auf den Boden klopfen und lauschen, wer sich verrät. Geht auch mit voller Hand. */
   | { art: 'horchen' }
@@ -687,6 +708,16 @@ export type EreignisInhalt =
   | ({ art: 'geschleudert'; mensch: MenschId } & Punkt3)
   /** Die Schockwelle oder jemand, der angeflogen kommt, wirft ihn um. */
   | ({ art: 'geworfen'; mensch: MenschId } & Punkt3)
+  /** Jemand steigt in den Flitzer oder heraus. */
+  | ({ art: 'einsteigen'; mensch: MenschId } & Punkt3)
+  | ({ art: 'aussteigen'; mensch: MenschId } & Punkt3)
+  /** Der Fahrer ist gegen etwas gefahren und hat dabei so viele m/s verloren. */
+  | ({ art: 'rumms'; mensch: MenschId; wucht: number } & Punkt3)
+  /** Eine Hand hat den Flitzer hochgehoben oder schleudert ihn weg. Wer darin sitzt, ist mit dabei. */
+  | ({ art: 'flitzerHoch'; mensch: MenschId | null } & Punkt3)
+  | ({ art: 'flitzerWurf'; mensch: MenschId | null } & Punkt3)
+  /** Ohne jemanden am Steuer kommt er auf oder prallt irgendwo dagegen. `mensch`: Den wirft es dabei heraus. */
+  | ({ art: 'flitzerKracht'; mensch: MenschId | null; wucht: number } & Punkt3)
   /** Ein Mensch macht sich an einer Sabotage zu schaffen; die `panne` dazu kommt erst mit dem Einschlag (STREICH.ablauf). `stelle`: ihre Nummer in STREICHE. */
   | ({ art: 'streich'; stelle: number; mensch: MenschId } & Punkt3)
   /** Im Haus geht etwas kaputt, und es ist wieder heil. */
@@ -739,6 +770,7 @@ export interface MenschStand { id: MenschId; lage: 'haus' | 'karton' | 'frei' | 
 export interface DurchgangSicht extends Omit<DurchgangStand, 'knackt' | 'entdeckt' | 'zustand'> { zustand: DurchgangZustand | 'unbekannt' }
 export type WerkzeugSicht = Omit<WerkzeugStand, 'gesehen'>;
 export type KastenSicht = Omit<KastenStand, 'knackt'>;
+export type FlitzerSicht = Pick<Flitzer, 'x' | 'y' | 'z' | 'winkel' | 'tempo' | 'lage' | 'fahrer'>;
 export interface StreichSicht extends Omit<StreichStand, 'mensch'> { mensch: MenschId | null }
 /** Das eigene Knackspiel. `ziel`: woran. */
 export interface KnackSicht { ziel: TunZiel; aufgabe: Knackaufgabe; nr: number; gesperrtBis: number }
@@ -782,6 +814,7 @@ export interface AlienSicht {
   anlauf: Alien['anlauf'];
   traegt: Alien['traegt'];
   haelt: Alien['haelt'];
+  flitzer: Alien['flitzer'];
   /** Nur bei der Geste `werfen`: in welche Richtung. */
   wurf?: Punkt;
   schlag: Alien['schlag'];
@@ -814,6 +847,8 @@ export interface Sicht {
   /** Nur, was dieser Sitz davon weiß: die Menschen, was sie gefunden haben, das Alien, was in seinem Licht liegt und was sie schon haben. */
   werkzeuge: WerkzeugSicht[];
   dinge: DingStand[];
+  /** null: Es gibt keinen, oder das Alien sieht ihn gerade nicht. */
+  flitzer: FlitzerSicht | null;
   /** Solange jemand erst ansetzt, erfährt das Alien nur davon, wenn es die Stelle sieht, und wer es war, auch danach nur dann. Was von selbst läuft, hört und sieht jeder. */
   streiche: StreichSicht[];
   /** Wo die Faust einschlug, weiß jeder: Man sieht es noch im Dunkeln. */

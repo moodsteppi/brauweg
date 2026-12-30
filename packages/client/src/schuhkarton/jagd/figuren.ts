@@ -1,5 +1,5 @@
 /** Stellt die Menschen hin: Ort, Haltung, Schatten. Regeln kennt diese Datei keine. */
-import { Group } from 'three';
+import { Group, Vector3, type Matrix4 } from 'three';
 
 import { flaecheUnter } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { verteileSkins } from '@brauweg/schuhkarton-kern/jagd/skins';
@@ -21,11 +21,16 @@ import { ortVon, type Ablaufbild } from './spielablauf';
  */
 export interface Haltungslage {
   zustand: MenschZustand; tempo: number; amBoden: boolean; hoch?: number; rest?: number; schlupf?: Pick<Schlupf, 'ding' | 'raus'> | null; sabotage?: { nr: number; t: number } | null;
+  /** Er sitzt im Flitzer, auch wenn der gerade nicht fährt, sondern in der Hand hängt oder fliegt. */
+  imAuto?: boolean;
 }
+/** Wer im Flitzer sitzt, und wo dessen Sitz im Bild gerade ist. */
+export interface Autositz { mensch: MenschId; ort: Matrix4 }
 const HANDGRIFF: Readonly<Record<number, MenschZustandsname>> = { [AUTO]: 'kurbelt', [DOMINO]: 'schiebt', [LASER]: 'zieht_ab', [FERNSEHER]: 'drueckt' };
 
 /** Welche Haltung das Modell zeigt und wie schnell. */
 export function haltungAus(l: Haltungslage): { name: MenschZustandsname; tempo: number } {
+  if (l.imAuto) return { name: l.zustand === 'faehrt' ? 'faehrt' : 'haengt_im_auto', tempo: l.tempo };
   if (l.zustand === 'zieht_hoch') return { name: 'zieht_hoch', tempo: (l.hoch ?? 0) / KANTE.dauer };
   if (l.zustand === 'geworfen') return l.amBoden ? { name: 'liegt', tempo: l.rest ?? SCHLAG.liegen } : { name: 'fliegt', tempo: l.tempo };
   if (l.zustand === 'sabotiert') return { name: HANDGRIFF[l.sabotage?.nr ?? DOMINO]!, tempo: l.sabotage?.t ?? 0 };
@@ -50,7 +55,12 @@ interface Figur {
   prall: { hin: Punkt; wucht: number; seit: number } | null;
   /** Sekunden seit dem letzten Wölkchen hinter ihr, solange sie rutscht. */
   staubt: number;
+  imAuto: boolean;
+  /** Gerade auf den Sitz gehüpft oder von ihm herunter: von wo, wie lange das dauert und seit wann. In den Regeln ist sie sofort dort. */
+  satz: { von: Vector3; dauer: number; seit: number } | null;
 }
+/** Höchstens so weit (m) ist ein Satz ins Auto oder heraus, so lange (s) dauert er, und so hoch geht er. Fällt einer aus der Hand in den Schuhkarton, dauert es ein wenig länger. */
+const SATZ = { ab: 0.2, weit: 5, nah: 1.8, dauer: 0.28, faellt: 0.42, hoch: 0.42 } as const;
 /** So schnell dreht sich die Figur in die Flugrichtung und nach dem Aufstehen wieder zurück. */
 const DREHRATE = 13;
 /** So weit (m) und so lange (s) federt sie im Bild von einer Wand zurück. In den Regeln fällt sie daran herunter, und dort kommt sie auch wieder an. */
@@ -58,7 +68,7 @@ const ABPRALL = { weit: 0.75, dauer: 0.42 } as const;
 /** Rutscht sie schneller als so viele Meter je Sekunde, staubt es, alle so viele Sekunden ein Wölkchen. */
 const STAUBT = { ab: 1.1, takt: 0.045 } as const;
 /** Was bei einem Neuanfang vergessen ist. */
-const VERGESSEN = { gehalten: false, geworfen: null, dreh: 0, schlupf: null, prall: null, staubt: 0 } as const;
+const VERGESSEN = { gehalten: false, geworfen: null, dreh: 0, schlupf: null, prall: null, staubt: 0, imAuto: false, satz: null } as const;
 const HIER: Punkt = { x: 0, z: 0 };
 
 export class Figuren {
@@ -116,8 +126,8 @@ export class Figuren {
   sterngroesse(mal: number): void { for (const m of this.modelle.values()) m.sterngroesse(mal); }
   gruppeVon(id: number): Group | null { const f = this.liste.get(id as MenschId); return f?.da ? f.modell.gruppe : null; }
 
-  /** `haelt`: Das Alien hat sie in der Hand, dann bestimmt dessen Hand den Ort. `ebene`: Wer selbst im Tunnel oder im Rohr ist, sieht nur, wer auch dort ist. */
-  stelle(b: Ablaufbild, dt: number, haelt: (id: number) => boolean, eigeneZeigen: boolean, fest: readonly Flaeche[], ebene: Ebene = 'oben'): void {
+  /** `haelt`: Das Alien hat sie in der Hand, dann bestimmt dessen Hand den Ort. `sitz`: Diesen bestimmt der Flitzer. `ebene`: Wer selbst im Tunnel oder im Rohr ist, sieht nur, wer auch dort ist. */
+  stelle(b: Ablaufbild, dt: number, haelt: (id: number) => boolean, eigeneZeigen: boolean, fest: readonly Flaeche[], ebene: Ebene = 'oben', sitz: Autositz | null = null): void {
     this.flecken.length = this.rutscher.length = 0;
     this.besetze(b.neu.sitze);
     const zeit = b.von.zeit + (b.bis.zeit - b.von.zeit) * b.t, sabotage = new Map(b.bis.streiche.flatMap((s) => (s.mensch === null || zeit < s.seit ? [] : [[s.mensch, { nr: s.nr, t: zeit - s.seit }] as const])));
@@ -148,32 +158,57 @@ export class Figuren {
 
       if (f.gehalten && !inHand) { gruppe.scale.setScalar(1); gruppe.rotation.set(0, 0, 0); }
       f.gehalten = inHand;
+      const imAuto = !inHand && sitz?.mensch === id;
+      if (f.imAuto !== imAuto) {
+        const weg = imAuto ? this.p.setFromMatrixPosition(sitz!.ort) : this.p.set(o.x, bildhoehe(o.y), o.z), weit = weg.distanceTo(gruppe.position);
+        // Wer hinausgeschleudert wird, fliegt schon von selbst.
+        f.satz = !b.frisch && !inHand && m.zustand !== 'geworfen' && weit > SATZ.ab && weit < SATZ.weit ? { von: gruppe.position.clone(), dauer: weit < SATZ.nah ? SATZ.dauer : SATZ.faellt, seit: 0 } : null;
+        f.imAuto = imAuto;
+        if (!imAuto) gruppe.rotation.set(0, 0, 0);
+      }
       const l = eigen && !eigen.gefuehrt ? eigen.figur : m;
-      const hoch = inHand ? 0 : this.schluepfe(f, l.schlupf, o, dt);
-      if (!inHand) {
+      const hoch = inHand || imAuto ? 0 : this.schluepfe(f, l.schlupf, o, dt);
+      if (imAuto) {
+        f.dreh = 0; f.geworfen = null; f.schlupf = f.prall = null;
+        sitz!.ort.decompose(gruppe.position, gruppe.quaternion, this.p);
+      } else if (!inHand) {
         this.drehe(f, l.zustand === 'geworfen', o.x - gruppe.position.x, o.z - gruppe.position.z, o.winkel, dt);
         const weg = this.federe(f, dt);
         gruppe.position.set(o.x + weg.x, bildhoehe(o.y) + hoch, o.z + weg.z);
         gruppe.rotation.y = o.winkel + f.dreh;
         this.staube(f, l.zustand === 'geworfen' && l.amBoden && gruppe.visible ? l.tempo : 0, dt);
       }
+      const springt = this.springe(f, dt);
 
       // Das Knacken und die Sabotage kennt nur der Server; die Vorhersage steht dabei bloß still.
       const zustand = l !== m && l.zustand === 'steht' && (m.zustand === 'knackt' || m.zustand === 'sabotiert') ? m.zustand : l.zustand;
-      const { name, tempo } = haltungAus({ zustand, tempo: l.tempo, amBoden: l.amBoden, hoch: hochVon(l), rest: l.liegt ?? SCHLAG.liegen - (f.geworfen ?? 0), schlupf: l.schlupf, sabotage: sabotage.get(id) ?? null });
-      f.modell.zustand(name, tempo);
+      const { name, tempo } = haltungAus({ zustand, tempo: l.tempo, amBoden: l.amBoden, hoch: hochVon(l), rest: l.liegt ?? SCHLAG.liegen - (f.geworfen ?? 0), schlupf: l.schlupf, sabotage: sabotage.get(id) ?? null, imAuto });
+      if (springt) f.modell.zustand(springt); else f.modell.zustand(name, tempo);
       f.modell.unangreifbar(m.blinkt);
       // Sich selbst hört man auch, wenn die Kamera die eigene Figur gerade nicht zeigt.
-      this.geht = (gruppe.visible || id === ich) && !inHand ? { x: o.x, y: o.y, z: o.z } : null;
+      this.geht = (gruppe.visible || id === ich) && !inHand && !imAuto ? { x: o.x, y: o.y, z: o.z } : null;
       f.modell.aktualisieren(dt);
       this.geht = null;
 
-      if (gruppe.visible && !inHand && l.gang === null) {
+      if (gruppe.visible && !inHand && !imAuto && l.gang === null) {
         const p = gruppe.position, y = l.amBoden || p.y < -0.5 ? p.y - hoch : flaecheUnter(p.x, p.z, p.y + 0.1, fest)?.y ?? 0;
         // Je höher der Sprung, desto kleiner der Fleck: Daran sieht man, wie weit es hinabgeht.
         this.flecken.push([p.x, y, p.z, 0.8 * Math.max(0.45, 1 - (p.y - y) * 0.16)]);
       }
     }
+  }
+
+  private readonly p = new Vector3();
+  /** Legt über den Ort, an dem sie nach den Regeln schon ist, den Bogen dorthin. Gibt die Haltung dafür zurück; kurz vor dem Ziel gilt wieder die eigene. */
+  private springe(f: Figur, dt: number): MenschZustandsname | null {
+    const s = f.satz, p = f.modell.gruppe.position;
+    if (!s) return null;
+    s.seit += dt;
+    const u = s.seit / s.dauer;
+    if (u >= 1) { f.satz = null; return null; }
+    p.lerpVectors(s.von, this.p.copy(p), u);
+    p.y += SATZ.hoch * 4 * u * (1 - u);
+    return u > 0.6 ? null : s.dauer === SATZ.faellt ? 'faellt' : 'springt';
   }
 
   /** Wie weit sie gerade neben dem steht, was die Regeln sagen, weil sie von einer Wand abprallt. */
