@@ -130,6 +130,7 @@ export const alienHand: RegelteilFabrik = () => {
     if (mensch) {
       loesen(mensch);
       mensch.liegt = 0;
+      mensch.aufrappeln = null;
       mensch.zustand = 'zappelt';
       a.traegt = { id: mensch.id, seit: welt.zeit };
       k.melde({ art: 'gegriffen', mensch: mensch.id, x: mensch.x, y: mensch.y, z: mensch.z });

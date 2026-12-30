@@ -45,6 +45,8 @@ interface Merker {
   /** Bis dahin lässt es ihn in Ruhe; gesetzt, wenn er nach einem Fang aus dem Schuhkarton kommt. */
   schont: Map<MenschId, number>;
   imKarton: Set<MenschId>;
+  /** Den hat es zuletzt geschleudert. Solange er liegt, lässt es ihn liegen und jagt die anderen: Über ihm zu warten, bis die Hand wieder greifen kann, ließe ihm keine Wahl. */
+  warf: MenschId | null;
   ziel: MenschId | null;
   zielSeit: number;
   /** Ab hier hat es sich entschlossen; gedrückt wird nach der Reaktion. */
@@ -180,7 +182,7 @@ export const botAlienMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => ()
   const st: AlienStaerke = ALIENS[staerke];
   const merker = new Map<number, Merker>();
   const neu = (k: BotKontext): Merker => ({
-    gesehen: new Map(), gehoert: null, laerm: null, alarm: false, horchUm: null, spurUm: 0, schont: new Map(), imKarton: new Set(), ziel: null, zielSeit: 0, griffUm: 0, daneben: null, faust: false,
+    gesehen: new Map(), gehoert: null, laerm: null, alarm: false, horchUm: null, spurUm: 0, schont: new Map(), imKarton: new Set(), warf: null, ziel: null, zielSeit: 0, griffUm: 0, daneben: null, faust: false,
     druck: null, abgelegt: false, repariertUm: null, ruheBis: k.zeit + st.reaktion[1], war: RUNDE.map(() => 0), geprueft: new Map(), suche: null, amKartonSeit: null, meidetBis: 0, spiel: null,
   });
 
@@ -211,7 +213,9 @@ export const botAlienMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => ()
   function merke(k: BotKontext, m: Merker, s: Sicht): void {
     const { hand } = s.alien, licht = lichtWeite(s.alien.pannen);
     RUNDE.forEach((p, i) => { if (weit(p, hand) < (p.eng ? DECKUNG.nah : licht * 0.5)) m.war[i] = k.zeit; });
+    if (m.warf !== null && s.menschen.some((f) => f.id === m.warf && f.zustand !== 'geworfen' && f.zustand !== 'zappelt')) m.warf = null;
     for (const f of s.menschen) if (greifbar(f)) m.gesehen.set(f.id, { x: f.x, z: f.z, um: k.zeit });
+    if (m.warf !== null) m.gesehen.delete(m.warf);
     for (const e of s.ereignisse) {
       // Von mehreren Echos geht es dem nächsten nach.
       if (e.art === 'echo' && (!m.gehoert || k.zeit - m.gehoert.um > JAGD.echoFolge || weit(e, hand) < weit(m.gehoert, hand))) m.gehoert = { x: e.x, y: e.y, z: e.z, um: k.zeit };
@@ -236,7 +240,7 @@ export const botAlienMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => ()
   function waehle(k: BotKontext, m: Merker, s: Sicht): MenschSicht | null {
     let bester: MenschSicht | null = null, wert = Infinity;
     for (const f of s.menschen) {
-      if (!greifbar(f) || (m.schont.get(f.id) ?? 0) > k.zeit || (k.zeit < m.meidetBis && amVollenKarton(s, f))) continue;
+      if (!greifbar(f) || f.id === m.warf || (m.schont.get(f.id) ?? 0) > k.zeit || (k.zeit < m.meidetBis && amVollenKarton(s, f))) continue;
       const w = weit(f, s.alien.hand) - (drinnen(f) ? 0 : JAGD.draussen) - (amWerk(f.zustand) ? JAGD.knackt : 0)
         + (m.ziel !== f.id ? 0 : k.zeit - m.zielSeit > JAGD.geduld ? 5 : -1.5);
       if (w < wert) { wert = w; bester = f; }
@@ -335,7 +339,7 @@ export const botAlienMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => ()
 
     if (alien.traegt) {
       const flieht = s.menschen.filter((f) => f.id !== alien.traegt!.id && greifbar(f) && f.zustand !== 'geworfen' && !drinnen(f)).sort((a, b) => weit(a, hand) - weit(b, hand))[0];
-      if (flieht && weit(flieht, hand) < JAGD.wirftBis && k.handeln(sitz, { art: 'werfen' })) { fertig(0); return; }
+      if (flieht && weit(flieht, hand) < JAGD.wirftBis && k.handeln(sitz, { art: 'werfen' })) { m.warf = alien.traegt.id; fertig(0); return; }
       // Über dem Schuhkarton lässt die Hand von allein los.
       fuehre({ x: klemme(hand.x, KARTON.x0 + 1, KARTON.x1 - 1), z: klemme(hand.z, KARTON.z0 + 1, KARTON.z1 - 1) });
       m.druck = { seit: k.zeit, holteAus: true, ding: false };
@@ -343,7 +347,7 @@ export const botAlienMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => ()
     }
     if (alien.haelt) {
       if (m.abgelegt) return;
-      const opfer = s.menschen.filter(greifbar).sort((a, b) => weit(a, hand) - weit(b, hand))[0], w = k.zufall() * 2 * Math.PI;
+      const opfer = s.menschen.filter((f) => greifbar(f) && f.id !== m.warf).sort((a, b) => weit(a, hand) - weit(b, hand))[0], w = k.zufall() * 2 * Math.PI;
       // Saß jemand darunter, tippt es auf ihn: Die Hand stellt das Ding daneben ab und greift gleich nach ihm.
       greife(opfer ?? imHaus({ x: hand.x + Math.sin(w) * JAGD.wegstellen, z: hand.z + Math.cos(w) * JAGD.wegstellen }), !opfer);
       m.abgelegt = true;
@@ -390,7 +394,7 @@ export const botAlienMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => ()
     }
     // Durch die Gartentür hinterher; gegriffen wird erst, wenn die Hand in der Nähe ist.
     if (!drinnen(f) && weit(hand, f) > JAGD.greifnah) { fuehre(f); return; }
-    // Wer am Boden liegt, wird sofort gepackt.
+    // Wen die Faust umwarf, der wird sofort gepackt.
     const liegt = f.zustand === 'geworfen';
     if (!liegt && (k.zeit < m.griffUm || k.zeit < m.ruheBis)) { fuehre(f); return; }
     if (!liegt && m.faust && eigen.schlagPause === 0) {

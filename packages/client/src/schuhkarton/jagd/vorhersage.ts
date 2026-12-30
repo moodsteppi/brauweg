@@ -11,7 +11,7 @@
  *  - Eine Abweichung verschwindet weich. Was davon übrig bleibt, misst `messung`.
  */
 import { amHohenVorbei, DINGE, DINGMASS, festmacher, GRUND, klemme } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { imTakt, menschSchritt, wirdGefuehrt, type Vorfall } from '@brauweg/schuhkarton-kern/jagd/bewegung';
+import { imTakt, lauffigurVon, menschSchritt, rappleAuf, wirdGefuehrt, type Vorfall } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import { auslauf, handTakt, vorlauf, type Handlauf } from '@brauweg/schuhkarton-kern/jagd/handlauf';
 import type { Aktion, AlienSicht, Eingabe, Flaeche, Lauffigur, Punkt, Punkt3, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { ALIEN, DT, SCHLAG, STOERT } from '@brauweg/schuhkarton-kern/jagd/werte';
@@ -64,6 +64,8 @@ export class Vorhersage {
   private readonly fest = festmacher();
   private sicht: Sicht | null = null;
   private offen: Offen[] = [];
+  /** Die Drücke zum Aufstehen, von denen der Server noch nichts weiß: wann sie waren. */
+  private drucke: number[] = [];
   private folge = 0;
   private ack = 0;
   /** Takte, die der Server schon vorgelaufen ist und bei den nächsten Eingaben auslässt. */
@@ -90,10 +92,21 @@ export class Vorhersage {
     return g ? { seit: g.seit + this.rest, folge: g.folge, sitzt: imTakt(g.seit + DT), patzer: g.patzer, spaet: g.spaet } : null;
   }
 
+  /** Ein Druck, mit dem ein Geschleuderter schneller hochkommt. Er gilt hier sofort. `false`: Er zählt nicht, dann braucht ihn auch der Server nicht. */
+  rapple(um: number): boolean {
+    if (!this.jetzt?.aufrappeln) return false;
+    const f = lauffigurVon(this.jetzt);
+    if (!rappleAuf(f, um)) return false;
+    this.jetzt = f;
+    this.drucke.push(um);
+    return true;
+  }
+
   /** Neue Leitung oder neue Runde. Die Nummern zählen weiter: Eine schon benutzte verwürfe der Server als veraltet. */
   neu(): void {
     this.sicht = this.vorher = this.jetzt = this.gezeigt = null;
     this.offen = [];
+    this.drucke = [];
     this.ack = this.rest = this.schuld = this.eile = this.vorrat = 0;
     this.letzteGelesen = NEUTRAL;
     this.fehler = { x: 0, y: 0, z: 0, winkel: 0 };
@@ -113,6 +126,10 @@ export class Vorhersage {
 
     const war = this.jetzt ? this.ort() : null;
     let stand = figur;
+    // Was der Server schon gezählt hat, steckt in seinem Stand. Weiß er nichts vom Aufstehen, ist es vorbei.
+    const kennt = figur.aufrappeln?.um ?? Infinity;
+    this.drucke = this.drucke.filter((um) => um > kennt);
+    if (this.drucke.length > 0) { stand = lauffigurVon(figur); for (const um of this.drucke) rappleAuf(stand, um); }
     // Bei kurzer Leitung ist oft nichts offen; dann liegt der Takt davor beim Server, sonst spränge das Bild einen Takt vor.
     this.vorher = alt?.ich.figur && s.takt === alt.takt + 1 ? alt.ich.figur : stand;
     let aus = this.schuld, letzte = this.letzteGelesen, sprung = false, zug = false;

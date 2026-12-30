@@ -21,7 +21,7 @@ import { ROHRLOECHER, imRohr } from '../rohre.js';
 import { untenDrin } from '../tunnel.js';
 import { alleSchluessel, istVersorgt, streicheAus } from '../tun.js';
 import type { BotKontext, DurchgangZustand, Flaeche, Lauffigur, MenschSicht, Punkt, Punkt3, RegelteilFabrik, Sicht } from '../typen.js';
-import { ALIEN, DT, ERKUNDEN, HORCHEN, MENSCH, TRAGEN } from '../werte.js';
+import { ALIEN, DT, ERKUNDEN, HORCHEN, MENSCH, TRAGEN, WURF } from '../werte.js';
 import { geradeFrei, handlicht, inSpanne, kennung, knotenBei, lagemacher, netz, pflichtVon, sucheWege, weit, wegNach, type Karte, type Knoten, type Lage, type Wegstueck } from './gemeinsam.js';
 import { knackzug, neueKnackhand, type Knackhand } from './knacker.js';
 import { BLICK, FLUCHT, MENSCHEN, STILL, VORHABEN, WEGE, type MenschStaerke, type Staerke } from './werte.js';
@@ -77,6 +77,8 @@ interface Merker {
   welle: { seit: number; haelt: boolean } | null;
   /** In der Hand: der nächste Druck, und für welchen Griff und Takt. */
   zappelt: { seit: number; nr: number; um: number } | null;
+  /** Geschleudert am Boden: Dann drückt er das nächste Mal. */
+  rappelt: number | null;
   versatz: Punkt;
   knack: Knackhand;
   /** An der Hecke und auf der Leiter: Dann kommt der nächste Zug. null, solange er nirgends hängt. */
@@ -90,7 +92,7 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
   const neu = (k: BotKontext): Merker => ({
     gesehenUm: k.zeit, kennt: new Map(), laune: DURCHGAENGE.map(() => k.zufall() * VORHABEN.laune), suchlaune: ABLAGEN.map(() => k.zufall() * VORHABEN.laune), abgesucht: new Set(), kastenLaune: KAESTEN.map(() => k.zufall() * VORHABEN.laune), streichAb: k.zeit + inSpanne(VORHABEN.streich, k.zufall()) / 2, vorhaben: null, weg: [], neuUm: 0, gesuchtUm: -Infinity,
     uebergangSeit: null, hobAb: false, gesperrt: new Map(), gefahr: null, flucht: null, wartetBis: 0, ueberlegtBis: 0,
-    steckt: { x: 0, z: 0, seit: 0, zuletzt: 0 }, springt: false, welle: null, zappelt: null, versatz: { x: 0, z: 0 }, knack: neueKnackhand(), zugUm: null,
+    steckt: { x: 0, z: 0, seit: 0, zuletzt: 0 }, springt: false, welle: null, zappelt: null, rappelt: null, versatz: { x: 0, z: 0 }, knack: neueKnackhand(), zugUm: null,
   });
   const laufe = ({ k, sitz, m, f }: Bild, x: number, z: number, springen = false): void => {
     const haengt = Boolean(f.klettert ?? f.gang?.zug), zieht = haengt && !springen && m.zugUm !== null && k.zeit + DT >= m.zugUm;
@@ -394,7 +396,12 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
       }
       return;
     }
-    // Umgeworfen: Danach liegt er woanders und denkt neu nach.
+    // Umgeworfen: Danach liegt er woanders und denkt neu nach. Wer geschleudert wurde, drückt sich hoch, sobald er begriffen hat, wo er liegt.
+    if (f.aufrappeln && f.amBoden) {
+      const { liegen, aufrappeln: { schnellstens, je } } = WURF, takt = (schnellstens * je) / (liegen - schnellstens);
+      m.rappelt ??= k.zeit + inSpanne(st.reaktion, k.zufall());
+      if (k.zeit >= m.rappelt) { if (k.zufall() < st.zappelt) k.handeln(b.sitz, { art: 'zappeln', um: k.zeit }); m.rappelt += takt; }
+    } else m.rappelt = null;
     if (f.liegt > 0) { verwerfe(m); m.flucht = null; m.gefahr = null; m.neuUm = 0; return; }
     if (f.gang && !m.weg.length) { steh(b); return; }
     if (m.vorhaben && hatGesehen(b, m.vorhaben) && m.uebergangSeit === null) { verwerfe(m); m.neuUm = 0; }

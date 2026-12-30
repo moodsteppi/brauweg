@@ -14,7 +14,7 @@
  */
 import { Group, Vector3 } from 'three';
 
-import { Quetschung, Taumel } from './mensch/aufprall';
+import { Aufrappeln, Quetschung, Taumel } from './mensch/aufprall';
 import { FIGUREN, type FigurNummer } from './mensch/figuren';
 import { Gang } from './mensch/gang';
 import { Koerper, type Guete } from './mensch/koerper';
@@ -59,7 +59,7 @@ const BLINKTAKT = 2.5;
 export function baueMensch({ farbe, guete }: Menschauftrag): Menschfigur {
   const bau = FIGUREN[farbe], gruppe = new Group(), werkstoffe = baueWerkstoffe();
   gruppe.name = `mensch-${farbe}`;
-  const koerper = new Koerper(gruppe, bau, werkstoffe, guete), gang = new Gang(bau), uebergang = new Uebergang(), landung = new Landung(), tritte = new Tritte(), quetschung = new Quetschung(), taumel = new Taumel();
+  const koerper = new Koerper(gruppe, bau, werkstoffe, guete), gang = new Gang(bau), uebergang = new Uebergang(), landung = new Landung(), tritte = new Tritte(), quetschung = new Quetschung(), taumel = new Taumel(), aufrappeln = new Aufrappeln();
   let melde: Trittmelder = () => undefined;
 
   const soll = neuePose(), ablage = neuePose();
@@ -107,7 +107,7 @@ export function baueMensch({ farbe, guete }: Menschauftrag): Menschfigur {
     Object.assign(soll, RUHE);
     const p = gruppe.position, w = gruppe.rotation.y;
     art.haltung(soll, {
-      t, zeit, gang, bau, nummer: farbe, tempo, anfang, wucht,
+      t, zeit, gang, bau, nummer: farbe, tempo, anfang, wucht, muehe: zustand === 'liegt' ? aufrappeln.muehe : 0,
       hoch: p.y - beginn.y, vor: (p.x - beginn.x) * Math.sin(w) + (p.z - beginn.z) * Math.cos(w),
     });
   }
@@ -126,6 +126,7 @@ export function baueMensch({ farbe, guete }: Menschauftrag): Menschfigur {
       if (z === zustand) return;
       const vorher = art, lag = zustand === 'liegt';
       anfang = neu;
+      aufrappeln.beginne(neu);
       zustand = z;
       art = ZUSTAENDE[z];
       t = 0;
@@ -148,6 +149,7 @@ export function baueMensch({ farbe, guete }: Menschauftrag): Menschfigur {
       schritt(dt);
       tritte.schritt(zustand, t, gruppe.position.y - beginn.y, gang, melde);
       blinke(dt);
+      if (zustand === 'liegt') aufrappeln.schritt(tempo, dt);
       haltung();
       const p = uebergang.rechne(soll, dt);
       lege(ablage, p);

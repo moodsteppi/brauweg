@@ -10,7 +10,7 @@ import { JAGD, MENSCHEN, STAERKEN, type Staerke } from '../src/jagd/bots/werte.j
 import type { Runde } from '../src/jagd/runde.js';
 import type { Aktion, Ereignis, Mensch, MenschId, Punkt, Sicht } from '../src/jagd/typen.js';
 import { versetze } from '../src/jagd/welt.js';
-import { ALIEN, DT, SPIELE, WEG, lichtWeite } from '../src/jagd/werte.js';
+import { ALIEN, DT, SPIELE, WEG, WURF, lichtWeite } from '../src/jagd/werte.js';
 import { zufallAus } from '../src/zufall.js';
 import { botsVon, lausche, mit, mitschrift } from './jagd-bots-hilfe.js';
 import { IM_KARTON, handUeber, raeumeAus, repariere, runde, rundeMitAlien, takte, zeige } from './jagd-hilfe.js';
@@ -68,6 +68,32 @@ test('auch unter dem Boden nicht: 60 s lang dieselben Handgriffe, gleich in welc
     assert.ok(tat[0]!.length > 300);
     for (const andere of tat.slice(1)) assert.deepEqual(andere, tat[0]);
   }
+});
+
+test('wen es geschleudert hat, lässt es liegen, bis er wieder steht: Es jagt die anderen und wartet nicht über ihm', () => {
+  let danach = 0;
+  for (const startwert of [2, 5, 9, 14, 23, 31]) {
+    const r = rundeMitAlien(2, startwert), [f, g] = r.welt.menschen as [Mensch, Mensch], { alien } = r.welt, liegt = (): boolean => f.zustand === 'geworfen';
+    // Einen hat es in der Hand, der andere rennt durch den Vorgarten.
+    versetze(f, { x: 24, y: 0, z: -5 }); versetze(g, { x: 30, y: 0, z: -5 });
+    handUeber(r, { x: 24, z: -5 }); f.zustand = 'zappelt'; alien.traegt = { id: f.id, seit: r.welt.zeit - 1 };
+    r.setzeBot(0, true);
+    bis(r, liegt);
+    let darueber = 0, lag = 0;
+    for (; liegt(); lag++) {
+      // Der andere steht nicht mehr in der Nähe, sonst hätte es zu tun.
+      if (lag === 5) versetze(g, { x: 60, y: 0, z: 40 });
+      r.schritt();
+      assert.notEqual(alien.traegt?.id, f.id, `Startwert ${startwert}: gepackt, solange er lag`);
+      if (f.amBoden && weit(alien.hand, f) < 1) darueber++;
+    }
+    assert.ok(Math.abs(lag * DT - WURF.liegen) < 0.2, `${lag * DT} s`);
+    assert.ok(darueber * DT < 1.5, `Startwert ${startwert}: ${darueber * DT} s über ihm`);
+    // Steht er wieder und bleibt da stehen, ist er dran wie jeder andere.
+    for (let i = 0; i < 40 / DT && alien.traegt?.id !== f.id && !alien.pflicht; i++) { r.welt.zeit = Math.min(r.welt.zeit, 200); r.schritt(); }
+    if (alien.traegt?.id === f.id) danach++;
+  }
+  assert.ok(danach > 0, 'danach bekam es ihn nie wieder');
 });
 
 test('nach der Rückkehr fängt es von vorn an: dort, wo es repariert hat, und wen es vorher sah, hat es vergessen', () => {

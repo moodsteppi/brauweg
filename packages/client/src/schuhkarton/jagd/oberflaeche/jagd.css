@@ -140,6 +140,7 @@
 /* Kleines Handy quer: Sonst schöbe sich die Tafel unter die Karte. */
 @media (max-width: 760px) and (orientation: landscape) { .sk .skj-horcht p { max-width: calc(100% - 300px); } .skj-horcht[data-art='finger'] b { font-size: 21px; } }
 @keyframes skj-bebt { to { opacity: 0.45; } }
+@keyframes skj-pocht { from { scale: 1.09; box-shadow: 0 0 0 0 #ffcf2ed0; } to { scale: 1; box-shadow: 0 0 0 20px #ffcf2e00; } }
 @keyframes skj-lockt { to { scale: 1.12; } }
 @keyframes skj-wackelt { from { transform: translateX(-3px) rotate(-0.6deg); } to { transform: translateX(3px) rotate(0.6deg); } }
 
@@ -211,6 +212,14 @@
 .sk .skj-knoepfe .skj-tun[data-tat='zappeln'] { --zug: -16px; width: 132px; height: 132px; margin: 0 28px 28px 0; }
 .sk .skj-tun[data-tat='zappeln'] .skj-bild { width: 54px; height: 54px; }
 .skj-tun[data-tat='zappeln'] b { font-size: 19px; }
+/* Aufstehen: so groß wie Zappeln, denn auch hier liegt man da und tut nichts anderes. Er pocht viermal je Sekunde: So schnell drückt, wer am schnellsten wieder steht. */
+.sk .skj-knoepfe .skj-tun[data-tat='aufstehen'] { width: 132px; height: 132px; margin: 0 24px 24px 0; animation: skj-herein 0.18s ease-out, skj-pocht 0.25s ease-out 0.18s infinite; }
+.sk .skj-tun[data-tat='aufstehen'] .skj-bild { width: 58px; height: 58px; }
+.skj-tun[data-tat='aufstehen'] b { max-width: none; font-size: 17px; }
+.sk .skj-drueckring { inset: -14px; }
+.sk .skj-drueckring circle { stroke-width: 9; }
+.skj-drueckring .skj-ring-stand { stroke-dashoffset: 1; transition-duration: 70ms; }
+.sk .skj-knoepfe .skj-tun[data-tat='aufstehen'][data-voll], .sk .skj-knoepfe .skj-tun[data-tat='aufstehen'][data-voll]:hover:not(:disabled) { background: #8fe06a; animation: none; }
 /* Klettern, Leiter und Zappeln: Der Ring zieht sich zusammen, und im grünen Streifen sitzt der Zug. Der Streifen reicht bis an den Rand des Knopfs, beim Zappeln bis an die Stücke darum herum. */
 .sk .skj-knoepfe .skj-tun[data-tat='ziehen'] { width: 112px; height: 112px; margin-right: 18px; }
 .sk .skj-tun[data-tat='ziehen'] .skj-bild { width: 48px; height: 48px; }

@@ -32,7 +32,7 @@ import { useLage, type Lage, type Spielquelle } from './lage';
 import { verbindePadtasten } from './padtasten';
 import { verbindeTasten, type Tasten } from './tasten';
 import { hinweisSatz } from './texte';
-import { brauchtTakt, hatKnopf } from './tun';
+import { brauchtTakt, brauchtTempo, hatKnopf } from './tun';
 import type { Uebungsziel } from './uebungslauf';
 import { Zeichen } from './Zeichen';
 
@@ -43,7 +43,7 @@ export interface AnzeigeProps {
   knackt?: boolean;
   tu: (a: Aktion) => void;
   springen: (an: boolean) => void;
-  /** An der Hecke ein Stück höher ziehen. */
+  /** An der Hecke ein Stück höher ziehen, in der Hand zappeln, geschleudert sich hochdrücken. */
   onZiehen: () => void;
   /** Alles Weitere gibt es nur beim Alien. Greift dort zu, wo die Hand gerade ist, oder stellt ab, was sie hält. */
   onGreifen: () => void;
@@ -77,6 +77,7 @@ export function Anzeige({ quelle, verbunden, knackt = false, tu, springen, onZie
     if (!mensch || !dabei) return;
     // Sitzt der Druck, spürt man es auch.
     if (brauchtTakt(mensch.tat.art)) { fuehle(quelle.zug()?.sitzt ? 'sitzt' : 'druck'); onZiehen(); return; }
+    if (brauchtTempo(mensch.tat.art)) { fuehle((quelle.gerappelt() ?? 1) < 1 ? 'halten' : 'druck'); onZiehen(); return; }
     if (mensch.tat.art === 'unterwegs') return;
     // Auch „nichts“ geht mit der Taste an den Server: Vielleicht steht man dort schon vor etwas, das dieses Gerät noch nicht sieht.
     if (hatKnopf(mensch.tat.art)) fuehle('halten');
@@ -154,7 +155,7 @@ export function Anzeige({ quelle, verbunden, knackt = false, tu, springen, onZie
           : hinweis && <Hinweiszeile hinweis={hinweis} />}
         {dabei && (mensch.versteckt || mensch.gedeckt) && <p className="skj-versteckt" data-halb={!mensch.versteckt || undefined} role="status"><Versteckbild />{t(mensch.versteckt ? 'schuhkarton.jagd.versteckt' : 'schuhkarton.jagd.gedeckt')}</p>}
         {klickrat && !zeigt && !schaut?.filmt && geraet === 'tasten' && <p className="skj-klickrat"><Symbol art="maus" />{t('schuhkarton.jagd.klickenUmsehen')}</p>}
-        {dabei && !knackt && <MenschKnoepfe mensch={mensch} zug={quelle.zug} onDruck={druck} />}
+        {dabei && !knackt && <MenschKnoepfe mensch={mensch} zug={quelle.zug} gerappelt={quelle.gerappelt} onDruck={druck} />}
         {fliegt && <Zuschauknoepfe lage={fliegt} onHaus={() => schaue('haus')} onFolgen={() => schaue('naechster')} />}
         {jagt && <AlienKnoepfe alien={alien} onGreifen={greifen} onSchlag={schlag} onHorchen={horchen} onUebersicht={uebersicht} />}
         {menue && <Menue rolle={lage.rolle} uebt={!!uebung} vibration={vibration} onVibration={setVibration} onZu={() => setMenue(false)} onVerlassen={onVerlassen} />}

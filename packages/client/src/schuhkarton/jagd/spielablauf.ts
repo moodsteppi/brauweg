@@ -9,7 +9,7 @@ import type {
   Aktion, Eingabe, EreignisSicht, KnackZug, Punkt, Punkt3, Sicht, SpielArt, SpielZug,
 } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { amHohenVorbei, DURCHGAENGE, festmacher, freieSicht, imKarton } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { aufprallVon, type Vorfall } from '@brauweg/schuhkarton-kern/jagd/bewegung';
+import { aufprallVon, gerappelt, type Vorfall } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import { zappeltakt } from '@brauweg/schuhkarton-kern/jagd/tun';
 import { ALIEN, DT, STOERT } from '@brauweg/schuhkarton-kern/jagd/werte';
 
@@ -143,7 +143,7 @@ export class Spielablauf {
   springen(an: boolean): void {
     if (an && !this.gedrueckt) {
       const ich = this.ich();
-      if (ich && ich.zustand === 'zappelt') {
+      if ((ich && ich.zustand === 'zappelt') || this.gerappelt !== null) {
         this.ziehe();
         return;
       }
@@ -152,9 +152,14 @@ export class Spielablauf {
     }
     this.gedrueckt = an;
   }
-  /** Ein Zug im Takt. An der Hecke und auf der Leiter wie ein Sprung bis zum nächsten Takt gemerkt, sonst bewirkt er nichts; in der Hand zappelt er. */
+  /** Ein Zug im Takt. An der Hecke und auf der Leiter wie ein Sprung bis zum nächsten Takt gemerkt, sonst bewirkt er nichts; in der Hand zappelt er, und wer geschleudert daliegt, drückt sich damit hoch. */
   ziehe(): void {
     const t = this.inDerHand();
+    if (!t && this.gerappelt !== null) {
+      const um = this.serverzeit(this.zeit);
+      if (this.vorhersage.rapple(um)) this.senden({ art: 'zappeln', um });
+      return;
+    }
     if (!t) { this.gezogen = true; return; }
     const { nr, druck } = zappeltakt(t.um - t.seit), g = this.griff?.seit === t.seit ? this.griff : { seit: t.seit, takt: -1, gut: false, treffer: 0 };
     if (druck === 'nichts' || nr <= g.takt) return;
@@ -170,6 +175,8 @@ export class Spielablauf {
     const folge = g?.treffer ?? 0, patzer = nr - (folge - (schon === 'gut' ? 1 : 0)) + (schon === 'daneben' ? 1 : 0);
     return { seit: im, folge, sitzt: druck === 'sitzt' && !schon, schon, patzer, spaet: schon !== 'daneben' };
   }
+  /** Geschleudert auf dem Boden: So viel dessen, was sich durch schnelles Drücken sparen lässt, ist schon gespart, 0 bis 1. `null`: Hier hilft kein Drücken. */
+  get gerappelt(): number | null { const f = this.vorhersage.stand; return f && gerappelt(f); }
   /** Seit wann die Hand einen hat, und welche Zeit im letzten Bild galt: Danach zeichnet der Ring, und danach wertet der Server. */
   private inDerHand(): { seit: number; um: number } | null {
     const s = this.sicht, t = s?.alien.traegt;

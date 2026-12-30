@@ -3,7 +3,7 @@
  *   rolle=mensch|alien   menschen=1..5   guete=hoch|niedrig   startwert=<Zahl>
  *   lage=start|karton (weg=0..4, auf=<nr>, winkel=<Bogenmaß>, ax=/az= Ort des Alien)|einwurf|wohn|kueche|schlaf|flur|tuer|garten|hindernis|tor|ausbruch|tunnel|tunnellang|tunnelhorchen|loch|tisch|busch|schnee|farbe|kasten|klappe|fenster|luke|gitter|kriechen|mauseloch|oben (nr=)|
  *        schrank (spalte=0..5, reihe=0..2, winkel=, ax=/az=)|rohreingang (nr=0..7, weit=, hinein=1)|rohr (x=, z=, winkel=, horcht=1)|ort (x=, y=, z=, winkel=, ax=/az=)|
- *        hand (gx=/gz= wohin es greift)|heben|wehen|schlag|geist|liegt|versteck (art=, nr=, quer=1)|truemmer|dunkel|rauch|kommt|weit|voll|pflicht (spiel=<SpielArt>)|horchen|spuren   stellt eine
+ *        hand (gx=/gz= wohin es greift)|heben|wehen|schlag|wurf (tippt=<Drücke je Sekunde>, fremd=1)|geist|liegt|versteck (art=, nr=, quer=1)|truemmer|dunkel|rauch|kommt|weit|voll|pflicht (spiel=<SpielArt>)|horchen|spuren   stellt eine
  *        Szene, dazu ausgang (art=klappe|fenster|luke|gitter|mauerloch|oberlicht|abfluss stand=frage|nichts|gefunden|bereit|offen und farbe=0|1|2), hinaus (art=…), werkzeuge, klettern|krach|streich|station|davor|raus|selbstraus (nach=<Sekunden>) (nr=<Zahl> wählt Krachmacher oder Streich, bei davor auch spiel=<SpielArt>, und dx=, dz=, wie weit die Hand daneben ist),
  *        hindurch (nr=<Durchgang> oder kartonweg=0..4, rueck=1); `weit` ist die Übersicht des Alien, `voll` ein Mensch in der Hand und alles offen (die teuersten Bilder sind `wohn` für die Menschen und `weit` fürs Alien), bei `horchen` klopft es alle vier Sekunden
  *   skin=0..5            Figur des ersten Menschen
@@ -226,6 +226,27 @@ const LAGEN: Record<string, () => (() => void) | void> = {
     return alle(4, (nr) => { const ziel = [{ x: 16, z: 40 }, { x: 15.8, z: 38.4 }, { x: 14.8, z: 41.6 }, { x: 12, z: 38.6 }][nr % 4]!; Object.assign(welt.alien.hand, ziel); handUeber(ziel.x, ziel.z); runde.handeln(0, { art: 'schlag' }); });
   },
   liegt: () => { istDa(16, 40); setze(0, 18, 0, 40.4, -1.2); return () => { const m = welt.menschen[0]!; if (m.liegt < 0.4) wirfUm(m, { x: 16, z: 40 }, 0.6); }; },
+  // Es schleudert ihn quer durch den Flur, vier Sekunden nach dem Anfang und dann alle elf. `tippt`: So oft je Sekunde drückt er, um wieder hochzukommen; `fremd=1`: Es schleudert einen anderen, und der reißt einen mit um.
+  wurf: () => {
+    const wer = wahl.get('fremd') === '1' ? 1 : 0, m = welt.menschen[wer]!, a = welt.alien, tippt = zahl('tippt', 0);
+    let packt = welt.zeit + 3, wirft = Infinity, druck = 0;
+    istDa(46, 16); setze(wer, 46, 0, 16); if (wer) setze(0, 50, 0, 7, -0.4);
+    return () => {
+      if (welt.zeit >= packt) {
+        packt += 11; wirft = welt.zeit + 1;
+        Object.assign(a, { traegt: { id: m.id, seit: welt.zeit } }); Object.assign(a.hand, { x: 46, z: 16 }); handUeber(46, 16); m.zustand = 'zappelt';
+      }
+      // Es wirft dorthin, wohin die Hand will.
+      if (welt.zeit >= wirft - 0.4) handUeber(46, 8);
+      if (welt.zeit >= wirft) { wirft = Infinity; bereit(); runde.handeln(0, { art: 'werfen' }); }
+      // Er liegt da, und das Alien sieht ihm zu.
+      if (rolle === 'alien' && m.aufrappeln && m.y < 0.1) handUeber(m.x + 3, m.z + 4);
+      if (!tippt || !m.aufrappeln || welt.zeit < druck) return;
+      druck = welt.zeit + 1 / tippt;
+      // Die eigene Figur drückt über das Gerät, damit Knopf und Ring mitgehen.
+      if (rolle === 'mensch' && !wer) ablauf.ziehe(); else runde.handeln(m.sitz, { art: 'zappeln', um: welt.zeit });
+    };
+  },
   // So sieht das Wohnzimmer nach einer Weile aus.
   truemmer: () => {
     istDa(26, 38);

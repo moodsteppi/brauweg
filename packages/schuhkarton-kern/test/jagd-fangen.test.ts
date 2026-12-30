@@ -2,14 +2,16 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DINGE, DURCHGAENGE, gangDauer, imKarton, istFrei, KARTON, KARTONWEGE, LEITER, MOEBEL, raumBei, type Ding } from '../src/jagd/arena.js';
 import { GARTENTORE, GRUND, torBei, tormitte } from '../src/jagd/grund.js';
-import type { Runde } from '../src/jagd/runde.js';
+import { Runde } from '../src/jagd/runde.js';
 import type { EreignisInhalt, EreignisSicht, Kontext, Mensch, Menschenzahl, MenschId } from '../src/jagd/typen.js';
-import { imGarten, loesen, versetze } from '../src/jagd/welt.js';
+import { imGarten, loesen, versetze, wirfUm } from '../src/jagd/welt.js';
 import { zappeltakt } from '../src/jagd/tun.js';
 import { ALIEN, DT, GARTENWERTE, JE_ZAHL, KARTONWERTE, KNACKEN, MENSCH, RUNDE, SCHLAG, TAKT, TRAGEN, WURF } from '../src/jagd/werte.js';
 import { TITEL, type Auszeichnung } from '../src/jagd/wertung.js';
 import { zufallAus } from '../src/zufall.js';
+import { STAERKEN, type Staerke } from '../src/jagd/bots/werte.js';
 import { knackzug, neueKnackhand } from '../src/jagd/bots/knacker.js';
+import { mit } from './jagd-bots-hilfe.js';
 import { GEUEBT, IM_KARTON, gemeldet, greife, handUeber, knackSicht, knackeBis, raeumeAus, ruesteAus, rundeMitAlien, takte } from './jagd-hilfe.js';
 
 // ---------------------------------------------------------------- Handgriffe
@@ -300,6 +302,88 @@ beide('wie hart er aufkommt, steht in der Meldung: am Boden einmal, an einer Wan
   const [wand, boden, mehr] = fliege(0, -8);
   assert.ok(wand?.wand && wand.wand.z > 0.95 && wand.wucht! > WURF.tempo - 1 && wand.y > 0.5, JSON.stringify(wand));
   assert.ok(boden && !boden.wand && boden.wucht! < frei[0]!.wucht! && !mehr);
+});
+
+/** Schleudert ihn und zählt, wie lange er liegt, während er `jeSekunde` Mal drückt, gleichmäßig und nach der Uhr seines Geräts. */
+function liegezeit(jeSekunde: number, dazu: (r: Runde, f: Mensch, lag: number) => void = () => undefined): number {
+  const { r, f } = haelt(1);
+  assert.ok(wirf(r));
+  const ab = r.welt.zeit;
+  let lag = 0, naechster = jeSekunde > 0 ? ab + 1e-6 : Infinity;
+  while (f.zustand === 'geworfen' && lag < 20) {
+    for (; naechster <= r.welt.zeit + DT; naechster += 1 / jeSekunde) r.handeln(f.sitz, { art: 'zappeln', um: naechster });
+    dazu(r, f, lag);
+    r.schritt();
+    lag += DT;
+  }
+  return lag;
+}
+beide('wer geschleudert wurde und nichts tut, liegt sieben Sekunden; wer schnell drückt, steht nach vier, und früher geht es nicht', () => {
+  const { schnellstens } = WURF.aufrappeln, fast = (ist: number, soll: number, was: string): void => assert.ok(Math.abs(ist - soll) < DT / 2, `${was}: ${ist} statt ${soll} s`);
+  assert.deepEqual([WURF.liegen, schnellstens], [7, 4]);
+  fast(liegezeit(0), 7, 'nichts tun');
+  for (const jeSekunde of [4, 6, 9, 14, 30, 200]) fast(liegezeit(jeSekunde), 4, `${jeSekunde} je Sekunde`);
+  const halb = liegezeit(2);
+  assert.ok(halb > 4.7 && halb < 5.3, `halb so schnell: ${halb} s`);
+  // Jeder Druck hilft, und zwar gleich viel.
+  const langsam = [0.5, 1, 1.5, 2, 2.5, 3].map((n) => liegezeit(n));
+  assert.ok(langsam.every((d, i) => i === 0 || d < langsam[i - 1]!), langsam.join(' '));
+});
+
+nachVertrag('zwei Drücke auf einmal zählen als einer, was die Leitung bündelt aber jeder für sich, auch wenn die Uhr des Geräts zurückspringt', () => {
+  const drueckt = (...nach: number[]): number => {
+    const { r, f } = haelt(1);
+    assert.ok(wirf(r));
+    takte(r, 20);
+    const vorher = f.liegt;
+    for (const n of nach) r.handeln(f.sitz, { art: 'zappeln', um: r.welt.zeit - 1 + n });
+    return Math.round((vorher - f.liegt) / WURF.aufrappeln.je);
+  };
+  assert.deepEqual([drueckt(0), drueckt(0, 0, 0.05), drueckt(0, 0.2, 0.4, 0.6), drueckt(300, 0.4, 0.42, 0.6)], [1, 1, 4, 3]);
+});
+
+beide('Drücken hilft nur dem, den das Alien geworfen hat: nicht nach dem Faustschlag, nicht dem Mitgerissenen, und in der Hand zappelt man wieder im Takt', () => {
+  const { r, f, g } = haelt(), { hand } = r.welt.alien;
+  versetze(g, { x: hand.x - 6, y: 0, z: hand.z + 2 });
+  assert.ok(wirf(r));
+  bis(r, () => g.zustand === 'geworfen');
+  const { liegt } = g;
+  assert.equal(r.handeln(g.sitz, { art: 'zappeln', um: r.welt.zeit }), false);
+  assert.deepEqual([g.liegt, g.aufrappeln], [liegt, null]);
+  assert.ok(f.aufrappeln);
+  bis(r, () => f.amBoden);
+  packe(r, 0); r.schritt();
+  assert.equal(f.zappeln, 0);
+  if (echteHand) assert.deepEqual([f.liegt, f.aufrappeln], [0, null]);
+});
+
+nachVertrag('ein Faustschlag auf den, der schon daliegt, hilft ihm nicht auf', () => {
+  const lag = liegezeit(0, (_r, f, t) => { if (Math.abs(t - 2) < DT / 2) wirfUm(f, { x: f.x + 1, z: f.z }, 0.5); });
+  assert.ok(Math.abs(lag - WURF.liegen) < DT / 2, `${lag} s`);
+  // Kurz vor dem Aufstehen wirft er ihn um wie jeden anderen.
+  const spaet = liegezeit(0, (_r, f, t) => { if (Math.abs(t - 6.5) < DT / 2) wirfUm(f, { x: f.x + 1, z: f.z }, 0.5); });
+  assert.ok(Math.abs(spaet - 6.5 - SCHLAG.liegen) < 2 * DT, `${spaet} s`);
+});
+
+test('die Computergegner drücken so gut, wie sie spielen: keiner liegt die volle Zeit, und nur die starken sind fast so schnell, wie es geht', () => {
+  const lag = (staerke: Staerke): number[] => Array.from({ length: 12 }, (_, i) => {
+    const r = mit(new Runde({ startwert: 100 + i, sitze: [{ rolle: 'alien', name: 'A', bot: false }, { rolle: 'mensch', name: 'M', bot: true }] }), 'mittel', staerke);
+    while (r.welt.alien.pflicht) r.schritt();
+    raeumeAus(r);
+    const f = mensch(r, 0);
+    versetze(f, FELD); packe(r, 0); takte(r, sekunden(WURF.fruehestens) + 1);
+    if (f.zustand !== 'zappelt' || !wirf(r)) return NaN;
+    const ab = r.welt.zeit;
+    bis(r, () => f.zustand !== 'geworfen');
+    return r.welt.zeit - ab;
+  }).filter((d) => !Number.isNaN(d));
+  const mittel = (l: number[]): number => l.reduce((a, b) => a + b, 0) / l.length, [leicht, normal, schwer] = STAERKEN.map(lag);
+  for (const l of [leicht!, normal!, schwer!]) {
+    assert.ok(l.length >= 10 && l.every((d) => d > WURF.aufrappeln.schnellstens && d < WURF.liegen - 0.5), l.join(' '));
+    assert.ok(new Set(l.map((d) => d.toFixed(2))).size > 3, `alle gleich: ${l.join(' ')}`);
+  }
+  const m = [mittel(leicht!), mittel(normal!), mittel(schwer!)];
+  assert.ok(m[0]! > m[1]! + 0.15 && m[1]! > m[2]! + 0.15, m.join(' '));
 });
 
 test('wer selbst springt, kommt ohne Wucht auf', () => {

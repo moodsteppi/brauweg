@@ -9,7 +9,7 @@ import { untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { AusgangArt, DurchgangArt, DurchgangZustand, Mensch, MenschSicht, Punkt3, Sicht, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { zappeltakt } from '@brauweg/schuhkarton-kern/jagd/tun';
 import { versetze } from '@brauweg/schuhkarton-kern/jagd/welt';
-import { PANNE, STREICH as STREICHABLAUF, TAKT, TRAGEN } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { PANNE, STREICH as STREICHABLAUF, TAKT, TRAGEN, WURF } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { describe, expect, it } from 'vitest';
 
 import { zufallAus } from '../../klang/schicht';
@@ -182,6 +182,12 @@ it('ganze Runden: Beschriftung und Wirkung stimmen immer überein', () => {
           expect(tat.stand, wo).toBeCloseTo(vorher, 2);
           expect(Math.round((f.zappeln - vorher) * TRAGEN.treffer), wo).toBe(ging && zappeltakt(zeit - traegt!.seit).druck === 'sitzt' ? 1 : 0);
         }
+      } else if (tat.art === 'aufstehen') {
+        // Geschleudert: Der Druck zählt, solange noch etwas zu sparen ist und er nicht auf den letzten eines anderen fällt.
+        expect(getan, wo).toBe('nichts');
+        const { rest, um } = f.aufrappeln!, { liegt } = f, zeit = r.welt.zeit, zaehlt = rest > 1e-6 && zeit - um > WURF.aufrappeln.abstand;
+        expect(r.handeln(f.sitz, { art: 'zappeln', um: zeit }), wo).toBe(zaehlt);
+        expect(f.liegt < liegt, wo).toBe(zaehlt);
       } else if (tat.art === 'ziehen') {
         // An der Hecke und auf der Leiter reist der Druck mit der Eingabe zum Laufen; „tun“ schickt der Knopf dort nie.
         expect(getan, wo).toBe('nichts');

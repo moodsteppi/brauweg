@@ -441,8 +441,13 @@ export const WURF = {
   ab: 1.6,
   /** Auf wen es höchstens so weit weg noch zielt, und wie viele Meter je Sekunde es dafür schnell sein darf. */
   weite: 9, schnellstens: 14, langsamstens: 5,
-  /** So lange liegt er, vom Abwurf an. Fast doppelt so lange wie nach dem Faustschlag, denn dafür lässt es ihn los. */
-  liegen: 2.8,
+  /** So lange liegt er, vom Abwurf an, wenn er nichts tut. */
+  liegen: 7,
+  /**
+   * Mit schnellem Drücken steht er früher auf, aber nie früher als `schnellstens` nach dem Abwurf. Jeder Druck spart `je` Sekunden, zwei in weniger
+   * als `abstand` Sekunden zählen als einer. Für das Beste reichen damit 15 Drücke, knapp vier je Sekunde: Das schafft jeder Daumen.
+   */
+  aufrappeln: { schnellstens: 4, je: 0.2, abstand: 0.07 },
   /** So nah (m) muss er jemandem im Flug kommen, um ihn mitzureißen. Der liegt dann wie am Rand des Faustschlags. */
   trifft: 1.1, wucht: 0.3,
   /** Frühestens so lange nach dem Zupacken: Sonst wirft ein Doppeltipp ihn gleich wieder weg. */

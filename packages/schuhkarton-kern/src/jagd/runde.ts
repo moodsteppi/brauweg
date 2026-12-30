@@ -158,7 +158,7 @@ export class Runde {
       const f = menschAnSitz(this.welt, sitz);
       if (!f || f.ort !== 'haus') return false;
       if (aktion.art === 'laufen') { this.puffer.get(sitz)!.lege(aktion, aktion.folge); return true; }
-      // In der Hand, im Durchgang, halb im Versteck und auf der Nase bleibt nur das Zappeln.
+      // In der Hand, im Durchgang, halb im Versteck und auf der Nase bleibt nur das Zappeln; wer geschleudert wurde, rappelt sich damit auf.
       if (aktion.art !== 'zappeln' && (wirdGefuehrt(f) || f.gang || f.schlupf || f.liegt > 0)) return false;
     }
     for (const { teil, k } of this.handelnde) if (teil.handeln(k, sitz, aktion)) return true;

@@ -4,6 +4,7 @@
  * Übernimmt von alien-hand.ts, sobald alien.traegt auf einen Menschen zeigt.
  *
  * Aktionen: { art: 'zappeln' } von dem, der in der Hand ist. Es zählt nur im Takt (zappeltakt in tun.ts) und je Takt nur der erste Druck.
+ *   Von dem, der geschleudert daliegt, hilft dieselbe Aktion beim Aufstehen; da zählt nur, wie schnell er drückt (rappleAuf in bewegung.ts).
  * Schreibt: Ort der getragenen Figur (sie hängt an alien.hand), zappeln, faenge, alien.traegt (leeren).
  * Wann die Hand loslässt, sagt laesstLos() in alien-hand.ts: über dem Schuhkarton von allein, sonst dort, wohin getippt wurde.
  * - Über dem Schuhkarton, auch wenn er sich in dem Augenblick loszappelt: Er fällt hinein, mitten auf den Boden, faenge + 1. Saß sonst niemand
@@ -11,14 +12,14 @@
  * - Beim letzten Leben ist er raus (behalte). Die anderen spielen weiter und brauchen ab da nur so viele Schlüssel, wie zu so wenigen nötig
  *   wären. Ob die Runde damit zu Ende ist, sagt wertung.ts.
  * - Losgelassen daneben oder zu lange getragen: fallenLassen() aus bewegung.ts.
- * - Geschleudert (`werfen`): Er fliegt auf den nächsten anderen zu, den das Alien sieht, sonst dorthin, wohin die Hand will, bleibt länger liegen als nach
- *   einem Faustschlag und reißt im Flug um, wen er streift. Wieder zu packen ist er sofort; was er schon gezappelt hat, behält er dabei.
+ * - Geschleudert (`werfen`): Er fliegt auf den nächsten anderen zu, den das Alien sieht, sonst dorthin, wohin die Hand will, bleibt viel länger liegen als
+ *   nach einem Faustschlag, wenn er nicht schnell drückt, und reißt im Flug um, wen er streift. Wieder zu packen ist er sofort; was er schon gezappelt hat, behält er dabei.
  * Schreibt dabei auch: ort, Welt.schluessel.noetig.
  * Meldet: entwischt (mit Grund), imKarton, behalten, geschleudert, geworfen. Zahlen: TRAGEN, WURF, KNACKEN.leitung, KARTONWERTE.leben, JE_ZAHL. Orte: KARTONMITTE.
  */
 import { laesstLos, pause } from './alien-hand.js';
 import { GRUND, INNEN, KARTONMITTE, bisKarton, drinnen, freieSicht, imKarton, inWand, istFrei, klemme } from './arena.js';
-import { fallenLassen } from './bewegung.js';
+import { fallenLassen, rappleAuf } from './bewegung.js';
 import { neuerWeg } from './karton.js';
 import { laesstSichUmwerfen } from './schlag.js';
 import { istWeg, siehtMensch } from './sicht.js';
@@ -88,6 +89,7 @@ export const fangen: RegelteilFabrik = () => {
     const hoeher = f.y - (ziel?.y ?? 0), dauer = (WURF.hoch + Math.sqrt(Math.max(0, WURF.hoch ** 2 + 2 * MENSCH.schwerkraft * hoeher))) / MENSCH.schwerkraft;
     const tempo = ziel ? klemme(l / dauer, WURF.langsamstens, WURF.schnellstens) : WURF.tempo;
     schleudere(f, { x: hin.x * tempo, y: WURF.hoch, z: hin.z * tempo }, WURF.liegen);
+    f.aufrappeln = { rest: WURF.liegen - WURF.aufrappeln.schnellstens, um: 0 };
     f.winkel = Math.atan2(hin.x, hin.z);
     a.traegt = null;
     a.ablage = null;
@@ -165,6 +167,7 @@ export const fangen: RegelteilFabrik = () => {
       if (aktion.art === 'werfen') return wirf(k);
       if (aktion.art !== 'zappeln') return false;
       const { welt } = k, f = menschAnSitz(welt, sitz), t = welt.alien.traegt;
+      if (f?.aufrappeln) return rappleAuf(f, aktion.um);
       if (!f || t?.id !== f.id || griff?.seit !== t.seit) return false;
       const { nr, druck } = zappeltakt(klemme(aktion.um, welt.zeit - KNACKEN.leitung, welt.zeit) - t.seit);
       if (druck === 'nichts' || nr <= griff.takt) return false;

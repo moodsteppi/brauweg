@@ -36,6 +36,7 @@ const Leiter = (): ReactNode => <><path d="M4 22h40v21H4Z" fill={LOCH} /><path d
 type Bildart = TatArt | KartonwegArt;
 const TAT: Partial<Record<Bildart, ReactNode>> = {
   zappeln: <><circle cx="24" cy="12" r="6" fill={creme} /><path d="M18 34V25a6 6 0 0 1 12 0v9Z" fill={blaugrau} /><path d="m18 26-8-7m20 7 8-7M20 34l-6 8m14-8 6 8M5 28c-2 3-2 6 0 9m38-9c2 3 2 6 0 9" /></>,
+  aufstehen: <><path d="M3 43h42" strokeWidth="4" /><g transform="rotate(-52 14 38)"><path d="M8 40V28a6 6 0 0 1 12 0v12Z" fill={blaugrau} /><circle cx="14" cy="18" r="6" fill={creme} /></g><path d="m14 36 15 0 9 6" strokeWidth="5" /><path d="M36 31V8m-8 8 8-8 8 8" stroke={FARBE.tinte} strokeWidth="9" /><path d="M36 31V8m-8 8 8-8 8 8" stroke={creme} strokeWidth="3.5" /></>,
   knacken: <><path d="M12 22v-6a11 11 0 0 1 22 0" /><rect x="6" y="21" width="32" height="23" rx="5" fill={senf} /><path d="M22 30v7" strokeWidth="6" /><path d="M43 6 27 29" stroke={FARBE.tinte} strokeWidth="7" /><path d="M43 6 27 29" stroke={creme} strokeWidth="2.5" /></>,
   brett: <><Leiter /><path d="M36 3v13m-6-5 6 6 6-6" strokeWidth="4.5" /></>,
   hinauf: <><Leiter /><path d="M36 17V4m-6 5 6-6 6 6" strokeWidth="4.5" /></>,

@@ -12,6 +12,7 @@
 import { festmacher, KARTON, STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { richtungsWinkel } from '@brauweg/schuhkarton-kern/jagd/krach';
 import type { EreignisSicht, MenschSicht, Rolle, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { WURF } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { SchuhkartonKlang, type Pult } from '../../klang';
 import { klangJagd, type JagdKlang, type JagdLage, type Klangmelder } from '../klang';
 import { bodenAus, landestaerke } from './bildklang';
@@ -67,6 +68,8 @@ export function dauerklaenge(s: Sicht, vorher: Sicht | null): { name: Klangname;
     if (m.zustand === 'knackt') rufe.push({ name: 'nesteln', ort: m });
     const eben = vorher?.menschen.find((v) => v.id === m.id);
     if (m.zappeln > (eben?.zappeln ?? m.zappeln)) rufe.push({ name: 'zappeln', ort: m });
+    // Er drückt sich hoch: Dann liegt er kürzer, als die Zeit allein es machte.
+    if (vorher && eben && m.liegt && (eben.liegt ?? 0) - m.liegt > s.zeit - vorher.zeit + WURF.aufrappeln.je / 2) rufe.push({ name: 'zappeln', ort: m });
   }
   return rufe;
 }

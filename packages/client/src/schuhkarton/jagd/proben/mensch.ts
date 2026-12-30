@@ -8,6 +8,7 @@
  *   ?bild=<jagdzustand>     vier Bilder des Ablaufs, schräg von hinten und von oben, mit echter Bewegung
  *   ?bild=sprint            Laufen mit 4,2 m/s, sechs Bilder eines Doppelschritts
  *   ?bild=fern              alle aus 15 m Höhe, senkrecht und schräg
+ *   ?bild=liegt&tippt=4     geschleudert statt umgeworfen, und so oft je Sekunde drückt er sich hoch (0 = gar nicht)
  *   ?nur=5                  nur diese Figuren (Nummern durch Komma), dafür groß
  *   ?guete=niedrig          wie am schwachen Handy
  *
@@ -19,7 +20,7 @@ import {
 } from 'three';
 
 import { SKINS } from '@brauweg/schuhkarton-kern/jagd/skins';
-import { KLETTERN, SCHLAG, SCHLUPF } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { KLETTERN, SCHLAG, SCHLUPF, WURF } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { baueMensch, type Menschfigur } from '../../modelle/mensch';
 import { JAGDZUSTAENDE, KANTENABSTAND, ZIEHDAUER } from '../../modelle/mensch/jagdzustaende';
@@ -33,8 +34,9 @@ const bild = frage.get('bild');
 const BILD = 1 / 60;
 
 const TEMPO: Partial<Record<Zustandsname, number>> = { laufen: 2.4, unangreifbar: 4.2, zieht_hoch: 2 };
+const tippt = frage.has('tippt') ? Number(frage.get('tippt')) : null;
 /** Beim Liegen ist das Tempo die Zeit, die noch bleibt. */
-const tempoBei = (z: Zustandsname, t: number): number => (z === 'liegt' ? Math.max(0, SCHLAG.liegen - t) : z === 'staunt' ? 2 - t : istSabotage(z) ? t : TEMPO[z] ?? 0);
+const tempoBei = (z: Zustandsname, t: number): number => (z === 'liegt' ? Math.max(0, tippt === null ? SCHLAG.liegen - t : Math.max(WURF.aufrappeln.schnellstens - t, WURF.liegen - t - WURF.aufrappeln.je * Math.floor(t * tippt))) : z === 'staunt' ? 2 - t : istSabotage(z) ? t : TEMPO[z] ?? 0);
 /** Bei den Sabotagen ist es die Zeit seit dem Druck, beim Staunen die, bis es kracht. */
 function istSabotage(z: string): boolean { return z in SABOTAGEHALTUNGEN; }
 /** Wann die vier Bilder entstehen: Beginn und Abstand in Sekunden. */
@@ -54,7 +56,7 @@ const PHASEN: Record<Exclude<Jagdname, Schlupfname>, { zeiten: readonly [number,
   klettert: { zeiten: [0.3, 0.5, 0.7, 0.9], zeigt: 1 },
   unangreifbar: { zeiten: [0.8, 0.9, 1, 1.1], zeigt: 2 }, im_glas: { zeiten: [0.4, 2, 3.4, 7], zeigt: 2 },
   kurbelt: { zeiten: [0.3, 0.42, 0.56, 1.24], zeigt: 1 }, schiebt: { zeiten: [0.15, 0.36, 0.6, 0.86], zeigt: 2 }, zieht_ab: { zeiten: [0.15, 0.4, 0.7, 0.98], zeigt: 2 }, staunt: { zeiten: [0.3, 1.4, 1.95, 2.9], zeigt: 1 },
-  fliegt: { zeiten: [0.05, 0.15, 0.27, 0.4], zeigt: 1 }, liegt: { zeiten: [0.06, 0.4, 0.98, 1.12], zeigt: 1 },
+  fliegt: { zeiten: [0.05, 0.15, 0.27, 0.4], zeigt: 1 }, liegt: { zeiten: tippt === null ? [0.06, 0.4, 0.98, 1.12] : [0.4, 1.3, 2.55, 3.75], zeigt: 1 },
 };
 const phasenVon = (z: Jagdname): { zeiten: readonly [number, number, number, number]; zeigt: number } => (istSchlupf(z) ? { zeiten: [0.05, 0.1, 0.15, 0.2], zeigt: 1 } : PHASEN[z]);
 const SCHWERE = 22, FALLHOEHE = 1.6, KANTE = 0.7;

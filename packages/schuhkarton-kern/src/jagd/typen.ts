@@ -334,8 +334,13 @@ export interface Lauffigur extends Punkt3 {
   sprungWunsch: number;
   nachsicht: number;
   sprungUnten: boolean;
-  /** So lange liegt sie noch, nachdem eine Schockwelle sie umgeworfen hat. */
+  /** So lange liegt sie noch, nachdem eine Schockwelle sie umgeworfen oder das Alien sie geschleudert hat. */
   liegt: number;
+  /**
+   * Wer aus der Hand geschleudert wurde, kommt durch schnelles Drücken früher hoch (`rappleAuf`). `rest`: So viele Sekunden lassen sich noch
+   * sparen. `um`: von wann der letzte Druck ist, der zählte. `null` = hier hilft kein Drücken.
+   */
+  aufrappeln: { rest: number; um: number } | null;
 }
 
 /** Woran jemand gerade arbeitet. Ein Druck genügt; es endet, wenn er losläuft, fertig ist oder das Alien dazwischenkommt. */

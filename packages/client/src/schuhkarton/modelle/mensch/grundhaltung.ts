@@ -21,6 +21,8 @@ export interface Lauf {
   anfang: number;
   /** Wie hart sie zuletzt aufkam, 0 bis 1. */
   wucht: number;
+  /** Wie sehr sie sich gerade hochstemmt, 0 bis 1. */
+  muehe: number;
   /** Weg der Figur seit Beginn des Zustands, in Metern: nach oben und nach vorn. */
   hoch: number;
   vor: number;

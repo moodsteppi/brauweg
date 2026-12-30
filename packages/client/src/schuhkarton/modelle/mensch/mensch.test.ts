@@ -9,6 +9,7 @@ import { TIEFE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { SKINS } from '@brauweg/schuhkarton-kern/jagd/skins';
 
 import { baueMensch, type Menschfigur, type MenschZustandsname } from '../mensch';
+import { Aufrappeln } from './aufprall';
 import { STERNE } from './benommen';
 import { FIGUREN, type FigurNummer } from './figuren';
 import { JAGDZUSTAENDE, KANTENABSTAND, ZIEHDAUER } from './jagdzustaende';
@@ -341,6 +342,41 @@ describe('Mensch: benommen', () => {
       expect(abwaerts).toEqual([...abwaerts].sort((a, b) => b - a));
       expect(new Set(abwaerts).size, `${dauer} s`).toBeGreaterThanOrEqual(5);
     }
+  });
+
+  it('drückt sie sich hoch, stemmt sie sich mit jedem Druck ein Stück auf, und lässt sie nach, sackt sie zurück; vom Ruckeln der Leitung hebt sie sich nicht', () => {
+    const m = baueMensch({ farbe: 1, guete: 'niedrig' });
+    let rest = 6.2, uhr = 0;
+    /** Wo der Kopf ist: Nach den Sternen kommen die Knochen der beiden Spiralaugen. */
+    const kopf = (): number => new Vector3().setFromMatrixPosition(benommen(m).children.filter((k): k is Bone => k instanceof Bone)[STERNE]!.matrix).y;
+    /** `jeSekunde` Drücke; die Zeit kommt in Stufen von einem Takt. */
+    const lauf = (sekunden: number, jeSekunde: number): number => {
+      let hoch = 0, naechster = jeSekunde ? 0 : Infinity;
+      for (let t = 0; t < sekunden; t += BILD) {
+        if (t >= naechster) { rest -= 0.2; naechster += 1 / jeSekunde; }
+        rest -= BILD; uhr += BILD;
+        m.zustand('liegt', rest + (uhr % 0.05)); m.aktualisieren(BILD);
+        if (t > sekunden - 0.3) hoch = Math.max(hoch, kopf());
+      }
+      return hoch;
+    };
+    const flach = lauf(1.2, 0), flink = lauf(1.2, 4);
+    expect(flink - flach).toBeGreaterThan(0.15);
+    const ruhig = lauf(1.6, 0);
+    expect(ruhig - flach).toBeLessThan(0.05);
+  });
+
+  it('hat sie alles gespart, hält sie sich oben, bis sie steht, auch wenn niemand mehr drückt', () => {
+    const muehe = (drucke: number): number => {
+      const a = new Aufrappeln();
+      let rest = 6.2;
+      a.beginne(rest);
+      for (let i = 0; i < drucke; i++) for (let t = 0; t < 0.2; t += BILD) { if (t === 0) rest -= 0.2; rest -= BILD; a.schritt(rest, BILD); }
+      for (let t = 0; t < 1; t += BILD) { rest -= BILD; a.schritt(rest, BILD); }
+      return a.muehe;
+    };
+    expect(muehe(15)).toBeGreaterThan(0.6);
+    expect(muehe(13)).toBeLessThan(0.3);
   });
 
   it('steht sie wieder, ist ihr noch einen Augenblick flau, dann ist alles weg und sie so groß wie zuvor', () => {

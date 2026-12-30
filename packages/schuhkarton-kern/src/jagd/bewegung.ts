@@ -13,7 +13,7 @@ import { ROHREBENE, imRohr, rohrVoraus, zwischenBlech } from './rohre.js';
 import { ansatz, drinPruefen, schluepfe } from './schluepfen.js';
 import { lochBei, TIEFE, untenDrin, zwischenErde } from './tunnel.js';
 import type { Armzug, DingStand, Eingabe, Flaeche, Kletterhalt, Lauffigur, MenschZustand, Punkt, Punkt3 } from './typen.js';
-import { DURCHGANG, GARTENWERTE, KANTE, KARTONWERTE, KLETTERN, MENSCH, ROHRWERTE, TUNNELWERTE } from './werte.js';
+import { DURCHGANG, GARTENWERTE, KANTE, KARTONWERTE, KLETTERN, MENSCH, ROHRWERTE, TUNNELWERTE, WURF } from './werte.js';
 
 /** Was in einem Schritt geschah. runde.ts macht daraus Ereignisse, das Gerät Klang und Staub. */
 export type Vorfall =
@@ -55,7 +55,7 @@ const zaehle = (rest: number, dt: number): number => (rest - dt < EPS ? 0 : rest
 
 export const neueLauffigur = (ort: Punkt3, winkel = 0): Lauffigur => ({
   x: ort.x, y: ort.y, z: ort.z, vx: 0, vz: 0, vy: 0, winkel, tempo: 0, amBoden: true, zustand: 'steht',
-  absprungY: ort.y, kanteBis: ort.y, hochzug: null, klettert: null, gang: null, schlupf: null, drin: null, sprungWunsch: 0, nachsicht: 0, sprungUnten: false, liegt: 0,
+  absprungY: ort.y, kanteBis: ort.y, hochzug: null, klettert: null, gang: null, schlupf: null, drin: null, sprungWunsch: 0, nachsicht: 0, sprungUnten: false, liegt: 0, aufrappeln: null,
 });
 
 /** Nur die Felder der Bewegung, als Kopie. So geht die eigene Figur an das Gerät. */
@@ -67,12 +67,13 @@ export const lauffigurVon = (f: Lauffigur): Lauffigur => ({
   gang: f.gang && { ...f.gang, von: { ...f.gang.von }, zug: f.gang.zug && { ...f.gang.zug } },
   schlupf: f.schlupf && { ...f.schlupf, von: { ...f.schlupf.von }, nach: { ...f.schlupf.nach } },
   drin: f.drin,
-  sprungWunsch: f.sprungWunsch, nachsicht: f.nachsicht, sprungUnten: f.sprungUnten, liegt: f.liegt,
+  sprungWunsch: f.sprungWunsch, nachsicht: f.nachsicht, sprungUnten: f.sprungUnten, liegt: f.liegt, aufrappeln: f.aufrappeln && { ...f.aufrappeln },
 });
 
 /** Lässt eine Figur dort fallen, wo sie ist, etwa aus der Hand entwischt. Ändert sie unmittelbar. */
 export function fallenLassen(f: Lauffigur): void {
   f.liegt = 0;
+  f.aufrappeln = null;
   f.hochzug = null;
   f.klettert = null;
   f.gang = null;
@@ -84,6 +85,24 @@ export function fallenLassen(f: Lauffigur): void {
   f.kanteBis = f.y;
   f.zustand = 'faellt';
 }
+
+/**
+ * Ein Druck eines Geschleuderten: Er liegt um einen festen Betrag kürzer, bis nichts mehr zu sparen ist. `um`: wann er drückte, nach der Uhr
+ * seines Geräts. Mehrere, die eine stockende Leitung bündelt, zählen so alle, und das Gerät rechnet dasselbe, ohne auf die Antwort zu warten.
+ * Wer dabei schwindelt, gewinnt nichts: Früher als `WURF.aufrappeln.schnellstens` steht niemand. `false`: Der Druck zählt nicht. Ändert sie unmittelbar.
+ */
+export function rappleAuf(f: Lauffigur, um: number): boolean {
+  const a = f.aufrappeln, { je, abstand } = WURF.aufrappeln;
+  // Geht die Uhr des Geräts einmal zurück, zählen seine Drücke trotzdem weiter: Sonst läge er da, bis sie den letzten wieder eingeholt hat.
+  if (!a || a.rest < EPS || f.liegt === 0 || Math.abs(um - a.um) < abstand - EPS) return false;
+  const kuerzer = Math.min(je, a.rest);
+  a.um = um;
+  a.rest = zaehle(a.rest, kuerzer);
+  f.liegt = zaehle(f.liegt, kuerzer);
+  return true;
+}
+/** Wie viel davon schon gespart ist, 0 bis 1; `null` = hier hilft kein Drücken. */
+export const gerappelt = ({ aufrappeln: a }: Pick<Lauffigur, 'aufrappeln'>): number | null => a && 1 - a.rest / (WURF.liegen - WURF.aufrappeln.schnellstens);
 
 // ---------------------------------------------------------------- Ein Schritt
 
@@ -117,6 +136,7 @@ export function menschSchritt(alt: Lauffigur, eingabe: Eingabe, dt: number, fest
   // Erst nach dem Prüfen herunterzählen, sonst wäre der Vorlauf um einen Takt kürzer als angegeben.
   f.sprungWunsch = zaehle(f.sprungWunsch, dt);
   f.liegt = zaehle(f.liegt, dt);
+  if (f.liegt === 0) f.aufrappeln = null;
   f.zustand = zustandVon(f, lenkung);
   return { figur: f, vorfaelle };
 }

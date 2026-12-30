@@ -8,7 +8,8 @@ import { imRohr, ROHRLOECHER, rohrDavor } from '@brauweg/schuhkarton-kern/jagd/r
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import { LOECHER, untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { Aktion, EreignisSicht, Punkt, Sicht, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { ALIEN, DT, SCHLAG, SCHLUPF, TRAGEN } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { wirfUm } from '@brauweg/schuhkarton-kern/jagd/welt';
+import { ALIEN, DT, SCHLAG, SCHLUPF, TRAGEN, WURF } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { ortVon, Spielablauf, type Ablaufbild } from './spielablauf';
 
@@ -283,6 +284,53 @@ describe('Eingaben', () => {
       expect(daneben, `${i} Takte danach`).toBeLessThan(0.5);
     }
     expect(m.liegt).toBe(0); expect(m.tempo).toBeGreaterThan(1);
+  });
+  /** Das Alien schleudert ihn quer durchs Wohnzimmer, die Leitung braucht hin und zurück je `leitung` Takte. `jeSekunde`: So oft drückt er. */
+  function geschleudert(leitung: number, jeSekunde: number) {
+    const r = new Runde({ startwert: 7, sitze: [{ rolle: 'alien', name: 'A', bot: false }, { rolle: 'mensch', name: 'M', bot: false }] }), m = r.welt.menschen[0]!, { alien } = r.welt;
+    const hin: { ab: number; a: Aktion }[] = [], her: { ab: number; s: Sicht }[] = [], drucke: Aktion[] = [];
+    const a = new Spielablauf((x) => { hin.push({ ab: r.welt.takt + leitung, a: x }); if (x.art === 'zappeln') drucke.push(x); });
+    let zeit = 0, gesehen = 0, naechster = 0, ab = 0, serverStand: number | null = null, geraetStand: number | null = null, sprung = 0, war: number | null = null, sofort = true;
+    const takt = (): void => {
+      while (hin[0] && hin[0].ab <= r.welt.takt) r.handeln(1, hin.shift()!.a);
+      r.schritt();
+      her.push({ ab: r.welt.takt + leitung, s: JSON.parse(JSON.stringify(r.sichtFuer(1, gesehen))) as Sicht }); gesehen = r.letztesEreignis;
+      while (her[0] && her[0].ab <= r.welt.takt) a.empfange(her.shift()!.s, zeit);
+      for (let i = 0; i < 3; i++) {
+        zeit += DT / 3;
+        if (a.gerappelt !== null && zeit >= naechster) { const vorher = a.gerappelt, zahl = drucke.length; a.springen(true); a.springen(false); if (vorher < 0.99) sofort &&= a.gerappelt > vorher && drucke.length === zahl + 1; naechster = zeit + 1 / jeSekunde; }
+        a.bild(zeit);
+      }
+      const rest = a.vorhersage.stand?.liegt ?? 0;
+      // Zurück auf „liegt noch länger“ darf es nie: Dann hätte der Server etwas nicht gezählt, was das Gerät schon zeigte.
+      if (war !== null && rest > 0) sprung = Math.max(sprung, rest - war);
+      war = rest > 0 ? rest : null;
+      if (ab && serverStand === null && m.liegt === 0) serverStand = r.welt.zeit - ab;
+      if (ab && geraetStand === null && serverStand !== null && rest === 0) geraetStand = r.welt.zeit - ab;
+    };
+    while (alien.pflicht) takt();
+    Object.assign(alien, { hand: { x: 20, z: 34, y: ALIEN.schweben }, handZiel: { x: 10, z: 34 }, traegt: { id: 0, seit: r.welt.zeit - 1 } });
+    Object.assign(m, neueLauffigur({ x: 20, y: 0, z: 34 }, 0), { zustand: 'zappelt' });
+    for (let i = 0; i < 2 * leitung + 3; i++) takt();
+    expect(r.handeln(0, { art: 'werfen' })).toBe(true); ab = r.welt.zeit;
+    for (let i = 0; i < 200 && geraetStand === null; i++) takt();
+    return { serverStand: serverStand!, geraetStand: geraetStand!, sprung, sofort, drucke: drucke.length };
+  }
+  it.each([0, 2, 4])('geschleudert drückt er sich hoch: Das Gerät zeigt es sofort, der Server rechnet dasselbe, auch wenn die Leitung hin und zurück je %i Takte braucht', (leitung) => {
+    const { schnellstens, je } = WURF.aufrappeln, voll = Math.round((WURF.liegen - schnellstens) / je);
+    const nichts = geschleudert(leitung, 0.01), halb = geschleudert(leitung, 2), schnell = geschleudert(leitung, 6);
+    // Der erste Druck geht gleich zu Beginn, dann kommt keiner mehr.
+    expect(nichts.drucke).toBe(1); expect(nichts.serverStand).toBeCloseTo(WURF.liegen - je, 1);
+    expect(schnell.serverStand).toBeCloseTo(schnellstens, 1); expect(schnell.drucke).toBe(voll);
+    expect(halb.serverStand).toBeGreaterThan(schnellstens + 0.5); expect(halb.serverStand).toBeLessThan(WURF.liegen - 1);
+    for (const l of [nichts, halb, schnell]) { expect([l.sofort, l.sprung < 0.06], JSON.stringify(l)).toEqual([true, true]); expect(Math.abs(l.geraetStand - l.serverStand)).toBeLessThanOrEqual(leitung * DT + 0.11); }
+  });
+  it('nach dem Faustschlag hilft kein Drücken, und es geht auch keines hinaus', () => {
+    const s = imWohnzimmer(1), m = s.r.welt.menschen[0]!;
+    stell(s, { x: 14, z: 34 }); wirfUm(m, { x: 15, z: 34 }, 0.6);
+    s.takt(); s.takt(); s.gesendet.length = 0;
+    s.a.springen(true); s.a.springen(false); s.a.ziehe();
+    expect([s.a.gerappelt, s.gesendet.filter((a) => a.art === 'zappeln')]).toEqual([null, []]);
   });
   it('eine neue Runde beginnt mit leerem Verlauf', () => {
     const s = spiele(1);

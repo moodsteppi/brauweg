@@ -10,6 +10,9 @@ import { setzeSprachwahl } from '../../../i18n';
 import de from '../../../i18n/de/schuhkarton-jagd';
 import en from '../../../i18n/en/schuhkarton-jagd';
 import { vergissVibration } from '../../oberflaeche/fuehlbar';
+import { setzeGeraet, vergissGeraet } from '../eingabe/geraet';
+import { Probepad } from '../eingabe/padprobe';
+import { horchePads } from '../eingabe/padquelle';
 import { holeSteuerung, vergissSteuerung } from '../eingabe/steuerung';
 import { SPIELBILDER, alleSchluessel, bildsicht, insKarton, istFrei, kaputt, kenntAusgaenge, pflicht, stelle, vor, werkzeug, type Bildname } from '../proben/spielbilder';
 import { AUSGANGFARBEN } from '../modelle/formen';
@@ -24,10 +27,10 @@ import type { Blick, Spielquelle } from './lage';
 
 /** Ein Zug, bei dem noch nichts danebenging. */
 const HEIL = { patzer: 0, spaet: false };
-let getan: Aktion[], hand: string[], gehuepft: boolean[], gezogen: number, zug: Zug | null, jetzt: Sicht | null, gehoert: Gehoert, uebersicht: boolean, imBild: boolean, blick: NonNullable<Blick['zuschauer']>, geschaut: unknown[];
+let getan: Aktion[], hand: string[], gehuepft: boolean[], gezogen: number, zug: Zug | null, jetzt: Sicht | null, gehoert: Gehoert, uebersicht: boolean, imBild: boolean, blick: NonNullable<Blick['zuschauer']>, geschaut: unknown[], gerappelt: number | null;
 
 function Spiel({ verbunden = true, knackt }: { verbunden?: boolean; knackt?: boolean }): ReactNode {
-  const [quelle] = useState<Spielquelle>(() => ({ sicht: () => jetzt, blick: () => ({ gier: Math.PI, uebersicht, zuschauer: blick }), gehoert: () => gehoert, imBild: () => (imBild ? { x: 0.5, y: 0.5 } : null), zug: () => zug }));
+  const [quelle] = useState<Spielquelle>(() => ({ sicht: () => jetzt, blick: () => ({ gier: Math.PI, uebersicht, zuschauer: blick }), gehoert: () => gehoert, imBild: () => (imBild ? { x: 0.5, y: 0.5 } : null), zug: () => zug, gerappelt: () => gerappelt }));
   return <Anzeige quelle={quelle} verbunden={verbunden} knackt={knackt} tu={(a) => getan.push(a)} springen={(an) => gehuepft.push(an)} onZiehen={() => { gezogen++; }}
     onGreifen={() => hand.push('greifen')} onSchlag={() => hand.push('schlag')} onHorchen={() => hand.push('horchen')} onReparieren={(spiel: SpielArt) => hand.push(spiel)} onUebersicht={(an) => { uebersicht = an; }} onZuschauen={(was) => geschaut.push(was)} onVerlassen={() => undefined} />;
 }
@@ -48,7 +51,7 @@ const hinweise = (): string[] => [...document.querySelectorAll('.skj-hinweis')].
 const knoepfe = (): (string | null)[] => [...document.querySelectorAll('.skj-knoepfe button')].map((e) => e.getAttribute('aria-label') ?? e.querySelector('b')!.textContent);
 
 beforeEach(() => {
-  getan = []; hand = []; gehuepft = []; gezogen = 0; zug = null; gehoert = STILLE; uebersicht = false; imBild = true; blick = { art: 'haus', ziel: null, filmt: false }; geschaut = [];
+  getan = []; hand = []; gehuepft = []; gezogen = 0; zug = null; gehoert = STILLE; uebersicht = false; imBild = true; blick = { art: 'haus', ziel: null, filmt: false }; geschaut = []; gerappelt = null;
   localStorage.clear(); vergissVibration(); setzeSprachwahl('de'); vi.useFakeTimers();
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
@@ -91,10 +94,10 @@ describe('Wenig auf dem Schirm', () => {
       cleanup();
     }
   });
-  it('jedes Knopfwort passt in den runden Knopf: höchstens acht Zeichen, gemessen im Browser', () => {
+  it('jedes Knopfwort passt in den runden Knopf: höchstens acht Zeichen, im größeren zum Aufstehen neun, gemessen im Browser', () => {
     // Ein i, l, t oder Leerzeichen ist nur halb so breit wie die anderen.
     const breit = (v: string): number => [...v].reduce((n, z) => n + (/[ilt! ]/.test(z) ? 0.5 : 1), 0);
-    const zuLang = [de, en].flatMap((texte) => Object.entries(texte).filter(([k, v]) => /^schuhkarton\.jagd\.tat\./.test(k) && breit(v) > 8));
+    const zuLang = [de, en].flatMap((texte) => Object.entries(texte).filter(([k, v]) => /^schuhkarton\.jagd\.tat\./.test(k) && breit(v) > (k.endsWith('.aufstehen') ? 9 : 8)));
     expect(zuLang).toEqual([]);
   });
 });
@@ -103,7 +106,7 @@ describe('Mensch', () => {
   it.each<[Bildname, string[]]>([
     ['mensch', ['Springen']], ['zu', ['Springen']], ['schluesselFehlen', ['Springen']], ['werkzeugFehlt', ['Springen']], ['ansetzen', ['Ansetzen']], ['vernagelt', ['Springen']], ['kasten', ['Knacken']], ['riegel', ['Knacken']], ['brett', ['Runter']], ['unterLoch', ['Hoch']], ['tunnel', ['Springen']], ['garten', ['Springen']],
     ['klappe', ['Raus!']], ['fenster', ['Raus!']], ['luke', ['Raus!']], ['gitter', ['Raus!']], ['mauerloch', ['Raus!']], ['oberlicht', ['Raus!']], ['abfluss', ['Raus!']],
-    ['imKarton', ['Springen']], ['kartonrolle', ['Springen']], ['kartonloch', ['Springen']], ['kartonseil', ['Springen']], ['kartonleiter', ['Leiter']], ['aufLeiter', ['Ziehen']], ['hand', ['Zappeln']], ['klettert', ['Ziehen']], ['unterwegs', []], ['liegt', []], ['frei', ['Fliegen', 'Folgen']],
+    ['imKarton', ['Springen']], ['kartonrolle', ['Springen']], ['kartonloch', ['Springen']], ['kartonseil', ['Springen']], ['kartonleiter', ['Leiter']], ['aufLeiter', ['Ziehen']], ['hand', ['Zappeln']], ['klettert', ['Ziehen']], ['unterwegs', []], ['liegt', []], ['geschleudert', ['Aufstehen']], ['frei', ['Fliegen', 'Folgen']],
   ])('%s: %j', (name, soll) => { zeige(name); expect(knoepfe()).toEqual(soll); });
 
   it('ein Druck genügt, mit Finger wie mit E, und Festhalten zählt nicht noch einmal', () => {
@@ -208,6 +211,42 @@ describe('Mensch', () => {
     expect([knopf(/Zappeln/).hasAttribute('data-daneben'), voll(), ruf()]).toEqual([true, 1, 'Zu früh!']);
     zug = { ...HEIL, seit: 0.1, folge: 1, sitzt: false, schon: null, patzer: 2, spaet: true }; spaeter();
     expect(ruf()).toBe('Zu spät!');
+  });
+  it('geschleudert gibt es nur „Aufstehen“: Jeder Druck mit Finger, E oder Leertaste zählt, der Ring zeigt sofort, wie weit er ist, und beim ersten Mal steht da, was zu tun ist', () => {
+    const ring = (): number => Number(document.querySelector<SVGCircleElement>('.skj-drueckring .skj-ring-stand')!.style.strokeDashoffset);
+    gerappelt = 0;
+    zeige('geschleudert');
+    expect(knoepfe()).toEqual(['Aufstehen']); expect(hinweise()).toEqual([de['schuhkarton.jagd.hinweis.aufstehen']]); expect(ring()).toBe(1);
+    druecke(/Aufstehen/); lass(/Aufstehen/); taste('KeyE'); taste('Space'); hoch('Space');
+    // Eine gehaltene Taste ist ein Druck, nicht viele.
+    taste('Space', { repeat: true });
+    expect([gezogen, getan, gehuepft]).toEqual([3, [], []]);
+    const zuckt = vi.fn(); knopf(/Aufstehen/).animate = zuckt;
+    // Der Server hat noch nichts gesagt, der Ring füllt sich trotzdem.
+    gerappelt = 0.4; act(() => { vi.advanceTimersByTime(20); });
+    expect(ring()).toBeCloseTo(0.6); expect(zuckt).toHaveBeenCalledTimes(1); expect(knopf(/Aufstehen/).hasAttribute('data-voll')).toBe(false);
+    act(() => { vi.advanceTimersByTime(200); }); expect(zuckt).toHaveBeenCalledTimes(1);
+    gerappelt = 1; act(() => { vi.advanceTimersByTime(20); });
+    expect([ring(), knopf(/Aufstehen/).hasAttribute('data-voll')]).toEqual([0, true]);
+    gerappelt = null; spaeter((s) => { s.menschen.find((m) => m.id === s.ich.mensch)!.zustand = 'steht'; s.ich.figur!.aufrappeln = null; });
+    expect(document.querySelector('.skj-drueckring')).toBeNull();
+  });
+  it('auch mit der Maus und dem Controller zählt jeder Druck zum Aufstehen einmal, und am Knopf steht, was man in der Hand hat', () => {
+    const zeichen = (): string | null => document.querySelector('.skj-tun kbd')?.textContent ?? null, bild = (): void => { act(() => { vi.advanceTimersByTime(20); }); };
+    const pad = new Probepad(), enden = [pad.steck(), horchePads()];
+    gerappelt = 0;
+    zeige('geschleudert'); bild();
+    expect(zeichen()).toBeNull();
+    act(() => setzeGeraet('tasten')); expect(zeichen()).toBe('Leertaste');
+    Object.defineProperty(document, 'pointerLockElement', { configurable: true, get: () => document.body });
+    for (let i = 0; i < 3; i++) { fireEvent.mouseDown(document.body, { button: 0 }); fireEvent.mouseUp(document.body, { button: 0 }); }
+    Object.defineProperty(document, 'pointerLockElement', { configurable: true, get: () => null });
+    expect(gezogen).toBe(3);
+    for (const k of ['ja', 'rt', 'ja'] as const) { pad.knopf(k); bild(); bild(); pad.knopf(k, false); bild(); }
+    expect([gezogen, zeichen()]).toEqual([6, 'A']);
+    expect([getan, gehuepft]).toEqual([[], []]);
+    for (const f of enden) f();
+    vergissGeraet();
   });
   it('das Alien sieht am Knopf dasselbe: wie weit sich der in seiner Hand schon losgezappelt hat; ab der Hälfte warnt es der Hinweis', () => {
     const voll = (): number => document.querySelectorAll('.skj-greifen .skj-stuecke [data-voll]').length;

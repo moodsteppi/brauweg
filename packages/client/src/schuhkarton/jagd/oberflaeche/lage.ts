@@ -253,7 +253,7 @@ function menschLage(sicht: Sicht, id: MenschId, f: MenschSicht | null, gier: num
   return {
     leben: KARTONWERTE.leben - (sicht.stand.find((s) => s.id === id)?.faenge ?? 0),
     drin: f !== null,
-    frei: f !== null && tat.art !== 'zappeln' && tat.art !== 'unterwegs' && f.gang === null,
+    frei: f !== null && tat.art !== 'zappeln' && tat.art !== 'aufstehen' && tat.art !== 'unterwegs' && f.gang === null,
     // Unter der Erde sieht es niemanden, aber es spürt jeden: „Versteckt“ wäre dort ein falsches Versprechen.
     // In den Rohren stimmt es, solange man stillsteht.
     versteckt: f?.geheim?.verdeckt === true && (imRohr(f.y) ? f.tempo <= ROHRWERTE.steht : !untenDrin(f.y)),
@@ -303,6 +303,8 @@ export interface Spielquelle {
   imBild(ort: Punkt3): { x: number; y: number } | null;
   /** Beim Klettern und in der Hand: wie es mit dem nächsten Druck im Takt steht. */
   zug(): Zug | null;
+  /** Geschleudert am Boden: wie weit er sich schon hochgedrückt hat, 0 bis 1; `null` = hier hilft kein Drücken. */
+  gerappelt(): number | null;
   /** Wohin die Übung gerade schickt. */
   ziel?(): Uebungsziel | null;
 }

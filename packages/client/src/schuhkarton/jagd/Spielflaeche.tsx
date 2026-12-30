@@ -71,6 +71,7 @@ export function Spielflaeche({ rolle, verbunden, ablauf, tu, onVerlassen, uebung
     gehoert: () => gehoert.current,
     imBild: (ort) => szene.current?.imBild(ort) ?? null,
     zug: () => ablauf.zug,
+    gerappelt: () => ablauf.gerappelt,
     ziel: () => uebt.current?.ziel ?? null,
   }));
 

@@ -56,6 +56,10 @@ describe('Was die Sicht hergibt', () => {
     expect(namen(() => {})).toEqual([]);
     expect(namen((s) => { s.menschen[0]!.zustand = 'knackt'; })).toEqual(['nesteln']);
     expect(namen((s) => { s.menschen[0]!.zappeln = 0.4; }, sicht())).toEqual(['zappeln']);
+    // Wer nur daliegt, ist still; wer sich hochdrückt, liegt schlagartig kürzer.
+    const liegt = (rest: number, zeit: number) => (s: Sicht): void => { s.zeit = zeit; Object.assign(s.menschen[0]!, { zustand: 'geworfen', liegt: rest }); };
+    expect(namen(liegt(4.9, 40.1), sicht('mensch', liegt(5, 40)))).toEqual([]);
+    expect(namen(liegt(4.7, 40.1), sicht('mensch', liegt(5, 40)))).toEqual(['zappeln']);
   });
   it('der Kessel pfeift vom Herd her weiter, solange er kaputt ist, und fällt seinem eigenen Anfang nicht ins Wort', () => {
     const rufe = (seit: number, spiel: 'kessel' | 'kabel' = 'kessel') => dauerklaenge(sicht('mensch', (s) => { s.zeit = 40; s.alien.pannen = [{ spiel, seit }]; }), null);

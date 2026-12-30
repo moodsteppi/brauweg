@@ -13,6 +13,8 @@ import { ALIEN } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 export type TatArt =
   | 'zappeln'
+  /** Das Alien hat ihn geschleudert: Je schneller er drückt, desto früher steht er. */
+  | 'aufstehen'
   /** Ein Kästchen oder ein Ausgang mit Schlössern. */
   | 'knacken'
   /** Das Werkzeug an seinem Ausgang anbringen: ein Druck, und es sitzt. */
@@ -42,6 +44,8 @@ const tat = (art: TatArt, stand: number | null = null, laeuft = false): Tat => (
 /** Hier zählt ein Druck nur im Takt; der Ring um den Knopf zeigt, wann. */
 export const brauchtTakt = (art: TatArt): boolean => art === 'zappeln' || art === 'ziehen';
 const OHNE_KNOPF: ReadonlySet<TatArt> = new Set(['unterwegs', 'nichts']);
+/** Hier zählt nur, wie schnell gedrückt wird. */
+export const brauchtTempo = (art: TatArt): boolean => art === 'aufstehen';
 export const hatKnopf = (art: TatArt): boolean => !OHNE_KNOPF.has(art);
 
 /** Die Hand holt aus, und er hängt an der Wand in ihrem Griff: Weiter hinauf ist er zu langsam, aber abspringen geht noch. */
@@ -76,6 +80,7 @@ export function wasTutTun(sicht: Sicht, ich: MenschSicht): Tat {
   if (inDerHand(sicht, ich.id) || ich.zustand === 'zappelt') return tat('zappeln', ich.zappeln);
   // Auf den Sprossen zieht man wie an einer Hecke: Sie bringen einen auch so hinauf, im Takt nur schneller. Oben am Rand fällt man nur noch hinunter.
   if (ich.gang === LEITER.nr && (ich.zustand === 'laeuft' || ich.zustand === 'klettert')) return tat('ziehen');
+  if (ich.zustand === 'geworfen' && sicht.ich.mensch === ich.id && sicht.ich.figur?.aufrappeln) return tat('aufstehen');
   // Durch die Luft geflogen und noch nicht wieder auf den Beinen, mitten im Satz ins Versteck oder mit beiden Händen an einer Maschine: Da bewirkt kein Knopf etwas.
   if (ich.gang !== null || ich.zustand === 'geworfen' || ich.zustand === 'schluepft' || ich.zustand === 'sabotiert') return tat('unterwegs');
 

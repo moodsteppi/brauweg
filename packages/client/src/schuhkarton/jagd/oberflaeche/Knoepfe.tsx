@@ -78,10 +78,40 @@ function Zugring({ zug, art }: { zug: () => Zug | null; art: keyof typeof TAKTE 
 }
 
 /**
+ * Aufstehen: Jeder Druck füllt den Ring ein Stück weiter, und der Knopf zuckt, je weiter, desto wilder. Voll heißt: Schneller geht es nicht, gleich steht
+ * er. Auch das je Bild an React vorbei: Es zeigt, was das Gerät schon weiß, nicht erst, was der Server geantwortet hat.
+ */
+function Drueckring({ gerappelt }: { gerappelt: () => number | null }): ReactNode {
+  const ring = useRef<SVGSVGElement>(null);
+  useEffect(() => {
+    const el = ring.current!, knopf = el.parentElement!, stand = el.querySelector<SVGCircleElement>('.skj-ring-stand')!;
+    let bild = 0, war: number | null = null, seite = 1;
+    const male = (): void => {
+      bild = requestAnimationFrame(male);
+      const ist = gerappelt() ?? war ?? 0;
+      if (ist === war) return;
+      stand.style.strokeDashoffset = (1 - ist).toFixed(3);
+      knopf.toggleAttribute('data-voll', ist > 0.999);
+      // Der erste Blick ist kein Druck: Vielleicht war die Leitung weg, und er liegt schon eine Weile.
+      if (war !== null && ist > war) { seite = -seite; knopf.animate?.([{ scale: 0.86, rotate: `${seite * (3 + 6 * ist)}deg` }, { scale: 1.1, rotate: `${seite * -2}deg` }, { scale: 1, rotate: '0deg' }], { duration: 190, easing: 'ease-out' }); }
+      war = ist;
+    };
+    male();
+    return () => cancelAnimationFrame(bild);
+  }, [gerappelt]);
+  return (
+    <svg ref={ring} className="skj-ring skj-drueckring" viewBox="0 0 100 100" aria-hidden="true">
+      <circle className="skj-ring-bahn" cx="50" cy="50" r="46" />
+      <circle className="skj-ring-stand" cx="50" cy="50" r="46" pathLength="1" />
+    </svg>
+  );
+}
+
+/**
  * Der eine Knopf des Menschen. Er bleibt derselbe, auch wenn sich ändert, was er tut: Läge der Finger beim Wechsel auf einem anderen, hörte der
  * Sprung nie auf. Wie lange er unten ist, zählt; deshalb bleibt der Finger gefangen, auch wenn der Daumen rutscht.
  */
-export function MenschKnoepfe({ mensch: { tat, frei }, zug, onDruck }: { mensch: Pick<MenschLage, 'tat' | 'frei'>; zug: () => Zug | null; onDruck: (an: boolean) => void }): ReactNode {
+export function MenschKnoepfe({ mensch: { tat, frei }, zug, gerappelt, onDruck }: { mensch: Pick<MenschLage, 'tat' | 'frei'>; zug: () => Zug | null; gerappelt: () => number | null; onDruck: (an: boolean) => void }): ReactNode {
   const hoch = (): void => onDruck(false), hat = hatKnopf(tat.art);
   return (
     <div className="skj-knoepfe">
@@ -96,6 +126,7 @@ export function MenschKnoepfe({ mensch: { tat, frei }, zug, onDruck }: { mensch:
           onPointerUp={hoch} onPointerCancel={hoch} onLostPointerCapture={hoch}
           onClick={(e) => { if (e.detail === 0) { onDruck(true); hoch(); } }}>
           {hat && tat.stand !== null && (tat.art === 'zappeln' ? <Stuecke stand={tat.stand} /> : <Ring stand={tat.stand} />)}
+          {tat.art === 'aufstehen' && <Drueckring gerappelt={gerappelt} />}
           {(tat.art === 'ziehen' || tat.art === 'zappeln') && <Zugring key={tat.art} zug={zug} art={tat.art} />}
           {!hat ? <Springbild /> : tat.werkzeug ? <Werkzeugbild art={tat.werkzeug} /> : <TatBild art={tat.art} />}{hat && <b>{tatName(tat.art)}</b>}<Zeichen griff="gross" />
         </button>

@@ -39,7 +39,7 @@ export interface MenschStaerke {
   dehnt: number;
   /** An der Hecke: So lange nach dem letzten Zug zieht er sich wieder ein Stück hinauf. Im Takt liegt nur ein Teil davon (KLETTERN.zug). */
   zugtakt: Spanne;
-  /** In der Hand: So oft trifft er den Takt. */
+  /** In der Hand: So oft trifft er den Takt. Auf dem Boden: So viele der Drücke, mit denen er am schnellsten aufstünde, bringt er zustande. */
   zappelt: number;
 }
 /** Mittel denkt so lange nach wie jemand, der die Runde zum zweiten Mal spielt: Schneller war er gegen ein Alien, das noch übt, nach 45 s draußen. */

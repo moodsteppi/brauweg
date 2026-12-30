@@ -7,7 +7,7 @@ import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import { LOECHER, TIEFE } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { AusgangArt, Ausgangfarbe, DurchgangArt, DurchgangZustand, KnackArt, Knackaufgabe, KnackSicht, MenschId, MenschSicht, PflichtStufe, Punkt3, Sicht, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { neueKnackaufgabe } from '@brauweg/schuhkarton-kern/jagd/knack/index';
-import { KNACKSPIELE, SCHLAG } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { KNACKSPIELE, SCHLAG, WURF } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 export const NAMEN = ['Karla', 'Mia', 'Ole', 'Fritzi', 'Juna', 'Enno'] as const;
 /** So lang, wie das Namensfeld sie zulässt. */
@@ -164,6 +164,8 @@ export const SPIELBILDER = {
   horcht: mensch((s) => { s.alien.horcht = { x: ich(s).x + 12, z: ich(s).z, seit: s.zeit }; }),
   frei: mensch((s) => istFrei(s, 0)),
   liegt: mensch((s) => { ich(s).zustand = 'geworfen'; s.ich.figur!.liegt = 1; }),
+  /** Das Alien hat ihn geschleudert, und er hat noch nicht gedrückt. */
+  geschleudert: mensch((s) => { ich(s).zustand = 'geworfen'; Object.assign(s.ich.figur!, { liegt: 6, aufrappeln: { rest: WURF.liegen - WURF.aufrappeln.schnellstens, um: 0 } }); }),
   panne: mensch((s) => { s.zeit = 40; kaputt(s, 'kabel'); }),
   weg: mensch((s) => pflicht(s, 'geht')),
   kommt: mensch((s) => pflicht(s, 'kommt')),

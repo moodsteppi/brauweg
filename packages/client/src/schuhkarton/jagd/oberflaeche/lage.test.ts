@@ -163,6 +163,12 @@ describe('Der eine Hinweis', () => {
     expect(satz(22, (s) => { ich(s).zustand = 'steht'; })).toBeUndefined();
     expect(satz(40, (s) => { ich(s).zustand = 'geworfen'; })).toBeUndefined();
   });
+  it('geschleudert: Beim ersten Mal steht da, dass Tippen hilft, auch wenn einen vorher schon die Faust traf', () => {
+    const { satz } = verlauf('mensch'), wirf = (rappelt: boolean) => (s: Sicht): void => { ich(s).zustand = 'geworfen'; s.ich.figur!.aufrappeln = rappelt ? { rest: 3, um: 0 } : null; }, steh = (s: Sicht): void => { ich(s).zustand = 'steht'; s.ich.figur!.aufrappeln = null; };
+    expect([satz(20, wirf(false)), satz(22, steh)]).toEqual(['geworfen', undefined]);
+    expect([satz(30, wirf(true)), satz(35), satz(37, steh)]).toEqual(['aufstehen', 'aufstehen', undefined]);
+    expect(satz(50, wirf(true))).toBeUndefined();
+  });
   it('eine neue Runde fängt wieder von vorn an', () => {
     const { satz } = verlauf('mensch');
     satz(50, alleSchluessel); satz(80);

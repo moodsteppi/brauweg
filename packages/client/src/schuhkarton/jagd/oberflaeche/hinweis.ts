@@ -42,6 +42,9 @@ export interface Seit {
   reparaturen: number;
   wuerfe: number;
   liegt: boolean;
+  /** Dasselbe, nur wie oft es ihn schleuderte: Davon erholt er sich schneller, wenn er drückt. */
+  geschleudert: number;
+  rappelt: boolean;
   /** Seit wann man im Schuhkarton sitzt, zum wievielten Mal, und seit wann man zuletzt wieder heraus ist. */
   kartonSeit: number | null;
   kartons: number;
@@ -111,7 +114,7 @@ const HAND_NAH = 8, LOCH_NAH = 5;
 /** Bei jeder neuen Sicht: seit wann etwas gilt und wie oft es schon war. */
 export function merke(vorher: Seit | null, sicht: Sicht): Seit {
   const { zeit, ich, alien } = sicht, alt = vorher && zeit >= vorher.zuletzt ? vorher : null;
-  const stufe = alien.pflicht?.stufe ?? null, { phase } = sicht.uhr, f = ich.mensch === null ? undefined : sicht.menschen.find((m) => m.id === ich.mensch), liegt = f?.zustand === 'geworfen', klettert = f?.zustand === 'klettert' && f.gang === null, imKasten = f !== undefined && nochImKarton(f);
+  const stufe = alien.pflicht?.stufe ?? null, { phase } = sicht.uhr, f = ich.mensch === null ? undefined : sicht.menschen.find((m) => m.id === ich.mensch), liegt = f?.zustand === 'geworfen', rappelt = liegt && Boolean(ich.figur?.aufrappeln), klettert = f?.zustand === 'klettert' && f.gang === null, imKasten = f !== undefined && nochImKarton(f);
   const fund = alt && ich.rolle === 'mensch' ? fundAus(alt, sicht) : null;
   const { horcht } = alien, liefSchon = alt !== null && alt.horchtVon !== null && alt.horchtBis === null;
   return {
@@ -122,6 +125,8 @@ export function merke(vorher: Seit | null, sicht: Sicht): Seit {
     reparaturen: (alt?.reparaturen ?? 0) + (stufe !== null && (alt?.stufe ?? null) === null ? 1 : 0),
     wuerfe: (alt?.wuerfe ?? 0) + (liegt && !alt?.liegt ? 1 : 0),
     liegt,
+    geschleudert: (alt?.geschleudert ?? 0) + (rappelt && !alt?.rappelt ? 1 : 0),
+    rappelt,
     kartonSeit: imKasten ? alt?.kartonSeit ?? zeit : null,
     kartons: (alt?.kartons ?? 0) + (imKasten && (alt?.kartonSeit ?? null) === null ? 1 : 0),
     rausSeit: f && !imKasten && (alt?.kartonSeit ?? null) !== null ? zeit : alt?.rausSeit ?? null,
@@ -205,6 +210,7 @@ export function hinweisMensch(sicht: Sicht, ich: MenschSicht | null, tat: Tat | 
   const raus = sicht.stand.some((s) => s.id === sicht.ich.mensch && s.lage === 'raus');
   if (!ich || !tat) return !frisch(zeit, seit.zuschautSeit, KURZ.zuschauen + (raus ? GLASENDE : 0)) ? null : ruhig(raus ? 'haustier' : sicht.stand.some((s) => s.lage === 'haus' || s.lage === 'karton') ? 'freiWarten' : 'frei');
   if (inDerHand(sicht, ich.id)) return { text: 'inHand', ton: 'warnung' };
+  if (tat.art === 'aufstehen') return seit.geschleudert === 1 ? { text: 'aufstehen', ton: 'gross' } : null;
   // Beim zweiten Mal weiß man es, und die Zeit im Liegen reicht kaum zum Lesen.
   if (ich.zustand === 'geworfen' && seit.wuerfe === 1) return { text: 'geworfen', ton: 'warnung' };
 
