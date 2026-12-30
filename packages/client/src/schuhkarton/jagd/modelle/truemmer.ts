@@ -55,6 +55,14 @@ const plattgetreten = (ton: (d: Ding) => string): Bau => (k, { b, t }, d, z, hau
 const laub = (k: Bastler, g: number, farbe: string): void => k.blatt([[-g, 0], [-g * 0.3, -g * 0.42], [g * 0.5, -g * 0.36], [g, 0], [g * 0.5, g * 0.36], [-g * 0.3, g * 0.42]], { farbe, muster: 'stift', linie: 0.9 });
 const fetzen = (k: Bastler, z: Zufall, g: number, a: Anstrich): void => k.blatt(kreis(1, 7).map(([x, y]): P2 => [x * g * (0.65 + z() * 0.6), y * g * (0.5 + z() * 0.5)]), { ...a, linie: 1 });
 
+/** Zweige und Laub, wo vorher ein Busch stand, im Haus wie im Garten. */
+const laubhaufen: Bau = (k, { b }, _d, z, haufen) => {
+  const r = b / 2;
+  if (haufen === 0) for (const [x, zz, g] of [[-0.3, 0.1, 0.62], [0.42, -0.3, 0.5], [0.24, 0.5, 0.42]] as const) k.bei(lage(x, 0, zz), () => k.drehkoerper([[g, 0], [g * 1.04, 0.1], [g * 0.7, 0.24], [0, 0.3]], 7, { farbe: x < 0 ? FARBE.laubTief : FARBE.laub, muster: 'stift', linie: 1.2 }, 0.2));
+  if (haufen === 1) streue(11, r * 1.25, r * 1.25, z, (i) => laub(k, 0.24 + z() * 0.08, [FARBE.laub, '#7fb06f', FARBE.laubTief][i % 3]!), k);
+  if (haufen === 2) { for (let i = 0; i < 4; i++) k.bei(lage(0, 0.05, 0, i * 1.7 + 0.4), () => k.schlauch([[0.2, 0.02, 0], [0.8, 0.06, 0.1], [1.3, 0.02, -0.06]], (q) => 0.05 - q * 0.03, 4, { farbe: FARBE.holzTief, linie: 0.9 })); streue(5, r, r, z, (i) => k.blatt(kreis(0.1, 6), { farbe: i % 2 ? FARBE.terrakotta : FARBE.creme, linie: 0.8 }), k, 0.05); }
+};
+
 export const TRUEMMER: Record<DingArt, Bau> = {
   tablett: zusammengebrochen({ farbe: '#8fb4c0', muster: 'stift' }, (k, b, t, _d, s) => k.blatt(kasten(b * 0.5, t * 0.46).map(([x, y]): P2 => [x + s * b * 0.1, y]), { farbe: FARBE.creme, muster: 'karo', linie: 1 }, [], 0.012)),
   bank: zusammengebrochen({ farbe: '#7fa7b4', muster: 'stift' }, (k, b, t) => k.zug([[-b * 0.4, -t * 0.16], [b * 0.44, -t * 0.16]], FARBE.tinte, 1.2, 0.01)),
@@ -81,12 +89,8 @@ export const TRUEMMER: Record<DingArt, Bau> = {
     // Federn.
     if (haufen === 2) streue(11, b * 0.62, t * 0.8, z, () => { k.blatt([[-0.24, 0], [-0.08, -0.07], [0.14, -0.06], [0.24, 0.02], [0.1, 0.08], [-0.1, 0.06]], { farbe: '#fffdf4', linie: 0.9, linienfarbe: '#9c907e' }); k.zug([[-0.3, 0], [0.18, 0.01]], '#b8ac98', 1.4); }, k);
   },
-  busch(k, { b }, _d, z, haufen) {
-    const r = b / 2;
-    if (haufen === 0) for (const [x, zz, g] of [[-0.3, 0.1, 0.62], [0.42, -0.3, 0.5], [0.24, 0.5, 0.42]] as const) k.bei(lage(x, 0, zz), () => k.drehkoerper([[g, 0], [g * 1.04, 0.1], [g * 0.7, 0.24], [0, 0.3]], 7, { farbe: x < 0 ? FARBE.laubTief : FARBE.laub, muster: 'stift', linie: 1.2 }, 0.2));
-    if (haufen === 1) streue(11, r * 1.25, r * 1.25, z, (i) => laub(k, 0.24 + z() * 0.08, [FARBE.laub, '#7fb06f', FARBE.laubTief][i % 3]!), k);
-    if (haufen === 2) { for (let i = 0; i < 4; i++) k.bei(lage(0, 0.05, 0, i * 1.7 + 0.4), () => k.schlauch([[0.2, 0.02, 0], [0.8, 0.06, 0.1], [1.3, 0.02, -0.06]], (q) => 0.05 - q * 0.03, 4, { farbe: FARBE.holzTief, linie: 0.9 })); streue(5, r, r, z, (i) => k.blatt(kreis(0.1, 6), { farbe: i % 2 ? FARBE.terrakotta : FARBE.creme, linie: 0.8 }), k, 0.05); }
-  },
+  busch: laubhaufen,
+  strauch: laubhaufen,
   papier(k, { b }, _d, z, haufen) {
     const r = b / 2, farbe = ['#f3ead6', FARBE.senf, '#cfe0e4', '#e7bdb0'];
     if (haufen === 0) for (let i = 0; i < 3; i++) k.bei(lage((i - 1) * 0.55, 0.03 + i * 0.03, (z() - 0.5) * 0.9, z() * 6, 0.05), () => k.bei(amBoden(0, 0, 0), () => { fetzen(k, z, 0.72, { farbe: farbe[i]!, muster: 'papier' }); k.zug([[-0.4, -0.1], [0, 0.14], [0.36, -0.05]], '#8d8478', 1.6); }));

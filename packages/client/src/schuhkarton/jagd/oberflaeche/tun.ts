@@ -92,6 +92,7 @@ export function wasTutTun(sicht: Sicht, ich: MenschSicht): Tat {
     case 'knacken': return tat('knacken', riegelStand(sicht.durchgaenge[wirkung.nr]!), ich.zustand === 'knackt');
     case 'ansetzen': return { ...tat('ansetzen'), werkzeug: werkzeugFuer(wirkung.nr)!, farbe: sicht.durchgaenge[wirkung.nr]!.farbe };
     case 'streich': return tat(STREICHTAT[STREICHE[wirkung.nr]!.spiel]!);
-    case 'hindurch': return tat(untenDrin(ich.y) ? 'hinauf' : DURCHGAENGE[wirkung.nr]!.art as Exclude<DurchgangArt, KartonwegArt | 'rohrloch'>);
+    // Durch das Loch, das er selbst gegraben hat, geht es nicht wieder hinauf ins Haus, sondern hinaus.
+    case 'hindurch': return tat(untenDrin(ich.y) && !DURCHGAENGE[wirkung.nr]!.hinaus ? 'hinauf' : DURCHGAENGE[wirkung.nr]!.art as Exclude<DurchgangArt, KartonwegArt | 'rohrloch'>);
   }
 }

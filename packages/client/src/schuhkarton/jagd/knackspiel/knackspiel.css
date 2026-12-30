@@ -8,6 +8,9 @@
 .skk-riegel { display: flex; flex: none; gap: 1px; }
 .sk .skk-riegel svg { width: 22px; height: 28px; stroke: none; overflow: visible; }
 .skk-riegel svg[data-auf] { opacity: 0.35; }
+/* Der gegrabene Ausgang hat doppelt so viele: zu fünft nebeneinander, sonst bleibt für den Satz daneben kein Platz. */
+.sk .skk-riegel[data-viele] { flex-wrap: wrap; max-width: 86px; }
+.sk .skk-riegel[data-viele] svg { width: 16px; height: 20px; }
 .skk-buegel { transition: transform 90ms ease-out; }
 .skk-buegel[data-auf] { transform: translateY(-13px); }
 .skk-spiel { aspect-ratio: 360 / 140; min-width: 0; animation: skk-neu 0.14s ease-out; }

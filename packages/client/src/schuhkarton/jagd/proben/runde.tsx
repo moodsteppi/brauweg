@@ -4,7 +4,7 @@
  *   lage=start|karton (weg=0..4, auf=<nr>, winkel=<Bogenmaß>, ax=/az= Ort des Alien)|einwurf|wohn|kueche|schlaf|flur|tuer|garten|hindernis|tor|ausbruch|tunnel|tunnellang|tunnelhorchen|loch|tisch|busch|schnee|farbe|kasten|klappe|fenster|luke|gitter|kriechen|mauseloch|oben (nr=)|
  *        schrank (spalte=0..5, reihe=0..2, winkel=, ax=/az=)|rohreingang (nr=0..7, weit=, hinein=1)|rohr (x=, z=, winkel=, horcht=1)|ort (x=, y=, z=, winkel=, ax=/az=)|
  *        hand (gx=/gz= wohin es greift)|heben|wehen|schlag|wurf (tippt=<Drücke je Sekunde>, fremd=1)|geist|liegt|versteck (art=, nr=, quer=1)|truemmer|dunkel|rauch|kommt|weit|voll|pflicht (spiel=<SpielArt>)|horchen|spuren   stellt eine
- *        Szene, dazu ausgang (art=klappe|fenster|luke|gitter|mauerloch|oberlicht|abfluss stand=frage|nichts|gefunden|bereit|offen und farbe=0|1|2), hinaus (art=…), werkzeuge, klettern|krach|streich|station|davor|raus|selbstraus (nach=<Sekunden>) (nr=<Zahl> wählt Krachmacher oder Streich, bei davor auch spiel=<SpielArt>, und dx=, dz=, wie weit die Hand daneben ist),
+ *        Szene, dazu graben (auf=0..n offen=1 still=1 weit=0.6), ausgang (art=klappe|fenster|luke|gitter|mauerloch|oberlicht|abfluss stand=frage|nichts|gefunden|bereit|offen und farbe=0|1|2), hinaus (art=…), werkzeuge, klettern|krach|streich|station|davor|raus|selbstraus (nach=<Sekunden>) (nr=<Zahl> wählt Krachmacher oder Streich, bei davor auch spiel=<SpielArt>, und dx=, dz=, wie weit die Hand daneben ist),
  *        hindurch (nr=<Durchgang> oder kartonweg=0..4, rueck=1); `weit` ist die Übersicht des Alien, `voll` ein Mensch in der Hand und alles offen (die teuersten Bilder sind `wohn` für die Menschen und `weit` fürs Alien), bei `horchen` klopft es alle vier Sekunden
  *   skin=0..5            Figur des ersten Menschen
  *   offen=1              alle Durchgänge stehen offen
@@ -15,7 +15,7 @@
  */
 import { createRoot } from 'react-dom/client';
 
-import { ankunft, AUSGAENGE, DINGE, DURCHGAENGE, fachMitte, KARTON, KARTONSACHEN, KARTONWEGE, LEITER, STATIONEN, STREICHE, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { ankunft, AUSGAENGE, GRABUNG, DINGE, DURCHGAENGE, fachMitte, KARTON, KARTONSACHEN, KARTONWEGE, LEITER, STATIONEN, STREICHE, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { beginneGang, neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import { KRACHMACHER } from '@brauweg/schuhkarton-kern/jagd/krach';
 import { leseAktion } from '@brauweg/schuhkarton-kern/jagd/protokoll';
@@ -68,7 +68,7 @@ const panne = (spiel: SpielArt): void => { welt.alien.pannen = [{ spiel, seit: w
 /** Der nächste Griff und der nächste Schlag gehen sofort. */
 const bereit = (): void => { Object.assign(welt.alien, { griffPause: 0, schlagPause: 0, horchPause: 0 }); };
 /** Die Farbe, die ein Ausgang hier hat; `farbe=0|1|2` legt sie fest. */
-const farbeFuer = (nr: number): Ausgangfarbe => (wahl.has('farbe') ? zahl('farbe', 0) : AUSGAENGE.findIndex((d) => d.nr === nr) % 3) as Ausgangfarbe;
+const farbeFuer = (nr: number): Ausgangfarbe => (wahl.has('farbe') ? zahl('farbe', 0) : nr === GRABUNG.nr ? 3 : AUSGAENGE.findIndex((d) => d.nr === nr) % 3) as Ausgangfarbe;
 const inDieTasche = (art: WerkzeugArt): void => { const w = welt.werkzeuge.find((e) => e.art === art); if (w) Object.assign(w, { gesehen: true, da: true }); else welt.werkzeuge.push({ art, farbe: farbeFuer(ausgangZu(art)), x: 0, y: 0, z: 0, gesehen: true, da: true }); };
 const oeffne = (nr: number, auf = 0): void => { Object.assign(welt.durchgaenge[nr]!, { zustand: 'verriegelt', auf, entdeckt: true, farbe: farbeFuer(nr), drin: true }); inDieTasche(WERKZEUG_FUER[DURCHGAENGE[nr]!.art as AusgangArt]); for (const k of welt.kaesten) if (k.zustand === 'zu') k.zustand = 'offen'; welt.schluessel.da = welt.schluessel.noetig; };
 /** Alle Schlüssel sind da, und jeder Ausgang lässt sich aufschließen. */
@@ -177,6 +177,8 @@ const LAGEN: Record<string, () => (() => void) | void> = {
   fenster: () => { istDa(58, 32); oeffne(gang('fenster').nr); setze(0, gang('fenster').a.x, gang('fenster').a.y, gang('fenster').a.z, Math.PI / 2); return tutImmer(); },
   luke: () => { istDa(12, 16); oeffne(gang('luke').nr); setze(0, gang('luke').a.x + 0.4, 0, gang('luke').a.z, -Math.PI / 2); return tutImmer(); },
   gitter: () => { istDa(10, 36); oeffne(gang('gitter').nr, 2); setze(0, gang('gitter').a.x + 0.6, 0, gang('gitter').a.z, -Math.PI / 2); return tutImmer(); },
+  // Unten im Holzstollen vor der Erdwand; `auf`: so viele Schlösser sind schon auf, `offen=1`: ganz durch.
+  graben: () => { const d = gang('grabung'), auf = zahl('auf', 0); istDa(20, 10); alleDa(); oeffne(d.nr, auf); if (wahl.has('offen')) welt.durchgaenge[d.nr]!.zustand = 'offen'; setze(0, d.a.x - zahl('weit', 0.6), d.a.y, d.a.z, Math.PI / 2); return wahl.has('offen') || wahl.has('still') ? undefined : tutImmer(); },
   // Fünf Meter vor einem Ausgang, in jedem Zustand, den er haben kann.
   ausgang: () => {
     const d = gang((wahl.get('art') ?? 'mauerloch') as AusgangArt), stand = wahl.get('stand') ?? 'frage', weit = zahl('weit', 5), { a } = d, quer = d.b.x - a.x, dx = Math.abs(quer) > 1 ? -Math.sign(quer) : 0;
@@ -191,10 +193,10 @@ const LAGEN: Record<string, () => (() => void) | void> = {
   },
   // Durch einen Ausgang hinaus, immer wieder.
   hinaus: () => { const d = gang((wahl.get('art') ?? 'mauerloch') as AusgangArt); istDa(34, d.a.z < 24 ? 40 : 8); alleDa(); welt.durchgaenge[d.nr]!.zustand = 'offen'; setze(0, d.a.x, d.a.y, d.a.z, 0); return gehtHindurch(d.nr); },
-  // Alle sieben Werkzeuge nebeneinander auf dem Boden, so nah, dass man sie sieht und nicht aufhebt.
+  // Alle acht Werkzeuge nebeneinander auf dem Boden, so nah, dass man sie sieht und nicht aufhebt.
   werkzeuge: () => {
     istDa(54, 34); setze(0, 40.6, 0, 42, Math.PI); welt.werkzeuge.length = 0;
-    for (const [i, art] of Object.values(WERKZEUG_FUER).entries()) welt.werkzeuge.push({ art, farbe: (i % 3) as Ausgangfarbe, x: 36.4 + (i % 4) * 2.6, y: 0, z: i < 4 ? 38.6 : 36.4, gesehen: true, da: false });
+    for (const [i, art] of Object.values(WERKZEUG_FUER).entries()) welt.werkzeuge.push({ art, farbe: (i === 7 ? 3 : i % 3) as Ausgangfarbe, x: 36.4 + (i % 4) * 2.6, y: 0, z: i < 4 ? 38.6 : 36.4, gesehen: true, da: false });
   },
   // Geht immer wieder durch den Durchgang `nr`, mit `rueck=1` andersherum; `kartonweg` nimmt stattdessen den Weg 0..4 aus dem Schuhkarton.
   hindurch: () => {

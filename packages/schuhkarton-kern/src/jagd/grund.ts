@@ -16,8 +16,8 @@
  *
  * Wer aus einem Ausgang kommt, ist erst im Garten und noch nicht frei: Das ist er hinter einem der drei Tore. Auf jedem Weg dorthin muss er
  * dreimal klettern (GROSS geschrieben): Das dauert, und solange er hängt, kann er kaum ausweichen. Dazwischen liegen niedrige Hecken zum
- * Springen, ein Bach mit Trittsteinen und Blumenkästen. Draußen gibt es kein Versteck, und das Alien hört jeden. Es kommt durch die drei
- * Gartentüren hinterher, die für Menschen zu schwer sind. Wie lang ein Weg sein muss, sagt seine Hand: Auch von der anderen Seite des Hauses
+ * Springen, ein Bach mit Trittsteinen und Blumenkästen. Draußen ist es hell, das Alien sieht jeden, außer wer in einem Strauch steckt (DINGE in
+ * arena.ts) oder dicht hinter einem Baum steht (deckung.ts). Es kommt durch die drei Gartentüren hinterher, die für Menschen zu schwer sind. Wie lang ein Weg sein muss, sagt seine Hand: Auch von der anderen Seite des Hauses
  * soll sie noch rechtzeitig da sein. Das prüft jagd-garten.test.ts.
  */
 import type { Flaeche, Punkt, Rechteck } from './typen.js';
@@ -79,18 +79,23 @@ export const torBei = ({ x, z }: Punkt): number | null => GARTENTORE.find((t) =>
 
 /**
  * Über die Hecke springt man, auf den Kasten zieht man sich hinauf, am Zaun kommt niemand vorbei. Der Stein ragt trocken aus dem Bach. An der
- * hohen Hecke, der Mauer mit Efeu und dem Holzstoß klettert man langsam hinauf (KLETTERN).
+ * hohen Hecke, der Mauer mit Efeu und dem Holzstoß klettert man langsam hinauf (KLETTERN). Vom Baum zählt nur der Stamm: Man läuft unter der Krone
+ * hindurch, und wer dicht dahinter steht, ist gedeckt.
  */
-export type HindernisArt = 'hecke' | 'kasten' | 'zaun' | 'stein' | 'topf' | 'rankhecke' | 'efeumauer' | 'holzstoss';
+export type HindernisArt = 'baum' | 'hecke' | 'kasten' | 'zaun' | 'stein' | 'topf' | 'rankhecke' | 'efeumauer' | 'holzstoss';
 export interface Hindernis extends Flaeche { art: HindernisArt }
 /** Der Zaun ist so hoch, dass man auch von der Hecke daneben nicht hinaufspringt: Sonst balancierte man oben an allem vorbei. */
-const HOEHE: Record<HindernisArt, number> = { hecke: 0.9, kasten: 1.3, zaun: 4.2, stein: 0.42, topf: 0.8, rankhecke: 3, efeumauer: 3, holzstoss: 2.3 };
+const HOEHE: Record<HindernisArt, number> = { baum: 4.6, hecke: 0.9, kasten: 1.3, zaun: 4.2, stein: 0.42, topf: 0.8, rankhecke: 3, efeumauer: 3, holzstoss: 2.3 };
+/** Die Krone über dem Stamm. Daran stößt niemand, aber wer sie zeichnet und wer die Kamera führt, muss dasselbe meinen. */
+export const KRONE = { radius: 2.9, unten: HOEHE.baum - 0.3, oben: HOEHE.baum + 3.9 } as const;
 export const GRIFFIG: ReadonlySet<HindernisArt> = new Set(['rankhecke', 'efeumauer', 'holzstoss']);
 
 /** Wasser, quer durch einen Streifen Garten: Darin watet man langsam. */
 export const BAECHE: readonly Rechteck[] = [von(GRUND.x0, UMRISS.x0, 33.6, 37.6), von(36.6, 40.6, GRUND.z0, UMRISS.z0), von(UMRISS.x1, GRUND.x1, 14, 18)];
 export const imWasser = (x: number, z: number): boolean => BAECHE.some((b) => Math.abs(x - b.x) < b.b / 2 && Math.abs(z - b.z) < b.t / 2);
 
+/** So dick ist ein Stamm: Dahinter passt eine Figur, die stillsteht, zwei nicht. */
+const STAMM = 1.3;
 const STEIN = 1.3;
 /** Zwei Reihen Trittsteine, versetzt, immer einen Sprung auseinander. */
 const steine = (b: Rechteck): Rechteck[] => {
@@ -100,7 +105,7 @@ const steine = (b: Rechteck): Rechteck[] => {
     return { x: b.x + (quer ? l : q), z: b.z + (quer ? q : l), b: STEIN, t: STEIN };
   }));
 };
-const RUND: ReadonlySet<HindernisArt> = new Set(['stein', 'topf']);
+const RUND: ReadonlySet<HindernisArt> = new Set(['stein', 'topf', 'baum']);
 export const HINDERNISSE: readonly Hindernis[] = ([
   // Links vom Haus, zum Tor unten. Es ist der kürzeste Weg, darum geht er hin und her.
   ['hecke', von(GRUND.x0, UMRISS.x0, 23.8, 24.7)], ['zaun', von(-10.6, UMRISS.x0, 31.9, 32.2)], ['rankhecke', von(GRUND.x0, -10.6, 31.4, 32.6)],
@@ -115,5 +120,7 @@ export const HINDERNISSE: readonly Hindernis[] = ([
   // Rechts, vom Fenster hinauf zum Tor. Mauer und Hecke davor treffen auch, wer von oben kommt.
   ['rankhecke', von(UMRISS.x1, GRUND.x1, 22.8, 24)], ['zaun', von(73.4, GRUND.x1, 10.4, 10.7)], ['holzstoss', von(UMRISS.x1, 73.4, 10, 11.1)], ['efeumauer', von(75.6, 76.6, GRUND.z0, 10.4)], ['rankhecke', von(79.4, 80.6, GRUND.z0, 10.4)],
   ...[[-6, 27], [-11.6, 20.6], [-8, 6], [3, -8], [14, -5.6], [51.6, -9.6], [54.4, -5], [72, -9], [76.6, 26], [80, 31], [75, 38]].map(([x, z]): [HindernisArt, Rechteck] => ['topf', { x: x!, z: z!, b: 1.4, t: 1.4 }]),
+  // Neben den Wegen, nie darauf: Ein Bogen zum Baum kostet Zeit, dafür schüttelt man dort die Hand ab.
+  ...[[-11.8, 15.4], [-3.2, 23.2], [-12.4, 28.6], [-5, 42.4], [2.6, -4.2], [14.6, -10.4], [26.8, -8.4], [49.4, -11], [60.8, -10.8], [72.8, -11.4], [78, 12.8], [73.6, 20.4], [73, 33.6], [76.4, 43]].map(([x, z]): [HindernisArt, Rechteck] => ['baum', { x: x!, z: z!, b: STAMM, t: STAMM }]),
   ...BAECHE.flatMap(steine).map((r): [HindernisArt, Rechteck] => ['stein', r]),
-] as [HindernisArt, Rechteck][]).map(([art, r], i) => ({ ...klotz(`garten-${i}`, HOEHE[art], r), art, ...(RUND.has(art) ? { rund: true } : {}), ...(GRIFFIG.has(art) ? { griffig: 1 } : {}), ...(art === 'zaun' ? { spitz: true } : {}) }));
+] as [HindernisArt, Rechteck][]).map(([art, r], i) => ({ ...klotz(`garten-${i}`, HOEHE[art], r), art, ...(RUND.has(art) ? { rund: true } : {}), ...(GRIFFIG.has(art) ? { griffig: 1 } : {}), ...(art === 'zaun' || art === 'baum' ? { spitz: true } : {}) }));

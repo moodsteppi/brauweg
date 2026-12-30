@@ -6,7 +6,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 
-import { ABLAGEN, DURCHGAENGE, drinnen, imKarton, KAESTEN, KARTON, KARTONSACHEN, LEITER, kreisGegen, liegtUeber, PAPPE, STATIONEN, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { ABLAGEN, DURCHGAENGE, GRABUNG, drinnen, imKarton, KAESTEN, KARTON, KARTONSACHEN, LEITER, kreisGegen, liegtUeber, PAPPE, STATIONEN, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { GARTENTORE, tormitte } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { kartonweg } from '@brauweg/schuhkarton-kern/jagd/karton';
 import { imRohr, ROHRLOECHER, rohrDavor, rohrweg } from '@brauweg/schuhkarton-kern/jagd/rohre';
@@ -123,6 +123,9 @@ export interface Lage {
 }
 
 const AUSGAENGE = DURCHGAENGE.filter((d) => d.hinaus).map((d) => ({ nr: d.nr, ort: d.a }));
+/** Zum gegrabenen Ausgang geht es nur durch dieses Tunnelnetz: erst zu einem seiner Löcher, dann unten weiter. */
+const GRABNETZ = tunnelBei(GRABUNG.a.x, GRABUNG.a.z).tunnel.netz, GRABLOECHER = LOECHER.filter((l) => l.netz === GRABNETZ);
+const untenZu = (l: Punkt): number => Math.hypot(l.x - GRABUNG.a.x, l.z - GRABUNG.a.z) / TUNNELWERTE.schnell;
 const TORE = GARTENTORE.map((t) => ({ nr: t.nr, ort: { ...tormitte(t), y: 0 } }));
 /** Die Ablage, auf der dieses Werkzeug liegt: Für den Wegweiser muss eine Stelle immer dasselbe Objekt sein. */
 const ablage = (w: Punkt): number => ABLAGEN.findIndex((a) => Math.hypot(a.x - w.x, a.z - w.z) < 0.01);
@@ -180,9 +183,20 @@ function zielVon(sicht: Sicht, f: MenschSicht, gier: number): Ziel | null {
     return { art, unten, grad: richtung(f, weg.weg[0]!, gier), weit: Math.round(Math.hypot(weg.laenge, hinauf ? fehlt : 0)), weg: weg.weg.map(({ x, z }) => ({ x, z })), hoehe: weg.weg.length === 1 ? hoehe : 0, hinauf };
   };
   if (!unten && !drinnen(f)) return ziel('tor', imGarten(f, TORE.map((t) => t.ort)), 0);
-  const hin = (orte: readonly Punkt[]): Wegstueck | null => (imRohr(f.y) ? ausDemRohr(f, orte) : unten ? vonUnten(f, orte) : weiter(f, orte)),
+  const zuOben = (orte: readonly Punkt[]): Wegstueck | null => (imRohr(f.y) ? ausDemRohr(f, orte) : unten ? vonUnten(f, orte) : weiter(f, orte)), amGraben = unten && !imRohr(f.y) && tunnelBei(f.x, f.z).tunnel.netz === GRABNETZ;
+  /** Der gegrabene Ausgang liegt unten: Wer schon in seinem Netz ist, läuft hin, alle anderen erst zu einem Loch, das hineinführt. */
+  const zurGrabung = (): Wegstueck | null => {
+    if (amGraben) return { weg: [GRABUNG.a], laenge: untenZu(f) };
+    let bestes: Wegstueck | null = null;
+    for (const l of GRABLOECHER) { const w = zuOben([l]); if (w && (!bestes || w.laenge + untenZu(l) < bestes.laenge)) bestes = { weg: [...w.weg, GRABUNG.a], laenge: w.laenge + untenZu(l) }; }
+    return bestes;
+  };
+  const hin = (orte: readonly Punkt[]): Wegstueck | null => {
+    const oben = orte.filter((o) => o !== GRABUNG.a), a = oben.length ? zuOben(oben) : null, b = oben.length < orte.length ? zurGrabung() : null;
+    return a && b ? (b.laenge < a.laenge ? b : a) : a ?? b;
+  },
     // Erst, wo der Knopf angeht, darf der Wegpunkt weg; an ein Kästchen reicht man weiter heran.
-    vorKaestchen = unten ? 0 : 1.2, nah = unten ? 0 : DURCHGANG.reichweite * 0.9;
+    vorKaestchen = unten ? 0 : 1.2, nah = amGraben ? TUNNELWERTE.reichweite * 0.9 : unten ? 0 : DURCHGANG.reichweite * 0.9;
   if (!alle) return ziel('schluessel', hin(KAESTEN.filter((k) => sicht.kaesten[k.nr]?.zustand === 'zu')), vorKaestchen);
   const wege = (passt: (d: DurchgangSicht) => boolean): Punkt[] => AUSGAENGE.filter((d) => passt(sicht.durchgaenge[d.nr]!)).map((d) => d.ort);
   const inFarbe = (z: Ziel | null, ende: Punkt | undefined): Ziel | null => z && { ...z, farbe: sicht.durchgaenge[AUSGAENGE.find((d) => d.ort === ende)!.nr]!.farbe };
@@ -204,7 +218,7 @@ function bedarfAus({ werkzeuge, durchgaenge }: Sicht): Bedarf[] {
   return Object.values(WERKZEUG_FUER).flatMap((art): Bedarf[] => {
     const w = werkzeuge.find((e) => e.art === art), d = kennt.find((e) => werkzeugFuer(e.nr) === art);
     return w || d ? [{ art, farbe: d?.farbe ?? w?.farbe ?? null, stand: d && (d.drin || d.zustand === 'offen') ? 'drin' : !w ? 'fehlt' : w.da ? 'da' : 'liegt' }] : [];
-  }).sort((a, b) => (a.farbe ?? 3) - (b.farbe ?? 3));
+  }).sort((a, b) => (a.farbe ?? 4) - (b.farbe ?? 4));
 }
 
 /**
@@ -221,7 +235,15 @@ function auswegeAus(sicht: Sicht, f: MenschSicht | null, ziel: Ziel | null): Aus
   }
   const laeuftDraussen = (m: MenschSicht): boolean => m.gang === null && m.zustand !== 'zappelt' && !untenDrin(m.y) && !drinnen(m);
   const tore = f ? laeuftDraussen(f) : sicht.menschen.some(laeuftDraussen), ohneSchluessel = !alleSchluessel(sicht.schluessel), dort = ziel?.weg.at(-1);
-  const alle = tore ? TORE.map(({ nr, ort }): Ausweg => ({ art: 'tor', nr, ort, offen: true, zu: false })) : [...AUSGAENGE.flatMap(({ nr, ort }): Ausweg[] => {
+  /** Was unter der Erde liegt, zeigt sich von oben an dem Loch, das hineinführt, und dem Alien dort, wo man herauskommt. */
+  const zeigbar = (ort: Punkt3): Punkt3 => {
+    if (ort !== GRABUNG.a || (f && untenDrin(f.y))) return ort;
+    if (!f) return GRABUNG.b;
+    const l = GRABLOECHER.reduce((a, b) => (Math.hypot(b.x - f.x, b.z - f.z) < Math.hypot(a.x - f.x, a.z - f.z) ? b : a));
+    return { x: l.x, y: 0, z: l.z };
+  };
+  const alle = tore ? TORE.map(({ nr, ort }): Ausweg => ({ art: 'tor', nr, ort, offen: true, zu: false })) : [...AUSGAENGE.flatMap(({ nr, ort: dort }): Ausweg[] => {
+    const ort = zeigbar(dort);
     const d = sicht.durchgaenge[nr];
     return d?.zustand === 'offen' || d?.zustand === 'verriegelt' ? [{ art: 'ausgang', nr, ort, farbe: d.farbe, offen: d.zustand === 'offen', zu: d.zustand !== 'offen' && ((ohneSchluessel && d.auf < d.riegel) || !istVersorgt(d, sicht.werkzeuge)) }] : [];
   }), ...(sicht.ich.rolle === 'mensch' ? sicht.werkzeuge.filter((w) => !w.da) : []).map((w): Ausweg => ({ art: 'werkzeug', nr: ablage(w), ort: { x: w.x, y: w.y, z: w.z }, offen: false, zu: false, werkzeug: w.art, farbe: w.farbe }))];

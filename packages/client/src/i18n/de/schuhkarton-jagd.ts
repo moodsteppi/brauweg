@@ -58,6 +58,7 @@ export default {
   'schuhkarton.jagd.tat.mauerloch': 'Raus!',
   'schuhkarton.jagd.tat.oberlicht': 'Raus!',
   'schuhkarton.jagd.tat.abfluss': 'Raus!',
+  'schuhkarton.jagd.tat.grabung': 'Raus!',
 
   // Womit ein Ausgang aufgeht
   'schuhkarton.jagd.werkzeug.schraubenzieher': 'Schraubenzieher',
@@ -67,9 +68,11 @@ export default {
   'schuhkarton.jagd.werkzeug.spitzhacke': 'Spitzhacke',
   'schuhkarton.jagd.werkzeug.greifhaken': 'Greifhaken',
   'schuhkarton.jagd.werkzeug.poempel': 'Pömpel',
+  'schuhkarton.jagd.werkzeug.schaufel': 'Schaufel',
   'schuhkarton.jagd.farbe.blau': 'blauen',
   'schuhkarton.jagd.farbe.orange': 'orangen',
   'schuhkarton.jagd.farbe.pink': 'pinken',
+  'schuhkarton.jagd.farbe.gruen': 'grünen',
 
   // Hinweise: immer nur einer
   'schuhkarton.jagd.hinweis.karton.bodenloch': 'Kletter hoch und rutsch durch die Rolle raus!',

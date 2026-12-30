@@ -1,4 +1,5 @@
-import { AUSGAENGE, BODEN, WERKZEUG_FUER, FEST, GRUND, KARTON, INNEN, STATIONEN, TIEFE, dingFlaeche, festmacher, flaecheUnter, istFrei, obersteFlaeche, unterkante } from '../src/jagd/arena.js';
+import { AUSGAENGE, BODEN, DINGE, WERKZEUG_FUER, FEST, GRUND, KARTON, INNEN, STATIONEN, TIEFE, dingFlaeche, drinnen, festmacher, flaecheUnter, istFrei, obersteFlaeche, unterkante } from '../src/jagd/arena.js';
+import { UMRISS } from '../src/jagd/grund.js';
 import { menschSchritt, neueLauffigur, type Vorfall } from '../src/jagd/bewegung.js';
 import { Runde } from '../src/jagd/runde.js';
 import { knackzug, neueKnackhand } from '../src/jagd/bots/knacker.js';
@@ -61,11 +62,15 @@ export function handUeber(r: Runde, { x, z }: Punkt): void {
 }
 
 const ineinander = (a: Rechteck, b: Rechteck): boolean => Math.abs(a.x - b.x) < (a.b + b.b) / 2 - 1e-6 && Math.abs(a.z - b.z) < (a.t + b.t) / 2 - 1e-6;
+const mitte = (r: { x0: number; x1: number; z0: number; z1: number }): Rechteck => ({ x: (r.x0 + r.x1) / 2, z: (r.z0 + r.z1) / 2, b: r.x1 - r.x0, t: r.z1 - r.z0 });
+const GARTEN = mitte(GRUND), UMRISSKASTEN = mitte(UMRISS);
 /** Steht etwas ineinander, auf etwas oder draußen? */
 export function falschGestellt(dinge: readonly DingStand[]): string | null {
   const da = dinge.filter((d) => d.lage !== 'gehoben' && d.lage !== 'kaputt').map((d) => dingFlaeche(d.nr, d));
   for (const [i, f] of da.entries()) {
-    if (f.x - f.b / 2 < INNEN.x0 || f.x + f.b / 2 > INNEN.x1 || f.z - f.t / 2 < INNEN.z0 || f.z + f.t / 2 > INNEN.z1) return `${f.id} ragt hinaus`;
+    // Was im Garten wächst, bleibt dort, alles andere im Haus.
+    const daheim = drinnen(DINGE[Number(f.id.slice(5))]!), ragt = f.x - f.b / 2 < INNEN.x0 || f.x + f.b / 2 > INNEN.x1 || f.z - f.t / 2 < INNEN.z0 || f.z + f.t / 2 > INNEN.z1;
+    if (daheim ? ragt : !ineinander(f, GARTEN) || ineinander(f, UMRISSKASTEN)) return `${f.id} ragt hinaus`;
     const fest = FEST.find((k) => k !== BODEN && unterkante(k) < f.y && ineinander(f, k));
     if (fest) return `${f.id} steht in ${fest.id}`;
     const anderes = da.find((g, j) => j > i && ineinander(f, g));

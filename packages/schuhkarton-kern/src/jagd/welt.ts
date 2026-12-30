@@ -2,10 +2,10 @@
  * Eine neue Welt anlegen und die Handgriffe, die mehrere Regelteile brauchen. Was hier steht, soll kein Regelteil noch einmal
  * selbst schreiben.
  */
-import { DINGE, DURCHGAENGE, KAESTEN, STARTPLAETZE, STATIONEN, drinnen, istVerdeckt, untenDrin } from './arena.js';
+import { DINGE, DURCHGAENGE, GRABUNG, KAESTEN, STARTPLAETZE, STATIONEN, drinnen, istVerdeckt, untenDrin } from './arena.js';
 import { fallenLassen, neueLauffigur } from './bewegung.js';
 import type { Kontext, Mensch, Menschenzahl, MenschId, Punkt, Punkt3, Sitz, Welt } from './typen.js';
-import { ALIEN, MENSCH, RUNDE, SCHLAG, SPUR, zahlenFuer } from './werte.js';
+import { ALIEN, DURCHGANG, MENSCH, RUNDE, SCHLAG, SPUR, zahlenFuer } from './werte.js';
 
 export function neueWelt(sitze: readonly Sitz[]): Welt {
   const { riegel, kastenRiegel, schluessel } = zahlenFuer(sitze.filter((s) => s.rolle === 'mensch').length as Menschenzahl);
@@ -25,7 +25,7 @@ export function neueWelt(sitze: readonly Sitz[]): Welt {
       haelt: null, schlag: null, griffPause: 0, schlagPause: 0, horchPause: 0, horcht: null, fehlgriffBis: 0, wehtBis: 0, wurf: null, schlagBis: 0, pannen: [], pflicht: null,
     },
     // Welcher Ausgang diese Runde vernagelt ist, würfelt durchgang.ts, und welcher Weg aus dem Schuhkarton führt, karton.ts.
-    durchgaenge: DURCHGAENGE.map((d) => ({ nr: d.nr, zustand: d.hinaus ? 'verriegelt' : d.karton && d.art !== 'leiter' ? 'zu' : 'offen', riegel: d.hinaus ? riegel : 0, auf: 0, fortschritt: 0, knackt: [], entdeckt: !d.hinaus, farbe: null, drin: false })),
+    durchgaenge: DURCHGAENGE.map((d) => ({ nr: d.nr, zustand: d.hinaus ? 'verriegelt' : d.karton && d.art !== 'leiter' ? 'zu' : 'offen', riegel: d === GRABUNG ? riegel * DURCHGANG.grabung : d.hinaus ? riegel : 0, auf: 0, fortschritt: 0, knackt: [], entdeckt: !d.hinaus, farbe: null, drin: false })),
     // In welchen einer ist, würfelt kasten.ts.
     kaesten: KAESTEN.map((x) => ({ nr: x.nr, zustand: 'zu', riegel: kastenRiegel, auf: 0, fortschritt: 0, knackt: [] })),
     schluessel: { da: 0, noetig: schluessel },

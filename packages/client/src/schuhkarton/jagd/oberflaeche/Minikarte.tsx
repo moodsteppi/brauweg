@@ -102,6 +102,7 @@ const Gartenplan = memo(function Gartenplan(): ReactNode {
       <g fill="#5e7f45">{HINDERNISSE.filter((h) => h.art === 'hecke').map((h) => <Kasten key={h.id} r={{ ...h, b: Math.max(h.b, 1.2), t: Math.max(h.t, 1.2) }} />)}</g>
       <g fill="#2f6b3a" stroke={FARBE.tinte} strokeWidth="0.5">{HINDERNISSE.filter((h) => h.griffig && h.art !== 'holzstoss').map((h) => <Kasten key={h.id} r={{ ...h, b: Math.max(h.b, 1.6), t: Math.max(h.t, 1.6) }} />)}</g>
       <g fill={FARBE.tinte}>{HINDERNISSE.filter((h) => h.art === 'zaun').map((h) => <Kasten key={h.id} r={{ ...h, b: Math.max(h.b, 0.9), t: Math.max(h.t, 0.9) }} />)}</g>
+      <g fill="#4f8a45" stroke={FARBE.tinte} strokeWidth="0.6" data-baum>{HINDERNISSE.filter((h) => h.art === 'baum').map((h) => <circle key={h.id} cx={h.x} cy={h.z} r={1.9} />)}</g>
       <g fill="#c08a4c">{HINDERNISSE.filter((h) => h.art === 'kasten' || h.art === 'holzstoss').map((h) => <Kasten key={h.id} r={{ ...h, b: Math.max(h.b, 1.4), t: Math.max(h.t, 1.4) }} />)}</g>
       <rect x={UMRISS.x0} y={UMRISS.z0} width={UMRISS.x1 - UMRISS.x0} height={UMRISS.z1 - UMRISS.z0} fill={FARBE.tinte} />
     </g>

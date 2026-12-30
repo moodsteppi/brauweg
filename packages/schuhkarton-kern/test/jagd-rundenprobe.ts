@@ -53,7 +53,8 @@ function pruefeZahlen(r: Runde, wo: string): void {
     for (const f of menschen) assert.equal(d.knackt.includes(f.id) && !wirdGefuehrt(f) && f.liegt <= 0, f.tutAn?.art === art && f.tutAn.nr === d.nr, `${wo}: Mensch ${f.id} an ${art} ${d.nr}`);
     if (d.zustand !== 'verriegelt' && d.zustand !== 'zu') assert.equal(d.knackt.length, 0);
   }
-  assert.equal(durchgaenge.filter((d) => DURCHGAENGE[d.nr]!.hinaus && d.zustand !== 'zu').length, DURCHGANG.offenHaus);
+  // Der gegrabene ist in jeder Runde da und zählt nicht zu denen, die gewürfelt werden.
+  assert.equal(durchgaenge.filter((d) => DURCHGAENGE[d.nr]!.hinaus && d.zustand !== 'zu').length, DURCHGANG.offenHaus + 1);
   // Jeder Schlüssel stammt aus genau einem Kästchen, und ohne alle ist kein Riegel an einem Ausgang auf.
   assert.equal(kaesten.filter((k) => k.zustand === 'offen').length, schluessel.da, `${wo}: Schlüssel`);
   assert.equal(kaesten.filter((k) => k.zustand !== 'leer').length, zahlenFuer(menschen.length as Menschenzahl).kaesten);

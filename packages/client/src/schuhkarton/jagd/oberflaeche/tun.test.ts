@@ -31,7 +31,7 @@ function druecke(r: Runde, f: Mensch): TatArt {
   const drin = (): number => r.welt.durchgaenge.filter((d) => d.drin).length, vorher = { gang: f.gang, zustand: f.zustand, unten: untenDrin(f.y), drin: drin() };
   r.handeln(f.sitz, { art: 'tun' });
   if (drin() > vorher.drin) return 'ansetzen';
-  if (f.gang && f.gang !== vorher.gang) return vorher.unten ? 'hinauf' : DURCHGAENGE[f.gang.nr]!.art as TatArt;
+  if (f.gang && f.gang !== vorher.gang) return vorher.unten && !DURCHGAENGE[f.gang.nr]!.hinaus ? 'hinauf' : DURCHGAENGE[f.gang.nr]!.art as TatArt;
   if (f.zustand === 'sabotiert' && vorher.zustand !== 'sabotiert') return STREICHTAT[STREICHE[r.welt.streiche.at(-1)!.nr]!.spiel]!;
   if (f.zustand === vorher.zustand) return 'nichts';
   return f.zustand === 'knackt' ? 'knacken' : 'nichts';
@@ -88,6 +88,7 @@ describe('Ein Druck tut, was auf dem Knopf steht', () => {
     ['mauerloch', '', (s) => s.vor('mauerloch', 'offen')],
     ['oberlicht', '', (s) => s.vor('oberlicht', 'offen')],
     ['abfluss', '', (s) => s.vor('abfluss', 'offen')],
+    ['grabung', '', (s) => s.vor('grabung', 'offen')],
     ...KARTONWEGE.flatMap(({ nr, art }): [TatArt, string, (s: Szene) => void][] => [
       ['nichts', `${art}, Weg ${nr}: Da läuft man hinein, ein Knopf hielte nur auf`, (s) => s.amKartonweg(nr, nr)],
       ['nichts', `Weg ${nr} ist zugeklebt`, (s) => s.amKartonweg(nr, KARTONWEGE.find((d) => d.nr !== nr)!.nr)],

@@ -4,13 +4,15 @@
  * Keine Aktionen: Es genügt, in der Nähe zu sein, hinsehen muss niemand. Kommt ein Mensch einem Ausgang nah genug, wissen alle, ob er vernagelt ist; ein Werkzeug fällt schon
  * von weiter weg auf und verrät auch gleich seinen Ausgang, denn beide haben dieselbe Farbe. Wer darüberläuft, nimmt es mit. Was einer weiß oder hat, haben alle, wie bei den Schlüsseln: Sonst wäre die Runde mit dem
  * verloren, der gerade im Schuhkarton sitzt.
- * Kennen sie alle drei, die gehen, oder alle vier, die nicht gehen, ist der Rest klar und steht auch auf der Karte.
+ * Kennen sie alle drei, die gehen, oder alle vier, die nicht gehen, ist der Rest klar und steht auch auf der Karte. Die Grabung zählt dabei nicht mit: Sie liegt unter der
+ * Erde, und dort bemerkt sie nur, wer selbst unten ist.
  * Schreibt: durchgaenge (entdeckt), werkzeuge. Meldet: entdeckt, werkzeugGesehen, werkzeug.
  * Ausgelost wird in start(), nach durchgang.ts: für jeden Ausgang, der geht, sein Werkzeug an eine Ablage in einem anderen Zimmer.
  */
-import { ABLAGEN, AUSGAENGE, WERKZEUG_FUER, freieSicht, raumBei } from './arena.js';
+import { ABLAGEN, AUSGAENGE, GRABUNG, WERKZEUG_FUER, freieSicht, raumBei } from './arena.js';
 import { wirdGefuehrt } from './bewegung.js';
 import { ausgangZu } from './tun.js';
+import { untenDrin } from './tunnel.js';
 import type { AusgangArt, Kontext, Mensch, Punkt, Punkt3, RegelteilFabrik, Teilsicht } from './typen.js';
 import { ERKUNDEN, MENSCH } from './werte.js';
 
@@ -34,12 +36,12 @@ export const erkunden: RegelteilFabrik = () => ({
     /** Nehmen kann es nur, wer davor steht, und zwar auf derselben Höhe: Was oben auf dem Tisch liegt, bekommt man von unten nicht. */
     const greift = (p: Punkt3): Mensch | undefined => da.find((f) => !wirdGefuehrt(f) && weit(f, p) <= ERKUNDEN.greifen && Math.abs(f.y - p.y) < MENSCH.hoehe && freieSicht(f, p));
     for (const d of AUSGAENGE) {
-      const s = durchgaenge[d.nr]!, f = s.entdeckt ? undefined : beiMir(d.a, ERKUNDEN.ausgang);
+      const s = durchgaenge[d.nr]!, f = s.entdeckt ? undefined : da.find((e) => untenDrin(e.y) === untenDrin(d.a.y) && weit(e, d.a) <= ERKUNDEN.ausgang);
       if (!f) continue;
       s.entdeckt = true;
       k.melde({ art: 'entdeckt', mensch: f.id, durchgang: d.nr, moeglich: s.zustand !== 'zu', ...d.a });
     }
-    const alle = AUSGAENGE.map((d) => durchgaenge[d.nr]!), offen = alle.filter((s) => !s.entdeckt);
+    const alle = AUSGAENGE.filter((d) => d !== GRABUNG).map((d) => durchgaenge[d.nr]!), offen = alle.filter((s) => !s.entdeckt);
     if (offen.length > 0 && (offen.every((s) => s.zustand === 'zu') || offen.every((s) => s.zustand !== 'zu'))) for (const s of offen) s.entdeckt = true;
     for (const w of werkzeuge) {
       if (w.da) continue;

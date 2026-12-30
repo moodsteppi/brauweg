@@ -30,9 +30,9 @@ describe('Karte', () => {
   });
   it('zeigt an jedem Ausgang, was man über ihn weiß; wer selbst draußen ist, braucht keine Karte', () => {
     const s = frischeSicht('mensch'), raus = DURCHGAENGE.find((d) => d.art === 'klappe')!, stand = (): string[] => kartenlage(s, 0)!.ausgaenge.map((a) => a.stand), wo = (): string => kartenlage(s, 0)!.ausgaenge.find((a) => a.nr === raus.nr)!.stand;
-    expect(stand()).toEqual(Array.from({ length: 7 }, () => 'frage'));
-    kenntAusgaenge(s, 'klappe', 'luke', 'abfluss'); expect(stand().sort()).toEqual(['nichts', 'nichts', 'nichts', 'nichts', 'zu', 'zu', 'zu']);
-    expect(kartenlage(s, 0)!.ausgaenge.map((a) => a.farbe)).toEqual([0, null, 2, null, null, null, 0]);
+    expect(stand()).toEqual(Array.from({ length: 8 }, () => 'frage'));
+    kenntAusgaenge(s, 'klappe', 'luke', 'abfluss'); expect(stand().sort()).toEqual(['nichts', 'nichts', 'nichts', 'nichts', 'nichts', 'zu', 'zu', 'zu']);
+    expect(kartenlage(s, 0)!.ausgaenge.map((a) => a.farbe)).toEqual([0, null, 2, null, null, null, 0, null]);
     alleSchluessel(s); expect(wo()).toBe('zu');
     werkzeug(s, 'klappe'); expect(wo()).toBe('bereit');
     s.durchgaenge[raus.nr]!.zustand = 'offen'; expect(wo()).toBe('offen');

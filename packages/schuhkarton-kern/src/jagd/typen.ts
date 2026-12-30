@@ -40,7 +40,7 @@ export interface Flaeche extends Rechteck {
 
 /** Was das Alien bewegen kann und worunter oder worin man sich versteckt. Maße und Weise stehen in arena.ts (DINGMASS). */
 export type DingArt = 'hocker' | 'bank' | 'tablett' | 'karton' | 'schuh' | 'stiefel' | 'pantoffel' | 'tasse' | 'topf' | 'kissen' | 'tasche' | 'korb'
-  | 'busch' | 'papier' | 'zeitung' | 'buch' | 'socke' | 'muetze' | 'schachtel' | 'klorolle';
+  | 'busch' | 'papier' | 'zeitung' | 'buch' | 'socke' | 'muetze' | 'schachtel' | 'klorolle' | 'strauch';
 /** `gehoben`: hängt an der Hand und verbirgt niemanden. `fliegt`: weggeweht, noch in der Luft. `kaputt`: Trümmer, und das bleiben sie. */
 export type DingLage = 'steht' | 'gehoben' | 'fliegt' | 'kaputt';
 export interface DingStand extends Punkt {
@@ -77,8 +77,11 @@ export interface Spur extends Punkt {
 
 // ---------------------------------------------------------------- Durchgänge
 
-/** Womit man hinauskommt: die Katzenklappe, das Küchenfenster, die Kellerluke, das Lüftungsgitter, ein Loch in der Wand voller Trümmer, ein Fenster hoch oben und ein Abflussrohr. */
-export type AusgangArt = 'klappe' | 'fenster' | 'luke' | 'gitter' | 'mauerloch' | 'oberlicht' | 'abfluss';
+/**
+ * Womit man hinauskommt: die Katzenklappe, das Küchenfenster, die Kellerluke, das Lüftungsgitter, ein Loch in der Wand voller Trümmer, ein Fenster hoch oben und ein Abflussrohr.
+ * Dazu die Grabung: Sie beginnt unten im Tunnel, geht in jeder Runde und dauert doppelt so lange.
+ */
+export type AusgangArt = 'klappe' | 'fenster' | 'luke' | 'gitter' | 'mauerloch' | 'oberlicht' | 'abfluss' | 'grabung';
 /** Womit man aus dem Schuhkarton kommt: ein Loch im Boden hinunter in die Tunnel, ein Loch in der Pappe oder ein Seil über den Rand. */
 export type KartonwegArt = 'bodenloch' | 'wandloch' | 'seil';
 /** Auch aus dem Schuhkarton, aber ohne Springen: Sie steht immer da und braucht ihre Zeit. */
@@ -86,7 +89,7 @@ export type LeiterArt = 'leiter';
 /** Ein loses Bodenbrett führt hinunter in die Tunnel (tunnel.ts) und wieder herauf, ein Rohrloch in die Rohre in den Wänden (rohre.ts), ein Ausgang hinaus in den Garten. */
 export type DurchgangArt = 'brett' | 'rohrloch' | KartonwegArt | LeiterArt | AusgangArt;
 /** Zu jedem Ausgang gehört eines (WERKZEUG_FUER in arena.ts). */
-export type WerkzeugArt = 'schraubenzieher' | 'brechstange' | 'bolzenschneider' | 'saege' | 'spitzhacke' | 'greifhaken' | 'poempel';
+export type WerkzeugArt = 'schraubenzieher' | 'brechstange' | 'bolzenschneider' | 'saege' | 'spitzhacke' | 'greifhaken' | 'poempel' | 'schaufel';
 export interface Durchgang {
   /** Stelle in DURCHGAENGE. */
   nr: number;
@@ -117,8 +120,8 @@ export interface Riegelstand {
  * offen. Von den Wegen aus dem Karton steht immer einer offen (karton.ts).
  */
 export type DurchgangZustand = 'zu' | 'verriegelt' | 'offen';
-/** Welche der drei Farben ein Ausgang diese Runde hat. Sein Werkzeug hat dieselbe. Was für Farben das sind, entscheidet das Bild. */
-export type Ausgangfarbe = 0 | 1 | 2;
+/** Welche Farbe ein Ausgang diese Runde hat; die letzte gehört immer der Grabung. Sein Werkzeug hat dieselbe. Was für Farben das sind, entscheidet das Bild. */
+export type Ausgangfarbe = 0 | 1 | 2 | 3;
 /**
  * `entdeckt`: Die Menschen wissen, ob es hier hinausgeht (erkunden.ts). Bretter kennen sie von Anfang an. `farbe`: nur an den Ausgängen, die diese
  * Runde gehen. `drin`: Sein Werkzeug steckt schon; die Schlösser (`auf`) gehen davon nicht auf.

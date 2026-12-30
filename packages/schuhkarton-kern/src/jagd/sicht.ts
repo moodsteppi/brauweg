@@ -6,13 +6,13 @@
  *
  * Was das Alien nicht erfährt:
  *  - wer außerhalb des Lichtkreises um seine Hand, hinter einer Mauer oder dicht hinter einem hohen Möbel ist (deckung.ts), wer sich in oder unter einem Ding versteckt, im Mauseloch
- *    steckt oder unter dem Boden läuft: Die Figur fehlt ganz, statt markiert zu sein. Immer sieht es nur Gefangene und wer im Garten ist,
- *    denn dort hört es jeden Schritt;
+ *    steckt oder unter dem Boden läuft: Die Figur fehlt ganz, statt markiert zu sein. Immer sieht es nur Gefangene. Im Garten ist es hell: Dort sieht es
+ *    jeden, der nicht in einem Strauch steckt oder hinter einem Baum steht;
  *  - was im Dunkeln geschieht, außer wen seine Schallwelle findet (horchen.ts) und aus welcher groben Richtung ein Krachmacher zu hören war (krach.ts), welche Spuren dort liegen und wie weit ein Ausgang geknackt ist;
  *  - solange es weg ist (istWeg), nichts aus dem Haus außer, wer entkommt.
  * Was die Menschen nicht erfahren: welcher Ausgang diese Runde aufgeht und wo ein Werkzeug liegt, ehe einer von ihnen dort war (erkunden.ts), wie lange seine Pausen dauern, wie lange es noch wegbleibt und wie sein Minispiel steht.
  */
-import { DURCHGAENGE, KAESTEN, STATIONEN, STREICHE, drinnen, freieSicht, imKarton, istVerdeckt } from './arena.js';
+import { DURCHGAENGE, KAESTEN, STATIONEN, STREICHE, drinnen, freieSicht, imKarton, istVerdeckt, untenDrin } from './arena.js';
 import { lauffigurVon } from './bewegung.js';
 import { gedeckt } from './deckung.js';
 import type {
@@ -46,9 +46,9 @@ const p3 = (p: Punkt3): Punkt3 => ({ x: r3(p.x), y: r3(p.y), z: r3(p.z) });
 
 /** Das Alien repariert gerade etwas: Es sieht nichts vom Haus, und seine Hand tut nichts. */
 export const istWeg = ({ alien }: Pick<Welt, 'alien'>): boolean => alien.pflicht !== null;
-/** Liegt die Stelle im Licht um die Hand, ohne Mauer oder hohes Möbel dazwischen? Im Garten ist es hell, und jeder Schritt im Kies ist zu hören. */
+/** Liegt die Stelle im Licht um die Hand, ohne Mauer oder hohes Möbel dazwischen? Im Garten ist es überall hell, dort deckt nur ein Baum. */
 export const siehtStelle = ({ alien, alien: { hand } }: Pick<Welt, 'alien'>, p: Punkt & { y?: number }): boolean =>
-  alien.pflicht === null && (!drinnen(p) || (Math.hypot(p.x - hand.x, p.z - hand.z) <= lichtWeite(alien.pannen) && freieSicht(hand, p) && !gedeckt(hand, p)));
+  alien.pflicht === null && (!drinnen(p) || (Math.hypot(p.x - hand.x, p.z - hand.z) <= lichtWeite(alien.pannen) && freieSicht(hand, p))) && !gedeckt(hand, p);
 /** In der Hand und im Schuhkarton sieht das Alien jeden, auch im Dunkeln. */
 export const siehtMensch = (welt: Welt, f: Mensch): boolean =>
   !istWeg(welt) && (imKarton(f) || f.zustand === 'zappelt' || (!f.verdeckt && siehtStelle(welt, f)));
@@ -59,7 +59,7 @@ function menschSicht(welt: Welt, f: Mensch, alien: boolean): MenschSicht {
     gang: f.gang?.nr ?? null, schlupf: f.schlupf && { ding: f.schlupf.ding, raus: f.schlupf.raus }, zappeln: r3(f.zappeln), blinkt: welt.zeit < f.unangreifbarBis,
   };
   // Gedeckt sagt nichts darüber, wo die Hand ist, was sie nicht ohnehin sähen: Menschen sehen sie immer.
-  if (!alien) sicht.geheim = { verdeckt: f.verdeckt, gedeckt: !f.verdeckt && drinnen(f) && !imKarton(f) && gedeckt(welt.alien.hand, f) };
+  if (!alien) sicht.geheim = { verdeckt: f.verdeckt, gedeckt: !f.verdeckt && !imKarton(f) && gedeckt(welt.alien.hand, f) };
   if (f.zustand === 'geworfen') sicht.liegt = r3(f.liegt);
   return sicht;
 }
@@ -141,7 +141,8 @@ function alienSicht(welt: Welt, alien: boolean): AlienSicht {
 
 /** Was vernagelt ist, weiß das Alien, die Menschen müssen erst nachsehen. Wie weit ein Ausgang geknackt ist, sieht das Alien nur, wenn es hinsieht; welcher Weg aus dem Schuhkarton führt, immer: Die anderen hat es ja selbst zugeklebt. */
 const durchgaengeSicht = (welt: Welt, alien: boolean): DurchgangSicht[] => welt.durchgaenge.map((s) => {
-  const { a, hinaus } = DURCHGAENGE[s.nr]!, verborgen = alien && hinaus && s.zustand !== 'zu' && !siehtStelle(welt, a);
+  // Unter die Erde sieht es nicht: Dass jemand gräbt, zeigt sich erst, wenn draußen das Loch aufgeht.
+  const { a, hinaus } = DURCHGAENGE[s.nr]!, verborgen = alien && hinaus && s.zustand !== 'zu' && (untenDrin(a.y) ? s.zustand !== 'offen' : !siehtStelle(welt, a));
   if (!alien && !s.entdeckt) return { nr: s.nr, zustand: 'unbekannt', riegel: s.riegel, auf: 0, fortschritt: 0, farbe: null, drin: false };
   return verborgen
     ? { nr: s.nr, zustand: 'verriegelt', riegel: s.riegel, auf: 0, fortschritt: 0, farbe: s.farbe, drin: false }

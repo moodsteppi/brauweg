@@ -1,7 +1,7 @@
-import { ABLAGEN, DURCHGAENGE, KAESTEN, KARTONSACHEN, KARTONWEGE, LEITER, STARTPLAETZE, STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { ABLAGEN, DURCHGAENGE, GRABUNG, KAESTEN, KARTONSACHEN, KARTONWEGE, LEITER, STARTPLAETZE, STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { GARTENTORE } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { ROHREBENE, ROHRLOECHER, rohrDavor, rohrDrin } from '@brauweg/schuhkarton-kern/jagd/rohre';
-import { LOECHER, TIEFE } from '@brauweg/schuhkarton-kern/jagd/tunnel';
+import { LOECHER, TIEFE, TUNNELNETZE } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { Punkt3, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { describe, expect, it } from 'vitest';
 
@@ -444,9 +444,9 @@ describe('Unter der Erde und im Garten', () => {
     stelle(s, { x: 68.6, y: ROHREBENE, z: 12 });
     const erste = lage(s).mensch!.ziel!.weg[0]!; expect(erste.x).toBeCloseTo(68.6); expect(rohrDavor(ROHRLOECHER[0]!)).not.toEqual(erste);
   });
-  it('zu jedem Ausgang, von dem man weiß, zeigt ein Pfeil, blass, bis Schlüssel und Werkzeug da sind; das Alien kennt alle drei von Anfang an', () => {
+  it('zu jedem Ausgang, von dem man weiß, zeigt ein Pfeil, blass, bis Schlüssel und Werkzeug da sind; das Alien kennt alle vier von Anfang an', () => {
     expect(lage(draussen()).auswege).toEqual([]);
-    expect(lage(frischeSicht('alien')).auswege.map((a) => [a.art, a.zu, a.offen])).toEqual(Array.from({ length: 3 }, () => ['ausgang', true, false]));
+    expect(lage(frischeSicht('alien')).auswege.map((a) => [a.art, a.zu, a.offen])).toEqual(Array.from({ length: 4 }, () => ['ausgang', true, false]));
     const s = draussen(), blass = (): boolean[] => lage(s).auswege.filter((a) => a.art === 'ausgang').map((a) => a.zu);
     kenntAusgaenge(s, 'klappe', 'fenster', 'luke');
     expect(blass()).toEqual([true, true, true]);
@@ -458,6 +458,16 @@ describe('Unter der Erde und im Garten', () => {
     s.schluessel.da = 0; expect(blass()).toEqual([true, true, true]);
     const d = s.durchgaenge[DURCHGAENGE.find((x) => x.art === 'fenster')!.nr]!; d.auf = d.riegel; expect(blass()).toEqual([true, false, true]);
     expect(lage(s).auswege.map((a) => a.farbe)).toEqual([0, 1, 2]);
+  });
+  it('zum gegrabenen Ausgang geht es durch ein Loch: Von oben zeigen Pfeil und Weg dorthin, unten im selben Tunnel auf ihn selbst, und dem Alien auf das Erdloch draußen', () => {
+    const s = draussen(), netz = TUNNELNETZE.findIndex((n) => n.sackgasse), loecher = LOECHER.filter((l) => l.netz === netz), pfeil = (): { x: number; z: number } => lage(s).auswege.find((a) => a.nr === GRABUNG.nr)!.ort;
+    kenntAusgaenge(s, 'grabung');
+    expect(loecher.some((l) => l.x === pfeil().x && l.z === pfeil().z)).toBe(true);
+    alleSchluessel(s); werkzeug(s, 'grabung');
+    const ende = { x: GRABUNG.a.x, z: GRABUNG.a.z }, weg = lage(s).mensch!.ziel!.weg; expect(weg.at(-1)).toEqual(ende); expect(loecher.some((l) => l.x === weg.at(-2)!.x && l.z === weg.at(-2)!.z)).toBe(true);
+    stelle(s, { x: GRABUNG.a.x - 6, y: -TIEFE, z: GRABUNG.a.z }); expect(lage(s).mensch!.ziel!.weg).toEqual([ende]);
+    s.schluessel.da = 0; expect(pfeil()).toEqual(GRABUNG.a);
+    expect(lage(frischeSicht('alien')).auswege.find((a) => a.nr === GRABUNG.nr)!.ort).toEqual(GRABUNG.b);
   });
   it('im Schuhkarton hängt EASY über der Leiter und HARD über dem Weg, der in dieser Runde offen ist; auf der Leiter und draußen keins von beiden', () => {
     const s = frischeSicht('mensch'), offen = s.durchgaenge.find((d) => d.zustand === 'offen' && KARTONWEGE.some((w) => w.nr === d.nr))!;

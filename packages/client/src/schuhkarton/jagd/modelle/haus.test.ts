@@ -42,6 +42,8 @@ function eckenJe(h: Hausmodell | Dingmodell, teil = /./): [string | null, Vector
 }
 const ecken = (h: Hausmodell | Dingmodell, teil?: RegExp): Vector3[] => eckenJe(h, teil).map(([, e]) => e);
 const dreiecke = (h: Hausmodell | Dingmodell): number => netze(h).reduce((s, n) => s + Math.min(n.geometry.index!.count, n.geometry.drawRange.count) / 3, 0);
+/** Die Ausgänge mit Schild, Balken und Schlössern. */
+const IM_HAUS = DURCHGAENGE.filter((d) => d.hinaus && d.art !== 'grabung');
 const alle = (zustand: DurchgangZustand, auf = 0, farbe: Ausgangfarbe = 0): DurchgangSicht[] => DURCHGAENGE.map(({ nr, hinaus }) => ({ nr, zustand, riegel: 3, auf, fortschritt: 0, farbe: hinaus && zustand !== 'zu' ? farbe : null, drin: false }));
 const laufe = (h: Hausmodell, s: number): void => { for (let t = 0; t < s; t += 1 / 30) h.aktualisieren(1 / 30); };
 const knochen = (h: Hausmodell | Dingmodell, name: string): number[] => {
@@ -60,8 +62,8 @@ const hoechste = (l: readonly Vector3[]): number => Math.max(-9, ...l.map((e) =>
 const fernste = (l: readonly Vector3[], ort: { x: number; z: number }): number => Math.max(0, ...l.map((e) => Math.hypot(e.x - ort.x, e.z - ort.z)));
 
 describe('Das Haus', () => {
-  // Rund 6000 davon sind die drei Sabotage-Maschinen, gut 6000 die vier Arten von Gängen unter dem Boden samt ihren Eingängen.
-  it.each([['hoch', 'mensch', 153_000], ['hoch', 'alien', 138_500], ['niedrig', 'mensch', 122_500], ['niedrig', 'alien', 108_000]] as const)('kostet bei Güte %s in der Sicht %s je Zimmer drei Zeichenaufrufe und im Ganzen weniger als %i Dreiecke', (guete, rolle, grenze) => {
+  // Rund 16.000 davon sind die Bäume im Garten, 6000 die drei Sabotage-Maschinen, gut 6000 die vier Arten von Gängen unter dem Boden samt ihren Eingängen.
+  it.each([['hoch', 'mensch', 170_500], ['hoch', 'alien', 155_500], ['niedrig', 'mensch', 137_500], ['niedrig', 'alien', 123_000]] as const)('kostet bei Güte %s in der Sicht %s je Zimmer drei Zeichenaufrufe und im Ganzen weniger als %i Dreiecke', (guete, rolle, grenze) => {
     const h = hausFuer(rolle, guete);
     // Das Alien hat eines mehr: die durchscheinenden Tischplatten.
     expect(netze(h).filter((n) => n.visible)).toHaveLength(rolle === 'alien' ? 16 : 15);
@@ -322,8 +324,8 @@ describe('Ausgänge und Durchgänge', () => {
     }
   });
 
-  // Die Öffnungen der Rohre sind immer offen: An ihnen hängt nichts.
-  it.each(DURCHGAENGE.filter((d) => d.art !== 'rohrloch').map((d) => [d.art, d.nr] as const))('%s: zu ist durchkreuzt, offen hat grüne Zettel', (_, nr) => {
+  // Die Öffnungen der Rohre sind immer offen: An ihnen hängt nichts. Und der gegrabene Ausgang ist unten im Tunnel (unten.test.ts).
+  it.each(DURCHGAENGE.filter((d) => d.art !== 'rohrloch' && d.art !== 'grabung').map((d) => [d.art, d.nr] as const))('%s: zu ist durchkreuzt, offen hat grüne Zettel', (_, nr) => {
     const h = baueHaus({ guete: 'niedrig' }), da = (was: string): boolean => knochen(h, `${was}-${nr}-0`)[0] !== 0;
     h.durchgaenge(alle('zu'));
     expect([da('sperre'), da('frei')]).toEqual([true, false]);
@@ -332,7 +334,7 @@ describe('Ausgänge und Durchgänge', () => {
     h.entsorgen();
   });
 
-  it.each(DURCHGAENGE.filter((d) => d.hinaus).map((d) => [d.art, d.nr] as const))('%s: Solange niemand nachgesehen hat, hängt ein Fragezeichen da und sonst nichts, was verrät, ob es hinausgeht', (_, nr) => {
+  it.each(IM_HAUS.map((d) => [d.art, d.nr] as const))('%s: Solange niemand nachgesehen hat, hängt ein Fragezeichen da und sonst nichts, was verrät, ob es hinausgeht', (_, nr) => {
     const h = baueHaus({ guete: 'niedrig' }), da = (was: string): boolean => knochen(h, was)[0] !== 0;
     const bild = (): boolean[] => [da(`frage-${nr}`), da(`frei-${nr}-0`), da(`sperre-${nr}-0`), da(`balken-${nr}`)];
     h.durchgaenge(alle('verriegelt')); expect(bild()).toEqual([false, true, false, true]);
@@ -341,7 +343,7 @@ describe('Ausgänge und Durchgänge', () => {
     h.entsorgen();
   });
 
-  it.each(DURCHGAENGE.filter((d) => d.hinaus).map((d) => [d.art, d.nr] as const))('%s: Schild und Boden haben die Farbe des Ausgangs, immer genau eine; vernagelt oder unbekannt keine', (_, nr) => {
+  it.each(IM_HAUS.map((d) => [d.art, d.nr] as const))('%s: Schild und Boden haben die Farbe des Ausgangs, immer genau eine; vernagelt oder unbekannt keine', (_, nr) => {
     const h = baueHaus({ guete: 'niedrig' }), bunt = (): number[] => [0, 1, 2].filter((i) => knochen(h, `farbe-${nr}-${i}`)[0] !== 0);
     for (const farbe of [0, 1, 2] as const) { h.neu(); h.durchgaenge(alle('verriegelt', 0, farbe)); expect(bunt()).toEqual([farbe]); }
     // Mitten in der Runde tauscht niemand die Farbe; eine neue Runde ohne neu() soll trotzdem stimmen.
@@ -351,7 +353,7 @@ describe('Ausgänge und Durchgänge', () => {
     h.entsorgen();
   });
 
-  it.each(DURCHGAENGE.filter((d) => d.hinaus).map((d) => [d.art, d.nr] as const))('%s: verriegelt hängen die Schlösser davor, jedes geknackte fällt ab, und offen geht es auf', (_, nr) => {
+  it.each(IM_HAUS.map((d) => [d.art, d.nr] as const))('%s: verriegelt hängen die Schlösser davor, jedes geknackte fällt ab, und offen geht es auf', (_, nr) => {
     const h = baueHaus({ guete: 'niedrig' }), haengen = (): number => [0, 1, 2, 3].filter((i) => knochen(h, `schloss-ausgang-${nr}-${i}`)[0] !== 0 || knochen(h, `schloss-ausgang-${nr}-${i}`)[2] !== 0).length;
     h.durchgaenge(alle('verriegelt'));
     const zu = knochen(h, `teil-${nr}-0`), balken = knochen(h, `balken-${nr}`);
@@ -365,6 +367,13 @@ describe('Ausgänge und Durchgänge', () => {
     expect(haengen()).toBe(0);
     expect(Math.hypot(...knochen(h, `teil-${nr}-0`).map((x, i) => x - zu[i]!))).toBeGreaterThan(0.5);
     expect(knochen(h, `balken-${nr}`)).not.toEqual(balken);
+    h.entsorgen();
+  });
+
+  it('das Erdloch hinter der Außenwand ist erst da, wenn unten jemand durch ist', () => {
+    const h = baueHaus({ guete: 'niedrig' }), da = (): boolean[] => ['zu', 'auf'].map((was) => knochen(h, `erdloch-${was}`)[0]! > 0.5);
+    for (const zustand of ['unbekannt', 'zu', 'verriegelt'] as const) { h.neu(); h.durchgaenge(alle('zu').map((d) => ({ ...d, zustand }))); expect(da(), zustand).toEqual([true, false]); }
+    h.durchgaenge(alle('offen', 3)); laufe(h, 1.5); expect(da()).toEqual([false, true]);
     h.entsorgen();
   });
 });
@@ -524,7 +533,7 @@ describe('Was Krach macht, was man anstellen kann und wer behalten wurde', () =>
   it('wer durch die Klappe geht, lässt sie schwingen; am Seil und an der Leiter ebenso', () => {
     const h = hausFuer('mensch');
     h.durchgaenge(alle('offen')); laufe(h, 1.5);
-    for (const d of DURCHGAENGE.filter((e) => !['bodenloch', 'wandloch', 'rohrloch'].includes(e.art))) {
+    for (const d of DURCHGAENGE.filter((e) => !['bodenloch', 'wandloch', 'rohrloch', 'grabung'].includes(e.art))) {
       const da = (): string => ecken(h, d.art === 'leiter' ? /^(fest|wand)-wohnzimmer-lose-/ : new RegExp(`^(teil|seil)-${d.nr}(-0)?$`)).map((e) => `${e.x.toFixed(5)} ${e.y.toFixed(5)} ${e.z.toFixed(5)}`).join(), still = da();
       h.durch(d.nr); laufe(h, 0.15);
       expect(da(), d.art).not.toBe(still);

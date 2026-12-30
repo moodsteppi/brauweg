@@ -177,7 +177,7 @@ export function Knackspiel({ stelle, zeit, schicke, onWeg, onAbbrechen, horcht =
       }}
       onPointerUp={(e) => lass(e.pointerId)} onPointerCancel={(e) => lass(e.pointerId)} onLostPointerCapture={(e) => lass(e.pointerId)} onContextMenu={(e) => e.preventDefault()}>
       <header>
-        <span className="skk-riegel" aria-hidden="true">
+        <span className="skk-riegel" data-viele={stelle.riegel > 6 || undefined} aria-hidden="true">
           {Array.from({ length: stelle.riegel }, (_, i) => <svg key={i} viewBox="-34 -42 68 88" data-auf={i < stelle.auf || undefined}><Schlossbild x={0} y={4} s={1} auf={i < stelle.auf} /></svg>)}
         </span>
         <p role="status">{t(`schuhkarton.jagd.knack.${satz}`)}</p>

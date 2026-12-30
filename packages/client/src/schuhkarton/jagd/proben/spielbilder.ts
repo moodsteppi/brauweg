@@ -60,7 +60,7 @@ export function knackt(s: Sicht, ziel: KnackSicht['ziel'], art: KnackArt): void 
 const KLAPPE = DURCHGAENGE.find((d) => d.art === 'klappe')!.nr;
 export const alleSchluessel = (s: Sicht): void => { s.schluessel.da = s.schluessel.noetig; };
 /** Die Farbe, die ein Ausgang auf diesen Bildern hat. */
-const farbeVon = (art: DurchgangArt): Ausgangfarbe | null => { const i = DURCHGAENGE.filter((d) => d.hinaus).findIndex((d) => d.art === art); return i < 0 ? null : (i % 3) as Ausgangfarbe; };
+const farbeVon = (art: DurchgangArt): Ausgangfarbe | null => { const i = DURCHGAENGE.filter((d) => d.hinaus).findIndex((d) => d.art === art); return art === 'grabung' ? 3 : i < 0 ? null : (i % 3) as Ausgangfarbe; };
 /** Vor diesen Durchgang, auf der Seite, von der es hinausgeht. */
 export function vor(s: Sicht, art: DurchgangArt, zustand: DurchgangZustand, fortschritt = 0): void {
   const d = DURCHGAENGE.find((x) => x.art === art)!;
@@ -147,6 +147,7 @@ export const SPIELBILDER = {
   mauerloch: mensch((s) => vor(s, 'mauerloch', 'offen')),
   oberlicht: mensch((s) => vor(s, 'oberlicht', 'offen')),
   abfluss: mensch((s) => vor(s, 'abfluss', 'offen')),
+  grabung: mensch((s) => vor(s, 'grabung', 'offen')),
   unterwegs: mensch((s) => { ich(s).gang = 2; ich(s).zustand = 'kriecht'; }),
   hand: mensch((s) => { ich(s).zustand = 'zappelt'; packt(s, 0); }),
   imKarton: mensch((s) => insKarton(s, 0)),

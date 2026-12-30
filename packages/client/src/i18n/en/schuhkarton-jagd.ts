@@ -55,6 +55,7 @@ export default {
   'schuhkarton.jagd.tat.mauerloch': 'Get out!',
   'schuhkarton.jagd.tat.oberlicht': 'Get out!',
   'schuhkarton.jagd.tat.abfluss': 'Get out!',
+  'schuhkarton.jagd.tat.grabung': 'Get out!',
 
   // What opens an exit, and which one (“That opens …”)
   'schuhkarton.jagd.werkzeug.schraubenzieher': 'Screwdriver',
@@ -64,9 +65,11 @@ export default {
   'schuhkarton.jagd.werkzeug.spitzhacke': 'Pickaxe',
   'schuhkarton.jagd.werkzeug.greifhaken': 'Grappling hook',
   'schuhkarton.jagd.werkzeug.poempel': 'Plunger',
+  'schuhkarton.jagd.werkzeug.schaufel': 'Shovel',
   'schuhkarton.jagd.farbe.blau': 'blue',
   'schuhkarton.jagd.farbe.orange': 'orange',
   'schuhkarton.jagd.farbe.pink': 'pink',
+  'schuhkarton.jagd.farbe.gruen': 'green',
 
   // Hinweise: immer nur einer
   'schuhkarton.jagd.hinweis.karton.bodenloch': 'Climb up and slide out through the tube!',

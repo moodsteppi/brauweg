@@ -10,7 +10,7 @@ import { FARBE, SKINFARBE } from '../../farben';
 import type { TatArt } from './tun';
 
 const { blaugrau, blattgruen, terrakotta, senf, pflaume, creme, papier } = FARBE;
-const HOLZ = '#d9a86c', WAND = '#e9d3ab', GLAS = '#cfe5ea', LOCH = '#4a3f4d', STAHL = '#d3dde0', PAPPE = '#cf9f63', ZIEGEL = '#c98d6c';
+const HOLZ = '#d9a86c', WAND = '#e9d3ab', GLAS = '#cfe5ea', LOCH = '#4a3f4d', STAHL = '#d3dde0', PAPPE = '#cf9f63', ZIEGEL = '#c98d6c', ERDE = '#9b7753';
 
 const Bild = ({ children }: { children: ReactNode }): ReactNode => <svg className="skj-bild" viewBox="0 0 48 48" aria-hidden="true">{children}</svg>;
 /** Eine kleine Figur; `x` und `y` sind die Mitte des Kopfes, die Füße stehen 18 tiefer. */
@@ -51,6 +51,7 @@ const TAT: Partial<Record<Bildart, ReactNode>> = {
   mauerloch: <><path d="M3 5h42v38H3Z" fill={ZIEGEL} /><path d="M3 15h42M3 27h42M14 5v10M34 5v10M8 15v12M40 15v12" strokeWidth="2" /><path d="M13 43V26l5-8 9-3 7 6 2 9v13Z" fill={blattgruen} /><Kriecher x={22} y={34} /></>,
   oberlicht: <><path d="M12 3h30v18H12Z" fill={blattgruen} /><path d="M12 3h30M12 21h30" strokeWidth="5" /><path d="M20 12v33" stroke={FARBE.tinte} strokeWidth="6.5" /><path d="M20 12v33" stroke={senf} strokeWidth="2.6" /><Kerl x={27} y={24} /></>,
   abfluss: <><circle cx="27" cy="25" r="19" fill={STAHL} /><circle cx="27" cy="25" r="13.5" fill={LOCH} /><Kriecher x={20} y={34} /></>,
+  grabung: <><path d="M3 4h42v40H3Z" fill={ERDE} /><path d="M11 44q-3-14 4-22t16-3q9 5 8 25Z" fill={blattgruen} /><Kriecher x={22} y={34} /><path d="M8 11h5M36 10h5M26 9h.1" strokeWidth="4" /></>,
   luke: <><path d="M4 30 24 20l20 10-20 13Z" fill={LOCH} /><path d="M24 20 44 30V11L24 3Z" fill={HOLZ} /><Kerl x={20} y={15} /></>,
 };
 export const TatBild = ({ art }: { art: Bildart }): ReactNode => { const bild = TAT[art] ?? STREICH[art]; return bild ? <Bild>{bild}</Bild> : null; };
@@ -65,6 +66,7 @@ const WERKZEUG: Record<WerkzeugArt, ReactNode> = {
   spitzhacke: <><Doppelt d="M8 43 31 16" farbe={HOLZ} dick={5} /><path d="M12 9Q29 3 38 11T43 36Q38 24 31 18T12 9Z" fill={STAHL} /></>,
   greifhaken: <><Doppelt d="M24 38V17M24 17C24 8 10 6 8 17M24 17C24 8 38 6 40 17" farbe={STAHL} dick={3.5} /><circle cx="24" cy="40" r="5" fill="none" strokeWidth="4" /></>,
   poempel: <><Doppelt d="M9 41 24 25" farbe={HOLZ} dick={5} /><path d="M17 21q13-15 21-15l6 6q0 9-15 21Z" fill={terrakotta} transform="rotate(0 30 20)" /><path d="m33 5 12 12" strokeWidth="6" /></>,
+  schaufel: <><Doppelt d="M27 21 41 7" farbe={HOLZ} dick={5} /><path d="m35 3 10 10" strokeWidth="7" /><path d="m21 17 10 10c-1 9-9 16-25 17 1-16 7-24 15-27Z" fill={STAHL} /><path d="m24 24-9 9" /></>,
 };
 
 /** Was im Haus kaputtgehen kann. */

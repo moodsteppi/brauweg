@@ -113,6 +113,18 @@ const BAU: Record<DingArt, Bau> = {
     k.bei(lage(0.1, h - r * 0.38, 0), () => k.kugel(r * 0.42, n, { farbe: '#8dbb78', muster: 'stift', linie: 1.2 }, r * 0.38));
     for (let i = 0; i < 6; i++) { const w = i * 1.05 + z(), y = h * (0.45 + z() * 0.35); k.bei(lage(Math.sin(w) * r * 0.86, y, Math.cos(w) * r * 0.86, w, -0.5), () => k.blatt(kreis(0.1, 6), { farbe: i % 2 ? FARBE.terrakotta : FARBE.creme, linie: 0.9 })); }
   },
+  /** Wächst im Garten: breiter und dichter als der Busch im Haus, voller Beeren, unten schaut Gras heraus. */
+  strauch(k, { b, h }, d, ecken, z) {
+    const r = b / 2, n = Math.min(8, ecken), gruen = ['#6f9f63', '#7fae66', '#8dbb78'], beere = d.nr % 3 === 0 ? FARBE.terrakotta : d.nr % 3 === 1 ? FARBE.pflaume : FARBE.senf;
+    k.bei(lage(0, h * 0.4, 0), () => k.kugel(r * 0.78, n, { farbe: FARBE.laubTief, muster: 'stift', linie: 0 }, h * 0.4));
+    for (let i = 0; i < 7; i++) {
+      const w = (i / 7) * 6.28 + z() * 0.3, g = r * (0.36 + z() * 0.08);
+      k.bei(lage(Math.sin(w) * (r - g), h * (0.22 + (i % 2) * 0.2), Math.cos(w) * (r - g)), () => k.kugel(g, n, { farbe: gruen[i % 3]!, muster: 'stift', linie: 1.3 }, g * 0.9));
+    }
+    for (const [x, zz, g] of [[0.32, 0.1, 0.46], [-0.34, -0.12, 0.42]] as const) k.bei(lage(x * r, h - g * r * 0.9, zz * r), () => k.kugel(g * r, n, { farbe: gruen[2]!, muster: 'stift', linie: 1.3 }, g * r * 0.9));
+    for (let i = 0; i < 10; i++) { const w = i * 0.63 + z() * 0.3, y = h * (0.3 + z() * 0.45); k.bei(lage(Math.sin(w) * r * 0.93, y, Math.cos(w) * r * 0.93), () => k.kugel(0.09, 5, { farbe: beere, linie: 0.8 })); }
+    for (let i = 0; i < 6; i++) { const w = i * 1.05 + z() * 0.6; k.bei(lage(Math.sin(w) * r * 0.98, 0, Math.cos(w) * r * 0.98, w, 0.35), () => k.blatt([[-0.1, 0], [0.1, 0], [0.16, 0.34], [0, 0.5], [-0.14, 0.3]], { farbe: gruen[i % 3]!, linie: 0.9 })); }
+  },
   papier(k, { b, h }, _d, ecken, z) {
     const r = b / 2, weiss: Anstrich = { farbe: '#f3ead6', muster: 'papier', linie: 1.2 };
     knaeuel(k, r * 0.82, h, weiss, z, ecken);
