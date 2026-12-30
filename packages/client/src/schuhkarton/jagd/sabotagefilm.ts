@@ -28,7 +28,7 @@ const dasAuto = (vor: number) => (t: number): Stelle => { const l = autoLage(t);
 
 /** Der Film zum Glas von Mensch `id` hat die Nummer `GLASFILM + id`. */
 export const GLASFILM = 10;
-const GLASENDE = 4.6;
+export const GLASENDE = 4.6;
 /** Über die Bücher hinweg, die davor auf dem Tisch liegen. */
 const glasfilm = ({ x, y, z }: Punkt3): Film => ({
   stuetzen: [
@@ -139,7 +139,8 @@ export class Sabotagefilm {
 
   get an(): boolean { return this.laeuft !== null; }
   abbrechen(): void { this.aus = this.laeuft?.nr ?? this.aus; }
-  private soll(a: Filmauftrag | null): a is Filmauftrag { return a !== null && a.nr !== this.aus && a.t < ende(a.nr); }
+  /** Zeigt er das? Nicht, wenn es vorbei oder weggedrückt ist. */
+  soll(a: Filmauftrag | null): a is Filmauftrag { return a !== null && a.nr !== this.aus && a.t < ende(a.nr); }
   /** Springt die Ansicht im nächsten Bild? Dann braucht es vorher eines von der alten. */
   blendet(a: Filmauftrag | null): boolean {
     if (!this.soll(a)) return this.laeuft !== null;

@@ -10,11 +10,15 @@ const jagd = vi.hoisted(() => ({ start: vi.fn(), entsorgen: vi.fn() }));
 // jsdom hat keine Grafikkarte. Was Szene, Klang und Eingabe tun, prüfen ihre eigenen Tests.
 vi.mock('./anschluss', () => ({ starteJagd: jagd.start }));
 
+import { vergissGeraet } from './eingabe/geraet';
+import { Probepad } from './eingabe/padprobe';
+import { horchePads } from './eingabe/padquelle';
 import { Spielablauf } from './spielablauf';
 import { Spielflaeche } from './Spielflaeche';
+import { Zuschauerkamera } from './zuschauerkamera';
 
-let runde: Runde, ablauf: Spielablauf, getan: Aktion[], rolle: Rolle, kamera: { uebersicht: boolean };
-const szene = (kameraAlien: { uebersicht: boolean }) => ({ kameraMensch: { gier: 0 }, kameraAlien, imBild: () => null });
+let runde: Runde, ablauf: Spielablauf, getan: Aktion[], rolle: Rolle, kamera: { uebersicht: boolean }, zuschauer: Zuschauerkamera;
+const szene = (kameraAlien: { uebersicht: boolean }) => ({ kameraMensch: { gier: 0 }, kameraAlien, zuschauer, imBild: () => null });
 const post = (): void => ablauf.empfange(JSON.parse(JSON.stringify(runde.sichtFuer(rolle === 'alien' ? 0 : 1))) as Sicht, runde.welt.zeit);
 /** Ein Takt der Runde, danach ein Blick der Oberfläche. */
 const weiter = (): void => act(() => { runde.schritt(); post(); vi.advanceTimersByTime(60); });
@@ -36,6 +40,7 @@ beforeEach(() => {
   while (runde.welt.alien.pflicht) runde.schritt();
   jagd.entsorgen.mockReset();
   kamera = { uebersicht: false };
+  zuschauer = new Zuschauerkamera(false);
   jagd.start.mockReset().mockImplementation(() => ({ szene: szene(kamera), entsorgen: jagd.entsorgen }));
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); });
@@ -61,6 +66,54 @@ describe('Knöpfe', () => {
     kamera.uebersicht = false;
     weiter();
     expect(knopf().getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('wer nicht mehr mitspielt, stellt mit denselben zwei Knöpfen seine Kamera, und der Server erfährt davon nichts', () => {
+    zeige('mensch', () => Object.assign(runde.welt.menschen[0]!, { ort: 'raus', faenge: 3 }));
+    // Die Szene ist hier nicht echt; ihr erstes Bild muss sie der Kamera trotzdem abverlangen.
+    zuschauer.bild(0.05, { zuletzt: null, seiten: 2, wo: () => null });
+    const druecke = (name: string): void => { fireEvent.pointerDown(screen.getByRole('button', { name }), { button: 0 }); act(() => { vi.advanceTimersByTime(60); }); };
+    druecke('Fliegen');
+    expect(zuschauer.art).toBe('frei');
+    druecke('Ganzes Haus');
+    expect(zuschauer.art).toBe('haus');
+    druecke('Folgen');
+    expect([zuschauer.art, zuschauer.ziel]).toEqual(['folgen', 'alien']);
+    expect(screen.getByRole('button', { name: 'Dem Alien folgen' }).getAttribute('aria-pressed')).toBe('true');
+    expect(getan).toEqual([]);
+  });
+
+  it.each([
+    ['Finger', () => { fireEvent.pointerDown(screen.getByRole('button', { name: 'Springen' }), { button: 0 }); }],
+    ['Leertaste', () => { fireEvent.keyDown(document.body, { code: 'Space' }); }],
+    ['Maustaste', () => {
+      Object.defineProperty(document, 'pointerLockElement', { configurable: true, get: () => document.body });
+      fireEvent.mouseDown(document.body, { button: 0 });
+      Object.defineProperty(document, 'pointerLockElement', { configurable: true, get: () => null });
+    }],
+    ['Controller', () => {
+      const pad = new Probepad(), ab = pad.steck(), horcht = horchePads(), bild = (): void => act(() => { vi.advanceTimersByTime(40); });
+      // Der erste Druck sagt nur, dass jetzt der Controller gilt.
+      bild(); pad.knopf('hoch'); bild(); pad.knopf('hoch', false); bild(); expect(ablauf.beiAufbruch).not.toHaveBeenCalled();
+      pad.knopf('ja'); bild(); ab(); horcht();
+    }],
+  ])('ein neuer Druck beendet den Film der eigenen Sabotage: %s', (_womit, druecke) => {
+    // Mitten auf dem Teppich, wo es nichts zu tun gibt.
+    zeige('mensch', () => versetze(runde.welt.menschen[0]!, { x: 12, y: 0, z: 40 }));
+    Object.assign(ablauf, { filmt: true, beiAufbruch: vi.fn() });
+    druecke();
+    expect(ablauf.beiAufbruch).toHaveBeenCalledOnce();
+    vergissGeraet();
+  });
+  it('steht man im Film vor etwas, beendet der Druck nur den Film und tut es nicht', () => {
+    const { nr, a } = DURCHGAENGE.find((d) => d.art === 'klappe')!;
+    zeige('mensch', () => { versetze(runde.welt.menschen[0]!, a); Object.assign(runde.welt.durchgaenge[nr]!, { zustand: 'offen', entdeckt: true }); });
+    Object.assign(ablauf, { filmt: true, beiAufbruch: vi.fn() });
+    fireEvent.keyDown(document.body, { code: 'KeyE' });
+    expect([ablauf.beiAufbruch, getan]).toEqual([expect.objectContaining({ mock: expect.objectContaining({ calls: [[]] }) }), []]);
+    ablauf.filmt = false;
+    fireEvent.keyUp(document.body, { code: 'KeyE' }); fireEvent.keyDown(document.body, { code: 'KeyE' });
+    expect(getan).toEqual([{ art: 'tun' }]);
   });
 
   it('Greifen packt zu, wo die Hand gerade ist, auch ins Leere, und der Server nimmt es an', () => {

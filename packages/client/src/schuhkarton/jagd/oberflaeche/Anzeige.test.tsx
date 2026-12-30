@@ -14,21 +14,22 @@ import { holeSteuerung, vergissSteuerung } from '../eingabe/steuerung';
 import { SPIELBILDER, alleSchluessel, bildsicht, insKarton, istFrei, kaputt, kenntAusgaenge, pflicht, stelle, vor, werkzeug, type Bildname } from '../proben/spielbilder';
 import { AUSGANGFARBEN } from '../modelle/formen';
 import { Anzeige } from './Anzeige';
-import { STILLE, type Gehoert } from './hinweis';
+import { GLASENDE } from '../sabotagefilm';
+import { KURZ, STILLE, type Gehoert } from './hinweis';
 import { ECHO_S } from './Horchpfeile';
 import { LAERM_S } from './Laermbogen';
 import type { Zug } from '../vorhersage';
 import { zugweite } from './Knoepfe';
-import type { Spielquelle } from './lage';
+import type { Blick, Spielquelle } from './lage';
 
 /** Ein Zug, bei dem noch nichts danebenging. */
 const HEIL = { patzer: 0, spaet: false };
-let getan: Aktion[], hand: string[], gehuepft: boolean[], gezogen: number, zug: Zug | null, jetzt: Sicht | null, gehoert: Gehoert, uebersicht: boolean, imBild: boolean;
+let getan: Aktion[], hand: string[], gehuepft: boolean[], gezogen: number, zug: Zug | null, jetzt: Sicht | null, gehoert: Gehoert, uebersicht: boolean, imBild: boolean, blick: NonNullable<Blick['zuschauer']>, geschaut: unknown[];
 
 function Spiel({ verbunden = true, knackt }: { verbunden?: boolean; knackt?: boolean }): ReactNode {
-  const [quelle] = useState<Spielquelle>(() => ({ sicht: () => jetzt, blick: () => ({ gier: Math.PI, uebersicht }), gehoert: () => gehoert, imBild: () => (imBild ? { x: 0.5, y: 0.5 } : null), zug: () => zug }));
+  const [quelle] = useState<Spielquelle>(() => ({ sicht: () => jetzt, blick: () => ({ gier: Math.PI, uebersicht, zuschauer: blick }), gehoert: () => gehoert, imBild: () => (imBild ? { x: 0.5, y: 0.5 } : null), zug: () => zug }));
   return <Anzeige quelle={quelle} verbunden={verbunden} knackt={knackt} tu={(a) => getan.push(a)} springen={(an) => gehuepft.push(an)} onZiehen={() => { gezogen++; }}
-    onGreifen={() => hand.push('greifen')} onSchlag={() => hand.push('schlag')} onHorchen={() => hand.push('horchen')} onReparieren={(spiel: SpielArt) => hand.push(spiel)} onUebersicht={(an) => { uebersicht = an; }} onVerlassen={() => undefined} />;
+    onGreifen={() => hand.push('greifen')} onSchlag={() => hand.push('schlag')} onHorchen={() => hand.push('horchen')} onReparieren={(spiel: SpielArt) => hand.push(spiel)} onUebersicht={(an) => { uebersicht = an; }} onZuschauen={(was) => geschaut.push(was)} onVerlassen={() => undefined} />;
 }
 function zeige(name: Bildname, mehr: { verbunden?: boolean; knackt?: boolean } = {}): void {
   jetzt = bildsicht(name);
@@ -47,7 +48,7 @@ const hinweise = (): string[] => [...document.querySelectorAll('.skj-hinweis')].
 const knoepfe = (): (string | null)[] => [...document.querySelectorAll('.skj-knoepfe button')].map((e) => e.getAttribute('aria-label') ?? e.querySelector('b')!.textContent);
 
 beforeEach(() => {
-  getan = []; hand = []; gehuepft = []; gezogen = 0; zug = null; gehoert = STILLE; uebersicht = false; imBild = true;
+  getan = []; hand = []; gehuepft = []; gezogen = 0; zug = null; gehoert = STILLE; uebersicht = false; imBild = true; blick = { art: 'haus', ziel: null, filmt: false }; geschaut = [];
   localStorage.clear(); vergissVibration(); setzeSprachwahl('de'); vi.useFakeTimers();
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
@@ -83,7 +84,7 @@ describe('Wenig auf dem Schirm', () => {
     for (const sprache of ['de', 'en'] as const) for (const name of Object.keys(SPIELBILDER) as Bildname[]) {
       setzeSprachwahl(sprache);
       zeige(name);
-      expect(knoepfe().length, name).toBeLessThanOrEqual(name.startsWith('alien') ? 4 : 1);
+      expect(knoepfe().length, name).toBeLessThanOrEqual(name.startsWith('alien') ? 4 : name === 'frei' ? 2 : 1);
       expect(hinweise().length, name).toBeLessThanOrEqual(1);
       const alles = document.body.innerHTML;
       expect(alles, name).not.toContain('schuhkarton.'); expect(alles, name).not.toMatch(/\{[a-z]+\}/);
@@ -102,7 +103,7 @@ describe('Mensch', () => {
   it.each<[Bildname, string[]]>([
     ['mensch', ['Springen']], ['zu', ['Springen']], ['schluesselFehlen', ['Springen']], ['werkzeugFehlt', ['Springen']], ['ansetzen', ['Ansetzen']], ['vernagelt', ['Springen']], ['kasten', ['Knacken']], ['riegel', ['Knacken']], ['brett', ['Runter']], ['unterLoch', ['Hoch']], ['tunnel', ['Springen']], ['garten', ['Springen']],
     ['klappe', ['Raus!']], ['fenster', ['Raus!']], ['luke', ['Raus!']], ['gitter', ['Raus!']], ['mauerloch', ['Raus!']], ['oberlicht', ['Raus!']], ['abfluss', ['Raus!']],
-    ['imKarton', ['Springen']], ['kartonrolle', ['Springen']], ['kartonloch', ['Springen']], ['kartonseil', ['Springen']], ['kartonleiter', ['Leiter']], ['aufLeiter', ['Ziehen']], ['hand', ['Zappeln']], ['klettert', ['Ziehen']], ['unterwegs', []], ['liegt', []], ['frei', []],
+    ['imKarton', ['Springen']], ['kartonrolle', ['Springen']], ['kartonloch', ['Springen']], ['kartonseil', ['Springen']], ['kartonleiter', ['Leiter']], ['aufLeiter', ['Ziehen']], ['hand', ['Zappeln']], ['klettert', ['Ziehen']], ['unterwegs', []], ['liegt', []], ['frei', ['Fliegen', 'Folgen']],
   ])('%s: %j', (name, soll) => { zeige(name); expect(knoepfe()).toEqual(soll); });
 
   it('ein Druck genügt, mit Finger wie mit E, und Festhalten zählt nicht noch einmal', () => {
@@ -230,10 +231,41 @@ describe('Mensch', () => {
     spaeter((s) => { s.alien.hand.x += 8; s.alien.hand.z -= 5; }, 200); expect(karte().innerHTML).toBe(vorher);
     expect(getan).toEqual([]);
   });
-  it('wer draußen ist, hat nur noch das Schild', () => {
+  it('wer draußen ist, spielt nicht mehr mit: das Schild, ein Gesicht für jeden, dem er folgen kann, und zwei Knöpfe', () => {
     zeige('frei');
-    taste('KeyE');
-    expect(getan).toEqual([]); expect(screen.getAllByRole('button')).toHaveLength(1);
+    expect(screen.getAllByRole('button').map((e) => e.getAttribute('aria-label') ?? e.textContent)).toEqual([expect.stringMatching(/Menü$/), 'Dem Alien folgen', 'Ole folgen', 'Fritzi folgen', 'Fliegen', 'Folgen']);
+    expect(hinweise()).toEqual(['Du bist frei! Schau dich um.']); expect(document.querySelector('.skj-leben')).toBeNull();
+    druecke('Fliegen'); druecke('Folgen'); druecke('Ole folgen'); druecke('Dem Alien folgen');
+    expect(geschaut).toEqual(['haus', 'naechster', { folge: 1 }, { folge: 'alien' }]);
+    taste('KeyE'); taste('KeyM'); taste('Digit1'); taste('Space'); hoch('Space'); taste('KeyQ');
+    expect(geschaut.slice(4)).toEqual(['naechster', 'haus']);
+    expect([getan, gehuepft, hand]).toEqual([[], [], []]);
+  });
+  it('beim Zuschauen führt der erste Knopf immer dorthin, wo man nicht ist, und das Gesicht, dem man folgt, ist gedrückt; der Satz geht von selbst', () => {
+    zeige('frei');
+    blick = { art: 'folgen', ziel: 2, filmt: false };
+    spaeter((s) => { s.zeit += 20; });
+    expect(knoepfe()).toEqual(['Ganzes Haus', 'Folgen']); expect(hinweise()).toEqual([]);
+    expect(knopf('Fritzi folgen').getAttribute('aria-pressed')).toBe('true'); expect(knopf('Dem Alien folgen').getAttribute('aria-pressed')).toBe('false');
+    // Wer gelöst hat, folgt niemandem mehr, auch wenn sich die Kamera noch merkt, wem.
+    blick = { art: 'frei', ziel: 2, filmt: false }; spaeter();
+    expect(knopf('Fritzi folgen').getAttribute('aria-pressed')).toBe('false');
+    // Wer hinaus ist, hat kein Gesicht mehr zum Folgen, sondern sein Schildchen; im Schuhkarton bleibt eines.
+    spaeter((s) => { istFrei(s, 2); insKarton(s, 1); });
+    expect(screen.queryByRole('button', { name: 'Fritzi folgen' })).toBeNull(); screen.getByRole('img', { name: 'Fritzi ist draußen' });
+    knopf('Ole folgen'); expect(screen.queryByRole('img', { name: 'Ole sitzt im Schuhkarton' })).toBeNull();
+  });
+  it('wer raus ist, sieht erst den Film ins Glas: So lange gibt es nichts zu drücken und nichts zu lesen, danach alles, und der Satz lange genug', () => {
+    zeige('frei');
+    blick = { art: 'haus', ziel: null, filmt: true };
+    spaeter((s) => { Object.assign(s.stand.find((x) => x.id === s.ich.mensch)!, { lage: 'raus', faenge: 3 }); });
+    expect([knoepfe(), hinweise(), screen.queryByRole('button', { name: 'Dem Alien folgen' })]).toEqual([[], [], null]);
+    taste('KeyE'); taste('KeyM');
+    expect(geschaut).toEqual([]);
+    blick = { ...blick, filmt: false }; spaeter((s) => { s.zeit += GLASENDE; });
+    expect([knoepfe(), hinweise()]).toEqual([['Fliegen', 'Folgen'], ['Deckel zu! Schau jetzt den anderen zu.']]);
+    spaeter((s) => { s.zeit += KURZ.zuschauen - 1; }); expect(hinweise()).toHaveLength(1);
+    spaeter((s) => { s.zeit += 2; }); expect(hinweise()).toEqual([]);
   });
   it('unter der Uhr steht nur, wer im Schuhkarton sitzt oder draußen ist', () => {
     zeige('mensch'); spaeter(heraus);

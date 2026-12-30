@@ -4,10 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DINGE, INNEN, STARTPLAETZE, STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
-import type { AlienSicht, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { AlienSicht, Punkt3, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { ALIEN, DT, lichtWeite, WEG } from '@brauweg/schuhkarton-kern/jagd/werte';
 
-interface Uniformen { uFreiFigur: { value: Vector4 }; uFreiHand: { value: Vector4 }; uFreiNah: { value: Vector2 }; uFreiLicht: { value: Vector4 } }
+interface Uniformen { uFreiFigur: { value: Vector4 }; uFreiHand: { value: Vector4 }; uFreiNah: { value: Vector2 }; uFreiDurch: { value: number }; uFreiLicht: { value: Vector4 } }
 
 /** Übersetzt wie three: je Zeichenfläche einmal und noch einmal, wenn ein Stoff sich ändert und sein Schlüssel neu ist. */
 class Zeichner {
@@ -49,8 +49,10 @@ vi.mock('three', async (echt) => ({ ...(await echt<typeof import('three')>()), W
 
 import { flugziel } from './anflug';
 import type { Kameralage } from './kamera';
+import { GLASPLATZ } from './modelle/glaslage';
 import { Jagdvorrat } from './modelle/vorrat';
 import type { Ringbild, Ringe } from './modelle/wirkung';
+import { GLASENDE } from './sabotagefilm';
 import { Spielablauf } from './spielablauf';
 import { Szene, type SzeneVorgabe } from './szene';
 
@@ -417,7 +419,12 @@ describe('Wer schon entkommen ist', () => {
     const b = buehne('mensch', (s) => { if (weg) { s.ich.figur = null; s.menschen = []; } });
     b.bild(b.alt, 3);
     weg = true;
+    // Erst steigt die Kamera von der eigenen Figur hinauf. Solange sie noch unten ist, steht alles ganz da wie eben im Spiel.
+    b.bild(b.alt);
+    expect(b.alt.zuschauer.nah).toBe(true);
+    for (let i = 0; i < 40 && b.alt.zuschauer.nah; i++) b.bild(b.alt, 5);
     b.bild(b.alt, 5);
+    expect([b.alt.zuschauer.nah, b.alt.zuschauer.art]).toEqual([false, 'haus']);
     const arm = Zeichner.alle[0]!.werte('schuhkarton-alien')[0]!, karton = Zeichner.alle[0]!.werte('').filter((u) => u.uFreiHand && u.uFreiHand !== arm.uFreiHand);
     expect(karton.length).toBeGreaterThan(1);
     for (const u of karton) {
@@ -426,12 +433,40 @@ describe('Wer schon entkommen ist', () => {
       expect(u.uFreiNah.value.y).toBeLessThan(4);
     }
     expect([arm.uFreiHand.value.w > 0, arm.uFreiNah.value.y > 0, arm.uFreiFigur.value.w]).toEqual([true, true, 0]);
+    // Durchscheinend ist die Hand nur für den, der mit ihr greift.
+    expect(arm.uFreiDurch.value).toBe(0);
     // Wieder im Spiel, steht der Arm da: Wer vor ihm wegläuft, soll ihn kommen sehen.
     weg = false;
     b.bild(b.alt, 3);
     expect(arm.uFreiHand.value.w).toBe(0);
     // Nur was dicht vor der Kamera schwebt, fehlt: Ein einziger Finger verdeckte dort das halbe Bild.
     expect(arm.uFreiNah.value.y).toBeLessThan(3);
+  });
+  it('wer raus ist, sieht erst den Film ins Glas zu Ende, und von dort fliegt die Kamera ohne Sprung hinauf', () => {
+    let raus = false;
+    const b = buehne('mensch', (s) => { if (raus) { s.ich.figur = null; s.menschen = []; Object.assign(s.stand.find((e) => e.id === s.ich.mensch)!, { lage: 'raus', faenge: 3 }); } });
+    const ort = (): Punkt3 => ({ ...(b.alt as unknown as { lage: { ort: Punkt3 } }).lage.ort }), weit = (p: Punkt3, q: Punkt3): number => Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z);
+    b.bild(b.alt, 6);
+    const vorher = ort();
+    raus = true;
+    let schnitte = 0, sekunden = 0, war = vorher, sprung = 0;
+    // Die Meldung ist da, das Bild von den anderen noch nicht: Sie bleibt stehen, und nichts blitzt dazwischen auf.
+    b.bild(b.alt); expect([b.alt.filmt, weit(ort(), vorher)]).toEqual([true, 0]);
+    while (b.alt.filmt && sekunden < 9) { b.bild(b.alt); sekunden += DT; const o = ort(); if (weit(o, war) > 3) schnitte++; war = o; }
+    expect(schnitte).toBeLessThanOrEqual(1); expect(sekunden).toBeGreaterThan(GLASENDE - 0.1); expect(sekunden).toBeLessThan(GLASENDE + 0.6);
+    const { x, y, z } = GLASPLATZ[b.ablauf.sicht!.ich.mensch!];
+    expect(weit(war, { x, y, z })).toBeLessThan(4);
+    for (let i = 0; i < 60; i++) { b.bild(b.alt); const o = ort(); sprung = Math.max(sprung, weit(o, war)); war = o; }
+    expect([b.alt.zuschauer.art, b.alt.zuschauer.nah, b.alt.filmt]).toEqual(['haus', false, false]);
+    expect(war.y).toBeGreaterThan(40); expect(sprung).toBeLessThan(12);
+  });
+  it('auch die zweite eigene Sabotage einer Runde bekommt ihren Film', () => {
+    let streiche: Sicht['streiche'] = [];
+    const b = buehne('mensch', (s) => { s.streiche = streiche; });
+    b.bild(b.alt, 3); expect(b.alt.filmt).toBe(false);
+    const { zeit, ich } = b.ablauf.sicht!;
+    streiche = [{ nr: 0, stufe: 'vorbei', seit: zeit - 50, mensch: ich.mensch! }, { nr: 1, stufe: 'laeuft', seit: zeit, mensch: ich.mensch! }];
+    b.bild(b.alt, 8); expect(b.alt.filmt).toBe(true);
   });
   it('das Alien selbst sieht seinen Arm weiter gekürzt', () => {
     const b = buehne('alien');

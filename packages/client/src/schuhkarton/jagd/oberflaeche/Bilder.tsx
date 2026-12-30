@@ -183,6 +183,17 @@ export const Gesicht = ({ id }: { id: SkinId }): ReactNode => (
     <path d={id === 5 ? 'M17.5 24h.1M30.5 24h.1' : 'M18 26h.1M30 26h.1'} strokeWidth="5" />
   </Bild>
 );
+/** Dasselbe vom Alien. */
+export const Aliengesicht = (): ReactNode => (
+  <Bild>
+    <path d="M17 13 11 4M31 13l6-9" /><circle cx="10" cy="5" r="3.5" fill={terrakotta} /><circle cx="38" cy="5" r="3.5" fill={terrakotta} />
+    <path d="M24 10c12 0 19 7 19 16S35 43 24 43 5 35 5 26s7-16 19-16Z" fill={pflaume} />
+    <circle cx="16" cy="25" r="6.5" fill={creme} /><circle cx="32" cy="25" r="6.5" fill={creme} /><path d="M17 26h.1M31 26h.1" strokeWidth="6" /><path d="M18 36q6 4 12 0" />
+  </Bild>
+);
+/** Beim Zuschauen: losfliegen und jemandem hinterher. */
+export const Fliegbild = (): ReactNode => <Bild><path d="M3 22 45 5 34 42 22 31Z" fill={creme} /><path d="M45 5 22 31l-1 12 7-7" fill={blaugrau} /></Bild>;
+export const Folgebild = (): ReactNode => <Bild><Kerl x={35} y={13} f={terrakotta} /><path d="M3 21h13v16H3Zm13 5 8-5v16l-8-5" fill={blaugrau} /><circle cx="6" cy="16" r="4" fill={creme} /><circle cx="14" cy="15" r="5" fill={creme} /></Bild>;
 /** Ein Leben: ausgemalt, solange es da ist, sonst durchgestrichen. */
 export const Lebenbild = ({ da }: { da: boolean }): ReactNode => (
   <Bild><path d="M24 41C11 32 5 25 5 17a10 10 0 0 1 19-4 10 10 0 0 1 19 4c0 8-6 15-19 24Z" fill={da ? terrakotta : creme} />{!da && <path d="M8 40 40 6" />}</Bild>

@@ -18,9 +18,9 @@ import type { Andere, Bedarf, Lage } from './lage';
 import { nurHier, Steuerungswahl } from './Steuerungswahl';
 import { andererSatz, lebenSatz, uhrzeit, werkzeugName } from './texte';
 
-/** `schritt`: In der Übung läuft keine Uhr, und Leben kostet sie auch keine. Dort steht, die wievielte Aufgabe es ist. */
+/** `schritt`: In der Übung läuft keine Uhr, und Leben kostet sie auch keine. Dort steht, die wievielte Aufgabe es ist. Wer nur noch zuschaut, braucht auch keine mehr. */
 export function Stand({ lage, schritt, offen, onMenue }: { lage: Lage; schritt?: string; offen: boolean; onMenue: () => void }): ReactNode {
-  const zeit = uhrzeit(lage.rest), endspurt = lage.phase === 'endspurt', leben = schritt ? null : lage.mensch?.leben ?? null, { da, noetig } = lage.schluessel;
+  const zeit = uhrzeit(lage.rest), endspurt = lage.phase === 'endspurt', leben = schritt || lage.zuschauen ? null : lage.mensch?.leben ?? null, { da, noetig } = lage.schluessel;
   const satz = [schritt ? `${t('schuhkarton.jagd.uebung')} ${schritt}` : tf('schuhkarton.jagd.uhr', { zeit }), endspurt && t('schuhkarton.jagd.endspurt'), leben !== null && lebenSatz(leben), !schritt && tf('schuhkarton.jagd.schluessel', { da: Math.min(da, noetig), noetig })].filter(Boolean).join(', ');
   return (
     <button type="button" className="skj-stand" data-endspurt={endspurt || undefined} aria-expanded={offen} aria-label={`${satz}. ${t('schuhkarton.spiel.menue')}`} {...beimDruck(onMenue)}>

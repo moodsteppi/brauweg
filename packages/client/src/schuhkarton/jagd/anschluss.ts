@@ -12,12 +12,13 @@ import { menschEingabe, menschZeigt } from './eingabe/mensch';
 import { Nachlauf } from './eingabe/nachlauf';
 import { beiSteuerung, holeSteuerung, type Steuerung } from './eingabe/steuerung';
 import { verbindeZusatz } from './eingabe/zusatz';
+import { zuschauEingabe } from './eingabe/zuschauer';
 import { verbindeGefuehl } from './gefuehl/anschluss';
 import { stickZuWelt } from './kamera';
 import { verbindeJagdKlang } from './klang/anschluss';
 import { Jagdvorrat } from './modelle/vorrat';
 import type { Spielablauf } from './spielablauf';
-import { Szene } from './szene';
+import { Szene, type SzeneVorgabe } from './szene';
 import { wechsle } from './umschalten';
 
 export interface Jagdvorgabe {
@@ -55,11 +56,13 @@ export function starteJagd(v: Jagdvorgabe): Jagd {
   };
   let halter = baueHalter(), brichAb = nichts, gesperrt = false;
   const tritte = new Set<(ort: Punkt3, staerke: number) => void>(), tritt = (ort: Punkt3, staerke: number): void => { for (const h of tritte) h(ort, staerke); };
+  type Klangmelder = NonNullable<SzeneVorgabe['beiKlang']>;
+  const klinger = new Set<Klangmelder>(), klinge: Klangmelder = (...k) => { for (const h of klinger) h(...k); };
 
   // Eingabe, Klang und Vorfälle fragen immer nach `szene`; beim Wechsel der Güte bleiben sie deshalb, wie sie sind, und kein
   // gehaltener Finger und keine gedrückte Taste geht verloren.
   let szene = new Szene({
-    halter, guete: v.guete, rolle, ablauf, beiAlienschritt: tritt, beiAnkunft: (wo) => v.beiAnkunft?.(wo),
+    halter, guete: v.guete, rolle, ablauf, beiAlienschritt: tritt, beiKlang: klinge, beiAnkunft: (wo) => v.beiAnkunft?.(wo),
     zuLangsam: () => {
       if (v.guete === 'niedrig' || brichAb !== nichts) return;
       v.zuLangsam?.();
@@ -71,6 +74,7 @@ export function starteJagd(v: Jagdvorgabe): Jagd {
           halter: neuHalter, guete: 'niedrig', rolle, ablauf, abloesung: { von: alt, vorrat },
           // Läuft die neue noch verdeckt neben der alten mit, setzte sonst jeder Fuß zweimal auf.
           beiAlienschritt: (ort, staerke) => { if (szene !== alt) tritt(ort, staerke); },
+          beiKlang: (...k) => { if (szene !== alt) klinge(...k); },
           beiAnkunft: (wo) => v.beiAnkunft?.(wo),
         }),
         waerme: (s) => s.waermeVor(),
@@ -98,13 +102,17 @@ export function starteJagd(v: Jagdvorgabe): Jagd {
     ablauf,
     beiEreignis: (f: (e: EreignisSicht) => void) => { hoerer.add(f); return () => { hoerer.delete(f); }; },
     beiAlienschritt: (f: (ort: Punkt3, staerke: number) => void) => { tritte.add(f); return () => { tritte.delete(f); }; },
+    beiKlang: (f: Klangmelder) => { klinger.add(f); return () => { klinger.delete(f); }; },
   };
   const still = v.klang === false ? nichts : verbindeJagdKlang(quelle, v.rolle, { ohr: () => szene.ohr() });
   const taub = verbindeGefuehl(quelle, v.rolle, { ohr: () => szene.ohr() });
 
   /** Was gerade steuert. Der Schalter im Menü darf mitten in der Runde umgelegt werden. */
   interface Griff { sperren(an: boolean): void; entsorgen(): void }
-  const zusatz = verbindeZusatz(flaeche, rolle, { drehen: (dx, dy) => szene.kameraMensch.drehe(dx, dy), haelt: (an) => szene.kameraMensch.halte(an) }), { umsehen } = zusatz;
+  /** Man spielt nicht mehr mit und fliegt nur noch umher. */
+  let schaut = false;
+  // Im Film gehört die Kamera dem Film. Wer dabei die Maus bewegt, soll danach nicht woandershin schauen als vorher.
+  const zusatz = verbindeZusatz(flaeche, rolle, { drehen: (dx, dy) => { if (!szene.filmt) (schaut ? szene.zuschauer : szene.kameraMensch).drehe(dx, dy); }, haelt: (an) => (schaut ? szene.zuschauer : szene.kameraMensch).halte(an) }), { umsehen } = zusatz;
   const mitStick = (): Griff => {
     const e = menschEingabe(flaeche, umsehen);
     ablauf.richtung = () => { const r = e.richtung(), z = zusatz.richtung(); return stickZuWelt(r.rechts + z.rechts, r.vor + z.vor, szene.kameraMensch.gier); };
@@ -154,23 +162,38 @@ export function starteJagd(v: Jagdvorgabe): Jagd {
   // Stick oder Finger ist eine Frage am Touchscreen. Mit Tastatur, Maus oder Controller läuft der Mensch wie mit dem Stick, und die Hand folgt der Maus.
   const gilt = (): Steuerung => (holeGeraet() === 'finger' ? holeSteuerung(rolle) : rolle === 'mensch' ? 'stick' : 'finger');
   let art = gilt();
-  const nimm = (): Griff => rolle === 'alien' ? hand(art) : art === 'stick' ? mitStick() : demFingerNach();
+  const nimm = (): Griff => schaut ? fliege() : rolle === 'alien' ? hand(art) : art === 'stick' ? mitStick() : demFingerNach();
   let griff = nimm();
   const wechsleArt = (): void => {
-    if (gilt() === art) return;
+    if (gilt() === art || schaut) return;
     art = gilt();
     // Erst loslassen, dann neu: Sonst liefe die Figur mit dem Daumen weiter, den es nicht mehr gibt.
     griff.entsorgen();
     griff = nimm();
     griff.sperren(gesperrt);
   };
+  // Wer nicht mehr mitspielt, fliegt: Dann gehören Finger, Tasten und Controller der Kamera, bis er wieder eine Figur hat.
+  const fliege = (): Griff => {
+    const e = zuschauEingabe(flaeche, { drehen: umsehen.drehen, haelt: umsehen.haelt, zoomen: (s) => szene.zuschauer.zoome(s) });
+    ablauf.richtung = () => ({ x: 0, z: 0 });
+    // Die Szene darf dazwischen wechseln; ihre Kamera bleibt dieselbe.
+    szene.zuschauer.lenkung = () => e.lenkung();
+    return { sperren: nichts, entsorgen: () => { szene.zuschauer.lenkung = () => ({ rechts: 0, vor: 0, hoch: 0 }); e.entsorgen(); } };
+  };
   const abSteuerung = beiSteuerung(wechsleArt), abGeraet = beiGeraet(wechsleArt);
 
   // Repariert das Alien etwas, gehören Finger und Maus dem Minispiel. Vor dem ersten Bild danach ist die Hand wieder frei.
-  const wache = rolle === 'alien' ? setInterval(() => {
+  const wache = setInterval(rolle === 'alien' ? () => {
     const fort = !ablauf.handFrei;
     if (fort !== gesperrt) { gesperrt = fort; griff.sperren(fort); zusatz.loslassen(); }
-  }, 30) : undefined;
+  } : () => {
+    const fort = ablauf.sicht !== null && ablauf.sicht.ich.figur === null;
+    if (fort === schaut) return;
+    griff.entsorgen();
+    schaut = fort;
+    art = gilt();
+    griff = nimm();
+  }, 30);
 
   return {
     get szene() { return szene; },

@@ -1,15 +1,16 @@
 /** Wann man etwas spürt: mit dem Bild und nicht mit der Leitung, und nur, was dieses Gerät ohnehin zeigt. */
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
-import type { EreignisInhalt, EreignisSicht, Punkt3, Rolle, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { EreignisInhalt, EreignisSicht, MenschId, Punkt3, Rolle, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const gespuert = vi.hoisted(() => [] as { rang: number; pulse: { ms: number; kraft: number }[] }[]);
 vi.mock('../../oberflaeche/fuehlbar', () => ({ spuere: (g: never) => { gespuert.push(g); return true; } }));
 import { VERSATZ } from '../../abgleich';
 import { GEISTERT } from '../klang/zuordnung';
+import { GLASPLATZ } from '../modelle/glaslage';
 import { verbindeGefuehl } from './anschluss';
 
-let zeit = 0, ereignis: (e: EreignisSicht) => void, schritt: (ort: Punkt3, staerke: number) => void, weg: () => void, sicht: Sicht;
+let zeit = 0, ereignis: (e: EreignisSicht) => void, schritt: (ort: Punkt3, staerke: number) => void, klinge: (name: string, ort: Punkt3, staerke?: number) => void, weg: () => void, sicht: Sicht;
 function verbinde(rolle: Rolle, f: (s: Sicht) => void = () => undefined): void {
   const r = new Runde({ startwert: 3, sitze: [{ rolle: 'alien', name: 'A', bot: false }, { rolle: 'mensch', name: 'M', bot: false }] });
   r.schritt();
@@ -18,6 +19,7 @@ function verbinde(rolle: Rolle, f: (s: Sicht) => void = () => undefined): void {
   zeit = 100;
   weg = verbindeGefuehl({
     beiEreignis: (h) => { ereignis = h; return () => { ereignis = () => undefined; }; }, beiAlienschritt: (h) => { schritt = h; return () => { schritt = () => undefined; }; },
+    beiKlang: (h) => { klinge = h; return () => { klinge = () => undefined; }; },
     ablauf: { get sicht() { return sicht; }, serverzeit: () => zeit },
   }, rolle, { ohr: () => ({ x: 0, y: 40, z: 0 }) });
 }
@@ -56,6 +58,20 @@ describe('Menschen', () => {
     vergeht(0.1); expect(gespuert).toHaveLength(0);
     for (let i = 0; i < 60; i++) vergeht(0.1);
     expect(gespuert).toHaveLength(1);
+  });
+  it('die eigene Sabotage spürt man ganz, die eines anderen nur von nahem; gemeint ist immer die jüngste', () => {
+    const weitWeg = { x: 500, y: 0, z: 0 }, streich = (mensch: number, seit: number): Sicht['streiche'][number] => ({ nr: 0, stufe: 'laeuft', seit, mensch }) as never;
+    verbinde('mensch', (s) => { s.streiche = [streich(s.ich.mensch! + 1, 1), streich(s.ich.mensch!, 2)]; });
+    klinge('auto_kracht', weitWeg); expect(gespuert).toHaveLength(1);
+    sicht.streiche.push(streich(ich() + 1, 3)); klinge('auto_kracht', weitWeg); expect(gespuert).toHaveLength(1);
+    klinge('auto_kracht', hier()); expect(gespuert).toHaveLength(2); expect(gespuert[1]!.rang).toBeLessThan(gespuert[0]!.rang);
+    weg(); klinge('auto_kracht', hier()); expect(gespuert).toHaveLength(2);
+  });
+  it('im Glas spürt man den eigenen Plumps und den eigenen Deckel, nicht die der anderen und nicht das Klopfen', () => {
+    verbinde('mensch', (s) => { s.ich.figur = null; });
+    const meins = GLASPLATZ[ich() as MenschId], anderes = GLASPLATZ[((ich() + 1) % 5) as MenschId];
+    for (const n of ['glas_rein', 'deckel_schraubt', 'glas_klopft']) klinge(n, anderes); expect(gespuert).toHaveLength(0);
+    for (const n of ['glas_rein', 'deckel_schraubt', 'glas_klopft']) klinge(n, meins); expect(gespuert).toHaveLength(2);
   });
   it('aus einer neuen Runde kommt nichts von der alten nach', () => {
     verbinde('mensch');

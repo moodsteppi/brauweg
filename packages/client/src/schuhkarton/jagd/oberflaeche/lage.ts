@@ -22,6 +22,7 @@ import { hinweisAlien, hinweisMensch, merke, STILLE, type Gehoert, type Hinweis,
 import { horchlage, type Horchlage } from './horchwarnung';
 import { wasTutTun, type Tat } from './tun';
 import type { Uebungsziel } from './uebungslauf';
+import type { ZuschauLage } from './Zuschauen';
 import { gartenweiser, wegweiser, type Wegstueck } from './wegweiser';
 
 const SCHRITT = 5;
@@ -115,6 +116,8 @@ export interface Lage {
   hinweis: Hinweis | null;
   mensch: MenschLage | null;
   alien: AlienLage | null;
+  /** Nur für Menschen, die nicht mehr mitspielen, solange die Runde läuft. */
+  zuschauen: ZuschauLage | null;
 }
 
 const AUSGAENGE = DURCHGAENGE.filter((d) => d.hinaus).map((d) => ({ nr: d.nr, ort: d.a }));
@@ -268,23 +271,26 @@ function uebungsziel({ art, ort }: Uebungsziel, von: Punkt, gier: number): Ziel 
 }
 
 /** Wie das eigene Bild gerade steht. */
-export interface Blick { gier: number; uebersicht: boolean }
+export interface Blick { gier: number; uebersicht: boolean; zuschauer?: Pick<ZuschauLage, 'art' | 'ziel' | 'filmt'> }
 
 export function lageAus(sicht: Sicht, seit: Seit, blick: Blick = { gier: Math.PI, uebersicht: false }, gehoert: Gehoert = STILLE, uebung: Uebungsziel | null = null): Lage {
   const { ich } = sicht, istAlien = ich.rolle === 'alien';
   const f = ich.mensch === null ? null : sicht.menschen.find((m) => m.id === ich.mensch) ?? null;
   const mensch = ich.mensch === null ? null : menschLage(sicht, ich.mensch, f, blick.gier, gehoert);
+  const schaut = mensch !== null && !mensch.drin && !sicht.ergebnis, { art, ziel: gefolgt, filmt } = blick.zuschauer ?? { art: 'haus' as const, ziel: null, filmt: false };
   if (uebung && mensch?.frei && f && !untenDrin(f.y)) mensch.ziel = uebungsziel(uebung, f, blick.gier);
   return {
     rolle: ich.rolle, phase: sicht.uhr.phase, rest: Math.ceil(sicht.uhr.rest), schluessel: { ...sicht.schluessel },
     // Wer selbst im Schuhkarton sitzt, sieht die anderen darin neben sich.
-    andere: sicht.stand.flatMap(({ id, lage }): Andere[] => (id === ich.mensch || lage === 'haus' || (lage === 'karton' && f && imKarton(f)) ? [] : [{ id, skin: skinVon(sicht.sitze, id), lage }])),
+    // Beim Zuschauen hat jeder, der noch da ist, seinen eigenen Knopf.
+    andere: sicht.stand.flatMap(({ id, lage }): Andere[] => (id === ich.mensch || lage === 'haus' || (schaut && lage === 'karton') || (lage === 'karton' && f && imKarton(f)) ? [] : [{ id, skin: skinVon(sicht.sitze, id), lage }])),
     auswege: auswegeAus(sicht, f, mensch?.ziel ?? null),
     werkzeuge: istAlien ? [] : bedarfAus(sicht),
-    hinweis: istAlien ? hinweisAlien(sicht, seit, gehoert) : hinweisMensch(sicht, f, mensch?.tat ?? null, seit, gehoert, mensch?.ziel ?? null),
+    hinweis: istAlien ? hinweisAlien(sicht, seit, gehoert) : schaut && filmt ? null : hinweisMensch(sicht, f, mensch?.tat ?? null, seit, gehoert, mensch?.ziel ?? null),
     mensch,
     // Oben im Bild ist beim Alien immer hinten im Haus.
     alien: istAlien ? { ...alienLage(sicht, seit, blick.uebersicht), ziel: uebung && uebungsziel(uebung, sicht.alien.hand, Math.PI) } : null,
+    zuschauen: schaut ? { art, filmt, ziel: art === 'folgen' ? gefolgt : null, da: sicht.menschen.map(({ id }) => ({ id, skin: skinVon(sicht.sitze, id) })) } : null,
   };
 }
 

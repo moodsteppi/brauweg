@@ -12,7 +12,7 @@ import { verbindeMausblick } from './mausblick';
 import { lauftasten, SCHLEICHEN, type Richtung } from './stick';
 
 /** So schnell dreht ein ganz ausgelenkter Stick, in den Bildpunkten, die auch der Finger zieht: gut ein halber Kreis je Sekunde. Senkrecht reicht weniger. */
-export const BLICK = { quer: 560, hoch: 330 } as const;
+const BLICK = { quer: 560, hoch: 330 } as const;
 
 export interface Zusatz {
   /** Der linke Stick, beim Alien samt WASD. Mit Schleichtaste höchstens so schnell, dass einen niemand hört. */

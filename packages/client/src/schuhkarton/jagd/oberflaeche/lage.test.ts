@@ -246,6 +246,7 @@ describe('Der eine Hinweis', () => {
     const s = bildsicht('frei'), raus = s.stand.find((x) => x.id === s.ich.mensch)!;
     Object.assign(raus, { lage: 'raus', faenge: 3 });
     const l = lage(s);
+    expect(l.zuschauen).toMatchObject({ art: 'haus', ziel: null });
     expect([l.hinweis!.text, l.mensch!.leben, l.mensch!.drin, l.mensch!.tat.art, l.auswege]).toEqual(['haustier', 0, false, 'nichts', []]);
     const t = draussen();
     t.stand.find((x) => x.id === 2)!.lage = 'haus';

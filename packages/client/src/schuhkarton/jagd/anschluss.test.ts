@@ -2,16 +2,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { EreignisSicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 
-const szenen = vi.hoisted(() => [] as { ereignis: ReturnType<typeof vi.fn>; zeige: ReturnType<typeof vi.fn>; greifeBei: ReturnType<typeof vi.fn>; aufMensch: ReturnType<typeof vi.fn>; entsorgen: ReturnType<typeof vi.fn>; kameraMensch: { gier: number; drehe: ReturnType<typeof vi.fn> }; kameraAlien: { uebersicht: boolean; eng?: boolean }; ohr(): object; v: { zuLangsam(): void; beiAlienschritt(ort: object, staerke: number): void; abloesung?: { von: object } }; uebernimm: ReturnType<typeof vi.fn> }[]);
+const szenen = vi.hoisted(() => [] as { ereignis: ReturnType<typeof vi.fn>; zeige: ReturnType<typeof vi.fn>; greifeBei: ReturnType<typeof vi.fn>; aufMensch: ReturnType<typeof vi.fn>; entsorgen: ReturnType<typeof vi.fn>; kameraMensch: { gier: number; drehe: ReturnType<typeof vi.fn> }; kameraAlien: { uebersicht: boolean; eng?: boolean }; zuschauer: { lenkung(): object; drehe: ReturnType<typeof vi.fn>; halte: ReturnType<typeof vi.fn>; zoome: ReturnType<typeof vi.fn> }; ohr(): object; v: { zuLangsam(): void; beiAlienschritt(ort: object, staerke: number): void; beiKlang(name: string, ort: object, staerke?: number): void; abloesung?: { von: object } }; uebernimm: ReturnType<typeof vi.fn> }[]);
 const klang = vi.hoisted(() => ({ verbinde: vi.fn(), weg: vi.fn(), gehoert: [] as string[] }));
 // jsdom hat keine Grafikkarte und keinen Lautsprecher; hier geht es nur darum, was wohin läuft.
-vi.mock('./szene', () => ({ Szene: class { constructor(v: object) { Object.assign(this, { v, uebernimm: vi.fn(), waermeVor: function* () { yield; }, ereignis: vi.fn(), zeige: vi.fn(), greifeBei: vi.fn(), aufMensch: vi.fn(() => false), entsorgen: vi.fn(), kameraMensch: { gier: 0, halte: () => undefined, stickgier() { return this.gier; }, drehe: vi.fn() }, kameraAlien: { uebersicht: false }, ohr: () => ({ x: 1 }) }); szenen.push(this as never); } } }));
+vi.mock('./szene', () => ({ Szene: class { constructor(v: object) { Object.assign(this, { v, uebernimm: vi.fn(), waermeVor: function* () { yield; }, ereignis: vi.fn(), zeige: vi.fn(), greifeBei: vi.fn(), aufMensch: vi.fn(() => false), entsorgen: vi.fn(), kameraMensch: { gier: 0, halte: () => undefined, stickgier() { return this.gier; }, drehe: vi.fn() }, zuschauer: { lenkung: () => null, drehe: vi.fn(), halte: vi.fn(), zoome: vi.fn() }, kameraAlien: { uebersicht: false }, ohr: () => ({ x: 1 }) }); szenen.push(this as never); } } }));
 vi.mock('./klang/anschluss', () => ({ verbindeJagdKlang: klang.verbinde }));
 
 // Was der Wechsel wann baut, prüft umschalten.test.ts.
 vi.mock('./modelle/vorrat', () => ({ Jagdvorrat: class { schritt() { return false; } entsorgen() {} } }));
 
 import { starteJagd } from './anschluss';
+import { vergissGeraet } from './eingabe/geraet';
+import { Probepad } from './eingabe/padprobe';
+import { horchePads } from './eingabe/padquelle';
 import { setzeSteuerung, vergissSteuerung } from './eingabe/steuerung';
 import { Spielablauf } from './spielablauf';
 
@@ -135,6 +138,45 @@ describe('Anschluss', () => {
     j.entsorgen();
   });
 
+  it('wer keine Figur mehr hat, fliegt: Finger und Tasten gehören der Zuschauerkamera, und mit einer neuen läuft man wieder', () => {
+    let figur: object | null = {};
+    Object.defineProperty(ablauf, 'sicht', { get: () => ({ ich: { figur, mensch: 0 }, alien: { horcht: null }, menschen: [] }) });
+    const j = starteJagd({ flaeche, rolle: 'mensch', guete: 'niedrig', ablauf }), s = szenen[0]!, taste = (art: string): void => { window.dispatchEvent(new KeyboardEvent(art, { code: 'KeyW' })); };
+    gehen(); expect(s.zuschauer.lenkung()).toBeNull();
+    figur = null; gehen(); taste('keydown');
+    expect(s.zuschauer.lenkung()).toEqual({ rechts: 0, vor: 1, hoch: 0 }); expect(ablauf.richtung()).toEqual({ x: 0, z: 0 });
+    zeiger('pointerdown', 50, { pointerType: 'mouse' }); zeiger('pointermove', 80, { pointerType: 'mouse' });
+    expect(s.zuschauer.drehe).toHaveBeenCalledExactlyOnceWith(30, 0); expect(s.kameraMensch.drehe).not.toHaveBeenCalled();
+    taste('keyup'); figur = {}; gehen(); taste('keydown');
+    expect(s.zuschauer.lenkung()).toEqual({ rechts: 0, vor: 0, hoch: 0 }); expect(Math.hypot(...Object.values(ablauf.richtung()))).toBeCloseTo(1);
+    j.entsorgen();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+  it('im Film dreht die Maus nichts, denn da gehört die Kamera dem Film', () => {
+    const j = starteJagd({ flaeche, rolle: 'mensch', guete: 'niedrig', ablauf }), s = szenen[0]!, ziehe = (): void => { zeiger('pointerdown', 50, { pointerType: 'mouse' }); zeiger('pointermove', 80, { pointerType: 'mouse' }); zeiger('pointerup', 80, { pointerType: 'mouse' }); };
+    Object.assign(s, { filmt: true }); ziehe(); expect(s.kameraMensch.drehe).not.toHaveBeenCalled();
+    Object.assign(s, { filmt: false }); ziehe(); expect(s.kameraMensch.drehe).toHaveBeenCalled();
+    j.entsorgen();
+  });
+  it.each(['Tasten', 'Controller'])('wer den Stick im Film loslässt und neu drückt, beendet ihn, wer ihn nur hält, steht: %s', (womit) => {
+    const j = starteJagd({ flaeche, rolle: 'mensch', guete: 'niedrig', ablauf }), pad = new Probepad(), ab = womit === 'Controller' ? pad.steck() : () => undefined;
+    const lauf = (an: boolean): void => { if (womit === 'Controller') pad.stick(0, an ? -1 : 0); else window.dispatchEvent(new KeyboardEvent(an ? 'keydown' : 'keyup', { code: 'KeyW' })); vi.advanceTimersByTime(60); };
+    const imFilm = (): { x: number; z: number } => { const { x, z } = (ablauf as unknown as { imFilm(e: object): { x: number; z: number } }).imFilm({ ...ablauf.richtung(), springen: false, zieht: false }); return { x, z }; };
+    const horcht = horchePads();
+    ablauf.beiAufbruch = vi.fn(); lauf(true); expect(Math.hypot(...Object.values(imFilm()))).toBeCloseTo(1);
+    ablauf.filmt = true; expect(imFilm()).toEqual({ x: 0, z: 0 }); expect(ablauf.beiAufbruch).not.toHaveBeenCalled();
+    lauf(false); imFilm(); expect(ablauf.beiAufbruch).not.toHaveBeenCalled();
+    lauf(true); expect(Math.hypot(...Object.values(imFilm()))).toBeCloseTo(1); expect(ablauf.beiAufbruch).toHaveBeenCalledOnce();
+    lauf(false); ab(); horcht(); vergissGeraet(); j.entsorgen();
+  });
+  it('was im Bild kracht, geht an alle, die zuhören, und wer sich abmeldet, hört nichts mehr', () => {
+    const gehoert = vi.fn(); let ab = (): void => undefined;
+    klang.verbinde.mockImplementation((q: { beiKlang(f: (...k: unknown[]) => void): () => void }) => { ab = q.beiKlang(gehoert); return () => undefined; });
+    const j = starteJagd({ flaeche, rolle: 'mensch', guete: 'niedrig', ablauf }), ort = { x: 1, y: 0, z: 2 };
+    szenen[0]!.v.beiKlang('regal_rumst', ort, 1); expect(gehoert).toHaveBeenCalledExactlyOnceWith('regal_rumst', ort, 1);
+    ab(); szenen[0]!.v.beiKlang('regal_rumst', ort, 1); expect(gehoert).toHaveBeenCalledOnce();
+    j.entsorgen();
+  });
   it('die Steuerung lässt sich mitten in der Runde umstellen: Der Mensch läuft dem Finger nach, und der alte Daumen gilt nicht mehr', () => {
     // Ohne Breite läge jeder Finger rechts, und der dreht nur den Blick.
     flaeche.getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 300 }) as DOMRect;

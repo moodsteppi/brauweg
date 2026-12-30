@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest';
 
 import { VORFAELLE } from '../klang/beispiele';
 import type { Gefuehl } from './motor';
-import { antwortAuf, EREIGNISARTEN, schritt, STOESSE, welle, type Antwort, type Umstand } from './zuordnung';
+import { MARKEN } from '../modelle/sabotage/ablauf';
+import { antwortAuf, EREIGNISARTEN, FILMSTOESSE, filmstoss, schritt, STOESSE, welle, type Antwort, type Umstand } from './zuordnung';
 
 const ALIEN: Umstand = { rolle: 'alien', ich: null, weit: () => 0 };
 const mensch = (ich: 1 | 2 | null = 1, weit = 0): Umstand => ({ rolle: 'mensch', ich, weit: () => weit });
@@ -65,4 +66,25 @@ describe('Wen es angeht', () => {
     expect(ganz(STOESSE.einschlag)).toBeGreaterThan(ganz(antwortAuf(VORFAELLE.find((x) => x.art === 'schlag')!, mensch())));
     expect(STOESSE.einschlag.rang).toBe(3);
   });
+});
+
+describe('Die Filme', () => {
+  const alle = Object.keys(FILMSTOESSE);
+  it('jedes Geräusch, das eine Sabotage im Bild macht, steht in der Tafel', () => {
+    for (const { klang } of Object.values(MARKEN).flat()) if (klang) expect(alle).toContain(klang);
+    expect(spuert(filmstoss('kommt_erst_noch', ORT, 1, true, mensch()))).toBe(false);
+  });
+  it('im eigenen Film ist man mittendrin, egal wie weit weg die Figur steht, und der Einschlag ist das Stärkste', () => {
+    for (const krach of ['rohr_platzt', 'regal_rumst', 'auto_kracht']) {
+      const a = filmstoss(krach, ORT, 1, true, mensch(1, 50));
+      expect(rang(a)).toBe(3);
+      for (const n of ['laser_schuss', 'laser_treffer', 'domino_kippt', 'auto_faehrt', 'schluessel_ratscht']) expect(kraft(filmstoss(n, ORT, 1, true, mensch())), n).toBeLessThan(kraft(a));
+    }
+  });
+  it('bei einem anderen spürt man nur den Einschlag, schwächer, und nur in der Nähe', () => {
+    const fremd = (weit: number, name = 'auto_kracht'): Antwort => filmstoss(name, ORT, 1, false, mensch(1, weit));
+    expect(kraft(fremd(1))).toBeGreaterThan(kraft(fremd(10))); expect(kraft(fremd(10))).toBeGreaterThan(0); expect(kraft(fremd(30))).toBe(0);
+    expect(kraft(fremd(1))).toBeLessThan(kraft(filmstoss('auto_kracht', ORT, 1, true, mensch()))); expect(kraft(fremd(1, 'laser_schuss'))).toBe(0);
+  });
+  it('das Alien erfährt daraus nichts: weder dass jemand ansetzt noch wo es kracht', () => { for (const n of alle) expect(spuert(filmstoss(n, ORT, 1, false, ALIEN)), n).toBe(false); });
 });

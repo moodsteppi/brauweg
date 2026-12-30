@@ -16,6 +16,8 @@ export interface Tasten {
   zurueck(): void;
   /** Eingabetaste oder Select: in der Übung zur nächsten Aufgabe. */
   ueberspringen?: (() => void) | undefined;
+  /** Man schaut nur noch zu: E folgt jemandem, M wechselt zwischen dem ganzen Haus und dem Fliegen. Leertaste und Umschalt gehören dann dem Flug. */
+  schautZu?: boolean;
 }
 const imFeld = (ziel: EventTarget | null): boolean => ziel instanceof HTMLElement && /^(?:INPUT|TEXTAREA|SELECT)$/.test(ziel.tagName);
 const imMenue = (ziel: EventTarget | null): boolean => ziel instanceof HTMLElement && ziel.closest(FENSTER) !== null;

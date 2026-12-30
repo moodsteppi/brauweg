@@ -13,6 +13,7 @@ import { t } from '../../../i18n';
 import { fuehle, vibrationAn } from '../../oberflaeche/fuehlbar';
 import { Symbol } from '../../oberflaeche/rahmen/Symbole';
 import { useGeraet } from '../eingabe/geraet';
+import type { Folgeziel } from '../zuschauerkamera';
 import { beiMausweg, brauchtZeiger, useKlickrat } from '../eingabe/mausblick';
 import { Auswege } from './Auswege';
 import { Pannenbild, Versteckbild, Werkzeugbild } from './Bilder';
@@ -21,6 +22,7 @@ import { Horchpfeile } from './Horchpfeile';
 import { Horchwarnung } from './Horchwarnung';
 import { Minikarte } from './Minikarte';
 import { Wegpunkt } from './Wegpunkt';
+import { Zuschauerreihe, Zuschauknoepfe } from './Zuschauen';
 import './jagd.css';
 import { AlienKnoepfe, MenschKnoepfe } from './Knoepfe';
 import { AndereReihe, Menue, Stand, Taschen } from './Kopf';
@@ -50,6 +52,8 @@ export interface AnzeigeProps {
   onReparieren: (spiel: SpielArt) => void;
   /** Das ganze Haus oder die Hand von nah. */
   onUebersicht: (an: boolean) => void;
+  /** Beim Zuschauen: zwischen dem ganzen Haus und dem Fliegen wechseln, und jemandem folgen, dem nächsten oder diesem. */
+  onZuschauen: (was: 'haus' | 'naechster' | { folge: Folgeziel }) => void;
   onVerlassen: () => void;
   uebung?: UebungAnzeige;
 }
@@ -64,7 +68,7 @@ function Hinweiszeile({ hinweis }: { hinweis: Hinweis }): ReactNode {
   );
 }
 
-export function Anzeige({ quelle, verbunden, knackt = false, tu, springen, onZiehen, onGreifen, onSchlag, onHorchen, onReparieren, onUebersicht, onVerlassen, uebung }: AnzeigeProps): ReactNode {
+export function Anzeige({ quelle, verbunden, knackt = false, tu, springen, onZiehen, onGreifen, onSchlag, onHorchen, onReparieren, onUebersicht, onZuschauen, onVerlassen, uebung }: AnzeigeProps): ReactNode {
   const lage = useLage(quelle);
   const [menue, setMenue] = useState(false), [karteGross, setKarteGross] = useState(false), [vibration, setVibration] = useState(vibrationAn);
   const mensch = lage?.mensch ?? null, alien = lage?.alien ?? null, ende = lage?.phase === 'ende', dabei = mensch !== null && mensch.drin && !ende;
@@ -96,23 +100,25 @@ export function Anzeige({ quelle, verbunden, knackt = false, tu, springen, onZie
   const schlag = (): void => { if (jagt && (alien.zappelt !== null || (!alien.voll && !alien.faustlos && alien.faust === null))) { fuehle('halten'); onSchlag(); } };
   const horchen = (): void => { if (jagt && !alien.taub && alien.horchen === null) { fuehle('halten'); onHorchen(); } };
   const karte = (): void => { fuehle('druck'); setKarteGross((an) => !an); };
+  const schaut = lage?.zuschauen ?? null, fliegt = schaut && !schaut.filmt ? schaut : null, schaue = (was: Parameters<typeof onZuschauen>[0]): void => { if (fliegt) { fuehle('druck'); onZuschauen(was); } };
 
   const ueberspringt = uebung?.satz && !alien?.weg && !menue ? uebung.onUeberspringen : undefined;
   const tasten = useRef<Tasten | null>(null), rolle = useRef<Lage['rolle'] | null>(null);
   rolle.current = lage?.rolle ?? null;
   tasten.current = {
-    tun: alien ? greifen : tun,
+    tun: schaut ? () => schaue('naechster') : alien ? greifen : tun,
     springen: alien ? (an) => { if (an) schlag(); } : druck,
-    horchen, karte: alien ? uebersicht : () => { if (dabei) karte(); },
+    horchen, karte: schaut ? () => schaue('haus') : alien ? uebersicht : () => { if (dabei) karte(); },
     zurueck: () => { if (!ende) setMenue((an) => !an); },
     ueberspringen: ueberspringt,
+    schautZu: schaut !== null,
     ziffer: (n) => { if (!alien || n !== 1) return false; uebersicht(); return true; },
   };
   useEffect(() => verbindeTasten(() => tasten.current!), []);
   useEffect(() => verbindePadtasten(() => rolle.current, () => tasten.current!), []);
 
   // Die gefangene Maus dreht den Blick. Braucht etwas anderes den Zeiger, gibt das Spiel sie so lange her.
-  const geraet = useGeraet(), klickrat = useKlickrat(), zeigt = menue || knackt || !dabei || uebung?.satz === null;
+  const geraet = useGeraet(), klickrat = useKlickrat(), zeigt = menue || knackt || (!dabei && !schaut) || uebung?.satz === null;
   useEffect(() => { brauchtZeiger(zeigt); return () => brauchtZeiger(false); }, [zeigt]);
   useEffect(() => beiMausweg(() => setMenue(true)), []);
 
@@ -140,14 +146,16 @@ export function Anzeige({ quelle, verbunden, knackt = false, tu, springen, onZie
       <div className="skj-ebene">
         {!alien?.weg && <Stand lage={lage} schritt={uebung?.schritt} offen={menue} onMenue={() => { fuehle('druck'); setMenue((an) => !an); }} />}
         {!alien?.weg && <div className="skj-zeile">{dabei && <Taschen werkzeuge={lage.werkzeuge} />}
+          {fliegt && <Zuschauerreihe lage={fliegt} name={name} onFolge={(folge) => schaue({ folge })} />}
           {!uebung ? <AndereReihe andere={lage.andere} name={name} /> : uebung.satz && !menue && <button type="button" className="skj-raus" onClick={uebung.onUeberspringen}><Symbol art="weiter" />{t('schuhkarton.ueberspringen')}<Zeichen griff="weiter" /></button>}
         </div>}
         {dabei && <Minikarte quelle={quelle} ziel={mensch.ziel} gross={karteGross} onGross={karte} />}
         {!verbunden ? <p className="skj-hinweis" data-ton="ruhig" role="status"><span>{t('schuhkarton.spiel.verbindungWeg')}</span></p> : uebung ? uebung.satz && !knackt && !alien?.weg && <p key={uebung.satz} className="skj-hinweis" data-ton={uebung.ton} role="status"><span>{uebung.satz}</span></p>
           : hinweis && <Hinweiszeile hinweis={hinweis} />}
         {dabei && (mensch.versteckt || mensch.gedeckt) && <p className="skj-versteckt" data-halb={!mensch.versteckt || undefined} role="status"><Versteckbild />{t(mensch.versteckt ? 'schuhkarton.jagd.versteckt' : 'schuhkarton.jagd.gedeckt')}</p>}
-        {klickrat && !zeigt && geraet === 'tasten' && <p className="skj-klickrat"><Symbol art="maus" />{t('schuhkarton.jagd.klickenUmsehen')}</p>}
+        {klickrat && !zeigt && !schaut?.filmt && geraet === 'tasten' && <p className="skj-klickrat"><Symbol art="maus" />{t('schuhkarton.jagd.klickenUmsehen')}</p>}
         {dabei && !knackt && <MenschKnoepfe mensch={mensch} zug={quelle.zug} onDruck={druck} />}
+        {fliegt && <Zuschauknoepfe lage={fliegt} onHaus={() => schaue('haus')} onFolgen={() => schaue('naechster')} />}
         {jagt && <AlienKnoepfe alien={alien} onGreifen={greifen} onSchlag={schlag} onHorchen={horchen} onUebersicht={uebersicht} />}
         {menue && <Menue rolle={lage.rolle} uebt={!!uebung} vibration={vibration} onVibration={setVibration} onZu={() => setMenue(false)} onVerlassen={onVerlassen} />}
       </div>

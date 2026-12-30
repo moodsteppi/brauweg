@@ -359,8 +359,8 @@ geht (`vorbei` in `streicheAus`). Beim ersten gelben steht einmal da, was er hei
 - **Der Ablauf** (`STREICH.ablauf`): Bis `los` ist man gebunden und wird an die Maschine geführt. Packt einen das Alien vorher oder wirft es einen um, war nichts, und die Stelle ist
   wieder bereit. Danach läuft alles von allein, und erst bei `trifft` ist etwas kaputt. Bewegung, Klang, Staub und Beben rechnen mit denselben Zeiten (`modelle/sabotage/ablauf.ts`).
 - **Der Film** (`sabotagefilm.ts`): Wer auslöst, sieht bis `ende` zu; die Kamera folgt dem Auto, den Steinen, dem Strahl. Alle anderen sehen dasselbe im Haus, aber mit ihrer
-  eigenen Kamera. Ab `los` darf man weg: Stick loslassen und neu drücken oder springen beendet ihn. Wer nur weiter drückt, bleibt stehen, sonst liefe er blind los. Wen das Alien
-  packt oder umwirft, der hat sein Bild sofort zurück. Bei „weniger Bewegung“ stehen die Einstellungen still, und es wird überblendet.
+  eigenen Kamera. Ab `los` darf man weg: Den Stick loslassen und neu drücken beendet ihn, ebenso ein neuer Druck auf den großen Knopf, mit Finger, Taste, Maus oder
+  Controller. Wer nur weiter drückt, bleibt stehen, sonst liefe er blind los. Wen das Alien packt oder umwirft, der hat sein Bild sofort zurück. Bei „weniger Bewegung“ stehen die Einstellungen still, und es wird überblendet.
 
 | Stufe | Dauer | Das Alien | Was gilt |
 | --- | --- | --- | --- |
@@ -474,6 +474,7 @@ packages/client/src/schuhkarton
   jagd/spielablauf.ts             Zeitabgleich + Verlauf + Vorhersage = ein Bild
   jagd/szene.ts, jagd/kamera.ts   three.js im Bildtakt, ohne React; auch Wackeln, Trefferstopp und Blitz
   jagd/anflug.ts                  der Flug zu dem, was das Alien repariert, und zurück; nur Rechnung
+  jagd/zuschauerkamera.ts         Übersicht, freier Flug und Folgen für alle, die nicht mehr mitspielen; nur Rechnung
   jagd/freiblick.ts               was wegfällt oder dunkel ist: Wände vor der Figur, alles außerhalb des Lichts
   jagd/schlupf.ts                 wie es aussieht, wenn jemand ins Versteck schlüpft: Haltung, Höhe, was das Ding dabei tut
   jagd/modelle/haus.ts            das Haus aus den Listen des Kerns; zimmer.ts, riesenmoebel.ts, moebelbau.ts, schrank.ts (der Kleiderschrank mit dem Labyrinth), tischglas.ts, karton.ts, garten.ts, ausgaenge.ts und schloesser.ts gehören dazu
@@ -494,6 +495,7 @@ packages/client/src/schuhkarton
   jagd/Spielflaeche.tsx           dieselbe Fläche mit Anzeige und Minispiel darüber
   jagd/eingabe/                   Laufen, Umsehen, Hand; alle Knöpfe und übrigen Tasten gehören oberflaeche/tasten.ts. steuerung.ts merkt, womit man steuert, stick.ts ist der Stick
                                   samt Lauftasten für beide Rollen, nachlauf.ts lässt die Figur dem Finger folgen
+  jagd/gefuehl/                   was man bei welchem Ereignis spürt, am Handy und am Controller
   jagd/oberflaeche/               Anzeige, Knöpfe, Karte, Wegpunkt, Anleitung, Übung, Ergebnis; wegweiser.ts rechnet den Weg von Tür zu Tür
   jagd/oberflaeche/Patzer.tsx     der große Ruf, wenn etwas danebenging, für Knöpfe, Knackspiele und Minispiele
   jagd/oberflaeche/Laermbogen.tsx   der leuchtende Rand, wenn es gekracht hat
@@ -759,6 +761,26 @@ jede Rolle merkt sich ihre Wahl für sich, auf diesem Gerät. Überall ist es di
   Lässt man los, gleitet sie auf dem kürzesten Bremsweg aus (`auslauf`, knapp 1 m), und an Schränken springt sie auf die andere Seite. Die Kamera bleibt dabei enger an ihr (`Alienkamera.eng`), weil kein Finger sie mehr im Bild hält.
 - In beiden Arten bleiben alle Knöpfe, wie sie sind.
 
+**Zuschauen.** Wer entkommen ist oder für immer gefangen, spielt nicht mehr mit und schaut frei zu (`jagd/zuschauerkamera.ts`, reines Rechnen; die Szene stellt sie nur hin). Drei Arten, ohne Menü dazwischen:
+
+- **Ganzes Haus**: dieselbe Übersicht wie beim Alien. Damit beginnt es, nach einem Flug von der eigenen Figur hinauf. Wen das Alien behält, der sieht erst zu Ende, wie er ins Einmachglas kommt (`glasfilm` in `sabotagefilm.ts`);
+  von dort fliegt die Kamera hinauf, und erst dann stehen Knöpfe und Hinweis da.
+- **Fliegen**: Sobald man den Stick bewegt oder am Bild zieht, fliegt man, dorthin, wohin man schaut, dicht am Boden mit 8 m/s, ganz oben mit 30. Es geht durch alles hindurch, aber nicht unter den Boden und nicht weit
+  über den Garten hinaus; wer in einem Möbel stehen bleibt, gleitet hinaus.
+- **Folgen**: die Kamera hängt hinter dem Alien oder einem Mitspieler wie sonst hinter der eigenen Figur. Der Stick löst sie wieder. Ist er weg, geht es zurück über das Haus.
+
+| Zuschauen | Handy | Tastatur und Maus | Controller |
+| --- | --- | --- | --- |
+| Fliegen | linker Daumen | WASD oder Pfeile, Leertaste hinauf, Umschalt hinab | linker Stick, RT hinauf, LT hinab |
+| Umsehen | rechts ziehen | Maus | rechter Stick |
+| Vor und zurück | zwei Finger auseinander und zusammen | Mausrad | – |
+| „Ganzes Haus“ oder „Fliegen“ | Knopf | M | B |
+| „Folgen“, reihum: Alien, dann jeder, der noch da ist | Knopf, oder ein Gesicht unter der Uhr antippen | E | Y |
+
+Weit oben sind die Wände abgeschnitten und vom Alien ist nur die Hand mit dem Unterarm da, weiter unten steht beides ganz; dazwischen liegen zwei Meter Abstand (`UMSCHALTEN`), damit an der Grenze nichts flackert. Um jeden
+Mitspieler liegt ein Ring in seiner Farbe, von weitem größer. Am Protokoll ändert das nichts: Wer nicht mehr mitspielt, bekam schon immer alles zu sehen. Eingabe: `eingabe/zuschauer.ts`; Anzeige: `oberflaeche/Zuschauen.tsx`.
+Zum Ansehen: `runde.html?lage=selbstraus`, mit `nach=5` spielt man vorher noch fünf Sekunden und sieht Film und Flug.
+
 Das Menü an der Uhr öffnet zwei Regler, Musik und Geräusche, den Schalter für die Vibration und die Steuerung. Die Regler stellen die gemeinsame Ton-Einstellung aus
 `packages/client/src/klang.ts`; sie gilt also in allen Spielen und bleibt nach dem Neuladen. Die Vibration merkt sich das Gerät; der Schalter steht nur da, wo auch etwas vibrieren kann. Wer sie am Handy selbst abgestellt hat, spürt auch hier nichts.
 
@@ -767,5 +789,7 @@ bleibt eines nur mit Grund. Eigenes ist stark, Fremdes höchstens ein Tick, und 
 
 - **Nie zu viel** (`motor.ts`): Je Sekunde ist nur ein kleines Stück erlaubt. Jedes Gefühl hat einen Rang von 0 (eigener Knopf) bis 3 (entscheidet die Runde); Wichtiges bekommt mehr und unterbricht Unwichtiges, nie umgekehrt.
 - **Neues Ereignis im Kern:** eine Zeile in `zuordnung.ts`; ohne sie bricht die Typprüfung.
-- **Ein Augenblick in einer Szene**, den der Server nicht meldet: `ruettle('einschlag')` aus `stoesse.ts`, genau dann, wenn es im Bild geschieht. Es gibt `klick`, `schuss`, `einschlag` und `beben`; ein zweiter Wert macht es schwächer.
+- **Die Filme**: Was im Bild ein Geräusch macht (`beiKlang` in `szene.ts`), steht in `FILMSTOESSE`, ebenfalls vollständig, und kommt im selben Augenblick wie der Ton. Im eigenen Film spürt man alles, von der Sabotage eines anderen nur den
+  Einschlag und nur in der Nähe. Das Alien spürt davon nichts, es bekommt die Panne.
+- **Ein Augenblick in einer Szene**, den weder der Server noch `beiKlang` meldet: `ruettle('einschlag')` aus `stoesse.ts`, genau dann, wenn es im Bild geschieht. Es gibt `klick`, `schuss`, `einschlag` und `beben`; ein zweiter Wert macht es schwächer.
 - **Am eigenen Knopf** (gelungen, daneben): die kurzen Muster aus `schuhkarton/oberflaeche/fuehlbar.ts`.

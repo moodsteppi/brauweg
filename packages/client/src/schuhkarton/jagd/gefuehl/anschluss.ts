@@ -13,8 +13,9 @@ import type { EreignisSicht, Punkt3, Rolle, Sicht } from '@brauweg/schuhkarton-k
 import { VERSATZ } from '../../abgleich';
 import { spuere } from '../../oberflaeche/fuehlbar';
 import { GEISTERT } from '../klang/zuordnung';
+import { GLASPLATZ } from '../modelle/glaslage';
 import { ruhig } from './motor';
-import { antwortAuf, schritt, welle, type Antwort, type Umstand } from './zuordnung';
+import { antwortAuf, filmstoss, schritt, welle, type Antwort, type Umstand } from './zuordnung';
 
 /** So oft wird nachgesehen (ms). */
 const TAKT_MS = 25;
@@ -22,6 +23,8 @@ const TAKT_MS = 25;
 export interface Gefuehlsquelle {
   beiEreignis(f: (e: EreignisSicht) => void): () => void;
   beiAlienschritt?(f: (ort: Punkt3, staerke: number) => void): () => void;
+  /** Etwas auf dem Bild macht genau jetzt ein Geräusch (szene.ts). */
+  beiKlang?(f: (name: string, ort: Punkt3, staerke?: number) => void): () => void;
   readonly ablauf: { readonly sicht: Sicht | null; serverzeit(): number };
 }
 /** Hier zeigt schon das Bild von selbst, was gleich beim Druck geschah: Der eigene Schritt wartet auf niemanden. */
@@ -61,6 +64,9 @@ export function verbindeGefuehl(quelle: Gefuehlsquelle, rolle: Rolle, wahl: { oh
     if (rolle === 'alien' || eigenes(e, s)) gib(antwortAuf(e, umstand(s))); else wartet.push(e);
   });
   const abSchritt = rolle === 'mensch' ? quelle.beiAlienschritt?.((ort, staerke) => { if (staerke < GEISTERT && ich()) gib(schritt(weit(ort), staerke)); }) : undefined;
+  /** Ist das der eigene Film? Es läuft immer nur eine Sabotage, die jüngste, und die gehört dem, der sie ausgelöst hat; ein Glas gehört dem, der darin sitzt. */
+  const meins = (ort: Punkt3, s: Sicht): boolean => s.ich.mensch !== null && (s.ich.figur ? s.streiche.at(-1)?.mensch === s.ich.mensch : ort === GLASPLATZ[s.ich.mensch]);
+  const abKlang = quelle.beiKlang?.((name, ort, staerke = 1) => { const s = quelle.ablauf.sicht; if (s) gib(filmstoss(name, ort, staerke, meins(ort, s), umstand(s))); });
   const uhr = setInterval(sieh, TAKT_MS);
-  return () => { clearInterval(uhr); abEreignis(); abSchritt?.(); ruhig(); };
+  return () => { clearInterval(uhr); abEreignis(); abSchritt?.(); abKlang?.(); ruhig(); };
 }

@@ -9,6 +9,8 @@
 import type { EreignisInhalt, MenschId, Punkt3, Rolle } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { ausDerFerne } from '../kamera';
+import type { Glasklang } from '../modelle/glaslage';
+import type { Filmklang } from '../modelle/sabotage/ablauf';
 import type { Gefuehl, Puls, Rang } from './motor';
 
 export type Ereignisart = EreignisInhalt['art'];
@@ -141,3 +143,39 @@ export const STOESSE = {
 export type Stossname = keyof typeof STOESSE;
 /** Derselbe Stoß, schwächer. */
 export const gedaempft = (s: Gefuehl, kraft: number): Gefuehl => ({ ...s, pulse: s.pulse.map((p) => ({ ...p, ms: Math.max(12, p.ms * (0.4 + 0.6 * kraft)), kraft: p.kraft * kraft })) });
+
+/**
+ * Was man in den Filmen spürt (sabotagefilm.ts), im selben Augenblick, in dem es zu hören ist (`beiKlang` in szene.ts). Auch diese Tafel ist vollständig: Kommt
+ * dort ein Geräusch dazu, gehört hier eine Zeile dazu.
+ */
+export const FILMSTOESSE: Readonly<Record<Filmklang | Glasklang, Antwort>> = {
+  abzug_knarzt: STOESSE.klick,
+  laser_laedt: { stumm: 'Es summt nur, und gleich kommt der Schuss.' },
+  laser_schuss: STOESSE.schuss,
+  laser_treffer: gedaempft(STOESSE.beben, 0.7),
+  rohr_platzt: STOESSE.einschlag,
+  stein_schabt: STOESSE.klick,
+  domino_kippt: g(1, dumpf(30, 0.5)),
+  regal_rumst: STOESSE.einschlag,
+  teller_scherben: { stumm: 'Das geht im Einschlag des Regals unter.' },
+  schluessel_ratscht: STOESSE.klick,
+  auto_faehrt: gedaempft(STOESSE.schuss, 0.6),
+  auto_springt: STOESSE.klick,
+  auto_kracht: STOESSE.einschlag,
+  strom_knistert: { stumm: 'Das geht im Einschlag des Autos unter.' },
+  glas_rein: g(3, dumpf(110, 0.9)),
+  deckel_schraubt: g(3, fein(35, 0.5, 200), fein(35, 0.5, 200), dumpf(45, 0.7)),
+  glas_klopft: { stumm: 'Das geht noch die ganze Runde so weiter.' },
+};
+/** So weit (m) weg spürt man die Sabotage eines anderen. */
+const SABOTAGE = { nah: 3, weit: 18 } as const;
+/** `eigen`: Es ist der eigene Film, dann ist man mittendrin, egal, wo die Figur steht. */
+export function filmstoss(name: string, ort: Punkt3, staerke: number, eigen: boolean, u: Umstand): Antwort {
+  if (!Object.hasOwn(FILMSTOESSE, name)) return { stumm: 'unbekannt' };
+  const a = FILMSTOESSE[name as keyof typeof FILMSTOESSE];
+  if ('stumm' in a) return a;
+  if (eigen) return staerke < 1 ? gedaempft(a, staerke) : a;
+  // Von fremden Sabotagen spürt man nur, was wirklich kracht. Das Alien erfährt durch die Panne davon, und wo es war, sagt ihm sein Controller nicht.
+  if (u.rolle === 'alien' || a !== STOESSE.einschlag) return FREMD;
+  return nah(u.weit(ort), SABOTAGE.nah, SABOTAGE.weit, (k) => ({ ...gedaempft(a, 0.7 * k), rang: 2 }));
+}

@@ -13,6 +13,7 @@ import { LOECHER, untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { Ausgangfarbe, DurchgangSicht, MenschId, MenschSicht, PflichtStufe, Phase, Punkt, Sicht, SpielArt, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { STOERT, WURF } from '@brauweg/schuhkarton-kern/jagd/werte';
 
+import { GLASENDE } from '../sabotagefilm';
 import { handDroht, hatKnopf, inDerHand, wasFehlt, type Tat } from './tun';
 
 /** wichtig: Ab jetzt ist etwas anders. gross: jetzt handeln, kurz und riesig. warnung: du bist in Gefahr. ruhig: alles andere. */
@@ -69,6 +70,8 @@ export interface Seit {
   vernagelt: number;
   /** Seit wann man, wieder draußen, zum ersten Mal etwas sabotieren konnte. */
   streichSeit: number | null;
+  /** Seit wann man nur noch zuschaut. */
+  zuschautSeit: number | null;
   /** Zeit der letzten Sicht: Springt sie zurück, hat eine neue Runde begonnen. */
   zuletzt: number;
 }
@@ -137,12 +140,13 @@ export function merke(vorher: Seit | null, sicht: Sicht): Seit {
     fund: fund ?? alt?.fund ?? null,
     vernagelt: (alt?.vernagelt ?? 0) + (fund?.art === 'vernagelt' ? 1 : 0),
     streichSeit: alt?.streichSeit ?? (f && !imKasten && streicheAus(sicht).some((s) => s.bereit) ? zeit : null),
+    zuschautSeit: ich.mensch !== null && !f ? alt?.zuschautSeit ?? zeit : null,
     zuletzt: zeit,
   };
 }
 
 /** So lange stehen die kurzen Hinweise (Sekunden). */
-export const KURZ = { karton: 5, insLoch: 3, kreis: 4, istWeg: 2.5, endspurt: 4, ziel: 6, panne: 4, wahl: 6, suchen: 5, gehoert: 2.5, unten: 5, garten: 4, ausbruch: 4, laut: 2.5, fund: 4, streich: 6 } as const;
+export const KURZ = { zuschauen: 9, karton: 5, insLoch: 3, kreis: 4, istWeg: 2.5, endspurt: 4, ziel: 6, panne: 4, wahl: 6, suchen: 5, gehoert: 2.5, unten: 5, garten: 4, ausbruch: 4, laut: 2.5, fund: 4, streich: 6 } as const;
 /** Hebt oder pustet die Hand so nah etwas weg, ist es das eigene Versteck. */
 const MEIN_VERSTECK = 2.4;
 /** So viele Sekunden im Schuhkarton, dann steht da, dass es auch eine Leiter gibt. */
@@ -197,7 +201,9 @@ const fluchtInsLoch = ({ zeit, alien }: Sicht, ich: MenschSicht, { kartons, raus
 export function hinweisMensch(sicht: Sicht, ich: MenschSicht | null, tat: Tat | null, seit: Seit, { echos, krach }: Gehoert = STILLE, ziel: { hinauf: boolean; weit: number } | null = null): Hinweis | null {
   if (sicht.ergebnis || sicht.uhr.phase === 'ende') return null;
   const { zeit, alien } = sicht, stufe = alien.pflicht?.stufe ?? null;
-  if (!ich || !tat) return ruhig(sicht.stand.some((s) => s.id === sicht.ich.mensch && s.lage === 'raus') ? 'haustier' : sicht.stand.some((s) => s.lage === 'haus' || s.lage === 'karton') ? 'freiWarten' : 'frei');
+  // Wer raus ist, sieht erst den Film dazu (lage.ts lässt den Satz so lange weg).
+  const raus = sicht.stand.some((s) => s.id === sicht.ich.mensch && s.lage === 'raus');
+  if (!ich || !tat) return !frisch(zeit, seit.zuschautSeit, KURZ.zuschauen + (raus ? GLASENDE : 0)) ? null : ruhig(raus ? 'haustier' : sicht.stand.some((s) => s.lage === 'haus' || s.lage === 'karton') ? 'freiWarten' : 'frei');
   if (inDerHand(sicht, ich.id)) return { text: 'inHand', ton: 'warnung' };
   // Beim zweiten Mal weiß man es, und die Zeit im Liegen reicht kaum zum Lesen.
   if (ich.zustand === 'geworfen' && seit.wuerfe === 1) return { text: 'geworfen', ton: 'warnung' };

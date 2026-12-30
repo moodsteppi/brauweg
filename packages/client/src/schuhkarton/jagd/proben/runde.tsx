@@ -4,7 +4,7 @@
  *   lage=start|karton (weg=0..4, auf=<nr>, winkel=<Bogenmaß>, ax=/az= Ort des Alien)|einwurf|wohn|kueche|schlaf|flur|tuer|garten|hindernis|tor|ausbruch|tunnel|tunnellang|tunnelhorchen|loch|tisch|busch|schnee|farbe|kasten|klappe|fenster|luke|gitter|kriechen|mauseloch|oben (nr=)|
  *        schrank (spalte=0..5, reihe=0..2, winkel=, ax=/az=)|rohreingang (nr=0..7, weit=, hinein=1)|rohr (x=, z=, winkel=, horcht=1)|ort (x=, y=, z=, winkel=, ax=/az=)|
  *        hand (gx=/gz= wohin es greift)|heben|wehen|schlag|geist|liegt|versteck (art=, nr=, quer=1)|truemmer|dunkel|rauch|kommt|weit|voll|pflicht (spiel=<SpielArt>)|horchen|spuren   stellt eine
- *        Szene, dazu ausgang (art=klappe|fenster|luke|gitter|mauerloch|oberlicht|abfluss stand=frage|nichts|gefunden|bereit|offen und farbe=0|1|2), hinaus (art=…), werkzeuge, klettern|krach|streich|station|davor|raus|selbstraus (nr=<Zahl> wählt Krachmacher oder Streich, bei davor auch spiel=<SpielArt>, und dx=, dz=, wie weit die Hand daneben ist),
+ *        Szene, dazu ausgang (art=klappe|fenster|luke|gitter|mauerloch|oberlicht|abfluss stand=frage|nichts|gefunden|bereit|offen und farbe=0|1|2), hinaus (art=…), werkzeuge, klettern|krach|streich|station|davor|raus|selbstraus (nach=<Sekunden>) (nr=<Zahl> wählt Krachmacher oder Streich, bei davor auch spiel=<SpielArt>, und dx=, dz=, wie weit die Hand daneben ist),
  *        hindurch (nr=<Durchgang> oder kartonweg=0..4, rueck=1); `weit` ist die Übersicht des Alien, `voll` ein Mensch in der Hand und alles offen (die teuersten Bilder sind `wohn` für die Menschen und `weit` fürs Alien), bei `horchen` klopft es alle vier Sekunden
  *   skin=0..5            Figur des ersten Menschen
  *   offen=1              alle Durchgänge stehen offen
@@ -310,14 +310,14 @@ const LAGEN: Record<string, () => (() => void) | void> = {
   // Das Licht ist aus: Der Pfeil zeigt den Weg zum Schalter. Bei `davor` ist die Hand schon dort.
   station: () => { istDa(33, 40); panne('schalter'); setze(0, 26.6, 0, 28); },
   davor: () => { const art = spielWahl() ?? STREICHE[Math.round(zahl('nr', 0))]!.spiel; istDa(STATIONEN[art].x + zahl('dx', 0), STATIONEN[art].z + zahl('dz', 0)); panne(art); setze(0, 26.6, 0, 28); },
-  // Einer wurde behalten und sitzt im Einmachglas (`alle=1`: alle anderen auch); mit `gleich=1` erst nach zwei Sekunden, dann sieht man ihn hineinfallen. Bei `selbstraus` ist man es selbst.
+  // Einer wurde behalten und sitzt im Einmachglas (`alle=1`: alle anderen auch); mit `gleich=1` erst nach zwei Sekunden, dann sieht man ihn hineinfallen. Bei `selbstraus` ist man es selbst und schaut danach zu; mit `nach=<Sekunden>` erst dann.
   raus: () => {
     const ab = welt.zeit + (wahl.get('gleich') === '1' ? 2 : 0), wen = wahl.get('alle') === '1' ? welt.menschen.slice(1) : [welt.menschen[1]!], tu = (): void => { if (welt.zeit >= ab) for (const m of wen) Object.assign(m, { ort: 'raus', faenge: 3 }); };
     istDa(zahl('ax', 24), zahl('az', 27)); setze(0, zahl('x', 12), zahl('y', 0), zahl('z', 38.5), zahl('w', Math.PI)); tu();
     return tu;
   },
   selbstraus: () => {
-    const ab = welt.zeit + (wahl.get('gleich') === '1' ? 2 : 0);
+    const ab = welt.zeit + (wahl.get('gleich') === '1' ? 2 : zahl('nach', 0));
     istDa(24, 27); setze(1, 13, 0, 38, Math.PI); setze(0, 34, 0, 30, 1);
     return () => { if (welt.zeit >= ab) Object.assign(welt.menschen[0]!, { ort: 'raus', faenge: 3 }); };
   },

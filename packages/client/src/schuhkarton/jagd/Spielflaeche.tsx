@@ -6,7 +6,7 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 
-import type { Aktion, AlienSicht, EreignisSicht, PflichtSicht, Rolle } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { Aktion, AlienSicht, EreignisSicht, PflichtSicht, Rolle, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { t } from '../../i18n';
 import { ersteGuete, merkeNiedrig } from '../guete';
@@ -17,12 +17,13 @@ import { laufAb } from './eingabe/mensch';
 import { knackstelle, type Knackstelle } from './knackspiel/knackbuch';
 import { Knackspiel } from './knackspiel/Knackspiel';
 import { Minispiel } from './minispiele/Minispiel';
-import { Anzeige, type UebungAnzeige } from './oberflaeche/Anzeige';
+import { Anzeige, type AnzeigeProps, type UebungAnzeige } from './oberflaeche/Anzeige';
 import { STILLE, type Gehoert } from './oberflaeche/hinweis';
 import { horchlage } from './oberflaeche/horchwarnung';
 import type { Spielquelle } from './oberflaeche/lage';
 import type { Spielablauf } from './spielablauf';
 import type { Szene } from './szene';
+import type { Zuschauerkamera } from './zuschauerkamera';
 
 export interface SpielflaecheProps {
   rolle: Rolle;
@@ -34,6 +35,23 @@ export interface SpielflaecheProps {
   uebung?: UebungAnzeige;
   /** Für Proben und Messungen. */
   onSzene?: (s: Szene | null) => void;
+}
+
+function schaue(k: Zuschauerkamera | undefined, was: Parameters<AnzeigeProps['onZuschauen']>[0], s: Sicht | null): void {
+  if (!k) return;
+  if (was === 'haus') { if (k.art === 'haus') k.fliege(); else k.ganzesHaus(); }
+  else if (was === 'naechster') k.folgeNaechstem(s?.menschen.map((m) => m.id) ?? []);
+  else k.folge(was.folge);
+}
+
+/**
+ * Ein neuer Druck während des Films der eigenen Sabotage beendet ihn, gleich womit gedrückt wird und auch, wenn der Stick noch gehalten ist. Was der Knopf
+ * sonst täte, geschieht dann nicht: Man sieht im Film ja nicht, wovor man steht. Nur springen darf man blind.
+ */
+function brichFilmAb(ablauf: Spielablauf): boolean {
+  if (!ablauf.filmt) return false;
+  ablauf.beiAufbruch?.();
+  return true;
 }
 
 export function Spielflaeche({ rolle, verbunden, ablauf, tu, onVerlassen, uebung, onSzene }: SpielflaecheProps): ReactNode {
@@ -49,7 +67,7 @@ export function Spielflaeche({ rolle, verbunden, ablauf, tu, onVerlassen, uebung
   uebt.current = uebung;
   const [quelle] = useState<Spielquelle>(() => ({
     sicht: () => ablauf.sicht,
-    blick: () => ({ gier: szene.current?.kameraMensch.gier ?? 0, uebersicht: szene.current?.kameraAlien.uebersicht ?? false }),
+    blick: () => ({ gier: szene.current?.kameraMensch.gier ?? 0, uebersicht: szene.current?.kameraAlien.uebersicht ?? false, ...(szene.current && { zuschauer: { art: szene.current.zuschauer.art, ziel: szene.current.zuschauer.ziel, filmt: szene.current.filmt } }) }),
     gehoert: () => gehoert.current,
     imBild: (ort) => szene.current?.imBild(ort) ?? null,
     zug: () => ablauf.zug,
@@ -133,9 +151,10 @@ export function Spielflaeche({ rolle, verbunden, ablauf, tu, onVerlassen, uebung
     <div ref={rahmen} className="sk-spiel" data-rolle={rolle} data-guete={guete}>
       <div className="sk-flaeche" ref={flaeche} />
       {ohneBild && <p className="sk-meldung" role="alert">{t('schuhkarton.spiel.ohneWebgl')}</p>}
-      <Anzeige quelle={quelle} verbunden={verbunden} knackt={knackt} tu={tu} springen={(an) => ablauf.springen(an)} onZiehen={() => ablauf.ziehe()}
+      <Anzeige quelle={quelle} verbunden={verbunden} knackt={knackt} tu={(a) => { if (!brichFilmAb(ablauf)) tu(a); }} springen={(an) => { if (an) brichFilmAb(ablauf); ablauf.springen(an); }} onZiehen={() => ablauf.ziehe()}
         onGreifen={() => ablauf.greifeHier()} onSchlag={() => ablauf.schlage()} onHorchen={() => ablauf.horche()} onReparieren={(spiel) => ablauf.repariere(spiel)}
-        onUebersicht={(an) => { if (szene.current) szene.current.kameraAlien.uebersicht = an; }} onVerlassen={onVerlassen} uebung={uebung} />
+        onUebersicht={(an) => { if (szene.current) szene.current.kameraAlien.uebersicht = an; }}
+        onZuschauen={(was) => schaue(szene.current?.zuschauer, was, ablauf.sicht)} onVerlassen={onVerlassen} uebung={uebung} />
       {stelle && <Knackspiel stelle={stelle} zeit={zeit} schicke={(zug) => ablauf.knackzug(zug)} onWeg={laufeWeg} onAbbrechen={() => ablauf.lasse()} horcht={horcht} />}
       {/* Ohne Bild fliegt auch nichts: Dann ist die Karte gleich da. */}
       {aufgabe && <Minispiel {...aufgabe} von={davor} fliegt={davor === null && !ohneBild} tu={tu} />}

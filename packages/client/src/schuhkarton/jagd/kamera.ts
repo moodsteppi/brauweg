@@ -104,6 +104,8 @@ export const FIGUR_VERBERGEN = 0.8;
 const GRAD = Math.PI / 180;
 /** 0 quer, 1 hochkant. Dazwischen (Tablet) gleitet es, sonst spränge das Bild beim Verkleinern eines Fensters. */
 export const hochkant = (seiten: number): number => klemme((1.25 - seiten) / 0.6, 0, 1);
+/** Senkrechter Bildwinkel in Grad; hochkant offener, sonst sähe man links und rechts zu wenig. */
+export const menschOeffnung = (seiten: number): number => klemme((2 * Math.atan(Math.tan((MINDESTBREITE * GRAD) / 2) / seiten)) / GRAD, OEFFNUNG, OEFFNUNG_HOECHSTENS);
 
 export class Menschkamera {
   /** Wohin der Spieler schaut; danach richtet sich auch der Stick. */
@@ -193,7 +195,7 @@ export class Menschkamera {
     const l = je(eng(ABSTAND + (ABSTAND_HOCHKANT - ABSTAND) * hoch, IRRGANG.abstand + (IRRGANG.hochkant - IRRGANG.abstand) * hoch), TUNNEL.abstand + (TUNNEL.hochkant - TUNNEL.abstand) * hoch);
     const neigung = je(eng(NEIGUNG + (NEIGUNG_HOCHKANT - NEIGUNG) * hoch + this.gewischt, IRRGANG.neigung + klemme(this.gewischt, ...IRRGANG.wischen)), TUNNEL.neigung + klemme(this.gewischt, ...TUNNELWISCHEN)), gier = this.gier + this.zug, r = richtungAus(gier, neigung);
     const ort = { x: auge.x - r.x * l, y: Math.max(LUFT, auge.y - r.y * l), z: auge.z - r.z * l };
-    const oeffnung = klemme((2 * Math.atan(Math.tan((MINDESTBREITE * GRAD) / 2) / seiten)) / GRAD, OEFFNUNG, OEFFNUNG_HOECHSTENS);
+    const oeffnung = menschOeffnung(seiten);
     // Nur der Blick schwenkt, die Kamera bleibt stehen: Was zwischen ihr und der Figur steht, ändert sich dadurch nicht. Der Stick auch nicht.
     const mitte = Math.min(0.5, this.platz - NEBEN_DER_KARTE / seiten);
     this.schwenk = naehere(this.schwenk, Math.atan((1 - 2 * mitte) * Math.tan((oeffnung * GRAD) / 2) * seiten), 7, dt);

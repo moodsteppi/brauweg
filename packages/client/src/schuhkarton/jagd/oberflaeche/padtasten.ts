@@ -16,6 +16,11 @@ export function verbindePadtasten(rolle: () => Rolle | null, jetzt: () => Tasten
       const t = jetzt(), gross = neu.has('ja') || neu.has('rt');
       if (neu.has('start')) { t.zurueck(); return; }
       if (neu.has('wahl')) t.ueberspringen?.();
+      if (t.schautZu) {
+        if (neu.has('oben')) t.tun();
+        if (neu.has('nein')) t.karte();
+        return;
+      }
       if (rolle() === 'alien') {
         if (gross) t.tun();
         // Schlagen, oder werfen, wen sie hält: Das entscheidet der Griff selbst.
