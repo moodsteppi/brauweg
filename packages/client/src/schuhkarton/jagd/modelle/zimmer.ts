@@ -15,6 +15,7 @@ import { amBoden, FARBE, FLECK, lage, type Anstrich, type Bastler, type Muster, 
 import { ABFLUSS, FENSTER, GITTER, GITTERBREITE, KLAPPE, KLAPPENBREITE, LUKENMASS, MAUERLOCH, OBERLICHT, ROHRBREITE, SCHEIBE, TRUEMMERLOCH, zettel } from './ausgaenge';
 import { alsUmriss, AUSSENWAND, HOLZ, kasten, klecks, kreis, LEISTE, SCHNITT, SPURFARBEN, TEPPICH, type Abteil, type Haus, type Kanten, type Zufall } from './formen';
 import { TUEROBEN } from './gartentueren';
+import { lose, type Los } from './klappern';
 
 const HALBMAUER = MAUER.dicke / 2, R = Math.PI / 2;
 /** Der freie Raum zwischen den Mauern. */
@@ -311,23 +312,25 @@ function garderobe({ k, oben }: Abteil): void {
     k.bei(lage(0, 9.6, 0.12), () => k.brett(6.4, 0.7, 0.24, { ...HOLZ, gross: 3, linie: 1.4 }));
     k.bei(lage(0, 10.3, 0.7), () => k.brett(6.4, 0.24, 1.4, { ...HOLZ, gross: 3, linie: 1.4 }));
     for (const x of [-2.5, -0.9, 0.8, 2.4]) k.schlauch([[x, 9.95, 0.24], [x, 9.9, 0.7], [x, 10.15, 0.8]], 0.08, 5, { farbe: FARBE.senf, linie: 1 });
-    const stueck = (x: number, tief: number, umriss: readonly P2[], a: Anstrich, mehr: () => void = () => undefined): void => k.bei(lage(x, 9.9, tief), () => { k.platte(umriss, 0.22, { ...a, linie: 1.4 }, a, a); mehr(); });
+    // Jedes pendelt für sich an seinem Haken.
+    const amHaken = (x: number, y: number, tief: number, weit: number, hoch: number): Los => ({ art: 'haengt', ort: { x: 57.6 + x, y, z: RAUM.flur.z0 + tief }, weit, hoch });
+    const stueck = (x: number, tief: number, umriss: readonly P2[], a: Anstrich, mehr: () => void = () => undefined): void => lose(k, oben, amHaken(x, 9.9, tief, 1.2, 4.2), () => k.bei(lage(x, 9.9, tief), () => { k.platte(umriss, 0.22, { ...a, linie: 1.4 }, a, a); mehr(); }));
     stueck(-2.3, 0.66, [[0, 0], [0.7, -0.5], [1.15, -2.4], [0.8, -2.5], [0.62, -1.5], [0.86, -4.2], [-0.86, -4.2], [-0.62, -1.5], [-0.8, -2.5], [-1.15, -2.4], [-0.7, -0.5]], { farbe: '#5f82a8', muster: 'stoff', gross: 4 }, () => { k.zug([[0, -0.3], [0, -4.1]], FARBE.tinte, 1.6, 0.01); for (const y of [-1, -1.8, -2.6, -3.4]) k.bei(lage(0.16, y, 0.012), () => k.blatt(kreis(0.1, 8), { farbe: FARBE.senf, linie: 0.8 })); });
     stueck(-0.1, 0.6, [[-0.3, 0], [0.3, 0], [0.42, -3.6], [0.1, -3.6], [0, -1.2], [-0.12, -2.9], [-0.44, -2.9]], { farbe: '#dba63c', muster: 'karo', gross: 1.4 });
     // Der Schirm ist zu, sein Griff hängt am Haken.
-    k.bei(lage(1.6, 0, 0.62), () => { k.drehkoerper([[0, 5.4], [0.06, 5.5], [0.34, 8.4], [0.1, 8.7]], 8, { farbe: '#c2604f', muster: 'stift', linie: 1.3 }); k.schlauch([[0, 8.6, 0], [0, 9.8, 0], [0.16, 10, 0], [0.34, 9.8, 0]], 0.07, 5, { farbe: FARBE.holzTief, linie: 1 }); });
-    k.bei(lage(2.5, 9, 0.7), () => { k.kugel(0.7, 9, { farbe: '#a9557a', muster: 'stoff', gross: 3, linie: 1.3 }, 0.62); k.bei(lage(0, -0.68, 0), () => k.drehkoerper([[0.72, 0], [0.76, 0.34], [0.7, 0.4]], 9, { farbe: FARBE.creme, muster: 'stoff', gross: 3, linie: 1.2 })); });
+    lose(k, oben, amHaken(1.76, 10, 0.62, 0.5, 4.6), () => k.bei(lage(1.6, 0, 0.62), () => { k.drehkoerper([[0, 5.4], [0.06, 5.5], [0.34, 8.4], [0.1, 8.7]], 8, { farbe: '#c2604f', muster: 'stift', linie: 1.3 }); k.schlauch([[0, 8.6, 0], [0, 9.8, 0], [0.16, 10, 0], [0.34, 9.8, 0]], 0.07, 5, { farbe: FARBE.holzTief, linie: 1 }); }));
+    lose(k, oben, amHaken(2.4, 9.9, 0.7, 0.8, 1.7), () => k.bei(lage(2.5, 9, 0.7), () => { k.kugel(0.7, 9, { farbe: '#a9557a', muster: 'stoff', gross: 3, linie: 1.3 }, 0.62); k.bei(lage(0, -0.68, 0), () => k.drehkoerper([[0.72, 0], [0.76, 0.34], [0.7, 0.4]], 9, { farbe: FARBE.creme, muster: 'stoff', gross: 3, linie: 1.2 })); }));
   }));
 }
 
 /** Bilder hängen für das Alien auf Augenhöhe, für den Menschen also hoch oben: Er sieht vor allem den Rahmen von unten. */
 function schmuck(h: Haus): void {
   const an = (r: Raum, x: number, y: number, z: number, dreh: number, bau: (k: Bastler) => void): void => { const { k, oben } = h[r]; k.an(oben, () => k.bei(lage(x, y, z, dreh), () => bau(k))); };
-  const bild = (r: Raum, x: number, z: number, dreh: number, b: number, hh: number, muster: Muster, farbe: string, y = 3.4): void => an(r, x, y + hh / 2, z, dreh, (k) => {
-    const d = 0.42;
+  // Es hängt an einem Nagel in der Mitte der Oberkante: Bebt es, pendelt es.
+  const bild = (r: Raum, x: number, z: number, dreh: number, b: number, hh: number, muster: Muster, farbe: string, y = 3.4): void => { const { k, oben } = h[r], d = 0.42; lose(k, oben, { art: 'haengt', ort: { x, y: y + hh + d, z }, dreh, weit: b / 2 + d, hoch: hh + 2 * d }, () => k.bei(lage(x, y + hh / 2, z, dreh), () => {
     for (const s of [-1, 1]) { k.bei(lage((s * (b + d)) / 2, -hh / 2 - d, 0.13), () => k.brett(d, hh + 2 * d, 0.26, { farbe, muster: 'tischholz', linie: 1.3 })); k.bei(lage(0, (s * (hh + d)) / 2 - d / 2, 0.13), () => k.brett(b, d, 0.26, { farbe, muster: 'tischholz', linie: 1.3 })); }
     k.blatt(kasten(b, hh), { muster, linie: 1 }, [], 0.08);
-  });
+  })); };
   const { wohnzimmer: w, kueche: q, schlafzimmer: s, flur: e } = RAUM;
   bild('wohnzimmer', w.x0, 39, R, 4.2, 4.2, 'wirDrei', FARBE.holzTief);
   bild('wohnzimmer', 11.8, w.z1, Math.PI, 5, 3.4, 'heftseite', FARBE.pflaume, 6.4);
@@ -418,8 +421,9 @@ function rohrUndTonnen(h: Haus): void {
     k.an(fest, () => k.bei(lage(x, 0, z0 + 0.17), () => k.brett(1.5, SCHNITT, 0.34, papp(farbe, 1.4))));
     k.an(oben, () => k.bei(lage(x, SCHNITT, z0 + 0.17), () => {
       k.brett(1.5, 1.6, 0.34, papp(farbe, 1.4));
-      if (glas) k.bei(lage(0, 1.6, 0.17), () => { k.platte(kreis(0.75, 12).filter(([, b]) => b > -0.01), 0.34, papp(farbe, 1.4), papp(farbe), papp(farbe)); k.bei(lage(0, 0.3, 0), () => k.blatt(kreis(0.24, 10), { farbe: FARBE.tinte }, [], 0.01)); });
-      else k.bei(lage(0, 1.6, 0.02), () => { k.brett(1.7, 0.3, 0.4, papp('#b98525', 1.4)); k.bei(lage(0, 0.15, 0.206), () => k.blatt(kasten(1.1, 0.12), { farbe: FARBE.tinte })); });
+      // Der Deckel sitzt nur lose obenauf.
+      lose(k, oben, { art: 'steht', ort: { x, y: SCHNITT + 1.6, z: z0 + 0.17 }, weit: 0.75, tief: 0.17, hoch: 0.8 }, () => { if (glas) k.bei(lage(0, 1.6, 0.17), () => { k.platte(kreis(0.75, 12).filter(([, b]) => b > -0.01), 0.34, papp(farbe, 1.4), papp(farbe), papp(farbe)); k.bei(lage(0, 0.3, 0), () => k.blatt(kreis(0.24, 10), { farbe: FARBE.tinte }, [], 0.01)); });
+      else k.bei(lage(0, 1.6, 0.02), () => { k.brett(1.7, 0.3, 0.4, papp('#b98525', 1.4)); k.bei(lage(0, 0.15, 0.206), () => k.blatt(kasten(1.1, 0.12), { farbe: FARBE.tinte })); }); });
       k.bei(lage(0, 0.72, 0.176), () => { k.blatt(kreis(0.6, 14), { farbe: FARBE.creme, linie: 1.3 }); k.blatt(glas ? mal(FLASCHE, 0.42) : [[-0.27, -0.38], [0.27, -0.38], [0.27, 0.18], [0.07, 0.38], [-0.27, 0.38]], { farbe: glas ? '#9fd0c8' : '#ffffff', linie: 1.2 }, [], 0.01); });
     }));
   }
@@ -436,13 +440,14 @@ function katze(h: Haus): void {
   k.an(oben, () => k.bei(wand, () => {
     k.platte([[-0.92, SCHNITT], [0.92, SCHNITT], [0.6, 2], [-0.6, 2]], 0.2, fell, fell, fell);
     k.blatt([[-0.4, SCHNITT], [0.4, SCHNITT], [0.2, 1.5], [-0.2, 1.5]], hell, [], 0.008);
-    k.platte([[-0.7, 1.75], [0.7, 1.75], [1.02, 2.2], [1.02, 2.8], [0.94, 3.6], [0.42, 3.2], [-0.42, 3.2], [-0.94, 3.6], [-1.02, 2.8], [-1.02, 2.2]], 0.22, fell, fell, fell);
+    // Der Kopf sitzt lose auf dem Hals.
+    lose(k, oben, { art: 'haengt', ort: { x: RAUM.schlafzimmer.x1 - 0.22, y: 1.9, z: 20.8 }, dreh: -R, weit: 1.2, hoch: -1.8 }, () => { k.platte([[-0.7, 1.75], [0.7, 1.75], [1.02, 2.2], [1.02, 2.8], [0.94, 3.6], [0.42, 3.2], [-0.42, 3.2], [-0.94, 3.6], [-1.02, 2.8], [-1.02, 2.2]], 0.22, fell, fell, fell);
     for (const s of [-1, 1]) {
       k.bei(lage(s * 0.42, 2.62, 0.01), () => { k.blatt(kreis(0.22, 10), { farbe: '#ffffff', linie: 1.2 }); k.blatt(kreis(0.11, 8), { farbe: FARBE.tinte }, [], 0.008); });
       for (const y of [2.1, 2.3]) k.zug([[s * 0.55, y], [s * 1.15, y + (y - 2.2) * 0.8]], FARBE.tinte, 1.6, 0.012);
     }
     k.blatt([[0, 2.22], [0.12, 2.36], [-0.12, 2.36]], { farbe: FARBE.terrakotta }, [], 0.012);
-    for (const a of [-0.2, 0, 0.2]) k.zug([[a, 3.16], [a, 2.94]], FARBE.tinte, 2, 0.012);
+    for (const a of [-0.2, 0, 0.2]) k.zug([[a, 3.16], [a, 2.94]], FARBE.tinte, 2, 0.012); });
   }));
   k.an(boden, () => liegt(k, x + 1.7, z + 1.9, 0, kreis(0.85, 16), papp(FARBE.terrakotta, 1.5), () => { k.blatt(kreis(0.62, 14), { farbe: '#7d3529', linie: 1.2 }, [], 0.008); k.blatt(mal(FISCH, 0.72), { farbe: '#9fc3cf', linie: 1.1 }, [], 0.016); }, 0.16));
 }
@@ -462,8 +467,8 @@ function tellerUndBuecher(h: Haus): void {
   // Dem Bücherregal im Flur rutschen die Bücher vom obersten Brett, zwei liegen schon unten.
   const { k: w, boden: dielen, oben: hoch } = h.flur, { x: bx, z: bz } = STATIONEN.buecher, seiten: Anstrich = { farbe: FARBE.creme, muster: 'papier', linie: 1.2 };
   w.an(hoch, () => {
-    for (const [i, farbe] of [FARBE.terrakotta, '#4f86a8', FARBE.senf, FARBE.pflaume].entries()) w.bei(lage(bx - 2.6 + i * 0.62, 9, bz - 3.5, 0, 0, -0.12 * i), () => w.quader(0.5, 1.5 + (i % 2) * 0.3, 1.3, papp(farbe)));
-    w.bei(lage(bx + 1.6, 9.1, bz - 2.7, 0.2, 0.32), () => { w.quader(1.6, 0.4, 1.4, papp('#5f9460')); w.bei(lage(0, 0.05, 0.03), () => w.quader(1.5, 0.3, 1.4, { ...seiten, linie: 0.8 })); });
+    for (const [i, farbe] of [FARBE.terrakotta, '#4f86a8', FARBE.senf, FARBE.pflaume].entries()) lose(w, hoch, { art: 'steht', ort: { x: bx - 2.6 + i * 0.62, y: 9, z: bz - 3.5 }, weit: 0.25, tief: 0.65, hoch: 1.8, ragt: 1 }, () => w.bei(lage(bx - 2.6 + i * 0.62, 9, bz - 3.5, 0, 0, -0.12 * i), () => w.quader(0.5, 1.5 + (i % 2) * 0.3, 1.3, papp(farbe))));
+    lose(w, hoch, { art: 'schirm', ort: { x: bx + 1.6, y: 9.1, z: bz - 2.9 }, weit: 1.2, hoch: 0.6 }, () => w.bei(lage(bx + 1.6, 9.1, bz - 2.7, 0.2, 0.32), () => { w.quader(1.6, 0.4, 1.4, papp('#5f9460')); w.bei(lage(0, 0.05, 0.03), () => w.quader(1.5, 0.3, 1.4, { ...seiten, linie: 0.8 })); }));
   });
   w.an(dielen, () => {
     liegt(w, bx - 1.5, bz - 1.2, 0.4, kasten(1.3, 1.7), papp(FARBE.terrakotta), () => { w.blatt(kasten(0.8, 0.5).map(([a, b]): P2 => [a, b + 0.3]), { farbe: FARBE.creme, linie: 1.1 }, [], 0.008); w.zug([[-0.5, -0.85], [-0.5, 0.85]], FARBE.tinte, 1.6, 0.008); }, 0.17);

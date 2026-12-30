@@ -241,6 +241,10 @@ danach 1,5 s laut, eine Schallwelle fände einen also auch im Stehen.
 
 - In jeder Tür liegt etwas, und in jeder bleibt eine schmale Stelle frei. Leise zu sein soll Mühe machen, aber es soll gehen (`jagd-krach.test.ts`).
 - Ist das Alien gerade beim Reparieren, hört es nichts.
+- **Was klingt, sieht man auch** (`jagd/modelle/krachbewegung.ts`), und alles springt vom Fuß weg, der es traf: Die Ente wird platt, hüpft, kippt um, kullert und richtet sich auf. Auf der Folie platzt eine Blase
+  nach der anderen, die Ecken schlagen hoch. Die Glöckchen schwingen einzeln an der zuckenden Schnur, die Diele schnellt am anderen Ende hoch, samt Nagel. Krümel spritzen im Bogen, Murmeln rollen bis an ihren
+  Fadenring, prallen ab und kullern zurück. Vom Turm fällt jede Dose für sich, rollt aus, liegt und hüpft wieder an ihren Platz. Auf der Klaviermatte drücken sich die Tasten nacheinander ein, und Noten steigen auf.
+- Eine Szene ist immer kürzer als die Pause des Kerns (`KRACHARTEN`): Bis es wieder losgehen kann, liegt alles, wo es hingehört.
 
 ### Spuren
 
@@ -471,6 +475,8 @@ packages/client/src/schuhkarton
   jagd/modelle/haustierglas.ts, glaslage.ts   die Einmachgläser auf dem Couchtisch; was darin wann geschieht und klingt
   jagd/modelle/sabotage/          Aufziehauto, Dominosteine, Riesenlaser: ablauf.ts rechnet, wo was wann ist, der Rest baut es
   jagd/sabotagefilm.ts            die Kamerafahrten beim Sabotieren und die ins Einmachglas
+  jagd/modelle/krachbewegung.ts   die Szenen der Krachmacher als reine Rechnung über die Zeit, und wann darin etwas aufschlägt (`AUFPRALL`)
+  jagd/modelle/klappern.ts        was lose steht oder hängt und bei einem Beben klappert; das Nachfedern von Türen und Deckeln
   jagd/anschluss.ts               Szene, Klang und Steuerung auf einer Fläche
   jagd/Spielflaeche.tsx           dieselbe Fläche mit Anzeige und Minispiel darüber
   jagd/eingabe/                   Laufen, Umsehen, Hand; alle Knöpfe und übrigen Tasten gehören oberflaeche/tasten.ts. steuerung.ts merkt, womit man steuert, stick.ts ist der Stick
@@ -608,6 +614,27 @@ es wird keine Modelldatei geladen.
 - **Freier Blick** (`jagd/freiblick.ts`): Was zwischen Kamera und Figur steht, löst sich auf, der Boden nie, und auch nicht der Tisch, auf dem man steht. Was an einer Wand des
   Schuhkartons hängt, geht mit ihr.
 - Wer im System „weniger Bewegung“ eingestellt hat (`prefers-reduced-motion`), sieht nur noch 15 % des Wackelns und keinen Blitz, und das Alien zieht den Blick nicht zu sich.
+  Krachmacher zucken dann nur, statt umzufallen, Loses zittert höchstens, und nichts federt nach.
+- **Was klingt, rührt sich auch.** Bewegt wird nur das Bild: Für den Kern steht der Topf fest, auch wenn er kippelt, und ein Krachmacher liegt immer an derselben Stelle.
+
+  | Klang | Was sich dabei bewegt |
+  | --- | --- |
+  | Krachmacher | die ganze kleine Szene (`Krachzeug.macht`) |
+  | Einschlag der Faust, das Holz, der Stoff, das Blech | Splitter, Staub und Schockwelle; Möbel hüpfen (`dinge.huepfe`), und bis 14 m weit klappert alles Lose: Töpfe, Vase, Lampenschirme, Bilder, Teller, Bücher, Mäntel, Krachmacher (`haus.beben`) |
+  | Schritt des Alien | bis 8 m weit klirrt, was lose steht und hängt; Krachmacher bleiben liegen, sonst sähe es aus, als träte jemand hinein |
+  | Erdbeben beim Horchen | Staub, hüpfende Möbel, alles Lose |
+  | etwas abgestellt oder hingeflogen | es kippelt nach (`kippeln`), Staub, ringsum klappert es |
+  | eine Panne | was an ihrer Station lose ist: Kessel, Topf, Teller, Katzenkopf, Tonnendeckel, Rohr |
+  | Versteck | das Ding beult, klappt oder raschelt (`schlupf.ts`), Laub und Fusseln fliegen (`wirkung.geraschel`); ebenso, wenn die Hand in der Hecke hängen bleibt |
+  | Durchgang | Klappe, Fenster, Gitter, Luke, Oberlicht, Dielen und Seile schwingen hinter einem aus, die Leiter klappert (`haus.durch`); an einem bloßen Loch staubt es |
+  | Schloss, Riegel, Ausgang offen, Schlüssel | das Schloss zittert und fällt, der Balken fällt, es geht auf und federt nach; der Deckel des Kästchens schlägt an, der Schlüssel steigt heraus |
+  | Gartentür | beide Flügel schlagen an und federn (`nachfedern`) |
+  | Griff, Fang, Wurf, Sprung, Landung, Ausbruch | Hand und Figuren selbst |
+  | Scheppern und Lärm beim Alien | nichts, mit Absicht: Es darf nicht wissen, wo es war. Nur der Bildrand leuchtet |
+
+- **Etwas Loses bauen:** `lose(k, traeger, …)` aus `klappern.ts` statt `k.an(traeger, …)`. Es bekommt ein eigenes Gelenk, wird mit seinem Träger für das Alien gestaucht oder weggelassen und klappert von selbst mit. Jedes Gelenk
+  kostet je Bild zwei Matrizen; im ganzen Haus sind es rund 630 (niedrige Güte 585), höchstens 179 in einem Zimmer. Eine feste Obergrenze gibt es nicht, three.js legt sie in eine Textur.
+- **`AUFPRALL`** (`krachbewegung.ts`) nennt je Krachmacher, wann etwas aufschlägt, in Sekunden seit dem Tritt, und wie kräftig (0 bis 1). Bild und Liste rechnen aus denselben Zahlen: Wer Töne daraufsetzt, liest sie von dort.
 - **Das Licht des Alien** rechnet der Freiblick mit derselben Regel wie der Server, auch den Schatten hinter hohen Möbeln (`freiDeckung`): Wo es dunkel ist, wird niemand gezeigt. Der Kleiderschrank ist
   für das Alien auf 0,9 m zusammengedrückt wie die Mauern (`NIEDRIG` in `modelle/formen.ts`) und wirft innen keinen Schatten.
 - **Unter dem Boden** (`jagd/modelle/tunnelbau.ts`) sieht man nur das eigene Netz, aufgeschnitten wie in einem Ameisenkasten; Haus und Garten werden so lange nicht

@@ -9,6 +9,7 @@ import { AUSSENWAND, GARTENTUEREN, INNEN } from '@brauweg/schuhkarton-kern/jagd/
 
 import { FARBE, klemme, lage, type Anstrich, type Saeule } from '../../modelle/stil-haus';
 import { LEISTE, SCHNITT, type Abteil, type Haus } from './formen';
+import { nachfedern, NACHFEDERN } from './klappern';
 
 /** Bis hierher reicht die Öffnung in der Wand: Das Alien geht aufrecht hindurch. */
 export const TUEROBEN = 11.2;
@@ -25,9 +26,11 @@ export class Gartentueren {
   private readonly fluegel: { bone: Bone; tuer: number; seite: -1 | 1 }[] = [];
   private readonly offen = GARTENTUEREN.map(() => 0);
   private readonly ziel = GARTENTUEREN.map(() => 0);
+  /** Sekunden, seit sie angeschlagen sind: Danach federn sie nach. */
+  private readonly steht = GARTENTUEREN.map(() => Infinity);
   private tief = false;
 
-  constructor(h: Haus) {
+  constructor(h: Haus, private readonly sanft = false) {
     GARTENTUEREN.forEach((t, nr) => {
       const a: Abteil = h[ZIMMER[nr]!], { k, fest, wand } = a, breit = t.bis - t.von, lack: Anstrich = { farbe: LACK[nr]!, muster: 'tischholz', gross: 0.6, linie: 1.4 };
       k.bei(wo(t), () => {
@@ -62,11 +65,14 @@ export class Gartentueren {
   *verborgen(tief: number): Generator<Bone> { if (tief > 0.3) for (const f of this.fluegel) yield f.bone; }
   /** `auf`: je Tür, ob sie offen stehen soll. */
   setze(auf: readonly boolean[]): void { auf.forEach((a, i) => { this.ziel[i] = a ? 1 : 0; }); }
-  neu(): void { this.ziel.forEach((z, i) => { this.offen[i] = z; }); this.stelle(); }
+  neu(): void { this.ziel.forEach((z, i) => { this.offen[i] = z; this.steht[i] = Infinity; }); this.stelle(); }
   /** Liefert, ob die Liste des Verborgenen neu gerechnet werden muss. */
   aktualisieren(dt: number, tief: number): boolean {
     let bewegt = false;
-    this.offen.forEach((o, i) => { if (o !== this.ziel[i]) { this.offen[i] = o + klemme(this.ziel[i]! - o, -dt / DAUER, dt / DAUER); bewegt = true; } });
+    this.offen.forEach((o, i) => {
+      if (o !== this.ziel[i]) { this.offen[i] = o + klemme(this.ziel[i]! - o, -dt / DAUER, dt / DAUER); this.steht[i] = 0; bewegt = true; }
+      else if (this.steht[i]! < NACHFEDERN) { this.steht[i]! += dt; bewegt = true; }
+    });
     if (bewegt) this.stelle();
     const war = this.tief;
     this.tief = tief > 0.3;
@@ -74,7 +80,7 @@ export class Gartentueren {
   }
   private stelle(): void {
     for (const { bone, tuer, seite } of this.fluegel) {
-      const t = GARTENTUEREN[tuer]!, o = this.offen[tuer]!, w = o * o * (3 - 2 * o) * WEIT;
+      const t = GARTENTUEREN[tuer]!, o = this.offen[tuer]!, nach = this.sanft ? 0 : nachfedern(this.steht[tuer]!) * 0.16, w = o * o * (3 - 2 * o) * WEIT + (o < 1 ? Math.abs(nach) : nach);
       bone.matrix.copy(wo(t)).multiply(lage(seite * ((t.bis - t.von) / 2 - 0.02), SCHNITT + 0.03, -AUSSENWAND / 2, seite * w));
     }
   }

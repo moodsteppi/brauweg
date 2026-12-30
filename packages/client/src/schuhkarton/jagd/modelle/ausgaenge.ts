@@ -16,6 +16,7 @@ import type { AusgangArt, Ausgangfarbe, DurchgangSicht, Punkt3 } from '@brauweg/
 import { amBoden, Bastler, FARBE, FLECK, klemme, lage, schnitt, wuerfel, type Anstrich, type P2, type Saeule } from '../../modelle/stil-haus';
 import { abteilBei, AUSGANGFARBEN, AUSSENWAND, HOLZ, kasten, kreis, LEISTE, NETZFARBEN, SCHNITT, type Abteil, type Haus, type Zufall } from './formen';
 import { baueKartonweg } from './karton';
+import { nachfedern, NACHFEDERN } from './klappern';
 import { fluchtmann, fragezeichen, tafelrahmen, werkzeugtafel } from './schilder';
 import { istWeg, Schlossreihe } from './schloesser';
 
@@ -64,23 +65,31 @@ const grube = (k: Bastler, x: number, zz: number, b: number, t: number): void =>
 const OEFFNEN = 0.35, BALKENFALL = 0.5;
 /** So weit (m) um das Ende eines Weges reicht alles, was dazugehört: die Tür, die aufschwingt, der Zettel am Boden, das Fluchtschild. */
 const WEGBEREICH = 3.6;
+/** So lange schwingt es hinter dem her, der hindurchgegangen ist, in Sekunden. */
+export const SCHWINGT = 1.6;
+const schwingen = (t: number): number => (t > 0 && t < SCHWINGT ? Math.exp(-2 * t) * Math.sin(8.5 * t) * (1 - (t / SCHWINGT) ** 2) * 1.3 : 0);
+/** Ein Seil hängt an der Kante, über die es geht, und schwingt an ihr entlang. */
+function pendeln({ a, b, karton }: D, w: number): Matrix4 {
+  const y = karton ? PAPPE.hoehe : LUKENMASS.unten, quer = Math.abs(a.x - b.x) > Math.abs(a.z - b.z);
+  return lage(a.x, y, a.z, 0, quer ? w : 0, quer ? 0 : w).multiply(lage(-a.x, -y, -a.z));
+}
 /** Knochen eines Durchgangs. `teile` bewegen sich, `frei` ist zu sehen, wenn hier etwas geht, `sperre`, wenn nicht, `frage`, solange man es nicht weiß. */
-interface Weg { teile: Bone[]; frei: Bone[]; /** Alles, was die Farbe des Ausgangs hat, einmal je Farbe. */ farben: Bone[]; farbe: Ausgangfarbe | null; sperre: Bone[]; frage: Bone | null; /** Am Oberlicht und am Rand des Schuhkartons: Es hängt erst, wenn es auf ist. */ seil: Bone | null; balken: Bone | null; reihe: Schlossreihe | null; offen: number; ziel: number; gefallen: number; zustand: DurchgangSicht['zustand'] | null }
+interface Weg { teile: Bone[]; frei: Bone[]; /** Alles, was die Farbe des Ausgangs hat, einmal je Farbe. */ farben: Bone[]; farbe: Ausgangfarbe | null; sperre: Bone[]; frage: Bone | null; /** Am Oberlicht und am Rand des Schuhkartons: Es hängt erst, wenn es auf ist. */ seil: Bone | null; balken: Bone | null; reihe: Schlossreihe | null; offen: number; ziel: number; /** Sekunden, seit es angeschlagen ist, und seit sich jemand hindurchgezwängt hat. */ steht: number; durch: number; gefallen: number; zustand: DurchgangSicht['zustand'] | null }
 
 export class Ausgaenge {
   private readonly wege: Weg[];
   private geaendert = true;
 
-  constructor(h: Haus, z: Zufall) {
+  constructor(h: Haus, z: Zufall, private readonly sanft = false) {
     this.wege = DURCHGAENGE.map((d) => {
       // Die Öffnungen der Rohre stehen immer offen, an ihnen bewegt sich nichts (rohrloecher.ts).
-      if (d.art === 'rohrloch') return { teile: [], frei: [], farben: [], farbe: null, sperre: [], frage: null, seil: null, balken: null, reihe: null, offen: 0, ziel: 0, gefallen: 0, zustand: null };
+      if (d.art === 'rohrloch') return { teile: [], frei: [], farben: [], farbe: null, sperre: [], frage: null, seil: null, balken: null, reihe: null, offen: 0, ziel: 0, steht: Infinity, durch: Infinity, gefallen: 0, zustand: null };
       // Jedes Ende gehört dem Zimmer, in dem es liegt, das äußere dem Garten.
       const enden = (d.hinaus ? [d.a, d.b] : [d.a]).map((p) => abteilBei(h, p.x, p.z)), innen = enden[0]!.k;
       const je = (was: string): Bone[] => enden.map(({ k }, i) => k.gelenk(`${was}-${d.nr}-${i}`));
       return {
         teile: d === LUKE ? je('teil') : d.karton ? [] : [innen.gelenk(`teil-${d.nr}-0`)], frei: je('frei'), farben: d.hinaus ? AUSGANGFARBEN.map((_, i) => innen.gelenk(`farbe-${d.nr}-${i}`)) : [], farbe: null, sperre: je('sperre'), frage: d.hinaus ? innen.gelenk(`frage-${d.nr}`) : null, seil: d === OBERLICHT || d.art === 'seil' ? innen.gelenk(`seil-${d.nr}`) : null, balken: d.hinaus ? innen.gelenk(`balken-${d.nr}`) : null, reihe: null,
-        offen: 0, ziel: 0, gefallen: 0, zustand: null,
+        offen: 0, ziel: 0, steht: Infinity, durch: Infinity, gefallen: 0, zustand: null,
       };
     });
     for (const d of BRETTER) this.loch(h, d, z);
@@ -319,7 +328,9 @@ export class Ausgaenge {
 
   // -------------------------------------------------------------- Bewegung
 
-  neu(): void { for (const w of this.wege) { w.zustand = null; w.reihe?.neu(); } }
+  neu(): void { for (const w of this.wege) { w.zustand = null; w.steht = w.durch = Infinity; w.reihe?.neu(); } }
+  /** Eben ist jemand hindurch: Was er angestoßen hat, schwingt hinter ihm aus. */
+  schwinge(nr: number): void { const w = this.wege[nr]; if (w && !this.sanft) w.durch = 0; }
   setze(alle: readonly DurchgangSicht[]): void {
     for (const d of alle) {
       const w = this.wege[d.nr];
@@ -341,8 +352,14 @@ export class Ausgaenge {
     this.wege.forEach((w, nr) => {
       if (w.reihe?.aktualisieren(dt)) neu = true;
       const liegt = w.zustand === 'verriegelt' ? 0 : 1;
-      if (w.offen === w.ziel && w.gefallen === liegt) return;
+      if (w.offen === w.ziel && w.gefallen === liegt) {
+        if (w.steht >= NACHFEDERN && w.durch >= SCHWINGT) return;
+        w.steht += dt; w.durch += dt;
+        this.stelle(nr);
+        return;
+      }
       neu = true;
+      w.steht = 0; w.durch = Infinity;
       w.gefallen = liegt ? Math.min(1, w.gefallen + dt / BALKENFALL) : 0;
       // Erst fällt der Balken, dann geht es auf.
       if (w.balken === null || w.gefallen > 0.5 || w.ziel === 0) w.offen += klemme(w.ziel - w.offen, -dt / OEFFNEN, dt / OEFFNEN);
@@ -351,18 +368,20 @@ export class Ausgaenge {
     return neu;
   }
   private stelle(nr: number): void {
-    const w = this.wege[nr]!, o = w.offen * w.offen * (3 - 2 * w.offen), da = (b: Bone, an: boolean): void => { if (an) b.matrix.identity(); else b.matrix.makeScale(0, 0, 0); };
+    const w = this.wege[nr]!, ganz = w.offen * w.offen * (3 - 2 * w.offen), nach = this.sanft ? 0 : nachfedern(w.steht), pendelt = schwingen(w.durch), da = (b: Bone, an: boolean): void => { if (an) b.matrix.identity(); else b.matrix.makeScale(0, 0, 0); };
     for (const b of w.frei) da(b, w.zustand !== 'zu' && w.zustand !== 'unbekannt');
     for (const [i, b] of w.farben.entries()) da(b, i === w.farbe && w.zustand !== 'zu' && w.zustand !== 'unbekannt');
     if (w.frage) da(w.frage, w.zustand === 'unbekannt');
     const d = DURCHGAENGE[nr]!;
     // Vom Rand des Schuhkartons rollt es sich nach unten ab.
-    if (w.seil) { if (o > 0) w.seil.matrix.makeScale(1, o, 1).setPosition(0, d.karton ? PAPPE.hoehe * (1 - o) : 0, 0); else w.seil.matrix.makeScale(0, 0, 0); }
+    if (w.seil) { if (ganz > 0) w.seil.matrix.copy(pendeln(d, 0.1 * nach + 0.14 * pendelt)).multiply(new Matrix4().makeScale(1, ganz, 1).setPosition(0, d.karton ? PAPPE.hoehe * (1 - ganz) : 0, 0)); else w.seil.matrix.makeScale(0, 0, 0); }
     for (const b of w.sperre) da(b, w.zustand === 'zu');
     if (w.balken) { if (w.gefallen >= 1) w.balken.matrix.makeScale(0, 0, 0); else w.balken.matrix.makeTranslation(0, -1.2 * w.gefallen * w.gefallen, 0); }
     const setze = (i: number, m: Matrix4): void => { w.teile[i]!.matrix.copy(m); };
+    // Offen schlägt es an und federt, wer sich hindurchzwängt, nimmt es ein Stück mit; und zu prallt es höchstens zurück.
+    const o = ganz + (w.offen < 1 ? 0.06 * Math.abs(nach) : 0.13 * nach - 0.3 * pendelt), klappert = Math.abs(nach) * 0.16 + Math.abs(pendelt) * 0.22;
     switch (d.art) {
-      case 'brett': setze(0, lage(d.a.x + o * 0.35, 0.03 + o * 0.05, d.a.z + o * 1.35, o * 0.34, o * 0.04)); break;
+      case 'brett': setze(0, lage(d.a.x + ganz * 0.35, 0.03 + ganz * 0.05 + klappert * 0.7, d.a.z + ganz * 1.35, ganz * 0.34, ganz * 0.04 + klappert * 0.4, (nach + pendelt) * 0.12)); break;
       case 'klappe': setze(0, lage(KLAPPE.a.x, SCHNITT - 0.04, INNEN.z0 - HALB, 0, o * 1.15)); break;
       case 'fenster': setze(0, lage(INNEN.x1 + HALB, SCHEIBE.unten + 0.02, FENSTER.a.z - SCHEIBE.breite / 2 + 0.07, -R + o * 1.35)); break;
       case 'luke':

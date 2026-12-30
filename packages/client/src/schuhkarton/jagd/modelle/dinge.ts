@@ -18,6 +18,7 @@ import { rege, REGDAUER, seiteVon, WEISE, type Regung } from '../schlupf';
 import type { Bauart, Modell } from '../../modelle/schnittstellen';
 import { amBoden, Bastler, FARBE, FLECK, klemme, lage, mische, wuerfel, type Anstrich, type P2 } from '../../modelle/stil-haus';
 import { AUSGANGFARBEN, HOLZ, kasten, kreis, rundeck, type Zufall } from './formen';
+import { kippeln, wenigerBewegung } from './klappern';
 import { Blickwechsel } from './raumblick';
 import { BUCHFARBE, HAUFEN, KISSENFARBE, PLUESCHFARBE, SCHUHFARBE, SOCKENFARBE, SOHLE, STIEFELFARBE, TASCHENFARBE, TASSENFARBE, TOPFFARBE, TRUEMMER } from './truemmer';
 import { fundring, WERKZEUGE, werkzeugform } from './werkzeug';
@@ -294,6 +295,7 @@ export function baueDinge({ guete }: Bauart): Dingmodell {
   // Von jeder Farbe gibt es nur eines, also auch nur einen Ring.
   const ringe = AUSGANGFARBEN.map((farbe, i) => { const ring = k.gelenk(`fundring-${i}`); k.an(ring, () => fundring(k, farbe)); return ring; });
   const { uniformen, entsorgen, verstecke } = k.fertig(gruppe, guete, guete === 'niedrig' ? 0.9 : 0.6), g = new Matrix4(), mass = new Vector3();
+  const sanft = wenigerBewegung();
   let uhr = 0, wellen: { x: number; z: number; weit: number; ab: number }[] = [];
   const fern = (): Bone[] => teile.flatMap((t) => (t.wirft ? [] : [t.ding, ...t.haufen]));
   const ohneFund = (): Bone[] => [...funde.flatMap((f) => (f.ort ? [] : [f.teil])), ...ringe.filter((_, i) => !funde.some((f) => f.ort && f.farbe === i))];
@@ -375,11 +377,11 @@ export function baueDinge({ guete }: Bauart): Dingmodell {
           const s = weich(seit / HEBEN);
           setze(d.nr, mische(d.von.x, d.x, s), HEBEHOEHE * (1 - s), mische(d.von.z, d.z, s));
         } else {
-          const w = d.nr === gemeint ? Math.sin(uhr * 52) : 0;
-          setze(d.nr, d.x + w * 0.03, hoch, d.z, 0, hoch * 0.12, w * 0.018 + hoch * 0.1);
+          const w = d.nr === gemeint ? Math.sin(uhr * 52) : 0, kippelt = d.lage === 'steht' && (d.von.x !== d.x || d.von.z !== d.z) && !sanft ? kippeln(seit - (m.weise === 'heben' ? HEBEN : DINGWERTE.flug), m) : null;
+          setze(d.nr, d.x + w * 0.03, hoch + (kippelt?.hoch ?? 0), d.z, 0, hoch * 0.12 + (kippelt?.vor ?? 0), w * 0.018 + hoch * 0.1 + (kippelt?.quer ?? 0));
           if (t.regung && uhr - t.regung.ab >= REGDAUER) t.regung = null;
           if (t.regung) rege(t.ding.matrix, t.regung, d.x, d.z, uhr - t.regung.ab);
-          t.ruht = hoch === 0 && w === 0 && !t.regung;
+          t.ruht = hoch === 0 && w === 0 && !t.regung && !kippelt;
         }
       }
       if (neu) sortiere();

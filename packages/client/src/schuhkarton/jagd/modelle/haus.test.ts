@@ -60,7 +60,8 @@ const hoechste = (l: readonly Vector3[]): number => Math.max(-9, ...l.map((e) =>
 const fernste = (l: readonly Vector3[], ort: { x: number; z: number }): number => Math.max(0, ...l.map((e) => Math.hypot(e.x - ort.x, e.z - ort.z)));
 
 describe('Das Haus', () => {
-  it.each([['hoch', 'mensch', 138_000], ['hoch', 'alien', 121_500], ['niedrig', 'mensch', 109_500], ['niedrig', 'alien', 93_000]] as const)('kostet bei Güte %s in der Sicht %s je Zimmer drei Zeichenaufrufe und im Ganzen weniger als %i Dreiecke', (guete, rolle, grenze) => {
+  // Rund 6000 davon sind die drei Sabotage-Maschinen.
+  it.each([['hoch', 'mensch', 144_500], ['hoch', 'alien', 130_000], ['niedrig', 'mensch', 116_000], ['niedrig', 'alien', 101_500]] as const)('kostet bei Güte %s in der Sicht %s je Zimmer drei Zeichenaufrufe und im Ganzen weniger als %i Dreiecke', (guete, rolle, grenze) => {
     const h = hausFuer(rolle, guete);
     // Das Alien hat eines mehr: die durchscheinenden Tischplatten.
     expect(netze(h).filter((n) => n.visible)).toHaveLength(rolle === 'alien' ? 16 : 15);
@@ -495,12 +496,40 @@ describe('Was Krach macht, was man anstellen kann und wer behalten wurde', () =>
     h.entsorgen();
   });
   it('ein Dosenturm fällt um, liegt eine Weile da und steht dann wieder', () => {
-    const h = hausFuer('mensch'), { nr } = KRACHMACHER.find((m) => m.art === 'dosen')!, da = (was: string): boolean => knochen(h, `${was}-${nr}`)[0] !== 0 || knochen(h, `${was}-${nr}`)[2] !== 0;
-    expect([da('krach'), da('krach-liegt')]).toEqual([true, false]);
-    h.krach(nr); laufe(h, 0.2);
-    expect([da('krach'), da('krach-liegt')]).toEqual([false, true]);
-    laufe(h, 25);
-    expect([da('krach'), da('krach-liegt')]).toEqual([true, false]);
+    const h = hausFuer('mensch'), m = KRACHMACHER.find((e) => e.art === 'dosen')!, dosen = (): Vector3[] => ecken(h, new RegExp(`^krach-${m.nr}(-\\d)?$`)), breit = (): number => Math.max(...dosen().map((e) => Math.hypot(e.x - m.x, e.z - m.z)));
+    const hoch = hoechste(dosen()), schmal = breit();
+    expect(hoch).toBeGreaterThan(0.85);
+    h.krach(m.nr, { x: m.x, z: m.z + 0.3 }); laufe(h, 1.8);
+    expect(hoechste(dosen())).toBeLessThan(0.5);
+    expect(breit()).toBeGreaterThan(schmal + 0.3);
+    laufe(h, 4);
+    expect(hoechste(dosen())).toBeCloseTo(hoch, 5);
+    expect(breit()).toBeCloseTo(schmal, 5);
+    h.entsorgen();
+  });
+  it('der Faustschlag schüttelt, was daneben steht und hängt; ein Schritt nur, was lose auf den Möbeln steht. Das Alien sieht über dem Schnitt weiter nichts', () => {
+    const h = hausFuer('mensch'), topf = MOEBEL.find((m) => m.art === 'topf')!, glocke = KRACHMACHER.filter((m) => m.art === 'glocke').sort((a, b) => Math.hypot(a.x - topf.x, a.z - topf.z) - Math.hypot(b.x - topf.x, b.z - topf.z))[0]!;
+    const lose = (): string => ecken(h, /-lose-\d+$/).filter((e) => Math.hypot(e.x - topf.x, e.z - topf.z) < 1.8).map((e) => e.y.toFixed(5)).join(), klang = (): string => ecken(h, new RegExp(`^krach-${glocke.nr}(-\\d+)?$`)).map((e) => `${e.x.toFixed(5)} ${e.y.toFixed(5)}`).join(), [a, b] = [lose(), klang()];
+    h.beben(topf, 60, 0.3); laufe(h, 0.2);
+    expect(lose()).not.toBe(a); expect(klang()).toBe(b);
+    h.beben(glocke, 60, 1); laufe(h, 0.2);
+    expect(klang()).not.toBe(b);
+    laufe(h, 4);
+    expect([lose(), klang()]).toEqual([a, b]);
+    h.ansicht('alien'); laufe(h, 1); h.beben(topf, 60, 1); laufe(h, 0.2);
+    expect(ecken(h, /^(oben|wand)-.*-lose-/)).toEqual([]);
+    h.entsorgen();
+  });
+  it('wer durch die Klappe geht, lässt sie schwingen; am Seil und an der Leiter ebenso', () => {
+    const h = hausFuer('mensch');
+    h.durchgaenge(alle('offen')); laufe(h, 1.5);
+    for (const d of DURCHGAENGE.filter((e) => !['bodenloch', 'wandloch', 'rohrloch'].includes(e.art))) {
+      const da = (): string => ecken(h, d.art === 'leiter' ? /^(fest|wand)-wohnzimmer-lose-/ : new RegExp(`^(teil|seil)-${d.nr}(-0)?$`)).map((e) => `${e.x.toFixed(5)} ${e.y.toFixed(5)} ${e.z.toFixed(5)}`).join(), still = da();
+      h.durch(d.nr); laufe(h, 0.15);
+      expect(da(), d.art).not.toBe(still);
+      laufe(h, 2);
+      expect(da(), d.art).toBe(still);
+    }
     h.entsorgen();
   });
   it('über einer Sabotage schwebt ein Pfeil, solange sie geht, und nur für die Menschen', () => {

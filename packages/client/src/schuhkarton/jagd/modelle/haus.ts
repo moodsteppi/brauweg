@@ -6,7 +6,8 @@
  */
 import { Group, type Bone } from 'three';
 
-import type { DurchgangSicht, KastenSicht, Krater, MenschId, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { DURCHGAENGE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import type { DurchgangSicht, KastenSicht, Krater, MenschId, Punkt, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import type { Bauart, Modell } from '../../modelle/schnittstellen';
 import { Bastler, klemme, Stoffsatz, wuerfel, type Fertig } from '../../modelle/stil-haus';
@@ -15,6 +16,7 @@ import { SCHNITT, type Abteil, type Haus, type Ort } from './formen';
 import { baueGarten } from './garten';
 import { Gartentueren } from './gartentueren';
 import { baueKarton } from './karton';
+import { Klapperzeug, wenigerBewegung } from './klappern';
 import { Krachzeug } from './krachzeug';
 import { baueMoebel, Kaesten } from './moebelbau';
 import { auskunft, Blickwechsel, Sichtgruppe } from './raumblick';
@@ -40,8 +42,12 @@ export interface Hausmodell extends Modell {
   gartentueren: (auf: readonly boolean[]) => void;
   /** `Sicht.krater`, je Bild. */
   krater: (liste: readonly Krater[], zeit: number) => void;
-  /** Ereignis `krach`: Genau dieser Krachmacher wackelt. */
-  krach: (stelle: number) => void;
+  /** Ereignis `krach`: Genau dieser Krachmacher spielt seine Szene. `fuss`: Dort trat jemand darauf. */
+  krach: (stelle: number, fuss?: Punkt) => void;
+  /** Bei `ort` erzittert der Boden: Was in `weit` Metern lose steht, hängt oder liegt, klappert. `kraft`: 1 wie die Faust. */
+  beben: (ort: Punkt, weit: number, kraft: number) => void;
+  /** Ereignis `durchgang`: Was dort aufgeklappt ist oder hängt, schwingt hinter dem her, der hindurch ist. */
+  durch: (nr: number) => void;
   /** Je Bild: welche Sabotagen bereit sind, wie weit jede schon abgelaufen ist, und was gerade kaputt ist. */
   sabotagen: (alle: readonly Sabotagelage[], kaputt: ReadonlySet<SpielArt>, dt: number) => void;
   /** Je Bild: wer raus ist. Für den steht ein Einmachglas auf dem Couchtisch. `sofort`: Der Deckel ist schon drauf. */
@@ -50,11 +56,14 @@ export interface Hausmodell extends Modell {
   neu: () => void;
 }
 
+/** Schwächeres ist nur ein Schritt des Alien: Davon klirrt der Topf, aber keine Glocke. Sonst sähe es aus, als wäre jemand hineingetreten. */
+const SCHRITTBEBEN = 0.35;
 /** Sekunden, bis die Wände unten oder oben sind. */
 const SENKZEIT = 0.6;
 const ORTE: readonly Ort[] = ['schlafzimmer', 'flur', 'wohnzimmer', 'kueche', 'garten'];
 
 export function baueHaus({ guete }: Bauart): Hausmodell {
+  const sanft = wenigerBewegung();
   const fein = guete === 'hoch', ecken = fein ? 16 : 9, z = wuerfel(11), gruppe = new Group(), satz = new Stoffsatz(guete);
   gruppe.name = 'haus';
   const h = Object.fromEntries(ORTE.map((o) => { const k = new Bastler(), je = (was: string): Bone => k.gelenk(`${was}-${o}`); return [o, { k, boden: je('boden'), fest: je('fest'), krone: je('krone'), wand: je('wand'), oben: je('oben'), loch: je('loch') }]; })) as Record<Ort, Abteil> satisfies Haus;
@@ -63,8 +72,8 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
   hochplatten(h);
   baueKarton(h.wohnzimmer, wuerfel(31));
   rohrloecher(h);
-  const pressen = baueMoebel(h, ecken), kaesten = new Kaesten(h), wege = new Ausgaenge(h, z), tueren = new Gartentueren(h), krach = new Krachzeug(h, wuerfel(23), fein), sabotagen = new Sabotagen(h), glaeser = new Haustierglaeser(h), risse = baueRisse(fein);
-  const ortsfest = [...ORTE.flatMap((o) => { const { boden, fest, krone, wand, oben, loch } = h[o]; return [boden, fest, krone, wand, oben, loch]; }), ...pressen.map((p) => p.bone)], bereiche = [...kaesten.bereiche(), ...tueren.bereiche(), ...wege.bereiche(), ...krach.bereiche(), ...sabotagen.bereiche(), ...glaeser.bereiche()];
+  const pressen = baueMoebel(h, ecken), kaesten = new Kaesten(h, sanft), wege = new Ausgaenge(h, z, sanft), tueren = new Gartentueren(h, sanft), krach = new Krachzeug(h, wuerfel(23), fein, sanft), sabotagen = new Sabotagen(h), glaeser = new Haustierglaeser(h), risse = baueRisse(fein), klappern = new Klapperzeug(h, sanft);
+  const ortsfest = [...ORTE.flatMap((o) => { const { boden, fest, krone, wand, oben, loch } = h[o]; return [boden, fest, krone, wand, oben, loch]; }), ...pressen.map((p) => p.bone)], bereiche = [...kaesten.bereiche(), ...tueren.bereiche(), ...wege.bereiche(), ...krach.bereiche(), ...sabotagen.bereiche(), ...glaeser.bereiche(), ...klappern.bereiche()];
   let draussen = true;
   const fertig = ORTE.map((o): Fertig => {
     const wechsel = new Blickwechsel();
@@ -100,6 +109,7 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
     }
     platten.stelle(1 - t);
     for (const p of pressen) p.bone.matrix.makeScale(1, 1 + (p.anteil - 1) * (1 - t), 1);
+    klappern.folge();
     sortiert = false;
   }
   /** Was niemand sehen kann, kommt aus der Dreiecksliste. Der Boden wirft keinen Schatten, und die hohen Wände auch nicht: Darunter läge das ganze Haus im Dunkeln. */
@@ -111,7 +121,10 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
       if (tief >= 1) { je.add(wand); je.add(oben); }
       if (tief <= 0) je.add(krone);
       if (o === 'garten' && !draussen) { je.add(boden); je.add(wand); je.add(fest); }
-      fertig[i]!.verstecke(k.gelenke.filter((b) => je.has(b)), [boden, krone, wand, oben, ...innen]);
+      // Was lose an einem Träger hängt, macht es wie er.
+      for (const b of [...klappern.von(je)]) je.add(b);
+      const schattenlos = [boden, krone, wand, oben, ...innen];
+      fertig[i]!.verstecke(k.gelenke.filter((b) => je.has(b)), [...schattenlos, ...klappern.von(new Set(schattenlos))]);
     });
   }
   stelleWaende();
@@ -134,13 +147,16 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
     kaesten(alle) { kaesten.setze(alle); },
     krater(liste, jetzt) { risse.stelle(liste, jetzt); },
     gartentueren(auf) { tueren.setze(auf); },
-    krach(stelle) { krach.macht(stelle); },
+    krach(stelle, fuss) { krach.macht(stelle, fuss); },
+    beben(ort, weit, kraft) { klappern.bebe(ort, weit, kraft); if (kraft > SCHRITTBEBEN) krach.bebe(ort, weit, kraft); },
+    durch(nr) { wege.schwinge(nr); if (DURCHGAENGE[nr]?.art === 'leiter') klappern.bebe(DURCHGAENGE[nr]!.a, 1, 1); },
     sabotagen(alle, kaputt, dt) { sabotagen.setze(alle, kaputt, dt); },
     glaeser(raus, sofort) { glaeser.setze(raus, sofort); },
-    neu() { wege.neu(); kaesten.neu(); tueren.neu(); krach.neu(); sabotagen.neu(); glaeser.neu(); sortiert = false; },
+    neu() { wege.neu(); kaesten.neu(); tueren.neu(); krach.neu(); klappern.neu(); sabotagen.neu(); glaeser.neu(); sortiert = false; },
     aktualisieren(dt) {
       satz.uniformen.uZeit.value += dt;
       const wegeNeu = wege.aktualisieren(dt), tuerenNeu = tueren.aktualisieren(dt, tief), kaestenNeu = kaesten.aktualisieren(dt), krachNeu = krach.aktualisieren(dt), sabotagenNeu = sabotagen.aktualisieren(dt, klemme((0.9 - tief) / 0.6)), glasNeu = glaeser.aktualisieren(dt);
+      klappern.aktualisieren(dt);
       if (gehoben === 0 && tief !== ziel) { tief = klemme(tief + (Math.sign(ziel - tief) * dt) / SENKZEIT); stelleWaende(); }
       if (wegeNeu || tuerenNeu || kaestenNeu || krachNeu || sabotagenNeu || glasNeu || !sortiert) sortiere();
     },

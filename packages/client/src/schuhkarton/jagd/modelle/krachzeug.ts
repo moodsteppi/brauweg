@@ -2,171 +2,197 @@
  * Was im Haus Krach macht, wenn jemand darauftritt (KRACHMACHER im Kern): Quietscheenten, Luftpolsterfolie, Schnüre mit Glöckchen, lose
  * Dielen, Krümel, Dosentürme, Klaviermatten und Murmeln. Es ist bunter als alles andere am Boden, denn man soll es rechtzeitig sehen.
  *
- * Je Krachmacher ein Gelenk: Tritt jemand darauf, wackelt genau dieser. Was wo liegt, steht im Kern; Regel ist hier nichts.
+ * Hier steht, wie es gebaut ist: je Krachmacher ein paar Gelenke, das erste heißt `krach-<nr>`, die übrigen `krach-<nr>-<teil>`. Wie die
+ * sich bewegen, rechnet krachbewegung.ts. Tritt jemand darauf, spielt genau dieser seine Szene. Was wo liegt, steht im Kern; Regel ist hier nichts.
  */
-import { Matrix4, type Bone } from 'three';
+import { type Bone, Matrix4 } from 'three';
 
+import { INNEN, KARTONWAENDE, MAUERN, MOEBEL } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { KRACHMACHER, type Krachmacher } from '@brauweg/schuhkarton-kern/jagd/krach';
-import type { KrachArt } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { KRACHARTEN } from '@brauweg/schuhkarton-kern/jagd/werte';
+import type { KrachArt, Punkt } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { amBoden, FARBE, FLECK, lage, type Anstrich, type Bastler, type P2, type Saeule } from '../../modelle/stil-haus';
-import { abteilBei, kasten, kreis, type Haus, type Zufall } from './formen';
+import { abteilBei, fusshoehe, kasten, kreis, type Haus, type Zufall } from './formen';
+import { BEBT, bebt, DAUER, folienblasen, folienecke, LIEGT, murmelgroesse, murmelzahl, nagelort, note, NOTEN, NOTENZEIT, RAGT, RINGWEIT, schnurhoehe, STARR, szene, TASTEN, tastenort, type Mass, type Szene, type Tritt } from './krachbewegung';
+import { istWeg } from './schloesser';
 
 const papp = (farbe: string, linie = 1.3): Anstrich => ({ farbe, muster: 'stift', linie });
 const R = Math.PI / 2;
-/** So hoch über dem Boden liegt es: Teppiche, Schnee und Schwellen bleiben darunter. */
-const LIEGT = 0.045;
 const BUNT = [FARBE.terrakotta, '#4f86a8', FARBE.senf, FARBE.laub, FARBE.pflaume] as const;
+/** Luftpolster. */
+const BLAU = '#4f8fb0';
 
-/** Um seine Mitte gebaut, längs x am längsten; `lang` und `tief` in Metern. */
-type Bau = (k: Bastler, z: Zufall, lang: number, tief: number, ecken: number) => void;
-
-function dose(k: Bastler, farbe: string, ecken: number): void {
-  k.drehkoerper([[0.2, 0], [0.2, 0.5], [0, 0.5]], ecken, papp('#c3cfd2', 1.2), 0.5);
-  k.drehkoerper([[0.206, 0.1], [0.206, 0.4]], ecken, { farbe, muster: 'stift', linie: 0 });
-}
+/** Baut ein Teil im Maß seines Gelenks. */
+type Bau = (k: Bastler, teil: number, m: Mass, ecken: number, z: Zufall) => void;
+const verschoben = (umriss: readonly P2[], x: number, y: number): P2[] => umriss.map(([a, b]): P2 => [a + x, b + y]);
 
 const BAU: Readonly<Record<KrachArt, Bau>> = {
-  ente(k, _z, _l, _t, ecken) {
+  ente(k, teil, _m, ecken) {
     const gelb = papp('#f6c62f', 1.4);
-    k.bei(lage(0, 0.17, -0.03), () => k.kugel(0.27, ecken, gelb, 0.18));
-    k.bei(lage(0, 0.4, 0.13), () => {
-      k.kugel(0.16, ecken - 1, gelb);
+    if (teil === 0) {
+      k.bei(lage(0, 0.17, -0.03), () => k.kugel(0.27, Math.max(6, ecken - 1), gelb, 0.18));
+      // Das Schwänzchen.
+      k.bei(lage(0, 0.27, -0.27, Math.PI, -0.5), () => k.blatt([[-0.08, 0], [0.08, 0], [0, 0.17]], { ...gelb, linie: 1.1 }));
+    } else if (teil === 1) k.bei(lage(0, 0.4, 0.13), () => {
+      k.kugel(0.16, Math.max(5, ecken - 2), gelb);
       k.bei(lage(0, -0.05, 0.13), () => k.quader(0.15, 0.05, 0.14, papp(FARBE.terrakotta, 1)));
       for (const s of [-1, 1]) k.bei(lage(s * 0.09, 0.04, 0.14, s * 0.5), () => k.blatt(kreis(0.03, 6), { farbe: FARBE.tinte }));
     });
-    // Das Schwänzchen.
-    k.bei(lage(0, 0.27, -0.27, Math.PI, -0.5), () => k.blatt([[-0.08, 0], [0.08, 0], [0, 0.17]], { ...gelb, linie: 1.1 }));
+    else k.bei(amBoden(0, 0, 0), () => k.fleck(FLECK.rund, 0.47, 0.47, FARBE.loch, 0.4, 0.4));
   },
-  folie(k, _z, lang, tief) {
+  folie(k, teil, m) {
+    const { lang, tief } = m, luft: Anstrich = { farbe: '#a9d5e6', muster: 'papier', linie: 1.6, linienfarbe: BLAU }, e = folienecke(tief), l = lang / 2, t = tief / 2;
+    if (teil > 4) {
+      k.drehkoerper(m.fein ? [[0.17, 0], [0.13, 0.075], [0, 0.105]] : [[0.17, 0], [0, 0.11]], 6, { farbe: '#f3fbfd', linie: 0 });
+      // Darunter, bis sie platzt, der Papierstern. Ein größerer dahinter ist billiger als ein Umriss.
+      const stern = (g: number): P2[] => Array.from({ length: 10 }, (_, i): P2 => { const w = (i / 10) * 2 * Math.PI, r = i % 2 ? 0.44 * g : g; return [Math.cos(w) * r, Math.sin(w) * r]; });
+      k.bei(amBoden(0, -0.02, 0), () => { k.blatt(stern(0.27), { farbe: BLAU }); k.blatt(stern(0.225), { farbe: '#fffdf6', licht: [0.15, 0.25] }, [], -0.03); });
+      return;
+    }
+    // Jede Ecke ist ein eigenes Stück, damit sie hochschlagen kann. In welchem eine flache Blase liegt, sagt die Falte.
+    const sx = teil === 1 || teil === 4 ? 1 : -1, sz = teil < 3 ? 1 : -1, dicke = folienblasen(m), jenseits = (x: number, z: number, rand: number): boolean => Math.abs(x) - l + Math.abs(z) - t > -e + rand;
     k.bei(amBoden(0, 0, 0), () => {
-      k.blatt(kasten(lang, tief), { farbe: '#a9d5e6', muster: 'papier', linie: 1.6, linienfarbe: '#4f8fb0' });
-      const n = Math.round(lang / 0.42), m = Math.round(tief / 0.42);
-      for (let j = 0; j < m; j++) for (let i = 0; i < n - (j % 2); i++) {
-        const x = ((i + 0.5 + (j % 2) / 2) / n - 0.5) * lang, y = ((j + 0.5) / m - 0.5) * tief;
-        k.blatt(kreis(0.155, 6).map(([a, b]): P2 => [x + a, y + b]), { farbe: '#e6f6fb', linie: 0.6, linienfarbe: '#4f8fb0' }, [], 0.02);
+      k.blatt(teil ? [[sx * (l - e), -sz * t], [sx * l, -sz * t], [sx * l, -sz * (t - e)]] : [[-l + e, -t], [l - e, -t], [l, -t + e], [l, t - e], [l - e, t], [-l + e, t], [-l, t - e], [-l, -t + e]], luft);
+      const n = Math.round(lang / 0.42), reihen = Math.round(tief / 0.42);
+      for (let j = 0; j < reihen; j++) for (let i = 0; i < n - (j % 2); i++) {
+        const x = ((i + 0.5 + (j % 2) / 2) / n - 0.5) * lang, z = ((j + 0.5) / reihen - 0.5) * tief;
+        if (dicke.some(([a, b]) => Math.hypot(a - x, b - z) < 0.3) || (teil ? !jenseits(x, z, 0.1) || x * sx < 0 || z * sz < 0 : jenseits(x, z, -0.12))) continue;
+        k.blatt(verschoben(kreis(0.155, 6), x, -z), { farbe: '#e6f6fb', linie: 0.6, linienfarbe: BLAU }, [], 0.012);
       }
     });
   },
-  glocke(k, _z, lang, _t, ecken) {
-    const halb = lang / 2 - 0.12, tief = (x: number): number => 0.3 - 0.06 * (1 - (x / halb) ** 2), n = 5;
-    for (let i = 0; i < n; i++) { const a = -halb + (i * 2 * halb) / n, b = a + (2 * halb) / n; k.linie([a, tief(a), 0], [b, tief(b), 0], 4.5, FARBE.terrakotta); }
-    for (let i = 0; i < 4; i++) {
-      const x = -halb + ((i + 0.5) * halb) / 2;
-      k.bei(lage(x, tief(x) - 0.17, 0), () => k.drehkoerper([[0.12, 0], [0.1, 0.09], [0.05, 0.17], [0, 0.18]], Math.max(6, ecken - 2), { ...papp(FARBE.senf, 1.2), licht: [0.2, 0.3] }));
-    }
+  glocke(k, teil, _m, ecken) {
+    if (teil < 5) k.linie([-0.5, 0, 0], [0.5, 0, 0], 4.5, FARBE.terrakotta);
+    else k.bei(lage(0, -0.18, 0), () => k.drehkoerper([[0.155, -0.02], [0.12, 0.09], [0.06, 0.18], [0, 0.19]], 6, { ...papp(FARBE.senf, 1.2), licht: [0.2, 0.3] }));
   },
-  diele(k, _z, lang, tief) {
-    // Sie liegt auf einem Nagel auf und steht darum an einem Ende hoch.
-    k.bei(lage(0, 0.03, 0, 0, 0, 0.035), () => k.bei(amBoden(0, 0.06, 0), () => {
+  diele(k, teil, { lang, tief }) {
+    if (teil === 1) { k.drehkoerper([[0, -0.2], [0.026, 0], [0.065, 0.004], [0, 0.04]], 5, { farbe: '#5b5f63', linie: 0 }); return; }
+    k.bei(amBoden(0, 0.06, 0), () => {
       k.platte(kasten(lang - 0.08, tief - 0.08), 0.07, { farbe: '#efc98d', muster: 'dielen', gross: 1.4, linie: 1.6 }, { farbe: FARBE.holzTief }, { farbe: FARBE.holz, linie: 0 });
-      for (const [x, y] of [[-0.42, -0.3], [-0.42, 0.3], [0.42, -0.3], [0.42, 0.3]] as const) k.blatt(kreis(0.045, 6).map(([a, b]): P2 => [a + x * lang, b + y * tief]), { farbe: '#5a4a3a' }, [], 0.006);
+      const [nx, , nz] = nagelort(lang, tief);
+      for (const [x, y] of [[-nx, -nz], [-nx, nz], [nx, nz], [nx, -nz]] as const) k.blatt(verschoben(kreis(0.045, 6), x, y), { farbe: '#5a4a3a' }, [], 0.004);
       k.zug([[-0.34 * lang, 0.05], [-0.12 * lang, -0.07], [0.06 * lang, 0.06], [0.33 * lang, -0.05]], FARBE.holzTief, 2, 0.008);
-    }));
-  },
-  kruemel(k, z, lang, tief, ecken) {
-    for (let i = 0; i < (ecken > 6 ? 16 : 10); i++) {
-      const w = z() * 6.28, r = Math.sqrt(z()) * 0.88, g = 0.1 + z() * 0.13, f = 0.75 + z() * 0.25;
-      k.bei(lage((Math.cos(w) * r * lang) / 2, 0.01 + i * 0.002, (Math.sin(w) * r * tief) / 2, z() * 6.28, -R + (z() - 0.5) * 0.3), () => k.blatt([[-g, -g * f * 0.6], [g * 0.2, -g], [g, -g * 0.2], [g * 0.7, g * 0.8], [-g * 0.6, g * f]], { farbe: ['#f0b341', '#e0932c', '#f6cf73'][i % 3]!, muster: 'stift', linie: 1.1 }));
-    }
-  },
-  dosen(k, _z, _l, _t, ecken) {
-    for (const [i, [x, zz, y]] of ([[-0.22, 0.12, 0], [0.22, 0.12, 0], [0, -0.26, 0], [0, 0, 0.5]] as const).entries()) k.bei(lage(x, y, zz, i), () => dose(k, BUNT[i]!, ecken));
-  },
-  klavier(k, _z, lang, tief) {
-    k.bei(amBoden(0, 0, 0), () => {
-      k.blatt(kasten(lang, tief), papp(FARBE.pflaume, 1.5));
-      const n = 8, b = (lang - 0.24) / n;
-      for (let i = 0; i < n; i++) {
-        const x = (i - (n - 1) / 2) * b;
-        k.blatt(kasten(b - 0.03, tief - 0.24).map(([a, y]): P2 => [a + x, y]), { farbe: '#fffdf6', linie: 1.1 }, [], 0.012);
-        if (i % 7 !== 2 && i % 7 !== 6 && i < n - 1) k.blatt(kasten(b * 0.55, (tief - 0.24) * 0.58).map(([a, y]): P2 => [a + x + b / 2, y + (tief - 0.24) * 0.21]), { farbe: FARBE.tinte }, [], 0.024);
-      }
     });
   },
-  murmeln(k, z, lang, _t, ecken) {
-    const n = ecken > 6 ? 7 : 5;
-    for (let i = 0; i < n; i++) {
-      const w = i * 2.4 + z() * 0.5, r = (lang / 2) * (i === 0 ? 0 : 0.4 + 0.5 * z()), g = 0.1 + z() * 0.045;
-      k.bei(lage(Math.cos(w) * r, g, Math.sin(w) * r), () => k.kugel(g, 6, { ...papp(BUNT[i % 5]!, 1.2), licht: [0.15, 0.25] }));
+  kruemel(k, teil, { lang, tief }, ecken, z) {
+    const stueck = (g: number, f: number, i: number): void => k.blatt([[-g, -g * f * 0.6], [g * 0.2, -g], [g, -g * 0.2], [g * 0.7, g * 0.8], [-g * 0.6, g * f]], { farbe: ['#f0b341', '#e0932c', '#f6cf73'][i % 3]!, muster: 'stift', linie: 1.1 });
+    if (teil > 1) { stueck(0.13 + (teil % 3) * 0.02, 0.9, teil); return; }
+    for (let i = teil; i < (ecken > 6 ? 12 : 8); i += 2) {
+      const w = z() * 6.28, r = Math.sqrt(z()) * 0.88;
+      k.bei(lage((Math.cos(w) * r * lang) / 2, 0.01 + i * 0.002, (Math.sin(w) * r * tief) / 2, z() * 6.28, -R + (z() - 0.5) * 0.3), () => stueck(0.1 + z() * 0.13, 0.75 + z() * 0.25, i));
     }
+  },
+  dosen(k, teil, _m, ecken) {
+    k.drehkoerper([[0.2, 0], [0.2, 0.5], [0, 0.5]], ecken, papp('#c3cfd2', 1.2), 0.5);
+    k.bei(amBoden(0, 0.02, 0), () => k.blatt(kreis(0.195, ecken), { farbe: '#a9b6ba' }));
+    k.drehkoerper([[0.206, 0.09], [0.206, 0.41]], ecken, { farbe: BUNT[[2, 0, 1, 3][teil]!]!, muster: 'stift', linie: 0 });
+    // Ein Schild: Daran sieht man, dass sie rollt.
+    for (const w of [0, Math.PI]) k.bei(lage(Math.sin(w) * 0.212, 0.25, Math.cos(w) * 0.212, w), () => k.blatt(kasten(0.15, 0.2), { farbe: FARBE.creme }));
+  },
+  klavier(k, teil, { lang, tief }) {
+    const b = (lang - 0.24) / TASTEN, t = tief - 0.24;
+    if (teil === 0) {
+      k.bei(amBoden(0, 0, 0), () => k.blatt(kasten(lang, tief), papp(FARBE.pflaume, 1.5)));
+      // Die schwarzen Tasten bleiben oben.
+      for (let i = 0; i < TASTEN - 1; i++) if (i % 7 !== 2 && i % 7 !== 6) k.bei(amBoden(tastenort(lang, i) + b / 2, 0.085, -t * 0.21), () => k.blatt(kasten(b * 0.5, t * 0.56), { farbe: FARBE.tinte }));
+    } else if (teil <= TASTEN) {
+      k.bei(amBoden(0, 0.045, 0), () => k.blatt(kasten(b - 0.03, t), { farbe: '#fffdf6', linie: 1.1 }));
+      // Ihre Unterseite ist bunt und leuchtet: Die liegt oben, solange sie gedrückt ist. Sonst steckt sie unter der Matte, wo der freie Blick
+      // sie nicht zeigt, wenn er die Taste auflöst.
+      k.bei(amBoden(0, -0.03, 0), () => k.blatt(kasten(b - 0.05, t - 0.05), { farbe: BUNT[teil % 5]!, licht: [0.45, 0.7] }));
+    } else {
+      const farbe = [FARBE.pflaume, FARBE.terrakotta, '#4f86a8', FARBE.laub][teil - TASTEN - 1]!, a: Anstrich = { farbe, muster: 'papier', licht: [0.2, 0.35], linie: 1.2 }, kopf = (x: number): void => k.blatt(kreis(0.13, 9).map(([p, q]): P2 => [p * 1.15 + x, q * 0.85 + p * 0.25]), a);
+      // Eine Achtel und zwei verbundene.
+      if (teil % 2) { kopf(0); k.blatt([[0.1, 0.02], [0.15, 0.02], [0.15, 0.42], [0.32, 0.26], [0.34, 0.36], [0.15, 0.6], [0.1, 0.6]], a, [], 0.004); }
+      else { kopf(-0.18); kopf(0.18); k.blatt([[-0.08, 0.02], [-0.03, 0.02], [-0.03, 0.4], [0.28, 0.46], [0.28, 0.02], [0.33, 0.02], [0.33, 0.6], [-0.08, 0.52]], a, [], 0.004); }
+    }
+  },
+  murmeln(k, teil, { nr }) {
+    const g = murmelgroesse(nr, teil);
+    k.kugel(g, 6, { ...papp(BUNT[teil % 5]!, 1.2), licht: [0.15, 0.25] });
+    // Ein heller Streifen: Sonst sähe man nicht, dass sie rollt.
+    k.bei(lage(0, 0, 0, teil, 1.1), () => k.drehkoerper([[g * 1.01, -g * 0.16], [g * 1.01, g * 0.16]], 6, { farbe: '#fffdf6', licht: [0.15, 0.25], linie: 0 }));
   },
 };
+/** Die Garnrollen, zwischen denen die Schnur hängt. */
+const garnrollen = (k: Bastler, lang: number, ecken: number): void => { for (const s of [-1, 1]) k.bei(lage(s * (lang / 2 - 0.02), 0, 0), () => k.drehkoerper([[0.17, 0], [0.1, 0.09], [0.1, 0.36], [0.17, 0.38], [0.17, 0.45], [0, 0.45]], Math.max(6, ecken - 2), papp(FARBE.holz, 1.2), 0.5)); };
+
 /** Längs z gelegt wird es gedreht. */
 const masse = (k: Krachmacher): { lang: number; tief: number; dreh: number } =>
   k.r > 0 ? { lang: 2 * k.r, tief: 2 * k.r, dreh: k.nr * 1.7 } : k.b >= k.t ? { lang: k.b, tief: k.t, dreh: 0 } : { lang: k.t, tief: k.b, dreh: R };
+/** Bis hierhin kann etwas rollen, ohne in einem Möbel oder einer Wand zu verschwinden. */
+const platzUm = ({ x, z }: Punkt): number => Math.min(x - INNEN.x0, INNEN.x1 - x, z - INNEN.z0, INNEN.z1 - z, ...[...MAUERN, ...KARTONWAENDE, ...MOEBEL.filter((m) => fusshoehe(m) < 1)].map((m) => Math.hypot(Math.max(0, Math.abs(x - m.x) - m.b / 2), Math.max(0, Math.abs(z - m.z) - m.t / 2))));
 
-/** Sekunden, bis es wieder still liegt. */
-const WACKELT = 0.9;
-/** So lange liegen die Dosen am Boden; danach steht der Turm wieder. */
-const DOSEN_LIEGEN = KRACHARTEN.dosen.pause - 0.6;
-interface Stueck { k: Krachmacher; dreh: number; bone: Bone; umgefallen: Bone | null; seit: number }
+interface Stueck {
+  k: Krachmacher; dreh: number; mass: Mass; wo: Matrix4; szene: Szene; teile: Bone[]; seit: number; tritt: Tritt;
+  /** Seit dem letzten Beben, und wie stark es hier war. */
+  bebt: number; kraft: number;
+  /** Noten der Klaviermatte: Jeder zweite Tritt nimmt die anderen zwei, denn sie steigen noch, wenn die Matte schon wieder klingt. */
+  noten: { bones: Bone[]; seit: number[]; tritte: Tritt[]; zuletzt: number } | null;
+}
 
 export class Krachzeug {
   private readonly liste: Stueck[];
 
-  constructor(h: Haus, z: Zufall, fein: boolean) {
+  /** `sanft`: Im Gerät ist „weniger Bewegung“ eingestellt. Dann zuckt nur, was klingt. */
+  constructor(h: Haus, z: Zufall, fein: boolean, private readonly sanft = false) {
     const ecken = fein ? 9 : 6;
     this.liste = KRACHMACHER.map((m) => {
-      const { k, fest, boden } = abteilBei(h, m.x, m.z), { lang, tief, dreh } = masse(m), bone = k.gelenk(`krach-${m.nr}`);
-      k.an(bone, () => BAU[m.art](k, z, lang, tief, ecken));
-      // Die Garnrollen, zwischen denen die Schnur hängt, wackeln nicht mit.
-      if (m.art === 'glocke') k.an(fest, () => k.bei(lage(m.x, 0, m.z, dreh), () => { for (const s of [-1, 1]) k.bei(lage(s * (lang / 2 - 0.02), 0, 0), () => k.drehkoerper([[0.17, 0], [0.17, 0.07], [0.1, 0.09], [0.1, 0.36], [0.17, 0.38], [0.17, 0.45], [0, 0.45]], ecken, papp(FARBE.holz, 1.2), 0.5)); }));
-      if (m.art === 'ente' || m.art === 'dosen') k.an(boden, () => k.bei(amBoden(m.x, 0.036, m.z), () => k.fleck(FLECK.rund, m.r + 0.12, m.r + 0.12, FARBE.loch, 0.4, 0.4)));
-      let umgefallen: Bone | null = null;
-      if (m.art === 'dosen') {
-        umgefallen = k.gelenk(`krach-liegt-${m.nr}`);
-        k.an(umgefallen, () => { for (const [i, [x, zz, w]] of ([[-0.5, 0.2, 0.4], [0.45, 0.35, 2.2], [0.1, -0.55, 1.3], [0.7, -0.3, 0.1]] as const).entries()) k.bei(lage(x, 0.2, zz, w, R), () => dose(k, BUNT[i]!, ecken)); });
-      }
-      return { k: m, dreh, bone, umgefallen, seit: Infinity };
+      const { k, fest, boden } = abteilBei(h, m.x, m.z), { lang, tief, dreh } = masse(m), mass: Mass = { nr: m.nr, lang, tief, platz: platzUm(m), fein }, s = szene(m.art, mass), wo = lage(m.x, 0, m.z, dreh);
+      const teil = (i: number): Bone => { const b = k.gelenk(i ? `krach-${m.nr}-${i}` : `krach-${m.nr}`); k.an(b, () => { if (m.art === 'folie' && i > 0 && i < 5) k.bei(s.ruhe[i]!.clone().invert().multiply(s.ruhe[0]!), () => BAU.folie(k, i, mass, ecken, z)); else BAU[m.art](k, i, mass, ecken, z); }); return b; };
+      const teile = s.ruhe.map((_, i) => teil(i)), noten = m.art === 'klavier' ? { bones: Array.from({ length: NOTEN }, (_, i) => teil(teile.length + i)), seit: [Infinity, Infinity], tritte: [{ w: 0, x: 0 }, { w: 0, x: 0 }], zuletzt: 1 } : null;
+      if (m.art === 'glocke') k.an(fest, () => k.bei(wo, () => garnrollen(k, lang, ecken)));
+      if (m.art === 'dosen') k.an(boden, () => k.bei(amBoden(m.x, 0.036, m.z), () => k.fleck(FLECK.rund, m.r + 0.12, m.r + 0.12, FARBE.loch, 0.4, 0.4)));
+      // Die Schnur um die Murmeln: An ihr prallen sie ab, und bis hierhin klappert es.
+      if (m.art === 'murmeln') k.an(boden, () => k.bei(amBoden(m.x, 0.04, m.z), () => k.zug(kreis(RINGWEIT, fein ? 20 : 11), '#4f86a8', 4.5, 0, true)));
+      return { k: m, dreh, mass, wo, szene: s, teile, seit: Infinity, tritt: { w: R, x: 0 }, bebt: Infinity, kraft: 0, noten };
     });
     for (const s of this.liste) this.stelle(s);
   }
 
-  /** Eben ist jemand darauf getreten (Ereignis `krach`). */
-  macht(nr: number): void { const s = this.liste[nr]; if (s) s.seit = 0; }
-  neu(): void { for (const s of this.liste) { s.seit = Infinity; this.stelle(s); } }
-  *bereiche(): Generator<readonly [Bone, Saeule]> {
-    for (const { k, bone, umgefallen } of this.liste) for (const b of [bone, umgefallen]) if (b) yield [b, { x: k.x, z: k.z, weit: (k.r || Math.max(k.b, k.t) / 2) + 0.6, oben: 1.3 }];
+  /** Eben ist jemand darauf getreten (Ereignis `krach`), und zwar bei `fuss`: Von dort springt alles weg. */
+  macht(nr: number, fuss?: Punkt): void {
+    const s = this.liste[nr];
+    if (!s) return;
+    const dx = fuss ? fuss.x - s.k.x : 0, dz = fuss ? fuss.z - s.k.z : 0, mitten = Math.hypot(dx, dz) < 0.02;
+    s.tritt = { w: mitten ? R : Math.atan2(-dx, -dz) - s.dreh, x: mitten ? -s.mass.lang / 4 : dx * Math.cos(s.dreh) - dz * Math.sin(s.dreh) };
+    if (this.sanft) { s.bebt = 0; s.kraft = 0.6; return; }
+    s.seit = 0; s.bebt = Infinity;
+    if (s.noten) { const n = s.noten, i = (n.zuletzt = 1 - n.zuletzt); n.seit[i] = 0; n.tritte[i] = s.tritt; }
   }
-  /** Umgefallen oder nicht: Eines von beiden ist immer weg. */
-  *verborgen(): Generator<Bone> { for (const { umgefallen, bone, seit } of this.liste) if (umgefallen) yield liegt(seit) ? bone : umgefallen; }
+  /** Der Boden bebt: Was in `weit` Metern liegt, klappert, das Nächste am stärksten. Was gerade ohnehin fliegt, stört das nicht. */
+  bebe(ort: Punkt, weit: number, kraft: number): void {
+    for (const s of this.liste) {
+      const nah = kraft * (1 - Math.hypot(s.k.x - ort.x, s.k.z - ort.z) / weit);
+      if (nah > 0.05 && s.seit === Infinity) { s.bebt = 0; s.kraft = this.sanft ? nah * 0.3 : nah; }
+    }
+  }
+  neu(): void { for (const s of this.liste) { s.seit = s.bebt = Infinity; if (s.noten) s.noten.seit = [Infinity, Infinity]; this.stelle(s); } }
+  *bereiche(): Generator<readonly [Bone, Saeule]> {
+    for (const { k, teile, noten } of this.liste) { const { weit, oben } = RAGT[k.art]; for (const b of [...teile, ...(noten?.bones ?? [])]) yield [b, { x: k.x, z: k.z, weit: (k.r || Math.hypot(k.b, k.t) / 2) + weit, oben }]; }
+  }
+  /** Was es nur unterwegs gibt: fliegende Krümel und Noten. */
+  *verborgen(): Generator<Bone> { for (const { teile, noten } of this.liste) for (const b of [...teile, ...(noten?.bones ?? [])]) if (istWeg(b)) yield b; }
   /** Liefert, ob etwas dazukam oder wegfiel. */
   aktualisieren(dt: number): boolean {
     let neu = false;
     for (const s of this.liste) {
-      if (s.seit === Infinity) continue;
-      const vorher = liegt(s.seit);
-      s.seit += dt;
-      if (s.seit > (s.umgefallen ? DOSEN_LIEGEN + WACKELT : WACKELT)) s.seit = Infinity;
-      if (s.umgefallen && liegt(s.seit) !== vorher) neu = true;
-      this.stelle(s);
+      const n = s.noten;
+      if (s.seit === Infinity && s.bebt === Infinity && !(n && Math.min(...n.seit) < Infinity)) continue;
+      if ((s.seit += dt) >= DAUER[s.k.art]) s.seit = Infinity;
+      if ((s.bebt += dt) >= BEBT) s.bebt = Infinity;
+      if (n) n.seit = n.seit.map((t) => (t + dt >= NOTENZEIT ? Infinity : t + dt));
+      if (this.stelle(s)) neu = true;
     }
     return neu;
   }
 
   private readonly m = new Matrix4();
-  private stelle({ k, dreh, bone, umgefallen, seit }: Stueck): void {
-    const t = seit === Infinity ? 1 : Math.min(1, seit / WACKELT), aus = (1 - t) ** 2, schwingt = Math.sin(seit === Infinity ? 0 : seit * 26) * aus;
-    let y = LIEGT, kippt = 0, rollt = 0, breit = 1, hoch = 1, um = dreh;
-    switch (k.art) {
-      // Erst platt, dann federt sie zurück.
-      case 'ente': hoch = 1 - 0.6 * aus * Math.abs(Math.cos(t * 9)); breit = 1 + 0.35 * (1 - hoch); break;
-      case 'folie': case 'klavier': hoch = 1; y += 0.02 * Math.abs(schwingt); kippt = 0.012 * schwingt; break;
-      case 'glocke': kippt = 0; y = 0.04 * Math.abs(schwingt); rollt = 0.02 * schwingt; break;
-      case 'diele': rollt = -0.07 * aus * Math.abs(Math.cos(t * 7)); break;
-      case 'kruemel': y += 0.05 * Math.abs(schwingt); um += 0.05 * schwingt; break;
-      case 'murmeln': um += 1.5 * (1 - (1 - t) ** 3) * (seit === Infinity ? 0 : 1); breit = 1 + 0.25 * Math.sin(Math.PI * t) * (seit === Infinity ? 0 : 1); hoch = breit; break;
-      case 'dosen': {
-        const hoeher = seit === Infinity ? 1 : Math.max(0, Math.min(1, (seit - DOSEN_LIEGEN) / 0.4));
-        umgefallen!.matrix.copy(lage(k.x, LIEGT + 0.12 * Math.abs(schwingt), k.z, dreh + 0.3 * t)).multiply(this.m.makeScale(1, 1, 1));
-        // Beim Aufbauen wächst der Turm aus dem Boden, statt dazustehen.
-        breit = hoch = liegt(seit) ? 0 : 0.4 + 0.6 * hoeher;
-        if (!liegt(seit)) umgefallen!.matrix.makeScale(0, 0, 0);
-      }
-    }
-    bone.matrix.copy(lage(k.x, y, k.z, um, kippt, rollt)).multiply(this.m.makeScale(breit, hoch, breit));
+  private stelle({ k, mass, wo, szene: s, teile, seit, tritt, bebt: seitBeben, kraft, noten }: Stueck): boolean {
+    let neu = false;
+    const setze = (b: Bone, lage: Matrix4): void => { const war = istWeg(b); b.matrix.multiplyMatrices(wo, lage); if (istWeg(b) !== war) neu = true; };
+    teile.forEach((b, i) => setze(b, seit < Infinity ? s.lege(seit, i, tritt) : seitBeben < Infinity && i >= STARR[k.art] ? bebt(s.ruhe[i]!, seitBeben, i, kraft, k.art === 'glocke' ? 0 : 0.13) : s.ruhe[i]!));
+    noten?.bones.forEach((b, i) => { const satz = i >> 1; setze(b, note(noten.seit[satz]!, i, noten.tritte[satz]!, mass)); });
+    return neu;
   }
 }
-const liegt = (seit: number): boolean => seit < DOSEN_LIEGEN;

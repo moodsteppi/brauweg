@@ -16,6 +16,7 @@ import { KARTONWERTE } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { amBoden, FARBE, FLECK, lage, type Anstrich, type Bastler, type P2 } from '../../modelle/stil-haus';
 import { alsUmriss, kasten, kreis, NETZFARBEN, ROHRTIEFE, type Abteil, type Zufall } from './formen';
+import { lose, type Los } from './klappern';
 
 const R = Math.PI / 2, { x0, x1, z0, z1 } = KARTON, H = PAPPE.hoehe, DICK = PAPPE.dicke;
 /** Außen farbig bedruckt, innen nackte Pappe: So weiß man in jedem Bild, ob man drin ist. */
@@ -119,11 +120,15 @@ function leiter({ k, fest, wand: hoch }: Abteil): void {
   const holz: Anstrich = { farbe: '#f3cf5b', muster: 'stift', linie: 1.6 }, kopf: Anstrich = { farbe: FARBE.terrakotta, muster: 'papier', linie: 1 }, abstand = H / KARTONWERTE.sprossen;
   const holme = (u: number, o: number): void => { for (const s of [-1, 1]) k.bei(lage(s * LEITERBREIT, u, LEITERWEIT), () => k.quader(0.12, o - u, 0.1, holz)); };
   const sprossen = (u: number, o: number): void => { for (let i = 1; i < KARTONWERTE.sprossen; i++) { const y = i * abstand; if (y >= u && y < o) k.bei(lage(0, y - 0.05, LEITERWEIT + 0.05), () => k.quader(2 * LEITERBREIT + 0.26, 0.1, 0.1, holz)); } };
+  // Sie lehnt nur daran: Wer hinaufklettert, lässt sie klappern.
+  const los: Los = { art: 'lehnt', ort: { x: KARTON.x0 + LEITERWEIT, y: 0, z: LEITER.a.z }, dreh: Math.PI / 2, weit: 0.7, hoch: H + 0.6 };
   k.bei(WEST.m, () => k.bei(lage(WEST.stelle(LEITER.a), 0, 0), () => {
-    k.an(fest, () => { holme(0, KARTONSCHNITT); sprossen(0, KARTONSCHNITT); });
-    k.an(hoch, () => {
+    lose(k, fest, los, () => { holme(0, KARTONSCHNITT); sprossen(0, KARTONSCHNITT); });
+    lose(k, hoch, los, () => {
       holme(KARTONSCHNITT, H + 0.35); sprossen(KARTONSCHNITT, H);
       for (const s of [-1, 1]) k.bei(lage(s * LEITERBREIT, H + 0.35, LEITERWEIT), () => k.quader(0.18, 0.2, 0.16, kopf));
+    });
+    k.an(hoch, () => {
       // Eine Uhr mit Pfeil nach oben, mit Wachsmalstift an die Pappe gemalt: Hier geht es hinauf, aber es dauert.
       k.bei(lage(0.76, 2.05, 0.014), () => { k.bogen(0, 0, 0.21, '#a8611f', 6); k.zug([[0, 0.13], [0, 0], [0.1, -0.04]], '#a8611f', 5); });
       k.bei(lage(0.76, 2.72, 0.014), () => { k.zug([[0, -0.32], [0, 0.28]], '#a8611f', 7); k.zug([[-0.18, 0.08], [0, 0.3], [0.18, 0.08]], '#a8611f', 7); });

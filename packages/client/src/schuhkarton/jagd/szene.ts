@@ -17,7 +17,7 @@ import { AUSSENWAND, drinnen, GARTENTUEREN } from '@brauweg/schuhkarton-kern/jag
 import { wellenankunft, wellenweite } from '@brauweg/schuhkarton-kern/jagd/horchen';
 import { imRohr } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import { tunnelBei, untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
-import type { AlienSicht, EreignisSicht, Flaeche, MenschId, Punkt, Punkt3, Rolle, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { AlienSicht, DurchgangArt, EreignisSicht, Flaeche, MenschId, Punkt, Punkt3, Rolle, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { ALIEN, HORCHEN, lichtWeite, SCHLAG, STREICH } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { mische } from '../abgleich';
@@ -85,6 +85,11 @@ const BEBEN = {
   // Die kleine Welle des Horchens klopft nur an; die große spürt man, wenn sie unter einem durchläuft.
   klopf: { kraft: 0.3, nah: 4, weit: 26 }, klopfSelbst: 0.12, welle: 0.6, welleUnten: 0.9,
 } as const;
+/** So weit (Meter) und so kräftig (1: der Faustschlag) klappert dabei, was im Haus lose steht und hängt. */
+const KLIRRT = {
+  schlag: { weit: 14, kraft: 1.15 }, ding: { weit: 7, kraft: 0.55 }, klopf: { weit: 34, kraft: 0.75 }, panne: { weit: 6, kraft: 1 }, schritt: { weit: 8, kraft: 0.3 },
+} as const;
+const LOECHRIG: ReadonlySet<DurchgangArt | undefined> = new Set<DurchgangArt>(['bodenloch', 'wandloch', 'rohrloch']);
 /** Im Augenblick des Einschlags steht alles, was nur Zierde ist, so lange fast still; Orte und Regeln laufen weiter. */
 const STEHT = 0.06;
 /** Um so viel heller wird es beim Einschlag, und so schnell vergeht das. */
@@ -378,7 +383,15 @@ export class Szene {
     // In einem Rohr dröhnt die Wand: Der Ring liegt auf ihrer Schnittfläche, und aus dem Boden bricht nichts.
     if (e.art === 'echo' && this.ringe) this.echos.push({ x: e.x, y: imRohr(e.y) ? SCHNITT : Math.max(0, e.y), z: e.z, seit: 0, mensch: e.mensch, unten: e.unten && !imRohr(e.y), staubt: 0 });
     if (e.art === 'schlag' || e.art === 'dingHin') this.wartet.push(e);
-    if (e.art === 'krach') this.vorrat.haus.krach(e.stelle);
+    if (e.art === 'krach') this.vorrat.haus.krach(e.stelle, e);
+    if (e.art === 'durchgang') {
+      this.vorrat.haus.durch(e.durchgang);
+      // An einem bloßen Loch hängt nichts, was schwingen könnte.
+      if (LOECHRIG.has(DURCHGAENGE[e.durchgang]?.art)) this.vorrat.wirkung.staub(e, 0.3);
+    }
+    // Womit es Ärger gibt, das klappert auch.
+    if (e.art === 'panne') this.vorrat.haus.beben(STATIONEN[e.spiel], KLIRRT.panne.weit, KLIRRT.panne.kraft);
+    if (e.art === 'fehlgriff' && e.ranken) this.vorrat.wirkung.geraschel(e, 'busch');
   }
 
   entsorgen(): void {
@@ -655,11 +668,12 @@ export class Szene {
     if (this.wartet.length === 0) return;
     const jetzt = this.wartet.filter((e) => e.um <= zeit);
     this.wartet = this.wartet.filter((e) => e.um > zeit);
-    const { wirkung, dinge } = this.vorrat;
+    const { wirkung, dinge, haus } = this.vorrat;
     for (const e of jetzt) {
       if (e.art === 'schlag') {
         wirkung.einschlag({ ort: e, umkreis: SCHLAG.umkreis, bruch: e.dinge.map((nr) => DINGE[nr]!.art) });
         dinge.huepfe(e, SCHLAG.umkreis);
+        haus.beben(e, KLIRRT.schlag.weit, KLIRRT.schlag.kraft);
         this.bebe(e, BEBEN.schlag, BEBEN.schlagSelbst);
         const nah = this.v.rolle === 'alien' ? 0.7 : ausDerFerne(this.weitWeg(e), 3, 18);
         this.blitz = this.sanft ? 0 : nah;
@@ -667,6 +681,7 @@ export class Szene {
       } else if (e.art === 'dingHin') {
         const { b, t } = DINGMASS[DINGE[e.ding]!.art], schwer = Math.min(1, (b * t) / 3);
         wirkung.staub(e, 0.4 + 0.6 * schwer);
+        haus.beben(e, KLIRRT.ding.weit, KLIRRT.ding.kraft * (0.4 + 0.6 * schwer));
         this.bebe(e, { ...BEBEN.ding, kraft: BEBEN.ding.kraft * (0.4 + 0.6 * schwer) }, BEBEN.dingSelbst * schwer);
       }
     }
@@ -685,6 +700,7 @@ export class Szene {
     this.bebe(ort, { ...BEBEN.schritt, kraft: BEBEN.schritt.kraft * (0.55 + 0.45 * staerke) }, BEBEN.schrittSelbst * staerke);
     // Seine eigenen Füße sieht es nicht; Staub aus dem Nichts verstünde niemand.
     if (this.v.rolle === 'mensch' && this.weitWeg(ort) < 24) this.vorrat.wirkung.staub(ort, Math.min(1, staerke));
+    this.vorrat.haus.beben(ort, KLIRRT.schritt.weit, KLIRRT.schritt.kraft * staerke);
     this.v.beiAlienschritt?.(ort, staerke);
   }
 
@@ -882,7 +898,7 @@ export class Szene {
   private klopfe(ort: Punkt3, stark: boolean): void {
     this.bebe(ort, stark ? BEBEN.ding : BEBEN.klopf, stark ? BEBEN.dingSelbst : BEBEN.klopfSelbst);
     this.vorrat.wirkung.staub(ort, stark ? 0.8 : 0.2);
-    if (stark) this.vorrat.dinge.huepfe(ort, HORCHEN.weite);
+    if (stark) { this.vorrat.dinge.huepfe(ort, HORCHEN.weite); this.vorrat.haus.beben(ort, KLIRRT.klopf.weit, KLIRRT.klopf.kraft); }
   }
   /** Ringe über allem: wen es gehört hat, wohin es zielt und wen es gleich hätte. */
   private stelleZeichen(b: Ablaufbild, dt: number): void {

@@ -11,6 +11,7 @@ import { HOCHPLATTEN, INNEN, MAUER, type Moebel, type MoebelArt } from '@brauweg
 
 import { amBoden, FARBE, FLECK, lage, type Anstrich, type Bastler, type P2 } from '../../modelle/stil-haus';
 import { abteilBei, HOLZ, kasten, kreis, rundeck, type Haus } from './formen';
+import { lose } from './klappern';
 
 const R = Math.PI / 2;
 /** Bis hierher reicht kein Kopf. Tiefer ist jedes Möbel eine geschlossene Wand. */
@@ -141,13 +142,13 @@ export const RIESENBAU: Partial<Record<MoebelArt, Bau>> = {
     vor(k, b / 2, R, () => { for (const z of [-1, 0, 1]) k.bei(lage((z * t) / 3.2, h - 1.25, 0.01), () => k.zug(kasten(2.6, 1.7), FARBE.holzTief, 2.4, 0.004, true)); });
   },
 
-  nachttisch(k, { b, t, y: h }, ecken, oben) {
+  nachttisch(k, { x, z, b, t, y: h }, ecken, oben) {
     const holz: Anstrich = { farbe: '#e4a57f', muster: 'tischholz', linie: 1.4 };
     k.quader(b - 0.1, h - 0.3, t - 0.1, holz);
     k.bei(lage(0, h - 0.3, 0), () => k.quader(b, 0.3, t, { ...holz, farbe: '#b9704d' }));
     vor(k, b / 2 - 0.05, R, () => { front(k, 0, 0.3, t - 0.5, 1.3, { ...holz, farbe: '#eeb893', linie: 1.2 }, 'knopf'); front(k, 0, 1.7, t - 0.5, 1.25, { ...holz, farbe: '#eeb893', linie: 1.2 }, 'knopf'); });
     // Der Schirm hängt über den Köpfen, der Fuß darunter ist ein eigenes Möbel (leuchte).
-    k.an(oben, () => k.bei(lage(-0.6, h, -0.6), () => k.drehkoerper([[0, 1.9], [1.3, 1.9], [0.8, 3.5], [0, 3.5]], ecken, { farbe: FARBE.lampe, muster: 'stoff', gross: 3, licht: [0.3, 0.6] })));
+    lose(k, oben, { art: 'schirm', ort: { x: x - 0.6, y: h + 1.9, z: z - 0.6 }, weit: 1.3, hoch: 1.7 }, () => k.bei(lage(-0.6, h, -0.6), () => k.drehkoerper([[0, 1.9], [1.3, 1.9], [0.8, 3.5], [0, 3.5]], ecken, { farbe: FARBE.lampe, muster: 'stoff', gross: 3, licht: [0.3, 0.6] })));
   },
 
   /** Er steht offen. Das Gemüsefach unten ist zu, die Fächer fangen über den Köpfen an, und die Tür hängt noch höher. */
@@ -240,10 +241,10 @@ export const RIESENBAU: Partial<Record<MoebelArt, Bau>> = {
     for (let i = 0; i < 12; i++) if (i !== 2 && i !== 3) k.bei(lage(((i % 6) - 2.5) * (b - 2 * d) / 6, 0.2 + d + Math.floor(i / 6) * (d + fach), t / 2 - 1.42, -R), () => stehschuh(k, toene[(Math.floor((i % 6) / 2) + Math.floor(i / 6) * 3) % 6]!));
   },
 
-  lampenfuss(k, { b, y: h }, ecken, oben) {
+  lampenfuss(k, { x, z, b, y: h }, ecken, oben) {
     k.drehkoerper([[0, 0], [b / 2, 0], [b / 2, h * 0.6], [b / 2 - 0.2, h], [0, h]], ecken + 4, { farbe: FARBE.blaugrau, muster: 'stift', linie: 1.4 });
     k.bei(amBoden(0, 0.03, 0), () => k.fleck(FLECK.schein, 7, 6, '#ffb961', 0.2, 0.3));
-    k.an(oben, () => k.bei(lage(0, 7.4, 0), () => {
+    lose(k, oben, { art: 'schirm', ort: { x, y: 9.8, z }, weit: 3, hoch: 3 }, () => k.bei(lage(0, 7.4, 0), () => {
       k.drehkoerper([[3, 0], [1.7, 3.2], [0, 3.2]], ecken, { farbe: '#ffd08a', muster: 'karo', licht: [0.35, 0.8], linie: 1.4 });
       for (let i = 0; i < ecken; i++) { const w = (i / ecken) * 2 * Math.PI; k.linie([Math.cos(w) * 2.98, 0, Math.sin(w) * 2.98], [Math.cos(w) * 2.98, -0.5, Math.sin(w) * 2.98], 4, FARBE.terrakotta); }
       k.schlauch([[1, 0.4, 0], [1, -3.4, 0]], 0.04, 4, { farbe: FARBE.senf, linie: 0 });
