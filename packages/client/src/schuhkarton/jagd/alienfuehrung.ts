@@ -22,7 +22,7 @@ export interface Buehne {
 
 /** Vom Loslassen über dem Schuhkarton bis die Figur darin steht. */
 const EINWURF = 0.75;
-const FEST = /^(greifen|fehlgriff|wehen|schlagen)/;
+const FEST = /^(greifen|fehlgriff|wehen|werfen|schlagen)/;
 /** So schnell gleitet die gezeigte Hand ihrem Ort nach (m/s); etwas flinker als im Kern beim Zupacken, damit sie nie hinterherhinkt. */
 const HANDWEG = ALIEN.handTempo * ALIEN.sprint * 1.2;
 
@@ -111,7 +111,7 @@ export class Alienfuehrung {
       if (platz && buehne.figur(id)) {
         g.einwerfen({ x: platz.x, y: 0, z: platz.z }, { rand: PAPPE.hoehe });
         this.faellt.set(id, this.uhr + EINWURF);
-      } else g.abbrechen();
+      } else if (soll !== 'werfen') g.abbrechen();
     }
     switch (soll.split(':')[0]) {
       case 'heben': g.heben(HEBEHOEHE + DINGMASS[DINGE[a.haelt!.nr]!.art].h); break;
@@ -122,6 +122,7 @@ export class Alienfuehrung {
       }
       case 'mensch': { const f = buehne.figur(a.traegt!.id); if (f) { g.tragen(f); this.laune('triumphiert', 2.4); } else this.ist = 'frei'; break; }
       case 'greifen': g.greifen({ ...a.anlauf! }, { dauer: a.anlauf!.dauer, seit: Math.max(0, zeit - a.anlauf!.seit) }); break;
+      case 'werfen': g.werfen(a.wurf ?? { x: 0, z: -1 }); this.laune('triumphiert', 1.4); break;
       case 'fehlgriff': g.fehlgriff(p); this.laune('veraergert', 1.6); break;
       // Nach dem Aufschlag heißt sie nur noch `schlagen`: Die Geste von eben läuft dann weiter.
       case 'schlagen': {
@@ -143,5 +144,5 @@ export function gesteAus(a: AlienSicht): string {
   if (a.haelt) return `heben:${a.haelt.nr}`;
   if (a.anlauf) return `greifen:${a.anlauf.seit}`;
   if (a.schlag) return `schlagen:${a.schlag.seit}`;
-  return a.geste === 'fehlgriff' || a.geste === 'wehen' || a.geste === 'schlagen' ? a.geste : 'frei';
+  return a.geste === 'fehlgriff' || a.geste === 'wehen' || a.geste === 'werfen' || a.geste === 'schlagen' ? a.geste : 'frei';
 }

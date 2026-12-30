@@ -50,6 +50,7 @@ const BEISPIELE: { readonly [A in EreignisInhalt['art']]: readonly Extract<Ereig
     ...(['heben', 'wehen'] as const).flatMap(dinge).map(({ nr }) => ({ art: 'schlag' as const, dinge: [nr], ...o })),
   ],
   geworfen: [{ art: 'geworfen', mensch: 0, ...o }],
+  geschleudert: [{ art: 'geschleudert', mensch: 0, ...o }],
   panne: SPIELE.map((spiel) => ({ art: 'panne', spiel })),
   behoben: SPIELE.map((spiel) => ({ art: 'behoben', spiel })),
   alienGeht: [{ art: 'alienGeht' }],

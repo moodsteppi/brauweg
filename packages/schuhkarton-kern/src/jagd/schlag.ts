@@ -13,7 +13,7 @@ import { amHohenVorbei, dingFlaeche, freieSicht, imKarton, obersteFlaeche, unten
 import { handFrei, istUm, pause, stoert, zaehle } from './alien-hand.js';
 import { wirdGefuehrt } from './bewegung.js';
 import { istWeg } from './sicht.js';
-import type { Aktion, Kontext, Punkt, Punkt3, Rechteck, RegelteilFabrik, Teilsicht, Welt } from './typen.js';
+import type { Aktion, Kontext, Mensch, Punkt, Punkt3, Rechteck, RegelteilFabrik, Teilsicht, Welt } from './typen.js';
 import { wirfUm } from './welt.js';
 import { ALIEN, SCHLAG } from './werte.js';
 
@@ -31,6 +31,10 @@ function zertruemmere(welt: Welt, ort: Punkt3): number[] {
   return dinge;
 }
 
+/** Nicht im Karton, unter dem Boden, in einem Durchgang oder in der Hand. */
+export const laesstSichUmwerfen = (welt: Pick<Welt, 'zeit'>, f: Mensch): boolean =>
+  f.ort === 'haus' && !wirdGefuehrt(f) && !f.gang && !untenDrin(f.y) && !imKarton(f) && welt.zeit >= f.unangreifbarBis;
+
 function einschlag(k: Kontext, ort: Punkt3): void {
   const { welt } = k, dinge = zertruemmere(welt, ort);
   // Erst jetzt messen: Die Delle ist im Boden, nicht in der Luft, wo eben noch die Tischplatte war.
@@ -38,7 +42,7 @@ function einschlag(k: Kontext, ort: Punkt3): void {
   welt.krater.push({ x: ort.x, y, z: ort.z, um: welt.zeit });
   k.melde({ art: 'schlag', dinge, x: ort.x, y, z: ort.z });
   for (const f of welt.menschen) {
-    if (f.ort !== 'haus' || wirdGefuehrt(f) || f.gang || untenDrin(f.y) || imKarton(f) || welt.zeit < f.unangreifbarBis || !freieSicht(ort, f)) continue;
+    if (!laesstSichUmwerfen(welt, f) || !freieSicht(ort, f)) continue;
     const d = Math.hypot(f.x - ort.x, f.z - ort.z);
     if (d > SCHLAG.umkreis) continue;
     k.melde({ art: 'geworfen', mensch: f.id, x: f.x, y: f.y, z: f.z });

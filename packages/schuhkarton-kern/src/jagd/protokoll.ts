@@ -20,9 +20,10 @@ export { Sichtsender, sichtErgaenzen } from './sichtpost.js';
  * jedem Glas und Ziehen beim Klettern, 12 die Mehrheit entscheidet, 13 vom Riegel ablassen, 14 Klettern im Haus, Kästchen und Werkzeug auch oben,
  * 15 der Schuhkarton statt des kleinen Hauses und der Gläser, der Fangkreis, 16 die Leiter im Schuhkarton, und oben läuft man ohne
  * Knopf hinaus, Zappeln im Takt, 17 drei Farben für die Ausgänge, Werkzeug ansetzen und Schlösser knacken in beliebiger Reihenfolge,
- * 18 Ziehen im Takt auf der Leiter, 19 Zurücklaufen lässt beim Klettern los, und von einer Kante springt man hinunter.
+ * 18 Ziehen im Takt auf der Leiter, 19 Zurücklaufen lässt beim Klettern los, und von einer Kante springt man hinunter,
+ * 20 das Alien kann Menschen schleudern.
  */
-export const PROTOKOLL = 19;
+export const PROTOKOLL = 20;
 export const PFAD = '/ws/schuhkarton';
 /** Raumcode: ohne 0, 1, I, L, O und U, weil Codes vorgelesen und abgetippt werden. */
 export const CODE_ZEICHEN = '23456789ABCDEFGHJKMNPQRSTVWXYZ';
@@ -87,7 +88,7 @@ export const ERSETZT = 4002;
 
 const zahl = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
-const ALIEN_ARTEN: ReadonlySet<string> = new Set<AlienAktion['art']>(['hand', 'greifen', 'schlag', 'horchen', 'reparieren', 'aufhoeren', 'spiel']);
+const ALIEN_ARTEN: ReadonlySet<string> = new Set<AlienAktion['art']>(['hand', 'greifen', 'schlag', 'werfen', 'horchen', 'reparieren', 'aufhoeren', 'spiel']);
 export const rolleVon = (aktion: Aktion): Rolle => (ALIEN_ARTEN.has(aktion.art) ? 'alien' : 'mensch');
 
 const stelle = (v: unknown, anzahl: number): v is number => zahl(v) && Number.isInteger(v) && v >= 0 && v < anzahl;
@@ -163,6 +164,7 @@ export function leseAktion(roh: unknown): Aktion | null {
       if (!zahl(n.x) || !zahl(n.z)) return null;
       return { art: n.art, x: klemme(n.x, GRUND.x0, GRUND.x1), z: klemme(n.z, GRUND.z0, GRUND.z1) };
     case 'schlag': return { art: 'schlag' };
+    case 'werfen': return { art: 'werfen' };
     case 'horchen': return { art: 'horchen' };
     case 'aufhoeren': return { art: 'aufhoeren' };
     case 'reparieren': {

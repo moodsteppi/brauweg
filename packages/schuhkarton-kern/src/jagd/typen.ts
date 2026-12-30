@@ -339,8 +339,8 @@ export interface Mensch extends Lauffigur {
 // ---------------------------------------------------------------- Alien
 
 export type AlienGeste =
-  // `heben`: Es hält ein Ding hoch. `wehen`: Es hat eben etwas weggeweht. `schlagen`: Die Faust holt aus, saust herunter und liegt noch kurz da.
-  | 'ruhig' | 'greifen' | 'tragen' | 'heben' | 'wehen' | 'fehlgriff' | 'schlagen'
+  // `heben`: Es hält ein Ding hoch. `wehen`: Es hat eben etwas weggeweht. `schlagen`: Die Faust holt aus, saust herunter und liegt noch kurz da. `werfen`: Es hat eben einen Menschen geschleudert.
+  | 'ruhig' | 'greifen' | 'tragen' | 'heben' | 'wehen' | 'fehlgriff' | 'schlagen' | 'werfen'
   // Es repariert etwas und ist so lange nicht da.
   | PflichtStufe;
 
@@ -378,6 +378,8 @@ export interface Alien {
   horcht: Welle | null;
   fehlgriffBis: number;
   wehtBis: number;
+  /** Der letzte Wurf und seine Richtung (Länge 1). */
+  wurf: (Punkt & { seit: number }) | null;
   /** So lange liegt die Faust nach dem Schlag noch da. */
   schlagBis: number;
   /** Was im Haus gerade nicht geht. Stört nur das Alien und bleibt, bis es selbst hingeht. Schreibt pflicht.ts. */
@@ -558,6 +560,8 @@ export type AlienAktion =
   | { art: 'greifen'; x: number; z: number }
   /** Mit der Faust auf den Boden, dort, wo die Hand gerade ist. */
   | { art: 'schlag' }
+  /** Wen sie trägt, schleudert sie weg: auf den nächsten anderen, den sie sieht, sonst dorthin, wohin sie gerade will. */
+  | { art: 'werfen' }
   /** Auf den Boden klopfen und lauschen, wer sich verrät. Geht auch mit voller Hand. */
   | { art: 'horchen' }
   /** Hingehen und diese Panne beheben. */
@@ -630,7 +634,9 @@ export type EreignisInhalt =
   /** Die Faust holt aus, und sie schlägt ein. `dinge`: Das ging dabei kaputt. */
   | ({ art: 'schlagAnlauf'; dauer: number } & Punkt3)
   | ({ art: 'schlag'; dinge: number[] } & Punkt3)
-  /** Die Schockwelle wirft jemanden um. */
+  /** Das Alien schleudert ihn aus der Hand. Wen er dabei umreißt, sagt danach `geworfen`. */
+  | ({ art: 'geschleudert'; mensch: MenschId } & Punkt3)
+  /** Die Schockwelle oder jemand, der angeflogen kommt, wirft ihn um. */
   | ({ art: 'geworfen'; mensch: MenschId } & Punkt3)
   /** Ein Mensch hat selbst etwas angestellt; die `panne` dazu kommt gleich danach. `stelle`: ihre Nummer in STREICHE. */
   | ({ art: 'streich'; stelle: number; mensch: MenschId } & Punkt3)
@@ -672,6 +678,8 @@ export interface MenschSicht extends Punkt3 {
   blinkt: boolean;
   /** Nur für Menschen, beim Alien fehlt das Feld. */
   geheim?: { verdeckt: boolean };
+  /** Nur, solange er umgeworfen ist: So viele Sekunden noch, bis er wieder steht. */
+  liegt?: number;
 }
 
 /** Was beide Seiten über jeden Menschen wissen, auch wenn das Alien ihn gerade nicht sieht. */
@@ -721,6 +729,8 @@ export interface AlienSicht {
   anlauf: Alien['anlauf'];
   traegt: Alien['traegt'];
   haelt: Alien['haelt'];
+  /** Nur bei der Geste `werfen`: in welche Richtung. */
+  wurf?: Punkt;
   schlag: Alien['schlag'];
   /** Sieht jeder: Wer die Welle kommen sieht, hält still. */
   horcht: Welle | null;

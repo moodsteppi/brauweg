@@ -6,11 +6,11 @@ import type { Runde } from '../src/jagd/runde.js';
 import type { EreignisInhalt, EreignisSicht, Kontext, Mensch, Menschenzahl, MenschId } from '../src/jagd/typen.js';
 import { imGarten, loesen, versetze } from '../src/jagd/welt.js';
 import { zappeltakt } from '../src/jagd/tun.js';
-import { ALIEN, DT, GARTENWERTE, JE_ZAHL, KARTONWERTE, KNACKEN, MENSCH, RUNDE, TAKT, TRAGEN } from '../src/jagd/werte.js';
+import { ALIEN, DT, GARTENWERTE, JE_ZAHL, KARTONWERTE, KNACKEN, MENSCH, RUNDE, SCHLAG, TAKT, TRAGEN, WURF } from '../src/jagd/werte.js';
 import { TITEL, type Auszeichnung } from '../src/jagd/wertung.js';
 import { zufallAus } from '../src/zufall.js';
 import { knackzug, neueKnackhand } from '../src/jagd/bots/knacker.js';
-import { GEUEBT, IM_KARTON, greife, handUeber, knackSicht, knackeBis, raeumeAus, ruesteAus, rundeMitAlien, takte } from './jagd-hilfe.js';
+import { GEUEBT, IM_KARTON, gemeldet, greife, handUeber, knackSicht, knackeBis, raeumeAus, ruesteAus, rundeMitAlien, takte } from './jagd-hilfe.js';
 
 // ---------------------------------------------------------------- Handgriffe
 // Die Tests stellen die Hand selbst hin und packen nach dem Vertrag von alien-hand.ts zu. Sie steht dabei immer dort, wohin
@@ -248,6 +248,60 @@ beide('losgelassen über Wand, Möbel, Pappe oder draußen: Man landet frei im H
 });
 
 // ---------------------------------------------------------------- Schuhkarton (mehr davon in jagd-karton.test.ts)
+
+/** Gepackt und lange genug gehalten, um zu werfen. */
+function haelt(menschen: Menschenzahl = 2): { r: Runde; f: Mensch; g: Mensch } {
+  const r = runde(menschen), f = mensch(r, 0);
+  versetze(f, FELD); packe(r, 0); takte(r, sekunden(WURF.fruehestens) + 1);
+  return { r, f, g: mensch(r, 1) };
+}
+const wirf = (r: Runde): boolean => r.handeln(r.welt.alien.sitz, { art: 'werfen' });
+
+beide('geschleudert fliegt er auf den Nächsten zu und reißt ihn um; beide liegen, er selbst länger, und danach laufen beide wieder', () => {
+  const { r, f, g } = haelt(), { hand } = r.welt.alien;
+  versetze(g, { x: hand.x - 6, y: 0, z: hand.z + 2 });
+  assert.ok(wirf(r));
+  assert.deepEqual([r.welt.alien.traegt, f.zustand], [null, 'geworfen']);
+  let trifft = 0, gLag = 0, fLag = 0;
+  for (let i = 0; i < sekunden(WURF.liegen + 0.5); i++) {
+    r.schritt();
+    if (g.zustand === 'geworfen') { gLag += DT; trifft ||= r.welt.zeit; }
+    if (f.zustand === 'geworfen') fLag += DT;
+  }
+  assert.ok(trifft > 0, 'er flog an ihm vorbei');
+  assert.deepEqual([gemeldet(r, 'geschleudert').map((e) => e.mensch), gemeldet(r, 'geworfen').map((e) => e.mensch)], [[0], [1]]);
+  assert.ok(Math.abs(fLag - WURF.liegen) < 0.15 && Math.abs(gLag - SCHLAG.liegen) < 0.15, `${fLag} und ${gLag}`);
+  assert.deepEqual([f.zustand, g.zustand], ['steht', 'steht']);
+});
+
+beide('ohne Ziel fliegt er dorthin, wohin die Hand will, landet frei im Haus und ist dort sofort wieder zu packen', () => {
+  const { r, f, g } = haelt();
+  versetze(g, { x: 5, y: 0, z: 40 });
+  const { hand, handZiel } = r.welt.alien; Object.assign(handZiel, { x: hand.x - 8, z: hand.z });
+  const { x } = hand;
+  assert.ok(wirf(r));
+  bis(r, () => f.amBoden && Math.hypot(f.vx, f.vz) < 0.1);
+  assert.ok(x - f.x > 5 && x - f.x < 14, `${x - f.x} m weit`);
+  assert.ok(istFrei(f.x, f.y, f.z, kontext(r).fest)); assert.equal(f.zustand, 'geworfen'); assert.ok(r.welt.zeit >= f.unangreifbarBis);
+});
+
+beide('gleich nach dem Zupacken, mit leerer Hand oder mit einem Ding darin wirft es nicht', () => {
+  const r = runde(), f = mensch(r, 0);
+  assert.equal(wirf(r), false);
+  versetze(f, FELD); packe(r, 0); r.schritt();
+  assert.equal(wirf(r), false);
+  assert.equal(f.zustand, 'zappelt');
+});
+
+beide('wer nach einem Wurf gleich wieder gepackt wird, zappelt weiter, wo er war; später fängt er von vorn an', () => {
+  for (const [warten, stand] of [[1, 2], [WURF.merkt + 1, 0]] as const) {
+    const { r, f } = haelt(1);
+    f.zappeln = 2 / TRAGEN.treffer;
+    assert.ok(wirf(r));
+    takte(r, sekunden(warten)); versetze(f, FELD); packe(r, 0); r.schritt();
+    assert.equal(f.zappeln, stand / TRAGEN.treffer, `nach ${warten} s`);
+  }
+});
 
 beide('steckt das Alien jemanden hinein, klebt es den Weg zu, und ein anderer gilt; sitzt noch jemand darin, bleibt er', () => {
   const r = runde(3);

@@ -13,7 +13,7 @@ import type { Alien, HandAngaben, Punkt } from '../alien';
 import type { Handform } from './arm';
 import { klemme, mische, stufe } from './netz';
 
-export type Jagdgeste = 'greifen' | 'tragen' | 'heben' | 'wehen' | 'fehlgriff' | 'schlagen';
+export type Jagdgeste = 'greifen' | 'tragen' | 'heben' | 'wehen' | 'fehlgriff' | 'werfen' | 'schlagen';
 
 export interface Zeitangaben {
   /** So lange dauert der Abschnitt bis zum Ereignis, Sekunden. */
@@ -39,6 +39,8 @@ export interface Jagdgesten {
   heben(hoehe: number): void;
   /** Wischt mit der flachen Hand über `p` hinweg in Richtung `nach`; dabei geht eine Druckwelle los. */
   wehen(p: Punkt, nach: { x: number; z: number }, a?: Zeitangaben): void;
+  /** Losgelassen ist schon: Die Hand schwingt noch in diese Richtung aus, und die Finger springen auf. */
+  werfen(nach: { x: number; z: number }, a?: Zeitangaben): void;
   /** Ausholen, und genau nach `dauer` kracht die Faust auf `p`; sie bleibt kurz liegen. `umkreis`: So weit wächst vorher ihr Schatten. */
   schlagen(p: Punkt, a: Zeitangaben & { dauer: number; umkreis: number; beiAufschlag?: () => void }): void;
   /** Alles beenden, Gehaltenes loslassen, den Arm hängen lassen. */
@@ -255,6 +257,21 @@ export function baueJagdgesten(alien: Pick<Alien, 'hand' | 'halten' | 'welle'>, 
           flaeche.set(p.x, p.y, p.z);
           ort.set(p.x + x * mische(-1.2, 2.2, s), mische(p.y + 1.1, schwebt(p.y), hoch), p.z + z * mische(-1.2, 2.2, s));
           zeige(0, 'flach', { tempo: 24 });
+          return t < dauer;
+        },
+      }, seit);
+    },
+
+    werfen(nach, { dauer = 0.45, seit } = {}) {
+      lasse();
+      const von = ort.clone(), l = Math.hypot(nach.x, nach.z) || 1, x = nach.x / l, z = nach.z / l;
+      starte({
+        name: 'werfen', t: 0,
+        bild(t) {
+          // Weit hinaus und dabei hinauf, dann sinkt sie von selbst zurück.
+          const s = stufe(0, dauer * 0.35, t) * (1 - 0.5 * stufe(dauer * 0.5, dauer, t)), weit = 2.8 * s;
+          ort.set(von.x + x * weit, Math.min(HOECHSTENS, von.y + 1.1 * s), von.z + z * weit);
+          zeige(1 - stufe(0, 0.08, t), s > 0.6 ? 'flach' : 'greifen', { tempo: 36 });
           return t < dauer;
         },
       }, seit);

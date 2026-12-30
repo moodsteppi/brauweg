@@ -227,6 +227,10 @@ danach 1,5 s laut, eine Schallwelle fände einen also auch im Stehen.
 - **Faustschlag.** Nach 0,45 s Ausholen kracht die Faust dort auf den Boden, wo die Hand ist. Die Welle wirft alle im Umkreis von 5,5 m
   um, auch wer im Versteck sitzt, aber nicht durch Mauern. Wer liegt, liegt gut eine Sekunde; die Hand greift schon nach 0,4 s wieder.
   Der nächste Schlag geht erst nach 9 s.
+- **Werfen.** Trägt die Hand jemanden, heißt der Schlag-Knopf „Werfen“ (`WURF`): Er fliegt auf den nächsten anderen zu, den das Alien im
+  Umkreis von 9 m sieht, sonst dorthin, wohin die Hand gerade will. Er liegt 2,8 s ab dem Abwurf; wen er im Flug streift, liegt so lange wie
+  nach dem Faustschlag. So hält es am Ausgang mehrere zugleich auf. Dafür ist die Hand leer, und wer nicht gleich wieder gepackt wird, ist frei.
+  Packt es ihn binnen 8 s wieder, zählt sein Zappeln weiter. Der Computergegner wirft nur nach jemandem, der schon durch den Garten rennt.
 - **Zerstörung.** Was die Faust direkt trifft (bis 1,1 m daneben), geht kaputt und bleibt es bis zum Ende der Runde: jedes Ding, in dem man sich verstecken kann. Im Boden bleibt eine Delle mit Rissen.
   Möbel und Schuhkarton halten.
 - **Die Hand** schafft 10,4 m/s, gut doppelt so viel wie ein Mensch. Schneller (bis 28.12.2026 waren es 13) war sie in einem Zimmer überall zugleich.
@@ -565,7 +569,7 @@ Grenze ist der Sinn der Anzeige. Alles gilt hochkant wie quer, auch die Minispie
 | Alien führt die Hand, mit **Finger** oder Maus (voreingestellt) | Finger ziehen, die Hand liegt genau darunter und ist durchsichtig | Maus |
 | … mit **Stick** oder Tasten | linker Daumen schiebt sie, wie ein Mensch läuft; getippt wird, wie sonst auch, irgendwo | WASD oder Pfeile, Umschalt für langsam; geklickt wird wie sonst |
 | Alien greift, hebt, weht weg, stellt ab | dorthin tippen, oder großer Knopf (greift dort, wo die Hand ist) | linke Maustaste oder E |
-| Alien haut auf den Boden | Knopf „Schlag“, die Hand bleibt dabei unter dem anderen Finger | rechte Maustaste oder Leertaste |
+| Alien haut auf den Boden, mit jemandem in der Hand wirft es ihn | Knopf „Schlag“ oder „Werfen“, die Hand bleibt dabei unter dem anderen Finger | rechte Maustaste oder Leertaste |
 | Alien horcht | Knopf „Horchen“ | Q |
 | Alien repariert | hinlaufen, dann großer Knopf | hinlaufen, dann E |
 | Alien sieht das ganze Haus | kleiner Knopf oder, wenn der Finger führt, zwei Finger zusammen | 1 oder Mausrad |

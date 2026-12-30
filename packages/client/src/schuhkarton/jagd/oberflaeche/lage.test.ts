@@ -250,7 +250,13 @@ describe('Der eine Hinweis', () => {
     expect(lage(u).hinweis!.text).toBe('frei');
   });
   it('dem Alien sagt er beim Tragen, wohin damit; beim Reparieren gehört der Schirm dem Minispiel', () => {
-    expect(lage(bildsicht('alienTraegt')).hinweis!.text).toBe('inKarton');
+    const s = bildsicht('alienTraegt');
+    expect(lage(s).hinweis!.text).toBe('inKarton');
+    // Rennt neben der vollen Hand noch einer durch den Garten, geht das vor; liegt er schon, nicht mehr.
+    const flieht = s.menschen.find((m) => m.id !== s.alien.traegt!.id) ?? (s.menschen.push({ ...structuredClone(s.menschen[0]!), id: 1 }), s.menschen.at(-1)!);
+    Object.assign(s.alien.hand, { x: 30, z: -4 }); Object.assign(flieht, { x: 33, y: 0, z: -4, zustand: 'laeuft', blinkt: false, gang: null });
+    expect(lage(s).hinweis!.text).toBe('wirf');
+    flieht.zustand = 'geworfen'; expect(lage(s).hinweis!.text).toBe('inKarton');
     expect(lage(bildsicht('alienHaelt')).hinweis!.text).toBe('abstellen');
     for (const name of ['alienGeht', 'alienWeg', 'alienZurueck'] as const) expect(lage(bildsicht(name)).hinweis).toBeNull();
   });

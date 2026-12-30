@@ -169,6 +169,14 @@ describe('Greifen und schlagen', () => {
     for (const b of s.bilder) expect(Math.hypot(b.hand!.x - alien.hand.x, b.hand!.z - alien.hand.z)).toBeLessThan(0.3);
     expect(s.gesendet.filter((a) => a.art === 'schlag')).toHaveLength(1);
   });
+  it('wen sie trägt, wirft derselbe Druck weg, und die Hand läuft dabei weiter dem Finger nach', () => {
+    const s = imWohnzimmer(), { alien, menschen } = s.r.welt, m = menschen[0]!;
+    stell(s, alien.hand); m.zustand = 'zappelt'; alien.traegt = { id: m.id, seit: s.r.welt.zeit - 1 };
+    s.takt(); s.takt();
+    s.a.fuehre({ x: 16, z: 40 }); s.a.schlage(); s.takt(); s.takt();
+    expect(s.gesendet.filter((a) => a.art === 'werfen' || a.art === 'schlag')).toEqual([{ art: 'werfen' }]);
+    expect([alien.traegt, m.zustand]).toEqual([null, 'geworfen']);
+  });
 });
 
 describe('Eingaben', () => {

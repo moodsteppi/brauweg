@@ -134,6 +134,7 @@ export default {
   'schuhkarton.jagd.greifen': 'Grab',
   'schuhkarton.jagd.abstellen': 'Put down',
   'schuhkarton.jagd.schlag': 'Smash',
+  'schuhkarton.jagd.werfen': 'Throw',
   'schuhkarton.jagd.horchen': 'Listen',
   'schuhkarton.jagd.reparieren': 'Fix it',
   'schuhkarton.jagd.panne.dunkel': 'Light is out',
@@ -168,6 +169,7 @@ export default {
   'schuhkarton.jagd.hinweis.kreisAlien': 'You catch anyone in the circle who isn’t hiding.',
   'schuhkarton.jagd.hinweis.reisstSichLos': 'They’re wriggling free! Quick, into the shoebox!',
   'schuhkarton.jagd.hinweis.inKarton': 'Into the shoebox! Tap on it.',
+  'schuhkarton.jagd.hinweis.wirf': 'Another one’s running! Throw!',
   'schuhkarton.jagd.hinweis.abstellen': 'Tap where you want to put it down.',
   'schuhkarton.jagd.hinweis.endspurtAlien': 'Final sprint! Keep them in.',
 

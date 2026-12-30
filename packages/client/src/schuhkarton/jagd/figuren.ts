@@ -88,7 +88,7 @@ export class Figuren {
 
       // Das Knacken kennt nur der Server; die Vorhersage steht dabei bloß still.
       const zustand = l !== m && l.zustand === 'steht' && m.zustand === 'knackt' ? m.zustand : l.zustand;
-      const { name, tempo } = haltungAus({ zustand, tempo: l.tempo, amBoden: l.amBoden, hoch: hochVon(l), rest: SCHLAG.liegen - (f.geworfen ?? 0), schlupf: l.schlupf });
+      const { name, tempo } = haltungAus({ zustand, tempo: l.tempo, amBoden: l.amBoden, hoch: hochVon(l), rest: l.liegt ?? SCHLAG.liegen - (f.geworfen ?? 0), schlupf: l.schlupf });
       f.modell.zustand(name, tempo);
       f.modell.unangreifbar(m.blinkt);
       f.modell.aktualisieren(dt);

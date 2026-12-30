@@ -21,7 +21,7 @@ import type {
 } from './typen.js';
 import { fliegeOrt } from './spiele/fliege.js';
 import { hastJetzt } from './spiele/suppe.js';
-import { ALIEN, SPIEL, STOERT, lichtWeite } from './werte.js';
+import { ALIEN, SPIEL, STOERT, WURF, lichtWeite } from './werte.js';
 
 /** alle · nur das Alien · nur die Menschen · alle, das Alien aber nur, wenn es die Stelle in diesem Augenblick sah. */
 type Empfaenger = 'alle' | 'alien' | 'menschen' | 'werSieht';
@@ -29,7 +29,7 @@ export const EREIGNIS_FUER: Record<EreignisInhalt['art'], Empfaenger> = {
   sprung: 'werSieht', landung: 'werSieht', schlupf: 'werSieht', durchgang: 'werSieht', angesetzt: 'werSieht', ausgangOffen: 'werSieht', entdeckt: 'menschen', werkzeugGesehen: 'menschen', werkzeug: 'werSieht', horchen: 'alle', echo: 'alle', ausbruch: 'alle', scheppern: 'alien', krach: 'werSieht', laerm: 'alien',
   griffAnlauf: 'alle', fehlgriff: 'alle', gegriffen: 'alle', entwischt: 'alle', imKarton: 'alle', behalten: 'alle',
   knackZug: 'werSieht', riegel: 'werSieht', schluessel: 'werSieht', bekleckst: 'werSieht', dingHoch: 'alle', dingHin: 'alle', dingWeg: 'alle', entkommen: 'alle', endspurt: 'alle', ende: 'alle',
-  schlagAnlauf: 'alle', schlag: 'alle', geworfen: 'alle', streich: 'werSieht', panne: 'alle', behoben: 'alle', alienGeht: 'alle', alienKommt: 'alle', alienDa: 'alle', spielZug: 'alien', spielFertig: 'alien',
+  schlagAnlauf: 'alle', schlag: 'alle', geworfen: 'alle', geschleudert: 'alle', streich: 'werSieht', panne: 'alle', behoben: 'alle', alienGeht: 'alle', alienKommt: 'alle', alienDa: 'alle', spielZug: 'alien', spielFertig: 'alien',
 };
 /** Nur das erreicht das Alien, solange es weg ist. Ein neues Ereignis bleibt bis zu seiner Rückkehr ungesagt und verfällt. */
 const AUCH_WEG: ReadonlySet<EreignisInhalt['art']> = new Set<EreignisInhalt['art']>([
@@ -58,6 +58,7 @@ function menschSicht(welt: Welt, f: Mensch, alien: boolean): MenschSicht {
     gang: f.gang?.nr ?? null, schlupf: f.schlupf && { ding: f.schlupf.ding, raus: f.schlupf.raus }, zappeln: r3(f.zappeln), blinkt: welt.zeit < f.unangreifbarBis,
   };
   if (!alien) sicht.geheim = { verdeckt: f.verdeckt };
+  if (f.zustand === 'geworfen') sicht.liegt = r3(f.liegt);
   return sicht;
 }
 
@@ -71,6 +72,7 @@ function gesteVon(welt: Welt): AlienGeste {
   if (a.haelt) return 'heben';
   if (a.schlag || welt.zeit < a.schlagBis) return 'schlagen';
   if (a.anlauf) return 'greifen';
+  if (a.wurf && welt.zeit < a.wurf.seit + WURF.geste) return 'werfen';
   if (welt.zeit < a.wehtBis) return 'wehen';
   if (welt.zeit < a.fehlgriffBis) return 'fehlgriff';
   return 'ruhig';
@@ -131,6 +133,7 @@ function alienSicht(welt: Welt, alien: boolean): AlienSicht {
     schlag: a.schlag && { ...p3(a.schlag), seit: r3(a.schlag.seit), dauer: a.schlag.dauer }, horcht: a.horcht && { x: r3(a.horcht.x), z: r3(a.horcht.z), seit: r3(a.horcht.seit) }, pannen, pflicht,
   };
   if (alien) sicht.eigen = eigen;
+  if (sicht.geste === 'werfen') sicht.wurf = { x: r3(a.wurf!.x), z: r3(a.wurf!.z) };
   return sicht;
 }
 

@@ -12,7 +12,7 @@ import { t } from '../../../i18n';
 import { beimDruck } from '../../oberflaeche/druck';
 import { fuehle } from '../../oberflaeche/fuehlbar';
 import type { Zug } from '../vorhersage';
-import { Abstellbild, Faustbild, Handbild, Hausbild, Horchbild, Pannenbild, Springbild, TatBild, Werkzeugbild } from './Bilder';
+import { Abstellbild, Faustbild, Handbild, Hausbild, Horchbild, Pannenbild, Springbild, TatBild, Werkzeugbild, Wurfbild } from './Bilder';
 import { farbstil } from './farbstil';
 import type { AlienLage, MenschLage } from './lage';
 import { tatName } from './texte';
@@ -106,7 +106,7 @@ export function MenschKnoepfe({ mensch: { tat, frei }, zug, onDruck }: { mensch:
 
 /** Ein Knopf mit Pause. Er bleibt drückbar, auch wenn gerade nichts geht: Ein gesperrter ließe den Finger auf das Haus dahinter durch. */
 function Pausenknopf({ art, taste, stand, aus, schuld, bild, onDruck }: {
-  art: 'schlag' | 'horchen'; taste: string; stand: number | null; aus: boolean; /** Diese Panne ist schuld, dass gar nichts geht. */ schuld: SpielArt | null; bild: ReactNode; onDruck: () => void;
+  art: 'schlag' | 'werfen' | 'horchen'; taste: string; stand: number | null; aus: boolean; /** Diese Panne ist schuld, dass gar nichts geht. */ schuld: SpielArt | null; bild: ReactNode; onDruck: () => void;
 }): ReactNode {
   return (
     <button type="button" className={`skj-pause skj-${art}`} aria-disabled={aus || schuld !== null || stand !== null} {...beimDruck(onDruck)}>
@@ -117,7 +117,7 @@ function Pausenknopf({ art, taste, stand, aus, schuld, bild, onDruck }: {
 }
 
 export function AlienKnoepfe({ alien: { uebersicht, voll, zappelt = null, davor, faust, faustlos, horchen, taub }, onGreifen, onSchlag, onHorchen, onUebersicht }: {
-  alien: Partial<Pick<AlienLage, 'zappelt'>> & Pick<AlienLage, 'uebersicht' | 'voll' | 'davor' | 'faust' | 'faustlos' | 'horchen' | 'taub'>; /** Was der große Knopf gerade sagt: greifen, abstellen oder reparieren. */ onGreifen: () => void; onSchlag: () => void; onHorchen: () => void;
+  alien: Partial<Pick<AlienLage, 'zappelt'>> & Pick<AlienLage, 'uebersicht' | 'voll' | 'davor' | 'faust' | 'faustlos' | 'horchen' | 'taub'>; /** Was der große Knopf gerade sagt: greifen, abstellen oder reparieren. */ onGreifen: () => void; /** Zuschlagen, oder wegwerfen, wen sie trägt. */ onSchlag: () => void; onHorchen: () => void;
   /** Fehlt in der Übung: Dort ist ohnehin alles zu sehen. */
   onUebersicht?: () => void;
 }): ReactNode {
@@ -135,7 +135,10 @@ export function AlienKnoepfe({ alien: { uebersicht, voll, zappelt = null, davor,
         </button>
       )}
       <Pausenknopf art="horchen" taste="Q" stand={horchen} aus={false} schuld={taub} bild={<Horchbild />} onDruck={onHorchen} />
-      <Pausenknopf art="schlag" taste="␣" stand={faust} aus={voll} schuld={faustlos} bild={<Faustbild />} onDruck={onSchlag} />
+      {/* Hat sie jemanden, ist es derselbe Knopf: Schlagen kann sie dann ohnehin nicht. */}
+      {zappelt !== null
+        ? <Pausenknopf art="werfen" taste="␣" stand={null} aus={false} schuld={null} bild={<Wurfbild />} onDruck={onSchlag} />
+        : <Pausenknopf art="schlag" taste="␣" stand={faust} aus={voll} schuld={faustlos} bild={<Faustbild />} onDruck={onSchlag} />}
       <button ref={gross} type="button" className="skj-gross skj-greifen" data-voll={voll || undefined} data-davor={davor ?? undefined} {...beimDruck(onGreifen)}>
         {zappelt !== null && <Stuecke stand={zappelt} />}
         {voll ? <Abstellbild /> : davor ? <Pannenbild spiel={davor} /> : <Handbild />}<b>{t(voll ? 'schuhkarton.jagd.abstellen' : davor ? 'schuhkarton.jagd.reparieren' : 'schuhkarton.jagd.greifen')}</b><kbd>E</kbd>

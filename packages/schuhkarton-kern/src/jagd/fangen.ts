@@ -11,17 +11,21 @@
  * - Beim letzten Leben ist er raus (behalte). Die anderen spielen weiter und brauchen ab da nur so viele Schlüssel, wie zu so wenigen nötig
  *   wären. Ob die Runde damit zu Ende ist, sagt wertung.ts.
  * - Losgelassen daneben oder zu lange getragen: fallenLassen() aus bewegung.ts.
+ * - Geschleudert (`werfen`): Er fliegt auf den nächsten anderen zu, den das Alien sieht, sonst dorthin, wohin die Hand will, bleibt länger liegen als nach
+ *   einem Faustschlag und reißt im Flug um, wen er streift. Wieder zu packen ist er sofort; was er schon gezappelt hat, behält er dabei.
  * Schreibt dabei auch: ort, Welt.schluessel.noetig.
- * Meldet: entwischt (mit Grund), imKarton, behalten. Zahlen: TRAGEN, KNACKEN.leitung, KARTONWERTE.leben, JE_ZAHL. Orte: KARTONMITTE.
+ * Meldet: entwischt (mit Grund), imKarton, behalten, geschleudert, geworfen. Zahlen: TRAGEN, WURF, KNACKEN.leitung, KARTONWERTE.leben, JE_ZAHL. Orte: KARTONMITTE.
  */
-import { laesstLos } from './alien-hand.js';
-import { GRUND, INNEN, KARTONMITTE, bisKarton, drinnen, imKarton, istFrei, klemme } from './arena.js';
+import { laesstLos, pause } from './alien-hand.js';
+import { GRUND, INNEN, KARTONMITTE, bisKarton, drinnen, freieSicht, imKarton, inWand, istFrei, klemme } from './arena.js';
 import { fallenLassen } from './bewegung.js';
 import { neuerWeg } from './karton.js';
+import { laesstSichUmwerfen } from './schlag.js';
+import { istWeg, siehtMensch } from './sicht.js';
 import { zappeltakt } from './tun.js';
-import type { Aktion, EreignisInhalt, Flaeche, Kontext, Mensch, Menschenzahl, Punkt3, RegelteilFabrik, Teilsicht, Welt } from './typen.js';
-import { menschAnSitz, menschVon, versetze } from './welt.js';
-import { JE_ZAHL, KARTONWERTE, KNACKEN, MENSCH, TRAGEN } from './werte.js';
+import type { Aktion, EreignisInhalt, Flaeche, Kontext, Mensch, MenschId, Menschenzahl, Punkt3, RegelteilFabrik, Teilsicht, Welt } from './typen.js';
+import { menschAnSitz, menschVon, schleudere, versetze, wirfUm } from './welt.js';
+import { JE_ZAHL, KARTONWERTE, KNACKEN, MENSCH, TRAGEN, WURF } from './werte.js';
 
 type Grund = Extract<EreignisInhalt, { art: 'entwischt' }>['grund'];
 
@@ -51,6 +55,8 @@ export function freieStelle(fest: readonly Flaeche[], ort: Punkt3): Punkt3 {
 export const fangen: RegelteilFabrik = () => {
   /** Der laufende Griff; `seit` unterscheidet zwei Griffe nach derselben Figur. `takt`: der letzte, in dem schon gedrückt wurde. */
   let griff: { id: number; seit: number; takt: number } | null = null;
+  /** Wer zuletzt geschleudert wurde. `getroffen`: wen er in diesem Flug schon umgerissen hat; `null` = er fliegt nicht mehr. */
+  let wurf: { id: MenschId; um: number; getroffen: Set<MenschId> | null } | null = null;
 
   /** Mit dem Kopf an der Hand, die Füße nie unter dem Boden. */
   function haengeAnHand(welt: Welt, f: Mensch): void {
@@ -66,6 +72,46 @@ export const fangen: RegelteilFabrik = () => {
     fallenLassen(f);
     f.zappeln = 0;
     k.melde({ art: 'entwischt', mensch: f.id, grund, x: f.x, y: f.y, z: f.z });
+  }
+
+  function wirf(k: Kontext): boolean {
+    const { welt } = k, a = welt.alien, t = a.traegt, f = t && menschVon(welt, t.id);
+    // Mitten in der Wand steckte er darin fest.
+    if (!f || griff?.seit !== t.seit || welt.zeit - t.seit < WURF.fruehestens - EPS || inWand(a.hand) || istWeg(welt)) return false;
+    haengeAnHand(welt, f);
+    Object.assign(f, freieStelle(k.fest, f));
+    f.y += WURF.ab;
+    const weitweg = (m: Mensch): number => Math.hypot(m.x - f.x, m.z - f.z);
+    const ziel = welt.menschen.filter((m) => m.id !== f.id && laesstSichUmwerfen(welt, m) && !m.verdeckt && weitweg(m) <= WURF.weite && siehtMensch(welt, m) && freieSicht(f, m)).sort((m, n) => weitweg(m) - weitweg(n))[0];
+    // Ohne Ziel dorthin, wohin die Hand gerade will, und steht sie still, von sich weg.
+    const dx = (ziel ?? a.handZiel).x - f.x, dz = (ziel ?? a.handZiel).z - f.z, l = Math.hypot(dx, dz), hin = l > 0.3 ? { x: dx / l, z: dz / l } : { x: 0, z: -1 };
+    const hoeher = f.y - (ziel?.y ?? 0), dauer = (WURF.hoch + Math.sqrt(Math.max(0, WURF.hoch ** 2 + 2 * MENSCH.schwerkraft * hoeher))) / MENSCH.schwerkraft;
+    const tempo = ziel ? klemme(l / dauer, WURF.langsamstens, WURF.schnellstens) : WURF.tempo;
+    schleudere(f, { x: hin.x * tempo, y: WURF.hoch, z: hin.z * tempo }, WURF.liegen);
+    f.winkel = Math.atan2(hin.x, hin.z);
+    a.traegt = null;
+    a.ablage = null;
+    a.wurf = { ...hin, seit: welt.zeit };
+    a.griffPause = Math.max(a.griffPause, pause(welt, WURF.pause));
+    // Geworfen und geschlagen wird mit demselben Knopf: Ein Doppeltipp soll nicht beides tun.
+    a.schlagPause = Math.max(a.schlagPause, WURF.pause);
+    griff = null;
+    wurf = { id: f.id, um: welt.zeit, getroffen: new Set() };
+    k.melde({ art: 'geschleudert', mensch: f.id, x: f.x, y: f.y, z: f.z });
+    return true;
+  }
+
+  /** Solange er fliegt und rutscht, reißt er um, wem er zu nahe kommt. */
+  function reisstUm(k: Kontext): void {
+    const f = wurf?.getroffen && menschVon(k.welt, wurf.id);
+    if (!wurf?.getroffen || !f) return;
+    if (f.zustand !== 'geworfen' || f.ort !== 'haus' || (f.amBoden && Math.hypot(f.vx, f.vz) < 1)) { wurf.getroffen = null; return; }
+    for (const m of k.welt.menschen) {
+      if (m.id === f.id || wurf.getroffen.has(m.id) || m.verdeckt || !laesstSichUmwerfen(k.welt, m) || Math.hypot(m.x - f.x, m.z - f.z) > WURF.trifft || Math.abs(m.y - f.y) > MENSCH.hoehe || !freieSicht(f, m)) continue;
+      wurf.getroffen.add(m.id);
+      k.melde({ art: 'geworfen', mensch: m.id, x: m.x, y: m.y, z: m.z });
+      wirfUm(m, f, WURF.wucht);
+    }
   }
 
   /** Raus für den Rest der Runde. */
@@ -96,6 +142,7 @@ export const fangen: RegelteilFabrik = () => {
     start(_k: Kontext): void {},
     schritt(k: Kontext, _dt: number): void {
       const { welt } = k, a = welt.alien, t = a.traegt;
+      reisstUm(k);
       // Hat ein anderer Regelteil die Hand geleert, hinge die Figur sonst für immer in der Luft.
       for (const f of welt.menschen) {
         if (f.id !== t?.id && f.zustand === 'zappelt') entwischt(k, f, 'losgelassen');
@@ -105,7 +152,8 @@ export const fangen: RegelteilFabrik = () => {
       if (!f || f.ort !== 'haus') { a.traegt = null; return; }
       if (griff?.id !== t.id || griff.seit !== t.seit) {
         griff = { id: t.id, seit: t.seit, takt: -1 };
-        f.zappeln = 0;
+        if (wurf?.id !== t.id || welt.zeit - wurf.um > WURF.merkt) f.zappeln = 0;
+        wurf = null;
       }
       haengeAnHand(welt, f);
       const grund: Grund | null = f.zappeln >= 1 - EPS || welt.zeit - t.seit >= TRAGEN.hoechstens - EPS ? 'gezappelt' : laesstLos(welt) ? 'losgelassen' : null;
@@ -113,9 +161,10 @@ export const fangen: RegelteilFabrik = () => {
       a.traegt = null;
       if (bisKarton(a.hand) === 0) inDenKarton(k, f); else entwischt(k, f, grund);
     },
-    handeln({ welt }: Kontext, sitz: number, aktion: Aktion): boolean {
+    handeln(k: Kontext, sitz: number, aktion: Aktion): boolean {
+      if (aktion.art === 'werfen') return wirf(k);
       if (aktion.art !== 'zappeln') return false;
-      const f = menschAnSitz(welt, sitz), t = welt.alien.traegt;
+      const { welt } = k, f = menschAnSitz(welt, sitz), t = welt.alien.traegt;
       if (!f || t?.id !== f.id || griff?.seit !== t.seit) return false;
       const { nr, druck } = zappeltakt(klemme(aktion.um, welt.zeit - KNACKEN.leitung, welt.zeit) - t.seit);
       if (druck === 'nichts' || nr <= griff.takt) return false;

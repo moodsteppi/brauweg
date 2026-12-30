@@ -86,6 +86,7 @@ export const ZUORDNUNG: Zuordnung = {
   schlagAnlauf: 'schlag_anlauf',
   schlag: ({ dinge }) => ['einschlag', ...[...new Set(dinge.flatMap((nr) => (DINGE[nr] ? [STOFF[DINGE[nr].art][0]] : [])))].slice(0, BRUECHE)],
   geworfen: 'geworfen',
+  geschleudert: ['weggeweht', 'geworfen'],
   panne: (e) => PANNE[e.spiel],
   behoben: (e, u) => (u.rolle === 'alien' ? { stumm: 'Sein Minispiel hat im selben Augenblick schon gejubelt.' } : 'behoben'),
   alienGeht: 'alien_geht',
@@ -120,5 +121,5 @@ export function klaengeZu(e: JagdEreignis, u: Umstand): readonly Klangname[] {
 
 /** Das Alien kommentiert, was seiner Hand widerfährt. Beim Anlauf schweigt es (siehe klang.ts). */
 export const STIMME_ZU: Partial<Record<Ereignisart, Stimmung>> = {
-  fehlgriff: 'beleidigt', gegriffen: 'froh', entwischt: 'neugierig',
+  fehlgriff: 'beleidigt', gegriffen: 'froh', geschleudert: 'froh', entwischt: 'neugierig',
 };

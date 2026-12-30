@@ -328,6 +328,8 @@ export const botAlienMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => ()
     const fertig = (ruhe: number): void => { m.druck = null; m.ziel = null; m.abgelegt = false; m.ruheBis = k.zeit + ruhe; };
 
     if (alien.traegt) {
+      const flieht = s.menschen.filter((f) => f.id !== alien.traegt!.id && greifbar(f) && f.zustand !== 'geworfen' && !drinnen(f)).sort((a, b) => weit(a, hand) - weit(b, hand))[0];
+      if (flieht && weit(flieht, hand) < JAGD.wirftBis && k.handeln(sitz, { art: 'werfen' })) { fertig(0); return; }
       // Über dem Schuhkarton lässt die Hand von allein los.
       fuehre({ x: klemme(hand.x, KARTON.x0 + 1, KARTON.x1 - 1), z: klemme(hand.z, KARTON.z0 + 1, KARTON.z1 - 1) });
       m.druck = { seit: k.zeit, holteAus: true, ding: false };

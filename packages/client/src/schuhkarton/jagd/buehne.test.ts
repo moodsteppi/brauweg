@@ -106,6 +106,13 @@ describe('Alien führen', () => {
     for (let i = 0; i < 25; i++) s.zeige(alien());
     expect(s.f.haelt(1)).toBe(false);
   });
+  it('schleudert die Figur weg: Die Hand schwingt in die Richtung aus, und die Figur gehört ihr sofort nicht mehr', () => {
+    const s = stelle();
+    s.figuren.set(1, new Object3D());
+    s.zeige(alien({ traegt: { id: 1, seit: 9 } }));
+    for (let i = 0; i < 4; i++) s.zeige(alien({ geste: 'werfen', wurf: { x: 0, z: 1 } }));
+    expect([s.getan, s.angaben[1], s.f.haelt(1)]).toEqual([['tragen', 'werfen'], [{ x: 0, z: 1 }], false]);
+  });
   it('nach einem Fehlgriff steht die Hand noch, wo sie zugriff, während der Finger schon weiter ist', () => {
     const s = stelle(), da = { x: 8, y: 1.6, z: 16 }, dort = { x: 11, y: 1.6, z: 16 };
     s.zeige(alien({ hand: da }));

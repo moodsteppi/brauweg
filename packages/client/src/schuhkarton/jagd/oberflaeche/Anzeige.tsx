@@ -83,7 +83,8 @@ export function Anzeige({ quelle, verbunden, knackt = false, tu, springen, onZie
   const jagt = alien !== null && !alien.weg && !ende;
   const uebersicht = (): void => { if (jagt) { fuehle('druck'); onUebersicht(!alien.uebersicht); } };
   const greifen = (): void => { if (!jagt) return; fuehle('halten'); if (alien.davor) onReparieren(alien.davor); else onGreifen(); };
-  const schlag = (): void => { if (jagt && !alien.voll && !alien.faustlos && alien.faust === null) { fuehle('halten'); onSchlag(); } };
+  /** Mit jemandem in der Hand heißt derselbe Knopf „Werfen“. */
+  const schlag = (): void => { if (jagt && (alien.zappelt !== null || (!alien.voll && !alien.faustlos && alien.faust === null))) { fuehle('halten'); onSchlag(); } };
   const horchen = (): void => { if (jagt && !alien.taub && alien.horchen === null) { fuehle('halten'); onHorchen(); } };
   const karte = (): void => { fuehle('druck'); setKarteGross((an) => !an); };
 

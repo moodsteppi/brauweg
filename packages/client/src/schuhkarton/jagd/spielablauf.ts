@@ -176,10 +176,11 @@ export class Spielablauf {
   greife(p: Punkt): void { if (this.handFrei) this.senden({ art: 'greifen', ...this.hand.greife(p, this.haeltEtwas) }); }
   /** Für den großen Knopf: zupacken, wo die Hand ist. Wen sie im Kreis hat oder welches Ding unter ihr steht, entscheidet der Kern; mit voller Hand stellt sie dort ab. */
   greifeHier(): void { if (this.handOrt) this.greife(this.handOrt); }
-  /** Mit der Faust auf den Boden, dort, wo die Hand gerade ist. */
+  /** Mit der Faust auf den Boden, dort, wo die Hand gerade ist. Hat sie jemanden, wirft sie ihn stattdessen weg. */
   schlage(): void {
     if (!this.handFrei) return;
     const a = this.sicht!.alien;
+    if (a.traegt) { this.senden({ art: 'werfen' }); return; }
     if (!this.haeltEtwas && !a.anlauf && !a.schlag && !a.eigen?.schlagPause) this.hand.halte();
     this.senden({ art: 'schlag' });
   }

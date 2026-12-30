@@ -137,6 +137,7 @@ export default {
   'schuhkarton.jagd.greifen': 'Greifen',
   'schuhkarton.jagd.abstellen': 'Abstellen',
   'schuhkarton.jagd.schlag': 'Schlag',
+  'schuhkarton.jagd.werfen': 'Werfen',
   'schuhkarton.jagd.horchen': 'Horchen',
   'schuhkarton.jagd.reparieren': 'Reparieren',
   'schuhkarton.jagd.panne.dunkel': 'Licht aus',
@@ -171,6 +172,7 @@ export default {
   'schuhkarton.jagd.hinweis.kreisAlien': 'Wer im Kreis steht und nicht versteckt ist, wird gefangen.',
   'schuhkarton.jagd.hinweis.reisstSichLos': 'Er zappelt sich los! Schnell in den Schuhkarton!',
   'schuhkarton.jagd.hinweis.inKarton': 'Ab in den Schuhkarton! Tipp darauf.',
+  'schuhkarton.jagd.hinweis.wirf': 'Da rennt noch wer! Wirf!',
   'schuhkarton.jagd.hinweis.abstellen': 'Tipp dorthin, wo du es abstellen willst.',
   'schuhkarton.jagd.hinweis.endspurtAlien': 'Endspurt! Halt sie noch auf.',
 

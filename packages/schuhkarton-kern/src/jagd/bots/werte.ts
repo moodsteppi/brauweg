@@ -160,6 +160,8 @@ export const JAGD = {
   knackt: 4,
   /** Wen es eben gefangen hat, lässt es nach dem Freikommen so lange in Ruhe. */
   schonzeit: 6,
+  /** Trägt es einen und läuft ein anderer schon durch den Garten davon, wirft es ihn nach ihm, sobald er so nah ist. */
+  wirftBis: 7,
   /** Um den Schuhkarton macht es einen Bogen, solange jemand darin sitzt: höchstens so lange am Stück näher als `kartonnah`. */
   bewachen: 3, kartonnah: 4, abstandDanach: 6,
   /** Länger hängt es nicht über demselben Opfer, ohne zuzupacken. */

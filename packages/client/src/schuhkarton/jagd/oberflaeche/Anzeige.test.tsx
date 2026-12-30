@@ -306,8 +306,15 @@ describe('Alien', () => {
     druecke(/Horchen/); lass(/Horchen/); taste('KeyQ'); taste('KeyQ', { repeat: true });
     expect(hand).toEqual(['greifen', 'greifen', 'schlag', 'schlag', 'horchen', 'horchen']); expect(gehuepft).toEqual([]);
   });
-  it('mit voller Hand heißt der große Knopf Abstellen, und die Faust ruht', () => {
+  it('mit jemandem in der Hand wirft derselbe Knopf, der sonst zuschlägt, auch nach einem Schlag', () => {
     zeige('alienTraegt');
+    expect(knoepfe()).toEqual(['Ganzes Haus', 'Horchen', 'Werfen', 'Abstellen']);
+    spaeter((s) => { s.alien.eigen!.schlagPause = 5; });
+    druecke(/Werfen/); lass(/Werfen/); taste('Space'); hoch('Space'); druecke(/Abstellen/);
+    expect(hand).toEqual(['schlag', 'schlag', 'greifen']); expect(knopf(/Werfen/).getAttribute('aria-disabled')).toBe('false');
+  });
+  it('mit einem Ding in der Hand heißt der große Knopf Abstellen, und die Faust ruht', () => {
+    zeige('alienHaelt');
     expect(knoepfe()).toEqual(['Ganzes Haus', 'Horchen', 'Schlag', 'Abstellen']);
     druecke(/Schlag/); taste('Space'); druecke(/Abstellen/);
     expect(hand).toEqual(['greifen']); expect(knopf(/Schlag/).getAttribute('aria-disabled')).toBe('true');

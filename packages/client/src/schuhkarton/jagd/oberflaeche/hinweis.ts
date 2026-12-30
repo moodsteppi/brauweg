@@ -10,7 +10,7 @@ import { kartonweg } from '@brauweg/schuhkarton-kern/jagd/karton';
 import { alleSchluessel, ausgangZu, istVersorgt, streicheAus, vorDurchgang, vorPanne, werkzeugFuer } from '@brauweg/schuhkarton-kern/jagd/tun';
 import { LOECHER, untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { Ausgangfarbe, DurchgangSicht, MenschId, MenschSicht, PflichtStufe, Phase, Punkt, Sicht, SpielArt, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { STOERT } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { STOERT, WURF } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { handDroht, hatKnopf, inDerHand, wasFehlt, type Tat } from './tun';
 
@@ -242,6 +242,8 @@ export function hinweisAlien(sicht: Sicht, seit: Seit, { echos, gescheppert, aus
   const { zeit, alien } = sicht;
   // Solange es repariert, gehört der Schirm dem Minispiel.
   if (alien.pflicht) return null;
+  // Der andere ist gleich weg, und die Hand ist voll.
+  if (alien.traegt && sicht.menschen.some((m) => m.id !== alien.traegt!.id && m.zustand !== 'geworfen' && !m.blinkt && !drinnen(m) && weit(m, alien.hand) < WURF.weite)) return { text: 'wirf', ton: 'gross' };
   // Es bleiben ein paar Sekunden, bis er am Tor ist.
   if (frisch(zeit, ausbruch, KURZ.ausbruch)) return { text: 'ausbruch', ton: 'warnung' };
   // Ab der Hälfte eilt es.

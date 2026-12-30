@@ -22,7 +22,7 @@ export function neueWelt(sitze: readonly Sitz[]): Welt {
       sitz: sitze.find((s) => s.rolle === 'alien')!.nr,
       // Wo es wirklich beginnt, entscheidet pflicht.ts: Beim Anpfiff ist es am Reparieren.
       hand: { ...STATIONEN.fliege, y: ALIEN.schweben }, handZiel: { ...STATIONEN.fliege }, griff: null, ablage: null, anlauf: null, traegt: null,
-      haelt: null, schlag: null, griffPause: 0, schlagPause: 0, horchPause: 0, horcht: null, fehlgriffBis: 0, wehtBis: 0, schlagBis: 0, pannen: [], pflicht: null,
+      haelt: null, schlag: null, griffPause: 0, schlagPause: 0, horchPause: 0, horcht: null, fehlgriffBis: 0, wehtBis: 0, wurf: null, schlagBis: 0, pannen: [], pflicht: null,
     },
     // Welcher Ausgang diese Runde vernagelt ist, würfelt durchgang.ts, und welcher Weg aus dem Schuhkarton führt, karton.ts.
     durchgaenge: DURCHGAENGE.map((d) => ({ nr: d.nr, zustand: d.hinaus ? 'verriegelt' : d.karton && d.art !== 'leiter' ? 'zu' : 'offen', riegel: d.hinaus ? riegel : 0, auf: 0, fortschritt: 0, knackt: [], entdeckt: !d.hinaus, farbe: null, drin: false })),
@@ -67,15 +67,17 @@ export function versetze(f: Mensch, ort: Punkt3): void {
   Object.assign(f, neueLauffigur(ort, f.winkel), { sprungUnten });
 }
 
+/** Sie fliegt mit diesem Schwung davon und kann `liegen` Sekunden lang nichts tun. */
+export function schleudere(f: Mensch, schwung: Punkt3, liegen: number): void {
+  loesen(f);
+  Object.assign(f, { vx: schwung.x, vz: schwung.z, vy: schwung.y, amBoden: false, nachsicht: 0, sprungWunsch: 0, absprungY: f.y, kanteBis: f.y, liegt: liegen, zustand: 'geworfen' });
+}
+
 /** Eine Schockwelle von `ort`: Sie fliegt davon weg und bleibt einen Augenblick liegen. `naehe`: 1 dicht daran, 0 am Rand. */
 export function wirfUm(f: Mensch, ort: Punkt, naehe: number): void {
-  loesen(f);
   const dx = f.x - ort.x, dz = f.z - ort.z, d = Math.hypot(dx, dz), { nah, fern, hoch } = SCHLAG.wurf, tempo = fern + (nah - fern) * naehe;
   // Genau darunter gibt es kein Weg-davon; dann nach vorn.
-  Object.assign(f, {
-    vx: d > 1e-3 ? (dx / d) * tempo : 0, vz: d > 1e-3 ? (dz / d) * tempo : tempo, vy: hoch, amBoden: false, nachsicht: 0, sprungWunsch: 0, absprungY: f.y, kanteBis: f.y,
-    liegt: SCHLAG.liegen, zustand: 'geworfen',
-  });
+  schleudere(f, { x: d > 1e-3 ? (dx / d) * tempo : 0, y: hoch, z: d > 1e-3 ? (dz / d) * tempo : tempo }, SCHLAG.liegen);
 }
 
 /** Aus dem Haus, aber noch nicht hinter dem Zaun: Hier hört das Alien jeden. */

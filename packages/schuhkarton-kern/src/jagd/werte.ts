@@ -383,6 +383,26 @@ export const SCHLAG = {
  * Druck sitzt. Auch wer nie danebenliegt, braucht dafür also immer gleich lange: So lange hat das Alien mindestens Zeit. Aus fast jeder Ecke des
  * Hauses schafft es die Hand damit bis zum Schuhkarton, wenn sie nicht trödelt, aus dem Garten nicht mehr.
  */
+/** Einen Menschen aus der Hand schleudern: Damit hält das Alien am Ausgang mehrere zugleich auf. */
+export const WURF = {
+  /** Meter je Sekunde nach vorn, wenn es auf niemanden zielt, und nach oben. */
+  tempo: 11, hoch: 5.5,
+  /** So viel höher als die Hand in den Regeln beginnt der Flug: Im Bild trägt sie ihn dort oben. */
+  ab: 1.6,
+  /** Auf wen es höchstens so weit weg noch zielt, und wie viele Meter je Sekunde es dafür schnell sein darf. */
+  weite: 9, schnellstens: 14, langsamstens: 5,
+  /** So lange liegt er, vom Abwurf an. Fast doppelt so lange wie nach dem Faustschlag, denn dafür lässt es ihn los. */
+  liegen: 2.8,
+  /** So nah (m) muss er jemandem im Flug kommen, um ihn mitzureißen. Der liegt dann wie am Rand des Faustschlags. */
+  trifft: 1.1, wucht: 0.3,
+  /** Frühestens so lange nach dem Zupacken: Sonst wirft ein Doppeltipp ihn gleich wieder weg. */
+  fruehestens: 0.4,
+  /** So lange greift die Hand danach nicht, und so lange schwingt sie dabei aus. */
+  pause: 0.5, geste: 0.45,
+  /** Packt es ihn so bald wieder, zählt sein Zappeln weiter. Sonst käme nie frei, wen es immer wieder wirft. */
+  merkt: 8,
+} as const;
+
 export const TRAGEN = {
   /** Sekunden von einem Mal zum nächsten, und so lange davor sitzt ein Druck schon. */
   takt: 1.4,

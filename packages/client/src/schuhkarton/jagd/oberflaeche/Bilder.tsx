@@ -137,6 +137,12 @@ export const Faustbild = (): ReactNode => (
     <path d="M17 33v-8m7 8v-8m7 8v-8M10 21h12" /><path d="M24 38v7M14 38 7 44M34 38l7 6M4 35H1M44 35h3" stroke={terrakotta} strokeWidth="4" />
   </Bild>
 );
+/** Jemand fliegt im Bogen davon. */
+export const Wurfbild = (): ReactNode => (
+  <Bild>
+    <path d="M4 44C4 31 8 23 15 18" stroke={terrakotta} strokeWidth="5" /><g transform="translate(29 20) rotate(58) scale(1.55)"><Kerl x={0} y={-9} /></g>
+  </Bild>
+);
 /** Ein großes Ohr, und etwas kommt an. */
 export const Horchbild = (): ReactNode => (
   <Bild>
