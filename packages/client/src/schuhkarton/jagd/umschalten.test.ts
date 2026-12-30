@@ -36,8 +36,8 @@ describe('Wechsel der Güte', () => {
     const ab = wechsle({ vorrat: echt, szene: () => szene, waerme: function* () { yield; }, tausche: () => undefined, danach: () => echt.entsorgen() });
     for (let i = 1; i <= 5; i++) { vi.advanceTimersToNextTimer(); expect(schritt).toHaveBeenCalledTimes(i); }
     vi.runAllTimers();
-    // Haus, Tunnel, Rohre, Dinge, Spuren, zwei Aliens, Wirkung, acht Figuren.
-    expect(schritt).toHaveBeenCalledTimes(16);
+    // Haus, Tunnel, Rohre, Dinge, Flitzer, Spuren, zwei Aliens, Wirkung, acht Figuren.
+    expect(schritt).toHaveBeenCalledTimes(17);
     expect(alles).not.toHaveBeenCalled();
     ab();
   });

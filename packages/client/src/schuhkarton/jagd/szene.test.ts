@@ -110,7 +110,9 @@ describe('Umschalten der Güte', () => {
   it.each(['fertig aufgewärmt', 'gescheitert'])('bis zum Tausch löst das alte Bild das Haus vor der eigenen Figur auf wie vorher: %s', (wie) => {
     const b = buehne('mensch');
     b.bild(b.alt, 3);
-    const alt = Zeichner.alle[0]!, vorher = alt.werte(HAUS)[0]!.uFreiFigur;
+    // Haus und Flitzer haben je ihren eigenen Freiblick, beide gehören dieser Szene.
+    const alt = Zeichner.alle[0]!, vorher = alt.werte(HAUS)[0]!.uFreiFigur, eigene = new Set(alt.werte(HAUS).map((u) => u.uFreiFigur));
+    expect(eigene.size).toBe(2);
     expect(vorher.value.w).toBeGreaterThan(0);
     const neu = b.neu();
     if (wie === 'gescheitert') {
@@ -121,7 +123,7 @@ describe('Umschalten der Güte', () => {
     b.bild(b.alt, 2);
     // Dreht sich die Kamera, dreht sich auch der freie Kegel, und zwar mit den Werten dieser Szene und keiner anderen.
     expect(alt.werte(HAUS).length).toBeGreaterThan(0);
-    for (const u of alt.werte(HAUS)) expect(u.uFreiFigur).toBe(vorher);
+    for (const u of alt.werte(HAUS)) expect(eigene).toContain(u.uFreiFigur);
     expect(vorher.value.w).toBeGreaterThan(0);
   });
 
