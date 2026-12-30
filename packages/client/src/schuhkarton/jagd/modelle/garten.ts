@@ -1,7 +1,7 @@
 /**
  * Draußen: der Vorgarten zwischen Haus und Zaun. Wer aus einem Ausgang kommt, steht hier und ist noch nicht frei; das ist er hinter einem
- * der drei Tore. Alles, woran man stößt, kommt mit seinen Maßen aus dem Kern (jagd/grund.ts). Hohes Gras und Bäume stehen erst hinter dem
- * Zaun: Drinnen versperrten sie die Sicht auf das, worüber man springen muss.
+ * der drei Tore. Alles, woran man stößt, kommt mit seinen Maßen aus dem Kern (jagd/grund.ts). Hohes Gras steht erst hinter dem Zaun: Drinnen
+ * versperrte es die Sicht auf das, worüber man springen muss. Die Apfelbäume im Garten sind zum Verstecken da: ein dicker Stamm, darüber die Krone.
  */
 import { INNEN, LUKENSCHACHT } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { BAECHE, GARTENTORE, GRUND, HINDERNISSE, tormitte, UMRISS, type Hindernis } from '@brauweg/schuhkarton-kern/jagd/grund';
@@ -141,6 +141,7 @@ function hindernis(k: Bastler, h: Hindernis, z: Zufall, ecken: number): void {
         griffig(k, lang, tief, h.y, false);
         break;
       }
+      case 'baum': apfelbaum(k, h.b / 2, h.y, z, ecken); break;
       case 'stein': k.drehkoerper([[h.b * 0.52, 0], [h.b * 0.5, h.y * 0.75], [h.b * 0.42, h.y], [0, h.y]], ecken > 10 ? 8 : 6, { farbe: z() < 0.5 ? '#c3c1b4' : '#b0b4ac', muster: 'stift', linie: 1.2 }, 0.5); break;
       case 'topf': {
         const r = h.b / 2;
@@ -149,6 +150,27 @@ function hindernis(k: Bastler, h: Hindernis, z: Zufall, ecken: number): void {
       }
     }
   }));
+}
+
+/**
+ * Ein Apfelbaum im Garten. Der Stamm ist genau so dick, wie er im Kern im Weg steht; er läuft unten in Wurzeln aus, damit man ihn als Baum erkennt, auch wenn
+ * die Krone gerade durchscheinend ist. Sie sitzt so hoch, dass man darunter hindurchläuft und die Kamera den Menschen sieht.
+ */
+function apfelbaum(k: Bastler, r: number, hoch: number, z: Zufall, ecken: number): void {
+  const n = ecken > 10 ? 8 : 6, rinde: Anstrich = { farbe: '#a87650', muster: 'dielen', linie: 1.4 }, dreh = z() * 6.28;
+  k.drehkoerper([[r, 0], [r * 0.86, 0.5], [r * 0.7, hoch * 0.55], [r * 0.62, hoch + 0.5]], n, rinde);
+  for (let i = 0; i < 4; i++) { const w = dreh + i * 1.57 + z() * 0.5; k.schlauch([[Math.sin(w) * r * 0.5, 0.42, Math.cos(w) * r * 0.5], [Math.sin(w) * r * 1.15, 0.16, Math.cos(w) * r * 1.15], [Math.sin(w) * r * 1.75, 0.02, Math.cos(w) * r * 1.75]], (t) => r * (0.36 - t * 0.24), 4, rinde); }
+  // Ein Astloch und zwei Äste, die in die Krone gehen.
+  k.bei(lage(0, 1.7, 0, dreh), () => k.bei(lage(0, 0, r * 0.8), () => k.blatt(kreis(0.24, 8).map(([x, y]): P2 => [x * 0.8, y]), { farbe: FARBE.holzTief, linie: 1.2 })));
+  for (const s of [-1, 1]) k.bei(lage(0, hoch * 0.72, 0, dreh), () => k.schlauch([[0, 0, 0], [s * 0.9, 0.7, 0], [s * 1.5, 1.5, 0]], (t) => r * (0.4 - t * 0.2), 5, rinde));
+  const krone: readonly (readonly [number, number, number, number, number])[] = [[0, hoch + 2.1, 0, 2.1, 2], [1.7, hoch + 1.15, 0.5, 1.6, 0], [-1.6, hoch + 1.25, 0.4, 1.65, 1], [0.1, hoch + 1.05, -1.6, 1.5, 1], [0.2, hoch + 0.95, 1.6, 1.45, 0]];
+  k.bei(lage(0, 0, 0, dreh), () => {
+    for (const [x, y, zz, g, f] of krone) k.bei(lage(x, y, zz), () => k.kugel(g, ecken > 10 ? 7 : 6, { farbe: GRAS[f]!, muster: 'stift', gross: 2, linie: 1.4 }, g * 0.86));
+    for (let i = 0; i < (ecken > 10 ? 6 : 4); i++) {
+      const [x, y, zz, g] = krone[1 + (i % 4)]!, w = Math.atan2(x, zz) + (z() - 0.5) * 1.6, h = (z() - 0.55) * g;
+      k.bei(lage(x + Math.sin(w) * g * 0.9, y + h, zz + Math.cos(w) * g * 0.9), () => k.kugel(0.24, 5, { farbe: i % 3 ? FARBE.terrakotta : FARBE.senf, linie: 0 }));
+    }
+  });
 }
 
 /** Ein Baum aus Pappe, hinter dem Zaun: ein Stamm und drei Kugeln Laub. */

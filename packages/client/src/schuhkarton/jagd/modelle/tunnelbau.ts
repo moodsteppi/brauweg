@@ -9,14 +9,15 @@
  */
 import { AdditiveBlending, BufferGeometry, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group, Mesh, ShaderMaterial, Vector2, Vector3, Vector4 } from 'three';
 
-import { TIEFE, TUNNELNETZE } from '@brauweg/schuhkarton-kern/jagd/tunnel';
-import type { Punkt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { TIEFE, TUNNELNETZE, netzpunkte } from '@brauweg/schuhkarton-kern/jagd/tunnel';
+import type { DurchgangSicht, Punkt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { HORCHEN, MENSCH, TUNNELWERTE } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import type { Bauart } from '../../modelle/schnittstellen';
 import { Bastler, Stoffsatz, wuerfel } from '../../modelle/stil-haus';
 import { NETZFARBEN } from './formen';
 import { NISCHE, schmuecke } from './gangschmuck';
+import { baueGrabung, type Grabstelle } from './grabung';
 import { GANGARTEN, type Gangart } from './loecher';
 
 /** So weit steht die Erdwand von der Mitte weg: so weit wie jemand laufen kann, seine Schultern und eine Handbreit. */
@@ -35,13 +36,13 @@ export interface Tunnelbild {
   hand: Punkt | null;
   /** Die Schallwelle, solange sie läuft: Mitte und wie weit sie schon ist. */
   welle: (Punkt & { weite: number }) | null;
+  /** Wie weit am Ende des einen Gangs gegraben ist. */
+  grabung?: DurchgangSicht;
 }
 export interface Tunnelmodell { gruppe: Group; stelle(b: Tunnelbild | null): void; aktualisieren(dt: number): void; entsorgen(): void }
 
-/** In dieser Reihenfolge zählen die Strecken ihre Enden. Zuletzt, wo man aus dem Schuhkarton herunterfällt. */
-const punkte = (n: (typeof TUNNELNETZE)[number]): Punkt[] => [...n.loecher, ...n.dazwischen, ...(n.karton ?? [])];
 function form(nr: number): BufferGeometry {
-  const n = TUNNELNETZE[nr]!, alle = punkte(n), ort: number[] = [], art: number[] = [], index: number[] = [];
+  const n = TUNNELNETZE[nr]!, alle = netzpunkte(n), ort: number[] = [], art: number[] = [], index: number[] = [];
   const viereck = (e: readonly (readonly [number, number, number])[], a: number): void => { const i = ort.length / 3; for (const p of e) { ort.push(...p); art.push(a); } index.push(i, i + 1, i + 2, i, i + 2, i + 3); };
   const flach = (x0: number, x1: number, z0: number, z1: number, y: number, a: number): void => viereck([[x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0]], a);
   const xs = alle.map((p) => p.x), zs = alle.map((p) => p.z);
@@ -218,8 +219,9 @@ export function baueTunnel({ guete }: Bauart): Tunnelmodell {
   });
   const kegel = new CylinderGeometry(0.62, 0.95, TIEFE + 1.4, fein ? 24 : 14, 1, true);
 
+  let grabstelle: Grabstelle | null = null;
   const netze = TUNNELNETZE.map((n, nr) => {
-    const teil = new Group(), geometrie = form(nr), alle = punkte(n), k = new Bastler(), b = k.gelenk('fest');
+    const teil = new Group(), geometrie = form(nr), alle = netzpunkte(n), k = new Bastler(), b = k.gelenk('fest');
     const netz = new Mesh(geometrie, erde);
     netz.frustumCulled = false;
     teil.add(netz);
@@ -232,6 +234,7 @@ export function baueTunnel({ guete }: Bauart): Tunnelmodell {
       return m;
     });
     const luefter = schmuecke(k, b, nr, alle, WEIT, SCHNITTHOEHE, fein, z);
+    if (n.sackgasse) grabstelle = baueGrabung(k, b, WEIT, SCHNITTHOEHE, wuerfel(59));
     const bau = k.fertig(teil, guete, 0, satz);
     teil.visible = false;
     gruppe.add(teil);
@@ -243,7 +246,7 @@ export function baueTunnel({ guete }: Bauart): Tunnelmodell {
     stelle(b) {
       gruppe.visible = b !== null;
       if (!b) return;
-      const { n, strahlen } = netze[b.netz]!, alle = punkte(n);
+      const { n, strahlen } = netze[b.netz]!, alle = netzpunkte(n);
       if (da !== b.netz) {
         netze.forEach((e, i) => { e.teil.visible = i === b.netz; });
         da = b.netz;
@@ -257,6 +260,7 @@ export function baueTunnel({ guete }: Bauart): Tunnelmodell {
         w.set(l?.x ?? 0, l?.z ?? 0, l ? w.z + (rot - w.z) * 0.15 : 0, l ? 1 : 0);
         if (l) strahlen[i]!.material.uniforms.uRot!.value = w.z;
       });
+      if (n.sackgasse) grabstelle?.stelle(b.grabung, b.zeit);
       u.uFigur.value.set(b.figur.x, b.figur.z);
       if (b.welle) u.uWelle.value.set(b.welle.x, b.welle.z, b.welle.weite, 1 - 0.4 * Math.min(1, b.welle.weite / HORCHEN.weite)); else u.uWelle.value.w = 0;
     },

@@ -154,7 +154,7 @@ export const KARTONWERTE = {
 
 export const DURCHGANG = {
   /** Sekunden von einem Ende zum anderen; beim Brett von oben nach unten oder zurück. Der Sprung von der Kante gehört dazu. */
-  dauer: { brett: 0.6, klappe: 0.8, fenster: 1.3, luke: 1.5, gitter: 1.0, mauerloch: 0.9, oberlicht: 2.1, abfluss: 1.1, rohrloch: 0.5, bodenloch: 1, wandloch: 1.2, seil: 2.1, leiter: KARTONWERTE.leiter } satisfies Record<DurchgangArt, number>,
+  dauer: { brett: 0.6, klappe: 0.8, fenster: 1.3, luke: 1.5, gitter: 1.0, mauerloch: 0.9, oberlicht: 2.1, abfluss: 1.1, grabung: 1.9, rohrloch: 0.5, bodenloch: 1, wandloch: 1.2, seil: 2.1, leiter: KARTONWERTE.leiter } satisfies Record<DurchgangArt, number>,
   /** So hoch (m) springt man von einer Kante ab, bevor es hinuntergeht. */
   absprung: 0.4,
   /** So nah muss man stehen, waagerecht und in der Höhe. */
@@ -165,8 +165,10 @@ export const DURCHGANG = {
    */
   loch: { rand: 0.85, faellt: 0.7, /** Sekunden bis unten, wenn man hineinfällt. */ fall: 0.35, reichweite: 1.25, satz: 0.35, daneben: 1.1 },
   hoehe: 0.4,
-  /** Wie viele der sieben Ausgänge sich diese Runde öffnen lassen. */
+  /** Wie viele der sieben Ausgänge im Haus sich diese Runde öffnen lassen. Die Grabung kommt immer dazu. */
   offenHaus: 3,
+  /** So viel mal so viele Schlösser hat die Grabung: Dort unten greift einen niemand, dafür dauert es. */
+  grabung: 2,
 } as const;
 /** Was die Menschen erst herausfinden müssen (erkunden.ts), in Metern. Es zählt allein der Umkreis, auch durch eine Mauer hindurch: Niemand muss hinsehen. */
 export const ERKUNDEN = {

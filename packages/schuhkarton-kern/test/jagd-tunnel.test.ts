@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ankunft, DURCHGAENGE, KARTONWEGE, TIEFE, gangDauer, imKarton } from '../src/jagd/arena.js';
 import type { Runde } from '../src/jagd/runde.js';
-import { KARTONLOECHER, LOECHER, TUNNEL, TUNNELNETZE, imTunnel, tunnelBei, untenDrin } from '../src/jagd/tunnel.js';
+import { KARTONLOECHER, LOECHER, TUNNEL, TUNNELNETZE, imTunnel, netzpunkte, tunnelBei, untenDrin } from '../src/jagd/tunnel.js';
 import type { Mensch, Punkt } from '../src/jagd/typen.js';
 import { versetze } from '../src/jagd/welt.js';
 import { DT, MENSCH, TAKT, TUNNELWERTE } from '../src/jagd/werte.js';
@@ -17,7 +17,7 @@ test('vier Netze: jedes in sich verbunden, keines mit einem anderen, und in jede
   assert.ok(TUNNELNETZE.length === 4 && LOECHER.length === 18);
   assert.equal(KARTONLOECHER.length, KARTONWEGE.filter((d) => d.art === 'bodenloch').length);
   for (const [nr, n] of TUNNELNETZE.entries()) {
-    const alle = [...n.loecher, ...n.dazwischen, ...(n.karton ?? [])], da = new Set([0]);
+    const alle = netzpunkte(n), da = new Set([0]);
     for (let i = 0; i < alle.length; i++) for (const [a, b] of n.strecken) { if (da.has(a)) da.add(b); if (da.has(b)) da.add(a); }
     assert.equal(da.size, alle.length, `Netz ${nr}`);
     assert.ok(n.loecher.length >= 3, `Netz ${nr}: nur ein Ausweg`);

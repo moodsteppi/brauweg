@@ -14,7 +14,7 @@ export const pannenSatz = (spiel: SpielArt): string => t(`schuhkarton.jagd.panne
 /** Was kaputt ist, sagt dasselbe Wort wie im Minispiel. */
 export const werkzeugName = (art: WerkzeugArt): string => t(`schuhkarton.jagd.werkzeug.${art}`);
 /** „Zum blauen Ausgang“, „den blauen Ausgang“: Im Deutschen passt dieselbe Form. */
-export const farbwort = (farbe: Ausgangfarbe): string => t(`schuhkarton.jagd.farbe.${(['blau', 'orange', 'pink'] as const)[farbe]}`);
+export const farbwort = (farbe: Ausgangfarbe): string => t(`schuhkarton.jagd.farbe.${(['blau', 'orange', 'pink', 'gruen'] as const)[farbe]}`);
 export const hinweisSatz = (h: Hinweis): string => (h.text === 'kaputt' && h.spiel) ? `${t(`schuhkarton.minispiel.panne.${h.spiel}`)} ${pannenSatz(h.spiel)}.` : tf(`schuhkarton.jagd.hinweis.${h.text}`, { n: h.n ?? 0, werkzeug: h.werkzeug ? werkzeugName(h.werkzeug) : '', farbe: h.farbe === undefined ? '' : farbwort(h.farbe) });
 export const uhrzeit = (sekunden: number): string => `${Math.floor(sekunden / 60)}:${String(sekunden % 60).padStart(2, '0')}`;
 export const lebenSatz = (n: number): string => tn('schuhkarton.jagd.leben', n);

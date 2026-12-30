@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ABLAGEN, AUSGAENGE, DINGE, STARTPLAETZE, WERKZEUG_FUER, dingFlaeche, istFrei, raumBei } from '../src/jagd/arena.js';
+import { ABLAGEN, AUSGAENGE, DINGE, GRABUNG, STARTPLAETZE, WERKZEUG_FUER, dingFlaeche, istFrei, raumBei } from '../src/jagd/arena.js';
 import { knotenBei, netz } from '../src/jagd/bots/gemeinsam.js';
 import type { Runde } from '../src/jagd/runde.js';
 import type { AusgangArt, Punkt } from '../src/jagd/typen.js';
@@ -35,7 +35,7 @@ test('jeder Ausgang, der geht, hat genau ein Werkzeug, in einem anderen Zimmer, 
   for (let s = 1; s <= 300; s++) {
     const r = runde(2, s), { werkzeuge } = r.welt, offen = gehen(r);
     assert.deepEqual(werkzeuge.map((w) => w.art), offen.map((nr) => WERKZEUG_FUER[AUSGAENGE.find((d) => d.nr === nr)!.art as AusgangArt]));
-    assert.equal(new Set(werkzeuge.map((w) => `${w.x} ${w.z}`)).size, DURCHGANG.offenHaus);
+    assert.equal(new Set(werkzeuge.map((w) => `${w.x} ${w.z}`)).size, DURCHGANG.offenHaus + 1);
     for (const [i, w] of werkzeuge.entries()) {
       const { a } = AUSGAENGE.find((d) => d.nr === offen[i])!;
       assert.notEqual(raumBei(w.x, w.z), raumBei(a.x, a.z));
@@ -63,6 +63,18 @@ test('am Anfang weiß kein Mensch, wo es hinausgeht; wer nah genug steht, sieht 
   assert.equal(gemeldet(r, 'entdeckt').length, 1, 'nur einmal');
 });
 
+test('die Grabung bemerkt nur, wer unten im Tunnel ist; wer darüber steht, ahnt nichts', () => {
+  const r = runde(2), i = AUSGAENGE.indexOf(GRABUNG), da = { x: GRABUNG.a.x - 3, z: GRABUNG.a.z + 3 };
+  // Auch die Schaufel verriete ihn.
+  r.welt.werkzeuge = [];
+  abseits(r);
+  stelle(r, da);
+  assert.equal(ausgaenge(r)[i], 'unbekannt');
+  versetze(r.welt.menschen[0]!, { ...da, y: GRABUNG.a.y });
+  r.schritt();
+  assert.equal(ausgaenge(r, 2)[i], 'verriegelt');
+});
+
 test('es zählt allein der Umkreis: Auch durch eine Mauer hindurch und aus dem Schuhkarton heraus wird entdeckt', () => {
   const r = runde(1), gitter = AUSGAENGE.find((d) => d.art === 'gitter')!;
   // Im Schlafzimmer, gleich hinter der Mauer zum Wohnzimmer.
@@ -78,7 +90,8 @@ test('kennen sie alle drei, die gehen, oder alle vier, die nicht gehen, ist der 
   for (const moeglich of [true, false]) {
     const r = runde(2, 5);
     abseits(r);
-    const ab = AUSGAENGE.filter((d) => (r.welt.durchgaenge[d.nr]!.zustand !== 'zu') === moeglich);
+    r.welt.durchgaenge[GRABUNG.nr]!.entdeckt = true;
+    const ab = AUSGAENGE.filter((d) => d !== GRABUNG && (r.welt.durchgaenge[d.nr]!.zustand !== 'zu') === moeglich);
     for (const [i, d] of ab.entries()) {
       assert.ok(ausgaenge(r).includes('unbekannt'), `nach ${i}`);
       r.welt.durchgaenge[d.nr]!.entdeckt = true;
@@ -115,7 +128,7 @@ test('das Alien kennt sein Haus: Es weiß, was vernagelt ist, sieht ein liegende
   const r = rundeMitAlien(2, 3), [w] = r.welt.werkzeuge, sicht = (): object[] => r.sichtFuer(0).werkzeuge;
   r.welt.werkzeuge = [w!];
   Object.assign(w!, { gesehen: true });
-  assert.deepEqual(ausgaenge(r, 0).sort(), [...Array<string>(3).fill('verriegelt'), ...Array<string>(4).fill('zu')]);
+  assert.deepEqual(ausgaenge(r, 0).sort(), [...Array<string>(4).fill('verriegelt'), ...Array<string>(4).fill('zu')]);
   Object.assign(r.welt.alien.hand, { x: w!.x, z: w!.z });
   assert.equal(sicht().length, 1);
   Object.assign(r.welt.alien.hand, { x: w!.x > 34 ? 5 : 60, z: 24 });

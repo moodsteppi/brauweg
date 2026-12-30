@@ -2,10 +2,12 @@
 import { Mesh, Vector3, type Bone, type Object3D, type ShaderMaterial, type SkinnedMesh } from 'three';
 import { describe, expect, it } from 'vitest';
 
+import { GRABUNG } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { GARTENTUEREN } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { wellenweite } from '@brauweg/schuhkarton-kern/jagd/horchen';
 import { ROHRE, ROHRLOECHER } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import { LOECHER, TIEFE, tunnelBei, TUNNELNETZE } from '@brauweg/schuhkarton-kern/jagd/tunnel';
+import type { DurchgangSicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { HORCHEN, MENSCH, ROHRWERTE, TUNNELWERTE } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { NETZFARBEN } from './formen';
@@ -66,6 +68,19 @@ describe('Tunnel', () => {
         expect(tunnelBei(v.x, v.z).daneben, `Netz ${nr}: ${v.x.toFixed(1)}, ${v.z.toFixed(1)}`).toBeGreaterThan(TUNNELWERTE.halb);
       }
     });
+    m.entsorgen();
+  });
+  it('am Ende des Holzstollens wächst mit jedem Schloss das Loch in der Erde; die Schaufel steckt da, solange noch zu graben ist, und zuletzt fällt Licht herein', () => {
+    const m = baueTunnel({ guete: 'niedrig' }), nr = TUNNELNETZE.findIndex((n) => n.sackgasse);
+    const stand = (mehr: Partial<DurchgangSicht>): number[] => {
+      m.stelle(bild(nr, { grabung: { nr: GRABUNG.nr, zustand: 'verriegelt', riegel: 4, auf: 0, fortschritt: 0, farbe: 3, drin: false, ...mehr } }));
+      const g = new Map<string, number>(); m.gruppe.traverse((o) => { if (o.name.startsWith('grab-')) g.set(o.name, new Vector3().setFromMatrixColumn(o.matrix, 0).length()); });
+      return ['loch', 'haufen', 'schaufel', 'licht'].map((n) => g.get(`grab-${n}`)!);
+    };
+    const zu = stand({}), halb = stand({ auf: 2, drin: true }), offen = stand({ zustand: 'offen', auf: 4, drin: true });
+    expect(zu.slice(1)).toEqual([0, 0, 0]); expect(zu[0]).toBeLessThan(0.3);
+    expect(halb[0]).toBeGreaterThan(zu[0]!); expect(halb[1]).toBeGreaterThan(0); expect(halb[2]).toBeGreaterThan(0); expect(halb[3]).toBe(0);
+    expect(offen[0]).toBeCloseTo(1); expect(offen[2]).toBe(0); expect(offen[3]).toBeGreaterThan(0);
     m.entsorgen();
   });
   it('der Kopf schaut über den Schnitt, sonst verdeckte die vordere Wand die Figur', () => {

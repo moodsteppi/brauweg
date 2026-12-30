@@ -23,8 +23,8 @@
  * Alles steht auf einem Boden der Höhe 0. Was das Alien hochheben oder wegwehen kann, sind DINGE: Sie stehen am Anfang dort, wo die Liste sagt,
  * danach, wo das Alien sie hingestellt hat, und nach einem Faustschlag gar nicht mehr.
  */
-import { AUSSENWAENDE, AUSSENWAND, GARTENTUEREN, GRUND, HANDWAENDE, HINDERNISSE, INNEN, UMRISS, drinnen } from './grund.js';
-import { KARTONLOECHER, LOECHER, TIEFE, untenDrin } from './tunnel.js';
+import { AUSSENWAENDE, AUSSENWAND, BAECHE, GARTENTORE, GARTENTUEREN, GRUND, HANDWAENDE, HINDERNISSE, INNEN, UMRISS, drinnen, tormitte } from './grund.js';
+import { GRABSTELLE, KARTONLOECHER, LOECHER, TIEFE, untenDrin } from './tunnel.js';
 import { ROHREBENE, ROHRLOECHER, rohrDavor, rohrDrin } from './rohre.js';
 import type { AusgangArt, DingArt, DingStand, Durchgang, DurchgangArt, Flaeche, Gang, Hausstand, KartonwegArt, LeiterArt, MenschZustand, Punkt, Punkt3, Raum, Rechteck, SpielArt, WerkzeugArt } from './typen.js';
 import { DURCHGANG, KANTE, KARTONWERTE, KLETTERN, MENSCH } from './werte.js';
@@ -423,6 +423,8 @@ export const DINGMASS: Record<DingArt, Dingmass> = {
   muetze: { weise: 'wehen', b: 2.4, t: 2.4, h: 1.5, rund: true, beine: false },
   schachtel: { weise: 'wehen', b: 3.0, t: 2.0, h: 1.6, rund: false, beine: false },
   klorolle: { weise: 'wehen', b: 2.0, t: 1.9, h: 1.9, rund: false, beine: false },
+  /** Das einzige Versteck im Garten. */
+  strauch: { weise: 'wehen', b: 2.6, t: 2.6, h: 1.8, rund: true, beine: false },
 };
 /** So dick ist eine Platte auf Beinen. Darunter bleibt Platz für eine stehende Figur. */
 export const PLATTE = 0.2;
@@ -430,7 +432,7 @@ export const BEIN = { radius: 0.12, einzug: 0.26 } as const;
 
 export interface Ding extends Punkt { nr: number; art: DingArt }
 const ding = (art: DingArt, x: number, z: number): Omit<Ding, 'nr'> => ({ art, x, z });
-/** Wo die Dinge am Anfang stehen. Von jeder freien Stelle aus ist eines höchstens VERSTECKWEITE entfernt; das prüft jagd-arena.test.ts. */
+/** Wo die Dinge am Anfang stehen. Von jeder freien Stelle im Haus aus ist eines höchstens VERSTECKWEITE entfernt; das prüft jagd-arena.test.ts. */
 export const DINGE: readonly Ding[] = [
   // Wohnzimmer
   ding('kissen', 10.3, 29.9), ding('pantoffel', 2.4, 26.8), ding('zeitung', 2.4, 36.2), ding('socke', 5.6, 41.0), ding('tasse', 17.3, 29.1), ding('tablett', 12.0, 38.6),
@@ -447,6 +449,10 @@ export const DINGE: readonly Ding[] = [
   ding('stiefel', 37.2, 6.4), ding('schuh', 42.6, 6.8), ding('bank', 43.0, 12.8), ding('busch', 37.0, 17.6), ding('zeitung', 41.0, 20.8), ding('schuh', 48.6, 15.6),
   ding('pantoffel', 53.6, 9.6), ding('stiefel', 54.4, 5.6), ding('karton', 53.2, 18.4), ding('schuh', 61.6, 4.4), ding('tasche', 60.0, 8.4), ding('muetze', 58.4, 11.4), ding('pantoffel', 59.4, 16.4),
   ding('socke', 65.1, 20.6), ding('schuh', 46.6, 20.4),
+  // Garten: neben den Wegen von den Ausgängen zu den Toren, so dass von jedem aus einer in der Nähe ist.
+  ding('strauch', -10.4, 18.2), ding('strauch', -3.6, 26.9), ding('strauch', -9.6, 28.0), ding('strauch', -10.3, 44.4), ding('strauch', -2.6, 45.0),
+  ding('strauch', 4.8, -11.2), ding('strauch', 11.2, -4.8), ding('strauch', 25.4, -3.6), ding('strauch', 27.8, -10.9), ding('strauch', 35.2, -10.4), ding('strauch', 53.8, -11.2), ding('strauch', 60.6, -5.6), ding('strauch', 73.2, -4.2),
+  ding('strauch', 73.0, 12.5), ding('strauch', 78.6, 20.4), ding('strauch', 72.8, 28.8), ding('strauch', 72.6, 38.8), ding('strauch', 79.6, 34.6),
 ].map((d, nr) => ({ ...d, nr }));
 export const VERSTECKWEITE = 7.5;
 
@@ -506,6 +512,10 @@ export function dingUnter(x: number, z: number, dinge: readonly DingStand[], dan
 const AUTOSTRECKE: Rechteck = von(MASCHINEN.auto.x - 0.7, MASCHINEN.auto.x + 0.7, 0, STREICHE[0]!.z + 0.4);
 /** Berühren sich zwei Grundrisse, wenn dazwischen `luft` frei bleiben soll? Rundes zählt hier als sein Viereck, das ist nie zu knapp. */
 const zuNah = (a: Rechteck, b: Rechteck, luft: number): boolean => Math.abs(a.x - b.x) < (a.b + b.b) / 2 + luft && Math.abs(a.z - b.z) < (a.t + b.t) / 2 + luft;
+/** Was im Garten wächst, bleibt im Garten, alles andere im Haus. Im Bach und vor einem Tor steht nichts. */
+const beete = (f: Rechteck, luft: number): boolean => f.x - f.b / 2 > GRUND.x0 + luft && f.x + f.b / 2 < GRUND.x1 - luft && f.z - f.t / 2 > GRUND.z0 + luft && f.z + f.t / 2 < GRUND.z1 - luft
+  && !zuNah(f, von(UMRISS.x0, UMRISS.x1, UMRISS.z0, UMRISS.z1), luft) && !BAECHE.some((b) => zuNah(f, b, 0)) && !GARTENTORE.some((t) => zuNah(f, { ...tormitte(t), b: 0, t: 0 }, 1.4));
+const imZimmer = (f: Rechteck, luft: number): boolean => f.x - f.b / 2 >= INNEN.x0 + luft && f.x + f.b / 2 <= INNEN.x1 - luft && f.z - f.t / 2 >= INNEN.z0 + luft && f.z + f.t / 2 <= INNEN.z1 - luft;
 /** Eine Figur passt gerade noch vorbei. */
 const GASSE = 2 * MENSCH.radius + 0.1;
 /** So weit bleibt jedes Ende eines Durchgangs frei. */
@@ -518,7 +528,7 @@ const VORPLATZ = 0.9;
  */
 export function dingPasst(nr: number, ort: Punkt, dinge: readonly DingStand[], leute: readonly Punkt[] = []): boolean {
   const m = DINGMASS[DINGE[nr]!.art], f = dingFlaeche(nr, ort), luft = m.beine ? GASSE : 0.05;
-  if (f.x - f.b / 2 < INNEN.x0 + luft || f.x + f.b / 2 > INNEN.x1 - luft || f.z - f.t / 2 < INNEN.z0 + luft || f.z + f.t / 2 > INNEN.z1 - luft) return false;
+  if (!(drinnen(DINGE[nr]!) ? imZimmer : beete)(f, luft)) return false;
   if (zuNah(f, von(KARTON.x0, KARTON.x1, KARTON.z0, KARTON.z1), luft)) return false;
   if (FEST.some((k) => k !== BODEN && unterkante(k) < m.h && zuNah(f, k, luft)) || zuNah(f, AUTOSTRECKE, 0)) return false;
   if (dinge.some((d) => d.nr !== nr && (d.lage === 'steht' || d.lage === 'fliegt') && zuNah(f, dingFlaeche(d.nr, d), m.beine && DINGMASS[DINGE[d.nr]!.art].beine ? GASSE : 0.1))) return false;
@@ -562,7 +572,7 @@ export const liegtUeber = (f: Flaeche, x: number, z: number): boolean => (f.rund
 const AUS_KARTON: ReadonlySet<DurchgangArt> = new Set<KartonwegArt | LeiterArt>(['bodenloch', 'wandloch', 'seil', 'leiter']);
 const durchgang = (art: DurchgangArt, a: Punkt3, b: Punkt3): Omit<Durchgang, 'nr'> => {
   const karton = AUS_KARTON.has(art);
-  return { art, a, b, hinaus: art !== 'brett' && art !== 'rohrloch' && !karton, karton, unten: art === 'brett' || art === 'rohrloch' || art === 'luke' || art === 'bodenloch' };
+  return { art, a, b, hinaus: art !== 'brett' && art !== 'rohrloch' && !karton, karton, unten: art === 'brett' || art === 'rohrloch' || art === 'luke' || art === 'bodenloch' || art === 'grabung' };
 };
 /** Die Wege aus dem Schuhkarton beginnen oben auf dem, was davor steht. */
 const obenAuf = (p: Punkt): Punkt3 => ({ ...p, y: KARTONSACHEN.find((m) => liegtUeber(m, p.x, p.z))!.y });
@@ -573,6 +583,8 @@ const ausKarton = (art: 'wandloch' | 'seil', quer: 'x' | 'z', seite: -1 | 1, lae
 };
 /** Hier kommt man aus der Kellerluke wieder ans Licht. Daneben steht man dann. */
 export const LUKENSCHACHT: Punkt = { x: INNEN.x0 - 2.6, z: 19.0 };
+/** Und hier aus dem gegrabenen Gang, gleich hinter der Außenwand. */
+export const GRABLOCH: Punkt = { x: INNEN.x1 + AUSSENWAND + 0.75, z: GRABSTELLE.z };
 export const DURCHGAENGE: readonly Durchgang[] = [
   // Die Löcher zu den Tunneln: hinunter, und an einer anderen Stelle wieder hinauf.
   ...LOECHER.map(({ x, z }) => durchgang('brett', { x, y: 0, z }, { x, y: -TIEFE, z })),
@@ -588,6 +600,8 @@ export const DURCHGAENGE: readonly Durchgang[] = [
   durchgang('oberlicht', { x: 61.9, y: 0, z: INNEN.z0 + 0.4 }, { x: 61.9, y: 0, z: INNEN.z0 - 2 }),
   // In der Ecke hinter der Küchenzeile.
   durchgang('abfluss', { x: INNEN.x1 - 0.4, y: 0, z: 44.6 }, { x: INNEN.x1 + 2, y: 0, z: 44.6 }),
+  // Unten im Tunnel, wo er aufhört. Heraus kommt man in einem Erdloch direkt an der Außenwand.
+  durchgang('grabung', { ...GRABSTELLE, y: -TIEFE }, { x: GRABLOCH.x + 1.2, y: 0, z: GRABLOCH.z }),
   // Aus dem Schuhkarton: Je Runde gilt einer davon, welcher, würfelt karton.ts.
   // Über jedem Loch im Boden steht eine Papprolle: Hinein geht es nur von oben.
   ...KARTONLOECHER.map(({ x, z }) => durchgang('bodenloch', obenAuf({ x, z }), { x, y: -TIEFE, z })),
@@ -605,7 +619,7 @@ export const LEITER: Durchgang = DURCHGAENGE.find((d) => d.art === 'leiter')!;
 export const ROHRGAENGE: readonly Durchgang[] = DURCHGAENGE.filter((d) => d.art === 'rohrloch');
 /** Womit man ihn aufbekommt: Die Katzenklappe ist festgeschraubt, das Fenster klemmt, an der Luke hängt eine Kette, und das Rohr ist verstopft. */
 export const WERKZEUG_FUER: Readonly<Record<AusgangArt, WerkzeugArt>> = {
-  klappe: 'schraubenzieher', fenster: 'brechstange', luke: 'bolzenschneider', gitter: 'saege', mauerloch: 'spitzhacke', oberlicht: 'greifhaken', abfluss: 'poempel',
+  klappe: 'schraubenzieher', fenster: 'brechstange', luke: 'bolzenschneider', gitter: 'saege', mauerloch: 'spitzhacke', oberlicht: 'greifhaken', abfluss: 'poempel', grabung: 'schaufel',
 };
 /** Hier kann ein Werkzeug liegen: in Ecken, neben Möbeln und hinter dem Haus, in jedem Zimmer an vier Stellen, eine davon oben. Welches wo, würfelt erkunden.ts. */
 export const ABLAGEN: readonly Punkt3[] = [
@@ -625,6 +639,8 @@ const FREIHALTEN: readonly Punkt[] = [
   ...MAUSELOECHER.flatMap((l) => [-0.8, 0.8].map((quer) => (l.achse === 'x' ? { x: MAUER.x + quer, z: (l.von + l.bis) / 2 } : { x: (l.von + l.bis) / 2, z: MAUER.z + quer }))),
 ];
 export const AUSGAENGE: readonly Durchgang[] = DURCHGAENGE.filter((d) => d.hinaus);
+/** Der eine Ausgang, der unter dem Boden liegt und immer geht. */
+export const GRABUNG: Durchgang = AUSGAENGE.find((d) => d.art === 'grabung')!;
 export const gangDauer = (d: Durchgang): number => DURCHGANG.dauer[d.art];
 /**
  * Wo man danach steht. Aus einem Loch im Boden springt man heraus und kommt links daneben auf: hinten steht die Leiter, vorn liegen die Bretter. Mitten über dem
@@ -683,6 +699,8 @@ function gangpunkte({ nr, rueck, von, dauer }: Gang): Gangpunkt[] {
     case 'oberlicht': return vonDerKante([...hin(0.08), { ...ein, y: OBERLICHT, bei: 0.45, tut: 'klettert' }], { x: ein.x, y: OBERLICHT, z: INNEN.z0 - 1, tut: 'kriecht' });
     // Hinunter, unter der Wand durch und drüben wieder herauf.
     case 'luke': { const unten: Punkt3 = { ...LUKENSCHACHT, y: -TIEFE }; return [start, ...hinein(d.a, { ...d.a, y: -TIEFE }, 0.14, 0.36), { ...unten, bei: 0.66, tut: 'laeuft' }, ...heraus(unten, { ...unten, y: 0 }, d.b, 0.88, 1)]; }
+    // Durch die Erde, die er weggeschaufelt hat, unter der Wand durch und hinter ihr hinauf.
+    case 'grabung': { const unten: Punkt3 = { ...GRABLOCH, y: -TIEFE }; return [...hin(0.1), { ...unten, bei: 0.62, tut: 'kriecht' }, ...heraus(unten, { ...unten, y: 0 }, d.b, 0.86, 1)]; }
     // In der Öffnung wechselt er auf die Ebene der Rohre.
     case 'rohrloch': { const { x, z } = ROHRLOECHER[nr - ROHRGAENGE[0]!.nr]!; return [start, ...[ein, aus].map(({ y }): Gangpunkt => ({ x, y, z, bei: 0.5, tut: 'kriecht' })), { ...aus, bei: 1, tut: 'kriecht' }]; }
     default: return [...hin(0.12), { ...aus, bei: 1, tut: d.art === 'gitter' ? 'quetscht' : 'kriecht' }];

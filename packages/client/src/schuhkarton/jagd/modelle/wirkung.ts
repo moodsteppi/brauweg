@@ -116,12 +116,12 @@ const SPLITTER: Record<DingArt, readonly string[]> = {
   topf: [FARBE.terrakotta, FARBE.tinte, FARBE.blaugrau], tasche: [FARBE.pflaume, FARBE.holzTief, FARBE.senf], korb: [FARBE.band, FARBE.holz, FARBE.creme],
   buch: [FARBE.papier, FARBE.weiss, FARBE.pflaume], socke: [FARBE.blaugrau, FARBE.terrakotta, FARBE.creme], muetze: [FARBE.senf, FARBE.pflaume, FARBE.creme],
   klorolle: [FARBE.weiss, FARBE.papier, FARBE.pappe], karton: [FARBE.pappe, FARBE.pappeHell, FARBE.band], schuh: [FARBE.terrakotta, FARBE.creme, FARBE.pflaume],
-  tasse: [FARBE.blaugrau, FARBE.creme, FARBE.weiss], kissen: [FARBE.senf, FARBE.creme, FARBE.weiss], busch: [FARBE.laub, FARBE.laubTief, FARBE.blattgruen],
+  tasse: [FARBE.blaugrau, FARBE.creme, FARBE.weiss], kissen: [FARBE.senf, FARBE.creme, FARBE.weiss], busch: [FARBE.laub, FARBE.laubTief, FARBE.blattgruen], strauch: [FARBE.laub, FARBE.laubTief, FARBE.blattgruen],
   papier: [FARBE.papier, FARBE.weiss, FARBE.creme], zeitung: [FARBE.papier, FARBE.creme, FARBE.weiss],
 };
 
 /** So viele Fetzen lösen sich, wenn jemand hineinspringt. */
-const GERASCHEL: Partial<Record<DingArt, number>> = { busch: 9, papier: 7, zeitung: 3, kissen: 3, korb: 3, klorolle: 4, schachtel: 2 };
+const GERASCHEL: Partial<Record<DingArt, number>> = { busch: 9, strauch: 12, papier: 7, zeitung: 3, kissen: 3, korb: 3, klorolle: 4, schachtel: 2 };
 
 /** Ein Schlag: wo, wie weit seine Welle reicht, und was dabei zu Bruch ging. */
 export interface Einschlag { ort: Punkt3; umkreis: number; bruch: readonly DingArt[] }

@@ -58,7 +58,7 @@ Wohnzimmer mit Sofa, Couchtisch, Fernseher und Sessel, Küche mit Esstisch, Stuh
       <  Gitter (z 29)         |                          |
       |              +-----+   |                          |
       |              |Schuh|   Tür           (Mehl)       |
-      |              |kart.|   |                          |
+      |              |kart.|   |            Grabung unter dem Boden > Erdloch draußen (x 69, z 35)
       |              +-----+   |                          > Abfluss (x 67, z 45)
  z 46 +------------------------o--------------------------+   vorn ist unten; o ist ein Mauseloch
 ```
@@ -95,10 +95,10 @@ Wohnzimmer mit Sofa, Couchtisch, Fernseher und Sessel, Küche mit Esstisch, Stuh
 - Durch die dicken Mauern führen außerdem vier **Mauselöcher**. Die Türen sind so groß wie das Alien.
 - **Schlüssel.** Im Haus stehen verschlossene Kästchen; über ihnen schwebt ein Schlüssel. Ohne alle nötigen
   Schlüssel lässt sich kein Ausgang knacken. Es sind immer zwei bis drei Kästchen mehr da als nötig.
-- **Sieben Ausgänge, drei gehen.** Welche drei, würfelt jede Runde neu; die anderen vier sind zugenagelt. Die Menschen wissen es am Anfang nicht: Überall
+- **Sieben Ausgänge im Haus, drei gehen.** Welche drei, würfelt jede Runde neu; die anderen vier sind zugenagelt. Die Menschen wissen es am Anfang nicht: Überall
   hängt ein gelbes Fragezeichen, auf der Karte auch. Sobald irgendein Mensch einmal auf 9 m herankommt, wissen es alle, auch durch eine Wand und ohne hinzusehen.
   Sind alle drei gefunden, die gehen, oder alle vier, die nicht gehen, ist der Rest klar. Das Alien weiß es von Anfang an, es wohnt dort.
-- **Jeder der drei hat eine Farbe:** Blau, Orange oder Pink (`AUSGANGFARBEN` in `modelle/formen.ts`), jede Runde neu verteilt. Schild, Tafel und Bodenring am Ausgang tragen sie, die Zeichen im Bild, die Karte
+- **Jeder der drei hat eine Farbe:** Blau, Orange oder Pink (`HAUSFARBEN` in `modelle/formen.ts`), jede Runde neu verteilt. Schild, Tafel und Bodenring am Ausgang tragen sie, die Zeichen im Bild, die Karte
   und die Zeile mit den Werkzeugen auch, und genauso der Ring unter seinem Werkzeug. Ausgänge sind dabei eckig, Werkzeuge rund.
 - **Jeder Ausgang braucht sein Werkzeug** (Tabelle). Es liegt in einem anderen Zimmer als der Ausgang, an einer von 16 Ablagen (`ABLAGEN`), und schwebt dort über einem Ring in seiner Farbe. War irgendein Mensch
   einmal auf 14 m heran, steht es bei allen auf der Karte, ob er hingesehen hat oder nicht; wer darüberläuft, hat es, und zwar für alle, wie die Schlüssel. Mit dem Werkzeug kennt man
@@ -106,9 +106,17 @@ Wohnzimmer mit Sofa, Couchtisch, Fernseher und Sessel, Küche mit Esstisch, Stuh
 - **Werkzeug und Schlösser, in beliebiger Reihenfolge.** Das Werkzeug setzt man mit einem Druck an („Ansetzen“), auch wenn noch Schlüssel fehlen; die Schlösser knackt man mit allen Schlüsseln, auch wenn das Werkzeug
   noch fehlt. Auf geht der Ausgang erst, wenn beides getan ist (`drin` und `auf` in `DurchgangStand`). Das Alien sieht wie bei den Schlössern nur aus der Nähe, was schon geschafft ist.
 - Einmal geknackt, bleibt ein Ausgang für alle offen.
+- **Dazu gräbt man sich einen achten selbst** (`grabung`). Er geht in jeder Runde, zusätzlich zu den dreien, und ist immer grün. Der Holzstollen hat einen Arm, der unter der Küche vor der Außenwand aufhört
+  (`sackgasse` in `jagd/tunnel.ts`, `GRABSTELLE`). Dort setzt man die **Schaufel** an und braucht alle Schlüssel wie überall, nur sind es **doppelt so viele Riegel** (`DURCHGANG.grabung`). Dafür kommt die Hand nicht hinunter;
+  gehört wird man beim Horchen trotzdem. Hinaus führt ein Loch gleich hinter der Außenwand (`GRABLOCH`), und ab da kann das Alien einen im Garten fangen wie jeden anderen.
+  - Entdeckt wird er nur von unten, auf 9 m im selben Tunnel, oder mit der Schaufel. Wegpunkt und Pfeil zeigen von oben auf ein Loch, das in diesen Tunnel führt, dem Alien auf das Erdloch draußen.
+  - Das Alien sieht nicht, wie weit gegraben ist; es erfährt es erst, wenn das Loch da ist, dann aber sofort. Bild: `modelle/grabung.ts`.
 - **Vor dem Haus** liegt links, oben und rechts ein **Garten**, ringsum ein Zaun mit drei Toren. Von keinem Ausgang ist ein Tor geradeaus zu
   erreichen: Dazwischen liegen Hecken, Zäune, Kästen und Bäche mit Trittsteinen; wer danebentritt, watet mit 0,42-fachem Tempo. Ein geübter Läufer
   braucht 14 bis 18 s, damit das Alien auch von der anderen Seite des Hauses noch hinkommt.
+- **Verstecken im Garten.** 18 Sträucher (`strauch`, Dinge 62 bis 79) sind Verstecke wie der Busch im Haus: Man springt hinein und ist weg. 14 Bäume (`baum` in `jagd/grund.ts`) stehen im Weg und verdecken, wer dahintersteht
+  (`STAEMME` in `jagd/deckung.ts`). Läuft man durch, zeigt der Pfeil des Alien weiter auf einen; im Strauch verliert es ihn. Der Computergegner sucht zuletzt gesehene Sträucher ab. Steht ein Baum vor der Figur, wird er durchscheinend,
+  und die Kamera bleibt vor der Krone stehen (`KRONE`).
 - **Klettern im Haus.** Hinauf kommt man an jedem Tisch- und Stuhlbein, an Tischtuch, Sofa, Fernsehbank, Bett, Nachttisch, Küchenzeile, Kommode und Schuhregal
   (`GRIFFIG` in `arena.ts`): dagegenlaufen, dann geht es mit 1,8 m/s hinauf, am Esstisch in gut drei Sekunden, und „Ziehen“ macht auch hier schneller. Oben läuft und springt
   man wie am Boden; hinunter genügt ein Schritt über die Kante, das Fallen tut nichts. Unter Tisch und Stuhl läuft man weiter hindurch. Kühlschrank, Schrank, Bücherregal und Fernseher sind glatt und bleiben zu hoch.
@@ -121,7 +129,7 @@ Wohnzimmer mit Sofa, Couchtisch, Fernseher und Sessel, Küche mit Esstisch, Stuh
   letzten Zug, dann liegt der Ring im grünen Streifen um den Knopf und der Knopf ist grün; wer nicht drückt, für den beginnt er nach 0,8 s von selbst wieder) bringt ein Zug 28 cm, wild gehämmert 4,5 cm; mit gutem Takt dauert eine Hecke rund ein Drittel
   kürzer. Zahlen in `KLETTERN.zug`, Regeln in `bewegung.ts`. Zurücklaufen heißt loslassen (`KLETTERN.weg`), denn der eine Knopf zieht ja schon; schräg bleibt man hängen. Die Hand braucht 0,95 s, um einen abzupflücken, doppelt so lange wie
   sonst, und genau so lange hat man Zeit, sich fallen zu lassen. Greift sie daneben, hängt sie 3,6 s in den Ranken. Das Alien selbst steigt darüber weg.
-- **Im Garten ist man immer zu hören.** Tritt jemand hinaus, bekommt das Alien einen Alarm, und solange er dort ist, zeigt ein Pfeil auf ihn.
+- **Im Garten ist es hell.** Tritt jemand hinaus, bekommt das Alien einen Alarm, und ein Pfeil zeigt auf ihn, solange er nicht in einem Strauch steckt oder hinter einem Baumstamm steht.
   Es läuft ihm durch Haustür, Balkontür oder Seitentür nach und kann ihn bis zum Tor fangen.
 
 | Ausgang | Wo | Werkzeug | Was man sieht |
@@ -133,8 +141,9 @@ Wohnzimmer mit Sofa, Couchtisch, Fernseher und Sessel, Küche mit Esstisch, Stuh
 | `mauerloch` | Schlafzimmer | Spitzhacke | ein Loch in der Wand voller Trümmer; aufgehackt liegen sie daneben |
 | `oberlicht` | Flur | Greifhaken | ein Fenster in 4,2 m Höhe; danach hängt ein Seil herunter, an dem man in 1,7 s hinaufklettert |
 | `abfluss` | Küche | Pömpel | ein dickes Rohr mit einem Pfropfen darin |
+| `grabung` | unter der Küche, am Ende des Holzstollens | Schaufel | eine Erdwand; das Loch darin wächst mit jedem Riegel |
 
-| Menschen | Kästchen mit Schlüssel | davon nötig | Riegel je Kästchen | Riegel je Ausgang |
+| Menschen | Kästchen mit Schlüssel | davon nötig | Riegel je Kästchen | Riegel je Ausgang (Grabung doppelt) |
 | --- | --- | --- | --- | --- |
 | 1 | 6 | 3 | 3 | 1 |
 | 2 | 7 | 5 | 3 | 2 |
@@ -181,13 +190,13 @@ Bei jedem Fehler wackelt die Karte und wird rot, darüber steht groß ein Wort (
 
 ### Verstecken
 
-Im ganzen Haus liegen 62 **Dinge** in Alien-Größe herum, von jeder freien Stelle ist das nächste höchstens 7,5 m entfernt (`VERSTECKWEITE`, geprüft in
+Im ganzen Haus liegen 62 **Dinge** in Alien-Größe herum (dazu 18 Sträucher im Garten), von jeder freien Stelle ist das nächste höchstens 7,5 m entfernt (`VERSTECKWEITE`, geprüft in
 `jagd-arena.test.ts`). Wer darunter oder darin steckt, fehlt in der Sicht des Alien; nur wer eben erst hineinläuft, ist noch 0,8 s zu sehen.
 
 | | Was | Das Alien |
 | --- | --- | --- |
 | schwer | Schuh, Stiefel, Pantoffel, Tasche, Wäschekorb, Topf, Tasse, Buch, Kissen, Karton, Hocker, Bank, Betttablett | **hebt** es hoch. Solange es etwas hält, fängt es niemanden. Tippt es irgendwohin, stellt es das Ding dort ab und kann 0,7 s später wieder greifen |
-| leicht | Socke, Mütze, Klorolle, Müslischachtel, Zeitung, Papierhaufen, Zimmerpflanze | **weht** es 4 bis 7 m weit weg und wartet danach 1 s |
+| leicht | Socke, Mütze, Klorolle, Müslischachtel, Zeitung, Papierhaufen, Zimmerpflanze, Strauch | **weht** es 4 bis 7 m weit weg und wartet danach 1 s |
 
 - **Hinein und heraus geht es mit einem Satz** (`jagd/schluepfen.ts`, Zahlen in `SCHLUPF`): 0,2 s lang führt das Spiel die Figur über den Rand, lenken, springen
   und den Knopf drücken kann man so lange nicht. In Busch und Papierhaufen springt sie, in den Schuh klettert sie, Karton, Tasse und Kissen hebt sie an,
@@ -500,7 +509,7 @@ packages/client/src/schuhkarton
   jagd/modelle/raumblick.ts       was von welcher Kamera aus zu sehen ist
   jagd/modelle/dinge.ts, truemmer.ts, risse.ts, spuren.ts   was sich bewegt, was davon übrig bleibt, Risse im Boden, Abdrücke
   jagd/modelle/wirkung.ts, welle.ts   Einschlag und Aufprall: Staub, Splitter, Schockwelle, Brandfleck; die Schallwellen beim Horchen
-  jagd/modelle/werkzeug.ts, schilder.ts   die sieben Werkzeuge; Fragezeichen, Fluchtschild und Werkzeugtafel an den Ausgängen
+  jagd/modelle/werkzeug.ts, schilder.ts   die acht Werkzeuge; Fragezeichen, Fluchtschild und Werkzeugtafel an den Ausgängen
   jagd/modelle/tunnelbau.ts, gartentueren.ts   was man unter dem Boden sieht; die drei Türen, durch die das Alien hinausläuft
   jagd/modelle/rohrbau.ts, rohrloecher.ts   die Rohre von innen; Öffnungen und Leitungen, wie man sie im Haus und von außen sieht
   jagd/ebene.ts                   oben, Tunnel oder Rohr, und auf welcher Höhe man jemanden dafür zeichnet
@@ -563,7 +572,7 @@ Im Kopf jeder Datei steht, welche Aktionen sie nimmt, was sie schreibt und was s
 ### Was verborgen bleibt
 
 `jagd/sicht.ts` ist die **einzige** Stelle, die etwas aus der Welt herausgibt, als Liste des Erlaubten. Wer ein Feld ergänzt,
-ergänzt den Test. Das Alien bekommt nur Figuren und Spuren aus dem Lichtkreis seiner Hand, dazu das Echo derer, die das Horchen verraten hat oder die durch den Garten laufen, und erfährt auch nur dort, wie weit ein
+ergänzt den Test. Das Alien bekommt nur Figuren und Spuren aus dem Lichtkreis seiner Hand, dazu das Echo derer, die das Horchen verraten hat, und wer im Garten in keinem Strauch und hinter keinem Baum ist, und erfährt auch nur dort, wie weit ein
 Kästchen oder Ausgang ist und wo ein Werkzeug liegt. Den Menschen steht ein Ausgang, vor dem noch keiner war, als `unbekannt` da, und ein Werkzeug, das keiner gesehen hat, fehlt. Wer versteckt ist oder hinter einem hohen Möbel steht, fehlt ganz. Ist es weg, sind Figuren und Spuren leer, Kästchen und Ausgänge
 neutral, und die Dinge stehen, wo es sie zuletzt sah. Das ist Schutz und
 nicht Gestaltung: Auch wer die Leitung mitliest, erfährt nichts.

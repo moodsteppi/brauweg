@@ -105,7 +105,7 @@ describe('Wenig auf dem Schirm', () => {
 describe('Mensch', () => {
   it.each<[Bildname, string[]]>([
     ['mensch', ['Springen']], ['zu', ['Springen']], ['schluesselFehlen', ['Springen']], ['werkzeugFehlt', ['Springen']], ['ansetzen', ['Ansetzen']], ['vernagelt', ['Springen']], ['kasten', ['Knacken']], ['riegel', ['Knacken']], ['brett', ['Runter']], ['unterLoch', ['Hoch']], ['tunnel', ['Springen']], ['garten', ['Springen']],
-    ['klappe', ['Raus!']], ['fenster', ['Raus!']], ['luke', ['Raus!']], ['gitter', ['Raus!']], ['mauerloch', ['Raus!']], ['oberlicht', ['Raus!']], ['abfluss', ['Raus!']],
+    ['klappe', ['Raus!']], ['fenster', ['Raus!']], ['luke', ['Raus!']], ['gitter', ['Raus!']], ['mauerloch', ['Raus!']], ['oberlicht', ['Raus!']], ['abfluss', ['Raus!']], ['grabung', ['Raus!']],
     ['imKarton', ['Springen']], ['kartonrolle', ['Springen']], ['kartonloch', ['Springen']], ['kartonseil', ['Springen']], ['kartonleiter', ['Leiter']], ['aufLeiter', ['Ziehen']], ['hand', ['Zappeln']], ['klettert', ['Ziehen']], ['unterwegs', []], ['liegt', []], ['geschleudert', ['Aufstehen']], ['frei', ['Fliegen', 'Folgen']],
   ])('%s: %j', (name, soll) => { zeige(name); expect(knoepfe()).toEqual(soll); });
 
@@ -189,7 +189,7 @@ describe('Mensch', () => {
     zeige('mensch'); expect(document.querySelector('.skj-taschen')).toBeNull(); cleanup();
     zeige('taschen');
     expect([...document.querySelectorAll('.skj-taschen i')].map((i) => i.getAttribute('data-stand'))).toEqual(['drin', 'liegt', 'da']);
-    expect([...document.querySelectorAll<HTMLElement>('.skj-taschen i')].map((i) => i.style.getPropertyValue('--ausgang'))).toEqual([...AUSGANGFARBEN]);
+    expect([...document.querySelectorAll<HTMLElement>('.skj-taschen i')].map((i) => i.style.getPropertyValue('--ausgang'))).toEqual(AUSGANGFARBEN.slice(0, 3));
     expect(document.querySelectorAll('.skj-taschen .skj-haken')).toHaveLength(1);
     screen.getByRole('img', { name: 'Ihr habt: Schraubenzieher, Bolzenschneider. Es fehlt: Spitzhacke' });
   });
@@ -408,10 +408,10 @@ describe('Alien', () => {
   it('solange es jemanden trägt, führt ein Zeichen zum Schuhkarton und keins mehr zu den Ausgängen', () => {
     zeige('alien');
     const zeichen = (art: string): number => document.querySelectorAll(`.skj-auswege [data-art="${art}"]`).length;
-    expect([zeichen('karton'), zeichen('ausgang')]).toEqual([0, 3]);
+    expect([zeichen('karton'), zeichen('ausgang')]).toEqual([0, 4]);
     spaeter((s) => { s.alien.traegt = { id: 0, seit: s.zeit } as never; });
     expect([zeichen('karton'), zeichen('ausgang')]).toEqual([1, 0]); expect(hinweise()).toEqual([de['schuhkarton.jagd.hinweis.inKarton']]);
-    spaeter((s) => { s.alien.traegt = null; }); expect([zeichen('karton'), zeichen('ausgang')]).toEqual([0, 3]);
+    spaeter((s) => { s.alien.traegt = null; }); expect([zeichen('karton'), zeichen('ausgang')]).toEqual([0, 4]);
   });
   it('nach dem Schlag läuft ein Ring, und so lange tut der Knopf nichts', () => {
     zeige('alienFaust');

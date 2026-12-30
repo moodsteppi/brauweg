@@ -1,5 +1,5 @@
 /**
- * Die sieben Werkzeuge, mit denen ein Ausgang aufgeht. Jedes ist flach gebaut, etwa 1,3 m lang und nur an seinem Umriss zu erkennen: So
+ * Die acht Werkzeuge, mit denen ein Ausgang aufgeht. Jedes ist flach gebaut, etwa 1,3 m lang und nur an seinem Umriss zu erkennen: So
  * liest man es auf dem Boden, auf der Tafel am Ausgang und von oben gleich gut.
  *
  * Was herumliegt, dreht sich schräg über einem Ring in der Farbe seines Ausgangs (`dinge.ts` zeichnet es mit); wo es liegt, sagt die Sicht.
@@ -9,7 +9,7 @@ import type { WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { amBoden, FARBE, lage, type Anstrich, type Bastler, type P2 } from '../../modelle/stil-haus';
 import { kreis } from './formen';
 
-export const WERKZEUGE: readonly WerkzeugArt[] = ['schraubenzieher', 'brechstange', 'bolzenschneider', 'saege', 'spitzhacke', 'greifhaken', 'poempel'];
+export const WERKZEUGE: readonly WerkzeugArt[] = ['schraubenzieher', 'brechstange', 'bolzenschneider', 'saege', 'spitzhacke', 'greifhaken', 'poempel', 'schaufel'];
 
 const stahl: Anstrich = { farbe: '#b9c6ca', muster: 'stift', linie: 1.3 }, holz: Anstrich = { farbe: '#d9a86c', muster: 'dielen', linie: 1.3 }, rot: Anstrich = { farbe: FARBE.terrakotta, muster: 'stift', linie: 1.3 }, blau: Anstrich = { farbe: '#3f7f9c', muster: 'stift', linie: 1.3 };
 const scheibe = (k: Bastler, um: readonly P2[], dick: number, a: Anstrich, loecher: readonly (readonly P2[])[] = []): void => k.bei(lage(0, 0, -dick / 2), () => k.platte(um, dick, a, a, a, loecher));
@@ -51,6 +51,12 @@ const FORM: Record<WerkzeugArt, (k: Bastler) => void> = {
   poempel(k) {
     k.bei(lage(-0.7, 0, 0, 0, 0, -Math.PI / 2), () => k.drehkoerper([[0, 0], [0.07, 0.01], [0.07, 1.05], [0, 1.05]], 7, holz));
     k.bei(lage(0.68, 0, 0, 0, 0, Math.PI / 2), () => k.drehkoerper([[0.27, 0], [0.31, 0.03], [0.29, 0.1], [0.25, 0.24], [0.12, 0.33], [0.1, 0.42], [0, 0.42]], 10, rot));
+  },
+  schaufel(k) {
+    scheibe(k, [[-0.46, -0.05], [0.2, -0.05], [0.2, 0.05], [-0.46, 0.05]], 0.11, holz);
+    scheibe(k, [[-0.74, -0.2], [-0.6, -0.22], [-0.44, -0.08], [-0.44, 0.08], [-0.6, 0.22], [-0.74, 0.2]], 0.12, holz, [[[-0.66, -0.12], [-0.58, -0.12], [-0.51, 0], [-0.58, 0.12], [-0.66, 0.12]]]);
+    scheibe(k, [[0.12, -0.08], [0.2, -0.24], [0.52, -0.25], [0.66, -0.17], [0.78, 0], [0.66, 0.17], [0.52, 0.25], [0.2, 0.24], [0.12, 0.08]], 0.07, stahl);
+    k.zug([[0.24, 0], [0.62, 0]], '#8fa0a6', 3, 0.04);
   },
 };
 export const werkzeugform = (k: Bastler, art: WerkzeugArt): void => FORM[art](k);

@@ -31,7 +31,7 @@ const MOEBELGRUND: Partial<Record<MoebelArt | Hochplatte['art'], Untergrund>> = 
   kuehlschrank: 'blech', cremedose: 'blech', topf: 'blech', kessel: 'blech', lampenfuss: 'blech', lampenstange: 'blech', leuchte: 'blech',
   riesenzeile: 'stein', vase: 'stein', schale: 'stein', schneekugel: 'stein',
 };
-const GARTENGRUND: Record<HindernisArt, Untergrund> = { hecke: 'gras', rankhecke: 'gras', kasten: 'erde', zaun: 'holz', holzstoss: 'holz', stein: 'stein', topf: 'erde', efeumauer: 'stein' };
+const GARTENGRUND: Record<HindernisArt, Untergrund> = { baum: 'holz', hecke: 'gras', rankhecke: 'gras', kasten: 'erde', zaun: 'holz', holzstoss: 'holz', stein: 'stein', topf: 'erde', efeumauer: 'stein' };
 const DINGGRUND: Partial<Record<DingArt, Untergrund>> = { hocker: 'holz', bank: 'holz', tablett: 'holz' };
 
 export function untergrundBei(o: Punkt3, { fest, nass }: Boden): Untergrund {

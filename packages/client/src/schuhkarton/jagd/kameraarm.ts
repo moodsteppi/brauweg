@@ -6,7 +6,7 @@
  * hält sie gar nicht auf, sonst ruckte sie an jedem Stuhlbein.
  */
 import { HANDMAUERN, HOCHPLATTEN, KARTONWAENDE, MASCHINENTEILE, MOEBEL, SCHRANK, unterkante } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { AUSSENWAENDE, HINDERNISSE } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { AUSSENWAENDE, HINDERNISSE, KRONE } from '@brauweg/schuhkarton-kern/jagd/grund';
 import type { Flaeche, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 /** So viel Luft bleibt zwischen ihr und dem Möbel. Das ist mehr als die nahe Schnittebene des Bilds, auch in dessen Ecken. */
@@ -15,7 +15,10 @@ export const ARMLUFT = 0.25;
 const BREIT = 1, HOCH = 0.9;
 /** Von außen ist der Kleiderschrank ein Klotz; darin schaut die Kamera von oben hinein und fragt hier nicht. */
 const SCHRANKKLOTZ: Flaeche = { id: 'schrank', x: (SCHRANK.x0 + SCHRANK.x1) / 2, z: (SCHRANK.z0 + SCHRANK.z1) / 2, b: SCHRANK.x1 - SCHRANK.x0, t: SCHRANK.z1 - SCHRANK.z0, y: SCHRANK.hoehe, dicke: SCHRANK.hoehe };
+/** Mitten im Laub sähe man nichts. Etwas schmaler als die Krone, weil sie rund ist. */
+const KRONEN: readonly Flaeche[] = HINDERNISSE.filter((h) => h.art === 'baum').map((h) => ({ id: `krone-${h.id}`, x: h.x, z: h.z, b: 1.7 * KRONE.radius, t: 1.7 * KRONE.radius, y: KRONE.oben, dicke: KRONE.oben - KRONE.unten }));
 export const HAELT_AUF: readonly Flaeche[] = [
+  ...KRONEN,
   // Ein Mauseloch ist auch für sie keine Lücke.
   ...HANDMAUERN, ...AUSSENWAENDE, ...KARTONWAENDE, ...HOCHPLATTEN, SCHRANKKLOTZ,
   ...[...MOEBEL.filter((m) => m.art !== 'schrankwand' && m.art !== 'waesche' && m.art !== 'schuhkartons' && m.art !== 'pappwand'), ...HINDERNISSE, ...MASCHINENTEILE].filter((f) => Math.max(f.b, f.t) >= BREIT && f.dicke >= HOCH),

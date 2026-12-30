@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ankunft, DURCHGAENGE, WERKZEUG_FUER, gangDauer } from '../src/jagd/arena.js';
+import { ankunft, DURCHGAENGE, GRABUNG, WERKZEUG_FUER, drinnen, gangDauer } from '../src/jagd/arena.js';
 import type { Runde } from '../src/jagd/runde.js';
 import type { Mensch } from '../src/jagd/typen.js';
 import { imGarten, versetze } from '../src/jagd/welt.js';
 import { DURCHGANG, TAKT, zahlenFuer } from '../src/jagd/werte.js';
-import { gemeldet, knackeBis, ruesteAus, runde, takte } from './jagd-hilfe.js';
+import { gemeldet, knackeBis, ruesteAus, runde, rundeMitAlien, takte } from './jagd-hilfe.js';
 
 const KLAPPE = DURCHGAENGE.find((d) => d.art === 'klappe')!, LOCH = DURCHGAENGE[1]!;
 /** Alle Genannten stehen vor der verriegelten Klappe, Schlüssel und Werkzeug sind da, und sie haben gedrückt. */
@@ -17,10 +17,11 @@ function anKlappe(menschen: 1 | 2 | 3, wer = 1): { r: Runde; f: Mensch[]; stand:
   return { r, f, stand };
 }
 
-test('jede Runde lassen sich drei der sieben Ausgänge öffnen, welche, wechselt; die Bretter sind immer offen', () => {
+test('jede Runde lassen sich drei der sieben Ausgänge im Haus öffnen, welche, wechselt; die Grabung und die Bretter gehen immer', () => {
   const offen = new Map<number, number>(), n = 700, soll = n * 3 / 7;
   for (let s = 1; s <= n; s++) {
-    const r = runde(2, s), { durchgaenge } = r.welt, hinaus = durchgaenge.filter((d) => DURCHGAENGE[d.nr]!.hinaus);
+    const r = runde(2, s), { durchgaenge } = r.welt, hinaus = durchgaenge.filter((d) => DURCHGAENGE[d.nr]!.hinaus && d.nr !== GRABUNG.nr), grabung = durchgaenge[GRABUNG.nr]!;
+    assert.deepEqual([grabung.zustand, grabung.riegel, grabung.farbe], ['verriegelt', zahlenFuer(2).riegel * DURCHGANG.grabung, DURCHGANG.offenHaus]);
     assert.equal(hinaus.filter((d) => d.zustand === 'verriegelt').length, DURCHGANG.offenHaus);
     assert.ok(hinaus.every((d) => d.riegel === zahlenFuer(2).riegel && d.auf === 0));
     assert.ok(durchgaenge.filter((d) => !DURCHGAENGE[d.nr]!.hinaus && !DURCHGAENGE[d.nr]!.karton).every((d) => d.zustand === 'offen'));
@@ -81,10 +82,10 @@ test('erst die Schlösser, dann das Werkzeug: Danach hat man die Hände frei, un
   assert.deepEqual([stand.zustand, f.gang?.nr, gemeldet(r, 'ausgangOffen').length], ['offen', KLAPPE.nr, 1]);
 });
 
-test('jeder der drei Ausgänge hat seine eigene Farbe, ein vernagelter keine; wer ihn nicht kennt, erfährt sie nicht', () => {
+test('jeder Ausgang, der geht, hat seine eigene Farbe, ein vernagelter keine; wer ihn nicht kennt, erfährt sie nicht', () => {
   for (let s = 1; s <= 40; s++) {
     const r = runde(2, s), hinaus = r.welt.durchgaenge.filter((d) => DURCHGAENGE[d.nr]!.hinaus);
-    assert.deepEqual(hinaus.filter((d) => d.zustand !== 'zu').map((d) => d.farbe).sort(), [0, 1, 2]);
+    assert.deepEqual(hinaus.filter((d) => d.zustand !== 'zu').map((d) => d.farbe).sort(), [0, 1, 2, 3]);
     assert.ok(hinaus.every((d) => (d.farbe === null) === (d.zustand === 'zu')));
     assert.ok(r.sichtFuer(1).durchgaenge.every((d) => d.farbe === null));
     assert.deepEqual(r.sichtFuer(0).durchgaenge.map((d) => d.farbe), r.welt.durchgaenge.map((d) => d.farbe), 'das Alien kennt sie');
@@ -118,6 +119,38 @@ test('Loslaufen hört auf, der Fortschritt bleibt und wartet auf den Nächsten',
   r.handeln(2, { art: 'tun' });
   assert.ok(knackeBis(r, [2], () => stand.auf === 2) > 0);
   assert.equal(stand.riegel - stand.auf, zahlenFuer(2).riegel - 2);
+});
+
+test('die Grabung: unten im Tunnel, mit Schaufel und Schlüsseln, doppelt so viele Schlösser, und heraus kommt man an der Außenwand', () => {
+  const r = runde(5), f = r.welt.menschen[0]!, stand = r.welt.durchgaenge[GRABUNG.nr]!, { schluessel } = r.welt;
+  // Von oben ist dort nichts.
+  versetze(f, { x: GRABUNG.a.x - 1, y: 0, z: GRABUNG.a.z });
+  ruesteAus(r);
+  assert.equal(r.handeln(1, { art: 'tun' }), false);
+  versetze(f, GRABUNG.a);
+  stand.drin = false; schluessel.da = 0;
+  assert.ok(r.handeln(1, { art: 'tun' }));
+  assert.deepEqual([stand.drin, f.zustand === 'knackt'], [true, false], 'die Schaufel steckt, gegraben wird erst mit allen Schlüsseln');
+  assert.equal(r.handeln(1, { art: 'tun' }), false);
+  schluessel.da = schluessel.noetig;
+  assert.ok(r.handeln(1, { art: 'tun' }));
+  assert.equal(stand.riegel, 2 * zahlenFuer(5).riegel);
+  // So viele Schlösser wie Spiele: Trotzdem kommt nie dasselbe zweimal nacheinander.
+  const arten: string[] = [];
+  knackeBis(r, [1], () => { const art = f.knack?.aufgabe.art; if (art && f.knack!.riegel === arten.length) arten.push(art); return stand.zustand === 'offen'; });
+  assert.equal(arten.length, stand.riegel);
+  assert.ok(arten.every((a, i) => a !== arten[i - 1]));
+  assert.ok(f.gang?.nr === GRABUNG.nr);
+  takte(r, Math.ceil(gangDauer(GRABUNG) * TAKT) + 1);
+  assert.ok(imGarten(f) && !drinnen(f) && Math.hypot(f.x - GRABUNG.b.x, f.z - GRABUNG.b.z) < 0.01);
+});
+
+test('dass jemand gräbt, sieht das Alien nicht, auch nicht genau darüber; erst das Loch draußen sieht es', () => {
+  const r = rundeMitAlien(2), stand = r.welt.durchgaenge[GRABUNG.nr]!, sieht = (): unknown[] => { const d = r.sichtFuer(0).durchgaenge[GRABUNG.nr]!; return [d.zustand, d.auf]; };
+  stand.auf = 1;
+  for (const p of [GRABUNG.a, GRABUNG.b]) { Object.assign(r.welt.alien.hand, { x: p.x, z: p.z }); assert.deepEqual(sieht(), ['verriegelt', 0]); }
+  Object.assign(stand, { zustand: 'offen', auf: stand.riegel });
+  assert.deepEqual(sieht(), ['offen', stand.riegel]);
 });
 
 test('vernagelt bleibt vernagelt, und durch ein Loch kommt man hinunter und wieder herauf', () => {

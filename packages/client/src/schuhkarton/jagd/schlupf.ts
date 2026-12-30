@@ -12,7 +12,7 @@ import type { MenschZustandsname } from '../modelle/mensch';
 
 export type Schlupfweise = 'springt' | 'klettert' | 'hebt' | 'rutscht';
 export const WEISE: Record<DingArt, Schlupfweise> = {
-  busch: 'springt', papier: 'springt', schuh: 'klettert', stiefel: 'klettert', pantoffel: 'klettert', tasche: 'klettert', korb: 'klettert', klorolle: 'klettert',
+  busch: 'springt', strauch: 'springt', papier: 'springt', schuh: 'klettert', stiefel: 'klettert', pantoffel: 'klettert', tasche: 'klettert', korb: 'klettert', klorolle: 'klettert',
   karton: 'hebt', schachtel: 'hebt', tasse: 'hebt', topf: 'hebt', kissen: 'hebt', muetze: 'hebt',
   bank: 'rutscht', hocker: 'rutscht', tablett: 'rutscht', zeitung: 'rutscht', buch: 'rutscht', socke: 'rutscht',
 };

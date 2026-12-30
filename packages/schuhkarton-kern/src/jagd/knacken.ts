@@ -36,7 +36,8 @@ export const knacken: RegelteilFabrik = () => {
     const hier = `${wer} ${ziel.art} ${ziel.nr} `, riegel = `${hier}${auf}`, schon = hatte.get(riegel);
     if (schon) return schon;
     const war = new Set([...hatte].filter(([r]) => r.startsWith(hier)).map(([, art]) => art)), um = (art: KnackArt): number => zuletzt.get(`${wer} ${art}`) ?? 0;
-    const lange = KNACKSPIELE.filter((art) => !war.has(art)).sort((a, b) => um(a) - um(b));
+    // An der Grabung sind es mehr Schlösser als Spiele: Waren alle dran, geht es von vorn los, nur nicht gleich mit dem letzten.
+    const neue = KNACKSPIELE.filter((art) => !war.has(art)), lange = (neue.length > 0 ? neue : KNACKSPIELE.filter((art) => art !== hatte.get(`${hier}${auf - 1}`))).sort((a, b) => um(a) - um(b));
     // Erst alles, was noch nie dran war: So hat jeder alle Spiele gesehen, bevor sich eines wiederholt.
     const nie = lange.filter((art) => um(art) === 0), aus = nie.length > 0 ? nie : lange.slice(0, AUSWAHL), art = aus[Math.floor(k.zufall() * aus.length)]!;
     hatte.set(riegel, art);

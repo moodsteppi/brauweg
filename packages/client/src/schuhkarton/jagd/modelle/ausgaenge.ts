@@ -1,6 +1,6 @@
 /**
  * Alles, wodurch man geht und das auf- und zugeht: die Löcher zu den Tunneln, die Wege aus dem Schuhkarton (`karton.ts`) und die sieben in den
- * Garten samt ihren Schlössern.
+ * Garten samt ihren Schlössern. Vom achten ist hier nur das Loch draußen, gegraben wird unten im Tunnel (`grabung.ts`).
  *
  * Über jedem Weg hinaus hängt eines von dreien: ein gelbes Fragezeichen, solange kein Mensch nachgesehen hat, das Schild mit der Tafel, auf
  * der das Werkzeug dafür ist, oder rotes Klebeband über Kreuz. Schild, Tafelrand und der Ring am Boden haben die Farbe des Ausgangs. Welche das ist,
@@ -14,7 +14,8 @@ import { LOECHER } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { AusgangArt, Ausgangfarbe, DurchgangSicht, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { amBoden, Bastler, FARBE, FLECK, klemme, lage, schnitt, wuerfel, type Anstrich, type P2, type Saeule } from '../../modelle/stil-haus';
-import { abteilBei, AUSGANGFARBEN, AUSSENWAND, HOLZ, kasten, kreis, LEISTE, SCHNITT, type Abteil, type Haus, type Zufall } from './formen';
+import { abteilBei, AUSSENWAND, HAUSFARBEN, HOLZ, kasten, kreis, LEISTE, SCHNITT, type Abteil, type Haus, type Zufall } from './formen';
+import { baueErdloch, ERDLOCH } from './grabung';
 import { baueKartonweg } from './karton';
 import { nachfedern, NACHFEDERN } from './klappern';
 import { baueLoch } from './loecher';
@@ -24,7 +25,7 @@ import { istWeg, Schlossreihe } from './schloesser';
 type D = (typeof DURCHGAENGE)[number];
 export const BRETTER = DURCHGAENGE.filter((d) => d.art === 'brett');
 const einzig = (art: D['art']): D => DURCHGAENGE.find((d) => d.art === art)!;
-export const KLAPPE = einzig('klappe'), FENSTER = einzig('fenster'), LUKE = einzig('luke'), GITTER = einzig('gitter'), MAUERLOCH = einzig('mauerloch'), OBERLICHT = einzig('oberlicht'), ABFLUSS = einzig('abfluss');
+export const KLAPPE = einzig('klappe'), FENSTER = einzig('fenster'), LUKE = einzig('luke'), GITTER = einzig('gitter'), MAUERLOCH = einzig('mauerloch'), OBERLICHT = einzig('oberlicht'), ABFLUSS = einzig('abfluss'), GRABUNG = einzig('grabung');
 const HAUSTUER = GARTENTUEREN.find((t) => t.achse === 'z')!;
 /** So hoch steht man vor dem Fenster: auf der Arbeitsplatte. */
 const PLATTE = FENSTER.a.y;
@@ -86,11 +87,12 @@ export class Ausgaenge {
     this.wege = DURCHGAENGE.map((d) => {
       // Die Öffnungen der Rohre stehen immer offen, an ihnen bewegt sich nichts (rohrloecher.ts).
       if (d.art === 'rohrloch') return { teile: [], frei: [], farben: [], farbe: null, sperre: [], frage: null, seil: null, balken: null, reihe: null, offen: 0, ziel: 0, steht: Infinity, durch: Infinity, gefallen: 0, zustand: null };
+      if (d === GRABUNG) return { teile: ['zu', 'auf'].map((was) => h.garten.k.gelenk(`erdloch-${was}`)), frei: [], farben: [], farbe: null, sperre: [], frage: null, seil: null, balken: null, reihe: null, offen: 0, ziel: 0, steht: Infinity, durch: Infinity, gefallen: 0, zustand: null };
       // Jedes Ende gehört dem Zimmer, in dem es liegt, das äußere dem Garten.
       const enden = (d.hinaus ? [d.a, d.b] : [d.a]).map((p) => abteilBei(h, p.x, p.z)), innen = enden[0]!.k;
       const je = (was: string): Bone[] => enden.map(({ k }, i) => k.gelenk(`${was}-${d.nr}-${i}`));
       return {
-        teile: d === LUKE ? je('teil') : d.karton ? [] : [innen.gelenk(`teil-${d.nr}-0`)], frei: je('frei'), farben: d.hinaus ? AUSGANGFARBEN.map((_, i) => innen.gelenk(`farbe-${d.nr}-${i}`)) : [], farbe: null, sperre: je('sperre'), frage: d.hinaus ? innen.gelenk(`frage-${d.nr}`) : null, seil: d === OBERLICHT || d.art === 'seil' ? innen.gelenk(`seil-${d.nr}`) : null, balken: d.hinaus ? innen.gelenk(`balken-${d.nr}`) : null, reihe: null,
+        teile: d === LUKE ? je('teil') : d.karton ? [] : [innen.gelenk(`teil-${d.nr}-0`)], frei: je('frei'), farben: d.hinaus ? HAUSFARBEN.map((_, i) => innen.gelenk(`farbe-${d.nr}-${i}`)) : [], farbe: null, sperre: je('sperre'), frage: d.hinaus ? innen.gelenk(`frage-${d.nr}`) : null, seil: d === OBERLICHT || d.art === 'seil' ? innen.gelenk(`seil-${d.nr}`) : null, balken: d.hinaus ? innen.gelenk(`balken-${d.nr}`) : null, reihe: null,
         offen: 0, ziel: 0, steht: Infinity, durch: Infinity, gefallen: 0, zustand: null,
       };
     });
@@ -103,13 +105,14 @@ export class Ausgaenge {
     this.mauerloch(h, wuerfel(41));
     this.oberlicht(h, wuerfel(43));
     this.abfluss(h, wuerfel(47));
+    { const [zu, auf] = this.wege[GRABUNG.nr]!.teile; baueErdloch(h.garten.k, zu!, auf!, wuerfel(53)); }
     // Die Leiter steht immer da und gehört zur Pappe selbst (karton.ts).
     for (const d of KARTONWEGE) { const { frei, sperre, seil } = this.wege[d.nr]!; baueKartonweg(abteilBei(h, d.a.x, d.a.z), d, { frei: frei[0]!, flicken: sperre[0]!, seil }); }
     this.wege.forEach((_, nr) => this.stelle(nr));
   }
   /** Was sich bewegt oder kommt und geht, bleibt an seinem Ende des Weges; Balken und Schlösser hängen innen. */
   *bereiche(): Generator<readonly [Bone, Saeule]> {
-    for (const [nr, w] of this.wege.entries()) for (const [i, { x, y, z }] of [DURCHGAENGE[nr]!.a, DURCHGAENGE[nr]!.b].entries()) {
+    for (const [nr, w] of this.wege.entries()) for (const [i, { x, y, z }] of (nr === GRABUNG.nr ? [GRABUNG.b, GRABUNG.b] : [DURCHGAENGE[nr]!.a, DURCHGAENGE[nr]!.b]).entries()) {
       for (const b of [w.teile[i], w.frei[i], w.sperre[i], ...(i ? [] : [...w.farben, w.balken, w.frage, w.seil, ...(w.reihe?.gelenke ?? [])])]) if (b) yield [b, { x, z, weit: WEGBEREICH + (y > 1 ? 2.2 : 0), oben: Math.max(6, y + 4.5) }];
     }
   }
@@ -131,7 +134,7 @@ export class Ausgaenge {
     const w = this.wege[d.nr]!, weit = drueber ? 0 : 1.7;
     const tafel = [x + Math.cos(dreh) * weit, y + (drueber ? 1.56 : 0.46), z - Math.sin(dreh) * weit, dreh] as const;
     k.an(w.frei[0]!, () => werkzeugtafel(k, WERKZEUG_FUER[d.art as AusgangArt], ...tafel));
-    for (const [i, farbe] of AUSGANGFARBEN.entries()) k.an(w.farben[i]!, () => { fluchtmann(k, x, y, z, dreh, 1.5, farbe); tafelrahmen(k, ...tafel, farbe); farbring(k, d.a, farbe); });
+    for (const [i, farbe] of HAUSFARBEN.entries()) k.an(w.farben[i]!, () => { fluchtmann(k, x, y, z, dreh, 1.5, farbe); tafelrahmen(k, ...tafel, farbe); farbring(k, d.a, farbe); });
     k.an(w.frage!, () => fragezeichen(k, x, y, z, dreh));
   }
   /** Balken quer davor, daran die Schlösser. `wo`: x am Balken entlang, z zum Betrachter. */
@@ -381,6 +384,8 @@ export class Ausgaenge {
       // Der Haufen sackt zusammen, bis man darüber hinwegkommt.
       case 'mauerloch': setze(0, lage(MAUERLOCH.a.x, 0, INNEN.z0 - 0.05).multiply(new Matrix4().makeScale(1 + o * 0.35, 1 - o * 0.82, 1 + o * 0.5))); break;
       case 'oberlicht': setze(0, lage(OBERLICHT.a.x, LUKENMASS.oben - 0.02, INNEN.z0 - HALB, 0, o * 1.3)); break;
+      // Die Erde bricht auf, und das Loch ist da.
+      case 'grabung': for (const [i, g] of [1 - ganz, ganz].entries()) setze(i, lage(ERDLOCH.x, 0, ERDLOCH.z).multiply(new Matrix4().makeScale(g, i ? g * (1 + 0.2 * Math.abs(nach)) : g, g))); break;
       // Der Pfropfen fliegt heraus und liegt dann daneben.
       case 'abfluss': setze(0, lage(INNEN.x1 - 0.2 - o * 1.1, SCHNITT / 2 - o * 0.12, ABFLUSS.a.z - o * 0.9, o * 2.2)); break;
     }

@@ -29,7 +29,7 @@ export interface Stumm { stumm: string }
 export type Antwort = Klangname | readonly Klangname[] | Stumm;
 type Zuordnung = { readonly [A in Ereignisart]: Antwort | ((e: Extract<EreignisInhalt, { art: A }>, u: Umstand) => Antwort) };
 
-const DURCHGANG: Record<DurchgangArt, Klangname> = { brett: 'dielen', klappe: 'klappe', fenster: 'klappe', luke: 'dielen', gitter: 'gitter', mauerloch: 'broeckeln', oberlicht: 'seil', abfluss: 'rohr_rutscht', rohrloch: 'blech_beult', bodenloch: 'rolle_rutscht', wandloch: 'pappe_schlupf', seil: 'seil', leiter: 'diele_knarrt' };
+const DURCHGANG: Record<DurchgangArt, Klangname> = { brett: 'dielen', klappe: 'klappe', fenster: 'klappe', luke: 'dielen', gitter: 'gitter', mauerloch: 'broeckeln', oberlicht: 'seil', abfluss: 'rohr_rutscht', grabung: 'broeckeln', rohrloch: 'blech_beult', bodenloch: 'rolle_rutscht', wandloch: 'pappe_schlupf', seil: 'seil', leiter: 'diele_knarrt' };
 /** Beim Heben klingt Hohles aus Pappe anders als der Rest. */
 const PAPPE: ReadonlySet<DingArt | undefined> = new Set(['karton', 'schachtel', 'klorolle']);
 const ausPappe = (ding: number): boolean => PAPPE.has(DINGE[ding]?.art);
@@ -43,7 +43,7 @@ const STOFF: Record<DingArt, readonly [bruch: Klangname, versteck: Klangname]> =
   karton: ['pappe_reisst', 'versteck_pappe'], schachtel: ['pappe_reisst', 'versteck_pappe'], klorolle: ['pappe_reisst', 'versteck_pappe'],
   papier: ['pappe_reisst', 'versteck_papier'], zeitung: ['pappe_reisst', 'versteck_papier'], buch: ['pappe_reisst', 'versteck_papier'],
   // Das Geflecht knackt wie Holz und raschelt wie der Busch.
-  korb: ['holz_bricht', 'versteck_laub'], busch: ['pappe_reisst', 'versteck_laub'],
+  korb: ['holz_bricht', 'versteck_laub'], busch: ['pappe_reisst', 'versteck_laub'], strauch: ['holz_bricht', 'versteck_laub'],
   schuh: ['stoff_platzt', 'versteck_stoff'], stiefel: ['stoff_platzt', 'versteck_stoff'], pantoffel: ['stoff_platzt', 'versteck_stoff'], kissen: ['stoff_platzt', 'versteck_stoff'],
   tasche: ['stoff_platzt', 'versteck_stoff'], socke: ['stoff_platzt', 'versteck_stoff'], muetze: ['stoff_platzt', 'versteck_stoff'],
   tasse: ['tasse_zerspringt', 'versteck_tasse'], topf: ['blech_beult', 'versteck_tasse'],

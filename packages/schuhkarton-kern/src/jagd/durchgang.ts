@@ -10,9 +10,9 @@
  *   Wer im Sprung über einem Loch im Boden herunterkommt, fällt ebenso ohne Druck hinein; das rechnet bewegung.ts, damit das Gerät es im selben Takt zeigt.
  * Schreibt: durchgaenge (zustand, knackt, drin, farbe), Mensch.gang/tutAn/zustand/unangreifbarBis. Meldet: durchgang, angesetzt, ausgangOffen. Den Ausbruch meldet runde.ts, wenn
  *   die Bewegung am anderen Ende ankommt, und das Entkommen, wenn jemand durch ein Gartentor läuft.
- * Ausgelost wird in start(): DURCHGANG.offenHaus Ausgänge lassen sich öffnen, jeder bekommt eine Farbe, der Rest ist vernagelt. Bodenbretter sind immer offen.
+ * Ausgelost wird in start(): DURCHGANG.offenHaus Ausgänge lassen sich öffnen, jeder bekommt eine Farbe, der Rest ist vernagelt. Die Grabung nimmt daran nicht teil, sie geht immer und hat ihre eigene Farbe. Bodenbretter sind immer offen.
  */
-import { DURCHGAENGE, gangDauer, imKarton } from './arena.js';
+import { DURCHGAENGE, GRABUNG, gangDauer, imKarton } from './arena.js';
 import { beginneGang, wirdGefuehrt } from './bewegung.js';
 import { gehtHindurch, kannAnsetzen, kannKnacken, laeuftHinein, vorDurchgang } from './tun.js';
 import type { Aktion, Ausgangfarbe, Kontext, Mensch, RegelteilFabrik, Teilsicht } from './typen.js';
@@ -40,9 +40,10 @@ export const durchgang: RegelteilFabrik = () => {
   return {
     name: 'durchgang',
     start(k: Kontext): void {
-      const ausgaenge = DURCHGAENGE.filter((d) => d.hinaus).map((d) => d.nr);
+      const ausgaenge = DURCHGAENGE.filter((d) => d.hinaus && d !== GRABUNG).map((d) => d.nr);
       for (const nr of auslosen(ausgaenge, DURCHGANG.offenHaus, k.zufall)) k.welt.durchgaenge[nr]!.zustand = 'zu';
       ausgaenge.map((nr) => k.welt.durchgaenge[nr]!).filter((s) => s.zustand !== 'zu').forEach((s, i) => { s.farbe = i as Ausgangfarbe; });
+      k.welt.durchgaenge[GRABUNG.nr]!.farbe = DURCHGANG.offenHaus as Ausgangfarbe;
     },
     schritt(k: Kontext, _dt: number): void {
       const { menschen, durchgaenge } = k.welt;

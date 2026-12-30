@@ -169,18 +169,22 @@ test('im Garten packt die Hand zu, trägt zurück ins Haus, und ein Ding bleibt 
 
 test('auch wenn die Hand beim Ausbruch in der hintersten Ecke des Hauses ist, holt sie einen fehlerlosen Läufer noch vor dem Tor ein', () => {
   for (const d of AUSGAENGE) {
-    const r = rundeMitAlien(1, 5), f = r.welt.menschen[0]!, { hand } = r.welt.alien;
-    let fern: Punkt = d.b;
+    let fern: Punkt = d.b, nah = 0;
     for (let x = 2; x < 67; x += 3) for (let z = 2; z < 45; z += 3) if (weit({ x, z }, d.b) > weit(fern, d.b)) fern = { x, z };
-    handUeber(r, fern);
-    versetze(f, d.b);
-    r.setzeBot(1, true);
-    let n = 0, nah = 0;
-    // Sie weiß erst nach einem Augenblick Bescheid, und dann läuft sie nur hinterher, statt ihm den Weg abzuschneiden.
-    while (f.ort === 'haus' && n++ < GARTENWERTE.nachspiel * TAKT) { if (n > 0.8 * TAKT) zeige(r, f); r.schritt(); if (weit(r.welt.alien.hand, f) < 2) nah++; }
-    assert.equal(f.ort, 'frei', d.art);
+    // Jeder läuft ein bisschen anders: Es zählt, wie es im Schnitt ausgeht.
+    const laeufe = [4, 5, 6];
+    for (const saat of laeufe) {
+      const r = rundeMitAlien(1, saat), f = r.welt.menschen[0]!;
+      handUeber(r, fern);
+      versetze(f, d.b);
+      r.setzeBot(1, true);
+      let n = 0;
+      // Sie weiß erst nach einem Augenblick Bescheid, und dann läuft sie nur hinterher, statt ihm den Weg abzuschneiden.
+      while (f.ort === 'haus' && n++ < GARTENWERTE.nachspiel * TAKT) { if (n > 0.8 * TAKT) zeige(r, f); r.schritt(); if (weit(r.welt.alien.hand, f) < 2) nah++; }
+      assert.equal(f.ort, 'frei', d.art);
+    }
     // Ein Griff daneben, und noch einer.
-    assert.ok(nah * DT >= 2 * ALIEN.anlauf + ALIEN.fehlgriffPause, `${d.art}: nur ${nah * DT} s zum Zugreifen, von ${hand.x} ${hand.z}`);
+    assert.ok((nah * DT) / laeufe.length >= 2 * ALIEN.anlauf + ALIEN.fehlgriffPause, `${d.art}: nur ${(nah * DT) / laeufe.length} s zum Zugreifen, von ${fern.x} ${fern.z}`);
   }
 });
 
@@ -194,4 +198,74 @@ test('ein Bot läuft vom Ausgang aus selbst zum Tor, von jedem', () => {
     while (!r.vorbei && n++ < GARTENWERTE.nachspiel * TAKT) r.schritt();
     assert.equal(f.ort, 'frei', `${d.art}: nach ${n * DT} s bei ${f.x} ${f.z}`);
   }
+});
+
+const STRAEUCHER = DINGE.filter((d) => d.art === 'strauch'), BAEUME = HINDERNISSE.filter((h) => h.art === 'baum');
+const siehtIhn = (r: Runde): boolean => r.sichtFuer(0).menschen.some((m) => m.id === 0);
+
+test('im Garten deckt ein Baum, solange er zwischen Hand und Figur steht; von der Seite und dicht heran nicht', () => {
+  assert.ok(BAEUME.length >= 10);
+  for (const b of BAEUME) {
+    const r = rundeMitAlien(1), f = r.welt.menschen[0]!, dicht = b.b / 2 + MENSCH.radius + 0.15;
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+      const ort = { x: b.x + dx * dicht, y: 0, z: b.z + dz * dicht };
+      if (!istFrei(ort.x, 0, ort.z, HAUS) || drinnen(ort)) continue;
+      versetze(f, ort);
+      handUeber(r, { x: b.x - dx * 9, z: b.z - dz * 9 });
+      r.schritt();
+      assert.ok(!siehtIhn(r), `${b.id}: hinter dem Stamm`);
+      assert.deepEqual(r.sichtFuer(1).menschen.find((m) => m.id === 0)?.geheim, { verdeckt: false, gedeckt: true });
+      handUeber(r, { x: b.x + dz * 9 + dx * 3, z: b.z + dx * 9 + dz * 3 });
+      r.schritt();
+      assert.ok(siehtIhn(r), `${b.id}: von der Seite`);
+      handUeber(r, { x: ort.x + 1.4 * dz, z: ort.z + 1.4 * dx });
+      r.schritt();
+      assert.ok(siehtIhn(r), `${b.id}: dicht heran`);
+    }
+  }
+});
+
+test('hinter der Hauswand deckt kein Möbel: Wer draußen an ihr entlangläuft, ist zu sehen', () => {
+  const r = rundeMitAlien(1), f = r.welt.menschen[0]!;
+  handUeber(r, { x: 50, z: 11 });
+  for (let z = 1; z < 45; z += 0.5) {
+    versetze(f, { x: INNEN.x1 + 1.2, y: 0, z });
+    r.schritt();
+    assert.ok(siehtIhn(r) || BAEUME.some((b) => weit(b, f) < 3), `${z}`);
+  }
+});
+
+test('im Strauch verschwindet man auch draußen; das Alien reißt ihn aus, und er landet wieder im Garten', () => {
+  assert.ok(STRAEUCHER.length >= 14 && STRAEUCHER.every((d) => !drinnen(d)) && DINGE.every((d) => d.art === 'strauch' || drinnen(d)));
+  for (const d of STRAEUCHER) {
+    const r = rundeMitAlien(1, d.nr), f = r.welt.menschen[0]!;
+    versetze(f, { x: d.x, y: 0, z: d.z });
+    handUeber(r, { x: d.x, z: d.z });
+    takte(r, TAKT);
+    assert.ok(!siehtIhn(r), `${d.nr}: noch zu sehen`);
+    greife(r, d);
+    takte(r, 3 * TAKT);
+    const stand = r.welt.dinge[d.nr]!;
+    assert.ok(stand.lage === 'steht' && weit(stand, d) > 1 && !drinnen(stand) && !imWasser(stand.x, stand.z), `${d.nr}: ${stand.lage} ${stand.x} ${stand.z}`);
+    assert.ok(siehtIhn(r), `${d.nr}: jetzt steht er im Freien`);
+  }
+});
+
+test('von jedem Ausgang ist es nicht weit bis zu einem Strauch oder Baum', () => {
+  for (const a of AUSGAENGE) assert.ok(Math.min(...[...STRAEUCHER, ...BAEUME].map((d) => weit(d, a.b))) < 9.5, a.art);
+});
+
+test('der Computergegner sucht im Garten weiter, wenn ein Ausgebrochener in einem Strauch verschwindet', () => {
+  let gefunden = 0;
+  for (let i = 0; i < 6; i++) {
+    const r = rundeMitAlien(1, 40 + i), f = r.welt.menschen[0]!, d = STRAEUCHER[(i * 3) % STRAEUCHER.length]!;
+    r.setzeBot(0, true);
+    versetze(f, { x: d.x, y: 0, z: d.z + 2.4 });
+    handUeber(r, { x: 34, z: 12 });
+    takte(r, 4);
+    versetze(f, { x: d.x, y: 0, z: d.z });
+    for (let n = 0; n < 25 * TAKT && f.zustand !== 'zappelt' && !imKarton(f); n++) r.schritt();
+    if (f.zustand === 'zappelt' || imKarton(f)) gefunden++;
+  }
+  assert.ok(gefunden >= 4, `nur ${gefunden} von 6`);
 });

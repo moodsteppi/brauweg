@@ -10,7 +10,7 @@ import {
   PerspectiveCamera, Quaternion, Scene, Vector3, WebGLRenderer, type Material, type Object3D,
 } from 'three';
 
-import { DINGE, DINGMASS, DURCHGAENGE, festmacher, freieSicht, imKarton, imSchrank, INNEN, klemme, STATIONEN, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DINGE, DINGMASS, DURCHGAENGE, GRABUNG, festmacher, freieSicht, imKarton, imSchrank, INNEN, klemme, STATIONEN, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { kartonweg } from '@brauweg/schuhkarton-kern/jagd/karton';
 import { streicheAus, vorPanne } from '@brauweg/schuhkarton-kern/jagd/tun';
 import { AUSSENWAND, drinnen, GARTENTUEREN } from '@brauweg/schuhkarton-kern/jagd/grund';
@@ -968,7 +968,7 @@ export class Szene {
     spuren.netz.visible = this.unten <= 0;
     if (this.unten === 0 || !e) { tunnel.stelle(null); rohre.stelle(null); return; }
     if (netz !== null) this.imBlech = netz === 'rohr';
-    const bild = { figur: e, zeit, hand: pflicht ? null : hand, welle: horcht && { x: horcht.x, z: horcht.z, weite: wellenweite(horcht, zeit) } };
+    const bild = { figur: e, zeit, hand: pflicht ? null : hand, welle: horcht && { x: horcht.x, z: horcht.z, weite: wellenweite(horcht, zeit) }, grabung: b.bis.durchgaenge[GRABUNG.nr]! };
     // Die Rohre liegen auf Höhe der Zimmer und deckten sie zu, bevor die sich aufgelöst haben: Also kommen und gehen sie mit ihnen.
     if (this.imBlech) { tunnel.stelle(null); rohre.stelle({ ...bild, da: this.unten }); }
     else { rohre.stelle(null); if (typeof netz === 'number') tunnel.stelle({ ...bild, netz }); }

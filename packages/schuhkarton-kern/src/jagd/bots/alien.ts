@@ -12,7 +12,7 @@
  * Fair bleibt er durch Zahlen, die sich in der Runde nicht ändern: Reaktion, danebengetippte Griffe und Atempause, eine Schonzeit für
  *   Entkommene und eine Grenze fürs Bewachen des Schuhkartons. Zahlen: bots/werte.ts.
  */
-import { AUSGAENGE, GRUND, INNEN, KARTON, STATIONEN, bisKarton, drinnen, fachMitte, freieSicht, imKarton, klemme } from '../arena.js';
+import { AUSGAENGE, GRABUNG, GRUND, INNEN, KARTON, STATIONEN, bisKarton, drinnen, fachMitte, freieSicht, imKarton, klemme } from '../arena.js';
 import { GAENGE } from '../deckung.js';
 import { amWerk } from '../horchen.js';
 import { richtungsWinkel } from '../krach.js';
@@ -36,6 +36,8 @@ interface Merker {
   gehoert: (Punkt3 & { um: number }) | null;
   /** Aus dieser groben Richtung kam eben ein Krachmacher, und es hat sich entschlossen, dort nachzusehen. */
   laerm: { richtung: number; um: number } | null;
+  /** Wer ausgebrochen ist und noch nicht durchs Tor war, und wo er zuletzt war. Sieht es ihn nicht mehr, steckt er in einem Strauch. */
+  draussen: Map<MenschId, Punkt>;
   /** Während es repariert, bricht jemand aus: Dann lässt es alles liegen. */
   alarm: boolean;
   /** Dann horcht es, wenn es kann und niemanden sieht; null = darüber hat es noch nicht nachgedacht. */
@@ -78,7 +80,8 @@ const greifbar = (f: MenschSicht): boolean => !imKarton(f) && !f.blinkt && f.zus
  * `eng`: hinter den hohen Möbeln und im Kleiderschrank. Dorthin sieht es von draußen nicht, es muss die Hand hineinstecken.
  */
 const RUNDE: readonly (Punkt & { nr: number | null; eng?: boolean })[] = [
-  ...AUSGAENGE.map((d) => ({ x: klemme(d.a.x, 3, INNEN.x1 - 3), z: klemme(d.a.z, 3, INNEN.z1 - 3), nr: d.nr })),
+  // Vor der Grabung sieht es nichts, sie liegt unter der Erde.
+  ...AUSGAENGE.filter((d) => d !== GRABUNG).map((d) => ({ x: klemme(d.a.x, 3, INNEN.x1 - 3), z: klemme(d.a.z, 3, INNEN.z1 - 3), nr: d.nr })),
   ...[[18.4, 36.6], [28, 27], [12, 28], [45, 36], [53, 29], [58, 43], [38, 33], [25, 12], [18, 15], [27, 19], [44, 10], [57, 16], [40, 17]].map(([x, z]) => ({ x: x!, z: z!, nr: null })),
   ...[...GAENGE, fachMitte(1, 1), fachMitte(4, 1)].map(({ x, z }) => ({ x, z, nr: null, eng: true })),
 ];
@@ -182,7 +185,7 @@ export const botAlienMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => ()
   const st: AlienStaerke = ALIENS[staerke];
   const merker = new Map<number, Merker>();
   const neu = (k: BotKontext): Merker => ({
-    gesehen: new Map(), gehoert: null, laerm: null, alarm: false, horchUm: null, spurUm: 0, schont: new Map(), imKarton: new Set(), warf: null, ziel: null, zielSeit: 0, griffUm: 0, daneben: null, faust: false,
+    gesehen: new Map(), draussen: new Map(), gehoert: null, laerm: null, alarm: false, horchUm: null, spurUm: 0, schont: new Map(), imKarton: new Set(), warf: null, ziel: null, zielSeit: 0, griffUm: 0, daneben: null, faust: false,
     druck: null, abgelegt: false, repariertUm: null, ruheBis: k.zeit + st.reaktion[1], war: RUNDE.map(() => 0), geprueft: new Map(), suche: null, amKartonSeit: null, meidetBis: 0, spiel: null,
   });
 
@@ -214,7 +217,11 @@ export const botAlienMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => ()
     const { hand } = s.alien, licht = lichtWeite(s.alien.pannen);
     RUNDE.forEach((p, i) => { if (weit(p, hand) < (p.eng ? DECKUNG.nah : licht * 0.5)) m.war[i] = k.zeit; });
     if (m.warf !== null && s.menschen.some((f) => f.id === m.warf && f.zustand !== 'geworfen' && f.zustand !== 'zappelt')) m.warf = null;
-    for (const f of s.menschen) if (greifbar(f)) m.gesehen.set(f.id, { x: f.x, z: f.z, um: k.zeit });
+    for (const e of s.ereignisse) if (e.art === 'ausbruch') m.draussen.set(e.mensch, { x: e.x, z: e.z });
+    for (const f of s.menschen) {
+      if (greifbar(f)) m.gesehen.set(f.id, { x: f.x, z: f.z, um: k.zeit });
+      if (drinnen(f)) m.draussen.delete(f.id); else m.draussen.set(f.id, { x: f.x, z: f.z });
+    }
     if (m.warf !== null) m.gesehen.delete(m.warf);
     for (const e of s.ereignisse) {
       // Von mehreren Echos geht es dem nächsten nach.
@@ -225,7 +232,7 @@ export const botAlienMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => ()
     for (const { id, lage, faenge } of s.stand) {
       // Am Anfang sind alle darin, das zählt nicht.
       if (lage === 'karton') { if (faenge > 0) m.imKarton.add(id); } else if (m.imKarton.delete(id)) m.schont.set(id, k.zeit + JAGD.schonzeit);
-      if (lage !== 'haus') m.gesehen.delete(id);
+      if (lage !== 'haus') { m.gesehen.delete(id); m.draussen.delete(id); }
     }
     for (const [id, p] of m.gesehen) if (k.zeit - p.um > JAGD.gedaechtnis) m.gesehen.delete(id);
     if (m.gehoert && k.zeit - m.gehoert.um > JAGD.gehoert) m.gehoert = null;
@@ -252,7 +259,7 @@ export const botAlienMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => ()
   const neben = (p: Punkt, um: Punkt): Punkt => (drinnen(um) ? imHaus(p) : { x: klemme(p.x, GRUND.x0, GRUND.x1), z: klemme(p.z, GRUND.z0, GRUND.z1) });
   const imHaus = (p: Punkt): Punkt => ({ x: klemme(p.x, INNEN.x0 + 0.1, INNEN.x1 - 0.1), z: klemme(p.z, INNEN.z0 + 0.1, INNEN.z1 - 0.1) });
 
-  /** Niemand zu sehen. Verschwundene zuerst, dann das letzte Echo, dann Spuren, sonst seine Runde; und überall vielleicht ein Blick unter ein Ding. */
+  /** Niemand zu sehen. Verschwundene zuerst, dann die Sträucher, wenn jemand im Garten fehlt, dann das letzte Echo, dann Spuren, sonst seine Runde; und überall vielleicht ein Blick unter ein Ding. */
   function suche(k: BotKontext, m: Merker, s: Sicht): Gang {
     const { hand } = s.alien, licht = lichtWeite(s.alien.pannen), zufall = (): number => k.zufall(), bis = (): number => k.zeit + inSpanne(JAGD.umsehen, zufall());
     const frei = (p: Punkt): boolean => k.zeit >= m.meidetBis || !amVollenKarton(s, p);
@@ -261,7 +268,7 @@ export const botAlienMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => ()
       const d = s.dinge.filter((x) => x.lage === 'steht' && weit(x, p) < JAGD.umkreis && freieSicht(x, p) && frei(x) && (m.geprueft.get(x.nr) ?? -Infinity) < seit).sort((a, b) => weit(a, p) - weit(b, p))[0];
       return d ? { ort: { x: d.x, z: d.z }, ding: d.nr, bis: k.zeit + 3 } : null;
     };
-    const hin = (p: Punkt): Gang => ({ ort: imHaus(p), ding: null, bis: bis() + weit(hand, p) / ALIEN.handTempo });
+    const hin = (p: Punkt): Gang => ({ ort: neben(p, p), ding: null, bis: bis() + weit(hand, p) / ALIEN.handTempo });
 
     const letzter = [...m.gesehen.values()].filter(frei).sort((a, b) => b.um - a.um)[0];
     if (letzter) {
@@ -269,6 +276,11 @@ export const botAlienMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => ()
       // Unter dem ersten war niemand: Dann sieht es noch unter dem nächsten nach, bis es ihn vergisst.
       if (!versteck) m.gesehen.clear();
       return versteck ?? hin(letzter);
+    }
+    const fort = [...m.draussen.values()][0];
+    if (fort) {
+      const strauch = s.dinge.filter((d) => d.lage === 'steht' && !drinnen(d) && (m.geprueft.get(d.nr) ?? -Infinity) < k.zeit - JAGD.wieder).sort((a, b) => weit(a, fort) - weit(b, fort))[0];
+      if (strauch) return { ort: { x: strauch.x, z: strauch.z }, ding: strauch.nr, bis: k.zeit + weit(hand, strauch) / ALIEN.handTempo + 3 };
     }
     if (m.gehoert && frei(m.gehoert)) {
       if (untenDrin(m.gehoert.y)) {
@@ -287,7 +299,7 @@ export const botAlienMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => ()
       // Wie weit weg es war, weiß es nicht. Im eigenen Licht wäre es ihm aufgefallen, also dahinter.
       const w = richtungsWinkel(m.laerm.richtung), r = licht + inSpanne(JAGD.laermWeit, zufall());
       m.laerm = null;
-      return hin({ x: hand.x + Math.sin(w) * r, z: hand.z + Math.cos(w) * r });
+      return hin(imHaus({ x: hand.x + Math.sin(w) * r, z: hand.z + Math.cos(w) * r }));
     }
     const spur = s.spuren.reduce((a, b) => (b && b.um > (a?.um ?? m.spurUm) ? b : a), null);
     if (spur && k.zeit - spur.um < JAGD.spur) {
