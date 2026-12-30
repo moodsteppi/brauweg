@@ -2,8 +2,9 @@
 /** Der Spielablauf gegen den echten Regelkern, vor allem das Weggehen und Wiederkommen des Alien. */
 import { describe, expect, it } from 'vitest';
 
-import { DINGE, raumBei, STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DINGE, raumBei, ROHRGAENGE, STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bewegung';
+import { imRohr, ROHRLOECHER, rohrDavor } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import type { Aktion, EreignisSicht, Punkt, Sicht, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { ALIEN, DT, SCHLAG, SCHLUPF, TRAGEN } from '@brauweg/schuhkarton-kern/jagd/werte';
@@ -204,6 +205,27 @@ describe('Eingaben', () => {
     expect(server).toBe(true);
     expect(saetze * DT).toBeGreaterThanOrEqual(SCHLUPF.dauer);
     expect(gemeldet.map((e) => (e.art === 'schlupf' ? [e.ding, e.raus] : null))).toEqual([[busch.nr, false], [busch.nr, true]]);
+  });
+
+  it('in ein Rohr und wieder heraus: Beides klingt je einmal und sofort, nicht noch einmal, wenn der Server es meldet', () => {
+    const s = imWohnzimmer(1, { x: 60, z: 40 }), m = s.r.welt.menschen[0]!, l = ROHRLOECHER[2]!, gemeldet: EreignisSicht[] = [];
+    stell(s, { x: rohrDavor(l).x + 1.5, z: l.z });
+    for (let i = 0; i < 10; i++) s.takt();
+    s.a.beiEreignis = (e) => { if (e.art === 'durchgang') gemeldet.push(e); };
+    for (const [x, drin] of [[-1, true], [1, false]] as const) {
+      const vorher = gemeldet.length;
+      s.a.richtung = () => ({ x, z: 0 });
+      let server = m.gang !== null;
+      for (let i = 0; i < 40 && imRohr(m.y) !== drin; i++) {
+        const { eigen } = s.takt();
+        if (eigen!.figur.gang && !server) expect(gemeldet.length, 'gleich beim Hineinlaufen').toBe(vorher + 1);
+        server ||= m.gang !== null;
+      }
+      s.a.richtung = () => ({ x: 0, z: 0 });
+      for (let i = 0; i < 20; i++) s.takt();
+      expect(imRohr(m.y)).toBe(drin);
+    }
+    expect(gemeldet.map((e) => (e.art === 'durchgang' ? [e.durchgang, e.rueck] : null))).toEqual([[ROHRGAENGE[2]!.nr, false], [ROHRGAENGE[2]!.nr, true]]);
   });
 
   /** Die Hand hat ihn, schwebt mitten im Zimmer und will nirgendwohin. */

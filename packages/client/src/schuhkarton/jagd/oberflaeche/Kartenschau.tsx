@@ -7,7 +7,7 @@ import './jagd.css';
 import { Hausplan, ZEICHEN, type Zeichen } from './Minikarte';
 import './rahmen.css';
 
-const LEGENDE: readonly Zeichen[] = ['karton', 'kasten', 'streich', 'ausgang', 'tunnel', 'tor'];
+const LEGENDE: readonly Zeichen[] = ['karton', 'kasten', 'streich', 'ausgang', 'tunnel', 'rohr', 'tor'];
 
 export function Kartenschau({ onZu }: { onZu: () => void }): ReactNode {
   useEffect(() => {

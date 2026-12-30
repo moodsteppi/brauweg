@@ -25,6 +25,7 @@
  */
 import { AUSSENWAENDE, AUSSENWAND, GARTENTUEREN, GRUND, HANDWAENDE, HINDERNISSE, INNEN, UMRISS, drinnen } from './grund.js';
 import { KARTONLOECHER, LOECHER, TIEFE, untenDrin } from './tunnel.js';
+import { ROHREBENE, ROHRLOECHER, rohrDavor, rohrDrin } from './rohre.js';
 import type { AusgangArt, DingArt, DingStand, Durchgang, DurchgangArt, Flaeche, Gang, Hausstand, KartonwegArt, LeiterArt, MenschZustand, Punkt, Punkt3, Raum, Rechteck, SpielArt, WerkzeugArt } from './typen.js';
 import { DURCHGANG, KANTE, KARTONWERTE, KLETTERN, MENSCH } from './werte.js';
 
@@ -524,7 +525,7 @@ export const liegtUeber = (f: Flaeche, x: number, z: number): boolean => (f.rund
 const AUS_KARTON: ReadonlySet<DurchgangArt> = new Set<KartonwegArt | LeiterArt>(['bodenloch', 'wandloch', 'seil', 'leiter']);
 const durchgang = (art: DurchgangArt, a: Punkt3, b: Punkt3): Omit<Durchgang, 'nr'> => {
   const karton = AUS_KARTON.has(art);
-  return { art, a, b, hinaus: art !== 'brett' && !karton, karton, unten: art === 'brett' || art === 'luke' || art === 'bodenloch' };
+  return { art, a, b, hinaus: art !== 'brett' && art !== 'rohrloch' && !karton, karton, unten: art === 'brett' || art === 'rohrloch' || art === 'luke' || art === 'bodenloch' };
 };
 /** Die Wege aus dem Schuhkarton beginnen oben auf dem, was davor steht. */
 const obenAuf = (p: Punkt): Punkt3 => ({ ...p, y: KARTONSACHEN.find((m) => liegtUeber(m, p.x, p.z))!.y });
@@ -556,11 +557,15 @@ export const DURCHGAENGE: readonly Durchgang[] = [
   ausKarton('wandloch', 'x', 1, 34.55), ausKarton('wandloch', 'z', 1, 24.1), ausKarton('seil', 'z', 1, 25.9),
   // Die Leiter steht immer da, vom Boden aus, in der einen Lücke, über die beim Springen niemand muss.
   durchgang('leiter', { x: KARTON.x0 + 0.55, y: 0, z: 36.0 }, { x: KARTON.x0 - PAPPE.dicke - 0.6, y: 0, z: 36.0 }),
+  // In die Rohre in den Wänden. Hinein und heraus läuft man, darum steht davon nichts in tun.ts.
+  ...ROHRLOECHER.map((l) => durchgang('rohrloch', { ...rohrDavor(l), y: 0 }, { ...rohrDrin(l), y: ROHREBENE })),
 ].map((d, nr) => ({ ...d, nr }));
 /** Die Wege, zu denen man hinaufspringen muss. Einer davon gilt. */
 export const KARTONWEGE: readonly Durchgang[] = DURCHGAENGE.filter((d) => d.karton && d.art !== 'leiter');
 /** Damit kommt jeder hinaus, nur langsam. */
 export const LEITER: Durchgang = DURCHGAENGE.find((d) => d.art === 'leiter')!;
+/** Der Durchgang zu einer Öffnung in ROHRLOECHER. */
+export const ROHRGAENGE: readonly Durchgang[] = DURCHGAENGE.filter((d) => d.art === 'rohrloch');
 /** Womit man ihn aufbekommt: Die Katzenklappe ist festgeschraubt, das Fenster klemmt, an der Luke hängt eine Kette, und das Rohr ist verstopft. */
 export const WERKZEUG_FUER: Readonly<Record<AusgangArt, WerkzeugArt>> = {
   klappe: 'schraubenzieher', fenster: 'brechstange', luke: 'bolzenschneider', gitter: 'saege', mauerloch: 'spitzhacke', oberlicht: 'greifhaken', abfluss: 'poempel',
@@ -641,6 +646,8 @@ function gangpunkte({ nr, rueck, von, dauer }: Gang): Gangpunkt[] {
     case 'oberlicht': return vonDerKante([...hin(0.08), { ...ein, y: OBERLICHT, bei: 0.45, tut: 'klettert' }], { x: ein.x, y: OBERLICHT, z: INNEN.z0 - 1, tut: 'kriecht' });
     // Hinunter, unter der Wand durch und drüben wieder herauf.
     case 'luke': { const unten: Punkt3 = { ...LUKENSCHACHT, y: -TIEFE }; return [start, ...hinein(d.a, { ...d.a, y: -TIEFE }, 0.14, 0.36), { ...unten, bei: 0.66, tut: 'laeuft' }, ...heraus(unten, { ...unten, y: 0 }, d.b, 0.88, 1)]; }
+    // In der Öffnung wechselt er auf die Ebene der Rohre.
+    case 'rohrloch': { const { x, z } = ROHRLOECHER[nr - ROHRGAENGE[0]!.nr]!; return [start, ...[ein, aus].map(({ y }): Gangpunkt => ({ x, y, z, bei: 0.5, tut: 'kriecht' })), { ...aus, bei: 1, tut: 'kriecht' }]; }
     default: return [...hin(0.12), { ...aus, bei: 1, tut: d.art === 'gitter' ? 'quetscht' : 'kriecht' }];
   }
 }
@@ -660,7 +667,7 @@ export const springtAb = (gang: Gang): boolean => gangstueck(gang).b.art === 'sp
  * Wo jemand ist, der sich seit `gang.dauer - gang.rest` Sekunden durch diesen Durchgang bewegt. Zuerst an das Ende heran, an dem
  * er losging, dann hindurch: ins Loch oder heraus, unter der Wand durch, aufs Fensterbrett, am Seil zum Oberlicht oder auf den Rand vom Karton, auf der
  * Leiter Sprosse für Sprosse. Steht er danach oben an einer Kante, springt er hinunter. `winkel`: dorthin schaut er dabei; null = wie vorher, im Loch
- * geht es senkrecht hinab.
+ * geht es senkrecht hinab. In der Öffnung eines Rohrs wechselt er auf dessen Ebene; davor und dahinter geht es geradeaus.
  */
 export function gangOrt(gang: Gang): Punkt3 & { winkel: number | null } {
   const d = DURCHGAENGE[gang.nr]!, [ein, aus] = gang.rueck ? [d.b, d.a] : [d.a, d.b], { a, b, t } = gangstueck(gang);

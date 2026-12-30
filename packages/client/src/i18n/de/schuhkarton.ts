@@ -31,6 +31,7 @@ export default {
   'schuhkarton.karte.streich': 'Hier könnt ihr das Alien sabotieren.',
   'schuhkarton.karte.ausgang': 'Drei davon führen hinaus.',
   'schuhkarton.karte.tunnel': 'Loch zum Tunnel, ohne Alien',
+  'schuhkarton.karte.rohr': 'Rohr in der Wand: einfach hineinlaufen',
   'schuhkarton.karte.tor': 'Gartentor: entkommen!',
   'schuhkarton.karte.zimmer.schlaf': 'Schlafzimmer',
   'schuhkarton.karte.zimmer.flur': 'Flur',

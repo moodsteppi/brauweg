@@ -29,7 +29,7 @@ function unterDemBoden(r: Runde, f: Mensch, nr = 1): void {
 
 test('Bots kommen an nichts als die Sicht: kein Import der Welt, der Runde oder eines Regelteils', () => {
   // Die Spiele, tun, krach und horchen rechnen nur: Damit weiß ein Gerät, wo der Zeiger steht, was der Knopf gerade bewirkt, wo etwas quietscht und wann die Welle da ist.
-  const erlaubt = /^(\.\/(gemeinsam|werte|knacker)|\.\.\/(typen|werte|arena|deckung|grund|tunnel|karton|bewegung|horchen|krach|tun|knack\/[a-z]+|spiele\/(rohr|teller|schalter)))\.js$/;
+  const erlaubt = /^(\.\/(gemeinsam|werte|knacker)|\.\.\/(typen|werte|arena|deckung|grund|tunnel|rohre|karton|bewegung|horchen|krach|tun|knack\/[a-z]+|spiele\/(rohr|teller|schalter)))\.js$/;
   for (const datei of ['mensch', 'alien', 'knacker', 'gemeinsam', 'werte']) {
     const text = readFileSync(new URL(`../../src/jagd/bots/${datei}.ts`, import.meta.url), 'utf8');
     for (const [, woher] of text.matchAll(/from '([^']+)'/g)) assert.match(woher!, erlaubt, `${datei}.ts`);

@@ -52,7 +52,7 @@ const FAELLE: [string, (s: Szene) => void, TunWirkung | null][] = [
   ['weit weg von allem', (s) => s.stelle(FREI), null],
   ['mitten im Schuhkarton', (s) => s.stelle(IM_KARTON), null],
   ...DURCHGAENGE.flatMap((d): typeof FAELLE => [
-    [`vor ${d.art} ${d.nr}, offen`, (s) => { s.stelle(d.a); s.zustand(d.nr, 'offen'); }, d.karton && d.art !== 'leiter' ? null : { art: 'hindurch', nr: d.nr, rueck: false }],
+    [`vor ${d.art} ${d.nr}, offen`, (s) => { s.stelle(d.a); s.zustand(d.nr, 'offen'); }, (d.karton && d.art !== 'leiter') || d.art === 'rohrloch' ? null : { art: 'hindurch', nr: d.nr, rueck: false }],
     [`vor ${d.art} ${d.nr}, vernagelt`, (s) => { s.stelle(d.a); s.zustand(d.nr, 'zu'); s.schluessel(99); }, null],
     ...(d.hinaus
       ? [
@@ -70,7 +70,7 @@ const FAELLE: [string, (s: Szene) => void, TunWirkung | null][] = [
         [`von außen an ${d.art} ${d.nr}, offen`, (s: Szene) => { s.stelle(d.b); s.zustand(d.nr, 'offen'); }, null] as (typeof FAELLE)[number],
         [`mitten im Schuhkarton, während ${d.art} ${d.nr} offen ist`, (s: Szene) => { s.stelle(IM_KARTON); s.zustand(d.nr, 'offen'); }, null] as (typeof FAELLE)[number],
       ]
-      : [[`hinter ${d.art} ${d.nr}, offen`, (s: Szene) => { s.stelle(d.b); s.zustand(d.nr, 'offen'); }, { art: 'hindurch', nr: d.nr, rueck: true }] as (typeof FAELLE)[number]]),
+      : [[`hinter ${d.art} ${d.nr}, offen`, (s: Szene) => { s.stelle(d.b); s.zustand(d.nr, 'offen'); }, d.art === 'rohrloch' ? null : { art: 'hindurch', nr: d.nr, rueck: true }] as (typeof FAELLE)[number]]),
   ]),
   ['am Kästchen, noch zu', (s) => { s.stelle(AM_KASTEN); s.kasten(0, 'zu'); }, { art: 'kasten', nr: 0 }],
   ['auf dem Kästchen', (s) => { s.stelle({ ...KAESTEN[0]!, y: KAESTEN[0]!.y + KASTENMASS.h }); s.kasten(0, 'zu'); }, { art: 'kasten', nr: 0 }],

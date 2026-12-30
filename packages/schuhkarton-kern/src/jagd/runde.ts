@@ -216,7 +216,7 @@ export class Runde {
       if (v.art === 'sprung') this.melde({ art: 'sprung', mensch: f.id, ...ort });
       else if (v.art === 'landung') this.melde({ art: 'landung', mensch: f.id, hoehe: Math.max(0, v.hoehe), ...ort });
       else if (v.art === 'schlupf') this.melde({ art: 'schlupf', mensch: f.id, ding: v.ding, raus: v.raus, ...v.aussen, y: 0 });
-      else if (v.art === 'hinein') this.melde({ art: 'durchgang', mensch: f.id, durchgang: v.nr, rueck: false, ...ort });
+      else if (v.art === 'gang') { f.tutAn = null; f.knack = null; this.melde({ art: 'durchgang', mensch: f.id, durchgang: v.nr, rueck: v.rueck, ...ort }); }
       else if (DURCHGAENGE[v.nr]!.hinaus) this.melde({ art: 'ausbruch', mensch: f.id, durchgang: v.nr, ...ort });
     }
     const tor = imGarten(f) && !wirdGefuehrt(f) && f.liegt === 0 ? torBei(f) : null;

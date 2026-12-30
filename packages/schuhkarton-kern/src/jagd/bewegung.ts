@@ -1,5 +1,5 @@
 /**
- * Die Bewegung der Menschen: laufen, schleichen, springen, fallen, Kanten greifen, klettern, in Verstecke schlüpfen, durch Klappe und Loch, unten durch die Tunnel.
+ * Die Bewegung der Menschen: laufen, schleichen, springen, fallen, Kanten greifen, klettern, in Verstecke schlüpfen, durch Klappe und Loch, unten durch die Tunnel, in den Wänden durch die Rohre.
  *
  * menschSchritt() ist eine reine Funktion. Der Server rechnet damit jeden Takt, das Gerät sagt mit genau derselben die eigene
  * Figur voraus. Deshalb steht hier alles, was den Weg einer Figur bestimmt, und nichts davon in einem Regelteil.
@@ -7,20 +7,21 @@
  * Körper: ein stehender Zylinder. Worauf er steht, entscheidet seine Mitte; woran er stößt, sein ganzer Umfang.
  * Dazu der Eingabepuffer, der aus unregelmäßig eintreffenden Nachrichten einen Schritt je Takt macht.
  */
-import { DURCHGAENGE, GRUND, flaecheUnter, gangDauer, gangHaltung, gangOrt, imFall, istFrei, kanteBei, klemme, kreisGegen, liegtUeber, springtAb, stehtImWeg, SPROSSEN_BIS, unterkante } from './arena.js';
+import { DURCHGAENGE, GRUND, ROHRGAENGE, flaecheUnter, gangDauer, gangHaltung, gangOrt, imFall, istFrei, kanteBei, klemme, kreisGegen, liegtUeber, springtAb, stehtImWeg, SPROSSEN_BIS, unterkante } from './arena.js';
 import { imWasser } from './grund.js';
+import { ROHREBENE, imRohr, rohrVoraus, zwischenBlech } from './rohre.js';
 import { ansatz, drinPruefen, schluepfe } from './schluepfen.js';
 import { lochBei, TIEFE, untenDrin, zwischenErde } from './tunnel.js';
 import type { Armzug, DingStand, Eingabe, Flaeche, Kletterhalt, Lauffigur, MenschZustand, Punkt, Punkt3 } from './typen.js';
-import { DURCHGANG, GARTENWERTE, KANTE, KARTONWERTE, KLETTERN, MENSCH, TUNNELWERTE } from './werte.js';
+import { DURCHGANG, GARTENWERTE, KANTE, KARTONWERTE, KLETTERN, MENSCH, ROHRWERTE, TUNNELWERTE } from './werte.js';
 
 /** Was in einem Schritt geschah. runde.ts macht daraus Ereignisse, das Gerät Klang und Staub. */
 export type Vorfall =
   | { art: 'sprung' }
   /** So tief ging es, gemessen von der Absprungfläche; negativ, wenn es hinaufging. */
   | { art: 'landung'; hoehe: number }
-  /** Aus der Luft in dieses Loch im Boden gefallen. */
-  | { art: 'hinein'; nr: number }
+  /** Eben in ein Rohr hineingelaufen oder daraus heraus, oder aus der Luft in ein Loch im Boden gefallen: Das braucht keinen Druck und geschieht darum hier. */
+  | { art: 'gang'; nr: number; rueck: boolean }
   /** Am anderen Ende eines Durchgangs angekommen. */
   | { art: 'durch'; nr: number }
   /** Eben losgeschlüpft, in dieses Versteck hinein oder heraus. `aussen`: der Ort davor, egal in welche Richtung. */
@@ -87,7 +88,8 @@ export function menschSchritt(alt: Lauffigur, eingabe: Eingabe, dt: number, fest
 
   const lenkung = f.liegt > 0 ? { x: 0, z: 0 } : gelesen(eingabe);
   if (f.gang) hindurch(f, eingabe.zieht === true, dt, vorfaelle);
-  else if (untenDrin(f.y)) imTunnelLaufen(f, lenkung, dt);
+  else if (insRohr(f, lenkung, vorfaelle)) hindurch(f, false, dt, vorfaelle);
+  else if (untenDrin(f.y)) untenLaufen(f, lenkung, dt);
   else if (f.hochzug) hochziehen(f, fest, dt);
   else if (f.klettert) klettern(f, f.klettert, lenkung, eingabe.zieht === true, fest, dt, vorfaelle);
   else {
@@ -282,13 +284,25 @@ function hindurch(f: Lauffigur, zieht: boolean, dt: number, vorfaelle: Vorfall[]
   vorfaelle.push({ art: 'durch', nr: g.nr });
 }
 
-/** Unter dem Boden: doppelt so schnell, ohne Springen, und die Erdwände halten einen in der Bahn. */
-function imTunnelLaufen(f: Lauffigur, lenkung: Punkt, dt: number): void {
-  const tempo = MENSCH.tempo * TUNNELWERTE.schnell, vx = lenkung.x * tempo, vz = lenkung.z * tempo, von = { x: f.x, z: f.z };
+/** Läuft er gerade in eine Öffnung hinein oder von innen wieder heraus? Dann ist er ab jetzt unterwegs. Von hier und nicht aus einem Regelteil, damit auch das Gerät es voraussagt. */
+function insRohr(f: Lauffigur, lenkung: Punkt, vorfaelle: Vorfall[]): boolean {
+  const drin = imRohr(f.y);
+  if (!f.amBoden || f.liegt > 0 || f.hochzug || f.klettert || f.schlupf || (!drin && Math.abs(f.y) > MENSCH.stufe)) return false;
+  const loch = rohrVoraus(f, lenkung, drin);
+  if (loch === null) return false;
+  const { nr } = ROHRGAENGE[loch]!;
+  beginneGang(f, nr, drin);
+  vorfaelle.push({ art: 'gang', nr, rueck: drin });
+  return true;
+}
+
+/** Unter dem Boden und in den Rohren: schneller als oben, ohne Springen, und Erde oder Blech halten einen in der Bahn. */
+function untenLaufen(f: Lauffigur, lenkung: Punkt, dt: number): void {
+  const rohr = imRohr(f.y), zwischen = rohr ? zwischenBlech : zwischenErde, tempo = MENSCH.tempo * (rohr ? ROHRWERTE : TUNNELWERTE).schnell, vx = lenkung.x * tempo, vz = lenkung.z * tempo, von = { x: f.x, z: f.z };
   if (lenkung.x || lenkung.z) f.winkel = Math.atan2(lenkung.x, lenkung.z);
   const stuecke = Math.max(1, Math.ceil((Math.hypot(vx, vz) * dt) / STUECK));
-  for (let i = 0; i < stuecke; i++) Object.assign(f, zwischenErde(f.x + (vx * dt) / stuecke, f.z + (vz * dt) / stuecke));
-  f.y = -TIEFE;
+  for (let i = 0; i < stuecke; i++) Object.assign(f, zwischen(f.x + (vx * dt) / stuecke, f.z + (vz * dt) / stuecke));
+  f.y = rohr ? ROHREBENE : -TIEFE;
   f.vx = f.vz = 0;
   f.sprungWunsch = 0;
   f.hochzug = null;
@@ -388,7 +402,8 @@ function gehenUndFallen(f: Lauffigur, lenkung: Punkt, fest: readonly Flaeche[], 
   if (l === 0) return;
   const richtung = { x: lenkung.x / l, z: lenkung.z / l };
   // An der Hecke hält man sich einfach fest, indem man dagegenläuft; im Sprung erst, wenn es nicht mehr hinaufgeht, sonst verschenkte man das Stück.
-  const wand = f.liegt === 0 && f.vy <= 0 && (f.amBoden || f.kanteBis >= f.y) ? griffBei(f, richtung, fest) : null;
+  // Vor einem Rohr klettert niemand das Regal hinauf: Er ist im nächsten Takt darin.
+  const wand = f.liegt === 0 && f.vy <= 0 && rohrVoraus(f, lenkung, false) === null && (f.amBoden || f.kanteBis >= f.y) ? griffBei(f, richtung, fest) : null;
   if (wand) { f.klettert = { x: wand.x, z: wand.z, ...neuerZug() }; f.amBoden = false; f.vx = f.vz = f.vy = 0; f.nachsicht = 0; f.tempo = 0; return; }
   if (f.amBoden) return;
   const kante = kanteBei(f, richtung, f.y + MENSCH.stufeLuft, Math.min(f.kanteBis, f.y + KANTE.arme), fest);
@@ -421,7 +436,7 @@ function fallen(f: Lauffigur, fest: readonly Flaeche[], h: number, vorfaelle: Vo
   f.y = hoehe;
   // Über einem Loch geht es einfach weiter hinunter. Wer umgeworfen wurde, bleibt oben und rutscht an den Rand: Ein Schlag soll niemanden vor dem Alien retten.
   const loch = hoehe < 0.05 && f.liegt === 0 ? lochBei(f.x, f.z, DURCHGANG.loch.faellt) : null;
-  if (loch) { beginneGang(f, loch.nr, false); vorfaelle.push({ art: 'hinein', nr: loch.nr }); return; }
+  if (loch) { beginneGang(f, loch.nr, false); vorfaelle.push({ art: 'gang', nr: loch.nr, rueck: false }); return; }
   vorfaelle.push({ art: 'landung', hoehe: f.absprungY - hoehe });
   aufBoden(f);
 }

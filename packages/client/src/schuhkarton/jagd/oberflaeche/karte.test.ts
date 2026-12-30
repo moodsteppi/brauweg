@@ -1,5 +1,6 @@
 /** Karte und Wegpunkt der Menschen und die Echos am Rand ohne Browser: was darauf steht und wo das Zeichen am Schirm sitzt. */
 import { DURCHGAENGE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { ROHREBENE } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import type { SkinId } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { describe, expect, it } from 'vitest';
 
@@ -43,10 +44,12 @@ describe('Karte', () => {
     werkzeug(s, 'luke'); expect(kartenlage(s, 0)!.werkzeuge).toEqual([]);
   });
   it('unter der Erde zeigt sie die Gänge, im Garten rückt sie weg, bis der Zaun darauf ist', () => {
-    const s = frischeSicht('mensch'), wo = (): [boolean, boolean] => { const k = kartenlage(s, 0)!; return [k.unten, k.draussen]; };
-    expect(wo()).toEqual([false, false]);
-    stelle(s, { x: 14, y: -2.2, z: 17 }); expect(wo()).toEqual([true, false]);
-    stelle(s, { x: 30, y: 0, z: -4 }); expect(wo()).toEqual([false, true]);
+    const s = frischeSicht('mensch'), wo = (): string => { const k = kartenlage(s, 0)!; return ['unten', 'rohr', 'draussen'].filter((n) => k[n as 'unten' | 'rohr' | 'draussen']).join(' '); };
+    expect(wo()).toBe('');
+    stelle(s, { x: 14, y: -2.2, z: 17 }); expect(wo()).toBe('unten');
+    stelle(s, { x: 30, y: 0, z: -4 }); expect(wo()).toBe('draussen');
+    // Die Rohre in den Außenwänden zählen nicht als draußen: Die Karte bleibt beim Haus.
+    stelle(s, { x: -0.6, y: ROHREBENE, z: 12 }); expect(wo()).toBe('rohr');
   });
   it('verrät nichts über das Alien', () => {
     const s = frischeSicht('mensch'), vorher = JSON.stringify(kartenlage(s, 0));

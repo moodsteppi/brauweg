@@ -8,6 +8,7 @@
  * die Regelteile vorher ab.
  */
 import { DURCHGAENGE, KAESTEN, KARTONWEGE, KASTENMASS, STATIONEN, STREICHE, WERKZEUG_FUER, freieSicht } from './arena.js';
+import { imRohr } from './rohre.js';
 import { untenDrin } from './tunnel.js';
 import type { AusgangArt, DurchgangSicht, KastenZustand, Panne, Punkt, Punkt3, Schluessel, Sicht, SpielArt, WerkzeugArt } from './typen.js';
 import { DURCHGANG, KARTONWERTE, KASTEN, MENSCH, STREICH, TRAGEN, TUNNELWERTE, WEG } from './werte.js';
@@ -60,12 +61,12 @@ export function vorPanne({ hand, pannen }: { hand: Punkt; pannen: readonly Panne
 }
 
 export interface VorDurchgang { nr: number; /** Steht am Ende `b`: unten im Tunnel unter einem Loch oder außen am Schuhkarton. */ rueck: boolean }
-/** Vor welchem Durchgang steht die Figur, oder unter welchem Loch? Egal, ob er offen ist. */
+/** Vor welchem Durchgang steht die Figur, oder unter welchem Loch? Egal, ob er offen ist. In die Rohre läuft man einfach hinein (rohre.ts), sie zählen hier nicht. */
 export function vorDurchgang(f: Stehend): VorDurchgang | null {
-  if (!f.amBoden) return null;
+  if (!f.amBoden || imRohr(f.y)) return null;
   const unten = untenDrin(f.y);
   let bester: VorDurchgang | null = null, wert = Infinity;
-  for (const d of DURCHGAENGE) for (const rueck of d.hinaus ? [false] : [false, true]) {
+  for (const d of DURCHGAENGE) for (const rueck of d.art === 'rohrloch' ? [] : d.hinaus ? [false] : [false, true]) {
     const ende = rueck ? d.b : d.a, w = weit(f, ende);
     if (w > wert || w > (unten ? TUNNELWERTE.reichweite : d.art === 'brett' ? DURCHGANG.loch.reichweite : DURCHGANG.reichweite) + EPS || Math.abs(f.y - ende.y) > DURCHGANG.hoehe) continue;
     wert = w;

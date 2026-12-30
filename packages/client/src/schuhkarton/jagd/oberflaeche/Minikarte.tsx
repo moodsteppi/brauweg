@@ -1,7 +1,7 @@
 /**
  * Die Karte der Menschen: das ganze Haus von oben, immer mit Norden oben, damit man es sich merken kann. Darauf die eigene Figur, die
  * anderen, was noch zu holen ist, und der Weg dorthin. Dazu immer die Tunnel, jedes Netz in seiner Farbe, und die Löcher, durch die man
- * hineinkommt, und wo man etwas sabotieren kann. Im Garten rückt die Karte weg, bis die Tore darauf sind.
+ * hineinkommt, gestrichelt die Rohre in den Wänden mit ihren Öffnungen, und wo man etwas sabotieren kann. Im Garten rückt die Karte weg, bis die Tore darauf sind.
  *
  * Vom Alien steht hier nichts, auch nicht, wenn man es gerade sieht: Wo es ist, muss man hören und sehen.
  */
@@ -10,6 +10,7 @@ import { memo, useEffect, useState, type ReactNode } from 'react';
 import { AUSGAENGE, DURCHGAENGE, drinnen, HOCHPLATTEN, imKarton, imSchrank, INNEN, KAESTEN, KARTON, KARTONWAENDE, MAUER, MAUERN, MOEBEL, SCHRANK, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { BAECHE, GARTENTORE, GRUND, HINDERNISSE, tormitte, UMRISS } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { alleSchluessel, istVersorgt, streicheAus } from '@brauweg/schuhkarton-kern/jagd/tun';
+import { imRohr, ROHRE, ROHRLOECHER } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import { LOECHER, TUNNEL, untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { Ausgangfarbe, MenschId, Punkt, Rechteck, Sicht, SkinId, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 
@@ -17,7 +18,7 @@ import { t } from '../../../i18n';
 import { beimDruck } from '../../oberflaeche/druck';
 import { FARBE, SKINFARBE } from '../../farben';
 import { skinVon } from '../../skin';
-import { AUSGANGFARBEN, NETZFARBEN } from '../modelle/formen';
+import { AUSGANGFARBEN, NETZFARBEN, ROHRFARBE } from '../modelle/formen';
 import { WerkzeugG } from './Bilder';
 import type { Spielquelle, Ziel } from './lage';
 
@@ -35,8 +36,9 @@ export interface Kartenlage {
   streiche: { nr: number; bereit: boolean }[];
   /** Alle Schlüssel sind da: Ab jetzt zählen die Ausgänge. */
   alle: boolean;
-  /** Man steckt unter dem Boden, oder man ist schon im Garten. */
+  /** Man steckt unter dem Boden, in einem Rohr, oder man ist schon im Garten. */
   unten: boolean;
+  rohr: boolean;
   draussen: boolean;
 }
 const zehntel = (n: number): number => Math.round(n * 10) / 10;
@@ -57,7 +59,8 @@ export function kartenlage(sicht: Sicht, gier: number): Kartenlage | null {
     werkzeuge: sicht.werkzeuge.filter((w) => !w.da).map(({ art, farbe, x, z }) => ({ art, farbe, x: zehntel(x), z: zehntel(z) })),
     streiche: streicheAus(sicht).flatMap(({ nr, bereit, vorbei }) => (vorbei ? [] : [{ nr, bereit }])),
     alle,
-    unten: untenDrin(f.y),
+    unten: untenDrin(f.y) && !imRohr(f.y),
+    rohr: imRohr(f.y),
     draussen: !untenDrin(f.y) && f.gang === null && !drinnen(f),
   };
 }
@@ -112,6 +115,19 @@ const Tunnelplan = memo(function Tunnelplan({ kraeftig, s }: { kraeftig: boolean
     </g>
   );
 });
+/** So weit sind Striche und Lücken der Rohre; auf der kleinen Karte gröber, sonst verschwimmen sie. */
+const STRICHELUNG = { kraeftig: '2 1.5', sonst: '2.4 2' } as const;
+/** Die Rohre in den Wänden: gestrichelt wie auf einem Bauplan, denn sie liegen in den Mauern, und an jeder Öffnung ein Ring. Kräftig wie die Tunnel. */
+const Rohrplan = memo(function Rohrplan({ kraeftig, s }: { kraeftig: boolean; s: number }): ReactNode {
+  const wege = ROHRE.map(({ a, b }) => `M${a.x} ${a.z}L${b.x} ${b.z}`).join('');
+  return (
+    <g data-rohr>
+      <path d={wege} fill="none" stroke={FARBE.creme} strokeWidth={kraeftig ? 1.7 : 1.5 * s} strokeLinecap="round" />
+      <path d={wege} fill="none" stroke={ROHRFARBE} strokeWidth={kraeftig ? 1.1 : 1 * s} strokeDasharray={kraeftig ? STRICHELUNG.kraeftig : STRICHELUNG.sonst} />
+      {ROHRLOECHER.map((l, i) => <circle key={i} cx={l.x + l.nx * 0.5} cy={l.z + l.nz * 0.5} r={kraeftig ? 1.25 : 1.2 * s} fill={FARBE.creme} stroke={ROHRFARBE} strokeWidth={kraeftig ? 0.9 : 0.8 * s} />)}
+    </g>
+  );
+});
 const Schluessel = ({ x, z, s }: Punkt & { s: number }): ReactNode => (
   <g transform={`translate(${x} ${z}) scale(${s})`} fill="none" strokeLinecap="round"><path d="M0 0.4V3.6M0 3h1.7" stroke={FARBE.tinte} strokeWidth="2.6" /><circle cy="-1.1" r="1.7" stroke={FARBE.tinte} strokeWidth="2.9" /><path d="M0 0.4V3.6M0 3h1.7" stroke={FARBE.senf} strokeWidth="1.2" /><circle cy="-1.1" r="1.7" stroke={FARBE.senf} strokeWidth="1.5" /></g>
 );
@@ -140,13 +156,14 @@ const Fund = ({ x, z, s, art, farbe }: Punkt & { s: number; art: WerkzeugArt; fa
 );
 
 /** Die Zeichen einzeln, für die Legende. */
-export type Zeichen = 'karton' | 'kasten' | 'streich' | 'ausgang' | 'tunnel' | 'tor';
+export type Zeichen = 'karton' | 'kasten' | 'streich' | 'ausgang' | 'tunnel' | 'rohr' | 'tor';
 export const ZEICHEN: Record<Zeichen, ReactNode> = {
   karton: <path d="M-3.6 -2.4H3.6V2.8H-3.6ZM-3.6 -0.8H3.6" fill="#cf9f63" stroke={FARBE.tinte} strokeWidth="0.9" strokeLinejoin="round" />,
   kasten: <Schluessel x={0} z={-0.6} s={1} />,
   streich: <Streich x={0} z={0} s={1} bereit />,
   ausgang: <Tuer x={0} z={0} s={1.2} stand="frage" />,
   tunnel: <circle r="3" fill={FARBE.tinte} stroke={NETZFARBEN[0]} strokeWidth="1.8" />,
+  rohr: <><path d="M-4.6 0H4.6" stroke={ROHRFARBE} strokeWidth="1.6" strokeDasharray="1.6 1" /><circle r="2.3" fill={FARBE.creme} stroke={ROHRFARBE} strokeWidth="1.5" /></>,
   tor: <Tuer x={0} z={0} s={1} stand="offen" />,
 };
 const ZIMMER = [['schlaf', 0, 0], ['flur', 1, 0], ['wohn', 0, 1], ['kueche', 1, 1]] as const;
@@ -155,7 +172,7 @@ export function Hausplan(): ReactNode {
   const s = 0.95;
   return (
     <svg className="skj-hausplan" viewBox={KARTE_WEIT} aria-hidden="true" style={{ stroke: 'none' }}>
-      <Gartenplan /><Grundriss /><Tunnelplan kraeftig s={s} />
+      <Gartenplan /><Grundriss /><Tunnelplan kraeftig s={s} /><Rohrplan kraeftig s={s} />
       {AUSGAENGE.map(({ nr }) => <Tuer key={nr} s={s} x={DURCHGAENGE[nr]!.a.x} z={DURCHGAENGE[nr]!.a.z} stand="frage" />)}
       {KAESTEN.map((k) => <Schluessel key={k.nr} s={s} x={k.x} z={k.z} />)}
       {STREICHE.map((e) => <Streich key={e.nr} s={s} x={e.x} z={e.z} bereit />)}
@@ -179,6 +196,7 @@ export function Kartenbild({ lage, weg, gross }: { lage: Kartenlage; weg: readon
       {weit && <Gartenplan />}
       <Grundriss />
       <Tunnelplan kraeftig={gross || lage.unten} s={s} />
+      <Rohrplan kraeftig={gross || lage.rohr} s={s} />
       {weg.length > 0 && <path d={`M${[ich, ...weg].map((p) => `${p.x} ${p.z}`).join('L')}`} fill="none" stroke={FARBE.pflaume} strokeWidth={gross ? 0.9 : 1.3} strokeDasharray={gross ? '1.6 1.3' : '2.2 1.8'} strokeLinejoin="round" />}
       {lage.ausgaenge.map(({ nr, stand, farbe }) => <Tuer key={nr} s={s} x={DURCHGAENGE[nr]!.a.x} z={DURCHGAENGE[nr]!.a.z} stand={stand} farbe={farbe} />)}
       {!draussen && lage.streiche.map(({ nr, bereit }) => <Streich key={nr} s={s} x={STREICHE[nr]!.x} z={STREICHE[nr]!.z} bereit={bereit} />)}

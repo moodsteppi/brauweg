@@ -8,6 +8,7 @@
 import type {
   Aktion, EreignisSicht, KnackZug, Punkt, Punkt3, Sicht, SpielArt, SpielZug,
 } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { DURCHGAENGE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import type { Vorfall } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import { zappeltakt } from '@brauweg/schuhkarton-kern/jagd/tun';
 import { DT } from '@brauweg/schuhkarton-kern/jagd/werte';
@@ -233,7 +234,7 @@ export class Spielablauf {
 
   private ich() { const s = this.sicht; return s?.menschen.find((m) => m.id === s.ich.mensch) ?? null; }
 
-  /** Der eigene Sprung und der eigene Satz ins Versteck klingen sofort, nicht erst nach der Antwort des Servers; dessen Meldung fällt dafür weg. */
+  /** Der eigene Sprung, der eigene Satz ins Versteck und der eigene Weg in ein Rohr klingen sofort, nicht erst nach der Antwort des Servers; dessen Meldung fällt dafür weg. */
   private meldeVorfall(v: Vorfall, s: Sicht): void {
     const m = s.ich.mensch, f = this.vorhersage.stand;
     if (!this.beiEreignis || m === null || !f) return;
@@ -241,9 +242,10 @@ export class Spielablauf {
     if (v.art === 'sprung') this.beiEreignis({ art: 'sprung', ...ort });
     if (v.art === 'landung') this.beiEreignis({ art: 'landung', hoehe: v.hoehe, ...ort });
     if (v.art === 'schlupf') this.beiEreignis({ art: 'schlupf', ding: v.ding, raus: v.raus, ...ort, ...v.aussen });
+    if (v.art === 'gang') this.beiEreignis({ art: 'durchgang', durchgang: v.nr, rueck: v.rueck, ...ort });
   }
   private schonGemeldet(e: EreignisSicht): boolean {
-    return (e.art === 'sprung' || e.art === 'landung' || e.art === 'schlupf') && e.mensch === this.sicht?.ich.mensch && this.vorhersage.stand !== null;
+    return (e.art === 'sprung' || e.art === 'landung' || e.art === 'schlupf' || (e.art === 'durchgang' && DURCHGAENGE[e.durchgang]?.art === 'rohrloch')) && e.mensch === this.sicht?.ich.mensch && this.vorhersage.stand !== null;
   }
 }
 

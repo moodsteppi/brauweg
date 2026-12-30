@@ -7,6 +7,7 @@ import { neueKnackaufgabe } from '../src/jagd/knack/index.js';
 import { bedeckt } from '../src/jagd/knack/latten.js';
 import { zeigt } from '../src/jagd/knack/merken.js';
 import { gruen, zeigerOrt } from '../src/jagd/knack/schloss.js';
+import { ROHREBENE, imRohr, passtInsRohr } from '../src/jagd/rohre.js';
 import { imTunnel, untenDrin } from '../src/jagd/tunnel.js';
 import type { AusgangArt, Ausgangfarbe, DingStand, Eingabe, Ereignis, Flaeche, KnackArt, Knackaufgabe, KnackSicht, KnackZug, Lauffigur, Mensch, Menschenzahl, Punkt, Punkt3, Rechteck, SitzVorgabe, SpielArt } from '../src/jagd/typen.js';
 import { menschAnSitz } from '../src/jagd/welt.js';
@@ -123,11 +124,12 @@ export function spiele(start: Punkt3 | Lauffigur, n: number, eingabe: (takt: num
   return { f, vorfaelle, verlauf };
 }
 
-/** Steckt die Figur in etwas, steht sie unter dem Boden, aber nicht im Tunnel, oder jenseits des Zauns? Meldet den Grund oder null. */
+/** Steckt die Figur in etwas, steht sie unter dem Boden, aber weder im Tunnel noch im Rohr, oder jenseits des Zauns? Meldet den Grund oder null. */
 export function fehlerhaft(f: Lauffigur, zusatz: readonly Flaeche[] = [], fest: readonly Flaeche[] = [...FEST, ...zusatz]): string | null {
   for (const [name, wert] of Object.entries(f)) if (typeof wert === 'number' && !Number.isFinite(wert)) return `${name} ist ${wert}`;
   // Im Durchgang führt ihn der Weg durch Wand und Boden.
-  if (f.gang) return f.y < -TIEFE - 1e-6 ? `tiefer als der Tunnel: ${f.y}` : null;
+  if (f.gang) return f.y < -TIEFE - 1e-6 && f.y !== ROHREBENE ? `tiefer als der Tunnel: ${f.y}` : null;
+  if (imRohr(f.y)) return f.y !== ROHREBENE || !passtInsRohr(f.x, f.z) ? `im Blech: ${f.x} ${f.y} ${f.z}` : null;
   if (untenDrin(f.y)) return Math.abs(f.y + TIEFE) > 1e-9 || !imTunnel(f.x, f.z) ? `in der Erde: ${f.x} ${f.y} ${f.z}` : null;
   if (f.y < -1e-6) return `unter dem Boden: ${f.y}`;
   const r = MENSCH.radius - 1e-6;

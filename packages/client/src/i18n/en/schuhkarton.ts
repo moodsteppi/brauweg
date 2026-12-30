@@ -31,6 +31,7 @@ export default {
   'schuhkarton.karte.streich': 'Sabotage the alien here.',
   'schuhkarton.karte.ausgang': 'Three of these lead outside.',
   'schuhkarton.karte.tunnel': 'Hole into a tunnel, no alien',
+  'schuhkarton.karte.rohr': 'Pipe in the wall: just run in',
   'schuhkarton.karte.tor': 'Garden gate: escaped!',
   'schuhkarton.karte.zimmer.schlaf': 'Bedroom',
   'schuhkarton.karte.zimmer.flur': 'Hallway',

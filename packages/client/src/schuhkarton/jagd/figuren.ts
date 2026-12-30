@@ -6,6 +6,7 @@ import { verteileSkins } from '@brauweg/schuhkarton-kern/jagd/skins';
 import type { Flaeche, MenschId, MenschSicht, MenschZustand, Punkt, Schlupf, Sitz } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { KANTE, SCHLAG } from '@brauweg/schuhkarton-kern/jagd/werte';
 
+import { bildhoehe, ebeneVon, type Ebene } from './ebene';
 import type { MenschZustandsname } from '../modelle/mensch';
 import type { Menschfigur } from './modelle/auswahl';
 import { KOERBCHEN } from './modelle/koerbchen';
@@ -67,8 +68,8 @@ export class Figuren {
   umrande(id: MenschId, an: boolean): void { this.liste.get(id)?.modell.umrande(an); }
   gruppeVon(id: number): Group | null { const f = this.liste.get(id as MenschId); return f?.da ? f.modell.gruppe : null; }
 
-  /** `haelt`: Das Alien hat sie in der Hand, dann bestimmt dessen Hand den Ort. `unten`: Man selbst ist im Tunnel und sieht nur, wer auch dort ist. */
-  stelle(b: Ablaufbild, dt: number, haelt: (id: number) => boolean, eigeneZeigen: boolean, fest: readonly Flaeche[], unten = false): void {
+  /** `haelt`: Das Alien hat sie in der Hand, dann bestimmt dessen Hand den Ort. `ebene`: Wer selbst im Tunnel oder im Rohr ist, sieht nur, wer auch dort ist. */
+  stelle(b: Ablaufbild, dt: number, haelt: (id: number) => boolean, eigeneZeigen: boolean, fest: readonly Flaeche[], ebene: Ebene = 'oben'): void {
     this.flecken.length = 0;
     this.besetze(b.neu.sitze);
     const ich = b.neu.ich.mensch;
@@ -78,7 +79,7 @@ export class Figuren {
       f.da = m !== undefined && o !== null;
       if (!f.da && !inHand) {
         // Wer raus ist, sitzt als Haustier im Körbchen.
-        gruppe.visible = !unten && b.neu.stand.some((s) => s.id === id && s.lage === 'raus');
+        gruppe.visible = ebene === 'oben' && b.neu.stand.some((s) => s.id === id && s.lage === 'raus');
         if (!gruppe.visible) continue;
         const korb = KOERBCHEN[id];
         gruppe.position.set(korb.x, korb.y, korb.z);
@@ -90,7 +91,7 @@ export class Figuren {
         f.modell.aktualisieren(dt);
         continue;
       }
-      gruppe.visible = id === ich ? eigeneZeigen || inHand : !unten || (o !== null && o.y < -0.5);
+      gruppe.visible = id === ich ? eigeneZeigen || inHand : o === null ? ebene === 'oben' : ebene === 'oben' ? ebeneVon(o.y) !== 'rohr' : ebeneVon(o.y) === ebene;
       if (!m || !o) { f.modell.aktualisieren(dt); continue; }
 
       if (f.gehalten && !inHand) { gruppe.scale.setScalar(1); gruppe.rotation.set(0, 0, 0); }
@@ -99,7 +100,7 @@ export class Figuren {
       const hoch = inHand ? 0 : this.schluepfe(f, l.schlupf, o, dt);
       if (!inHand) {
         this.drehe(f, l.zustand === 'geworfen', o.x - gruppe.position.x, o.z - gruppe.position.z, o.winkel, dt);
-        gruppe.position.set(o.x, o.y + hoch, o.z);
+        gruppe.position.set(o.x, bildhoehe(o.y) + hoch, o.z);
         gruppe.rotation.y = o.winkel + f.dreh;
       }
 

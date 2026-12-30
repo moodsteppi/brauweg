@@ -77,7 +77,7 @@ test('wer im Sprung darüber herunterkommt, fällt ohne Halt hindurch bis in den
       assert.ok(f.y < vor || f.amBoden, `aus ${hoch} m: hält bei ${f.y} inne`);
     }
     assert.deepEqual([f.x, f.y, f.z], [l.x, -TIEFE, l.z]);
-    assert.deepEqual(arten, ['hinein', 'durch']);
+    assert.deepEqual(arten, ['gang', 'durch']);
   }
   let liegt: Lauffigur = { ...neueLauffigur({ x: l.x, y: 1, z: l.z }), amBoden: false, liegt: 2 };
   for (let i = 0; i < 40; i++) liegt = menschSchritt(liegt, steh, DT, FEST).figur;

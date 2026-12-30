@@ -73,6 +73,8 @@ export class Ausgaenge {
 
   constructor(h: Haus, z: Zufall) {
     this.wege = DURCHGAENGE.map((d) => {
+      // Die Öffnungen der Rohre stehen immer offen, an ihnen bewegt sich nichts (rohrloecher.ts).
+      if (d.art === 'rohrloch') return { teile: [], frei: [], farben: [], farbe: null, sperre: [], frage: null, seil: null, balken: null, reihe: null, offen: 0, ziel: 0, gefallen: 0, zustand: null };
       // Jedes Ende gehört dem Zimmer, in dem es liegt, das äußere dem Garten.
       const enden = (d.hinaus ? [d.a, d.b] : [d.a]).map((p) => abteilBei(h, p.x, p.z)), innen = enden[0]!.k;
       const je = (was: string): Bone[] => enden.map(({ k }, i) => k.gelenk(`${was}-${d.nr}-${i}`));

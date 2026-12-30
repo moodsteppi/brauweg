@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { ABLAGEN, DINGE, DINGMASS, DURCHGAENGE, HOCHPLATTEN, imKarton, INNEN, KAESTEN, KARTON, KARTONSACHEN, KARTONWAENDE, KARTONWEGE, KASTENMASS, LEITER, LOCHHOEHE, MAUER, MAUERN, MAUSELOECHER, MOEBEL, PAPPE, STATIONEN, TUEREN, type Durchbruch } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { KRACHMACHER } from '@brauweg/schuhkarton-kern/jagd/krach';
 import { SKINS } from '@brauweg/schuhkarton-kern/jagd/skins';
+import { ROHRLOECHER, rohrDavor } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import { LOECHER } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import { KARTONWERTE } from '@brauweg/schuhkarton-kern/jagd/werte';
 import type { Ausgangfarbe, DingArt, DingStand, DurchgangSicht, DurchgangZustand, KastenSicht, Krater, Raum, SkinId, SpielArt, WerkzeugSicht } from '@brauweg/schuhkarton-kern/jagd/typen';
@@ -52,7 +53,7 @@ const ohneKrach = (e: Vector3): boolean => !KRACHMACHER.some((m) => ueber({ x: m
 const hoechste = (l: readonly Vector3[]): number => Math.max(-9, ...l.map((e) => e.y));
 
 describe('Das Haus', () => {
-  it.each([['hoch', 'mensch', 133_000], ['hoch', 'alien', 118_000], ['niedrig', 'mensch', 104_000], ['niedrig', 'alien', 90_000]] as const)('kostet bei Güte %s in der Sicht %s je Zimmer drei Zeichenaufrufe und im Ganzen weniger als %i Dreiecke', (guete, rolle, grenze) => {
+  it.each([['hoch', 'mensch', 138_000], ['hoch', 'alien', 121_500], ['niedrig', 'mensch', 109_500], ['niedrig', 'alien', 93_000]] as const)('kostet bei Güte %s in der Sicht %s je Zimmer drei Zeichenaufrufe und im Ganzen weniger als %i Dreiecke', (guete, rolle, grenze) => {
     const h = hausFuer(rolle, guete);
     // Das Alien hat eines mehr: die durchscheinenden Tischplatten.
     expect(netze(h).filter((n) => n.visible)).toHaveLength(rolle === 'alien' ? 16 : 15);
@@ -289,7 +290,25 @@ describe('Was der Schlag anrichtet', () => {
 });
 
 describe('Ausgänge und Durchgänge', () => {
-  it.each(DURCHGAENGE.map((d) => [d.art, d.nr] as const))('%s: zu ist durchkreuzt, offen hat grüne Zettel', (_, nr) => {
+  it('jede Öffnung der Rohre steht da, wo man hineinläuft, für Mensch und Alien; und davor ragt nichts auf', () => {
+    for (const rolle of ['mensch', 'alien'] as const) {
+      const h = hausFuer(rolle), p = ecken(h).filter(ohneKrach);
+      for (const [nr, l] of ROHRLOECHER.entries()) {
+        // Auf ihrer Fläche gemessen: quer zu ihr und wie weit davor.
+        const hier = p.map((e) => ({ quer: (e.x - l.x) * l.nz - (e.z - l.z) * l.nx, vorn: (e.x - l.x) * l.nx + (e.z - l.z) * l.nz, y: e.y })), kragen = hier.filter((e) => Math.abs(e.quer) < 0.9 && e.vorn > 0.05 && e.vorn < 0.4 && e.y < 1.6);
+        expect(kragen.length, `${rolle} ${nr}`).toBeGreaterThan(40);
+        // Für das Alien sind Mauern und Kleiderschrank flach, und die Öffnung darin mit ihnen.
+        if (rolle === 'alien') continue;
+        expect(Math.max(...kragen.map((e) => e.y)), `${nr}`).toBeGreaterThan(1.3);
+        expect(hier.filter((e) => Math.abs(e.quer) < 0.45 && e.vorn > 0.5 && e.vorn < 1.5 && e.y > 0.12 && e.y < 1.2), `${nr}`).toEqual([]);
+        expect(Math.hypot(rohrDavor(l).x - l.x, rohrDavor(l).z - l.z)).toBeLessThan(1.5);
+      }
+      h.entsorgen();
+    }
+  });
+
+  // Die Öffnungen der Rohre sind immer offen: An ihnen hängt nichts.
+  it.each(DURCHGAENGE.filter((d) => d.art !== 'rohrloch').map((d) => [d.art, d.nr] as const))('%s: zu ist durchkreuzt, offen hat grüne Zettel', (_, nr) => {
     const h = baueHaus({ guete: 'niedrig' }), da = (was: string): boolean => knochen(h, `${was}-${nr}-0`)[0] !== 0;
     h.durchgaenge(alle('zu'));
     expect([da('sperre'), da('frei')]).toEqual([true, false]);

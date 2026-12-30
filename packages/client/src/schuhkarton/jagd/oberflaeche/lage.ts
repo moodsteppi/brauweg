@@ -9,10 +9,11 @@ import { useEffect, useRef, useState } from 'react';
 import { ABLAGEN, DURCHGAENGE, drinnen, imKarton, KAESTEN, KARTON, KARTONSACHEN, LEITER, kreisGegen, liegtUeber, PAPPE, STATIONEN, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { GARTENTORE, tormitte } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { kartonweg } from '@brauweg/schuhkarton-kern/jagd/karton';
+import { imRohr, ROHRLOECHER, rohrDavor, rohrweg } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import { alleSchluessel, istVersorgt, vorPanne, werkzeugFuer } from '@brauweg/schuhkarton-kern/jagd/tun';
 import { LOECHER, tunnelBei, untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { Ausgangfarbe, DurchgangSicht, KartonwegArt, MenschId, MenschSicht, Phase, Punkt, Punkt3, Schluessel, Sicht, SkinId, SpielArt, Stoerung, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { DURCHGANG, KANTE, KARTONWERTE, STOERT, TUNNELWERTE } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { DURCHGANG, KANTE, KARTONWERTE, ROHRWERTE, STOERT, TUNNELWERTE } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { skinVon } from '../../skin';
 import type { Zug } from '../vorhersage';
@@ -122,6 +123,19 @@ const TORE = GARTENTORE.map((t) => ({ nr: t.nr, ort: { ...tormitte(t), y: 0 } })
 const ablage = (w: Punkt): number => ABLAGEN.findIndex((a) => Math.hypot(a.x - w.x, a.z - w.z) < 0.01);
 const weiter = wegweiser(), imGarten = gartenweiser();
 
+/** So nah an einer Ecke im Rohr zeigt das Zeichen schon um sie herum. */
+const UM_DIE_ECKE = 1;
+/** Aus den Rohren geht es ebenso: erst um die Ecken zu der Öffnung, von der aus es am kürzesten ist. */
+function ausDemRohr(f: Punkt, orte: readonly Punkt[]): Wegstueck | null {
+  let bestes: Wegstueck | null = null;
+  for (const [nr, l] of ROHRLOECHER.entries()) {
+    const danach = weiter(rohrDavor(l), orte);
+    if (!danach) continue;
+    const drin = rohrweg(f, nr), laenge = drin.laenge / ROHRWERTE.schnell + danach.laenge;
+    if (!bestes || laenge < bestes.laenge) bestes = { weg: [...drin.weg.slice(drin.weg.length > 1 && weitZu(f, drin.weg[0]!) < UM_DIE_ECKE ? 1 : 0), ...danach.weg], laenge };
+  }
+  return bestes;
+}
 /** Unter dem Boden geht es erst zu dem Loch, von dem aus es am kürzesten ist. Unten läuft man schneller, das zählt mit. */
 function vonUnten(f: Punkt, orte: readonly Punkt[]): Wegstueck | null {
   const { netz } = tunnelBei(f.x, f.z).tunnel;
@@ -161,7 +175,7 @@ function zielVon(sicht: Sicht, f: MenschSicht, gier: number): Ziel | null {
     return { art, unten, grad: richtung(f, weg.weg[0]!, gier), weit: Math.round(Math.hypot(weg.laenge, hinauf ? fehlt : 0)), weg: weg.weg.map(({ x, z }) => ({ x, z })), hoehe: weg.weg.length === 1 ? hoehe : 0, hinauf };
   };
   if (!unten && !drinnen(f)) return ziel('tor', imGarten(f, TORE.map((t) => t.ort)), 0);
-  const hin = (orte: readonly Punkt[]): Wegstueck | null => (unten ? vonUnten(f, orte) : weiter(f, orte)),
+  const hin = (orte: readonly Punkt[]): Wegstueck | null => (imRohr(f.y) ? ausDemRohr(f, orte) : unten ? vonUnten(f, orte) : weiter(f, orte)),
     // Erst, wo der Knopf angeht, darf der Wegpunkt weg; an ein Kästchen reicht man weiter heran.
     vorKaestchen = unten ? 0 : 1.2, nah = unten ? 0 : DURCHGANG.reichweite * 0.9;
   if (!alle) return ziel('schluessel', hin(KAESTEN.filter((k) => sicht.kaesten[k.nr]?.zustand === 'zu')), vorKaestchen);
@@ -238,7 +252,8 @@ function menschLage(sicht: Sicht, id: MenschId, f: MenschSicht | null, gier: num
     drin: f !== null,
     frei: f !== null && tat.art !== 'zappeln' && tat.art !== 'unterwegs' && f.gang === null,
     // Unter der Erde sieht es niemanden, aber es spürt jeden: „Versteckt“ wäre dort ein falsches Versprechen.
-    versteckt: f?.geheim?.verdeckt === true && !untenDrin(f.y),
+    // In den Rohren stimmt es, solange man stillsteht.
+    versteckt: f?.geheim?.verdeckt === true && (imRohr(f.y) ? f.tempo <= ROHRWERTE.steht : !untenDrin(f.y)),
     gedeckt: f?.geheim?.gedeckt === true,
     ziel: f && zielVon(sicht, f, gier),
     horcht: horchlage(sicht, f, echos),

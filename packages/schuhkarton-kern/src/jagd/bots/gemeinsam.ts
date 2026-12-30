@@ -1,5 +1,5 @@
 /**
- * Was beide Bots brauchen: Wege durch das Haus, über Möbel, durch die Tunnel und durch den Garten, dazu Zufall in Spannen.
+ * Was beide Bots brauchen: Wege durch das Haus, über Möbel, durch Tunnel und Rohre und durch den Garten, dazu Zufall in Spannen.
  *
  * Das Netz hängt allein am festen Haus aus arena.ts und wird darum einmal je Programm gerechnet: eine Tafel, kein Zustand einer Runde.
  *   Das dauert, und so lange stünde auf dem Server jedes Spiel still. Darum geht es in kurzen Stücken (netzWeiter), und der Server fängt
@@ -10,9 +10,10 @@ import { menschSchritt, neueLauffigur } from '../bewegung.js';
 import { gedeckt } from '../deckung.js';
 import { HINDERNISSE, imWasser } from '../grund.js';
 import { krachBei } from '../krach.js';
+import { ROHREBENE, imRohr, passtInsRohr } from '../rohre.js';
 import { imTunnel, lochBei, untenDrin } from '../tunnel.js';
 import type { Flaeche, Hausstand, Lauffigur, OffeneAufgabe, Panne, Punkt, Punkt3 } from '../typen.js';
-import { DT, GARTENWERTE, MENSCH, TUNNELWERTE, lichtWeite } from '../werte.js';
+import { DT, GARTENWERTE, MENSCH, ROHRWERTE, TUNNELWERTE, lichtWeite } from '../werte.js';
 import { FLUCHT, WEGE, type Spanne } from './werte.js';
 
 export const inSpanne = ([von, bis]: Spanne, zufall: number): number => von + (bis - von) * zufall;
@@ -132,7 +133,7 @@ function* baueNetz(): Generator<void, Netz> {
     /** Ohne alles, was das Alien bewegen kann. */
     const istFrei = (x: number, y: number, z: number): boolean => passt(x, y, z, nah(i, j)) && !ueberLoch(x, y, z);
     const x = mitteX(i), z = mitteZ(j), hier: number[] = [];
-    if (imTunnel(x, z)) { hier.push(knoten.length); knoten.push({ nr: knoten.length, x, y: -TIEFE, z, kanten: [] }); }
+    for (const [da, y] of [[imTunnel, -TIEFE], [passtInsRohr, ROHREBENE]] as const) if (da(x, z)) { hier.push(knoten.length); knoten.push({ nr: knoten.length, x, y, z, kanten: [] }); }
     const hoehen = new Set(stufen(i, j).filter((f) => liegtUeber(f, x, z)).map((f) => f.y));
     for (const y of [...hoehen].sort((a, b) => a - b)) {
       if (!istFrei(x, y, z)) continue;
@@ -143,8 +144,8 @@ function* baueNetz(): Generator<void, Netz> {
   }
   const an = (i: number, j: number, y: number): Knoten | undefined =>
     (i < 0 || j < 0 || i >= BREIT || j >= TIEF ? undefined : zellen[i * TIEF + j]!.map((n) => knoten[n]!).find((k) => Math.abs(k.y - y) <= MENSCH.stufe));
-  /** Unten rennt er, im Bach watet er. */
-  const tempo = (a: Knoten, b: Knoten): number => MENSCH.tempo * (untenDrin(a.y) ? TUNNELWERTE.schnell : a.y < 0.05 && b.y < 0.05 && imWasser((a.x + b.x) / 2, (a.z + b.z) / 2) ? GARTENWERTE.waten : 1);
+  /** Unten rennt er, im Rohr beeilt er sich, im Bach watet er. */
+  const tempo = (a: Knoten, b: Knoten): number => MENSCH.tempo * (imRohr(a.y) ? ROHRWERTE.schnell : untenDrin(a.y) ? TUNNELWERTE.schnell : a.y < 0.05 && b.y < 0.05 && imWasser((a.x + b.x) / 2, (a.z + b.z) / 2) ? GARTENWERTE.waten : 1);
   /** So hoch kommt man nur kletternd. */
   const oben = new Set([...MOEBEL, ...HOCHPLATTEN, ...HINDERNISSE].filter((h) => h.griffig).map((h) => h.y));
   for (const k of knoten) {
@@ -153,7 +154,7 @@ function* baueNetz(): Generator<void, Netz> {
     for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]] as const) {
       const n = an(i + dx, j + dz, k.y);
       // Schräg nur, wenn beide Seiten frei sind, sonst bliebe er an der Ecke hängen; und nie über eine dünne Stelle im Weg hinweg.
-      if (n && (!dx || !dz || (an(i + dx, j, k.y) && an(i, j + dz, k.y))) && (unten ? imTunnel((k.x + n.x) / 2, (k.z + n.z) / 2) : istFrei((k.x + n.x) / 2, k.y, (k.z + n.z) / 2))) k.kanten.push({ nach: n.nr, art: 'gehen', kosten: (Math.hypot(dx, dz) * R) / tempo(k, n) });
+      if (n && (!dx || !dz || (an(i + dx, j, k.y) && an(i, j + dz, k.y))) && (unten ? (imRohr(k.y) ? passtInsRohr : imTunnel)((k.x + n.x) / 2, (k.z + n.z) / 2) : istFrei((k.x + n.x) / 2, k.y, (k.z + n.z) / 2))) k.kanten.push({ nach: n.nr, art: 'gehen', kosten: (Math.hypot(dx, dz) * R) / tempo(k, n) });
     }
     if (unten) continue;
     for (const r of RICHTUNGEN) {

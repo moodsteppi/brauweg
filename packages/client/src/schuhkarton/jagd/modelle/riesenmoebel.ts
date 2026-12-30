@@ -182,7 +182,9 @@ export const RIESENBAU: Partial<Record<MoebelArt, Bau>> = {
     k.bei(lage(0, h - 0.45, 0), () => k.quader(b, 0.45, t, { ...HOLZ, gross: 3, linie: 1.4 }));
     vor(k, b / 2 - 0.08, -R, () => {
       // x läuft nach Süden: Türen, Schubladen, Herd, Tür.
-      front(k, -8.3, 0.4, 2.5, 4.4, tuer, 'hoch', 0.9);
+      // Unter dem Becken ist die Tür zu kurz: Dort geht es in ein Rohr (rohre.ts im Kern).
+      k.blatt([[-9.5, 0.1], [-7.1, 0.1], [-7.1, 1.75], [-9.5, 1.75]], { farbe: '#4a3a3c', linie: 1.4 }, [], 0.012);
+      front(k, -8.3, 1.8, 2.5, 3, tuer, 'hoch', 0.9);
       for (const [i, y] of [0.4, 1.95, 3.4].entries()) front(k, -5.45, y, 2.8, i ? 1.3 : 1.4, { ...tuer, farbe: '#8fbdb7' }, 'quer');
       front(k, -2.55, 0.4, 2.7, 4.4, tuer, 'hoch', -0.95);
       front(k, 0.3, 0.4, 2.7, 4.4, tuer, 'hoch', 0.95);
@@ -227,7 +229,7 @@ export const RIESENBAU: Partial<Record<MoebelArt, Bau>> = {
     // Ein Deckchen liegt unter der Vase.
     k.bei(amBoden(-0.2, h + 0.01, -3.7), () => { k.blatt(kreis(1.5, 16).map(([x, y], i): P2 => [x * (i % 2 ? 1 : 0.9), y * (i % 2 ? 1 : 0.9)]), { farbe: '#fbf3df', muster: 'papier', linie: 1 }); k.bogen(0, 0, 1.1, FARBE.terrakotta, 2, 0, 7, 14); });
   },
-  /** Zwei Reihen Schuhe, Paar neben Paar. */
+  /** Zwei Reihen Schuhe, Paar neben Paar. Unten in der Mitte fehlt eines: Dort steckt ein Rohr (rohre.ts im Kern). */
   schuhregal(k, { b, t, y: h }) {
     const holz: Anstrich = { ...HOLZ, farbe: '#d2a469', gross: 3, linie: 1.4 }, d = 0.24, fach = (h - 0.2 - 3 * d) / 2;
     k.quader(b, 0.2, t - 0.1, { ...holz, farbe: '#9b7049' });
@@ -235,7 +237,7 @@ export const RIESENBAU: Partial<Record<MoebelArt, Bau>> = {
     for (const x of [-1, 1]) k.bei(lage((x * (b - d)) / 2, 0.2, 0), () => k.quader(d, h - 0.2, t, holz));
     for (const y of [0.2, 0.2 + d + fach, h - d]) k.bei(lage(0, y, 0), () => k.quader(b - (y < h - d ? 2 * d : 0), d, t, holz));
     const toene = ['#c2604f', '#5f97a8', '#dba63c', '#a9557a', '#6f9f63', '#8a5a4a'];
-    for (let i = 0; i < 12; i++) k.bei(lage(((i % 6) - 2.5) * (b - 2 * d) / 6, 0.2 + d + Math.floor(i / 6) * (d + fach), t / 2 - 1.42, -R), () => stehschuh(k, toene[(Math.floor((i % 6) / 2) + Math.floor(i / 6) * 3) % 6]!));
+    for (let i = 0; i < 12; i++) if (i !== 2 && i !== 3) k.bei(lage(((i % 6) - 2.5) * (b - 2 * d) / 6, 0.2 + d + Math.floor(i / 6) * (d + fach), t / 2 - 1.42, -R), () => stehschuh(k, toene[(Math.floor((i % 6) / 2) + Math.floor(i / 6) * 3) % 6]!));
   },
 
   lampenfuss(k, { b, y: h }, ecken, oben) {

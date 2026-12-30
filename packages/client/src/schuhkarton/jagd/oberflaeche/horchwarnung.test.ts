@@ -1,5 +1,6 @@
 /** Was über dem Bild steht, während das Alien horcht: erst die Vorwarnung, dann der Befehl, danach, ob es gut ging. */
 import { wellenankunft } from '@brauweg/schuhkarton-kern/jagd/horchen';
+import { ROHREBENE } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import { TIEFE } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { HORCHEN } from '@brauweg/schuhkarton-kern/jagd/werte';
@@ -45,6 +46,14 @@ describe('Horchwarnung', () => {
     const versteckt = gehorcht(); ich(versteckt.s).geheim = { verdeckt: true, gedeckt: false }; expect(versteckt.art(versteckt.an)).toBe('sicher');
     const unten = gehorcht(); ich(unten.s).y = -TIEFE; ich(unten.s).geheim = { verdeckt: true, gedeckt: false };
     expect(unten.art(unten.an)).toBe('unten'); expect(unten.art(unten.an + 0.7)).toBeUndefined();
+  });
+  it('in den Rohren hilft Stillstehen wie im Zimmer, auch wenn einen dort niemand sieht; nur ist schon der leiseste Schritt zu laut', () => {
+    for (const x of [14, -0.6]) {
+      const { s, an, art } = gehorcht((() => { const da = draussen(); stelle(da, { x, y: ROHREBENE, z: 23 }); ich(da).geheim = { verdeckt: true, gedeckt: false }; return da; })());
+      expect([60, an, an + HORCHEN.nachsicht + 0.5].map(art), `bei ${x}`).toEqual(['gleich', 'jetzt', 'gut']);
+      s.zeit = an;
+      expect([0, 0.6, 4].map((tempo) => horchlage(s, { ...ich(s), tempo }, [])!.laut), `bei ${x}`).toEqual([false, true, true]);
+    }
   });
   it('im Schuhkarton, in der Hand und im Garten hilft Stehenbleiben nichts: Dann steht nichts da', () => {
     const karton = draussen(); insKarton(karton, 0); expect(gehorcht(karton).art(60.5)).toBeUndefined();

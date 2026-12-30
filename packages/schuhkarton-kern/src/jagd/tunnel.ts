@@ -47,8 +47,8 @@ export const TUNNEL: readonly Tunnel[] = TUNNELNETZE.flatMap((n, netz) => {
   return n.strecken.map(([a, b]) => ({ netz, a: alle[a]!, b: alle[b]! }));
 });
 
-/** Der nächste Punkt auf der Mittellinie eines Tunnels. */
-function aufLinie({ a, b }: Tunnel, x: number, z: number): Punkt {
+/** Der nächste Punkt auf der Mittellinie eines Tunnels oder Rohrs. */
+export function aufLinie({ a, b }: Pick<Tunnel, 'a' | 'b'>, x: number, z: number): Punkt {
   const dx = b.x - a.x, dz = b.z - a.z, t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz)));
   return { x: a.x + dx * t, z: a.z + dz * t };
 }
@@ -70,5 +70,5 @@ export function zwischenErde(x: number, z: number): Punkt {
   const t = TUNNELWERTE.halb / daneben;
   return { x: mitte.x + (x - mitte.x) * t, z: mitte.z + (z - mitte.z) * t };
 }
-/** Unter dem Boden? Dort gelten eigene Regeln: Laufen, Sehen, Horchen und Schlagen fragen alle hier. */
+/** Unter dem Boden oder in den Rohren (rohre.ts), wo einen das Haus nicht mehr angeht? Dort gelten eigene Regeln: Laufen, Sehen, Horchen und Schlagen fragen alle hier. */
 export const untenDrin = (y: number): boolean => y < -0.5;

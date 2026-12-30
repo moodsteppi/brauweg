@@ -2,7 +2,7 @@
  * Eine Runde Fangjagd ohne Server, zum Spielen, Ansehen und Messen. Schalter in der Adresse:
  *   rolle=mensch|alien   menschen=1..5   guete=hoch|niedrig   startwert=<Zahl>
  *   lage=start|karton (weg=0..4, auf=<nr>, winkel=<Bogenmaß>, ax=/az= Ort des Alien)|einwurf|wohn|kueche|schlaf|flur|tuer|garten|hindernis|tor|ausbruch|tunnel|tunnellang|tunnelhorchen|loch|tisch|busch|schnee|farbe|kasten|klappe|fenster|luke|gitter|kriechen|mauseloch|oben (nr=)|
- *        schrank (spalte=0..5, reihe=0..2, winkel=, ax=/az=)|ort (x=, y=, z=, winkel=, ax=/az=)|
+ *        schrank (spalte=0..5, reihe=0..2, winkel=, ax=/az=)|rohreingang (nr=0..7, weit=, hinein=1)|rohr (x=, z=, winkel=, horcht=1)|ort (x=, y=, z=, winkel=, ax=/az=)|
  *        hand (gx=/gz= wohin es greift)|heben|wehen|schlag|geist|liegt|versteck (art=, nr=, quer=1)|truemmer|dunkel|rauch|kommt|weit|voll|pflicht (spiel=<SpielArt>)|horchen|spuren   stellt eine
  *        Szene, dazu ausgang (art=klappe|fenster|luke|gitter|mauerloch|oberlicht|abfluss stand=frage|nichts|gefunden|bereit|offen und farbe=0|1|2), hinaus (art=…), werkzeuge, klettern|krach|streich|station|davor|raus|selbstraus (nr=<Zahl> wählt Krachmacher oder Streich, bei davor auch spiel=<SpielArt>, und dx=, dz=, wie weit die Hand daneben ist),
  *        hindurch (nr=<Durchgang> oder kartonweg=0..4, rueck=1); `weit` ist die Übersicht des Alien, `voll` ein Mensch in der Hand und alles offen (die teuersten Bilder sind `wohn` für die Menschen und `weit` fürs Alien), bei `horchen` klopft es alle vier Sekunden
@@ -19,6 +19,7 @@ import { ankunft, AUSGAENGE, DINGE, DURCHGAENGE, fachMitte, KARTON, KARTONSACHEN
 import { beginneGang, neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import { KRACHMACHER } from '@brauweg/schuhkarton-kern/jagd/krach';
 import { leseAktion } from '@brauweg/schuhkarton-kern/jagd/protokoll';
+import { ROHREBENE, ROHRLOECHER } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import { istSkin } from '@brauweg/schuhkarton-kern/jagd/skins';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import { LOECHER, TIEFE } from '@brauweg/schuhkarton-kern/jagd/tunnel';
@@ -130,9 +131,20 @@ const LAGEN: Record<string, () => (() => void) | void> = {
   tunnel: () => { istDa(31, 30); setze(0, 34.2, -TIEFE, 24.4, -2.2); setze(1, 37, -TIEFE, 21.4); },
   tunnellang: () => { istDa(31, 30); setze(0, 33, -TIEFE, 41.5, Math.PI / 2); return () => { runde.handeln(1, { art: 'laufen', x: 1, z: welt.menschen[0]!.x < 43 ? 0.12 : -0.13, springen: false, folge: welt.takt + 1 }); if (welt.menschen[0]!.x > 60) setze(0, 33, -TIEFE, 41.5, Math.PI / 2); }; },
   tunnelhorchen: () => { istDa(40, 30); setze(0, 34.2, -TIEFE, 24.4, -2.2); setze(1, 45, -TIEFE, 28); return alle(5, () => { runde.handeln(0, { art: 'horchen' }); }); },
-  loch: () => { const l = LOECHER[Math.round(zahl('nr', 4))]!; istDa(l.x + 9, l.z + 4); setze(0, l.x, 0, l.z, Math.PI); },
+  loch: () => { const { nr } = DURCHGAENGE[Math.round(zahl('nr', 4))]!, l = { nr, ...LOECHER[nr]! }; istDa(l.x + 9, l.z + 4); const p = ankunft(DURCHGAENGE[l.nr]!, true); setze(0, p.x, 0, p.z, Math.PI); },
   // Im Labyrinth im Kleiderschrank, im Fach (spalte, reihe); das Alien greift daneben hinein.
   schrank: () => { const p = fachMitte(zahl('spalte', 2), zahl('reihe', 1)); istDa(zahl('ax', 26.8), zahl('az', 11)); setze(0, p.x, 0, p.z, zahl('winkel', Math.PI)); setze(1, 28.2, 0, 14); },
+  // Vor einer Öffnung der Rohre (`nr`, `weit` davor), das Alien bei `ax`, `az`. Mit `hinein=1` läuft er hinein.
+  rohreingang: () => {
+    const l = ROHRLOECHER[Math.round(zahl('nr', 1))]!, weit = zahl('weit', 3), seite = zahl('seite', 0);
+    istDa(zahl('ax', 34), zahl('az', 34)); setze(0, l.x + l.nx * weit + l.nz * seite, 0, l.z + l.nz * weit - l.nx * seite, Math.atan2(-l.nx, -l.nz) + zahl('winkel', 0));
+    return wahl.has('hinein') ? () => { const f = welt.menschen[0]!; runde.handeln(1, f.y < -1 ? { art: 'laufen', x: 0, z: 0, springen: false, folge: welt.takt + 1 } : { art: 'laufen', x: -l.nx, z: -l.nz, springen: false, folge: welt.takt + 1 }); } : undefined;
+  },
+  // In den Rohren bei `x`, `z`, ein zweiter bei `x2`, `z2`; das Alien bei `ax`, `az`, mit `horcht=1` horcht es alle fünf Sekunden.
+  rohr: () => {
+    istDa(zahl('ax', 31), zahl('az', 30)); setze(0, zahl('x', 34), ROHREBENE, zahl('z', 23), zahl('winkel', -1.2)); setze(1, zahl('x2', 36.5), ROHREBENE, zahl('z2', 23));
+    return wahl.has('horcht') ? alle(5, () => { runde.handeln(0, { art: 'horchen' }); }) : undefined;
+  },
   // Irgendwo: `x`, `y`, `z` und `winkel`, das Alien bei `ax`, `az`. Ohne Angabe hinter der Fernsehbank.
   ort: () => { istDa(zahl('ax', 11), zahl('az', 37.6)); setze(0, zahl('x', 11), zahl('y', 0), zahl('z', 45.4), zahl('winkel', Math.PI)); setze(1, 18.6, 0, 30.6); },
   tisch: () => { istDa(46, 36); setze(0, 55.6, 0, 33.5, 0); },

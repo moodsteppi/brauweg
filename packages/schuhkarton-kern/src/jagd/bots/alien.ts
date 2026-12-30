@@ -16,9 +16,10 @@ import { AUSGAENGE, GRUND, INNEN, KARTON, STATIONEN, bisKarton, drinnen, fachMit
 import { GAENGE } from '../deckung.js';
 import { amWerk } from '../horchen.js';
 import { richtungsWinkel } from '../krach.js';
-import { LOECHER, tunnelBei } from '../tunnel.js';
+import { ROHRLOECHER, imRohr, rohrDavor } from '../rohre.js';
+import { LOECHER, tunnelBei, untenDrin } from '../tunnel.js';
 import { alleSchluessel, vorPanne } from '../tun.js';
-import type { Aktion, BotKontext, Menschenzahl, MenschId, MenschSicht, Punkt, RegelteilFabrik, Sicht } from '../typen.js';
+import type { Aktion, BotKontext, Menschenzahl, MenschId, MenschSicht, Punkt, Punkt3, RegelteilFabrik, Sicht } from '../typen.js';
 import { ALIEN, DECKUNG, DT, SCHLAG, SPIEL, lichtWeite } from '../werte.js';
 import { passt } from '../spiele/rohr.js';
 import { schalterLoesung } from '../spiele/schalter.js';
@@ -32,7 +33,7 @@ interface Gang { ort: Punkt; bis: number; ding: number | null }
 interface Merker {
   gesehen: Map<MenschId, Punkt & { um: number }>;
   /** Das letzte Echo: Dort hat sich jemand bewegt, oder er steckt darunter in einem Tunnel. */
-  gehoert: (Punkt & { um: number; unten: boolean }) | null;
+  gehoert: (Punkt3 & { um: number }) | null;
   /** Aus dieser groben Richtung kam eben ein Krachmacher, und es hat sich entschlossen, dort nachzusehen. */
   laerm: { richtung: number; um: number } | null;
   /** Während es repariert, bricht jemand aus: Dann lässt es alles liegen. */
@@ -213,7 +214,7 @@ export const botAlienMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => ()
     for (const f of s.menschen) if (greifbar(f)) m.gesehen.set(f.id, { x: f.x, z: f.z, um: k.zeit });
     for (const e of s.ereignisse) {
       // Von mehreren Echos geht es dem nächsten nach.
-      if (e.art === 'echo' && (!m.gehoert || k.zeit - m.gehoert.um > JAGD.echoFolge || weit(e, hand) < weit(m.gehoert, hand))) m.gehoert = { x: e.x, z: e.z, um: k.zeit, unten: e.unten };
+      if (e.art === 'echo' && (!m.gehoert || k.zeit - m.gehoert.um > JAGD.echoFolge || weit(e, hand) < weit(m.gehoert, hand))) m.gehoert = { x: e.x, y: e.y, z: e.z, um: k.zeit };
       if (e.art === 'laerm' && k.zufall() < st.hoertHin) m.laerm = { richtung: e.richtung, um: k.zeit };
       if ((e.art === 'scheppern' || e.art === 'laerm') && m.horchUm !== null) m.horchUm = Math.min(m.horchUm, k.zeit + st.reaktion[1]);
     }
@@ -266,9 +267,9 @@ export const botAlienMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => ()
       return versteck ?? hin(letzter);
     }
     if (m.gehoert && frei(m.gehoert)) {
-      if (m.gehoert.unten) {
-        // Hinunter kommt es nicht. Es lauert dort, wo er am ehesten wieder herauskommt.
-        const p = m.gehoert, { netz } = tunnelBei(p.x, p.z).tunnel, loch = LOECHER.filter((l) => l.netz === netz && frei(l)).sort((a, b) => weit(a, p) - weit(b, p))[0];
+      if (untenDrin(m.gehoert.y)) {
+        // Hinunter und in die Rohre kommt es nicht. Es lauert dort, wo er am ehesten wieder herauskommt.
+        const p = m.gehoert, { netz } = tunnelBei(p.x, p.z).tunnel, loch = (imRohr(p.y) ? ROHRLOECHER.map(rohrDavor) : LOECHER.filter((l) => l.netz === netz)).filter(frei).sort((a, b) => weit(a, p) - weit(b, p))[0];
         m.gehoert = null;
         if (loch) return { ort: { x: loch.x, z: loch.z }, ding: null, bis: k.zeit + weit(hand, loch) / ALIEN.handTempo + inSpanne(JAGD.amLoch, zufall()) };
       }

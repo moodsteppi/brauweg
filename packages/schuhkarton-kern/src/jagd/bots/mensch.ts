@@ -12,11 +12,12 @@
  * Laufen ohne `folge` gilt bis zur nächsten Aktion, auch der Sprungknopf: Wer noch einmal springen will, lässt ihn
  *   dazwischen los. Zahlen: bots/werte.ts.
  */
-import { ABLAGEN, AUSGAENGE, DURCHGAENGE, KAESTEN, KASTENMASS, STREICHE, flaecheUnter, freieSicht, imKarton, istFrei, versteckBei } from '../arena.js';
+import { ABLAGEN, AUSGAENGE, DURCHGAENGE, ROHRGAENGE, KAESTEN, KASTENMASS, STREICHE, flaecheUnter, freieSicht, imKarton, istFrei, versteckBei } from '../arena.js';
 import { wirdGefuehrt } from '../bewegung.js';
 import { gedeckt } from '../deckung.js';
 import { GARTENTORE, drinnen, tormitte } from '../grund.js';
 import { amWerk, wellenankunft } from '../horchen.js';
+import { ROHRLOECHER, imRohr } from '../rohre.js';
 import { untenDrin } from '../tunnel.js';
 import { alleSchluessel, istVersorgt, streicheAus } from '../tun.js';
 import type { BotKontext, DurchgangZustand, Flaeche, Lauffigur, MenschSicht, Punkt, Punkt3, RegelteilFabrik, Sicht } from '../typen.js';
@@ -156,11 +157,11 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
 
   /**
    * Gleich läuft die Schallwelle über ihn hinweg: vom Riegel ablassen, denn dort hörte sie ihn immer, und stehen bleiben. Danach macht er weiter. Im
-   * Versteck findet sie ihn ohnehin nicht, unten und im Garten hilft Stillhalten nichts, und im Schuhkarton sieht es ihn sowieso.
+   * Versteck findet sie ihn ohnehin nicht, unten und im Garten hilft Stillhalten nichts (in den Rohren schon), und im Schuhkarton sieht es ihn sowieso.
    */
   function still(b: Bild): boolean {
     const { s, ich, f, m, k } = b, w = s.alien.horcht;
-    if (!w || ich.geheim?.verdeckt || !drinnen(ich) || imKarton(ich) || f.gang || f.hochzug || f.schlupf || !f.amBoden) return false;
+    if (!w || (imRohr(ich.y) ? false : ich.geheim?.verdeckt || !drinnen(ich)) || imKarton(ich) || f.gang || f.hochzug || f.schlupf || !f.amBoden) return false;
     if (m.welle?.seit !== w.seit) m.welle = { seit: w.seit, haelt: k.zufall() < st.haeltStill };
     const da = wellenankunft(w, ich);
     if (!m.welle.haelt || k.zeit < da - STILL.vorher || k.zeit > da + HORCHEN.nachsicht + STILL.nachher) return false;
@@ -292,6 +293,12 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
     x.zuletzt = k.zeit;
     return f.amBoden && k.zeit - x.seit > WEGE.steckt && !m.springt;
   }
+  /** Dort drückt man nichts, man läuft geradeaus hinein und gleicht dabei aus, was man daneben steht. */
+  function insRohr(b: Bild, gang: number): void {
+    const l = ROHRLOECHER[gang - ROHRGAENGE[0]!.nr]!, { f } = b, seite = imRohr(f.y) ? 1 : -1, quer = 1.5 * ((f.x - l.x) * l.nz - (f.z - l.z) * l.nx);
+    laufe(b, l.nx * seite - l.nz * quer, l.nz * seite + l.nx * quer);
+  }
+
   /** Ein Schritt auf dem Weg. true, solange noch Weg vor ihm liegt. */
   function laufeWeg(b: Bild): boolean {
     const { m, f, k } = b, n = netz(), stueck = m.weg[0];
@@ -326,6 +333,7 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
       steh(b);
       // Noch halb im Versteck daneben: Da ginge er nicht hindurch und hielte es für versperrt.
       if (f.schlupf) return true;
+      if (DURCHGAENGE[kante.gang!]!.art === 'rohrloch') { if (!f.gang) insRohr(b, kante.gang!); return true; }
       // Aus dem Schuhkarton geht es oben von selbst; nur an der Leiter drückt man auch dort.
       const { karton, art } = DURCHGAENGE[kante.gang!]!;
       if (!f.gang && (!karton || art === 'leiter') && !k.handeln(b.sitz, { art: 'tun' })) { if (!karton) m.kennt.set(kante.gang!, 'zu'); verwerfe(m); m.neuUm = 0; }

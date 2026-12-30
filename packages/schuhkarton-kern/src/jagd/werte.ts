@@ -154,7 +154,7 @@ export const KARTONWERTE = {
 
 export const DURCHGANG = {
   /** Sekunden von einem Ende zum anderen; beim Brett von oben nach unten oder zurück. Der Sprung von der Kante gehört dazu. */
-  dauer: { brett: 0.6, klappe: 0.8, fenster: 1.3, luke: 1.5, gitter: 1.0, mauerloch: 0.9, oberlicht: 2.1, abfluss: 1.1, bodenloch: 1, wandloch: 1.2, seil: 2.1, leiter: KARTONWERTE.leiter } satisfies Record<DurchgangArt, number>,
+  dauer: { brett: 0.6, klappe: 0.8, fenster: 1.3, luke: 1.5, gitter: 1.0, mauerloch: 0.9, oberlicht: 2.1, abfluss: 1.1, rohrloch: 0.5, bodenloch: 1, wandloch: 1.2, seil: 2.1, leiter: KARTONWERTE.leiter } satisfies Record<DurchgangArt, number>,
   /** So hoch (m) springt man von einer Kante ab, bevor es hinuntergeht. */
   absprung: 0.4,
   /** So nah muss man stehen, waagerecht und in der Höhe. */
@@ -186,6 +186,25 @@ export const TUNNELWERTE = {
   schnell: 2,
   /** So nah unter einem Loch kommt man hinauf. Weiter als oben: Bei dem Tempo ist man schnell daran vorbei. */
   reichweite: 1.4,
+} as const;
+
+/** In den Wänden (rohre.ts). */
+export const ROHRWERTE = {
+  /** So weit kommt man von der Mitte zur Seite: Enger als ein Tunnel, denn das Rohr muss in die Mauer passen. */
+  halb: 0.35,
+  /** Mal so schnell wie im Zimmer. Die Tunnel sind schneller, dafür führen sie nur ein Zimmer weiter. */
+  schnell: 1.4,
+  /** So dicht vor der Öffnung ist man darin, wenn man weiter auf sie zuläuft, und so weit daneben zählt es noch. */
+  heran: 0.45,
+  daneben: 0.45,
+  /** So fest muss man dafür laufen (0 bis 1) und so gerade auf sie zu (Kosinus): An der Wand entlang kommt man vorbei. */
+  will: 0.35,
+  geradezu: 0.8,
+  /** So weit hinter der Öffnung kommt man an und so weit davor wieder heraus. */
+  hinter: 0.5,
+  davor: 0.8,
+  /** Langsamer (m/s) steht er still, und das Blech schweigt. */
+  steht: 0.05,
 } as const;
 
 /** Vor dem Haus (grund.ts). */
@@ -270,7 +289,7 @@ export const SPUR = {
 /**
  * Horchen: Das Alien klopft auf den Boden, und eine Schallwelle läuft durchs ganze Haus, auch durch Mauern. Sie verrät, wer sich in dem
  * Augenblick bewegt, in dem sie bei ihm ankommt. Wer stillhält, schleicht oder in einem Versteck steckt, bleibt verborgen. Unter dem Boden
- * hilft nichts davon: Dort spürt es jeden Schritt und jeden Atemzug.
+ * hilft nichts davon: Dort spürt es jeden Schritt und jeden Atemzug. In den Rohren hilft nur stillzustehen: Blech dröhnt, auch unter leisen Füßen.
  */
 export const HORCHEN = {
   /** Alle 8 s war zu oft: Man stand mehr still, als man lief. */

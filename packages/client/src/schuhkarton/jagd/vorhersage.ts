@@ -206,7 +206,8 @@ export class Vorhersage {
   private ort(): Punkt3 & { winkel: number } {
     const a = this.vorher!, b = this.jetzt!, t = this.rest / DT, m = (von: number, nach: number): number => von + (nach - von) * t;
     return {
-      x: m(a.x, b.x), y: m(a.y, b.y), z: m(a.z, b.z), winkel: a.winkel + kurz(b.winkel - a.winkel) * t,
+      // Auf die Ebene der Rohre gleitet niemand, dorthin wechselt man.
+      x: m(a.x, b.x), y: Math.abs(b.y - a.y) > SPRUNG ? b.y : m(a.y, b.y), z: m(a.z, b.z), winkel: a.winkel + kurz(b.winkel - a.winkel) * t,
     };
   }
 

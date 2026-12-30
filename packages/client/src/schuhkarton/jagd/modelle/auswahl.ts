@@ -4,11 +4,12 @@ import { baueMensch, type Menschauftrag, type Menschfigur } from '../../modelle/
 import type { Bauart } from '../../modelle/schnittstellen';
 import { baueDinge, type Dingmodell } from './dinge';
 import { baueHaus, type Hausmodell } from './haus';
+import { baueRohre, type Rohrmodell } from './rohrbau';
 import { baueSpuren, type Spurenmodell } from './spuren';
 import { baueTunnel, type Tunnelmodell } from './tunnelbau';
 import { baueWirkung, type Wirkungsmodell } from './wirkung';
 
-export type { Alien, Dingmodell, Hausmodell, Jagdgesten, Menschfigur, Spurenmodell, Tunnelmodell, Wirkungsmodell };
+export type { Alien, Dingmodell, Hausmodell, Jagdgesten, Menschfigur, Rohrmodell, Spurenmodell, Tunnelmodell, Wirkungsmodell };
 
 export const JAGDMODELLE: {
   haus: (a: Bauart) => Hausmodell;
@@ -19,6 +20,7 @@ export const JAGDMODELLE: {
   gesten: (a: Alien, schweben?: Schweben) => Jagdgesten;
   wirkung: (a: Bauart) => Wirkungsmodell;
   tunnel: (a: Bauart) => Tunnelmodell;
+  rohre: () => Rohrmodell;
 } = {
   haus: baueHaus,
   dinge: baueDinge,
@@ -28,4 +30,5 @@ export const JAGDMODELLE: {
   gesten: baueJagdgesten,
   wirkung: baueWirkung,
   tunnel: baueTunnel,
+  rohre: baueRohre,
 };

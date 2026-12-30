@@ -76,22 +76,22 @@ export type AusgangArt = 'klappe' | 'fenster' | 'luke' | 'gitter' | 'mauerloch' 
 export type KartonwegArt = 'bodenloch' | 'wandloch' | 'seil';
 /** Auch aus dem Schuhkarton, aber ohne Springen: Sie steht immer da und braucht ihre Zeit. */
 export type LeiterArt = 'leiter';
-/** Ein loses Bodenbrett führt hinunter in die Tunnel (tunnel.ts) und wieder herauf, ein Ausgang hinaus in den Garten. */
-export type DurchgangArt = 'brett' | KartonwegArt | LeiterArt | AusgangArt;
+/** Ein loses Bodenbrett führt hinunter in die Tunnel (tunnel.ts) und wieder herauf, ein Rohrloch in die Rohre in den Wänden (rohre.ts), ein Ausgang hinaus in den Garten. */
+export type DurchgangArt = 'brett' | 'rohrloch' | KartonwegArt | LeiterArt | AusgangArt;
 /** Zu jedem Ausgang gehört eines (WERKZEUG_FUER in arena.ts). */
 export type WerkzeugArt = 'schraubenzieher' | 'brechstange' | 'bolzenschneider' | 'saege' | 'spitzhacke' | 'greifhaken' | 'poempel';
 export interface Durchgang {
   /** Stelle in DURCHGAENGE. */
   nr: number;
   art: DurchgangArt;
-  /** Die beiden Enden; an ihnen stehen die Füße. Bei einem Ausgang liegt `b` im Garten, beim Karton draußen, bei einem Brett genau darunter im Tunnel: `a` ist dort die Mitte vom Loch, und stehen kann man nur an seinem Rand (`ankunft` in arena.ts). */
+  /** Die beiden Enden; an ihnen stehen die Füße. Bei einem Ausgang liegt `b` im Garten, beim Karton draußen, bei einem Rohrloch im Rohr dahinter, bei einem Brett genau darunter im Tunnel: `a` ist dort die Mitte vom Loch, und stehen kann man nur an seinem Rand (`ankunft` in arena.ts). */
   a: Punkt3;
   b: Punkt3;
   /** Führt aus dem Haus in den Garten. Frei ist man erst hinter einem Gartentor (grund.ts). */
   hinaus: boolean;
   /** Führt aus dem Schuhkarton, und nur in diese Richtung (karton.ts). */
   karton: boolean;
-  /** Geht unter dem Boden entlang. Dort greift und sieht niemand. */
+  /** Geht unter dem Boden entlang oder in die Wand. Dort greift und sieht niemand. */
   unten: boolean;
 }
 /** Was man aufbekommt, ein Ausgang oder ein Kästchen: so weit ist es. */

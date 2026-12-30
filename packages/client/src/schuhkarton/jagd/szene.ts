@@ -15,6 +15,7 @@ import { kartonweg } from '@brauweg/schuhkarton-kern/jagd/karton';
 import { streicheAus, vorPanne } from '@brauweg/schuhkarton-kern/jagd/tun';
 import { AUSSENWAND, drinnen, GARTENTUEREN } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { wellenankunft, wellenweite } from '@brauweg/schuhkarton-kern/jagd/horchen';
+import { imRohr } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import { tunnelBei, untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { AlienSicht, EreignisSicht, Flaeche, MenschId, Punkt, Punkt3, Rolle, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { ALIEN, HORCHEN, lichtWeite, SCHLAG } from '@brauweg/schuhkarton-kern/jagd/werte';
@@ -27,6 +28,7 @@ import { SCHWEBEN } from '../modelle/alien/jagdgesten';
 import type { Guete } from '../modelle/schnittstellen';
 import { Alienfuehrung } from './alienfuehrung';
 import { Anflug, FLUG, flugziel, type Flugauftrag } from './anflug';
+import { bildhoehe } from './ebene';
 import type { Zeiger } from './eingabe/alien';
 import type { Fingerzeig } from './eingabe/nachlauf';
 import { Figuren } from './figuren';
@@ -35,6 +37,7 @@ import { GEISTERRINGE, geisterwellen } from './geisterwellen';
 import { Alienkamera, ausDerFerne, hoeheUnter, Menschkamera, sprungziel, strahlAufArena, Wackeln, zeigeflaechen, type Blickfang, type Kameralage } from './kamera';
 import type { Ohr } from './klang';
 import { JAGDMODELLE } from './modelle/auswahl';
+import { SCHNITT } from './modelle/formen';
 import { nimmVorrat, type Jagdvorrat } from './modelle/vorrat';
 import { baueWelle, VORWELLEN, wellenstart } from './modelle/welle';
 import { GEISTERT } from './klang/zuordnung';
@@ -229,7 +232,7 @@ export class Szene {
     const vorrat = (this.vorrat = abloesung?.vorrat ?? nimmVorrat(guete));
     this.figuren = new Figuren(vorrat.menschen, (nr, raus, ort) => { vorrat.dinge.rege(nr, raus, ort); vorrat.wirkung.geraschel(ort, DINGE[nr]!.art); });
     const mensch = rolle === 'mensch';
-    this.szene.add(vorrat.haus.gruppe, vorrat.dinge.gruppe, vorrat.spuren.netz, vorrat.alien.gruppe, vorrat.wirkung.gruppe, vorrat.tunnel.gruppe, this.welle.netz, this.figuren.gruppe);
+    this.szene.add(vorrat.haus.gruppe, vorrat.dinge.gruppe, vorrat.spuren.netz, vorrat.alien.gruppe, vorrat.wirkung.gruppe, vorrat.tunnel.gruppe, vorrat.rohre.gruppe, this.welle.netz, this.figuren.gruppe);
     vorrat.haus.ansicht(rolle);
     // Der Handschatten schreibt Tiefe und käme sonst vor allem, was auf den Boden gemalt ist: Unter ihm fehlten dann die
     // Schatten der Möbel, und er sähe heller aus als seine Umgebung.
@@ -293,6 +296,7 @@ export class Szene {
     this.angekommen = alt.angekommen;
     this.eigeneZeigen = alt.eigeneZeigen;
     this.unten = alt.unten;
+    this.imBlech = alt.imBlech;
     this.klopfte = alt.klopfte;
     this.groesse();
     // Hier steht noch die Probekamera vom Aufwärmen, und die Hand zielt, bevor das Bild seine Kamera stellt.
@@ -357,7 +361,8 @@ export class Szene {
 
   /** Was einmal geschieht und in keiner Sicht als Zustand steht. */
   ereignis(e: EreignisSicht): void {
-    if (e.art === 'echo' && this.ringe) this.echos.push({ x: e.x, y: Math.max(0, e.y), z: e.z, seit: 0, mensch: e.mensch, unten: e.unten, staubt: 0 });
+    // In einem Rohr dröhnt die Wand: Der Ring liegt auf ihrer Schnittfläche, und aus dem Boden bricht nichts.
+    if (e.art === 'echo' && this.ringe) this.echos.push({ x: e.x, y: imRohr(e.y) ? SCHNITT : Math.max(0, e.y), z: e.z, seit: 0, mensch: e.mensch, unten: e.unten && !imRohr(e.y), staubt: 0 });
     if (e.art === 'schlag' || e.art === 'dingHin') this.wartet.push(e);
     if (e.art === 'krach') this.vorrat.haus.krach(e.stelle);
     if (e.art === 'streich') this.vorrat.haus.streich(e.stelle);
@@ -390,8 +395,8 @@ export class Szene {
    * nebenher, und erst wenn sie steht, wird gezeichnet; andersherum hielte das erste Zeichnen das Bild an.
    */
   *waermeVor(einzeln = true): Generator<void, void> {
-    const { haus, dinge, spuren, alien, wirkung, tunnel } = this.vorrat;
-    const stuecke = [haus.gruppe, dinge.gruppe, spuren.netz, alien.gruppe, wirkung.gruppe, ...(this.v.rolle === 'mensch' ? [tunnel.gruppe] : []), this.welle.netz, ...this.figuren.gruppe.children, ...[this.ringe, this.bodenringe].flatMap((r) => (r ? [r.netz] : [])), ...(this.flecken ? [this.flecken] : [])]
+    const { haus, dinge, spuren, alien, wirkung, tunnel, rohre } = this.vorrat;
+    const stuecke = [haus.gruppe, dinge.gruppe, spuren.netz, alien.gruppe, wirkung.gruppe, ...(this.v.rolle === 'mensch' ? [tunnel.gruppe, rohre.gruppe] : []), this.welle.netz, ...this.figuren.gruppe.children, ...[this.ringe, this.bodenringe].flatMap((r) => (r ? [r.netz] : [])), ...(this.flecken ? [this.flecken] : [])]
       .flatMap((o) => (einzeln && o.parent !== this.figuren.gruppe ? netze(o) : [o]));
     this.kamera.position.set(MITTE.x, 16, INNEN.z1 + 12);
     this.kamera.lookAt(MITTE.x, 0, MITTE.z);
@@ -660,7 +665,7 @@ export class Szene {
   }
 
   private stelleMenschen(b: Ablaufbild, dt: number): void {
-    this.figuren.stelle(b, dt, (id) => this.alien.haelt(id), this.eigeneZeigen, this.fest(b.bis), this.unten > 0.5);
+    this.figuren.stelle(b, dt, (id) => this.alien.haelt(id), this.eigeneZeigen, this.fest(b.bis), this.unten > 0.5 ? (this.imBlech ? 'rohr' : 'tunnel') : 'oben');
     if (!this.flecken) return;
     const l = this.figuren.flecken;
     // Der Abstand hängt an der Entfernung: Aus der Übersicht flimmerte ein Fleck einen Zentimeter über dem Boden.
@@ -677,9 +682,9 @@ export class Szene {
     const g = e ? this.figuren.gruppeVon(ich.mensch!) : null, inHand = e !== null && this.alien.haelt(ich.mensch!);
     let l: Kameralage;
     if (e) {
-      const ort = inHand && g ? g.getWorldPosition(this.p) : e;
+      const ort = inHand && g ? g.getWorldPosition(this.p) : { x: e.x, y: bildhoehe(e.y), z: e.z };
       if (b.frisch) this.kameraMensch.neu(e.winkel);
-      const k = this.kameraMensch.bild(dt, { x: ort.x, y: ort.y, z: ort.z, winkel: e.winkel, tempo: e.gefuehrt ? 0 : e.tempo }, kamera.aspect, this.netzUnten(b) !== null, inHand ? null : this.blickfang(e), inHand || e.gefuehrt ? null : sprungziel(e, DURCHGAENGE[kartonweg(b.neu.durchgaenge)?.nr ?? -1]), !inHand && !untenDrin(ort.y) && imSchrank(ort));
+      const k = this.kameraMensch.bild(dt, { x: ort.x, y: ort.y, z: ort.z, winkel: e.winkel, tempo: e.gefuehrt ? 0 : e.tempo }, kamera.aspect, this.netzUnten(b) !== null, inHand ? null : this.blickfang(e), inHand || e.gefuehrt ? null : sprungziel(e, DURCHGAENGE[kartonweg(b.neu.durchgaenge)?.nr ?? -1]), !inHand && !untenDrin(e.y) && imSchrank(ort));
       this.eigeneZeigen = k.figurZeigen;
       l = k;
     } else {
@@ -710,7 +715,7 @@ export class Szene {
     for (const f of [this.frei, this.freiInHand]) f.oberwelt(this.unten, l.ort.y);
     if (e) {
       const o = inHand && g ? g.getWorldPosition(this.p) : e;
-      const fuss = { x: o.x, y: o.y, z: o.z };
+      const fuss = { x: o.x, y: bildhoehe(o.y), z: o.z };
       const liegt = !inHand && (e.gefuehrt ? menschen.find((m) => m.id === ich.mensch) : e.figur)?.zustand === 'geworfen' ? LIEGT : 0;
       this.liegt = b.frisch ? liegt : this.liegt + (liegt - this.liegt) * (1 - Math.exp(-9 * dt));
       this.frei.stelle(kamera, { x: fuss.x + Math.sin(l.gier) * this.liegt, y: fuss.y, z: fuss.z + Math.cos(l.gier) * this.liegt }, width, height, false, sofort);
@@ -737,22 +742,28 @@ export class Szene {
 
   // ------------------------------------------------------------ Unter dem Boden und im Garten
 
-  /** Wie weit man schon unten ist: 0 oben, 1 im Tunnel, dann ist vom Haus nichts mehr zu sehen. */
+  /** Wie weit man schon unten ist: 0 oben, 1 im Tunnel oder im Rohr, dann ist vom Haus nichts mehr zu sehen. `imBlech`: ob man zuletzt in einem Rohr war. */
   private unten = 0;
-  /** In welchem Tunnelnetz die eigene Figur steckt. Der kurze Gang unter der Kellerluke ist keins. */
-  private netzUnten(b: Ablaufbild): number | null {
+  private imBlech = false;
+  /** In welchem Tunnelnetz die eigene Figur steckt, oder in den Rohren. Der kurze Gang unter der Kellerluke ist keins. */
+  private netzUnten(b: Ablaufbild): number | 'rohr' | null {
     const e = b.eigen;
     if (!e || !untenDrin(e.y) || this.alien.haelt(b.neu.ich.mensch!)) return null;
+    if (imRohr(e.y)) return 'rohr';
     const { tunnel, daneben } = tunnelBei(e.x, e.z);
     return daneben < 1.2 ? tunnel.netz : null;
   }
-  private stelleTunnel(b: Ablaufbild, netz: number | null, zeit: number): void {
-    const { haus, dinge, alien, wirkung, spuren, tunnel } = this.vorrat, e = b.eigen, { horcht, hand, pflicht } = b.bis.alien;
+  private stelleTunnel(b: Ablaufbild, netz: number | 'rohr' | null, zeit: number): void {
+    const { haus, dinge, alien, wirkung, spuren, tunnel, rohre } = this.vorrat, e = b.eigen, { horcht, hand, pflicht } = b.bis.alien;
     for (const g of [haus.gruppe, dinge.gruppe, alien.gruppe, wirkung.gruppe]) g.visible = this.unten < 1;
     if (this.unten > 0) this.welle.netz.visible = false;
     spuren.netz.visible = this.unten <= 0;
-    if (netz !== null && e) tunnel.stelle({ netz, figur: e, zeit, hand: pflicht ? null : hand, welle: horcht && { x: horcht.x, z: horcht.z, weite: wellenweite(horcht, zeit) } });
-    else if (this.unten === 0) tunnel.stelle(null);
+    if (this.unten === 0 || !e) { tunnel.stelle(null); rohre.stelle(null); return; }
+    if (netz !== null) this.imBlech = netz === 'rohr';
+    const bild = { figur: e, zeit, hand: pflicht ? null : hand, welle: horcht && { x: horcht.x, z: horcht.z, weite: wellenweite(horcht, zeit) } };
+    // Die Rohre liegen auf Höhe der Zimmer und deckten sie zu, bevor die sich aufgelöst haben: Also kommen und gehen sie mit ihnen.
+    if (this.imBlech) { tunnel.stelle(null); rohre.stelle({ ...bild, da: this.unten }); }
+    else { rohre.stelle(null); if (typeof netz === 'number') tunnel.stelle({ ...bild, netz }); }
   }
   /** Seine Gartentüren stehen offen, solange jemand draußen ist oder die Hand dort hinauswill. */
   private offeneTueren({ bis: { alien, menschen } }: Ablaufbild): boolean[] {

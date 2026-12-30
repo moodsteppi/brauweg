@@ -20,6 +20,7 @@ import { baueMoebel, Kaesten } from './moebelbau';
 import { auskunft, Blickwechsel, Sichtgruppe } from './raumblick';
 import { hochplatten } from './riesenmoebel';
 import { baueRisse } from './risse';
+import { rohrloecher } from './rohrloecher';
 import { Koerbchen } from './koerbchen';
 import { Streichzeug } from './streichzeug';
 import { baueTischglas } from './tischglas';
@@ -62,6 +63,7 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
   baueGarten(h.garten, z, fein);
   hochplatten(h);
   baueKarton(h.wohnzimmer, wuerfel(31));
+  rohrloecher(h);
   const pressen = baueMoebel(h, ecken), kaesten = new Kaesten(h), wege = new Ausgaenge(h, z), tueren = new Gartentueren(h), krach = new Krachzeug(h, wuerfel(23), fein), streiche = new Streichzeug(h), koerbchen = new Koerbchen(h), risse = baueRisse(fein);
   const ortsfest = [...ORTE.flatMap((o) => { const { boden, fest, krone, wand, oben, loch } = h[o]; return [boden, fest, krone, wand, oben, loch]; }), ...pressen.map((p) => p.bone)], bereiche = [...kaesten.bereiche(), ...tueren.bereiche(), ...wege.bereiche(), ...krach.bereiche(), ...streiche.bereiche(), ...koerbchen.bereiche()];
   let draussen = true;

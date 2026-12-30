@@ -9,9 +9,10 @@ import { describe, expect, it } from 'vitest';
 import { amHohenVorbei, DINGE, DURCHGAENGE, GRUND, HANDSPERREN, LEITER, MAUER, TUEREN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
+import { imRohr, ROHREBENE, ROHRLOECHER, rohrBei, rohrDavor } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import { TIEFE, TUNNEL, tunnelBei } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { Aktion, Eingabe, Lauffigur, Punkt, Punkt3, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { ALIEN, DT, DURCHGANG, MENSCH, SCHLAG, TUNNELWERTE } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { ALIEN, DT, DURCHGANG, MENSCH, ROHRWERTE, SCHLAG, TUNNELWERTE } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { Handfuehrung, Vorhersage, type Handstand } from './vorhersage';
 
@@ -116,7 +117,7 @@ describe('eigene Figur bei 120 ms und 5 % Verlust', () => {
   });
 
   // Durch alle Löcher im Boden geht es gleich tief hinunter: Eines steht für alle.
-  it.each(DURCHGAENGE.filter((d, i, alle) => !d.hinaus && alle.findIndex((e) => e.art === d.art) === i))('durch: $art', ({ nr, a, b }) => {
+  it.each(DURCHGAENGE.filter((d, i, alle) => !d.hinaus && d.art !== 'rohrloch' && alle.findIndex((e) => e.art === d.art) === i))('durch: $art', ({ nr, a, b }) => {
     const f = pruefe('Durchgang', {
       start: a, sekunden: 7 + DURCHGANG.dauer[DURCHGAENGE[nr]!.art], tun: 0.6, eingabe: () => ({}),
       vorbereiten: (r) => { r.welt.durchgaenge[nr]!.zustand = 'offen'; },
@@ -149,6 +150,21 @@ describe('eigene Figur bei 120 ms und 5 % Verlust', () => {
       expect(verlauf.every((v) => tunnelBei(v.x, v.z).daneben < TUNNELWERTE.halb + 0.05 && v.y < -1)).toBe(true);
       const nach = verlauf.filter((v) => v.t > 0.6 && v.t < hin * 0.8), von = nach[0]!, bis = nach.at(-1)!;
       expect(Math.hypot(bis.x - von.x, bis.z - von.z) / (bis.t - von.t)).toBeGreaterThan(schnell * 0.9);
+    }
+    expect(f.daneben).toBeLessThan(0.05);
+  });
+
+  it('läuft ohne Knopf in ein Rohr, darin um die Ecke und zurück heraus: Die Figur ist sofort drin, wechselt die Ebene in einem Satz und bleibt auf der Bahn des Servers', () => {
+    const l = ROHRLOECHER[1]!, f = pruefe('Rohr', { start: { ...rohrDavor(l), z: rohrDavor(l).z - 2, y: 0 }, sekunden: 12, eingabe: (t) => (t < 2.4 ? { z: 1 } : t < 5 ? { x: 1 } : t < 8 ? { x: -1, z: 0 } : { x: -1 }) });
+    for (const { verlauf, server } of f.fahrten) {
+      const drin = verlauf.filter((v) => imRohr(v.y));
+      expect(drin.length).toBeGreaterThan(300);
+      expect(drin.filter((v) => !v.gang).every((v) => rohrBei(v.x, v.z).daneben < ROHRWERTE.halb + 0.05)).toBe(true);
+      // Nie dazwischen: Die Ebene der Rohre liegt tief unter dem Haus, und dorthin gleitet niemand.
+      expect(verlauf.filter((v) => v.y < -0.05 && Math.abs(v.y - ROHREBENE) > 0.05)).toEqual([]);
+      expect(imRohr(server.y)).toBe(true);
+      // Um die Ecke: Sie kam weit nach Osten und dann wieder zurück.
+      expect(Math.max(...drin.map((v) => v.x))).toBeGreaterThan(l.x + 8);
     }
     expect(f.daneben).toBeLessThan(0.05);
   });

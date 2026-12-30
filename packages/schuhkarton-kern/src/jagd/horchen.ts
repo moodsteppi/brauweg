@@ -3,7 +3,8 @@
  * ihm ankommt, den verrät sie. Alle sehen sie kommen, und dagegen hilft: stillhalten, schleichen, ein Versteck oder ein Mauseloch.
  * Wer gerade an einer Aufgabe sitzt (Kästchen, Ausgang, von außen am Schuhkarton), den hört es immer, auch wenn er den Daumen ruhen lässt: Er muss
  * abbrechen ({ art: 'lassen' }, knacken.ts) oder einen Schritt davon weg und dann stillhalten. Nach einem Streich oder Krachmacher hilft auch
- * das eine Weile nicht. Unter dem Boden hilft gar nichts: Durch die Erde spürt es jeden, auch wer sich nicht rührt.
+ * das eine Weile nicht. Unter dem Boden hilft gar nichts: Durch die Erde spürt es jeden, auch wer sich nicht rührt. In den Rohren (rohre.ts) dröhnt
+ * das Blech unter jedem Schritt, auch unter leisen; wer ganz stillsteht, ist dort sicher.
  *
  * Aktionen: { art: 'horchen' }, wenn horchPause 0 ist, auch mit voller Hand. Pfeift der Kessel (Störung `taub`), geht es nicht.
  * Schreibt: alien.horcht (bis die Welle durch ist), horchPause (ab dem Drücken; sie steht, solange das Alien weg ist). Mensch.lautBis schreiben streich.ts und krach.ts.
@@ -11,10 +12,11 @@
  */
 import { zaehle, stoert, pause } from './alien-hand.js';
 import { imKarton } from './arena.js';
+import { imRohr } from './rohre.js';
 import { istWeg } from './sicht.js';
 import { untenDrin } from './tunnel.js';
 import type { Aktion, Kontext, Mensch, MenschId, MenschZustand, RegelteilFabrik, Teilsicht, Welle } from './typen.js';
-import { HORCHEN, MENSCH } from './werte.js';
+import { HORCHEN, MENSCH, ROHRWERTE } from './werte.js';
 
 /** So weit ist die Welle zu dieser Zeit. Das Gerät zeichnet sie mit derselben Rechnung. */
 export const wellenweite = (w: Welle, zeit: number): number => Math.max(0, zeit - w.seit) * HORCHEN.tempo;
@@ -25,8 +27,10 @@ export const wellenankunft = (w: Welle, p: { x: number; z: number }): number => 
 export const amWerk = (zustand: MenschZustand): boolean => zustand === 'knackt';
 /** Bewegt er sich, arbeitet er, oder klingt noch etwas nach? */
 export const istLaut = (f: Mensch, zeit: number): boolean => f.tempo > MENSCH.leise || !f.amBoden || f.hochzug !== null || amWerk(f.zustand) || zeit < f.lautBis;
+/** Im Blech ist auch der leiseste Schritt zu hören. */
+export const droehnt = (f: Pick<Mensch, 'tempo' | 'lautBis'>, zeit: number): boolean => f.tempo > ROHRWERTE.steht || zeit < f.lautBis;
 /** Findet die Welle ihn? */
-const verraten = (f: Mensch, zeit: number): boolean => untenDrin(f.y) || (!f.verdeckt && f.gang === null && istLaut(f, zeit));
+const verraten = (f: Mensch, zeit: number): boolean => (imRohr(f.y) ? f.gang === null && droehnt(f, zeit) : untenDrin(f.y)) || (!f.verdeckt && f.gang === null && istLaut(f, zeit));
 
 export const horchen: RegelteilFabrik = () => {
   /** Über wen die Welle schon hinweg ist. */

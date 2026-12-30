@@ -9,6 +9,7 @@ import { SCHLAG } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { SCHWEBEN } from '../modelle/alien/jagdgesten';
 import { Alienfuehrung, gesteAus, type Buehne } from './alienfuehrung';
+import type { Ebene } from './ebene';
 import { Figuren, haltungAus } from './figuren';
 import { Freiblick, mitFreiblick } from './freiblick';
 import { Alienkamera } from './kamera';
@@ -167,15 +168,15 @@ describe('Behalten', () => {
   it('wer raus ist, sitzt in seinem Körbchen auf dem Sofa, auch wenn die Sicht ihn nicht mehr als Figur nennt; aus dem Tunnel sieht man ihn nicht', () => {
     const v = new Jagdvorrat('niedrig');
     while (v.schritt());
-    const zeige = (lage: 'haus' | 'raus', unten = false): { da: boolean; ort: number[] } => {
+    const zeige = (lage: 'haus' | 'raus', ebene: Ebene = 'oben'): { da: boolean; ort: number[] } => {
       const f = new Figuren(v.menschen), ich = { id: 0, x: 40, y: 0, z: 30, winkel: 0, tempo: 0, vy: 0, amBoden: true, zustand: 'steht', gang: null, blinkt: false };
       const s = { ich: { mensch: 0, rolle: 'mensch' }, sitze: [], stand: [{ id: 0, lage: 'haus', faenge: 0 }, { id: 1, lage, faenge: lage === 'raus' ? 3 : 0 }], ...HAUSSTAND, menschen: [ich] } as unknown as Sicht;
-      f.stelle({ von: s, bis: s, neu: s, t: 1, eigen: null } as unknown as Ablaufbild, 0.016, () => false, true, festmacher()(HAUSSTAND), unten);
+      f.stelle({ von: s, bis: s, neu: s, t: 1, eigen: null } as unknown as Ablaufbild, 0.016, () => false, true, festmacher()(HAUSSTAND), ebene);
       const { visible, position } = v.menschen.get(1)!.gruppe;
       return { da: visible, ort: position.toArray() };
     };
     expect(zeige('haus').da).toBe(false);
-    expect(zeige('raus', true).da).toBe(false);
+    for (const ebene of ['tunnel', 'rohr'] as const) expect(zeige('raus', ebene).da).toBe(false);
     expect(zeige('raus')).toEqual({ da: true, ort: [KOERBCHEN[1].x, KOERBCHEN[1].y, KOERBCHEN[1].z] });
     v.entsorgen();
   });
@@ -367,7 +368,7 @@ describe('Modelle', () => {
     const v = new Jagdvorrat('niedrig');
     let n = 1;
     while (v.schritt()) n++;
-    expect([n, v.menschen.size]).toEqual([12, 6]);
+    expect([n, v.menschen.size]).toEqual([13, 6]);
     const weg = vi.spyOn(v.haus, 'entsorgen');
     v.entsorgen(); v.entsorgen();
     expect(weg).toHaveBeenCalledTimes(1);

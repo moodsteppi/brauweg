@@ -11,6 +11,8 @@ import { FARBE, type Anstrich, type Bastler, type P2 } from '../../modelle/stil-
 export interface Kanten { x0: number; x1: number; z0: number; z1: number }
 /** Je Tunnelnetz eine Farbe, an seinen Löchern, auf der Karte und unten an den Wänden: So sieht man, welche zusammenhängen. */
 export const NETZFARBEN = ['#4f8fb0', '#e0a93a', '#a2588c', '#d9785f'] as const;
+/** Und die Rohre in den Wänden: an ihren Öffnungen, innen am Rand und auf der Karte. */
+export const ROHRFARBE = '#2fb3a0';
 /**
  * Die drei Ausgänge einer Runde, nach Ausgangfarbe: blau, orange, pink. Schild und Boden am Ausgang, der Ring unter seinem Werkzeug, die Zeichen
  * im Bild und die Karte haben dieselbe. Kräftiger als alles andere im Haus, damit man sie nicht mit einem Tunnel oder einer Figur verwechselt.

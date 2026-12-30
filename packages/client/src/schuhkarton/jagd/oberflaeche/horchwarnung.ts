@@ -7,16 +7,17 @@
  */
 import { drinnen, imKarton } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { amWerk, wellenankunft } from '@brauweg/schuhkarton-kern/jagd/horchen';
+import { imRohr } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import { untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { MenschSicht, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { HORCHEN, MENSCH } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { HORCHEN, MENSCH, ROHRWERTE } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import type { Echo } from './hinweis';
 
 export interface Horchlage {
   /**
    * gleich: Sie kommt, lauf noch zu Ende. jetzt: stehen bleiben. finger: abbrechen. gut: Sie ist durch und hat einen nicht gefunden.
-   * sicher: im Versteck oder in einem Gang. unten: Dort hilft nichts.
+   * sicher: im Versteck oder in einem Gang. unten: Im Tunnel hilft nichts. In den Rohren gilt dasselbe wie im Zimmer, nur ist dort auch der leiseste Schritt zu laut.
    */
   art: 'gleich' | 'jetzt' | 'finger' | 'gut' | 'sicher' | 'unten';
   /** Bewegt sich oder arbeitet gerade: So fände sie einen. */
@@ -35,17 +36,17 @@ export function horchlage({ zeit, alien, ich: { figur } }: Sicht, ich: MenschSic
   const w = alien.horcht;
   // Im Schuhkarton weiß es ohnehin, wo man ist.
   if (!w || !ich || imKarton(ich) || ich.zustand === 'zappelt' || alien.traegt?.id === ich.id) return null;
-  const unten = untenDrin(ich.y);
+  const rohr = imRohr(ich.y), unten = untenDrin(ich.y) && !rohr;
   // Im Garten sieht es ohnehin jeden: Dort hilft nur rennen.
-  if (!unten && ich.gang === null && !drinnen(ich)) return null;
-  const an = wellenankunft(w, ich), durch = an + HORCHEN.nachsicht, arbeitet = amWerk(ich.zustand), laut = arbeitet || ich.tempo > MENSCH.leise || !ich.amBoden || (figur?.hochzug ?? null) !== null;
+  if (!unten && !rohr && ich.gang === null && !drinnen(ich)) return null;
+  const an = wellenankunft(w, ich), durch = an + HORCHEN.nachsicht, arbeitet = amWerk(ich.zustand), laut = arbeitet || ich.tempo > (rohr ? ROHRWERTE.steht : MENSCH.leise) || !ich.amBoden || (figur?.hochzug ?? null) !== null;
   const lage = (art: Horchlage['art']): Horchlage => ({ art, laut: laut && (art === 'gleich' || art === 'jetzt' || art === 'finger'), welle: w.seit, um: Math.round(durch * 10) / 10 });
   if (zeit >= durch) {
     const gehoert = echos.some((e) => e.mensch === ich.id && e.um >= w.seit);
     return !gehoert && !unten && zeit >= durch + DANACH[0] && zeit < durch + DANACH[1] ? lage('gut') : null;
   }
   if (unten) return lage('unten');
-  if (ich.geheim?.verdeckt || ich.gang !== null) return lage('sicher');
+  if ((ich.geheim?.verdeckt && !rohr) || ich.gang !== null) return lage('sicher');
   if (arbeitet) return lage('finger');
   return lage(an - zeit > VORHER ? 'gleich' : 'jetzt');
 }

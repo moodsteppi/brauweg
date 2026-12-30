@@ -25,7 +25,7 @@ Ein Alien gegen einen bis fünf Menschen, also **zwei bis sechs Plätze**; vorei
 
 Wer man ist, sucht man sich im Warteraum aus: Schal, Dutts, Mütze, Regenhut, Locken oder Pinguin. Jede Figur gibt es je Raum nur einmal; spielen können alle dasselbe.
 
-Jede Zahl steht in `packages/schuhkarton-kern/src/jagd/werte.ts`, jedes Maß in `jagd/arena.ts`, `jagd/grund.ts` (Garten) und `jagd/tunnel.ts`, sonst nirgends. Die Tabellen
+Jede Zahl steht in `packages/schuhkarton-kern/src/jagd/werte.ts`, jedes Maß in `jagd/arena.ts`, `jagd/grund.ts` (Garten), `jagd/tunnel.ts` und `jagd/rohre.ts`, sonst nirgends. Die Tabellen
 hier sind zum Nachlesen; weichen sie ab, gilt der Code.
 
 ### Ziel
@@ -85,6 +85,7 @@ Wohnzimmer mit Sofa, Couchtisch, Fernseher und Sessel, Küche mit Esstisch, Stuh
   - **Über einem Loch ist kein Boden** (`DURCHGANG.loch`). Wer darauf zuläuft, läuft am Rand entlang daran vorbei (`amLochVorbei` in `bewegung.ts`), und wer im Sprung darüber herunterkommt,
     fällt hinein (`fallen`, ebenda). Hinein geht es vom Rand aus mit einem Satz, heraus landet man links daneben (`ankunft` in `arena.ts`), bei der Kellerluke genauso. Bis 30.12.2026 lief man
     über Löcher hinweg und stand nach dem Hochkommen mitten darüber in der Luft. Wer ein Loch dazustellt, lässt `jagd-loch.test.ts` laufen: Es prüft, dass daneben Platz ist und kein Krachmacher liegt.
+- **Rohre.** Durch acht runde Öffnungen in Möbeln und Wänden, in jedem Zimmer zwei, läuft man in ein Netz aus Blechrohren in den Mauern; siehe „Die Rohre“.
 - Durch die dicken Mauern führen außerdem vier **Mauselöcher**. Die Türen sind so groß wie das Alien.
 - **Schlüssel.** Im Haus stehen verschlossene Kästchen; über ihnen schwebt ein Schlüssel. Ohne alle nötigen
   Schlüssel lässt sich kein Ausgang knacken. Es sind immer zwei bis drei Kästchen mehr da als nötig.
@@ -207,6 +208,26 @@ Von der offenen Seite schaut es also hinein, über einer Fernsehbank sieht es au
 gelten unverändert, die Hand kommt in jeden Spalt, und Spuren führen hinein. Wer verdeckt ist, liest unten „In Deckung“, mit demselben Zeichen wie „Versteckt“; auch das hängt daran, wo die Hand gerade ist. Computergegner schauen auf ihrer Runde
 in jeden Spalt und in den Schrank.
 
+### Die Rohre
+
+In den Mauern und hinter den Schränken liegt **ein** Netz aus Lüftungsrohren für alle vier Zimmer (`ROHRE` und `ROHRLOECHER` in `jagd/rohre.ts`): durch die Außenwände um das Haus herum und quer durch die lange Mauer in der Mitte.
+Die Tunnel führen von der Mitte ins nächste Zimmer, die Rohre außen herum und weiter.
+
+```
+ +------Schrank------------Schuhregal-+     Öffnungen: hinten im Labyrinth im Kleiderschrank (23,6 | 1,5), Wand beim Nachttisch (8,4 | 22,4),
+ |                                    |     Außenwand vor dem Fernseher (0 | 40,5), Wand neben der Tür zur Küche (33,4 | 28,2),
+ +-----Wand--------+----Wand----------+     unterstes Fach vom Schuhregal (58 | 3,4), Wand neben der Tür zur Küche (43,4 | 22,4),
+ |                 |             Spüle|     Schrank unter der Spüle (63,6 | 25), Südwand der Küche (39,8 | 46)
+Wand             Wand     Wand--------+
+```
+
+- **Hinein und heraus läuft man**, ohne Knopf (`rohrVoraus`): Es zählt, dass man auf die Öffnung zuläuft. Wer an der Wand entlangläuft, kommt an ihr vorbei, und wer herauskommt und weiterläuft, steckt nicht gleich wieder darin.
+- **Drinnen läuft man frei**, 1,4-mal so schnell wie im Zimmer (im Tunnel doppelt), und sucht sich an jeder Abzweigung aus, wohin.
+- **Das Alien** sieht darin niemanden und kommt mit der Hand nicht hinein. **Aber Blech dröhnt:** Horcht es, findet die Welle jeden, der sich darin bewegt, auch den leisesten Schritt; wer stillsteht, ist sicher. Im Tunnel findet sie jeden.
+  Vor der Öffnung ist man wieder dran wie überall. Lauert die Hand davor, leuchtet die Öffnung von innen rot.
+- **Man ahnt den Verlauf:** Über jeder Öffnung in einer Wand geht ein Stück Leitung in die Mauer, über den beiden Türen zwischen Nord und Süd hängt sie frei, und außen läuft sie unter dem Dach ums Haus.
+- **Computergegner** nehmen Rohre als Weg, wenn es der kürzeste ist, und bleiben darin stehen, solange die Welle unterwegs ist. Müssen tun sie es nicht: zu dritt sind es im Schnitt 0,6 Durchgänge je Runde.
+
 ### Krachmacher
 
 Im Haus liegen 49 Dinge am Boden, die Töne machen (`jagd/krach.ts`). Wer darauftritt, den hört das Alien, aber nur ganz grob: Auf der Seite, aus der es
@@ -243,7 +264,7 @@ danach 1,5 s laut, eine Schallwelle fände einen also auch im Stehen.
   durchs ganze Haus, auch durch Mauern, 24 m in der Sekunde. Sie verrät, wer sich in dem Augenblick bewegt oder an etwas arbeitet, in dem sie bei ihm ankommt, und nur die
   Stelle, an der er da war: im Bild als Ringe auf dem Boden, sonst als Gesicht mit Pfeil am Rand, jeweils in seiner Farbe, 3 s lang.
   - **Dagegen hilft:** stillhalten, schleichen (bis 2,7 von 4,8 m/s), in einem Versteck stecken, im Mauseloch sein. **Unter dem Boden hilft nichts:** Dort spürt es jeden, auch wer
-    stillhält. Auch wer in der Luft ist, wird gehört.
+    stillhält. In den Rohren umgekehrt: Wer stillhält, ist sicher, aber auch Schleichen dröhnt. Auch wer in der Luft ist, wird gehört.
   - **Arbeit hört es immer** (`amWerk` in `jagd/horchen.ts`): Wer an einem Kästchen oder einem Ausgang sitzt, wird gefunden, auch wenn er gerade nichts antippt. Da hilft nur,
     abzubrechen und stillzuhalten; was schon geknackt ist, bleibt. Nach einem Streich ist man 3 s lang zu hören, auch wer danach stillhält.
     Computergegner brechen deshalb ab, kurz bevor die Welle da ist, und machen danach weiter.
@@ -276,10 +297,10 @@ danach 1,5 s laut, eine Schallwelle fände einen also auch im Stehen.
 ### Karte und Wegpunkt
 
 Damit Menschen sich in vier Zimmern zurechtfinden: Oben rechts liegt eine kleine **Karte** (Antippen macht sie groß) mit Zimmern, Kästchen, die
-noch zu sind, entdeckten Werkzeugen und Ausgängen, beide in der Farbe des Ausgangs (Fragezeichen, solange niemand in der Nähe war, rotes Kreuz, wenn vernagelt, heller Rand, wenn nichts mehr fehlt), Mitspielern, dem Schuhkarton, den Gängen im Kleiderschrank, den Stellen zum Sabotieren (Blitz) und immer den Tunneln samt ihren Löchern, jedes Netz in seiner Farbe; groß oder unter dem Boden sind sie kräftiger gezeichnet;
+noch zu sind, entdeckten Werkzeugen und Ausgängen, beide in der Farbe des Ausgangs (Fragezeichen, solange niemand in der Nähe war, rotes Kreuz, wenn vernagelt, heller Rand, wenn nichts mehr fehlt), Mitspielern, dem Schuhkarton, den Gängen im Kleiderschrank, den Stellen zum Sabotieren (Blitz) und immer den Tunneln samt ihren Löchern, jedes Netz in seiner Farbe, und den Rohren, gestrichelt in Türkis (`Rohrplan` in `Minikarte.tsx`, `ROHRFARBE`); groß oder unter dem Boden und in den Rohren sind sie kräftiger gezeichnet;
 im Garten rückt sie weg, bis die Tore darauf sind. Über der nächsten Stelle, zu der man muss, schwebt ein
 **Zeichen** mit den Metern bis zum Ziel. Es führt von Tür zu Tür zum nächsten Kästchen. Sind genug Schlüssel da, führt es zu einem Ausgang, an dem nichts mehr fehlt, sonst zu einem Werkzeug, das daliegt, sonst zu einem
-Ausgang, vor dem noch niemand stand; im Garten zum Tor, unter dem Boden zum günstigsten Loch. Wo ein Werkzeug liegt, das noch keiner gesehen hat, sagt es nicht. Es klebt am
+Ausgang, vor dem noch niemand stand; im Garten zum Tor, unter dem Boden zum günstigsten Loch, in den Rohren um die Ecken zur günstigsten Öffnung (`rohrweg`). Wo ein Werkzeug liegt, das noch keiner gesehen hat, sagt es nicht. Es klebt am
 Bildrand, wenn man woanders hinsieht. Beides verrät nichts über das Alien, und das Alien hat beides nicht.
 
 **Kleine Pfeile in der Farbe des Ausgangs** zeigen beiden Rollen, wo es hinausgeht: zu jedem Ausgang, von dem man weiß, dass er geht, etwas blasser, solange Schlüssel oder Werkzeug fehlen, pulsierend,
@@ -411,7 +432,7 @@ packages/schuhkarton-kern/src/jagd            Regeln: ohne Netz, ohne Uhr, ohne 
   sicht.ts  protokoll.ts  sichtpost.ts        was hinausgeht, was hereindarf, wie es verschickt wird
   tun.ts                                      was der große Knopf gerade tut; Regeln und Anzeige fragen beide hier
   durchgang.ts  kasten.ts  erkunden.ts        Wege und Ausgänge; Kästchen und Schlüssel; welche Ausgänge gehen und wo das Werkzeug liegt
-  grund.ts  tunnel.ts                         Garten mit Zaun, Toren und Hindernissen; Löcher, Netze und Laufen unter dem Boden
+  grund.ts  tunnel.ts  rohre.ts               Garten mit Zaun, Toren und Hindernissen; Löcher, Netze und Laufen unter dem Boden; Öffnungen und Laufen in den Rohren
   knacken.ts  knack/                          wer woran arbeitet; die sieben Knackspiele, je eine Datei
   alien-hand.ts  fangen.ts  schlag.ts          führen und Fangkreis; tragen und in den Karton; Faust, Welle und Zerstörung
   karton.ts                                   welcher Weg aus dem Schuhkarton gerade gilt
@@ -439,6 +460,8 @@ packages/client/src/schuhkarton
   jagd/modelle/wirkung.ts, welle.ts   Einschlag: Staub, Splitter, Schockwelle; die Schallwellen beim Horchen
   jagd/modelle/werkzeug.ts, schilder.ts   die sieben Werkzeuge; Fragezeichen, Fluchtschild und Werkzeugtafel an den Ausgängen
   jagd/modelle/tunnelbau.ts, gartentueren.ts   was man unter dem Boden sieht; die drei Türen, durch die das Alien hinausläuft
+  jagd/modelle/rohrbau.ts, rohrloecher.ts   die Rohre von innen; Öffnungen und Leitungen, wie man sie im Haus und von außen sieht
+  jagd/ebene.ts                   oben, Tunnel oder Rohr, und auf welcher Höhe man jemanden dafür zeichnet
   jagd/modelle/krachzeug.ts, streichzeug.ts, koerbchen.ts   Krachmacher; Schnüre und Hahn mit ihren Pfeilen; die Körbchen auf dem Sofa
   jagd/anschluss.ts               Szene, Klang und Steuerung auf einer Fläche
   jagd/Spielflaeche.tsx           dieselbe Fläche mit Anzeige und Minispiel darüber
@@ -516,6 +539,9 @@ nicht Gestaltung: Auch wer die Leitung mitliest, erfährt nichts.
 - **Der Weg aus dem Schuhkarton** ist ein Durchgang wie jeder andere (`karton: true`), nur geht er allein in eine Richtung. Ob jemand darin ist, sagt `imKarton()` aus dem Ort; einen eigenen Zustand gibt es nicht.
 - **Unter dem Boden** entscheidet allein die Höhe (`untenDrin(y)`), ob Tunnelregeln gelten; einen eigenen Zustand gibt es nicht. Hinein und hinaus geht es über
   dieselben Durchgänge der Art `brett`, der Weg dazwischen ist normales Laufen (`bewegung.ts`), nur auf den Tunnel begrenzt.
+- **Die Rohre liegen für die Regeln auf einer eigenen Ebene** 6 m unter dem Haus (`ROHREBENE`, `imRohr(y)`), der Grundriss ist genau der von Mauern und Möbeln. So steht nie jemand zugleich in der Wand und im Zimmer, und was `untenDrin` ist,
+  gilt dort auch: Hand, Faust, Licht und Spuren reichen nicht hinein. Gezeichnet werden sie auf Höhe der Dielen (`bildhoehe` in `jagd/ebene.ts`); niemand darf zwischen den beiden Ebenen gleiten. Die Durchgänge der Art `rohrloch` stehen hinten in
+  `DURCHGAENGE`, gehen nie zu und stehen nicht in `tun.ts`; losgeschickt wird man beim Laufen (`bewegung.ts`), auf dem eigenen Gerät also sofort.
 - **Greifen und schlagen sind einzelne Befehle**, `hand` führt nur. So hängt nichts daran, ob ein Finger noch liegt, und ein verlorenes Bild kostet keinen Griff.
 - Ein Tipp auf einen Schrank oder neben das Haus meint die nächste Stelle, an die die Hand kommt.
 - Wer beim Abstellen im Weg stünde, wird nie zugestellt: Das Ding landet auf dem nächsten freien Platz.
@@ -578,6 +604,8 @@ es wird keine Modelldatei geladen.
   für das Alien auf 0,9 m zusammengedrückt wie die Mauern (`NIEDRIG` in `modelle/formen.ts`) und wirft innen keinen Schatten.
 - **Unter dem Boden** (`jagd/modelle/tunnelbau.ts`) sieht man nur das eigene Netz, aufgeschnitten wie in einem Ameisenkasten; Haus und Garten werden so lange nicht
   gezeichnet. Ob ein Bildpunkt Gang oder Erde ist, rechnet der Stoff aus den Strecken des Kerns. Für das Alien gibt es die Tunnel im Bild nicht.
+- **In den Rohren** (`jagd/modelle/rohrbau.ts`) sieht man das Haus aufgeschnitten wie auf einem Bauplan: dunkle Zimmer, Mauern aus Ziegeln und darin das Blechrohr, oben offen, mit Nähten und Nieten. Es ist ein einziges Netz und ein
+  Zeichenaufruf. Jede Strecke bringt ihre ganze Rinne mit, und was in eine andere hineinragt, lässt der Stoff weg; so gehen Kreuzungen ohne Naht ineinander über. Der Kopf schaut über den Schnitt (`ROHRSCHNITT`).
 - **Der Garten** wird aus dem Haus heraus nur gezeichnet, wo ein Fenster oder eine offene Tür hinausschaut (`wechsel.garten()`).
 - **Die Schallwelle** (`jagd/modelle/welle.ts`) ist ein Zeichenaufruf, die kleine eingeschlossen. Wie weit sie ist, sagt `wellenweite()` aus dem Kern: Bild und Regel dürfen nie auseinanderlaufen.
 
@@ -593,7 +621,7 @@ die Szene von selbst auf `niedrig` (ohne Schattenkarte); ein Handy beginnt dort.
 | --- | --- | --- |
 | Serverlast und Leitung, durch das echte Gateway mit Bots | `node packages/server/dist/test/schuhkarton-rechenzeit.js [Runden] [Plätze]` | zu sechst 3,1 ms Prozessorzeit je Takt (6,3 % eines Kerns), zu viert 2,2 ms (4,4 %); 3 bis 4 kB/s je Leitung |
 | Wie oft und wie lange das Alien weg ist | `node packages/schuhkarton-kern/dist/test/jagd-weg-simulation.js [Runden] [gespielt\|niemand\|kosten]` | siehe „Pannen“ |
-| Siegquote, Bots gegen Bots, je Besetzung, mittlere Stärke | `node packages/schuhkarton-kern/dist/test/jagd-ausgleich-simulation.js 24 --ab 9001` | Menschen / unentschieden / Alien: allein 25 / 0 / 75 % (± 18), zu zweit 17 / 38 / 46 % (± 15), zu dritt 63 / 0 / 37 % (± 20), je 24 Runden; zu viert 42 / 29 / 29 % und zu fünft 63 / 0 / 37 % stammen noch von vor dem Kleiderschrank. Zu einer ungeraden Zahl gibt es kein Unentschieden. Eingestellt wird das mit `JAGD.atem` in `jagd/bots/werte.ts`. Eine Runde dauert im Schnitt 170 bis 213 s; aus dem Schuhkarton sind die Bots im Schnitt nach 8 s |
+| Siegquote, Bots gegen Bots, je Besetzung, mittlere Stärke | `node packages/schuhkarton-kern/dist/test/jagd-ausgleich-simulation.js 24 --ab 9001` | Menschen / unentschieden / Alien: allein 21 / 0 / 79 % (± 17), zu zweit 17 / 50 / 33 % (± 15), zu dritt 58 / 0 / 42 % (± 20), je 24 Runden; zu viert 42 / 29 / 29 % und zu fünft 63 / 0 / 37 % stammen noch von vor Kleiderschrank und Rohren. Zu einer ungeraden Zahl gibt es kein Unentschieden. Eingestellt wird das mit `JAGD.atem` in `jagd/bots/werte.ts`. Eine Runde dauert im Schnitt 170 bis 213 s; aus dem Schuhkarton sind die Bots im Schnitt nach 8 s |
 | Zeichenaufrufe, Dreiecke, Bilder je Sekunde | `probe.szene.messung` in der Konsole von `runde.html` | 19 bis 39 Aufrufe; 42.000 bis 106.000 Dreiecke bei `niedrig`, bis 163.000 bei `hoch` (am teuersten: als Mensch quer durchs Wohnzimmer) |
 | Lautheit der Klänge | `aussteuern()` aus `jagd/klang/probe.ts`, Aufruf steht im Kopf der Datei | Tafel in `jagd/klang/aussteuerung.ts` |
 
@@ -606,7 +634,7 @@ der gleichnamigen `.ts` oder `.tsx`.
 
 | Seite | Zeigt |
 | --- | --- |
-| `runde.html?rolle=alien&menschen=3&lage=pflicht` | eine ganze Runde zum Spielen, jeder Raum, jeder Weg, Garten (`garten`, `hindernis`, `tor`, `ausbruch`), Tunnel (`tunnel`, `tunnellang`, `loch`), Kleiderschrank (`schrank` mit `spalte=0…5`, `reihe=0…2`), jede andere Stelle (`ort` mit `x=`, `z=`, `winkel=`, die Hand bei `ax=`, `az=`; ohne Angabe hinter dem Fernseher), Schuhkarton (`karton` mit `weg=0…4` für die Art des Auswegs und `auf=` für die Sache, auf der man steht, `einwurf`), Zimmer (`wohn`, `kueche`, `schlaf`, `flur`), oben auf den Möbeln (`oben`), Horchen (`lage=horchen`), Spuren (`lage=spuren`), Ausgänge (`ausgang` mit `art=mauerloch\|…` und `stand=frage\|nichts\|gefunden\|bereit\|offen`, `hinaus`), Durchgänge in Schleife (`hindurch` mit `nr=` oder `kartonweg=0…4`, `rueck=1`), Werkzeuge (`werkzeuge`), Klettern (`klettern`, mit `zieht=1` im Takt), Krachmacher und Streiche (`krach`, `streich`, mit `nr=`), Verstecke (`versteck` mit `art=busch\|schuh\|…`, `nr=`, `quer=1`, `ruht=` Sekunden darin), Reparieren am Ort (`station`, `davor` mit `spiel=` und `dx=`, `dz=` für die Stelle der Hand; `pflicht` mit `spiel=`) und Behaltene (`raus`, `selbstraus`) als gestellte Lage, auch mit Verzug und Verlust auf der Leitung |
+| `runde.html?rolle=alien&menschen=3&lage=pflicht` | eine ganze Runde zum Spielen, jeder Raum, jeder Weg, Garten (`garten`, `hindernis`, `tor`, `ausbruch`), Tunnel (`tunnel`, `tunnellang`, `loch`), Rohre (`rohreingang` mit `nr=0…7`, `weit=`, `seite=`, `hinein=1` läuft hinein; `rohr` mit `x=`, `z=`, `winkel=`, `horcht=1`), Kleiderschrank (`schrank` mit `spalte=0…5`, `reihe=0…2`), jede andere Stelle (`ort` mit `x=`, `z=`, `winkel=`, die Hand bei `ax=`, `az=`; ohne Angabe hinter dem Fernseher), Schuhkarton (`karton` mit `weg=0…4` für die Art des Auswegs und `auf=` für die Sache, auf der man steht, `einwurf`), Zimmer (`wohn`, `kueche`, `schlaf`, `flur`), oben auf den Möbeln (`oben`), Horchen (`lage=horchen`), Spuren (`lage=spuren`), Ausgänge (`ausgang` mit `art=mauerloch\|…` und `stand=frage\|nichts\|gefunden\|bereit\|offen`, `hinaus`), Durchgänge in Schleife (`hindurch` mit `nr=` oder `kartonweg=0…4`, `rueck=1`), Werkzeuge (`werkzeuge`), Klettern (`klettern`, mit `zieht=1` im Takt), Krachmacher und Streiche (`krach`, `streich`, mit `nr=`), Verstecke (`versteck` mit `art=busch\|schuh\|…`, `nr=`, `quer=1`, `ruht=` Sekunden darin), Reparieren am Ort (`station`, `davor` mit `spiel=` und `dx=`, `dz=` für die Stelle der Hand; `pflicht` mit `spiel=`) und Behaltene (`raus`, `selbstraus`) als gestellte Lage, auch mit Verzug und Verlust auf der Leitung |
 | `minispiele.html?spiel=socken` | die zwölf Minispiele des Alien mit Zeit und Fehlern; `ab=geht\|weg`, `anpfiff=1` |
 | `knacken.html` | die Knackspiele der Menschen, einzeln oder alle nebeneinander |
 | `spiel.html?bild=anleitung` | Anleitung, Übung, Warteraum und Ergebnis mit festem Inhalt; `bild=ergebnis&menschen=4&frei=2` für unentschieden, `zeit=1` für abgelaufene Zeit, `bild=warteraum&menschen=5` zu sechst, `bild=uebung&rolle=alien&schritt=4` für eine Aufgabe der Übung |

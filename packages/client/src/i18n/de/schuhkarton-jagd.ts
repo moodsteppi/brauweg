@@ -83,6 +83,7 @@ export default {
   'schuhkarton.jagd.hinweis.kommt': 'Es kommt wieder! Versteck dich!',
   'schuhkarton.jagd.hinweis.geworfen': 'Umgeworfen! Gleich geht’s weiter.',
   'schuhkarton.jagd.hinweis.unten': 'Hier unten bist du doppelt so schnell. Such dir ein anderes Loch!',
+  'schuhkarton.jagd.hinweis.rohr': 'Im Rohr sieht es dich nicht. Aber Blech dröhnt: Horcht es, bleib stehen!',
   'schuhkarton.jagd.hinweis.garten': 'Du bist im Garten! Renn zum Tor!',
   'schuhkarton.jagd.hinweis.hinauf': 'Das ist oben! Lauf gegen Tischbein oder Möbel, dann kletterst du.',
   'schuhkarton.jagd.patzer.frueh': 'Zu früh!',

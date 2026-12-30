@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ankunft, DINGE, DURCHGAENGE, FEST, INNEN, LOCHHOEHE, MAUER, MAUERN, MAUSELOECHER, MOEBEL, OBERLICHT, STARTPLAETZE, TIEFE, TUEREN, PAPPE, dingBeine, dingFlaeche, festmacher, gangDauer, imKarton, liegtUeber, platzFuerDing, raumBei, unterkante } from '../src/jagd/arena.js';
 import { Eingabepuffer, beginneGang, lauffigurVon, menschSchritt, neueLauffigur } from '../src/jagd/bewegung.js';
+import { ROHREBENE, imRohr } from '../src/jagd/rohre.js';
 import type { Eingabe, Lauffigur } from '../src/jagd/typen.js';
 import { DT, KANTE, MENSCH } from '../src/jagd/werte.js';
 import { zufallAus } from '../src/zufall.js';
@@ -117,7 +118,7 @@ test('jeder Durchgang führt in seiner Zeit ans andere Ende, und unterwegs ände
     assert.ok(d.art !== 'gitter' || taten.has('quetscht'));
     assert.equal(taten.has('klettert'), ['oberlicht', 'leiter', 'seil'].includes(d.art), d.art);
     assert.ok(Math.hypot(s.f.x - aus.x, s.f.y - aus.y, s.f.z - aus.z) < 1e-9 && s.f.amBoden);
-    assert.ok(gipfel(s.verlauf) < (d.art === 'oberlicht' ? OBERLICHT + 0.5 : d.a.y + (d.art === 'seil' || d.art === 'leiter' ? PAPPE.hoehe + 0.8 : 3)) && Math.min(...s.verlauf.map((v) => v.y)) >= -TIEFE);
+    assert.ok(gipfel(s.verlauf) < (d.art === 'oberlicht' ? OBERLICHT + 0.5 : d.a.y + (d.art === 'seil' || d.art === 'leiter' ? PAPPE.hoehe + 0.8 : 3)) && Math.min(...s.verlauf.map((v) => v.y)) >= (d.art === 'rohrloch' ? ROHREBENE : -TIEFE));
   }
 });
 
@@ -151,7 +152,7 @@ test('kreuz und quer durchs Haus: 60.000 Eingaben, nie in einer Wand, nie auf ei
   assert.ok(hoehen.has(0) && hoehen.has(1.4) && hoehen.has(1.2), 'der Zufall kam nicht herum');
 });
 
-test('über die Pappe des Schuhkartons springt und klettert niemand, von Zimmer zu Zimmer geht es nur durch Türen und Mauselöcher: Hinüber kommt niemand', () => {
+test('über die Pappe des Schuhkartons springt und klettert niemand, von Zimmer zu Zimmer geht es nur durch Türen, Mauselöcher und Rohre: Hinüber kommt niemand', () => {
   // Zufällig gegen die Wände, von beiden Seiten. Wer die Seite wechselt, tut es in einer Öffnung.
   const in_ = (o: { achse: 'x' | 'z'; bei: number; von: number; bis: number }, f: Lauffigur): boolean => {
     const [quer, laengs] = o.achse === 'x' ? [f.x, f.z] : [f.z, f.x];
@@ -163,7 +164,7 @@ test('über die Pappe des Schuhkartons springt und klettert niemand, von Zimmer 
     let vorher: Lauffigur | null = null;
     zufallsweg(200 + nr, neueLauffigur(start), 10_000, (f) => {
       if (vorher) assert.equal(imKarton(vorher), imKarton(f), `${f.x} ${f.y} ${f.z}`);
-      if (vorher && raumBei(vorher.x, vorher.z) !== raumBei(f.x, f.z)) { gewechselt++; assert.ok(durchs.some((o) => in_(o, f)), `${f.x} ${f.y} ${f.z}`); }
+      if (vorher && !imRohr(vorher.y) && !imRohr(f.y) && raumBei(vorher.x, vorher.z) !== raumBei(f.x, f.z)) { gewechselt++; assert.ok(durchs.some((o) => in_(o, f)), `${f.x} ${f.y} ${f.z}`); }
       vorher = f;
     });
   }

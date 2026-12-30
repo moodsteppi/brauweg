@@ -1,5 +1,6 @@
 import { ABLAGEN, DURCHGAENGE, KAESTEN, KARTONSACHEN, KARTONWEGE, LEITER, STARTPLAETZE, STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { GARTENTORE } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { ROHREBENE, ROHRLOECHER, rohrDavor, rohrDrin } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import { LOECHER, TIEFE } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { Punkt3, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { describe, expect, it } from 'vitest';
@@ -97,6 +98,12 @@ describe('Der eine Hinweis', () => {
     const { satz } = verlauf('mensch', frischeSicht('mensch'));
     satz(1); satz(10, (s) => stelle(s, FREI)); satz(60, (s) => insKarton(s, 0));
     expect(satz(80, (s) => stelle(s, { ...KARTONWEGE[0]!.b, y: -TIEFE }))).toBe('unten');
+  });
+  it('zum ersten Mal in einem Rohr steht da, was dort gilt, auch in der Außenwand und auch für den, der die Tunnel schon kennt', () => {
+    const { satz } = verlauf('mensch', frischeSicht('mensch'));
+    satz(1); satz(10, (s) => stelle(s, FREI)); satz(60, (s) => stelle(s, { x: 14, y: -TIEFE, z: 17 })); satz(75, (s) => stelle(s, FREI));
+    expect(satz(90, (s) => stelle(s, { x: -0.6, y: ROHREBENE, z: 12 }))).toBe('rohr'); expect(satz(90 + KURZ.unten)).toBeUndefined();
+    satz(100, (s) => stelle(s, FREI)); expect(satz(110, (s) => stelle(s, { x: 14, y: ROHREBENE, z: 23 }))).toBeUndefined();
   });
   it('kommt die Hand, wenn ein Loch gleich daneben ist, sagt er es einmal; wer schon einmal unten war, kennt die Löcher', () => {
     const l = LOECHER[4]!, amLoch = (s: Sicht): void => { stelle(s, { x: l.x - 2, y: 0, z: l.z }); Object.assign(s.alien.hand, { x: l.x - 8, z: l.z }); }, weg = (s: Sicht): void => { s.alien.hand.x = 60; };
@@ -417,6 +424,18 @@ describe('Unter der Erde und im Garten', () => {
       expect(ziel!.unten).toBe(true); expect(versteckt).toBe(false);
       expect(LOECHER.filter((n) => n.netz === l.netz).map(({ x, z }) => ({ x, z }))).toContainEqual(ziel!.weg[0]);
     }
+  });
+  it('im Rohr führt der Wegpunkt um die Ecken zu einer Öffnung und von dort weiter; „Versteckt“ steht dort, solange man stillsteht', () => {
+    const s = frischeSicht('mensch');
+    for (const [nr, l] of ROHRLOECHER.entries()) {
+      stelle(s, { ...rohrDrin(l), y: ROHREBENE }); Object.assign(ich(s), { geheim: { verdeckt: true, gedeckt: false }, tempo: 0 });
+      const { ziel, versteckt } = lage(s).mensch!, heraus = ziel!.weg.find((p) => ROHRLOECHER.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < 0.01));
+      expect([ziel!.unten, versteckt], `Öffnung ${nr}`).toEqual([true, true]); expect(heraus, `Öffnung ${nr}`).toBeDefined();
+      ich(s).tempo = 4; expect(lage(s).mensch!.versteckt, `Öffnung ${nr}`).toBe(false);
+    }
+    // Mitten in einer Wand ohne Öffnung: erst zur nächsten Ecke, nicht quer durch die Zimmer.
+    stelle(s, { x: 68.6, y: ROHREBENE, z: 12 });
+    const erste = lage(s).mensch!.ziel!.weg[0]!; expect(erste.x).toBeCloseTo(68.6); expect(rohrDavor(ROHRLOECHER[0]!)).not.toEqual(erste);
   });
   it('zu jedem Ausgang, von dem man weiß, zeigt ein Pfeil, blass, bis Schlüssel und Werkzeug da sind; das Alien kennt alle drei von Anfang an', () => {
     expect(lage(draussen()).auswege).toEqual([]);

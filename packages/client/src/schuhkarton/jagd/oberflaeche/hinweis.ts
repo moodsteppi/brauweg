@@ -8,6 +8,7 @@
 import { DURCHGAENGE, drinnen, imKarton } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { kartonweg } from '@brauweg/schuhkarton-kern/jagd/karton';
 import { alleSchluessel, ausgangZu, istVersorgt, streicheAus, vorDurchgang, vorPanne, werkzeugFuer } from '@brauweg/schuhkarton-kern/jagd/tun';
+import { imRohr } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import { LOECHER, untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { Ausgangfarbe, DurchgangSicht, MenschId, MenschSicht, PflichtStufe, Phase, Punkt, Sicht, SpielArt, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { STOERT, WURF } from '@brauweg/schuhkarton-kern/jagd/werte';
@@ -50,6 +51,8 @@ export interface Seit {
   lochSeit: number | null;
   /** Seit wann man zum ersten Mal unter dem Boden und seit wann man im Garten ist. */
   untenSeit: number | null;
+  /** Dasselbe für die Rohre. */
+  rohrSeit: number | null;
   gartenSeit: number | null;
   /** Seit wann man an einer Hecke hängt, und so oft war das schon. */
   klettertSeit: number | null;
@@ -121,8 +124,9 @@ export function merke(vorher: Seit | null, sicht: Sicht): Seit {
     rausSeit: f && !imKasten && (alt?.kartonSeit ?? null) !== null ? zeit : alt?.rausSeit ?? null,
     kreisSeit: alt?.kreisSeit ?? ((f ? alien.greift && !imKasten && weit(f, alien.hand) < KREIS_NAH : ich.rolle === 'alien' && alien.geste === 'fehlgriff') ? zeit : null),
     lochSeit: alt?.lochSeit ?? (f && !imKasten && alien.pflicht === null && (alt?.untenSeit ?? null) === null && !untenDrin(f.y) && weit(f, alien.hand) < HAND_NAH && LOECHER.some((l) => weit(f, l) < LOCH_NAH) ? zeit : null),
-    untenSeit: alt?.untenSeit ?? (f && untenDrin(f.y) ? zeit : null),
-    gartenSeit: f && f.gang === null && !drinnen(f) ? alt?.gartenSeit ?? zeit : null,
+    untenSeit: alt?.untenSeit ?? (f && untenDrin(f.y) && !imRohr(f.y) ? zeit : null),
+    rohrSeit: alt?.rohrSeit ?? (f && imRohr(f.y) ? zeit : null),
+    gartenSeit: f && f.gang === null && !untenDrin(f.y) && !drinnen(f) ? alt?.gartenSeit ?? zeit : null,
     klettertSeit: klettert ? alt?.klettertSeit ?? zeit : null,
     kletterungen: (alt?.kletterungen ?? 0) + (klettert && (alt?.klettertSeit ?? null) === null ? 1 : 0),
     faustPause: alien.eigen?.schlagPause ? Math.max(alt?.faustPause ?? 0, alien.eigen.schlagPause) : 0,
@@ -219,6 +223,7 @@ export function hinweisMensch(sicht: Sicht, ich: MenschSicht | null, tat: Tat | 
   const fund = !tat.laeuft && frisch(zeit, seit.fund?.um ?? null, KURZ.fund) ? fundsatz(sicht, seit) : null;
   if (fund) return fund;
   if (!tat.laeuft && frisch(zeit, seit.schluesselSeit, KURZ.ziel)) return { text: schluesselsatz(sicht), ton: 'wichtig' };
+  if (imRohr(ich.y)) return frisch(zeit, seit.rohrSeit, KURZ.unten) ? ruhig('rohr') : null;
   if (untenDrin(ich.y)) return frisch(zeit, seit.untenSeit, KURZ.unten) ? ruhig('unten') : null;
   const panne = alien.pannen.find((p) => frisch(zeit, p.seit, KURZ.panne));
   if (panne && !alien.pflicht) return { text: `panne.${panne.spiel}`, ton: 'ruhig', spiel: panne.spiel };

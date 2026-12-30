@@ -80,6 +80,7 @@ export default {
   'schuhkarton.jagd.hinweis.kommt': 'It’s coming back! Hide!',
   'schuhkarton.jagd.hinweis.geworfen': 'Knocked over! Just a moment.',
   'schuhkarton.jagd.hinweis.unten': 'You are twice as fast down here. Pick another hole!',
+  'schuhkarton.jagd.hinweis.rohr': 'It cannot see you in the pipe. But metal rings: when it listens, stand still!',
   'schuhkarton.jagd.hinweis.garten': 'You’re in the garden! Run to the gate!',
   'schuhkarton.jagd.hinweis.hinauf': 'That’s up high! Run into a table leg or the furniture to climb.',
   'schuhkarton.jagd.patzer.frueh': 'Too early!',
