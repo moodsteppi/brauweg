@@ -114,18 +114,38 @@ describe('Das Alien repariert', () => {
     expect(runde.welt.alien.pflicht).toMatchObject({ stufe: 'geht', spiel: 'socken' });
   });
 
-  it('öffnet das Minispiel mit der Reparatur und räumt es danach weg', () => {
+  const zu = (): boolean => document.querySelector('.skm')!.hasAttribute('data-zu'), ankunft = (wo: { x: number; y: number } | null): void => act(() => { jagd.start.mock.calls[0]![0].beiAnkunft(wo); });
+
+  it('öffnet das Minispiel, sobald die Kamera davorsteht, genau dort, und räumt es danach weg', () => {
     zeige('alien');
     expect(buehne()).toBeNull();
-    act(() => { repariere(); while (runde.welt.alien.pflicht?.stufe !== 'weg') runde.schritt(); });
+    act(() => { repariere(); });
+    weiter();
+    expect(zu()).toBe(true);
+    ankunft({ x: 0.5, y: 0.47 });
+    expect([zu(), document.querySelector<HTMLElement>('.skm-karte')!.style.getPropertyValue('--skm-y')]).toEqual([false, '47%']);
+    act(() => { while (runde.welt.alien.pflicht?.stufe !== 'weg') runde.schritt(); });
     weiter();
     expect(buehne()).not.toBeNull();
+    // Beim Umdrehen fliegt sie wieder fort. Die Karte geht dann zu und nicht verloren.
+    act(() => { while (runde.welt.alien.pflicht?.stufe !== 'kommt') runde.schritt(); });
+    weiter(); ankunft(null);
+    expect(zu()).toBe(false);
     act(() => { while (runde.welt.alien.pflicht) runde.schritt(); });
     weiter();
     expect(buehne()).toBeNull();
     // Beim Verlassen hört die Spielfläche auf zuzuhören.
     cleanup();
     expect(ablauf.beiSicht).toBeNull();
+  });
+
+  it('ohne Grafikkarte fliegt nichts: Dann ist die Karte gleich da', () => {
+    jagd.start.mockImplementation(() => { throw new Error('kein WebGL'); });
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    zeige('alien');
+    act(() => { repariere(); });
+    weiter();
+    expect(zu()).toBe(false);
   });
 
   it('zeigt dem Menschen nie ein Minispiel', () => {

@@ -6,7 +6,6 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 
-import { STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import type { Aktion, AlienSicht, EreignisSicht, PflichtSicht, Rolle } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { t } from '../../i18n';
@@ -39,6 +38,8 @@ export interface SpielflaecheProps {
 export function Spielflaeche({ rolle, verbunden, ablauf, tu, onVerlassen, uebung, onSzene }: SpielflaecheProps): ReactNode {
   const flaeche = useRef<HTMLDivElement>(null), szene = useRef<Szene | null>(null);
   const [guete, setGuete] = useState<Guete>(ersteGuete), [ohneBild, setOhneBild] = useState(false);
+  /** Dort im Bild ist das Kaputte, sobald die Kamera des Alien davorsteht. Vorher gibt es noch keine Karte. */
+  const [davor, setDavor] = useState<{ x: number; y: number } | null>(null);
   /** Die Güte wechselt innerhalb der laufenden Jagd. Hinge der Aufbau an ihr, risse er dabei die ganze Szene ab. */
   const aktuell = useRef(guete);
   const gehoert = useRef<Gehoert>(STILLE);
@@ -65,12 +66,13 @@ export function Spielflaeche({ rolle, verbunden, ablauf, tu, onVerlassen, uebung
           if (e.art === 'laerm') gehoert.current = { ...gehoert.current, laerm: [...gehoert.current.laerm, { um, richtung: e.richtung }] };
           if (e.art === 'krach' && e.mensch === ablauf.sicht?.ich.mensch) gehoert.current = { ...gehoert.current, krach: [...gehoert.current.krach, um] };
         },
+        beiAnkunft: setDavor,
         zuLangsam: merkeNiedrig,
         beiWechsel: (s) => { szene.current = s; onSzene?.(s); aktuell.current = 'niedrig'; setGuete('niedrig'); },
       });
       szene.current = jagd.szene;
       onSzene?.(jagd.szene);
-      return () => { szene.current = null; onSzene?.(null); jagd.entsorgen(); };
+      return () => { szene.current = null; onSzene?.(null); setDavor(null); jagd.entsorgen(); };
     } catch (fehler) {
       // Ohne WebGL gibt es kein Bild; ein leerer Bildschirm ohne Erklärung wäre schlimmer.
       console.error('Schuhkarton: Szene', fehler);
@@ -133,8 +135,8 @@ export function Spielflaeche({ rolle, verbunden, ablauf, tu, onVerlassen, uebung
         onGreifen={() => ablauf.greifeHier()} onSchlag={() => ablauf.schlage()} onHorchen={() => ablauf.horche()} onReparieren={(spiel) => ablauf.repariere(spiel)}
         onUebersicht={(an) => { if (szene.current) szene.current.kameraAlien.uebersicht = an; }} onVerlassen={onVerlassen} uebung={uebung} />
       {stelle && <Knackspiel stelle={stelle} zeit={zeit} schicke={(zug) => ablauf.knackzug(zug)} onWeg={laufeWeg} onAbbrechen={() => ablauf.lasse()} horcht={horcht} />}
-      {/* Vor dem Anpfiff steht das Alien nirgends davor: Dann geht die Karte in der Mitte auf. */}
-      {aufgabe && <Minispiel {...aufgabe} von={aufgabe.pannen.some((p) => p.spiel === aufgabe.pflicht.spiel) ? szene.current?.imBild({ ...STATIONEN[aufgabe.pflicht.spiel], y: 3 }) ?? null : null} tu={tu} />}
+      {/* Ohne Bild fliegt auch nichts: Dann ist die Karte gleich da. */}
+      {aufgabe && <Minispiel {...aufgabe} von={davor} fliegt={davor === null && !ohneBild} tu={tu} />}
     </div>
   );
 }

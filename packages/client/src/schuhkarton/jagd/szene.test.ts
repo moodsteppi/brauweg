@@ -2,10 +2,10 @@
 import type { Material, Mesh, Object3D, PerspectiveCamera, Vector2, Vector4 } from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { DINGE, INNEN, STARTPLAETZE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DINGE, INNEN, STARTPLAETZE, STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import type { AlienSicht, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { ALIEN, DT, lichtWeite } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { ALIEN, DT, lichtWeite, WEG } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 interface Uniformen { uFreiFigur: { value: Vector4 }; uFreiHand: { value: Vector4 }; uFreiNah: { value: Vector2 }; uFreiLicht: { value: Vector4 } }
 
@@ -47,10 +47,12 @@ class Zeichner {
 }
 vi.mock('three', async (echt) => ({ ...(await echt<typeof import('three')>()), WebGLRenderer: vi.fn(function () { return new Zeichner(); }) }));
 
+import { flugziel } from './anflug';
+import type { Kameralage } from './kamera';
 import { Jagdvorrat } from './modelle/vorrat';
 import type { Ringbild, Ringe } from './modelle/wirkung';
 import { Spielablauf } from './spielablauf';
-import { Szene } from './szene';
+import { Szene, type SzeneVorgabe } from './szene';
 
 const IM_KARTON = STARTPLAETZE[0]!;
 const offen: Szene[] = [];
@@ -67,17 +69,17 @@ const halter = (): HTMLElement => {
   h.getBoundingClientRect = () => ({ left: 0, top: 0, width: 844, height: 390 }) as DOMRect;
   return h;
 };
-function buehne(rolle: 'alien' | 'mensch', aendere: (s: Sicht) => void = () => undefined) {
+function buehne(rolle: 'alien' | 'mensch', aendere: (s: Sicht) => void = () => undefined, beiAnkunft?: SzeneVorgabe['beiAnkunft']) {
   const sitz = rolle === 'alien' ? 0 : 1, r = new Runde({ startwert: 7, sitze: [{ rolle: 'alien', name: 'A', bot: false }, { rolle: 'mensch', name: 'M', bot: false }] });
   // Am Anfang ist das Alien fort, und sein Bild steht. Hier geht es um das Bild, wenn es da ist.
   while (r.welt.alien.pflicht) r.schritt();
   const ablauf = new Spielablauf((a) => { r.handeln(sitz, a); });
   let zeit = 1000;
   vi.spyOn(performance, 'now').mockImplementation(() => zeit);
-  const alt = new Szene({ halter: halter(), guete: 'niedrig', rolle, ablauf });
+  const alt = new Szene({ halter: halter(), guete: 'niedrig', rolle, ablauf, beiAnkunft });
   offen.push(alt);
   return {
-    ablauf, alt,
+    r, ablauf, alt,
     /** Ein Takt vom Server und ein Bild der Szene, mit `jeTakt` mehrere bis zum nächsten. `danach` sieht jedes einzelne. */
     bild(szene: Szene, n = 1, jeTakt = 1, danach: () => void = () => undefined): void {
       for (let i = 0; i < n; i++) {
@@ -93,7 +95,7 @@ function buehne(rolle: 'alien' | 'mensch', aendere: (s: Sicht) => void = () => u
       }
     },
     neu(): Szene {
-      const s = new Szene({ halter: halter(), guete: 'niedrig', rolle, ablauf, abloesung: { von: alt, vorrat: new Jagdvorrat('niedrig').alles() } });
+      const s = new Szene({ halter: halter(), guete: 'niedrig', rolle, ablauf, beiAnkunft, abloesung: { von: alt, vorrat: new Jagdvorrat('niedrig').alles() } });
       offen.push(s);
       return s;
     },
@@ -187,6 +189,73 @@ describe('Das Licht um die Hand', () => {
     const b = buehne('mensch');
     b.bild(b.alt, 10);
     expect(licht()[3]).toBe(0);
+  });
+});
+
+describe('Der Flug zum Kaputten', () => {
+  const JE_TAKT = 3;
+  /** Die Hand schwebt vor dem Kabel, und es ist kaputt. */
+  function davor(rolle: 'alien' | 'mensch') {
+    const gemeldet: ({ x: number; y: number } | null)[] = [], b = buehne(rolle, undefined, (wo) => gemeldet.push(wo)), { alien } = b.r.welt, ort = { x: STATIONEN.kabel.x - 2, z: STATIONEN.kabel.z + 1.5 };
+    Object.assign(alien.hand, ort); Object.assign(alien.handZiel, ort);
+    alien.pannen = [{ spiel: 'kabel', seit: b.r.welt.zeit }];
+    b.ablauf.loslassen();
+    b.bild(b.alt, 60);
+    const lage = (): Kameralage => (b.alt as unknown as { lage: Kameralage }).lage;
+    /** Spielt so viele Sekunden und merkt sich, wie weit die Kamera in einem Bild höchstens kam, gemessen an ihrer Entfernung zum Ziel. */
+    const lauf = (s: number, szene = b.alt): number => {
+      let sprung = 0, vorher = lage();
+      b.bild(szene, Math.round(s / DT), JE_TAKT, () => {
+        const l = (szene as unknown as { lage: Kameralage }).lage, z = flugziel('kabel'), a = vorher.ort;
+        sprung = Math.max(sprung, Math.hypot(l.ort.x - a.x, l.ort.y - a.y, l.ort.z - a.z) / Math.hypot(z.x - a.x, z.y - a.y, z.z - a.z));
+        vorher = l;
+      });
+      return sprung;
+    };
+    return { b, gemeldet, lage, lauf, repariere: (): boolean => b.r.handeln(0, { art: 'reparieren', spiel: 'kabel' }) };
+  }
+
+  it('kein Bild springt, weder hin noch zurück; angekommen meldet sie einmal, wo es im Bild ist, und beim Losfliegen, dass sie fort ist', () => {
+    const { b, gemeldet, lage, lauf, repariere } = davor('alien'), vorher = lage();
+    expect(repariere()).toBe(true);
+    expect(lauf(WEG.dauer.geht)).toBeLessThan(0.15);
+    expect(gemeldet).toHaveLength(1);
+    expect(gemeldet[0]!.x).toBeCloseTo(0.5, 2); expect(gemeldet[0]!.y).toBeCloseTo(0.5, 2);
+    expect(Math.hypot(lage().ort.x - vorher.ort.x, lage().ort.y - vorher.ort.y, lage().ort.z - vorher.ort.z)).toBeGreaterThan(5);
+    // Beim Spielen steht alles still.
+    expect(lauf(WEG.aufhoeren + 0.2)).toBe(0);
+    expect(b.r.handeln(0, { art: 'aufhoeren' })).toBe(true);
+    expect(lauf(WEG.dauer.kommt + 0.5)).toBeLessThan(0.15);
+    expect(gemeldet.slice(1)).toEqual([null]);
+    expect(b.r.welt.alien.pflicht).toBeNull();
+    // Wieder über der Hand, die jetzt vor dem Kabel ist.
+    expect(lage().ort.y).toBeCloseTo(vorher.ort.y, 1);
+  });
+  it('unterwegs führt der Finger keine Hand und greift nichts', () => {
+    const { b, lauf, repariere } = davor('alien'), fuehre = vi.spyOn(b.ablauf, 'fuehre'), greife = vi.spyOn(b.ablauf, 'greife');
+    repariere(); lauf(0.5);
+    fuehre.mockClear();
+    b.alt.zeige({ x: 400, y: 200 } as never); b.alt.greifeBei({ x: 400, y: 200 } as never); lauf(0.2);
+    expect([fuehre.mock.calls.length, greife.mock.calls.length]).toEqual([0, 0]);
+  });
+  it('wechselt mitten im Flug die Güte, fliegt das neue Bild dort weiter', () => {
+    const { b, gemeldet, lage, lauf, repariere } = davor('alien');
+    repariere(); lauf(0.6);
+    const neu = b.neu(), alt = lage();
+    for (const _ of neu.waermeVor());
+    neu.uebernimm(b.alt);
+    const l = (neu as unknown as { lage: Kameralage }).lage;
+    expect(Math.hypot(l.ort.x - alt.ort.x, l.ort.y - alt.ort.y, l.ort.z - alt.ort.z)).toBeLessThan(4);
+    expect(lauf(0.8, neu)).toBeLessThan(0.15);
+    // Und meldet die Ankunft, sonst ginge die Karte nie auf.
+    expect(gemeldet).toHaveLength(1);
+  });
+  it('ein Mensch merkt nichts davon', () => {
+    const { b, gemeldet, repariere, lauf } = davor('mensch');
+    expect(repariere()).toBe(true);
+    lauf(WEG.dauer.geht + 0.5);
+    expect(gemeldet).toEqual([]);
+    expect((b.alt as unknown as { flug: { vor: unknown } }).flug.vor).toBeNull();
   });
 });
 

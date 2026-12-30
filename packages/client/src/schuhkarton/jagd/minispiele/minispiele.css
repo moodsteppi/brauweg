@@ -11,12 +11,15 @@
 }
 /* Die Kerbe liegt schon außerhalb der Karte. */
 .skm-innen { position: absolute; inset: 0; --links: 4px; --rechts: 4px; --oben: 7px; --unten: 4px; }
-.skm[data-stufe='geht'] .skm-schleier { animation: skm-blende 0.35s linear var(--skm-seit) both; }
-.skm[data-stufe='geht'] .skm-karte { animation: skm-aufgehen 0.45s cubic-bezier(0.25, 1.25, 0.45, 1) calc(var(--skm-seit) + 0.12s) both; }
-/* Erst sieht man, dass es geschafft ist, dann geht sie zu. Das endet mit der Stufe (1,5 s). */
+/* Die Kamera fliegt noch (anflug.ts): Das Haus ist hell, und von der Karte ist nichts da. Beides beginnt erst, wenn sie vor dem Kaputten steht, auch mitten im Spiel. */
+.skm[data-zu] { visibility: hidden; pointer-events: none; }
+.skm[data-zu] .skm-karte, .skm[data-zu] .skm-schleier { animation: none; }
+.skm-schleier { animation: skm-blende 0.35s linear var(--skm-ab, 0s) both; }
+.skm-karte { animation: skm-aufgehen 0.4s cubic-bezier(0.25, 1.15, 0.45, 1) var(--skm-ab, 0s) both; }
+/* Erst sieht man, dass es geschafft ist, dann geht sie zu. Ist sie zu (1 s, FLUG.zurueckAb), fliegt die Kamera zurück. */
 .skm[data-stufe='kommt'] { pointer-events: none; }
-.skm[data-stufe='kommt'] .skm-karte { animation: skm-aufgehen 0.35s cubic-bezier(0.5, 0, 0.8, 0.4) calc(var(--skm-seit) + 0.75s) both reverse; }
-.skm[data-stufe='kommt'] .skm-schleier { animation: skm-blende 0.45s linear calc(var(--skm-seit) + 1s) both reverse; }
+.skm[data-stufe='kommt'] .skm-karte { animation: skm-zugehen 0.32s cubic-bezier(0.5, 0, 0.8, 0.4) calc(var(--skm-seit) + 0.7s) both; }
+.skm[data-stufe='kommt'] .skm-schleier { animation: skm-ausblenden 0.32s linear calc(var(--skm-seit) + 0.7s) both; }
 /* Weggehen: quer in der Ecke neben dem Feld, hochkant darunter. Kommt erst, wenn die Regeln es erlauben (1,5 s). */
 .sk .skm-weg, .sk .skm-weg:hover {
   position: absolute; right: 7px; top: 7px; z-index: 2; box-sizing: border-box; display: grid; place-items: center; width: 42px; height: 42px; min-height: 0; padding: 0; border: 3px solid var(--tinte); border-radius: 50%; background: var(--creme); color: var(--tinte);
@@ -54,7 +57,10 @@
 .skm-zeit i { display: block; height: 100%; background: var(--blaugrau); transform-origin: left; }
 .skm-zeit i[data-laeuft] { animation: skm-ablauf 16s linear var(--skm-seit) both; }
 .skm-zeit i[data-steht] { animation-play-state: paused; }
+/* Der Ruf, wenn etwas danebenging (oberflaeche/Patzer.tsx): unter dem Satz. Er vergeht mit der Sperre nach dem Fehler; so lange gibt es nichts zu tun, was er verdecken könnte. */
+.skm .skj-patzer { bottom: auto; top: calc(var(--oben) + 58px); z-index: 3; padding: 5px 20px 7px; font-size: clamp(30px, 9vmin, 52px); line-height: 1.1; }
 @media (min-height: 620px) and (min-width: 1000px) {
+  .skm .skj-patzer { top: calc(var(--oben) + 104px); }
   .sk .skm-kopf { top: calc(var(--oben) + 18px); min-height: 62px; padding: 6px 28px 16px; gap: 22px; border-radius: 20px; }
   .sk .skm-kopf p { font-size: 30px; }
   .skm-kopf small { font-size: 18px; }
@@ -66,6 +72,7 @@
 @media (orientation: portrait) and (max-width: 600px) {
   .sk .skm-kopf { flex-direction: column; gap: 6px; padding: 8px 20px 16px; text-align: center; }
   .sk .skm-kopf p { font-size: min(20px, 5.4vw); }
+  .skm .skj-patzer { top: calc(var(--oben) + 96px); }
 }
 
 /* ------------------------------------------------ Gut und falsch */
@@ -136,6 +143,8 @@
 @keyframes skm-ablauf { 0% { transform: scaleX(1); } 70% { background: var(--blaugrau); } 78% { background: var(--terrakotta); } 100% { transform: scaleX(0); background: var(--terrakotta); } }
 @keyframes skm-blende { from { opacity: 0; } to { opacity: 1; } }
 @keyframes skm-aufgehen { from { transform: scale(0.05); opacity: 0; } 30% { opacity: 1; } to { transform: scale(1); opacity: 1; } }
+@keyframes skm-zugehen { 70% { opacity: 1; } to { transform: scale(0.05); opacity: 0; } }
+@keyframes skm-ausblenden { to { opacity: 0; } }
 @keyframes skm-darf { from { visibility: hidden; opacity: 0; } to { visibility: visible; opacity: 1; } }
 @keyframes skm-hupf { 40% { transform: scale(1.18) rotate(-2deg); } }
 @keyframes skm-punkt { from { transform: scale(0.2); } }
@@ -171,8 +180,8 @@
 
 /* Weniger Bewegung: überblenden statt aufgehen, Farbe statt Rütteln. Das Vormachen bleibt, denn es erklärt. */
 @media (prefers-reduced-motion: reduce) {
-  .skm[data-stufe='geht'] .skm-karte { animation: skm-blende 0.4s linear calc(var(--skm-seit) + 0.12s) both; }
-  .skm[data-stufe='kommt'] .skm-karte { animation: skm-blende 0.4s linear calc(var(--skm-seit) + 0.75s) both reverse; }
+  .skm-karte { animation: skm-blende 0.4s linear var(--skm-ab, 0s) both; }
+  .skm[data-stufe='kommt'] .skm-karte { animation: skm-ausblenden 0.32s linear calc(var(--skm-seit) + 0.7s) both; }
   .skm-ruettel[data-fehler], .skm-weht, .skm-nein, .skm-lampe, .skm-lampe[data-stoss], .skm-aua, .skm-pfiff, .skm-flamme path, .skm-schaum, .skm-blasen > g, .skm-dampf, .skm-kopf[data-fertig] p,
   .skm-wink, .skm-fliesst, .skm-kreisel, .skm-tropft path, .skm-rutscht-nach, .skm-zuckt, .skm-schwanz, .skm-kaut, .skm-stern[data-da] path { animation: none; }
   .skm-dreht, .skm-haengt, .skm-kippt { transition: none; }

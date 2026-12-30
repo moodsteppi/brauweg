@@ -89,7 +89,7 @@ test('Zwei Geräte spielen im selben Raum Alien und Mensch, jedes mit seiner Sic
   await ben.bis('Schritt bestätigt', () => ben.stand.sicht!.ich.ack === 10);
   assert.ok(weit() > 0.3, `${weit()}`);
   // Beim Anpfiff ist das Alien weg und sieht niemanden. Die Rückkehr wird hier vorgezogen.
-  assert.deepEqual([sa.alien.pflicht?.stufe, sa.menschen.length], ['weg', 0]);
+  assert.deepEqual([sa.alien.pflicht?.stufe, sa.menschen.length], ['geht', 0]);
   alienIstDa(innen.raeume.get(za.code)!.runde!);
   let folge = 10;
   const laeuft = setInterval(() => ben.senden({ t: 'tun', a: { art: 'laufen', x: 0, z: 1, springen: false, folge: ++folge } }), 50);

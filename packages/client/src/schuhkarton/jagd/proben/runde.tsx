@@ -3,8 +3,9 @@
  *   rolle=mensch|alien   menschen=1..5   guete=hoch|niedrig   startwert=<Zahl>
  *   lage=start|karton (weg=0..4, auf=<nr>, winkel=<Bogenmaß>, ax=/az= Ort des Alien)|einwurf|wohn|kueche|schlaf|flur|tuer|garten|hindernis|tor|ausbruch|tunnel|tunnellang|tunnelhorchen|loch|tisch|busch|schnee|farbe|kasten|klappe|fenster|luke|gitter|kriechen|mauseloch|oben (nr=)|
  *        schrank (spalte=0..5, reihe=0..2, winkel=, ax=/az=)|ort (x=, y=, z=, winkel=, ax=/az=)|
- *        hand (gx=/gz= wohin es greift)|heben|wehen|schlag|geist|liegt|versteck (art=, nr=, quer=1)|truemmer|dunkel|rauch|kommt|weit|voll|pflicht|horchen|spuren   stellt eine
- *        Szene, dazu ausgang (art=klappe|fenster|luke|gitter|mauerloch|oberlicht|abfluss stand=frage|nichts|gefunden|bereit|offen und farbe=0|1|2), hinaus (art=…), werkzeuge, klettern|krach|streich|station|davor|raus|selbstraus (nr=<Zahl> wählt Krachmacher oder Streich); `weit` ist die Übersicht des Alien, `voll` ein Mensch in der Hand und alles offen (die teuersten Bilder sind `wohn` für die Menschen und `weit` fürs Alien), bei `horchen` klopft es alle vier Sekunden
+ *        hand (gx=/gz= wohin es greift)|heben|wehen|schlag|geist|liegt|versteck (art=, nr=, quer=1)|truemmer|dunkel|rauch|kommt|weit|voll|pflicht (spiel=<SpielArt>)|horchen|spuren   stellt eine
+ *        Szene, dazu ausgang (art=klappe|fenster|luke|gitter|mauerloch|oberlicht|abfluss stand=frage|nichts|gefunden|bereit|offen und farbe=0|1|2), hinaus (art=…), werkzeuge, klettern|krach|streich|station|davor|raus|selbstraus (nr=<Zahl> wählt Krachmacher oder Streich, bei davor auch spiel=<SpielArt>, und dx=, dz=, wie weit die Hand daneben ist),
+ *        hindurch (nr=<Durchgang> oder kartonweg=0..4, rueck=1); `weit` ist die Übersicht des Alien, `voll` ein Mensch in der Hand und alles offen (die teuersten Bilder sind `wohn` für die Menschen und `weit` fürs Alien), bei `horchen` klopft es alle vier Sekunden
  *   skin=0..5            Figur des ersten Menschen
  *   offen=1              alle Durchgänge stehen offen
  *   nurbild=1            ohne Anzeige und Eingabe, zum Ansehen des Hauses
@@ -60,6 +61,8 @@ const handUeber = (x: number, z: number): void => { Object.assign(welt.alien.han
 
 /** Das Alien ist im Haus und hat gerade nichts zu tun; sonst wäre es in den ersten Sekunden jeder Runde fort. Nichts geht kaputt. */
 const istDa = (x = 27, z = 34): void => { welt.alien.pflicht = null; Object.assign(welt.alien.hand, { x, z }); handUeber(x, z); };
+/** `spiel=` in der Adresse, falls es so eines gibt. */
+const spielWahl = (): SpielArt | null => { const s = wahl.get('spiel'); return s !== null && s in STATIONEN ? s as SpielArt : null; };
 const panne = (spiel: SpielArt): void => { welt.alien.pannen = [{ spiel, seit: welt.zeit }]; };
 /** Der nächste Griff und der nächste Schlag gehen sofort. */
 const bereit = (): void => { Object.assign(welt.alien, { griffPause: 0, schlagPause: 0, horchPause: 0 }); };
@@ -287,12 +290,12 @@ const LAGEN: Record<string, () => (() => void) | void> = {
   streich: () => { const s = STREICHE[Math.round(zahl('nr', 0))]!; istDa(48, 14); setze(0, s.x, 0, s.z + (s.nr === 2 ? 0 : 0.3), 2.6); },
   // Das Licht ist aus: Der Pfeil zeigt den Weg zum Schalter. Bei `davor` ist die Hand schon dort.
   station: () => { istDa(33, 40); panne('schalter'); setze(0, 26.6, 0, 28); },
-  davor: () => { const art = STREICHE[Math.round(zahl('nr', 0))]!.spiel; istDa(STATIONEN[art].x, STATIONEN[art].z); panne(art); setze(0, 26.6, 0, 28); },
+  davor: () => { const art = spielWahl() ?? STREICHE[Math.round(zahl('nr', 0))]!.spiel; istDa(STATIONEN[art].x + zahl('dx', 0), STATIONEN[art].z + zahl('dz', 0)); panne(art); setze(0, 26.6, 0, 28); },
   // Einer wurde behalten und sitzt im Körbchen; bei `selbstraus` ist man es selbst.
   raus: () => { istDa(24, 27); setze(0, 13, 0, 31, Math.PI); Object.assign(welt.menschen[1]!, { ort: 'raus', faenge: 3 }); },
   selbstraus: () => { istDa(24, 27); setze(1, 13, 0, 31, Math.PI); Object.assign(welt.menschen[0]!, { ort: 'raus', faenge: 3 }); },
-  // Das Licht ist aus und das Alien geht hin; ab da laufen alle drei Stufen von selbst.
-  pflicht: () => { istDa(STATIONEN.kabel.x, STATIONEN.kabel.z); panne('kabel'); setze(0, 44, 0, 14, 1.9); runde.handeln(0, { art: 'reparieren', spiel: 'kabel' }); },
+  // Etwas ist kaputt und das Alien geht hin; ab da laufen alle drei Stufen von selbst.
+  pflicht: () => { const art = spielWahl() ?? 'kabel', ort = STATIONEN[art]; istDa(ort.x, ort.z); panne(art); setze(0, 44, 0, 14, 1.9); runde.handeln(0, { art: 'reparieren', spiel: art }); },
 };
 if (wahl.get('offen') === '1') for (const d of welt.durchgaenge) { d.zustand = 'offen'; d.entdeckt = true; }
 const fuehren = LAGEN[lage]?.() ?? (() => undefined);

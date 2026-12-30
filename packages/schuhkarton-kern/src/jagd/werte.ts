@@ -432,8 +432,11 @@ export const WEG = {
   vorsprungHoechstens: 12,
   /** So nah muss die Hand an dem sein, was kaputt ist. Hinlaufen muss es selbst. */
   reichweite: 3.2,
-  /** Hinhocken und sich wieder umdrehen. */
-  dauer: { geht: 0.6, kommt: 1.5 },
+  /**
+   * Hinhocken und sich wieder umdrehen. So lange braucht auch das Bild des Alien (client `jagd/anflug.ts`, FLUG): Erst fliegt seine Kamera zu dem, was
+   * kaputt ist, dann geht dort die Karte auf, und zurück erst die Karte zu und dann der Flug. Kürzer, und das Spiel liefe schon, ehe man es sieht.
+   */
+  dauer: { geht: 1.5, kommt: 1.9 },
   /** Aufhören kann es erst nach so vielen Sekunden, und beim Vorsprung gar nicht. */
   aufhoeren: 1.5,
   mindestens: 4,

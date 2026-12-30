@@ -14,8 +14,10 @@ import { DT, SPIEL, SPIELE, STOERT, WEG } from '@brauweg/schuhkarton-kern/jagd/w
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import jagdDe from '../../../i18n/de/schuhkarton-jagd';
 import de from '../../../i18n/de/schuhkarton-minispiele';
 import en from '../../../i18n/en/schuhkarton-minispiele';
+import { vergissVibration } from '../../oberflaeche/fuehlbar';
 import { QUERFELD, aufBuehne, feldFuer, type Feld, type Ort } from './Buehne';
 import { Minispiel } from './Minispiel';
 
@@ -286,6 +288,74 @@ describe('Fehler', () => {
     expect(t.warnt).toBe(true);
     t.takt(3);
     expect(t.eigen.sperre).toBeGreaterThan(0);
+  });
+});
+
+describe('Der Ruf, wenn etwas danebenging', () => {
+  const ruf = (): string => document.querySelector('.skj-patzer')!.textContent!, mal = (): string | null => document.querySelector('.skj-patzer')!.getAttribute('data-ruft');
+  let gebrummt: ReturnType<typeof vi.fn>;
+  beforeEach(() => { gebrummt = vi.fn(); vergissVibration(); Object.defineProperty(navigator, 'vibrate', { value: gebrummt, configurable: true }); });
+  afterEach(() => { delete (navigator as { vibrate?: unknown }).vibrate; });
+  const FALSCH: Partial<Record<SpielArt, [string, (t: Tisch) => void]>> = {
+    kessel: ['frueh', (t) => { runter(KANNE); t.sekunden(0.3); hoch(KANNE); }],
+    fliege: ['verfehlt', (t) => { const da = fliegeBei(t.aufgabe('fliege')); tippe({ x: da.x > 360 ? 230 : 490, y: da.y }); }],
+    suppe: ['schnell', (t) => { let w = 0; runter(imTopf(w)); for (let i = 0; i < 30 && !t.warnt; i++) { t.takt(); w += 2 * Math.PI * 2.6 * DT; zieh(imTopf(w)); } }],
+    kabel: ['passtNicht', (t) => { runter(kabel(0)); hoch(stecker((passt(t.aufgabe('kabel'), 0) + 1) % 4)); }],
+    socken: ['passtNicht', (t) => { const [i, j] = paar(t.aufgabe('socken'), false); tippe(socke(i)); tippe(socke(j)); }],
+    muell: ['falscheTonne', (t) => schnippe(richtig(t.aufgabe('muell')) === 'links' ? 'rechts' : 'links')],
+    katze: ['daneben', (t) => { const { winkel } = t.aufgabe('katze').naepfe[0]!; schiesse(winkel + (winkel > 0 ? -0.3 : 0.3)); }],
+    teller: ['frueh', (t) => { const a = t.aufgabe('teller'); tippe(teller(a.faellt.indexOf(Math.max(...a.faellt)))); }],
+    buecher: ['verfehlt', (t) => { for (let i = 0; i < 80 && !t.warnt; i++) { zieheKorb(t, true); t.takt(); } }],
+  };
+  it.each(Object.keys(FALSCH) as SpielArt[])('%s: steht sofort groß da, rüttelt und brummt genau einmal; nach einem guten Zug steht nichts da', (art) => {
+    const t = new Tisch(art), [wort, tu] = FALSCH[art]!;
+    t.sekunden(0.5);
+    expect([ruf(), mal()]).toEqual(['', null]);
+    gebrummt.mockClear();
+    tu(t);
+    expect([ruf(), mal()]).toEqual([(jagdDe as Record<string, string>)[`schuhkarton.jagd.patzer.${wort}`], '1']);
+    expect(document.querySelector('.skm-ruettel')!.getAttribute('data-fehler')).toBe('a');
+    // Der Fehler kommt auch noch vom Server. Das ist derselbe.
+    t.sekunden(0.3);
+    expect(gebrummt.mock.calls.filter(([m]) => Array.isArray(m) && m.join() === '12,50,12')).toHaveLength(1);
+    expect(mal()).toBe('1');
+  });
+  it('was Zeit hat, ist zu spät: Der Becher läuft über, ein Teller fällt', () => {
+    const t = new Tisch('kessel');
+    runter(KANNE);
+    for (let i = 0; i < 60 && !t.warnt; i++) t.takt();
+    expect(ruf()).toBe('Zu spät!');
+    cleanup();
+    const u = new Tisch('teller');
+    for (let i = 0; i < 160 && !u.warnt; i++) u.takt();
+    expect(ruf()).toBe('Zu spät!');
+  });
+  it('beim zweiten Mal springt er neu auf, auch mit demselben Wort', () => {
+    const t = new Tisch('muell'), falsch = (): void => schnippe(richtig(t.aufgabe('muell')) === 'links' ? 'rechts' : 'links');
+    t.sekunden(0.5); falsch(); expect(mal()).toBe('1');
+    t.sekunden(1.2); falsch(); expect([mal(), ruf()]).toEqual(['0', 'Falsche Tonne!']);
+  });
+  it('läuft die Zeit ab, steht es da; wer selbst weggeht oder fertig ist, liest nichts davon', () => {
+    const t = new Tisch('kabel');
+    t.sekunden(WEG.hoechstens + 0.2);
+    expect([document.querySelector<HTMLElement>('.skm')!.dataset.stufe, ruf()]).toEqual(['kommt', 'Zeit um!']);
+    cleanup();
+    const u = new Tisch('kabel');
+    u.sekunden(WEG.aufhoeren + 0.2);
+    fireEvent.pointerDown(document.querySelector('.skm-weg')!, { button: 0 });
+    u.takt(4);
+    expect([document.querySelector<HTMLElement>('.skm')!.dataset.stufe, ruf()]).toEqual(['kommt', '']);
+    cleanup();
+    const v = new Tisch('kabel');
+    v.sekunden(0.5);
+    for (let i = 0; i < 4; i++) { guterZug(v); v.takt(6); }
+    v.sekunden(WEG.mindestens);
+    expect([document.querySelector<HTMLElement>('.skm')!.dataset.stufe, ruf()]).toEqual(['kommt', '']);
+  });
+  it('nimmt keinen Finger an und bleibt auch dem, der weniger Bewegung will', () => {
+    const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../oberflaeche/patzer.css'), 'utf8');
+    expect(css).toMatch(/\.skj-patzer \{[^}]*pointer-events: none/);
+    expect(css.slice(css.indexOf('prefers-reduced-motion'))).toMatch(/\.skj-patzer\[data-ruft='0'\] \{ animation: [^}]*!important[^]*@keyframes skj-patzer-steht0 \{ 0%, 85% \{ opacity: 1; \} \}/);
   });
 });
 
@@ -565,9 +635,35 @@ describe('Rahmen', () => {
     // Das Haus steht dahinter still; käme später eine andere Stelle, spränge die Karte.
     rerender(<Minispiel {...vorgabe} von={{ x: 0.1, y: 1.4 }} />);
     expect(karte().getPropertyValue('--skm-x')).toBe('82%');
+    // Auch zurück geht sie dorthin, obwohl die Kamera dann schon wieder losfliegt.
+    rerender(<Minispiel {...vorgabe} pflicht={{ ...vorgabe.pflicht, stufe: 'kommt' }} von={null} fliegt />);
+    expect([karte().getPropertyValue('--skm-x'), document.querySelector('.skm')!.hasAttribute('data-zu')]).toEqual(['82%', false]);
     const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'minispiele.css'), 'utf8');
     expect(css).toMatch(/\.skm-karte \{[^}]*transform-origin: var\(--skm-x, 50%\) var\(--skm-y, 50%\)/);
     expect(css).not.toMatch(/rotateY|perspective/);
+  });
+  it('solange die Kamera noch hinfliegt, ist von der Karte nichts da; mit der Ankunft geht sie von vorn auf, auch mitten im Spiel', () => {
+    const vorgabe = (stufe: PflichtStufe, zeit: number) => ({ pflicht: { stufe, spiel: 'kabel' as const, eigen: { aufgabe: null, sperre: 0, fertig: false, seit: 10, nr: 0 } as never }, pannen: [{ spiel: 'kabel' as const, seit: 0 }], zeit, tu: () => undefined });
+    const skm = (): HTMLElement => document.querySelector<HTMLElement>('.skm')!, ab = (): string => skm().style.getPropertyValue('--skm-ab');
+    for (const [stufe, danach] of [['geht', 'weg'], ['weg', 'weg']] as const) {
+      const { rerender } = render(<Minispiel {...vorgabe(stufe, 10)} fliegt />);
+      expect([skm().hasAttribute('data-zu'), ab()]).toEqual([true, '']);
+      rerender(<Minispiel {...vorgabe(stufe, 11)} fliegt />);
+      expect(skm().hasAttribute('data-zu')).toBe(true);
+      rerender(<Minispiel {...vorgabe(stufe, 11.1)} von={{ x: 0.5, y: 0.52 }} />);
+      expect([skm().hasAttribute('data-zu'), ab(), document.querySelector<HTMLElement>('.skm-karte')!.style.getPropertyValue('--skm-y')]).toEqual([false, '0s', '52%']);
+      // Danach steht das fest: Mit einer anderen Zahl finge die Bewegung von vorn an.
+      rerender(<Minispiel {...vorgabe(danach, 14)} von={{ x: 0.5, y: 0.52 }} />);
+      expect(ab()).toBe('0s');
+      cleanup();
+    }
+    const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'minispiele.css'), 'utf8');
+    expect(css).toMatch(/\.skm\[data-zu\] \{ visibility: hidden/);
+    expect(css).toMatch(/\.skm-karte \{ animation: skm-aufgehen 0\.4s [^;]*var\(--skm-ab, 0s\) both/);
+  });
+  it('wer mitten im Spiel zuschaltet und nichts zu fliegen hat, sieht sie offen', () => {
+    new Tisch('kabel', 'weg');
+    expect([document.querySelector('.skm')!.hasAttribute('data-zu'), document.querySelector<HTMLElement>('.skm')!.style.getPropertyValue('--skm-ab')]).toEqual([false, '-9s']);
   });
   it('„Weggehen“ lässt es liegen, gibt es aber nur beim Spielen und nicht vor dem Anpfiff', () => {
     const knopf = (): HTMLElement | null => document.querySelector('.skm-weg');
@@ -661,5 +757,7 @@ it('wer weniger Bewegung will, bekommt Überblenden statt Aufgehen', () => {
   const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'minispiele.css'), 'utf8');
   const ruhig = css.slice(css.indexOf('prefers-reduced-motion'));
   expect(ruhig).not.toContain('skm-aufgehen');
-  for (const stufe of ['geht', 'kommt']) expect(ruhig).toMatch(new RegExp(`data-stufe='${stufe}'\\] \\.skm-karte \\{ animation: skm-blende`));
+  expect(ruhig).not.toContain('skm-zugehen');
+  expect(ruhig).toMatch(/\.skm-karte \{ animation: skm-blende/);
+  expect(ruhig).toMatch(/data-stufe='kommt'\] \.skm-karte \{ animation: skm-ausblenden/);
 });

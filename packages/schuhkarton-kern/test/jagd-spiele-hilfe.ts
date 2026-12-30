@@ -95,7 +95,7 @@ export function rundeMit(art: SpielArt, ab = 1): Runde {
   }
   for (let s = ab; s < ab + 200; s++) {
     const r = runde(2, s);
-    if (r.welt.alien.pflicht!.spiel === art) return r;
+    if (r.welt.alien.pflicht!.spiel === art) return bis(r, () => stufe(r) === 'weg');
   }
   throw new Error(`${art} kommt in ${200} Runden nie als Erstes.`);
 }

@@ -91,6 +91,17 @@ describe('Das Haus', () => {
     h.entsorgen();
   });
 
+  it('fliegt das Alien zu etwas Kaputtem, wachsen die Wände mit und senken sich danach wieder; von selbst sinken sie dabei nicht', () => {
+    const h = hausFuer('alien'), hoehe = (): number => { const [m] = MAUERN; return hoechste(ecken(h).filter((e) => ueber(m!, 0.02)(e) && !MOEBEL.some((f) => ueber(f, 0.03)(e)))); };
+    const stufen = [0, 0.3, 0.6, 1].map((a) => { h.heben(a); laufe(h, 0.5); return hoehe(); });
+    expect(stufen[0]).toBeCloseTo(SCHNITT, 1);
+    expect(stufen[3]).toBeCloseTo(MAUER.hoehe, 1);
+    expect([...stufen].sort((a, b) => a - b)).toEqual(stufen);
+    h.heben(0);
+    expect(hoehe()).toBeCloseTo(SCHNITT, 1);
+    h.entsorgen();
+  });
+
   it('in Türen, Mauselöchern und den Löchern im Schuhkarton steht nichts, wogegen man nicht läuft; nur was Krach macht, liegt dort mit Absicht', () => {
     const h = hausFuer('mensch');
     h.durchgaenge(alle('offen')); h.aktualisieren(0);

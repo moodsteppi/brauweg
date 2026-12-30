@@ -17,6 +17,9 @@
 .skk-stand { display: block; height: 11px; box-sizing: border-box; border: 2.5px solid var(--tinte); border-radius: 9px; background: var(--creme); overflow: hidden; }
 .skk-stand > i { display: block; height: 100%; background: #6fae4e; transform-origin: left; transform: scaleX(0); transition: transform 90ms linear; }
 
+/* Der Ruf, wenn etwas danebenging (oberflaeche/Patzer.tsx): über der Zeile mit Abbrechen. Auf dem Spiel stünde er im Weg, und der Knopf muss immer frei sein, auch groß beim Horchen. */
+.skk .skj-patzer { bottom: calc(100% + 74px); padding: 5px 18px 7px; font-size: 32px; line-height: 1.1; }
+
 /* Abbrechen sitzt über der Karte, rechts am Daumen und nie auf dem Spiel. Horcht das Alien, soll man ihn sofort finden. */
 .skk-ab { position: absolute; right: 4px; bottom: calc(100% + 9px); cursor: default; }
 .sk .skk-ab button { position: relative; display: flex; align-items: center; gap: 8px; box-sizing: border-box; min-height: 46px; padding: 0 18px 0 13px; border-width: 3px; border-radius: 99px; background: var(--creme); font-size: 17px; font-weight: 900; touch-action: none; }

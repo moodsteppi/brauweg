@@ -18,6 +18,7 @@ import { beimDruck } from '../../oberflaeche/druck';
 import { fuehle } from '../../oberflaeche/fuehlbar';
 import { aufBuehne, jetzt, useBilder } from '../minispiele/Buehne';
 import { Kreuzbild } from '../oberflaeche/Bilder';
+import { Patzer, type Ruf } from '../oberflaeche/Patzer';
 import { draht } from './Draht';
 import { Knackbuch, type Knackbild, type Knackstelle, type Regung } from './knackbuch';
 import './knackspiel.css';
@@ -35,6 +36,8 @@ const WEG_PX = 44;
 const KARTE = { x: 0, y: 0, ...KNACKFELD };
 
 const TEILE = { schloss, wischen, latten, draht, tresor, merken, wippe } satisfies Record<KnackArt, unknown>;
+/** Was groß dasteht, wenn es danebenging; warum, sagt der Satz auf der Karte. Beim Wischen und am Tresor geht nichts schief. */
+const RUF: Readonly<Record<KnackArt, Ruf>> = { schloss: 'daneben', wischen: 'daneben', latten: 'falsch', draht: 'beruehrt', tresor: 'daneben', merken: 'falsch', wippe: 'gekippt' };
 /** Die Aufgabe trägt ihr Spiel im Feld `art`; welches es ist, weiß der Übersetzer hier nicht mehr. */
 const teilFuer = (art: KnackArt): Spielteil<Knackaufgabe> => TEILE[art] as unknown as Spielteil<Knackaufgabe>;
 
@@ -68,8 +71,11 @@ export function Knackspiel({ stelle, zeit, schicke, onWeg, onAbbrechen, horcht =
   const { spiel } = buch, bild = buch.bild(uhr())!, { aufgabe } = bild, { art } = aufgabe, teil = teilFuer(art), { Bild } = teil;
 
   const [regung, setRegung] = useState<{ art: 'gut' | 'fehler'; nr: number } | null>(null);
+  const [ruf, setRuf] = useState<{ wort: Ruf } | null>(null), artJetzt = useRef(art);
+  artJetzt.current = art;
   const zeige = useCallback((r: Regung): Regung => {
-    if (r) { fuehle(r === 'gut' ? 'druck' : 'gesperrt'); setRegung((alt) => ({ art: r, nr: (alt?.nr ?? 0) + 1 })); zeichne(); }
+    if (r === 'gut') fuehle('druck'); else if (r) setRuf({ wort: RUF[artJetzt.current] });
+    if (r) { setRegung((alt) => ({ art: r, nr: (alt?.nr ?? 0) + 1 })); zeichne(); }
     return r;
   }, []);
 
@@ -160,6 +166,7 @@ export function Knackspiel({ stelle, zeit, schicke, onWeg, onAbbrechen, horcht =
       <div ref={feld} className="skk-spiel" key={spiel}><Bild aufgabe={aufgabe} gesperrt={bild.gesperrt} tisch={tisch} hand={hand} /></div>
       {teil.taste && <kbd>{t(`schuhkarton.jagd.knack.taste.${teil.taste}`)}</kbd>}
       <span className="skk-stand" aria-hidden="true"><i ref={stand} /></span>
+      <Patzer ruf={ruf} />
       {onAbbrechen && (
         // Der Druck gehört nicht dem Spiel darunter.
         <span className="skk-ab" onPointerDown={(e) => e.stopPropagation()}>

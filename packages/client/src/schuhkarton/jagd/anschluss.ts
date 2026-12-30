@@ -28,6 +28,8 @@ export interface Jagdvorgabe {
   beiEreignis?: (e: EreignisSicht) => void;
   /** Das Gerät schafft die Güte nicht. Ab hier entsteht nebenher das leichtere Bild. */
   zuLangsam?: () => void;
+  /** Die Kamera des Alien steht vor dem Kaputten; siehe `SzeneVorgabe`. */
+  beiAnkunft?: (wo: { x: number; y: number } | null) => void;
   /** Das leichtere Bild hat das alte abgelöst. */
   beiWechsel?: (s: Szene) => void;
 }
@@ -53,7 +55,7 @@ export function starteJagd(v: Jagdvorgabe): Jagd {
   // Eingabe, Klang und Vorfälle fragen immer nach `szene`; beim Wechsel der Güte bleiben sie deshalb, wie sie sind, und kein
   // gehaltener Finger und keine gedrückte Taste geht verloren.
   let szene = new Szene({
-    halter, guete: v.guete, rolle, ablauf, beiAlienschritt: tritt,
+    halter, guete: v.guete, rolle, ablauf, beiAlienschritt: tritt, beiAnkunft: (wo) => v.beiAnkunft?.(wo),
     zuLangsam: () => {
       if (v.guete === 'niedrig' || brichAb !== nichts) return;
       v.zuLangsam?.();
@@ -65,6 +67,7 @@ export function starteJagd(v: Jagdvorgabe): Jagd {
           halter: neuHalter, guete: 'niedrig', rolle, ablauf, abloesung: { von: alt, vorrat },
           // Läuft die neue noch verdeckt neben der alten mit, setzte sonst jeder Fuß zweimal auf.
           beiAlienschritt: (ort, staerke) => { if (szene !== alt) tritt(ort, staerke); },
+          beiAnkunft: (wo) => v.beiAnkunft?.(wo),
         }),
         waerme: (s) => s.waermeVor(),
         tausche: (s) => {

@@ -19,17 +19,27 @@ import { Pflichtblende } from './pflichtblende';
 import type { Ablaufbild } from './spielablauf';
 
 describe('Pflichtblende', () => {
-  const lauf = (b: Pflichtblende, n: number, fort: boolean, stufe: 'geht' | 'weg' | 'kommt' | null): number => { let da = 0; for (let i = 0; i < n; i++) if (b.bild(1 / 60, fort, stufe)) da++; return da; };
-  it('zeichnet noch, bis die Kamera steht, lässt das letzte Bild dann stehen und geht beim Umdrehen weiter', () => {
+  const lauf = (b: Pflichtblende, n: number, fort: boolean, stufe: 'geht' | 'weg' | 'kommt' | null, fliegt = false): number => { let da = 0; for (let i = 0; i < n; i++) if (b.bild(1 / 60, fort, stufe, fliegt)) da++; return da; };
+  it('zeichnet noch einen Augenblick, lässt das letzte Bild dann stehen und geht beim Umdrehen weiter', () => {
     const b = new Pflichtblende();
     expect(lauf(b, 5, false, null)).toBe(5);
     const noch = lauf(b, 180, true, 'geht');
-    expect(noch).toBeGreaterThan(30); expect(noch).toBeLessThan(60);
+    expect(noch).toBeGreaterThan(20); expect(noch).toBeLessThan(40);
     expect(lauf(b, 60, true, 'weg')).toBe(0);
     expect(lauf(b, 5, true, 'kommt')).toBe(5);
     expect(lauf(b, 5, false, null)).toBe(5);
     // Beim nächsten Mal von vorn.
     expect(lauf(b, 180, true, 'geht')).toBe(noch);
+  });
+  it('zeichnet jedes Bild des Flugs, auch wenn er bis in das Spiel dauert, und zählt erst ab der Ankunft', () => {
+    const b = new Pflichtblende();
+    expect(lauf(b, 200, true, 'geht', true)).toBe(200);
+    expect(lauf(b, 50, true, 'weg', true)).toBe(50);
+    const noch = lauf(b, 180, true, 'weg');
+    expect(noch).toBeGreaterThan(20); expect(noch).toBeLessThan(40);
+    // Zurück endet der Flug vielleicht erst nach dem Umdrehen.
+    expect(lauf(b, 60, true, 'kommt', true)).toBe(60);
+    expect(lauf(b, 5, false, null, true)).toBe(5);
   });
   it('wer das Handy dabei dreht, sieht das Haus trotzdem: Danach kommt noch genau ein Bild', () => {
     const b = new Pflichtblende();

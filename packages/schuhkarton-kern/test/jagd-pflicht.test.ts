@@ -28,14 +28,18 @@ function loese(r: Runde): void {
 
 // ---------------------------------------------------------------- Wann etwas kaputtgeht
 
-test('beim Anpfiff repariert es schon etwas, ohne dass etwas stört, und steht danach genau dort im Haus', () => {
+test('beim Anpfiff geht es gleich an die erste Reparatur, ohne dass etwas stört, und steht danach genau dort im Haus', () => {
   for (let s = 1; s <= 12; s++) {
     const r = runde(2, s), { alien } = r.welt, { spiel } = alien.pflicht!;
-    assert.deepEqual([stufe(r), alien.pannen], ['weg', []]);
+    // Auch hier erst das Hinhocken: So lange fliegt seine Kamera von oben zu dem, was es repariert. Dort ist es aber schon, und niemand hört es gehen.
+    assert.deepEqual([stufe(r), alien.pannen, alien.hand.x, alien.hand.z, gemeldet(r, 'alienGeht').length], ['geht', [], STATIONEN[spiel].x, STATIONEN[spiel].z, 0]);
+    bis(r, () => stufe(r) !== 'geht');
+    nah(r.welt.zeit, WEG.dauer.geht);
+    assert.equal(stufe(r), 'weg');
     bis(r, () => stufe(r) !== 'weg');
-    nah(r.welt.zeit, WEG.vorsprungHoechstens);
+    nah(r.welt.zeit, WEG.dauer.geht + WEG.vorsprungHoechstens);
     bis(r, () => stufe(r) === null);
-    nah(r.welt.zeit, WEG.vorsprungHoechstens + WEG.dauer.kommt);
+    nah(r.welt.zeit, WEG.dauer.geht + WEG.vorsprungHoechstens + WEG.dauer.kommt);
     assert.deepEqual([alien.hand.x, alien.hand.z], [STATIONEN[spiel].x, STATIONEN[spiel].z]);
     assert.deepEqual(gemeldet(r, 'alienDa').length, 1);
   }
@@ -128,7 +132,7 @@ test('mittendrin aufhören: Es dreht sich um und ist wieder da, kaputt bleibt es
   assert.deepEqual([stufe(q), auf(q)], ['weg', false]);
 });
 
-test('der Weg: kurz hinhocken, das Spiel, heil, 1,5 s zurück, und die Hand ist dort, wo es repariert hat', () => {
+test('der Weg: kurz hinhocken, das Spiel, heil, umdrehen, und die Hand ist dort, wo es repariert hat', () => {
   for (const spiel of SPIELE) {
     const r = mitPanne(spiel), { alien } = r.welt, ab = r.welt.zeit;
     repariere(r, spiel);
@@ -262,7 +266,8 @@ test('nach 15 s ist Schluss, vor 4 s geht es nie zurück, beim Anpfiff nicht vor
   const messe = (nach: number | null, erstes: boolean): { weg: number; schnell: boolean[]; horcht: boolean } => {
     const r = erstes ? runde(3, 5) : mitPanne('suppe', 3);
     raeumeAus(r);
-    if (!erstes) { repariere(r, 'suppe'); bis(r, (x) => stufe(x) === 'weg'); }
+    if (!erstes) repariere(r, 'suppe');
+    bis(r, (x) => stufe(x) === 'weg');
     const seit = r.welt.zeit, ab = r.letztesEreignis;
     const ort = STATIONEN[r.welt.alien.pflicht!.spiel], fern = ort.x > 34 ? 28 : 40;
     r.welt.menschen.forEach((f, i) => versetze(f, { x: fern, y: 0, z: 14 + 2 * i }));

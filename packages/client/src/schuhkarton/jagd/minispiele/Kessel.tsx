@@ -74,7 +74,8 @@ export function Kessel({ aufgabe, punkte, gesperrt, fertig, hoch, vormachen, mel
     if (!a) return;
     fliesst.current = null;
     const zug = { spiel: 'kessel', haelt: false } as const;
-    melde(zug, spielZug(a, zug, jetzt()), { x: BECHER.x, y: hoehe(lage.current.stand) });
+    const { stand } = lage.current;
+    melde(zug, spielZug(a, zug, jetzt()), { x: BECHER.x, y: hoehe(stand) }, undefined, stand < zeigt.von ? 'frueh' : 'spaet');
   };
 
   useBilder((t) => {

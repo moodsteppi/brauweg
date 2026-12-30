@@ -215,11 +215,6 @@
 .skj-zugstreifen, .skj-zugring { position: absolute; inset: var(--zug, -3px); border-radius: 50%; pointer-events: none; }
 .skj-zugstreifen { background: radial-gradient(closest-side, transparent var(--loch), #57ad3fd0 calc(var(--loch) + 1%)); box-shadow: 0 0 0 2px #2d2a3280; }
 .skj-zugring { border: 5px solid var(--creme); outline: 2px solid var(--tinte); opacity: 0; }
-/* Nicht geschafft: groß und rot über dem Knopf, bis man es gelesen hat. */
-.skj-patzer { position: absolute; left: 50%; bottom: calc(100% + 34px); translate: -50% 0; padding: 4px 14px; border: 3px solid var(--tinte); border-radius: 14px; background: #a83a1c; color: #fff; font-size: 24px; font-style: normal; font-weight: 900; white-space: nowrap; pointer-events: none; opacity: 0; }
-.skj-patzer[data-ruft='0'] { animation: skj-patzer0 0.9s ease-out; } .skj-patzer[data-ruft='1'] { animation: skj-patzer1 0.9s ease-out; }
-@keyframes skj-patzer0 { 0% { opacity: 1; scale: 0.6; } 14% { scale: 1.12; } 24%, 78% { opacity: 1; scale: 1; } 100% { opacity: 0; } }
-@keyframes skj-patzer1 { 0% { opacity: 1; scale: 0.6; } 14% { scale: 1.12; } 24%, 78% { opacity: 1; scale: 1; } 100% { opacity: 0; } }
 .sk .skj-knoepfe .skj-tun[data-daneben], .sk .skj-knoepfe .skj-tun[data-daneben]:hover:not(:disabled) { background: #e2a08c; }
 .sk .skj-knoepfe .skj-tun[data-sitzt], .sk .skj-knoepfe .skj-tun[data-sitzt]:hover:not(:disabled) { background: #8fe06a; }
 .sk .skj-ring { position: absolute; inset: -8px; width: auto; height: auto; pointer-events: none; rotate: -90deg; }

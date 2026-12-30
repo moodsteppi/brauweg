@@ -11,6 +11,7 @@ import type { Farbe, OffeneAufgabe, SpielArt, SpielSicht, SpielZug } from '@brau
 import type { Urteil } from '@brauweg/schuhkarton-kern/jagd/spiele/index';
 
 import { FARBE } from '../../farben';
+import type { Ruf } from '../oberflaeche/Patzer';
 import type { Stand } from './vorausbuch';
 import type { Offen, Regung } from './zugbuch';
 
@@ -45,8 +46,9 @@ export interface Spielteil<A extends SpielSicht> {
   /**
    * Meldet einen Zug mit dem Urteil der Regeln; `wo` ist die Stelle, an der es funkt.
    * `ziel`: so viele Punkte sind es danach, falls das nicht einfach einer mehr ist (siehe zugbuch.ts).
+   * `ruf`: was bei einem Fehler dasteht, falls es nicht jedes Mal dasselbe ist (RUF in Minispiel.tsx).
    */
-  melde(zug: SpielZug, urteil: Urteil, wo?: Ort, ziel?: number): Regung;
+  melde(zug: SpielZug, urteil: Urteil, wo?: Ort, ziel?: number, ruf?: Ruf): Regung;
   /** Fehler ohne eigenen Zug (der Becher läuft über). */
   fehler(): void;
 }

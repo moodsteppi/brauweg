@@ -15,6 +15,7 @@ import type { Zug } from '../vorhersage';
 import { Abstellbild, Faustbild, Handbild, Hausbild, Horchbild, Pannenbild, Springbild, TatBild, Werkzeugbild, Wurfbild } from './Bilder';
 import { farbstil } from './farbstil';
 import type { AlienLage, MenschLage } from './lage';
+import { rufe } from './Patzer';
 import { tatName } from './texte';
 import { hatKnopf } from './tun';
 
@@ -62,11 +63,9 @@ function Zugring({ zug, art }: { zug: () => Zug | null; art: keyof typeof TAKTE 
         if (art === 'ziehen') knopf.animate?.([{ scale: 1.22 }, { scale: 1 }], { duration: 220, easing: 'ease-out' });
         else knopf.animate?.([0, 17, -14, 9, -5, 0].map((w, i) => ({ rotate: `${w}deg`, scale: 1 + 0.045 * (5 - i) })), { duration: 480, easing: 'ease-out' });
       } else if (z && patzer !== null && z.patzer > patzer) {
-        // Daneben: Der Knopf zuckt, und darüber steht, woran es lag. Der Wechsel zwischen 0 und 1 lässt es jedes Mal neu aufspringen.
+        // Daneben: Der Knopf zuckt, und darüber steht, woran es lag.
         knopf.animate?.([0, -7, 7, -4, 0].map((x) => ({ translate: `${x}px 0` })), { duration: 260 });
-        fuehle('gesperrt');
-        wort.textContent = t(z.spaet ? 'schuhkarton.jagd.takt.spaet' : 'schuhkarton.jagd.takt.frueh');
-        wort.setAttribute('data-ruft', String(z.patzer % 2));
+        rufe(wort, z.spaet ? 'spaet' : 'frueh');
       }
       folge = z?.folge ?? 0; patzer = z ? z.patzer : null;
     };

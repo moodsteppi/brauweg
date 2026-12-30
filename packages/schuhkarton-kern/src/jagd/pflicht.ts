@@ -4,7 +4,7 @@
  * nichts, und die Menschen haben freie Bahn.
  *
  * Stufen: geht (hockt sich davor, Hände leer) → weg (Minispiel) → kommt (dreht sich um) → wieder da, mit der Hand dort, wo es repariert hat.
- * Beim Anpfiff ist es schon an der ersten Reparatur, ohne dass etwas stört: Das ist der Vorsprung.
+ * Beim Anpfiff geht es gleich an die erste Reparatur, ohne dass etwas stört, und ist schon dort: Das ist der Vorsprung.
  * Aktionen: { art: 'reparieren', spiel } für eine Panne, vor der gerade die Hand ist, nicht mit jemandem in der Hand. { art: 'aufhoeren' }: Es
  *   lässt sie kaputt und dreht sich um, zum Beispiel, weil jemand ausbricht. { art: 'spiel', nr, zug }, nur in der Stufe `weg`. true heißt
  *   gewertet, auch als Fehler; false heißt ohne Wirkung: verbrauchte Nummer, gesperrt, zu schnell nach dem letzten guten Zug oder
@@ -61,7 +61,7 @@ export const pflicht: RegelteilFabrik = () => {
     return aus.length === 0 ? null : waehle(k, aus);
   }
 
-  /** `sofort`: Es ist schon dort, wie beim Anpfiff. */
+  /** `sofort`: Es ist schon dort, wie beim Anpfiff. Hinhocken muss es sich auch dann erst: So lange fliegt seine Kamera hin. */
   function losgehen(k: Kontext, spiel: SpielArt, sofort: boolean): void {
     const { welt } = k, a = welt.alien, ort = STATIONEN[spiel];
     // Erst die Stufe, dann die Hände: Was jetzt herunterfällt, sieht das Alien schon nicht mehr.
@@ -69,9 +69,7 @@ export const pflicht: RegelteilFabrik = () => {
     a.pflicht = p;
     haendeLeeren(k);
     a.handZiel = { ...ort };
-    if (!sofort) { k.melde({ art: 'alienGeht' }); return; }
-    a.hand = { ...ort, y: ALIEN.schweben };
-    beginneSpiel(k, p);
+    if (sofort) a.hand = { ...ort, y: ALIEN.schweben }; else k.melde({ art: 'alienGeht' });
   }
   function beginneSpiel(k: Kontext, p: Pflicht): void {
     stelle(k, p, 'weg');

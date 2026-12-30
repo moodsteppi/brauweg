@@ -16,7 +16,7 @@ import { streicheAus, vorPanne } from '@brauweg/schuhkarton-kern/jagd/tun';
 import { AUSSENWAND, drinnen, GARTENTUEREN } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { wellenankunft, wellenweite } from '@brauweg/schuhkarton-kern/jagd/horchen';
 import { tunnelBei, untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
-import type { EreignisSicht, Flaeche, MenschId, Punkt, Punkt3, Rolle, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { AlienSicht, EreignisSicht, Flaeche, MenschId, Punkt, Punkt3, Rolle, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { ALIEN, HORCHEN, lichtWeite, SCHLAG } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { mische } from '../abgleich';
@@ -26,6 +26,7 @@ import { FARBE } from '../modelle/stil-haus';
 import { SCHWEBEN } from '../modelle/alien/jagdgesten';
 import type { Guete } from '../modelle/schnittstellen';
 import { Alienfuehrung } from './alienfuehrung';
+import { Anflug, FLUG, flugziel, type Flugauftrag } from './anflug';
 import type { Zeiger } from './eingabe/alien';
 import type { Fingerzeig } from './eingabe/nachlauf';
 import { Figuren } from './figuren';
@@ -50,6 +51,8 @@ export interface SzeneVorgabe {
   ablauf: Spielablauf;
   /** Bei jedem Schritt des Alien, sobald der Fuß aufstampft; `staerke` von 0 bis 1. */
   beiAlienschritt?: (ort: Punkt3, staerke: number) => void;
+  /** Die Kamera des Alien steht vor dem Kaputten (anflug.ts), und dort im Bild ist es (siehe `imBild`); `null`, sobald sie wieder fortfliegt. */
+  beiAnkunft?: (wo: { x: number; y: number } | null) => void;
   /** Einmalig, wenn das Gerät die Güte dauerhaft nicht schafft. */
   zuLangsam?: () => void;
   /**
@@ -93,6 +96,8 @@ const GEDULD = 200;
 /** So schnell zieht sich der Arm des Alien zurück und wieder vor (je Sekunde). Vor muss er da sein, ehe die Hand zupackt. */
 const ARM_WEG = 4, ARM_DA = 14;
 const VORLAUF = 15;
+/** So lange (s) löst sich die eigene Hand auf, wenn das Alien zu etwas Kaputtem geht, und wird danach wieder fest. Verschwände sie in einem Bild, sähe schon das nach einem Schnitt aus. */
+const HAND_WEG = 0.22;
 /** So nah (m) zieht das Alien den Blick der Menschen ganz zu sich, und von so weit an gar nicht mehr. */
 const BLICKFANG = { nah: 8, weit: 21 } as const;
 /** So lange (s) dauert der Wechsel, bis vom Haus nichts mehr da ist, wenn man in einen Tunnel steigt. */
@@ -129,10 +134,14 @@ function netze(o: Object3D): Object3D[] {
   return l.length === 0 || l.some((n) => n.children.length > 0) ? [o] : l;
 }
 
+/** Als schwebte sie noch da. */
+const leereHand = (a: AlienSicht): AlienSicht => ({ ...a, geste: 'ruhig', greift: false, anlauf: null, schlag: null, traegt: null, haelt: null, pflicht: null });
+
 export class Szene {
   readonly kameraMensch: Menschkamera;
   readonly kameraAlien: Alienkamera;
   readonly blende: Pflichtblende;
+  private readonly flug: Anflug;
   private readonly renderer: WebGLRenderer;
   private readonly szene = new Scene();
   private readonly kamera = new PerspectiveCamera(50, 1, 0.12, 190);
@@ -197,6 +206,7 @@ export class Szene {
     // Dieselben Kameras und nicht deren Abschrift: Der Spieler dreht sie weiter, während die neue Szene entsteht.
     this.kameraMensch = abloesung?.von.kameraMensch ?? new Menschkamera();
     this.kameraAlien = abloesung?.von.kameraAlien ?? new Alienkamera();
+    this.flug = abloesung?.von.flug ?? new Anflug(this.sanft);
     this.renderer = new WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     this.frei = new Freiblick(this.renderer);
     this.freiInHand = new Freiblick(this.renderer);
@@ -278,6 +288,9 @@ export class Szene {
     this.ziel = alt.ziel;
     this.laufziel = alt.laufziel;
     this.armRuhe = alt.armRuhe;
+    this.handOrt = alt.handOrt;
+    this.handWeg = alt.handWeg;
+    this.angekommen = alt.angekommen;
     this.eigeneZeigen = alt.eigeneZeigen;
     this.unten = alt.unten;
     this.klopfte = alt.klopfte;
@@ -323,6 +336,7 @@ export class Szene {
   }
   /** Getippt: Liegt ein Mensch am Finger, gilt er, dann etwas Kaputtes, sonst die Stelle darunter. */
   greifeBei(z: Zeiger): void {
+    if (this.flug.vor !== null) return;
     const m = this.menschBei(z);
     if (m === null && this.repariereBei(z)) return;
     const p = m === null ? this.strahl(z) : this.ortVon(m);
@@ -415,13 +429,36 @@ export class Szene {
     this.fuehreHand();
     const b = this.v.ablauf.bild(performance.now() / 1000);
     if (!b) return;
-    if (!this.blende.bild(dt, b.fort, b.neu.alien.pflicht?.stufe ?? null)) return;
+    if (!this.blende.bild(dt, b.fort, b.neu.alien.pflicht?.stufe ?? null, this.flug.unterwegs)) return;
+    if (this.lage && this.flug.blendet(this.auftrag(b))) this.blendeUeber();
     this.stelle(b, dt);
     this.renderer.render(this.szene, this.kamera);
     // Bis zum nächsten Bild zählt wieder die ruhige Kamera: für den Finger und für alles, was über einer Figur steht.
     this.kamera.quaternion.copy(this.ruhig);
     this.kamera.updateMatrixWorld();
+    const { da, vor } = this.flug;
+    if (da === this.angekommen) return;
+    this.angekommen = da;
+    this.v.beiAnkunft?.(da ? this.imBild(flugziel(vor!)) : null);
   };
+  private angekommen = false;
+
+  /** Wohin die Kamera des Alien soll, wenn es repariert. Wer nur zuschaut, bleibt über dem Haus. */
+  private auftrag({ neu }: Ablaufbild): Flugauftrag | null {
+    const p = this.v.rolle === 'alien' ? neu.alien.pflicht : null;
+    return p && { stufe: p.stufe, spiel: p.spiel, seit: p.eigen ? Math.max(0, neu.zeit - p.eigen.seit) : 0 };
+  }
+  /** Statt des Flugs, wenn weniger Bewegung eingestellt ist: Die alte Ansicht bleibt als Bild liegen und vergeht über der neuen. */
+  private blendeUeber(): void {
+    const { domElement: von } = this.renderer, bild = document.createElement('canvas');
+    Object.assign(bild, { className: 'sk-ueber', width: von.width, height: von.height });
+    bild.style.animationDuration = `${FLUG.blende}s`;
+    bild.addEventListener('animationend', () => bild.remove());
+    // Die Zeichenfläche ist nach jedem Bild leer. Es muss im selben Zug noch einmal entstehen.
+    this.renderer.render(this.szene, this.kamera);
+    bild.getContext('2d')?.drawImage(von, 0, 0);
+    this.v.halter.append(bild);
+  }
 
   private miss(dt: number): void {
     // Ein Reiter im Hintergrund zeichnet nicht; die Pause danach sagt nichts über das Gerät.
@@ -446,7 +483,7 @@ export class Szene {
 
   /** Vom Bildschirm ins Haus. Je Bild neu: Schiebt sich das Bild unter einem ruhenden Finger weiter, zeigt er woandershin. */
   private fuehreHand(): void {
-    if (!this.zeiger || !this.v.ablauf.handFrei) return;
+    if (!this.zeiger || !this.v.ablauf.handFrei || this.flug.vor !== null) return;
     this.ziel = this.strahl(this.zeiger);
     if (this.ziel) this.v.ablauf.fuehre(this.ziel);
   }
@@ -502,8 +539,10 @@ export class Szene {
 
   private stelle(b: Ablaufbild, dt: number): void {
     const { vorrat } = this, zeit = mische(b.von.zeit, b.bis.zeit, b.t);
+    // Die Hand darf sich erst noch auflösen; danach kommt sie frisch wieder.
+    const loestSichAuf = this.stelleHandWeg(b, dt);
     if (b.frisch) {
-      this.alien.neu();
+      if (!loestSichAuf) this.alien.neu();
       vorrat.haus.neu();
       vorrat.wirkung.neu();
       this.wackeln.neu();
@@ -577,10 +616,22 @@ export class Szene {
     this.v.beiAlienschritt?.(ort, staerke);
   }
 
+  /** 0 da, 1 aufgelöst: die eigene Hand, während das Alien repariert. */
+  private handWeg = 0;
+  /** Wo die eigene Hand zuletzt schwebte. */
+  private handOrt: Punkt | null = null;
+  /** Gibt zurück, ob sie gerade dabei ist, sich aufzulösen. */
+  private stelleHandWeg(b: Ablaufbild, dt: number): boolean {
+    if (this.v.rolle !== 'alien') return false;
+    if (b.hand) this.handOrt = { ...b.hand };
+    this.handWeg = !b.fort ? Math.max(0, this.handWeg - dt / HAND_WEG) : this.handOrt ? Math.min(1, this.handWeg + dt / HAND_WEG) : 1;
+    return b.fort && this.handWeg < 1;
+  }
+
   private stelleAlien(b: Ablaufbild, dt: number): void {
     // Die eigene Hand folgt dem Neuesten, die fremde dem, was man auch von den Figuren sieht.
-    const s = b.hand ? b.neu : b.bis, a = s.alien;
-    const hand = b.hand ?? { x: mische(b.von.alien.hand.x, a.hand.x, b.t), z: mische(b.von.alien.hand.z, a.hand.z, b.t) };
+    const s = b.hand ? b.neu : b.bis, loestSichAuf = b.fort && this.v.rolle === 'alien' && this.handWeg < 1, a = loestSichAuf ? leereHand(s.alien) : s.alien;
+    const hand = b.hand ?? (loestSichAuf ? this.handOrt : null) ?? { x: mische(b.von.alien.hand.x, a.hand.x, b.t), z: mische(b.von.alien.hand.z, a.hand.z, b.t) };
     const zeit = b.hand ? s.zeit : mische(b.von.zeit, s.zeit, b.t);
     const nurHand = this.v.rolle === 'alien' || b.eigen === null;
     // Wer sich ein Stück losreißt, reißt an der Hand. Das Alien spürt es, und der in der Hand auch.
@@ -633,8 +684,9 @@ export class Szene {
       l = k;
     } else {
       if (b.frisch) this.kameraAlien.springe();
-      l = this.kameraAlien.bild(dt, b.hand ?? alien.hand, kamera.aspect);
+      l = this.flug.bild(dt, this.auftrag(b), this.kameraAlien.bild(dt, b.hand ?? alien.hand, kamera.aspect), this.lage, kamera.aspect);
     }
+    const fliegt = this.flug.vor !== null;
 
     this.lage = l;
     kamera.position.set(l.ort.x, l.ort.y, l.ort.z);
@@ -642,7 +694,7 @@ export class Szene {
     this.ruhig.copy(kamera.quaternion);
     const w = this.wackeln.bild(dt), auf = (l.oeffnung * Math.PI) / 180;
     kamera.rotation.set(-l.neigung + w.neigung * auf, l.gier + Math.PI + w.gier * auf, w.kippen, 'YXZ');
-    const nah = e ? 0.12 : 1;
+    const nah = e ? 0.12 : fliegt ? 0.3 : 1;
     if (kamera.fov !== l.oeffnung || kamera.near !== nah || this.seitenAlt !== kamera.aspect) {
       Object.assign(kamera, { fov: l.oeffnung, near: nah });
       this.seitenAlt = kamera.aspect;
@@ -652,7 +704,9 @@ export class Szene {
     // Wer entkommen ist, schaut mit den Augen des Alien zu, aber ohne dessen Dunkelheit: Verraten kann er nichts mehr.
     const zuschauer = this.v.rolle === 'mensch' && !e;
     this.vorrat.haus.ansicht(this.v.rolle === 'alien' || zuschauer ? 'alien' : 'mensch');
-    this.frei.licht(this.v.rolle === 'alien' && b.neu.uhr.phase !== 'ende' ? b.hand ?? alien.hand : null, lichtWeite(alien.pannen), sofort);
+    this.vorrat.haus.heben(this.flug.waende);
+    const licht = this.flug.licht({ ...(b.hand ?? alien.hand), weit: lichtWeite(alien.pannen) });
+    this.frei.licht(this.v.rolle === 'alien' && b.neu.uhr.phase !== 'ende' ? licht : null, licht.weit, sofort);
     for (const f of [this.frei, this.freiInHand]) f.oberwelt(this.unten, l.ort.y);
     if (e) {
       const o = inHand && g ? g.getWorldPosition(this.p) : e;
@@ -668,7 +722,7 @@ export class Szene {
       const t = this.v.rolle === 'alien' ? alien.traegt : null, f = t && this.alien.haelt(t.id) ? this.figuren.gruppeVon(t.id) : null;
       this.frei.stelle(kamera, null, width, height);
       this.kuerzeArm(this.freiInHand, b, dt);
-      this.freiInHand.durchsicht(DURCHSICHT * this.armRuhe);
+      this.freiInHand.durchsicht(Math.max(DURCHSICHT * this.armRuhe, this.handWeg));
       this.freiInHand.geistere(this.geist, this.uhr);
       this.freiInHand.stelle(kamera, f ? f.getWorldPosition(this.p) : null, width, height, true);
     }

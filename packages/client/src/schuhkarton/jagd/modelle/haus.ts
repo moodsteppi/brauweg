@@ -30,6 +30,8 @@ export type Ansicht = 'alien' | 'mensch';
 export interface Hausmodell extends Modell {
   /** Aus wessen Augen man zuschaut. Der erste Aufruf stellt sofort, jeder weitere senkt oder hebt die Wände sichtbar. */
   ansicht: (rolle: Ansicht) => void;
+  /** Je Bild: wie weit die Wände für das Alien trotzdem oben sind, 0 bis 1. Fliegt es zu etwas Kaputtem (anflug.ts), wachsen sie mit; an ihnen hängt manches davon. */
+  heben: (anteil: number) => void;
   /** Je Bild oder bei Änderung; jeder Durchgang und jedes Kästchen bewegt sich von selbst dorthin. */
   durchgaenge: (d: readonly DurchgangSicht[]) => void;
   kaesten: (k: readonly KastenSicht[]) => void;
@@ -84,13 +86,14 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
   gruppe.add(platten.netz);
 
   const innen = pressen.filter((p) => p.schattenlos).map((p) => p.bone);
-  let rolle: Ansicht | null = null, tief = 0, ziel = 0, sortiert = false;
+  let rolle: Ansicht | null = null, tief = 0, ziel = 0, gehoben = 0, sortiert = false;
   function stelleWaende(): void {
     const t = 1 - tief * tief * (3 - 2 * tief);
     for (const o of ORTE) {
       const { wand, oben, loch } = h[o];
       wand.matrix.makeScale(1, t, 1).setPosition(0, SCHNITT * (1 - t), 0);
-      oben.matrix.makeScale(1, tief < 0.4 ? 1 : 0, 1);
+      // Tischplatten, Lampen und Bilder klappen mit den Wänden auf wie in einem Bilderbuch.
+      oben.matrix.makeScale(1, klemme((0.9 - tief) / 0.6), 1);
       loch.matrix.makeScale(1, 1 + (LOCHSTAUCHUNG - 1) * (1 - t), 1);
     }
     platten.stelle(1 - t);
@@ -119,6 +122,12 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
       if (rolle === null) { tief = ziel; stelleWaende(); }
       rolle = neu;
     },
+    heben(anteil) {
+      if (anteil === gehoben) return;
+      gehoben = anteil;
+      tief = Math.max(0, ziel - gehoben);
+      stelleWaende();
+    },
     durchgaenge(alle) { wege.setze(alle); },
     kaesten(alle) { kaesten.setze(alle); },
     krater(liste, jetzt) { risse.stelle(liste, jetzt); },
@@ -131,7 +140,7 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
     aktualisieren(dt) {
       satz.uniformen.uZeit.value += dt;
       const wegeNeu = wege.aktualisieren(dt), tuerenNeu = tueren.aktualisieren(dt, tief), kaestenNeu = kaesten.aktualisieren(dt), krachNeu = krach.aktualisieren(dt), streicheNeu = streiche.aktualisieren(dt), korbNeu = koerbchen.aktualisieren();
-      if (tief !== ziel) { tief = klemme(tief + (Math.sign(ziel - tief) * dt) / SENKZEIT); stelleWaende(); }
+      if (gehoben === 0 && tief !== ziel) { tief = klemme(tief + (Math.sign(ziel - tief) * dt) / SENKZEIT); stelleWaende(); }
       if (wegeNeu || tuerenNeu || kaestenNeu || krachNeu || streicheNeu || korbNeu || !sortiert) sortiere();
     },
     entsorgen() { for (const f of fertig) f.entsorgen(); satz.entsorgen(); risse.entsorgen(); platten.entsorgen(); },

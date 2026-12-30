@@ -153,6 +153,8 @@ Am selben Kästchen oder Ausgang bekommt niemand dasselbe Spiel zweimal.
 | `merken` | hinter acht Klappen drei Zahnräder kurz sehen, dann wiederfinden | falsche Klappe, die Räder zeigen sich noch einmal |
 | `wippe` | den Schlüssel auf einem kippenden Brett zwei Sekunden lang in der Mitte halten | heruntergerutscht, ein Teil der Zeit ist weg |
 
+Bei jedem Fehler wackelt die Karte und wird rot, darüber steht groß ein Wort („Daneben!“, „Berührt!“, `RUF` in `Knackspiel.tsx`), auf ihr der Satz, woran es lag.
+
 - **Jedes Spiel hat seine eigene Bewegung**, keine kommt zweimal vor: Zeitpunkt treffen, rubbeln, Reihenfolge sehen, führen, suchen, merken,
   ausgleichen. Wer eines dazunimmt, prüft das zuerst. Eines dauert einen geübten Menschen zwei bis dreieinhalb Sekunden; länger ist
   niemand vor der Hand sicher.
@@ -264,7 +266,8 @@ danach 1,5 s laut, eine Schallwelle fände einen also auch im Stehen.
 - **Tragen und zappeln.** Wer in der Hand hängt, wird zum Schuhkarton gebracht, höchstens 12 s lang; dann wird die Hand von allein müde. Freizappeln geht im Takt (`TRAGEN`): Alle 1,4 s wird der Knopf
   für 0,4 s grün, und jeder Druck darin zählt. **Vier Treffer machen frei**, früher als nach gut 5 s geht es also nie. In jedem Takt zählt nur ein Druck, wildes Tippen bringt nichts. Derselbe Ring wie beim Klettern zieht sich um den Knopf zusammen. Von den Ecken des Hauses
   bis zum Schuhkarton braucht die Hand 3 bis 6 s, aus dem Garten bis 8 s: Es gelingt, wenn das Alien trödelt oder von weit her kommt.
-  **Ging es daneben**, steht beim Zappeln, Klettern und auf der Leiter groß „Zu früh!“ oder „Zu spät!“ über dem Knopf (`Zug.patzer`, `Knoepfe.tsx`).
+  **Ging es daneben**, steht beim Zappeln, Klettern und auf der Leiter groß „Zu früh!“ oder „Zu spät!“ über dem Knopf (`Zug.patzer`, `Knoepfe.tsx`). Derselbe Ruf steht in
+  jedem Knackspiel und jedem Minispiel, in dem etwas danebengehen kann (`oberflaeche/Patzer.tsx`): ein Wort, dazu wackelt es und brummt kurz.
   Beide sehen es: Um den Knopf füllen sich vier Stücke, beim Menschen wie beim Alien, und bei jedem Treffer reißt es an der Hand, das Bild ruckt. Ab der Hälfte warnt das Alien ein Hinweis. Entwischt jemand, greift die Hand 1,2 s nicht. Hinein fällt man in die Mitte, unten, wo der Weg hinaus von vorn beginnt.
 
 ### Karte und Wegpunkt
@@ -285,7 +288,7 @@ wenn er offen ist. Den Menschen zeigen runde Pfeile in derselben Farbe dazu jede
 Im Haus des Alien geht hin und wieder etwas kaputt und stört **nur das Alien**, die Menschen nie. Es darf bleiben und damit weiterspielen. Heil
 wird es erst, wenn es **selbst hinläuft**, dort den großen Knopf drückt und ein Minispiel schafft. Solange ist es weg: Die Menschen haben freie Bahn. Jedes Spiel hat
 seinen festen Ort im Haus, das Rohr in der Küche, den Lichtschalter im Schlafzimmer; ein rotes Zeichen zeigt die Richtung, und steht die Hand davor
-(3,2 m), wird es grün. Das Spiel geht genau dort auf, wo das kaputte Ding steht. Danach muss es alle neu suchen. Regeln in `jagd/pflicht.ts`, Zahlen in `PANNE` und `WEG`, die Orte in `STATIONEN` (`arena.ts`).
+(3,2 m), wird es grün. Die Kamera fliegt dorthin, und das Spiel geht aus dem kaputten Ding heraus auf (siehe „Der Flug zum Kaputten“). Danach muss es alle neu suchen. Regeln in `jagd/pflicht.ts`, Zahlen in `PANNE` und `WEG`, die Orte in `STATIONEN` (`arena.ts`).
 
 | Störung | Spiele | Was es das Alien kostet |
 | --- | --- | --- |
@@ -298,7 +301,7 @@ seinen festen Ort im Haus, das Rohr in der Küche, den Lichtschalter im Schlafzi
 
 - Zwölf Spiele, aber nur sechs Störungen: Sonst müsste man für jedes eine neue Regel lernen. Es ist nie zweierlei auf einmal kaputt, und
   ein Spiel kommt erst wieder, wenn fünf andere dran waren. Das Licht geht in jeder Runde als Erstes oder Zweites aus.
-- Beim Anpfiff repariert es schon etwas (nie das Licht), 8 bis 12 s lang: der Vorsprung, um aus dem Schuhkarton und ins erste Versteck zu kommen.
+- Beim Anpfiff repariert es schon etwas (nie das Licht): erst der Flug dorthin, dann 8 bis 12 s das Spiel. Das ist der Vorsprung, um aus dem Schuhkarton und ins erste Versteck zu kommen.
 - **Ab und zu.** Von allein kommt die erste Panne 30 bis 40 s nach seiner ersten Rückkehr, jede weitere 65 bis 85 s nach der letzten Reparatur, auch nach der eines Streichs. In den
   letzten 30 s geht nichts mehr kaputt. Wer das Alien spielt, will jagen: Alle 20 bis 30 s kam es aus den Minispielen kaum heraus, alle zwei Minuten merkte man kaum etwas davon.
 
@@ -317,13 +320,26 @@ geht (`vorbei` in `streicheAus`). Beim ersten gelben steht einmal da, was er hei
 
 | Stufe | Dauer | Das Alien | Was gilt |
 | --- | --- | --- | --- |
-| `geht` | 0,6 s | hockt sich davor, hingelaufen ist es schon | Hände leer (ein Schuh darin wird abgestellt), das Haus ist aus seiner Sicht verschwunden |
+| `geht` | 1,5 s | hockt sich davor, hingelaufen ist es schon; so lange fliegt die Kamera hin und geht die Karte auf. Auch die Runde beginnt damit | Hände leer (ein Schuh darin wird abgestellt), das Haus ist aus seiner Sicht verschwunden |
 | `weg` | 4 bis 15 s, beim Anpfiff 8 bis 12 s | spielt das Minispiel | Ist es fertig, kommt es zurück, und die Panne ist behoben; nach 15 s kommt es auch so, aber die Panne bleibt. Nach 1,5 s kann es mit „Weggehen“ aufhören, dann bleibt sie ebenfalls |
-| `kommt` | 1,5 s | dreht sich um | sieht noch nichts |
+| `kommt` | 1,9 s | dreht sich um: erst das Ergebnis, dann geht die Karte zu, und die Kamera fliegt zurück | sieht noch nichts |
 
 - Wen es beim Weggehen in der Hand hat, der ist frei (`entwischt`, Grund `losgelassen`). Das zählt nicht als Fang.
 - In weniger als 8 s fertig: Beim Zurückkommen kann es sofort horchen, auch wenn die Pause noch liefe.
-- Ein Fehler im Minispiel sperrt 0,8 s, auch hier ab dem Fehler und nicht erst, wenn der Server davon erfährt.
+- Ein Fehler im Minispiel sperrt 0,8 s, auch hier ab dem Fehler und nicht erst, wenn der Server davon erfährt. So lange steht groß da, was es war („Zu früh!“, „Falsche Tonne!“, `RUF` in
+  `Minispiel.tsx`); läuft die Zeit ab, „Zeit um!“.
+
+**Der Flug zum Kaputten** (`jagd/anflug.ts`). Zwischen Jagd und Minispiel gibt es keinen Schnitt: Die Kamera fliegt in 1,05 s von genau dort, wo sie im letzten Bild stand, im Bogen über
+Mauern und Möbel vor den Gegenstand und schaut am Ende frontal und nah darauf. Erst dann wächst die Karte dort heraus. Danach geht sie dorthin zurück, und die Kamera ist in 0,85 s wieder über der
+Hand. Das gilt für alle zwölf Spiele und auch für das erste beim Anpfiff.
+
+- **Wann**, sagt allein der Server mit der Stufe; `FLUG` füllt nur `WEG.dauer`. Wer das eine ändert, prüft das andere (`anflug.test.ts`). Kommt die Meldung spät, fliegt sie schneller, und bis sie
+  da ist, bleibt die Karte zu, auch wenn das Spiel schon läuft.
+- **Was am Ende im Bild ist**, steht je Spiel in `BLICKE`. Ein neues Spiel braucht dort eine Zeile. Der Test fliegt jede Strecke aus jeder Richtung und in vier Bildformaten ab: kein Sprung, nichts im Weg, und der
+  Gegenstand wandert im Bild stetig zur Mitte.
+- Die abgeschnittenen Wände wachsen dabei wieder hoch (`Hausmodell.heben`), sonst hinge der Sicherungskasten in der Luft. Das Licht wandert mit, die eigene Hand löst sich auf.
+- **Verraten** wird nichts: Solange `pflicht` gesetzt ist, schickt der Server dem Alien keine Menschen, keine Spuren und keine offenen Kästchen (`sicht.ts`).
+- Wer „weniger Bewegung“ eingestellt hat, sieht statt des Flugs die alte Ansicht in 0,3 s in die neue übergehen.
 
 | Spiel | Aufgabe | Fehler | Zahlen (`SPIEL`) |
 | --- | --- | --- | --- |
@@ -342,8 +358,8 @@ geht (`vorbei` in `streicheAus`). Beim ersten gelben steht einmal da, was er hei
 
 Auch hier gilt: Keine zwei Spiele mit derselben Bewegung, weder untereinander noch mit einem Knackspiel.
 
-Gemessen mit einem gerechneten Spieler, der jede Panne sofort repariert, ohne Streiche (40 Runden, siehe Messwerkzeuge): Er ist im Mittel 6,3 s im
-Minispiel, das Alien ist je Mal 8,2 s weg, in vollen fünf Minuten zweimal, mit dem Anpfiff zusammen 25 s. Wer hingeht und gar nicht spielt, ist jedes Mal 17 s weg.
+Gemessen mit einem gerechneten Spieler, der jede Panne sofort repariert, ohne Streiche (40 Runden, siehe Messwerkzeuge): Er ist im Mittel 6,2 s im
+Minispiel, das Alien ist je Mal 9,6 s weg, in vollen fünf Minuten dreimal, mit dem Anpfiff zusammen 38 s (ohne den Flug waren es 8,1 und 33 s). Wer hingeht und gar nicht spielt, ist jedes Mal 18 s weg.
 Wer gar nicht hingeht, ist nur beim Anpfiff weg und lebt mit dem Schaden.
 
 ### Vertrag
@@ -352,7 +368,7 @@ Wer gar nicht hingeht, ist nur beim Anpfiff weg und lebt mit dem Schaden.
   `lichtWeite(pannen)`, und nur diese Funktion.
 - **Zustand.** `Alien.pflicht` ist `null` oder `{ stufe, spiel, seit, aufgabe, nr, zugUm, gesperrtBis, fertigUm, stand }`.
   `aufgabe` gibt es nur in der Stufe `weg`.
-- **`istWeg(welt)`** in `jagd/sicht.ts` ist wahr, solange es repariert. So lange weist `runde.ts` die Hand ab. Jede Runde beginnt in `weg`. Wer wissen will, ob das Alien da ist, fragt diese Funktion und nicht die Stufe.
+- **`istWeg(welt)`** in `jagd/sicht.ts` ist wahr, solange es repariert. So lange weist `runde.ts` die Hand ab. Jede Runde beginnt in `geht`, aber ohne `alienGeht`. Wer wissen will, ob das Alien da ist, fragt diese Funktion und nicht die Stufe.
 - **Sicht.** Die Menschen erfahren von `pflicht` nur `stufe` und `spiel`; wie lange es noch dauert, sollen sie nicht ausrechnen können.
   Das Alien bekommt zusätzlich `eigen` mit Beginn, letzter Zugnummer, Sperre und dem, was von der Aufgabe zu sehen sein darf:
   bei der Fliege, wo sie ist, nicht wohin sie fliegt.
@@ -411,6 +427,7 @@ packages/client/src/schuhkarton
   skin.ts                         welche Figur auf einem Platz sitzt, und die auf dem Gerät gemerkte Wahl
   jagd/spielablauf.ts             Zeitabgleich + Verlauf + Vorhersage = ein Bild
   jagd/szene.ts, jagd/kamera.ts   three.js im Bildtakt, ohne React; auch Wackeln, Trefferstopp und Blitz
+  jagd/anflug.ts                  der Flug zu dem, was das Alien repariert, und zurück; nur Rechnung
   jagd/freiblick.ts               was wegfällt oder dunkel ist: Wände vor der Figur, alles außerhalb des Lichts
   jagd/schlupf.ts                 wie es aussieht, wenn jemand ins Versteck schlüpft: Haltung, Höhe, was das Ding dabei tut
   jagd/modelle/haus.ts            das Haus aus den Listen des Kerns; zimmer.ts, riesenmoebel.ts, moebelbau.ts, schrank.ts (der Kleiderschrank mit dem Labyrinth), tischglas.ts, karton.ts, garten.ts, ausgaenge.ts und schloesser.ts gehören dazu
@@ -425,6 +442,7 @@ packages/client/src/schuhkarton
   jagd/eingabe/                   Laufen, Umsehen, Hand; alle Knöpfe und übrigen Tasten gehören oberflaeche/tasten.ts. steuerung.ts merkt, womit man steuert, stick.ts ist der Stick
                                   samt Lauftasten für beide Rollen, nachlauf.ts lässt die Figur dem Finger folgen
   jagd/oberflaeche/               Anzeige, Knöpfe, Karte, Wegpunkt, Anleitung, Übung, Ergebnis; wegweiser.ts rechnet den Weg von Tür zu Tür
+  jagd/oberflaeche/Patzer.tsx     der große Ruf, wenn etwas danebenging, für Knöpfe, Knackspiele und Minispiele
   jagd/oberflaeche/Laermbogen.tsx   der leuchtende Rand, wenn es gekracht hat
   jagd/oberflaeche/Auswege.tsx, Horchwarnung.tsx   die Pfeile zu den Ausgängen und zu dem, was kaputt ist; „Stehen bleiben!“, gerechnet in horchwarnung.ts
   jagd/knackspiel/                die sieben Knackspiele als Karte über dem Bild
@@ -585,7 +603,7 @@ der gleichnamigen `.ts` oder `.tsx`.
 
 | Seite | Zeigt |
 | --- | --- |
-| `runde.html?rolle=alien&menschen=3&lage=pflicht` | eine ganze Runde zum Spielen, jeder Raum, jeder Weg, Garten (`garten`, `hindernis`, `tor`, `ausbruch`), Tunnel (`tunnel`, `tunnellang`, `loch`), Kleiderschrank (`schrank` mit `spalte=0…5`, `reihe=0…2`), jede andere Stelle (`ort` mit `x=`, `z=`, `winkel=`, die Hand bei `ax=`, `az=`; ohne Angabe hinter dem Fernseher), Schuhkarton (`karton` mit `weg=0…4` für die Art des Auswegs und `auf=` für die Sache, auf der man steht, `einwurf`), Zimmer (`wohn`, `kueche`, `schlaf`, `flur`), oben auf den Möbeln (`oben`), Horchen (`lage=horchen`), Spuren (`lage=spuren`), Ausgänge (`ausgang` mit `art=mauerloch\|…` und `stand=frage\|nichts\|gefunden\|bereit\|offen`, `hinaus`), Werkzeuge (`werkzeuge`), Klettern (`klettern`, mit `zieht=1` im Takt), Krachmacher und Streiche (`krach`, `streich`, mit `nr=`), Verstecke (`versteck` mit `art=busch\|schuh\|…`, `nr=`, `quer=1`, `ruht=` Sekunden darin), Reparieren am Ort (`station`, `davor`) und Behaltene (`raus`, `selbstraus`) als gestellte Lage, auch mit Verzug und Verlust auf der Leitung |
+| `runde.html?rolle=alien&menschen=3&lage=pflicht` | eine ganze Runde zum Spielen, jeder Raum, jeder Weg, Garten (`garten`, `hindernis`, `tor`, `ausbruch`), Tunnel (`tunnel`, `tunnellang`, `loch`), Kleiderschrank (`schrank` mit `spalte=0…5`, `reihe=0…2`), jede andere Stelle (`ort` mit `x=`, `z=`, `winkel=`, die Hand bei `ax=`, `az=`; ohne Angabe hinter dem Fernseher), Schuhkarton (`karton` mit `weg=0…4` für die Art des Auswegs und `auf=` für die Sache, auf der man steht, `einwurf`), Zimmer (`wohn`, `kueche`, `schlaf`, `flur`), oben auf den Möbeln (`oben`), Horchen (`lage=horchen`), Spuren (`lage=spuren`), Ausgänge (`ausgang` mit `art=mauerloch\|…` und `stand=frage\|nichts\|gefunden\|bereit\|offen`, `hinaus`), Durchgänge in Schleife (`hindurch` mit `nr=` oder `kartonweg=0…4`, `rueck=1`), Werkzeuge (`werkzeuge`), Klettern (`klettern`, mit `zieht=1` im Takt), Krachmacher und Streiche (`krach`, `streich`, mit `nr=`), Verstecke (`versteck` mit `art=busch\|schuh\|…`, `nr=`, `quer=1`, `ruht=` Sekunden darin), Reparieren am Ort (`station`, `davor` mit `spiel=` und `dx=`, `dz=` für die Stelle der Hand; `pflicht` mit `spiel=`) und Behaltene (`raus`, `selbstraus`) als gestellte Lage, auch mit Verzug und Verlust auf der Leitung |
 | `minispiele.html?spiel=socken` | die zwölf Minispiele des Alien mit Zeit und Fehlern; `ab=geht\|weg`, `anpfiff=1` |
 | `knacken.html` | die Knackspiele der Menschen, einzeln oder alle nebeneinander |
 | `spiel.html?bild=anleitung` | Anleitung, Übung, Warteraum und Ergebnis mit festem Inhalt; `bild=ergebnis&menschen=4&frei=2` für unentschieden, `zeit=1` für abgelaufene Zeit, `bild=warteraum&menschen=5` zu sechst, `bild=uebung&rolle=alien&schritt=4` für eine Aufgabe der Übung |

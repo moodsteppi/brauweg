@@ -6,6 +6,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { setzeSprachwahl } from '../../../i18n';
+import { vergissVibration } from '../../oberflaeche/fuehlbar';
 import { AUFGABEN } from '../proben/spielbilder';
 import type { Knackstelle } from './knackbuch';
 import { Knackspiel } from './Knackspiel';
@@ -279,6 +280,22 @@ describe('Finger', () => {
     zeige('wippe');
     finger('pointerDown', [30, 100], 'touch', 1); finger('pointerDown', [330, 100], 'touch', 2); finger('pointerUp', [330, 100], 'touch', 2); finger('pointerUp', [30, 100], 'touch', 1);
     expect(druecke()).toEqual([null, 'links', 'rechts', 'links', null]);
+  });
+  it('was danebengeht, wird groß gerufen und brummt, je Fehler einmal; bei einem guten Zug nicht', () => {
+    const ruf = (): (string | null)[] => { const e = document.querySelector('.skk .skj-patzer')!; return [e.textContent, e.getAttribute('data-ruft')]; }, gebrummt = vi.fn();
+    vergissVibration(); Object.defineProperty(navigator, 'vibrate', { value: gebrummt, configurable: true });
+    const fehler = (): number => gebrummt.mock.calls.filter(([m]) => Array.isArray(m)).length;
+    zeige('schloss');
+    zielt(true); tippe([200, 20]);
+    expect([ruf(), fehler()]).toEqual([['', null], 0]);
+    warte(KNACKEN.sperre); zielt(false, 1); tippe([200, 20]);
+    expect([ruf(), fehler()]).toEqual([['Daneben!', '1'], 1]);
+    cleanup(); gebrummt.mockClear(); zeige('latten');
+    for (const [n, an] of [[1, '1'], [2, '0']] as const) { taste(`Digit${ziffern(AUFGABEN.latten.bretter)[0]!.n}`); expect([ruf(), fehler()]).toEqual([['Falsch!', an], n]); warte(KNACKEN.sperre + 0.1); }
+    cleanup(); setzeSprachwahl('en'); zeige('wippe');
+    for (let i = 0; i < 120 && !karte().dataset.gesperrt; i++) warte(1 / 60);
+    expect(ruf()).toEqual(['Tipped!', '1']);
+    delete (navigator as { vibrate?: unknown }).vibrate;
   });
   it('Wippe: Fällt der Schlüssel, steht es da, genau einmal', () => {
     zeige('wippe');
