@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { handSchritt } from '../src/jagd/alien-hand.js';
-import { DINGE, DINGMASS, DURCHGAENGE, GRUND, HANDSPERREN, KARTON, MAUER, MAUERN, dingFlaeche, gangDauer, imKarton, kreisGegen, obersteFlaeche } from '../src/jagd/arena.js';
+import { ankunft, DINGE, DINGMASS, DURCHGAENGE, GRUND, HANDSPERREN, KARTON, MAUER, MAUERN, dingFlaeche, gangDauer, imKarton, kreisGegen, obersteFlaeche } from '../src/jagd/arena.js';
 import { HANDWAENDE } from '../src/jagd/grund.js';
 import { beginneGang } from '../src/jagd/bewegung.js';
 import type { Runde } from '../src/jagd/runde.js';
@@ -377,8 +377,8 @@ describe('Verstecke', () => {
 
   it('im Gitter ist man noch zu packen, unter dem Boden nicht mehr', () => {
     const gitter = DURCHGAENGE.find((d) => d.art === 'gitter')!, brett = DURCHGAENGE[2]!;
-    for (const [weg, takteVorher, gepackt] of [[gitter, 2, true], [brett, in_(gangDauer(brett) * 0.7), false]] as const) {
-      const r = runde(), f = stelle(r, 0, weg.a);
+    for (const [weg, takteVorher, gepackt] of [[gitter, 2, true], [brett, in_(gangDauer(brett) * 0.8), false]] as const) {
+      const r = runde(), f = stelle(r, 0, ankunft(weg, true));
       beginneGang(f, weg.nr, false);
       takte(r, takteVorher);
       assert.ok(f.gang && f.verdeckt === !gepackt);

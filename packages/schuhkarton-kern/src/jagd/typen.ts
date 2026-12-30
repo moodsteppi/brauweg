@@ -84,7 +84,7 @@ export interface Durchgang {
   /** Stelle in DURCHGAENGE. */
   nr: number;
   art: DurchgangArt;
-  /** Die beiden Enden; an ihnen stehen die Füße. Bei einem Ausgang liegt `b` im Garten, bei einem Brett genau darunter im Tunnel, beim Karton draußen. */
+  /** Die beiden Enden; an ihnen stehen die Füße. Bei einem Ausgang liegt `b` im Garten, beim Karton draußen, bei einem Brett genau darunter im Tunnel: `a` ist dort die Mitte vom Loch, und stehen kann man nur an seinem Rand (`ankunft` in arena.ts). */
   a: Punkt3;
   b: Punkt3;
   /** Führt aus dem Haus in den Garten. Frei ist man erst hinter einem Gartentor (grund.ts). */

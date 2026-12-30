@@ -1,7 +1,7 @@
 /** Die Tunnel: vier Netze unter dem Haus, in denen man läuft, doppelt so schnell wie oben, und in denen niemand einen greift. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DURCHGAENGE, KARTONWEGE, TIEFE, gangDauer, imKarton } from '../src/jagd/arena.js';
+import { ankunft, DURCHGAENGE, KARTONWEGE, TIEFE, gangDauer, imKarton } from '../src/jagd/arena.js';
 import type { Runde } from '../src/jagd/runde.js';
 import { KARTONLOECHER, LOECHER, TUNNEL, TUNNELNETZE, imTunnel, tunnelBei, untenDrin } from '../src/jagd/tunnel.js';
 import type { Mensch, Punkt } from '../src/jagd/typen.js';
@@ -71,7 +71,8 @@ test('hinunter, laufen und an einem anderen Loch wieder hinauf', () => {
   for (const ziel of [n.dazwischen[0]!, n.loecher[1]!]) for (let i = 0; i < 80 && weit(f, ziel) > 0.4; i++) { const l = weit(f, ziel); r.handeln(1, { art: 'laufen', x: (ziel.x - f.x) / l, z: (ziel.z - f.z) / l, springen: false }); r.schritt(); }
   assert.ok(r.handeln(1, { art: 'tun' }));
   takte(r, hinab);
-  assert.deepEqual([f.x, f.y, f.z], [DURCHGAENGE[zweites]!.a.x, 0, DURCHGAENGE[zweites]!.a.z]);
+  const oben = ankunft(DURCHGAENGE[zweites]!, true);
+  assert.deepEqual([f.x, f.y, f.z], [oben.x, 0, oben.z]);
   assert.deepEqual(gemeldet(r, 'durchgang').map((e) => [e.durchgang, e.rueck]), [[erstes, false], [zweites, true]]);
 });
 

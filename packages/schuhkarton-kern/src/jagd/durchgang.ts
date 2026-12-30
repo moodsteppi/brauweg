@@ -7,6 +7,7 @@
  *   offen ist. Das Spiel dazu führt knacken.ts. Wer beim Aufgehen dabei ist, geht gleich hindurch, sonst bräuchte es genau im
  *   gefährlichsten Augenblick noch einen Druck. Der Weg aus dem Schuhkarton steht offen (karton.ts), und dort oben braucht es gar keinen Druck: Wer hineinläuft, ist
  *   unterwegs. Nur an der Leiter wird gedrückt, denn sie hält einen lange fest, und daran vorbei will man auch.
+ *   Wer im Sprung über einem Loch im Boden herunterkommt, fällt ebenso ohne Druck hinein; das rechnet bewegung.ts, damit das Gerät es im selben Takt zeigt.
  * Schreibt: durchgaenge (zustand, knackt, drin, farbe), Mensch.gang/tutAn/zustand/unangreifbarBis. Meldet: durchgang, angesetzt, ausgangOffen. Den Ausbruch meldet runde.ts, wenn
  *   die Bewegung am anderen Ende ankommt, und das Entkommen, wenn jemand durch ein Gartentor läuft.
  * Ausgelost wird in start(): DURCHGANG.offenHaus Ausgänge lassen sich öffnen, jeder bekommt eine Farbe, der Rest ist vernagelt. Bodenbretter sind immer offen.

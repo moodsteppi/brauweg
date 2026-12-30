@@ -8,7 +8,7 @@
  */
 import { Matrix4, type Bone } from 'three';
 
-import { DURCHGAENGE, INNEN, KARTONWEGE, PAPPE, OBERLICHT as OBERLICHT_UNTEN, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DURCHGAENGE, INNEN, KARTONWEGE, LUKENSCHACHT, PAPPE, OBERLICHT as OBERLICHT_UNTEN, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { GARTENTUEREN } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { LOECHER } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { AusgangArt, Ausgangfarbe, DurchgangSicht, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
@@ -201,7 +201,7 @@ export class Ausgaenge {
   /** Kellerluke im Schlafzimmer und die Klappe draußen, zu der sie führt. */
   private luke(h: Haus, z: Zufall): void {
     const w = this.wege[LUKE.nr]!;
-    for (const [i, p] of [LUKE.a, LUKE.b].entries()) {
+    for (const [i, p] of [LUKE.a, LUKENSCHACHT].entries()) {
       const { k, fest } = abteilBei(h, p.x, p.z);
       k.an(fest, () => grube(k, p.x, p.z, 1.6, 1.6));
       k.an(w.teile[i]!, () => k.bei(lage(0.86, 0, 0), () => {
@@ -365,7 +365,7 @@ export class Ausgaenge {
       case 'fenster': setze(0, lage(INNEN.x1 + HALB, SCHEIBE.unten + 0.02, FENSTER.a.z - SCHEIBE.breite / 2 + 0.07, -R + o * 1.35)); break;
       case 'luke':
         setze(0, lage(LUKE.a.x - 0.86, 0.03, LUKE.a.z, 0, 0, o * 1.9));
-        setze(1, lage(LUKE.b.x + 0.86, 0, LUKE.b.z, Math.PI, 0, o * 1.9));
+        setze(1, lage(LUKENSCHACHT.x + 0.86, 0, LUKENSCHACHT.z, Math.PI, 0, o * 1.9));
         break;
       // Es schwingt nach draußen auf wie eine kleine Tür.
       case 'gitter': setze(0, lage(INNEN.x0 - HALB, 0, GITTER.a.z + GITTERBREITE / 2, R + o * 1.5)); break;

@@ -533,6 +533,8 @@ const ausKarton = (art: 'wandloch' | 'seil', quer: 'x' | 'z', seite: -1 | 1, lae
   const wand = seite < 0 ? KARTON[`${quer}0`] : KARTON[`${quer}1`], ort = (q: number): Punkt => (quer === 'x' ? { x: q, z: laengs } : { x: laengs, z: q });
   return durchgang(art, obenAuf(ort(wand - seite * 0.55)), { ...ort(wand + seite * (PAPPE.dicke + 0.6)), y: 0 });
 };
+/** Hier kommt man aus der Kellerluke wieder ans Licht. Daneben steht man dann. */
+export const LUKENSCHACHT: Punkt = { x: INNEN.x0 - 2.6, z: 19.0 };
 export const DURCHGAENGE: readonly Durchgang[] = [
   // Die Löcher zu den Tunneln: hinunter, und an einer anderen Stelle wieder hinauf.
   ...LOECHER.map(({ x, z }) => durchgang('brett', { x, y: 0, z }, { x, y: -TIEFE, z })),
@@ -540,7 +542,7 @@ export const DURCHGAENGE: readonly Durchgang[] = [
   durchgang('klappe', { x: 50.0, y: 0, z: INNEN.z0 + 0.4 }, { x: 50.0, y: 0, z: INNEN.z0 - 2 }),
   // Über der Küchenzeile: Dort muss man erst hinauf.
   durchgang('fenster', { x: INNEN.x1 - 0.5, y: 5.5, z: 26 }, { x: INNEN.x1 + 2.2, y: 0, z: 26 }),
-  durchgang('luke', { x: 2.4, y: 0, z: 19.0 }, { x: INNEN.x0 - 2.6, y: 0, z: 19.0 }),
+  durchgang('luke', { x: 2.4, y: 0, z: 19.0 }, { x: LUKENSCHACHT.x - 1.3, y: 0, z: LUKENSCHACHT.z }),
   durchgang('gitter', { x: INNEN.x0 + 0.4, y: 0, z: 29.4 }, { x: INNEN.x0 - 2, y: 0, z: 29.4 }),
   // Zwischen Bett und Schrank ist die Wand schon einmal durchgebrochen; das Loch liegt voller Trümmer.
   durchgang('mauerloch', { x: 14, y: 0, z: INNEN.z0 + 0.4 }, { x: 14, y: 0, z: INNEN.z0 - 2 }),
@@ -582,6 +584,15 @@ const FREIHALTEN: readonly Punkt[] = [
 ];
 export const AUSGAENGE: readonly Durchgang[] = DURCHGAENGE.filter((d) => d.hinaus);
 export const gangDauer = (d: Durchgang): number => DURCHGANG.dauer[d.art];
+/**
+ * Wo man danach steht. Aus einem Loch im Boden springt man heraus und kommt links daneben auf: hinten steht die Leiter, vorn liegen die Bretter. Mitten über dem
+ * Loch stünde man in der Luft.
+ */
+export const ankunft = ({ nr, art, a, b }: Durchgang, rueck: boolean): Punkt3 => (!rueck ? b : art !== 'brett' ? a : { ...a, x: a.x + (NACH_RECHTS.has(nr) ? 1 : -1) * DURCHGANG.loch.daneben });
+/** Ist er schon über dem Loch und kommt aus der Luft? Dann fällt er nur noch. Vom Rand aus ist es weiter weg. */
+export const imFall = ({ art, a }: Durchgang, von: Punkt): boolean => art === 'brett' && Math.hypot(von.x - a.x, von.z - a.z) < DURCHGANG.loch.faellt;
+/** Links neben diesen Löchern liegt etwas, das Krach macht. */
+const NACH_RECHTS: ReadonlySet<number> = new Set([5]);
 /** Bis zu diesem Anteil des Weges ist man auf den Sprossen, danach zieht man sich auf den Rand. */
 export const SPROSSEN_BIS = 0.9;
 /** Wie hoch auf der Leiter, wenn von der Zeit dafür der Anteil `weit` um ist: ein Zug, verschnaufen, der nächste. */
@@ -605,6 +616,10 @@ const ARMLANG = 1;
 const absprungdauer = (tief: number): number => { const { schwerkraft: g } = MENSCH, h = DURCHGANG.absprung; return Math.sqrt((2 * h) / g) + Math.sqrt((2 * (h + tief)) / g); };
 /** Wie hoch über der Landung nach `s` Sekunden. */
 const sprunghoehe = (tief: number, s: number): number => tief + Math.sqrt(2 * MENSCH.schwerkraft * DURCHGANG.absprung) * s - (MENSCH.schwerkraft * s * s) / 2;
+/** Mit einem Satz über den Rand, und mitten im Loch hinunter. */
+const hinein = (oben: Punkt3, unten: Punkt3, hoch: number, bei: number): Gangpunkt[] => [{ ...oben, y: oben.y + DURCHGANG.loch.satz, bei: hoch, tut: 'springt', art: 'satz' }, { ...unten, bei, tut: 'faellt', art: 'faellt' }];
+/** Senkrecht hinauf bis über den Rand, und erst dort zur Seite: Sonst ginge es durch den Boden. */
+const heraus = (unten: Punkt3, oben: Punkt3, daneben: Punkt3, hoch: number, bei: number): Gangpunkt[] => [{ ...unten, y: oben.y + DURCHGANG.loch.satz, bei: hoch, tut: 'springt', art: 'satz' }, { ...daneben, bei, tut: 'faellt', art: 'faellt' }];
 function gangpunkte({ nr, rueck, von, dauer }: Gang): Gangpunkt[] {
   const d = DURCHGAENGE[nr]!, [ein, aus] = rueck ? [d.b, d.a] : [d.a, d.b], mitte = (t: number): Punkt => ({ x: ein.x + (aus.x - ein.x) * t, z: ein.z + (aus.z - ein.z) * t });
   const start: Gangpunkt = { ...von, bei: 0, tut: 'laeuft' }, hin = (bei: number): Gangpunkt[] => [start, { ...ein, bei, tut: 'laeuft' }];
@@ -617,14 +632,15 @@ function gangpunkte({ nr, rueck, von, dauer }: Gang): Gangpunkt[] {
   const ueberDenRand = (los: number, oben: number, art?: Gangart): Gangpunkt[] =>
     vonDerKante([...hin(los), { ...ein, y: PAPPE.hoehe - ARMLANG, bei: oben, tut: 'klettert', ...(art ? { art } : {}) }], { ...mitte(0.48), y: PAPPE.hoehe, tut: 'zieht_hoch', art: 'kante' });
   switch (d.art) {
-    case 'brett': case 'bodenloch': return [...hin(0.13), aus.y < ein.y ? { ...aus, bei: 1, tut: 'faellt', art: 'faellt' } : { ...aus, bei: 1, tut: 'springt', art: 'satz' }];
+    case 'brett': return rueck ? [start, ...heraus(ein, d.a, ankunft(d, true), 0.62, 1)] : imFall(d, von) ? [start, { ...aus, bei: 1, tut: 'faellt' }] : [start, ...hinein(d.a, d.b, 0.36, 1)];
+    case 'bodenloch': return [start, ...hinein(d.a, d.b, 0.28, 1)];
     case 'leiter': return ueberDenRand(0.03, SPROSSEN_BIS, 'sprossen');
     case 'seil': return ueberDenRand(0.08, 0.44);
     case 'wandloch': return vonDerKante(hin(0.12), { ...mitte(0.6), y: ein.y, tut: 'kriecht' });
     case 'fenster': return vonDerKante([...hin(0.1), { x: INNEN.x1 - 0.1, y: d.a.y + 0.25, z: ein.z, bei: 0.3, tut: 'kriecht' }], { x: INNEN.x1 + 0.6, y: d.a.y + 0.25, z: ein.z, tut: 'kriecht' });
     case 'oberlicht': return vonDerKante([...hin(0.08), { ...ein, y: OBERLICHT, bei: 0.45, tut: 'klettert' }], { x: ein.x, y: OBERLICHT, z: INNEN.z0 - 1, tut: 'kriecht' });
     // Hinunter, unter der Wand durch und drüben wieder herauf.
-    case 'luke': return [...hin(0.12), { ...ein, y: -TIEFE, bei: 0.3, tut: 'faellt', art: 'faellt' }, { ...aus, y: -TIEFE, bei: 0.78, tut: 'laeuft' }, { ...aus, bei: 1, tut: 'springt', art: 'satz' }];
+    case 'luke': { const unten: Punkt3 = { ...LUKENSCHACHT, y: -TIEFE }; return [start, ...hinein(d.a, { ...d.a, y: -TIEFE }, 0.14, 0.36), { ...unten, bei: 0.66, tut: 'laeuft' }, ...heraus(unten, { ...unten, y: 0 }, d.b, 0.88, 1)]; }
     default: return [...hin(0.12), { ...aus, bei: 1, tut: d.art === 'gitter' ? 'quetscht' : 'kriecht' }];
   }
 }
@@ -644,13 +660,15 @@ export const springtAb = (gang: Gang): boolean => gangstueck(gang).b.art === 'sp
  * Wo jemand ist, der sich seit `gang.dauer - gang.rest` Sekunden durch diesen Durchgang bewegt. Zuerst an das Ende heran, an dem
  * er losging, dann hindurch: ins Loch oder heraus, unter der Wand durch, aufs Fensterbrett, am Seil zum Oberlicht oder auf den Rand vom Karton, auf der
  * Leiter Sprosse für Sprosse. Steht er danach oben an einer Kante, springt er hinunter. `winkel`: dorthin schaut er dabei; null = wie vorher, im Loch
- * geht es nur auf und ab.
+ * geht es senkrecht hinab.
  */
 export function gangOrt(gang: Gang): Punkt3 & { winkel: number | null } {
   const d = DURCHGAENGE[gang.nr]!, [ein, aus] = gang.rueck ? [d.b, d.a] : [d.a, d.b], { a, b, t } = gangstueck(gang);
   const quer = b.art === 'kante' ? Math.max(0, (t - 0.5) / 0.5) : t, hoch = b.art === 'sprossen' ? sprosse(t) : b.art === 'kante' ? Math.min(1, t / 0.7) : b.art === 'faellt' ? t * t : b.art === 'satz' ? 1 - (1 - t) ** 2 : t;
   const tief = a.y - b.y, y = b.art === 'sprung' ? b.y + Math.max(0, sprunghoehe(tief, t * absprungdauer(tief))) : a.y + (b.y - a.y) * hoch;
-  return { x: a.x + (b.x - a.x) * quer, y, z: a.z + (b.z - a.z) * quer, winkel: d.art === 'brett' || d.art === 'bodenloch' ? null : Math.atan2(aus.x - ein.x, aus.z - ein.z) };
+  // In ein Loch schaut man beim Absprung, heraus dorthin, wo man landet; senkrecht bleibt der Blick, wie er war.
+  const loch = d.art === 'brett' || d.art === 'bodenloch', dx = loch ? b.x - a.x : aus.x - ein.x, dz = loch ? b.z - a.z : aus.z - ein.z;
+  return { x: a.x + (b.x - a.x) * quer, y, z: a.z + (b.z - a.z) * quer, winkel: loch && Math.hypot(dx, dz) < 0.05 ? null : Math.atan2(dx, dz) };
 }
 
 // ---------------------------------------------------------------- Höhen

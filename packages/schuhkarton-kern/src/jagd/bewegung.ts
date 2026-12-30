@@ -7,18 +7,20 @@
  * Körper: ein stehender Zylinder. Worauf er steht, entscheidet seine Mitte; woran er stößt, sein ganzer Umfang.
  * Dazu der Eingabepuffer, der aus unregelmäßig eintreffenden Nachrichten einen Schritt je Takt macht.
  */
-import { DURCHGAENGE, GRUND, flaecheUnter, gangDauer, gangHaltung, gangOrt, istFrei, kanteBei, klemme, kreisGegen, liegtUeber, springtAb, stehtImWeg, SPROSSEN_BIS, unterkante } from './arena.js';
+import { DURCHGAENGE, GRUND, flaecheUnter, gangDauer, gangHaltung, gangOrt, imFall, istFrei, kanteBei, klemme, kreisGegen, liegtUeber, springtAb, stehtImWeg, SPROSSEN_BIS, unterkante } from './arena.js';
 import { imWasser } from './grund.js';
 import { ansatz, drinPruefen, schluepfe } from './schluepfen.js';
-import { TIEFE, untenDrin, zwischenErde } from './tunnel.js';
+import { lochBei, TIEFE, untenDrin, zwischenErde } from './tunnel.js';
 import type { Armzug, DingStand, Eingabe, Flaeche, Kletterhalt, Lauffigur, MenschZustand, Punkt, Punkt3 } from './typen.js';
-import { GARTENWERTE, KANTE, KARTONWERTE, KLETTERN, MENSCH, TUNNELWERTE } from './werte.js';
+import { DURCHGANG, GARTENWERTE, KANTE, KARTONWERTE, KLETTERN, MENSCH, TUNNELWERTE } from './werte.js';
 
 /** Was in einem Schritt geschah. runde.ts macht daraus Ereignisse, das Gerät Klang und Staub. */
 export type Vorfall =
   | { art: 'sprung' }
   /** So tief ging es, gemessen von der Absprungfläche; negativ, wenn es hinaufging. */
   | { art: 'landung'; hoehe: number }
+  /** Aus der Luft in dieses Loch im Boden gefallen. */
+  | { art: 'hinein'; nr: number }
   /** Am anderen Ende eines Durchgangs angekommen. */
   | { art: 'durch'; nr: number }
   /** Eben losgeschlüpft, in dieses Versteck hinein oder heraus. `aussen`: der Ort davor, egal in welche Richtung. */
@@ -251,7 +253,7 @@ function klettern(f: Lauffigur, wand: Kletterhalt, lenkung: Punkt, zieht: boolea
 
 /** Ob das gerade geht, prüft durchgang.ts. Ab hier läuft der Weg von allein, und niemand kehrt darin um. */
 export function beginneGang(f: Lauffigur, nr: number, rueck: boolean): void {
-  const d = DURCHGAENGE[nr]!, dauer = gangDauer(d);
+  const d = DURCHGAENGE[nr]!, dauer = !rueck && imFall(d, f) ? DURCHGANG.loch.fall : gangDauer(d);
   f.hochzug = f.klettert = f.schlupf = null;
   f.amBoden = false;
   f.vx = f.vz = f.vy = 0;
@@ -315,6 +317,20 @@ function freigeschoben(x: number, y: number, z: number, stufe: number, fest: rea
   return null;
 }
 
+/**
+ * Über einem Loch ist kein Boden: Wer zu Fuß kommt, läuft am Rand entlang daran vorbei, und zwar fast so schnell wie sonst. Mit dem ganzen Umfang wie an
+ * einer Mauer hinge er davor fest, sobald er genau darauf zuläuft. Wer schon darin liegt oder steht, etwa umgeworfen, rutscht Stück für Stück heraus.
+ */
+function amLochVorbei(f: Lauffigur, x: number, z: number): Punkt {
+  const l = f.amBoden && Math.abs(f.y) < 0.05 ? lochBei(x, z) : null;
+  if (!l) return { x, z };
+  const { rand } = DURCHGANG.loch, dx = x - l.x, dz = z - l.z, d = Math.hypot(dx, dz), nx = d < EPS ? 1 : dx / d, nz = d < EPS ? 0 : dz / d;
+  const fehlt = rand - d, weit = Math.min(fehlt, STUECK), wx = x - f.x, wz = z - f.z, seite = wx * nz - wz * nx < 0 ? -1 : 1;
+  // Was nach innen verloren geht, kommt am Rand entlang wieder dazu.
+  const entlang = fehlt <= STUECK && (wx || wz) ? weit * 0.8 * seite : 0;
+  return { x: x + nx * weit + nz * entlang, z: z + nz * weit - nx * entlang };
+}
+
 /** Die nächste freie Stelle im Umkreis von einem Meter. */
 function freiDaneben(f: Punkt3, fest: readonly Flaeche[]): Punkt | null {
   for (let weit = 0.1; weit < 1.05; weit += 0.1) for (let i = 0; i < 16; i++) {
@@ -359,10 +375,11 @@ function gehenUndFallen(f: Lauffigur, lenkung: Punkt, fest: readonly Flaeche[], 
   for (let i = 0; i < stuecke; i++) {
     const stufe = f.amBoden ? MENSCH.stufe : MENSCH.stufeLuft;
     // Geht der eigene Schritt nicht, bleibt sie; klemmt sie zwischen zwei Körpern, rutscht sie ins Freie.
-    const p = freigeschoben(f.x + vx * h, f.y, f.z + vz * h, stufe, fest) ?? freigeschoben(f.x, f.y, f.z, stufe, fest) ?? freiDaneben(f, fest);
+    const hin = amLochVorbei(f, f.x + vx * h, f.z + vz * h), p = freigeschoben(hin.x, f.y, hin.z, stufe, fest) ?? freigeschoben(f.x, f.y, f.z, stufe, fest) ?? freiDaneben(f, fest);
     if (p) { f.x = p.x; f.z = p.z; }
     if (f.amBoden) bleibeAmBoden(f, fest);
     else fallen(f, fest, h, vorfaelle);
+    if (f.gang) { f.tempo = 0; return; }
   }
   f.tempo = Math.min(Math.hypot(f.x - vonX, f.z - vonZ) / dt, Math.hypot(vx, vz));
   if (!f.amBoden && !stand) f.nachsicht = zaehle(f.nachsicht, dt);
@@ -402,6 +419,9 @@ function fallen(f: Lauffigur, fest: readonly Flaeche[], h: number, vorfaelle: Vo
   const hoehe = flaecheUnter(f.x, f.z, von + MENSCH.stufeLuft, fest)?.y ?? 0;
   if (y > hoehe) { f.y = y; return; }
   f.y = hoehe;
+  // Über einem Loch geht es einfach weiter hinunter. Wer umgeworfen wurde, bleibt oben und rutscht an den Rand: Ein Schlag soll niemanden vor dem Alien retten.
+  const loch = hoehe < 0.05 && f.liegt === 0 ? lochBei(f.x, f.z, DURCHGANG.loch.faellt) : null;
+  if (loch) { beginneGang(f, loch.nr, false); vorfaelle.push({ art: 'hinein', nr: loch.nr }); return; }
   vorfaelle.push({ art: 'landung', hoehe: f.absprungY - hoehe });
   aufBoden(f);
 }

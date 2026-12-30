@@ -63,10 +63,11 @@ export interface VorDurchgang { nr: number; /** Steht am Ende `b`: unten im Tunn
 /** Vor welchem Durchgang steht die Figur, oder unter welchem Loch? Egal, ob er offen ist. */
 export function vorDurchgang(f: Stehend): VorDurchgang | null {
   if (!f.amBoden) return null;
-  let bester: VorDurchgang | null = null, wert: number = (untenDrin(f.y) ? TUNNELWERTE.reichweite : DURCHGANG.reichweite) + EPS;
+  const unten = untenDrin(f.y);
+  let bester: VorDurchgang | null = null, wert = Infinity;
   for (const d of DURCHGAENGE) for (const rueck of d.hinaus ? [false] : [false, true]) {
     const ende = rueck ? d.b : d.a, w = weit(f, ende);
-    if (w > wert || Math.abs(f.y - ende.y) > DURCHGANG.hoehe) continue;
+    if (w > wert || w > (unten ? TUNNELWERTE.reichweite : d.art === 'brett' ? DURCHGANG.loch.reichweite : DURCHGANG.reichweite) + EPS || Math.abs(f.y - ende.y) > DURCHGANG.hoehe) continue;
     wert = w;
     bester = { nr: d.nr, rueck };
   }

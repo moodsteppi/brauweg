@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DINGE, DURCHGAENGE, FEST, INNEN, LOCHHOEHE, MAUER, MAUERN, MAUSELOECHER, MOEBEL, OBERLICHT, STARTPLAETZE, TIEFE, TUEREN, PAPPE, dingBeine, dingFlaeche, festmacher, gangDauer, imKarton, liegtUeber, platzFuerDing, raumBei, unterkante } from '../src/jagd/arena.js';
+import { ankunft, DINGE, DURCHGAENGE, FEST, INNEN, LOCHHOEHE, MAUER, MAUERN, MAUSELOECHER, MOEBEL, OBERLICHT, STARTPLAETZE, TIEFE, TUEREN, PAPPE, dingBeine, dingFlaeche, festmacher, gangDauer, imKarton, liegtUeber, platzFuerDing, raumBei, unterkante } from '../src/jagd/arena.js';
 import { Eingabepuffer, beginneGang, lauffigurVon, menschSchritt, neueLauffigur } from '../src/jagd/bewegung.js';
 import type { Eingabe, Lauffigur } from '../src/jagd/typen.js';
 import { DT, KANTE, MENSCH } from '../src/jagd/werte.js';
@@ -107,7 +107,7 @@ test('jedes Möbel in Menschengröße, jedes Ding auf Beinen und alles Griffige 
 
 test('jeder Durchgang führt in seiner Zeit ans andere Ende, und unterwegs ändert keine Eingabe etwas', () => {
   for (const d of DURCHGAENGE) for (const rueck of d.hinaus || d.karton ? [false] : [false, true]) {
-    const [ein, aus] = rueck ? [d.b, d.a] : [d.a, d.b], f = neueLauffigur(ein), vonKante = ['leiter', 'seil', 'wandloch', 'fenster', 'oberlicht'].includes(d.art);
+    const aus = ankunft(d, rueck), f = neueLauffigur(rueck ? d.b : ankunft(d, true)), vonKante = ['leiter', 'seil', 'wandloch', 'fenster', 'oberlicht'].includes(d.art);
     beginneGang(f, d.nr, rueck);
     const n = Math.ceil(gangDauer(d) / DT - 1e-6), s = spiele(f, n, (i) => E(Math.sin(i), Math.cos(i), i % 3 === 0)), davor = s.verlauf.at(-2)!;
     assert.ok(davor.gang && s.f.gang === null, d.art);
@@ -134,6 +134,8 @@ function zufallsweg(startwert: number, start: Lauffigur, n: number, jedes: (f: L
       rest = 2 + Math.floor(zufall() * 25);
     }
     f = menschSchritt(f, { ...e, springen: zufall() < 0.5 }, DT, HAUS).figur;
+    // In ein Loch gefallen: Unten im Tunnel wäre er im Nu in einem anderen Zimmer. Hier geht es darum, wie weit er oben kommt.
+    if (f.gang) f = neueLauffigur(ankunft(DURCHGAENGE[f.gang.nr]!, true));
     assert.equal(fehlerhaft(f, [], HAUS), null, `Startwert ${startwert}, Takt ${i}`);
     jedes(f);
   }
@@ -181,7 +183,7 @@ test('nicht durch Boden und Wand, bei jedem Tempo', () => {
   for (const tempo of [1, 4, 8, 12, 16, 25]) for (let w = 0; w < 12; w++) for (const [x, y, z] of [[TISCH.x, 2, TISCH.z], [24, 2, 12], [39, 1.8, 22], [1, 2.6, 15.5], [67.2, 5.9, 26], [8.4, 0, 30.4]] as const) {
     for (const hoch of [-tempo, 0, Math.min(6, tempo)]) {
       const r = (w * Math.PI) / 6;
-      const start: Lauffigur = { ...neueLauffigur({ x, y, z }), amBoden: false, zustand: 'faellt', vx: Math.sin(r) * tempo, vz: Math.cos(r) * tempo, vy: hoch };
+      const start: Lauffigur = { ...neueLauffigur({ x, y, z }), amBoden: false, zustand: 'geworfen', liegt: 3, vx: Math.sin(r) * tempo, vz: Math.cos(r) * tempo, vy: hoch };
       const { verlauf, f } = spiele(start, 60, () => E(), TISCHTEILE);
       const rand = MENSCH.radius - 1e-6;
       for (const v of verlauf) assert.ok(v.y >= 0 && v.x >= INNEN.x0 + rand && v.x <= INNEN.x1 - rand && v.z >= INNEN.z0 + rand && v.z <= INNEN.z1 - rand, `${tempo} m/s: ${v.x} ${v.y} ${v.z}`);

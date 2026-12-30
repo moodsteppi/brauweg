@@ -56,7 +56,8 @@ test('im Umkreis fliegt jeder weg vom Einschlag, je näher, desto weiter, und li
     assert.notEqual(f.zustand, 'geworfen');
     return weit;
   };
-  for (const w of [0, 1.3, 2.9, 4.4]) {
+  // Bei 1.3 läge das Loch zum Tunnel in der Bahn, und daran rutscht man vorbei.
+  for (const w of [0, 0.6, 2.9, 4.4]) {
     const [nah, fern] = [weite(1, w), weite(5, w)];
     assert.ok(nah > 2.5 && nah > fern && fern > 1, `${w}: ${nah} ${fern}`);
     assert.equal(weite(SCHLAG.umkreis + 0.2, w), 0);

@@ -22,9 +22,9 @@ export { Sichtsender, sichtErgaenzen } from './sichtpost.js';
  * Knopf hinaus, Zappeln im Takt, 17 drei Farben für die Ausgänge, Werkzeug ansetzen und Schlösser knacken in beliebiger Reihenfolge,
  * 18 Ziehen im Takt auf der Leiter, 19 Zurücklaufen lässt beim Klettern los, und von einer Kante springt man hinunter,
  * 20 das Alien kann Menschen schleudern, und jeder sucht sich seine Figur aus: Skins in Lobby und Sitzen,
- * 21 Deckung hinter Möbeln und das Labyrinth im Kleiderschrank.
+ * 21 Deckung hinter Möbeln und das Labyrinth im Kleiderschrank, 22 über einem Loch im Boden ist kein Boden mehr.
  */
-export const PROTOKOLL = 21;
+export const PROTOKOLL = 22;
 export const PFAD = '/ws/schuhkarton';
 /** Raumcode: ohne 0, 1, I, L, O und U, weil Codes vorgelesen und abgetippt werden. */
 export const CODE_ZEICHEN = '23456789ABCDEFGHJKMNPQRSTVWXYZ';

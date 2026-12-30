@@ -3,7 +3,7 @@
  * der drei Tore. Alles, woran man stößt, kommt mit seinen Maßen aus dem Kern (jagd/grund.ts). Hohes Gras und Bäume stehen erst hinter dem
  * Zaun: Drinnen versperrten sie die Sicht auf das, worüber man springen muss.
  */
-import { INNEN } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { INNEN, LUKENSCHACHT } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { BAECHE, GARTENTORE, GRUND, HINDERNISSE, tormitte, UMRISS, type Hindernis } from '@brauweg/schuhkarton-kern/jagd/grund';
 
 import { amBoden, FARBE, FLECK, lage, type Anstrich, type Bastler, type P2 } from '../../modelle/stil-haus';
@@ -199,7 +199,7 @@ export function baueGarten({ k, boden, fest }: Abteil, z: Zufall, fein: boolean)
     }
     for (const [x, zz, g] of [[-22, -8, 1.1], [-24, 16, 1.3], [-21, 33, 1], [8, -23, 1.2], [41, -24, 1], [66, -22, 1.3], [92, -8, 1.1], [94, 20, 1.2], [91, 38, 1]] as const) baum(k, x, zz, g, ecken);
     // Unter der Kellerluke führt ein kurzer Gang unter der Wand hindurch. Man sieht ihn nur, solange man darin steckt.
-    const f: Kanten = { x0: LUKE.b.x - 1.6, x1: LUKE.a.x + 1.6, z0: LUKE.a.z - 1.2, z1: LUKE.a.z + 1.2 }, holz: Anstrich = { farbe: '#8d6a4b', muster: 'dielen', linie: 1.1 };
+    const f: Kanten = { x0: LUKENSCHACHT.x - 1.6, x1: LUKE.a.x + 1.6, z0: LUKE.a.z - 1.2, z1: LUKE.a.z + 1.2 }, holz: Anstrich = { farbe: '#8d6a4b', muster: 'dielen', linie: 1.1 };
     k.bei(amBoden(0, -GRUBE - 0.03, 0), () => k.blatt(alsUmriss({ x0: f.x0 - 8, x1: f.x1 + 8, z0: f.z0 - 8, z1: f.z1 + 8 }), { farbe: '#4d3a34', muster: 'stift', gross: 3 }));
     k.bei(amBoden(0, -GRUBE, 0), () => k.blatt(alsUmriss(f), { farbe: '#8a6a55', muster: 'stift', gross: 2, linie: 1 }));
     for (const x of [f.x0 + 0.3, (f.x0 + f.x1) / 2, f.x1 - 0.3]) for (const s of [-1, 1]) k.bei(lage(x, -GRUBE, LUKE.a.z + s * 1.15), () => k.quader(0.24, GRUBE - 0.12, 0.24, holz));

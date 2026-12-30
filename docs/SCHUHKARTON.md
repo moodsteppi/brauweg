@@ -82,6 +82,9 @@ Wohnzimmer mit Sofa, Couchtisch, Fernseher und Sessel, Küche mit Esstisch, Stuh
   sucht sich aus, wo man wieder hinaufklettert. Die Löcher gehören zu vier Netzen, jedes mit seiner Farbe am Rand; zwischen den Netzen gibt es
   keinen Weg. Die drei Netze mit je fünf Löchern reichen bis an den Schuhkarton und führen zusammen in alle vier Zimmer. Die Hand kommt nicht hinunter, aber beim Horchen spürt das Alien
   jeden, der dort ist. Durch jedes Loch fällt Licht; lauert die Hand darüber, wird es rot.
+  - **Über einem Loch ist kein Boden** (`DURCHGANG.loch`). Wer darauf zuläuft, läuft am Rand entlang daran vorbei (`amLochVorbei` in `bewegung.ts`), und wer im Sprung darüber herunterkommt,
+    fällt hinein (`fallen`, ebenda). Hinein geht es vom Rand aus mit einem Satz, heraus landet man links daneben (`ankunft` in `arena.ts`), bei der Kellerluke genauso. Bis 30.12.2026 lief man
+    über Löcher hinweg und stand nach dem Hochkommen mitten darüber in der Luft. Wer ein Loch dazustellt, lässt `jagd-loch.test.ts` laufen: Es prüft, dass daneben Platz ist und kein Krachmacher liegt.
 - Durch die dicken Mauern führen außerdem vier **Mauselöcher**. Die Türen sind so groß wie das Alien.
 - **Schlüssel.** Im Haus stehen verschlossene Kästchen; über ihnen schwebt ein Schlüssel. Ohne alle nötigen
   Schlüssel lässt sich kein Ausgang knacken. Es sind immer zwei bis drei Kästchen mehr da als nötig.

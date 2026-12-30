@@ -15,7 +15,7 @@
  */
 import { createRoot } from 'react-dom/client';
 
-import { AUSGAENGE, DINGE, DURCHGAENGE, fachMitte, KARTON, KARTONSACHEN, KARTONWEGE, LEITER, STATIONEN, STREICHE, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { ankunft, AUSGAENGE, DINGE, DURCHGAENGE, fachMitte, KARTON, KARTONSACHEN, KARTONWEGE, LEITER, STATIONEN, STREICHE, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { beginneGang, neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import { KRACHMACHER } from '@brauweg/schuhkarton-kern/jagd/krach';
 import { leseAktion } from '@brauweg/schuhkarton-kern/jagd/protokoll';
@@ -186,7 +186,7 @@ const LAGEN: Record<string, () => (() => void) | void> = {
   },
   // Geht immer wieder durch den Durchgang `nr`, mit `rueck=1` andersherum; `kartonweg` nimmt stattdessen den Weg 0..4 aus dem Schuhkarton.
   hindurch: () => {
-    const weg = wahl.get('kartonweg'), d = weg === null ? DURCHGAENGE[zahl('nr', 0)]! : KARTONWEGE[Number(weg)]!, rueck = wahl.get('rueck') === '1', von = rueck ? d.b : d.a;
+    const weg = wahl.get('kartonweg'), d = weg === null ? DURCHGAENGE[zahl('nr', 0)]! : KARTONWEGE[Number(weg)]!, rueck = wahl.get('rueck') === '1', von = rueck ? d.b : ankunft(d, true);
     if (weg !== null) oeffneKartonweg(Number(weg)); else Object.assign(welt.durchgaenge[d.nr]!, { zustand: 'offen' });
     istDa(d.a.x + 14, d.a.z + 6); setze(0, von.x, von.y, von.z);
     return () => { const f = welt.menschen[0]!; if (!f.gang || f.gang.rest < 0.06) { f.gang = null; setze(0, von.x, von.y, von.z); beginneGang(f, d.nr, rueck); } };

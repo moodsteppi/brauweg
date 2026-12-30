@@ -5,12 +5,12 @@
  *   Das dauert, und so lange stünde auf dem Server jedes Spiel still. Darum geht es in kurzen Stücken (netzWeiter), und der Server fängt
  *   damit an, bevor jemand spielt; wer es früher braucht, rechnet den Rest am Stück (netz). Was sich bewegt (Tischbeine, Verstecke), rechnet jeder Bot in seiner `Lage` dazu, wenn das Alien etwas umstellt.
  */
-import { BODEN, DURCHGAENGE, FEST, GRUND, HOCHPLATTEN, MOEBEL, TIEFE, dingBeine, dingFlaeche, festmacher, flaecheUnter, freieSicht, gangDauer, inMauer, istFrei as passt, liegtUeber } from '../arena.js';
+import { ankunft, BODEN, DURCHGAENGE, FEST, GRUND, HOCHPLATTEN, MOEBEL, TIEFE, dingBeine, dingFlaeche, festmacher, flaecheUnter, freieSicht, gangDauer, inMauer, istFrei as passt, liegtUeber } from '../arena.js';
 import { menschSchritt, neueLauffigur } from '../bewegung.js';
 import { gedeckt } from '../deckung.js';
 import { HINDERNISSE, imWasser } from '../grund.js';
 import { krachBei } from '../krach.js';
-import { imTunnel, untenDrin } from '../tunnel.js';
+import { imTunnel, lochBei, untenDrin } from '../tunnel.js';
 import type { Flaeche, Hausstand, Lauffigur, OffeneAufgabe, Panne, Punkt, Punkt3 } from '../typen.js';
 import { DT, GARTENWERTE, MENSCH, TUNNELWERTE, lichtWeite } from '../werte.js';
 import { FLUCHT, WEGE, type Spanne } from './werte.js';
@@ -112,12 +112,16 @@ function springeAb(netz: Raster, von: Knoten, richtung: Punkt, fest: readonly Fl
   for (let i = 1; i <= PROBE || ((f.klettert || f.hochzug) && i <= 4 * PROBE); i++) {
     f = menschSchritt(f, { ...richtung, springen: i < 4 }, DT, fest).figur;
     if (!f.amBoden || i < 3) continue;
+    // Da fiele er hinein.
+    if (ueberLoch(f.x, f.y, f.z)) return null;
     if (f.y < von.y - MENSCH.stufe) return null;
     const nach = knotenBei(netz, f, 1);
     return nach < 0 || nach === von.nr ? null : { nach, dauer: i * DT };
   }
   return null;
 }
+
+const ueberLoch = (x: number, y: number, z: number): boolean => Math.abs(y) < 0.05 && lochBei(x, z) !== null;
 
 /** Hält nach jedem kurzen Stück an. */
 function* baueNetz(): Generator<void, Netz> {
@@ -126,7 +130,7 @@ function* baueNetz(): Generator<void, Netz> {
   const nah = umgebung(FEST, 2 * R + 1), imSprung = umgebung(FEST, PROBE * DT * MENSCH.tempo + 1.5), stufen = umgebung([BODEN, ...MOEBEL, ...HOCHPLATTEN, ...HINDERNISSE], 0.1);
   for (let i = 0; i < BREIT; i++, yield) for (let j = 0; j < TIEF; j++) {
     /** Ohne alles, was das Alien bewegen kann. */
-    const istFrei = (x: number, y: number, z: number): boolean => passt(x, y, z, nah(i, j));
+    const istFrei = (x: number, y: number, z: number): boolean => passt(x, y, z, nah(i, j)) && !ueberLoch(x, y, z);
     const x = mitteX(i), z = mitteZ(j), hier: number[] = [];
     if (imTunnel(x, z)) { hier.push(knoten.length); knoten.push({ nr: knoten.length, x, y: -TIEFE, z, kanten: [] }); }
     const hoehen = new Set(stufen(i, j).filter((f) => liegtUeber(f, x, z)).map((f) => f.y));
@@ -144,7 +148,7 @@ function* baueNetz(): Generator<void, Netz> {
   /** So hoch kommt man nur kletternd. */
   const oben = new Set([...MOEBEL, ...HOCHPLATTEN, ...HINDERNISSE].filter((h) => h.griffig).map((h) => h.y));
   for (const k of knoten) {
-    const i = spalte(k.x), j = zeile(k.z), unten = untenDrin(k.y), fest = nah(i, j), istFrei = (x: number, y: number, z: number): boolean => passt(x, y, z, fest);
+    const i = spalte(k.x), j = zeile(k.z), unten = untenDrin(k.y), fest = nah(i, j), istFrei = (x: number, y: number, z: number): boolean => passt(x, y, z, fest) && !ueberLoch(x, y, z);
     if (k.nr % 100 === 0) yield;
     for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]] as const) {
       const n = an(i + dx, j + dz, k.y);
@@ -172,10 +176,11 @@ function* baueNetz(): Generator<void, Netz> {
   }
   for (const d of DURCHGAENGE) {
     if (d.hinaus) continue;
-    const a = knotenBei(netz, d.a, 1), b = knotenBei(netz, d.b, 1), kosten = gangDauer(d) + WEGE.gang;
+    // Ein Loch hat keinen Knoten in der Mitte: hinein geht es vom Rand, und heraus kommt man daneben.
+    const a = knotenBei(netz, d.a), b = knotenBei(netz, d.b, 1), kosten = gangDauer(d) + WEGE.gang;
     knoten[a]!.kanten.push({ nach: b, art: 'gang', kosten, gang: d.nr });
     // In den Schuhkarton hinein geht es nicht.
-    if (!d.karton) knoten[b]!.kanten.push({ nach: a, art: 'gang', kosten, gang: d.nr });
+    if (!d.karton) knoten[b]!.kanten.push({ nach: knotenBei(netz, ankunft(d, true)), art: 'gang', kosten, gang: d.nr });
   }
   return { ...netz, tafel: yield* baueTafel(knoten) };
 }

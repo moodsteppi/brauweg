@@ -77,7 +77,7 @@ const FAELLE: [string, (s: Szene) => void, TunWirkung | null][] = [
   ...(['offen', 'leer'] as const).map((z): (typeof FAELLE)[number] => [`am Kästchen, ${z}`, (s) => { s.stelle(AM_KASTEN); s.kasten(0, z); }, null]),
   ['knapp außer Reichweite des Kästchens', (s) => { s.stelle({ ...AM_KASTEN, z: AM_KASTEN.z + 0.02 }); s.kasten(0, 'zu'); }, null],
   ['knapp in Reichweite', (s) => { const { a } = DURCHGAENGE[1]!; s.stelle({ ...a, z: a.z + DURCHGANG.reichweite - 0.01 }); }, { art: 'hindurch', nr: 1, rueck: false }],
-  ['knapp außer Reichweite', (s) => { const { a } = DURCHGAENGE[1]!; s.stelle({ ...a, z: a.z + DURCHGANG.reichweite + 0.01 }); }, null],
+  ['knapp außer Reichweite', (s) => { const { a } = DURCHGAENGE[1]!; s.stelle({ ...a, z: a.z + DURCHGANG.loch.reichweite + 0.01 }); }, null],
   ['im Tunnel fast schon am Loch vorbei', (s) => { const { b } = DURCHGAENGE[1]!; s.stelle({ ...b, z: b.z + TUNNELWERTE.reichweite - 0.01 }); }, { art: 'hindurch', nr: 1, rueck: true }],
   ['im Tunnel zwischen zwei Löchern', (s) => s.stelle({ ...DURCHGAENGE[1]!.b, z: DURCHGAENGE[1]!.b.z + TUNNELWERTE.reichweite + 0.01 }), null],
   ['im Tunnel unter einem Kästchen', (s) => { s.stelle({ x: KAESTEN[0]!.x, y: -TIEFE, z: KAESTEN[0]!.z }); s.kasten(0, 'zu'); }, null],

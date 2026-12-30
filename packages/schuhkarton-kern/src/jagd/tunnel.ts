@@ -8,7 +8,7 @@
  * sieht und greift einen niemand; horcht das Alien aber, spürt es jeden dort unten, auch wer stillhält (horchen.ts).
  */
 import type { Punkt } from './typen.js';
-import { TUNNELWERTE } from './werte.js';
+import { DURCHGANG, TUNNELWERTE } from './werte.js';
 
 /** So tief unter dem Boden stehen die Füße. Darüber ist noch Platz für den Kopf und eine Decke aus Erde. */
 export const TIEFE = 2.2;
@@ -34,6 +34,11 @@ export const TUNNELNETZE: readonly Tunnelnetz[] = [
 ];
 /** Alle Löcher der Reihe nach; so sind auch die ersten Einträge in DURCHGAENGE gezählt. */
 export const LOECHER: readonly (Punkt & { netz: number })[] = TUNNELNETZE.flatMap((n, netz) => n.loecher.map((l) => ({ ...l, netz })));
+/** Welches Loch im Boden ist näher als `bis` an dieser Stelle? Die Löcher liegen weit auseinander, es ist höchstens eines. */
+export function lochBei(x: number, z: number, bis: number = DURCHGANG.loch.rand): (Punkt & { nr: number }) | null {
+  const nr = LOECHER.findIndex((l) => Math.abs(l.x - x) < bis && Math.abs(l.z - z) < bis && Math.hypot(l.x - x, l.z - z) < bis);
+  return nr < 0 ? null : { x: LOECHER[nr]!.x, z: LOECHER[nr]!.z, nr };
+}
 /** Hier hinunter geht es nur aus dem Schuhkarton. */
 export const KARTONLOECHER: readonly Punkt[] = TUNNELNETZE.flatMap((n) => n.karton ?? []);
 export interface Tunnel { netz: number; a: Punkt; b: Punkt }

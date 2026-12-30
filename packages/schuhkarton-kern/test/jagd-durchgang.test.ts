@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DURCHGAENGE, WERKZEUG_FUER, gangDauer } from '../src/jagd/arena.js';
+import { ankunft, DURCHGAENGE, WERKZEUG_FUER, gangDauer } from '../src/jagd/arena.js';
 import type { Runde } from '../src/jagd/runde.js';
 import type { Mensch } from '../src/jagd/typen.js';
 import { imGarten, versetze } from '../src/jagd/welt.js';
@@ -132,7 +132,7 @@ test('vernagelt bleibt vernagelt, und durch ein Loch kommt man hinunter und wied
     assert.equal(r.handeln(1, { art: 'tun' }), false, 'unterwegs geschieht nichts mehr');
     takte(r, Math.ceil(gangDauer(LOCH) * TAKT - 1e-6));
     assert.equal(f.gang, null);
-    const ziel = rueck ? LOCH.a : LOCH.b;
+    const ziel = ankunft(LOCH, rueck);
     assert.deepEqual([f.x, f.y, f.z], [ziel.x, ziel.y, ziel.z]);
   }
   assert.deepEqual(gemeldet(r, 'durchgang').map((e) => [e.durchgang, e.rueck]), [[1, false], [1, true]]);
