@@ -209,7 +209,7 @@ describe('Der Flug zum Kaputten', () => {
     const lauf = (s: number, szene = b.alt): number => {
       let sprung = 0, vorher = lage();
       b.bild(szene, Math.round(s / DT), JE_TAKT, () => {
-        const l = (szene as unknown as { lage: Kameralage }).lage, z = flugziel('kabel'), a = vorher.ort;
+        const l = (szene as unknown as { lage: Kameralage }).lage, z = flugziel('kabel', (szene as unknown as { kamera: { aspect: number } }).kamera.aspect), a = vorher.ort;
         sprung = Math.max(sprung, Math.hypot(l.ort.x - a.x, l.ort.y - a.y, l.ort.z - a.z) / Math.hypot(z.x - a.x, z.y - a.y, z.z - a.z));
         vorher = l;
       });

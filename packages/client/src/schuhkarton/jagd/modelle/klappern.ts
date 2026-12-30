@@ -29,6 +29,8 @@ export function lose(k: Bastler, traeger: Bone, los: Los, bau: () => void): void
   LOSE.set(b, { ...los, traeger });
   k.an(b, bau);
 }
+/** Worum das Lose an diesem Gelenk kippt. Das Gelenk selbst liegt in Ruhe im Ursprung, an ihm ist der Ort nicht zu sehen. */
+export const losOrt = (b: Bone): Punkt3 | undefined => LOSE.get(b)?.ort;
 
 /** So lange rührt es sich nach einem Stoß, in Sekunden. */
 export const KLAPPERT: Readonly<Record<Loseart, number>> = { steht: 1.5, haengt: 2.8, schirm: 2, lehnt: 0.8 };

@@ -50,6 +50,8 @@ import { Ringe } from './modelle/wirkung';
 import { Pflichtblende } from './pflichtblende';
 import { GLASFILM, Sabotagefilm, type Filmauftrag } from './sabotagefilm';
 import type { Ablaufbild, Spielablauf } from './spielablauf';
+import { Werkbild } from './werkfeld/werkbild';
+import type { Werkfeld } from './werkfeld/werkfeld';
 import { alienNr, Zuschauerkamera, type Folgeziel } from './zuschauerkamera';
 
 export interface Messung { aufrufe: number; dreiecke: number; bilderJeSekunde: number }
@@ -182,6 +184,9 @@ export class Szene {
   /** Für Menschen, die nicht mehr mitspielen. */
   readonly zuschauer: Zuschauerkamera;
   readonly blende: Pflichtblende;
+  /** Was das Alien gerade repariert, als Modell an seiner Station; liegt über dem Bild vom Haus. */
+  private readonly werk = new Werkbild();
+  werkfeld(w: Werkfeld | null): void { this.werk.feld = w; }
   private readonly flug: Anflug;
   private readonly film: Sabotagefilm;
   private readonly renderer: WebGLRenderer;
@@ -350,6 +355,7 @@ export class Szene {
     this.kamera.updateProjectionMatrix();
     this.kamera.updateMatrixWorld();
     this.vorlauf = VORLAUF;
+    this.werk.feld = alt.werk.feld;
     this.zeichne(performance.now());
   }
   /** So viele Schritte holt das Alien vor dem ersten Bild nach; sonst glitte seine Hand sichtbar quer durchs Haus an ihren Ort. */
@@ -440,6 +446,7 @@ export class Szene {
     this.farbringe?.entsorgen();
     for (const w of this.auftritte) w.entsorgen();
     this.sonne.dispose();
+    this.werk.entsorgen();
     this.renderer.dispose();
     // Browser erlauben nur wenige Zeichenflächen zugleich; ohne das hier bliebe diese bis zum Aufräumen belegt.
     this.renderer.forceContextLoss();
@@ -498,18 +505,20 @@ export class Szene {
     this.fuehreHand();
     const b = this.v.ablauf.bild(performance.now() / 1000);
     if (!b) return;
-    if (!this.blende.bild(dt, b.fort, b.neu.alien.pflicht?.stufe ?? null, this.flug.unterwegs)) return;
+    if (!this.blende.bild(dt, b.fort, b.neu.alien.pflicht?.stufe ?? null, this.flug.unterwegs)) { this.werk.allein(this.renderer, this.kamera, dt, this.zeichneHaus); return; }
     if (this.lage && this.springt(b)) this.blendeUeber();
     this.stelle(b, dt);
-    this.renderer.render(this.szene, this.kamera);
+    this.zeichneHaus();
+    this.werk.dazu(this.renderer, this.kamera, dt, this.flug.da);
     // Bis zum nächsten Bild zählt wieder die ruhige Kamera: für den Finger und für alles, was über einer Figur steht.
     this.kamera.quaternion.copy(this.ruhig);
     this.kamera.updateMatrixWorld();
     const { da, vor } = this.flug;
     if (da === this.angekommen) return;
     this.angekommen = da;
-    this.v.beiAnkunft?.(da ? this.imBild(flugziel(vor!)) : null);
+    this.v.beiAnkunft?.(da ? this.imBild(flugziel(vor!, this.kamera.aspect)) : null);
   };
+  private readonly zeichneHaus = (): void => this.werk.ohneErsetztes(this.vorrat.haus.gruppe, () => this.renderer.render(this.szene, this.kamera));
   private angekommen = false;
   private schautZu(b: Ablaufbild): boolean { return this.v.rolle === 'mensch' && b.eigen === null; }
   /** Gehört die Kamera gerade einem Film oder gleich? */
@@ -890,7 +899,7 @@ export class Szene {
     // Von oben sieht man beim Zuschauen wie das Alien ins Haus, aber ohne dessen Dunkelheit: Verraten kann man nichts mehr.
     this.vorrat.haus.ansicht(this.v.rolle === 'alien' || (zuschauer && !dicht) ? 'alien' : 'mensch');
     this.vorrat.haus.heben(this.flug.waende);
-    const licht = this.flug.licht({ ...(b.hand ?? alien.hand), weit: lichtWeite(alien.pannen) });
+    const licht = this.flug.licht({ ...(b.hand ?? alien.hand), weit: lichtWeite(alien.pannen) }, kamera.aspect);
     this.frei.licht(this.v.rolle === 'alien' && b.neu.uhr.phase !== 'ende' ? licht : null, licht.weit, sofort);
     for (const f of [this.frei, ...this.dabei.map((w) => w.frei)]) f.oberwelt(this.unten, l.ort.y);
     if (e) {

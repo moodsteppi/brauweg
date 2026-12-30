@@ -1,11 +1,11 @@
 /**
  * Wann das Haus noch gezeichnet wird, solange das Alien etwas repariert. Auf dem Flug zu dem, was kaputt ist, und zurück (anflug.ts) ist es
- * hell zu sehen, dazwischen steht es dunkel hinter der Karte (minispiele/): Man ist ja noch da und hockt davor. Wo die Menschen sind, schickt der
+ * hell zu sehen, dazwischen steht es etwas dunkler hinter dem, woran man arbeitet (werkfeld/): Man ist ja noch da und hockt davor. Wo die Menschen sind, schickt der
  * Server vom ersten Augenblick bis nach dem Umdrehen nicht mit, auch keine Spuren, keine offenen Kästchen und keinen bereiten Streich; weder der
  * Flug noch das stehende Bild kann also etwas verraten.
  *
- * Ist die Kamera da, bewegt sich dort nichts mehr. Dann bleibt das letzte Bild einfach stehen, und das Gerät hat alle Kraft für das
- * Minispiel. Erst beim Umdrehen geht es weiter.
+ * Ist die Kamera da, bewegt sich dort nichts mehr. Dann hält werkfeld/werkbild.ts sein letztes Bild fest, und das Gerät hat alle
+ * Kraft für das Minispiel. Erst beim Umdrehen geht es weiter.
  */
 import type { PflichtStufe } from '@brauweg/schuhkarton-kern/jagd/typen';
 

@@ -1,13 +1,14 @@
 /**
- * Die gemeinsame Bühne der Minispiele: ein Feld, das in den Bereich neben der Kerbe passt und dessen Kulisse darüber
- * hinausläuft. Quer sind es 720 × 360, hochkant ein schmales hohes, in dem jedes Spiel seine Sachen untereinander statt
- * nebeneinander stellt; bloß verkleinert wären sie dort halb so groß. Hier stehen der Finger, die Bildfolge und die Teile, die in
- * mehreren Spielen vorkommen (Hand, Pappe, Klebeband). Ziele sind mindestens 64 Einheiten groß: Bei 844 × 390 wie bei 390 × 844 ist
- * eine Einheit rund ein Pixel, auf den kleinsten Handys (667 × 375, 320 × 568) noch 0,9 und 0,75.
+ * Die gemeinsame Bühne der Minispiele. Gespielt wird im Haus, an dem, was kaputt ist: Die Spiele bauen ihre Teile als Modelle in das Werkfeld ihrer Station
+ * (`useBau`, werkfeld/) und rücken sie in jedem Bild zurecht. Hier stehen der Finger, die Bildfolge, die Hand des Alien und die Tastenzeichen.
+ *
+ * Gerechnet wird in den Einheiten des Felds: quer 720 × 360, hochkant ein schmales hohes, in dem jedes Spiel seine Sachen untereinander statt nebeneinander
+ * stellt; bloß verkleinert wären sie dort halb so groß. Der Finger trifft es entlang seines Strahls durch die Kamera. Ziele sind mindestens 64 Einheiten groß:
+ * Bei 844 × 390 wie bei 390 × 844 ist eine Einheit rund ein Pixel, auf den kleinsten Handys (667 × 375, 320 × 568) noch 0,9 und 0,75.
  */
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type PointerEvent, type ReactNode, type Ref } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent, type ReactNode } from 'react';
 
-import type { Farbe, OffeneAufgabe, SpielArt, SpielSicht, SpielZug } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { OffeneAufgabe, SpielSicht, SpielZug } from '@brauweg/schuhkarton-kern/jagd/typen';
 import type { Urteil } from '@brauweg/schuhkarton-kern/jagd/spiele/index';
 
 import { FARBE } from '../../farben';
@@ -17,15 +18,14 @@ import { empfangePad, RANG } from '../eingabe/padquelle';
 import { kreuzVon, NULL, type Ausschlag, type Kreuz } from '../eingabe/padwerte';
 import type { Ruf } from '../oberflaeche/Patzer';
 import { Padbild, type Padzeichenart } from '../oberflaeche/Zeichen';
+import { baueHand, baueRing, baueZeiger, type Griff } from '../werkfeld/hand';
+import { feldFuer, QUERFELD, type Durchblick, type Feld, type Ort } from '../werkfeld/lage';
+import { Modell, type Teil } from '../werkfeld/modell';
+import type { Werkfeld } from '../werkfeld/werkfeld';
 import type { Stand } from './vorausbuch';
 import type { Offen, Regung } from './zugbuch';
 
-export interface Ort { x: number; y: number }
-export interface Feld extends Ort { b: number; h: number }
-export const QUERFELD: Feld = { x: 0, y: 0, b: 720, h: 360 };
-/** Die Mitte ist in beiden Feldern dieselbe Stelle, x = 360. Nur der Kessel steht etwas links davon. */
-const HOCHFELD: Feld = { x: 160, y: -130, b: 400, h: 580 };
-export const feldFuer = (spiel: SpielArt, hoch: boolean): Feld => (!hoch ? QUERFELD : spiel === 'kessel' ? { ...HOCHFELD, x: 104, b: 424 } : HOCHFELD);
+export { feldFuer, QUERFELD, type Feld, type Ort };
 export const MITTE: Ort = { x: 360, y: 180 };
 
 const HOCHKANT = '(max-aspect-ratio: 1/1)';
@@ -89,10 +89,20 @@ export function aufBuehne(r: { left: number; top: number; width: number; height:
   return { x: f.x + (x - r.left - (r.width - f.b * s) / 2) / s, y: f.y + (y - r.top - (r.height - f.h * s) / 2) / s };
 }
 
-export const ausschnitt = (f: Feld): string => `${f.x} ${f.y} ${f.b} ${f.h}`;
-
-/** Nimmt der Rahmen gerade Eingaben an, was tut er bei der ersten, und welches Feld gilt? */
-export const Annahme = createContext<{ offen: boolean; beginnt(): void; feld: Feld }>({ offen: false, beginnt: () => undefined, feld: QUERFELD });
+/** Nimmt der Rahmen gerade Eingaben an, was tut er bei der ersten, und welches Feld gilt, von wo aus gesehen? */
+export interface Werkstatt { offen: boolean; beginnt(): void; feld: Feld; werk: Werkfeld; blick: Durchblick; /** Breite des Bildes durch seine Höhe. */ seiten: number; /** Am Gerät ist weniger Bewegung eingestellt. */ sanft: boolean }
+export const Annahme = createContext<Werkstatt | null>(null);
+export function useWerkstatt(): Werkstatt {
+  const w = useContext(Annahme);
+  if (!w) throw new Error('Nur im Rahmen eines Minispiels.');
+  return w;
+}
+/** Baut Teile in das Werkfeld, solange die Komponente da ist, und neu, wenn sich etwas aus `von` ändert. Zurück kommt, was `bau` zurückgibt: die beweglichen. */
+export function useBau<T>(bau: (m: Modell) => T, von: readonly unknown[]): T {
+  const { werk } = useWerkstatt(), { modell, teile } = useMemo(() => { const m = new Modell(); return { modell: m, teile: bau(m) }; }, [werk, ...von]);
+  useLayoutEffect(() => { werk.stelleAuf(modell); return () => werk.raeumeAb(modell); }, [werk, modell]);
+  return teile;
+}
 
 /**
  * Zeigen ohne Finger: Stick oder Pfeile führen einen Zeiger, A oder die Leertaste tippt dort. Das Spiel merkt davon nichts, es bekommt dieselben
@@ -118,7 +128,7 @@ export function naechsterHalt(von: Ort, p: Ort, halte: readonly Ort[]): Ort | nu
   return best;
 }
 function Zeigerbild({ art, finger }: { art: Zeigerart; finger: Finger }): ReactNode {
-  const { offen, feld } = useContext(Annahme), geraet = useGeraet(), bild = useRef<SVGGElement>(null), hier = useRef(art.ab), hin = useRef(art.ab), um = useRef(jetzt()), haengt = useRef(false), [da, zeige] = useState(false);
+  const { offen, feld } = useWerkstatt(), geraet = useGeraet(), kreuz = useBau(baueZeiger, []), hier = useRef(art.ab), hin = useRef(art.ab), um = useRef(jetzt()), haengt = useRef(false), [da, zeige] = useState(false);
   // Hochkant oder quer liegt alles woanders.
   useLayoutEffect(() => { hier.current = hin.current = art.ab; }, [feld]);
   // Mit dem Controller gibt es keinen anderen Zeiger, also sieht man ihn gleich; mit der Tastatur erst, wenn ihn jemand holt, denn dort ist auch die Maus.
@@ -149,20 +159,18 @@ function Zeigerbild({ art, finger }: { art: Zeigerart; finger: Finger }): ReactN
       hier.current = hin.current = { x: Math.min(feld.x + feld.b - rand, Math.max(feld.x + rand, h.x + p.x * ZEIGER_TEMPO * dt)), y: Math.min(feld.y + feld.h - rand, Math.max(feld.y + rand, h.y + p.y * ZEIGER_TEMPO * dt)) };
     }
     if (haengt.current) finger.zieht?.(hier.current, true);
-    setze(bild.current, hier.current);
+    if (da && offen) kreuz.setze(hier.current.x, hier.current.y, { z: 40 }); else kreuz.weg();
   });
-  return (
-    <g ref={bild} className="skm-zeiger" opacity={da && offen ? 1 : 0}>
-      {[{ stroke: FARBE.tinte, strokeWidth: 12 }, { stroke: '#fff6cf', strokeWidth: 6 }].map((s, i) => <path key={i} d="M27 0A27 27 0 1 1 -27 0A27 27 0 1 1 27 0ZM0 -38V-20M0 38V20M-38 0H-20M38 0H20" fill="none" strokeLinecap="round" {...s} />)}
-      <circle r="4.5" fill="#fff6cf" stroke={FARBE.tinte} strokeWidth="2.5" />
-    </g>
-  );
+  return null;
 }
 
-export function Buehne({ finger, zeiger, children }: { finger: Finger; zeiger?: Zeigerart; children: ReactNode }): ReactNode {
-  const { offen, beginnt, feld } = useContext(Annahme);
-  const bild = useRef<SVGSVGElement>(null), einer = useRef<number | null>(null), letzter = useRef<Ort>({ x: 0, y: 0 });
-  const ort = (e: PointerEvent): Ort => (letzter.current = aufBuehne(bild.current!.getBoundingClientRect(), e.clientX, e.clientY, feld));
+/** So hoch ist das Glas in seinen eigenen Einheiten. */
+const GLAS = 1000;
+/** Die Fläche für den Finger. `children` sind Zeichen auf dem Glas davor (Tasten), gesetzt an Stellen des Felds. */
+export function Buehne({ finger, zeiger, children }: { finger: Finger; zeiger?: Zeigerart; children?: ReactNode }): ReactNode {
+  const { offen, beginnt, blick, seiten } = useWerkstatt();
+  const bild = useRef<HTMLDivElement>(null), einer = useRef<number | null>(null), letzter = useRef<Ort>({ x: 0, y: 0 });
+  const ort = (e: PointerEvent): Ort => { const r = bild.current!.getBoundingClientRect(); return (letzter.current = blick.aufFeld((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height)); };
   // Endet das Spiel unter dem Finger, gilt er als gehoben; sonst hinge der Kessel weiter schief.
   const hoch = useRef(finger.hoch);
   hoch.current = finger.hoch;
@@ -176,6 +184,7 @@ export function Buehne({ finger, zeiger, children }: { finger: Finger; zeiger?: 
   };
   return (
     <div
+      ref={bild}
       className="skm-finger"
       onPointerDown={(e) => {
         // Nur ein Finger zählt, der zweite Handballen nicht.
@@ -195,7 +204,8 @@ export function Buehne({ finger, zeiger, children }: { finger: Finger; zeiger?: 
       onLostPointerCapture={endet}
       onContextMenu={(e) => e.preventDefault()}
     >
-      <svg ref={bild} className="skm-bild" viewBox={ausschnitt(feld)} preserveAspectRatio="xMidYMid meet" aria-hidden="true">{children}{zeiger && <Zeigerbild art={zeiger} finger={finger} />}</svg>
+      <svg className="skm-glas" viewBox={`0 0 ${GLAS * seiten} ${GLAS}`} preserveAspectRatio="none" aria-hidden="true">{children}</svg>
+      {zeiger && <Zeigerbild art={zeiger} finger={finger} />}
     </div>
   );
 }
@@ -208,7 +218,7 @@ const PADCODE: Readonly<Record<Kreuz, string>> = { hoch: 'ArrowUp', runter: 'Arr
  * Leertaste, Steuerkreuz und Stick sind die Pfeile. So kennt jedes Spiel nur eine Bedienung und lässt sich mit beidem spielen.
  */
 export function useTasten(druck: (code: string) => boolean, los?: (code: string) => void): Unten {
-  const { offen, beginnt } = useContext(Annahme), [unten] = useState(() => ({ current: new Set<string>(), stick: NULL as Ausschlag })), neu = useRef({ druck, los });
+  const { offen, beginnt } = useWerkstatt(), [unten] = useState(() => ({ current: new Set<string>(), stick: NULL as Ausschlag })), neu = useRef({ druck, los });
   useLayoutEffect(() => { neu.current = { druck, los }; });
   useEffect(() => {
     if (!offen) return;
@@ -271,7 +281,7 @@ export function useBilder(male: (zeit: number) => void): void {
 
 // ---------------------------------------------------------------- Vormachen
 
-const weich = (t: number): number => { const k = Math.min(1, Math.max(0, t)); return k * k * (3 - 2 * k); };
+export const weich = (t: number): number => { const k = Math.min(1, Math.max(0, t)); return k * k * (3 - 2 * k); };
 /** Geht der Reihe nach durch Halte: [Zeit, Ort]. Dazwischen gleitet die Hand. */
 export function entlang(halte: readonly (readonly [number, Ort])[], t: number): Ort {
   let i = 0;
@@ -283,59 +293,22 @@ export function entlang(halte: readonly (readonly [number, Ort])[], t: number): 
 
 // ---------------------------------------------------------------- Teile
 
-export const STRICH = { stroke: FARBE.tinte, strokeWidth: 3, strokeLinejoin: 'round', strokeLinecap: 'round' } as const;
-/** Haut des Alien, wie an der Hand über dem Haus: pflaumenfarben mit rosa Fingerspitzen. */
-const HAUT = { ton: '#8a3a63', hell: '#c67d92', tief: '#5a2341' } as const;
+const STRICH = { stroke: FARBE.tinte, strokeWidth: 3, strokeLinejoin: 'round', strokeLinecap: 'round' } as const;
 
-/** Ein Stück Pappe oder Papier: Schatten, Fläche, Tintenrand. */
-export function Pappe({ d, farbe, schatten = 5, rand = 3 }: { d: string; farbe: string; schatten?: number; rand?: number }): ReactNode {
-  return (
-    <>
-      <path d={d} fill={FARBE.tinte} opacity="0.2" transform={`translate(${schatten * 0.6} ${schatten})`} />
-      <path d={d} fill={farbe} {...STRICH} strokeWidth={rand} />
-    </>
-  );
+/** Die Hand des Alien mit dem Druckring darunter; sie macht vor, was zu tun ist, und arbeitet mit. `dreh` und `s` stehen fest, `setze` bewegt sie in jedem Bild;
+ * `z` ist die Oberseite von dem, was sie anfasst. */
+export function useHand(griff: Griff, dreh = -24, s = 0.84): { setze(o: Ort, druck?: boolean, k?: number, z?: number): void; weg(): void } {
+  const { alien } = useWerkstatt().werk, { hand, ring } = useBau((m) => ({ hand: baueHand(m, griff, dreh, s, alien), ring: baueRing(m) }), [griff, dreh, s]);
+  return {
+    setze(o, druck = false, k = druck ? 0.94 : 1, z = 18) { hand.setze(o.x, o.y, { s: k, z: druck ? z : z + 14 }); if (druck) ring.setze(o.x, o.y, { z: z + 1 }); else ring.weg(); },
+    weg() { hand.weg(); ring.weg(); },
+  };
 }
 
-/** Klebeband mit gezackten Enden, Mitte bei (x, y). */
-export function Band({ x, y, dreh = 0, lang = 56 }: { x: number; y: number; dreh?: number; lang?: number }): ReactNode {
-  const h = lang / 2;
-  return <path transform={`translate(${x} ${y}) rotate(${dreh})`} d={`M${-h} -9L${h} -9L${h - 4} -4L${h} 0L${h - 4} 4L${h} 9L${-h} 9L${-h + 4} 4L${-h} 0L${-h + 4} -4Z`} fill="#f3e3a6" opacity="0.82" stroke="#b79d58" strokeWidth="1.2" />;
-}
-
-export type Griff = 'zeigt' | 'greift' | 'flach';
-/** Finger je Griff: von der Hand zur Spitze. Bei `zeigt` und `greift` liegt die Spitze auf (0, 0). */
-const FINGER: Record<Griff, readonly string[]> = {
-  // Der Zeigefinger sitzt am Rand, der Daumen steht ab. Mit je einem krummen Finger links und rechts war es ein Mittelfinger.
-  zeigt: ['M-24 84Q-44 78 -46 62', 'M4 62Q8 50 9 47', 'M22 68Q29 58 27 53', 'M-15 66L0 11'],
-  greift: ['M-21 66Q-32 34 -12 12', 'M21 66Q32 34 12 12', 'M0 66Q3 30 0 10'],
-  flach: ['M-20 62Q-32 20 -34 -14', 'M20 62Q32 20 34 -14', 'M0 62V-26'],
-};
-
-/**
- * Hand des Alien mit Ringelärmel. Der Zeiger liegt bei (0, 0) der Gruppe, der Arm läuft nach unten aus dem Bild, auch wenn das
- * Handy hochkant steht und der Finger ganz oben ist. `ref` bewegt sie; gedreht wird innen, damit die Spiele nur einen Ort
- * setzen müssen.
- */
-export function Hand({ ref, griff, dreh = -20, s = 1, className }: { ref?: Ref<SVGGElement>; griff: Griff; dreh?: number; s?: number; className?: string }): ReactNode {
-  return (
-    <g ref={ref} className="skm-hand">
-      <g transform={`rotate(${dreh}) scale(${s})`}>
-        <g className={className}>
-          <path d="M-24 128V2300H24V128Z" fill={FARBE.blaugrau} {...STRICH} strokeWidth="4" />
-          <path d="M0 157.5V2290" stroke={FARBE.creme} strokeWidth="44" strokeDasharray="17 33" />
-          {FINGER[griff].map((d) => <path key={d} d={d} fill="none" stroke={FARBE.tinte} strokeWidth="27" strokeLinecap="round" />)}
-          <path d="M-32 80C-34 56 -16 50 0 50C16 50 34 56 32 80C31 102 24 112 17 122H-17C-24 112 -31 102 -32 80Z" fill={HAUT.ton} {...STRICH} strokeWidth="4" />
-          {FINGER[griff].map((d) => <path key={d} d={d} fill="none" stroke={HAUT.ton} strokeWidth="20" strokeLinecap="round" />)}
-          {FINGER[griff].map((d) => <path key={d} d={d} pathLength="100" fill="none" stroke={HAUT.hell} strokeWidth="20" strokeLinecap="round" strokeDasharray="0.1 200" strokeDashoffset="-99.9" />)}
-          <ellipse cx="-9" cy="84" rx="8" ry="5" fill={HAUT.hell} opacity="0.7" />
-          <ellipse cx="9" cy="94" rx="5" ry="3.4" fill={HAUT.hell} opacity="0.7" />
-          {griff !== 'flach' && <path d="M-15 70Q-12 77 -5 76M15 70Q12 77 5 76" fill="none" stroke={HAUT.tief} strokeWidth="3" strokeLinecap="round" />}
-          <rect x="-29" y="116" width="58" height="22" rx="9" fill={FARBE.creme} {...STRICH} strokeWidth="4" />
-        </g>
-      </g>
-    </g>
-  );
+/** Wo eine Stelle des Felds auf dem Glas liegt und wie groß dort eine Einheit ist. */
+function useAufGlas(): (x: number, y: number) => string {
+  const { blick, seiten } = useWerkstatt();
+  return (x, y) => { const o = blick.zumSchirm({ x, y }), r = blick.zumSchirm({ x: x + 10, y }); return `translate(${(o.x * GLAS * seiten).toFixed(1)} ${(o.y * GLAS).toFixed(1)}) scale(${(((r.x - o.x) * GLAS * seiten) / 10).toFixed(3)})`; };
 }
 
 /**
@@ -343,11 +316,11 @@ export function Hand({ ref, griff, dreh = -20, s = 1, className }: { ref?: Ref<S
  * rechts), ein Zeichen oder die Leertaste. Zeichen, etwa Ziffern, gibt es am Controller nicht.
  */
 export function Taste({ x, y, an }: { x: number; y: number; an: number | string | 'leer' }): ReactNode {
-  const geraet = useGeraet(), b = an === 'leer' ? 40 : 15;
+  const geraet = useGeraet(), auf = useAufGlas(), b = an === 'leer' ? 40 : 15;
   if (geraet === 'finger') return null;
   if (geraet === 'pad') return an === 'leer' ? <Padtaste x={x} y={y} an="ja" /> : typeof an === 'number' ? <Padtaste x={x} y={y} an={(['nachRechts', 'runter', 'nachLinks', 'hoch'] as const)[((an / 90) % 4 + 4) % 4]!} /> : null;
   return (
-    <g className="skm-taste" transform={`translate(${x} ${y})`}>
+    <g className="skm-taste" transform={auf(x, y)}>
       <path d={`M${-b} -13H${b}V17H${-b}Z`} fill={FARBE.tinte} {...STRICH} />
       <path d={`M${-b} -15H${b}V11H${-b}Z`} fill={FARBE.creme} {...STRICH} />
       {an === 'leer' ? <path d="M-22 -1V4H22V-1" fill="none" {...STRICH} />
@@ -356,7 +329,7 @@ export function Taste({ x, y, an }: { x: number; y: number; an: number | string 
     </g>
   );
 }
-const Padtaste = ({ x, y, an }: { x: number; y: number; an: Padzeichenart }): ReactNode => <g className="skm-taste" transform={`translate(${x} ${y}) scale(1.15)`}><Padbild an={an} familie={usePadArt()} /></g>;
+const Padtaste = ({ x, y, an }: { x: number; y: number; an: Padzeichenart }): ReactNode => <g className="skm-taste" transform={`${useAufGlas()(x, y)} scale(1.15)`}><Padbild an={an} familie={usePadArt()} /></g>;
 
 /** Die vier Pfeiltasten, wie sie auf der Tastatur liegen, unten links beginnend bei (x, y); am Controller ist es der eine Stick. */
 export function Pfeiltasten({ x, y }: { x: number; y: number }): ReactNode {
@@ -367,23 +340,13 @@ export function Zeigertasten({ x, y }: { x: number; y: number }): ReactNode {
   return useGeraet() === 'pad' ? <><Padtaste x={x} y={y} an="stickLinks" /><Padtaste x={x + 44} y={y} an="ja" /></> : null;
 }
 
-/** Setzt eine Gruppe an einen Ort. */
-export function setze(el: SVGGElement | null, o: Ort, zusatz = ''): void { el?.setAttribute('transform', `translate(${o.x.toFixed(1)} ${o.y.toFixed(1)})${zusatz}`); }
-
-/** Der Ring unter der Fingerspitze: hier liegt beim Vormachen gerade der Finger auf. */
-export const Druckring = ({ ref }: { ref: Ref<SVGGElement> }): ReactNode => (
-  <g ref={ref} className="skm-ring"><circle r="30" fill={FARBE.creme} opacity="0.35" /><circle r="30" fill="none" stroke={FARBE.creme} strokeWidth="9" /><circle r="30" fill="none" stroke={FARBE.tinte} strokeWidth="3" /></g>
-);
-
-/** Farben für Kabel und Socken. Sie unterscheiden sich auch in der Helligkeit; verlässlich ist aber immer Form oder Muster. */
-export const SPIELFARBE: Record<Farbe, string> = { rot: FARBE.terrakotta, blau: '#4f86a8', gelb: '#e8bb4a', gruen: FARBE.blattgruen, lila: FARBE.pflaume };
-
-/** Schatten in der Ecke der Pappkulisse und ein paar Wellen, damit die Fläche nach Karton aussieht. */
-export function Wand({ farbe, linie }: { farbe: string; linie: string }): ReactNode {
-  return (
-    <>
-      <rect x="-900" y="-700" width="2520" height="1760" fill={farbe} />
-      {Array.from({ length: 42 }, (_, i) => <path key={i} d={`M${-900 + i * 60} -700V1060`} stroke={linie} strokeWidth="2" opacity="0.5" />)}
-    </>
-  );
+/** Seit wann `was` so ist, wie es ist (Uhr von `jetzt`); beim ersten Blick schon immer. */
+export function useSeit(was: unknown): number {
+  const r = useRef({ was, um: -Infinity });
+  if (r.current.was !== was) r.current = { was, um: jetzt() };
+  return r.current.um;
 }
+/** Gleitet dem Ziel nach; `k` ist der Anteil je Bild bei 60 Bildern in der Sekunde. */
+export const nach = (o: Ort, ziel: Ort, k = 0.24): Ort => ({ x: o.x + (ziel.x - o.x) * k, y: o.y + (ziel.y - o.y) * k });
+export const klemme = (n: number, von = 0, bis = 1): number => Math.min(bis, Math.max(von, n));
+export type { Teil };

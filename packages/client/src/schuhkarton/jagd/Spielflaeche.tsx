@@ -17,6 +17,7 @@ import { laufAb } from './eingabe/mensch';
 import { knackstelle, type Knackstelle } from './knackspiel/knackbuch';
 import { Knackspiel } from './knackspiel/Knackspiel';
 import { Minispiel } from './minispiele/Minispiel';
+import type { Werkfeld } from './werkfeld/werkfeld';
 import { Anzeige, type AnzeigeProps, type UebungAnzeige } from './oberflaeche/Anzeige';
 import { STILLE, type Gehoert } from './oberflaeche/hinweis';
 import { horchlage } from './oberflaeche/horchwarnung';
@@ -58,10 +59,12 @@ export function Spielflaeche({ rolle, verbunden, ablauf, tu, onVerlassen, uebung
   useGeraete();
   const flaeche = useRef<HTMLDivElement>(null), szene = useRef<Szene | null>(null);
   const [guete, setGuete] = useState<Guete>(ersteGuete), [ohneBild, setOhneBild] = useState(false);
-  /** Dort im Bild ist das Kaputte, sobald die Kamera des Alien davorsteht. Vorher gibt es noch keine Karte. */
+  /** Dort im Bild ist das Kaputte, sobald die Kamera des Alien davorsteht. Vorher wird noch nicht repariert. */
   const [davor, setDavor] = useState<{ x: number; y: number } | null>(null);
   /** Die Güte wechselt innerhalb der laufenden Jagd. Hinge der Aufbau an ihr, risse er dabei die ganze Szene ab. */
   const aktuell = useRef(guete);
+  /** Was das Alien gerade repariert, als Modell. Es überlebt den Wechsel der Szene. */
+  const werk = useRef<Werkfeld | null>(null), [haenge] = useState(() => (w: Werkfeld | null): void => { werk.current = w; szene.current?.werkfeld(w); });
   const gehoert = useRef<Gehoert>(STILLE);
   const uebt = useRef(uebung);
   uebt.current = uebung;
@@ -89,7 +92,7 @@ export function Spielflaeche({ rolle, verbunden, ablauf, tu, onVerlassen, uebung
         },
         beiAnkunft: setDavor,
         zuLangsam: merkeNiedrig,
-        beiWechsel: (s) => { szene.current = s; onSzene?.(s); aktuell.current = 'niedrig'; setGuete('niedrig'); },
+        beiWechsel: (s) => { szene.current = s; s.werkfeld(werk.current); onSzene?.(s); aktuell.current = 'niedrig'; setGuete('niedrig'); },
       });
       szene.current = jagd.szene;
       onSzene?.(jagd.szene);
@@ -131,13 +134,13 @@ export function Spielflaeche({ rolle, verbunden, ablauf, tu, onVerlassen, uebung
     return () => { window.removeEventListener('resize', miss); if (szene.current) szene.current.kameraMensch.platz = 1; };
   }, [knackt]);
 
-  const [aufgabe, setAufgabe] = useState<{ pflicht: PflichtSicht; pannen: AlienSicht['pannen']; zeit: number } | null>(null);
+  const [aufgabe, setAufgabe] = useState<{ alien: number; pflicht: PflichtSicht; pannen: AlienSicht['pannen']; zeit: number } | null>(null);
   useEffect(() => {
     if (rolle !== 'alien') return;
     // Das Minispiel erkennt eine neue Antwort am neuen Objekt, und unveränderte Teile der Sicht behalten sonst ihres.
     ablauf.beiSicht = (s) => {
       const p = s.alien.pflicht;
-      setAufgabe(p && { pflicht: { ...p, eigen: p.eigen && { ...p.eigen } }, pannen: s.alien.pannen, zeit: s.zeit });
+      setAufgabe(p && { alien: s.alien.nr, pflicht: { ...p, eigen: p.eigen && { ...p.eigen } }, pannen: s.alien.pannen, zeit: s.zeit });
     };
     return () => { ablauf.beiSicht = null; setAufgabe(null); };
   }, [ablauf, rolle]);
@@ -157,8 +160,8 @@ export function Spielflaeche({ rolle, verbunden, ablauf, tu, onVerlassen, uebung
         onUebersicht={(an) => { if (szene.current) szene.current.kameraAlien.uebersicht = an; }}
         onZuschauen={(was) => schaue(szene.current?.zuschauer, was, ablauf.sicht)} onVerlassen={onVerlassen} uebung={uebung} />
       {stelle && <Knackspiel stelle={stelle} zeit={zeit} schicke={(zug) => ablauf.knackzug(zug)} onWeg={laufeWeg} onAbbrechen={() => ablauf.lasse()} horcht={horcht} />}
-      {/* Ohne Bild fliegt auch nichts: Dann ist die Karte gleich da. */}
-      {aufgabe && <Minispiel {...aufgabe} von={davor} fliegt={davor === null && !ohneBild} tu={tu} />}
+      {/* Ohne Bild fliegt auch nichts: Dann ist die Leiste gleich da. */}
+      {aufgabe && <Minispiel {...aufgabe} fliegt={davor === null && !ohneBild} guete={guete} haenge={haenge} tu={tu} />}
     </div>
   );
 }
