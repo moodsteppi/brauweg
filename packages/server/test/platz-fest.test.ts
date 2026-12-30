@@ -13,6 +13,7 @@ import assert from 'node:assert/strict';
 import { eq } from 'drizzle-orm';
 
 import type { Partie as Bluff } from '@brauweg/game-brobluff';
+import { type DreckBroPartie, VOLL } from '@brauweg/game-dreckbro';
 import type { Partie as Schwimmen } from '@brauweg/game-schwimmen';
 import type { TafelrundePartie } from '@brauweg/game-tafelrunde';
 
@@ -24,7 +25,8 @@ import { startHarness } from './harness.js';
 
 /**
  * Der Mensch ist als Erster raus, und den Bots fehlt nur noch ein Fehler bis
- * zum Ausscheiden: So endet die Partie nach wenigen Runden.
+ * zum Ausscheiden: So endet die Partie nach wenigen Runden. In DreckBro ist er
+ * stattdessen als Erster fertig, und den Bots fehlt noch eine Stufe.
  */
 const AUSGESCHIEDEN = {
   brobluff: (state: unknown, sitz: number): Bluff => {
@@ -47,6 +49,17 @@ const AUSGESCHIEDEN = {
       phase: 'zug',
       wertung: null,
       dran: (sitz + 1) % p.sitze,
+    };
+  },
+  dreckbro: (state: unknown, sitz: number): DreckBroPartie => {
+    const p = state as DreckBroPartie;
+    return {
+      ...p,
+      pinguine: p.pinguine.map((reihe, i) =>
+        reihe.map((pinguin, nr) => ({ ...pinguin, dreck: i === sitz || nr > 0 ? VOLL : VOLL - 1 })),
+      ),
+      imZiel: [sitz],
+      amZug: (sitz + 1) % p.sitze,
     };
   },
   tafelrunde: (state: unknown, sitz: number): TafelrundePartie => {
@@ -113,8 +126,9 @@ async function gegenBots(t: Lauf, gameId: Spiel) {
 }
 
 for (const gameId of Object.keys(AUSGESCHIEDEN) as Spiel[]) {
+  const fertig = gameId === 'dreckbro';
   for (const endgueltig of [false, true]) {
-    test(`${gameId}: ausgeschieden und ${endgueltig ? 'über das X' : 'mit „Noch einmal"'} gegangen — die Bots spielen zu Ende, die Pokale kommen`, async (t) => {
+    test(`${gameId}: ${fertig ? 'als Erster fertig' : 'ausgeschieden'} und ${endgueltig ? 'über das X' : 'mit „Noch einmal"'} gegangen — die Bots spielen zu Ende, die Pokale kommen`, async (t) => {
       const x = await gegenBots(t, gameId);
       x.scheideAus();
       await x.verlassen(endgueltig ? { endgueltig } : {});
@@ -129,7 +143,7 @@ for (const gameId of Object.keys(AUSGESCHIEDEN) as Spiel[]) {
         await new Promise((r) => setTimeout(r, 10));
       }
       assert.equal(await x.status(), 'finished');
-      assert.deepEqual((await x.pokale()).map((z) => [z.accountId, z.platz]), [[x.accountId, x.sitze]]);
+      assert.deepEqual((await x.pokale()).map((z) => [z.accountId, z.platz]), [[x.accountId, fertig ? 1 : x.sitze]]);
       // Nicht als Aussteiger gebucht: keine Strafe fürs Verlassen.
       assert.equal(x.party.leftSeats.size, 0);
       assert.ok((await x.h.ctx.db.select().from(s.trophyLedger)).every((z) => z.delta !== -10));

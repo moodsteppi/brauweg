@@ -81,6 +81,9 @@ export const dreckbro: GameModule<DreckBroPartie, DreckBroAktion, DreckBroSicht,
 
   standings: (partie): PartyStanding[] => platzierungen(partie),
 
+  /** Wer seine Pinguine voll hat, zieht nie mehr und behaelt seinen Platz. */
+  platzFest: (partie, sitz) => partie.ende !== null || (partie.imZiel ?? []).includes(sitz),
+
   markLeft: (partie, sitz) => markiereVerlassen(partie, sitz),
 
   viewFor: (partie, sitz) => sichtFuer(partie, sitz),
