@@ -57,11 +57,50 @@ describe('Mensch mit dem Stick', () => {
     // Ab da zählt jeder Punkt, und der Weg bis dahin wird nicht nachgeholt: Sonst ruckte das Bild.
     zeiger('pointermove', 3, 760, 340, {}, knopf); expect([blick.x, haelt]).toEqual([0, true]);
     zeiger('pointermove', 3, 730, 345, {}, knopf); expect(blick).toEqual({ x: -30, y: 5 });
-    // Der linke Daumen läuft dabei weiter, und ein zweiter Finger rechts nimmt ihm den Blick nicht weg.
+    // Der linke Daumen läuft dabei weiter.
     zeiger('pointerdown', 1, 120, 250); zeiger('pointermove', 1, 120, 150); expect(e.richtung().vor).toBeCloseTo(1);
-    zeiger('pointerdown', 4, 600, 200); zeiger('pointermove', 4, 500, 200); expect(blick.x).toBe(-30);
     zeiger('pointerup', 3, 730, 345, {}, knopf); expect(haelt).toBe(false);
     zeiger('pointermove', 3, 600, 345, {}, knopf); expect(blick.x).toBe(-30);
+  });
+
+  it('kein Finger sperrt einen anderen aus: Jeder dreht für sich, und das Bild springt dabei nicht', () => {
+    zeiger('pointerdown', 3, 700, 200); zeiger('pointermove', 3, 690, 200); expect(blick.x).toBe(-10);
+    zeiger('pointerdown', 4, 600, 200); zeiger('pointermove', 4, 580, 200); expect(blick.x).toBe(-30);
+    zeiger('pointerup', 4, 580, 200); expect(haelt).toBe(false);
+    zeiger('pointermove', 3, 685, 200); expect([blick.x, haelt]).toEqual([-35, true]);
+    zeiger('pointerup', 3, 685, 200); expect(haelt).toBe(false);
+  });
+
+  /** Auf dem iPhone gehört ein Finger bis zuletzt dem Ding, auf dem er aufsetzte, auch wenn es längst nicht mehr im Bild ist: Sein Loslassen kommt sonst nirgends an. */
+  describe('der Knopf verschwindet unter dem Daumen, wie beim Knacken', () => {
+    let leiste: HTMLElement, knopf: HTMLElement;
+    beforeEach(() => {
+      leiste = document.createElement('div'); knopf = document.createElement('button');
+      leiste.className = 'skj-knoepfe'; leiste.append(knopf); document.body.append(leiste);
+    });
+    it('danach lässt sich der Blick wieder drehen, auch während der linke Daumen läuft', () => {
+      zeiger('pointerdown', 1, 120, 250);
+      zeiger('pointerdown', 3, 780, 340, {}, knopf); leiste.remove();
+      // Hier fehlt das Loslassen von Finger 3 ganz.
+      zeiger('pointerdown', 5, 600, 200); zeiger('pointermove', 5, 560, 200);
+      expect([blick.x, haelt]).toEqual([-40, true]);
+      zeiger('pointerup', 5, 560, 200); expect(haelt).toBe(false);
+    });
+    it('er dreht weiter, und sein Loslassen kommt trotzdem an', () => {
+      const bild = document.createElement('i'); knopf.append(bild);
+      zeiger('pointerdown', 3, 780, 340, {}, bild); zeiger('pointermove', 3, 750, 340, {}, bild); expect(haelt).toBe(true);
+      leiste.remove();
+      zeiger('pointermove', 3, 730, 340, {}, bild); expect(blick.x).toBe(-20);
+      zeiger('pointerup', 3, 730, 340, {}, bild); expect(haelt).toBe(false);
+    });
+  });
+
+  it('ein erster Finger auf dem leeren Bildschirm heißt: Alle anderen sind weg, auch wenn das niemand gemeldet hat', () => {
+    zeiger('pointerdown', 1, 120, 250); zeiger('pointermove', 1, 120, 150);
+    zeiger('pointerdown', 2, 600, 200); expect([e.richtung().vor > 0.9, haelt]).toEqual([true, true]);
+    zeiger('pointerdown', 7, 130, 250, { isPrimary: true });
+    expect([e.richtung(), haelt]).toEqual([{ rechts: 0, vor: 0 }, false]);
+    zeiger('pointermove', 7, 230, 250); expect(e.richtung().rechts).toBeCloseTo(1);
   });
 
   it('laufen und wischen geht zugleich, und der eine Finger merkt nichts vom Ende des anderen', () => {

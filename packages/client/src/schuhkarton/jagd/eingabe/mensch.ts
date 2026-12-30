@@ -35,37 +35,64 @@ export function laufAb(flaeche: HTMLElement, e: { pointerId: number; pointerType
 }
 const halteFest = (flaeche: HTMLElement, e: PointerEvent): void => { try { flaeche.setPointerCapture(e.pointerId); } catch { /* Der Finger ist schon wieder weg. */ } };
 
-interface Blick { readonly liegt: boolean; beginne(e: PointerEvent): void; loslassen(): void }
-/** Der Finger oder die Maustaste, die den Blick dreht. Es gibt immer nur einen. */
+/**
+ * Setzt ein Finger auf, während sonst keiner liegt, sind alle früheren weg, auch wenn ihr Loslassen nie ankam. Vor allen anderen Hörern, sonst
+ * vergäße es den neuen gleich mit.
+ */
+export function beimErstenFinger(flaeche: HTMLElement, signal: AbortSignal, vergiss: () => void): void {
+  (flaeche.parentElement ?? flaeche).addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'touch' && e.isPrimary && !UEBERNOMMEN.has(e)) vergiss();
+  }, { capture: true, signal });
+}
+
+interface Blick { beginne(e: PointerEvent): void; loslassen(): void }
+/**
+ * Die Finger oder die Maustaste, die den Blick drehen. Jeder dreht für sich und sperrt keinen anderen aus: Früher durfte es nur einer sein, und
+ * einer, dessen Loslassen verloren ging, hielt die Kamera für den Rest der Runde fest.
+ */
 function baueBlick(flaeche: HTMLElement, z: MenschZiele, signal: AbortSignal): Blick {
   /** `ab`: So weit muss er erst ziehen. Auf einem Knopf rutscht jeder Daumen ein wenig, und das Bild ruckte bei jedem Druck. */
-  let da: { id: number; x: number; y: number; ab: number } | null = null;
-  const beginne = (e: PointerEvent, ab = 0): void => { da = { id: e.pointerId, x: e.clientX, y: e.clientY, ab }; if (ab === 0) z.haelt?.(true); };
-  const loslassen = (): void => { if (!da) return; da = null; z.haelt?.(false); };
+  const finger = new Map<number, { x: number; y: number; ab: number }>();
+  /** Wer zuletzt gedreht hat, hält die Kamera. */
+  let haelt: number | null = null;
+  const halte = (id: number): void => { if (haelt === id) return; haelt = id; z.haelt?.(true); };
+  const beginne = (e: PointerEvent, ab = 0): void => { finger.set(e.pointerId, { x: e.clientX, y: e.clientY, ab }); if (ab === 0) halte(e.pointerId); };
+  const lass = (): void => { if (haelt === null) return; haelt = null; z.haelt?.(false); };
+  const loslassen = (): void => { finger.clear(); lass(); };
+  const zieht = (e: PointerEvent): void => {
+    const f = finger.get(e.pointerId);
+    if (!f) return;
+    const dx = e.clientX - f.x, dy = e.clientY - f.y;
+    // Auf einem Knopf kommt dieselbe Bewegung mehrmals vorbei, siehe unten.
+    if ((dx === 0 && dy === 0) || Math.hypot(dx, dy) < f.ab) return;
+    halte(e.pointerId);
+    if (f.ab === 0) z.drehen(dx, dy);
+    Object.assign(f, { x: e.clientX, y: e.clientY, ab: 0 });
+  };
+  const hoch = (e: PointerEvent): void => { finger.delete(e.pointerId); if (haelt === e.pointerId) lass(); };
+  const hoere = (ding: Element): void => {
+    for (const [art, f] of [['pointermove', zieht], ['pointerup', hoch], ['pointercancel', hoch]] as const) ding.addEventListener(art, f as EventListener, { signal });
+  };
   // Die Knöpfe liegen neben der Fläche und behalten ihren Finger; was ihm geschieht, kommt nur hier oben vorbei.
   const ringsum = flaeche.parentElement ?? flaeche;
   ringsum.addEventListener('pointerdown', (e) => {
-    if (!da && e.pointerType !== 'mouse' && e.target instanceof Element && e.target.closest('.skj-knoepfe')) beginne(e, TIPP_PX);
+    if (e.pointerType === 'mouse' || !(e.target instanceof Element) || !e.target.closest('.skj-knoepfe')) return;
+    beginne(e, TIPP_PX);
+    // Verschwindet der Knopf unter dem Daumen, wie beim Knacken, meldet das iPhone alles Weitere trotzdem noch ihm, und hier oben käme nichts
+    // mehr an. Also hört auch er zu, samt allem, was darin liegt. Doppelt hinzugefügt zählt ein Hörer nur einmal.
+    for (let ding: Element | null = e.target; ding && ding !== ringsum; ding = ding.parentElement) hoere(ding);
   }, { signal });
-  ringsum.addEventListener('pointermove', (e) => {
-    if (da?.id !== e.pointerId) return;
-    const dx = e.clientX - da.x, dy = e.clientY - da.y;
-    if (Math.hypot(dx, dy) < da.ab) return;
-    if (da.ab > 0) z.haelt?.(true); else z.drehen(dx, dy);
-    Object.assign(da, { x: e.clientX, y: e.clientY, ab: 0 });
-  }, { signal });
-  const hoch = (e: PointerEvent): void => { if (da?.id === e.pointerId) loslassen(); };
-  ringsum.addEventListener('pointerup', hoch, { signal });
-  ringsum.addEventListener('pointercancel', hoch, { signal });
-  return { get liegt() { return da !== null; }, beginne, loslassen };
+  hoere(ringsum);
+  return { beginne, loslassen };
 }
 
 export function menschEingabe(flaeche: HTMLElement, z: MenschZiele): MenschEingabe {
   const ab = new AbortController(), { signal } = ab, stick = baueStick(flaeche, signal, true), blick = baueBlick(flaeche, z, signal);
+  beimErstenFinger(flaeche, signal, () => { stick.abheben(); blick.loslassen(); });
 
   flaeche.addEventListener('pointerdown', (e) => {
     const r = flaeche.getBoundingClientRect(), links = UEBERNOMMEN.has(e) || (e.pointerType !== 'mouse' && e.clientX - r.left < r.width * 0.5);
-    if (links ? stick.liegt : blick.liegt) return;
+    if (links && stick.liegt) return;
     halteFest(flaeche, e);
     (links ? stick : blick).beginne(e);
   }, { signal });
@@ -106,9 +133,10 @@ export function menschZeigt(flaeche: HTMLElement, z: ZeigeZiele, drehseite = DRE
   const lassLos = (): void => { fuehrt = tipp = null; z.zeiger(null); };
   const rechts = (e: PointerEvent): boolean => { const r = flaeche.getBoundingClientRect(); return drehseite < 1 && !UEBERNOMMEN.has(e) && e.clientX - r.left >= r.width * drehseite; };
 
+  beimErstenFinger(flaeche, signal, () => { blick.loslassen(); if (fuehrt) lassLos(); });
   flaeche.addEventListener('pointerdown', (e) => {
     const seite = e.pointerType !== 'mouse' && rechts(e), dreht = e.pointerType === 'mouse' ? e.button === 2 : seite || fuehrt !== null;
-    if (dreht ? blick.liegt : fuehrt) return;
+    if (!dreht && fuehrt) return;
     halteFest(flaeche, e);
     if (dreht) {
       // Links zwei Finger fast zugleich heißt umsehen und nicht loslaufen. Rechts gilt das nicht: Dort setzen beide Daumen auch zusammen auf.

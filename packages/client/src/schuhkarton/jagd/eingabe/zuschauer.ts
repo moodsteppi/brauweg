@@ -7,6 +7,7 @@
  * Knöpfe gehören auch hier der Anzeige.
  */
 import { ZOOM, type Lenkung } from '../zuschauerkamera';
+import { beimErstenFinger } from './mensch';
 import { FENSTER } from './navigation';
 import { empfangePad, RANG } from './padquelle';
 import { RUHE, type Padstand } from './padwerte';
@@ -38,6 +39,7 @@ export function zuschauEingabe(flaeche: HTMLElement, z: Zuschauziele): Zuschauei
   const nimmBlick = (id: number): void => { blick = id; z.haelt(true); }, lassBlick = (): void => { if (blick === null) return; blick = null; z.haelt(false); };
   const auseinander = (): number => { const [a, b] = [...finger.values()]; return a && b ? Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)) : 20; };
 
+  beimErstenFinger(flaeche, signal, () => { finger.clear(); weite = null; stick.abheben(); lassBlick(); });
   flaeche.addEventListener('pointerdown', (e) => {
     try { flaeche.setPointerCapture(e.pointerId); } catch { /* Der Finger ist schon wieder weg. */ }
     if (e.pointerType === 'mouse') { if (blick === null && e.button === 0) { nimmBlick(e.pointerId); finger.set(e.pointerId, { x: e.clientX, y: e.clientY, links: false, um: e.timeStamp, zieht: false }); } return; }

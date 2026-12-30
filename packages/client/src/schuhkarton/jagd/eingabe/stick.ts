@@ -57,6 +57,8 @@ export interface Stick {
   hoch(e: PointerEvent): boolean;
   /** Stick und Tasten zusammen. */
   richtung(): Richtung;
+  /** Nur der Daumen ist weg, die Tasten gelten weiter. */
+  abheben(): void;
   loslassen(): void;
   entsorgen(): void;
 }
@@ -103,6 +105,7 @@ export function baueStick(flaeche: HTMLElement, signal: AbortSignal, leise: bool
       const t = tasten.richtung(), rechts = (lauf?.rechts ?? 0) + t.rechts, vor = (lauf?.vor ?? 0) + t.vor, l = Math.max(1, Math.hypot(rechts, vor));
       return { rechts: rechts / l, vor: vor / l };
     },
+    abheben: lass,
     loslassen() { tasten.loslassen(); lass(); },
     entsorgen() { tasten.loslassen(); lass(); stick.remove(); },
   };

@@ -114,6 +114,8 @@ function Drueckring({ gerappelt }: { gerappelt: () => number | null }): ReactNod
  */
 export function MenschKnoepfe({ mensch: { tat, frei }, zug, gerappelt, onDruck }: { mensch: Pick<MenschLage, 'tat' | 'frei'>; zug: () => Zug | null; gerappelt: () => number | null; onDruck: (an: boolean) => void }): ReactNode {
   const hoch = (): void => onDruck(false), hat = hatKnopf(tat.art), pause = tat.pause && { ...tat.pause, wort: tf(`schuhkarton.jagd.pause.${tat.pause.lage}`, { n: tat.pause.rest }) };
+  // Verschwindet der Knopf unter dem Daumen, erfährt er auf dem iPhone nichts mehr vom Loslassen, und der Sprung bliebe gedrückt.
+  useEffect(() => { if (!hat && !frei) onDruck(false); }, [hat, frei]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="skj-knoepfe">
       {(hat || frei) && (
