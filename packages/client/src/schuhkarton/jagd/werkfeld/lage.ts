@@ -37,7 +37,7 @@ interface Station {
   /** Wie spät sie sich im Anflug davor hinuntersenkt (anflug.ts). */
   spaet?: number;
 }
-const NORD = Math.PI, OST = Math.PI / 2, LIEGT = Math.PI / 2;
+const NORD = Math.PI, OST = Math.PI / 2, SUED = 0, LIEGT = Math.PI / 2;
 const p = (x: number, y: number, z: number, mass: number): Platz => ({ mitte: { x, y, z }, mass });
 /** Die Dinge selbst stehen in modelle/zimmer.ts, riesenmoebel.ts und sabotage/. */
 const STATION: Readonly<Record<SpielArt, Station>> = {
@@ -62,6 +62,8 @@ const STATION: Readonly<Record<SpielArt, Station>> = {
   // Die Lochwand mit dem Werkzeug auf der Kommode.
   lampe: { quer: p(64.2, 7.4, 10.3, 0.0105), hoch: p(64.2, 7.9, 9.6, 0.0082), gier: OST, neigung: 0.05, platz: 8 },
   schalter: { quer: p(30.1, 2.65, 0.9, 0.0085), hoch: p(31.3, 2.9, 0.9, 0.0076), gier: NORD, neigung: 0.1, platz: 8 },
+  // Unten links am Fernseher, von vorn gesehen. Die Mitte liegt so, dass der große Knopf des Spiels genau auf dem vom Gerät sitzt (werkfeld/fernseher.ts).
+  fernseher: { quer: p(14.313, 4.23, 43.3, 0.0085), hoch: p(15.116, 4.33, 43.3, 0.0078), gier: SUED, neigung: 0.08, platz: 7 },
 };
 
 /** Das Feld einer Station, wie es für dieses Bildmaß in der Welt liegt. */

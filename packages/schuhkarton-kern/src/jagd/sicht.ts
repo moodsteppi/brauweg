@@ -106,6 +106,7 @@ function spielSicht(a: Spielaufgabe, zeit: number): SpielSicht {
       art: 'buecher', plan: a.plan.map((b) => ({ x: r3(b.x), landet: r3(b.landet) })), dran: a.dran, gefangen: a.gefangen, korb: a.korb.map(([um, x]) => [r3(um), r3(x)]), steht: r3(a.steht),
     };
     case 'schalter': return { art: 'schalter', an: [...a.an] };
+    case 'fernseher': return { art: 'fernseher', an: a.an };
     case 'lampe': return { art: 'lampe', sicherungen: a.sicherungen.map((s) => ({ lang: r3(s.lang), kurz: r3(s.kurz) })), drin: [...a.drin] };
   }
 }

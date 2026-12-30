@@ -12,7 +12,7 @@ import type { Tritt } from '../modelle/mensch/tritte';
 import type { Menschfigur } from './modelle/auswahl';
 import { GLAESER, GLAS, glaslage, GLASPLATZ, GLASZEITEN } from './modelle/glaslage';
 import { hub, schlupfhaltung, weiseVon } from './schlupf';
-import { AUTO, DOMINO, LASER, zeiten } from './modelle/sabotage/ablauf';
+import { AUTO, DOMINO, FERNSEHER, LASER, zeiten } from './modelle/sabotage/ablauf';
 import { ortVon, type Ablaufbild } from './spielablauf';
 
 /**
@@ -22,7 +22,7 @@ import { ortVon, type Ablaufbild } from './spielablauf';
 export interface Haltungslage {
   zustand: MenschZustand; tempo: number; amBoden: boolean; hoch?: number; rest?: number; schlupf?: Pick<Schlupf, 'ding' | 'raus'> | null; sabotage?: { nr: number; t: number } | null;
 }
-const HANDGRIFF: Readonly<Record<number, MenschZustandsname>> = { [AUTO]: 'kurbelt', [DOMINO]: 'schiebt', [LASER]: 'zieht_ab' };
+const HANDGRIFF: Readonly<Record<number, MenschZustandsname>> = { [AUTO]: 'kurbelt', [DOMINO]: 'schiebt', [LASER]: 'zieht_ab', [FERNSEHER]: 'drueckt' };
 
 /** Welche Haltung das Modell zeigt und wie schnell. */
 export function haltungAus(l: Haltungslage): { name: MenschZustandsname; tempo: number } {

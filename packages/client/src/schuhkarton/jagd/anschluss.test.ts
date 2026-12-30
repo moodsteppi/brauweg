@@ -140,7 +140,7 @@ describe('Anschluss', () => {
 
   it('wer keine Figur mehr hat, fliegt: Finger und Tasten gehören der Zuschauerkamera, und mit einer neuen läuft man wieder', () => {
     let figur: object | null = {};
-    Object.defineProperty(ablauf, 'sicht', { get: () => ({ ich: { figur, mensch: 0 }, alien: { horcht: null }, menschen: [] }) });
+    Object.defineProperty(ablauf, 'sicht', { get: () => ({ ich: { figur, mensch: 0 }, alien: { nr: 0, horcht: null }, weitere: [], menschen: [] }) });
     const j = starteJagd({ flaeche, rolle: 'mensch', guete: 'niedrig', ablauf }), s = szenen[0]!, taste = (art: string): void => { window.dispatchEvent(new KeyboardEvent(art, { code: 'KeyW' })); };
     gehen(); expect(s.zuschauer.lenkung()).toBeNull();
     figur = null; gehen(); taste('keydown');

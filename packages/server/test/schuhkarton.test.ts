@@ -188,7 +188,7 @@ test('Lobby: nur der Gastgeber stellt ein, Bots füllen auf, voll ist voll', asy
     ben.senden(n);
     assert.deepEqual(await ben.warte('fehler'), { t: 'fehler', grund: 'nurGastgeber', fatal: false });
   }
-  for (const plaetze of [1, 7, 4.5, '4', null]) {
+  for (const plaetze of [1, 9, 4.5, '4', null]) {
     anna.senden({ t: 'plaetze', plaetze: plaetze as Plaetze });
     assert.equal((await anna.warte('fehler')).grund, 'ungueltig');
   }
@@ -204,7 +204,7 @@ test('Lobby: nur der Gastgeber stellt ein, Bots füllen auf, voll ist voll', asy
   assert.deepEqual(s.sitze.map((x) => [x.rolle, x.bot]), [['mensch', false], ['mensch', false], ['alien', true], ['mensch', true]]);
 });
 
-test('Zu sechst: ein Alien gegen fünf, jeder mit seiner eigenen Farbe; wer keine Zahl nennt, bekommt vier Plätze', async (t) => {
+test('Zu sechst: zwei Aliens gegen vier, jeder mit seiner eigenen Farbe; wer keine Zahl nennt, bekommt vier Plätze', async (t) => {
   const { verbinden } = await aufbau(t);
   const anna = await verbinden();
   anna.senden({ t: 'neu', v, name: 'Anna' });
@@ -223,10 +223,15 @@ test('Zu sechst: ein Alien gegen fünf, jeder mit seiner eigenen Farbe; wer kein
   assert.equal((await gina.warte('fehler')).grund, 'voll');
   anna.senden({ t: 'plaetze', plaetze: 5 });
   assert.equal((await anna.warte('fehler')).grund, 'zuVieleLeute');
+  // Eines ist ausgesucht, das andere lost der Raum aus.
   anna.senden({ t: 'aliens', wer: [z.ich] });
   anna.senden({ t: 'start' });
-  const sichten = await Promise.all(alle.map((l) => l.bis('Sicht', () => l.stand.sicht)));
-  assert.deepEqual(sichten.map((s) => [s.ich.rolle, s.ich.mensch]), [['alien', null], ...[0, 1, 2, 3, 4].map((n) => ['mensch', n])]);
+  const sichten = await Promise.all(alle.map((l) => l.bis('Sicht', () => l.stand.sicht))), rollen = sichten.map((s) => s.ich.rolle);
+  assert.equal(rollen[0], 'alien');
+  assert.deepEqual([rollen.filter((x) => x === 'alien').length, rollen.filter((x) => x === 'mensch').length], [2, 4]);
+  // Jedes Alien führt seine eigene Hand, und das andere steht daneben in der Sicht.
+  for (const s of sichten) assert.deepEqual([s.weitere.length, s.alien.eigen !== undefined, s.weitere.some((a) => a.eigen !== undefined)], [1, s.ich.rolle === 'alien', false]);
+  assert.deepEqual(sichten.filter((s) => s.ich.rolle === 'alien').map((s) => s.alien.nr).sort(), [0, 1]);
   assert.ok(sichten.every((s) => s.sitze.length === 6 && s.sitze.every((x) => !x.bot)));
 });
 
@@ -254,7 +259,7 @@ test('Figuren: Jeder sucht sich eine aus, keine gibt es zweimal, und Bots nehmen
   // Aussuchen darf jeder, nicht nur wer den Raum aufgemacht hat.
   ben.senden({ t: 'skin', skin: 5 });
   assert.deepEqual(await ben.warte('fehler'), { t: 'fehler', grund: 'skinVergeben', fatal: false });
-  for (const skin of [-1, 6, 1.5, '2', null, undefined]) {
+  for (const skin of [-1, 8, 1.5, '2', null, undefined]) {
     ben.senden({ t: 'skin', skin } as Record<string, unknown>);
     assert.equal((await ben.warte('fehler')).grund, 'ungueltig');
   }
@@ -367,7 +372,7 @@ test('Ist das Alien weg, geht über seine Leitung nichts aus dem Haus; der Mensc
   t.after(() => clearInterval(laeuft));
   const weg = () => anna.stand.sicht!.alien.pflicht?.stufe;
   // Beim Anpfiff war es auch schon weg; gezählt wird erst ab hier. Vorgezogen wird nur die Panne, der Ablauf danach läuft in Echtzeit.
-  welt.alien.pannen = [{ spiel: 'kessel', seit: welt.zeit }];
+  welt.pannen = [{ spiel: 'kessel', seit: welt.zeit }];
   await anna.bis('wieder da, etwas ist kaputt', () => !weg() && anna.stand.sicht!.alien.pannen.length === 1 && anna.stand.sicht!.menschen.length === 1);
   post.length = 0;
   anna.senden({ t: 'tun', a: { art: 'reparieren', spiel: 'kessel' } });
@@ -404,9 +409,12 @@ test('Eine Gruppe landet ohne Code im selben Raum; wer sie führt, ist Gastgeber
   await komm('Emil');
   await komm('Fred');
   assert.equal((await ben.l.warte('lobby', (n) => n.lobby.leute.length === 6)).lobby.plaetze, 6);
-  const gina = await verbinden();
-  gina.senden({ t: 'gruppe', v, name: 'Gina', gruppe, chef: false });
-  assert.equal((await gina.warte('fehler')).grund, 'voll');
+  await komm('Gina');
+  await komm('Hugo');
+  assert.equal((await ben.l.warte('lobby', (n) => n.lobby.leute.length === 8)).lobby.plaetze, 8);
+  const ina = await verbinden();
+  ina.senden({ t: 'gruppe', v, name: 'Ina', gruppe, chef: false });
+  assert.equal((await ina.warte('fehler')).grund, 'voll');
   // Der nächste Start der Gruppe ist ein neuer Raum: Im alten sitzt vielleicht noch jemand im Ergebnis.
   assert.notEqual((await komm('Anna', true, gruppe.replace('.7', '.8'))).zugang.code, anna.zugang.code);
   assert.equal(innen.raeume.size, 2);

@@ -1,5 +1,5 @@
 /**
- * Wie die drei Sabotagen ablaufen: Aus den Sekunden seit dem Druck folgt, wo jedes Teil gerade ist. Nur Rechnen, ohne three.js: Darum lässt sich jeder Augenblick
+ * Wie die vier Sabotagen ablaufen: Aus den Sekunden seit dem Druck folgt, wo jedes Teil gerade ist. Nur Rechnen, ohne three.js: Darum lässt sich jeder Augenblick
  * prüfen, alle sehen dasselbe, und wer mitten hinein zuschaltet, sieht es genauso weit. Wann es losgeht und wann es kracht, sagt der Kern (STREICH.ablauf), wo die
  * Maschinen stehen, auch (MASCHINEN in arena.ts).
  */
@@ -9,9 +9,9 @@ import { STREICH } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { klemme, mische } from '../../../modelle/stil-haus';
 
-const { auto: A, domino: D, laser: L } = MASCHINEN;
+const { auto: A, domino: D, laser: L, fernseher: F } = MASCHINEN;
 /** Nummern in STREICHE. */
-export const AUTO = STREICHE.find((s) => s.spiel === 'schalter')!.nr, DOMINO = STREICHE.find((s) => s.spiel === 'teller')!.nr, LASER = STREICHE.find((s) => s.spiel === 'rohr')!.nr;
+export const AUTO = STREICHE.find((s) => s.spiel === 'schalter')!.nr, DOMINO = STREICHE.find((s) => s.spiel === 'teller')!.nr, LASER = STREICHE.find((s) => s.spiel === 'rohr')!.nr, FERNSEHER = STREICHE.find((s) => s.spiel === 'fernseher')!.nr;
 export const zeiten = (nr: number): { los: number; trifft: number; ende: number } => STREICH.ablauf[nr]!;
 
 const stufe = (a: number, b: number, t: number): number => { const u = klemme((t - a) / (b - a)); return u * u * (3 - 2 * u); };
@@ -164,18 +164,32 @@ export function rohrstueck(t: number): Punkt3 & { dreh: number } {
   return { x: L.ziel.x - 0.12 - 2.1 * s + wackelt, y: Math.max(0.24, y), z: L.z - 1.3 * s + wackelt, dreh: 7.6 * s };
 }
 
+// ---------------------------------------------------------------- Fernseher
+
+const FZ = zeiten(FERNSEHER);
+/** Zweimal rutscht er ab, dann rastet der Knopf ein. `strich`: So lange ist das Bild beim Angehen nur ein Strich, `auf`: bis es ganz da ist; aus geht es genauso, nur schneller. */
+export const FERNSEHZEITEN = { drueckt: 0.3, drin: 0.55, raus: 0.85, strich: 0.12, auf: 0.4, aus: 0.3 } as const;
+export interface Fernsehlage { /** Wie tief der Knopf sitzt, 0 bis 1. */ knopf: number; breit: number; hoch: number }
+/** `aus`: Sekunden, seit er zuletzt lief. Wer erst dazukommt, wenn er schon läuft, sieht das ganze Bild. */
+export function fernsehlage(t: number, laeuft: boolean, aus: number): Fernsehlage {
+  const { drueckt, drin, raus, strich, auf } = FERNSEHZEITEN, knopf = 0.22 * Math.max(0, Math.sin(klemme((t - 0.08) / 0.2) * Math.PI)) + stufe(drueckt, drin, t) * (1 - 0.7 * stufe(drin + 0.1, raus, t));
+  const u = laeuft ? (t >= FZ.trifft ? t - FZ.trifft : 9) : Math.max(0, (1 - aus / FERNSEHZEITEN.aus) * auf);
+  return { knopf: t > 0 ? knopf : laeuft ? 0.3 : 0, breit: stufe(0, strich, u), hoch: 0.012 + 0.988 * stufe(strich, auf, u) };
+}
+
 // ---------------------------------------------------------------- Was dabei zu hören und zu spüren ist
 
 export type Filmklang =
   | 'abzug_knarzt' | 'laser_laedt' | 'laser_schuss' | 'laser_treffer' | 'rohr_platzt' | 'stein_schabt' | 'domino_kippt' | 'regal_rumst' | 'teller_scherben'
   | 'schluessel_ratscht' | 'auto_faehrt' | 'auto_springt' | 'auto_kracht' | 'strom_knistert'
   // Was dabei noch zu Boden fällt: das Blechauto und das Stück Rohr.
-  | 'dose_scheppert' | 'blech_beult';
+  | 'dose_scheppert' | 'blech_beult'
+  | 'knopf_klackt' | 'fernseher_an';
 /** Ein Augenblick im Ablauf. `staub` und `beben` von 0 bis 1; `hoehe`: so viel höher als sonst klingt es. `teile`: So viele Fetzen in diesen Farben fliegen. Wer mitten hinein zuschaltet, holt nichts nach. */
 export interface Marke { um: number; ort: Punkt3; klang?: Filmklang; staerke?: number; hoehe?: number; staub?: number; beben?: number; blitz?: number; teile?: { zahl: number; farben: readonly string[]; wucht: number; gross: number } }
 
 const FUNKEN = ['#fff6c9', '#ffd23f', '#ff8a3c'] as const, WASSER = ['#6fb1d0', '#a9d6ea', '#ffffff'] as const, SCHERBEN = ['#f6ecd6', '#ffffff', '#4f86a8', '#8a5a9c'] as const, GLUT = ['#ff7ad9', '#ffd1f3', '#ffffff'] as const;
-const schalter: Punkt3 = { x: A.schalter.x, y: A.schalter.y + 0.6, z: A.schalter.z }, rohr: Punkt3 = { x: L.ziel.x, y: L.ziel.y, z: L.z }, muendung: Punkt3 = { x: L.muendung.x, y: L.muendung.y, z: L.z };
+const schalter: Punkt3 = { x: A.schalter.x, y: A.schalter.y + 0.6, z: A.schalter.z }, rohr: Punkt3 = { x: L.ziel.x, y: L.ziel.y, z: L.z }, ausknopf: Punkt3 = { x: F.knopf.x, y: F.knopf.y, z: F.vorn }, muendung: Punkt3 = { x: L.muendung.x, y: L.muendung.y, z: L.z };
 const jeZeit = (marken: readonly Marke[]): readonly Marke[] => [...marken].sort((a, b) => a.um - b.um);
 export const MARKEN: Readonly<Record<number, readonly Marke[]>> = {
   [AUTO]: jeZeit([
@@ -206,6 +220,11 @@ export const MARKEN: Readonly<Record<number, readonly Marke[]>> = {
     { um: LZ.trifft, ort: rohr, klang: 'rohr_platzt', beben: 0.9, blitz: 0.7, staub: 0.9, teile: { zahl: 20, farben: WASSER, wucht: 1, gross: 0.26 } },
     ...[0.14, 0.3, 0.48, 0.7].map((ab): Marke => ({ um: LZ.trifft + ab, ort: rohr, teile: { zahl: 9, farben: WASSER, wucht: 0.75 - ab * 0.4, gross: 0.2 } })),
     { um: LZ.trifft + 0.72, ort: { x: L.ziel.x - 2.2, y: 0, z: L.z - 1.3 }, klang: 'blech_beult', staerke: 0.7, staub: 0.4, beben: 0.25 },
+  ]),
+  [FERNSEHER]: jeZeit([
+    { um: 0.16, ort: ausknopf, klang: 'knopf_klackt', staerke: 0.4, hoehe: 1.2 },
+    { um: FERNSEHZEITEN.drin, ort: ausknopf, klang: 'knopf_klackt' },
+    { um: FZ.trifft, ort: { x: F.x, y: F.y + 2.6, z: F.vorn }, klang: 'fernseher_an', blitz: 0.35 },
   ]),
 };
 /** Was zwischen zwei Bildern dran war. Springt die Zeit weiter als eine halbe Sekunde, kam jemand gerade erst dazu. */

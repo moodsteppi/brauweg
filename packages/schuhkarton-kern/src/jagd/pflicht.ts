@@ -108,9 +108,11 @@ export const pflicht: AlienteilFabrik = () => {
       if (urteil === 'falsch') p.gesperrtBis = fehlerUm(p.aufgabe!, um) + WEG.sperre;
       if (urteil === 'gut') p.zugUm = zeit;
       if (urteil === 'gut' || urteil === 'falsch') k.melde({ art: 'spielZug', gut: urteil === 'gut' });
-      if (!p.aufgabe || p.fertigUm !== null || !spielFertig(p.aufgabe) || zeit - p.seit < WEG.schnellstens) return;
+      // Ein Druck auf den Ausknopf ist schnell getan, und sonst nichts: Dafür gibt es auch kein Horchen zur Belohnung.
+      const knopf = p.spiel === 'fernseher';
+      if (!p.aufgabe || p.fertigUm !== null || !spielFertig(p.aufgabe) || (!knopf && zeit - p.seit < WEG.schnellstens)) return;
       p.fertigUm = zeit;
-      k.melde({ art: 'spielFertig', schnell: zeit - p.seit < WEG.schnell - EPS });
+      k.melde({ art: 'spielFertig', schnell: !knopf && zeit - p.seit < WEG.schnell - EPS });
       if (!welt.pannen.some((e) => e.spiel === p.spiel)) return;
       welt.pannen = welt.pannen.filter((e) => e.spiel !== p.spiel);
       k.melde({ art: 'behoben', spiel: p.spiel });
@@ -136,7 +138,7 @@ export const pflicht: AlienteilFabrik = () => {
             return;
           case 'weg':
             if (p.aufgabe && p.fertigUm === null) { const bis = welt.zeit - (istSpaet(p.spiel) ? KNACKEN.leitung : 0); werten(k, p, spielSchritt(p.aufgabe, bis), bis); }
-            if (vorbei < (p.fertigUm === null ? hoechstens : mindestens)) return;
+            if (p.fertigUm === null ? vorbei < hoechstens : p.spiel === 'fernseher' ? welt.zeit - p.fertigUm < WEG.knopf - EPS : vorbei < mindestens) return;
             umdrehen(k, p);
             return;
           case 'kommt':

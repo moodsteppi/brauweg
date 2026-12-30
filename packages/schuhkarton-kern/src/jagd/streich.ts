@@ -1,6 +1,6 @@
 /**
- * Sabotagen: An drei Stellen im Haus können die Menschen selbst etwas anstellen. Am Riesenlaser des Alien abdrücken, bis er das Rohr trifft, Dominosteine
- * umstoßen, bis der letzte ins Tellerregal kracht, das Aufziehauto loslassen, bis es im Lichtschalter steckt. Das stört das Alien wie jede Panne, und heil wird es auch
+ * Sabotagen: An vier Stellen im Haus können die Menschen selbst etwas anstellen. Am Riesenlaser des Alien abdrücken, bis er das Rohr trifft, Dominosteine
+ * umstoßen, bis der letzte ins Tellerregal kracht, das Aufziehauto loslassen, bis es im Lichtschalter steckt, oder auf die Fernsehbank klettern und den Fernseher anmachen. Das stört das Alien wie jede Panne, und heil wird es auch
  * nur, wenn es hinläuft und repariert. Dafür weiß es, wo eben jemand war.
  *
  * Aktionen: { art: 'tun' } vor einer solchen Stelle, wenn sie bereit ist. Ab da ist die Figur `sabotiert`: Sie wird an die Maschine geführt und ist gebunden, bis die
@@ -9,9 +9,10 @@
  * Schreibt: welt.streiche, welt.pannen, von dieser Figur Ort, Blick, Zustand und lautBis. Meldet: streich beim Ansetzen, panne beim Einschlag.
  * Bereit ist keine, solange etwas kaputt ist, eine andere läuft oder ein Alien repariert, und danach noch PANNE.ruhe Sekunden. Jede geht einmal je Runde, alle
  * zusammen STREICH.jeRunde-mal: Sonst käme das Alien aus den Minispielen nicht mehr heraus. Das steht in der Sicht der Menschen (zusatz.streich.bereit, und vorbei, wo in
- * dieser Runde keiner mehr geht), das Alien erfährt es nicht. Was gerade läuft, steht in Sicht.streiche. Wo sie sind: STREICHE und MASCHINEN in arena.ts.
+ * dieser Runde keiner mehr geht), das Alien erfährt es nicht. Der Fernseher zählt für sich (STREICH.fernseher): Hat ihn das Alien ausgemacht, ist nichts mehr zu sehen, und
+ * er lässt sich wieder anmachen. Was gerade läuft, steht in Sicht.streiche. Wo sie sind: STREICHE und MASCHINEN in arena.ts.
  */
-import { STREICHE } from './arena.js';
+import { FERNSEHER, STREICHE } from './arena.js';
 import { bereiteStreiche, streichLaeuft, vorbeieStreiche, vorStreich } from './tun.js';
 import type { Aktion, Kontext, Mensch, RegelteilFabrik, StreichStand, Teilsicht } from './typen.js';
 import { menschAnSitz, menschVon } from './welt.js';
@@ -24,7 +25,7 @@ const EPS = 1e-6;
 function fuehre(f: Mensch, s: StreichStand, seit: number, dt: number): void {
   const ziel = STREICHE[s.nr]!, rest = Math.max(0, STREICH.hin - seit), anteil = Math.min(1, dt / (rest + dt)), dreh = ziel.winkel - f.winkel;
   f.x += (ziel.x - f.x) * anteil;
-  f.y += (0 - f.y) * anteil;
+  f.y += (ziel.y - f.y) * anteil;
   f.z += (ziel.z - f.z) * anteil;
   // Auf dem kürzeren Weg herum.
   f.winkel += Math.atan2(Math.sin(dreh), Math.cos(dreh)) * anteil;
@@ -34,9 +35,11 @@ function fuehre(f: Mensch, s: StreichStand, seit: number, dt: number): void {
 export const streich: RegelteilFabrik = () => {
   /** Seit wann das Alien Ruhe hat. */
   let ruheSeit = 0;
+  /** So oft lief der Fernseher schon. */
+  let ferngesehen = 0;
   const war = ({ welt }: Kontext, nr: number): boolean => welt.streiche.some((s) => s.nr === nr && s.stufe !== 'setztAn');
   const vorbei = (k: Kontext, nr: number): boolean =>
-    war(k, nr) || k.welt.streiche.filter((s) => s.stufe !== 'setztAn').length >= STREICH.jeRunde || k.welt.uhr.rest <= PANNE.keineVorEnde;
+    k.welt.uhr.rest <= PANNE.keineVorEnde || (nr === FERNSEHER ? ferngesehen >= STREICH.fernseher : war(k, nr) || k.welt.streiche.filter((s) => s.stufe !== 'setztAn' && s.nr !== FERNSEHER).length >= STREICH.jeRunde);
   const bereit = (k: Kontext, nr: number): boolean =>
     !vorbei(k, nr) && !streichLaeuft(k.welt) && k.welt.pannen.length === 0 && k.welt.aliens.every((a) => a.pflicht === null) && k.welt.zeit >= ruheSeit + PANNE.ruhe;
 
@@ -52,6 +55,7 @@ export const streich: RegelteilFabrik = () => {
     }
     if (seit < trifft) return;
     s.stufe = 'vorbei';
+    if (s.nr === FERNSEHER) ferngesehen++;
     const { spiel } = STREICHE[s.nr]!;
     welt.pannen.push({ spiel, seit: welt.zeit });
     k.melde({ art: 'panne', spiel });
@@ -64,6 +68,8 @@ export const streich: RegelteilFabrik = () => {
       const { welt } = k;
       if (welt.pannen.length > 0 || welt.aliens.some((a) => a.pflicht)) ruheSeit = welt.zeit;
       for (const s of welt.streiche) if (s.stufe !== 'vorbei') weiter(k, s, dt);
+      // Ist er wieder aus, ist es, als wäre nichts gewesen.
+      if (!welt.pannen.some((p) => p.spiel === 'fernseher')) welt.streiche = welt.streiche.filter((s) => s.nr !== FERNSEHER || s.stufe !== 'vorbei');
     },
     handeln(k: Kontext, sitz: number, aktion: Aktion): boolean {
       const { welt } = k, f = menschAnSitz(welt, sitz);

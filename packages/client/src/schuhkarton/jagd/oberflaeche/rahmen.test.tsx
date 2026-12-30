@@ -141,7 +141,7 @@ describe('Ergebnis', () => {
       [1, 3, 'geteilt', 'mensch', 'Das Alien gewinnt!', 'Verloren', 'Entkommen: 1 von 3.'], [1, 3, 'zeitUm', 'alien', 'Das Alien gewinnt!', 'Gewonnen', 'Die Zeit ist um. Entkommen: 1 von 3.'],
       [1, 2, 'geteilt', 'mensch', 'Unentschieden!', null, 'Genau die Hälfte ist entkommen.'], [2, 4, 'zeitUm', 'alien', 'Unentschieden!', null, 'Genau die Hälfte ist entkommen.'],
     ] as const) {
-      const s = frischeSicht(rolle, von);
+      const s = frischeSicht(rolle, von, undefined, von > 3 ? 2 : 1);
       // Mensch 0 bin ich, und ausgerechnet der blieb beim Alien.
       for (const x of s.stand) x.lage = x.id >= von - frei ? 'frei' : 'raus';
       s.uhr.phase = 'ende'; s.ergebnis = { sieger: siegerVon(s.stand.map((x) => ({ ort: x.lage === 'frei' ? 'frei' : 'raus' }))), grund };
@@ -197,14 +197,14 @@ describe('Lesbar und zu treffen', () => {
     const hoch = Number(/\.sk \.skj-steuer \.skj-wahl button \{[^}]*min-height: (\d+)px/.exec(jagd)![1]), dazu = Number(/\.skj-steuer \.skj-wahl button::after \{[^}]*inset: -(\d+)px 0/.exec(jagd)![1]);
     expect(hoch).toBeLessThanOrEqual(40); expect(hoch + 2 * dazu).toBeGreaterThanOrEqual(56);
   });
-  it('kein Knopf wird irgendwo kleiner als 56 px gemacht', () => {
+  it('kein Knopf wird irgendwo kleiner als 56 px gemacht, nur die acht Figuren im Warteraum dürfen bis 44 schrumpfen: Dort eilt nichts', () => {
     for (const [, wo, was] of jagd.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
       if (!/button|skj-(?:klein|gross|tun|springen|schlag|uebersicht)\b(?!.*(?:svg|\.skj-bild| b| i| small|::))/.test(wo!)) continue;
       // Was im Knopf steht oder an ihm klebt, ist nicht seine Tippfläche.
       if (/button[^,]*(?: \S|::)/.test(wo!.trim())) continue;
       // Der Schalter für die Steuerung ist mit Absicht klein gemalt; treffen kann man ihn auch darüber und darunter.
       if (wo!.includes('.skj-steuer .skj-wahl button')) continue;
-      for (const [, px] of was!.matchAll(/(?:^|;|\s)(?:min-)?(?:height|width):\s*(\d+)px/g)) expect(Number(px), wo!.trim()).toBeGreaterThanOrEqual(56);
+      for (const [, px] of was!.matchAll(/(?:^|;|\s)(?:min-)?(?:height|width):\s*(\d+)px/g)) expect(Number(px), wo!.trim()).toBeGreaterThanOrEqual(wo!.includes('.sk-figurenwahl') ? 44 : 56);
     }
   });
 });

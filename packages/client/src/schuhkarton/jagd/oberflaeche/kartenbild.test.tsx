@@ -42,8 +42,8 @@ describe('wo man sabotieren kann', () => {
   };
   it('steht von Anfang an auf der Karte, auch wenn es noch nicht geht', () => { expect(blitze()).toEqual(STREICHE.map(() => 'wartet')); });
   it('leuchtet, wo es jetzt geht, und verschwindet, wo in dieser Runde nichts mehr geht', () => {
-    expect(blitze({ bereit: [false, true, true], vorbei: [true, false, false] })).toEqual(['bereit', 'bereit']);
-    expect(blitze({ bereit: [false, false, false], vorbei: [true, true, true] })).toEqual([]);
+    expect(blitze({ bereit: [false, true, true, false], vorbei: [true, false, false, true] })).toEqual(['bereit', 'bereit']);
+    expect(blitze({ bereit: STREICHE.map(() => false), vorbei: STREICHE.map(() => true) })).toEqual([]);
   });
   it('stört im Garten nicht mehr', () => { expect(blitze(undefined, { x: 30, y: 0, z: -4 })).toEqual([]); });
 });

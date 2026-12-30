@@ -32,12 +32,12 @@ function getippt({ aliens, plaetze }: Lobby, wer: AlienWahl, ist: boolean): Alie
  * „Bot“ die ersten beiden.
  */
 export function plaetzeVon(l: Lobby): Platz[] {
-  const gewaehlt = l.aliens.filter((w) => w === 'bot').length, offen = l.aliens.length < aliensFuer(l.plaetze);
+  const gewaehlt = l.aliens.filter((w) => w === 'bot').length, anzahl = aliensFuer(l.plaetze), offen = l.aliens.length < anzahl;
   let bots = 0;
   return Array.from({ length: l.plaetze }, (_, i) => {
     const p = l.leute[i], bot = p ? null : ++bots, alien = p ? l.aliens.includes(p.id) : bot! <= gewaehlt;
     // Der zweite Bot lässt sich erst antippen, wenn der erste schon eines ist, und dann auch nur der wieder abwählen.
-    const wahl = p || bot === gewaehlt || bot === gewaehlt + 1 ? getippt(l, p?.id ?? 'bot', alien) : null;
+    const wahl = p || bot === gewaehlt || (bot === gewaehlt + 1 && bot <= anzahl) ? getippt(l, p?.id ?? 'bot', alien) : null;
     return {
       id: p?.id ?? null, bot, name: p?.name ?? null, da: p?.da ?? true,
       rolle: alien ? 'alien' : offen ? 'offen' : 'mensch',

@@ -119,7 +119,7 @@ test('es gibt höchstens ' + SPUR.plaetze + ' Abdrücke, und der älteste macht 
   let meiste = 0, n = 0;
   for (; n < 40 * TAKT; n++) {
     const hin = Math.floor(n / 24) % 2 === 0 ? 1 : -1;
-    for (const sitz of [1, 2, 3, 4, 5]) laufe(r, hin, 0, false, sitz);
+    for (const { sitz } of r.welt.menschen) laufe(r, hin, 0, false, sitz);
     r.schritt();
     meiste = Math.max(meiste, da(r).length);
   }

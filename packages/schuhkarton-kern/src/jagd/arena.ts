@@ -240,7 +240,7 @@ export const MOEBEL: readonly Moebel[] = [
   moebel('armlehne', 6.85, 25.6, 1.7, 4.0, 4.3), moebel('armlehne', 17.15, 25.6, 1.7, 4.0, 4.3),
   moebel('sofalehne', 12.0, 24.2, 8.6, 1.2, 5.6),
   ...beine('saeule', 'couchtisch', 1.1),
-  moebel('buecher', 10.2, 33.8, 1.8, 1.3, 1.0, false, 3),
+  moebel('buecher', 10.2, 34.05, 1.8, 1.3, 1.0, false, 3),
   // Gegenüber der Fernseher auf seiner Bank, daneben ein Sessel, gebaut wie das Sofa. Hinter der Bank ist Platz, und auch oben hinter dem Fernseher.
   moebel('fernsehbank', 11.0, 43.5, 12.0, 2.6, 2.6), moebel('fernseher', 11.8, 43.6, 8.4, 0.6, 5.2, false, 2.6),
   moebel('riesensofa', 25.4, 43.2, 3.6, 3.2, 3.0),
@@ -338,13 +338,14 @@ export const STARTPLAETZE: readonly Punkt3[] = [{ x: 25, y: 0, z: 34.6 }, { x: 2
 export const STATIONEN: Readonly<Record<SpielArt, Punkt>> = {
   kabel: { x: 47.2, z: 5.0 }, kessel: { x: 61.0, z: 32.6 }, suppe: { x: 61.0, z: 39.4 }, socken: { x: 17.6, z: 8.6 }, fliege: { x: 28.4, z: 28.2 },
   rohr: { x: 61.0, z: 36.0 }, muell: { x: 46.2, z: 27.4 }, katze: { x: 30.0, z: 16.4 }, teller: { x: 22.4, z: 27.0 }, buecher: { x: 40.4, z: 6.4 }, lampe: { x: 61.0, z: 11.4 },
-  schalter: { x: 31.0, z: 4.2 },
+  schalter: { x: 31.0, z: 4.2 }, fernseher: { x: 12.4, z: 40.0 },
 };
 /**
  * Womit die Menschen selbst etwas anstellen (streich.ts), in drei verschiedenen Zimmern. Vorn ist überall, wohin es losgeht.
  *   auto    Ein Aufziehauto fährt von `z` nach Norden über die Rampe (ein Lineal auf Radiergummis) und mitten in den Lichtschalter an der Wand; dort bleibt es liegen.
  *   domino  Fünf Dominosteine in einer Reihe, jeder größer als der davor. Der letzte kracht in das Tellerregal. `z` ist die Kante, über die ein Stein kippt.
  *   laser   Die Laserpistole des Alien steht auf ihrem Griff und zielt unter dem Esstisch hindurch auf das Rohr im Spülenschrank. `x` von hinten bis zur Mündung.
+ *   fernseher  Unten rechts am Gerät sitzt der Knopf. Wer ihn drücken will, muss erst auf die Bank klettern. `y` ist die Bank, `vorn` die Scheibe.
  */
 export const MASCHINEN = {
   auto: { x: 31.9, z: 10.2, b: 1.05, t: 1.7, h: 1.0, rampe: { b: 0.9, von: 6.7, bis: 4.9, hoch: 0.72 }, schalter: { x: 31.4, y: 1.5, z: 0.32 }, wrack: { x: 31.55, z: 0.95 } },
@@ -353,12 +354,16 @@ export const MASCHINEN = {
       { h: 1.5, b: 0.56, t: 0.23, z: 29.51 }, { h: 2.1, b: 0.78, t: 0.32, z: 28.79 }, { h: 2.8, b: 1.04, t: 0.42, z: 27.97 }, { h: 3.6, b: 1.33, t: 0.54, z: 27.03 }, { h: 4.6, b: 1.7, t: 0.69, z: 25.94 },
     ], brett: { y: 3.9, z: 24.1 },
   },
+  fernseher: { x: 11.8, y: 2.6, b: 8.4, h: 5.2, vorn: 43.3, knopf: { x: 15.35, y: 3.55 } },
   laser: { z: 36, von: 39.9, bis: 44.7, unten: 1.9, oben: 2.95, dick: 0.9, griff: { x: 40.95, b: 0.9, t: 0.6 }, abzug: { x: 41.85, y: 0.8 }, stuetze: { x: 43.9, b: 0.35, t: 1.1 }, muendung: { x: 44.7, y: 2.45 }, ziel: { x: 63.44, y: 2.45 } },
 } as const;
-/** Wo man für jede steht und wohin man dabei schaut (Bogenmaß wie Lauffigur.winkel): hinter dem Schlüssel des Autos, hinter dem ersten Stein, neben dem Abzug. */
-export const STREICHE: readonly (Punkt & { nr: number; spiel: SpielArt; winkel: number })[] = [
-  { nr: 0, spiel: 'schalter', x: MASCHINEN.auto.x, z: 11.56, winkel: Math.PI }, { nr: 1, spiel: 'teller', x: MASCHINEN.domino.x, z: 30.06, winkel: Math.PI },
-  { nr: 2, spiel: 'rohr', x: 41.4, z: 36.66, winkel: Math.PI / 2 },
+/** Der Fernseher ist unter den Sabotagen der Sonderling: Er geht mehrmals je Runde, und ist er wieder aus, sieht alles aus wie vorher. */
+export const FERNSEHER = 3;
+/** Wo man für jede steht und wohin man dabei schaut (Bogenmaß wie Lauffigur.winkel): hinter dem Schlüssel des Autos, hinter dem ersten Stein, neben dem Abzug, vor dem Knopf auf der Fernsehbank. */
+export const STREICHE: readonly (Punkt3 & { nr: number; spiel: SpielArt; winkel: number })[] = [
+  { nr: 0, spiel: 'schalter', x: MASCHINEN.auto.x, y: 0, z: 11.56, winkel: Math.PI }, { nr: 1, spiel: 'teller', x: MASCHINEN.domino.x, y: 0, z: 30.06, winkel: Math.PI },
+  { nr: 2, spiel: 'rohr', x: 41.4, y: 0, z: 36.66, winkel: Math.PI / 2 },
+  { nr: FERNSEHER, spiel: 'fernseher', x: MASCHINEN.fernseher.knopf.x, y: MASCHINEN.fernseher.y, z: 42.72, winkel: 0 },
 ];
 /** Alles davon, was stehen bleibt. Oben hält sich niemand: Von einem Dominostein fiele man in die Lücke dahinter. Auch umgekippt lehnen sie noch auf denselben Füßen. */
 export const MASCHINENTEILE: readonly Flaeche[] = (() => {

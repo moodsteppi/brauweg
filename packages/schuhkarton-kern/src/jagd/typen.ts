@@ -427,7 +427,7 @@ export interface Alien {
 // ---------------------------------------------------------------- Pannen
 
 /** Jede Panne hat ihr eigenes Minispiel. Wie sie stört, steht in werte.ts (STOERT, PANNE). */
-export type SpielArt = 'kessel' | 'fliege' | 'suppe' | 'kabel' | 'socken' | 'rohr' | 'muell' | 'katze' | 'teller' | 'buecher' | 'lampe' | 'schalter';
+export type SpielArt = 'kessel' | 'fliege' | 'suppe' | 'kabel' | 'socken' | 'rohr' | 'muell' | 'katze' | 'teller' | 'buecher' | 'lampe' | 'schalter' | 'fernseher';
 /** Was Töne macht, wenn man darauftritt (krach.ts). */
 export type KrachArt = 'ente' | 'diele' | 'glocke' | 'folie' | 'kruemel' | 'dosen' | 'klavier' | 'murmeln';
 /**
@@ -506,9 +506,11 @@ export interface BuecherAufgabe { art: 'buecher'; plan: Buch[]; dran: number; ge
 /** Wo die Sicherungen im Dunkeln liegen, 0 bis 1: `lang` entlang der langen Seite des Bildes, `kurz` entlang der kurzen. */
 /** Vier Schalter; jeder legt seine Nachbarn mit um. */
 export interface SchalterAufgabe { art: 'schalter'; an: boolean[] }
+/** Jemand hat den Fernseher angemacht: ein Druck auf den Ausknopf, mehr nicht. */
+export interface FernseherAufgabe { art: 'fernseher'; an: boolean }
 export interface LampeAufgabe { art: 'lampe'; sicherungen: { lang: number; kurz: number }[]; drin: boolean[] }
 /** Diese Aufgaben gehen ganz ans Gerät; es rechnet mit denselben Regeln voraus. Bei den fünf alten sieht es nur, was `SpielSicht` nennt. */
-export type OffeneAufgabe = RohrAufgabe | MuellAufgabe | KatzeAufgabe | TellerAufgabe | BuecherAufgabe | LampeAufgabe | SchalterAufgabe;
+export type OffeneAufgabe = RohrAufgabe | MuellAufgabe | KatzeAufgabe | TellerAufgabe | BuecherAufgabe | LampeAufgabe | SchalterAufgabe | FernseherAufgabe;
 export type Spielaufgabe = KesselAufgabe | FliegeAufgabe | SuppeAufgabe | KabelAufgabe | SockenAufgabe | OffeneAufgabe;
 
 /**
@@ -535,7 +537,9 @@ export type SpielZug =
   | { spiel: 'buecher'; x: number; um: number }
   /** Diese Sicherung gedrückt, während das Licht hier lag. */
   | { spiel: 'lampe'; nr: number; lang: number; kurz: number }
-  | { spiel: 'schalter'; nr: number };
+  | { spiel: 'schalter'; nr: number }
+  /** Auf den Ausknopf. */
+  | { spiel: 'fernseher' };
 
 // ---------------------------------------------------------------- Ausgang
 

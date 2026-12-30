@@ -105,6 +105,7 @@ function stand(a: Spielblick): { getan: number; von: number } {
     case 'lampe': return { getan: a.drin.filter(Boolean).length, von: a.drin.length };
     // Wie viel fehlt, nicht, was schon getan ist: Ein falscher Zug führt hier ein Stück zurück.
     case 'schalter': return { getan: Math.max(0, 3 - schalterLoesung(a.an).length), von: 3 };
+    case 'fernseher': return { getan: a.an ? 0 : 1, von: 1 };
   }
 }
 type Zug = Extract<Aktion, { art: 'spiel' }>['zug'];
@@ -176,6 +177,8 @@ function zugFuer(a: Spielblick, sp: Spielstand, zeit: number, patzt: boolean, zu
       const [nr] = schalterLoesung(a.an);
       return dran && nr !== undefined ? { spiel: 'schalter', nr: patzt ? (nr + 2) % a.an.length : nr } : null;
     }
+    // Den Knopf hat es gleich gefunden.
+    case 'fernseher': return a.an ? { spiel: 'fernseher' } : null;
   }
 }
 
@@ -226,7 +229,8 @@ export const botAlienMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => ()
     for (const e of s.ereignisse) {
       // Von mehreren Echos geht es dem nächsten nach.
       if (e.art === 'echo' && (!m.gehoert || k.zeit - m.gehoert.um > JAGD.echoFolge || weit(e, hand) < weit(m.gehoert, hand))) m.gehoert = { x: e.x, y: e.y, z: e.z, um: k.zeit };
-      if (e.art === 'laerm' && k.zufall() < st.hoertHin) m.laerm = { richtung: e.richtung, um: k.zeit };
+      // Dem Fernseher muss es nicht nachgehen: Dass er läuft, sieht es an der Panne.
+      if (e.art === 'laerm' && !s.alien.pannen.some((p) => p.spiel === 'fernseher') && k.zufall() < st.hoertHin) m.laerm = { richtung: e.richtung, um: k.zeit };
       if ((e.art === 'scheppern' || e.art === 'laerm') && m.horchUm !== null) m.horchUm = Math.min(m.horchUm, k.zeit + st.reaktion[1]);
     }
     for (const { id, lage, faenge } of s.stand) {

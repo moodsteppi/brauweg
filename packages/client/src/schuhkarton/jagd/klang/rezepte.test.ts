@@ -85,7 +85,7 @@ describe('Rezepte', () => {
   });
 
   it('Dauerklänge reihen sich ohne Lücke aneinander', () => {
-    for (const n of ['nesteln', 'zappeln', 'kessel_pfeift'] as const) {
+    for (const n of ['nesteln', 'zappeln', 'kessel_pfeift', 'fernseher_laeuft'] as const) {
       expect(KLAENGE[n].pause - laenge(KLAENGE[n].baue(zufallAus(1))), n).toBeLessThan(0.15);
     }
   });
@@ -154,7 +154,7 @@ describe('Zuordnung', () => {
   it('jeder Klang wird gebraucht: von einem Vorfall oder einem Zustand', () => {
     // Schritte, Griffe und Türen meldet die Szene (bildklang.ts), ebenso jeden Aufschlag im Film (`MARKEN`), am Einmachglas und auf den Krachmachern.
     const film = Object.values(MARKEN).flat().flatMap((m) => m.klang ?? []), glas = Array.from({ length: 400 }, (_, i) => glasklaenge(0, i / 60, (i + 1) / 60)).flat(), krach = KRACHMACHER.flatMap((k) => noten(k.art, trittAuf(k)).map((n) => n.name));
-    const da = new Set<string>(['nesteln', 'zappeln', 'kessel_pfeift', 'alien_schritt', 'alien_geist', 'alien_schritt_selbst', ...UNTERGRUENDE.map((u) => `schritt_${u}`), ...BILDNAMEN, ...film, ...glas, ...krach, 'klirren', ...FAELLE.flatMap(({ e, u }) => klaengeZu(e, u))]);
+    const da = new Set<string>(['nesteln', 'zappeln', 'kessel_pfeift', 'fernseher_laeuft', 'alien_schritt', 'alien_geist', 'alien_schritt_selbst', ...UNTERGRUENDE.map((u) => `schritt_${u}`), ...BILDNAMEN, ...film, ...glas, ...krach, 'klirren', ...FAELLE.flatMap(({ e, u }) => klaengeZu(e, u))]);
     expect(KLANGNAMEN.filter((n) => !da.has(n))).toEqual([]);
   });
 

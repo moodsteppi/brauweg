@@ -78,7 +78,7 @@ test('Pannen kommen mit Abstand: nie zwei zugleich, die nächste erst lange nach
     alle += zeiten.length;
   }
   assert.ok(alle <= runden * 3.5 && lichtZuerst > runden / 4, `${alle} ${lichtZuerst}`);
-  assert.deepEqual([...gesehen].sort(), [...VON_ALLEIN].sort(), 'jedes kommt vor, nur der Schalter nie von allein');
+  assert.deepEqual([...gesehen].sort(), [...VON_ALLEIN].sort(), 'jedes kommt vor, nur Schalter und Fernseher nie von allein');
 });
 
 test('was kaputt ist, bleibt es, bis das Alien hingeht: Dableiben darf es, solange es will', () => {
@@ -146,7 +146,8 @@ test('der Weg: kurz hinhocken, das Spiel, heil, umdrehen, und die Hand ist dort,
     assert.deepEqual(gemeldet(r, 'behoben').map((e) => e.spiel), [spiel]);
     const fertig = r.welt.zeit;
     bis(r, () => stufe(r) === null);
-    assert.ok(r.welt.zeit - fertig <= WEG.dauer.kommt + 2 * DT);
+    // Ist der Fernseher aus, bleibt es noch einen Augenblick davor stehen.
+    assert.ok(r.welt.zeit - fertig <= WEG.dauer.kommt + (spiel === 'fernseher' ? WEG.knopf : 0) + 2 * DT);
     assert.deepEqual([alien.hand.x, alien.hand.z], [STATIONEN[spiel].x, STATIONEN[spiel].z]);
     assert.deepEqual(gemeldet(r, 'alienGeht').concat(gemeldet(r, 'alienKommt') as never).length, 3, 'einmal gehen, zweimal kommen');
   }

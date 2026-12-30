@@ -14,7 +14,7 @@
 import { ALIEN, DINGWERTE, DURCHGANG, HORCHEN, SCHLAG } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { beben, bogen, midiHz, perk, streue, zisch, type Bahn, type Rezept, type Schicht, type Zufall } from '../../klang/schicht';
-import { blaeser, blech, glas, kalimba, klack, kruemel, plumps, ruckeln, schlaege, schluesselbund, stapf } from './bausteine';
+import { blaeser, blech, glas, kalimba, klack, kruemel, plumps, ruckeln, schlaege, schluesselbund, stapf, VORSPANN } from './bausteine';
 import { BILDKLAENGE, BILDNAMEN } from './bildklaenge';
 import { FILMKLAENGE, FILMNAMEN } from './filmklaenge';
 import { KRACHKLAENGE, KRACHNAMEN } from './krachklaenge';
@@ -32,7 +32,7 @@ export const KLANGNAMEN = [
   'sprung', 'landung', 'versteck_laub', 'versteck_papier', 'versteck_pappe', 'versteck_stoff', 'versteck_tasse', 'versteck_moebel', 'bekleckst', 'ausbruch', 'entkommen', 'endspurt',
   'sieg_mensch', 'niederlage_mensch', 'sieg_alien', 'niederlage_alien', 'unentschieden',
   'panne_kessel', 'panne_fliege', 'panne_suppe', 'panne_kabel', 'panne_socken',
-  'panne_rohr', 'panne_teller', 'panne_katze', 'panne_muell', 'panne_buecher', 'panne_lampe', 'panne_schalter', 'kessel_pfeift', 'behoben',
+  'panne_rohr', 'panne_teller', 'panne_katze', 'panne_muell', 'panne_buecher', 'panne_lampe', 'panne_schalter', 'panne_fernseher', 'kessel_pfeift', 'fernseher_laeuft', 'behoben',
   'alien_geht', 'alien_kommt', 'alien_da', 'alien_schritt', 'alien_geist', 'alien_schritt_selbst',
   'spiel_gut', 'spiel_fehler', 'spiel_geschafft',
   ...SCHRITTNAMEN, ...BILDNAMEN, ...KRACHNAMEN, ...FILMNAMEN,
@@ -646,6 +646,25 @@ export const KLAENGE: Record<Klangname, Klang> = {
       ];
     },
   },
+  fernseher_laeuft: {
+    stufe: 'leise', wichtig: 1, pause: 1.9,
+    // Läuft, bis ihn jemand ausmacht. Zwei streiten sich, durch die Zimmer hindurch versteht man kein Wort; dahinter wabert die Untertasse.
+    baue: (r) => {
+      const huelle: [number, number][] = [[0, 0]], hoehe: [number, number][] = [[0, 150]], mund: [number, number][] = [[0, 700]];
+      for (let t = 0.04, tief = r() < 0.5; t < 1.78;) {
+        const d = 0.1 + r() * 0.11, h = streue(r, tief ? 128 : 205, 0.16);
+        huelle.push([t, 0.12], [t + 0.03, 0.75 + r() * 0.25], [t + d - 0.02, 0.5], [t + d, 0.1]); hoehe.push([t, h], [t + d - 0.01, h * (0.86 + r() * 0.2)]); mund.push([t, 480 + r() * 300], [t + d * 0.5, 900 + r() * 900]);
+        t += d + 0.012;
+        // Holt der eine Luft, redet der andere.
+        if (r() < 0.22) { t += 0.05; tief = !tief; }
+      }
+      huelle.push([1.94, 0.1], [2, 0]);
+      return [
+        { quelle: 'sawtooth', ab: 0, dauer: 2, laut: 1, hoehe, huelle, filter: { art: 'bandpass', q: 1.6, bahn: mund } },
+        { quelle: 'sine', ab: 0, dauer: 2, laut: 0.3, hoehe: beben([[0, 620], [2, 620]], 5, 0.09), huelle: [[0, 0], [0.12, 1], [1.9, 1], [2, 0]] },
+      ];
+    },
+  },
   panne_fliege: {
     stufe: 'laut', wichtig: 5, pause: 2, mitte: true, imHaus: true,
     // Sie kreist dreimal vorbei und setzt sich: Das Summen bricht ab.
@@ -781,6 +800,11 @@ export const KLAENGE: Record<Klangname, Klang> = {
         { quelle: 'sawtooth', ab: 0, dauer: 1.2, laut: 0.6, hoehe: [[0, 240], [0.15, 238], [0.17, 200], [0.31, 199], [0.33, 160], [0.47, 158], [0.5, 120], [1.2, 48]], huelle: [[0, 0], [0.03, 0.9], [0.5, 0.9], [1.2, 0]], filter: { art: 'bandpass', q: 0.8, bahn: [[0, 900], [1.2, 300]] } },
       ];
     },
+  },
+  panne_fernseher: {
+    stufe: 'laut', wichtig: 5, pause: 2, mitte: true, imHaus: true,
+    // Der Vorspann, viel zu laut.
+    baue: () => [...VORSPANN.map(([midi, ab, dauer]) => blaeser(midi, ab, dauer, 1)), ...VORSPANN.slice(2).map(([midi, ab, dauer]) => blaeser(midi - 5, ab, dauer, 0.6))],
   },
   behoben: {
     stufe: 'mittel', wichtig: 4, pause: 0.5, mitte: true, imHaus: true,

@@ -1,9 +1,9 @@
 /**
- * Was ein Mensch bei den drei Sabotagen tut: am Schlüssel des Aufziehautos kurbeln, den ersten Dominostein anschieben, den Abzug der Laserpistole ziehen, und danach
+ * Was ein Mensch bei den vier Sabotagen tut: am Schlüssel des Aufziehautos kurbeln, den ersten Dominostein anschieben, den Abzug der Laserpistole ziehen, den Fernseher anmachen, und danach
  * zuschauen, was er angerichtet hat. Das `tempo` ist hier die Zeit seit dem Druck in Sekunden: Daraus rechnet sabotage/ablauf.ts, wo die Maschine gerade ist, und so
  * bleiben die Hände daran, auch wenn jemand erst mittendrin dazukommt.
  */
-import { KURBELN, laserlage, steinspitze, steinwinkel } from '../../jagd/modelle/sabotage/ablauf';
+import { fernsehlage, KURBELN, laserlage, steinspitze, steinwinkel } from '../../jagd/modelle/sabotage/ablauf';
 import type { Koerperbau } from './figuren';
 import { anstrengung, type Lauf, type Zustandsart } from './grundhaltung';
 import { fuss, haende, hand, lege, type Pose, type Seite } from './pose';
@@ -13,7 +13,7 @@ import { klemme, mische, spur, stufe, welle } from './rechnen';
 const fasseAn = (p: Pose, s: Seite, bau: Koerperbau, x: number, y: number, z: number, mehr: { ell?: number; auf?: number; raum?: number } = {}): void =>
   hand(p, s, { raum: 1, rx: x / bau.bein, ry: y / bau.bein, rz: z / bau.bein, ...mehr });
 /** So weit vor ihr ist, woran sie arbeitet (STREICHE und MASCHINEN im Kern). */
-const SCHLUESSEL = { hoch: 0.6, vorn: 0.3, weit: 0.2 }, STEIN = { vorn: 0.32, hoch: 0.86 }, HOLM = { vorn: 0.45, hoch: 0.8, weit: 0.16 };
+const SCHLUESSEL = { hoch: 0.6, vorn: 0.3, weit: 0.2 }, STEIN = { vorn: 0.32, hoch: 0.86 }, HOLM = { vorn: 0.45, hoch: 0.8, weit: 0.16 }, KNOPF = { vorn: 0.44, hoch: 0.95, tief: 0.11 };
 
 /** Beide Hände an den Ohren des Schlüssels: Der ganze Oberkörper dreht mit, dann fasst sie schnell nach. */
 function kurbelt(p: Pose, l: Lauf): void {
@@ -66,6 +66,21 @@ function zieht(p: Pose, l: Lauf): void {
   anstrengung(p, l, 0.45 + 0.5 * ruck);
 }
 
+/** Der Knopf ist so groß wie sein Kopf und sitzt auf Augenhöhe: beide Hände flach darauf, auf die Zehen, und mit dem ganzen Gewicht hinein. */
+function drueckt(p: Pose, l: Lauf): void {
+  const { bau } = l, t = l.tempo, { knopf } = fernsehlage(t, false, 9), da = stufe(0, 0.12, t), los = stufe(0.6, 0.78, t), druck = knopf * (1 - los);
+  lege(p, { beckenY: mische(0.94, 0.86, druck), beckenZ: -0.16 * da + 0.1 * druck, kipp: 0.16 * druck, wurzelY: 0.05 * druck });
+  p.beuge += 0.06 + 0.16 * druck;
+  p.kopfNick -= 0.16 - 0.3 * druck;
+  p.stauch -= 0.03 * druck;
+  haende(p, { x: 0.6, y: 0.5, z: 0.4, ell: 0.6, auf: 0.9 });
+  for (const s of ['L', 'R'] as const) fasseAn(p, s, bau, 0.13, KNOPF.hoch, KNOPF.vorn + KNOPF.tief * knopf, { ell: 0.5 - 0.25 * druck, auf: 1, raum: da * (1 - los) });
+  fuss(p, 'L', { x: 1.15, z: 0.22, kipp: 0.35 * druck, dreh: 0.1, knie: 0.3 });
+  fuss(p, 'R', { x: 1.2, z: -0.42 - 0.08 * druck, kipp: 0.7 * da, dreh: 0.2 });
+  anstrengung(p, l, 0.3 + 0.5 * druck);
+  if (los > 0.3) lege(p, { auge: 1.25, mundAuf: 0.4, mundBogen: 0.6, zorn: -0.2, braue: 0.7 });
+}
+
 /** Danach: erst weggeduckt mit den Händen an den Ohren, dann schaut sie mit offenem Mund hin. `tempo`: Sekunden, bis es kracht; danach negativ. */
 function staunt(p: Pose, l: Lauf): void {
   const bis = l.tempo, duckt = stufe(1.5, 1, bis) * stufe(-0.55, -0.1, bis), bebt = Math.exp(-4 * Math.abs(Math.min(0, bis))) * (bis < 0 ? 1 : 0), freut = stufe(-0.5, -0.8, bis), huepft = freut * Math.max(0, welle(l.t * 1.9));
@@ -84,5 +99,6 @@ export const SABOTAGEHALTUNGEN = {
   kurbelt: { haltung: kurbelt, haerte: 30 },
   schiebt: { haltung: schiebt, haerte: 26 },
   zieht_ab: { haltung: zieht, haerte: 26 },
+  drueckt: { haltung: drueckt, haerte: 28 },
   staunt: { haltung: staunt, haerte: 18 },
 } as const satisfies Record<string, Zustandsart>;

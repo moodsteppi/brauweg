@@ -172,6 +172,8 @@ export const FILMSTOESSE: Readonly<Record<Filmklang | Glasklang, Antwort>> = {
   strom_knistert: { stumm: 'Das geht im Einschlag des Autos unter.' },
   dose_scheppert: { stumm: 'Das Blechauto fällt erst, wenn der Einschlag noch nachbebt.' },
   blech_beult: { stumm: 'Das Rohrstück fällt erst, wenn der Einschlag noch nachbebt.' },
+  knopf_klackt: STOESSE.klick,
+  fernseher_an: gedaempft(STOESSE.beben, 0.6),
   glas_rein: g(3, dumpf(110, 0.9)),
   deckel_schraubt: g(3, fein(35, 0.5, 200), fein(35, 0.5, 200), dumpf(45, 0.7)),
   glas_klopft: { stumm: 'Das geht noch die ganze Runde so weiter.' },

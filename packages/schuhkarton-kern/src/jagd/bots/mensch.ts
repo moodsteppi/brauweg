@@ -220,10 +220,10 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
     if (k.zeit < m.streichAb) return null;
     let beste: Vorhaben | null = null, wert: number = VORHABEN.streichWeit;
     for (const { nr, bereit } of streicheAus(s)) {
-      const { x, z } = STREICHE[nr]!, knoten = bereit ? knotenBei(netz(), { x, y: 0, z }, 1) : -1;
+      const { x, y, z } = STREICHE[nr]!, knoten = bereit ? knotenBei(netz(), { x, y, z }, 1) : -1;
       if (knoten < 0 || karte.dauer[knoten]! >= wert) continue;
       wert = karte.dauer[knoten]!;
-      beste = { art: 'streich', nr, knoten, ort: { x, y: 0, z }, seit: k.zeit };
+      beste = { art: 'streich', nr, knoten, ort: { x, y, z }, seit: k.zeit };
     }
     return beste;
   }

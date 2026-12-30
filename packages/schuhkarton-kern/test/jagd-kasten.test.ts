@@ -73,7 +73,7 @@ test('ein leeres und ein geplündertes Kästchen rührt niemand mehr an', () => 
 
 test('das Alien weiß, wie viele Schlüssel da sind, aber nicht, wo gearbeitet wurde, bis es hinsieht', () => {
   for (const menschen of [1, 2, 3, 4, 5] as Menschenzahl[]) {
-    const r = rundeMitAlien(menschen), { kaesten, schluessel } = r.welt, [a, b, c] = kaesten.filter((k) => k.zustand === 'zu'), riegel = a!.riegel;
+    const r = rundeMitAlien(menschen), { kaesten, schluessel } = r.welt, [a, b, c] = kaesten.filter((k) => k.zustand === 'zu'), riegel = a!.riegel, mensch = r.welt.menschen[0]!.sitz;
     Object.assign(a!, { zustand: 'offen', auf: riegel, fortschritt: 1 });
     Object.assign(b!, { auf: 1, fortschritt: 0.5 });
     schluessel.da = 1;
@@ -83,11 +83,11 @@ test('das Alien weiß, wie viele Schlüssel da sind, aber nicht, wo gearbeitet w
       r.welt.alien.hand = { ...seite, y: ALIEN.schweben };
       const offen = { nr: k.nr, zustand: k.zustand, riegel, auf: k.auf, fortschritt: k.fortschritt };
       assert.deepEqual(sicht(0).get(k.nr), weit < ALIEN.licht ? offen : { nr: k.nr, zustand: 'zu', riegel, auf: 0, fortschritt: 0 }, `Kästchen ${k.nr} aus ${weit} m`);
-      assert.deepEqual(sicht(1).get(k.nr), offen);
+      assert.deepEqual(sicht(mensch).get(k.nr), offen);
     }
     assert.deepEqual(r.sichtFuer(0).schluessel, { da: 1, noetig: schluessel.noetig });
     // Welche von Anfang an leer dastehen, sieht jeder.
-    for (const k of kaesten.filter((x) => x.zustand === 'leer')) assert.deepEqual(sicht(0).get(k.nr), sicht(1).get(k.nr));
+    for (const k of kaesten.filter((x) => x.zustand === 'leer')) assert.deepEqual(sicht(0).get(k.nr), sicht(mensch).get(k.nr));
   }
 });
 

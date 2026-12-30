@@ -8,7 +8,8 @@ import type { Alien, Kontext, Mensch, Menschenzahl, MenschId, Punkt, Punkt3, Sit
 import { ALIEN, DURCHGANG, MENSCH, RUNDE, SCHLAG, SPUR, zahlenFuer } from './werte.js';
 
 export function neueWelt(sitze: readonly Sitz[]): Welt {
-  const { riegel, kastenRiegel, schluessel } = zahlenFuer(sitze.filter((s) => s.rolle === 'mensch').length as Menschenzahl);
+  const zahl = (rolle: Sitz['rolle']): number => sitze.filter((s) => s.rolle === rolle).length;
+  const { riegel, kastenRiegel, schluessel } = zahlenFuer(zahl('mensch') as Menschenzahl, zahl('alien'));
   const aliens = sitze.filter((s) => s.rolle === 'alien').map((s, nr): Alien => ({
     nr, sitz: s.nr,
     // Wo es wirklich beginnt, entscheidet pflicht.ts: Beim Anpfiff ist es am Reparieren.

@@ -47,12 +47,12 @@ describe('Das Werkfeld', () => {
 
   it('steht nicht im Boden, in keiner Wand und in keinem Möbel', () => {
     // Der blaue Kessel macht dem des Spiels Platz.
-    const k = MOEBEL.find((m) => m.art === 'kessel')!, ersetzt = FEST.find((f) => f.x === k.x && f.z === k.z && f.y === k.y), unter = { kessel: k.y - k.dicke!, muell: 0 } as Partial<Record<SpielArt, number>>;
+    const k = MOEBEL.find((m) => m.art === 'kessel')!, ersetzt = FEST.find((f) => f.x === k.x && f.z === k.z && f.y === k.y), bank = MOEBEL.find((m) => m.art === 'fernsehbank')!, unter = { kessel: k.y - k.dicke!, muell: 0, fernseher: bank.y } as Partial<Record<SpielArt, number>>;
     for (const spiel of SPIELE) for (const hoch of [true, false]) {
       const l = werklage(spiel, hoch);
       for (const o of stellen(spiel, hoch)) {
         const w = zurWelt(l, o);
-        // Was dort unter der Arbeitsplatte oder unter dem Boden läge, benutzt kein Spiel.
+        // Was dort unter der Arbeitsplatte, in der Fernsehbank oder unter dem Boden läge, benutzt kein Spiel.
         if (w.y < (unter[spiel] ?? -1)) continue;
         const drin = FEST.find((f) => f.id !== BODEN.id && f !== ersetzt && Math.abs(w.x - f.x) < f.b / 2 && Math.abs(w.z - f.z) < f.t / 2 && w.y < f.y - 0.05 && w.y > f.y - f.dicke);
         expect(w.y, `${spiel} ${hoch}`).toBeGreaterThan(0);

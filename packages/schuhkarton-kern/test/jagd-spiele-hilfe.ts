@@ -52,7 +52,7 @@ export function spieler(r: Runde, { tempo = 1, leitung = 0 } = {}): () => void {
 }
 
 /** So lange braucht ein geübter Mensch von einem Zug zum nächsten. An den Schaltern muss er vor jedem überlegen. */
-const RUHE = { kabel: 1.3, socken: 1.3, rohr: 0.5, muell: 0.55, katze: 1.3, lampe: 1.4, schalter: 2.1 } as const;
+const RUHE = { kabel: 1.3, socken: 1.3, rohr: 0.5, muell: 0.55, katze: 1.3, lampe: 1.4, schalter: 2.1, fernseher: 0.6 } as const;
 /** Der nächste richtige Zug in den Spielen, in denen einer nach dem anderen kommt. */
 export function richtigerZug(a: SpielSicht, um: number): SpielZug | null {
   switch (a.art) {
@@ -61,6 +61,7 @@ export function richtigerZug(a: SpielSicht, um: number): SpielZug | null {
     case 'katze': return a.treffer < a.naepfe.length ? { spiel: 'katze', winkel: a.naepfe[a.treffer]!.winkel } : null;
     case 'lampe': { const nr = a.drin.indexOf(false), s = a.sicherungen[nr]; return s ? { spiel: 'lampe', nr, lang: s.lang, kurz: s.kurz } : null; }
     case 'schalter': { const [nr] = schalterLoesung(a.an); return nr === undefined ? null : { spiel: 'schalter', nr }; }
+    case 'fernseher': return a.an ? { spiel: 'fernseher' } : null;
     default:
   }
   if (a.art === 'kabel') {
@@ -85,9 +86,9 @@ export function bis(r: Runde, wann: (r: Runde) => boolean, jeTakt: () => void = 
 }
 export const stufe = (r: Runde): string | null => r.welt.alien.pflicht?.stufe ?? null;
 
-/** Eine Runde, in der gerade dieses Spiel beginnt: Beim Anpfiff repariert das Alien schon etwas. Das Licht nie, dorthin wird es geschickt. */
+/** Eine Runde, in der gerade dieses Spiel beginnt: Beim Anpfiff repariert das Alien schon etwas. Das Licht und der Fernseher nie, dorthin wird es geschickt. */
 export function rundeMit(art: SpielArt, ab = 1): Runde {
-  if (STOERT[art] === 'dunkel') {
+  if (STOERT[art] === 'dunkel' || art === 'fernseher') {
     const r = rundeMitAlien(2, ab);
     r.welt.pannen.push({ spiel: art, seit: r.welt.zeit });
     repariere(r, art);

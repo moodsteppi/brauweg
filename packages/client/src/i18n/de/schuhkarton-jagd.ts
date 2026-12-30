@@ -51,6 +51,7 @@ export default {
   'schuhkarton.jagd.tat.auto': 'Auto los!',
   'schuhkarton.jagd.tat.domino': 'Umstoßen!',
   'schuhkarton.jagd.tat.laser': 'Laser!',
+  'schuhkarton.jagd.tat.fernseher': 'TV an!',
   'schuhkarton.jagd.tat.klappe': 'Raus!',
   'schuhkarton.jagd.tat.fenster': 'Raus!',
   'schuhkarton.jagd.tat.luke': 'Raus!',

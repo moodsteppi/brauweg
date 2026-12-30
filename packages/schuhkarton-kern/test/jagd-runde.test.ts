@@ -43,9 +43,10 @@ test('Besetzung: zwei bis acht Sitze, ab sechs davon zwei Aliens; je mehr Mensch
   assert.throws(() => new Runde({ startwert: 1, sitze: [...sitze(6), ...sitze(1).slice(1)] }), 'neun');
   assert.deepEqual(BESETZUNGEN.map(([m, a]) => runde(m, 1, false, a).welt.aliens.map((x) => [x.nr, x.sitz])), BESETZUNGEN.map(([, a]) => (a === 2 ? [[0, 0], [1, 1]] : [[0, 0]])));
   // Alle Riegel bis hinaus, wenn sich niemand vergeblich abmüht.
-  const alle = ([1, 2, 3, 4, 5, 6] as const).map((n) => { const z = zahlenFuer(n); return z.schluessel * z.kastenRiegel + z.riegel; });
-  assert.ok(alle.every((n, i) => i === 0 || n > alle[i - 1]!), `${alle}`);
-  for (const [i, n] of alle.entries()) assert.ok(n / (i + 1) < alle[0]! * 1.25, `${i + 1}: je Kopf nicht viel mehr als allein`);
+  const alle = (aliens: number): number[] => BESETZUNGEN.filter(([, a]) => a === aliens).map(([m]) => { const z = zahlenFuer(m, aliens); return z.schluessel * z.kastenRiegel + z.riegel; });
+  for (const l of [alle(1), alle(2)]) assert.ok(l.every((n, i) => i === 0 || n > l[i - 1]!), `${l}`);
+  for (const [i, n] of alle(1).entries()) assert.ok(n / (i + 1) < alle(1)[0]! * 1.25, `${i + 1}: je Kopf nicht viel mehr als allein`);
+  assert.ok(alle(2)[0]! < alle(1)[3]!, 'zu viert gegen zwei ist weniger zu knacken als gegen eines');
   assert.deepEqual(runde(5).sitze.map((s) => s.mensch), [null, null, 0, 1, 2, 3, 4]);
 });
 

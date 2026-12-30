@@ -9,7 +9,7 @@
  *
  * Alles Hörbare steht in der Sicht dieses Geräts; mehr als sein Bildschirm darf auch der Lautsprecher nicht verraten.
  */
-import { festmacher, KARTON, STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { festmacher, KARTON, MASCHINEN, STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { richtungsWinkel } from '@brauweg/schuhkarton-kern/jagd/krach';
 import { aliensIn } from '@brauweg/schuhkarton-kern/jagd/tun';
 import type { EreignisSicht, MenschSicht, Rolle, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
@@ -36,6 +36,8 @@ const LAERM_WEIT = 9;
 const KARTONORT: Ort = { x: (KARTON.x0 + KARTON.x1) / 2, y: 0, z: (KARTON.z0 + KARTON.z1) / 2 };
 /** So lange klingt `panne_kessel` allein (s). */
 const KESSELBEGINN = 1.4;
+/** Und so lange der Vorspann im Fernseher (s). Danach redet er von der Bank her weiter, bis ihn jemand ausmacht. */
+const FILMBEGINN = 1.2, FERNSEHER: Ort = { x: MASCHINEN.fernseher.x, y: MASCHINEN.fernseher.y + 2, z: MASCHINEN.fernseher.vorn };
 
 const eigene = (s: Sicht): MenschSicht | undefined => s.menschen.find((m) => m.id === s.ich.mensch);
 
@@ -68,6 +70,8 @@ export function dauerklaenge(s: Sicht, vorher: Sicht | null): { name: Klangname;
   // Den Anfang macht das Ereignis, und der pfeift eine Weile allein.
   const kessel = s.alien.pannen.find((p) => p.spiel === 'kessel');
   if (kessel && s.zeit - kessel.seit > KESSELBEGINN) rufe.push({ name: 'kessel_pfeift', ort: STATIONEN.kessel });
+  const film = s.alien.pannen.find((p) => p.spiel === 'fernseher');
+  if (film && s.zeit - film.seit > FILMBEGINN) rufe.push({ name: 'fernseher_laeuft', ort: FERNSEHER });
   for (const m of s.menschen) {
     if (m.zustand === 'knackt') rufe.push({ name: 'nesteln', ort: m });
     const eben = vorher?.menschen.find((v) => v.id === m.id);

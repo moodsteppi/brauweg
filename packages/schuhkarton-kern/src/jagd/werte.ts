@@ -26,13 +26,16 @@ export const JE_ZAHL: Record<Menschenzahl, Omit<Zahlen, 'menschen'>> = {
   3: { kaesten: 9, schluessel: 7, kastenRiegel: 3, riegel: 3 },
   // Mehr Kästchen werden es nicht, ein Platz bleibt immer leer; ab hier hat jedes mehr Riegel, und an einem dürfen mehrere zugleich arbeiten.
   4: { kaesten: 9, schluessel: 7, kastenRiegel: 4, riegel: 4 },
-  5: { kaesten: 9, schluessel: 7, kastenRiegel: 4, riegel: 5 },
-  6: { kaesten: 9, schluessel: 7, kastenRiegel: 4, riegel: 6 },
+  // Ab fünf Menschen jagen zwei Aliens: Wer dauernd wegrennen muss, kommt seltener zum Arbeiten.
+  5: { kaesten: 9, schluessel: 7, kastenRiegel: 3, riegel: 4 },
+  6: { kaesten: 9, schluessel: 7, kastenRiegel: 4, riegel: 5 },
 };
+/** Vier Menschen gibt es gegen ein Alien und gegen zwei. Gegen zwei brauchen sie weniger, sonst entkäme kaum noch jemand. */
+const VIER_GEGEN_ZWEI: Omit<Zahlen, 'menschen'> = { kaesten: 9, schluessel: 5, kastenRiegel: 3, riegel: 3 };
 /** So viele Sitze hat eine Runde höchstens, und ab so vielen jagen zwei Aliens statt eines. */
 export const SITZE = { hoechstens: 8, zweiAliens: 6, aliens: 2 } as const;
 export const aliensFuer = (sitze: number): number => (sitze >= SITZE.zweiAliens ? SITZE.aliens : 1);
-export const zahlenFuer = (menschen: Menschenzahl): Zahlen => ({ menschen, ...JE_ZAHL[menschen] });
+export const zahlenFuer = (menschen: Menschenzahl, aliens = 1): Zahlen => ({ menschen, ...(menschen === 4 && aliens > 1 ? VIER_GEGEN_ZWEI : JE_ZAHL[menschen]) });
 
 // ---------------------------------------------------------------- Menschen
 
@@ -342,6 +345,8 @@ export const KRACH = {
   ruht: 0.4,
   /** So weit (Bogenmaß) verwackelt die Richtung, bevor sie auf eine von acht gerundet wird. */
   wackelt: 0.3,
+  /** Solange der Fernseher läuft, hört das Alien so oft (s), aus welcher Richtung, und sonst nichts. Näher als `daneben` weiß es ohnehin Bescheid. */
+  fernseher: { alle: 2.5, daneben: 6 },
 } as const;
 /**
  * `wann`: Bei `schnell` kommt man schleichend darüber, bei `immer` nur mit einem Sprung oder außen herum. `hoch`: So hoch muss der Fuß dabei
@@ -514,6 +519,8 @@ export const WEG = {
   leitung: 0.2,
   /** Schneller ist keines fertig, auch nicht mit einem veränderten Gerät. */
   schnellstens: 2,
+  /** Nur der Fernseher: Ein Druck genügt, und so lange danach dreht es sich schon um. Man soll noch sehen, wie das Bild ausgeht. */
+  knopf: 0.5,
 } as const;
 
 /**
@@ -540,12 +547,14 @@ export const PANNE = {
   langsam: 0.68,
   // spurlos, taub und faustlos brauchen keine Zahl: Dann geht es gar nicht.
 } as const;
-/** Was die Menschen selbst anstellen (streich.ts): am Riesenlaser abdrücken, Dominosteine umstoßen, das Aufziehauto loslassen. */
+/** Was die Menschen selbst anstellen (streich.ts): am Riesenlaser abdrücken, Dominosteine umstoßen, das Aufziehauto loslassen, den Fernseher anmachen. */
 export const STREICH = {
   /** So nah muss man an der Stelle stehen. */
   reichweite: 1.1,
   /** So viele gibt es in einer Runde, alle Menschen zusammen, jede Stelle nur einmal. Dazwischen liegt PANNE.ruhe. */
   jeRunde: 3,
+  /** Der Fernseher zählt für sich: So oft geht er je Runde an. */
+  fernseher: 3,
   /**
    * Es knarzt, schabt oder ratscht: So lange ist man ab dem Ansetzen für die Schallwelle zu hören. Horcht das Alien in dem Moment, soll die Welle
    * einen noch finden, auch zwei Zimmer weiter.
@@ -561,16 +570,17 @@ export const STREICH = {
     { los: 1.3, trifft: 3.1, ende: 4.3 },
     { los: 0.9, trifft: 3.3, ende: 5.2 },
     { los: 1.0, trifft: 2.7, ende: 4.1 },
+    { los: 0.7, trifft: 1.0, ende: 2.6 },
   ] as readonly { los: number; trifft: number; ende: number }[],
 } as const;
-/** Wie jede Panne stört. Sechs Arten für zwölf Spiele: Sonst müsste man für jede eine neue Regel lernen. */
+/** Wie jede Panne stört. Sechs Arten für dreizehn Spiele: Sonst müsste man für jede eine neue Regel lernen. */
 export const STOERT: Record<SpielArt, Stoerung> = {
   // Das Licht ist aus.
   kabel: 'dunkel', lampe: 'dunkel', schalter: 'dunkel',
   // Rauch über dem Boden, und Wasser, das alles wegspült.
   suppe: 'spurlos', rohr: 'spurlos',
-  // Es pfeift und klirrt.
-  kessel: 'taub', teller: 'taub',
+  // Es pfeift und klirrt, und der Fernseher übertönt alles.
+  kessel: 'taub', teller: 'taub', fernseher: 'taub',
   // Die Fliege kitzelt, der Müll klebt an den Fingern.
   fliege: 'zaeh', muell: 'zaeh',
   // Kalte Füße, und eine Katze am Bein.
@@ -582,9 +592,9 @@ export const STOERT: Record<SpielArt, Stoerung> = {
 export const lichtWeite = (pannen: readonly { spiel: SpielArt }[]): number =>
   pannen.reduce<number>((w, { spiel }) => w * (STOERT[spiel] === 'dunkel' ? PANNE.dunkel : spiel === 'suppe' ? PANNE.rauch : 1), ALIEN.licht);
 
-export const SPIELE: readonly SpielArt[] = ['kessel', 'fliege', 'suppe', 'kabel', 'socken', 'rohr', 'muell', 'katze', 'teller', 'buecher', 'lampe', 'schalter'];
-/** Den Schalter legt nur ein Mensch um; alles andere geht auch von allein kaputt. */
-export const VON_ALLEIN: readonly SpielArt[] = SPIELE.filter((s) => s !== 'schalter');
+export const SPIELE: readonly SpielArt[] = ['kessel', 'fliege', 'suppe', 'kabel', 'socken', 'rohr', 'muell', 'katze', 'teller', 'buecher', 'lampe', 'schalter', 'fernseher'];
+/** Den Schalter und den Fernseher drückt nur ein Mensch; alles andere geht auch von allein kaputt. */
+export const VON_ALLEIN: readonly SpielArt[] = SPIELE.filter((s) => s !== 'schalter' && s !== 'fernseher');
 /**
  * `abstand`: So viele Sekunden liegen mindestens zwischen zwei guten Zügen, damit ein verändertes Gerät nicht in einem Takt
  * fertig ist. Er liegt weit unter dem, was ein Finger schafft, sonst träfe es auch Züge, die eine stockende Leitung bündelt.
@@ -634,6 +644,7 @@ export const SPIEL = {
     rand: 0.14, sprung: 0.45, korb: 0.28, nachsicht: 0.02,
   },
   schalter: { abstand: 0.12, anzahl: 4 },
+  fernseher: { abstand: 0 },
   /** Anteile der langen und der kurzen Bildseite. Je eine Sicherung in jedem Drittel der langen, die mittlere nicht im Licht, das am Anfang in der Mitte steht. `licht`: Halbmesser, Anteil der kurzen Seite. */
   lampe: { abstand: 0.15, licht: 0.2, drittel: [{ von: 0.1, bis: 0.27 }, { von: 0.4, bis: 0.6 }, { von: 0.7, bis: 0.84 }], kurz: { von: 0.15, bis: 0.84 }, mitteFrei: 0.3 },
 } as const;

@@ -10,7 +10,7 @@ import { HORCHEN } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { aufnahme, midiHz, perk, streue, type Bahn, type Filter, type Rezept, type Schicht, type Zufall } from '../../klang/schicht';
 import { AUFNAHMEN, type Aufnahme } from './aufnahmen';
-import { blaeser, kalimba } from './bausteine';
+import { blaeser, kalimba, VORSPANN } from './bausteine';
 import { AUFSCHLAG, KLANGNAMEN, KLAENGE, type Klangname } from './rezepte';
 
 export interface Wie {
@@ -92,6 +92,12 @@ const GEMISCHT: Partial<Record<Klangname, Mischung>> = {
   panne_socken: (_, nimm) => [
     ...PIEPER.map(([ab, d]): Schicht => ({ ...perk('triangle', midiHz(91), midiHz(91), d, 0.35, ab), huelle: [[0, 0], [0.008, 1], [d - 0.03, 1], [d, 0]] })),
     nimm('trommel', { streu: 0.02 }),
+  ],
+  // Ein Druckknopf klackt wie ein Schloss, nur größer und langsamer.
+  knopf_klackt: (_, nimm) => [nimm('riegel', { tempo: 0.8, streu: IM_TAKT })],
+  // Die Röhre knistert echt, der Film darin ist gespielt.
+  fernseher_an: (_, nimm) => [
+    nimm('strom_knistert', { laut: 0.5, tempo: 1.9, filter: { art: 'highpass', q: 0.7, bahn: [[0, 900], [0.6, 900]] } }), ...VORSPANN.slice(0, 2).map(([midi, ab, dauer]) => blaeser(midi, 0.42 + ab, dauer, 0.7)),
   ],
   // Es stampft auf und reibt sich die Hände.
   alien_da: (_, nimm) => [nimm('alien_schritt'), nimm('versteck_stoff', { ab: 0.24, laut: 0.5, tempo: 0.9 })],

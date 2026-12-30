@@ -62,10 +62,13 @@ describe('Was die Sicht hergibt', () => {
     expect(namen(liegt(4.7, 40.1), sicht('mensch', liegt(5, 40)))).toEqual(['zappeln']);
   });
   it('der Kessel pfeift vom Herd her weiter, solange er kaputt ist, und fällt seinem eigenen Anfang nicht ins Wort', () => {
-    const rufe = (seit: number, spiel: 'kessel' | 'kabel' = 'kessel') => dauerklaenge(sicht('mensch', (s) => { s.zeit = 40; s.alien.pannen = [{ spiel, seit }]; }), null);
+    const rufe = (seit: number, spiel: 'kessel' | 'kabel' | 'fernseher' = 'kessel') => dauerklaenge(sicht('mensch', (s) => { s.zeit = 40; s.alien.pannen = [{ spiel, seit }]; }), null);
     expect(rufe(30)).toEqual([{ name: 'kessel_pfeift', ort: STATIONEN.kessel }]);
     expect(rufe(39.5)).toEqual([]);
     expect(rufe(30, 'kabel')).toEqual([]);
+    // Ebenso redet der Fernseher, bis ihn jemand ausmacht.
+    expect(rufe(30, 'fernseher').map((x) => x.name)).toEqual(['fernseher_laeuft']);
+    expect(rufe(39.5, 'fernseher')).toEqual([]);
   });
 });
 
@@ -95,7 +98,7 @@ describe('Anschluss', () => {
     expect(k!.rolle).toBe('mensch');
     const e = mit({ art: 'ausgangOffen', durchgang: 3, x: 1, y: 0, z: 1 });
     melde!(e);
-    expect(k!.sicht).toHaveBeenLastCalledWith(ablauf.sicht);
+    expect(k!.sicht).toHaveBeenLastCalledWith({ zeit: ablauf.sicht.zeit, streiche: ablauf.sicht.streiche, alien: { pflicht: ablauf.sicht.alien.pflicht } });
     expect(k!.sicht.mock.invocationCallOrder[0]).toBeLessThan(k!.ereignis.mock.invocationCallOrder.at(-1)!);
     expect(k!.ereignis).toHaveBeenLastCalledWith(e, undefined);
     expect(k!.lage).toHaveBeenLastCalledWith(expect.objectContaining({ ohr }));

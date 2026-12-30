@@ -15,6 +15,7 @@ export default {
   'schuhkarton.minispiel.satz.buecher': 'Fang alle Bücher auf!',
   'schuhkarton.minispiel.satz.lampe': 'Such und drück die Sicherungen!',
   'schuhkarton.minispiel.satz.schalter': 'Mach alle vier an!',
+  'schuhkarton.minispiel.satz.fernseher': 'Drück den roten Knopf!',
   // Was kaputt ist; vor dem Anpfiff ist es noch nichts
   'schuhkarton.minispiel.vorher': 'Noch schnell vor der Jagd:',
   'schuhkarton.minispiel.panne.kessel': 'Der Kessel pfeift!',
@@ -29,6 +30,7 @@ export default {
   'schuhkarton.minispiel.panne.buecher': 'Das Regal kippt um!',
   'schuhkarton.minispiel.panne.lampe': 'Die Lampe ist kaputt!',
   'schuhkarton.minispiel.panne.schalter': 'Jemand hat’s dunkel gemacht!',
+  'schuhkarton.minispiel.panne.fernseher': 'Der Fernseher plärrt!',
   // Wie es ausging
   'schuhkarton.minispiel.geschafft': 'Geschafft! Gleich geht’s los.',
   'schuhkarton.minispiel.heil.kessel': 'Geschafft! Endlich Ruhe.',
@@ -43,6 +45,7 @@ export default {
   'schuhkarton.minispiel.heil.buecher': 'Das Regal steht wieder!',
   'schuhkarton.minispiel.heil.lampe': 'Die Lampe brennt wieder!',
   'schuhkarton.minispiel.heil.schalter': 'Es ist wieder hell!',
+  'schuhkarton.minispiel.heil.fernseher': 'Aus! Endlich Ruhe.',
   'schuhkarton.minispiel.liegenlassen': 'Egal, das bleibt liegen.',
   'schuhkarton.minispiel.bleibtKaputt': 'Egal, das bleibt kaputt.',
   'schuhkarton.minispiel.weggehen': 'Weggehen',

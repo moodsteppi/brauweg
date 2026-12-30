@@ -1,4 +1,4 @@
-/** Die Modelle aller zwölf Werkfelder: Sie stehen in der Welt, wo man sie anfasst, kosten wenig und hinterlassen nichts. */
+/** Die Modelle aller dreizehn Werkfelder: Sie stehen in der Welt, wo man sie anfasst, kosten wenig und hinterlassen nichts. */
 import { cleanup, render } from '@testing-library/react';
 import { Box3, BufferGeometry, Material, PerspectiveCamera, Vector3, type Mesh } from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

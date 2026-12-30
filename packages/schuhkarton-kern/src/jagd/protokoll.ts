@@ -137,6 +137,7 @@ function leseZug(roh: unknown): SpielZug | null {
     case 'buecher': return anteil(z.x) && zahl(z.um) ? { spiel: 'buecher', x: z.x, um: z.um } : null;
     case 'lampe': return stelle(z.nr, SPIEL.lampe.drittel.length) && anteil(z.lang) && anteil(z.kurz) ? { spiel: 'lampe', nr: z.nr, lang: z.lang, kurz: z.kurz } : null;
     case 'schalter': return stelle(z.nr, SPIEL.schalter.anzahl) ? { spiel: 'schalter', nr: z.nr } : null;
+    case 'fernseher': return { spiel: 'fernseher' };
     default: return null;
   }
 }

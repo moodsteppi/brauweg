@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { MASCHINEN, STATIONEN, STREICHE, dingPasst, festmacher, istFrei, raumBei, unterkante } from '../src/jagd/arena.js';
+import { FERNSEHER, MASCHINEN, STATIONEN, STREICHE, dingPasst, festmacher, istFrei, raumBei, unterkante } from '../src/jagd/arena.js';
 import type { Runde } from '../src/jagd/runde.js';
 import { schalterLoesung, umgelegt } from '../src/jagd/spiele/schalter.js';
 import { neueAufgabe, spielFertig, spielZug } from '../src/jagd/spiele/index.js';
@@ -12,7 +12,7 @@ import { zufallAus } from '../src/zufall.js';
 import { HAUS, gemeldet, handUeber, rundeMitAlien, takte } from './jagd-hilfe.js';
 
 function lage(nr = 0): { r: Runde; f: Mensch; tu: () => boolean; hin: (nr: number) => void; ganz: (nr: number) => void } {
-  const r = rundeMitAlien(2), f = r.welt.menschen[0]!, hin = (n: number): void => { versetze(f, { x: STREICHE[n]!.x, y: 0, z: STREICHE[n]!.z }); };
+  const r = rundeMitAlien(2), f = r.welt.menschen[0]!, hin = (n: number): void => { versetze(f, STREICHE[n]!); };
   handUeber(r, { x: 60, z: 12 });
   hin(nr);
   // Erst die eine Panne von allein, dann die Ruhe danach: Ab hier kommt ihm nur noch ein Streich dazwischen.
@@ -37,36 +37,36 @@ test('Horcht das Alien, während jemand ansetzt, findet es ihn, auch wenn er sic
   assert.deepEqual(r.sichtFuer(0, ab).ereignisse.flatMap((e) => (e.art === 'echo' ? [e.mensch] : [])), [f.id]);
 });
 
-test('drei Stellen in drei Zimmern, jede erreichbar und mit einer eigenen Störung', () => {
-  assert.equal(new Set(STREICHE.map((s) => raumBei(s.x, s.z))).size, 3);
+test('vier Stellen in drei Zimmern, jede erreichbar; dunkel, taub und spurlos', () => {
+  assert.deepEqual([STREICHE.length, new Set(STREICHE.map((s) => raumBei(s.x, s.z))).size], [4, 3]);
   assert.equal(new Set(STREICHE.map((s) => STOERT[s.spiel])).size, 3);
   for (const [i, s] of STREICHE.entries()) {
     assert.equal(s.nr, i);
-    assert.ok(istFrei(s.x, 0, s.z, HAUS), `${s.spiel} steckt in etwas`);
+    assert.ok(istFrei(s.x, s.y, s.z, HAUS), `${s.spiel} steckt in etwas`);
     assert.ok(raumBei(s.x, s.z) === raumBei(STATIONEN[s.spiel].x, STATIONEN[s.spiel].z), 'repariert wird im selben Zimmer');
   }
 });
 
 test('wo keiner mehr geht, wissen die Menschen es; das Alien nicht', () => {
   const { r, ganz } = lage(), vorbei = (sitz = 1): boolean[] => streicheAus(r.sichtFuer(sitz)).map((s) => s.vorbei);
-  assert.deepEqual(vorbei(), [false, false, false]);
+  assert.deepEqual(vorbei(), [false, false, false, false]);
   ganz(0);
   // Solange es kaputt ist, geht nirgends einer, aber nur dieser hier ist für die Runde vorbei.
-  assert.deepEqual([bereit(r), vorbei()], [[false, false, false], [true, false, false]]);
-  assert.deepEqual(vorbei(0), [false, false, false]);
+  assert.deepEqual([bereit(r), vorbei()], [[false, false, false, false], [true, false, false, false]]);
+  assert.deepEqual(vorbei(0), [false, false, false, false]);
   for (let nr = 1; nr < STREICH.jeRunde; nr++) {
     r.welt.pannen = [];
     while (!bereit(r)[nr]) r.schritt();
     ganz(nr);
   }
-  assert.deepEqual(vorbei(), [true, true, true], `mehr als ${STREICH.jeRunde} gibt es nicht`);
+  assert.deepEqual(vorbei(), [true, true, true, false], `mehr als ${STREICH.jeRunde} gibt es nicht, nur der Fernseher zählt für sich`);
 });
 
 test('ein Druck: Er wird an die Maschine geführt, lässt los, ist frei, und erst mit dem Einschlag ist es kaputt', () => {
-  for (const { nr, spiel, x, z, winkel } of STREICHE) {
+  for (const { nr, spiel, x, y, z, winkel } of STREICHE) {
     const { r, f, tu } = lage(nr), ab = r.letztesEreignis, { los, trifft, ende } = STREICH.ablauf[nr]!;
     assert.ok(STREICH.hin < los && los < trifft && trifft < ende);
-    versetze(f, { x: x + 0.3, y: 0, z: z + 0.2 });
+    versetze(f, { x: x + 0.3, y, z: z + (nr === FERNSEHER ? -0.2 : 0.2) });
     assert.equal(bereit(r)[nr], true);
     assert.equal(tu(), true);
     assert.ok(f.lautBis >= r.welt.zeit + STREICH.laut - 1e-9);
@@ -81,7 +81,7 @@ test('ein Druck: Er wird an die Maschine geführt, lässt los, ist frei, und ers
     assert.deepEqual([laeuft(r)[0]?.stufe, kaputt(r)], ['laeuft', []], 'noch ist nichts kaputt');
     r.schritt();
     assert.ok(Math.hypot(f.x - x, f.z - z) > 0.1, 'er läuft schon weg');
-    assert.deepEqual(bereit(r), [false, false, false], 'keine zweite, solange eine läuft');
+    assert.deepEqual(bereit(r), [false, false, false, false], 'keine zweite, solange eine läuft');
     bis(r, nr, 'trifft');
     assert.deepEqual([laeuft(r)[0]?.stufe, kaputt(r)], ['vorbei', [spiel]]);
     assert.deepEqual(r.sichtFuer(1, ab).ereignisse.map((e) => e.art).filter((a) => a === 'streich' || a === 'panne'), ['streich', 'panne']);
@@ -108,21 +108,21 @@ test('jede Stelle geht einmal je Runde, und dazwischen hat das Alien lange Ruhe'
   r.schritt();
   r.welt.pannen = [];
   takte(r, Math.round((PANNE.ruhe - 1) / DT));
-  assert.deepEqual([tu(), bereit(r)], [false, [false, false, false]], 'heil, aber noch Ruhe');
+  assert.deepEqual([tu(), bereit(r)], [false, [false, false, false, false]], 'heil, aber noch Ruhe');
   for (let i = 0; i < 2 / DT; i++) { r.welt.pannen = []; r.schritt(); }
-  assert.deepEqual(bereit(r), [false, true, true]);
+  assert.deepEqual(bereit(r), [false, true, true, true]);
   ganz(2);
   for (let i = 0; i < (PANNE.ruhe + 1) / DT; i++) { r.welt.pannen = []; r.schritt(); }
-  assert.deepEqual(bereit(r), [false, true, false], 'die dritte Stelle war noch nicht dran');
+  assert.deepEqual(bereit(r), [false, true, false, true], 'die anderen Stellen waren noch nicht dran');
 });
 
 test('ist etwas kaputt, repariert das Alien gerade oder ist die Runde fast um, geht keiner', () => {
-  const { r } = lage(0), { alien, uhr } = r.welt, nein = [false, false, false];
-  assert.deepEqual(bereit(r), [true, true, true]);
+  const { r } = lage(0), { alien, uhr } = r.welt, nein = [false, false, false, false];
+  assert.deepEqual(bereit(r), [true, true, true, true]);
   r.welt.pannen = [{ spiel: 'kessel', seit: 0 }];
   assert.deepEqual(bereit(r), nein);
   r.welt.pannen = [];
-  assert.deepEqual(bereit(r), [true, true, true]);
+  assert.deepEqual(bereit(r), [true, true, true, true]);
   uhr.rest = PANNE.keineVorEnde - 1;
   assert.deepEqual(bereit(r), nein);
 });

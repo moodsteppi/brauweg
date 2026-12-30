@@ -329,7 +329,7 @@ const LAGEN: Record<string, () => (() => void) | void> = {
   // Vor einer Sabotage, `nr` wie in STREICHE. Mit `los=1` drückt er sofort; `fremd=1`: Ein anderer tut es, und man sieht zu.
   streich: () => {
     const s = STREICHE[Math.round(zahl('nr', 0))]!, wer = wahl.get('fremd') === '1' ? 1 : 0;
-    istDa(s.nr === 0 ? 48 : 10, s.nr === 0 ? 40 : 8); setze(wer, s.x, 0, s.z, s.winkel); if (wer) setze(0, s.x + zahl('dx', 5), 0, s.z + zahl('dz', 3), -2.2);
+    istDa(s.nr === 0 ? 48 : 10, s.nr === 0 ? 40 : 8); setze(wer, s.x, s.y, s.z, s.winkel); if (wer) setze(0, s.x + zahl('dx', 5), 0, s.z + zahl('dz', 3), -2.2);
     // Gleich zu Beginn geht noch keine.
     welt.zeit += PANNE.ruhe;
     return () => { if (wahl.get('los') === '1' && welt.streiche.length === 0) runde.handeln(wer + 1, { art: 'tun' }); };

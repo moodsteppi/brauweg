@@ -122,7 +122,7 @@ test('Loslaufen hört auf, der Fortschritt bleibt und wartet auf den Nächsten',
 });
 
 test('die Grabung: unten im Tunnel, mit Schaufel und Schlüsseln, doppelt so viele Schlösser, und heraus kommt man an der Außenwand', () => {
-  const r = runde(5), f = r.welt.menschen[0]!, stand = r.welt.durchgaenge[GRABUNG.nr]!, { schluessel } = r.welt;
+  const r = runde(4), f = r.welt.menschen[0]!, stand = r.welt.durchgaenge[GRABUNG.nr]!, { schluessel } = r.welt;
   // Von oben ist dort nichts.
   versetze(f, { x: GRABUNG.a.x - 1, y: 0, z: GRABUNG.a.z });
   ruesteAus(r);
@@ -134,7 +134,7 @@ test('die Grabung: unten im Tunnel, mit Schaufel und Schlüsseln, doppelt so vie
   assert.equal(r.handeln(1, { art: 'tun' }), false);
   schluessel.da = schluessel.noetig;
   assert.ok(r.handeln(1, { art: 'tun' }));
-  assert.equal(stand.riegel, 2 * zahlenFuer(5).riegel);
+  assert.equal(stand.riegel, 2 * zahlenFuer(4).riegel);
   // So viele Schlösser wie Spiele: Trotzdem kommt nie dasselbe zweimal nacheinander.
   const arten: string[] = [];
   knackeBis(r, [1], () => { const art = f.knack?.aufgabe.art; if (art && f.knack!.riegel === arten.length) arten.push(art); return stand.zustand === 'offen'; });

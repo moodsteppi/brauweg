@@ -100,7 +100,7 @@ export class Runde {
       const mensch = s.rolle === 'mensch' ? (figur++ as MenschId) : null;
       return { nr, rolle: s.rolle, mensch, skin: mensch === null ? null : skins[mensch]!, name: s.name, bot: s.bot };
     });
-    this.zahlen = zahlenFuer(menschen as Menschenzahl);
+    this.zahlen = zahlenFuer(menschen as Menschenzahl, sitze.length - menschen);
     this.welt = neueWelt(this.sitze);
     for (const s of this.sitze) if (s.rolle === 'mensch') this.puffer.set(s.nr, new Eingabepuffer());
 

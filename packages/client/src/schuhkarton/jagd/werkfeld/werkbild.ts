@@ -18,10 +18,11 @@ import type { Werkfeld } from './werkfeld';
 const steht = (art: 'topf' | 'kessel'): ((b: Bone) => boolean) => { const m = MOEBEL.find((e) => e.art === art)!; return (b) => { const o = losOrt(b); return o?.x === m.x && o.z === m.z; }; };
 /** Die Deckel der zwei Tonnen an der Küchenwand. Im Spiel tauschen die Tonnen die Seite; ein Einwurf dahinter in der falschen Farbe führte in die Irre. */
 const tonnendeckel = (b: Bone): boolean => { const o = losOrt(b); return !!o && Math.abs(o.z - RAUM.kueche.z0) < 0.5 && o.x > 42 && o.x < 45.6 && o.y < 4; };
-/** Bewegliche Teile vom Haus, an deren Stelle das Werkfeld steht: das kleine Regal mit den Tellern, der blaue Kessel, der Suppentopf, das zerschossene Stück Rohr, die Deckel der Tonnen. */
+/** Bewegliche Teile vom Haus, an deren Stelle das Werkfeld steht: das kleine Regal mit den Tellern, der blaue Kessel, der Suppentopf, das zerschossene Stück Rohr, die Deckel der Tonnen, der Knopf am Fernseher und was über sein Bild fliegt. */
 const ERSETZT: Partial<Record<SpielArt, (b: Bone) => boolean>> = {
   teller: (b) => /^sabotage-(regal|teller-)/.test(b.name),
   rohr: (b) => b.name.startsWith('sabotage-rohrstueck'),
+  fernseher: (b) => /^sabotage-fernseher-(knopf|ufo|strahl)/.test(b.name),
   kessel: steht('kessel'), suppe: steht('topf'), muell: tonnendeckel,
 };
 const WEG = new Matrix4().makeScale(0, 0, 0);

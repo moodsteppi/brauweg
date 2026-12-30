@@ -26,6 +26,7 @@ import { setzeGeraet, vergissGeraet } from '../eingabe/geraet';
 import { verbindeGeraete } from '../eingabe/geraete';
 import { Probepad } from '../eingabe/padprobe';
 import type { Padknopf } from '../eingabe/padwerte';
+import * as TVKNOPF from '../werkfeld/fernseher';
 import { ARM } from '../werkfeld/hand';
 import { durchblick, type Durchblick } from '../werkfeld/lage';
 import { JE, type Teil } from '../werkfeld/modell';
@@ -132,6 +133,8 @@ const richtig = (a: Extract<SpielSicht, { art: 'muell' }>): 'links' | 'rechts' =
 const schleuder = (winkel: number, weit = 90): [Ort, Ort] => (hochkant ? [{ x: 360, y: 244 }, { x: 360 - Math.sin(winkel) * weit, y: 244 + Math.cos(winkel) * weit }] : [{ x: 234, y: 200 }, { x: 234 - Math.cos(winkel) * weit, y: 200 - Math.sin(winkel) * weit }]);
 const schiesse = (winkel: number, weit?: number): void => { const [von, nach] = schleuder(winkel, weit); runter(von); zieh(nach); hoch(nach); };
 const teller = (i: number): Ort => (hochkant ? { x: [256, 464][i % 2]!, y: i < 2 ? 10 : 252 } : { x: 96 + i * 176, y: 146 });
+/** Der rote Knopf am Fernseher. */
+const ausknopf = (): Ort => (hochkant ? TVKNOPF.HOCH : TVKNOPF.QUER);
 const schalter = (nr: number): Ort => (hochkant ? { x: 216 + 96 * nr, y: 236 } : { x: 153 + 138 * nr, y: 232 });
 const korb = (x: number): Ort => (hochkant ? { x: 168 + x * 384, y: 400 } : { x: 60 + x * 600, y: 320 });
 const sicherung = ({ lang, kurz }: { lang: number; kurz: number }): Ort => (hochkant ? { x: 160 + kurz * 400, y: -112 + lang * 560 } : { x: lang * 720, y: 38 + kurz * 336 });
@@ -183,6 +186,7 @@ function guterZug(t: Tisch): void {
       return;
     }
     case 'lampe': { const a = t.aufgabe('lampe'), wo = sicherung(a.sicherungen[a.drin.indexOf(false)]!); leuchte(wo); t.takt(6); tippe(wo); return; }
+    case 'fernseher': tippe(ausknopf()); return;
     case 'schalter': tippe(schalter(schalterLoesung(t.aufgabe('schalter').an)[0]!));
   }
 }
@@ -768,7 +772,7 @@ describe('Rahmen', () => {
     for (const art of SPIELE) {
       const f = feldFuer(art, true), ziele = { kessel: [KANNE], fliege: [fliegeBei({ x: 0, y: 0 }), fliegeBei({ x: 1, y: 1 })], suppe: [imTopf(0, 116), imTopf(Math.PI, 116)], kabel: [0, 3].flatMap((i) => [kabel(i), stecker(i)]), socken: [0, 2, 6, 8].map(socke),
         rohr: [rohr({ spalte: 0, zeile: 0 }), rohr({ spalte: 2, zeile: 2 })], muell: [muell()], katze: [...schleuder(0.4), ...schleuder(-0.4)], teller: [0, 1, 2, 3].map(teller), buecher: [korb(0.1), korb(0.9)],
-        lampe: [0.1, 0.84].flatMap((lang) => [0.15, 0.84].map((kurz) => sicherung({ lang, kurz }))), schalter: [0, 1, 2, 3].map(schalter) }[art];
+        lampe: [0.1, 0.84].flatMap((lang) => [0.15, 0.84].map((kurz) => sicherung({ lang, kurz }))), schalter: [0, 1, 2, 3].map(schalter), fernseher: [ausknopf()] }[art];
       for (const z of ziele) expect(z.x - 32 >= f.x && z.x + 32 <= f.x + f.b && z.y - 32 >= f.y && z.y + 32 <= f.y + f.h, `${art} ${z.x}, ${z.y}`).toBe(true);
     }
   });
@@ -844,6 +848,7 @@ describe.each([['Controller', mitPad], ['Tastatur', mitTasten]] as const)('Mit %
     buecher: (t) => { const vorher = t.punkte; for (let i = 0; i < 60 && t.punkte === vorher && !t.eigen.fertig; i++) { const x = t.eigen.aufgabe?.art === 'buecher' ? t.eigen.aufgabe.plan.find((e) => e.landet > t.schirm)?.x ?? 0.5 : 0.5, ist = wo('korb').x; b.richtung(Math.abs(korb(x).x - ist) > 20 ? Math.sign(korb(x).x - ist) : 0, 0); t.takt(); } b.richtung(0, 0); },
     lampe: (t) => { const a = t.aufgabe('lampe'); fahre(t, () => sicherung(a.sicherungen[a.drin.indexOf(false)]!), 'kegel', false); drueck(t); },
     schalter: (t) => { const nr = schalterLoesung(t.aufgabe('schalter').an)[0]!; fahre(t, () => schalter(nr)); drueck(t); },
+    fernseher: (t) => { drueck(t); },
   };
   it.each(SPIELE)('%s lässt sich durchspielen', (art) => {
     const t = new Tisch(art);

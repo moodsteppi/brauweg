@@ -13,7 +13,7 @@ export const GLAS = { radius: 0.7, hoch: 2.02, boden: 0.12, /** So weit vor der 
 /** Mehr Menschen spielen nie mit. */
 export const GLAESER = [0, 1, 2, 3, 4, 5] as const satisfies readonly MenschId[];
 /** Hinten auf dem Tisch und auf Lücke, damit sechs in die Breite passen und jeder zwischen zweien hindurch zu sehen ist; davor liegen die Bücher. */
-const platz = (i: number): Punkt3 => ({ x: TISCH.x + (i - 2.5) * 1.29, y: TISCH.y + GLAS.boden, z: TISCH.z - TISCH.t / 2 + (i % 2 ? 1.6 : 0.78) });
+const platz = (i: number): Punkt3 => ({ x: TISCH.x + (i - 2.5) * 1.29, y: TISCH.y + GLAS.boden, z: TISCH.z - TISCH.t / 2 + (i % 2 ? 1.72 : 0.79) });
 /** Je Mensch eines, in der Reihenfolge der Nummern: die Mitte des Glases auf der Höhe, auf der er steht. */
 export const GLASPLATZ: Readonly<Record<MenschId, Punkt3>> = { 0: platz(0), 1: platz(1), 2: platz(2), 3: platz(3), 4: platz(4), 5: platz(5) };
 

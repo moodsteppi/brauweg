@@ -95,22 +95,25 @@ export const RIESENBAU: Partial<Record<MoebelArt, Bau>> = {
       for (const [i, farbe] of ['#c2604f', '#5f97a8', '#dba63c', '#a9557a', '#6f9f63', '#f3ead6'].entries()) k.bei(lage(0.5 + i * 0.24, 0.3, 0.05), () => k.brett(0.2, 1.3 - (i % 3) * 0.14, 0.1, { farbe, linie: 0.9 }));
     });
   },
-  /** Er läuft noch: Am Abend kam etwas über fliegende Untertassen. */
+  /** Er ist aus. Den Knopf und das Bild, wenn ihn jemand anmacht, hängt sabotage/fernseher.ts davor. */
   fernseher(k, { b, t, y: h }) {
     const rahmen: Anstrich = { farbe: '#3f3a40', muster: 'stift', linie: 1.4 };
     k.quader(b * 0.3, 0.24, t, rahmen);
     k.bei(lage(0, 0.2, 0), () => k.quader(b, h - 0.2, t * 0.7, rahmen));
     vor(k, t * 0.35 + 0.01, Math.PI, () => {
-      const [bb, hh] = [b - 0.5, h - 0.66], y = 0.2 + (h - 0.2) / 2, leuchtet = [0.35, 0.8] as const;
-      k.bei(lage(0, y, 0), () => {
-        k.blatt(kasten(bb, hh), { farbe: '#3f5f86', licht: leuchtet, linie: 1.2 });
-        k.blatt([[-bb / 2, -hh / 2], [bb / 2, -hh / 2], [bb / 2, -hh * 0.24], [bb * 0.2, -hh * 0.1], [-bb * 0.1, -hh * 0.26], [-bb / 2, -hh * 0.14]], { farbe: '#4f7f5a', licht: leuchtet, linie: 1 }, [], 0.01);
-        for (const [x, yy] of [[-0.36, 0.3], [-0.12, 0.18], [0.1, 0.36], [0.4, 0.26], [0.3, 0.06], [-0.42, 0.02]] as const) k.blatt(kreis(0.05, 5).map(([p, q]): P2 => [p + x * bb, q + yy * hh]), { farbe: '#fff3cf', licht: [0.8, 1] }, [], 0.012);
-        k.blatt([[0.5, 0.16], [1.5, 0.16], [2.1, -hh * 0.3], [-0.1, -hh * 0.3]], { farbe: '#dff0b0', licht: [0.5, 0.9] }, [], 0.014);
-        k.blatt(kreis(1, 14).map(([p, q]): P2 => [1 + p * 1.05, 0.2 + q * 0.2]), { farbe: '#c9c2d4', licht: leuchtet, linie: 1.4 }, [], 0.018);
-        k.blatt(kreis(1, 10).filter(([, q]) => q > -0.1).map(([p, q]): P2 => [1 + p * 0.44, 0.3 + q * 0.34]), { farbe: '#a9cf8f', licht: leuchtet, linie: 1.2 }, [], 0.02);
+      const bb = b - 1.5, hh = h - 0.66, y = 0.2 + (h - 0.2) / 2, feld = { x: -3.55, y: 0.95 }, blass = { farbe: '#cfc6b4', linie: 1 };
+      k.bei(lage(0.5, y, 0), () => {
+        k.blatt(kasten(bb, hh), { farbe: '#2b3340', linie: 1.6 });
+        // Das Fenster gegenüber spiegelt sich.
+        k.blatt([[-bb * 0.4, hh * 0.38], [-bb * 0.22, hh * 0.38], [-bb * 0.34, -hh * 0.1], [-bb * 0.44, -hh * 0.1]], { farbe: '#455064' }, [], 0.006);
+        k.blatt([[-bb * 0.18, hh * 0.38], [-bb * 0.13, hh * 0.38], [-bb * 0.25, -hh * 0.1], [-bb * 0.3, -hh * 0.1]], { farbe: '#455064' }, [], 0.006);
       });
-      k.bei(lage(0, y, 0.1), () => k.fleck(FLECK.schein, bb * 0.62, hh * 0.8, '#9fc4e8', 0.1, 0.24));
+      // Daneben das Bedienfeld: Lautsprecher, zwei Drehknöpfe und unten, wo ein Mensch gerade hinreicht, der Kragen für den großen Knopf.
+      k.bei(lage(feld.x, y, 0), () => k.blatt(rundeck(1.02, hh, 0.12), { farbe: '#5a5460', linie: 1.4 }, [], 0.01));
+      for (let i = 0; i < 5; i++) k.bei(lage(feld.x, 4.55 - i * 0.2, 0.02), () => k.blatt(kasten(0.72, 0.08), { farbe: '#2b2830' }));
+      for (const [i, yy] of [3.05, 2.3].entries()) k.bei(lage(feld.x, yy, 0.02, 0, R), () => { k.drehkoerper([[0.25, 0], [0.25, 0.1], [0.2, 0.14], [0, 0.14]], 12, blass); k.bei(lage(0, 0.15, 0, i ? 0.6 : -0.7), () => k.quader(0.06, 0.03, 0.3, { farbe: '#3f3a40' })); });
+      k.bei(lage(feld.x, feld.y, 0.012), () => k.blatt(kreis(0.42, 18), { farbe: FARBE.creme, linie: 1.4 }));
+      k.bei(lage(feld.x, feld.y + 0.8, 0.02), () => { k.bogen(0, 0, 0.13, '#e2331c', 4); k.zug([[0, 0.02], [0, 0.2]], '#e2331c', 4, 0.004); });
     });
   },
 

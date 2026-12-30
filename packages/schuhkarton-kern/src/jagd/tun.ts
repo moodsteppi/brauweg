@@ -43,7 +43,7 @@ export function vorKasten(f: Stehend): number | null {
 }
 
 /** An welcher Stelle für einen Streich steht die Figur? Egal, ob gerade einer geht. */
-export const vorStreich = (f: Stehend): number | null => (f.amBoden && !untenDrin(f.y) && f.y < 1 ? STREICHE.find((s) => weit(f, s) <= STREICH.reichweite + EPS)?.nr ?? null : null);
+export const vorStreich = (f: Stehend): number | null => (f.amBoden && !untenDrin(f.y) ? STREICHE.find((s) => Math.abs(f.y - s.y) < 1 && weit(f, s) <= STREICH.reichweite + EPS)?.nr ?? null : null);
 /** Unter diesen Namen steht in `zusatz.streich`, wo gerade einer geht und wo in dieser Runde keiner mehr. */
 export const bereiteStreiche = 'bereit', vorbeieStreiche = 'vorbei';
 export const streicheAus = ({ zusatz }: Pick<Sicht, 'zusatz'>): readonly { nr: number; bereit: boolean; vorbei: boolean }[] => {

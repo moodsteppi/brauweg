@@ -25,7 +25,7 @@ const blick = (r: Runde, f: Mensch): { sicht: Sicht; ich: MenschSicht } => {
 const tatVon = (r: Runde, f: Mensch) => { const { sicht, ich } = blick(r, f); return wasTutTun(sicht, ich); };
 const sagt = (r: Runde, f: Mensch): TatArt => tatVon(r, f).art;
 
-const STREICHTAT: Partial<Record<SpielArt, TatArt>> = { schalter: 'auto', teller: 'domino', rohr: 'laser' };
+const STREICHTAT: Partial<Record<SpielArt, TatArt>> = { schalter: 'auto', teller: 'domino', rohr: 'laser', fernseher: 'fernseher' };
 /** Drückt einmal und liest ab, was dabei geschehen ist, in denselben Worten wie der Knopf. */
 function druecke(r: Runde, f: Mensch): TatArt {
   const drin = (): number => r.welt.durchgaenge.filter((d) => d.drin).length, vorher = { gang: f.gang, zustand: f.zustand, unten: untenDrin(f.y), drin: drin() };
@@ -96,8 +96,8 @@ describe('Ein Druck tut, was auf dem Knopf steht', () => {
     ]),
     ['leiter', 'steht immer offen, gleich welcher Weg gilt', (s) => { s.amKartonweg(KARTONWEGE[0]!.nr, KARTONWEGE[0]!.nr); versetze(s.f, LEITER.a); }],
     ['nichts', 'von außen führt sie nicht hinein', (s) => versetze(s.f, LEITER.b)],
-    ...(['auto', 'domino', 'laser'] as const).flatMap((tat, nr): [TatArt, string, (s: Szene) => void][] => {
-      const am = (s: Szene): void => { versetze(s.f, { x: STREICHE[nr]!.x, y: 0, z: STREICHE[nr]!.z }); s.welt.alien.pflicht = null; s.welt.zeit = 2 * PANNE.ruhe; };
+    ...(['auto', 'domino', 'laser', 'fernseher'] as const).flatMap((tat, nr): [TatArt, string, (s: Szene) => void][] => {
+      const am = (s: Szene): void => { versetze(s.f, STREICHE[nr]!); s.welt.alien.pflicht = null; s.welt.zeit = 2 * PANNE.ruhe; };
       return [
         [tat, 'eine Sabotage', am],
         ['nichts', `${tat}, aber das ist schon kaputt`, (s) => { am(s); s.welt.pannen.push({ spiel: STREICHE[nr]!.spiel, seit: 0 }); }],

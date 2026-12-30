@@ -229,6 +229,8 @@ test('während es weg ist, führt der Alien-Bot keine Hand', () => {
 
 // ---------------------------------------------------------------- Minispiele
 
+/** Der Fernseher ist kein Rätsel, da drückt jeder gleich auf den Knopf. */
+const KNOBELN = SPIELE.filter((s) => s !== 'fernseher');
 test('Minispiele: jede Stärke schafft alle zwölf in 5,5 bis 13 s, stärkere weniger, und manchmal geht etwas daneben', () => {
   const mittel: number[] = [], arten = new Set<string>();
   for (const staerke of STAERKEN) {
@@ -241,7 +243,7 @@ test('Minispiele: jede Stärke schafft alle zwölf in 5,5 bis 13 s, stärkere we
       while (!r.vorbei) {
         // Es geht nur um die Spiele; dazwischen ruht der Bot.
         r.setzeBot(0, stufe(r) === 'geht' || stufe(r) === 'weg');
-        if (stufe(r) === null) { const spiel = SPIELE[i++ % SPIELE.length]!; r.welt.pannen = [{ spiel, seit: r.welt.zeit }]; repariere(r, spiel); }
+        if (stufe(r) === null) { const spiel = KNOBELN[i++ % KNOBELN.length]!; r.welt.pannen = [{ spiel, seit: r.welt.zeit }]; repariere(r, spiel); }
         const { pflicht } = r.welt.alien;
         r.schritt();
         if (stufe(r) === 'kommt' && vorher === 'weg') begonnen++;
@@ -259,7 +261,7 @@ test('Minispiele: jede Stärke schafft alle zwölf in 5,5 bis 13 s, stärkere we
     assert.ok(fehler > 0 && fehler < dauern.length, `${staerke}: ${fehler} Fehler in ${dauern.length} Spielen`);
     mittel.push(dauern.reduce((a, b) => a + b, 0) / dauern.length);
   }
-  assert.equal(arten.size, SPIELE.length, `nur ${[...arten]}`);
+  assert.equal(arten.size, KNOBELN.length, `nur ${[...arten]}`);
   assert.ok(mittel[0]! > mittel[1]! && mittel[1]! > mittel[2]!, `Mittel ${mittel}`);
 });
 

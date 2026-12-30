@@ -28,7 +28,7 @@ export type TatArt =
   /** An der Hecke: mit den Armen nachhelfen. */
   | 'ziehen'
   /** Sabotagen: das Aufziehauto in den Lichtschalter, die Dominosteine ins Tellerregal, den Laser aufs Wasserrohr. */
-  | 'auto' | 'domino' | 'laser'
+  | 'auto' | 'domino' | 'laser' | 'fernseher'
   /** Hier geht gerade nichts: Der Knopf springt, oder es gibt ihn nicht. */
   | 'unterwegs' | 'nichts';
 export interface Tat {
@@ -62,7 +62,7 @@ const ringsum = (sicht: Sicht, ich: MenschSicht): TunLage => ({
   werkzeuge: sicht.werkzeuge,
   streiche: streicheAus(sicht),
 });
-const STREICHTAT: Partial<Record<SpielArt, TatArt>> = { schalter: 'auto', teller: 'domino', rohr: 'laser' };
+const STREICHTAT: Partial<Record<SpielArt, TatArt>> = { schalter: 'auto', teller: 'domino', rohr: 'laser', fernseher: 'fernseher' };
 /** Wie weit es an diesen Schlössern insgesamt ist. */
 const riegelStand = ({ riegel, auf, fortschritt }: { riegel: number; auf: number; fortschritt: number }): number => Math.min(1, (auf + fortschritt) / Math.max(1, riegel));
 

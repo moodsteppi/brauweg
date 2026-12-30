@@ -44,7 +44,7 @@ describe('Plätze und Rollentausch', () => {
     expect(sechs([]).map((p) => [p.rolle, p.wahl])).toEqual([['offen', ['p1']], ['offen', ['p2']], ['offen', ['bot']], ['offen', null], ['offen', null], ['offen', null]]);
     expect(sechs(['p2']).map((p) => p.rolle)).toEqual(['offen', 'alien', 'offen', 'offen', 'offen', 'offen']);
     expect(sechs(['p2']).map((p) => p.wahl).slice(0, 3)).toEqual([['p2', 'p1'], [], ['p2', 'bot']]);
-    expect(sechs(['bot', 'bot']).map((p) => [p.rolle, p.wahl])).toEqual([['mensch', ['bot', 'p1']], ['mensch', ['bot', 'p2']], ['alien', null], ['alien', ['bot']], ['mensch', ['bot', 'bot']], ['mensch', null]]);
+    expect(sechs(['bot', 'bot']).map((p) => [p.rolle, p.wahl])).toEqual([['mensch', ['bot', 'p1']], ['mensch', ['bot', 'p2']], ['alien', null], ['alien', ['bot']], ['mensch', null], ['mensch', null]]);
   });
   it('und nach der Runde sind zwei andere dran; fehlen Leute, übernehmen Bots', () => {
     const leute = ['Bo', 'Kim', 'Lu'].map((name, i) => person(i + 1, name)), l = lobby({ plaetze: 6, leute });

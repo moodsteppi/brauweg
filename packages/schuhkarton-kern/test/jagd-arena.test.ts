@@ -53,7 +53,7 @@ test('vier Zimmer des Alien, und der Schuhkarton steht klein in einem davon', ()
 });
 
 test('alle beginnen im Schuhkarton; in jedem Zimmer gibt es etwas zu reparieren, und keine Stelle dafür ist im Weg', () => {
-  assert.equal(STARTPLAETZE.length, 5);
+  assert.equal(STARTPLAETZE.length, 6);
   for (const p of STARTPLAETZE) assert.ok(istFrei(p.x, p.y, p.z, HAUS) && imKarton(p));
   for (const a of STARTPLAETZE) for (const b of STARTPLAETZE) assert.ok(a === b || Math.hypot(a.x - b.x, a.z - b.z) >= breit);
   assert.deepEqual([...new Set(Object.values(STATIONEN).map((p) => raumBei(p.x, p.z)))].sort(), [...ZIMMER].sort());
@@ -168,7 +168,7 @@ test('die Maschinen der Sabotagen: Sie stehen frei, man kommt überall vorbei, u
     assert.ok(l >= breit, `${a.id} und ${f.id}: ${l}`);
   }
   assert.ok(wrack.every((w) => sonst.every((f) => f.id.startsWith('mauer') || f.id.startsWith('aussen') || darueber(f, w.y) || luecke(w, f) >= breit)), 'Auch am Schalter liegt es niemandem im Weg.');
-  for (const s of STREICHE) assert.ok(istFrei(s.x, 0, s.z, [...FEST, ...auto]), `${s.nr}: Hier steht man.`);
+  for (const s of STREICHE) assert.ok(istFrei(s.x, s.y, s.z, [...FEST, ...auto]), `${s.nr}: Hier steht man.`);
 });
 
 test('zu Beginn steht kein Ding in etwas anderem, und jedes dort, wo das Alien es auch hinstellen dürfte', () => {

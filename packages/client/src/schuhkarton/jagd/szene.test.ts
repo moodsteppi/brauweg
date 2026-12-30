@@ -271,7 +271,7 @@ describe('Die Hand und der Finger', () => {
     for (let i = 0; i < 90; i++) { b.alt.zeige(b.alt.aufSchirm(ziel)!); b.bild(b.alt); }
     const p = fuehre.mock.lastCall![0];
     expect(Math.hypot(p.x - ziel.x, p.z - ziel.z)).toBeLessThan(0.05);
-    expect((b.alt as unknown as { alien: { ort: { y: number } } }).alien.ort.y).toBeCloseTo(ziel.y);
+    expect((b.alt as unknown as { auftritte: { ort: { y: number } }[] }).auftritte[0]!.ort.y).toBeCloseTo(ziel.y);
   });
   it('wen das Horchen verrät, um den laufen Ringe über den Boden und vergehen wieder; der Mensch sieht keine', () => {
     for (const rolle of ['alien', 'mensch'] as const) {

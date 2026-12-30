@@ -70,6 +70,8 @@ const WERKZEUG: Record<WerkzeugArt, ReactNode> = {
   schaufel: <><Doppelt d="M27 21 41 7" farbe={HOLZ} dick={5} /><path d="m35 3 10 10" strokeWidth="7" /><path d="m21 17 10 10c-1 9-9 16-25 17 1-16 7-24 15-27Z" fill={STAHL} /><path d="m24 24-9 9" /></>,
 };
 
+/** Der Fernseher läuft: Untertasse im Bild, daneben der rote Knopf. */
+const FLIMMERT = <><path d="m15 3 9 8 9-8" /><rect x="3" y="11" width="42" height="29" rx="5" fill={LOCH} /><rect x="8" y="16" width="25" height="19" rx="3" fill={GLAS} /><path d="M13 27c0-4 15-4 15 0Z" fill={blattgruen} /><path d="M39 18v5" stroke={creme} strokeWidth="4" /><circle cx="39" cy="32" r="3.5" fill={terrakotta} /><path d="M12 44h4m16 0h4" strokeWidth="5" /></>;
 /** Was im Haus kaputtgehen kann. */
 const PANNE: Record<SpielArt, ReactNode> = {
   kessel: <><path d="M9 26a13 11 0 0 1 26 0l3 17H6Z" fill={blaugrau} /><path d="M36 32c4-1 5-6 9-9M14 17c0-12 16-12 16 0" /><path d="M22 14v-3" strokeWidth="5" /><path d="M40 16c-3-4 3-6 0-10" /></>,
@@ -84,12 +86,14 @@ const PANNE: Record<SpielArt, ReactNode> = {
   buecher: <><path d="M4 43h40" strokeWidth="5" /><path d="M6 12h9v31H6Z" fill={terrakotta} /><path d="M15 7h9v36h-9Z" fill={blaugrau} /><path d="M26 14l9-4 11 29-9 4Z" fill={senf} /><path d="M9 19h3m6-5h3" stroke={creme} /></>,
   schalter: <><rect x="9" y="3" width="30" height="42" rx="5" fill={creme} /><rect x="17" y="11" width="14" height="26" rx="7" fill={LOCH} /><circle cx="24" cy="30" r="7" fill={terrakotta} /></>,
   lampe: <><path d="M14 4h20l7 18H7Z" fill={senf} /><path d="M24 22v18M14 44h20" strokeWidth="6" /><path d="M24 29l-6 5m13-20-5-6-4 8 6 4" stroke={FARBE.tinte} /><path d="M40 28l5 4M40 36h6" stroke={terrakotta} strokeWidth="4" /></>,
+  fernseher: FLIMMERT,
 };
-/** Womit man sabotiert: das Aufziehauto, die Dominosteine, die Laserpistole. */
+/** Womit man sabotiert: das Aufziehauto, die Dominosteine, die Laserpistole, der Fernseher. */
 const STREICH: Partial<Record<Bildart, ReactNode>> = {
   auto: <><path d="M9 22V11M3 6h12v5H3Z" fill={senf} /><path d="M3 34v-9l9-3 5-9h14l7 9 7 2v10Z" fill={terrakotta} /><path d="M19 22l2-5h7l4 5Z" fill={GLAS} /><circle cx="14" cy="36" r="6.5" fill={LOCH} /><circle cx="35" cy="36" r="6.5" fill={LOCH} /></>,
   domino: <><path d="M3 43h42" strokeWidth="5" /><path d="M35 8h9v34h-9Z" fill={creme} /><path d="m21 14 9-3 9 29-9 3Z" fill={creme} transform="rotate(-2 30 28)" /><path d="m5 22 7-6 19 23-7 5Z" fill={creme} /><path d="M39.5 17v.1M39.5 32v.1M28 21v.1M32 33v.1M13 23v.1M22 34v.1" strokeWidth="5" /></>,
   laser: <><path d="M31 15h16" stroke={FARBE.tinte} strokeWidth="10" /><path d="M31 15h16" stroke="#ff5fc8" strokeWidth="5" /><path d="M3 9h22l7 3v7l-7 3H15l-3 5h-3l-4-5H3Z" fill={pflaume} /><path d="M7 21h10l-3 22H4Z" fill={pflaume} /><path d="M17 24c6 0 6 8-1 8" fill="none" /><path d="M12 9V4h8v5" fill={senf} /></>,
+  fernseher: FLIMMERT,
 };
 /** Dieselben Zeichnungen als Gruppe, für die großen Bilder in Anleitung und Übung. (x, y) ist die Mitte, 48 breit. */
 const Gruppe = ({ x, y, s = 1, children }: { x: number; y: number; s?: number; children: ReactNode }): ReactNode => (

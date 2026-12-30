@@ -189,7 +189,7 @@ export const JAGD = {
   /** Die Atempause mal so viel, je nachdem, wie viele Menschen noch im Spiel sind. Mit dieser Zahl stellt man ein, wie oft die Menschen gewinnen. */
   atem: { 1: 5.8, 2: 5.1, 3: 2.6, 4: 2.3, 5: 1.7, 6: 1.7 } as Readonly<Record<Menschenzahl, number>>,
   /** Zu zweit ruht jedes so viel länger: Sonst käme niemand mehr hinaus. */
-  atemZuZweit: 2.2,
+  atemZuZweit: 3.2,
   /** Wen das andere Alien näher hat, den überlässt es ihm: So viele Meter weiter weg zählt er. */
   ueberlaesst: 8,
   /** Auf seiner Runde bleibt es dem anderen so weit fern, damit beide zusammen mehr sehen. */

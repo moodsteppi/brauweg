@@ -11,7 +11,7 @@ import type { MenschId, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { hochkant, kurz, type Kameralage } from './kamera';
 import { GLAESER, GLASPLATZ, GLASZEITEN } from './modelle/glaslage';
-import { AUTO, autoLage, DOMINO, LASER, LASERZEITEN, zeiten } from './modelle/sabotage/ablauf';
+import { AUTO, autoLage, DOMINO, FERNSEHER, LASER, LASERZEITEN, zeiten } from './modelle/sabotage/ablauf';
 
 export const FILM = {
   /** Sekunden, in denen sie aus der Spielkamera heranfährt. */
@@ -23,7 +23,7 @@ export const FILM = {
 type Stelle = readonly [number, number, number];
 /** Wann, wo sie steht, wohin sie schaut und wie weit sie offen ist (Grad). */
 interface Stuetze { t: number; ort: Stelle; ziel: Stelle | ((t: number) => Stelle); offen: number }
-const ZA = zeiten(AUTO), ZD = zeiten(DOMINO), ZL = zeiten(LASER), DX = MASCHINEN.domino.x;
+const ZA = zeiten(AUTO), ZD = zeiten(DOMINO), ZL = zeiten(LASER), ZF = zeiten(FERNSEHER), DX = MASCHINEN.domino.x, { fernseher: TV } = MASCHINEN;
 const dasAuto = (vor: number) => (t: number): Stelle => { const l = autoLage(t); return [l.x, l.y + 0.45, l.z - vor]; };
 
 /** Der Film zum Glas von Mensch `id` hat die Nummer `GLASFILM + id`. */
@@ -35,7 +35,7 @@ const glasfilm = ({ x, y, z }: Punkt3): Film => ({
     { t: 0, ort: [x + 1.5, y + 1.75, z + 3.3], ziel: [x, y + 2.3, z], offen: 58 },
     { t: GLASZEITEN.faellt + 0.1, ort: [x + 1.4, y + 1.8, z + 3.1], ziel: [x, y + 1.2, z], offen: 54 },
     { t: GLASZEITEN.zu + 0.1, ort: [x + 0.9, y + 1.9, z + 2.8], ziel: [x, y + 1.25, z], offen: 48 },
-    { t: 3, ort: [x + 0.35, y + 1.6, z + 2.5], ziel: [x, y + 0.95, z], offen: 46 },
+    { t: 3, ort: [x + 0.35, y + 1.75, z + 2.5], ziel: [x, y + 0.95, z], offen: 46 },
     { t: GLASENDE, ort: [x + 0.1, y + 1.75, z + 2.7], ziel: [x, y + 1.05, z], offen: 50 },
   ],
   ruhig: [[0, 2]],
@@ -90,6 +90,17 @@ const FILME: Readonly<Record<number, Film>> = {
       { t: ZL.ende, ort: [57.8, 3.5, 37.8], ziel: [62.5, 1.5, 35.4], offen: 52 },
     ],
     ruhig: [[0, 1], [ZL.los, 3], [LASERZEITEN.schuss, 6]],
+  },
+  // Über seine Schulter auf den Knopf, dann zurück, bis das ganze Bild zu sehen ist.
+  [FERNSEHER]: {
+    stuetzen: [
+      { t: 0, ort: [13.7, 4.3, 40.9], ziel: [TV.knopf.x, 3.4, 43], offen: 46 },
+      { t: ZF.los - 0.15, ort: [13.9, 4.1, 41.2], ziel: [TV.knopf.x, 3.5, 43], offen: 42 },
+      { t: ZF.trifft, ort: [13.2, 4.7, 38.6], ziel: [12.9, 4.6, 43.3], offen: 54 },
+      { t: ZF.trifft + 0.7, ort: [12.4, 5.0, 36.4], ziel: [TV.x, 5.0, 43.3], offen: 56 },
+      { t: ZF.ende, ort: [12.1, 5.2, 35.9], ziel: [TV.x, 5.0, 43.3], offen: 54 },
+    ],
+    ruhig: [[0, 1], [ZF.trifft - 0.05, 3]],
   },
 };
 

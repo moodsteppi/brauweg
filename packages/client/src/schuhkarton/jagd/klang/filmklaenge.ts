@@ -1,17 +1,18 @@
 /**
- * Was in den kleinen Filmen klingt: Laserkanone, Dominobahn, Aufziehauto, und das Einmachglas für den, der raus ist. Kein Ereignis löst diese Klänge aus, sondern das Bild selbst, im
+ * Was in den kleinen Filmen klingt: Laserkanone, Dominobahn, Aufziehauto, Fernseher, und das Einmachglas für den, der raus ist. Kein Ereignis löst diese Klänge aus, sondern das Bild selbst, im
  * selben Augenblick, in dem sich dort etwas rührt (`beiKlang` in szene.ts): Ein Stein fällt, wenn er fällt.
  *
  * Hier stehen die gerechneten Fassungen. Sind die Aufnahmen geladen, spielt das Pult stattdessen, was in echt.ts steht.
  */
 import { beben, bogen, perk, streue, zisch, type Bahn, type Schicht } from '../../klang/schicht';
-import { blech, klack, kruemel, plumps, ruckeln, schlaege } from './bausteine';
+import { blaeser, blech, klack, kruemel, plumps, ruckeln, schlaege, VORSPANN } from './bausteine';
 import type { Klang } from './rezepte';
 
 export const FILMNAMEN = [
   'abzug_knarzt', 'laser_laedt', 'laser_schuss', 'laser_treffer', 'rohr_platzt',
   'stein_schabt', 'domino_kippt', 'regal_rumst', 'teller_scherben',
   'schluessel_ratscht', 'auto_faehrt', 'auto_springt', 'auto_kracht', 'strom_knistert',
+  'knopf_klackt', 'fernseher_an',
   'glas_rein', 'deckel_schraubt', 'glas_klopft',
 ] as const;
 export type Filmname = (typeof FILMNAMEN)[number];
@@ -180,5 +181,20 @@ export const FILMKLAENGE: Record<Filmname, Klang> = {
         klack(streue(r, 820, 0.05), aus, 1, 0.07), ...plumps(210, 0.12, 0.6, aus),
       ] satisfies Schicht[];
     },
+  },
+  // ------------------------------------------------------------ Der Fernseher
+  knopf_klackt: {
+    stufe: 'mittel', wichtig: 4, pause: 0.2,
+    // Ein dicker Druckschalter: hinein klackt er tief, dann rastet er ein.
+    baue: (r) => [klack(streue(r, 340, 0.06), 0, 1, 0.08), klack(streue(r, 760, 0.06), 0.045, 0.7, 0.05), zisch('bandpass', 1900, 1300, 1, 0.04, 0.6, 0.04)],
+  },
+  fernseher_an: {
+    stufe: 'laut', wichtig: 4, pause: 1,
+    // Die Röhre knistert und summt sich hoch, dann platzt der Film mitten hinein.
+    baue: (r) => [
+      { quelle: 'sawtooth', ab: 0, dauer: 0.5, laut: 0.7, hoehe: [[0, 100], [0.5, 100]], huelle: [[0, 0], [0.03, 1], [0.3, 0.5], [0.5, 0]], filter: { art: 'bandpass', q: 0.9, bahn: [[0, 500], [0.25, 1700], [0.5, 900]] } },
+      { quelle: 'rauschen', ab: 0, dauer: 0.4, laut: 0.8, huelle: ruckeln(r, 0.4, 9, 0.15), filter: { art: 'highpass', q: 0.8, bahn: [[0, 3200], [0.4, 2400]] } },
+      ...VORSPANN.slice(0, 2).map(([midi, ab, dauer]) => blaeser(midi, 0.42 + ab, dauer, 0.8)),
+    ],
   },
 };

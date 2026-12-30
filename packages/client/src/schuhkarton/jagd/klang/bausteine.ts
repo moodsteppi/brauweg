@@ -12,6 +12,9 @@ export const blaeser = (midi: number, ab: number, dauer: number, laut: number, f
   filter: { art: 'lowpass', q: 1, bahn: [[0, midiHz(midi) * 1.5], [0.08, midiHz(midi) * 4], [dauer, midiHz(midi) * 2]] },
 });
 
+/** So fängt der Film im Fernseher an: [Ton, wann, wie lange]. */
+export const VORSPANN = [[67, 0, 0.17], [72, 0.18, 0.3], [70, 0.52, 0.17], [75, 0.7, 0.55]] as const;
+
 /** Dumpfer Schlag: tiefer Ton und Pappe darüber. */
 export const plumps = (hz: number, dauer: number, laut: number, ab = 0): Schicht[] => [
   perk('triangle', hz * 2.2, hz, dauer, laut, ab), zisch('lowpass', 1600, 300, 0.8, dauer * 0.7, laut * 0.8, ab),

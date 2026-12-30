@@ -55,7 +55,7 @@ const PHASEN: Record<Exclude<Jagdname, Schlupfname>, { zeiten: readonly [number,
   quetscht: { zeiten: [0.3, 0.5, 0.7, 0.9], zeigt: 1 }, kriecht: { zeiten: [0.8, 0.95, 1.1, 1.25], zeigt: 1 }, knackt: { zeiten: [0.8, 1, 1.2, 1.4], zeigt: 1 },
   klettert: { zeiten: [0.3, 0.5, 0.7, 0.9], zeigt: 1 },
   unangreifbar: { zeiten: [0.8, 0.9, 1, 1.1], zeigt: 2 }, im_glas: { zeiten: [0.4, 2, 3.4, 7], zeigt: 2 },
-  kurbelt: { zeiten: [0.3, 0.42, 0.56, 1.24], zeigt: 1 }, schiebt: { zeiten: [0.15, 0.36, 0.6, 0.86], zeigt: 2 }, zieht_ab: { zeiten: [0.15, 0.4, 0.7, 0.98], zeigt: 2 }, staunt: { zeiten: [0.3, 1.4, 1.95, 2.9], zeigt: 1 },
+  kurbelt: { zeiten: [0.3, 0.42, 0.56, 1.24], zeigt: 1 }, schiebt: { zeiten: [0.15, 0.36, 0.6, 0.86], zeigt: 2 }, zieht_ab: { zeiten: [0.15, 0.4, 0.7, 0.98], zeigt: 2 }, drueckt: { zeiten: [0.05, 0.18, 0.5, 0.7], zeigt: 2 }, staunt: { zeiten: [0.3, 1.4, 1.95, 2.9], zeigt: 1 },
   fliegt: { zeiten: [0.05, 0.15, 0.27, 0.4], zeigt: 1 }, liegt: { zeiten: tippt === null ? [0.06, 0.4, 0.98, 1.12] : [0.4, 1.3, 2.55, 3.75], zeigt: 1 },
 };
 const phasenVon = (z: Jagdname): { zeiten: readonly [number, number, number, number]; zeigt: number } => (istSchlupf(z) ? { zeiten: [0.05, 0.1, 0.15, 0.2], zeigt: 1 } : PHASEN[z]);

@@ -7,9 +7,10 @@
  * soll Mühe machen, leise zu sein, aber es soll gehen.
  *
  * Aktionen: keine. Schreibt: Mensch.lautBis. Meldet: krach (wo und was, für die Menschen) und laerm (nur die Richtung, nur für das Alien).
+ * Läuft der Fernseher (streich.ts), übertönt er das alles: Dann hört das Alien nur noch, und immer wieder, aus welcher Richtung er dröhnt.
  * Ist das Alien weg, hört es nichts. Zahlen: KRACH. Was wo liegt, steht hier und ändert sich nie; dass Dosen umgefallen sind, ist nur Bild.
  */
-import { imKarton } from './arena.js';
+import { FERNSEHER, STREICHE, imKarton } from './arena.js';
 import { wirdGefuehrt } from './bewegung.js';
 import { istWeg } from './sicht.js';
 import type { Kontext, KrachArt, Mensch, Punkt, Punkt3, RegelteilFabrik, Teilsicht } from './typen.js';
@@ -61,11 +62,21 @@ const machtKrach = (f: Mensch): boolean => f.ort === 'haus' && !imKarton(f) && f
 export const krach: RegelteilFabrik = () => {
   /** Je Krachmacher: Vorher macht er keinen Ton mehr. */
   const wiederUm = KRACHMACHER.map(() => 0);
+  let droehntUm = 0;
+  /** Dröhnt der Fernseher? Dann sagt er jedem Alien, das da ist, immer wieder grob, wo er steht. */
+  function fernseher(k: Kontext): boolean {
+    const { welt } = k, da = STREICHE[FERNSEHER]!;
+    if (!welt.pannen.some((p) => p.spiel === 'fernseher')) { droehntUm = 0; return false; }
+    if (welt.zeit < droehntUm) return true;
+    droehntUm = welt.zeit + KRACH.fernseher.alle;
+    for (const alien of welt.aliens) if (!istWeg({ alien }) && Math.hypot(alien.hand.x - da.x, alien.hand.z - da.z) > KRACH.fernseher.daneben) k.melde({ art: 'laerm', richtung: grobeRichtung(alien.hand, da, 0) }, alien.nr);
+    return true;
+  }
   return {
     name: 'krach',
     start(_k: Kontext): void {},
     schritt(k: Kontext, _dt: number): void {
-      const { welt } = k;
+      const { welt } = k, uebertoent = fernseher(k);
       for (const f of welt.menschen) {
         if (!machtKrach(f) || f.tempo < KRACH.ruht) continue;
         const da = krachBei(f, MENSCH.radius * 0.5);
@@ -76,7 +87,7 @@ export const krach: RegelteilFabrik = () => {
         for (const alien of welt.aliens) {
           // Auch wenn es weg ist, wird gewürfelt: Sonst hinge der Zufall der Runde daran.
           const richtung = grobeRichtung(alien.hand, f, (k.zufall() * 2 - 1) * KRACH.wackelt);
-          if (!istWeg({ alien })) k.melde({ art: 'laerm', richtung }, alien.nr);
+          if (!istWeg({ alien }) && !uebertoent) k.melde({ art: 'laerm', richtung }, alien.nr);
         }
       }
     },

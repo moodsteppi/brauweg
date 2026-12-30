@@ -31,6 +31,7 @@ import { Kreuzbild } from '../oberflaeche/Bilder';
 import { Patzer, type Ruf } from '../oberflaeche/Patzer';
 import { Zeichen } from '../oberflaeche/Zeichen';
 import { Annahme, MITTE, jetzt, useBilder, useHochkant, type Offenteil, type Ort, type Spielteil, type Werkstatt } from './Buehne';
+import { Fernseher } from './Fernseher';
 import { Fliege } from './Fliege';
 import { Kabel } from './Kabel';
 import { Katze } from './Katze';
@@ -50,12 +51,12 @@ type Eigen = NonNullable<PflichtSicht['eigen']>;
 
 /** Der Rahmen reicht jedem Spiel nur die eigene Aufgabe; das weiß der Übersetzer hier nicht mehr. */
 const SPIEL_TEIL = {
-  kessel: Kessel, fliege: Fliege, suppe: Suppe, kabel: Kabel, socken: Socken, rohr: Rohr, muell: Muell, katze: Katze, teller: Teller, buecher: Buecher, lampe: Lampe, schalter: Schalter,
+  kessel: Kessel, fliege: Fliege, suppe: Suppe, kabel: Kabel, socken: Socken, rohr: Rohr, muell: Muell, katze: Katze, teller: Teller, buecher: Buecher, lampe: Lampe, schalter: Schalter, fernseher: Fernseher,
 } as unknown as Record<SpielArt, ComponentType<Spielteil<SpielSicht> & Offenteil<OffeneAufgabe>>>;
 
 /** Was groß dasteht, wenn ein Zug danebenging. Wo nichts schiefgehen kann, wird es nie gebraucht. */
 const RUF: Readonly<Record<SpielArt, Ruf>> = {
-  kessel: 'daneben', fliege: 'verfehlt', suppe: 'schnell', kabel: 'passtNicht', socken: 'passtNicht', rohr: 'daneben', muell: 'falscheTonne', katze: 'daneben', teller: 'frueh', buecher: 'verfehlt', lampe: 'daneben', schalter: 'daneben',
+  kessel: 'daneben', fliege: 'verfehlt', suppe: 'schnell', kabel: 'passtNicht', socken: 'passtNicht', rohr: 'daneben', muell: 'falscheTonne', katze: 'daneben', teller: 'frueh', buecher: 'verfehlt', lampe: 'daneben', schalter: 'daneben', fernseher: 'daneben',
 };
 /** Und wenn es ohne Zug geschah: Der Becher lief über, ein Teller fiel. */
 const VERPASST: Partial<Record<SpielArt, Ruf>> = { kessel: 'spaet', teller: 'spaet' };
