@@ -23,10 +23,10 @@ export { Sichtsender, sichtErgaenzen } from './sichtpost.js';
  * 18 Ziehen im Takt auf der Leiter, 19 Zurücklaufen lässt beim Klettern los, und von einer Kante springt man hinunter,
  * 20 das Alien kann Menschen schleudern, und jeder sucht sich seine Figur aus: Skins in Lobby und Sitzen,
  * 21 Deckung hinter Möbeln und das Labyrinth im Kleiderschrank, 22 über einem Loch im Boden ist kein Boden
- * mehr, und durch die Wände führen Rohre, 23 Sabotagen laufen als Maschinen ab: Laser, Dominosteine, Aufziehauto, und zum Knacken gibt es Trennen,
- * Entwirren und die Welle.
+ * mehr, und durch die Wände führen Rohre, 23 Sabotagen laufen als Maschinen ab: Laser, Dominosteine, Aufziehauto, 24 zum Knacken gibt es
+ * Trennen, Entwirren und die Welle.
  */
-export const PROTOKOLL = 23;
+export const PROTOKOLL = 24;
 export const PFAD = '/ws/schuhkarton';
 /** Raumcode: ohne 0, 1, I, L, O und U, weil Codes vorgelesen und abgetippt werden. */
 export const CODE_ZEICHEN = '23456789ABCDEFGHJKMNPQRSTVWXYZ';
