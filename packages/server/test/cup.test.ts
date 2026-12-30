@@ -344,7 +344,7 @@ test('Cup-Buchung: ein Gast als Gegner zählt wie ein Bot, bucht selbst aber vol
 /** Anna gewinnt Schach gegen Ben, der seine Adresse nie bestätigt hat. */
 const gegenUnbestaetigt = (a: { anna: string; ben: string }, partyId: string) => ({
   partyId,
-  gameId: 'brochess',
+  gameId: 'brochess' as const,
   sitze: [
     { seat: 0, accountId: a.anna, bot: false },
     { seat: 1, accountId: a.ben, bot: false },
