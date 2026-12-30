@@ -3,8 +3,9 @@ import { Group, Mesh, MeshToonMaterial, Object3D, PerspectiveCamera, ShaderLib, 
 import { describe, expect, it, vi } from 'vitest';
 
 import { DINGE, MOEBEL, PAPPE, festmacher, obersteFlaeche } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { ROHREBENE } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import { SKINS } from '@brauweg/schuhkarton-kern/jagd/skins';
-import type { AlienSicht, DingStand, Hausstand, Sicht, SkinId } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { AlienSicht, DingStand, Hausstand, Punkt3, Sicht, SkinId } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { SCHLAG } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { SCHWEBEN } from '../modelle/alien/jagdgesten';
@@ -378,5 +379,27 @@ describe('Modelle', () => {
     const weg = vi.spyOn(v.haus, 'entsorgen');
     v.entsorgen(); v.entsorgen();
     expect(weg).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Tritte', () => {
+  it('hört nur, wen dieses Gerät sieht, die eigene Figur auch im Blick aus ihren Augen, und nie eine in der Hand', () => {
+    const v = new Jagdvorrat('niedrig').alles(), gehoert: { ort: Punkt3; hoehe: number }[] = [];
+    const f = new Figuren(v.menschen, undefined, (t, ort, hoehe) => { if (t.art === 'fuss') gehoert.push({ ort, hoehe }); }), fest = festmacher()(HAUSSTAND);
+    const laufe = (id: number, y = 0, inHand = false): number => {
+      gehoert.length = 0;
+      for (let i = 0; i < 60; i += 1) {
+        const m = { id, x: 40 + i * 0.08, y, z: 30, winkel: Math.PI / 2, tempo: 4.8, vy: 0, amBoden: true, zustand: 'laeuft', gang: null, blinkt: false };
+        const s = { ich: { mensch: 0 }, sitze: [], stand: [], ...HAUSSTAND, menschen: [m] } as unknown as Sicht;
+        f.stelle({ von: s, bis: s, neu: s, t: 1, eigen: null } as unknown as Ablaufbild, 1 / 60, () => inHand, false, fest);
+      }
+      return gehoert.length;
+    };
+    expect(laufe(1)).toBeGreaterThan(2);
+    expect(gehoert[0]!.ort).toMatchObject({ y: 0, z: 30 });
+    expect(laufe(0)).toBeGreaterThan(2);
+    expect(laufe(1, ROHREBENE)).toBe(0);
+    expect(laufe(1, 0, true)).toBe(0);
+    v.entsorgen();
   });
 });

@@ -118,7 +118,8 @@ function ziehtHoch(p: Pose, l: Lauf): void {
 }
 
 /** So weit kommt sie mit einem Griff links und einem rechts (Meter), so weit vor ihr ist die Wand, und so viel der Runde hängt eine Hand fest. */
-const GRIFFWEG = 0.62, RANKEN = 0.3, FESTHALTEN = 0.66;
+export const GRIFFWEG = 0.62;
+const RANKEN = 0.3, FESTHALTEN = 0.66;
 /**
  * An Hecke, Efeu oder Holzstoß hinauf: Hand über Hand, die Füße treten nach. Wie weit, sagt die gemessene Höhe; so bleibt jeder Griff in den
  * Ranken, wo er ist. Kommt sie nicht voran, hängt sie nur und schaut sich um.
@@ -244,9 +245,11 @@ function rutschtHeraus(p: Pose, l: Lauf): void {
   lege(p, { auge: 1.15, blickX: 0.4 });
 }
 
+/** Runden je Sekunde. */
+export const QUETSCHTAKT = 2.2, KRIECHTAKT = 1.9;
 /** Seitlich durch den Türspalt: Bauch einziehen, Arme an die Wand, kleine Schritte zur Seite. */
 function quetscht(p: Pose, l: Lauf): void {
-  const w = l.t * 2.2, a = welle(w), schieb = 0.5 + 0.5 * a;
+  const w = l.t * QUETSCHTAKT, a = welle(w), schieb = 0.5 + 0.5 * a;
   // Die Schulter geht voran; der Kopf schaut dorthin, wo es hingeht.
   lege(p, { gier: 1.32, beckenY: 0.98 });
   p.stauch += 0.09 + a * 0.015;
@@ -264,7 +267,7 @@ function quetscht(p: Pose, l: Lauf): void {
 const KRIECHHOEHE = 0.52;
 /** Auf allen vieren: Hand und Knie über Kreuz, der Kopf bleibt unter dem Rand. */
 function kriecht(p: Pose, l: Lauf): void {
-  const { bau } = l, w = l.t * 1.9, s = welle(w), h = welle(w + 0.25);
+  const { bau } = l, w = l.t * KRIECHTAKT, s = welle(w), h = welle(w + 0.25);
   lege(p, { beckenY: KRIECHHOEHE, beckenZ: -0.5, beckenGier: s * 0.12 });
   p.beuge += 1.22;
   p.brustGier -= s * 0.1;

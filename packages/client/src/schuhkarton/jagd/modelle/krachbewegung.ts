@@ -275,16 +275,18 @@ export const TASTEN = 8, NOTEN = 4;
 const LAUF = { tasten: 5, ab: 0.02, je: 0.075, haelt: 0.17 } as const;
 /** So lange (s) steigt eine Note. Das ist länger, als die Matte still bleibt; darum gehören je zwei zu jedem zweiten Tritt. */
 export const NOTENZEIT = 1.15;
+/** Bei welcher Taste der Lauf beginnt und wohin er geht. */
+export const klavierlauf = (lang: number, { w, x }: Tritt): { hin: 1 | -1; erste: number } => { const hin = Math.sin(w) < 0 ? -1 : 1; return { hin, erste: klemme(Math.round((x / lang + 0.5) * TASTEN - 0.5), hin > 0 ? 0 : LAUF.tasten - 1, hin > 0 ? TASTEN - LAUF.tasten : TASTEN - 1) }; };
 export const tastenort = (lang: number, i: number): number => (i - (TASTEN - 1) / 2) * ((lang - 0.24) / TASTEN);
 /** Teile: die Matte und acht Tasten; die Noten legt `note`. */
 function klavier({ lang }: Mass): Szene {
   const ruhe = [lage(0, LIEGT, 0), ...Array.from({ length: TASTEN }, (_, i) => lage(tastenort(lang, i), LIEGT + 0.012, 0))];
   return {
     ruhe,
-    lege(t, teil, { w, x }) {
+    lege(t, teil, tritt) {
       if (t >= DAUER.klavier) return ruhe[teil]!.clone();
       if (teil === 0) return lage(0, LIEGT + 0.015 * Math.sin(Math.PI * anteil(t, 0, 0.2)), 0);
-      const taste = teil - 1, hin = Math.sin(w) < 0 ? -1 : 1, erste = klemme(Math.round((x / lang + 0.5) * TASTEN - 0.5), hin > 0 ? 0 : LAUF.tasten - 1, hin > 0 ? TASTEN - LAUF.tasten : TASTEN - 1), rang = (taste - erste) * hin, m = ruhe[teil]!.clone();
+      const taste = teil - 1, { hin, erste } = klavierlauf(lang, tritt), rang = (taste - erste) * hin, m = ruhe[teil]!.clone();
       if (rang < 0 || rang >= LAUF.tasten) return m;
       const s = t - LAUF.ab - rang * LAUF.je;
       // Gedrückt liegt sie auf dem Rücken, denn der ist bunt und leuchtet. Losgelassen schnellt sie etwas zu hoch.

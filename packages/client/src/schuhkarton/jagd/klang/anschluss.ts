@@ -9,13 +9,17 @@
  *
  * Alles Hörbare steht in der Sicht dieses Geräts; mehr als sein Bildschirm darf auch der Lautsprecher nicht verraten.
  */
-import { KARTON, STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { festmacher, KARTON, STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { richtungsWinkel } from '@brauweg/schuhkarton-kern/jagd/krach';
 import type { EreignisSicht, MenschSicht, Rolle, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { SchuhkartonKlang, type Pult } from '../../klang';
-import { klangJagd, type JagdKlang, type JagdLage } from '../klang';
+import { klangJagd, type JagdKlang, type JagdLage, type Klangmelder } from '../klang';
+import { bodenAus, landestaerke } from './bildklang';
+import { Bildtakt, wartetAufsBild } from './bildtakt';
 import type { Klangname } from './rezepte';
 import type { Ohr, Ort } from './richtung';
+import { leiheSpur } from './spur';
+import { untergrundBei } from './untergrund';
 
 /** So oft wird nachgesehen (ms). Der Server schickt höchstens 20 Sichten je Sekunde. */
 const TAKT_MS = 50;
@@ -62,8 +66,6 @@ export function dauerklaenge(s: Sicht, vorher: Sicht | null): { name: Klangname;
   for (const m of s.menschen) {
     if (m.zustand === 'knackt') rufe.push({ name: 'nesteln', ort: m });
     const eben = vorher?.menschen.find((v) => v.id === m.id);
-    // Wer still in den Ranken hängt, raschelt nicht.
-    if (m.zustand === 'klettert' && eben && eben.y !== m.y) rufe.push({ name: 'klettern', ort: m });
     if (m.zappeln > (eben?.zappeln ?? m.zappeln)) rufe.push({ name: 'zappeln', ort: m });
   }
   return rufe;
@@ -84,6 +86,10 @@ export interface Jagdquelle {
   beiEreignis(f: (e: EreignisSicht) => void): () => void;
   /** Meldet jeden Fuß, den das Alien im Bild aufsetzt. Fehlt, wo es kein Bild gibt. */
   beiAlienschritt?(f: (ort: Ort, staerke: number) => void): () => void;
+  /** Alles andere, was am Bild hängt: Schritte und Griffe der Menschen, die Sabotagefilme. */
+  beiKlang?(f: Klangmelder): () => void;
+  /** Meldet je Bild, welche Uhrzeit des Servers gerade zu sehen ist. Fehlt sie, klingt jeder Vorfall sofort. */
+  beiBild?(f: (zeit: number) => void): () => void;
   readonly ablauf: { readonly sicht: Sicht | null };
 }
 export interface Anschlusswahl {
@@ -97,7 +103,14 @@ export interface Anschlusswahl {
 export function verbindeJagdKlang(netz: Jagdquelle, rolle: Rolle, wahl: Anschlusswahl = {}): () => void {
   const geraet = wahl.geraet ?? new SchuhkartonKlang({ sicht: rolle });
   let pult: Pult | null = null, klang: JagdKlang | null = null, vorher: Sicht | null = null;
-  const neu = (): void => { klang?.entsorgen(); klang = pult && klangJagd(pult, { rolle }); };
+  const spur = leiheSpur(), fest = festmacher();
+  const gib = (e: EreignisSicht, ort?: Ort): void => {
+    klang?.ereignis(e, ort);
+    const s = netz.ablauf.sicht;
+    if (e.art === 'landung' && s) klang?.klinge(`schritt_${untergrundBei(e, bodenAus(s, fest(s)))}`, e, landestaerke(e.hoehe));
+  };
+  const takt = new Bildtakt<{ e: EreignisSicht; ort?: Ort }>(({ e, ort }) => gib(e, ort));
+  const neu = (): void => { klang?.entsorgen(); klang = pult && klangJagd(pult, { rolle, spur: spur.da }); };
   const abPult = geraet.beiPult((p) => {
     pult = p;
     neu();
@@ -107,8 +120,9 @@ export function verbindeJagdKlang(netz: Jagdquelle, rolle: Rolle, wahl: Anschlus
     const s = netz.ablauf.sicht;
     if (!s) return;
     // Die Uhr springt zurück: eine neue Runde. Ihre Musik darf wieder spielen.
-    if (vorher && s.takt < vorher.takt) { neu(); vorher = null; }
+    if (vorher && s.takt < vorher.takt) { neu(); vorher = null; takt.leeren(); }
     klang?.sicht(s);
+    takt.spaetestens(s.zeit);
     if (s.uhr.phase !== 'ende') {
       klang?.lage({ ...lageAus(s), ohr: ohrAus(s, wahl.ohr?.()) });
       for (const r of dauerklaenge(s, vorher)) klang?.ereignis(r.name, r.ort);
@@ -120,9 +134,13 @@ export function verbindeJagdKlang(netz: Jagdquelle, rolle: Rolle, wahl: Anschlus
   const abNetz = netz.beiEreignis((e) => {
     // Erst die Sicht, mit der das Ereignis kam: Sie sagt, ob das Alien noch im Zimmer ist.
     sieh();
-    klang?.ereignis(e, ortZu(e, netz.ablauf.sicht));
+    const s = netz.ablauf.sicht, ort = ortZu(e, s);
+    if (netz.beiBild && s && wartetAufsBild(e, { rolle, ich: s.ich.mensch })) takt.nimm(e.um, { e, ort });
+    else gib(e, ort);
   });
+  const abBild = netz.beiBild?.((zeit) => takt.bild(zeit));
+  const abKlang = netz.beiKlang?.((...k) => klang?.klinge(...k));
   const abSchritt = netz.beiAlienschritt?.((ort, staerke) => klang?.schritt(ort, staerke));
   const uhr = setInterval(sieh, TAKT_MS);
-  return () => { clearInterval(uhr); abNetz(); abSchritt?.(); abPult(); geraet.entsorgen(); };
+  return () => { clearInterval(uhr); abNetz(); abSchritt?.(); abBild?.(); abKlang?.(); abPult(); geraet.entsorgen(); spur.zurueck(); };
 }

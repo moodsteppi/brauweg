@@ -7,18 +7,21 @@
  *     const p = await import('/src/schuhkarton/jagd/klang/probe.ts');
  *     p.knoepfe();                       // zum Anhören: ein Knopf je Klang und Musikstufe
  *     console.table(await p.messeKlaenge());
- *     console.log(await p.aussteuern()); // neue Tafel für aussteuerung.ts
+ *     console.log(await p.aussteuern()); // neue Tafeln für aussteuerung.ts
+ *     console.table(await p.messeKlaenge(undefined, undefined, await p.tonspur())); // dasselbe mit den echten Aufnahmen
  *
  * Gemessen wird das echte `klangJagd` an einem echten Pult, nie ein Nachbau.
  */
 import { endwert, handy, klanglaenge, lautheit, RATE, wahreSpitze, zaehleQuellen } from '../../klang/messen';
-import { Pult } from '../../klang/pult';
+import { Pult, type Spur } from '../../klang/pult';
 import { gleichzeitig, laenge, zufallAus } from '../../klang/schicht';
 import { Jagdklang, klangJagd, type JagdKlangSicht, type JagdLage, type Ort } from '../klang';
-import { KLANG_DB, MUSIK_DB, SPITZE_HOECHSTENS, ZIEL, ZIEL_MUSIK } from './aussteuerung';
+import { ECHT_DB, KLANG_DB, MUSIK_DB, SPITZE_HOECHSTENS, ZIEL, ZIEL_MUSIK } from './aussteuerung';
+import { ECHTE, echtesRezept, greifer } from './echt';
 import { MUSIKSTUFEN, TAKTE, TEMPO, type Musikstufe } from './musik';
 import { ANLAUF_S, KLAENGE, KLANGNAMEN, type Klangname } from './rezepte';
 import { OHR_MITTE } from './richtung';
+import { leiheSpur } from './spur';
 import type { JagdEreignis, Rolle, SpielArt } from './zuordnung';
 
 const SAATEN = [1, 2, 3] as const;
@@ -47,12 +50,23 @@ const stelle = (k: { sicht(s: JagdKlangSicht): void; lage(l: JagdLage): void }, 
 interface Tat { um: number; tu: (k: Jagdklang) => void }
 interface Aufnahme { kanaele: Float32Array[]; stimmen: number; verworfeneNoten: number; verworfen: number; wechsel: ReturnType<Jagdklang['stand']>['wechsel'] }
 
-async function nimmAuf(sekunden: number, taten: readonly Tat[], saat = 1, takte = false, rolle: Rolle = 'mensch'): Promise<Aufnahme> {
+/** Die Tonspur, so wie das Spiel sie lädt. Die Töne dürfen dafür nicht auf 0 stehen. */
+export async function tonspur(): Promise<Spur> {
+  const leihe = leiheSpur();
+  for (let i = 0; i < 200; i += 1) {
+    const spur = leihe.da();
+    if (spur) return spur;
+    await new Promise((f) => setTimeout(f, 100));
+  }
+  throw new Error('Die Tonspur kam nicht an.');
+}
+
+async function nimmAuf(sekunden: number, taten: readonly Tat[], saat = 1, takte = false, rolle: Rolle = 'mensch', spur: Spur | null = null): Promise<Aufnahme> {
   const off = new OfflineAudioContext(2, Math.ceil(sekunden * RATE), RATE);
   const quellen = zaehleQuellen(off);
   const pult = new Pult(off, rolle, zufallAus(saat));
   pult.regelnSofort(1, 1);
-  const klang = new Jagdklang(pult, { zufall: saat, rolle });
+  const klang = new Jagdklang(pult, { zufall: saat, rolle, spur: () => spur });
   const offen = [...taten].sort((a, b) => a.um - b.um);
   const tu = (bis: number): void => { while (offen.length && offen[0]!.um <= bis + 1e-6) offen.shift()!.tu(klang); };
   tu(0);
@@ -73,11 +87,12 @@ async function nimmAuf(sekunden: number, taten: readonly Tat[], saat = 1, takte 
 
 export interface Zeile { name: string; stufe: string; ziel: number; lautheit: number; spitze: number; handy: number; laenge: number; stimmen: number; ende: number }
 
-/** Jeder Klang ohne Richtung, Mittel aus drei Streuungen (Spitze: die höchste). */
-export async function messeKlaenge(namen: readonly Klangname[] = KLANGNAMEN, ort?: Ort): Promise<Zeile[]> {
+/** Jeder Klang ohne Richtung, Mittel aus drei Streuungen (Spitze: die höchste). Mit `spur` die Fassungen aus Aufnahmen. */
+export async function messeKlaenge(namen: readonly Klangname[] = KLANGNAMEN, ort?: Ort, spur: Spur | null = null): Promise<Zeile[]> {
   return Promise.all(namen.map(async (name) => {
-    const sekunden = laenge(KLAENGE[name].baue(zufallAus(1))) + VORLAUF + 0.6;
-    const a = await Promise.all(SAATEN.map((s) => nimmAuf(sekunden, [{ um: VORLAUF, tu: (k) => k.ereignis(name, ort) }], s)));
+    const echt = spur && echtesRezept(name), r = zufallAus(1);
+    const sekunden = laenge(echt ? echt(r, greifer(r)) : KLAENGE[name].baue(r)) + VORLAUF + 0.6;
+    const a = await Promise.all(SAATEN.map((s) => nimmAuf(sekunden, [{ um: VORLAUF, tu: (k) => k.ereignis(name, ort) }], s, false, 'mensch', spur)));
     const mittel = (f: (x: Aufnahme) => number): number => a.reduce((s, x) => s + f(x), 0) / a.length;
     const hoechst = (f: (x: Aufnahme) => number): number => Math.max(...a.map(f));
     return {
@@ -118,6 +133,7 @@ export async function aussteuern(): Promise<string> {
   const neu = (alt: number, z: Zeile): number => Math.floor((alt + Math.min(z.ziel - z.lautheit + 0.05, SPITZE_HOECHSTENS - z.spitze)) * 10) / 10;
   const satz = (z: readonly Zeile[], alt: Partial<Record<string, number>>): string => `{\n${z.map((x) => `  ${x.name}: ${neu(alt[x.name] ?? 0, x)},`).join('\n')}\n}`;
   return `export const KLANG_DB: Partial<Record<Klangname, number>> = ${satz(await messeKlaenge(), KLANG_DB)};\n`
+    + `export const ECHT_DB: Partial<Record<Klangname, number>> = ${satz(await messeKlaenge(ECHTE, undefined, await tonspur()), ECHT_DB)};\n`
     + `export const MUSIK_DB: Partial<Record<Musikstufe, number>> = ${satz(await messeMusik(), MUSIK_DB)};\n`;
 }
 
@@ -172,7 +188,7 @@ export interface Abstand {
  * Das Schlimmste: Endspurt und alle 70 ms irgendein Klang aus der Nähe. Dieselbe Szene wird zweimal aufgenommen, einmal
  * nur der Anlauf und einmal nur alles andere. Beide Male gilt dieselbe Absenkung, der Unterschied ist also echt.
  */
-export async function messeAnlauf(szenen = 4): Promise<Abstand[]> {
+export async function messeAnlauf(szenen = 4, spur: Spur | null = null): Promise<Abstand[]> {
   const orte: Record<string, Ort> = { ueber: neben(0, 4, 0), hinten: neben(0, 3, 6), links: neben(-6, 3, 0), fern: neben(20, 3, -10) };
   // Nur ganze Abschnitte des Anlaufs: Danach ist er vorbei, und eine Messung fände dort bloß noch den Rest.
   const um = 3, abschnitte = Math.floor(ANLAUF_S / 0.05 + 1e-9);
@@ -192,7 +208,7 @@ export async function messeAnlauf(szenen = 4): Promise<Abstand[]> {
           if (name !== 'griff_anlauf') taten.push({ um: t, tu: (k) => k.ereignis(name, o) });
         }
         taten.push({ um, tu: (k) => k.ereignis('griff_anlauf', wo) });
-        return nimmAuf(3.8, taten, saat, true);
+        return nimmAuf(3.8, taten, saat, true, 'mensch', spur);
       };
       const [a, b] = await Promise.all([szene('anlauf'), szene('rest')]);
       const von = Math.round(um * RATE), n = Math.round(0.05 * RATE);
@@ -251,7 +267,10 @@ export function knoepfe(): void {
   const pult = new Pult(ktx, 'mensch', Math.random);
   pult.regelnSofort(0.5, 0.5);
   // Zwei Rollen an einem Pult: Die Betten hört nur das Alien.
-  const klang = klangJagd(pult), alien = klangJagd(pult, { rolle: 'alien' });
+  const leihe = leiheSpur();
+  let echt = true;
+  const spur = (): Spur | null => (echt ? leihe.da() : null);
+  const klang = klangJagd(pult, { spur }), alien = klangJagd(pult, { rolle: 'alien', spur });
   let musik: Musikstufe = 'ruhig', an = false;
   setInterval(() => { if (an && !bettSpiel(musik)) stelle(klang, musik); if (an && bettSpiel(musik)) stelle(alien, musik); }, 100);
   const kasten = document.createElement('div');
@@ -263,6 +282,7 @@ export function knoepfe(): void {
   };
   const orte: Record<string, Ort | undefined> = { mitte: undefined, links: neben(-8, 0, 0), rechts: neben(8, 0, 0), hinten: neben(0, 0, 8), oben: neben(0, 6, 0) };
   let ort: Ort | undefined;
+  knopf('Aufnahmen an/aus', () => { echt = !echt; });
   for (const [name, o] of Object.entries(orte)) knopf(`Ort: ${name}`, () => { ort = o; });
   for (const s of MUSIKSTUFEN) knopf(`Musik: ${s}`, () => { musik = s; an = true; klang.sicht({ alien: { pflicht: null } }); });
   for (const n of KLANGNAMEN) knopf(n, () => klang.ereignis(n, ort));

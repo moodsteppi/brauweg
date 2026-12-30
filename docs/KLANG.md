@@ -26,6 +26,11 @@ Seite nachgesehen, nicht der Sammlung geglaubt, in der sie stehen.
 | Impact Sounds | <https://kenney.nl/assets/impact-sounds> | CC0 | Tafelrunde-Kampf: Hieb, Fernschuss, Schild, Wucht, Fallen |
 | RPG Audio | <https://kenney.nl/assets/rpg-audio> | CC0 | Tafelrunde-Kampf: Klinge, allgemeiner Fähigkeitston |
 
+### Fangjagd
+
+Eine eigene Tonspur aus CC0-Aufnahmen (`public/klang/fangjagd/aufnahmen.mp3`, 48 kbit/s, 32 kHz). Herkunft je Stück:
+[schuhkarton/klang-herkunft.md](schuhkarton/klang-herkunft.md); wie sie gebaut wird und was gerechnet bleibt: [SCHUHKARTON.md](SCHUHKARTON.md), „Klang“.
+
 ### Musik — OpenGameArt
 
 | Datei | Stück | Urheber | Woher | Lizenz |

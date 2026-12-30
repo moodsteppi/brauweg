@@ -327,7 +327,7 @@ function garderobe({ k, oben }: Abteil): void {
 function schmuck(h: Haus): void {
   const an = (r: Raum, x: number, y: number, z: number, dreh: number, bau: (k: Bastler) => void): void => { const { k, oben } = h[r]; k.an(oben, () => k.bei(lage(x, y, z, dreh), () => bau(k))); };
   // Es hängt an einem Nagel in der Mitte der Oberkante: Bebt es, pendelt es.
-  const bild = (r: Raum, x: number, z: number, dreh: number, b: number, hh: number, muster: Muster, farbe: string, y = 3.4): void => { const { k, oben } = h[r], d = 0.42; lose(k, oben, { art: 'haengt', ort: { x, y: y + hh + d, z }, dreh, weit: b / 2 + d, hoch: hh + 2 * d }, () => k.bei(lage(x, y + hh / 2, z, dreh), () => {
+  const bild = (r: Raum, x: number, z: number, dreh: number, b: number, hh: number, muster: Muster, farbe: string, y = 3.4): void => { const { k, oben } = h[r], d = 0.42; lose(k, oben, { art: 'haengt', ort: { x, y: y + hh + d, z }, dreh, weit: b / 2 + d, hoch: hh + 2 * d, klirrt: true }, () => k.bei(lage(x, y + hh / 2, z, dreh), () => {
     for (const s of [-1, 1]) { k.bei(lage((s * (b + d)) / 2, -hh / 2 - d, 0.13), () => k.brett(d, hh + 2 * d, 0.26, { farbe, muster: 'tischholz', linie: 1.3 })); k.bei(lage(0, (s * (hh + d)) / 2 - d / 2, 0.13), () => k.brett(b, d, 0.26, { farbe, muster: 'tischholz', linie: 1.3 })); }
     k.blatt(kasten(b, hh), { muster, linie: 1 }, [], 0.08);
   })); };

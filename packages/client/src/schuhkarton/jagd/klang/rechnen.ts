@@ -41,6 +41,7 @@ function welle(art: Schicht['quelle'], phase: number): number {
 }
 
 function schicht(s: Schicht, aus: Float32Array, rauschen: () => number): void {
+  if (s.quelle === 'aufnahme') throw new Error('Aufnahmen misst nur der Browser, siehe probe.ts');
   const n = Math.round(s.dauer * RATE);
   const ab = Math.round(s.ab * RATE);
   const hz = s.hoehe && gleiten(s.hoehe);

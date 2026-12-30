@@ -168,9 +168,11 @@ export function rohrstueck(t: number): Punkt3 & { dreh: number } {
 
 export type Filmklang =
   | 'abzug_knarzt' | 'laser_laedt' | 'laser_schuss' | 'laser_treffer' | 'rohr_platzt' | 'stein_schabt' | 'domino_kippt' | 'regal_rumst' | 'teller_scherben'
-  | 'schluessel_ratscht' | 'auto_faehrt' | 'auto_springt' | 'auto_kracht' | 'strom_knistert';
-/** Ein Augenblick im Ablauf. `staub` und `beben` von 0 bis 1; `teile`: So viele Fetzen in diesen Farben fliegen. Wer mitten hinein zuschaltet, holt nichts nach. */
-export interface Marke { um: number; ort: Punkt3; klang?: Filmklang; staerke?: number; staub?: number; beben?: number; blitz?: number; teile?: { zahl: number; farben: readonly string[]; wucht: number; gross: number } }
+  | 'schluessel_ratscht' | 'auto_faehrt' | 'auto_springt' | 'auto_kracht' | 'strom_knistert'
+  // Was dabei noch zu Boden fällt: das Blechauto und das Stück Rohr.
+  | 'dose_scheppert' | 'blech_beult';
+/** Ein Augenblick im Ablauf. `staub` und `beben` von 0 bis 1; `hoehe`: so viel höher als sonst klingt es. `teile`: So viele Fetzen in diesen Farben fliegen. Wer mitten hinein zuschaltet, holt nichts nach. */
+export interface Marke { um: number; ort: Punkt3; klang?: Filmklang; staerke?: number; hoehe?: number; staub?: number; beben?: number; blitz?: number; teile?: { zahl: number; farben: readonly string[]; wucht: number; gross: number } }
 
 const FUNKEN = ['#fff6c9', '#ffd23f', '#ff8a3c'] as const, WASSER = ['#6fb1d0', '#a9d6ea', '#ffffff'] as const, SCHERBEN = ['#f6ecd6', '#ffffff', '#4f86a8', '#8a5a9c'] as const, GLUT = ['#ff7ad9', '#ffd1f3', '#ffffff'] as const;
 const schalter: Punkt3 = { x: A.schalter.x, y: A.schalter.y + 0.6, z: A.schalter.z }, rohr: Punkt3 = { x: L.ziel.x, y: L.ziel.y, z: L.z }, muendung: Punkt3 = { x: L.muendung.x, y: L.muendung.y, z: L.z };
@@ -184,13 +186,13 @@ export const MARKEN: Readonly<Record<number, readonly Marke[]>> = {
     { um: AZ.trifft, ort: schalter, klang: 'auto_kracht', beben: 0.75, blitz: 0.9, staub: 0.5, teile: { zahl: 16, farben: FUNKEN, wucht: 0.75, gross: 0.16 } },
     { um: AZ.trifft + 0.05, ort: schalter, klang: 'strom_knistert' },
     { um: AZ.trifft + 0.32, ort: schalter, blitz: 0.35, teile: { zahl: 7, farben: FUNKEN, wucht: 0.45, gross: 0.12 } },
-    { um: AZ.trifft + 0.62, ort: { x: A.wrack.x, y: 0, z: A.wrack.z }, staub: 0.7, beben: 0.3 },
+    { um: AZ.trifft + 0.62, ort: { x: A.wrack.x, y: 0, z: A.wrack.z }, klang: 'dose_scheppert', staerke: 0.8, hoehe: 0.8, staub: 0.7, beben: 0.3 },
     { um: AZ.trifft + 0.74, ort: schalter, blitz: 0.25, teile: { zahl: 6, farben: FUNKEN, wucht: 0.4, gross: 0.12 } },
   ]),
   [DOMINO]: jeZeit([
     { um: 0.26, ort: { x: D.x, y: 0.4, z: STEINE[0]!.z }, klang: 'stein_schabt', staerke: 0.6 },
     { um: 0.5, ort: { x: D.x, y: 0.4, z: STEINE[0]!.z }, klang: 'stein_schabt', staerke: 0.85 },
-    ...STEINE.slice(1).map((s, i): Marke => ({ um: STEINZEITEN[i + 1]!, ort: { x: D.x, y: s.h * 0.6, z: s.z + s.t }, klang: 'domino_kippt', staerke: 0.55 + 0.2 * i, staub: 0.15 + 0.12 * i, beben: 0.08 + 0.09 * i })),
+    ...STEINE.slice(1).map((s, i): Marke => ({ um: STEINZEITEN[i + 1]!, ort: { x: D.x, y: s.h * 0.6, z: s.z + s.t }, klang: 'domino_kippt', staerke: 0.55 + 0.2 * i, hoehe: 1.2 - 0.17 * i, staub: 0.15 + 0.12 * i, beben: 0.08 + 0.09 * i })),
     { um: DZ.trifft, ort: { x: D.x, y: D.brett.y, z: D.brett.z }, klang: 'regal_rumst', beben: 0.8, blitz: 0.35, staub: 0.8, teile: { zahl: 12, farben: ['#b98b52', '#8a6136', '#f6ecd6'], wucht: 0.6, gross: 0.3 } },
     ...TELLER.map((_, i): Marke => { const l = tellerlage(i, tellerUnten(i)); return { um: tellerUnten(i), ort: { x: l.x, y: 0.05, z: l.z }, klang: 'teller_scherben', staerke: 0.7 + 0.1 * i, staub: 0.25, beben: 0.16, teile: { zahl: 9, farben: SCHERBEN, wucht: 0.5, gross: 0.3 } }; }),
   ]),
@@ -203,7 +205,7 @@ export const MARKEN: Readonly<Record<number, readonly Marke[]>> = {
     { um: LASERZEITEN.da + 0.42, ort: rohr, beben: 0.3, teile: { zahl: 10, farben: FUNKEN, wucht: 0.9, gross: 0.16 } },
     { um: LZ.trifft, ort: rohr, klang: 'rohr_platzt', beben: 0.9, blitz: 0.7, staub: 0.9, teile: { zahl: 20, farben: WASSER, wucht: 1, gross: 0.26 } },
     ...[0.14, 0.3, 0.48, 0.7].map((ab): Marke => ({ um: LZ.trifft + ab, ort: rohr, teile: { zahl: 9, farben: WASSER, wucht: 0.75 - ab * 0.4, gross: 0.2 } })),
-    { um: LZ.trifft + 0.72, ort: { x: L.ziel.x - 2.2, y: 0, z: L.z - 1.3 }, staub: 0.4, beben: 0.25 },
+    { um: LZ.trifft + 0.72, ort: { x: L.ziel.x - 2.2, y: 0, z: L.z - 1.3 }, klang: 'blech_beult', staerke: 0.7, staub: 0.4, beben: 0.25 },
   ]),
 };
 /** Was zwischen zwei Bildern dran war. Springt die Zeit weiter als eine halbe Sekunde, kam jemand gerade erst dazu. */

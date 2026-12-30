@@ -10,8 +10,9 @@
  *
  * Was andauert, hat kein Ereignis. Dafür nimmt `ereignis` auch den Namen eines Klangs, und die Szene ruft ihn
  * jedes Bild, solange der Zustand gilt; die Klänge reihen sich von selbst aneinander:
- * `nesteln` (Zustand knackt), `zappeln` (je Tippen), `klettern` (klettert), `kessel_pfeift` (solange der Kessel kaputt ist).
- * Die Schritte des Alien meldet die Szene mit `schritt`, denn wann ein Fuß aufsetzt, weiß nur sie.
+ * `nesteln` (Zustand knackt), `zappeln` (je Tippen), `kessel_pfeift` (solange der Kessel kaputt ist).
+ * Die Schritte des Alien meldet die Szene mit `schritt`, denn wann ein Fuß aufsetzt, weiß nur sie. Alles andere, was am
+ * Bild hängt und nicht am Server (Schritte und Griffe der Menschen, die Sabotagefilme), kommt über `klinge`.
  *
  * Das Pult bringt der Aufrufer mit, samt Regler, Kontext und Wecken nach der ersten Berührung. Es bleibt nach
  * `entsorgen()` heil. Kein Aufruf wirft.
@@ -23,17 +24,19 @@
  * `imHaus` trägt, dazu das Bett seines Minispiels. Der Server schickt ihm so lange ohnehin nichts; hier steht es noch
  * einmal, weil auch ein schon klingendes Nesteln und die Dauerklänge der Szene verstummen müssen.
  */
-import type { PflichtSicht } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { PflichtSicht, Punkt3, StreichSicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { holeEinstellungen } from '../../klang';
 import { STIMME_DB } from '../klang/aussteuerung';
-import type { Lauf, Pult } from '../klang/pult';
-import { dbFaktor, laenge, zufallAus, type Zufall } from '../klang/schicht';
+import type { Lauf, Pult, Spur } from '../klang/pult';
+import { dbFaktor, laenge, versetzt, zufallAus, type Zufall } from '../klang/schicht';
 import { stimmeRezept } from '../klang/stimme';
-import { KLANG_DB } from './klang/aussteuerung';
+import { ECHT_DB, KLANG_DB } from './klang/aussteuerung';
+import { echtesRezept, greifer, type Nimm } from './klang/echt';
+import { landestaerke } from './klang/bildklang';
 import { JagdMusik, Stufenwahl, type Musikstufe, type Wechsel } from './klang/musik';
 import { KLAENGE, type Klangname } from './klang/rezepte';
 import { AUSGLEICH_DB, baueWeg, hatRichtung, ladeOhrmuschel, lageZu, naeheFaktor, OHR_MITTE, reichFaktor, type Ohr, type Ort, type Richtungsweg } from './klang/richtung';
-import { GEISTERT, klaengeZu, STIMME_ZU, type JagdEreignis, type Rolle } from './klang/zuordnung';
+import { ebenSabotiert, GEISTERT, klaengeZu, STIMME_ZU, type JagdEreignis, type Rolle, type SpielArt } from './klang/zuordnung';
 
 export type { Klangname } from './klang/rezepte';
 export type { Ohr, Ort } from './klang/richtung';
@@ -52,6 +55,9 @@ export interface JagdLage {
 /** Was der Klang aus der Sicht braucht. Eine ganze Sicht passt darauf. */
 export interface JagdKlangSicht {
   alien: { pflicht: Pick<PflichtSicht, 'stufe' | 'spiel'> | null };
+  /** Was die Sabotagen gerade machen; ohne die beiden ist keine im Gang. */
+  zeit?: number;
+  streiche?: readonly Pick<StreichSicht, 'nr' | 'stufe' | 'seit'>[];
 }
 
 export interface JagdKlang {
@@ -60,13 +66,24 @@ export interface JagdKlang {
   ereignis(e: JagdEreignis | Klangname, ort?: Ort): void;
   /** Ein Fuß des Alien setzt auf, `staerke` 0 bis 1; darüber landet es nach einem Satz mit beiden. Menschen hören, wo; das Alien selbst hört seine Füße nur dumpf. */
   schritt(ort: Ort, staerke: number): void;
+  /** Was die Szene im Bild sieht und kein Ereignis meldet. */
+  readonly klinge: Klangmelder;
   lage(l: JagdLage): void;
   entsorgen(): void;
 }
 
+/**
+ * Die Szene meldet einen Klang in dem Bild, in dem man ihn sieht. `ort` in Hausmetern; `staerke` 0 bis 1, für Wucht auch etwas darüber.
+ * `hoehe`: so viel höher als sonst, für Tasten und für Großes, das tiefer klingt als Kleines.
+ * Darf jedes Bild gerufen werden: Wie dicht derselbe Klang aufeinander folgen darf, steht im Rezept (`pause`).
+ */
+export type Klangmelder = (name: Klangname, ort: Punkt3, staerke?: number, hoehe?: number) => void;
+
 export interface JagdKlangWahl {
   /** Entscheidet, ob das Ende als Sieg klingt, wie das Alien spricht und was man hört, während es weg ist. Vorgabe: mensch. */
   rolle?: Rolle;
+  /** Die Tonspur mit den Aufnahmen, sobald sie da ist (klang/spur.ts). Ohne sie klingt alles gerechnet. */
+  spur?: () => Spur | null;
   /** Startwert der Klangstreuung, für Probe und Test. */
   zufall?: number;
 }
@@ -85,6 +102,9 @@ const VERLUST_ANLAUF = 0.15;
 /** So schnell (s) verstummt für das Alien das Haus, wenn es geht. */
 const TAUB_IN = 0.3;
 
+/** Mehr Wucht als das gibt kein Aufrufer einem Klang: Darüber griffe der Begrenzer. */
+const HOECHSTENS = 1.5;
+
 const klemme = (w: number): number => (Number.isFinite(w) ? Math.min(1, Math.max(0, w)) : 0);
 
 export function klangJagd(pult: Pult, wahl: JagdKlangWahl = {}): JagdKlang {
@@ -102,6 +122,8 @@ export class Jagdklang implements JagdKlang {
   private readonly musik: JagdMusik;
   private readonly rolle: Rolle;
   private readonly zufall: Zufall;
+  private readonly spur: () => Spur | null;
+  private readonly nimm: Nimm;
   private readonly wahl = new Stufenwahl();
   /** Ein Kontext zum Aufnehmen hat keine laufende Uhr; dort treibt `lage()` oder `takt()` die Musik. */
   private readonly aufnahme: boolean;
@@ -110,6 +132,7 @@ export class Jagdklang implements JagdKlang {
   private wege: { weg: Richtungsweg; lauf: Lauf }[] = [];
   private zuletzt = new Map<Klangname, number>();
   private pflicht: JagdKlangSicht['alien']['pflicht'] = null;
+  private sabotiert: SpielArt | null = null;
   /** Laufende Klänge aus dem Haus, also alle ohne `imHaus`. */
   private arena = new Set<Lauf>();
   private anlaufBis = -Infinity;
@@ -120,6 +143,8 @@ export class Jagdklang implements JagdKlang {
     const k = pult.ktx;
     this.rolle = wahl.rolle ?? 'mensch';
     this.zufall = zufallAus(wahl.zufall ?? Math.floor(Math.random() * 2 ** 31));
+    this.spur = wahl.spur ?? ((): null => null);
+    this.nimm = greifer(this.zufall);
     this.aufnahme = 'startRendering' in k;
     this.rest = k.createGain();
     this.vorn = k.createGain();
@@ -136,6 +161,7 @@ export class Jagdklang implements JagdKlang {
     if (this.zu) return;
     const vorher = this.taub;
     this.pflicht = s.alien.pflicht;
+    this.sabotiert = ebenSabotiert(s);
     if (!this.taub || vorher) return;
     const { arena } = this;
     this.pult.beende((l) => arena.has(l) || l.gruppe === 'stimme', this.pult.ktx.currentTime, TAUB_IN);
@@ -151,7 +177,7 @@ export class Jagdklang implements JagdKlang {
     // Auch bei stummen Tönen: Die Musik hat ihren eigenen Regler und soll trotzdem enden.
     if (e.art === 'ende') { this.vorbei = true; this.musik.halt(); }
     const wo = 'x' in e ? { x: e.x, y: 'y' in e ? e.y : 0, z: e.z } : ort;
-    for (const name of klaengeZu(e, { rolle: this.rolle })) this.spiele(name, wo, e.art === 'griffAnlauf' ? e.dauer : undefined);
+    for (const name of klaengeZu(e, { rolle: this.rolle, sabotiert: this.sabotiert })) this.spiele(name, wo, e.art === 'griffAnlauf' ? e.dauer : undefined, e.art === 'landung' ? landestaerke(e.hoehe) : 1);
     const laut = STIMME_ZU[e.art];
     if (laut) this.sprich(laut);
   }
@@ -161,6 +187,11 @@ export class Jagdklang implements JagdKlang {
     const name = staerke >= GEISTERT ? 'alien_geist' : this.rolle === 'alien' ? 'alien_schritt_selbst' : 'alien_schritt';
     this.spiele(name, ort, undefined, klemme(staerke));
   }
+
+  readonly klinge: Klangmelder = (name, ort, staerke = 1, hoehe = 1) => {
+    if (this.zu || !Object.hasOwn(KLAENGE, name) || !Number.isFinite(staerke) || !(hoehe > 0 && hoehe < Infinity)) return;
+    this.spiele(name, ort, undefined, Math.min(HOECHSTENS, Math.max(0, staerke)), hoehe);
+  };
 
   lage(l: JagdLage): void {
     if (this.zu) return;
@@ -215,7 +246,7 @@ export class Jagdklang implements JagdKlang {
     return sonst === 'endspurt' ? sonst : 'ruhig';
   }
 
-  private spiele(name: Klangname, ort?: Ort, dauer?: number, staerke = 1): void {
+  private spiele(name: Klangname, ort?: Ort, dauer?: number, staerke = 1, hoehe = 1): void {
     if (this.schlaeft() || holeEinstellungen().sounds === 0) return;
     const klang = KLAENGE[name];
     if (this.taub && !klang.imHaus) return;
@@ -223,9 +254,11 @@ export class Jagdklang implements JagdKlang {
     const t = k.currentTime;
     if (t - (this.zuletzt.get(name) ?? -Infinity) < klang.pause) return;
     const anlauf = name === 'griff_anlauf';
-    const rezept = klang.baue(this.zufall, Number.isFinite(dauer) ? dauer : undefined);
+    // Beide Fassungen sind gleich laut und sitzen auf demselben Bild; welche klingt, hängt nur daran, ob die Tonspur schon da ist.
+    const spur = this.spur(), echt = spur && echtesRezept(name);
+    const rezept = versetzt(echt ? echt(this.zufall, this.nimm) : klang.baue(this.zufall, Number.isFinite(dauer) ? dauer : undefined), hoehe);
 
-    let laut = staerke * dbFaktor(KLANG_DB[name] ?? 0);
+    let laut = staerke * dbFaktor((echt ? ECHT_DB : KLANG_DB)[name] ?? 0);
     if (laut === 0) return;
     const bus = anlauf ? this.vorn : this.rest;
     let weg: Richtungsweg | null = null;
@@ -239,7 +272,7 @@ export class Jagdklang implements JagdKlang {
         weg = baueWeg(k, l, bus);
       }
     }
-    const lauf = this.pult.spiele(rezept, { gruppe: 'ereignis', ziel: weg?.eingang ?? bus, um: t, laut, wichtig: klang.wichtig });
+    const lauf = this.pult.spiele(rezept, { gruppe: 'ereignis', ziel: weg?.eingang ?? bus, um: t, laut, wichtig: klang.wichtig, spur });
     if (!lauf) { weg?.trenne(); return; }
     if (weg) this.wege.push({ weg, lauf });
     if (!klang.imHaus) this.arena.add(lauf);

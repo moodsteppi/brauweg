@@ -16,7 +16,10 @@ import type { Haus } from './formen';
 export type Loseart = 'steht' | 'haengt' | 'schirm' | 'lehnt';
 /** `ort`: worum es kippt oder pendelt. `dreh`: wohin die Vorderseite zeigt. `weit`: halbe Breite, `hoch`: wie weit es von `ort` aus reicht; Hängendes nach unten, und negativ, wenn es
  * wie ein Teller auf dem Brett darüber steht. */
-export interface Los { art: Loseart; ort: Punkt3; dreh?: number; weit: number; hoch: number; /** Steht es und ist eckig: halbe Tiefe. Ohne ist es rund. */ tief?: number; /** So weit ragt es höchstens zur Seite, wenn das mehr ist als `weit`. */ ragt?: number }
+export interface Los { art: Loseart; ort: Punkt3; dreh?: number; weit: number; hoch: number; /** Steht es und ist eckig: halbe Tiefe. Ohne ist es rund. */ tief?: number; /** So weit ragt es höchstens zur Seite, wenn das mehr ist als `weit`. */ ragt?: number;
+  /** Glas, Blech oder Porzellan: Wackelt es, hört man das. */ klirrt?: boolean }
+/** Was bei einem Beben am lautesten klirrt: wo, wie stark (1 wie die Faust daneben), und nach so vielen Sekunden ist das Beben dort. */
+export interface Geklirr { ort: Punkt3; kraft: number; nach: number }
 
 const LOSE = new WeakMap<Bone, Los & { traeger: Bone }>();
 /** Baut, was klappern kann. Es macht alles mit, was `traeger` tut: Der staucht es für das Alien oder nimmt es ganz weg. */
@@ -83,12 +86,15 @@ export class Klapperzeug {
   constructor(h: Haus, private readonly sanft = false) {
     this.liste = Object.values(h).flatMap(({ k }) => k.gelenke.flatMap((bone) => { const los = LOSE.get(bone); return los ? [{ ...los, bone, stoesse: [] }] : []; }));
   }
-  /** Bei `ort` kracht es, und bis `weit` Meter ringsum spürt man es. */
-  bebe(ort: Punkt, weit: number, kraft: number): void {
+  /** Bei `ort` kracht es, und bis `weit` Meter ringsum spürt man es. Liefert, was davon am lautesten klirrt. */
+  bebe(ort: Punkt, weit: number, kraft: number): Geklirr | null {
+    let lautestes: Geklirr | null = null;
     for (const s of this.liste) {
-      const dx = s.ort.x - ort.x, dz = s.ort.z - ort.z, d = Math.hypot(dx, dz), nah = kraft * (1 - (d / weit) ** 2) * (this.sanft ? 0.3 : 1);
+      const dx = s.ort.x - ort.x, dz = s.ort.z - ort.z, d = Math.hypot(dx, dz), stark = kraft * (1 - (d / weit) ** 2), nah = stark * (this.sanft ? 0.3 : 1);
+      if (s.klirrt && stark > (lautestes?.kraft ?? 0)) lautestes = { ort: s.ort, kraft: stark, nach: d / BEBENTEMPO };
       if (d < weit && nah > 0.03 && s.stoesse.length < STOESSE) s.stoesse.push({ t: -d / BEBENTEMPO, kraft: nah, w: Math.atan2(dx, dz) });
     }
+    return lautestes;
   }
   neu(): void { for (const s of this.liste) s.stoesse = []; this.folge(); }
   *bereiche(): Generator<readonly [Bone, Saeule]> { for (const { bone, art, ort: { x, y, z }, weit, hoch, ragt = weit } of this.liste) yield [bone, { x, z, weit: ragt + 0.2 * Math.abs(hoch) + 0.3, oben: y + 0.8 + (art === 'haengt' ? Math.max(0, -hoch) : hoch) }]; }

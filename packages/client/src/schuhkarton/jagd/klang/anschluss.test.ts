@@ -4,15 +4,16 @@ import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import type { EreignisInhalt, EreignisSicht, Rolle, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const klaenge = vi.hoisted(() => ({ gebaut: [] as { rolle: string; sicht: ReturnType<typeof vi.fn>; ereignis: ReturnType<typeof vi.fn>; schritt: ReturnType<typeof vi.fn>; lage: ReturnType<typeof vi.fn>; entsorgen: ReturnType<typeof vi.fn> }[] }));
+const klaenge = vi.hoisted(() => ({ gebaut: [] as { rolle: string; sicht: ReturnType<typeof vi.fn>; ereignis: ReturnType<typeof vi.fn>; schritt: ReturnType<typeof vi.fn>; klinge: ReturnType<typeof vi.fn>; lage: ReturnType<typeof vi.fn>; entsorgen: ReturnType<typeof vi.fn> }[] }));
 vi.mock('../klang', () => ({
   klangJagd: (_p: unknown, wahl: { rolle: string }) => {
-    const k = { rolle: wahl.rolle, sicht: vi.fn(), ereignis: vi.fn(), schritt: vi.fn(), lage: vi.fn(), entsorgen: vi.fn() };
+    const k = { rolle: wahl.rolle, sicht: vi.fn(), ereignis: vi.fn(), schritt: vi.fn(), klinge: vi.fn(), lage: vi.fn(), entsorgen: vi.fn() };
     klaenge.gebaut.push(k);
     return k;
   },
 }));
 import { dauerklaenge, lageAus, ohrAus, ortZu, verbindeJagdKlang } from './anschluss';
+import type { Klangmelder } from '../klang';
 
 const runde = (): Runde => new Runde({ startwert: 3, sitze: [{ rolle: 'alien', name: 'A', bot: false }, { rolle: 'mensch', name: 'M', bot: false }, { rolle: 'mensch', name: 'N', bot: false }] });
 const sicht = (rolle: Rolle = 'mensch', f: (s: Sicht) => void = () => {}): Sicht => {
@@ -103,6 +104,38 @@ describe('Anschluss', () => {
     expect(melde).toBeNull(); expect(tritt).toBeNull(); expect(anPult).toBeNull();
     expect(geraet.entsorgen).toHaveBeenCalledOnce();
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('lässt klingen, wenn es zu sehen ist: Der fremde Schlag wartet auf das Bild, der eigene Sprung und die Warnung nicht', () => {
+    let bild: ((zeit: number) => void) | null = null, klinge: Klangmelder | null = null;
+    const mitBild = {
+      ...netz, beiBild: (f: NonNullable<typeof bild>) => { bild = f; return () => { bild = null; }; },
+      beiKlang: (f: NonNullable<typeof klinge>) => { klinge = f; return () => { klinge = null; }; },
+    };
+    ablauf.sicht = sicht('mensch', (s) => { s.zeit = 1; });
+    const weg = verbindeJagdKlang(mitBild, 'mensch', { geraet });
+    anPult!({} as never);
+    const k = klaenge.gebaut[0]!, gerufen = (): string[] => k.ereignis.mock.calls.map(([e]) => (e as EreignisSicht).art);
+    const ort = { x: 1, y: 0, z: 1 }, ich = ablauf.sicht.ich.mensch!;
+    melde!(mit({ art: 'schlag', dinge: [], ...ort }));
+    melde!(mit({ art: 'schlagAnlauf', dauer: 0.5, ...ort }));
+    melde!(mit({ art: 'sprung', mensch: ich, ...ort }));
+    expect(gerufen()).toEqual(['schlagAnlauf', 'sprung']);
+    bild!(0.98); expect(gerufen()).toHaveLength(2);
+    bild!(1.01); expect(gerufen().at(-1)).toBe('schlag');
+    bild!(1.02); expect(gerufen()).toHaveLength(3);
+    // Kein Bild mehr, weil das Fenster verdeckt ist: Nach einer halben Sekunde klingt es trotzdem.
+    melde!(mit({ art: 'dingHin', ding: 0, ...ort }));
+    ablauf.sicht = { ...ablauf.sicht, zeit: 1.4 }; vi.advanceTimersByTime(60); expect(gerufen()).toHaveLength(3);
+    ablauf.sicht = { ...ablauf.sicht, zeit: 1.6 }; vi.advanceTimersByTime(60); expect(gerufen().at(-1)).toBe('dingHin');
+    klinge!('domino_kippt', ort, 0.7);
+    expect(k.klinge).toHaveBeenCalledExactlyOnceWith('domino_kippt', ort, 0.7);
+    // Zum Aufkommen gehört der Boden, auf dem jemand aufkommt, und je tiefer der Fall, desto mehr davon.
+    const kueche = { x: STATIONEN.rohr.x, y: 0, z: STATIONEN.rohr.z };
+    k.klinge.mockClear(); melde!(mit({ art: 'landung', mensch: ich, hoehe: 1, ...kueche }));
+    expect(k.klinge).toHaveBeenCalledExactlyOnceWith('schritt_stein', expect.objectContaining(kueche), 0.95);
+    weg();
+    expect([bild, klinge]).toEqual([null, null]);
   });
 
   it('nach dem Ende keine Musik mehr, und die nächste Runde beginnt mit einem neuen Klang', () => {

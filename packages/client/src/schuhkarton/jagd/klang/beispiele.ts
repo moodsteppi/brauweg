@@ -4,8 +4,7 @@
  * Die Tafel ist nach dem Typ des Kerns gebaut: Kommt dort ein Ereignis oder ein Feld dazu, fehlt es hier und die
  * Typprüfung bricht. So prüfen die Tests immer die Form, die der Server wirklich schickt.
  */
-import { AUSGAENGE, DINGE, DINGMASS, DURCHGAENGE, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { KRACHMACHER } from '@brauweg/schuhkarton-kern/jagd/krach';
+import { AUSGAENGE, DINGE, DINGMASS, DURCHGAENGE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import type { EreignisInhalt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { ALIEN, SCHLAG, SPIELE } from '@brauweg/schuhkarton-kern/jagd/werte';
 
@@ -39,9 +38,9 @@ const BEISPIELE: { readonly [A in EreignisInhalt['art']]: readonly Extract<Ereig
   horchen: [{ art: 'horchen', ...o }],
   echo: [{ art: 'echo', mensch: 0, unten: false, ...o }, { art: 'echo', mensch: 0, unten: true, ...o }],
   scheppern: [{ art: 'scheppern' }],
-  krach: KRACHMACHER.filter((k, i) => KRACHMACHER.findIndex((x) => x.art === k.art) === i).map(({ nr }) => ({ art: 'krach', stelle: nr, mensch: 0, ...o })),
+  krach: [{ art: 'krach', stelle: 0, mensch: 0, ...o }],
   laerm: [{ art: 'laerm', richtung: 3 }],
-  streich: STREICHE.map(({ nr }) => ({ art: 'streich', stelle: nr, mensch: 0, ...o })),
+  streich: [{ art: 'streich', stelle: 0, mensch: 0, ...o }],
   ausbruch: [{ art: 'ausbruch', mensch: 0, durchgang: AUSGAENGE[0]!.nr, ...o }],
   entkommen: [{ art: 'entkommen', mensch: 0, tor: 1 }],
   schlagAnlauf: [{ art: 'schlagAnlauf', dauer: SCHLAG.anlauf, ...o }],

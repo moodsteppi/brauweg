@@ -501,7 +501,12 @@ packages/client/src/schuhkarton
   jagd/oberflaeche/Laermbogen.tsx   der leuchtende Rand, wenn es gekracht hat
   jagd/oberflaeche/Auswege.tsx, Horchwarnung.tsx   die Pfeile zu den Ausgängen und zu dem, was kaputt ist; „Stehen bleiben!“, gerechnet in horchwarnung.ts
   jagd/knackspiel/                die zehn Knackspiele als Karte über dem Bild
-  jagd/minispiele/  jagd/modelle/  jagd/klang/  jagd/proben/
+  jagd/klang/rezepte.ts           jeder Klang der Fangjagd: Name, Stufe, Reichweite und die gerechnete Fassung; schritte.ts, bildklaenge.ts, krachklaenge.ts und filmklaenge.ts gehören dazu
+  jagd/klang/echt.ts, spur.ts, aufnahmen.ts   welche Klänge aus echten Aufnahmen kommen, das Laden der Tonspur, was wo darin liegt (erzeugt)
+  jagd/klang/untergrund.ts, bildklang.ts, bildtakt.ts   worauf jemand steht; was das Bild klingen lässt; was auf das Bild wartet
+  jagd/klang/krachklang.ts        jeder Aufschlag der Krachmacher und das Geklirr bei einem Beben
+  modelle/mensch/tritte.ts        wann ein Fuß aufsetzt und eine Hand zugreift
+  jagd/minispiele/  jagd/modelle/  jagd/proben/
 ```
 
 Der Server nimmt den Kern aus `dist`, der Client aus der **Quelle** (Alias in `vite.config.ts`, `vitest.config.ts` und
@@ -653,7 +658,7 @@ es wird keine Modelldatei geladen.
 
 - **Etwas Loses bauen:** `lose(k, traeger, …)` aus `klappern.ts` statt `k.an(traeger, …)`. Es bekommt ein eigenes Gelenk, wird mit seinem Träger für das Alien gestaucht oder weggelassen und klappert von selbst mit. Jedes Gelenk
   kostet je Bild zwei Matrizen; im ganzen Haus sind es rund 630 (niedrige Güte 585), höchstens 179 in einem Zimmer. Eine feste Obergrenze gibt es nicht, three.js legt sie in eine Textur.
-- **`AUFPRALL`** (`krachbewegung.ts`) nennt je Krachmacher, wann etwas aufschlägt, in Sekunden seit dem Tritt, und wie kräftig (0 bis 1). Bild und Liste rechnen aus denselben Zahlen: Wer Töne daraufsetzt, liest sie von dort.
+- **`AUFPRALL`** (`krachbewegung.ts`) nennt je Krachmacher, wann etwas aufschlägt, in Sekunden seit dem Tritt, und wie kräftig (0 bis 1). Bild und Liste rechnen aus denselben Zahlen, und `klang/krachklang.ts` setzt die Töne darauf: Wer eine Szene ändert, ändert damit auch, wann es klingt.
 - **Das Licht des Alien** rechnet der Freiblick mit derselben Regel wie der Server, auch den Schatten hinter hohen Möbeln (`freiDeckung`): Wo es dunkel ist, wird niemand gezeigt. Der Kleiderschrank ist
   für das Alien auf 0,9 m zusammengedrückt wie die Mauern (`NIEDRIG` in `modelle/formen.ts`) und wirft innen keinen Schatten.
 - **Unter dem Boden** (`jagd/modelle/tunnelbau.ts`) sieht man nur das eigene Netz, aufgeschnitten wie in einem Ameisenkasten; Haus und Garten werden so lange nicht
@@ -669,6 +674,54 @@ ersten Auftauchen stockt, zeichnet `waermeVor()` in `jagd/szene.ts` alles einmal
 Ziel am Handy: höchstens 60 Zeichenaufrufe und 120.000 Dreiecke im ganzen Bild. Schafft ein Gerät die Bilder nicht, schaltet
 die Szene von selbst auf `niedrig` (ohne Schattenkarte); ein Handy beginnt dort. `?guete=hoch|niedrig` legt es fest.
 
+## Klang
+
+**Was es in echt gibt, klingt aus echten Aufnahmen; was nur das Spiel kennt, bleibt gerechnet.** Alle Aufnahmen liegen in EINER Datei, der Tonspur
+(`public/klang/fangjagd/aufnahmen.mp3`, rund 694 kB, 48 kbit/s mono: kleiner als sonst üblich, weil es kurze Geräusche sind). Woraus jedes Stück gemischt ist, steht in
+[schuhkarton/klang-herkunft.md](schuhkarton/klang-herkunft.md); alles ist CC0.
+
+- **Nie Stille, nie ein Fehler.** Die Spur lädt mit der Szene, das Spiel wartet nicht darauf. Solange sie fehlt (offline, langsames Netz, kaputte Datei), spielt dasselbe Ereignis seine
+  gerechnete Fassung aus `rezepte.ts`. Beide sind gleich laut ausgesteuert. Deshalb braucht **jeder** Klang ein gerechnetes Rezept, auch wenn er in `echt.ts` steht.
+- **Nie zweimal dasselbe hintereinander.** Was oft klingt, hat mehrere Fassungen; `greifer()` nimmt nie die vorige und dreht Tempo und Höhe ein wenig.
+- **Die Warnung gehört der Hand.** Langes Ansteigen hat nur `griff_anlauf`. `laser_laedt` darf es auch, ist aber leiser und klar elektrisch.
+
+| Klänge | Woher |
+| --- | --- |
+| Schritte auf Holz, Teppich, Fliesen, Schnee, Wasser, Gras, Erde (hallt), Blech (dröhnt), Pappe, Polster (`schritt_*`) | Aufnahme |
+| `sprung`, `landung`, `aufprall`, `klettern`, `klettern_holz`, `klettern_stoff`, `versteck_*`, `zappeln`, `bekleckst` | Aufnahme |
+| Wege: `dielen`, `klappe`, `gitter`, `broeckeln`, `seil`, `rohr_rutscht`, `rolle_rutscht`, `pappe_schlupf`, `tuer_auf`, `tuer_zu`, `zugenagelt` | Aufnahme |
+| Schloss: `nesteln`, `knack_gut`, `knack_fehler` | Aufnahme |
+| Krachmacher (`krachklaenge.ts`): `ente_quietscht`, `diele_knarrt`, `diele_klappt`, `gloeckchen`, `folie_knallt`, `kruemel_knirschen`, `dose_scheppert`, `dosen_rollen`, `murmel_klickt`, `murmeln_rollen`; dazu `scheppern` | Aufnahme, jede nur ein Aufschlag |
+| `klirren`: Geschirr und Bilderrahmen, wo der Boden bebt | Aufnahme |
+| Hand und Faust: `einschlag`, `fehlgriff`, `ranken_halten`, `geworfen`, `weggeweht`, `moebel_*`, `karton_*`, `klebeband`, `holz_bricht`, `pappe_reisst`, `tasse_zerspringt`, `stoff_platzt`, `blech_beult` | Aufnahme |
+| Das Alien: `alien_schritt`, `alien_schritt_selbst`, `alien_da` | Aufnahme |
+| Pannen `panne_*` außer `panne_socken`, und `kessel_pfeift` | Aufnahme |
+| Filme (`filmklaenge.ts`): Laser, Rohr, Domino, Teller, Aufziehauto, Strom, Einmachglas (`glas_rein`, `deckel_schraubt`, `glas_klopft`) | Aufnahme |
+| `horchen` (Handfläche und Beben echt, der fallende Ton der Welle gerechnet), `riegel`, `ausgang_offen`, `gegriffen`, `entwischt` (dazu je ein paar Töne), `panne_socken` (Pieper des Trockners) | Mischung |
+| `griff_anlauf`, `schlag_anlauf`, `echo`, `echo_unten`, `laerm`, `schluessel`, `schluessel_alle`, `ausgang_entdeckt`, `werkzeug_blinkt`, `werkzeug_geholt`, `behoben`, `ausbruch`, `entkommen`, `endspurt`, `sieg_*`, `niederlage_*`, `unentschieden`, `spiel_*`, `alien_geht`, `alien_kommt`, `alien_geist`, Musik | gerechnet: Das sind Zeichen des Spiels |
+| `klavier_taste` | gerechnet: In den verwendeten Sammlungen ist kein Klavier |
+
+**Auf das Bild gesetzt.** Drei Wege, und jeder Klang hat genau einen:
+
+1. **Das Bild selbst ruft** (`klinge` in `jagd/szene.ts`, `beiKlang` nach außen): Füße, Griffe, Aufprall, Gartentüren, Filme. `modelle/mensch/tritte.ts` meldet einen Fuß in dem Bild, in dem er
+   aufsetzt, aus derselben Phase, die auch das Bein bewegt; so stimmt es bei jedem Tempo. Zu hören ist nur, wen dieses Gerät gerade sieht, und man selbst: Der Klang verrät nie mehr als das Bild.
+   - **Krachmacher und Geklirr** (`krachklang.ts`) laufen mit der Uhr des Hauses: Jeder Aufschlag aus `AUFPRALL` klingt in seinem Bild, die oberste Dose am lautesten, jede Taste der Matte mit ihrem eigenen Ton. Was näher
+     als 45 ms beieinander liegt, wird ein Schlag; prasselt viel zugleich, ist alles zusammen so laut wie einer allein. Klirren meldet `haus.beben()`: das Geschirr, das es am stärksten trifft, wenn das Beben dort ankommt, und so laut wie das Beben stark.
+   - **Sabotagen und Gläser** klingen über ihre Marken (`MARKEN` in `modelle/sabotage/ablauf.ts`, `glasklaenge` in `modelle/glaslage.ts`). `hoehe` macht Großes tiefer: Jeder Dominostein klingt dunkler als der vorige.
+   - Deshalb sind die Vorfälle `krach` und `streich` selbst stumm. Hat eine Sabotage etwas kaputt gemacht, bleibt bei den Menschen auch der Alarm der Panne weg (`ebenSabotiert`, bis 0,5 s nach dem Einschlag), denn den
+     Einschlag haben sie eben gehört. Das Alien bekommt ihn immer.
+2. **Ein Vorfall des Servers wartet auf das Bild** (`bildtakt.ts`): Fremdes zeigt das Bild ein Zehntel später, also klingt es auch erst dann. Der eigene Sprung und die eigene Hand warten nicht.
+3. **Warnungen und Nachrichten klingen sofort**, ohne Bild.
+
+Innerhalb eines Stücks liegt der Hauptschlag dort, wo er im Bild ist: Der Balken am Ausgang fällt nach 0,5 s, die Papprolle setzt nach 1,0 s auf, die Tasse kippt nach 0,26 s zu, die Gartentür fällt nach 0,38 s
+ins Schloss. Wer eine dieser Bewegungen ändert, ändert die Zeit in `PARTITUR` mit.
+
+**Worauf jemand tritt**, sagt allein `untergrundBei()` in `jagd/klang/untergrund.ts`, aus Räumen, Möbeln, Lachen, Schnee und Bach des Kerns. Ein neues Möbel ist aus Holz, solange es dort nicht anders steht. Ist das Rohr
+geplatzt, platscht es 4 m um den Hahn. Schleichen ist 10 dB leiser als Rennen, tiefe Landungen sind lauter.
+
+**Eine Aufnahme ändern oder ergänzen:** Rezept in `PARTITUR` in `scripts/fangjagd-klang-bauen.py`, bauen (Aufruf im Kopf der Datei; es bricht ab, wenn ein Stück später als 15 ms einsetzt oder am Handy zu viel verliert), den Namen
+in `echt.ts` eintragen, dann `aussteuern()` und beide Tafeln übernehmen.
+
 ## Messwerkzeuge
 
 | Was | Womit | Zuletzt (29.12.2026) |
@@ -677,7 +730,8 @@ die Szene von selbst auf `niedrig` (ohne Schattenkarte); ein Handy beginnt dort.
 | Wie oft und wie lange das Alien weg ist | `node packages/schuhkarton-kern/dist/test/jagd-weg-simulation.js [Runden] [gespielt\|niemand\|kosten]` | siehe „Pannen“ |
 | Siegquote, Bots gegen Bots, je Besetzung, mittlere Stärke | `node packages/schuhkarton-kern/dist/test/jagd-ausgleich-simulation.js 24 --ab 9001` | Menschen / unentschieden / Alien: allein 21 / 0 / 79 % (± 17), zu zweit 17 / 50 / 33 % (± 15), zu dritt 58 / 0 / 42 % (± 20), je 24 Runden; zu viert 42 / 29 / 29 % und zu fünft 63 / 0 / 37 % stammen noch von vor Kleiderschrank und Rohren. Zu einer ungeraden Zahl gibt es kein Unentschieden. Eingestellt wird das mit `JAGD.atem` in `jagd/bots/werte.ts`. Eine Runde dauert im Schnitt 170 bis 213 s; aus dem Schuhkarton sind die Bots im Schnitt nach 8 s |
 | Zeichenaufrufe, Dreiecke, Bilder je Sekunde | `probe.szene.messung` in der Konsole von `runde.html` | 19 bis 39 Aufrufe; 42.000 bis 106.000 Dreiecke bei `niedrig`, bis 163.000 bei `hoch` (am teuersten: als Mensch quer durchs Wohnzimmer) |
-| Lautheit der Klänge | `aussteuern()` aus `jagd/klang/probe.ts`, Aufruf steht im Kopf der Datei | Tafel in `jagd/klang/aussteuerung.ts` |
+| Lautheit der Klänge | `aussteuern()` aus `jagd/klang/probe.ts`, Aufruf steht im Kopf der Datei | Tafeln in `jagd/klang/aussteuerung.ts`: `KLANG_DB` gerechnet, `ECHT_DB` mit Aufnahmen; alle binnen 0,6 dB am Ziel |
+| Wie weit die Hand alles andere übertönt | `messeAnlauf(20, await tonspur())` ebenda; ohne Tonspur die gerechneten Klänge | 9 bis 11 dB (gerechnet 11 bis 14), im besten Terzband der ersten 100 ms nie unter 11 |
 
 Die ersten drei brauchen vorher `npm run build`. Zeiten hängen am Rechner; verglichen wird nur auf demselben.
 

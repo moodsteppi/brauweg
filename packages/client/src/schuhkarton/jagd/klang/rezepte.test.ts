@@ -2,22 +2,29 @@
  * Die Klänge der Fangjagd als Zahlen: saubere Rezepte, richtige Lautheit, Spitze unter dem Begrenzer, und nichts
  * außer der Hand steigt lange an. Wie es wirklich klingt, sagt kein Test; anhören geht mit probe.ts.
  */
-import { DINGE, DURCHGAENGE, LEITER, springtAb } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DINGE, DURCHGAENGE, LEITER, springtAb, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { KRACHMACHER } from '@brauweg/schuhkarton-kern/jagd/krach';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import { EREIGNIS_FUER, istVerborgen } from '@brauweg/schuhkarton-kern/jagd/sicht';
 import type { DingArt, KartonwegArt } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { ALIEN, DINGWERTE, DURCHGANG, SCHLAG, SPIELE, WEG } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { ALIEN, DINGWERTE, DURCHGANG, SCHLAG, SPIELE, STREICH, WEG } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { describe, expect, it } from 'vitest';
 import { instrumentRezept } from '../../klang/musik';
 import { handy, lautheit, wahreSpitze } from '../../klang/messen';
 import { STIMMEN_MUSIK } from '../../klang/pult';
 import { dbFaktor, gleichzeitig, laenge, zufallAus, type Bahn, type Rezept } from '../../klang/schicht';
+import { glasklaenge } from '../modelle/glaslage';
+import { trittAuf } from '../modelle/krachzeug';
+import { MARKEN } from '../modelle/sabotage/ablauf';
 import { VORFAELLE } from './beispiele';
+import { BILDNAMEN } from './bildklaenge';
 import { KLANG_DB, MUSIK_DB, SPITZE_HOECHSTENS, ZIEL } from './aussteuerung';
+import { noten } from './krachklang';
 import { JAGD_AB, MUSIKSTUFEN, RUHE_NACH, RUHE_UNTER, Stufenwahl, takt, TAKTE, TEMPO } from './musik';
 import { rechne } from './rechnen';
 import { ANLAUF_S, KLAENGE, KLANGNAMEN, STUFEN, WICHTIG_ANLAUF, type Klangname } from './rezepte';
-import { antwortAuf, EREIGNISARTEN, klaengeZu } from './zuordnung';
+import { UNTERGRUENDE } from './schritte';
+import { antwortAuf, ebenSabotiert, EREIGNISARTEN, klaengeZu } from './zuordnung';
 
 const SAATEN = Array.from({ length: 25 }, (_, i) => i + 1);
 const stimmenVon = (r: Rezept): number => gleichzeitig(r.map((s) => ({ von: s.ab, bis: s.ab + s.dauer })));
@@ -78,7 +85,7 @@ describe('Rezepte', () => {
   });
 
   it('Dauerklänge reihen sich ohne Lücke aneinander', () => {
-    for (const n of ['nesteln', 'zappeln', 'kessel_pfeift', 'klettern'] as const) {
+    for (const n of ['nesteln', 'zappeln', 'kessel_pfeift'] as const) {
       expect(KLAENGE[n].pause - laenge(KLAENGE[n].baue(zufallAus(1))), n).toBeLessThan(0.15);
     }
   });
@@ -141,11 +148,13 @@ describe('Zuordnung', () => {
       else expect(klaengeZu(e, u).length, name).toBeGreaterThan(0);
     }
     // Wer hier etwas ergänzt, hat entschieden, dass es still bleibt.
-    expect([...stumm].sort()).toEqual(['behoben', 'ende niemand']);
+    expect([...stumm].sort()).toEqual(['behalten', 'behoben', 'ende niemand', 'krach', 'streich']);
   });
 
   it('jeder Klang wird gebraucht: von einem Vorfall oder einem Zustand', () => {
-    const da = new Set<string>(['nesteln', 'zappeln', 'kessel_pfeift', 'klettern', 'alien_schritt', 'alien_geist', 'alien_schritt_selbst', ...FAELLE.flatMap(({ e, u }) => klaengeZu(e, u))]);
+    // Schritte, Griffe und Türen meldet die Szene (bildklang.ts), ebenso jeden Aufschlag im Film (`MARKEN`), am Einmachglas und auf den Krachmachern.
+    const film = Object.values(MARKEN).flat().flatMap((m) => m.klang ?? []), glas = Array.from({ length: 400 }, (_, i) => glasklaenge(0, i / 60, (i + 1) / 60)).flat(), krach = KRACHMACHER.flatMap((k) => noten(k.art, trittAuf(k)).map((n) => n.name));
+    const da = new Set<string>(['nesteln', 'zappeln', 'kessel_pfeift', 'alien_schritt', 'alien_geist', 'alien_schritt_selbst', ...UNTERGRUENDE.map((u) => `schritt_${u}`), ...BILDNAMEN, ...film, ...glas, ...krach, 'klirren', ...FAELLE.flatMap(({ e, u }) => klaengeZu(e, u))]);
     expect(KLANGNAMEN.filter((n) => !da.has(n))).toEqual([]);
   });
 
@@ -184,6 +193,26 @@ describe('Zuordnung', () => {
     const pannen = (rolle: 'mensch' | 'alien') => VORFAELLE.filter((e) => e.art === 'panne').flatMap((e) => klaengeZu(e, { rolle }));
     expect(new Set(pannen('mensch')).size).toBe(SPIELE.length);
     expect(pannen('alien')).toEqual(pannen('mensch'));
+  });
+
+  it('hat eine Sabotage sie ausgelöst, schweigt der Alarm bei den Menschen, denn den Einschlag hören sie im Film; das Alien hört ihn', () => {
+    for (const { nr, spiel } of STREICHE) {
+      const r = new Runde({ startwert: 3, sitze: [{ rolle: 'alien', name: 'A', bot: false }, { rolle: 'mensch', name: 'M', bot: false }] });
+      r.schritt();
+      // Der Kern selbst lässt sie zu Ende laufen und meldet die Panne.
+      r.welt.streiche.push({ nr, stufe: 'laeuft', seit: r.welt.zeit, mensch: 0 });
+      let gehoert: Record<'mensch' | 'alien', readonly string[]> | null = null;
+      for (let i = 0; i < 400 && !gehoert; i += 1) {
+        const vor = r.letztesEreignis;
+        r.schritt();
+        const s = [r.sichtFuer(1, vor), r.sichtFuer(0, vor)] as const, [m, a] = s.map((x) => x.ereignisse.find((e) => e.art === 'panne' && e.spiel === spiel));
+        if (m && a) gehoert = { mensch: klaengeZu(m, { rolle: 'mensch', sabotiert: ebenSabotiert(s[0]) }), alien: klaengeZu(a, { rolle: 'alien', sabotiert: ebenSabotiert(s[1]) }) };
+      }
+      expect(gehoert, spiel).toEqual({ mensch: [], alien: [`panne_${spiel}`] });
+    }
+    const jetzt = (nach: number, stufe: 'laeuft' | 'vorbei' = 'vorbei') => ebenSabotiert({ zeit: 50, streiche: [{ nr: 0, stufe, seit: 50 - STREICH.ablauf[0]!.trifft - nach }] });
+    // Später im Spiel geht dasselbe noch einmal von allein kaputt: Dann klingt der Alarm wieder für alle.
+    expect([jetzt(0), jetzt(0.4), jetzt(0.6), jetzt(-1, 'laeuft'), ebenSabotiert({})]).toEqual([STREICHE[0]!.spiel, STREICHE[0]!.spiel, null, null, null]);
   });
 
   it('der Faustschlag klingt nach dem, was er trifft, aber nie nach mehr als zweierlei zugleich', () => {

@@ -98,6 +98,18 @@ describe('Was klappert', () => {
     z.bebe({ x: vase.x - 20, z: vase.z }, 14, 1); z.aktualisieren(1);
     expect(lagen([bone])).toBe(still);
   });
+  it('sagt, was dabei klirrt: das Geschirr, das es am stärksten trifft, und wann das Beben dort ist; Bücher und weit Entferntes nicht', () => {
+    const { z } = haus(), nah = z.bebe({ x: vase.x - 3, z: vase.z }, 14, 1)!, buecher = MOEBEL.find((m) => m.art === 'buecher')!;
+    const d = Math.hypot(nah.ort.x - (vase.x - 3), nah.ort.z - vase.z);
+    expect(d).toBeLessThanOrEqual(3 + 1e-9);
+    expect(nah.nach).toBeCloseTo(d / BEBENTEMPO, 9);
+    expect(nah.kraft).toBeCloseTo(1 - (d / 14) ** 2, 9);
+    expect(z.bebe({ x: vase.x - 3, z: vase.z }, 14, 0.3)!.kraft).toBeCloseTo(nah.kraft * 0.3, 9);
+    // Zu hören ist es auch bei dem, der weniger Bewegung sehen will.
+    expect(haus(true).z.bebe({ x: vase.x - 3, z: vase.z }, 14, 1)!.kraft).toBeCloseTo(nah.kraft, 9);
+    expect(z.bebe(buecher, 0.1, 1)).toBeNull();
+    expect(z.bebe({ x: -200, z: 0 }, 14, 1)).toBeNull();
+  });
   it('es macht mit, was sein Träger tut, auch mitten im Wackeln', () => {
     const { h, z } = haus(), traeger = h.flur.oben, [bone] = [...z.von(new Set([traeger]))];
     traeger.matrix.makeScale(1, 0.5, 1); z.folge();

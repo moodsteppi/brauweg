@@ -9,14 +9,16 @@ vi.mock('../../klang', () => ({ holeEinstellungen: () => regler }));
 
 import { DURCHGAENGE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import type { DurchgangArt } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { Pult } from '../klang/pult';
-import { gleichzeitig, zufallAus } from '../klang/schicht';
+import { Pult, type Spur } from '../klang/pult';
+import { gleichzeitig, versetzt, zufallAus } from '../klang/schicht';
 import { Jagdklang, type JagdLage, type Ohr } from './klang';
 import { TEMPO } from './klang/musik';
 import { KLAENGE, KLANGNAMEN } from './klang/rezepte';
 import { faerbung, lageZu, OHR_MITTE, reichFaktor } from './klang/richtung';
 import { VORFAELLE } from './klang/beispiele';
 import { GEISTERT, klaengeZu, type Rolle, type SpielArt } from './klang/zuordnung';
+import { AUFNAHMEN } from './klang/aufnahmen';
+import { ECHTE } from './klang/echt';
 
 class Param {
   value = 1;
@@ -32,10 +34,10 @@ class Knoten {
   threshold = new Param(); knee = new Param(); ratio = new Param(); attack = new Param(); release = new Param();
   positionX = new Param(); positionY = new Param(); positionZ = new Param();
   type = ''; buffer: unknown = null; loop = false; curve: unknown = null; onended: unknown = null;
-  von = Infinity; bis = Infinity; getrennt = false;
+  von = Infinity; bis = Infinity; getrennt = false; ab: number | undefined; playbackRate = new Param();
   connect<T>(n: T): T { return n; }
   disconnect(): void { this.getrennt = true; }
-  start(t: number): void { this.von = t; }
+  start(t: number, ab?: number): void { this.von = t; this.ab = ab; }
   stop(t: number): void { this.bis = t; }
 }
 class Nachbau {
@@ -74,6 +76,38 @@ beforeEach(() => {
   klang = new Jagdklang(pult, { zufall: 1 });
 });
 afterEach(() => { klang.entsorgen(); vi.useRealTimers(); });
+
+describe('Tonspur', () => {
+  it('ist sie da, klingt die Aufnahme, um die Stille des Decoders verschoben; fehlt sie noch, klingt dasselbe gerechnet', () => {
+    let spur: Spur | null = null;
+    const puffer = {} as AudioBuffer, k = new Jagdklang(pult, { zufall: 1, spur: () => spur });
+    k.klinge('schritt_holz', OHR_MITTE);
+    expect(ktx.quellen.length).toBeGreaterThan(0);
+    expect(ktx.quellen.every((q) => q.buffer !== puffer)).toBe(true);
+    ktx.currentTime += 1; ktx.quellen.length = 0; spur = { puffer, versatz: 0.026 };
+    k.klinge('schritt_holz', OHR_MITTE);
+    expect(ktx.quellen).toHaveLength(1);
+    const [q] = ktx.quellen;
+    expect(q!.buffer).toBe(puffer);
+    expect(AUFNAHMEN.schritt_holz.map(([ab]) => ab + 0.026)).toContainEqual(expect.closeTo(q!.ab!, 6));
+    k.entsorgen();
+  });
+  it('höher heißt schneller abgespielt und entsprechend kürzer; gerechnet steigt der Ton, und nichts dauert länger', () => {
+    const wie = (hoehe: number, spur: Spur | null): { dauer: number; tempo: number }[] => { const k = new Jagdklang(pult, { zufall: 1, spur: () => spur }); ktx.quellen.length = 0; ktx.currentTime += 5; k.klinge('gloeckchen', OHR_MITTE, 1, hoehe); const da = ktx.quellen.map((q) => ({ dauer: q.bis - q.von, tempo: q.playbackRate.value })); k.entsorgen(); return da; };
+    const da: Spur = { puffer: {} as AudioBuffer, versatz: 0 }, [a] = wie(1, da), [b] = wie(1.5, da);
+    expect(b!.tempo / a!.tempo).toBeCloseTo(1.5, 6);
+    expect(b!.dauer / a!.dauer).toBeCloseTo(1 / 1.5, 6);
+    expect(wie(1.5, null).map((q) => q.dauer)).toEqual(wie(1, null).map((q) => expect.closeTo(q.dauer, 6)));
+    const r = KLAENGE.gloeckchen.baue(zufallAus(1));
+    expect(versetzt(r, 1.5).map((s) => s.hoehe![0]![1])).toEqual(r.map((s) => expect.closeTo(s.hoehe![0]![1] * 1.5, 6)));
+    for (const kaputt of [0, -1, NaN, Infinity]) expect(wie(kaputt, da)).toEqual([]);
+  });
+  it('kein Klang mit Aufnahme bleibt stumm', () => {
+    const k = new Jagdklang(pult, { zufall: 1, spur: () => ({ puffer: {} as AudioBuffer, versatz: 0 }) });
+    for (const name of ECHTE) { const n = ktx.quellen.length; k.klinge(name, OHR_MITTE); expect(ktx.quellen.length, name).toBeGreaterThan(n); ktx.currentTime += 5; }
+    k.entsorgen();
+  });
+});
 
 describe('Ereignisse', () => {
   it('jeder Vorfall und jeder Klangname macht Ton', () => {

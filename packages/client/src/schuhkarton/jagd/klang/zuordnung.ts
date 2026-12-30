@@ -7,9 +7,9 @@
  *
  * Still bleiben darf ein Vorfall nur mit Grund: `{ stumm: '…' }`.
  */
-import { DINGE, DURCHGAENGE } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { KRACHMACHER } from '@brauweg/schuhkarton-kern/jagd/krach';
-import type { DingArt, DurchgangArt, EreignisInhalt, KrachArt, Rolle, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { DINGE, DURCHGAENGE, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import type { DingArt, DurchgangArt, EreignisInhalt, Rolle, SpielArt, StreichSicht } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { STREICH } from '@brauweg/schuhkarton-kern/jagd/werte';
 import type { Stimmung } from '../../klang/stimme';
 import type { Klangname } from './rezepte';
 
@@ -20,7 +20,11 @@ export type JagdEreignis = EreignisInhalt;
 export type Ereignisart = EreignisInhalt['art'];
 
 /** Was zum Klang gehört, aber nicht im Ereignis steht. */
-export interface Umstand { rolle: Rolle }
+export interface Umstand {
+  rolle: Rolle;
+  /** Was eine Sabotage eben kaputt gemacht hat (`ebenSabotiert`). */
+  sabotiert?: SpielArt | null;
+}
 export interface Stumm { stumm: string }
 export type Antwort = Klangname | readonly Klangname[] | Stumm;
 type Zuordnung = { readonly [A in Ereignisart]: Antwort | ((e: Extract<EreignisInhalt, { art: A }>, u: Umstand) => Antwort) };
@@ -32,9 +36,6 @@ const ausPappe = (ding: number): boolean => PAPPE.has(DINGE[ding]?.art);
 const PANNE: Record<SpielArt, Klangname> = {
   kessel: 'panne_kessel', fliege: 'panne_fliege', suppe: 'panne_suppe', kabel: 'panne_kabel', socken: 'panne_socken',
   rohr: 'panne_rohr', teller: 'panne_teller', katze: 'panne_katze', muell: 'panne_muell', buecher: 'panne_buecher', lampe: 'panne_lampe', schalter: 'panne_schalter',
-};
-const KRACH: Record<KrachArt, Klangname> = {
-  ente: 'ente_quietscht', diele: 'diele_knarrt', glocke: 'gloeckchen', folie: 'folie_knallt', kruemel: 'kruemel_knirschen', dosen: 'dosen_fallen', klavier: 'klavier_klimpert', murmeln: 'murmeln_rollen',
 };
 /** Woraus die Dinge sind, und wie es klingt: Das erste, wenn die Faust es trifft, das zweite, wenn jemand hineinschlüpft oder heraus. */
 const STOFF: Record<DingArt, readonly [bruch: Klangname, versteck: Klangname]> = {
@@ -56,7 +57,7 @@ export const ZUORDNUNG: Zuordnung = {
   gegriffen: 'gegriffen',
   entwischt: 'entwischt',
   imKarton: (e) => (e.zugeklebt ? ['karton_rein', 'klebeband'] : 'karton_rein'),
-  behalten: 'haustier',
+  behalten: { stumm: 'Den Fall ins Einmachglas und den Deckel darauf lässt die Szene klingen.' },
   dingHoch: (e) => (ausPappe(e.ding) ? 'karton_hoch' : 'moebel_hoch'),
   dingHin: (e) => (ausPappe(e.ding) ? 'karton_hin' : 'moebel_hin'),
   dingWeg: 'weggeweht',
@@ -78,16 +79,17 @@ export const ZUORDNUNG: Zuordnung = {
   // Durch die Erde kommt keine Antwort zurück, sie grollt.
   echo: (e) => (e.unten ? 'echo_unten' : 'echo'),
   scheppern: 'scheppern',
-  krach: (e) => KRACH[KRACHMACHER[e.stelle]?.art as KrachArt],
+  krach: { stumm: 'Jeden Aufschlag lässt die Szene klingen, wenn er im Bild ist (krachklang.ts).' },
   laerm: 'laerm',
-  streich: 'streich',
+  streich: { stumm: 'Vom ersten Handgriff an klingt der Film (marken in modelle/sabotage/ablauf.ts).' },
   ausbruch: 'ausbruch',
   entkommen: 'entkommen',
   schlagAnlauf: 'schlag_anlauf',
   schlag: ({ dinge }) => ['einschlag', ...[...new Set(dinge.flatMap((nr) => (DINGE[nr] ? [STOFF[DINGE[nr].art][0]] : [])))].slice(0, BRUECHE)],
   geworfen: 'geworfen',
   geschleudert: ['weggeweht', 'geworfen'],
-  panne: (e) => PANNE[e.spiel],
+  // Wer die Sabotage hat krachen hören, braucht nicht noch einen Alarm. Das Alien schon: Es soll hin.
+  panne: (e, u) => (u.rolle === 'mensch' && u.sabotiert === e.spiel ? { stumm: 'Den Einschlag hat eben der Film hören lassen.' } : PANNE[e.spiel]),
   behoben: (e, u) => (u.rolle === 'alien' ? { stumm: 'Sein Minispiel hat im selben Augenblick schon gejubelt.' } : 'behoben'),
   alienGeht: 'alien_geht',
   alienKommt: 'alien_kommt',
@@ -102,6 +104,15 @@ export const ZUORDNUNG: Zuordnung = {
     return `${(sieger === 'alien') === (u.rolle === 'alien') ? 'sieg' : 'niederlage'}_${u.rolle}`;
   },
 };
+
+/** So lange (s) nach dem Einschlag gilt eine Panne noch als seine. */
+const EBEN = 0.5;
+/** Was hat eine Sabotage gerade eben kaputt gemacht? */
+export function ebenSabotiert({ zeit, streiche }: { zeit?: number; streiche?: readonly Pick<StreichSicht, 'nr' | 'stufe' | 'seit'>[] }): SpielArt | null {
+  if (zeit === undefined || !streiche) return null;
+  const s = streiche.find(({ nr, stufe, seit }) => stufe === 'vorbei' && zeit - seit - (STREICH.ablauf[nr]?.trifft ?? -Infinity) <= EBEN);
+  return (s && STREICHE[s.nr]?.spiel) ?? null;
+}
 
 export const EREIGNISARTEN = Object.keys(ZUORDNUNG) as readonly Ereignisart[];
 

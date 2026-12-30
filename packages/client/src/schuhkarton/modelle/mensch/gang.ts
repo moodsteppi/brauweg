@@ -39,6 +39,8 @@ export class Gang {
   flug = 0;
   /** 0 bis 1: lange Sätze statt schneller Schritte, siehe `Gangart.sprint`. */
   sprint = 0;
+  /** So viele Füße setzten in diesem Bild auf. */
+  aufgesetzt = 0;
   /** Weg am Boden in Metern. */
   weite = 0;
   boden = 0.6;
@@ -56,6 +58,7 @@ export class Gang {
 
   /** `dx`, `dz`: Weg der Figur in diesem Bild aus ihrer eigenen Sicht; `drehung`: wie weit sie sich dabei drehte. */
   schritt(art: Gangart, dx: number, dz: number, drehung: number, dt: number): void {
+    this.aufgesetzt = 0;
     if (dt <= 0) return;
     const v = Math.hypot(dx, dz) / dt, B = this.bau.bein;
     const los = this.anteil < 0.02 && v > 0.05;
@@ -100,6 +103,7 @@ export class Gang {
       if (ph < this.boden) {
         if (!f.unten) {
           f.unten = true;
+          this.aufgesetzt += 1;
           // Der Rest des Bildes nach dem Aufsetzen zählt schon als Stand.
           f.x = zielX;
           f.z = zielZ;
@@ -133,6 +137,7 @@ export class Gang {
 
   /** In Zuständen ohne Gang: ausklingen, damit der nächste Schritt wieder sauber aus dem Stand kommt. */
   ruhe(dt: number): void {
+    this.aufgesetzt = 0;
     this.anteil *= Math.exp(-16 * dt);
     this.tempo *= Math.exp(-12 * dt);
     this.sprint = 0;

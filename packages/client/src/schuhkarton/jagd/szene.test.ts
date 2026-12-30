@@ -2,7 +2,8 @@
 import type { Material, Mesh, Object3D, PerspectiveCamera, Vector2, Vector4 } from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { DINGE, INNEN, STARTPLAETZE, STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DINGE, INNEN, STARTPLAETZE, STATIONEN, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { KRACHMACHER } from '@brauweg/schuhkarton-kern/jagd/krach';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import type { AlienSicht, Punkt3, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { ALIEN, DT, lichtWeite, WEG } from '@brauweg/schuhkarton-kern/jagd/werte';
@@ -398,6 +399,36 @@ describe('Der Faustschlag im Bild', () => {
     const [nah, fern] = [Math.max(...stoesse(2)), Math.max(0, ...stoesse(20))];
     expect(nah).toBeGreaterThan(0.95);
     expect(fern).toBeLessThan(nah * 0.5);
+  });
+});
+
+describe('Klang im selben Bild', () => {
+  it('fährt das Auto in den Schalter, klappert das Geschirr mit dem Krach und nicht schon mit der Meldung des Servers', () => {
+    const gemeldet: number[] = [], s = STREICHE.find((x) => x.spiel === 'schalter')!;
+    let bilder = 0;
+    const b = buehne('mensch', (sicht) => { for (const e of sicht.ereignisse) if (e.art === 'panne' && e.spiel === s.spiel && gemeldet.length === 0) { gemeldet.push(bilder); b.alt.ereignis(e); } });
+    const v = (b.alt as unknown as { v: SzeneVorgabe }).v, { haus } = (b.alt as unknown as { vorrat: Jagdvorrat }).vorrat, kracht: number[] = [], bebt: number[] = [], klirrt: number[] = [];
+    v.beiKlang = (name) => { if (name === 'auto_kracht') kracht.push(bilder); if (name === 'klirren') klirrt.push(bilder); };
+    const { beben } = haus;
+    vi.spyOn(haus, 'beben').mockImplementation((ort, weit, kraft) => { if (Math.hypot(ort.x - STATIONEN.schalter.x, ort.z - STATIONEN.schalter.z) < 0.01) bebt.push(bilder); return beben(ort, weit, kraft); });
+    b.bild(b.alt, 2);
+    b.r.welt.streiche.push({ nr: s.nr, stufe: 'laeuft', seit: b.r.welt.zeit, mensch: 0 });
+    b.bild(b.alt, 90, 3, () => { bilder += 1; });
+    expect([gemeldet.length, kracht.length, bebt.length]).toEqual([1, 1, 1]);
+    expect(Math.abs(bebt[0]! - kracht[0]!)).toBeLessThanOrEqual(1);
+    expect(bebt[0]!).toBeGreaterThan(gemeldet[0]! + 2);
+    expect(klirrt[0]!).toBeGreaterThanOrEqual(bebt[0]!);
+  });
+  it('tritt jemand in den Dosenturm, scheppert es über die Bilder verteilt, so wie die Dosen fallen', () => {
+    const b = buehne('mensch'), rufe: { name: string; bild: number }[] = [], k = KRACHMACHER.find((x) => x.art === 'dosen')!;
+    let bilder = 0;
+    (b.alt as unknown as { v: SzeneVorgabe }).v.beiKlang = (name) => { if (name.startsWith('dose')) rufe.push({ name, bild: bilder }); };
+    b.bild(b.alt, 2);
+    b.alt.ereignis({ art: 'krach', stelle: k.nr, mensch: 0, um: 0, x: k.x + 0.2, y: 0, z: k.z });
+    expect(rufe).toEqual([]);
+    b.bild(b.alt, 90, 3, () => { bilder += 1; });
+    expect(rufe.length).toBeGreaterThan(8);
+    expect(new Set(rufe.map((r) => r.bild)).size).toBeGreaterThan(8);
   });
 });
 

@@ -16,7 +16,7 @@ import { SCHNITT, type Abteil, type Haus, type Ort } from './formen';
 import { baueGarten } from './garten';
 import { Gartentueren } from './gartentueren';
 import { baueKarton } from './karton';
-import { Klapperzeug, wenigerBewegung } from './klappern';
+import { Klapperzeug, wenigerBewegung, type Geklirr } from './klappern';
 import { Krachzeug } from './krachzeug';
 import { baueMoebel, Kaesten } from './moebelbau';
 import { auskunft, Blickwechsel, Sichtgruppe } from './raumblick';
@@ -44,8 +44,8 @@ export interface Hausmodell extends Modell {
   krater: (liste: readonly Krater[], zeit: number) => void;
   /** Ereignis `krach`: Genau dieser Krachmacher spielt seine Szene. `fuss`: Dort trat jemand darauf. */
   krach: (stelle: number, fuss?: Punkt) => void;
-  /** Bei `ort` erzittert der Boden: Was in `weit` Metern lose steht, hängt oder liegt, klappert. `kraft`: 1 wie die Faust. */
-  beben: (ort: Punkt, weit: number, kraft: number) => void;
+  /** Bei `ort` erzittert der Boden: Was in `weit` Metern lose steht, hängt oder liegt, klappert. `kraft`: 1 wie die Faust. Liefert, was dabei klirrt. */
+  beben: (ort: Punkt, weit: number, kraft: number) => Geklirr | null;
   /** Ereignis `durchgang`: Was dort aufgeklappt ist oder hängt, schwingt hinter dem her, der hindurch ist. */
   durch: (nr: number) => void;
   /** Je Bild: welche Sabotagen bereit sind, wie weit jede schon abgelaufen ist, und was gerade kaputt ist. */
@@ -148,7 +148,7 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
     krater(liste, jetzt) { risse.stelle(liste, jetzt); },
     gartentueren(auf) { tueren.setze(auf); },
     krach(stelle, fuss) { krach.macht(stelle, fuss); },
-    beben(ort, weit, kraft) { klappern.bebe(ort, weit, kraft); if (kraft > SCHRITTBEBEN) krach.bebe(ort, weit, kraft); },
+    beben(ort, weit, kraft) { if (kraft > SCHRITTBEBEN) krach.bebe(ort, weit, kraft); return klappern.bebe(ort, weit, kraft); },
     durch(nr) { wege.schwinge(nr); if (DURCHGAENGE[nr]?.art === 'leiter') klappern.bebe(DURCHGAENGE[nr]!.a, 1, 1); },
     sabotagen(alle, kaputt, dt) { sabotagen.setze(alle, kaputt, dt); },
     glaeser(raus, sofort) { glaeser.setze(raus, sofort); },

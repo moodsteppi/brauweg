@@ -185,7 +185,7 @@ const MOEBELBAU: Partial<Record<MoebelArt, (k: Bastler, m: Moebel, ecken: number
 /** Ein Gelenk, das ein zu hohes Möbel für das Alien auf diesen Anteil zusammendrückt. `schattenlos`: Es wirft keinen Schatten, sonst wäre es im Kleiderschrank dunkel. */
 export interface Presse { bone: Bone; anteil: number; schattenlos: boolean }
 /** Was nicht schwer genug ist, um stehen zu bleiben, wenn die Faust daneben einschlägt. */
-const KIPPELT: ReadonlySet<MoebelArt> = new Set<MoebelArt>(['topf', 'kessel', 'schale', 'leuchte', 'vase', 'schneekugel', 'buecher', 'knopfturm', 'garnrolle', 'korken', 'wuerfel', 'schachtelstapel']);
+const KIPPELT: ReadonlySet<MoebelArt> = new Set<MoebelArt>(['topf', 'kessel', 'schale', 'leuchte', 'vase', 'schneekugel', 'buecher', 'knopfturm', 'garnrolle', 'korken', 'wuerfel', 'schachtelstapel']), KLIRRT: ReadonlySet<MoebelArt> = new Set<MoebelArt>(['topf', 'kessel', 'schale', 'leuchte', 'vase', 'schneekugel']);
 export function baueMoebel(h: Haus, ecken: number): Presse[] {
   const pressen: Presse[] = [], je = new Map<string, Bone>();
   MOEBEL.forEach((m, nr) => {
@@ -195,7 +195,7 @@ export function baueMoebel(h: Haus, ecken: number): Presse[] {
     const art = `${fest.name}-${m.y}${schattenlos ? '-schrank' : ''}`;
     if (anteil < 1 && !je.has(art)) { const bone = k.gelenk(`presse-${art}`); je.set(art, bone); pressen.push({ bone, anteil, schattenlos }); }
     const traeger = anteil < 1 ? je.get(art)! : fest, bau = (): void => k.bei(lage(m.x, fuss, m.z), () => (riese ? riese(k, hier, ecken, oben) : MOEBELBAU[m.art]!(k, hier, ecken, nr)));
-    if (KIPPELT.has(m.art)) lose(k, traeger, { art: 'steht', ort: { x: m.x, y: fuss, z: m.z }, ...(m.rund ? { weit: m.b * 0.46 } : { weit: m.b / 2, tief: m.t / 2 }), hoch: hier.y, ragt: Math.hypot(m.b, m.t) / 2 }, bau); else k.an(traeger, bau);
+    if (KIPPELT.has(m.art)) lose(k, traeger, { art: 'steht', ort: { x: m.x, y: fuss, z: m.z }, ...(m.rund ? { weit: m.b * 0.46 } : { weit: m.b / 2, tief: m.t / 2 }), hoch: hier.y, ragt: Math.hypot(m.b, m.t) / 2, klirrt: KLIRRT.has(m.art) }, bau); else k.an(traeger, bau);
   });
   schrankinneres(h);
   return pressen;

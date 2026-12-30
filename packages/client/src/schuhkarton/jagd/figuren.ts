@@ -3,11 +3,12 @@ import { Group } from 'three';
 
 import { flaecheUnter } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { verteileSkins } from '@brauweg/schuhkarton-kern/jagd/skins';
-import type { Flaeche, MenschId, MenschSicht, MenschZustand, Punkt, Schlupf, Sitz } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { Flaeche, MenschId, MenschSicht, MenschZustand, Punkt, Punkt3, Schlupf, Sitz } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { KANTE, SCHLAG } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { bildhoehe, ebeneVon, type Ebene } from './ebene';
 import type { MenschZustandsname } from '../modelle/mensch';
+import type { Tritt } from '../modelle/mensch/tritte';
 import type { Menschfigur } from './modelle/auswahl';
 import { GLAS, glaslage, GLASPLATZ, GLASZEITEN } from './modelle/glaslage';
 import { hub, schlupfhaltung, weiseVon } from './schlupf';
@@ -55,9 +56,19 @@ export class Figuren {
   readonly flecken: [number, number, number, number][] = [];
   private readonly liste = new Map<MenschId, Figur>();
 
-  /** `modelle`: je Skin eines. `beiSchlupf`: Eben beginnt jemand, in dieses Versteck zu schlüpfen oder heraus. Das Versteck soll sich im selben Bild rühren. */
-  constructor(private readonly modelle: ReadonlyMap<number, Menschfigur>, private readonly beiSchlupf?: (ding: number, raus: boolean, ort: Punkt) => void) {
-    for (const { gruppe } of modelle.values()) { gruppe.visible = false; this.gruppe.add(gruppe); }
+  /** Wo der steht, der sich gerade bewegt; `null`: Von ihm hört man nichts. */
+  private geht: Punkt3 | null = null;
+
+  /**
+   * `modelle`: je Skin eines. `beiSchlupf`: Eben beginnt jemand, in dieses Versteck zu schlüpfen oder heraus. Das Versteck soll sich im selben Bild rühren.
+   * `beiTritt`: Ein Fuß setzt auf, eine Hand greift zu; nur von denen, die auf diesem Gerät zu sehen sind.
+   */
+  constructor(private readonly modelle: ReadonlyMap<number, Menschfigur>, private readonly beiSchlupf?: (ding: number, raus: boolean, ort: Punkt) => void, beiTritt?: (t: Tritt, ort: Punkt3, bildhoehe: number) => void) {
+    for (const { gruppe, horche } of modelle.values()) {
+      gruppe.visible = false;
+      this.gruppe.add(gruppe);
+      horche((t) => { if (this.geht) beiTritt?.(t, this.geht, gruppe.position.y); });
+    }
     for (const id of [0, 1, 2, 3, 4] as const) this.liste.set(id, { modell: modelle.get(id)!, da: false, gehalten: false, geworfen: null, dreh: 0, schlupf: null, imGlas: null, skin: id });
   }
 
@@ -128,7 +139,10 @@ export class Figuren {
       const { name, tempo } = haltungAus({ zustand, tempo: l.tempo, amBoden: l.amBoden, hoch: hochVon(l), rest: l.liegt ?? SCHLAG.liegen - (f.geworfen ?? 0), schlupf: l.schlupf, sabotage: sabotage.get(id) ?? null });
       f.modell.zustand(name, tempo);
       f.modell.unangreifbar(m.blinkt);
+      // Sich selbst hört man auch, wenn die Kamera die eigene Figur gerade nicht zeigt.
+      this.geht = (gruppe.visible || id === ich) && !inHand ? { x: o.x, y: o.y, z: o.z } : null;
       f.modell.aktualisieren(dt);
+      this.geht = null;
 
       if (gruppe.visible && !inHand && l.gang === null) {
         const p = gruppe.position, y = l.amBoden || p.y < -0.5 ? p.y - hoch : flaecheUnter(p.x, p.z, p.y + 0.1, fest)?.y ?? 0;

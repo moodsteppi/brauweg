@@ -120,11 +120,16 @@ const garnrollen = (k: Bastler, lang: number, ecken: number): void => { for (con
 /** Längs z gelegt wird es gedreht. */
 const masse = (k: Krachmacher): { lang: number; tief: number; dreh: number } =>
   k.r > 0 ? { lang: 2 * k.r, tief: 2 * k.r, dreh: k.nr * 1.7 } : k.b >= k.t ? { lang: k.b, tief: k.t, dreh: 0 } : { lang: k.t, tief: k.b, dreh: R };
+/** Tritt jemand bei `fuss` darauf: wohin alles wegspringt, wo der Fuß längs steht, und wie lang es ist. Ohne `fuss` mitten hinein. */
+export function trittAuf(k: Krachmacher, fuss?: Punkt): Tritt & { lang: number } {
+  const { lang, dreh } = masse(k), dx = fuss ? fuss.x - k.x : 0, dz = fuss ? fuss.z - k.z : 0, mitten = Math.hypot(dx, dz) < 0.02;
+  return { w: mitten ? R : Math.atan2(-dx, -dz) - dreh, x: mitten ? -lang / 4 : dx * Math.cos(dreh) - dz * Math.sin(dreh), lang };
+}
 /** Bis hierhin kann etwas rollen, ohne in einem Möbel oder einer Wand zu verschwinden. */
 const platzUm = ({ x, z }: Punkt): number => Math.min(x - INNEN.x0, INNEN.x1 - x, z - INNEN.z0, INNEN.z1 - z, ...[...MAUERN, ...KARTONWAENDE, ...MOEBEL.filter((m) => fusshoehe(m) < 1)].map((m) => Math.hypot(Math.max(0, Math.abs(x - m.x) - m.b / 2), Math.max(0, Math.abs(z - m.z) - m.t / 2))));
 
 interface Stueck {
-  k: Krachmacher; dreh: number; mass: Mass; wo: Matrix4; szene: Szene; teile: Bone[]; seit: number; tritt: Tritt;
+  k: Krachmacher; mass: Mass; wo: Matrix4; szene: Szene; teile: Bone[]; seit: number; tritt: Tritt;
   /** Seit dem letzten Beben, und wie stark es hier war. */
   bebt: number; kraft: number;
   /** Noten der Klaviermatte: Jeder zweite Tritt nimmt die anderen zwei, denn sie steigen noch, wenn die Matte schon wieder klingt. */
@@ -145,7 +150,7 @@ export class Krachzeug {
       if (m.art === 'dosen') k.an(boden, () => k.bei(amBoden(m.x, 0.036, m.z), () => k.fleck(FLECK.rund, m.r + 0.12, m.r + 0.12, FARBE.loch, 0.4, 0.4)));
       // Die Schnur um die Murmeln: An ihr prallen sie ab, und bis hierhin klappert es.
       if (m.art === 'murmeln') k.an(boden, () => k.bei(amBoden(m.x, 0.04, m.z), () => k.zug(kreis(RINGWEIT, fein ? 20 : 11), '#4f86a8', 4.5, 0, true)));
-      return { k: m, dreh, mass, wo, szene: s, teile, seit: Infinity, tritt: { w: R, x: 0 }, bebt: Infinity, kraft: 0, noten };
+      return { k: m, mass, wo, szene: s, teile, seit: Infinity, tritt: { w: R, x: 0 }, bebt: Infinity, kraft: 0, noten };
     });
     for (const s of this.liste) this.stelle(s);
   }
@@ -154,8 +159,7 @@ export class Krachzeug {
   macht(nr: number, fuss?: Punkt): void {
     const s = this.liste[nr];
     if (!s) return;
-    const dx = fuss ? fuss.x - s.k.x : 0, dz = fuss ? fuss.z - s.k.z : 0, mitten = Math.hypot(dx, dz) < 0.02;
-    s.tritt = { w: mitten ? R : Math.atan2(-dx, -dz) - s.dreh, x: mitten ? -s.mass.lang / 4 : dx * Math.cos(s.dreh) - dz * Math.sin(s.dreh) };
+    s.tritt = trittAuf(s.k, fuss);
     if (this.sanft) { s.bebt = 0; s.kraft = 0.6; return; }
     s.seit = 0; s.bebt = Infinity;
     if (s.noten) { const n = s.noten, i = (n.zuletzt = 1 - n.zuletzt); n.seit[i] = 0; n.tritte[i] = s.tritt; }

@@ -10,7 +10,7 @@ import {
   PerspectiveCamera, Quaternion, Scene, Vector3, WebGLRenderer, type Material, type Object3D,
 } from 'three';
 
-import { DINGE, DINGMASS, DURCHGAENGE, festmacher, freieSicht, imKarton, imSchrank, INNEN, klemme, STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DINGE, DINGMASS, DURCHGAENGE, festmacher, freieSicht, imKarton, imSchrank, INNEN, klemme, STATIONEN, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { kartonweg } from '@brauweg/schuhkarton-kern/jagd/karton';
 import { streicheAus, vorPanne } from '@brauweg/schuhkarton-kern/jagd/tun';
 import { AUSSENWAND, drinnen, GARTENTUEREN } from '@brauweg/schuhkarton-kern/jagd/grund';
@@ -36,11 +36,13 @@ import { Figuren } from './figuren';
 import { Freiblick } from './freiblick';
 import { GEISTERRINGE, geisterwellen } from './geisterwellen';
 import { Alienkamera, ausDerFerne, hoeheUnter, Menschkamera, sprungziel, strahlAufArena, Wackeln, zeigeflaechen, type Blickfang, type Figurenlage, type Kameralage } from './kamera';
-import type { Ohr } from './klang';
+import type { Klangmelder, Ohr } from './klang';
+import { Bildklang, bodenAus } from './klang/bildklang';
+import { Krachklang } from './klang/krachklang';
 import { JAGDMODELLE } from './modelle/auswahl';
 import { SCHNITT } from './modelle/formen';
-import { glasklaenge, GLASPLATZ, type Glasklang } from './modelle/glaslage';
-import { AUTO, lichtAus, marken, zeiten, type Filmklang } from './modelle/sabotage/ablauf';
+import { glasklaenge, GLASPLATZ } from './modelle/glaslage';
+import { AUTO, lichtAus, marken, zeiten } from './modelle/sabotage/ablauf';
 import type { Sabotagelage } from './modelle/sabotage/maschinen';
 import { nimmVorrat, type Jagdvorrat } from './modelle/vorrat';
 import { baueWelle, VORWELLEN, wellenstart } from './modelle/welle';
@@ -60,10 +62,12 @@ export interface SzeneVorgabe {
   ablauf: Spielablauf;
   /** Bei jedem Schritt des Alien, sobald der Fuß aufstampft; `staerke` von 0 bis 1. */
   beiAlienschritt?: (ort: Punkt3, staerke: number) => void;
+  /** Jeder andere Klang, der am Bild hängt; `klinge` ruft ihn. */
+  beiKlang?: Klangmelder;
+  /** Einmal je Bild: Diese Uhrzeit des Servers ist gerade zu sehen. */
+  beiBild?: (zeit: number) => void;
   /** Die Kamera des Alien steht vor dem Kaputten (anflug.ts), und dort im Bild ist es (siehe `imBild`); `null`, sobald sie wieder fortfliegt. */
   beiAnkunft?: (wo: { x: number; y: number } | null) => void;
-  /** Etwas auf dem Bild macht genau jetzt ein Geräusch: wo im Haus, und wie laut (0 bis 1). Für alles, wovon der Kern nur weiß, dass es geschieht, und nicht, in welchem Bild. */
-  beiKlang?: (name: Filmklang | Glasklang, ort: Punkt3, staerke?: number) => void;
   /** Einmalig, wenn das Gerät die Güte dauerhaft nicht schafft. */
   zuLangsam?: () => void;
   /**
@@ -264,7 +268,7 @@ export class Szene {
     this.szene.add(this.himmel, this.sonne, this.sonne.target);
 
     const vorrat = (this.vorrat = abloesung?.vorrat ?? nimmVorrat(guete));
-    this.figuren = new Figuren(vorrat.menschen, (nr, raus, ort) => { vorrat.dinge.rege(nr, raus, ort); vorrat.wirkung.geraschel(ort, DINGE[nr]!.art); });
+    this.figuren = new Figuren(vorrat.menschen, (nr, raus, ort) => { vorrat.dinge.rege(nr, raus, ort); vorrat.wirkung.geraschel(ort, DINGE[nr]!.art); }, this.bildklang.tritt);
     const mensch = rolle === 'mensch';
     this.szene.add(vorrat.haus.gruppe, vorrat.dinge.gruppe, vorrat.spuren.netz, vorrat.alien.gruppe, vorrat.wirkung.gruppe, vorrat.tunnel.gruppe, vorrat.rohre.gruppe, this.welle.netz, this.figuren.gruppe);
     vorrat.haus.ansicht(rolle);
@@ -395,19 +399,27 @@ export class Szene {
     return p && { x: p.x / this.rand.width, y: p.y / this.rand.height };
   }
 
+  /** Lässt im selben Bild etwas klingen. Lässt sich einzeln weiterreichen, etwa an einen Sabotagefilm. */
+  readonly klinge: Klangmelder = (...k) => this.v.beiKlang?.(...k);
+
+  private readonly bildklang = new Bildklang(this.klinge);
+  private readonly krachklang = new Krachklang(this.klinge);
+
   /** Was einmal geschieht und in keiner Sicht als Zustand steht. */
   ereignis(e: EreignisSicht): void {
     // In einem Rohr dröhnt die Wand: Der Ring liegt auf ihrer Schnittfläche, und aus dem Boden bricht nichts.
     if (e.art === 'echo' && this.ringe) this.echos.push({ x: e.x, y: imRohr(e.y) ? SCHNITT : Math.max(0, e.y), z: e.z, seit: 0, mensch: e.mensch, unten: e.unten && !imRohr(e.y), staubt: 0 });
-    if (e.art === 'schlag' || e.art === 'dingHin') this.wartet.push(e);
-    if (e.art === 'krach') this.vorrat.haus.krach(e.stelle, e);
+    // Eine Panne von allein hat kein Bild, auf das sie warten könnte. Hat eine Sabotage sie ausgelöst, bebt es erst mit dem Einschlag.
+    const imFilm = e.art === 'panne' && STREICHE.some((s) => s.spiel === e.spiel && this.sabotageWar.has(s.nr));
+    if (e.art === 'schlag' || e.art === 'dingHin' || imFilm) this.wartet.push(e);
+    if (e.art === 'krach') { this.vorrat.haus.krach(e.stelle, e); this.krachklang.krach(e.stelle, e, this.sanft); }
     if (e.art === 'durchgang') {
       this.vorrat.haus.durch(e.durchgang);
       // An einem bloßen Loch hängt nichts, was schwingen könnte.
       if (LOECHRIG.has(DURCHGAENGE[e.durchgang]?.art)) this.vorrat.wirkung.staub(e, 0.3);
     }
     // Womit es Ärger gibt, das klappert auch.
-    if (e.art === 'panne') this.vorrat.haus.beben(STATIONEN[e.spiel], KLIRRT.panne.weit, KLIRRT.panne.kraft);
+    if (e.art === 'panne' && !imFilm) this.klappere(STATIONEN[e.spiel], KLIRRT.panne);
     if (e.art === 'fehlgriff' && e.ranken) this.vorrat.wirkung.geraschel(e, 'busch');
   }
 
@@ -535,7 +547,7 @@ export class Szene {
       const g = this.figuren.imGlas(id), ort = GLASPLATZ[id];
       if (!g) { this.glasWar.delete(id); continue; }
       for (const klang of glasklaenge(g.nummer, this.glasWar.get(id) ?? g.seit, g.seit)) {
-        this.v.beiKlang?.(klang, ort, 1);
+        this.klinge(klang, ort);
         if (klang === 'glas_rein' && id === neu.ich.mensch) this.wackeln.stoss(0.35);
       }
       this.glasWar.set(id, g.seit);
@@ -556,7 +568,7 @@ export class Szene {
       this.sabotageWar.set(nr, t);
       if (b.frisch || (vorher === undefined && t > zeiten(nr).los)) continue;
       for (const m of marken(nr, vorher ?? 0, t)) {
-        if (m.klang) this.v.beiKlang?.(m.klang, m.ort, m.staerke ?? 1);
+        if (m.klang) this.klinge(m.klang, m.ort, m.staerke, m.hoehe);
         if (m.staub) wirkung.staub({ ...m.ort, y: Math.max(0, m.ort.y - 0.3) }, m.staub, 0.42);
         if (m.teile) wirkung.spritzt(m.ort, m.teile);
         // Im Film ist man mittendrin, auch wenn die Figur am anderen Ende des Zimmers steht.
@@ -662,6 +674,7 @@ export class Szene {
     if (b.frisch) {
       if (!loestSichAuf) this.alien.neu();
       vorrat.haus.neu();
+      this.krachklang.neu();
       vorrat.wirkung.neu();
       this.wackeln.neu();
       this.echos.length = 0;
@@ -671,6 +684,7 @@ export class Szene {
     const netz = this.netzUnten(b);
     this.unten = b.frisch ? (netz === null ? 0 : 1) : Math.max(0, Math.min(1, this.unten + (netz === null ? -dt : dt) / HINUNTER));
     this.trage(b.hand ? b.neu.zeit : zeit);
+    this.v.beiBild?.(zeit);
     this.steht = Math.max(0, this.steht - dt);
     const zier = this.steht > 0 ? dt * 0.08 : dt;
     this.stelleAlien(b, dt, zier);
@@ -680,7 +694,10 @@ export class Szene {
     this.stelleSabotagen(b, zeit, dt);
     vorrat.haus.glaeser(b.bis.stand.filter((s) => s.lage === 'raus').map((s) => s.id), b.frisch);
     vorrat.haus.krater(b.bis.krater, zeit);
-    vorrat.haus.gartentueren(this.offeneTueren(b));
+    const tueren = this.offeneTueren(b);
+    vorrat.haus.gartentueren(tueren);
+    // Das Alien sieht über dem Schnitt keine Flügel; hörte es sie, verriete ihm der Klang mehr als sein Bild.
+    if (this.v.rolle === 'mensch') this.bildklang.gartentueren(tueren, b.frisch);
     vorrat.spuren.stelle(b.bis.spuren, b.bis.zeit, b.bis.sitze);
     this.stelleWelle(b, zeit);
     this.stelleMenschen(b, zier);
@@ -693,6 +710,7 @@ export class Szene {
     this.himmel.intensity = HIMMEL * hell + BLITZ.hell * this.blitz;
     this.sonne.intensity = 2 * hell;
     vorrat.haus.aktualisieren(dt);
+    this.krachklang.aktualisieren(dt);
     vorrat.dinge.aktualisieren(dt);
     vorrat.wirkung.aktualisieren(zier);
     if (this.unten > 0) vorrat.tunnel.aktualisieren(dt);
@@ -703,12 +721,12 @@ export class Szene {
     if (this.wartet.length === 0) return;
     const jetzt = this.wartet.filter((e) => e.um <= zeit);
     this.wartet = this.wartet.filter((e) => e.um > zeit);
-    const { wirkung, dinge, haus } = this.vorrat;
+    const { wirkung, dinge } = this.vorrat;
     for (const e of jetzt) {
       if (e.art === 'schlag') {
         wirkung.einschlag({ ort: e, umkreis: SCHLAG.umkreis, bruch: e.dinge.map((nr) => DINGE[nr]!.art) });
         dinge.huepfe(e, SCHLAG.umkreis);
-        haus.beben(e, KLIRRT.schlag.weit, KLIRRT.schlag.kraft);
+        this.klappere(e, KLIRRT.schlag);
         this.bebe(e, BEBEN.schlag, BEBEN.schlagSelbst);
         const nah = this.v.rolle === 'alien' ? 0.7 : ausDerFerne(this.weitWeg(e), 3, 18);
         this.blitz = this.sanft ? 0 : nah;
@@ -716,11 +734,13 @@ export class Szene {
       } else if (e.art === 'dingHin') {
         const { b, t } = DINGMASS[DINGE[e.ding]!.art], schwer = Math.min(1, (b * t) / 3);
         wirkung.staub(e, 0.4 + 0.6 * schwer);
-        haus.beben(e, KLIRRT.ding.weit, KLIRRT.ding.kraft * (0.4 + 0.6 * schwer));
+        this.klappere(e, KLIRRT.ding, 0.4 + 0.6 * schwer);
         this.bebe(e, { ...BEBEN.ding, kraft: BEBEN.ding.kraft * (0.4 + 0.6 * schwer) }, BEBEN.dingSelbst * schwer);
-      }
+      } else if (e.art === 'panne') this.klappere(STATIONEN[e.spiel], KLIRRT.panne);
     }
   }
+  /** Was dort lose steht oder hängt, klappert, und Geschirr hört man auch. */
+  private klappere(ort: Punkt, { weit, kraft }: { weit: number; kraft: number }, anteil = 1): void { this.krachklang.klirre(this.vorrat.haus.beben(ort, weit, kraft * anteil)); }
   /** Wie weit ist das von dem weg, dem man zusieht? */
   private weitWeg(ort: Punkt3): number {
     const f = this.v.ablauf.sicht?.ich.figur ?? this.lage?.ort;
@@ -735,7 +755,7 @@ export class Szene {
     this.bebe(ort, { ...BEBEN.schritt, kraft: BEBEN.schritt.kraft * (0.55 + 0.45 * staerke) }, BEBEN.schrittSelbst * staerke);
     // Seine eigenen Füße sieht es nicht; Staub aus dem Nichts verstünde niemand.
     if (this.v.rolle === 'mensch' && this.weitWeg(ort) < 24) this.vorrat.wirkung.staub(ort, Math.min(1, staerke));
-    this.vorrat.haus.beben(ort, KLIRRT.schritt.weit, KLIRRT.schritt.kraft * staerke);
+    this.klappere(ort, KLIRRT.schritt, staerke);
     this.v.beiAlienschritt?.(ort, staerke);
   }
 
@@ -784,7 +804,8 @@ export class Szene {
   }
 
   private stelleMenschen(b: Ablaufbild, dt: number): void {
-    this.figuren.stelle(b, dt, (id) => this.alien.haelt(id), this.eigeneZeigen, this.fest(b.bis), this.unten > 0.5 ? (this.imBlech ? 'rohr' : 'tunnel') : 'oben');
+    this.bildklang.boden = bodenAus(b.bis, this.fest(b.bis));
+    this.figuren.stelle(b, dt, (id) => this.alien.haelt(id), this.eigeneZeigen, this.bildklang.boden.fest, this.unten > 0.5 ? (this.imBlech ? 'rohr' : 'tunnel') : 'oben');
     this.hoereGlaeser(b);
     if (!this.flecken) return;
     const l = this.figuren.flecken;
@@ -960,7 +981,7 @@ export class Szene {
   private klopfe(ort: Punkt3, stark: boolean): void {
     this.bebe(ort, stark ? BEBEN.ding : BEBEN.klopf, stark ? BEBEN.dingSelbst : BEBEN.klopfSelbst);
     this.vorrat.wirkung.staub(ort, stark ? 0.8 : 0.2);
-    if (stark) { this.vorrat.dinge.huepfe(ort, HORCHEN.weite); this.vorrat.haus.beben(ort, KLIRRT.klopf.weit, KLIRRT.klopf.kraft); }
+    if (stark) { this.vorrat.dinge.huepfe(ort, HORCHEN.weite); this.klappere(ort, KLIRRT.klopf); }
   }
   /** Ringe über allem: wen es gehört hat, wohin es zielt und wen es gleich hätte. */
   private stelleZeichen(b: Ablaufbild, dt: number): void {

@@ -38,6 +38,9 @@ export interface Lauf {
   ausgang: GainNode;
 }
 
+/** Die geladene Tonspur. `versatz` (s): Um so viel liegt alles darin später als geplant, denn je nach Browser stellt der Decoder etwas Stille voran. */
+export interface Spur { puffer: AudioBuffer; versatz: number }
+
 export interface Spielweise {
   gruppe: Gruppe;
   ziel: AudioNode;
@@ -47,6 +50,8 @@ export interface Spielweise {
   wichtig: number;
   /** -1 links bis 1 rechts. */
   seite?: number;
+  /** Woraus Aufnahmen kommen. Ohne sie bleibt ein Rezept mit Aufnahme stumm. */
+  spur?: Spur | null;
 }
 
 export class Pult {
@@ -99,7 +104,7 @@ export class Pult {
 
   /** Spielt ein Rezept. `null`, wenn kein Platz war. */
   spiele(rezept: Rezept, wie: Spielweise): Lauf | null {
-    if (rezept.length === 0 || wie.laut <= 0) return null;
+    if (rezept.length === 0 || wie.laut <= 0 || (!wie.spur && rezept.some((s) => s.stueck))) return null;
     const jetzt = this.ktx.currentTime;
     this.aufraeumen(jetzt);
     const um = this.platz(rezept, Math.max(wie.um, jetzt), jetzt, wie);
@@ -121,7 +126,7 @@ export class Pult {
     }
     ende.connect(wie.ziel);
 
-    const stuecke = rezept.map((s) => this.baue(s, um, ausgang));
+    const stuecke = rezept.map((s) => this.baue(s, um, ausgang, wie.spur));
     const lauf: Lauf = { gruppe: wie.gruppe, wichtig: wie.wichtig, von: um, bis: um + laenge(rezept), stuecke, ausgang };
     this.laeufe.push(lauf);
     const letztes = stuecke.reduce((a, b) => (b.bis > a.bis ? b : a));
@@ -193,12 +198,18 @@ export class Pult {
 
   // -------------------------------------------------------------- Knoten bauen
 
-  private baue(s: Schicht, um: number, ziel: AudioNode): Stueck {
+  private baue(s: Schicht, um: number, ziel: AudioNode, spur?: Spur | null): Stueck {
     const k = this.ktx;
     const von = um + s.ab;
     const bis = von + s.dauer;
     let quelle: AudioScheduledSourceNode;
-    if (s.quelle === 'rauschen') {
+    if (s.quelle === 'aufnahme') {
+      const q = k.createBufferSource();
+      q.buffer = spur!.puffer;
+      q.playbackRate.value = s.tempo ?? 1;
+      q.start(von, Math.max(0, s.stueck![0] + spur!.versatz));
+      quelle = q;
+    } else if (s.quelle === 'rauschen') {
       const q = k.createBufferSource();
       q.buffer = this.rauschen;
       q.loop = true;

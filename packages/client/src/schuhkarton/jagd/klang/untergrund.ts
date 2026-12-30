@@ -1,0 +1,91 @@
+/**
+ * Worauf jemand steht und woran jemand hängt. Hier und nirgends sonst, allein aus den Karten des Kerns: Schritte, Landungen und Griffe
+ * fragen dieselbe Stelle, und wer im Haus etwas umstellt, muss hier nichts nachtragen.
+ */
+import {
+  aufFleck, DINGE, drinnen, flaecheUnter, HOCHPLATTEN, imKarton, LACHEN, MOEBEL, raumBei, SCHNEE, STATIONEN, untenDrin, type Hochplatte, type MoebelArt,
+} from '@brauweg/schuhkarton-kern/jagd/arena';
+import { GRIFFIG, HINDERNISSE, imWasser, type HindernisArt } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { imRohr } from '@brauweg/schuhkarton-kern/jagd/rohre';
+import type { DingArt, Flaeche, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
+
+import { TEPPICH } from '../modelle/formen';
+import type { Bildname } from './bildklaenge';
+import type { Untergrund } from './schritte';
+
+export interface Boden {
+  /** Alles, worauf man stehen kann, samt den Hockern, die gerade stehen. */
+  fest: readonly Flaeche[];
+  /** Das Rohr in der Küche ist geplatzt. */
+  nass: boolean;
+}
+/** So weit (m) steht dann das Wasser. */
+const PFUETZE = 4;
+/** So weit (m) darf eine Fläche über oder unter den Füßen liegen, damit sie zählt. */
+const NAH = 0.3;
+
+/** Was nicht hier steht, ist aus Holz. */
+const MOEBELGRUND: Partial<Record<MoebelArt | Hochplatte['art'], Untergrund>> = {
+  waesche: 'stoff', riesensofa: 'stoff', armlehne: 'stoff', sofalehne: 'stoff', riesenbett: 'stoff', tischtuch: 'stoff', knopfturm: 'stein',
+  schuhkartons: 'pappe', pappwand: 'pappe', buecher: 'pappe', briefe: 'pappe', schachtelstapel: 'pappe', papprolle: 'pappe',
+  kuehlschrank: 'blech', cremedose: 'blech', topf: 'blech', kessel: 'blech', lampenfuss: 'blech', lampenstange: 'blech', leuchte: 'blech',
+  riesenzeile: 'stein', vase: 'stein', schale: 'stein', schneekugel: 'stein',
+};
+const GARTENGRUND: Record<HindernisArt, Untergrund> = { hecke: 'gras', rankhecke: 'gras', kasten: 'erde', zaun: 'holz', holzstoss: 'holz', stein: 'stein', topf: 'erde', efeumauer: 'stein' };
+const DINGGRUND: Partial<Record<DingArt, Untergrund>> = { hocker: 'holz', bank: 'holz', tablett: 'holz' };
+
+export function untergrundBei(o: Punkt3, { fest, nass }: Boden): Untergrund {
+  if (imRohr(o.y)) return 'blech';
+  if (untenDrin(o.y)) return 'erde';
+  const f = flaecheUnter(o.x, o.z, o.y + NAH, fest);
+  return f && f.y > 0.05 && f.y > o.y - NAH ? aufFlaeche(f.id) : amBoden(o, nass);
+}
+
+function aufFlaeche(id: string): Untergrund {
+  const [art, nr] = id.split('-') as [string, string | undefined], i = Number(nr);
+  switch (art) {
+    case 'moebel': return MOEBELGRUND[MOEBEL[i]!.art] ?? 'holz';
+    case 'garten': return GARTENGRUND[HINDERNISSE[i]!.art];
+    case 'ding': case 'bein': return DINGGRUND[DINGE[i]!.art] ?? 'holz';
+    case 'karton': return 'pappe';
+    // Die Kästchen mit den Schlüsseln, und die Mauern selbst.
+    case 'kasten': return 'blech';
+    case 'mauer': case 'sturz': return 'stein';
+    default: return MOEBELGRUND[art as Hochplatte['art']] ?? 'holz';
+  }
+}
+
+function amBoden(o: Punkt3, nass: boolean): Untergrund {
+  if (!drinnen(o)) return imWasser(o.x, o.z) ? 'wasser' : 'gras';
+  if (imKarton(o)) return 'pappe';
+  if (SCHNEE.some((s) => aufFleck(s, o.x, o.z))) return 'schnee';
+  if (nass && Math.hypot(o.x - STATIONEN.rohr.x, o.z - STATIONEN.rohr.z) < PFUETZE) return 'wasser';
+  const lache = LACHEN.find((l) => aufFleck(l, o.x, o.z));
+  // Die dritte ist Mehl: trocken und stumpf.
+  if (lache) return lache.farbe === 3 ? 'teppich' : 'wasser';
+  switch (raumBei(o.x, o.z)) {
+    case 'schlafzimmer': return 'teppich';
+    case 'kueche': return 'stein';
+    case 'wohnzimmer': return o.x > TEPPICH.x0 && o.x < TEPPICH.x1 && o.z > TEPPICH.z0 && o.z < TEPPICH.z1 ? 'teppich' : 'holz';
+    default: return 'holz';
+  }
+}
+
+type Griff = Extract<Bildname, `klettern${string}`>;
+/** Weiter (m) reicht kein Arm. */
+const ARMLAENGE = 0.9;
+const RANKEN = HINDERNISSE.filter((h) => GRIFFIG.has(h.art));
+
+/** Woran sich jemand an dieser Stelle hochzieht: Ranken, Polster oder Holz. */
+export function griffBei(o: Punkt3): Griff {
+  let bestes: Griff = 'klettern_holz', weit = ARMLAENGE;
+  const pruefe = (f: Flaeche, griff: Griff): void => {
+    if (f.y < o.y - NAH || f.y - f.dicke > o.y + 1.5) return;
+    const d = Math.hypot(Math.max(0, Math.abs(o.x - f.x) - f.b / 2), Math.max(0, Math.abs(o.z - f.z) - f.t / 2));
+    if (d < weit) { weit = d; bestes = griff; }
+  };
+  if (untenDrin(o.y)) return bestes;
+  if (!drinnen(o)) for (const h of RANKEN) pruefe(h, h.art === 'holzstoss' ? 'klettern_holz' : 'klettern');
+  else for (const m of [...MOEBEL, ...HOCHPLATTEN]) pruefe(m, MOEBELGRUND[m.art] === 'stoff' ? 'klettern_stoff' : 'klettern_holz');
+  return bestes;
+}

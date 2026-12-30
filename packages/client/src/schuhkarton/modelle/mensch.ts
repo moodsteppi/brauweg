@@ -20,6 +20,7 @@ import { Koerper, type Guete } from './mensch/koerper';
 import { Landung } from './mensch/landung';
 import { lege, neuePose, RUHE, Uebergang } from './mensch/pose';
 import { stufe, wuerfel } from './mensch/rechnen';
+import { Tritte, type Trittmelder } from './mensch/tritte';
 import { baueWerkstoffe } from './mensch/werkstoffe';
 import { alsZustand, ZUSTAENDE, type MenschZustandsname, type Zustandsart, type Zustandsname } from './mensch/zustaende';
 
@@ -35,6 +36,8 @@ export interface Menschfigur {
   unangreifbar: (an: boolean) => void;
   /** Dicker heller Umriss, auch durch die Hand des Alien zu sehen: Diese Figur ist gemeint. */
   umrande: (an: boolean) => void;
+  /** Meldet aus `aktualisieren` jeden Fuß, der aufsetzt, und jede Hand, die zugreift. */
+  horche: (f: Trittmelder) => void;
   aktualisieren: (dt: number) => void;
   entsorgen: () => void;
 }
@@ -51,7 +54,8 @@ const BLINKTAKT = 2.5;
 export function baueMensch({ farbe, guete }: Menschauftrag): Menschfigur {
   const bau = FIGUREN[farbe], gruppe = new Group(), werkstoffe = baueWerkstoffe();
   gruppe.name = `mensch-${farbe}`;
-  const koerper = new Koerper(gruppe, bau, werkstoffe, guete), gang = new Gang(bau), uebergang = new Uebergang(), landung = new Landung();
+  const koerper = new Koerper(gruppe, bau, werkstoffe, guete), gang = new Gang(bau), uebergang = new Uebergang(), landung = new Landung(), tritte = new Tritte();
+  let melde: Trittmelder = () => undefined;
 
   const soll = neuePose(), ablage = neuePose();
   let zustand: Zustandsname = 'stehen', art: Zustandsart = ZUSTAENDE.stehen, tempo = 0;
@@ -126,11 +130,13 @@ export function baueMensch({ farbe, guete }: Menschauftrag): Menschfigur {
       uebergang.wechsle(landet ? Math.max(24, art.haerte ?? 0) : art.haerte ?? 14);
     },
     unangreifbar(an) { blinktAn = an; },
+    horche(f) { melde = f; },
     umrande(an) { werkstoffe.umrande(an); koerper.vorn(an); },
     aktualisieren(dt) {
       t += dt;
       zeit += dt;
       schritt(dt);
+      tritte.schritt(zustand, t, gruppe.position.y - beginn.y, gang, melde);
       blinke(dt);
       haltung();
       const p = uebergang.rechne(soll, dt);
