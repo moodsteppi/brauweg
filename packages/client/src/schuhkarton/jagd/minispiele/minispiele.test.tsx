@@ -13,7 +13,7 @@ import { passt as rohrPasst } from '@brauweg/schuhkarton-kern/jagd/spiele/rohr';
 import { schalterLoesung } from '@brauweg/schuhkarton-kern/jagd/spiele/schalter';
 import { wackelt } from '@brauweg/schuhkarton-kern/jagd/spiele/teller';
 import type { Aktion, PflichtSicht, PflichtStufe, SpielArt, SpielSicht, SpielZug } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { DT, SPIEL, SPIELE, STOERT, WEG } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { DT, SPIEL, SPIELE, STOERT, VON_ALLEIN, WEG } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import type { BufferGeometry, Mesh, ShaderMaterial } from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -62,6 +62,8 @@ class Tisch {
         Object.assign(alien.hand, STATIONEN[art]);
         r.handeln(0, { art: 'reparieren', spiel: art });
       }
+      // Fände sich nie eine, liefe der Test sonst ewig.
+      if (startwert > 2000) throw new Error(`Keine Runde beginnt mit ${art}`);
       if (alien.pflicht?.spiel !== art) continue;
       runden.set(merke, startwert);
       while (STUFEN.indexOf(alien.pflicht.stufe) < STUFEN.indexOf(ab)) r.schritt();
@@ -232,8 +234,8 @@ describe.each(SPIELE)('%s', (art) => {
     const balken = (): string => document.querySelector<HTMLElement>('.skm-zeit i')!.style.animationDuration;
     expect(balken()).toBe(`${WEG.hoechstens}s`);
     cleanup();
-    // Im Dunkeln beginnt keine Runde.
-    if (STOERT[art] === 'dunkel') return;
+    // Im Dunkeln beginnt keine Runde, und auch nicht mit dem, was nur Menschen anstellen.
+    if (STOERT[art] === 'dunkel' || !VON_ALLEIN.includes(art)) return;
     new Tisch(art, 'weg', 0, true);
     expect(document.querySelector('.skm-kopf')!.textContent).toContain(de['schuhkarton.minispiel.vorher']);
     expect(document.querySelector('.skm-kopf')!.textContent).not.toContain(de[`schuhkarton.minispiel.panne.${art}`]);

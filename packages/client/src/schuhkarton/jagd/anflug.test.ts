@@ -74,8 +74,8 @@ describe('Der Flug zum Kaputten', () => {
         const l = flug(von, spiel, seiten, i / n), weg = abstand(l.ort, alt.ort), nah = abstand(alt.ort, ziel);
         // Gemessen an der Entfernung zum Ziel: So weit wandert, was man ansieht.
         expect(weg / nah, `${was} Bild ${i}`).toBeLessThan(0.15);
-        // Schaut sie steil hinunter, dreht dieselbe Gier das Bild weniger.
-        expect(Math.abs(kurz(l.gier - alt.gier)) * Math.cos(l.neigung), `${was} Bild ${i}`).toBeLessThan(0.075);
+        // Schaut sie steil hinunter, dreht dieselbe Gier das Bild weniger. Zum Fernseher muss sie ganz herum.
+        expect(Math.abs(kurz(l.gier - alt.gier)) * Math.cos(l.neigung), `${was} Bild ${i}`).toBeLessThan(spiel === 'fernseher' ? 0.1 : 0.075);
         expect(Math.abs(l.neigung - alt.neigung), `${was} Bild ${i}`).toBeLessThan(0.075);
         expect(l.oeffnung / alt.oeffnung, `${was} Bild ${i}`).toBeLessThan(1.06);
         if (i <= 2 || i > n - 2) expect(weg / nah, `${was} Bild ${i}`).toBeLessThan(0.005);

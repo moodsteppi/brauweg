@@ -144,7 +144,7 @@ function alienSicht(welt: Welt, alien: boolean): AlienSicht {
 /** Was vernagelt ist, weiß das Alien, die Menschen müssen erst nachsehen. Wie weit ein Ausgang geknackt ist, sieht das Alien nur, wenn es hinsieht; welcher Weg aus dem Schuhkarton führt, immer: Die anderen hat es ja selbst zugeklebt. */
 const durchgaengeSicht = (welt: Welt, alien: boolean): DurchgangSicht[] => welt.durchgaenge.map((s) => {
   // Unter die Erde sieht es nicht: Dass jemand gräbt, zeigt sich erst, wenn draußen das Loch aufgeht.
-  const { a, hinaus } = DURCHGAENGE[s.nr]!, verborgen = alien && hinaus && s.zustand !== 'zu' && (untenDrin(a.y) ? s.zustand !== 'offen' : !siehtStelle(welt, a));
+  const { a, hinaus } = DURCHGAENGE[s.nr]!, verborgen = alien && hinaus && s.zustand !== 'zu' && (istWeg(welt) || (untenDrin(a.y) ? s.zustand !== 'offen' : !siehtStelle(welt, a)));
   if (!alien && !s.entdeckt) return { nr: s.nr, zustand: 'unbekannt', riegel: s.riegel, auf: 0, fortschritt: 0, farbe: null, drin: false };
   return verborgen
     ? { nr: s.nr, zustand: 'verriegelt', riegel: s.riegel, auf: 0, fortschritt: 0, farbe: s.farbe, drin: false }

@@ -82,7 +82,7 @@ const FAELLE: [string, (s: Szene) => void, TunWirkung | null][] = [
   ['im Tunnel zwischen zwei Löchern', (s) => s.stelle({ ...DURCHGAENGE[1]!.b, z: DURCHGAENGE[1]!.b.z + TUNNELWERTE.reichweite + 0.01 }), null],
   ['im Tunnel unter einem Kästchen', (s) => { s.stelle({ x: KAESTEN[0]!.x, y: -TIEFE, z: KAESTEN[0]!.z }); s.kasten(0, 'zu'); }, null],
   ['im Sprung über dem Brett', (s) => { s.stelle(DURCHGAENGE[1]!.a); Object.assign(s.f, { amBoden: false, zustand: 'springt' }); }, null],
-  ...STREICHE.map(({ nr, x, z }): (typeof FAELLE)[number] => [`an der Stelle für Streich ${nr}`, (s) => s.stelle({ x, y: 0, z }), { art: 'streich', nr }]),
+  ...STREICHE.map(({ nr, x, y, z }): (typeof FAELLE)[number] => [`an der Stelle für Streich ${nr}`, (s) => s.stelle({ x, y, z }), { art: 'streich', nr }]),
   ['unten vor der Kommode, das Fenster ist oben', (s) => { s.stelle({ x: 66, y: 0, z: 26 }); s.zustand(ausgang('fenster'), 'verriegelt'); s.schluessel(99); }, null],
 ];
 for (const [name, baue, soll] of FAELLE) test(`Tun ${name}: ${soll ? soll.art : 'nichts'}`, () => {
