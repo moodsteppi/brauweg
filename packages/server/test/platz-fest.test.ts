@@ -83,9 +83,18 @@ async function gegenBots(t: Lauf, gameId: Spiel) {
   const cookie = await h.cookieFor(accountId);
   return {
     h, id, accountId, party, sitze,
+    /**
+     * Die Bots warten danach bis `weiter()`: Sonst wäre die Partie manchmal zu
+     * Ende, bevor das Verlassen beim Server ankommt, und die Probe bewiese nichts.
+     */
     scheideAus(): void {
+      (h.runtime as unknown as { schedule(party: LiveParty): void }).schedule = () => undefined;
+      if (party.timer) clearTimeout(party.timer);
+      party.timer = null;
       party.state = AUSGESCHIEDEN[gameId](party.state, h.runtime.seatOf(party, accountId)!);
-      // Der Wecker stand noch auf dem Zug des Menschen.
+    },
+    weiter(): void {
+      Reflect.deleteProperty(h.runtime, 'schedule');
       (h.runtime as unknown as { schedule(party: LiveParty): void }).schedule(party);
     },
     async verlassen(body: object): Promise<void> {
@@ -97,6 +106,8 @@ async function gegenBots(t: Lauf, gameId: Spiel) {
       assert.equal(antwort.status, 200, await antwort.text());
     },
     status: async () => (await h.ctx.db.select().from(s.gameTable).where(eq(s.gameTable.id, id)))[0]!.status,
+    sitz: async () =>
+      (await h.ctx.db.select().from(s.tableSeat).where(eq(s.tableSeat.tableId, id))).find((z) => z.accountId === accountId)!,
     pokale: () => h.ctx.db.select().from(s.cupPokal),
   };
 }
@@ -107,9 +118,11 @@ for (const gameId of Object.keys(AUSGESCHIEDEN) as Spiel[]) {
       const x = await gegenBots(t, gameId);
       x.scheideAus();
       await x.verlassen(endgueltig ? { endgueltig } : {});
-      assert.notEqual(await x.status(), 'abandoned', 'nicht weggeworfen');
+      assert.equal(await x.status(), 'running', 'nicht weggeworfen');
+      assert.ok((await x.sitz()).verlassenAm, 'am Sitz vermerkt');
       assert.equal(await activeTableFor(x.h.ctx.db, x.accountId), null, 'kein „Weiterspielen"');
 
+      x.weiter();
       const ende = Date.now() + 60_000;
       while (!x.party.finished || x.party.abrechnungLaeuft) {
         if (Date.now() > ende) throw new Error('Zeit abgelaufen: Bots spielen zu Ende');
