@@ -4,9 +4,9 @@
  */
 import type { ReactNode } from 'react';
 
-import type { KartonwegArt, MenschId, SpielArt, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { KartonwegArt, SkinId, SpielArt, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 
-import { FARBE, MENSCHFARBE } from '../../farben';
+import { FARBE, SKINFARBE } from '../../farben';
 import type { TatArt } from './tun';
 
 const { blaugrau, blattgruen, terrakotta, senf, pflaume, creme, papier } = FARBE;
@@ -159,18 +159,24 @@ export const Menuebild = (): ReactNode => <Bild><path d="M8 14h32M8 24h32M8 34h3
 /** Zeigt nach oben; wohin es wirklich geht, dreht das Element ringsum. */
 export const Pfeilbild = ({ farbe }: { farbe: string }): ReactNode => <Bild><path d="M24 5 38 38 24 30 10 38Z" fill={farbe} /></Bild>;
 
-/** Gesicht eines Menschen mit seinem Erkennungszeichen, damit niemand nur nach der Farbe gehen muss. */
-export const Gesicht = ({ id }: { id: MenschId }): ReactNode => (
+/** Gesicht einer Figur mit ihrem Erkennungszeichen, damit niemand nur nach der Farbe gehen muss. */
+export const Gesicht = ({ id }: { id: SkinId }): ReactNode => (
   <Bild>
     {id === 1 && <><circle cx="10" cy="11" r="6" fill="#3a2430" /><circle cx="38" cy="11" r="6" fill="#3a2430" /></>}
     {id === 4 && <path d="M6 33a7.5 7.5 0 0 1-2-13a7.5 7.5 0 0 1 6-11a8 8 0 0 1 14-4a8 8 0 0 1 14 4a7.5 7.5 0 0 1 6 11a7.5 7.5 0 0 1-2 13Z" fill="#4d3034" />}
-    <circle cx="24" cy="25" r="16" fill={creme} />
-    {id === 0 && <path d="M9 37c8 6 22 6 30 0v8H9Z" fill={MENSCHFARBE[0]} />}
+    <circle cx="24" cy="25" r="16" fill={id === 5 ? '#4e5a78' : creme} />
+    {id === 0 && <path d="M9 37c8 6 22 6 30 0v8H9Z" fill={SKINFARBE[0]} />}
     {id === 1 && <path d="M8 22C8 9 40 9 40 22 30 17 18 17 8 22Z" fill="#3a2430" />}
-    {id === 2 && <path d="M7 20C9 8 24 1 40 3c-4 4-1 10 0 17Z" fill={MENSCHFARBE[2]} />}
-    {id === 3 && <><path d="M11 16C11 0 37 0 37 16Z" fill={MENSCHFARBE[3]} /><path d="M2 23C6 14 14 12 24 12s18 2 22 11C38 20 32 19 24 19S10 20 2 23Z" fill={MENSCHFARBE[3]} /></>}
-    {id === 4 && <><path d="M8 24C6 4 42 4 40 24 34 15 14 15 8 24Z" fill="#4d3034" /><path d="M9 18C13 9 35 9 39 18" fill="none" strokeWidth="9" /><path d="M9 18C13 9 35 9 39 18" fill="none" stroke={MENSCHFARBE[4]} strokeWidth="4.5" /></>}
-    <path d="M18 26h.1M30 26h.1" strokeWidth="5" />
+    {id === 2 && <path d="M7 20C9 8 24 1 40 3c-4 4-1 10 0 17Z" fill={SKINFARBE[2]} />}
+    {id === 3 && <><path d="M11 16C11 0 37 0 37 16Z" fill={SKINFARBE[3]} /><path d="M2 23C6 14 14 12 24 12s18 2 22 11C38 20 32 19 24 19S10 20 2 23Z" fill={SKINFARBE[3]} /></>}
+    {id === 4 && <><path d="M8 24C6 4 42 4 40 24 34 15 14 15 8 24Z" fill="#4d3034" /><path d="M9 18C13 9 35 9 39 18" fill="none" strokeWidth="9" /><path d="M9 18C13 9 35 9 39 18" fill="none" stroke={SKINFARBE[4]} strokeWidth="4.5" /></>}
+    {id === 5 && <>
+      <path d="M24 18C21 12 11 14 11 24 11 33 17 38 24 38s13-5 13-14C37 14 27 12 24 18Z" fill={creme} stroke="none" />
+      <path d="M8 24C4 3 44 3 40 24" fill="none" strokeWidth="8" /><path d="M8 24C4 3 44 3 40 24" fill="none" stroke={SKINFARBE[5]} strokeWidth="3.5" />
+      <ellipse cx="7" cy="26" rx="4.5" ry="7" fill={SKINFARBE[5]} /><ellipse cx="41" cy="26" rx="4.5" ry="7" fill={SKINFARBE[5]} />
+      <path d="M18.5 31.5Q24 25 29.5 31.5 24 38 18.5 31.5Z" fill={FARBE.schnabel} strokeWidth="2.2" />
+    </>}
+    <path d={id === 5 ? 'M17.5 24h.1M30.5 24h.1' : 'M18 26h.1M30 26h.1'} strokeWidth="5" />
   </Bild>
 );
 /** Ein Leben: ausgemalt, solange es da ist, sonst durchgestrichen. */

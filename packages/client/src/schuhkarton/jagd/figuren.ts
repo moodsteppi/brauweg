@@ -2,7 +2,8 @@
 import { Group } from 'three';
 
 import { flaecheUnter } from '@brauweg/schuhkarton-kern/jagd/arena';
-import type { Flaeche, MenschId, MenschSicht, MenschZustand, Punkt, Schlupf } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { verteileSkins } from '@brauweg/schuhkarton-kern/jagd/skins';
+import type { Flaeche, MenschId, MenschSicht, MenschZustand, Punkt, Schlupf, Sitz } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { KANTE, SCHLAG } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import type { MenschZustandsname } from '../modelle/mensch';
@@ -40,20 +41,36 @@ export class Figuren {
   readonly flecken: [number, number, number, number][] = [];
   private readonly liste = new Map<MenschId, Figur>();
 
-  /** `beiSchlupf`: Eben beginnt jemand, in dieses Versteck zu schlüpfen oder heraus. Das Versteck soll sich im selben Bild rühren. */
-  constructor(modelle: ReadonlyMap<number, Menschfigur>, private readonly beiSchlupf?: (ding: number, raus: boolean, ort: Punkt) => void) {
-    for (const [id, modell] of modelle) {
-      modell.gruppe.visible = false;
-      this.gruppe.add(modell.gruppe);
-      this.liste.set(id as MenschId, { modell, da: false, gehalten: false, geworfen: null, dreh: 0, schlupf: null });
+  /** `modelle`: je Skin eines. `beiSchlupf`: Eben beginnt jemand, in dieses Versteck zu schlüpfen oder heraus. Das Versteck soll sich im selben Bild rühren. */
+  constructor(private readonly modelle: ReadonlyMap<number, Menschfigur>, private readonly beiSchlupf?: (ding: number, raus: boolean, ort: Punkt) => void) {
+    for (const { gruppe } of modelle.values()) { gruppe.visible = false; this.gruppe.add(gruppe); }
+    for (const id of [0, 1, 2, 3, 4] as const) this.liste.set(id, { modell: modelle.get(id)!, da: false, gehalten: false, geworfen: null, dreh: 0, schlupf: null });
+  }
+
+  /**
+   * Gibt jedem das Modell seines Skins. In der Runde steht der fest; erst mit der nächsten tauschen sie, und dann fängt jedes von vorn an.
+   * Nummern ohne Sitz nehmen, was übrig bleibt: Teilten sie sich ein Modell mit jemandem, versteckten sie ihn.
+   */
+  private besetze(sitze: readonly Sitz[]): void {
+    const skins = verteileSkins([...this.liste.keys()].map((id) => sitze.find((s) => s.mensch === id)?.skin ?? null));
+    for (const [id, f] of this.liste) {
+      const modell = this.modelle.get(skins[id]!)!;
+      if (modell === f.modell) continue;
+      f.modell.gruppe.visible = false;
+      f.modell.umrande(false);
+      modell.gruppe.scale.setScalar(1);
+      modell.gruppe.rotation.set(0, 0, 0);
+      Object.assign(f, { modell, da: false, gehalten: false, geworfen: null, dreh: 0, schlupf: null });
     }
   }
 
+  umrande(id: MenschId, an: boolean): void { this.liste.get(id)?.modell.umrande(an); }
   gruppeVon(id: number): Group | null { const f = this.liste.get(id as MenschId); return f?.da ? f.modell.gruppe : null; }
 
   /** `haelt`: Das Alien hat sie in der Hand, dann bestimmt dessen Hand den Ort. `unten`: Man selbst ist im Tunnel und sieht nur, wer auch dort ist. */
   stelle(b: Ablaufbild, dt: number, haelt: (id: number) => boolean, eigeneZeigen: boolean, fest: readonly Flaeche[], unten = false): void {
     this.flecken.length = 0;
+    this.besetze(b.neu.sitze);
     const ich = b.neu.ich.mensch;
     for (const [id, f] of this.liste) {
       const eigen = id === ich ? b.eigen : null, m = (eigen ? b.neu : b.bis).menschen.find((e) => e.id === id), o = eigen ?? ortVon(b.von, b.bis, b.t, id);

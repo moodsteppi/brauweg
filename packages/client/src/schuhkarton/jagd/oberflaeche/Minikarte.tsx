@@ -11,19 +11,20 @@ import { AUSGAENGE, DURCHGAENGE, drinnen, HOCHPLATTEN, imKarton, INNEN, KAESTEN,
 import { BAECHE, GARTENTORE, GRUND, HINDERNISSE, tormitte, UMRISS } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { alleSchluessel, istVersorgt, streicheAus } from '@brauweg/schuhkarton-kern/jagd/tun';
 import { LOECHER, TUNNEL, untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
-import type { Ausgangfarbe, MenschId, Punkt, Rechteck, Sicht, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { Ausgangfarbe, MenschId, Punkt, Rechteck, Sicht, SkinId, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { t } from '../../../i18n';
 import { beimDruck } from '../../oberflaeche/druck';
-import { FARBE, MENSCHFARBE } from '../../farben';
+import { FARBE, SKINFARBE } from '../../farben';
+import { skinVon } from '../../skin';
 import { AUSGANGFARBEN, NETZFARBEN } from '../modelle/formen';
 import { WerkzeugG } from './Bilder';
 import type { Spielquelle, Ziel } from './lage';
 
 export interface Kartenlage {
   /** `grad` im Uhrzeigersinn, 0 = nach oben. Fehlt, wer unter dem Boden steckt oder in der Hand hängt, nur ohne Weg. */
-  ich: Punkt & { id: MenschId; grad: number };
-  andere: (Punkt & { id: MenschId; karton: boolean })[];
+  ich: Punkt & { skin: SkinId; grad: number };
+  andere: (Punkt & { id: MenschId; skin: SkinId; karton: boolean })[];
   /** Nummern der Kästchen, die noch zu sind. */
   kaesten: number[];
   /** Alle sieben: `frage`, solange es niemand weiß, und `nichts`, wo man es weiß und es nicht hinausgeht. `bereit`: Schlüssel und Werkzeug sind da. Wer weiß, dass es hinausgeht, kennt auch die Farbe. */
@@ -46,8 +47,8 @@ export function kartenlage(sicht: Sicht, gier: number): Kartenlage | null {
   if (!f) return null;
   const alle = alleSchluessel(sicht.schluessel);
   return {
-    ich: { id: f.id, x: zehntel(f.x), z: zehntel(f.z), grad: Math.round((180 - (gier * 180) / Math.PI) / 5) * 5 },
-    andere: sicht.menschen.filter((m) => m.id !== f.id).map((m) => ({ id: m.id, x: zehntel(m.x), z: zehntel(m.z), karton: imKarton(m) })),
+    ich: { skin: skinVon(sicht.sitze, f.id), x: zehntel(f.x), z: zehntel(f.z), grad: Math.round((180 - (gier * 180) / Math.PI) / 5) * 5 },
+    andere: sicht.menschen.filter((m) => m.id !== f.id).map((m) => ({ id: m.id, skin: skinVon(sicht.sitze, m.id), x: zehntel(m.x), z: zehntel(m.z), karton: imKarton(m) })),
     kaesten: KAESTEN.filter((k) => sicht.kaesten[k.nr]?.zustand === 'zu').map((k) => k.nr),
     ausgaenge: AUSGAENGE.map(({ nr }) => {
       const d = sicht.durchgaenge[nr], zustand = d?.zustand;
@@ -181,10 +182,10 @@ export function Kartenbild({ lage, weg, gross }: { lage: Kartenlage; weg: readon
       {!draussen && lage.werkzeuge.map((w) => <Fund key={w.art} s={s} {...w} />)}
       {lage.andere.map((a) => (
         <g key={a.id} transform={`translate(${a.x} ${a.z}) scale(${s})`} data-karton={a.karton || undefined}>
-          <circle r="1.9" fill={MENSCHFARBE[a.id]} stroke={FARBE.tinte} strokeWidth="0.9" />
+          <circle r="1.9" fill={SKINFARBE[a.skin]} stroke={FARBE.tinte} strokeWidth="0.9" />
         </g>
       ))}
-      <path data-ich transform={`translate(${ich.x} ${ich.z}) rotate(${ich.grad}) scale(${s})`} d="M0 -4.4L3.4 3.2L0 1.5L-3.4 3.2Z" fill={MENSCHFARBE[ich.id]} stroke={FARBE.creme} strokeWidth="2.6" strokeLinejoin="round" paintOrder="stroke" />
+      <path data-ich transform={`translate(${ich.x} ${ich.z}) rotate(${ich.grad}) scale(${s})`} d="M0 -4.4L3.4 3.2L0 1.5L-3.4 3.2Z" fill={SKINFARBE[ich.skin]} stroke={FARBE.creme} strokeWidth="2.6" strokeLinejoin="round" paintOrder="stroke" />
       <path transform={`translate(${ich.x} ${ich.z}) rotate(${ich.grad}) scale(${s})`} d="M0 -4.4L3.4 3.2L0 1.5L-3.4 3.2Z" fill="none" stroke={FARBE.tinte} strokeWidth="1" strokeLinejoin="round" />
     </svg>
   );

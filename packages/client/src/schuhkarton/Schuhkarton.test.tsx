@@ -1,7 +1,7 @@
 import { PROTOKOLL, type AnClient, type AnServer, type Lobby } from '@brauweg/schuhkarton-kern/jagd/protokoll';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import { WEG } from '@brauweg/schuhkarton-kern/jagd/werte';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiError } from '../api';
@@ -26,8 +26,8 @@ class Leitung {
 }
 const sag = (n: AnClient): void => act(() => Leitung.letzte!.onmessage!({ data: JSON.stringify(n) }));
 const lobby = (mehr: Partial<Lobby> = {}): AnClient => ({ t: 'lobby', lobby: {
-  code: 'ABC234', ich: 'p1', gastgeber: 'p1', plaetze: 3, alien: 'zufall', laeuft: false,
-  leute: [{ id: 'p1', name: 'Bo', da: true }, { id: 'p2', name: 'Kim', da: false }], ...mehr } });
+  code: 'ABC234', ich: 'p1', gastgeber: 'p1', plaetze: 3, alien: 'zufall', laeuft: false, bots: [2, 3, 4],
+  leute: [{ id: 'p1', name: 'Bo', da: true, skin: 0 }, { id: 'p2', name: 'Kim', da: false, skin: 1 }], ...mehr } });
 /** Der Name aus dem Konto ist da, die Knöpfe gehen. */
 const bereit = (name: RegExp | string = /^Sofort spielen|^Raum ABC234/): Promise<void> => waitFor(() => { expect(screen.getByRole('button', { name })).toBeEnabled(); });
 const hinein = async (mehr: Partial<Lobby> = {}): Promise<void> => {
@@ -134,9 +134,17 @@ describe('Sofort spielen', () => {
   const verbinde = (): void => {
     act(() => Leitung.letzte!.onopen!());
     sag({ t: 'zugang', code: 'ABC234', schluessel: 'a'.repeat(48), ich: 'p1' });
-    sag(lobby({ leute: [{ id: 'p1', name: 'Bo', da: true }] }));
+    sag(lobby({ leute: [{ id: 'p1', name: 'Bo', da: true, skin: 0 }] }));
   };
   const eingang = async (): Promise<void> => { render(<Schuhkarton />); await bereit(); };
+
+  it('nimmt die zuletzt ausgesuchte Figur mit', async () => {
+    localStorage.setItem('schuhkarton-skin', '5');
+    await eingang();
+    fireEvent.click(screen.getByRole('button', { name: 'Sofort spielen' }));
+    verbinde();
+    expect(Leitung.letzte!.gesendet[0]).toMatchObject({ t: 'neu', plaetze: 4, skin: 5 });
+  });
 
   it('füllt mit Bots und startet mit einem Tipp, ohne den Warteraum zu zeigen', async () => {
     await eingang();
@@ -233,7 +241,10 @@ describe('Lobby', () => {
   it('lässt Gäste zusehen, aber nichts verstellen', async () => {
     await hinein({ gastgeber: 'p2' });
     expect(screen.queryByRole('button', { name: 'Los gehts' })).toBeNull();
-    for (const r of screen.getAllByRole('radio')) expect(r).toBeDisabled();
+    // Nur die eigene Figur sucht sich jeder selbst aus.
+    const eigene = within(screen.getByRole('radiogroup', { name: 'Deine Figur' })).getAllByRole('radio');
+    for (const r of screen.getAllByRole('radio').filter((e) => !eigene.includes(e))) expect(r).toBeDisabled();
+    expect(eigene.some((e) => !(e as HTMLButtonElement).disabled)).toBe(true);
   });
 
   it('sagt, warum etwas nicht ging', async () => {
@@ -292,8 +303,8 @@ describe('Runde', () => {
   });
 
   it('Ende: „Noch mal“ tauscht die Rollen und geht mit einem Tipp in die nächste Runde', async () => {
-    await hinein({ plaetze: 2, leute: [{ id: 'p1', name: 'M', da: true }, { id: 'p2', name: 'A', da: true }] });
-    zeige('mensch', true, { plaetze: 2, leute: [{ id: 'p2', name: 'A', da: true }, { id: 'p1', name: 'M', da: true }] });
+    await hinein({ plaetze: 2, leute: [{ id: 'p1', name: 'M', da: true, skin: 0 }, { id: 'p2', name: 'A', da: true, skin: 1 }] });
+    zeige('mensch', true, { plaetze: 2, leute: [{ id: 'p2', name: 'A', da: true, skin: 1 }, { id: 'p1', name: 'M', da: true, skin: 0 }] });
     const vorher = Leitung.letzte!.gesendet.length;
     fireEvent.click(screen.getByRole('button', { name: 'Noch mal' }));
     expect(Leitung.letzte!.gesendet.slice(vorher)).toEqual([{ t: 'nochmal' }, { t: 'alien', wer: 'p1' }, { t: 'start' }]);

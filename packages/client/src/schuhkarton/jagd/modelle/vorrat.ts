@@ -2,6 +2,8 @@
  * Alle Modelle einer Jagd, gebaut bevor sie gebraucht werden: im Warteraum je freiem Augenblick ein Stück, der Rest beim
  * Start. Danach baut niemand mehr im Bildtakt.
  */
+import { SKINS } from '@brauweg/schuhkarton-kern/jagd/skins';
+
 import type { Guete } from '../../modelle/schnittstellen';
 import { JAGDMODELLE, type Alien, type Dingmodell, type Hausmodell, type Menschfigur, type Spurenmodell, type Tunnelmodell, type Wirkungsmodell } from './auswahl';
 
@@ -12,6 +14,7 @@ export class Jagdvorrat {
   alien!: Alien;
   wirkung!: Wirkungsmodell;
   tunnel!: Tunnelmodell;
+  /** Je Skin eine Figur, auch die, die diesmal niemand trägt: Gebaut wird, bevor alle ausgesucht haben. */
   readonly menschen = new Map<number, Menschfigur>();
   private readonly offen: (() => { entsorgen: () => void })[];
   private readonly fertig: { entsorgen: () => void }[] = [];
@@ -26,7 +29,7 @@ export class Jagdvorrat {
       () => (this.alien = JAGDMODELLE.alien(a)),
       () => (this.wirkung = JAGDMODELLE.wirkung(a)),
       () => (this.tunnel = JAGDMODELLE.tunnel(a)),
-      ...([0, 1, 2, 3, 4] as const).map((farbe) => () => { const m = JAGDMODELLE.mensch({ ...a, farbe }); this.menschen.set(farbe, m); return m; }),
+      ...SKINS.map((farbe) => () => { const m = JAGDMODELLE.mensch({ ...a, farbe }); this.menschen.set(farbe, m); return m; }),
     ];
   }
 

@@ -2,7 +2,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 
 import { t } from '../../../i18n';
-import { FARBE, MENSCHFARBE } from '../../farben';
+import { FARBE, SKINFARBE } from '../../farben';
 import { AlienArm, MenschG, type Haltung } from '../../oberflaeche/rahmen/Figuren';
 import { alienEingabe, alienStick, type Zeiger as Fingerstelle } from '../eingabe/alien';
 import type { Fingerzeig, Nachlauf } from '../eingabe/nachlauf';
@@ -201,7 +201,7 @@ export function AlienBuehne({ u }: { u: AlienUebung }): ReactNode {
                 {u.figuren.some((f) => f.lage === 'versteckt') && <g className="skj-zwinkert" fill={FARBE.creme}><circle cx="-14" cy="-60" r="11" /><circle cx="18" cy="-60" r="11" /><g fill={FARBE.tinte}><circle cx="-12" cy="-59" r="5" /><circle cx="20" cy="-59" r="5" /></g></g>}
               </Tisch>
             )}
-          {u.echo && <Echo x={u.echo.x * 100} y={BODEN} farbe={MENSCHFARBE[u.echo.id]} className="skj-pulst" />}
+          {u.echo && <Echo x={u.echo.x * 100} y={BODEN} farbe={SKINFARBE[u.echo.id]} className="skj-pulst" />}
           {u.figuren.map((f) => f.lage !== 'karton' && !(u.verborgen && f.id === 0) && <Mensch key={f.id} f={f} />)}
           <Karton x={KARTONKISTE.x * 100} y={BODEN + 8} b={KARTONKISTE.b * 100} h={KARTONKISTE.h * 100}>{drin.map((f, i) => <MenschG key={f.id} id={f.id} x={(i - (drin.length - 1) / 2) * 76} y={-20} s={0.9} miene="ruhig" />)}</Karton>
           {u.dunkel && <path className="skj-dunkelt" fillRule="evenodd" fill="#1d1a24" fillOpacity="0.8" d={`M-2000 -2400H4000V1800H-2000ZM${hx - LICHT} ${hy - 20}a${LICHT} ${LICHT} 0 1 0 ${2 * LICHT} 0a${LICHT} ${LICHT} 0 1 0 ${-2 * LICHT} 0Z`} />}

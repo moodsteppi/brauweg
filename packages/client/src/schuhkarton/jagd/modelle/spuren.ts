@@ -3,13 +3,14 @@ import { BufferGeometry, Color, DynamicDrawUsage, Float32BufferAttribute, Instan
 
 import { SCHNEE, aufFleck } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { spurDauer } from '@brauweg/schuhkarton-kern/jagd/spuren';
-import type { Spur } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { Sitz, Spur } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { SPUR } from '@brauweg/schuhkarton-kern/jagd/werte';
 
-import { MENSCHFARBE } from '../../farben';
+import { SKINFARBE } from '../../farben';
 import { FARBE, lage, mische } from '../../modelle/stil-haus';
+import { skinVon } from '../../skin';
 
-export interface Spurenmodell { netz: InstancedMesh; stelle: (spuren: readonly (Spur | null)[], zeit: number) => void; entsorgen: () => void }
+export interface Spurenmodell { netz: InstancedMesh; stelle: (spuren: readonly (Spur | null)[], zeit: number, sitze: readonly Sitz[]) => void; entsorgen: () => void }
 
 /** So viel von der Farbe bleibt im dunklen Saum. */
 const SAUM = 0.3;
@@ -41,10 +42,10 @@ const VERGEHEN = 0.35;
 /** Kräftiger und dunkler als die Jacke: Auf Pappe und Schnee ginge deren Ton sonst unter. */
 const satteFarbe = (f: string): Color => { const c = new Color(f), hsl = { h: 0, s: 0, l: 0 }; c.getHSL(hsl); return c.setHSL(hsl.h, Math.min(1, hsl.s * 1.7 + 0.12), hsl.l * 0.72); };
 /**
- * Drei leuchten mehr als die Jacke: Der Blaue trägt genau das Blau des Teppichs, abgedunkeltes Senf läse sich im Schatten wie Terrakotta,
- * und Flieder wie Blau.
+ * Je Skin eine. Vier leuchten mehr als die Jacke: Der Blaue trägt genau das Blau des Teppichs, abgedunkeltes Senf läse sich im Schatten wie
+ * Terrakotta, Flieder wie Blau, und Rosa ginge auf Pappe unter.
  */
-const FARBEN = [new Color('#4a9cf0'), ...MENSCHFARBE.slice(1, 3).map(satteFarbe), new Color('#f5bd12'), new Color('#b04fe0')], PAPPE = new Color(FARBE.pappeHell), SCHNEEHELL = new Color('#eef6fa');
+const FARBEN = [new Color('#4a9cf0'), ...SKINFARBE.slice(1, 3).map(satteFarbe), new Color('#f5bd12'), new Color('#b04fe0'), new Color('#ff6aa8')], PAPPE = new Color(FARBE.pappeHell), SCHNEEHELL = new Color('#eef6fa');
 
 export function baueSpuren(): Spurenmodell {
   const geometrie = abdruck(), stoff = new MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.86, depthWrite: false });
@@ -56,7 +57,7 @@ export function baueSpuren(): Spurenmodell {
   for (let i = 0; i < SPUR.plaetze; i++) { netz.setMatrixAt(i, m.makeScale(0, 0, 0)); netz.setColorAt(i, FARBEN[0]!); }
   return {
     netz,
-    stelle(spuren, zeit) {
+    stelle(spuren, zeit, sitze) {
       let bis = 0;
       for (let i = 0; i < SPUR.plaetze; i++) {
         const s = spuren[i], rest = s ? 1 - (zeit - s.um) / spurDauer(s) : 0;
@@ -65,7 +66,7 @@ export function baueSpuren(): Spurenmodell {
         const blass = Math.min(1, rest / VERGEHEN), g = mische(0.55, s.satt ? 1.45 : 1.1, blass);
         // Über dem Schnee, der ein wenig höher liegt als der Boden.
         netz.setMatrixAt(i, m.copy(lage(s.x, 0.046, s.z, s.winkel)).scale({ x: s.links ? -g : g, y: 1, z: g } as never));
-        netz.setColorAt(i, farbe.copy(FARBEN[s.wer] ?? FARBEN[0]!).lerp(SCHNEE.some((f) => aufFleck(f, s.x, s.z)) ? SCHNEEHELL : PAPPE, (s.satt ? 0 : 0.2) + 0.55 * (1 - blass)));
+        netz.setColorAt(i, farbe.copy(FARBEN[skinVon(sitze, s.wer)]!).lerp(SCHNEE.some((f) => aufFleck(f, s.x, s.z)) ? SCHNEEHELL : PAPPE, (s.satt ? 0 : 0.2) + 0.55 * (1 - blass)));
       }
       // Leere Plätze am Ende kosten sonst so viel wie volle.
       netz.count = bis;

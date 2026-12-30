@@ -4,6 +4,7 @@
  *   lage=start|karton (weg=0..4, auf=<nr>, winkel=<Bogenmaß>, ax=/az= Ort des Alien)|einwurf|wohn|kueche|schlaf|flur|tuer|garten|hindernis|tor|ausbruch|tunnel|tunnellang|tunnelhorchen|loch|tisch|busch|schnee|farbe|kasten|klappe|fenster|luke|gitter|kriechen|mauseloch|oben (nr=)|
  *        hand (gx=/gz= wohin es greift)|heben|wehen|schlag|geist|liegt|versteck (art=, nr=, quer=1)|truemmer|dunkel|rauch|kommt|weit|voll|pflicht|horchen|spuren   stellt eine
  *        Szene, dazu ausgang (art=klappe|fenster|luke|gitter|mauerloch|oberlicht|abfluss stand=frage|nichts|gefunden|bereit|offen und farbe=0|1|2), hinaus (art=…), werkzeuge, klettern|krach|streich|station|davor|raus|selbstraus (nr=<Zahl> wählt Krachmacher oder Streich); `weit` ist die Übersicht des Alien, `voll` ein Mensch in der Hand und alles offen (die teuersten Bilder sind `wohn` für die Menschen und `weit` fürs Alien), bei `horchen` klopft es alle vier Sekunden
+ *   skin=0..5            Figur des ersten Menschen
  *   offen=1              alle Durchgänge stehen offen
  *   nurbild=1            ohne Anzeige und Eingabe, zum Ansehen des Hauses
  *   ab=<Sekunden>        so weit vorspulen
@@ -16,6 +17,7 @@ import { AUSGAENGE, DINGE, DURCHGAENGE, KARTON, KARTONSACHEN, KARTONWEGE, LEITER
 import { beginneGang, neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import { KRACHMACHER } from '@brauweg/schuhkarton-kern/jagd/krach';
 import { leseAktion } from '@brauweg/schuhkarton-kern/jagd/protokoll';
+import { istSkin } from '@brauweg/schuhkarton-kern/jagd/skins';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import { LOECHER, TIEFE } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import { ausgangZu } from '@brauweg/schuhkarton-kern/jagd/tun';
@@ -35,11 +37,12 @@ const zahl = (name: string, sonst: number): number => { const n = Number(wahl.ge
 const lage = wahl.get('lage') ?? '';
 const rolle: Rolle = wahl.get('rolle') === 'alien' || lage === 'weit' ? 'alien' : 'mensch';
 const menschen = Math.max(1, Math.min(5, Math.round(zahl('menschen', 3))));
+const skin = zahl('skin', 0);
 const verzug = Math.max(0, zahl('verzug', 0)), verlust = zahl('verlust', 0) / 100;
 
 const runde = new Runde({
   startwert: zahl('startwert', 7),
-  sitze: [{ rolle: 'alien', name: 'Alien', bot: false }, ...Array.from({ length: menschen }, (_, i) => ({ rolle: 'mensch' as const, name: `Mensch ${i + 1}`, bot: false }))],
+  sitze: [{ rolle: 'alien', name: 'Alien', bot: false }, ...Array.from({ length: menschen }, (_, i) => ({ rolle: 'mensch' as const, name: `Mensch ${i + 1}`, bot: false, ...(i === 0 && istSkin(skin) ? { skin } : {}) }))],
 });
 const sitz = rolle === 'alien' ? 0 : 1, { welt } = runde;
 for (let i = zahl('ab', 0) * TAKT; i > 0; i--) runde.schritt();

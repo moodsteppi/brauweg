@@ -1,13 +1,14 @@
 /**
- * Probeseite der fünf Menschen. Ohne Schalter zum Anfassen, mit `?bild=` als Standbild:
+ * Probeseite der sechs Menschenfiguren. Ohne Schalter zum Anfassen, mit `?bild=` als Standbild:
  *
- *   ?bild=alle              alle fünf nebeneinander, von vorn, von der Seite, von hinten und von oben
+ *   ?bild=alle              alle nebeneinander, von vorn, von der Seite, von hinten und von oben
  *   ?bild=<zustand>         vier Bilder des Ablaufs: schräg von vorn, von oben, von hinten
  *   ?bild=zustaende         jeder übrige Zustand ein Bild
  *   ?bild=jagd              jeder Zustand der Fangjagd ein Bild, von schräg hinten; `?sicht=oben` von oben
  *   ?bild=<jagdzustand>     vier Bilder des Ablaufs, schräg von hinten und von oben, mit echter Bewegung
  *   ?bild=sprint            Laufen mit 4,2 m/s, sechs Bilder eines Doppelschritts
- *   ?bild=fern              alle fünf aus 15 m Höhe, senkrecht und schräg
+ *   ?bild=fern              alle aus 15 m Höhe, senkrecht und schräg
+ *   ?nur=5                  nur diese Figuren (Nummern durch Komma), dafür groß
  *   ?guete=niedrig          wie am schwachen Handy
  *
  * Standbilder rechnen mit festen Zeitschritten, also zeigt derselbe Aufruf immer dasselbe Bild.
@@ -17,6 +18,7 @@ import {
   PCFShadowMap, PerspectiveCamera, PlaneGeometry, Scene, Vector3, WebGLRenderer, type Object3D,
 } from 'three';
 
+import { SKINS } from '@brauweg/schuhkarton-kern/jagd/skins';
 import { KLETTERN, SCHLAG, SCHLUPF } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { baueMensch, type Menschfigur } from '../../modelle/mensch';
@@ -134,7 +136,8 @@ function spiele(z: Jagdname, von: number, bis: number): void {
 const requisite = (z: Zustandsname): Object3D | null => (istJagd(z) ? jagdrequisite(z, new Group()) : null);
 
 interface Platz { figur: Menschfigur; traeger: Group; beiwerk: Object3D | null }
-const plaetze: Platz[] = ([0, 1, 2, 3, 4] as const).map((farbe) => {
+const nur = frage.get('nur')?.split(',').map(Number);
+const plaetze: Platz[] = SKINS.filter((s) => nur?.includes(s) ?? true).map((farbe) => {
   const figur = baueMensch({ farbe, guete }), traeger = new Group();
   traeger.add(figur.gruppe);
   szene.add(traeger);
@@ -143,7 +146,7 @@ const plaetze: Platz[] = ([0, 1, 2, 3, 4] as const).map((farbe) => {
 
 /** Setzt die Figuren in eine Reihe. */
 function reihe(abstand: number, gier = 0): void {
-  plaetze.forEach((p, i) => { p.traeger.position.set((i - 2) * abstand, 0, 0); p.traeger.rotation.set(0, gier, 0); });
+  plaetze.forEach((p, i) => { p.traeger.position.set((i - (plaetze.length - 1) / 2) * abstand, 0, 0); p.traeger.rotation.set(0, gier, 0); });
 }
 
 function stelle(z: Zustandsname): void {
@@ -170,7 +173,9 @@ const ABSTAND: Partial<Record<Zustandsname, number>> = { zappeln: 1.1, knackt: 1
 const kamera = new PerspectiveCamera(30, 1, 0.1, 80);
 
 /** Zeichnet in ein Feld eines Rasters; `x`, `y` zählen von oben links. */
-function zelle(x: number, y: number, spalten: number, zeilen: number, b: Blick, titel = '', breite = 3): void {
+function zelle(x: number, y: number, spalten: number, zeilen: number, b: Blick, titel = '', breit = 3): void {
+  // Der Ausschnitt ist für fünf nebeneinander gemacht.
+  const breite = breit * ((plaetze.length + 0.25) / 5);
   const w = innerWidth / spalten, h = innerHeight / zeilen;
   renderer.setViewport(x * w, innerHeight - (y + 1) * h, w, h);
   renderer.setScissor(x * w, innerHeight - (y + 1) * h, w - 1, h - 1);
@@ -252,7 +257,7 @@ function standbild(name: string): void {
     }
   } else if (name === 'fern') {
     // Jeder tut etwas anderes, wie im Spiel; so sieht man, ob Farbe und Umriss reichen.
-    const wer: readonly (readonly [Zustandsname, number, number, number])[] = [['laufen', -2.2, 0.4, 2.2], ['kriecht', 0.2, 1.2, -0.9], ['zappeln', 2.3, -0.6, 0.6], ['laufen', -1.2, -1.9, 0.5], ['stehen', 1, 2.7, -0.4]];
+    const wer: readonly (readonly [Zustandsname, number, number, number])[] = [['laufen', -2.2, 0.4, 2.2], ['kriecht', 0.2, 1.2, -0.9], ['zappeln', 2.3, -0.6, 0.6], ['laufen', -1.2, -1.9, 0.5], ['stehen', 1, 2.7, -0.4], ['laufen', 2.6, 2.1, -2.4]];
     plaetze.forEach((p, i) => {
       const [z, x, tiefe, gier] = wer[i]!;
       p.traeger.position.set(x, 0, tiefe);
@@ -285,7 +290,7 @@ function standbild(name: string): void {
   }
 }
 
-/** Aufrufe und Dreiecke für ein Bild mit allen fünfen, ohne Boden und Beiwerk. */
+/** Aufrufe und Dreiecke für ein Bild mit allen, ohne Boden und Beiwerk. */
 function messe(): { aufrufe: number; dreiecke: number; msJeBild: number } {
   const versteckt = szene.children.filter((k) => k.visible && k instanceof Mesh);
   for (const v of versteckt) v.visible = false;

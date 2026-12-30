@@ -23,6 +23,8 @@ Sichtbar ist das Spiel auf Staging und in der Entwicklung, in der Produktion nic
 
 Ein Alien gegen einen bis fünf Menschen, also **zwei bis sechs Plätze**; voreingestellt sind vier (`PLAETZE_VORGABE` in `jagd/protokoll.ts`). Leere Plätze spielen Bots.
 
+Wer man ist, sucht man sich im Warteraum aus: Schal, Dutts, Mütze, Regenhut, Locken oder Pinguin. Jede Figur gibt es je Raum nur einmal; spielen können alle dasselbe.
+
 Jede Zahl steht in `packages/schuhkarton-kern/src/jagd/werte.ts`, jedes Maß in `jagd/arena.ts`, `jagd/grund.ts` (Garten) und `jagd/tunnel.ts`, sonst nirgends. Die Tabellen
 hier sind zum Nachlesen; weichen sie ab, gilt der Code.
 
@@ -361,6 +363,7 @@ cd packages/client && npx vitest run src/schuhkarton
 ```
 packages/schuhkarton-kern/src/jagd            Regeln: ohne Netz, ohne Uhr, ohne Browser; Zufall nur aus dem Startwert
   runde.ts  typen.ts  werte.ts  arena.ts      Reihenfolge, Vertrag, Zahlen, Maße
+  skins.ts                                    die sechs Figuren und wer welche bekommt
   sicht.ts  protokoll.ts  sichtpost.ts        was hinausgeht, was hereindarf, wie es verschickt wird
   tun.ts                                      was der große Knopf gerade tut; Regeln und Anzeige fragen beide hier
   durchgang.ts  kasten.ts  erkunden.ts        Wege und Ausgänge; Kästchen und Schlüssel; welche Ausgänge gehen und wo das Werkzeug liegt
@@ -379,7 +382,8 @@ packages/client/src/schuhkarton
   modelle/alien, modelle/mensch   Alien und Menschen; alien/koerperweg.ts und gangart.ts: wo das Alien steht und wie es geht
   modelle/stil-haus.ts            Netze, Papptöne und Schraffur, aus denen alles gebaut ist
   klang/                          Pult, Messen und Musikgerüst; was klingt, steht in jagd/klang
-  oberflaeche/rahmen/             Eingang, Warteraum, Freunde einladen
+  oberflaeche/rahmen/             Eingang, Warteraum, Figurenwahl, Freunde einladen
+  skin.ts                         welche Figur auf einem Platz sitzt, und die auf dem Gerät gemerkte Wahl
   jagd/spielablauf.ts             Zeitabgleich + Verlauf + Vorhersage = ein Bild
   jagd/szene.ts, jagd/kamera.ts   three.js im Bildtakt, ohne React; auch Wackeln, Trefferstopp und Blitz
   jagd/freiblick.ts               was wegfällt oder dunkel ist: Wände vor der Figur, alles außerhalb des Lichts
@@ -448,6 +452,12 @@ nicht Gestaltung: Auch wer die Leitung mitliest, erfährt nichts.
 - **Plätze** stellt man mit einem Regler ein, der sich ziehen und wischen lässt und einrastet (`Platzregler.tsx`). Jeder Knopf im Eingang, Warteraum und Ergebnis hat ein Symbol (`Symbole.tsx`).
 - Wer nach 45 s nicht zurück ist, dessen Platz spielt ein Bot. Kommt die Person später in derselben Runde zurück, bekommt
   sie ihn wieder.
+- **Sitz und Skin sind zweierlei.** Der Sitz (`MenschId`, 0 bis 4) ist die Nummer in den Regeln, der Skin (`SkinId`, 0 bis 5) nur, wie jemand aussieht: Modell,
+  Leitfarbe (`SKINFARBE`), Gesicht, Warteraumbild. Keine Regel fragt nach dem Skin, Größe und Kollision sind für alle gleich. Die Zuordnung kommt vom Server und steht
+  in der Lobby (`leute[].skin`, `bots`) und in der Sicht (`sitze[].skin`); im Client fragt jede Farbe und jedes Gesicht `skinVon(sitze, id)`, nie die Sitznummer.
+- **Wer welche Figur bekommt** (`verteileSkins` in `jagd/skins.ts`): Wünsche zuerst, bei gleichen der frühere Platz; wer keinen hat, und die Bots nehmen die niedrigste freie. Was ein Bot
+  im Warteraum gerade hätte, ist also frei. Auch das Alien darf wählen, es gilt, sobald es Mensch ist. Während der Runde steht die Wahl fest, wer wiederkommt, hat seine Figur noch.
+- Das Gerät merkt sich nur, was man selbst angetippt hat (`schuhkarton-skin`), und wünscht es sich in jedem neuen Raum. Ist es belegt, bekommt man eine freie, die Wahl bleibt gemerkt.
 - „Alien auslosen“ würfelt über alle Plätze, auch die der Bots.
 - **Mit der Gruppe von der Startseite** gibt es keinen Code: Startet, wer führt, öffnen alle `/schuhkarton?gruppe=<Gruppe>.<Nummer>`
   und landen im selben Warteraum. Wer die Gruppe führt, wird Gastgeber, auch wenn sein Gerät langsamer lädt; der Raum wächst
@@ -470,7 +480,8 @@ JSON über WebSocket; Typen in `jagd/protokoll.ts`. `PROTOKOLL` hochzählen, sob
 
 | Gerät → Server | Bedeutung |
 | --- | --- |
-| `neu {name, plaetze}`, `beitreten {name, code}`, `gruppe {name, gruppe, chef}`, `weiter {code, schluessel}` | erste Nachricht der Leitung |
+| `neu {name, plaetze}`, `beitreten {name, code}`, `gruppe {name, gruppe, chef}`, `weiter {code, schluessel}` | erste Nachricht der Leitung; die ersten drei auch mit der gewünschten Figur `skin` |
+| `skin {skin}` | jeder für sich, nur im Warteraum; belegt → `fehler {grund: 'skinVergeben'}` |
 | `plaetze`, `alien`, `start`, `nochmal` | nur Gastgeber |
 | `tun {a}` | eine Aktion der Runde |
 | `ping {z}`, `verlassen` | |
@@ -495,6 +506,11 @@ JSON über WebSocket; Typen in `jagd/protokoll.ts`. `PROTOKOLL` hochzählen, sob
 Die Signaturen stehen in `modelle/schnittstellen.ts`, welche Modelle das Spiel benutzt, in `jagd/modelle/auswahl.ts`. `gruppe`
 liegt im Ursprung und wird von der Szene bewegt, `entsorgen()` gibt Geometrien und Materialien frei. Alles entsteht im Code,
 es wird keine Modelldatei geladen.
+
+- **Eine weitere Figur** braucht: ihre Nummer in `SKINS` und `SkinId`, eine Farbe in `SKINFARBE` und eine für ihre Fußspuren (`spuren.ts`), einen Eintrag in `FIGUREN` (`modelle/mensch/figuren.ts`) und, was nur sie trägt,
+  in `koerper.ts`, dazu Gesicht (`Bilder.tsx`), Warteraumbild (`Figuren.tsx`) und Namen in `i18n`. Die Haltungen rechnen in Bein- und Armlängen und gelten dann von selbst; `mensch.test.ts` prüft jede in jedem Zustand.
+- **Der Pinguin** ist dieselbe Figur mit kurzen Beinen: Flossen statt Hände, Schwimmfüße, Schnabel, Frack. Statt beim Gehen gegenzuhalten, kippt er über den Fuß, der trägt (`watschelt`). Die Frackschöße heben sich,
+  wo sie sonst im Boden steckten.
 
 - **Der Körper des Alien ist Zierde.** Die Regeln kennen nur seine Hand. Wo es steht, rechnet jedes Gerät selbst aus dem Weg der Hand (`modelle/alien/koerperweg.ts`):
   durch Türen, nie durch Mauern und Riesenmöbel, und wo das 5 m Umweg wären, als Geist geradeaus hindurch (`GEISTERWEG`). Es stößt niemanden um und verrät dem Alien nichts.
@@ -546,7 +562,7 @@ der gleichnamigen `.ts` oder `.tsx`.
 | `minispiele.html?spiel=socken` | die zwölf Minispiele des Alien mit Zeit und Fehlern; `ab=geht\|weg`, `anpfiff=1` |
 | `knacken.html` | die Knackspiele der Menschen, einzeln oder alle nebeneinander |
 | `spiel.html?bild=anleitung` | Anleitung, Übung, Warteraum und Ergebnis mit festem Inhalt; `bild=ergebnis&menschen=4&frei=2` für unentschieden, `zeit=1` für abgelaufene Zeit, `bild=warteraum&menschen=5` zu sechst |
-| `mensch.html?bild=jagd` | die Menschen in jedem Zustand, `bild=springt_hinein` und so weiter einzeln |
+| `mensch.html?bild=jagd` | die Menschen in jedem Zustand, `bild=springt_hinein` und so weiter einzeln, `nur=5` nur eine Figur; in `runde.html` spielt man sie mit `skin=5` |
 
 ## Anzeige und Steuerung
 

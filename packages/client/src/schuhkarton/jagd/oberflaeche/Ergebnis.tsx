@@ -7,6 +7,7 @@ import { aktiveSprache, t } from '../../../i18n';
 import { tf } from '../../../i18n/einsetzen';
 import { AlienBild, MenschBild } from '../../oberflaeche/rahmen/Figuren';
 import { Symbol } from '../../oberflaeche/rahmen/Symbole';
+import { skinVon } from '../../skin';
 import './jagd.css';
 import './rahmen.css';
 
@@ -44,7 +45,7 @@ export function Ergebnis({ sicht, gastgeber, onNochmal, onVerlassen }: {
         <li className="skj-ende-alien"><AlienBild laune={sieger === 'alien' ? 'froh' : sieger === 'menschen' ? 'traurig' : 'ruhig'} /><b>{sitze.find((s) => s.rolle === 'alien')?.name}</b><span>{t('schuhkarton.rolle.alien')}</span></li>
         {stand.map(({ id, lage }) => (
           <li key={id} data-lage={lage}>
-            <span className="skj-ende-figur"><MenschBild id={id} haltung={lage === 'frei' ? 'jubelt' : 'steht'} miene={lage === 'frei' ? 'froh' : lage === 'haus' ? 'ruhig' : 'erschrocken'} /></span>
+            <span className="skj-ende-figur"><MenschBild id={skinVon(sitze, id)} haltung={lage === 'frei' ? 'jubelt' : 'steht'} miene={lage === 'frei' ? 'froh' : lage === 'haus' ? 'ruhig' : 'erschrocken'} /></span>
             <b>{sitze.find((x) => x.mensch === id)?.name}</b>
             <span>{t(`schuhkarton.jagd.ende.lage.${lage}`)}</span>
           </li>

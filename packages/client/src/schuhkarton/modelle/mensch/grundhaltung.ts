@@ -80,13 +80,15 @@ export function gehen(p: Pose, l: Lauf, arm: number, wippen = 1): void {
   p.beckenGier += -schritt * 0.2 * w * g.richtungZ;
   p.brustGier += schritt * 0.22 * w * g.richtungZ;
   p.beckenX += Math.cos((g.phase - g.boden / 2) * Math.PI * 2) * 0.06 * w * (1 - g.flug * 0.6);
-  p.neige += Math.cos((g.phase - g.boden / 2) * Math.PI * 2) * 0.06 * w * l.bau.schwung;
+  // Menschen halten beim Gehen dagegen; wer watschelt, kippt mit dem ganzen Leib über den Fuß, der gerade trägt.
+  const wiegen = l.bau.watschelt ?? 0, seite = Math.cos((g.phase - g.boden / 2) * Math.PI * 2) * w;
+  if (wiegen) p.beckenRoll -= seite * wiegen; else p.neige += seite * 0.06 * l.bau.schwung;
   if (arm > 0) {
     const weit = arm * w * mische(0.55, 1, g.flug) * g.richtungZ;
     for (const [s, m] of [['L', -1], ['R', 1]] as const) {
       const z = schritt * m * weit;
       hand(p, s, {
-        x: mische(0.2, 0.16, w), z: 0.08 + z * 0.75 + g.flug * w * 0.15,
+        x: mische(0.2, wiegen ? 0.6 : 0.16, w), z: 0.08 + z * 0.75 + g.flug * w * 0.15,
         y: mische(-0.93, mische(-0.84, -0.42, g.flug) + Math.max(0, z) * 0.3, w), ell: 0,
       });
     }

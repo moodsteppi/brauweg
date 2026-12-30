@@ -8,10 +8,11 @@ import { useEffect, useRef, useState, type MutableRefObject, type ReactNode } fr
 
 import { drinnen } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
-import type { MenschId } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { MenschId, SkinId } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { t } from '../../../i18n';
-import { MENSCHFARBE } from '../../farben';
+import { SKINFARBE } from '../../farben';
+import { skinVon } from '../../skin';
 import { Gesicht, Pfeilbild } from './Bilder';
 import type { Spielquelle } from './lage';
 
@@ -21,7 +22,7 @@ export const ECHO_S = 3;
 /** So weit bleibt das Gesicht vom Rand weg: Der Pfeil steht außen daran und wäre hochkant sonst abgeschnitten. */
 const RAND_PX = 56;
 
-export interface Horchpfeil { mensch: MenschId; grad: number; /** 0 frisch bis 1 vorbei. */ alter: number; /** Er läuft im Garten, so viele Meter von der Hand. */ weit?: number }
+export interface Horchpfeil { mensch: MenschId; skin: SkinId; grad: number; /** 0 frisch bis 1 vorbei. */ alter: number; /** Er läuft im Garten, so viele Meter von der Hand. */ weit?: number }
 
 /** Das Alien schaut immer nach −z: rechts im Bild ist +x, unten ist +z. */
 export function horchpfeile(quelle: Spielquelle): Horchpfeil[] {
@@ -35,12 +36,12 @@ export function horchpfeile(quelle: Spielquelle): Horchpfeil[] {
   const draussen = s.menschen.filter((m) => m.gang === null && m.zustand !== 'zappelt' && !untenDrin(m.y) && !drinnen(m));
   for (const m of draussen) {
     const grad = zeigt(m);
-    if (grad !== null) pfeile.push({ mensch: m.id, grad, alter: 0, weit: Math.round(Math.hypot(m.x - hand.x, m.z - hand.z)) });
+    if (grad !== null) pfeile.push({ mensch: m.id, skin: skinVon(s.sitze, m.id), grad, alter: 0, weit: Math.round(Math.hypot(m.x - hand.x, m.z - hand.z)) });
   }
   for (const e of quelle.gehoert().echos) {
     const alter = (s.zeit - e.um) / ECHO_S, grad = zeigt(e);
     if (alter < 0 || alter >= 1 || grad === null || draussen.some((m) => m.id === e.mensch)) continue;
-    const neu = { mensch: e.mensch, grad, alter: Math.round(alter * 50) / 50 };
+    const neu = { mensch: e.mensch, skin: skinVon(s.sitze, e.mensch), grad, alter: Math.round(alter * 50) / 50 };
     const schon = pfeile.findIndex((x) => x.mensch === e.mensch);
     if (schon < 0) pfeile.push(neu); else if (pfeile[schon]!.alter > neu.alter) pfeile[schon] = neu;
   }
@@ -76,9 +77,9 @@ export function Horchpfeile({ quelle, stehen }: { quelle: Spielquelle; stehen?: 
   }, [quelle, stehen]);
   return (
     <div ref={halter} className="skj-echos">
-      {pfeile.map(({ mensch, grad, alter, weit, x, y }) => (
+      {pfeile.map(({ mensch, skin, grad, alter, weit, x, y }) => (
         <span key={mensch} className="skj-echo" data-draussen={weit !== undefined || undefined} role="img" aria-label={t(weit === undefined ? 'schuhkarton.jagd.echo' : 'schuhkarton.jagd.echo.draussen')} style={{ left: x, top: y, opacity: 1 - alter ** 4 }}>
-          <Gesicht id={mensch} /><i style={{ transform: `rotate(${grad}deg) translateY(-34px)` }}><Pfeilbild farbe={MENSCHFARBE[mensch]} /></i>{weit !== undefined && <b>{weit} m</b>}
+          <Gesicht id={skin} /><i style={{ transform: `rotate(${grad}deg) translateY(-34px)` }}><Pfeilbild farbe={SKINFARBE[skin]} /></i>{weit !== undefined && <b>{weit} m</b>}
         </span>
       ))}
     </div>

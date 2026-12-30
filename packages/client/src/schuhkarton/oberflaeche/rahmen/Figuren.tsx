@@ -1,20 +1,22 @@
 /**
  * Alle Figuren als Zeichnung, passend zu den Modellen im Spiel: gleiche Farben, gleiche Erkennungszeichen
- * (Schal, Dutts, Zipfelmütze, Südwester, Locken mit Haarband, Ringelärmel). Alles sind Gruppen, damit Warteraum, Anleitung und Ergebnis
+ * (Schal, Dutts, Zipfelmütze, Südwester, Locken mit Haarband, Pinguin im Frack, Ringelärmel). Alles sind Gruppen, damit Warteraum, Anleitung und Ergebnis
  * dieselbe Zeichnung in ihre Szenen stellen. Farben stehen in den Teilen selbst, nicht im CSS: Das Titelbild
  * wird daraus als einzelne Datei geschrieben.
  */
 import type { ReactNode } from 'react';
 
-import type { MenschId } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { SkinId } from '@brauweg/schuhkarton-kern/jagd/typen';
 
-import { FARBE, MENSCHFARBE } from '../../farben';
+import { FARBE, SKINFARBE } from '../../farben';
 
-const HAUT = ['#f0c79c', '#d99a6c', '#b97a50', '#eab98c', '#a8714e'] as const;
-const HOSE = ['#3b4353', '#6b2f4b', '#4a3a33', '#3a4a58', FARBE.flieder] as const;
-const SCHUH = ['#fbf7ec', '#dba63c', '#7a3358', '#3f6b78', FARBE.terrakotta] as const;
+const HAUT = ['#f0c79c', '#d99a6c', '#b97a50', '#eab98c', '#a8714e', FARBE.creme] as const;
+const HOSE = ['#3b4353', '#6b2f4b', '#4a3a33', '#3a4a58', FARBE.flieder, FARBE.schnabel] as const;
+const SCHUH = ['#fbf7ec', '#dba63c', '#7a3358', '#3f6b78', FARBE.terrakotta, FARBE.schnabel] as const;
 /** Kragen, Taschen und Hutnaht am Regenmantel; Locken und Haarband. */
 const NAHT = '#b57a1f', LOCKEN = '#4d3034', HAARBAND = '#b3a4f5';
+/** Das Gefieder des Pinguins; hell genug, dass die Umrisse sich davon abheben. */
+const FRACK = '#4e5a78';
 const ALIEN = { hell: '#a65c80', tief: '#5d2545', tupfen: '#bb7d99', wange: '#d0707a' } as const;
 const STRICH = { stroke: FARBE.tinte, strokeWidth: 3, strokeLinejoin: 'round', strokeLinecap: 'round' } as const;
 
@@ -42,7 +44,7 @@ function Arm({ von, bis, farbe, haut }: { von: [number, number]; bis: [number, n
 }
 
 /** Was hinter Kopf und Schultern liegt: die Nackenkrempe und die Lockenwolke. */
-const Hinterkopf = ({ id }: { id: MenschId }): ReactNode => {
+const Hinterkopf = ({ id }: { id: SkinId }): ReactNode => {
   if (id === 3) return <path d="M-41 -105C-37 -88 -20 -79 0 -79C20 -79 37 -88 41 -105Z" fill={NAHT} {...STRICH} />;
   if (id === 4) return <path d="M-29 -84a13 13 0 0 1 -9 -20a13 13 0 0 1 4 -22a14 14 0 0 1 20 -15a14.5 14.5 0 0 1 28 0a14 14 0 0 1 20 15a13 13 0 0 1 4 22a13 13 0 0 1 -9 20Z" fill={LOCKEN} {...STRICH} />;
   return null;
@@ -57,7 +59,7 @@ const Latz = (): ReactNode => (
   </>
 );
 
-const Haar = ({ id }: { id: MenschId }): ReactNode => {
+const Haar = ({ id }: { id: SkinId }): ReactNode => {
   if (id === 0) return (
     <path d="M-27 -101C-30 -122 -16 -133 -4 -131C-6 -140 4 -145 9 -139C8 -136 9 -133 12 -130C24 -126 29 -114 27 -101C20 -104 17 -112 14 -116C6 -110 -8 -109 -16 -113C-20 -110 -22 -104 -27 -101Z" fill="#6b4630" {...STRICH} />
   );
@@ -91,17 +93,58 @@ const Haar = ({ id }: { id: MenschId }): ReactNode => {
   );
 };
 
-/** Füße bei (x, y); ohne Vergrößerung rund 145 hoch. `offen`: Die Farbe steht noch nicht fest. */
+/** Flosse statt Arm und Hand. */
+const Flosse = ({ von, bis }: { von: [number, number]; bis: [number, number] }): ReactNode => {
+  const dx = bis[0] - von[0], dy = bis[1] - von[1], l = Math.hypot(dx, dy) + 5, grad = (Math.atan2(dy, dx) * 180) / Math.PI;
+  return <path transform={`translate(${von[0]} ${von[1]}) rotate(${grad})`} d={`M0 -5C${l * 0.4} -10 ${l * 0.85} -8 ${l} 0C${l * 0.85} 8 ${l * 0.4} 9 0 5Z`} fill={FRACK} {...STRICH} />;
+};
+const watschelfuss = (x: number): string => `M${x - 7} -8Q${x} -13 ${x + 7} -8L${x + 13} -1Q${x + 9} 3 ${x + 5} 0Q${x} 4 ${x - 5} 0Q${x - 9} 3 ${x - 13} -1Z`;
+/** Der Pinguin hat seinen eigenen Leib; Maße, Hände und Mienen wie bei den anderen. */
+function Pinguin({ haltung, miene }: { haltung: Haltung; miene: Miene }): ReactNode {
+  const [lx, ly, rx, ry] = HAENDE[haltung], flossen = <><Flosse von={[-19, -66]} bis={[haltung === 'steht' ? lx - 9 : lx, ly]} /><Flosse von={[19, -66]} bis={[haltung === 'steht' ? rx + 9 : rx, ry]} /></>;
+  return (
+    <>
+      <path d={watschelfuss(-13)} fill={FARBE.schnabel} {...STRICH} />
+      <path d={watschelfuss(13)} fill={FARBE.schnabel} {...STRICH} />
+      {haltung === 'steht' && flossen}
+      <path d="M-17 -76C-29 -64 -33 -46 -29 -27C-24 -5 24 -5 29 -27C33 -46 29 -64 17 -76Z" fill={FRACK} {...STRICH} />
+      <path d="M-11 -76C-20 -62 -24 -46 -20 -28C-15 -11 15 -11 20 -28C24 -46 20 -62 11 -76Z" fill={FARBE.creme} />
+      <path d="M0 -54V-37" fill="none" stroke={FRACK} strokeWidth="5" strokeDasharray="0.1 14" strokeLinecap="round" />
+      {haltung !== 'steht' && flossen}
+      <path d="M-5 -122C-10 -130 -5 -138 1 -142C0 -136 4 -134 9 -136C7 -131 7 -126 6 -122Z" fill={FRACK} {...STRICH} />
+      <ellipse cx="0" cy="-99" rx="28" ry="25" fill={FRACK} {...STRICH} />
+      <path d="M0 -109C-5 -119 -21 -117 -22 -100C-22 -86 -11 -77 0 -77C11 -77 22 -86 22 -100C21 -117 5 -119 0 -109Z" fill={FARBE.creme} />
+      <path d="M-29 -103C-30 -134 30 -134 29 -103" fill="none" stroke={FARBE.tinte} strokeWidth="11" />
+      <path d="M-29 -103C-30 -134 30 -134 29 -103" fill="none" stroke={SKINFARBE[5]} strokeWidth="5" />
+      <ellipse cx="-29" cy="-98" rx="7" ry="11" fill={SKINFARBE[5]} {...STRICH} />
+      <ellipse cx="29" cy="-98" rx="7" ry="11" fill={SKINFARBE[5]} {...STRICH} />
+      <ellipse cx="-10" cy="-99" rx="3" ry={miene === 'erschrocken' ? 4.6 : 3.8} fill={FARBE.tinte} />
+      <ellipse cx="10" cy="-99" rx="3" ry={miene === 'erschrocken' ? 4.6 : 3.8} fill={FARBE.tinte} />
+      <ellipse cx="-15" cy="-90" rx="4" ry="2.6" fill={SKINFARBE[5]} />
+      <ellipse cx="15" cy="-90" rx="4" ry="2.6" fill={SKINFARBE[5]} />
+      {miene !== 'ruhig' && <path d={miene === 'froh' ? 'M-6 -90Q0 -78 6 -90Z' : 'M-6 -90Q0 -72 6 -90Z'} fill="#c2571a" {...STRICH} strokeWidth="2.6" />}
+      <path d="M-9 -90Q0 -100 9 -90Q0 -84 -9 -90Z" fill={FARBE.schnabel} {...STRICH} strokeWidth="2.6" />
+      <path d="M0 -70L-13 -77V-63ZM0 -70L13 -77V-63Z" fill={SKINFARBE[5]} {...STRICH} strokeWidth="2.6" />
+    </>
+  );
+}
+
+/** Füße bei (x, y); ohne Vergrößerung rund 145 hoch. `offen`: Das Los entscheidet noch, ob es dieser Mensch wird oder das Alien. */
 export function MenschG({ id, x = 0, y = 0, s = 1, haltung = 'steht', miene = 'froh', offen, spiegel, className }: {
-  id: MenschId; x?: number; y?: number; s?: number; haltung?: Haltung; miene?: Miene; offen?: boolean; spiegel?: boolean; className?: string;
+  id: SkinId; x?: number; y?: number; s?: number; haltung?: Haltung; miene?: Miene; offen?: boolean; spiegel?: boolean; className?: string;
 }): ReactNode {
   const lage = `translate(${x} ${y}) scale(${spiegel ? -s : s} ${s})`;
   if (offen) return (
-    <g transform={lage}>
-      <path d="M-20 -4V-34H-27C-31 -48 -26 -66 -17 -72C-32 -84 -34 -108 -20 -121C-8 -132 8 -132 20 -121C34 -108 32 -84 17 -72C26 -66 31 -48 27 -34H20V-4Q10 1 3 -4V-26H-3V-4Q-10 1 -20 -4Z" fill="#dccfae" stroke="#9a8d70" strokeWidth="3" strokeDasharray="7 7" strokeLinejoin="round" />
-    </g>
+    <>
+      <MenschG id={id} x={x} y={y} s={s} haltung={haltung} miene={miene} spiegel={spiegel} className={className} />
+      <g transform={`translate(${x + 32 * s} ${y - 134 * s}) scale(${s})`}>
+        <circle r="15" fill={FARBE.creme} {...STRICH} />
+        <path d="M-4.5 -4.5C-4.5 -11 5 -11 5 -4.5C5 0 0 0 0 4.5M0 9.5V9.6" fill="none" {...STRICH} strokeWidth="4" />
+      </g>
+    </>
   );
-  const farbe = id === 4 ? FARBE.creme : MENSCHFARBE[id], haut = HAUT[id], [lx, ly, rx, ry] = HAENDE[haltung];
+  if (id === 5) return <g transform={lage}><g className={className}><Pinguin haltung={haltung} miene={miene} /></g></g>;
+  const farbe = id === 4 ? FARBE.creme : SKINFARBE[id], haut = HAUT[id], [lx, ly, rx, ry] = HAENDE[haltung];
   return (
     <g transform={lage}>
       <g className={className}>
@@ -212,7 +255,7 @@ export function AlienArm({ x, y, s = 1, laenge = 200, faust = false, className }
   );
 }
 
-export function MenschBild({ id, haltung, miene, offen, className }: { id: MenschId; haltung?: Haltung; miene?: Miene; offen?: boolean; className?: string }): ReactNode {
+export function MenschBild({ id, haltung, miene, offen, className }: { id: SkinId; haltung?: Haltung; miene?: Miene; offen?: boolean; className?: string }): ReactNode {
   return <svg className="sk-figur" viewBox="-48 -162 96 166" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><MenschG id={id} haltung={haltung} miene={miene} offen={offen} className={className} /></svg>;
 }
 export function AlienBild({ laune, className }: { laune?: Laune; className?: string }): ReactNode {

@@ -35,6 +35,7 @@ import { knacken } from './knacken.js';
 import { krach } from './krach.js';
 import { pflicht } from './pflicht.js';
 import { schlag } from './schlag.js';
+import { verteileSkins } from './skins.js';
 import { spuren } from './spuren.js';
 import { streich } from './streich.js';
 import { siegerVon, wertung } from './wertung.js';
@@ -86,7 +87,11 @@ export class Runde {
       throw new Error('Eine Runde braucht genau ein Alien und ein bis fünf Menschen.');
     }
     let figur = 0;
-    this.sitze = sitze.map((s, nr) => ({ nr, rolle: s.rolle, mensch: s.rolle === 'mensch' ? (figur++ as MenschId) : null, name: s.name, bot: s.bot }));
+    const skins = verteileSkins(sitze.flatMap((s) => (s.rolle === 'mensch' ? [s.skin ?? null] : [])));
+    this.sitze = sitze.map((s, nr) => {
+      const mensch = s.rolle === 'mensch' ? (figur++ as MenschId) : null;
+      return { nr, rolle: s.rolle, mensch, skin: mensch === null ? null : skins[mensch]!, name: s.name, bot: s.bot };
+    });
     this.zahlen = zahlenFuer(menschen as Menschenzahl);
     this.welt = neueWelt(this.sitze);
     for (const s of this.sitze) if (s.rolle === 'mensch') this.puffer.set(s.nr, new Eingabepuffer());

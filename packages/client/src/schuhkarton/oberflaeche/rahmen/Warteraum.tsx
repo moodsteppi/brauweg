@@ -8,6 +8,7 @@ import { tf } from '../../../i18n/einsetzen';
 import type { Stand } from '../../netz';
 import { grundText } from '../../text';
 import { AlienBild, MenschBild } from './Figuren';
+import { Figurenwahl } from './Figurenwahl';
 import { Freunde } from './Freunde';
 import { Platzregler } from './Platzregler';
 import { plaetzeVon, type Platz } from './rollen';
@@ -15,7 +16,7 @@ import { Symbol } from './Symbole';
 import { teileRaum, type Geteilt } from './teilen';
 
 function PlatzBild({ p }: { p: Platz }): ReactNode {
-  return p.rolle === 'alien' ? <AlienBild laune={p.da ? 'froh' : 'schlaeft'} className="sk-atmet" /> : <MenschBild id={p.mensch} offen={p.rolle === 'offen'} />;
+  return p.rolle === 'alien' ? <AlienBild laune={p.da ? 'froh' : 'schlaeft'} className="sk-atmet" /> : <MenschBild id={p.skin} offen={p.rolle === 'offen'} />;
 }
 
 export function Warteraum({ lobby, hinweis, getrennt, senden, onVerlassen }: {
@@ -68,6 +69,8 @@ export function Warteraum({ lobby, hinweis, getrennt, senden, onVerlassen }: {
             );
         })}
       </div>
+
+      <Figurenwahl lobby={lobby} senden={senden} />
 
       <p className="sk-buehne-satz" role="status">
         {getrennt ? t('schuhkarton.wiederkommen')

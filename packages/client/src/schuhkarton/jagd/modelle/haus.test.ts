@@ -1,12 +1,13 @@
 /** Das Haus gegen die Listen des Regelkerns: Was man sieht, muss da stehen, wo man dagegenläuft, und umgekehrt. */
-import { InstancedMesh, Matrix4, Mesh, PerspectiveCamera, SkinnedMesh, Vector3, type Bone, type LOD, type Object3D, type ShaderMaterial } from 'three';
+import { Color, InstancedMesh, Matrix4, Mesh, PerspectiveCamera, SkinnedMesh, Vector3, type Bone, type LOD, type Object3D, type ShaderMaterial } from 'three';
 import { describe, expect, it } from 'vitest';
 
 import { ABLAGEN, DINGE, DINGMASS, DURCHGAENGE, HOCHPLATTEN, imKarton, INNEN, KAESTEN, KARTON, KARTONSACHEN, KARTONWAENDE, KARTONWEGE, KASTENMASS, LEITER, LOCHHOEHE, MAUER, MAUERN, MAUSELOECHER, MOEBEL, PAPPE, STATIONEN, TUEREN, type Durchbruch } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { KRACHMACHER } from '@brauweg/schuhkarton-kern/jagd/krach';
+import { SKINS } from '@brauweg/schuhkarton-kern/jagd/skins';
 import { LOECHER } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import { KARTONWERTE } from '@brauweg/schuhkarton-kern/jagd/werte';
-import type { Ausgangfarbe, DingArt, DingStand, DurchgangSicht, DurchgangZustand, KastenSicht, Krater, Raum, SpielArt, WerkzeugSicht } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { Ausgangfarbe, DingArt, DingStand, DurchgangSicht, DurchgangZustand, KastenSicht, Krater, Raum, SkinId, SpielArt, WerkzeugSicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { station } from '../../modelle/alien/pflicht';
 import { baueDinge, HEBEHOEHE, type Dingmodell } from './dinge';
@@ -497,11 +498,17 @@ describe('Spuren', () => {
   it('zeigen, was die Sicht meldet, und verschwinden mit ihr', () => {
     const m = baueSpuren(), spur = { x: 41, z: 5, winkel: 1, um: 3, wer: 0, satt: false, links: true } as const;
     const da = (i: number): number[] | null => { const l = new Matrix4(); m.netz.getMatrixAt(i, l); return l.determinant() === 0 ? null : [l.elements[12]!, l.elements[14]!]; };
-    m.stelle([spur, null, { ...spur, x: 42, wer: 1, satt: true }], 4);
+    m.stelle([spur, null, { ...spur, x: 42, wer: 1, satt: true }], 4, []);
     expect([da(0), da(1), da(2)]).toEqual([[41, 5], null, [42, 5]]);
     // Nach ihrer Zeit sind sie weg, auch wenn die Sicht sie noch nennt.
-    m.stelle([spur], 900);
+    m.stelle([spur], 900, []);
     expect([da(0), da(2)]).toEqual([null, null]);
+    m.entsorgen();
+  });
+  it('haben die Farbe der Figur, nicht die der Nummer', () => {
+    const m = baueSpuren(), spur = { x: 41, z: 5, winkel: 1, um: 3, wer: 0, satt: true, links: true } as const, farbe = new Color();
+    const mit = (skin: SkinId): string => { m.stelle([spur], 3, [{ nr: 1, rolle: 'mensch', mensch: 0, skin, name: 'A', bot: false }]); m.netz.getColorAt(0, farbe); return farbe.getHexString(); };
+    expect(new Set(SKINS.map(mit)).size).toBe(6);
     m.entsorgen();
   });
 });

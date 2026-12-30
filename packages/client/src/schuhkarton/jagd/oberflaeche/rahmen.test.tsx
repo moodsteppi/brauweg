@@ -190,7 +190,7 @@ describe('Ergebnis', () => {
 
 describe('Lesbar und zu treffen', () => {
   const css = (p: string): string => readFileSync(resolve(process.cwd(), 'src/schuhkarton', p), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-  const grund = css('schuhkarton.css'), jagd = css('jagd/oberflaeche/jagd.css') + css('jagd/oberflaeche/rahmen.css');
+  const grund = css('schuhkarton.css'), jagd = css('jagd/oberflaeche/jagd.css') + css('jagd/oberflaeche/rahmen.css') + css('oberflaeche/rahmen/figurenwahl.css');
   const farben = Object.fromEntries([...grund.matchAll(/--([a-z]+):\s*(#[0-9a-f]{3,6})\b/gi)].map((m) => [m[1]!, m[2]!]));
   const hex = (wert: string): string => { 
     const v = /var\(--([a-z]+)/.exec(wert), h = v ? farben[v[1]!]! : wert.trim();
@@ -225,7 +225,8 @@ describe('Lesbar und zu treffen', () => {
   it('kein Knopf wird irgendwo kleiner als 56 px gemacht', () => {
     for (const [, wo, was] of jagd.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
       if (!/button|skj-(?:klein|gross|tun|springen|schlag|uebersicht)\b(?!.*(?:svg|\.skj-bild| b| i| small|::))/.test(wo!)) continue;
-      if (/button[^,]* \S/.test(wo!.trim())) continue;
+      // Was im Knopf steht oder an ihm klebt, ist nicht seine Tippfläche.
+      if (/button[^,]*(?: \S|::)/.test(wo!.trim())) continue;
       // Der Schalter für die Steuerung ist mit Absicht klein gemalt; treffen kann man ihn auch darüber und darunter.
       if (wo!.includes('.skj-steuer .skj-wahl button')) continue;
       for (const [, px] of was!.matchAll(/(?:^|;|\s)(?:min-)?(?:height|width):\s*(\d+)px/g)) expect(Number(px), wo!.trim()).toBeGreaterThanOrEqual(56);

@@ -196,17 +196,21 @@ export interface Knack {
 // ---------------------------------------------------------------- Sitze
 
 export type Rolle = 'alien' | 'mensch';
-/** Nummer der Figur, zugleich ihre Farbe. */
+/** Nummer des Menschen in der Runde, in der Reihenfolge der Sitze. Wie er aussieht, sagt sein Skin. */
 export type MenschId = 0 | 1 | 2 | 3 | 4;
+/** Aussehen und Leitfarbe eines Menschen (skins.ts). Nur Ansicht: Keine Regel fragt danach. */
+export type SkinId = 0 | 1 | 2 | 3 | 4 | 5;
 export type Menschenzahl = 1 | 2 | 3 | 4 | 5;
 
-export interface SitzVorgabe { rolle: Rolle; name: string; bot: boolean }
+/** Ohne `skin` bekommt der Sitz die nächste freie Figur. */
+export interface SitzVorgabe { rolle: Rolle; name: string; bot: boolean; skin?: SkinId }
 export interface Sitz {
   /** Stelle in der Sitzliste; damit ruft der Server handeln() und sichtFuer() auf. */
   nr: number;
   rolle: Rolle;
-  /** Welche Figur der Sitz spielt, beim Alien null. */
+  /** Welchen Menschen der Sitz spielt und welche Figur der trägt, beim Alien beides null. */
   mensch: MenschId | null;
+  skin: SkinId | null;
   name: string;
   /** Wird dieser Sitz gerade von einem Bot gespielt? Kann in der Runde wechseln. */
   bot: boolean;

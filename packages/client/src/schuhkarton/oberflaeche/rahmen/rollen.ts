@@ -1,6 +1,6 @@
-/** Wer spielt was: Plätze im Warteraum mit ihrer Farbe und der Rollentausch nach der Runde. */
+/** Wer spielt was: Plätze im Warteraum mit ihrer Figur und der Rollentausch nach der Runde. */
 import type { AlienWahl, Lobby } from '@brauweg/schuhkarton-kern/jagd/protokoll';
-import type { MenschId, Rolle, Sitz } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { Rolle, Sitz, SkinId } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 export type Rollenwahl = Rolle | 'zufall';
 
@@ -10,26 +10,27 @@ export interface Platz {
   bot: number | null;
   name: string | null;
   da: boolean;
-  /** `offen`: Das Los entscheidet erst beim Start, dann steht auch die Farbe noch nicht fest. */
+  /** `offen`: Das Los entscheidet erst beim Start. */
   rolle: Rolle | 'offen';
-  mensch: MenschId;
+  /** Ausgesucht oder, beim Bot, übrig. Wer das Alien ist, hat auch eine. */
+  skin: SkinId;
   /** Was man wählen muss, damit dieser Platz das Alien wird; null, wenn es nicht geht. */
   wahl: AlienWahl | null;
 }
 
 /**
  * Dieselbe Reihenfolge wie beim Start im Server (realtime/schuhkarton.ts): erst die Leute, dann Bots; der
- * erste Bot ist gemeint, wenn „Bot“ das Alien sein soll; Farben in Sitzreihenfolge ohne das Alien.
+ * erste Bot ist gemeint, wenn „Bot“ das Alien sein soll.
  */
 export function plaetzeVon(l: Lobby): Platz[] {
-  let mensch = 0, bots = 0;
+  let bots = 0;
   return Array.from({ length: l.plaetze }, (_, i) => {
     const p = l.leute[i], bot = p ? null : ++bots;
     const alien = l.alien === 'bot' ? bot === 1 : p !== undefined && p.id === l.alien;
     return {
       id: p?.id ?? null, bot, name: p?.name ?? null, da: p?.da ?? true,
       rolle: l.alien === 'zufall' ? 'offen' : alien ? 'alien' : 'mensch',
-      mensch: (alien ? 0 : Math.min(4, mensch++)) as MenschId,
+      skin: p?.skin ?? l.bots[bot! - 1] ?? 0,
       wahl: p ? p.id : bot === 1 ? 'bot' : null,
     };
   });

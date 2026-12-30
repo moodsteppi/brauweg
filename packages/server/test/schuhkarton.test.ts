@@ -230,6 +230,58 @@ test('Zu sechst: ein Alien gegen fünf, jeder mit seiner eigenen Farbe; wer kein
   assert.ok(sichten.every((s) => s.sitze.length === 6 && s.sitze.every((x) => !x.bot)));
 });
 
+test('Figuren: Jeder sucht sich eine aus, keine gibt es zweimal, und Bots nehmen den Rest', async (t) => {
+  const { verbinden } = await aufbau(t);
+  const anna = await verbinden();
+  const figuren = async (l: Leitung, passt: (skins: number[]) => boolean) => {
+    const { lobby } = await l.warte('lobby', (n) => passt(n.lobby.leute.map((p) => p.skin)));
+    return [...lobby.leute.map((p) => p.skin), ...lobby.bots];
+  };
+  // Der gemerkte Wunsch kommt schon mit dem Eintritt; was für Bots übrig bleibt, steht dabei.
+  anna.senden({ t: 'neu', v, name: 'Anna', plaetze: 4, skin: 5 });
+  const za = await anna.warte('zugang');
+  assert.deepEqual(await figuren(anna, (s) => s.length === 1), [5, 0, 1, 2]);
+  // Vergeben oder Unsinn: Dann ist es die nächste freie, und niemand steht vor der Tür.
+  const ben = await verbinden();
+  ben.senden({ t: 'beitreten', v, name: 'Ben', code: za.code, skin: 5 });
+  await ben.warte('zugang');
+  assert.deepEqual(await figuren(ben, (s) => s.length === 2), [5, 0, 1, 2]);
+  const cem = await verbinden();
+  cem.senden({ t: 'beitreten', v, name: 'Cem', code: za.code, skin: 'pinguin' } as Record<string, unknown>);
+  const zc = await cem.warte('zugang');
+  assert.deepEqual(await figuren(cem, (s) => s.length === 3), [5, 0, 1, 2]);
+
+  // Aussuchen darf jeder, nicht nur wer den Raum aufgemacht hat.
+  ben.senden({ t: 'skin', skin: 5 });
+  assert.deepEqual(await ben.warte('fehler'), { t: 'fehler', grund: 'skinVergeben', fatal: false });
+  for (const skin of [-1, 6, 1.5, '2', null, undefined]) {
+    ben.senden({ t: 'skin', skin } as Record<string, unknown>);
+    assert.equal((await ben.warte('fehler')).grund, 'ungueltig');
+  }
+  ben.senden({ t: 'skin', skin: 2 });
+  assert.deepEqual(await figuren(anna, (s) => s[1] === 2), [5, 2, 1, 0]);
+  // Was Ben nicht mehr trägt, ist wieder frei; auch das Alien darf wählen.
+  anna.senden({ t: 'alien', wer: za.ich });
+  anna.senden({ t: 'skin', skin: 0 });
+  assert.deepEqual(await figuren(cem, (s) => s[0] === 0), [0, 2, 1, 3]);
+
+  // Wer wiederkommt, sieht aus wie vorher, was er sich auch wünscht.
+  cem.ws.terminate();
+  await anna.warte('lobby', (n) => n.lobby.leute.some((p) => !p.da));
+  const zurueck = await verbinden();
+  zurueck.senden({ t: 'weiter', v, code: za.code, schluessel: zc.schluessel, skin: 4 } as Record<string, unknown>);
+  assert.deepEqual(await figuren(zurueck, (s) => s.length === 3), [0, 2, 1, 3]);
+
+  anna.senden({ t: 'start' });
+  const sichten = await Promise.all([anna, ben, zurueck].map((l) => l.bis('Sicht', () => l.stand.sicht)));
+  for (const s of sichten) assert.deepEqual(s.sitze.map((x) => [x.mensch, x.skin]), [[null, null], [0, 2], [1, 1], [2, 3]]);
+  // In der Runde steht fest, wer wie aussieht: Es geschieht nichts, und niemand bekommt eine Absage.
+  ben.senden({ t: 'skin', skin: 4 });
+  ben.senden({ t: 'skin', skin: 9 } as Record<string, unknown>);
+  assert.equal((await ben.warte('fehler')).grund, 'ungueltig', 'die erste Absage gilt erst der zweiten Nachricht');
+  assert.equal(ben.stand.sicht!.sitze[1]!.skin, 2);
+});
+
 /** Ob sich eine Figur mindestens so weit bewegt. Gefragt wird der Server: Das Alien sieht sie nur, wenn sie offen im Licht seiner Hand steht. */
 const laeuftLos = (l: Leitung, runde: Runde, sitz: number, weit = 0.5) => {
   const f = runde.welt.menschen.find((m) => m.id === runde.sitze[sitz]!.mensch)!, { x, z } = f;

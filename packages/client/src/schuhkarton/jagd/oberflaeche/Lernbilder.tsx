@@ -1,7 +1,7 @@
 /** Die Bildfolgen der Anleitung: drei je Rolle, je vier Bilder. Titel und Satz stehen darunter, im Bild nur EASY und HARD, wie im Spiel. */
 import type { ReactNode } from 'react';
 
-import { FARBE, MENSCHFARBE } from '../../farben';
+import { FARBE, SKINFARBE } from '../../farben';
 import { AlienArm, AlienG, MenschG } from '../../oberflaeche/rahmen/Figuren';
 import { AUSGANGFARBEN } from '../modelle/formen';
 import { WerkzeugG } from './Bilder';
@@ -135,7 +135,7 @@ const Welle = ({ r, n }: { r: number; n: number }): ReactNode => (
 );
 const Horchen: readonly [ReactNode, ReactNode, ReactNode, ReactNode] = [
   <ImDunkeln key="1"><g className="skj-umriss"><Schuh x={236} y={216} b={132} h={84} /></g><Welle r={112} n={2} /><Puppe lebt><AlienG x={62} y={146} s={0.72} laune="suchend" blick={[10, 0]} /></Puppe></ImDunkeln>,
-  <ImDunkeln key="2"><Welle r={186} n={4} /><Echo x={232} y={214} farbe={MENSCHFARBE[1]} /><g className="skj-umriss"><Schuh x={236} y={216} b={132} h={84} drin /></g><Puppe lebt><MenschG id={1} x={216} y={212} s={0.56} haltung="zieht" miene="erschrocken" /></Puppe><Puppe><AlienG x={62} y={146} s={0.72} laune="suchend" blick={[10, 2]} /></Puppe></ImDunkeln>,
+  <ImDunkeln key="2"><Welle r={186} n={4} /><Echo x={232} y={214} farbe={SKINFARBE[1]} /><g className="skj-umriss"><Schuh x={236} y={216} b={132} h={84} drin /></g><Puppe lebt><MenschG id={1} x={216} y={212} s={0.56} haltung="zieht" miene="erschrocken" /></Puppe><Puppe><AlienG x={62} y={146} s={0.72} laune="suchend" blick={[10, 2]} /></Puppe></ImDunkeln>,
   <ImDunkeln key="3"><Zacken x={164} y={168} r={96} farbe={FARBE.senf} n={13} /><Risse x={164} y={218} s={0.95} /><Puppe><Schuh x={168} y={220} b={168} h={30} /></Puppe><Puppe><g transform="rotate(32 264 100)"><MenschG id={1} x={266} y={146} s={0.56} haltung="jubelt" miene="erschrocken" /></g></Puppe><Puppe lebt><AlienArm x={158} y={204} s={1.1} laenge={200} faust /></Puppe></ImDunkeln>,
   <ImDunkeln key="4"><Bogen d="M150 206Q152 184 226 183T304 206Q300 228 226 229T150 206Z" farbe="#5a57a0" hoch={0} /><Puppe><g transform="translate(186 206) scale(-1 1) rotate(-86)"><MenschG id={1} s={0.56} haltung="steht" miene="ruhig" /></g></Puppe><Puppe lebt><Sterne x={246} y={150} /></Puppe><Puppe><AlienG x={74} y={146} s={0.72} laune="froh" blick={[10, 6]} /></Puppe></ImDunkeln>,
 ];

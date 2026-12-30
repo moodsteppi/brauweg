@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { DURCHGAENGE, KAESTEN, freieSicht, imKarton } from '../src/jagd/arena.js';
 import * as neu from '../src/jagd/protokoll.js';
 import { HANDELN, Runde, TAKTFOLGE } from '../src/jagd/runde.js';
+import { istSkin, verteileSkins } from '../src/jagd/skins.js';
 import type { Aktion, KnackZug, Punkt, Sicht } from '../src/jagd/typen.js';
 import { entkommen, versetze } from '../src/jagd/welt.js';
 import { DT, RUNDE, TAKT, lichtWeite, zahlenFuer } from '../src/jagd/werte.js';
@@ -43,6 +44,17 @@ test('Besetzung: ein Alien, ein bis fünf Menschen; je mehr es sind, desto mehr 
   assert.ok(alle.every((n, i) => i === 0 || n > alle[i - 1]!), `${alle}`);
   for (const [i, n] of alle.entries()) assert.ok(n / (i + 1) < alle[0]! * 1.25, `${i + 1}: je Kopf nicht viel mehr als allein`);
   assert.deepEqual(runde(5).sitze.map((s) => s.mensch), [null, 0, 1, 2, 3, 4]);
+});
+
+test('Skins: jede Figur einmal, Wünsche zuerst, und der Sitz bleibt davon unberührt', () => {
+  assert.deepEqual(verteileSkins([null, null, null]), [0, 1, 2]);
+  assert.deepEqual(verteileSkins([5, null, 0, 5, null, null]), [5, 1, 0, 2, 3, 4], 'der erste gewinnt, auch gegen jemanden ohne Wunsch davor');
+  assert.deepEqual([0, 5, 6, -1, 0.5, '1', null, undefined].map(istSkin), [true, true, ...Array<boolean>(6).fill(false)]);
+  const vorgabe = sitze(4), r = new Runde({ startwert: 1, sitze: vorgabe.map((s, i) => ({ ...s, skin: ([3, 5, 5, 0] as const)[i] })) });
+  // Das Alien hat eine ausgesucht und trägt sie nicht; deshalb darf sie auch jemand anders haben.
+  assert.deepEqual(r.sitze.map((s) => [s.mensch, s.skin]), [[null, null], [0, 5], [1, 1], [2, 0], [3, 2]]);
+  assert.deepEqual(r.sichtFuer(0).sitze, r.sitze);
+  assert.deepEqual(r.welt, new Runde({ startwert: 1, sitze: vorgabe }).welt, 'reine Ansicht');
 });
 
 test('jede Kennung in HANDELN gibt es, und kein Regelteil fehlt darin', () => {

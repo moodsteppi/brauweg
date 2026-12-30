@@ -37,11 +37,11 @@ describe('Wer rechts oben steht', () => {
     for (const x of s.stand) x.lage = 'haus';
     expect(lage(s).andere).toEqual([]);
     insKarton(s, 1); istFrei(s, 2);
-    expect(lage(s).andere).toEqual([{ id: 1, lage: 'karton' }, { id: 2, lage: 'frei' }]);
+    expect(lage(s).andere).toEqual([{ id: 1, skin: 1, lage: 'karton' }, { id: 2, skin: 2, lage: 'frei' }]);
   });
   it('wer selbst im Schuhkarton sitzt, sieht die anderen darin neben sich und liest es nicht noch', () => {
     const s = frischeSicht('mensch'); insKarton(s, 0); insKarton(s, 1); istFrei(s, 2);
-    expect(lage(s).andere).toEqual([{ id: 2, lage: 'frei' }]);
+    expect(lage(s).andere).toEqual([{ id: 2, skin: 2, lage: 'frei' }]);
   });
 });
 
@@ -243,7 +243,7 @@ describe('Der eine Hinweis', () => {
     const t = draussen();
     t.stand.find((x) => x.id === 2)!.lage = 'haus';
     Object.assign(t.stand.find((x) => x.id === 1)!, { lage: 'raus', faenge: 3 });
-    expect(lage(t).andere).toEqual([{ id: 1, lage: 'raus' }]);
+    expect(lage(t).andere).toEqual([{ id: 1, skin: 1, lage: 'raus' }]);
     // Sind die anderen weg, wartet der Entkommene auf niemanden mehr.
     const u = bildsicht('frei');
     Object.assign(u.stand.find((x) => x.id === 1)!, { lage: 'raus', faenge: 3 }); istFrei(u, 2);

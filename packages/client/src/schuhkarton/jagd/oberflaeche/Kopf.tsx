@@ -42,7 +42,7 @@ export function AndereReihe({ andere, name }: { andere: readonly Andere[]; name:
     <div className="skj-andere" data-reihen={andere.length}>
       {andere.map((a) => (
         <p key={a.id} data-lage={a.lage} role="img" aria-label={andererSatz(a, name(a.id))}>
-          <Gesicht id={a.id} />{a.lage === 'karton' ? <Kartonbild /> : a.lage === 'raus' ? <Haustierbild /> : <Rausbild />}
+          <Gesicht id={a.skin} />{a.lage === 'karton' ? <Kartonbild /> : a.lage === 'raus' ? <Haustierbild /> : <Rausbild />}
         </p>
       ))}
     </div>

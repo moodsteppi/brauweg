@@ -1,4 +1,5 @@
-import type { Lobby } from '@brauweg/schuhkarton-kern/jagd/protokoll';
+import type { Lobby, LobbyPlatz } from '@brauweg/schuhkarton-kern/jagd/protokoll';
+import { SKINS, verteileSkins } from '@brauweg/schuhkarton-kern/jagd/skins';
 import type { Sitz } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { cleanup, createEvent, fireEvent, render, screen, within } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
@@ -10,44 +11,49 @@ import de from '../../../i18n/de/schuhkarton';
 import en from '../../../i18n/en/schuhkarton';
 import { heimspiele } from '../../../startseite/heimspiele';
 import { setzeUmfang } from '../../../umfang';
+import { gemerkterSkin } from '../../skin';
 import { Titelbild } from './Bilder';
 import { Freunde } from './Freunde';
 import { naechstesAlien, plaetzeVon } from './rollen';
+import { MenschBild } from './Figuren';
 import { Warteraum } from './Warteraum';
 
 const abruf = vi.hoisted(() => vi.fn());
 vi.mock('../../../api', async (echt) => { const m = await echt<typeof import('../../../api')>(); return { ...m, gruppeApi: { ...m.gruppeApi, abruf } }; });
 
-const lobby = (mehr: Partial<Lobby> = {}): Lobby => ({
-  code: 'ABC234', ich: 'p1', gastgeber: 'p1', plaetze: 4, alien: 'zufall', laeuft: false,
-  leute: [{ id: 'p1', name: 'Bo', da: true }, { id: 'p2', name: 'Kim', da: true }], ...mehr });
-const sitz = (nr: number, rolle: Sitz['rolle'], name: string, mensch: Sitz['mensch'] = null, bot = false): Sitz => ({ nr, rolle, mensch, name, bot });
+const person = (nr: number, name: string, da = true, skin = SKINS[nr - 1]!): LobbyPlatz => ({ id: `p${nr}`, name, da, skin });
+/** Wie der Server: Bots bekommen, was die Leute übrig lassen. */
+const lobby = (mehr: Partial<Lobby> = {}): Lobby => {
+  const l: Lobby = { code: 'ABC234', ich: 'p1', gastgeber: 'p1', plaetze: 4, alien: 'zufall', laeuft: false, leute: [person(1, 'Bo'), person(2, 'Kim')], bots: [], ...mehr };
+  return { ...l, bots: verteileSkins([...l.leute.map((p) => p.skin), ...Array.from({ length: l.plaetze - l.leute.length }, () => null)]).slice(l.leute.length) };
+};
+const sitz = (nr: number, rolle: Sitz['rolle'], name: string, mensch: Sitz['mensch'] = null, bot = false): Sitz => ({ nr, rolle, mensch, skin: mensch, name, bot });
 
-beforeEach(() => { abruf.mockReset(); });
+beforeEach(() => { abruf.mockReset(); localStorage.clear(); });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe('Plätze und Rollentausch', () => {
-  it('nur der erste Bot kann Alien werden, Farben zählen ohne das Alien', () => {
-    expect(plaetzeVon(lobby({ alien: 'bot' })).map((p) => [p.rolle, p.mensch, p.wahl])).toEqual([['mensch', 0, 'p1'], ['mensch', 1, 'p2'], ['alien', 0, 'bot'], ['mensch', 2, null]]);
+  it('nur der erste Bot kann Alien werden, und jeder steht mit seiner Figur da', () => {
+    expect(plaetzeVon(lobby({ alien: 'bot', leute: [person(1, 'Bo', true, 5), person(2, 'Kim', true, 0)] })).map((p) => [p.rolle, p.skin, p.wahl])).toEqual([['mensch', 5, 'p1'], ['mensch', 0, 'p2'], ['alien', 1, 'bot'], ['mensch', 2, null]]);
     expect(plaetzeVon(lobby({ alien: 'p1' })).map((p) => p.rolle)).toEqual(['alien', 'mensch', 'mensch', 'mensch']);
     expect(plaetzeVon(lobby()).every((p) => p.rolle === 'offen')).toBe(true);
   });
 
   it('allein tauscht man mit dem Bot, hin und zurück', () => {
-    const l = lobby({ leute: [{ id: 'p1', name: 'Bo', da: true }] });
+    const l = lobby({ leute: [person(1, 'Bo')] });
     expect(naechstesAlien(l, [sitz(0, 'mensch', 'Bo', 0), sitz(1, 'alien', 'Bot 1', null, true)], 'mensch')).toBe('p1');
     expect(naechstesAlien(l, [sitz(0, 'alien', 'Bo'), sitz(1, 'mensch', 'Bot 1', 0, true)], 'alien')).toBe('bot');
   });
 
   it('zu mehreren geht es reihum, Abwesende werden übersprungen', () => {
-    const leute = [{ id: 'p1', name: 'Bo', da: true }, { id: 'p2', name: 'Kim', da: false }, { id: 'p3', name: 'Lu', da: true }];
+    const leute = [person(1, 'Bo'), person(2, 'Kim', false), person(3, 'Lu')];
     const sitze = [sitz(0, 'alien', 'Bo'), sitz(1, 'mensch', 'Kim', 0), sitz(2, 'mensch', 'Lu', 1)];
     expect(naechstesAlien(lobby({ leute }), sitze, 'alien')).toBe('p3');
     expect(naechstesAlien(lobby({ leute: leute.map((p) => ({ ...p, da: true })) }), sitze, 'alien')).toBe('p2');
   });
 
   it('kommt mit zwei gleichen Namen zurecht', () => {
-    const l = lobby({ plaetze: 2, leute: [{ id: 'p1', name: 'Bo', da: true }, { id: 'p2', name: 'Bo', da: true }] });
+    const l = lobby({ plaetze: 2, leute: [person(1, 'Bo'), person(2, 'Bo')] });
     expect(naechstesAlien(l, [sitz(0, 'mensch', 'Bo', 0), sitz(1, 'alien', 'Bo')], 'mensch')).toBe('p1');
   });
 });
@@ -71,14 +77,45 @@ describe('Warteraum', () => {
   });
 
   it('zwei bis sechs Plätze stehen zur Wahl, zu sechst stehen sechs auf der Bühne, und wer schon da ist, wird nicht ausgesperrt', () => {
-    const senden = zeige(lobby({ plaetze: 6, alien: 'p1', leute: ['Bo', 'Kim', 'Lu'].map((name, i) => ({ id: `p${i + 1}`, name, da: true })) }));
+    const senden = zeige(lobby({ plaetze: 6, alien: 'p1', leute: ['Bo', 'Kim', 'Lu'].map((name, i) => person(i + 1, name)) }));
     const wahl = within(screen.getByRole('radiogroup', { name: 'Plätze' })).getAllByRole('radio');
     expect(wahl.map((e) => [e.textContent, (e as HTMLButtonElement).disabled])).toEqual([['2', true], ['3', false], ['4', false], ['5', false], ['6', false]]);
     fireEvent.click(wahl[3]!);
     expect(senden.mock.calls).toEqual([[{ t: 'plaetze', plaetze: 5 }]]);
     expect(document.querySelectorAll('.sk-buehne[data-zahl="6"] .sk-platz')).toHaveLength(6);
-    // Fünf Menschen, fünf verschiedene Farben.
-    expect(plaetzeVon(lobby({ plaetze: 6, alien: 'p1' })).filter((p) => p.rolle === 'mensch').map((p) => p.mensch)).toEqual([0, 1, 2, 3, 4]);
+    // Sechs Leute, sechs verschiedene Figuren.
+    expect(new Set(plaetzeVon(lobby({ plaetze: 6 })).map((p) => p.skin)).size).toBe(6);
+  });
+
+  const figuren = (): HTMLButtonElement[] => within(screen.getByRole('radiogroup', { name: 'Deine Figur' })).getAllByRole('radio') as HTMLButtonElement[];
+  it('jeder sucht sich seine Figur aus, auch wer nicht Gastgeber ist oder das Alien wird, und das Gerät merkt sie sich', () => {
+    const senden = zeige(lobby({ ich: 'p2', alien: 'p2', leute: [person(1, 'Bo', true, 3), person(2, 'Kim', true, 0)] }));
+    expect(figuren().map((e) => [e.getAttribute('aria-label'), e.getAttribute('aria-checked'), e.disabled])).toEqual([
+      ['Schal', 'true', false], ['Dutts', 'false', false], ['Mütze', 'false', false], ['Regenhut, hat Bo', 'false', true], ['Locken', 'false', false], ['Pinguin', 'false', false]]);
+    fireEvent.click(figuren()[3]!);
+    expect(senden).not.toHaveBeenCalled();
+    expect(gemerkterSkin()).toBeUndefined();
+    fireEvent.click(figuren()[5]!);
+    expect(senden.mock.calls).toEqual([[{ t: 'skin', skin: 5 }]]);
+    expect(gemerkterSkin()).toBe(5);
+    // Die eigene noch einmal: Zu ändern gibt es nichts, aber jetzt ist sie ausgesucht.
+    fireEvent.click(figuren()[0]!);
+    expect(senden).toHaveBeenCalledTimes(1);
+    expect(gemerkterSkin()).toBe(0);
+  });
+  it('was ein Bot gerade hätte, ist frei', () => {
+    zeige(lobby({ plaetze: 6 }));
+    expect(figuren().map((e) => e.disabled)).toEqual([false, true, false, false, false, false]);
+  });
+  it('aus dem Gerätespeicher kommt nur, was es gibt', () => {
+    for (const [roh, was] of [['5', 5], ['0', 0], ['6', undefined], ['', undefined], ['pinguin', undefined], ['1.5', undefined]] as const) { localStorage.setItem('schuhkarton-skin', roh); expect(gemerkterSkin(), roh).toBe(was); }
+  });
+  it('sechs Zeichnungen, keine wie die andere; ausgelost wird mit Fragezeichen, die Figur bleibt zu sehen', () => {
+    const bilder = SKINS.map((s) => renderToStaticMarkup(<MenschBild id={s} />));
+    expect(new Set(bilder).size).toBe(6);
+    const innen = bilder[5]!.replace(/<\/?svg[^>]*>/g, ''), offen = renderToStaticMarkup(<MenschBild id={5} offen />);
+    expect(offen).toContain(innen);
+    expect(offen.length).toBeGreaterThan(bilder[5]!.length);
   });
 
   describe('Plätze ziehen', () => {
@@ -106,7 +143,7 @@ describe('Warteraum', () => {
     });
     it('am Rand ist Schluss, und wer schon da ist, wird nicht hinausgewischt', () => {
       const voll = wisch(500, 600); expect(voll).toMatchObject({ gesendet: [6], an: '6' }); expect(voll.mitten).toBeLessThan(6);
-      const leute = ['Bo', 'Kim', 'Lu'].map((name, i) => ({ id: `p${i + 1}`, name, da: true }));
+      const leute = ['Bo', 'Kim', 'Lu'].map((name, i) => ({ id: `p${i + 1}`, name, da: true, skin: i as 0 | 1 | 2 }));
       expect(wisch(-200, 600, 'pointerUp', lobby({ plaetze: 4, leute }))).toMatchObject({ gesendet: [3], an: '3' });
     });
     it('Gäste ziehen nichts', () => { expect(wisch(60, 600, 'pointerUp', lobby({ plaetze: 4, gastgeber: 'p2' }))).toMatchObject({ gesendet: [], an: '4' }); });

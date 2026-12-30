@@ -1,5 +1,6 @@
 /** Karte und Wegpunkt der Menschen und die Echos am Rand ohne Browser: was darauf steht und wo das Zeichen am Schirm sitzt. */
 import { DURCHGAENGE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import type { SkinId } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { describe, expect, it } from 'vitest';
 
 import { alleSchluessel, frischeSicht, ich, insKarton, istFrei, kenntAusgaenge, stelle, werkzeug } from '../proben/spielbilder';
@@ -19,8 +20,11 @@ describe('Karte', () => {
     s.kaesten.forEach((k, i) => { k.zustand = i === 1 ? 'zu' : 'leer'; });
     const k = kartenlage(s, 0)!;
     expect(k.andere).toEqual([expect.objectContaining({ id: 1, karton: true })]);
-    Object.assign(s.menschen.find((m) => m.id === 1)!, { x: 12, z: 34 }); expect(kartenlage(s, 0)!.andere).toEqual([{ id: 1, x: 12, z: 34, karton: false }]);
-    expect([k.ich.id, k.kaesten, k.alle]).toEqual([ich(s).id, [1], false]);
+    Object.assign(s.menschen.find((m) => m.id === 1)!, { x: 12, z: 34 }); expect(kartenlage(s, 0)!.andere).toEqual([{ id: 1, skin: 1, x: 12, z: 34, karton: false }]);
+    expect([k.ich.skin, k.kaesten, k.alle]).toEqual([0, [1], false]);
+    // Wer eine andere Figur trägt, hat auch auf der Karte deren Farbe.
+    for (const x of s.sitze) if (x.mensch !== null) x.skin = (5 - x.mensch) as SkinId;
+    expect([kartenlage(s, 0)!.ich.skin, kartenlage(s, 0)!.andere[0]!.skin]).toEqual([5, 4]);
     alleSchluessel(s); expect(kartenlage(s, 0)!.alle).toBe(true);
   });
   it('zeigt an jedem Ausgang, was man über ihn weiß; wer selbst draußen ist, braucht keine Karte', () => {

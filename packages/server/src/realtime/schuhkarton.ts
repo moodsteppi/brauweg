@@ -19,7 +19,8 @@ import {
 } from '@brauweg/schuhkarton-kern/jagd/protokoll';
 import { netzWeiter } from '@brauweg/schuhkarton-kern/jagd/bots/gemeinsam';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
-import type { SitzVorgabe } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { istSkin, verteileSkins } from '@brauweg/schuhkarton-kern/jagd/skins';
+import type { SitzVorgabe, SkinId } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { TAKT } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { herkunftErlaubt } from './ws-herkunft.js';
 
@@ -46,6 +47,8 @@ interface Person {
   /** Seit wann die Leitung fehlt (0 = ist da). */
   wegSeit: number;
   sitz: number | null;
+  /** Ihre Figur, im Raum nur einmal. Sie behält sie über Runden und Abrisse hinweg, auch solange sie das Alien ist. */
+  skin: SkinId;
 }
 interface Raum {
   code: string;
@@ -64,6 +67,12 @@ interface Raum {
 class Absage extends Error {
   constructor(readonly grund: Fehlergrund) { super(grund); }
 }
+
+/** Was die Leute ausgesucht haben, bleibt; jeder freie Platz, also jeder Bot, bekommt von dem, was übrig ist. */
+const botSkins = (raum: Raum): SkinId[] => {
+  const eigene = [...raum.leute.values()].map((p) => p.skin);
+  return verteileSkins([...eigene, ...Array.from({ length: raum.plaetze - eigene.length }, () => null)]).slice(eigene.length);
+};
 
 const istPlaetze = (v: unknown): v is Plaetze => PLAETZE.some((n) => n === v);
 /** Ohne Steuerzeichen und Spitzklammern; Richtungszeichen könnten die Anzeige anderer umdrehen. */
@@ -237,6 +246,8 @@ export class SchuhkartonGateway {
       person = {
         id: randomBytes(6).toString('hex'), name: saubererName(n.name), schluessel: randomBytes(24).toString('hex'),
         ws: null, sender: new Sichtsender(), letztesEreignis: 0, wegSeit: 0, sitz: null,
+        // Wer schon da ist, behält seine Figur; der gemerkte Wunsch gilt nur, wenn sie noch frei ist.
+        skin: verteileSkins([...[...raum.leute.values()].map((p) => p.skin), istSkin(n.skin) ? n.skin : null]).at(-1)!,
       };
       raum.leute.set(person.id, person);
       if (n.t === 'gruppe' && n.chef === true) raum.gastgeber = person.id; else raum.gastgeber ||= person.id;
@@ -270,6 +281,16 @@ export class SchuhkartonGateway {
       this.entfernen(raum, person);
       ws?.close(1000);
       if (raum.leute.size === 0) this.raumSchliessen(raum); else this.lobbySenden(raum);
+      return;
+    }
+    if (n.t === 'skin') {
+      const { skin } = n;
+      if (!istSkin(skin)) throw new Absage('ungueltig');
+      // In der Runde steht fest, wer wie aussieht.
+      if (raum.runde) return;
+      if ([...raum.leute.values()].some((p) => p !== person && p.skin === skin)) throw new Absage('skinVergeben');
+      person.skin = skin;
+      this.lobbySenden(raum);
       return;
     }
     if (!['plaetze', 'alien', 'start', 'nochmal'].includes(n.t as string)) throw new Absage('ungueltig');
@@ -316,10 +337,11 @@ export class SchuhkartonGateway {
     const alien = raum.alien === 'zufall' ? randomInt(leute.length)
       : raum.alien === 'bot' ? leute.indexOf(null)
         : leute.findIndex((p) => p?.id === raum.alien);
+    const uebrig = botSkins(raum);
     let bots = 0;
     const sitze: SitzVorgabe[] = leute.map((p, i) => {
       if (p) { p.sitz = i; p.letztesEreignis = 0; p.sender = new Sichtsender(); }
-      return { rolle: i === alien ? 'alien' : 'mensch', name: p?.name ?? `Bot ${++bots}`, bot: p === null };
+      return { rolle: i === alien ? 'alien' : 'mensch', name: p?.name ?? `Bot ${++bots}`, bot: p === null, skin: p?.skin ?? uebrig[bots - 1]! };
     });
     raum.runde = new Runde({ startwert: randomInt(2 ** 32), sitze });
   }
@@ -369,11 +391,11 @@ export class SchuhkartonGateway {
   }
 
   private lobbySenden(raum: Raum): void {
-    const leute = [...raum.leute.values()].map((p) => ({ id: p.id, name: p.name, da: p.ws !== null }));
+    const leute = [...raum.leute.values()].map((p) => ({ id: p.id, name: p.name, da: p.ws !== null, skin: p.skin })), bots = botSkins(raum);
     for (const p of raum.leute.values()) {
       if (!p.ws) continue;
       const lobby: Lobby = {
-        code: raum.code, ich: p.id, gastgeber: raum.gastgeber, plaetze: raum.plaetze, alien: raum.alien, leute, laeuft: raum.runde !== null,
+        code: raum.code, ich: p.id, gastgeber: raum.gastgeber, plaetze: raum.plaetze, alien: raum.alien, leute, bots, laeuft: raum.runde !== null,
       };
       this.senden(p.ws, { t: 'lobby', lobby });
     }

@@ -11,9 +11,10 @@ import { GARTENTORE, tormitte } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { kartonweg } from '@brauweg/schuhkarton-kern/jagd/karton';
 import { alleSchluessel, istVersorgt, vorPanne, werkzeugFuer } from '@brauweg/schuhkarton-kern/jagd/tun';
 import { LOECHER, tunnelBei, untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
-import type { Ausgangfarbe, DurchgangSicht, KartonwegArt, MenschId, MenschSicht, Phase, Punkt, Punkt3, Schluessel, Sicht, SpielArt, Stoerung, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { Ausgangfarbe, DurchgangSicht, KartonwegArt, MenschId, MenschSicht, Phase, Punkt, Punkt3, Schluessel, Sicht, SkinId, SpielArt, Stoerung, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { DURCHGANG, KANTE, KARTONWERTE, STOERT, TUNNELWERTE } from '@brauweg/schuhkarton-kern/jagd/werte';
 
+import { skinVon } from '../../skin';
 import type { Zug } from '../vorhersage';
 import { SPRUNGHOEHE } from '../kamera';
 import { hinweisAlien, hinweisMensch, merke, STILLE, type Gehoert, type Hinweis, type Seit } from './hinweis';
@@ -36,7 +37,7 @@ export function richtung(von: Punkt, nach: Punkt, gier: number): number {
 }
 
 /** Ein anderer Mensch, der nicht frei im Haus herumläuft. Von allen anderen steht nichts da. */
-export interface Andere { id: MenschId; lage: 'karton' | 'frei' | 'raus' }
+export interface Andere { id: MenschId; skin: SkinId; lage: 'karton' | 'frei' | 'raus' }
 export interface MenschLage {
   leben: number;
   /** Noch im Haus, auch in der Hand oder im Schuhkarton. */
@@ -246,7 +247,7 @@ export function lageAus(sicht: Sicht, seit: Seit, blick: Blick = { gier: Math.PI
   return {
     rolle: ich.rolle, phase: sicht.uhr.phase, rest: Math.ceil(sicht.uhr.rest), schluessel: { ...sicht.schluessel },
     // Wer selbst im Schuhkarton sitzt, sieht die anderen darin neben sich.
-    andere: sicht.stand.flatMap(({ id, lage }): Andere[] => (id === ich.mensch || lage === 'haus' || (lage === 'karton' && f && imKarton(f)) ? [] : [{ id, lage }])),
+    andere: sicht.stand.flatMap(({ id, lage }): Andere[] => (id === ich.mensch || lage === 'haus' || (lage === 'karton' && f && imKarton(f)) ? [] : [{ id, skin: skinVon(sicht.sitze, id), lage }])),
     auswege: auswegeAus(sicht, f, mensch?.ziel ?? null),
     werkzeuge: istAlien ? [] : bedarfAus(sicht),
     hinweis: istAlien ? hinweisAlien(sicht, seit, gehoert) : hinweisMensch(sicht, f, mensch?.tat ?? null, seit, gehoert, mensch?.ziel ?? null),

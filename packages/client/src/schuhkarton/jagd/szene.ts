@@ -20,7 +20,8 @@ import type { EreignisSicht, Flaeche, MenschId, Punkt, Punkt3, Rolle, Sicht } fr
 import { ALIEN, HORCHEN, lichtWeite, SCHLAG } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { mische } from '../abgleich';
-import { MENSCHFARBE } from '../farben';
+import { SKINFARBE } from '../farben';
+import { skinVon } from '../skin';
 import { FARBE } from '../modelle/stil-haus';
 import { SCHWEBEN } from '../modelle/alien/jagdgesten';
 import type { Guete } from '../modelle/schnittstellen';
@@ -106,8 +107,9 @@ const ECHO = { weit: 3, dauer: 3 } as const;
 const ERDBEBEN = { ringe: 4, takt: 0.42 } as const;
 /** Im Garten hört es jeden Schritt: ein Ring je Schritt, so weit. */
 const SCHRITTRING = { weit: 1.9, takt: 0.55 } as const;
+const MENSCHEN = 5;
 /** Mehr als fünf Menschen gibt es nicht; jeder zeigt höchstens vier Ringe und einen Punkt. Dazu kommen je Mensch ein Ring für seine Schritte und die Ringe für das Ziel. */
-const ECHORINGE = MENSCHFARBE.length * (ERDBEBEN.ringe + 1);
+const ECHORINGE = MENSCHEN * (ERDBEBEN.ringe + 1);
 /** Fläche, Füllung, Rand und heller Strich des Fangkreises, seine Mitte, und der kleine Ring um den, den es hätte. */
 const ZIELRINGE = 6;
 /** Kräftiger als alles im Haus: Auf Holz, Teppich und Fliesen muss man ihn sofort sehen. */
@@ -247,7 +249,7 @@ export class Szene {
       this.flecken.renderOrder = -2;
       this.szene.add(this.flecken);
     }
-    this.ringe = mensch ? null : new Ringe(ECHORINGE + MENSCHFARBE.length + ZIELRINGE + GEISTERRINGE, true);
+    this.ringe = mensch ? null : new Ringe(ECHORINGE + MENSCHEN + ZIELRINGE + GEISTERRINGE, true);
     this.bodenringe = mensch ? new Ringe(2 + ZIELRINGE + GEISTERRINGE, false) : null;
     for (const r of [this.ringe, this.bodenringe]) if (r) this.szene.add(r.netz);
 
@@ -522,7 +524,7 @@ export class Szene {
     vorrat.haus.koerbchen(b.bis.stand.filter((s) => s.lage === 'raus').map((s) => s.id));
     vorrat.haus.krater(b.bis.krater, zeit);
     vorrat.haus.gartentueren(this.offeneTueren(b));
-    vorrat.spuren.stelle(b.bis.spuren, b.bis.zeit);
+    vorrat.spuren.stelle(b.bis.spuren, b.bis.zeit, b.bis.sitze);
     this.stelleWelle(b, zeit);
     this.stelleMenschen(b, zier);
     this.stelleKamera(b, dt);
@@ -747,7 +749,7 @@ export class Szene {
     ringe.beginne();
     for (const e of this.echos) {
       e.seit += dt;
-      const t = e.seit / ECHO.dauer, farbe = MENSCHFARBE[e.mensch];
+      const t = e.seit / ECHO.dauer, farbe = SKINFARBE[skinVon(b.neu.sitze, e.mensch)];
       if (t >= 1) continue;
       if (e.unten) this.bebtDort(ringe, e, t, farbe);
       // Zwei Wellen im Wechsel: Eine allein übersieht man, wenn die Hand gerade davor ist. Der Punkt bleibt stehen: Hier war er.
@@ -816,7 +818,7 @@ export class Szene {
     for (const m of neu.menschen) {
       if (untenDrin(m.y) || drinnen(m) || this.alien.haelt(m.id)) continue;
       const o = this.ortVon(m.id), u = ((this.uhr + m.id * 0.2) / SCHRITTRING.takt) % 1;
-      if (o) ringe.ring({ x: o.x, y: Math.max(0, o.y) + 0.06, z: o.z, radius: 0.5 + SCHRITTRING.weit * Math.sqrt(u), dick: 0.16, farbe: MENSCHFARBE[m.id], deckung: 0.9 * (1 - u) });
+      if (o) ringe.ring({ x: o.x, y: Math.max(0, o.y) + 0.06, z: o.z, radius: 0.5 + SCHRITTRING.weit * Math.sqrt(u), dick: 0.16, farbe: SKINFARBE[skinVon(neu.sitze, m.id)], deckung: 0.9 * (1 - u) });
     }
   }
   /**
@@ -843,8 +845,8 @@ export class Szene {
       if (m) ringe.ring({ x: m.x, y: m.y + 0.05, z: m.z, radius: 0.78 + 0.07 * Math.sin(this.uhr * 9), dick: 0.24, farbe: FARBE.lampe, deckung: 1 });
     }
     if (wen === this.umrandet) return;
-    if (this.umrandet !== null) this.vorrat.menschen.get(this.umrandet)?.umrande(false);
-    if (wen !== null) this.vorrat.menschen.get(wen)?.umrande(true);
+    if (this.umrandet !== null) this.figuren.umrande(this.umrandet, false);
+    if (wen !== null) this.figuren.umrande(wen, true);
     this.umrandet = wen;
   }
   /** Länge der laufenden Pause, damit die Uhr im Zielkreis bei null beginnt. */

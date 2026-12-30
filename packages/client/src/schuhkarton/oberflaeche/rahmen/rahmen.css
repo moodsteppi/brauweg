@@ -52,7 +52,7 @@
 /* Zu fünft und zu sechst rücken sie zusammen; hochkant stehen sie in zwei Reihen (unten). */
 .sk-buehne:is([data-zahl='5'], [data-zahl='6']) { gap: clamp(2px, 1.2vw, 28px); }
 .sk .sk-buehne:is([data-zahl='5'], [data-zahl='6']) .sk-platz { flex-basis: clamp(90px, 15vw, 260px); grid-template-rows: minmax(0, 1fr) 24px 32px; padding-inline: 1px; }
-.sk .sk-buehne:is([data-zahl='5'], [data-zahl='6']) .sk-platz-lage { font-size: 14px; line-height: 16px; text-align: center; }
+.sk .sk-buehne:is([data-zahl='5'], [data-zahl='6']) .sk-platz-lage { font-size: 14px; line-height: 16px; text-align: center; max-width: 7em; }
 .sk .sk-buehne:is([data-zahl='5'], [data-zahl='6'])::before { height: 92px; }
 .sk .sk-buehne-satz { min-height: 24px; padding: 10px 16px 0; font-size: 18px; text-align: center; }
 .sk-raumfuss { justify-content: center; padding: 8px var(--rechts) var(--unten) var(--links); }

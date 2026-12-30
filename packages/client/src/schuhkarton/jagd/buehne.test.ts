@@ -3,7 +3,8 @@ import { Group, Mesh, MeshToonMaterial, Object3D, PerspectiveCamera, ShaderLib, 
 import { describe, expect, it, vi } from 'vitest';
 
 import { DINGE, MOEBEL, PAPPE, festmacher, obersteFlaeche } from '@brauweg/schuhkarton-kern/jagd/arena';
-import type { AlienSicht, DingStand, Hausstand, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { SKINS } from '@brauweg/schuhkarton-kern/jagd/skins';
+import type { AlienSicht, DingStand, Hausstand, Sicht, SkinId } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { SCHLAG } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { SCHWEBEN } from '../modelle/alien/jagdgesten';
@@ -158,7 +159,7 @@ describe('Behalten', () => {
     while (v.schritt());
     const zeige = (lage: 'haus' | 'raus', unten = false): { da: boolean; ort: number[] } => {
       const f = new Figuren(v.menschen), ich = { id: 0, x: 40, y: 0, z: 30, winkel: 0, tempo: 0, vy: 0, amBoden: true, zustand: 'steht', gang: null, blinkt: false };
-      const s = { ich: { mensch: 0, rolle: 'mensch' }, stand: [{ id: 0, lage: 'haus', faenge: 0 }, { id: 1, lage, faenge: lage === 'raus' ? 3 : 0 }], ...HAUSSTAND, menschen: [ich] } as unknown as Sicht;
+      const s = { ich: { mensch: 0, rolle: 'mensch' }, sitze: [], stand: [{ id: 0, lage: 'haus', faenge: 0 }, { id: 1, lage, faenge: lage === 'raus' ? 3 : 0 }], ...HAUSSTAND, menschen: [ich] } as unknown as Sicht;
       f.stelle({ von: s, bis: s, neu: s, t: 1, eigen: null } as unknown as Ablaufbild, 0.016, () => false, true, festmacher()(HAUSSTAND), unten);
       const { visible, position } = v.menschen.get(1)!.gruppe;
       return { da: visible, ort: position.toArray() };
@@ -170,12 +171,38 @@ describe('Behalten', () => {
   });
 });
 
+describe('Skins', () => {
+  it('jeder trägt das Modell seiner Figur; die übrigen bleiben weg, und mit der nächsten Runde wechselt es', () => {
+    const v = new Jagdvorrat('niedrig').alles(), f = new Figuren(v.menschen);
+    expect([...v.menschen.keys()]).toEqual(SKINS);
+    const zeige = (...skins: SkinId[]): number[] => {
+      const menschen = skins.map((_, id) => ({ id, x: 40 + id, y: 0, z: 30, winkel: 0, tempo: 0, vy: 0, amBoden: true, zustand: 'steht', gang: null, blinkt: false }));
+      const s = { ich: { mensch: null }, sitze: skins.map((skin, mensch) => ({ mensch, skin })), stand: [], ...HAUSSTAND, menschen } as unknown as Sicht;
+      f.stelle({ von: s, bis: s, neu: s, t: 1, eigen: null } as unknown as Ablaufbild, 0.016, () => false, true, festmacher()(HAUSSTAND));
+      for (const [id, skin] of skins.entries()) { expect(f.gruppeVon(id)).toBe(v.menschen.get(skin)!.gruppe); expect(v.menschen.get(skin)!.gruppe.position.x).toBe(40 + id); }
+      return [...v.menschen].filter(([, m]) => m.gruppe.visible).map(([skin]) => skin);
+    };
+    expect(zeige(5, 0)).toEqual([0, 5]);
+    // Sie tauschen, und einer bekommt die einer Nummer, die diesmal niemand hat: Die leere Nummer darf ihn nicht verstecken.
+    expect(zeige(0, 5, 3)).toEqual([0, 3, 5]);
+    const hell = vi.spyOn(v.menschen.get(5)!, 'umrande');
+    f.umrande(1, true);
+    expect(hell).toHaveBeenCalledWith(true);
+    // In der Hand war sie gekippt; wer das Modell danach bekommt, steht wieder gerade.
+    v.menschen.get(5)!.gruppe.rotation.x = 1;
+    expect(zeige(5)).toEqual([5]);
+    expect(v.menschen.get(5)!.gruppe.rotation.x).toBe(0);
+    expect(hell).toHaveBeenLastCalledWith(false);
+    v.entsorgen();
+  });
+});
+
 describe('Schattenfleck unter der Figur', () => {
   const flecken = (m: object): Figuren['flecken'] => {
     const v = new Jagdvorrat('niedrig');
     while (v.schritt());
     const f = new Figuren(v.menschen);
-    const s = { ich: { mensch: null }, stand: [], ...HAUSSTAND, menschen: [{ id: 1, x: 8, y: 0, z: 16, winkel: 0, tempo: 0, vy: 0, amBoden: true, zustand: 'steht', gang: null, blinkt: false, ...m }] } as unknown as Sicht;
+    const s = { ich: { mensch: null }, sitze: [], stand: [], ...HAUSSTAND, menschen: [{ id: 1, x: 8, y: 0, z: 16, winkel: 0, tempo: 0, vy: 0, amBoden: true, zustand: 'steht', gang: null, blinkt: false, ...m }] } as unknown as Sicht;
     f.stelle({ von: s, bis: s, neu: s, t: 1, eigen: null } as unknown as Ablaufbild, 0.016, () => false, true, festmacher()(HAUSSTAND));
     v.entsorgen();
     return f.flecken;
@@ -330,7 +357,7 @@ describe('Modelle', () => {
     const v = new Jagdvorrat('niedrig');
     let n = 1;
     while (v.schritt()) n++;
-    expect([n, v.menschen.size]).toEqual([11, 5]);
+    expect([n, v.menschen.size]).toEqual([12, 6]);
     const weg = vi.spyOn(v.haus, 'entsorgen');
     v.entsorgen(); v.entsorgen();
     expect(weg).toHaveBeenCalledTimes(1);

@@ -6,6 +6,7 @@ import { Bone, Group, Mesh, MeshBasicMaterial, SkinnedMesh, Vector3, type Object
 import { describe, expect, it, vi } from 'vitest';
 
 import { TIEFE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { SKINS } from '@brauweg/schuhkarton-kern/jagd/skins';
 
 import { baueMensch, type Menschfigur, type MenschZustandsname } from '../mensch';
 import { FIGUREN, type FigurNummer } from './figuren';
@@ -13,7 +14,7 @@ import { JAGDZUSTAENDE, KANTENABSTAND, ZIEHDAUER } from './jagdzustaende';
 import { KERNZUSTAENDE, ZUSTAENDE, type Zustandsname } from './zustaende';
 
 const BILD = 1 / 60;
-const NUMMERN: readonly FigurNummer[] = [0, 1, 2, 3, 4];
+const NUMMERN = SKINS;
 const zustandsnamen = Object.keys(ZUSTAENDE) as Zustandsname[];
 const TEMPO: Partial<Record<Zustandsname, number>> = { laufen: 2.4, quetscht: 1, kriecht: 2, unangreifbar: 4.2 };
 
@@ -185,6 +186,9 @@ describe('Mensch: Haltungen', () => {
     expect(masse[3]!.breit).toBeGreaterThan(masse[0]!.breit);
     expect(masse[3]!.breit).toBeLessThan(masse[1]!.breit);
     expect(masse[4]!.breit).toBeLessThan(masse[3]!.breit);
+    // Der Pinguin ist kurz und rund.
+    expect(masse[5]!.breit).toBeGreaterThan(masse[4]!.breit * 1.1);
+    expect(masse[5]!.hoch).toBeLessThan(masse[0]!.hoch);
   });
 
   it('von oben zeigt die Krempe nach hinten, und die Locken sind breiter als der Kopf', () => {
@@ -195,9 +199,24 @@ describe('Mensch: Haltungen', () => {
       m.entsorgen();
       return { vorn: weit((p) => p.z), hinten: weit((p) => -p.z), breit: weit((p) => p.x) + weit((p) => -p.x) };
     };
-    const hut = kopf(3), locken = kopf(4);
+    const hut = kopf(3), locken = kopf(4), pinguin = kopf(5);
+    expect(pinguin.vorn, 'der Schnabel zeigt, wohin er schaut').toBeGreaterThan(FIGUREN[5].kopf[2] + 0.06);
+    expect(pinguin.breit, 'die Ohrenschützer stehen ab').toBeGreaterThan(FIGUREN[5].kopf[0] * 2 + 0.06);
     expect(hut.hinten).toBeGreaterThan(hut.vorn + 0.08);
     expect(locken.breit).toBeGreaterThan(FIGUREN[4].kopf[0] * 2 * 1.35);
+  });
+
+  it('der Pinguin watschelt: Er wiegt sich viel weiter zur Seite als die anderen', () => {
+    const wiegt = (farbe: FigurNummer): number => {
+      const m = baueMensch({ farbe, guete: 'niedrig' });
+      let links = 0, rechts = 0;
+      m.zustand('laufen', 1.6);
+      rechne(m, 1);
+      for (let i = 0; i < 90; i++) { m.aktualisieren(BILD); const brust = ecken(m, 3).filter((p) => p.y > 0.5 && p.y < 0.6), mitte = (Math.max(...brust.map((p) => p.x)) + Math.min(...brust.map((p) => p.x))) / 2; links = Math.min(links, mitte); rechts = Math.max(rechts, mitte); }
+      m.entsorgen();
+      return rechts - links;
+    };
+    expect(wiegt(5)).toBeGreaterThan(wiegt(1) * 1.5);
   });
 
   it('versteht die Namen des Auftrags und die des Regelkerns', () => {
@@ -305,8 +324,8 @@ describe('Mensch: Fangjagd', () => {
 
 describe('Mensch: Last fürs Gerät', () => {
   it('keine Figur hat mehr Dreiecke als vor der Fangjagd', () => {
-    // Gemessen am Stand davor, Farbe und Umriss zusammen. 3 und 4 kamen später dazu und dürfen höchstens so viel kosten wie die teuerste alte.
-    const vorher = { hoch: [12_864, 12_592, 14_340, 14_340, 14_340], niedrig: [6_456, 6_552, 7_172, 7_172, 7_172] };
+    // Gemessen am Stand davor, Farbe und Umriss zusammen. 3, 4 und 5 kamen später dazu und dürfen höchstens so viel kosten wie die teuerste alte.
+    const vorher = { hoch: [12_864, 12_592, 14_340, 14_340, 14_340, 14_340], niedrig: [6_456, 6_552, 7_172, 7_172, 7_172, 7_172] };
     for (const guete of ['hoch', 'niedrig'] as const) for (const farbe of NUMMERN) {
       const m = baueMensch({ farbe, guete }), zahl = netze(m).reduce((a, k) => a + (k.geometry.index?.count ?? 0) / 3, 0);
       m.entsorgen();
@@ -323,10 +342,10 @@ describe('Mensch: Last fürs Gerät', () => {
       return s;
     }).sort((a, b) => b - a), summe = (zahlen: number[]): number => zahlen.reduce((a, b) => a + b, 0);
     const niedrig = dreiecke('niedrig');
-    // Die drei teuersten, damit es für jede Runde zu viert gilt.
+    // Immer die teuersten, damit es für jede Auswahl gilt: Mehr als fünf stehen nie im Bild.
     expect(summe(niedrig.slice(0, 3))).toBeLessThan(24_000);
-    expect(summe(niedrig)).toBeLessThan(36_000);
-    expect(summe(dreiecke('hoch'))).toBeLessThan(45_000);
+    expect(summe(niedrig.slice(0, 5))).toBeLessThan(36_000);
+    expect(summe(dreiecke('hoch').slice(0, 5))).toBeLessThan(45_000);
   });
 
   it('entsorgen gibt Geometrie, Werkstoffe und Skelett frei und nimmt die Figur aus der Szene', () => {

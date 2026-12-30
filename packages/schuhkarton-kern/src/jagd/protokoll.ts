@@ -5,7 +5,7 @@
 import { GRUND, klemme } from './arena.js';
 import { STAPELUNGEN } from './knack/latten.js';
 import { ROHRE } from './spiele/rohr.js';
-import type { Aktion, AlienAktion, KnackZug, Rolle, Seite, Sicht, SpielZug } from './typen.js';
+import type { Aktion, AlienAktion, KnackZug, Rolle, Seite, Sicht, SkinId, SpielZug } from './typen.js';
 import type { Aenderung } from './sichtpost.js';
 import { KNACK, KNACKFELD, SPIEL, SPIELE } from './werte.js';
 
@@ -21,7 +21,7 @@ export { Sichtsender, sichtErgaenzen } from './sichtpost.js';
  * 15 der Schuhkarton statt des kleinen Hauses und der Gläser, der Fangkreis, 16 die Leiter im Schuhkarton, und oben läuft man ohne
  * Knopf hinaus, Zappeln im Takt, 17 drei Farben für die Ausgänge, Werkzeug ansetzen und Schlösser knacken in beliebiger Reihenfolge,
  * 18 Ziehen im Takt auf der Leiter, 19 Zurücklaufen lässt beim Klettern los, und von einer Kante springt man hinunter,
- * 20 das Alien kann Menschen schleudern.
+ * 20 das Alien kann Menschen schleudern, und jeder sucht sich seine Figur aus: Skins in Lobby und Sitzen.
  */
 export const PROTOKOLL = 20;
 export const PFAD = '/ws/schuhkarton';
@@ -41,15 +41,18 @@ export const PLAETZE_VORGABE: Plaetze = 4;
 /** Wer das Alien spielt: ein Teilnehmer (seine Kennung), ein Bot oder der Zufall. */
 export type AlienWahl = 'zufall' | 'bot' | (string & {});
 
+/** Wer hereinkommt, wünscht sich `skin`; ist die Figur vergeben oder fehlt der Wunsch, gibt es die nächste freie. */
 export type AnServer =
-  | { t: 'neu'; v: number; name: string; plaetze: Plaetze }
-  | { t: 'beitreten'; v: number; name: string; code: string }
+  | { t: 'neu'; v: number; name: string; plaetze: Plaetze; skin?: SkinId }
+  | { t: 'beitreten'; v: number; name: string; code: string; skin?: SkinId }
   /** Mit der Gruppe von der Startseite: Wer zuerst da ist, macht den Raum auf; `chef` führt die Gruppe und wird Gastgeber. */
-  | { t: 'gruppe'; v: number; name: string; gruppe: string; chef: boolean }
+  | { t: 'gruppe'; v: number; name: string; gruppe: string; chef: boolean; skin?: SkinId }
   /** Wiederkommen auf den eigenen Platz. */
   | { t: 'weiter'; v: number; code: string; schluessel: string }
   | { t: 'plaetze'; plaetze: Plaetze }
   | { t: 'alien'; wer: AlienWahl }
+  /** Die eigene Figur, für jeden im Raum und nicht nur den Gastgeber. Nur im Warteraum. */
+  | { t: 'skin'; skin: SkinId }
   | { t: 'start' }
   /** Nach dem Ende zurück in die Lobby, mit denselben Leuten. */
   | { t: 'nochmal' }
@@ -57,7 +60,8 @@ export type AnServer =
   | { t: 'tun'; a: Aktion }
   | { t: 'ping'; z: number };
 
-export interface LobbyPlatz { id: string; name: string; da: boolean }
+/** `skin` gehört der Person, auch solange sie das Alien ist. */
+export interface LobbyPlatz { id: string; name: string; da: boolean; skin: SkinId }
 export interface Lobby {
   code: string;
   ich: string;
@@ -65,13 +69,15 @@ export interface Lobby {
   plaetze: Plaetze;
   alien: AlienWahl;
   leute: LobbyPlatz[];
+  /** Was für die Bots übrig bleibt, je freiem Platz eine Figur. */
+  bots: SkinId[];
   laeuft: boolean;
 }
 
 /** Warum etwas nicht geht. Den Text dazu hat das Gerät, in seiner Sprache. */
 export type Fehlergrund =
   | 'version' | 'raumFehlt' | 'voll' | 'laeuftSchon' | 'platzWeg' | 'besetzt' | 'ungueltig'
-  | 'geschlossen' | 'nurGastgeber' | 'zuVieleLeute';
+  | 'geschlossen' | 'nurGastgeber' | 'zuVieleLeute' | 'skinVergeben';
 
 export type AnClient =
   | { t: 'zugang'; code: string; schluessel: string; ich: string }
