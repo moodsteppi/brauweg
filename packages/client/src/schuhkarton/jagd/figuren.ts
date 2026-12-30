@@ -77,6 +77,8 @@ export class Figuren {
   readonly flecken: [number, number, number, number][] = [];
   /** Wo in diesem Bild ein Wölkchen aufsteigt, weil dort jemand über den Boden rutscht, und wie schnell. */
   readonly rutscher: { ort: Punkt3; tempo: number }[] = [];
+  /** Wo in diesem Bild Füße sind, im Maß des Kerns: alle, die man sieht, und man selbst. */
+  readonly fuesse: Punkt3[] = [];
   private readonly liste = new Map<MenschId, Figur>();
 
   /** Wo der steht, der sich gerade bewegt; `null`: Von ihm hört man nichts. */
@@ -128,7 +130,7 @@ export class Figuren {
 
   /** `haelt`: Das Alien hat sie in der Hand, dann bestimmt dessen Hand den Ort. `sitz`: Diesen bestimmt der Flitzer. `ebene`: Wer selbst im Tunnel oder im Rohr ist, sieht nur, wer auch dort ist. */
   stelle(b: Ablaufbild, dt: number, haelt: (id: number) => boolean, eigeneZeigen: boolean, fest: readonly Flaeche[], ebene: Ebene = 'oben', sitz: Autositz | null = null): void {
-    this.flecken.length = this.rutscher.length = 0;
+    this.flecken.length = this.rutscher.length = this.fuesse.length = 0;
     this.besetze(b.neu.sitze);
     const zeit = b.von.zeit + (b.bis.zeit - b.von.zeit) * b.t, sabotage = new Map(b.bis.streiche.flatMap((s) => (s.mensch === null || zeit < s.seit ? [] : [[s.mensch, { nr: s.nr, t: zeit - s.seit }] as const])));
     const ich = b.neu.ich.mensch;
@@ -195,6 +197,7 @@ export class Figuren {
         // Je höher der Sprung, desto kleiner der Fleck: Daran sieht man, wie weit es hinabgeht.
         this.flecken.push([p.x, y, p.z, 0.8 * Math.max(0.45, 1 - (p.y - y) * 0.16)]);
       }
+      if ((gruppe.visible || id === ich) && !inHand && !imAuto && l.gang === null) this.fuesse.push({ x: o.x, y: o.y, z: o.z });
     }
   }
 

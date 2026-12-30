@@ -359,12 +359,12 @@ const LAGEN: Record<string, () => (() => void) | void> = {
     istDa(m.x + 14 > 60 ? m.x - 14 : m.x + 14, m.z); setze(0, m.x - 2, 0, m.z, Math.PI / 2);
     return () => { if (Math.abs(welt.menschen[0]!.x - m.x) > 2.4) setze(0, m.x - 2.2, 0, m.z, Math.PI / 2); runde.handeln(1, { art: 'laufen', x: 1, z: 0, springen: false, folge: welt.takt + 1 }); };
   },
-  // Vor einer Sabotage, `nr` wie in STREICHE. Mit `los=1` drückt er sofort; `fremd=1`: Ein anderer tut es, und man sieht zu.
+  // Vor einer Sabotage, `nr` wie in STREICHE. Mit `los=1` drückt er sofort; `fremd=1`: Ein anderer tut es, und man sieht zu. `pause=1`: Sie geht noch nicht, der Knopf zählt.
   streich: () => {
     const s = STREICHE[Math.round(zahl('nr', 0))]!, wer = wahl.get('fremd') === '1' ? 1 : 0;
     istDa(s.nr === 0 ? 48 : 10, s.nr === 0 ? 40 : 8); setze(wer, s.x, s.y, s.z, s.winkel); if (wer) setze(0, s.x + zahl('dx', 5), 0, s.z + zahl('dz', 3), -2.2);
     // Gleich zu Beginn geht noch keine.
-    welt.zeit += PANNE.ruhe;
+    if (wahl.get('pause') !== '1') welt.zeit += PANNE.ruhe;
     return () => { if (wahl.get('los') === '1' && welt.streiche.length === 0) runde.handeln(wer + 1, { art: 'tun' }); };
   },
   // Das Licht ist aus: Der Pfeil zeigt den Weg zum Schalter. Bei `davor` ist die Hand schon dort.

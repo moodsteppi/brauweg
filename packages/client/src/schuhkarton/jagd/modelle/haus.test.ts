@@ -496,6 +496,7 @@ describe('Was Krach macht, was man anstellen kann und wer behalten wurde', () =>
     const h = hausFuer('mensch'), wo = (nr: number): number[] => knochen(h, `krach-${nr}`), vorher = KRACHMACHER.map(({ nr }) => wo(nr));
     for (const m of KRACHMACHER) { expect(wo(m.nr)[12], m.art).toBeCloseTo(m.x, 5); expect(wo(m.nr)[14], m.art).toBeCloseTo(m.z, 5); }
     for (const art of new Set(KRACHMACHER.map((m) => m.art))) {
+      if (art === 'klavier') continue;
       const { nr } = KRACHMACHER.find((m) => m.art === art)!;
       h.krach(nr); laufe(h, 0.1);
       expect(wo(nr), art).not.toEqual(vorher[nr]);
@@ -503,6 +504,19 @@ describe('Was Krach macht, was man anstellen kann und wer behalten wurde', () =>
       laufe(h, 25);
       wo(nr).forEach((x, i) => expect(x, `${art} ${i}`).toBeCloseTo(vorher[nr]![i]!, 5));
     }
+    h.entsorgen();
+  });
+  it('auf der Klaviermatte leuchten genau die Tasten unter den Füßen, solange jemand darauf steht; wer daneben steht oder darüberspringt, drückt keine', () => {
+    const h = hausFuer('mensch'), matten = KRACHMACHER.filter((m) => m.art === 'klavier'), m = matten[1]!;
+    // Umgedreht liegt eine Taste auf dem Rücken.
+    const unten = (nr: number): number[] => Array.from({ length: 8 }, (_, i) => i).filter((i) => knochen(h, `krach-${nr}-${i + 1}`)[5]! < 0);
+    h.krach(m.nr, m); laufe(h, 0.2); expect(unten(m.nr), 'der Krach allein drückt nichts').toEqual([]);
+    const fuss = (taste: number, y = 0): { x: number; y: number; z: number } => ({ x: m.x + (taste - 3.5) * 0.295, y, z: m.z + 0.1 });
+    expect(h.betritt([fuss(2), fuss(6)])).toEqual([{ stelle: m.nr, taste: 2 }, { stelle: m.nr, taste: 6 }]);
+    for (let i = 0; i < 90; i++) { laufe(h, 1 / 60); expect(h.betritt([fuss(2), fuss(6)])).toEqual([]); }
+    expect(unten(m.nr)).toEqual([2, 6]);
+    for (const andere of matten) if (andere !== m) expect(unten(andere.nr)).toEqual([]);
+    h.betritt([fuss(2, 0.6), { x: m.x, y: 0, z: m.z + 1.2 }]); laufe(h, 0.4); expect(unten(m.nr)).toEqual([]);
     h.entsorgen();
   });
   it('ein Dosenturm fällt um, liegt eine Weile da und steht dann wieder', () => {

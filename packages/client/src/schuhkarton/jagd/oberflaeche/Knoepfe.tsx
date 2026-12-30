@@ -9,6 +9,7 @@ import type { SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { KLETTERN, TRAGEN } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { t } from '../../../i18n';
+import { tf } from '../../../i18n/einsetzen';
 import { beimDruck } from '../../oberflaeche/druck';
 import { fuehle } from '../../oberflaeche/fuehlbar';
 import type { Zug } from '../vorhersage';
@@ -112,11 +113,11 @@ function Drueckring({ gerappelt }: { gerappelt: () => number | null }): ReactNod
  * Sprung nie auf. Wie lange er unten ist, zählt; deshalb bleibt der Finger gefangen, auch wenn der Daumen rutscht.
  */
 export function MenschKnoepfe({ mensch: { tat, frei }, zug, gerappelt, onDruck }: { mensch: Pick<MenschLage, 'tat' | 'frei'>; zug: () => Zug | null; gerappelt: () => number | null; onDruck: (an: boolean) => void }): ReactNode {
-  const hoch = (): void => onDruck(false), hat = hatKnopf(tat.art);
+  const hoch = (): void => onDruck(false), hat = hatKnopf(tat.art), pause = tat.pause && { ...tat.pause, wort: tf(`schuhkarton.jagd.pause.${tat.pause.lage}`, { n: tat.pause.rest }) };
   return (
     <div className="skj-knoepfe">
       {(hat || frei) && (
-        <button type="button" className={hat ? 'skj-gross skj-tun' : 'skj-gross skj-springen'} data-tat={hat ? tat.art : undefined} aria-label={hat ? undefined : t('schuhkarton.jagd.springen')} style={farbstil(tat.farbe)}
+        <button type="button" className={hat ? 'skj-gross skj-tun' : 'skj-gross skj-springen'} data-tat={hat ? tat.art : undefined} data-pause={pause?.lage} aria-label={hat ? undefined : pause ? `${pause.wort}, ${t('schuhkarton.jagd.springen')}` : t('schuhkarton.jagd.springen')} style={farbstil(tat.farbe)}
           onPointerDown={(e: PointerEvent<HTMLButtonElement>) => {
             if (e.button > 0) return;
             e.preventDefault();
@@ -128,7 +129,9 @@ export function MenschKnoepfe({ mensch: { tat, frei }, zug, gerappelt, onDruck }
           {hat && tat.stand !== null && (tat.art === 'zappeln' ? <Stuecke stand={tat.stand} /> : <Ring stand={tat.stand} />)}
           {tat.art === 'aufstehen' && <Drueckring gerappelt={gerappelt} />}
           {(tat.art === 'ziehen' || tat.art === 'zappeln') && <Zugring key={tat.art} zug={zug} art={tat.art} />}
-          {!hat ? <Springbild /> : tat.werkzeug ? <Werkzeugbild art={tat.werkzeug} /> : <TatBild art={tat.art} />}{hat && <b>{tatName(tat.art)}</b>}<Zeichen griff="gross" />
+          {/* Vor einer Sabotage, die gerade nicht geht: was hier wäre und wann. Springen kann man weiter, das sagt das kleine Zeichen in der Ecke. */}
+          {pause && <>{pause.stand !== null && <Ring stand={pause.stand} />}<TatBild art={pause.art} /><b>{pause.wort}</b><i className="skj-schuld"><Springbild /></i></>}
+          {pause ? null : !hat ? <Springbild /> : tat.werkzeug ? <Werkzeugbild art={tat.werkzeug} /> : <TatBild art={tat.art} />}{hat && <b>{tatName(tat.art)}</b>}<Zeichen griff="gross" />
         </button>
       )}
     </div>

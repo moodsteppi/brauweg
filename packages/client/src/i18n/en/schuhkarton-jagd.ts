@@ -36,6 +36,9 @@ export default {
 
   // Der große Knopf: was er gerade tut
   'schuhkarton.jagd.springen': 'Jump',
+  'schuhkarton.jagd.pause.zaehlt': 'in {n}\u00a0s',
+  'schuhkarton.jagd.pause.spaeter': 'Later',
+  'schuhkarton.jagd.pause.vorbei': 'Used',
   'schuhkarton.jagd.easy': 'EASY',
   'schuhkarton.jagd.hard': 'HARD',
   'schuhkarton.jagd.tat.zappeln': 'Wriggle',
@@ -121,6 +124,7 @@ export default {
   'schuhkarton.jagd.hinweis.panne.buecher': 'The alien’s shelf is wobbling. It can’t smash.',
   'schuhkarton.jagd.hinweis.panne.lampe': 'The alien’s lamp is broken. It can’t see much.',
   'schuhkarton.jagd.hinweis.panne.schalter': 'The alien’s light is out. It can’t see much.',
+  'schuhkarton.jagd.hinweis.panne.fernseher': 'The TV is blaring. The alien can’t hear you.',
   'schuhkarton.jagd.hinweis.inHand': 'Press when the button turns green! That gets you free.',
   'schuhkarton.jagd.zuschauen.haus': 'Whole house',
   'schuhkarton.jagd.zuschauen.fliegen': 'Fly',
@@ -138,6 +142,8 @@ export default {
   'schuhkarton.jagd.hinweis.alleOhneWerkzeug': 'You have all the keys! Now you need a tool.',
   'schuhkarton.jagd.hinweis.alleOhneAusgang': 'You have all the keys! Now find an exit.',
   'schuhkarton.jagd.hinweis.domino': 'Push it and run: the crash lures the alien here.',
+  'schuhkarton.jagd.hinweis.pauseSpaeter': 'The alien is still busy. This works again afterwards.',
+  'schuhkarton.jagd.hinweis.pauseVorbei': 'This won’t work again this round.',
   'schuhkarton.jagd.hinweis.koeder': 'Run! It is about to crash here.',
   'schuhkarton.jagd.hinweis.koederKracht': 'Boom! The alien heard that.',
   'schuhkarton.jagd.hinweis.sabotage': 'Yellow bolt on the map: you can sabotage the alien there!',

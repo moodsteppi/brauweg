@@ -3,22 +3,27 @@
  * Dielen, Krümel, Dosentürme, Klaviermatten und Murmeln. Es ist bunter als alles andere am Boden, denn man soll es rechtzeitig sehen.
  *
  * Hier steht, wie es gebaut ist: je Krachmacher ein paar Gelenke, das erste heißt `krach-<nr>`, die übrigen `krach-<nr>-<teil>`. Wie die
- * sich bewegen, rechnet krachbewegung.ts. Tritt jemand darauf, spielt genau dieser seine Szene. Was wo liegt, steht im Kern; Regel ist hier nichts.
+ * sich bewegen, rechnet krachbewegung.ts. Tritt jemand darauf, spielt genau dieser seine Szene. Nur die Klaviermatte folgt den Füßen
+ * (klaviatur.ts). Was wo liegt, steht im Kern; Regel ist hier nichts.
  */
 import { type Bone, Matrix4 } from 'three';
 
 import { INNEN, KARTONWAENDE, MAUERN, MOEBEL } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { KRACHMACHER, type Krachmacher } from '@brauweg/schuhkarton-kern/jagd/krach';
-import type { KrachArt, Punkt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { aufKrach, KRACHMACHER, type Krachmacher } from '@brauweg/schuhkarton-kern/jagd/krach';
+import type { KrachArt, Punkt, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { KRACHARTEN, MENSCH } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { amBoden, FARBE, FLECK, lage, type Anstrich, type Bastler, type P2, type Saeule } from '../../modelle/stil-haus';
 import { abteilBei, fusshoehe, kasten, kreis, type Haus, type Zufall } from './formen';
-import { BEBT, bebt, DAUER, folienblasen, folienecke, LIEGT, murmelgroesse, murmelzahl, nagelort, note, NOTEN, NOTENZEIT, RAGT, RINGWEIT, schnurhoehe, STARR, szene, TASTEN, tastenort, type Mass, type Szene, type Tritt } from './krachbewegung';
+import { BEBT, bebt, DAUER, folienblasen, folienecke, murmelgroesse, murmelzahl, nagelort, RAGT, RINGWEIT, schnurhoehe, STARR, szene, type Mass, type Szene, type Tritt } from './krachbewegung';
+import { Klaviatur, klavierruhe, LIEGT, note, NOTEN, TASTEN, tastenlage, tastenort } from './klaviatur';
 import { istWeg } from './schloesser';
 
 const papp = (farbe: string, linie = 1.3): Anstrich => ({ farbe, muster: 'stift', linie });
 const R = Math.PI / 2;
 const BUNT = [FARBE.terrakotta, '#4f86a8', FARBE.senf, FARBE.laub, FARBE.pflaume] as const;
+/** So leuchten die acht Tasten der Klaviermatte, von links. Keine sieht aus wie ihr pflaumenblauer Rand. */
+const TASTENFARBEN = ['#f2553a', '#f98f1f', '#ffd21f', '#7fca3f', '#1fbf9f', '#3aa5f2', '#7f7bf7', '#f66bb5'] as const;
 /** Luftpolster. */
 const BLAU = '#4f8fb0';
 
@@ -99,7 +104,7 @@ const BAU: Readonly<Record<KrachArt, Bau>> = {
       k.bei(amBoden(0, 0.045, 0), () => k.blatt(kasten(b - 0.03, t), { farbe: '#fffdf6', linie: 1.1 }));
       // Ihre Unterseite ist bunt und leuchtet: Die liegt oben, solange sie gedrückt ist. Sonst steckt sie unter der Matte, wo der freie Blick
       // sie nicht zeigt, wenn er die Taste auflöst.
-      k.bei(amBoden(0, -0.03, 0), () => k.blatt(kasten(b - 0.05, t - 0.05), { farbe: BUNT[teil % 5]!, licht: [0.45, 0.7] }));
+      k.bei(amBoden(0, -0.03, 0), () => k.blatt(kasten(b - 0.05, t - 0.05), { farbe: TASTENFARBEN[teil - 1]!, licht: [0.6, 0.85] }));
     } else {
       const farbe = [FARBE.pflaume, FARBE.terrakotta, '#4f86a8', FARBE.laub][teil - TASTEN - 1]!, a: Anstrich = { farbe, muster: 'papier', licht: [0.2, 0.35], linie: 1.2 }, kopf = (x: number): void => k.blatt(kreis(0.13, 9).map(([p, q]): P2 => [p * 1.15 + x, q * 0.85 + p * 0.25]), a);
       // Eine Achtel und zwei verbundene.
@@ -120,20 +125,26 @@ const garnrollen = (k: Bastler, lang: number, ecken: number): void => { for (con
 /** Längs z gelegt wird es gedreht. */
 const masse = (k: Krachmacher): { lang: number; tief: number; dreh: number } =>
   k.r > 0 ? { lang: 2 * k.r, tief: 2 * k.r, dreh: k.nr * 1.7 } : k.b >= k.t ? { lang: k.b, tief: k.t, dreh: 0 } : { lang: k.t, tief: k.b, dreh: R };
+/** Wie weit längs der Mitte liegt der Punkt? */
+const laengs = (k: Krachmacher, { x, z }: Punkt): number => { const { dreh } = masse(k); return (x - k.x) * Math.cos(dreh) - (z - k.z) * Math.sin(dreh); };
+/** Eine Taste der Klaviermatte ging hinunter. */
+export interface Anschlag { stelle: number; taste: number }
 /** Tritt jemand bei `fuss` darauf: wohin alles wegspringt, wo der Fuß längs steht, und wie lang es ist. Ohne `fuss` mitten hinein. */
 export function trittAuf(k: Krachmacher, fuss?: Punkt): Tritt & { lang: number } {
   const { lang, dreh } = masse(k), dx = fuss ? fuss.x - k.x : 0, dz = fuss ? fuss.z - k.z : 0, mitten = Math.hypot(dx, dz) < 0.02;
-  return { w: mitten ? R : Math.atan2(-dx, -dz) - dreh, x: mitten ? -lang / 4 : dx * Math.cos(dreh) - dz * Math.sin(dreh), lang };
+  return { w: mitten ? R : Math.atan2(-dx, -dz) - dreh, x: mitten ? -lang / 4 : laengs(k, fuss!), lang };
 }
 /** Bis hierhin kann etwas rollen, ohne in einem Möbel oder einer Wand zu verschwinden. */
 const platzUm = ({ x, z }: Punkt): number => Math.min(x - INNEN.x0, INNEN.x1 - x, z - INNEN.z0, INNEN.z1 - z, ...[...MAUERN, ...KARTONWAENDE, ...MOEBEL.filter((m) => fusshoehe(m) < 1)].map((m) => Math.hypot(Math.max(0, Math.abs(x - m.x) - m.b / 2), Math.max(0, Math.abs(z - m.z) - m.t / 2))));
 
 interface Stueck {
-  k: Krachmacher; mass: Mass; wo: Matrix4; szene: Szene; teile: Bone[]; seit: number; tritt: Tritt;
+  k: Krachmacher; wo: Matrix4; ruhe: readonly Matrix4[]; teile: Bone[]; seit: number; tritt: Tritt;
+  /** Alles außer der Klaviermatte. */
+  szene: { lege: Szene['lege']; dauer: number } | null;
   /** Seit dem letzten Beben, und wie stark es hier war. */
   bebt: number; kraft: number;
-  /** Noten der Klaviermatte: Jeder zweite Tritt nimmt die anderen zwei, denn sie steigen noch, wenn die Matte schon wieder klingt. */
-  noten: { bones: Bone[]; seit: number[]; tritte: Tritt[]; zuletzt: number } | null;
+  /** Nur die Klaviermatte: ihre Tasten und die Noten, die daraus aufsteigen. */
+  klavier: { tasten: Klaviatur; noten: Bone[] } | null;
 }
 
 export class Krachzeug {
@@ -143,26 +154,33 @@ export class Krachzeug {
   constructor(h: Haus, z: Zufall, fein: boolean, private readonly sanft = false) {
     const ecken = fein ? 9 : 6;
     this.liste = KRACHMACHER.map((m) => {
-      const { k, fest, boden } = abteilBei(h, m.x, m.z), { lang, tief, dreh } = masse(m), mass: Mass = { nr: m.nr, lang, tief, platz: platzUm(m), fein }, s = szene(m.art, mass), wo = lage(m.x, 0, m.z, dreh);
-      const teil = (i: number): Bone => { const b = k.gelenk(i ? `krach-${m.nr}-${i}` : `krach-${m.nr}`); k.an(b, () => k.stueck(() => { if (m.art === 'folie' && i > 0 && i < 5) k.bei(s.ruhe[i]!.clone().invert().multiply(s.ruhe[0]!), () => BAU.folie(k, i, mass, ecken, z)); else BAU[m.art](k, i, mass, ecken, z); })); return b; };
-      const teile = s.ruhe.map((_, i) => teil(i)), noten = m.art === 'klavier' ? { bones: Array.from({ length: NOTEN }, (_, i) => teil(teile.length + i)), seit: [Infinity, Infinity], tritte: [{ w: 0, x: 0 }, { w: 0, x: 0 }], zuletzt: 1 } : null;
+      const { k, fest, boden } = abteilBei(h, m.x, m.z), { lang, tief, dreh } = masse(m), mass: Mass = { nr: m.nr, lang, tief, platz: platzUm(m), fein }, s = m.art === 'klavier' ? null : szene(m.art, mass), ruhe = s?.ruhe ?? klavierruhe(lang), wo = lage(m.x, 0, m.z, dreh);
+      const teil = (i: number): Bone => { const b = k.gelenk(i ? `krach-${m.nr}-${i}` : `krach-${m.nr}`); k.an(b, () => k.stueck(() => { if (m.art === 'folie' && i > 0 && i < 5) k.bei(ruhe[i]!.clone().invert().multiply(ruhe[0]!), () => BAU.folie(k, i, mass, ecken, z)); else BAU[m.art](k, i, mass, ecken, z); })); return b; };
+      const teile = ruhe.map((_, i) => teil(i)), klavier = m.art === 'klavier' ? { tasten: new Klaviatur(lang, !sanft), noten: Array.from({ length: NOTEN }, (_, i) => teil(teile.length + i)) } : null;
       if (m.art === 'glocke') k.an(fest, () => k.bei(wo, () => garnrollen(k, lang, ecken)));
       if (m.art === 'dosen') k.an(boden, () => k.bei(amBoden(m.x, 0.036, m.z), () => k.fleck(FLECK.rund, m.r + 0.12, m.r + 0.12, FARBE.loch, 0.4, 0.4)));
       // Die Schnur um die Murmeln: An ihr prallen sie ab, und bis hierhin klappert es.
       if (m.art === 'murmeln') k.an(boden, () => k.bei(amBoden(m.x, 0.04, m.z), () => k.zug(kreis(RINGWEIT, fein ? 20 : 11), '#4f86a8', 4.5, 0, true)));
-      return { k: m, mass, wo, szene: s, teile, seit: Infinity, tritt: { w: R, x: 0 }, bebt: Infinity, kraft: 0, noten };
+      return { k: m, wo, ruhe, szene: s && m.art !== 'klavier' ? { lege: s.lege, dauer: DAUER[m.art] } : null, teile, seit: Infinity, tritt: { w: R, x: 0 }, bebt: Infinity, kraft: 0, klavier };
     });
     for (const s of this.liste) this.stelle(s);
   }
 
-  /** Eben ist jemand darauf getreten (Ereignis `krach`), und zwar bei `fuss`: Von dort springt alles weg. */
+  /** Eben ist jemand darauf getreten (Ereignis `krach`), und zwar bei `fuss`: Von dort springt alles weg. Die Klaviermatte wartet nicht darauf, sie sieht die Füße selbst. */
   macht(nr: number, fuss?: Punkt): void {
     const s = this.liste[nr];
-    if (!s) return;
+    if (!s?.szene) return;
     s.tritt = trittAuf(s.k, fuss);
     if (this.sanft) { s.bebt = 0; s.kraft = 0.6; return; }
     s.seit = 0; s.bebt = Infinity;
-    if (s.noten) { const n = s.noten, i = (n.zuletzt = 1 - n.zuletzt); n.seit[i] = 0; n.tritte[i] = s.tritt; }
+  }
+  /** Je Bild: Hier stehen gerade Füße, alle, die man sieht. Liefert, welche Tasten der Klaviermatten eben hinuntergingen. Wo es klingt, ist dasselbe wie im Kern. */
+  betritt(fuesse: readonly Punkt3[]): Anschlag[] {
+    return this.liste.flatMap(({ k, klavier }) => {
+      if (!klavier) return [];
+      const da = fuesse.filter((f) => f.y > -0.5 && f.y < KRACHARTEN[k.art].hoch && aufKrach(k, f.x, f.z, MENSCH.radius * 0.5));
+      return klavier.tasten.betritt(da.map((f) => laengs(k, f))).map((taste) => ({ stelle: k.nr, taste }));
+    });
   }
   /** Der Boden bebt: Was in `weit` Metern liegt, klappert, das Nächste am stärksten. Was gerade ohnehin fliegt, stört das nicht. */
   bebe(ort: Punkt, weit: number, kraft: number): void {
@@ -171,32 +189,33 @@ export class Krachzeug {
       if (nah > 0.05 && s.seit === Infinity) { s.bebt = 0; s.kraft = this.sanft ? nah * 0.3 : nah; }
     }
   }
-  neu(): void { for (const s of this.liste) { s.seit = s.bebt = Infinity; if (s.noten) s.noten.seit = [Infinity, Infinity]; this.stelle(s); } }
+  neu(): void { for (const s of this.liste) { s.seit = s.bebt = Infinity; s.klavier?.tasten.neu(); this.stelle(s); } }
   *bereiche(): Generator<readonly [Bone, Saeule]> {
-    for (const { k, teile, noten } of this.liste) { const { weit, oben } = RAGT[k.art]; for (const b of [...teile, ...(noten?.bones ?? [])]) yield [b, { x: k.x, z: k.z, weit: (k.r || Math.hypot(k.b, k.t) / 2) + weit, oben }]; }
+    for (const { k, teile, klavier } of this.liste) { const { weit, oben } = RAGT[k.art]; for (const b of [...teile, ...(klavier?.noten ?? [])]) yield [b, { x: k.x, z: k.z, weit: (k.r || Math.hypot(k.b, k.t) / 2) + weit, oben }]; }
   }
   /** Was es nur unterwegs gibt: fliegende Krümel und Noten. */
-  *verborgen(): Generator<Bone> { for (const { teile, noten } of this.liste) for (const b of [...teile, ...(noten?.bones ?? [])]) if (istWeg(b)) yield b; }
+  *verborgen(): Generator<Bone> { for (const { teile, klavier } of this.liste) for (const b of [...teile, ...(klavier?.noten ?? [])]) if (istWeg(b)) yield b; }
   /** Liefert, ob etwas dazukam oder wegfiel. */
   aktualisieren(dt: number): boolean {
     let neu = false;
     for (const s of this.liste) {
-      const n = s.noten;
-      if (s.seit === Infinity && s.bebt === Infinity && !(n && Math.min(...n.seit) < Infinity)) continue;
-      if ((s.seit += dt) >= DAUER[s.k.art]) s.seit = Infinity;
+      if (s.seit === Infinity && s.bebt === Infinity && (s.klavier?.tasten.ruht ?? true)) continue;
+      if ((s.seit += dt) >= (s.szene?.dauer ?? 0)) s.seit = Infinity;
       if ((s.bebt += dt) >= BEBT) s.bebt = Infinity;
-      if (n) n.seit = n.seit.map((t) => (t + dt >= NOTENZEIT ? Infinity : t + dt));
+      s.klavier?.tasten.aktualisieren(dt);
       if (this.stelle(s)) neu = true;
     }
     return neu;
   }
 
   private readonly m = new Matrix4();
-  private stelle({ k, mass, wo, szene: s, teile, seit, tritt, bebt: seitBeben, kraft, noten }: Stueck): boolean {
+  private stelle({ k, wo, ruhe, szene: s, teile, seit, tritt, bebt: seitBeben, kraft, klavier }: Stueck): boolean {
     let neu = false;
     const setze = (b: Bone, lage: Matrix4): void => { const war = istWeg(b); b.matrix.multiplyMatrices(wo, lage); if (istWeg(b) !== war) neu = true; };
-    teile.forEach((b, i) => setze(b, seit < Infinity ? s.lege(seit, i, tritt) : seitBeben < Infinity && i >= STARR[k.art] ? bebt(s.ruhe[i]!, seitBeben, i, kraft, k.art === 'glocke' ? 0 : 0.13) : s.ruhe[i]!));
-    noten?.bones.forEach((b, i) => { const satz = i >> 1; setze(b, note(noten.seit[satz]!, i, noten.tritte[satz]!, mass)); });
+    // Eine Taste, auf der jemand steht, hüpft auch bei einem Beben nicht.
+    const spielt = (i: number): boolean => klavier !== null && i > 0 && klavier.tasten.seit[i - 1]! < Infinity;
+    teile.forEach((b, i) => setze(b, spielt(i) ? tastenlage(ruhe[i]!, klavier!.tasten.unten[i - 1]!, klavier!.tasten.seit[i - 1]!) : s && seit < Infinity ? s.lege(seit, i, tritt) : seitBeben < Infinity && i >= STARR[k.art] ? bebt(ruhe[i]!, seitBeben, i, kraft, k.art === 'glocke' ? 0 : 0.13) : ruhe[i]!));
+    klavier?.noten.forEach((b, i) => { const { taste, seit: um } = klavier.tasten.noten[i]!; setze(b, note(um, taste, i, k.b >= k.t ? k.b : k.t)); });
     return neu;
   }
 }

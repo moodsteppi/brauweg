@@ -42,7 +42,9 @@ describe('Krachmacher', () => {
     const h = leeresHaus(), z = new Krachzeug(h, wuerfel(23), fein), bereiche = new Map(z.bereiche()), je = eckenJe(h), vorher = lagen(bereiche.keys());
     for (const [dx, dz] of [[0, 0], [0.3, 0.1], [-0.2, 0.25], [0, -0.35]] as const) {
       for (const m of KRACHMACHER) z.macht(m.nr, { x: m.x + dx, z: m.z + dz });
+      z.betritt(KRACHMACHER.map((m) => ({ x: m.x + dx, y: 0, z: m.z + dz })));
       for (let t = 0; t < 4; t += 0.05) {
+        if (t > 1.5) z.betritt([]);
         z.aktualisieren(0.05);
         for (const [b, s] of bereiche) expect(ragt(je.get(b)!, b.matrix, s), `${b.name} nach ${t.toFixed(2)} s`).toBeLessThan(0);
       }

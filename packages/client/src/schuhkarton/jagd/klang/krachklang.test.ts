@@ -4,23 +4,22 @@ import { Vector3 } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 
 import { KRACHMACHER } from '@brauweg/schuhkarton-kern/jagd/krach';
-import type { KrachArt } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { KRACHARTEN } from '@brauweg/schuhkarton-kern/jagd/werte';
 
-import { AUFPRALL, BEBT, DAUER, szene, TASTEN, type Mass } from '../modelle/krachbewegung';
+import { TASTEN } from '../modelle/klaviatur';
+import { AUFPRALL, BEBT, DAUER, szene, type Mass, type Szenenart } from '../modelle/krachbewegung';
 import { trittAuf } from '../modelle/krachzeug';
 import { Krachklang, noten } from './krachklang';
 import { KLAENGE, type Klangname } from './rezepte';
 
-const ARTEN = Object.keys(KRACHARTEN) as KrachArt[], BILD = 1 / 60;
-const macher = (art: KrachArt) => KRACHMACHER.find((k) => k.art === art)!;
+const ARTEN = Object.keys(DAUER) as Szenenart[], BILD = 1 / 60;
+const macher = (art: Szenenart | 'klavier') => KRACHMACHER.find((k) => k.art === art)!;
 interface Ruf { t: number; name: Klangname; staerke: number; hoehe: number }
 /** Spielt die Szene Bild für Bild ab und schreibt mit, wann was klingt. */
-function hoere(art: KrachArt, sanft = false, fuss = { x: 0.2, z: 0.1 }): Ruf[] {
+function hoere(art: Szenenart, sanft = false): Ruf[] {
   const rufe: Ruf[] = [], k = macher(art);
   let t = 0;
   const klang = new Krachklang((name, ort, staerke, hoehe) => { expect(ort).toEqual({ x: k.x, y: 0.3, z: k.z }); rufe.push({ t, name, staerke: staerke!, hoehe: hoehe! }); });
-  klang.krach(k.nr, { x: k.x + fuss.x, z: k.z + fuss.z }, sanft);
+  klang.krach(k.nr, sanft);
   for (let i = 1; i * BILD < 5; i += 1) { t = i * BILD; klang.aktualisieren(BILD); }
   return rufe;
 }
@@ -39,7 +38,7 @@ describe('Krachmacher', () => {
   });
 
   it.each(ARTEN)('%s: Kein Aufschlag wird verschluckt, und alle zusammen sind nicht lauter als einer allein', (art) => {
-    const l = noten(art, trittAuf(macher(art)));
+    const l = noten(art);
     for (const name of new Set(l.map((n) => n.name))) {
       const um = l.filter((n) => n.name === name).map((n) => n.um);
       for (let i = 1; i < um.length; i += 1) expect(um[i]! - um[i - 1]!, name).toBeGreaterThan(KLAENGE[name].pause);
@@ -58,15 +57,17 @@ describe('Krachmacher', () => {
     expect(Math.abs(laut.t - unten)).toBeLessThan(0.025);
   });
 
-  it('jede Taste der Klaviermatte klingt, wenn sie hinuntergeht, und je weiter rechts, desto höher', () => {
-    const k = macher('klavier'), m: Mass = { nr: k.nr, lang: 2.6, tief: 1, platz: 1.5, fein: true }, { ruhe, lege } = szene('klavier', m);
-    for (const fuss of [{ x: -0.9, z: 0.1 }, { x: 0.9, z: 0.1 }]) {
-      const tritt = trittAuf(k, { x: k.x + fuss.x, z: k.z + fuss.z }), rufe = hoere('klavier', false, fuss);
-      const gedrueckt = Array.from({ length: TASTEN }, (_, i) => { for (let t = 0; t < 0.56; t += 0.002) if (Math.abs(lege(t, i + 1, tritt).elements[5]! - ruhe[i + 1]!.elements[5]!) > 0.5) return { i, t }; return null; }).filter((x) => x !== null);
-      expect(gedrueckt).toHaveLength(rufe.length);
-      const nachHoehe = [...rufe].sort((a, b) => a.hoehe - b.hoehe);
-      gedrueckt.forEach(({ t }, i) => expect(Math.abs(nachHoehe[i]!.t - t)).toBeLessThan(BILD + 0.004));
-    }
+  it('jede Taste der Klaviermatte klingt sofort mit ihrem eigenen Ton, je weiter rechts, desto höher; der Tritt auf die Matte allein ist stumm', () => {
+    const rufe: number[][] = [], { nr } = macher('klavier'), klang = new Krachklang((_name, _ort, staerke, hoehe) => rufe.push([staerke!, hoehe!]));
+    klang.krach(nr); klang.aktualisieren(1);
+    expect(rufe).toEqual([]);
+    for (let i = 0; i < TASTEN; i++) { klang.taste(nr, i); expect(rufe).toHaveLength(i + 1); klang.aktualisieren(1); }
+    expect(rufe.map(([, h]) => h!)).toEqual([...rufe.map(([, h]) => h!)].sort((a, b) => a - b));
+    expect(rufe[7]![1]).toBeCloseTo(2 * rufe[0]![1]!);
+    // Zwei zugleich sind nicht doppelt so laut.
+    const [allein] = rufe[0]!;
+    klang.taste(nr, 1); klang.taste(nr, 2);
+    expect(rufe.at(-1)![0]).toBeLessThan(allein! * 0.75);
   });
 
   it('bei „weniger Bewegung“ klingt es nur so lange, wie es zittert', () => {

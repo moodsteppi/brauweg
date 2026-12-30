@@ -283,7 +283,10 @@ danach 1,5 s laut, eine Schallwelle fände einen also auch im Stehen.
 - Ist das Alien gerade beim Reparieren, hört es nichts.
 - **Was klingt, sieht man auch** (`jagd/modelle/krachbewegung.ts`), und alles springt vom Fuß weg, der es traf: Die Ente wird platt, hüpft, kippt um, kullert und richtet sich auf. Auf der Folie platzt eine Blase
   nach der anderen, die Ecken schlagen hoch. Die Glöckchen schwingen einzeln an der zuckenden Schnur, die Diele schnellt am anderen Ende hoch, samt Nagel. Krümel spritzen im Bogen, Murmeln rollen bis an ihren
-  Fadenring, prallen ab und kullern zurück. Vom Turm fällt jede Dose für sich, rollt aus, liegt und hüpft wieder an ihren Platz. Auf der Klaviermatte drücken sich die Tasten nacheinander ein, und Noten steigen auf.
+  Fadenring, prallen ab und kullern zurück. Vom Turm fällt jede Dose für sich, rollt aus, liegt und hüpft wieder an ihren Platz.
+- **Die Klaviermatte folgt den Füßen** (`jagd/modelle/klaviatur.ts`). Sie spielt keine Szene ab: Es leuchten in jedem Bild genau die Tasten, auf denen jemand steht, meist eine, an der Fuge zwei, und so lange er steht. Wer
+  darüberläuft, spielt sie der Reihe nach, wer darüberspringt, keine. Jede hat ihre Farbe und ihren Ton und klingt einmal, wenn sie hinuntergeht. Gezählt werden alle, die man selbst gerade sieht, deshalb verrät sie dem Alien
+  niemanden, der ihm verborgen ist. Was das Alien hört, entscheidet weiter allein der Kern, für die ganze Matte.
 - Eine Szene ist immer kürzer als die Pause des Kerns (`KRACHARTEN`): Bis es wieder losgehen kann, liegt alles, wo es hingehört.
 
 ### Der Flitzer
@@ -430,6 +433,9 @@ geht (`vorbei` in `streicheAus`). Beim ersten gelben steht einmal da, was er hei
 - **Die Dominosteine sind ein Köder.** Wer sie anstößt, läuft in die andere Richtung; nach 8 s (`STREICH.ablauf`) fällt der große, und jedes Alien hört dort denselben Lärm wie von einem Krachmacher, mit der groben
   Richtung am Bildrand (`laermt` in `krach.ts`). Es sieht nicht, ob dort jemand ist. Kaputt ist nichts, deshalb geht es vom Anpfiff an, auch neben einer Panne, und sooft man will: 22 s liegen die Steine, dann
   stehen sie in gut 2 s wieder auf (`STREICH.domino`). Dröhnt der Fernseher oder repariert das Alien, hört es nichts. Bis 30.12.2026 krachte der letzte Stein ins Tellerregal, und das Alien konnte nicht horchen.
+- **Hat eine Stelle Pause, sagt es der Knopf.** Wer davorsteht, sieht ihr Bild blass auf dem Sprungknopf und darunter „in 12 s“ mit einem Ring, der sich füllt. Repariert das Alien noch oder ist etwas kaputt, weiß niemand,
+  wann es weitergeht: Dann steht dort „Später“. Was in dieser Runde nicht mehr geht, heißt „Benutzt“. Der Knopf springt dabei weiter, das sagt das kleine Zeichen in seiner Ecke. Die Zeit kommt vom Kern (`wieder` in `streicheAus`),
+  und nur die Menschen erfahren sie.
 - Auto und Laser gehen je Runde nur einmal. Der Fernseher geht dreimal an (`STREICH.fernseher`): Ist er aus, sieht ihm niemand an, dass er schon lief. Bereit ist eine dieser drei Stellen erst, wenn 25 s lang nichts kaputt war und das Alien nicht repariert hat.
 - Umsonst ist es nicht: Man ist 3 s laut, und das Alien weiß, wo eben jemand war. Horcht es in dieser Zeit, hat es ihn.
 - **Läuft der Fernseher,** warnt er das Alien alle 2,5 s aus seiner Richtung, mit demselben Zeichen wie ein Krachmacher (`KRACH.fernseher`), und zwar jedes, das weiter als 6 m weg ist. Ausgemacht wird er mit
@@ -586,6 +592,7 @@ packages/client/src/schuhkarton
   jagd/modelle/haustierglas.ts, glaslage.ts   die Einmachgläser auf dem Couchtisch; was darin wann geschieht und klingt
   jagd/modelle/sabotage/          Aufziehauto, Dominosteine, Riesenlaser: ablauf.ts rechnet, wo was wann ist, der Rest baut es
   jagd/sabotagefilm.ts            die Kamerafahrten beim Sabotieren und die ins Einmachglas
+  jagd/modelle/klaviatur.ts       Klaviermatte: welche Tasten unter den Füßen liegen
   jagd/modelle/krachbewegung.ts   die Szenen der Krachmacher als reine Rechnung über die Zeit, und wann darin etwas aufschlägt (`AUFPRALL`)
   jagd/modelle/klappern.ts        was lose steht oder hängt und bei einem Beben klappert; das Nachfedern von Türen und Deckeln
   jagd/anschluss.ts               Szene, Klang und Steuerung auf einer Fläche

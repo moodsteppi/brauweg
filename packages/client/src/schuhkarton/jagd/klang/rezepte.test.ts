@@ -14,7 +14,6 @@ import { handy, lautheit, wahreSpitze } from '../../klang/messen';
 import { STIMMEN_MUSIK } from '../../klang/pult';
 import { dbFaktor, gleichzeitig, laenge, zufallAus, type Bahn, type Rezept } from '../../klang/schicht';
 import { glasklaenge } from '../modelle/glaslage';
-import { trittAuf } from '../modelle/krachzeug';
 import { MARKEN } from '../modelle/sabotage/ablauf';
 import { VORFAELLE } from './beispiele';
 import { BILDNAMEN } from './bildklaenge';
@@ -153,7 +152,7 @@ describe('Zuordnung', () => {
 
   it('jeder Klang wird gebraucht: von einem Vorfall oder einem Zustand', () => {
     // Schritte, Griffe und Türen meldet die Szene (bildklang.ts), ebenso jeden Aufschlag im Film (`MARKEN`), am Einmachglas und auf den Krachmachern.
-    const film = Object.values(MARKEN).flat().flatMap((m) => m.klang ?? []), glas = Array.from({ length: 400 }, (_, i) => glasklaenge(0, i / 60, (i + 1) / 60)).flat(), krach = KRACHMACHER.flatMap((k) => noten(k.art, trittAuf(k)).map((n) => n.name));
+    const film = Object.values(MARKEN).flat().flatMap((m) => m.klang ?? []), glas = Array.from({ length: 400 }, (_, i) => glasklaenge(0, i / 60, (i + 1) / 60)).flat(), krach = KRACHMACHER.flatMap((k) => (k.art === 'klavier' ? ['klavier_taste'] : noten(k.art).map((n) => n.name)));
     const da = new Set<string>(['nesteln', 'zappeln', 'kessel_pfeift', 'fernseher_laeuft', 'flitzer_faehrt', 'alien_schritt', 'alien_geist', 'alien_schritt_selbst', ...UNTERGRUENDE.map((u) => `schritt_${u}`), ...BILDNAMEN, ...film, ...glas, ...krach, 'klirren', ...FAELLE.flatMap(({ e, u }) => klaengeZu(e, u))]);
     expect(KLANGNAMEN.filter((n) => !da.has(n))).toEqual([]);
   });

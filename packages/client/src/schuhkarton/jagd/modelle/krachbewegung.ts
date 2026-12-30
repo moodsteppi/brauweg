@@ -10,9 +10,11 @@ import { Matrix4 } from 'three';
 import type { KrachArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { klemme, lage, mische, wuerfel } from '../../modelle/stil-haus';
+import { LIEGT } from './klaviatur';
 
-/** So hoch über dem Boden liegt es: Teppiche, Schnee und Schwellen bleiben darunter. */
-export const LIEGT = 0.045;
+/** Was eine Szene abspielt, wenn jemand darauftritt. Die Klaviermatte nicht: Ihre Tasten folgen den Füßen (klaviatur.ts). */
+export type Szenenart = Exclude<KrachArt, 'klavier'>;
+
 const R = Math.PI / 2, GANZ = Math.PI * 2;
 /** Meter je Sekunde im Quadrat, wie bei den Menschen: Kleines fällt hier schnell. */
 const SCHWERE = 22;
@@ -27,7 +29,7 @@ export interface Tritt { w: number; x: number }
 export interface Szene { ruhe: readonly Matrix4[]; lege: (t: number, teil: number, tritt: Tritt) => Matrix4 }
 
 /** So lange (s) dauert es, bis alles wieder liegt. Kürzer als die Pause im Kern (KRACHARTEN): Wer es noch einmal auslöst, findet es heil vor. */
-export const DAUER: Readonly<Record<KrachArt, number>> = { ente: 2.4, folie: 0.85, glocke: 2.4, diele: 1.4, kruemel: 0.95, dosen: 3.9, klavier: 0.56, murmeln: 2.9 };
+export const DAUER: Readonly<Record<Szenenart, number>> = { ente: 2.4, folie: 0.85, glocke: 2.4, diele: 1.4, kruemel: 0.95, dosen: 3.9, murmeln: 2.9 };
 /** So weit über seinen Rand hinaus und so hoch kommt dabei ein Teil. */
 export const RAGT: Readonly<Record<KrachArt, { weit: number; oben: number }>> = {
   ente: { weit: 0.9, oben: 1.85 }, folie: { weit: 0.5, oben: 0.9 }, glocke: { weit: 0.3, oben: 0.9 }, diele: { weit: 0.7, oben: 1.7 },
@@ -268,42 +270,6 @@ function dosen({ nr, platz }: Mass): Szene {
 }
 const DOSEN_PRALL = nachZeit([rund(0.02, 0.5), ...[1, 2, 3].map((i) => rund(KIPPT.ab[i]! + KIPPT.dauer, 0.7 - 0.06 * i)), rund(OBEN[0]!.ab, 1), ...OBEN.map((h, i) => rund(h.bis, [0.6, 0.35, 0.2][i]!)), ...STEHT.ab.map((ab, i) => rund(ab + STEHT.dauer, i ? 0.35 : 0.5))]);
 
-// ---------------------------------------------------------------- Klaviermatte: Die Tasten gehen nacheinander hinunter, Noten steigen auf
-
-export const TASTEN = 8, NOTEN = 4;
-/** Ein Lauf von so vielen Tasten, vom Fuß aus. */
-const LAUF = { tasten: 5, ab: 0.02, je: 0.075, haelt: 0.17 } as const;
-/** So lange (s) steigt eine Note. Das ist länger, als die Matte still bleibt; darum gehören je zwei zu jedem zweiten Tritt. */
-export const NOTENZEIT = 1.15;
-/** Bei welcher Taste der Lauf beginnt und wohin er geht. */
-export const klavierlauf = (lang: number, { w, x }: Tritt): { hin: 1 | -1; erste: number } => { const hin = Math.sin(w) < 0 ? -1 : 1; return { hin, erste: klemme(Math.round((x / lang + 0.5) * TASTEN - 0.5), hin > 0 ? 0 : LAUF.tasten - 1, hin > 0 ? TASTEN - LAUF.tasten : TASTEN - 1) }; };
-export const tastenort = (lang: number, i: number): number => (i - (TASTEN - 1) / 2) * ((lang - 0.24) / TASTEN);
-/** Teile: die Matte und acht Tasten; die Noten legt `note`. */
-function klavier({ lang }: Mass): Szene {
-  const ruhe = [lage(0, LIEGT, 0), ...Array.from({ length: TASTEN }, (_, i) => lage(tastenort(lang, i), LIEGT + 0.012, 0))];
-  return {
-    ruhe,
-    lege(t, teil, tritt) {
-      if (t >= DAUER.klavier) return ruhe[teil]!.clone();
-      if (teil === 0) return lage(0, LIEGT + 0.015 * Math.sin(Math.PI * anteil(t, 0, 0.2)), 0);
-      const taste = teil - 1, { hin, erste } = klavierlauf(lang, tritt), rang = (taste - erste) * hin, m = ruhe[teil]!.clone();
-      if (rang < 0 || rang >= LAUF.tasten) return m;
-      const s = t - LAUF.ab - rang * LAUF.je;
-      // Gedrückt liegt sie auf dem Rücken, denn der ist bunt und leuchtet. Losgelassen schnellt sie etwas zu hoch.
-      if (s >= 0 && s < LAUF.haelt) return mal(m, lage(0, 0.004, 0, 0, Math.PI), groesse(1, 0.1, 1));
-      return s < 0 ? m : mal(m, lage(0, 0.09 * Math.exp(-16 * (s - LAUF.haelt)) * Math.abs(Math.sin(30 * (s - LAUF.haelt))) * aus(t, DAUER.klavier, 0.06), 0));
-    },
-  };
-}
-/** Eine Note aus Papier, `t` Sekunden nach ihrem Tritt: Sie wächst aus der Taste, schaukelt hoch und ist fort. */
-export function note(t: number, teil: number, { w, x }: Tritt, { nr, lang }: Mass): Matrix4 {
-  const zweite = teil % 2, ab = 0.03 + 0.16 * zweite, s = (t - ab) / (NOTENZEIT - ab);
-  if (s <= 0 || s >= 1) return WEG.clone();
-  const [a, b] = zahlen(nr * 7 + teil, 2), hin = Math.sin(w) < 0 ? -1 : 1, von = klemme(x + hin * (0.1 + 0.55 * zweite), -lang / 2 + 0.3, lang / 2 - 0.3), g = weich(s / 0.12) * (1 - weich((s - 0.8) / 0.2)), schaukelt = Math.sin(s * 9 + a! * GANZ);
-  return mal(lage(von + 0.16 * schaukelt * s, LIEGT + 0.1 + 1.25 * (1 - (1 - s) ** 1.7), 0.1 * (b! - 0.5), w + Math.PI + 0.5 * schaukelt, 0, 0.35 * schaukelt), groesse(g));
-}
-const KLAVIER_PRALL = Array.from({ length: LAUF.tasten }, (_, i) => rund(LAUF.ab + i * LAUF.je, 1 - 0.12 * i));
-
 // ---------------------------------------------------------------- Murmeln: auseinander, prallen am Ring ab, kullern zurück
 
 export const murmelzahl = (fein: boolean): number => (fein ? 6 : 4);
@@ -333,12 +299,12 @@ const MURMELN_PRALL = nachZeit([rund(0.02, 1), ...[0, 1, 2, 3, 4, 5].map((i) => 
 
 // ---------------------------------------------------------------- Für alle
 
-const BAU: Readonly<Record<KrachArt, (m: Mass) => Szene>> = { ente, folie, glocke, diele, kruemel, dosen, klavier, murmeln };
-export const szene = (art: KrachArt, m: Mass): Szene => BAU[art](m);
+const BAU: Readonly<Record<Szenenart, (m: Mass) => Szene>> = { ente, folie, glocke, diele, kruemel, dosen, murmeln };
+export const szene = (art: Szenenart, m: Mass): Szene => BAU[art](m);
 /** Wann es wie stark knallt, klappert, klingelt: Darauf lässt sich der Ton setzen. Nach der Zeit geordnet. */
-export const AUFPRALL: Readonly<Record<KrachArt, readonly Aufprall[]>> = {
+export const AUFPRALL: Readonly<Record<Szenenart, readonly Aufprall[]>> = {
   ente: nachZeit(ENTE_PRALL), folie: Array.from({ length: PLATZT.fein }, (_, i) => rund(platztUm(i, PLATZT.fein), 0.65 + 0.35 * ((i * 3) % 4) / 3)), glocke: nachZeit(GLOCKE_PRALL), diele: DIELE_PRALL,
-  kruemel: KRUEMEL_PRALL, dosen: DOSEN_PRALL, klavier: KLAVIER_PRALL, murmeln: MURMELN_PRALL,
+  kruemel: KRUEMEL_PRALL, dosen: DOSEN_PRALL, murmeln: MURMELN_PRALL,
 };
 
 /** So lange (s) klappert etwas nach, wenn neben ihm die Faust einschlägt. */

@@ -119,6 +119,33 @@ test('was etwas kaputt macht, geht einmal je Runde, und dazwischen hat das Alien
   assert.deepEqual(bereit(r), [false, true, false, true], 'die anderen Stellen waren noch nicht dran');
 });
 
+test('die Menschen erfahren, um welche Zeit es wieder geht, und genau dann geht es; das Alien erfährt nichts', () => {
+  const { r, ganz } = lage(0), wieder = (sitz = 1): (number | null)[] => streicheAus(r.sichtFuer(sitz)).map((s) => s.wieder);
+  assert.deepEqual(wieder(), [null, null, null, null], 'es geht ja alles');
+  ganz(2);
+  assert.deepEqual(wieder(), [null, null, null, null], 'solange es kaputt ist, weiß es niemand');
+  while (r.welt.zeit < 2 * PANNE.ruhe + 60 && wieder()[0] === null) { r.welt.pannen = []; r.schritt(); }
+  const um = wieder();
+  assert.deepEqual([um[0], um[1], um[2], um[3]], [um[0], null, null, um[0]], 'der Laser ging nur einmal, die Dominosteine gehen');
+  assert.ok(Math.abs(um[0]! - r.welt.zeit - PANNE.ruhe) < 0.1);
+  assert.deepEqual(wieder(0), [null, null, null, null]);
+  while (!bereit(r)[0]) { r.welt.pannen = []; r.schritt(); }
+  assert.ok(Math.abs(r.welt.zeit - um[0]!) < 2 * DT);
+  ganz(DOMINO);
+  const steine = wieder()[DOMINO]!;
+  assert.ok(steine > r.welt.zeit + 10);
+  while (!bereit(r)[DOMINO]) { r.welt.pannen = []; r.schritt(); }
+  assert.ok(Math.abs(r.welt.zeit - steine) < 2 * DT);
+});
+
+test('endet die Runde, bevor die Pause um ist, zählt niemand mehr auf etwas herunter, das nicht kommt', () => {
+  const { r } = lage(0), { uhr } = r.welt, alle = (): [boolean, number | null][] => streicheAus(r.sichtFuer(1)).map((s) => [s.vorbei, s.wieder]);
+  r.welt.pannen = [{ spiel: 'kessel', seit: r.welt.zeit }]; r.schritt(); r.welt.pannen = [];
+  assert.deepEqual(alle().map(([v, w]) => [v, w !== null]), [[false, true], [false, false], [false, true], [false, true]]);
+  uhr.verlaengerung = 0; uhr.dauer = r.welt.zeit + PANNE.ruhe + PANNE.keineVorEnde - 1;
+  assert.deepEqual(alle(), [[true, null], [false, null], [true, null], [true, null]]);
+});
+
 test('ist etwas kaputt, repariert das Alien gerade oder ist die Runde fast um, geht nur noch der Köder', () => {
   const { r } = lage(0), { alien, uhr } = r.welt, nein = [false, true, false, false];
   assert.deepEqual(bereit(r), [true, true, true, true]);

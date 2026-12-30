@@ -1,5 +1,5 @@
 /** Die Anzeige bedient wie ein Mensch: Finger, Tasten, Vorlesename. Feste Sichten kommen aus derselben Quelle wie die Probeseite. */
-import { STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { STATIONEN, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import type { Aktion, Sicht, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { KLETTERN, TRAGEN } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
@@ -140,6 +140,20 @@ describe('Mensch', () => {
     spaeter((s) => { const ich = s.menschen.find((m) => m.id === (s.ich as { mensch: number }).mensch)!; s.alien.anlauf = { x: ich.x, y: 0, z: ich.z, seit: s.zeit, dauer: 0.4, ding: null, mensch: null }; });
     expect(knoepfe()).toEqual(['Springen']);
     druecke('Springen'); lass('Springen'); expect([gezogen, gehuepft]).toEqual([3, [true, false]]);
+  });
+  it('vor den Dominosteinen steht auf dem Knopf, wann sie wieder gehen, und Springen geht dabei weiter; was für die Runde vorbei ist, sagt er auch', () => {
+    const setzt = (nr: number, wieder: number | null, vorbei: boolean) => (s: Sicht): void => {
+      s.zeit = 60; stelle(s, STREICHE[nr]!); for (const x of s.stand) x.lage = 'haus';
+      s.zusatz.streich = { bereit: STREICHE.map(() => false), vorbei: STREICHE.map((e) => e.nr === nr && vorbei), wieder: STREICHE.map((e) => (e.nr === nr ? wieder : null)) };
+    };
+    zeige('mensch'); spaeter(heraus);
+    spaeter(setzt(1, 78.4, false));
+    expect(knoepfe()).toEqual(['in 19\u00a0s, Springen']); expect(knopf(/Springen/).textContent).toBe('in 19\u00a0s'); expect(hinweise()).toEqual([]);
+    druecke(/Springen/); lass(/Springen/); expect(gehuepft).toEqual([true, false]);
+    spaeter((s) => { s.zeit = 70; }); expect(knopf(/Springen/).textContent).toBe('in 9\u00a0s');
+    spaeter(setzt(0, null, true)); expect(knopf(/Springen/).textContent).toBe('Benutzt'); expect(hinweise()).toEqual([de['schuhkarton.jagd.hinweis.pauseVorbei']]);
+    spaeter(setzt(3, null, false)); expect(knopf(/Springen/).textContent).toBe('Später'); expect(hinweise()).toEqual([de['schuhkarton.jagd.hinweis.pauseSpaeter']]);
+    spaeter(heraus); expect(knoepfe()).toEqual(['Springen']);
   });
   it('Springen zählt, solange es gedrückt ist; ein Fensterwechsel lässt los', () => {
     zeige('mensch');

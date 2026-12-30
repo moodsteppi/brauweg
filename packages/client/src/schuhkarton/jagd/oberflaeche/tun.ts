@@ -6,7 +6,7 @@
  * tun.test.ts vergleicht die Beschriftung mit echten Runden.
  */
 import { DURCHGAENGE, LEITER, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { aliensIn, alleSchluessel, istVersorgt, kannAnsetzen, kannKnacken, streicheAus, vorDurchgang, werkzeugFuer, wirkungVonTun, type TunLage } from '@brauweg/schuhkarton-kern/jagd/tun';
+import { aliensIn, alleSchluessel, istVersorgt, kannAnsetzen, kannKnacken, streicheAus, streichpause, vorDurchgang, vorStreich, werkzeugFuer, wirkungVonTun, type TunLage } from '@brauweg/schuhkarton-kern/jagd/tun';
 import { untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { Ausgangfarbe, DurchgangArt, KartonwegArt, MenschSicht, Sicht, SpielArt, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { ALIEN } from '@brauweg/schuhkarton-kern/jagd/werte';
@@ -33,6 +33,15 @@ export type TatArt =
   | 'einsteigen' | 'aussteigen'
   /** Hier geht gerade nichts: Der Knopf springt, oder es gibt ihn nicht. */
   | 'unterwegs' | 'nichts';
+/** Er steht vor einer Sabotage, und sie geht gerade nicht. Gedrückt wird dort trotzdem gesprungen. */
+export interface Pause {
+  art: TatArt;
+  /** `zaehlt`: gleich wieder. `spaeter`: wenn das Alien nicht mehr beschäftigt ist. `vorbei`: in dieser Runde nicht mehr. */
+  lage: 'zaehlt' | 'spaeter' | 'vorbei';
+  /** Nur bei `zaehlt`: ganze Sekunden, bis sie wieder geht, und wie viel der Pause um ist, 0 bis 1. */
+  rest: number;
+  stand: number | null;
+}
 export interface Tat {
   art: TatArt;
   /** Wie weit es ist, 0 bis 1; null = es dauert nicht. */
@@ -42,6 +51,8 @@ export interface Tat {
   /** Beim Ansetzen: was, und die Farbe des Ausgangs. */
   werkzeug?: WerkzeugArt;
   farbe?: Ausgangfarbe | null;
+  /** Nur bei `nichts`. */
+  pause?: Pause;
 }
 
 const tat = (art: TatArt, stand: number | null = null, laeuft = false): Tat => ({ art, stand, laeuft });
@@ -68,6 +79,17 @@ const ringsum = (sicht: Sicht, ich: MenschSicht): TunLage => ({
 });
 /** Nummern wie in STREICHE. */
 const STREICHTAT: readonly TatArt[] = ['auto', 'domino', 'laser', 'fernseher'];
+/** Vor welcher Sabotage steht er, die gerade Pause hat, und wie lange noch? */
+function pauseHier(sicht: Sicht, { figur, streiche }: TunLage): Pause | null {
+  // In der Übung gibt es keine.
+  const nr = sicht.zusatz.streich ? vorStreich(figur) : null;
+  if (nr === null || streiche[nr]!.bereit) return null;
+  const { vorbei, wieder } = streicheAus(sicht)[nr]!, art = STREICHTAT[nr]!;
+  if (vorbei || wieder === null) return { art, lage: vorbei ? 'vorbei' : 'spaeter', rest: 0, stand: null };
+  // Eine Null stünde da, als ginge es schon.
+  const rest = Math.max(1, Math.ceil(wieder - sicht.zeit));
+  return { art, lage: 'zaehlt', rest, stand: Math.max(0, 1 - rest / streichpause(nr)) };
+}
 /** Wie weit es an diesen Schlössern insgesamt ist. */
 const riegelStand = ({ riegel, auf, fortschritt }: { riegel: number; auf: number; fortschritt: number }): number => Math.min(1, (auf + fortschritt) / Math.max(1, riegel));
 
@@ -92,8 +114,8 @@ export function wasTutTun(sicht: Sicht, ich: MenschSicht): Tat {
   if (ich.gang !== null || ich.zustand === 'geworfen' || ich.zustand === 'schluepft' || ich.zustand === 'sabotiert') return tat('unterwegs');
 
   if (ich.zustand === 'klettert') return tat(handDroht(sicht, ich) ? 'nichts' : 'ziehen');
-  const wirkung = wirkungVonTun(ringsum(sicht, ich));
-  if (!wirkung) return tat('nichts');
+  const hier = ringsum(sicht, ich), wirkung = wirkungVonTun(hier);
+  if (!wirkung) { const pause = pauseHier(sicht, hier); return pause ? { ...tat('nichts'), pause } : tat('nichts'); }
   switch (wirkung.art) {
     case 'kasten': return tat('knacken', riegelStand(sicht.kaesten[wirkung.nr]!), ich.zustand === 'knackt');
     case 'knacken': return tat('knacken', riegelStand(sicht.durchgaenge[wirkung.nr]!), ich.zustand === 'knackt');

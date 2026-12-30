@@ -120,6 +120,33 @@ describe('Ein Druck tut, was auf dem Knopf steht', () => {
     expect(sagt(s.r, s.f)).toBe(soll);
     expect(druecke(s.r, s.f)).toBe(soll);
   });
+  it('vor einer Sabotage, die Pause hat, steht, wann sie wieder geht; und bei der Null geht sie', () => {
+    const s = szene(), pause = (nr: number) => { versetze(s.f, STREICHE[nr]!); const t = tatVon(s.r, s.f); expect(t.art).toBe('nichts'); return t.pause; };
+    // Nach dem Anpfiff ruht erst einmal alles außer den Dominosteinen.
+    s.welt.alien.pflicht = null;
+    for (const [nr, art] of [[0, 'auto'], [2, 'laser'], [3, 'fernseher']] as const) expect(pause(nr)).toMatchObject({ art, lage: 'zaehlt', rest: PANNE.ruhe });
+    versetze(s.f, STREICHE[1]!); expect(sagt(s.r, s.f)).toBe('domino'); expect(druecke(s.r, s.f)).toBe('domino');
+    // Erst lässt er los.
+    while (s.f.zustand === 'sabotiert') s.r.schritt();
+    const erst = pause(1)!;
+    expect(erst).toMatchObject({ art: 'domino', lage: 'zaehlt' }); expect(erst.rest).toBeGreaterThan(25);
+    let vorher = erst.rest, stand = erst.stand!;
+    while (tatVon(s.r, s.f).art !== 'domino') {
+      const jetzt = tatVon(s.r, s.f).pause;
+      if (jetzt) { expect(jetzt.rest).toBeGreaterThanOrEqual(1); expect(vorher - jetzt.rest).toBeLessThanOrEqual(1); expect(vorher).toBeGreaterThanOrEqual(jetzt.rest); expect(jetzt.stand).toBeGreaterThanOrEqual(stand - 1e-6); vorher = jetzt.rest; stand = jetzt.stand!; }
+      s.welt.pannen = []; s.r.schritt();
+    }
+    expect(vorher).toBe(1); expect(druecke(s.r, s.f)).toBe('domino');
+    versetze(s.f, FREI); expect(tatVon(s.r, s.f).pause).toBeUndefined();
+  });
+  it('solange das Alien beschäftigt ist, heißt es „später“; was nur einmal geht, ist danach „vorbei“', () => {
+    const s = szene(), lage = (nr: number) => { versetze(s.f, STREICHE[nr]!); return tatVon(s.r, s.f).pause?.lage; };
+    s.welt.zeit = 2 * PANNE.ruhe;
+    s.welt.pannen = [{ spiel: 'kessel', seit: s.welt.zeit }];
+    expect([0, 1, 2, 3].map(lage)).toEqual(['spaeter', undefined, 'spaeter', 'spaeter']);
+    s.welt.streiche = [{ nr: 0, stufe: 'vorbei', seit: s.welt.zeit - 9, mensch: 1 }];
+    expect([0, 2].map(lage)).toEqual(['vorbei', 'spaeter']);
+  });
   it('unterwegs und mitten im Sprung gibt es keinen Knopf', () => {
     const s = szene();
     s.vor('klappe', 'offen'); beginneGang(s.f, 2, false); expect(hatKnopf(sagt(s.r, s.f))).toBe(false);

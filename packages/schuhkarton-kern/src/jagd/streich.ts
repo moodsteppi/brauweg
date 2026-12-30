@@ -13,12 +13,12 @@
  * Schreibt: welt.streiche, welt.pannen, von dieser Figur Ort, Blick, Zustand und lautBis. Meldet: streich beim Ansetzen, panne beim Einschlag, laerm beim großen Stein.
  * Von den dreien, die etwas kaputt machen, ist keine bereit, solange etwas kaputt ist, eine andere läuft oder ein Alien repariert, und danach noch PANNE.ruhe Sekunden.
  * Auto und Laser gehen einmal je Runde: Sonst käme das Alien aus den Minispielen nicht mehr heraus. Das steht in der Sicht der Menschen (zusatz.streich.bereit, und vorbei, wo in
- * dieser Runde keiner mehr geht), das Alien erfährt es nicht. Der Fernseher zählt für sich (STREICH.fernseher): Hat ihn das Alien ausgemacht, ist nichts mehr zu sehen, und
+ * dieser Runde keiner mehr geht, und wieder: ab wann, damit der Knopf herunterzählen kann), das Alien erfährt es nicht. Der Fernseher zählt für sich (STREICH.fernseher): Hat ihn das Alien ausgemacht, ist nichts mehr zu sehen, und
  * er lässt sich wieder anmachen. Was gerade läuft, steht in Sicht.streiche. Wo sie sind: STREICHE und MASCHINEN in arena.ts.
  */
 import { DOMINO, DOMINOKNALL, FERNSEHER, STREICHE } from './arena.js';
 import { laermt } from './krach.js';
-import { bereiteStreiche, streichLaeuft, vorbeieStreiche, vorStreich } from './tun.js';
+import { bereiteStreiche, streichLaeuft, streichpause, vorbeieStreiche, vorStreich, wiederStreiche } from './tun.js';
 import type { Aktion, Kontext, Mensch, RegelteilFabrik, StreichStand, Teilsicht } from './typen.js';
 import { bisEnde } from './uhr.js';
 import { menschAnSitz, menschVon } from './welt.js';
@@ -44,10 +44,19 @@ export const streich: RegelteilFabrik = () => {
   /** So oft lief der Fernseher schon. */
   let ferngesehen = 0;
   const war = ({ welt }: Kontext, nr: number): boolean => welt.streiche.some((s) => s.nr === nr && s.stufe !== 'setztAn');
+  /** So viele Sekunden Ruhe hat das Alien noch. */
+  const ruht = ({ welt }: Kontext): number => Math.max(0, ruheSeit + PANNE.ruhe - welt.zeit);
+  // Auch, wenn die Pause erst nach dem letzten Augenblick um wäre: Sonst zählte der Knopf auf etwas herunter, das nicht mehr kommt.
   const vorbei = (k: Kontext, nr: number): boolean =>
-    nr !== DOMINO && (bisEnde(k.welt) <= PANNE.keineVorEnde || (nr === FERNSEHER ? ferngesehen >= STREICH.fernseher : war(k, nr)));
-  const bereit = (k: Kontext, nr: number): boolean => nr === DOMINO ? !k.welt.streiche.some((s) => s.nr === DOMINO) :
-    !vorbei(k, nr) && !streichLaeuft(k.welt) && k.welt.pannen.length === 0 && k.welt.aliens.every((a) => a.pflicht === null) && k.welt.zeit >= ruheSeit + PANNE.ruhe;
+    nr !== DOMINO && (bisEnde(k.welt) - ruht(k) <= PANNE.keineVorEnde || (nr === FERNSEHER ? ferngesehen >= STREICH.fernseher : war(k, nr)));
+  const beschaeftigt = ({ welt }: Kontext): boolean => streichLaeuft(welt) || welt.pannen.length > 0 || welt.aliens.some((a) => a.pflicht !== null);
+  const bereit = (k: Kontext, nr: number): boolean => nr === DOMINO ? !k.welt.streiche.some((s) => s.nr === DOMINO) : !vorbei(k, nr) && !beschaeftigt(k) && ruht(k) === 0;
+  /** Um diese Zeit geht er wieder; null: Er geht, kommt nicht mehr, oder niemand weiß es, weil das Alien noch zu tun hat. */
+  function wieder(k: Kontext, nr: number): number | null {
+    const liegt = nr === DOMINO ? k.welt.streiche.find((s) => s.nr === DOMINO) : undefined;
+    if (nr === DOMINO ? !liegt : bereit(k, nr) || vorbei(k, nr) || beschaeftigt(k)) return null;
+    return Math.round(((liegt?.seit ?? ruheSeit) + streichpause(nr)) * 1000) / 1000;
+  }
 
   function weiter(k: Kontext, s: StreichStand, dt: number): void {
     const { welt } = k, seit = welt.zeit - s.seit + EPS, { los, trifft } = STREICH.ablauf[s.nr]!;
@@ -75,8 +84,7 @@ export const streich: RegelteilFabrik = () => {
       const { welt } = k;
       if (welt.pannen.length > 0 || welt.aliens.some((a) => a.pflicht)) ruheSeit = welt.zeit;
       for (const s of welt.streiche) if (s.stufe !== 'vorbei') weiter(k, s, dt);
-      const { liegt, stehtAuf } = STREICH.domino, wieder = STREICH.ablauf[DOMINO]!.trifft + liegt + stehtAuf;
-      welt.streiche = welt.streiche.filter((s) => s.nr !== DOMINO || welt.zeit - s.seit + EPS < wieder);
+      welt.streiche = welt.streiche.filter((s) => s.nr !== DOMINO || welt.zeit - s.seit + EPS < streichpause(DOMINO));
       // Ist er wieder aus, ist es, als wäre nichts gewesen.
       if (!welt.pannen.some((p) => p.spiel === 'fernseher')) welt.streiche = welt.streiche.filter((s) => s.nr !== FERNSEHER || s.stufe !== 'vorbei');
     },
@@ -91,6 +99,6 @@ export const streich: RegelteilFabrik = () => {
       k.melde({ art: 'streich', stelle: nr, mensch: f.id, x: f.x, y: f.y, z: f.z });
       return true;
     },
-    sicht: (k: Kontext): Teilsicht | null => ({ nurMenschen: { [bereiteStreiche]: STREICHE.map(({ nr }) => bereit(k, nr)), [vorbeieStreiche]: STREICHE.map(({ nr }) => vorbei(k, nr)) } }),
+    sicht: (k: Kontext): Teilsicht | null => ({ nurMenschen: { [bereiteStreiche]: STREICHE.map(({ nr }) => bereit(k, nr)), [vorbeieStreiche]: STREICHE.map(({ nr }) => vorbei(k, nr)), [wiederStreiche]: STREICHE.map(({ nr }) => wieder(k, nr)) } }),
   };
 };

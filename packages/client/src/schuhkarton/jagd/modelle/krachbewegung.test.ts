@@ -3,14 +3,13 @@
 import { Matrix4, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 
-import type { KrachArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { KRACHARTEN } from '@brauweg/schuhkarton-kern/jagd/werte';
 
-import { AUFPRALL, BEBT, bebt, DAUER, DOSENPLATZ, note, NOTENZEIT, szene, type Mass, type Tritt } from './krachbewegung';
+import { AUFPRALL, BEBT, bebt, DAUER, DOSENPLATZ, szene, type Mass, type Szenenart, type Tritt } from './krachbewegung';
 
-const ARTEN = Object.keys(KRACHARTEN) as KrachArt[];
-const MASSE: Readonly<Record<KrachArt, readonly [number, number]>> = { ente: [0.7, 0.7], folie: [2.6, 1.8], glocke: [3.6, 0.3], diele: [1.6, 0.9], kruemel: [2, 2], dosen: [1.1, 1.1], klavier: [2.6, 1], murmeln: [1.6, 1.6] };
-const mass = (art: KrachArt, nr = 3, fein = true): Mass => ({ nr, lang: MASSE[art][0], tief: MASSE[art][1], platz: 1.5, fein });
+const ARTEN = Object.keys(DAUER) as Szenenart[];
+const MASSE: Readonly<Record<Szenenart, readonly [number, number]>> = { ente: [0.7, 0.7], folie: [2.6, 1.8], glocke: [3.6, 0.3], diele: [1.6, 0.9], kruemel: [2, 2], dosen: [1.1, 1.1], murmeln: [1.6, 1.6] };
+const mass = (art: Szenenart, nr = 3, fein = true): Mass => ({ nr, lang: MASSE[art][0], tief: MASSE[art][1], platz: 1.5, fein });
 const TRITTE: readonly Tritt[] = [{ w: 1.2, x: -0.3 }, { w: -1.9, x: 0.4 }, { w: 0.1, x: 0 }, { w: 3, x: 0.1 }];
 const weg = (m: Matrix4): boolean => m.elements[0] === 0 && m.elements[1] === 0 && m.elements[2] === 0;
 /** Ein Punkt neben dem Ursprung des Teils: Er merkt auch, wenn es sich nur dreht. */
@@ -36,12 +35,12 @@ describe('Die Szenen der Krachmacher', () => {
           if (!weg(m)) weit = Math.max(weit, weg(r) ? 1 : p.distanceTo(punkt(r)));
           vorher = m;
         }
-        // Platzt eine Blase oder dreht sich eine Taste auf den Rücken, ist das ein Sprung mit Absicht.
-        if (!(art === 'folie' && i > 4) && art !== 'klavier') expect(sprung, `Teil ${i} bei ${wann.toFixed(3)} s`).toBeLessThan(0.09);
+        // Platzt eine Blase, ist das ein Sprung mit Absicht.
+        if (!(art === 'folie' && i > 4)) expect(sprung, `Teil ${i} bei ${wann.toFixed(3)} s`).toBeLessThan(0.09);
         return weit;
       });
       // Eine Handbreit für das, was am weitesten kommt; gerührt hat sich mehr als eines.
-      expect(Math.max(...bewegt)).toBeGreaterThan(art === 'klavier' ? 0.04 : 0.12);
+      expect(Math.max(...bewegt)).toBeGreaterThan(0.12);
       expect(bewegt.filter((b) => b > 0.01).length).toBeGreaterThan(1);
     }
   });
@@ -65,15 +64,6 @@ describe('Die Szenen der Krachmacher', () => {
       for (const [i, p] of l.entries()) { expect(Math.max(...p.map((e) => Math.abs(e.y - 0.245))), `Dose ${i}`).toBeLessThan(0.02); }
       expect(l[0]![2]!.x * Math.sin(w) + l[0]![2]!.z * Math.cos(w)).toBeGreaterThan(0.6);
       for (const [i, a] of l.entries()) for (const [j, b] of l.entries()) if (j > i) expect(Math.min(...a.flatMap((p) => b.map((q) => p.distanceTo(q)))), `${nr}: ${i} und ${j}, w ${w.toFixed(1)}`).toBeGreaterThan(0.36);
-    }
-  });
-
-  it('je zwei Noten steigen auf und sind fort, ehe derselbe Satz wieder an der Reihe ist', () => {
-    expect(NOTENZEIT).toBeLessThan(2 * KRACHARTEN.klavier.pause);
-    for (const teil of [0, 1, 2, 3]) {
-      expect([0, NOTENZEIT, 9].map((t) => weg(note(t, teil, TRITTE[0]!, mass('klavier'))))).toEqual([true, true, true]);
-      const hoehen = [0.4, 0.6, 0.8, 1].map((t) => note(t, teil, TRITTE[0]!, mass('klavier')).elements[13]!);
-      expect([...hoehen].sort((a, b) => a - b)).toEqual(hoehen); expect(hoehen[3]).toBeGreaterThan(1);
     }
   });
 

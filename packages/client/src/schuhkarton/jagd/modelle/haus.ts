@@ -7,7 +7,7 @@
 import { Group, type Bone } from 'three';
 
 import { DURCHGAENGE } from '@brauweg/schuhkarton-kern/jagd/arena';
-import type { DurchgangSicht, KastenSicht, Krater, MenschId, Punkt, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { DurchgangSicht, KastenSicht, Krater, MenschId, Punkt, Punkt3, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import type { Bauart, Modell } from '../../modelle/schnittstellen';
 import { Bastler, klemme, Stoffsatz, wuerfel, type Fertig } from '../../modelle/stil-haus';
@@ -17,7 +17,7 @@ import { baueGarten } from './garten';
 import { Gartentueren } from './gartentueren';
 import { baueKarton } from './karton';
 import { Klapperzeug, wenigerBewegung, type Geklirr } from './klappern';
-import { Krachzeug } from './krachzeug';
+import { Krachzeug, type Anschlag } from './krachzeug';
 import { baueMoebel, Kaesten } from './moebelbau';
 import { auskunft, Blickwechsel, Sichtgruppe } from './raumblick';
 import { hochplatten } from './riesenmoebel';
@@ -44,6 +44,8 @@ export interface Hausmodell extends Modell {
   krater: (liste: readonly Krater[], zeit: number) => void;
   /** Ereignis `krach`: Genau dieser Krachmacher spielt seine Szene. `fuss`: Dort trat jemand darauf. */
   krach: (stelle: number, fuss?: Punkt) => void;
+  /** Je Bild, vor `aktualisieren`: Hier stehen Füße. Die Klaviermatten drücken genau die Tasten darunter; geliefert werden die, die eben hinuntergingen. */
+  betritt: (fuesse: readonly Punkt3[]) => Anschlag[];
   /** Bei `ort` erzittert der Boden: Was in `weit` Metern lose steht, hängt oder liegt, klappert. `kraft`: 1 wie die Faust. Liefert, was dabei klirrt. */
   beben: (ort: Punkt, weit: number, kraft: number) => Geklirr | null;
   /** Ereignis `durchgang`: Was dort aufgeklappt ist oder hängt, schwingt hinter dem her, der hindurch ist. */
@@ -148,6 +150,7 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
     krater(liste, jetzt) { risse.stelle(liste, jetzt); },
     gartentueren(auf) { tueren.setze(auf); },
     krach(stelle, fuss) { krach.macht(stelle, fuss); },
+    betritt: (fuesse) => krach.betritt(fuesse),
     beben(ort, weit, kraft) { if (kraft > SCHRITTBEBEN) krach.bebe(ort, weit, kraft); return klappern.bebe(ort, weit, kraft); },
     durch(nr) { wege.schwinge(nr); if (DURCHGAENGE[nr]?.art === 'leiter') klappern.bebe(DURCHGAENGE[nr]!.a, 1, 1); },
     sabotagen(alle, kaputt, dt) { sabotagen.setze(alle, kaputt, dt); },

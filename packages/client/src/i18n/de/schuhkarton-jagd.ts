@@ -39,6 +39,9 @@ export default {
 
   // Der große Knopf: was er gerade tut
   'schuhkarton.jagd.springen': 'Springen',
+  'schuhkarton.jagd.pause.zaehlt': 'in {n}\u00a0s',
+  'schuhkarton.jagd.pause.spaeter': 'Später',
+  'schuhkarton.jagd.pause.vorbei': 'Benutzt',
   'schuhkarton.jagd.easy': 'EASY',
   'schuhkarton.jagd.hard': 'HARD',
   'schuhkarton.jagd.tat.zappeln': 'Zappeln',
@@ -124,6 +127,7 @@ export default {
   'schuhkarton.jagd.hinweis.panne.buecher': 'Beim Alien wackelt das Regal. Es kann nicht zuhauen.',
   'schuhkarton.jagd.hinweis.panne.lampe': 'Beim Alien ist die Lampe kaputt. Es sieht wenig.',
   'schuhkarton.jagd.hinweis.panne.schalter': 'Beim Alien ist das Licht aus. Es sieht wenig.',
+  'schuhkarton.jagd.hinweis.panne.fernseher': 'Der Fernseher dröhnt. Das Alien hört euch nicht.',
   'schuhkarton.jagd.hinweis.inHand': 'Drück, sobald der Knopf grün ist! So kommst du frei.',
   'schuhkarton.jagd.zuschauen.haus': 'Ganzes Haus',
   'schuhkarton.jagd.zuschauen.fliegen': 'Fliegen',
@@ -141,6 +145,8 @@ export default {
   'schuhkarton.jagd.hinweis.alleOhneWerkzeug': 'Alle Schlüssel da! Jetzt fehlt noch ein Werkzeug.',
   'schuhkarton.jagd.hinweis.alleOhneAusgang': 'Alle Schlüssel da! Findet jetzt einen Ausgang.',
   'schuhkarton.jagd.hinweis.domino': 'Stoß ihn um und lauf weg: Der Krach lockt das Alien an.',
+  'schuhkarton.jagd.hinweis.pauseSpaeter': 'Das Alien ist noch beschäftigt. Danach geht das wieder.',
+  'schuhkarton.jagd.hinweis.pauseVorbei': 'Das geht in dieser Runde nicht mehr.',
   'schuhkarton.jagd.hinweis.koeder': 'Lauf weg! Gleich kracht es hier.',
   'schuhkarton.jagd.hinweis.koederKracht': 'Rums! Das Alien hat es gehört.',
   'schuhkarton.jagd.hinweis.sabotage': 'Gelber Blitz auf der Karte: Dort kannst du das Alien sabotieren!',

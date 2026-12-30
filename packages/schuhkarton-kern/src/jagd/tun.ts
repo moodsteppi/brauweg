@@ -11,7 +11,7 @@ import { DOMINO, DURCHGAENGE, KAESTEN, KARTON, KARTONMITTE, KARTONWEGE, KASTENMA
 import { imRohr } from './rohre.js';
 import { untenDrin } from './tunnel.js';
 import type { AlienSicht, AusgangArt, DurchgangSicht, FlitzerSicht, KastenZustand, Lauffigur, Panne, Punkt, Punkt3, Schluessel, Sicht, SpielArt, StreichStufe, WerkzeugArt } from './typen.js';
-import { DURCHGANG, FLITZER, KARTONWERTE, KASTEN, MENSCH, STREICH, TRAGEN, TUNNELWERTE, WEG, WURF } from './werte.js';
+import { DURCHGANG, FLITZER, KARTONWERTE, KASTEN, MENSCH, PANNE, STREICH, TRAGEN, TUNNELWERTE, WEG, WURF } from './werte.js';
 
 /** Gegen die Rundung aufgelaufener Schritte. */
 const EPS = 1e-9;
@@ -45,11 +45,15 @@ export function vorKasten(f: Stehend): number | null {
 
 /** An welcher Stelle für einen Streich steht die Figur? Egal, ob gerade einer geht. */
 export const vorStreich = (f: Stehend): number | null => (f.amBoden && !f.fahrt && !untenDrin(f.y) ? STREICHE.find((s) => Math.abs(f.y - s.y) < 1 && weit(f, s) <= STREICH.reichweite + EPS)?.nr ?? null : null);
-/** Unter diesen Namen steht in `zusatz.streich`, wo gerade einer geht und wo in dieser Runde keiner mehr. */
-export const bereiteStreiche = 'bereit', vorbeieStreiche = 'vorbei';
-export const streicheAus = ({ zusatz }: Pick<Sicht, 'zusatz'>): readonly { nr: number; bereit: boolean; vorbei: boolean }[] => {
-  const ist = (name: string, nr: number): boolean => { const roh = zusatz.streich?.[name]; return Array.isArray(roh) && roh[nr] === true; };
-  return STREICHE.map(({ nr }) => ({ nr, bereit: ist(bereiteStreiche, nr), vorbei: ist(vorbeieStreiche, nr) }));
+/** So viele Sekunden Pause sind es: bei den Dominosteinen vom Anstoßen, bis alle wieder stehen, sonst ab dem Augenblick, in dem das Alien wieder jagt. */
+export const streichpause = (nr: number): number => nr === DOMINO ? STREICH.ablauf[DOMINO]!.trifft + STREICH.domino.liegt + STREICH.domino.stehtAuf : PANNE.ruhe;
+/** Unter diesen Namen steht in `zusatz.streich`, wo gerade einer geht, wo in dieser Runde keiner mehr, und um welche Zeit er wieder geht. */
+export const bereiteStreiche = 'bereit', vorbeieStreiche = 'vorbei', wiederStreiche = 'wieder';
+/** `wieder`: null, solange es noch niemand weiß, weil das Alien beschäftigt ist. */
+export interface Streichlage { nr: number; bereit: boolean; vorbei: boolean; wieder: number | null }
+export const streicheAus = ({ zusatz }: Pick<Sicht, 'zusatz'>): readonly Streichlage[] => {
+  const wert = (name: string, nr: number): unknown => { const roh = zusatz.streich?.[name]; return Array.isArray(roh) ? roh[nr] : undefined; };
+  return STREICHE.map(({ nr }) => { const w = wert(wiederStreiche, nr); return { nr, bereit: wert(bereiteStreiche, nr) === true, vorbei: wert(vorbeieStreiche, nr) === true, wieder: typeof w === 'number' ? w : null }; });
 };
 
 /** Ist eine Sabotage angefangen, aber noch nichts kaputt? So lange geht keine zweite, und von allein geht auch nichts kaputt. Die Dominosteine machen nichts kaputt und halten auch nichts auf. */

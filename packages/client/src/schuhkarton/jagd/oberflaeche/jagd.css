@@ -194,6 +194,12 @@
 .sk .skj-knoepfe .skj-springen, .sk .skj-knoepfe .skj-springen:hover { background: #fbf7ece6; }
 .sk .skj-springen .skj-bild { width: 56px; height: 56px; }
 .sk .skj-tun .skj-bild { width: 44px; height: 44px; }
+/* Vor einer Sabotage, die gerade Pause hat. Drücken lässt er sich weiter, dann springt man: deshalb nicht grau, nur ihr Bild ist blass. */
+.sk .skj-springen[data-pause] > .skj-bild { width: 44px; height: 44px; opacity: 0.45; }
+.sk .skj-springen[data-pause] b { font-size: 17px; white-space: nowrap; }
+.sk .skj-springen[data-pause] .skj-ring-stand { transition: stroke-dashoffset 1s linear; }
+.sk .skj-springen .skj-schuld { background: #fbf7ec; }
+.sk .skj-springen .skj-schuld .skj-bild { width: 24px; height: 24px; }
 .skj-tun b { font-size: 15px; }
 .skj-gross b { max-width: 6em; font-size: 14px; font-weight: 900; text-align: center; }
 /* Beim Alien ein Viererblock, der große Knopf in der Ecke: Nebeneinander ragten sie hochkant bis zur Mitte. */
