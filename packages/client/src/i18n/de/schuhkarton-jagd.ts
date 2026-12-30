@@ -7,6 +7,7 @@ import type { Woerterbuch } from '../woerterbuch';
 export default {
   'schuhkarton.jagd.uhr': 'Noch {zeit}',
   'schuhkarton.jagd.endspurt': 'Endspurt',
+  'schuhkarton.jagd.verlaengerung': 'Verlängerung',
   'schuhkarton.jagd.leben.eins': 'Noch 1 Leben',
   'schuhkarton.jagd.leben.mehr': 'Noch {n} Leben',
   'schuhkarton.jagd.richtung.vorn': 'vor dir',
@@ -139,6 +140,9 @@ export default {
   'schuhkarton.jagd.hinweis.alleSchluessel': 'Alle Schlüssel da! Knackt einen Ausgang.',
   'schuhkarton.jagd.hinweis.alleOhneWerkzeug': 'Alle Schlüssel da! Jetzt fehlt noch ein Werkzeug.',
   'schuhkarton.jagd.hinweis.alleOhneAusgang': 'Alle Schlüssel da! Findet jetzt einen Ausgang.',
+  'schuhkarton.jagd.hinweis.domino': 'Stoß ihn um und lauf weg: Der Krach lockt das Alien an.',
+  'schuhkarton.jagd.hinweis.koeder': 'Lauf weg! Gleich kracht es hier.',
+  'schuhkarton.jagd.hinweis.koederKracht': 'Rums! Das Alien hat es gehört.',
   'schuhkarton.jagd.hinweis.sabotage': 'Gelber Blitz auf der Karte: Dort kannst du das Alien sabotieren!',
   'schuhkarton.jagd.hinweis.erkunden': 'Drei Ausgänge gehen auf. Jeder braucht das Werkzeug in seiner Farbe.',
   'schuhkarton.jagd.hinweis.gefunden': 'Ihr habt den {farbe} Ausgang gefunden! Er braucht: {werkzeug}.',
@@ -150,7 +154,10 @@ export default {
   'schuhkarton.jagd.hinweis.fehltWerkzeug': 'Dafür fehlt noch: {werkzeug}.',
   'schuhkarton.jagd.hinweis.suchtWerkzeug': 'Sucht ein Werkzeug! Es liegt irgendwo im Haus.',
   'schuhkarton.jagd.hinweis.aufgedeckt': 'Es nimmt dir dein Versteck weg! Lauf!',
-  'schuhkarton.jagd.hinweis.endspurt': 'Endspurt! Schnell raus!',
+  'schuhkarton.jagd.hinweis.endspurt': 'Endspurt! Gleich ist jeder Fang der letzte.',
+  'schuhkarton.jagd.hinweis.rausDa': 'Raus da! Wer gleich noch drin ist, bleibt Haustier.',
+  'schuhkarton.jagd.hinweis.verlaengerung': 'Verlängerung! Wer jetzt gefangen wird, ist sofort Haustier.',
+  'schuhkarton.jagd.hinweis.nichtFrei': 'Verlängerung! Du warst nicht frei und bist jetzt Haustier.',
 
   // Es horcht: groß im Bild, was jetzt zu tun ist
   'schuhkarton.jagd.horcht.gleich': 'Es horcht! Gleich stehen bleiben!',
@@ -213,7 +220,8 @@ export default {
   'schuhkarton.jagd.hinweis.wirf': 'Da rennt noch wer! Wirf!',
   'schuhkarton.jagd.hinweis.abstellen': 'Stell es ab, wo du willst.',
   'schuhkarton.jagd.hinweis.flitzerHand': 'Wirf das Auto! Oder stell es ab.',
-  'schuhkarton.jagd.hinweis.endspurtAlien': 'Endspurt! Halt sie noch auf.',
+  'schuhkarton.jagd.hinweis.endspurtAlien': 'Endspurt! Wer gleich im Karton sitzt, gehört dir.',
+  'schuhkarton.jagd.hinweis.verlaengerungAlien': 'Verlängerung! Jetzt genügt ein Fang.',
 
   // Anleitung
   'schuhkarton.jagd.anleitung.mensch': 'Bringt die Mehrheit raus!',
@@ -242,8 +250,9 @@ export default {
   'schuhkarton.jagd.uebung.verstecken': 'Raus aus dem Kreis am Boden! Ab in den Schuh!',
   'schuhkarton.jagd.uebung.stillhalten': 'Es horcht! Halt still, bis die Welle vorbei ist.',
   'schuhkarton.jagd.uebung.gehoert': 'Es hat dich gehört! Gleich noch mal.',
-  'schuhkarton.jagd.uebung.streich': 'Lenk das Alien ab: Stoß den Dominostein um!',
-  'schuhkarton.jagd.uebung.kasten': 'Es räumt auf! Knack jetzt das Kästchen.',
+  'schuhkarton.jagd.uebung.streich': 'Lock das Alien weg: Stoß den kleinen Dominostein um!',
+  'schuhkarton.jagd.uebung.weglaufen': 'Lauf weg! Gleich fällt der große Stein.',
+  'schuhkarton.jagd.uebung.kasten': 'Es sucht beim großen Stein. Knack jetzt das Kästchen!',
   'schuhkarton.jagd.uebung.werkzeug': 'Du hast den Schlüssel! Hol die Säge, sie hat die Farbe vom Ausgang.',
   'schuhkarton.jagd.uebung.ausgang': 'Setz die Säge am Gitter an, knack das Schloss und raus!',
   'schuhkarton.jagd.uebung.horchen': 'Irgendwo läuft jemand. Drück „Horchen“!',

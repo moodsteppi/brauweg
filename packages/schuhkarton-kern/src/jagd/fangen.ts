@@ -9,7 +9,8 @@
  * Wann die Hand loslässt, sagt laesstLos() in alien-hand.ts: über dem Schuhkarton von allein, sonst dort, wohin getippt wurde.
  * - Über dem Schuhkarton, auch wenn er sich in dem Augenblick loszappelt: Er fällt hinein, mitten auf den Boden, faenge + 1. Saß sonst niemand
  *   darin, gilt ab jetzt ein anderer Weg hinaus (karton.ts).
- * - Beim letzten Leben ist er raus (behalte). Die anderen spielen weiter und brauchen ab da nur so viele Schlüssel, wie zu so wenigen nötig
+ * - Beim letzten Leben ist er raus (behalte), und in der Verlängerung (uhr.ts) bei jedem. Mit ihrem ersten Takt ist es auch, wer da im Schuhkarton sitzt, selbst wenn er noch
+ *   nie draußen war, oder in der Hand hängt (abpfiff). Die anderen spielen weiter und brauchen ab da nur so viele Schlüssel, wie zu so wenigen nötig
  *   wären. Ob die Runde damit zu Ende ist, sagt wertung.ts.
  * - Losgelassen daneben oder zu lange getragen: fallenLassen() aus bewegung.ts.
  * - Geschleudert (`werfen`): Zeigt die Richtung der Hand auf den nahen Schuhkarton, fliegt er über den Rand hinein und zählt dort wie abgelegt (wurfplatz,
@@ -164,12 +165,12 @@ export const fangen: RegelteilFabrik = () => {
     }
   }
 
-  /** Raus für den Rest der Runde. */
-  function behalte(k: Kontext, f: Mensch): void {
+  /** Raus für den Rest der Runde. `gefangen`: Die Hand hat ihn eben abgeliefert, sonst saß er schon darin. */
+  function behalte(k: Kontext, f: Mensch, gefangen: boolean): void {
     const { menschen, schluessel } = k.welt;
     f.ort = 'raus';
     f.zustand = 'steht';
-    k.melde({ art: 'imKarton', mensch: f.id, faenge: f.faenge, zugeklebt: false });
+    if (gefangen) k.melde({ art: 'imKarton', mensch: f.id, faenge: f.faenge, zugeklebt: false });
     k.melde({ art: 'behalten', mensch: f.id });
     // Was für drei gedacht war, schafft einer allein nicht mehr. Schon geholte bleiben geholt, und mehr werden es nie.
     const uebrig = menschen.filter((m) => m.ort === 'haus').length;
@@ -182,17 +183,31 @@ export const fangen: RegelteilFabrik = () => {
     versetze(f, { x: klemme(f.x, x0, x1), y: 0, z: klemme(f.z, z0, z1) });
     f.zappeln = 0;
     f.faenge++;
-    if (f.faenge >= KARTONWERTE.leben) { behalte(k, f); return; }
+    if (f.faenge >= KARTONWERTE.leben || k.welt.uhr.phase === 'verlaengerung') { behalte(k, f, true); return; }
     if (leer) neuerWeg(k);
     k.melde({ art: 'imKarton', mensch: f.id, faenge: f.faenge, zugeklebt: leer });
+  }
+
+  /** Die Spielzeit ist um: Wer jetzt nicht frei ist, kommt nicht mehr frei. Bei zwei Aliens macht das das erste für beide, dem zweiten bleibt nichts zu tun. */
+  function abpfiff(k: Kontext): void {
+    for (const f of k.welt.menschen) {
+      const alien = haelterVon(k.welt, f.id);
+      if (f.ort !== 'haus' || (!alien && !imKarton(f))) continue;
+      if (alien) { alien.traegt = null; f.faenge++; }
+      // Aus der Hand, vom Lenkrad oder von der Leiter.
+      versetze(f, { x: f.x, y: 0, z: f.z });
+      behalte(k, f, !!alien);
+    }
   }
 
   return {
     name: 'fangen',
     start(_k: Kontext): void {},
     schritt(k: Kontext, _dt: number): void {
-      const { welt } = k, a = welt.alien, t = a.traegt;
+      const { welt } = k, a = welt.alien;
       merkeLauf(a.hand);
+      if (welt.uhr.frisch && welt.uhr.phase === 'verlaengerung') abpfiff(k);
+      const t = a.traegt;
       landet(k);
       reisstUm(k);
       // Hat ein anderer Regelteil die Hand geleert, hinge die Figur sonst für immer in der Luft.
@@ -222,7 +237,7 @@ export const fangen: RegelteilFabrik = () => {
       const { nr, druck } = zappeltakt(klemme(aktion.um, welt.zeit - KNACKEN.leitung, welt.zeit) - t.seit);
       if (druck === 'nichts' || nr <= griff.takt) return false;
       griff.takt = nr;
-      if (druck === 'sitzt') f.zappeln = Math.min(1, f.zappeln + 1 / TRAGEN.treffer);
+      if (druck === 'sitzt') f.zappeln = Math.min(1, Math.round(f.zappeln * TRAGEN.treffer + 1) / TRAGEN.treffer);
       return true;
     },
     sicht(_k: Kontext): Teilsicht | null { return null; },

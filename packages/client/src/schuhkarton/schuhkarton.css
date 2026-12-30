@@ -1,7 +1,7 @@
 /* Schuhkarton: eigenes Papier-und-Tinte-Kleid. Alles hängt unter .sk, damit nichts in die übrige App abfärbt. */
 .sk {
   --papier: #efe6d2; --tinte: #2d2a32; --blaugrau: #5f97a8; --blattgruen: #a9cf8f;
-  --terrakotta: #c2604f; --senf: #dba63c; --pflaume: #7a3358; --creme: #fbf7ec;
+  --terrakotta: #c2604f; --senf: #dba63c; --pflaume: #7a3358; --creme: #fbf7ec; --alarmrot: #c8201a;
   --links: max(12px, env(safe-area-inset-left)); --rechts: max(12px, env(safe-area-inset-right));
   --oben: max(8px, env(safe-area-inset-top)); --unten: max(12px, env(safe-area-inset-bottom));
   color: var(--tinte); font: 600 16px/1.35 'Nunito Variable', system-ui, sans-serif; color-scheme: light;

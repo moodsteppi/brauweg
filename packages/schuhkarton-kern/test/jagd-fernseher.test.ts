@@ -93,7 +93,7 @@ test('er geht wieder an, aber mit Ruhe dazwischen und nicht öfter als vorgesehe
     an(r);
     aus(r);
     assert.equal(geht(r), false, 'erst einmal Ruhe');
-    r.welt.uhr.rest = 200;
+    r.welt.uhr.dauer = r.welt.zeit + 200;
     takte(r, Math.round((PANNE.ruhe + 1) / DT));
   }
   assert.deepEqual([geht(r), vorbei(r)], [false, true]);

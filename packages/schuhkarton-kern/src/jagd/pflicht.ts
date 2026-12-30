@@ -24,6 +24,7 @@ import { standVon } from './sicht.js';
 import { fehlerUm, istSpaet, neueAufgabe, spielFertig, spielSchritt, spielZug, type Urteil } from './spiele/index.js';
 import { streichLaeuft, vorPanne } from './tun.js';
 import type { Aktion, AlienteilFabrik, Kontext, Pflicht, PflichtStufe, Regelteil, SpielArt, Teilsicht } from './typen.js';
+import { bisEnde } from './uhr.js';
 import { ALIEN, KNACKEN, PANNE, SPIEL, STOERT, VON_ALLEIN, WEG } from './werte.js';
 
 /** Zeiten laufen in Takten auf; ohne den Spielraum käme mancher Wechsel einen Takt zu spät. */
@@ -63,7 +64,7 @@ export const pflicht: AlienteilFabrik = () => {
     if (welt.zeit < panneUm - EPS || welt.aliens.some((a) => a.pflicht) || welt.pannen.length > 0 || streichLaeuft(welt)) return;
     panneUm = Infinity;
     // Zu spät in der Runde: Dann lohnt kein Weg mehr.
-    const spiel = welt.uhr.rest < PANNE.keineVorEnde ? null : naechstePanne(k);
+    const spiel = bisEnde(welt) < PANNE.keineVorEnde ? null : naechstePanne(k);
     if (!spiel) return;
     welt.pannen.push({ spiel, seit: welt.zeit });
     k.melde({ art: 'panne', spiel });

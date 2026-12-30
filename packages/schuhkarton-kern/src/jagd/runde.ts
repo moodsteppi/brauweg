@@ -17,8 +17,9 @@ import type {
   Welt, Zahlen,
 } from './typen.js';
 import { torBei } from './grund.js';
+import { bisEnde, uhrstand } from './uhr.js';
 import { alsAlien, deckungPruefen, entkommen, imGarten, menschAnSitz, neueWelt } from './welt.js';
-import { DT, EREIGNISSE_MERKEN, GARTENWERTE, RUNDE, aliensFuer, zahlenFuer } from './werte.js';
+import { DT, EREIGNISSE_MERKEN, GARTENWERTE, aliensFuer, zahlenFuer } from './werte.js';
 import { startwertFuer, zufallAus } from '../zufall.js';
 
 import { alienHand } from './alien-hand.js';
@@ -148,7 +149,7 @@ export class Runde {
     // Noch einmal: Das Alien kann eben das Versteck hochgehoben oder jemanden in den Schuhkarton gesetzt haben.
     this.verdeckungPruefen();
     // Wer beim Abpfiff schon im Fenster hängt oder im Garten ist, hat noch einen Augenblick bis zum Tor.
-    const fastDraussen = welt.zeit < welt.uhr.dauer + GARTENWERTE.nachspiel && welt.menschen.some((f) => (f.gang !== null && DURCHGAENGE[f.gang.nr]!.hinaus) || (imGarten(f) && !wirdGefuehrt(f)));
+    const fastDraussen = bisEnde(welt) > -GARTENWERTE.nachspiel && welt.menschen.some((f) => (f.gang !== null && DURCHGAENGE[f.gang.nr]!.hinaus) || (imGarten(f) && !wirdGefuehrt(f)));
     if (!welt.ergebnis && welt.uhr.rest <= 0 && !fastDraussen) welt.ergebnis = { sieger: siegerVon(welt.menschen), grund: 'zeitUm' };
     if (!welt.ergebnis) return;
     welt.uhr.frisch = welt.uhr.phase !== 'ende';
@@ -218,12 +219,11 @@ export class Runde {
 
   private uhrStellen(): void {
     const { welt } = this, { uhr } = welt;
-    // Aus der Zeit gerechnet statt abgezogen, damit die Runde auf den Takt genau endet.
-    uhr.rest = Math.max(0, Math.round((uhr.dauer - welt.zeit) * 1000) / 1000);
     const vorher = uhr.phase;
-    uhr.phase = uhr.rest <= RUNDE.endspurt ? 'endspurt' : 'spiel';
+    // Aus der Zeit gerechnet statt abgezogen, damit die Runde auf den Takt genau endet.
+    Object.assign(uhr, uhrstand(uhr, welt.zeit));
     uhr.frisch = welt.takt === 1 || uhr.phase !== vorher;
-    if (uhr.phase === 'endspurt' && vorher === 'spiel') this.melde({ art: 'endspurt' });
+    if (uhr.phase !== vorher && (uhr.phase === 'endspurt' || uhr.phase === 'verlaengerung')) this.melde({ art: uhr.phase });
   }
 
   private bewegen(f: Mensch, dt: number): void {

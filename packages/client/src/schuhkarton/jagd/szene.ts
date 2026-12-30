@@ -10,7 +10,7 @@ import {
   PerspectiveCamera, Quaternion, Scene, Vector3, WebGLRenderer, type Material, type Object3D,
 } from 'three';
 
-import { DINGE, DINGMASS, DURCHGAENGE, GRABUNG, festmacher, freieSicht, imKarton, imSchrank, INNEN, klemme, STATIONEN, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DINGE, DINGMASS, DOMINO, DURCHGAENGE, GRABUNG, festmacher, freieSicht, imKarton, imSchrank, INNEN, klemme, STATIONEN, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { kartonweg } from '@brauweg/schuhkarton-kern/jagd/karton';
 import { aliensIn, streicheAus, vorPanne } from '@brauweg/schuhkarton-kern/jagd/tun';
 import { AUSSENWAND, drinnen, GARTENTUEREN } from '@brauweg/schuhkarton-kern/jagd/grund';
@@ -917,7 +917,9 @@ export class Szene {
     }
     const fliegt = this.flug.vor !== null, imFilm = e !== null && this.film.an;
     this.v.ablauf.beiAufbruch = this.filmAus;
-    this.v.ablauf.filmt = imFilm && (this.filmauftrag(b)?.t ?? 0) >= STREICH.ablauf[0]!.los;
+    // Wer die Dominosteine angestoßen hat, läuft sofort los, noch während die Kamera zu ihm zurückkommt.
+    const film = imFilm ? this.filmauftrag(b) : null;
+    this.v.ablauf.filmt = film !== null && film.nr !== DOMINO && film.t >= STREICH.ablauf[0]!.los;
     if (this.v.halter.classList.contains('sk-film') !== imFilm) this.v.halter.classList.toggle('sk-film', imFilm);
 
     this.lage = l;

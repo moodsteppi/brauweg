@@ -158,11 +158,33 @@ describe('Ergebnis', () => {
     screen.getByText('Verloren');
     expect(screen.queryByRole('button', { name: 'Noch mal' })).toBeNull(); expect(screen.getByRole('status').textContent).toContain('Mia');
   });
+  it('zu acht: Neben dem Treppchen hat jeder seine eigene Karte, auch jedes der beiden Aliens; auf einer Stufe stehen sie zusammen', () => {
+    for (const [sieger, frei, daneben] of [['menschen', 6, ['4', '5', '6', 'Alien', 'Alien']], ['alien', 1, ['', '', '', '', '']]] as const) {
+      const s = frischeSicht('mensch', 6, undefined, 2);
+      for (const x of s.stand) x.lage = x.id < frei ? 'frei' : 'raus';
+      s.uhr.phase = 'ende'; s.ergebnis = { sieger, grund: 'geteilt' };
+      const { container } = render(<Ergebnis sicht={s} gastgeber={null} onNochmal={() => undefined} onVerlassen={() => undefined} />);
+      const karten = [...container.querySelectorAll('.skj-daneben > li')];
+      expect(karten, sieger).toHaveLength(daneben.length);
+      daneben.forEach((wort, i) => expect(karten[i]!.textContent, `${sieger}, Karte ${i + 1}`).toContain(wort));
+      for (const k of karten) expect(k.querySelectorAll('.skj-ende-figur svg')).toHaveLength(1);
+      expect(container.querySelectorAll('.skj-podest .skj-ende-figur svg'), sieger).toHaveLength(3);
+      cleanup();
+    }
+  });
   it('kaputte Auszeichnungen fallen weg, die Sprache stimmt', () => {
     setzeSprachwahl('en');
     expect(auszeichnungen(ende('alien').zusatz)).toEqual([{ sitz: 1, titel: 'Door opener' }]);
     expect(auszeichnungen({})).toEqual([]);
   });
+});
+
+it('die Bilder in den Karten neben dem Treppchen haben eine feste Höhe: Bei null malt Safari sie in voller Größe über alles', () => {
+  const regeln = readFileSync(resolve(process.cwd(), 'src/schuhkarton/jagd/oberflaeche/rahmen.css'), 'utf8');
+  expect(/\.skj-daneben \.skj-ende-buehne \{[^}]*\bheight: var\(--bild\)/.test(regeln)).toBe(true);
+  const hoehen = [...regeln.matchAll(/--bild: (?:clamp\()?([^;,]+)/g)].map((m) => m[1]!);
+  expect(hoehen.length).toBeGreaterThan(0);
+  for (const h of hoehen) expect(parseFloat(h), h).toBeGreaterThanOrEqual(48);
 });
 
 describe('Lesbar und zu treffen', () => {

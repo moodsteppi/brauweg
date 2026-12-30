@@ -100,9 +100,11 @@ test('das Alien langt durch die Wände hinaus: Die Hand ist von überall schnell
     assert.ok(n * DT < soll, `${p.x} ${p.z} von ${g.x} ${g.z}: ${(n * DT).toFixed(1)} s statt ${soll.toFixed(1)}`);
   }
   for (const p of ecken) assert.ok(weit(p, IM_KARTON) / ALIEN.handTempo + 0.6 + waende(p, IM_KARTON) * zoegert < TRAGEN.hoechstens, `${p.x} ${p.z}`);
-  // Und aus dem Haus auch jeden, der keinen Takt danebenliegt, höchstens aus der hintersten Ecke nicht.
-  const los = TRAGEN.treffer * TRAGEN.takt - TRAGEN.fenster, hinten = [INNEN.x0 + 1, INNEN.x1 - 1].flatMap((x) => [INNEN.z0 + 1, INNEN.z1 - 1].map((z) => ({ x, z })));
-  assert.ok(hinten.filter((p) => weit(p, IM_KARTON) / ALIEN.handTempo + 0.6 > los).length <= 1);
+  // Und aus dem größten Teil des Hauses auch jeden, der keinen Takt danebenliegt. Aus den hinteren Ecken kommt so einer frei.
+  const los = TRAGEN.treffer * TRAGEN.takt - TRAGEN.fenster, haus: Punkt[] = [];
+  for (let x = INNEN.x0 + 1; x < INNEN.x1; x++) for (let z = INNEN.z0 + 1; z < INNEN.z1; z++) haus.push({ x, z });
+  const knapp = haus.filter((p) => weit(p, IM_KARTON) / ALIEN.handTempo + 0.6 > los).length / haus.length;
+  assert.ok(knapp > 0 && knapp < 0.3, `${knapp}`);
 });
 
 test('durch eine Wand geistert die Hand langsamer als durchs freie Zimmer, durch die Tür nicht, und stehen bleibt sie nie darin', () => {

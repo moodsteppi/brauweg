@@ -1,6 +1,6 @@
 /**
- * Der kurze Film, wenn man selbst sabotiert: Die Kamera fährt an den Griff heran, folgt dem, was man angestoßen hat, und sieht zu, wie es kaputtgeht. Danach blendet sie zurück in die
- * Spielkamera. Nur wer drückt, sieht ihn; für alle anderen läuft dasselbe im Haus ab, aber ihr Blick gehört ihnen.
+ * Der kurze Film, wenn man selbst sabotiert: Die Kamera fährt an den Griff heran, folgt dem, was man angestoßen hat, und sieht zu, wie es kaputtgeht. Danach ist wieder die Spielkamera
+ * dran. Bei den Dominosteinen zeigt er nur den Schubs und gleitet gleich zurück: Dort will man weg sein, bevor es kracht. Nur wer drückt, sieht ihn; für alle anderen läuft dasselbe im Haus ab, aber ihr Blick gehört ihnen.
  *
  * Dazu der allerletzte: Wer zum dritten Mal gefangen wird, sieht einmal zu, wie er ins Einmachglas fällt und der Deckel zugeht (GLASFILM). Danach schaut er frei zu.
  *
@@ -45,6 +45,8 @@ const glasfilm = ({ x, y, z }: Punkt3): Film => ({
 interface Film {
   stuetzen: readonly Stuetze[];
   ruhig: readonly (readonly [ab: number, stuetze: number])[];
+  /** So viele Sekunden vor dem Ende macht sie sich auf den Weg zurück in die Spielkamera. Ohne das endet er mit einem Schnitt. */
+  heim?: number;
   /** Fängt mit einem Schnitt an: Sein Ort liegt ganz woanders im Haus, dorthin zu fahren ginge durch die Wände. */
   schnitt?: boolean;
 }
@@ -68,14 +70,10 @@ const FILME: Readonly<Record<number, Film>> = {
     stuetzen: [
       { t: 0, ort: [21.3, 1.3, 30.3], ziel: [DX, 0.8, 29.85], offen: 50 },
       { t: 0.75, ort: [21.1, 1.5, 30.15], ziel: [DX, 0.95, 29.7], offen: 46 },
-      { t: 1.25, ort: [21.9, 2.4, 29.7], ziel: [DX, 1.5, 28.7], offen: 54 },
-      { t: 1.9, ort: [23.7, 2.75, 28.1], ziel: [DX, 2.0, 27.5], offen: 56 },
-      { t: 2.45, ort: [24.6, 2.3, 26.9], ziel: [DX, 2.8, 26.0], offen: 60 },
-      { t: ZD.trifft, ort: [24.6, 1.9, 26.6], ziel: [DX, 3.6, 24.7], offen: 62 },
-      { t: ZD.trifft + 0.45, ort: [23.9, 2.0, 26.7], ziel: [DX, 2.7, 24.4], offen: 62 },
-      { t: ZD.ende, ort: [23.3, 2.3, 27.1], ziel: [DX, 1.3, 24.5], offen: 58 },
+      { t: ZD.ende, ort: [21.9, 2.3, 29.8], ziel: [DX, 1.7, 28.4], offen: 56 },
     ],
-    ruhig: [[0, 1], [ZD.los + 0.5, 5]],
+    ruhig: [[0, 1]],
+    heim: 0.55,
   },
   [LASER]: {
     stuetzen: [
@@ -140,6 +138,11 @@ const ende = (nr: number): number => (nr >= GLASFILM ? GLASENDE : zeiten(nr).end
 export interface Filmauftrag { nr: number; t: number }
 export interface Filmbild { lage: Kameralage; ziel: Punkt3 }
 
+const zwischen = (a: Kameralage, b: Kameralage, k: number): Kameralage => {
+  const m = (x: number, y: number): number => x + (y - x) * k;
+  return { ort: { x: m(a.ort.x, b.ort.x), y: m(a.ort.y, b.ort.y), z: m(a.ort.z, b.ort.z) }, gier: a.gier + kurz(b.gier - a.gier) * k, neigung: m(a.neigung, b.neigung), oeffnung: m(a.oeffnung, b.oeffnung) };
+};
+
 /** Merkt sich, ob er läuft. Einmal je Bild gefragt. */
 export class Sabotagefilm {
   private laeuft: { nr: number; von: Kameralage; war: number } | null = null;
@@ -159,12 +162,13 @@ export class Sabotagefilm {
   }
   /** `spielkamera`: wo sie ohne den Film stünde; `zuletzt`: wo sie im letzten Bild stand. `null`: Es läuft keiner. */
   bild(a: Filmauftrag | null, spielkamera: Kameralage, zuletzt: Kameralage | null, seiten: number): Filmbild | null {
-    if (a === null) this.aus = null;
+    if (a?.nr !== this.aus) this.aus = null;
     if (!this.soll(a)) { this.laeuft = null; return null; }
     if (this.laeuft?.nr !== a.nr) this.laeuft = { nr: a.nr, von: zuletzt ?? spielkamera, war: 0 };
     this.laeuft!.war = bildnummer(a.nr, a.t);
-    const l = filmlage(a.nr, a.t, seiten, this.ruhig), u = this.ruhig || FILME[a.nr]!.schnitt ? 1 : Math.min(1, a.t / FILM.hin), k = u * u * (3 - 2 * u), v = this.laeuft!.von, m = (x: number, y: number): number => x + (y - x) * k;
-    if (k >= 1) return { lage: l, ziel: l.ziel };
-    return { ziel: l.ziel, lage: { ort: { x: m(v.ort.x, l.ort.x), y: m(v.ort.y, l.ort.y), z: m(v.ort.z, l.ort.z) }, gier: v.gier + kurz(l.gier - v.gier) * k, neigung: m(v.neigung, l.neigung), oeffnung: m(v.oeffnung, l.oeffnung) } };
+    const l = filmlage(a.nr, a.t, seiten, this.ruhig), u = this.ruhig || FILME[a.nr]!.schnitt ? 1 : Math.min(1, a.t / FILM.hin), k = u * u * (3 - 2 * u);
+    const { heim } = FILME[a.nr]!, rest = heim && !this.ruhig ? Math.min(1, (ende(a.nr) - a.t) / heim) : 1;
+    if (rest < 1) return { ziel: l.ziel, lage: zwischen(spielkamera, l, rest * rest * (3 - 2 * rest)) };
+    return { ziel: l.ziel, lage: k >= 1 ? l : zwischen(this.laeuft!.von, l, k) };
   }
 }

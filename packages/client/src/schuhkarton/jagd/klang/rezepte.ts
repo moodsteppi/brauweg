@@ -29,7 +29,7 @@ export const KLANGNAMEN = [
   'moebel_hoch', 'moebel_hin', 'karton_hoch', 'karton_hin', 'weggeweht',
   'schlag_anlauf', 'einschlag', 'holz_bricht', 'pappe_reisst', 'tasse_zerspringt', 'stoff_platzt', 'blech_beult', 'geworfen',
   'griff_anlauf', 'fehlgriff', 'ranken_halten', 'gegriffen', 'entwischt', 'zappeln', 'karton_rein', 'klebeband',
-  'sprung', 'landung', 'versteck_laub', 'versteck_papier', 'versteck_pappe', 'versteck_stoff', 'versteck_tasse', 'versteck_moebel', 'bekleckst', 'ausbruch', 'entkommen', 'endspurt',
+  'sprung', 'landung', 'versteck_laub', 'versteck_papier', 'versteck_pappe', 'versteck_stoff', 'versteck_tasse', 'versteck_moebel', 'bekleckst', 'ausbruch', 'entkommen', 'endspurt', 'verlaengerung',
   'sieg_mensch', 'niederlage_mensch', 'sieg_alien', 'niederlage_alien', 'unentschieden',
   'panne_kessel', 'panne_fliege', 'panne_suppe', 'panne_kabel', 'panne_socken',
   'panne_rohr', 'panne_teller', 'panne_katze', 'panne_muell', 'panne_buecher', 'panne_lampe', 'panne_schalter', 'panne_fernseher', 'kessel_pfeift', 'fernseher_laeuft', 'behoben', 'flitzer_faehrt',
@@ -578,6 +578,11 @@ export const KLAENGE: Record<Klangname, Klang> = {
     stufe: 'laut', wichtig: 5, pause: 2, mitte: true, imHaus: true,
     // Drei gleiche Stöße und eine Glocke: Ab jetzt zählt jede Sekunde.
     baue: () => [blaeser(69, 0, 0.13, 0.6), blaeser(69, 0.17, 0.13, 0.6), blaeser(69, 0.34, 0.13, 0.6), blaeser(76, 0.52, 0.6, 0.7), kalimba(88, 0.52, 0.9, 0.7), kalimba(57, 0.52, 0.6, 0.8)],
+  },
+  verlaengerung: {
+    stufe: 'laut', wichtig: 5, pause: 2, mitte: true, imHaus: true,
+    // Dieselben drei Stöße wie beim Endspurt, eine Oktave tiefer, und statt der hellen Glocke ein dunkler Halbton: Ab jetzt wird es ernst.
+    baue: () => [blaeser(57, 0, 0.16, 0.7), blaeser(57, 0.2, 0.16, 0.7), blaeser(57, 0.4, 0.16, 0.7), blaeser(58, 0.62, 0.9, 0.7), blaeser(53, 0.62, 0.9, 0.6), kalimba(45, 0.62, 1, 0.9), kalimba(46, 0.9, 0.9, 0.6)],
   },
   sieg_mensch: {
     stufe: 'laut', wichtig: 5, pause: 2, mitte: true, imHaus: true,

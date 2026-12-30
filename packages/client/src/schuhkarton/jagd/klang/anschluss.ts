@@ -55,7 +55,7 @@ export function lageAus(s: Sicht): JagdLage {
     naehe: Math.min(1, Math.max(0, (HAND.fern - weit) / (HAND.fern - HAND.nah))),
     // Am Anfang sitzen alle darin, ohne dass etwas passiert ist: Gefangen ist erst, wen die Hand hineingesteckt hat.
     gefangen: s.stand.filter((m) => m.lage === 'karton' && m.faenge > 0).length,
-    endspurt: s.uhr.phase === 'endspurt',
+    endspurt: s.uhr.phase === 'endspurt' || s.uhr.phase === 'verlaengerung',
   };
 }
 

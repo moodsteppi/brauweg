@@ -52,9 +52,15 @@
 .skj-kartenschau { z-index: 3; display: grid; grid-template: minmax(0, auto) minmax(0, 1fr) auto / minmax(0, 1fr) minmax(230px, 34%); gap: clamp(6px, 2vh, 18px) clamp(12px, 2.4vw, 40px); padding: calc(var(--oben) + 4px) calc(var(--rechts) + 4px) var(--unten) calc(var(--links) + 4px); }
 .skj-hausplan { position: relative; grid-area: 1 / 1 / 4 / 2; min-height: 0; border: 3px solid var(--tinte); border-radius: 20px; background: #a9c987; overflow: hidden; }
 .sk .skj-hausplan > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.sk .skj-kartenschau > p { display: grid; align-content: center; min-height: 2.5em; font-size: clamp(16px, 3vh, 22px); font-weight: 800; line-height: 1.2; text-wrap: balance; }
+/* Der längste Text passt hinein: So springt beim Antippen nichts. */
+.skj-kartentext { display: grid; align-content: center; gap: 2px; min-height: clamp(96px, 27vh, 150px); font-size: clamp(15px, min(3vh, 2vw), 21px); font-weight: 700; line-height: 1.22; }
+.sk .skj-kartentext h2 { font-size: 1.3em; font-weight: 900; line-height: 1.1; }
+.sk .skj-kartentext p { text-wrap: balance; }
+.skj-hausplan [data-ding] { cursor: pointer; outline: none; }
+.skj-hausplan [data-ding]:focus-visible > circle:first-child { fill: #ffd34d; }
+.skj-hausplan svg[data-wahl] [data-ding]:not([data-gewaehlt]) { opacity: 0.45; }
 .skj-sorten { align-self: center; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(4px, 1.4vh, 12px) 8px; min-height: 0; max-height: 100%; overflow: hidden auto; }
-.sk .skj-sorten button { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: clamp(36px, 8.4vh, 52px); padding: 2px 6px; font-size: clamp(13px, min(2.6vh, 1.75vw), 18px); line-height: 1.1; text-align: left; white-space: normal; }
+.sk .skj-sorten button { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: clamp(36px, 8.4vh, 52px); padding: 2px 6px; font-size: clamp(13px, min(2.6vh, 1.6vw), 18px); line-height: 1.1; text-align: left; white-space: normal; }
 .skj-sorten button:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .sk .skj-sorten button[aria-pressed='true'], .sk .skj-sorten button[aria-pressed='true']:hover { background: var(--tinte); color: var(--creme); }
 .sk .skj-sorten svg { flex: none; width: 30px; height: 30px; padding: 1px; border-radius: 8px; background: var(--creme); stroke: none; }
@@ -62,7 +68,7 @@
 @media (orientation: portrait) {
   .skj-kartenschau { grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr); }
   .skj-hausplan { grid-area: auto; aspect-ratio: 80 / 59; }
-  .sk .skj-kartenschau > p { text-align: center; }
+  .skj-kartentext { min-height: 5.4em; font-size: min(17px, 4.5vw); text-align: center; }
   .skj-sorten { align-self: start; }
   .sk .skj-sorten button { min-height: clamp(34px, 7.4vh, 56px); padding: 2px 8px; font-size: min(17px, 4.6vw); }
   .skj-kartenschau footer { grid-column: auto; }
@@ -93,35 +99,40 @@
 .sk .skj-ende-satz small { font-size: clamp(17px, 3vh, 26px); font-weight: 900; opacity: 1; color: #8f3526; }
 .sk .skj-ende-satz small[data-sieg] { color: #3a6322; }
 .sk .skj-ergebnis h2 { margin: 0; font-size: clamp(32px, 8.4vh, 62px); font-weight: 900; line-height: 1; text-wrap: balance; }
-.skj-ende-satz p { font-size: clamp(18px, 3.4vh, 28px); }
-.skj-ende-leute { align-self: stretch; display: flex; align-items: stretch; gap: clamp(6px, 1.6vw, 26px); min-height: 0; }
+.skj-ende-satz p { font-size: clamp(18px, 3.4vh, 28px); text-wrap: balance; }
+.skj-ende-leute { align-self: stretch; display: flex; align-items: stretch; gap: clamp(6px, 1.6vw, 26px); min-height: 0; margin-inline: -8px; padding-inline: 8px; overflow: hidden auto; }
 /* Bild, Name, wo er war und Auszeichnung liegen je in einer Zeile, damit alle auf einer Höhe stehen. */
-.skj-podest, .skj-daneben { display: grid; grid-template-rows: minmax(0, 1fr) auto auto auto; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); min-width: 0; min-height: 0; margin: 0; padding: 0; list-style: none; }
-.skj-podest { flex: calc(var(--zahl) * 1.15) 1 0; column-gap: 3px; max-width: calc(var(--zahl) * 210px); }
-.skj-daneben { flex: var(--zahl) 1 0; column-gap: 4px; max-width: calc(var(--zahl) * 170px); }
-.skj-ende-leute li { grid-row: span 4; display: grid; grid-template: subgrid / minmax(0, 1fr); justify-items: center; align-items: start; min-width: 0; text-align: center; font-size: clamp(14px, 2.5vh, 21px); line-height: 1.15; }
+.skj-podest, .skj-daneben { display: grid; min-width: 0; margin: 0; padding: 0; list-style: none; }
+.skj-podest { flex: 1 1 0; grid-template-rows: minmax(118px, 1fr) auto auto auto; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); column-gap: 3px; max-width: calc(var(--zahl) * 210px); }
+.skj-ende-leute li { display: grid; align-items: start; min-width: 0; font-size: clamp(14px, 2.5vh, 21px); line-height: 1.15; }
+.skj-podest li { grid-row: span 4; grid-template: subgrid / minmax(0, 1fr); justify-items: center; text-align: center; }
+/* Wer nicht auf dem Treppchen steht, hat eine kleine Karte. Zu acht wären fünf Spalten so schmal, dass jedes Wort zerfiele und für die Figuren keine Höhe bliebe, und bei null
+   Höhe malt Safari ein SVG in voller Größe über alles. Deshalb hat das Bild hier immer seine feste Höhe, und was nicht passt, wird gerollt. */
+.skj-daneben { --bild: clamp(56px, 11vh, 104px); flex: 0 0 34%; align-self: center; grid-template-columns: minmax(0, 1fr); gap: 6px; max-width: 320px; }
+.skj-daneben:has(li:nth-child(4)) { flex-basis: 57%; grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 560px; }
+.skj-daneben li { grid-template: auto auto 1fr / calc(var(--bild) * 0.78) minmax(0, 1fr); column-gap: 8px; justify-items: start; padding: 6px 8px 6px 6px; border: 2px solid var(--tinte); border-radius: 14px; background: var(--creme); }
+.skj-daneben .skj-ende-buehne { grid-row: 1 / -1; align-self: center; container-type: normal; height: var(--bild); }
+.skj-daneben:has(li:nth-child(4)) li:last-child:nth-child(odd) { grid-column: 1 / -1; justify-self: center; width: calc(50% - 3px); }
 /* Der Erste in der Mitte, der Zweite links, der Dritte rechts. */
 .skj-podest li:nth-child(1) { order: 2; }
 .skj-podest li:nth-child(2) { order: 1; }
 .skj-podest li:nth-child(3) { order: 3; }
 .skj-ende-buehne { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; container-type: size; width: 100%; height: 100%; min-height: 0; }
 .skj-ende-figur { position: relative; display: block; width: 88%; height: 52%; min-height: 0; }
-.skj-daneben .skj-ende-figur { height: 60%; }
+.skj-daneben .skj-ende-figur { width: 100%; height: 100%; }
 .sk .skj-ende-figur svg.sk-figur { width: 100%; height: 100%; min-height: 0; }
 /* Zwei Aliens auf einer Stufe: Schulter an Schulter, das eigene Grün und Pflaume bleiben beide zu sehen. */
 .sk [data-paar] .skj-ende-figur { display: flex; justify-content: center; width: 100%; }
 .sk [data-paar] .skj-ende-figur svg.sk-figur { flex: 1 1 0; min-width: 0; margin-inline: -3%; }
-/* Neben dem Treppchen hat jedes seine eigene Spalte, auf der Stufe steht je Name eine Zeile. */
-.skj-daneben li[data-paar] { grid-column: span 2; grid-template-columns: minmax(0, 1fr); }
-.skj-daneben [data-paar] :is(.skj-ende-namen, .skj-ende-preise) { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: start; width: 100%; }
+/* Auf der Stufe steht je Name eine Zeile. */
 .skj-podest [data-paar] b { -webkit-line-clamp: 1; margin-top: 2px; overflow-wrap: normal; word-break: break-all; hyphens: none; }
 /* Eine Stufe ist ein Schuhkarton mit Deckel. */
 .skj-stufe { position: relative; flex: none; box-sizing: border-box; display: grid; place-items: center; width: 100%; height: 44%; padding-top: 8px; border: 3px solid var(--tinte); background: linear-gradient(90deg, #c8955a 0 7%, #d9a866 7%); color: var(--tinte); font-size: clamp(20px, 5vh, 62px); font-size: min(27cqh, 62px); font-style: normal; font-weight: 900; line-height: 1; }
 .skj-stufe::before { content: ''; position: absolute; inset: -3px -6px auto; height: 9px; border: 3px solid var(--tinte); border-radius: 3px; background: #e2bb84; }
-[data-stufe='1'] .skj-stufe { background: linear-gradient(90deg, #c18e2b 0 7%, var(--senf) 7%); }
+[data-stufe='1'] .skj-stufe { min-height: 52px; background: linear-gradient(90deg, #c18e2b 0 7%, var(--senf) 7%); }
 [data-stufe='1'] .skj-stufe::before { background: #edc468; }
-[data-stufe='2'] .skj-stufe { height: 32%; font-size: min(18cqh, 54px); }
-[data-stufe='3'] .skj-stufe { height: 21%; font-size: min(11.5cqh, 44px); }
+[data-stufe='2'] .skj-stufe { height: 32%; min-height: 40px; font-size: clamp(18px, 18cqh, 54px); }
+[data-stufe='3'] .skj-stufe { height: 21%; min-height: 35px; font-size: clamp(16px, 11.5cqh, 44px); }
 .skj-podest [data-stufe] { z-index: 0; }
 .skj-podest [data-stufe='1'] { z-index: 1; }
 /* Im Schuhkarton: Die Pappe steht vor den Beinen der Figur. */
@@ -130,10 +141,16 @@
 .skj-ende-leute b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; max-width: 100%; margin-top: 5px; font-weight: 900; overflow-wrap: anywhere; hyphens: auto; }
 .skj-ende-namen { display: grid; justify-items: center; max-width: 100%; }
 .skj-ende-leute b[data-ich] { padding: 0 8px; border-radius: 8px; background: var(--creme); }
+.skj-daneben b { -webkit-line-clamp: 1; margin-top: 0; }
+.skj-daneben b[data-ich] { margin-left: -4px; padding: 0 4px; background: #f2dca6; }
+.skj-ende-leute .skj-ende-lage { font-size: clamp(11px, 1.25vw, 18px); }
 .skj-ende-leute li[data-lage='frei'] .skj-ende-lage { padding: 1px 8px; border-radius: 99px; background: var(--blattgruen); font-weight: 900; }
 .skj-ende-preise { display: grid; justify-items: center; gap: 4px; width: 100%; padding-top: 6px; }
-.skj-ende-preise em { display: grid; justify-items: center; box-sizing: border-box; max-width: 100%; padding: 0 5px 5px; border: 2px solid var(--tinte); border-radius: 11px; background: var(--creme); color: var(--pflaume); font-size: clamp(12.5px, 2vh, 17px); font-style: normal; font-weight: 900; line-height: 1.1; overflow-wrap: anywhere; hyphens: auto; }
+.skj-ende-preise em { display: grid; justify-items: center; box-sizing: border-box; max-width: 100%; padding: 0 5px 5px; border: 2px solid var(--tinte); border-radius: 11px; background: var(--creme); color: var(--pflaume); font-size: clamp(12.5px, 2vh, 17px); font-style: normal; font-weight: 900; line-height: 1.1; overflow-wrap: break-word; }
+.skj-daneben .skj-ende-preise { justify-items: start; padding-top: 3px; }
+.skj-daneben .skj-ende-preise em { display: flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; font-size: clamp(13px, 1.9vh, 16px); }
 .sk .skj-schleife { width: 24px; height: 30px; margin: -9px 0 1px; stroke: var(--tinte); stroke-width: 1.6; stroke-linejoin: round; }
+.sk .skj-daneben .skj-schleife { flex: none; width: 15px; height: 19px; margin: 0; }
 /* Ist die Seite da, wächst das Treppchen, der Dritte zuerst, und sie springen hinauf. */
 .skj-podest .skj-stufe { transform-origin: bottom; animation: skj-waechst 0.4s calc(1.4s + (2 - var(--nr)) * 0.22s) cubic-bezier(0.3, 1.5, 0.6, 1) backwards; }
 .skj-podest .skj-ende-figur { animation: skj-hinauf 0.4s calc(1.6s + (2 - var(--nr)) * 0.22s) cubic-bezier(0.3, 1.4, 0.6, 1) backwards; }
@@ -146,19 +163,27 @@
 @keyframes skj-kommt { from { opacity: 0; visibility: hidden; } }
 @media (max-width: 780px) {
   .skj-ergebnis { grid-template-columns: minmax(0, 2.2fr) minmax(0, 7.3fr); }
-  .sk .skj-ergebnis h2 { font-size: 25px; }
 }
 /* Handy quer: Die Bilder nehmen sich, was Titel und Satz übrig lassen. */
 @media (orientation: landscape) and (max-height: 480px) {
+  .sk .skj-sorten button { gap: 6px; }
+  .sk .skj-sorten svg { width: 25px; height: 25px; }
   .skj-anleitung ol { align-self: stretch; grid-template-rows: minmax(0, 1fr); width: 100%; min-height: 0; }
   .skj-anleitung li { position: relative; grid-template-rows: minmax(0, 1fr) auto; min-height: 0; }
   .skj-anleitung li > div { grid-row: 2; }
   /* Im Fluss nähme Safari die Höhe, die zur Breite passt, und das Bild läge über dem Text. */
   .sk .skj-schirm.skj-anleitung li svg.sk-figur { height: 100%; min-height: 0; aspect-ratio: auto; position: absolute; inset: 0; grid-row: 1 / 2; }
   .sk .skj-anleitung li h3 { font-size: min(20px, 2.2vw); white-space: nowrap; }
-  .skj-ende-preise em { padding-inline: 3px; font-size: 11.5px; letter-spacing: -0.02em; }
-  .skj-ende-leute:has(.skj-daneben li:nth-child(4)) .skj-ende-lage { padding-inline: 4px !important; font-size: 11px; letter-spacing: -0.03em; }
-  .skj-daneben [data-paar] em { padding-inline: 1px; font-size: 11px; letter-spacing: -0.04em; }
+  .skj-podest .skj-ende-preise em { padding-inline: 3px; font-size: 11.5px; letter-spacing: -0.02em; }
+  .sk .skj-ergebnis h2 { font-size: min(32px, 3.4vw, 5.4vw - 16px); }
+  .skj-podest { grid-template-rows: minmax(98px, 1fr) auto auto auto; }
+  .skj-podest .skj-ende-preise { gap: 2px; }
+  /* Für zwei Schleifen übereinander fehlt hier die Höhe. */
+  .skj-podest .skj-ende-preise em + em { padding-block: 3px; }
+  .sk .skj-podest .skj-ende-preise em + em .skj-schleife { display: none; }
+  .skj-ende-leute li[data-lage] .skj-ende-lage, .skj-ende-lage { padding-inline: 4px; font-size: 11px; letter-spacing: -0.03em; }
+  .skj-daneben:has(li:nth-child(4)) li { grid-template-columns: 38px minmax(0, 1fr); column-gap: 5px; padding-inline: 4px; }
+  .skj-daneben .skj-ende-preise em { gap: 3px; font-size: 11.5px; letter-spacing: -0.02em; }
   .skj-anleitung li p { font-size: min(18px, 2.1vw); line-height: 1.15; }
 }
 /* Hochkant: Anleitung als Liste, Ergebnis untereinander. */
@@ -178,19 +203,20 @@
   .skj-anleitung li p { font-size: 16px; }
   .skj-ergebnis { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); padding-top: calc(var(--oben) + 16px); }
   /* Das Treppchen oben, wer nicht darauf steht, darunter. */
-  .skj-ende-leute { flex-direction: column; align-items: center; justify-content: center; gap: clamp(8px, 2vh, 22px); }
-  .skj-podest { flex: 1.7 1 0; width: 100%; max-height: 400px; }
+  .skj-ende-leute { flex-direction: column; align-items: center; justify-content: safe center; gap: clamp(8px, 2vh, 22px); }
+  .skj-podest { flex: 1 0 auto; width: 100%; max-height: 400px; }
+  .skj-daneben, .skj-daneben:has(li:nth-child(4)) { --bild: 56px; flex: none; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; max-width: none; }
+  .skj-daneben li:last-child:nth-child(odd) { grid-column: 1 / -1; justify-self: center; width: calc(50% - 3px); }
+  .skj-ende-leute .skj-ende-lage { font-size: inherit; }
   .skj-podest[data-zahl='1'] { width: 46%; }
   .skj-podest[data-zahl='2'] { width: 74%; }
-  .skj-daneben { flex: 1 1 0; width: 100%; max-height: 250px; }
-  .skj-daneben .skj-ende-figur { height: 100%; }
   .skj-ende-leute li { font-size: min(15px, 3.7vw); }
   .skj-ende-leute:has(li:nth-child(3)) li { font-size: min(14px, 3.4vw); letter-spacing: -0.02em; }
   .skj-ende-leute li[data-lage='frei'] .skj-ende-lage { padding-inline: 5px; }
-  .skj-ende-leute:has(.skj-daneben li:nth-child(4)) .skj-daneben .skj-ende-lage { padding-inline: 4px; font-size: 12px; }
-  .skj-daneben [data-paar] em { padding-inline: 1px; font-size: 11.5px; letter-spacing: -0.04em; }
   .skj-ende-satz { text-align: center; }
   .sk .skj-ergebnis h2 { font-size: 34px; }
+  /* Viele Leute: Die Überschrift passt in eine Zeile, die gesparte gehört dem Treppchen. */
+  .sk .skj-ergebnis:has(.skj-daneben li:nth-child(3)) h2 { font-size: min(28px, 7vw); }
 }
 @media (prefers-reduced-motion: reduce) { .skj-schirm, .skj-schirm * { animation: none !important; }
   /* Ohne Bewegung liegen die vier Bilder nebeneinander. */

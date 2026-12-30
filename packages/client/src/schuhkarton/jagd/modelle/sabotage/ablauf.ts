@@ -3,7 +3,7 @@
  * prüfen, alle sehen dasselbe, und wer mitten hinein zuschaltet, sieht es genauso weit. Wann es losgeht und wann es kracht, sagt der Kern (STREICH.ablauf), wo die
  * Maschinen stehen, auch (MASCHINEN in arena.ts).
  */
-import { MASCHINEN, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DOMINO, FERNSEHER, MASCHINEN, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import type { Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { STREICH } from '@brauweg/schuhkarton-kern/jagd/werte';
 
@@ -11,7 +11,8 @@ import { klemme, mische } from '../../../modelle/stil-haus';
 
 const { auto: A, domino: D, laser: L, fernseher: F } = MASCHINEN;
 /** Nummern in STREICHE. */
-export const AUTO = STREICHE.find((s) => s.spiel === 'schalter')!.nr, DOMINO = STREICHE.find((s) => s.spiel === 'teller')!.nr, LASER = STREICHE.find((s) => s.spiel === 'rohr')!.nr, FERNSEHER = STREICHE.find((s) => s.spiel === 'fernseher')!.nr;
+export const AUTO = STREICHE.find((s) => s.spiel === 'schalter')!.nr, LASER = STREICHE.find((s) => s.spiel === 'rohr')!.nr;
+export { DOMINO, FERNSEHER };
 export const zeiten = (nr: number): { los: number; trifft: number; ende: number } => STREICH.ablauf[nr]!;
 
 const stufe = (a: number, b: number, t: number): number => { const u = klemme((t - a) / (b - a)); return u * u * (3 - 2 * u); };
@@ -74,7 +75,18 @@ export const schalterlage = (t: number): number => { const u = t - AZ.trifft; re
 
 const DZ = zeiten(DOMINO), STEINE = D.steine, LETZTER = STEINE.length - 1;
 /** Sobald er kippt, dann je Stein, wenn der davor ihn trifft, zuletzt der Schlag ins Regal: Je größer, desto träger. */
-export const STEINZEITEN: readonly number[] = [DZ.los - 0.16, DZ.los + 0.2, DZ.los + 0.56, DZ.los + 0.98, DZ.los + 1.52, DZ.trifft];
+export const STEINZEITEN: readonly number[] = [DZ.los - 0.16, DZ.los + 0.24, DZ.los + 1.3, DZ.los + 2.5, DZ.los + 4.05, DZ.trifft];
+/**
+ * Außer dem ersten fällt keiner gleich: Angestoßen kippelt er erst so oft auf seiner Kante und fast wieder zurück, der größte am längsten. Das ist die Zeit zum Weglaufen,
+ * und wer hinsieht, hält den Atem an. `FAELLT`: So lange dauert es, wenn er dann doch fällt.
+ */
+const KIPPELT = [0, 1, 1, 2, 3] as const, FAELLT = [0.4, 0.42, 0.48, 0.56, 0.78] as const, AUSSCHLAG = 0.6;
+/** Dann steht er noch einmal ganz auf dem Boden, beim letzten Mal kippt er von dort. */
+const setztAuf = (i: number): number[] => { const ab = STEINZEITEN[i]!, dauer = STEINZEITEN[i + 1]! - FAELLT[i]! - ab; return Array.from({ length: KIPPELT[i]! }, (_, j) => ab + (dauer * (j + 1)) / KIPPELT[i]!); };
+/** Danach liegen sie eine Weile, und dann richten sie sich von selbst wieder auf, der größte zuerst, denn die anderen lehnen an ihm. */
+export const AUFSTEHEN = DZ.trifft + STREICH.domino.liegt;
+const NACHEINANDER = 0.3, HEBT = STREICH.domino.stehtAuf - LETZTER * NACHEINANDER - 0.05;
+export const stehtWieder = (i: number): number => AUFSTEHEN + (LETZTER - i) * NACHEINANDER + HEBT;
 /** So weit kippt ein Stein, bis er den nächsten berührt, der letzte, bis er am Regalbrett liegt. */
 const anstoss = (i: number): number => {
   const s = STEINE[i]!, n = STEINE[i + 1];
@@ -90,16 +102,23 @@ function lehnt(i: number, w: number): number {
   for (let j = 0; j < 22; j++) { const m = (a + b) / 2; if (luft(m) > 0) a = m; else b = m; }
   return a;
 }
-/** Wie weit jeder Stein gekippt ist (Bogenmaß): Vorn fällt einer frei, alle dahinter liegen schon auf ihrem Nachbarn. */
+/** So weit gekippt liegt am Ende jeder. */
+const LIEGT: readonly number[] = STEINE.reduceRight<number[]>((w, _, i) => [i === LETZTER ? anstoss(i) : lehnt(i, w[0]!), ...w], []);
+/** Wie weit jeder Stein gekippt ist (Bogenmaß): Vorn kippelt oder fällt einer frei, alle dahinter liegen schon auf ihrem Nachbarn. */
 export function steinwinkel(t: number): number[] {
   const w = STEINE.map(() => 0);
   if (t <= 0) return w;
   // Zweimal schiebt er an, erst beim dritten Mal kommt der Stein über die Kante.
   if (t < STEINZEITEN[0]!) { w[0] = 0.05 * Math.max(0, Math.sin(klemme((t - 0.26) / 0.24) * Math.PI)) + 0.09 * Math.max(0, Math.sin(klemme((t - 0.48) / 0.24) * Math.PI)); return w; }
+  if (t > AUFSTEHEN) {
+    for (let i = LETZTER; i >= 0; i--) { const eigen = LIEGT[i]! * (1 - stufe(stehtWieder(i) - HEBT, stehtWieder(i), t)); w[i] = i === LETZTER ? eigen : Math.min(eigen, lehnt(i, w[i + 1]!)); }
+    return w;
+  }
   let vorn = 0;
   while (vorn < LETZTER && t >= STEINZEITEN[vorn + 1]!) vorn++;
-  const u = klemme((t - STEINZEITEN[vorn]!) / (STEINZEITEN[vorn + 1]! - STEINZEITEN[vorn]!)), ruck = vorn === LETZTER && u >= 1 ? 0.05 * Math.abs(nachbeben(t - DZ.trifft - 0.06, 2.4, 6)) * (t > DZ.trifft + 0.06 ? 1 : 0) : 0;
-  w[vorn] = anstoss(vorn) * u ** (vorn === LETZTER ? 2.3 : 1.7) - ruck;
+  const ab = STEINZEITEN[vorn]!, kippt = STEINZEITEN[vorn + 1]! - FAELLT[vorn]!, k = klemme((t - ab) / (kippt - ab));
+  const u = klemme((t - kippt) / FAELLT[vorn]!), ruck = vorn === LETZTER && u >= 1 ? 0.05 * Math.abs(nachbeben(t - DZ.trifft - 0.06, 2.4, 6)) * (t > DZ.trifft + 0.06 ? 1 : 0) : 0;
+  w[vorn] = t < kippt ? AUSSCHLAG * anstoss(vorn) * (0.55 + 0.45 * k) * Math.sin(KIPPELT[vorn]! * k * Math.PI) ** 2 : anstoss(vorn) * u ** (vorn === LETZTER ? 2.3 : 1.7) - ruck;
   for (let i = vorn - 1; i >= 0; i--) w[i] = lehnt(i, w[i + 1]!);
   return w;
 }
@@ -117,13 +136,16 @@ const TELLER_AB = [0.08, 0, 0.12, 0.06] as const, RUTSCHT = [0.36, 0.2, 0.36, 0.
 export const tellerfall = (i: number): number => Math.sqrt((2 * (TELLER[i]!.y - 0.1)) / FALLEN);
 /** Wann er am Boden zerspringt. */
 export const tellerUnten = (i: number): number => DZ.trifft + TELLER_AB[i]! + RUTSCHT[i]! + tellerfall(i);
-export interface Tellerlage extends Punkt3 { rolle: number; neigung: number; da: boolean }
+/** Und dann steht wieder ein heiler auf dem Brett. */
+const HEIL = AUFSTEHEN + 1.1;
+export interface Tellerlage extends Punkt3 { rolle: number; neigung: number; da: boolean; /** Wächst beim Wiederkommen aus nichts, sonst 1. */ gross: number }
 export function tellerlage(i: number, t: number): Tellerlage {
+  if (t > AUFSTEHEN) { const w = klemme((t - HEIL - 0.12 * i) / 0.4); return { ...tellerlage(i, 0), da: w > 0, gross: w * (1 + 0.9 * (1 - w)) }; }
   const { s, y } = TELLER[i]!, u = t - DZ.trifft - TELLER_AB[i]!, rutscht = klemme(u / RUTSCHT[i]!), f = Math.max(0, u - RUTSCHT[i]!), fall = Math.min(1, f / tellerfall(i)), [sx, sz] = STREUT[i]!, ab = REGAL.x + s * REGAL.r, weg = (REGAL.x + REGAL.b / 2 + REGAL.r + 0.05 - ab) * rutscht ** 2;
   return {
     // Am Türrahmen kommt er nur weiter vorn vorbei.
     x: ab + weg + sx * fall, y: y + (u < 0 ? regalruck(t) : 0) - (FALLEN * f * f) / 2, z: D.brett.z - 0.32 + 0.38 * rutscht + sz * fall,
-    rolle: -weg / REGAL.r - 5 * f, neigung: -0.1 + 1.1 * f, da: t < tellerUnten(i),
+    rolle: -weg / REGAL.r - 5 * f, neigung: -0.1 + 1.1 * f, da: t < tellerUnten(i), gross: 1,
   };
 }
 
@@ -208,6 +230,10 @@ export const MARKEN: Readonly<Record<number, readonly Marke[]>> = {
     { um: 0.5, ort: { x: D.x, y: 0.4, z: STEINE[0]!.z }, klang: 'stein_schabt', staerke: 0.85 },
     ...STEINE.slice(1).map((s, i): Marke => ({ um: STEINZEITEN[i + 1]!, ort: { x: D.x, y: s.h * 0.6, z: s.z + s.t }, klang: 'domino_kippt', staerke: 0.55 + 0.2 * i, hoehe: 1.2 - 0.17 * i, staub: 0.15 + 0.12 * i, beben: 0.08 + 0.09 * i })),
     { um: DZ.trifft, ort: { x: D.x, y: D.brett.y, z: D.brett.z }, klang: 'regal_rumst', beben: 0.8, blitz: 0.35, staub: 0.8, teile: { zahl: 12, farben: ['#b98b52', '#8a6136', '#f6ecd6'], wucht: 0.6, gross: 0.3 } },
+    // Dazwischen kippeln sie: Jedes Mal, wenn einer zurückfällt, setzt er schwer auf.
+    ...STEINE.flatMap((s, i) => setztAuf(i).map((um, j): Marke => ({ um, ort: { x: D.x, y: 0.2, z: s.z + s.t }, klang: 'stein_schabt', staerke: 0.4 + 0.12 * i + 0.08 * j, hoehe: 1 - 0.13 * i }))),
+    { um: AUFSTEHEN + 0.05, ort: { x: REGAL.x + 0.5, y: 0.2, z: D.brett.z + 0.5 }, klang: 'stein_schabt', staerke: 0.4, hoehe: 0.6, staub: 0.6 },
+    ...STEINE.map((s, i): Marke => ({ um: stehtWieder(i), ort: { x: D.x, y: 0.2, z: s.z + s.t }, klang: 'domino_kippt', staerke: 0.2 + 0.06 * i, hoehe: 1.25 - 0.12 * i, staub: 0.1 + 0.05 * i })),
     ...TELLER.map((_, i): Marke => { const l = tellerlage(i, tellerUnten(i)); return { um: tellerUnten(i), ort: { x: l.x, y: 0.05, z: l.z }, klang: 'teller_scherben', staerke: 0.7 + 0.1 * i, staub: 0.25, beben: 0.16, teile: { zahl: 9, farben: SCHERBEN, wucht: 0.5, gross: 0.3 } }; }),
   ]),
   [LASER]: jeZeit([

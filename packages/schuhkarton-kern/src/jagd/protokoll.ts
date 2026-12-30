@@ -26,9 +26,9 @@ export { Sichtsender, sichtErgaenzen } from './sichtpost.js';
  * mehr, und durch die Wände führen Rohre, 23 Sabotagen laufen als Maschinen ab: Laser, Dominosteine, Aufziehauto, 24 zum Knacken gibt es
  * Trennen, Entwirren und die Welle, und wer geschleudert wurde, tippt sich auf die Beine, 25 der gegrabene Ausgang mit der Schaufel, und im
  * Garten stehen Bäume und Sträucher, 26 bis zu acht Plätze und ab sechs davon zwei Aliens,
- * 27 der Flitzer.
+ * 27 der Flitzer, 28 die Dominosteine locken das Alien an, statt etwas kaputt zu machen.
  */
-export const PROTOKOLL = 27;
+export const PROTOKOLL = 28;
 export const PFAD = '/ws/schuhkarton';
 /** Raumcode: ohne 0, 1, I, L, O und U, weil Codes vorgelesen und abgetippt werden. */
 export const CODE_ZEICHEN = '23456789ABCDEFGHJKMNPQRSTVWXYZ';

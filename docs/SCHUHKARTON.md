@@ -37,7 +37,12 @@ hier sind zum Nachlesen; weichen sie ab, gilt der Code.
 
 ### Ziel
 
-- Eine Runde dauert höchstens 300 s, die letzten 45 s heißen **Endspurt**.
+- Die Spielzeit dauert 300 s, die letzten 45 s heißen **Endspurt**. Danach gibt es höchstens 180 s **Verlängerung** (`RUNDE`, gerechnet in `jagd/uhr.ts`).
+- **In der Verlängerung ist jeder Fang der letzte**: Wen das Alien in den Schuhkarton steckt, der ist sofort Haustier, egal wie viele Leben er noch hatte. Wer bei ihrem Anpfiff nicht frei ist, also im
+  Schuhkarton sitzt (auch wenn er noch nie draußen war) oder in der Hand hängt, ist es im selben Augenblick (`abpfiff` in `fangen.ts`). Aus der Hand loszappeln darf man sich weiterhin. Ist danach niemand mehr im
+  Haus, endet die Runde gleich. `phase` heißt dann `verlaengerung`, `rest` zählt bis zu ihrem Ende; wer wissen will, wie lange die Runde noch dauern kann, fragt `bisEnde`.
+  Zu sehen ist es an der roten Uhr mit einem Plus davor und am **roten Rand** (`Verlaengerungsrand.tsx`): Er pulsiert mit 0,5 Schlägen je Sekunde und bis zum Ende immer schneller mit 2,4, dabei kräftiger und
+  weiter ins Bild. Über drei darf es nie gehen, großes Blinken kann Anfälle auslösen. Bei „weniger Bewegung“ pulsiert nichts, er wird nur stärker. Wer am Ende des Endspurts noch im Karton sitzt, wird gewarnt.
 - **Die Mehrheit entscheidet.** Sind am Ende mehr Menschen durch ein Gartentor als nicht, gewinnen die Menschen, und zwar alle, auch wer es
   selbst nicht geschafft hat. Hat das Alien mehr behalten, gewinnt es. Bei genau der Hälfte ist es **unentschieden** (`sieger: 'unentschieden'`).
 - **Wer zum dritten Mal gefangen wird, ist raus**, und zwar nur er: Das Alien behält ihn, für alle zu sehen in einem Einmachglas auf dem
@@ -46,8 +51,9 @@ hier sind zum Nachlesen; weichen sie ab, gilt der Code.
   drin ist. Beides rechnet `siegerVon` in `wertung.ts`.
 - Ist beim Abpfiff noch jemand im Garten oder steigt gerade hinaus, läuft die Runde bis zu 24 s weiter.
 - **Am Ende steht ein Siegertreppchen** (`plaetze` in `oberflaeche/Ergebnis.tsx`). Gewinnen die Menschen, steht oben, wer zuerst draußen war, danach die anderen in der Reihenfolge ihrer Flucht (`zusatz.wertung.entkommen`).
-  Gewinnt das Alien, steht es oben und dahinter, wer trotzdem entkam. Beim Unentschieden teilen sich das Alien und der erste Ausbrecher den ersten Platz. Die Stufen sind Schuhkartons. Wer keinen Platz hat, steht daneben;
-  die Auszeichnungen stehen bei dem, der sie bekommen hat.
+  Gewinnt das Alien, steht es oben und dahinter, wer trotzdem entkam. Beim Unentschieden genauso: Jeden Platz gibt es nur einmal, also immer 1, 2, 3. Die Stufen sind Schuhkartons. Wer keinen Platz hat, bekommt
+  daneben (hochkant darunter) eine kleine Karte: Figur links, Name, Ergebnis und Auszeichnung rechts, zu acht in zwei Spalten. Die Figur darin hat immer eine feste Höhe (`--bild` in `rahmen.css`): Hat ein SVG mit
+  `overflow: visible` die Höhe null, malt Safari es in voller Größe über alles. Die Auszeichnungen stehen bei dem, der sie bekommen hat.
 
 ### Das Haus
 
@@ -353,12 +359,12 @@ einer Sabotage-Stelle, einem Ausgang oder dicht am Schuhkarton.
 - **Zerstörung.** Was die Faust direkt trifft (bis 1,1 m daneben), geht kaputt und bleibt es bis zum Ende der Runde: jedes Ding, in dem man sich verstecken kann. Im Boden bleibt eine Delle mit Rissen.
   Möbel und Schuhkarton halten.
 - **Die Hand** schafft 9,4 m/s, knapp doppelt so viel wie ein Mensch. Schneller (bis 28.12.2026 waren es 13, bis 30.12.2026 10,4) war sie in einem Zimmer überall zugleich.
-- **Tragen und zappeln.** Wer in der Hand hängt, wird zum Schuhkarton gebracht, höchstens 12 s lang; dann wird die Hand von allein müde. Freizappeln geht im Takt (`TRAGEN`): Alle 1,5 s wird der Knopf
-  für 0,4 s grün, und jeder Druck darin zählt. **Vier Treffer machen frei**, früher als nach gut 5 s geht es also nie. In jedem Takt zählt nur ein Druck, wildes Tippen bringt nichts. Derselbe Ring wie beim Klettern zieht sich um den Knopf zusammen. Von den Ecken des Hauses
-  bis zum Schuhkarton braucht die Hand 3 bis 6 s, aus dem Garten bis 9 s: Es gelingt, wenn das Alien trödelt oder von weit her kommt.
+- **Tragen und zappeln.** Wer in der Hand hängt, wird zum Schuhkarton gebracht, höchstens 12 s lang; dann wird die Hand von allein müde. Freizappeln geht im Takt (`TRAGEN`): Alle 0,75 s wird der Knopf
+  für 0,3 s grün, und jeder Druck darin zählt. **Sechs Treffer machen frei**, früher als nach gut 4 s geht es also nie (bis 30.12.2026 vier Treffer im Takt von 1,5 s, das fühlte sich nach Warten an statt nach Strampeln). In jedem Takt zählt nur ein Druck, wildes Tippen bringt nichts. Derselbe Ring wie beim Klettern zieht sich um den Knopf zusammen. Von den Ecken des Hauses
+  bis zum Schuhkarton braucht die Hand 3 bis 6 s, aus dem Garten bis 9 s: Aus drei Vierteln des Hauses schafft sie es auch gegen den, der keinen Takt danebenliegt; aus den hinteren Ecken oder wenn das Alien trödelt, kommt so einer frei.
   **Ging es daneben**, steht beim Zappeln, Klettern und auf der Leiter groß „Zu früh!“ oder „Zu spät!“ über dem Knopf (`Zug.patzer`, `Knoepfe.tsx`). Derselbe Ruf steht in
   jedem Knackspiel und jedem Minispiel, in dem etwas danebengehen kann (`oberflaeche/Patzer.tsx`): ein Wort, dazu wackelt es und brummt kurz.
-  Beide sehen es: Um den Knopf füllen sich vier Stücke, beim Menschen wie beim Alien, und bei jedem Treffer reißt es an der Hand, das Bild ruckt. Ab der Hälfte warnt das Alien ein Hinweis. Entwischt jemand, greift die Hand 1,2 s nicht. Hinein fällt man in die Mitte, unten, wo der Weg hinaus von vorn beginnt.
+  Beide sehen es: Um den Knopf füllen sich sechs Stücke, beim Menschen wie beim Alien, und bei jedem Treffer reißt es an der Hand, das Bild ruckt. Ab der Hälfte warnt das Alien ein Hinweis. Entwischt jemand, greift die Hand 1,2 s nicht. Hinein fällt man in die Mitte, unten, wo der Weg hinaus von vorn beginnt.
 
 ### Zwei Aliens
 
@@ -370,7 +376,7 @@ Das zweite ist grün, sonst können beide dasselbe. Sie sind ein Team und gewinn
   derselbe. Neues geht erst kaputt, wenn niemand mehr repariert.
 - **Horchen:** Jedes klopft für sich, was die Welle findet, erfahren beide. Dafür wartet jedes danach 1,7-mal so lange (`HORCHEN.zuZweit`), sonst stünden die Menschen doppelt so oft still. Laufen zwei Wellen zugleich, warnt das Spiel vor der dringenderen.
 - **Computergegner** teilen sich auf: Wen das andere näher hat, den überlassen sie ihm, auf der Runde halten sie Abstand, und das Kaputte nimmt, wer näher daran ist (`ueberlaesst`, `verteilt`, `wartetAufAnderes` in `bots/werte.ts`).
-- **Auf dem Treppchen** stehen beide zusammen auf einer Stufe. Eines bekommt „Meiste Fänge“, das andere „Schnellster Fang“.
+- **Auf dem Treppchen** stehen beide zusammen auf einer Stufe, daneben hat jedes seine eigene Karte. Eines bekommt „Meiste Fänge“, das andere „Schnellster Fang“.
 - **Im Code:** `welt.aliens` sind alle, `welt.alien` ist das, für das gerade gerechnet wird (`alsAlien` in `welt.ts`): Die Teile `pflicht`, `schlag`, `alienHand`, `fangen` und `horchen` laufen je Alien einmal, mit eigenen Merkern und eigenem
   Zufall. Wer eine Regel für alle schreibt, geht über `welt.aliens`. In der Sicht ist `alien` beim Alien es selbst und bei den Menschen das erste, `weitere` sind die übrigen; `aliensIn(sicht)` gibt alle. Ereignisse tragen ab zwei Aliens dessen Nummer (`alien`).
   Mit nur einem Alien rechnet das Spiel Takt für Takt dasselbe wie vorher.
@@ -410,24 +416,27 @@ seinen festen Ort im Haus, das Rohr in der Küche, den Lichtschalter im Schlafzi
 - **Ab und zu.** Von allein kommt die erste Panne 30 bis 40 s nach seiner ersten Rückkehr, jede weitere 65 bis 85 s nach der letzten Reparatur, auch nach der einer Sabotage. In den
   letzten 30 s geht nichts mehr kaputt. Wer das Alien spielt, will jagen: Alle 20 bis 30 s kam es aus den Minispielen kaum heraus, alle zwei Minuten merkte man kaum etwas davon.
 
-**Sabotagen** (`jagd/streich.ts`, im Code heißen sie Streiche): Vier Pannen können die Menschen selbst auslösen, zusätzlich zu denen, die von allein kommen. Über der Stelle schwebt ein
+**Sabotagen** (`jagd/streich.ts`, im Code heißen sie Streiche): Drei Pannen können die Menschen selbst auslösen, zusätzlich zu denen, die von allein kommen, und mit den Dominosteinen locken sie das Alien weg. Über der Stelle schwebt ein
 lila Pfeil, solange es geht. Auf der Karte steht dort von Anfang an ein Blitz: grau, solange es noch nicht geht, gelb und größer, sobald es geht, und weg, wenn in dieser Runde nichts mehr
 geht (`vorbei` in `streicheAus`). Beim ersten gelben steht einmal da, was er heißt. Das Alien sieht nichts davon.
 
 | Stelle (`STREICHE`) | Was geschieht | Panne |
 | --- | --- | --- |
 | Aufziehauto, Schlafzimmer | Man zieht es auf und lässt los; es rast über die Rampe und steckt im Lichtschalter | `schalter`, es wird dunkel; das gibt es nur als Sabotage |
-| Dominosteine, Wohnzimmer | Man stemmt den kleinsten um; der letzte, viermal so hoch wie ein Mensch, kracht ins Tellerregal | `teller`, es klirrt, und das Alien kann nicht horchen |
+| Dominosteine, neben dem Schuhkarton | Man stemmt den kleinsten um; sieben Sekunden später kracht der letzte um, viermal so hoch wie ein Mensch | keine: ein **Köder**, siehe unten |
 | Riesenlaser, Küche | Man hängt sich an den Abzug; er lädt, feuert quer durch die Küche und trifft das Rohr unter der Spüle | `rohr`, alles wird nass, und die Spuren sind weg |
 | Fernseher, Wohnzimmer | Man klettert auf die Fernsehbank und drückt den roten Knopf; es läuft der Film mit der Untertasse, viel zu laut | `fernseher`, das Alien kann nicht horchen und überhört die Krachmacher; das gibt es nur als Sabotage |
 
-- Alle Menschen zusammen haben **drei Sabotagen je Runde**, jede Stelle geht nur einmal. **Der Fernseher zählt für sich** und geht dreimal je Runde an (`STREICH.fernseher`): Ist er aus, sieht ihm niemand an, dass er schon lief. Bereit ist eine Stelle erst, wenn 25 s lang nichts kaputt war und das Alien nicht repariert hat.
+- **Die Dominosteine sind ein Köder.** Wer sie anstößt, läuft in die andere Richtung; nach 8 s (`STREICH.ablauf`) fällt der große, und jedes Alien hört dort denselben Lärm wie von einem Krachmacher, mit der groben
+  Richtung am Bildrand (`laermt` in `krach.ts`). Es sieht nicht, ob dort jemand ist. Kaputt ist nichts, deshalb geht es vom Anpfiff an, auch neben einer Panne, und sooft man will: 22 s liegen die Steine, dann
+  stehen sie in gut 2 s wieder auf (`STREICH.domino`). Dröhnt der Fernseher oder repariert das Alien, hört es nichts. Bis 30.12.2026 krachte der letzte Stein ins Tellerregal, und das Alien konnte nicht horchen.
+- Auto und Laser gehen je Runde nur einmal. Der Fernseher geht dreimal an (`STREICH.fernseher`): Ist er aus, sieht ihm niemand an, dass er schon lief. Bereit ist eine dieser drei Stellen erst, wenn 25 s lang nichts kaputt war und das Alien nicht repariert hat.
 - Umsonst ist es nicht: Man ist 3 s laut, und das Alien weiß, wo eben jemand war. Horcht es in dieser Zeit, hat es ihn.
 - **Läuft der Fernseher,** warnt er das Alien alle 2,5 s aus seiner Richtung, mit demselben Zeichen wie ein Krachmacher (`KRACH.fernseher`), und zwar jedes, das weiter als 6 m weg ist. Ausgemacht wird er mit
   einem einzigen Druck auf den roten Knopf. Das ist kein Rätsel, deshalb gelten hier weder die 2,5 s Mindestzeit noch das Horchen zur Belohnung: Nach dem Druck fällt noch das Bild zusammen (`WEG.knopf`, 0,5 s), dann geht es zurück.
 - **Der Ablauf** (`STREICH.ablauf`): Bis `los` ist man gebunden und wird an die Maschine geführt. Packt einen das Alien vorher oder wirft es einen um, war nichts, und die Stelle ist
   wieder bereit. Danach läuft alles von allein, und erst bei `trifft` ist etwas kaputt. Bewegung, Klang, Staub und Beben rechnen mit denselben Zeiten (`modelle/sabotage/ablauf.ts`).
-- **Der Film** (`sabotagefilm.ts`): Wer auslöst, sieht bis `ende` zu; die Kamera folgt dem Auto, den Steinen, dem Strahl. Alle anderen sehen dasselbe im Haus, aber mit ihrer
+- **Der Film** (`sabotagefilm.ts`): Wer auslöst, sieht bis `ende` zu; die Kamera folgt dem Auto oder dem Strahl. Bei den Dominosteinen ist er kurz, denn dort muss man rennen. Alle anderen sehen dasselbe im Haus, aber mit ihrer
   eigenen Kamera. Ab `los` darf man weg: Den Stick loslassen und neu drücken beendet ihn, ebenso ein neuer Druck auf den großen Knopf, mit Finger, Taste, Maus oder
   Controller. Wer nur weiter drückt, bleibt stehen, sonst liefe er blind los. Wen das Alien packt oder umwirft, der hat sein Bild sofort zurück. Bei „weniger Bewegung“ stehen die Einstellungen still, und es wird überblendet.
 
@@ -540,6 +549,7 @@ packages/schuhkarton-kern/src/jagd            Regeln: ohne Netz, ohne Uhr, ohne 
   alien-hand.ts  fangen.ts  schlag.ts          führen und Fangkreis; tragen und in den Karton; Faust, Welle und Zerstörung
   handlauf.ts                                 wie die Hand läuft, für Kern und Gerät dieselbe Rechnung
   karton.ts                                   welcher Weg aus dem Schuhkarton gerade gilt
+  uhr.ts                                      Spielzeit, Endspurt, Verlängerung
   pflicht.ts  streich.ts  krach.ts            Pannen und Reparieren; was die Menschen anstellen; was Krach macht
   dinge.ts  schluepfen.ts  deckung.ts         heben und wegwehen; der Satz ins Versteck und heraus; wen ein hohes Möbel vor dem Alien verdeckt
   spuren.ts  horchen.ts                       Abdrücke; Schallwelle und Echo
@@ -831,7 +841,7 @@ in `echt.ts` eintragen, dann `aussteuern()` und beide Tafeln übernehmen.
 | --- | --- | --- |
 | Serverlast und Leitung, durch das echte Gateway mit Bots | `node packages/server/dist/test/schuhkarton-rechenzeit.js [Runden] [Plätze]` | zu sechst 3,1 ms Prozessorzeit je Takt (6,3 % eines Kerns), zu viert 2,2 ms (4,4 %); 3 bis 4 kB/s je Leitung |
 | Wie oft und wie lange das Alien weg ist | `node packages/schuhkarton-kern/dist/test/jagd-weg-simulation.js [Runden] [gespielt\|niemand\|kosten]` | siehe „Pannen“ |
-| Siegquote, Bots gegen Bots, je Besetzung, mittlere Stärke | `node packages/schuhkarton-kern/dist/test/jagd-ausgleich-simulation.js 24 --ab 9001` | Menschen / unentschieden / Alien: allein 21 / 0 / 79 % (± 17), zu zweit 17 / 50 / 33 % (± 15), zu dritt 58 / 0 / 42 % (± 20), je 24 Runden; zu viert 42 / 29 / 29 % und zu fünft 63 / 0 / 37 % stammen noch von vor Kleiderschrank und Rohren. Zu einer ungeraden Zahl gibt es kein Unentschieden. Eingestellt wird das mit `JAGD.atem` in `jagd/bots/werte.ts`. Eine Runde dauert im Schnitt 170 bis 213 s; aus dem Schuhkarton sind die Bots im Schnitt nach 8 s |
+| Siegquote, Bots gegen Bots, je Besetzung, mittlere Stärke | `node packages/schuhkarton-kern/dist/test/jagd-ausgleich-simulation.js 24 --ab 9001` | Menschen / unentschieden / Alien: allein 29 / 0 / 71 % (± 19), zu zweit 54 / 25 / 21 % (± 20), zu dritt 46 / 0 / 54 % (± 20), zu viert 58 / 33 / 9 % (± 20), je 24 Runden (30.12.2026, mit schnellerem Zappeln, Köder und Verlängerung); zu fünft 63 / 0 / 37 % stammt noch von vor Kleiderschrank und Rohren. Zu einer ungeraden Zahl gibt es kein Unentschieden. Eingestellt wird das mit `JAGD.atem` in `jagd/bots/werte.ts`. Eine Runde dauert im Schnitt 170 bis 223 s, bis in die Verlängerung kommen Bots also selten; aus dem Schuhkarton sind sie im Schnitt nach 7 bis 10 s |
 | Zeichenaufrufe, Dreiecke, Bilder je Sekunde | `probe.szene.messung` in der Konsole von `runde.html` | 19 bis 39 Aufrufe; 42.000 bis 106.000 Dreiecke bei `niedrig`, bis 163.000 bei `hoch` (am teuersten: als Mensch quer durchs Wohnzimmer) |
 | Lautheit der Klänge | `aussteuern()` aus `jagd/klang/probe.ts`, Aufruf steht im Kopf der Datei | Tafeln in `jagd/klang/aussteuerung.ts`: `KLANG_DB` gerechnet, `ECHT_DB` mit Aufnahmen; alle binnen 0,6 dB am Ziel |
 | Wie weit die Hand alles andere übertönt | `messeAnlauf(20, await tonspur())` ebenda; ohne Tonspur die gerechneten Klänge | 9 bis 11 dB (gerechnet 11 bis 14), im besten Terzband der ersten 100 ms nie unter 11 |
@@ -896,7 +906,9 @@ steht der Satz zur Aufgabe, statt der Uhr die Nummer. `uebungslauf.test.ts` spie
 - **Als Ladebild:** Wer einen Raum betritt, sieht sie, während `vorrat.ts` baut; unten läuft ein Balken mit, und „Los“ geht erst, wenn alles da ist (höchstens 8 s, `LAEDT_HOECHSTENS`). „Nicht mehr anzeigen“ merkt sich das Gerät
   (`anleitungAus()` in `Anleitung.tsx`), danach gibt es sie nur noch im Eingang, für jede Rolle.
 - **Karte ansehen** (`Kartenschau.tsx`) zeigt im Eingang das ganze Haus mit Zimmernamen, Schuhkarton, Ausgängen, Kästchen, Gartentoren und Stellen zum Sabotieren. Die Legende steht unter der Karte und ist zum Antippen: Dann
-  steht nur noch diese eine Sorte da, größer, mit einem Satz dazu. Tunnel und Rohre sieht man nur so, sonst liegt alles übereinander.
+  steht nur noch diese eine Sorte da, größer, mit einem Satz dazu. Tunnel und Rohre sieht man nur so, sonst liegt alles übereinander. **Auch jedes Zeichen auf der Karte ist zum Antippen**: Darunter stehen
+  dann Titel und Satz genau zu diesem Ding, zum Beispiel was der Riesenlaser anrichtet. Was es gibt, wie es heißt und welches Zeichen ein Finger meint, steht in `kartendinge.ts`; eine neue Sabotage oder ein neuer
+  Ausgang braucht dort nichts, nur die Texte `schuhkarton.karte.*`, und ohne sie schlägt der Test an.
 
 **Finger, Tasten oder Controller** (`jagd/eingabe/geraet.ts`): Es gilt, was zuletzt benutzt wurde, und danach richtet sich, was auf den Knöpfen steht: der Name der Taste, das Zeichen des Controllers, beim Finger
 nichts (`Zeichen.tsx`). Der Bildschirm-Stick ist nur beim Finger da. Anstecken geht jederzeit, auch mitten in der Runde; der erste Knopf schaltet dabei nur um und tut noch nichts. Der Server erfährt davon nichts,

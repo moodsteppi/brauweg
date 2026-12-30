@@ -265,9 +265,10 @@ describe('Mensch', () => {
   it('das Alien sieht am Knopf dasselbe: wie weit sich der in seiner Hand schon losgezappelt hat; ab der Hälfte warnt es der Hinweis', () => {
     const voll = (): number => document.querySelectorAll('.skj-greifen .skj-stuecke [data-voll]').length;
     zeige('alienTraegt'); jetzt!.menschen.find((m) => m.id === jetzt!.alien.traegt!.id)!.zappeln = 0; expect(voll()).toBe(0); expect(hinweise()).toEqual([de['schuhkarton.jagd.hinweis.inKarton']]);
-    for (const [zappeln, satz] of [[0.25, 'inKarton'], [0.5, 'reisstSichLos'], [0.75, 'reisstSichLos']] as const) {
-      spaeter((s) => { s.menschen.find((m) => m.id === s.alien.traegt!.id)!.zappeln = zappeln; });
-      expect(voll()).toBe(zappeln * TRAGEN.treffer); expect(hinweise()).toEqual([de[`schuhkarton.jagd.hinweis.${satz}`]]);
+    for (let mal = 1; mal < TRAGEN.treffer; mal++) {
+      const satz = mal / TRAGEN.treffer < 0.5 ? 'inKarton' : 'reisstSichLos';
+      spaeter((s) => { s.menschen.find((m) => m.id === s.alien.traegt!.id)!.zappeln = mal / TRAGEN.treffer; });
+      expect(voll()).toBe(mal); expect(hinweise()).toEqual([de[`schuhkarton.jagd.hinweis.${satz}`]]);
     }
     cleanup(); zeige('alien'); expect(document.querySelector('.skj-stuecke')).toBeNull();
   });
@@ -478,6 +479,18 @@ it('vor der ersten Sicht steht nichts da, und Tasten tun nichts', () => {
   const { container } = render(<Spiel />);
   taste('KeyE'); taste('Digit1');
   expect(container.childElementCount).toBe(0); expect(getan).toEqual([]);
+});
+it('in der Verlängerung zählt die Uhr rot von vorn herunter, und der Rand leuchtet, auch beim Zuschauen; im Endspurt und nach dem Ende nicht', () => {
+  zeige('endspurt');
+  const stand = (): HTMLElement => document.querySelector('.skj-stand')!, rand = (): Element | null => document.querySelector('.skj-rotrand');
+  expect([stand().dataset.verlaengerung, rand()]).toEqual([undefined, null]);
+  spaeter((s) => { s.uhr = { ...s.uhr, phase: 'verlaengerung', rest: 178.2 }; });
+  expect([stand().dataset.verlaengerung, stand().querySelector('b')!.textContent, stand().getAttribute('aria-label')]).toEqual(['true', '+2:59', expect.stringContaining('Verlängerung')]);
+  expect(rand()).not.toBeNull(); expect(stand().dataset.endspurt).toBeUndefined();
+  spaeter((s) => { s.menschen = s.menschen.filter((m) => m.id !== s.ich.mensch); s.stand.find((x) => x.id === s.ich.mensch)!.lage = 'raus'; });
+  expect(rand()).not.toBeNull();
+  spaeter((s) => { s.uhr = { ...s.uhr, phase: 'ende' }; });
+  expect(rand()).toBeNull();
 });
 it('nach dem Ende bleibt nur das Schild', () => {
   zeige('riegel');

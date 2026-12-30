@@ -27,7 +27,7 @@ export type TatArt =
   | 'hinauf'
   /** An der Hecke: mit den Armen nachhelfen. */
   | 'ziehen'
-  /** Sabotagen: das Aufziehauto in den Lichtschalter, die Dominosteine ins Tellerregal, den Laser aufs Wasserrohr. */
+  /** Sabotagen: das Aufziehauto in den Lichtschalter, die Dominosteine als Köder, den Laser aufs Wasserrohr, den Fernseher an. */
   | 'auto' | 'domino' | 'laser' | 'fernseher'
   /** Der Flitzer: hinein und wieder heraus. */
   | 'einsteigen' | 'aussteigen'
@@ -66,7 +66,8 @@ const ringsum = (sicht: Sicht, ich: MenschSicht): TunLage => ({
   streiche: streicheAus(sicht),
   flitzer: sicht.flitzer,
 });
-const STREICHTAT: Partial<Record<SpielArt, TatArt>> = { schalter: 'auto', teller: 'domino', rohr: 'laser', fernseher: 'fernseher' };
+/** Nummern wie in STREICHE. */
+const STREICHTAT: readonly TatArt[] = ['auto', 'domino', 'laser', 'fernseher'];
 /** Wie weit es an diesen Schlössern insgesamt ist. */
 const riegelStand = ({ riegel, auf, fortschritt }: { riegel: number; auf: number; fortschritt: number }): number => Math.min(1, (auf + fortschritt) / Math.max(1, riegel));
 
@@ -97,7 +98,7 @@ export function wasTutTun(sicht: Sicht, ich: MenschSicht): Tat {
     case 'kasten': return tat('knacken', riegelStand(sicht.kaesten[wirkung.nr]!), ich.zustand === 'knackt');
     case 'knacken': return tat('knacken', riegelStand(sicht.durchgaenge[wirkung.nr]!), ich.zustand === 'knackt');
     case 'ansetzen': return { ...tat('ansetzen'), werkzeug: werkzeugFuer(wirkung.nr)!, farbe: sicht.durchgaenge[wirkung.nr]!.farbe };
-    case 'streich': return tat(STREICHTAT[STREICHE[wirkung.nr]!.spiel]!);
+    case 'streich': return tat(STREICHTAT[wirkung.nr]!);
     case 'einsteigen': case 'aussteigen': return tat(wirkung.art);
     // Durch das Loch, das er selbst gegraben hat, geht es nicht wieder hinauf ins Haus, sondern hinaus.
     case 'hindurch': return tat(untenDrin(ich.y) && !DURCHGAENGE[wirkung.nr]!.hinaus ? 'hinauf' : DURCHGAENGE[wirkung.nr]!.art as Exclude<DurchgangArt, KartonwegArt | 'rohrloch'>);

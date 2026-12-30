@@ -1,20 +1,26 @@
 /**
- * Sabotagen: An vier Stellen im Haus können die Menschen selbst etwas anstellen. Am Riesenlaser des Alien abdrücken, bis er das Rohr trifft, Dominosteine
- * umstoßen, bis der letzte ins Tellerregal kracht, das Aufziehauto loslassen, bis es im Lichtschalter steckt, oder auf die Fernsehbank klettern und den Fernseher anmachen. Das stört das Alien wie jede Panne, und heil wird es auch
+ * Sabotagen: An vier Stellen im Haus können die Menschen selbst etwas anstellen. Am Riesenlaser des Alien abdrücken, bis er das Rohr trifft, das Aufziehauto
+ * loslassen, bis es im Lichtschalter steckt, oder auf die Fernsehbank klettern und den Fernseher anmachen. Das stört das Alien wie jede Panne, und heil wird es auch
  * nur, wenn es hinläuft und repariert. Dafür weiß es, wo eben jemand war.
+ *
+ * Die vierte lockt es nur weg: Wer gleich neben dem Schuhkarton den kleinsten Dominostein anstößt, hat sieben Sekunden, um in die andere Richtung zu laufen. So lange
+ * kippelt einer nach dem anderen, dann kracht der große um, und das Alien hört dort einen Lärm wie von einem Krachmacher (krach.ts). Kaputt ist nichts. Das geht
+ * vom Anpfiff an und auch, während etwas anderes kaputt ist; nach STREICH.domino stehen die Steine wieder, und es geht von vorn.
  *
  * Aktionen: { art: 'tun' } vor einer solchen Stelle, wenn sie bereit ist. Ab da ist die Figur `sabotiert`: Sie wird an die Maschine geführt und ist gebunden, bis die
  *   losgeht (STREICH.ablauf, los). Wird sie vorher gepackt oder umgeworfen, war nichts, und die Stelle ist wieder bereit. Danach läuft alles von allein, sie ist frei,
  *   und erst mit dem Einschlag (`trifft`) ist etwas kaputt.
- * Schreibt: welt.streiche, welt.pannen, von dieser Figur Ort, Blick, Zustand und lautBis. Meldet: streich beim Ansetzen, panne beim Einschlag.
- * Bereit ist keine, solange etwas kaputt ist, eine andere läuft oder ein Alien repariert, und danach noch PANNE.ruhe Sekunden. Jede geht einmal je Runde, alle
- * zusammen STREICH.jeRunde-mal: Sonst käme das Alien aus den Minispielen nicht mehr heraus. Das steht in der Sicht der Menschen (zusatz.streich.bereit, und vorbei, wo in
+ * Schreibt: welt.streiche, welt.pannen, von dieser Figur Ort, Blick, Zustand und lautBis. Meldet: streich beim Ansetzen, panne beim Einschlag, laerm beim großen Stein.
+ * Von den dreien, die etwas kaputt machen, ist keine bereit, solange etwas kaputt ist, eine andere läuft oder ein Alien repariert, und danach noch PANNE.ruhe Sekunden.
+ * Auto und Laser gehen einmal je Runde: Sonst käme das Alien aus den Minispielen nicht mehr heraus. Das steht in der Sicht der Menschen (zusatz.streich.bereit, und vorbei, wo in
  * dieser Runde keiner mehr geht), das Alien erfährt es nicht. Der Fernseher zählt für sich (STREICH.fernseher): Hat ihn das Alien ausgemacht, ist nichts mehr zu sehen, und
  * er lässt sich wieder anmachen. Was gerade läuft, steht in Sicht.streiche. Wo sie sind: STREICHE und MASCHINEN in arena.ts.
  */
-import { FERNSEHER, STREICHE } from './arena.js';
+import { DOMINO, DOMINOKNALL, FERNSEHER, STREICHE } from './arena.js';
+import { laermt } from './krach.js';
 import { bereiteStreiche, streichLaeuft, vorbeieStreiche, vorStreich } from './tun.js';
 import type { Aktion, Kontext, Mensch, RegelteilFabrik, StreichStand, Teilsicht } from './typen.js';
+import { bisEnde } from './uhr.js';
 import { menschAnSitz, menschVon } from './welt.js';
 import { PANNE, STREICH } from './werte.js';
 
@@ -39,8 +45,8 @@ export const streich: RegelteilFabrik = () => {
   let ferngesehen = 0;
   const war = ({ welt }: Kontext, nr: number): boolean => welt.streiche.some((s) => s.nr === nr && s.stufe !== 'setztAn');
   const vorbei = (k: Kontext, nr: number): boolean =>
-    k.welt.uhr.rest <= PANNE.keineVorEnde || (nr === FERNSEHER ? ferngesehen >= STREICH.fernseher : war(k, nr) || k.welt.streiche.filter((s) => s.stufe !== 'setztAn' && s.nr !== FERNSEHER).length >= STREICH.jeRunde);
-  const bereit = (k: Kontext, nr: number): boolean =>
+    nr !== DOMINO && (bisEnde(k.welt) <= PANNE.keineVorEnde || (nr === FERNSEHER ? ferngesehen >= STREICH.fernseher : war(k, nr)));
+  const bereit = (k: Kontext, nr: number): boolean => nr === DOMINO ? !k.welt.streiche.some((s) => s.nr === DOMINO) :
     !vorbei(k, nr) && !streichLaeuft(k.welt) && k.welt.pannen.length === 0 && k.welt.aliens.every((a) => a.pflicht === null) && k.welt.zeit >= ruheSeit + PANNE.ruhe;
 
   function weiter(k: Kontext, s: StreichStand, dt: number): void {
@@ -57,6 +63,7 @@ export const streich: RegelteilFabrik = () => {
     s.stufe = 'vorbei';
     if (s.nr === FERNSEHER) ferngesehen++;
     const { spiel } = STREICHE[s.nr]!;
+    if (spiel === null) { laermt(k, DOMINOKNALL); return; }
     welt.pannen.push({ spiel, seit: welt.zeit });
     k.melde({ art: 'panne', spiel });
   }
@@ -68,6 +75,8 @@ export const streich: RegelteilFabrik = () => {
       const { welt } = k;
       if (welt.pannen.length > 0 || welt.aliens.some((a) => a.pflicht)) ruheSeit = welt.zeit;
       for (const s of welt.streiche) if (s.stufe !== 'vorbei') weiter(k, s, dt);
+      const { liegt, stehtAuf } = STREICH.domino, wieder = STREICH.ablauf[DOMINO]!.trifft + liegt + stehtAuf;
+      welt.streiche = welt.streiche.filter((s) => s.nr !== DOMINO || welt.zeit - s.seit + EPS < wieder);
       // Ist er wieder aus, ist es, als wäre nichts gewesen.
       if (!welt.pannen.some((p) => p.spiel === 'fernseher')) welt.streiche = welt.streiche.filter((s) => s.nr !== FERNSEHER || s.stufe !== 'vorbei');
     },

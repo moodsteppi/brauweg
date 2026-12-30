@@ -5,7 +5,7 @@
  *
  * Vom Alien steht hier nichts, auch nicht, wenn man es gerade sieht: Wo es ist, muss man hören und sehen.
  */
-import { memo, useEffect, useState, type ReactNode } from 'react';
+import { memo, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 
 import { AUSGAENGE, DURCHGAENGE, drinnen, HOCHPLATTEN, imKarton, imSchrank, INNEN, KAESTEN, KARTON, KARTONWAENDE, MAUER, MAUERN, MOEBEL, SCHRANK, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { BAECHE, GARTENTORE, GRUND, HINDERNISSE, tormitte, UMRISS } from '@brauweg/schuhkarton-kern/jagd/grund';
@@ -20,6 +20,7 @@ import { FARBE, SKINFARBE } from '../../farben';
 import { skinVon } from '../../skin';
 import { AUSGANGFARBEN, NETZFARBEN, ROHRFARBE } from '../modelle/formen';
 import { WerkzeugG } from './Bilder';
+import { angetippt, dingtitel, kartendinge, PLAN, TIPPNAH, type Kartending, type Zeichen } from './kartendinge';
 import type { Spielquelle, Ziel } from './lage';
 import { Zeichen as Tastenzeichen } from './Zeichen';
 
@@ -168,7 +169,6 @@ const Fund = ({ x, z, s, art, farbe }: Punkt & { s: number; art: WerkzeugArt; fa
 );
 
 /** Die Zeichen einzeln, für die Legende. */
-export type Zeichen = 'karton' | 'kasten' | 'streich' | 'ausgang' | 'tunnel' | 'rohr' | 'tor';
 export const ZEICHEN: Record<Zeichen, ReactNode> = {
   karton: <path d="M-3.6 -2.4H3.6V2.8H-3.6ZM-3.6 -0.8H3.6" fill="#cf9f63" stroke={FARBE.tinte} strokeWidth="0.9" strokeLinejoin="round" />,
   kasten: <Schluessel x={0} z={-0.6} s={1} />,
@@ -179,30 +179,47 @@ export const ZEICHEN: Record<Zeichen, ReactNode> = {
   tor: <Tuer x={0} z={0} s={1} stand="offen" />,
 };
 /** Wie die Zimmer heißen und wo dafür Platz ist, ohne dass ein Zeichen darauf liegt. */
-const ZIMMER = [['schlaf', 19, 19], ['flur', 53, 9], ['wohn', 21.5, 43.6], ['kueche', 53, 43.6]] as const;
-/** Das Haus mit einem Streifen Garten; die Zäune mit den Toren liegen weiter draußen. */
-const PLAN = { x: -6, z: -7.5, b: 80, t: 59 } as const;
-/** Ein Tor steht am Rand in seiner Richtung. */
-const amRand = (von: number, n: number, bis: number): number => Math.min(Math.max(n, von + 3.8), bis - 3.8);
+const ZIMMER = [['schlaf', 19, 19], ['flur', 53, 9], ['wohn', 13, 26.6], ['kueche', 53, 43.6]] as const;
+/** Das Zeichen zu einem Ding auf dem Plan, an seinem Ort. Die Löcher und Öffnungen selbst zeichnet schon der Plan der Wege. */
+function bildVon({ sorte, x, z }: Kartending, s: number, gross: boolean): ReactNode {
+  switch (sorte) {
+    case 'karton': return <g transform={`translate(${x} ${z}) scale(${gross ? 1.8 : 1.2})`}>{ZEICHEN.karton}</g>;
+    case 'ausgang': return <Tuer s={s} x={x} z={z} stand="frage" />;
+    case 'kasten': return <Schluessel s={s * 0.9} x={x} z={z} />;
+    case 'streich': return <Streich s={s} x={x} z={z} bereit />;
+    case 'tor': return <Tuer s={s} x={x} z={z} stand="offen" />;
+    case 'tunnel': return <circle cx={x} cy={z} r="1.5" fill={FARBE.tinte} stroke={FARBE.creme} strokeWidth="0.5" />;
+    case 'rohr': return <circle cx={x} cy={z} r="1.25" fill={FARBE.creme} stroke={ROHRFARBE} strokeWidth="0.9" />;
+  }
+}
 /**
  * Das ganze Haus vor dem Spiel, ohne eine Runde: alles, was immer am selben Ort ist, und wie die Zimmer heißen. Alles zugleich deckt sich gegenseitig zu.
- * Deshalb fehlen darin die Wege in Boden und Wänden, und mit `nur` steht eine einzige Sorte da, dafür größer.
+ * Deshalb fehlen darin die Wege in Boden und Wänden, und mit `nur` steht eine einzige Sorte da, dafür größer. Jedes Zeichen lässt sich antippen.
  */
-export function Hausplan({ nur }: { nur: Zeichen | null }): ReactNode {
-  const s = nur === null ? 0.95 : 1.25, da = (z: Zeichen): boolean => nur === null || nur === z;
+export function Hausplan({ nur, gewaehlt, onWahl }: { nur: Zeichen | null; gewaehlt: string | null; onWahl: (id: string | null) => void }): ReactNode {
+  const s = nur === null ? 0.95 : 1.25;
+  const svg = useRef<SVGSVGElement>(null), dinge = kartendinge(nur), zuTipp = (e: MouseEvent): void => {
+    // Mit Tasten, Controller oder Vorleser kommt der Druck ohne Ort: Dann gilt das Zeichen selbst.
+    const m = e.detail > 0 ? svg.current?.getScreenCTM?.() : null;
+    if (m) { onWahl(angetippt(dinge, { x: (e.clientX - m.e) / m.a, z: (e.clientY - m.f) / m.d }, gewaehlt)); return; }
+    const id = (e.target as Element).closest('[data-ding]')?.getAttribute('data-ding') ?? null;
+    onWahl(id === gewaehlt ? null : id);
+  };
   return (
-    <svg viewBox={`${PLAN.x} ${PLAN.z} ${PLAN.b} ${PLAN.t}`} aria-hidden="true" style={{ stroke: 'none' }}>
+    <svg ref={svg} viewBox={`${PLAN.x} ${PLAN.z} ${PLAN.b} ${PLAN.t}`} role="group" aria-label={t('schuhkarton.karte')} style={{ stroke: 'none' }} data-wahl={gewaehlt === null ? undefined : ''} onClick={zuTipp}>
       <rect x={UMRISS.x0} y={UMRISS.z0} width={UMRISS.x1 - UMRISS.x0} height={UMRISS.z1 - UMRISS.z0} fill={FARBE.tinte} />
       <Grundriss />
       {nur === 'tunnel' && <Tunnelplan kraeftig s={s} />}{nur === 'rohr' && <Rohrplan kraeftig s={s} />}
       <g fill={FARBE.tinte} stroke={FARBE.creme} strokeWidth="1.1" strokeLinejoin="round" paintOrder="stroke" fontSize="3.8" fontWeight="900" textAnchor="middle">
         {ZIMMER.map(([name, x, z]) => <text key={name} x={x} y={z}>{t(`schuhkarton.karte.zimmer.${name}`)}</text>)}
       </g>
-      {da('karton') && <g data-zeichen="karton" transform={`translate(${(KARTON.x0 + KARTON.x1) / 2} ${(KARTON.z0 + KARTON.z1) / 2}) scale(${nur ? 1.8 : 1.2})`}>{ZEICHEN.karton}</g>}
-      {da('ausgang') && AUSGAENGE.map(({ nr }) => <Tuer key={nr} s={s} x={DURCHGAENGE[nr]!.a.x} z={DURCHGAENGE[nr]!.a.z} stand="frage" />)}
-      {da('kasten') && KAESTEN.map((k) => <g key={k.nr} data-zeichen="kasten"><Schluessel s={s * 0.9} x={k.x} z={k.z - 1} /></g>)}
-      {da('streich') && STREICHE.map((e) => <Streich key={e.nr} s={s} x={e.x} z={e.z} bereit />)}
-      {da('tor') && GARTENTORE.map((tor) => { const { x, z } = tormitte(tor); return <g key={tor.nr} data-zeichen="tor"><Tuer s={s} x={amRand(PLAN.x, x, PLAN.x + PLAN.b)} z={amRand(PLAN.z, z, PLAN.z + PLAN.t)} stand="offen" /></g>; })}
+      {dinge.map((d) => (
+        <g key={d.id} data-ding={d.id} data-zeichen={d.sorte} data-gewaehlt={d.id === gewaehlt || undefined} role="button" tabIndex={0} aria-pressed={d.id === gewaehlt} aria-label={dingtitel(d)}
+          onKeyDown={(e) => { if (e.key !== 'Enter' && e.key !== ' ') return; e.preventDefault(); onWahl(d.id === gewaehlt ? null : d.id); }}>
+          <circle cx={d.x} cy={d.z} r={d.id === gewaehlt ? 5.4 : TIPPNAH / 2} fill={d.id === gewaehlt ? '#ffd34d' : 'transparent'} stroke={d.id === gewaehlt ? FARBE.tinte : 'none'} strokeWidth="0.9" />
+          {bildVon(d, s, nur !== null)}
+        </g>
+      ))}
     </svg>
   );
 }

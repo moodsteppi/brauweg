@@ -5,13 +5,13 @@
  * Solange das Alien repariert, sagt er nichts über die Zeit. Wie lange es noch dauert, weiß das Gerät nicht, und so zu tun, als
  * wüsste es das, brächte jemanden an einen Ausgang, wenn die Hand schon wieder da ist.
  */
-import { DURCHGAENGE, drinnen, imKarton } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DOMINO, DURCHGAENGE, drinnen, imKarton } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { kartonweg } from '@brauweg/schuhkarton-kern/jagd/karton';
 import { aliensIn, alleSchluessel, ausgangZu, istVersorgt, streicheAus, vorDurchgang, vorPanne, werkzeugFuer } from '@brauweg/schuhkarton-kern/jagd/tun';
 import { imRohr } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import { LOECHER, untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { Ausgangfarbe, DurchgangSicht, MenschId, MenschSicht, PflichtStufe, Phase, Punkt, Sicht, SpielArt, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { STOERT, WURF } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { STOERT, STREICH, WURF } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { GLASENDE } from '../sabotagefilm';
 import { pflichtFuer } from './aliens';
@@ -72,7 +72,7 @@ export interface Seit {
   bekannt: { ausgaenge: readonly DurchgangSicht['zustand'][]; drin: readonly boolean[]; werkzeuge: Partial<Record<WerkzeugArt, boolean>> };
   fund: Fund | null;
   vernagelt: number;
-  /** Seit wann man, wieder draußen, zum ersten Mal etwas sabotieren konnte. */
+  /** Seit wann man, wieder draußen, zum ersten Mal etwas kaputt machen konnte. Die Dominosteine zählen nicht: Die gehen von Anfang an, und davor steht ihr eigener Satz. */
   streichSeit: number | null;
   /** Seit wann man zum ersten Mal im Flitzer sitzt. */
   flitzerSeit: number | null;
@@ -147,7 +147,7 @@ export function merke(vorher: Seit | null, sicht: Sicht): Seit {
     bekannt: { ausgaenge: sicht.durchgaenge.map((d) => d.zustand), drin: sicht.durchgaenge.map((d) => d.drin), werkzeuge: Object.fromEntries(sicht.werkzeuge.map((w) => [w.art, w.da])) },
     fund: fund ?? alt?.fund ?? null,
     vernagelt: (alt?.vernagelt ?? 0) + (fund?.art === 'vernagelt' ? 1 : 0),
-    streichSeit: alt?.streichSeit ?? (f && !imKasten && streicheAus(sicht).some((s) => s.bereit) ? zeit : null),
+    streichSeit: alt?.streichSeit ?? (f && !imKasten && streicheAus(sicht).some((s) => s.bereit && s.nr !== DOMINO) ? zeit : null),
     flitzerSeit: alt?.flitzerSeit ?? (f?.zustand === 'faehrt' ? zeit : null),
     zuschautSeit: ich.mensch !== null && !f ? alt?.zuschautSeit ?? zeit : null,
     zuletzt: zeit,
@@ -155,7 +155,7 @@ export function merke(vorher: Seit | null, sicht: Sicht): Seit {
 }
 
 /** So lange stehen die kurzen Hinweise (Sekunden). */
-export const KURZ = { zuschauen: 9, karton: 5, insLoch: 3, kreis: 4, istWeg: 2.5, endspurt: 4, ziel: 6, panne: 4, wahl: 6, suchen: 5, gehoert: 2.5, unten: 5, garten: 4, ausbruch: 4, laut: 2.5, fund: 4, streich: 6, flitzer: 4 } as const;
+export const KURZ = { zuschauen: 9, karton: 5, insLoch: 3, kreis: 4, istWeg: 2.5, endspurt: 4, ziel: 6, panne: 4, wahl: 6, suchen: 5, gehoert: 2.5, unten: 5, garten: 4, ausbruch: 4, laut: 2.5, fund: 4, streich: 6, flitzer: 4, koeder: 4, verlaengerung: 6 } as const;
 /** Hebt oder pustet die Hand so nah etwas weg, ist es das eigene Versteck. */
 const MEIN_VERSTECK = 2.4;
 /** So viele Sekunden im Schuhkarton, dann steht da, dass es auch eine Leiter gibt. */
@@ -200,6 +200,13 @@ function kartonsatz({ zeit, durchgaenge }: Sicht, ich: MenschSicht, tat: Tat, { 
   if (kartons === 1 && frisch(zeit, kartonSeit, 2 * KURZ.karton)) return ruhig('huepfen');
   return kartonSeit !== null && LEITERSATZ.some((ab) => zeit >= kartonSeit + ab && zeit < kartonSeit + ab + KURZ.karton) ? ruhig('leiter') : null;
 }
+/** Hat er eben selbst die Dominosteine angestoßen? Erst soll er weg, und wenn es kracht, erfährt er, wozu das gut war. Ist niemand da, der es hört, sagt es auch keiner. */
+function koedersatz({ zeit, streiche, alien }: Sicht, ich: MenschSicht, stufe: PflichtStufe | null): Hinweis | null {
+  const s = streiche.find((e) => e.nr === DOMINO && e.mensch === ich.id && e.stufe !== 'setztAn'), { los, trifft } = STREICH.ablauf[DOMINO]!;
+  if (!s) return null;
+  if (zeit - s.seit < los + KURZ.koeder) return { text: 'koeder', ton: 'gross' };
+  return s.stufe === 'vorbei' && zeit - s.seit < trifft + KURZ.laut && stufe === null && !alien.pannen.some((p) => p.spiel === 'fernseher') ? { text: 'koederKracht', ton: 'wichtig' } : null;
+}
 /**
  * Neben dem Schuhkarton liegt an jeder Seite ein Loch. Wer eben wieder heraus ist, soll dorthin, bevor das Alien ihn gleich noch einmal holt; und
  * wer noch nie unten war, erfährt davon, wenn die Hand kommt.
@@ -207,25 +214,35 @@ function kartonsatz({ zeit, durchgaenge }: Sicht, ich: MenschSicht, tat: Tat, { 
 const fluchtInsLoch = ({ zeit }: Sicht, ich: MenschSicht, { stufe, kartons, rausSeit, lochSeit }: Seit): boolean =>
   !untenDrin(ich.y) && !ich.geheim?.verdeckt && stufe === null && ((kartons > 1 && frisch(zeit, rausSeit, KURZ.insLoch)) || frisch(zeit, lochSeit, KURZ.insLoch));
 
+/** So viele Sekunden vor der Verlängerung heißt es für alle im Schuhkarton noch einmal: raus da. */
+const RAUSDA = 15;
+
 export function hinweisMensch(sicht: Sicht, ich: MenschSicht | null, tat: Tat | null, seit: Seit, { echos, krach }: Gehoert = STILLE, ziel: { hinauf: boolean; weit: number } | null = null): Hinweis | null {
   if (sicht.ergebnis || sicht.uhr.phase === 'ende') return null;
   const { zeit, alien: { pannen } } = sicht, { stufe } = seit;
   // Wer raus ist, sieht erst den Film dazu (lage.ts lässt den Satz so lange weg).
   const raus = sicht.stand.some((s) => s.id === sicht.ich.mensch && s.lage === 'raus');
+  // Dreimal gefangen hat sie ihn nicht: Er muss erfahren, warum es trotzdem vorbei ist.
+  if (!ich && raus && seit.phase === 'verlaengerung' && seit.zuschautSeit !== null && seit.zuschautSeit - seit.phaseSeit < 1 && frisch(zeit, seit.phaseSeit, KURZ.zuschauen + GLASENDE)) return { text: 'nichtFrei', ton: 'wichtig' };
   if (!ich || !tat) return !frisch(zeit, seit.zuschautSeit, KURZ.zuschauen + (raus ? GLASENDE : 0)) ? null : ruhig(raus ? 'haustier' : sicht.stand.some((s) => s.lage === 'haus' || s.lage === 'karton') ? 'freiWarten' : 'frei');
   if (inDerHand(sicht, ich.id)) return { text: 'inHand', ton: 'warnung' };
   if (tat.art === 'aufstehen') return seit.geschleudert === 1 ? { text: 'aufstehen', ton: 'gross' } : null;
   // Beim zweiten Mal weiß man es, und die Zeit im Liegen reicht kaum zum Lesen.
   if (ich.zustand === 'geworfen' && seit.wuerfe === 1) return { text: 'geworfen', ton: 'warnung' };
 
+  // Gleich ist es zu spät: einmal, wenn der Endspurt beginnt, und in den letzten Sekunden noch einmal.
+  if (nochImKarton(ich) && seit.phase === 'endspurt' && sicht.uhr.verlaengerung > 0 && (frisch(zeit, seit.phaseSeit, KURZ.karton) || sicht.uhr.rest <= RAUSDA)) return { text: 'rausDa', ton: 'gross' };
   // Dort holt einen niemand; was das Alien gerade tut, zählt erst draußen wieder.
   if (nochImKarton(ich)) return tat.art === 'ziehen' ? (seit.kartons <= ERKLAERT ? ruhig('sprossen') : null) : kartonsatz(sicht, ich, tat, seit);
 
   if (aliensIn(sicht).some(({ geste, hand, flitzer }) => ((geste === 'heben' && !flitzer) || geste === 'wehen') && weit(ich, hand) < MEIN_VERSTECK)) return { text: 'aufgedeckt', ton: 'warnung' };
   if (handDroht(sicht, ich)) return { text: 'loslassen', ton: 'gross' };
+  if (seit.phase === 'verlaengerung' && frisch(zeit, seit.phaseSeit, KURZ.verlaengerung)) return { text: 'verlaengerung', ton: 'gross' };
   if (stufe === 'kommt') return { text: 'kommt', ton: 'gross' };
   if (stufe === 'geht' || (stufe === 'weg' && frisch(zeit, seit.stufeSeit, KURZ.istWeg))) return { text: 'istWeg', ton: 'gross' };
   if (echos.some((e) => e.mensch === ich.id && frisch(zeit, e.um, KURZ.gehoert) && zeit >= e.um)) return { text: 'gehoert', ton: 'warnung' };
+  const koeder = koedersatz(sicht, ich, stufe);
+  if (koeder) return koeder;
   if (stufe === null && krach.length <= ERKLAERT && frisch(zeit, krach.at(-1) ?? null, KURZ.laut)) return { text: 'laut', ton: 'warnung' };
   if (frisch(zeit, seit.kreisSeit, KURZ.kreis)) return { text: 'kreis', ton: 'warnung' };
   // Mit dem Flitzer passt niemand hinein.
@@ -250,6 +267,8 @@ export function hinweisMensch(sicht: Sicht, ich: MenschSicht | null, tat: Tat | 
   const fehlt = wasFehlt(sicht, ich);
   if (fehlt === 'schluessel') return ruhig(fehlen === 1 ? 'fehltEiner' : 'fehlen', fehlen);
   if (fehlt) return { text: 'fehltWerkzeug', ton: 'ruhig', werkzeug: fehlt };
+  // Als einzige Sabotage macht sie nichts kaputt. Wozu sie dann gut ist, sieht man ihr nicht an.
+  if (tat.art === 'domino') return ruhig('domino');
   if (ziel?.hinauf && ziel.weit <= DAVOR && seit.kletterungen < ERKLAERT && ich.zustand !== 'faehrt') return ruhig('hinauf');
   // Zum ersten Mal draußen: erst, was zu suchen ist, dann, was noch.
   if (seit.kartons === 1 && da === 0 && frisch(zeit, seit.rausSeit, KURZ.ziel)) return ruhig('sucht', noetig);
@@ -273,6 +292,7 @@ export function hinweisAlien(sicht: Sicht, seit: Seit, { echos, gescheppert, aus
   if (alien.traegt) return (sicht.menschen.find((m) => m.id === alien.traegt!.id)?.zappeln ?? 0) >= 0.5 ? { text: 'reisstSichLos', ton: 'warnung' } : ruhig('inKarton');
   if (alien.haelt) return ruhig('abstellen');
   if (alien.flitzer) return ruhig('flitzerHand');
+  if (seit.phase === 'verlaengerung' && frisch(zeit, seit.phaseSeit, KURZ.verlaengerung)) return { text: 'verlaengerungAlien', ton: 'gross' };
   if (seit.phase === 'endspurt' && frisch(zeit, seit.phaseSeit, KURZ.endspurt)) return { text: 'endspurtAlien', ton: 'wichtig' };
   if (seit.reparaturen === 1 && frisch(zeit, seit.stufeSeit, KURZ.suchen)) return { text: 'suchen', ton: 'wichtig' };
   if (seit.reparaturen === 1 && frisch(zeit, seit.stufeSeit, 2 * KURZ.suchen)) return ruhig('waende');

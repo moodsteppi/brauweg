@@ -7,7 +7,7 @@
  * Alles hier rechnet nur; Welt und Sicht passen beide darauf. Wer gar nicht drücken darf (in der Hand, schon draußen), den weisen runde.ts und
  * die Regelteile vorher ab.
  */
-import { DURCHGAENGE, KAESTEN, KARTON, KARTONMITTE, KARTONWEGE, KASTENMASS, STATIONEN, STREICHE, WERKZEUG_FUER, bisKarton, freieSicht, klemme } from './arena.js';
+import { DOMINO, DURCHGAENGE, KAESTEN, KARTON, KARTONMITTE, KARTONWEGE, KASTENMASS, STATIONEN, STREICHE, WERKZEUG_FUER, bisKarton, freieSicht, klemme } from './arena.js';
 import { imRohr } from './rohre.js';
 import { untenDrin } from './tunnel.js';
 import type { AlienSicht, AusgangArt, DurchgangSicht, FlitzerSicht, KastenZustand, Lauffigur, Panne, Punkt, Punkt3, Schluessel, Sicht, SpielArt, StreichStufe, WerkzeugArt } from './typen.js';
@@ -52,8 +52,8 @@ export const streicheAus = ({ zusatz }: Pick<Sicht, 'zusatz'>): readonly { nr: n
   return STREICHE.map(({ nr }) => ({ nr, bereit: ist(bereiteStreiche, nr), vorbei: ist(vorbeieStreiche, nr) }));
 };
 
-/** Ist eine Sabotage angefangen, aber noch nichts kaputt? So lange geht keine zweite, und von allein geht auch nichts kaputt. */
-export const streichLaeuft = ({ streiche }: { streiche: readonly { stufe: StreichStufe }[] }): boolean => streiche.some((s) => s.stufe !== 'vorbei');
+/** Ist eine Sabotage angefangen, aber noch nichts kaputt? So lange geht keine zweite, und von allein geht auch nichts kaputt. Die Dominosteine machen nichts kaputt und halten auch nichts auf. */
+export const streichLaeuft = ({ streiche }: { streiche: readonly { nr: number; stufe: StreichStufe }[] }): boolean => streiche.some((s) => s.nr !== DOMINO && s.stufe !== 'vorbei');
 
 /** Was das Alien von hier aus reparieren kann: das nächste Kaputte in Reichweite seiner Hand, ohne Mauer dazwischen. */
 export function vorPanne({ hand, pannen }: { hand: Punkt; pannen: readonly Panne[] }): SpielArt | null {

@@ -19,7 +19,7 @@ export function neueWelt(sitze: readonly Sitz[]): Welt {
   return {
     takt: 0,
     zeit: 0,
-    uhr: { phase: 'spiel', rest: RUNDE.dauer, dauer: RUNDE.dauer, frisch: false },
+    uhr: { phase: 'spiel', rest: RUNDE.dauer, dauer: RUNDE.dauer, verlaengerung: RUNDE.verlaengerung, frisch: false },
     menschen: sitze.flatMap((s): Mensch[] => (s.mensch === null ? [] : [{
       ...neueLauffigur(STARTPLAETZE[s.mensch]!),
       id: s.mensch, sitz: s.nr, ort: 'haus', tutAn: null, knack: null, faenge: 0, zappeln: 0,

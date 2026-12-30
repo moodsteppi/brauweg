@@ -21,8 +21,16 @@
 .skj-stand b { font-size: 21px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
 /* Endspurt: andere Farbe und dicker Rand, damit es auch ohne Farbe auffällt. */
 .sk .skj-ebene .skj-stand[data-endspurt], .sk .skj-ebene .skj-stand[data-endspurt]:hover { border-width: 4px; padding: 0 10px; background: var(--senf); }
+.sk .skj-ebene .skj-stand[data-verlaengerung], .sk .skj-ebene .skj-stand[data-verlaengerung]:hover { border-width: 4px; padding: 0 10px; background: var(--alarmrot); color: #fff; }
+.skj-stand[data-verlaengerung] > .skj-bild:first-child { stroke: #fff; }
+/* Der rote Rand in der Verlängerung. Wie hell und wie weit er ins Bild reicht, setzt Verlaengerungsrand.tsx. */
+.skj-rotrand { position: absolute; inset: 0; overflow: hidden; }
+.skj-rotrand > div { position: absolute; inset: 0; opacity: 0; will-change: opacity, transform; background: linear-gradient(to right, var(--alarmrot), transparent min(18%, 110px), transparent calc(100% - min(18%, 110px)), var(--alarmrot)), linear-gradient(to bottom, var(--alarmrot), transparent min(18%, 110px), transparent calc(100% - min(18%, 110px)), var(--alarmrot)); }
 .skj-leben { display: flex; gap: 2px; }
 .sk .skj-leben .skj-bild { width: 18px; height: 18px; stroke-width: 4; }
+/* Rot auf Rot sähe man nicht: In der Verlängerung ist das letzte Herz hell, und die anderen treten zurück. */
+.skj-stand[data-verlaengerung] .skj-leben > :first-child :is(path, circle) { fill: #fff; }
+.skj-stand[data-verlaengerung] .skj-leben > :not(:first-child) { opacity: 0.4; }
 .skj-andere { position: absolute; top: var(--oben); right: var(--rechts); display: grid; justify-items: end; gap: 4px; }
 .skj-andere p { display: flex; align-items: center; gap: 3px; box-sizing: border-box; min-height: 40px; padding: 0 8px; border: 2px solid var(--tinte); border-radius: 999px; background: var(--creme); }
 .skj-schluessel { display: flex; align-items: center; gap: 2px; font-size: 18px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }

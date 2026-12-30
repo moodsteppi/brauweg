@@ -117,7 +117,7 @@ export function spiele([menschen, aliens]: readonly [Menschenzahl, number], star
   let nr = 0, bisher = 0, haus: readonly Flaeche[] | null = null;
   while (!r.vorbei) {
     // Wer gerade durch einen Ausgang klettert oder im Garten ist, während die Zeit abläuft, hat noch das Nachspiel.
-    assert.ok(welt.takt < (RUNDE.dauer + GARTENWERTE.nachspiel + 1) / DT, `${menschen} gegen ${aliens}, Startwert ${startwert}: Die Runde endet nicht`);
+    assert.ok(welt.takt < (RUNDE.dauer + RUNDE.verlaengerung + GARTENWERTE.nachspiel + 1) / DT, `${menschen} gegen ${aliens}, Startwert ${startwert}: Die Runde endet nicht`);
     wild?.();
     // Damit hat die Bewegung in diesem Takt gerechnet. Stellt die Hand danach jemandem ein Tischbein in den Weg, schiebt ihn erst der nächste Takt daneben.
     const vorher = festFuer(welt);
@@ -143,7 +143,12 @@ export function spiele([menschen, aliens]: readonly [Menschenzahl, number], star
   assert.ok(welt.ergebnis, `Startwert ${startwert}: ohne Ergebnis`);
   const frei = welt.menschen.filter((f) => f.ort === 'frei').length;
   assert.equal(welt.ergebnis.sieger, frei * 2 > welt.menschen.length ? 'menschen' : frei * 2 === welt.menschen.length ? 'unentschieden' : 'alien', 'Die Mehrheit entscheidet');
-  for (const f of welt.menschen) assert.equal(f.ort === 'raus', f.faenge >= KARTONWERTE.leben, `Mensch ${f.id}: ${f.faenge} Fänge, ${f.ort}`);
+  // In der Verlängerung genügt ein Fang, und wer bei ihrem Beginn nicht frei ist, ist auch raus.
+  const verlaengert = welt.zeit >= welt.uhr.dauer;
+  for (const f of welt.menschen) {
+    if (f.faenge >= KARTONWERTE.leben) assert.equal(f.ort, 'raus', `Mensch ${f.id}: ${f.faenge} Fänge, ${f.ort}`);
+    else assert.ok(f.ort !== 'raus' || verlaengert, `Mensch ${f.id}: nach ${f.faenge} Fängen schon vor der Verlängerung raus`);
+  }
   return { ...b, sieger: welt.ergebnis.sieger!, grund: welt.ergebnis.grund, dauer: welt.zeit };
 }
 

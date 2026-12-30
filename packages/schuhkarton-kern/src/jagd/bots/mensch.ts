@@ -12,7 +12,7 @@
  * Laufen ohne `folge` gilt bis zur nächsten Aktion, auch der Sprungknopf: Wer noch einmal springen will, lässt ihn
  *   dazwischen los. Zahlen: bots/werte.ts.
  */
-import { ABLAGEN, AUSGAENGE, DURCHGAENGE, ROHRGAENGE, KAESTEN, KASTENMASS, STREICHE, flaecheUnter, freieSicht, imKarton, istFrei, versteckBei } from '../arena.js';
+import { ABLAGEN, AUSGAENGE, DOMINO, DURCHGAENGE, ROHRGAENGE, KAESTEN, KASTENMASS, STREICHE, flaecheUnter, freieSicht, imKarton, istFrei, versteckBei } from '../arena.js';
 import { wirdGefuehrt } from '../bewegung.js';
 import { gedeckt } from '../deckung.js';
 import { GARTENTORE, drinnen, tormitte } from '../grund.js';
@@ -54,6 +54,7 @@ interface Merker {
   kastenLaune: number[];
   /** Ab dann hätte er Lust auf einen Streich, wenn einer am Weg liegt. */
   streichAb: number;
+  koederAb: number;
   vorhaben: Vorhaben | null;
   weg: Wegstueck[];
   /** Dann sucht er spätestens neu, und so schnell nicht noch einmal. */
@@ -90,7 +91,7 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
   const st: MenschStaerke = MENSCHEN[staerke];
   const merker = new Map<number, Merker>(), lageFuer = lagemacher();
   const neu = (k: BotKontext): Merker => ({
-    gesehenUm: k.zeit, kennt: new Map(), laune: DURCHGAENGE.map(() => k.zufall() * VORHABEN.laune), suchlaune: ABLAGEN.map(() => k.zufall() * VORHABEN.laune), abgesucht: new Set(), kastenLaune: KAESTEN.map(() => k.zufall() * VORHABEN.laune), streichAb: k.zeit + inSpanne(VORHABEN.streich, k.zufall()) / 2, vorhaben: null, weg: [], neuUm: 0, gesuchtUm: -Infinity,
+    gesehenUm: k.zeit, kennt: new Map(), laune: DURCHGAENGE.map(() => k.zufall() * VORHABEN.laune), suchlaune: ABLAGEN.map(() => k.zufall() * VORHABEN.laune), abgesucht: new Set(), kastenLaune: KAESTEN.map(() => k.zufall() * VORHABEN.laune), streichAb: k.zeit + inSpanne(VORHABEN.streich, k.zufall()) / 2, koederAb: k.zeit + (k.zufall() * VORHABEN.koeder[0]) / 2, vorhaben: null, weg: [], neuUm: 0, gesuchtUm: -Infinity,
     uebergangSeit: null, hobAb: false, gesperrt: new Map(), gefahr: null, flucht: null, wartetBis: 0, ueberlegtBis: 0,
     steckt: { x: 0, z: 0, seit: 0, zuletzt: 0 }, springt: false, welle: null, zappelt: null, rappelt: null, versatz: { x: 0, z: 0 }, knack: neueKnackhand(), zugUm: null,
   });
@@ -217,11 +218,13 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
 
   /** Liegt eine Stelle für einen Streich in der Nähe und geht dort gerade einer? */
   function streich({ s, m, k }: Bild, karte: Karte): Vorhaben | null {
-    if (k.zeit < m.streichAb) return null;
-    let beste: Vorhaben | null = null, wert: number = VORHABEN.streichWeit;
+    // Ist niemand da, den der Köder lockt, lässt er ihn stehen.
+    const da = aliensIn(s).some((a) => a.pflicht === null);
+    let beste: Vorhaben | null = null, wert = Infinity;
     for (const { nr, bereit } of streicheAus(s)) {
-      const { x, y, z } = STREICHE[nr]!, knoten = bereit ? knotenBei(netz(), { x, y, z }, 1) : -1;
-      if (knoten < 0 || karte.dauer[knoten]! >= wert) continue;
+      const koeder = nr === DOMINO, geht = bereit && k.zeit >= (koeder ? m.koederAb : m.streichAb) && (da || !koeder);
+      const { x, y, z } = STREICHE[nr]!, knoten = geht ? knotenBei(netz(), { x, y, z }, 1) : -1;
+      if (knoten < 0 || karte.dauer[knoten]! >= Math.min(wert, koeder ? VORHABEN.koederWeit : VORHABEN.streichWeit)) continue;
       wert = karte.dauer[knoten]!;
       beste = { art: 'streich', nr, knoten, ort: { x, y, z }, seit: k.zeit };
     }
@@ -377,7 +380,7 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
     const dx = v.ort.x - ich.x, dz = v.ort.z - ich.z, l = Math.hypot(dx, dz);
     if (l > 0.3 && k.zeit - v.seit < 20) { const t = Math.min(1, Math.max(0.25, l / 0.25)); laufe(b, (dx / l) * t, (dz / l) * t, steckt(b)); return true; }
     steh(b);
-    if (v.art === 'streich') m.streichAb = k.zeit + inSpanne(VORHABEN.streich, k.zufall());
+    if (v.art === 'streich') { if (v.nr === DOMINO) m.koederAb = k.zeit + inSpanne(VORHABEN.koeder, k.zufall()); else m.streichAb = k.zeit + inSpanne(VORHABEN.streich, k.zufall()); }
     return k.handeln(sitz, { art: 'tun' }) && v.art !== 'streich';
   }
 
@@ -422,8 +425,9 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
       const karte = karteFuer(b), alt = m.vorhaben, neues = vornehmen(b, karte), gleich = alt && neues && alt.art === neues.art && alt.knoten === neues.knoten;
       if (!gleich) {
         m.versatz = { x: (k.zufall() * 2 - 1) * st.ungenau, z: (k.zufall() * 2 - 1) * st.ungenau };
-        // Ein neues Ziel sucht jeder erst einmal auf der Karte. Wer weg will, überlegt nicht.
-        m.ueberlegtBis = hell || neues?.art === 'fort' || neues?.art === 'tor' ? 0 : k.zeit + inSpanne(st.denken, k.zufall());
+        // Ein neues Ziel sucht jeder erst einmal auf der Karte. Wer weg will, überlegt nicht, und wer am selben Kästchen nur einen anderen Platz nimmt, auch nicht: Machen sich zwei
+        // die Plätze streitig, wechselt das jede Sekunde, und er käme vor lauter Überlegen nicht vom Fleck.
+        m.ueberlegtBis = hell || neues?.art === 'fort' || neues?.art === 'tor' || (alt && neues && 'nr' in alt && 'nr' in neues && alt.art === neues.art && alt.nr === neues.nr) ? 0 : k.zeit + inSpanne(st.denken, k.zufall());
       }
       m.vorhaben = neues && gleich ? { ...neues, seit: alt.seit } : neues;
       m.weg = neues ? wegNach(karte, neues.knoten) : [];

@@ -82,6 +82,17 @@ describe('Wann er läuft', () => {
     expect(f.bild({ nr: AUTO, t: 1.1 }, SPIEL, SPIEL, 1.8)).toBeNull();
     expect(f.bild({ nr: DOMINO, t: 0.1 }, SPIEL, SPIEL, 1.8)).not.toBeNull();
   });
+  it('bei den Dominosteinen gleitet sie gleich wieder zurück, ohne Schnitt, lange bevor es kracht', () => {
+    const f = new Sabotagefilm(), { los, trifft, ende } = zeiten(DOMINO);
+    expect(ende - los).toBeLessThan(1); expect(ende).toBeLessThan(trifft);
+    let alt = SPIEL;
+    for (const t of zeitpunkte(DOMINO)) {
+      const l = f.bild({ nr: DOMINO, t }, SPIEL, alt, 1.8)!.lage;
+      if (t > ende - 0.5) expect(Math.hypot(l.ort.x - alt.ort.x, l.ort.y - alt.ort.y, l.ort.z - alt.ort.z), `bei ${t.toFixed(2)}`).toBeLessThan(1);
+      alt = l;
+    }
+    expect(Math.hypot(alt.ort.x - SPIEL.ort.x, alt.ort.z - SPIEL.ort.z)).toBeLessThan(0.1);
+  });
   it('bei weniger Bewegung steht das Bild, und statt einer Fahrt wird überblendet', () => {
     const f = new Sabotagefilm(true), orte = new Set<string>();
     let blenden = 0;

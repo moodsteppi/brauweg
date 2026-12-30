@@ -259,7 +259,7 @@ describe('Eingaben', () => {
     expect(s.gesendet.map((a) => a.art)).toEqual(['zappeln', 'zappeln', 'zappeln']);
     expect([m.zappeln, m.vy, s.a.zug]).toEqual([0, 0, expect.objectContaining({ folge: 0, sitzt: false, schon: 'daneben' })]);
   });
-  it('wer drückt, sobald der Knopf grün ist, ist nach vier Malen los, und was das Gerät für einen Treffer hält, hält auch der Server dafür', () => {
+  it('wer drückt, sobald der Knopf grün ist, ist nach ein paar Malen los, und was das Gerät für einen Treffer hält, hält auch der Server dafür', () => {
     const s = gepackt(), { alien, menschen } = s.r.welt, seit = alien.traegt!.seit;
     let treffer = 0;
     for (let i = 0; i < 400 && alien.traegt; i++) {

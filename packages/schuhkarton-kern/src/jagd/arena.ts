@@ -343,7 +343,7 @@ export const STATIONEN: Readonly<Record<SpielArt, Punkt>> = {
 /**
  * Womit die Menschen selbst etwas anstellen (streich.ts), in drei verschiedenen Zimmern. Vorn ist überall, wohin es losgeht.
  *   auto    Ein Aufziehauto fährt von `z` nach Norden über die Rampe (ein Lineal auf Radiergummis) und mitten in den Lichtschalter an der Wand; dort bleibt es liegen.
- *   domino  Fünf Dominosteine in einer Reihe, jeder größer als der davor. Der letzte kracht in das Tellerregal. `z` ist die Kante, über die ein Stein kippt.
+ *   domino  Fünf Dominosteine in einer Reihe gleich neben dem Schuhkarton, jeder größer als der davor. Der letzte kracht in das Tellerregal. `z` ist die Kante, über die ein Stein kippt.
  *   laser   Die Laserpistole des Alien steht auf ihrem Griff und zielt unter dem Esstisch hindurch auf das Rohr im Spülenschrank. `x` von hinten bis zur Mündung.
  *   fernseher  Unten rechts am Gerät sitzt der Knopf. Wer ihn drücken will, muss erst auf die Bank klettern. `y` ist die Bank, `vorn` die Scheibe.
  */
@@ -357,11 +357,16 @@ export const MASCHINEN = {
   fernseher: { x: 11.8, y: 2.6, b: 8.4, h: 5.2, vorn: 43.3, knopf: { x: 15.35, y: 3.55 } },
   laser: { z: 36, von: 39.9, bis: 44.7, unten: 1.9, oben: 2.95, dick: 0.9, griff: { x: 40.95, b: 0.9, t: 0.6 }, abzug: { x: 41.85, y: 0.8 }, stuetze: { x: 43.9, b: 0.35, t: 1.1 }, muendung: { x: 44.7, y: 2.45 }, ziel: { x: 63.44, y: 2.45 } },
 } as const;
-/** Der Fernseher ist unter den Sabotagen der Sonderling: Er geht mehrmals je Runde, und ist er wieder aus, sieht alles aus wie vorher. */
-export const FERNSEHER = 3;
+/**
+ * Zwei gehen mehrmals je Runde. Die Dominosteine machen nichts kaputt (`spiel` ist null), sie krachen nur und locken das Alien dorthin; danach stehen sie von selbst
+ * wieder auf. Und der Fernseher: Ist er wieder aus, sieht alles aus wie vorher.
+ */
+export const DOMINO = 1, FERNSEHER = 3;
+/** Hier schlägt der große Dominostein auf: Von dort hört ihn das Alien. */
+export const DOMINOKNALL: Punkt = { x: MASCHINEN.domino.x, z: 24.6 };
 /** Wo man für jede steht und wohin man dabei schaut (Bogenmaß wie Lauffigur.winkel): hinter dem Schlüssel des Autos, hinter dem ersten Stein, neben dem Abzug, vor dem Knopf auf der Fernsehbank. */
-export const STREICHE: readonly (Punkt3 & { nr: number; spiel: SpielArt; winkel: number })[] = [
-  { nr: 0, spiel: 'schalter', x: MASCHINEN.auto.x, y: 0, z: 11.56, winkel: Math.PI }, { nr: 1, spiel: 'teller', x: MASCHINEN.domino.x, y: 0, z: 30.06, winkel: Math.PI },
+export const STREICHE: readonly (Punkt3 & { nr: number; spiel: SpielArt | null; winkel: number })[] = [
+  { nr: 0, spiel: 'schalter', x: MASCHINEN.auto.x, y: 0, z: 11.56, winkel: Math.PI }, { nr: DOMINO, spiel: null, x: MASCHINEN.domino.x, y: 0, z: 30.06, winkel: Math.PI },
   { nr: 2, spiel: 'rohr', x: 41.4, y: 0, z: 36.66, winkel: Math.PI / 2 },
   { nr: FERNSEHER, spiel: 'fernseher', x: MASCHINEN.fernseher.knopf.x, y: MASCHINEN.fernseher.y, z: 42.72, winkel: 0 },
 ];

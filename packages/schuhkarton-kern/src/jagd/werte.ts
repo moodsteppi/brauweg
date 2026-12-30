@@ -12,8 +12,8 @@ export const DT = 1 / TAKT;
 /** So viele Ereignisse hält der Server für Leitungen vor, die gerade Bilder auslassen. */
 export const EREIGNISSE_MERKEN = 200;
 
-/** Fünf Minuten: Wer das Haus noch nicht kennt, sucht Ausgang und Werkzeug lange. */
-export const RUNDE = { dauer: 300, endspurt: 45 } as const;
+/** Fünf Minuten: Wer das Haus noch nicht kennt, sucht Ausgang und Werkzeug lange. Danach drei Minuten Verlängerung, in denen jeder Fang der letzte ist. */
+export const RUNDE = { dauer: 300, endspurt: 45, verlaengerung: 180 } as const;
 
 /**
  * Zu mehreren knackt es sich schneller, und das Alien hat nur eine Hand: Darum wächst die Arbeit etwas stärker als die Zahl der Menschen.
@@ -507,13 +507,16 @@ export const WURF = {
 } as const;
 
 export const TRAGEN = {
-  /** Sekunden von einem Mal zum nächsten, und so lange davor sitzt ein Druck schon. Je langsamer die Hand, desto länger: Sonst kommt sie mit niemandem mehr an. */
-  takt: 1.5,
-  fenster: 0.4,
+  /**
+   * Sekunden von einem Mal zum nächsten, und so lange davor sitzt ein Druck schon. Es soll sich nach Strampeln anfühlen: lieber oft und jedes Mal ein kleines
+   * Stück als selten ein großes. Zusammen (`takt` mal `treffer`) dauert es so lange wie der Weg der Hand aus einer Ecke des Hauses bis zum Schuhkarton.
+   */
+  takt: 0.75,
+  fenster: 0.3,
   /** So oft muss er sitzen. */
-  treffer: 4,
+  treffer: 6,
   /** Gleich nach dem Takt zählt ein Druck gar nicht: Er war für den letzten gemeint und verdürbe sonst den nächsten. */
-  zuSpaet: 0.3,
+  zuSpaet: 0.25,
   /** So lange hält sie höchstens; dann ermüdet sie von allein. */
   hoechstens: 12,
 } as const;
@@ -575,14 +578,14 @@ export const PANNE = {
   langsam: 0.68,
   // spurlos, taub und faustlos brauchen keine Zahl: Dann geht es gar nicht.
 } as const;
-/** Was die Menschen selbst anstellen (streich.ts): am Riesenlaser abdrücken, Dominosteine umstoßen, das Aufziehauto loslassen, den Fernseher anmachen. */
+/** Was die Menschen selbst anstellen (streich.ts): am Riesenlaser abdrücken, das Aufziehauto loslassen, den Fernseher anmachen, Dominosteine umstoßen. */
 export const STREICH = {
   /** So nah muss man an der Stelle stehen. */
   reichweite: 1.1,
-  /** So viele gibt es in einer Runde, alle Menschen zusammen, jede Stelle nur einmal. Dazwischen liegt PANNE.ruhe. */
-  jeRunde: 3,
-  /** Der Fernseher zählt für sich: So oft geht er je Runde an. */
+  /** So oft geht der Fernseher je Runde an. Auto und Laser gehen nur einmal; dazwischen liegt jedes Mal PANNE.ruhe. */
   fernseher: 3,
+  /** Die Dominosteine gehen, sooft sie stehen: So lange liegen sie nach dem Krach, und so lange brauchen sie, bis alle wieder aufrecht sind. */
+  domino: { liegt: 22, stehtAuf: 2.2 },
   /**
    * Es knarzt, schabt oder ratscht: So lange ist man ab dem Ansetzen für die Schallwelle zu hören. Horcht das Alien in dem Moment, soll die Welle
    * einen noch finden, auch zwei Zimmer weiter.
@@ -593,10 +596,11 @@ export const STREICH = {
   /**
    * Je Stelle, in Sekunden ab dem Druck: Bis `los` ist gebunden, wer es tut; so lange kann ihn das Alien noch davon abhalten. Dann läuft es von allein, bei `trifft` ist
    * es kaputt, und bis `ende` schaut seine Kamera zu. Nach denselben Zahlen bewegt der Client alles (jagd/modelle/sabotage).
+   * Bei den Dominosteinen gehört ihm das Bild gleich wieder: Bis der große kracht, bleiben ihm sieben Sekunden, um woanders zu sein.
    */
   ablauf: [
     { los: 1.3, trifft: 3.1, ende: 4.3 },
-    { los: 0.9, trifft: 3.3, ende: 5.2 },
+    { los: 0.9, trifft: 8, ende: 1.5 },
     { los: 1.0, trifft: 2.7, ende: 4.1 },
     { los: 0.7, trifft: 1.0, ende: 2.6 },
   ] as readonly { los: number; trifft: number; ende: number }[],

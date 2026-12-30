@@ -197,6 +197,8 @@ describe('Zuordnung', () => {
 
   it('hat eine Sabotage sie ausgelöst, schweigt der Alarm bei den Menschen, denn den Einschlag hören sie im Film; das Alien hört ihn', () => {
     for (const { nr, spiel } of STREICHE) {
+      // Die Dominosteine lösen keine Panne aus.
+      if (!spiel) continue;
       const r = new Runde({ startwert: 3, sitze: [{ rolle: 'alien', name: 'A', bot: false }, { rolle: 'mensch', name: 'M', bot: false }] });
       r.schritt();
       // Der Kern selbst lässt sie zu Ende laufen und meldet die Panne.

@@ -10,6 +10,7 @@
  *   offen=1              alle Durchgänge stehen offen
  *   nurbild=1            ohne Anzeige und Eingabe, zum Ansehen des Hauses
  *   ab=<Sekunden>        so weit vorspulen
+ *   rest=<Sekunden>      so lange dauert die Spielzeit noch; −170 heißt: noch zehn Sekunden Verlängerung
  *   verzug=<ms>          Weg zum Server und zurück, je Richtung      verlust=<Prozent> davon verspätet
  * Auf `window.probe` liegen Runde, Ablauf und Szene, zum Beispiel für `probe.szene.messung`.
  */
@@ -368,7 +369,7 @@ const LAGEN: Record<string, () => (() => void) | void> = {
   },
   // Das Licht ist aus: Der Pfeil zeigt den Weg zum Schalter. Bei `davor` ist die Hand schon dort.
   station: () => { istDa(33, 40); panne('schalter'); setze(0, 26.6, 0, 28); },
-  davor: () => { const art = spielWahl() ?? STREICHE[Math.round(zahl('nr', 0))]!.spiel; istDa(STATIONEN[art].x + zahl('dx', 0), STATIONEN[art].z + zahl('dz', 0)); panne(art); setze(0, 26.6, 0, 28); },
+  davor: () => { const art = spielWahl() ?? STREICHE[Math.round(zahl('nr', 0))]!.spiel ?? 'teller'; istDa(STATIONEN[art].x + zahl('dx', 0), STATIONEN[art].z + zahl('dz', 0)); panne(art); setze(0, 26.6, 0, 28); },
   // Einer wurde behalten und sitzt im Einmachglas (`alle=1`: alle anderen auch); mit `gleich=1` erst nach zwei Sekunden, dann sieht man ihn hineinfallen. Bei `selbstraus` ist man es selbst und schaut danach zu; mit `nach=<Sekunden>` erst dann.
   raus: () => {
     const ab = welt.zeit + (wahl.get('gleich') === '1' ? 2 : 0), wen = wahl.get('alle') === '1' ? welt.menschen.slice(1) : [welt.menschen[1]!], tu = (): void => { if (welt.zeit >= ab) for (const m of wen) Object.assign(m, { ort: 'raus', faenge: 3 }); };
@@ -385,6 +386,7 @@ const LAGEN: Record<string, () => (() => void) | void> = {
 };
 if (wahl.get('offen') === '1') for (const d of welt.durchgaenge) { d.zustand = 'offen'; d.entdeckt = true; }
 const fuehren = LAGEN[lage]?.() ?? (() => undefined);
+if (wahl.has('rest')) welt.uhr.dauer = welt.zeit + zahl('rest', 45);
 
 const spaeter = (f: () => void): void => {
   const ms = verzug + (Math.random() < verlust ? verzug * 2 + 30 : 0);

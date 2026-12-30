@@ -1,5 +1,5 @@
 /**
- * Die vier Maschinen, mit denen die Menschen etwas kaputt machen, und was über ihnen schwebt: ein Pfeil, solange sie bereit sind. Das wissen nur die Menschen, also
+ * Die vier Maschinen, mit denen die Menschen etwas kaputt machen oder das Alien weglocken, und was über ihnen schwebt: ein Pfeil, solange sie bereit sind. Das wissen nur die Menschen, also
  * sieht ihn auch nur, wer einer ist. Wo gerade jedes Teil ist, rechnet ablauf.ts aus der Zeit seit dem Druck; hier wird es nur hingestellt.
  */
 import { Group, type Bone } from 'three';
@@ -57,7 +57,7 @@ function schaltkasten(h: Haus): void {
   });
 }
 
-interface Stelle { nr: number; spiel: SpielArt; maschine: Maschine; pfeil: Bone; bereit: boolean; t: number }
+interface Stelle { nr: number; spiel: SpielArt | null; maschine: Maschine; pfeil: Bone; bereit: boolean; t: number }
 
 export class Sabotagen {
   readonly gruppe = new Group();
@@ -95,7 +95,8 @@ export class Sabotagen {
   neu(): void { for (const s of this.liste) { s.t = 0; s.bereit = false; } this.kaputt = new Set(); }
   *bereiche(): Generator<readonly [Bone, Saeule]> { for (const { nr, maschine, pfeil } of this.liste) { yield* maschine.saeulen; yield [pfeil, { ...PFEILORT[nr]!, weit: 1, oben: 3 }]; } }
   /** Von oben verdeckte der Pfeil nur: Das Alien repariert an der Station. */
-  *verborgen(tief: number): Generator<Bone> { for (const s of this.liste) { if (!s.bereit || tief >= 1) yield s.pfeil; yield* s.maschine.weg?.(s.t, this.kaputt.has(s.spiel)) ?? []; } }
+  *verborgen(tief: number): Generator<Bone> { for (const s of this.liste) { if (!s.bereit || tief >= 1) yield s.pfeil; yield* s.maschine.weg?.(s.t, this.istKaputt(s)) ?? []; } }
+  private istKaputt({ spiel }: Pick<Stelle, 'spiel'>): boolean { return spiel !== null && this.kaputt.has(spiel); }
   /** Liefert, ob etwas dazukam oder wegfiel. */
   aktualisieren(dt: number, hoch = 1): boolean {
     this.uhr += dt;
@@ -107,7 +108,7 @@ export class Sabotagen {
     return true;
   }
   private stelle({ nr, spiel, maschine, pfeil, bereit, t }: Stelle): void {
-    maschine.stelle(t, this.uhr, this.kaputt.has(spiel), this.hoch);
+    maschine.stelle(t, this.uhr, this.istKaputt({ spiel }), this.hoch);
     const p = PFEILORT[nr]!;
     if (bereit) pfeil.matrix.copy(lage(p.x, p.y + 0.1 * Math.sin(this.uhr * 4), p.z, 0.5 * Math.sin(this.uhr * 1.7))); else pfeil.matrix.makeScale(0, 0, 0);
   }

@@ -7,6 +7,7 @@
  * soll Mühe machen, leise zu sein, aber es soll gehen.
  *
  * Aktionen: keine. Schreibt: Mensch.lautBis. Meldet: krach (wo und was, für die Menschen) und laerm (nur die Richtung, nur für das Alien).
+ * Kracht der große Dominostein um (streich.ts), klingt das für das Alien genauso: Es kann nicht wissen, ob dort gerade jemand ist.
  * Läuft der Fernseher (streich.ts), übertönt er das alles: Dann hört das Alien nur noch, und immer wieder, aus welcher Richtung er dröhnt.
  * Ist das Alien weg, hört es nichts. Zahlen: KRACH. Was wo liegt, steht hier und ändert sich nie; dass Dosen umgefallen sind, ist nur Bild.
  */
@@ -57,6 +58,16 @@ export function grobeRichtung(von: Punkt, nach: Punkt, wackelt: number): number 
   return ((Math.round((w * RICHTUNGEN) / (2 * Math.PI)) % RICHTUNGEN) + RICHTUNGEN) % RICHTUNGEN;
 }
 
+/** Kein Alien überhört das, außer es ist weg oder der Fernseher dröhnt. Es erfährt nur, aus welcher Richtung es kam. */
+export function laermt(k: Kontext, ort: Punkt): void {
+  const { welt } = k, uebertoent = welt.pannen.some((p) => p.spiel === 'fernseher');
+  for (const alien of welt.aliens) {
+    // Auch wenn es weg ist, wird gewürfelt: Sonst hinge der Zufall der Runde daran.
+    const richtung = grobeRichtung(alien.hand, ort, (k.zufall() * 2 - 1) * KRACH.wackelt);
+    if (!istWeg({ alien }) && !uebertoent) k.melde({ art: 'laerm', richtung }, alien.nr);
+  }
+}
+
 const machtKrach = (f: Mensch): boolean => f.ort === 'haus' && !imKarton(f) && f.gang === null && !wirdGefuehrt(f) && f.liegt <= 0;
 
 export const krach: RegelteilFabrik = () => {
@@ -64,19 +75,19 @@ export const krach: RegelteilFabrik = () => {
   const wiederUm = KRACHMACHER.map(() => 0);
   let droehntUm = 0;
   /** Dröhnt der Fernseher? Dann sagt er jedem Alien, das da ist, immer wieder grob, wo er steht. */
-  function fernseher(k: Kontext): boolean {
+  function fernseher(k: Kontext): void {
     const { welt } = k, da = STREICHE[FERNSEHER]!;
-    if (!welt.pannen.some((p) => p.spiel === 'fernseher')) { droehntUm = 0; return false; }
-    if (welt.zeit < droehntUm) return true;
+    if (!welt.pannen.some((p) => p.spiel === 'fernseher')) { droehntUm = 0; return; }
+    if (welt.zeit < droehntUm) return;
     droehntUm = welt.zeit + KRACH.fernseher.alle;
     for (const alien of welt.aliens) if (!istWeg({ alien }) && Math.hypot(alien.hand.x - da.x, alien.hand.z - da.z) > KRACH.fernseher.daneben) k.melde({ art: 'laerm', richtung: grobeRichtung(alien.hand, da, 0) }, alien.nr);
-    return true;
   }
   return {
     name: 'krach',
     start(_k: Kontext): void {},
     schritt(k: Kontext, _dt: number): void {
-      const { welt } = k, uebertoent = fernseher(k);
+      const { welt } = k;
+      fernseher(k);
       for (const f of welt.menschen) {
         if (!machtKrach(f) || f.tempo < KRACH.ruht) continue;
         const da = krachBei(f, MENSCH.radius * 0.5);
@@ -84,11 +95,7 @@ export const krach: RegelteilFabrik = () => {
         wiederUm[da.nr] = welt.zeit + KRACHARTEN[da.art].pause;
         f.lautBis = Math.max(f.lautBis, welt.zeit + KRACH.laut);
         k.melde({ art: 'krach', stelle: da.nr, mensch: f.id, x: f.x, y: f.y, z: f.z });
-        for (const alien of welt.aliens) {
-          // Auch wenn es weg ist, wird gewürfelt: Sonst hinge der Zufall der Runde daran.
-          const richtung = grobeRichtung(alien.hand, f, (k.zufall() * 2 - 1) * KRACH.wackelt);
-          if (!istWeg({ alien }) && !uebertoent) k.melde({ art: 'laerm', richtung }, alien.nr);
-        }
+        laermt(k, f);
       }
     },
     handeln: () => false,

@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { STREICH } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { GLASZEITEN, glasklaenge, KLOPFEN } from '../modelle/glaslage';
-import { AUTO, DOMINO, LASER, LASERZEITEN, MARKEN, STEINZEITEN } from '../modelle/sabotage/ablauf';
+import { AUFSTEHEN, AUTO, DOMINO, LASER, LASERZEITEN, MARKEN, stehtWieder, STEINZEITEN } from '../modelle/sabotage/ablauf';
 import { AUFNAHMEN, type Aufnahme } from './aufnahmen';
 import { KLAENGE, type Klangname } from './rezepte';
 
@@ -32,9 +32,12 @@ describe('Filmklänge', () => {
     expect(Math.abs(um(LASER, 'laser_laedt')[0]! + lang('laser_laedt') - LASERZEITEN.schuss)).toBeLessThan(0.05);
   });
   it('jeder Stein klingt, wenn er den nächsten trifft, und jeder größere lauter und tiefer', () => {
-    const steine = MARKEN[DOMINO]!.filter((m) => m.klang === 'domino_kippt');
+    const alle = MARKEN[DOMINO]!.filter((m) => m.klang === 'domino_kippt'), steine = alle.filter((m) => m.um < AUFSTEHEN), wieder = alle.filter((m) => m.um >= AUFSTEHEN);
     expect(steine.map((m) => m.um)).toEqual(STEINZEITEN.slice(1, -1));
     for (let i = 1; i < steine.length; i += 1) { expect(steine[i]!.staerke!).toBeGreaterThan(steine[i - 1]!.staerke!); expect(steine[i]!.hoehe!).toBeLessThan(steine[i - 1]!.hoehe!); }
+    // Beim Aufstehen der größte zuerst, und jeder leiser als vorhin.
+    expect(wieder.map((m) => m.um)).toEqual([4, 3, 2, 1, 0].map(stehtWieder));
+    for (const m of wieder) expect(m.staerke!).toBeLessThan(steine[0]!.staerke!);
   });
   it('der Deckel ist zu hören, solange er sich dreht, und das Klopfen verschluckt keinen Schlag', () => {
     expect(Math.abs(lang('deckel_schraubt') - (GLASZEITEN.zu - GLASZEITEN.deckelDrauf))).toBeLessThan(0.08);

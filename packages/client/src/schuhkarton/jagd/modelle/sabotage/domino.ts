@@ -1,11 +1,11 @@
-/** Fünf Dominosteine vor dem Tellerregal im Wohnzimmer, jeder größer als der davor, und die vier Teller, die am Ende herunterkommen. */
-import type { Bone } from 'three';
+/** Fünf Dominosteine vor dem Tellerregal im Wohnzimmer, jeder größer als der davor, und die vier Teller, die am Ende herunterkommen. Nach einer Weile steht alles wieder. */
+import { Matrix4, type Bone } from 'three';
 
 import { MASCHINEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 
 import { amBoden, FARBE, klemme, lage, type Anstrich, type P2 } from '../../../modelle/stil-haus';
 import { HOLZ, kasten, kreis, type Abteil } from '../formen';
-import { REGAL, regalruck, steinwinkel, TELLER, tellerlage, tellerUnten, zeiten, DOMINO } from './ablauf';
+import { AUFSTEHEN, REGAL, regalruck, steinwinkel, TELLER, tellerlage, tellerUnten, zeiten, DOMINO } from './ablauf';
 import type { Maschine } from './maschinen';
 
 const papp = (farbe: string, linie = 1.3): Anstrich => ({ farbe, muster: 'stift', linie });
@@ -42,16 +42,16 @@ export function baueDomino({ k, boden }: Abteil): Maschine {
   // Eine Kreidelinie, damit man sieht, wohin es geht.
   k.an(boden, () => k.bei(amBoden(D.x, 0.03, 26.4), () => { for (const s of [-1, 1]) k.zug(Array.from({ length: 8 }, (_, i): P2 => [s * (0.42 + 0.075 * i), -3.4 + i * 0.86]), '#fffdf4', 2.4); }));
 
-  const hinten = D.brett.z - 0.25, { trifft } = zeiten(DOMINO);
+  const gross = new Matrix4(), hinten = D.brett.z - 0.25, { trifft } = zeiten(DOMINO);
   return {
     bones: [...steine, regal, ...teller, scherben],
     saeulen: [...D.steine.map((s, i): [Bone, { x: number; z: number; weit: number; oben: number }] => [steine[i]!, { x: D.x, z: s.z - s.h * 0.2, weit: s.h * 0.6 + 0.8, oben: s.h + 0.2 }]), [regal, { x: REGAL.x, z: hinten, weit: 1.4, oben: 6.6 }], ...teller.map((b): [Bone, { x: number; z: number; weit: number; oben: number }] => [b, { x: 20.4, z: 24.6, weit: 2.9, oben: 7.6 }]), [scherben, { x: 21, z: 24.7, weit: 2, oben: 0.4 }]],
-    weg: (t) => [...teller.filter((_, i) => !tellerlage(i, t).da), ...(t < tellerUnten(0) ? [scherben] : [])],
+    weg: (t) => [...teller.filter((_, i) => !tellerlage(i, t).da), ...(t < tellerUnten(0) || t > AUFSTEHEN + 0.1 ? [scherben] : [])],
     stelle(t, _uhr, _kaputt, hoch) {
-      const w = steinwinkel(t), ruck = regalruck(t), schief = klemme((t - trifft) / 0.12);
+      const w = steinwinkel(t), ruck = regalruck(t), schief = klemme((t - trifft) / 0.12) * (1 - klemme((t - AUFSTEHEN) / 0.6));
       steine.forEach((b, i) => b.matrix.copy(lage(D.x, 0, D.steine[i]!.z, 0, -w[i]!)));
       regal.matrix.makeScale(1, hoch, 1).multiply(lage(REGAL.x, -ruck, hinten, 0, -0.1 * schief, -0.05 * schief));
-      teller.forEach((b, i) => { const l = tellerlage(i, t); if (l.da) b.matrix.makeScale(1, t > trifft ? 1 : hoch, 1).multiply(lage(l.x, l.y, l.z, 0, l.neigung, l.rolle)); });
+      teller.forEach((b, i) => { const l = tellerlage(i, t); if (l.da) b.matrix.makeScale(1, t > trifft ? 1 : hoch, 1).multiply(lage(l.x, l.y, l.z, 0, l.neigung, l.rolle)).multiply(gross.makeScale(l.gross, l.gross, l.gross)); });
     },
   };
 }

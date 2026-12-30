@@ -5,7 +5,7 @@
  * Gerechnet wird mit der Runde aus dem Kern: Was hier klappt, klappt auch im Spiel. Den anderen (die Hand oder den Menschen) führt ein festes Drehbuch. Es darf
  * die Welt dafür zurechtrücken (Pausen kürzen, jemanden hinsetzen), aber nie an den Regeln drehen. Hängen bleiben kann man nirgends: Was misslingt, beginnt von vorn.
  */
-import { ABLAGEN, AUSGAENGE, DINGE, KAESTEN, KARTON, STATIONEN, STREICHE, WERKZEUG_FUER, bisKarton, imKarton } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { ABLAGEN, AUSGAENGE, DINGE, DOMINO, DOMINOKNALL, KAESTEN, KARTON, STREICHE, WERKZEUG_FUER, bisKarton, imKarton } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import { wellenweite } from '@brauweg/schuhkarton-kern/jagd/horchen';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
@@ -20,7 +20,7 @@ export const MENSCH_AUFGABEN = ['hinaus', 'zappeln', 'verstecken', 'stillhalten'
 export const ALIEN_AUFGABEN = ['horchen', 'greifen', 'karton', 'schlagen', 'benommen', 'werfen', 'panne'] as const;
 export type Aufgabe = (typeof MENSCH_AUFGABEN)[number] | (typeof ALIEN_AUFGABEN)[number];
 /** Sätze, die eine Aufgabe zwischendurch verdrängen. */
-export type Uebungssatz = Aufgabe | 'ziehen' | 'handKommt' | 'gehoert';
+export type Uebungssatz = Aufgabe | 'ziehen' | 'handKommt' | 'gehoert' | 'weglaufen';
 
 /** Wohin der Wegpunkt zeigt, wenn ihn das Spiel nicht schon von selbst dorthin führt. */
 export interface Uebungsziel { art: 'versteck' | 'streich' | 'mensch'; ort: Punkt }
@@ -31,7 +31,7 @@ const weit = (a: Punkt, b: Punkt): number => Math.hypot(a.x - b.x, a.z - b.z);
 /** Von mehreren das nächste am Ausgang: So bleibt der Übungsplatz ein Zimmer, auch wenn im Haus etwas umzieht. */
 const amAusgang = <T extends Punkt>(orte: readonly T[]): T => orte.reduce((a, b) => (weit(b, AUSGANG.a) < weit(a, AUSGANG.a) ? b : a));
 const KASTEN = amAusgang(KAESTEN.filter((k) => k.y === 0)), ABLAGE = amAusgang(ABLAGEN.filter((a) => a.y === 0));
-const STREICH = amAusgang(STREICHE), SCHUH = DINGE.find((d) => d.art === 'schuh')!;
+const STREICH = STREICHE[DOMINO]!, SCHUH = DINGE.find((d) => d.art === 'schuh')!;
 /** Hier wartet die Hand, hier beginnt, wer eine spätere Aufgabe probt, und von hier horcht sie: weit genug weg, dass man die Welle kommen sieht. */
 const RUHE: Punkt = { x: 31, z: 26 }, FREI: Punkt = { x: 17.8, z: 35.4 }, HORCHPLATZ: Punkt = { x: 32, z: 44 };
 /** So weit neben dem Schuhkarton hält die Hand den, den sie hat. */
@@ -66,7 +66,7 @@ interface Schritt {
   /** Es geht nicht weiter, etwa weil er wieder frei ist: die Aufgabe davor noch einmal. */
   zurueck?: () => boolean;
   satz?: () => Uebungssatz;
-  ziel?: Uebungsziel;
+  ziel?: Uebungsziel | (() => Uebungsziel | null);
   ton?: Ton;
 }
 
@@ -108,7 +108,7 @@ export class Uebungsrunde {
   /** Immer dasselbe Objekt, solange sich nichts ändert. */
   get stand(): Uebungsstand {
     const schritt = this.schritte[this.n]!, aufgabe = this.aufgaben[this.n]!, { zuruf } = this;
-    const neu: Uebungsstand = { n: this.n, von: this.aufgaben.length, aufgabe, satz: zuruf?.satz ?? schritt.satz?.() ?? aufgabe, ton: zuruf ? 'warnung' : schritt.ton ?? 'ruhig', ziel: schritt.ziel ?? null, fertig: this.fertig };
+    const neu: Uebungsstand = { n: this.n, von: this.aufgaben.length, aufgabe, satz: zuruf?.satz ?? schritt.satz?.() ?? aufgabe, ton: zuruf ? 'warnung' : schritt.ton ?? 'ruhig', ziel: (typeof schritt.ziel === 'function' ? schritt.ziel() : schritt.ziel) ?? null, fertig: this.fertig };
     const alt = this.gemeldet;
     if (alt && (Object.keys(neu) as (keyof Uebungsstand)[]).every((k) => alt[k] === neu[k])) return alt;
     return (this.gemeldet = neu);
@@ -152,7 +152,7 @@ export class Uebungsrunde {
     while (a.pflicht) runde.schritt();
     a.horchPause = 0;
     welt.zeit += 100;
-    welt.uhr.dauer = welt.zeit + 10;
+    Object.assign(welt.uhr, { dauer: welt.zeit + 10, verlaengerung: 0 });
     runde.schritt();
     welt.uhr.dauer = welt.zeit + 1e5;
     for (const d of AUSGAENGE) Object.assign(welt.durchgaenge[d.nr]!, d === AUSGANG ? { zustand: 'verriegelt', farbe: FARBE, riegel: 1, entdeckt: true } : { zustand: 'zu', farbe: null, entdeckt: true });
@@ -198,14 +198,9 @@ export class Uebungsrunde {
   private fuerMensch(): Record<(typeof MENSCH_AUFGABEN)[number], Schritt> {
     const { welt, runde } = this, a = welt.alien, m = this.mensch;
     let gehalten: Punkt | null = null, welle: 'wartet' | 'laeuft' = 'wartet', ab = 0, gehoert = false;
-    /** Nach dem Streich läuft es hin und räumt auf, bis die Übung vorbei ist. */
-    const raeumtAuf = (): void => {
-      if (a.pflicht) { if (a.pflicht.stufe === 'weg') a.pflicht.seit = welt.zeit; return; }
-      const kaputt = welt.pannen[0];
-      if (!kaputt) return;
-      this.hand(STATIONEN[kaputt.spiel]);
-      runde.handeln(0, { art: 'reparieren', spiel: kaputt.spiel });
-    };
+    const amKoeder: Uebungsziel = { art: 'streich', ort: STREICH }, angestossen = (): boolean => welt.streiche.some((s) => s.nr === DOMINO && s.stufe !== 'setztAn');
+    /** Dort hat es gekracht: Bis die Übung vorbei ist, sucht es nur noch dort, hin und her. */
+    const suchtDort = (): void => this.hand({ x: DOMINOKNALL.x + 1.2 * Math.sin(welt.zeit), z: DOMINOKNALL.z + 1.5 + Math.sin(welt.zeit * 0.7) });
     return {
       // Wie im Spiel hängen dort EASY und HARD; welchen Weg man nimmt, ist gleich.
       hinaus: { satz: () => (m.gang?.zug ? 'ziehen' : 'hinaus'), fuehre: () => this.hand(RUHE), geschafft: () => !imKarton(m) && !m.gang && m.amBoden && m.y < 1 },
@@ -253,10 +248,10 @@ export class Uebungsrunde {
           return false;
         },
       },
-      streich: { ziel: { art: 'streich', ort: STREICH }, fuehre: () => this.hand(RUHE), geschafft: () => welt.pannen.length > 0 || a.pflicht !== null },
-      kasten: { fuehre: raeumtAuf, geschafft: () => welt.schluessel.da >= welt.schluessel.noetig },
-      werkzeug: { fuehre: raeumtAuf, geschafft: () => welt.werkzeuge[0]!.da },
-      ausgang: { fuehre: raeumtAuf, geschafft: () => m.ort !== 'haus' || imGarten(m) },
+      streich: { ziel: () => (angestossen() ? null : amKoeder), fuehre: () => this.hand(RUHE), satz: () => (angestossen() ? 'weglaufen' : 'streich'), geschafft: () => welt.streiche.some((s) => s.nr === DOMINO && s.stufe === 'vorbei') },
+      kasten: { fuehre: suchtDort, geschafft: () => welt.schluessel.da >= welt.schluessel.noetig },
+      werkzeug: { fuehre: suchtDort, geschafft: () => welt.werkzeuge[0]!.da },
+      ausgang: { fuehre: suchtDort, geschafft: () => m.ort !== 'haus' || imGarten(m) },
     };
   }
 

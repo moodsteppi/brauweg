@@ -1,5 +1,5 @@
 /** Die Karte gezeichnet: Was man immer darauf sehen soll, darf in keiner Lage fehlen. */
-import { AUSGAENGE, imSchrank, KARTONWAENDE, MOEBEL, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { AUSGAENGE, DOMINO, imSchrank, KARTONWAENDE, MOEBEL, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { ROHREBENE, ROHRLOECHER } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import { LOECHER, TUNNEL } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import { render } from '@testing-library/react';
@@ -52,7 +52,7 @@ describe('wo man sabotieren kann', () => {
     unmount();
     return alle;
   };
-  it('steht von Anfang an auf der Karte, auch wenn es noch nicht geht', () => { expect(blitze()).toEqual(STREICHE.map(() => 'wartet')); });
+  it('steht von Anfang an auf der Karte, auch wenn es noch nicht geht; die Dominosteine gehen sofort', () => { expect(blitze()).toEqual(STREICHE.map((_, nr) => (nr === DOMINO ? 'bereit' : 'wartet'))); });
   it('leuchtet, wo es jetzt geht, und verschwindet, wo in dieser Runde nichts mehr geht', () => {
     expect(blitze({ bereit: [false, true, true, false], vorbei: [true, false, false, true] })).toEqual(['bereit', 'bereit']);
     expect(blitze({ bereit: STREICHE.map(() => false), vorbei: STREICHE.map(() => true) })).toEqual([]);

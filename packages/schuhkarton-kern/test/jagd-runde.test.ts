@@ -7,16 +7,17 @@ import { HANDELN, Runde, TAKTFOLGE } from '../src/jagd/runde.js';
 import { istSkin, verteileSkins } from '../src/jagd/skins.js';
 import type { Aktion, KnackZug, Punkt, Sicht } from '../src/jagd/typen.js';
 import { entkommen, versetze } from '../src/jagd/welt.js';
+import { bisEnde } from '../src/jagd/uhr.js';
 import { DT, RUNDE, TAKT, lichtWeite, zahlenFuer } from '../src/jagd/werte.js';
 import { zufallAus } from '../src/zufall.js';
 import { knackzug, neueKnackhand } from '../src/jagd/bots/knacker.js';
 import { BESETZUNGEN, falscherZug, GEUEBT, knackSicht, repariere, runde, sitze, takte } from './jagd-hilfe.js';
 
-test('die Uhr: 300 Sekunden, die letzten 45 sind Endspurt, dann gewinnt das Alien', () => {
+test('die Uhr: 300 Sekunden, die letzten 45 sind Endspurt; wer dann noch im Schuhkarton sitzt, bleibt dort, und sind das alle, gewinnt das Alien', () => {
   const ende = RUNDE.dauer * TAKT, spurt = (RUNDE.dauer - RUNDE.endspurt) * TAKT;
   assert.deepEqual([ende, spurt], [6000, 5100]);
   const r = runde();
-  assert.deepEqual(r.sichtFuer(0).uhr, { phase: 'spiel', rest: 300, dauer: 300 });
+  assert.deepEqual(r.sichtFuer(0).uhr, { phase: 'spiel', rest: 300, dauer: 300, verlaengerung: 180 });
   takte(r, spurt - 1);
   assert.equal(r.welt.uhr.phase, 'spiel');
   takte(r, 1);
@@ -28,11 +29,28 @@ test('die Uhr: 300 Sekunden, die letzten 45 sind Endspurt, dann gewinnt das Alie
   assert.equal(r.welt.uhr.rest, 0.05);
   takte(r, 1);
   assert.ok(r.vorbei);
-  assert.deepEqual(r.sichtFuer(1).ergebnis, { sieger: 'alien', grund: 'zeitUm' });
-  assert.deepEqual(r.sichtFuer(1, 0).ereignisse.map((e) => [e.art, e.um]).filter(([a]) => a === 'endspurt' || a === 'ende'), [['endspurt', 255], ['ende', 300]]);
+  assert.deepEqual(r.sichtFuer(1).ergebnis, { sieger: 'alien', grund: 'dreimalGefangen' });
+  assert.deepEqual(r.sichtFuer(1, 0).ereignisse.map((e) => [e.art, e.um]).filter(([a]) => ['endspurt', 'verlaengerung', 'behalten', 'imKarton', 'ende'].includes(a as string)), [['endspurt', 255], ['verlaengerung', 300], ['behalten', 300], ['behalten', 300], ['ende', 300]]);
   takte(r, 50);
   assert.equal(r.welt.takt, ende, 'danach steht die Welt');
   assert.equal(r.handeln(1, { art: 'laufen', x: 1, z: 0, springen: false }), false);
+});
+
+test('die Verlängerung: noch 180 Sekunden, wenn jemand frei ist, dann erst ist Schluss; beide Seiten sehen dieselbe Uhr', () => {
+  const r = runde(), f = r.welt.menschen[0]!, spiel = RUNDE.dauer * TAKT, mehr = RUNDE.verlaengerung * TAKT;
+  // Das Alien rührt hier keine Hand.
+  takte(r, spiel - 1);
+  versetze(f, { x: 40, y: 0, z: 9 });
+  takte(r, 1);
+  assert.deepEqual([r.vorbei, f.ort, r.welt.uhr.phase, r.welt.uhr.frisch, r.welt.uhr.rest, bisEnde(r.welt)], [false, 'haus', 'verlaengerung', true, 180, 180]);
+  takte(r, 1);
+  assert.deepEqual([r.welt.uhr.frisch, r.welt.uhr.rest], [false, 179.95]);
+  assert.deepEqual(r.sichtFuer(0).uhr, r.sichtFuer(1).uhr);
+  takte(r, mehr - 2);
+  assert.deepEqual([r.vorbei, r.welt.uhr.phase, r.welt.uhr.rest], [false, 'verlaengerung', 0.05]);
+  takte(r, 1);
+  assert.deepEqual([r.vorbei, r.welt.takt, r.welt.ergebnis], [true, spiel + mehr, { sieger: 'alien', grund: 'zeitUm' }]);
+  assert.equal(r.sichtFuer(1, 0).ereignisse.filter((e) => e.art === 'verlaengerung').length, 1);
 });
 
 test('Besetzung: zwei bis acht Sitze, ab sechs davon zwei Aliens; je mehr Menschen es sind, desto mehr ist zu knacken', () => {
@@ -204,8 +222,8 @@ test('die Sicht anzusehen verändert nichts, und sie teilt nichts mit der Welt',
 
 // ---------------------------------------------------------------- Protokoll
 
-test('Protokoll: Fassung 1 war das Spiel mit Tag und Nacht, 2 das Bauen im Schuhkarton, 3 das Haus mit fünf Zimmern, 4 das eine offene Haus, 5 das Riesenhaus mit Pfeilen am Schloss, 6 das ohne Garten, 7 das mit der Karte statt des Wegs zur Reparatur, 10 das mit höchstens drei Menschen, 25 das mit immer nur einem Alien, 26 das ohne Flitzer; ein Gerät von damals wird abgewiesen', () => {
-  assert.equal(neu.PROTOKOLL, 27);
+test('Protokoll: Fassung 1 war das Spiel mit Tag und Nacht, 2 das Bauen im Schuhkarton, 3 das Haus mit fünf Zimmern, 4 das eine offene Haus, 5 das Riesenhaus mit Pfeilen am Schloss, 6 das ohne Garten, 7 das mit der Karte statt des Wegs zur Reparatur, 10 das mit höchstens drei Menschen, 25 das mit immer nur einem Alien, 26 das ohne Flitzer, 27 das mit Dominosteinen, die das Geschirr zerschlagen; ein Gerät von damals wird abgewiesen', () => {
+  assert.equal(neu.PROTOKOLL, 28);
   assert.ok(neu.PLAETZE.at(-1) === 8 && neu.PLAETZE_VORGABE === 4 && neu.PLAETZE.includes(neu.PLAETZE_VORGABE));
   assert.equal(neu.PFAD, '/ws/schuhkarton');
 });

@@ -17,8 +17,8 @@ describe('Wer auf welchem Platz steht', () => {
     expect(reihe('alien', ['raus', 'frei', 'haus', 'karton'], [1])).toEqual(['1:alien', '2:1', '-:0', '-:2', '-:3']);
     expect(reihe('alien', ['raus', 'raus'], [])).toEqual(['1:alien', '-:0', '-:1']);
   });
-  it('bei Gleichstand teilen sich beide Seiten den ersten Platz, und den zweiten gibt es nicht', () => {
-    expect(reihe('unentschieden', ['raus', 'frei', 'frei', 'raus'], [2, 1])).toEqual(['1:2', '1:alien', '3:1', '-:0', '-:3']);
+  it('auch bei Gleichstand gibt es jeden Platz nur einmal: oben das Alien, dahinter die Entkommenen', () => {
+    expect(reihe('unentschieden', ['raus', 'frei', 'frei', 'raus'], [2, 1])).toEqual(['1:alien', '2:2', '3:1', '-:0', '-:3']);
   });
   it('ohne Ergebnis hat niemand einen Platz', () => {
     expect(reihe(null, ['frei', 'haus'], [0])).toEqual(['-:0', '-:1', '-:alien']);

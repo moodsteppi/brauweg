@@ -105,6 +105,7 @@ export const ZUORDNUNG: Zuordnung = {
   spielZug: (e) => (e.gut ? 'spiel_gut' : 'spiel_fehler'),
   spielFertig: 'spiel_geschafft',
   endspurt: 'endspurt',
+  verlaengerung: 'verlaengerung',
   ende: (e, u) => {
     const sieger = e.ergebnis?.sieger;
     if (!sieger) return { stumm: 'Abgebrochen: Niemand hat gewonnen oder verloren.' };
@@ -118,7 +119,7 @@ const EBEN = 0.5;
 /** Was hat eine Sabotage gerade eben kaputt gemacht? */
 export function ebenSabotiert({ zeit, streiche }: { zeit?: number; streiche?: readonly Pick<StreichSicht, 'nr' | 'stufe' | 'seit'>[] }): SpielArt | null {
   if (zeit === undefined || !streiche) return null;
-  const s = streiche.find(({ nr, stufe, seit }) => stufe === 'vorbei' && zeit - seit - (STREICH.ablauf[nr]?.trifft ?? -Infinity) <= EBEN);
+  const s = streiche.find(({ nr, stufe, seit }) => stufe === 'vorbei' && STREICHE[nr]?.spiel && zeit - seit - (STREICH.ablauf[nr]?.trifft ?? -Infinity) <= EBEN);
   return (s && STREICHE[s.nr]?.spiel) ?? null;
 }
 

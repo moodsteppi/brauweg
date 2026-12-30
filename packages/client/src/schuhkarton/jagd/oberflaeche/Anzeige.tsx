@@ -34,6 +34,7 @@ import { verbindeTasten, type Tasten } from './tasten';
 import { hinweisSatz } from './texte';
 import { brauchtTakt, brauchtTempo, hatKnopf } from './tun';
 import type { Uebungsziel } from './uebungslauf';
+import { Verlaengerungsrand } from './Verlaengerungsrand';
 import { Zeichen } from './Zeichen';
 
 export interface AnzeigeProps {
@@ -138,6 +139,7 @@ export function Anzeige({ quelle, verbunden, knackt = false, tu, springen, onZie
   if (!lage) return null;
   return (
     <div className="skj-anzeige" data-rolle={lage.rolle} data-weg={alien?.weg || undefined} data-menue={menue || undefined}>
+      {lage.phase === 'verlaengerung' && <Verlaengerungsrand quelle={quelle} />}
       {jagt && <Laermbogen quelle={quelle} />}
       {jagt && <Horchpfeile quelle={quelle} stehen={gesichter} />}
       {dabei && mensch.ziel && !knackt && <Wegpunkt quelle={quelle} ziel={mensch.ziel} platz={wegpunkt} />}

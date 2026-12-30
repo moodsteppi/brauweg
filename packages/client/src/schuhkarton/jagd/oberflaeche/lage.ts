@@ -277,7 +277,8 @@ function alienLage({ alien, menschen }: Sicht, { faustPause, horchPause }: Seit,
 function menschLage(sicht: Sicht, id: MenschId, f: MenschSicht | null, gier: number, { echos }: Gehoert): MenschLage {
   const tat: Tat = f ? wasTutTun(sicht, f) : { art: 'nichts', stand: null, laeuft: false };
   return {
-    leben: KARTONWERTE.leben - (sicht.stand.find((s) => s.id === id)?.faenge ?? 0),
+    // In der Verlängerung ist jedes das letzte.
+    leben: Math.min(sicht.uhr.phase === 'verlaengerung' ? 1 : Infinity, KARTONWERTE.leben - (sicht.stand.find((s) => s.id === id)?.faenge ?? 0)),
     drin: f !== null,
     frei: f !== null && tat.art !== 'zappeln' && tat.art !== 'aufstehen' && tat.art !== 'unterwegs' && f.gang === null,
     // Unter der Erde sieht es niemanden, aber es spürt jeden: „Versteckt“ wäre dort ein falsches Versprechen.

@@ -19,7 +19,8 @@
  * Verborgenes bleibt verborgen: Gerechnet wird nur mit dem, was das Gerät in seiner gefilterten Sicht (sicht.ts) schon hat.
  */
 import type { Sicht } from './typen.js';
-import { DT, RUNDE } from './werte.js';
+import { uhrstand } from './uhr.js';
+import { DT } from './werte.js';
 
 /**
  * Eine Änderung als JSON: Zahl, Text, Wahrheitswert und null ersetzen. `[x]` ersetzt durch x (Liste oder Objekt). `{…}` ändert
@@ -74,10 +75,10 @@ function wende(alt: unknown, u: Aenderung): unknown {
 const ablaufend = (pause: number): number => Math.max(0, r3(pause - DT));
 
 function laufeWeiter(alt: Sicht): Sicht {
-  const zeit = r3(alt.zeit + DT), rest = Math.max(0, r3(alt.uhr.dauer - zeit)), phase = rest <= RUNDE.endspurt ? 'endspurt' : 'spiel';
+  const zeit = r3(alt.zeit + DT);
   const { eigen } = alt.alien;
   return {
-    ...alt, takt: alt.takt + 1, zeit, uhr: { ...alt.uhr, rest, phase }, ereignisse: [],
+    ...alt, takt: alt.takt + 1, zeit, uhr: { ...alt.uhr, ...uhrstand(alt.uhr, zeit) }, ereignisse: [],
     alien: eigen ? { ...alt.alien, eigen: { griffPause: ablaufend(eigen.griffPause), schlagPause: ablaufend(eigen.schlagPause), horchPause: ablaufend(eigen.horchPause) } } : alt.alien,
   };
 }

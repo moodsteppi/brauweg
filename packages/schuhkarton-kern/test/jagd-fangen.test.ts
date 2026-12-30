@@ -155,7 +155,7 @@ beide('Hämmern bringt nichts: Je Takt zählt nur der erste Druck, und der ist z
   const gehaemmert = inDerHand((r) => { for (let i = 0; i < 5; i++) zappeln(r, 0); });
   assert.deepEqual([gehaemmert.stand, Math.round(gehaemmert.dauer * 100) / 100], [[0], TRAGEN.hoechstens]);
   const sauber = inDerHand((r, seit) => { if (sitzt(seit)) zappeln(r, 0); }).dauer;
-  const einmal = inDerHand((r, seit) => { if (sitzt(seit) || Math.abs(seit - TRAGEN.takt * 1.5) < DT / 2) zappeln(r, 0); }).dauer;
+  const einmal = inDerHand((r, seit) => { if (sitzt(seit) || Math.abs(seit - TRAGEN.takt - TRAGEN.zuSpaet - 0.1) < DT / 2) zappeln(r, 0); }).dauer;
   assert.ok(Math.abs(einmal - sauber - TRAGEN.takt) < DT + 1e-9, `${einmal} nach ${sauber}`);
 });
 
@@ -615,10 +615,57 @@ beide('der letzte Fang und die letzte Flucht im selben Takt: unentschieden', () 
   assert.deepEqual(r.welt.ergebnis, { sieger: 'unentschieden', grund: 'geteilt' });
 });
 
+const GANZ = RUNDE.dauer + RUNDE.verlaengerung;
+/** Einen Takt vor dem Ende der Spielzeit. */
+const kurzDavor = (r: Runde): void => { takte(r, RUNDE.dauer * TAKT - 1 - r.welt.takt); assert.equal(r.welt.uhr.phase, 'endspurt'); };
+
+beide('Verlängerung: Wer bei ihrem Beginn im Schuhkarton sitzt oder in der Hand hängt, ist sofort raus, auch beim ersten Mal; wer frei ist, spielt weiter', () => {
+  const r = runde(4), [inDerHand, imKartonDrin, nieDraussen, frei] = r.welt.menschen as [Mensch, Mensch, Mensch, Mensch];
+  kurzDavor(r);
+  // Alle noch einmal zurechtgestellt: So lange steht niemand unbehelligt herum.
+  for (const f of r.welt.menschen) Object.assign(f, { faenge: 0, ort: 'haus' });
+  versetze(frei, FELD);
+  versetze(nieDraussen, IM_KARTON);
+  versetze(imKartonDrin, { ...IM_KARTON, x: IM_KARTON.x + 1 });
+  imKartonDrin.faenge = 1;
+  versetze(inDerHand, { x: 24, y: 0, z: 9 });
+  Object.assign(inDerHand, { zustand: 'zappelt' });
+  r.welt.alien.traegt = { id: inDerHand.id, seit: r.welt.zeit };
+  const noetig = r.welt.schluessel.noetig;
+  r.schritt();
+  assert.equal(r.welt.uhr.phase, 'verlaengerung');
+  assert.deepEqual(r.welt.menschen.map((f) => [f.ort, f.faenge]), [['raus', 1], ['raus', 1], ['raus', 0], ['haus', 0]]);
+  assert.equal(r.welt.alien.traegt, null);
+  assert.deepEqual(ereignisse(r, 'behalten').map((e) => e.mensch), [0, 1, 2]);
+  // Nur der aus der Hand ist ein neuer Fang.
+  assert.deepEqual(ereignisse(r, 'imKarton').filter((e) => e.um === r.welt.zeit).map((e) => e.mensch), [0]);
+  assert.ok(r.welt.schluessel.noetig <= noetig);
+  takte(r, 20);
+  assert.ok(!r.vorbei);
+  fliehe(r, frei.id);
+  bis(r, () => r.vorbei);
+  assert.deepEqual(r.welt.ergebnis, { sieger: 'alien', grund: 'geteilt' });
+});
+
+beide('Verlängerung: Der erste Fang ist der letzte, so viele Leben er auch noch hätte; loszappeln darf er sich vorher', () => {
+  const r = runde(2), f = mensch(r, 0);
+  kurzDavor(r);
+  for (const x of r.welt.menschen) versetze(x, { ...FELD, z: FELD.z + x.id });
+  takte(r, 2);
+  assert.deepEqual([r.welt.uhr.phase, f.ort, f.faenge], ['verlaengerung', 'haus', 0]);
+  packe(r, 0);
+  r.schritt();
+  assert.equal(f.ort, 'haus');
+  handNach(r, IM_KARTON.x, IM_KARTON.z);
+  r.schritt();
+  assert.deepEqual([f.ort, f.faenge, r.vorbei], ['raus', 1, false]);
+  assert.equal(ereignisse(r, 'behalten').length, 1);
+});
+
 beide('Zeit um: Wer schon im Ausgang steckt oder im Garten ist, hat noch einen Augenblick bis zum Tor, wer davor steht, nicht', () => {
   for (const [wo, rennt, sieger] of [['im Ausgang', true, 'menschen'], ['im Garten', true, 'menschen'], ['im Garten', false, 'alien'], ['davor', true, 'alien']] as const) {
     const r = runde(1), f = mensch(r, 0);
-    takte(r, RUNDE.dauer * TAKT - 2 - r.welt.takt);
+    takte(r, GANZ * TAKT - 2 - r.welt.takt);
     vorKlappe(r, 0);
     if (wo === 'im Garten') versetze(f, { ...VOR_TOR, x: VOR_TOR.x + 4 });
     if (wo === 'im Ausgang') tun(r, 0);
@@ -627,7 +674,7 @@ beide('Zeit um: Wer schon im Ausgang steckt oder im Garten ist, hat noch einen A
     if (wo === 'im Ausgang') { takte(r, sekunden(HINDURCH)); versetze(f, VOR_TOR); }
     if (rennt) laufe(r, 0, -1);
     bis(r, () => r.vorbei, sekunden(GARTENWERTE.nachspiel) + 2);
-    if (!rennt) assert.ok(Math.abs(r.welt.zeit - RUNDE.dauer - GARTENWERTE.nachspiel) < 2 * DT);
+    if (!rennt) assert.ok(Math.abs(r.welt.zeit - GANZ - GARTENWERTE.nachspiel) < 2 * DT);
     assert.deepEqual(r.welt.ergebnis, { sieger, grund: sieger === 'alien' ? 'zeitUm' : 'entkommen' }, wo);
   }
 });
@@ -638,7 +685,7 @@ beide('Zeit um: Wer noch drin ist, bleibt beim Alien, und die Mehrheit entscheid
     for (let id = 0; id < fliehen; id++) fliehe(r, id as MenschId);
     assert.ok(!r.vorbei);
     versetze(mensch(r, fliehen as MenschId), FELD);
-    takte(r, RUNDE.dauer * TAKT - r.welt.takt + 1);
+    takte(r, GANZ * TAKT - r.welt.takt + 1);
     assert.deepEqual(r.welt.ergebnis, { sieger, grund: 'zeitUm' });
   }
 });

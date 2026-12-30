@@ -70,7 +70,7 @@ export type FlitzerLage = 'steht' | 'faehrt' | 'hand' | 'rollt';
 export interface Flitzer extends Lauffigur { lage: FlitzerLage; /** Wer darin sitzt, auch in der Hand und im Flug. */ fahrer: MenschId | null }
 /**
  * `setztAn`: Er zieht, schiebt oder kurbelt noch und ist so lange gebunden; packt ihn in dieser Zeit jemand, war nichts. `laeuft`: Jetzt macht die Maschine von allein
- * weiter, er ist frei. `vorbei`: Es ist kaputt, und was davon übrig ist, bleibt bis zum Ende der Runde liegen.
+ * weiter, er ist frei. `vorbei`: Es ist kaputt, und was davon übrig ist, bleibt bis zum Ende der Runde liegen; nur die Dominosteine stehen wieder auf.
  */
 export type StreichStufe = 'setztAn' | 'laeuft' | 'vorbei';
 /** Eine Sabotage, die in dieser Runde jemand angefangen hat. `seit`: wann er ansetzte; wie weit alles danach ist, folgt allein daraus (STREICH.ablauf). */
@@ -258,13 +258,15 @@ export interface Sitz {
 
 // ---------------------------------------------------------------- Uhr
 
-export type Phase = 'spiel' | 'endspurt' | 'ende';
-/** Stellt allein runde.ts. */
+export type Phase = 'spiel' | 'endspurt' | 'verlaengerung' | 'ende';
+/** Stellt allein runde.ts, gerechnet wird in uhr.ts. */
 export interface Uhr {
   phase: Phase;
-  /** Restsekunden der ganzen Runde. */
+  /** Restsekunden der Spielzeit, danach die der Verlängerung. */
   rest: number;
+  /** So lang ist die Spielzeit, und so lang danach die Verlängerung. */
   dauer: number;
+  verlaengerung: number;
   /** Genau im ersten Takt einer Phase wahr, auch im allerersten der Runde. */
   frisch: boolean;
 }
@@ -732,6 +734,8 @@ export type EreignisInhalt =
   /** Nur für das Alien. `schnell`: Zur Belohnung kann es beim Zurückkommen sofort horchen. */
   | { art: 'spielFertig'; schnell: boolean }
   | { art: 'endspurt' }
+  /** Ab jetzt ist jeder Fang der letzte. Wer in diesem Augenblick nicht frei war, für den folgt `behalten`. */
+  | { art: 'verlaengerung' }
   | { art: 'ende'; ergebnis: Ergebnis | null };
 
 /** `alien`: Dieses war es, oder nur dieses geht es etwas an. Fehlt, solange es bloß eines gibt oder es keinem gehört. */
@@ -830,7 +834,7 @@ export interface AlienSicht {
 export interface Sicht {
   takt: number;
   zeit: number;
-  uhr: { phase: Phase; rest: number; dauer: number };
+  uhr: { phase: Phase; rest: number; dauer: number; verlaengerung: number };
   /** `figur`: die eigene Figur für die Vorhersage, ungerundet; beim Alien und nach dem Entkommen null. */
   ich: { sitz: number; rolle: Rolle; mensch: MenschId | null; ack: number; figur: Lauffigur | null; knack: KnackSicht | null };
   sitze: Sitz[];

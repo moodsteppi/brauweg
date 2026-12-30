@@ -125,6 +125,8 @@ export const VORHABEN = {
   gleichOffen: 0.6,
   /** So oft hat er Lust auf einen Streich, und weiter läuft er dafür nicht (Sekunden). */
   streich: [25, 60] as Spanne, streichWeit: 6,
+  /** Dasselbe für die Dominosteine, die das Alien nur weglocken: Da geht er nur vorbei, wenn er ohnehin danebensteht. */
+  koeder: [35, 90] as Spanne, koederWeit: 2.5,
   /** So viel näher muss ein anderes Gartentor sein, bevor er unterwegs umkehrt. */
   tortreue: 2.5,
 } as const;

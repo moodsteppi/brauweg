@@ -4,6 +4,7 @@ import type { Woerterbuch } from '../woerterbuch';
 export default {
   'schuhkarton.jagd.uhr': '{zeit} left',
   'schuhkarton.jagd.endspurt': 'Final sprint',
+  'schuhkarton.jagd.verlaengerung': 'Overtime',
   'schuhkarton.jagd.leben.eins': '1 life left',
   'schuhkarton.jagd.leben.mehr': '{n} lives left',
   'schuhkarton.jagd.richtung.vorn': 'ahead of you',
@@ -136,6 +137,9 @@ export default {
   'schuhkarton.jagd.hinweis.alleSchluessel': 'You have all the keys! Crack an exit.',
   'schuhkarton.jagd.hinweis.alleOhneWerkzeug': 'You have all the keys! Now you need a tool.',
   'schuhkarton.jagd.hinweis.alleOhneAusgang': 'You have all the keys! Now find an exit.',
+  'schuhkarton.jagd.hinweis.domino': 'Push it and run: the crash lures the alien here.',
+  'schuhkarton.jagd.hinweis.koeder': 'Run! It is about to crash here.',
+  'schuhkarton.jagd.hinweis.koederKracht': 'Boom! The alien heard that.',
   'schuhkarton.jagd.hinweis.sabotage': 'Yellow bolt on the map: you can sabotage the alien there!',
   'schuhkarton.jagd.hinweis.erkunden': 'Three exits open. Each needs the tool in its colour.',
   'schuhkarton.jagd.hinweis.gefunden': 'You found the {farbe} exit! It needs: {werkzeug}.',
@@ -147,7 +151,10 @@ export default {
   'schuhkarton.jagd.hinweis.fehltWerkzeug': 'You still need this here: {werkzeug}.',
   'schuhkarton.jagd.hinweis.suchtWerkzeug': 'Find a tool! It’s somewhere in the house.',
   'schuhkarton.jagd.hinweis.aufgedeckt': 'It’s taking your hiding place! Run!',
-  'schuhkarton.jagd.hinweis.endspurt': 'Final sprint! Get out fast!',
+  'schuhkarton.jagd.hinweis.endspurt': 'Final sprint! Soon every catch is final.',
+  'schuhkarton.jagd.hinweis.rausDa': 'Get out! Anyone still inside soon becomes a pet.',
+  'schuhkarton.jagd.hinweis.verlaengerung': 'Overtime! Get caught now and you’re a pet.',
+  'schuhkarton.jagd.hinweis.nichtFrei': 'Overtime! You weren’t free, so you’re a pet now.',
 
   // It is listening: what to do right now, in big letters
   'schuhkarton.jagd.horcht.gleich': 'It’s listening! Get ready to stop!',
@@ -210,7 +217,8 @@ export default {
   'schuhkarton.jagd.hinweis.wirf': 'Another one’s running! Throw!',
   'schuhkarton.jagd.hinweis.abstellen': 'Put it down wherever you like.',
   'schuhkarton.jagd.hinweis.flitzerHand': 'Throw the car! Or put it down.',
-  'schuhkarton.jagd.hinweis.endspurtAlien': 'Final sprint! Keep them in.',
+  'schuhkarton.jagd.hinweis.endspurtAlien': 'Final sprint! Anyone in the box soon is yours.',
+  'schuhkarton.jagd.hinweis.verlaengerungAlien': 'Overtime! Now one catch is enough.',
 
   // Anleitung
   'schuhkarton.jagd.anleitung.mensch': 'Get most of you out!',
@@ -239,8 +247,9 @@ export default {
   'schuhkarton.jagd.uebung.verstecken': 'Get out of the circle on the floor! Into the shoe!',
   'schuhkarton.jagd.uebung.stillhalten': 'It’s listening! Keep still until the wave has passed.',
   'schuhkarton.jagd.uebung.gehoert': 'It heard you! Try again.',
-  'schuhkarton.jagd.uebung.streich': 'Distract the alien: push over the domino!',
-  'schuhkarton.jagd.uebung.kasten': 'It’s tidying up! Now unlock the box.',
+  'schuhkarton.jagd.uebung.streich': 'Lure the alien away: push over the small domino!',
+  'schuhkarton.jagd.uebung.weglaufen': 'Run! The big one is about to fall.',
+  'schuhkarton.jagd.uebung.kasten': 'It’s searching over there. Now unlock the box!',
   'schuhkarton.jagd.uebung.werkzeug': 'You’ve got the key! Fetch the saw, it matches the exit’s colour.',
   'schuhkarton.jagd.uebung.ausgang': 'Use the saw on the grate, pick the lock and get out!',
   'schuhkarton.jagd.uebung.horchen': 'Someone is running around. Press “Listen”!',

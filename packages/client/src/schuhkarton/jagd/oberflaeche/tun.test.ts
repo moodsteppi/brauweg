@@ -25,14 +25,14 @@ const blick = (r: Runde, f: Mensch): { sicht: Sicht; ich: MenschSicht } => {
 const tatVon = (r: Runde, f: Mensch) => { const { sicht, ich } = blick(r, f); return wasTutTun(sicht, ich); };
 const sagt = (r: Runde, f: Mensch): TatArt => tatVon(r, f).art;
 
-const STREICHTAT: Partial<Record<SpielArt, TatArt>> = { schalter: 'auto', teller: 'domino', rohr: 'laser', fernseher: 'fernseher' };
+const STREICHTAT: readonly TatArt[] = ['auto', 'domino', 'laser', 'fernseher'];
 /** Drückt einmal und liest ab, was dabei geschehen ist, in denselben Worten wie der Knopf. */
 function druecke(r: Runde, f: Mensch): TatArt {
   const drin = (): number => r.welt.durchgaenge.filter((d) => d.drin).length, vorher = { gang: f.gang, zustand: f.zustand, unten: untenDrin(f.y), drin: drin() };
   r.handeln(f.sitz, { art: 'tun' });
   if (drin() > vorher.drin) return 'ansetzen';
   if (f.gang && f.gang !== vorher.gang) return vorher.unten && !DURCHGAENGE[f.gang.nr]!.hinaus ? 'hinauf' : DURCHGAENGE[f.gang.nr]!.art as TatArt;
-  if (f.zustand === 'sabotiert' && vorher.zustand !== 'sabotiert') return STREICHTAT[STREICHE[r.welt.streiche.at(-1)!.nr]!.spiel]!;
+  if (f.zustand === 'sabotiert' && vorher.zustand !== 'sabotiert') return STREICHTAT[r.welt.streiche.at(-1)!.nr]!;
   if (f.zustand === vorher.zustand) return 'nichts';
   if (f.zustand === 'faehrt') return 'einsteigen';
   if (vorher.zustand === 'faehrt') return 'aussteigen';
@@ -106,7 +106,7 @@ describe('Ein Druck tut, was auf dem Knopf steht', () => {
       const am = (s: Szene): void => { versetze(s.f, STREICHE[nr]!); s.welt.alien.pflicht = null; s.welt.zeit = 2 * PANNE.ruhe; };
       return [
         [tat, 'eine Sabotage', am],
-        ['nichts', `${tat}, aber das ist schon kaputt`, (s) => { am(s); s.welt.pannen.push({ spiel: STREICHE[nr]!.spiel, seit: 0 }); }],
+        ['nichts', `${tat}, aber das lief eben schon`, (s) => { am(s); const { spiel } = STREICHE[nr]!; if (spiel) s.welt.pannen.push({ spiel, seit: 0 }); else s.welt.streiche.push({ nr, stufe: 'vorbei', seit: s.welt.zeit - 9, mensch: 1 }); }],
       ];
     }),
     ['einsteigen', 'neben dem Flitzer', (s) => s.amFlitzer()],

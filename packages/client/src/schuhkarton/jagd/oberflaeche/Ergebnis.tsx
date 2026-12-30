@@ -28,8 +28,8 @@ export function auszeichnungen(zusatz: Sicht['zusatz']): { sitz: number; titel: 
 }
 
 type Lage = Sicht['stand'][number]['lage'];
-/** `mensch`: null = das Alien oder beide. `platz`: null = steht nicht in der Wertung. */
-export interface Platz { mensch: MenschId | null; platz: number | null; lage: Lage | null }
+/** `mensch`: null = das Alien oder beide; mit `alien` nur dieses (sein Sitz). `platz`: null = steht nicht in der Wertung. */
+export interface Platz { mensch: MenschId | null; platz: number | null; lage: Lage | null; alien?: number }
 
 /** Alle in der Reihenfolge, in der sie dastehen. */
 export function plaetze({ ergebnis, stand, zusatz }: Pick<Sicht, 'ergebnis' | 'stand' | 'zusatz'>): Platz[] {
@@ -37,11 +37,11 @@ export function plaetze({ ergebnis, stand, zusatz }: Pick<Sicht, 'ergebnis' | 's
   // Fehlt jemand in der Reihenfolge, kommt er dahinter: Entkommen ist er trotzdem.
   const wann = (id: MenschId): number => { const i = folge.indexOf(id); return i < 0 ? folge.length : i; };
   const frei = stand.filter((s) => s.lage === 'frei').sort((a, b) => wann(a.id) - wann(b.id)), rest = stand.filter((s) => s.lage !== 'frei');
-  // Hat das Alien gewonnen, steht es ganz oben; haben beide gleich viel geschafft, teilt es sich den ersten Platz.
-  const vorn = sieger === 'alien', gleich = sieger === 'unentschieden', alien: Platz = { mensch: null, platz: vorn || gleich ? 1 : null, lage: null };
-  const los = frei.map(({ id, lage }, i): Platz => ({ mensch: id, platz: sieger === null ? null : i + (vorn || (gleich && i > 0) ? 2 : 1), lage }));
+  // Jeden Platz gibt es nur einmal. Hat das Alien gewonnen oder genau die Hälfte behalten, steht es ganz oben.
+  const vorn = sieger === 'alien' || sieger === 'unentschieden', alien: Platz = { mensch: null, platz: vorn ? 1 : null, lage: null };
+  const los = frei.map(({ id, lage }, i): Platz => ({ mensch: id, platz: sieger === null ? null : i + (vorn ? 2 : 1), lage }));
   const drin = rest.map(({ id, lage }): Platz => ({ mensch: id, platz: null, lage }));
-  return vorn ? [alien, ...los, ...drin] : gleich ? [...los.slice(0, 1), alien, ...los.slice(1), ...drin] : [...los, ...drin, alien];
+  return vorn ? [alien, ...los, ...drin] : [...los, ...drin, alien];
 }
 
 /** So viele stehen auf dem Treppchen. */
@@ -59,20 +59,22 @@ export function Ergebnis({ sicht, gastgeber, onNochmal, onVerlassen }: {
 }): ReactNode {
   const { ergebnis: e, ich, sitze, stand } = sicht, sieger = e?.sieger ?? null;
   const gewonnen = sieger === (ich.rolle === 'alien' ? 'alien' : 'menschen');
-  const zwei = sitze.filter((s) => s.rolle === 'alien').length > 1, grund = e?.grund ?? 'abgebrochen', preise = auszeichnungen(sicht.zusatz), frei = stand.filter((s) => s.lage === 'frei').length;
+  const grund = e?.grund ?? 'abgebrochen', preise = auszeichnungen(sicht.zusatz), frei = stand.filter((s) => s.lage === 'frei').length;
   // Die Mehrheit entscheidet, also steht die Zahl da, sobald es nicht für alle gleich ausging.
   const zahl = frei > 0 && frei < stand.length ? tf('schuhkarton.jagd.ende.zahl', { frei, von: stand.length }) : '';
   const satz = sieger === 'unentschieden' ? t('schuhkarton.jagd.ende.haelfte') : grund === 'geteilt' ? zahl : [t(`schuhkarton.jagd.ende.grund.${grund}`), zahl].filter(Boolean).join(' ');
-  const alle = plaetze(sicht), oben = alle.filter((p) => p.platz !== null).slice(0, STUFEN), unten = alle.filter((p) => !oben.includes(p));
+  const alle = plaetze(sicht), oben = alle.filter((p) => p.platz !== null).slice(0, STUFEN), aliens = sitze.filter((s) => s.rolle === 'alien');
+  // Auf einer Stufe stehen zwei Aliens zusammen, daneben jedes für sich.
+  const unten = alle.filter((p) => !oben.includes(p)).flatMap((p): Platz[] => (p.mensch === null ? aliens.map((s) => ({ ...p, alien: s.nr })) : [p]));
 
-  const einer = ({ mensch, platz, lage }: Platz, i: number): ReactNode => {
-    const leute = sitze.filter((s) => (mensch === null ? s.rolle === 'alien' : s.mensch === mensch)), stufe = oben.length > i && oben[i]!.mensch === mensch ? platz : null;
+  const einer = ({ mensch, platz, lage, alien }: Platz, i: number): ReactNode => {
+    const leute = mensch === null ? aliens.filter((s) => alien === undefined || s.nr === alien) : sitze.filter((s) => s.mensch === mensch), stufe = oben.length > i && oben[i]!.mensch === mensch ? platz : null;
     return (
-      <li key={mensch ?? 'alien'} data-stufe={stufe ?? undefined} data-lage={lage ?? undefined} data-paar={leute.length > 1 || undefined} style={{ '--nr': i } as CSSProperties}>
+      <li key={mensch ?? `alien${alien ?? ''}`} data-stufe={stufe ?? undefined} data-lage={lage ?? undefined} data-paar={leute.length > 1 || undefined} style={{ '--nr': i } as CSSProperties}>
         <span className="skj-ende-buehne">
           <span className="skj-ende-figur">
             {mensch === null
-              ? leute.map((s, nr) => <AlienBild key={s.nr} nr={nr} laune={sieger === 'alien' ? 'froh' : sieger === 'menschen' ? 'traurig' : 'ruhig'} />)
+              ? leute.map((s) => <AlienBild key={s.nr} nr={aliens.indexOf(s)} laune={sieger === 'alien' ? 'froh' : sieger === 'menschen' ? 'traurig' : 'ruhig'} />)
               : <MenschBild id={skinVon(sitze, mensch)} haltung={lage === 'frei' ? 'jubelt' : 'steht'} miene={lage === 'frei' ? 'froh' : lage === 'haus' ? 'ruhig' : 'erschrocken'} />}
           </span>
           {stufe !== null && <i className="skj-stufe">{stufe}</i>}
@@ -87,12 +89,12 @@ export function Ergebnis({ sicht, gastgeber, onNochmal, onVerlassen }: {
     <div className="skj-schirm skj-ergebnis" data-sieger={sieger ?? undefined} role="dialog" aria-modal="true" aria-label={t('schuhkarton.ende')}>
       <div className="skj-ende-satz">
         {(sieger === 'menschen' || sieger === 'alien') && <small data-sieg={gewonnen || undefined}>{gewonnen ? t('schuhkarton.ende.gewonnen') : t('schuhkarton.ende.verloren')}</small>}
-        <h2>{sieger ? t(`schuhkarton.jagd.ende.${sieger === 'alien' && zwei ? 'aliens' : sieger}`) : t('schuhkarton.jagd.ende.abgebrochen')}</h2>
+        <h2>{sieger ? t(`schuhkarton.jagd.ende.${sieger === 'alien' && aliens.length > 1 ? 'aliens' : sieger}`) : t('schuhkarton.jagd.ende.abgebrochen')}</h2>
         <p>{satz}</p>
       </div>
       <div className="skj-ende-leute">
         {oben.length > 0 && <ol className="skj-podest" data-zahl={oben.length} style={{ '--zahl': oben.length } as CSSProperties}>{oben.map(einer)}</ol>}
-        {unten.length > 0 && <ul className="skj-daneben" style={{ '--zahl': unten.length + (zwei && unten.some((p) => p.mensch === null) ? 1 : 0) } as CSSProperties}>{unten.map((p) => einer(p, oben.length + alle.length))}</ul>}
+        {unten.length > 0 && <ul className="skj-daneben">{unten.map((p) => einer(p, oben.length + alle.length))}</ul>}
       </div>
       <footer>
         <button type="button" className="sk-still" data-pad-zurueck="waehlen" onClick={onVerlassen}><Symbol art="verlassen" />{t('schuhkarton.verlassen')}</button>

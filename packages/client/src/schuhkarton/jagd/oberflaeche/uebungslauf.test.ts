@@ -87,7 +87,7 @@ describe('Übung im echten Haus: Mensch', () => {
     expect(v.u.stand.fertig).toBe(true);
     expect(v.sekunden).toBeLessThan(120);
     // Man hat gesehen, wie die Hand kommt, und steckte wirklich darin.
-    expect([...v.saetze]).toEqual(expect.arrayContaining(['ziehen', 'handKommt', 'zappeln']));
+    expect([...v.saetze]).toEqual(expect.arrayContaining(['ziehen', 'handKommt', 'zappeln', 'weglaufen']));
     expect(v.u.sicht().menschen[0]?.id).toBe(0);
     expect(v.u.runde.sitze[1]!.skin).toBe(5);
   }, 60_000);
@@ -173,7 +173,7 @@ describe('Was die Übung anzeigt', () => {
   it('jede Aufgabe hat einen kurzen Satz in beiden Sprachen', () => {
     for (const sprache of ['de', 'en'] as const) {
       setzeSprachwahl(sprache);
-      for (const a of [...MENSCH_AUFGABEN, ...ALIEN_AUFGABEN, 'ziehen', 'handKommt', 'gehoert'] as const) {
+      for (const a of [...MENSCH_AUFGABEN, ...ALIEN_AUFGABEN, 'ziehen', 'handKommt', 'gehoert', 'weglaufen'] as const) {
         const satz = t(`schuhkarton.jagd.uebung.${a}`);
         expect(satz).not.toContain('schuhkarton.'); expect(satz.split(/\s+/).length, satz).toBeLessThanOrEqual(16);
       }

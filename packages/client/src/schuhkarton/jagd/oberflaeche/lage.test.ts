@@ -1,10 +1,12 @@
-import { ABLAGEN, DURCHGAENGE, GRABUNG, KAESTEN, KARTONSACHEN, KARTONWEGE, LEITER, STARTPLAETZE, STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { ABLAGEN, DOMINO, DURCHGAENGE, GRABUNG, KAESTEN, KARTONSACHEN, KARTONWEGE, LEITER, STARTPLAETZE, STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { GARTENTORE } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { ROHREBENE, ROHRLOECHER, rohrDavor, rohrDrin } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import { LOECHER, TIEFE, TUNNELNETZE } from '@brauweg/schuhkarton-kern/jagd/tunnel';
-import type { Punkt3, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { Phase, Punkt3, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { STREICH } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { describe, expect, it } from 'vitest';
 
+import { GLASENDE } from '../sabotagefilm';
 import { alleSchluessel, bildsicht, frischeSicht, ich, imGarten, insKarton, istFrei, kaputt, kenntAusgaenge, pflicht, steckt, stelle, vor, werkzeug } from '../proben/spielbilder';
 import { KURZ, LEITERSATZ, merke, STILLE, type Gehoert, type Seit } from './hinweis';
 import { lageAus, richtung, type Lage } from './lage';
@@ -85,6 +87,20 @@ describe('Der eine Hinweis', () => {
     satz(1); satz(10, (x) => stelle(x, FREI));
     expect(satz(60, geht(true))).toBe('sabotage'); expect(satz(60 + KURZ.streich)).toBeUndefined();
     satz(80, geht(false)); expect(satz(130, geht(true))).toBeUndefined();
+  });
+  it('wer die Dominosteine anstößt, soll weg, und kracht es, erfährt er, wozu das gut war; plärrt der Fernseher und das Alien hört nichts, steht nur das da', () => {
+    const { los, trifft } = STREICH.ablauf[DOMINO]!;
+    for (const [taub, soll] of [[false, 'koederKracht'], [true, 'panne.fernseher']] as const) {
+      const { satz } = verlauf('mensch'), stein = (stufe: 'laeuft' | 'vorbei') => (s: Sicht): void => { s.streiche = [{ nr: DOMINO, mensch: 0, stufe, seit: 60 }]; if (taub) kaputt(s, 'fernseher'); };
+      satz(1); satz(50);
+      expect(satz(60 + los, stein('laeuft'))).toBe('koeder');
+      expect(satz(60 + los + KURZ.koeder, stein('laeuft'))).not.toBe('koeder');
+      expect(satz(60 + trifft + 0.1, stein('vorbei'))).toBe(soll);
+      expect(satz(60 + trifft + KURZ.laut, stein('vorbei'))).not.toBe('koederKracht');
+    }
+    // Den anderen sagt es niemand: Sie haben nichts angestoßen.
+    const { satz } = verlauf('mensch'); satz(1); satz(50);
+    expect(satz(60 + los, (s) => { s.streiche = [{ nr: DOMINO, mensch: 1, stufe: 'laeuft', seit: 60 }]; })).not.toBe('koeder');
   });
   it('wieder erwischt: Der neue Weg steht noch einmal da, das Hüpfen nicht mehr, und draußen heißt es „Ab ins Loch“, bevor es einen gleich noch einmal holt', () => {
     const { satz } = verlauf('mensch', frischeSicht('mensch'));
@@ -262,6 +278,29 @@ describe('Der eine Hinweis', () => {
     const u = bildsicht('frei');
     Object.assign(u.stand.find((x) => x.id === 1)!, { lage: 'raus', faenge: 3 }); istFrei(u, 2);
     expect(lage(u).hinweis!.text).toBe('frei');
+  });
+  const phase = (name: Phase, rest: number) => (s: Sicht): void => { s.uhr = { ...s.uhr, phase: name, rest }; };
+  it('wer kurz vor der Verlängerung noch im Schuhkarton sitzt, wird zweimal gewarnt; ohne Verlängerung drängt niemand', () => {
+    const lauf = (verlaengerung: number) => { const { satz } = verlauf('mensch', frischeSicht('mensch')); satz(1); satz(200); return (rest: number) => satz(300 - rest, (s) => { phase('endspurt', rest)(s); s.uhr.verlaengerung = verlaengerung; }); };
+    const mit = lauf(180), ohne = lauf(0);
+    expect([mit(45), mit(30), mit(15), mit(1)]).toEqual(['rausDa', undefined, 'rausDa', 'rausDa']);
+    expect([ohne(45), ohne(15)]).not.toContain('rausDa');
+  });
+  it('in der Verlängerung steht für beide kurz da, was jetzt gilt, und jeder hat noch genau ein Leben', () => {
+    for (const [rolle, text] of [['mensch', 'verlaengerung'], ['alien', 'verlaengerungAlien']] as const) {
+      const { s, satz } = verlauf(rolle); satz(1); satz(290, phase('endspurt', 10));
+      expect(satz(300.1, phase('verlaengerung', 179.9)), rolle).toBe(text);
+      expect(satz(300.1 + KURZ.verlaengerung), rolle).not.toBe(text);
+      if (rolle === 'mensch') expect(lage(s).mensch!.leben).toBe(1);
+    }
+  });
+  it('wer beim Anpfiff der Verlängerung nicht frei war, liest, warum er jetzt Haustier ist; wer erst danach gefangen wird, nur, dass er es ist', () => {
+    const fort = (s: Sicht): void => { s.menschen = s.menschen.filter((m) => m.id !== s.ich.mensch); Object.assign(s.stand.find((x) => x.id === s.ich.mensch)!, { lage: 'raus', faenge: 1 }); };
+    for (const [um, soll] of [[300.1, 'nichtFrei'], [340, 'haustier']] as const) {
+      const { satz } = verlauf('mensch'); satz(1); satz(290, phase('endspurt', 10)); if (um > 301) satz(300.1, phase('verlaengerung', 179.9));
+      expect(satz(um, (s) => { phase('verlaengerung', 480 - um)(s); fort(s); })).toBe(soll);
+      expect(satz(um + KURZ.zuschauen + GLASENDE + 0.1)).toBeUndefined();
+    }
   });
   it('dem Alien sagt er beim Tragen, wohin damit; beim Reparieren gehört der Schirm dem Minispiel', () => {
     const s = bildsicht('alienTraegt');

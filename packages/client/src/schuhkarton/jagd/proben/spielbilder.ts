@@ -171,6 +171,7 @@ export const SPIELBILDER = {
   weg: mensch((s) => pflicht(s, 'geht')),
   kommt: mensch((s) => pflicht(s, 'kommt')),
   endspurt: mensch((s) => { s.zeit = 230; s.uhr = { ...s.uhr, phase: 'endspurt', rest: 40 }; }),
+  verlaengerung: mensch((s) => { s.zeit = 340; s.uhr = { ...s.uhr, phase: 'verlaengerung', rest: 140 }; }),
   /** Alles zugleich: einer im Schuhkarton, einer draußen, ein Ausgang fast geknackt, und das Alien kommt zurück. */
   voll: mensch((s) => { insKarton(s, 1); istFrei(s, 2); riegel(s, 'klappe', 2, 0.7); kaputt(s, 'kabel', 'socken'); pflicht(s, 'kommt'); }),
 

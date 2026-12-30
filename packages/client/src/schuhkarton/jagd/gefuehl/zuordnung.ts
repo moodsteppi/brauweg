@@ -116,6 +116,7 @@ export const ZUORDNUNG: Tafel = {
 
   // -------------------------------------------------------- Die Uhr
   endspurt: g(3, dumpf(50, 0.7, 80), dumpf(50, 0.7)),
+  verlaengerung: g(3, dumpf(90, 0.8, 70), dumpf(90, 0.8, 70), dumpf(180, 1)),
   ende: (e, u) => {
     const sieger = e.ergebnis?.sieger;
     if (!sieger) return { stumm: 'Abgebrochen: Niemand hat gewonnen oder verloren.' };
