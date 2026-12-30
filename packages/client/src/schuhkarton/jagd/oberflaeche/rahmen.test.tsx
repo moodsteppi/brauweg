@@ -21,7 +21,7 @@ afterEach(() => { cleanup(); vi.useRealTimers(); });
 describe('Anleitung', () => {
   it.each([['mensch', 'de'], ['mensch', 'en'], ['alien', 'de'], ['alien', 'en']] as const)('%s auf %s: drei Bildfolgen zu vier Bildern, je ein Titel und ein kurzer Satz', (rolle, sprache) => {
     setzeSprachwahl(sprache);
-    render(<Anleitung rolle={rolle} danachSpiel={false} onFertig={() => undefined} />);
+    render(<Anleitung rolle={rolle} onFertig={() => undefined} />);
     const bilder = screen.getAllByRole('listitem');
     expect(bilder).toHaveLength(3);
     for (const b of bilder) {
@@ -34,7 +34,7 @@ describe('Anleitung', () => {
       expect(satz).not.toContain('schuhkarton.'); expect(satz.split(/\s+/).length, satz).toBeLessThanOrEqual(12);
     }
     // Zuletzt, worauf es ankommt: der Weg hinaus, für das Alien der Weg durch die Mauern davor.
-    expect(bilder.at(-1)!.textContent).toMatch(rolle === 'mensch' ? /Ausgang.*Gartentor|exit.*gate/i : /Mauern.*Tor|wall.*gate/i);
+    expect(bilder.at(-1)!.textContent).toMatch(rolle === 'mensch' ? /Sabotage.*Ausgang.*Gartentor|Sabotage.*exit.*gate/i : /Mauern.*Tor|wall.*gate/i);
   });
   it('ohne Bewegung liegen alle vier Bilder einer Folge nebeneinander', () => {
     const css = readFileSync(resolve('src/schuhkarton/jagd/oberflaeche/rahmen.css'), 'utf8'), ruhig = css.slice(css.indexOf('prefers-reduced-motion'));
@@ -43,7 +43,7 @@ describe('Anleitung', () => {
   });
   it('wechselt die Rolle, Escape schließt, „Kurz üben“ öffnet die Übung dieser Rolle', () => {
     const fertig = vi.fn();
-    render(<Anleitung rolle="mensch" danachSpiel={false} onFertig={fertig} />);
+    render(<Anleitung rolle="mensch" onFertig={fertig} />);
     fireEvent.click(screen.getByRole('radio', { name: 'Alien' }));
     screen.getByText('Fang die Mehrheit!');
     fireEvent.keyDown(window, { key: 'Escape' });
@@ -104,7 +104,7 @@ describe('Steuerung in Anleitung und Übung', () => {
   const finger = (art: string, clientX: number, clientY: number): void => { fireEvent(document.querySelector('.skj-buehne')!, new PointerEvent(art, { bubbles: true, cancelable: true, pointerId: 1, pointerType: 'touch', clientX, clientY })); };
 
   it('die Anleitung stellt immer die Rolle um, die man gerade liest', () => {
-    render(<Anleitung rolle="mensch" danachSpiel={false} onFertig={() => undefined} />);
+    render(<Anleitung rolle="mensch" onFertig={() => undefined} />);
     const an = (): string => screen.getByRole('radiogroup', { name: 'Steuerung' }).querySelector('[aria-checked="true"]')!.textContent!;
     expect(an()).toBe('Stick');
     fireEvent.click(screen.getByRole('radio', { name: 'Alien' })); expect(an()).toBe('Finger');
@@ -218,10 +218,16 @@ describe('Lesbar und zu treffen', () => {
     ['#2d2a32', 'var(--senf)'], ['#2d2a32', 'var(--creme)'], ['#2d2a32', 'var(--papier)'], ['#2d2a32', 'var(--blattgruen)'], ['#2d2a32', '#e3d6b8'],
     ['#8f3526', 'var(--papier)'], ['#3a6322', 'var(--papier)'], ['var(--pflaume)', 'var(--creme)'],
   ])('%s auf %s', (schrift, flaeche) => expect(kontrast(schrift, flaeche)).toBeGreaterThanOrEqual(4.5));
+  it('die Steuerung sieht klein aus und ist trotzdem 56 px hoch zu treffen', () => {
+    const hoch = Number(/\.sk \.skj-steuer \.skj-wahl button \{[^}]*min-height: (\d+)px/.exec(jagd)![1]), dazu = Number(/\.skj-steuer \.skj-wahl button::after \{[^}]*inset: -(\d+)px 0/.exec(jagd)![1]);
+    expect(hoch).toBeLessThanOrEqual(40); expect(hoch + 2 * dazu).toBeGreaterThanOrEqual(56);
+  });
   it('kein Knopf wird irgendwo kleiner als 56 px gemacht', () => {
     for (const [, wo, was] of jagd.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
       if (!/button|skj-(?:klein|gross|tun|springen|schlag|uebersicht)\b(?!.*(?:svg|\.skj-bild| b| i| small|::))/.test(wo!)) continue;
       if (/button[^,]* \S/.test(wo!.trim())) continue;
+      // Der Schalter für die Steuerung ist mit Absicht klein gemalt; treffen kann man ihn auch darüber und darunter.
+      if (wo!.includes('.skj-steuer .skj-wahl button')) continue;
       for (const [, px] of was!.matchAll(/(?:^|;|\s)(?:min-)?(?:height|width):\s*(\d+)px/g)) expect(Number(px), wo!.trim()).toBeGreaterThanOrEqual(56);
     }
   });

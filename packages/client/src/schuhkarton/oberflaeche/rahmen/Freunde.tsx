@@ -11,6 +11,7 @@ import { ApiError, gruppeApi, type GruppenFreund } from '../../../api';
 import { t } from '../../../i18n';
 import { tf } from '../../../i18n/einsetzen';
 import { qrMatrix, qrPfad } from '../../../minispiele/partykiste/qr';
+import { Symbol } from './Symbole';
 import { raumLink, teileRaum } from './teilen';
 
 const TAKT_MS = 10_000;
@@ -54,7 +55,7 @@ export function Freunde({ lobby, onZu }: { lobby: Lobby; onZu: () => void }): Re
       <div className="sk-freunde" role="dialog" aria-modal="true" aria-label={t('schuhkarton.freunde')}>
         <header>
           <h2>{t('schuhkarton.freunde')}</h2>
-          <button ref={zu} type="button" className="sk-still" onClick={onZu}>{t('schuhkarton.schliessen')}</button>
+          <button ref={zu} type="button" className="sk-still" onClick={onZu}><Symbol art="zu" />{t('schuhkarton.schliessen')}</button>
         </header>
         <div className="sk-freunde-liste">
           {fehler && !freunde ? <p>{fehler === 'gast' ? t('schuhkarton.freunde.gast') : t('schuhkarton.freunde.fehler')}</p>
@@ -65,7 +66,7 @@ export function Freunde({ lobby, onZu }: { lobby: Lobby; onZu: () => void }): Re
                     {liste.map((f) => (
                       <li key={f.id} data-online={f.online || undefined}>
                         <span><b>{f.name}</b><small>{f.online ? t('schuhkarton.freunde.online') : t('schuhkarton.freunde.offline')}</small></span>
-                        <button type="button" aria-label={tf('schuhkarton.freunde.einladenWen', { name: f.name })} onClick={() => void lade(f)}>{t('schuhkarton.freunde.einladen')}</button>
+                        <button type="button" aria-label={tf('schuhkarton.freunde.einladenWen', { name: f.name })} onClick={() => void lade(f)}><Symbol art="teilen" />{t('schuhkarton.freunde.einladen')}</button>
                       </li>
                     ))}
                   </ul>

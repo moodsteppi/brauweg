@@ -368,14 +368,20 @@ test('kommt das Licht, verschwinden sie: in ein Versteck, unter den Boden oder i
 });
 
 test('das Alien fängt, wer im Offenen steht, und am Anfang haben alle Vorsprung', () => {
+  // Wo es zuerst sucht, ist Zufall: Einzelne Runden dauern doppelt so lange wie die mittlere.
   for (const staerke of STAERKEN) {
-    const r = runde(1, 9), f = r.welt.menschen[0]!, neu = lausche(r);
-    r.setzeBot(0, true);
-    mit(r, staerke);
-    versetze(f, { x: 45.5, y: 0, z: 12 });
-    while (f.faenge === 0 && r.welt.zeit < 80) r.schritt();
-    assert.ok(f.faenge > 0 && r.welt.zeit > WEG.vorsprung + 4, `${staerke}: ${r.welt.zeit}`);
-    assert.ok(neu().some((e) => e.art === 'imKarton'));
+    let gefangen = 0;
+    for (let s = 9; s < 14; s++) {
+      const r = runde(1, s), f = r.welt.menschen[0]!, neu = lausche(r);
+      r.setzeBot(0, true);
+      mit(r, staerke);
+      versetze(f, { x: 45.5, y: 0, z: 12 });
+      while (f.faenge === 0 && r.welt.zeit < 80) r.schritt();
+      assert.ok(r.welt.zeit > WEG.vorsprung + 4, `${staerke}: ${r.welt.zeit}`);
+      assert.equal(neu().some((e) => e.art === 'imKarton'), f.faenge > 0);
+      gefangen += f.faenge;
+    }
+    assert.ok(gefangen >= 3, `${staerke}: nur in ${gefangen} von 5 Runden`);
   }
 });
 

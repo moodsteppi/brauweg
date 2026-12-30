@@ -7,7 +7,7 @@
  */
 import { memo, useEffect, useState, type ReactNode } from 'react';
 
-import { AUSGAENGE, DURCHGAENGE, drinnen, HOCHPLATTEN, imKarton, INNEN, KAESTEN, KARTONWAENDE, MAUER, MAUERN, MOEBEL, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { AUSGAENGE, DURCHGAENGE, drinnen, HOCHPLATTEN, imKarton, INNEN, KAESTEN, KARTON, KARTONWAENDE, MAUER, MAUERN, MOEBEL, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { BAECHE, GARTENTORE, GRUND, HINDERNISSE, tormitte, UMRISS } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { alleSchluessel, istVersorgt, streicheAus } from '@brauweg/schuhkarton-kern/jagd/tun';
 import { LOECHER, TUNNEL, untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
@@ -132,6 +132,35 @@ const Tuer = ({ x, z, s, stand, farbe = null }: Punkt & { s: number; farbe?: Aus
 const Fund = ({ x, z, s, art, farbe }: Punkt & { s: number; art: WerkzeugArt; farbe: Ausgangfarbe }): ReactNode => (
   <g transform={`translate(${x} ${z}) scale(${s})`} data-werkzeug={art}><circle r="3.3" fill={AUSGANGFARBEN[farbe]} stroke={FARBE.tinte} strokeWidth="0.8" /><circle r="2.1" fill={FARBE.creme} stroke="none" /><WerkzeugG x={0} y={0} s={0.082} art={art} /></g>
 );
+
+/** Die Zeichen einzeln, für die Legende. */
+export type Zeichen = 'karton' | 'kasten' | 'streich' | 'ausgang' | 'tunnel' | 'tor';
+export const ZEICHEN: Record<Zeichen, ReactNode> = {
+  karton: <path d="M-3.6 -2.4H3.6V2.8H-3.6ZM-3.6 -0.8H3.6" fill="#cf9f63" stroke={FARBE.tinte} strokeWidth="0.9" strokeLinejoin="round" />,
+  kasten: <Schluessel x={0} z={-0.6} s={1} />,
+  streich: <Streich x={0} z={0} s={1} bereit />,
+  ausgang: <Tuer x={0} z={0} s={1.2} stand="frage" />,
+  tunnel: <circle r="3" fill={FARBE.tinte} stroke={NETZFARBEN[0]} strokeWidth="1.8" />,
+  tor: <Tuer x={0} z={0} s={1} stand="offen" />,
+};
+const ZIMMER = [['schlaf', 0, 0], ['flur', 1, 0], ['wohn', 0, 1], ['kueche', 1, 1]] as const;
+/** Das ganze Haus mit Garten vor dem Spiel, ohne eine Runde: Alles, was immer am selben Ort ist, und wie die Zimmer heißen. */
+export function Hausplan(): ReactNode {
+  const s = 0.95;
+  return (
+    <svg className="skj-hausplan" viewBox={KARTE_WEIT} aria-hidden="true" style={{ stroke: 'none' }}>
+      <Gartenplan /><Grundriss /><Tunnelplan kraeftig s={s} />
+      {AUSGAENGE.map(({ nr }) => <Tuer key={nr} s={s} x={DURCHGAENGE[nr]!.a.x} z={DURCHGAENGE[nr]!.a.z} stand="frage" />)}
+      {KAESTEN.map((k) => <Schluessel key={k.nr} s={s} x={k.x} z={k.z} />)}
+      {STREICHE.map((e) => <Streich key={e.nr} s={s} x={e.x} z={e.z} bereit />)}
+      {GARTENTORE.map((tor) => { const { x, z } = tormitte(tor); return <Tuer key={`tor${tor.nr}`} s={s} x={x} z={z} stand="offen" />; })}
+      <g transform={`translate(${(KARTON.x0 + KARTON.x1) / 2} ${(KARTON.z0 + KARTON.z1) / 2}) scale(1.5)`}>{ZEICHEN.karton}</g>
+      <g fill={FARBE.tinte} stroke={FARBE.creme} strokeWidth="1.3" strokeLinejoin="round" paintOrder="stroke" fontSize="3.8" fontWeight="900" textAnchor="middle">
+        {ZIMMER.map(([name, x, z]) => <text key={name} x={((x ? MAUER.x : INNEN.x0) + (x ? INNEN.x1 : MAUER.x)) / 2} y={z ? INNEN.z1 - 4 : INNEN.z0 + 6}>{t(`schuhkarton.karte.zimmer.${name}`)}</text>)}
+      </g>
+    </svg>
+  );
+}
 
 /** Nur das Haus, oder mit dem Garten ringsum. Beide gleich geformt, sonst spränge die Karte in der Höhe. */
 const KARTE_HAUS = '-3 -3 74 53', KARTE_WEIT = '-17.5 -21 103 73.8';

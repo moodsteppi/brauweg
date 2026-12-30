@@ -4,14 +4,15 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type Re
 import { GRUPPE_MUSTER, NAME_LAENGE, PLAETZE_VORGABE } from '@brauweg/schuhkarton-kern/jagd/protokoll';
 import type { Aktion, Rolle } from '@brauweg/schuhkarton-kern/jagd/typen';
 
-import { api, ApiError } from '../api';
+import { api } from '../api';
 import { t } from '../i18n';
 import { apiBase } from '../laufzeit';
 import { imUmfang } from '../umfang';
 import { ersteGuete } from './guete';
 import { bereiteVor } from './jagd/modelle/vorrat';
-import { Anleitung, anleitungGesehen, merkeAnleitung } from './jagd/oberflaeche/Anleitung';
+import { Anleitung, anleitungAus } from './jagd/oberflaeche/Anleitung';
 import { Ergebnis } from './jagd/oberflaeche/Ergebnis';
+import { Kartenschau } from './jagd/oberflaeche/Kartenschau';
 import { Spielflaeche } from './jagd/Spielflaeche';
 import { ladeZugang, Netz } from './netz';
 import { Eingang, saubererCode } from './oberflaeche/rahmen/Eingang';
@@ -42,6 +43,7 @@ function setzeAdresse(code: string | null): void {
 export default function Schuhkarton(): ReactNode {
   const [netz] = useState(() => new Netz());
   const stand = useSyncExternalStore(netz.abonnieren, netz.holeStand);
+  /** Aus dem Konto, sonst „Gast“; null, bis die Antwort da ist. Hier im Spiel wählt man keinen eigenen. */
   const [name, setName] = useState<string | null>(null);
   const [gesperrt, setGesperrt] = useState(false);
   const [code, setCode] = useState(codeAusAdresse);
@@ -55,9 +57,9 @@ export default function Schuhkarton(): ReactNode {
   useEffect(() => {
     let da = true;
     void api.me().then(
-      (ich) => { if (!da) return; setName((n) => n ?? ich.displayName.slice(0, NAME_LAENGE)); setGesperrt(!imUmfang('schuhkarton')); },
+      (ich) => { if (!da) return; setName(ich.displayName.slice(0, NAME_LAENGE)); setGesperrt(!imUmfang('schuhkarton')); },
       // Ohne Konto spielt man als Gast. Ist der Server ganz weg, meldet das der erste Versuch zu verbinden.
-      (fehler: unknown) => { if (da) setName((n) => n ?? (fehler instanceof ApiError && fehler.status === 401 ? t('schuhkarton.gast') : '')); },
+      () => { if (da) setName(''); },
     );
     // Neu geladen: zurück auf den eigenen Platz, außer der Link führt in einen anderen Raum.
     const alt = ladeZugang(), ziel = codeAusAdresse();
@@ -81,7 +83,8 @@ export default function Schuhkarton(): ReactNode {
   // Modelle schon im Warteraum bauen: Beim Rundenstart soll nichts mehr stocken.
   const wartet = raum !== null && stand.kopf === null;
   useEffect(() => (raum ? () => vorrat.current?.() : undefined), [raum]);
-  useEffect(() => { if (wartet) vorrat.current = bereiteVor(ersteGuete()); }, [wartet]);
+  const [gebaut, setGebaut] = useState(0);
+  useEffect(() => { if (wartet) { setGebaut(0); vorrat.current = bereiteVor(ersteGuete(), setGebaut); } }, [wartet]);
 
   const tu = useCallback((a: Aktion) => netz.senden({ t: 'tun', a }), [netz]);
   const verlassen = useCallback(() => { netz.verlassen(); setzeAdresse(null); setCode(''); }, [netz]);
@@ -95,11 +98,12 @@ export default function Schuhkarton(): ReactNode {
   const spielt = kopf !== null && kopf.phase !== 'ende';
   useEffect(() => {
     const rolle = sofortAls.current;
-    if (!lobby || !rolle) return;
+    // Der Raum entsteht schon hinter dem Ladeschirm; los geht es erst, wenn man ihn wegtippt.
+    if (!lobby || !rolle || aufbau === null) return;
     sofortAls.current = null;
     if (rolle !== 'zufall') netz.senden({ t: 'alien', wer: rolle === 'alien' ? lobby.ich : 'bot' });
     netz.senden({ t: 'start' });
-  }, [lobby, netz]);
+  }, [aufbau, lobby, netz]);
   useEffect(() => {
     if (aufbau === null) return;
     if (spielt || stand.grund || absage > aufbau) { sofortAls.current = null; setAufbau(null); return; }
@@ -109,12 +113,20 @@ export default function Schuhkarton(): ReactNode {
 
   // ------------------------------------------------------------ Anleitung
 
-  const [anleitung, setAnleitung] = useState<{ rolle: Rolle; danach: (() => void) | null } | null>(null);
+  /** `laden`: als Ladeschirm, mit der Rolle, in der es danach gleich losgeht, oder null für den Weg in den Raum. */
+  const [anleitung, setAnleitung] = useState<{ rolle: Rolle; laden?: { sofort: Rollenwahl | null } } | null>(null), [karte, setKarte] = useState(false);
   const imWarteraum = lobby !== null && !kopf && !laeuft && aufbau === null;
+  /** In diesen Raum ist man schon hineingegangen; nach einer Runde kommt der Ladeschirm nicht noch einmal. */
+  const betreten = useRef<string | null>(null);
   useEffect(() => {
-    if (kopf) setAnleitung(null);
-    else if (imWarteraum && !anleitungGesehen()) setAnleitung({ rolle: 'mensch', danach: null });
-  }, [imWarteraum, kopf === null]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (kopf) { setAnleitung(null); betreten.current = raum; return; }
+    if (!imWarteraum || betreten.current === raum) return;
+    betreten.current = raum;
+    // Neu geladen: Wer eben noch hier war, will zurück und nicht wieder lesen.
+    if (!anleitung && !vonSelbst.current && !anleitungAus()) setAnleitung({ rolle: 'mensch', laden: { sofort: null } });
+  }, [imWarteraum, kopf === null, raum]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Der Raum ging nicht auf: Dann steht am Eingang, warum.
+  useEffect(() => { if (stand.grund) { sofortAls.current = null; setAnleitung((a) => (a?.laden ? null : a)); } }, [stand.grund]);
 
   const sicht = netz.ablauf.sicht;
   if (kopf) {
@@ -140,7 +152,7 @@ export default function Schuhkarton(): ReactNode {
   };
   const sofort = (rolle: Rollenwahl): void => los((n) => {
     sofortAls.current = rolle;
-    setAufbau(absage);
+    if (anleitungAus()) setAufbau(absage); else setAnleitung({ rolle: rolle === 'alien' ? 'alien' : 'mensch', laden: { sofort: rolle } });
     netz.raumAufmachen(n, PLAETZE_VORGABE);
   });
   const grund = stand.grund && !(vonSelbst.current && stand.grund === 'platzWeg') ? stand.grund : null;
@@ -148,23 +160,24 @@ export default function Schuhkarton(): ReactNode {
     <div className="sk sk-voll">
       <div className="sk-rahmen">
       {anleitung ? (
-        <Anleitung rolle={anleitung.rolle} danachSpiel={anleitung.danach !== null}
-          onFertig={() => { merkeAnleitung(); setAnleitung(null); anleitung.danach?.(); }} />
+        <Anleitung rolle={anleitung.rolle} onFertig={() => { setAnleitung(null); if (anleitung.laden?.sofort) setAufbau(absage); }}
+          laden={anleitung.laden ? { anteil: lobby ? gebaut : 0, fest: anleitung.laden.sofort !== null && anleitung.laden.sofort !== 'zufall', sofort: anleitung.laden.sofort !== null } : null} />
+      ) : karte ? (
+        <Kartenschau onZu={() => setKarte(false)} />
       ) : aufbau !== null ? (
         <div className="sk-aufbau" role="status"><AlienBild laune="froh" className="sk-atmet" />{t('schuhkarton.aufbau')}</div>
       ) : lobby ? (
-        <Warteraum lobby={lobby} hinweis={stand.hinweis} getrennt={stand.lage !== 'offen'} senden={(n) => netz.senden(n)} onVerlassen={verlassen}
-          onAnleitung={() => setAnleitung({ rolle: 'mensch', danach: null })} />
+        <Warteraum lobby={lobby} hinweis={stand.hinweis} getrennt={stand.lage !== 'offen'} senden={(n) => netz.senden(n)} onVerlassen={verlassen} />
       ) : gesperrt ? (
         <div className="sk-aufbau" role="status">{t('schuhkarton.nichtHier')}<a href={`${apiBase}/`}>{t('schuhkarton.startseite')}</a></div>
       ) : gruppe ? (
         <div className="sk-aufbau" role="status">{t('schuhkarton.verbinde')}</div>
       ) : (
-        <Eingang name={name} setName={setName} code={code} setCode={setCode} beschaeftigt={stand.lage !== 'aus'} meldung={grund && grundText(grund)}
+        <Eingang code={code} setCode={setCode} beschaeftigt={name === null || stand.lage !== 'aus'} meldung={grund && grundText(grund)}
           onZurueckZumPlatz={grund === 'unerreichbar' && ladeZugang() ? () => { netz.weiterspielen(); } : null}
-          onSofort={(r) => { if (anleitungGesehen()) sofort(r); else setAnleitung({ rolle: r === 'alien' ? 'alien' : 'mensch', danach: () => sofort(r) }); }}
+          onSofort={sofort} onKarte={() => setKarte(true)}
           onAnlegen={() => los((n) => netz.raumAufmachen(n, PLAETZE_VORGABE))} onBeitreten={() => los((n) => netz.beitreten(n, code))}
-          onAnleitung={(r) => setAnleitung({ rolle: r === 'alien' ? 'alien' : 'mensch', danach: null })} />
+          onAnleitung={(r) => setAnleitung({ rolle: r === 'alien' ? 'alien' : 'mensch' })} />
       )}
       </div>
     </div>

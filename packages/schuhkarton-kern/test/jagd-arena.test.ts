@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   AUSGAENGE, BODEN, DINGE, DINGMASS, DURCHGAENGE, FEST, HANDSPERREN, HOCHPLATTEN, INNEN, KAESTEN, KARTON, KARTONSACHEN, KARTONWAENDE, KARTONWEGE, KASTENMASS, LACHEN, LEITER, LOCHHOEHE, MAUER, MAUERN, MAUSELOECHER, MOEBEL, PAPPE, SCHNEE, STARTPLAETZE, STATIONEN, TIEFE, TUEREN,
-  VERSTECKWEITE, amHohenVorbei, bisKarton, aufFleck, dingBeine, dingFlaeche, dingPasst, dingUnter, drinnen, festmacher, flaecheUnter, gangDauer, gangOrt, freieSicht, imKarton, inMauer, istFrei, istVerdeckt, kanteBei, kreisGegen,
+  VERSTECKWEITE, amHohenVorbei, bisKarton, aufFleck, dingBeine, dingFlaeche, dingPasst, dingUnter, drinnen, festmacher, flaecheUnter, gangDauer, gangHaltung, gangOrt, springtAb, freieSicht, imKarton, inMauer, istFrei, istVerdeckt, kanteBei, kreisGegen,
   liegtUeber, obersteFlaeche, platzFuerDing, raumBei, unterkante, versteckBei,
 } from '../src/jagd/arena.js';
 import { lagemacher, netz, type Knoten } from '../src/jagd/bots/gemeinsam.js';
@@ -10,8 +10,8 @@ import { WEGE } from '../src/jagd/bots/werte.js';
 import { AUSSENWAENDE, HINDERNISSE } from '../src/jagd/grund.js';
 import { LOECHER, imTunnel, untenDrin } from '../src/jagd/tunnel.js';
 import { vorDurchgang, vorKasten } from '../src/jagd/tun.js';
-import type { DingStand, Flaeche, Hausstand, Punkt, Raum, Rechteck } from '../src/jagd/typen.js';
-import { DURCHGANG, KANTE, MENSCH } from '../src/jagd/werte.js';
+import type { DingStand, Flaeche, Gang, Hausstand, Punkt, Raum, Rechteck } from '../src/jagd/typen.js';
+import { DT, DURCHGANG, KANTE, MENSCH } from '../src/jagd/werte.js';
 import { HAUS } from './jagd-hilfe.js';
 
 const buecher = MOEBEL.find((m) => m.art === 'buecher' && unterkante(m) === 0)!;
@@ -234,21 +234,44 @@ test('Durchgänge: beide Enden frei; die Bretter führen hinunter, die Ausgänge
 });
 
 test('der Weg durch einen Durchgang: von da, wo er steht, bis genau ans andere Ende, ohne Sprung, unten bleibt der Kopf unter dem Boden', () => {
-  for (const d of DURCHGAENGE) for (const rueck of d.hinaus ? [false] : [false, true]) {
+  // Hinaus und aus dem Karton geht es nur in eine Richtung.
+  for (const d of DURCHGAENGE) for (const rueck of d.hinaus || d.karton ? [false] : [false, true]) {
     const dauer = gangDauer(d), [ein, aus] = rueck ? [d.b, d.a] : [d.a, d.b], von = { x: ein.x + 0.3, y: ein.y, z: ein.z - 0.2 };
     const bei = (t: number): ReturnType<typeof gangOrt> => gangOrt({ nr: d.nr, rueck, von, rest: dauer * (1 - t), dauer, zug: null });
     let vor = bei(0), tief = 0;
     assert.ok(Math.hypot(vor.x - von.x, vor.y - von.y, vor.z - von.z) < 1e-9, d.art);
-    for (let t = 0.01; t <= 1.0001; t += 0.01) {
-      const p = bei(Math.min(1, t)), weit = Math.hypot(aus.x - ein.x, aus.z - ein.z) + 2 * TIEFE + 1;
-      assert.ok(Math.hypot(p.x - vor.x, p.y - vor.y, p.z - vor.z) < weit * 0.12, `${d.art} springt bei ${t}`);
+    for (let t = DT / dauer; t <= 1.0001; t += DT / dauer) {
+      const p = bei(Math.min(1, t));
+      // Schneller als beim Fall aus dem Fenster wird niemand.
+      assert.ok(Math.hypot(p.x - vor.x, p.y - vor.y, p.z - vor.z) < 17 * DT, `${d.art} springt bei ${t}`);
       tief = Math.min(tief, p.y);
       vor = p;
     }
+    vor = bei(1);
     assert.ok(Math.hypot(vor.x - aus.x, vor.y - aus.y, vor.z - aus.z) < 1e-9, d.art);
-    assert.equal(tief, d.unten ? -TIEFE : 0);
+    assert.equal(Math.min(tief, vor.y), d.unten ? -TIEFE : 0);
   }
   assert.ok(TIEFE > MENSCH.hoehe);
+});
+
+test('von einer Kante springt man hinunter: erst hinauf auf sie, dann ein Bogen wie jeder Sprung, und niemand klettert dabei in der Luft', () => {
+  const mitKante = DURCHGAENGE.filter((d) => ['leiter', 'seil', 'wandloch', 'fenster', 'oberlicht'].includes(d.art));
+  for (const d of DURCHGAENGE) {
+    const dauer = gangDauer(d), bei = (s: number): Gang => ({ nr: d.nr, rueck: false, von: d.a, rest: dauer - s, dauer, zug: null });
+    const bilder = Array.from({ length: Math.floor(dauer / DT) }, (_, i) => bei(i * DT)), ab = bilder.findIndex(springtAb);
+    assert.equal(ab > 0, mitKante.includes(d), d.art);
+    if (ab < 0) continue;
+    const flug = bilder.slice(ab).map((g) => ({ ...gangOrt(g), tut: gangHaltung(g) })), kante = gangOrt(bilder[ab - 1]!).y;
+    assert.ok(bilder.slice(ab).every(springtAb));
+    assert.deepEqual([...new Set(flug.map((p) => p.tut))], ['springt', 'faellt'], d.art);
+    const gipfel = Math.max(...flug.map((p) => p.y));
+    assert.ok(gipfel > kante && gipfel < kante + 0.7, `${d.art}: ${gipfel} über ${kante}`);
+    // So schnell wie jeder Fall: Von Bild zu Bild wird er um die Schwerkraft schneller.
+    for (let i = 2; i < flug.length; i++) assert.ok(Math.abs(2 * flug[i - 1]!.y - flug[i]!.y - flug[i - 2]!.y - MENSCH.schwerkraft * DT * DT) < 1e-6, d.art);
+    // Geklettert und hochgezogen wird nur am Karton oder an der Wand, nicht daneben.
+    const vorher = bilder.slice(0, ab).map(gangHaltung);
+    assert.equal(vorher.includes('zieht_hoch'), d.art === 'leiter' || d.art === 'seil');
+  }
 });
 
 test('Kanten: nur vor der Figur, nur in Reichweite, nur mit Platz oben', () => {

@@ -1,14 +1,15 @@
 /**
- * Was der große Knopf gerade tut. Er sagt es immer selbst, und wo nichts zu tun ist, gibt es ihn nicht.
+ * Was der Knopf des Menschen gerade tut. Er sagt es immer selbst, und wo nichts zu tun ist, springt er.
  *
  * Was ein Druck bewirkt, sagt der Kern: wirkungVonTun() rechnet mit denselben Prüfungen, nach denen er danach handelt. Hier wird
  * ihm nur die Sicht zurechtgelegt und aus der Antwort eine Beschriftung. Dazu kommt, wer gerade gar nicht drücken kann.
  * tun.test.ts vergleicht die Beschriftung mit echten Runden.
  */
-import { DURCHGAENGE, imKarton, LEITER, PAPPE, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DURCHGAENGE, LEITER, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { alleSchluessel, istVersorgt, kannAnsetzen, kannKnacken, streicheAus, vorDurchgang, werkzeugFuer, wirkungVonTun, type TunLage } from '@brauweg/schuhkarton-kern/jagd/tun';
 import { untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { Ausgangfarbe, DurchgangArt, KartonwegArt, MenschSicht, Sicht, SpielArt, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { ALIEN } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 export type TatArt =
   | 'zappeln'
@@ -24,7 +25,7 @@ export type TatArt =
   | 'ziehen'
   /** Streiche, die das Alien ärgern: Lichtschalter, Tellerregal, Wasserhahn. */
   | 'licht' | 'klirren' | 'hahn'
-  /** Hier geht gerade nichts: kein Knopf. */
+  /** Hier geht gerade nichts: Der Knopf springt, oder es gibt ihn nicht. */
   | 'unterwegs' | 'nichts';
 export interface Tat {
   art: TatArt;
@@ -43,6 +44,8 @@ export const brauchtTakt = (art: TatArt): boolean => art === 'zappeln' || art ==
 const OHNE_KNOPF: ReadonlySet<TatArt> = new Set(['unterwegs', 'nichts']);
 export const hatKnopf = (art: TatArt): boolean => !OHNE_KNOPF.has(art);
 
+/** Die Hand holt aus, und er hängt an der Wand in ihrem Griff: Weiter hinauf ist er zu langsam, aber abspringen geht noch. */
+export const handDroht = ({ alien }: Sicht, ich: MenschSicht): boolean => ich.zustand === 'klettert' && alien.anlauf !== null && Math.hypot(ich.x - alien.anlauf.x, ich.z - alien.anlauf.z) <= ALIEN.griffWeite;
 export const inDerHand = (sicht: Sicht, id: number): boolean => sicht.alien.traegt?.id === id;
 
 const ringsum = (sicht: Sicht, ich: MenschSicht): TunLage => ({
@@ -72,11 +75,11 @@ export function wasFehlt(sicht: Sicht, ich: MenschSicht): WerkzeugArt | 'schlues
 export function wasTutTun(sicht: Sicht, ich: MenschSicht): Tat {
   if (inDerHand(sicht, ich.id) || ich.zustand === 'zappelt') return tat('zappeln', ich.zappeln);
   // Auf den Sprossen zieht man wie an einer Hecke: Sie bringen einen auch so hinauf, im Takt nur schneller. Oben am Rand fällt man nur noch hinunter.
-  if (ich.gang === LEITER.nr && imKarton(ich) && ich.y < PAPPE.hoehe - 0.01) return tat('ziehen');
+  if (ich.gang === LEITER.nr && (ich.zustand === 'laeuft' || ich.zustand === 'klettert')) return tat('ziehen');
   // Durch die Luft geflogen und noch nicht wieder auf den Beinen, oder mitten im Satz ins Versteck: Das ist auch ein Weg, auf dem kein Knopf etwas bewirkt.
   if (ich.gang !== null || ich.zustand === 'geworfen' || ich.zustand === 'schluepft') return tat('unterwegs');
 
-  if (ich.zustand === 'klettert') return tat('ziehen');
+  if (ich.zustand === 'klettert') return tat(handDroht(sicht, ich) ? 'nichts' : 'ziehen');
   const wirkung = wirkungVonTun(ringsum(sicht, ich));
   if (!wirkung) return tat('nichts');
   switch (wirkung.art) {

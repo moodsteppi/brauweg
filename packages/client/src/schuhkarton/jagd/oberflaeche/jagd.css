@@ -175,11 +175,14 @@
 .sk .skj-knoepfe button { box-sizing: border-box; display: grid; justify-items: center; align-content: center; padding: 0; border-radius: 50%; line-height: 1.05; }
 .sk .skj-knoepfe button:active { transform: scale(0.94); }
 .sk .skj-knoepfe .skj-klein, .sk .skj-knoepfe .skj-klein:hover { background: #fbf7ecc8; }
-/* So groß wie der große: Gesprungen wird andauernd, und dabei schaut niemand auf den Daumen. */
-.sk .skj-knoepfe .skj-springen, .sk .skj-knoepfe .skj-springen:hover { width: 96px; height: 96px; border-width: 3px; background: #fbf7ece6; }
-.sk .skj-springen .skj-bild { width: 52px; height: 52px; }
 .sk .skj-knoepfe .skj-gross { width: 92px; height: 92px; border-width: 3px; gap: 1px; }
 .sk .skj-gross .skj-bild { width: 38px; height: 38px; }
+/* Der eine Knopf des Menschen: Er wechselt Farbe, Bild und Wort, aber nie Platz und Größe. Gesprungen wird andauernd, und dabei schaut niemand auf den Daumen. */
+.sk .skj-knoepfe :is(.skj-tun, .skj-springen) { width: 104px; height: 104px; }
+.sk .skj-knoepfe .skj-springen, .sk .skj-knoepfe .skj-springen:hover { background: #fbf7ece6; }
+.sk .skj-springen .skj-bild { width: 56px; height: 56px; }
+.sk .skj-tun .skj-bild { width: 44px; height: 44px; }
+.skj-tun b { font-size: 15px; }
 .skj-gross b { max-width: 6em; font-size: 14px; font-weight: 900; text-align: center; }
 /* Beim Alien ein Viererblock, der große Knopf in der Ecke: Nebeneinander ragten sie hochkant bis zur Mitte. */
 .skj-hand { display: grid; grid-template-columns: auto auto; place-items: center; }
@@ -198,7 +201,7 @@
 .sk .skj-hand .skj-greifen, .sk .skj-hand .skj-greifen:hover { background: var(--senf); }
 .sk .skj-hand .skj-greifen[data-davor], .sk .skj-hand .skj-greifen[data-davor]:hover { background: #8fd06f; animation: skj-lockt 0.45s ease-in-out infinite alternate; }
 .sk .skj-hand .skj-greifen[data-voll], .sk .skj-hand .skj-greifen[data-voll]:hover { background: var(--blattgruen); }
-/* Er springt ins Auge, wenn es etwas zu tun gibt; sonst ist er nicht da. */
+/* Er springt ins Auge, wenn es etwas zu tun gibt. */
 .skj-tun { animation: skj-herein 0.18s ease-out; }
 .sk .skj-knoepfe .skj-tun, .sk .skj-knoepfe .skj-tun:hover:not(:disabled) { background: var(--senf); }
 .sk .skj-knoepfe .skj-tun:is([data-tat='klappe'], [data-tat='fenster'], [data-tat='luke'], [data-tat='gitter'], [data-tat='mauerloch'], [data-tat='oberlicht'], [data-tat='abfluss'], [data-tat='leiter']), .sk .skj-knoepfe .skj-tun:is([data-tat='klappe'], [data-tat='fenster'], [data-tat='luke'], [data-tat='gitter'], [data-tat='mauerloch'], [data-tat='oberlicht'], [data-tat='abfluss'], [data-tat='leiter']):hover:not(:disabled) { background: var(--blattgruen); }
@@ -259,9 +262,17 @@
 .skj-wahl { display: flex; flex: none; padding: 3px; border: 2px solid var(--tinte); border-radius: 18px; background: var(--creme); }
 .sk .skj-wahl button { min-height: 56px; border-color: transparent; background: none; }
 .sk .skj-wahl button[aria-checked='true'], .sk .skj-wahl button[aria-checked='true']:hover { background: var(--tinte); color: var(--creme); }
-.skj-steuer { display: grid; grid-template-columns: 6.5em minmax(0, 1fr); align-items: center; gap: 2px 0; }
-.skj-steuer .skj-wahl button { flex: 1; }
-.sk .skj-steuer small { grid-column: 1 / -1; font-size: 15px; line-height: 1.25; opacity: 0.85; }
+/* Steuerung: klein, mit Überschrift. Zu sehen sind 38 Punkte, treffen kann man 56. */
+.skj-steuer { display: grid; justify-items: center; gap: 3px; }
+.skj-steuer > b { font-size: 15px; font-weight: 900; line-height: 1.1; }
+.skj-steuer .skj-wahl { padding: 2px; border-radius: 15px; }
+.sk .skj-steuer .skj-wahl button { position: relative; flex: 1; min-height: 38px; padding: 0 14px; border: 0; border-radius: 11px; font-size: 16px; }
+.skj-steuer .skj-wahl button::after { content: ''; position: absolute; inset: -9px 0; }
+.sk .skj-steuer small { display: none; }
+/* Im Menü ist Platz für den Satz dazu. */
+.skj-menue .skj-steuer { grid-template-columns: 6.5em auto minmax(0, 1fr); justify-items: start; align-items: center; gap: 2px 12px; }
+.skj-menue .skj-steuer > b { font-weight: 800; }
+.sk .skj-menue .skj-steuer small { display: block; font-size: 14px; line-height: 1.2; opacity: 0.85; }
 /* Quer auf dem Handy ist es flach: Beide Regler teilen sich eine Zeile. */
 @media (max-height: 480px) {
   .skj-menue { grid-template-columns: 1fr 1fr; gap: 6px 18px; width: min(620px, calc(100% - var(--links) - var(--rechts))); }

@@ -69,10 +69,16 @@ export function Anzeige({ quelle, verbunden, knackt = false, tu, springen, onZie
     if (hatKnopf(mensch.tat.art)) fuehle('halten');
     tu({ art: 'tun' });
   };
-  const huepfen = (an: boolean): void => {
-    if (an && mensch && mensch.tat.art === 'zappeln') { tun(); return; }
-    if (an) { if (!dabei || !mensch.frei) return; fuehle('druck'); }
-    springen(an);
+  const springt = useRef(false);
+  /** Der eine Knopf und die Leertaste: Was in Reichweite ist, geht vor, sonst springt er. */
+  const druck = (an: boolean): void => {
+    if (!an) { if (springt.current) { springt.current = false; springen(false); } return; }
+    if (!mensch || !dabei) return;
+    if (hatKnopf(mensch.tat.art)) { tun(); return; }
+    if (!mensch.frei) return;
+    fuehle('druck');
+    springt.current = true;
+    springen(true);
   };
   const jagt = alien !== null && !alien.weg && !ende;
   const uebersicht = (): void => { if (jagt) { fuehle('druck'); onUebersicht(!alien.uebersicht); } };
@@ -84,7 +90,7 @@ export function Anzeige({ quelle, verbunden, knackt = false, tu, springen, onZie
   const tasten = useRef<Tasten | null>(null);
   tasten.current = {
     tun: alien ? greifen : tun,
-    springen: alien ? (an) => { if (an) schlag(); } : huepfen,
+    springen: alien ? (an) => { if (an) schlag(); } : druck,
     horchen, karte: alien ? uebersicht : () => { if (dabei) karte(); },
     zurueck: () => setMenue((an) => !an),
     ziffer: (n) => { if (!alien || n !== 1) return false; uebersicht(); return true; },
@@ -92,7 +98,8 @@ export function Anzeige({ quelle, verbunden, knackt = false, tu, springen, onZie
   useEffect(() => verbindeTasten(() => tasten.current!), []);
 
   // Beim Knacken verdeckte sie, was im Haus kommt, und gelesen hat man sie da schon.
-  useEffect(() => { if (knackt || !dabei) setKarteGross(false); }, [knackt, dabei]);
+  // Und der Knopf unter dem Finger ist weg, bevor der ihn loslässt.
+  useEffect(() => { if (knackt || !dabei) { setKarteGross(false); druck(false); } }, [knackt, dabei]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Was gerade dringend wird, spürt man auch, wenn man woanders hinsieht.
   const horcht = dabei ? mensch.horcht : null, hinweis = lage?.hinweis && (!horcht || lage.hinweis.ton === 'warnung') ? lage.hinweis : null, dringend = hinweis && hinweis.ton !== 'ruhig' ? hinweis.text : null;
@@ -116,7 +123,7 @@ export function Anzeige({ quelle, verbunden, knackt = false, tu, springen, onZie
         {dabei && <Minikarte quelle={quelle} ziel={mensch.ziel} gross={karteGross} onGross={karte} />}
         {!verbunden ? <p className="skj-hinweis" data-ton="ruhig" role="status"><span>{t('schuhkarton.spiel.verbindungWeg')}</span></p> : hinweis && <Hinweiszeile hinweis={hinweis} />}
         {dabei && mensch.versteckt && <p className="skj-versteckt" role="status"><Versteckbild />{t('schuhkarton.jagd.versteckt')}</p>}
-        {dabei && !knackt && <MenschKnoepfe mensch={mensch} zug={quelle.zug} onTun={tun} onSpringen={huepfen} />}
+        {dabei && !knackt && <MenschKnoepfe mensch={mensch} zug={quelle.zug} onDruck={druck} />}
         {jagt && <AlienKnoepfe alien={alien} onGreifen={greifen} onSchlag={schlag} onHorchen={horchen} onUebersicht={uebersicht} />}
         {menue && <Menue rolle={lage.rolle} vibration={vibration} onVibration={setVibration} onZu={() => setMenue(false)} onVerlassen={onVerlassen} />}
       </div>

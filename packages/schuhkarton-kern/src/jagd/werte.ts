@@ -93,7 +93,7 @@ export const KANTE = {
 /**
  * An Hecke, Efeu und Holzstoß im Garten. Langsam, und nur hinauf: Wer dabei die Hand kommen sieht, kann bloß noch loslassen.
  *
- * Schneller geht es mit dem großen Knopf: Jeder Druck ist ein Zug mit den Armen. Im Takt gedrückt bringt er am meisten, wildes Hämmern
+ * Schneller geht es mit dem Knopf: Jeder Druck ist ein Zug mit den Armen. Im Takt gedrückt bringt er am meisten, wildes Hämmern
  * auch etwas. Die Hecke kostet dann statt 2,7 Sekunden gut anderthalb oder zwei.
  */
 export const KLETTERN = {
@@ -121,6 +121,8 @@ export const KLETTERN = {
     /** Meter je Sekunde, mit denen er sie hinaufbringt, zusätzlich zum Klettern. */
     tempo: 1.4,
   },
+  /** So gerade muss man von der Wand weg laufen, um loszulassen (Kosinus). Ein schräger Daumen lässt sie weiter hängen. */
+  weg: 0.7,
   /** So schnell stößt man sich beim Loslassen von der Wand ab. */
   abstoss: 2.4,
   /** Oben sucht man sich seinen Platz: geradeaus oder so weit daneben. */
@@ -151,8 +153,10 @@ export const KARTONWERTE = {
 // ---------------------------------------------------------------- Durchgänge
 
 export const DURCHGANG = {
-  /** Sekunden von einem Ende zum anderen; beim Brett von oben nach unten oder zurück. */
-  dauer: { brett: 0.45, klappe: 0.8, fenster: 1.0, luke: 1.1, gitter: 1.0, mauerloch: 0.9, oberlicht: 1.7, abfluss: 1.1, bodenloch: 0.45, wandloch: 0.9, seil: 1.7, leiter: KARTONWERTE.leiter } satisfies Record<DurchgangArt, number>,
+  /** Sekunden von einem Ende zum anderen; beim Brett von oben nach unten oder zurück. Der Sprung von der Kante gehört dazu. */
+  dauer: { brett: 0.45, klappe: 0.8, fenster: 1.3, luke: 1.1, gitter: 1.0, mauerloch: 0.9, oberlicht: 2.1, abfluss: 1.1, bodenloch: 0.75, wandloch: 1.2, seil: 2.1, leiter: KARTONWERTE.leiter } satisfies Record<DurchgangArt, number>,
+  /** So hoch (m) springt man von einer Kante ab, bevor es hinuntergeht. */
+  absprung: 0.4,
   /** So nah muss man stehen, waagerecht und in der Höhe. */
   reichweite: 0.95,
   hoehe: 0.4,

@@ -19,6 +19,7 @@ import type { Ton } from './hinweis';
 import './jagd.css';
 import './rahmen.css';
 import { AlienKnoepfe, MenschKnoepfe } from './Knoepfe';
+import { hatKnopf } from './tun';
 import { verbindeTasten, type Tasten } from './tasten';
 import { AlienUebung, MenschUebung, UEBUNGSPAUSE, UEBUNGSZEIT, type Ausgang } from './uebungslauf';
 
@@ -156,7 +157,7 @@ function MenschSeite({ danachSpiel, onNochmal, onFertig }: Seite): ReactNode {
       {!u.ausgang && !stelle && (
         <div className="skj-ebene">
           {!mitFinger && <Stickbild dx={stick?.dx ?? 0} dy={stick?.dy ?? 0} />}
-          <MenschKnoepfe mensch={{ tat, frei: tat.art !== 'unterwegs' }} zug={u.zug} onTun={tun} onSpringen={springen} />
+          <MenschKnoepfe mensch={{ tat, frei: tat.art !== 'unterwegs' }} zug={u.zug} onDruck={(an) => { if (an && hatKnopf(tat.art)) tun(); else springen(an); }} />
         </div>
       )}
     </Rahmen>

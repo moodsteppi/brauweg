@@ -7,7 +7,7 @@
  * Körper: ein stehender Zylinder. Worauf er steht, entscheidet seine Mitte; woran er stößt, sein ganzer Umfang.
  * Dazu der Eingabepuffer, der aus unregelmäßig eintreffenden Nachrichten einen Schritt je Takt macht.
  */
-import { DURCHGAENGE, GRUND, flaecheUnter, gangDauer, gangOrt, istFrei, kanteBei, klemme, kreisGegen, liegtUeber, stehtImWeg, SPROSSEN_BIS, unterkante } from './arena.js';
+import { DURCHGAENGE, GRUND, flaecheUnter, gangDauer, gangHaltung, gangOrt, istFrei, kanteBei, klemme, kreisGegen, liegtUeber, springtAb, stehtImWeg, SPROSSEN_BIS, unterkante } from './arena.js';
 import { imWasser } from './grund.js';
 import { ansatz, drinPruefen, schluepfe } from './schluepfen.js';
 import { TIEFE, untenDrin, zwischenErde } from './tunnel.js';
@@ -116,7 +116,7 @@ function gelesen(e: Punkt): Punkt {
 
 function zustandVon(f: Lauffigur, lenkung: Punkt): MenschZustand {
   if (f.liegt > 0) return 'geworfen';
-  if (f.gang) { const { art } = DURCHGAENGE[f.gang.nr]!; return art === 'gitter' ? 'quetscht' : art === 'oberlicht' || art === 'leiter' ? 'klettert' : 'kriecht'; }
+  if (f.gang) return gangHaltung(f.gang);
   if (f.hochzug) return 'zieht_hoch';
   if (f.klettert) return 'klettert';
   if (f.schlupf) return 'schluepft';
@@ -207,7 +207,7 @@ function schwinge(g: Armzug, zieht: boolean, dt: number, wert: { gut: number; so
 
 /**
  * Es geht nur hinauf: langsam, solange man zur Wand hin drückt, und mit jedem Zug (`zieht`) ein Stück dazu; sonst hängt sie da. Springen
- * heißt loslassen, dann war alles umsonst.
+ * heißt loslassen, dann war alles umsonst. Dasselbe tut, wer von der Wand weg läuft: Der eine Knopf des Menschen zieht hier und ist nicht frei zum Springen.
  */
 function klettern(f: Lauffigur, wand: Kletterhalt, lenkung: Punkt, zieht: boolean, fest: readonly Flaeche[], dt: number, vorfaelle: Vorfall[]): void {
   const vonY = f.y, vonX = f.x, vonZ = f.z;
@@ -220,9 +220,10 @@ function klettern(f: Lauffigur, wand: Kletterhalt, lenkung: Punkt, zieht: boolea
     springe(f, vorfaelle);
     return;
   }
-  const griff = f.sprungWunsch > 0 ? null : griffBei(f, wand, fest);
+  const hin = lenkung.x * wand.x + lenkung.z * wand.z, quer = lenkung.x * wand.z - lenkung.z * wand.x, will = f.sprungWunsch > 0 || hin < -KLETTERN.weg;
+  const griff = will ? null : griffBei(f, wand, fest);
   if (!griff) {
-    const ab = f.sprungWunsch > 0 ? KLETTERN.abstoss : 0;
+    const ab = will ? KLETTERN.abstoss : 0;
     fallenLassen(f);
     f.vx = -wand.x * ab;
     f.vz = -wand.z * ab;
@@ -232,7 +233,6 @@ function klettern(f: Lauffigur, wand: Kletterhalt, lenkung: Punkt, zieht: boolea
     f.tempo = 0;
     return;
   }
-  const hin = lenkung.x * wand.x + lenkung.z * wand.z, quer = lenkung.x * wand.z - lenkung.z * wand.x;
   const mehr = schwinge(wand, zieht, dt, KLETTERN.zug);
   f.y += Math.max(0, hin) * KLETTERN.hinauf * griff.flink * dt + mehr;
   const p = freigeschoben(f.x + wand.z * quer * KLETTERN.seite * dt, f.y, f.z - wand.x * quer * KLETTERN.seite * dt, MENSCH.stufeLuft, fest);
@@ -263,17 +263,19 @@ export function beginneGang(f: Lauffigur, nr: number, rueck: boolean): void {
 
 /** Von allein geht es immer. Auf der Leiter bringt jeder Zug im Takt sie ein Stück weiter, bis sie oben ist; danebenliegen kostet nichts. */
 function hindurch(f: Lauffigur, zieht: boolean, dt: number, vorfaelle: Vorfall[]): void {
-  const g = f.gang!, vorher = { x: f.x, z: f.z };
+  const g = f.gang!, vorher = { x: f.x, y: f.y, z: f.z }, flog = springtAb(g);
   g.rest = zaehle(g.rest, dt + (g.zug ? schwinge(g.zug, zieht, dt, KARTONWERTE.zug) : 0));
   if (g.zug && 1 - g.rest / g.dauer >= SPROSSEN_BIS) g.zug = null;
-  const { winkel, ...ort } = gangOrt(g);
+  const { winkel, ...ort } = gangOrt(g), fliegt = springtAb(g);
   Object.assign(f, ort);
+  if (fliegt && !flog) { f.absprungY = vorher.y; vorfaelle.push({ art: 'sprung' }); }
   if (winkel !== null) f.winkel = winkel;
   f.tempo = Math.hypot(f.x - vorher.x, f.z - vorher.z) / dt;
   f.sprungWunsch = 0;
   if (g.rest > 0) return;
   f.gang = null;
   f.tempo = 0;
+  if (fliegt) vorfaelle.push({ art: 'landung', hoehe: f.absprungY - f.y });
   aufBoden(f);
   vorfaelle.push({ art: 'durch', nr: g.nr });
 }

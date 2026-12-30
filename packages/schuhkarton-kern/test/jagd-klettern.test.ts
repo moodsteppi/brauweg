@@ -35,12 +35,9 @@ test('wer dagegenläuft, klettert von allein hinauf und steht oben; an jeder, vo
   }
 });
 
-test('es dauert und geht nur hinauf: Zurückziehen und Loslassen des Sticks halten einen dort, wo man ist', () => {
+test('es dauert und geht nur hinauf: Loslassen des Sticks hält einen dort, wo man ist', () => {
   const f = haengt(1.6);
-  for (const e of [E(), lauf({ x: -EINE.hin.x, z: -EINE.hin.z })]) {
-    const { verlauf } = spiele(f, TAKT, () => e);
-    for (const g of verlauf) assert.ok(g.zustand === 'klettert' && g.y === f.y);
-  }
+  for (const g of spiele(f, TAKT, () => E()).verlauf) assert.ok(g.zustand === 'klettert' && g.y === f.y);
   const { verlauf } = spiele(f, 5, () => lauf(EINE.hin));
   assert.ok(Math.abs((verlauf.at(-1)!.y - f.y) / (5 * DT) - KLETTERN.hinauf) < 1e-6);
   const seitlich = spiele(f, 10, () => E(EINE.hin.z, EINE.hin.x)).f;
@@ -94,6 +91,18 @@ test('am Zaun kommt niemand hinauf, auch nicht von der Hecke daneben', () => {
     assert.ok(HINDERNISSE.filter((h) => h.griffig).every((h) => h.y + MENSCH.sprung < z.y - 1e-6));
     assert.equal(kanteBei({ x: z.x, z: z.z + z.t / 2 + 0.2 }, { x: 0, z: -1 }, z.y - 0.5, z.y + 0.1, HAUS), null);
   }
+});
+
+test('Zurücklaufen lässt auch los, denn der eine Knopf zieht hier; schräg oder zur Seite bleibt sie hängen', () => {
+  const f = haengt(1.6), weg = (grad: number, dauer: number): readonly Lauffigur[] => {
+    const w = (grad * Math.PI) / 180, { x, z } = EINE.hin;
+    return spiele(f, dauer, () => lauf({ x: -(x * Math.cos(w) - z * Math.sin(w)), z: -(x * Math.sin(w) + z * Math.cos(w)) })).verlauf;
+  };
+  // Das erste Bild ist noch die Stelle, an der sie hängt.
+  const fall = weg(0, TAKT).slice(1), unten = fall.findIndex((g) => g.amBoden);
+  assert.ok(unten > 0 && fall[unten]!.y === 0 && fall.slice(0, unten).every((g) => !g.klettert));
+  assert.ok((fall[0]!.vx - f.vx) * EINE.hin.x + (fall[0]!.vz - f.vz) * EINE.hin.z < 0, 'von der Wand weg');
+  for (const grad of [60, 90, -90]) assert.ok(weg(grad, 5).every((g) => g.klettert && g.y === f.y), `${grad} Grad`);
 });
 
 test('eine Schockwelle reißt einen herunter, und das Gerät bekommt alles, was es zum Vorausrechnen braucht', () => {

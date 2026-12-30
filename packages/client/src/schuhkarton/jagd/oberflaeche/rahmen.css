@@ -38,7 +38,24 @@
 .skj-geist * { fill: #9fdcff; fill-opacity: 0.3; stroke: #d7f2ff; }
 .skj-anleitung footer { display: flex; align-items: center; justify-content: center; gap: 12px 16px; }
 .skj-anleitung footer > button { flex: 0 1 260px; }
-.skj-anleitung .skj-steuer { flex: 0 1 380px; }
+/* Laden: Der Knopf füllt sich, bis es losgehen kann. */
+.sk .skj-anleitung .skj-laedt { position: relative; overflow: hidden; isolation: isolate; }
+.sk .skj-anleitung .skj-laedt:disabled, .sk .skj-anleitung .skj-laedt:disabled:hover { opacity: 1; background: var(--creme); }
+.skj-laedt:disabled::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--senf); transform: scaleX(var(--geladen)); transform-origin: left; transition: transform 0.2s; }
+
+/* ------------------------------------------------ Karte zum Nachsehen */
+.skj-kartenschau { z-index: 3; display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) minmax(220px, 300px); gap: clamp(6px, 2vh, 20px) clamp(14px, 3vw, 44px); padding: calc(var(--oben) + 4px) calc(var(--rechts) + 8px) var(--unten) calc(var(--links) + 8px); }
+.sk .skj-kartenschau h2 { grid-column: 2; font-size: clamp(24px, 5vh, 42px); font-weight: 900; line-height: 1.05; }
+.sk .skj-hausplan { grid-area: 1 / 1 / 4 / 2; width: 100%; height: 100%; min-height: 0; border: 3px solid var(--tinte); border-radius: 20px; background: #7fae63; }
+.sk .skj-kartenschau ul { align-self: center; display: grid; gap: clamp(4px, 1.4vh, 14px); padding: 0; list-style: none; font-size: clamp(16px, 2.6vh, 21px); font-weight: 800; line-height: 1.15; }
+.skj-kartenschau li { display: flex; align-items: center; gap: 10px; }
+.sk .skj-kartenschau li svg { flex: none; width: clamp(28px, 6vh, 44px); height: clamp(28px, 6vh, 44px); stroke: none; }
+.skj-kartenschau footer { grid-column: 2; display: grid; }
+@media (orientation: portrait) {
+  .skj-kartenschau { grid-template: auto minmax(0, 1fr) auto auto / minmax(0, 1fr); }
+  .sk .skj-kartenschau h2, .sk .skj-hausplan, .skj-kartenschau ul, .skj-kartenschau footer { grid-area: auto; }
+  .sk .skj-kartenschau h2 { text-align: center; }
+}
 
 /* ------------------------------------------------ Übung */
 .skj-uebung { user-select: none; -webkit-user-select: none; }
@@ -122,12 +139,6 @@
   .skj-ende-leute:has(li:nth-child(5)) b { hyphens: auto; }
   .skj-ende-leute:has(li:nth-child(5)) li[data-lage='frei'] > span:last-child { padding-inline: 4px; }
 }
-/* Auf kleinen Handys zählen die Bilder und ihre Sätze: Vom Schalter für die Steuerung bleiben nur die beiden Knöpfe. Erklärt wird er im Menü. */
-@media (max-height: 700px) {
-  .skj-anleitung .skj-steuer { flex: 0 0 210px; display: block; }
-  .skj-anleitung .skj-steuer > :not(.skj-wahl) { display: none; }
-  .sk .skj-schirm.skj-anleitung .skj-steuer button { min-height: 56px; padding: 0 10px; font-size: 17px; }
-}
 /* Handy quer: Die Bilder nehmen sich, was Titel und Satz übrig lassen. */
 @media (orientation: landscape) and (max-height: 480px) {
   .skj-anleitung ol { align-self: stretch; grid-template-rows: minmax(0, 1fr); width: 100%; min-height: 0; }
@@ -142,7 +153,7 @@
   .sk .skj-anleitung h2 { font-size: min(34px, 8.6vw); }
   .sk .skj-schirm > footer > button { padding-inline: 12px; font-size: clamp(16px, 5vw, 22px); }
   .skj-anleitung footer { flex-wrap: wrap; }
-  .skj-anleitung .skj-steuer, .skj-schirm.skj-anleitung .skj-steuer { flex: 1 0 100%; }
+  .skj-anleitung .skj-steuer { flex: 1 0 100%; }
   .skj-anleitung footer > button { flex: 1 1 0; }
   .skj-wahl button { flex: 1; }
   .skj-anleitung ol { grid-template-columns: minmax(0, 1fr); align-self: stretch; grid-auto-rows: minmax(0, 1fr); gap: 6px; min-height: 0; }

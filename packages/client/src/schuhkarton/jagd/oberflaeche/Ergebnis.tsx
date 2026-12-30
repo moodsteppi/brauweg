@@ -6,6 +6,7 @@ import type { Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { aktiveSprache, t } from '../../../i18n';
 import { tf } from '../../../i18n/einsetzen';
 import { AlienBild, MenschBild } from '../../oberflaeche/rahmen/Figuren';
+import { Symbol } from '../../oberflaeche/rahmen/Symbole';
 import './jagd.css';
 import './rahmen.css';
 
@@ -55,9 +56,9 @@ export function Ergebnis({ sicht, gastgeber, onNochmal, onVerlassen }: {
         </ul>
       )}
       <footer>
-        <button type="button" className="sk-still" onClick={onVerlassen}>{t('schuhkarton.verlassen')}</button>
+        <button type="button" className="sk-still" onClick={onVerlassen}><Symbol art="verlassen" />{t('schuhkarton.verlassen')}</button>
         {gastgeber === null
-          ? <button type="button" className="sk-haupt" autoFocus onClick={onNochmal}>{t('schuhkarton.jagd.ende.nochmal')}</button>
+          ? <button type="button" className="sk-haupt" autoFocus onClick={onNochmal}><Symbol art="nochmal" />{t('schuhkarton.jagd.ende.nochmal')}</button>
           : <p role="status">{tf('schuhkarton.wartetAufGastgeber', { name: gastgeber })}</p>}
       </footer>
     </div>

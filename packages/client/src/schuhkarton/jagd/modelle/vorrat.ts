@@ -30,6 +30,9 @@ export class Jagdvorrat {
     ];
   }
 
+  /** Wie viel schon steht, 0 bis 1. */
+  get anteil(): number { return this.fertig.length / (this.fertig.length + this.offen.length); }
+
   /** Baut das nächste Stück; `false`, wenn alles steht. */
   schritt(): boolean {
     const bau = this.weg ? undefined : this.offen.shift();
@@ -47,14 +50,19 @@ export class Jagdvorrat {
 
 let bereit: Jagdvorrat | null = null;
 
-/** Im Warteraum rufen. Der Rückgabewert räumt auf, was bis dahin keine Szene genommen hat. */
-export function bereiteVor(guete: Guete): () => void {
-  if (!('WebGLRenderingContext' in globalThis)) return () => undefined;
+/** Im Warteraum rufen. `melde` erfährt nach jedem Stück, wie viel steht (0 bis 1). Der Rückgabewert räumt auf, was bis dahin keine Szene genommen hat. */
+export function bereiteVor(guete: Guete, melde: (anteil: number) => void = () => undefined): () => void {
+  if (!('WebGLRenderingContext' in globalThis)) { melde(1); return () => undefined; }
   if (bereit?.guete !== guete) { bereit?.entsorgen(); bereit = new Jagdvorrat(guete); }
   const meiner = bereit;
   let uhr: ReturnType<typeof setTimeout> | undefined;
   // Zwischen zwei Stücken kommt der Browser zum Zeichnen.
-  const weiter = (): void => { if (bereit === meiner && meiner.schritt()) uhr = setTimeout(weiter, 30); };
+  const weiter = (): void => {
+    if (bereit !== meiner) return;
+    const mehr = meiner.schritt();
+    melde(meiner.anteil);
+    if (mehr) uhr = setTimeout(weiter, 30);
+  };
   uhr = setTimeout(weiter, 300);
   return () => {
     clearTimeout(uhr);

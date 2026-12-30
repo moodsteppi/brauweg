@@ -25,7 +25,7 @@
  */
 import { AUSSENWAENDE, AUSSENWAND, GARTENTUEREN, GRUND, HANDWAENDE, HINDERNISSE, INNEN, UMRISS, drinnen } from './grund.js';
 import { KARTONLOECHER, LOECHER, TIEFE, untenDrin } from './tunnel.js';
-import type { AusgangArt, DingArt, DingStand, Durchgang, DurchgangArt, Flaeche, Gang, Hausstand, KartonwegArt, LeiterArt, Punkt, Punkt3, Raum, Rechteck, SpielArt, WerkzeugArt } from './typen.js';
+import type { AusgangArt, DingArt, DingStand, Durchgang, DurchgangArt, Flaeche, Gang, Hausstand, KartonwegArt, LeiterArt, MenschZustand, Punkt, Punkt3, Raum, Rechteck, SpielArt, WerkzeugArt } from './typen.js';
 import { DURCHGANG, KANTE, KARTONWERTE, KLETTERN, MENSCH } from './werte.js';
 
 export { AUSSENWAND, GRUND, INNEN, drinnen } from './grund.js';
@@ -532,7 +532,7 @@ const FREIHALTEN: readonly Punkt[] = [
 ];
 export const AUSGAENGE: readonly Durchgang[] = DURCHGAENGE.filter((d) => d.hinaus);
 export const gangDauer = (d: Durchgang): number => DURCHGANG.dauer[d.art];
-/** Bis zu diesem Anteil des Weges ist man auf den Sprossen, danach geht es über den Rand und hinunter. */
+/** Bis zu diesem Anteil des Weges ist man auf den Sprossen, danach zieht man sich auf den Rand. */
 export const SPROSSEN_BIS = 0.9;
 /** Wie hoch auf der Leiter, wenn von der Zeit dafür der Anteil `weit` um ist: ein Zug, verschnaufen, der nächste. */
 function sprosse(weit: number): number {
@@ -543,27 +543,64 @@ function sprosse(weit: number): number {
 /** So hoch (m) liegt die Unterkante des Oberlichts: höher, als jemand springt oder sich zieht. */
 export const OBERLICHT = 4.2;
 
+/** Wie ein Stück des Wegs verläuft: Sprosse für Sprosse, erst hinauf und dann hinüber auf eine Kante, von ihr hinab im Bogen, fallend oder mit einem Satz nach oben. Sonst gleichmäßig. */
+type Gangart = 'sprossen' | 'kante' | 'sprung' | 'faellt' | 'satz';
+interface Gangpunkt extends Punkt3 { /** Bei diesem Anteil der Zeit ist man dort. */ bei: number; /** So sieht man auf dem Stück bis hierher aus. */ tut: MenschZustand; art?: Gangart }
+/** So tief unter der Kante hängt man, wenn die Hände oben sind. */
+const ARMLANG = 1;
+/**
+ * Von einer Kante springt man hinunter, so hoch hinauf und so schnell hinab wie bei jedem Sprung. Der Weg bleibt trotzdem fest: Wer nach der ganzen Leiter
+ * aus Versehen zurücklenkt, fiele sonst wieder in den Karton. Sekunden, bis man `tief` Meter weiter unten steht.
+ */
+const absprungdauer = (tief: number): number => { const { schwerkraft: g } = MENSCH, h = DURCHGANG.absprung; return Math.sqrt((2 * h) / g) + Math.sqrt((2 * (h + tief)) / g); };
+/** Wie hoch über der Landung nach `s` Sekunden. */
+const sprunghoehe = (tief: number, s: number): number => tief + Math.sqrt(2 * MENSCH.schwerkraft * DURCHGANG.absprung) * s - (MENSCH.schwerkraft * s * s) / 2;
+function gangpunkte({ nr, rueck, von, dauer }: Gang): Gangpunkt[] {
+  const d = DURCHGAENGE[nr]!, [ein, aus] = rueck ? [d.b, d.a] : [d.a, d.b], mitte = (t: number): Punkt => ({ x: ein.x + (aus.x - ein.x) * t, z: ein.z + (aus.z - ein.z) * t });
+  const start: Gangpunkt = { ...von, bei: 0, tut: 'laeuft' }, hin = (bei: number): Gangpunkt[] => [start, { ...ein, bei, tut: 'laeuft' }];
+  /** Erst bis zur Kante (`davor` liegt anteilig in der Zeit bis dahin), dann von ihr hinunter. */
+  const vonDerKante = (davor: readonly Gangpunkt[], kante: Omit<Gangpunkt, 'bei'>): Gangpunkt[] => {
+    const ab = 1 - absprungdauer(kante.y - aus.y) / dauer;
+    return [...davor, { ...kante, bei: ab }, { ...aus, bei: 1, tut: 'faellt', art: 'sprung' }];
+  };
+  /** Hinauf bis unter den Rand, sich hinaufziehen, und dann steht man mitten auf der Pappe. */
+  const ueberDenRand = (los: number, oben: number, art?: Gangart): Gangpunkt[] =>
+    vonDerKante([...hin(los), { ...ein, y: PAPPE.hoehe - ARMLANG, bei: oben, tut: 'klettert', ...(art ? { art } : {}) }], { ...mitte(0.48), y: PAPPE.hoehe, tut: 'zieht_hoch', art: 'kante' });
+  switch (d.art) {
+    case 'brett': case 'bodenloch': return [...hin(0.13), aus.y < ein.y ? { ...aus, bei: 1, tut: 'faellt', art: 'faellt' } : { ...aus, bei: 1, tut: 'springt', art: 'satz' }];
+    case 'leiter': return ueberDenRand(0.03, SPROSSEN_BIS, 'sprossen');
+    case 'seil': return ueberDenRand(0.08, 0.44);
+    case 'wandloch': return vonDerKante(hin(0.12), { ...mitte(0.6), y: ein.y, tut: 'kriecht' });
+    case 'fenster': return vonDerKante([...hin(0.1), { x: INNEN.x1 - 0.1, y: d.a.y + 0.25, z: ein.z, bei: 0.3, tut: 'kriecht' }], { x: INNEN.x1 + 0.6, y: d.a.y + 0.25, z: ein.z, tut: 'kriecht' });
+    case 'oberlicht': return vonDerKante([...hin(0.08), { ...ein, y: OBERLICHT, bei: 0.45, tut: 'klettert' }], { x: ein.x, y: OBERLICHT, z: INNEN.z0 - 1, tut: 'kriecht' });
+    // Hinunter, unter der Wand durch und drüben wieder herauf.
+    case 'luke': return [...hin(0.12), { ...ein, y: -TIEFE, bei: 0.3, tut: 'faellt', art: 'faellt' }, { ...aus, y: -TIEFE, bei: 0.78, tut: 'laeuft' }, { ...aus, bei: 1, tut: 'springt', art: 'satz' }];
+    default: return [...hin(0.12), { ...aus, bei: 1, tut: d.art === 'gitter' ? 'quetscht' : 'kriecht' }];
+  }
+}
+/** Auf welchem Stück des Wegs jemand ist, zwischen welchen Punkten und wie weit. */
+function gangstueck(gang: Gang): { a: Gangpunkt; b: Gangpunkt; t: number } {
+  const anteil = 1 - gang.rest / gang.dauer, punkte = gangpunkte(gang), i = Math.max(1, punkte.findIndex((p) => p.bei > anteil + EPS || p.bei === 1)), a = punkte[i - 1]!, b = punkte[i]!;
+  return { a, b, t: klemme((anteil - a.bei) / (b.bei - a.bei), 0, 1) };
+}
+/** Wie jemand dabei aussieht: läuft heran, klettert, zieht sich hinauf, kriecht oder fällt. */
+export function gangHaltung(gang: Gang): MenschZustand {
+  const { a, b, t } = gangstueck(gang);
+  return b.art === 'sprung' && t * absprungdauer(a.y - b.y) < Math.sqrt((2 * DURCHGANG.absprung) / MENSCH.schwerkraft) ? 'springt' : b.tut;
+}
+/** Springt er gerade von der Kante? Dann klingt es auch so, und unten staubt es. */
+export const springtAb = (gang: Gang): boolean => gangstueck(gang).b.art === 'sprung';
 /**
  * Wo jemand ist, der sich seit `gang.dauer - gang.rest` Sekunden durch diesen Durchgang bewegt. Zuerst an das Ende heran, an dem
- * er losging, dann hindurch: ins Loch oder heraus, unter der Wand durch, am Fenster über das Fensterbrett, am Seil hinauf zum Oberlicht oder über den Rand vom Karton, auf der Leiter Sprosse für Sprosse. `winkel`: dorthin schaut
- * er dabei; null = wie vorher, im Loch geht es nur auf und ab.
+ * er losging, dann hindurch: ins Loch oder heraus, unter der Wand durch, aufs Fensterbrett, am Seil zum Oberlicht oder auf den Rand vom Karton, auf der
+ * Leiter Sprosse für Sprosse. Steht er danach oben an einer Kante, springt er hinunter. `winkel`: dorthin schaut er dabei; null = wie vorher, im Loch
+ * geht es nur auf und ab.
  */
 export function gangOrt(gang: Gang): Punkt3 & { winkel: number | null } {
-  const d = DURCHGAENGE[gang.nr]!, [ein, aus] = gang.rueck ? [d.b, d.a] : [d.a, d.b], anteil = 1 - gang.rest / gang.dauer;
-  const sims = d.art === 'fenster' ? d.a.y + 0.25 : null, loch = d.art === 'brett' || d.art === 'bodenloch', leiter = d.art === 'leiter';
-  const wege: (Punkt3 & { bei: number })[] = [
-    { ...gang.von, bei: 0 }, { ...ein, bei: loch ? 0.25 : leiter ? 0.03 : 0.12 },
-    ...(d.art === 'luke' ? [{ ...ein, y: -TIEFE, bei: 0.24 }, { ...aus, y: -TIEFE, bei: 0.86 }] : []),
-    ...(sims !== null ? [{ x: INNEN.x1 - 0.1, y: sims, z: ein.z, bei: 0.4 }, { x: INNEN.x1 + 0.6, y: sims, z: ein.z, bei: 0.62 }] : []),
-    ...(d.art === 'oberlicht' ? [{ ...ein, y: OBERLICHT, bei: 0.62 }, { x: ein.x, y: OBERLICHT, z: INNEN.z0 - 1, bei: 0.82 }] : []),
-    // Hinaus aus der Pappe, dann der Sprung hinunter.
-    ...(d.art === 'wandloch' ? [{ ...aus, y: ein.y, bei: 0.6 }] : []),
-    ...(d.art === 'seil' ? [{ ...ein, y: PAPPE.hoehe, bei: 0.6 }, { ...aus, y: PAPPE.hoehe, bei: 0.8 }] : []),
-    ...(leiter ? [{ ...ein, y: PAPPE.hoehe, bei: SPROSSEN_BIS }, { ...aus, y: PAPPE.hoehe, bei: 0.94 }] : []),
-    { ...aus, bei: 1 },
-  ];
-  const i = Math.max(1, wege.findIndex((w) => w.bei >= anteil)), a = wege[i - 1]!, b = wege[i]!, weit = klemme((anteil - a.bei) / (b.bei - a.bei), 0, 1), t = leiter && i === 2 ? sprosse(weit) : weit;
-  return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: a.z + (b.z - a.z) * t, winkel: loch ? null : Math.atan2(aus.x - ein.x, aus.z - ein.z) };
+  const d = DURCHGAENGE[gang.nr]!, [ein, aus] = gang.rueck ? [d.b, d.a] : [d.a, d.b], { a, b, t } = gangstueck(gang);
+  const quer = b.art === 'kante' ? Math.max(0, (t - 0.5) / 0.5) : t, hoch = b.art === 'sprossen' ? sprosse(t) : b.art === 'kante' ? Math.min(1, t / 0.7) : b.art === 'faellt' ? t * t : b.art === 'satz' ? 1 - (1 - t) ** 2 : t;
+  const tief = a.y - b.y, y = b.art === 'sprung' ? b.y + Math.max(0, sprunghoehe(tief, t * absprungdauer(tief))) : a.y + (b.y - a.y) * hoch;
+  return { x: a.x + (b.x - a.x) * quer, y, z: a.z + (b.z - a.z) * quer, winkel: d.art === 'brett' || d.art === 'bodenloch' ? null : Math.atan2(aus.x - ein.x, aus.z - ein.z) };
 }
 
 // ---------------------------------------------------------------- Höhen

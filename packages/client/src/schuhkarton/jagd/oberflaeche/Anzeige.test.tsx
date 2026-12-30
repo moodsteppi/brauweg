@@ -61,7 +61,7 @@ describe('Wenig auf dem Schirm', () => {
     expect(hinweise()).toEqual([]);
     expect(screen.getAllByRole('img').map((e) => e.getAttribute('aria-label'))).toEqual([expect.stringMatching(/^Zum nächsten Kästchen: .*, noch \d+\u00a0m$/)]);
   });
-  it('im Schuhkarton nur die Karte, der Sprungknopf und ein Zeichen zum Weg hinaus; oben am Weg läuft man ohne Knopf hinein, und nur vor der Leiter kommt der große dazu', () => {
+  it('im Schuhkarton nur die Karte, der Sprungknopf und ein Zeichen zum Weg hinaus; oben am Weg läuft man ohne Knopf hinein, und nur vor der Leiter wird aus dem Sprung die Leiter', () => {
     zeige('imKarton');
     spaeter((s) => { s.zeit = 40; });
     expect(knoepfe()).toEqual(['Springen']); expect(hinweise()).toEqual([]);
@@ -71,7 +71,7 @@ describe('Wenig auf dem Schirm', () => {
     expect(knoepfe()).toEqual(['Springen']); expect(hinweise()).toEqual(['Einfach weiterlaufen!']);
     cleanup();
     zeige('kartonleiter');
-    expect(knoepfe()).toEqual(['Leiter', 'Springen']); expect(document.querySelector('.skj-ring-stand')).toBeNull();
+    expect(knoepfe()).toEqual(['Leiter']); expect(document.querySelector('.skj-ring-stand')).toBeNull();
     druecke(/Leiter/); expect(getan).toEqual([{ art: 'tun' }]);
     cleanup();
     // Auf der Leiter zieht man im Takt, mit demselben Ring wie an der Hecke.
@@ -79,11 +79,11 @@ describe('Wenig auf dem Schirm', () => {
     zeige('aufLeiter');
     expect(document.querySelector('.skj-zugring')).not.toBeNull(); druecke(/Ziehen/); expect([getan.length, gezogen]).toEqual([1, 1]);
   });
-  it('in keinem Bild mehr als zwei Knöpfe unter dem Daumen, beim Alien vier und nie zwei Sätze, in keiner Sprache ein roher Schlüssel', () => {
+  it('beim Menschen nie mehr als ein Knopf unter dem Daumen, beim Alien vier und nie zwei Sätze, in keiner Sprache ein roher Schlüssel', () => {
     for (const sprache of ['de', 'en'] as const) for (const name of Object.keys(SPIELBILDER) as Bildname[]) {
       setzeSprachwahl(sprache);
       zeige(name);
-      expect(knoepfe().length, name).toBeLessThanOrEqual(name.startsWith('alien') ? 4 : 2);
+      expect(knoepfe().length, name).toBeLessThanOrEqual(name.startsWith('alien') ? 4 : 1);
       expect(hinweise().length, name).toBeLessThanOrEqual(1);
       const alles = document.body.innerHTML;
       expect(alles, name).not.toContain('schuhkarton.'); expect(alles, name).not.toMatch(/\{[a-z]+\}/);
@@ -100,9 +100,9 @@ describe('Wenig auf dem Schirm', () => {
 
 describe('Mensch', () => {
   it.each<[Bildname, string[]]>([
-    ['mensch', ['Springen']], ['zu', ['Springen']], ['schluesselFehlen', ['Springen']], ['werkzeugFehlt', ['Springen']], ['ansetzen', ['Ansetzen', 'Springen']], ['vernagelt', ['Springen']], ['kasten', ['Knacken', 'Springen']], ['riegel', ['Knacken', 'Springen']], ['brett', ['Runter', 'Springen']], ['unterLoch', ['Hoch', 'Springen']], ['tunnel', ['Springen']], ['garten', ['Springen']],
-    ['klappe', ['Raus!', 'Springen']], ['fenster', ['Raus!', 'Springen']], ['luke', ['Raus!', 'Springen']], ['gitter', ['Raus!', 'Springen']], ['mauerloch', ['Raus!', 'Springen']], ['oberlicht', ['Raus!', 'Springen']], ['abfluss', ['Raus!', 'Springen']],
-    ['imKarton', ['Springen']], ['kartonrolle', ['Springen']], ['kartonloch', ['Springen']], ['kartonseil', ['Springen']], ['kartonleiter', ['Leiter', 'Springen']], ['aufLeiter', ['Ziehen']], ['hand', ['Zappeln']], ['klettert', ['Ziehen', 'Springen']], ['unterwegs', []], ['liegt', []], ['frei', []],
+    ['mensch', ['Springen']], ['zu', ['Springen']], ['schluesselFehlen', ['Springen']], ['werkzeugFehlt', ['Springen']], ['ansetzen', ['Ansetzen']], ['vernagelt', ['Springen']], ['kasten', ['Knacken']], ['riegel', ['Knacken']], ['brett', ['Runter']], ['unterLoch', ['Hoch']], ['tunnel', ['Springen']], ['garten', ['Springen']],
+    ['klappe', ['Raus!']], ['fenster', ['Raus!']], ['luke', ['Raus!']], ['gitter', ['Raus!']], ['mauerloch', ['Raus!']], ['oberlicht', ['Raus!']], ['abfluss', ['Raus!']],
+    ['imKarton', ['Springen']], ['kartonrolle', ['Springen']], ['kartonloch', ['Springen']], ['kartonseil', ['Springen']], ['kartonleiter', ['Leiter']], ['aufLeiter', ['Ziehen']], ['hand', ['Zappeln']], ['klettert', ['Ziehen']], ['unterwegs', []], ['liegt', []], ['frei', []],
   ])('%s: %j', (name, soll) => { zeige(name); expect(knoepfe()).toEqual(soll); });
 
   it('ein Druck genügt, mit Finger wie mit E, und Festhalten zählt nicht noch einmal', () => {
@@ -130,13 +130,27 @@ describe('Mensch', () => {
     expect(ring()).toBeLessThan(weit); expect(ring()).toBeLessThan(zugweite(KLETTERN.zug.takt.von)); expect(ring()).toBeGreaterThan(1);
     zug = { ...HEIL, seit: 0.9, folge: 0, sitzt: false }; spaeter();
     expect(document.querySelector<HTMLElement>('.skj-zugring')!.style.opacity).toBe('0');
-    // Springen heißt loslassen und zieht nicht.
-    taste('Space'); hoch('Space'); expect([gezogen, gehuepft]).toEqual([2, [true, false]]);
+    // Die Leertaste ist derselbe Knopf. Loslassen geht hier nur, indem man zurückläuft …
+    taste('Space'); hoch('Space'); expect([gezogen, gehuepft]).toEqual([3, []]);
+    // … oder wenn die Hand schon ausholt: Dann springt er wieder.
+    spaeter((s) => { const ich = s.menschen.find((m) => m.id === (s.ich as { mensch: number }).mensch)!; s.alien.anlauf = { x: ich.x, y: 0, z: ich.z, seit: s.zeit, dauer: 0.4, ding: null, mensch: null }; });
+    expect(knoepfe()).toEqual(['Springen']);
+    druecke('Springen'); lass('Springen'); expect([gezogen, gehuepft]).toEqual([3, [true, false]]);
   });
   it('Springen zählt, solange es gedrückt ist; ein Fensterwechsel lässt los', () => {
     zeige('mensch');
     taste('Space'); hoch('Space'); taste('Space'); fireEvent.blur(window);
     expect(gehuepft).toEqual([true, false, true, false]);
+  });
+  it('was in Reichweite kommt, übernimmt denselben Knopf: Der Finger liegt weiter darauf, und erst der nächste Druck tut es', () => {
+    zeige('mensch');
+    const vorher = knopf('Springen'), da = bildsicht('brett');
+    druecke('Springen'); expect(gehuepft).toEqual([true]);
+    spaeter((s) => { Object.assign(s, structuredClone(da), { zeit: s.zeit }); });
+    expect(knoepfe()).toEqual(['Runter']); expect(knopf(/Runter/)).toBe(vorher);
+    lass(/Runter/); expect([gehuepft, getan]).toEqual([[true, false], []]);
+    druecke(/Runter/); lass(/Runter/); taste('Space'); hoch('Space');
+    expect([gehuepft, getan]).toEqual([[true, false], [{ art: 'tun' }, { art: 'tun' }]]);
   });
   it('am Knopf steht, wie weit die Schlösser schon sind', () => {
     zeige('riegel');

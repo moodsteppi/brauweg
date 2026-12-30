@@ -9,6 +9,7 @@ import { tf } from '../../../i18n/einsetzen';
 import { abonniere, holeEinstellungen, setzeEinstellungen } from '../../../klang';
 import { beimDruck } from '../../oberflaeche/druck';
 import { fuehle, kannVibrieren, setzeVibration } from '../../oberflaeche/fuehlbar';
+import { Symbol } from '../../oberflaeche/rahmen/Symbole';
 import { Gesicht, Hakenbild, Haustierbild, Kartonbild, Lebenbild, Menuebild, Rausbild, Schluesselbild, Werkzeugbild } from './Bilder';
 import { farbstil } from './farbstil';
 import type { Andere, Bedarf, Lage } from './lage';
@@ -66,11 +67,11 @@ export function Menue({ rolle, vibration, onVibration, onZu, onVerlassen }: { ro
       <div className="skj-menue-fuss">
         {kannVibrieren() && (
           <button type="button" role="switch" aria-checked={vibration} onClick={() => { setzeVibration(!vibration); onVibration(!vibration); fuehle('halten'); }}>
-            {t('schuhkarton.spiel.vibration')}: {t(vibration ? 'schuhkarton.spiel.an' : 'schuhkarton.spiel.aus')}
+            <Symbol art="vibration" />{t('schuhkarton.spiel.vibration')}: {t(vibration ? 'schuhkarton.spiel.an' : 'schuhkarton.spiel.aus')}
           </button>
         )}
-        <button type="button" onClick={onVerlassen}>{t('schuhkarton.spiel.verlassen')}</button>
-        <button type="button" className="sk-haupt" autoFocus onClick={onZu}>{t('schuhkarton.spiel.weiter')}</button>
+        <button type="button" onClick={onVerlassen}><Symbol art="verlassen" />{t('schuhkarton.spiel.verlassen')}</button>
+        <button type="button" className="sk-haupt" autoFocus onClick={onZu}><Symbol art="los" />{t('schuhkarton.spiel.weiter')}</button>
       </div>
     </div>
   );

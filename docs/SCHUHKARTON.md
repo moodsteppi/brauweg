@@ -68,6 +68,8 @@ Wohnzimmer mit Sofa, Couchtisch, Fernseher und Sessel, Küche mit Esstisch, Stuh
   - **Der leichte Weg ist die Leiter** (`LEITER`). Sie steht in jeder Runde an derselben Stelle, und wer sie anfasst, klettert von allein hinaus, langsam und ohne dass etwas schiefgehen kann:
     neun Sprossen, zusammen 15 s (`KARTONWERTE.leiter`). Wer dabei im Takt „Ziehen“ drückt, ist in rund 9 s oben (`KARTONWERTE.zug`), derselbe Ring wie beim Klettern; danebenliegen kostet nichts. So kommt jeder heraus, auch wer keinen Sprung trifft; wer springen kann, ist zwei- bis dreimal so schnell. Als einziger Weg hier hat sie einen Knopf:
     Wer nur vorbeiläuft, soll nicht 15 s festhängen.
+  - **Oben springt man hinunter.** Ob Leiter, Seil, Rolle, Fenster oder Oberlicht: Man zieht sich auf die Kante und springt von dort im Bogen ab, so schnell wie bei jedem Fall (`DURCHGANG.absprung`, `gangpunkte` in `arena.ts`).
+    Der Weg bleibt trotzdem fest, sonst fiele wieder in den Karton, wer nach der ganzen Leiter aus Versehen zurücklenkt. Wie die Figur dabei aussieht, sagt Stück für Stück `gangHaltung()`.
   - **Zwei große Schilder** hängen im Schuhkarton über den Wegen: EASY über der Leiter, HARD über dem offenen Weg, zu dem man springen muss. Was nicht im Bild ist, zeigen sie vom Rand aus.
     Wer schon auf einer der Sachen steht, sieht nur noch HARD.
   - **Der Blick geht von selbst zum nächsten Sprung** (`sprungziel` in `kamera.ts`): Sobald man auf dem Würfel oder einer anderen Sache steht, dreht die Kamera zur nächsten, von der letzten aus zum Weg
@@ -103,9 +105,9 @@ Wohnzimmer mit Sofa, Couchtisch, Fernseher und Sessel, Küche mit Esstisch, Stuh
     (`ALIEN.umschau`), geht sie darüber (`suchhoehe` in `alien-hand.ts`). Genauso zeigt der Finger (`zeigeflaechen` in `kamera.ts`): Bild und Regel dürfen nie auseinanderlaufen.
   - Das Alien sieht Tische und Stühle als durchscheinende Platten (`modelle/tischglas.ts`): Es muss sehen, wer darunter läuft, und auch, worauf jemand steht.
 - **Klettern** muss man im Garten an Rankhecke, Efeumauer und Holzstoß, auf jedem Weg mindestens dreimal: dagegenlaufen, dann geht es mit 0,9 m/s nach oben und
-  sonst nirgendwohin, je Hecke knapp drei Sekunden. **Wer den großen Knopf drückt („Ziehen“), ist schneller oben:** Im Takt gedrückt (0,40 bis 0,65 s nach dem
+  sonst nirgendwohin, je Hecke knapp drei Sekunden. **Wer den Knopf drückt („Ziehen“), ist schneller oben:** Im Takt gedrückt (0,40 bis 0,65 s nach dem
   letzten Zug, dann liegt der Ring im grünen Streifen um den Knopf und der Knopf ist grün; wer nicht drückt, für den beginnt er nach 0,8 s von selbst wieder) bringt ein Zug 28 cm, wild gehämmert 4,5 cm; mit gutem Takt dauert eine Hecke rund ein Drittel
-  kürzer. Zahlen in `KLETTERN.zug`, Regeln in `bewegung.ts`. Springen heißt loslassen. Die Hand braucht 0,95 s, um einen abzupflücken, doppelt so lange wie
+  kürzer. Zahlen in `KLETTERN.zug`, Regeln in `bewegung.ts`. Zurücklaufen heißt loslassen (`KLETTERN.weg`), denn der eine Knopf zieht ja schon; schräg bleibt man hängen. Die Hand braucht 0,95 s, um einen abzupflücken, doppelt so lange wie
   sonst, und genau so lange hat man Zeit, sich fallen zu lassen. Greift sie daneben, hängt sie 3,6 s in den Ranken. Das Alien selbst steigt darüber weg.
 - **Im Garten ist man immer zu hören.** Tritt jemand hinaus, bekommt das Alien einen Alarm, und solange er dort ist, zeigt ein Pfeil auf ihn.
   Es läuft ihm durch Haustür, Balkontür oder Seitentür nach und kann ihn bis zum Tor fangen.
@@ -134,7 +136,7 @@ Drei bis vier Spiele je Kästchen heißt: Meist horcht das Alien einmal dazwisch
 
 ### Knacken
 
-Wer am Kästchen oder am Ausgang den großen Knopf drückt, bekommt ein kurzes Geschicklichkeitsspiel, je Riegel eins.
+Wer am Kästchen oder am Ausgang den Knopf drückt, bekommt ein kurzes Geschicklichkeitsspiel, je Riegel eins.
 **Abbrechen** geht jederzeit, mit dem Knopf über der Karte (am PC Q) oder durch Weglaufen; was geschafft ist, bleibt. Mit dem Knopf (`{ art: 'lassen' }`) steht man
 im selben Augenblick still davor und ist nicht mehr zu hören. Solange eine Schallwelle unterwegs ist, wird er groß und rot. Alle, die daran arbeiten, zählen zusammen, jede Person mit ihrer eigenen Aufgabe.
 Am selben Kästchen oder Ausgang bekommt niemand dasselbe Spiel zweimal.
@@ -165,7 +167,7 @@ Im ganzen Haus liegen 62 **Dinge** in Alien-Größe herum, von jeder freien Stel
 | leicht | Socke, Mütze, Klorolle, Müslischachtel, Zeitung, Papierhaufen, Zimmerpflanze | **weht** es 4 bis 7 m weit weg und wartet danach 1 s |
 
 - **Hinein und heraus geht es mit einem Satz** (`jagd/schluepfen.ts`, Zahlen in `SCHLUPF`): 0,2 s lang führt das Spiel die Figur über den Rand, lenken, springen
-  und den großen Knopf drücken kann man so lange nicht. In Busch und Papierhaufen springt sie, in den Schuh klettert sie, Karton, Tasse und Kissen hebt sie an,
+  und den Knopf drücken kann man so lange nicht. In Busch und Papierhaufen springt sie, in den Schuh klettert sie, Karton, Tasse und Kissen hebt sie an,
   unter Möbel und Zeitung rutscht sie (`WEISE` in `jagd/schlupf.ts` des Clients). Das Ding bewegt sich mit, das sieht auch das Alien, wenn es hinschaut.
   - Fangen und umwerfen kann es einen auch mitten im Satz. Wer herauskommt, ist sofort zu sehen; hinein gelten die 0,8 s wie bisher.
   - Wer nur eine Ecke streift oder dahinter keinen Platz hat (Tischbein, Wand), läuft einfach weiter. Hebt das Alien das Ding weg, endet der Satz.
@@ -438,6 +440,8 @@ nicht Gestaltung: Auch wer die Leitung mitliest, erfährt nichts.
 
 ### Festlegungen, die man nicht im Code sucht
 
+- **Einen Namen fragt das Spiel nicht.** Er kommt aus dem Konto von Brauweg Spielen; wer als Gast spielt, heißt dort schon irgendwie.
+- **Plätze** stellt man mit einem Regler ein, der sich ziehen und wischen lässt und einrastet (`Platzregler.tsx`). Jeder Knopf im Eingang, Warteraum und Ergebnis hat ein Symbol (`Symbole.tsx`).
 - Wer nach 45 s nicht zurück ist, dessen Platz spielt ein Bot. Kommt die Person später in derselben Runde zurück, bekommt
   sie ihn wieder.
 - „Alien auslosen“ würfelt über alle Plätze, auch die der Bots.
@@ -543,8 +547,8 @@ der gleichnamigen `.ts` oder `.tsx`.
 ## Anzeige und Steuerung
 
 In der Runde stehen auf dem Bild: oben **eine** kleine Pille (Uhr, Schlüssel, eigene Leben; Antippen öffnet das Menü), für Menschen daneben die
-kleine Karte und unter der Pille eine Zeile mit den Werkzeugen, die sie brauchen (jedes in der Farbe seines Ausgangs; blass: fehlt, hell: liegt da, ausgefüllt: dabei, mit Haken: steckt schon), darunter höchstens **ein** Hinweis (horcht das Alien, steht dort stattdessen „Stehen bleiben!“), am Rand die kleinen Pfeile zu den Ausgängen, und unter dem rechten Daumen für Menschen höchstens **zwei** Knöpfe, für das Alien vier: Greifen
-groß, Horchen, Schlag und Übersicht klein. Horchen und Schlag zeigen ihre Pause als Ring. Der große der Menschen richtet sich nach der Lage (Durch, Knacken, Zappeln …) und fehlt, wenn es nichts zu tun gibt.
+kleine Karte und unter der Pille eine Zeile mit den Werkzeugen, die sie brauchen (jedes in der Farbe seines Ausgangs; blass: fehlt, hell: liegt da, ausgefüllt: dabei, mit Haken: steckt schon), darunter höchstens **ein** Hinweis (horcht das Alien, steht dort stattdessen „Stehen bleiben!“), am Rand die kleinen Pfeile zu den Ausgängen, und unter dem rechten Daumen für Menschen **ein einziger** Knopf, für das Alien vier: Greifen
+groß, Horchen, Schlag und Übersicht klein. Horchen und Schlag zeigen ihre Pause als Ring. Der Knopf der Menschen springt; ist etwas in Reichweite, tut er stattdessen genau das (Runter, Knacken, Sabotage, Zappeln, Ziehen …) und zeigt es mit Bild und Wort.
 Ist beim Alien etwas kaputt, zeigt ein rotes Zeichen dorthin; steht es davor, wird aus „Greifen“ ein grünes „Reparieren“. Ein Knackspiel legt sich als Karte darüber. Wer etwas Neues anzeigen will, ersetzt dafür etwas: Diese
 Grenze ist der Sinn der Anzeige. Alles gilt hochkant wie quer, auch die Minispiele.
 
@@ -553,9 +557,9 @@ Grenze ist der Sinn der Anzeige. Alles gilt hochkant wie quer, auch die Minispie
 | Mensch läuft / sieht sich um, mit **Stick** (voreingestellt) | linker Daumen / rechts ziehen, auch von einem Knopf aus | WASD oder Pfeile / Maus ziehen |
 | … mit **Finger** oder Maus | sie läuft dem Finger nach, ein kurzer Tipp schickt sie hin / rechts ziehen, auch von einem Knopf aus, oder zweiter Finger | linke Maustaste halten oder klicken / mit der rechten ziehen; WASD geht weiter |
 | Mensch schleicht | Stick nur halb ziehen, der Knauf wird grün; mit Finger: nah an der Figur bleiben, der Ring wird grün | Umschalt halten |
-| Mensch springt | runder Knopf unten rechts (96 px, der größte, solange es nichts zu tun gibt) | Leertaste |
-| Mensch tut (hindurch, knacken, zappeln, ziehen, Streich) | großer Knopf | E |
-| Mensch klettert | gegen Tischbein, Möbel oder Hecke laufen, dabei im Takt auf den großen Knopf; springen heißt loslassen | ebenso, der große Knopf ist E |
+| Mensch springt | der Knopf unten rechts, solange nichts in Reichweite ist | Leertaste |
+| Mensch tut (hindurch, knacken, zappeln, ziehen, Streich) | derselbe Knopf | Leertaste oder E |
+| Mensch klettert | gegen Tischbein, Möbel oder Hecke laufen, dabei im Takt auf den Knopf; zurücklaufen heißt loslassen | ebenso |
 | Mensch schaut auf die Karte | die kleine Karte antippen | M |
 | Knackspiel | auf der Karte tippen, ziehen oder halten; „Abbrechen“ darüber | ebenso mit der Maus, Q bricht ab; Tasten stehen in `jagd/knackspiel/` |
 | Alien führt die Hand, mit **Finger** oder Maus (voreingestellt) | Finger ziehen, die Hand liegt genau darunter und ist durchsichtig | Maus |
@@ -572,8 +576,12 @@ Getippt wird großzügig: Ein Mensch zählt bis 56 Pixel neben dem Finger als ge
 (`Papier.tsx`): Hintergründe sind flache Bögen ohne Tinte (`Bogen`), nur worauf es ankommt, ist eine ausgeschnittene Figur mit hellem Rand (`Puppe`). Das Umblättern macht allein das CSS (`skj-folge-bild`),
 wer weniger Bewegung eingestellt hat, sieht alle vier nebeneinander. Mehr als diese drei Sachen je Rolle gehören in die Übung oder in die Hinweise im Spiel.
 
+- **Als Ladebild:** Wer einen Raum betritt, sieht sie, während `vorrat.ts` baut; unten läuft ein Balken mit, und „Los“ geht erst, wenn alles da ist (höchstens 8 s, `LAEDT_HOECHSTENS`). „Nicht mehr anzeigen“ merkt sich das Gerät
+  (`anleitungAus()` in `Anleitung.tsx`), danach gibt es sie nur noch im Eingang, für jede Rolle.
+- **Karte ansehen** (`Kartenschau.tsx`) zeigt im Eingang dasselbe Haus wie die kleine Karte im Spiel, groß und mit allen Ausgängen, Kästchen, Tunneln und Stellen zum Sabotieren.
+
 **Zwei Arten zu steuern** (`jagd/eingabe/steuerung.ts`): Jede Rolle kann auch das, was die andere voreingestellt hat. Umgestellt wird im Menü an der Uhr, auch mitten in der Runde, oder unter der Anleitung;
-jede Rolle merkt sich ihre Wahl für sich, auf diesem Gerät. Der Server erfährt davon nichts, er bekommt dieselben Befehle `laufen` und `hand`.
+jede Rolle merkt sich ihre Wahl für sich, auf diesem Gerät. Überall ist es dieselbe Wahl aus zwei Symbolen, Stick und Finger, unter der Überschrift „Steuerung“ (`Steuerungswahl.tsx`). Der Server erfährt davon nichts, er bekommt dieselben Befehle `laufen` und `hand`.
 
 - **Dem Finger nach** (`nachlauf.ts`): Sie läuft, solange er liegt, und steht, sobald er abhebt; sonst wäre niemand rechtzeitig still. Wie schnell, sagt der Abstand auf dem Bildschirm, nicht am Boden:
   Den sieht man flach von hinten. Wer in den rechten 40 % des Bilds aufsetzt (`DREHSEITE`), dreht den Blick; links aufgesetzt darf der Finger zum Laufen überallhin. Ein Tipp schickt sie bis zur Stelle; steht etwas im Weg, gibt sie nach 0,4 s auf. Der Ring am Boden zeigt, wohin.

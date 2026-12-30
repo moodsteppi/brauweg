@@ -1,11 +1,12 @@
 /**
  * Alles rund um die Runde mit festem Inhalt: Warteraum, Anleitung, Übung und Ergebnis. Die Anzeige in der Runde zeigt `runde.html`, dort mit
  * echter Szene dahinter. Schalter in der Adresse:
- *   bild=warteraum|anleitung|uebung|ergebnis   rolle=mensch|alien   frei=0..5 (so viele sind entkommen)   zeit=1 (die Zeit lief ab)   spiel=1 (danach geht es los)
+ *   bild=eingang|warteraum|anleitung|karte|uebung|ergebnis   rolle=mensch|alien   frei=0..5 (so viele sind entkommen)   zeit=1 (die Zeit lief ab)
+ *   laden=0..1 (Anleitung als Ladeschirm, so weit ist er)   zufall=1 (dabei steht die Rolle noch nicht fest)
  *   menschen=1..5 (Ergebnis und Warteraum; dort steht das Alien dazu)   leute=1..6 (so viele Geräte im Warteraum, der Rest sind Bots)
  *   gast=1 (nicht Gastgeber)   lang=1 (längste Namen)   en=1
  */
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import type { MenschId } from '@brauweg/schuhkarton-kern/jagd/typen';
@@ -17,9 +18,11 @@ import '../../../styles.css';
 import '../../schuhkarton.css';
 import '../../oberflaeche/rahmen/rahmen.css';
 import { setzeSprachwahl } from '../../../i18n';
+import { Eingang } from '../../oberflaeche/rahmen/Eingang';
 import { Warteraum } from '../../oberflaeche/rahmen/Warteraum';
 import { Anleitung } from '../oberflaeche/Anleitung';
 import { Ergebnis } from '../oberflaeche/Ergebnis';
+import { Kartenschau } from '../oberflaeche/Kartenschau';
 import { Uebung } from '../oberflaeche/Uebung';
 import { frischeSicht, insKarton, LANGE_NAMEN, NAMEN } from './spielbilder';
 
@@ -46,12 +49,18 @@ function Ende(): ReactNode {
 function Raum(): ReactNode {
   const leute = namen.slice(0, Math.max(1, Math.min(menschen + 1, Number(wahl.get('leute') ?? 3)))).map((n, i) => ({ id: `p${i}`, name: n, da: true }));
   return <div className="sk-rahmen"><Warteraum lobby={{ code: 'ABC234', ich: wahl.has('gast') ? 'p1' : 'p0', gastgeber: 'p0', plaetze: (menschen + 1) as Plaetze, alien: wahl.has('los') ? 'zufall' : 'p0', laeuft: false, leute }} hinweis={null} getrennt={false}
-    senden={(n) => console.info(JSON.stringify(n))} onVerlassen={melde('verlassen')} onAnleitung={melde('anleitung')} /></div>;
+    senden={(n) => console.info(JSON.stringify(n))} onVerlassen={melde('verlassen')} /></div>;
 }
 
-const zu = melde('fertig'), danach = wahl.has('spiel');
+function Tor(): ReactNode {
+  const [code, setCode] = useState(wahl.get('raum') ?? '');
+  return <div className="sk-rahmen"><Eingang code={code} setCode={setCode} beschaeftigt={false} meldung={null} onZurueckZumPlatz={null} onSofort={melde('sofort')} onKarte={melde('karte')}
+    onAnlegen={melde('anlegen')} onBeitreten={melde('beitreten')} onAnleitung={melde('anleitung')} /></div>;
+}
+
+const zu = melde('fertig');
 createRoot(document.getElementById('root')!).render(
-  <div className={name === 'warteraum' ? 'sk sk-voll' : 'sk'}>
-    {name === 'uebung' ? <Uebung rolle={rolle} danachSpiel={danach} onFertig={zu} /> : name === 'ergebnis' ? <Ende /> : name === 'warteraum' ? <Raum /> : <Anleitung rolle={rolle} danachSpiel={danach} onFertig={zu} />}
+  <div className={name === 'warteraum' || name === 'eingang' ? 'sk sk-voll' : 'sk'}>
+    {name === 'uebung' ? <Uebung rolle={rolle} onFertig={zu} /> : name === 'ergebnis' ? <Ende /> : name === 'warteraum' ? <Raum /> : name === 'eingang' ? <Tor /> : name === 'karte' ? <Kartenschau onZu={zu} /> : <Anleitung rolle={rolle} laden={wahl.has('laden') ? { anteil: Number(wahl.get('laden')), fest: !wahl.has('zufall'), sofort: true } : null} onFertig={zu} />}
   </div>,
 );

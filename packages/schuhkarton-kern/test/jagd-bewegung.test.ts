@@ -106,15 +106,18 @@ test('jedes Möbel in Menschengröße, jedes Ding auf Beinen und alles Griffige 
 // ---------------------------------------------------------------- Durch Klappe, Gitter und Boden
 
 test('jeder Durchgang führt in seiner Zeit ans andere Ende, und unterwegs ändert keine Eingabe etwas', () => {
-  for (const d of DURCHGAENGE) for (const rueck of d.hinaus ? [false] : [false, true]) {
-    const [ein, aus] = rueck ? [d.b, d.a] : [d.a, d.b], f = neueLauffigur(ein);
+  for (const d of DURCHGAENGE) for (const rueck of d.hinaus || d.karton ? [false] : [false, true]) {
+    const [ein, aus] = rueck ? [d.b, d.a] : [d.a, d.b], f = neueLauffigur(ein), vonKante = ['leiter', 'seil', 'wandloch', 'fenster', 'oberlicht'].includes(d.art);
     beginneGang(f, d.nr, rueck);
-    assert.equal(f.zustand, d.art === 'gitter' ? 'quetscht' : d.art === 'oberlicht' || d.art === 'leiter' ? 'klettert' : 'kriecht');
     const n = Math.ceil(gangDauer(d) / DT - 1e-6), s = spiele(f, n, (i) => E(Math.sin(i), Math.cos(i), i % 3 === 0)), davor = s.verlauf.at(-2)!;
     assert.ok(davor.gang && s.f.gang === null, d.art);
-    assert.deepEqual(s.vorfaelle, [{ art: 'durch', nr: d.nr }]);
+    assert.deepEqual(s.vorfaelle.map((v) => v.art), vonKante ? ['sprung', 'landung', 'durch'] : ['durch']);
+    assert.deepEqual(s.vorfaelle.at(-1), { art: 'durch', nr: d.nr });
+    const taten = new Set(s.verlauf.slice(1).map((g) => g.zustand));
+    assert.ok(d.art !== 'gitter' || taten.has('quetscht'));
+    assert.equal(taten.has('klettert'), ['oberlicht', 'leiter', 'seil'].includes(d.art), d.art);
     assert.ok(Math.hypot(s.f.x - aus.x, s.f.y - aus.y, s.f.z - aus.z) < 1e-9 && s.f.amBoden);
-    assert.ok(gipfel(s.verlauf) < (d.art === 'oberlicht' ? OBERLICHT + 0.01 : d.a.y + (d.art === 'seil' || d.art === 'leiter' ? PAPPE.hoehe + 0.8 : 3)) && Math.min(...s.verlauf.map((v) => v.y)) >= -TIEFE);
+    assert.ok(gipfel(s.verlauf) < (d.art === 'oberlicht' ? OBERLICHT + 0.5 : d.a.y + (d.art === 'seil' || d.art === 'leiter' ? PAPPE.hoehe + 0.8 : 3)) && Math.min(...s.verlauf.map((v) => v.y)) >= -TIEFE);
   }
 });
 

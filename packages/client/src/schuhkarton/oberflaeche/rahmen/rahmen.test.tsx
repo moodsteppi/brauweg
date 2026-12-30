@@ -1,6 +1,6 @@
 import type { Lobby } from '@brauweg/schuhkarton-kern/jagd/protokoll';
 import type { Sitz } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, createEvent, fireEvent, render, screen, within } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -58,7 +58,7 @@ it('Texte: beide Sprachen haben dieselben Schlüssel', () => {
 
 describe('Warteraum', () => {
   const zeige = (l: Lobby, senden = vi.fn(), getrennt = false) => {
-    render(<Warteraum lobby={l} hinweis={null} getrennt={getrennt} senden={senden} onVerlassen={() => undefined} onAnleitung={() => undefined} />);
+    render(<Warteraum lobby={l} hinweis={null} getrennt={getrennt} senden={senden} onVerlassen={() => undefined} />);
     return senden;
   };
   it('wer angetippt wird, ist das Alien; auch der erste Bot', () => {
@@ -79,6 +79,37 @@ describe('Warteraum', () => {
     expect(document.querySelectorAll('.sk-buehne[data-zahl="6"] .sk-platz')).toHaveLength(6);
     // Fünf Menschen, fünf verschiedene Farben.
     expect(plaetzeVon(lobby({ plaetze: 6, alien: 'p1' })).filter((p) => p.rolle === 'mensch').map((p) => p.mensch)).toEqual([0, 1, 2, 3, 4]);
+  });
+
+  describe('Plätze ziehen', () => {
+    const PUNKT = { pointerId: 1, clientY: 0 };
+    const wisch = (dx: number, dauer: number, bis: 'pointerUp' | 'pointerCancel' = 'pointerUp', l = lobby({ plaetze: 4 })) => {
+      const senden = zeige(l), leiste = screen.getByRole('radiogroup', { name: 'Plätze' });
+      // Fünf Zahlen zu je 50 Punkten.
+      leiste.getBoundingClientRect = () => ({ width: 250 }) as DOMRect;
+      const bei = (name: 'pointerDown' | 'pointerMove' | 'pointerUp' | 'pointerCancel', clientX: number, um: number): void => { const e = createEvent[name](leiste, { ...PUNKT, clientX }); Object.defineProperty(e, 'timeStamp', { value: um }); fireEvent(leiste, e); };
+      bei('pointerDown', 100, 1000); bei('pointerMove', 100 + dx / 2, 1000 + dauer / 2); bei('pointerMove', 100 + dx, 1000 + dauer);
+      const mitten = leiste.style.getPropertyValue('--ort');
+      bei(bis, 100 + dx, 1000 + dauer);
+      const an = within(leiste).getAllByRole('radio').find((e) => e.getAttribute('aria-checked') === 'true')!.textContent;
+      cleanup();
+      return { gesendet: senden.mock.calls.map(([n]) => (n as { plaetze: number }).plaetze), mitten: Math.round(Number(mitten) * 100) / 100, an };
+    };
+    it('von der Auswahl aus: Der Knauf hängt am Finger und rastet auf der nächsten Zahl ein, noch bevor der Server antwortet', () => {
+      expect(wisch(60, 600)).toEqual({ gesendet: [5], mitten: 3.2, an: '5' });
+      expect(wisch(-90, 600)).toEqual({ gesendet: [2], mitten: 0.2, an: '2' });
+      expect(wisch(20, 600)).toMatchObject({ gesendet: [], an: '4' });
+    });
+    it('ein kurzer Wisch springt eine Zahl weiter, ein abgebrochener nirgendwohin', () => {
+      expect(wisch(18, 120)).toMatchObject({ gesendet: [5], an: '5' });
+      expect(wisch(90, 600, 'pointerCancel')).toMatchObject({ gesendet: [], an: '4' });
+    });
+    it('am Rand ist Schluss, und wer schon da ist, wird nicht hinausgewischt', () => {
+      const voll = wisch(500, 600); expect(voll).toMatchObject({ gesendet: [6], an: '6' }); expect(voll.mitten).toBeLessThan(6);
+      const leute = ['Bo', 'Kim', 'Lu'].map((name, i) => ({ id: `p${i + 1}`, name, da: true }));
+      expect(wisch(-200, 600, 'pointerUp', lobby({ plaetze: 4, leute }))).toMatchObject({ gesendet: [3], an: '3' });
+    });
+    it('Gäste ziehen nichts', () => { expect(wisch(60, 600, 'pointerUp', lobby({ plaetze: 4, gastgeber: 'p2' }))).toMatchObject({ gesendet: [], an: '4' }); });
   });
 
   it('startet nicht ohne Leitung', () => {

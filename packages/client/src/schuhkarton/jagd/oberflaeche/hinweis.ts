@@ -10,9 +10,9 @@ import { kartonweg } from '@brauweg/schuhkarton-kern/jagd/karton';
 import { alleSchluessel, ausgangZu, istVersorgt, streicheAus, vorDurchgang, vorPanne, werkzeugFuer } from '@brauweg/schuhkarton-kern/jagd/tun';
 import { LOECHER, untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { Ausgangfarbe, DurchgangSicht, MenschId, MenschSicht, PflichtStufe, Phase, Punkt, Sicht, SpielArt, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { ALIEN, STOERT } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { STOERT } from '@brauweg/schuhkarton-kern/jagd/werte';
 
-import { hatKnopf, inDerHand, wasFehlt, type Tat } from './tun';
+import { handDroht, hatKnopf, inDerHand, wasFehlt, type Tat } from './tun';
 
 /** wichtig: Ab jetzt ist etwas anders. gross: jetzt handeln, kurz und riesig. warnung: du bist in Gefahr. ruhig: alles andere. */
 export type Ton = 'wichtig' | 'gross' | 'warnung' | 'ruhig';
@@ -203,8 +203,7 @@ export function hinweisMensch(sicht: Sicht, ich: MenschSicht | null, tat: Tat | 
 
   const { geste, hand } = alien;
   if ((geste === 'heben' || geste === 'wehen') && weit(ich, hand) < MEIN_VERSTECK) return { text: 'aufgedeckt', ton: 'warnung' };
-  // Weiter hinauf ist er zu langsam, aber loslassen geht noch.
-  if (ich.zustand === 'klettert' && alien.anlauf && weit(ich, alien.anlauf) <= ALIEN.griffWeite) return { text: 'loslassen', ton: 'gross' };
+  if (handDroht(sicht, ich)) return { text: 'loslassen', ton: 'gross' };
   if (stufe === 'kommt') return { text: 'kommt', ton: 'gross' };
   if (stufe === 'geht' || (stufe === 'weg' && frisch(zeit, seit.stufeSeit, KURZ.istWeg))) return { text: 'istWeg', ton: 'gross' };
   if (echos.some((e) => e.mensch === ich.id && frisch(zeit, e.um, KURZ.gehoert) && zeit >= e.um)) return { text: 'gehoert', ton: 'warnung' };

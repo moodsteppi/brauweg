@@ -1,6 +1,6 @@
 /**
- * Was unter dem rechten Daumen liegt: ein großer Knopf, der sich nach der Lage richtet, und kleinere daneben. Beim Menschen Tun und
- * Springen, beim Alien Greifen oder Abstellen, daneben der Faustschlag, darüber das Horchen und klein die Übersicht. Laufen und die Hand führen brauchen keinen.
+ * Was unter dem rechten Daumen liegt: ein großer Knopf, der sich nach der Lage richtet. Beim Menschen gibt es nur ihn: Ist etwas in Reichweite, tut
+ * er genau das, sonst springt er. Beim Alien greift er oder stellt ab, dazu kommen kleinere: daneben der Faustschlag, darüber das Horchen und klein die Übersicht. Laufen und die Hand führen brauchen keinen.
  * Steht das Alien vor etwas Kaputtem, repariert der große Knopf.
  */
 import { useEffect, useRef, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
@@ -77,36 +77,29 @@ function Zugring({ zug, art }: { zug: () => Zug | null; art: keyof typeof TAKTE 
   return <><i className="skj-zugstreifen" style={{ transform: `scale(${streifen.toFixed(3)})`, '--loch': `${(100 / streifen).toFixed(1)}%` } as CSSProperties} /><i ref={ring} className="skj-zugring" /><em ref={ruf} className="skj-patzer" aria-hidden="true" /></>;
 }
 
-/** Wie lange der Sprungknopf unten ist, zählt; der Finger bleibt deshalb gefangen, auch wenn der Daumen rutscht. */
-function Sprungknopf({ onSpringen }: { onSpringen: (an: boolean) => void }): ReactNode {
-  const hoch = (): void => onSpringen(false);
-  return (
-    <button type="button" className="skj-springen" aria-label={t('schuhkarton.jagd.springen')}
-      onPointerDown={(e: PointerEvent<HTMLButtonElement>) => {
-        if (e.button > 0) return;
-        e.preventDefault();
-        try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* Der Finger ist schon wieder weg. */ }
-        onSpringen(true);
-      }}
-      onPointerUp={hoch} onPointerCancel={hoch} onLostPointerCapture={hoch}
-      onClick={(e) => { if (e.detail === 0) { onSpringen(true); hoch(); } }}>
-      <Springbild /><kbd>␣</kbd>
-    </button>
-  );
-}
-
-export function MenschKnoepfe({ mensch: { tat, frei }, zug, onTun, onSpringen }: { mensch: Pick<MenschLage, 'tat' | 'frei'>; zug: () => Zug | null; onTun: () => void; onSpringen: (an: boolean) => void }): ReactNode {
+/**
+ * Der eine Knopf des Menschen. Er bleibt derselbe, auch wenn sich ändert, was er tut: Läge der Finger beim Wechsel auf einem anderen, hörte der
+ * Sprung nie auf. Wie lange er unten ist, zählt; deshalb bleibt der Finger gefangen, auch wenn der Daumen rutscht.
+ */
+export function MenschKnoepfe({ mensch: { tat, frei }, zug, onDruck }: { mensch: Pick<MenschLage, 'tat' | 'frei'>; zug: () => Zug | null; onDruck: (an: boolean) => void }): ReactNode {
+  const hoch = (): void => onDruck(false), hat = hatKnopf(tat.art);
   return (
     <div className="skj-knoepfe">
-      {hatKnopf(tat.art) && (
-        <button key={tat.art} type="button" className="skj-gross skj-tun" data-tat={tat.art} style={farbstil(tat.farbe)} {...beimDruck(onTun)}>
-          {tat.stand !== null && (tat.art === 'zappeln' ? <Stuecke stand={tat.stand} /> : <Ring stand={tat.stand} />)}
-          {(tat.art === 'ziehen' || tat.art === 'zappeln') && <Zugring zug={zug} art={tat.art} />}
-          {tat.werkzeug ? <Werkzeugbild art={tat.werkzeug} /> : <TatBild art={tat.art} />}<b>{tatName(tat.art)}</b><kbd>E</kbd>
+      {(hat || frei) && (
+        <button type="button" className={hat ? 'skj-gross skj-tun' : 'skj-gross skj-springen'} data-tat={hat ? tat.art : undefined} aria-label={hat ? undefined : t('schuhkarton.jagd.springen')} style={farbstil(tat.farbe)}
+          onPointerDown={(e: PointerEvent<HTMLButtonElement>) => {
+            if (e.button > 0) return;
+            e.preventDefault();
+            try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* Der Finger ist schon wieder weg. */ }
+            onDruck(true);
+          }}
+          onPointerUp={hoch} onPointerCancel={hoch} onLostPointerCapture={hoch}
+          onClick={(e) => { if (e.detail === 0) { onDruck(true); hoch(); } }}>
+          {hat && tat.stand !== null && (tat.art === 'zappeln' ? <Stuecke stand={tat.stand} /> : <Ring stand={tat.stand} />)}
+          {(tat.art === 'ziehen' || tat.art === 'zappeln') && <Zugring key={tat.art} zug={zug} art={tat.art} />}
+          {!hat ? <Springbild /> : tat.werkzeug ? <Werkzeugbild art={tat.werkzeug} /> : <TatBild art={tat.art} />}{hat && <b>{tatName(tat.art)}</b>}<kbd>␣</kbd>
         </button>
       )}
-      {/* In der Ecke, damit er stehen bleibt, wenn der große kommt und geht: Sonst träfe der Daumen den falschen. */}
-      {frei && <Sprungknopf onSpringen={onSpringen} />}
     </div>
   );
 }

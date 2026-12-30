@@ -1,7 +1,7 @@
 /** Der Warteraum: alle Plätze als Figuren nebeneinander. Wer das Alien sein soll, tippt man einfach an. */
 import { useEffect, useState, type ReactNode } from 'react';
 
-import { PLAETZE, type AlienWahl, type AnServer, type Lobby } from '@brauweg/schuhkarton-kern/jagd/protokoll';
+import type { AlienWahl, AnServer, Lobby } from '@brauweg/schuhkarton-kern/jagd/protokoll';
 
 import { t } from '../../../i18n';
 import { tf } from '../../../i18n/einsetzen';
@@ -9,15 +9,17 @@ import type { Stand } from '../../netz';
 import { grundText } from '../../text';
 import { AlienBild, MenschBild } from './Figuren';
 import { Freunde } from './Freunde';
+import { Platzregler } from './Platzregler';
 import { plaetzeVon, type Platz } from './rollen';
+import { Symbol } from './Symbole';
 import { teileRaum, type Geteilt } from './teilen';
 
 function PlatzBild({ p }: { p: Platz }): ReactNode {
   return p.rolle === 'alien' ? <AlienBild laune={p.da ? 'froh' : 'schlaeft'} className="sk-atmet" /> : <MenschBild id={p.mensch} offen={p.rolle === 'offen'} />;
 }
 
-export function Warteraum({ lobby, hinweis, getrennt, senden, onVerlassen, onAnleitung }: {
-  lobby: Lobby; hinweis: Stand['hinweis']; getrennt: boolean; senden: (n: AnServer) => void; onVerlassen: () => void; onAnleitung: () => void;
+export function Warteraum({ lobby, hinweis, getrennt, senden, onVerlassen }: {
+  lobby: Lobby; hinweis: Stand['hinweis']; getrennt: boolean; senden: (n: AnServer) => void; onVerlassen: () => void;
 }): ReactNode {
   const chef = lobby.gastgeber === lobby.ich;
   const [geteilt, setGeteilt] = useState<Geteilt | null>(null);
@@ -41,11 +43,10 @@ export function Warteraum({ lobby, hinweis, getrennt, senden, onVerlassen, onAnl
   return (
     <div className="sk-warteraum">
       <header className="sk-raumkopf">
-        <button type="button" className="sk-still" onClick={onVerlassen}>{t('schuhkarton.verlassen')}</button>
+        <button type="button" className="sk-still" onClick={onVerlassen}><Symbol art="verlassen" />{t('schuhkarton.verlassen')}</button>
         <p className="sk-raumcode"><small>{t('schuhkarton.code')}</small><strong>{lobby.code}</strong></p>
-        <button type="button" onClick={() => void teileRaum(lobby).then(setGeteilt)}>{geteilt === 'kopiert' ? t('schuhkarton.kopiert') : t('schuhkarton.teilen')}</button>
-        <button type="button" onClick={() => setFreunde(true)}>{t('schuhkarton.freunde')}</button>
-        <button type="button" className="sk-still sk-raumhilfe" onClick={onAnleitung}>{t('schuhkarton.anleitung')}</button>
+        <button type="button" onClick={() => void teileRaum(lobby).then(setGeteilt)}><Symbol art={geteilt === 'kopiert' ? 'haken' : 'teilen'} />{geteilt === 'kopiert' ? t('schuhkarton.kopiert') : t('schuhkarton.teilen')}</button>
+        <button type="button" onClick={() => setFreunde(true)}><Symbol art="freunde" />{t('schuhkarton.freunde')}</button>
       </header>
 
       <div className="sk-buehne" role="radiogroup" aria-label={t('schuhkarton.wahl')} data-zahl={lobby.plaetze}>
@@ -77,14 +78,12 @@ export function Warteraum({ lobby, hinweis, getrennt, senden, onVerlassen, onAnl
       </p>
 
       <footer className="sk-raumfuss">
-        <div className="sk-schalter" role="radiogroup" aria-label={t('schuhkarton.plaetze')}>
+        <div className="sk-plaetze">
           <span aria-hidden="true">{t('schuhkarton.plaetze')}</span>
-          {PLAETZE.map((n) => (
-            <button key={n} type="button" role="radio" aria-checked={lobby.plaetze === n} disabled={!chef || n < lobby.leute.length} onClick={() => senden({ t: 'plaetze', plaetze: n })}>{n}</button>
-          ))}
+          <Platzregler plaetze={lobby.plaetze} mindestens={lobby.leute.length} gesperrt={!chef} onWahl={(n) => senden({ t: 'plaetze', plaetze: n })} />
         </div>
-        <button type="button" className="sk-los" role="radio" aria-checked={zufall} disabled={!chef} onClick={() => waehle('zufall')}>{t('schuhkarton.auslosen')}</button>
-        {chef && <button type="button" className="sk-haupt sk-riesig" disabled={getrennt} onClick={() => senden({ t: 'start' })}>{t('schuhkarton.los')}</button>}
+        <button type="button" className="sk-los" role="radio" aria-checked={zufall} disabled={!chef} onClick={() => waehle('zufall')}><Symbol art="wuerfel" />{t('schuhkarton.auslosen')}</button>
+        {chef && <button type="button" className="sk-haupt sk-riesig" disabled={getrennt} onClick={() => senden({ t: 'start' })}><Symbol art="los" />{t('schuhkarton.los')}</button>}
       </footer>
       {freunde && <Freunde lobby={lobby} onZu={() => setFreunde(false)} />}
     </div>

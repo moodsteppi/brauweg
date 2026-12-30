@@ -22,6 +22,8 @@
 .sk input { min-height: 48px; margin-top: 4px; padding: 8px 12px; border: 2px solid var(--tinte); border-radius: 12px; background: var(--creme); color: var(--tinte); font: inherit; font-size: 17px; }
 .sk-zurueck { display: grid; place-items: center; width: 48px; height: 48px; margin-left: -10px; color: var(--tinte); }
 .sk svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.sk svg.sk-symbol { flex: none; width: 1.4em; height: 1.4em; stroke-width: 2.6; }
+.sk button:has(> .sk-symbol) { display: inline-flex; align-items: center; justify-content: center; gap: 0.5em; line-height: 1.15; }
 .sk-vorrede { font-size: 17px; }
 .sk-code-feld { letter-spacing: 0.18em; text-transform: uppercase; }
 .sk .sk-hinweis { padding: 10px 14px; border-radius: 12px; background: #e3d6b8; }
