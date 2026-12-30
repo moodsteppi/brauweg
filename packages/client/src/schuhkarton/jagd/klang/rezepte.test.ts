@@ -2,7 +2,7 @@
  * Die Klänge der Fangjagd als Zahlen: saubere Rezepte, richtige Lautheit, Spitze unter dem Begrenzer, und nichts
  * außer der Hand steigt lange an. Wie es wirklich klingt, sagt kein Test; anhören geht mit probe.ts.
  */
-import { DINGE, DURCHGAENGE, LEITER } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DINGE, DURCHGAENGE, LEITER, springtAb } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import { EREIGNIS_FUER, istVerborgen } from '@brauweg/schuhkarton-kern/jagd/sicht';
 import type { DingArt, KartonwegArt } from '@brauweg/schuhkarton-kern/jagd/typen';
@@ -204,14 +204,19 @@ describe('Zuordnung', () => {
     expect(Math.min(...KLAENGE.klebeband.baue(zufallAus(1)).map((s) => s.ab))).toBeGreaterThan(0.3);
   });
 
-  it('jeder Weg aus dem Karton klingt anders und dauert so lange, wie man unterwegs ist', () => {
+  it('jeder Weg aus dem Karton klingt anders und dauert so lange, wie man unterwegs ist, längstens bis zum Absprung', () => {
     const weg = (art: KartonwegArt) => klaengeZu({ art: 'durchgang', mensch: 0, durchgang: DURCHGAENGE.find((d) => d.art === art)!.nr, rueck: false, x: 0, y: 0, z: 0 }, { rolle: 'mensch' })[0]!;
     const arten = ['bodenloch', 'wandloch', 'seil'] as const;
     expect(arten.map(weg)).toEqual(['rolle_rutscht', 'pappe_schlupf', 'seil']);
     // Die Leiter knarrt einmal beim Aufsteigen; danach klingt jeder Zug für sich.
     const leiter = klaengeZu({ art: 'durchgang', mensch: 0, durchgang: LEITER.nr, rueck: false, x: 0, y: 0, z: 0 }, { rolle: 'mensch' });
     expect(leiter).toHaveLength(1); expect(arten.map(weg)).not.toContain(leiter[0]);
-    for (const art of arten) expect(Math.abs(laenge(KLAENGE[weg(art)].baue(zufallAus(1))) - DURCHGANG.dauer[art]), art).toBeLessThan(0.5);
+    for (const art of arten) {
+      const d = DURCHGAENGE.find((e) => e.art === art)!, dauer = DURCHGANG.dauer[art];
+      let um = 0;
+      while (um < dauer && !springtAb({ nr: d.nr, rueck: false, von: d.a, dauer, rest: dauer - um, zug: null })) um += 0.02;
+      expect(Math.abs(laenge(KLAENGE[weg(art)].baue(zufallAus(1))) - um), art).toBeLessThan(0.35);
+    }
   });
 
   it('Neues aus einem neueren Server bleibt still, statt zu werfen', () => {

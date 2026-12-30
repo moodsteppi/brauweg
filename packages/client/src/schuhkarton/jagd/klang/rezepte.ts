@@ -212,10 +212,10 @@ export const KLAENGE: Record<Klangname, Klang> = {
   },
   pappe_schlupf: {
     stufe: 'mittel', wichtig: 3, pause: 0.3,
-    // Durch das Loch in der Wand gezwängt: Die Pappe schabt und knickt, dann springt man hinunter.
+    // Durch das Loch in der Wand gezwängt: Die Pappe schabt und knickt. Absprung und Aufkommen klingen danach für sich.
     baue: (r) => [
       { quelle: 'rauschen', ab: 0, dauer: 0.5, laut: 1, huelle: ruckeln(r, 0.5, 6, 0.15), filter: { art: 'bandpass', q: 0.9, bahn: [[0, 1900], [0.5, 1200]] } },
-      klack(streue(r, 410, 0.08), 0.12, 0.7, 0.09), klack(streue(r, 340, 0.08), 0.36, 0.8, 0.1), ...plumps(streue(r, 220, 0.06), 0.16, 1, DURCHGANG.dauer.wandloch - 0.06),
+      klack(streue(r, 410, 0.08), 0.12, 0.7, 0.09), klack(streue(r, 340, 0.08), 0.36, 0.8, 0.1),
     ],
   },
 
