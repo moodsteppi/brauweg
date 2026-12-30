@@ -738,6 +738,8 @@ export async function anonymizeAccount(db: Db, accountId: string): Promise<void>
   // Was jemand gern und zuletzt gespielt hat (Startseiten-Umbau, 0047), ebenso.
   await db.delete(s.kontoVorliebe).where(eq(s.kontoVorliebe.accountId, accountId));
   await db.delete(s.zuletztGespielt).where(eq(s.zuletztGespielt.accountId, accountId));
+  // Welche News jemand geschlossen oder angetippt hat (news.ts), ebenso.
+  await db.delete(s.newsGesehen).where(eq(s.newsGesehen.accountId, accountId));
   // Wege der Nutzungsanalyse (analyse.ts): Die Kontozeile bleibt, also greift
   // das ON DELETE CASCADE nicht — ohne diese Zeile hingen sie bis zu 90 Tage am
   // anonymisierten Konto.

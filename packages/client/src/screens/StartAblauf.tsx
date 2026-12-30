@@ -89,6 +89,11 @@ export function useStartAblauf({
   zahnrad: () => void;
   bock: () => void;
   ebenen: React.JSX.Element;
+  /**
+   * Fragt der Start gerade selbst etwas, oder steht noch nicht fest, ob er
+   * gleich fragt? Dann wartet das News-Fenster: Eine laufende Runde geht vor.
+   */
+  fragt: boolean;
 } {
   /*
    * Der Tisch, nach dem die Pop-ups fragen. Eigener Zustand neben
@@ -111,6 +116,8 @@ export function useStartAblauf({
   }, [meSchluessel]);
 
   const [grossOffen, setGrossOffen] = useState(false);
+  /** Die erste Prüfung nach einem laufenden Tisch ist durch. */
+  const [geprueft, setGeprueft] = useState(false);
   const [verlassenFehler, setVerlassenFehler] = useState(false);
   const [suche, setSuche] = useState<{ gameId: string; stand: Suchstand } | null>(null);
   const [auswahlOffen, setAuswahlOffen] = useState(false);
@@ -150,6 +157,7 @@ export function useStartAblauf({
     if (nr !== pruefNr.current || !aktuell.current.aufStart) return;
     setTisch(frisch);
     nurBei(frisch);
+    setGeprueft(true);
     const fragen = Boolean(frisch && inAppSichtbar(frisch.gameId));
     const darfOeffnen = nr > ohneFrageBis.current;
     setGrossOffen((offen) => fragen && (offen || darfOeffnen));
@@ -329,7 +337,8 @@ export function useStartAblauf({
     </>
   );
 
-  return { quickPlay, zahnrad: () => setAuswahlOffen(true), bock, ebenen };
+  const fragt = !geprueft || eigenesBlatt || (sichtbarerTisch !== null && grossOffen);
+  return { quickPlay, zahnrad: () => setAuswahlOffen(true), bock, ebenen, fragt };
 }
 
 /** Das große Pop-up: ganzflächig, Banner des Spiels, Ja als Goldknopf. */

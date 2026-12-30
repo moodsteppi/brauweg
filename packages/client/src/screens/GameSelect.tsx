@@ -58,6 +58,8 @@ import { StartNeu } from './StartNeu';
 import { startseiteNeu } from '../startseite/schalter';
 import type { Reiter } from '../spind/spind-merker';
 import './spiele-regal.css';
+import { NEWS_SOLO, NewsFenster } from '../news/NewsFenster';
+import { useNews } from '../news/useNews';
 import { useStartAblauf } from './StartAblauf';
 import { NeuerRahmen } from './HubRahmen';
 import { Cup } from './Cup';
@@ -324,7 +326,7 @@ export function GameSelect({
                 vorwahl={vorwahl}
                 onVorwahlDa={() => setVorwahl(null)}
                 weggeschoben={tab !== 'spielen'}
-                verdeckt={ebeneOffen}
+                verdeckt={ebeneOffen || news.offen !== null}
               />
             </Suspense>
           );
@@ -588,6 +590,20 @@ export function GameSelect({
     onBald: setBald,
   });
 
+  /*
+   * News aus dem brotool (news/useNews.ts). Bewusst NICHT in `overlays`: Als
+   * gezählte Ebene hielte das Fenster die Frage „Zurück an den Tisch?“ auf,
+   * und die geht vor. Es wartet deshalb selbst, bis nichts anderes offen ist.
+   */
+  const news = useNews({ aufStart: tab === 'spielen', belegt: ebeneOffen || startEbeneOffen || ablauf.fragt });
+  const zumNewsZiel = (ziel: string): void => {
+    const [art, name = ''] = ziel.split(':');
+    if (art === 'reiter') setTab(name as Tab);
+    else if (NEWS_SOLO.has(name)) soloStarten(name);
+    else if (neueStartseite) setVorwahl(name);
+    else onPick(name);
+  };
+
   return (
     <NeuerRahmen
       me={me}
@@ -605,6 +621,15 @@ export function GameSelect({
       zurueck={tab === 'profil' ? () => setTab('spielen') : tab === 'spiele' && !neueStartseite && spielseite ? () => setSpielseite(null) : undefined}
     >
       {ablauf.ebenen}
+      {news.offen && (
+        <NewsFenster
+          key={news.offen.id}
+          news={news.offen}
+          reiter={tabFolge}
+          onZiel={zumNewsZiel}
+          onZu={news.schliessen}
+        />
+      )}
       {overlays}
     </NeuerRahmen>
   );

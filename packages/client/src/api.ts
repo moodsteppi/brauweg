@@ -80,6 +80,23 @@ export class ApiError extends Error {
   }
 }
 
+export interface NewsText {
+  titel: string;
+  text: string;
+  /** `null`: kein Knopf, oder sein Ziel gibt es hier nicht. */
+  knopf: string | null;
+}
+
+/** Eine News aus dem brotool, wie `/api/news` sie liefert (server/src/news.ts, `NewsAnzeige`). */
+export interface NewsAnzeige {
+  id: string;
+  de: NewsText;
+  en: NewsText | null;
+  /** `spiel:<kennung>`, `reiter:<name>` oder eine https-Adresse. */
+  ziel: string | null;
+  bild: string | null;
+}
+
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const token = sessionToken();
   const response = await fetch(`${apiBase}/api${path}`, {
@@ -1314,6 +1331,9 @@ export const api = {
   // --- Kisten (Umfang `kisten`) ---------------------------------------------
 
   /** Regal, Tages- und Stufenkisten, Sammlung, Joker, Boosts, Kauf-Kisten und Chancen in einem Aufruf. */
+  /** News-Fenster (server/src/news.ts): was dieses Konto noch nicht gesehen hat. */
+  news: () => request<{ news: NewsAnzeige[] }>('/news'),
+  newsGesehen: (id: string, geklickt: boolean) => post<{ ok: true }>(`/news/${id}/gesehen`, { geklickt }),
   kisten: () => request<KistenUebersicht>('/kisten'),
   kisteAufschliessen: (kisteId: string) =>
     post<{ regal: (RegalKiste | null)[] }>(`/kisten/${kisteId}/aufschliessen`),

@@ -1,0 +1,66 @@
+/* News-Fenster (NewsFenster.tsx). Grund und Rahmen kommen von „Zurück an den
+   Tisch?“ (start-einstiege.css); hier steht nur, was der längere Text und das
+   Bild zusätzlich brauchen. */
+
+/* Der Fokus liegt beim Öffnen auf dem ganzen Fenster; ein Rahmen um den Bildschirm sagt nichts. */
+.hb .news-grund:focus {
+  outline: none;
+}
+
+/* Der Text rollt in der Karte, nicht die Karte im Bildschirm: Der Knopf bleibt
+   auch bei 2000 Zeichen auf einem kleinen Handy erreichbar. */
+.hb .news-karte {
+  max-width: 400px;
+  max-height: 100%;
+  min-height: 0;
+}
+.hb .news-bild {
+  display: block;
+  flex: 0 1 auto;
+  min-height: 90px;
+  width: calc(100% + 32px);
+  max-height: 38dvh;
+  margin: 0 -16px;
+  object-fit: cover;
+}
+.hb .news-text {
+  flex: 1 1 auto;
+  min-height: 72px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 2px;
+}
+/* Ohne Bild läge der Titel sonst unter dem Schließen-Knopf. */
+.hb .news-text.is-ohne-bild {
+  padding-top: 18px;
+}
+.hb .news-text.is-ohne-bild h2 {
+  padding: 0 40px;
+}
+.hb .news-text h2,
+.hb .news-text p {
+  overflow-wrap: anywhere;
+}
+/* Absätze so, wie sie im brotool getippt wurden. */
+.hb .news-text p {
+  white-space: pre-line;
+}
+.hb .news-karte > .hb-kn,
+.hb .news-karte > .hb-leise-knopf {
+  flex: none;
+}
+.hb a.hb-kn {
+  text-decoration: none;
+}
+.hb .news-zu {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+}
+/* Quer auf dem Handy ist die Höhe knapp: Der Text geht vor, das Bild wird ein Streifen. */
+@media (max-height: 480px) and (min-width: 560px) {
+  .hb .news-bild {
+    max-height: 26dvh;
+  }
+}

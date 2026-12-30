@@ -442,6 +442,13 @@
       "when": 1797278400000,
       "tag": "0063_freundescode",
       "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1797364800000,
+      "tag": "0064_news",
+      "breakpoints": true
     }
   ]
 }

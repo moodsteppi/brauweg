@@ -2243,3 +2243,58 @@ export const freundescode = pgTable('freundescode', {
   code: text().notNull().unique(),
   angelegt: createdAt(),
 });
+
+// ---------------------------------------------------------------------------
+// News-Fenster (src/news.ts, Migration 0064)
+// ---------------------------------------------------------------------------
+
+/**
+ * Eine News aus dem brotool: ein Fenster auf dem Start, ohne Deploy.
+ *
+ * Titel und Text stehen als fertiger Text in der Datenbank, anders als alles
+ * andere im Server (sonst nur Schluessel): Der Inhalt kommt von Menschen und
+ * nicht aus dem Code. Deutsch ist Pflicht, Englisch freiwillig.
+ */
+export const news = pgTable(
+  'news',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    titel: text().notNull(),
+    text: text().notNull(),
+    titelEn: text(),
+    textEn: text(),
+    knopf: text(),
+    knopfEn: text(),
+    /** `spiel:<kennung>`, `reiter:<name>` oder eine https-Adresse (news.ts, `istZiel`). */
+    ziel: text(),
+    /** Gepruefte data-URL wie bei `account.avatar` — nie in einer Liste mitlesen. */
+    bild: text(),
+    plattformen: text().array().notNull(),
+    /** Aus heisst Entwurf: im brotool zu sehen, im Spiel nicht. */
+    aktiv: boolean().notNull().default(false),
+    von: timestamp({ withTimezone: true }),
+    bis: timestamp({ withTimezone: true }),
+    erstellt: createdAt(),
+    geaendert: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('news_aktiv_idx').on(t.aktiv, t.erstellt)],
+);
+
+/** Wer welche News schon geschlossen hat: Jede kommt je Konto genau einmal. */
+export const newsGesehen = pgTable(
+  'news_gesehen',
+  {
+    newsId: uuid()
+      .notNull()
+      .references(() => news.id, { onDelete: 'cascade' }),
+    accountId: uuid()
+      .notNull()
+      .references(() => account.id, { onDelete: 'cascade' }),
+    geklickt: boolean().notNull().default(false),
+    am: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ name: 'news_gesehen_pk', columns: [t.newsId, t.accountId] }),
+    index('news_gesehen_konto_idx').on(t.accountId),
+  ],
+);

@@ -74,7 +74,8 @@ import { browortKurz, browortProfil } from '../browort/dienst.js';
 import { herkunftRouten } from './herkunft-routen.js';
 import { statistikRouten } from './statistik-routen.js';
 import { analyseRouten } from './analyse-routen.js';
-import { teamRouten } from './team-routen.js';
+import { teamRouten, teamSperre } from './team-routen.js';
+import { newsRouten } from './news-routen.js';
 import { direktkontoZaehlen, gastkontoZaehlen } from '../herkunft.js';
 import { zaehle, zaehleFuer } from '../statistik.js';
 import { lernserieKurz } from '../lernpfad.js';
@@ -1184,6 +1185,17 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     istApp: istAppHerkunft,
     limitAllgemein: LIMIT_ALLGEMEIN,
     admins: deps.admins,
+  });
+
+  // News-Fenster auf dem Start, gepflegt im brotool — siehe dort.
+  newsRouten(app, {
+    db: deps.db,
+    umfang,
+    nurTeam: teamSperre(deps.teamSchluessel ?? null),
+    requireAccount,
+    plattform: plattformVon,
+    limitAllgemein: LIMIT_ALLGEMEIN,
+    limitSchreiben: LIMIT_SCHREIBEN,
   });
 
   // Doppelkopf lernen: Lernpfad, Lektionen, Uebungstisch — siehe dort.

@@ -10,6 +10,7 @@
  *   GET  /api/team/teamkonten          Konten, die nicht mitzaehlen   (Schluessel)
  *   POST /api/team/teamkonten          { name, team } setzen/nehmen   (Schluessel)
  *   POST /api/me/code                  einen Code einloesen           (Konto, nur Webseite)
+ *   …    /api/team/news…               News-Fenster: news-routen.ts   (Schluessel)
  *
  * Die Team-Routen ruft der bro-server, kein Mensch im Browser: Schluessel
  * `TEAM_SCHLUESSEL` in `x-team-schluessel`, wie `x-herkunft-schluessel` bei
@@ -56,6 +57,13 @@ const LIMIT_EINLOESEN = { max: 10, timeWindow: '15 minutes' };
 
 const TAG = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
+/** Wirft 404 ohne passenden Schluessel — auch fuer news-routen.ts, damit es EINE Pruefung bleibt. */
+export function teamSperre(schluessel: string | null): (request: FastifyRequest) => Promise<void> {
+  return async (request) => {
+    if (!schluesselPasst(schluessel, request)) throw notFound('notFound');
+  };
+}
+
 function schluesselPasst(erwartet: string | null, request: FastifyRequest): boolean {
   const roh = request.headers['x-team-schluessel'];
   const gereicht = Array.isArray(roh) ? roh[0] : roh;
@@ -66,9 +74,7 @@ function schluesselPasst(erwartet: string | null, request: FastifyRequest): bool
 }
 
 export function teamRouten(app: FastifyInstance, deps: TeamRoutenDeps): void {
-  const nurTeam = async (request: FastifyRequest): Promise<void> => {
-    if (!schluesselPasst(deps.schluessel, request)) throw notFound('notFound');
-  };
+  const nurTeam = teamSperre(deps.schluessel);
 
   app.get('/api/team/statistik', { config: { rateLimit: deps.limitAllgemein } }, async (request, reply) => {
     await nurTeam(request);
