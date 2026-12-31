@@ -108,9 +108,9 @@ function bild(a: Anfang, weg: readonly Wegpunkt[], t: number): Fluchtbild {
     if (u > 0 && u < 1) teile[`herz${i}`] = { x: LANDEPLATZ.x + Math.sin(i * 2.3 + u * 3) * 0.28 + 0.15, y: LANDEPLATZ.y + 1.35 + u * 0.85, z: LANDEPLATZ.z - 0.1 + Math.cos(i * 1.9) * 0.2, gier: Math.atan2(KAMERA.x - LANDEPLATZ.x, KAMERA.z - LANDEPLATZ.z) + Math.sin(u * 5 + i) * 0.4, rollt: Math.sin(u * 6 + i) * 0.25, gross: Math.min(1, u * 5, (1 - u) * 4) * (0.8 + 0.25 * (i % 2)) };
   }
   const momo: Pose = {
-    x: l.x, y: l.y, z: l.z, winkel: l.gier, neigt: l.neigt, rollt: l.rollt + 0.1 * drueckt * Math.sin(t * 2.4), haltung: luft ? 'gleitet' : 'steht', tempo: 0, schreck: false,
+    x: l.x, y: l.y, z: l.z, winkel: l.gier, haltung: luft ? 'schwebt' : 'steht', tempo: 0, schreck: false,
     schaut: t < SCHNITT.wald ? { x: l.x + Math.sin(l.gier) * 5, y: l.y + 0.6, z: l.z + Math.cos(l.gier) * 5 } : { ...KAMERA, y: 0.9 }, boden: luft ? null : t < SCHNITT.strasse ? a.ort.y - 0.02 : LANDEPLATZ.y - 0.02,
-    schwingen: schwingen(t, a.frei ? -0.2 : SPRUNG), ohren: 0.8 * (1 - stufe(STEIGT_AB, STEIGT_AB + 0.3, t)),
+    film: { neigt: l.neigt, rollt: l.rollt + 0.1 * drueckt * Math.sin(t * 2.4), ...schwingen(t, a.frei ? -0.2 : SPRUNG), ohren: 0.8 * (1 - stufe(STEIGT_AB, STEIGT_AB + 0.3, t)) },
   };
   return { figur, momo, teile, abend: 1 };
 }
