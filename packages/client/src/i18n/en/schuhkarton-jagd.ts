@@ -152,7 +152,7 @@ export default {
   'schuhkarton.jagd.hinweis.schwimmen': 'Press “Pull” on green! Miss it and you splash loudly.',
   'schuhkarton.jagd.hinweis.loslassen': 'The hand! Jump off!',
   'schuhkarton.jagd.hinweis.flitzer': 'Step on it! But careful: the car is loud.',
-  'schuhkarton.jagd.hinweis.autostrecke': 'Car track! Follow the arrows to the barrier.',
+  'schuhkarton.jagd.hinweis.autostrecke': 'Car track! Follow the arrows.',
   'schuhkarton.jagd.hinweis.schranke': 'Hold on, the barrier is about to open!',
   'schuhkarton.jagd.hinweis.durchfahren': 'The flap is open: just drive through!',
   'schuhkarton.jagd.hinweis.laut': 'That was loud! Now it roughly knows where you are.',

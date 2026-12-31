@@ -155,7 +155,7 @@ export default {
   'schuhkarton.jagd.hinweis.schwimmen': 'Drück „Ziehen“ im Grünen! Daneben platscht es laut.',
   'schuhkarton.jagd.hinweis.loslassen': 'Die Hand! Spring ab!',
   'schuhkarton.jagd.hinweis.flitzer': 'Gib Gas! Aber Vorsicht: Das Auto ist laut.',
-  'schuhkarton.jagd.hinweis.autostrecke': 'Autostrecke! Fahr den Pfeilen nach bis zur Schranke.',
+  'schuhkarton.jagd.hinweis.autostrecke': 'Autostrecke! Folg den Pfeilen.',
   'schuhkarton.jagd.hinweis.schranke': 'Warte kurz, die Schranke geht gleich auf!',
   'schuhkarton.jagd.hinweis.durchfahren': 'Die Klappe ist offen: Fahr einfach durch!',
   'schuhkarton.jagd.hinweis.laut': 'Das war laut! Jetzt weiß es grob, wo du bist.',
