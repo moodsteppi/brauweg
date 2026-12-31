@@ -182,7 +182,7 @@ describe('Das Haus', () => {
     // Aus der Ecke des Wohnzimmers in dessen andere Ecke; dann zur Tür der Küche; dann von hoch oben.
     expect(schau([12, 3, 40], [2, 0, 45])).toEqual(['wohnzimmer']);
     expect(schau([24, 3, 35], [34, 1, 35])).toContain('kueche');
-    expect(schau([34, 60, 60], [34, 0, 23])).toHaveLength(6);
+    expect(schau([34, 60, 60], [34, 0, 23])).toHaveLength(ALLE_RAEUME.length);
     // Durch den Gang vom Bad in die Garage und zurück, aber nicht, wenn man wegschaut oder neben ihm vor der Wand steht.
     expect(schau([27, 2.6, 56], [36, 0, 56])).toEqual(expect.arrayContaining(['badezimmer', 'garage'])); expect(schau([42, 1, 56], [32, 0, 56])).toEqual(expect.arrayContaining(['badezimmer', 'garage']));
     expect(schau([27, 2.6, 56], [18, 0, 56])).not.toContain('garage'); expect(schau([28, 2.6, 60], [31, 2.6, 63.9])).not.toContain('garage');
