@@ -836,8 +836,9 @@ export const lichtWeite = (pannen: readonly { spiel: Pannenart }[]): number =>
 export const WAFFE = {
   /** So weit neben ihrer Mitte darf der Griff liegen. Sie ist gut anderthalb Meter lang. */
   umkreis: 1.2,
-  /** So viel langsamer ist die Hand damit. Sie soll ankommen, solange noch jemand im Haus ist, aber man soll sie kommen sehen. */
-  tempo: 0.8,
+  /** So viel langsamer ist die Hand damit. Sie soll ankommen, solange noch jemand im Haus ist, aber man soll sie kommen sehen.
+   *  Dieser Wert, `wieder` und `morsch` halten die Waffen im Zaum: Mit 0,8, 6 s und einem Riegel gewann das Alien fast jede zweite Runde und die Menschen nur jede dritte. */
+  tempo: 0.7,
   /** Nach dem Ablegen greift sie so lange nicht: weniger als nach einem Ding, denn darunter versteckt sich niemand. */
   ablegen: 0.5,
   /** So nah muss die Hand dem Ausgang sein oder der Stelle davor (STATIONEN). */
@@ -849,9 +850,9 @@ export const WAFFE = {
   /** So lange sieht es noch zu, wie der Ausgang zuschnappt. */
   danach: 0.8,
   /** Frühestens so lange nach dem Zumachen kommt die nächste Waffe für denselben Ausgang. */
-  wieder: 6,
+  wieder: 20,
   /** Beim zweiten Mal ist das Holz schon morsch: So viele Schlösser weniger hat er danach, mindestens bleibt eines. */
-  morsch: 1,
+  morsch: 2,
 } as const;
 export const WAFFENSPIELE: readonly WaffenArt[] = ['magnet', 'frost', 'nagler', 'schweiss', 'schaum', 'netz', 'pfropfen', 'schwerkraft', 'harpune'];
 export const istWaffenspiel = (spiel: SpielArt): spiel is WaffenArt => (WAFFENSPIELE as readonly SpielArt[]).includes(spiel);

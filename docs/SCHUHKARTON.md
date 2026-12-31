@@ -642,14 +642,14 @@ Ist ein Ausgang aufgebrochen, ist er nicht für immer offen: Das Alien kann ihn 
 
 - **Sie erscheint, sobald er aufgeht**, und zwar am anderen Ende des Hauses: je Ausgang ein fester, freier Platz, dessen Weg zum Ausgang mindestens 40 m lang oder nah am längsten möglichen ist (`jagd-waffen.test.ts` rechnet das nach). Sind mehrere Ausgänge
   offen, liegen mehrere da. Sie leuchtet in der Farbe ihres Ausgangs.
-- **Aufheben wie ein Ding**, tragen und ablegen auch. Mit ihr in der Hand kann das Alien niemanden greifen, nicht zuschlagen, und die Hand ist ein Fünftel langsamer (`WAFFE.tempo`). Abgelegt bleibt sie liegen, wo sie hinfiel, und bei zwei Aliens darf sie auch das andere nehmen;
+- **Aufheben wie ein Ding**, tragen und ablegen auch. Mit ihr in der Hand kann das Alien niemanden greifen, nicht zuschlagen, und die Hand ist drei Zehntel langsamer (`WAFFE.tempo`). Abgelegt bleibt sie liegen, wo sie hinfiel, und bei zwei Aliens darf sie auch das andere nehmen;
   tragen kann sie immer nur eines.
 - **Vor dem passenden Ausgang** (3,4 m) heißt der große Knopf „Zumachen“, in seiner Farbe. Vor einem falschen offenen steht dort grau „Falsch“, und es geschieht nichts. Abgelegt wird dort mit dem kleinen Knopf daneben, der sonst „Schlag“ heißt.
 - **Dann schießt man**, siehe unten. Schneller als in 2,5 s ist keiner zu, nach 12 s auf jeden Fall. Geht das Alien vorher weg, bleibt der Ausgang offen und die Waffe in der Hand. Solange es zielt, ist es weg wie beim Reparieren: Es greift niemanden und sieht niemanden.
-- **Die Menschen verlieren nichts.** Schlüssel und Werkzeug haben sie noch, der Ausgang bleibt bekannt und behält seine Farbe. Sie setzen das Werkzeug neu an und knacken wieder, aber einen Riegel weniger als vorher, mindestens einen (`WAFFE.morsch`): Er ist schon einmal
+- **Die Menschen verlieren nichts.** Schlüssel und Werkzeug haben sie noch, der Ausgang bleibt bekannt und behält seine Farbe. Sie setzen das Werkzeug neu an und knacken wieder, aber zwei Riegel weniger als vorher, mindestens einen (`WAFFE.morsch`): Er ist schon einmal
   aufgegangen. Sobald das Alien zielt, lesen sie „Schnell durch!“ und sehen den Strahl; hindurch kommt man, bis er zu ist.
 - **Niemand wird eingeklemmt.** Wer schon im Ausgang steckt oder draußen ist, kommt weiter; so lange bleibt der Ausgang auch im Bild offen (`nochOffen` in `jagd/waffenlage.ts`). Hinein kommt danach niemand mehr.
-- **Danach ist die Waffe verbraucht.** Geht derselbe Ausgang noch einmal auf, liegt nach frühestens 6 s wieder eine da.
+- **Danach ist die Waffe verbraucht.** Geht derselbe Ausgang noch einmal auf, liegt nach frühestens 20 s wieder eine da.
 - **Ihre Spur bleibt am Ausgang kleben**, bis er wieder aufgeht (`geflickt`, `modelle/waffenspur.ts`): Bleche an der Klappe, Eis am Fenster, Nägel auf der Luke, Pömpel auf dem Klodeckel. Nur der gegrabene Gang braucht keine, der ist danach ein Haufen Erde.
 - **Wer was erfährt.** Das Alien liest „Ausgang offen. Hol die Waffe!“, ein großes Zeichen in der Ausgangsfarbe führt zu ihr und danach, wenn es sie trägt, zum Ausgang; in der Übersicht steht es an derselben Stelle.
   Ist die Hand dort, verschwindet es, damit es die Waffe nicht verdeckt. Die Menschen bekommen eine liegende Waffe nur geschickt, wenn sie im selben Zimmer sind (`sicht.ts`), und nie ein Zeichen dorthin; die in der Hand sieht man wie die Hand selbst.
