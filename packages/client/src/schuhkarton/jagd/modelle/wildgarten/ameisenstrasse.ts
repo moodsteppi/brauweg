@@ -19,11 +19,11 @@ type P3 = readonly [number, number, number];
 const amStamm = (w: number, y: number, dick = RIESENBAUM.r + 0.06): P3 => [RIESENBAUM.x + Math.cos(w) * (dick + 0.5 * Math.max(0, 0.6 - y)), y, RIESENBAUM.z + Math.sin(w) * (dick + 0.5 * Math.max(0, 0.6 - y))];
 const S = FLUSSSTAMM, oben = S.y + 0.03;
 /** So hoch liegen die Zweige über den Steinen im Fluss, und wo sie anfangen und aufhören. */
-export const ZWEIGE: readonly (readonly [P3, P3])[] = [[[-0.55, 0.06, 69.7], [0.62, 0.34, 67.35]], [[0.5, 0.36, 67.6], [1.35, 0.06, 65.1]]];
+export const ZWEIGE: readonly (readonly [P3, P3])[] = [[[-0.1, 0.52, 68.75], [0.58, 0.52, 67.5]], [[0.62, 0.52, 67.3], [1.18, 0.52, 66.05]]];
 export interface Strasse { name: string; punkte: readonly P3[]; ziel: 'beere' | 'kruemel'; zahl: number }
 export const STRASSEN: readonly Strasse[] = [
   { name: 'fluss', ziel: 'kruemel', zahl: 170, punkte: [
-    amStamm(-2.62, 2.9), amStamm(-2.5, 2.2), amStamm(-2.4, 1.5), amStamm(-2.33, 0.8), amStamm(-2.28, 0.25), [0.55, 0.03, 74.4], [0.1, 0.03, 72.6], [-0.5, 0.03, 71], ZWEIGE[0]![0], ZWEIGE[0]![1], ZWEIGE[1]![0], ZWEIGE[1]![1],
+    amStamm(-2.62, 2.9), amStamm(-2.5, 2.2), amStamm(-2.4, 1.5), amStamm(-2.33, 0.8), amStamm(-2.28, 0.25), [0.55, 0.03, 74.4], [0.1, 0.03, 72.6], [-0.5, 0.03, 71], [-0.42, 0.04, 69.75], [-0.3, 0.44, 69.35], ZWEIGE[0]![0], ZWEIGE[0]![1], ZWEIGE[1]![0], ZWEIGE[1]![1], [1.4, 0.44, 65.45], [1.45, 0.04, 65.05],
     [1.1, 0.03, 64.2], [0.2, 0.03, 62.9], [-1.6, 0.03, 60.9], [-3.2, 0.03, 59.4], [-4.1, 0.12, 58.1], [-4.75, 0.55, 57.72], [S.b.x - 0.25, oben, S.b.z + 0.1], [-8.4, oben, 59.06], [S.a.x + 0.35, oben, S.a.z - 0.15], [-12.2, 0.5, 60.5], [-12.75, 0.05, 60.1], [-12.9, 0.03, 59.4]] },
   { name: 'beere', ziel: 'beere', zahl: 60, punkte: [amStamm(1.95, 2.4), amStamm(1.85, 1.7), amStamm(1.72, 1), amStamm(1.66, 0.3), [3.2, 0.03, 82.2], [3.9, 0.03, 82.9], [5.1, 0.03, 83.3], [6.2, 0.03, 83.1]] },
 ];
