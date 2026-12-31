@@ -15,10 +15,15 @@ import { afterEach } from 'vitest';
  *
  * `setImmediate` wird hier beim Laden gemerkt, weil `vi.useFakeTimers()` es
  * ersetzt: Lässt ein Test die falschen Uhren an, käme der Rückruf sonst nie.
- * Geprüft in `src/ereignisschleife.test.ts`.
+ *
+ * Zweimal hintereinander, weil eines nicht immer einen vollen Umlauf bringt:
+ * Die erste Prüfung einer Datei läuft, während der Worker Nachrichten liest,
+ * und ein einzelnes `setImmediate` kommt dann dran, bevor er wieder liest. Die
+ * ersten beiden Prüfungen zählten so zusammen (31.12.2026, `szene.test.ts` mit
+ * 37 + 25 s). Geprüft in `src/ereignisschleife.test.ts`.
  */
 const echtesSetImmediate = globalThis.setImmediate;
-afterEach(() => new Promise<void>((weiter) => void echtesSetImmediate(weiter)));
+afterEach(() => new Promise<void>((weiter) => void echtesSetImmediate(() => void echtesSetImmediate(weiter))));
 
 /*
  * jsdom kennt keinen ResizeObserver. Der Trophaeenpfad legt beim Aufbau einen
