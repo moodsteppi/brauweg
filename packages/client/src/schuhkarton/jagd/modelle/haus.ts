@@ -70,7 +70,7 @@ export interface Hausmodell extends Modell {
   /** Je Bild: Wer hier läuft, um den biegt sich das hohe Gras. */
   gras: (fuesse: readonly (Punkt3 & { tempo: number })[], dt: number) => void;
   /** Der Wildgarten hinter dem Bad (wildgarten/index.ts): den Damm stellt, wer den Stand aus den Regeln kennt. */
-  wildwelt: Pick<Wildgartenmodell, 'damm' | 'harzloch' | 'schnattert'>;
+  wildwelt: Pick<Wildgartenmodell, 'harzloch' | 'schnattert'>;
   /** Je Bild: ob eine Hand durch die Tür zur Garage will oder drüben ist. */
   garagentor: (auf: boolean) => void;
   /** Dasselbe für die Tür zum Bad. */
@@ -294,6 +294,7 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
       ziegel.aktualisieren(dt, tief, rolle !== 'alien');
       schranke.aktualisieren(dt);
       wild.aktualisieren(dt, tief);
+      // Nur hier: Das Wasser folgt dem Schieber, wie er zu sehen ist.
       wildgarten.damm(wild.stroemt);
       if (umgebung.aktualisieren(dt, tief)) sortiereWelt();
       wildgarten.aktualisieren(dt, tief);
