@@ -149,7 +149,7 @@ describe('Zuordnung', () => {
       else expect(klaengeZu(e, u).length, name).toBeGreaterThan(0);
     }
     // Wer hier etwas ergänzt, hat entschieden, dass es still bleibt.
-    expect([...stumm].sort()).toEqual(['behalten', 'behoben', 'dach', 'ende niemand', 'flitzerHoch', 'flitzerWurf', 'krach', 'streich']);
+    expect([...stumm].sort()).toEqual(['behalten', 'behoben', 'dach', 'ende niemand', 'flitzerHoch', 'flitzerWurf', 'krach', 'ritt', 'streich']);
   });
 
   it('drückt ein Mensch den Dachknopf, hört das Alien nichts, auch wenn es zusieht; seinen eigenen Druck hört es', () => {
