@@ -252,12 +252,13 @@ const LAGEN: Record<string, () => (() => void) | void> = {
     return () => { if (stand === 'frage') welt.durchgaenge[d.nr]!.entdeckt = false; };
   },
   // Durch einen Ausgang hinaus, immer wieder.
-  // Sofort der Film auf der Kreatur: art=fenster|blumenfenster|torloch|mauerloch|klappe|oberlicht, alles andere ist der allgemeine Anfang.
+  // Sofort der Film auf der Kreatur: art=fenster|torloch|mauerloch|oberlicht, alles andere ist der allgemeine Anfang.
   momofilm: () => {
     istDa(34, 30); setze(0, 30, 0, 34, 0);
     // Gemeldet wird sonst nur aus den Regeln heraus; hier soll es ohne den Ritt dorthin gehen.
     const melde = (e: EreignisInhalt): void => (runde as unknown as { melde: (e: EreignisInhalt) => void }).melde(e), ab = welt.takt + Math.round(zahl('nach', 1.5) * TAKT), art = wahl.get('art'), a = RITTAUSGAENGE.find((r) => r.art === art), d = DURCHGAENGE.find((e) => e.art === art);
     if (art === 'torloch') welt.flieger.loch = welt.zeit;
+    if (d) welt.durchgaenge[d.nr]!.zustand = 'offen';
     return () => {
       if (welt.takt < ab || welt.menschen[0]!.ort !== 'haus') return;
       if (!a && d) melde({ art: 'ausbruch', mensch: 0, durchgang: d.nr, ...d.b });

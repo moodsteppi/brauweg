@@ -161,9 +161,11 @@ it('auf der Kreatur sitzt er im Nacken wie angewachsen, auch kopfüber, und am E
 });
 
 it('auf der Kreatur richtet sich der Anfang nach dem Ausgang, und das Ende ist für alle gleich', () => {
-  const arten = [...RITTAUSGAENGE.map((a) => a.art), 'klappe', 'abfluss'], ort = (art: string | undefined, t: number): Punkt3 => FLUCHTEN[momoweg(art)]!.bild(t).figur!;
+  const arten = ['fenster', 'torloch', 'mauerloch', 'oberlicht', 'abfluss'], ort = (art: string | undefined, t: number): Punkt3 => FLUCHTEN[momoweg(art)]!.bild(t).figur!;
   expect(new Set(arten.map(momoweg)).size).toBe(arten.length);
-  for (const art of ['toilette', 'luke', undefined]) expect(momoweg(art)).toBe(momoweg('abfluss'));
+  // Wo man auf ihr hinauskommt, gibt es in jedem Fall einen Film.
+  for (const { art } of RITTAUSGAENGE) expect(FLUCHTEN[momoweg(art)]).toBeDefined();
+  for (const art of ['toilette', 'luke', 'klappe', undefined]) expect(momoweg(art)).toBe(momoweg('abfluss'));
   for (const art of arten) for (const t of [2.5, 4.3, 7.8]) expect(ort(art, t)).toEqual(ort(undefined, t));
 });
 

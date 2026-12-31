@@ -3,7 +3,6 @@
  * Waldrand, wo er sie drückt. Nur der Anfang richtet sich nach dem Ausgang, ab der Straße ist es für alle derselbe Film. Womit er gebaut ist, steht in bau.ts.
  */
 import { AUSGAENGE } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { BLUMENFENSTER } from '@brauweg/schuhkarton-kern/jagd/fensterplatz';
 import { LOCH } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
 import { GARAGENTIEFE, UMRISS } from '@brauweg/schuhkarton-kern/jagd/grund';
 import type { Punkt, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
@@ -20,14 +19,14 @@ import { amBoden, film, HUEFTE, mitfahrt, RUND, satz, stelle, stufe, type Flucht
 /** `ort`: die Öffnung, gleich vor der Wand, dort setzt sie zum Sprung an. `hin`: nach draußen. `kamera`: so weit vor der Wand, zur Seite und über dem Ansatz. `hoch`: Dann fällt sie erst ein Stück. */
 interface Anfang { ort: Punkt3; hin: Punkt; hoch: boolean; kamera: { vor: number; seit: number; hoch: number }; /** So weit zieht sie zur Seite: am nächsten Baum vorbei. */ zieht: number; /** Hier ist nichts, worauf sie stehen könnte: Sie kommt schon im Flug heraus. */ frei?: true }
 const vonNr = (art: string): Punkt3 => AUSGAENGE.find((d) => d.art === art)!.a;
-const NORD: Punkt = { x: 0, z: -1 }, OST: Punkt = { x: 1, z: 0 }, WEST: Punkt = { x: -1, z: 0 };
+const NORD: Punkt = { x: 0, z: -1 }, OST: Punkt = { x: 1, z: 0 };
+/** Hinaus geht es nur, wo schon offen ist (RITTAUSGAENGE in ritt.ts): Sie kommt einfach heraus, aufgestemmt wird nichts. */
 const ANFAENGE = {
   // Vor dem Fenster läuft ein Rohr am Haus entlang; von dort springt sie, dahinter sähe man nur die halbe Kreatur.
   fenster: { ort: { x: UMRISS.x1 + 0.42, y: 6.8, z: vonNr('fenster').z }, hin: OST, hoch: true, kamera: { vor: 8, seit: 1.4, hoch: 0.5 }, zieht: 0.4 },
-  blumenfenster: { ort: { x: UMRISS.x0 - 0.1, y: BLUMENFENSTER.unten + 0.2, z: BLUMENFENSTER.z }, hin: WEST, hoch: true, kamera: { vor: 8, seit: 1.4, hoch: 0.6 }, zieht: 0.4 },
   torloch: { frei: true, ort: { x: LOCH.x + 1.9, y: LOCH.y - GARAGENTIEFE - 0.9, z: LOCH.z }, hin: OST, hoch: true, kamera: { vor: 7.6, seit: 1.8, hoch: 1.2 }, zieht: 0.4 },
-  mauerloch: { ort: { x: vonNr('mauerloch').x, y: 0, z: UMRISS.z0 - 0.1 }, hin: NORD, hoch: false, kamera: { vor: 7.4, seit: 2.2, hoch: 1.5 }, zieht: 0.8 },
-  klappe: { ort: { x: vonNr('klappe').x, y: 0, z: UMRISS.z0 - 0.1 }, hin: NORD, hoch: false, kamera: { vor: 7.2, seit: -2.2, hoch: 1.5 }, zieht: -0.8 },
+  // Ein Stück vor der Wand: Im Loch selbst steckte sie zwischen den Ziegeln.
+  mauerloch: { ort: { x: vonNr('mauerloch').x, y: 0, z: UMRISS.z0 - 0.9 }, hin: NORD, hoch: false, kamera: { vor: 7.4, seit: 2.2, hoch: 1.5 }, zieht: 0.8 },
   oberlicht: { ort: { x: vonNr('oberlicht').x, y: 4.3, z: UMRISS.z0 - 0.1 }, hin: NORD, hoch: true, kamera: { vor: 6.8, seit: -1, hoch: 0.6 }, zieht: -0.2 },
   // Wer anderswo herauskommt, springt mit ihr im Vorgarten los; hier steht nichts im Bild.
   irgendwo: { ort: { x: vonNr('klappe').x - 0.4, y: 0, z: UMRISS.z0 - 1.5 }, hin: NORD, hoch: false, kamera: { vor: 5.9, seit: -2.2, hoch: 1.5 }, zieht: -0.8 },
@@ -46,7 +45,7 @@ function hinaus(a: Anfang): Wegpunkt[] {
   const w = (t: number, vor: number, zieht: number, hoch: number): Wegpunkt => [t, ...ab(a, vor, a.zieht * zieht, hoch)];
   return a.hoch
     ? [w(-0.1, a.frei ? -0.5 : -1.3, 0, 0), w(0.28, 0, 0, 0), w(SPRUNG, 0.1, 0, -0.04), w(0.8, 1.7, 0.2, -0.5), w(1.1, 3, 0.5, -0.75), w(1.5, 4.6, 0.8, -0.45), w(2, 6.4, 1, 0.5)]
-    : [w(-0.1, -1.3, 0, 0), w(0.28, 0, 0, 0), w(SPRUNG, 0.1, 0, 0), w(0.8, 1.6, 0.2, 1), w(1.1, 2.8, 0.5, 1.1), w(1.5, 4.2, 0.8, 1.3), w(2, 5.6, 1, 2.1)];
+    : [w(-0.1, -0.9, 0, 0), w(0.28, 0, 0, 0), w(SPRUNG, 0.1, 0, 0), w(0.8, 1.6, 0.2, 1), w(1.1, 2.8, 0.5, 1.1), w(1.5, 4.2, 0.8, 1.3), w(2, 5.6, 1, 2.1)];
 }
 
 // ---------------------------------------------------------------- Über die Straße, um den Mond, an den Waldrand
@@ -152,8 +151,7 @@ function momofilm(a: Anfang): Flucht {
       { t: DAUER, ort: [KAMERA.x - 0.5, 1.1, KAMERA.z + 0.5], ziel: (t) => kopf(t, 0.78), offen: 36 },
     ] },
   ], (t) => bild(a, weg, t), [
-    // Oben am Fenster stünde die Staubwolke genau vor ihren Augen.
-    laut(0.12, { klang: 'kreatur_trippelt' }), ...(a.hoch ? [] : [{ um: 0.2, ort: { x: a.ort.x - a.hin.x * 0.7, y: a.ort.y, z: a.ort.z - a.hin.z * 0.7 }, staub: 0.25 }]), laut(SPRUNG, { klang: 'sprung' }), laut(SPRUNG + 0.06, { klang: 'kreatur_los' }), laut(0.6, { klang: 'weggeweht', staerke: 0.8, beben: 0.1 }),
+    laut(0.12, { klang: 'kreatur_trippelt' }), laut(SPRUNG, { klang: 'sprung' }), laut(SPRUNG + 0.06, { klang: 'kreatur_los' }), laut(0.6, { klang: 'weggeweht', staerke: 0.8, beben: 0.1 }),
     schwinge(1.05), schwinge(1.4), laut(1.9, { klang: 'weggeweht', staerke: 0.6, hoehe: 0.85 }), laut(2.7, { klang: 'kreatur_fiept' }), schwinge(3.45, 0.7), laut(3.8, { klang: 'weggeweht', staerke: 0.8, hoehe: 1.15 }),
     laut(4.25, { klang: 'kreatur_quietscht' }), schwinge(5.3), schwinge(5.65), laut(LANDET, { klang: 'versteck_laub', beben: 0.12 }), { um: LANDET, ort: { x: LANDEPLATZ.x - Math.sin(SCHLUSS), y: LANDEPLATZ.y, z: LANDEPLATZ.z - Math.cos(SCHLUSS) }, staub: 0.35 }, laut(6.9, { klang: 'entkommen' }), laut(7.3, { klang: 'kreatur_fiept', hoehe: 1.1 }),
   ]);
