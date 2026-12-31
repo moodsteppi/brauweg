@@ -243,7 +243,7 @@ export type Rolle = 'alien' | 'mensch';
 /** Nummer des Menschen in der Runde, in der Reihenfolge der Sitze. Wie er aussieht, sagt sein Skin. */
 export type MenschId = 0 | 1 | 2 | 3 | 4 | 5;
 /** Aussehen und Leitfarbe eines Menschen (skins.ts). Nur Ansicht: Keine Regel fragt danach. */
-export type SkinId = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
+export type SkinId = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
 export type Menschenzahl = 1 | 2 | 3 | 4 | 5 | 6;
 
 /** Ohne `skin` bekommt der Sitz die nächste freie Figur. */

@@ -21,7 +21,8 @@ import { FARBE, SKINFARBE } from '../../farben';
 import { skinVon } from '../../skin';
 import { AUSGANGFARBEN, NETZFARBEN, ROHRFARBE } from '../modelle/formen';
 import { WerkzeugG } from './Bilder';
-import { angetippt, dingtitel, kartendinge, PLAN, TIPPNAH, type Kartending, type Zeichen } from './kartendinge';
+import { angetippt, dingtitel, kartendinge, TIPPNAH, type Eintrag, type Zeichen } from './kartendinge';
+import type { Flaeche } from './kartenzoom';
 import type { Spielquelle, Ziel } from './lage';
 import { Zeichen as Tastenzeichen } from './Zeichen';
 
@@ -119,26 +120,26 @@ const Gartenplan = memo(function Gartenplan(): ReactNode {
   );
 });
 /** Die Tunnel und ihre Löcher. Wer drinsteckt (`unten`) oder die Karte groß macht, sieht sie kräftig; sonst schmaler, damit die Zimmer lesbar bleiben. */
-const Tunnelplan = memo(function Tunnelplan({ kraeftig, s }: { kraeftig: boolean; s: number }): ReactNode {
+const Tunnelplan = memo(function Tunnelplan({ kraeftig, s, mass = 1 }: { kraeftig: boolean; s: number; mass?: number }): ReactNode {
   return (
     <g strokeLinecap="round" data-tunnel>
-      {(kraeftig ? [2.3, 1.2] : [1.9 * s, 1.1 * s]).map((dick, lage) => <g key={lage}>{TUNNEL.map(({ netz, a, b }, i) => <path key={i} d={`M${a.x} ${a.z}L${b.x} ${b.z}`} stroke={lage ? NETZFARBEN[netz] : FARBE.tinte} strokeWidth={dick} />)}</g>)}
-      {LOECHER.map((l, i) => <circle key={i} cx={l.x} cy={l.z} r={kraeftig ? 1.5 : 1.35 * s} fill={FARBE.tinte} stroke={NETZFARBEN[l.netz]} strokeWidth={kraeftig ? 1 : 0.8 * s} />)}
+      {(kraeftig ? [2.3 * mass, 1.2 * mass] : [1.9 * s, 1.1 * s]).map((dick, lage) => <g key={lage}>{TUNNEL.map(({ netz, a, b }, i) => <path key={i} d={`M${a.x} ${a.z}L${b.x} ${b.z}`} stroke={lage ? NETZFARBEN[netz] : FARBE.tinte} strokeWidth={dick} />)}</g>)}
+      {LOECHER.map((l, i) => <circle key={i} cx={l.x} cy={l.z} r={kraeftig ? 1.5 * mass : 1.35 * s} fill={FARBE.tinte} stroke={NETZFARBEN[l.netz]} strokeWidth={kraeftig ? mass : 0.8 * s} />)}
     </g>
   );
 });
 /** So weit sind Striche und Lücken der Rohre; auf der kleinen Karte gröber, sonst verschwimmen sie. */
-const STRICHELUNG = { kraeftig: '2 1.5', sonst: '2.4 2' } as const;
+const STRICHELUNG = { kraeftig: [2, 1.5], sonst: [2.4, 2] } as const;
 /** Die Rohre in den Wänden: gestrichelt wie auf einem Bauplan, denn sie liegen in den Mauern, und an jeder Öffnung ein Ring. Kräftig wie die Tunnel. */
-const Rohrplan = memo(function Rohrplan({ kraeftig, s }: { kraeftig: boolean; s: number }): ReactNode {
+const Rohrplan = memo(function Rohrplan({ kraeftig, s, mass = 1 }: { kraeftig: boolean; s: number; mass?: number }): ReactNode {
   const wege = ROHRE.map(({ a, b }) => `M${a.x} ${a.z}L${b.x} ${b.z}`).join('');
   return (
     <g data-rohr>
-      <path d={wege} fill="none" stroke={FARBE.creme} strokeWidth={kraeftig ? 1.7 : 1.5 * s} strokeLinecap="round" />
-      <path d={wege} fill="none" stroke={ROHRFARBE} strokeWidth={kraeftig ? 1.1 : 1 * s} strokeDasharray={kraeftig ? STRICHELUNG.kraeftig : STRICHELUNG.sonst} />
+      <path d={wege} fill="none" stroke={FARBE.creme} strokeWidth={kraeftig ? 1.7 * mass : 1.5 * s} strokeLinecap="round" />
+      <path d={wege} fill="none" stroke={ROHRFARBE} strokeWidth={kraeftig ? 1.1 * mass : 1 * s} strokeDasharray={(kraeftig ? STRICHELUNG.kraeftig.map((n) => n * mass) : STRICHELUNG.sonst).join(' ')} />
+      {ROHRLOECHER.map((l, i) => <circle key={i} cx={l.x + l.nx * 0.5} cy={l.z + l.nz * 0.5} r={kraeftig ? 1.25 * mass : 1.2 * s} fill={FARBE.creme} stroke={ROHRFARBE} strokeWidth={kraeftig ? 0.9 * mass : 0.8 * s} />)}
       {/* Verstopft: ein Pfropf quer über der Leitung, mit einem Kreuz darin. */}
       {STOPFEN.map((p) => <g key={p.womit} data-stopfen={p.womit} transform={`translate(${p.x} ${p.z}) scale(${kraeftig ? 1 : s})`}><circle r="1.5" fill={FARBE.tinte} stroke={FARBE.creme} strokeWidth="0.5" /><path d="M-0.6 -0.6L0.6 0.6M0.6 -0.6L-0.6 0.6" stroke={FARBE.creme} strokeWidth="0.5" strokeLinecap="round" /></g>)}
-      {ROHRLOECHER.map((l, i) => <circle key={i} cx={l.x + l.nx * 0.5} cy={l.z + l.nz * 0.5} r={kraeftig ? 1.25 : 1.2 * s} fill={FARBE.creme} stroke={ROHRFARBE} strokeWidth={kraeftig ? 0.9 : 0.8 * s} />)}
     </g>
   );
 });
@@ -182,59 +183,60 @@ const Fund = ({ x, z, s, art, farbe }: Punkt & { s: number; art: WerkzeugArt; fa
 );
 
 /** Die Zeichen einzeln, für die Legende. */
-export const ZEICHEN: Record<Zeichen, ReactNode> = {
-  karton: <path d="M-3.6 -2.4H3.6V2.8H-3.6ZM-3.6 -0.8H3.6" fill="#cf9f63" stroke={FARBE.tinte} strokeWidth="0.9" strokeLinejoin="round" />,
-  kasten: <Schluessel x={0} z={-0.6} s={1} />,
-  streich: <Streich x={0} z={0} s={1} bereit />,
-  dach: <Dach x={0} z={0} s={1} />,
-  ausgang: <Tuer x={0} z={0} s={1.2} stand="frage" />,
-  tunnel: <circle r="3" fill={FARBE.tinte} stroke={NETZFARBEN[0]} strokeWidth="1.8" />,
-  rohr: <><path d="M-4.6 0H4.6" stroke={ROHRFARBE} strokeWidth="1.6" strokeDasharray="1.6 1" /><circle r="2.3" fill={FARBE.creme} stroke={ROHRFARBE} strokeWidth="1.5" /></>,
-  tor: <Tuer x={0} z={0} s={1} stand="offen" />,
+export const ZEICHEN: Record<Eintrag, ReactNode> = {
+  start: <path d="M-3.6 -2.4H3.6V2.8H-3.6ZM-3.6 -0.8H3.6" fill="#cf9f63" stroke={FARBE.tinte} strokeWidth="0.9" strokeLinejoin="round" />,
+  schluessel: <Schluessel x={0} z={-0.6} s={1} />,
+  ausgaenge: <Tuer x={0} z={0} s={1.2} stand="frage" />,
+  sabotage: <Streich x={0} z={0} s={1} bereit />,
+  wege: <><path d="M-4.8 0H4.8" stroke={ROHRFARBE} strokeWidth="1.6" strokeDasharray="1.6 0.9" /><circle r="2.7" fill={FARBE.tinte} stroke={NETZFARBEN[0]} strokeWidth="1.5" /></>,
 };
 /** Wie die Zimmer heißen und wo dafür Platz ist, ohne dass ein Zeichen darauf liegt. */
 const ZIMMER = [['schlaf', 19, 19], ['flur', 53, 9], ['wohn', 13, 26.6], ['kueche', 53, 43.6], ['garage', 52.6, 49.8]] as const;
-/** Das Zeichen zu einem Ding auf dem Plan, an seinem Ort. Die Löcher und Öffnungen selbst zeichnet schon der Plan der Wege. */
-function bildVon({ sorte, x, z }: Kartending, s: number, gross: boolean): ReactNode {
+/** Das Zeichen zu einem Ding auf dem Plan. Die Löcher und Öffnungen selbst zeichnet schon der Plan der Wege. */
+const Dingbild = memo(function Dingbild({ sorte, s, gross }: { sorte: Zeichen; s: number; gross: boolean }): ReactNode {
   switch (sorte) {
-    case 'karton': return <g transform={`translate(${x} ${z}) scale(${gross ? 1.8 : 1.2})`}>{ZEICHEN.karton}</g>;
-    case 'ausgang': return <Tuer s={s} x={x} z={z} stand="frage" />;
-    case 'kasten': return <Schluessel s={s * 0.9} x={x} z={z} />;
-    case 'streich': return <Streich s={s} x={x} z={z} bereit />;
-    case 'dach': return <Dach s={s * 0.9} x={x} z={z} />;
-    case 'tor': return <Tuer s={s} x={x} z={z} stand="offen" />;
-    case 'tunnel': return <circle cx={x} cy={z} r="1.5" fill={FARBE.tinte} stroke={FARBE.creme} strokeWidth="0.5" />;
-    case 'rohr': return <circle cx={x} cy={z} r="1.25" fill={FARBE.creme} stroke={ROHRFARBE} strokeWidth="0.9" />;
+    case 'karton': return <g transform={`scale(${gross ? 1.8 : 1.2})`}>{ZEICHEN.start}</g>;
+    case 'ausgang': return <Tuer s={s} x={0} z={0} stand="frage" />;
+    case 'kasten': return <Schluessel s={s * 0.9} x={0} z={0} />;
+    case 'streich': return <Streich s={s} x={0} z={0} bereit />;
+    case 'dach': return <Dach s={s * 0.9} x={0} z={0} />;
+    case 'tor': return <Tuer s={s} x={0} z={0} stand="offen" />;
+    case 'tunnel': return <circle r="1.5" fill={FARBE.tinte} stroke={FARBE.creme} strokeWidth="0.5" />;
+    case 'rohr': return <circle r="1.25" fill={FARBE.creme} stroke={ROHRFARBE} strokeWidth="0.9" />;
   }
-}
+});
+/** So weit (Bildpunkte) darf der Finger mindestens danebenliegen, wie klein die Karte auch ist. */
+const FINGER = 22;
 /**
  * Das ganze Haus vor dem Spiel, ohne eine Runde: alles, was immer am selben Ort ist, und wie die Zimmer heißen. Alles zugleich deckt sich gegenseitig zu.
- * Deshalb fehlen darin die Wege in Boden und Wänden, und mit `nur` steht eine einzige Sorte da, dafür größer. Jedes Zeichen lässt sich antippen.
+ * Deshalb fehlen darin die Wege in Boden und Wänden, und mit `nur` steht nur da, was zu diesem Eintrag der Legende gehört, dafür größer. Jedes Zeichen lässt sich antippen.
+ *
+ * `ausschnitt` und `mass`, die Größe der Zeichen, kommen aus kartenzoom.ts. `echt`: Darunter liegt die echte Welt (../kartenwelt.ts), also fehlt alles, was nur gemalt wäre.
  */
-export function Hausplan({ nur, gewaehlt, onWahl }: { nur: Zeichen | null; gewaehlt: string | null; onWahl: (id: string | null) => void }): ReactNode {
+export function Hausplan({ nur, gewaehlt, onWahl, ausschnitt, mass, echt }: { nur: Eintrag | null; gewaehlt: string | null; onWahl: (id: string | null) => void; ausschnitt: Flaeche; mass: number; echt: boolean }): ReactNode {
   const s = nur === null ? 0.95 : 1.25;
   const svg = useRef<SVGSVGElement>(null), dinge = kartendinge(nur), zuTipp = (e: MouseEvent): void => {
     // Mit Tasten, Controller oder Vorleser kommt der Druck ohne Ort: Dann gilt das Zeichen selbst.
     const m = e.detail > 0 ? svg.current?.getScreenCTM?.() : null;
-    if (m) { onWahl(angetippt(dinge, { x: (e.clientX - m.e) / m.a, z: (e.clientY - m.f) / m.d }, gewaehlt)); return; }
+    if (m) { onWahl(angetippt(dinge, { x: (e.clientX - m.e) / m.a, z: (e.clientY - m.f) / m.d }, gewaehlt, Math.max(mass, FINGER / (m.a * TIPPNAH)))); return; }
     const id = (e.target as Element).closest('[data-ding]')?.getAttribute('data-ding') ?? null;
     onWahl(id === gewaehlt ? null : id);
   };
   return (
-    <svg ref={svg} viewBox={`${PLAN.x} ${PLAN.z} ${PLAN.b} ${PLAN.t}`} role="group" aria-label={t('schuhkarton.karte')} style={{ stroke: 'none' }} data-wahl={gewaehlt === null ? undefined : ''} onClick={zuTipp}>
-      <rect x={UMRISS.x0} y={UMRISS.z0} width={UMRISS.x1 - UMRISS.x0} height={UMRISS.z1 - UMRISS.z0} fill={FARBE.tinte} />
-      <Grundriss />
-      {nur === 'tunnel' && <Tunnelplan kraeftig s={s} />}{nur === 'rohr' && <Rohrplan kraeftig s={s} />}
-      <g fill={FARBE.tinte} stroke={FARBE.creme} strokeWidth="1.1" strokeLinejoin="round" paintOrder="stroke" fontSize="3.8" fontWeight="900" textAnchor="middle">
-        {ZIMMER.map(([name, x, z]) => <text key={name} x={x} y={z}>{t(`schuhkarton.karte.zimmer.${name}`)}</text>)}
-      </g>
+    <svg ref={svg} viewBox={`${ausschnitt.x} ${ausschnitt.z} ${ausschnitt.b} ${ausschnitt.t}`} role="group" aria-label={t('schuhkarton.karte')} style={{ stroke: 'none' }} data-wahl={gewaehlt === null ? undefined : ''} onClick={zuTipp}>
+      {!echt && <><Gartenplan /><Grundriss /></>}
+      {nur === 'wege' && <><Tunnelplan kraeftig s={s} mass={mass} /><Rohrplan kraeftig s={s} mass={mass} /></>}
       {dinge.map((d) => (
-        <g key={d.id} data-ding={d.id} data-zeichen={d.sorte} data-gewaehlt={d.id === gewaehlt || undefined} role="button" tabIndex={0} aria-pressed={d.id === gewaehlt} aria-label={dingtitel(d)}
+        <g key={d.id} transform={`translate(${d.x} ${d.z}) scale(${mass})`} data-ding={d.id} data-zeichen={d.sorte} data-gewaehlt={d.id === gewaehlt || undefined} role="button" tabIndex={0} aria-pressed={d.id === gewaehlt} aria-label={dingtitel(d)}
           onKeyDown={(e) => { if (e.key !== 'Enter' && e.key !== ' ') return; e.preventDefault(); onWahl(d.id === gewaehlt ? null : d.id); }}>
-          <circle cx={d.x} cy={d.z} r={d.id === gewaehlt ? 5.4 : TIPPNAH / 2} fill={d.id === gewaehlt ? '#ffd34d' : 'transparent'} stroke={d.id === gewaehlt ? FARBE.tinte : 'none'} strokeWidth="0.9" />
-          {bildVon(d, s, nur !== null)}
+          <circle r={d.id === gewaehlt ? 5.4 : TIPPNAH / 2} fill={d.id === gewaehlt ? '#ffd34d' : 'transparent'} stroke={d.id === gewaehlt ? FARBE.tinte : 'none'} strokeWidth="0.9" />
+          <Dingbild sorte={d.sorte} s={s} gross={nur !== null} />
         </g>
       ))}
+      {/* Über den Zeichen, damit man sie immer lesen kann, aber für den Finger nicht da. */}
+      <g pointerEvents="none" fill={FARBE.tinte} stroke={FARBE.creme} strokeWidth="1.1" strokeLinejoin="round" paintOrder="stroke" fontSize="3.8" fontWeight="900" textAnchor="middle">
+        {ZIMMER.map(([name, x, z]) => <text key={name} transform={`translate(${x} ${z}) scale(${mass})`}>{t(`schuhkarton.karte.zimmer.${name}`)}</text>)}
+      </g>
     </svg>
   );
 }

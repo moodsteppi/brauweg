@@ -5,6 +5,7 @@
  *   schritt=1..8 (bei dieser Aufgabe beginnt die Übung)
  *   laden=0..1 (Anleitung als Ladeschirm, so weit ist er)   zufall=1 (dabei steht die Rolle noch nicht fest)
  *   menschen=1..6 (Ergebnis und Warteraum; dort steht das Alien dazu)   aliens=2 (ab vier Menschen)   leute=1..8 (so viele Geräte im Warteraum, der Rest sind Bots)
+ *   figuren=12,8,9 (wer im Warteraum was trägt, der Reihe nach)
  *   gast=1 (nicht Gastgeber)   lang=1 (längste Namen)   en=1
  */
 import { useState, type ReactNode } from 'react';
@@ -12,7 +13,7 @@ import { createRoot } from 'react-dom/client';
 
 import type { MenschId } from '@brauweg/schuhkarton-kern/jagd/typen';
 import type { Plaetze } from '@brauweg/schuhkarton-kern/jagd/protokoll';
-import { verteileSkins } from '@brauweg/schuhkarton-kern/jagd/skins';
+import { istSkin, verteileSkins } from '@brauweg/schuhkarton-kern/jagd/skins';
 import { siegerVon, TITEL } from '@brauweg/schuhkarton-kern/jagd/wertung';
 
 import '@fontsource-variable/nunito';
@@ -52,7 +53,7 @@ function Ende(): ReactNode {
 
 function Raum(): ReactNode {
   // Der Erste hat den Pinguin, die Zweite die Locken: So sieht man, dass Figuren und Plätze nichts miteinander zu tun haben.
-  const skins = verteileSkins([5, 4, null, null, null, null, null, null]);
+  const wunsch = (wahl.get('figuren') ?? '5,4').split(',').map(Number), skins = verteileSkins(Array.from({ length: 8 }, (_, i) => (istSkin(wunsch[i]) ? wunsch[i] : null)));
   const leute = namen.slice(0, Math.max(1, Math.min(sitzzahl, Number(wahl.get('leute') ?? 3)))).map((n, i) => ({ id: `p${i}`, name: n, da: true, skin: skins[i]! }));
   return <div className="sk-rahmen"><Warteraum lobby={{ code: 'ABC234', ich: wahl.has('gast') ? 'p1' : 'p0', gastgeber: 'p0', plaetze: sitzzahl as Plaetze, aliens: wahl.has('los') ? [] : aliens > 1 ? ['p0', leute[2]?.id ?? 'bot'] : ['p0'], laeuft: false, leute, bots: skins.slice(leute.length, sitzzahl) }} hinweis={null} getrennt={false}
     senden={(n) => console.info(JSON.stringify(n))} onVerlassen={melde('verlassen')} /></div>;

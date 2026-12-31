@@ -30,7 +30,7 @@ Sichtbar ist das Spiel auf Staging und in der Entwicklung, in der Produktion nic
 
 Leere Plätze spielen Bots.
 
-Wer man ist, sucht man sich im Warteraum aus: Schal, Dutts, Mütze, Regenhut, Locken, Pinguin, Dino oder Kochmütze. Jede Figur gibt es je Raum nur einmal; spielen können alle dasselbe.
+Wer man ist, sucht man sich im Warteraum aus: Schal, Dutts, Mütze, Regenhut, Locken, Pinguin, Dino, Kochmütze, Astronaut, Rennfahrer, Pilot, Kuh oder Ritter. Jede Figur gibt es je Raum nur einmal; spielen können alle dasselbe.
 
 Jede Zahl steht in `packages/schuhkarton-kern/src/jagd/werte.ts`, jedes Maß in `jagd/arena.ts`, `jagd/grund.ts` (Garten), `jagd/tunnel.ts` und `jagd/rohre.ts`, sonst nirgends. Die Tabellen
 hier sind zum Nachlesen; weichen sie ab, gilt der Code.
@@ -601,7 +601,7 @@ cd packages/client && npx vitest run src/schuhkarton
 ```
 packages/schuhkarton-kern/src/jagd            Regeln: ohne Netz, ohne Uhr, ohne Browser; Zufall nur aus dem Startwert
   runde.ts  typen.ts  werte.ts  arena.ts      Reihenfolge, Vertrag, Zahlen, Maße
-  skins.ts                                    die acht Figuren und wer welche bekommt
+  skins.ts                                    die Figuren und wer welche bekommt
   sicht.ts  protokoll.ts  sichtpost.ts        was hinausgeht, was hereindarf, wie es verschickt wird
   tun.ts                                      was der große Knopf gerade tut; Regeln und Anzeige fragen beide hier
   durchgang.ts  kasten.ts  erkunden.ts        Wege und Ausgänge; Kästchen und Schlüssel; welche Ausgänge gehen und wo das Werkzeug liegt
@@ -721,7 +721,7 @@ nicht Gestaltung: Auch wer die Leitung mitliest, erfährt nichts.
 - **Plätze** stellt man mit einem Regler ein, der sich ziehen und wischen lässt und einrastet (`Platzregler.tsx`). Jeder Knopf im Eingang, Warteraum und Ergebnis hat ein Symbol (`Symbole.tsx`).
 - Wer nach 45 s nicht zurück ist, dessen Platz spielt ein Bot. Kommt die Person später in derselben Runde zurück, bekommt
   sie ihn wieder.
-- **Sitz und Skin sind zweierlei.** Der Sitz (`MenschId`, 0 bis 5) ist die Nummer in den Regeln, der Skin (`SkinId`, 0 bis 7) nur, wie jemand aussieht: Modell,
+- **Sitz und Skin sind zweierlei.** Der Sitz (`MenschId`, 0 bis 5) ist die Nummer in den Regeln, der Skin (`SkinId`, 0 bis 12) nur, wie jemand aussieht: Modell,
   Leitfarbe (`SKINFARBE`), Gesicht, Warteraumbild. Keine Regel fragt nach dem Skin, Größe und Kollision sind für alle gleich. Die Zuordnung kommt vom Server und steht
   in der Lobby (`leute[].skin`, `bots`) und in der Sicht (`sitze[].skin`); im Client fragt jede Farbe und jedes Gesicht `skinVon(sitze, id)`, nie die Sitznummer.
 - **Wer welche Figur bekommt** (`verteileSkins` in `jagd/skins.ts`): Wünsche zuerst, bei gleichen der frühere Platz; wer keinen hat, und die Bots nehmen die niedrigste freie. Was ein Bot
@@ -748,7 +748,7 @@ nicht Gestaltung: Auch wer die Leitung mitliest, erfährt nichts.
 
 ## Protokoll `/ws/schuhkarton`
 
-JSON über WebSocket; Typen in `jagd/protokoll.ts`. `PROTOKOLL` hochzählen, sobald ein altes Gerät die Änderung nicht versteht; seit der Garage steht es auf 29, was jede Nummer brachte, steht dort im Kommentar.
+JSON über WebSocket; Typen in `jagd/protokoll.ts`. `PROTOKOLL` hochzählen, sobald ein altes Gerät die Änderung nicht versteht; zurzeit steht es auf 30, was jede Nummer brachte, steht dort im Kommentar.
 
 | Gerät → Server | Bedeutung |
 | --- | --- |
@@ -781,8 +781,13 @@ es wird keine Modelldatei geladen.
 
 - **Eine weitere Figur** braucht: ihre Nummer in `SKINS` und `SkinId`, eine Farbe in `SKINFARBE` und eine für ihre Fußspuren (`spuren.ts`), einen Eintrag in `FIGUREN` (`modelle/mensch/figuren.ts`) und, was nur sie trägt,
   in `koerper.ts`, dazu Gesicht (`Bilder.tsx`), Warteraumbild (`Figuren.tsx`) und Namen in `i18n`. Die Haltungen rechnen in Bein- und Armlängen und gelten dann von selbst; `mensch.test.ts` prüft jede in jedem Zustand.
-- **Der Pinguin** ist dieselbe Figur mit kurzen Beinen: Flossen statt Hände, Schwimmfüße, Schnabel, Frack. Statt beim Gehen gegenzuhalten, kippt er über den Fuß, der trägt (`watschelt`). Die Frackschöße heben sich,
-  wo sie sonst im Boden steckten.
+- **Der Pinguin** ist dieselbe Figur mit kurzen Beinen: Flossen statt Hände, Schwimmfüße, Schnabel. Statt beim Gehen gegenzuhalten, kippt er über den Fuß, der trägt (`watschelt`).
+- **Verkleidete Pinguine:** Astronaut, Rennfahrer, Pilot, Kuh und Ritter sind derselbe Pinguin, Leib, Gang und Haltungen gibt es nur einmal (`PINGUIN` in `figuren.ts`). Was einer anhat, steht als Kluft in `modelle/mensch/pinguine.ts`, auch der
+  Frack des ersten. Ein weiterer Pinguin ist in 3D ein Name in `Kluft`, eine Zeile in `FIGUREN` mit seinen Farben und ein Eintrag in `KLUFTEN`; gezeichnet ist er ein Eintrag in `TRACHTEN` (`oberflaeche/rahmen/Pinguine.tsx`), und sein Gesicht
+  kommt von selbst daher. Dazu Nummer, Leitfarbe, Fußspur und Name wie bei jeder Figur.
+  - Muster und Abzeichen sind **Aufträge** (`auftrag` in `netz.ts`): dünne Felder auf der Haut ohne Rückseite und ohne Umriss. Sie kosten fast nichts und stehen nirgends ab.
+  - Was weit absteht, weicht aus: Frackschöße und Umhang heben sich vom Boden und legen sich an, wo es eng ist, der Umhang schwingt nur nach außen, damit er nie durch den Leib sticht, und der Federbusch fällt nach hinten, sonst schaute er im Kriechgang oben heraus. Die Antenne schiebt der Astronaut zusammen.
+  - Der **Glashelm** (`kuppel.ts`) ist das einzige durchsichtige Teil und deshalb ein eigenes Netz, also ein Zeichenaufruf mehr. Hände und Boden bleiben außerhalb der Kugel (`Huelle`), die Sterne der Benommenheit kreisen darum herum.
 - **Dino und Kochmütze** weichen ebenso aus: Zacken legen sich flach, der Schwanz geht zu den Füßen hin weg und klemmt im Türspalt zwischen den Beinen, die weiche Haube wird dort schmal. Bund und Haube sind ein Netz
   zwischen Kopf und eigenem Knochen, deshalb biegt sich der Stoff, statt zu knicken. Leitfarbe der Kochmütze ist Königsblau, weil Orange auf Karte und Boden zwischen Terrakotta und Senf läge.
 
@@ -986,10 +991,18 @@ steht der Satz zur Aufgabe, statt der Uhr die Nummer. `uebungslauf.test.ts` spie
 
 - **Als Ladebild:** Wer einen Raum betritt, sieht sie, während `vorrat.ts` baut; unten läuft ein Balken mit, und „Los“ geht erst, wenn alles da ist (höchstens 8 s, `LAEDT_HOECHSTENS`). „Nicht mehr anzeigen“ merkt sich das Gerät
   (`anleitungAus()` in `Anleitung.tsx`), danach gibt es sie nur noch im Eingang, für jede Rolle.
-- **Karte ansehen** (`Kartenschau.tsx`) zeigt im Eingang das ganze Haus mit Zimmernamen, Schuhkarton, Ausgängen, Kästchen, Gartentoren, Stellen zum Sabotieren und Dachknopf. Die Legende steht unter der Karte und ist zum Antippen: Dann
-  steht nur noch diese eine Sorte da, größer, mit einem Satz dazu. Tunnel und Rohre sieht man nur so, sonst liegt alles übereinander. **Auch jedes Zeichen auf der Karte ist zum Antippen**: Darunter stehen
+- **Karte ansehen** (`Kartenschau.tsx`) zeigt im Eingang das ganze Haus mit Zimmernamen, Schuhkarton, Ausgängen, Kästchen, Gartentoren, Stellen zum Sabotieren und Dachknopf. Die Legende darunter
+  hat fünf Einträge aus Zeichen und ein, zwei Wörtern (`LEGENDE` in `kartendinge.ts`): Start, Schlüssel, Ausgänge (samt Gartentoren), Sabotage (samt Dachknopf), Geheimwege (Tunnel und Rohre). Mehr sollen es nicht werden, eine neue Sorte gehört in einen
+  davon. Angetippt steht nur noch da, was dazugehört, größer. Die Geheimwege sieht man nur so, sonst liegt alles übereinander. **Auch jedes Zeichen auf der Karte ist zum Antippen**: Darunter stehen
   dann Titel und Satz genau zu diesem Ding, zum Beispiel was der Riesenlaser anrichtet. Was es gibt, wie es heißt und welches Zeichen ein Finger meint, steht in `kartendinge.ts`; eine neue Sabotage oder ein neuer
   Ausgang braucht dort nichts, nur die Texte `schuhkarton.karte.*`, und ohne sie schlägt der Test an.
+  - **Näher heran** (`kartengriff.ts` liest die Finger, `kartenzoom.ts` rechnet, beides ohne React): von 1, dann ist der ganze Garten bis zum Zaun zu sehen, bis 6. Zwei Finger zoomen um den Punkt dazwischen, einer schiebt, ein Doppeltipp
+    geht hinein und wieder hinaus, Mausrad und Trackpad zoomen um den Zeiger, dazu + − 0, die Pfeile und zwei Knöpfe. Über die Kante geht es nie hinaus. Wer mehr als 8 Bildpunkte schiebt, tippt nichts an. Die Zeichen wachsen dabei nur ein
+    wenig mit (`zeichenmass`), so rücken sie auseinander. Näher heran gehören die Pfeile der Karte (`data-pfeile`), bei 1 und auf den Knöpfen daneben wandern sie wie überall.
+  - **Plan oder Echt**: „Echt“ zeigt die Welt des Spiels von oben (`jagd/kartenwelt.ts`), aus denselben Modellen wie in der Runde, mit abgeschnittenen Wänden wie beim Alien und überall hell. Was in `haus.ts` oder `dinge.ts` dazukommt, steht
+    damit auch hier. Wie groß die Karte ist, sagt `PLAN` in `kartendinge.ts` aus `GRUND` und `AUSSENWAENDE`. Beide Ansichten zeigen denselben Ausschnitt in Metern, und die Zeichen liegen in derselben Zeichnung darüber. Geladen wird die echte
+    Welt erst beim ersten Antippen, bis zu ihrem ersten Bild bleibt der Plan stehen. Gezeichnet wird nur, wenn sich der Ausschnitt ändert, und beim Schließen wird alles frei. Kann das Gerät kein WebGL, bleibt der Plan, und darunter steht,
+    warum. Gemerkt wird die Ansicht auf dem Gerät (`schuhkarton-karte`). In der Runde gibt es sie nicht; dort bleibt die kleine Karte, wie sie ist.
 
 **Finger, Tasten oder Controller** (`jagd/eingabe/geraet.ts`): Es gilt, was zuletzt benutzt wurde, und danach richtet sich, was auf den Knöpfen steht: der Name der Taste, das Zeichen des Controllers, beim Finger
 nichts (`Zeichen.tsx`). Der Bildschirm-Stick ist nur beim Finger da. Anstecken geht jederzeit, auch mitten in der Runde; der erste Knopf schaltet dabei nur um und tut noch nichts. Der Server erfährt davon nichts,

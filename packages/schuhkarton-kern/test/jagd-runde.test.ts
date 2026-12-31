@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { DURCHGAENGE, KAESTEN, freieSicht, imKarton } from '../src/jagd/arena.js';
 import * as neu from '../src/jagd/protokoll.js';
 import { HANDELN, Runde, TAKTFOLGE } from '../src/jagd/runde.js';
-import { istSkin, verteileSkins } from '../src/jagd/skins.js';
+import { istSkin, SKINS, verteileSkins } from '../src/jagd/skins.js';
 import type { Aktion, KnackZug, Punkt, Sicht } from '../src/jagd/typen.js';
 import { entkommen, versetze } from '../src/jagd/welt.js';
 import { bisEnde } from '../src/jagd/uhr.js';
@@ -71,7 +71,9 @@ test('Besetzung: zwei bis acht Sitze, ab sechs davon zwei Aliens; je mehr Mensch
 test('Skins: jede Figur einmal, Wünsche zuerst, und der Sitz bleibt davon unberührt', () => {
   assert.deepEqual(verteileSkins([null, null, null]), [0, 1, 2]);
   assert.deepEqual(verteileSkins([5, null, 0, 5, null, null]), [5, 1, 0, 2, 3, 4], 'der erste gewinnt, auch gegen jemanden ohne Wunsch davor');
-  assert.deepEqual([0, 7, 8, -1, 0.5, '1', null, undefined].map(istSkin), [true, true, ...Array<boolean>(6).fill(false)]);
+  assert.deepEqual([0, 12, 13, -1, 0.5, '1', null, undefined].map(istSkin), [true, true, ...Array<boolean>(6).fill(false)]);
+  assert.deepEqual(verteileSkins([12, null, 8, null]), [12, 0, 8, 1]);
+  assert.ok(SKINS.length > Math.max(...neu.PLAETZE), 'auch in einem vollen Raum bleibt eine Wahl');
   const vorgabe = sitze(4), r = new Runde({ startwert: 1, sitze: vorgabe.map((s, i) => ({ ...s, skin: ([3, 5, 5, 0] as const)[i] })) });
   // Das Alien hat eine ausgesucht und trägt sie nicht; deshalb darf sie auch jemand anders haben.
   assert.deepEqual(r.sitze.map((s) => [s.mensch, s.skin]), [[null, null], [0, 5], [1, 1], [2, 0], [3, 2]]);
@@ -222,8 +224,8 @@ test('die Sicht anzusehen verändert nichts, und sie teilt nichts mit der Welt',
 
 // ---------------------------------------------------------------- Protokoll
 
-test('Protokoll: Fassung 1 war das Spiel mit Tag und Nacht, 2 das Bauen im Schuhkarton, 3 das Haus mit fünf Zimmern, 4 das eine offene Haus, 5 das Riesenhaus mit Pfeilen am Schloss, 6 das ohne Garten, 7 das mit der Karte statt des Wegs zur Reparatur, 10 das mit höchstens drei Menschen, 25 das mit immer nur einem Alien, 26 das ohne Flitzer, 27 das mit Dominosteinen, die das Geschirr zerschlagen, 28 das ohne Garage; ein Gerät von damals wird abgewiesen', () => {
-  assert.equal(neu.PROTOKOLL, 29);
+test('Protokoll: Fassung 1 war das Spiel mit Tag und Nacht, 2 das Bauen im Schuhkarton, 3 das Haus mit fünf Zimmern, 4 das eine offene Haus, 5 das Riesenhaus mit Pfeilen am Schloss, 6 das ohne Garten, 7 das mit der Karte statt des Wegs zur Reparatur, 10 das mit höchstens drei Menschen, 25 das mit immer nur einem Alien, 26 das ohne Flitzer, 27 das mit Dominosteinen, die das Geschirr zerschlagen, 28 das ohne Garage, 29 das mit acht Figuren; ein Gerät von damals wird abgewiesen', () => {
+  assert.equal(neu.PROTOKOLL, 30);
   assert.ok(neu.PLAETZE.at(-1) === 8 && neu.PLAETZE_VORGABE === 4 && neu.PLAETZE.includes(neu.PLAETZE_VORGABE));
   assert.equal(neu.PFAD, '/ws/schuhkarton');
 });

@@ -1,6 +1,6 @@
 /**
  * Alle Figuren als Zeichnung, passend zu den Modellen im Spiel: gleiche Farben, gleiche Erkennungszeichen
- * (Schal, Dutts, Zipfelmütze, Südwester, Locken mit Haarband, Pinguin im Frack, Dino-Kostüm, Kochmütze, Ringelärmel). Alles sind Gruppen, damit Warteraum, Anleitung und Ergebnis
+ * (Schal, Dutts, Zipfelmütze, Südwester, Locken mit Haarband, Dino-Kostüm, Kochmütze, Ringelärmel; die Pinguine stehen in Pinguine.tsx). Alles sind Gruppen, damit Warteraum, Anleitung und Ergebnis
  * dieselbe Zeichnung in ihre Szenen stellen. Farben stehen in den Teilen selbst, nicht im CSS: Das Titelbild
  * wird daraus als einzelne Datei geschrieben.
  */
@@ -10,30 +10,22 @@ import type { SkinId } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { FARBE, SKINFARBE } from '../../farben';
 import { ZWEITES } from '../../modelle/alien/palette';
+import { istPinguin, Pinguin, type PinguinId } from './Pinguine';
+import { HAENDE, STRICH, type Haltung, type Miene } from './zeichnung';
 
-const HAUT = ['#f0c79c', '#d99a6c', '#b97a50', '#eab98c', '#a8714e', FARBE.creme, '#f4d0ac', '#9c6644'] as const;
-const HOSE = ['#3b4353', '#6b2f4b', '#4a3a33', '#3a4a58', FARBE.flieder, FARBE.schnabel, FARBE.tuerkis, '#3b4353'] as const;
-const SCHUH = ['#fbf7ec', '#dba63c', '#7a3358', '#3f6b78', FARBE.terrakotta, FARBE.schnabel, '#1f9786', FARBE.terrakotta] as const;
+/** Alle, die Arme und Beine haben. */
+type KindId = Exclude<SkinId, PinguinId>;
+const HAUT: Record<KindId, string> = { 0: '#f0c79c', 1: '#d99a6c', 2: '#b97a50', 3: '#eab98c', 4: '#a8714e', 6: '#f4d0ac', 7: '#9c6644' };
+const HOSE: Record<KindId, string> = { 0: '#3b4353', 1: '#6b2f4b', 2: '#4a3a33', 3: '#3a4a58', 4: FARBE.flieder, 6: FARBE.tuerkis, 7: '#3b4353' };
+const SCHUH: Record<KindId, string> = { 0: '#fbf7ec', 1: '#dba63c', 2: '#7a3358', 3: '#3f6b78', 4: FARBE.terrakotta, 6: '#1f9786', 7: FARBE.terrakotta };
 /** Kragen, Taschen und Hutnaht am Regenmantel; Locken und Haarband. */
 const NAHT = '#b57a1f', LOCKEN = '#4d3034', HAARBAND = '#b3a4f5';
-/** Das Gefieder des Pinguins; hell genug, dass die Umrisse sich davon abheben. */
-const FRACK = '#4e5a78';
 /** Heller Bauch, seine Falten und die Zacken des Dino-Kostüms. */
 const BAUCH = '#f6efc4', FALTEN = '#dccf93', ZACKEN = '#ffc94d';
 const ALIEN = { hell: '#a65c80', tief: '#5d2545', tupfen: '#bb7d99', wange: '#d0707a' } as const;
-const STRICH = { stroke: FARBE.tinte, strokeWidth: 3, strokeLinejoin: 'round', strokeLinecap: 'round' } as const;
 
-export type Haltung = 'steht' | 'jubelt' | 'zieht' | 'traegt';
-export type Miene = 'froh' | 'ruhig' | 'erschrocken';
+export type { Haltung, Miene };
 export type Laune = 'ruhig' | 'froh' | 'traurig' | 'schlaeft' | 'suchend';
-
-/** Wo die Hände hingehören: links x, y, rechts x, y. */
-const HAENDE: Record<Haltung, [number, number, number, number]> = {
-  steht: [-25, -42, 25, -42],
-  jubelt: [-33, -104, 33, -104],
-  zieht: [30, -56, 34, -48],
-  traegt: [-27, -88, 27, -88],
-};
 
 function Arm({ von, bis, farbe, haut }: { von: [number, number]; bis: [number, number]; farbe: string; haut: string }): ReactNode {
   const d = `M${von[0]} ${von[1]}L${bis[0]} ${bis[1]}`;
@@ -136,42 +128,6 @@ const Haar = ({ id }: { id: SkinId }): ReactNode => {
   );
 };
 
-/** Flosse statt Arm und Hand. */
-const Flosse = ({ von, bis }: { von: [number, number]; bis: [number, number] }): ReactNode => {
-  const dx = bis[0] - von[0], dy = bis[1] - von[1], l = Math.hypot(dx, dy) + 5, grad = (Math.atan2(dy, dx) * 180) / Math.PI;
-  return <path transform={`translate(${von[0]} ${von[1]}) rotate(${grad})`} d={`M0 -5C${l * 0.4} -10 ${l * 0.85} -8 ${l} 0C${l * 0.85} 8 ${l * 0.4} 9 0 5Z`} fill={FRACK} {...STRICH} />;
-};
-const watschelfuss = (x: number): string => `M${x - 7} -8Q${x} -13 ${x + 7} -8L${x + 13} -1Q${x + 9} 3 ${x + 5} 0Q${x} 4 ${x - 5} 0Q${x - 9} 3 ${x - 13} -1Z`;
-/** Der Pinguin hat seinen eigenen Leib; Maße, Hände und Mienen wie bei den anderen. */
-function Pinguin({ haltung, miene }: { haltung: Haltung; miene: Miene }): ReactNode {
-  const [lx, ly, rx, ry] = HAENDE[haltung], flossen = <><Flosse von={[-19, -66]} bis={[haltung === 'steht' ? lx - 9 : lx, ly]} /><Flosse von={[19, -66]} bis={[haltung === 'steht' ? rx + 9 : rx, ry]} /></>;
-  return (
-    <>
-      <path d={watschelfuss(-13)} fill={FARBE.schnabel} {...STRICH} />
-      <path d={watschelfuss(13)} fill={FARBE.schnabel} {...STRICH} />
-      {haltung === 'steht' && flossen}
-      <path d="M-17 -76C-29 -64 -33 -46 -29 -27C-24 -5 24 -5 29 -27C33 -46 29 -64 17 -76Z" fill={FRACK} {...STRICH} />
-      <path d="M-11 -76C-20 -62 -24 -46 -20 -28C-15 -11 15 -11 20 -28C24 -46 20 -62 11 -76Z" fill={FARBE.creme} />
-      <path d="M0 -54V-37" fill="none" stroke={FRACK} strokeWidth="5" strokeDasharray="0.1 14" strokeLinecap="round" />
-      {haltung !== 'steht' && flossen}
-      <path d="M-5 -122C-10 -130 -5 -138 1 -142C0 -136 4 -134 9 -136C7 -131 7 -126 6 -122Z" fill={FRACK} {...STRICH} />
-      <ellipse cx="0" cy="-99" rx="28" ry="25" fill={FRACK} {...STRICH} />
-      <path d="M0 -109C-5 -119 -21 -117 -22 -100C-22 -86 -11 -77 0 -77C11 -77 22 -86 22 -100C21 -117 5 -119 0 -109Z" fill={FARBE.creme} />
-      <path d="M-29 -103C-30 -134 30 -134 29 -103" fill="none" stroke={FARBE.tinte} strokeWidth="11" />
-      <path d="M-29 -103C-30 -134 30 -134 29 -103" fill="none" stroke={SKINFARBE[5]} strokeWidth="5" />
-      <ellipse cx="-29" cy="-98" rx="7" ry="11" fill={SKINFARBE[5]} {...STRICH} />
-      <ellipse cx="29" cy="-98" rx="7" ry="11" fill={SKINFARBE[5]} {...STRICH} />
-      <ellipse cx="-10" cy="-99" rx="3" ry={miene === 'erschrocken' ? 4.6 : 3.8} fill={FARBE.tinte} />
-      <ellipse cx="10" cy="-99" rx="3" ry={miene === 'erschrocken' ? 4.6 : 3.8} fill={FARBE.tinte} />
-      <ellipse cx="-15" cy="-90" rx="4" ry="2.6" fill={SKINFARBE[5]} />
-      <ellipse cx="15" cy="-90" rx="4" ry="2.6" fill={SKINFARBE[5]} />
-      {miene !== 'ruhig' && <path d={miene === 'froh' ? 'M-6 -90Q0 -78 6 -90Z' : 'M-6 -90Q0 -72 6 -90Z'} fill="#c2571a" {...STRICH} strokeWidth="2.6" />}
-      <path d="M-9 -90Q0 -100 9 -90Q0 -84 -9 -90Z" fill={FARBE.schnabel} {...STRICH} strokeWidth="2.6" />
-      <path d="M0 -70L-13 -77V-63ZM0 -70L13 -77V-63Z" fill={SKINFARBE[5]} {...STRICH} strokeWidth="2.6" />
-    </>
-  );
-}
-
 /** Füße bei (x, y); ohne Vergrößerung rund 145 hoch. `offen`: Das Los entscheidet noch, ob es dieser Mensch wird oder das Alien. */
 export function MenschG({ id, x = 0, y = 0, s = 1, haltung = 'steht', miene = 'froh', offen, spiegel, className }: {
   id: SkinId; x?: number; y?: number; s?: number; haltung?: Haltung; miene?: Miene; offen?: boolean; spiegel?: boolean; className?: string;
@@ -186,7 +142,7 @@ export function MenschG({ id, x = 0, y = 0, s = 1, haltung = 'steht', miene = 'f
       </g>
     </>
   );
-  if (id === 5) return <g transform={lage}><g className={className}><Pinguin haltung={haltung} miene={miene} /></g></g>;
+  if (istPinguin(id)) return <g transform={lage}><g className={className}><Pinguin id={id} haltung={haltung} miene={miene} /></g></g>;
   const farbe = id === 4 || id === 7 ? FARBE.creme : SKINFARBE[id], haut = HAUT[id], [lx, ly, rx, ry] = HAENDE[haltung];
   return (
     <g transform={lage}>

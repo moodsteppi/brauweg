@@ -1,5 +1,5 @@
 /**
- * Die acht Figuren. Maße in Hausmetern, Farben aus der gemeinsamen Farbreihe.
+ * Alle Figuren. Maße in Hausmetern, Farben aus der gemeinsamen Farbreihe.
  *
  * Man soll sie auch ohne Farbe auseinanderhalten: 0 ist lang und dünn mit hoher Haartolle, 1 ist klein und
  * rund mit zwei Haarknoten, 2 steckt in einem glockigen Mantel unter einer großen Zipfelmütze, 3 trägt
@@ -9,13 +9,18 @@
  * die hinten lange Krempe, die Locken, zwischen den Ohrenschützern der Schnabel, die Zackenreihe, die in den Schwanz
  * übergeht, und das große weiße Rund der Kochmütze.
  *
- * Die Leitfarben folgen SKINFARBE im Client: 0 Blaugrau, 1 Terrakotta, 2 Blattgrün, 3 Senf, 4 Flieder, 5 Rosa,
- * 6 Türkis, 7 Königsblau.
+ * Ab 8 sind es weitere Pinguine: Astronaut, Rennfahrer, Pilot, Kuh und Ritter. Sie haben Leib, Gang und Haltungen von 5 (PINGUIN) und
+ * unterscheiden sich allein in Farben und Kluft; was eine Kluft anzieht, steht in pinguine.ts. Von oben zählen die Glaskuppel, der weiße
+ * Streifen über der roten Haube, die braune Lederkappe mit Brille, Flecken, Hörner und Ohren, der blaue Federbusch über dem Silber.
+ *
+ * Die Leitfarben auf Karte, Ringen und Pfeilen stehen in SKINFARBE (farben.ts).
  */
 import type { SkinId } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 export type FigurNummer = SkinId;
 export type Kopfschmuck = 'tolle' | 'knoten' | 'muetze' | 'suedwester' | 'locken' | 'pinguin' | 'dino' | 'kochmuetze';
+/** Was ein Pinguin anhat (pinguine.ts). */
+export type Kluft = 'frack' | 'astronaut' | 'rennfahrer' | 'pilot' | 'kuh' | 'ritter';
 
 export interface Koerperbau {
   /** Höhe der Hüfte über der Sohle. */
@@ -39,6 +44,8 @@ export interface Koerperbau {
   hand: number;
   kopf: readonly [number, number, number];
   schmuck: Kopfschmuck;
+  /** Nur bei Pinguinen. */
+  kluft?: Kluft;
   farben: {
     haut: string; hautDunkel: string; wange: string; haar: string;
     oben: string; saum: string; hose: string; schuh: string; akzent: string;
@@ -54,6 +61,18 @@ export interface Koerperbau {
 export const knoechel = (bau: Koerperbau): number => bau.schuh[1] * 1.25;
 /** Länge des Beinschlauchs von der Hüfte bis zum Knöchel. */
 export const beinlaenge = (bau: Koerperbau): number => bau.bein * 0.985 - knoechel(bau);
+
+/** Kurz und rund, mit Flossen statt Armen. Diesen Leib haben alle Pinguine. */
+const PINGUIN = {
+  bein: 0.215, huefte: 0.085, beinDicke: 0.036, schuh: [0.066, 0.036, 0.086],
+  rumpf: 0.33, profil: [[0, 0.19], [0.2, 0.218], [0.5, 0.206], [0.8, 0.16], [1, 0.12]], tiefe: 0.92, boden: 0.08,
+  hals: -0.02, schulter: 0.14, arm: 0.28, armDicke: 0.056, hand: 0.045,
+  kopf: [0.186, 0.176, 0.184], schmuck: 'pinguin',
+  schwung: 1.2, takt: 1.05, watschelt: 0.17,
+} as const satisfies Omit<Koerperbau, 'farben' | 'kluft'>;
+const PINGUINFARBEN = { haut: '#fbf7ec', hautDunkel: '#f08a24', wange: '#f291b2', saum: '#fbf7ec', hose: '#f08a24', schuh: '#f08a24' } as const;
+/** `farben`: nur, was anders ist als bei einem gewöhnlichen Pinguin mit weißem Bauch und orangem Schnabel. `haar` sind auch die Brauen. */
+const pinguin = (kluft: Kluft, farben: Partial<Koerperbau['farben']> & Pick<Koerperbau['farben'], 'haar' | 'oben' | 'akzent'>): Koerperbau => ({ ...PINGUIN, kluft, farben: { ...PINGUINFARBEN, ...farben } });
 
 export const FIGUREN: Record<FigurNummer, Koerperbau> = {
   0: {
@@ -111,17 +130,7 @@ export const FIGUREN: Record<FigurNummer, Koerperbau> = {
     },
     schwung: 0.95, takt: 1.1,
   },
-  5: {
-    bein: 0.215, huefte: 0.085, beinDicke: 0.036, schuh: [0.066, 0.036, 0.086],
-    rumpf: 0.33, profil: [[0, 0.19], [0.2, 0.218], [0.5, 0.206], [0.8, 0.16], [1, 0.12]], tiefe: 0.92, boden: 0.08,
-    hals: -0.02, schulter: 0.14, arm: 0.28, armDicke: 0.056, hand: 0.045,
-    kopf: [0.186, 0.176, 0.184], schmuck: 'pinguin',
-    farben: {
-      haut: '#fbf7ec', hautDunkel: '#f08a24', wange: '#f291b2', haar: '#4e5a78',
-      oben: '#4e5a78', saum: '#fbf7ec', hose: '#f08a24', schuh: '#f08a24', akzent: '#f07ba6',
-    },
-    schwung: 1.2, takt: 1.05, watschelt: 0.17,
-  },
+  5: pinguin('frack', { haar: '#4e5a78', oben: '#4e5a78', akzent: '#f07ba6' }),
   6: {
     bein: 0.225, huefte: 0.084, beinDicke: 0.052, schuh: [0.065, 0.05, 0.088],
     rumpf: 0.285, profil: [[0, 0.162], [0.22, 0.19], [0.5, 0.18], [0.8, 0.138], [1, 0.1]], tiefe: 0.94, boden: 0.075,
@@ -144,4 +153,9 @@ export const FIGUREN: Record<FigurNummer, Koerperbau> = {
     },
     schwung: 1.05, takt: 1,
   },
+  8: pinguin('astronaut', { haar: '#30376b', oben: '#f7f6f1', saum: '#9aa2b0', hose: '#9aa2b0', schuh: '#9aa2b0', akzent: '#ff7a1f' }),
+  9: pinguin('rennfahrer', { haar: '#4a1d22', oben: '#d8232f', hose: '#d8232f', schuh: '#3a3641', akzent: '#ffc928' }),
+  10: pinguin('pilot', { haar: '#3c4157', oben: '#3c4157', akzent: '#94502a' }),
+  11: pinguin('kuh', { haut: '#fdfaf3', hautDunkel: '#f3a3b3', wange: '#f7a6bc', haar: '#4f4954', oben: '#fdfaf3', saum: '#fbdde0', hose: '#fdfaf3', schuh: '#8a808b', akzent: '#f0bf52' }),
+  12: pinguin('ritter', { haar: '#2f3142', oben: '#2f3142', saum: '#9caecb', akzent: '#2a55d8' }),
 };

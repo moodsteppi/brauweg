@@ -1,5 +1,5 @@
 /**
- * Probeseite der acht Menschenfiguren. Ohne Schalter zum Anfassen, mit `?bild=` als Standbild:
+ * Probeseite aller Menschenfiguren. Ohne Schalter zum Anfassen, mit `?bild=` als Standbild:
  *
  *   ?bild=alle              alle nebeneinander, von vorn, von der Seite, von hinten und von oben
  *   ?bild=<zustand>         vier Bilder des Ablaufs: schräg von vorn, von oben, von hinten
@@ -183,7 +183,7 @@ const kamera = new PerspectiveCamera(30, 1, 0.1, 80);
 /** Zeichnet in ein Feld eines Rasters; `x`, `y` zählen von oben links. */
 function zelle(x: number, y: number, spalten: number, zeilen: number, b: Blick, titel = '', breit = 3): void {
   // Der Ausschnitt ist für fünf nebeneinander gemacht.
-  const breite = breit * ((plaetze.length + 0.25) / 5);
+  const breite = breit * ((plaetze.length + 1) / 5);
   const w = innerWidth / spalten, h = innerHeight / zeilen;
   renderer.setViewport(x * w, innerHeight - (y + 1) * h, w, h);
   renderer.setScissor(x * w, innerHeight - (y + 1) * h, w - 1, h - 1);
@@ -265,7 +265,8 @@ function standbild(name: string): void {
     }
   } else if (name === 'fern') {
     // Jeder tut etwas anderes, wie im Spiel; so sieht man, ob Farbe und Umriss reichen.
-    const wer: readonly (readonly [Zustandsname, number, number, number])[] = [['laufen', -2.2, 0.4, 2.2], ['kriecht', 0.2, 1.2, -0.9], ['zappeln', 2.3, -0.6, 0.6], ['laufen', -1.2, -1.9, 0.5], ['stehen', 1, 2.7, -0.4], ['laufen', 2.6, 2.1, -2.4], ['laufen', -2.9, 2.5, 1.2], ['stehen', 0.9, -2.7, 0.3]];
+    const wer: readonly (readonly [Zustandsname, number, number, number])[] = [['laufen', -2.2, 0.4, 2.2], ['kriecht', 0.2, 1.2, -0.9], ['zappeln', 2.3, -0.6, 0.6], ['laufen', -1.2, -1.9, 0.5], ['stehen', 1, 2.7, -0.4], ['laufen', 2.6, 2.1, -2.4], ['laufen', -2.9, 2.5, 1.2], ['stehen', 0.9, -2.7, 0.3],
+      ['laufen', -4.2, -0.9, 1.1], ['klettert', 4.2, 0.6, -1.4], ['jubeln', -3.4, -2.9, 0.2], ['kriecht', 3.4, -2.6, 2.6], ['laufen', -0.9, 1.6, -0.5]];
     plaetze.forEach((p, i) => {
       const [z, x, tiefe, gier] = wer[i]!;
       p.traeger.position.set(x, 0, tiefe);

@@ -2,7 +2,7 @@
  * Prüft die fertigen Figuren von außen: Jede Prüfung baut sie, lässt sie laufen und misst die Ecken und
  * Knochen, die auch gezeichnet würden. Wie es aussieht, zeigt nur die Probeseite (jagd/proben/mensch.html).
  */
-import { Bone, Group, Mesh, MeshBasicMaterial, SkinnedMesh, Vector3, type Object3D } from 'three';
+import { BufferAttribute, BufferGeometry, DoubleSide, Bone, Group, Mesh, MeshBasicMaterial, Raycaster, SkinnedMesh, Vector3, type Object3D } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 
 import { TIEFE } from '@brauweg/schuhkarton-kern/jagd/arena';
@@ -13,10 +13,13 @@ import { Aufrappeln } from './aufprall';
 import { STERNE } from './benommen';
 import { FIGUREN, type FigurNummer } from './figuren';
 import { JAGDZUSTAENDE, KANTENABSTAND, ZIEHDAUER } from './jagdzustaende';
+import { KLUFTEN } from './pinguine';
 import { KERNZUSTAENDE, ZUSTAENDE, type Zustandsname } from './zustaende';
 
 const BILD = 1 / 60;
 const NUMMERN = SKINS;
+/** Alle, die dieselbe Figur in anderen Kleidern sind. */
+const PINGUINE = NUMMERN.filter((n) => FIGUREN[n].kluft);
 const zustandsnamen = Object.keys(ZUSTAENDE) as Zustandsname[];
 const TEMPO: Partial<Record<Zustandsname, number>> = { laufen: 2.4, quetscht: 1, kriecht: 2, unangreifbar: 4.2 };
 
@@ -225,7 +228,7 @@ describe('Mensch: Haltungen', () => {
     }
   });
 
-  it('der Pinguin watschelt: Er wiegt sich viel weiter zur Seite als die anderen', () => {
+  it('Pinguine watscheln: Sie wiegen sich viel weiter zur Seite als die anderen', () => {
     const wiegt = (farbe: FigurNummer): number => {
       const m = baueMensch({ farbe, guete: 'niedrig' });
       let links = 0, rechts = 0;
@@ -235,7 +238,8 @@ describe('Mensch: Haltungen', () => {
       m.entsorgen();
       return rechts - links;
     };
-    expect(wiegt(5)).toBeGreaterThan(wiegt(1) * 1.5);
+    const kind = wiegt(1);
+    for (const n of PINGUINE) expect(wiegt(n), `Figur ${n}`).toBeGreaterThan(kind * 1.5);
   });
 
   it('versteht die Namen des Auftrags und die des Regelkerns', () => {
@@ -413,10 +417,86 @@ describe('Mensch: benommen', () => {
   });
 });
 
+describe('Mensch: Pinguine in Verkleidung', () => {
+  it('jeder Pinguin hat seine eigene Kluft, und keine bleibt übrig', () => {
+    expect(new Set(PINGUINE.map((n) => FIGUREN[n].kluft)).size).toBe(PINGUINE.length);
+    expect(PINGUINE).toHaveLength(Object.keys(KLUFTEN).length);
+    // Leib und Beine sind bei allen dieselben: Verkleidet läuft niemand anders.
+    for (const n of PINGUINE) for (const mass of ['bein', 'arm', 'rumpf', 'tiefe', 'schuh', 'kopf'] as const) expect(FIGUREN[n][mass], `Figur ${n}: ${mass}`).toEqual(FIGUREN[5][mass]);
+  });
+
+  it('das Glas des Astronauten ist der einzige Aufruf, den eine Figur mehr braucht, und mit ihm kostet keine über ein Fünftel mehr als der erste Pinguin', () => {
+    for (const guete of ['hoch', 'niedrig'] as const) {
+      const last = NUMMERN.map((farbe) => {
+        const m = baueMensch({ farbe, guete }), teile = m.gruppe.children.filter((k): k is Mesh => k instanceof Mesh);
+        const aus = { aufrufe: teile.length, dreiecke: teile.reduce((a, k) => a + (k.geometry.index?.count ?? 0) / 3, 0) };
+        m.entsorgen();
+        return aus;
+      });
+      expect(last.map((l) => l.aufrufe)).toEqual(NUMMERN.map((n) => (FIGUREN[n].kluft === 'astronaut' ? 3 : 2)));
+      // So viele hatte er, bevor die anderen dazukamen.
+      for (const n of PINGUINE) expect(last[n]!.dreiecke, `Figur ${n}, ${guete}`).toBeLessThanOrEqual(1.2 * (guete === 'hoch' ? 8_136 : 6_036));
+    }
+  });
+
+  it('in keiner Haltung greift der Astronaut durch sein Glas', () => {
+    const m = baueMensch({ farbe: 8, guete: 'niedrig' }), glas = m.gruppe.getObjectByName('glas') as Mesh, mitte = new Vector3(), hand = new Vector3();
+    glas.geometry.computeBoundingBox();
+    const halb = glas.geometry.boundingBox!.max.y;
+    let nah = Infinity, wo = '';
+    for (const z of zustandsnamen) {
+      m.zustand(z, TEMPO[z] ?? 0);
+      // Beim Wechsel dürfen sie streifen, danach nicht mehr.
+      rechne(m, 0.5);
+      for (let i = 0; i < 30; i++) {
+        rechne(m, 0.07, 0.035);
+        m.gruppe.updateMatrixWorld(true);
+        mitte.setFromMatrixPosition(glas.matrixWorld);
+        for (const name of ['handL', 'handR']) { const d = hand.setFromMatrixPosition(m.gruppe.getObjectByName(name)!.matrixWorld).distanceTo(mitte); if (d < nah) { nah = d; wo = z; } }
+      }
+    }
+    m.entsorgen();
+    expect(nah, wo).toBeGreaterThan(halb);
+  });
+
+  it('der Umhang des Ritters steckt in keiner Haltung im Leib', () => {
+    const m = baueMensch({ farbe: 12, guete: 'niedrig' }), netz = netze(m)[0]!, index = netz.geometry.index!, knochen = netz.skeleton.bones;
+    const an = netz.geometry.getAttribute('skinIndex'), schwer = netz.geometry.getAttribute('skinWeight'), umhang = knochen.findIndex((k) => k.name === 'umhang');
+    const ganzAm = (i: number): boolean => [0, 1, 2, 3].some((k) => an.getComponent(i, k) === umhang && schwer.getComponent(i, k) > 0.9);
+    // Der Leib hängt an den ersten vier Knochen, das sind die des Rumpfs.
+    const amRumpf = (i: number): boolean => [0, 1, 2, 3].every((k) => schwer.getComponent(i, k) < 0.01 || an.getComponent(i, k) < 4);
+    const stoff = Array.from({ length: an.count }, (_, i) => i).filter(ganzAm), leib: number[] = [];
+    for (let i = 0; i < index.count; i += 3) { const d = [index.getX(i), index.getX(i + 1), index.getX(i + 2)]; if (d.every(amRumpf)) leib.push(...d); }
+    const strahl = new Raycaster(), werkstoff = new MeshBasicMaterial({ side: DoubleSide });
+    const schlimm: string[] = [];
+    for (const z of zustandsnamen) {
+      m.zustand(z, TEMPO[z] ?? 0);
+      let tief = 0;
+      for (let n = 0; n < 4; n++) {
+        rechne(m, 0.41);
+        const alle = ecken(m), form = new BufferGeometry().setFromPoints(alle);
+        form.setIndex(new BufferAttribute(new Uint32Array(leib), 1));
+        const rumpf = new Mesh(form, werkstoff), achse = knochen.slice(0, 4).map((k) => new Vector3().setFromMatrixPosition(k.matrixWorld));
+        for (const i of stoff) {
+          const p = alle[i]!, von = achse.slice(0, 3).map((a, k) => { const b = achse[k + 1]!, l = b.clone().sub(a), t = Math.max(0, Math.min(1, p.clone().sub(a).dot(l) / l.lengthSq())); return a.clone().addScaledVector(l, t); }).sort((a, b) => a.distanceTo(p) - b.distanceTo(p))[0]!;
+          const weit = von.distanceTo(p);
+          strahl.set(von, p.clone().sub(von).normalize());
+          for (const t of strahl.intersectObject(rumpf)) tief = Math.max(tief, t.distance - weit);
+        }
+        form.dispose();
+      }
+      if (tief > 0.01) schlimm.push(`${z}: ${(tief * 100).toFixed(1)} cm`);
+    }
+    werkstoff.dispose();
+    m.entsorgen();
+    expect(schlimm).toEqual([]);
+  }, 60_000);
+});
+
 describe('Mensch: Last fürs Gerät', () => {
   it('keine Figur hat mehr Dreiecke als vor der Fangjagd', () => {
     // Gemessen am Stand davor, Farbe und Umriss zusammen. Ab 3 kamen alle später dazu und dürfen höchstens so viel kosten wie die teuerste alte.
-    const vorher = { hoch: [12_864, 12_592, ...Array<number>(6).fill(14_340)], niedrig: [6_456, 6_552, ...Array<number>(6).fill(7_172)] };
+    const vorher = { hoch: [12_864, 12_592, ...Array<number>(11).fill(14_340)], niedrig: [6_456, 6_552, ...Array<number>(11).fill(7_172)] };
     for (const guete of ['hoch', 'niedrig'] as const) for (const farbe of NUMMERN) {
       const m = baueMensch({ farbe, guete }), zahl = netze(m).reduce((a, k) => a + (k.geometry.index?.count ?? 0) / 3, 0);
       m.entsorgen();

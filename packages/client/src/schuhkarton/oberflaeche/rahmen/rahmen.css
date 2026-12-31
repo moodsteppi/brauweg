@@ -22,7 +22,10 @@
    Browsers und den PC-Zoom schon. Fehlt es an Höhe, gibt zuerst das Bild nach, dann geben die Abstände nach, dann die Schrift. Nie kleiner werden Schrift
    (14) und Tippflächen (44). Ob das in jeder Größe und jedem Zustand stimmt, misst werkzeug/schuhkarton-passt.mjs. */
 .sk-rahmen { position: relative; box-sizing: border-box; height: 100%; overflow: hidden auto; }
-.sk-rahmen:has(> .sk-ganz) { overflow: visible; }
+/* Ein Browser, der sich nicht an der eigenen Fläche messen kann (Safari vor 16), darf weiter rollen: Dort passt es nicht sicher. */
+@supports (container-type: size) {
+  .sk-rahmen:has(> .sk-ganz) { overflow: visible; }
+}
 .sk-ganz { height: 100%; container: ganz / size; }
 .sk .sk-ganz button { min-width: 44px; min-height: 44px; }
 
@@ -48,7 +51,7 @@
 @container ganz (orientation: landscape) and (min-width: 480px) {
   .sk-eingang { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) minmax(296px, 42cqw); align-content: stretch; column-gap: clamp(14px, 3cqw, 72px); }
   .sk-eingang-kopf { grid-area: 1 / 1; max-width: none; }
-  .sk .sk-eingang h1 { display: flex; align-items: center; min-height: 44px; padding-left: 48px; }
+  .sk .sk-eingang h1 { display: flex; align-items: center; min-height: 44px; padding-left: 46px; font-size: clamp(26px, 4.6cqw, 40px); }
   .sk-eingang-bild { grid-area: 2 / 1; }
   .sk-eingang-wahl { grid-area: 1 / 2 / -1 / 3; align-self: center; }
   .sk .sk-eingang-wahl button { font-size: clamp(14px, 2cqw, 17px); }
@@ -57,7 +60,7 @@
 @container ganz (orientation: landscape) and (min-width: 480px) and (min-height: 480px) {
   .sk-eingang { grid-template: minmax(0, 1fr) auto auto minmax(0, 1fr) / minmax(300px, 5fr) 6fr; padding-left: calc(var(--links) + 52px); }
   .sk-eingang-kopf { grid-area: 2 / 1; max-width: 520px; justify-self: end; }
-  .sk .sk-eingang h1 { min-height: 0; padding-left: 0; }
+  .sk .sk-eingang h1 { min-height: 0; padding-left: 0; font-size: clamp(40px, 7cqh, 76px); }
   .sk-eingang-wahl { grid-area: 3 / 1; justify-self: end; }
   .sk-eingang-bild { grid-area: 1 / 2 / -1 / 3; }
 }
@@ -88,7 +91,7 @@
 .sk button.sk-platz:hover:not(:disabled) svg.sk-figur { transform: translateY(-6px); }
 /* Ein langer Name wird gekürzt, das „(du)“ dahinter nie. */
 .sk-platz > b { display: flex; gap: 0.25em; max-width: 100%; white-space: nowrap; font-size: clamp(14px, calc(14cqw / var(--spalten)), 19px); font-weight: 900; line-height: 21px; }
-.sk-platz > b > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.sk-platz > b > span { min-width: 0; margin-block: -3px; padding-block: 3px; overflow: hidden; text-overflow: ellipsis; }
 .sk .sk-platz > b > small { flex: none; font-size: 14px; }
 .sk-platz-lage { min-height: 18px; font-size: clamp(14px, calc(12cqw / var(--spalten)), 16px); font-weight: 700; line-height: 18px; white-space: normal; }
 .sk-platz-lage[data-bereit]::before { content: '✓ '; font-weight: 900; }
@@ -96,7 +99,7 @@
 /* Für zwei Zeilen ist immer Platz: Sonst rückte bei jeder Meldung die Bühne. */
 .sk .sk-buehne-satz { display: grid; place-content: center; min-height: 2.6em; padding: 0 var(--rechts) 0 var(--links); font-size: clamp(14px, 2.1cqh, 18px); line-height: 1.3; text-align: center; text-wrap: balance; }
 
-.sk-raumfuss { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--luft) 8px; }
+.sk-raumfuss { display: grid; grid-template-columns: minmax(min-content, 2fr) minmax(max-content, 3fr); gap: var(--luft) 8px; }
 .sk .sk-raumfuss > button { min-height: calc(var(--taste) + 4px); padding: 3px 12px; font-size: clamp(15px, 2.1cqh, 18px); white-space: normal; }
 .sk .sk-raumfuss > button.sk-riesig { font-size: clamp(19px, 2.8cqh, 25px); white-space: nowrap; }
 /* Wer nicht Leiter ist, hat nur das Los; dann gehört ihm die ganze Zeile. */
@@ -142,6 +145,9 @@
 }
 @container ganz (orientation: landscape) and (max-width: 639.9px) {
   .sk .sk-raumkopf button { padding: 4px; }
+  /* Zu viert nebeneinander sind es keine sechzig Punkte je Platz: Der Haken entfällt, und den eigenen Namen kennt man. */
+  .sk-platz-lage[data-bereit]::before { content: none; }
+  .sk-buehne:not([data-zahl='2'], [data-zahl='3'], [data-zahl='5'], [data-zahl='6']) .sk-platz > b:has(> small) > span { display: none; }
   .sk-wort { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 /* Ganz niedrig: Was die Zahlen heißen, sagt nur noch der Vorleser. */
@@ -155,15 +161,15 @@
 .sk-freunde { box-sizing: border-box; width: min(720px, 100%); max-height: 100%; display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); gap: clamp(4px, 1cqh, 10px) 24px; padding: clamp(6px, 1.4cqh, 16px) 16px clamp(8px, 1.8cqh, 20px); border-radius: 22px; background: var(--creme); }
 .sk-freunde header { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; }
 .sk .sk-freunde h2 { margin: 0; font-size: 24px; font-weight: 900; }
-.sk .sk-freunde button { padding: 4px 12px; }
+.sk .sk-freunde button { flex: none; padding: 4px 12px; }
 .sk-freunde-liste { display: grid; align-content: start; gap: 6px; font-size: 16px; }
 .sk-freunde ul { margin: 0; padding: 0; list-style: none; }
 .sk-freunde li { box-sizing: border-box; height: 50px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .sk-freunde li > span { min-width: 0; display: grid; line-height: 1.2; }
-.sk-freunde li b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 17px; font-weight: 800; }
+.sk-freunde li b { margin-block: -3px; padding-block: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 17px; font-weight: 800; }
 .sk .sk-freunde small { font-size: 14px; }
 .sk .sk-freunde li[data-online] small { color: #3f6a26; opacity: 1; }
-.sk-freunde-blatt { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 44px; font-weight: 800; }
+.sk-freunde-blatt { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 44px; font-weight: 800; white-space: nowrap; }
 .sk .sk-freunde .sk-hinweis { padding: 6px 12px; }
 .sk-qr { --qr: clamp(112px, 100cqh - 330px, 176px); margin: 0; display: grid; justify-self: center; justify-items: center; align-content: start; gap: 4px; font-size: 14px; line-height: 1.25; text-align: center; }
 .sk .sk-qr svg { width: var(--qr); height: var(--qr); fill: var(--tinte); stroke: none; }

@@ -259,10 +259,13 @@ test('Figuren: Jeder sucht sich eine aus, keine gibt es zweimal, und Bots nehmen
   // Aussuchen darf jeder, nicht nur wer den Raum aufgemacht hat.
   ben.senden({ t: 'skin', skin: 5 });
   assert.deepEqual(await ben.warte('fehler'), { t: 'fehler', grund: 'skinVergeben', fatal: false });
-  for (const skin of [-1, 8, 1.5, '2', null, undefined]) {
+  for (const skin of [-1, 13, 1.5, '2', null, undefined]) {
     ben.senden({ t: 'skin', skin } as Record<string, unknown>);
     assert.equal((await ben.warte('fehler')).grund, 'ungueltig');
   }
+  // Auch die letzte der Reihe geht. Die Bots nehmen deshalb keine andere: Sie zählen von unten.
+  ben.senden({ t: 'skin', skin: 12 });
+  assert.deepEqual(await figuren(anna, (s) => s[1] === 12), [5, 12, 1, 0]);
   ben.senden({ t: 'skin', skin: 2 });
   assert.deepEqual(await figuren(anna, (s) => s[1] === 2), [5, 2, 1, 0]);
   // Was Ben nicht mehr trägt, ist wieder frei; auch das Alien darf wählen.
@@ -282,7 +285,7 @@ test('Figuren: Jeder sucht sich eine aus, keine gibt es zweimal, und Bots nehmen
   for (const s of sichten) assert.deepEqual(s.sitze.map((x) => [x.mensch, x.skin]), [[null, null], [0, 2], [1, 1], [2, 3]]);
   // In der Runde steht fest, wer wie aussieht: Es geschieht nichts, und niemand bekommt eine Absage.
   ben.senden({ t: 'skin', skin: 4 });
-  ben.senden({ t: 'skin', skin: 9 } as Record<string, unknown>);
+  ben.senden({ t: 'skin', skin: 13 } as Record<string, unknown>);
   assert.equal((await ben.warte('fehler')).grund, 'ungueltig', 'die erste Absage gilt erst der zweiten Nachricht');
   assert.equal(ben.stand.sicht!.sitze[1]!.skin, 2);
 });

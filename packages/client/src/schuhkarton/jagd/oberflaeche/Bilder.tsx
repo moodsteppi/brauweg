@@ -8,6 +8,7 @@ import type { KartonwegArt, SkinId, SpielArt, WerkzeugArt } from '@brauweg/schuh
 
 import { FARBE, SKINFARBE } from '../../farben';
 import { ALIENFARBEN } from '../../modelle/alien/palette';
+import { istPinguin, Pinguingesicht } from '../../oberflaeche/rahmen/Pinguine';
 import type { TatArt } from './tun';
 
 const { blaugrau, blattgruen, terrakotta, senf, pflaume, creme, papier } = FARBE;
@@ -189,8 +190,8 @@ export const Menuebild = (): ReactNode => <Bild><path d="M8 14h32M8 24h32M8 34h3
 /** Zeigt nach oben; wohin es wirklich geht, dreht das Element ringsum. */
 export const Pfeilbild = ({ farbe }: { farbe: string }): ReactNode => <Bild><path d="M24 5 38 38 24 30 10 38Z" fill={farbe} /></Bild>;
 
-/** Gesicht einer Figur mit ihrem Erkennungszeichen, damit niemand nur nach der Farbe gehen muss. */
-export const Gesicht = ({ id }: { id: SkinId }): ReactNode => (
+/** Gesicht einer Figur mit ihrem Erkennungszeichen, damit niemand nur nach der Farbe gehen muss. Bei den verkleideten Pinguinen ist es der Kopf ihrer Zeichnung. */
+export const Gesicht = ({ id }: { id: SkinId }): ReactNode => (id !== 5 && istPinguin(id) ? <Bild><Pinguingesicht id={id} /></Bild> : (
   <Bild>
     {id === 1 && <><circle cx="10" cy="11" r="6" fill="#3a2430" /><circle cx="38" cy="11" r="6" fill="#3a2430" /></>}
     {id === 4 && <path d="M6 33a7.5 7.5 0 0 1-2-13a7.5 7.5 0 0 1 6-11a8 8 0 0 1 14-4a8 8 0 0 1 14 4a7.5 7.5 0 0 1 6 11a7.5 7.5 0 0 1-2 13Z" fill="#4d3034" />}
@@ -216,7 +217,7 @@ export const Gesicht = ({ id }: { id: SkinId }): ReactNode => (
     </>}
     <path d={id === 5 ? 'M17.5 24h.1M30.5 24h.1' : id > 5 ? 'M18.5 29h.1M29.5 29h.1' : 'M18 26h.1M30 26h.1'} strokeWidth="5" />
   </Bild>
-);
+));
 /** Dasselbe vom Alien. */
 export const Aliengesicht = ({ nr = 0 }: { nr?: number }): ReactNode => (
   <Bild>

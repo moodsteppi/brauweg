@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { setzeSprachwahl, t } from '../../../i18n';
-import { angetippt, kartendinge } from './kartendinge';
+import { angetippt, kartendinge, LEGENDE, type Eintrag } from './kartendinge';
 import { Kartenschau } from './Kartenschau';
 
 const sorten = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>('.skj-sorten button')];
@@ -14,26 +14,26 @@ const satz = (): string => document.querySelector('.skj-kartentext p')!.textCont
 describe('Die Karte zum Nachsehen', () => {
   afterEach(() => setzeSprachwahl('de'));
 
-  it('ein Tipp auf ein Zeichen zeigt nur diese Sorte und sagt, wozu sie gut ist; noch einer, und alles ist wieder da', () => {
+  it('ein Tipp in die Legende zeigt nur, was dazugehört; noch einer, und alles ist wieder da', () => {
     render(<Kartenschau onZu={() => undefined} />);
-    const alles = gezeigt(), saetze = new Set<string>();
-    expect(alles.length).toBeGreaterThanOrEqual(3);
+    const alles = gezeigt(), einzeln: string[] = [];
     for (const knopf of sorten()) {
       fireEvent.click(knopf);
       expect(knopf.getAttribute('aria-pressed')).toBe('true');
-      expect(gezeigt().length, knopf.textContent!).toBeLessThanOrEqual(1);
-      expect(satz()).not.toBe(t('schuhkarton.karte.tipp'));
-      saetze.add(satz());
+      expect(gezeigt().length, knopf.textContent!).toBeGreaterThan(0);
+      einzeln.push(...gezeigt());
       fireEvent.click(knopf);
-      expect(gezeigt()).toEqual(alles);
-      expect(satz()).toBe(t('schuhkarton.karte.tipp'));
+      expect([gezeigt(), titel(), satz()]).toEqual([alles, undefined, t('schuhkarton.karte.tipp')]);
     }
-    expect(saetze.size).toBe(sorten().length);
+    // Jede Sorte gehört zu genau einem Eintrag, auch eine neue.
+    expect(einzeln).toHaveLength(new Set(einzeln).size);
+    expect(einzeln).toEqual(expect.arrayContaining([...alles, 'tunnel', 'rohr', 'tor']));
   });
-  it.each(['de', 'en'] as const)('kein Zeichen ohne Namen und Satz: %s', (sprache) => {
+  it.each(['de', 'en'] as const)('die Legende ist kurz: höchstens fünf Einträge, jeder ein oder zwei Wörter: %s', (sprache) => {
     setzeSprachwahl(sprache);
     render(<Kartenschau onZu={() => undefined} />);
-    for (const knopf of sorten()) { fireEvent.click(knopf); expect(`${knopf.textContent} ${satz()}`).not.toContain('schuhkarton.'); }
+    expect(sorten().length).toBeLessThanOrEqual(5);
+    for (const { textContent: wort } of sorten()) { expect(wort).not.toContain('schuhkarton.'); expect(wort!.split(' ').length <= 2 && wort!.length <= 11, wort!).toBe(true); }
   });
   it('jedes Zeichen auf der Karte lässt sich antippen und sagt, was es ist; noch einmal, und es ist wieder ruhig', () => {
     render(<Kartenschau onZu={() => undefined} />);
@@ -52,8 +52,9 @@ describe('Die Karte zum Nachsehen', () => {
   it('jede Sabotage, jeder Ausgang und jeder Tunnel hat einen eigenen Namen, jede Sabotage auch ihren eigenen Satz; einen Dachknopf gibt es nur einmal', () => {
     render(<Kartenschau onZu={() => undefined} />);
     for (const [sorte, namen, saetze] of [['streich', 5, 5], ['ausgang', 8, 8], ['tunnel', 4, 1], ['dach', 1, 1]] as const) {
-      fireEvent.click(sorten().find((b) => b.textContent === t(`schuhkarton.karte.sorte.${sorte}`))!);
-      const gelesen = zeichen().map((_, i) => { fireEvent.click(zeichen()[i]!); return [titel()!, satz()] as const; });
+      const eintrag = (Object.keys(LEGENDE) as Eintrag[]).find((e) => (LEGENDE[e] as readonly string[]).includes(sorte))!, meine = (): SVGElement[] => zeichen().filter((z) => z.getAttribute('data-zeichen') === sorte);
+      fireEvent.click(sorten().find((b) => b.textContent === t(`schuhkarton.karte.legende.${eintrag}`))!);
+      const gelesen = meine().map((_, i) => { fireEvent.click(meine()[i]!); return [titel()!, satz()] as const; });
       expect([new Set(gelesen.map(([n]) => n)).size, new Set(gelesen.map(([, s]) => s)).size], sorte).toEqual([namen, saetze]);
     }
   });
@@ -75,7 +76,7 @@ describe('Die Karte zum Nachsehen', () => {
     expect([eins, zwei, angetippt(dinge, auto, zwei)]).toEqual([auto.id, kasten.id, auto.id]);
     expect([angetippt(dinge, { x: domino.x - 3, z: domino.z + 2 }, null), angetippt(dinge, domino, domino.id), angetippt(dinge, { x: 48, z: 20 }, domino.id)]).toEqual([domino.id, null, null]);
     // Jedes Zeichen ist erreichbar, wenn man oft genug auf seine Mitte tippt.
-    for (const nur of [null, 'tunnel', 'rohr'] as const) for (const d of kartendinge(nur)) {
+    for (const nur of [null, 'wege', 'ausgaenge'] as const) for (const d of kartendinge(nur)) {
       let id: string | null = null;
       for (let i = 0; i < 4 && id !== d.id; i++) id = angetippt(kartendinge(nur), d, id);
       expect(id).toBe(d.id);

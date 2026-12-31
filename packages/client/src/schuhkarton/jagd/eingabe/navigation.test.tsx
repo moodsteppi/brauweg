@@ -52,6 +52,14 @@ describe('Auf einer Seite', () => {
     fireEvent.keyDown(feld, { code: 'ArrowDown' });
     expect(hier()).toBe('c');
   });
+  it('auf der hineingezoomten Karte gehören die Pfeile der Karte, daneben wieder den Knöpfen', () => {
+    render(<main><div data-pfeile data-testid="karte"><button type="button">Zeichen</button></div><button type="button">Fertig</button></main>);
+    const [zeichen, fertig] = screen.getAllByRole('button') as [HTMLElement, HTMLElement];
+    for (const wo of [document.body, screen.getByTestId('karte'), zeichen]) expect(fireEvent.keyDown(wo, { code: 'ArrowDown' })).toBe(true);
+    fertig.focus();
+    expect(fireEvent.keyDown(fertig, { code: 'ArrowUp' })).toBe(false);
+    expect(hier()).toBe('Zeichen');
+  });
 });
 
 describe('In der Runde', () => {

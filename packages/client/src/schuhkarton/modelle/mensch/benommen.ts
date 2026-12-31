@@ -46,7 +46,7 @@ export class Benommen {
   /** Dorthin schaut, wer zuletzt zusah, als Drehung im Raum. Die Sterne wenden sich ihm zu; sonst sähe er von der Hälfte nur die Kante. */
   private readonly blick = new Quaternion();
 
-  constructor(private readonly eltern: Object3D, private readonly bau: Koerperbau, werkstoffe: Werkstoffe, fein: boolean) {
+  constructor(private readonly eltern: Object3D, private readonly bau: Koerperbau, werkstoffe: Werkstoffe, fein: boolean, private readonly umfang = bau.kopf[0]) {
     this.gruppe.name = 'benommen';
     this.gruppe.visible = false;
     eltern.add(this.gruppe);
@@ -79,8 +79,8 @@ export class Benommen {
       });
     }
     const form = n.fertig(), skelett = new Skeleton(n.knochen, n.bindelagen);
-    this.netze = [werkstoffe.farbe, werkstoffe.umriss].map((stoff) => {
-      const netz = new SkinnedMesh(form, stoff);
+    this.netze = (['farbe', 'umriss'] as const).map((teil) => {
+      const netz = new SkinnedMesh(form[teil], werkstoffe[teil]);
       netz.bind(skelett, new Matrix4());
       netz.boundingSphere = new Sphere(new Vector3(0, 0.6, 0), 1.8);
       netz.onBeforeRender = (_maler, _szene, kamera) => { kamera.getWorldQuaternion(this.blick); };
@@ -127,7 +127,7 @@ export class Benommen {
 
   /** Die Bahn liegt schräg im Raum, gleich wie der Kopf gerade kippt: So liest man sie von der Seite und von oben. */
   private kranz(kopfmitte: Vector3): void {
-    const [kx, ky] = this.bau.kopf, halb = STERN.gross * this.sterngroesse, weit = kx + STERN.abstand + halb;
+    const ky = this.bau.kopf[1], halb = STERN.gross * this.sterngroesse, weit = this.umfang + STERN.abstand + halb;
     this.eltern.getWorldQuaternion(qk).invert().multiply(this.blick);
     this.sterne.forEach((s, i) => {
       if (s.ist <= 0) { this.setze(s.knochen, NICHTS); return; }
@@ -146,7 +146,7 @@ export class Benommen {
   }
 
   entsorgen(): void {
-    this.netze[0]!.geometry.dispose();
+    for (const n of this.netze) n.geometry.dispose();
     this.netze[0]!.skeleton.dispose();
     this.gruppe.clear();
     this.gruppe.removeFromParent();

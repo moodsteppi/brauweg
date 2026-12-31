@@ -106,7 +106,7 @@ describe('Reihe der Figuren', () => {
     expect([ueberstand({ scrollLeft: 0, clientWidth: 300, scrollWidth: 300 }), ueberstand({ scrollLeft: 0, clientWidth: 300, scrollWidth: 800 }), ueberstand({ scrollLeft: 200, clientWidth: 300, scrollWidth: 800 }), ueberstand({ scrollLeft: 498.5, clientWidth: 300, scrollWidth: 800 })])
       .toEqual([{ links: false, rechts: false }, { links: false, rechts: true }, { links: true, rechts: true }, { links: true, rechts: false }]);
     const { um } = vermiss(), { container } = render(<Figurenwahl lobby={lobby(0)} senden={() => undefined} />), feld = container.querySelector<HTMLElement>('.sk-figurenwahl')!;
-    // Acht zu je 66 sind 528: rechts geht es weiter.
+    // Jede ist 66 breit, zu sehen sind 300: rechts geht es weiter.
     act(() => { reihe().scrollLeft = 0; fireEvent.scroll(reihe()); });
     expect([feld.dataset.links, feld.dataset.rechts]).toEqual([undefined, 'true']);
     // Die Pfeile sind für die Maus; Tastatur und Vorleser gehen von Figur zu Figur.
@@ -114,7 +114,7 @@ describe('Reihe der Figuren', () => {
     expect([pfeil.getAttribute('aria-hidden'), pfeil.tabIndex]).toEqual(['true', -1]);
     fireEvent.click(pfeil);
     expect(um).toHaveBeenCalledWith({ left: 210 });
-    act(() => { reihe().scrollLeft = 228; fireEvent.scroll(reihe()); });
+    act(() => { reihe().scrollLeft = SKINS.length * 66 - 300; fireEvent.scroll(reihe()); });
     expect([feld.dataset.links, feld.dataset.rechts]).toEqual(['true', undefined]);
   });
 });

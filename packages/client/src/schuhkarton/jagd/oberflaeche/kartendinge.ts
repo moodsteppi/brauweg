@@ -3,21 +3,27 @@
  * Nur Dinge, die in jeder Runde am selben Ort sind.
  */
 import { AUSGAENGE, DACHPULT, KAESTEN, KARTON, STREICHE, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { GARTENTORE, tormitte } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { AUSSENWAENDE, GARTENTORE, GRUND, tormitte } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { ROHRLOECHER } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import { LOECHER } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { AusgangArt, Punkt } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { t } from '../../../i18n';
+import { umAlle } from './kartenzoom';
 
 export type Zeichen = 'karton' | 'kasten' | 'streich' | 'dach' | 'ausgang' | 'tunnel' | 'rohr' | 'tor';
+/**
+ * Die Legende unter der Karte. Was für jemanden, der nur schnell nachsieht, dasselbe ist, steht in einem Eintrag. Mehr als fünf sollen es nicht werden: Eine neue Sorte
+ * gehört in einen davon, und die Einzelheiten stehen da, wenn man ihr Zeichen auf der Karte antippt.
+ */
+export const LEGENDE = { start: ['karton'], schluessel: ['kasten'], ausgaenge: ['ausgang', 'tor'], sabotage: ['streich', 'dach'], wege: ['tunnel', 'rohr'] } as const satisfies Record<string, readonly Zeichen[]>;
+export type Eintrag = keyof typeof LEGENDE;
+const gehoert = (e: Eintrag, sorte: Zeichen): boolean => (LEGENDE[e] as readonly Zeichen[]).includes(sorte);
 /** `art`: Gibt es von einer Sorte Verschiedenes, hat jedes seinen eigenen Namen. */
 export interface Kartending extends Punkt { id: string; sorte: Zeichen; art?: string }
 
-/** Das Haus mit einem Streifen Garten; die Zäune mit den Toren liegen weiter draußen. */
-export const PLAN = { x: -6, z: -7.5, b: 80, t: 76.5 } as const;
-/** Ein Tor steht am Rand in seiner Richtung. */
-const amRand = (von: number, n: number, bis: number): number => Math.min(Math.max(n, von + 3.8), bis - 3.8);
+/** Haus und Garten bis zum Zaun, was auch immer noch angebaut wird. Der Rand lässt Platz für die Zeichen an den Toren. */
+export const PLAN = umAlle([GRUND, ...AUSSENWAENDE.map((w) => ({ x0: w.x - w.b / 2, x1: w.x + w.b / 2, z0: w.z - w.t / 2, z1: w.z + w.t / 2 }))], 4);
 /** Nummern wie in STREICHE und in TUNNELNETZE. */
 const SABOTAGEN = ['auto', 'domino', 'laser', 'fernseher', 'motor'] as const, NETZE = ['schacht', 'stollen', 'loch', 'kanal'] as const;
 
@@ -27,12 +33,12 @@ const DINGE: readonly Kartending[] = [
   ...KAESTEN.map((k): Kartending => ({ id: `kasten-${k.nr}`, sorte: 'kasten', x: k.x, z: k.z - 1 })),
   ...STREICHE.map((s): Kartending => ({ id: `streich-${s.nr}`, sorte: 'streich', art: SABOTAGEN[s.nr]!, x: s.x, z: s.z })),
   { id: 'dach', sorte: 'dach', x: DACHPULT.x, z: DACHPULT.z - 1 },
-  ...GARTENTORE.map((tor): Kartending => { const { x, z } = tormitte(tor); return { id: `tor-${tor.nr}`, sorte: 'tor', x: amRand(PLAN.x, x, PLAN.x + PLAN.b), z: amRand(PLAN.z, z, PLAN.z + PLAN.t) }; }),
+  ...GARTENTORE.map((tor): Kartending => ({ id: `tor-${tor.nr}`, sorte: 'tor', ...tormitte(tor) })),
   ...LOECHER.map((l, i): Kartending => ({ id: `tunnel-${i}`, sorte: 'tunnel', art: NETZE[l.netz]!, x: l.x, z: l.z })),
   ...ROHRLOECHER.map((l, i): Kartending => ({ id: `rohr-${i}`, sorte: 'rohr', x: l.x + l.nx * 0.5, z: l.z + l.nz * 0.5 })),
 ];
-/** Alle zugleich, dann aber ohne die Löcher und Öffnungen: Mit denen läge alles übereinander. */
-export const kartendinge = (nur: Zeichen | null): readonly Kartending[] => DINGE.filter((d) => (nur === null ? d.sorte !== 'tunnel' && d.sorte !== 'rohr' : d.sorte === nur));
+/** Alles zugleich, dann aber ohne die Löcher und Öffnungen der Geheimwege: Mit denen läge alles übereinander. Oder nur, was zu einem Eintrag der Legende gehört. */
+export const kartendinge = (nur: Eintrag | null): readonly Kartending[] => DINGE.filter((d) => (nur === null ? !gehoert('wege', d.sorte) : gehoert(nur, d.sorte)));
 export const kartending = (id: string | null): Kartending | null => DINGE.find((d) => d.id === id) ?? null;
 
 export const dingtitel = ({ sorte, art }: Kartending): string => t(art ? `schuhkarton.karte.${sorte}.${art}` : `schuhkarton.karte.sorte.${sorte}`);
@@ -43,17 +49,17 @@ export function dingtext({ sorte, art }: Kartending): string {
   return t(`schuhkarton.karte.${sorte}`);
 }
 
-/** So nah (Meter im Haus) muss der Finger an ein Zeichen: Auf einem Handy sind das gut zwanzig Punkte ringsum. */
+/** So nah (Meter im Haus) muss der Finger an ein Zeichen, solange es so groß ist wie auf dem ganzen Plan. */
 export const TIPPNAH = 5;
 /** So nah aneinander liegen zwei Zeichen halb übereinander. */
 const VERDECKT = 3.4;
 /**
  * Welches Zeichen ist gemeint? Das nächste. Ist es schon gewählt, kommt das dran, das halb darunter liegt, und sonst nichts mehr: So erreicht man jedes, auch wo sich
- * zwei verdecken, und derselbe Tipp noch einmal hebt die Wahl wieder auf.
+ * zwei verdecken, und derselbe Tipp noch einmal hebt die Wahl wieder auf. `mass`: Hineingezoomt sind die Zeichen in der Welt kleiner, und sie stehen freier.
  */
-export function angetippt(dinge: readonly Kartending[], { x, z }: Punkt, gewaehlt: string | null): string | null {
-  const weit = (d: Punkt): number => Math.hypot(d.x - x, d.z - z), nah = dinge.filter((d) => weit(d) <= TIPPNAH).sort((a, b) => weit(a) - weit(b)), erstes = nah[0];
+export function angetippt(dinge: readonly Kartending[], { x, z }: Punkt, gewaehlt: string | null, mass = 1): string | null {
+  const weit = (d: Punkt): number => Math.hypot(d.x - x, d.z - z), nah = dinge.filter((d) => weit(d) <= TIPPNAH * mass).sort((a, b) => weit(a) - weit(b)), erstes = nah[0];
   if (!erstes) return null;
-  const stapel = nah.filter((d) => Math.hypot(d.x - erstes.x, d.z - erstes.z) <= VERDECKT), i = stapel.findIndex((d) => d.id === gewaehlt);
+  const stapel = nah.filter((d) => Math.hypot(d.x - erstes.x, d.z - erstes.z) <= VERDECKT * mass), i = stapel.findIndex((d) => d.id === gewaehlt);
   return i < 0 ? erstes.id : stapel[i + 1]?.id ?? (stapel.length > 1 ? erstes.id : null);
 }

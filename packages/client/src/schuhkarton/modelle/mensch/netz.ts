@@ -12,6 +12,8 @@ import { Bone, BufferAttribute, BufferGeometry, Color, Matrix4, Vector3, type Ob
 
 export type Gewicht = readonly [knochen: number, anteil: number][];
 export interface Farbwahl { (ring: number, spalte: number): Color }
+/** Ein Stück Oberfläche, auf das man etwas aufträgt: `a` zur Seite, `b` nach oben. */
+export interface Flaeche { ort: (a: number, b: number) => Vector3; gewicht: (a: number, b: number) => Gewicht }
 
 interface Angaben {
   farbe: Farbwahl;
@@ -196,7 +198,47 @@ export class Netzbauer {
     return nummern;
   }
 
-  fertig(): BufferGeometry {
+  /**
+   * Farbe auf einer Fläche, die schon da ist: Streifen, Flecken, Schachbrett. Ohne Rückseite und ohne Umrisslinie, also je Feld nur zwei
+   * Dreiecke. `plan` legt das Raster aus (beide Wege laufen von 0 bis 1), `farbe` lässt mit `null` ein Feld weg.
+   */
+  auftrag({ ort, gewicht }: Flaeche, [zeilen, spalten]: readonly [number, number], plan: (u: number, v: number) => readonly [a: number, b: number], farbe: (zeile: number, spalte: number) => string | null): void {
+    const e = 0.004, ab = new Vector3(), ac = new Vector3(), d = new Vector3();
+    /** Aus der Fläche selbst und nicht aus dem Raster: So liegt das Licht darauf wie auf dem, was darunter ist. */
+    const normale = (a: number, b: number): Vector3 => ab.subVectors(ort(a + e, b), ort(a - e, b)).cross(ac.subVectors(ort(a, b + e), ort(a, b - e))).normalize().clone();
+    for (let i = 0; i < zeilen; i++) for (let j = 0; j < spalten; j++) {
+      const hex = farbe(i, j);
+      if (hex === null) continue;
+      const c = farbton(hex), basis = this.lage.length / 3;
+      const ecken = [[i, j], [i, j + 1], [i + 1, j + 1], [i + 1, j]].map(([z, s]) => { const [a, b] = plan(z! / zeilen, s! / spalten); return { p: ort(a, b), n: normale(a, b), g: gewicht(a, b) }; });
+      for (const { p, n, g } of ecken) {
+        this.lage.push(p.x, p.y, p.z);
+        this.normale.push(n.x, n.y, n.z);
+        this.farben.push(c.r, c.g, c.b);
+        this.umriss.push(0);
+        for (let q = 0; q < 4; q++) { this.nummern.push(g[q]?.[0] ?? 0); this.anteile.push(g[q]?.[1] ?? 0); }
+      }
+      // In der Mitte eines Flecks fallen zwei Ecken zusammen; dort bleibt von zwei Dreiecken eines.
+      for (const [x, y, z] of [[0, 1, 2], [0, 2, 3]] as const) {
+        const [p, q, r] = [ecken[x]!, ecken[y]!, ecken[z]!];
+        d.subVectors(q.p, p.p).cross(ac.subVectors(r.p, p.p));
+        if (d.lengthSq() < 1e-14) continue;
+        const wenden = d.dot(p.n) < 0;
+        this.index.push(basis + x, basis + (wenden ? z : y), basis + (wenden ? y : z));
+      }
+    }
+  }
+
+  /** Die zweite Geometrie teilt sich alles mit der ersten und lässt nur weg, was keine Umrisslinie hat: Es stünde genau hinter sich selbst und kostete doch. */
+  fertig(): { farbe: BufferGeometry; umriss: BufferGeometry } {
+    const farbe = this.geometrie(), umriss = new BufferGeometry(), mitLinie: number[] = [];
+    for (const [name, a] of Object.entries(farbe.attributes)) umriss.setAttribute(name, a);
+    for (let k = 0; k < this.index.length; k += 3) if (this.umriss[this.index[k]!]! > 0) mitLinie.push(this.index[k]!, this.index[k + 1]!, this.index[k + 2]!);
+    umriss.setIndex(mitLinie);
+    return { farbe, umriss };
+  }
+
+  private geometrie(): BufferGeometry {
     const g = new BufferGeometry();
     g.setAttribute('position', new BufferAttribute(new Float32Array(this.lage), 3));
     g.setAttribute('normal', new BufferAttribute(new Float32Array(this.normale), 3));

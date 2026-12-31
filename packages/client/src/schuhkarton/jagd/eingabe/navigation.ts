@@ -20,6 +20,8 @@ const alsPad = (p: Padstand): Gamepad => ({ id: '', axes: [p.links.x, p.links.y]
 
 const PFEILE: Readonly<Record<string, Richtung>> = { ArrowUp: 'hoch', ArrowDown: 'runter', ArrowLeft: 'links', ArrowRight: 'rechts' };
 const text = (z: EventTarget | null): boolean => z instanceof HTMLInputElement && !/^(?:range|button|submit|checkbox|radio)$/.test(z.type);
+/** Auf der hineingezoomten Karte schieben die Pfeile die Karte (oberflaeche/kartengriff.ts), solange man nicht auf einem Knopf daneben steht. */
+const karte = (z: EventTarget | null): boolean => z instanceof Element && (z === document.body ? z.querySelector('[data-pfeile]') : z.closest('[data-pfeile]')) !== null;
 const regler = (z: EventTarget | null): boolean => z instanceof HTMLInputElement && z.type === 'range';
 
 export function horcheNavigation(): () => void {
@@ -40,7 +42,7 @@ export function horcheNavigation(): () => void {
   // Vor allen anderen: Sonst liefe hinter dem offenen Menü die Figur mit.
   window.addEventListener('keydown', (e) => {
     const richtung = PFEILE[e.code];
-    if (!richtung || e.ctrlKey || e.metaKey || e.altKey || (!fenster() && !seite())) return;
+    if (!richtung || e.ctrlKey || e.metaKey || e.altKey || (!fenster() && !seite()) || karte(e.target)) return;
     const quer = richtung === 'links' || richtung === 'rechts';
     if (quer && (text(e.target) || regler(e.target))) return;
     e.preventDefault();

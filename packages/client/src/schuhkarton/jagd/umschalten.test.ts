@@ -1,6 +1,8 @@
 /** Der Wechsel der Güte: nie mehr als ein Stück je Augenblick, und wer vorher geht, lässt nichts zurück. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { SKINS } from '@brauweg/schuhkarton-kern/jagd/skins';
+
 import { Jagdvorrat } from './modelle/vorrat';
 import { wechsle } from './umschalten';
 
@@ -36,8 +38,8 @@ describe('Wechsel der Güte', () => {
     const ab = wechsle({ vorrat: echt, szene: () => szene, waerme: function* () { yield; }, tausche: () => undefined, danach: () => echt.entsorgen() });
     for (let i = 1; i <= 5; i++) { vi.advanceTimersToNextTimer(); expect(schritt).toHaveBeenCalledTimes(i); }
     vi.runAllTimers();
-    // Haus, Tunnel, Rohre, Dinge, Flitzer, Spuren, zwei Aliens, Wirkung, die Kulissen der Fluchtfilme, acht Figuren.
-    expect(schritt).toHaveBeenCalledTimes(18);
+    // Haus, Tunnel, Rohre, Dinge, Flitzer, Spuren, zwei Aliens, Wirkung, die Kulissen der Fluchtfilme und jede Figur.
+    expect(schritt).toHaveBeenCalledTimes(10 + SKINS.length);
     expect(alles).not.toHaveBeenCalled();
     ab();
   });

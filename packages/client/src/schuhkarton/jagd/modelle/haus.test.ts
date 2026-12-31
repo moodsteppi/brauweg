@@ -685,7 +685,7 @@ describe('Spuren', () => {
   it('haben die Farbe der Figur, nicht die der Nummer', () => {
     const m = baueSpuren(), spur = { x: 41, z: 5, winkel: 1, um: 3, wer: 0, satt: true, links: true } as const, farbe = new Color();
     const mit = (skin: SkinId): string => { m.stelle([spur], 3, [{ nr: 1, rolle: 'mensch', mensch: 0, skin, name: 'A', bot: false }]); m.netz.getColorAt(0, farbe); return farbe.getHexString(); };
-    expect(new Set(SKINS.map(mit)).size).toBe(8);
+    expect(new Set(SKINS.map(mit)).size).toBe(SKINS.length);
     m.entsorgen();
   });
 });

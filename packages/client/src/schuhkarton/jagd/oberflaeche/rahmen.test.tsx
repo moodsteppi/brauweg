@@ -221,7 +221,7 @@ describe('Lesbar und zu treffen', () => {
     const hoch = Number(/\.sk \.skj-steuer \.skj-wahl button \{[^}]*min-height: (\d+)px/.exec(jagd)![1]), dazu = Number(/\.skj-steuer \.skj-wahl button::after \{[^}]*inset: -(\d+)px 0/.exec(jagd)![1]);
     expect(hoch).toBeLessThanOrEqual(40); expect(hoch + 2 * dazu).toBeGreaterThanOrEqual(56);
   });
-  it('kein Knopf wird irgendwo kleiner als 56 px gemacht, nur die acht Figuren im Warteraum dürfen bis 44 schrumpfen: Dort eilt nichts', () => {
+  it('kein Knopf wird irgendwo kleiner als 56 px gemacht, nur die Figuren im Warteraum dürfen bis 44 schrumpfen: Dort eilt nichts', () => {
     for (const [, wo, was] of jagd.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
       if (!/button|skj-(?:klein|gross|tun|springen|schlag|uebersicht)\b(?!.*(?:svg|\.skj-bild| b| i| small|::))/.test(wo!)) continue;
       // Was im Knopf steht oder an ihm klebt, ist nicht seine Tippfläche.
