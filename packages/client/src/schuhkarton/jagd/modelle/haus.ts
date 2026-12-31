@@ -45,6 +45,7 @@ import { baueTischglas } from './tischglas';
 import { zimmerspuren } from './wandspuren';
 import { Umgebung } from './umgebung';
 import { baueZimmer, LOCHSTAUCHUNG } from './zimmer';
+import { Wildfluchten, type Dammbild } from './wildgarten/fluchtorte';
 
 export { SCHNITT } from './formen';
 export type Ansicht = 'alien' | 'mensch';
@@ -107,6 +108,8 @@ export interface Hausmodell extends Modell {
   himmel: () => number;
   /** Wo das Auto der Nachbarn im Film einer Flucht fährt; `null`: wie immer. Gilt mit dem nächsten `aktualisieren`. */
   nachbar: (ort: Punkt | null) => void;
+  /** Je Bild: wie weit der Damm im Wildgarten ist (`null`: so weit wie sein Ausgang) und wer dort herumläuft; das Eichhörnchen schaut ihm nach. */
+  wildgarten: (damm: Dammbild | null, fuesse: readonly Punkt3[]) => void;
   /** Neue Runde: Der nächste Stand steht sofort da, nichts fällt oder klappt erst noch auf. */
   neu: () => void;
 }
@@ -182,7 +185,9 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
   gruppe.add(risse.netz, gras.netz, dellen.gruppe);
   const platten = baueTischglas();
   gruppe.add(platten.netz);
-  gruppe.add(sabotagen.gruppe, glaeser.netz, dach.gruppe);
+  // Die drei Wege aus dem Wildgarten bauen und bewegen sich selbst.
+  const wild = new Wildfluchten(guete, satz, sanft);
+  gruppe.add(sabotagen.gruppe, glaeser.netz, dach.gruppe, wild.gruppe);
 
   const innen = pressen.filter((p) => p.schattenlos).map((p) => p.bone);
   let rolle: Ansicht | null = null, tief = 0, ziel = 0, gehoben = 0, sortiert = false;
@@ -235,7 +240,8 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
       tief = Math.max(0, ziel - gehoben);
       stelleWaende();
     },
-    durchgaenge(alle, frei) { wege.setze(alle, frei); garage.setze(alle); ecke.setze(alle); },
+    durchgaenge(alle, frei) { wege.setze(alle, frei); garage.setze(alle); ecke.setze(alle); wild.setze(alle, frei); },
+    wildgarten(damm, fuesse) { wild.setzeDamm(damm); wild.schaue(fuesse); },
     kaesten(alle) { kaesten.setze(alle); },
     krater(liste, jetzt) { risse.stelle(liste, jetzt); },
     dellen: dellen.stelle,
@@ -261,15 +267,16 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
     glaeser(raus, sofort) { glaeser.setze(raus, sofort); },
     himmel: () => umgebung.himmel,
     nachbar(ort) { umgebung.nachbar = ort; },
-    neu() { wege.neu(); kaesten.neu(); tueren.neu(); garage.neu(); bad.neu(); dach.neu(); krach.neu(); klappern.neu(); sabotagen.neu(); ecke.neu(); schiff.neu(); glaeser.neu(); fenster.neu(); post.neu(); sortiert = false; },
+    neu() { wege.neu(); kaesten.neu(); tueren.neu(); garage.neu(); bad.neu(); dach.neu(); krach.neu(); klappern.neu(); sabotagen.neu(); ecke.neu(); schiff.neu(); glaeser.neu(); fenster.neu(); post.neu(); wild.neu(); sortiert = false; },
     aktualisieren(dt) {
       satz.uniformen.uZeit.value += dt;
       const wegeNeu = wege.aktualisieren(dt), tuerenNeu = tueren.aktualisieren(dt, tief), garageNeu = garage.aktualisieren(dt, tief), lebenNeu = leben.aktualisieren(dt, klemme((0.9 - tief) / 0.6)), badNeu = bad.aktualisieren(dt, tief), dachNeu = dach.aktualisieren(dt, tief, rolle !== 'alien'), kaestenNeu = kaesten.aktualisieren(dt), krachNeu = krach.aktualisieren(dt), sabotagenNeu = sabotagen.aktualisieren(dt, klemme((0.9 - tief) / 0.6)), eckeNeu = ecke.aktualisieren(dt, tief), schiffNeu = schiff.aktualisieren(dt, klemme((0.9 - tief) / 0.6)), glasNeu = glaeser.aktualisieren(dt), fensterNeu = fenster.aktualisieren(dt), postNeu = post.aktualisieren(dt, tief);
       klappern.aktualisieren(dt);
+      wild.aktualisieren(dt);
       if (umgebung.aktualisieren(dt, tief)) sortiereWelt();
       if (gehoben === 0 && tief !== ziel) { tief = klemme(tief + (Math.sign(ziel - tief) * dt) / SENKZEIT); stelleWaende(); }
       if (wegeNeu || tuerenNeu || garageNeu || lebenNeu || badNeu || dachNeu || kaestenNeu || krachNeu || sabotagenNeu || eckeNeu || schiffNeu || glasNeu || fensterNeu || postNeu || !sortiert) sortiere();
     },
-    entsorgen() { for (const f of fertig) f.entsorgen(); weltnetz.entsorgen(); satz.entsorgen(); risse.entsorgen(); dellen.entsorgen(); gras.entsorgen(); platten.entsorgen(); bad.entsorgen(); dach.entsorgen(); sabotagen.entsorgen(); glaeser.entsorgen(); },
+    entsorgen() { wild.entsorgen(); for (const f of fertig) f.entsorgen(); weltnetz.entsorgen(); satz.entsorgen(); risse.entsorgen(); dellen.entsorgen(); gras.entsorgen(); platten.entsorgen(); bad.entsorgen(); dach.entsorgen(); sabotagen.entsorgen(); glaeser.entsorgen(); },
   };
 }
