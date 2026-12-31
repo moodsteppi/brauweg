@@ -38,6 +38,7 @@ import { FARBE } from '../modelle/stil-haus';
 import type { Guete } from '../modelle/schnittstellen';
 import type { Buehne } from './alienfuehrung';
 import { Anflug, FLUG, flugziel, type Flugauftrag } from './anflug';
+import { Ameisenfuehrung } from './ameisenfuehrung';
 import { alienVon, Auftritt } from './auftritt';
 import { bildhoehe, bodenhoehe, insBild, tiefe } from './ebene';
 import type { Zeiger } from './eingabe/alien';
@@ -367,7 +368,8 @@ export class Szene {
     this.auftritte = vorrat.aliens.map((modell, nr) => new Auftritt(nr, modell, this.renderer, buehne, mensch));
     this.dabei = this.auftritte.slice(0, 1);
     for (const { modell } of this.auftritte) modell.beiAufsetzen = (ort, staerke) => this.tritt(ort, staerke);
-    this.szene.add(vorrat.haus.gruppe, vorrat.dinge.gruppe, vorrat.flitzer.gruppe, vorrat.requisiten.gruppe, vorrat.waffen.gruppe, vorrat.terrarium.gruppe, vorrat.spuren.netz, ...this.auftritte.flatMap((w) => w.netze), vorrat.wirkung.gruppe, vorrat.tunnel.gruppe, vorrat.rohre.gruppe, vorrat.stadt.gruppe, this.figuren.gruppe);
+    this.szene.add(vorrat.haus.gruppe, vorrat.dinge.gruppe, vorrat.flitzer.gruppe, vorrat.requisiten.gruppe, vorrat.waffen.gruppe, vorrat.terrarium.gruppe, vorrat.spuren.netz, ...this.auftritte.flatMap((w) => w.netze), vorrat.wirkung.gruppe, vorrat.tunnel.gruppe, vorrat.rohre.gruppe, vorrat.stadt.gruppe, vorrat.ameisen.gruppe, this.figuren.gruppe);
+    this.ameisen = new Ameisenfuehrung(vorrat.ameisen, this.klinge);
     this.luft = new Fliegerszene({
       haus: vorrat.haus, wirkung: vorrat.wirkung, mensch, sanft: this.sanft, gruppeVon: (id) => this.figuren.gruppeVon(id),
       bebe: (ort, beben, selbst) => this.bebe(ort, beben, selbst), klappere: (ort, was) => this.klappere(ort, was),
@@ -516,6 +518,7 @@ export class Szene {
   private readonly krachklang = new Krachklang(this.klinge);
   private readonly stadtklang = new Stadtklang(this.klinge);
   private readonly biosphaerenklang = new Biosphaerenklang(this.klinge);
+  private readonly ameisen: Ameisenfuehrung;
 
   /** Was einmal geschieht und in keiner Sicht als Zustand steht. */
   ereignis(e: EreignisSicht): void {
@@ -526,6 +529,7 @@ export class Szene {
     // Quietscht das Seil, sieht das Alien, wo.
     if (e.art === 'seilkrach' && this.ringe) this.echos.push({ ...insBild(e), seit: 0, mensch: e.mensch, unten: false, staubt: 0 });
     this.luft.ereignis(e);
+    this.ameisen.ereignis(e, e.um);
     if (e.art === 'kreaturLaut' && this.ringe) this.echos.push({ x: e.x, y: Math.max(0, e.y), z: e.z, seit: 0, mensch: null, unten: false, staubt: 0 });
     // Eine Panne von allein hat kein Bild, auf das sie warten könnte. Hat eine Sabotage sie ausgelöst, bebt es erst mit dem Einschlag.
     const imFilm = e.art === 'panne' && STREICHE.some((s) => s.spiel === e.spiel && this.sabotageWar.has(s.nr));
@@ -593,8 +597,8 @@ export class Szene {
    * nebenher, und erst wenn sie steht, wird gezeichnet; andersherum hielte das erste Zeichnen das Bild an.
    */
   *waermeVor(einzeln = true): Generator<void, void> {
-    const { haus, dinge, flitzer, requisiten, waffen, terrarium, spuren, wirkung, tunnel, rohre, stadt } = this.vorrat;
-    const stuecke = [haus.gruppe, dinge.gruppe, flitzer.gruppe, ...(this.v.rolle === 'mensch' ? [requisiten.gruppe] : []), waffen.gruppe, terrarium.gruppe, spuren.netz, ...this.auftritte.flatMap((w) => w.netze), wirkung.gruppe, this.luft.gruppe, ...(this.v.rolle === 'mensch' ? [tunnel.gruppe, rohre.gruppe, stadt.gruppe] : []), ...this.figuren.gruppe.children, ...[this.ringe, this.bodenringe, this.farbringe].flatMap((r) => (r ? [r.netz] : [])), ...(this.flecken ? [this.flecken] : [])]
+    const { haus, dinge, flitzer, requisiten, waffen, terrarium, spuren, wirkung, tunnel, rohre, stadt, ameisen } = this.vorrat;
+    const stuecke = [haus.gruppe, dinge.gruppe, flitzer.gruppe, ...(this.v.rolle === 'mensch' ? [requisiten.gruppe] : []), waffen.gruppe, terrarium.gruppe, spuren.netz, ...this.auftritte.flatMap((w) => w.netze), wirkung.gruppe, this.luft.gruppe, ...(this.v.rolle === 'mensch' ? [tunnel.gruppe, rohre.gruppe, stadt.gruppe, ameisen.gruppe] : []), ...this.figuren.gruppe.children, ...[this.ringe, this.bodenringe, this.farbringe].flatMap((r) => (r ? [r.netz] : [])), ...(this.flecken ? [this.flecken] : [])]
       .flatMap((o) => (einzeln && o.parent !== this.figuren.gruppe ? netze(o) : [o]));
     this.kamera.position.set(MITTE.x, 22, GARAGE.z1 + 12);
     this.kamera.lookAt(MITTE.x, 0, MITTE.z);
@@ -926,6 +930,8 @@ export class Szene {
     this.stelleSchilder(b, dt);
     this.stelleTunnel(b, netz, zeit);
     this.stelleStadt(b, zeit, dt);
+    // Das Alien sieht sie nicht: Erschreckte Ameisen oder eine Lücke in ihrer Straße verrieten ihm, wo jemand steht.
+    this.ameisen.stelle(this.unten < 0.5 && this.v.rolle === 'mensch' ? { zeit, startwert: stadtAus(b.bis)?.wurf ?? 0, kamera: this.kamera, eigen: b.eigen, menschen: b.bis.menschen.flatMap((m) => this.figuren.gruppeVon(m.id)?.position ?? []) } : null, dt);
     this.stelleZeichen(b, dt);
     this.blitz *= Math.exp(-BLITZ.fall * dt);
     // Wer dem Auto zusieht, sieht auch, wie das Licht ausgeht.
