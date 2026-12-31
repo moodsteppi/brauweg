@@ -471,7 +471,8 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
       const hier = { x: f.x, y: f.y, z: f.z };
       while (bis + 1 < m.weg.length && bis < 12 && m.weg[bis + 1]!.kante.art === 'gehen' && geradeFrei(n, b.lage, hier, n.knoten[m.weg[bis + 1]!.kante.nach]!)) bis++;
       const p = n.knoten[m.weg[bis]!.kante.nach]!, danach = m.weg[bis + 1], genau = !danach || danach.kante.art !== 'gehen';
-      const dx = p.x + (genau ? 0 : m.versatz.x) - f.x, dz = p.z + (genau ? 0 : m.versatz.z) - f.z, l = Math.hypot(dx, dz);
+      // Reicht der Blick nur bis zur nächsten Stelle, ist es eng: Dort zielt er ohne Versatz. Sonst schöbe der ihn an einer Türöffnung genau gegen die Mauerecke, und er hüpfte dort auf der Stelle.
+      const v = genau || bis === 0 ? 0 : 1, dx = p.x + v * m.versatz.x - f.x, dz = p.z + v * m.versatz.z - f.z, l = Math.hypot(dx, dz);
       if (l < (genau ? 0.14 : 0.35)) { m.weg.splice(0, bis + 1); return m.weg.length > 0 ? laufeWeg(b) : false; }
       if (f.amBoden && Math.abs(f.y - p.y) > 0.5) { m.weg = []; m.neuUm = 0; return true; }
       // Kurz vor einer genauen Stelle langsamer, ein Takt ist 24 cm, unten doppelt so viel.
