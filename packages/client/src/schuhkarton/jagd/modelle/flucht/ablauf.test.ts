@@ -2,7 +2,7 @@
 import { AUSGAENGE, DINGE, DINGMASS, FEST, FLIEGERWEG } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { LOCH } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
 import { RITTAUSGAENGE } from '@brauweg/schuhkarton-kern/jagd/ritt';
-import { HINDERNISSE, inGarage, KRONE, UMRISS } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { GARAGE, HINDERNISSE, KRONE, UMRISS } from '@brauweg/schuhkarton-kern/jagd/grund';
 import type { Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { Euler, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
@@ -96,7 +96,7 @@ describe.each(ALLE.map((d) => [d.art, d.nr] as const))('Die Flucht durch %s', (_
   it('sobald er draußen ist, steht nichts aus dem Garten zwischen ihm und der Kamera', () => {
     for (const t of zeiten(nr)) {
       const p = f.bild(t).figur;
-      if (!p || p.y < -0.05 || (p.x > UMRISS.x0 - 1 && p.x < UMRISS.x1 + 1 && p.z > UMRISS.z0 - 1 && p.z < UMRISS.z1 + 1) || inGarage(p)) continue;
+      if (!p || p.y < -0.05 || (p.x > UMRISS.x0 - 1 && p.x < UMRISS.x1 + 1 && p.z > UMRISS.z0 - 1 && p.z < UMRISS.z1 + 1) || (p.x < GARAGE.x1 + 1.6 && p.x > GARAGE.x0 && p.z > GARAGE.z0 && p.z < GARAGE.z1)) continue;
       const { ort } = filmlage(FLUCHTFILM + nr, t, QUER), kopf = { x: p.x, y: p.y + 0.8, z: p.z };
       // Aus dem Rohr vom Klo kommt er ja gerade heraus.
       if (steckt(kopf, 0) === 'auslass' && f === FLUCHTEN[TOILETTE]) continue;

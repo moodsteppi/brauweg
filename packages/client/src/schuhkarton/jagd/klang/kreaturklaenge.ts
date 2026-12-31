@@ -86,8 +86,8 @@ export const KREATURKLAENGE: Record<Kreaturname, Klang> = {
     baue: (r) => {
       const h = streue(r, 520, 0.08), folge = [[0, 0.7], [0.21, 1]] as const, dauer = 0.46;
       return [
-        { quelle: 'rauschen', ab: 0, dauer, laut: 1, huelle: schlaege(folge, 0.15, dauer), filter: { art: 'lowpass', q: 0.9, bahn: [[0, h * 0.6], [0.05, h * 1.9], [0.19, h * 0.6], [0.26, h * 2.1], [dauer, h * 0.5]] } },
-        { quelle: 'sine', ab: 0, dauer, laut: 0.5, hoehe: [[0, 150], [0.12, 92], [0.21, 160], [dauer, 88]], huelle: schlaege(folge, 0.1, dauer) },
+        { quelle: 'rauschen', ab: 0, dauer, laut: 1, huelle: schlaege(folge, 0.15, dauer), filter: { art: 'bandpass', q: 0.7, bahn: [[0, h * 1.3], [0.05, h * 3.4], [0.19, h * 1.4], [0.26, h * 3.8], [dauer, h * 1.2]] } },
+        { quelle: 'sine', ab: 0, dauer, laut: 0.22, hoehe: [[0, 150], [0.12, 92], [0.21, 160], [dauer, 88]], huelle: schlaege(folge, 0.1, dauer) },
       ];
     },
   },

@@ -22,7 +22,7 @@ import { BADTUER } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
 import { AUSSENWAND, drinnen, GARAGE, GARAGENTOR, GARTENTUEREN, imBad, inGarage } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { wellenankunft, wellenweite } from '@brauweg/schuhkarton-kern/jagd/horchen';
 import { imRohr } from '@brauweg/schuhkarton-kern/jagd/rohre';
-import { RITTAUSGAENGE, rittausgangVon } from '@brauweg/schuhkarton-kern/jagd/ritt';
+import { RITTAUSGAENGE, rittausgangVon, rittTor } from '@brauweg/schuhkarton-kern/jagd/ritt';
 import { imStadt, STADTEINGANG } from '@brauweg/schuhkarton-kern/jagd/stadt';
 import { stadtAus } from '@brauweg/schuhkarton-kern/jagd/stadtleben';
 import { tunnelBei, untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
@@ -270,6 +270,8 @@ export class Szene {
   private readonly frei: Freiblick;
   /** Der Flitzer für sich: Er wird durchscheinend, wenn er vor der eigenen Figur steht, aber nicht, wenn sie darin sitzt. */
   private readonly autofrei: Freiblick;
+  /** Und die Kreatur, solange jemand auf ihr sitzt. */
+  private readonly tierfrei: Freiblick;
   private readonly schilder = new Schilderblick(SCHILDER);
   private readonly fest = festmacher();
   private readonly flaechen: ReturnType<typeof zeigeflaechen>;
@@ -340,6 +342,7 @@ export class Szene {
     this.renderer = new WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     this.frei = new Freiblick(this.renderer);
     this.autofrei = new Freiblick(this.renderer);
+    this.tierfrei = new Freiblick(this.renderer);
     this.renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio || 1, fein ? 2 : 1.5));
     this.renderer.shadowMap.enabled = fein;
     this.renderer.shadowMap.type = PCFShadowMap;
@@ -385,6 +388,8 @@ export class Szene {
     // `frei` gehört dem Haus und den Dingen, Arm und Hand eines Aliens haben ihr eigenes (auftritt.ts). Die Spuren brauchen nur beim Alien etwas davon: das Licht.
     for (const g of [vorrat.haus.gruppe, vorrat.dinge.gruppe, vorrat.waffen.gruppe, vorrat.terrarium.gruppe]) this.frei.anwenden(g);
     this.autofrei.anwenden(vorrat.flitzer.gruppe);
+    // Nach `frei`: Zuletzt gewinnt.
+    this.tierfrei.anwenden(vorrat.terrarium.tier);
     if (!mensch) this.frei.anwenden(vorrat.spuren.netz);
 
 
@@ -681,7 +686,7 @@ export class Szene {
   /** Der Spiegel im Bad: Menschen, Aliens und das Zimmer, sonst nichts. Bei niedriger Güte bleibt er ruhig. */
   private spiegle(): void {
     if (this.v.guete !== 'hoch' || this.v.rolle !== 'mensch') return;
-    const { haus } = this.vorrat, { glas, zimmer } = haus.spiegel, alle = [this.frei, this.autofrei, ...this.dabei.map((w) => w.frei)];
+    const { haus } = this.vorrat, { glas, zimmer } = haus.spiegel, alle = [this.frei, this.autofrei, this.tierfrei, ...this.dabei.map((w) => w.frei)];
     glas.spiegle(this.renderer, this.szene, haus.gruppe, new Set([zimmer, this.figuren.gruppe, ...this.dabei.map((w) => w.modell.gruppe)]), this.kamera, this.uhr, (k, b, h) => {
       alle.reduceRight<() => void>((zeichne, f) => () => f.fremd(k, b, h, zeichne), () => this.renderer.render(this.szene, k))();
     });
@@ -924,7 +929,9 @@ export class Szene {
     const zier = this.steht > 0 ? dt * 0.08 : dt;
     this.stelleAliens(b, dt, zier);
     for (; this.vorlauf > 0; this.vorlauf--) this.stelleAliens(b, 0.1);
-    vorrat.haus.durchgaenge(nochOffen(b.bis), b.bis.ich.rolle === 'mensch' ? (d) => freigeschaltet(d, b.bis.werkzeuge) : undefined);
+    const auf = this.hinausDurch !== null && this.fluchtzeit !== null ? rittausgangVon(rittTor(this.hinausDurch - RITTFLUCHT))?.durchgang ?? null : null;
+    // In seinem Film steht die Öffnung offen, die sie eben aufgedrückt hat.
+    vorrat.haus.durchgaenge(auf === null ? nochOffen(b.bis) : nochOffen(b.bis).map((d) => (d.nr === auf ? { ...d, zustand: 'offen' as const, auf: d.riegel } : d)), b.bis.ich.rolle === 'mensch' ? (d) => freigeschaltet(d, b.bis.werkzeuge) : undefined);
     vorrat.haus.kaesten(b.bis.kaesten);
     this.stelleSabotagen(b, zeit, dt);
     vorrat.haus.glaeser(b.bis.stand.filter((s) => s.lage === 'raus').map((s) => s.id), b.frisch);
@@ -1223,13 +1230,12 @@ export class Szene {
     this.vorrat.haus.ansicht(this.vonOben ? 'alien' : 'mensch');
     this.vorrat.haus.heben(this.flug.waende);
     const licht = this.flug.licht({ ...(b.hand ?? alien.hand), weit: lichtWeite(alien.pannen) }, kamera.aspect);
-    for (const f of [this.frei, this.autofrei]) f.licht(this.v.rolle === 'alien' && b.neu.uhr.phase !== 'ende' ? licht : null, licht.weit, sofort);
-    for (const f of [this.frei, this.autofrei, ...this.dabei.map((w) => w.frei)]) f.oberwelt(this.unten, l.ort.y);
+    for (const f of [this.frei, this.autofrei, this.tierfrei]) f.licht(this.v.rolle === 'alien' && b.neu.uhr.phase !== 'ende' ? licht : null, licht.weit, sofort);
+    for (const f of [this.frei, this.autofrei, this.tierfrei, ...this.dabei.map((w) => w.frei)]) f.oberwelt(this.unten, l.ort.y);
     if (e) {
       const o = inHand && g ? g.getWorldPosition(this.p) : insBild(e), fuss = { x: o.x, y: o.y, z: o.z };
       // Vor der Wandkamera endet er weit vor ihm: Sonst löste sich die Wand auf, an der er klebt.
-      // Auf der Kreatur ebenso: Sonst löste sich ihr Kopf auf, sobald die Kamera davorsteht.
-      const liegt = this.wandkamera.an || (!e.gefuehrt && e.figur.ritt) ? -VOR_DER_WAND : !inHand && (e.gefuehrt ? menschen.find((m) => m.id === ich.mensch) : e.figur)?.zustand === 'geworfen' ? LIEGT : 0;
+      const liegt = this.wandkamera.an || this.rittkamera.an ? -VOR_DER_WAND : !inHand && (e.gefuehrt ? menschen.find((m) => m.id === ich.mensch) : e.figur)?.zustand === 'geworfen' ? LIEGT : 0;
       this.liegt = b.frisch ? liegt : this.liegt + (liegt - this.liegt) * (1 - Math.exp(-9 * dt));
       // Im Film soll frei sein, worauf sie schaut, aber nur bis kurz davor: Sonst löste sich die Maschine selbst auf.
       if (imFilm && this.filmziel) { const w = l.ort, r = this.filmziel, d = Math.hypot(r.x - w.x, r.y - w.y, r.z - w.z), k = Math.max(0, 1 - VOR_FILMZIEL / d); Object.assign(fuss, { x: w.x + (r.x - w.x) * k, y: w.y + (r.y - w.y) * k - 0.6, z: w.z + (r.z - w.z) * k }); }
@@ -1284,6 +1290,9 @@ export class Szene {
     this.frei.stelle(this.kamera, fuss, width, height, false, dt);
     this.autofrei.stelle(this.kamera, darin ? null : fuss, width, height, false, dt);
     if (darin || !fuss) this.autofrei.ganz();
+    const reitet = wer !== null && this.kreatur.reiter?.mensch === wer;
+    this.tierfrei.stelle(this.kamera, reitet ? null : fuss, width, height, false, dt);
+    if (reitet || !fuss) this.tierfrei.ganz();
   }
   /** Die Hände vor einer Kamera, die unten im Haus steht: `auge` ist, wen sie zeigt, `fuss` begrenzt, was dicht vor ihr schwebt. */
   private stelleHaende(auge: Punkt3 | null, fuss: Punkt3, breite: number, hoehe: number): void {

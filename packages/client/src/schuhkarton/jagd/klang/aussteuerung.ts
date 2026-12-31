@@ -189,6 +189,9 @@ export const KLANG_DB: Partial<Record<Klangname, number>> = {
   kreatur_quietscht: -19.3,
   kreatur_los: -15.5,
   kreatur_gefangen: -20.1,
+  kreatur_klettert: -9.5,
+  kreatur_fluegel: -4.6,
+  kreatur_juchzt: -24.5,
 };
 /** Dasselbe für die Fassungen aus echten Aufnahmen (echt.ts), gemessen mit geladener Tonspur. */
 export const ECHT_DB: Partial<Record<Klangname, number>> = {

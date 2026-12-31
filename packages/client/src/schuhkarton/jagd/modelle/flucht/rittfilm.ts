@@ -16,7 +16,7 @@ import { film, FLUCHTEN, mitfahrt, stufe, type Flucht, type Fluchtbild, type Flu
 /** Der Film durch Öffnung `nr` (RITTAUSGAENGE) hat unter den Fluchten die Nummer `RITTFLUCHT + nr`: Durchgänge gibt es bei Weitem nicht so viele. */
 export const RITTFLUCHT = 80;
 /** Von vorn über die Gärten, von hinten auf die Sonne zu, und die Landung. */
-const VORN = 1.95, HINTEN = 3.6, WALD = 5.2, LANDET = 6.15, HERUNTER = 6.5, KUSCHELT = 7, ENDE = 8.8;
+const VORN = 1.6, HINTEN = 3.6, WALD = 5.2, LANDET = 6.15, HERUNTER = 6.5, KUSCHELT = 7, ENDE = 8.8;
 /** Hier setzt sie auf, und dorthin schaut dabei die Kamera: Genau dahinter steht die Sonne. */
 const PLATZ = { x: 27, z: -57.2 } as const, KAMERA: Stelle = [32.8, 1.35, -53.6];
 const zurSeite = ((): { x: number; z: number } => { const x = PLATZ.x - KAMERA[0], z = PLATZ.z - KAMERA[2], l = Math.hypot(x, z); return { x: z / l, z: -x / l }; })();
@@ -25,7 +25,7 @@ const NEBEN = 0.74;
 export const SONNE = { x: -128, y: 27, z: -130, gier: Math.atan2(PLATZ.x + 128, PLATZ.z + 130) } as const;
 
 const WEGE: { vorn: Wegpunkt[]; hinten: Wegpunkt[]; wald: Wegpunkt[] } = {
-  vorn: [[1.8, 24, 11.5, -8], [2.6, 27.5, 13.6, -17.5], [3.7, 32, 15.4, -30]],
+  vorn: [[1.45, 22.4, 10.6, -4.4], [2.6, 27.5, 13.6, -17.5], [3.7, 32, 15.4, -30]],
   hinten: [[3.5, 58, 14.6, -32.4], [4.4, 47, 15.8, -36], [5.3, 36, 15, -39.6]],
   wald: [[5.1, 40.5, 7.6, -64.4], [5.6, 33.8, 3.5, -60.8], [6, 29, 0.5, -58.3], [LANDET, 27.9, 0, -57.7], [6.4, PLATZ.x, 0, PLATZ.z], [6.5, PLATZ.x, 0, PLATZ.z]],
 };
@@ -90,8 +90,8 @@ function rittfilm(a: Rittausgang): Flucht {
       { t: ENDE, ort: [mische(PLATZ.x, KAMERA[0], 0.8), 1.2, mische(PLATZ.z, KAMERA[2], 0.8)], ziel: [PLATZ.x + zurSeite.x * 0.5, 0.9, PLATZ.z + zurSeite.z * 0.5], offen: 32 },
     ] },
   ], (t) => ({ figur: figur(t), tier: tier(t), reitet: t < HERUNTER, abend: t < VORN ? 0.35 : t < HINTEN ? 0.75 : 1, teile: t < VORN ? {} : { abendsonne: SONNE } }), [
-    { um: 0.08, ort: ausser, klang: 'kreatur_klettert', staerke: 0.8 }, ...kracht, { um: 0.6, ort: ausser, klang: 'kreatur_juchzt' }, { um: 0.95, ort: ausser, klang: 'kreatur_fluegel' }, { um: 1.45, ort: ausser, klang: 'kreatur_fluegel', staerke: 0.8 },
-    ...[2.1, 2.7, 3.3].map((um): Fluchtmarke => ({ um, ort: punkt(WEGE.vorn, um), klang: 'kreatur_fluegel', staerke: 0.9 })), { um: 2.4, ort: punkt(WEGE.vorn, 2.4), klang: 'weggeweht', staerke: 0.5 },
+    { um: 0.08, ort: ausser, klang: 'kreatur_klettert', staerke: 0.8 }, ...kracht, { um: 0.6, ort: ausser, klang: 'kreatur_juchzt' }, { um: 0.95, ort: ausser, klang: 'kreatur_fluegel' }, { um: 1.4, ort: ausser, klang: 'kreatur_fluegel', staerke: 0.8 },
+    ...[1.8, 2.5, 3.2].map((um): Fluchtmarke => ({ um, ort: punkt(WEGE.vorn, um), klang: 'kreatur_fluegel', staerke: 0.9 })), { um: 2.4, ort: punkt(WEGE.vorn, 2.4), klang: 'weggeweht', staerke: 0.5 },
     ...[3.8, 4.4, 5].map((um): Fluchtmarke => ({ um, ort: punkt(WEGE.hinten, um), klang: 'kreatur_fluegel', staerke: 0.8 })), { um: 4.1, ort: punkt(WEGE.hinten, 4.1), klang: 'kreatur_juchzt' },
     { um: LANDET, ort: { x: PLATZ.x + 0.8, y: 0, z: PLATZ.z - 0.4 }, klang: 'landung', staub: 0.45 }, { um: 6.85, ort: { ...PLATZ, y: 0.5 }, klang: 'sprung' },
     { um: 7.15, ort: { x: PLATZ.x + zurSeite.x * 0.5, y: 2, z: PLATZ.z + zurSeite.z * 0.5 }, klang: 'kreatur_fiept', teile: { zahl: 7, farben: HERZEN, wucht: 0.32, gross: 0.2 } }, { um: 7.35, ort: { ...PLATZ, y: 1 }, klang: 'entkommen' },
