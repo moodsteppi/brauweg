@@ -23,7 +23,7 @@ import { MUSIKSTUFEN, TAKTE, TEMPO, type Musikstufe } from './musik';
 import { ANLAUF_S, KLAENGE, KLANGNAMEN, type Klangname } from './rezepte';
 import { OHR_MITTE } from './richtung';
 import { leiheSpur } from './spur';
-import { rechneLied } from './tanzklang';
+import { ladeLied } from './tanzklang';
 import { LIED_S } from './tanzlied';
 import type { JagdEreignis, Rolle, SpielArt } from './zuordnung';
 
@@ -133,7 +133,7 @@ export async function messeMusik(): Promise<Zeile[]> {
 
 /** Das Tanzlied, wie es der Tanzende selbst hört: `runden` Mal hintereinander, ohne Vorlauf. */
 export async function nimmTanzlied(runden = 2): Promise<Aufnahme> {
-  const a = await nimmAuf(VORLAUF + LIED_S * runden, [{ um: VORLAUF, tu: (k) => k.tanz({ seit: 0 }) }], 1, false, 'mensch', null, await rechneLied());
+  const a = await nimmAuf(VORLAUF + LIED_S * runden, [{ um: VORLAUF, tu: (k) => k.tanz({ seit: 0 }) }], 1, false, 'mensch', null, await ladeLied());
   return { ...a, kanaele: a.kanaele.map((x) => x.slice(Math.round(VORLAUF * RATE))) };
 }
 

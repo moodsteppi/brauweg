@@ -276,7 +276,7 @@ export function weissesRauschen(k: BaseAudioContext, zufall: Zufall): AudioBuffe
   return b;
 }
 
-/** Baut eine Schicht ab `um` und hängt sie an `ziel`. Auch das Tanzlied (jagd/klang/tanzklang.ts) entsteht damit, bloß auf Vorrat statt am Pult. */
+/** Baut eine Schicht ab `um` und hängt sie an `ziel`. */
 export function baueSchicht(k: BaseAudioContext, s: Schicht, um: number, ziel: AudioNode, { rauschen, zufall, spur }: Vorrat): Stueck {
   const von = um + s.ab;
   const bis = von + s.dauer;

@@ -14,7 +14,7 @@ export const ZIEL_MUSIK: Record<Musikstufe, number> = {
 };
 /** Das Tanzlied zählt ebenso im Mittel. Neben dem Tanzenden ist es so laut wie die Musik im Endspurt, denn die des Spiels tritt dafür zurück, und leiser als alles, was warnt. */
 export const ZIEL_TANZLIED = -24;
-export const TANZLIED_DB = -17.5;
+export const TANZLIED_DB = -7.8;
 /** Kein einzelner Klang geht mit seiner Spitze darüber (dBFS), damit der Begrenzer bei ihm ruht. */
 export const SPITZE_HOECHSTENS = -3.5;
 
@@ -66,7 +66,6 @@ export const KLANG_DB: Partial<Record<Klangname, number>> = {
   gegriffen: -11.3,
   entwischt: -17.7,
   zappeln: -15.1,
-  tanz_schluss: -21.9,
   karton_rein: -7.5,
   klebeband: -9.1,
   sprung: -18.7,
