@@ -16,7 +16,6 @@ import { BAD, BETT, FEST, KARTON, MAUER, MAUSELOECHER, PAPPE, SCHRANK, DINGE, DI
 import { BADLOECHER, BADTUER } from './badezimmer.js';
 import { BECKEN, PEGEL } from './badmoebel.js';
 import { GLASHAUS } from './biosphaere.js';
-import { BLUMENFENSTER } from './fensterplatz.js';
 import { LOCH } from './fliegerplatz.js';
 import { AUSSENWAENDE, GARAGE, GARAGENTIEFE, GARAGENTOR, insHaus } from './grund.js';
 import type { DingStand, DurchgangSicht, Fliegerstand, Flaeche, Lauffigur, Punkt, Punkt3, Ritt } from './typen.js';
@@ -119,26 +118,23 @@ export function wandBei(p: Punkt, y: number, hin: Punkt, nah: readonly Flaeche[]
 // ---------------------------------------------------------------- Die Ausgänge, die nur zu zweit gehen
 
 /**
- * Wo sie mit jemandem hinauskommt. `n` zeigt in den Raum, `ort` ist die Mitte der Öffnung. `durchgang`: Dieser Ausgang ist es sonst; hat ihn das Alien mit seiner Waffe zugemacht, bleibt er auch für sie zu.
- * `stemmt`: Sie muss ihn erst aufstemmen. In der Reihenfolge der Nummern.
+ * Wo sie mit jemandem hinauskommt. `n` zeigt in den Raum, `ort` ist die Mitte der Öffnung. `durchgang`: Dieser Ausgang ist es. Aufmachen kann sie keinen: Erst brauchen ihn die Menschen offen, mit Schlüsseln und
+ * Werkzeug, dann ist sie der schnelle Weg dorthin. In der Reihenfolge der Nummern.
  */
-export interface Rittausgang { nr: number; art: 'fenster' | 'blumenfenster' | 'torloch' | 'mauerloch' | 'oberlicht'; durchgang: number | null; ort: Punkt3; n: Punkt; breit: number; unten: number; oben: number; stemmt: boolean }
+export interface Rittausgang { nr: number; art: 'fenster' | 'torloch' | 'mauerloch' | 'oberlicht'; durchgang: number; ort: Punkt3; n: Punkt; breit: number; unten: number; oben: number }
 const durch = (art: string): { nr: number; a: Punkt3 } => DURCHGAENGE.find((d) => d.art === art)!;
 export const RITTAUSGAENGE: readonly Rittausgang[] = (() => {
   const f = durch('fenster'), m = durch('mauerloch'), o = durch('oberlicht');
   return ([
-    { art: 'fenster', durchgang: f.nr, ort: { x: INNEN.x1, y: 6.45, z: f.a.z }, n: { x: -1, z: 0 }, breit: 2.1, unten: 5.75, oben: 7.15, stemmt: true },
-    { art: 'blumenfenster', durchgang: null, ort: { x: INNEN.x0, y: 5.6, z: BLUMENFENSTER.z }, n: { x: 1, z: 0 }, breit: BLUMENFENSTER.breite, unten: BLUMENFENSTER.unten, oben: BLUMENFENSTER.oben, stemmt: true },
-    { art: 'torloch', durchgang: durch('flieger').nr, ort: { x: LOCH.x, y: LOCH.y, z: LOCH.z }, n: { x: -1, z: 0 }, breit: 2 * LOCH.breit, unten: LOCH.y - LOCH.hoch, oben: LOCH.y + LOCH.hoch, stemmt: false },
-    { art: 'mauerloch', durchgang: m.nr, ort: { x: m.a.x, y: 0.85, z: INNEN.z0 }, n: { x: 0, z: 1 }, breit: 1.8, unten: 0, oben: 1.7, stemmt: true },
-    { art: 'oberlicht', durchgang: o.nr, ort: { x: o.a.x, y: 5.05, z: INNEN.z0 }, n: { x: 0, z: 1 }, breit: 2, unten: 4.2, oben: 5.9, stemmt: true },
+    { art: 'fenster', durchgang: f.nr, ort: { x: INNEN.x1, y: 6.45, z: f.a.z }, n: { x: -1, z: 0 }, breit: 2.1, unten: 5.75, oben: 7.15 },
+    { art: 'torloch', durchgang: durch('flieger').nr, ort: { x: LOCH.x, y: LOCH.y, z: LOCH.z }, n: { x: -1, z: 0 }, breit: 2 * LOCH.breit, unten: LOCH.y - LOCH.hoch, oben: LOCH.y + LOCH.hoch },
+    { art: 'mauerloch', durchgang: m.nr, ort: { x: m.a.x, y: 0.85, z: INNEN.z0 }, n: { x: 0, z: 1 }, breit: 1.8, unten: 0, oben: 1.7 },
+    { art: 'oberlicht', durchgang: o.nr, ort: { x: o.a.x, y: 5.05, z: INNEN.z0 }, n: { x: 0, z: 1 }, breit: 2, unten: 4.2, oben: 5.9 },
   ] as const).map((a, nr) => ({ ...a, nr }));
 })();
-/** Kommt man dort gerade hinaus? Das Loch im Rolltor muss erst da sein, und was eine Waffe des Alien zugemacht hat, hält auch ihr stand. */
-export function rittOffen({ art, durchgang }: Rittausgang, durchgaenge: readonly Pick<DurchgangSicht, 'nr' | 'zustand' | 'geflickt'>[], { loch, gummi }: Pick<Fliegerstand, 'loch' | 'gummi'>): boolean {
-  if (art === 'torloch') return loch !== null && gummi === null;
-  const s = durchgang === null ? null : durchgaenge[durchgang];
-  return !s || s.zustand === 'offen' || !s.geflickt;
+/** Kommt man dort gerade hinaus? Nur, wenn der Ausgang schon offen ist; beim Rolltor genügt das Loch, solange kein Gummi darauf klebt, denn ihr reichen ihre Flügel. */
+export function rittOffen({ art, durchgang }: Rittausgang, durchgaenge: readonly Pick<DurchgangSicht, 'nr' | 'zustand'>[], { loch, gummi }: Pick<Fliegerstand, 'loch' | 'gummi'>): boolean {
+  return art === 'torloch' ? loch !== null && gummi === null : durchgaenge[durchgang]?.zustand === 'offen';
 }
 /** Vor welcher dieser Öffnungen ist sie, am Boden, auf einem Möbel oder an der Wand? Egal, ob es dort gerade hinausgeht. */
 export function vorRittausgang(f: Punkt3 & { ritt?: Pick<Ritt, 'lage'> | null }): Rittausgang | null {
@@ -417,13 +413,10 @@ export function reite(f: Lauffigur, r: Ritt, lenkung: Punkt, los: boolean, fest:
       Object.assign(r, { lage: r.nx || r.nz ? 'wand' : 'boden', von: null, nach: null, tempo: RITT.wand });
       return;
     }
-    case 'stemmt': {
-      zaehle();
+    case 'hinaus': {
       f.tempo = r.tempo = 0;
       const { n } = RITTAUSGAENGE[r.ausgang!]!;
       dreheZu(f, -n.x, -n.z, RITT.dreht * dt);
-      // Wer weiterlenkt, will doch nicht. Den ersten Augenblick liegt der Daumen noch auf dem Stick.
-      if (r.rest > 0 && r.dauer - r.rest > RITT.stemmt.ruhe && Math.hypot(lenkung.x, lenkung.z) > RITT.stemmt.bricht) Object.assign(r, { lage: r.nx || r.nz ? 'wand' : 'boden', ausgang: null, rest: 0 });
       return;
     }
     case 'boden': rennt(f, r, lenkung, nah, dt, vorfaelle); f.tempo = Math.hypot(f.x - von.x, f.z - von.z) / dt; return;

@@ -35,7 +35,7 @@ const STADT: Record<'warnt' | 'laeutet' | 'gefunden' | 'getauscht', Klangname | 
 const BLATT: Record<Blattwas, Klangname | readonly Klangname[]> = { landet: 'versteck_laub', schnellt: 'sprung', hopst: 'sprung', daneben: ['landung', 'knack_fehler'], rutscht: ['ranken_halten', 'knack_fehler'] };
 /** Auf der Kreatur. Ihr Trippeln dazu dauert an (`dauerklaenge` in anschluss.ts), und kommt sie hart auf, hört man es auch. */
 const RITT: Record<Extract<EreignisInhalt, { art: 'ritt' }>['was'] | 'plumpst', Antwort> = {
-  auf: ['sprung', 'kreatur_juchzt'], ab: 'sprung', wirft: 'kreatur_quietscht', stemmt: ['kreatur_fiept', 'dielen'], springt: 'sprung', wand: 'kreatur_klettert', segelt: ['kreatur_fluegel', 'kreatur_juchzt'], plumpst: 'landung',
+  auf: ['sprung', 'kreatur_juchzt'], ab: 'sprung', wirft: 'kreatur_quietscht', springt: 'sprung', wand: 'kreatur_klettert', segelt: ['kreatur_fluegel', 'kreatur_juchzt'], plumpst: 'landung',
   kante: { stumm: 'Über die Kante trippelt sie wie davor und danach.' }, landet: { stumm: 'Mit offenen Flügeln setzt sie ganz sacht auf.' },
 };
 /** Schneller (m/s) als mit offenen Flügeln. */

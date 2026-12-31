@@ -19,8 +19,8 @@ import { kreis } from './formen';
  * Rückwärts hinab läuft sie mit negativem Tempo: Kopfüber hinge auch, wer auf ihr sitzt, und niemand sähe mehr, wo oben ist.
  */
 export interface Wandstand { nx: number; nz: number; kopf: number }
-/** `segelt`: mit weit aufgespannten Flügeln. `duckt`: ganz flach, jemand springt gleich auf. `stemmt`: Sie drückt mit dem Kopf gegen etwas. `liegt`: zusammengerollt, sie schläft. `haengt`: kopfüber an ihrem Ast. `fliegt`: mit den Flügeln. `zappelt`: in der Hand. */
-export type Haltung = 'steht' | 'segelt' | 'duckt' | 'stemmt' | 'liegt' | 'haengt' | 'fliegt' | 'zappelt' | 'schwebt';
+/** `segelt`: mit weit aufgespannten Flügeln. `duckt`: ganz flach, jemand springt gleich auf. `liegt`: zusammengerollt, sie schläft. `haengt`: kopfüber an ihrem Ast. `fliegt`: mit den Flügeln. `zappelt`: in der Hand. */
+export type Haltung = 'steht' | 'segelt' | 'duckt' | 'liegt' | 'haengt' | 'fliegt' | 'zappelt' | 'schwebt';
 export interface Pose extends Punkt3 {
   winkel: number;
   haltung: Haltung;
@@ -181,18 +181,18 @@ export function baueKreatur(k: Bastler): Kreaturteile {
       if (sofort) { winkel = p.winkel; plustert = p.traegt ? 1 : 0; spannt = 0; gekippt = false; hoehe = STAND; haengt = p.haltung === 'haengt' ? 1 : 0; }
       const { haltung, wand = null } = p, eilt = Math.abs(p.tempo), laeuft = haltung === 'steht' && eilt > 0.2, liegt = haltung === 'liegt', inDerLuft = haltung === 'segelt' || haltung === 'fliegt' || haltung === 'zappelt' || haltung === 'schwebt';
       winkel += kurz(p.winkel - winkel) * (1 - Math.exp(-11 * dt));
-      schritt = (schritt + (haltung === 'stemmt' ? 0 : (p.tempo * dt) / (SCHRITT.weit * (1 + plustert * 0.6))) + 1) % 1;
+      schritt = (schritt + (p.tempo * dt) / (SCHRITT.weit * (1 + plustert * 0.6)) + 1) % 1;
       plustert = nahe(plustert, p.traegt ? 1 : 0, 9, dt);
       spannt = nahe(spannt, haltung === 'segelt' ? 1 : 0, haltung === 'segelt' ? 13 : 9, dt);
       const leibmass = GROESSE * (1 + PLUSTERT * plustert);
       schwingt = nahe(schwingt, laeuft ? 1 : 0, 10, dt);
       haengt = nahe(haengt, haltung === 'haengt' ? 1 : 0, 7, dt);
-      const atmet = Math.sin(uhr * (liegt ? 1.7 : 2.6)), sitzt = haltung === 'steht' && !laeuft && !wand, druck = haltung === 'stemmt' ? Math.sin(uhr * 9) * 0.5 + 0.5 : 0;
+      const atmet = Math.sin(uhr * (liegt ? 1.7 : 2.6)), sitzt = haltung === 'steht' && !laeuft && !wand;
       hoehe = nahe(hoehe, haltung === 'duckt' ? 0.3 : liegt ? 0.33 : p.traegt ? 0.45 : sitzt ? 0.41 : p.schreck ? 0.43 : STAND, 9, dt);
       // Beim Laufen wippt sie, bei jedem Tritt einmal; auf der Flucht hoppelt sie fast.
       const wippt = schwingt * Math.abs(Math.sin(schritt * Math.PI * 2)) * (p.schreck ? 0.13 : 0.055), zittert = haltung === 'zappelt' ? 1 : 0;
-      kippt = nahe(kippt, haltung === 'stemmt' ? 0.3 : p.schreck && laeuft ? 0.16 : liegt ? 0.12 : 0, 8, dt);
-      const roll = schwingt * Math.sin(schritt * Math.PI * 2) * 0.05 + zittert * Math.sin(uhr * 19) * 0.3 + Math.PI * haengt, nick = kippt + zittert * Math.sin(uhr * 23.7) * 0.22 + (haltung === 'fliegt' ? -0.2 : 0) - druck * 0.14;
+      kippt = nahe(kippt, p.schreck && laeuft ? 0.16 : liegt ? 0.12 : 0, 8, dt);
+      const roll = schwingt * Math.sin(schritt * Math.PI * 2) * 0.05 + zittert * Math.sin(uhr * 19) * 0.3 + Math.PI * haengt, nick = kippt + zittert * Math.sin(uhr * 23.7) * 0.22 + (haltung === 'fliegt' ? -0.2 : 0);
       const zuck = haltung === 'schwebt' ? Math.sin(uhr * 2.3) * 0.12 : 0;
       if (wand) {
         const s = Math.sin(wand.kopf), c = Math.cos(wand.kopf);
@@ -232,7 +232,7 @@ export function baueKreatur(k: Bastler): Kreaturteile {
       const blinzelt = p.schreck || inDerLuft ? 0 : Math.max(zu(0), wuerfel(n + 0.3) > 0.6 ? zu(0.24) : 0);
       lider = nahe(lider, liegt ? 0 : 1, liegt ? 4 : 9, dt);
       const offen = Math.min(lider, 1 - blinzelt);
-      gross = nahe(gross, p.schreck || haltung === 'zappelt' ? 1.13 : haltung === 'stemmt' ? 0.92 : 1, 14, dt);
+      gross = nahe(gross, p.schreck || haltung === 'zappelt' ? 1.13 : 1, 14, dt);
       ohren = nahe(ohren, p.traegt ? 0.3 : p.schreck ? 1 : liegt ? 0.75 : laeuft ? 0.25 : 0, 9, dt);
       for (const { s, auge, iris: i, lid: l, ohr: o, fluegel: f } of seiten) {
         setze(auge, lage(s * AUGE.x, AUGE.y, AUGE.z, s * 0.16).multiply(m.makeScale(gross, gross, gross)));

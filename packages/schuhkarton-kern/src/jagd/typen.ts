@@ -423,10 +423,10 @@ export interface Gang {
  */
 /**
  * Reitet auf der Kreatur (ritt.ts). `steigt`: springt gerade auf. `boden`: rennt oder steht. `springt`: über etwas hinweg. `wand`: klettert; `nx`, `nz` zeigen von der Wand weg (Länge 1). `kante`: hinauf auf einen
- * Schrank oder von oben an seine Wand. `segelt`: mit offenen Flügeln. `stemmt`: Sie drückt den Ausgang `ausgang` (RITTAUSGAENGE) auf. `rest` von `dauer` läuft bei `steigt`, `kante` und `stemmt`, `von` und
- * `nach` gelten bei den ersten beiden.
+ * Schrank oder von oben an seine Wand. `segelt`: mit offenen Flügeln. `hinaus`: Sie springt eben durch den Ausgang `ausgang` (RITTAUSGAENGE), im nächsten Takt sind sie draußen. `rest` von `dauer`, `von` und
+ * `nach` gelten bei `steigt` und `kante`.
  */
-export interface Ritt { lage: 'steigt' | 'boden' | 'springt' | 'wand' | 'kante' | 'segelt' | 'stemmt'; rest: number; dauer: number; nx: number; nz: number; tempo: number; ausgang: number | null; von: Punkt3 | null; nach: Punkt3 | null }
+export interface Ritt { lage: 'steigt' | 'boden' | 'springt' | 'wand' | 'kante' | 'segelt' | 'hinaus'; rest: number; dauer: number; nx: number; nz: number; tempo: number; ausgang: number | null; von: Punkt3 | null; nach: Punkt3 | null }
 
 /** Mit einem Satz über den Rand eines Verstecks (schluepfen.ts). `tempo`: So schnell kam sie an. */
 export interface Schlupf { ding: number; raus: boolean; von: Punkt; nach: Punkt; tempo: number; rest: number; dauer: number }
@@ -1036,8 +1036,8 @@ export type EreignisInhalt =
   /** Ein Geräusch an ihrer Stelle, solange sie frei ist, immer wieder. `flitzt`: Sie erschrickt und rennt. */
   | ({ art: 'kreaturLaut'; flitzt: boolean } & Punkt3)
   | ({ art: 'kreaturGefangen' } & Punkt3)
-  /** Jemand reitet auf ihr. `auf`: springt auf, `ab`: steigt ab, `wirft`: Hand oder Faust haben ihn heruntergeholt, `stemmt`: Sie drückt einen Ausgang auf. Der Rest kommt von ihrem Weg (Rittwas in ritt.ts). */
-  | ({ art: 'ritt'; was: 'auf' | 'ab' | 'wirft' | 'stemmt' | Rittwas; mensch: MenschId; wucht: number } & Punkt3)
+  /** Jemand reitet auf ihr. `auf`: springt auf, `ab`: steigt ab, `wirft`: Hand oder Faust haben ihn heruntergeholt. Der Rest kommt von ihrem Weg (Rittwas in ritt.ts). */
+  | ({ art: 'ritt'; was: 'auf' | 'ab' | 'wirft' | Rittwas; mensch: MenschId; wucht: number } & Punkt3)
   /** Zurück im Terrarium, der Deckel ist zu. */
   | { art: 'kreaturDaheim' }
   /** Ein Mensch macht sich an einer Sabotage zu schaffen; die `panne` dazu kommt erst mit dem Einschlag (STREICH.ablauf). `stelle`: ihre Nummer in STREICHE. */

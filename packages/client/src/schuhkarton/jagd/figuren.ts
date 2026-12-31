@@ -58,7 +58,7 @@ export const EIMERGRIFF = -1;
 /** Welche Haltung das Modell zeigt und wie schnell. */
 export function haltungAus(l: Haltungslage): { name: MenschZustandsname; tempo: number } {
   if (l.imAuto) return l.zustand === 'faehrt' ? { name: 'faehrt', tempo: l.tempo } : { name: 'haengt_im_auto', tempo: l.takt ?? 0 };
-  if (l.ritt) return { name: l.ritt.lage === 'stemmt' ? 'stemmt_mit' : l.ritt.anWand ? 'an_der_wand' : l.ritt.lage === 'segelt' ? 'segelt' : 'auf_dem_tier', tempo: l.tempo };
+  if (l.ritt) return { name: l.ritt.anWand ? 'an_der_wand' : l.ritt.lage === 'segelt' ? 'segelt' : 'auf_dem_tier', tempo: l.tempo };
   if (l.zustand === 'zappelt') return { name: 'zappelt', tempo: l.takt ?? 0 };
   if (l.zustand === 'zieht_hoch') return { name: 'zieht_hoch', tempo: (l.hoch ?? 0) / KANTE.dauer };
   if (l.zustand === 'geworfen' && l.klebt) return { name: (l.rest ?? 0) > WURF.danach ? 'klebt' : 'liegt_bauch', tempo: l.rest ?? 0 };

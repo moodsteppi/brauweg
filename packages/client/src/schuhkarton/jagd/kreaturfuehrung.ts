@@ -7,7 +7,7 @@
 import { flaecheUnter, TERRARIUM } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { hinterGlas } from '@brauweg/schuhkarton-kern/jagd/biosphaere';
 import { HINAUS } from '@brauweg/schuhkarton-kern/jagd/kreatur';
-import { RITTAUSGAENGE, tierort } from '@brauweg/schuhkarton-kern/jagd/ritt';
+import { tierort } from '@brauweg/schuhkarton-kern/jagd/ritt';
 import { aliensIn } from '@brauweg/schuhkarton-kern/jagd/tun';
 import type { Flaeche, KreaturLage, MenschId, MenschSicht, Punkt, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 
@@ -152,12 +152,12 @@ export class Kreaturfuehrung {
       wand = { nx: ritt.nx, nz: ritt.nz, kopf: this.kopf };
       if (hoch < -0.5 * schnell) tempo = -tempo;
     }
-    const y = bildhoehe(ort), unter = flaecheUnter(ort.x, ort.z, ort.y + 0.2, fest)?.y ?? 0, a = ritt.lage === 'stemmt' && ritt.ausgang !== null ? RITTAUSGAENGE[ritt.ausgang]! : null;
-    const haltung: Haltung = ritt.lage === 'steigt' ? 'duckt' : ritt.lage === 'segelt' ? 'segelt' : ritt.lage === 'stemmt' ? 'stemmt' : 'steht';
+    const y = bildhoehe(ort), unter = flaecheUnter(ort.x, ort.z, ort.y + 0.2, fest)?.y ?? 0;
+    const haltung: Haltung = ritt.lage === 'steigt' ? 'duckt' : ritt.lage === 'segelt' ? 'segelt' : 'steht';
     const nah = aliensIn(b.bis).filter((x) => x.pflicht === null).map((x) => x.hand).sort((p, q) => weg(p, ort) - weg(q, ort))[0], droht = nah !== undefined && weg(nah, ort) < 9;
     this.winkel = r.winkel;
     // Fliegt ihr eine Hand hinterher, schielt sie dorthin; sonst schaut sie, wohin es geht, und beim Aufspringen auf den, der kommt.
-    const schaut = a ? { ...a.ort, y: bildhoehe(a.ort) } : ritt.lage === 'steigt' ? b.bis.menschen.find((m) => m.id === r.mensch) ?? null : droht ? { x: nah.x, y: y + 1.2, z: nah.z } : null;
+    const schaut = ritt.lage === 'steigt' ? b.bis.menschen.find((m) => m.id === r.mensch) ?? null : droht ? { x: nah.x, y: y + 1.2, z: nah.z } : null;
     return { ...this.hinueber({ x: ort.x, y, z: ort.z }, dt, sofort, wechselt), winkel: r.winkel, haltung, tempo, schreck: false, schaut, boden: bildhoehe({ ...ort, y: unter }), wand, anWand: !vonOben, traegt: true };
   }
 

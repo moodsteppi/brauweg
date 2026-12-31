@@ -467,8 +467,6 @@ export const RITT = {
   stoesst: 4.5, hochAb: 3,
   /** Vor einem Ausgang: So weit darf sie davon weg sein, geradeaus und zur Seite, und so weit unter seinem Rand. */
   ausgang: { weit: 2, seite: 0.7, tiefer: 1.4 },
-  /** So lange stemmt sie eine Öffnung auf. Nach dem ersten Augenblick (`ruhe`) bricht ab, wer den Stick so weit drückt. */
-  stemmt: { dauer: 2.5, ruhe: 0.45, bricht: 0.5 },
   /** Kommt die Hand dem Reiter so nah, hat sie genau ihn. Weiter daneben erwischt sie nur die Kreatur, und die ist größer. */
   genau: 0.8,
   /** Abgeworfen: so fliegt er weg, und so lange liegt er. */

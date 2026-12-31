@@ -1,5 +1,5 @@
 /**
- * Auf der Kreatur: rittlings hinter ihrem Kopf, eine Hand an jedem Ohr. Am Boden wirft es ihn auf und ab, an der Wand liegt er dicht an ihr, beim Gleiten reißt er einen Arm hoch, und stemmt sie ein Fenster auf, drückt er mit.
+ * Auf der Kreatur: rittlings hinter ihrem Kopf, eine Hand an jedem Ohr. Am Boden wirft es ihn auf und ab, an der Wand liegt er dicht an ihr, und beim Gleiten reißt er einen Arm hoch.
  *
  * Der Ort der Figur ist dabei ihr Rücken (`sitz` in jagd/modelle/kreatur.ts), ihre Achsen sind die des Tiers: Kippt es an die Wand, kippt er mit. Das `tempo` ist seines, an der Wand das, mit dem sie klettert.
  */
@@ -66,17 +66,6 @@ function segelt(p: Pose, l: Lauf): void {
   p.handRx += v * 0.14 * hoch;
   lege(p, { auge: 1.3, lid: 1, braue: 0.9, mundBreit: 1.3, mundBogen: 1, mundAuf: 0.55 + v * 0.06 });
 }
-/** Mit beiden Armen gegen den Rahmen, über ihren Kopf hinweg. */
-function stemmtMit(p: Pose, l: Lauf): void {
-  const druck = welle(l.t * 1.45) * 0.5 + 0.5, zittert = Math.sin(l.zeit * 44) * 0.02 * druck;
-  imSattel(p);
-  p.kipp += 0.14 + druck * 0.08;
-  p.beuge += 0.24 + druck * 0.14;
-  p.kopfNick -= 0.1 - druck * 0.18;
-  p.kopfRoll += zittert * 2;
-  haende(p, { x: 0.16, y: 0.34 + druck * 0.1, z: 0.8 + druck * 0.12 + zittert, ell: 0.5, auf: 0.9, finger: 0.6 });
-  lege(p, { auge: 0.55 + 0.5 * (1 - druck), lid: 0.2, braue: -0.1, zorn: 0.9, mundBreit: 1.05, mundBogen: 0.1, mundAuf: 0.12 * (1 - druck) });
-}
 /** In die Knie, die Arme nach hinten: Gleich springt er. */
 function holtAus(p: Pose, l: Lauf): void {
   const u = stufe(0, 0.18, l.t);
@@ -92,6 +81,5 @@ export const RITTHALTUNGEN = {
   auf_dem_tier: { haltung: aufDemTier, haerte: 20, haengt: true },
   an_der_wand: { haltung: anDerWand, haerte: 18, haengt: true },
   segelt: { haltung: segelt, haerte: 18, haengt: true },
-  stemmt_mit: { haltung: stemmtMit, haerte: 18, haengt: true },
   holt_aus: { haltung: holtAus, haerte: 30 },
 } as const satisfies Record<string, Zustandsart>;
