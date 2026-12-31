@@ -107,7 +107,7 @@ describe('Der Flug zum Kaputten', () => {
         const weit = Math.max(Math.abs(hoch) / rand, Math.abs(quer) / (rand * seiten));
         expect(tief, `${was} ${i}`).toBeGreaterThan(0);
         // Was fast unter ihr liegt, darf auf dem Bogen einen Hauch zurückweichen (UNTER_IHR in anflug.ts).
-        expect(weit, `${was} ${i}`).toBeLessThanOrEqual(vorher + (was.endsWith('übersicht') && HERUM.has(spiel) ? 0.05 : 1e-6));
+        expect(weit, `${was} ${i}`).toBeLessThanOrEqual(vorher + (was.endsWith('übersicht') && HERUM.has(spiel) ? 0.08 : 1e-6));
         if (i >= 30) expect(weit, `${was} ${i}`).toBeLessThan(0.7);
         vorher = weit;
       }

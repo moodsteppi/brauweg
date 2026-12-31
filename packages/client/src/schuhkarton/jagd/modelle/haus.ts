@@ -294,6 +294,7 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
       ziegel.aktualisieren(dt, tief, rolle !== 'alien');
       schranke.aktualisieren(dt);
       wild.aktualisieren(dt, tief);
+      // Nur hier: Das Wasser folgt dem Schieber, wie er zu sehen ist.
       wildgarten.damm(wild.stroemt);
       if (umgebung.aktualisieren(dt, tief)) sortiereWelt();
       wildgarten.aktualisieren(dt, tief);
