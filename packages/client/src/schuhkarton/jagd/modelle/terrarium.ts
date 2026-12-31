@@ -88,7 +88,7 @@ export interface Terrariumbild {
   /** Wie weit die große Klappe aufgeschwungen ist (Bogenmaß). */
   klappe: number;
 }
-export interface Terrariummodell { gruppe: Group; /** Der Platz auf dem Rücken der Kreatur (kreatur.ts). */ readonly sitz: Matrix4; /** `leben`: wo die Kamera ist und wer im großen Terrarium läuft. */ stelle(b: Terrariumbild, leben: Omit<Biosphaerenbild, 'klappe'>, dt: number, sofort?: boolean): void; entsorgen(): void }
+export interface Terrariummodell { gruppe: Group; /** Der Platz auf dem Rücken der Kreatur (kreatur.ts). */ readonly sitz: Matrix4; /** Nur die Kreatur, für sich: Mit jemandem auf dem Rücken darf sie sich nicht vor ihm auflösen, alles ringsum schon. */ readonly tier: Group; /** `leben`: wo die Kamera ist und wer im großen Terrarium läuft. */ stelle(b: Terrariumbild, leben: Omit<Biosphaerenbild, 'klappe'>, dt: number, sofort?: boolean): void; entsorgen(): void }
 
 const SCHEIBENVERTEX = /* glsl */ `
   attribute vec2 aFeld; attribute float aVorn;
@@ -164,7 +164,7 @@ export function baueTerrarium({ guete }: Bauart): Terrariummodell {
     for (const z of [-1, 1]) k.bei(lage(0, -h, z * (b / 2 - 0.05)), () => k.quader(0.11, h - 0.02, 0.11, messing));
     k.schlauch([[0.05, -h + 0.32, -0.34], [0.2, -h + 0.34, -0.22], [0.2, -h + 0.34, 0.22], [0.05, -h + 0.32, 0.34]], 0.045, 7, { farbe: '#8c6a2a', linie: 1.2 });
   }));
-  const wesen = baueKreatur(k), leben = baueBiosphaerenleben(guete), fertig = k.fertig(gruppe, guete, guete === 'niedrig' ? 0.7 : 0.4);
+  const eigen = new Bastler(), tier = new Group(), wesen = baueKreatur(eigen), tierfertig = eigen.fertig(tier, guete, guete === 'niedrig' ? 0.7 : 0.4), leben = baueBiosphaerenleben(guete), fertig = k.fertig(gruppe, guete, guete === 'niedrig' ? 0.7 : 0.4);
 
   const glas = new Mesh(scheiben(), new ShaderMaterial({ transparent: true, depthWrite: false, side: DoubleSide, vertexShader: SCHEIBENVERTEX, fragmentShader: SCHEIBENBILD, uniforms: { uLoch: { value: 0 }, uOval: { value: [LOCH.x - (X - B / 2 + 0.03), LOCH.y - FUSS - WANNE, LOCH.rx, LOCH.ry] } } }));
   glas.name = 'terrariumglas';
@@ -184,12 +184,14 @@ export function baueTerrarium({ guete }: Bauart): Terrariummodell {
   }));
   blase.name = 'terrariumblase';
   blase.renderOrder = 3;
-  gruppe.add(glas, blase, leben.gruppe);
+  tier.name = 'kreatur';
+  gruppe.add(tier, glas, blase, leben.gruppe);
   const weg = new Matrix4().makeScale(0, 0, 0), mitte = new Vector3();
 
   return {
     gruppe,
     sitz: wesen.sitz,
+    tier,
     stelle(b, umwelt, dt, sofort = false) {
       const scharnier = lage(X, FUSS + H - DECKELDICKE, Z - T / 2);
       deckel.matrix.copy(scharnier.multiply(lage(0, 0, 0, 0, -b.deckel * 1.9)));
@@ -209,6 +211,7 @@ export function baueTerrarium({ guete }: Bauart): Terrariummodell {
     },
     entsorgen() {
       fertig.entsorgen();
+      tierfertig.entsorgen();
       leben.entsorgen();
       for (const m of [glas, blase]) { m.geometry.dispose(); (m.material as ShaderMaterial).dispose(); }
       gruppe.removeFromParent();

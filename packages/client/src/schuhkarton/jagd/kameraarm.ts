@@ -23,6 +23,8 @@ const BETTKLOTZ: Flaeche = { id: 'bett', x: (BETT.x0 + BETT.x1) / 2, z: (BETT.z0
 const KRONEN: readonly Flaeche[] = HINDERNISSE.filter((h) => h.art === 'baum').map((h) => ({ id: `krone-${h.id}`, x: h.x, z: h.z, b: 1.7 * KRONE.radius, t: 1.7 * KRONE.radius, y: KRONE.oben, dicke: KRONE.oben - KRONE.unten }));
 /** Durch das Glas vom Terrarium schaut sie hindurch, nur am Felsen darin ist Schluss. In der Höhle steckt man selbst in diesem Klotz, dann schaut sie von oben hinein. */
 const FELSKLOTZ: Flaeche = { id: 'fels', x: (FELS.x0 + FELS.x1) / 2, z: (FELS.z0 + FELS.z1) / 2, b: FELS.x1 - FELS.x0, t: FELS.z1 - FELS.z0, y: FELS.dach, dicke: FELS.dach };
+/** Nur das Haus selbst: Dahinter ist ein anderes Zimmer oder gar nichts. */
+export const NUR_WAENDE: readonly Flaeche[] = [...HANDMAUERN, ...AUSSENWAENDE, ...KARTONWAENDE];
 export const HAELT_AUF: readonly Flaeche[] = [
   ...KRONEN,
   // Ein Mauseloch ist auch für sie keine Lücke.

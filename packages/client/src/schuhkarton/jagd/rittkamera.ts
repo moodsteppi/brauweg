@@ -10,7 +10,7 @@ import type { Lauffigur, Punkt, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/ty
 
 import { tiefe } from './ebene';
 import { hochkant, kurz, stickZuWelt, type Kameralage } from './kamera';
-import { freierArm } from './kameraarm';
+import { freierArm, HAELT_AUF, NUR_WAENDE } from './kameraarm';
 import { zwischen } from './wandkamera';
 
 /** `weit`: so viele Meter weg, quer und hochkant. `seite`: so weit neben der Geraden aus der Wand heraus (Bogenmaß), und so weit, wenn ein Alien nah ist. `tiefer`: so viel unter ihm steht sie, `hinauf`: so viel über ihn schaut sie. */
@@ -23,8 +23,10 @@ const ALIEN = { nah: 16, drueben: 2.5 } as const;
 const FOLGT = 11, SCHWENKT = 3.6, HERAN = 12, WEG = 2.4;
 /** So lange (s) braucht sie hinüber und zurück. */
 const HIN = 0.5, ZURUECK = 0.55;
-/** Näher (Anteil des Wegs) geht sie nur, wenn die andere Seite auch nicht besser ist. */
-const ENG = 0.55;
+/** Kommt sie von ihrem Platz aus nicht so weit weg (Anteil des Wegs), versucht sie es woanders: fast von vorn, von der anderen Seite, und zuletzt höher, über das hinweg, was im Weg steht. Bleibt es dort nur wenig besser, bleibt sie, wo sie ist. */
+const ENG = 0.72, BESSER = 0.16, ANDERS = [[1, 0], [0.35, 0], [-0.35, 0], [-1, 0], [1, 2.2], [0.35, 2.2], [-0.35, 2.2], [-1, 2.2]] as const;
+/** In einer Ritze zwischen Wand und Schrank ist nirgends Platz: Dann schaut sie durch den Schrank hindurch, der löst sich vor ihr ja auf. So eng muss es dafür sein, und so frei, damit es damit wieder vorbei ist. */
+const RITZE = { ab: 0.42, bis: 0.62 } as const;
 /** Liegt die Wand so weit (Bogenmaß) neben dem, wohin man eben noch schaute, gilt der Stick weiter wie vorher, bis man ihn loslässt oder um so viel dreht. */
 const UMGEWOEHNEN = { ab: 0.8, dreht: 0.6 } as const;
 
@@ -45,11 +47,15 @@ export class Rittkamera {
   private weite: number = BLICK.seite;
   private arm = 1;
   private gewischt = 0;
+  /** Welcher der Plätze in `ANDERS` gerade gilt, und wie viel höher sie dort steht, geglättet. */
+  private platzNr = 0;
+  private hoeher = 0;
+  private inRitze = false;
   private zuletzt: Kameralage | null = null;
   /** `ruhig`: weniger Bewegung. */
   constructor(private readonly ruhig = false) {}
 
-  neu(): void { this.da = 0; this.auge = this.zuletzt = null; this.gewischt = 0; }
+  neu(): void { this.da = 0; this.auge = this.zuletzt = null; this.gewischt = 0; this.platzNr = 0; }
   get an(): boolean { return this.da > 0.5; }
 
   /** `f`: im Maß des Kerns. `wand`: siehe `reitwand`. `dreht`: um so viel hat ein Finger seit dem letzten Bild gewischt. */
@@ -78,20 +84,24 @@ export class Rittkamera {
     else if (Math.abs(drueben) > ALIEN.drueben) this.seite = -Math.sign(drueben);
     this.weite = frisch ? (nah ? BLICK.beimAlien : BLICK.seite) : naehere(this.weite, nah ? BLICK.beimAlien : BLICK.seite, SCHWENKT, dt);
     this.gewischt = klemme(naehere(this.gewischt + dreht, 0, 0.35, dt), -1.4, 1.4);
-    const frei = (s: number): number => { const { ort, auge } = this.platz(a, gerade + s * this.weite, 1, hoch); return freierArm(auge, ort); };
-    let s = this.seite, platz = frei(s);
-    if (platz < ENG) { const andere = frei(-s); if (andere > platz + 0.2) { s = -s; platz = andere; if (!nah) this.seite = s; } }
-    const um = gerade + s * this.weite + this.gewischt;
+    const frei = (nr: number, was = this.inRitze ? NUR_WAENDE : HAELT_AUF): number => { const [s, mehr] = ANDERS[nr]!, { ort, auge } = this.platz(a, gerade + s * this.seite * this.weite, 1, hoch, mehr); return freierArm(auge, ort, was); };
+    const bester = Math.max(...ANDERS.map((_, nr) => frei(nr, HAELT_AUF)));
+    this.inRitze = bester < (this.inRitze ? RITZE.bis : RITZE.ab);
+    if (this.platzNr !== 0 && frei(0) > ENG + BESSER) this.platzNr = 0;
+    let platz = frei(this.platzNr);
+    if (platz < ENG) ANDERS.forEach((_, nr) => { const f = frei(nr); if (f > platz + BESSER) { platz = f; this.platzNr = nr; } });
+    const [s, mehr] = ANDERS[this.platzNr]!, um = gerade + s * this.seite * this.weite + this.gewischt;
+    this.hoeher = frisch ? mehr : naehere(this.hoeher, mehr, SCHWENKT, dt);
     this.um = frisch ? um : kurz(this.um + kurz(um - this.um) * (1 - Math.exp(-SCHWENKT * dt)));
     // Um die Ecke herum schwenkt sie außen: In die Wand hinein darf sie auch auf dem Weg dorthin nicht.
-    const neben = klemme(kurz(this.um - gerade), -1.35, 1.35), da = this.platz(a, gerade + neben, 1, hoch), arm = Math.max(0.3, freierArm(da.auge, da.ort));
+    const neben = klemme(kurz(this.um - gerade), -1.35, 1.35), da = this.platz(a, gerade + neben, 1, hoch, this.hoeher), arm = Math.max(0.3, freierArm(da.auge, da.ort, this.inRitze ? NUR_WAENDE : HAELT_AUF));
     this.arm = frisch ? arm : naehere(this.arm, arm, arm < this.arm ? HERAN : WEG, dt);
-    const { ort } = this.platz(a, gerade + neben, this.arm, hoch), dx = a.x - ort.x, dy = a.y + mische(BLICK.hinauf[0], BLICK.hinauf[1], hoch) - ort.y, dz = a.z - ort.z;
+    const { ort } = this.platz(a, gerade + neben, this.arm, hoch, this.hoeher), dx = a.x - ort.x, dy = a.y + mische(BLICK.hinauf[0], BLICK.hinauf[1], hoch) - ort.y, dz = a.z - ort.z;
     return { ort: { ...ort, y: ort.y - tiefe({ x: f.x + n.x, z: f.z + n.z }) }, gier: Math.atan2(dx, dz), neigung: -Math.atan2(dy, Math.hypot(dx, dz)), oeffnung: Math.min(80, mische(BLICK.offen[0], BLICK.offen[1], hoch) + 14 * (1 - this.arm)) };
   }
-  private platz(auge: Punkt3, um: number, arm: number, hoch: number): { auge: Punkt3; ort: Punkt3 } {
+  private platz(auge: Punkt3, um: number, arm: number, hoch: number, hoeher: number): { auge: Punkt3; ort: Punkt3 } {
     const weit = mische(BLICK.weit[0], BLICK.weit[1], hoch) * arm;
-    return { auge, ort: { x: auge.x + Math.sin(um) * weit, y: klemme(auge.y - BLICK.tiefer * arm, BLICK.luft, BLICK.decke), z: auge.z + Math.cos(um) * weit } };
+    return { auge, ort: { x: auge.x + Math.sin(um) * weit, y: klemme(auge.y + (hoeher - BLICK.tiefer) * arm, BLICK.luft, BLICK.decke), z: auge.z + Math.cos(um) * weit } };
   }
 }
 
