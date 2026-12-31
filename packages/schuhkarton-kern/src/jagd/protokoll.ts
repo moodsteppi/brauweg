@@ -4,6 +4,7 @@
  */
 import { klemme } from './arena.js';
 import { aufsGelaende } from './grund.js';
+import { leseKnackMehr } from './knack/leitung.js';
 import { STAPELUNGEN } from './knack/latten.js';
 import { ROHRE } from './spiele/rohr.js';
 import type { Aktion, AlienAktion, KnackZug, Rolle, Seite, Sicht, SkinId, SpielZug } from './typen.js';
@@ -29,9 +30,10 @@ export { Sichtsender, sichtErgaenzen } from './sichtpost.js';
  * Garten stehen Bäume und Sträucher, 26 bis zu acht Plätze und ab sechs davon zwei Aliens,
  * 27 der Flitzer, 28 die Dominosteine locken das Alien an, statt etwas kaputt zu machen, 29 die Garage mit dem Raumschiff, seinem Motor, dem
  * vernagelten Loch, der Rutsche und dem Dach zum Aufklappen,
- * 30 fünf weitere Figuren: Wer sie nicht kennt, könnte sie nicht zeichnen.
+ * 30 fünf weitere Figuren: Wer sie nicht kennt, könnte sie nicht zeichnen,
+ * 31 fünf neue Spiele zum Knacken: Kippkasten, Echo, Halbieren, Schatten und Käfer.
  */
-export const PROTOKOLL = 30;
+export const PROTOKOLL = 31;
 export const PFAD = '/ws/schuhkarton';
 /** Raumcode: ohne 0, 1, I, L, O und U, weil Codes vorgelesen und abgetippt werden. */
 export const CODE_ZEICHEN = '23456789ABCDEFGHJKMNPQRSTVWXYZ';
@@ -170,7 +172,7 @@ function leseKnack(roh: unknown): KnackZug | null {
       const { wellen, hoehe } = KNACK.welle;
       return zwischen(z.wellen, wellen.von, wellen.bis) && zwischen(z.hoehe, hoehe.von, hoehe.bis) ? { spiel: 'welle', wellen: z.wellen, hoehe: z.hoehe, um } : null;
     }
-    default: return null;
+    default: return leseKnackMehr(z, um, punkte);
   }
 }
 /** Zugnummern zählt das Gerät ab 1 hoch. */

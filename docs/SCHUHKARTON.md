@@ -201,18 +201,32 @@ Am selben Kästchen oder Ausgang bekommt niemand dasselbe Spiel zweimal.
 | `trennen` | an drei Drehreglern eine Linie einstellen, die Sterne und Kugeln trennt, und kurz so lassen | gibt es nicht |
 | `knoten` | sechs Knöpfe, durch die eine Schnur läuft, auseinanderziehen, bis sich nichts mehr kreuzt | gibt es nicht |
 | `welle` | eine Schnur in Wellen in die Rille ziehen, quer die Länge, hoch die Höhe, und kurz so lassen | gibt es nicht |
+| `kippkasten` | ein Kästchen vierteldrehen, bis der Schlüssel darin zum Loch hinausfällt | im grünen Schleim hängen geblieben: von vorn |
+| `echo` | auf die Platte treten, zurückgespult werden und mit dem eigenen Echo zusammen durch die Tür | gegen die geschlossene Tür gelaufen |
+| `halbieren` | zwei krumme Kleckse Wackelpudding mit je einem Schnitt in gleich schwere Hälften teilen | eine Hälfte hat weniger als 44 % |
+| `schatten` | drei Dinge vor einer Lampe so stellen, dass ihr Schatten die Hand des Alien ergibt, und kurz so lassen | gibt es nicht |
+| `kaefer` | am Bügel feilen, solange der Wachkäfer schnarcht | weitergefeilt: Er wacht auf, ein Teil ist weg |
 
 Bei jedem Fehler wackelt die Karte und wird rot, darüber steht groß ein Wort („Daneben!“, „Berührt!“, `RUF` in `Knackspiel.tsx`), auf ihr der Satz, woran es lag.
 
 - **Jedes Spiel hat seine eigene Bewegung**, keine kommt zweimal vor: Zeitpunkt treffen, rubbeln, Reihenfolge sehen, führen, suchen, merken,
-  ausgleichen, drehen, entwirren, strecken. Wer eines dazunimmt, prüft das zuerst. Eines dauert einen geübten Menschen zwei bis dreieinhalb Sekunden; länger ist
+  ausgleichen, drehen, entwirren, strecken, kippen, mit sich selbst zusammenarbeiten, teilen, Schatten werfen, lauschen. Wer eines dazunimmt, prüft das zuerst. Eines dauert einen geübten Menschen zwei bis viereinhalb Sekunden; länger ist
   niemand vor der Hand sicher.
 - **`trennen` ist ein Perzeptron zum Anfassen**: `w1·x + w2·y + b > 0` heißt, die Stelle gehört den Sternen. Das Feld geht in beiden Richtungen von −1 bis 1, die drei Regler sind `w1`, `w2` und `b`,
   und die Formel steht klein darunter; ein Fachwort kommt im Spiel nicht vor. Das Vorzeichen zählt: Liegt die Linie richtig, aber falsch herum, sind alle Punkte falsch. Die Aufgabe entsteht aus einer Lösung, neben deren Linie Platz bleibt,
   und ein einzelner Regler genügt am Anfang praktisch nie (in 3000 gemessenen Aufgaben kein einziges Mal). Gedreht wird am Rand im Kreis oder mit einem Strich quer oder hoch, was der Finger meint, erkennt `drehgriff.ts`; am PC auch mit dem Mausrad.
-- Was man einstellt (`tresor`, `trennen`, `knoten`, `welle`), geht erst auf, wenn es eine Drittelsekunde so bleibt (`knack/einstellen.ts`): Im Vorbeiziehen gewinnt niemand.
+- Was man einstellt (`tresor`, `trennen`, `knoten`, `welle`, `schatten`), geht erst auf, wenn es eine Drittelsekunde so bleibt (`knack/einstellen.ts`): Im Vorbeiziehen gewinnt niemand.
 - **Tasten in den dreien**: Bei `trennen` sucht hoch und runter den Regler aus (ebenso der Druck), quer dreht ihn je Druck einen Schritt von 0,1, und wer liegen lässt, dreht weiter; jede Aufgabe geht auch in solchen Schritten auf. Am PC hat dazu jeder Regler zwei
   Ziffern, eine für weniger und eine für mehr. Bei `knoten` nimmt der Druck den nächsten Knopf, eine Ziffer genau diesen, und die Pfeile ziehen ihn; bei `welle` ziehen nur die Pfeile. Was liegt, liest `pfeilhand.ts`: Schräg ist nicht schneller, halb gezogen zählt halb.
+- **`kippkasten`** nimmt eines von zehn geprüften Kästchen (`KAESTCHEN` in `knack/kippkasten.ts`), auch gespiegelt; die Anfangslagen sucht der Kern beim Laden selbst: drei bis fünf Drehungen, mindestens zwei Richtungswechsel, sodass stures
+  Weiterdrehen nie genügt. Von überall geht es noch hinaus. Neben dem Kästchen gilt ein Tipp sofort, auf ihm wird gewischt wie an einem Rad.
+- **`echo`** ist rundenweise und braucht keine Uhr: Das Echo geht je eigenem Schritt einen, und die Tür ist offen, sobald es vor dem Schritt schon auf der Platte steht. Auf etwa der Hälfte der elf Felder ist man auf dem kurzen Weg zu früh da und muss
+  noch zwei Schritte gehen. Der Finger tippt ein Feld an; von selbst bleibt die Figur vor der geschlossenen Tür stehen, erst ein neuer Tipp stößt an.
+- **`halbieren`**: Gut ist 44 bis 56 %. Bei einem Klecks ohne Buchten trifft das jeder Schnitt durch den Schwerpunkt, gleich in welcher Richtung. Einfach in der Mitte seiner Breite geteilt, liegt man beim ersten 3 bis 11 Punkte daneben, beim zweiten 9 bis 22. Bild und Kern rechnen mit demselben Vieleck.
+  Wer am ersten 1,4 s lang nichts tut, sieht einen Finger den richtigen Schnitt vormachen.
+- **`kaefer`** läuft in festen Schritten wie die Wippe. Schnarcher (0,7 bis 1,3 s, der erste etwas länger, da liest man noch) und Pausen (0,4 bis 0,7 s) sind ausgelost; 0,4 s vor jeder Pause wird die Blase an seiner Nase groß und orange, und ein Auge zuckt. Aufwecken kostet alles aus diesem Schnarcher und 0,3 s dazu:
+  Wer nie loslässt, kommt nie hinein, wer sich einmal vertut, behält das meiste.
+- Bei `kippkasten` und `halbieren` geht es erst auf, wenn man das Ergebnis gesehen hat (0,4 und 0,5 s). Das Gerät fragt so lange mit einem leeren Zug nach (`bleibt` in `knackbuch.ts`), damit der Server es ohne Umweg wertet.
 - Ein Fehler sperrt 0,7 s, gerechnet ab dem Fehler auf dem eigenen Bildschirm, und **scheppert**: Das hört das Alien, erfährt aber nicht, wo. Wer weiterknackt, ist beim Horchen ohnehin zu hören; wer abbricht, ist sofort still, auch gleich nach einem Fehler.
 
 ### Verstecken
@@ -606,7 +620,7 @@ packages/schuhkarton-kern/src/jagd            Regeln: ohne Netz, ohne Uhr, ohne 
   tun.ts                                      was der große Knopf gerade tut; Regeln und Anzeige fragen beide hier
   durchgang.ts  kasten.ts  erkunden.ts        Wege und Ausgänge; Kästchen und Schlüssel; welche Ausgänge gehen und wo das Werkzeug liegt
   grund.ts  tunnel.ts  rohre.ts               Garten mit Zaun, Toren und Hindernissen, Grundriss der Garage mit Tür und Treppe; Löcher, Netze und Laufen unter dem Boden; Öffnungen und Laufen in den Rohren
-  knacken.ts  knack/                          wer woran arbeitet; die zehn Knackspiele, je eine Datei
+  knacken.ts  knack/                          wer woran arbeitet; die fünfzehn Knackspiele, je eine Datei; Zahlen, Aufgaben und Leitung der fünf jüngsten in zahlen.ts, aufgaben.ts, leitung.ts
   alien-hand.ts  fangen.ts  schlag.ts          führen und Fangkreis; tragen und in den Karton; Faust, Welle und Zerstörung
   handlauf.ts                                 wie die Hand läuft, für Kern und Gerät dieselbe Rechnung
   karton.ts                                   welcher Weg aus dem Schuhkarton gerade gilt
@@ -666,7 +680,7 @@ packages/client/src/schuhkarton
   jagd/oberflaeche/Patzer.tsx     der große Ruf, wenn etwas danebenging, für Knöpfe, Knackspiele und Minispiele
   jagd/oberflaeche/Laermbogen.tsx   der leuchtende Rand, wenn es gekracht hat
   jagd/oberflaeche/Auswege.tsx, Horchwarnung.tsx   die Pfeile zu den Ausgängen und zu dem, was kaputt ist; „Stehen bleiben!“, gerechnet in horchwarnung.ts
-  jagd/knackspiel/                die zehn Knackspiele als Karte über dem Bild
+  jagd/knackspiel/                die fünfzehn Knackspiele als Karte über dem Bild
   jagd/klang/rezepte.ts           jeder Klang der Fangjagd: Name, Stufe, Reichweite und die gerechnete Fassung; schritte.ts, bildklaenge.ts, krachklaenge.ts und filmklaenge.ts gehören dazu
   jagd/klang/echt.ts, spur.ts, aufnahmen.ts   welche Klänge aus echten Aufnahmen kommen, das Laden der Tonspur, was wo darin liegt (erzeugt)
   jagd/klang/untergrund.ts, bildklang.ts, bildtakt.ts   worauf jemand steht; was das Bild klingen lässt; was auf das Bild wartet
@@ -751,7 +765,7 @@ nicht Gestaltung: Auch wer die Leitung mitliest, erfährt nichts.
 
 ## Protokoll `/ws/schuhkarton`
 
-JSON über WebSocket; Typen in `jagd/protokoll.ts`. `PROTOKOLL` hochzählen, sobald ein altes Gerät die Änderung nicht versteht; zurzeit steht es auf 30, was jede Nummer brachte, steht dort im Kommentar.
+JSON über WebSocket; Typen in `jagd/protokoll.ts`. `PROTOKOLL` hochzählen, sobald ein altes Gerät die Änderung nicht versteht; zurzeit steht es auf 31, was jede Nummer brachte, steht dort im Kommentar.
 
 | Gerät → Server | Bedeutung |
 | --- | --- |

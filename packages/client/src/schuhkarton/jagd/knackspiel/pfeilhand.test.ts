@@ -17,7 +17,7 @@ function setze<S extends 'trennen' | 'knoten' | 'welle'>(teil: Spielteil<Extract
   let zeit = 0, stick = { x: 0, y: 0 };
   const tu = (zug: KnackZug): null => { zuege.push(zug); knackZug(aufgabe, zug, zeit); return null; };
   const tisch: Tisch<Extract<Knackaufgabe, { art: S }>> = {
-    zeit: () => zeit, frei: () => anteil(aufgabe) < 1, tu, sammle: tu, leere: () => undefined, pfeile: () => stick,
+    zeit: () => zeit, frei: () => anteil(aufgabe) < 1, tu, sammle: tu, leere: () => undefined, pfeile: () => stick, druck: () => false,
     bild: () => ({ aufgabe, fortschritt: 0, fertig: false, gesperrt: false }),
   };
   const hand = teil.hand(tisch), warte = (sekunden: number): void => { for (let i = Math.round(sekunden * 60); i > 0; i--) { zeit += DT; knackSchritt(aufgabe, zeit); hand.bild?.(DT); } };

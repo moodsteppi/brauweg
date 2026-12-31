@@ -43,7 +43,7 @@ for (const art of KNACKSPIELE) test(`${art}: fehlerlos gespielt springt genau ei
   assert.ok(f!.knack!.riegel === 1 && f!.knack!.gezaehlt === 0);
 });
 
-for (const art of ['schloss', 'latten', 'draht', 'merken'] as const) test(`${art}: Ein Fehler zählt nichts, scheppert und sperrt genau ${KNACKEN.sperre} s`, () => {
+for (const art of ['schloss', 'latten', 'draht', 'merken', 'halbieren'] as const) test(`${art}: Ein Fehler zählt nichts, scheppert und sperrt genau ${KNACKEN.sperre} s`, () => {
   const { r, f: [f], stand, zug } = am(art), vorher = (): number => stand.fortschritt;
   if (art === 'merken') takte(r, 1.2 * TAKT);
   let falsch: KnackZug | null = null;
@@ -73,7 +73,7 @@ test('Nach dem Sturz endet die Sperre in dem Augenblick, in dem der Schlüssel w
 
 // ---------------------------------------------------------------- Welches Spiel kommt
 
-test('Am selben Kästchen bekommt niemand ein Spiel zweimal, und es kommen alle zehn vor, bevor sich eines wiederholt', () => {
+test('Am selben Kästchen bekommt niemand ein Spiel zweimal, und es kommen alle vor, bevor sich eines wiederholt', () => {
   for (let s = 1; s <= 12; s++) {
     const { r, f: [f], stand } = am(null, 1, s), hier: KnackArt[] = [];
     stand.riegel = KNACKSPIELE.length;

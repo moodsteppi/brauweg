@@ -4,6 +4,7 @@
  * gewinnt, steht in docs/SCHUHKARTON.md unter „Messwerkzeuge“. Wer hier dreht, misst vorher und nachher
  * (test/jagd-ausgleich-simulation.ts).
  */
+import { KNACKZAHLEN } from './knack/zahlen.js';
 import type { KrachArt, DurchgangArt, Farbe, Form, KnackArt, Menschenzahl, Muster, SpielArt, Stoerung, Zahlen } from './typen.js';
 
 /** Takte je Sekunde. Server, Vorhersage im Client und Tests rechnen mit genau diesem Schritt. */
@@ -238,8 +239,8 @@ export const KASTEN = {
 /** Die Karte, auf der geknackt wird: In diesem Feld stehen alle Orte auf ihr, auf dem Handy rund ein Pixel je Einheit. */
 export const KNACKFELD = { b: 360, h: 140 } as const;
 /** Was an Kästchen und Ausgängen vorkommt. Am selben bekommt niemand eines zweimal. */
-export const KNACKSPIELE: readonly KnackArt[] = ['schloss', 'wischen', 'latten', 'draht', 'tresor', 'merken', 'wippe', 'trennen', 'knoten', 'welle'];
-/** Knackspiele. Eines dauert einen geübten Menschen zwei bis dreieinhalb Sekunden: Länger ist niemand vor der Hand sicher. */
+export const KNACKSPIELE: readonly KnackArt[] = ['schloss', 'wischen', 'latten', 'draht', 'tresor', 'merken', 'wippe', 'trennen', 'knoten', 'welle', 'kippkasten', 'echo', 'halbieren', 'schatten', 'kaefer'];
+/** Knackspiele. Eines dauert einen geübten Menschen zwei bis viereinhalb Sekunden: Länger ist niemand vor der Hand sicher. */
 export const KNACK = {
   schloss: { treffer: 3, /** Wie oft je Sekunde der Zeiger hinüberpendelt. */ tempo: { von: 0.75, bis: 1.05 }, breite: 0.2 },
   /** Der Lappen ist ein Kreis mit diesem Halbmesser; sind so viele Schichten ab, gilt die Klappe als sauber. `schritt`: so fein wird ein Strich gerechnet. */
@@ -276,6 +277,7 @@ export const KNACK = {
   },
   /** `genau`: So viel darf fehlen, dann liegt sie in der Rille. `weg`: So viel fehlt am Anfang, in beidem. */
   welle: { wellen: { von: 1.5, bis: 4, genau: 0.13, weg: { von: 0.7, bis: 1.2 } }, hoehe: { von: 14, bis: 52, genau: 5, weg: { von: 12, bis: 19 } }, halten: 0.35 },
+  ...KNACKZAHLEN,
 } as const;
 export const KNACKEN = {
   /** So lange nimmt das Spiel nach einem Fehler nichts an. */

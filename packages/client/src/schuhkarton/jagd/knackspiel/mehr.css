@@ -1,0 +1,54 @@
+/* Kippkasten, Echo, Halbieren, Schatten und Käfer auf der Karte zum Knacken. Alles Übrige steht in knackspiel.css. */
+.skk:is([data-art='kippkasten'], [data-art='schatten']) { cursor: grab; }
+.skk[data-art='halbieren'] { cursor: crosshair; }
+.skk-rundkissen[data-an] > g > circle { fill: var(--senf); }
+
+/* ------------------------------------------------ Kippkasten */
+.skk-schleim { fill-opacity: 0.9; } [data-klebt] .skk-schleim { fill-opacity: 0.45; }
+.skk-hinaus { animation: skk-hinaus 0.7s ease-in-out infinite alternate; }
+
+/* ------------------------------------------------ Echo */
+.skk-uhrwerk { animation: skk-uhrwerk 9s linear infinite; } .skk-uhrwerk[data-links] { animation-direction: reverse; }
+.skk-kabel { opacity: 0.75; } .skk-kabel[data-an] { opacity: 1; stroke: #b6fff2; stroke-width: 6; animation: skk-fliesst 0.4s linear infinite; }
+.skk-platte > g { transition: transform 60ms ease-out; } .skk-platte[data-an] > g { transform: translateY(3px); } .skk-platte[data-an] > g > circle:first-child { fill: #b6fff2; }
+.skk-platte[data-ruht] .skk-puls { animation: skk-puls 1.1s ease-out infinite; }
+.skk-zeittuer[data-zu] rect { fill: #a83a1c; }
+.skk-geist { opacity: 0.82; }
+
+/* ------------------------------------------------ Halbieren */
+.skk-pudding path { stroke-linejoin: round; } .skk-pudding path:first-child { fill: none; }
+.skk-glanz { stroke: #fff; stroke-width: 5; stroke-linecap: round; stroke-dasharray: 26 14 9 900; stroke-dashoffset: -14; opacity: 0.55; transform-box: fill-box; transform-origin: center; transform: scale(0.8); }
+.skk-gesicht path { fill: none; stroke: var(--tinte); stroke-width: 3; stroke-linecap: round; }
+.skk-gesicht[data-gut] .skk-schreck, .skk-gesicht:not([data-gut]) .skk-froh { opacity: 0; }
+.skk .skk-prozent text { font-size: 21px; } .skk-prozent text:first-child { stroke-width: 6; stroke-linejoin: round; }
+.skk-messer[data-kurz] { opacity: 0.45; }
+.skk-hilfe:not([data-hilft]) { display: none; }
+.skk-schnitttipp { animation: skk-schnitttipp 1.5s ease-in-out infinite; } .skk-schnitttipp path { stroke-dasharray: 100 200; animation: skk-naht 1.5s ease-in-out infinite; } .skk-schnitttipp circle { animation: skk-faehrt 1.5s ease-in-out infinite; }
+
+/* ------------------------------------------------ Schatten */
+.skk-wurf { opacity: 0.62; } .skk-wurf path { fill: #2d2a32; transition: fill 0.12s; } .skk-wurf path[data-gut] { fill: #17443d; }
+.skk-innen path { fill: #fff; opacity: 0.35; }
+.skk-strichel path { fill: none; stroke: #a83a1c; stroke-width: 6; stroke-dasharray: 9 6; vector-effect: non-scaling-stroke; }
+.skk-umriss[data-gut] ~ .skk-strichel path { stroke: #2f6123; stroke-dasharray: none; }
+.skk-schlossauge .skk-augenrand, .skk-schlossauge .skk-lid { fill: var(--senf); } .skk-schlossauge[data-gut] :is(.skk-augenrand, .skk-lid) { fill: #6fae4e; }
+.skk-augenbuegel { transition: transform 90ms ease-out; } .skk[data-fertig] .skk-augenbuegel { transform: translateY(-9px); }
+.skk-fuss { fill: var(--tinte); opacity: 0.3; } .skk-sache[data-gut] .skk-fuss { fill: #6fae4e; opacity: 1; }
+.skk-sache > g { transition: scale 0.1s; transform-box: fill-box; transform-origin: center bottom; } .skk-sache[data-hat] > g:not(.skk-wahlring) { scale: 1.12; }
+.skk-sache:not([data-gut]) > .skk-hak { opacity: 0; }
+.skk .skk-sache[data-wahl] .skk-wahlring { visibility: visible; }
+.skk-sache[data-ruht] .skk-puls { animation: skk-puls 1s ease-out infinite; }
+
+/* ------------------------------------------------ Käfer */
+.skk-iris { fill: var(--tinte); } .skk-wachkaefer[data-wach] .skk-iris { fill: #a83a1c; }
+.skk-lampe { fill: #b9c2c6; } .skk-wachkaefer[data-wach] .skk-lampe { fill: #ff5a3c; }
+.skk-wachkaefer[data-wach] .skk-alarm { fill: #ff5a3c; animation: skk-pulst 0.09s linear infinite alternate; }
+.skk-wachkaefer[data-wach] .skk-ruht, .skk-wachkaefer:not([data-wach]) .skk-staunt { opacity: 0; }
+.skk-blase { fill: #d9f6ff; fill-opacity: 0.8; stroke: var(--tinte); } .skk-blase[data-gleich] { fill: #ffb03a; fill-opacity: 0.95; }
+.skk .skk-zett text { font-size: 22px; stroke: var(--tinte); stroke-width: 5; paint-order: stroke; }
+
+@keyframes skk-hinaus { from { translate: 0 -2px; } to { translate: 0 4px; } }
+@keyframes skk-uhrwerk { to { rotate: 1turn; } }
+@keyframes skk-fliesst { to { stroke-dashoffset: -10; } }
+@keyframes skk-schnitttipp { 0% { opacity: 0; } 12%, 78% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes skk-naht { 0%, 12% { stroke-dashoffset: 100; } 60%, 100% { stroke-dashoffset: 0; } }
+@keyframes skk-faehrt { 0%, 12% { translate: 0 0; } 60%, 100% { translate: 0 94px; } }

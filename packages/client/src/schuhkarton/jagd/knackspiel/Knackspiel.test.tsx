@@ -27,9 +27,9 @@ let gesendet: KnackZug[], jetzt: number, bild: Map<number, FrameRequestCallback>
 function warte(sekunden: number): void {
   for (let i = Math.max(1, Math.round(sekunden * 60)); i > 0; i--) act(() => { jetzt += 1 / 60; const alle = [...bild.values()]; bild.clear(); for (const f of alle) f(jetzt * 1000); });
 }
-/** Zeigt die Karte und wartet, bis das Spiel etwas annimmt. Die Wippe liefe sonst schon seit 0. */
+/** Zeigt die Karte und wartet, bis das Spiel etwas annimmt. Die Wippe liefe sonst schon seit 0, der Käfer auch. */
 function zeige(art: KnackArt, aufgabe: Partial<Knackaufgabe> = {}): void {
-  stelle = { knack: { ziel: { art: 'ausgang', nr: 2 }, aufgabe: { ...structuredClone(AUFGABEN[art]), ...(art === 'wippe' && { seit: jetzt }), ...aufgabe } as Knackaufgabe, nr: 0, gesperrtBis: 0 }, riegel: 3, auf: 1, fortschritt: 0 };
+  stelle = { knack: { ziel: { art: 'ausgang', nr: 2 }, aufgabe: { ...structuredClone(AUFGABEN[art]), ...((art === 'wippe' || art === 'kaefer') && { seit: jetzt }), ...aufgabe } as Knackaufgabe, nr: 0, gesperrtBis: 0 }, riegel: 3, auf: 1, fortschritt: 0 };
   const karte = () => <Knackspiel stelle={stelle} zeit={() => jetzt} schicke={(z) => { gesendet.push(structuredClone(z)); return ++nr; }} onWeg={weg} onAbbrechen={ab} horcht={horcht} />;
   const { rerender, unmount } = render(karte());
   neu = (mehr = {}, knack = {}) => { stelle = { ...stelle, ...mehr, knack: { ...stelle.knack, ...knack } }; rerender(karte()); };
@@ -96,7 +96,7 @@ describe('Abbrechen', () => {
     fireEvent.pointerDown(knopf(), { pointerId: 7, pointerType: 'touch' }); fireEvent.pointerUp(knopf(), { pointerId: 7, pointerType: 'touch' });
     expect(ab).toHaveBeenCalledTimes(1);
     expect(weg).not.toHaveBeenCalled();
-    expect(gesendet.slice(vorher).filter((z) => z.spiel !== 'wippe')).toEqual([]);
+    expect(gesendet.slice(vorher).filter((z) => z.spiel !== 'wippe' && !(z.spiel === 'kaefer' && !z.feilt))).toEqual([]);
     expect(druecke()).toEqual(art === 'wippe' ? [null] : []);
   });
   it('am PC mit Q, Festhalten zählt einmal; die Taste kommt nirgends sonst an', () => {
@@ -610,7 +610,7 @@ describe('Einstellen: Trennen, Knoten, Welle', () => {
 });
 
 describe('Weglaufen', () => {
-  const zieht = new Set<KnackArt>(['wischen', 'draht', 'tresor', 'wippe', 'trennen', 'knoten', 'welle']);
+  const zieht = new Set<KnackArt>(['wischen', 'draht', 'tresor', 'wippe', 'trennen', 'knoten', 'welle', 'kippkasten', 'echo', 'halbieren', 'schatten', 'kaefer']);
   it.each(ARTEN)('%s', (art) => {
     zeige(art);
     finger('pointerDown', [300, 100]); finger('pointerMove', [280, 100]);

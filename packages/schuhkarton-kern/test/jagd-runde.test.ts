@@ -12,6 +12,7 @@ import { DT, RUNDE, TAKT, lichtWeite, zahlenFuer } from '../src/jagd/werte.js';
 import { zufallAus } from '../src/zufall.js';
 import { knackzug, neueKnackhand } from '../src/jagd/bots/knacker.js';
 import { BESETZUNGEN, falscherZug, GEUEBT, knackSicht, repariere, runde, sitze, takte } from './jagd-hilfe.js';
+import { GUTE_ZUEGE, SCHLECHTE_ZUEGE } from './jagd-knack-hilfe.js';
 
 test('die Uhr: 300 Sekunden, die letzten 45 sind Endspurt; wer dann noch im Schuhkarton sitzt, bleibt dort, und sind das alle, gewinnt das Alien', () => {
   const ende = RUNDE.dauer * TAKT, spurt = (RUNDE.dauer - RUNDE.endspurt) * TAKT;
@@ -224,8 +225,8 @@ test('die Sicht anzusehen verändert nichts, und sie teilt nichts mit der Welt',
 
 // ---------------------------------------------------------------- Protokoll
 
-test('Protokoll: Fassung 1 war das Spiel mit Tag und Nacht, 2 das Bauen im Schuhkarton, 3 das Haus mit fünf Zimmern, 4 das eine offene Haus, 5 das Riesenhaus mit Pfeilen am Schloss, 6 das ohne Garten, 7 das mit der Karte statt des Wegs zur Reparatur, 10 das mit höchstens drei Menschen, 25 das mit immer nur einem Alien, 26 das ohne Flitzer, 27 das mit Dominosteinen, die das Geschirr zerschlagen, 28 das ohne Garage, 29 das mit acht Figuren; ein Gerät von damals wird abgewiesen', () => {
-  assert.equal(neu.PROTOKOLL, 30);
+test('Protokoll: Fassung 1 war das Spiel mit Tag und Nacht, 2 das Bauen im Schuhkarton, 3 das Haus mit fünf Zimmern, 4 das eine offene Haus, 5 das Riesenhaus mit Pfeilen am Schloss, 6 das ohne Garten, 7 das mit der Karte statt des Wegs zur Reparatur, 10 das mit höchstens drei Menschen, 25 das mit immer nur einem Alien, 26 das ohne Flitzer, 27 das mit Dominosteinen, die das Geschirr zerschlagen, 28 das ohne Garage, 29 das mit acht Figuren, 30 das mit zehn Spielen zum Knacken; ein Gerät von damals wird abgewiesen', () => {
+  assert.equal(neu.PROTOKOLL, 31);
   assert.ok(neu.PLAETZE.at(-1) === 8 && neu.PLAETZE_VORGABE === 4 && neu.PLAETZE.includes(neu.PLAETZE_VORGABE));
   assert.equal(neu.PFAD, '/ws/schuhkarton');
 });
@@ -243,6 +244,7 @@ test('leseAktion lässt nur Sauberes durch', () => {
     { art: 'knack', nr: 3, zug: { spiel: 'wischen', punkte: [0, 0, 360, 140], neu: true, um: 2 } }, { art: 'knack', nr: 4, zug: { spiel: 'latten', nr: 0, um: 0 } }, { art: 'knack', nr: 5, zug: { spiel: 'draht', punkte: [250.5, 70], um: 2 } },
     { art: 'knack', nr: 6, zug: { spiel: 'merken', feld: 3, um: 2 } }, { art: 'knack', nr: 7, zug: { spiel: 'wippe', druck: null, um: 2 } }, { art: 'knack', nr: 8, zug: { spiel: 'wippe', druck: 'rechts', um: 2 } },
     { art: 'knack', nr: 9, zug: { spiel: 'trennen', gewichte: [-1, 0.25, 1], um: 2 } }, { art: 'knack', nr: 9, zug: { spiel: 'knoten', nr: 5, ort: [20, 120], um: 2 } }, { art: 'knack', nr: 9, zug: { spiel: 'welle', wellen: 1.5, hoehe: 52, um: 2 } },
+    ...GUTE_ZUEGE.map((zug) => ({ art: 'knack', nr: 10, zug })),
   ]) assert.deepEqual(neu.leseAktion(a), a);
   for (const a of [
     null, 1, 'laufen', [], {}, { art: 'fliegen' }, { art: 'laufen', x: NaN, z: 0, springen: false }, { art: 'laufen', x: 0, z: 0 },
@@ -258,6 +260,7 @@ test('leseAktion lässt nur Sauberes durch', () => {
     // Die Pfeile und die Schraube von Fassung 5.
     { art: 'knack', nr: 1, zug: { spiel: 'pfeile', richtung: 'hoch' } }, { art: 'knack', nr: 1, zug: { spiel: 'schraube', haelt: true, um: 2 } },
     { art: 'greifen' }, { art: 'greifen', x: 1, z: NaN }, { art: 'reparieren' }, { art: 'spiel', nr: 1, zug: { spiel: 'schalter', nr: 4 } }, { art: 'spiel', nr: 1, zug: { spiel: 'schalter', nr: 0.5 } }, { art: 'reparieren', spiel: 'tee' }, { art: 'reparieren', spiel: 'toString' },
+    ...SCHLECHTE_ZUEGE.map((zug) => ({ art: 'knack', nr: 1, zug })),
     // Das gab es in Fassung 2 und 3.
     { art: 'klopfen' }, { art: 'bauen', bauwerk: 'leiter' }, { art: 'kaufen', teil: 'brett' }, { art: 'schuetteln' }, { art: 'hand', x: 1, z: Infinity },
   ]) assert.equal(neu.leseAktion(a), null, JSON.stringify(a));

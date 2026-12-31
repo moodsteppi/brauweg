@@ -23,6 +23,7 @@ import type {
   Punkt, Punkt3, Rolle, Sicht, Sitz, Spielaufgabe, SpielSicht, Spur, StreichSicht, Teilsicht, Wellenform, Welt, WerkzeugSicht,
 } from './typen.js';
 import { fliegeOrt } from './spiele/fliege.js';
+import { gerundet } from './knack/leitung.js';
 import { hastJetzt } from './spiele/suppe.js';
 import { ALIEN, SPIEL, STOERT, WURF, lichtWeite } from './werte.js';
 
@@ -211,6 +212,7 @@ function knackaufgabe(a: Knackaufgabe): Knackaufgabe {
     case 'trennen': return { art: 'trennen', punkte: a.punkte.map((p) => ({ x: r3(p.x), y: r3(p.y), stern: p.stern })), gewichte: [r3(a.gewichte[0]), r3(a.gewichte[1]), r3(a.gewichte[2])], ...seit(a) };
     case 'knoten': return { art: 'knoten', knoepfe: a.knoepfe.map(s3), ...seit(a) };
     case 'welle': return { art: 'welle', ziel: form(a.ziel), hier: form(a.hier), ...seit(a) };
+    case 'kippkasten': case 'echo': case 'halbieren': case 'schatten': case 'kaefer': return gerundet(a, r3);
   }
 }
 const knackSicht = (f: Mensch): KnackSicht | null =>

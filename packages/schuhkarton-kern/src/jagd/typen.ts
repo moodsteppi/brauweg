@@ -10,6 +10,7 @@
  *  - `rest`, `...Pause` und die Zeiten in `Lauffigur` sind Restsekunden, die herunterzählen. Die Bewegung kennt nur solche,
  *    denn der Client rechnet sie voraus und hat dabei keine Serverzeit.
  */
+import type { KnackaufgabeMehr, KnackZugMehr } from './knack/aufgaben.js';
 
 // ---------------------------------------------------------------- Orte
 
@@ -159,7 +160,7 @@ export interface Schluessel { da: number; noetig: number }
  * Person hat ihre eigene Aufgabe, alle zählen zusammen. Die Aufgabe steht von Anfang an fest und geht ganz ans Gerät: Es rechnet mit
  * denselben Regeln (knack/) und zeigt jeden Zug und jeden Fehler sofort.
  */
-export type KnackArt = 'schloss' | 'wischen' | 'latten' | 'draht' | 'tresor' | 'merken' | 'wippe' | 'trennen' | 'knoten' | 'welle';
+export type KnackArt = 'schloss' | 'wischen' | 'latten' | 'draht' | 'tresor' | 'merken' | 'wippe' | 'trennen' | 'knoten' | 'welle' | KnackaufgabeMehr['art'];
 export type Seite = 'links' | 'rechts';
 /** Eine Stelle auf der Karte, im Feld KNACKFELD (werte.ts). */
 export type Stelle = [x: number, y: number];
@@ -204,7 +205,7 @@ export interface Wellenform { wellen: number; hoehe: number }
 /** Eine Schnur in Wellen in ihre Rille legen. */
 export interface WelleAufgabe { art: 'welle'; ziel: Wellenform; hier: Wellenform; drinSeit: number | null; offen: boolean }
 export type Knackaufgabe =
-  | SchlossAufgabe | WischAufgabe | LattenAufgabe | DrahtAufgabe | TresorAufgabe | MerkAufgabe | WippeAufgabe | TrennAufgabe | KnotenAufgabe | WelleAufgabe;
+  | SchlossAufgabe | WischAufgabe | LattenAufgabe | DrahtAufgabe | TresorAufgabe | MerkAufgabe | WippeAufgabe | TrennAufgabe | KnotenAufgabe | WelleAufgabe | KnackaufgabeMehr;
 /**
  * Ein Zug. `um`: So stand die Serverzeit auf dem Bildschirm, als der Finger kam. Gewertet wird, was man sah, höchstens KNACKEN.leitung
  * zurück; ohne das träfe man mit einer langsamen Leitung nie ins Grüne. `punkte`: der Weg seit dem letzten Zug, x und y abwechselnd.
@@ -223,6 +224,7 @@ export type KnackZug = { um: number } & (
   | { spiel: 'trennen'; gewichte: Gewichte }
   | { spiel: 'knoten'; nr: number; ort: Stelle }
   | ({ spiel: 'welle' } & Wellenform)
+  | KnackZugMehr
 );
 export interface Knack {
   aufgabe: Knackaufgabe;

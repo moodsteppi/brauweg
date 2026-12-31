@@ -57,6 +57,12 @@ export const KNACKEN_BOT = {
   schreck: 0.2,
   /** Wippe: So weit denkt er voraus, und so nah an der Mitte lässt er los. */
   voraus: 0.3, ruhig: 0.1,
+  /** Echo: Ein Schritt braucht nur einen Teil der Pause zwischen zwei Tippern. Halbieren: So weit neben dem Schwerpunkt schneidet er, wenn es danebengeht (Einheiten der Karte). */
+  schrittweise: 0.62, schief: 17,
+  /** Schatten: So viel langsamer als einen Knopf zieht er die Dinge, denn er schaut dabei auf die Wand. */
+  schattenhand: 0.55,
+  /** Käfer: So oft sieht er nach ihm. Feilen fängt er schneller wieder an, als er sonst reagiert, und die Blase bemerkt er mit diesem Anteil seiner Reaktionszeit. */
+  takt: 0.05, schnarchtWieder: 0.6, siehtBlase: 0.8,
 } as const;
 /** Eine Schallwelle: So lange vorher bleibt er stehen, und so lange danach rührt er sich noch nicht. */
 export const STILL = { vorher: 0.35, nachher: 0.3 } as const;

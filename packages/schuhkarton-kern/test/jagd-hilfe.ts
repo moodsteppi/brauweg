@@ -14,6 +14,7 @@ import type { AusgangArt, Ausgangfarbe, DingStand, Eingabe, Ereignis, Flaeche, K
 import { menschAnSitz } from '../src/jagd/welt.js';
 import { ALIEN, DT, KNACKFELD, MENSCH } from '../src/jagd/werte.js';
 import { zufallAus } from '../src/zufall.js';
+import { falscherZugMehr } from './jagd-knack-hilfe.js';
 
 /** Zu viert gibt es beides: fünf Plätze mit einem Alien, sechs mit zweien. */
 export const sitze = (menschen: Menschenzahl, bot = false, aliens = menschen > 4 ? 2 : 1): SitzVorgabe[] => [
@@ -103,7 +104,7 @@ export function falscherZug(a: Knackaufgabe, um: number): KnackZug | null {
     case 'latten': { const nr = a.bretter.findIndex((_, i) => !a.weg[i] && bedeckt(a, i)); return nr < 0 ? null : { spiel: 'latten', nr, um }; }
     case 'draht': return { spiel: 'draht', punkte: [a.spitze[0], a.spitze[1] < KNACKFELD.h / 2 ? 0 : KNACKFELD.h], um };
     case 'merken': return zeigt(a, um) ? null : { spiel: 'merken', feld: [0, 1, 2, 3].find((i) => !a.ziele.includes(i))!, um };
-    default: return null;
+    default: return falscherZugMehr(a, um);
   }
 }
 /** Jeder dieser Sitze spielt fehlerlos, bis `fertig` gilt. Liefert die Takte, die es gedauert hat. */

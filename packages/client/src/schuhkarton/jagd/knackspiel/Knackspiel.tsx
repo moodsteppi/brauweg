@@ -1,5 +1,5 @@
 /**
- * Die Karte zum Knacken: zehn kurze Spiele, die über dem unteren Rand des Bildes liegen. Das Haus bleibt darüber frei, denn wer hier
+ * Die Karte zum Knacken: fünfzehn kurze Spiele, die über dem unteren Rand des Bildes liegen. Das Haus bleibt darüber frei, denn wer hier
  * spielt, muss die Hand kommen sehen. Hier stehen Rahmen, Finger und Tasten; jedes Spiel hat seine eigene Datei (teil.tsx). Gewertet
  * wird im Server; was man tut, zeigt die Karte sofort (knackbuch.ts).
  *
@@ -22,11 +22,17 @@ import { Patzer, type Ruf } from '../oberflaeche/Patzer';
 import { Zeichen } from '../oberflaeche/Zeichen';
 import { draht } from './Draht';
 import { rasten } from './drehgriff';
+import { echo } from './Echo';
+import { halbieren } from './Halbieren';
+import { kaefer } from './Kaefer';
+import { kippkasten } from './Kippkasten';
 import { Knackbuch, type Knackbild, type Knackstelle, type Regung } from './knackbuch';
 import { knoten } from './Knoten';
 import './knackspiel.css';
+import './mehr.css';
 import { latten } from './Latten';
 import { merken } from './Merken';
+import { schatten } from './Schatten';
 import { schloss } from './Schloss';
 import { pfeile, useTasten } from './tasten';
 import { Schlossbild, Spieltasten, type Hand, type Spielteil, type Tisch } from './teil';
@@ -40,10 +46,11 @@ import { wischen } from './Wischen';
 const WEG_PX = 44;
 const KARTE = { x: 0, y: 0, ...KNACKFELD };
 
-const TEILE = { schloss, wischen, latten, draht, tresor, merken, wippe, trennen, knoten, welle } satisfies Record<KnackArt, unknown>;
+const TEILE = { schloss, wischen, latten, draht, tresor, merken, wippe, trennen, knoten, welle, kippkasten, echo, halbieren, schatten, kaefer } satisfies Record<KnackArt, unknown>;
 /** Was groß dasteht, wenn es danebenging; warum, sagt der Satz auf der Karte. Beim Wischen und überall, wo man nur einstellt, geht nichts schief. */
 const RUF: Readonly<Record<KnackArt, Ruf>> = {
   schloss: 'daneben', wischen: 'daneben', latten: 'falsch', draht: 'beruehrt', tresor: 'daneben', merken: 'falsch', wippe: 'gekippt', trennen: 'daneben', knoten: 'daneben', welle: 'daneben',
+  kippkasten: 'klebt', echo: 'nochZu', halbieren: 'schief', schatten: 'daneben', kaefer: 'geweckt',
 };
 /** Die Aufgabe trägt ihr Spiel im Feld `art`; welches es ist, weiß der Übersetzer hier nicht mehr. */
 const teilFuer = (art: KnackArt): Spielteil<Knackaufgabe> => TEILE[art] as unknown as Spielteil<Knackaufgabe>;
@@ -101,6 +108,7 @@ export function Knackspiel({ stelle, zeit, schicke, onWeg, onAbbrechen, horcht =
       sammle: (zug) => zeige(buch.sammle(zug, zug.um)),
       leere: () => buch.leere(zeitJetzt()),
       pfeile: () => pfeile(liegt),
+      druck: () => liegt.druck,
     };
   }, [buch, spiel, liegt, zeige]);
   const hand = useMemo(() => { tisch.bild(); return teil.hand(tisch); }, [teil, tisch]);
@@ -124,7 +132,7 @@ export function Knackspiel({ stelle, zeit, schicke, onWeg, onAbbrechen, horcht =
     fuehle('halten');
   }, [hand, teil]);
   // Wer weggeht, lässt los, auch wenn der Finger noch auf dem Bildschirm liegt.
-  useEffect(() => () => { liegt.unten.clear(); griff.current.hoch?.(); }, [liegt]);
+  useEffect(() => () => { liegt.unten.clear(); liegt.druck = false; griff.current.hoch?.(); }, [liegt]);
 
   const satzFuer = (b: Knackbild, um: number): string => (b.gesperrt ? `fehler.${art}` : teil.satz?.(b.aufgabe, um) ?? art);
   const satz = satzFuer(bild, uhr()), gezeigt = useRef(''), zuletzt = useRef(jetzt());

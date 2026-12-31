@@ -10,9 +10,14 @@
 import type { Knackaufgabe, KnackArt, KnackZug } from '../typen.js';
 import { KNACK, KNACKEN } from '../werte.js';
 import { draht } from './draht.js';
+import { echo } from './echo.js';
+import { halbieren } from './halbieren.js';
+import { kaefer } from './kaefer.js';
+import { kippkasten } from './kippkasten.js';
 import { knoten } from './knoten.js';
 import { latten } from './latten.js';
 import { merken } from './merken.js';
+import { schatten } from './schatten.js';
 import { schloss } from './schloss.js';
 import { trennen } from './trennen.js';
 import { tresor } from './tresor.js';
@@ -35,7 +40,7 @@ export interface Knackspiel<A, Z> {
 }
 
 type Alle = { [S in KnackArt]: Knackspiel<Extract<Knackaufgabe, { art: S }>, Extract<KnackZug, { spiel: S }>> };
-const ALLE: Alle = { schloss, wischen, latten, draht, tresor, merken, wippe, trennen, knoten, welle };
+const ALLE: Alle = { schloss, wischen, latten, draht, tresor, merken, wippe, trennen, knoten, welle, kippkasten, echo, halbieren, schatten, kaefer };
 /** Die Aufgabe trägt ihr Spiel im Feld `art`; welches es ist, weiß der Übersetzer hier nicht mehr. */
 const spielFuer = (art: KnackArt): Knackspiel<Knackaufgabe, KnackZug> => ALLE[art] as unknown as Knackspiel<Knackaufgabe, KnackZug>;
 
@@ -44,5 +49,5 @@ export const neueKnackaufgabe = (art: KnackArt, zufall: () => number, zeit: numb
 export const knackZug = (a: Knackaufgabe, zug: KnackZug, um: number): Knackurteil => (a.art === zug.spiel && anteil(a) < 1 ? spielFuer(a.art).zug(a, zug, um) : 'nichts');
 export const knackSchritt = (a: Knackaufgabe, zeit: number): Knackurteil => (anteil(a) < 1 ? spielFuer(a.art).schritt?.(a, zeit) ?? 'nichts' : 'nichts');
 export const anteil = (a: Knackaufgabe): number => spielFuer(a.art).anteil(a);
-/** Wann ein Fehler geschah: mit dem Zug. Nur der Schlüssel fällt auch zwischen zwei Zügen; wann, steht in seiner Aufgabe. */
-export const fehlerZeit = (a: Knackaufgabe, um: number): number => (a.art === 'wippe' ? a.seit + a.schritt / KNACK.wippe.jeSekunde - KNACKEN.sperre : um);
+/** Wann ein Fehler geschah: mit dem Zug. Nur der Schlüssel fällt und der Käfer erwacht auch zwischen zwei Zügen; wann, steht in der Aufgabe. */
+export const fehlerZeit = (a: Knackaufgabe, um: number): number => (a.art === 'wippe' || a.art === 'kaefer' ? a.seit + a.schritt / KNACK[a.art].jeSekunde - KNACKEN.sperre : um);

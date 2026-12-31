@@ -51,17 +51,20 @@ export interface Knackbild<A extends Knackaufgabe = Knackaufgabe> {
 }
 export type Regung = 'gut' | 'fehler' | null;
 /** Spiele, bei denen der Finger liegen bleibt: Mehrere ihrer Züge gehen zusammen hinaus. */
-const SAMMELT = ['wischen', 'draht', 'tresor', 'trennen', 'knoten', 'welle'] as const;
+const SAMMELT = ['wischen', 'draht', 'tresor', 'trennen', 'knoten', 'welle', 'schatten'] as const;
 export type Sammelzug = Extract<KnackZug, { spiel: (typeof SAMMELT)[number] }>;
 export const sammelt = (zug: KnackZug): zug is Sammelzug => SAMMELT.some((s) => s === zug.spiel);
-/** Wo etwas eingestellt wird und jetzt gerade stimmt: der Zug, der sagt, dass es dabei bleibt. */
-function bleibt(a: Knackaufgabe, um: number): Sammelzug | null {
+/** Wo etwas eingestellt wird und jetzt gerade stimmt: der Zug, der sagt, dass es dabei bleibt. Ebenso, wo das Ergebnis noch kurz zu sehen ist, bevor es aufgeht: Der Zug fragt nur nach. */
+function bleibt(a: Knackaufgabe, um: number): KnackZug | null {
+  if (a.art === 'kippkasten') return a.rausUm === null ? null : { spiel: 'kippkasten', dreh: null, um };
+  if (a.art === 'halbieren') return a.geteilt < a.kleckse.length ? null : { spiel: 'halbieren', strich: null, um };
   if (!('drinSeit' in a) || a.drinSeit === null) return null;
   switch (a.art) {
     case 'tresor': return { spiel: 'tresor', stand: a.stand, um };
     case 'trennen': return { spiel: 'trennen', gewichte: a.gewichte, um };
     case 'knoten': return { spiel: 'knoten', nr: 0, ort: a.knoepfe[0]!, um };
     case 'welle': return { spiel: 'welle', ...a.hier, um };
+    case 'schatten': return { spiel: 'schatten', nr: 0, ort: a.dinge[0]!.ort, um };
   }
 }
 
@@ -83,6 +86,7 @@ export class Knackbuch {
   /** Ein Fehler, den nur der Server gesehen hat; das nächste Bild zeigt ihn. */
   private nachricht: Regung = null;
   private druck: Seite | null = null;
+  private feilt = false;
   /** In einem Bild fragen mehrere kurz nacheinander. */
   private merk: { zeit: number; voraus: Voraus } | null = null;
 
@@ -94,7 +98,7 @@ export class Knackbuch {
     // Im Takt, in dem der Riegel aufspringt, steht noch die gelöste Aufgabe da. Das ist kein neues Spiel, sondern das Ende des alten.
     const geloest = alt?.ziel.art === ziel.art && alt.ziel.nr === ziel.nr && alt.aufgabe.art === aufgabe.art && anteil(aufgabe) >= 1;
     if (spiel !== this.spiel && !geloest) {
-      Object.assign(this, { spiel, ab: zeit + ANLAUF, offen: [], puffer: null, vermutet: null, gefeiert: false, nachricht: null, druck: null });
+      Object.assign(this, { spiel, ab: zeit + ANLAUF, offen: [], puffer: null, vermutet: null, gefeiert: false, nachricht: null, druck: null, feilt: false });
     } else if (alt && gesperrtBis > alt.gesperrtBis && this.vermutet === null) this.nachricht = 'fehler';
     // Eine eigene Kopie: In der Übung läuft die Aufgabe unter der Sicht weiter.
     this.stelle = { ...stelle, knack: { ...stelle.knack, aufgabe: structuredClone(aufgabe) } };
@@ -147,7 +151,7 @@ export class Knackbuch {
       else this.puffer = { ...p, punkte: [...p.punkte, ...zug.punkte], um: zug.um };
     } else {
       // Ein anderer Knopf ersetzt den vorigen nicht: Der stünde beim Server noch, wo er war.
-      if (p?.spiel === 'knoten' && zug.spiel === 'knoten' && p.nr !== zug.nr) this.leere(zeit);
+      if (p && 'nr' in p && 'nr' in zug && p.nr !== zug.nr) this.leere(zeit);
       this.puffer = zug;
     }
     this.merk = null;
@@ -176,10 +180,11 @@ export class Knackbuch {
     return regung;
   }
 
-  /** Die Wippe und alles, was man einstellt, laufen weiter, während der Finger nur liegt. Diese Züge ändern hier nichts und müssen nicht nachgespielt werden. */
+  /** Die Wippe, der Käfer und alles, was man einstellt, laufen weiter, während der Finger nur liegt. Diese Züge ändern hier nichts und müssen nicht nachgespielt werden. */
   private melde(a: Knackaufgabe, zeit: number, eben: boolean, fertig: boolean, gestuerzt: boolean): void {
     // Weiß der Server vom Sturz noch nichts, bleibt es bei dem Druck davor: Ein anderer könnte ihn dort verhindern.
-    const zug = a.art === 'wippe' ? { spiel: 'wippe' as const, druck: gestuerzt ? this.druck : a.druck, um: zeit } : bleibt(a, zeit);
+    const zug = a.art === 'wippe' ? { spiel: 'wippe' as const, druck: gestuerzt ? this.druck : a.druck, um: zeit }
+      : a.art === 'kaefer' ? { spiel: 'kaefer' as const, feilt: gestuerzt ? this.feilt : a.feilt, um: zeit } : bleibt(a, zeit);
     if (!zug) return;
     const geschehen = fertig || gestuerzt;
     if (geschehen ? !eben && zeit - this.gesendet < NACHHAKEN : zeit - this.gesendet < LEBENSZEICHEN || !this.frei(zeit)) return;
@@ -198,6 +203,7 @@ export class Knackbuch {
   }
   private sende(zug: KnackZug, zeit: number): void {
     if (zug.spiel === 'wippe') this.druck = zug.druck;
+    if (zug.spiel === 'kaefer') this.feilt = zug.feilt;
     this.offen.push({ nr: this.schicke(zug), zug, zeit });
     this.gesendet = zeit;
     this.merk = null;

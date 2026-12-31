@@ -32,6 +32,8 @@ export interface Tisch<A extends Knackaufgabe = Knackaufgabe> {
   leere(): void;
   /** Wohin Pfeiltasten (je Richtung -1, 0 oder 1; von zwei entgegengesetzten gilt die spätere) oder der Stick zeigen, der auch nur ein wenig. */
   pfeile(): { x: number; y: number };
+  /** Leertaste oder A liegt noch. */
+  druck(): boolean;
 }
 export type Taste = 'druck' | 'links' | 'rechts' | 'hoch' | 'runter' | number;
 export interface Hand {

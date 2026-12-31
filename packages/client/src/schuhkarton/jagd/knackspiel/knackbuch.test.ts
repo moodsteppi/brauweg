@@ -1,5 +1,8 @@
 import { neueKnackhand, knackzug } from '@brauweg/schuhkarton-kern/jagd/bots/knacker';
 import { MENSCHEN } from '@brauweg/schuhkarton-kern/jagd/bots/werte';
+import { wegWeiter } from '@brauweg/schuhkarton-kern/jagd/knack/echo';
+import { flaeche } from '@brauweg/schuhkarton-kern/jagd/knack/halbieren';
+import { loesung } from '@brauweg/schuhkarton-kern/jagd/knack/kippkasten';
 import { gruen, zeigerOrt } from '@brauweg/schuhkarton-kern/jagd/knack/schloss';
 import { besteLinie } from '@brauweg/schuhkarton-kern/jagd/knack/trennen';
 import { staubfeld } from '@brauweg/schuhkarton-kern/jagd/knack/wischen';
@@ -22,6 +25,9 @@ const OBEN_WEG = [false, false, false, true], ALLE_DA = [false, false, false, fa
 function wann(ab: number, drin: boolean, a = AUFGABEN.schloss): number {
   for (let um = ab; ; um += 0.01) { const { von, bis } = gruen(a), weg = Math.abs(zeigerOrt(a, um) - (von + bis) / 2); if (drin ? weg < 0.03 : weg > KNACK.schloss.breite) return um; }
 }
+const DREHUNGEN = loesung(AUFGABEN.kippkasten, AUFGABEN.kippkasten)!, SCHRITTE = wegWeiter(AUFGABEN.echo)!;
+/** Senkrecht durch den Schwerpunkt dieses Kleckses. */
+const mitten = (nr: number): [[number, number], [number, number]] => { const [x] = flaeche(AUFGABEN.halbieren.kleckse[nr]!).mitte; return [[x, 0], [x, 100]]; };
 /** Die ersten beiden Züge, mit denen es in jedem Spiel vorangeht. */
 const ZUEGE: { [A in KnackArt]: (um: number) => [KnackZug, KnackZug] } = {
   schloss: (um) => [{ spiel: 'schloss', um: wann(um, true) }, { spiel: 'schloss', um: wann(wann(um, true) + 0.05, true, { ...AUFGABEN.schloss, treffer: 1 }) }],
@@ -34,10 +40,15 @@ const ZUEGE: { [A in KnackArt]: (um: number) => [KnackZug, KnackZug] } = {
   trennen: (um) => [{ spiel: 'trennen', gewichte: [0.1, -0.2, 0.3], um }, { spiel: 'trennen', gewichte: besteLinie(AUFGABEN.trennen.punkte), um: um + 0.1 }],
   knoten: (um) => [{ spiel: 'knoten', nr: 0, ort: [60, 50], um }, { spiel: 'knoten', nr: 4, ort: [300, 100], um: um + 0.1 }],
   welle: (um) => [{ spiel: 'welle', wellen: 2, hoehe: 30, um }, { spiel: 'welle', ...AUFGABEN.welle.ziel, um: um + 0.1 }],
+  kippkasten: (um) => [{ spiel: 'kippkasten', dreh: DREHUNGEN[0]! > 0 ? 'rechts' : 'links', um }, { spiel: 'kippkasten', dreh: DREHUNGEN[1]! > 0 ? 'rechts' : 'links', um: um + 0.1 }],
+  echo: (um) => [{ spiel: 'echo', hin: SCHRITTE[0]!, um }, { spiel: 'echo', hin: SCHRITTE[1]!, um: um + 0.1 }],
+  halbieren: (um) => [{ spiel: 'halbieren', strich: mitten(0), um }, { spiel: 'halbieren', strich: mitten(1), um: um + KNACK.halbieren.zeigt + 0.05 }],
+  schatten: (um) => [{ spiel: 'schatten', nr: 0, ort: [100, 110], um }, { spiel: 'schatten', nr: 2, ort: [250, 120], um: um + 0.1 }],
+  kaefer: (um) => [{ spiel: 'kaefer', feilt: true, um }, { spiel: 'kaefer', feilt: false, um: um + 0.1 }],
 };
 const T = 10 + ANLAUF;
-/** Die Wippe fiele bis dahin mehrmals, wenn sie schon seit 0 liefe. */
-const frisch = <A extends KnackArt>(art: A) => ({ ...structuredClone(AUFGABEN[art]), ...(art === 'wippe' && { seit: 10 }) });
+/** Die Wippe fiele bis dahin mehrmals, wenn sie schon seit 0 liefe; auch der Käfer schläft erst jetzt ein. */
+const frisch = <A extends KnackArt>(art: A) => ({ ...structuredClone(AUFGABEN[art]), ...((art === 'wippe' || art === 'kaefer') && { seit: 10 }) });
 
 beforeEach(() => { gesendet = []; buch = new Knackbuch((zug) => gesendet.push(structuredClone(zug))); });
 
@@ -279,7 +290,7 @@ describe('Gerät und Server sind sich einig', () => {
     }
     expect(geschafft).toBeGreaterThan(2);
     // Beim Wischen und wo man nur einstellt, kann nichts schiefgehen.
-    if (['wischen', 'tresor', 'trennen', 'knoten', 'welle'].includes(art)) expect(fehler).toBe(0); else expect(fehler).toBeGreaterThan(0);
+    if (['wischen', 'tresor', 'trennen', 'knoten', 'welle', 'schatten'].includes(art)) expect(fehler).toBe(0); else expect(fehler).toBeGreaterThan(0);
   });
 });
 

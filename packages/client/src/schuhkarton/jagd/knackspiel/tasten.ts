@@ -22,7 +22,7 @@ function tasteFuer(code: string): Taste | undefined {
  * gehört der linke Stick der Karte, umsehen kann man sich weiter mit dem rechten.
  */
 export function useTasten(taste: (t: Taste) => void, lass: () => void, abbrechen?: () => void): Pfeile {
-  const [{ unten, liegt }] = useState(() => { const unten = new Set<string>(), liegt: Pfeile = { unten, stick: NULL }; return { unten, liegt }; }), neu = useRef({ taste, lass, abbrechen });
+  const [{ unten, liegt }] = useState(() => { const unten = new Set<string>(), liegt: Pfeile = { unten, stick: NULL, druck: false }; return { unten, liegt }; }), neu = useRef({ taste, lass, abbrechen });
   useLayoutEffect(() => { neu.current = { taste, lass, abbrechen }; });
   // Schon mit dem ersten Bild der Karte, nicht erst danach.
   useLayoutEffect(() => {
@@ -35,14 +35,15 @@ export function useTasten(taste: (t: Taste) => void, lass: () => void, abbrechen
       if (ab) { ab(); return; }
       if (was === undefined) return;
       if (PFEILE[e.code]) unten.add(e.code);
+      if (was === 'druck') liegt.druck = true;
       neu.current.taste(was);
     };
-    const hoch = (e: KeyboardEvent): void => { unten.delete(e.code); };
+    const hoch = (e: KeyboardEvent): void => { unten.delete(e.code); if (tasteFuer(e.code) === 'druck') liegt.druck = false; };
     // Wer das Fenster wechselt, lässt Taste und Finger woanders los.
-    const weg = (): void => { unten.clear(); neu.current.lass(); };
+    const weg = (): void => { unten.clear(); liegt.druck = false; neu.current.lass(); };
     let zeigt: Kreuz | null = null;
     const abPad = empfangePad({
-      rang: RANG.kleinesSpiel, blickFrei: true, lass() { zeigt = null; liegt.stick = NULL; neu.current.lass(); },
+      rang: RANG.kleinesSpiel, blickFrei: true, lass() { zeigt = null; liegt.stick = NULL; liegt.druck = false; neu.current.lass(); },
       bild(p) {
         const k = kreuzVon(p);
         // Das Steuerkreuz schiebt so weit wie ein ganz ausgelenkter Stick.
@@ -50,17 +51,18 @@ export function useTasten(taste: (t: Taste) => void, lass: () => void, abbrechen
         if (p.neu.has('nein')) { neu.current.abbrechen?.(); return; }
         if (k && k !== zeigt) neu.current.taste(k);
         zeigt = k;
-        if (p.neu.has('ja') || p.neu.has('rt')) neu.current.taste('druck');
+        if (p.neu.has('ja') || p.neu.has('rt')) { liegt.druck = true; neu.current.taste('druck'); }
+        if ((p.los.has('ja') || p.los.has('rt')) && !p.unten.has('ja') && !p.unten.has('rt')) liegt.druck = false;
       },
     });
     window.addEventListener('keydown', runter, true); window.addEventListener('keyup', hoch, true); window.addEventListener('blur', weg);
-    return () => { abPad(); liegt.stick = NULL; window.removeEventListener('keydown', runter, true); window.removeEventListener('keyup', hoch, true); window.removeEventListener('blur', weg); };
+    return () => { abPad(); liegt.stick = NULL; liegt.druck = false; window.removeEventListener('keydown', runter, true); window.removeEventListener('keyup', hoch, true); window.removeEventListener('blur', weg); };
   }, [unten, liegt]);
   return liegt;
 }
-export interface Pfeile { readonly unten: Set<string>; /** Der linke Stick oder das Steuerkreuz, Länge höchstens 1. */ stick: Ausschlag }
+export interface Pfeile { readonly unten: Set<string>; /** Der linke Stick oder das Steuerkreuz, Länge höchstens 1. */ stick: Ausschlag; /** Leertaste oder A liegt noch. */ druck: boolean }
 const KREUZ: Readonly<Record<Kreuz, Ausschlag>> = { links: { x: -1, y: 0 }, rechts: { x: 1, y: 0 }, hoch: { x: 0, y: -1 }, runter: { x: 0, y: 1 } };
-export function pfeile({ unten, stick }: Pfeile): { x: number; y: number } {
+export function pfeile({ unten, stick }: Omit<Pfeile, 'druck'>): { x: number; y: number } {
   if (stick.x || stick.y) return stick;
   let x = 0, y = 0;
   // In der Reihenfolge, in der sie gedrückt wurden: Beim schnellen Wechsel liegt die alte oft noch.

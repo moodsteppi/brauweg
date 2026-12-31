@@ -11,6 +11,7 @@ import { besteLinie } from '../knack/trennen.js';
 import type { Gewichte, KnackSicht, KnackZug, Stelle } from '../typen.js';
 import { KNACK, KNACKFELD } from '../werte.js';
 import { inSpanne } from './gemeinsam.js';
+import { knackzugMehr } from './knacker-mehr.js';
 import { KNACKEN_BOT, type MenschStaerke } from './werte.js';
 
 export interface Knackhand {
@@ -145,5 +146,6 @@ export function knackzug(h: Knackhand, { ziel, aufgabe: a, gesperrtBis }: KnackS
       if (h.verzieht && Math.abs(ziel.wellen - hier.wellen) < W.genau) { h.verzieht = false; return { spiel: 'welle', wellen: ziel.wellen > 2.5 ? ziel.wellen - 0.5 : ziel.wellen + 0.5, hoehe: hier.hoehe, um }; }
       return { spiel: 'welle', wellen: naeher(hier.wellen, ziel.wellen, weit), hoehe: naeher(hier.hoehe, ziel.hoehe, (weit * (H.bis - H.von)) / (W.bis - W.von)), um };
     }
+    default: return knackzugMehr(h, a, zeit, st, zufall, tippe);
   }
 }
