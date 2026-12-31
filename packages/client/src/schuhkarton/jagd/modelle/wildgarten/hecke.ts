@@ -76,6 +76,12 @@ export function baueHecke(k: Bastler, hecke: Bone, laub: Laubnetz, z: Zufall, fe
       }
     }
   }
+  // Wo zwei Reihen aufeinanderstoßen, bliebe außen eine Ecke frei, und man sähe durch den Spalt hinaus.
+  k.an(hecke, () => { for (const [i, [x, zz]] of ([[W.x0, W.z1], [W.x1, W.z1], [W.x0, W.z0]] as const).entries()) k.bei(lage(x + Math.sign(x) * 0.62, 0, zz + (zz === W.z1 ? 0.62 : -0.5)), () => k.stueck(() => {
+    laubballen(k, 2.5, 2.5, -0.25, 3.4, { farbe: HECKENGRUEN.tief[i]!, muster: 'stift', gross: 2, linie: fein ? 1.2 : 0 }, z, n);
+    laubballen(k, 2.3, 2.3, 2, H.hoch + 0.1, { farbe: HECKENGRUEN.mitte[i]!, muster: 'stift', gross: 2, linie: 1.3 }, z, n);
+    laubballen(k, 1.6, 1.6, 3.7, H.hoch + 0.45, { farbe: HECKENGRUEN.hell[i]!, muster: 'stift', gross: 2, linie: 1.2 }, z, n);
+  })); });
   // Alles daran gehört zur Hecke: Für das Alien wird es mit ihr niedrig.
   k.an(hecke, () => { for (const d of DURCHLASS) durchlass(k, d.x, d.z, d.art, z, fein); });
 }
