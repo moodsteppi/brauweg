@@ -75,17 +75,21 @@ export function baueHecke(k: Bastler, hecke: Bone, schneise: Bone, fest: Bone, l
       }
     }
   }
-  k.an(fest, () => { for (const d of DURCHLASS) durchlass(k, d.x, d.z, d.art, z, fein); });
+  k.an(fest, () => { for (const d of DURCHLASS) durchlass(k, hecke, d.x, d.z, d.art, z, fein); });
 }
 
 /** Der Bogen aus Wurzeln und Steinen, durch den der Fluss kommt oder geht. Dahinter wird es dunkel. */
-function durchlass(k: Bastler, x: number, zz: number, art: (typeof DURCHLASS)[number]['art'], z: Zufall, fein: boolean): void {
+function durchlass(k: Bastler, hecke: Bone, x: number, zz: number, art: (typeof DURCHLASS)[number]['art'], z: Zufall, fein: boolean): void {
   const holz: Anstrich = { farbe: '#8a6547', muster: 'dielen', linie: 1.3 }, b = BOGEN.b / 2 + 0.25, h = BOGEN.h;
   // +z zeigt aus dem Garten hinaus.
   k.bei(lage(x, 0, zz, art === 'zulauf' ? -Math.PI / 2 : 0), () => {
-    k.bei(lage(0, 0, H.dick + 0.1, Math.PI), () => k.blatt(kasten(BOGEN.b + 1.4, h + 2.2).map(([p, q]): P2 => [p, q + 0.5]), { farbe: '#16302c' }));
-    for (const s of [-1, 1]) k.bei(lage(s * (b + 0.35), -0.7, H.dick / 2), () => k.quader(0.5, h + 1.4, H.dick + 0.1, { farbe: '#25483a', muster: 'stift', linie: 0 }));
-    k.bei(lage(0, h + 0.2, H.dick / 2), () => k.quader(BOGEN.b + 1.2, 0.4, H.dick + 0.1, { farbe: '#25483a', muster: 'stift', linie: 0 }));
+    k.bei(lage(0, 0, H.dick - 0.1, Math.PI), () => k.blatt(kasten(BOGEN.b + 0.7, h + 1.7).map(([p, q]): P2 => [p, q + 0.55]), { farbe: '#16302c' }));
+    for (const s of [-1, 1]) k.bei(lage(s * (b + 0.22), -0.7, H.dick / 2 + 0.2), () => k.quader(0.3, h + 1.1, H.dick - 0.5, { farbe: '#25483a', muster: 'stift', linie: 0 }));
+    // Links, rechts und darüber wächst die Hecke bis an die Wurzeln.
+    k.an(hecke, () => k.stueck(() => {
+      for (const s of [-1, 1]) for (const [vor, weg, oben, i] of [[0.55, 0.95, 2.5, 0], [0.85, 1.5, 3.4, 1]] as const) k.bei(lage(s * (b + weg * 0.72), 0, vor), () => laubballen(k, 1.5, 1.5, -0.3, oben, { farbe: HECKENGRUEN.tief[i]!, muster: 'stift', gross: 2, linie: 1.2 }, z, fein ? 8 : 6));
+      for (const [p, i] of [[-0.95, 1], [0, 0], [0.95, 2]] as const) k.bei(lage(p, 0, 0.62), () => laubballen(k, 1.7, 1.35, h - 0.02 - Math.abs(p) * 0.32, h + 1.5, { farbe: HECKENGRUEN.mitte[i]!, muster: 'stift', gross: 2, linie: 1.2 }, z, fein ? 8 : 6));
+    }));
     k.stueck(() => {
       for (const [i, r] of [[0, 0.24], [1, 0.16]] as const) k.schlauch(Array.from({ length: 9 }, (_, j): [number, number, number] => { const w = Math.PI * (j / 8), u = 1 + i * 0.12; return [Math.cos(w) * (b + 0.05) * u + (z() - 0.5) * 0.14, -0.55 + Math.sin(w) ** 0.8 * (h + 0.62) * u, -0.06 - i * 0.1 + (z() - 0.5) * 0.1]; }), (t) => r * (1.25 - Math.sin(t * Math.PI) * 0.35), fein ? 7 : 5, holz);
       for (const s of [-1, 1]) for (let i = 0; i < 3; i++) k.schlauch([[s * (b - 0.05), 0.5 + i * 0.5, -0.05], [s * (b + 0.4), 0.2 + i * 0.25, -0.25], [s * (b + 0.55 + i * 0.25), -0.1, -0.3 - i * 0.12]], (t) => 0.13 - t * 0.08, 5, holz);

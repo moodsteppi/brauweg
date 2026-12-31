@@ -14,6 +14,7 @@ import { WILDGARTEN } from '@brauweg/schuhkarton-kern/jagd/wildgarten';
 import type { Raum } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import type { Blick, Saeule } from '../../modelle/stil-haus';
+import { FENSTERLOCH } from './formen';
 
 /** So weit vor der Kamera eines Menschen steht die Figur höchstens. Eine Mauer dazwischen nimmt `freiblick.ts` weg, dann schaut man auch ohne Tür hinüber. */
 const FIGURWEIT = 6;
@@ -50,7 +51,9 @@ const SUEDLOECHER = [{ von: GARAGENTOR.von, bis: GARAGENTOR.bis, unten: 0, oben:
 export const ALLE_RAEUME = Object.keys(RAEUME) as Raum[];
 const AUSGAENGE = DURCHGAENGE.filter((d) => d.hinaus && d.art !== 'luke' && d.art !== 'grabung' && d.art !== 'toilette' && d.art !== 'flieger').map(({ a, art }) => kasten(a.x - 2, a.x + 2, art === 'oberlicht' ? 7 : 5, a.z - 2, a.z + 2)).concat(GARTENTUEREN.map((t) => (t.achse === 'x' ? kasten(t.bei - 1, t.bei + 1, 10, t.von, t.bis) : kasten(t.von, t.bis, 10, t.bei - 1, t.bei + 1))))
   // Durch das Fenster über der Bank sieht man auch hinaus.
-  .concat(kasten(INNEN.x0 - 1, INNEN.x0 + 1, BLUMENFENSTER.oben, BLUMENFENSTER.z - BLUMENFENSTER.breite / 2, BLUMENFENSTER.z + BLUMENFENSTER.breite / 2, BLUMENFENSTER.unten));
+  .concat(kasten(INNEN.x0 - 1, INNEN.x0 + 1, BLUMENFENSTER.oben, BLUMENFENSTER.z - BLUMENFENSTER.breite / 2, BLUMENFENSTER.z + BLUMENFENSTER.breite / 2, BLUMENFENSTER.unten))
+  // Und durch das gekippte im Bad in den Wildgarten.
+  .concat(kasten(FENSTERLOCH.x0, FENSTERLOCH.x1, FENSTERLOCH.oben, BAD.z1, BAD.z1 + 1, FENSTERLOCH.unten));
 
 /** Das Loch im Rolltor, im Bild. */
 const TORLOCH = kasten(LOCH.x - 1, LOCH.x + 1, LOCH.y + LOCH.hoch + 0.6 - GARAGENTIEFE, LOCH.z - LOCH.breit - 0.6, LOCH.z + LOCH.breit + 0.6, LOCH.y - LOCH.hoch - 0.6 - GARAGENTIEFE);

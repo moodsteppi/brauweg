@@ -13,7 +13,7 @@
 import { Group, Matrix4, type Bone } from 'three';
 
 import type { Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { imWildgarten, RIESENBAUM, WILDGARTEN } from '@brauweg/schuhkarton-kern/jagd/wildgarten';
+import { WILDGARTEN } from '@brauweg/schuhkarton-kern/jagd/wildgarten';
 import { MENSCH } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { Bastler, wuerfel, type Fertig, type Guete, type Stoffsatz } from '../../../modelle/stil-haus';
@@ -27,7 +27,9 @@ import { klemme } from './fluss';
 import { baueHauswand } from './hauswand';
 import { baueHecke } from './hecke';
 import { Laubnetz } from './laubwerk';
-import { FUESSE, gartenuniformen } from './stoff';
+import { Gartenleben } from './leben';
+import { baueLuft } from './luft';
+import { gartenuniformen } from './stoff';
 import { baueStreu } from './streu';
 import { baueUferzeug } from './uferzeug';
 import { baueWasser } from './wasser';
@@ -43,6 +45,8 @@ export interface Wildgartenmodell {
   schneise(offen: number): void;
   /** Ist im hohlen Baum der Harzboden da? Dann fehlt dort die Wiese, sonst sähe man nicht hinunter. */
   harzloch(offen: boolean): void;
+  /** Hat eben eine Ente geschnattert? Dann ihr Ort, einmal; für den Ton. */
+  schnattert(): Punkt3 | null;
   /** `tief`: wie weit die Wände für das Alien unten sind. Liefert, ob sich etwas zu sehen oder zu verbergen gibt. */
   aktualisieren(dt: number, tief: number): void;
   entsorgen(): void;
@@ -62,7 +66,9 @@ export function baueWildgarten(guete: Guete, satz: Stoffsatz, sanft: boolean): W
   const streu = baueStreu(z, fein);
   k.an(fest, () => { baueUferzeug(k, laub, streu, z, fein); bepflanze(k, laub, z, fein); });
 
+  const leben = new Gartenleben(k, z, fein, sanft), luft = baueLuft(u, guete);
   const boden = baueBoden(u, guete), wasser = baueWasser(u, guete), blaetter = laub.fertig(u), wechsel = new Blickwechsel(), ortsfest = [fest, hecke, schneise, wand, stamm, krone, schnitt];
+  let hier: readonly Wildfuss[] = [];
   let da = true, tiefer = 0, offen = 0, brennt = 0, damm = 0, neu = true;
   const teil = new Sichtgruppe((kamera) => {
     if (!wechsel.neu(kamera)) return da;
@@ -71,8 +77,8 @@ export function baueWildgarten(guete: Guete, satz: Stoffsatz, sanft: boolean): W
     return da;
   });
   gruppe.add(teil);
-  const netz: Fertig = k.fertig(teil.inhalt, guete, fein ? 0.6 : 0.9, satz, ortsfest);
-  teil.inhalt.add(boden.netz, blaetter.gruppe, wasser.netz);
+  const netz: Fertig = k.fertig(teil.inhalt, guete, fein ? 0.6 : 0.9, satz, ortsfest, leben.bereiche());
+  teil.inhalt.add(boden.netz, blaetter.gruppe, wasser.netz, luft.netz);
 
   const stelle = (): void => {
     const auf = 1 - tiefer * tiefer * (3 - 2 * tiefer), m = new Matrix4();
@@ -90,7 +96,7 @@ export function baueWildgarten(guete: Guete, satz: Stoffsatz, sanft: boolean): W
   return {
     gruppe,
     fuesse(liste, dt) {
-      const hier = liste.filter((f) => f.x > WILDGARTEN.x0 - 1 && f.x < WILDGARTEN.x1 + 1 && f.z > WILDGARTEN.z0 - 1 && f.y < 2.5);
+      hier = liste.filter((f) => f.x > WILDGARTEN.x0 - 1 && f.x < WILDGARTEN.x1 + 1 && f.z > WILDGARTEN.z0 - 1 && f.y < 2.5);
       u.uFuesse.value.forEach((v, i) => {
         const f = hier[i];
         if (!f) { v.set(v.x, v.y, 0, 0); return; }
@@ -101,12 +107,14 @@ export function baueWildgarten(guete: Guete, satz: Stoffsatz, sanft: boolean): W
     damm(o) { offen = klemme(o); },
     schneise(o) { if (o !== brennt) { brennt = klemme(o); neu = true; } },
     harzloch(offen) { u.uHarz.value = offen ? 1 : 0; },
+    schnattert() { const o = leben.schnattert; leben.schnattert = null; return o; },
     aktualisieren(dt, tief) {
       u.uUhr.value = (u.uUhr.value + dt) % 3600;
       if (damm !== offen) { damm = klemme(damm + (Math.sign(offen - damm) * dt) / DAMMZEIT, Math.min(damm, offen), Math.max(damm, offen)); u.uDamm.value = damm; }
+      // Gerechnet wird nur, solange jemand hinschaut.
+      if (da) leben.schritt(Math.min(dt, 0.1), hier, damm);
       if (tief !== tiefer || neu) { tiefer = tief; neu = false; stelle(); }
     },
-    entsorgen() { netz.entsorgen(); boden.entsorgen(); wasser.entsorgen(); blaetter.entsorgen(); feld.dispose(); },
+    entsorgen() { netz.entsorgen(); boden.entsorgen(); wasser.entsorgen(); blaetter.entsorgen(); luft.entsorgen(); feld.dispose(); },
   };
 }
-void FUESSE; void imWildgarten; void RIESENBAUM;

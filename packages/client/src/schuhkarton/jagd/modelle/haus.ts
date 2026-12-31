@@ -63,7 +63,7 @@ export interface Hausmodell extends Modell {
   /** Je Bild: Wer hier läuft, um den biegt sich das hohe Gras. */
   gras: (fuesse: readonly (Punkt3 & { tempo: number })[], dt: number) => void;
   /** Der Wildgarten hinter dem Bad (wildgarten/index.ts): Damm und Schneise stellt, wer den Stand aus den Regeln kennt. */
-  wildgarten: Pick<Wildgartenmodell, 'damm' | 'schneise' | 'harzloch'>;
+  wildgarten: Pick<Wildgartenmodell, 'damm' | 'schneise' | 'harzloch' | 'schnattert'>;
   /** Je Bild: ob eine Hand durch die Tür zur Garage will oder drüben ist. */
   garagentor: (auf: boolean) => void;
   /** Dasselbe für die Tür zum Bad. */

@@ -44,9 +44,10 @@ export const sichthoehe = (m: Moebel): number => (NIEDRIG.has(m.art) ? SCHNITT :
  * Schnittflächen, die nur das Alien sieht. `boden`: was flach liegt und deshalb keinen Schatten wirft.
  */
 export interface Abteil { k: Bastler; boden: Bone; fest: Bone; krone: Bone; wand: Bone; oben: Bone; loch: Bone }
-export type Ort = Raum | 'garten';
+export type Ort = Exclude<Raum, 'wildgarten'> | 'garten';
 export type Haus = Readonly<Record<Ort, Abteil>>;
-export const abteilBei = (h: Haus, x: number, z: number): Abteil => h[raumBei(x, z) ?? 'garten'];
+/** Der Wildgarten ist ein eigenes Modell. Was die Runde dort hinstellt (Kästchen, Ausgänge), hängt wie alles draußen am Garten. */
+export const abteilBei = (h: Haus, x: number, z: number): Abteil => { const raum = raumBei(x, z); return h[raum === null || raum === 'wildgarten' ? 'garten' : raum]; };
 
 export const LEISTE: Anstrich = { farbe: FARBE.creme, muster: 'stift' };
 export const HOLZ: Anstrich = { farbe: FARBE.holz, muster: 'dielen', linie: 1.1 };
@@ -72,6 +73,8 @@ export function gepolstert(k: Bastler, umriss: readonly P2[], stufen: readonly (
 export const SOCKELFUELLUNG = 0.14;
 /** So sieht aufgeschnittene Pappe aus. */
 export const SCHNITTKANTE: Anstrich = { muster: 'welle', linie: 1.1 };
+/** Das eckige Loch in der hinteren Wand vom Bad, in dem das schiefe Fenster sitzt (badezimmer.ts). */
+export const FENSTERLOCH = { x0: 9.9, x1: 16.5, unten: 7.7, oben: 11.25 } as const;
 /** Umriss einer Bodenfläche in der Zeichenebene von `amBoden`, die nach hinten zählt. */
 export const alsUmriss = (f: Kanten): P2[] => [[f.x0, -f.z1], [f.x1, -f.z1], [f.x1, -f.z0], [f.x0, -f.z0]];
 /** Ein verlaufener Fleck um seine Mitte. Er bleibt innerhalb der Ellipse aus dem Kern: Wo keine Farbe liegt, darf keine kleben bleiben, und umgekehrt nur knapp. */

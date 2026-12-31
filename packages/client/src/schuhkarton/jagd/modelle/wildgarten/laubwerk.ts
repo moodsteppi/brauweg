@@ -98,7 +98,7 @@ void schneide() {
   if (f < 1.5) { float d = blattform(p); if (d < 0.0) discard; tinteRand = smoothstep(max(0.1, 1.5 * px), 0.0, d); tinteAder = smoothstep(0.05 + px, 0.02, abs(p.x)) * step(p.y, 0.86) + 0.6 * smoothstep(0.12, 0.05, abs(fract(p.y * 4.5 - abs(p.x) * 0.9) - 0.5)); return; }
   if (f < 2.5) {
     // Der Wedel: links und rechts der Rippe schmale Fiedern, zur Spitze hin kürzer.
-    float n = 11.0, l = p.y * n + abs(p.x) * 0.55, z = fract(l) - 0.5, lang = 1.05 * smoothstep(0.0, 0.16, p.y) * (1.0 - 0.94 * p.y * p.y), breit = 0.44 * (1.0 - 0.75 * abs(p.x) / max(lang, 0.01));
+    float n = 17.0, l = p.y * n + abs(p.x) * 0.55, z = fract(l) - 0.5, lang = 1.05 * smoothstep(0.0, 0.16, p.y) * (1.0 - 0.94 * p.y * p.y), breit = 0.44 * (1.0 - 0.75 * abs(p.x) / max(lang, 0.01));
     float fieder = min(breit - abs(z), (lang - abs(p.x)) * 1.4), rippe = 0.055 - abs(p.x), d = max(fieder, rippe * 5.0); if (d < 0.0) discard;
     float pz = max(px, fwidth(l)); tinteRand = smoothstep(max(0.1, 1.2 * pz), 0.0, d) * smoothstep(0.6, 0.25, pz); tinteAder = smoothstep(0.07, 0.03, abs(p.x)); innen = step(0.0, p.x); return;
   }

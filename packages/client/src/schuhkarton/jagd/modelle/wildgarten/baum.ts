@@ -108,8 +108,13 @@ function ast(k: Bastler, laub: Laubnetz, z: Zufall, fein: boolean): void {
   const { von, bis, b } = EICHHORNAST, dx = bis.x - von.x, dz = bis.z - von.z, l = Math.hypot(dx, dz), dreh = Math.atan2(dx, dz);
   k.bei(lage(von.x, von.y, von.z, dreh), () => k.stueck(() => {
     const schnitt = (s: number, g: number, y = 0, seit = 0): P3[] => [[0.42, 0], [0.5, -0.12], [0.46, -0.42], [0.26, -0.66], [0, -0.74], [-0.26, -0.66], [-0.46, -0.42], [-0.5, -0.12], [-0.42, 0]].map(([p, q]): P3 => [p! * b * g + seit, q! * b * 0.8 * g + y, s]);
-    k.haut([schnitt(-1.6, 1.35, 0), schnitt(-0.4, 1.18, 0), schnitt(l * 0.4, 1.03, 0), schnitt(l, 0.94, 0), schnitt(l + 1.4, 0.55, 0.12, 0.25), schnitt(l + 3.2, 0.24, 0.6, 0.9), schnitt(l + 4.4, 0.01, 1.05, 1.3)], { ...RINDE, quer: false }, 0.4);
+    k.haut([schnitt(-1.6, 1.35, 0), schnitt(-0.4, 1.18, 0), schnitt(l * 0.4, 1.03, 0), schnitt(l, 0.94, 0), schnitt(l + 0.5, 0.8, -0.04, 0.05), schnitt(l + 0.5, 0.01, -0.3, 0.05)], { ...RINDE, quer: false }, 0.4);
     k.bei(amBoden(0, 0.015, 0), () => k.blatt([[-0.42, 0.7], [-0.52, -l * 0.1], [-0.36, -l * 0.2], [-0.5, -l * 0.33], [-0.3, -l * 0.45], [-0.46, -l * 0.6], [-0.2, -l * 0.78], [-0.34, -l * 0.9], [-0.1, -l - 0.3], [0.2, -l * 0.95], [0.42, -l * 0.8], [0.26, -l * 0.66], [0.5, -l * 0.5], [0.34, -l * 0.36], [0.52, -l * 0.2], [0.5, 0.7]], { farbe: '#93b158', muster: 'stift', gross: 0.7, linie: 0 }));
+  }));
+  // Was höher ragt als der Weg, ist ein Gegenstand für sich: Sonst würde der ganze Ast durchscheinend, sobald jemand darauf steht.
+  k.bei(lage(von.x, von.y, von.z, dreh), () => k.stueck(() => {
+    const dick = (s: number, g: number, y: number, seit: number): P3[] => Array.from({ length: 7 }, (_, j): P3 => { const w = -(j / 7) * 2 * Math.PI; return [seit + Math.cos(w) * g, y + Math.sin(w) * g, s]; });
+    k.haut([dick(l + 0.35, 0.44, -0.5, 0.05), dick(l + 1.6, 0.36, -0.2, 0.25), dick(l + 3.2, 0.2, 0.4, 0.9), dick(l + 4.4, 0.02, 0.95, 1.3)], { ...RINDE, quer: false }, 0.2);
     for (const [s, seite] of [[l * 0.55, -1], [l + 0.9, 1], [l + 2.2, -1]] as const) k.schlauch([[seite * 0.4, -0.35, s], [seite * 1.4, 0.15, s + 0.7], [seite * 2.2, 0.75, s + 1.1]], (t) => 0.2 - 0.15 * t, 6, RINDE);
   }));
   // Blätter an den Zweigen, nur vorn und an den Seiten: Der Weg bleibt frei.
