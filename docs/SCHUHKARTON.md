@@ -897,6 +897,7 @@ packages/client/src/schuhkarton
   jagd/modelle/flucht/, jagd/filmweg.ts, jagd/abspann.ts   die Fluchtfilme: Ablauf und Requisiten, weiche Wege für Kamera und Figuren, wann danach das Ergebnis kommt
   jagd/ebene.ts                   oben, Tunnel oder Rohr, und auf welcher Höhe man jemanden dafür zeichnet; um wie viel die Garage tiefer liegt
   jagd/modelle/garage.ts          Wände, Boden und Schmuck der Garage; garagenmoebel.ts, raumschiff.ts, antriebsspule.ts (die Rutsche), garagentuer.ts (Tür, Podest, Treppe) und eckspinnen.ts gehören dazu
+  jagd/modelle/gummimaennchen.ts zwei Kletterer aus Gummi an der Wand über dem Sofa: Sie kleben, purzeln ab und zu ein Stück hinunter und robben zurück. Reine Zier, nur Menschen sehen sie
   jagd/modelle/garagenwege.ts     was sich an ihren Zugängen rührt: Bretter, Klappe der Rutsche, Luke, Tür; garagenleben.ts bewegt, was sonst noch lebt
   jagd/modelle/garagendach.ts     das Dach mit Klappen, Zylindern und Pult, und der Hauch davon für das Alien
   jagd/modelle/krachzeug.ts       Krachmacher

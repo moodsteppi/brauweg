@@ -12,6 +12,7 @@ import type { Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { amBoden, FARBE, FLECK, klemme, lage, mische, type Anstrich, type Bastler, type P2, type Saeule } from '../../modelle/stil-haus';
 import { baueSpule, Spulenleben } from './antriebsspule';
 import { Eckspinnen } from './eckspinnen';
+import { Gummimaennchen } from './gummimaennchen';
 import { alsUmriss, HOLZ, kasten, kreis, SCHNITT, SCHNITTKANTE, SOCKELFUELLUNG, type Haus, type Zufall } from './formen';
 import { BLITZ, GLASREGAL, GEWITTER, ROBOTER, STRUDEL, WESEN } from './garagenmoebel';
 import { BRETTERLOCH, RUTSCHKLAPPE } from './garagenwege';
@@ -231,6 +232,7 @@ export class Garagenleben {
   private readonly blitz: Bone;
   private readonly spule: Spulenleben;
   private readonly spinnen: Eckspinnen;
+  private readonly gummi: Gummimaennchen;
   private readonly toast: Bone;
   private readonly lampe: Bone;
   private uhr = 0;
@@ -260,6 +262,7 @@ export class Garagenleben {
     k.an(this.blitz, () => k.bei(lage(g.x, 0, g.z), () => { for (const d of GEWITTER.blitze) k.bei(lage(0, 0, 0, d), () => k.bei(lage(0, 0, GEWITTER.r + 0.1), () => { k.blatt(BLITZ, { farbe: '#fffbe0', linie: 1.4, licht: [1, 1] }); k.bei(lage(0, 1.5, 0.01), () => k.fleck(FLECK.schein, 1.7, 1.7, '#ffe9a8', 0.55, 0.9)); })); }));
     this.spule = new Spulenleben(h, sanft);
     this.spinnen = new Eckspinnen(h, sanft);
+    this.gummi = new Gummimaennchen(h, sanft);
     const t = moebel('roboter');
     this.toast = k.gelenk('toast');
     k.an(this.toast, () => k.bei(lage(t.x, 0, t.z), () => { for (const s of [-1, 1]) k.bei(lage(s * 0.06, 0, s * 0.42 - 0.07), () => k.bei(lage(0, 0, 0.14), () => { const p: P2[] = [[-0.72, -1], [0.72, -1], [0.72, 0.02], [0.86, 0.2], [0.7, 0.44], [-0.7, 0.44], [-0.86, 0.2], [-0.72, 0.02]]; k.platte(p, 0.2, papp('#e3b36a', 1.3), papp('#e3b36a', 1.3), papp('#a8713a', 1.1)); if (s > 0) { k.zug([[-0.3, 0.12], [-0.22, 0.2], [-0.14, 0.12]], '#8a5a2c', 6, 0.01); k.zug([[0.14, 0.12], [0.22, 0.2], [0.3, 0.12]], '#8a5a2c', 6, 0.01); k.bogen(0, 0, 0.2, '#8a5a2c', 6, 3.5, 5.9, 6); } })); }));
@@ -281,10 +284,11 @@ export class Garagenleben {
     yield [this.blitz, { x: g.x, z: g.z, weit: 2, oben: 4 }];
     yield* this.spule.bereiche();
     yield* this.spinnen.bereiche();
+    yield* this.gummi.bereiche();
     yield [this.toast, { x: this.roboterort.x, z: this.roboterort.z, weit: 1.6, oben: 4.6 }];
     yield [this.lampe, { x: this.roboterort.x, z: this.roboterort.z, weit: 2.4, oben: 4 }];
   }
-  verborgen(tief: number): Iterable<Bone> { return this.spinnen.verborgen(tief); }
+  *verborgen(tief: number): Generator<Bone> { yield* this.spinnen.verborgen(tief); yield* this.gummi.verborgen(tief); }
   /** Wo jemand steht; die Augen in den Gläsern und die Spinnen in den Ecken schauen hin. */
   schaue(fuesse: readonly Punkt3[]): void { this.fuesse = fuesse; }
   /** `hoch`: wie weit das, was nur Menschen sehen, aufgeklappt ist. Liefert, ob die Liste des Verborgenen neu muss. */
@@ -293,6 +297,7 @@ export class Garagenleben {
     const war = this.hoch > 0;
     this.stelle(hoch);
     this.spinnen.stelle(this.uhr, dt, hoch, this.fuesse);
+    this.gummi.stelle(this.uhr, hoch);
     return war !== hoch > 0;
   }
   private hoch = 1;

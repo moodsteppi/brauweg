@@ -309,6 +309,8 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
     const dabei = m.vorhaben?.art === 'terrarium' && amWerk(ich.zustand);
     m.terrariumAb ??= k.zeit + inSpanne(VORHABEN.terrarium, m.eigen()) / reizt(m.wesen) / 2;
     if (!dabei && (!s.terrarium.bereit || s.terrarium.besetzt || k.zeit < m.terrariumAb || !aliensIn(s).some((a) => a.pflicht === null))) return null;
+    // Kann er schon hinaus, hält er sich damit nicht mehr auf.
+    if (!dabei && alleSchluessel(s.schluessel) && AUSGAENGE.some((d) => bereit(b, d.nr))) return null;
     const { x, y, z } = TERRARIUMPLATZ, knoten = knotenBei(netz(), { x, y, z }, 1);
     if (knoten < 0 || (!dabei && karte.dauer[knoten]! >= VORHABEN.terrariumWeit * jeNeugier(m, WESEN.umweg))) return null;
     const kasten = dabei || alleSchluessel(s.schluessel) ? null : schluessel(b, karte);

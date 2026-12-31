@@ -1,5 +1,6 @@
 import { AUSGAENGE, BAD, BOEDEN, GARAGE, DINGE, WERKZEUG_FUER, FEST, GRUND, KARTON, INNEN, STATIONEN, TIEFE, dingFlaeche, drinnen, festmacher, flaecheUnter, istFrei, obersteFlaeche, unterkante } from '../src/jagd/arena.js';
 import { BADLOECHER } from '../src/jagd/badezimmer.js';
+import { BECKEN, imBecken } from '../src/jagd/badmoebel.js';
 import { UMRISS } from '../src/jagd/grund.js';
 import { menschSchritt, neueLauffigur, type Vorfall } from '../src/jagd/bewegung.js';
 import { Runde } from '../src/jagd/runde.js';
@@ -13,6 +14,7 @@ import { ROHREBENE, imRohr, passtInsRohr } from '../src/jagd/rohre.js';
 import { imTunnel, untenDrin } from '../src/jagd/tunnel.js';
 import type { AusgangArt, Ausgangfarbe, DingStand, Eingabe, Ereignis, Flaeche, KnackArt, Knackaufgabe, KnackSicht, KnackZug, Lauffigur, Mensch, Menschenzahl, Punkt, Punkt3, Rechteck, SitzVorgabe, Pannenart } from '../src/jagd/typen.js';
 import { zappellaengen } from '../src/jagd/tun.js';
+import { pegelBei, schwimmhoehe } from '../src/jagd/wanne.js';
 import { menschAnSitz } from '../src/jagd/welt.js';
 import { ALIEN, DT, KNACKFELD, MENSCH, TRAGEN } from '../src/jagd/werte.js';
 import { zufallAus } from '../src/zufall.js';
@@ -157,7 +159,9 @@ export function fehlerhaft(f: Lauffigur, zusatz: readonly Flaeche[] = [], fest: 
   // Ins Bad geht es durch zwei Löcher in der Mauer, ganz ohne Durchgang. Wer um ihre Ecke biegt, ist ihr näher als eine Armlänge; dass er nicht darin steckt, prüft unten `fest`.
   const imLoch = f.z > GRUND.z1 - 1 && f.z < BAD.z0 + 1 && BADLOECHER.some((l) => f.x > l.von && f.x < l.bis);
   if (!imLoch && [GRUND, GARAGE, BAD].every((g) => f.x < g.x0 + r || f.x > g.x1 - r || f.z < g.z0 + r || f.z > g.z1 - r)) return `außerhalb: ${f.x} ${f.z}`;
-  if (f.amBoden) {
+  // In der Wanne trägt ihn das Wasser. Wer vom Rand hineinfällt, taucht erst unter und steigt dann auf, also gilt alles zwischen Grund und Wasserspiegel.
+  if (f.schwimmt) { if (!imBecken(f.x, f.z) || f.y < BECKEN.grund - 1e-6 || f.y > schwimmhoehe(pegelBei(1)) + 1e-6) return `schwimmt neben dem Wasser: ${f.x} ${f.y} ${f.z}`; }
+  else if (f.amBoden) {
     const boden = flaecheUnter(f.x, f.z, f.y + 1e-3, fest);
     if (!boden || Math.abs(boden.y - f.y) > 1e-3) return `steht auf nichts: ${f.x} ${f.y} ${f.z}`;
   }

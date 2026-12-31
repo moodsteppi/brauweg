@@ -393,7 +393,8 @@ function schmuck(h: Haus): void {
   bild('wohnzimmer', w.x0, 43.3, R, 4.2, 4.2, 'wirDrei', FARBE.holzTief);
   bild('wohnzimmer', 11.8, w.z1, Math.PI, 5, 3.4, 'heftseite', FARBE.pflaume, 6.4);
   bild('wohnzimmer', 26.5, w.z1, Math.PI, 3.6, 3.6, 'herz', FARBE.senf, 6);
-  bild('wohnzimmer', 12, w.z0, 0, 4.4, 3.4, 'wirDrei', FARBE.terrakotta, 7);
+  // Rechts davon bleibt die Wand frei: Dort purzeln die Gummimännchen (gummimaennchen.ts).
+  bild('wohnzimmer', 10.4, w.z0, 0, 4.4, 3.4, 'wirDrei', FARBE.terrakotta, 7);
   bild('kueche', 44, q.z1, Math.PI, 3.4, 3.4, 'herz', FARBE.blaugrau);
   bild('kueche', 64.4, q.z1, Math.PI, 4.6, 3.8, 'heftseite', FARBE.terrakotta, 5.4);
   bild('schlafzimmer', s.x0, 10.6, R, 3.2, 3.2, 'herz', FARBE.creme, 4);

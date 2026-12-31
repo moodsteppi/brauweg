@@ -39,7 +39,7 @@ describe('Wechsel der Güte', () => {
     for (let i = 1; i <= 5; i++) { vi.advanceTimersToNextTimer(); expect(schritt).toHaveBeenCalledTimes(i); }
     vi.runAllTimers();
     // Haus, Tunnel, Rohre, Tropfstadt, Dinge, Flitzer, Spuren, zwei Aliens, Kreatur, Wirkung, die Kulissen der Fluchtfilme und jede Figur.
-    expect(schritt).toHaveBeenCalledTimes(12 + SKINS.length);
+    expect(schritt).toHaveBeenCalledTimes(13 + SKINS.length);
     expect(alles).not.toHaveBeenCalled();
     ab();
   });
