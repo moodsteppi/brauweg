@@ -568,11 +568,13 @@ export class Freiblick {
       const ecken = mitFreiecke(s.vertexShader), stueck = ecken !== s.vertexShader;
       s.vertexShader = ecken;
       s.fragmentShader = mitFreiblick(s.fragmentShader, stueck);
+      // Boden und Farbtropfen gehören nicht zum Alien: Sie werden nie durchscheinend und sparen sich die Rechnung.
+      if (m.userData.bleibtFest) s.fragmentShader = s.fragmentShader.replace(DURCH_HAUT, '');
       // Wasser ist selbst durchsichtig: Um einen Schwimmer herum fehlte es sonst.
       if (m.name === 'badwasser' || m.name === 'flusswasser') s.fragmentShader = s.fragmentShader.replace('  if (uFreiFigur.w <= 0.0) return;\n', '  return;\n');
     };
     // Ohne eigenen Schlüssel nähme three das Programm desselben Stoffs aus einer Szene ohne Freiblick.
-    m.customProgramCacheKey = () => `${schluessel.call(m)}|frei`;
+    m.customProgramCacheKey = () => `${schluessel.call(m)}|frei${m.userData.bleibtFest ? '|fest' : ''}`;
     m.needsUpdate = true;
   }
 

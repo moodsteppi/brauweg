@@ -53,6 +53,9 @@ describe('Höhen im Bild', () => {
     expect(bildhoehe({ x: 51.6, y: ROHREBENE, z: INNEN.z1 + 0.3 })).toBe(0);
     expect(bildhoehe({ x: 51.6, y: ROHREBENE, z: GARAGE.z0 })).toBeCloseTo(-GARAGENTIEFE);
   });
+  it('im Gang zwischen Bad und Garage springt man so hoch wie überall, auch wo die Rampe schon tief liegt', () => {
+    for (const x of [32.5, 34, 35.3]) for (const y of [0.4, 1.2, 2.5]) expect(bildhoehe({ x, y, z: 56 }) - bildhoehe({ x, y: 0, z: 56 })).toBeCloseTo(y);
+  });
   it('nach Tropfstadt geht es eben hinein, und das Pflaster liegt eine Stufe darunter', () => {
     const tor = stadtOrt(0, TORHOEHE, 0.5), markt = stadtOrt(10.9, 0.3, 3);
     expect(Math.hypot(tor.x - STADTEINGANG.x, tor.z - STADTEINGANG.z)).toBeCloseTo(0.5);
