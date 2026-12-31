@@ -44,6 +44,7 @@ import type { Spiegelglas } from './spiegel';
 import { baueTischglas } from './tischglas';
 import { zimmerspuren } from './wandspuren';
 import { Umgebung } from './umgebung';
+import { baueWildgarten, type Wildgartenmodell } from './wildgarten';
 import { baueZimmer, LOCHSTAUCHUNG } from './zimmer';
 
 export { SCHNITT } from './formen';
@@ -61,6 +62,8 @@ export interface Hausmodell extends Modell {
   gartentueren: (auf: readonly boolean[]) => void;
   /** Je Bild: Wer hier läuft, um den biegt sich das hohe Gras. */
   gras: (fuesse: readonly (Punkt3 & { tempo: number })[], dt: number) => void;
+  /** Der Wildgarten hinter dem Bad (wildgarten/index.ts): Damm und Schneise stellt, wer den Stand aus den Regeln kennt. */
+  wildgarten: Pick<Wildgartenmodell, 'damm' | 'schneise' | 'harzloch'>;
   /** Je Bild: ob eine Hand durch die Tür zur Garage will oder drüben ist. */
   garagentor: (auf: boolean) => void;
   /** Dasselbe für die Tür zum Bad. */
@@ -177,6 +180,8 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
   const weltnetz = welt.fertig(weltteil.inhalt, guete, fein ? 0.6 : 0.9, satz, [], umgebung.bereiche());
   // Die Sonne reicht mit ihren Schatten nur bis zum Zaun; dahinter kosteten sie, ohne dass man einen sähe.
   weltteil.traverse((o) => { o.castShadow = false; });
+  const wildgarten = baueWildgarten(guete, satz, sanft);
+  gruppe.add(wildgarten.gruppe);
   const gras = baueGras(guete, sanft);
   const dellen = baueDellen(fein);
   gruppe.add(risse.netz, gras.netz, dellen.gruppe);
@@ -240,7 +245,8 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
     krater(liste, jetzt) { risse.stelle(liste, jetzt); },
     dellen: dellen.stelle,
     gartentueren(auf) { tueren.setze(auf); },
-    gras(fuesse, dt) { gras.stelle(fuesse, dt); },
+    gras(fuesse, dt) { gras.stelle(fuesse, dt); wildgarten.fuesse(fuesse, dt); },
+    wildgarten,
     garagentor(auf) { garage.setzeTor(auf); },
     badtuer(auf) { bad.setzeTuer(auf); },
     wanne(stand, zeit, leute) { bad.setzeWanne(stand, zeit, leute); },
@@ -267,9 +273,10 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
       const wegeNeu = wege.aktualisieren(dt), tuerenNeu = tueren.aktualisieren(dt, tief), garageNeu = garage.aktualisieren(dt, tief), lebenNeu = leben.aktualisieren(dt, klemme((0.9 - tief) / 0.6)), badNeu = bad.aktualisieren(dt, tief), dachNeu = dach.aktualisieren(dt, tief, rolle !== 'alien'), kaestenNeu = kaesten.aktualisieren(dt), krachNeu = krach.aktualisieren(dt), sabotagenNeu = sabotagen.aktualisieren(dt, klemme((0.9 - tief) / 0.6)), eckeNeu = ecke.aktualisieren(dt, tief), schiffNeu = schiff.aktualisieren(dt, klemme((0.9 - tief) / 0.6)), glasNeu = glaeser.aktualisieren(dt), fensterNeu = fenster.aktualisieren(dt), postNeu = post.aktualisieren(dt, tief);
       klappern.aktualisieren(dt);
       if (umgebung.aktualisieren(dt, tief)) sortiereWelt();
+      wildgarten.aktualisieren(dt, tief);
       if (gehoben === 0 && tief !== ziel) { tief = klemme(tief + (Math.sign(ziel - tief) * dt) / SENKZEIT); stelleWaende(); }
       if (wegeNeu || tuerenNeu || garageNeu || lebenNeu || badNeu || dachNeu || kaestenNeu || krachNeu || sabotagenNeu || eckeNeu || schiffNeu || glasNeu || fensterNeu || postNeu || !sortiert) sortiere();
     },
-    entsorgen() { for (const f of fertig) f.entsorgen(); weltnetz.entsorgen(); satz.entsorgen(); risse.entsorgen(); dellen.entsorgen(); gras.entsorgen(); platten.entsorgen(); bad.entsorgen(); dach.entsorgen(); sabotagen.entsorgen(); glaeser.entsorgen(); },
+    entsorgen() { for (const f of fertig) f.entsorgen(); weltnetz.entsorgen(); wildgarten.entsorgen(); satz.entsorgen(); risse.entsorgen(); dellen.entsorgen(); gras.entsorgen(); platten.entsorgen(); bad.entsorgen(); dach.entsorgen(); sabotagen.entsorgen(); glaeser.entsorgen(); },
   };
 }

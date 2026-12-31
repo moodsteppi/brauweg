@@ -12,6 +12,7 @@ import { Matrix4, Vector3 } from 'three';
 import { GARAGE, GARTENTORE, GELAENDE, tormitte } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { MAUER } from '@brauweg/schuhkarton-kern/jagd/arena';
 import type { Punkt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { WILDGARTEN, WILDHECKE } from '@brauweg/schuhkarton-kern/jagd/wildgarten';
 
 import { amBoden, FARBE, FLECK, klemme, lage, wuerfel, type Anstrich, type Bastler, type P2, type Saeule } from '../../modelle/stil-haus';
 import { HOLZ, kasten, kreis, type Zufall } from './formen';
@@ -27,7 +28,9 @@ const HANG = ['#93bd78', '#86b373', '#7dab74', '#7aa67e', '#86ab91', '#97b5a6'] 
 
 // ---------------------------------------------------------------- Der Boden
 
-const MITTE = { x: (GELAENDE.x0 + GELAENDE.x1) / 2, z: (GELAENDE.z0 + GELAENDE.z1) / 2 }, HALB = { x: (GELAENDE.x1 - GELAENDE.x0) / 2, z: (GELAENDE.z1 - GELAENDE.z0) / 2 };
+/** Alles, was innerhalb liegt: Haus und Garten bis zum Zaun, und im Süden der Wildgarten samt seiner Hecke. Erst dahinter fangen Wald und Hügel an. */
+const INNERHALB = { x0: GELAENDE.x0, x1: GELAENDE.x1, z0: GELAENDE.z0, z1: Math.max(GELAENDE.z1, WILDGARTEN.z1 + WILDHECKE.dick + 1) } as const;
+const MITTE = { x: (INNERHALB.x0 + INNERHALB.x1) / 2, z: (INNERHALB.z0 + INNERHALB.z1) / 2 }, HALB = { x: (INNERHALB.x1 - INNERHALB.x0) / 2, z: (INNERHALB.z1 - INNERHALB.z0) / 2 };
 /** Der Boden steigt in Ringen um den Zaun an; das sind ihre Abstände von ihm. Innerhalb des ersten ist die Wiese des Gartens. */
 const RINGE = [24, 37, 51, 68, 88, 112, 142] as const, ECKEN = 64, BODEN = -0.04;
 /** Die Straße kommt aus dem Wald, läuft am Haus vorbei und verschwindet hinter dem nächsten Hügel. */
@@ -519,6 +522,11 @@ export class Umgebung {
       else if (art === 7) { if (d > 3.4) auf(x, zz, () => farn(p, 1.2 + z() * 0.6)); }
       else if (art === 8) { if (d > 7) auf(x, zz, () => (z() < 0.5 ? stumpf(p, 0.6 + z() * 0.5, 0.7 + z() * 0.5) : stamm(p, 3 + z() * 3, 0.42 + z() * 0.25))); }
       else auf(x, zz, () => pilz(p, 0.7 + z() * 0.6, i % 4 ? FARBE.terrakotta : FARBE.senf));
+    }
+    // Neben dem Wildgarten, vor der Garage, liegt noch ein Stück Wiese: Das gehört zu keinem der beiden, und man sieht es nur von oben.
+    for (let i = 0; i < (fein ? 44 : 20); i++) {
+      const x = WILDGARTEN.x1 + 4 + z() * (GELAENDE.x1 - WILDGARTEN.x1), zz = GARAGE.z1 + 3 + z() * (INNERHALB.z1 - GARAGE.z1 - 2);
+      if (i % 5 === 0) auf(x, zz, () => busch(p, 0.9 + z() * 0.8, i % 2 ? BLUETEN[i % 4]! : null)); else if (i % 5 === 1) auf(x, zz, () => farn(p, 1.2)); else auf(x, zz, () => halme(p, 1 + z() * 0.5, i % 3 ? BLUETEN[i % 5]! : null));
     }
   }
 
