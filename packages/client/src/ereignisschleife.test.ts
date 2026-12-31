@@ -11,6 +11,32 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 const echtesSetImmediate = globalThis.setImmediate;
+const echtesSetTimeout = globalThis.setTimeout;
+
+/*
+ * Muss der ERSTE Block der Datei bleiben. Die erste Prüfung läuft, während der
+ * Worker gerade eine Nachricht liest; ein einzelnes `setImmediate` kommt dann
+ * noch im selben Umlauf dran, ohne dass er weitere Antworten liest. So zählten
+ * am 31.12.2026 die ersten beiden Prüfungen von `szene.test.ts` zusammen
+ * (37 + 25 s) und rissen die 60 s. Ein abgelaufener Timer kommt erst im
+ * nächsten vollen Umlauf und zeigt deshalb, ob es einen gab.
+ */
+describe('Ereignisschleife nach der ersten Prüfung einer Datei', () => {
+  let umlauf = false;
+
+  it('meldet einen Timer an und rechnet über seinen Ablauf hinweg', () => {
+    echtesSetTimeout(() => {
+      umlauf = true;
+    }, 0);
+    const bis = performance.now() + 20;
+    while (performance.now() < bis);
+    expect(umlauf).toBe(false);
+  });
+
+  it('findet ihn in der zweiten Prüfung erledigt', () => {
+    expect(umlauf).toBe(true);
+  });
+});
 
 describe('Ereignisschleife zwischen synchronen Tests', () => {
   let durchgelaufen = false;
