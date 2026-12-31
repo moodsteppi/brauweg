@@ -133,13 +133,12 @@ export class Blickfeld implements Blick {
   }
   raum(r: Raum): boolean {
     if (this.stadt) return this.loch && r === 'badezimmer';
+    if (r === 'wildgarten') return this.wildgarten();
     const dort = RAEUME[r];
     if (this.hier === r) return true;
     const gang = this.blick.intersectsBox(GANG);
     if (!this.blick.intersectsBox(dort.kasten) && !(gang && r === 'badezimmer')) return false;
     if (this.hier === null) return true;
-    // Aus den Zimmern sieht man ihn nur, wo sich die Außenwand auflöst, und aus dem Bad durch das Kippfenster.
-    if (r === 'wildgarten') return this.wandWeg || this.hier === 'badezimmer';
     // Durch den Gang sieht man vom Bad in die Garage und von beiden, wenn auch die Tür zum Haus im Bild ist, bis dort hinein.
     if (gang && ANBAU[this.hier] && ANBAU[r]) return true;
     if (gang && (ANBAU[this.hier] || ANBAU[r])) { const durchGarage = (ANBAU[this.hier] ? this.hier : r) === 'badezimmer'; if (SUEDLOECHER.some((d) => d.von > GARAGE.x0 === durchGarage && this.blick.intersectsBox(d.kasten))) return true; }

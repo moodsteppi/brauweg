@@ -44,10 +44,9 @@ export const sichthoehe = (m: Moebel): number => (NIEDRIG.has(m.art) ? SCHNITT :
  * Schnittflächen, die nur das Alien sieht. `boden`: was flach liegt und deshalb keinen Schatten wirft.
  */
 export interface Abteil { k: Bastler; boden: Bone; fest: Bone; krone: Bone; wand: Bone; oben: Bone; loch: Bone }
-export type Ort = Exclude<Raum, 'wildgarten'> | 'garten';
+export type Ort = Raum | 'garten';
 export type Haus = Readonly<Record<Ort, Abteil>>;
-/** Der Wildgarten ist ein eigenes Modell. Was die Runde dort hinstellt (Kästchen, Ausgänge), hängt wie alles draußen am Garten. */
-export const abteilBei = (h: Haus, x: number, z: number): Abteil => { const raum = raumBei(x, z); return h[raum === null || raum === 'wildgarten' ? 'garten' : raum]; };
+export const abteilBei = (h: Haus, x: number, z: number): Abteil => h[raumBei(x, z) ?? 'garten'];
 
 export const LEISTE: Anstrich = { farbe: FARBE.creme, muster: 'stift' };
 export const HOLZ: Anstrich = { farbe: FARBE.holz, muster: 'dielen', linie: 1.1 };

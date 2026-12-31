@@ -24,7 +24,7 @@ import { TRUEMMERHOEHE } from './truemmer';
 import { WIESENRAND } from './umgebung';
 
 /** Was gezeichnet wird; das Dach der Garage gibt es nur in der Sicht der Menschen. */
-const EIGENE: ReadonlySet<string> = new Set(['umgebung', 'wildgarten']);
+const EIGENE: ReadonlySet<string> = new Set(['umgebung', 'wildwelt']);
 const gezeichnet = (h: Hausmodell): Mesh[] => { const l: Mesh[] = []; for (const kind of h.gruppe.children) if (!EIGENE.has(kind.name) && h.gruppe.visible) kind.traverseVisible((o) => { if ((o as Mesh).isMesh && !(o instanceof InstancedMesh)) l.push(o as Mesh); }); return l; };
 /** Auch, was gerade nicht gezeichnet wird. Ohne das, was hinter dem Zaun steht, ohne den Wildgarten und ohne das Ziegeldach darüber: Sie haben eigene Proben (umgebung.test.ts, wildgarten/wildgarten.test.ts, ziegeldach.test.ts). */
 const netze = (h: Hausmodell | Dingmodell): Mesh[] => { const l: Mesh[] = []; for (const kind of h.gruppe.children) if (!EIGENE.has(kind.name) && kind.name !== 'ziegeldach') kind.traverse((o) => { if ((o as Mesh).isMesh && !(o instanceof InstancedMesh)) l.push(o as Mesh); }); return l; };
@@ -76,11 +76,12 @@ describe('Das Haus', () => {
   // Unter dem Bett liegt ein Labyrinth. Das Alien sieht durch das Bett hindurch, also zählt es auch bei ihm.
   // Der Weg durch die Luft (Rolltor, Käfig mit Kanone, Rohr, Bretter, Flugzeug) macht davon rund 16.000 aus, beim Alien 12.000. Die kleine Welt im Terrarium noch einmal 25.000 bis 43.000.
   // Die Schüsse, mit denen das Alien Ausgänge verschließt, machen bei den Menschen 15.000 aus: Dort sieht man auch, was hoch oben klebt.
+  // Das gekippte Fenster im Bad samt dem Weg hinauf und die Kästchen im Wildgarten sind gut 2000 davon.
   // Die Liane an der Wanne mit ihren sechs Blättern kostet gut 8000: Jedes biegt sich, und man steht mit der Nase davor.
   // Die Wände der Garage sind aus Steinen gebaut statt gemalt: 20.000 für die Menschen, bei wenig Güte 10.000; das Alien sieht nur ihren Fuß. Dazu die gesprühte Spinne, Strich für Strich, 5000 und 2000. Gezeichnet wird davon, was man gerade sieht.
   // Die Autostrecke im Vorgarten kostet gut 6000, das meiste davon Kiesel, Äste und die Schranke; dafür sind die Kiesel nur fünfeckig.
   // Der Gang zwischen Bad und Garage mit Bögen, Decke, Dach und Wäscheleine kostet die Menschen rund 4000.
-  it.each([['hoch', 'mensch', 447_500], ['hoch', 'alien', 342_500], ['niedrig', 'mensch', 365_500], ['niedrig', 'alien', 274_000]] as const)('kostet bei Güte %s in der Sicht %s je Zimmer drei Zeichenaufrufe und im Ganzen weniger als %i Dreiecke', (guete, rolle, grenze) => {
+  it.each([['hoch', 'mensch', 452_000], ['hoch', 'alien', 346_000], ['niedrig', 'mensch', 369_000], ['niedrig', 'alien', 277_000]] as const)('kostet bei Güte %s in der Sicht %s je Zimmer drei Zeichenaufrufe und im Ganzen weniger als %i Dreiecke', (guete, rolle, grenze) => {
     const h = hausFuer(rolle, guete);
     // Die Menschen haben dazu das Dach der Garage und den Spiegel im Bad. Das Alien hat dafür zwei hauchdünne Netze: die Tischplatten und noch einmal das Dach. Das Wasser in der Wanne ist für beide eines mehr.
     expect(gezeichnet(h)).toHaveLength(rolle === 'alien' ? 27 : 29);

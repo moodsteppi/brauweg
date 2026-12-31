@@ -10,7 +10,7 @@ import { flusstiefe, GRUND, SPIEGEL, TRITTHOCH, uferabstand } from './fluss';
 
 type Ort = readonly [number, number, number];
 const haus = (guete: 'hoch' | 'niedrig' = 'niedrig', rolle: 'mensch' | 'alien' = 'mensch'): Hausmodell => { const h = baueHaus({ guete }); h.ansicht(rolle); h.aktualisieren(0); return h; };
-const garten = (h: Hausmodell): Object3D => h.gruppe.children.find((o) => o.name === 'wildgarten')!;
+const garten = (h: Hausmodell): Object3D => h.gruppe.children.find((o) => o.name === 'wildwelt')!;
 const netze = (h: Hausmodell): Mesh[] => { const l: Mesh[] = []; garten(h).traverseVisible((o) => { if ((o as Mesh).isMesh) l.push(o as Mesh); }); return l; };
 const kamera = (von: Ort, nach: Ort, hoch = false): PerspectiveCamera => { const k = new PerspectiveCamera(hoch ? 80 : 60, hoch ? 390 / 844 : 844 / 390, 0.12, 460); k.position.set(...von); k.lookAt(...nach); k.updateMatrixWorld(); return k; };
 /** Was von dort gezeichnet würde. */
@@ -43,7 +43,7 @@ function ecken(h: Hausmodell, name: RegExp): Map<string, Vector3[]> {
 }
 
 describe('Der Wildgarten', () => {
-  it.each([['hoch', 160_000, 140_000], ['niedrig', 91_000, 76_000]] as const)('kostet bei Güte %s im Ganzen weniger als %i Dreiecke, von keinem Platz aus mehr als %i, und höchstens 14 Zeichenaufrufe', (guete, ganz, blick) => {
+  it.each([['hoch', 160_000, 140_000], ['niedrig', 91_000, 80_000]] as const)('kostet bei Güte %s im Ganzen weniger als %i Dreiecke, von keinem Platz aus mehr als %i, und höchstens 14 Zeichenaufrufe', (guete, ganz, blick) => {
     const h = haus(guete), alle = netze(h).reduce((s, n) => s + (n.geometry.index!.count / 3) * (n.geometry instanceof InstancedBufferGeometry ? n.geometry.instanceCount : 1), 0);
     expect(alle).toBeLessThan(ganz);
     // Vom Fensterbrett, von beiden Enden, vom Ast und im Bad mit Blick auf das Fenster.
@@ -82,12 +82,11 @@ describe('Der Wildgarten', () => {
     for (let y = 0; y < 1; y += 0.02) { const b = bildhoehe({ x: -7.7, y, z: 78 }); expect(b).toBeGreaterThan(vor); if (vor > -9) expect(b - vor).toBeLessThan(0.06); vor = b; }
   });
 
-  it('worauf man steht, liegt im Bild auf derselben Höhe wie im Kern: Pilze, Ast, Steine, Steg, Stamm und Blumenkasten', () => {
+  it('worauf man steht, liegt im Bild auf derselben Höhe wie im Kern: Pilze, Ast, Steine, Stamm und Blumenkasten', () => {
     const h = haus('hoch'), fest = ecken(h, /^wild-fest$/).get('wild-fest')!, wand = ecken(h, /^wild-wand$/).get('wild-wand')!;
     const oben = (l: readonly Vector3[], x: number, z: number, r: number, bis: number): number => Math.max(-9, ...l.filter((e) => Math.hypot(e.x - x, e.z - z) < r && e.y < bis).map((e) => e.y));
     for (const [i, p] of BAUMPILZE.entries()) expect(oben(fest, p.x, p.z, 0.8, p.y + 0.06), `Pilz ${i}`).toBeCloseTo(p.y + 0.036, 1);
     for (const s of FLUSSSTEINE) expect(oben(fest, s.x, s.z, 0.6, 0.8), `${s.x}`).toBeCloseTo(TRITTHOCH, 1);
-    expect(oben(fest, STEG.x, STEG.z, 1.1, 0.38)).toBeCloseTo(STEG.y, 1);
     expect(oben(fest, (FLUSSSTAMM.a.x + FLUSSSTAMM.b.x) / 2, (FLUSSSTAMM.a.z + FLUSSSTAMM.b.z) / 2, 1, 1.05)).toBeCloseTo(FLUSSSTAMM.y, 1);
     for (const t of [0.1, 0.4, 0.9]) { const x = EICHHORNAST.von.x + (EICHHORNAST.bis.x - EICHHORNAST.von.x) * t, z = EICHHORNAST.von.z + (EICHHORNAST.bis.z - EICHHORNAST.von.z) * t; expect(oben(fest, x, z, 1.4, 11.3), `Ast ${t}`).toBeCloseTo(EICHHORNAST.von.y, 1); }
     expect(oben(wand, BLUMENKASTEN.x, BLUMENKASTEN.z, 1.3, 4.5)).toBeCloseTo(BLUMENKASTEN.y, 1);

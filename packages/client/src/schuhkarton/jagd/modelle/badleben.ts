@@ -1,4 +1,4 @@
-/** Was sich im Bad rührt: die Tür, das Wasser und was darin schwimmt, das Bild im Spiegel und der Strudel im Klo. Jedes Teil sagt selbst, wo es ist und wann man es nicht sieht. */
+/** Was sich im Bad rührt: die Tür, das gekippte Fenster, das Wasser und was darin schwimmt, das Bild im Spiegel und der Strudel im Klo. Jedes Teil sagt selbst, wo es ist und wann man es nicht sieht. */
 import type { Bone, Mesh } from 'three';
 
 import { DURCHGAENGE } from '@brauweg/schuhkarton-kern/jagd/arena';
@@ -7,6 +7,7 @@ import type { MenschSicht, Punkt3, Wannenstand } from '@brauweg/schuhkarton-kern
 import type { Saeule } from '../../modelle/stil-haus';
 import { Badtuer } from './badtuer';
 import type { Haus } from './formen';
+import { Kippfenster } from './kippfenster';
 import { Klostrudel } from './kloausgang';
 import { Lianenleben, type Blattgast } from './lianenleben';
 import { Spiegelglas } from './spiegel';
@@ -18,34 +19,36 @@ export class Badleben {
   readonly spiegel = new Spiegelglas();
   private readonly strudel: Klostrudel;
   private readonly liane: Lianenleben;
+  private readonly fenster: Kippfenster;
   private tief = false;
   constructor(h: Haus, ecken: number, sanft = false) {
     this.tuer = new Badtuer(h, sanft);
     this.wanne = new Wannenleben(h, ecken);
     this.strudel = new Klostrudel(h, sanft);
     this.liane = new Lianenleben(h);
+    this.fenster = new Kippfenster(h, sanft);
   }
   /** Das Wasser und das Glas im Spiegel: eigene Netze neben dem des Zimmers. */
   get netze(): readonly Mesh[] { return [this.wanne.netz, this.spiegel.netz]; }
-  *bereiche(): Generator<readonly [Bone, Saeule]> { yield* this.tuer.bereiche(); yield* this.wanne.bereiche(); yield* this.strudel.bereiche(); yield* this.liane.bereiche(); }
-  *verborgen(tief: number): Generator<Bone> { yield* this.tuer.verborgen(tief); }
+  *bereiche(): Generator<readonly [Bone, Saeule]> { yield* this.tuer.bereiche(); yield* this.wanne.bereiche(); yield* this.strudel.bereiche(); yield* this.liane.bereiche(); yield* this.fenster.bereiche(); }
+  *verborgen(tief: number): Generator<Bone> { yield* this.tuer.verborgen(tief); yield* this.fenster.verborgen(tief); }
   setzeTuer(auf: boolean): void { this.tuer.setze(auf); }
   setzeWanne(w: Wannenstand, zeit: number, leute: readonly (Punkt3 & Partial<Pick<MenschSicht, 'zustand' | 'tempo'>>)[]): void { this.wanne.setze(w, zeit, leute); }
   /** Wer in welchem Blatt der Liane steht und wo man ihn sieht. */
   setzeLiane(gaeste: readonly Blattgast[]): void { this.liane.setze(gaeste); }
   /** Eben ist jemand durch diesen Durchgang. */
-  schwinge(nr: number): void { if (DURCHGAENGE[nr]?.art === 'toilette') this.strudel.spuele(); }
-  neu(): void { this.tuer.neu(); this.wanne.neu(); this.strudel.neu(); this.liane.neu(); }
+  schwinge(nr: number): void { if (DURCHGAENGE[nr]?.art === 'toilette') this.strudel.spuele(); this.fenster.schwinge(nr); }
+  neu(): void { this.tuer.neu(); this.wanne.neu(); this.strudel.neu(); this.liane.neu(); this.fenster.neu(); }
   /** Liefert, ob die Liste des Verborgenen neu gerechnet werden muss. */
   aktualisieren(dt: number, tief: number): boolean {
     this.tuer.aktualisieren(dt);
     this.wanne.aktualisieren(dt);
     this.strudel.aktualisieren(dt);
     this.liane.aktualisieren(dt);
-    const war = this.tief;
+    const fenster = this.fenster.aktualisieren(dt, tief), war = this.tief;
     this.tief = tief > 0.3;
     this.spiegel.zeige(!this.tief);
-    return war !== this.tief;
+    return fenster || war !== this.tief;
   }
   entsorgen(): void { this.wanne.entsorgen(); this.spiegel.entsorgen(); }
 }
