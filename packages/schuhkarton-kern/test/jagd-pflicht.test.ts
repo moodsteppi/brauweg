@@ -4,7 +4,7 @@ import { INNEN, STATIONEN, istFrei } from '../src/jagd/arena.js';
 import { neueLauffigur } from '../src/jagd/bewegung.js';
 import type { Runde } from '../src/jagd/runde.js';
 import { EREIGNIS_FUER, istWeg } from '../src/jagd/sicht.js';
-import type { Aktion, EreignisInhalt, Kontext, Sicht, SpielArt } from '../src/jagd/typen.js';
+import type { Aktion, EreignisInhalt, Kontext, Sicht, Pannenart } from '../src/jagd/typen.js';
 import { entkommen, versetze } from '../src/jagd/welt.js';
 import { ALIEN, DT, PANNE, RUNDE, SPIELE, STOERT, VON_ALLEIN, WEG, lichtWeite } from '../src/jagd/werte.js';
 import { HAUS, ausgang, gemeldet, greife, handUeber, raeumeAus, repariere, runde, rundeMitAlien, schlage, takte, zeige } from './jagd-hilfe.js';
@@ -14,9 +14,9 @@ const nah = (a: number, b: number, text = ''): void => assert.ok(Math.abs(a - b)
 /** Der Kontext eines Regelteils, um wie einer zu melden. */
 const kontext = (r: Runde): Kontext => (r as unknown as { nach: { k: Kontext }[] }).nach[0]!.k;
 /** Macht genau das kaputt; der Zufall kommt so bald nicht dazwischen. */
-function stoere(r: Runde, ...spiele: SpielArt[]): void { for (const spiel of spiele) r.welt.pannen.push({ spiel, seit: r.welt.zeit }); }
+function stoere(r: Runde, ...spiele: Pannenart[]): void { for (const spiel of spiele) r.welt.pannen.push({ spiel, seit: r.welt.zeit }); }
 /** Das Alien ist da, und dieses ist kaputt. */
-function mitPanne(spiel: SpielArt = 'kabel', menschen: 1 | 2 | 3 = 2): Runde { const r = rundeMitAlien(menschen); stoere(r, spiel); return r; }
+function mitPanne(spiel: Pannenart = 'kabel', menschen: 1 | 2 | 3 = 2): Runde { const r = rundeMitAlien(menschen); stoere(r, spiel); return r; }
 /** Löst sein Spiel mit einem Zug: Bis auf den letzten Schritt ist es fertig. Die Spiele selbst prüft jagd-spiele. */
 function loese(r: Runde): void {
   // Vor WEG.schnellstens gilt keines als geschafft.
@@ -46,11 +46,11 @@ test('beim Anpfiff geht es gleich an die erste Reparatur, ohne dass etwas stört
 });
 
 test('Pannen kommen mit Abstand: nie zwei zugleich, die nächste erst lange nach der Rückkehr, keine am Ende, und das Licht ist früh dran', () => {
-  const gesehen = new Set<SpielArt>();
+  const gesehen = new Set<Pannenart>();
   let alle = 0, lichtZuerst = 0;
   const runden = 24;
   for (let s = 1; s <= runden; s++) {
-    const r = runde(2, s), { alien } = r.welt, beginn = alien.pflicht!.spiel, zeiten: { spiel: SpielArt; ruhe: number }[] = [];
+    const r = runde(2, s), { alien } = r.welt, beginn = alien.pflicht!.spiel as Pannenart, zeiten: { spiel: Pannenart; ruhe: number }[] = [];
     // Hier sitzen alle im Schuhkarton: Der Anpfiff der Verlängerung wäre das Ende, und zwar mitten in einem Minispiel.
     r.welt.uhr.verlaengerung = 0;
     bis(r, () => stufe(r) === null);
@@ -192,7 +192,7 @@ test('lässt es etwas kaputt, kommt nichts Neues dazu', () => {
 // ---------------------------------------------------------------- Was eine Panne kostet
 
 test('Licht aus: Das Alien sieht nur noch halb so weit, die Menschen sehen alles wie immer', () => {
-  const sicht = (kaputt: SpielArt[], weit: number): boolean => {
+  const sicht = (kaputt: Pannenart[], weit: number): boolean => {
     const r = rundeMitAlien(2);
     raeumeAus(r);
     stoere(r, ...kaputt);
@@ -208,7 +208,7 @@ test('Licht aus: Das Alien sieht nur noch halb so weit, die Menschen sehen alles
 });
 
 test('Rauch und Wasser verdecken Spuren; klirrt oder pfeift es, geht Horchen nicht; klemmt die Faust, geht kein Schlag; alles andere bleibt', () => {
-  const lage = (spiel: SpielArt): Runde => {
+  const lage = (spiel: Pannenart): Runde => {
     const r = rundeMitAlien(2);
     stoere(r, spiel);
     handUeber(r, { x: 43, z: 10 });
@@ -308,7 +308,9 @@ function gehe(r: Runde): Runde { stoere(r, 'kabel'); assert.ok(repariere(r, 'kab
 /** Bringt Leben ins Haus: Menschen laufen und hinterlassen Spuren, Riegel gehen auf, und jedes Ereignis kommt der Reihe nach. */
 function trubel(r: Runde): () => void {
   const { welt } = r, k = kontext(r), arten = Object.keys(EREIGNIS_FUER) as EreignisInhalt['art'][];
-  const eigene = new Set<string>(['panne', 'behoben', 'alienGeht', 'alienKommt', 'alienDa', 'spielZug', 'spielFertig', 'fehlstart', 'loch', 'abflug', 'ausbruch', 'entkommen', 'endspurt', 'verlaengerung', 'ende']);
+  const eigene = new Set<string>(['panne', 'behoben', 'zumachen', 'ausgangZu', 'alienGeht', 'alienKommt', 'alienDa', 'spielZug', 'spielFertig', 'fehlstart', 'loch', 'abflug', 'ausbruch', 'entkommen', 'endspurt', 'verlaengerung', 'ende',
+    // Dass seine Kreatur los ist und wie das ausgeht, erfährt es überall. Einen Menschen nennt keines davon.
+    'kreaturLos', 'kreaturGefangen', 'kreaturMuede']);
   let i = 0;
   return () => {
     i++;

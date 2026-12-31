@@ -8,6 +8,7 @@ import type { Saeule } from '../../modelle/stil-haus';
 import { Badtuer } from './badtuer';
 import type { Haus } from './formen';
 import { Klostrudel } from './kloausgang';
+import { Lianenleben, type Blattgast } from './lianenleben';
 import { Spiegelglas } from './spiegel';
 import { Wannenleben } from './wannenleben';
 
@@ -16,26 +17,31 @@ export class Badleben {
   private readonly wanne: Wannenleben;
   readonly spiegel = new Spiegelglas();
   private readonly strudel: Klostrudel;
+  private readonly liane: Lianenleben;
   private tief = false;
   constructor(h: Haus, ecken: number, sanft = false) {
     this.tuer = new Badtuer(h, sanft);
     this.wanne = new Wannenleben(h, ecken);
     this.strudel = new Klostrudel(h, sanft);
+    this.liane = new Lianenleben(h);
   }
   /** Das Wasser und das Glas im Spiegel: eigene Netze neben dem des Zimmers. */
   get netze(): readonly Mesh[] { return [this.wanne.netz, this.spiegel.netz]; }
-  *bereiche(): Generator<readonly [Bone, Saeule]> { yield* this.tuer.bereiche(); yield* this.wanne.bereiche(); yield* this.strudel.bereiche(); }
+  *bereiche(): Generator<readonly [Bone, Saeule]> { yield* this.tuer.bereiche(); yield* this.wanne.bereiche(); yield* this.strudel.bereiche(); yield* this.liane.bereiche(); }
   *verborgen(tief: number): Generator<Bone> { yield* this.tuer.verborgen(tief); }
   setzeTuer(auf: boolean): void { this.tuer.setze(auf); }
   setzeWanne(w: Wannenstand, zeit: number, leute: readonly (Punkt3 & Partial<Pick<MenschSicht, 'zustand' | 'tempo'>>)[]): void { this.wanne.setze(w, zeit, leute); }
+  /** Wer in welchem Blatt der Liane steht und wo man ihn sieht. */
+  setzeLiane(gaeste: readonly Blattgast[]): void { this.liane.setze(gaeste); }
   /** Eben ist jemand durch diesen Durchgang. */
   schwinge(nr: number): void { if (DURCHGAENGE[nr]?.art === 'toilette') this.strudel.spuele(); }
-  neu(): void { this.tuer.neu(); this.wanne.neu(); this.strudel.neu(); }
+  neu(): void { this.tuer.neu(); this.wanne.neu(); this.strudel.neu(); this.liane.neu(); }
   /** Liefert, ob die Liste des Verborgenen neu gerechnet werden muss. */
   aktualisieren(dt: number, tief: number): boolean {
     this.tuer.aktualisieren(dt);
     this.wanne.aktualisieren(dt);
     this.strudel.aktualisieren(dt);
+    this.liane.aktualisieren(dt);
     const war = this.tief;
     this.tief = tief > 0.3;
     this.spiegel.zeige(!this.tief);

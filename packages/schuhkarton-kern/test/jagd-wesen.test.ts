@@ -4,8 +4,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DURCHGAENGE, LEITER, imKarton } from '../src/jagd/arena.js';
-import { ALIENS, MENSCHEN, WESEN } from '../src/jagd/bots/werte.js';
+import { neuerWaffenplan } from '../src/jagd/bots/waffen.js';
+import { ALIENS, MENSCHEN, WAFFENBOT, WESEN } from '../src/jagd/bots/werte.js';
 import { eigeneFolge, geschickt, geuebt, springtHinaus, zieheAlien, zieheMensch, type MenschWesen } from '../src/jagd/bots/wesen.js';
+import { neuerWeg } from '../src/jagd/karton.js';
 import type { Runde } from '../src/jagd/runde.js';
 import { alleSchluessel } from '../src/jagd/tun.js';
 import { ALIEN } from '../src/jagd/werte.js';
@@ -48,7 +50,7 @@ test('das Wesen kommt aus dem Zufall der Runde: gleiche Zahl, gleiches Wesen, un
 
 test('ein gewöhnliches Wesen ist genau die Stärkestufe, und die Stufen verschieben weiter alles', () => {
   assert.deepEqual(geschickt(MENSCHEN.mittel, GEWOEHNLICH), MENSCHEN.mittel);
-  assert.deepEqual(geuebt(ALIENS.mittel, { ohr: 0, zaeh: 0, griff: 0 }), ALIENS.mittel);
+  assert.deepEqual(geuebt(ALIENS.mittel, { ohr: 0, zaeh: 0, griff: 0, riegelt: 0 }), ALIENS.mittel);
   for (const geschick of [-1, -0.4, 0.4, 1]) {
     const [leicht, schwer] = [geschickt(MENSCHEN.leicht, { ...GEWOEHNLICH, geschick }), geschickt(MENSCHEN.schwer, { ...GEWOEHNLICH, geschick })];
     assert.ok(schwer.wischt > leicht.wischt && schwer.verzieht < leicht.verzieht && schwer.zug[1] < leicht.zug[1]);
@@ -66,10 +68,22 @@ test('Aliens unterscheiden sich weniger als Menschen', () => {
   }
 });
 
+test('ein Alien macht offene Ausgänge lieber wieder zu als das andere, aber keines immer oder nie', () => {
+  const plan = (riegelt: number) => neuerWaffenplan({ riegelt });
+  assert.deepEqual(plan(0), neuerWaffenplan(), 'ein gewöhnliches ist genau die Stärkestufe');
+  assert.ok(plan(-1).weit < plan(0).weit && plan(0).weit < plan(1).weit);
+  for (const nutzt of Object.values(WAFFENBOT.nutzt)) {
+    const oft = [-1, 0, 1].map((r) => nutzt ** (1 / plan(r).gern));
+    assert.ok(oft[0]! > 0.2 && oft[0]! < oft[1]! && oft[1]! < oft[2]! && oft[2]! < 1, oft.join(' '));
+  }
+});
+
 test('aus dem Schuhkarton nehmen sie mal die Leiter und mal den Sprungweg, jeden mindestens in einem Viertel der Fälle', () => {
   const nahm = { leiter: 0, sprung: 0 };
   for (let s = 1; s <= 14; s++) {
     const r = allein(s), neu = lausche(r), schon = new Set<number>();
+    // Wie nach einem Fang: Das Loch vom Anfang ist zu, und einer der Sprungwege ist offen.
+    neuerWeg({ welt: r.welt, zufall: zufallAus(s) });
     while (schon.size < 3 && r.welt.zeit < 25) {
       r.schritt();
       for (const e of neu()) if (e.art === 'durchgang' && DURCHGAENGE[e.durchgang]!.karton && !schon.has(e.mensch)) { schon.add(e.mensch); nahm[DURCHGAENGE[e.durchgang]!.art === 'leiter' ? 'leiter' : 'sprung']++; }
@@ -89,11 +103,12 @@ test('wer geschickt und mutig ist, springt öfter, wer beides nicht ist, nimmt �
 test('fällt er beim Springen immer wieder hinunter, nimmt er nach einer Weile doch die Leiter', () => {
   const r = allein(3, () => ({ geschick: 1, mut: 1 })), f = r.welt.menschen[0]!;
   let leiter = Infinity;
+  neuerWeg({ welt: r.welt, zufall: zufallAus(3) });
   while (r.welt.zeit < WESEN.springtBis + 25 && imKarton(f)) {
     r.schritt();
     if (f.gang?.nr === LEITER.nr) leiter = Math.min(leiter, r.welt.zeit); else if (f.y > 2) versetze(f, IM_KARTON);
   }
-  assert.ok(leiter >= WESEN.springtBis && !imKarton(f), `auf der Leiter nach ${leiter} s, noch drin: ${imKarton(f)}`);
+  assert.ok(leiter >= WESEN.springtBis && leiter < Infinity && !imKarton(f), `auf der Leiter nach ${leiter} s, noch drin: ${imKarton(f)}`);
 });
 
 test('beim Schlüsselsammeln ist der eine deutlich stärker, der andere deutlich schwächer', () => {

@@ -9,7 +9,7 @@ import { STAPELUNGEN } from './knack/latten.js';
 import { ROHRE } from './spiele/rohr.js';
 import type { Aktion, AlienAktion, KnackZug, Rolle, Seite, Sicht, SkinId, SpielZug } from './typen.js';
 import type { Aenderung } from './sichtpost.js';
-import { KNACK, KNACKFELD, SPIEL, SPIELE, aliensFuer } from './werte.js';
+import { KNACK, KNACKFELD, TERRARIUMFELD, SPIEL, SPIELE, WAFFENSPIELE, aliensFuer } from './werte.js';
 
 export { Sichtsender, sichtErgaenzen } from './sichtpost.js';
 
@@ -36,9 +36,11 @@ export { Sichtsender, sichtErgaenzen } from './sichtpost.js';
  * 33 der Garten mit hohem Gras, Büschen und Gängen durch dicke Hecken, in denen das Alien niemanden sieht, und wo jemand ausbricht, weiß es nur noch zwei Sekunden lang,
  * 34 die Pflanze auf der Fensterbank, die man gießt, und die Post in der Haustür,
  * 35 das Labyrinth unter dem Bett, und jeder Takt in der Hand ist anders lang; ein altes Gerät zeigte den Ring im falschen Augenblick,
- * 37 der Weg durch die Luft: Hakenkanone, Seil, Papierflugzeug und Loch im Rolltor, dazu das Steigrohr und der harte Aufprall (36 ist für das Terrarium vergeben).
+ * 37 der Weg durch die Luft: Hakenkanone, Seil, Papierflugzeug und Loch im Rolltor, dazu das Steigrohr und der harte Aufprall (36 gab es nie),
+ * 38 die Waffen, mit denen das Alien offene Ausgänge wieder zumacht, und das Terrarium mit der Kreatur: Solange sie draußen ist, hört das Alien nur sie,
+ * 39 Tropfstadt eng unter dem Becken, und hinein läuft man ohne Durchgang: Ein altes Gerät stieße sich dort an Wänden, die es nicht mehr gibt. Dazu der Tanz des Churros, die Blätter an der Wanne, die Kaugummikanone, das Kleben an der Wand und das Startloch im Schuhkarton.
  */
-export const PROTOKOLL = 37;
+export const PROTOKOLL = 39;
 export const PFAD = '/ws/schuhkarton';
 /** Raumcode: ohne 0, 1, I, L, O und U, weil Codes vorgelesen und abgetippt werden. */
 export const CODE_ZEICHEN = '23456789ABCDEFGHJKMNPQRSTVWXYZ';
@@ -120,7 +122,7 @@ export const ERSETZT = 4002;
 
 const zahl = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
-const ALIEN_ARTEN: ReadonlySet<string> = new Set<AlienAktion['art']>(['hand', 'greifen', 'schlag', 'werfen', 'horchen', 'reparieren', 'aufhoeren', 'spiel']);
+const ALIEN_ARTEN: ReadonlySet<string> = new Set<AlienAktion['art']>(['hand', 'greifen', 'schlag', 'werfen', 'horchen', 'reparieren', 'zumachen', 'aufhoeren', 'spiel']);
 export const rolleVon = (aktion: Aktion): Rolle => (ALIEN_ARTEN.has(aktion.art) ? 'alien' : 'mensch');
 
 const stelle = (v: unknown, anzahl: number): v is number => zahl(v) && Number.isInteger(v) && v >= 0 && v < anzahl;
@@ -134,7 +136,8 @@ const LATTEN = STAPELUNGEN[0]!.length;
 /** Nur Form und Wertebereich; ob der Zug stimmt, entscheidet das Spiel (spiele/). */
 function leseZug(roh: unknown): SpielZug | null {
   if (!roh || typeof roh !== 'object' || Array.isArray(roh)) return null;
-  const z = roh as Record<string, unknown>;
+  const z = roh as Record<string, unknown>, waffe = WAFFENSPIELE.find((w) => w === z.spiel);
+  if (waffe) return anteil(z.x) && anteil(z.y) && zahl(z.um) ? { spiel: waffe, x: z.x, y: z.y, um: z.um } : null;
   switch (z.spiel) {
     case 'kessel': return typeof z.haelt === 'boolean' ? { spiel: 'kessel', haelt: z.haelt } : null;
     case 'fliege': return anteil(z.x) && anteil(z.y) ? { spiel: 'fliege', x: z.x, y: z.y } : null;
@@ -156,9 +159,9 @@ function leseZug(roh: unknown): SpielZug | null {
 }
 
 /** Der Weg des Fingers seit dem letzten Zug, x und y abwechselnd. Was über die Karte hinausragt, liegt an ihrem Rand. */
-function punkte(v: unknown): number[] | null {
+function punkte(v: unknown, feld: { b: number; h: number } = KNACKFELD): number[] | null {
   if (!Array.isArray(v) || v.length === 0 || v.length % 2 !== 0 || v.length > 2 * PUNKTE_HOECHSTENS || !v.every(zahl)) return null;
-  return v.map((p, i) => klemme(p, 0, i % 2 === 0 ? KNACKFELD.b : KNACKFELD.h));
+  return v.map((p, i) => klemme(p, 0, i % 2 === 0 ? feld.b : feld.h));
 }
 function leseKnack(roh: unknown): KnackZug | null {
   if (!roh || typeof roh !== 'object' || Array.isArray(roh)) return null;
@@ -174,6 +177,9 @@ function leseKnack(roh: unknown): KnackZug | null {
     case 'wippe': return z.druck === null || seite(z.druck) ? { spiel: 'wippe', druck: z.druck, um } : null;
     case 'trennen': { const g = z.gewichte; return Array.isArray(g) && g.length === 3 && g.every((v) => zwischen(v, -1, 1)) ? { spiel: 'trennen', gewichte: [g[0], g[1], g[2]], um } : null; }
     case 'knoten': { const p = punkte(z.ort); return p?.length === 2 && stelle(z.nr, KNACK.knoten.knoepfe) ? { spiel: 'knoten', nr: z.nr, ort: [p[0]!, p[1]!], um } : null; }
+    case 'schnitt': { const p = punkte(z.punkte, TERRARIUMFELD); return p && { spiel: 'schnitt', punkte: p, um }; }
+    case 'haken': { const p = punkte(z.ziel, TERRARIUMFELD); return p?.length === 2 ? { spiel: 'haken', ziel: [p[0]!, p[1]!], um } : null; }
+    case 'gloeckchen': { const { neigung: n } = z; return Array.isArray(n) && n.length === 2 && n.every((v) => zwischen(v, -1, 1)) ? { spiel: 'gloeckchen', neigung: [n[0] as number, n[1] as number], um } : null; }
     case 'welle': {
       const { wellen, hoehe } = KNACK.welle;
       return zwischen(z.wellen, wellen.von, wellen.bis) && zwischen(z.hoehe, hoehe.von, hoehe.bis) ? { spiel: 'welle', wellen: z.wellen, hoehe: z.hoehe, um } : null;
@@ -202,6 +208,7 @@ export function leseAktion(roh: unknown): Aktion | null {
     case 'tun': return { art: 'tun' };
     case 'lassen': return { art: 'lassen' };
     case 'zappeln': return zahl(n.um) ? { art: 'zappeln', um: n.um } : null;
+    case 'tanzen': return zahl(n.winkel) ? { art: 'tanzen', winkel: Math.atan2(Math.sin(n.winkel), Math.cos(n.winkel)) } : null;
     case 'hand':
     case 'greifen':
       if (!zahl(n.x) || !zahl(n.z)) return null;
@@ -209,6 +216,7 @@ export function leseAktion(roh: unknown): Aktion | null {
     case 'schlag': return { art: 'schlag' };
     case 'werfen': return { art: 'werfen' };
     case 'horchen': return { art: 'horchen' };
+    case 'zumachen': return { art: 'zumachen' };
     case 'aufhoeren': return { art: 'aufhoeren' };
     case 'reparieren': {
       const spiel = SPIELE.find((s) => s === n.spiel);

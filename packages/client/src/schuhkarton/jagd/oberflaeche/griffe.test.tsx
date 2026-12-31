@@ -34,7 +34,8 @@ describe('Controllerknöpfe', () => {
   it('Mensch: A und der rechte Trigger sind der große Knopf, solange er gehalten wird', () => {
     expect(druecke('ja')).toEqual(['springt', 'springt nicht']); expect(druecke('rt')).toEqual(['springt', 'springt nicht']);
     expect(druecke('oben')).toEqual(['karte']); expect(druecke('start')).toEqual(['zurueck']); expect(druecke('wahl')).toEqual(['weiter']);
-    expect(druecke('nein')).toEqual([]); expect(druecke('links')).toEqual([]);
+    // `horchen` ist beim Menschen der kleine Knopf daneben: loslassen, und beim Churro tanzen.
+    expect(druecke('nein')).toEqual([]); expect(druecke('links')).toEqual(['horchen']);
   });
   it('beide zugleich sind ein Druck', () => { pad.knopf('ja'); weiter(); pad.knopf('rt'); weiter(); pad.knopf('ja', false); weiter(); expect(gerufen).toEqual(['springt']); pad.knopf('rt', false); weiter(); expect(gerufen).toEqual(['springt', 'springt nicht']); });
   it('Alien: greifen, schlagen oder werfen, horchen, Übersicht', () => {

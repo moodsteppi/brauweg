@@ -9,7 +9,7 @@
 import { Matrix4, type Bone } from 'three';
 
 import { FLIEGERWEG } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { BRETTER, DECKENRING, FLUGBRETT, FLUGGRENZE, FLUGZEUGPLATZ, KAEFIG, KANONENPLATZ, SEILENDE, STEIGROHR } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
+import { BRETTER, DECKENRING, FLUGBRETT, FLUGGRENZE, FLUGZEUGPLATZ, KAEFIG, KANONENPLATZ, SEILENDE, STEIGROHR, zielstelle } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
 import { flugzeugDa } from '@brauweg/schuhkarton-kern/jagd/fliegerlage';
 import { GARAGE, GRUND } from '@brauweg/schuhkarton-kern/jagd/grund';
 import type { DurchgangSicht, Fliegerstand, Punkt } from '@brauweg/schuhkarton-kern/jagd/typen';
@@ -59,7 +59,7 @@ export class Fliegerecke {
   private readonly rohr: Bone;
   private stand: Fliegerstand | null = null;
   private zeit = 0;
-  private kreuz: Punkt | null = null;
+  private kreuz: (Punkt & { gummi?: boolean }) | null = null;
   private offen = 0;
   private zielOffen = 0;
   private stoss = Infinity;
@@ -134,10 +134,10 @@ export class Fliegerecke {
     this.zielOffen = d.zustand === 'offen' ? 1 : 0;
     if (this.erstes) this.offen = this.zielOffen;
   }
-  /** `kreuz`: wohin man selbst gerade zielt, an der Decke gemessen vom Ring. */
-  setzeStand(stand: Fliegerstand, zeit: number, kreuz: Punkt | null): void {
+  /** `kreuz`: wohin man selbst gerade zielt, an der Decke gemessen vom Ring, mit `gummi` am verstopften Loch. */
+  setzeStand(stand: Fliegerstand, zeit: number, kreuz: (Punkt & { gummi?: boolean }) | null): void {
     this.stand = stand; this.zeit = zeit; this.kreuz = kreuz;
-    this.tor.setze(stand.loch !== null && zeit >= stand.loch);
+    this.tor.setze(stand.loch !== null && zeit >= stand.loch, stand.gummi !== null && zeit >= stand.gummi);
     this.erstes = false;
   }
   /** Eben hat sie geschossen: Sie stößt zurück, und der Haken ist unterwegs. */
@@ -168,7 +168,7 @@ export class Fliegerecke {
     for (const [i, b] of this.fluegel.entries()) b.matrix.copy(hoehe).multiply(lage(VORN + 0.04, 0, KAEFIG.z + (i ? SEITE : -SEITE), i ? -w : w));
 
     // Offen folgt das Rohr dem Fadenkreuz; hinter Gittern ruht es.
-    const zx = DECKENRING.x + (this.kreuz?.x ?? 0) - ACHSE.x, zz = DECKENRING.z + (this.kreuz?.z ?? 0) - ACHSE.z, zy = DECKENRING.y - ACHSE.y;
+    const auf = zielstelle(this.kreuz ?? { x: 0, z: 0 }, this.kreuz?.gummi === true), zx = auf.x - ACHSE.x, zz = auf.z - ACHSE.z, zy = auf.y - ACHSE.y;
     const steil = mische(RUHT, Math.atan2(zy, Math.hypot(zx, zz)), u), gier = Math.atan2(zx, zz), t = this.stoss, r = t < RUECKSTOSS ? Math.exp(-t * 9) * (1 - t / RUECKSTOSS) : 0, wackelt = r > 0 ? 0.05 * r * Math.sin(t * 60) * ruhig : 0;
     this.kanone.matrix.copy(lage(ACHSE.x, ACHSE.y * flach + (1 - flach) * 0.2, ACHSE.z, gier, -steil - wackelt)).multiply(lage(0, 0, -0.55 * r)).multiply(new Matrix4().makeScale(flach, flach, flach));
     this.geladen0.copy(this.kanone.matrix).multiply(lage(0, 0, HAKENSITZ));

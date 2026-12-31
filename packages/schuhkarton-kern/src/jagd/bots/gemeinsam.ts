@@ -12,15 +12,16 @@ import { gedeckt } from '../deckung.js';
 import { rankeFlaeche } from '../fensterplatz.js';
 import { GELAENDE, HINDERNISSE, TREPPE, imWasser } from '../grund.js';
 import { gruenBei, gruenTempo } from '../gruen.js';
+import { BIOSPHAERE, hinterGlas, inHoehle, klappenFlaeche } from '../biosphaere.js';
 import { krachBei } from '../krach.js';
 import { ROHREBENE, imRohr, passtInsRohr } from '../rohre.js';
-import { STADTWEG } from '../stadtnetz.js';
 import { imTunnel, lochBei, untenDrin } from '../tunnel.js';
 import { aliensIn } from '../tun.js';
-import type { Flaeche, Hausstand, Lauffigur, OffeneAufgabe, Punkt, Punkt3, Sicht } from '../typen.js';
+import type { Flaeche, Hausstand, Lauffigur, OffeneAufgabe, Punkt, Punkt3, Sicht, SpielArt } from '../typen.js';
 import { nahWanne } from '../wanne.js';
 import { WANNE } from '../badezimmer.js';
 import { DT, GARTENWERTE, MENSCH, ROHRWERTE, SCHWIMMEN, TUNNELWERTE, lichtWeite } from '../werte.js';
+import { blattreif } from './blatthand.js';
 import { FLUCHT, WEGE, type Spanne } from './werte.js';
 
 export const inSpanne = ([von, bis]: Spanne, zufall: number): number => von + (bis - von) * zufall;
@@ -114,11 +115,14 @@ export function springeProbe(netz: Raster, von: Knoten, richtung: Punkt, fest: r
   // Meist springt er einen Schritt weiter ab, dann reicht es bis in die Hecke. Vor einem Abgrund läge die Kante da schon hinter ihm: Dort springt er aus dem Stand.
   return springeAb(netz, von, richtung, fest, 0) ?? springeAb(netz, von, richtung, fest, MENSCH.nachsicht);
 }
+/** So viele Takte darf es über alle Blätter dauern. */
+const BLATTPROBE = 240;
 function springeAb(netz: Raster, von: Knoten, richtung: Punkt, fest: readonly Flaeche[], nachsicht: number): { nach: number; dauer: number } | null {
   let f: Lauffigur = { ...neueLauffigur(von), nachsicht };
   // Hängt sie an einer Hecke, darf es länger dauern: Weiter weg kommt sie dabei nicht.
-  for (let i = 1; i <= PROBE || ((f.klettert || f.hochzug) && i <= 4 * PROBE); i++) {
-    f = menschSchritt(f, { ...richtung, springen: i < 4 }, DT, fest).figur;
+  // Über die Blätter der Liane geht es Sprung für Sprung (blatthand.ts), das dauert noch länger.
+  for (let i = 1; i <= PROBE || ((f.klettert || f.hochzug) && i <= 4 * PROBE) || (f.blatt && i <= BLATTPROBE); i++) {
+    f = menschSchritt(f, { ...richtung, springen: i < 4, ...(f.blatt && blattreif(f.blatt) ? { zieht: true } : {}) }, DT, fest).figur;
     if (!f.amBoden || i < 3) continue;
     // Da fiele er hinein.
     if (ueberLoch(f.x, f.y, f.z)) return null;
@@ -135,7 +139,7 @@ const ueberLoch = (x: number, y: number, z: number): boolean => Math.abs(y) < 0.
 function* baueNetz(): Generator<void, Netz> {
   const knoten: Knoten[] = [], zellen: number[][] = [], netz = { knoten, zellen };
   // Gefragt wird bis zwei Zellen weiter, und ein Sprung kommt höchstens so weit, wie man in der Zeit rennt, dazu Körper und Arme.
-  const nah = umgebung(FEST, 2 * R + 1), imSprung = umgebung(FEST, PROBE * DT * MENSCH.tempo + 1.5), stufen = umgebung([BODEN, GARAGENBODEN, ...MOEBEL, ...HOCHPLATTEN, ...RUMPF.filter((f) => !f.spitz), ...TREPPE, ...HINDERNISSE.filter((h) => !h.spitz), BADBODEN, ...BADTEILE.filter((f) => !f.spitz && f.art !== 'wannengrund')], 0.1);
+  const nah = umgebung(FEST, 2 * R + 1), imSprung = umgebung(FEST, PROBE * DT * MENSCH.tempo + 1.5), stufen = umgebung([BODEN, GARAGENBODEN, ...MOEBEL, ...HOCHPLATTEN, ...RUMPF.filter((f) => !f.spitz), ...TREPPE, ...BIOSPHAERE.filter((f) => !f.spitz), ...HINDERNISSE.filter((h) => !h.spitz), BADBODEN, ...BADTEILE.filter((f) => !f.spitz && f.art !== 'wannengrund')], 0.1);
   for (let i = 0; i < BREIT; i++, yield) for (let j = 0; j < TIEF; j++) {
     /** Ohne alles, was das Alien bewegen kann. */
     const istFrei = (x: number, y: number, z: number): boolean => passt(x, y, z, nah(i, j)) && !ueberLoch(x, y, z);
@@ -184,9 +188,8 @@ function* baueNetz(): Generator<void, Netz> {
     }
   }
   for (const d of DURCHGAENGE) {
-    // Nach Tropfstadt will kein Bot. Gerät er hinein, führt ihn stadtnetz.ts wieder heraus.
     // Unter die Decke will kein Bot: Dort sitzt er sicher, und die Runde steht. Wer fliegt, geht am Seil hinauf (bots/flieger.ts).
-    if (d.hinaus || STADTWEG.has(d.art) || d === STEIGWEG) continue;
+    if (d.hinaus || d === STEIGWEG) continue;
     // Ein Loch hat keinen Knoten in der Mitte: hinein geht es vom Rand, und heraus kommt man daneben.
     const a = knotenBei(netz, d.a), b = knotenBei(netz, d.b, 1), kosten = gangDauer(d) + WEGE.gang;
     knoten[a]!.kanten.push({ nach: b, art: 'gang', kosten, gang: d.nr });
@@ -216,7 +219,7 @@ function* baueTafel(knoten: readonly Knoten[]): Generator<void, Kantentafel> {
 }
 /** `netzWeiter` rechnet ein kurzes Stück weiter; `true`, sobald das Netz steht. */
 export const { weiter: netzWeiter, ganz: netz } = inStuecken(baueNetz);
-const immerGedeckt = einmal(() => Uint8Array.from(netz().knoten, (k) => (untenDrin(k.y) || inMauer(k.x, k.z) || gruenBei(k) ? 1 : 0)));
+const immerGedeckt = einmal(() => Uint8Array.from(netz().knoten, (k) => (untenDrin(k.y) || inMauer(k.x, k.z) || gruenBei(k) || inHoehle(k) ? 1 : 0)));
 
 // ---------------------------------------------------------------- Was gerade wo steht
 
@@ -233,7 +236,7 @@ export function lagemacher(): (stand: Hausstand) => Lage {
   const festFuer = festmacher();
   let da = '', lage: Lage | null = null;
   return (stand) => {
-    const { dinge, streiche, flitzer, pflanze } = stand, auto = [...autoFlaeche(streiche), ...(flitzer?.lage === 'steht' ? [flitzerFlaeche(flitzer)] : []), ...(pflanze?.stufe === 'gewachsen' ? [rankeFlaeche()] : [])], jetzt = `${auto.map((a) => `${a.x}:${a.z}`).join()} ${dinge.map((d) => `${d.lage}${d.x},${d.z}`).join()}`;
+    const { dinge, streiche, flitzer, pflanze, terrarium } = stand, auto = [...autoFlaeche(streiche), ...(flitzer?.lage === 'steht' ? [flitzerFlaeche(flitzer)] : []), ...(pflanze?.stufe === 'gewachsen' ? [rankeFlaeche()] : []), ...klappenFlaeche(terrarium)], jetzt = `${auto.map((a) => `${a.x}:${a.z}`).join()} ${dinge.map((d) => `${d.lage}${d.x},${d.z}`).join()}`;
     if (lage && jetzt === da) return lage;
     da = jetzt;
     const { knoten, zellen } = netz(), zu = new Uint8Array(knoten.length), deckt = immerGedeckt().slice();
@@ -294,7 +297,7 @@ export function sucheWege(n: Netz, s: Suche): Karte {
     const z = knoten[nr]!;
     let mal = 1;
     for (const hand of s.haende) {
-      const d = deckt[nr] ? Infinity : weit(z, hand);
+      const d = deckt[nr] || hinterGlas(z) ? Infinity : weit(z, hand);
       if (d < hand.licht + FLUCHT.vorsicht && freieSicht(hand, z) && !gedeckt(hand, z)) mal = Math.max(mal, d < WEGE.handnah ? WEGE.unterHand : WEGE.gesehen);
     }
     return mal;
@@ -349,6 +352,7 @@ export function geradeFrei({ knoten, zellen }: Raster, { fest }: Lage, a: Punkt3
 
 /** Was die Bots von Abschnitt 8a lesen: die Stufe, und nur beim Alien selbst das Minispiel. */
 export interface Pflichtblick {
+  spiel: SpielArt;
   stufe: 'geht' | 'weg' | 'kommt';
   eigen?: { seit: number; nr: number; sperre: number; fertig: boolean; aufgabe: Spielblick | null };
 }

@@ -8,7 +8,7 @@ import { imRohr, ROHRLOECHER, rohrDavor } from '@brauweg/schuhkarton-kern/jagd/r
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import { LOECHER, untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import { zappellaengen, zappeltakt } from '@brauweg/schuhkarton-kern/jagd/tun';
-import type { Aktion, EreignisSicht, Punkt, Sicht, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { Aktion, EreignisSicht, Punkt, Sicht, Pannenart } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { wirfUm } from '@brauweg/schuhkarton-kern/jagd/welt';
 import { ALIEN, DT, SCHLAG, SCHLUPF, TRAGEN, WURF } from '@brauweg/schuhkarton-kern/jagd/werte';
 
@@ -46,7 +46,7 @@ function imWohnzimmer(sitz: 0 | 1 = 0, hand: Punkt = { x: 12, z: 34 }): Spiel {
   return s;
 }
 /** Repariert wird nur, wo es kaputt ist: Die Hand steht also schon davor. */
-const davor = (spiel: SpielArt): Punkt => ({ x: STATIONEN[spiel].x + 0.8, z: STATIONEN[spiel].z + 0.8 });
+const davor = (spiel: Pannenart): Punkt => ({ x: STATIONEN[spiel].x + 0.8, z: STATIONEN[spiel].z + 0.8 });
 const stell = (s: Spiel, p: Punkt): void => { Object.assign(s.r.welt.menschen[0]!, neueLauffigur({ ...p, y: 0 }, 0)); };
 
 describe('Das Alien repariert', () => {

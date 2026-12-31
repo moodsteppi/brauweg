@@ -2,7 +2,7 @@
 import type { Moebel } from '@brauweg/schuhkarton-kern/jagd/arena';
 
 import { amBoden, FARBE, lage, type Anstrich, type Bastler, type P2 } from '../../modelle/stil-haus';
-import { HOLZ, kasten, rundeck } from './formen';
+import { gepolstert, HOLZ, kasten, rundeck } from './formen';
 
 /** Matratze, Bettdecke und Kissen, oben auf dem Rahmen. Wo man vorn rechts darunterkommt, liegt die Decke zurückgeschlagen und zeigt ihr Futter. */
 export function bettoberteil(k: Bastler, { b, t, y: h }: Moebel): void {
@@ -19,5 +19,5 @@ export function bettoberteil(k: Bastler, { b, t, y: h }: Moebel): void {
       k.zug(kasten(bx / 3 - 0.8, tz / 2 - 0.9).map(([p, q]): P2 => [p + x, q + y]), FARBE.creme, 2.4, 0.006, true);
     }
   });
-  k.bei(lage(-b / 2 + 1.6, 0, 0), () => k.polster(rundeck(2.8, t - 2.4, 0.7), [[0.9, h - 0.3], [1, h - 0.16], [0.98, h - 0.04], [0.94, h + 0.02]], { farbe: '#f7f1e2', muster: 'flausch', linie: 1.4 }));
+  k.bei(lage(-b / 2 + 1.6, 0, 0), () => gepolstert(k, rundeck(2.8, t - 2.4, 0.7), [[0.9, h - 0.3], [1, h - 0.16], [0.98, h - 0.04], [0.94, h + 0.02]], { farbe: '#f7f1e2', muster: 'flausch', linie: 1.4 }));
 }

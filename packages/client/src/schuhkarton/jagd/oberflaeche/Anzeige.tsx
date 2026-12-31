@@ -7,7 +7,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
-import type { Aktion, MenschId, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { Aktion, MenschId, Pannenart } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { t } from '../../../i18n';
 import { beimDruck } from '../../oberflaeche/druck';
@@ -17,7 +17,7 @@ import { useGeraet } from '../eingabe/geraet';
 import type { Folgeziel } from '../zuschauerkamera';
 import { beiMausweg, brauchtZeiger, useKlickrat } from '../eingabe/mausblick';
 import { Auswege } from './Auswege';
-import { Pannenbild, Versteckbild, Werkzeugbild } from './Bilder';
+import { Pannenbild, Versteckbild, Waffenbild, Werkzeugbild } from './Bilder';
 import type { Hinweis, Ton } from './hinweis';
 import { Freihalter } from './Freihalter';
 import { Horchpfeile } from './Horchpfeile';
@@ -53,7 +53,7 @@ export interface AnzeigeProps {
   onGreifen: () => void;
   onSchlag: () => void;
   onHorchen: () => void;
-  onReparieren: (spiel: SpielArt) => void;
+  onReparieren: (spiel: Pannenart) => void;
   /** Das ganze Haus oder die Hand von nah. */
   onUebersicht: (an: boolean) => void;
   /** Beim Zuschauen: zwischen dem ganzen Haus und dem Fliegen wechseln, und jemandem folgen, dem nächsten oder diesem. */
@@ -69,7 +69,7 @@ export interface UebungAnzeige { schritt: string; satz: string | null; ton: Ton;
 function Hinweiszeile({ hinweis }: { hinweis: Hinweis }): ReactNode {
   return (
     <p key={hinweis.text} className="skj-hinweis" data-ton={hinweis.ton} role={hinweis.ton === 'ruhig' ? 'status' : 'alert'}>
-      {hinweis.spiel && <Pannenbild spiel={hinweis.spiel} />}{hinweis.werkzeug && <i className="skj-farbfeld" style={farbstil(hinweis.farbe)}><Werkzeugbild art={hinweis.werkzeug} /></i>}<span>{hinweisSatz(hinweis)}</span>
+      {hinweis.spiel && <Pannenbild spiel={hinweis.spiel} />}{hinweis.waffe && <i className="skj-farbfeld" style={farbstil(hinweis.farbe)}><Waffenbild /></i>}{hinweis.werkzeug && <i className="skj-farbfeld" style={farbstil(hinweis.farbe)}><Werkzeugbild art={hinweis.werkzeug} /></i>}<span>{hinweisSatz(hinweis)}</span>
     </p>
   );
 }
@@ -88,7 +88,7 @@ export function Anzeige({ quelle, verbunden, knackt = false, tu, springen, onZie
     if (ziehtSofort(mensch.tat.art)) { fuehle('halten'); onZiehen(); return; }
     if (brauchtTempo(mensch.tat.art)) { fuehle((quelle.gerappelt() ?? 1) < 1 ? 'halten' : 'druck'); onZiehen(); return; }
     if (mensch.tat.art === 'umkehren') { kurzSpringen(); return; }
-    if (mensch.tat.art === 'unterwegs') return;
+    if (mensch.tat.art === 'unterwegs' || mensch.tat.art === 'klebt') return;
     // Auch „nichts“ geht mit der Taste an den Server: Vielleicht steht man dort schon vor etwas, das dieses Gerät noch nicht sieht.
     if (hatKnopf(mensch.tat.art)) fuehle('halten');
     tu({ art: 'tun' });
@@ -105,11 +105,13 @@ export function Anzeige({ quelle, verbunden, knackt = false, tu, springen, onZie
     springen(true);
   };
   const loslassen = (): void => { if (mensch && dabei && kannLoslassen(mensch.tat.art)) kurzSpringen(); };
+  /** Dabei schaut er in die Kamera, also zu dem, der ihn spielt. */
+  const tanzen = (): void => { if (mensch && dabei && (mensch.tanz === 'geht' || mensch.tanz === 'laeuft')) { fuehle('druck'); tu({ art: 'tanzen', winkel: quelle.blick().gier + Math.PI }); } };
   const jagt = alien !== null && !alien.weg && !ende;
   const uebersicht = (): void => { if (jagt) { fuehle('druck'); onUebersicht(!alien.uebersicht); } };
-  const greifen = (): void => { if (!jagt) return; fuehle('halten'); if (alien.davor) onReparieren(alien.davor); else onGreifen(); };
-  /** Mit jemandem in der Hand heißt derselbe Knopf „Werfen“. */
-  const schlag = (): void => { if (jagt && (alien.wirft || (!alien.voll && !alien.faustlos && alien.faust === null))) { fuehle('halten'); onSchlag(); } };
+  const greifen = (): void => { if (!jagt || alien.waffe?.vor === 'falsch') return; fuehle('halten'); if (alien.davor) onReparieren(alien.davor); else if (alien.waffe?.vor) tu({ art: 'zumachen' }); else onGreifen(); };
+  /** Mit jemandem in der Hand heißt derselbe Knopf „Werfen“, mit der Waffe vor einem Ausgang „Ablegen“: Der große macht dort zu. */
+  const schlag = (): void => { if (jagt && alien.waffe?.vor) { fuehle('halten'); onGreifen(); } else if (jagt && (alien.wirft || (!alien.voll && !alien.faustlos && alien.faust === null))) { fuehle('halten'); onSchlag(); } };
   const horchen = (): void => { if (jagt && !alien.taub && alien.horchen === null) { fuehle('halten'); onHorchen(); } };
   const karte = (): void => { fuehle('druck'); setKarteGross((an) => !an); };
   const schaut = lage?.zuschauen ?? null, fliegt = schaut && !schaut.filmt ? schaut : null, schaue = (was: Parameters<typeof onZuschauen>[0]): void => { if (fliegt) { fuehle('druck'); onZuschauen(was); } };
@@ -122,7 +124,7 @@ export function Anzeige({ quelle, verbunden, knackt = false, tu, springen, onZie
   tasten.current = {
     tun: schaut ? () => schaue('naechster') : alien ? greifen : tun,
     springen: alien ? (an) => { if (an) schlag(); } : druck,
-    horchen: mensch ? loslassen : horchen, karte: schaut ? () => schaue('haus') : alien ? uebersicht : () => { if (dabei) karte(); },
+    horchen: !mensch ? horchen : kannLoslassen(mensch.tat.art) ? loslassen : tanzen, karte: schaut ? () => schaue('haus') : alien ? uebersicht : () => { if (dabei) karte(); },
     zurueck: () => { if (!ende) setMenue((an) => !an); },
     ueberspringen: ueberspringt,
     schautZu: schaut !== null,
@@ -171,7 +173,7 @@ export function Anzeige({ quelle, verbunden, knackt = false, tu, springen, onZie
           : hinweis && <Hinweiszeile hinweis={hinweis} />}
         {dabei && (mensch.versteckt || mensch.gedeckt) && <p className="skj-versteckt" data-halb={!mensch.versteckt || undefined} role="status"><Versteckbild />{t(mensch.versteckt ? 'schuhkarton.jagd.versteckt' : 'schuhkarton.jagd.gedeckt')}</p>}
         {klickrat && !zeigt && !schaut?.filmt && geraet === 'tasten' && <p className="skj-klickrat"><Symbol art="maus" />{t('schuhkarton.jagd.klickenUmsehen')}</p>}
-        {dabei && !knackt && <MenschKnoepfe mensch={mensch} zug={quelle.zug} gerappelt={quelle.gerappelt} onDruck={druck} onLoslassen={loslassen} />}
+        {dabei && !knackt && <MenschKnoepfe mensch={mensch} zug={quelle.zug} gerappelt={quelle.gerappelt} onDruck={druck} onLoslassen={loslassen} onTanzen={tanzen} />}
         {fliegt && <Zuschauknoepfe lage={fliegt} onHaus={() => schaue('haus')} onFolgen={() => schaue('naechster')} />}
         {jagt && <AlienKnoepfe alien={alien} onGreifen={greifen} onSchlag={schlag} onHorchen={horchen} onUebersicht={uebersicht} />}
         {menue && <Menue rolle={lage.rolle} uebt={!!uebung} vibration={vibration} onVibration={setVibration} onZu={() => setMenue(false)} onVerlassen={onVerlassen} />}

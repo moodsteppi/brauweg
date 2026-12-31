@@ -6,10 +6,11 @@ import { ROHREBENE } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import { verteileSkins } from '@brauweg/schuhkarton-kern/jagd/skins';
 import { STADTEBENE, STADTFEST } from '@brauweg/schuhkarton-kern/jagd/stadt';
 import { imSchaum } from '@brauweg/schuhkarton-kern/jagd/wanne';
-import type { Flaeche, MenschId, MenschSicht, MenschZustand, Punkt, Punkt3, Schlupf, Sicht, Sitz } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { KANTE, SCHLAG } from '@brauweg/schuhkarton-kern/jagd/werte';
+import type { Blattsprung, Flaeche, MenschId, MenschSicht, MenschZustand, Punkt, Punkt3, Schlupf, Sicht, Sitz, Wandhalt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { KANTE, SCHLAG, WURF } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { taktanteil } from './alienfuehrung';
+import { blatthaltung } from './blattbild';
 import { bildhoehe, ebeneVon, type Ebene } from './ebene';
 import type { MenschZustandsname } from '../modelle/mensch';
 import type { Tritt } from '../modelle/mensch/tritte';
@@ -32,8 +33,14 @@ export interface Haltungslage {
   zustand: MenschZustand; tempo: number; amBoden: boolean; hoch?: number; rest?: number; schlupf?: Pick<Schlupf, 'ding' | 'raus'> | null; sabotage?: { nr: number; t: number } | null;
   /** In der Hand: So viel des Takts, in dem er strampelt, ist schon um, 0 bis 1. */
   takt?: number;
+  /** Er tanzt, solange er dabei stehen bleibt. */
+  tanzt?: boolean;
   /** Er sitzt im Flitzer, auch wenn der gerade nicht fährt, sondern in der Hand hängt oder fliegt. */
   imAuto?: boolean;
+  /** In den Blättern der Liane: in welchem, und wie hoch seine Füße gerade im Bild sind. */
+  blatt?: (Pick<Blattsprung, 'nr' | 'lage' | 'dauer'> & { fuesse: number }) | null;
+  /** Er klebt an einer Wand, kippt gerade herunter oder liegt danach davor (wandkleben.ts im Kern). */
+  klebt?: boolean;
 }
 /** Wer im Flitzer sitzt, und wo dessen Sitz im Bild gerade ist. */
 export interface Autositz { mensch: MenschId; ort: Matrix4 }
@@ -44,14 +51,17 @@ export function haltungAus(l: Haltungslage): { name: MenschZustandsname; tempo: 
   if (l.imAuto) return l.zustand === 'faehrt' ? { name: 'faehrt', tempo: l.tempo } : { name: 'haengt_im_auto', tempo: l.takt ?? 0 };
   if (l.zustand === 'zappelt') return { name: 'zappelt', tempo: l.takt ?? 0 };
   if (l.zustand === 'zieht_hoch') return { name: 'zieht_hoch', tempo: (l.hoch ?? 0) / KANTE.dauer };
+  if (l.zustand === 'geworfen' && l.klebt) return { name: (l.rest ?? 0) > WURF.danach ? 'klebt' : 'liegt_bauch', tempo: l.rest ?? 0 };
   if (l.zustand === 'geworfen') return l.amBoden ? { name: 'liegt', tempo: l.rest ?? SCHLAG.liegen } : { name: 'fliegt', tempo: l.tempo };
   if (l.zustand === 'sabotiert') return { name: HANDGRIFF[l.sabotage?.nr ?? DOMINO]!, tempo: l.sabotage?.t ?? 0 };
   // Losgelassen schaut er zu, was daraus wird, solange er dabei stehen bleibt.
   if (l.zustand === 'steht' && l.sabotage && l.sabotage.t < zeiten(l.sabotage.nr).ende) return { name: 'staunt', tempo: zeiten(l.sabotage.nr).trifft - l.sabotage.t };
+  if (l.zustand === 'steht' && l.tanzt) return { name: 'tanzen', tempo: 0 };
   // An der Hakenkanone drückt er ab wie am Laser, am Seil klettert er, und im Papierflugzeug sitzt er wie im Auto. `fliegt` heißt beim Modell, wen das Alien geschleudert hat.
   if (l.zustand === 'zielt') return { name: 'zieht_ab', tempo: 0.5 };
   if (l.zustand === 'hangelt') return { name: 'klettert', tempo: l.tempo };
   if (l.zustand === 'fliegt') return { name: 'faehrt', tempo: l.tempo };
+  if (l.blatt && (l.zustand === 'federt' || l.zustand === 'schnellt')) return blatthaltung(l.blatt, l.blatt.fuesse);
   if (l.zustand === 'schluepft') return { name: l.schlupf ? schlupfhaltung(l.schlupf.ding, l.schlupf.raus) : 'laeuft', tempo: l.tempo };
   return { name: l.zustand, tempo: l.tempo };
 }
@@ -78,7 +88,11 @@ interface Figur {
   satz: { von: Vector3; dauer: number; seit: number } | null;
   /** Sitzt im Papierflugzeug und liegt mit ihm in der Kurve. */
   schwebt: Schwebelage | null;
+  /** Klebt an der Wand oder liegt danach davor: Von dort flog er im Bild herein, und so lange ist das her. */
+  klebt: { von: Vector3; seit: number } | null;
 }
+/** So viele Sekunden rutscht er beim Einschlag im Bild an die Stelle, an der er hängen bleibt. */
+const HINEIN = 0.07;
 /** Höchstens so weit (m) ist ein Satz ins Auto oder heraus, so lange (s) dauert er, und so hoch geht er. Fällt einer aus der Hand in den Schuhkarton, dauert es ein wenig länger. */
 const SATZ = { ab: 0.2, weit: 5, nah: 1.8, dauer: 0.28, faellt: 0.42, hoch: 0.42 } as const;
 /** So schnell dreht sich die Figur in die Flugrichtung und nach dem Aufstehen wieder zurück. */
@@ -88,7 +102,7 @@ const ABPRALL = { weit: 0.75, dauer: 0.42 } as const;
 /** Rutscht sie schneller als so viele Meter je Sekunde, staubt es, alle so viele Sekunden ein Wölkchen. */
 const STAUBT = { ab: 1.1, takt: 0.045 } as const;
 /** Was bei einem Neuanfang vergessen ist. */
-const VERGESSEN = { gehalten: false, geworfen: null, dreh: 0, schlupf: null, prall: null, staubt: 0, imAuto: false, satz: null, schaum: Infinity, schwebt: null } as const;
+const VERGESSEN = { gehalten: false, geworfen: null, dreh: 0, schlupf: null, prall: null, staubt: 0, imAuto: false, satz: null, schaum: Infinity, schwebt: null, klebt: null } as const;
 const HIER: Punkt = { x: 0, z: 0 };
 /** So hoch (m) ist die Hüfte: Darum dreht sich, wer im Film durch die Luft wirbelt. */
 const HUEFTE = 0.55;
@@ -198,7 +212,7 @@ export class Figuren {
         continue;
       }
       f.imGlas = null;
-      gruppe.visible = id === ich ? eigeneZeigen || inHand : o === null ? ebene === 'oben' : ebene === 'oben' ? ebeneVon(o.y) !== 'rohr' && ebeneVon(o.y) !== 'stadt' : ebeneVon(o.y) === ebene;
+      gruppe.visible = id === ich ? eigeneZeigen || inHand : o === null ? ebene === 'oben' : ebene === 'oben' ? ebeneVon(o.y) !== 'rohr' : ebeneVon(o.y) === ebene;
       if (!m || !o) { f.modell.aktualisieren(dt); continue; }
 
       if (f.gehalten && !inHand) { gruppe.scale.setScalar(1); gruppe.rotation.set(0, 0, 0); }
@@ -218,9 +232,11 @@ export class Figuren {
         f.dreh = 0; f.geworfen = null; f.schlupf = f.prall = null;
         sitz!.ort.decompose(gruppe.position, gruppe.quaternion, this.p);
       } else if (!inHand) {
-        this.drehe(f, l.zustand === 'geworfen', o.x - gruppe.position.x, o.z - gruppe.position.z, o.winkel, dt);
+        const klebt = this.klebe(f, l.klebt ?? null, o.winkel, dt);
+        if (!klebt) this.drehe(f, l.zustand === 'geworfen', o.x - gruppe.position.x, o.z - gruppe.position.z, o.winkel, dt);
         const weg = this.federe(f, dt);
         gruppe.position.set(o.x + weg.x, bildhoehe(o) + hoch, o.z + weg.z);
+        if (klebt && klebt.seit < HINEIN) gruppe.position.lerp(klebt.von, 1 - klebt.seit / HINEIN);
         if (l.zustand === 'fliegt') schwebe((f.schwebt ??= neueSchwebelage(o.x, gruppe.position.y, o.z, o.winkel)), o.x, gruppe.position.y, o.z, o.winkel, dt);
         else if (f.schwebt) { f.schwebt = null; gruppe.rotation.set(0, 0, 0); }
         if (f.schwebt) legeSich(gruppe, f.schwebt); else gruppe.rotation.y = o.winkel + f.dreh;
@@ -230,7 +246,7 @@ export class Figuren {
 
       // Das Knacken und die Sabotage kennt nur der Server; die Vorhersage steht dabei bloß still.
       const zustand = l !== m && l.zustand === 'steht' && (m.zustand === 'knackt' || m.zustand === 'sabotiert') ? m.zustand : l.zustand;
-      const { name, tempo } = haltungAus({ zustand, tempo: l.tempo, amBoden: l.amBoden, hoch: hochVon(l), rest: l.liegt ?? SCHLAG.liegen - (f.geworfen ?? 0), schlupf: l.schlupf, sabotage: sabotage.get(id) ?? null, takt: m.zustand === 'zappelt' ? taktVon(eigen ? b.neu : b.bis, id) : undefined, imAuto });
+      const { name, tempo } = haltungAus({ zustand, blatt: l.blatt ? { ...l.blatt, fuesse: o.y } : null, tempo: l.tempo, amBoden: l.amBoden, hoch: hochVon(l), rest: l.liegt ?? SCHLAG.liegen - (f.geworfen ?? 0), klebt: !!l.klebt, schlupf: l.schlupf, sabotage: sabotage.get(id) ?? null, takt: m.zustand === 'zappelt' ? taktVon(eigen ? b.neu : b.bis, id) : undefined, tanzt: m.tanzt !== undefined, imAuto });
       if (springt) f.modell.zustand(springt); else f.modell.zustand(name, tempo);
       f.modell.unangreifbar(m.blinkt);
       // Sich selbst hört man auch, wenn die Kamera die eigene Figur gerade nicht zeigt.
@@ -245,7 +261,7 @@ export class Figuren {
         // Je höher der Sprung, desto kleiner der Fleck: Daran sieht man, wie weit es hinabgeht.
         this.flecken.push([p.x, y, p.z, 0.8 * Math.max(0.45, 1 - (p.y - y) * 0.16)]);
       }
-      if ((gruppe.visible || id === ich) && !inHand && !imAuto && l.gang === null && !f.schwebt) this.fuesse.push({ mensch: id, x: o.x, y: o.y, z: o.z, tempo: l.tempo });
+      if ((gruppe.visible || id === ich) && !inHand && !imAuto && l.gang === null && !f.schwebt) this.fuesse.push({ mensch: id, x: o.x, y: o.y, z: o.z, tempo: l.tempo, blatt: l.blatt ?? null });
     }
     this.hauben.fertig();
   }
@@ -290,6 +306,16 @@ export class Figuren {
     if (p.seit >= ABPRALL.dauer) { f.prall = null; return HIER; }
     const weit = ABPRALL.weit * p.wucht * Math.sin(Math.PI * Math.sqrt(p.seit / ABPRALL.dauer));
     return { x: p.hin.x * weit, z: p.hin.z * weit };
+  }
+  /** An der Wand schaut er in den Raum: Er flog rücklings hinein, also dreht sich dabei nichts, auch wenn der Kern den Blick umstellt. */
+  private klebe(f: Figur, halt: Wandhalt | null, winkel: number, dt: number): Figur['klebt'] {
+    if (!halt) return f.klebt = null;
+    const { position, rotation } = f.modell.gruppe;
+    if (f.klebt) f.klebt.seit += dt; else { f.klebt = { von: position.clone(), seit: dt }; f.dreh = Math.atan2(Math.sin(rotation.y - winkel), Math.cos(rotation.y - winkel)); }
+    f.dreh *= Math.exp(-DREHRATE * 2 * dt);
+    f.prall = null;
+    f.geworfen = (f.geworfen ?? 0) + dt;
+    return f.klebt;
   }
   private staube(f: Figur, tempo: number, dt: number): void {
     if (tempo < STAUBT.ab) { f.staubt = 0; return; }

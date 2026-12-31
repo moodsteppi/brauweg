@@ -3,16 +3,16 @@
  * Sekunden ist er weg, und er zeigt nur, wo jemand WAR. Liegt die Stelle im Bild, laufen dort Ringe über den Boden, und hier steht nichts.
  *
  * Wer gerade ausbricht, dessen Gesicht geht zwei Sekunden lang mit: am Rand mit Pfeil und der Strecke dorthin, im Bild gleich über ihm. Danach schickt der Server den Ort nicht
- * mehr, und es ist weg.
+ * mehr, und es ist weg. Läuft seine Kreatur frei herum, hört es sonst nur sie: Dann steht hier statt der Echos ihr Gesicht, mit den Metern bis zu ihr.
  */
 import { useEffect, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
 
 import type { MenschId, SkinId } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { t } from '../../../i18n';
-import { SKINFARBE } from '../../farben';
+import { SKINFARBE, TIERFARBE } from '../../farben';
 import { skinVon } from '../../skin';
-import { Gesicht, Pfeilbild } from './Bilder';
+import { Gesicht, Pfeilbild, Tiergesicht } from './Bilder';
 import type { Spielquelle } from './lage';
 
 /** So lange bleibt ein Pfeil stehen (s). */
@@ -23,7 +23,8 @@ const RAND_PX = 56;
 /** So hoch schwebt es über dem, der gerade im Bild ausbricht. */
 const UEBER_IHM = 64;
 
-export interface Horchpfeil { mensch: MenschId; skin: SkinId; grad: number; /** 0 frisch bis 1 vorbei. */ alter: number; /** Er bricht aus, so viele Meter von der Hand. */ weit?: number; /** Er ist im Bild, dort, als Anteil von Breite und Höhe. */ bei?: { x: number; y: number } }
+/** `mensch` und `skin` fehlen bei der Kreatur. */
+export interface Horchpfeil { mensch: MenschId | null; skin: SkinId | null; grad: number; /** 0 frisch bis 1 vorbei. */ alter: number; /** Er bricht aus, so viele Meter von der Hand. */ weit?: number; /** Er ist im Bild, dort, als Anteil von Breite und Höhe. */ bei?: { x: number; y: number } }
 
 /** Das Alien schaut immer nach −z: rechts im Bild ist +x, unten ist +z. */
 export function horchpfeile(quelle: Spielquelle): Horchpfeil[] {
@@ -41,7 +42,12 @@ export function horchpfeile(quelle: Spielquelle): Horchpfeil[] {
     const bei = imBild(m);
     pfeile.push({ mensch: m.mensch, skin: skinVon(s.sitze, m.mensch), grad: bei ? 180 : zeigt(m)!, alter: 0, weit: Math.round(Math.hypot(m.x - hand.x, m.z - hand.z)), ...(bei && { bei }) });
   }
-  for (const e of quelle.gehoert().echos) {
+  const { tier, echos } = quelle.gehoert();
+  if (s.nurKreatur) {
+    const alter = tier ? (s.zeit - tier.um) / ECHO_S : 1, grad = tier && alter >= 0 && alter < 1 ? zeigt(tier) : null;
+    return grad === null ? pfeile : [...pfeile, { mensch: null, skin: null, grad, alter: Math.round(alter * 50) / 50, weit: Math.round(Math.hypot(tier!.x - hand.x, tier!.z - hand.z)) }];
+  }
+  for (const e of echos) {
     const alter = (s.zeit - e.um) / ECHO_S, grad = zeigt(e);
     if (alter < 0 || alter >= 1 || grad === null || s.ausbrecher.some((m) => m.mensch === e.mensch)) continue;
     const neu = { mensch: e.mensch, skin: skinVon(s.sitze, e.mensch), grad, alter: Math.round(alter * 50) / 50 };
@@ -81,8 +87,8 @@ export function Horchpfeile({ quelle, stehen }: { quelle: Spielquelle; stehen?: 
   return (
     <div ref={halter} className="skj-echos">
       {pfeile.map(({ mensch, skin, grad, alter, weit, bei, x, y }) => (
-        <span key={mensch} className="skj-echo" data-draussen={weit !== undefined || undefined} role="img" aria-label={t(weit === undefined ? 'schuhkarton.jagd.echo' : 'schuhkarton.jagd.echo.draussen')} style={{ left: x, top: y, opacity: 1 - alter ** 4 }}>
-          <Gesicht id={skin} /><i style={{ transform: `rotate(${grad}deg) translateY(-34px)` }}><Pfeilbild farbe={SKINFARBE[skin]} /></i>{weit !== undefined && !bei && <b>{weit} m</b>}
+        <span key={mensch ?? 'tier'} className="skj-echo" data-draussen={(weit !== undefined && skin !== null) || undefined} data-tier={skin === null || undefined} role="img" aria-label={t(skin === null ? 'schuhkarton.jagd.echo.kreatur' : weit === undefined ? 'schuhkarton.jagd.echo' : 'schuhkarton.jagd.echo.draussen')} style={{ left: x, top: y, opacity: 1 - alter ** 4 }}>
+          {skin === null ? <Tiergesicht /> : <Gesicht id={skin} />}<i style={{ transform: `rotate(${grad}deg) translateY(-34px)` }}><Pfeilbild farbe={skin === null ? TIERFARBE : SKINFARBE[skin]} /></i>{weit !== undefined && !bei && <b>{weit} m</b>}
         </span>
       ))}
     </div>

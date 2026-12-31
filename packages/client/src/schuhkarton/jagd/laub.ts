@@ -5,17 +5,17 @@
  * Gerechnet wird nur mit Füßen, die in der Sicht stehen. Dem Alien fehlen die Gedeckten darin, also regt sich bei ihm auch nichts.
  */
 import { gruenBei } from '@brauweg/schuhkarton-kern/jagd/gruen';
-import type { MenschId, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { Blattsprung, MenschId, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { MENSCH } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { FARBE } from '../modelle/stil-haus';
 import type { Wirkungsmodell } from './modelle/wirkung';
 
-export interface Fuesse extends Punkt3 { mensch: MenschId; tempo: number }
+export interface Fuesse extends Punkt3 { mensch: MenschId; tempo: number; /** In welchem Blatt der Liane (modelle/lianenleben.ts). */ blatt?: Pick<Blattsprung, 'nr' | 'lage'> | null }
 
 /** Alle so viele Sekunden lösen sich ein paar Blätter. */
 const TAKT = 0.26;
-const LAUB = { zahl: 3, farben: [FARBE.laub, FARBE.laubTief, FARBE.blattgruen], wucht: 0.22, gross: 0.15 } as const;
+export const LAUB = { zahl: 3, farben: [FARBE.laub, FARBE.laubTief, FARBE.blattgruen], wucht: 0.22, gross: 0.15 } as const;
 /** Im Heckengang steht die Kamera dicht dahinter: Große Blätter flögen ihr vor die Linse. */
 const IM_GANG = { ...LAUB, zahl: 2, wucht: 0.12, gross: 0.06 } as const;
 

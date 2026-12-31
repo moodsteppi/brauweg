@@ -16,7 +16,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 
 import type { Aktion, OffeneAufgabe, Panne, PflichtSicht, PflichtStufe, SpielArt, SpielSicht, SpielZug } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { spielFertig, type Urteil } from '@brauweg/schuhkarton-kern/jagd/spiele/index';
-import { WEG } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { WAFFE, WEG, istWaffenspiel } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { t } from '../../../i18n';
 import { beimDruck } from '../../oberflaeche/druck';
@@ -45,6 +45,7 @@ import { Socken } from './Socken';
 import { Suppe } from './Suppe';
 import { Teller } from './Teller';
 import { Wanne } from './Wanne';
+import { Waffe } from './Waffe';
 import { Spieluhr, Vorausbuch, istOffen, type Stand } from './vorausbuch';
 import { Zugbuch, fortschritt, type Regung } from './zugbuch';
 import './minispiele.css';
@@ -54,14 +55,17 @@ type Eigen = NonNullable<PflichtSicht['eigen']>;
 /** Der Rahmen reicht jedem Spiel nur die eigene Aufgabe; das weiß der Übersetzer hier nicht mehr. */
 const SPIEL_TEIL = {
   kessel: Kessel, fliege: Fliege, suppe: Suppe, kabel: Kabel, socken: Socken, rohr: Rohr, muell: Muell, katze: Katze, teller: Teller, buecher: Buecher, lampe: Lampe, schalter: Schalter, fernseher: Fernseher, motor: Motor, wanne: Wanne,
+  // Die zehn Ausgänge macht es mit einer Waffe zu; welche es ist, weiß das Werkfeld.
+  magnet: Waffe, frost: Waffe, nagler: Waffe, schweiss: Waffe, schaum: Waffe, netz: Waffe, pfropfen: Waffe, schwerkraft: Waffe, harpune: Waffe, kaugummi: Waffe,
 } as unknown as Record<SpielArt, ComponentType<Spielteil<SpielSicht> & Offenteil<OffeneAufgabe>>>;
 
 /** Was groß dasteht, wenn ein Zug danebenging. Wo nichts schiefgehen kann, wird es nie gebraucht. */
 const RUF: Readonly<Record<SpielArt, Ruf>> = {
   kessel: 'daneben', fliege: 'verfehlt', suppe: 'schnell', kabel: 'passtNicht', socken: 'passtNicht', rohr: 'daneben', muell: 'falscheTonne', katze: 'daneben', teller: 'frueh', buecher: 'verfehlt', lampe: 'daneben', schalter: 'daneben', fernseher: 'daneben', motor: 'frueh', wanne: 'daneben',
+  magnet: 'daneben', frost: 'daneben', nagler: 'daneben', schweiss: 'daneben', schaum: 'daneben', netz: 'daneben', pfropfen: 'daneben', schwerkraft: 'daneben', harpune: 'daneben', kaugummi: 'passtNicht',
 };
 /** Und wenn es ohne Zug geschah: Der Becher lief über, ein Teller fiel. */
-const VERPASST: Partial<Record<SpielArt, Ruf>> = { kessel: 'spaet', teller: 'spaet' };
+const VERPASST: Partial<Record<SpielArt, Ruf>> = { kessel: 'spaet', teller: 'spaet', kaugummi: 'spaet' };
 
 export interface MinispielVorgabe {
   pflicht: PflichtSicht | null | undefined;
@@ -90,7 +94,7 @@ export function Minispiel({ pflicht, pannen, zeit, fliegt = false, alien = 0, gu
 const versatz = (sekunden: number): CSSProperties => ({ '--skm-seit': `${-Math.max(0, sekunden).toFixed(2)}s` }) as CSSProperties;
 
 /** So breit ist das Bild je Höhe. Bis es gemessen ist, eines wie auf dem Handy. */
-function useSeiten(flaeche: RefObject<HTMLDivElement | null>): number {
+export function useSeiten(flaeche: RefObject<HTMLDivElement | null>): number {
   const hoch = useHochkant(), [gemessen, setze] = useState<number | null>(null);
   useLayoutEffect(() => {
     const miss = (): void => { const r = flaeche.current!.getBoundingClientRect(); setze(r.width > 0 && r.height > 0 ? r.width / r.height : null); };
@@ -108,8 +112,8 @@ const RUCK = { dauer: 0.4, weit: 9 } as const;
 function Reparatur({ stufe, spiel, kaputt, eigen, zeit, fliegt, alien, guete, haenge, tu }: { alien: number; guete: Guete; haenge: MinispielVorgabe['haenge']; fliegt: boolean; stufe: PflichtStufe; spiel: SpielArt; kaputt: boolean; eigen: Eigen; zeit: number; tu: MinispielVorgabe['tu'] }): ReactNode {
   const [, zeichneNeu] = useState(0);
   const [angefangen, faengtAn] = useState(false);
-  /** Ist es eine Panne oder nur das vor dem Anpfiff? Der erste Blick zählt: Mit dem letzten guten Zug ist sie behoben und steht in keiner Sicht mehr. */
-  const [panne] = useState(kaputt);
+  /** Ist es eine Panne (oder ein offener Ausgang) oder nur das vor dem Anpfiff? Der erste Blick zählt: Mit dem letzten guten Zug ist sie behoben und steht in keiner Sicht mehr. */
+  const waffe = istWaffenspiel(spiel), [panne] = useState(kaputt || waffe);
   const [funken, setzeFunken] = useState<readonly Funke[]>([]);
   const [fehlerNr, setzeFehlerNr] = useState(0), [ruf, setzeRuf] = useState<{ wort: Ruf; nach?: number } | null>(null);
   const tuJetzt = useRef(tu);
@@ -187,8 +191,8 @@ function Reparatur({ stufe, spiel, kaputt, eigen, zeit, fliegt, alien, guete, ha
   const fehler = useCallback((): void => { const regung = alt?.fehler(jetzt()); if (regung) zeige(regung, MITTE, 0, VERPASST[spiel]); }, [buch, zeige]);
   const ziehe = useCallback((zug: SpielZug, wo: Ort = MITTE, nach = 0): Urteil => {
     const urteil = buch instanceof Vorausbuch ? buch.zug(zug, jetzt()) : 'nichts';
-    // Den Korb setzt jedes Bild ohnehin; ein gedrehtes Rohr soll man sofort sehen.
-    if (urteil !== 'nichts' && zug.spiel !== 'buecher') zeige(urteil === 'gut' ? 'gut' : urteil === 'falsch' ? 'fehler' : null, wo, nach);
+    // Den Korb setzt jedes Bild ohnehin, und ein Strahl brennt zwanzigmal je Sekunde; ein gedrehtes Rohr soll man sofort sehen.
+    if (urteil !== 'nichts' && zug.spiel !== 'buecher' && !(waffe && urteil === 'weiter')) zeige(urteil === 'gut' ? 'gut' : urteil === 'falsch' ? 'fehler' : null, wo, nach);
     return urteil;
   }, [buch, zeige]);
   const schau = useCallback((wo: Ort): Regung => {
@@ -216,7 +220,7 @@ function Reparatur({ stufe, spiel, kaputt, eigen, zeit, fliegt, alien, guete, ha
   const annahme = useMemo((): Werkstatt => ({ offen: offen && !zu, beginnt: () => faengtAn(true), feld: werk.lage.feld, werk, blick: durchblick(spiel, seiten), seiten, sanft }), [offen, zu, werk, seiten, sanft]);
 
   // Vor dem Anpfiff gibt es nichts, wohin es könnte.
-  const kannWeg = offen && panne, darfWeg = kannWeg && zeit - eigen.seit >= WEG.aufhoeren, gehWeg = (): void => { fuehle('druck'); tuJetzt.current({ art: 'aufhoeren' }); }, wegJetzt = useRef<(() => void) | null>(null);
+  const kannWeg = offen && panne, darfWeg = kannWeg && (waffe || zeit - eigen.seit >= WEG.aufhoeren), gehWeg = (): void => { fuehle('druck'); tuJetzt.current({ art: 'aufhoeren' }); }, wegJetzt = useRef<(() => void) | null>(null);
   wegJetzt.current = darfWeg ? gehWeg : null;
   useEffect(() => {
     const ab = new AbortController();
@@ -227,7 +231,7 @@ function Reparatur({ stufe, spiel, kaputt, eigen, zeit, fliegt, alien, guete, ha
   }, []);
 
   const Teil = SPIEL_TEIL[spiel];
-  const satz = t(`schuhkarton.minispiel.${fertig ? (panne ? `heil.${spiel}` : 'geschafft') : stufe !== 'kommt' ? `satz.${spiel}` : panne ? 'bleibtKaputt' : 'liegenlassen'}`);
+  const satz = t(`schuhkarton.minispiel.${fertig ? (panne ? `heil.${spiel}` : 'geschafft') : stufe !== 'kommt' ? `satz.${spiel}` : waffe ? 'bleibtOffen' : panne ? 'bleibtKaputt' : 'liegenlassen'}`);
   const wozu = fertig || stufe === 'kommt' ? null : t(`schuhkarton.minispiel.${panne ? `panne.${spiel}` : 'vorher'}`);
   return (
     <div ref={flaeche} className="skm" data-stufe={stufe} data-spiel={spiel} data-zu={zu || undefined} style={{ ...stil, '--skm-ab': ab.current ?? undefined } as CSSProperties}>
@@ -240,11 +244,11 @@ function Reparatur({ stufe, spiel, kaputt, eigen, zeit, fliegt, alien, guete, ha
         <div className="skm-kopf" data-fertig={fertig || undefined}>
           <div>{wozu && <small>{wozu}</small>}<p role="status">{satz}</p></div>
           {anzahl > 0 && <span className="skm-punkte" aria-hidden="true">{Array.from({ length: anzahl }, (_, i) => <i key={i} data-an={i < punkte || undefined} />)}</span>}
-          {stufe !== 'kommt' && <span className="skm-zeit" aria-hidden="true"><i data-laeuft={stufe === 'weg' || undefined} data-steht={fertig || undefined} style={{ animationDuration: `${panne ? WEG.hoechstens : WEG.vorsprungHoechstens}s` }} /></span>}
+          {stufe !== 'kommt' && <span className="skm-zeit" aria-hidden="true"><i data-laeuft={stufe === 'weg' || undefined} data-steht={fertig || undefined} style={{ animationDuration: `${waffe ? WAFFE.hoechstens : panne ? WEG.hoechstens : WEG.vorsprungHoechstens}s` }} /></span>}
         </div>
         <Patzer ruf={ruf} />
-        {/* Ab wann der Knopf da ist, sagt minispiele.css (WEG.aufhoeren). */}
-        {kannWeg && <button type="button" className="skm-weg" {...beimDruck(gehWeg)}><Kreuzbild /><b>{t('schuhkarton.minispiel.weggehen')}</b><Zeichen griff="abbrechen" /></button>}
+        {/* Ab wann der Knopf da ist, sagt minispiele.css (WEG.aufhoeren); mit einer Waffe gleich. */}
+        {kannWeg && <button type="button" className="skm-weg" data-gleich={waffe || undefined} {...beimDruck(gehWeg)}><Kreuzbild /><b>{t('schuhkarton.minispiel.weggehen')}</b><Zeichen griff="abbrechen" /></button>}
       </div>
     </div>
   );

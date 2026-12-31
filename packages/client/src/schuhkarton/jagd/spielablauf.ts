@@ -6,7 +6,7 @@
  * nach der Rückkehr ein Bild von vor zehn Sekunden in das neue, und eine Figur blitzte dort auf, wo sie längst nicht mehr ist.
  */
 import type {
-  Aktion, Eingabe, EreignisSicht, KnackZug, MenschId, Punkt, Punkt3, Sicht, SpielArt, SpielZug,
+  Aktion, Eingabe, EreignisSicht, KnackZug, MenschId, Pannenart, Punkt, Punkt3, Sicht, SpielZug,
 } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { amHohenVorbei, DURCHGAENGE, festmacher, freieSicht, imKarton } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { aufprallVon, gerappelt, type Vorfall } from '@brauweg/schuhkarton-kern/jagd/bewegung';
@@ -14,6 +14,7 @@ import { OHNE_KNOPF, wurfplatz, zappeltakt } from '@brauweg/schuhkarton-kern/jag
 import { ALIEN, DT, STOERT } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { mische, mischeWinkel, VERSATZ, Zeitabgleich } from '../abgleich';
+import { hoeheWie } from './ebene';
 import { traegerVon } from './oberflaeche/aliens';
 import { Handfuehrung, Vorhersage, type Eigenbild, type Zug } from './vorhersage';
 
@@ -198,8 +199,8 @@ export class Spielablauf {
   fuehre(p: Punkt): void { if (this.handFrei) this.hand.fuehre(p); }
   /** Kein Finger führt mehr. */
   loslassen(): void { this.hand.loslassen(); }
-  /** Einmal getippt: dorthin und zupacken, mit voller Hand dorthin und abstellen. */
-  greife(p: Punkt): void { if (this.handFrei) this.senden({ art: 'greifen', ...this.hand.greife(p, this.haeltEtwas) }); }
+  /** Einmal getippt: dorthin und zupacken, mit voller Hand dorthin und abstellen. Zappelt die Kreatur darin, bringt sie die erst nach Hause. */
+  greife(p: Punkt): void { if (this.handFrei && !this.sicht!.alien.kreatur) this.senden({ art: 'greifen', ...this.hand.greife(p, this.haeltEtwas) }); }
   /** Für den großen Knopf: zupacken, wo die Hand ist. Wen sie im Kreis hat oder welches Ding unter ihr steht, entscheidet der Kern; mit voller Hand stellt sie dort ab. */
   greifeHier(): void { if (this.handOrt) this.greife(this.handOrt); }
   /** Mit der Faust auf den Boden, dort, wo die Hand gerade ist. Hat sie jemanden oder den Flitzer, wirft sie den stattdessen weg. */
@@ -214,7 +215,9 @@ export class Spielablauf {
   get wirftHinein(): boolean { return this.sicht?.alien.traegt != null && this.handOrt !== null && wurfplatz(this.handOrt, this.hand.wurfrichtung) !== null; }
   /** Auf den Boden klopfen und lauschen. Geht auch mit voller Hand. */
   horche(): void { if (this.handFrei) this.senden({ art: 'horchen' }); }
-  repariere(spiel: SpielArt): void { if (this.handFrei) this.senden({ art: 'reparieren', spiel }); }
+  repariere(spiel: Pannenart): void { if (this.handFrei) this.senden({ art: 'reparieren', spiel }); }
+  /** Mit seiner Waffe vor dem offenen Ausgang: anlegen. Ob sie passt, entscheidet der Server. */
+  macheZu(): void { if (this.handFrei) this.senden({ art: 'zumachen' }); }
   /** Ein Zug im Minispiel. Der Server verlangt steigende Nummern; doppelt Angekommenes verwirft er daran. */
   spielzug(zug: SpielZug): void {
     if (this.sicht?.alien.pflicht?.stufe !== 'weg') return;
@@ -230,7 +233,7 @@ export class Spielablauf {
   /** Kann das Alien seine Hand gerade steuern? */
   get handFrei(): boolean { const s = this.sicht; return !!s && s.ich.rolle === 'alien' && !istFort(s); }
   /** Hat sie jemanden oder ein Ding? Dann heißt Tippen abstellen. */
-  get haeltEtwas(): boolean { const a = this.sicht?.alien; return !!a && (a.traegt !== null || a.haelt !== null || a.flitzer !== null); }
+  get haeltEtwas(): boolean { const a = this.sicht?.alien; return !!a && (a.traegt !== null || a.haelt !== null || a.flitzer !== null || a.waffe !== null); }
 
   // -------------------------------------------------------------- Bild
 
@@ -277,14 +280,17 @@ export class Spielablauf {
     const ort = { x: f.x, y: f.y, z: f.z, mensch: m, um: s.zeit };
     if (v.art === 'sprung') this.beiEreignis({ art: 'sprung', ...ort });
     if (v.art === 'landung') this.beiEreignis({ art: 'landung', hoehe: v.hoehe, ...aufprallVon(v), ...ort });
+    if (v.art === 'klebt') this.beiEreignis({ art: 'klebt', wucht: v.wucht, pappe: v.halt.pappe === true, ...ort });
+    if (v.art === 'pelltAb') this.beiEreignis({ art: 'pelltAb', pappe: v.halt.pappe === true, ...ort });
     if (v.art === 'rumms') this.beiEreignis({ art: 'rumms', wucht: v.wucht, ...ort });
     if (v.art === 'platsch') this.beiEreignis({ art: 'platsch', laut: v.laut, hinein: v.hinein, ...ort });
+    if (v.art === 'blatt') this.beiEreignis({ ...v, ...ort });
     if (v.art === 'schlupf') this.beiEreignis({ art: 'schlupf', ding: v.ding, raus: v.raus, ...ort, ...v.aussen });
     // In ein Loch gefallen ist auch ein Gang, aber den Weg durch ein Loch meldet der Server: Mit dem Knopf entscheidet nur er darüber.
     if (v.art === 'gang' && OHNE_KNOPF.has(DURCHGAENGE[v.nr]!.art)) this.beiEreignis({ art: 'durchgang', durchgang: v.nr, rueck: v.rueck, ...ort });
   }
   private schonGemeldet(e: EreignisSicht): boolean {
-    return (e.art === 'sprung' || e.art === 'landung' || e.art === 'schlupf' || e.art === 'rumms' || e.art === 'platsch' || (e.art === 'durchgang' && DURCHGAENGE[e.durchgang] !== undefined && OHNE_KNOPF.has(DURCHGAENGE[e.durchgang]!.art))) && e.mensch === this.sicht?.ich.mensch && this.vorhersage.stand !== null;
+    return (e.art === 'sprung' || e.art === 'landung' || e.art === 'schlupf' || e.art === 'rumms' || e.art === 'platsch' || e.art === 'blatt' || e.art === 'klebt' || e.art === 'pelltAb' || (e.art === 'durchgang' && DURCHGAENGE[e.durchgang] !== undefined && OHNE_KNOPF.has(DURCHGAENGE[e.durchgang]!.art))) && e.mensch === this.sicht?.ich.mensch && this.vorhersage.stand !== null;
   }
 }
 
@@ -293,7 +299,7 @@ function suchhoehe({ alien: a, menschen }: Sicht, hand: Punkt): number {
   if (a.traegt) return Math.max(0, a.hand.y - ALIEN.luft);
   const meint = a.anlauf && menschen.find((m) => m.id === a.anlauf!.mensch);
   if (meint) return Math.max(0, meint.y);
-  let hoch = 0, weite: number = a.haelt || a.flitzer ? 0 : ALIEN.umschau;
+  let hoch = 0, weite: number = a.haelt || a.flitzer || a.waffe ? 0 : ALIEN.umschau;
   for (const m of menschen) {
     const d = Math.hypot(m.x - hand.x, m.z - hand.z);
     if (d > weite || m.blinkt || imKarton(m) || !freieSicht(hand, m)) continue;
@@ -308,6 +314,7 @@ export function ortVon(von: Sicht, bis: Sicht, t: number, id: number | null): (P
   const b = bis.menschen.find((m) => m.id === id);
   if (!b) return null;
   const a = von === bis ? b : von.menschen.find((m) => m.id === id);
-  if (!a || Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) > 1.5) return { x: b.x, y: b.y, z: b.z, winkel: b.winkel };
-  return { x: mische(a.x, b.x, t), y: mische(a.y, b.y, t), z: mische(a.z, b.z, t), winkel: mischeWinkel(a.winkel, b.winkel, t) };
+  const ay = a ? hoeheWie(a.y, b.y) : 0;
+  if (!a || Math.hypot(b.x - a.x, b.y - ay, b.z - a.z) > 1.5) return { x: b.x, y: b.y, z: b.z, winkel: b.winkel };
+  return { x: mische(a.x, b.x, t), y: mische(ay, b.y, t), z: mische(a.z, b.z, t), winkel: mischeWinkel(a.winkel, b.winkel, t) };
 }

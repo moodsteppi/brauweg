@@ -1,21 +1,36 @@
 /**
- * Wasser, Licht und Luft in Tropfstadt: der Kanal, die Rinne, was auf das Rad stürzt, der Brunnen, die Lichtsäule unter dem Abfluss und alles, was darin schwebt. Drei Netze mit eigenen
- * Programmen; gerechnet wird auf der Grafikkarte aus der Uhr, hier ändert sich danach nichts mehr.
+ * Wasser, Glas und Luft in Tropfstadt: der Kanal, das gläserne Stück der Wasserleitung mit dem, was hindurchströmt, die Strahlen aus dem undichten Abfluss und alles, was tropft und schwebt.
+ * Zwei Netze mit eigenen Programmen; gerechnet wird auf der Grafikkarte, hier ändert sich danach nichts mehr. Wie weit das Wasser in der Leitung schon geflossen ist, steht in
+ * `uFluss`: Der Hahn oben geht auf und zu, also darf man es nicht aus der Uhr rechnen, sonst spränge es dabei.
  */
 import { AdditiveBlending, BufferGeometry, DoubleSide, Float32BufferAttribute, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, ShaderMaterial } from 'three';
 
-import { ABFLUSS, BRUNNEN, KANAL, KANALWASSER, PFLASTER, RINNE, STEINPLATZ, WASSERRAD } from '@brauweg/schuhkarton-kern/jagd/stadt';
+import { ABFLUSS, BAUCH, KANAL, KANALWASSER, PFLASTER, STEINPLATZ, WASSERWERK } from '@brauweg/schuhkarton-kern/jagd/stadt';
 
 import { wuerfel } from '../../../modelle/stil-haus';
 import { PUNKT_GLSL, type Stadtuniformen } from './stoff';
 
 type P3 = readonly [number, number, number];
-/** Sammelt Streifen: je Ecke der Ort, quer und längs in Metern, Tempo und Art (0 Fläche, 1 Strahl). */
+const A = ABFLUSS, W = WASSERWERK, P = PFLASTER;
+/** Zwei Muffen am Abfluss sind undicht: Von dort spritzt es im Bogen, und wo es ankommt, steht ein Becher (zierde.ts). */
+export const LECKS: readonly { von: P3; nach: P3 }[] = [[-0.62, 1.94, 0.86], [-2.5, 1.94, 0.74], [0.35, 0.94, 0.62]].map(([w, y, weit]) => {
+  const c = Math.cos(w!), s = Math.sin(w!); return { von: [A.x + c * (A.r + 0.01), y!, A.z + s * (A.r + 0.01)], nach: [A.x + c * weit!, P + 0.16, A.z + s * weit!] };
+});
+/** Hier tropft es vom Bauch, bis auf `bis`: in Becher, auf Dächer und auf aufgespannte Planen. */
+export const TROPFT: readonly { x: number; z: number; bis: number; faengt: 'becher' | 'plane' | null }[] = [
+  { x: -0.52, z: 3.55, bis: P + 0.14, faengt: 'becher' }, { x: 0.52, z: 2.72, bis: P + 0.14, faengt: 'becher' }, { x: 1.62, z: 3.5, bis: P + 0.14, faengt: 'becher' }, { x: 8.42, z: 3.98, bis: P + 0.14, faengt: 'becher' }, { x: 6.98, z: 3.62, bis: P + 0.14, faengt: 'becher' },
+  { x: 1.15, z: 3.3, bis: 2.27, faengt: 'plane' }, { x: 3.0, z: 4.0, bis: 2.27, faengt: 'plane' }, { x: 8.15, z: 3.42, bis: 2.27, faengt: 'plane' }, { x: 9.75, z: 3.42, bis: 2.27, faengt: 'plane' },
+  { x: 4.6, z: 3.95, bis: P, faengt: null }, { x: -1.1, z: 1.5, bis: P + 1.25, faengt: null }, { x: 7.4, z: 4.15, bis: P + 1.15, faengt: null }, { x: 8.7, z: 2.05, bis: KANALWASSER, faengt: null }, { x: 3.3, z: 2.05, bis: KANALWASSER, faengt: null },
+];
+/** So dick ist das Glas `x` neben seiner Mitte, als halbe Höhe. */
+const BIRNE: readonly (readonly [number, number])[] = [[-0.66, 0.31], [-0.6, 0.44], [-0.52, 0.52], [-0.4, 0.58], [-0.2, W.hoch], [0, W.hoch], [0.2, W.hoch], [0.4, 0.58], [0.52, 0.52], [0.6, 0.44], [0.66, 0.31]];
+
+/** Sammelt Flächen: je Ecke der Ort, wohin sie schaut, dazu quer und längs in Metern, Tempo und Art (0 Kanal, 1 Strahl, 2 Glas vorn, 3 das Wasser hinten im Glas). */
 class Streifen {
-  readonly ort: number[] = []; readonly fluss: number[] = []; readonly index: number[] = [];
-  viereck(e: readonly [P3, P3, P3, P3], uv: readonly (readonly [number, number])[], tempo: number, art: number): void {
+  readonly ort: number[] = []; readonly hin: number[] = []; readonly fluss: number[] = []; readonly index: number[] = [];
+  viereck(e: readonly [P3, P3, P3, P3], uv: readonly (readonly [number, number])[], tempo: number, art: number, hin: readonly P3[] = []): void {
     const n = this.ort.length / 3;
-    e.forEach((p, i) => { this.ort.push(...p); this.fluss.push(uv[i]![0], uv[i]![1], tempo, art); });
+    e.forEach((p, i) => { this.ort.push(...p); this.hin.push(...(hin[i] ?? [0, 1, 0])); this.fluss.push(uv[i]![0], uv[i]![1], tempo, art); });
     this.index.push(n, n + 1, n + 2, n, n + 2, n + 3);
   }
   /** Band entlang einer Bahn, zweimal über Kreuz, damit es von überall Breite hat. */
@@ -31,54 +46,68 @@ class Streifen {
   }
 }
 /** Wurfbahn von `a` nach `b`. */
-const wurf = (a: P3, b: P3, hoch: number, teile: number): P3[] => Array.from({ length: teile + 1 }, (_, i): P3 => { const t = i / teile; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t + hoch * 4 * t * (1 - t), a[2] + (b[2] - a[2]) * t]; });
+const wurf = (a: P3, b: P3, hoch: number, teile: number): P3[] => Array.from({ length: teile + 1 }, (_, i): P3 => { const t = i / teile; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t * t + hoch * 4 * t * (1 - t), a[2] + (b[2] - a[2]) * t]; });
 
 function wassernetz(u: Stadtuniformen, fein: boolean): Mesh {
-  const s = new Streifen(), K = KANAL, y = KANALWASSER, flach = (x0: number, x1: number): void => s.viereck([[x0, y, K.z1], [x1, y, K.z1], [x1, y, K.z0], [x0, y, K.z0]], [[1, -x0], [1, -x1], [-1, -x1], [-1, -x0]], 0.55, 0);
-  flach(K.x0, K.x1);
-  // Im Becken steht es und kräuselt sich um die Säule.
-  const n = 20;
-  for (let i = 0; i < n; i++) { const [a, b] = [i, i + 1].map((j) => (j / n) * 2 * Math.PI) as [number, number], r = BRUNNEN.r - 0.24, p = (w: number, q: number): P3 => [BRUNNEN.x + Math.cos(w) * q, BRUNNEN.y - 0.1, BRUNNEN.z + Math.sin(w) * q]; s.viereck([p(a, r), p(a, 0.2), p(b, 0.2), p(b, r)], [[a * 2, 1.1], [a * 2, 0], [b * 2, 0], [b * 2, 1.1]], -0.3, 0); }
-  // Aus der Dichtung in die Rinne, die Rinne hinab, auf das Rad, und von den Schaufeln in den Kanal.
-  const { von, nach } = RINNE, l = Math.hypot(nach.x - von.x, nach.z - von.z), dx = (nach.x - von.x) / l, dz = (nach.z - von.z) / l, q = 0.17;
-  s.strahl([[von.x, ABFLUSS.y - 0.35, von.z], [von.x, 7.6, von.z], [von.x, von.y + 0.02, von.z]], (t) => 0.1 + 0.05 * t, 5.5);
-  s.viereck([[von.x - dz * q, von.y + 0.03, von.z + dx * q], [von.x + dz * q, von.y + 0.03, von.z - dx * q], [nach.x + dz * q, nach.y + 0.03, nach.z - dx * q], [nach.x - dz * q, nach.y + 0.03, nach.z + dx * q]], [[-1, 0], [1, 0], [1, l], [-1, l]], 2.6, 0);
-  s.strahl(wurf([nach.x, nach.y + 0.02, nach.z], [nach.x + 0.62, WASSERRAD.y + 1.1, nach.z], 0.1, 4), () => 0.22, 3.4);
-  s.strahl([[WASSERRAD.x + 1.62, WASSERRAD.y + 0.7, WASSERRAD.z], [WASSERRAD.x + 1.74, WASSERRAD.y - 0.4, WASSERRAD.z], [WASSERRAD.x + 1.5, 0.15, WASSERRAD.z]], (t) => 0.2 + 0.16 * t, 4.2);
-  // Der Brunnen: aus der Schale fünf Bögen, oben ein kleiner Schirm.
-  const m = fein ? 7 : 5;
-  for (let i = 0; i < m; i++) { const w = (i / m) * 2 * Math.PI, c = Math.cos(w), d = Math.sin(w); s.strahl(wurf([BRUNNEN.x + c * 0.52, 1.74, BRUNNEN.z + d * 0.52], [BRUNNEN.x + c * 0.92, BRUNNEN.y - 0.1, BRUNNEN.z + d * 0.92], 0.1, 4), (t) => 0.05 + 0.04 * t, 2.6); s.strahl(wurf([BRUNNEN.x + c * 0.03, 2.44, BRUNNEN.z + d * 0.03], [BRUNNEN.x + Math.cos(w + 0.4) * 0.44, 1.74, BRUNNEN.z + Math.sin(w + 0.4) * 0.44], 0.3, 4), () => 0.028, 2.4); }
+  const s = new Streifen(), K = KANAL, y = KANALWASSER;
+  s.viereck([[K.x0, y, K.z1], [K.x1, y, K.z1], [K.x1, y, K.z0], [K.x0, y, K.z0]], [[1, -K.x0], [1, -K.x1], [-1, -K.x1], [-1, -K.x0]], 0.55, 0);
+  for (const l of LECKS) s.strahl(wurf(l.von, l.nach, 0.02, 5), (t) => 0.016 + 0.018 * t, 3);
+  // Das Glas zuletzt, und zweimal: erst die Hälfte hinter dem Rad, satt wie tiefes Wasser, dann die davor, fast klar. So steht das Rad mitten im Wasser und ist doch gut zu sehen.
+  const n = fein ? 24 : 16, q = W.tief / W.hoch, ecke = (i: number, j: number): P3 => { const [x, r] = BIRNE[i]!, w = (j / n) * 2 * Math.PI; return [W.x + x, W.y + Math.cos(w) * r, W.z + Math.sin(w) * r * q]; };
+  const schaut = (i: number, j: number): P3 => { const vor = BIRNE[Math.max(0, i - 1)]!, nach = BIRNE[Math.min(BIRNE.length - 1, i + 1)]!, w = (j / n) * 2 * Math.PI, a = -(nach[1] - vor[1]) / (nach[0] - vor[0]), l = Math.hypot(a, Math.cos(w), Math.sin(w) / q); return [a / l, Math.cos(w) / l, Math.sin(w) / q / l]; };
+  for (const art of [3, 2]) for (let i = 0; i + 1 < BIRNE.length; i++) for (let j = 0; j < n; j++) { const e = [[i, j], [i, j + 1], [i + 1, j + 1], [i + 1, j]] as const; s.viereck(e.map(([a, b]) => ecke(a, b)) as unknown as readonly [P3, P3, P3, P3], e.map(([a, b]) => [BIRNE[a]![0], (b / n) * 2 * Math.PI] as const), 1, art, e.map(([a, b]) => schaut(a, b))); }
   const g = new BufferGeometry();
-  g.setAttribute('position', new Float32BufferAttribute(s.ort, 3)); g.setAttribute('aFluss', new Float32BufferAttribute(s.fluss, 4)); g.setIndex(s.index);
+  g.setAttribute('position', new Float32BufferAttribute(s.ort, 3)); g.setAttribute('normal', new Float32BufferAttribute(s.hin, 3)); g.setAttribute('aFluss', new Float32BufferAttribute(s.fluss, 4)); g.setIndex(s.index);
   const netz = new Mesh(g, new ShaderMaterial({
     uniforms: { ...u }, transparent: true, depthWrite: false, side: DoubleSide,
     vertexShader: /* glsl */ `
       attribute vec4 aFluss;
       varying vec4 vFluss;
-      varying vec3 vOrt;
-      void main() { vOrt = position; vFluss = aFluss; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      varying vec3 vOrt, vHin;
+      void main() { vOrt = position; vHin = normal; vFluss = aFluss; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: /* glsl */ `${PUNKT_GLSL}
+      uniform float uFluss, uStrom;
       varying vec4 vFluss;
+      varying vec3 vHin;
       float w2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float rausch(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(w2(i), w2(i + vec2(1.0, 0.0)), f.x), mix(w2(i + vec2(0.0, 1.0)), w2(i + vec2(1.0, 1.0)), f.x), f.y); }
       void main() {
         sieb(0.0);
-        float t = uZeit * (0.8 + 0.35 * uHell);
         vec3 farbe; float deckt;
-        if (vFluss.w < 0.5) {
-          vec2 p = vec2(vFluss.x * 1.7, vFluss.y * 1.25 - t * vFluss.z);
-          float a = rausch(p * 1.6 + vec2(0.0, 0.3 * t)), b = rausch(p * 3.1 - vec2(1.7, 0.2 * t)), welle = a * 0.65 + b * 0.35;
+        if (vFluss.w > 1.5) {
+          // Glas, bis oben voll Wasser: am Rand sieht man es, in der Mitte sieht man hindurch.
+          bool hinten = vFluss.w > 2.5;
+          vec3 hin = normalize(uAuge - vOrt), n = normalize(vHin);
+          float schraeg = dot(hin, n) * (hinten ? -1.0 : 1.0);
+          if (schraeg < 0.0) discard;
+          float rand = 1.0 - schraeg, um = vFluss.y;
+          vec4 l = raumlicht(vOrt + n * 0.25);
+          // Was strömt, zieht Fäden; unten, wo es auf die Schaufeln drückt, die meisten.
+          float faden = rausch(vec2((vFluss.x + uFluss * 1.6) * 3.2, um * 5.0)) * 0.6 + rausch(vec2((vFluss.x + uFluss * 2.1) * 7.0, um * 11.0)) * 0.4, stark = smoothstep(0.56, 0.78, faden) * (0.25 + 0.75 * uStrom) * (0.45 + 0.55 * smoothstep(0.2, -0.8, n.y));
+          vec3 wasser = mix(vec3(0.05, 0.36, 0.56), vec3(0.2, 0.66, 0.82), 0.5 + 0.5 * n.y) * (0.7 + 0.35 * min(1.0, dot(l, vec4(0.3)))) * (0.75 + 0.25 * uHell);
+          farbe = mix(wasser, vec3(0.86, 0.98, 1.0), stark * (hinten ? 0.6 : 1.0)); deckt = hinten ? 0.78 : 0.16 + 0.34 * stark;
+          if (!hinten) {
+          // Zwei Glanzstreifen auf jeder Seite, oben, wo das Licht herkommt, und an den Enden schmaler.
+          float a = abs(abs(um - 3.14159) - 2.25), glanz = smoothstep(0.17, 0.1, a) * smoothstep(0.5, 0.42, abs(vFluss.x + 0.04)) + smoothstep(0.045, 0.02, abs(a - 0.29)) * smoothstep(0.34, 0.27, abs(vFluss.x - 0.06));
+          farbe = mix(farbe, vec3(1.0), 0.9 * glanz); deckt = max(deckt, 0.72 * glanz);
+          // Der Rand: erst hell, ganz außen ein Tuschestrich wie um alles andere.
+          float hell = smoothstep(0.5, 0.86, rand); farbe = mix(farbe, vec3(0.8, 0.97, 1.0), hell * 0.7); deckt = max(deckt, 0.62 * hell);
+          float strich = smoothstep(0.9, 0.95, rand); farbe = mix(farbe, vec3(0.1, 0.13, 0.22), strich); deckt = max(deckt, 0.9 * strich);
+          }
+        } else if (vFluss.w < 0.5) {
+          vec2 p = vec2(vFluss.x * 1.7, vFluss.y * 1.25 - uZeit * vFluss.z);
+          float a = rausch(p * 1.6 + vec2(0.0, 0.3 * uZeit)), b = rausch(p * 3.1 - vec2(1.7, 0.2 * uZeit)), welle = a * 0.65 + b * 0.35;
           // Die Laternen spiegeln sich als lange, zittrige Bahnen.
-          vec4 l = raumlicht(vOrt + vec3((a - 0.5) * 1.4, 1.1, (b - 0.5) * 1.4));
+          vec4 l = raumlicht(vOrt + vec3((a - 0.5) * 0.7, 0.8, (b - 0.5) * 0.7));
           farbe = vec3(0.05, 0.16, 0.24) + vec3(0.09, 0.3, 0.32) * welle + l.rgb * uHell * vec3(0.55, 0.62, 0.7) * smoothstep(0.4, 0.75, welle) + vec3(0.5, 0.75, 0.9) * l.a * 0.35;
           farbe += vec3(0.5, 0.75, 0.78) * smoothstep(0.035, 0.0, abs(welle - 0.56)) * (0.35 + dot(l, vec4(0.25)));
           deckt = 0.82;
         } else {
-          vec2 p = vec2(vFluss.x * 1.6, vFluss.y * 1.6 - t * vFluss.z);
-          float a = rausch(p * vec2(2.2, 1.1)), rand = 1.0 - smoothstep(0.45, 1.0, abs(vFluss.x) + (a - 0.5) * 0.5);
+          vec2 p = vec2(vFluss.x * 1.6, vFluss.y * 4.0 - uZeit * vFluss.z * 2.0);
+          float a = rausch(p * vec2(1.4, 1.1)), rand = 1.0 - smoothstep(0.45, 1.0, abs(vFluss.x) + (a - 0.5) * 0.5);
           vec4 l = raumlicht(vOrt);
           farbe = vec3(0.45, 0.72, 0.82) * (0.45 + l.a * 0.8) + l.rgb * uHell * 0.35 + vec3(0.35) * smoothstep(0.6, 0.8, a);
-          deckt = rand * (0.42 + 0.4 * smoothstep(0.45, 0.7, a));
+          deckt = rand * (0.5 + 0.4 * smoothstep(0.45, 0.7, a));
         }
         gl_FragColor = vec4(dunst(farbe), deckt);
         #include <tonemapping_fragment>
@@ -89,74 +118,48 @@ function wassernetz(u: Stadtuniformen, fein: boolean): Mesh {
   return netz;
 }
 
-/** Das Tageslicht, das durch den Abfluss fällt: ein Kegel, an den Rändern weich, mit Streifen vom Sieb. */
-function lichtsaeule(u: Stadtuniformen): Mesh {
-  const n = 28, ort: number[] = [], uv: number[] = [], index: number[] = [], unten = PFLASTER, oben = ABFLUSS.y - 0.3;
-  for (const [y, r] of [[oben, 1.75], [unten, 3.3]] as const) for (let i = 0; i <= n; i++) { const w = (i / n) * 2 * Math.PI; ort.push(ABFLUSS.x + Math.cos(w) * r, y, ABFLUSS.z + Math.sin(w) * r); uv.push(i / n, y === oben ? 1 : 0); }
-  for (let i = 0; i < n; i++) index.push(i, i + 1, i + n + 2, i, i + n + 2, i + n + 1);
-  const g = new BufferGeometry();
-  g.setAttribute('position', new Float32BufferAttribute(ort, 3)); g.setAttribute('uv', new Float32BufferAttribute(uv, 2)); g.setIndex(index);
-  const netz = new Mesh(g, new ShaderMaterial({
-    uniforms: { ...u }, transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending,
-    vertexShader: /* glsl */ `
-      varying vec2 vU; varying vec3 vOrt;
-      void main() { vU = uv; vOrt = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-    fragmentShader: /* glsl */ `
-      uniform vec3 uAuge; uniform float uZeit, uDa;
-      varying vec2 vU; varying vec3 vOrt;
-      void main() {
-        // Wie schräg man durch die Säule schaut: am Rand dünn, in der Mitte dick.
-        vec2 m = vOrt.xz - vec2(${ABFLUSS.x.toFixed(2)}, ${ABFLUSS.z.toFixed(2)}), b = normalize(vOrt.xz - uAuge.xz);
-        float dick = abs(dot(normalize(m), b)), innen = smoothstep(2.0, 5.5, length(uAuge.xz - vec2(${ABFLUSS.x.toFixed(2)}, ${ABFLUSS.z.toFixed(2)})));
-        float streif = 0.72 + 0.28 * sin(vU.x * 37.7 + sin(uZeit * 0.23) * 2.0) * sin(vU.x * 18.8 - uZeit * 0.11);
-        float k = pow(dick, 1.6) * streif * mix(0.05, 0.3, vU.y * vU.y) * smoothstep(0.0, 0.12, vU.y) * mix(0.35, 1.0, innen) * uDa;
-        gl_FragColor = vec4(vec3(0.72, 0.9, 1.0) * k, 1.0);
-      }`,
-  }));
-  netz.renderOrder = 4;
-  return netz;
-}
-
-/** Staub im Licht, fallende Tropfen, Spritzer am Rad, Funken um den Stein, Seifenblasen vom Teehaus: je Teilchen ein Viereck, das zur Kamera schaut. */
+/** Staub im Licht, fallende Tropfen, Blasen im Glas, Funken um den Stein, Seifenblasen dort, wo es bis zum Wannenrand hinaufgeht: je Teilchen ein Viereck, das zur Kamera schaut. */
 function luft(u: Stadtuniformen, fein: boolean): Mesh {
   const z = wuerfel(77), art: number[] = [], wuerfe: number[] = [];
-  for (const [nr, viele] of [[0, 46], [1, 26], [2, 26], [3, 22], [4, 16]] as const) for (let i = 0; i < (fein ? viele : viele * 0.5); i++) { art.push(nr); wuerfe.push(z(), z(), z(), z()); }
+  for (const [nr, viele] of [[0, 34], [2, 44], [3, 18], [4, 14]] as const) for (let i = 0; i < (fein ? viele : viele * 0.5); i++) { art.push(nr); wuerfe.push(z(), z(), z(), z()); }
+  for (const t of TROPFT) for (let i = 0; i < (t.faengt || fein ? 1 : 0); i++) { art.push(1); wuerfe.push(t.x, t.z, t.bis, z()); }
+  // Rund um den Flansch, wo der Abfluss aus dem Bauch kommt, hört es nie auf.
+  for (let i = 0; i < (fein ? 12 : 6); i++) { const w = z() * 6.283, r = A.r + 0.1 + z() * 0.22; art.push(1); wuerfe.push(A.x + Math.cos(w) * r, A.z + Math.sin(w) * r, P, z()); }
   const g = new InstancedBufferGeometry();
   g.setAttribute('position', new Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
   g.setAttribute('aArt', new InstancedBufferAttribute(new Float32Array(art), 1)); g.setAttribute('aWurf', new InstancedBufferAttribute(new Float32Array(wuerfe), 4));
   g.instanceCount = art.length;
-  const v = (...n: number[]): string => `vec3(${n.map((w) => w.toFixed(3)).join(', ')})`;
+  const v = (...n: number[]): string => `vec3(${n.map((w) => w.toFixed(3)).join(', ')})`, f = (n: number): string => n.toFixed(3);
   const netz = new Mesh(g, new ShaderMaterial({
     uniforms: { ...u }, transparent: true, depthWrite: false, blending: AdditiveBlending,
     vertexShader: /* glsl */ `
-      uniform float uZeit, uHell;
+      uniform float uZeit, uHell, uFluss, uStrom;
       attribute float aArt; attribute vec4 aWurf;
       varying vec2 vU; varying vec4 vFarbe; varying float vArt;
       void main() {
         vec4 w = aWurf; vec3 p; float g = 0.02, lang = 1.0; vec4 f = vec4(1.0);
         float a = w.x * 6.2832;
         if (aArt < 0.5) {
-          float r = sqrt(w.y) * 2.6, t = uZeit * (0.05 + 0.06 * w.z);
-          p = ${v(ABFLUSS.x, 0, ABFLUSS.z)} + vec3(cos(a + t) * r, 0.6 + mod(w.w * 9.0 + uZeit * 0.12 * (w.z - 0.4), 9.0), sin(a + t * 1.3) * r);
-          g = 0.014 + 0.016 * w.z; f = vec4(0.8, 0.95, 1.0, 0.5 + 0.4 * sin(uZeit * (0.6 + w.z) + a));
+          p = vec3(mix(-2.2, 11.2, w.x), 0.5 + mod(w.w * 4.0 + uZeit * 0.05 * (w.z + 0.3), 4.0), mix(0.95, 5.5, w.y)) + vec3(sin(uZeit * 0.31 + a), 0.0, cos(uZeit * 0.27 + a)) * 0.2;
+          g = 0.007 + 0.008 * w.z; f = vec4(0.8, 0.95, 1.0, 0.4 + 0.3 * sin(uZeit * (0.6 + w.z) + a));
         } else if (aArt < 1.5) {
-          // Vom Ring fällt es in den Brunnen und daneben: anfangs hängt der Tropfen noch.
-          float s = fract(uZeit * (0.22 + 0.2 * w.z) + w.w), fall = max(0.0, s - 0.35) / 0.65;
-          p = ${v(ABFLUSS.x, 0, ABFLUSS.z)} + vec3(cos(a) * 2.05, ${(ABFLUSS.y - 0.44).toFixed(2)} - fall * fall * ${(ABFLUSS.y - 0.44 - PFLASTER).toFixed(2)}, sin(a) * 2.05);
-          g = 0.03 * min(1.0, s * 4.0); lang = 1.0 + 5.0 * fall; f = vec4(0.6, 0.9, 1.0, 0.95);
+          // Anfangs hängt der Tropfen noch, dann fällt er, und wo er aufkommt, blitzt es kurz.
+          float s = fract(uZeit * (0.32 + 0.2 * w.w) + w.w * 7.0), fall = clamp((s - 0.5) / 0.3, 0.0, 1.0), da = step(fall, 0.999);
+          p = vec3(w.x, mix(${f(BAUCH.y - 0.03)}, w.z + 0.02, fall * fall), w.y);
+          g = da > 0.5 ? 0.02 * min(1.0, s * 3.0) : 0.05 * smoothstep(0.8, 0.86, s) * (1.0 - smoothstep(0.86, 0.95, s)); lang = 1.0 + 4.0 * fall * da; f = vec4(0.6, 0.9, 1.0, da > 0.5 ? 0.95 : 0.5);
         } else if (aArt < 2.5) {
-          float s = fract(uZeit * (0.9 + 0.5 * w.z) + w.w);
-          vec3 von = w.y < 0.5 ? ${v(WASSERRAD.x + 0.75, WASSERRAD.y + 1.35, WASSERRAD.z)} : ${v(WASSERRAD.x + 1.5, 0.2, WASSERRAD.z)};
-          p = von + vec3(cos(a) * s * 0.9, s * (1.5 + w.z) - s * s * 2.6, sin(a) * s * 0.7);
-          g = 0.035 * (1.0 - 0.6 * s); f = vec4(0.7, 0.95, 1.0, 0.8 * (1.0 - s));
+          // Blasen im Glas: Sie kommen von rechts, weichen dem Rad vorn und hinten aus und werden zur Enge hin wieder in die Mitte gedrückt.
+          float s = fract(w.w + uFluss * (0.55 + 0.45 * w.z)), x = 0.62 - 1.24 * s, dick = sqrt(max(0.0, 1.0 - pow(abs(x) / 0.72, 3.0))), hoch = (w.x * 2.0 - 1.0) * 0.86;
+          p = ${v(W.x, W.y, W.z)} + vec3(x, hoch * dick * ${f(W.hoch * 0.9)} + sin(uZeit * 3.0 + a) * 0.015, (w.y < 0.5 ? -1.0 : 1.0) * mix(0.04, 0.19 + 0.12 * fract(w.y * 7.0), dick) * sqrt(1.0 - hoch * hoch));
+          g = (0.009 + 0.016 * w.z * w.z) * (0.75 + 0.5 * uStrom); f = vec4(0.8, 0.98, 1.0, (0.55 + 0.45 * uStrom) * smoothstep(0.0, 0.08, s) * (1.0 - smoothstep(0.92, 1.0, s)) * step(w.x + w.w, 0.75 + 1.5 * uStrom));
         } else if (aArt < 3.5) {
-          float s = fract(uZeit * (0.1 + 0.1 * w.z) + w.w), r = 0.75 + 0.7 * w.y;
-          p = ${v(STEINPLATZ.x, 1.8, STEINPLATZ.z)} + vec3(cos(a + s * 5.0) * r, s * 3.6, sin(a + s * 5.0) * r);
-          g = 0.03 + 0.02 * w.z; f = vec4(0.49, 1.0, 0.82, sin(s * 3.1416) * uHell);
+          float s = fract(uZeit * (0.12 + 0.12 * w.z) + w.w), r = 0.22 + 0.3 * w.y;
+          p = ${v(STEINPLATZ.x, 1.0, STEINPLATZ.z)} + vec3(cos(a + s * 5.0) * r, s * 1.5, sin(a + s * 5.0) * r);
+          g = 0.013 + 0.01 * w.z; f = vec4(0.49, 1.0, 0.82, sin(s * 3.1416) * uHell);
         } else {
           float s = fract(uZeit * (0.05 + 0.04 * w.z) + w.w);
-          p = vec3(mix(-7.0, 12.0, w.x), 2.0 + s * 6.0, mix(-6.4, 6.4, w.y)) + vec3(sin(uZeit * 0.7 + a) * 0.35, 0.0, cos(uZeit * 0.6 + a) * 0.35);
-          g = 0.06 + 0.07 * w.z; f = vec4(0.75, 0.9, 1.0, 0.55 * smoothstep(0.0, 0.1, s) * (1.0 - smoothstep(0.92, 1.0, s)));
+          p = (w.x < 0.5 ? vec3(-1.75, 1.8 + s * 2.8, mix(2.4, 4.3, w.y)) : vec3(10.95, 0.6 + s * 4.0, mix(1.4, 5.2, w.y))) + vec3(sin(uZeit * 0.7 + a) * 0.16, 0.0, cos(uZeit * 0.6 + a) * 0.2);
+          g = 0.03 + 0.04 * w.z; f = vec4(0.75, 0.9, 1.0, 0.55 * smoothstep(0.0, 0.1, s) * (1.0 - smoothstep(0.92, 1.0, s)));
         }
         vU = position.xy; vFarbe = f; vArt = aArt;
         vec4 q = modelViewMatrix * vec4(p, 1.0);
@@ -164,19 +167,20 @@ function luft(u: Stadtuniformen, fein: boolean): Mesh {
         gl_Position = projectionMatrix * q;
       }`,
     fragmentShader: /* glsl */ `
-      uniform float uDa;
       varying vec2 vU; varying vec4 vFarbe; varying float vArt;
       void main() {
-        float r = length(vU), k = vArt > 3.5 ? smoothstep(1.0, 0.92, r) * (0.12 + 0.75 * smoothstep(0.72, 0.95, r)) + smoothstep(0.24, 0.0, length(vU - vec2(-0.4, 0.42))) : pow(max(0.0, 1.0 - r), 1.4) * 1.5;
-        gl_FragColor = vec4(vFarbe.rgb * k * vFarbe.a * uDa, 1.0);
+        float r = length(vU); bool blase = vArt > 3.5 || (vArt > 1.5 && vArt < 2.5);
+        float k = blase ? smoothstep(1.0, 0.9, r) * (0.14 + 0.8 * smoothstep(0.62, 0.92, r)) + smoothstep(0.3, 0.0, length(vU - vec2(-0.4, 0.42))) : pow(max(0.0, 1.0 - r), 1.4) * 1.5;
+        gl_FragColor = vec4(vFarbe.rgb * k * vFarbe.a, 1.0);
       }`,
   }));
-  netz.renderOrder = 5;
+  // Vor dem Glas gemalt, also liegt dessen Glanz darüber.
+  netz.renderOrder = 1;
   return netz;
 }
 
 export function baueWasser(u: Stadtuniformen, fein: boolean): { netze: Mesh[]; entsorgen(): void } {
-  const netze = [wassernetz(u, fein), lichtsaeule(u), luft(u, fein)];
+  const netze = [wassernetz(u, fein), luft(u, fein)];
   for (const n of netze) { n.frustumCulled = false; n.raycast = () => {}; }
   return { netze, entsorgen() { for (const n of netze) { n.geometry.dispose(); (n.material as ShaderMaterial).dispose(); } } };
 }

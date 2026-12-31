@@ -8,7 +8,7 @@ import { FENSTERBANK, GIESSKANNE } from '@brauweg/schuhkarton-kern/jagd/fensterp
 import { DECKENRING, FLUGZEUGPLATZ } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import { untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
-import type { AusgangArt, DurchgangArt, DurchgangZustand, Mensch, MenschSicht, Punkt3, Sicht, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { AusgangArt, DurchgangArt, DurchgangZustand, Mensch, MenschSicht, Punkt3, Sicht, Pannenart } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { zappeltakt } from '@brauweg/schuhkarton-kern/jagd/tun';
 import { versetze } from '@brauweg/schuhkarton-kern/jagd/welt';
 import { DACH, PANNE, STREICH as STREICHABLAUF, TAKT, TRAGEN, WURF } from '@brauweg/schuhkarton-kern/jagd/werte';
@@ -40,7 +40,7 @@ function druecke(r: Runde, f: Mensch): TatArt {
   if (f.luftweg) return f.luftweg.art === 'zielt' ? 'zielen' : f.luftweg.art === 'seil' ? 'hangeln' : 'abheben';
   if (f.zustand === 'faehrt') return 'einsteigen';
   if (vorher.zustand === 'faehrt') return 'aussteigen';
-  return f.zustand === 'knackt' ? (f.tutAn?.art === 'pflanze' ? 'giessen' : 'knacken') : 'nichts';
+  return f.zustand !== 'knackt' ? 'nichts' : f.tutAn?.art === 'pflanze' ? 'giessen' : f.tutAn?.art === 'terrarium' ? 'terrarium' : 'knacken';
 }
 
 /** Zwischen Kanne und Kante. */
@@ -231,11 +231,11 @@ it('ganze Runden: Beschriftung und Wirkung stimmen immer überein', () => {
       const { sicht, ich } = blick(r, f), tat = wasTutTun(sicht, ich), getan = druecke(r, f), wo = `Startwert ${startwert}, Takt ${r.welt.takt}, Mensch ${f.id}`;
       versuche++;
       gesehen.set(tat.art, (gesehen.get(tat.art) ?? 0) + 1);
-      if (tat.art === 'zappeln' || tat.art === 'unterwegs') {
+      if (tat.art === 'zappeln' || tat.art === 'unterwegs' || tat.art === 'klebt') {
         // Hier ist der Knopf zum Zappeln da oder gar nicht: „tun“ darf nichts bewirken, Zappeln genau dann, wenn er es anbietet und der Druck sitzt.
         expect(getan, wo).toBe('nichts');
         const { traegt } = r.welt.alien, vorher = f.zappeln, zeit = r.welt.zeit, ging = r.handeln(f.sitz, { art: 'zappeln', um: zeit });
-        if (tat.art === 'unterwegs') expect(ging, wo).toBe(false);
+        if (tat.art !== 'zappeln') expect(ging, wo).toBe(false);
         else {
           expect(tat.stand, wo).toBeCloseTo(vorher, 2);
           expect(Math.round((f.zappeln - vorher) * TRAGEN.treffer), wo).toBe(ging && zappeltakt(traegt!, zeit).druck === 'sitzt' ? 1 : 0);

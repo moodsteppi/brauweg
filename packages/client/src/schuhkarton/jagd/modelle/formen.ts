@@ -6,7 +6,7 @@ import type { Raum } from '@brauweg/schuhkarton-kern/jagd/typen';
 /** So dick sind die Außenwände; innen sitzen sie genau auf INNEN. */
 export { AUSSENWAND } from '@brauweg/schuhkarton-kern/jagd/grund';
 
-import { FARBE, type Anstrich, type Bastler, type P2 } from '../../modelle/stil-haus';
+import { amBoden, FARBE, type Anstrich, type Bastler, type P2 } from '../../modelle/stil-haus';
 
 export interface Kanten { x0: number; x1: number; z0: number; z1: number }
 /** Je Tunnelnetz eine Farbe, an seinen Löchern, auf der Karte und unten an den Wänden: So sieht man, welche zusammenhängen. */
@@ -59,6 +59,12 @@ export const kasten = (b: number, h: number): P2[] => [[-b / 2, -h / 2], [b / 2,
 /** Rechteck mit runden Ecken; `teile` je Ecke. */
 export const rundeck = (b: number, t: number, r: number, teile = 2): P2[] =>
   ([[1, 1], [-1, 1], [-1, -1], [1, -1]] as const).flatMap(([sx, sy], ecke) => Array.from({ length: teile + 1 }, (_, i): P2 => { const w = ((ecke + i / teile) * Math.PI) / 2; return [sx * (b / 2 - r) + Math.cos(w) * r, sy * (t / 2 - r) + Math.sin(w) * r]; }));
+/** Ein Polster mit Deckel, für alles Große, das oben flach endet. Ohne ihn schaut man von oben hinein (hohl.test.ts); liefe es stattdessen auf einen Punkt zu, zöge sich das Karo in die Mitte. */
+export function gepolstert(k: Bastler, umriss: readonly P2[], stufen: readonly (readonly [anteil: number, y: number])[], a: Anstrich): void {
+  const [g, y] = stufen[stufen.length - 1]!;
+  k.polster(umriss, stufen, a);
+  k.bei(amBoden(0, y, 0), () => k.blatt(umriss.map(([x, z]): P2 => [x * g, z * g]), { ...a, linie: 0 }));
+}
 /**
  * Von einer Wand, die der Kamera im Weg steht, bleibt unten ein Sockel (FUSSLEISTE in freiblick.ts). Etwas tiefer liegt in jeder ein Blatt, das man sonst nie sieht: Es
  * füllt den Sockel, sonst schaute man in etwas Hohles.

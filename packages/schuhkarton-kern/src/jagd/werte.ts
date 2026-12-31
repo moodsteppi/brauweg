@@ -5,7 +5,7 @@
  * (test/jagd-ausgleich-simulation.ts).
  */
 import { KNACKZAHLEN } from './knack/zahlen.js';
-import type { KrachArt, DurchgangArt, Farbe, Form, KnackArt, Menschenzahl, Muster, SpielArt, Stoerung, Zahlen } from './typen.js';
+import type { KrachArt, DurchgangArt, Farbe, Form, KnackArt, Menschenzahl, Muster, Pannenart, SpielArt, Stoerung, WaffenArt, TerrariumArt, Zahlen } from './typen.js';
 
 /** Takte je Sekunde. Server, Vorhersage im Client und Tests rechnen mit genau diesem Schritt. */
 export const TAKT = 20;
@@ -162,7 +162,7 @@ export const KARTONWERTE = {
 
 export const DURCHGANG = {
   /** Sekunden von einem Ende zum anderen; beim Brett von oben nach unten oder zurück. Der Sprung von der Kante gehört dazu. */
-  dauer: { brett: 0.6, klappe: 0.8, fenster: 1.3, luke: 1.5, gitter: 1.0, mauerloch: 0.9, oberlicht: 2.1, abfluss: 1.1, grabung: 1.9, rohrloch: 0.5, bodenloch: 1, wandloch: 1.2, seil: 2.1, leiter: KARTONWERTE.leiter, bretterloch: 1.4, rutsche: 3.1, schiffsluke: 1.1, stadtloch: 0.6, stadtaufzug: 2.8, toilette: 3,
+  dauer: { brett: 0.6, klappe: 0.8, fenster: 1.3, luke: 1.5, gitter: 1.0, mauerloch: 0.9, oberlicht: 2.1, abfluss: 1.1, grabung: 1.9, rohrloch: 0.5, bodenloch: 1, wandloch: 1.2, seil: 2.1, startloch: 0.35, leiter: KARTONWERTE.leiter, bretterloch: 1.4, rutsche: 3.1, schiffsluke: 1.1, toilette: 3,
     // Durch den Käfig geht niemand hindurch. Im Steigrohr klettert man hinauf; hinunter rutscht man (`rutscht`).
     flieger: 0, steigrohr: 4.6 } satisfies Record<DurchgangArt, number>,
   /** Im Steigrohr von oben nach unten. */
@@ -231,6 +231,8 @@ export const KANONE = {
   trifft: 0.55,
   /** So lange lädt sie nach einem Fehlschuss nach. */
   laedt: 1.4,
+  /** Der Kaugummi im Loch ist viel größer als der Ring: Dort zählt derselbe Ausschlag so oft. */
+  gummi: 2.2,
 } as const;
 /**
  * Am Seil: dasselbe Spiel wie beim Zappeln in der Hand. Fehlerfrei sind es gut 15 Sekunden bis nach oben, mit manchem Fehler bis 25. Wer gar nicht drückt, rutscht mit
@@ -330,6 +332,10 @@ export const KASTEN = {
 
 /** Die Karte, auf der geknackt wird: In diesem Feld stehen alle Orte auf ihr, auf dem Handy rund ein Pixel je Einheit. */
 export const KNACKFELD = { b: 360, h: 140 } as const;
+/** Dasselbe für die drei Spiele am Terrarium. Es passt hochkant wie quer auf den Bildschirm. */
+export const TERRARIUMFELD = { b: 400, h: 280 } as const;
+/** Der Reihe nach: Loch in die Scheibe, durch das Loch den Riegel ziehen, Deckel anheben. */
+export const TERRARIUMSPIELE: readonly TerrariumArt[] = ['schnitt', 'haken', 'gloeckchen'];
 /** Was an Kästchen und Ausgängen vorkommt. Am selben bekommt niemand eines zweimal. */
 export const KNACKSPIELE: readonly KnackArt[] = ['schloss', 'wischen', 'latten', 'draht', 'tresor', 'merken', 'wippe', 'trennen', 'knoten', 'welle', 'kippkasten', 'echo', 'halbieren', 'schatten', 'kaefer'];
 /** Knackspiele. Eines dauert einen geübten Menschen zwei bis viereinhalb Sekunden: Länger ist niemand vor der Hand sicher. */
@@ -370,6 +376,20 @@ export const KNACK = {
   /** `genau`: So viel darf fehlen, dann liegt sie in der Rille. `weg`: So viel fehlt am Anfang, in beidem. */
   welle: { wellen: { von: 1.5, bis: 4, genau: 0.13, weg: { von: 0.7, bis: 1.2 } }, hoehe: { von: 14, bis: 52, genau: 5, weg: { von: 12, bis: 19 } }, halten: 0.35 },
   ...KNACKZAHLEN,
+  /**
+   * Die drei am Terrarium, im Feld TERRARIUMFELD. Jedes dauert ohne Fehler sechs bis zehn Sekunden und verzeiht nichts: Ein Fehler macht Lärm und wirft an den Anfang zurück.
+   *
+   * Schnitt: `beulen` sind [so oft je Umlauf, so tief]. `daneben`: So weit neben der Linie quietscht es, `hast`: und wenn man so viele Einheiten mehr geschnitten hat, als `tempo`
+   * je Sekunde erlaubt. `fenster`: So weit vor und hinter dem Schnitt wird die Linie gesucht. `sprung`: Weiter kommt kein Finger in einem Stück.
+   */
+  schnitt: { radius: { x: 128, y: 92 }, beulen: [[2, 0.05], [3, 0.09], [5, 0.045]], punkte: 48, daneben: 9.5, tempo: 105, hast: 32, schritt: 3, ziel: 5, fenster: 34, sprung: 42 },
+  /** `zieht` und `bremst`: Feder und Dämpfung zwischen Finger und Haken; er schießt gut ein Viertel über das Ziel hinaus. `stift`: Halbmesser. In jeder Spalte geht es von einer Reihe zur nächsten, dann hinüber. */
+  haken: {
+    jeSekunde: 40, zieht: 60, bremst: 6.2, pendelt: { weit: 3, jeSekunde: 0.7 }, rinne: 42, stift: 8, ziel: 10,
+    spalten: [50, 150, 250, 350], reihen: [206, 66, 216, 64, 206], streut: { x: 6, y: 10 },
+  },
+  /** `rollt`: So stark zieht es die Kugel von der Mitte weg, `kraft`: so stark lenkt der ganz gekippte Deckel. `anfang`: So weit neben der Mitte liegt sie. */
+  gloeckchen: { jeSekunde: 40, halten: 7, rollt: 3, kraft: 5.5, bremst: 0.5, anfang: 0.12, stoesse: 6, stossAlle: 1.15, stoss: { von: 0.28, bis: 0.5 } },
 } as const;
 export const KNACKEN = {
   /** So lange nimmt das Spiel nach einem Fehler nichts an. */
@@ -378,6 +398,33 @@ export const KNACKEN = {
   leitung: 0.45,
   /** Schneller geht kein Riegel auf, auch nicht mit einem veränderten Gerät. Weit unter dem, was ein Finger schafft. */
   mindestens: 0.8,
+} as const;
+
+/** Das Terrarium im Schlafzimmer (terrarium.ts). */
+export const TERRARIUMWERTE = {
+  /** So nah muss man vor der Scheibe stehen. */
+  reichweite: 1.3,
+  /** So oft kommt die Kreatur je Runde höchstens frei, und so lange ist nach ihrer Heimkehr Ruhe. */
+  jeRunde: 2,
+  pause: 45,
+  /** So lange findet einen die Schallwelle, nachdem es quietschte, auch wenn man die Finger davon lässt. */
+  laut: 1.5,
+} as const;
+/** Die Kreatur, wenn sie draußen ist (kreatur.ts). Tempo in m/s, Zeiten in Sekunden. */
+export const KREATUR = {
+  /** Vom offenen Deckel über den Felsen bis vor die große Klappe. So lange hört sie niemand. */
+  raus: 4.8,
+  /** Fängt sie niemand, hat sie nach dieser Zeit genug und trottet heim. */
+  frei: 75,
+  /** Schneller als ein Mensch, langsamer als die Hand. Kommt die ihr so nah (`erschrickt`), rennt sie `sprintet` lang; danach ist sie so lange außer Atem (`schnauft`). */
+  trippelt: 5.2, trottet: 3.4, rennt: 8.8, keucht: 3.6,
+  erschrickt: 4.6, sprintet: 1.1, schnauft: 1.5,
+  /** Ab und zu bleibt sie sitzen und schaut: im Schnitt nach so vielen Stellen ihres Wegs, und so lange. */
+  sitzt: { nach: 5, von: 0.7, bis: 1.5 },
+  /** So oft trippelt oder fiept sie laut genug, dass das Alien die Stelle hört. */
+  laut: 1.3,
+  /** So lange zappelt sie in der Hand, bevor die sie loslässt, und so schnell flattert sie heim. */
+  hand: 1.4, fliegt: 15, flug: { von: 2.4, bis: 4.6 },
 } as const;
 
 // ---------------------------------------------------------------- Dinge und Spuren
@@ -612,6 +659,12 @@ export const WURF = {
   pause: 0.5, geste: 0.45,
   /** Packt es ihn so bald wieder, zählt sein Zappeln weiter. Sonst käme nie frei, wen es immer wieder wirft. */
   merkt: 8,
+  /** Gegen eine Wand (wandkleben.ts): So viele Sekunden klebt er daran, so lange kippt er herunter, und so lange liegt er dann noch, wovon sich `spart` durch Drücken sparen lassen. */
+  klebt: 3, loest: 1.2, danach: 1.6, spart: 1,
+  /** So schnell (m/s) muss er sie treffen, zwischen diesen Höhen hängen seine Füße, und so weit davor kommt er unten auf. */
+  klebtAb: 6, haengt: { von: 0.7, bis: 1.9 }, faellt: 0.95,
+  /** Höchstens so viele Dellen bleiben bis zum Ende der Runde. Näher als `eigen` Meter bei einer alten ersetzt eine neue sie. */
+  dellen: 6, eigen: 1.6,
 } as const;
 
 /**
@@ -767,7 +820,7 @@ export const DACH = {
   griffPause: 0.5,
 } as const;
 /** Wie jede Panne stört. Sechs Arten für vierzehn Spiele: Sonst müsste man für jede eine neue Regel lernen. */
-export const STOERT: Record<SpielArt, Stoerung> = {
+export const STOERT: Record<Pannenart, Stoerung> = {
   // Das Licht ist aus.
   kabel: 'dunkel', lampe: 'dunkel', schalter: 'dunkel',
   // Rauch über dem Boden, und Wasser, das alles wegspült.
@@ -784,18 +837,76 @@ export const STOERT: Record<SpielArt, Stoerung> = {
   buecher: 'faustlos',
 };
 /** Der Lichtkreis bei diesen Pannen. */
-export const lichtWeite = (pannen: readonly { spiel: SpielArt }[]): number =>
+export const lichtWeite = (pannen: readonly { spiel: Pannenart }[]): number =>
   pannen.reduce<number>((w, { spiel }) => w * (STOERT[spiel] === 'dunkel' ? PANNE.dunkel : spiel === 'suppe' ? PANNE.rauch : 1), ALIEN.licht);
 
-export const SPIELE: readonly SpielArt[] = ['kessel', 'fliege', 'suppe', 'kabel', 'socken', 'rohr', 'muell', 'katze', 'teller', 'buecher', 'lampe', 'schalter', 'fernseher', 'motor', 'wanne'];
+/** Womit das Alien Ausgänge wieder zumacht (waffen.ts). */
+export const WAFFE = {
+  /** So weit neben ihrer Mitte darf der Griff liegen. Sie ist gut anderthalb Meter lang. */
+  umkreis: 1.2,
+  /** So viel langsamer ist die Hand damit. Sie soll ankommen, solange noch jemand im Haus ist, aber man soll sie kommen sehen.
+   *  Dieser Wert, `wieder` und `morsch` halten die Waffen im Zaum: Mit 0,8, 6 s und einem Riegel gewann das Alien fast jede zweite Runde und die Menschen nur jede dritte. */
+  tempo: 0.7,
+  /** Nach dem Ablegen greift sie so lange nicht: weniger als nach einem Ding, denn darunter versteckt sich niemand. */
+  ablegen: 0.5,
+  /** So nah muss die Hand dem Ausgang sein oder der Stelle davor (STATIONEN). */
+  reichweite: 3.4,
+  /** Wer nach so vielen Sekunden noch zielt, hat getroffen: Länger soll keine Aufgabe das Alien aufhalten, diese nicht und keine andere. */
+  hoechstens: WEG.hoechstens,
+  /** Schneller als so ist keiner zu, wie gut auch immer man schießt. */
+  mindestens: 2.5,
+  /** So lange sieht es noch zu, wie der Ausgang zuschnappt. */
+  danach: 0.8,
+  /** Frühestens so lange nach dem Zumachen kommt die nächste Waffe für denselben Ausgang. */
+  wieder: 20,
+  /** Beim zweiten Mal ist das Holz schon morsch: So viele Schlösser weniger hat er danach, mindestens bleibt eines. */
+  morsch: 2,
+} as const;
+export const WAFFENSPIELE: readonly WaffenArt[] = ['magnet', 'frost', 'nagler', 'schweiss', 'schaum', 'netz', 'pfropfen', 'schwerkraft', 'harpune', 'kaugummi'];
+export const istWaffenspiel = (spiel: SpielArt): spiel is WaffenArt => (WAFFENSPIELE as readonly SpielArt[]).includes(spiel);
+/** Die Spiele dazu (spiele/waffen/). Alle Längen sind Anteile des Felds, auf das man zielt, alle Zeiten Sekunden. `trifft`: So weit daneben zählt noch. */
+const WAFFENSPIEL = {
+  /** Die Platte schwingt um die Stelle, auf die man zielt, `versatz` daneben. */
+  magnet: { abstand: 0.3, platten: 3, ausschlag: 0.26, takt: { von: 1.7, bis: 2.1 }, versatz: { von: 0.14, bis: 0.24 }, trifft: 0.1 },
+  /** `strahl`: Halbmesser, so groß, dass eine Bahn zwei Reihen auch dann nimmt, wenn der Daumen um 20 Bildpunkte schwankt. `tempo`: So schnell läuft er dem Finger höchstens nach. Nach `absetzen` ohne Strahl fängt er neu an, und nach `taut` ist ein Feld wieder frei. */
+  frost: { abstand: 0, spalten: 5, zeilen: 4, strahl: 0.2, tempo: 0.8, absetzen: 0.25, taut: 7 },
+  /** `ecke`: So weit liegt jede von der Mitte. `wackelt`: Bogenmaß, solange kein Nagel steckt. */
+  nagler: { abstand: 0.25, ecke: 0.29, wackelt: 0.42, takt: 2.4, trifft: 0.115 },
+  /** Der Brenner fährt von selbst (`tempo` in Nähten je Sekunde), man führt ihn nur auf und ab. Weiter als `daneben` spritzt es. */
+  schweiss: { abstand: 0, tempo: 0.3, trifft: 0.11, daneben: 0.27, absetzen: 0.25, hub: [0.19, 0.08], wellen: [1.1, 2.3] },
+  /** `alle`: So lange nach dem einen bricht das nächste auf. `weg`: So weit liegen zwei mindestens auseinander. */
+  schaum: { abstand: 0.15, loecher: 5, grosse: 2, alle: 0.5, rand: 0.15, weg: 0.3, trifft: 0.13 },
+  /** Der Faden sinkt mit dem Quadrat des Wegs und treibt im Wind. `ab`: Dort steht die Waffe. */
+  netz: { abstand: 0.35, haken: { x: 0.31, y: 0.26 }, ab: { x: 0.5, y: 1.15 }, sinkt: 0.15, wind: { von: 0.05, bis: 0.13 }, trifft: 0.11 },
+  /** `strom`: So weit drückt ihn das Wasser zur Seite; mit jedem, der steckt, wird es weniger. */
+  pfropfen: { abstand: 0.35, anzahl: 3, strom: 0.3, weniger: 0.22, takt: 3, trifft: 0.11 },
+  /** Die Brocken ziehen auf einer Bahn um das Loch. `haelt`: So lange muss einer am Strahl hängen, bis er loslässt, wo man will. */
+  schwerkraft: { abstand: 0, brocken: 4, bahn: 0.37, takt: 8, greift: 0.13, loch: 0.15, haelt: 0.15 },
+  /**
+   * Der Deckel ist je Wurf `luft` Sekunden oben und liegt danach `liegt`. `flug`: So lange braucht der Saugnapf; klafft der Deckel bei seiner Ankunft höchstens noch um `drueckt`, haftet
+   * er. `haelt`: So viel niedriger fliegt er mit jedem, der klebt. `breit` und `tief`: Dort liegen die Stellen, jede wenigstens `weg` neben den anderen.
+   */
+  harpune: { abstand: 0.35, naepfe: 3, flug: 0.35, luft: { von: 0.85, bis: 1.2 }, liegt: 0.45, wuerfe: 7, drueckt: 0.22, haelt: 0.22, breit: { von: 0.16, bis: 0.72 }, tief: { von: 0.3, bis: 0.75 }, weg: 0.27, trifft: 0.12 },
+  /**
+   * Halbmesser: Die Blase fängt mit `beginnt` an, wächst um `waechst` je Sekunde und platzt von allein bei `platzt`: Bis dahin ist auch über eine träge Leitung angekommen, wer rechtzeitig losließ. So viel mehr oder weniger als das Loch `passt` noch. `orte`: Dort
+   * ist das Blech aufgerissen, ein wenig verschoben (`rueckt`), und jede der drei Größen (`gross`) kommt einmal vor.
+   */
+  kaugummi: {
+    abstand: 0, beginnt: 0.03, waechst: 0.17, platzt: 0.3, passt: 0.03, trifft: 0.1, rueckt: 0.03,
+    orte: [{ x: 0.27, y: 0.3 }, { x: 0.72, y: 0.36 }, { x: 0.46, y: 0.74 }], gross: [{ von: 0.1, bis: 0.12 }, { von: 0.135, bis: 0.155 }, { von: 0.175, bis: 0.195 }],
+  },
+} as const;
+
+export const SPIELE: readonly Pannenart[] = ['kessel', 'fliege', 'suppe', 'kabel', 'socken', 'rohr', 'muell', 'katze', 'teller', 'buecher', 'lampe', 'schalter', 'fernseher', 'motor', 'wanne'];
 /** Schalter, Fernseher und Motor macht nur ein Mensch an oder aus; alles andere geht auch von allein kaputt. */
-export const VON_ALLEIN: readonly SpielArt[] = SPIELE.filter((s) => s !== 'schalter' && s !== 'fernseher' && s !== 'motor' && s !== 'wanne');
+export const VON_ALLEIN: readonly Pannenart[] = SPIELE.filter((s) => s !== 'schalter' && s !== 'fernseher' && s !== 'motor' && s !== 'wanne');
 /**
  * `abstand`: So viele Sekunden liegen mindestens zwischen zwei guten Zügen, damit ein verändertes Gerät nicht in einem Takt
  * fertig ist. Er liegt weit unter dem, was ein Finger schafft, sonst träfe es auch Züge, die eine stockende Leitung bündelt.
  * Kessel und Suppe brauchen keinen: Einfüllen dauert, und zu schnelles Rühren spritzt. Teller und Bücher dauern so lange, wie sie dauern.
  */
 export const SPIEL = {
+  ...WAFFENSPIEL,
   kessel: { abstand: 0, becher: 3, /** Füllung je Sekunde. */ tempo: { von: 0.55, bis: 0.75 }, /** Untere Kante des grünen Felds. */ gruen: { von: 0.6, bis: 0.74 }, breite: 0.18 },
   fliege: {
     abstand: 0.25, treffer: 5, umkreis: 0.12,
@@ -848,3 +959,38 @@ export const SPIEL = {
   lampe: { abstand: 0.15, licht: 0.2, drittel: [{ von: 0.1, bis: 0.27 }, { von: 0.4, bis: 0.6 }, { von: 0.7, bis: 0.84 }], kurz: { von: 0.15, bis: 0.84 }, mitteFrei: 0.3 },
 } as const;
 
+/**
+ * Die Blätter an der Liane neben der Badewanne (blattsprung.ts). Alle Längen in Metern, alle Zeiten in Sekunden. Von Blatt zu Blatt dauert es rund eine Sekunde: ein halber für den Flug, vier
+ * Zehntel, bis das Blatt unten ist, und eines hinauf. Das Fenster ist so lang wie das beim Klettern (KLETTERN.zug.takt), nach vier Treffern so lang wie ein mittleres beim Zappeln.
+ */
+export const BLATT = {
+  /** So viele sind es, so hoch hängt das unterste, und so viel höher jedes weitere. */
+  anzahl: 6, erstes: 0.6, stufe: 0.62,
+  /** So weit links und rechts der Liane, und so weit von der Wanne weg, mal nah, mal fern. */
+  seite: 0.8, nah: 0.7, fern: 1.8,
+  /** So weit um seine Mitte trägt ein Blatt, und so nah muss man am untersten stehen, um hineinzuspringen. */
+  halb: 0.45, ansprung: 1.5,
+  /**
+   * Das Blatt mit jemandem darauf: `schnell` und `daempft` wie bei jeder gedämpften Schwingung (je Sekunde), `sack`: so tief drückt ihn das Gewicht allein, `nimmt`: Anteil vom Tempo der
+   * Landung, der ins Blatt geht. Mit jedem Treffer hintereinander wird es um `straffer` schneller, höchstens `folge` Mal.
+   */
+  feder: { schnell: 3.4, daempft: 1.2, sack: 0.08, nimmt: 0.47, straffer: 0.07, folge: 4 },
+  /** Und ohne jemanden: Es schnellt nach und zittert aus. Nur fürs Bild (jagd/modelle/lianenleben.ts im Client), hier rechnet niemand damit. */
+  leer: { schnell: 13, daempft: 3.2, nimmt: 0.42 },
+  /** Ein Druck sitzt um den Augenblick, in dem es umkehrt: `von` und `bis` als Vielfaches der Zeit bis dahin, `genau`: So dicht daran überspringt man ein Blatt. Bis `spaet` Sekunden danach war es zu spät, dann ruht es. */
+  fenster: { von: 0.68, bis: 1.3, genau: 0.045, spaet: 0.3 },
+  /** So bald nach der Landung zählt noch kein Druck: Er war für den Sprung davor. */
+  pause: 0.12,
+  /** So weit geht es über das Ziel hinaus: nach einem Treffer (und mit jedem weiteren um `mehr`), beim Schwungholen, daneben, vom Boden aus, beim Abrutschen. */
+  bogen: { gut: 0.45, mehr: 0.07, ansatz: 0.3, daneben: 0.12, hinein: 0.35, rutscht: 0.12 },
+  /** So oft hintereinander daneben, dann rutscht man ab. */
+  daneben: 2,
+  /** Wer von oben hineinfällt, den bremst es höchstens aus diesem Tempo (m/s). */
+  fangtempo: 5.6,
+  /** So schnell (m/s) springt man ab und rutscht man vom untersten herunter. */
+  ab: 2.4, hinunter: 1.3,
+  /** So sehr schaut man dabei zur Liane, so schnell dreht man sich, und so schnell rutscht man in die Mitte des Blatts (je Sekunde). */
+  blick: 1.5, dreht: 9, heran: 12,
+  /** So lange ist nach einem Klatscher Ruhe, ehe das Alien denselben noch einmal hört. */
+  krachPause: 0.8,
+} as const;

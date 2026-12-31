@@ -13,8 +13,8 @@ const SPIELE = Object.keys(STATIONEN) as SpielArt[];
 /** Hochkant am Handy, quer am Handy, am großen Bildschirm und beinahe quadratisch. */
 const SEITEN = [390 / 844, 844 / 390, 16 / 9, 1.1] as const;
 const BILD = 1 / 60;
-/** Deren Werkfeld liegt am Boden oder auf dem Topf. */
-const LIEGT: ReadonlySet<SpielArt> = new Set(['socken', 'katze', 'suppe']);
+/** Deren Werkfeld liegt am Boden, in der Erde oder auf dem Topf. */
+const LIEGT: ReadonlySet<SpielArt> = new Set(['socken', 'katze', 'suppe', 'nagler', 'schwerkraft', 'harpune']);
 const abstand = (a: Punkt3, b: Punkt3): number => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 
 /** Die Spielkamera, wie sie über dieser Hand zur Ruhe gekommen ist. */

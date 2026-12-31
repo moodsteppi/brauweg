@@ -59,8 +59,8 @@ function mauerwerk({ k, fest, boden }: Abteil): void {
       // Unten der Stöpsel mit der Kette, an der das große Schiff liegt.
       k.bei(lage(-0.6, B.grund + 0.02, 0), () => { k.drehkoerper([[0.42, 0], [0.42, 0.1], [0.3, 0.16], [0, 0.16]], 12, papp('#5b6166')); for (let i = 0; i < 5; i++) k.bei(lage(0.12 * i, 0.24 + i * 0.2, 0, i * R), () => k.schlauch(Array.from({ length: 7 }, (_, j): P3 => [Math.cos(j) * 0.07, Math.sin(j) * 0.12, 0]), 0.025, 4, papp('#c9b46a', 0.8))); });
     });
-    // Steht die Front einer Kamera im Weg, bleibt von ihr ein Sockel. Dieses Blatt füllt ihn.
-    k.bei(amBoden(0, SOCKELFUELLUNG, 0), () => k.blatt(alsUmriss({ x0: 4.05, x1: W.x1 - 0.05, z0: W.z0 + 0.98, z1: W.z1 - 0.05 }), SCHNITTKANTE));
+    // Steht die Front einer Kamera im Weg, bleibt von ihr ein Sockel. Dieses Blatt füllt ihn unter dem Sims; unter der Wanne selbst liegt Tropfstadt (stadt/wannenloch.ts).
+    k.bei(amBoden(0, SOCKELFUELLUNG, 0), () => k.blatt(alsUmriss({ x0: 4.05, x1: W.x0 + 0.05, z0: W.z0 + 0.1, z1: W.z1 - 0.05 }), SCHNITTKANTE));
   });
   k.an(boden, () => {
     k.bei(amBoden((4 + W.x1) / 2, 0.02, W.z0 - 0.8), () => k.fleck(FLECK.kante, breit / 2, 0.8, FARBE.loch, 0.32, 0.32));
@@ -108,7 +108,8 @@ function ranken({ k, fest }: Abteil, z: Zufall): void {
     k.an(fest, () => {
       // Außen hinauf: links an der Front, rechts an der Seite.
       const wand: P3 = quer ? [a.x, 0, W.z0] : [W.x1, 0, a.z], dreh = quer ? Math.PI : R, innenwand: P3 = quer ? [i.x, B.grund, B.z0] : [B.x1, B.grund, i.z], innen = quer ? 0 : -R;
-      k.stueck(() => k.bei(lage(...wand, dreh), () => strang(k, quer ? a.b : a.t, RAND, z)));
+      // An der Seite wächst die Liane mit den großen Blättern (lianenleben.ts).
+      if (quer) k.stueck(() => k.bei(lage(...wand, dreh), () => strang(k, a.b, RAND, z)));
       k.stueck(() => k.bei(lage(...innenwand, innen), () => strang(k, quer ? i.b : i.t, RAND - B.grund, z, 0.1)));
       // Oben liegt sie quer über dem Rand, unten kommt sie aus dem Topf.
       k.stueck(() => {
@@ -120,8 +121,10 @@ function ranken({ k, fest }: Abteil, z: Zufall): void {
       k.stueck(() => {
         const vom: P3 = [topf.x, topf.rand - 0.05, topf.z], zu: P3 = quer ? [a.x, 0.1, W.z0 - 0.2] : [W.x1 + 0.2, 0.1, a.z], d = Math.hypot(zu[0] - vom[0], zu[2] - vom[2]), rx = (zu[0] - vom[0]) / d, rz = (zu[2] - vom[2]) / d, rr = topf.b / 2;
         const weg: P3[] = [[vom[0] + rx * rr * 0.6, vom[1], vom[2] + rz * rr * 0.6], [vom[0] + rx * rr, vom[1] + 0.22, vom[2] + rz * rr], [vom[0] + rx * (rr + 0.24), vom[1] - 0.3, vom[2] + rz * (rr + 0.24)], [vom[0] + rx * (rr + 0.34), 0.2, vom[2] + rz * (rr + 0.34)], [(vom[0] + rx * rr + zu[0]) / 2, 0.09, (vom[2] + rz * rr + zu[2]) / 2 + (quer ? 0.1 : 0)], zu, [zu[0], 0.5, zu[2]]];
-        k.schlauch(weg, 0.1, 5, STIEL);
-        for (const [t, s, g] of [[2, 1, 0.55], [3, -1, 0.6], [4, 1, 0.62]] as const) { const p = weg[t]!; k.bei(lage(p[0], p[1] + 0.06, p[2], Math.atan2(rx, rz) + s * 1.3), () => rankenblatt(k, g, BLATTGRUEN[t % 3]!)); }
+        // Zur Liane kriecht er an der Wanne entlang: Darüber wippt ihr unterstes Blatt fast bis auf den Boden.
+        if (!quer) weg.splice(1, weg.length - 1, [23.3, topf.rand + 0.12, 58.95], [22.86, topf.rand - 0.35, 59.02], [22.62, 0.25, 59.15], [22.36, 0.08, 59.5], [22.24, 0.08, 60.3], [22.2, 0.12, a.z], [22.18, 0.5, a.z]);
+        k.schlauch(weg, quer ? 0.1 : 0.075, 5, STIEL);
+        for (const [t, s, g] of quer ? ([[2, 1, 0.55], [3, -1, 0.6], [4, 1, 0.62]] as const) : ([[2, 1, 0.42], [3, 0.4, 0.4]] as const)) { const p = weg[t]!; k.bei(lage(p[0], p[1] + 0.06, p[2], Math.atan2(rx, rz) + s * 1.3), () => rankenblatt(k, g, BLATTGRUEN[t % 3]!)); }
       });
     });
   }

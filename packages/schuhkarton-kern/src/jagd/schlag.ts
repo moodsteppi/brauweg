@@ -3,7 +3,7 @@
  * direkt unter der Faust gehen kaputt und bleiben es. Zurück bleibt eine Delle mit Rissen.
  *
  * Aktionen: { art: 'schlag' }, dort, wo die Hand gerade ist, wenn schlagPause 0, die Hand leer und nichts `faustlos` ist. Ein bestellter Griff verfällt.
- *   Nicht getroffen wird, wer hinter einer Mauer ist, im Schuhkarton sitzt oder eben erst herauskam. Im Mauseloch schützt die Mauer nur
+ *   Nicht getroffen wird, wer hinter einer Mauer ist, im Schuhkarton oder im Terrarium sitzt oder eben erst herauskam. Im Mauseloch schützt die Mauer nur
  *   vor dem Griff, nicht vor der Welle. Und wer unter dem Boden ist, ist nur neben einem Loch in Gefahr: Haut die Faust genau darauf,
  *   fliegt heraus, wer darunter steht oder gerade hindurchklettert, und wer nah daran ist, prallt gegen die Erdwand und liegt kurz.
  * Schreibt: alien.schlag (bis zum Einschlag), schlagPause (ab dem Drücken; sie steht, solange das Alien weg ist), schlagBis, griffPause;
@@ -14,6 +14,7 @@ import { amHohenVorbei, dingFlaeche, freieSicht, imKarton, obersteFlaeche, unten
 import { handFrei, istUm, pause, stoert, zaehle } from './alien-hand.js';
 import { unerreichbar } from './bewegung.js';
 import { ausserReichweite } from './fliegerlage.js';
+import { hinterGlas } from './biosphaere.js';
 import { stosseFlitzer } from './flitzer.js';
 import { istWeg } from './sicht.js';
 import { LOECHER, lochBei, tunnelBei } from './tunnel.js';
@@ -22,6 +23,7 @@ import { imStadt } from './stadt.js';
 import type { Aktion, Kontext, Mensch, Punkt, Punkt3, Rechteck, RegelteilFabrik, Teilsicht, Welt } from './typen.js';
 import { loesen, schleudere, wirfUm } from './welt.js';
 import { ALIEN, SCHLAG } from './werte.js';
+import { haengtAnWand } from './wandkleben.js';
 
 /** Vom Punkt bis zum Rand des Grundrisses; darin 0. */
 const bisRand = (p: Punkt, f: Rechteck): number => Math.hypot(Math.max(0, Math.abs(p.x - f.x) - f.b / 2), Math.max(0, Math.abs(p.z - f.z) - f.t / 2));
@@ -37,9 +39,9 @@ function zertruemmere(welt: Welt, ort: Punkt3): number[] {
   return dinge;
 }
 
-/** Nicht im Karton, unter dem Boden, in einem Durchgang oder in der Hand. */
+/** Nicht im Karton oder hinter Glas, unter dem Boden, in einem Durchgang oder in der Hand. */
 export const laesstSichUmwerfen = (welt: Pick<Welt, 'zeit'>, f: Mensch): boolean =>
-  f.ort === 'haus' && !unerreichbar(f) && !f.gang && !untenDrin(f.y) && !imKarton(f) && !ausserReichweite(f) && welt.zeit >= f.unangreifbarBis;
+  f.ort === 'haus' && !unerreichbar(f) && !f.gang && !untenDrin(f.y) && !imKarton(f) && !ausserReichweite(f) && !hinterGlas(f) && !haengtAnWand(f) && welt.zeit >= f.unangreifbarBis;
 
 /** Gerade unterwegs durch dieses Loch? Die ersten Durchgänge sind die Löcher. */
 const steckt = (f: Mensch, loch: number): boolean => f.gang?.nr === loch;

@@ -6,7 +6,7 @@
  */
 import { AUSGAENGE, DINGE, DINGMASS, DURCHGAENGE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import type { EreignisInhalt } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { ALIEN, SCHLAG, SPIELE } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { ALIEN, SCHLAG, SPIELE, TERRARIUMSPIELE } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 /** Nah der Hausmitte: Von dort hören die Prüfungen zu, und manches reicht nicht weit. */
 const o = { x: 21, y: 0, z: 13 } as const;
@@ -25,6 +25,7 @@ const BEISPIELE: { readonly [A in EreignisInhalt['art']]: readonly Extract<Ereig
   sprung: [{ art: 'sprung', mensch: 0, ...o }],
   platsch: [{ art: 'platsch', mensch: 0, laut: true, hinein: true, ...o }, { art: 'platsch', mensch: 0, laut: false, hinein: false, ...o }],
   landung: [{ art: 'landung', mensch: 0, hoehe: 1, ...o }],
+  blatt: (['landet', 'schnellt', 'hopst', 'daneben', 'rutscht'] as const).map((was) => ({ art: 'blatt', was, mensch: 0, nr: 2, folge: 1, genau: was === 'schnellt', ...o })),
   schlupf: DINGE.filter((d, i) => DINGE.findIndex((e) => e.art === d.art) === i).map((d) => ({ art: 'schlupf', mensch: 0, ding: d.nr, raus: false, ...o })),
   durchgang: DURCHGAENGE.map(({ nr }) => ({ art: 'durchgang', mensch: 0, durchgang: nr, rueck: false, ...o })),
   knackZug: [{ art: 'knackZug', mensch: 0, gut: true, ...o }, { art: 'knackZug', mensch: 0, gut: false, ...o }],
@@ -32,16 +33,29 @@ const BEISPIELE: { readonly [A in EreignisInhalt['art']]: readonly Extract<Ereig
   schluessel: [{ art: 'schluessel', mensch: 0, kasten: 2, fehlen: 2, ...o }, { art: 'schluessel', mensch: 0, kasten: 2, fehlen: 0, ...o }],
   angesetzt: [{ art: 'angesetzt', mensch: 0, durchgang: 3, ...o }],
   ausgangOffen: [{ art: 'ausgangOffen', durchgang: 3, ...o }, { art: 'ausgangOffen', durchgang: DURCHGAENGE.findIndex((d) => d.art === 'toilette'), ...o }],
+  waffeDa: [{ art: 'waffeDa', waffe: 'magnet', ...o }],
+  waffeHoch: [{ art: 'waffeHoch', waffe: 'magnet', ...o }],
+  waffeHin: [{ art: 'waffeHin', waffe: 'magnet', ...o }],
+  zumachen: [{ art: 'zumachen', durchgang: AUSGAENGE[0]!.nr, ...o }],
+  ausgangZu: [{ art: 'ausgangZu', durchgang: AUSGAENGE[0]!.nr, ...o }],
   entdeckt: [{ art: 'entdeckt', mensch: 0, durchgang: 3, moeglich: true, ...o }, { art: 'entdeckt', mensch: 0, durchgang: 3, moeglich: false, ...o }],
   werkzeugGesehen: [{ art: 'werkzeugGesehen', mensch: 0, werkzeug: 'saege', ...o }],
   werkzeug: [{ art: 'werkzeug', mensch: 0, werkzeug: 'saege', ...o }],
   bekleckst: [{ art: 'bekleckst', mensch: 0, farbe: 1, ...o }],
   horchen: [{ art: 'horchen', ...o }],
   aufgestemmt: [{ art: 'aufgestemmt', mensch: 0, durchgang: 1, ...o }],
+  zugeklebt: [{ art: 'zugeklebt', ...o }],
   echo: [{ art: 'echo', mensch: 0, unten: false, ...o }, { art: 'echo', mensch: 0, unten: true, ...o }],
   scheppern: [{ art: 'scheppern' }],
   krach: [{ art: 'krach', stelle: 0, mensch: 0, ...o }],
   laerm: [{ art: 'laerm', richtung: 3 }],
+  terrariumLaerm: TERRARIUMSPIELE.map((was) => ({ art: 'terrariumLaerm', mensch: 0, was, ...o })),
+  befreit: [{ art: 'befreit', mensch: 0, ...o }],
+  kreaturLos: [{ art: 'kreaturLos', ...o }],
+  kreaturLaut: [false, true].map((flitzt) => ({ art: 'kreaturLaut', flitzt, ...o })),
+  kreaturGefangen: [{ art: 'kreaturGefangen', ...o }],
+  kreaturMuede: [{ art: 'kreaturMuede', ...o }],
+  kreaturDaheim: [{ art: 'kreaturDaheim' }],
   streich: [{ art: 'streich', stelle: 0, mensch: 0, ...o }],
   dach: ([null, 0] as const).flatMap((mensch) => [true, false].map((auf) => ({ art: 'dach' as const, auf, mensch, ...o }))),
   stadt: (['warnt', 'laeutet', 'gefunden', 'getauscht'] as const).map((was) => ({ art: 'stadt', was, mensch: 0, ...o })),
@@ -53,6 +67,7 @@ const BEISPIELE: { readonly [A in EreignisInhalt['art']]: readonly Extract<Ereig
   raschelt: [{ art: 'raschelt', mensch: 0, ...o }],
   entkommen: [{ art: 'entkommen', mensch: 0, tor: 1 }],
   haken: [true, false].map((trifft) => ({ art: 'haken', mensch: 0, trifft, ...o })),
+  geplatzt: [{ art: 'geplatzt', ...o }],
   seilkrach: [{ art: 'seilkrach', mensch: 0, ...o }],
   abflug: [{ art: 'abflug', mensch: 0, ...o }],
   absturz: [{ art: 'absturz', mensch: 0, wucht: 6, wand: { x: 1, z: 0 }, ...o }],
@@ -79,7 +94,7 @@ const BEISPIELE: { readonly [A in EreignisInhalt['art']]: readonly Extract<Ereig
   alienGeht: [{ art: 'alienGeht' }],
   alienKommt: [{ art: 'alienKommt' }],
   alienDa: [{ art: 'alienDa' }],
-  spielZug: [{ art: 'spielZug', gut: true }, { art: 'spielZug', gut: false }],
+  spielZug: [{ art: 'spielZug', gut: true }, { art: 'spielZug', gut: false }, { art: 'spielZug', gut: true, waffe: true }, { art: 'spielZug', gut: false, waffe: true }],
   spielFertig: [{ art: 'spielFertig', schnell: true }],
   endspurt: [{ art: 'endspurt' }],
   verlaengerung: [{ art: 'verlaengerung' }],
@@ -87,5 +102,7 @@ const BEISPIELE: { readonly [A in EreignisInhalt['art']]: readonly Extract<Ereig
     { art: 'ende', ergebnis: { sieger: 'menschen', grund: 'entkommen' } }, { art: 'ende', ergebnis: { sieger: 'alien', grund: 'zeitUm' } }, { art: 'ende', ergebnis: { sieger: 'unentschieden', grund: 'geteilt' } },
     { art: 'ende', ergebnis: { sieger: null, grund: 'abgebrochen' } }, { art: 'ende', ergebnis: null },
   ],
+  klebt: [true, false].map((pappe) => ({ art: 'klebt', mensch: 0, wucht: 14, pappe, ...o })),
+  pelltAb: [true, false].map((pappe) => ({ art: 'pelltAb', mensch: 0, pappe, ...o })),
 };
 export const VORFAELLE: readonly EreignisInhalt[] = Object.values(BEISPIELE).flat();

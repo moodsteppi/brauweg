@@ -10,6 +10,7 @@ import { FLITZER, SCHLUPF } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { LENKRAD } from '../../jagd/modelle/flitzer';
 import { KLOPFEN, klopfzeit } from '../../jagd/modelle/glaslage';
 import { strampeln } from '../strampeln';
+import { BLATTHALTUNGEN } from './blatthaltungen';
 import type { Koerperbau } from './figuren';
 import { FLUCHTHALTUNGEN } from './fluchthaltungen';
 import { GANGARTEN } from './gang';
@@ -18,6 +19,7 @@ import { fuesse, fuss, haende, hand, lege, type Pose, type Seite } from './pose'
 import { klemme, mische, spur, stufe, welle } from './rechnen';
 import { SABOTAGEHALTUNGEN } from './sabotagehaltungen';
 import { schwimmt } from './schwimmen';
+import { WANDHALTUNGEN } from './wandhaltungen';
 
 /** Hand an einen Punkt vor der Figur, in Metern; `x` zählt nach außen. */
 const fasseAn = (p: Pose, s: Seite, bau: Koerperbau, x: number, y: number, z: number, mehr: { ell?: number; auf?: number; raum?: number } = {}): void =>
@@ -426,4 +428,6 @@ export const JAGDZUSTAENDE = {
   // Nur im Bild: Für den Kern ist, wer im Glas sitzt, nicht mehr da.
   im_glas: { haltung: imGlas, haerte: 14, haengt: true },
   unangreifbar: { haltung: laufen, gangart: GANGARTEN.laufen, blinkt: true },
+  ...BLATTHALTUNGEN,
+  ...WANDHALTUNGEN,
 } as const satisfies Record<string, Zustandsart>;

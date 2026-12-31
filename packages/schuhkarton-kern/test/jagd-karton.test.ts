@@ -1,9 +1,12 @@
-/** Der Schuhkarton: Hier fängt jeder an, hier landet, wer gefangen wird. Hinaus führt immer genau ein Weg, zu dem man hinaufspringen muss, und die langsame Leiter. */
+/**
+ * Der Schuhkarton: Hier fängt jeder an, hier landet, wer gefangen wird. Am Anfang läuft man durchs Startloch hinaus; danach führt immer genau ein Weg hinaus, zu dem man
+ * hinaufspringen muss, und die langsame Leiter.
+ */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DURCHGAENGE, KARTON, KARTONMITTE, KARTONSACHEN, KARTONWEGE, LEITER, PAPPE, STARTPLAETZE, bisKarton, gangDauer, imKarton, istFrei, raumBei } from '../src/jagd/arena.js';
+import { DURCHGAENGE, KARTON, KARTONMITTE, KARTONSACHEN, KARTONWEGE, LEITER, PAPPE, STARTLOCH, STARTPLAETZE, bisKarton, gangDauer, imKarton, istFrei, raumBei } from '../src/jagd/arena.js';
 import { wirdGefuehrt } from '../src/jagd/bewegung.js';
-import { kartonweg } from '../src/jagd/karton.js';
+import { kartonweg, neuerWeg, startlochOffen } from '../src/jagd/karton.js';
 import type { Runde } from '../src/jagd/runde.js';
 import { LOECHER, untenDrin } from '../src/jagd/tunnel.js';
 import type { Durchgang, Mensch, Punkt3 } from '../src/jagd/typen.js';
@@ -13,9 +16,9 @@ import { zufallAus } from '../src/zufall.js';
 import { E, HAUS, IM_KARTON, gemeldet, greife, handUeber, runde, rundeMitAlien, schlage, spiele, takte } from './jagd-hilfe.js';
 
 const alle = (r: Runde): Mensch[] => r.welt.menschen;
-/** Dieser Weg gilt, kein anderer. */
-function setzeWeg(r: Runde, weg: Durchgang): Runde {
-  for (const d of KARTONWEGE) r.welt.durchgaenge[d.nr]!.zustand = d === weg ? 'offen' : 'zu';
+/** Dieser Weg gilt, kein anderer, auch nicht das Startloch. */
+function setzeWeg(r: Runde, weg: Durchgang | null): Runde {
+  for (const d of [...KARTONWEGE, STARTLOCH]) r.welt.durchgaenge[d.nr]!.zustand = d === weg ? 'offen' : 'zu';
   return r;
 }
 const tun = (r: Runde, f: Mensch): boolean => r.handeln(f.sitz, { art: 'tun' });
@@ -32,10 +35,78 @@ test('alle fangen darin an, auch zu fünft, auf dem Boden, und keiner steht im a
   assert.ok(r.sichtFuer(0).stand.every((s) => s.lage === 'karton'));
 });
 
-test('jede Runde wird einer der Wege ausgelost: Loch im Boden, Loch in der Pappe oder Seil; er steht offen, die anderen sind zu', () => {
+// ---------------------------------------------------------------- Das Startloch
+
+test('beim Anpfiff steht unten ein Loch offen, alle schauen hin, und sonst führt nur die Leiter hinaus', () => {
+  for (let s = 1; s <= 20; s++) {
+    const r = runde(5, s);
+    assert.ok(startlochOffen(r.welt.durchgaenge) && kartonweg(r.welt.durchgaenge) === undefined && offene(r).length === 0);
+    assert.ok(r.sichtFuer(1).durchgaenge[STARTLOCH.nr]!.zustand === 'offen' && r.welt.durchgaenge[LEITER.nr]!.zustand === 'offen');
+    for (const f of alle(r)) {
+      const l = Math.hypot(STARTLOCH.a.x - f.x, STARTLOCH.a.z - f.z);
+      assert.ok((Math.sin(f.winkel) * (STARTLOCH.a.x - f.x) + Math.cos(f.winkel) * (STARTLOCH.a.z - f.z)) / l > 0.999, `Mensch ${f.id}`);
+    }
+  }
+  assert.ok(STARTLOCH.a.y === 0 && STARTLOCH.b.y === 0 && istFrei(STARTLOCH.a.x, 0, STARTLOCH.a.z, HAUS) && istFrei(STARTLOCH.b.x, 0, STARTLOCH.b.z, HAUS));
+});
+
+/** Ein Takt mit vollem Stick auf das Startloch zu, für alle, die noch drin sind. */
+function laufeRaus(r: Runde, wer: readonly Mensch[]): void {
+  for (const f of wer) {
+    const dx = STARTLOCH.a.x - f.x, dz = STARTLOCH.a.z + 0.3 - f.z, l = Math.hypot(dx, dz) || 1, drin = imKarton(f) && !f.gang;
+    r.handeln(f.sitz, { art: 'laufen', x: drin ? dx / l : 0, z: drin ? dz / l : 0, springen: false });
+  }
+  r.schritt();
+}
+test('wer darauf zuläuft, ist ohne Knopf und ohne Sprung draußen; ist der Letzte durch, ist es zu und bleibt es', () => {
+  for (const n of [1, 3, 5] as const) {
+    const r = runde(n), da = alle(r);
+    while (da.some((f) => imKarton(f) || f.gang)) {
+      assert.ok(r.welt.zeit < 3, `nach ${r.welt.zeit} s sitzt noch jemand darin`);
+      laufeRaus(r, da);
+      // Niemandem geht die Pappe auf den Fersen zu, und aus Versehen landet keiner auf der Leiter.
+      for (const f of da) if (f.gang) assert.ok(f.gang.nr === STARTLOCH.nr && startlochOffen(r.welt.durchgaenge));
+    }
+    for (const f of da) assert.ok(f.y === 0 && istFrei(f.x, 0, f.z, HAUS) && bisKarton(f) > MENSCH.radius && f.unangreifbarBis > r.welt.zeit);
+    takte(r, 2);
+    const zu = gemeldet(r, 'zugeklebt');
+    assert.ok(zu.length === 1 && !startlochOffen(r.welt.durchgaenge) && offene(r).length === 0, `zu ${n}`);
+    // Zurück geht es nicht, und noch einmal zugeklebt wird auch nicht.
+    versetze(da[0]!, STARTLOCH.b);
+    for (let i = 0; i < 40; i++) { r.handeln(da[0]!.sitz, { art: 'laufen', x: 0, z: -1, springen: i % 5 === 0 }); r.schritt(); }
+    assert.ok(!imKarton(da[0]!) && gemeldet(r, 'zugeklebt').length <= 1);
+  }
+});
+
+test('solange noch einer darin sitzt, bleibt es offen; bringt das Alien den ersten Gefangenen, ist es zu, und einer der anderen Wege gilt', () => {
+  const r = rundeMitAlien(2), [f, g] = alle(r) as [Mensch, Mensch];
+  versetze(f, { x: 43, y: 0, z: 9 });
+  takte(r, 5 * TAKT);
+  assert.ok(imKarton(g) && startlochOffen(r.welt.durchgaenge));
+  hinein(r, f);
+  assert.ok(!startlochOffen(r.welt.durchgaenge) && offene(r).length === 1);
+  assert.deepEqual([gemeldet(r, 'imKarton').map((e) => e.zugeklebt), gemeldet(r, 'zugeklebt').length], [[true], 0]);
+  // Wer unten vor dem Flicken steht, kommt nicht hindurch.
+  versetze(g, STARTLOCH.a);
+  for (let i = 0; i < 20; i++) { r.handeln(g.sitz, { art: 'laufen', x: 0, z: 1, springen: false }); r.schritt(); }
+  assert.ok(imKarton(g) && !g.gang);
+});
+
+test('die Bots laufen beim Anpfiff alle durch das Loch hinaus, zu fünft in wenigen Sekunden', () => {
+  for (let s = 1; s <= 6; s++) {
+    const r = runde(5, s, true), durch = new Set<number>();
+    while (r.welt.zeit < 6) { r.schritt(); for (const e of gemeldet(r, 'durchgang')) if (e.durchgang === STARTLOCH.nr) durch.add(e.mensch); }
+    assert.equal(durch.size, 5, `Startwert ${s}`);
+    assert.ok(!startlochOffen(r.welt.durchgaenge));
+  }
+});
+
+test('beim ersten Fang wird einer der Wege ausgelost: Loch im Boden, Loch in der Pappe oder Seil; er steht offen, die anderen sind zu', () => {
   const je = new Map<number, number>();
   for (let s = 1; s <= 120; s++) {
-    const r = runde(1, s), [nr, ...mehr] = offene(r);
+    const r = rundeMitAlien(1, s);
+    hinein(r, alle(r)[0]!);
+    const [nr, ...mehr] = offene(r);
     assert.ok(nr !== undefined && mehr.length === 0 && kartonweg(r.welt.durchgaenge)!.nr === nr);
     assert.ok(KARTONWEGE.every((d) => d.nr === nr || r.welt.durchgaenge[d.nr]!.zustand === 'zu'));
     je.set(nr, (je.get(nr) ?? 0) + 1);
@@ -149,7 +220,7 @@ test('aus dem Karton kommt, wer oben in den Weg läuft; danach ist er draußen o
 });
 
 test('hinein geht es nie: weder durch das offene Loch noch am Seil hinauf noch aus dem Tunnel', () => {
-  for (const d of [...KARTONWEGE, LEITER]) {
+  for (const d of [...KARTONWEGE, STARTLOCH, LEITER]) {
     const r = setzeWeg(runde(1), d), f = alle(r)[0]!;
     versetze(f, d.b);
     assert.equal(tun(r, f), false, d.art);
@@ -163,8 +234,7 @@ test('niemand springt oder klettert über den Rand, auch nicht von ganz oben, gl
   assert.ok(PAPPE.hoehe > hoechste + MENSCH.sprung);
   for (let s = 0; s < 4; s++) {
     // Alles zugeklebt: Durch einen offenen Weg liefen sie ja hinaus.
-    const r = runde(5, s + 1), zufall = zufallAus(s);
-    for (const d of KARTONWEGE) r.welt.durchgaenge[d.nr]!.zustand = 'zu';
+    const r = setzeWeg(runde(5, s + 1), null), zufall = zufallAus(s);
     for (let i = 0; i < 40 * TAKT; i++) {
       // Immer wieder hinauf, sonst springen alle nur unten herum.
       if (i % 60 === 0) for (const f of alle(r)) { const m = KARTONSACHEN[Math.floor(zufall() * KARTONSACHEN.length)]!; versetze(f, { x: m.x, y: m.y, z: m.z }); }
@@ -269,7 +339,9 @@ test('die Leiter steht immer offen: am Anfang, wenn das Alien jemanden hineinste
 test('gut springen lohnt sich: Die Leiter dauert mindestens anderthalbmal so lang wie der Weg der Bots', () => {
   const zeiten: number[] = [];
   for (let s = 1; s <= 10; s++) {
+    // Wie nach einem Fang: Das Startloch ist zu.
     const r = runde(3, s, true);
+    neuerWeg({ welt: r.welt, zufall: zufallAus(s) });
     while (r.welt.zeit < 40 && zeiten.length < 3 * s) { r.schritt(); for (const e of gemeldet(r, 'durchgang')) if (KARTONWEGE.some((d) => d.nr === e.durchgang) && e.um < 40) zeiten.push(e.um); }
   }
   const mittel = zeiten.reduce((a, b) => a + b, 0) / zeiten.length;

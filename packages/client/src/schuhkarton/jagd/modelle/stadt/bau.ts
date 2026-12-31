@@ -11,7 +11,7 @@ export const papp = (farbe: string, linie = 1.1): Anstrich => ({ farbe, muster: 
 export const glatt = (farbe: string, linie = 1): Anstrich => ({ farbe, muster: 'papier', linie });
 /** Leuchtet; der zweite Wert hängt am Wasserrad. */
 export const glueht = (farbe: string, kraft = 0.9, linie = 0): Anstrich => ({ farbe, linie, licht: [0.12, kraft] });
-export const HOLZ: Anstrich = { farbe: FARBE.holz, muster: 'dielen', linie: 1 }, KUPFER = papp('#d08a55'), STAHL = papp('#a9b3bd'), DUNKEL = papp('#4d4668'), KACHEL = glatt('#dcecef');
+export const HOLZ: Anstrich = { farbe: FARBE.holz, muster: 'dielen', linie: 1 }, KUPFER = papp('#d08a55'), STAHL = papp('#a9b3bd'), DUNKEL = papp('#4d4668'), MESSING = papp('#d9a548');
 export const BUNT = ['#e2694f', '#eab04a', '#7fb7c9', '#9ccb86', '#c78ac0', '#f0e3c4', '#5f8fae', '#e79a78'] as const;
 
 /** Kiste nach dem Grundriss, ohne Boden: Wand und Deckel dürfen verschieden sein. `schwebt`: auch von unten zu sehen. */
@@ -47,7 +47,7 @@ export function knopf(k: Bastler, r: number, farbe: string, ecken = 10): void {
 }
 /** Eine Reihe Zinken: der Kamm als Zaun. Er liegt längs x und ist so niedrig, dass man darübersteigt. */
 export function kammzaun(k: Bastler, x0: number, x1: number, y: number, z: number, farbe: string, h = 0.24, längsZ = false): void {
-  const l = x1 - x0, n = Math.max(2, Math.round(l / 0.16));
+  const l = x1 - x0, n = Math.max(2, Math.round(l / 0.1));
   k.stueck(() => k.bei(längsZ ? lage(z, y, (x0 + x1) / 2, -R) : lage((x0 + x1) / 2, y, z), () => {
     const zinken: P2[] = [[-l / 2, 0], [l / 2, 0], [l / 2, h * 0.4]];
     for (let i = n - 1; i >= 0; i--) { const a = -l / 2 + ((i + 0.72) / n) * l, b = -l / 2 + ((i + 0.28) / n) * l; zinken.push([a, h * 0.4], [a - 0.012, h], [b + 0.012, h], [b, h * 0.4]); }
@@ -57,22 +57,22 @@ export function kammzaun(k: Bastler, x0: number, x1: number, y: number, z: numbe
 }
 /** Wimpel an einer Schnur. */
 export function wimpel(k: Bastler, a: readonly [number, number, number], b: readonly [number, number, number], durch: number, farben: readonly string[] = BUNT): void {
-  const weit = Math.hypot(b[0] - a[0], b[2] - a[2]), n = Math.max(4, Math.round(weit / 0.5)), p = haengt(a, b, durch, n), dreh = Math.atan2(-(b[2] - a[2]), b[0] - a[0]);
+  const weit = Math.hypot(b[0] - a[0], b[2] - a[2]), n = Math.max(4, Math.round(weit / 0.26)), p = haengt(a, b, durch, n), dreh = Math.atan2(-(b[2] - a[2]), b[0] - a[0]);
   k.stueck(() => { for (let i = 0; i < n; i++) {
     k.linie(p[i]!, p[i + 1]!, 1, '#e9ddc4');
     const [x, y, z] = p[i]!, [x2, y2] = [p[i + 1]![0], p[i + 1]![1]];
-    k.bei(lage((x + x2) / 2, (y + y2) / 2, (z + p[i + 1]![2]) / 2, dreh), () => k.blatt([[-0.15, 0], [0, -0.36], [0.15, 0]], { farbe: farben[i % farben.length]!, muster: 'stoff', linie: 0.8 }));
+    k.bei(lage((x + x2) / 2, (y + y2) / 2, (z + p[i + 1]![2]) / 2, dreh), () => k.blatt([[-0.08, 0], [0, -0.19], [0.08, 0]], { farbe: farben[i % farben.length]!, muster: 'stoff', linie: 0.8 }));
   } });
 }
 /** Lichterkette: kleine Leuchtdioden an einem Kabel. */
 export function lichterkette(k: Bastler, a: readonly [number, number, number], b: readonly [number, number, number], durch: number, farben: readonly string[] = [WARM, STEINLICHT, ROSA]): void {
-  const weit = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), n = Math.max(4, Math.round(weit / 0.62)), p = haengt(a, b, durch, n);
+  const weit = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), n = Math.max(4, Math.round(weit / 0.34)), p = haengt(a, b, durch, n);
   k.stueck(() => { for (let i = 0; i < n; i++) {
-    k.linie(p[i]!, p[i + 1]!, 1.3, '#3a3350');
+    k.linie(p[i]!, p[i + 1]!, 1.1, '#3a3350');
     if (!i) continue;
     const [x, y, z] = p[i]!, farbe = farben[i % farben.length]!;
-    k.bei(lage(x, y - 0.07, z), () => { k.drehkoerper([[0, -0.07], [0.05, -0.03], [0.045, 0.05], [0, 0.07]], 5, glueht(farbe, 1.2), -1); });
-    k.bei(lage(x, y - 0.07, z, i % 2 ? R : 0), () => k.fleck(FLECK.schein, 0.24, 0.24, farbe, 0.05, 0.4));
+    k.bei(lage(x, y - 0.045, z), () => { k.drehkoerper([[0, -0.045], [0.032, -0.02], [0.03, 0.03], [0, 0.045]], 5, glueht(farbe, 1.2), -1); });
+    k.bei(lage(x, y - 0.045, z, i % 2 ? R : 0), () => k.fleck(FLECK.schein, 0.15, 0.15, farbe, 0.05, 0.4));
   } });
 }
 /** Leuchtet auf den Boden oder an die Wand dahinter. */

@@ -1,15 +1,16 @@
-import { ABLAGEN, DACHPULT, DOMINO, DURCHGAENGE, GRABUNG, KAESTEN, KARTONSACHEN, KARTONWEGE, LEITER, STARTPLAETZE, STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { ABLAGEN, DACHPULT, DOMINO, DURCHGAENGE, GRABUNG, KAESTEN, KARTONSACHEN, KARTONWEGE, LEITER, STARTLOCH, STARTPLAETZE, STATIONEN, WAFFENPLAETZE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { FENSTERBANK, GIESSKANNE } from '@brauweg/schuhkarton-kern/jagd/fensterplatz';
 import { GARTENTORE } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { ROHREBENE, ROHRLOECHER, rohrDavor, rohrDrin } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import { stadtDrin, stadtOrt, TORHOEHE } from '@brauweg/schuhkarton-kern/jagd/stadt';
 import { LOECHER, TIEFE, TUNNELNETZE } from '@brauweg/schuhkarton-kern/jagd/tunnel';
+import { GLASHAUS } from '@brauweg/schuhkarton-kern/jagd/biosphaere';
 import type { Phase, Punkt3, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { DACH, STREICH } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { describe, expect, it } from 'vitest';
 
 import { GLASENDE } from '../sabotagefilm';
-import { alleSchluessel, bildsicht, frischeSicht, ich, imGarten, insKarton, istFrei, kaputt, kenntAusgaenge, pflicht, steckt, stelle, vor, werkzeug } from '../proben/spielbilder';
+import { alleSchluessel, bildsicht, frischeSicht, ich, imGarten, insKarton, istFrei, kaputt, kenntAusgaenge, pflicht, steckt, stelle, vor, waffeFuer, werkzeug } from '../proben/spielbilder';
 import { KURZ, LEITERSATZ, merke, STILLE, type Gehoert, type Seit } from './hinweis';
 import { lageAus, richtung, type Lage } from './lage';
 import { hinweisSatz, zielSatz } from './texte';
@@ -19,8 +20,8 @@ const lage = (s: Sicht, seit: Seit = merke(null, s), gier = Math.PI, gehoert: Ge
 const FREI: Punkt3 = { x: 12, y: 0, z: 34 };
 /** Eine frische Sicht beginnt im Schuhkarton; hier ist man schon heraus. */
 const draussen = (): Sicht => { const s = frischeSicht('mensch'); stelle(s, FREI); return s; };
-/** Nur dieser Weg führt aus dem Schuhkarton. */
-const kartonweg = (s: Sicht, nr: number): void => { for (const d of KARTONWEGE) s.durchgaenge[d.nr]!.zustand = d.nr === nr ? 'offen' : 'zu'; };
+/** Nur dieser Weg führt aus dem Schuhkarton; das Loch vom Anfang ist längst zu. */
+const kartonweg = (s: Sicht, nr: number): void => { for (const d of [...KARTONWEGE, STARTLOCH]) s.durchgaenge[d.nr]!.zustand = d.nr === nr ? 'offen' : 'zu'; };
 /** Spielt Sichten nacheinander vor und merkt sich dabei, was das Gerät sich merkt. */
 function verlauf(rolle: 'mensch' | 'alien', s: Sicht = rolle === 'mensch' ? draussen() : frischeSicht('alien')) {
   let seit: Seit | null = null;
@@ -51,7 +52,13 @@ describe('Wer rechts oben steht', () => {
 });
 
 describe('Der eine Hinweis', () => {
-  it.each(KARTONWEGE.map((d) => [d.art, d.nr] as const))('am Anfang im Schuhkarton: erst, was der Weg hinaus ist (%s, %i), dann, wie man hinaufkommt, dann, dass es auch eine Leiter gibt, dann ist Ruhe', (art, nr) => {
+  it('am Anfang steht groß da, dass es durchs Loch hinausgeht; dann ist Ruhe, auch wenn einer trödelt', () => {
+    const { s, satz } = verlauf('mensch', frischeSicht('mensch'));
+    expect(satz(0.1)).toBe('karton.startloch'); expect(lage(s).hinweis!.ton).toBe('gross');
+    expect(satz(0.1 + 2 * KURZ.karton)).toBeUndefined(); expect(satz(0.1 + LEITERSATZ[1])).toBeUndefined();
+    ich(s).gang = STARTLOCH.nr; s.zeit = 0.5; expect(lage(s).hinweis).toBeNull();
+  });
+  it.each(KARTONWEGE.map((d) => [d.art, d.nr] as const))('gefangen im Schuhkarton: erst, was der Weg hinaus ist (%s, %i), dann, wie man hinaufkommt, dann, dass es auch eine Leiter gibt, dann ist Ruhe', (art, nr) => {
     const { s, satz } = verlauf('mensch', frischeSicht('mensch'));
     expect(satz(0.1, (x) => kartonweg(x, nr))).toBe(`karton.${art}`); expect(lage(s).hinweis!.ton).toBe('gross');
     expect(satz(0.1 + KURZ.karton)).toBe('huepfen');
@@ -108,9 +115,12 @@ describe('Der eine Hinweis', () => {
     const { satz } = verlauf('mensch', frischeSicht('mensch'));
     satz(1); satz(10, (s) => stelle(s, FREI));
     expect(satz(60, (s) => { insKarton(s, 0); kartonweg(s, KARTONWEGE[0]!.nr); })).toBe('karton.bodenloch');
-    expect(satz(60 + KURZ.karton)).toBeUndefined();
+    // Am Anfang ging es durchs Loch hinaus. Gehüpft wird jetzt zum ersten Mal, darum steht es hier.
+    expect(satz(60 + KURZ.karton)).toBe('huepfen');
     expect(satz(80, (s) => stelle(s, KARTONWEGE.at(-1)!.b))).toBe('insLoch');
     expect(satz(80 + KURZ.insLoch)).toBeUndefined();
+    expect(satz(120, (s) => { insKarton(s, 0); kartonweg(s, KARTONWEGE[0]!.nr); })).toBe('karton.bodenloch');
+    expect(satz(120 + KURZ.karton)).toBeUndefined();
   });
   it('wer durch die Rolle hinausrutscht, ist schon im Tunnel: Niemand schickt ihn noch in ein Loch', () => {
     const { satz } = verlauf('mensch', frischeSicht('mensch'));
@@ -345,6 +355,55 @@ describe('Der eine Hinweis', () => {
   });
 });
 
+describe('Ausgänge wieder zumachen', () => {
+  const KLAPPE = DURCHGAENGE.find((d) => d.art === 'klappe')!.nr, GITTER = DURCHGAENGE.find((d) => d.art === 'gitter')!.nr;
+  it('geht einer auf, sagt es dem Alien kurz, was zu tun ist, und zeigt in seiner Farbe zur Waffe', () => {
+    const { s, satz } = verlauf('alien', bildsicht('alien'));
+    satz(60);
+    expect(satz(61, (x) => waffeFuer(x, 'klappe', true))).toBe('waffeDa');
+    const { hinweis, auswege } = lage(s), waffe = auswege.find((a) => a.art === 'waffe')!;
+    expect(hinweis).toMatchObject({ waffe: 'magnet', farbe: s.durchgaenge[KLAPPE]!.farbe });
+    expect(waffe).toMatchObject({ nr: KLAPPE, farbe: s.durchgaenge[KLAPPE]!.farbe, ort: WAFFENPLAETZE.magnet });
+    expect(satz(61 + KURZ.waffe)).toBeUndefined();
+    const { hand } = s.alien, dort = { ...hand };
+    Object.assign(hand, { x: WAFFENPLAETZE.magnet.x + 1, z: WAFFENPLAETZE.magnet.z });
+    expect(lage(s).auswege.some((a) => a.art === 'waffe')).toBe(false);
+    Object.assign(hand, dort);
+    // Wer sie fallen lässt, weiß es schon.
+    satz(70, (x) => { x.waffen[0]!.lage = 'hand'; x.alien.waffe = { art: 'magnet', seit: 70 }; });
+    expect(satz(75, (x) => { x.waffen[0]!.lage = 'liegt'; x.alien.waffe = null; })).toBeUndefined();
+    // Die nächste ist wieder neu.
+    expect(satz(80, (x) => waffeFuer(x, 'gitter', true))).toBe('waffeDa');
+  });
+  it('trägt es sie, führt der Pfeil zum Ausgang; dort passt sie oder eben nicht', () => {
+    const hand = lage(bildsicht('alienWaffeHand'));
+    expect(hand.hinweis).toMatchObject({ text: 'waffeHin', waffe: 'magnet' });
+    expect(hand.auswege.filter((a) => a.ruft).map((a) => a.nr)).toEqual([KLAPPE]);
+    expect(hand.auswege.some((a) => a.art === 'waffe')).toBe(false);
+    expect(hand.alien).toMatchObject({ voll: true, waffe: { art: 'magnet', vor: null } });
+    const davor = lage(bildsicht('alienWaffeDavor')); expect([davor.alien!.waffe!.vor, davor.hinweis]).toEqual(['passt', null]);
+    // Vor Ort sieht man die Waffe und den Ausgang selbst; ein Zeichen verdeckte sie nur.
+    expect(davor.auswege.some((a) => a.nr === KLAPPE)).toBe(false);
+    const falsch = lage(bildsicht('alienWaffeFalsch')); expect([falsch.alien!.waffe!.vor, falsch.hinweis!.text]).toEqual(['falsch', 'waffeFalsch']);
+    expect(falsch.auswege.filter((a) => a.art === 'waffe').map((a) => a.nr)).toEqual([GITTER]);
+  });
+  it('die Menschen sehen keine Zeichen zu den Waffen; sie erfahren, dass es zumacht, und danach, dass ihnen nichts fehlt', () => {
+    const s0 = draussen(); vor(s0, 'klappe', 'offen'); stelle(s0, FREI); alleSchluessel(s0); werkzeug(s0, 'klappe');
+    const { s, satz } = verlauf('mensch', s0);
+    satz(100); satz(110);
+    expect(lage(s).auswege.some((a) => a.art === 'waffe' || a.ruft)).toBe(false);
+    expect(satz(120, (x) => pflicht(x, 'geht', 'magnet'))).toBe('machtZu');
+    expect(satz(120 + KURZ.machtZu)).not.toBe('machtZu');
+    expect(satz(125, (x) => { pflicht(x, 'kommt', 'magnet'); x.durchgaenge[KLAPPE]!.zustand = 'verriegelt'; })).toBe('wiederZu');
+    expect(satz(125 + KURZ.waffe)).not.toBe('wiederZu');
+  });
+  it('gewöhnliches Aufschließen ist kein Zumachen', () => {
+    const { satz } = verlauf('mensch');
+    satz(100, (x) => { x.durchgaenge[KLAPPE]!.zustand = 'zu'; });
+    expect(satz(101, (x) => { x.durchgaenge[KLAPPE]!.zustand = 'verriegelt'; })).not.toBe('wiederZu');
+  });
+});
+
 describe('Reparieren am Ort', () => {
   it('erst vor dem kaputten Ding wird aus dem großen Knopf Reparieren, und dann schickt niemand das Alien mehr dorthin', () => {
     const s = bildsicht('alien'), da = STATIONEN.schalter;
@@ -369,7 +428,7 @@ describe('Horchen', () => {
     expect([lage(s).hinweis, lage(s).mensch!.horcht?.art]).toEqual([null, 'jetzt']);
   });
   it('gehört wurde nur, zu wem das Echo gehört, und das steht kurz da', () => {
-    const s = ruhe('mensch'), echo = (mensch: 0 | 1): Gehoert => ({ echos: [{ mensch, x: 1, z: 1, um: 60 }], gescheppert: null, laerm: [], krach: [] });
+    const s = ruhe('mensch'), echo = (mensch: 0 | 1): Gehoert => ({ echos: [{ mensch, x: 1, z: 1, um: 60 }], gescheppert: null, laerm: [], krach: [], tier: null });
     expect(lage(s, undefined, undefined, echo(0)).hinweis).toEqual({ text: 'gehoert', ton: 'warnung' });
     expect(lage(s, undefined, undefined, echo(1)).hinweis).toBeNull();
     s.zeit += KURZ.gehoert + 0.1; expect(lage(s, undefined, undefined, echo(0)).hinweis).toBeNull();
@@ -382,7 +441,7 @@ describe('Horchen', () => {
       return lage(s, seit, undefined, gehoert).hinweis?.text;
     };
     expect(lauf(STILLE)).toBe('nichtsGehoert');
-    expect(lauf({ echos: [{ mensch: 1, x: 1, z: 1, um: 60.5 }], gescheppert: null, laerm: [], krach: [] })).toBeUndefined();
+    expect(lauf({ echos: [{ mensch: 1, x: 1, z: 1, um: 60.5 }], gescheppert: null, laerm: [], krach: [], tier: null })).toBeUndefined();
   });
   it('scheppert ein Schloss, rät es dem Alien zum Horchen, aber nur, wenn das gerade geht', () => {
     const gehoert: Gehoert = { ...STILLE, gescheppert: 59.5 }, satz = (aendere: (s: Sicht) => void = () => undefined): string | undefined => { const s = ruhe('alien'); aendere(s); return lage(s, { ...merke(null, s), panneSeit: 0 }, undefined, gehoert).hinweis?.text; };
@@ -502,9 +561,9 @@ describe('Unter der Erde und im Garten', () => {
     const erste = lage(s).mensch!.ziel!.weg[0]!; expect(erste.x).toBeCloseTo(68.6); expect(rohrDavor(ROHRLOECHER[0]!)).not.toEqual(erste);
   });
   it('in Tropfstadt steht der Wegpunkt am Loch, auf dessen Höhe, und von dort geht es weiter; Pfeile zu Ausgängen gibt es dort nicht', () => {
-    const s = frischeSicht('mensch'); kenntAusgaenge(s, 'klappe', 'fenster', 'luke');
+    const s = draussen(); kenntAusgaenge(s, 'klappe', 'fenster', 'luke'); werkzeug(s, 'luke');
     expect(lage(s).auswege.length).toBeGreaterThan(0);
-    for (const ort of [stadtOrt(12, 0.3, 1), stadtOrt(-6, 0.3, -2), stadtOrt(1.5, TORHOEHE, 1.8)]) {
+    for (const ort of [stadtOrt(10.9, 0.3, 3.4), stadtOrt(-1.9, 0.3, 5), stadtOrt(0.6, TORHOEHE, 0.75)]) {
       stelle(s, ort); Object.assign(ich(s), { geheim: { verdeckt: true, gedeckt: false }, tempo: 0 });
       const { mensch, auswege } = lage(s), { ziel, versteckt } = mensch!;
       expect(ziel!.weg[0]).toEqual({ x: stadtDrin.x, z: stadtDrin.z });
@@ -512,6 +571,11 @@ describe('Unter der Erde und im Garten', () => {
       expect(ziel!.weit).toBeGreaterThan(Math.hypot(ort.x - stadtDrin.x, ort.z - stadtDrin.z));
       ich(s).tempo = 4; expect(lage(s).mensch!.versteckt).toBe(false);
     }
+  });
+  it('wer an der Wand klebt, liest nichts von Deckung', () => {
+    const s = draussen();
+    Object.assign(ich(s), { geheim: { verdeckt: false, gedeckt: true } }); expect(lage(s).mensch!.gedeckt).toBe(true);
+    Object.assign(ich(s), { zustand: 'geworfen', liegt: 5, klebt: { x: ich(s).x, y: 1, z: ich(s).z, nx: 0, nz: 1 } }); expect(lage(s).mensch!.gedeckt).toBe(false);
   });
   it('zu einem Ausgang zeigt erst ein Pfeil, wenn sein Werkzeug eingesammelt ist, blass, bis auch die Schlüssel da sind; das Alien kennt alle fünf von Anfang an, auch den Käfig mit der Hakenkanone', () => {
     expect(lage(draussen()).auswege).toEqual([]);
@@ -540,7 +604,11 @@ describe('Unter der Erde und im Garten', () => {
     expect(lage(frischeSicht('alien')).auswege.find((a) => a.nr === GRABUNG.nr)!.ort).toEqual(GRABUNG.b);
   });
   it('im Schuhkarton hängt EASY über der Leiter und HARD über dem Weg, der in dieser Runde offen ist; auf der Leiter und draußen keins von beiden', () => {
-    const s = frischeSicht('mensch'), offen = s.durchgaenge.find((d) => d.zustand === 'offen' && KARTONWEGE.some((w) => w.nr === d.nr))!;
+    const s = frischeSicht('mensch');
+    // Am Anfang steht das Loch offen: Da gibt es nichts zu wählen, der Wegpunkt zeigt geradewegs dorthin.
+    expect(lage(s).auswege).toEqual([]); expect(lage(s).mensch!.ziel).toMatchObject({ art: 'startloch', hinauf: false, unten: false }); expect(lage(s).mensch!.ziel!.weg).toEqual([{ x: STARTLOCH.a.x, z: STARTLOCH.a.z }]);
+    insKarton(s, 0);
+    const offen = s.durchgaenge.find((d) => d.zustand === 'offen' && KARTONWEGE.some((w) => w.nr === d.nr))!;
     expect(lage(s).auswege.map((a) => [a.art, a.nr, a.ort])).toEqual([['easy', LEITER.nr, LEITER.a], ['hard', offen.nr, DURCHGAENGE[offen.nr]!.a]]);
     // Wer schon auf dem Würfel steht, hat sich entschieden.
     const { x, y, z } = KARTONSACHEN[0]!; stelle(s, { x, y, z }); expect(lage(s).auswege.map((e) => e.art)).toEqual(['hard']); stelle(s, STARTPLAETZE[0]!);
@@ -589,5 +657,15 @@ describe('Unter der Erde und im Garten', () => {
     expect(lage(a).hinweis).toEqual({ text: 'ausbruch', ton: 'warnung' });
     a.ausbrecher = []; expect(lage(a).hinweis?.text).not.toBe('ausbruch');
     expect(s.ich.rolle).toBe('mensch');
+  });
+});
+
+describe('Das Terrarium', () => {
+  const satz = (aendere: (s: Sicht) => void, ort: Punkt3 = { x: GLASHAUS.x0 + 9.4, y: 0, z: GLASHAUS.z1 + 1 }): string | undefined => { const s = draussen(); s.zeit = 80; stelle(s, ort); aendere(s); return lage(s).hinweis?.text; };
+  it('wer außen an der Scheibe steht, erfährt, wie man hineinkommt; drinnen, weit weg und danach steht es nicht da', () => {
+    expect(satz(() => undefined)).toBe('terrariumLoch');
+    expect(satz(() => undefined, { x: GLASHAUS.x0 + 8.4, y: 0, z: GLASHAUS.z1 - 2.6 })).not.toBe('terrariumLoch');
+    expect(satz(() => undefined, FREI)).not.toBe('terrariumLoch');
+    expect(satz((s) => { s.terrarium.vorbei = true; s.terrarium.bereit = false; })).not.toBe('terrariumLoch');
   });
 });

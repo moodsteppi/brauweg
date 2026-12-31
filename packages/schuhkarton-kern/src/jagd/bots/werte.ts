@@ -58,9 +58,11 @@ export const WESEN = {
    * Und so viele Sekunden früher geht er lieber an ein Kästchen, als Werkzeug oder einen Ausgang zu suchen; der Ungeschickte überlässt sie eher den anderen.
    */
   geschick: 2.6, verziehtBis: 0.35, kasten: 12,
+  /** Und so viel mal so oft traut er sich ans Terrarium: Dort hört das Alien jeden Fehler. Damit er trotzdem mehr Schlüssel holt als die anderen, geht ihm ein Kästchen vor (`befreien` in `mensch.ts`). */
+  zutrauen: 1.5,
   /** Mut: So viele Meter näher am Licht arbeitet er noch weiter, so viel mal kürzer bleibt er im Versteck, und so viel früher lohnt es sich ihm, den letzten Riegel trotz Licht fertig zu machen. */
   vorsicht: 1, nachwarten: 2, gleichOffen: 0.25,
-  /** Neugier: So viel mal so oft hat er Lust auf einen Streich, und so viel mal so weit geht er dafür; so viel mal mehr zählt, wonach ihm gerade ist, statt was am nächsten liegt. */
+  /** Neugier: So viel mal so oft hat er Lust auf einen Streich oder auf das Terrarium, und so viel mal so weit geht er dafür; so viel mal mehr zählt, wonach ihm gerade ist, statt was am nächsten liegt. */
   unfug: 4, umweg: 2.2, laune: 2,
   /** Ab so viel Neugier geht er auch einmal übers Klavier oder tritt auf eine Quietscheente: so oft wie einen Streich spielen, und weiter als so viele Sekunden läuft er dafür nicht. */
   klimpertAb: 0.2, klimpertWeit: 8,
@@ -70,6 +72,8 @@ export const WESEN = {
   springt: 0.5, springtEher: 0.2, springtBis: 12,
   /** Aliens, in kleinerer Spanne: So viel mal öfter horchen sie, so viel mal länger bleiben sie dran, so viel mal genauer und schneller packen sie zu. */
   ohr: 1.5, zaeh: 1.35, griff: 1.2,
+  /** Und zu den Waffen: So viel eher holt es eine (als Hochzahl, damit aus selten nie immer wird), und so viel mal weiter läuft es dafür. */
+  riegelt: 1.6, riegeltWeit: 1.3,
 } as const;
 
 /** Knackspiele, gleich für alle Stärken. */
@@ -86,6 +90,8 @@ export const KNACKEN_BOT = {
   schattenhand: 0.55,
   /** Käfer: So oft sieht er nach ihm. Feilen fängt er schneller wieder an, als er sonst reagiert, und die Blase bemerkt er mit diesem Anteil seiner Reaktionszeit. */
   takt: 0.05, schnarchtWieder: 0.6, siehtBlase: 0.8,
+  /** Terrarium: So schnell führt er den Glasschneider und den Haken (Einheiten je Sekunde), und so stark hält er am Deckel gegen Ort und Schwung der Kugel. Rutscht er ab, lässt er so lange los. */
+  schneidet: 84, hakt: 78, gegen: { ort: 2.6, schwung: 1.5 }, abgerutscht: 1.6,
 } as const;
 /** Eine Schallwelle: So lange vorher bleibt er stehen, und so lange danach rührt er sich noch nicht. */
 export const STILL = { vorher: 0.35, nachher: 0.3 } as const;
@@ -136,6 +142,8 @@ export const WEGE = {
   sperre: 6,
   /** Kommt er so lange nicht voran, springt er; nach dieser Zeit sucht er neu. */
   steckt: 0.4, aufgeben: 1.6,
+  /** Hat er es so lange über die Blätter der Liane versucht, nimmt er einen anderen Weg. */
+  blaetter: 25,
 } as const;
 
 /** Was die Menschen vorhaben, siehe mensch.ts. */
@@ -156,6 +164,8 @@ export const VORHABEN = {
   streich: [25, 60] as Spanne, streichWeit: 6,
   /** Dasselbe für die Dominosteine, die das Alien nur weglocken: Da geht er nur vorbei, wenn er ohnehin danebensteht. */
   koeder: [35, 90] as Spanne, koederWeit: 2.5,
+  /** Dasselbe für das Terrarium. Nach so vielen Fehlern an einem Stück lässt er es bleiben: Das Alien ist dann ohnehin unterwegs. */
+  terrarium: [45, 110] as Spanne, terrariumWeit: 10, terrariumFehler: 3,
   /** So viel näher muss ein anderes Gartentor sein, bevor er unterwegs umkehrt. */
   tortreue: 2.5,
   /** So viele von hundert nehmen sich den Weg durch die Luft vor: Er ist lang und geht meistens schief. Oben warten sie so lange (s) auf das Loch im Tor, und nach dieser Zeit lassen sie es ganz. */
@@ -197,6 +207,8 @@ export const JAGD = {
   draussen: 25, greifnah: 6,
   /** Verschwindet jemand so nah (Meter) an Gras, Busch oder Hecke, vermutet es ihn darin. So oft greift es dort auf gut Glück hinein, und am anderen Ende eines Heckengangs lauert es so lange. */
   imGruenen: 3, greiftInsGruene: 0.35, amGang: [1.6, 3] as Spanne,
+  /** Hat es nach seiner Kreatur gegriffen, wartet es so lange, bevor es noch einmal zupackt: Sie ist ja eben weggeflitzt. */
+  tierPause: 0.5,
   /** Echos in diesem Abstand gehören zur selben Welle. */
   echoFolge: 3.5,
   /** Wer gerade knackt, zählt so viele Meter näher. */
@@ -251,4 +263,18 @@ export const MINISPIEL = {
   korb: 1.6, merkt: 0.25,
   /** So lange (s) muss ein Stecker noch Ruhe geben, damit es an ihm zieht. */
   stecker: 0.15,
+} as const;
+
+/** Offene Ausgänge wieder zumachen, siehe waffen.ts. */
+export const WAFFENBOT = {
+  /** So oft kümmert er sich überhaupt um einen offenen Ausgang; sein Wesen verschiebt es (WESEN.riegelt). */
+  nutzt: { leicht: 0.45, mittel: 0.65, schwer: 0.85 } as Readonly<Record<Staerke, number>>,
+  /** So lange plant er dafür, ohne Fehler: wie jemand, der es ein paarmal gemacht hat. */
+  spiel: { leicht: [7, 10], mittel: [5, 8], schwer: [3.6, 5.5] } as Readonly<Record<Staerke, Spanne>>,
+  /** Weiter läuft er nicht, um eine zu holen; wie weit genau, macht auch sein Wesen aus. Kommt er später näher vorbei, nimmt er sie dann mit. */
+  weit: 45,
+  /** Läuft jemand so nah an der vollen Hand vorbei, lässt er sie fallen und greift zu; wer schon draußen ist, zählt aus größerer Entfernung. */
+  laesst: 7, laesstDraussen: 16,
+  /** Froststrahler: So viele Scheibenbreiten fährt er insgesamt ab. Schwerkraftkanone: So lange trägt er einen Brocken bis zum Loch. */
+  bahn: 4, haelt: 0.6,
 } as const;

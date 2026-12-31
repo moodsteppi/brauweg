@@ -2,7 +2,7 @@
 import { Bone, Group, PerspectiveCamera, Scene, type Object3D, type WebGLRenderer } from 'three';
 import { describe, expect, it } from 'vitest';
 
-import { MOEBEL } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DURCHGAENGE, MOEBEL } from '@brauweg/schuhkarton-kern/jagd/arena';
 
 import { Bastler } from '../../modelle/stil-haus';
 import { baueHaus } from '../modelle/haus';
@@ -65,12 +65,15 @@ describe('Das Werkbild', () => {
     bild.entsorgen();
   });
 
-  it('beim Müll fehlen am echten Haus genau die zwei Tonnendeckel, sonst nichts', () => {
+  it('am echten Haus fehlen beim Müll genau die zwei Tonnendeckel und vor dem Klo dessen Deckel, sonst nichts', () => {
     const bild = new Werkbild(), haus = baueHaus({ guete: 'niedrig' });
     // Manches im Haus ist ohnehin gerade unsichtbar; es zählt nur, was dazukommt.
     const fort = (): Bone[] => { const l: Bone[] = []; bild.ohneErsetztes(haus.gruppe, () => haus.gruppe.traverse((o) => { if ((o as Bone).isBone && o.matrix.determinant() === 0) l.push(o as Bone); })); return l; }, vorher = new Set(fort());
     bild.feld = { spiel: 'muell' } as Werkfeld;
     expect(fort().filter((b) => !vorher.has(b)).map((b) => losOrt(b)?.x)).toEqual([42.9, 44.75]);
+    // Vor dem Klo ist es der offene Deckel, an dessen Stelle der vom Spiel klappt.
+    bild.feld = { spiel: 'harpune' } as Werkfeld;
+    expect(fort().filter((b) => !vorher.has(b)).map((b) => b.name)).toEqual([`teil-${DURCHGAENGE.find((d) => d.art === 'toilette')!.nr}-0`]);
     haus.entsorgen(); bild.entsorgen();
   });
 });

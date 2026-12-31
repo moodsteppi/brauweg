@@ -4,7 +4,7 @@ import { DURCHGAENGE, LEITER, STATIONEN, imKarton } from '@brauweg/schuhkarton-k
 import { knackzug, neueKnackhand } from '@brauweg/schuhkarton-kern/jagd/bots/knacker';
 import { MENSCHEN } from '@brauweg/schuhkarton-kern/jagd/bots/werte';
 import { zappellaengen } from '@brauweg/schuhkarton-kern/jagd/tun';
-import type { Aktion, Punkt, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { Aktion, Punkt, Pannenart } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { TAKT, TRAGEN } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { describe, expect, it } from 'vitest';
 
@@ -15,7 +15,7 @@ import { hatKnopf } from './tun';
 import { ALIEN_AUFGABEN, MENSCH_AUFGABEN, Uebungsrunde, type Uebungssatz } from './uebungslauf';
 
 const wuerfel = (n: number) => (): number => (n = (n * 1103515245 + 12345) % 2 ** 31) / 2 ** 31;
-const stelle = (spiel: SpielArt): Punkt => ({ x: STATIONEN[spiel].x, z: STATIONEN[spiel].z });
+const stelle = (spiel: Pannenart): Punkt => ({ x: STATIONEN[spiel].x, z: STATIONEN[spiel].z });
 const weit = (a: Punkt, b: Punkt): number => Math.hypot(a.x - b.x, a.z - b.z);
 
 interface Verlauf { u: Uebungsrunde; sekunden: number; aufgaben: string[]; saetze: Set<Uebungssatz>; dauer: Record<string, number> }

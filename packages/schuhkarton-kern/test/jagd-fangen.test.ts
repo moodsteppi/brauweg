@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DINGE, DURCHGAENGE, gangDauer, imKarton, istFrei, KARTON, KARTONWEGE, LEITER, MOEBEL, PAPPE, raumBei, type Ding } from '../src/jagd/arena.js';
+import { DINGE, DURCHGAENGE, gangDauer, imKarton, istFrei, KARTON, KARTONWEGE, LEITER, MOEBEL, PAPPE, raumBei, STARTLOCH, type Ding } from '../src/jagd/arena.js';
 import { GARTENTORE, GRUND, torBei, tormitte } from '../src/jagd/grund.js';
 import { Runde } from '../src/jagd/runde.js';
 import type { EreignisInhalt, EreignisSicht, Kontext, Mensch, Menschenzahl, MenschId } from '../src/jagd/typen.js';
@@ -725,7 +725,7 @@ nachVertrag('niemand hängt je ohne Ausweg fest: 18 wilde Runden, jede Figur, je
       const w = r.welt, { fest } = kontext(r);
       for (const f of w.menschen) {
         if (f.ort !== 'haus') continue;
-        const p = zufall(), los = !imKarton(f) && f.zustand !== 'zappelt' && !f.gang, ausweg = KARTONWEGE.find((d) => w.durchgaenge[d.nr]!.zustand !== 'zu')!;
+        const p = zufall(), los = !imKarton(f) && f.zustand !== 'zappelt' && !f.gang, ausweg = [...KARTONWEGE, STARTLOCH, LEITER].find((d) => w.durchgaenge[d.nr]!.zustand !== 'zu')!;
         if (f.knack && f.tutAn && p < 0.3) { const zug = knackzug(haende[f.id]!, knackSicht(f)!, w.zeit, GEUEBT, zufall); if (zug) r.handeln(f.sitz, { art: 'knack', nr: f.knack.nr + 1, zug }); }
         else if (p < 0.1 && imKarton(f) && !f.gang && f.zustand !== 'knackt') { versetze(f, ausweg.a); laufe(r, f.id, 0); tun(r, f.id); }
         else if (p < 0.02) tun(r, f.id);

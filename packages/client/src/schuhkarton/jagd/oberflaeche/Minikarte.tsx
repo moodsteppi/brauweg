@@ -1,15 +1,16 @@
 /**
  * Die Karte der Menschen: das ganze Haus von oben, immer mit Norden oben, damit man es sich merken kann. Darauf die eigene Figur, die
  * anderen, was noch zu holen ist, und der Weg dorthin. Dazu immer die Tunnel, jedes Netz in seiner Farbe, und die Löcher, durch die man
- * hineinkommt, gestrichelt die Rohre in den Wänden mit ihren Öffnungen, und wo man etwas sabotieren kann. Im Garten rückt die Karte weg, bis die Tore darauf sind.
+ * hineinkommt, gestrichelt die Rohre in den Wänden mit ihren Öffnungen, wo man etwas sabotieren kann und das Terrarium; läuft die Kreatur frei herum, steht sie selbst da. Im Garten rückt die Karte weg, bis die Tore darauf sind.
  *
  * Vom Alien steht hier nichts, auch nicht, wenn man es gerade sieht: Wo es ist, muss man hören und sehen.
  */
 import { memo, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 
-import { AUSGAENGE, DURCHGAENGE, drinnen, HOCHPLATTEN, imKarton, imSchrank, INNEN, KAESTEN, KARTON, KARTONWAENDE, MAUER, MAUERN, MOEBEL, RAUMSCHIFF, SCHRANK, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { AUSGAENGE, DURCHGAENGE, drinnen, HOCHPLATTEN, imKarton, imSchrank, INNEN, KAESTEN, KARTON, KARTONWAENDE, MAUER, MAUERN, MOEBEL, RAUMSCHIFF, SCHRANK, STREICHE, TERRARIUM } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { BAD, BADTUER, WANNE } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
 import { BETT, BETTSTUECKE } from '@brauweg/schuhkarton-kern/jagd/bett';
+import { FELS, GLASHAUS, KLAPPE, SCHLUPFLOCH, STAMM, TUEMPEL } from '@brauweg/schuhkarton-kern/jagd/biosphaere';
 import { BAECHE, GARAGE, GARAGENTOR, GARTENTORE, GRUND, HINDERNISSE, tormitte, UMRISS } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { GRUEN } from '@brauweg/schuhkarton-kern/jagd/gruen';
 import { alleSchluessel, freigeschaltet, streicheAus } from '@brauweg/schuhkarton-kern/jagd/tun';
@@ -21,13 +22,13 @@ import type { Ausgangfarbe, MenschId, Punkt, Rechteck, Sicht, SkinId, WerkzeugAr
 import { Symbol } from '../../oberflaeche/rahmen/Symbole';
 import { t } from '../../../i18n';
 import { beimDruck } from '../../oberflaeche/druck';
-import { FARBE, SKINFARBE } from '../../farben';
+import { FARBE, SKINFARBE, TIERFARBE } from '../../farben';
 import { skinVon } from '../../skin';
 import { AUSGANGFARBEN, NETZFARBEN, ROHRFARBE } from '../modelle/formen';
-import { WerkzeugG } from './Bilder';
+import { KreaturG, WerkzeugG } from './Bilder';
 import { angetippt, dingtitel, kartendinge, TIPPNAH, type Eintrag, type Zeichen } from './kartendinge';
 import { fliegerzeichen } from './flieger';
-import { Fliegermarke, Garagenplan, type Fliegerstelle } from './fliegerkarte';
+import { Fliegermarke, Garagenplan, Gummimarke, type Fliegerstelle } from './fliegerkarte';
 import type { Flaeche } from './kartenzoom';
 import type { Spielquelle, Ziel } from './lage';
 import { stadtkarte, Stadtplan, type Stadtkarte } from './Stadtplan';
@@ -43,12 +44,16 @@ export interface Kartenlage {
   ausgaenge: { nr: number; farbe: Ausgangfarbe | null; stand: 'zu' | 'bereit' | 'offen' }[];
   /** Der Weg durch die Luft, sobald man vom Käfig weiß. */
   flieger: Fliegerstelle | null;
+  /** Steckt Kaugummi im Loch vom Rolltor? */
+  gummi: boolean;
   /** Was man entdeckt hat und noch keiner geholt. */
   werkzeuge: (Punkt & { art: WerkzeugArt; farbe: Ausgangfarbe })[];
   /** Wo man in dieser Runde noch einen Streich spielen kann, und ob es jetzt gleich geht. */
   streiche: { nr: number; bereit: boolean }[];
   /** Der Flitzer, solange er für jeden dasteht. In der Hand fehlt er: Er verriete, wo sie ist. */
   flitzer: (Punkt & { grad: number }) | null;
+  /** Die Kreatur: in ihrem Terrarium, oder wo sie gerade läuft. Fehlt, sobald man sie in dieser Runde nicht mehr befreien kann. */
+  kreatur: (Punkt & { stand: 'bereit' | 'wartet' | 'frei' }) | null;
   /** Alle Schlüssel sind da: Ab jetzt zählen die Ausgänge. */
   alle: boolean;
   /** Man steckt unter dem Boden, in einem Rohr, oder man ist schon im Garten. */
@@ -64,7 +69,7 @@ const zehntel = (n: number): number => Math.round(n * 10) / 10;
 export function kartenlage(sicht: Sicht, gier: number): Kartenlage | null {
   const f = sicht.menschen.find((m) => m.id === sicht.ich.mensch);
   if (!f) return null;
-  const alle = alleSchluessel(sicht.schluessel), fl = sicht.flitzer, luft = fliegerzeichen(sicht, f);
+  const alle = alleSchluessel(sicht.schluessel), fl = sicht.flitzer, luft = fliegerzeichen(sicht, f), tier = sicht.kreatur, daheim = tier?.lage !== 'frei' && tier?.lage !== 'muede';
   return {
     ich: { skin: skinVon(sicht.sitze, f.id), x: zehntel(f.x), z: zehntel(f.z), grad: Math.round((180 - (gier * 180) / Math.PI) / 5) * 5 },
     andere: sicht.menschen.filter((m) => m.id !== f.id).map((m) => ({ id: m.id, skin: skinVon(sicht.sitze, m.id), x: zehntel(m.x), z: zehntel(m.z), karton: imKarton(m) })),
@@ -74,9 +79,11 @@ export function kartenlage(sicht: Sicht, gier: number): Kartenlage | null {
       return d && freigeschaltet(d, sicht.werkzeuge) ? [{ nr, farbe: d.farbe, stand: d.zustand === 'offen' ? 'offen' as const : alle || d.auf >= d.riegel ? 'bereit' as const : 'zu' as const }] : [];
     }),
     flieger: luft && { x: zehntel(luft.ort.x), z: zehntel(luft.ort.z), stand: luft.offen ? 'offen' : luft.zu ? 'zu' : 'bereit' },
+    gummi: sicht.flieger.gummi !== null,
     werkzeuge: sicht.werkzeuge.filter((w) => !w.da).map(({ art, farbe, x, z }) => ({ art, farbe, x: zehntel(x), z: zehntel(z) })),
     streiche: streicheAus(sicht).flatMap(({ nr, bereit, vorbei }) => (vorbei ? [] : [{ nr, bereit }])),
     flitzer: fl && fl.fahrer === null && fl.lage !== 'hand' ? { x: zehntel(fl.x), z: zehntel(fl.z), grad: Math.round((180 - (fl.winkel * 180) / Math.PI) / 5) * 5 } : null,
+    kreatur: !daheim ? { x: zehntel(tier!.x), z: zehntel(tier!.z), stand: 'frei' } : sicht.terrarium.vorbei ? null : { x: TERRARIUM.x, z: TERRARIUM.z, stand: sicht.terrarium.bereit ? 'bereit' : 'wartet' },
     alle,
     unten: untenDrin(f.y) && !imRohr(f.y) && !imStadt(f.y),
     rohr: imRohr(f.y),
@@ -89,13 +96,29 @@ export function kartenlage(sicht: Sicht, gier: number): Kartenlage | null {
 const BODEN = [['#ecd3ad', 0, 1], ['#f0ece0', 1, 1], ['#b9d3d6', 0, 0], ['#e2dccb', 1, 0]] as const;
 const Kasten = ({ r }: { r: Rechteck }): ReactNode => <rect x={r.x - r.b / 2} y={r.z - r.t / 2} width={r.b} height={r.t} />;
 /** Nur was groß genug ist, um sich daran zurechtzufinden. */
-const GROSSES = [...MOEBEL.filter((m) => m.b * m.t > 11), ...HOCHPLATTEN.filter((p) => p.dicke < 1)];
+const GROSSES = [...MOEBEL.filter((m) => m.b * m.t > 11 && m.art !== 'terrarium'), ...HOCHPLATTEN.filter((p) => p.dicke < 1)];
 
 /** Der Kleiderschrank ist innen ein Labyrinth: Seine Wände sind auf der Karte so dick, dass man die Gänge auch auf der kleinen erkennt. */
 const SCHRANKPLAN = MOEBEL.filter((m) => imSchrank(m)).map((m) => ({ ...m, b: Math.max(m.b, 0.45), t: Math.max(m.t, 0.45) }));
 
 /** Unter dem Riesenbett liegt noch eines. Was über einem Eingang hängt, steht nicht darauf, sonst sähe er zu aus; worauf man klettert, ist heller. */
 const BETTPLAN = BETTSTUECKE.filter((s) => s.dicke === s.y && s.y > 0.5).map((s) => ({ ...s, b: Math.max(s.b, 0.45), t: Math.max(s.t, 0.45), hell: s.art === 'buecherstapel' }));
+
+/** Das große Terrarium von oben: Glas ringsum, unten das Schlupfloch, das immer offen ist, rechts die Klappe. Innen der Fels, der Bonsai und der Tümpel. */
+const Terrariumplan = (): ReactNode => {
+  const { x0, x1, z0, z1 } = GLASHAUS;
+  return (
+    <g data-terrarium>
+      <rect x={x0} y={z0} width={x1 - x0} height={z1 - z0} fill="#cfe3b4" />
+      <rect x={FELS.x0} y={FELS.z0} width={FELS.x1 - FELS.x0} height={FELS.z1 - FELS.z0} rx="1" fill="#8d8596" />
+      <ellipse cx={TUEMPEL.x} cy={TUEMPEL.z} rx={TUEMPEL.rx} ry={TUEMPEL.rz} fill="#6fb7c4" />
+      <path d={`M${STAMM.map((s) => `${s.x} ${s.z}`).join('L')}`} fill="none" stroke="#5a4038" strokeWidth="1" strokeLinejoin="round" strokeLinecap="round" />
+      <path d={`M${SCHLUPFLOCH.x0} ${z1}H${x0}V${z0}H${x1}V${KLAPPE.z0}M${x1} ${KLAPPE.z1}V${z1}H${SCHLUPFLOCH.x1}`} fill="none" stroke={FARBE.tinte} strokeWidth="1.5" />
+      <path d={`M${SCHLUPFLOCH.x0} ${z1}H${x0}V${z0}H${x1}V${KLAPPE.z0}M${x1} ${KLAPPE.z1}V${z1}H${SCHLUPFLOCH.x1}`} fill="none" stroke="#9fe0dc" strokeWidth="0.7" />
+      <path d={`M${x1} ${KLAPPE.z0}V${KLAPPE.z1}`} stroke="#d9a83f" strokeWidth="0.8" />
+    </g>
+  );
+};
 
 /** Ändert sich nie. */
 const Grundriss = memo(function Grundriss(): ReactNode {
@@ -107,6 +130,7 @@ const Grundriss = memo(function Grundriss(): ReactNode {
       <rect x={WANNE.x0} y={WANNE.z0} width={WANNE.x1 - WANNE.x0} height={WANNE.z1 - WANNE.z0} rx="1.4" fill="#7cc3d6" stroke={FARBE.creme} strokeWidth="0.9" />
       <circle cx={RAUMSCHIFF.x} cy={RAUMSCHIFF.z} r={RAUMSCHIFF.radius} fill="#a9a1c0" stroke={FARBE.tinte} strokeWidth="0.7" />
       <g fill={FARBE.tinte} fillOpacity="0.16">{GROSSES.map((m, i) => <Kasten key={i} r={m} />)}</g>
+      <Terrariumplan />
       <rect x={SCHRANK.x0} y={SCHRANK.z0} width={SCHRANK.x1 - SCHRANK.x0} height={SCHRANK.z1 - SCHRANK.z0} fill="#f6dfb6" />
       <g fill="#8a4b33" data-schrank>{SCHRANKPLAN.map((m) => <Kasten key={m.id} r={m} />)}</g>
       <rect x={BETT.x0} y={BETT.z0} width={BETT.x1 - BETT.x0} height={BETT.z1 - BETT.z0} fill="#f6dfb6" />
@@ -195,6 +219,13 @@ const Auto = ({ x, z, grad, s }: Punkt & { grad: number; s: number }): ReactNode
     <path d="M-1.6 -2.4Q0 -4 1.6 -2.4V3H-1.6Z" fill="none" stroke={FARBE.tinte} strokeWidth="0.8" /><path d="M-0.8 -0.5H0.8V1.7H-0.8Z" fill={FARBE.tinte} />
   </g>
 );
+/** Das Gesicht der Kreatur: auf hellem Grund, wenn man sie jetzt befreien kann, grau, solange nicht, und ohne Grund, wenn sie draußen läuft. */
+const Tier = ({ x, z, s, stand }: NonNullable<Kartenlage['kreatur']> & { s: number }): ReactNode => (
+  <g transform={`translate(${x} ${z}) scale(${s})`} data-kreatur={stand}>
+    {stand !== 'frei' && <circle r="3.7" fill={stand === 'bereit' ? TIERFARBE : '#b9b3bd'} stroke={FARBE.tinte} strokeWidth="0.8" />}
+    <g transform={`translate(0 0.3) scale(${stand === 'frei' ? 0.23 : 0.17})`} stroke={stand === 'frei' ? FARBE.creme : FARBE.tinte} strokeWidth="4" paintOrder="stroke"><KreaturG /></g>
+  </g>
+);
 const TUERFARBE = { offen: '#6fae4e', bereit: '#6fae4e', zu: '#b58449', frage: FARBE.senf } as const;
 /** In der Farbe des Ausgangs, die Gartentore grün. Wo nichts mehr fehlt, leuchtet es hell auf. `frage` steht nur auf der Karte im Eingang: Welche in einer Runde gehen, weiß dort niemand. */
 const Tuer = ({ x, z, s, stand, farbe = null }: Punkt & { s: number; farbe?: Ausgangfarbe | null; stand: Kartenlage['ausgaenge'][number]['stand'] | 'frage' }): ReactNode => (
@@ -228,6 +259,7 @@ const Dingbild = memo(function Dingbild({ sorte, art, s, gross }: { sorte: Zeich
     case 'kasten': return <Schluessel s={s * 0.9} x={0} z={0} />;
     case 'streich': return <Streich s={s} x={0} z={0} bereit />;
     case 'dach': return <Dach s={s * 0.9} x={0} z={0} />;
+    case 'terrarium': return <Tier s={s * 1.15} x={0} z={0} stand="bereit" />;
     case 'tor': return <Tuer s={s} x={0} z={0} stand="offen" />;
     case 'tunnel': return <circle r="1.5" fill={FARBE.tinte} stroke={FARBE.creme} strokeWidth="0.5" />;
     case 'rohr': return <circle r="1.25" fill={FARBE.creme} stroke={ROHRFARBE} strokeWidth="0.9" />;
@@ -287,10 +319,12 @@ export function Kartenbild({ lage, weg, gross }: { lage: Kartenlage; weg: readon
       {lage.ausgaenge.map(({ nr, stand, farbe }) => <Tuer key={nr} s={s} x={DURCHGAENGE[nr]!.a.x} z={DURCHGAENGE[nr]!.a.z} stand={stand} farbe={farbe} />)}
       <Garagenplan s={s} />
       {!draussen && lage.streiche.map(({ nr, bereit }) => <Streich key={nr} s={s} x={STREICHE[nr]!.x} z={STREICHE[nr]!.z} bereit={bereit} />)}
+      {!draussen && lage.kreatur && <Tier s={s * (lage.kreatur.stand === 'bereit' ? 1.1 : 1)} {...lage.kreatur} />}
       {!lage.alle && lage.kaesten.map((nr) => <Schluessel key={nr} s={s} x={KAESTEN[nr]!.x} z={KAESTEN[nr]!.z} />)}
       {draussen && GARTENTORE.map((t) => { const { x, z } = tormitte(t); return <Tuer key={`tor${t.nr}`} s={s} x={x} z={z} stand="offen" />; })}
       {lage.flitzer && <Auto s={s * 1.1} {...lage.flitzer} />}
       {!draussen && lage.werkzeuge.map((w) => <Fund key={w.art} s={s} {...w} />)}
+      {lage.gummi && <Gummimarke s={s} />}
       {lage.flieger && <Fliegermarke s={s} {...lage.flieger} />}
       {lage.andere.map((a) => (
         <g key={a.id} transform={`translate(${a.x} ${a.z}) scale(${s})`} data-karton={a.karton || undefined}>

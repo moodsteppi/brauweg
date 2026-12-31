@@ -7,18 +7,20 @@
  * Körper: ein stehender Zylinder. Worauf er steht, entscheidet seine Mitte; woran er stößt, sein ganzer Umfang.
  * Dazu der Eingabepuffer, der aus unregelmäßig eintreffenden Nachrichten einen Schritt je Takt macht.
  */
-import { DURCHGAENGE, ROHRGAENGE, STADTGAENGE, flaecheUnter, flitzerKoerper, gangDauer, gangHaltung, gangOrt, imFall, istFrei, kanteBei, klemme, kreisGegen, liegtUeber, springtAb, stehtImWeg, SPROSSEN_BIS, STEIGWEG, unterkante } from './arena.js';
+import { DURCHGAENGE, ROHRGAENGE, flaecheUnter, flitzerKoerper, gangDauer, gangHaltung, gangOrt, imFall, istFrei, kanteBei, klemme, kreisGegen, liegtUeber, springtAb, stehtImWeg, SPROSSEN_BIS, STEIGWEG, unterkante } from './arena.js';
 import { aufsGelaende, imWasser } from './grund.js';
+import { beginneBlattsprung, faengtBlatt, federe, springtInsBlatt } from './blattsprung.js';
 import { fliege, hangle, ziele, type Luftvorfall } from './luftweg.js';
 import { gruenTempo } from './gruen.js';
 import { insWasser, schwimmen, treibeMit } from './schwimmen.js';
 import { nahWanne, RUHIGES_BAD } from './wanne.js';
 import { ROHREBENE, imRohr, rohrVoraus, zwischenBlech } from './rohre.js';
 import { ansatz, drinPruefen, schluepfe } from './schluepfen.js';
-import { STADTEBENE, STADTFEST, imKanal, imStadt, inDerStadt, stadtVoraus } from './stadt.js';
+import { STADTEBENE, STADTFEST, imKanal, imStadt, inDerStadt, stadtwechsel } from './stadt.js';
 import { lochBei, TIEFE, untenDrin, zwischenErde } from './tunnel.js';
-import type { Armzug, Badlage, DingStand, Eingabe, Flaeche, Kletterhalt, Lauffigur, MenschZustand, Punkt, Punkt3 } from './typen.js';
-import { DURCHGANG, FLITZER, GARTENWERTE, KANTE, KARTONWERTE, KLETTERN, MENSCH, ROHRWERTE, STURZ, TUNNELWERTE, WURF } from './werte.js';
+import type { Armzug, Badlage, Blattwas, DingStand, Eingabe, Flaeche, Kletterhalt, Lauffigur, MenschZustand, Punkt, Punkt3, Wandhalt } from './typen.js';
+import { BLATT, DURCHGANG, FLITZER, GARTENWERTE, KANTE, KARTONWERTE, KLETTERN, MENSCH, ROHRWERTE, STURZ, TUNNELWERTE, WURF } from './werte.js';
+import { bleibKleben, haengtAnWand, haltBei, klebeSchritt } from './wandkleben.js';
 
 /** Was in einem Schritt geschah. runde.ts macht daraus Ereignisse, das Gerät Klang und Staub. */
 export type Vorfall =
@@ -33,8 +35,13 @@ export type Vorfall =
   | { art: 'schlupf'; ding: number; raus: boolean; aussen: Punkt }
   /** In die Wanne gefallen (`hinein`) oder beim Schwimmen danebengezogen. `laut`: So hört es das Alien. */
   | { art: 'platsch'; laut: boolean; hinein: boolean }
+  /** Auf den Blättern der Liane; `nr`: auf welchem. */
+  | { art: 'blatt'; was: Blattwas; nr: number; folge: number; genau: boolean }
   /** Mit dem Flitzer gegen etwas gefahren. */
   | { art: 'rumms'; wucht: number }
+  /** Bleibt an der Wand kleben, und löst sich wieder davon (wandkleben.ts). */
+  | { art: 'klebt'; wucht: number; halt: Wandhalt }
+  | { art: 'pelltAb'; halt: Wandhalt }
   /** Zielen, Seil und Papierflugzeug. */
   | Luftvorfall;
 /** Nur, wenn einer nicht gesprungen ist, sondern flog, weil ihn das Alien schlug oder schleuderte. `wucht`: so schnell war er dabei, in m/s. `wand`: Er prallte im Flug gegen etwas, das dorthin schaut, ein Schritt lang; ohne sie war es der Boden. */
@@ -58,6 +65,8 @@ const EPS = 1e-6;
 const STUECK = 0.1;
 /** So schnell (m/s) muss einer auf eine Wand zufliegen, damit es ein Aufprall ist und kein Entlangschrammen. */
 const PRALLT = 3;
+/** So hart (m/s) klatscht auf den Boden, wer von der Wand herunterkippt. Gerechnet wird sein Fall nicht, er ist eine feste Bahn. */
+const KLATSCHT = 6.2;
 const sprungTempo = (hoehe: number): number => Math.sqrt(2 * MENSCH.schwerkraft * hoehe);
 /** Zählt herunter; der Rest einer Rundung gilt als abgelaufen, sonst dauert alles einen Takt zu lang. */
 const zaehle = (rest: number, dt: number): number => (rest - dt < EPS ? 0 : rest - dt);
@@ -66,7 +75,7 @@ const zaehle = (rest: number, dt: number): number => (rest - dt < EPS ? 0 : rest
 
 export const neueLauffigur = (ort: Punkt3, winkel = 0): Lauffigur => ({
   x: ort.x, y: ort.y, z: ort.z, vx: 0, vz: 0, vy: 0, winkel, tempo: 0, amBoden: true, zustand: 'steht',
-  absprungY: ort.y, kanteBis: ort.y, hochzug: null, klettert: null, gang: null, schlupf: null, drin: null, fahrt: null, sprungWunsch: 0, nachsicht: 0, sprungUnten: false, liegt: 0, aufrappeln: null, schwimmt: null, luftweg: null,
+  absprungY: ort.y, kanteBis: ort.y, hochzug: null, klettert: null, gang: null, schlupf: null, drin: null, fahrt: null, sprungWunsch: 0, nachsicht: 0, sprungUnten: false, liegt: 0, aufrappeln: null, schwimmt: null, luftweg: null, blatt: null, wurf: false, klebt: null,
 });
 
 /** Nur die Felder der Bewegung, als Kopie. So geht die eigene Figur an das Gerät. */
@@ -79,7 +88,8 @@ export const lauffigurVon = (f: Lauffigur): Lauffigur => ({
   schlupf: f.schlupf && { ...f.schlupf, von: { ...f.schlupf.von }, nach: { ...f.schlupf.nach } },
   drin: f.drin,
   fahrt: f.fahrt && { ...f.fahrt },
-  sprungWunsch: f.sprungWunsch, nachsicht: f.nachsicht, sprungUnten: f.sprungUnten, liegt: f.liegt, aufrappeln: f.aufrappeln && { ...f.aufrappeln }, schwimmt: f.schwimmt && { ...f.schwimmt }, luftweg: f.luftweg && { ...f.luftweg },
+  sprungWunsch: f.sprungWunsch, nachsicht: f.nachsicht, sprungUnten: f.sprungUnten, liegt: f.liegt, aufrappeln: f.aufrappeln && { ...f.aufrappeln }, schwimmt: f.schwimmt && { ...f.schwimmt }, luftweg: f.luftweg && { ...f.luftweg }, blatt: f.blatt && { ...f.blatt, von: { ...f.blatt.von } },
+  wurf: f.wurf, klebt: f.klebt && { ...f.klebt },
 });
 
 /** Lässt eine Figur dort fallen, wo sie ist, etwa aus der Hand entwischt. Ändert sie unmittelbar. */
@@ -93,6 +103,9 @@ export function fallenLassen(f: Lauffigur): void {
   f.fahrt = null;
   f.schwimmt = null;
   f.luftweg = null;
+  f.blatt = null;
+  f.wurf = false;
+  f.klebt = null;
   f.vx = f.vz = f.vy = 0;
   f.amBoden = false;
   f.nachsicht = 0;
@@ -124,6 +137,7 @@ export const gerappelt = ({ aufrappeln: a }: Pick<Lauffigur, 'aufrappeln'>): num
 /** `fest`: woran sie gerade stößt (festmacher in arena.ts), denn das Alien stellt Tische um. `dinge`: worin man sich verstecken kann; ohne sie läuft sie überall hindurch. `bad`: Wasserstand und Boote (badlage in wanne.ts). */
 export function menschSchritt(alt: Lauffigur, eingabe: Eingabe, dt: number, fest: readonly Flaeche[], dinge: readonly DingStand[] = [], bad: Badlage = RUHIGES_BAD): Schritt {
   const f = lauffigurVon(alt), vorfaelle: Vorfall[] = [];
+  ueberDieSchwelle(f, eingabe, dt);
   // In Tropfstadt gelten eigene Körper, und verstecken muss man sich dort nicht.
   if (imStadt(f.y)) { fest = STADTFEST; dinge = []; }
   const gedrueckt = eingabe.springen && !f.sprungUnten;
@@ -137,30 +151,33 @@ export function menschSchritt(alt: Lauffigur, eingabe: Eingabe, dt: number, fest
   if (f.fahrt) {
     fahren(f, f.fahrt, lenkung, flitzerKoerper(fest, dinge, f), dt, vorfaelle);
     f.sprungWunsch = 0;
-  } else if (f.luftweg) durchDieLuft(f, f.luftweg, lenkung, eingabe.zieht === true, fest, dt, vorfaelle);
+  } else if (f.klebt && haengtAnWand(f)) klebe(f, f.klebt, dt, fest, vorfaelle);
+  else if (f.luftweg) durchDieLuft(f, f.luftweg, lenkung, eingabe.zieht === true, fest, dt, vorfaelle);
   else if (f.gang) hindurch(f, eingabe.zieht === true, dt, vorfaelle);
-  else if (insRohr(f, lenkung, vorfaelle) || insSteigrohr(f, lenkung, vorfaelle) || inDieStadt(f, lenkung, vorfaelle)) hindurch(f, false, dt, vorfaelle);
+  else if (insRohr(f, lenkung, vorfaelle) || insSteigrohr(f, lenkung, vorfaelle)) hindurch(f, false, dt, vorfaelle);
   else if (untenDrin(f.y) && !imStadt(f.y)) untenLaufen(f, lenkung, dt, vorfaelle);
   else if (f.hochzug) hochziehen(f, fest, dt);
   else if (f.schwimmt) schwimmen(f, lenkung, eingabe.zieht === true, fest, bad, dt, vorfaelle);
   else if (f.klettert) klettern(f, f.klettert, lenkung, eingabe.zieht === true, fest, dt, vorfaelle);
+  else if (f.blatt || insBlatt(f, lenkung, vorfaelle)) aufBlaettern(f, lenkung, eingabe.zieht === true, fest, dt, vorfaelle);
   else {
     if (!f.schlupf && f.amBoden && f.liegt === 0 && f.sprungWunsch === 0 && dinge.length > 0) {
       const weg = MENSCH.tempo * dt;
       f.schlupf = ansatz(f, { x: lenkung.x * weg, z: lenkung.z * weg }, dinge, fest);
     }
     const satz = f.schlupf, beginnt = satz !== null && satz.rest === satz.dauer;
-    if (!satz || !schluepfe(f, zaehle(satz.rest, dt), dinge, fest)) gehenUndFallen(f, lenkung, fest, dt, vorfaelle);
+    if (!satz || !schluepfe(f, zaehle(satz.rest, dt), dinge, fest)) { gehenUndFallen(f, lenkung, fest, dt, vorfaelle); if (f.wurf) schlaegtEin(f, fest, dinge, vorfaelle); }
     // Erst jetzt: Hängt schon der erste Takt an einer Ecke, gibt es keinen Satz, und dann darf auch niemand davon hören.
     else if (beginnt) { f.vx = f.vz = 0; vorfaelle.push({ art: 'schlupf', ding: satz.ding, raus: satz.raus, aussen: satz.raus ? satz.nach : satz.von }); }
   }
-  if (nass && !f.fahrt) insWasser(f, bad, vorfaelle);
+  if (!f.blatt && !f.fahrt && !f.gang && !f.hochzug && !f.klettert && !f.schlupf && !f.luftweg) { f.blatt = faengtBlatt(f, alt.y); if (f.blatt) { f.vx = f.vz = 0; vorfaelle.push({ art: 'blatt', was: 'landet', nr: f.blatt.nr, folge: 0, genau: false }); } }
+  if (nass && !f.fahrt && !f.blatt) insWasser(f, bad, vorfaelle);
   if (!f.schlupf && !f.fahrt) drinPruefen(f, dinge);
 
   // Erst nach dem Prüfen herunterzählen, sonst wäre der Vorlauf um einen Takt kürzer als angegeben.
   f.sprungWunsch = zaehle(f.sprungWunsch, dt);
   f.liegt = zaehle(f.liegt, dt);
-  if (f.liegt === 0) f.aufrappeln = null;
+  if (f.liegt === 0) { f.aufrappeln = null; f.klebt = null; }
   f.zustand = zustandVon(f, lenkung);
   return { figur: f, vorfaelle };
 }
@@ -181,6 +198,7 @@ function zustandVon(f: Lauffigur, lenkung: Punkt): MenschZustand {
   if (f.klettert) return 'klettert';
   if (f.schlupf) return 'schluepft';
   if (f.schwimmt) return 'schwimmt';
+  if (f.blatt) return f.blatt.lage === 'fliegt' ? 'schnellt' : f.blatt.lage === 'rutscht' ? 'faellt' : 'federt';
   if (!f.amBoden) return f.vy > 0 ? 'springt' : 'faellt';
   if (GEBUNDEN.has(f.zustand) && lenkung.x === 0 && lenkung.z === 0) return f.zustand;
   return f.tempo > 0.1 ? 'laeuft' : 'steht';
@@ -317,12 +335,53 @@ function klettern(f: Lauffigur, wand: Kletterhalt, lenkung: Punkt, zieht: boolea
   }
 }
 
+// ---------------------------------------------------------------- Von Blatt zu Blatt
+
+/** Vom Boden ins unterste Blatt der Liane: ein gewöhnlicher Sprung, nur weiß er, wohin. */
+function insBlatt(f: Lauffigur, lenkung: Punkt, vorfaelle: Vorfall[]): boolean {
+  if (f.sprungWunsch === 0 || !f.amBoden || f.liegt > 0 || f.schlupf || !springtInsBlatt(f, lenkung)) return false;
+  f.blatt = beginneBlattsprung(f);
+  f.absprungY = f.y;
+  f.vx = f.vz = 0;
+  f.nachsicht = f.sprungWunsch = 0;
+  vorfaelle.push({ art: 'sprung' });
+  return true;
+}
+/** Wie das Blatt schwingt und wohin es ihn wirft, rechnet blattsprung.ts. Hier steht nur, wie es danach weitergeht. */
+function aufBlaettern(f: Lauffigur, lenkung: Punkt, zieht: boolean, fest: readonly Flaeche[], dt: number, vorfaelle: Vorfall[]): void {
+  const drueckt = zieht || f.sprungWunsch > 0;
+  f.sprungWunsch = f.nachsicht = 0;
+  f.amBoden = false;
+  const ende = federe(f, f.blatt!, lenkung, drueckt, dt, vorfaelle);
+  f.kanteBis = f.y;
+  if (ende === 'oben') {
+    vorfaelle.push({ art: 'landung', hoehe: 0 });
+    fallenLassen(f);
+    aufBoden(f);
+    bleibeAmBoden(f, fest);
+    return;
+  }
+  // Hat das Alien etwas mitten hineingestellt, ist hier kein Platz mehr.
+  const platz = ende === null ? freigeschoben(f.x, f.y, f.z, MENSCH.stufeLuft, fest) : null;
+  if (platz && Math.hypot(platz.x - f.x, platz.z - f.z) < MENSCH.radius) {
+    // Wer dicht an der Liane vorbeifliegt, streift sie nur.
+    f.x = platz.x; f.z = platz.z;
+    if (f.blatt!.lage === 'federt') f.absprungY = f.y;
+    return;
+  }
+  fallenLassen(f);
+  if (ende !== null) f.vx = ende === 'ab' ? BLATT.ab : BLATT.hinunter;
+  // Bis sie unten steht, fängt sie kein Blatt mehr auf.
+  f.kanteBis = -1;
+  f.tempo = 0;
+}
+
 // ---------------------------------------------------------------- Durch Klappe, Gitter und Boden
 
 /** Ob das gerade geht, prüft durchgang.ts. Ab hier läuft der Weg von allein, und niemand kehrt darin um. */
 export function beginneGang(f: Lauffigur, nr: number, rueck: boolean): void {
   const d = DURCHGAENGE[nr]!, dauer = !rueck && imFall(d, f) ? DURCHGANG.loch.fall : gangDauer(d, rueck);
-  f.hochzug = f.klettert = f.schlupf = f.schwimmt = null;
+  f.hochzug = f.klettert = f.schlupf = f.schwimmt = f.blatt = null;
   f.amBoden = false;
   f.vx = f.vz = f.vy = 0;
   f.nachsicht = 0;
@@ -363,14 +422,16 @@ function insRohr(f: Lauffigur, lenkung: Punkt, vorfaelle: Vorfall[]): boolean {
   return true;
 }
 
-/** Dasselbe für das Loch in der Wannenfront und für den Aufzug dahinter. */
-function inDieStadt(f: Lauffigur, lenkung: Punkt, vorfaelle: Vorfall[]): boolean {
-  const weg = !f.amBoden || f.liegt > 0 || f.hochzug || f.klettert || f.schlupf ? null : stadtVoraus(f, lenkung);
-  if (!weg) return false;
-  const { nr } = STADTGAENGE[weg.was];
-  beginneGang(f, nr, weg.rueck);
-  vorfaelle.push({ art: 'gang', nr, rueck: weg.rueck });
-  return true;
+/**
+ * Durch das Loch in der Wannenfront führt niemanden etwas: Er läuft oder springt einfach weiter, und auf der Schwelle zählt seine Höhe von da an für die andere Ebene
+ * (stadt.ts). Alles andere an ihm bleibt, wie es ist. Wen die Faust getroffen hat, der rutscht nicht hinein, das rettete ihn vor dem Alien; hinaus schon.
+ */
+function ueberDieSchwelle(f: Lauffigur, eingabe: Eingabe, dt: number): void {
+  if (wirdGefuehrt(f) || f.gang || f.fahrt || f.hochzug || f.klettert || f.schlupf || f.schwimmt || f.drin !== null || (f.liegt > 0 && !imStadt(f.y))) return;
+  const vor = f.liegt > 0 ? 0 : gelesen(eingabe).z * MENSCH.tempo, hub = stadtwechsel(f, (f.amBoden && f.liegt === 0 ? vor : f.vz + vor * MENSCH.luftSteuerung) * dt);
+  f.y += hub;
+  f.absprungY += hub;
+  f.kanteBis += hub;
 }
 
 /** Vom selben Ort in die andere Richtung. Beide Wege gehen durch dieselben Punkte (gangpunkte in arena.ts), nur verschieden schnell. */
@@ -590,6 +651,27 @@ function pralle(war: number, wollte: Punkt, kam: Punkt, vorfaelle: Vorfall[]): v
   if (wucht >= PRALLT && war - Math.hypot(kam.x, kam.z) >= halb && war > entlang + halb) vorfaelle.push({ art: 'landung', hoehe: 0, wucht, wand });
 }
 
+/** Aus der Hand geschleudert: Trifft er eine Wand fest genug, bleibt er daran kleben. Wer vorher aufkam, prallt nur noch ab. */
+function schlaegtEin(f: Lauffigur, fest: readonly Flaeche[], dinge: readonly DingStand[], vorfaelle: Vorfall[]): void {
+  const prall = vorfaelle.find((v) => v.art === 'landung');
+  if (f.amBoden || prall) f.wurf = false;
+  if (prall?.art !== 'landung' || !prall.wand || prall.wucht! < WURF.klebtAb || f.amBoden || f.drin !== null) return;
+  const halt = haltBei(f, prall.wand, fest, dinge);
+  if (!halt) return;
+  bleibKleben(f, halt);
+  // Der Takt läuft noch: Herunterzählen kommt erst danach.
+  vorfaelle.push({ art: 'klebt', wucht: prall.wucht!, halt });
+}
+function klebe(f: Lauffigur, k: Wandhalt, dt: number, fest: readonly Flaeche[], vorfaelle: Vorfall[]): void {
+  const { loest, unten } = klebeSchritt(f, k, zaehle(f.liegt, dt), fest);
+  if (loest) vorfaelle.push({ art: 'pelltAb', halt: k });
+  if (!unten) return;
+  f.aufrappeln = { rest: WURF.spart, um: 0, ganz: WURF.spart };
+  aufBoden(f);
+  bleibeAmBoden(f, fest);
+  vorfaelle.push({ art: 'landung', hoehe: 0, wucht: KLATSCHT });
+}
+
 function bleibeAmBoden(f: Lauffigur, fest: readonly Flaeche[]): void {
   const boden = flaecheUnter(f.x, f.z, f.y + MENSCH.stufe, fest);
   // Kleine Absätze geht man auch hinunter, ohne abzuheben.
@@ -610,6 +692,9 @@ function fallen(f: Lauffigur, fest: readonly Flaeche[], h: number, vorfaelle: Vo
       if (decke >= von - EPS && decke < y && liegtUeber(k, f.x, f.z)) { y = Math.max(von, decke); f.vy = 0; }
     }
     f.y = y;
+    // Unter der Wanne springt man neben dem Bauch des Beckens hoch: Nur wer mit der Mitte darunter steht, stößt mit dem Kopf an; der Rand der Figur weicht ihm hier aus.
+    const p = imStadt(von) ? freigeschoben(f.x, y, f.z, MENSCH.stufeLuft, fest, breite(f)) : null;
+    if (p) { f.x = p.x; f.z = p.z; }
     return;
   }
   const hoehe = flaecheUnter(f.x, f.z, von + MENSCH.stufeLuft, fest)?.y ?? (imStadt(von) ? STADTEBENE : 0);

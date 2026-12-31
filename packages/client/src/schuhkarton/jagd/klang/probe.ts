@@ -38,7 +38,7 @@ const LAGE = {
 } satisfies Partial<Record<Musikstufe, JagdLage>>;
 type Grundstufe = keyof typeof LAGE;
 const istGrundstufe = (s: Musikstufe): s is Grundstufe => Object.hasOwn(LAGE, s);
-const bettSpiel = (s: Musikstufe): SpielArt | null => (s.startsWith('bett_') ? (s.slice(5) as SpielArt) : null);
+const bettSpiel = (s: Musikstufe): SpielArt | null => (s === 'bett_waffe' ? 'magnet' : s.startsWith('bett_') ? (s.slice(5) as SpielArt) : null);
 const pflicht = (stufe: NonNullable<JagdKlangSicht['alien']['pflicht']>['stufe'], spiel: SpielArt = 'kessel'): JagdKlangSicht => ({ alien: { pflicht: { stufe, spiel } } });
 /** Bringt einen Klang in die Stufe. Betten gibt es nur beim Alien, `frei` nur beim Menschen. */
 const stelle = (k: { sicht(s: JagdKlangSicht): void; lage(l: JagdLage): void }, s: Musikstufe): void => {

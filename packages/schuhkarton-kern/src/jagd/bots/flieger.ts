@@ -5,7 +5,7 @@
  * die eigene Figur und den Stand in Sicht.flieger. Hin zum Käfig und zum Seil läuft er mit dem Wegenetz (mensch.ts), ab da führt ihn dieses Blatt.
  */
 import { klemme } from '../arena.js';
-import { flugzeugDa } from '../fliegerlage.js';
+import { flugzeugDa, lochFrei } from '../fliegerlage.js';
 import { FLUGZEUGPLATZ, LOCH, brettUnter } from '../fliegerplatz.js';
 import type { Fliegerstand, Lauffigur, Luftweg, Punkt } from '../typen.js';
 import { DT, FLUG, KANONE, SEIL } from '../werte.js';
@@ -59,12 +59,14 @@ export function luftstick(f: Lauffigur, weg: Luftweg, hand: Fliegerhand, koennen
 
 /** So lange (s) geht er beim Warten in eine Richtung, und so weit (m). */
 const AUF_UND_AB = { dauer: 2.2, weit: 1.4 } as const;
-/** Oben auf dem Brett: `null`, wenn er dort nicht steht. `ein`: Er drückt den Knopf. Ist das Loch noch nicht da, geht er `geduld` Sekunden lang auf und ab und fliegt dann trotzdem. */
+/** So lange (s) wartet er oben, ob einer unten den Kaugummi wegschießt. */
+const GUMMIGEDULD = 6;
+/** Oben auf dem Brett: `null`, wenn er dort nicht steht. `ein`: Er drückt den Knopf. Ist das Loch noch nicht da, geht er `geduld` Sekunden lang auf und ab und fliegt dann trotzdem; ist es verstopft, tut er das bald: Unten steht die Kanone. */
 export function aufDemBrett(f: Lauffigur, stand: Fliegerstand, hand: Fliegerhand, zeit: number, geduld: number): (Stick & { ein: boolean }) | null {
   if (!f.amBoden || brettUnter(f) !== 0) { hand.obenSeit = null; return null; }
   hand.obenSeit ??= zeit;
   // Neben dem Flugzeug, nicht darin, und weg von der Kante.
-  const lang = zeit - hand.obenSeit, los = flugzeugDa(stand, zeit) && (stand.loch !== null || lang > geduld), ab = !los && Math.floor(lang / AUF_UND_AB.dauer) % 2 === 1 ? AUF_UND_AB.weit : 0;
+  const lang = zeit - hand.obenSeit, los = flugzeugDa(stand, zeit) && (lochFrei(stand) || lang > (stand.gummi === null ? geduld : GUMMIGEDULD)), ab = !los && Math.floor(lang / AUF_UND_AB.dauer) % 2 === 1 ? AUF_UND_AB.weit : 0;
   const dx = FLUGZEUGPLATZ.x - 0.6 - f.x, dz = FLUGZEUGPLATZ.z - 0.95 - ab - f.z, l = Math.hypot(dx, dz);
   return l > 0.2 ? { ...laenge(dx * 2, dz * 2), ein: false } : { ...ruhig, ein: los };
 }

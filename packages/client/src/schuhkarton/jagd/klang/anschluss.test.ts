@@ -12,7 +12,7 @@ vi.mock('../klang', () => ({
     return k;
   },
 }));
-import { dauerklaenge, lageAus, ohrAus, ortZu, verbindeJagdKlang } from './anschluss';
+import { dauerklaenge, dringtDurch, hoertNurSie, lageAus, ohrAus, ortZu, verbindeJagdKlang } from './anschluss';
 import type { Klangmelder } from '../klang';
 
 const runde = (): Runde => new Runde({ startwert: 3, sitze: [{ rolle: 'alien', name: 'A', bot: false }, { rolle: 'mensch', name: 'M', bot: false }, { rolle: 'mensch', name: 'N', bot: false }] });
@@ -76,6 +76,14 @@ describe('Was die Sicht hergibt', () => {
     expect(rufe(39.5, 'fernseher')).toEqual([]);
     expect(rufe(30, 'motor').map((x) => x.name)).toEqual(['motor_laeuft']);
     expect(rufe(39.5, 'motor')).toEqual([]);
+  });
+  it('ist die Kreatur los, hört das Alien nur sie und sich selbst; die Menschen hören alles', () => {
+    const taub = (rolle: Rolle): Sicht => sicht(rolle, (s) => { s.nurKreatur = true; s.zeit = 40; s.alien.pannen = [{ spiel: 'fernseher', seit: 30 }]; }), alien = taub('alien'), mensch = taub('mensch');
+    const ort = { x: 1, y: 0, z: 1 }, ich = { mensch: 0 as const };
+    expect([hoertNurSie(alien), hoertNurSie(mensch), hoertNurSie(null)]).toEqual([true, false, false]);
+    for (const e of [mit({ art: 'sprung', ...ich, ...ort }), mit({ art: 'laerm', richtung: 2, ...ort } as never), mit({ art: 'platsch', laut: true, hinein: true, ...ich, ...ort }), mit({ art: 'post', lieferung: 1, ...ort }), mit({ art: 'dach', auf: true, ...ich, ...ort })]) expect([dringtDurch(e, alien), dringtDurch(e, mensch), dringtDurch(e, sicht('alien'))], e.art).toEqual([false, true, true]);
+    for (const e of [mit({ art: 'kreaturLaut', flitzt: true, ...ort }), mit({ art: 'kreaturLos', ...ort }), mit({ art: 'schlag', dinge: [], ...ort }), mit({ art: 'blaetter', ...ort }), mit({ art: 'dach', auf: true, mensch: null, ...ort }), mit({ art: 'endspurt' })]) expect(dringtDurch(e, alien), e.art).toBe(true);
+    expect(dauerklaenge(alien, null)).toEqual([]); expect(dauerklaenge(mensch, null).map((r) => r.name)).toContain('fernseher_laeuft');
   });
 });
 

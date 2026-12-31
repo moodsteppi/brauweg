@@ -56,14 +56,16 @@ export const BILD = { x: 24.7, z: 52.6, r: 4.3 } as const;
 function mosaik(h: Haus, z: Zufall): void {
   const { k, boden } = h.badezimmer, stein = (p: readonly P2[], farbe: string, hoch = 0, licht?: Anstrich['licht']): void => k.blatt(p, { farbe, muster: 'papier', gross: 2, ...(licht ? { licht } : {}) }, [], hoch), farbe = (l: readonly string[]): string => l[Math.floor(z() * l.length)]!;
   k.an(boden, () => k.bei(amBoden(0, 0, 0), () => {
-    k.blatt(alsUmriss(B), { farbe: FUGE }, [], -0.03);
+    // Unter der Wanne ist es hohl, dort liegt Tropfstadt.
+    k.blatt(alsUmriss(B), { farbe: FUGE }, [alsUmriss({ x0: WANNE.x0 + 0.02, x1: WANNE.x1 - 0.02, z0: WANNE.z0 + 0.02, z1: WANNE.z1 - 0.02 })], -0.03);
     const nx = 26, nz = 16, b = (B.x1 - B.x0) / nx, t = (B.z1 - B.z0) / nz, f = 0.045;
     for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
       const x = B.x0 + (i + 0.5) * b, zz = B.z0 + (j + 0.5) * t;
       if ((zz > WANNE.z0 + 0.4 && x < WANNE.x1 - 0.4) || Math.hypot(x - BILD.x, zz - BILD.z) < BILD.r - 0.75) continue;
       const rand = i === 0 || j === 0 || i === nx - 1 || j === nz - 1, welle = Math.floor(zz * 0.62 + 1.25 * Math.sin(x * 0.47 + zz * 0.12) + 60) % WELLEN.length, bunt = z();
-      const e = (): number => (z() - 0.5) * 0.07, x0 = x - b / 2 + f, x1 = x + b / 2 - f, y0 = -zz - t / 2 + f, y1 = -zz + t / 2 - f;
-      // Jeder Stein ist ein wenig schief geschnitten; hier und da ein goldener.
+      const e = (): number => (z() - 0.5) * 0.07, neben = x > WANNE.x1 - 0.4, x0 = Math.max(x - b / 2 + f, zz > WANNE.z0 && neben ? WANNE.x1 + 0.04 : -Infinity), x1 = x + b / 2 - f, y0 = Math.max(-zz - t / 2 + f, neben ? -Infinity : 0.04 - WANNE.z0), y1 = -zz + t / 2 - f;
+      // Jeder Stein ist ein wenig schief geschnitten; hier und da ein goldener. An der Wanne sind sie abgeschnitten.
+      if (y1 - y0 < 0.1 || x1 - x0 < 0.1) continue;
       stein([[x0 + e(), y0 + e()], [x1 + e(), y0 + e()], [x1 + e(), y1 + e()], [x0 + e(), y1 + e()]], rand ? ((i + j) % 2 ? '#2f4a6b' : '#e8894b') : bunt > 0.965 ? '#f0c04c' : bunt > 0.93 ? '#e58f9f' : WELLEN[welle]!);
     }
     k.bei(lage(BILD.x, -BILD.z, 0.003), () => rundbild(k, stein, farbe, z));

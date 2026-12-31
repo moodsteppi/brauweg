@@ -12,7 +12,7 @@ import { HOCHPLATTEN, INNEN, MAUER, type Moebel, type MoebelArt } from '@brauweg
 import { amBoden, FARBE, FLECK, lage, type Anstrich, type Bastler, type P2 } from '../../modelle/stil-haus';
 import { fensterbank } from './fensterplatz';
 import { bettoberteil } from './bettdecke';
-import { abteilBei, HOLZ, kasten, kreis, rundeck, type Haus } from './formen';
+import { abteilBei, gepolstert, HOLZ, kasten, kreis, rundeck, type Haus } from './formen';
 import { lose } from './klappern';
 
 const R = Math.PI / 2;
@@ -65,7 +65,7 @@ export const RIESENBAU: Partial<Record<MoebelArt, Bau>> = {
       fransen(k, b, t);
       k.bei(lage(0, 0.62, 0), () => k.quader(b, h - 0.62 - 0.75, t, stoff));
       vor(k, t / 2, 0, () => { naht(k, [[-b / 2 + 0.2, 0.84], [b / 2 - 0.2, 0.84]]); naht(k, [[-b / 2 + 0.2, h - 1], [b / 2 - 0.2, h - 1]]); });
-      for (let i = 0; i < n; i++) k.bei(lage(((i + 0.5) / n - 0.5) * b, 0, 0), () => k.polster(rundeck(b / n - 0.04, t, 0.3), [[1, h - 0.78], [1.01, h - 0.4], [1, h - 0.1], [0.96, h]], hell));
+      for (let i = 0; i < n; i++) k.bei(lage(((i + 0.5) / n - 0.5) * b, 0, 0), () => gepolstert(k, rundeck(b / n - 0.04, t, 0.3), [[1, h - 0.78], [1.01, h - 0.4], [1, h - 0.1], [0.96, h]], hell));
     });
   },
   armlehne(k, m) {
@@ -75,14 +75,14 @@ export const RIESENBAU: Partial<Record<MoebelArt, Bau>> = {
       fransen(k, b, t);
       k.bei(lage(0, 0.62, 0), () => k.quader(b - 0.06, h - 1.7, t - 0.06, stoff));
       vor(k, t / 2 - 0.03, 0, () => naht(k, [[-b / 2 + 0.2, 0.84], [-b / 2 + 0.2, h - 1.3], [b / 2 - 0.2, h - 1.3], [b / 2 - 0.2, 0.84]]));
-      k.polster(rundeck(b, t, 0.3), [[0.96, h - 1.1], [1, h - 0.9], [1, h - 0.2], [0.94, h]], hell);
+      gepolstert(k, rundeck(b, t, 0.3), [[0.96, h - 1.1], [1, h - 0.9], [1, h - 0.2], [0.94, h]], hell);
     });
   },
   sofalehne(k, m) {
     const { b, t, y: h } = m, { stoff, hell } = bezug(m), knoepfe = b > 5 ? [-0.35, -0.14, 0.14, 0.35] : [-0.25, 0.25];
     k.bei(lage(0, 0, 0, vorn(m)), () => {
       k.quader(b, h - 0.7, t, stoff);
-      k.polster(rundeck(b, t, 0.3), [[1, h - 0.7], [1, h - 0.16], [0.95, h]], hell);
+      gepolstert(k, rundeck(b, t, 0.3), [[1, h - 0.7], [1, h - 0.16], [0.95, h]], hell);
       vor(k, t / 2, 0, () => { if (b > 5) naht(k, [[0, 3.3], [0, h - 0.8]]); for (const x of knoepfe) k.bei(lage(x * b, 4.4, 0.02), () => k.kugel(0.16, 7, { farbe: FARBE.senf, linie: 1 }, 0.1)); });
     });
   },

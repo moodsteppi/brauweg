@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DINGE, DINGMASS, DURCHGAENGE, INNEN, KAESTEN, KARTONWAENDE, KASTENMASS, LACHEN, MAUERN, MOEBEL, SCHNEE, STARTPLAETZE, STATIONEN, STREICHE, istFrei, unterkante } from '../src/jagd/arena.js';
+import { DINGE, DINGMASS, DURCHGAENGE, INNEN, KAESTEN, KARTONWAENDE, KASTENMASS, LACHEN, MAUERN, MOEBEL, SCHNEE, STARTLOCH, STARTPLAETZE, STATIONEN, STREICHE, istFrei, unterkante } from '../src/jagd/arena.js';
 import { GARAGE, inGarage } from '../src/jagd/grund.js';
 import { KRACHMACHER, RICHTUNGEN, aufKrach, grobeRichtung, krachBei, richtungsWinkel, type Krachmacher } from '../src/jagd/krach.js';
 import type { Runde } from '../src/jagd/runde.js';
@@ -46,6 +46,8 @@ test('sie liegen in allen vier Zimmern und in der Garage, von jeder Art gibt es 
     for (const c of KAESTEN) assert.ok(!beruehrt(u, umriss(c, KASTENMASS.b, KASTENMASS.t), 0.7), `${was} vor einem Kästchen`);
     for (const p of [...STARTPLAETZE, ...STREICHE, ...Object.values(STATIONEN), ...DURCHGAENGE.flatMap((d) => [d.a, d.b])]) assert.ok(!aufKrach(k, p.x, p.z, 0.3), `${was} bei ${p.x} ${p.z}`);
     for (const l of [...LACHEN, ...SCHNEE]) assert.ok(k.art === 'glocke' || Math.hypot((k.x - l.x) / l.rx, (k.z - l.z) / l.rz) > 1, `${was} in einem Fleck`);
+    // Vor dem Startloch ist rundherum Platz: Da kommen am Anfang alle auf einmal heraus.
+    assert.ok(!aufKrach(k, STARTLOCH.b.x, STARTLOCH.b.z, 2), `${was} vor dem Startloch`);
     // Wer aus einem Loch steigt, soll nicht gleich darin stehen.
     for (const l of LOECHER) assert.ok(!aufKrach(k, l.x, l.z, 0.5), `${was} über dem Loch bei ${l.x} ${l.z}`);
     for (const o of KRACHMACHER) assert.ok(o.nr <= k.nr || !beruehrt(u, vom(o)), `${was} auf ${o.art}`);
@@ -98,7 +100,8 @@ test('das Alien erfährt nur eine von acht Richtungen: nicht wer, nicht wo und n
   assert.ok(e?.art === 'laerm');
   const { hand } = r.welt.alien, w = Math.atan2(k.x - hand.x, k.z - hand.z), daneben = Math.abs(((richtungsWinkel(e.richtung) - w + 3 * Math.PI) % (2 * Math.PI)) - Math.PI);
   assert.ok(daneben <= Math.PI / RICHTUNGEN + KRACH.wackelt + 0.05, `${daneben}`);
-  assert.deepEqual(mensch.map((x) => x.art), ['krach'], 'die Menschen hören, was es war, aber nicht, was das Alien daraus macht');
+  // Mit ihm ist der Letzte aus dem Karton, also geht im selben Augenblick das Startloch zu.
+  assert.deepEqual(mensch.map((x) => x.art).filter((art) => art !== 'zugeklebt'), ['krach'], 'die Menschen hören, was es war, aber nicht, was das Alien daraus macht');
   assert.ok(f.lautBis > gemeldet(r, 'krach')[0]!.um + KRACH.laut - 1e-6, 'eine Schallwelle fände ihn jetzt');
 });
 

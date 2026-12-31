@@ -1,5 +1,5 @@
 /**
- * Die Karte zum Knacken: sechzehn kurze Spiele, die über dem unteren Rand des Bildes liegen. Das Haus bleibt darüber frei, denn wer hier
+ * Die Karte zum Knacken: sechzehn kurze Spiele, die über dem unteren Rand des Bildes liegen. Nur die drei am Terrarium spielt man an der Scheibe selbst (terrarium/). Das Haus bleibt darüber frei, denn wer hier
  * spielt, muss die Hand kommen sehen. Hier stehen Rahmen, Finger und Tasten; jedes Spiel hat seine eigene Datei (teil.tsx). Gewertet
  * wird im Server; was man tut, zeigt die Karte sofort (knackbuch.ts).
  *
@@ -10,7 +10,7 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 
-import type { KnackArt, KnackZug, Knackaufgabe, Stelle } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { KnackArt, KnackZug, Knackaufgabe, Stelle, TerrariumArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { DT, KNACKFELD } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { t } from '../../../i18n';
@@ -47,14 +47,16 @@ import { wischen } from './Wischen';
 const WEG_PX = 44;
 const KARTE = { x: 0, y: 0, ...KNACKFELD };
 
-const TEILE = { schloss, wischen, latten, draht, tresor, merken, wippe, trennen, knoten, welle, kippkasten, echo, halbieren, schatten, kaefer, giessen } satisfies Record<KnackArt, unknown>;
+/** Was auf der Karte gespielt wird. */
+type Kartenart = Exclude<KnackArt, TerrariumArt>;
+const TEILE = { schloss, wischen, latten, draht, tresor, merken, wippe, trennen, knoten, welle, kippkasten, echo, halbieren, schatten, kaefer, giessen } satisfies Record<Kartenart, unknown>;
 /** Was groß dasteht, wenn es danebenging; warum, sagt der Satz auf der Karte. Beim Wischen und überall, wo man nur einstellt, geht nichts schief. */
-const RUF: Readonly<Record<KnackArt, Ruf>> = {
+const RUF: Readonly<Record<Kartenart, Ruf>> = {
   schloss: 'daneben', wischen: 'daneben', latten: 'falsch', draht: 'beruehrt', tresor: 'daneben', merken: 'falsch', wippe: 'gekippt', trennen: 'daneben', knoten: 'daneben', welle: 'daneben',
   kippkasten: 'klebt', echo: 'nochZu', halbieren: 'schief', schatten: 'daneben', kaefer: 'geweckt', giessen: 'zuViel',
 };
 /** Die Aufgabe trägt ihr Spiel im Feld `art`; welches es ist, weiß der Übersetzer hier nicht mehr. */
-const teilFuer = (art: KnackArt): Spielteil<Knackaufgabe> => TEILE[art] as unknown as Spielteil<Knackaufgabe>;
+const teilFuer = (art: Kartenart): Spielteil<Knackaufgabe> => TEILE[art] as unknown as Spielteil<Knackaufgabe>;
 
 export interface KnackspielProps {
   stelle: Knackstelle;
@@ -83,13 +85,13 @@ export function Knackspiel({ stelle, zeit, schicke, onWeg, onAbbrechen, horcht =
   const buch = useMemo(() => new Knackbuch((zug) => schickt.current(zug)), []);
   // Schon beim Zeichnen, nicht danach: Sonst stünde für ein Bild noch das alte Schloss da.
   useMemo(() => buch.sicht(stelle, uhr()), [buch, stelle, uhr]);
-  const { spiel } = buch, bild = buch.bild(uhr())!, { aufgabe } = bild, { art } = aufgabe, teil = teilFuer(art), { Bild } = teil;
+  const { spiel } = buch, bild = buch.bild(uhr())!, { aufgabe } = bild, { art } = aufgabe, teil = teilFuer(art as Kartenart), { Bild } = teil;
 
   const [regung, setRegung] = useState<{ art: 'gut' | 'fehler'; nr: number } | null>(null);
   const [ruf, setRuf] = useState<{ wort: Ruf } | null>(null), artJetzt = useRef(art);
   artJetzt.current = art;
   const zeige = useCallback((r: Regung): Regung => {
-    if (r === 'gut') fuehle('druck'); else if (r) setRuf({ wort: RUF[artJetzt.current] });
+    if (r === 'gut') fuehle('druck'); else if (r) setRuf({ wort: RUF[artJetzt.current as Kartenart] });
     if (r) { setRegung((alt) => ({ art: r, nr: (alt?.nr ?? 0) + 1 })); zeichne(); }
     return r;
   }, []);

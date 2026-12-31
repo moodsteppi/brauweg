@@ -63,6 +63,8 @@ export class Modell {
   /** Ein Gegenstand, der stehen bleibt. */
   stueck(bau: () => void): void { this.k.an(this.fest, () => this.k.stueck(bau)); }
   bei(x: number, y: number, st: Stellung, bau: () => void): void { this.k.bei(stellung(new Matrix4(), x, y, st), bau); }
+  /** Etwas, das für das Haus gebaut ist, sieht hier genauso aus: Es bekommt denselben Bastelkasten, und ein Meter davon sind hundert Einheiten. */
+  fremd(st: Stellung, bau: (k: Bastler) => void): void { this.bei(0, 0, st, () => bau(this.k)); }
 
   private ring(p: readonly Punkt2[]): P2[] {
     const r = p.map(([x, y]): P2 => [x * JE, -y * JE]);

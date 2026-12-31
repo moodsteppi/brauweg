@@ -91,8 +91,11 @@ export const ZUORDNUNG: Tafel = {
   },
   // Im Wasser: Der Bauchplatscher sitzt, ein verpatzter Zug auch.
   platsch: (e, u) => (e.mensch !== u.ich ? FREMD : e.laut ? g(2, dumpf(70, 0.75, 40), fein(30, 0.4)) : g(1, dumpf(30, 0.35))),
+  // Das Blatt: Es gibt weich nach, wirft einen mit jedem Treffer kräftiger, und daneben klatscht es.
+  blatt: (e, u) => (e.mensch !== u.ich ? FREMD : e.was === 'landet' ? g(1, dumpf(30, 0.35)) : e.was === 'schnellt' ? g(2, fein(20, 0.4, 30), dumpf(45, Math.min(0.9, 0.5 + 0.08 * e.folge))) : e.was === 'hopst' ? g(1, fein(20, 0.35)) : g(2, dumpf(60, 0.6, 30), fein(25, 0.4))),
   schlupf: (e, u) => (e.mensch === u.ich ? g(1, fein(18, 0.3)) : FREMD),
   durchgang: (e, u) => (e.mensch === u.ich ? g(1, fein(25, 0.4)) : FREMD),
+  zugeklebt: (e, u) => nah(u.weit(e), 1, 9, (k) => g(1, fein(30, 0.2 + 0.3 * k))),
   bekleckst: (e, u) => (e.mensch === u.ich ? g(1, dumpf(25, 0.35)) : FREMD),
   krach: (e, u) => (e.mensch === u.ich ? g(2, fein(30, 0.7, 30), fein(30, 0.7)) : u.rolle === 'alien' ? { stumm: 'Der `laerm` dazu kommt im selben Augenblick.' } : FREMD),
 
@@ -103,6 +106,16 @@ export const ZUORDNUNG: Tafel = {
   laerm: g(2, fein(30, 0.5)),
   scheppern: g(1, fein(20, 0.4, 40), fein(20, 0.4)),
 
+  // -------------------------------------------------------- Das Terrarium und die Kreatur
+  terrariumLaerm: (e, u) => (e.mensch === u.ich ? { stumm: 'Den Patzer hat die Fläche schon gemeldet (Patzer.tsx).' } : u.rolle === 'alien' ? { stumm: 'Der `laerm` dazu kommt im selben Augenblick.' } : FREMD),
+  befreit: (e, u) => (e.mensch === u.ich ? g(3, fein(30, 0.6, 50), fein(30, 0.6, 50), dumpf(60, 0.7)) : FREMD),
+  kreaturLos: (_e, u) => (u.rolle === 'alien' ? g(3, dumpf(60, 0.75, 60), dumpf(60, 0.75)) : g(2, fein(25, 0.5, 40), fein(25, 0.5))),
+  // Ihre Füßchen: Das Alien soll sie auch ohne Ton merken.
+  kreaturLaut: (e, u) => (u.rolle === 'alien' ? g(1, ...(e.flitzt ? [fein(18, 0.6, 25), fein(18, 0.6, 25), fein(18, 0.6)] : [fein(16, 0.4, 45), fein(16, 0.4)])) : nah(u.weit(e), 1, 7, (k) => g(1, fein(14, 0.4 * k, 40), fein(14, 0.4 * k)))),
+  kreaturGefangen: (_e, u) => (u.rolle === 'alien' ? g(3, dumpf(80, 0.85)) : g(1, fein(30, 0.45))),
+  kreaturMuede: (_e, u) => (u.rolle === 'alien' ? g(1, fein(30, 0.4)) : g(1, fein(25, 0.35))),
+  kreaturDaheim: { stumm: 'Dass sie gefangen oder müde ist, war schon zu spüren.' },
+
   // -------------------------------------------------------- Schlösser, Schlüssel, Ausgänge
   knackZug: { stumm: 'Die Karte meldet jeden Zug sofort (Knackspiel.tsx, Patzer.tsx).' },
   riegel: (e, u) => (e.mensch === u.ich ? g(2, fein(30, 0.6, 45), dumpf(35, 0.6)) : FREMD),
@@ -111,6 +124,11 @@ export const ZUORDNUNG: Tafel = {
   angesetzt: (e, u) => (e.mensch === u.ich ? g(2, dumpf(50, 0.8, 40), fein(30, 0.5)) : FREMD),
   ausgangOffen: (_e, u) => (u.rolle === 'mensch' ? g(3, dumpf(50, 0.7, 50), dumpf(50, 0.7, 50), dumpf(110, 0.95)) : g(3, dumpf(60, 0.7, 60), dumpf(60, 0.7))),
   stadt: (e, u) => (e.was === 'laeutet' ? nah(u.weit(e), 4, 30, (k) => g(2, fein(40, 0.3 + 0.4 * k, 40), fein(40, 0.3 + 0.3 * k))) : e.mensch !== u.ich ? FREMD : e.was === 'warnt' ? g(1, dumpf(25, 0.35)) : g(1, fein(25, 0.5, 30), fein(30, 0.6))),
+  waffeDa: (_e, u) => (u.rolle === 'alien' ? g(2, fein(25, 0.5, 60), fein(25, 0.5)) : FREMD),
+  waffeHoch: (e, u) => (u.rolle === 'alien' ? g(2, dumpf(50, 0.6)) : nah(u.weit(e), 1, 8, (k) => g(1, dumpf(30, 0.4 * k)))),
+  waffeHin: (e, u) => (u.rolle === 'alien' ? g(2, dumpf(45, 0.5)) : nah(u.weit(e), 1, 12, (k) => g(2, dumpf(30 + 40 * k, 0.2 + 0.5 * k)))),
+  zumachen: (e, u) => (u.rolle === 'alien' ? KNOPF : nah(u.weit(e), 3, 22, (k) => g(2, fein(40, 0.3 + 0.4 * k, 60), fein(40, 0.3 + 0.4 * k)))),
+  ausgangZu: (_e, u) => (u.rolle === 'alien' ? g(3, dumpf(110, 0.95, 50), dumpf(50, 0.7)) : g(3, dumpf(110, 0.95, 50), dumpf(50, 0.6))),
   entdeckt: (e, u) => (e.mensch === u.ich ? (e.moeglich ? g(1, fein(25, 0.45)) : g(1, dumpf(25, 0.3))) : FREMD),
   werkzeugGesehen: (e, u) => (e.mensch === u.ich ? g(1, fein(18, 0.35)) : FREMD),
   werkzeug: (e, u) => (e.mensch === u.ich ? g(2, fein(30, 0.6, 40), dumpf(45, 0.7)) : FREMD),
@@ -127,6 +145,7 @@ export const ZUORDNUNG: Tafel = {
   // Es stottert, dann hebt es ab. Den Aufprall spürt das ganze Haus.
   fehlstart: (e, u) => nah(u.weit(e), 4, 40, (k) => g(3, dumpf(40, 0.3 + 0.4 * k, 90), dumpf(40, 0.3 + 0.4 * k, 120), dumpf(160, 0.4 + 0.5 * k))),
   loch: (e, u) => nah(u.weit(e), 6, 60, (k) => g(3, dumpf(120 + 80 * k, 0.5 + 0.5 * k, 40), dumpf(70, 0.3 + 0.4 * k))),
+  geplatzt: (e, u) => nah(u.weit(e), 6, 40, (k) => g(2, dumpf(60, 0.3 + 0.4 * k, 40), fein(30, 0.3 + 0.3 * k))),
   knarrt: (e, u) => nah(u.weit(e), 1, 5, (k) => g(2, dumpf(40, 0.4 * k, 50), dumpf(40, 0.5 * k))),
   kippt: (e, u) => nah(u.weit(e), 1, 5, (k) => g(3, dumpf(80, 0.8 * k))),
 
@@ -149,6 +168,11 @@ export const ZUORDNUNG: Tafel = {
     if (sieger === 'unentschieden') return g(3, dumpf(80, 0.7));
     return (sieger === 'alien') === (u.rolle === 'alien') ? g(3, dumpf(60, 0.7, 60), dumpf(60, 0.8, 60), dumpf(170, 1)) : g(3, dumpf(170, 0.7));
   },
+
+  // -------------------------------------------------------- An der Wand
+  klebt: (e, u) => (e.mensch === u.ich ? g(3, dumpf(160, 1, 60), dumpf(40, 0.5, 40), fein(30, 0.4)) : u.rolle === 'alien' ? g(3, dumpf(90, 0.8)) : { stumm: 'Der Aufprall war schon zu spüren.' }),
+  // Ein Zupfen je Arm, dann gibt es nach.
+  pelltAb: (e, u) => (e.mensch === u.ich ? g(2, fein(25, 0.4, 180), fein(25, 0.5, 220), dumpf(40, 0.45)) : FREMD),
 };
 export const EREIGNISARTEN = Object.keys(ZUORDNUNG) as readonly Ereignisart[];
 

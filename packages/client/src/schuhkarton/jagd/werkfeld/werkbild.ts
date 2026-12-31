@@ -7,29 +7,34 @@
  */
 import { BufferGeometry, Float32BufferAttribute, FramebufferTexture, Matrix4, Mesh, OrthographicCamera, Scene, ShaderMaterial, Vector2, type Bone, type Object3D, type PerspectiveCamera, type WebGLRenderer } from 'three';
 
-import { MOEBEL } from '@brauweg/schuhkarton-kern/jagd/arena';
-import type { SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { DURCHGAENGE, MOEBEL } from '@brauweg/schuhkarton-kern/jagd/arena';
 
 import { losOrt } from '../modelle/klappern';
 import { RAUM } from '../modelle/zimmer';
+import { istAmTerrarium, type Werkart } from './lage';
 import type { Werkfeld } from './werkfeld';
 
 /** Dieses eine Möbel, das lose auf der Küchenzeile steht. */
 const steht = (art: 'topf' | 'kessel'): ((b: Bone) => boolean) => { const m = MOEBEL.find((e) => e.art === art)!; return (b) => { const o = losOrt(b); return o?.x === m.x && o.z === m.z; }; };
 /** Die Deckel der zwei Tonnen an der Küchenwand. Im Spiel tauschen die Tonnen die Seite; ein Einwurf dahinter in der falschen Farbe führte in die Irre. */
 const tonnendeckel = (b: Bone): boolean => { const o = losOrt(b); return !!o && Math.abs(o.z - RAUM.kueche.z0) < 0.5 && o.x > 42 && o.x < 45.6 && o.y < 4; };
+const KLO_NR = DURCHGAENGE.find((d) => d.art === 'toilette')!.nr;
 /** Bewegliche Teile vom Haus, an deren Stelle das Werkfeld steht: das kleine Regal mit den Tellern, der blaue Kessel, der Suppentopf, das zerschossene Stück Rohr, die Deckel der Tonnen, der Knopf am Fernseher und was über sein Bild fliegt. */
-const ERSETZT: Partial<Record<SpielArt, (b: Bone) => boolean>> = {
+const ERSETZT: Partial<Record<Werkart, (b: Bone) => boolean>> = {
   teller: (b) => /^sabotage-(regal|teller-)/.test(b.name),
   rohr: (b) => b.name.startsWith('sabotage-rohrstueck'),
   fernseher: (b) => /^sabotage-fernseher-(knopf|ufo|strahl)/.test(b.name),
   kessel: steht('kessel'), suppe: steht('topf'), muell: tonnendeckel,
+  // Der Deckel steht offen am Spülkasten; im Spiel klappt ein eigener.
+  harpune: (b) => b.name === `teil-${KLO_NR}-0`,
 };
 const WEG = new Matrix4().makeScale(0, 0, 0);
 
 const ECKE = 'varying vec2 vOrt; void main() { vOrt = position.xy; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 /** So lange braucht das Licht (Sekunden), und so dunkel wird es am Rand. */
 const BLENDE = 0.3, DUNKEL = 0.6;
+/** Am Terrarium nur ein Hauch: Wer dort arbeitet, muss die Hand kommen sehen. */
+const DAEMMER = 0.2;
 
 export class Werkbild {
   /** Zeichnet das Haus ohne die Teile, an deren Stelle das Werkfeld steht. Danach ist alles wieder, wie es war. */
@@ -70,7 +75,7 @@ export class Werkbild {
     this.fest = true;
   }
   private lege(r: WebGLRenderer, kamera: PerspectiveCamera, dt: number, da: boolean, ausBild: boolean): void {
-    this.dunkel = Math.min(DUNKEL, Math.max(0, this.dunkel + ((da && this.feld ? 1 : -1) * dt * DUNKEL) / BLENDE));
+    this.dunkel = Math.min(this.feld && istAmTerrarium(this.feld.spiel) ? DAEMMER : DUNKEL, Math.max(0, this.dunkel + ((da && this.feld ? 1 : -1) * dt * DUNKEL) / BLENDE));
     if (!this.feld && this.dunkel === 0) return;
     const auto = r.autoClear;
     r.autoClear = false;
@@ -78,7 +83,8 @@ export class Werkbild {
     this.netze[0]!.visible = ausBild; this.netze[1]!.visible = this.dunkel > 0;
     if (ausBild || this.dunkel > 0) r.render(this.szene, this.auge);
     // Steht man davor, gehört alles davor dem Feld: Ein Stuhlbein im Weg ließe sich nicht wegräumen.
-    if (da) r.clearDepth();
+    // Am Terrarium nicht: Dort steht nichts davor, und die Hand, die von oben kommt, muss man sehen.
+    if (da && !(this.feld && istAmTerrarium(this.feld.spiel))) r.clearDepth();
     if (this.feld) r.render(this.feld.szene, kamera);
     r.autoClear = auto;
   }

@@ -81,10 +81,13 @@ Wohnzimmer mit Sofa, Couchtisch, Fernseher und Sessel, Küche mit Esstisch, Stuh
 ```
 
 - **Der Schuhkarton** (9 × 7,3 m, 4,1 m hoch, `KARTON` und `PAPPE` in `arena.ts`) steht frei im Wohnzimmer und ist Startplatz und Gefängnis in einem. Die Pappe ist zu hoch zum Springen und zu glatt zum Klettern.
-  - **Hinaus geht es oben.** Ringsum stehen acht Sachen als Wendeltreppe (`KARTONSACHEN`): Würfel, Knopfturm, Streichholzschachtel, Korken, Garnrolle, Papprolle, Schachtelstapel, Papprolle. Vom Boden kommt man
+  - **Am Anfang geht es ebenerdig hinaus** (`STARTLOCH`): In der Südwand klafft ein Loch, durch das man einfach hinausläuft, ohne Knopf und ohne Sprung. Alle schauen beim Anpfiff darauf, und davor liegt nichts, was Krach macht.
+    Ist niemand mehr drin, klebt es zu und bleibt es für den Rest der Runde; auch wer vorher hineingetragen wird, macht es zu (`jagd/karton.ts`). Ab dann gelten die Wege darunter: Ein Gefangener soll es schwer haben, der Start nicht.
+    Ein Alien, das gerade repariert, erfährt erst bei seiner Rückkehr, dass alle draußen sind.
+  - **Danach geht es oben hinaus.** Ringsum stehen acht Sachen als Wendeltreppe (`KARTONSACHEN`): Würfel, Knopfturm, Streichholzschachtel, Korken, Garnrolle, Papprolle, Schachtelstapel, Papprolle. Vom Boden kommt man
     nur auf den Würfel, von dort Sprung für Sprung weiter; wer danebentritt, fängt unten wieder an.
   - **Jedes Mal ein anderer Weg** (`KARTONWEGE`): zwei Löcher im Boden, erreichbar von oben durch eine Papprolle und gleich im Tunnel, zwei Löcher in der Wand, ein Seil über den Rand. Einer gilt, welcher, wird
-    ausgelost, und neu, sobald das Alien jemanden in den **leeren** Karton steckt; sitzt noch jemand darin, bleibt er, damit niemand kurz vor dem Ziel umkehren muss. Regeln in `jagd/karton.ts`.
+    ausgelost, sobald das Alien jemanden in den **leeren** Karton steckt, und jedes Mal ein anderer als zuvor; sitzt noch jemand darin, bleibt er, damit niemand kurz vor dem Ziel umkehren muss. Regeln in `jagd/karton.ts`.
   - **Der schwere Weg** hängt allein am Laufen und Springen: Wer jeden Sprung trifft, ist in fünf bis neun Sekunden draußen, wer oft danebentritt, braucht ein Vielfaches.
     Wer gut zielt, spart sich vom Würfel aus eine Sache.
   - **Der leichte Weg ist die Leiter** (`LEITER`). Sie steht in jeder Runde an derselben Stelle, und wer sie anfasst, klettert von allein hinaus, langsam und ohne dass etwas schiefgehen kann:
@@ -92,7 +95,7 @@ Wohnzimmer mit Sofa, Couchtisch, Fernseher und Sessel, Küche mit Esstisch, Stuh
     Wer nur vorbeiläuft, soll nicht 15 s festhängen.
   - **Oben springt man hinunter.** Ob Leiter, Seil, Rolle, Fenster oder Oberlicht: Man zieht sich auf die Kante und springt von dort im Bogen ab, so schnell wie bei jedem Fall (`DURCHGANG.absprung`, `gangpunkte` in `arena.ts`).
     Der Weg bleibt trotzdem fest, sonst fiele wieder in den Karton, wer nach der ganzen Leiter aus Versehen zurücklenkt. Wie die Figur dabei aussieht, sagt Stück für Stück `gangHaltung()`.
-  - **Zwei große Schilder** hängen im Schuhkarton über den Wegen: EASY über der Leiter, HARD über dem offenen Weg, zu dem man springen muss. Was nicht im Bild ist, zeigen sie vom Rand aus.
+  - **Zwei große Schilder** hängen im Schuhkarton über den Wegen: EASY über der Leiter, HARD über dem offenen Weg, zu dem man springen muss; solange das Loch vom Anfang offen ist, keines von beiden. Was nicht im Bild ist, zeigen sie vom Rand aus.
     Wer schon auf einer der Sachen steht, sieht nur noch HARD.
   - **Der Blick geht von selbst zum nächsten Sprung** (`sprungziel` in `kamera.ts`): Sobald man auf dem Würfel oder einer anderen Sache steht, dreht die Kamera zur nächsten, von der letzten aus zum Weg
     hinaus. Im Flug bleibt sie auf dem Ziel, das Alien zieht sie dabei nicht zu sich. Wer selbst wischt, behält den Blick, solange der Finger liegt, und knapp eine Sekunde danach.
@@ -349,9 +352,16 @@ gehen die Klappen auf oder zu, dazu blinken Warnlichter; bis 1 s danach rührt s
 Südlich vom Wohnzimmer, x 4 bis 32 und z 47,2 bis 64 (`BAD` in `jagd/badezimmer.ts`), auf derselben Höhe wie das Haus. Das Alien kommt durch die Tür in der Südwand vom Wohnzimmer (`BADTUER`, x 17,4 bis 21,8), sie schwingt von
 selbst auf. Menschen haben zwei Löcher (`BADLOECHER`): ein Mauseloch bei x 30 bis 31,3 und eines unten in der Tür. Beide Kästchen (auf dem Schiff in der Wanne und hinter dem Klo), zwei Ablagen, Dinge zum Verstecken.
 
-- **Die Wanne** ist gekachelt eingemauert (`WANNE`, Rand 4,2 m). Unten in der Front fehlt eine Fliese (`KACHELLOCH`, x 10,5); dahinter leuchtet es, und wer hineinläuft, steht in der Tropfstadt.
-- **Auf den Rand** führen vor allem zwei grüne Ranken aus den Blumentöpfen (`RANKEN`), eine vorn, eine rechts. Man klettert daran wie an einer Hecke, mit demselben Taktring; sie hängen innen bis ins Wasser, also geht es dort auch wieder
-  heraus. Außerdem gehen Duschvorhang, Badetuch und innen eine Leiter aus Wattestäbchen.
+- **Die Wanne** ist gekachelt eingemauert (`WANNE`, Rand 4,2 m). Unten in der Front fehlt eine Fliese (`KACHELLOCH`, x 10,5): Durch sie sieht man in die Tropfstadt, und man läuft einfach hinein.
+- **Auf den Rand** führen vor allem zwei Pflanzen aus den Blumentöpfen (`RANKEN`). Vorn klettert man an einer Ranke hinauf wie an einer Hecke, mit demselben Taktring; das ist der einfache Weg. An der Seite wächst die Liane mit den
+  großen Blättern (nächster Punkt). Beide hängen innen bis ins Wasser, also geht es dort auch wieder heraus. Außerdem gehen Duschvorhang, Badetuch und innen eine Leiter aus Wattestäbchen.
+- **Von Blatt zu Blatt** (`jagd/blattsprung.ts`, Zahlen: `BLATT` in `werte.ts`): Sechs Blätter stehen wie eine Treppe abwechselnd links und rechts an der Liane, das oberste knapp unter dem Rand. Man springt ins unterste, es gibt tief nach,
+  und wer drückt, wenn es unten umkehrt, den schleudert es ins nächste; das letzte wirft einen auf den Rand. Ein ganz genauer Druck überspringt ein Blatt, und mit jedem Treffer hintereinander geht es höher und schneller. Zu früh oder zu spät ist
+  nur ein Hopser auf der Stelle, zweimal hintereinander daneben rutscht man ein Blatt hinunter. Wer nicht drückt, steht, sobald es ausgeschwungen ist, und holt mit dem nächsten Druck neu Schwung. Von der Liane weg heißt abspringen. Daneben klatscht
+  das Blatt, und das Alien hört es wie ein lautes Platschen; greifen kann es einen dort auch.
+  - Die Feder ist eine gedämpfte Schwingung, der Flug eine Wurfparabel mit der Schwerkraft jedes Sprungs. Der Kern rechnet beides, Server und Gerät dasselbe, und das Bild hängt daran: Das Blatt ist immer so tief wie die Füße
+    (`modelle/lianenleben.ts`), und die Hocke folgt der Tiefe und nicht der Uhr (`modelle/mensch/blatthaltungen.ts`). Nur die Spitze, die nachkommt, das Auszittern und das Zittern der Nachbarn gibt es bloß im Bild.
+  - Der Ring am Knopf läuft schon vor der Landung los (`blattzug` in `jagd/blattbild.ts`). Die Kamera steht neben der Liane und fährt mit den Blättern hinauf, nicht mit den Füßen; sonst wippte das ganze Bild.
 - **Boote** (`BOOTE` in `jagd/wanne.ts`): Segelboot, Seifenschale, Floß, Schwamm und Ente treiben langsam umher, unter Last sinken sie ein wenig ein. Wo sie sind, folgt allein aus der Zeit; niemand schickt es. Das Schiff in der Mitte
   (`SCHIFF`) liegt fest, denn darauf steht ein Kästchen.
 - **Schwimmen** (`jagd/schwimmen.ts`, `SCHWIMMEN`): Wer hineinfällt, paddelt von selbst, langsam. Mit dem großen Knopf zieht man durch, im selben Takt wie beim Klettern. Sitzt der Zug, gleitet man schnell und lautlos. Geht er daneben,
@@ -392,17 +402,23 @@ Wand             Wand     Wand--------+
 
 ### Tropfstadt
 
-Unter der Badewanne, rund um ihren undichten Abfluss, haben Käfer einen Markt gebaut. Hinein geht es ohne Knopf durch die Stelle, an der unten in der gefliesten Wannenfront eine Fliese fehlt (`STADTEINGANG` in `jagd/stadt.ts`; wer sie versetzt, versetzt die ganze Stadt). Für die Regeln liegt die Stadt auf einer eigenen Ebene, `STADTEBENE`, tiefer als Tunnel und Rohre: So steht nie jemand zugleich in der Wanne und darunter. Anders als in den Rohren läuft, klettert und springt man wie oben im Haus, nur gegen die Körper der Stadt (`STADTFEST`). Es gibt mehrere Höhen: den Kanal, das Pflaster, die Terrasse, den Torplatz mit der Galerie und die Dächer, verbunden durch Treppen, eine Nagelfeile als Brücke, Gerüste aus Wattestäbchen und einen Aufzug, auf den man läuft.
+Unter der Badewanne haben Käfer einen Markt gebaut, in den Hohlraum, den es dort wirklich gibt: 13,8 m lang, 6,2 m breit, und darüber hängt das Becken (`STADTRAND`, `BAUCH` in `jagd/stadt.ts`). Unter seinem Bauch bleiben 2,5 m, ringsum bis unter den Wannenrand 4,6 m. Damit das reicht, liegt das Pflaster 60 cm tiefer als die Fliesen im Bad. Von überall sieht man, dass man unter einer Wanne steht: Email mit Kalk und Rost, der Abfluss, die Füße, an den Wänden die Rückseiten der Fliesen.
 
-Der **leuchtende Stein** ist beim Absturz aus dem Raumschiff gefallen, dort ist seine Fassung leer. Die Käfer haben eine Maschine darum gebaut, an ihr hängt jede Laterne. Das **Wasser** aus der Wanne läuft durch eine Rinne auf das Rad, das Rad treibt Brunnen, Aufzug und Zahnräder. `wasserdruck(welt)` sagt, wie viel es ist (0 bis 1, vorerst fest 0,4): Mehr Druck dreht das Rad schneller und macht alle Lichter heller.
+**Hinein** geht es ohne Knopf und ohne Schnitt, wie durch eine offene Tür: Unten in der gefliesten Wannenfront fehlt eine Fliese (`STADTEINGANG`; wer sie versetzt, versetzt die ganze Stadt). Für die Regeln liegt die Stadt auf einer eigenen Ebene, `STADTEBENE`, tiefer als Tunnel und Rohre: So steht nie jemand zugleich in der Wanne und darunter. Wer über die Schwelle läuft, wechselt sie mitten im Schritt (`stadtwechsel`), mit derselben Stelle, demselben Tempo und demselben Schwung; geführt wird niemand, und einen Durchgang mit Nummer gibt es dafür nicht. Im Bild liegt die Stadt, wo sie hingehört (`jagd/ebene.ts`). Drinnen läuft, klettert und springt man wie oben im Haus, nur gegen die Körper der Stadt (`STADTFEST`).
 
-Drei Völker leben dort, jedes in fünf Farben: **Glimmer** hüten den Stein, **Rüssler** warten Rad, Dächer und Aufzug, **Falter** führen die Läden. Bleibt ein Mensch stehen, schauen sie ihn an und winken. Welches Haus wo steht, woraus es ist, welche Farbe und welchen Laden es hat, sagt `stadtplan(wurf)` aus einer Zahl, die jede Runde neu gewürfelt und allen geschickt wird; die Körper bleiben dabei gleich.
+**Zwei Viertel** (`Viertel`, `ARMENVIERTEL`, `enge()`): Am Rand, neben dem Becken und am Steigrohr, wohnen die Reichen in hohen, schmalen Häusern aus Seife, Flakons, Fliesen und Messing, mit Balkonen, großen Laternen und Platz vor der Tür. Am begehrtesten sind die Türmchen auf dem Hof am Steigrohr und die Wohnungen, die daran hängen, alle zum Becken hin, damit man das Rohr selbst bis oben sieht (`ROHRHOF`, `ROHRWOHNUNGEN`). Die Armen sind unter den Bauch gequetscht, in niedrige, schiefe Hütten aus Schachteln, Watte, Batterien und Folie, eine auf der anderen, wo es dunkel ist und auf Planen und in Becher tropft. Die drei Völker leben in beiden.
+
+**Das Rohr** (`LEITUNG`) ist die Wasserleitung der Wanne: Es kommt vor dem Pumpwerk aus dem Boden, führt durch das Wasserwerk, läuft unter dem Bauch zum Rand neben dem Eingang und steigt dort senkrecht hinauf, durch den Wannenrand genau in den Fuß des Wasserhahns. Das **Wasserwerk** ist ein Stück aus Glas zwischen Flanschen aus Messing (`WASSERWERK`); darin dreht der Strom das Rad (`WASSERRAD`), dessen Welle draußen über Zahnräder den Stein und das Pumpwerk treibt. `wasserdruck(welt)` folgt dem Hahn: Läuft er (`welt.wanne`), ist er 1, das Rad dreht schnell und alle Laternen werden heller; ist er zu, fließt ein Rest, 0,4. Das Bild blendet dazwischen weich über. Der **Abfluss** ist ein zweites Rohr und geht mitten im armen Viertel in den Boden. Er ist undicht.
+
+Der **leuchtende Stein** ist beim Absturz aus dem Raumschiff gefallen, dort ist seine Fassung leer. Die Käfer haben eine Maschine darum gebaut, an ihr hängt jede Laterne.
+
+Drei Völker leben dort, jedes in fünf Farben: **Glimmer** hüten den Stein, **Rüssler** und **Falter** schrauben, schleppen und verkaufen. Bleibt ein Mensch stehen, schauen sie ihn an und winken. Woraus ein Haus ist, welche Farbe und welchen Laden es hat, sagt `stadtplan(wurf)` aus einer Zahl, die jede Runde neu gewürfelt und allen geschickt wird, für jedes Viertel aus seinem eigenen Vorrat (`BAUSTOFFE`); die Körper bleiben dabei gleich. Auf die niedrigen Dächer kommt man über die Filmdosen am Abfluss, von Dach zu Dach führen Bretter und eine Nagelfeile.
 
 - **Kein Versteck für die ganze Runde.** Das Alien sieht dort niemanden und kann nicht hineingreifen; horcht es, hört es jeden, der sich bewegt, und wer stillsteht, ist wie im Rohr sicher. Nach 28 Sekunden tuscheln die Käfer, nach 40 schlagen sie Lärm und dann alle 7 Sekunden wieder. Das hört das Alien als Krach am Loch. Draußen vergessen sie einen nur anderthalbmal so schnell (`STADTWERTE` in `jagd/stadtleben.ts`).
 - **Ein Handel je Runde.** Irgendwo liegt etwas Glänzendes: Knopf, Murmel oder Münze. Wer darüberläuft, hat es; wer damit vor den richtigen Laden tritt (eine Blase mit Stern steht über der Theke), erfährt, wo ein Werkzeug liegt, das noch niemand gesehen hat, oder, wenn alle bekannt sind, einen Ausgang.
 - **Bots** gehen nicht hinein. Geraten sie doch dorthin, kennt `jagd/stadtnetz.ts` von jeder Stelle den Weg hinaus.
 - **Die Karte** zeigt klein die Stadt, solange man darin ist, und groß weiter das Haus.
-- **Zu hören** sind leise und jedes an seinem Ort die Schaufeln des Rads, Tropfen im Brunnen, ein Hammer und Türglöckchen (`jagd/klang/stadtklang.ts`), gemischt aus vorhandenen Klängen. Das Klatschen folgt dem Rad: `radtempo(druck)` dreht es auch im Bild.
+- **Zu hören** sind leise und jedes an seinem Ort die Schaufeln des Rads im Glas, das Leck am Abfluss, Zahnräder und Türglöckchen (`jagd/klang/stadtklang.ts`), gemischt aus vorhandenen Klängen; unter dem Bauch tropft es lauter, am Rand klingelt es mehr. Das Klatschen folgt dem Rad: `radtempo(druck)` dreht es auch im Bild.
 
 ### Krachmacher
 
@@ -477,7 +493,9 @@ und durch ein Loch im Rolltor davon, ohne Gartentor. Regeln in `jagd/flieger.ts`
 | **Papierflugzeug** | einsteigen und lenken: links, rechts, Nase hoch oder runter | gegen Wand oder Möbel: Absturz, benommen, Krach, das Flugzeug ist weg |
 | **Loch** | hindurch, über die Grundstücksgrenze, egal wohin | wer im Garten landet, läuft zu Fuß weiter zum Tor |
 
-- **Seil und Loch bleiben bis zum Ende** der Runde, für alle. Beides kann niemand wieder schließen. Das Papierflugzeug trägt einen; 40 s nach dem Abflug hängt ein neues da.
+- **Seil und Loch bleiben bis zum Ende** der Runde, für alle. Nur verstopfen kann das Alien das Loch, mit der Kaugummikanone (`Fliegerstand.gummi`, siehe „Ausgänge wieder zumachen“). Dann fliegt niemand mehr hindurch: Wer trotzdem einsteigt, gleitet nur hinunter. Käfig, Seil und Schlüssel bleiben, wie sie sind.
+  Wer beim Verstopfen schon in der Luft war, kommt noch hinaus (`Luftweg.loch`). **Wieder auf** geht es mit der Hakenkanone: Hängt das Seil und steckt Kaugummi im Loch, zielt sie statt auf den Ring auf ihn, mit demselben Schwanken und demselben Knopf (`zielstelle` in `fliegerplatz.ts`). Ein Treffer, und er platzt (`geplatzt`).
+  Das Papierflugzeug trägt einen; 40 s nach dem Abflug hängt ein neues da.
 - **Ein Durchgang wie die anderen, aber kein Ausgang:** Der Käfig steht als `flieger` in `DURCHGAENGE` (`FLIEGERWEG`), damit Schlösser, Karte und Pfeile ihn von selbst kennen. In `AUSGAENGE` fehlt er: Er wird nicht gelost,
   braucht kein Werkzeug, und durch ihn hindurch kommt man nirgendwohin. Seine Farbe ist die fünfte (`Ausgangfarbe` 4, Violett).
   Auf der Karte steht er wie jeder Ausgang erst, wenn ihn jemand gefunden hat (`erkunden.ts`).
@@ -504,6 +522,38 @@ Oben dreht die Kamera von selbst zum Flugzeug (`brettziel` in `jagd/flieger/kame
 
 - **Niemand sitzt die Runde aus:** Beide Bretter kippen, das kleine nach 20 s, das am Flugzeug nach 45 s. Sechs Sekunden vorher knarren und zittern sie.
 - **Aus großer Höhe schlägt man auf** wie geschleudert: Beben, Staub, Sterne, benommen, mit schnellem Drücken früher wieder auf den Beinen, und das Alien hört es. Das gilt ab 7 m (`STURZ`); Regal und Werkbank sind niedriger, da bleibt alles beim Alten.
+
+### Das Terrarium und die Kreatur
+
+Im Schlafzimmer steht ein Glashaus am Boden, 11 × 8,4 m groß und 5,6 m hoch (`GLASHAUS` in `jagd/biosphaere.ts`; dort stehen alle Maße, `terrarium.ts` und `kreatur.ts` halten die Regeln, die Zahlen
+`TERRARIUMWERTE`, `KREATUR` und `KNACK.schnitt` bis `KNACK.gloeckchen`). Darin lebt die **Spledermaus** (en „spiderbat“): halb Spinne, halb Fledermaus, dunkel, flauschig, mit riesigen Augen.
+
+- **Sein Platz:** vor dem Riesenbett, ringsum mit Gang. Zum Bett und zur Südwand mit dem Rohrloch bleiben je 1,5 m, die drei Eingänge unters Bett sind frei. Verschoben wird es im Ganzen mit `VERSATZ`; alles darin ist in seinem eigenen
+  Maß gezeichnet (`modelle/terrariummass.ts`). Was darum herum liegt, zieht man von Hand nach: `KREATURNETZ`, das Tunnelloch in der Südwestecke, Krachmacher und Dinge.
+- **Hinein und hinaus** geht es für Menschen immer durch das **Schlupfloch** unten in der Südscheibe, ohne Knopf und ohne Aufgabe. Die Kreatur passt da nicht durch. Solange sie frei ist, steht dazu die große **Klappe** in der
+  Ostscheibe offen. Kommt sie heim, geht die Klappe zu; wer noch drin ist, nimmt das Schlupfloch, und wer gerade in der Öffnung steht, wird nicht eingeklemmt.
+- **Das Alien schaut durch das Glas, greift aber nicht hindurch**, auch nicht durch die offene Klappe: Hand und Faust hören an der Scheibe auf. Sicher ist man darin trotzdem nur vor der Hand. Horcht es, findet es einen wie überall.
+- **Die kleine Welt darin:** ein dunkler Bonsai, dessen Stamm sich fast waagrecht um einen Felsen legt und auf dem man bis zum Ausguck hinaufläuft (13 flache Stufen, kein Sprung nötig), eine Höhle im Felsen mit leuchtenden Pilzen,
+  Tropfwasser und dem Nest, ein Tümpel mit Wasserfall, ein Ameisenhügel mit Gängen hinter der Scheibe und einer Straße, auf der sie Blattstücke tragen und jedem Fuß ausweichen. In der Höhle rückt die Kamera heran wie im Kleiderschrank, und das
+  Dach verschwindet. Das Alien sieht dort niemanden.
+- **Befreien heißt drei Aufgaben lautlos schaffen.** Der Glaskasten mit der Kreatur steht in der Höhle. Alle drei gehen auf Genauigkeit, keine auf Tempo, und jede dauert einen geübten Menschen vier bis vierzehn Sekunden:
+
+  | Aufgabe | Was zu tun ist | Was Lärm macht |
+  | --- | --- | --- |
+  | `schnitt` | mit dem Glasschneider langsam einer geschwungenen Linie nachfahren | zu schnell oder neben der Linie: Es quietscht |
+  | `haken` | an einem pendelnden Haken den Riegelstift durch eine verwinkelte Rinne ziehen | der Stift berührt die Wand |
+  | `gloeckchen` | den Deckel so neigen, dass die rollende Glöckchenkugel dem Rand fernbleibt | sie rollt an den Rand |
+
+  Ein Balken zeigt vorher, wie laut es gleich wird. **Ein Fehler ist ein Krachmacher** (`terrariumLaerm`): Das Alien bekommt die Richtung, und die laufende Aufgabe beginnt von vorn; geschaffte bleiben. Aufhören geht jederzeit.
+- **Lautlos geschafft erfährt das Alien nichts.** Wer sie befreit hat, sieht einen kurzen Film (`KREATURFILM`), dann läuft sie durch alle Zimmer (`KREATURNETZ`, der Weg folgt allein dem Rundenzufall) und flitzt weg, wenn eine Hand nahe kommt.
+- **Solange sie frei ist, hört das Alien nur sie** (`nurKreatur` in der Sicht): Krachmacher, Schritte, Fernseher, Motor, Dominosteine, Post, Platschen, ein Deckel, der von einem Loch auffliegt, und das Echo beim Horchen kommen nicht an, und sein Gerät spielt sie auch nicht ab (`dringtDurch` in `klang/anschluss.ts`).
+  Dafür trippelt und fiept sie, und ein Pfeil mit ihrem Gesicht zeigt, wo. Sehen kann es wie immer, und bricht jemand in den Garten aus, wird es gewarnt. Dass sie fort ist, liest es, sobald es sie zum ersten Mal hört.
+- **Einfangen** geht mit demselben Griff wie bei einem Menschen. Damit endet die Taubheit sofort; in einer Blase schwebt sie heim, und so lange ist die Hand beschäftigt. Bei zwei Aliens darf jedes sie fangen. Fängt sie niemand, trottet sie nach 75 s
+  müde selbst zurück. Danach hat das Terrarium 45 s Pause, die am Knopf steht wie bei den Sabotagen, und je Runde geht es höchstens zweimal.
+- **Computergegner:** Menschen versuchen es manchmal, mit Fehlern, und umso öfter, je neugieriger und geschickter sie sind (`WESEN.unfug`, `WESEN.zutrauen`). Ein näheres Kästchen geht vor, dem Geschickten auch ein weiteres; Aliens laufen ihr nach. In das Glashaus gehen Bots nur dafür (`bots/knacker.ts`, `bots/alien.ts`).
+- **Wo es liegt:** Bild `jagd/modelle/biosphaere.ts` (was steht), `biosphaerenleben.ts` (was sich bewegt: ein Netz mit Shader und die Ameisen als Instanzen, zusammen zwei Zeichenaufrufe, ab 19 m Abstand keiner), `terrarium.ts` (Kasten, Deckel, Klappe),
+  `kreatur.ts` (die Figur), `jagd/kreaturfuehrung.ts` (wo sie im Bild ist und was sie dort tut). Die Aufgaben liegen in `jagd/terrarium/` und spielen am echten Kasten (`werkfeld/`), geprüft werden sie im Kern unter `knack/`.
+  Die Geräuschkulisse (`klang/biosphaerenklang.ts`) mischt vorhandene Aufnahmen: Wasserfall, Tropfen, Farn.
 
 ### Spuren
 
@@ -583,6 +633,23 @@ Oben dreht die Kamera von selbst zum Flugzeug (`brettziel` in `jagd/flieger/kame
   jedem Knackspiel und jedem Minispiel, in dem etwas danebengehen kann (`oberflaeche/Patzer.tsx`): ein Wort, dazu wackelt es und brummt kurz.
   Beide sehen es: Um den Knopf füllen sich sechs Stücke, beim Menschen wie beim Alien, und bei jedem Treffer reißt es an der Hand, das Bild ruckt. Ab der Hälfte warnt das Alien ein Hinweis. Entwischt jemand, greift die Hand 1,2 s nicht. Hinein fällt man in die Mitte, unten, wo der Weg hinaus von vorn beginnt.
 
+### An der Wand kleben
+
+- **Wirft das Alien jemanden gegen eine Wand, bleibt er 3 s daran kleben**, betäubt und mit dem Rücken in einer Delle, die seine Form hat. Danach kippt er 1,2 s lang nach vorn herunter und
+  liegt höchstens 1,6 s auf dem Bauch; mit schnellem Drücken sind es 0,6 s (`WURF.klebt`, `loest`, `danach`, `spart` in `werte.ts`, die Regeln in `jagd/wandkleben.ts`). Hängend hilft kein Knopf.
+- **Nur der Wurf aus der Hand klebt**, im Flug, mit mindestens 6 m/s in die Wand hinein (`klebtAb`). Der Faustschlag, ein Sturz und das Auto werfen um wie immer.
+- **Wände sind Zimmerwände, Garagenwände und außen die Pappwände des Kartons.** An Türen und ihren Rahmen, Fenstern, Klappen, Glas und Möbeln prallt er ab wie bisher, ebenso wo davor kein freier
+  Boden ist oder ein Loch. Von allen Treffern auf irgendetwas Senkrechtes klebt deshalb knapp die Hälfte. Er hängt zwischen 0,7 und 1,9 m über dem Boden, dort sehen ihn beide Seiten.
+- **Greifen darf ihn das Alien wie einen Liegenden.** Ein Faustschlag daneben holt ihn nicht herunter, und stellt es ihm etwas unter die Füße, fällt er davor zu Boden.
+- **Die Dellen bleiben bis zum Ende der Runde**, die letzten sechs (`Welt.dellen`). Im Bild ist es ein fester Vorrat und ein Zeichenaufruf (`modelle/dellen.ts`): an der Mauer Putz und Risse, an der
+  Pappe Knicke.
+- **Wer klebt, sieht sich selbst**: Die Kamera fliegt vor ihn in den Raum und schaut auf die Wand zurück (`wandkamera.ts`), folgt ihm hinunter und ist zurück, ehe er aufstehen kann. Den Platz sucht sie
+  einmal beim Einschlag, nie hinter einem Möbel; in engen Ecken geht sie näher heran und das Bild weiter auf. Bei weniger Bewegung springt sie dorthin, statt zu fliegen.
+- **Für das Alien sind die Wände abgeschnitten.** Solange jemand hängt, schießt hinter ihm ein ausgezacktes Stück Wand hoch, sonst schwebte er. Hängt er auf der abgewandten Seite, ist es bis auf den
+  Rand und ein paar Striche durchsichtig.
+- Über die Leitung geht nur `klebt` mit dem Ort der Delle, solange er noch nicht steht, dazu die Ereignisse `klebt` und `pelltAb`.
+- Probe: `runde.html?lage=klebt&wand=kueche|flur|garage|karton`, mit `fremd=1` für den, der danebensteht.
+
 ### Zwei Aliens
 
 Das zweite ist grün, sonst können beide dasselbe. Sie sind ein Team und gewinnen oder verlieren zusammen.
@@ -597,6 +664,51 @@ Das zweite ist grün, sonst können beide dasselbe. Sie sind ein Team und gewinn
 - **Im Code:** `welt.aliens` sind alle, `welt.alien` ist das, für das gerade gerechnet wird (`alsAlien` in `welt.ts`): Die Teile `pflicht`, `schlag`, `alienHand`, `fangen` und `horchen` laufen je Alien einmal, mit eigenen Merkern und eigenem
   Zufall. Wer eine Regel für alle schreibt, geht über `welt.aliens`. In der Sicht ist `alien` beim Alien es selbst und bei den Menschen das erste, `weitere` sind die übrigen; `aliensIn(sicht)` gibt alle. Ereignisse tragen ab zwei Aliens dessen Nummer (`alien`).
   Mit nur einem Alien rechnet das Spiel Takt für Takt dasselbe wie vorher.
+
+### Ausgänge wieder zumachen
+
+Ist ein Ausgang aufgebrochen, ist er nicht für immer offen: Das Alien kann ihn wieder zumachen, mit der Waffe, die nur zu diesem Ausgang gehört. Regeln in `jagd/waffen.ts`, Zahlen in `WAFFE`, Orte in `WAFFENPLAETZE` und `STATIONEN` (`arena.ts`).
+
+- **Sie erscheint, sobald er aufgeht**, und zwar am anderen Ende des Hauses: je Ausgang ein fester, freier Platz, dessen Weg zum Ausgang mindestens 40 m lang oder nah am längsten möglichen ist (`jagd-waffen.test.ts` rechnet das nach). Sind mehrere Ausgänge
+  offen, liegen mehrere da. Sie leuchtet in der Farbe ihres Ausgangs.
+- **Aufheben wie ein Ding**, tragen und ablegen auch. Mit ihr in der Hand kann das Alien niemanden greifen, nicht zuschlagen, und die Hand ist drei Zehntel langsamer (`WAFFE.tempo`). Abgelegt bleibt sie liegen, wo sie hinfiel, und bei zwei Aliens darf sie auch das andere nehmen;
+  tragen kann sie immer nur eines.
+- **Vor dem passenden Ausgang** (3,4 m) heißt der große Knopf „Zumachen“, in seiner Farbe. Vor einem falschen offenen steht dort grau „Falsch“, und es geschieht nichts. Abgelegt wird dort mit dem kleinen Knopf daneben, der sonst „Schlag“ heißt.
+- **Dann schießt man**, siehe unten. Schneller als in 2,5 s ist keiner zu, nach 12 s auf jeden Fall. Geht das Alien vorher weg, bleibt der Ausgang offen und die Waffe in der Hand. Solange es zielt, ist es weg wie beim Reparieren: Es greift niemanden und sieht niemanden.
+- **Die Menschen verlieren nichts.** Schlüssel und Werkzeug haben sie noch, der Ausgang bleibt bekannt und behält seine Farbe. Sie setzen das Werkzeug neu an und knacken wieder, aber zwei Riegel weniger als vorher, mindestens einen (`WAFFE.morsch`): Er ist schon einmal
+  aufgegangen. Sobald das Alien zielt, lesen sie „Schnell durch!“ und sehen den Strahl; hindurch kommt man, bis er zu ist.
+- **Niemand wird eingeklemmt.** Wer schon im Ausgang steckt oder draußen ist, kommt weiter; so lange bleibt der Ausgang auch im Bild offen (`nochOffen` in `jagd/waffenlage.ts`). Hinein kommt danach niemand mehr.
+- **Danach ist die Waffe verbraucht.** Geht derselbe Ausgang noch einmal auf, liegt nach frühestens 20 s wieder eine da.
+- **Ihre Spur bleibt am Ausgang kleben**, bis er wieder aufgeht (`geflickt`, `modelle/waffenspur.ts`): Bleche an der Klappe, Eis am Fenster, Nägel auf der Luke, Pömpel auf dem Klodeckel. Nur der gegrabene Gang braucht keine, der ist danach ein Haufen Erde.
+- **Wer was erfährt.** Das Alien liest „Ausgang offen. Hol die Waffe!“, ein großes Zeichen in der Ausgangsfarbe führt zu ihr und danach, wenn es sie trägt, zum Ausgang; in der Übersicht steht es an derselben Stelle.
+  Ist die Hand dort, verschwindet es, damit es die Waffe nicht verdeckt. Die Menschen bekommen eine liegende Waffe nur geschickt, wenn sie im selben Zimmer sind (`sicht.ts`), und nie ein Zeichen dorthin; die in der Hand sieht man wie die Hand selbst.
+- **Ein Ausgang ohne Eintrag in `WAFFE_FUER` bleibt offen.** So darf ein neuer Fluchtweg dazukommen, der sich nicht schließen lässt, ohne dass hier etwas fehlt.
+- **Der Weg durch die Luft** hat die Kaugummikanone. Sie erscheint erst, wenn das Loch da ist und das Seil hängt: Vorher kommt dort niemand hinaus. Zugemacht wird nur das Loch, der Käfig bleibt offen, und wer in der Luft ist, den fängt auch sie nicht ab. Auf der Karte klebt dann ein rosa Klecks am Rolltor.
+  Menschliche Computergegner, die hinaufwollten, schießen den Kaugummi weg oder nehmen einen anderen Ausgang; wer schon oben steht, fliegt nach ein paar Sekunden dafür hinunter (`GUMMIGEDULD` in `bots/flieger.ts`).
+- **Computergegner** holen sie nicht immer (`WAFFENBOT` in `bots/werte.ts`): nur wenn niemand zum Greifen nah ist und der Weg lohnt, mittel in zwei von drei Fällen. Wie gern und wie weit sie dafür laufen, gehört zu ihrem Wesen (`riegelt` in `bots/wesen.ts`). Kommt jemand der vollen Hand zu nah oder rennt schon einer durch den Garten, lassen sie sie fallen. Zum
+  Zielen brauchen sie 5 bis 8 s und schießen auch daneben. Die Menschen brechen denselben Ausgang wieder auf oder nehmen einen anderen, je nachdem, was näher ist.
+- **Ausgleich** (31.12.2026, Bots gegen Bots, jede Runde zweimal: einmal holt kein Bot je eine Waffe, einmal schon): Menschen 48 → 51 %, unentschieden 26 → 24 %, Alien 26 → 25 %, also 2,5 ± 3 Punkte zugunsten der Menschen aus 80 Paaren. Es liegt am Weg: Wer eine Waffe holt, jagt so
+  lange nicht. Gedreht wird an `WAFFENBOT.nutzt` und `laesst` für die Bots, an `WAFFE.tempo` und `morsch` für alle.
+
+**Zehn Waffen, eine Bedienung** (`spiele/waffen/` im Kern, `minispiele/Waffe.tsx` und `werkfeld/waffen/` im Client). Das Fadenkreuz folgt dem Finger, der Maus oder dem Stick, Loslassen (A, Leertaste) schießt; ein Strahl brennt, solange man hält. Gespielt wird wie bei den
+Pannen in der Welt am echten Ausgang, mit demselben Flug dorthin, derselben Leiste und denselben Regeln für Züge und Leitung. Grün wird das Fadenkreuz, wenn ein Schuss jetzt träfe, und solange noch niemand etwas tat, macht eine Hand es vor.
+Ein Strahl datiert seine Züge einen Takt zurück (`Waffe.tsx`): Der Server steht immer auf seinem letzten Takt und kürzt, was danach liegt; sonst wäre bei kurzer Leitung auf dem Gerät schon zu, was dort noch ein Haar offen ist.
+
+| Waffe | Ausgang | Aufgabe | Fehler |
+| --- | --- | --- | --- |
+| `magnet` Magnetkanone | Katzenklappe | drei Metallplatten pendeln am Strahl, jede hängt anders schief: gegenhalten und loslassen, wenn sie vor der Klappe ist | daneben |
+| `frost` Froststrahler | Küchenfenster | die Scheibe in Bahnen zufrieren; der Strahl läuft dem Finger nur gemächlich nach | gibt es nicht, aber nach 7 s taut es |
+| `nagler` Plasma-Nagler | Bodenluke | vier Ecken des Deckels nageln, der auf dem Loch schwankt; mit jedem Nagel weniger | daneben |
+| `schweiss` Schweißstrahler | Lüftungsgitter | der krummen Naht folgen; der Brenner fährt von allein, man führt ihn auf und ab | viel zu weit neben der Naht |
+| `schaum` Schaumkanone | Mauseloch | fünf Ritzen, die nacheinander aufbrechen, die großen brauchen zwei Kleckse | auf Stein |
+| `netz` Netzwerfer | Oberlicht | vier Haken über Kreuz treffen; der Faden fliegt im Bogen, und der Wind treibt ihn ab | daneben |
+| `pfropfen` Pfropfenschießer | Abfluss | drei Pfropfen gegen das Wasser, dessen Richtung sich langsam dreht; man hält dagegen vor | weggespült |
+| `schwerkraft` Schwerkraftkanone | gegrabener Gang | vier Erdbrocken fangen, die um das Loch kreisen, und darüber loslassen | gibt es nicht, der Brocken schwebt zurück |
+| `kaugummi` Kaugummikanone | Loch im Rolltor | drei Risse im Blech, jeder anders groß: Halten bläst die Blase auf, loslassen, wenn sie so groß ist wie der Riss | zu klein fällt durch, zu groß platzt sie, wer gar nicht loslässt, dem auch |
+| `harpune` Pömpelharpune | Klo | drei Saugnäpfe auf den Deckel, den der Strudel hochwirft: Der Schuss ist 0,35 s unterwegs, also schießt man, sobald er fällt; jeder Treffer hält ihn ein Stück fest | ins Wasser oder daneben |
+
+Ein geübter Finger braucht 2,5 bis 3,7 s. **Eine neue Waffe** braucht: ihre Art in `typen.ts`, Einträge in `WAFFE_FUER`, `WAFFENPLAETZE` und `STATIONEN`, Zahlen in `WAFFENSPIEL`, ein Spiel in `spiele/waffen/`, eine Form in `modelle/waffenform.ts`, wenn sie etwas zurücklässt, eine Spur in `modelle/waffenspur.ts`, einen `Waffenbau` in
+`werkfeld/waffen/`, eine Station in `werkfeld/lage.ts` und ihre Texte in `i18n`. Die Tests gehen die Listen durch und sagen, was fehlt.
 
 ### Karte und Wegpunkt
 
@@ -676,7 +788,7 @@ geht (`vorbei` in `streicheAus`). Beim ersten gelben steht einmal da, was er hei
 
 **Der Flug zum Kaputten** (`jagd/anflug.ts`). Zwischen Jagd und Minispiel gibt es keinen Schnitt: Die Kamera fliegt in 1,05 s von genau dort, wo sie im letzten Bild stand, im Bogen über
 Mauern und Möbel vor den Gegenstand und steht am Ende so nah davor, dass das Kaputte gerade ganz im Bild ist. Dort wird es repariert, mitten im Haus. Danach ist die Kamera in 0,83 s wieder über der
-Hand. Schneller ruckte der Flug (`anflug.test.ts`). Das gilt für alle vierzehn Spiele und auch für das erste beim Anpfiff.
+Hand. Schneller ruckte der Flug (`anflug.test.ts`). Das gilt für alle vierzehn Spiele, auch für das erste beim Anpfiff, und für die zehn Waffen.
 
 - **Wann**, sagt allein der Server mit der Stufe; `FLUG` füllt nur `WEG.dauer`. Wer das eine ändert, prüft das andere (`anflug.test.ts`). Kommt die Meldung spät, fliegt sie schneller, und bis sie
   da ist, bleibt die Leiste zu, auch wenn das Spiel schon läuft.
@@ -733,11 +845,11 @@ Wer gar nicht hingeht, ist nur beim Anpfiff weg und lebt mit dem Schaden.
 - **Sicht.** Die Menschen erfahren von `pflicht` nur `stufe` und `spiel`; wie lange es noch dauert, sollen sie nicht ausrechnen können.
   Das Alien bekommt zusätzlich `eigen` mit Beginn, letzter Zugnummer, Sperre und dem, was von der Aufgabe zu sehen sein darf:
   bei der Fliege, wo sie ist, nicht wohin sie fliegt.
-- **Aktion.** `{ art: 'reparieren', spiel }` gilt nur, wenn die Hand vor `STATIONEN[spiel]` ist; ob sie es ist, sagen Regeln und Knopf gemeinsam `vorPanne()`. `{ art: 'aufhoeren' }` lässt es liegen. `{ art: 'spiel', nr, zug }` spielt. `nr` steigt mit jedem Zug, auch ein abgewiesener verbraucht seine Nummer. Der Server
+- **Aktion.** `{ art: 'reparieren', spiel }` gilt nur, wenn die Hand vor `STATIONEN[spiel]` ist; ob sie es ist, sagen Regeln und Knopf gemeinsam `vorPanne()`. `{ art: 'zumachen' }` tut dasselbe mit der Waffe vor ihrem Ausgang (`vorOffenem()`, `waffePasst()`). `{ art: 'aufhoeren' }` lässt es liegen. `{ art: 'spiel', nr, zug }` spielt. `nr` steigt mit jedem Zug, auch ein abgewiesener verbraucht seine Nummer. Der Server
   entscheidet jeden Zug, das Gerät zeigt ihn nur schon vorher an (`jagd/minispiele/zugbuch.ts`).
 - **Leitung.** Kessel, Fliege und Suppe rechnen bis zu 0,2 s Weg oder Spielraum zugunsten des Spielers. Bei Müll, Tellern und Büchern schickt das Gerät mit, welche
   Serverzeit auf dem Bild stand (`um`), wie beim Knacken. Wie eine Panne stört, sagt nur `STOERT` in `werte.ts`.
-- **Ereignisse.** `panne(spiel)`, `behoben(spiel)`, `alienGeht`, `alienKommt`, `alienDa` für alle, `spielZug(gut)` und
+- **Ereignisse.** `panne(spiel)`, `behoben(spiel)`, `alienGeht`, `alienKommt`, `alienDa`, `zumachen(durchgang)`, `ausgangZu(durchgang)`, `waffeHoch`, `waffeHin` für alle, `waffeDa`, `spielZug(gut)` und
   `spielFertig(schnell)` nur für das Alien.
 - **Ein neues Spiel** braucht: Art, Aufgabe, Zug und Sicht in `typen.ts`, Zahlen in `werte.ts`, den Zug in `protokoll.ts`,
   den Eintrag in `spielSicht`, eine Datei in `jagd/spiele/` und ihr Bild in `jagd/minispiele/`. Ein neues Knackspiel ebenso, mit `jagd/knack/` und `jagd/knackspiel/`.
@@ -774,21 +886,24 @@ packages/schuhkarton-kern/src/jagd            Regeln: ohne Netz, ohne Uhr, ohne 
   knacken.ts  knack/                          wer woran arbeitet; die fünfzehn Knackspiele, je eine Datei; Zahlen, Aufgaben und Leitung der fünf jüngsten in zahlen.ts, aufgaben.ts, leitung.ts
   alien-hand.ts  fangen.ts  schlag.ts          führen und Fangkreis; tragen und in den Karton; Faust, Welle und Zerstörung
   handlauf.ts                                 wie die Hand läuft, für Kern und Gerät dieselbe Rechnung
-  karton.ts                                   welcher Weg aus dem Schuhkarton gerade gilt
+  karton.ts                                   welcher Weg aus dem Schuhkarton gerade gilt, und wann das Loch vom Anfang zugeht
   uhr.ts                                      Spielzeit, Endspurt, Verlängerung
   pflicht.ts  streich.ts  krach.ts            Pannen und Reparieren; was die Menschen anstellen; was Krach macht
   gruen.ts  rascheln.ts                       Gras, Büsche und Heckengänge; wer zu lange darin bleibt
   dinge.ts  schluepfen.ts  deckung.ts         heben und wegwehen; der Satz ins Versteck und heraus; wen ein hohes Möbel vor dem Alien verdeckt
   spuren.ts  horchen.ts                       Abdrücke; Schallwelle und Echo
-  dach.ts                                     das Dach der Garage: auf und zu, ohne Folgen
+  dach.ts  tanz.ts                            das Dach der Garage: auf und zu, ohne Folgen; Tanzen, nur zum Spaß
   badezimmer.ts  badmoebel.ts                 Grundriss vom Bad und was darin fest steht
   wanne.ts  schwimmen.ts  bad.ts              Wasserstand, Boote, Schaum und Pfütze; wie ein Mensch schwimmt; wie das Wasser steigt und fällt
+  blattsprung.ts  bots/blatthand.ts           die Blätter der Liane: Feder, Zeitfenster und Flug; wie Computergegner darauf drücken
+  waffen.ts                                   womit das Alien Ausgänge wieder zumacht: erscheinen, tragen, verbrauchen
+  terrarium.ts  kreatur.ts  biosphaere.ts     die lautlosen Aufgaben; die Kreatur auf der Flucht und in der Hand; das Glashaus mit allem, worauf man darin steht
   flitzer.ts                                  das Auto: einsteigen, heben, werfen, ausrollen; wie es fährt, steht in bewegung.ts
   fensterplatz.ts  pflanze.ts                 Fensterbank, Töpfe und Ranke in Zahlen; gießen, wachsen, das Versteck zwischen den Blättern
   briefschlitz.ts  post.ts                    Briefschlitz und Fußmatte in Zahlen; wann Post kommt und ob ein Werkzeug darin steckt
   flieger.ts  luftweg.ts  takt.ts             der Weg durch die Luft: was daraus für die Runde folgt; zielen, hangeln, fliegen; der Takt am großen Knopf
   fehlstart.ts  fliegerplatz.ts  fliegerlage.ts   das Raumschiff kracht ins Rolltor; Maße; wer gerade außer Reichweite ist und was der Knopf dort tut
-  spiele/  bots/                              vierzehn Minispiele des Alien, zwei Bots
+  spiele/  bots/                              vierzehn Minispiele des Alien und zehn mit den Waffen (spiele/waffen/), zwei Bots
 packages/server/src/realtime/schuhkarton.ts   Räume, Plätze, Takt, Wiederkommen
 packages/client/src/schuhkarton
   Schuhkarton.tsx                 Eingang, Warteraum, Runde, Ergebnis
@@ -811,7 +926,8 @@ packages/client/src/schuhkarton
   jagd/modelle/gruenzeug.ts, gras.ts, jagd/laub.ts   dicke Hecken mit ihrem Gang und Büsche; das hohe Gras, das sich biegt; was sich regt, wenn jemand hindurchläuft
   jagd/modelle/raumblick.ts       was von welcher Kamera aus zu sehen ist
   jagd/modelle/dinge.ts, truemmer.ts, risse.ts, spuren.ts   was sich bewegt, was davon übrig bleibt, Risse im Boden, Abdrücke
-  jagd/modelle/wirkung.ts, welle.ts   Einschlag und Aufprall: Staub, Splitter, Schockwelle, Brandfleck; die Schallwellen beim Horchen
+  jagd/modelle/waffen.ts, waffenform.ts, waffenspur.ts, jagd/waffenlage.ts   die zehn Waffen des Alien samt Strahl; wie sie aussehen; was sie am Ausgang zurücklassen; wo sie im Bild gerade sind
+  jagd/modelle/wirkung.ts, welle.ts   Einschlag und Aufprall: Staub (dicht vor der Kamera nie groß), Splitter, Schockwelle, Brandfleck; die Schallwellen beim Horchen
   jagd/modelle/werkzeug.ts, schilder.ts   die acht Werkzeuge; Fluchtschild und Werkzeugtafel an den Ausgängen
   jagd/modelle/tunnelbau.ts, gartentueren.ts   was man unter dem Boden sieht; die drei Türen, durch die das Alien hinausläuft
   jagd/modelle/rohrbau.ts, rohrloecher.ts   die Rohre von innen; Öffnungen und Leitungen, wie man sie im Haus und von außen sieht
@@ -820,11 +936,13 @@ packages/client/src/schuhkarton
   jagd/modelle/flucht/, jagd/filmweg.ts, jagd/abspann.ts   die Fluchtfilme: Ablauf und Requisiten, weiche Wege für Kamera und Figuren, wann danach das Ergebnis kommt
   jagd/ebene.ts                   oben, Tunnel oder Rohr, und auf welcher Höhe man jemanden dafür zeichnet; um wie viel die Garage tiefer liegt
   jagd/modelle/garage.ts          Wände, Boden und Schmuck der Garage; garagenmoebel.ts, raumschiff.ts, antriebsspule.ts (die Rutsche), garagentuer.ts (Tür, Podest, Treppe) und eckspinnen.ts gehören dazu
+  jagd/modelle/gummimaennchen.ts zwei Kletterer aus Gummi an der Wand über dem Sofa: Sie kleben, purzeln ab und zu ein Stück hinunter und robben zurück. Reine Zier, nur Menschen sehen sie
   jagd/modelle/garagenwege.ts     was sich an ihren Zugängen rührt: Bretter, Klappe der Rutsche, Luke, Tür; garagenleben.ts bewegt, was sonst noch lebt
   jagd/modelle/garagendach.ts     das Dach mit Klappen, Zylindern und Pult, und der Hauch davon für das Alien
   jagd/modelle/krachzeug.ts       Krachmacher
   jagd/modelle/badezimmer.ts      Wände, Mosaik und Fenster vom Bad; badtuer.ts, wannenbau.ts, badmoebel.ts gehören dazu, badleben.ts bewegt, was sich rührt
   jagd/modelle/wannenleben.ts, badwasser.ts, schaumhaube.ts   Boote, Strahl und Pfütze; das Wasser selbst; der Schaum auf dem Kopf
+  jagd/modelle/lianenleben.ts, jagd/blattbild.ts   die Liane mit ihren federnden Blättern; Haltung, Taktring und Kamera dazu
   jagd/modelle/spiegel.ts, kloausgang.ts   das Spiegelbild über dem Waschbecken; der Ausgang durch das Klo samt Rohr im Garten
   jagd/modelle/fensterplatz.ts, post.ts   Fenster, Fensterbank, Töpfe und die Pflanze, die wächst; Schlitz, Briefe im Fall, Stapel und Umschlag
   jagd/modelle/flitzer.ts, jagd/flitzerfuehrung.ts   das Auto samt Rädern, Federn und Überschlag; woran es im Bild gerade hängt: am Fahrer, an der Hand oder an nichts
@@ -846,6 +964,8 @@ packages/client/src/schuhkarton
   jagd/oberflaeche/Laermbogen.tsx   der leuchtende Rand, wenn es gekracht hat
   jagd/oberflaeche/Auswege.tsx, Horchwarnung.tsx   die Pfeile zu den Ausgängen und zu dem, was kaputt ist; „Stehen bleiben!“, gerechnet in horchwarnung.ts
   jagd/knackspiel/                die fünfzehn Knackspiele und das Gießen als Karte über dem Bild
+  jagd/terrarium/                 die drei Aufgaben am Terrarium: griff.ts führt mit Finger, Tasten und Stick, nahblick.ts ist die Kamera davor
+  jagd/kreaturfuehrung.ts         wo die Kreatur im Bild ist, ihre Haltung, Deckel und Klappe
   jagd/klang/rezepte.ts           jeder Klang der Fangjagd: Name, Stufe, Reichweite und die gerechnete Fassung; schritte.ts, bildklaenge.ts, krachklaenge.ts und filmklaenge.ts gehören dazu
   jagd/klang/echt.ts, spur.ts, aufnahmen.ts   welche Klänge aus echten Aufnahmen kommen, das Laden der Tonspur, was wo darin liegt (erzeugt)
   jagd/klang/untergrund.ts, bildklang.ts, bildtakt.ts   worauf jemand steht; was das Bild klingen lässt; was auf das Bild wartet
@@ -888,17 +1008,17 @@ Im Kopf jeder Datei steht, welche Aktionen sie nimmt, was sie schreibt und was s
 - **Jeder Bot hat sein eigenes Wesen** (`jagd/bots/wesen.ts`, Spannen in `WESEN` in `bots/werte.ts`), gezogen zu Beginn der Runde aus deren Zufall. Bis 31.12.2026 spielten alle gleich, und nach einer Runde kannte man sie.
   Null ist die Stärkestufe, wie sie dasteht; das Wesen kommt obendrauf. Gezogen wird eher deutlich als halb und halb.
   - **Menschen:** *Geschick* (knackt bis 2,6-mal so schnell oder so langsam, mit entsprechend weniger oder mehr Fehlern; der Geschickte geht zuerst an die Kästchen, der andere sucht lieber Werkzeug),
-    *Mut* (wie nah am Licht er weiterarbeitet, wie bald er aus dem Versteck kommt), *Neugier* (geradewegs zum nächsten Kästchen, oder Umwege, Streiche, Klavier und Quietscheenten)
+    *Mut* (wie nah am Licht er weiterarbeitet, wie bald er aus dem Versteck kommt), *Neugier* (geradewegs zum nächsten Kästchen, oder Umwege, Streiche, Terrarium, Klavier und Quietscheenten)
     und *Teamgeist* (setzt sich dazu, wo schon jemand knackt, oder geht woandershin).
-  - **Aus dem Schuhkarton** nimmt er mal die Leiter (EASY), mal den Sprungweg (HARD), jedes Mal neu gewürfelt: im Schnitt halb und halb, der Geschickte und Mutige springt öfter. Ist er nach 12 s noch drin, ist ihm jeder Weg recht.
+  - **Aus dem Schuhkarton** läuft er am Anfang durchs Loch wie alle. War er gefangen, nimmt er mal die Leiter (EASY), mal den Sprungweg (HARD), jedes Mal neu gewürfelt: im Schnitt halb und halb, der Geschickte und Mutige springt öfter. Ist er nach 12 s noch drin, ist ihm jeder Weg recht.
     Vorher sprangen sie fast immer, weil es der schnellere Weg ist.
-  - **Aliens** unterscheiden sich weniger: wie oft sie horchen, wie lange sie an jemandem dranbleiben, wie genau und schnell sie zupacken. Ihre Minispiele bleiben davon unberührt.
+  - **Aliens** unterscheiden sich weniger: wie oft sie horchen, wie lange sie an jemandem dranbleiben, wie genau und schnell sie zupacken, wie gern sie offene Ausgänge wieder zumachen. Ihre Minispiele bleiben davon unberührt.
 
 ### Was verborgen bleibt
 
 `jagd/sicht.ts` ist die **einzige** Stelle, die etwas aus der Welt herausgibt, als Liste des Erlaubten. Wer ein Feld ergänzt,
 ergänzt den Test. Das Alien bekommt nur Figuren und Spuren aus dem Lichtkreis seiner Hand, dazu das Echo derer, die das Horchen verraten hat, und wer im Garten offen steht, und erfährt auch nur dort, wie weit ein
-Kästchen oder Ausgang ist und wo ein Werkzeug liegt. Den Menschen steht ein Ausgang, vor dem noch keiner war, als `unbekannt` da, und ein Werkzeug, das keiner gesehen hat, fehlt. Wer versteckt ist oder hinter einem hohen Möbel steht, fehlt ganz. Ist es weg, sind Figuren und Spuren leer, Kästchen und Ausgänge
+Kästchen oder Ausgang ist und wo ein Werkzeug liegt. Nur dass ein Ausgang offen ist, weiß es überall, solange dafür eine Waffe bereitliegt. Den Menschen steht ein Ausgang, vor dem noch keiner war, als `unbekannt` da, und ein Werkzeug, das keiner gesehen hat, fehlt. Wer versteckt ist oder hinter einem hohen Möbel steht, fehlt ganz. Ist es weg, sind Figuren und Spuren leer, Kästchen und Ausgänge
 neutral, und die Dinge stehen, wo es sie zuletzt sah. Das ist Schutz und
 nicht Gestaltung: Auch wer die Leitung mitliest, erfährt nichts.
 
@@ -941,7 +1061,7 @@ nicht Gestaltung: Auch wer die Leitung mitliest, erfährt nichts.
 
 ## Protokoll `/ws/schuhkarton`
 
-JSON über WebSocket; Typen in `jagd/protokoll.ts`. `PROTOKOLL` hochzählen, sobald ein altes Gerät die Änderung nicht versteht; zurzeit steht es auf 37, was jede Nummer brachte, steht dort im Kommentar.
+JSON über WebSocket; Typen in `jagd/protokoll.ts`. `PROTOKOLL` hochzählen, sobald ein altes Gerät die Änderung nicht versteht; zurzeit steht es auf 39, was jede Nummer brachte, steht dort im Kommentar.
 
 | Gerät → Server | Bedeutung |
 | --- | --- |
@@ -984,6 +1104,7 @@ es wird keine Modelldatei geladen.
 - **Dino und Kochmütze** weichen ebenso aus: Zacken legen sich flach, der Schwanz geht zu den Füßen hin weg und klemmt im Türspalt zwischen den Beinen, die weiche Haube wird dort schmal. Bund und Haube sind ein Netz
   zwischen Kopf und eigenem Knochen, deshalb biegt sich der Stoff, statt zu knicken. Leitfarbe der Kochmütze ist Königsblau, weil ein gewöhnliches Orange auf Karte und Boden zwischen Terrakotta und Senf läge.
 - **Der Churro** ist eine einzige gerippte Teigstange: Kopf und Leib gehen ineinander über, die Knopfaugen sitzen auf zwei seitlichen Beulen, die Arme sind dünn, die Beine kurz. Wenn er jubelt, tanzt er: `tanz.ts` spielt gemessene Kurven ab (`tanzkurven.ts`, 24 Werte je Sekunde, gerechnet und nicht von Hand geändert).
+  **Als Churro tanzt man auch mitten in der Runde** (`jagd/tanz.ts`): Neben dem Sprungknopf sitzt ein kleiner, „Tanzen“. Er dreht sich dabei zur Kamera und tanzt, bis man noch einmal drückt, losläuft, springt oder gepackt wird. Alle sehen es, das Alien auch, und beim Horchen gilt er als laut (`istLaut`). Die Regeln fragen nicht, wer tanzt, denn der Skin ist reine Ansicht: Nur das Gerät zeigt den Knopf allein dem Churro (`tanz` in `oberflaeche/lage.ts`). In Verstecken geht es nicht.
   Gezeichnet steht er in `oberflaeche/rahmen/Churro.tsx`, sein kleines Gesicht ist das obere Stück derselben Stange. Seine Leitfarbe ist ein grelles Orange, die Fußspur geht noch weiter ins Rote: Karamell, wie er
   aussieht, wäre von Senf, Leder und Terrakotta nicht zu unterscheiden.
 
@@ -1061,7 +1182,7 @@ es wird keine Modelldatei geladen.
   für das Alien auf 0,9 m zusammengedrückt wie die Mauern (`NIEDRIG` in `modelle/formen.ts`) und wirft innen keinen Schatten.
 - **Unter dem Boden** (`jagd/modelle/tunnelbau.ts`) sieht man nur das eigene Netz, aufgeschnitten wie in einem Ameisenkasten; Haus und Garten werden so lange nicht
   gezeichnet. Ob ein Bildpunkt Gang oder Erde ist, rechnet der Stoff aus den Strecken des Kerns. Für das Alien gibt es die Tunnel im Bild nicht.
-- **Tropfstadt** (`jagd/modelle/stadt/`) wird nur gezeichnet, solange man darin ist; das Haus gibt es dann nicht. Höhle, Straßen und Maschinen entstehen mit den übrigen Modellen, Licht, Häuser und Käfer erst in der Nähe des Lochs und in kleinen Stücken (`bereite`). Sie hat eigene Werkstoffe (`stoff.ts`), die statt Sonne und Schatten ein einmal gebackenes Lichtvolumen lesen (`licht.ts`): Jede Lampe aus `lampen.ts` leuchtet darin, ohne in jedem Bild etwas zu kosten. Die Häuser kommen aus einem Baukasten von vierzehn Bauweisen (`haeuser.ts`) und achtzehn Läden (`laeden.ts`). Die Käfer (`kaefer.ts`, ihr Verhalten in `kaeferleben.ts`) zeichnet die Grafikkarte je Volk auf einmal: Eine Tafel sagt ihr, wo jedes Teil jedes Käfers gerade ist. Von weitem fehlt die kleine Ware der Läden, und die Käfer bekommen eine gröbere Form. Was zwischen Kamera und Figur steht, löst sich in Punkte auf, ein Haus dabei im Ganzen (`stadtblick.ts`).
+- **Tropfstadt** (`jagd/modelle/stadt/`) gehört zum Bad und wird gezeichnet, sobald man etwas davon sehen kann: aus dem Bad nur, was durch das Loch passt, drinnen, was im Bild ist (je Haus und Maschine ein Gelenk). Wird sie nicht gezeichnet, liegt ein Deckel unter der Wanne (`wannenloch.ts`). Hohlraum, Rohre und Maschinen entstehen mit den übrigen Modellen, Licht, Häuser und Käfer in kleinen Schritten ab dem Anpfiff (`bereite`), damit nichts stockt, wenn jemand hineinläuft. Sie hat eigene Werkstoffe (`stoff.ts`), die statt Sonne und Schatten ein einmal gebackenes Lichtvolumen lesen (`licht.ts`): Jede Lampe aus `lampen.ts` leuchtet darin, ohne in jedem Bild etwas zu kosten. Die Häuser kommen aus einem Baukasten je Viertel (`haeuser.ts`) und achtzehn Läden (`laeden.ts`). Die Käfer (`kaefer.ts`, ihr Verhalten in `kaeferleben.ts`) zeichnet die Grafikkarte je Volk auf einmal: Eine Tafel sagt ihr, wo jedes Teil jedes Käfers gerade ist; von weitem bekommen sie eine gröbere Form. Glas, Strömung und Blasen am Wasserwerk sind mit dem übrigen Wasser zwei Netze (`wasser.ts`); hinter dem Rad ist das Wasser satt, davor fast klar, sonst sähe man das Rad auf dem Handy nicht. Die Kamera folgt durch das Loch und bleibt drinnen unter dem Becken (`stadtblick.ts`); Häuser zwischen ihr und der Figur lösen sich im Ganzen auf, bis auf die Striche; steckt die Kamera selbst in einem, bleibt davon nichts stehen. Das Email bleibt dagegen immer stehen, dahinter wäre nichts mehr (`EMAILLICHT`), und die Wannenfront geht nur weg, solange sie zwischen Kamera und Figur steht (`frontWeg`). Dass dabei weder Bild noch Kamera springen, prüft `stadtgang.test.ts` Bild für Bild.
 - **In den Rohren** (`jagd/modelle/rohrbau.ts`) sieht man das Haus aufgeschnitten wie auf einem Bauplan: dunkle Zimmer, Mauern aus Ziegeln und darin das Blechrohr, oben offen, mit Nähten und Nieten. Es ist ein einziges Netz und ein
   Zeichenaufruf. Jede Strecke bringt ihre ganze Rinne mit, und was in eine andere hineinragt, lässt der Stoff weg; so gehen Kreuzungen ohne Naht ineinander über. Der Kopf schaut über den Schnitt (`ROHRSCHNITT`).
 - **Der Garten** wird aus dem Haus heraus nur gezeichnet, wo ein Fenster oder eine offene Tür hinausschaut (`wechsel.garten()`).
@@ -1115,6 +1236,7 @@ die Szene von selbst auf `niedrig` (ohne Schattenkarte); ein Handy beginnt dort.
 | `horchen` (Handfläche und Beben echt, der fallende Ton der Welle gerechnet), `riegel`, `ausgang_offen`, `gegriffen`, `entwischt` (dazu je ein paar Töne), `panne_socken` (Pieper des Trockners) | Mischung |
 | `griff_anlauf`, `schlag_anlauf`, `echo`, `echo_unten`, `laerm`, `schluessel`, `schluessel_alle`, `ausgang_entdeckt`, `werkzeug_blinkt`, `werkzeug_geholt`, `behoben`, `ausbruch`, `entkommen`, `endspurt`, `sieg_*`, `niederlage_*`, `unentschieden`, `spiel_*`, `alien_geht`, `alien_kommt`, `alien_geist`, Musik | gerechnet: Das sind Zeichen des Spiels |
 | `klavier_taste` | gerechnet: In den verwendeten Sammlungen ist kein Klavier |
+| Kreatur und Terrarium (`kreaturklaenge.ts`): `kreatur_*`, `glas_quietscht`, `gloeckchen_rasselt` | gerechnet: So ein Tier gibt es nicht |
 
 **Auf das Bild gesetzt.** Drei Wege, und jeder Klang hat genau einen:
 
@@ -1143,8 +1265,8 @@ in `echt.ts` eintragen, dann `aussteuern()` und beide Tafeln übernehmen.
 | --- | --- | --- |
 | Serverlast und Leitung, durch das echte Gateway mit Bots | `node packages/server/dist/test/schuhkarton-rechenzeit.js [Runden] [Plätze]` | zu sechst 3,1 ms Prozessorzeit je Takt (6,3 % eines Kerns), zu viert 2,2 ms (4,4 %); 3 bis 4 kB/s je Leitung |
 | Wie oft und wie lange das Alien weg ist | `node packages/schuhkarton-kern/dist/test/jagd-weg-simulation.js [Runden] [gespielt\|niemand\|kosten]` | siehe „Pannen“ |
-| Siegquote, Bots gegen Bots, je Besetzung, mittlere Stärke | `node packages/schuhkarton-kern/dist/test/jagd-ausgleich-simulation.js 24 --ab 9001` | Menschen / unentschieden / Alien: allein 29 / 0 / 71 % (± 19), zu zweit 54 / 25 / 21 % (± 20), zu dritt 46 / 0 / 54 % (± 20), zu viert 58 / 33 / 9 % (± 20), je 24 Runden (30.12.2026, mit schnellerem Zappeln, Köder und Verlängerung); zu fünft 63 / 0 / 37 % stammt noch von vor Kleiderschrank und Rohren. Alle Zahlen sind von vor der Garage; neu gemessen wird mit ihr zusammen mit dem nächsten Umbau der Bots. Zu einer ungeraden Zahl gibt es kein Unentschieden. Eingestellt wird das mit `JAGD.atem` in `jagd/bots/werte.ts`. Eine Runde dauert im Schnitt 170 bis 223 s, bis in die Verlängerung kommen Bots also selten; aus dem Schuhkarton sind sie im Schnitt nach 7 bis 10 s |
-| Zeichenaufrufe, Dreiecke, Bilder je Sekunde | `probe.szene.messung` in der Konsole von `runde.html` | 19 bis 39 Aufrufe; 42.000 bis 106.000 Dreiecke bei `niedrig`, bis 163.000 bei `hoch` (am teuersten: als Mensch quer durchs Wohnzimmer). Vor der Garage gemessen. Das ganze Haus hat mit ihr 161.000 bis 250.000 Dreiecke (Grenzen in `modelle/haus.test.ts`), gezeichnet wird davon nur, was im Bild ist |
+| Siegquote, Bots gegen Bots, je Besetzung, mittlere Stärke | `node packages/schuhkarton-kern/dist/test/jagd-ausgleich-simulation.js 20 --ab 9101`, dasselbe mit `--ab 9001` | Menschen / unentschieden / Alien, je 40 Runden aus beiden Läufen (31.12.2026, mit Garage, Bad, Waffen, Terrarium und Startloch): allein 23 / 0 / 78 %, zu zweit 30 / 45 / 25 %, zu dritt 63 / 0 / 38 %, zu viert 65 / 15 / 20 %, gegen zwei Aliens zu viert 58 / 18 / 25 %, zu fünft 53 / 0 / 48 %, zu sechst 55 / 18 / 28 % (je etwa ± 15). Über alle Besetzungen zusammen 49 / 14 / 37 % (± 6). Zu einer ungeraden Zahl gibt es kein Unentschieden. Eingestellt wird das mit `JAGD.atem` in `jagd/bots/werte.ts`. Eine Runde dauert im Schnitt 190 bis 299 s, bis in die Verlängerung kommen Bots also selten; am Anfang sind sie nach rund 2 s aus dem Schuhkarton |
+| Zeichenaufrufe, Dreiecke, Bilder je Sekunde | `probe.szene.messung` in der Konsole von `runde.html` | 19 bis 39 Aufrufe; 42.000 bis 106.000 Dreiecke bei `niedrig`, bis 163.000 bei `hoch` (am teuersten: als Mensch quer durchs Wohnzimmer). Vor der Garage gemessen. Das ganze Haus hat mit ihr, dem Terrarium und dem Labyrinth unter dem Bett 246.000 bis 383.000 Dreiecke (Grenzen in `modelle/haus.test.ts`), gezeichnet wird davon nur, was im Bild ist |
 | Lautheit der Klänge | `aussteuern()` aus `jagd/klang/probe.ts`, Aufruf steht im Kopf der Datei | Tafeln in `jagd/klang/aussteuerung.ts`: `KLANG_DB` gerechnet, `ECHT_DB` mit Aufnahmen; alle binnen 0,6 dB am Ziel |
 | Wie weit die Hand alles andere übertönt | `messeAnlauf(20, await tonspur())` ebenda; ohne Tonspur die gerechneten Klänge | 9 bis 11 dB (gerechnet 11 bis 14), im besten Terzband der ersten 100 ms nie unter 11 |
 
@@ -1158,7 +1280,7 @@ der gleichnamigen `.ts` oder `.tsx`.
 | Seite | Zeigt |
 | --- | --- |
 | `runde.html?rolle=alien&menschen=3&lage=pflicht` | eine ganze Runde zum Spielen, jeder Raum, jeder Weg, Garten (`garten`, `hindernis`, `tor`, `ausbruch`, `gruen` mit `x=`, `z=`, `winkel=`, `strecke=`, `meldung=1`), Tunnel (`tunnel`, `tunnellang`, `loch`), Rohre (`rohreingang` mit `nr=0…8`, `weit=`, `seite=`, `hinein=1` läuft hinein; `rohr` mit `x=`, `z=`, `winkel=`, `horcht=1`), Kleiderschrank (`schrank` mit `spalte=0…5`, `reihe=0…2`), jede andere Stelle (`ort` mit `x=`, `z=`, `winkel=`, die Hand bei `ax=`, `az=`; ohne Angabe hinter dem Fernseher), Flitzer (`flitzer` mit `faehrt=1`, `aus=<Sekunden>`; `flitzerhand` mit `faehrt=1`, `wirft=<Sekunden>`; `flitzerschlag`), Schuhkarton (`karton` mit `weg=0…4` für die Art des Auswegs und `auf=` für die Sache, auf der man steht, `einwurf`), Zimmer (`wohn`, `kueche`, `schlaf`, `flur`), oben auf den Möbeln (`oben`), Horchen (`lage=horchen`), Spuren (`lage=spuren`), Ausgänge (`ausgang` mit `art=mauerloch\|…` und `stand=frage\|nichts\|gefunden\|bereit\|offen`, `hinaus`), Durchgänge in Schleife (`hindurch` mit `nr=` oder `kartonweg=0…4`, `rueck=1`), Werkzeuge (`werkzeuge`), Klettern (`klettern`, mit `zieht=1` im Takt), Krachmacher (`krach` mit `nr=`), Schleudern und Aufstehen (`wurf`, alle elf Sekunden, `tippt=` Drücke je Sekunde, `fremd=1` schleudert einen anderen auf einen), Sabotagen (`streich` mit `nr=0…2`, `los=1` löst sie aus, `fremd=1` tut es jemand anderes), Verstecke (`versteck` mit `art=busch\|schuh\|…`, `nr=`, `quer=1`, `ruht=` Sekunden darin), Reparieren am Ort (`station`, `davor` mit `spiel=` und `dx=`, `dz=` für die Stelle der Hand; `pflicht` mit `spiel=`) und Behaltene (`raus`, mit `alle=1` alle anderen; `selbstraus`; mit `gleich=1` erst nach zwei Sekunden, dann sieht man das Hineinfallen) als gestellte Lage, auch mit Verzug und Verlust auf der Leitung |
-| `minispiele.html?spiel=socken` | die vierzehn Minispiele des Alien mit Zeit und Fehlern, nur das Werkfeld ohne das Haus dahinter; `ab=geht\|weg`, `anpfiff=1`, `punkte=` für einen Zwischenstand, `fehler=1`, `guete=hoch`; im Haus zeigt sie `runde.html` mit `lage=pflicht` |
+| `minispiele.html?spiel=socken` | die vierzehn Minispiele des Alien und die zehn mit den Waffen (`spiel=magnet`) mit Zeit und Fehlern, nur das Werkfeld ohne das Haus dahinter; `ab=geht\|weg`, `anpfiff=1`, `punkte=` für einen Zwischenstand, `fehler=1`, `guete=hoch`; im Haus zeigt sie `runde.html` mit `lage=pflicht`, die Waffen mit `lage=waffe&art=klappe&stand=liegt\|hand\|davor\|falsch\|spielt` |
 | `knacken.html` | die Knackspiele der Menschen, einzeln oder alle nebeneinander |
 | `spiel.html?bild=anleitung` | Anleitung, Übung, Warteraum und Ergebnis mit festem Inhalt; `bild=ergebnis&menschen=4&frei=2` für unentschieden, `zeit=1` für abgelaufene Zeit, `bild=warteraum&menschen=5` zu sechst, `bild=uebung&rolle=alien&schritt=4` für eine Aufgabe der Übung |
 | `mensch.html?bild=jagd` | die Menschen in jedem Zustand, `bild=springt_hinein` und so weiter einzeln, `nur=5` nur eine Figur; in `runde.html` spielt man sie mit `skin=5` |
@@ -1168,7 +1290,7 @@ der gleichnamigen `.ts` oder `.tsx`.
 In der Runde stehen auf dem Bild: oben **eine** kleine Pille (Uhr, Schlüssel, eigene Leben; Antippen öffnet das Menü), für Menschen daneben die
 kleine Karte und unter der Pille eine Zeile mit den Werkzeugen, die sie brauchen (jedes in der Farbe seines Ausgangs; blass: fehlt, hell: liegt da, ausgefüllt: dabei, mit Haken: steckt schon), darunter höchstens **ein** Hinweis (horcht das Alien, steht dort stattdessen „Stehen bleiben!“), am Rand die kleinen Pfeile zu den Ausgängen, und unter dem rechten Daumen für Menschen **ein einziger** Knopf, für das Alien vier: Greifen
 groß, Horchen, Schlag und Übersicht klein. Mit Tastatur oder Controller steht an jedem Knopf, was ihn drückt. Horchen und Schlag zeigen ihre Pause als Ring. Der Knopf der Menschen springt; ist etwas in Reichweite, tut er stattdessen genau das (Runter, Knacken, Sabotage, Dach, Zappeln, Ziehen …) und zeigt es mit Bild und Wort.
-Ist beim Alien etwas kaputt, zeigt ein rotes Zeichen dorthin; steht es davor, wird aus „Greifen“ ein grünes „Reparieren“. Ein Knackspiel legt sich als Karte darüber. Wer etwas Neues anzeigen will, ersetzt dafür etwas: Diese
+Ist beim Alien etwas kaputt, zeigt ein rotes Zeichen dorthin; steht es davor, wird aus „Greifen“ ein grünes „Reparieren“, mit der Waffe vor ihrem Ausgang „Zumachen“ in dessen Farbe. Ein Knackspiel legt sich als Karte darüber. Wer etwas Neues anzeigen will, ersetzt dafür etwas: Diese
 Grenze ist der Sinn der Anzeige. Alles gilt hochkant wie quer, auch die Minispiele.
 
 | | Handy | Tastatur und Maus | Controller |
@@ -1179,6 +1301,7 @@ Grenze ist der Sinn der Anzeige. Alles gilt hochkant wie quer, auch die Minispie
 | Mensch schleicht | Stick nur halb ziehen, der Knauf wird grün; mit Finger: nah an der Figur bleiben, der Ring wird grün | Umschalt halten | Stick halb, LT halten oder Stick drücken (rastet ein, bis man steht) |
 | Mensch springt oder tut etwas (hindurch, knacken, zappeln, aufstehen, ziehen, Sabotage) | der eine Knopf unten rechts | Leertaste oder linke Maustaste; E tut nur, was in Reichweite ist, und springt nie | A oder RT |
 | Mensch klettert | gegen Tischbein, Möbel oder Hecke laufen, dabei im Takt auf den Knopf; zurücklaufen heißt loslassen | ebenso | ebenso |
+| Mensch lässt Seil oder Hakenkanone los; der Churro tanzt | kleiner Knopf neben dem großen | Q | X |
 | Mensch schaut auf die Karte | die kleine Karte antippen | M | Y |
 | Knackspiel | auf der Karte tippen, ziehen oder halten; „Abbrechen“ darüber | Leertaste, Pfeile, Maus; Q bricht ab | A, linker Stick oder Steuerkreuz; B bricht ab |
 | Alien führt die Hand, mit **Finger** (voreingestellt) | Finger ziehen, die Hand liegt genau darunter und ist durchsichtig | Maus, oder WASD und Pfeile (Umschalt: langsam) | linker Stick (LT: langsam) |
@@ -1241,7 +1364,7 @@ er bekommt dieselben Befehle `laufen` und `hand`.
 - **Wandern** (`navigation.ts`): In Menüs und außerhalb der Runde springen Pfeile, Steuerkreuz und Stick zum nächsten Knopf in dieser Richtung. Ein Fenster markiert mit `data-pad-haupt`, wo der Rahmen anfängt, und mit
   `data-pad-zurueck`, was B oder Esc drückt.
 - **Zeiger in den Minispielen** (`Buehne.tsx`): Ein Spiel, das auf das Bild tippen lässt, gibt der Bühne `zeiger={{ ab, halte }}`. Damit führen Stick oder Pfeile einen Zeiger von Halt zu Halt (ohne `halte` fliegt er frei),
-  und das Spiel bekommt dieselben Aufrufe wie vom Finger. `minispiele.test.tsx` spielt alle vierzehn mit Controller und mit Tasten durch.
+  und das Spiel bekommt dieselben Aufrufe wie vom Finger. `minispiele.test.tsx` spielt alle vierzehn mit Controller und mit Tasten durch, `Waffe.test.tsx` die zehn Waffen.
 - **Kameratempo**: ein Regler im Menü für Maus und Blickstick, je Gerät gemerkt (`empfindlichkeit.ts`). Er steht nur beim Menschen da und nur, wenn gerade nicht mit dem Finger gespielt wird.
 
 **Zwei Arten zu steuern** (`jagd/eingabe/steuerung.ts`) gibt es nur am Touchscreen: Jede Rolle kann auch das, was die andere voreingestellt hat. Umgestellt wird im Menü an der Uhr, auch mitten in der Runde, oder unter der Anleitung;

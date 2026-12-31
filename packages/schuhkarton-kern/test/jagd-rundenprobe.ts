@@ -9,12 +9,12 @@
  * Andere Startwerte: FANGJAGD_AB=61 FANGJAGD_RUNDEN=20 (je Besetzung).
  */
 import assert from 'node:assert/strict';
-import { DURCHGAENGE, KAESTEN, drinnen, festmacher, flitzerKoerper, istFrei } from '../src/jagd/arena.js';
+import { DURCHGAENGE, KAESTEN, WAFFE_FUER, drinnen, festmacher, flitzerKoerper, imKarton, istFrei } from '../src/jagd/arena.js';
 import { menschSchritt, wirdGefuehrt } from '../src/jagd/bewegung.js';
 import type { Runde } from '../src/jagd/runde.js';
 import { istWeg } from '../src/jagd/sicht.js';
 import type { Aktion, DingStand, DurchgangArt, Ereignis, EreignisInhalt, Flaeche, Mensch, Menschenzahl, MenschId, Sicht } from '../src/jagd/typen.js';
-import { DT, DURCHGANG, FLITZER, GARTENWERTE, KARTONWERTE, MENSCH, RUNDE, zahlenFuer } from '../src/jagd/werte.js';
+import { DT, DURCHGANG, FLITZER, GARTENWERTE, KARTONWERTE, MENSCH, RUNDE, TERRARIUMWERTE, zahlenFuer } from '../src/jagd/werte.js';
 import { BOOTHOCH, bootflaechen, pegelBei } from '../src/jagd/wanne.js';
 import { zufallAus } from '../src/zufall.js';
 import { E, falschGestellt, fehlerhaft, runde } from './jagd-hilfe.js';
@@ -26,14 +26,19 @@ const EPS = 1e-6;
 
 // ---------------------------------------------------------------- Was nach jedem Takt gilt
 
-/** Nichts davon gehört zu dem, was im Haus geschieht; alles andere wäre ein Leck. */
-const DARF_WEG: ReadonlySet<EreignisInhalt['art']> = new Set(['panne', 'behoben', 'alienGeht', 'alienKommt', 'alienDa', 'spielZug', 'spielFertig', 'fehlstart', 'loch', 'abflug', 'ausbruch', 'entkommen', 'endspurt', 'verlaengerung', 'ende']);
+/** Nichts davon gehört zu dem, was im Haus geschieht; alles andere wäre ein Leck. Nur dass seine Kreatur unterwegs, müde oder gefangen ist, erfährt es auch beim Reparieren. */
+const DARF_WEG: ReadonlySet<EreignisInhalt['art']> = new Set(['panne', 'behoben', 'zumachen', 'ausgangZu', 'alienGeht', 'alienKommt', 'alienDa', 'spielZug', 'spielFertig', 'fehlstart', 'loch', 'abflug', 'ausbruch', 'entkommen', 'endspurt', 'verlaengerung', 'ende', 'kreaturLos', 'kreaturGefangen', 'kreaturMuede']);
 
 function pruefeAbwesend(s: Sicht, wo: string): void {
   assert.deepEqual([s.menschen, s.zusatz], [[], {}], `${wo}: Das Alien ist weg und sieht etwas`);
-  assert.ok(s.durchgaenge.every((d) => d.fortschritt === 0 && d.auf === 0 && (!DURCHGAENGE[d.nr]!.hinaus || d.zustand !== 'offen')), `${wo}: Ausgänge`);
+  // Den Ausgang, vor dem es mit der Waffe steht, hat es vor Augen.
+  const vorSich = (d: Sicht['durchgaenge'][number]): boolean => s.alien.waffe !== null && WAFFE_FUER[DURCHGAENGE[d.nr]!.art] === s.alien.waffe.art;
+  assert.ok(s.durchgaenge.every((d) => vorSich(d) || (d.fortschritt === 0 && d.auf === 0 && (!DURCHGAENGE[d.nr]!.hinaus || d.zustand !== 'offen'))), `${wo}: Ausgänge`);
   assert.ok(s.kaesten.every((k) => k.fortschritt === 0 && k.auf === 0 && k.zustand !== 'offen') && s.spuren.every((p) => p === null), `${wo}: Kästchen und Spuren`);
-  const { traegt, anlauf, haelt, flitzer, schlag } = s.alien;
+  const { traegt, anlauf, haelt, flitzer, schlag, waffe, pflicht } = s.alien;
+  // Nur die Waffe behält es in der Hand, und die auch nur, wenn es damit zumacht.
+  assert.ok(waffe === null || waffe.art === pflicht?.spiel, `${wo}: Waffe`);
+  assert.deepEqual(s.waffen, [], `${wo}: Waffen`);
   assert.deepEqual([traegt, anlauf, haelt, flitzer, schlag, s.flitzer], [null, null, null, null, null, null], `${wo}: Hand`);
   for (const e of s.ereignisse) assert.ok(DARF_WEG.has(e.art), `${wo}: erfährt ${e.art}`);
   // Wer ausbricht, das erfährt es auch dort, aber nicht länger.
@@ -41,14 +46,15 @@ function pruefeAbwesend(s: Sicht, wo: string): void {
 }
 
 function pruefeZahlen(r: Runde, wo: string): void {
-  const { aliens, menschen, durchgaenge, kaesten, schluessel, dinge } = r.welt;
+  const { aliens, menschen, durchgaenge, kaesten, schluessel, dinge, waffen } = r.welt;
   const anteil = (n: number, was: string): void => assert.ok(n >= 0 && n <= 1 + EPS, `${wo}: ${was} ist ${n}`);
   for (const f of menschen) {
     anteil(f.zappeln, 'Zappeln');
     assert.ok(Number.isInteger(f.faenge) && f.faenge >= 0 && f.faenge <= KARTONWERTE.leben, `${wo}: ${f.faenge} Fänge`);
   }
-  // Aus dem Schuhkarton führt immer genau ein Weg, offen oder noch zu: Niemand sitzt je ohne Ausweg fest.
-  assert.equal(durchgaenge.filter((d) => DURCHGAENGE[d.nr]!.karton && DURCHGAENGE[d.nr]!.art !== 'leiter' && d.zustand !== 'zu').length, 1, `${wo}: Schuhkarton`);
+  // Aus dem Schuhkarton führt neben der Leiter nie mehr als ein Weg, und sobald ein Gefangener darin sitzt, immer genau einer. Nur zwischen dem Startloch und dem ersten Fang ist keiner offen.
+  const wege = durchgaenge.filter((d) => DURCHGAENGE[d.nr]!.karton && d.zustand !== 'zu').map((d) => DURCHGAENGE[d.nr]!.art), ohneLeiter = wege.filter((art) => art !== 'leiter').length;
+  assert.ok(wege.includes('leiter') && ohneLeiter <= 1 && (ohneLeiter === 1 || !menschen.some((f) => f.ort === 'haus' && !f.gang && imKarton(f))), `${wo}: Schuhkarton ${wege.join(' ')}`);
   for (const [art, staende] of [['ausgang', durchgaenge], ['kasten', kaesten]] as const) for (const d of staende) {
     anteil(d.fortschritt, `${art} ${d.nr}`);
     assert.ok(d.auf <= d.riegel, `${wo}: ${art} ${d.nr} hat ${d.auf} von ${d.riegel} Riegeln auf`);
@@ -56,6 +62,11 @@ function pruefeZahlen(r: Runde, wo: string): void {
     for (const f of menschen) assert.equal(d.knackt.includes(f.id) && !wirdGefuehrt(f) && f.liegt <= 0, f.tutAn?.art === art && f.tutAn.nr === d.nr, `${wo}: Mensch ${f.id} an ${art} ${d.nr}`);
     if (d.zustand !== 'verriegelt' && d.zustand !== 'zu') assert.equal(d.knackt.length, 0);
   }
+  const { terrarium: t, kreatur: c } = r.welt;
+  anteil(t.fortschritt, 'Terrarium');
+  assert.ok(t.knackt.length <= 1 && t.male <= TERRARIUMWERTE.jeRunde && (t.auf < t.riegel || c.lage !== 'drin'), `${wo}: Terrarium`);
+  for (const f of menschen) assert.equal(t.knackt.includes(f.id) && !wirdGefuehrt(f) && f.liegt <= 0, f.tutAn?.art === 'terrarium', `${wo}: Mensch ${f.id} am Terrarium`);
+  assert.equal(aliens.filter((a) => a.kreatur).length, c.lage === 'hand' ? 1 : 0, `${wo}: Kreatur ${c.lage}`);
   // Der gegrabene und der Käfig mit der Hakenkanone sind in jeder Runde da und zählen nicht zu denen, die gewürfelt werden.
   assert.equal(durchgaenge.filter((d) => DURCHGAENGE[d.nr]!.hinaus && d.zustand !== 'zu').length, DURCHGANG.offenHaus + 2);
   // Jeder Schlüssel stammt aus genau einem Kästchen, und ohne alle ist kein Riegel an einem Ausgang auf.
@@ -66,6 +77,11 @@ function pruefeZahlen(r: Runde, wo: string): void {
   // In einer Hand ist immer nur eins, ein Mensch oder ein Ding, und in zwei Händen nie dasselbe.
   assert.ok(aliens.every((a) => !(a.haelt && a.traegt)), `${wo}: Hand`);
   assert.deepEqual(dinge.filter((d) => d.lage === 'gehoben').map((d) => d.nr), aliens.flatMap((a) => (a.haelt ? [a.haelt.nr] : [])).sort((a, b) => a - b), `${wo}: gehoben`);
+  // Je Ausgang höchstens eine Waffe, und nur, solange er offen ist; jede liegt oder ist in genau einer Hand, und dort ist sonst nichts.
+  for (const w of waffen) assert.ok(durchgaenge[w.durchgang]!.zustand === 'offen' && WAFFE_FUER[DURCHGAENGE[w.durchgang]!.art] === w.art, `${wo}: ${w.art} ohne offenen Ausgang`);
+  assert.equal(new Set(waffen.map((w) => w.durchgang)).size, waffen.length, `${wo}: zwei Waffen für einen Ausgang`);
+  assert.deepEqual(waffen.filter((w) => w.lage === 'hand').map((w) => w.art).sort(), aliens.flatMap((a) => (a.waffe ? [a.waffe.art] : [])).sort(), `${wo}: Waffe in der Hand`);
+  assert.ok(aliens.every((a) => !a.waffe || (!a.traegt && !a.haelt && !a.flitzer)), `${wo}: Hand mit Waffe`);
   const getragen = aliens.flatMap((a) => (a.traegt ? [a.traegt.id] : []));
   assert.equal(new Set(getragen).size, getragen.length, `${wo}: zwei Hände, ein Mensch`);
   // Ein Ding ist nur einmal kaputt, und daran sitzt höchstens eines.
@@ -97,13 +113,15 @@ const kommtWeg = (f: Mensch, fest: readonly Flaeche[], dinge: readonly DingStand
   return false;
 });
 
-/** `fiel`: wie schnell jeder vor diesem Takt stieg oder fiel. */
-function pruefeMenschen(r: Runde, fiel: Map<MenschId, number>, vorher: readonly Flaeche[], fest: readonly Flaeche[], wo: string): void {
+/** `fiel`: wie schnell jeder vor diesem Takt stieg oder fiel. `gefuehrt`: wer im Takt davor nicht selbst lief. */
+function pruefeMenschen(r: Runde, fiel: Map<MenschId, number>, gefuehrt: Set<MenschId>, vorher: readonly Flaeche[], fest: readonly Flaeche[], wo: string): void {
   for (const f of r.welt.menschen) {
     const zuletzt = fiel.get(f.id) ?? 0;
     fiel.set(f.id, f.vy);
     if (f.ort !== 'haus') continue;
-    if (wirdGefuehrt(f)) continue;
+    if (wirdGefuehrt(f)) { gefuehrt.add(f.id); continue; }
+    // Trifft die Faust ihn mitten im Streich, liegt er, wo der Weg dorthin ihn gerade hatte, vielleicht dicht am Domino. Daneben schiebt ihn erst der nächste Takt.
+    if (gefuehrt.delete(f.id) && f.liegt > 0) continue;
     // Hinaus in den Garten und hinunter in die Tunnel geht es nur durch einen Durchgang, in eine Wand oder in die Erde nie.
     // Trifft die Faust jemanden mitten im Fall, fliegt er schon wieder hoch; bewegt hat er sich in diesem Takt aber noch fallend, dicht an einer Kante vorbei.
     const fehler = fehlerhaft(f.vy > 0 && zuletzt < 0 && !f.amBoden ? { ...f, vy: zuletzt } : f, [], vorher);
@@ -120,24 +138,24 @@ export function spiele([menschen, aliens]: readonly [Menschenzahl, number], star
   const r = runde(menschen, startwert, true, aliens), { welt } = r, wild = bots ? null : wilde(r, startwert);
   const ereignisse = r as unknown as { gemerkt: { ereignis: Ereignis }[] };
   const b: Befund = { menschen, aliens, startwert, sieger: '', grund: '', dauer: 0, fluchten: [], weg: 0, zahl: new Map() };
-  const zuletzt = new Map<MenschId, DurchgangArt>(), fiel = new Map<MenschId, number>(), festFuer = festmacher();
+  const zuletzt = new Map<MenschId, DurchgangArt>(), fiel = new Map<MenschId, number>(), gefuehrt = new Set<MenschId>(), festFuer = festmacher();
   let nr = 0, bisher = 0, haus: readonly Flaeche[] | null = null;
   while (!r.vorbei) {
     // Wer gerade durch einen Ausgang klettert oder im Garten ist, während die Zeit abläuft, hat noch das Nachspiel.
     assert.ok(welt.takt < (RUNDE.dauer + RUNDE.verlaengerung + GARTENWERTE.nachspiel + 1) / DT, `${menschen} gegen ${aliens}, Startwert ${startwert}: Die Runde endet nicht`);
     wild?.();
     // Damit hat die Bewegung in diesem Takt gerechnet. Stellt die Hand danach jemandem ein Tischbein in den Weg, schiebt ihn erst der nächste Takt daneben.
-    const steht = festFuer(welt), pegel = pegelBei(welt.wanne.ueber);
+    const steht = festFuer(welt), pegel = pegelBei(welt.wanne.ueber), um = welt.zeit;
     r.schritt();
-    // Die Boote in der Wanne treiben mit der Uhr. Ob schon jemand daraufstand, hängt daran, wer zuerst dran war: Darum zählt jedes leer und voll.
-    const boote = bootflaechen(pegel, welt.zeit, []), vorher = [...steht, ...boote, ...boote.map((b) => ({ ...b, y: b.y - BOOTHOCH.sinkt }))];
+    // Die Boote in der Wanne treiben mit der Uhr, und die Bewegung sah sie noch, wo sie vor diesem Takt lagen: Wer still im Wasser liegt, den schiebt das Boot erst im nächsten beiseite. Ob schon jemand daraufstand, hängt daran, wer zuerst dran war: Darum zählt jedes leer und voll.
+    const boote = bootflaechen(pegel, um, []), vorher = [...steht, ...boote, ...boote.map((b) => ({ ...b, y: b.y - BOOTHOCH.sinkt }))];
     const wo = `${menschen} gegen ${aliens}, Startwert ${startwert}${bots ? '' : ' (wild)'}, Takt ${welt.takt}`;
     pruefeZahlen(r, wo);
     const fest = festFuer(welt);
     // Nur wenn sich etwas bewegt hat; Büsche ändern an `fest` nichts, darum auch jede Sekunde einmal.
     if (fest !== haus || welt.takt % 20 === 0) assert.equal(falschGestellt(welt.dinge), null, wo);
     haus = fest;
-    pruefeMenschen(r, fiel, vorher, fest, wo);
+    pruefeMenschen(r, fiel, gefuehrt, vorher, fest, wo);
     pruefeFlitzer(r, fest, wo);
     for (const alien of welt.aliens) if (istWeg({ alien }) && !r.vorbei) { pruefeAbwesend(r.sichtFuer(alien.sitz, bisher), wo); b.weg++; }
     bisher = r.letztesEreignis;

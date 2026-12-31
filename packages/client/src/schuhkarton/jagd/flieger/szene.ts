@@ -1,11 +1,11 @@
 /**
  * Was am Weg durch die Luft im Bild geschieht und nicht am Haus hängt: der Haken auf seinem Flug, das Fadenkreuz, das fliegende Papierflugzeug, das Knäuel nach einem Absturz,
- * sein Schatten, Wind, und die Augenblicke, in denen das Raumschiff zündet, ins Rolltor kracht und wieder aufschlägt. Die Szene (szene.ts) reicht nur Ereignisse und jedes Bild herein.
+ * sein Schatten, Wind, und die Augenblicke, in denen das Raumschiff zündet, ins Rolltor kracht und wieder aufschlägt, oder in denen der Kaugummi im Loch platzt. Die Szene (szene.ts) reicht nur Ereignisse und jedes Bild herein.
  */
 import { DoubleSide, Group, InstancedMesh, BoxGeometry, Matrix4, Mesh, MeshBasicMaterial, Quaternion, RingGeometry, PlaneGeometry, Shape, ShapeGeometry, Vector2, Vector3, type Object3D } from 'three';
 
 import { RAUMSCHIFF } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { DECKENRING, LOCH } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
+import { LOCH, zielstelle } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
 import type { EreignisSicht, MenschId, Punkt, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { FEHLSTART, KANONE } from '@brauweg/schuhkarton-kern/jagd/werte';
 
@@ -32,6 +32,7 @@ export interface Luftbuehne {
   sanft: boolean;
 }
 type Haken = Extract<EreignisSicht, { art: 'haken' }>;
+const ROSA = ['#ff8fbe', '#ffc4dd', '#e0609a'];
 const LAMELLE = ['#6f8fc4', '#86a4d4', '#e9bb3c', '#8b95a1', FARBE.weiss], PAPIER = ['#faf5e8', '#f1ead8', FARBE.weiss];
 /**
  * Nach einem Fehlschuss fällt der Haken so lange herunter; so lange liegt ein Knäuel da. Ein Treffer hält noch kurz im Ring, bis dort der Haken mit dem Kletterseil sitzt:
@@ -90,17 +91,17 @@ export class Fliegerszene {
     this.neu();
   }
 
-  ereignis(e: EreignisSicht): void { if (e.art === 'haken' || e.art === 'absturz' || e.art === 'gelandet') this.wartet.push(e); if (e.art === 'seilkrach') this.b.haus.seilruck(); }
+  ereignis(e: EreignisSicht): void { if (e.art === 'haken' || e.art === 'absturz' || e.art === 'gelandet' || e.art === 'geplatzt') this.wartet.push(e); if (e.art === 'seilkrach') this.b.haus.seilruck(); }
   neu(): void { this.wartet = []; this.schuss = this.liegt = this.schiff = null; this.stelleTeile(0); this.kreuz.visible = this.wind.visible = this.schatten.visible = false; }
 
   stelle(b: Ablaufbild, zeit: number, dt: number): void {
     if (b.frisch) this.neu();
     const { haus } = this.b, stand = b.bis.flieger, weg = b.eigen && !b.eigen.gefuehrt ? b.eigen.figur.luftweg : null, ich = b.neu.ich.mensch;
-    haus.flieger(stand, zeit, weg?.art === 'zielt' ? { x: weg.x, z: weg.z } : null);
+    haus.flieger(stand, zeit, weg?.art === 'zielt' ? weg : null);
     // Was man selbst tut, sieht man sofort, alles andere zu seiner Zeit.
     const reif = this.wartet.filter((e) => ('mensch' in e && e.mensch === ich) || e.um <= zeit);
     if (reif.length) this.wartet = this.wartet.filter((e) => !reif.includes(e));
-    for (const e of reif) if (e.art === 'haken') this.schiesse(e); else if (e.art === 'absturz') this.zerknuelle(e); else this.b.wirkung.staub(insBild(e as EreignisSicht & Punkt3), 0.4, 0.6);
+    for (const e of reif) if (e.art === 'haken') this.schiesse(e); else if (e.art === 'absturz') this.zerknuelle(e); else if (e.art === 'geplatzt') this.zerplatze(e); else this.b.wirkung.staub(insBild(e as EreignisSicht & Punkt3), 0.4, 0.6);
     this.schiffsmarken(stand.start === null ? null : zeit - stand.start, b.frisch);
 
     // Mehr als eines ist nie in der Luft: Das nächste hängt erst, wenn dieses längst unten ist.
@@ -120,20 +121,30 @@ export class Fliegerszene {
     this.schatten.rotation.y = Math.atan2(hin.x, hin.z);
   }
 
-  private zeigeKreuz(weg: { art: string; x?: number; z?: number; laedt?: number } | null): void {
+  private zeigeKreuz(weg: { art: string; x?: number; z?: number; laedt?: number; gummi?: boolean } | null): void {
     this.kreuz.visible = weg?.art === 'zielt';
     if (weg?.art !== 'zielt') return;
-    const { x = 0, z = 0, laedt = 0 } = weg, trifft = Math.hypot(x, z) <= KANONE.trifft, o = insBild(DECKENRING);
-    this.kreuz.position.set(o.x + x, o.y - 0.35, o.z + z);
-    this.kreuz.scale.setScalar(laedt > 0 ? 0.6 + 0.4 * (1 - laedt / KANONE.laedt) : 1);
+    const { x = 0, z = 0, laedt = 0, gummi = false } = weg, trifft = Math.hypot(x, z) <= KANONE.trifft, o = insBild(zielstelle({ x, z }, gummi));
+    // An der Decke liegt es unter dem Ring, am Rolltor steht es davor.
+    this.kreuz.position.set(o.x, o.y - (gummi ? 0 : 0.35), o.z);
+    this.kreuz.rotation.set(gummi ? 0 : Math.PI / 2, gummi ? -Math.PI / 2 : 0, 0);
+    this.kreuz.scale.setScalar((laedt > 0 ? 0.6 + 0.4 * (1 - laedt / KANONE.laedt) : 1) * (gummi ? KANONE.gummi : 1));
     this.kreuzstoff.color.set(laedt > 0 ? '#8b95a1' : trifft ? '#ffd23f' : FARBE.weiss);
   }
 
   private schiesse(e: Haken): void {
     const { haus, wirkung } = this.b, von = new Vector3().setFromMatrixPosition(haus.hakenschuss()), nach = insBild(e);
-    this.schuss = { von, nach: new Vector3(nach.x, nach.y - (e.trifft ? 0.34 : 0), nach.z), trifft: e.trifft, seit: 0 };
+    this.schuss = { von, nach: new Vector3(nach.x, nach.y - (e.trifft && !e.gummi ? 0.34 : 0), nach.z), trifft: e.trifft, seit: 0 };
     wirkung.staub({ x: von.x, y: von.y, z: von.z }, 0.35, 0.5);
     this.b.bebe(insBild(e), { kraft: 0.45, nah: 4, weit: 16 }, 0.2);
+  }
+  /** Rosa Fetzen nach beiden Seiten. */
+  private zerplatze(e: EreignisSicht & Punkt3): void {
+    const { wirkung, bebe } = this.b, drinnen = insBild({ x: e.x - 0.6, y: e.y, z: e.z });
+    wirkung.spritzt(drinnen, { zahl: 30, farben: ROSA, wucht: 0.9, gross: 0.5 });
+    wirkung.spritzt({ x: e.x + 1.2, y: e.y, z: e.z }, { zahl: 14, farben: ROSA, wucht: 0.7, gross: 0.45 });
+    wirkung.staub(drinnen, 0.6, 1);
+    bebe(drinnen, { kraft: 0.5, nah: 6, weit: 30 }, 0.25);
   }
   private zerknuelle(e: Extract<EreignisSicht, { art: 'absturz' }>): void {
     const o = insBild(e);

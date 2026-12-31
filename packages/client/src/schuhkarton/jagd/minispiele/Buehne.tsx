@@ -81,6 +81,11 @@ export interface Finger {
   schwebt?(o: Ort): void;
   /** Wo nur getippt wird, zählt jeder Finger: Quer spielt man mit beiden Daumen. */
   jeder?: boolean;
+  /**
+   * Ein Strahl: Liegt der Finger schon auf, wenn es losgeht, brennt er gleich. Das gilt für den, der noch im Anflug drückt, und für den, den das Gerät schon für fertig hielt
+   * und der Server nicht: Niemand soll dafür neu ansetzen müssen.
+   */
+  weiter?: boolean;
 }
 
 /** Rechnet Bildschirm in Bühne um. Beides kommt vom Browser in derselben Einheit, der PC-Zoom kürzt sich deshalb heraus. */
@@ -170,14 +175,18 @@ const GLAS = 1000;
 export function Buehne({ finger, zeiger, children }: { finger: Finger; zeiger?: Zeigerart; children?: ReactNode }): ReactNode {
   const { offen, beginnt, blick, seiten } = useWerkstatt();
   const bild = useRef<HTMLDivElement>(null), einer = useRef<number | null>(null), letzter = useRef<Ort>({ x: 0, y: 0 });
+  /** Was wirklich aufliegt, auch wenn es gerade nicht zählt; gemerkt nur, wo es zählt (`weiter`). */
+  const liegt = useRef<{ id: number; maus: boolean } | null>(null);
   const ort = (e: PointerEvent): Ort => { const r = bild.current!.getBoundingClientRect(); return (letzter.current = blick.aufFeld((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height)); };
   // Endet das Spiel unter dem Finger, gilt er als gehoben; sonst hinge der Kessel weiter schief.
-  const hoch = useRef(finger.hoch);
-  hoch.current = finger.hoch;
+  const jetziger = useRef(finger);
+  jetziger.current = finger;
   useEffect(() => {
-    if (!offen && einer.current !== null) { einer.current = null; hoch.current?.(letzter.current); }
+    if (!offen && einer.current !== null) { einer.current = null; jetziger.current.hoch?.(letzter.current); }
+    if (offen && einer.current === null && liegt.current && jetziger.current.weiter) { einer.current = liegt.current.id; beginnt(); jetziger.current.runter?.(letzter.current, liegt.current.maus); }
   }, [offen]);
   const endet = (e: PointerEvent): void => {
+    if (liegt.current?.id === e.pointerId) liegt.current = null;
     if (einer.current !== e.pointerId) return;
     einer.current = null;
     finger.hoch?.(ort(e));
@@ -188,16 +197,20 @@ export function Buehne({ finger, zeiger, children }: { finger: Finger; zeiger?: 
       className="skm-finger"
       onPointerDown={(e) => {
         // Nur ein Finger zählt, der zweite Handballen nicht.
-        if (!offen || e.button > 0) return;
+        if (e.button > 0) return;
+        const fange = (): void => { try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch { /* Der Finger ist schon wieder weg. */ } };
+        if (finger.weiter && einer.current === null) liegt.current = { id: e.pointerId, maus: e.pointerType === 'mouse' };
+        if (!offen) { if (finger.weiter) { fange(); ort(e); } return; }
         if (einer.current !== null) { if (finger.jeder) finger.runter?.(ort(e), false); return; }
         einer.current = e.pointerId;
-        try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch { /* Der Finger ist schon wieder weg. */ }
+        fange();
         beginnt();
         finger.runter?.(ort(e), e.pointerType === 'mouse');
       }}
       onPointerMove={(e) => {
         if (einer.current === e.pointerId) finger.zieht?.(ort(e), e.pointerType === 'mouse');
         else if (offen && finger.schwebt && einer.current === null && e.pointerType === 'mouse') { beginnt(); finger.schwebt(ort(e)); }
+        else if (!offen && liegt.current?.id === e.pointerId) ort(e);
       }}
       onPointerUp={endet}
       onPointerCancel={endet}

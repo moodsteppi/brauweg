@@ -29,11 +29,11 @@ const stellen = (teile: readonly Object3D[], ...da: [] | [() => boolean]): strin
 /** Im Tunnel, im Rohr und am Wagen kommt die Kamera überall hin. */
 const ueberall = (): boolean => true;
 
-/** Haus und Sachen darin, wie sie nach drei Sekunden stehen. */
+/** Haus und Sachen darin, wie sie nach drei Sekunden stehen. Verriegelte Ausgänge hat das Alien geflickt: Dann klebt noch etwas mehr daran (waffenspur.ts). */
 function runde(rolle: 'mensch' | 'alien', guete: 'hoch' | 'niedrig', zustand: DurchgangZustand, kaputt = false): string[] {
   const h = baueHaus({ guete }), d = baueDinge({ guete });
   h.ansicht(rolle);
-  h.durchgaenge(DURCHGAENGE.map(({ nr, hinaus }) => ({ nr, zustand, riegel: 3, auf: 0, fortschritt: 0, farbe: hinaus && zustand !== 'zu' ? 0 : null, drin: false })));
+  h.durchgaenge(DURCHGAENGE.map(({ nr, hinaus }) => ({ nr, zustand, riegel: 3, auf: 0, fortschritt: 0, farbe: hinaus && zustand !== 'zu' ? 0 : null, drin: false, ...(hinaus && zustand === 'verriegelt' && { geflickt: true as const }) })));
   for (let i = 0; i < 90; i++) h.aktualisieren(1 / 30);
   d.stelle({ dinge: DINGE.map(({ nr, x, z }) => ({ nr, x, z, lage: kaputt ? 'kaputt' : 'steht', seit: 0, von: { x, z } })), zeit: 10, hand: () => null, gemeint: [], werkzeuge: [] });
   const l = stellen([h.gruppe, d.gruppe]);
@@ -57,11 +57,11 @@ describe('Nichts liegt in einer Ebene mit etwas anderem', () => {
     expect(probe(mitSchein(-0.012)), 'zwölf Millimeter darunter').toEqual([]);
     expect(probe(mitSchein(0.004)), 'darüber').toEqual([]);
   });
-  it.each([['mensch', 'niedrig', 'zu'], ['mensch', 'hoch', 'offen'], ['alien', 'niedrig', 'offen'], ['mensch', 'niedrig', 'zu', true]] as const)('im Haus und im Garten: %s, Güte %s, Ausgänge %s', (rolle, guete, zustand, kaputt?: boolean) => {
+  it.each([['mensch', 'niedrig', 'zu'], ['mensch', 'hoch', 'offen'], ['alien', 'niedrig', 'offen'], ['mensch', 'hoch', 'verriegelt'], ['mensch', 'niedrig', 'zu', true]] as const)('im Haus und im Garten: %s, Güte %s, Ausgänge %s', (rolle, guete, zustand, kaputt?: boolean) => {
     expect(runde(rolle, guete, zustand, kaputt)).toEqual([]);
   }, 240_000);
-  it.each(['mensch', 'alien'] as const)('nach dem Fehlstart: %s. Das Loch ist im Rolltor, das Raumschiff liegt schief, das Seil hängt', (rolle) => {
-    const h = baueHaus({ guete: 'hoch' }), stand = { seil: 1, flugzeug: 0, fehlstarts: 2, start: 5, loch: 5 + FEHLSTART.kracht, bretter: BRETTER.map(() => ({ knarrt: null, kippt: null })) };
+  it.each([['mensch', 'offen'], ['alien', 'verstopft']] as const)('nach dem Fehlstart: %s. Das Loch im Rolltor ist %s, das Raumschiff liegt schief, das Seil hängt', (rolle, wie) => {
+    const h = baueHaus({ guete: 'hoch' }), stand = { seil: 1, flugzeug: 0, fehlstarts: 2, start: 5, loch: 5 + FEHLSTART.kracht, gummi: wie === 'verstopft' ? 30 : null, bretter: BRETTER.map(() => ({ knarrt: null, kippt: null })) };
     h.ansicht(rolle);
     for (let i = 0; i < 90; i++) { h.flieger(stand, 40 + i / 30, null); h.aktualisieren(1 / 30); }
     expect(stellen([h.gruppe])).toEqual([]);
@@ -114,14 +114,15 @@ describe('Nichts liegt in einer Ebene mit etwas anderem', () => {
     expect(stellen([f.gruppe], ueberall)).toEqual([]);
     m.entsorgen(); f.entsorgen();
   }, 240_000);
-  it('in der Tropfstadt unter der Wanne', () => {
+  // Jeder Wurf stellt andere Häuser und Läden nebeneinander.
+  it.each([7, 4, 6, 23])('in der Tropfstadt unter der Wanne, Wurf %s', (wurf) => {
     const m = baueStadt({ guete: 'hoch' });
-    m.bereite(7, true);
-    // Ein Blick über den Markt, damit Boote, Räder und Aufzug dort stehen, wo sie hingehören.
-    const kamera = new PerspectiveCamera(100, 2, 0.1, 200), mitte = insBild(stadtOrt(0, 1, 2)), von = insBild(stadtOrt(-8, 6, 9));
+    m.bereite(wurf, true);
+    // Ein Blick über die ganze Stadt, damit Boot und Räder dort stehen, wo sie hingehören.
+    const kamera = new PerspectiveCamera(100, 2, 0.1, 200), mitte = insBild(stadtOrt(4, 0.5, 2.6)), von = insBild(stadtOrt(-2.2, 4.4, 5.6));
     kamera.position.set(von.x, von.y, von.z); kamera.lookAt(mitte.x, mitte.y, mitte.z); kamera.updateMatrixWorld(true);
     m.gruppe.updateMatrixWorld(true);
-    m.stelle({ zeit: 3, lage: { wurf: 7, druck: 0.4, fund: { art: 'murmel', ort: 4, mensch: null, fertig: false }, unruhe: {} }, da: 1, figur: mitte, kamera, menschen: [{ id: 0, ort: mitte, tempo: 0, faehrt: false }] }, 0.05);
+    m.stelle({ zeit: 3, lage: { wurf, druck: 0.4, fund: { art: 'murmel', ort: 4, mensch: null, fertig: false }, unruhe: {} }, frontWeg: 0, figur: mitte, kamera, menschen: [{ id: 0, ort: mitte, tempo: 0 }] }, 0.05);
     const l = leereListe();
     // Die Käfer stellt erst der Shader an ihren Platz, hier säßen sie alle aufeinander.
     sammle(l, m.gruppe, 'stadt', (o) => !(o instanceof Mesh && o.geometry instanceof InstancedBufferGeometry));

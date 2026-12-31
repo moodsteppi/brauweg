@@ -8,7 +8,7 @@ import { tiefe } from './ebene';
 import type { Kameralage } from './kamera';
 import { AUTO, DOMINO, FERNSEHER, HEIZREGLER, LASER, MOTOR, WASSERHAHN, zeiten } from './modelle/sabotage/ablauf';
 import { GLAESER, GLASPLATZ, GLASZEITEN } from './modelle/glaslage';
-import { FILM, filmlage, GLASFILM, Sabotagefilm, STARTENDE, STARTFILM } from './sabotagefilm';
+import { FILM, filmlage, GLASFILM, KREATURENDE, KREATURFILM, Sabotagefilm, STARTENDE, STARTFILM } from './sabotagefilm';
 
 const NAMEN: Record<number, string> = { [AUTO]: 'Auto', [DOMINO]: 'Dominosteine', [LASER]: 'Laser', [FERNSEHER]: 'Fernseher', [MOTOR]: 'Motor', [WASSERHAHN]: 'Wasserhahn', [HEIZREGLER]: 'Heizung', [STARTFILM]: 'Fehlstart' };
 const SPIEL: Kameralage = { ort: { x: 30, y: 3, z: 20 }, gier: 0.4, neigung: 0.3, oeffnung: 55 };
@@ -45,6 +45,23 @@ describe.each([AUTO, DOMINO, LASER, FERNSEHER, MOTOR, WASSERHAHN, HEIZREGLER, ST
     }
   });
   it('auf einem hochkant gehaltenen Handy sieht sie weiter', () => { expect(filmlage(nr, 1, 0.5).oeffnung).toBeGreaterThan(filmlage(nr, 1, 1.8).oeffnung + 8); });
+});
+
+describe('Der Film zur Kreatur', () => {
+  /** Mit ihr geht es durch die dünne Scheibe über der Klappe hinaus; das ist durchsichtig und kein Hindernis. */
+  const GLAS = /^bio-(nord|sued|west|ost).*$/;
+  it('Die Kamera steckt nirgends und springt nur dort, wo ein Schnitt ist', () => {
+    for (const seiten of [0.5, 1.8]) for (const ruhig of [false, true]) {
+      let alt = filmlage(KREATURFILM, 0, seiten, ruhig), schnitte = 0;
+      for (let t = 0; t < KREATURENDE; t += 1 / 60) {
+        const l = filmlage(KREATURFILM, t, seiten, ruhig);
+        expect(steckt(l.ort)?.replace(GLAS, '') || null, `bei ${t.toFixed(2)}, ${seiten}`).toBeNull();
+        if (Math.hypot(l.ort.x - alt.ort.x, l.ort.y - alt.ort.y, l.ort.z - alt.ort.z) > 1.4) schnitte++;
+        alt = l;
+      }
+      expect(schnitte).toBeLessThanOrEqual(ruhig ? 2 : 0);
+    }
+  });
 });
 
 describe('Der Film zum Einmachglas', () => {

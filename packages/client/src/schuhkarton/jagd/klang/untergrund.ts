@@ -5,9 +5,10 @@
 import {
   aufFleck, DINGE, drinnen, flaecheUnter, HOCHPLATTEN, imKarton, LACHEN, MOEBEL, raumBei, SCHNEE, STATIONEN, untenDrin, type Hochplatte, type MoebelArt,
 } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { GLASHAUS, inHoehle, TUEMPEL } from '@brauweg/schuhkarton-kern/jagd/biosphaere';
 import { GRIFFIG, HINDERNISSE, imWasser, type HindernisArt } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { imRohr } from '@brauweg/schuhkarton-kern/jagd/rohre';
-import { imKanal, imStadt, STADTFEST } from '@brauweg/schuhkarton-kern/jagd/stadt';
+import { BAUPLAETZE, imKanal, imStadt, STADTFEST } from '@brauweg/schuhkarton-kern/jagd/stadt';
 import { aufTeppich, BADTEILE, imBecken, type BadteilArt } from '@brauweg/schuhkarton-kern/jagd/badmoebel';
 import { inPfuetze } from '@brauweg/schuhkarton-kern/jagd/wanne';
 import type { DingArt, Flaeche, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
@@ -58,10 +59,11 @@ export function untergrundBei(o: Punkt3, { fest, nass, ueber = 0 }: Boden): Unte
   return f && f.y > 0.05 && f.y > o.y - NAH ? aufFlaeche(f.id) : amBoden(o, nass);
 }
 
-/** In Tropfstadt läuft man auf Fliesenscherben und auf Eisstielen, und die Brücke ist eine Nagelfeile. */
+const HUETTEN: ReadonlySet<string> = new Set(BAUPLAETZE.filter((p) => p.viertel === 'arm').map((p) => p.id));
+/** In Tropfstadt läuft man auf Fliesenscherben, auf Eisstielen und Filmdosen, die Brücke ist eine Nagelfeile, und die Hütten unter dem Bauch sind aus Pappe. */
 function stadtgrund(o: Punkt3): Untergrund {
   const id = flaecheUnter(o.x, o.z, o.y + NAH, STADTFEST)?.id ?? '';
-  return id === 'feile' ? 'blech' : id.endsWith('-tuch') ? 'stoff' : /^(torplatz|galerie|terrasse|absatz|steg)/.test(id) ? 'holz' : 'stein';
+  return id === 'feile' || id.startsWith('tonne-') ? 'blech' : HUETTEN.has(id) ? 'pappe' : /^(tor|steg|gassenbrett|tonnenbrett|steinstufe)/.test(id) ? 'holz' : 'stein';
 }
 
 function aufFlaeche(id: string): Untergrund {
@@ -77,6 +79,8 @@ function aufFlaeche(id: string): Untergrund {
     case 'raumschiff': return 'blech';
     case 'bad': return BADGRUND[BADTEILE[i]!.art] ?? 'stein';
     case 'auslass': return 'stein';
+    // Im großen Terrarium: der Bonsai und das Totholz, der Ameisenhügel, sonst Fels.
+    case 'bio': return nr === 'stamm' || nr === 'totholz' ? 'holz' : nr === 'huegel' ? 'erde' : 'stein';
     default: return MOEBELGRUND[art as Hochplatte['art']] ?? 'holz';
   }
 }
@@ -84,6 +88,7 @@ function aufFlaeche(id: string): Untergrund {
 function amBoden(o: Punkt3, nass: boolean): Untergrund {
   if (!drinnen(o)) return imWasser(o.x, o.z) ? 'wasser' : 'gras';
   if (imKarton(o)) return 'pappe';
+  if (o.x > GLASHAUS.x0 && o.x < GLASHAUS.x1 && o.z > GLASHAUS.z0 && o.z < GLASHAUS.z1) return Math.hypot((o.x - TUEMPEL.x) / TUEMPEL.rx, (o.z - TUEMPEL.z) / TUEMPEL.rz) < 1 ? 'wasser' : inHoehle(o) ? 'stein' : 'erde';
   if (SCHNEE.some((s) => aufFleck(s, o.x, o.z))) return 'schnee';
   if (nass && Math.hypot(o.x - STATIONEN.rohr.x, o.z - STATIONEN.rohr.z) < PFUETZE) return 'wasser';
   const lache = LACHEN.find((l) => aufFleck(l, o.x, o.z));

@@ -69,50 +69,56 @@ export function schild(k: Bastler, art: Ladenart, farbe: string, g = 1): void {
 }
 
 const SAUM = [['#c2604f', '#fdf3e0'], ['#5f8fae', '#fdf3e0'], ['#eab04a', '#7a3358'], ['#6f9f63', '#fdf3e0'], ['#8a5a9a', '#f7e3a6'], ['#e79a78', '#dff4ff']] as const;
-/** Vordach aus Stoff: gestreift, vorn mit Bögen. Hinten an der Wand (z = 0) in Höhe `h`. */
-export function vordach(k: Bastler, b: number, h: number, weit: number, ton: number): void {
-  const n = Math.max(4, Math.round(b / 0.26)), l = b / n, tief = weit * 0.36, lang = Math.hypot(weit, tief), [eins, zwei] = SAUM[ton % 6]!;
+/** Vordach aus Stoff: gestreift, vorn mit Bögen. Hinten an der Wand (z = 0) in Höhe `h`. `geflickt`: aus dem, was übrig war, keine Bahn wie die andere. */
+export function vordach(k: Bastler, b: number, h: number, weit: number, ton: number, geflickt = false): void {
+  const n = Math.max(4, Math.round(b / 0.15)), l = b / n, tief = weit * 0.36, lang = Math.hypot(weit, tief), [eins, zwei] = SAUM[ton % 6]!;
   k.stueck(() => { for (let i = 0; i < n; i++) {
-    const x = -b / 2 + (i + 0.5) * l, a: Anstrich = { farbe: i % 2 ? eins : zwei, muster: 'stoff', linie: 0.9 };
+    const x = -b / 2 + (i + 0.5) * l, a: Anstrich = { farbe: geflickt && i % 3 === ton % 3 ? STOFF[(i + ton) % 6]! : i % 2 ? eins : zwei, muster: geflickt && i % 4 === 1 ? 'karo' : 'stoff', linie: 0.8 };
     k.bei(lage(x, h, 0, 0, -R + Math.atan2(tief, weit)), () => k.blatt([[-l / 2, -lang], [l / 2, -lang], [l / 2, 0], [-l / 2, 0]], a));
-    k.bei(lage(x, h - tief, weit), () => k.blatt([[-l / 2, 0], [-l / 2, -0.08], [-l / 4, -0.15], [l / 4, -0.15], [l / 2, -0.08], [l / 2, 0]], a));
+    k.bei(lage(x, h - tief, weit), () => k.blatt([[-l / 2, 0], [-l / 2, -0.04], [-l / 4, -0.075], [l / 4, -0.075], [l / 2, -0.04], [l / 2, 0]], a));
   } });
-  for (const s of [-1, 1]) k.linie([s * (b / 2 - 0.02), h - tief, weit], [s * (b / 2 - 0.02), h - tief - 0.3, 0.02], 1.8, '#8a5426');
+  for (const s of [-1, 1]) k.linie([s * (b / 2 - 0.02), h - tief, weit], [s * (b / 2 - 0.02), h - tief - 0.16, 0.01], 1.6, '#8a5426');
 }
 /** Die Theke mit allem, was darauf liegt. Ihre Mitte steht bei 0, vorn ist +z. */
-export function theke(k: Bastler, art: Ladenart, ton: number, z: Zufall, fein: boolean, b: number = THEKE.b, t: number = THEKE.t, h: number = THEKE.h): void {
+function theke(k: Bastler, art: Ladenart, ton: number, z: Zufall, fein: boolean, b: number, t: number, h: number): void {
   const a = eine<Anstrich>([{ ...HOLZ }, papp('#d9a566'), { farbe: '#b9d6de', muster: 'karo', linie: 1 }, papp(SAUM[ton % 6]![0])], z);
   k.stueck(() => {
     k.quader(b, h - 0.06, t, { ...a, linie: 1.2 }, 0.006, z);
     k.bei(lage(0, h - 0.06, 0), () => k.quader(b + 0.06, 0.06, t + 0.05, papp('#f2dcb2', 1.2)));
     // Vorn: Leisten oder Knöpfe.
     if (z() < 0.5) for (const x of [-0.36, 0, 0.36]) k.bei(lage(x * b * 0.9, (h - 0.06) / 2, t / 2 + 0.008), () => k.blatt(kasten(b * 0.24, h * 0.6), papp('#fdf3e0', 0.9)));
-    else for (const x of [-0.38, -0.13, 0.13, 0.38]) k.bei(lage(x * b, (h - 0.06) * 0.55, t / 2 + 0.008), () => knopf(k, 0.09, eine(BUNT, z), 8));
+    else for (const x of [-0.38, -0.13, 0.13, 0.38]) k.bei(lage(x * b, (h - 0.06) * 0.55, t / 2 + 0.008), () => knopf(k, 0.07, eine(BUNT, z), 8));
   });
   const n = fein ? 5 : 3;
-  for (let i = 0; i < n; i++) k.bei(lage(((i + 0.5) / n - 0.5) * b * 0.94, h, (z() - 0.5) * t * 0.4, (z() - 0.5) * 0.7), () => kram(k, art, z, i));
-  k.bei(lage(0, 0.012, 0, 0, -R), () => k.fleck(FLECK.kasten, b / 2 + 0.25, t / 2 + 0.28, '#0c0a1c', 0.4, 0));
+  for (let i = 0; i < n; i++) k.bei(lage(((i + 0.5) / n - 0.5) * b * 0.94, h, (z() - 0.5) * t * 0.3, (z() - 0.5) * 0.7).scale({ x: 0.8, y: 0.8, z: 0.8 } as never), () => kram(k, art, z, i));
 }
-/** Regal an der Wand: zwei Bretter voller Ware. */
+/** Die Klappe unter dem Verkaufsfenster, für mehr ist in den Gassen kein Platz. Hinten liegt sie an der Wand (z = 0). */
+export function klappe(k: Bastler, art: Ladenart, ton: number, z: Zufall, fein: boolean, arm: boolean): void {
+  const { b, t, h } = THEKE;
+  k.stueck(() => k.bei(lage(0, h - 0.045, t / 2), () => k.quader(b, 0.045, t, arm ? { ...HOLZ, linie: 0.9 } : papp('#fdf3e0', 1), arm ? 0.01 : 0, z)));
+  k.bei(lage(0, h - 0.05, t + 0.012), () => k.blatt(kasten(b * 0.96, 0.09).map(([x, y]): P2 => [x, y - 0.03]), { farbe: SAUM[ton % 6]![0], muster: arm ? 'karo' : 'stoff', linie: 0.8, gross: 0.5 }));
+  for (const s of [-1, 1]) k.linie([s * b * 0.4, h - 0.05, t * 0.9], [s * b * 0.4, h - 0.28, 0.01], 2.4, arm ? '#8a5426' : '#d9a548');
+  const n = fein ? 5 : 3, g = 0.72;
+  for (let i = 0; i < n; i++) { const x = ((i + 0.5) / n - 0.5) * b * 0.92; if (Math.abs(x) < 0.05 && n > 3) continue; k.bei(lage(x, h, t * 0.62 + (z() - 0.5) * 0.03, (z() - 0.5) * 0.7).scale({ x: g, y: g, z: g } as never), () => kram(k, art, z, i)); }
+}
+/** Regal an der Wand: ein Brett voller Ware. */
 export function regal(k: Bastler, art: Ladenart, z: Zufall, fein: boolean, b = 1.1): void {
-  for (const y of [0, 0.36]) {
-    k.stueck(() => k.bei(lage(0, y, 0.11), () => k.quader(b, 0.035, 0.2, { ...HOLZ, linie: 0.9 })));
-    const n = fein ? 5 : 3;
-    for (let i = 0; i < n; i++) if (z() < 0.86) k.bei(lage(((i + 0.5) / n - 0.5) * b * 0.92, y + 0.035, 0.11, (z() - 0.5) * 0.8), () => kram(k, art, z, i + (y ? 3 : 0)));
-  }
+  const n = fein ? 4 : 2, g = 0.72;
+  k.stueck(() => k.bei(lage(0, 0, 0.09), () => k.quader(b, 0.025, 0.14, { ...HOLZ, linie: 0.7 })));
+  for (let i = 0; i < n; i++) if (z() < 0.86) k.bei(lage(((i + 0.5) / n - 0.5) * b * 0.92, 0.025, 0.09, (z() - 0.5) * 0.8).scale({ x: g, y: g, z: g } as never), () => kram(k, art, z, i + 3));
 }
-/** Der Marktstand: vier Stangen, ein Tuch, darauf darf man springen. Mitte bei 0, vorn ist +z. */
+/** Der Karren: eine schmale Theke, dahinter steht jemand mit dem Rücken zur Wand, darüber ein Tuch an vier Stangen. Mitte bei 0, vorn ist +z. */
 export function marktstand(k: Bastler, art: Ladenart, ton: number, z: Zufall, fein: boolean): void {
-  const { b, t, h, tuchB, tuchT, tuch } = STAND, n = 7, [eins, zwei] = SAUM[ton % 6]!;
-  theke(k, art, ton, z, fein, b, t, h);
-  k.bei(lage(0, h, -t * 0.18), () => { k.bei(lage(-0.5, 0, 0), () => k.stueck(() => k.quader(0.4, 0.13, 0.3, { ...HOLZ, linie: 1 }))); for (const x of [-0.6, -0.42]) k.bei(lage(x, 0.13, 0), () => ware(k, art, z, 2)); });
-  for (const x of [-1, 1]) for (const q of [-1, 1]) k.stueck(() => k.bei(lage(x * (tuchB / 2 - 0.08), 0, q * (tuchT / 2 - 0.08)), () => k.drehkoerper([[0.05, 0], [0.038, 0.1], [0.038, tuch - 0.05]], 6, { ...HOLZ, linie: 0.9 })));
-  k.stueck(() => { for (let i = 0; i < n; i++) {
-    const l = tuchB / n, x = -tuchB / 2 + (i + 0.5) * l, a: Anstrich = { farbe: i % 2 ? eins : zwei, muster: 'stoff', linie: 0.9 };
-    k.bei(lage(x, tuch, 0, 0, -R), () => k.blatt(kasten(l, tuchT), a));
-    for (const s of [0, Math.PI]) k.bei(lage(s ? -x : x, tuch, 0, s).multiply(lage(0, 0, tuchT / 2)), () => { k.blatt([[-l / 2, 0], [-l / 2, -0.13], [-l / 4, -0.21], [l / 4, -0.21], [l / 2, -0.13], [l / 2, 0]], a); });
+  const { b, t, h, tuchT, tuch } = STAND, n = 7, hinten = -t / 2 + 0.03, vorn = hinten + tuchT, [eins, zwei] = SAUM[ton % 6]!, tief = 0.24;
+  k.bei(lage(0, 0, t / 2 - tief / 2), () => theke(k, art, ton, z, fein, b - 0.04, tief, h));
+  for (const s of [-1, 1]) k.stueck(() => k.bei(lage(s * (b / 2 - 0.12), 0.13, t / 2 + 0.02, 0, R), () => k.drehkoerper([[0, -0.03], [0.13, -0.03], [0.13, 0.03], [0, 0.03]], 12, papp('#8a5426', 1))));
+  for (const x of [-1, 1]) for (const [q, oben] of [[hinten + 0.02, tuch + 0.08], [t / 2 - 0.03, tuch - 0.04]] as const) k.stueck(() => k.bei(lage(x * (b / 2 - 0.04), 0, q), () => k.drehkoerper([[0.026, 0], [0.022, 0.1], [0.022, oben]], 6, { ...HOLZ, linie: 0.7 })));
+  k.stueck(() => { const lang = Math.hypot(vorn - hinten, 0.24), kipp = Math.atan2(0.24, vorn - hinten); for (let i = 0; i < n; i++) {
+    const l = (b + 0.02) / n, x = -b / 2 - 0.01 + (i + 0.5) * l, a: Anstrich = { farbe: i % 2 ? eins : zwei, muster: 'stoff', linie: 0.8 };
+    k.bei(lage(x, tuch + 0.1, hinten, 0, -R + kipp), () => k.blatt([[-l / 2, -lang], [l / 2, -lang], [l / 2, 0], [-l / 2, 0]], a));
+    k.bei(lage(x, tuch - 0.14, vorn), () => k.blatt([[-l / 2, 0], [-l / 2, -0.06], [-l / 4, -0.1], [l / 4, -0.1], [l / 2, -0.06], [l / 2, 0]], a));
   } });
-  k.bei(lage(0, tuch - 0.42, tuchT / 2 + 0.03), () => schild(k, art, eins, 0.72));
-  for (const s of [-1, 1]) k.bei(lage(s * 0.78, tuch - 0.34, tuchT / 2 - 0.12), () => k.drehkoerper([[0, -0.09], [0.06, -0.03], [0.05, 0.06], [0, 0.08]], 6, glueht(WARM, 1.2, 0.7), -1));
-  k.bei(lage(0, 0.014, 0, 0, -R), () => k.fleck(FLECK.kasten, tuchB / 2 + 0.4, tuchT / 2 + 0.4, '#0c0a1c', 0.4, 0));
+  k.bei(lage(0.2, tuch - 0.4, vorn - 0.16), () => schild(k, art, eins, 0.4)); k.linie([0.2, tuch - 0.24, vorn - 0.16], [0.2, tuch - 0.09, vorn - 0.16], 1.6, '#4d4668');
+  k.bei(lage(-0.3, tuch - 0.26, vorn - 0.16), () => k.drehkoerper([[0, -0.05], [0.035, -0.02], [0.03, 0.035], [0, 0.045]], 6, glueht(WARM, 1.2, 0.6), -1));
+  k.bei(lage(0, 0.014, 0, 0, -R), () => k.fleck(FLECK.kasten, b / 2 + 0.24, t / 2 + 0.24, '#0c0a1c', 0.4, 0));
 }

@@ -13,6 +13,7 @@ import { Feder, Gleiter } from '../gleiten';
 import { bildhoehe, insBild } from './ebene';
 import type { Alien, Jagdgesten } from './modelle/auswahl';
 import { HEBEHOEHE } from './modelle/dinge';
+import { WAFFENHOCH } from './modelle/waffen';
 
 /** Was die Hand auf der Bühne anfassen kann. */
 export interface Buehne {
@@ -35,6 +36,9 @@ const GEIST = { vorher: 0.1, auf: 22, fest: 7 } as const;
 
 /** So viel höher hält sie den Flitzer, wenn jemand darin sitzt: Dessen Kopf muss noch unter ihre Finger passen. */
 const KOPFHOCH = 0.45;
+
+/** So hoch reicht die Kreatur den Fingern entgegen. Die Ohren dürfen dazwischen hindurchschauen. */
+const PELZHOCH = 0.7;
 
 export class Alienfuehrung {
   private ist = 'frei';
@@ -123,7 +127,7 @@ export class Alienfuehrung {
       } else if (soll !== 'werfen') g.loslassen();
     }
     switch (soll.split(':')[0]) {
-      case 'heben': g.heben(HEBEHOEHE + (a.haelt ? DINGMASS[DINGE[a.haelt.nr]!.art].h : FLITZER.hoehe + KOPFHOCH)); break;
+      case 'heben': g.heben(HEBEHOEHE + (a.waffe ? WAFFENHOCH : a.haelt ? DINGMASS[DINGE[a.haelt.nr]!.art].h : a.kreatur ? PELZHOCH : FLITZER.hoehe + KOPFHOCH)); break;
       case 'wehen': {
         const d = dinge.filter((e) => e.lage === 'fliegt').sort((e, f) => f.seit - e.seit)[0];
         if (d) g.wehen(insBild({ x: d.von.x, y: 0.4, z: d.von.z }), { x: d.x - d.von.x, z: d.z - d.von.z }, { seit: Math.max(0, zeit - d.seit) });
@@ -154,7 +158,9 @@ export function gesteAus(a: AlienSicht): string {
   // Auch mit jemandem darin hält sie das Auto und nicht ihn.
   if (a.flitzer) return 'heben:flitzer';
   if (a.traegt) return `mensch:${a.traegt.id}`;
+  if (a.waffe) return 'heben:waffe';
   if (a.haelt) return `heben:${a.haelt.nr}`;
+  if (a.kreatur) return 'heben:kreatur';
   if (a.anlauf) return `greifen:${a.anlauf.seit}`;
   if (a.schlag) return `schlagen:${a.schlag.seit}`;
   return a.geste === 'fehlgriff' || a.geste === 'wehen' || a.geste === 'werfen' || a.geste === 'schlagen' ? a.geste : 'frei';

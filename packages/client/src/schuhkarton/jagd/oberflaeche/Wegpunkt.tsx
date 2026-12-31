@@ -57,7 +57,7 @@ function Zielbild({ ziel: { art, werkzeug } }: { ziel: Ziel }): ReactNode {
   }
 }
 
-const istKartonweg = (art: Ziel['art']): boolean => art === 'bodenloch' || art === 'wandloch' || art === 'seil';
+const istKartonweg = (art: Ziel['art']): boolean => art === 'bodenloch' || art === 'wandloch' || art === 'seil' || art === 'startloch';
 
 /** `platz`: Hier hinein schreibt er, wo er gerade ist, damit die kleinen Pfeile zu den Ausgängen ihm ausweichen. */
 export function Wegpunkt({ quelle, ziel, platz }: { quelle: Spielquelle; ziel: Ziel; platz?: MutableRefObject<{ x: number; y: number } | null> }): ReactNode {

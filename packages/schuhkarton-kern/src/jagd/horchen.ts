@@ -17,6 +17,7 @@ import { imStadt } from './stadt.js';
 import { istWeg } from './sicht.js';
 import { untenDrin } from './tunnel.js';
 import type { Aktion, Kontext, Mensch, MenschId, MenschZustand, RegelteilFabrik, Teilsicht, Welle } from './typen.js';
+import { nurKreatur } from './welt.js';
 import { HORCHEN, MENSCH, ROHRWERTE } from './werte.js';
 
 /** So weit ist die Welle zu dieser Zeit. Das Gerät zeichnet sie mit derselben Rechnung. */
@@ -27,9 +28,9 @@ export const wellenankunft = (w: Welle, p: { x: number; z: number }): number => 
 /** Sitzt er gerade an einer Aufgabe? Nur die Hände ruhen lassen genügt nicht, er muss abbrechen oder weggehen. */
 export const amWerk = (zustand: MenschZustand): boolean => zustand === 'knackt';
 /** Bewegt er sich, arbeitet er, oder klingt noch etwas nach? */
-export const istLaut = (f: Mensch, zeit: number): boolean => (f.tempo > MENSCH.leise && !f.schwimmt) || !f.amBoden || f.hochzug !== null || amWerk(f.zustand) || zeit < f.lautBis;
+export const istLaut = (f: Mensch, zeit: number): boolean => (f.tempo > MENSCH.leise && !f.schwimmt) || !f.amBoden || f.hochzug !== null || amWerk(f.zustand) || f.tanzt !== null || zeit < f.lautBis;
 /** Im Blech ist auch der leiseste Schritt zu hören. */
-export const droehnt = (f: Pick<Mensch, 'tempo' | 'lautBis'>, zeit: number): boolean => f.tempo > ROHRWERTE.steht || zeit < f.lautBis;
+export const droehnt = (f: Pick<Mensch, 'tempo' | 'lautBis' | 'tanzt'>, zeit: number): boolean => f.tempo > ROHRWERTE.steht || f.tanzt !== null || zeit < f.lautBis;
 /** Findet die Welle ihn? */
 const verraten = (f: Mensch, zeit: number): boolean => (imRohr(f.y) || imStadt(f.y) ? f.gang === null && droehnt(f, zeit) : untenDrin(f.y)) || (!f.verdeckt && f.gang === null && istLaut(f, zeit));
 
@@ -56,8 +57,8 @@ export const horchen: RegelteilFabrik = () => {
       for (const f of welt.menschen) {
         if (erreicht.has(f.id) || Math.hypot(f.x - a.horcht.x, f.z - a.horcht.z) > weite) continue;
         erreicht.add(f.id);
-        // In der Hand und im Schuhkarton weiß es ohnehin, wo er ist.
-        if (f.ort !== 'haus' || imKarton(f) || f.zustand === 'zappelt' || !verraten(f, welt.zeit)) continue;
+        // In der Hand und im Schuhkarton weiß es ohnehin, wo er ist. Und läuft sein Haustier frei herum, findet die Welle nur das (kreatur.ts).
+        if (f.ort !== 'haus' || imKarton(f) || f.zustand === 'zappelt' || nurKreatur(welt) || !verraten(f, welt.zeit)) continue;
         k.melde({ art: 'echo', mensch: f.id, unten: untenDrin(f.y), x: f.x, y: f.y, z: f.z });
       }
       if (weite >= HORCHEN.weite) a.horcht = null;

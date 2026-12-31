@@ -144,9 +144,10 @@ export const wertung: RegelteilFabrik = () => {
       }
       case 'durchgang': {
         const z = zaehler.get(e.mensch)!;
-        // Über die Leiter ist keine Leistung, und gemeldet wird sie schon am Fuß.
+        // Über die Leiter ist keine Leistung, und gemeldet wird sie schon am Fuß. Durchs Startloch läuft jeder.
         const { karton, art } = DURCHGAENGE[e.durchgang]!;
-        if (karton && art !== 'leiter') { z.ausbruch = Math.min(z.ausbruch ?? Infinity, z.drin); z.drin = 0; }
+        if (art === 'startloch') z.drin = 0;
+        else if (karton && art !== 'leiter') { z.ausbruch = Math.min(z.ausbruch ?? Infinity, z.drin); z.drin = 0; }
         break;
       }
       case 'entkommen': {

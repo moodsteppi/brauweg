@@ -1,7 +1,8 @@
 /**
  * Oben im Haus, unten im Tunnel oder in den Rohren: Von einer Ebene sieht man nicht auf die andere. Für die Regeln liegen die Rohre tief unter dem Haus
  * (rohre.ts im Kern), im Bild aber genau da, wo sie wirklich sind, in Mauern und Möbeln, ihr Boden auf Höhe der Dielen. So bleibt man beim Hineinlaufen auf
- * derselben Höhe, und die Kamera springt nicht. Tropfstadt (stadt.ts im Kern) hängt genauso unter dem Loch in der Wannenfront: Der Torplatz liegt auf Höhe der Fliesen, alles andere darunter.
+ * derselben Höhe, und die Kamera springt nicht. Tropfstadt (stadt.ts im Kern) liegt im Bild wirklich da, wo sie hingehört, im Hohlraum unter der Wanne: Der Torplatz ist auf Höhe
+ * der Fliesen, alles andere darunter. Von dort nach hier läuft man in einem Zug, und beides steht gleichzeitig im Bild.
  *
  * Und die Garage liegt tiefer als das Haus. Auch das gibt es nur im Bild: Für die Regeln ist ihr Boden wie überall 0. Was aus dem Kern kommt und eine Höhe hat, geht
  * deshalb hier hindurch, ehe es gezeichnet wird, ehe die Kamera darauf zielt und ehe der Finger darauf trifft; zurück muss nie etwas, denn wohin jemand will, sagt
@@ -9,7 +10,7 @@
  */
 import { AUSSENWAND, GARAGE, GARAGENTIEFE, GARAGENTOR, GARAGENTREPPE, inGarage, INNEN, treppenhoehe, UMRISS } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { imRohr, ROHREBENE } from '@brauweg/schuhkarton-kern/jagd/rohre';
-import { imStadt, STADTEBENE, TORHOEHE } from '@brauweg/schuhkarton-kern/jagd/stadt';
+import { imStadt, STADTHUB } from '@brauweg/schuhkarton-kern/jagd/stadt';
 import { untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { Punkt, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 
@@ -41,8 +42,13 @@ function hinausflug({ x, y, z }: Punkt3): number {
   return dx === 0 && dz === 0 ? 0 : GARAGENTIEFE * zwischen(1 - Math.hypot(dx, dz) / HINAUSFLUG.weit) * zwischen((y - HINAUSFLUG.ab) / (HINAUSFLUG.ganz - HINAUSFLUG.ab));
 }
 /** So hoch steht im Bild, wer für die Regeln hier steht. */
-export const bildhoehe = (p: Punkt3): number => (imStadt(p.y) ? p.y - STADTEBENE - TORHOEHE : imRohr(p.y) ? p.y - ROHREBENE - rohrtiefe(p) : p.y - tiefe(p) - hinausflug(p));
+export const bildhoehe = (p: Punkt3): number => (imStadt(p.y) ? p.y - STADTHUB : imRohr(p.y) ? p.y - ROHREBENE - rohrtiefe(p) : p.y - tiefe(p) - hinausflug(p));
 export const insBild = <P extends Punkt3>(p: P): P => ({ ...p, y: bildhoehe(p) });
+/**
+ * Dieselbe Stelle, ihre Höhe aber auf der Ebene gezählt, auf der `wie` liegt. Auf der Schwelle von Tropfstadt springt die Zahl um vierzig Meter, im Bild rührt sich nichts:
+ * Wer zwischen zwei Takten gleitet oder den Abstand zweier Orte misst, fragt deshalb zuerst hier.
+ */
+export const hoeheWie = (y: number, wie: number): number => (imStadt(wie) === imStadt(y) ? y : imStadt(wie) ? y + STADTHUB : y - STADTHUB);
 /** So hoch ist im Bild der bloße Boden: überall 0, in der Garage tiefer, auf ihrer Treppe dazwischen. Darauf läuft das Alien. */
 export const bodenhoehe = (p: Punkt): number => treppenhoehe(p) - tiefe(p);
 

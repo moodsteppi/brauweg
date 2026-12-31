@@ -58,6 +58,9 @@ const FALLTEMPO = 5;
 /** Lichtwechsel je Sekunde beim Blinken. Unter drei, damit es niemandem schadet. */
 const BLINKTAKT = 2.5;
 
+/** Benommen am Boden, auf dem Rücken oder, wenn er von einer Wand herunterkam, auf dem Bauch: Daraus stemmt er sich hoch und taumelt danach. */
+const LIEGT: ReadonlySet<Zustandsname> = new Set<Zustandsname>(['liegt', 'liegt_bauch']);
+
 export function baueMensch({ farbe, guete }: Menschauftrag): Menschfigur {
   const bau = FIGUREN[farbe], gruppe = new Group(), werkstoffe = baueWerkstoffe();
   gruppe.name = `mensch-${farbe}`;
@@ -109,7 +112,7 @@ export function baueMensch({ farbe, guete }: Menschauftrag): Menschfigur {
     Object.assign(soll, RUHE);
     const p = gruppe.position, w = gruppe.rotation.y;
     art.haltung(soll, {
-      t, zeit, gang, bau, nummer: farbe, tempo, anfang, wucht, muehe: zustand === 'liegt' ? aufrappeln.muehe : 0,
+      t, zeit, gang, bau, nummer: farbe, tempo, anfang, wucht, muehe: LIEGT.has(zustand) ? aufrappeln.muehe : 0,
       hoch: p.y - beginn.y, vor: (p.x - beginn.x) * Math.sin(w) + (p.z - beginn.z) * Math.cos(w),
     });
   }
@@ -127,7 +130,7 @@ export function baueMensch({ farbe, guete }: Menschauftrag): Menschfigur {
       const jubelt = alsZustand(name), z = jubelt === 'jubeln' && bau.schmuck === 'churro' ? 'tanzen' : jubelt;
       tempo = neu;
       if (z === zustand) return;
-      const vorher = art, lag = zustand === 'liegt';
+      const vorher = art, lag = LIEGT.has(zustand);
       anfang = neu;
       aufrappeln.beginne(neu);
       zustand = z;
@@ -152,7 +155,7 @@ export function baueMensch({ farbe, guete }: Menschauftrag): Menschfigur {
       schritt(dt);
       tritte.schritt(zustand, t, gruppe.position.y - beginn.y, gang, melde);
       blinke(dt);
-      if (zustand === 'liegt') aufrappeln.schritt(tempo, dt);
+      if (LIEGT.has(zustand)) aufrappeln.schritt(tempo, dt);
       haltung();
       const p = uebergang.rechne(soll, dt);
       lege(ablage, p);

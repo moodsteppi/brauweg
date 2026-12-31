@@ -1,11 +1,13 @@
 import type { Runde } from '../src/jagd/runde.js';
-import type { PflichtSicht, Sicht, SpielArt, SpielSicht, SpielZug } from '../src/jagd/typen.js';
+import type { Pannenart, PflichtSicht, Sicht, SpielSicht, SpielZug } from '../src/jagd/typen.js';
 import { funkt } from '../src/jagd/spiele/motor.js';
 import { passt } from '../src/jagd/spiele/rohr.js';
 import { schalterLoesung } from '../src/jagd/spiele/schalter.js';
 import { wackelt } from '../src/jagd/spiele/teller.js';
+import { istWaffenaufgabe } from '../src/jagd/bots/waffen.js';
 import { DT, SPIELE, STOERT } from '../src/jagd/werte.js';
 import { repariere, runde, rundeMitAlien, takte } from './jagd-hilfe.js';
+import { waffenzug } from './jagd-waffen-hilfe.js';
 
 type Eigen = NonNullable<PflichtSicht['eigen']>;
 export const eigen = (r: Runde): Eigen | undefined => r.sichtFuer(0, r.letztesEreignis).alien.pflicht?.eigen;
@@ -27,6 +29,7 @@ export function spieler(r: Runde, { tempo = 1, leitung = 0 } = {}): () => void {
     if (spielSeit !== e.seit) { spielSeit = e.seit; nr = 0; zuletzt = r.welt.takt; drueckt = false; stand = 0; korb = 0.5; }
     if (e.fertig || e.sperre > 0) { drueckt = false; return; }
     const ruht = (r.welt.takt - zuletzt) * DT * tempo, a = e.aufgabe;
+    if (istWaffenaufgabe(a)) { const zug = waffenzug(a, s.zeit, ruht); if (zug) sende(zug); return; }
     switch (a.art) {
       case 'kessel':
         if (!drueckt && ruht >= 0.5 && a.voll >= stand) { sende({ spiel: 'kessel', haelt: true }); drueckt = true; } else if (drueckt && a.becher && a.haeltSeit !== null && (s.zeit - a.haeltSeit) * a.becher.tempo >= (a.becher.von + a.becher.bis) / 2) {
@@ -90,7 +93,7 @@ export function bis(r: Runde, wann: (r: Runde) => boolean, jeTakt: () => void = 
 export const stufe = (r: Runde): string | null => r.welt.alien.pflicht?.stufe ?? null;
 
 /** Eine Runde, in der gerade dieses Spiel beginnt: Beim Anpfiff repariert das Alien schon etwas. Das Licht, der Fernseher, der Motor und die Wanne nie, dorthin wird es geschickt. */
-export function rundeMit(art: SpielArt, ab = 1): Runde {
+export function rundeMit(art: Pannenart, ab = 1): Runde {
   if (STOERT[art] === 'dunkel' || art === 'fernseher' || art === 'motor' || art === 'wanne') {
     const r = rundeMitAlien(2, ab);
     r.welt.pannen.push({ spiel: art, seit: r.welt.zeit });

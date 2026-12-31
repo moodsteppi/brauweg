@@ -1,6 +1,6 @@
 /**
  * Eine laufende Fangjagd: Bild, Eingabe und Klang (starteJagd), darüber die Anzeige und das kleine Spiel, das gerade dran ist: beim
- * Alien die Aufgabe im Haus, beim Menschen das Schloss.
+ * Alien die Aufgabe im Haus, beim Menschen das Schloss oder das Terrarium.
  *
  * Mit jedem Bild bewegt sich nur die Szene. React hört hier auf die Güte und auf das, was zu diesem kleinen Spiel gehört.
  */
@@ -19,6 +19,7 @@ import { laufAb } from './eingabe/mensch';
 import { knackstelle, type Knackstelle } from './knackspiel/knackbuch';
 import { Knackspiel } from './knackspiel/Knackspiel';
 import { Minispiel } from './minispiele/Minispiel';
+import { Terrariumspiel } from './terrarium/Terrariumspiel';
 import type { Werkfeld } from './werkfeld/werkfeld';
 import { Anzeige, type AnzeigeProps, type UebungAnzeige } from './oberflaeche/Anzeige';
 import { STILLE, type Gehoert } from './oberflaeche/hinweis';
@@ -65,7 +66,7 @@ export function Spielflaeche({ rolle, verbunden, ablauf, tu, onVerlassen, uebung
   const [davor, setDavor] = useState<{ x: number; y: number } | null>(null);
   /** Die Güte wechselt innerhalb der laufenden Jagd. Hinge der Aufbau an ihr, risse er dabei die ganze Szene ab. */
   const aktuell = useRef(guete);
-  /** Was das Alien gerade repariert, als Modell. Es überlebt den Wechsel der Szene. */
+  /** Woran gerade im Haus selbst gespielt wird, als Modell: was das Alien repariert oder was der Mensch am Terrarium tut. Es überlebt den Wechsel der Szene. */
   const werk = useRef<Werkfeld | null>(null), [haenge] = useState(() => (w: Werkfeld | null): void => { werk.current = w; szene.current?.werkfeld(w); });
   const gehoert = useRef<Gehoert>(STILLE);
   const uebt = useRef(uebung);
@@ -90,11 +91,12 @@ export function Spielflaeche({ rolle, verbunden, ablauf, tu, onVerlassen, uebung
           const um = ablauf.sicht?.zeit ?? 0;
           // Kracht das Seil, steht fest, wer da hängt und wo: genau das, was sonst die Schallwelle verrät.
           if (e.art === 'echo' || e.art === 'seilkrach') gehoert.current = { ...gehoert.current, echos: [...gehoert.current.echos.slice(-5), { mensch: e.mensch, x: e.x, z: e.z, um }] };
+          if (e.art === 'kreaturLaut' && rolle === 'alien') gehoert.current = { ...gehoert.current, tier: { x: e.x, z: e.z, um } };
           if (e.art === 'scheppern') gehoert.current = { ...gehoert.current, gescheppert: um };
           // Wer im Papierflugzeug hinausfliegt, rennt nicht durch den Garten: Dafür hat das Alien einen eigenen Satz.
           if (e.art === 'abflug' || (e.art === 'ausbruch' && e.durchgang === FLIEGERWEG.nr)) gehoert.current = { ...gehoert.current, abflug: um };
           if (e.art === 'laerm') gehoert.current = { ...gehoert.current, laerm: [...gehoert.current.laerm, { um, richtung: e.richtung }] };
-          if ((e.art === 'krach' || e.art === 'raschelt') && e.mensch === ablauf.sicht?.ich.mensch) gehoert.current = { ...gehoert.current, krach: [...gehoert.current.krach, um] };
+          if ((e.art === 'krach' || e.art === 'raschelt' || e.art === 'terrariumLaerm') && e.mensch === ablauf.sicht?.ich.mensch) gehoert.current = { ...gehoert.current, krach: [...gehoert.current.krach, um] };
         },
         beiAnkunft: setDavor,
         zuLangsam: merkeNiedrig,
@@ -165,7 +167,9 @@ export function Spielflaeche({ rolle, verbunden, ablauf, tu, onVerlassen, uebung
         onGreifen={() => ablauf.greifeHier()} onSchlag={() => ablauf.schlage()} onHorchen={() => ablauf.horche()} onReparieren={(spiel) => ablauf.repariere(spiel)}
         onUebersicht={(an) => { if (szene.current) szene.current.kameraAlien.uebersicht = an; }}
         onZuschauen={(was) => schaue(szene.current?.zuschauer, was, ablauf.sicht)} onFilmweg={() => szene.current?.ueberspringeFilm()} onVerlassen={onVerlassen} uebung={uebung} />
-      {stelle && <Knackspiel stelle={stelle} zeit={zeit} schicke={(zug) => ablauf.knackzug(zug)} onWeg={laufeWeg} onAbbrechen={() => ablauf.lasse()} horcht={horcht} />}
+      {stelle && (stelle.knack.ziel.art === 'terrarium'
+        ? <Terrariumspiel stelle={stelle} zeit={zeit} schicke={(zug) => ablauf.knackzug(zug)} onAbbrechen={() => ablauf.lasse()} horcht={horcht} guete={guete} haenge={haenge} />
+        : <Knackspiel stelle={stelle} zeit={zeit} schicke={(zug) => ablauf.knackzug(zug)} onWeg={laufeWeg} onAbbrechen={() => ablauf.lasse()} horcht={horcht} />)}
       {/* Ohne Bild fliegt auch nichts: Dann ist die Leiste gleich da. */}
       {aufgabe && <Minispiel {...aufgabe} fliegt={davor === null && !ohneBild} guete={guete} haenge={haenge} tu={tu} />}
     </div>

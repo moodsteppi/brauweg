@@ -176,8 +176,8 @@ test('ein Bot holt das Kästchen unter dem Bett hervor und kommt wieder heraus, 
     versetze(f, boden(ab));
     r.setzeBot(1, true);
     let drin = 0;
-    // Reichlich Zeit: Ein neugieriger Bot macht unterwegs Umwege und Streiche (bots/wesen.ts), statt geradewegs hinzulaufen.
-    for (let i = 0; i < 120 * TAKT && r.welt.schluessel.da === 0; i++) { r.schritt(); if (unterBett(f)) drin++; if (r.welt.alien.pflicht === null && weit(r.welt.alien.hand, f) < 12) handUeber(r, { x: 60, z: 40 }); }
+    // Reichlich Zeit: Ein neugieriger Bot macht unterwegs Umwege und Streiche und befreit die Kreatur (bots/wesen.ts), statt geradewegs hinzulaufen.
+    for (let i = 0; i < 200 * TAKT && r.welt.schluessel.da === 0; i++) { r.schritt(); if (unterBett(f)) drin++; if (r.welt.alien.pflicht === null && weit(r.welt.alien.hand, f) < 12) handUeber(r, { x: 60, z: 40 }); }
     assert.equal(r.welt.schluessel.da, 1, `ab ${ab.x} ${ab.z}: ${f.x} ${f.z}`);
     assert.ok(drin > 0);
     for (let i = 0; i < 25 * TAKT && unterBett(f); i++) { r.schritt(); if (weit(r.welt.alien.hand, f) < 12) handUeber(r, { x: 60, z: 40 }); }

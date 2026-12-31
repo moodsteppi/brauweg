@@ -38,7 +38,7 @@ export function knackstelle(s: Sicht): Knackstelle | null {
   if (!knack) return null;
   // Eine Pflanze hat keine Schlösser.
   if (knack.ziel.art === 'pflanze') return { knack, riegel: 0, auf: 0, fortschritt: 0 };
-  const { riegel, auf, fortschritt } = (knack.ziel.art === 'kasten' ? s.kaesten : s.durchgaenge)[knack.ziel.nr]!;
+  const { ziel } = knack, { riegel, auf, fortschritt } = ziel.art === 'terrarium' ? s.terrarium : (ziel.art === 'kasten' ? s.kaesten : s.durchgaenge)[ziel.nr]!;
   return { knack, riegel, auf, fortschritt };
 }
 
@@ -53,13 +53,15 @@ export interface Knackbild<A extends Knackaufgabe = Knackaufgabe> {
 }
 export type Regung = 'gut' | 'fehler' | null;
 /** Spiele, bei denen der Finger liegen bleibt: Mehrere ihrer Züge gehen zusammen hinaus. */
-const SAMMELT = ['wischen', 'draht', 'tresor', 'trennen', 'knoten', 'welle', 'schatten'] as const;
+const SAMMELT = ['wischen', 'draht', 'tresor', 'trennen', 'knoten', 'welle', 'schatten', 'schnitt', 'haken', 'gloeckchen'] as const;
 export type Sammelzug = Extract<KnackZug, { spiel: (typeof SAMMELT)[number] }>;
 export const sammelt = (zug: KnackZug): zug is Sammelzug => SAMMELT.some((s) => s === zug.spiel);
-/** Wo etwas eingestellt wird und jetzt gerade stimmt: der Zug, der sagt, dass es dabei bleibt. Ebenso, wo das Ergebnis noch kurz zu sehen ist, bevor es aufgeht: Der Zug fragt nur nach. */
-function bleibt(a: Knackaufgabe, um: number): KnackZug | null {
+/** Wo etwas eingestellt wird und jetzt gerade stimmt: der Zug, der sagt, dass es dabei bleibt. Ebenso, wo das Ergebnis noch kurz zu sehen ist, bevor es aufgeht: Der Zug fragt nur nach. Haken und Glöckchen laufen von allein weiter, aber nicht, bevor man sie anfasst. */
+function bleibt(a: Knackaufgabe, um: number, geschehen: boolean): KnackZug | null {
   if (a.art === 'kippkasten') return a.rausUm === null ? null : { spiel: 'kippkasten', dreh: null, um };
   if (a.art === 'halbieren') return a.geteilt < a.kleckse.length ? null : { spiel: 'halbieren', strich: null, um };
+  if (a.art === 'haken') return a.ab === null && !geschehen ? null : { spiel: 'haken', ziel: a.ziel, um };
+  if (a.art === 'gloeckchen') return a.ab === null && !geschehen ? null : { spiel: 'gloeckchen', neigung: a.neigung, um };
   if (!('drinSeit' in a) || a.drinSeit === null) return null;
   switch (a.art) {
     case 'tresor': return { spiel: 'tresor', stand: a.stand, um };
@@ -186,11 +188,10 @@ export class Knackbuch {
   /** Die Wippe, der Käfer, die Gießkanne und alles, was man einstellt, laufen weiter, während der Finger nur liegt. Diese Züge ändern hier nichts und müssen nicht nachgespielt werden. */
   private melde(a: Knackaufgabe, zeit: number, eben: boolean, fertig: boolean, gestuerzt: boolean): void {
     // Weiß der Server vom Sturz noch nichts, bleibt es bei dem Druck davor: Ein anderer könnte ihn dort verhindern.
-    const zug = a.art === 'wippe' ? { spiel: 'wippe' as const, druck: gestuerzt ? this.druck : a.druck, um: zeit }
+    const geschehen = fertig || gestuerzt, zug = a.art === 'wippe' ? { spiel: 'wippe' as const, druck: gestuerzt ? this.druck : a.druck, um: zeit }
       : a.art === 'kaefer' ? { spiel: 'kaefer' as const, feilt: gestuerzt ? this.feilt : a.feilt, um: zeit }
-      : a.art === 'giessen' ? { spiel: 'giessen' as const, giesst: gestuerzt ? this.giesst : a.giesst, um: zeit } : bleibt(a, zeit);
+      : a.art === 'giessen' ? { spiel: 'giessen' as const, giesst: gestuerzt ? this.giesst : a.giesst, um: zeit } : bleibt(a, zeit, geschehen);
     if (!zug) return;
-    const geschehen = fertig || gestuerzt;
     if (geschehen ? !eben && zeit - this.gesendet < NACHHAKEN : zeit - this.gesendet < LEBENSZEICHEN || !this.frei(zeit)) return;
     this.leere(zeit);
     this.schicke(zug);

@@ -14,13 +14,13 @@ import { LUFT, VERLOREN, fortschritt, type Offen, type Regung } from './zugbuch'
 type Eigen = NonNullable<PflichtSicht['eigen']>;
 type OffeneArt = OffeneAufgabe['art'];
 
-const OFFENE: Record<OffeneArt, true> = { rohr: true, muell: true, katze: true, teller: true, buecher: true, lampe: true, schalter: true, fernseher: true, motor: true, wanne: true };
+const OFFENE: Record<OffeneArt, true> = { rohr: true, muell: true, katze: true, teller: true, buecher: true, lampe: true, schalter: true, fernseher: true, motor: true, wanne: true, magnet: true, frost: true, nagler: true, schweiss: true, schaum: true, netz: true, pfropfen: true, schwerkraft: true, harpune: true, kaugummi: true };
 export const istOffen = (art: SpielArt): art is OffeneArt => art in OFFENE;
 const offeneAufgabe = (a: SpielSicht | null): OffeneAufgabe | null => (a && istOffen(a.art) ? (a as OffeneAufgabe) : null);
 
-/** Fehler, die ohne Zug geschehen sind. Die Aufgabe trägt sie in sich: Jeder gefallene Teller verlängert, jedes verpasste Buch kommt noch einmal. */
+/** Fehler, die ohne Zug geschehen sind. Die Aufgabe trägt sie in sich: Jeder gefallene Teller verlängert, jedes verpasste Buch kommt noch einmal, und zu lange aufgeblasene Blasen zählt sie. */
 export const vonAllein = (a: OffeneAufgabe): number =>
-  (a.art === 'teller' ? Math.round((a.ziel - SPIEL.teller.halten) / SPIEL.teller.dazu) : a.art === 'buecher' ? a.plan.length - SPIEL.buecher.anzahl : 0);
+  (a.art === 'teller' ? Math.round((a.ziel - SPIEL.teller.halten) / SPIEL.teller.dazu) : a.art === 'buecher' ? a.plan.length - SPIEL.buecher.anzahl : a.art === 'kaugummi' ? a.geplatzt : 0);
 
 /**
  * Die Serverzeit, wie sie auf dem Bildschirm steht. Ohne Vorlauf hinkt sie um beide Wege der Leitung hinterher, und ein Zug käme dort an, wenn

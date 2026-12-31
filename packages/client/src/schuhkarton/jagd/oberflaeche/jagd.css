@@ -78,7 +78,7 @@
 /* ------------------------------------------------ Der Wegpunkt: schwebt über der nächsten Stelle oder klebt am Rand */
 .sk .skj-wegpunkt { position: absolute; left: 0; top: 0; width: 0; height: 0; margin: 0; will-change: transform; }
 .skj-wegpunkt > span { position: absolute; translate: -50% -50%; display: grid; justify-items: center; align-content: center; width: 50px; height: 50px; border: 2px solid var(--tinte); border-radius: 50%; background: var(--senf); box-shadow: 0 0 0 2px #fbf7ecb0; }
-.skj-wegpunkt:is([data-art='tor'], [data-art='bodenloch'], [data-art='wandloch'], [data-art='seil']) > span { background: var(--blattgruen); }
+.skj-wegpunkt:is([data-art='tor'], [data-art='bodenloch'], [data-art='wandloch'], [data-art='startloch'], [data-art='seil']) > span { background: var(--blattgruen); }
 /* Ein Ausgang und sein Werkzeug: ein dicker Rand in ihrer Farbe. Innen bleibt es hell, damit Bild und Meter zu lesen sind. */
 .skj-wegpunkt:is([data-art='ausgang'], [data-art='werkzeug']) > span { width: 54px; height: 54px; box-sizing: border-box; background: var(--creme); box-shadow: inset 0 0 0 5px var(--ausgang, var(--senf)), 0 0 0 2px #fbf7ecb0; }
 .skj-wegpunkt[data-art='ausgang'] > span { border-radius: 14px; }
@@ -110,7 +110,13 @@
 .sk .skj-auswege [data-art='karton'] .skj-bild { width: 34px; height: 34px; }
 .skj-auswege [data-art='karton'] i { left: -8px; top: -8px; width: 16px; height: 16px; transform: rotate(var(--dreh, 180deg)) translateY(-37px); }
 .skj-auswege [data-davor] b { background: #d5ebc2; box-shadow: 0 0 0 4px #57ad3f; }
+/* Die Waffe zu einem offenen Ausgang, und der Ausgang, zu dem sie gehört, solange das Alien sie trägt: so groß wie eine Panne, aber in seiner Farbe. */
+.skj-auswege :is([data-art='waffe'], [data-ruft]) { z-index: 1; }
+.skj-auswege :is([data-art='waffe'], [data-ruft]) b { width: 48px; height: 48px; border-width: 3px; border-radius: 50%; background: radial-gradient(circle, var(--creme) 50%, var(--ausgang, var(--senf)) 53%); box-shadow: 0 0 0 3px #fbf7ec; animation: skj-lockt 0.5s ease-in-out infinite alternate; }
+.sk .skj-auswege :is([data-art='waffe'], [data-ruft]) .skj-bild { width: 30px; height: 30px; }
+.skj-auswege [data-ruft] b { border-radius: 12px; }
 .skj-auswege i { position: absolute; left: -6px; top: -6px; width: 12px; height: 12px; transform: rotate(var(--dreh, 180deg)) translateY(-19px); background: var(--tinte); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.skj-auswege :is([data-art='waffe'], [data-ruft]) i { left: -9px; top: -9px; width: 18px; height: 18px; transform: rotate(var(--dreh, 180deg)) translateY(-35px); }
 .skj-auswege [data-zu] { opacity: 0.86; }
 .skj-auswege [data-art='werkzeug'] b { width: 32px; height: 32px; border-radius: 50%; background: radial-gradient(circle, var(--creme) 54%, var(--ausgang, var(--senf)) 58%); }
 /* Offen, oder ein Tor: Dort geht es jetzt wirklich hinaus. */
@@ -163,6 +169,8 @@
 .sk .skj-hinweis[data-ton='warnung'] { border: 3px solid var(--creme); background: #a83a1c; color: #fff; font-size: 18px; animation: skj-warnen 0.35s ease-in-out infinite alternate; }
 .sk .skj-hinweis[data-ton='gross'] { border: 3px solid var(--tinte); background: var(--creme); color: var(--tinte); font-size: 22px; font-weight: 900; line-height: 1.1; animation: skj-herein 0.25s ease-out; }
 .sk .skj-hinweis .skj-bild { width: 40px; height: 40px; }
+.skj-hinweis .skj-farbfeld { width: 40px; height: 40px; }
+.sk .skj-hinweis .skj-farbfeld .skj-bild { width: 25px; height: 25px; }
 /* So breit ist das Schild oben links; bei Menschen kommen die Leben dazu. Der Satz steht in der Mitte und darf es nicht verdecken. */
 .skj-ebene:has(.skj-leben) { --schild: 232px; }
 @media (max-width: 760px) {
@@ -228,6 +236,9 @@
 .sk .skj-hand .skj-greifen, .sk .skj-hand .skj-greifen:hover { background: var(--senf); }
 .sk .skj-hand .skj-greifen[data-davor], .sk .skj-hand .skj-greifen[data-davor]:hover { background: #8fd06f; animation: skj-lockt 0.45s ease-in-out infinite alternate; }
 .sk .skj-hand .skj-greifen[data-voll], .sk .skj-hand .skj-greifen[data-voll]:hover { background: var(--blattgruen); }
+/* Mit der Waffe vor einem offenen Ausgang: in seiner Farbe, wenn sie passt, sonst grau mit einem Strich hindurch. */
+.sk .skj-hand .skj-greifen[data-vor='passt'], .sk .skj-hand .skj-greifen[data-vor='passt']:hover { background: radial-gradient(circle, var(--creme) 58%, var(--ausgang, #8fd06f) 62%); animation: skj-lockt 0.45s ease-in-out infinite alternate; }
+.sk .skj-hand .skj-greifen[data-vor='falsch'], .sk .skj-hand .skj-greifen[data-vor='falsch']:hover { background: #cfc8bb; }
 /* Er springt ins Auge, wenn es etwas zu tun gibt. */
 .skj-tun { animation: skj-herein 0.18s ease-out; }
 .sk .skj-knoepfe .skj-tun, .sk .skj-knoepfe .skj-tun:hover:not(:disabled) { background: var(--senf); }
@@ -236,12 +247,15 @@
 .sk .skj-tun[data-tat='zappeln'] .skj-bild { width: 54px; height: 54px; }
 .skj-tun[data-tat='zappeln'] b { font-size: 19px; }
 /* Am Seil in der Garage dasselbe Spiel, nur ohne Stücke; daneben ein kleiner Knopf zum Loslassen. Er steht hoch genug, dass ihn im Eifer niemand trifft. */
-.sk .skj-knoepfe .skj-tun[data-tat='seiltakt'] { width: 124px; height: 124px; margin: 0 26px 26px 0; }
-.sk .skj-tun[data-tat='seiltakt'] .skj-bild { width: 52px; height: 52px; }
-.skj-tun[data-tat='seiltakt'] b { font-size: 17px; }
+.sk .skj-knoepfe .skj-tun:is([data-tat='seiltakt'], [data-tat='federn']) { width: 124px; height: 124px; margin: 0 26px 26px 0; }
+.sk .skj-tun:is([data-tat='seiltakt'], [data-tat='federn']) .skj-bild { width: 52px; height: 52px; }
+.skj-tun:is([data-tat='seiltakt'], [data-tat='federn']) b { font-size: 17px; }
 .sk .skj-knoepfe .skj-los { width: 66px; height: 66px; margin: 0 14px 0 0; }
 .sk .skj-los .skj-bild { width: 28px; height: 28px; }
 .skj-los b { font-size: 13px; }
+/* Tanzen: hell, solange er steht, und farbig, solange er tanzt. Im Laufen bleibt der Knopf stehen, nur blass: Verschwände er bei jedem Schritt, zappelte die Ecke. */
+.sk .skj-knoepfe .skj-tanz[aria-disabled='true'] { opacity: 0.45; }
+.sk .skj-knoepfe .skj-tanz[aria-pressed='true'], .sk .skj-knoepfe .skj-tanz[aria-pressed='true']:hover { background: var(--senf); }
 /* Aufstehen: so groß wie Zappeln, denn auch hier liegt man da und tut nichts anderes. Er pocht viermal je Sekunde: So schnell drückt, wer am schnellsten wieder steht. */
 .sk .skj-knoepfe .skj-tun[data-tat='aufstehen'] { width: 132px; height: 132px; margin: 0 24px 24px 0; animation: skj-herein 0.18s ease-out, skj-pocht 0.25s ease-out 0.18s infinite; }
 .sk .skj-tun[data-tat='aufstehen'] .skj-bild { width: 58px; height: 58px; }
@@ -281,6 +295,8 @@
 .skj-echo > b { position: absolute; bottom: -13px; padding: 1px 5px; border-radius: 99px; background: var(--tinte); color: var(--creme); font-size: 12px; font-weight: 900; line-height: 1.1; white-space: nowrap; }
 /* Er läuft gerade durch den Garten. */
 .skj-echo[data-draussen] { background: #f0b9a6; border-width: 3px; box-shadow: 0 0 0 4px #e2572fb0; animation: skj-lockt 0.3s ease-in-out infinite alternate; }
+/* Seine Kreatur ist ausgebüxt. */
+.skj-echo[data-tier] { background: #b8f7e4; box-shadow: 0 0 0 4px #7ff0cfb0; animation: skj-lockt 0.3s ease-in-out infinite alternate; }
 .skj-echo i { position: absolute; left: 1px; top: 1px; width: 34px; height: 34px; display: grid; place-items: center; }
 
 /* ------------------------------------------------ Dort hat etwas gekracht: ein breiter Bogen am Rand, so grob, wie das Alien es weiß */

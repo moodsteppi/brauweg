@@ -8,22 +8,23 @@
  *   und durchgang.ts. Jede Person hat ihre eigene Aufgabe, was jeder schafft, zählt zusammen. Was geschafft ist, bleibt auch, wenn alle weglaufen.
  * Welches Spiel: am selben Kästchen oder Ausgang für dieselbe Person keines zweimal, und lieber eines, das lange nicht dran war. Wer
  *   weggeht und wiederkommt, bekommt dasselbe noch einmal, sonst würfelte man sich so ein leichtes.
- * Schreibt auch Mensch.tutAn/zustand (beim Ablassen). Meldet: knackZug, riegel, scheppern. Zahlen: KNACK, KNACKEN, KNACKSPIELE.
+ * Schreibt auch Mensch.tutAn/zustand (beim Ablassen). Meldet: knackZug, riegel, scheppern; am Terrarium meldet terrarium.ts, was danebengeht. Zahlen: KNACK, KNACKEN, KNACKSPIELE.
  */
 import { DURCHGAENGE, klemme } from './arena.js';
 import { anteil, fehlerZeit, knackSchritt, knackZug, neueKnackaufgabe, type Knackurteil } from './knack/index.js';
 import { amWerk } from './horchen.js';
 import { siehtMensch } from './sicht.js';
 import type { Aktion, KnackArt, Kontext, Mensch, MenschId, Riegelstand, RegelteilFabrik, Teilsicht, TunZiel, Welt } from './typen.js';
-import { menschAnSitz } from './welt.js';
-import { KNACKEN, KNACKSPIELE } from './werte.js';
+import { danebengegangen } from './terrarium.js';
+import { menschAnSitz, nurKreatur } from './welt.js';
+import { KNACKEN, KNACKSPIELE, TERRARIUMSPIELE } from './werte.js';
 
 /** Gegen die Rundung aufgelaufener Schritte. */
 const EPS = 1e-9;
 /** Aus so vielen, die am längsten nicht dran waren, wird gelost. */
 const AUSWAHL = 3;
 
-const standVon = (welt: Welt, ziel: TunZiel): Riegelstand => (ziel.art === 'pflanze' ? welt.pflanze : (ziel.art === 'kasten' ? welt.kaesten : welt.durchgaenge)[ziel.nr]!);
+const standVon = (welt: Welt, ziel: TunZiel): Riegelstand => (ziel.art === 'pflanze' ? welt.pflanze : ziel.art === 'terrarium' ? welt.terrarium : (ziel.art === 'kasten' ? welt.kaesten : welt.durchgaenge)[ziel.nr]!);
 export const amKnacken = (f: Mensch): boolean => f.tutAn !== null && amWerk(f.zustand);
 
 export const knacken: RegelteilFabrik = () => {
@@ -33,7 +34,10 @@ export const knacken: RegelteilFabrik = () => {
 
   function artFuer(k: Kontext, wer: MenschId, ziel: TunZiel): KnackArt {
     if (ziel.art === 'pflanze') return 'giessen';
-    const { auf } = standVon(k.welt, ziel), bretter = ziel.art === 'ausgang' && DURCHGAENGE[ziel.nr]!.art === 'bretterloch';
+    const { auf } = standVon(k.welt, ziel);
+    // Am Terrarium steht die Reihenfolge fest: Durch das Loch in der Scheibe kommt man erst an den Riegel und dann an den Deckel.
+    if (ziel.art === 'terrarium') return TERRARIUMSPIELE[auf]!;
+    const bretter = ziel.art === 'ausgang' && DURCHGAENGE[ziel.nr]!.art === 'bretterloch';
     const hier = `${wer} ${ziel.art} ${ziel.nr} `, riegel = `${hier}${auf}`, schon = hatte.get(riegel);
     if (schon) return schon;
     const war = new Set([...hatte].filter(([r]) => r.startsWith(hier)).map(([, art]) => art)), um = (art: KnackArt): number => zuletzt.get(`${wer} ${art}`) ?? 0;
@@ -68,8 +72,13 @@ export const knacken: RegelteilFabrik = () => {
     if (urteil === 'gut' || urteil === 'falsch') k.melde({ art: 'knackZug', mensch: f.id, gut: urteil === 'gut', x: f.x, y: f.y, z: f.z });
     if (urteil === 'falsch') {
       // Ab dem Fehler, nicht ab jetzt: Der Server erfährt ihn später, und an der Wippe rutschte der Schlüssel dann schon wieder, während noch kein Daumen zählt.
-      f.knack!.gesperrtBis = fehlerZeit(f.knack!.aufgabe, um) + KNACKEN.sperre;
-      if (!siehtMensch(k.welt, f)) k.melde({ art: 'scheppern' });
+      const knack = f.knack!, { aufgabe } = knack;
+      knack.gesperrtBis = fehlerZeit(aufgabe, um) + KNACKEN.sperre;
+      if (aufgabe.art === 'schnitt' || aufgabe.art === 'haken' || aufgabe.art === 'gloeckchen') {
+        // Die Aufgabe steht schon wieder am Anfang, also zählt auch nichts mehr von dem, was bis hierher geschafft war.
+        Object.assign(knack, { gezaehlt: 0, seit: k.welt.zeit });
+        danebengegangen(k, f, aufgabe.art);
+      } else if (!nurKreatur(k.welt) && !siehtMensch(k.welt, f)) k.melde({ art: 'scheppern' });
     }
     verbuche(k, f);
   }

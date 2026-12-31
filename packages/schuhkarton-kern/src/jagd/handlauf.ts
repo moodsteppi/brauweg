@@ -7,7 +7,7 @@
 import { BETT, PAPPE, amHohenVorbei, bremst, obersteFlaeche, unterBett } from './arena.js';
 import { insHaus } from './grund.js';
 import type { Flaeche, Punkt, Punkt3 } from './typen.js';
-import { ALIEN, DT, PANNE } from './werte.js';
+import { ALIEN, DT, PANNE, WAFFE } from './werte.js';
 
 const abstand = (a: Punkt, b: Punkt): number => Math.hypot(a.x - b.x, a.z - b.z);
 
@@ -43,6 +43,8 @@ export interface Handziel {
   langsam: boolean;
   /** So hoch ist, was sie trägt; `null` ohne Ding. Damit bleibt sie im Haus. */
   last: number | null;
+  /** Sie trägt eine Waffe: Damit kommt sie überallhin, aber langsamer. */
+  bewaffnet: boolean;
   /** So hoch steht, wen sie sucht oder meint. */
   sucht: number;
   /** Sie meint jemanden und nicht eine Stelle. */
@@ -58,7 +60,7 @@ export function handTakt({ ort, v, hoch }: Handlauf, w: Handziel, fest: readonly
   const ziel = amHohenVorbei(w.last === null ? w.ziel : imHaus(w.ziel));
   // Zwischen den Stapeln unter dem Bett stochert sie nur, wenn sie dort etwas will. Wer in den Garten zeigt, dessen Hand zieht darüber hinweg.
   const gebremst = bremst(ort, unterBett(ziel) ? w.sucht : BETT.oben);
-  const tempo = ALIEN.handTempo * (w.eilt ? ALIEN.sprint : 1) * (w.langsam ? PANNE.langsam : 1) * (gebremst ? ALIEN.geistern : 1);
+  const tempo = ALIEN.handTempo * (w.eilt ? ALIEN.sprint : 1) * (w.langsam ? PANNE.langsam : 1) * (w.bewaffnet ? WAFFE.tempo : 1) * (gebremst ? ALIEN.geistern : 1);
   // In der Wand bremst sie sofort: Mit ihrer gewöhnlichen Kraft wäre sie halb hindurch, bevor man etwas davon merkt.
   const s = handSchritt(ort, v, ziel, dt, tempo, ALIEN.handKraft * (w.eilt || gebremst ? 2 * ALIEN.sprint : 1));
   // Sie steigt vor der Kante, nicht erst darüber.

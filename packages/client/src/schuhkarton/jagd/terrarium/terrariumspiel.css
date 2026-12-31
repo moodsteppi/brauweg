@@ -1,0 +1,16 @@
+/* Die Aufgaben am Terrarium. Leiste, Punkte und Warnrand kommen aus minispiele.css, der Knopf zum Abbrechen aus knackspiel.css. */
+.skt { cursor: grab; }
+.skt .skm-finger { cursor: inherit; }
+.skt:active { cursor: grabbing; }
+.sk .skt .skm-kopf[data-fertig] { background: #d5ebc2; }
+.skt[data-gesperrt] .skm-kopf { background: #f0c9bd; border-color: #a83a1c; }
+/* Wie nah man daran ist, gehört zu werden: ein Balken über die ganze Breite der Leiste. */
+.sk .skt .skm-kopf { padding-bottom: 17px; }
+.skt-laut { position: absolute; left: 0; right: 0; bottom: 0; height: 11px; border-top: 2.5px solid var(--tinte); background: #fff; }
+.skt-laut i { display: block; height: 100%; background: #6fae4e; transform-origin: left; transform: scaleX(0); }
+.skt-laut i[data-laut='gelb'] { background: #e6b13f; }
+.skt-laut i[data-laut='rot'] { background: #c8402c; }
+/* Unten rechts am Daumen, wie bei den Karten; hochkant in der Mitte. */
+.skt-ab { right: calc(var(--rechts) + 8px); bottom: calc(var(--unten) + 12px); pointer-events: auto; }
+@media (max-aspect-ratio: 1/1) { .skt-ab { right: 50%; translate: 50% 0; } }
+@media (min-height: 620px) and (min-width: 1000px) { .sk .skt .skm-kopf { padding-bottom: 24px; } .skt-laut { height: 14px; } }

@@ -4,7 +4,7 @@
  */
 import type { ReactNode } from 'react';
 
-import type { KartonwegArt, SkinId, SpielArt, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { KartonwegArt, Pannenart, SkinId, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { FARBE, SKINFARBE } from '../../farben';
 import { ALIENFARBEN } from '../../modelle/alien/palette';
@@ -13,7 +13,7 @@ import { istPinguin, Pinguingesicht } from '../../oberflaeche/rahmen/Pinguine';
 import type { TatArt } from './tun';
 
 const { blaugrau, blattgruen, terrakotta, senf, pflaume, creme, papier } = FARBE;
-const HOLZ = '#d9a86c', WAND = '#e9d3ab', GLAS = '#cfe5ea', LOCH = '#4a3f4d', STAHL = '#d3dde0', PAPPE = '#cf9f63', ZIEGEL = '#c98d6c', ERDE = '#9b7753';
+const FLAUSCH = '#5d4777', HOLZ = '#d9a86c', WAND = '#e9d3ab', GLAS = '#cfe5ea', LOCH = '#4a3f4d', STAHL = '#d3dde0', PAPPE = '#cf9f63', ZIEGEL = '#c98d6c', ERDE = '#9b7753';
 
 const Bild = ({ children }: { children: ReactNode }): ReactNode => <svg className="skj-bild" viewBox="0 0 48 48" aria-hidden="true">{children}</svg>;
 /** Eine kleine Figur; `x` und `y` sind die Mitte des Kopfes, die Füße stehen 18 tiefer. */
@@ -35,10 +35,17 @@ const Kriecher = ({ x, y }: { x: number; y: number }): ReactNode => (
 /** Ein Loch im Boden, aus dem eine Leiter schaut. */
 const Leiter = (): ReactNode => <><path d="M4 22h40v21H4Z" fill={LOCH} /><path d="M9 12v28m14-28v28M9 18h14M9 26h14M9 34h14" stroke={FARBE.tinte} strokeWidth="7.5" /><path d="M9 12v28m14-28v28M9 18h14M9 26h14M9 34h14" stroke={senf} strokeWidth="3" /></>;
 
+/** Der Kopf der Kreatur, um die Mitte: Fledermausohren, zwei riesige Augen, zwei Zähnchen. Auch auf der Karte. */
+export const KreaturG = (): ReactNode => (
+  <g strokeLinejoin="round"><path d="M-13 -5 -15 -19-4 -12Zm26 0 2 -14-11 7Z" fill={FLAUSCH} /><circle cy="2" r="14" fill={FLAUSCH} /><circle cx="-6" cy="1" r="5.6" fill={creme} strokeWidth="1.6" /><circle cx="6" cy="1" r="5.6" fill={creme} strokeWidth="1.6" />
+    <g stroke="none"><circle cx="-5" cy="2" r="3.7" fill={FARBE.tinte} /><circle cx="5" cy="2" r="3.7" fill={FARBE.tinte} /><circle cx="-6.4" cy="0.4" r="1.4" fill={creme} /><circle cx="3.6" cy="0.4" r="1.4" fill={creme} /><path d="M-3.4 9.4h2.8l-1.4 3.4ZM0.6 9.4h2.8l-1.4 3.4Z" fill={creme} /></g></g>
+);
+
 /** Auch die Wege aus dem Schuhkarton: Sie haben keinen Knopf, aber ein Zeichen, das hinzeigt. */
 type Bildart = TatArt | KartonwegArt;
 const TAT: Partial<Record<Bildart, ReactNode>> = {
   zappeln: <><circle cx="24" cy="12" r="6" fill={creme} /><path d="M18 34V25a6 6 0 0 1 12 0v9Z" fill={blaugrau} /><path d="m18 26-8-7m20 7 8-7M20 34l-6 8m14-8 6 8M5 28c-2 3-2 6 0 9m38-9c2 3 2 6 0 9" /></>,
+  klebt: <><path d="M4 4h40v40H4Z" fill={creme} /><path d="M24 5l-3 5m-15 12 5 1m31-3-5 2M10 42l4-4m25 3-4-4" /><circle cx="24" cy="14" r="6" fill={terrakotta} /><path d="M19 22h10l1 11H18Z" fill={blaugrau} /><path d="m19 24-9-7m19 7 9-7M20 33l-6 9m14-9 6 9" strokeWidth="4.5" /></>,
   aufstehen: <><path d="M3 43h42" strokeWidth="4" /><g transform="rotate(-52 14 38)"><path d="M8 40V28a6 6 0 0 1 12 0v12Z" fill={blaugrau} /><circle cx="14" cy="18" r="6" fill={creme} /></g><path d="m14 36 15 0 9 6" strokeWidth="5" /><path d="M36 31V8m-8 8 8-8 8 8" stroke={FARBE.tinte} strokeWidth="9" /><path d="M36 31V8m-8 8 8-8 8 8" stroke={creme} strokeWidth="3.5" /></>,
   knacken: <><path d="M12 22v-6a11 11 0 0 1 22 0" /><rect x="6" y="21" width="32" height="23" rx="5" fill={senf} /><path d="M22 30v7" strokeWidth="6" /><path d="M43 6 27 29" stroke={FARBE.tinte} strokeWidth="7" /><path d="M43 6 27 29" stroke={creme} strokeWidth="2.5" /></>,
   stemmen: <><path d="M2 21h11m22 0h11" strokeWidth="4.5" /><g transform="rotate(-14 24 13)"><rect x="8" y="6" width="32" height="10" rx="2" fill={terrakotta} /><path d="M12 13h27" stroke={creme} strokeWidth="3" /></g><circle cx="24" cy="29" r="5" fill={creme} /><path d="M18 45v-6a6 6 0 0 1 12 0v6Z" fill={blaugrau} /><path d="m18 38-4-14m16 14 4-16" strokeWidth="4" /></>,
@@ -46,6 +53,7 @@ const TAT: Partial<Record<Bildart, ReactNode>> = {
   hinauf: <><Leiter /><path d="M36 17V4m-6 5 6-6 6 6" strokeWidth="4.5" /></>,
   bodenloch: <><path d="M9 24v14c0 9 30 9 30 0V24" fill={PAPPE} /><ellipse cx="24" cy="24" rx="15" ry="7" fill={LOCH} /><path d="M24 2v22m-8-8 8 8 8-8" stroke={FARBE.tinte} strokeWidth="9" /><path d="M24 2v22m-8-8 8 8 8-8" stroke={creme} strokeWidth="3.5" /></>,
   wandloch: <><path d="M3 4h42v40H3Z" fill={PAPPE} /><path d="m12 37-3-11 5-10 8 1 7-6 9 7-1 9 3 9-9 3Z" fill={blattgruen} /><Kriecher x={22} y={31} /></>,
+  startloch: <><path d="M3 4h42v40H3Z" fill={PAPPE} /><path d="M11 44 12 24l5-9 8-2 8 3 4 9 1 19Z" fill={blattgruen} /><Kriecher x={22} y={31} /></>,
   seil: <><path d="M3 4h42v11H3Z" fill={PAPPE} /><path d="M17 5v40" stroke={FARBE.tinte} strokeWidth="6.5" /><path d="M17 5v40" stroke={senf} strokeWidth="2.6" /><Kerl x={24} y={23} /><path d="M40 21v18m-5-5 5 5 5-5" strokeWidth="4" /></>,
   leiter: <><path d="M3 4h42v40H3Z" fill={PAPPE} /><path d="M10 3v42M26 3v42M10 12h16M10 22h16M10 32h16M10 41h16" stroke={FARBE.tinte} strokeWidth="7" /><path d="M10 3v42M26 3v42M10 12h16M10 22h16M10 32h16M10 41h16" stroke={senf} strokeWidth="3" /><path d="M37 40V10m-6 7 6-7 6 7" stroke={FARBE.tinte} strokeWidth="8" /><path d="M37 40V10m-6 7 6-7 6 7" stroke={creme} strokeWidth="3.5" /></>,
   ziehen: <><path d="M27 5q9-4 17 0v40H27q-4-5 0-10-5-5 0-10-5-5 0-10-4-5 0-10Z" fill={blattgruen} /><Kerl x={16} y={20} /><path d="m18 26 8-8M8 17V5m-5 5 5-5 5 5" strokeWidth="4" /></>,
@@ -64,12 +72,16 @@ const TAT: Partial<Record<Bildart, ReactNode>> = {
   zielen: <><path d="M9 44 13 30h16l5 14Z" fill={blaugrau} /><path d="m14 31 14-20 9 6-13 19Z" fill={senf} /><path d="M33 13c-1-6 2-10 7-10M33 13c5 3 9 1 11-3" strokeWidth="4" /><circle cx="20" cy="31" r="4.5" fill={creme} /></>,
   schiessen: <><circle cx="24" cy="24" r="16" fill={creme} /><circle cx="24" cy="24" r="8" fill={terrakotta} /><path d="M24 3v13m0 16v13M3 24h13m16 0h13" strokeWidth="4" /></>,
   hangeln: <><path d="M15 3v42" stroke={FARBE.tinte} strokeWidth="7" /><path d="M15 3v42" stroke={senf} strokeWidth="3" /><Kerl x={24} y={22} /><path d="M39 36V11m-6 7 6-7 6 7" strokeWidth="4.5" /></>,
+  federn: <><path d="M4 36q20-15 40-3-20 12-40 3Z" fill={blattgruen} /><path d="M10 35q14-6 27-2" fill="none" /><path d="M24 24V5m-7 7 7-7 7 7" strokeWidth="4" /><path d="M9 43q14 4 30 0" fill="none" /></>,
   seiltakt: <><path d="M24 2v44" stroke={FARBE.tinte} strokeWidth="7" /><path d="M24 2v44" stroke={senf} strokeWidth="3" /><path d="M17 12h14v8H17ZM15 26h14v8H15Z" fill={creme} /><path d="M41 32V13m-5 6 5-6 5 6M7 32V13m-5 6 5-6 5 6" strokeWidth="4" /></>,
   abheben: <><path d="M3 27 45 7 31 39 21 29Z" fill={papier} /><path d="M45 7 21 29v13l6-8" fill={GLAS} /><path d="M8 38c3-2 5-2 8-1M5 44c4-2 7-2 11 0" strokeWidth="3" /></>,
   umkehren: <><path d="M14 3h20v42H14Z" fill={STAHL} /><path d="M12 9h24M12 39h24" strokeWidth="5" /><path d="M24 15v18m-7-7 7 7 7-7" strokeWidth="5" /></>,
+  terrarium: <><path d="M4 44V15h40v29Z" fill={GLAS} /><path d="M2 15 40 3l3 8" fill="none" strokeWidth="5" /><g transform="translate(24 31) scale(0.8)"><KreaturG /></g></>,
   luke: <><path d="M4 30 24 20l20 10-20 13Z" fill={LOCH} /><path d="M24 20 44 30V11L24 3Z" fill={HOLZ} /><Kerl x={20} y={15} /></>,
 };
 /** Loslassen: eine offene Hand, und er fällt. */
+/** Eine Figur, die sich in den Hüften wiegt, mit zwei Noten. */
+export const Tanzbild = (): ReactNode => <Bild><path d="M20 20q8 8 1 15M20 22l-10-7M21 23l9 6M21 35l-7 11M21 35l9 10" strokeWidth="4.5" fill="none" /><circle cx="19" cy="11" r="6.5" fill={senf} /><path d="M35 24V9l9-3v14" strokeWidth="3.4" fill="none" /><circle cx="32" cy="24" r="3.4" fill={FARBE.tinte} /><circle cx="41" cy="20" r="3.4" fill={FARBE.tinte} /></Bild>;
 export const Losbild = (): ReactNode => <Bild><path d="M14 2v18" stroke={FARBE.tinte} strokeWidth="7" /><path d="M14 2v18" stroke={senf} strokeWidth="3" /><Kerl x={28} y={12} /><path d="M28 33v12m-6-6 6 6 6-6" strokeWidth="4.5" /></Bild>;
 export const TatBild = ({ art }: { art: Bildart }): ReactNode => { const bild = TAT[art] ?? STREICH[art]; return bild ? <Bild>{bild}</Bild> : null; };
 
@@ -95,7 +107,7 @@ const BOLLERT = <><path d="M13 20h22l4 6v14H9V26Z" fill={terrakotta} /><path d="
 const LAEUFT = <><path d="M6 12h20q12 0 12 12v3H28v-3q0-3-3-3H6Z" fill={STAHL} /><path d="M16 12V6M9 5h14" stroke={terrakotta} strokeWidth="5" /><path d="M29 30h8v9h-8Z" fill={GLAS} /><path d="M3 41q5-4 10 0t10 0 10 0 10 0" stroke={blaugrau} strokeWidth="5" /></>;
 const KLOPFT = <><path d="M6 14h7v28H6Zm11 0h7v28h-7Zm11 0h7v28h-7Z" fill={creme} /><path d="M3 20h36M3 36h36" strokeWidth="4" /><path d="M40 28h6" strokeWidth="5" /><path d="M10 9q-3-3 0-6m11 6q-3-3 0-6m11 6q-3-3 0-6" stroke={terrakotta} strokeWidth="3.5" /></>;
 /** Was im Haus kaputtgehen kann. */
-const PANNE: Record<SpielArt, ReactNode> = {
+const PANNE: Record<Pannenart, ReactNode> = {
   kessel: <><path d="M9 26a13 11 0 0 1 26 0l3 17H6Z" fill={blaugrau} /><path d="M36 32c4-1 5-6 9-9M14 17c0-12 16-12 16 0" /><path d="M22 14v-3" strokeWidth="5" /><path d="M40 16c-3-4 3-6 0-10" /></>,
   fliege: <><path d="M22 22C10 5 0 14 8 21s14 3 14 1Zm4 0C38 5 48 14 40 21s-14 3-14 1Z" fill={GLAS} /><path d="M17 27a7 8 0 0 1 14 0v7a7 8 0 0 1-14 0Z" fill={pflaume} /><path d="M20 21h.1M28 21h.1" stroke={terrakotta} strokeWidth="6" /><path d="m16 31-7 4m23-4 7 4" /></>,
   suppe: <><path d="M7 21h34v16a6 6 0 0 1-6 6H13a6 6 0 0 1-6-6Z" fill={blaugrau} /><path d="M5 21c0-7 6-9 9-6 3-5 9-5 11 0 4-5 9-3 10 0 4-2 9 1 8 6-2 3-4 1-5 3s0 7-3 7-2-7-4-9c-3 1-20 0-22 1s0 6-2 6-2-7-2-8Z" fill={terrakotta} /></>,
@@ -128,7 +140,12 @@ const Gruppe = ({ x, y, s = 1, children }: { x: number; y: number; s?: number; c
   <g transform={`translate(${x} ${y}) scale(${s}) translate(-24 -24)`} fill="none" stroke={FARBE.tinte} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">{children}</g>
 );
 type Lage = { x: number; y: number; s?: number };
-export const Pannenbild = ({ spiel }: { spiel: SpielArt }): ReactNode => <Bild>{PANNE[spiel]}</Bild>;
+export const Pannenbild = ({ spiel }: { spiel: Pannenart }): ReactNode => <Bild>{PANNE[spiel]}</Bild>;
+
+/** Die Waffen des Alien. Klein sehen sie alle gleich aus: Welche es ist, sagt die Farbe ihres Ausgangs, die von außen kommt (farbstil.ts). `kreuz`: Hier passt sie nicht. */
+const WAFFE = <><path d="M32 13h13M32 22h13" strokeWidth="5" /><path d="M4 9h25l4 4v9l-4 4H18l-3 4 3 13H7L4 27Z" fill={blaugrau} /><path d="M8 13h15v9H8Z" fill="var(--ausgang, #f2c53d)" /><circle cx="42" cy="17.5" r="4.5" fill="var(--ausgang, #f2c53d)" /><path d="M18 30c7 1 8-3 7-4M11 9V4h10v5" /></>;
+export const Waffenbild = ({ kreuz = false }: { kreuz?: boolean }): ReactNode => <Bild>{WAFFE}{kreuz && <><path d="M8 40 40 8" stroke={creme} strokeWidth="11" /><path d="M8 40 40 8" stroke={terrakotta} strokeWidth="6" /></>}</Bild>;
+export const WaffenG = (lage: Lage): ReactNode => <Gruppe {...lage}>{WAFFE}</Gruppe>;
 
 export const WerkzeugG = ({ art, ...lage }: Lage & { art: WerkzeugArt }): ReactNode => <Gruppe {...lage}>{WERKZEUG[art]}</Gruppe>;
 export const Werkzeugbild = ({ art }: { art: WerkzeugArt }): ReactNode => <Bild>{WERKZEUG[art]}</Bild>;
@@ -206,6 +223,8 @@ export const Menuebild = (): ReactNode => <Bild><path d="M8 14h32M8 24h32M8 34h3
 /** Zeigt nach oben; wohin es wirklich geht, dreht das Element ringsum. */
 export const Pfeilbild = ({ farbe }: { farbe: string }): ReactNode => <Bild><path d="M24 5 38 38 24 30 10 38Z" fill={farbe} /></Bild>;
 
+/** Das Gesicht der ausgebüxten Kreatur. */
+export const Tiergesicht = (): ReactNode => <Bild><g transform="translate(24 27) scale(1.15)"><KreaturG /></g></Bild>;
 /** Gesicht einer Figur mit ihrem Erkennungszeichen, damit niemand nur nach der Farbe gehen muss. Bei den verkleideten Pinguinen und beim Churro ist es der Kopf ihrer Zeichnung. */
 export const Gesicht = ({ id }: { id: SkinId }): ReactNode => (id === 13 ? <Bild><Churrogesicht /></Bild> : id !== 5 && istPinguin(id) ? <Bild><Pinguingesicht id={id} /></Bild> : (
   <Bild>

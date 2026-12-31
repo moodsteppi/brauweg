@@ -5,12 +5,17 @@
  * Dazu der allerletzte: Wer zum dritten Mal gefangen wird, sieht einmal zu, wie er ins Einmachglas fällt und der Deckel zugeht (GLASFILM). Danach schaut er frei zu.
  * Und wer entkommt, sieht seine Flucht (FLUCHTFILM); wie die aussieht, steht in modelle/flucht/ablauf.ts.
  *
+ * Und der zur Kreatur (KREATURFILM): Wer sie befreit hat, sieht, wie sie auf den Rand klettert und davonflattert. Das Alien ahnt davon noch nichts.
+ *
  * Nur Rechnen: kein three.js. Wo sie wann steht, sind Stützpunkte; dazwischen fährt sie weich und nie über einen hinaus, damit sie in keinem Möbel landet (sabotagefilm.test.ts).
  */
 import { MASCHINEN, RAUMSCHIFF } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { LOCH } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
+import { VERSATZ } from '@brauweg/schuhkarton-kern/jagd/biosphaere';
+import { hinaus } from '@brauweg/schuhkarton-kern/jagd/kreatur';
 import type { MenschId, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { FEHLSTART } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { KREATUR } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { insBild } from './ebene';
 import { weich, type Stelle, type Stuetze } from './filmweg';
@@ -57,6 +62,14 @@ const glasfilm = ({ x, y, z }: Punkt3): Film => ({
   schnitt: true,
   dauer: GLASENDE,
 });
+
+/** Nach allen Gläsern. Gezählt wird ab dem Augenblick, in dem sie frei ist (KreaturSicht.seit). */
+export const KREATURFILM = 30;
+export const KREATURENDE = KREATUR.raus + 0.45;
+/** Ein Ort im eigenen Maß des großen Terrariums (biosphaere.ts). */
+const beimGlas = (x: number, y: number, z: number): Stelle => [x + VERSATZ.x, y, z + VERSATZ.z];
+/** Wo ihr Kopf ist, während sie hinausklettert. */
+const dieKreatur = (t: number): Stelle => { const o = hinaus(Math.min(1, t / KREATUR.raus)); return [o.x, o.y + 0.5, o.z]; };
 
 interface Film {
   stuetzen: readonly Stuetze[];
@@ -120,6 +133,23 @@ const FILME: Readonly<Record<number, Film>> = {
       { t: ZF.ende, ort: [12.1, 5.2, 35.9], ziel: [TV.x, 5.0, 43.3], offen: 54 },
     ],
     ruhig: [[0, 1], [ZF.trifft - 0.05, 3]],
+  },
+  // Der Deckel geht auf, sie schaut über den Rand direkt in die Kamera, flattert über den Felsen, stemmt die große Klappe auf und ist im Zimmer.
+  [KREATURFILM]: {
+    stuetzen: [
+      { t: 0, ort: beimGlas(9.6, 4.6, 16.9), ziel: beimGlas(8.1, 1.4, 14.4), offen: 52 },
+      { t: 0.95, ort: beimGlas(9.3, 4.4, 17.1), ziel: beimGlas(8.3, 2.4, 14.8), offen: 48 },
+      { t: 1.6, ort: beimGlas(9.1, 3.9, 17.5), ziel: dieKreatur, offen: 40 },
+      { t: 2.2, ort: beimGlas(9.2, 3.9, 17.5), ziel: dieKreatur, offen: 38 },
+      { t: 2.9, ort: beimGlas(11.6, 4.3, 18.6), ziel: dieKreatur, offen: 50 },
+      // Über den Wäschekorb hinweg, der vor der Klappe steht.
+      { t: 3.5, ort: beimGlas(18.8, 2.7, 19.6), ziel: dieKreatur, offen: 46 },
+      { t: 4.1, ort: beimGlas(18.5, 2.6, 19.1), ziel: dieKreatur, offen: 44 },
+      { t: KREATURENDE, ort: beimGlas(18.9, 2.8, 19.7), ziel: dieKreatur, offen: 54 },
+    ],
+    ruhig: [[0, 1], [2, 3], [5, 7]],
+    heim: 0.5,
+    dauer: KREATURENDE,
   },
   // Dicht am Griff, solange er zieht. Springt der Motor an, steigt sie zwischen den Rippen der Haube hinaus und schaut von draußen zu, wie die Motorplatte auffliegt.
   [MOTOR]: {
@@ -201,7 +231,8 @@ export const filmende = (nr: number): number => FILME[nr]?.dauer ?? zeiten(nr).e
 export interface Filmauftrag { nr: number; t: number }
 export interface Filmbild { lage: Kameralage; ziel: Punkt3 }
 
-const zwischen = (a: Kameralage, b: Kameralage, k: number): Kameralage => {
+/** Auf halbem Weg von einer Lage zur anderen. */
+export const zwischen = (a: Kameralage, b: Kameralage, k: number): Kameralage => {
   const m = (x: number, y: number): number => x + (y - x) * k;
   return { ort: { x: m(a.ort.x, b.ort.x), y: m(a.ort.y, b.ort.y), z: m(a.ort.z, b.ort.z) }, gier: a.gier + kurz(b.gier - a.gier) * k, neigung: m(a.neigung, b.neigung), oeffnung: m(a.oeffnung, b.oeffnung) };
 };

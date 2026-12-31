@@ -52,6 +52,19 @@ describe('Der Weg durch die Luft in der Anzeige', () => {
     expect(satz(im({ x: 70, y: 7, z: 52 }, true))).toBe('drueber');
     expect(satz(im({ x: 70, y: 1.8, z: 52 }, true))).toBe('tief');
   });
+  it('steckt Kaugummi im Loch, geht es noch einmal zur Hakenkanone; wer da schon flog, kommt noch hinaus', () => {
+    const VERSTOPFT = { ...LOCHDA, gummi: 150 }, zielt = (gummi?: true): Luftweg => ({ art: 'zielt', keim: 1, seit: 0, x: 0, z: 0, laedt: 0, ...(gummi && { gummi }) });
+    expect(satz(da({ x: 12, y: 0, z: 34 }, { stand: { ...VERSTOPFT, gummi: ZEIT - 1 } })), 'das erfahren alle').toBe('gummi');
+    expect(satz(da(KANONENPLATZ, { stand: VERSTOPFT }))).toBe('gummi');
+    expect(satz(da(KANONENPLATZ, { zustand: 'zielt', luftweg: zielt(true), stand: VERSTOPFT }))).toBe('schiessGummi');
+    expect(satz(da(OBEN, { stand: VERSTOPFT }))).toBe('gummiOben');
+    expect(fliegerzeichen(da(FERN, { stand: VERSTOPFT }), null)).toMatchObject({ ort: KANONENPLATZ, offen: false, zu: false });
+    const im = (loch: boolean): Sicht => da({ x: 50, y: 9, z: 52 }, { zustand: 'fliegt', luftweg: neuerFlug(loch), stand: VERSTOPFT });
+    expect([satz(im(true)), wo(im(true))]).toEqual(['durchsLoch', LOCH]);
+    expect(satz(im(false))).toBe('gummiImLoch');
+    // Noch ohne Seil bleibt es beim Ring.
+    expect(fliegerzeichen(da(FERN, { stand: { ...VERSTOPFT, seil: null } }), null)?.ort).toEqual(KANONENPLATZ);
+  });
   it('im Rohr, auf dem kleinen Brett, wenn es knarrt, und wenn das Raumschiff verrücktspielt', () => {
     expect(satz(da({ x: STEIGBRETT.x, y: 5, z: STEIGBRETT.z }, { gang: STEIGWEG.nr }))).toBe('steigrohr');
     const oben = { x: STEIGBRETT.x, y: STEIGBRETT.y, z: STEIGBRETT.z };

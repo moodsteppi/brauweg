@@ -8,7 +8,7 @@
  * Still bleiben darf ein Vorfall nur mit Grund: `{ stumm: '…' }`.
  */
 import { DINGE, DURCHGAENGE, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
-import type { DingArt, DurchgangArt, EreignisInhalt, Rolle, SpielArt, StreichSicht } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { Blattwas, DingArt, DurchgangArt, EreignisInhalt, Pannenart, Rolle, SpielArt, StreichSicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { STREICH } from '@brauweg/schuhkarton-kern/jagd/werte';
 import type { Stimmung } from '../../klang/stimme';
 import type { Klangname } from './rezepte';
@@ -29,12 +29,14 @@ export interface Stumm { stumm: string }
 export type Antwort = Klangname | readonly Klangname[] | Stumm;
 type Zuordnung = { readonly [A in Ereignisart]: Antwort | ((e: Extract<EreignisInhalt, { art: A }>, u: Umstand) => Antwort) };
 
-const DURCHGANG: Record<DurchgangArt, Klangname> = { brett: 'dielen', klappe: 'klappe', fenster: 'klappe', luke: 'dielen', gitter: 'gitter', mauerloch: 'broeckeln', oberlicht: 'seil', abfluss: 'rohr_rutscht', toilette: 'spuelung', grabung: 'broeckeln', rohrloch: 'blech_beult', bretterloch: 'holz_bricht', rutsche: 'rohr_rutscht', schiffsluke: 'klappe', bodenloch: 'rolle_rutscht', wandloch: 'pappe_schlupf', seil: 'seil', leiter: 'diele_knarrt', stadtloch: 'rolle_rutscht', stadtaufzug: 'seil', flieger: 'gitter', steigrohr: 'blech_beult' };
+const DURCHGANG: Record<DurchgangArt, Klangname> = { brett: 'dielen', klappe: 'klappe', fenster: 'klappe', luke: 'dielen', gitter: 'gitter', mauerloch: 'broeckeln', oberlicht: 'seil', abfluss: 'rohr_rutscht', toilette: 'spuelung', grabung: 'broeckeln', rohrloch: 'blech_beult', bretterloch: 'holz_bricht', rutsche: 'rohr_rutscht', schiffsluke: 'klappe', bodenloch: 'rolle_rutscht', wandloch: 'pappe_schlupf', startloch: 'pappe_schlupf', seil: 'seil', leiter: 'diele_knarrt', flieger: 'gitter', steigrohr: 'blech_beult' };
 const STADT: Record<'warnt' | 'laeutet' | 'gefunden' | 'getauscht', Klangname | readonly Klangname[]> = { warnt: 'gloeckchen', laeutet: ['gloeckchen', 'dose_scheppert'], gefunden: 'schluessel', getauscht: ['schluessel_alle', 'knopf_klackt'] };
+/** Auf den Blättern der Liane. */
+const BLATT: Record<Blattwas, Klangname | readonly Klangname[]> = { landet: 'versteck_laub', schnellt: 'sprung', hopst: 'sprung', daneben: ['landung', 'knack_fehler'], rutscht: ['ranken_halten', 'knack_fehler'] };
 /** Beim Heben klingt Hohles aus Pappe anders als der Rest. */
 const PAPPE: ReadonlySet<DingArt | undefined> = new Set(['karton', 'schachtel', 'klorolle']);
 const ausPappe = (ding: number): boolean => PAPPE.has(DINGE[ding]?.art);
-const PANNE: Record<SpielArt, Klangname> = {
+const PANNE: Record<Pannenart, Klangname> = {
   kessel: 'panne_kessel', fliege: 'panne_fliege', suppe: 'panne_suppe', kabel: 'panne_kabel', socken: 'panne_socken',
   rohr: 'panne_rohr', teller: 'panne_teller', katze: 'panne_katze', muell: 'panne_muell', buecher: 'panne_buecher', lampe: 'panne_lampe', schalter: 'panne_schalter', fernseher: 'panne_fernseher', motor: 'panne_motor', wanne: 'panne_wanne',
 };
@@ -67,6 +69,8 @@ export const ZUORDNUNG: Zuordnung = {
   // Wer durch die Luft flog, fällt auf den Rücken, und das klingt schon im Bild (`ruecken` in bildklang.ts). Hier kommt nur dazu, dass es eingeschlagen hat.
   landung: (e) => (e.wucht === undefined ? 'landung' : e.wucht >= 9 ? 'einschlag' : { stumm: 'Den Sturz auf den Rücken lässt das Bild klingen.' }),
   platsch: (e) => (e.laut ? 'platsch_laut' : 'platsch_leise'),
+  // Den Ton dazu, der mit jedem Treffer steigt, gibt anschluss.ts. Daneben klatscht das Blatt.
+  blatt: (e) => BLATT[e.was],
   schlupf: (e) => STOFF[DINGE[e.ding]?.art as DingArt]?.[1],
   durchgang: (e) => DURCHGANG[DURCHGAENGE[e.durchgang]?.art as DurchgangArt],
   knackZug: (e) => (e.gut ? 'knack_gut' : 'knack_fehler'),
@@ -76,6 +80,12 @@ export const ZUORDNUNG: Zuordnung = {
   angesetzt: ['riegel', 'werkzeug_geholt'],
   // Am Klo knarrt dazu der Deckel.
   ausgangOffen: (e) => (DURCHGAENGE[e.durchgang]?.art === 'toilette' ? ['ausgang_offen', 'deckel_knarrt'] : 'ausgang_offen'),
+  waffeDa: 'waffe_da',
+  waffeHoch: 'moebel_hoch',
+  waffeHin: 'moebel_hin',
+  // Beide Seiten hören, dass jetzt eine Waffe warmläuft: Wer noch hinauswill, muss sich beeilen.
+  zumachen: 'waffe_summt',
+  ausgangZu: 'ausgang_zu',
   entdeckt: (e) => (e.moeglich ? 'ausgang_entdeckt' : 'zugenagelt'),
   werkzeugGesehen: 'werkzeug_blinkt',
   werkzeug: 'werkzeug_geholt',
@@ -84,9 +94,19 @@ export const ZUORDNUNG: Zuordnung = {
   // Durch die Erde kommt keine Antwort zurück, sie grollt.
   echo: (e) => (e.unten ? 'echo_unten' : 'echo'),
   aufgestemmt: ['einschlag', 'holz_bricht'],
+  zugeklebt: 'klebeband',
   scheppern: 'scheppern',
   krach: { stumm: 'Jeden Aufschlag lässt die Szene klingen, wenn er im Bild ist (krachklang.ts).' },
   laerm: 'laerm',
+  // Der Patzer verrät, woran jemand gerade ist: Glas, Blech oder das Glöckchen.
+  terrariumLaerm: (e) => (e.was === 'schnitt' ? 'glas_quietscht' : e.was === 'haken' ? 'dose_scheppert' : 'gloeckchen_rasselt'),
+  befreit: 'riegel',
+  kreaturLos: 'kreatur_los',
+  kreaturLaut: (e) => ['kreatur_trippelt', e.flitzt ? 'kreatur_quietscht' : 'kreatur_fiept'],
+  kreaturGefangen: 'kreatur_gefangen',
+  kreaturMuede: 'kreatur_gaehnt',
+  // Der Deckel fällt wieder zu.
+  kreaturDaheim: 'klirren',
   streich: { stumm: 'Vom ersten Handgriff an klingt der Film (marken in modelle/sabotage/ablauf.ts).' },
   // Das Dach verrät niemanden: Nur eine Hand, die selbst gedrückt hat, hört es.
   // Tropfstadt: Erst bimmelt einmal das Glöckchen am Rathaus, dann schlagen sie dazu auf Kronkorken. Was die Hand davon hört, ist der Lärm am Loch.
@@ -108,6 +128,8 @@ export const ZUORDNUNG: Zuordnung = {
   gelandet: 'papier_landet',
   fehlstart: 'schiff_startet',
   loch: 'tor_reisst',
+  // Eine Blase, so groß wie ein Garagenloch: ein Knall, und dann klatscht es.
+  geplatzt: ['stoff_platzt', 'bekleckst'],
   knarrt: 'brett_knarrt',
   kippt: 'holz_bricht',
   schlagAnlauf: 'schlag_anlauf',
@@ -127,7 +149,8 @@ export const ZUORDNUNG: Zuordnung = {
   alienGeht: 'alien_geht',
   alienKommt: 'alien_kommt',
   alienDa: 'alien_da',
-  spielZug: (e) => (e.gut ? 'spiel_gut' : 'spiel_fehler'),
+  // Ein Schuss ist erst einmal ein Schuss, und danach hört man, ob er saß.
+  spielZug: (e) => (e.waffe ? ['waffe_schuss', e.gut ? 'spiel_gut' : 'spiel_fehler'] : e.gut ? 'spiel_gut' : 'spiel_fehler'),
   spielFertig: 'spiel_geschafft',
   endspurt: 'endspurt',
   verlaengerung: 'verlaengerung',
@@ -137,6 +160,10 @@ export const ZUORDNUNG: Zuordnung = {
     if (sieger === 'unentschieden') return 'unentschieden';
     return `${(sieger === 'alien') === (u.rolle === 'alien') ? 'sieg' : 'niederlage'}_${u.rolle}`;
   },
+  // Dass er eingeschlagen hat, klingt schon mit der `landung`; hier bröckelt der Putz, oder die Pappe knickt.
+  klebt: (e) => (e.pappe ? ['karton_hin', 'pappe_reisst'] : ['aufprall', 'kruemel_knirschen']),
+  // Erst zieht es sich wie Klebeband, dann gibt es nach. Den Plumps danach macht der Bauch (`ruecken` in bildklang.ts).
+  pelltAb: ['klebeband', 'ranken_halten'],
 };
 
 /** So lange (s) nach dem Einschlag gilt eine Panne noch als seine. */
@@ -166,5 +193,5 @@ export function klaengeZu(e: JagdEreignis, u: Umstand): readonly Klangname[] {
 
 /** Das Alien kommentiert, was seiner Hand widerfährt. Beim Anlauf schweigt es (siehe klang.ts). */
 export const STIMME_ZU: Partial<Record<Ereignisart, Stimmung>> = {
-  fehlgriff: 'beleidigt', gegriffen: 'froh', geschleudert: 'froh', entwischt: 'neugierig',
+  fehlgriff: 'beleidigt', gegriffen: 'froh', kreaturGefangen: 'froh', geschleudert: 'froh', entwischt: 'neugierig',
 };

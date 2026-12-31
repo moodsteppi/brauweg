@@ -18,7 +18,9 @@ import type { Aktion, AlienSicht, Badlage, Eingabe, Flaeche, Lauffigur, Punkt, P
 import { badlage, nahWanne, RUHIGES_BAD } from '@brauweg/schuhkarton-kern/jagd/wanne';
 import { ALIEN, DT, FLITZER, SCHLAG, STOERT, WURF } from '@brauweg/schuhkarton-kern/jagd/werte';
 
+import { blattzug } from './blattbild';
 import { seilzug } from './flieger/bedienung';
+import { hoeheWie } from './ebene';
 import { kurz } from './kamera';
 
 /** Nach einem Ruckler wird so viel nachgeholt; mehr wäre ein Satz durchs halbe Zimmer. */
@@ -91,10 +93,11 @@ export class Vorhersage {
 
   /** Die eigene Figur im neuesten gerechneten Takt. */
   get stand(): Lauffigur | null { return this.jetzt; }
-  /** null, solange sie nirgends hängt, weder an einer Kante noch am Seil in der Garage. */
+  /** null, solange sie nirgends hängt, weder an einer Kante noch am Seil in der Garage, und in keinem Blatt der Liane steht. */
   get zug(): Zug | null {
     const g = this.jetzt?.klettert ?? this.jetzt?.schwimmt ?? this.jetzt?.gang?.zug, w = this.jetzt?.luftweg;
     if (w?.art === 'seil') return seilzug(w, this.rest);
+    if (this.jetzt?.blatt) return blattzug(this.jetzt, this.rest);
     return g ? { seit: g.seit + this.rest, folge: g.folge, sitzt: imTakt(g.seit + DT), patzer: g.patzer, spaet: g.spaet } : null;
   }
 
@@ -233,22 +236,22 @@ export class Vorhersage {
   // -------------------------------------------------------------- Zeigen
 
   private ort(): Punkt3 & { winkel: number } {
-    const a = this.vorher!, b = this.jetzt!, t = this.rest / DT, m = (von: number, nach: number): number => von + (nach - von) * t;
+    const a = this.vorher!, b = this.jetzt!, ay = hoeheWie(a.y, b.y), t = this.rest / DT, m = (von: number, nach: number): number => von + (nach - von) * t;
     return {
       // Auf die Ebene der Rohre gleitet niemand, dorthin wechselt man.
-      x: m(a.x, b.x), y: Math.abs(b.y - a.y) > SPRUNG ? b.y : m(a.y, b.y), z: m(a.z, b.z), winkel: a.winkel + kurz(b.winkel - a.winkel) * t,
+      x: m(a.x, b.x), y: Math.abs(b.y - ay) > SPRUNG ? b.y : m(ay, b.y), z: m(a.z, b.z), winkel: a.winkel + kurz(b.winkel - a.winkel) * t,
     };
   }
 
   private versatz(von: Punkt3 & { winkel: number }, nach: Punkt3 & { winkel: number }): Punkt3 & { winkel: number } {
-    const x = von.x - nach.x, y = von.y - nach.y, z = von.z - nach.z;
+    const x = von.x - nach.x, y = hoeheWie(von.y, nach.y) - nach.y, z = von.z - nach.z;
     return Math.hypot(x, y, z) > SPRUNG ? { x: 0, y: 0, z: 0, winkel: 0 } : { x, y, z, winkel: kurz(von.winkel - nach.winkel) };
   }
 
   private gleicheAus(war: Punkt3 & { winkel: number }): void {
     if (this.warInHand) return;
     const neu = this.ort(), v = this.versatz(war, neu), e = this.fehler, m = this.messung;
-    const weit = Math.hypot(war.x - neu.x, war.y - neu.y, war.z - neu.z);
+    const weit = Math.hypot(war.x - neu.x, hoeheWie(war.y, neu.y) - neu.y, war.z - neu.z);
     m.letzter = weit;
     m.anzahl++;
     m.groesster = Math.max(m.groesster, weit);
@@ -279,7 +282,7 @@ const WEIT = ALIEN.handTempo * (ALIEN.voraus + 2 * DT);
 const NACHLAUF = 0.3;
 
 /** Was die Hand laut Server gerade tut. */
-export type Handstand = Pick<AlienSicht, 'anlauf' | 'schlag' | 'traegt' | 'haelt' | 'flitzer' | 'pannen'>;
+export type Handstand = Pick<AlienSicht, 'anlauf' | 'schlag' | 'traegt' | 'haelt' | 'flitzer' | 'waffe' | 'pannen'>;
 /** Worüber sie dabei hinwegmuss: Möbel und Wände, und so hoch steht, wen sie sucht. */
 export interface Handumfeld { fest: readonly Flaeche[]; sucht: number }
 const LEER: Handumfeld = { fest: [], sucht: 0 };
@@ -433,7 +436,7 @@ export class Handfuehrung {
       if (druck !== null) { this.weg = Math.min(WEG, druck); this.seitDruck = null; }
       this.gebunden = { x: liegt.x, z: liegt.z, rest: liegt.dauer - (druck ?? this.weg) };
       this.auftrag = null;
-    } else if (a && ((a.rest -= dt) <= 0 || (a.art === 'abstellen' && !stand.traegt && !stand.haelt && !stand.flitzer))) this.auftrag = null;
+    } else if (a && ((a.rest -= dt) <= 0 || (a.art === 'abstellen' && !stand.traegt && !stand.haelt && !stand.flitzer && !stand.waffe))) this.auftrag = null;
     if (!liegt || (this.gebunden && (this.gebunden.rest -= dt) <= 0)) this.gebunden = null;
     // Solange man sie noch zuschlagen sieht, führt der Spieler weiter den Kreis für danach.
     this.nachlauf = (war || a?.art === 'schlagen') && !this.fest ? NACHLAUF : Math.max(liegt && !this.fest ? dt : 0, this.nachlauf - dt);
@@ -445,7 +448,7 @@ export class Handfuehrung {
     if (!ziel) return { ...h, v: { x: 0, z: 0 } };
     return handTakt(h, {
       ziel, eilt: this.gebunden !== null || (this.auftrag !== null && this.auftrag.art !== 'abstellen'), langsam: stand.pannen.some((p) => STOERT[p.spiel] === 'langsam'),
-      last: stand.haelt ? DINGMASS[DINGE[stand.haelt.nr]!.art].h : stand.flitzer ? FLITZER.hoehe : null, sucht, meint: stand.anlauf?.mensch != null,
+      last: stand.haelt ? DINGMASS[DINGE[stand.haelt.nr]!.art].h : stand.flitzer ? FLITZER.hoehe : null, bewaffnet: stand.waffe !== null, sucht, meint: stand.anlauf?.mensch != null,
     }, fest, DT);
   }
 }

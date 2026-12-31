@@ -13,8 +13,7 @@ import { vorlauf } from '@brauweg/schuhkarton-kern/jagd/handlauf';
 import { neuerFlug, neuesSeil } from '@brauweg/schuhkarton-kern/jagd/luftweg';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import { imRohr, ROHREBENE, ROHRLOECHER, rohrBei, rohrDavor } from '@brauweg/schuhkarton-kern/jagd/rohre';
-import { AUFZUG, imStadt, oertlich, stadtDavor, stadtOrt, TORHOEHE } from '@brauweg/schuhkarton-kern/jagd/stadt';
-import { STADTWEG } from '@brauweg/schuhkarton-kern/jagd/stadtnetz';
+import { imStadt, stadtDavor, stadtOrt, TORHOEHE } from '@brauweg/schuhkarton-kern/jagd/stadt';
 import { taktdruck } from '@brauweg/schuhkarton-kern/jagd/takt';
 import { TIEFE, TUNNEL, tunnelBei } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { Aktion, Eingabe, Lauffigur, Punkt, Punkt3, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
@@ -109,7 +108,7 @@ const flucht = (t: number): Partial<Eingabe> => {
 
 describe('eigene Figur bei 120 ms und 5 % Verlust', () => {
   it('läuft und springt am Boden', () => {
-    const f = pruefe('Boden', { start: { x: 6, y: 0, z: 13 }, sekunden: 20, eingabe: flucht });
+    const f = pruefe('Boden', { start: { x: 22, y: 0, z: 13 }, sekunden: 20, eingabe: flucht });
     // Der größte Wert hängt an einer Hausecke: Auf dem Gerät stieß die Figur an, beim Server kam sie vorbei.
     expect(f.groesster).toBeLessThan(2.8);
     expect(f.daneben).toBeLessThan(0.025);
@@ -123,7 +122,7 @@ describe('eigene Figur bei 120 ms und 5 % Verlust', () => {
   });
 
   // Durch alle Löcher im Boden geht es gleich tief hinunter: Eines steht für alle.
-  it.each(DURCHGAENGE.filter((d, i, alle) => !d.hinaus && d.art !== 'rohrloch' && d.art !== 'steigrohr' && !STADTWEG.has(d.art) && alle.findIndex((e) => e.art === d.art) === i))('durch: $art', ({ nr, a, b }) => {
+  it.each(DURCHGAENGE.filter((d, i, alle) => !d.hinaus && d.art !== 'rohrloch' && d.art !== 'steigrohr' && alle.findIndex((e) => e.art === d.art) === i))('durch: $art', ({ nr, a, b }) => {
     const f = pruefe('Durchgang', {
       start: a, sekunden: 7 + DURCHGANG.dauer[DURCHGAENGE[nr]!.art], tun: 0.6, eingabe: () => ({}),
       vorbereiten: (r) => { r.welt.durchgaenge[nr]!.zustand = 'offen'; },
@@ -139,16 +138,17 @@ describe('eigene Figur bei 120 ms und 5 % Verlust', () => {
     expect(f.mehrRuck).toBeLessThan(Math.max(0.05, f.glatt * 0.75));
   });
 
-  it('läuft in Tropfstadt hinein, rennt und springt dort über das Pflaster und fährt mit dem Aufzug, ohne dass es ruckelt', () => {
-    const hinein = pruefe('Stadtloch', { start: { ...stadtDavor, z: stadtDavor.z - 2 }, sekunden: 4, eingabe: () => ({ z: 1 }) });
-    for (const { verlauf } of hinein.fahrten) { expect(verlauf.some((v) => v.gang)).toBe(true); expect(imStadt(verlauf.at(-1)!.y)).toBe(true); }
-    const markt = pruefe('Marktplatz', { start: stadtOrt(8, 0.3, 1), sekunden: 14, eingabe: flucht });
+  it('läuft in vollem Lauf nach Tropfstadt hinein und wieder hinaus, rennt und springt dort durch die Gassen, ohne dass es ruckelt', () => {
+    const hinein = pruefe('Stadtloch', { start: { ...stadtDavor, z: stadtDavor.z - 2 }, sekunden: 3, eingabe: () => ({ z: 1 }) }), hinaus = pruefe('hinaus', { start: stadtOrt(0, TORHOEHE, 1.2), sekunden: 3, eingabe: () => ({ z: -1 }) });
+    // Niemand wird geführt: Es ist ein Schritt wie jeder andere, auf dem Gerät wie beim Server.
+    for (const { verlauf } of [...hinein.fahrten, ...hinaus.fahrten]) expect(verlauf.some((v) => v.gang)).toBe(false);
+    for (const { verlauf } of hinein.fahrten) expect(imStadt(verlauf.at(-1)!.y)).toBe(true);
+    for (const { verlauf } of hinaus.fahrten) expect(imStadt(verlauf.at(-1)!.y)).toBe(false);
+    const markt = pruefe('Gassen', { start: stadtOrt(10.9, 0.3, 3.5), sekunden: 14, eingabe: flucht });
     expect(markt.fahrten.every((f) => f.verlauf.every((v) => imStadt(v.y)))).toBe(true);
-    const hoch = pruefe('Aufzug', { start: stadtOrt(AUFZUG.unten.x, AUFZUG.unten.y, AUFZUG.unten.z), sekunden: 6, eingabe: (t) => (t < 2 ? { z: -1 } : {}) });
-    for (const { verlauf } of hoch.fahrten) expect(oertlich(verlauf.at(-1)!).y).toBeCloseTo(TORHOEHE, 2);
-    // Im Loch wechselt die Ebene der Regeln: In deren Maßen ist das ein Satz von 35 m, im Bild geht es glatt hindurch (ebene.ts).
-    for (const f of [markt, hoch]) expect(f.groesster).toBeLessThan(2.8);
-    for (const f of [hinein, markt, hoch]) expect(f.daneben).toBeLessThan(0.04);
+    expect(markt.groesster).toBeLessThan(2.8);
+    // Im Loch wechselt die Ebene der Regeln: In deren Maßen ist das ein Satz von 35 m, im Bild geht es glatt hindurch (ebene.ts, stadtgang.test.ts).
+    for (const f of [hinein, hinaus, markt]) expect(f.daneben).toBeLessThan(0.04);
   });
 
   it('schlüpft durch Busch und Karton hin und her', () => {
@@ -173,7 +173,8 @@ describe('eigene Figur bei 120 ms und 5 % Verlust', () => {
   });
 
   it('läuft ohne Knopf in ein Rohr, darin um die Ecke und zurück heraus: Die Figur ist sofort drin, wechselt die Ebene in einem Satz und bleibt auf der Bahn des Servers', () => {
-    const l = ROHRLOECHER[1]!, f = pruefe('Rohr', { start: { ...rohrDavor(l), z: rohrDavor(l).z - 2, y: 0 }, sekunden: 12, eingabe: (t) => (t < 2.4 ? { z: 1 } : t < 5 ? { x: 1 } : t < 8 ? { x: -1, z: 0 } : { x: -1 }) });
+    // Hinter ihm steht gleich das Glashaus: Mehr Anlauf als einen halben Meter gibt es dort nicht.
+    const l = ROHRLOECHER[1]!, f = pruefe('Rohr', { start: { ...rohrDavor(l), z: rohrDavor(l).z - 0.5, y: 0 }, sekunden: 12, eingabe: (t) => (t < 2.4 ? { z: 1 } : t < 5 ? { x: 1 } : t < 8 ? { x: -1, z: 0 } : { x: -1 }) });
     for (const { verlauf, server } of f.fahrten) {
       const drin = verlauf.filter((v) => imRohr(v.y));
       expect(drin.length).toBeGreaterThan(300);
@@ -271,7 +272,7 @@ describe('eigene Figur bei 120 ms und 5 % Verlust', () => {
     expect(daneben).toBeLessThan(0.05);
   });
   it('kommt auch bei wirklich verschluckten Nachrichten wieder zusammen', () => {
-    const f = fahre({ start: { x: 6, y: 0, z: 13 }, sekunden: 20, eingabe: (t) => (t < 17 ? flucht(t) : {}), verschluckt: true });
+    const f = fahre({ start: { x: 22, y: 0, z: 13 }, sekunden: 20, eingabe: (t) => (t < 17 ? flucht(t) : {}), verschluckt: true });
     console.info(`Verschluckt: größter Versatz ${cm(f.messung.groesster)}`);
     const b = f.verlauf.at(-1)!;
     expect(Math.hypot(b.x - f.server.x, b.y - f.server.y, b.z - f.server.z)).toBeLessThan(0.05);
@@ -279,7 +280,7 @@ describe('eigene Figur bei 120 ms und 5 % Verlust', () => {
 });
 
 describe('Hand des Alien', () => {
-  const RUHT: Handstand = { anlauf: null, schlag: null, traegt: null, haelt: null, flitzer: null, pannen: [] }, /** Mitten im Wohnzimmer über dem Schuhkarton: Die Hand schwebt darüber hinweg. */ HIER = { x: 27, z: 34 };
+  const RUHT: Handstand = { anlauf: null, schlag: null, traegt: null, haelt: null, waffe: null, flitzer: null, pannen: [] }, /** Mitten im Wohnzimmer über dem Schuhkarton: Die Hand schwebt darüber hinweg. */ HIER = { x: 27, z: 34 };
   /** Lässt so viele Sekunden vergehen, 60 Bilder je Sekunde; `server` steht, wo er steht. */
   const lass = (h: Handfuehrung, sekunden: number, server: Punkt, stand: Handstand = RUHT, senden: (a: Aktion) => void = () => undefined): Punkt => {
     let p = server;
@@ -333,6 +334,8 @@ describe('Hand des Alien', () => {
     };
     const warm = durch(RUHT), kalt = durch({ ...RUHT, pannen: [{ spiel: 'socken', seit: 0 }] });
     expect(warm).toBeLessThan(200); expect(kalt).toBeGreaterThan(warm * 1.2);
+    // Eine Waffe des Alien ist schwer. Das Gerät weiß es, sonst liefe die Hand voraus und müsste zurück.
+    expect(durch({ ...RUHT, waffe: { art: 'netz', seit: 0 } })).toBeGreaterThan(warm * 1.1);
   });
 
   /** Der Stick zeigt so lange in eine Richtung; der Server ist überall einverstanden. */

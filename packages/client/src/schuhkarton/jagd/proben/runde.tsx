@@ -6,7 +6,8 @@
  *        hand (gx=/gz= wohin es greift)|heben|wehen|schlag|wurf (tippt=<Drücke je Sekunde>, fremd=1)|geist|liegt|versteck (art=, nr=, quer=1)|truemmer|dunkel|rauch|kommt|weit|voll|pflicht (spiel=<SpielArt>)|horchen|spuren   stellt eine
  *        Szene, dazu graben (auf=0..n offen=1 still=1 weit=0.6), ausgang (art=klappe|fenster|luke|gitter|mauerloch|oberlicht|abfluss|toilette stand=frage|nichts|gefunden|bereit|offen und farbe=0|1|2), hinaus (art=…), werkzeuge, klettern|krach|streich|station|davor|raus|selbstraus (nach=<Sekunden>) (nr=<Zahl> wählt Krachmacher oder Streich, bei davor auch spiel=<SpielArt>, und dx=, dz=, wie weit die Hand daneben ist),
  *        hindurch (nr=<Durchgang> oder kartonweg=0..4, rueck=1); `weit` ist die Übersicht des Alien, `voll` ein Mensch in der Hand und alles offen (die teuersten Bilder sind `wohn` für die Menschen und `weit` fürs Alien), bei `horchen` klopft es alle vier Sekunden
- *   skin=0..12           Figur des ersten Menschen
+ *        waffe (art=klappe|… stand=liegt|hand|davor|falsch|spielt): der Ausgang ist offen, und die Waffe dazu liegt da, ist in der Hand oder macht ihn gerade zu; als Mensch steht man davor
+ *   skin=0..13           Figur des ersten Menschen
  *   offen=1              alle Durchgänge stehen offen
  *   nurbild=1            ohne Anzeige und Eingabe, zum Ansehen des Hauses
  *   ab=<Sekunden>        so weit vorspulen
@@ -16,7 +17,7 @@
  */
 import { createRoot } from 'react-dom/client';
 
-import { ankunft, AUSGAENGE, GRABUNG, DINGE, DURCHGAENGE, fachMitte, FLIEGERWEG, KARTON, KARTONSACHEN, KARTONWEGE, LEITER, STATIONEN, STREICHE, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { ankunft, AUSGAENGE, GRABUNG, DINGE, DURCHGAENGE, fachMitte, FLIEGERWEG, KARTON, KARTONSACHEN, KARTONWEGE, LEITER, STARTLOCH, STATIONEN, STREICHE, WAFFENPLAETZE, WAFFE_FUER, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { bettfach } from '@brauweg/schuhkarton-kern/jagd/bett';
 import { beginneGang, beginneLuftweg, neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import { DECKENRING, FLUGBRETT, FLUGZEUGPLATZ, KANONENPLATZ, STEIGBRETT, STEIGROHR } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
@@ -28,9 +29,9 @@ import { istSkin } from '@brauweg/schuhkarton-kern/jagd/skins';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import { LOECHER, TIEFE } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import { ausgangZu } from '@brauweg/schuhkarton-kern/jagd/tun';
-import type { Aktion, AusgangArt, Ausgangfarbe, Durchgang, DurchgangArt, Mensch, Rolle, Sicht, SpielArt, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { PANNE, TAKT, TRAGEN } from '@brauweg/schuhkarton-kern/jagd/werte';
-import { wirfUm } from '@brauweg/schuhkarton-kern/jagd/welt';
+import type { Aktion, AusgangArt, Ausgangfarbe, Durchgang, DurchgangArt, Mensch, Pannenart, Rolle, Sicht, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { PANNE, STOERT, TAKT, TRAGEN, WURF } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { schleudere, wirfUm } from '@brauweg/schuhkarton-kern/jagd/welt';
 
 import '@fontsource-variable/nunito';
 import '../../../styles.css';
@@ -64,6 +65,8 @@ const gehtHindurch = (nr: number): (() => void) => () => {
 /** Die Hand über einen Punkt; dort bleibt sie auch, wenn ein Computergegner etwas anderes will. */
 const handUeber = (x: number, z: number): void => { Object.assign(welt.alien.handZiel, { x, z }); };
 
+/** Von hier fliegt er gegen eine Wand, an der er kleben bleibt: Ort und Richtung. */
+const KLEBEPLATZ: Readonly<Record<string, readonly [number, number, number, number]>> = { kueche: [57, 27.4, 0, -1], flur: [57, 18.6, 0, 1], garage: [57, 60, 0, 1], karton: [28.3, 40.6, 0, -1] };
 /** Das Alien ist im Haus und hat gerade nichts zu tun; sonst wäre es in den ersten Sekunden jeder Runde fort. Nichts geht kaputt. */
 const istDa = (x = 27, z = 34): void => {
   welt.alien.pflicht = null; Object.assign(welt.alien.hand, { x, z }); handUeber(x, z);
@@ -71,8 +74,8 @@ const istDa = (x = 27, z = 34): void => {
   if (b) { b.pflicht = null; Object.assign(b.hand, ort); Object.assign(b.handZiel, ort); }
 };
 /** `spiel=` in der Adresse, falls es so eines gibt. */
-const spielWahl = (): SpielArt | null => { const s = wahl.get('spiel'); return s !== null && s in STATIONEN ? s as SpielArt : null; };
-const panne = (spiel: SpielArt): void => { welt.pannen = [{ spiel, seit: welt.zeit }]; };
+const spielWahl = (): Pannenart | null => { const s = wahl.get('spiel'); return s !== null && s in STOERT ? s as Pannenart : null; };
+const panne = (spiel: Pannenart): void => { welt.pannen = [{ spiel, seit: welt.zeit }]; };
 /** Der nächste Griff und der nächste Schlag gehen sofort. */
 const bereit = (): void => { Object.assign(welt.alien, { griffPause: 0, schlagPause: 0, horchPause: 0 }); };
 /** Die Farbe, die ein Ausgang hier hat; `farbe=0|1|2` legt sie fest. */
@@ -102,7 +105,7 @@ const parkt = (x: number, z: number, winkel: number): void => { Object.assign(we
 const versetzt = (m: Mensch, x: number, z: number): void => { Object.assign(m, neueLauffigur({ x, y: 0, z }, welt.flitzer!.winkel)); };
 
 /** Nur dieser Weg aus dem Schuhkarton steht offen. */
-const oeffneKartonweg = (nr: number): void => { for (const [i, d] of KARTONWEGE.entries()) welt.durchgaenge[d.nr]!.zustand = i === Math.round(nr) ? 'offen' : 'zu'; };
+const oeffneKartonweg = (nr: number): void => { welt.durchgaenge[STARTLOCH.nr]!.zustand = 'zu'; for (const [i, d] of KARTONWEGE.entries()) welt.durchgaenge[d.nr]!.zustand = i === Math.round(nr) ? 'offen' : 'zu'; };
 /** Szenen zum Hinstellen. Jede gibt zurück, was in jedem Takt nachgeführt werden muss. */
 const LAGEN: Record<string, () => (() => void) | void> = {
   // Wie jede Runde beginnt, nur ist das Alien schon da.
@@ -305,6 +308,25 @@ const LAGEN: Record<string, () => (() => void) | void> = {
       if (rolle === 'mensch' && !wer) ablauf.ziehe(); else runde.handeln(m.sitz, { art: 'zappeln', um: welt.zeit });
     };
   },
+  // Es wirft ihn gegen eine Wand, eine Sekunde nach dem Anfang und dann alle neun. `wand`: welche; `fremd=1`: Es wirft einen anderen, und man steht daneben.
+  klebt: () => {
+    const [x, z, dx, dz] = KLEBEPLATZ[wahl.get('wand') ?? 'kueche'] ?? KLEBEPLATZ.kueche!, wer = wahl.get('fremd') === '1' ? 1 : 0, m = welt.menschen[wer]!, a = welt.alien;
+    let packt = welt.zeit + zahl('ab', 1.2), wirft = Infinity;
+    istDa(x, z); setze(wer, x, 0, z); if (wer) setze(0, 27, 0, 34);
+    return () => {
+      // Neben dem Karton zielt die Hand immer hinein: An dessen Wand fliegt er hier ohne sie.
+      if (welt.zeit >= packt && wahl.get('wand') === 'karton') { packt += 9; setze(wer, x, 1.2, z); schleudere(m, { x: dx * 11, y: 3, z: dz * 11 }, WURF.liegen); m.wurf = true; }
+      if (welt.zeit >= packt) {
+        packt += 9; wirft = welt.zeit + 0.8;
+        Object.assign(a, { traegt: { id: m.id, seit: welt.zeit } }); Object.assign(a.hand, { x, z }); handUeber(x, z); m.zustand = 'zappelt';
+      }
+      if (welt.zeit >= wirft - 0.15) handUeber(x + dx * 8, z + dz * 8);
+      // Wer danebensteht, kommt erst jetzt dazu: Vorher zielte es auf ihn.
+      if (welt.zeit >= wirft) { wirft = Infinity; bereit(); runde.handeln(0, { art: 'werfen' }); if (wer) setze(0, x + dz * 1.6 - dx, 0, z + dx * 1.6 - dz, Math.atan2(dx - dz * 0.5, dz - dx * 0.5)); }
+      // Danach schaut es daneben zu, sonst verdeckte ihn seine eigene Hand.
+      if (m.wurf || m.klebt) handUeber(x + 3, z);
+    };
+  },
   // So sieht das Wohnzimmer nach einer Weile aus.
   truemmer: () => {
     istDa(26, 38);
@@ -366,19 +388,20 @@ const LAGEN: Record<string, () => (() => void) | void> = {
     };
   },
   // Der Weg durch die Luft; `stand`: kaefig (`auf` Schlösser sind schon auf), offen, zielt, seil (`y`), brett, flug (dazu `x`, `y`, `z`, `winkel`), rohr, steigbrett.
-  // `loch=1`: Der Fehlstart ist lange her. `start=s`: Er beginnt erst in so vielen Sekunden.
+  // `loch=1`: Der Fehlstart ist lange her. `gummi=1`: Das Alien hat das Loch verstopft. `start=s`: Er beginnt erst in so vielen Sekunden.
   flieger: () => {
     const stand = wahl.get('stand') ?? 'kaefig', d = welt.durchgaenge[FLIEGERWEG.nr]!, f = welt.menschen[0]!;
     istDa(zahl('ax', 30), zahl('az', 20)); alleDa();
     Object.assign(d, { zustand: stand === 'kaefig' ? 'verriegelt' : 'offen', auf: zahl('auf', 0) });
     if (['seil', 'brett', 'flug'].includes(stand) || wahl.has('seil')) welt.flieger.seil = welt.zeit - 9;
     if (wahl.has('loch')) Object.assign(welt.flieger, { fehlstarts: 2, start: welt.zeit - 60, loch: welt.zeit - 57 });
+    if (wahl.has('gummi')) welt.flieger.gummi = welt.zeit - 9;
     if (wahl.has('start')) Object.assign(welt.flieger, { fehlstarts: 2, start: welt.zeit + zahl('start', 1) });
     setze(0, zahl('x', KANONENPLATZ.x), zahl('y', 0), zahl('z', KANONENPLATZ.z), zahl('winkel', -Math.PI / 2)); setze(1, 44, 0, 61, 2);
     if (stand === 'brett') setze(0, FLUGBRETT.steig.x, FLUGBRETT.y, FLUGBRETT.steig.z + 0.6, -0.5);
     if (stand === 'steigbrett') setze(0, STEIGBRETT.x, STEIGBRETT.y, STEIGBRETT.z, -Math.PI / 2);
     if (stand === 'rohr') setze(0, STEIGROHR.unten.x, 0, STEIGROHR.unten.z - 2.2, 0);
-    if (stand === 'zielt') beginneLuftweg(f, neuesZielen(zahl('keim', 5)), { ...KANONENPLATZ, y: 0 }, -Math.PI / 2);
+    if (stand === 'zielt') beginneLuftweg(f, neuesZielen(zahl('keim', 5), welt.flieger.gummi !== null), { ...KANONENPLATZ, y: 0 }, -Math.PI / 2);
     if (stand === 'seil') beginneLuftweg(f, neuesSeil(zahl('keim', 5)), { x: DECKENRING.x, y: zahl('y', 3), z: DECKENRING.z }, -Math.PI / 2);
     if (stand === 'flug') beginneLuftweg(f, neuerFlug(welt.flieger.loch !== null), { x: zahl('x', FLUGZEUGPLATZ.x), y: zahl('y', FLUGZEUGPLATZ.y + 0.4), z: zahl('z', FLUGZEUGPLATZ.z) }, zahl('winkel', FLUGZEUGPLATZ.winkel));
     if (wahl.has('sx') || wahl.has('sz')) return () => { if (rolle === 'mensch') ablauf.richtung = () => ({ x: zahl('sx', 0), z: zahl('sz', 0) }); };
@@ -418,6 +441,17 @@ const LAGEN: Record<string, () => (() => void) | void> = {
     const ab = welt.zeit + (wahl.get('gleich') === '1' ? 2 : zahl('nach', 0));
     istDa(24, 27); setze(1, 13, 0, 38, Math.PI); setze(0, 34, 0, 30, 1);
     return () => { if (welt.zeit >= ab) Object.assign(welt.menschen[0]!, { ort: 'raus', faenge: 3 }); };
+  },
+  waffe: () => {
+    const { nr, art, a } = gang((wahl.get('art') ?? 'klappe') as DurchgangArt), waffe = WAFFE_FUER[art]!, platz = WAFFENPLAETZE[waffe], vor = STATIONEN[waffe], stand = wahl.get('stand') ?? 'liegt', anderer = STATIONEN[waffe === 'schweiss' ? 'magnet' : 'schweiss'];
+    alleDa(); welt.durchgaenge[nr]!.zustand = 'offen'; if (nr === FLIEGERWEG.nr) Object.assign(welt.flieger, { seil: welt.zeit - 9, fehlstarts: 2, start: welt.zeit - 60, loch: welt.zeit - 57 }); if (stand === 'falsch') welt.durchgaenge[gang(waffe === 'schweiss' ? 'klappe' : 'gitter').nr]!.zustand = 'offen';
+    istDa(); runde.schritt();
+    const wo = stand === 'liegt' ? { x: platz.x + zahl('dx', 2), z: platz.z + zahl('dz', -2) } : stand === 'hand' ? { x: zahl('ax', 30), z: zahl('az', 38) } : stand === 'falsch' ? anderer : vor;
+    istDa(wo.x, wo.z);
+    const w = welt.waffen.find((e) => e.art === waffe)!;
+    if (stand !== 'liegt') { Object.assign(w, { lage: 'hand', seit: welt.zeit - 2 }); welt.alien.waffe = { art: waffe, seit: welt.zeit - 2 }; }
+    setze(0, zahl('x', stand === 'liegt' ? platz.x + 3 : a.x + (a.x > 60 ? -5 : a.x < 6 ? 5 : 2.5)), 0, zahl('z', stand === 'liegt' ? platz.z - 3 : a.z + (a.z < 6 ? 5 : 2.5)), zahl('winkel', Math.PI)); setze(1, 23.4, 0, 33.8, 1); setze(2, 26.8, 0, 35.8, -2);
+    if (stand === 'spielt') runde.handeln(0, { art: 'zumachen' });
   },
   // Etwas ist kaputt und das Alien geht hin; ab da laufen alle drei Stufen von selbst.
   pflicht: () => { const art = spielWahl() ?? 'kabel', ort = STATIONEN[art]; istDa(ort.x, ort.z); panne(art); setze(0, 44, 0, 14, 1.9); runde.handeln(0, { art: 'reparieren', spiel: art }); },

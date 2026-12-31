@@ -25,7 +25,7 @@ import { BAD, GARAGE, GRUND, INNEN, KARTON, KARTONMITTE, PAPPE, bisKarton, freie
 import { bereichBei } from './grund.js';
 import { fallenLassen, rappleAuf } from './bewegung.js';
 import { abwurfplatz, schickeLos } from './flitzer.js';
-import { neuerWeg } from './karton.js';
+import { neuerWeg, startlochOffen } from './karton.js';
 import { laesstSichUmwerfen } from './schlag.js';
 import { istWeg, siehtMensch } from './sicht.js';
 import { wurfplatz, zappeltakt } from './tun.js';
@@ -125,6 +125,7 @@ export const fangen: RegelteilFabrik = () => {
       Object.assign(f, von);
       schleudere(f, schwung, WURF.liegen);
       f.aufrappeln = { rest: WURF.liegen - WURF.aufrappeln.schnellstens, um: 0 };
+      f.wurf = true;
       f.winkel = winkel;
       a.traegt = null;
       griff = null;
@@ -157,7 +158,7 @@ export const fangen: RegelteilFabrik = () => {
   function reisstUm(k: Kontext): void {
     const f = wurf?.getroffen && menschVon(k.welt, wurf.id);
     if (!wurf?.getroffen || !f) return;
-    if (f.zustand !== 'geworfen' || f.ort !== 'haus' || (f.amBoden && Math.hypot(f.vx, f.vz) < 1)) { wurf.getroffen = null; return; }
+    if (f.zustand !== 'geworfen' || f.ort !== 'haus' || f.klebt || (f.amBoden && Math.hypot(f.vx, f.vz) < 1)) { wurf.getroffen = null; return; }
     for (const m of k.welt.menschen) {
       if (m.id === f.id || wurf.getroffen.has(m.id) || m.verdeckt || !laesstSichUmwerfen(k.welt, m) || Math.hypot(m.x - f.x, m.z - f.z) > WURF.trifft || Math.abs(m.y - f.y) > MENSCH.hoehe || !freieSicht(f, m)) continue;
       wurf.getroffen.add(m.id);
@@ -185,8 +186,10 @@ export const fangen: RegelteilFabrik = () => {
     f.zappeln = 0;
     f.faenge++;
     if (f.faenge >= KARTONWERTE.leben || k.welt.uhr.phase === 'verlaengerung') { behalte(k, f, true); return; }
-    if (leer) neuerWeg(k);
-    k.melde({ art: 'imKarton', mensch: f.id, faenge: f.faenge, zugeklebt: leer });
+    // Steht noch das Startloch offen, weil einer am Anfang sitzen blieb, ist es damit vorbei: Sonst liefe der Gefangene gleich wieder hinaus.
+    const klebt = leer || startlochOffen(k.welt.durchgaenge);
+    if (klebt) neuerWeg(k);
+    k.melde({ art: 'imKarton', mensch: f.id, faenge: f.faenge, zugeklebt: klebt });
   }
 
   /** Die Spielzeit ist um: Wer jetzt nicht frei ist, kommt nicht mehr frei. Bei zwei Aliens macht das das erste für beide, dem zweiten bleibt nichts zu tun. */

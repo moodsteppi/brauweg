@@ -17,6 +17,8 @@ const GRIFFE = {
   schlag: { taste: 'leer', pad: 'links' },
   horchen: { taste: 'Q', pad: 'oben' },
   uebersicht: { taste: '1', pad: 'nein' },
+  /** Der kleine Knopf des Menschen neben dem großen: loslassen oder tanzen. Oben liegt bei ihm schon die Karte. */
+  nebenbei: { taste: 'Q', pad: 'links' },
   karte: { taste: 'M', pad: 'oben' },
   abbrechen: { taste: 'Q', pad: 'nein' },
   weiter: { taste: 'Enter', pad: 'wahl' },

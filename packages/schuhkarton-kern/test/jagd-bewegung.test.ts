@@ -6,7 +6,7 @@ import { Eingabepuffer, beginneGang, lauffigurVon, menschSchritt, neueLauffigur 
 import { ROHREBENE, imRohr } from '../src/jagd/rohre.js';
 import type { Eingabe, Lauffigur } from '../src/jagd/typen.js';
 import { DT, KANTE, MENSCH } from '../src/jagd/werte.js';
-import { STADTEBENE } from '../src/jagd/stadt.js';
+import { imStadt, stadtDavor } from '../src/jagd/stadt.js';
 import { zufallAus } from '../src/zufall.js';
 import { E, HAUS, fehlerhaft, klotz, runde, spiele } from './jagd-hilfe.js';
 
@@ -123,7 +123,7 @@ test('jeder Durchgang führt in seiner Zeit ans andere Ende, und unterwegs ände
     assert.ok(d.art !== 'gitter' || taten.has('quetscht'));
     assert.equal(taten.has('klettert'), ['oberlicht', 'leiter', 'seil'].includes(d.art) || (d === STEIGWEG && !rueck), d.art);
     assert.ok(Math.hypot(s.f.x - aus.x, s.f.y - aus.y, s.f.z - aus.z) < 1e-9 && s.f.amBoden);
-    assert.ok(gipfel(s.verlauf) < (d === STEIGWEG ? d.b.y + 0.01 : d.art === 'oberlicht' ? OBERLICHT + 0.5 : d.a.y + (d.art === 'seil' || d.art === 'leiter' ? PAPPE.hoehe + 0.8 : d.art === 'stadtaufzug' ? 5 : 3)) && Math.min(...s.verlauf.map((v) => v.y)) >= (d.art === 'rohrloch' ? ROHREBENE : d.art === 'stadtloch' || d.art === 'stadtaufzug' ? STADTEBENE : -TIEFE));
+    assert.ok(gipfel(s.verlauf) < (d === STEIGWEG ? d.b.y + 0.01 : d.art === 'oberlicht' ? OBERLICHT + 0.5 : d.a.y + (d.art === 'seil' || d.art === 'leiter' ? PAPPE.hoehe + 0.8 : 3)) && Math.min(...s.verlauf.map((v) => v.y)) >= (d.art === 'rohrloch' ? ROHREBENE : -TIEFE));
   }
 });
 
@@ -142,6 +142,8 @@ function zufallsweg(startwert: number, start: Lauffigur, n: number, jedes: (f: L
     f = menschSchritt(f, { ...e, springen: zufall() < 0.5 }, DT, HAUS).figur;
     // In ein Loch gefallen: Unten im Tunnel wäre er im Nu in einem anderen Zimmer. Hier geht es darum, wie weit er oben kommt.
     if (f.gang) f = neueLauffigur(ankunft(DURCHGAENGE[f.gang.nr]!, true));
+    // Nach Tropfstadt läuft man einfach hinein; dort gilt anderes (jagd-stadt.test.ts).
+    if (imStadt(f.y)) f = neueLauffigur(stadtDavor);
     assert.equal(fehlerhaft(f, [], HAUS), null, `Startwert ${startwert}, Takt ${i}`);
     jedes(f);
   }

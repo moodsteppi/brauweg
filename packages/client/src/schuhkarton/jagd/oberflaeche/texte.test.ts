@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 import { DURCHGAENGE, STREICHE, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { OHNE_KNOPF } from '@brauweg/schuhkarton-kern/jagd/tun';
-import { KNACKSPIELE, SPIELE, STOERT } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { KNACKSPIELE, SPIELE, STOERT, WAFFENSPIELE } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { hatText } from '../../../i18n';
 
@@ -28,7 +28,7 @@ describe('kein Text fehlt', () => {
     expect(namen.length).toBeGreaterThan(40);
     // „kaputt“ setzt hinweisSatz() aus zwei anderen Texten zusammen.
     expect(fehlen(namen.filter((n) => n !== 'kaputt').map((n) => `hinweis.${n}`))).toEqual([]);
-    expect(SPIELE.filter((art) => !hatText(`schuhkarton.minispiel.panne.${art}`))).toEqual([]);
+    expect([...SPIELE, ...WAFFENSPIELE].filter((art) => !hatText(`schuhkarton.minispiel.panne.${art}`))).toEqual([]);
   });
   it('jeder Knopf, jede Pause, jedes Werkzeug und jedes Knackspiel hat ein Wort', () => {
     const arten = [...quelle('oberflaeche/tun.ts').matchAll(/\btat\('([a-z]+)'/g)].map((m) => m[1]!).filter((a) => a !== 'nichts' && a !== 'unterwegs');

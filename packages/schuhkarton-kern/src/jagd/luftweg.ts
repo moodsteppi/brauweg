@@ -2,7 +2,7 @@
  * Der Weg durch die Luft, Schritt für Schritt: mit der Hakenkanone zielen, am Seil hinauf, im Papierflugzeug hinaus.
  *
  * Reines Rechnen wie bewegung.ts, die es ruft: Server und Gerät tun damit in jedem Takt dasselbe. Darum steht hier nichts, was nur der Server weiß; ob das Loch in der
- * Wand schon da ist, trägt die Figur bei sich (Luftweg.loch, schreibt flieger.ts). Was danach aus der Figur wird, sagt `Danach`, und bewegung.ts tut es.
+ * Wand schon da ist, trägt die Figur bei sich (Luftweg.loch, schreibt flieger.ts): Verstopft es das Alien, während sie schon fliegt, kommt sie noch hindurch. Was danach aus der Figur wird, sagt `Danach`, und bewegung.ts tut es.
  *
  * Fliegen: Es gleitet, sinkt also immer. Nase hoch kostet Tempo und bringt kurz Höhe, Nase runter kostet Höhe und bringt Tempo; geschenkt gibt es nichts (Energie), auch
  * nicht mit Auf und Ab. Wird es zu langsam, sackt ihm die Nase weg.
@@ -22,8 +22,8 @@ const STUECK = 0.12;
 
 /** Was in diesem Schritt geschah; runde.ts macht daraus Ereignisse. */
 export type Luftvorfall =
-  /** Die Kanone hat geschossen. `daneben`: so weit (m) rechts vom Ring und dahinter schlug der Haken ein. */
-  | { art: 'schuss'; trifft: boolean; daneben: Punkt }
+  /** Die Kanone hat geschossen. `daneben`: so weit (m) rechts vom Ring und dahinter schlug der Haken ein. `gummi`: Gezielt war auf das verstopfte Loch. */
+  | { art: 'schuss'; trifft: boolean; daneben: Punkt; gummi: boolean }
   /** Zum dritten Mal verfehlt: Es rutscht und quietscht durch das ganze Haus. */
   | { art: 'seilkrach' }
   | { art: 'absturz'; wucht: number; wand: Punkt }
@@ -44,9 +44,9 @@ type Fliegend = Extract<Luftweg, { art: 'flug' }>;
 // ---------------------------------------------------------------- Die Hakenkanone
 
 /** Wo das Fadenkreuz am Anfang steht, und wohin es von allein treibt: aus dem Keim, für Server und Gerät gleich. */
-export function neuesZielen(keim: number): Zielend {
+export function neuesZielen(keim: number, gummi = false): Zielend {
   const w = zufallAus(startwertFuer(keim, 'zielen'))() * 2 * Math.PI;
-  return { art: 'zielt', keim, seit: 0, x: rund(Math.sin(w) * KANONE.beginn), z: rund(Math.cos(w) * KANONE.beginn), laedt: 0 };
+  return { art: 'zielt', keim, seit: 0, x: rund(Math.sin(w) * KANONE.beginn), z: rund(Math.cos(w) * KANONE.beginn), laedt: 0, ...(gummi && { gummi }) };
 }
 /** Es schwankt: Sie ist zu groß für einen allein. */
 function schwankt(keim: number, seit: number): Punkt {
@@ -63,7 +63,7 @@ export function ziele(z: Zielend, stick: Punkt, zieht: boolean, laesstLos: boole
   z.z = zz / l;
   if (!zieht || z.laedt > 0) return null;
   const trifft = Math.hypot(z.x, z.z) <= KANONE.trifft;
-  vorfaelle.push({ art: 'schuss', trifft, daneben: { x: rund(z.x), z: rund(z.z) } });
+  vorfaelle.push({ art: 'schuss', trifft, daneben: { x: rund(z.x), z: rund(z.z) }, gummi: z.gummi === true });
   if (trifft) return { art: 'steht' };
   z.laedt = KANONE.laedt;
   return null;

@@ -26,8 +26,8 @@ export interface Tunnelnetz {
   strecken: readonly (readonly [number, number])[];
 }
 export const TUNNELNETZE: readonly Tunnelnetz[] = [
-  // Das Wohnzimmer hängt mit dem Schlafzimmer zusammen: hinter dem Couchtisch und westlich vom Schuhkarton hinunter, dort an drei Stellen herauf.
-  { loecher: [{ x: 6.2, z: 35.8 }, { x: 13.6, z: 17.4 }, { x: 20.5, z: 14.05 }, { x: 25.2, z: 11.6 }, { x: 18.6, z: 33.2 }], dazwischen: [{ x: 6.4, z: 28.6 }], strecken: [[0, 5], [5, 1], [4, 1], [1, 2], [2, 3]] },
+  // Das Wohnzimmer hängt mit dem Schlafzimmer zusammen: hinter dem Couchtisch und westlich vom Schuhkarton hinunter, dort in der Ecke neben dem Terrarium und an zwei weiteren Stellen herauf.
+  { loecher: [{ x: 6.2, z: 35.8 }, { x: 1.6, z: 15.9 }, { x: 20.5, z: 14.05 }, { x: 25.2, z: 11.6 }, { x: 18.6, z: 33.2 }], dazwischen: [{ x: 6.4, z: 28.6 }], strecken: [[0, 5], [5, 1], [4, 5], [1, 2], [2, 3]] },
   // Eine Reihe: vom Schuhkarton und südlich davon am Sessel vorbei in die Küche, dort unter dem Esstisch hindurch bis ans andere Ende.
   { loecher: [{ x: 19.6, z: 42.0 }, { x: 43.4, z: 43.4 }, { x: 52.5, z: 37.35 }, { x: 61.8, z: 40.6 }, { x: 25.0, z: 40.6 }], dazwischen: [{ x: 31.0, z: 41.4 }], karton: [{ x: 21.15, z: 37.55 }], sackgasse: [{ x: 66.8, z: 35.4 }], strecken: [[0, 4], [4, 5], [5, 1], [1, 2], [2, 3], [6, 0], [3, 7]] },
   // Die große Kreuzung unter der Mitte: vom Schuhkarton, östlich und nördlich davon in jedes andere Zimmer.

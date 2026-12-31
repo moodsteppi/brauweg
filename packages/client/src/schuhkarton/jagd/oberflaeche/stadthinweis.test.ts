@@ -12,7 +12,7 @@ import { STADTKURZ, stadtsatz, stadtseit, type Stadtseit } from './stadthinweis'
 const FUND: Fund = { art: 'knopf', ort: 2, mensch: null, fertig: false };
 function inDerStadt(was: Partial<Stadtlage> = {}, zeit = 20): Sicht {
   const s = frischeSicht('mensch'); s.zeit = zeit;
-  Object.assign(ich(s), stadtOrt(6, 0.3, -5.6), { gang: null });
+  Object.assign(ich(s), stadtOrt(8.3, 0.3, 3.4), { gang: null });
   const lage: Stadtlage = { wurf: 5, druck: 0.4, fund: FUND, unruhe: {}, ...was };
   s.zusatz.stadt = lage as unknown as Sicht['zusatz'][string];
   return s;

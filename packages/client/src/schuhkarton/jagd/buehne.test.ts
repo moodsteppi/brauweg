@@ -80,7 +80,7 @@ const HAUSSTAND: Hausstand = { dinge: STEHT, streiche: [] };
 
 describe('Alien führen', () => {
   const alien = (m: Partial<AlienSicht> = {}): AlienSicht => ({
-    nr: 0, hand: { x: 8, y: 1.6, z: 16 }, geste: 'ruhig', greift: false, anlauf: null, traegt: null, haelt: null, flitzer: null, schlag: null, pannen: [], pflicht: null, horcht: null, ...m,
+    nr: 0, hand: { x: 8, y: 1.6, z: 16 }, geste: 'ruhig', greift: false, anlauf: null, traegt: null, haelt: null, waffe: null, flitzer: null, kreatur: null, schlag: null, pannen: [], pflicht: null, horcht: null, ...m,
   });
   function stelle() {
     const getan: string[] = [], angaben: unknown[][] = [], figuren = new Map<number, Object3D>();
@@ -96,6 +96,7 @@ describe('Alien führen', () => {
     expect(gesteAus(alien({ traegt: { id: 1, seit: 3 } }))).toBe('mensch:1');
     expect(gesteAus(alien({ traegt: { id: 1, seit: 3 }, pflicht: { stufe: 'geht', spiel: 'kessel', seit: 9 } as never }))).toBe('fort');
     expect(gesteAus(alien({ haelt: { nr: 4, seit: 3 } }))).toBe('heben:4');
+    expect(gesteAus(alien({ waffe: { art: 'netz', seit: 3 } }))).toBe('heben:waffe');
     expect(gesteAus(alien({ schlag: { x: 8, y: 0, z: 9, seit: 3, dauer: 0.45 } }))).toBe('schlagen:3');
     expect(gesteAus(alien({ geste: 'wehen' }))).toBe('wehen');
   });
@@ -116,6 +117,12 @@ describe('Alien führen', () => {
     expect(s.getan).toEqual(['schlagen']);
     expect(alt).toBeCloseTo(12, 5);
     expect(groesster).toBeLessThan(0.5);
+  });
+  it('trägt die Waffe wie ein Ding, und mit dem Zumachen ist die Hand fort', () => {
+    const s = stelle(), a = alien({ waffe: { art: 'magnet', seit: 9 } });
+    for (let i = 0; i < 5; i++) s.zeige(a);
+    expect(s.getan).toEqual(['heben']);
+    expect(gesteAus(alien({ waffe: { art: 'magnet', seit: 9 }, pflicht: { stufe: 'geht', spiel: 'magnet' } }))).toBe('fort');
   });
   it('nimmt die Figur auch, wenn sie erst nach der Meldung da ist, und wirft sie über den Rand in den Schuhkarton', () => {
     const s = stelle(), a = alien({ traegt: { id: 1, seit: 9 } });
@@ -159,6 +166,13 @@ describe('Alien führen', () => {
   it('eine Kiste: heben, solange sie sie hält, danach ist sie wieder frei', () => {
     const s = stelle(), a = alien({ haelt: { nr: 4, seit: 9 } });
     for (let i = 0; i < 5; i++) s.zeige(a);
+    expect([s.getan, s.f.ruht]).toEqual([['heben'], false]);
+    s.zeige(alien());
+    expect([s.getan, s.f.ruht]).toEqual([['heben', 'loslassen'], true]);
+  });
+  it('die Kreatur: Auch sie hebt die Hand hoch, sonst zappelte sie über den Fingern', () => {
+    const s = stelle();
+    for (let i = 0; i < 5; i++) s.zeige(alien({ kreatur: { seit: 9 } }));
     expect([s.getan, s.f.ruht]).toEqual([['heben'], false]);
     s.zeige(alien());
     expect([s.getan, s.f.ruht]).toEqual([['heben', 'loslassen'], true]);
@@ -399,7 +413,7 @@ describe('Modelle', () => {
     const v = new Jagdvorrat('niedrig');
     let n = 1;
     while (v.schritt()) n++;
-    expect([n, v.menschen.size]).toEqual([11 + SKINS.length, SKINS.length]);
+    expect([n, v.menschen.size]).toEqual([13 + SKINS.length, SKINS.length]);
     const weg = vi.spyOn(v.haus, 'entsorgen');
     v.entsorgen(); v.entsorgen();
     expect(weg).toHaveBeenCalledTimes(1);

@@ -1,21 +1,21 @@
 /**
- * Die Kamera an der Hakenkanone und im Papierflugzeug. An der Kanone liegt man beinahe auf dem Rücken und schaut zum Ring hinauf; im Flug hängt sie dicht hinter dem Heck,
+ * Die Kamera an der Hakenkanone und im Papierflugzeug. An der Kanone liegt man beinahe auf dem Rücken und schaut zum Ring hinauf, oder über das Raumschiff hinweg auf den Kaugummi im Rolltor; im Flug hängt sie dicht hinter dem Heck,
  * legt sich mit in die Kurve und wird mit dem Tempo weiter. Auf den beiden Brettern unter der Decke bleibt sie dicht hinter ihm: Die gewohnte stünde dort über dem Dach oder hinter der Mauer.
  * Wer aus dem Steigrohr kommt, schaut dabei zuerst zum Papierflugzeug hinüber.
  * Am Seil bleibt die gewohnte: Dort will man sich nach der Hand umsehen.
  */
 import { GARAGE } from '@brauweg/schuhkarton-kern/jagd/grund';
-import { BRETTER, DECKENRING, FLUGZEUGPLATZ, LOCH } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
+import { BRETTER, DECKENRING, FLUGZEUGPLATZ, LOCH, zielstelle } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
 import type { Luftweg, Punkt, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { FLUG } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { insBild, tiefe } from '../ebene';
 import { hochkant, kurz, type Blickziel, type Kameralage } from '../kamera';
-import { ZIELGIER, ZIELORT } from './bedienung';
+import { TORBLICK, ZIELGIER, ZIELORT } from './bedienung';
 
 /** `hinten`, `drueber`: Meter vom Heck; `voraus`: So weit vor der Nase schaut sie hin. `legt`: So viel von der Schräglage macht sie mit. */
 const HINTER = { hinten: 3.5, hochkant: 4.4, drueber: 1.15, voraus: 5, folgt: 5.2, legt: 0.34, offen: 58, weiter: 17 } as const;
-const ZIELT = { offen: 62, hochkant: 74, folgt: 0.35 } as const;
+const ZIELT = { offen: 62, hochkant: 74, folgt: 0.35 } as const, TOR = { offen: 34, hochkant: 54 } as const;
 /** `hinten`, `hoch`: so weit hinter und über den Füßen, wenn Platz ist. `flacher`: um so viel weniger schaut sie hinab als die gewohnte, quer und hochkant; auf dem kleinen Brett mehr, denn dort geht der Blick in die Ferne. `seitlich`: Er steht nicht genau davor. */
 const BRETTBLICK = { hinten: 2.7, hoch: 1.95, flacher: { steigbrett: [0.32, 0.46], flugbrett: [0.12, 0.3] }, seitlich: 0.4, offen: 60 } as const;
 /** So lange (s) gleitet sie von der einen Haltung in die andere. */
@@ -74,9 +74,13 @@ export class Luftkamera {
   }
 
   private zielt(dt: number, weg: Extract<Luftweg, { art: 'zielt' }>, seiten: number): Kameralage {
-    const s = this.weich, k = 1 - Math.exp(-6 * dt), ort = insBild(ZIELORT);
+    const s = this.weich, k = 1 - Math.exp(-6 * dt), ort = insBild(weg.gummi ? TORBLICK : ZIELORT), atmet = this.ruhig ? 0 : 0.006 * Math.sin(this.uhr * 1.9);
     s.x += (weg.x - s.x) * k; s.z += (weg.z - s.z) * k;
-    const ring = insBild(DECKENRING), x = ring.x + s.x * ZIELT.folgt - ort.x, z = ring.z + s.z * ZIELT.folgt - ort.z, h = ring.y - ort.y, atmet = this.ruhig ? 0 : 0.006 * Math.sin(this.uhr * 1.9);
+    if (weg.gummi) {
+      const auf = insBild(zielstelle({ x: s.x * ZIELT.folgt, z: s.z * ZIELT.folgt }, true)), dx = auf.x - ort.x, dz = auf.z - ort.z;
+      return { ort, gier: Math.atan2(dx, dz), neigung: -Math.atan2(auf.y - ort.y, Math.hypot(dx, dz)) + atmet * 0.5, oeffnung: mische(TOR.offen, TOR.hochkant, hochkant(seiten)) };
+    }
+    const ring = insBild(DECKENRING), x = ring.x + s.x * ZIELT.folgt - ort.x, z = ring.z + s.z * ZIELT.folgt - ort.z, h = ring.y - ort.y;
     // Vom Ring weg gerechnet und nicht aus x und z allein: So steil hinauf drehte sich das Bild sonst im Kreis.
     const vorn = Math.sin(ZIELGIER) * x + Math.cos(ZIELGIER) * z, rechts = -Math.cos(ZIELGIER) * x + Math.sin(ZIELGIER) * z;
     return { ort, gier: ZIELGIER - Math.atan2(rechts, h) * 0.4, neigung: -Math.atan2(h, vorn) + atmet, oeffnung: mische(ZIELT.offen, ZIELT.hochkant, hochkant(seiten)) };

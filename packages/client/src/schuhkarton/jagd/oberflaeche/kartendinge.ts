@@ -2,7 +2,7 @@
  * Was auf der Karte vor dem Spiel steht (Kartenschau.tsx) und sich antippen lässt: jedes Zeichen mit seinem Ort, seinem Namen und zwei Sätzen, was es damit auf sich hat.
  * Nur Dinge, die in jeder Runde am selben Ort sind.
  */
-import { AUSGAENGE, DACHPULT, FLIEGERWEG, KAESTEN, KARTON, STEIGWEG, STREICHE, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { AUSGAENGE, DACHPULT, FLIEGERWEG, KAESTEN, KARTON, STEIGWEG, STREICHE, WAFFE_FUER, TERRARIUM, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { AUSSENWAENDE, GARTENTORE, GRUND, tormitte } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { ROHRLOECHER } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import { LOECHER } from '@brauweg/schuhkarton-kern/jagd/tunnel';
@@ -11,12 +11,12 @@ import type { AusgangArt, Punkt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { t } from '../../../i18n';
 import { umAlle } from './kartenzoom';
 
-export type Zeichen = 'karton' | 'kasten' | 'streich' | 'dach' | 'ausgang' | 'tunnel' | 'rohr' | 'tor';
+export type Zeichen = 'karton' | 'kasten' | 'streich' | 'dach' | 'ausgang' | 'tunnel' | 'rohr' | 'tor' | 'terrarium';
 /**
  * Die Legende unter der Karte. Was für jemanden, der nur schnell nachsieht, dasselbe ist, steht in einem Eintrag. Mehr als fünf sollen es nicht werden: Eine neue Sorte
  * gehört in einen davon, und die Einzelheiten stehen da, wenn man ihr Zeichen auf der Karte antippt.
  */
-export const LEGENDE = { start: ['karton'], schluessel: ['kasten'], ausgaenge: ['ausgang', 'tor'], sabotage: ['streich', 'dach'], wege: ['tunnel', 'rohr'] } as const satisfies Record<string, readonly Zeichen[]>;
+export const LEGENDE = { start: ['karton'], schluessel: ['kasten'], ausgaenge: ['ausgang', 'tor'], sabotage: ['streich', 'dach', 'terrarium'], wege: ['tunnel', 'rohr'] } as const satisfies Record<string, readonly Zeichen[]>;
 export type Eintrag = keyof typeof LEGENDE;
 const gehoert = (e: Eintrag, sorte: Zeichen): boolean => (LEGENDE[e] as readonly Zeichen[]).includes(sorte);
 /** `art`: Gibt es von einer Sorte Verschiedenes, hat jedes seinen eigenen Namen. */
@@ -34,6 +34,7 @@ const DINGE: readonly Kartending[] = [
   ...KAESTEN.map((k): Kartending => ({ id: `kasten-${k.nr}`, sorte: 'kasten', x: k.x, z: k.z - 1 })),
   ...STREICHE.map((s): Kartending => ({ id: `streich-${s.nr}`, sorte: 'streich', art: SABOTAGEN[s.nr]!, x: s.x, z: s.z })),
   { id: 'dach', sorte: 'dach', x: DACHPULT.x, z: DACHPULT.z - 1 },
+  { id: 'terrarium', sorte: 'terrarium', x: TERRARIUM.x, z: TERRARIUM.z },
   ...GARTENTORE.map((tor): Kartending => ({ id: `tor-${tor.nr}`, sorte: 'tor', ...tormitte(tor) })),
   ...LOECHER.map((l, i): Kartending => ({ id: `tunnel-${i}`, sorte: 'tunnel', art: NETZE[l.netz]!, x: l.x, z: l.z })),
   ...ROHRLOECHER.map((l, i): Kartending => ({ id: `rohr-${i}`, sorte: 'rohr', x: l.x + l.nx * 0.5, z: l.z + l.nz * 0.5 })),
@@ -44,11 +45,14 @@ export const kartendinge = (nur: Eintrag | null): readonly Kartending[] => DINGE
 export const kartending = (id: string | null): Kartending | null => DINGE.find((d) => d.id === id) ?? null;
 
 export const dingtitel = ({ sorte, art }: Kartending): string => t(art ? `schuhkarton.karte.${sorte}.${art}` : `schuhkarton.karte.sorte.${sorte}`);
-/** Zu den Sabotagen gehört je ein eigener Satz, zu den Ausgängen das Werkzeug. Der gegrabene geht immer, der durch die Luft auch, und der braucht keines. */
+/** Zu den Sabotagen gehört je ein eigener Satz, zu den Ausgängen das Werkzeug und, wo es eine gibt, die Waffe, mit der das Alien sie wieder zumacht. Der gegrabene geht immer, der durch die Luft auch, und der braucht kein Werkzeug. */
 export function dingtext({ sorte, art }: Kartending): string {
   if (art === 'flieger' || art === 'steigrohr') return t(`schuhkarton.karte.${sorte}.${art}.text`);
   if (sorte === 'streich') return t(`schuhkarton.karte.streich.${art}.text`);
-  if (sorte === 'ausgang') return t(art === 'grabung' ? 'schuhkarton.karte.ausgang.grabung.text' : 'schuhkarton.karte.ausgang.text').replace('{werkzeug}', t(`schuhkarton.jagd.werkzeug.${WERKZEUG_FUER[art as AusgangArt]}`));
+  if (sorte === 'ausgang') {
+    const auf = t(art === 'grabung' ? 'schuhkarton.karte.ausgang.grabung.text' : 'schuhkarton.karte.ausgang.text').replace('{werkzeug}', t(`schuhkarton.jagd.werkzeug.${WERKZEUG_FUER[art as AusgangArt]}`)), waffe = WAFFE_FUER[art as AusgangArt];
+    return waffe ? `${auf} ${t('schuhkarton.karte.ausgang.waffe').replace('{waffe}', t(`schuhkarton.minispiel.panne.${waffe}`))}` : auf;
+  }
   return t(`schuhkarton.karte.${sorte}`);
 }
 

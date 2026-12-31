@@ -8,10 +8,11 @@
 import { ABLAGEN, AUSGAENGE, DINGE, DOMINO, DOMINOKNALL, KAESTEN, KARTON, STREICHE, WERKZEUG_FUER, bisKarton, imKarton } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import { wellenweite } from '@brauweg/schuhkarton-kern/jagd/horchen';
+import { neuerWeg } from '@brauweg/schuhkarton-kern/jagd/karton';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import { zappellaengen } from '@brauweg/schuhkarton-kern/jagd/tun';
 import { untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
-import type { Aktion, AusgangArt, Ausgangfarbe, Mensch, MenschId, Punkt, Rolle, Sicht, SkinId, SpielArt, Welt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { Aktion, AusgangArt, Ausgangfarbe, Mensch, MenschId, Pannenart, Punkt, Rolle, Sicht, SkinId, Welt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { ALIEN } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { imGarten, wirfUm } from '@brauweg/schuhkarton-kern/jagd/welt';
 
@@ -64,7 +65,7 @@ function ruhigerGriff(griff: { id: MenschId; seit: number }): number {
   return griff.seit;
 }
 /** Was das Alien am Ende repariert. */
-const PANNE: SpielArt = 'teller';
+const PANNE: Pannenart = 'teller';
 
 /** Sekunden: so lange liegt man im Versteck, so lange sucht die Hand einen höchstens, so weit zielt sie voraus, so lange steht ein Zuruf, so lange nach dem Aufruf horcht es, so selten muss man auf eine Pause warten. */
 const VERSTECKT = 1.2, JAGT_HOECHSTENS = 20, VORHALT = 0.25, ZURUF = 2, VOR_DEM_HORCHEN = 1.8, PAUSE = 1.5;
@@ -104,6 +105,8 @@ export class Uebungsrunde {
     this.runde.welt.flitzer = null;
     // Post käme mitten in eine Aufgabe und lockte die Hand weg.
     this.runde.welt.post.wann = [];
+    // Durchs Startloch zu laufen muss niemand üben: Hier ist es wie nach einem Fang, mit EASY und HARD.
+    neuerWeg({ welt: this.runde.welt, zufall: () => 0.5 });
     this.sitz = rolle === 'alien' ? 0 : 1;
     this.stelleAuf();
     this.gezeigt = this.gelesen = this.runde.letztesEreignis;
