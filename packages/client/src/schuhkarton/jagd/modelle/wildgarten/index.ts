@@ -60,20 +60,20 @@ export function baueWildgarten(guete: Guete, satz: Stoffsatz, sanft: boolean): W
   const fein = guete === 'hoch', gruppe = new Group(), z = wuerfel(2027), k = new Bastler(), laub = new Laubnetz(), feld = baueFeld(), u = gartenuniformen(feld, sanft);
   gruppe.name = 'wildgarten';
   const je = (was: string): Bone => k.gelenk(`wild-${was}`), fest = je('fest'), hecke = je('hecke'), schneise = je('schneise'), wand = je('wand'), stamm = je('stamm'), krone = je('krone'), schnitt = je('schnitt');
-  baueHecke(k, hecke, schneise, fest, laub, z, fein);
+  baueHecke(k, hecke, schneise, laub, z, fein);
   baueBaum(k, { fest, oben: stamm, krone, schnitt }, laub, z, fein);
   baueHauswand(k, wand, fest, laub, z, fein);
   const streu = baueStreu(z, fein);
   k.an(fest, () => { baueUferzeug(k, laub, streu, z, fein); bepflanze(k, laub, z, fein); });
 
   const leben = new Gartenleben(k, z, fein, sanft), luft = baueLuft(u, guete);
-  const boden = baueBoden(u, guete), wasser = baueWasser(u, guete), blaetter = laub.fertig(u), wechsel = new Blickwechsel(), ortsfest = [fest, hecke, schneise, wand, stamm, krone, schnitt];
+  const boden = baueBoden(u, guete), wasser = baueWasser(u, guete), blaetter = laub.fertig(u, guete), wechsel = new Blickwechsel(), ortsfest = [fest, hecke, schneise, wand, stamm, krone, schnitt];
   let hier: readonly Wildfuss[] = [];
   let da = true, tiefer = 0, offen = 0, brennt = 0, damm = 0, neu = true;
   const teil = new Sichtgruppe((kamera) => {
     if (!wechsel.neu(kamera)) return da;
-    da = wechsel.garten();
-    if (da) netz.siehe(wechsel);
+    da = wechsel.wildgarten();
+    if (da) { netz.siehe(wechsel); blaetter.schaue(kamera.position); }
     return da;
   });
   gruppe.add(teil);
@@ -89,7 +89,7 @@ export function baueWildgarten(guete: Guete, satz: Stoffsatz, sanft: boolean): W
     stamm.matrix.makeScale(1, Math.max(0.001, auf), 1).setPosition(0, 2 * (1 - auf), 0);
     krone.matrix.makeTranslation(0, 0, 0);
     // Hecke, Krone und Wand werfen keinen Schatten: Darunter läge der halbe Garten im Dunkeln.
-    netz.verstecke([...(tiefer >= 1 ? [wand, stamm] : []), ...(tiefer > 0.35 ? [krone] : []), ...(tiefer <= 0 ? [schnitt] : []), ...(brennt >= 1 ? [schneise] : [])], [hecke, schneise, krone, wand, schnitt]);
+    netz.verstecke([...(tiefer >= 1 ? [wand, stamm] : []), ...(tiefer > 0.35 ? [krone, ...leben.hoch] : []), ...(tiefer <= 0 ? [schnitt] : []), ...(brennt >= 1 ? [schneise] : [])], [hecke, schneise, krone, wand, schnitt]);
     u.uTief.value = 1 - auf;
   };
   stelle();

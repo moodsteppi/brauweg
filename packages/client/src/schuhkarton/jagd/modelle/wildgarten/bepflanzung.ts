@@ -42,7 +42,7 @@ export function bepflanze(k: Bastler, l: Laubnetz, r: Zufall, fein: boolean): vo
     const flaeche = g.rund ? (Math.PI * g.b * g.b) / 4 : g.b * g.t, wuerfle = (rand = 0.92): [number, number] => { if (!g.rund) return [g.x + (r() - 0.5) * g.b * rand, g.z + (r() - 0.5) * g.t * rand]; const w = r() * 6.283, d = Math.sqrt(r()) * (g.b / 2) * rand; return [g.x + Math.cos(w) * d, g.z + Math.sin(w) * d]; };
     if (g.art === 'gras') {
       // Gleichmäßig verteilt, sonst hätte es kahle Stellen, in denen man sich sicher glaubt.
-      const s = 1 / Math.sqrt(fein ? 4 : 2.7), nx = Math.round(g.b / s), nz = Math.round(g.t / s);
+      const s = 1 / Math.sqrt(fein ? 4 : 2.3), nx = Math.round(g.b / s), nz = Math.round(g.t / s);
       for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) grasbueschel(l, g.x - g.b / 2 + ((i + 0.1 + r() * 0.8) * g.b) / nx, g.z - g.t / 2 + ((j + 0.1 + r() * 0.8) * g.t) / nz, 1.4, fein ? 7 : 5, r);
       for (let i = 0; i < flaeche * 0.35; i++) { const [x, z] = wuerfle(); blume(l, x, z, 1.35, BUNT[Math.floor(r() * 6)]!, r); }
     } else if (g.art === 'farn') {
@@ -83,7 +83,7 @@ function laubhaufen(k: Bastler, l: Laubnetz, x: number, z: number, r: number, zz
   }
 }
 function streuBlumen(l: Laubnetz, r: Zufall, fein: boolean): void {
-  const m = fein ? 1 : 0.55;
+  const m = fein ? 1 : 0.45;
   // Blumen stehen in Nestern beisammen, jedes in einer Farbe.
   for (const [i, o] of streue(r, Math.round(34 * m), 2.1, (x, z) => frei(x, z, 0.7)).entries()) for (let j = 0, n = 3 + Math.floor(r() * 5); j < n; j++) { const w = r() * 6.28, d = Math.sqrt(r()) * 0.85, x = o.x + Math.cos(w) * d, z = o.z + Math.sin(w) * d; if (frei(x, z, 0.15)) blume(l, x, z, 0.7 + r() * 0.5, BUNT[(i + (j % 4 === 3 ? 1 : 0)) % 6]!, r); }
   for (const o of streue(r, Math.round(26 * m), 2.4, (x, z) => frei(x, z, 0.75) || (randabstand(x, z) < 1.1 && frei(x, z, 0.4)))) farn(l, o.x, o.z, 0.6 + r() * 0.5, fein ? 9 : 7, r);
@@ -96,7 +96,7 @@ function streuBlumen(l: Laubnetz, r: Zufall, fein: boolean): void {
 }
 /** Am Ufer Gräser und Schilf, auf dem Wasser Seerosen, darunter lange Bänder, die in der Strömung schwingen. */
 function ufer(l: Laubnetz, r: Zufall, fein: boolean): void {
-  const m = fein ? 1 : 0.55, stein = (x: number, z: number, q: number): boolean => FLUSSSTEINE.every((s) => Math.hypot(s.x - x, s.z - z) > q) && Math.hypot(STEG.x - x, STEG.z - z) > 1.9 && !(z > DAMM.z - 1.2 && x > 10) && randabstand(x, z) > 0.4;
+  const m = fein ? 1 : 0.45, stein = (x: number, z: number, q: number): boolean => FLUSSSTEINE.every((s) => Math.hypot(s.x - x, s.z - z) > q) && Math.hypot(STEG.x - x, STEG.z - z) > 1.9 && !(z > DAMM.z - 1.2 && x > 10) && randabstand(x, z) > 0.4;
   for (const o of streue(r, Math.round(150 * m), 0.45, (x, z) => { const u = uferabstand(x, z); return u > 0.22 && u < 0.85 && pfadabstand(x, z) > 0.8 && stein(x, z, 1.1); })) { if (r() < 0.16) blume(l, o.x, o.z, 1.1, r() < 0.5 ? '#6fa4ea' : '#ffd44f', r); else grasbueschel(l, o.x, o.z, 0.45 + r() * 0.5, 5, r); }
   for (const o of streue(r, Math.round(13 * m), 3, (x, z) => { const u = uferabstand(x, z); return u > -0.28 && u < 0.1 && stein(x, z, 1.6) && pfadabstand(x, z) > 1.3; })) for (let i = 0; i < 5; i++) schilf(l, o.x + (r() - 0.5) * 0.8, o.z + (r() - 0.5) * 0.8, 1.5, r, WIESE - 0.3);
   for (const o of streue(r, Math.round(62 * m), 0.85, (x, z) => uferabstand(x, z) < -0.35 && stein(x, z, 1.0))) {

@@ -24,7 +24,7 @@ function dicke(w: number, y: number, rinne: number): number {
 const an = (w: number, r: number, y: number): [number, number, number] => [Math.cos(w) * r, y, Math.sin(w) * r];
 
 export function baueBaum(k: Bastler, bones: { fest: Bone; oben: Bone; krone: Bone; schnitt: Bone }, laub: Laubnetz, z: Zufall, fein: boolean): void {
-  const n = fein ? 40 : 26, hier = lage(B.x, 0, B.z);
+  const n = fein ? 40 : 24, hier = lage(B.x, 0, B.z);
   k.an(bones.fest, () => k.bei(hier, () => { stumpf(k, z, n); wurzeln(k, z, fein); for (const p of BAUMPILZE) pilz(k, p.x - B.x, p.y, p.z - B.z, fein); }));
   k.an(bones.oben, () => k.bei(hier, () => stamm(k, z, n)));
   bewuchs(laub, z, fein);
@@ -83,6 +83,8 @@ function wurzeln(k: Bastler, z: Zufall, fein: boolean): void {
   // Zwischen zwei von ihnen liegt das Loch; davor bleibt frei.
   for (let i = 0; i < 9; i++) {
     const w = L.w + 0.52 + (i / 8) * (2 * Math.PI - 1.04) + (i % 8 ? (z() - 0.5) * 0.2 : 0), weit = B.wurzel - 0.2 + z() * 0.9, krumm = (z() - 0.5) * 0.7;
+    // Am untersten Pilz fängt die Treppe an: Dort steht keine.
+    if (Math.abs(Math.atan2(Math.sin(w - 0.1), Math.cos(w - 0.1))) < 0.5) continue;
     k.stueck(() => {
       const p: P3[] = [[2.7, 1.5], [3.45, 0.75], [4.3, 0.3], [weit, 0.04], [weit + 0.8, -0.12]].map(([r, y], j) => an(w + (krumm * j * j) / 16, r!, y!));
       k.schlauch(p, (t) => 0.62 - 0.5 * t, fein ? 8 : 6, RINDE);
@@ -93,7 +95,7 @@ function wurzeln(k: Bastler, z: Zufall, fein: boolean): void {
 }
 /** Ein Baumpilz, breit genug zum Stehen: oben flach, mit hellem Rand, damit man jede Stufe von weitem sieht. */
 function pilz(k: Bastler, x: number, y: number, zz: number, fein: boolean): void {
-  const w = Math.atan2(zz, x), n = fein ? 18 : 12, b = PILZMASS.b / 2;
+  const w = Math.atan2(zz, x), n = fein ? 18 : 11, b = PILZMASS.b / 2;
   // +z zeigt vom Stamm weg.
   k.bei(lage(x, y, zz, Math.PI / 2 - w), () => k.stueck(() => {
     const um: P2[] = Array.from({ length: n }, (_, i): P2 => { const v = (i / n) * 2 * Math.PI; return [Math.cos(v) * (b + 0.1), Math.sin(v) * b * (Math.sin(v) > 0 ? 1.15 : 1)]; });
@@ -137,7 +139,7 @@ function krone(k: Bastler, laub: Laubnetz, z: Zufall, fein: boolean): void {
       k.bei(lage(-r * 0.16, 0, r * 0.12), () => laubballen(k, r * 1.5, r * 1.5, y + r * 0.12, y + r * 1.02, { farbe: HECKENGRUEN.hell[i % 3]!, muster: 'stift', gross: 3, linie: 1.4 }, z, n));
     }));
     // Ringsum stehen Blätter heraus und hängen am unteren Rand: Von dort schaut man meist hinauf.
-    for (let j = 0; j < (fein ? 46 : 20); j++) {
+    for (let j = 0; j < (fein ? 46 : 16); j++) {
       const w = z() * 6.28, h = -0.75 + z() * 1.15, q = Math.sqrt(1 - Math.min(0.96, h * h)) * r * 1.0, g = 0.75 + z() * 0.6, px = B.x + x + Math.cos(w) * q, pz = B.z + zz + Math.sin(w) * q;
       laub.blatt([px, y + h * r * 0.84, pz], [Math.cos(w) * g * 0.7, -g * (0.25 + z() * 0.6), Math.sin(w) * g * 0.7], [-Math.sin(w) * g * 0.62, (z() - 0.5) * 0.3, Math.cos(w) * g * 0.62], (h > 0 ? HECKENGRUEN.hell : HECKENGRUEN.mitte)[j % 3]!, FORM.buschel, 0.9, ART.krone, [px, pz]);
     }

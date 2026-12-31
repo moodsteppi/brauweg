@@ -67,6 +67,8 @@ export class Gartenleben {
     this.schnecke = k.gelenk('wild-schnecke'); k.an(this.schnecke, () => schnecke(k, fein));
     this.stelle();
   }
+  /** Wer auf der Hecke sitzt. Für das Alien ist sie niedrig, dort schwebten sie. */
+  get hoch(): readonly Bone[] { return this.voegel.map((v) => v.rumpf); }
   /** Alles Bewegliche bleibt in einer Säule; was nicht im Bild ist, kostet nichts. */
   *bereiche(): Generator<readonly [Bone, Saeule]> {
     const fluss: Saeule = { x: 12.5, z: 75.5, weit: 9, oben: 2 };

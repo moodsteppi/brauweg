@@ -17,6 +17,7 @@ import { alleSchluessel, freigeschaltet, streicheAus } from '@brauweg/schuhkarto
 import { imRohr, ROHRE, ROHRLOECHER, STOPFEN } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import { imStadt, STADTEINGANG } from '@brauweg/schuhkarton-kern/jagd/stadt';
 import { LOECHER, TUNNEL, untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
+import { imWildgarten } from '@brauweg/schuhkarton-kern/jagd/wildgarten';
 import type { Ausgangfarbe, MenschId, Punkt, Rechteck, Sicht, SkinId, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { Symbol } from '../../oberflaeche/rahmen/Symbole';
@@ -32,6 +33,7 @@ import { Fliegermarke, Garagenplan, Gummimarke, type Fliegerstelle } from './fli
 import type { Flaeche } from './kartenzoom';
 import type { Spielquelle, Ziel } from './lage';
 import { stadtkarte, Stadtplan, type Stadtkarte } from './Stadtplan';
+import { Wildplan } from './Wildplan';
 import { Zeichen as Tastenzeichen } from './Zeichen';
 
 export interface Kartenlage {
@@ -60,6 +62,8 @@ export interface Kartenlage {
   unten: boolean;
   rohr: boolean;
   draussen: boolean;
+  /** Man ist im Wildgarten: Dann rückt die kleine Karte dorthin. */
+  wild: boolean;
   /** Man ist in Tropfstadt: Dann zeigt die kleine Karte die Stadt. */
   stadt: Stadtkarte | null;
 }
@@ -88,6 +92,7 @@ export function kartenlage(sicht: Sicht, gier: number): Kartenlage | null {
     unten: untenDrin(f.y) && !imRohr(f.y) && !imStadt(f.y),
     rohr: imRohr(f.y),
     draussen: !untenDrin(f.y) && f.gang === null && !drinnen(f),
+    wild: !untenDrin(f.y) && f.gang === null && imWildgarten(f),
     stadt: stadtkarte(sicht, f),
   };
 }
@@ -150,7 +155,7 @@ const Grundriss = memo(function Grundriss(): ReactNode {
 const Gartenplan = memo(function Gartenplan(): ReactNode {
   return (
     <g>
-      <rect x={GRUND.x0 - 10} y={GRUND.z0 - 20} width={GRUND.x1 - GRUND.x0 + 20} height={GRUND.z1 - GRUND.z0 + 60} fill="#cfe0b8" />
+      <rect x={GRUND.x0 - 20} y={GRUND.z0 - 20} width={GRUND.x1 - GRUND.x0 + 40} height={GRUND.z1 - GRUND.z0 + 80} fill="#cfe0b8" />
       <path d={`M${GRUND.x0} ${GRUND.z1}V${GRUND.z0}H${GRUND.x1}V${GRUND.z1}Z`} fill="#a9c987" stroke={FARBE.tinte} strokeWidth="1.2" />
       <g fill="#8cc4d6">{BAECHE.map((r, i) => <Kasten key={i} r={r} />)}</g>
       <g fill="#7fa65c" data-gras>{GRUEN.filter((g) => g.art === 'gras' && !g.wild).map((g) => <Kasten key={g.nr} r={g} />)}</g>
@@ -250,7 +255,7 @@ export const ZEICHEN: Record<Eintrag, ReactNode> = {
   wege: <><path d="M-4.8 0H4.8" stroke={ROHRFARBE} strokeWidth="1.6" strokeDasharray="1.6 0.9" /><circle r="2.7" fill={FARBE.tinte} stroke={NETZFARBEN[0]} strokeWidth="1.5" /></>,
 };
 /** Wie die Zimmer heißen und wo dafür Platz ist, ohne dass ein Zeichen darauf liegt. */
-const ZIMMER = [['schlaf', 19, 19], ['flur', 53, 9], ['wohn', 13, 26.6], ['kueche', 53, 43.6], ['garage', 52.6, 49.8], ['bad', 12.6, 52.4]] as const;
+const ZIMMER = [['schlaf', 19, 19], ['flur', 53, 9], ['wohn', 13, 26.6], ['kueche', 53, 43.6], ['garage', 52.6, 49.8], ['bad', 12.6, 52.4], ['wildgarten', 23.4, 72]] as const;
 /** Das Zeichen zu einem Ding auf dem Plan. Die Löcher und Öffnungen selbst zeichnet schon der Plan der Wege. */
 const Dingbild = memo(function Dingbild({ sorte, art, s, gross }: { sorte: Zeichen; art?: string | undefined; s: number; gross: boolean }): ReactNode {
   switch (sorte) {
@@ -284,7 +289,7 @@ export function Hausplan({ nur, gewaehlt, onWahl, ausschnitt, mass, echt }: { nu
   };
   return (
     <svg ref={svg} viewBox={`${ausschnitt.x} ${ausschnitt.z} ${ausschnitt.b} ${ausschnitt.t}`} role="group" aria-label={t('schuhkarton.karte')} style={{ stroke: 'none' }} data-wahl={gewaehlt === null ? undefined : ''} onClick={zuTipp}>
-      {!echt && <><Gartenplan /><Grundriss />{nur === null && <Garagenplan s={s} />}</>}
+      {!echt && <><Gartenplan /><Wildplan /><Grundriss />{nur === null && <Garagenplan s={s} />}</>}
       {nur === 'wege' && <><Tunnelplan kraeftig s={s} mass={mass} /><Rohrplan kraeftig s={s} mass={mass} /></>}
       {dinge.map((d) => (
         <g key={d.id} transform={`translate(${d.x} ${d.z}) scale(${mass})`} data-ding={d.id} data-zeichen={d.sorte} data-gewaehlt={d.id === gewaehlt || undefined} role="button" tabIndex={0} aria-pressed={d.id === gewaehlt} aria-label={dingtitel(d)}
@@ -301,16 +306,17 @@ export function Hausplan({ nur, gewaehlt, onWahl, ausschnitt, mass, echt }: { nu
   );
 }
 
-/** Nur das Haus, oder mit dem Garten ringsum. Beide gleich geformt, sonst spränge die Karte in der Höhe. */
-const KARTE_HAUS = '-3 -3 74 71', KARTE_WEIT = '-17.5 -21 103 98.8';
+/** Das Haus mit dem Wildgarten, alles bis zu den Toren, oder nur der Wildgarten mit dem Bad. Alle gleich geformt, sonst spränge die Karte in der Höhe. */
+const KARTE_HAUS = '-20.6 -3.4 95.4 91.6', KARTE_WEIT = '-24.4 -21.6 116.8 112.1', KARTE_WILD = '-18.6 36.4 55.6 53.4';
 
 export function Kartenbild({ lage, weg, gross }: { lage: Kartenlage; weg: readonly Punkt[]; gross: boolean }): ReactNode {
   // Auf der großen Karte müssen die Zeichen nicht mehr so viel größer sein als das, was sie zeigen.
   if (lage.stadt && !gross) return <Stadtplan stadt={lage.stadt} ich={lage.ich} andere={lage.andere} />;
-  const { ich, draussen } = lage, weit = gross || draussen, s = gross ? 0.8 : draussen ? 1.3 : 1;
+  const { ich, draussen } = lage, weit = gross || draussen, nah = !gross && lage.wild, s = gross ? 0.9 : nah ? 0.72 : draussen ? 1.45 : 1.18;
   return (
-    <svg viewBox={weit ? KARTE_WEIT : KARTE_HAUS} aria-hidden="true" style={{ stroke: 'none' }}>
-      {weit && <Gartenplan />}
+    <svg viewBox={weit ? KARTE_WEIT : nah ? KARTE_WILD : KARTE_HAUS} aria-hidden="true" style={{ stroke: 'none' }}>
+      {(weit || nah) && <Gartenplan />}
+      <Wildplan />
       <Grundriss />
       <Tunnelplan kraeftig={gross || lage.unten} s={s} />
       <Rohrplan kraeftig={gross || lage.rohr} s={s} />

@@ -26,7 +26,7 @@ export function streue(z: Zufall, zahl: number, abstand: number, passt: (x: numb
   return da;
 }
 export function baueStreu(z: Zufall, fein: boolean): Streu {
-  const m = fein ? 1 : 0.6, amUfer = (x: number, zz: number): boolean => { const u = uferabstand(x, zz); return u > 0.05 && u < 0.55 && randabstand(x, zz) > 0.3 && pfadabstand(x, zz) > 0.9 && RUNDUM.every(([a, b, r]) => Math.hypot(a - x, b - zz) > r + 0.2); };
+  const m = fein ? 1 : 0.5, amUfer = (x: number, zz: number): boolean => { const u = uferabstand(x, zz); return u > 0.05 && u < 0.55 && randabstand(x, zz) > 0.3 && pfadabstand(x, zz) > 0.9 && RUNDUM.every(([a, b, r]) => Math.hypot(a - x, b - zz) > r + 0.2); };
   const steine: Streu['steine'] = streue(z, Math.round(46 * m), 1.0, amUfer).map((o) => ({ ...o, y: -0.08, g: 0.2 + z() ** 2 * 0.42 }));
   // Ein paar liegen im Wasser, unter und knapp über dem Spiegel.
   steine.push(...streue(z, Math.round(26 * m), 1.3, (x, zz) => { const u = uferabstand(x, zz); return u < -0.25 && randabstand(x, zz) > 0.6 && zz < DAMM.z - 1.6 && FLUSSSTEINE.every((s) => Math.hypot(s.x - x, s.z - zz) > 1.4) && Math.hypot(STEG.x - x, STEG.z - zz) > 2.8; }).map((o) => ({ ...o, y: GRUND + 0.05 + (uferabstand(o.x, o.z) > -0.7 ? 0.2 : 0), g: 0.2 + z() * 0.24 })));

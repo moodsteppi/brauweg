@@ -68,6 +68,8 @@ function abstand(x: number, z: number): number {
   for (let i = 0; i < 22; i++) { const m = (a + b) / 2; if (radius(w, m) < r) a = m; else b = m; }
   return a;
 }
+/** Im Garten am Haus oder dicht davor. */
+const amRasen = (x: number, z: number): boolean => x > GELAENDE.x0 - 1 && x < GELAENDE.x1 + 1 && z > GELAENDE.z0 - 1 && z < GELAENDE.z1;
 /** Hügel, aber Straße, Bachtal und Lichtungen bleiben eben. */
 function anhoehe(x: number, z: number, d: number): number {
   const huegel = 17 * weich(24, 116, d) + 3.4 * weich(30, 70, d) * (Math.sin(x * 0.061 + 1.3) + Math.cos(z * 0.073 - x * 0.021));
@@ -515,7 +517,8 @@ export class Umgebung {
     for (let i = 0; i < n; i++) {
       const w = z() * RUND, d = 1.9 + z() ** 1.6 * 46, r = radius(w, d), x = MITTE.x + Math.cos(w) * r, zz = MITTE.z + Math.sin(w) * r, art = i % 10;
       // In den Ecken neben der Garage reicht die Wiese bis ans Haus.
-      if (!frei(x, zz) || (x > GARAGE.x0 - 4 && x < GARAGE.x1 + 4 && zz < GARAGE.z1 + 4 && zz > GARAGE.z0)) continue;
+      // Die Linien gleicher Weite sind rund: In einer Ecke läge eine sonst noch auf dem Rasen.
+      if (!frei(x, zz) || amRasen(x, zz) || (x > GARAGE.x0 - 4 && x < GARAGE.x1 + 4 && zz < GARAGE.z1 + 4 && zz > GARAGE.z0)) continue;
       if (art < 5) auf(x, zz, () => halme(p, 1 + z() * 0.5, i % 2 ? BLUETEN[i % 5]! : null));
       else if (art === 5) { if (d > 3.6) auf(x, zz, () => busch(p, 0.9 + z() * 0.7, i % 4 ? BLUETEN[i % 5]! : null)); }
       else if (art === 6) auf(x, zz, () => stein(p, 0.5 + z() * 1.1, z() > 0.5));
@@ -524,7 +527,7 @@ export class Umgebung {
       else auf(x, zz, () => pilz(p, 0.7 + z() * 0.6, i % 4 ? FARBE.terrakotta : FARBE.senf));
     }
     // Neben dem Wildgarten, vor der Garage, liegt noch ein Stück Wiese: Das gehört zu keinem der beiden, und man sieht es nur von oben.
-    for (let i = 0; i < (fein ? 44 : 20); i++) {
+    for (let i = 0; i < (fein ? 22 : 12); i++) {
       const x = WILDGARTEN.x1 + 4 + z() * (GELAENDE.x1 - WILDGARTEN.x1), zz = GARAGE.z1 + 3 + z() * (INNERHALB.z1 - GARAGE.z1 - 2);
       if (i % 5 === 0) auf(x, zz, () => busch(p, 0.9 + z() * 0.8, i % 2 ? BLUETEN[i % 4]! : null)); else if (i % 5 === 1) auf(x, zz, () => farn(p, 1.2)); else auf(x, zz, () => halme(p, 1 + z() * 0.5, i % 3 ? BLUETEN[i % 5]! : null));
     }

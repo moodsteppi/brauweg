@@ -22,17 +22,17 @@ function trittstein(k: Bastler, x: number, zz: number, dreh: number, z: Zufall, 
   }));
 }
 export function findling(k: Bastler, x: number, y: number, zz: number, g: number, z: Zufall, fein: boolean): void {
-  const n = fein ? 8 : 6, beule = Array.from({ length: n }, () => 0.82 + z() * 0.36), ring = (r: number, h: number): [number, number, number][] => beule.map((b, j) => { const w = -(j / n) * 2 * Math.PI; return [Math.cos(w) * r * b * g, h * g * (0.88 + 0.24 * beule[(j + 2) % n]!), Math.sin(w) * r * b * g * 0.82]; }), farbe = STEIN[Math.floor(z() * 3)]!, moos = z() > 0.35;
+  const n = fein ? 8 : 5, beule = Array.from({ length: n }, () => 0.82 + z() * 0.36), ring = (r: number, h: number): [number, number, number][] => beule.map((b, j) => { const w = -(j / n) * 2 * Math.PI; return [Math.cos(w) * r * b * g, h * g * (0.88 + 0.24 * beule[(j + 2) % n]!), Math.sin(w) * r * b * g * 0.82]; }), farbe = STEIN[Math.floor(z() * 3)]!, moos = z() > 0.35;
   k.bei(lage(x, y, zz, z() * 6.28), () => k.stueck(() => {
     k.haut([ring(1.02, -0.35), ring(1, 0.3), ring(0.68, 0.8), ring(0, 0.92)], { farbe, muster: 'stift', linie: 1.4 }, 0.6);
     if (moos) k.haut([ring(0.84, 0.62), ring(0.56, 0.95), ring(0, 1.02)], { farbe: MOOS[g > 0.6 ? 0 : 1], muster: 'stift', linie: 0 }, 0.3);
   }));
 }
 export function pilz(k: Bastler, x: number, zz: number, g: number, farbe: string, fein: boolean, dreh: number): void {
-  const n = fein ? 10 : 7;
+  const n = fein ? 10 : 6;
   k.bei(lage(x, -0.02, zz, dreh, 0.08), () => k.stueck(() => {
     k.drehkoerper([[0.2 * g, -0.05], [0.13 * g, 0.3 * g], [0.13 * g, 0.7 * g]], 7, { farbe: FARBE.creme, muster: 'papier', linie: 1.1 });
-    k.bei(lage(0, 0.62 * g, 0), () => { k.drehkoerper([[0.13 * g, 0.03], [0.48 * g, 0], [0.56 * g, 0.08 * g], [0.44 * g, 0.34 * g], [0.2 * g, 0.47 * g], [0, 0.5 * g]], n, { farbe, muster: 'stift', linie: 1.3 }, 0.2); for (let i = 0; i < 6; i++) k.bei(lage(0, 0, 0, i * 1.05 + (i % 2) * 0.3), () => k.bei(lage(0, (i % 2 ? 0.25 : 0.4) * g, (i % 2 ? 0.505 : 0.33) * g, 0, i % 2 ? -0.62 : -1.02), () => k.blatt(kreis((i % 2 ? 0.075 : 0.06) * g, 7), { farbe: '#fffdf4' }, [], 0.012))); });
+    k.bei(lage(0, 0.62 * g, 0), () => { k.drehkoerper([[0.13 * g, 0.03], [0.48 * g, 0], [0.56 * g, 0.08 * g], [0.44 * g, 0.34 * g], [0.2 * g, 0.47 * g], [0, 0.5 * g]], n, { farbe, muster: 'stift', linie: 1.3 }, 0.2); for (let i = 0; i < (fein ? 6 : 4); i++) k.bei(lage(0, 0, 0, i * 1.05 + (i % 2) * 0.3), () => k.bei(lage(0, (i % 2 ? 0.25 : 0.4) * g, (i % 2 ? 0.505 : 0.33) * g, 0, i % 2 ? -0.62 : -1.02), () => k.blatt(kreis((i % 2 ? 0.075 : 0.06) * g, 7), { farbe: '#fffdf4' }, [], 0.012))); });
   }));
 }
 

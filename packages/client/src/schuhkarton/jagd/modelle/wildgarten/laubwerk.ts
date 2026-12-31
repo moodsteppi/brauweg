@@ -5,8 +5,9 @@
  *
  * Es sind wenige Netze, nach Orten geteilt: Was nicht im Bild ist, kostet nichts.
  */
-import { BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Group, Mesh, MeshToonMaterial } from 'three';
+import { BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Group, Mesh, MeshToonMaterial, type Vector3 } from 'three';
 
+import type { Guete } from '../../../modelle/stil-haus';
 import { MASS_GLSL, FUESSE, zahl, type Gartenuniformen } from './stoff';
 
 export type P3 = readonly [number, number, number];
@@ -16,8 +17,10 @@ export const FORM = { halm: 0, blatt: 1, wedel: 2, bluete: 3, efeu: 4, buschel: 
 export const ART = { luft: 0, wasser: 1, hecke: 2, krone: 3, schwimmt: 4 } as const;
 export interface Halm { hoch: number; breit: number; farbe: string; /** So weit neigt sich die Spitze hinaus, in Metern. */ aus?: number; form?: number; teile?: number; art?: number; /** Um die eigene Achse, sonst schaut die Breitseite nach außen. */ dreh?: number; /** Ton am Fuß. */ fuss?: number; steif?: number }
 
+/** Weiter weg (m) als so genügt von einem Stück ein Teil seiner Blätter: Einzelne sieht man dort nicht mehr. Welche das sind, ist in jedem Bild gleich. */
+const FERN = 9, ANTEIL = { hoch: 0.55, niedrig: 0.42 } as const;
 /** So groß sind die Stücke, in die das Netz zerfällt. */
-const FELD = 17;
+const FELD = 21;
 interface Haufen { ort: number[]; normale: number[]; ton: number[]; blatt: number[]; wurzel: number[]; index: number[] }
 const farben = new Map<string, Color>();
 const alsFarbe = (hex: string): Color => { let c = farben.get(hex); if (!c) farben.set(hex, (c = new Color(hex))); return c; };
@@ -68,13 +71,17 @@ export class Laubnetz {
     this.blatt([x - o[0], y - o[1], z - o[2]], [o[0] * 2, o[1] * 2, o[2] * 2], quer, farbe, form, biegt, art, wurzel ?? [x, z]);
   }
 
-  fertig(u: Gartenuniformen): { gruppe: Group; netze: Mesh[]; entsorgen(): void } {
-    const gruppe = new Group(), stoff = laubstoff(u), netze: Mesh[] = [];
+  fertig(u: Gartenuniformen, guete: Guete): { gruppe: Group; netze: Mesh[]; /** Von hier wird geschaut. */ schaue(auge: Vector3): void; entsorgen(): void } {
+    const gruppe = new Group(), stoff = laubstoff(u), netze: Mesh[] = [], nah: number[] = [], ANT = ANTEIL[guete];
     gruppe.name = 'laubwerk';
     for (const h of this.haufen.values()) {
       const g = new BufferGeometry();
       g.setAttribute('position', new Float32BufferAttribute(h.ort, 3)); g.setAttribute('normal', new Float32BufferAttribute(h.normale, 3)); g.setAttribute('color', new Float32BufferAttribute(h.ton, 3));
-      g.setAttribute('aBlatt', new Float32BufferAttribute(h.blatt, 4)); g.setAttribute('aWurzel', new Float32BufferAttribute(h.wurzel, 4)); g.setIndex(h.index);
+      g.setAttribute('aBlatt', new Float32BufferAttribute(h.blatt, 4)); g.setAttribute('aWurzel', new Float32BufferAttribute(h.wurzel, 4));
+      // Vorn stehen die Blätter, die auch von weitem da sind. `phase` würfelt sie aus, je Blatt eine.
+      const vorn: number[] = [], hinten: number[] = [];
+      for (let i = 0; i < h.index.length; i += 3) (h.wurzel[h.index[i]! * 4 + 2]! < ANT ? vorn : hinten).push(h.index[i]!, h.index[i + 1]!, h.index[i + 2]!);
+      nah.push(vorn.length); g.setIndex([...vorn, ...hinten]);
       g.computeBoundingSphere();
       g.boundingSphere!.radius += 1;
       const n = new Mesh(g, stoff);
@@ -82,7 +89,7 @@ export class Laubnetz {
       netze.push(n);
     }
     gruppe.add(...netze);
-    return { gruppe, netze, entsorgen() { for (const n of netze) n.geometry.dispose(); stoff.dispose(); } };
+    return { gruppe, netze, schaue(auge) { netze.forEach((n, i) => { const b = n.geometry.boundingSphere!; n.geometry.setDrawRange(0, auge.distanceTo(b.center) - b.radius > FERN ? nah[i]! : Infinity); }); }, entsorgen() { for (const n of netze) n.geometry.dispose(); stoff.dispose(); } };
   }
 }
 

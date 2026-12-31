@@ -4,7 +4,7 @@
  *
  * Gesucht wird in den echten Netzen, so wie die Szene sie zeichnet, nicht in den Bauplänen. Nur für die Prüfung (flackern.test.ts), das Spiel lädt das nie.
  */
-import { InstancedMesh, SkinnedMesh, Vector3, type BufferAttribute, type Material, type Mesh, type Object3D } from 'three';
+import { InstancedBufferGeometry, InstancedMesh, SkinnedMesh, Vector3, type BufferAttribute, type Material, type Mesh, type Object3D } from 'three';
 
 import { INNEN, MAUER, TUEREN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { AUSSENWAND, GARAGE } from '@brauweg/schuhkarton-kern/jagd/grund';
@@ -37,8 +37,8 @@ export function sammle(ziel: ReturnType<typeof leereListe>, wurzel: Object3D, te
   const geh = (o: Object3D, name: string): void => {
     if (!o.visible || !nur(o)) return;
     const netz = o as Mesh;
-    // Striche rückt ihr Stoff ohnehin zur Kamera hin.
-    if (netz.isMesh && !(netz instanceof InstancedMesh) && netz.name !== 'linien') lies(netz, name);
+    // Striche rückt ihr Stoff ohnehin zur Kamera hin. Und wo Kopien stehen, weiß nur ihr Programm: Hier lägen sie alle aufeinander im Ursprung.
+    if (netz.isMesh && !(netz instanceof InstancedMesh) && !(netz.geometry instanceof InstancedBufferGeometry) && netz.name !== 'linien') lies(netz, name);
     for (const k of o.children) geh(k, o.name || name);
   };
   const lies = (netz: Mesh, name: string): void => {
@@ -56,7 +56,8 @@ export function sammle(ziel: ReturnType<typeof leereListe>, wurzel: Object3D, te
       for (let e = 0; e < 3; e++) ziel.bild.push(bild?.getX(index[i + e]!) ?? 0, bild?.getY(index[i + e]!) ?? 0);
       // Erde und Blech der Gänge malt ihr eigener Stoff, je nach Art und Ort: Gleiche Art am selben Ort sieht gleich aus.
       ziel.farbe.push(farbe?.getX(nr) ?? 1, farbe?.getY(nr) ?? 1, farbe?.getZ(nr) ?? 1, licht?.getX(nr) ?? 0, muster?.getX(nr) ?? -1 - (art?.getX(nr) ?? 99));
-      ziel.dicht.push(netz.name === 'flecken' ? 2 : (netz.material as Material).depthWrite ? 1 : 0);
+      // Im Wildgarten zittert jedes Blatt in seinem eigenen Takt: Zwei liegen nie lange in einer Ebene. Mit allem anderen darf trotzdem keines streiten.
+      ziel.dicht.push(netz.name === 'flecken' ? 2 : netz.name === 'laub' ? 0 : (netz.material as Material).depthWrite ? 1 : 0);
       ziel.gelenk.push(`${teil}/${name}/${haut && knochen ? haut.skeleton.bones[knochen.getX(nr)]!.name : '-'}`);
     }
   };

@@ -27,6 +27,7 @@ import { stadtAus } from '@brauweg/schuhkarton-kern/jagd/stadtleben';
 import { tunnelBei, untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { AlienSicht, DurchgangArt, EreignisSicht, Flaeche, MenschId, Punkt, Punkt3, Rolle, Sicht, TerrariumArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { ALIEN, HORCHEN, KREATUR, lichtWeite, MENSCH, SCHLAG, SITZE, STREICH } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { imWildgarten, WILDGARTEN } from '@brauweg/schuhkarton-kern/jagd/wildgarten';
 
 import { mische } from '../abgleich';
 import { Feder } from '../gleiten';
@@ -51,7 +52,7 @@ import { Freiblick, stellenAn, vonObenZuSehen } from './freiblick';
 import { WANNENFRONT } from './freiblick-bad';
 import { gezeigte, kastenUm, Rahmen, Schilderblick, type Bildkasten, type Leib } from './freihalten';
 import { GEISTERRINGE } from './geisterwellen';
-import { Alienkamera, ausDerFerne, hoeheUnter, Menschkamera, rutschziel, sprungziel, strahlAufArena, Wackeln, zeigeflaechen, type Blickfang, type Figurenlage, type Kameralage } from './kamera';
+import { Alienkamera, ausDerFerne, hoeheUnter, Menschkamera, rutschziel, sprungziel, strahlAufArena, Wackeln, zeigeflaechen, type Blickfang, type Figurenlage, type Kameralage, richtungAus } from './kamera';
 import type { Klangmelder, Ohr } from './klang';
 import { Bildklang, bodenAus } from './klang/bildklang';
 import { Biosphaerenklang } from './klang/biosphaerenklang';
@@ -162,6 +163,8 @@ const VOR_FILMZIEL = 1.8;
 const HIMMEL = 1.6;
 const DECKE = new Color(FARBE.papier), LUFT = new Color('#c9e1e6');
 const MITTE = { x: (INNEN.x0 + INNEN.x1) / 2, z: (INNEN.z0 + INNEN.z1) / 2 } as const;
+/** Und die vom Wildgarten: Dorthin rückt die Sonne mit ihren Schatten, wenn man hinschaut. */
+const WILDMITTE = { x: (WILDGARTEN.x0 + WILDGARTEN.x1) / 2, z: (WILDGARTEN.z0 + WILDGARTEN.z1) / 2 } as const;
 /** So oft fragt das Aufwärmen höchstens nach, ob die Programme übersetzt sind; danach zeichnet es trotzdem. */
 const GEDULD = 200;
 const VORLAUF = 15;
@@ -899,6 +902,7 @@ export class Szene {
     this.luft.stelle(b, zeit, zier);
     for (const a of vorrat.haus.betritt(this.figuren.fuesse)) this.krachklang.taste(a.stelle, a.taste);
     this.stelleKamera(b, dt);
+    this.stelleSonne();
     this.stelleSchilder(b, dt);
     this.stelleTunnel(b, netz, zeit);
     this.stelleStadt(b, zeit, dt);
@@ -917,6 +921,20 @@ export class Szene {
     vorrat.wirkung.aktualisieren(zier);
     if (this.unten > 0) vorrat.tunnel.aktualisieren(dt);
   }
+
+  /** Ihre Schatten reichen nur über das Haus. Schaut die Kamera in den Wildgarten, rückt sie dorthin; an seiner Hecke sieht man davon nichts. */
+  private stelleSonne(): void {
+    const l = this.lage;
+    if (!l) return;
+    const r = richtungAus(l.gier, l.neigung), t = r.y < -0.05 ? Math.min(-l.ort.y / r.y, 200) : 5, wild = imWildgarten({ x: l.ort.x + r.x * Math.max(0, t), z: l.ort.z + r.z * Math.max(0, t) });
+    if (wild === this.sonneWild) return;
+    this.sonneWild = wild;
+    const m = wild ? WILDMITTE : MITTE;
+    this.sonne.position.set(m.x - 10, 52, m.z + 15);
+    this.sonne.target.position.set(m.x, 0, m.z);
+    this.sonne.target.updateMatrixWorld();
+  }
+  private sonneWild = false;
 
   /** Was inzwischen auf dem Bild geschehen ist: Einschläge, abgestellte Möbel und wer eben aufschlägt. `zeit`: So weit ist die Hand, `figuren`: so weit sind die anderen. */
   private trage(zeit: number, figuren: number): void {

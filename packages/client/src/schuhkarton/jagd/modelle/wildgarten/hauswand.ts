@@ -73,7 +73,7 @@ export function baueHauswand(k: Bastler, wand: Bone, fest: Bone, laub: Laubnetz,
 function blumenkasten(k: Bastler, laub: Laubnetz, z: Zufall, fein: boolean): void {
   const { x, z: zz, b, t, y, h } = BLUMENKASTEN, holz: Anstrich = { farbe: '#d2774f', muster: 'dielen', linie: 1.5 };
   k.bei(lage(x, y - h, zz), () => k.stueck(() => {
-    k.quader(b - 0.1, h - 0.05, t - 0.1, { farbe: '#6b4a38', muster: 'stift', linie: 0 });
+    k.bei(lage(0, 0.03, 0), () => k.quader(b - 0.12, h - 0.08, t - 0.12, { farbe: '#6b4a38', muster: 'stift', linie: 0 }));
     for (const s of [-1, 1]) { k.bei(lage(0, 0, s * (t / 2 - 0.05)), () => k.quader(b, h + 0.02, 0.1, holz)); k.bei(lage(s * (b / 2 - 0.05), 0, 0), () => k.quader(0.1, h + 0.02, t - 0.2, holz)); }
     k.bei(lage(0, h - 0.18, t / 2), () => k.bei(lage(0, 0, 0.03), () => k.brett(b + 0.1, 0.2, 0.06, { farbe: FARBE.senf, muster: 'stift', linie: 1.3 })));
     for (const s of [-0.8, 0.8]) k.bei(lage(s, 0, -t / 2), () => k.schlauch([[0, -0.9, 0.04], [0, -0.5, 0.25], [0, -0.04, t - 0.2]], 0.09, 6, { farbe: '#6d8784', muster: 'stift', linie: 1.2 }));
