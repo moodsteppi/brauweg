@@ -2,7 +2,7 @@
  * Eine neue Welt anlegen und die Handgriffe, die mehrere Regelteile brauchen. Was hier steht, soll kein Regelteil noch einmal
  * selbst schreiben.
  */
-import { DINGE, DURCHGAENGE, FLIEGERWEG, GRABUNG, KAESTEN, KREATURPLATZ, STARTPLAETZE, STATIONEN, drinnen, istVerdeckt, untenDrin } from './arena.js';
+import { DINGE, DURCHGAENGE, FLIEGERWEG, GRABUNG, KAESTEN, KREATURPLATZ, STARTLOCH, STARTPLAETZE, STATIONEN, drinnen, istVerdeckt, untenDrin } from './arena.js';
 import { fallenLassen, neueLauffigur } from './bewegung.js';
 import { keinePost } from './briefschlitz.js';
 import { imBlattwerk, neuePflanze } from './fensterplatz.js';
@@ -24,7 +24,8 @@ export function neueWelt(sitze: readonly Sitz[]): Welt {
     zeit: 0,
     uhr: { phase: 'spiel', rest: RUNDE.dauer, dauer: RUNDE.dauer, verlaengerung: RUNDE.verlaengerung, frisch: false },
     menschen: sitze.flatMap((s): Mensch[] => (s.mensch === null ? [] : [{
-      ...neueLauffigur(STARTPLAETZE[s.mensch]!),
+      // Jeder schaut schon zum Loch in der Pappe.
+      ...neueLauffigur(STARTPLAETZE[s.mensch]!, Math.atan2(STARTLOCH.a.x - STARTPLAETZE[s.mensch]!.x, STARTLOCH.a.z - STARTPLAETZE[s.mensch]!.z)),
       id: s.mensch, sitz: s.nr, ort: 'haus', tutAn: null, knack: null, faenge: 0, zappeln: 0,
       unangreifbarBis: 0, deckungSeit: null, verdeckt: false, sohle: 0, nass: 0, lautBis: 0, draussenSeit: null, tanzt: null,
     }])),

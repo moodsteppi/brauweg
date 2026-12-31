@@ -782,7 +782,7 @@ export const LACHEN: readonly Lache[] = [
 export const liegtUeber = (f: Flaeche, x: number, z: number): boolean => (f.rund
   ? Math.hypot(x - f.x, z - f.z) <= f.b / 2 + EPS
   : Math.abs(x - f.x) <= f.b / 2 + EPS && Math.abs(z - f.z) <= f.t / 2 + EPS);
-const AUS_KARTON: ReadonlySet<DurchgangArt> = new Set<KartonwegArt | LeiterArt>(['bodenloch', 'wandloch', 'seil', 'leiter']);
+const AUS_KARTON: ReadonlySet<DurchgangArt> = new Set<KartonwegArt | LeiterArt>(['bodenloch', 'wandloch', 'seil', 'startloch', 'leiter']);
 /** Führen von einem Ort im Haus zum anderen. */
 const NACH_INNEN: ReadonlySet<DurchgangArt> = new Set<DurchgangArt>(['brett', 'rohrloch', 'bretterloch', 'rutsche', 'schiffsluke', 'steigrohr']);
 const durchgang = (art: DurchgangArt, a: Punkt3, b: Punkt3): Omit<Durchgang, 'nr'> => {
@@ -792,9 +792,9 @@ const durchgang = (art: DurchgangArt, a: Punkt3, b: Punkt3): Omit<Durchgang, 'nr
 /** Die Wege aus dem Schuhkarton beginnen oben auf dem, was davor steht. */
 const obenAuf = (p: Punkt): Punkt3 => ({ ...p, y: KARTONSACHEN.find((m) => liegtUeber(m, p.x, p.z))!.y });
 /** Durch die Pappe oder darüber: `quer` ist die Achse, auf der es hinausgeht, `seite` die Richtung. */
-const ausKarton = (art: 'wandloch' | 'seil', quer: 'x' | 'z', seite: -1 | 1, laengs: number): Omit<Durchgang, 'nr'> => {
-  const wand = seite < 0 ? KARTON[`${quer}0`] : KARTON[`${quer}1`], ort = (q: number): Punkt => (quer === 'x' ? { x: q, z: laengs } : { x: laengs, z: q });
-  return durchgang(art, obenAuf(ort(wand - seite * 0.55)), { ...ort(wand + seite * (PAPPE.dicke + 0.6)), y: 0 });
+const ausKarton = (art: 'wandloch' | 'seil' | 'startloch', quer: 'x' | 'z', seite: -1 | 1, laengs: number): Omit<Durchgang, 'nr'> => {
+  const wand = seite < 0 ? KARTON[`${quer}0`] : KARTON[`${quer}1`], ort = (q: number): Punkt => (quer === 'x' ? { x: q, z: laengs } : { x: laengs, z: q }), innen = ort(wand - seite * 0.55);
+  return durchgang(art, art === 'startloch' ? { ...innen, y: 0 } : obenAuf(innen), { ...ort(wand + seite * (PAPPE.dicke + 0.6)), y: 0 });
 };
 /** Hier kommt man aus der Kellerluke wieder ans Licht. Daneben steht man dann. */
 export const LUKENSCHACHT: Punkt = { x: INNEN.x0 - 2.6, z: 19.0 };
@@ -834,9 +834,13 @@ export const DURCHGAENGE: readonly Durchgang[] = [
   durchgang('toilette', KLOSTAND, AUSLASS.davor),
   // Der Käfig mit der Hakenkanone: Aufgeschlossen wird er wie ein Ausgang, aber dahinter geht es nach oben und nicht nach draußen (flieger.ts). Und das Rohr in der Ecke gegenüber.
   durchgang('flieger', KANONENPLATZ, KANONENPLATZ), durchgang('steigrohr', STEIGROHR.unten, STEIGROHR.oben),
+  // Unten in der Pappe, in der Lücke zwischen Schachtelstapel und Papprolle: Da laufen beim Anpfiff alle hinaus.
+  ausKarton('startloch', 'z', 1, 27.3),
 ].map((d, nr) => ({ ...d, nr }));
 /** Die Wege, zu denen man hinaufspringen muss. Einer davon gilt. */
-export const KARTONWEGE: readonly Durchgang[] = DURCHGAENGE.filter((d) => d.karton && d.art !== 'leiter');
+export const KARTONWEGE: readonly Durchgang[] = DURCHGAENGE.filter((d) => d.karton && d.art !== 'leiter' && d.art !== 'startloch');
+/** Das Loch auf Bodenhöhe, durch das man beim Anpfiff einfach hinausläuft (karton.ts). */
+export const STARTLOCH: Durchgang = DURCHGAENGE.find((d) => d.art === 'startloch')!;
 /** Damit kommt jeder hinaus, nur langsam. */
 export const LEITER: Durchgang = DURCHGAENGE.find((d) => d.art === 'leiter')!;
 /** Der Durchgang zu einer Öffnung in ROHRLOECHER. */
@@ -966,6 +970,8 @@ function gangpunkte({ nr, rueck, von, dauer }: Gang): Gangpunkt[] {
     case 'leiter': return ueberDenRand(0.03, SPROSSEN_BIS, 'sprossen');
     case 'seil': return ueberDenRand(0.08, 0.44);
     case 'wandloch': return vonDerKante(hin(0.12), { ...mitte(0.6), y: ein.y, tut: 'kriecht' });
+    // Hoch genug, um darin zu laufen: Man wird nicht langsamer.
+    case 'startloch': return [start, { ...aus, bei: 1, tut: 'laeuft' }];
     case 'fenster': return vonDerKante([...hin(0.1), { x: INNEN.x1 - 0.1, y: d.a.y + 0.25, z: ein.z, bei: 0.3, tut: 'kriecht' }], { x: INNEN.x1 + 0.6, y: d.a.y + 0.25, z: ein.z, tut: 'kriecht' });
     case 'oberlicht': return vonDerKante([...hin(0.08), { ...ein, y: OBERLICHT, bei: 0.45, tut: 'klettert' }], { x: ein.x, y: OBERLICHT, z: INNEN.z0 - 1, tut: 'kriecht' });
     // Hinunter, unter der Wand durch und drüben wieder herauf.

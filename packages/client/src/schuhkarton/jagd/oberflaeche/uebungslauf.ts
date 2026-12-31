@@ -8,6 +8,7 @@
 import { ABLAGEN, AUSGAENGE, DINGE, DOMINO, DOMINOKNALL, KAESTEN, KARTON, STREICHE, WERKZEUG_FUER, bisKarton, imKarton } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import { wellenweite } from '@brauweg/schuhkarton-kern/jagd/horchen';
+import { neuerWeg } from '@brauweg/schuhkarton-kern/jagd/karton';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import { zappellaengen } from '@brauweg/schuhkarton-kern/jagd/tun';
 import { untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
@@ -104,6 +105,8 @@ export class Uebungsrunde {
     this.runde.welt.flitzer = null;
     // Post käme mitten in eine Aufgabe und lockte die Hand weg.
     this.runde.welt.post.wann = [];
+    // Durchs Startloch zu laufen muss niemand üben: Hier ist es wie nach einem Fang, mit EASY und HARD.
+    neuerWeg({ welt: this.runde.welt, zufall: () => 0.5 });
     this.sitz = rolle === 'alien' ? 0 : 1;
     this.stelleAuf();
     this.gezeigt = this.gelesen = this.runde.letztesEreignis;

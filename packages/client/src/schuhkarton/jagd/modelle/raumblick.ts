@@ -4,7 +4,7 @@
  */
 import { Box3, Frustum, Group, LOD, Matrix4, Sphere, Vector3, type Camera } from 'three';
 
-import { DURCHGAENGE, INNEN, KARTONWAENDE, KARTONWEGE, klemme, LOCHHOEHE, MAUER, MAUSELOECHER, PAPPE, raumBei, TUEREN } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DURCHGAENGE, INNEN, KARTONWAENDE, KARTONWEGE, klemme, LOCHHOEHE, MAUER, MAUSELOECHER, PAPPE, raumBei, STARTLOCH, TUEREN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { BAD, BADLOECHER, BADTUER } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
 import { BLUMENFENSTER } from '@brauweg/schuhkarton-kern/jagd/fensterplatz';
 import { LOCH } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
@@ -66,7 +66,7 @@ export function auskunft(kamera: Camera): Auskunft {
 interface Pappwand { achse: 'x' | 'z'; bei: number; von: number; bis: number }
 const PAPPWAENDE: readonly Pappwand[] = KARTONWAENDE.flatMap((w): Pappwand[] => {
   const achse = w.b < w.t ? 'x' : 'z', quer = achse === 'x' ? 'z' : 'x', halb = Math.max(w.b, w.t) / 2, bei = w[achse];
-  const loecher = KARTONWEGE.filter((d) => d.art === 'wandloch' && Math.abs(d.a[achse] - bei) < 1).map((d) => d.a[quer]).sort((a, b) => a - b);
+  const loecher = [...KARTONWEGE, STARTLOCH].filter((d) => (d.art === 'wandloch' || d === STARTLOCH) && Math.abs(d.a[achse] - bei) < 1).map((d) => d.a[quer]).sort((a, b) => a - b);
   return [...loecher, Infinity].map((l, i) => ({ achse, bei, von: i ? loecher[i - 1]! + 0.9 : w[quer] - halb, bis: Math.min(l - 0.9, w[quer] + halb) }));
 });
 

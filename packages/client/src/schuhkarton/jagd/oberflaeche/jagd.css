@@ -78,7 +78,7 @@
 /* ------------------------------------------------ Der Wegpunkt: schwebt über der nächsten Stelle oder klebt am Rand */
 .sk .skj-wegpunkt { position: absolute; left: 0; top: 0; width: 0; height: 0; margin: 0; will-change: transform; }
 .skj-wegpunkt > span { position: absolute; translate: -50% -50%; display: grid; justify-items: center; align-content: center; width: 50px; height: 50px; border: 2px solid var(--tinte); border-radius: 50%; background: var(--senf); box-shadow: 0 0 0 2px #fbf7ecb0; }
-.skj-wegpunkt:is([data-art='tor'], [data-art='bodenloch'], [data-art='wandloch'], [data-art='seil']) > span { background: var(--blattgruen); }
+.skj-wegpunkt:is([data-art='tor'], [data-art='bodenloch'], [data-art='wandloch'], [data-art='startloch'], [data-art='seil']) > span { background: var(--blattgruen); }
 /* Ein Ausgang und sein Werkzeug: ein dicker Rand in ihrer Farbe. Innen bleibt es hell, damit Bild und Meter zu lesen sind. */
 .skj-wegpunkt:is([data-art='ausgang'], [data-art='werkzeug']) > span { width: 54px; height: 54px; box-sizing: border-box; background: var(--creme); box-shadow: inset 0 0 0 5px var(--ausgang, var(--senf)), 0 0 0 2px #fbf7ecb0; }
 .skj-wegpunkt[data-art='ausgang'] > span { border-radius: 14px; }

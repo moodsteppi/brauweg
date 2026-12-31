@@ -44,6 +44,7 @@ const BEISPIELE: { readonly [A in EreignisInhalt['art']]: readonly Extract<Ereig
   bekleckst: [{ art: 'bekleckst', mensch: 0, farbe: 1, ...o }],
   horchen: [{ art: 'horchen', ...o }],
   aufgestemmt: [{ art: 'aufgestemmt', mensch: 0, durchgang: 1, ...o }],
+  zugeklebt: [{ art: 'zugeklebt', ...o }],
   echo: [{ art: 'echo', mensch: 0, unten: false, ...o }, { art: 'echo', mensch: 0, unten: true, ...o }],
   scheppern: [{ art: 'scheppern' }],
   krach: [{ art: 'krach', stelle: 0, mensch: 0, ...o }],

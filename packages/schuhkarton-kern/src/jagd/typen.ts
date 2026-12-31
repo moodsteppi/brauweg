@@ -118,8 +118,11 @@ export interface Spur extends Punkt {
  * Dazu die Grabung: Sie beginnt unten im Tunnel, geht in jeder Runde und dauert doppelt so lange. Und das Klo im Bad: Wer den Deckel aufbekommt, springt hinein.
  */
 export type AusgangArt = 'klappe' | 'fenster' | 'luke' | 'gitter' | 'mauerloch' | 'oberlicht' | 'abfluss' | 'grabung' | 'toilette';
-/** Womit man aus dem Schuhkarton kommt: ein Loch im Boden hinunter in die Tunnel, ein Loch in der Pappe oder ein Seil über den Rand. */
-export type KartonwegArt = 'bodenloch' | 'wandloch' | 'seil';
+/**
+ * Womit man aus dem Schuhkarton kommt: ein Loch im Boden hinunter in die Tunnel, ein Loch in der Pappe oder ein Seil über den Rand. Beim Anpfiff steht stattdessen
+ * unten in der Pappe das Startloch offen, bis alle hinausgelaufen sind.
+ */
+export type KartonwegArt = 'bodenloch' | 'wandloch' | 'seil' | 'startloch';
 /** Auch aus dem Schuhkarton, aber ohne Springen: Sie steht immer da und braucht ihre Zeit. */
 export type LeiterArt = 'leiter';
 /** Ein loses Bodenbrett führt hinunter in die Tunnel (tunnel.ts) und wieder herauf, ein Rohrloch in die Rohre in den Wänden (rohre.ts), ein Ausgang hinaus in den Garten. */
@@ -908,6 +911,8 @@ export type EreignisInhalt =
   | ({ art: 'echo'; mensch: MenschId; unten: boolean } & Punkt3)
   /** Jemand stemmte von unten weg, was auf einem Loch im Boden lag. Das hört jeder, und jeder weiß, wo. */
   | ({ art: 'aufgestemmt'; mensch: MenschId; durchgang: number } & Punkt3)
+  /** Alle sind aus dem Schuhkarton gelaufen: Das Startloch ist zu. */
+  | ({ art: 'zugeklebt' } & Punkt3)
   /** Jemand ist auf etwas getreten, das Töne macht. `stelle`: seine Nummer in KRACHMACHER. */
   | ({ art: 'krach'; stelle: number; mensch: MenschId } & Punkt3)
   /** Er steckt schon zu lange im selben Gras, Busch oder Heckengang. */

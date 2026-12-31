@@ -6,9 +6,9 @@
  */
 import { useEffect, useRef, useState } from 'react';
 
-import { ABLAGEN, ausgangOrt, DURCHGAENGE, FLIEGERWEG, GRABUNG, drinnen, imKarton, KAESTEN, KARTON, KARTONSACHEN, LEITER, kreisGegen, liegtUeber, PAPPE, STATIONEN, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { ABLAGEN, ausgangOrt, DURCHGAENGE, FLIEGERWEG, GRABUNG, drinnen, imKarton, KAESTEN, KARTON, KARTONSACHEN, LEITER, kreisGegen, liegtUeber, PAPPE, STARTLOCH, STATIONEN, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { GARTENTORE, tormitte } from '@brauweg/schuhkarton-kern/jagd/grund';
-import { kartonweg } from '@brauweg/schuhkarton-kern/jagd/karton';
+import { kartonweg, startlochOffen } from '@brauweg/schuhkarton-kern/jagd/karton';
 import { imRohr, ROHRLOECHER, rohrDavor, rohrweg } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import { alleSchluessel, freigeschaltet, istVersorgt, vorOffenem, vorPanne, waffePasst, werkzeugFuer } from '@brauweg/schuhkarton-kern/jagd/tun';
 import { imStadt, stadtDavor, stadtDrin } from '@brauweg/schuhkarton-kern/jagd/stadt';
@@ -183,9 +183,9 @@ function vonUnten(f: Punkt, orte: readonly Punkt[]): Wegstueck | null {
 const ABSPRUNG = 1.2, KNAPP_DARUNTER = 0.3;
 /** Auf der wievielten Sache im Schuhkarton steht man? −1: auf dem Boden. */
 const sacheUnter = (f: Punkt3): number => KARTONSACHEN.findIndex((m) => m.y <= f.y + KNAPP_DARUNTER && kreisGegen(f.x, f.z, ABSPRUNG, m) !== null);
-/** Aus dem Schuhkarton hinaus: das Zeichen steht über der nächsten Sache, auf die man springen muss, und zuletzt am Weg selbst. */
+/** Aus dem Schuhkarton hinaus: das Zeichen steht über der nächsten Sache, auf die man springen muss, und zuletzt am Weg selbst. Am Anfang steht es gleich über dem Startloch. */
 function kartonziel(sicht: Sicht, f: MenschSicht, gier: number): Ziel | null {
-  const offen = kartonweg(sicht.durchgaenge);
+  const offen = startlochOffen(sicht.durchgaenge) ? STARTLOCH : kartonweg(sicht.durchgaenge);
   if (!offen) return null;
   const { art, a } = DURCHGAENGE[offen.nr]!, letzte = KARTONSACHEN.findIndex((m) => liegtUeber(m, a.x, a.z)), hier = sacheUnter(f);
   const weg: Punkt3[] = [...(hier > letzte ? KARTONSACHEN.slice(letzte + 1, hier).reverse() : KARTONSACHEN.slice(hier + 1, letzte)), a].map(({ x, y, z }) => ({ x, y, z }));
@@ -264,6 +264,8 @@ function auswegeAus(sicht: Sicht, f: MenschSicht | null, ziel: Ziel | null): Aus
   // In Tropfstadt zeigten sie durch die Decke; hinaus führt erst einmal nur das Loch.
   if (f && imStadt(f.y)) return [];
   if (f && imKarton(f)) {
+    // Durchs Startloch läuft man einfach: Da gibt es nichts zu wählen, und der Wegpunkt steht schon davor.
+    if (startlochOffen(sicht.durchgaenge)) return [];
     const offen = kartonweg(sicht.durchgaenge);
     // Wer schon oben springt, hat sich entschieden: EASY stünde ihm nur vor der Figur.
     return f.gang !== null ? [] : [...(f.y < SPRUNGHOEHE ? [{ art: 'easy' as const, d: LEITER }] : []), ...(offen ? [{ art: 'hard' as const, d: DURCHGAENGE[offen.nr]! }] : [])].map(({ art, d }) => ({ art, nr: d.nr, ort: d.a, offen: true, zu: false }));

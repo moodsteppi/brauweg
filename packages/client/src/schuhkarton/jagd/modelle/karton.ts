@@ -3,14 +3,16 @@
  * viermal so hoch wie ein Mensch, und ringsum Bastelsachen, über die man hinaufhüpft (KARTONSACHEN, gebaut in `moebelbau.ts`). Von außen
  * ein ganz gewöhnlicher Karton mitten im Zimmer.
  *
- * Die Wege hinaus gehören dazu (KARTONWEGE im Kern), und alle beginnen oben auf den Sachen: zwei Pappröhren über einem Loch im Boden, zwei
+ * Unten in der Wand, auf die beim Anpfiff alle schauen, ist ein Loch (STARTLOCH), groß genug zum Hindurchlaufen. Sind alle draußen, klebt ein Flicken darauf.
+ *
+ * Die anderen Wege hinaus gehören auch dazu (KARTONWEGE im Kern), und alle beginnen oben auf den Sachen: zwei Pappröhren über einem Loch im Boden, zwei
  * Löcher in der Pappe und ein Seil über den Rand. Offen ist immer genau einer. Der leuchtet, und ein grüner Pfeil zeigt auf ihn, damit man
  * ihn schon vom Boden aus findet. Die anderen sind zugeklebt oder vollgestopft; hängt das Seil gerade nicht, ist dort nur Wand. Dazu lehnt
  * immer die Leiter aus Streichhölzern an der Pappe (LEITER): Sie trägt Gelb statt Grün, damit niemand sie für den schnellen Weg hält.
  */
 import { Matrix4, type Bone } from 'three';
 
-import { KARTON, KARTONSACHEN, KARTONWAENDE, KARTONWEGE, LEITER, PAPPE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { KARTON, KARTONSACHEN, KARTONWAENDE, KARTONWEGE, LEITER, PAPPE, STARTLOCH } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { TUNNELNETZE } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import { KARTONWERTE } from '@brauweg/schuhkarton-kern/jagd/werte';
 
@@ -43,17 +45,24 @@ const davor = (d: Weg): Matrix4 => { const w = wandVon(d); return w.m.clone().mu
 /** Ausgeschnitten mit einer stumpfen Schere. */
 const LOCHRAND: readonly P2[] = [[-0.62, 0.02], [-0.2, 0], [0.24, 0.03], [0.63, 0.01], [0.66, 0.4], [0.6, 0.72], [0.5, 1.02], [0.2, 1.13], [-0.14, 1.09], [-0.46, 1.04], [-0.64, 0.7], [-0.6, 0.36]];
 
+/** Das Startloch: ein Tor bis auf den Boden, mit derselben Schere. So hoch, dass niemand den Kopf einzieht, und noch ganz in dem Stück Pappe, das auch das Alien sieht. */
+const TORRAND: readonly P2[] = [[-0.74, 0], [-0.7, 0.46], [-0.75, 0.86], [-0.55, 1.24], [-0.16, 1.33], [0.22, 1.36], [0.58, 1.2], [0.7, 0.84], [0.76, 0.44], [0.72, 0]];
+const TOR = { breite: 1.5, hoch: 1.36 } as const;
+
 /** Eine Seitenwand mit ihren Löchern. Unten bleibt sie auch für das Alien stehen, der Rest verschwindet. */
 function wand({ k, fest, wand: hoch, krone }: Abteil, nr: number): void {
   const w = WAND_INNEN[nr]!, { m, l } = w, halb = l / 2, wege = KARTONWEGE.filter((d) => d.art === 'wandloch' && wandVon(d) === w);
   // Die langen Seiten laufen an den Ecken vor den kurzen vorbei.
   const weit = halb + (nr < 2 ? 0 : DICK), loecher = wege.map((d) => LOCHRAND.map(([x, y]): P2 => [x + w.stelle(d.a), y + d.a.y]));
   const stueck = (u: number, o: number, auf: readonly (readonly P2[])[] = []): void => k.platte([[-weit, u], [weit, u], [weit, o], [-weit, o]], DICK, { ...INNEN, linie: 1.2 }, AUSSEN, KANTE, auf);
+  // Durchs Startloch laufen beim Anpfiff alle: Es reicht bis auf den Boden, und alles, was unten an der Wand entlangläuft, hört davor auf.
+  const tor = wandVon(STARTLOCH) === w ? w.stelle(STARTLOCH.a) : null, rand = (TOR.breite / 2) + 0.03, stuecke: readonly P2[] = tor === null ? [[-weit, weit]] : [[-weit, tor - rand], [tor + rand, weit]];
   const imLoch = (x: number): boolean => wege.some((d) => Math.abs(x - w.stelle(d.a)) < LOCH.breite / 2 + 0.24);
   k.bei(m, () => {
     k.an(fest, () => {
-      stueck(0, KARTONSCHNITT);
-      k.bei(amBoden(0, SOCKELFUELLUNG, -DICK / 2), () => k.blatt(kasten(2 * weit - 0.06, DICK - 0.06), { ...KANTE, linie: 1.2 }));
+      if (tor === null) stueck(0, KARTONSCHNITT);
+      else k.platte([[-weit, 0], ...TORRAND.map(([x, y]): P2 => [x + tor, y]), [weit, 0], [weit, KARTONSCHNITT], [-weit, KARTONSCHNITT]], DICK, { ...INNEN, linie: 1.2 }, AUSSEN, KANTE);
+      for (const [von, bis] of stuecke) k.bei(amBoden((von + bis) / 2, SOCKELFUELLUNG, -DICK / 2), () => k.blatt(kasten(bis - von - 0.06, DICK - 0.06), { ...KANTE, linie: 1.2 }));
       // Boden und Wand stoßen im Dunkeln aneinander.
       k.bei(amBoden(0, 0.034, 0.7, Math.PI), () => k.fleck(FLECK.kante, halb, 0.7, FARBE.loch, 0.34, 0.34));
       k.bei(amBoden(0, 0.036, -DICK - 0.6), () => k.fleck(FLECK.kante, halb + 0.3, 0.6, FARBE.loch, 0.3, 0.3));
@@ -62,7 +71,8 @@ function wand({ k, fest, wand: hoch, krone }: Abteil, nr: number): void {
     k.an(krone, () => k.bei(amBoden(0, KARTONSCHNITT + 0.004, -DICK / 2), () => k.blatt(kasten(2 * weit, DICK), { ...KANTE, linie: 1.2 })));
     // Außen ein heller Streifen und eine gedruckte Linie, oben eine Reihe Luftlöcher, durch die das Licht hereinfällt.
     k.bei(lage(0, 0, -DICK - 0.012, Math.PI), () => {
-      k.an(fest, () => { k.linie([-weit, 0.22, 0], [weit, 0.22, 0], 1.2); k.blatt(kasten(2 * weit, 0.26).map(([p, q]): P2 => [p, q + 1.2]), { farbe: FARBE.creme, muster: 'stift', linie: 1 }); });
+      // Von außen gesehen läuft x andersherum.
+      k.an(fest, () => { for (const [von, bis] of stuecke) { k.linie([-bis, 0.22, 0], [-von, 0.22, 0], 1.2); k.blatt(kasten(bis - von, 0.26).map(([p, q]): P2 => [p - (von + bis) / 2, q + 1.2]), { farbe: FARBE.creme, muster: 'stift', linie: 1 }); } });
       k.an(hoch, () => k.blatt(kasten(2 * weit, 0.42).map(([p, q]): P2 => [p, q + BAND]), { farbe: FARBE.creme, muster: 'stift', linie: 1 }));
     });
     k.an(hoch, () => { for (let x = -halb + 0.9; x < halb - 0.5; x += 0.95) if (!imLoch(x)) for (const [tiefe, dreh, a] of [[0.012, 0, { farbe: '#fff3cf', licht: [0.75, 0.35] as const, linie: 1.4 }], [-DICK - 0.026, Math.PI, { farbe: '#3a2c2a', linie: 1.2 }]] as const) k.bei(lage(x, BAND, tiefe, dreh), () => k.blatt(kreis(0.14, 7), a)); });
@@ -87,7 +97,7 @@ function bemalung({ k, wand: hoch, boden }: Abteil, z: Zufall): void {
   an(SUED, SUED.stelle({ x: 22.7, z: 0 }), 1.3, () => {
     for (const [i, farbe] of ['#5f97a8', FARBE.terrakotta, FARBE.laub].entries()) { const x = (i - 1) * 0.54; k.bogen(x, 0.5, 0.14, farbe, 5); k.zug([[x, 0.36], [x, -0.12], [x - 0.15, -0.5]], farbe, 5); k.zug([[x, -0.12], [x + 0.15, -0.5]], farbe, 5); k.zug([[x - 0.26, 0.02], [x, 0.24], [x + 0.28, 0.02]], farbe, 5); }
   });
-  an(SUED, SUED.stelle({ x: 27.35, z: 0 }), 1.3, () => {
+  an(NORD, NORD.stelle({ x: 27.4, z: 0 }), 1.3, () => {
     k.bogen(0, 0, 0.5, FARBE.pflaume, 6); for (const s of [-1, 1]) { k.bogen(s * 0.18, 0.09, 0.08, FARBE.pflaume, 5); k.zug([[s * 0.18, 0.46], [s * 0.3, 0.74]], FARBE.pflaume, 5); }
     k.zug([[-0.62, -0.58], [0.62, 0.66]], FARBE.terrakotta, 9, 0.012); k.zug([[-0.62, 0.66], [0.62, -0.58]], FARBE.terrakotta, 9, 0.012);
   });
@@ -192,6 +202,19 @@ export function baueKartonweg({ k, boden }: Abteil, d: Weg, g: Kartongelenke): v
     return;
   }
   const m = davor(d);
+  if (d.art === 'startloch') {
+    k.an(g.frei, () => {
+      k.bei(m, () => {
+        k.zug(TORRAND, '#fff3cf', 9, 0.016);
+        k.bei(lage(0, 0.66, -DICK - 0.02), () => k.fleck(FLECK.schein, 1, 0.95, '#fff3cf', 0.6, 0.65));
+        // Helles Licht auf dem Boden, vom Loch bis dorthin, wo alle anfangen.
+        k.bei(amBoden(0, 0.03, 0.9), () => k.blatt([[-0.7, 0.88], [0.7, 0.88], [1.05, -0.9], [-1.05, -0.9]], { farbe: '#fff0c4', licht: [0.5, 0.7], linie: 0 }));
+      });
+      wegweiser(m, '#ffe9b8');
+    });
+    k.an(g.flicken, () => k.bei(m, () => { for (const [zz, dreh] of [[0.02, 0], [-DICK - 0.03, Math.PI]] as const) k.bei(lage(0, TOR.hoch / 2 + 0.04, zz, dreh), () => flicken(k, TOR.breite + 0.2, TOR.hoch + 0.06)); }));
+    return;
+  }
   if (d.art === 'wandloch') {
     k.an(g.frei, () => {
       k.bei(m, () => {

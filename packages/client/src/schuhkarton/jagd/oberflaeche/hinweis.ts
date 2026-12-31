@@ -8,7 +8,7 @@
 import { DOMINO, DURCHGAENGE, drinnen, FLIEGERWEG, HEIZREGLER, imKarton } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { lochDarunter } from '@brauweg/schuhkarton-kern/jagd/dinge';
 import { GLASHAUS, hinterGlas } from '@brauweg/schuhkarton-kern/jagd/biosphaere';
-import { kartonweg } from '@brauweg/schuhkarton-kern/jagd/karton';
+import { kartonweg, startlochOffen } from '@brauweg/schuhkarton-kern/jagd/karton';
 import { aliensIn, alleSchluessel, ausgangZu, istVersorgt, streicheAus, vorDurchgang, vorOffenem, vorPanne, waffePasst, werkzeugFuer } from '@brauweg/schuhkarton-kern/jagd/tun';
 import { imRohr } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import { imStadt } from '@brauweg/schuhkarton-kern/jagd/stadt';
@@ -234,16 +234,17 @@ function schluesselsatz({ durchgaenge, werkzeuge }: Sicht): string {
 }
 
 /**
- * Im Schuhkarton: erst, was der Weg hinaus ist, beim ersten Mal danach, wie man hinaufkommt. Wohin, zeigt das Zeichen. Wer dann immer noch
+ * Im Schuhkarton: am Anfang, dass man einfach durchs Loch läuft. Nach einem Fang erst, was der Weg hinaus ist, beim ersten Mal danach, wie man hinaufkommt. Wohin, zeigt das Zeichen. Wer dann immer noch
  * darin sitzt, kommt mit dem Springen nicht zurecht: Der erfährt von der Leiter, und nach einer Weile noch einmal.
  */
 function kartonsatz({ zeit, durchgaenge }: Sicht, ich: MenschSicht, tat: Tat, { kartonSeit, kartons }: Seit): Hinweis | null {
+  if (startlochOffen(durchgaenge)) return ich.gang === null && !hatKnopf(tat.art) && frisch(zeit, kartonSeit, 2 * KURZ.karton) ? { text: 'karton.startloch', ton: 'gross' } : null;
   const offen = kartonweg(durchgaenge);
   if (!offen || hatKnopf(tat.art) || tat.art === 'unterwegs') return null;
   // Oben angekommen: Einen Knopf sucht man dort vergeblich.
   if (vorDurchgang(ich)?.nr === offen.nr) return kartons <= ERKLAERT ? ruhig('hinein') : null;
   if (frisch(zeit, kartonSeit, KURZ.karton)) return { text: `karton.${DURCHGAENGE[offen.nr]!.art}`, ton: 'gross' };
-  if (kartons === 1 && frisch(zeit, kartonSeit, 2 * KURZ.karton)) return ruhig('huepfen');
+  if (kartons <= ERKLAERT && frisch(zeit, kartonSeit, 2 * KURZ.karton)) return ruhig('huepfen');
   return kartonSeit !== null && LEITERSATZ.some((ab) => zeit >= kartonSeit + ab && zeit < kartonSeit + ab + KURZ.karton) ? ruhig('leiter') : null;
 }
 /** Hat er eben selbst die Dominosteine angestoßen oder die Heizung aufgedreht? Erst soll er weg, und wenn es kracht, erfährt er, wozu das gut war. Ist niemand da, der es hört, sagt es auch keiner. */

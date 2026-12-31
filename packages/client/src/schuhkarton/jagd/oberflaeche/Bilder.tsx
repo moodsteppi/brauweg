@@ -53,6 +53,7 @@ const TAT: Partial<Record<Bildart, ReactNode>> = {
   hinauf: <><Leiter /><path d="M36 17V4m-6 5 6-6 6 6" strokeWidth="4.5" /></>,
   bodenloch: <><path d="M9 24v14c0 9 30 9 30 0V24" fill={PAPPE} /><ellipse cx="24" cy="24" rx="15" ry="7" fill={LOCH} /><path d="M24 2v22m-8-8 8 8 8-8" stroke={FARBE.tinte} strokeWidth="9" /><path d="M24 2v22m-8-8 8 8 8-8" stroke={creme} strokeWidth="3.5" /></>,
   wandloch: <><path d="M3 4h42v40H3Z" fill={PAPPE} /><path d="m12 37-3-11 5-10 8 1 7-6 9 7-1 9 3 9-9 3Z" fill={blattgruen} /><Kriecher x={22} y={31} /></>,
+  startloch: <><path d="M3 4h42v40H3Z" fill={PAPPE} /><path d="M11 44 12 24l5-9 8-2 8 3 4 9 1 19Z" fill={blattgruen} /><Kriecher x={22} y={31} /></>,
   seil: <><path d="M3 4h42v11H3Z" fill={PAPPE} /><path d="M17 5v40" stroke={FARBE.tinte} strokeWidth="6.5" /><path d="M17 5v40" stroke={senf} strokeWidth="2.6" /><Kerl x={24} y={23} /><path d="M40 21v18m-5-5 5 5 5-5" strokeWidth="4" /></>,
   leiter: <><path d="M3 4h42v40H3Z" fill={PAPPE} /><path d="M10 3v42M26 3v42M10 12h16M10 22h16M10 32h16M10 41h16" stroke={FARBE.tinte} strokeWidth="7" /><path d="M10 3v42M26 3v42M10 12h16M10 22h16M10 32h16M10 41h16" stroke={senf} strokeWidth="3" /><path d="M37 40V10m-6 7 6-7 6 7" stroke={FARBE.tinte} strokeWidth="8" /><path d="M37 40V10m-6 7 6-7 6 7" stroke={creme} strokeWidth="3.5" /></>,
   ziehen: <><path d="M27 5q9-4 17 0v40H27q-4-5 0-10-5-5 0-10-5-5 0-10-4-5 0-10Z" fill={blattgruen} /><Kerl x={16} y={20} /><path d="m18 26 8-8M8 17V5m-5 5 5-5 5 5" strokeWidth="4" /></>,

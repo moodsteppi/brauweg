@@ -8,7 +8,7 @@
  */
 import { Matrix4, type Bone } from 'three';
 
-import { DURCHGAENGE, INNEN, KARTONWEGE, LUKENSCHACHT, PAPPE, OBERLICHT as OBERLICHT_UNTEN, WAFFE_FUER, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DURCHGAENGE, INNEN, KARTONWEGE, LUKENSCHACHT, PAPPE, STARTLOCH, OBERLICHT as OBERLICHT_UNTEN, WAFFE_FUER, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { KLO } from '@brauweg/schuhkarton-kern/jagd/badmoebel';
 import { GARTENTUEREN } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { LOECHER } from '@brauweg/schuhkarton-kern/jagd/tunnel';
@@ -112,7 +112,7 @@ export class Ausgaenge {
     this.toilette(h);
     { const [zu, auf] = this.wege[GRABUNG.nr]!.teile; baueErdloch(h.garten.k, zu!, auf!, wuerfel(53)); }
     // Die Leiter steht immer da und gehört zur Pappe selbst (karton.ts).
-    for (const d of KARTONWEGE) { const { frei, sperre, seil } = this.wege[d.nr]!; baueKartonweg(abteilBei(h, d.a.x, d.a.z), d, { frei: frei[0]!, flicken: sperre[0]!, seil }); }
+    for (const d of [...KARTONWEGE, STARTLOCH]) { const { frei, sperre, seil } = this.wege[d.nr]!; baueKartonweg(abteilBei(h, d.a.x, d.a.z), d, { frei: frei[0]!, flicken: sperre[0]!, seil }); }
     this.wege.forEach((_, nr) => this.stelle(nr));
   }
   /** Was sich bewegt oder kommt und geht, bleibt an seinem Ende des Weges; Balken und Schlösser hängen innen. */

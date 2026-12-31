@@ -7,7 +7,7 @@
  * Alles hier rechnet nur; Welt und Sicht passen beide darauf. Wer gar nicht drücken darf (in der Hand, schon draußen), den weisen runde.ts und
  * die Regelteile vorher ab.
  */
-import { DACHPULT, DOMINO, LAERMORT, HEIZREGLER, DURCHGAENGE, FLIEGERWEG, KAESTEN, KARTON, KARTONMITTE, KARTONWEGE, KASTENMASS, STATIONEN, STREICHE, WAFFE_FUER, TERRARIUM, TERRARIUMPLATZ, WERKZEUG_FUER, ausgangOrt, bisKarton, freieSicht, klemme } from './arena.js';
+import { DACHPULT, DOMINO, LAERMORT, HEIZREGLER, DURCHGAENGE, FLIEGERWEG, KAESTEN, KARTON, KARTONMITTE, KARTONWEGE, KASTENMASS, STARTLOCH, STATIONEN, STREICHE, WAFFE_FUER, TERRARIUM, TERRARIUMPLATZ, WERKZEUG_FUER, ausgangOrt, bisKarton, freieSicht, klemme } from './arena.js';
 import { anDerKanne } from './fensterplatz.js';
 import { lochFrei, wirkungAmFlieger, type Fliegerlage, type Fliegerwirkung } from './fliegerlage.js';
 import { imRohr } from './rohre.js';
@@ -162,7 +162,7 @@ export const gehtHindurch = ({ nr, rueck }: VorDurchgang, zustand: DurchgangSich
  * im Sprung: Wer dort weiter auf „Springen“ tippt, steht nie.
  */
 export function laeuftHinein(f: Punkt3, durchgaenge: readonly Pick<DurchgangSicht, 'nr' | 'zustand'>[]): number | null {
-  return KARTONWEGE.find(({ nr, art, a, b }) => {
+  return [STARTLOCH, ...KARTONWEGE].find(({ nr, art, a, b }) => {
     if (durchgaenge[nr]?.zustand !== 'offen' || f.y < a.y - 0.05 || f.y > a.y + DURCHGANG.hoehe) return false;
     if (art === 'bodenloch') return weit(f, a) <= KARTONWERTE.hinein;
     const l = weit(a, b), x = (b.x - a.x) / l, z = (b.z - a.z) / l, dx = f.x - a.x, dz = f.z - a.z;
