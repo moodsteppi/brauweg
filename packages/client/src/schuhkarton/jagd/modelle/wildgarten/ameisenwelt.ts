@@ -16,6 +16,10 @@ export function ameisenwelt(): Schwarmwelt {
     else if (steg || (grabung(x, z) < -0.07 && imStrom(x, z) > 0.04)) frei[c] = 1;
     if (FEST.some((f) => Math.hypot(x - f.x, z - f.z) < f.r + 0.04)) frei[c] = 0;
   }
+  // Zellen, die am Rand übrig bleiben und zu denen kein Weg führt, gehören niemandem.
+  const da = new Uint8Array(SEITE * SEITE), offen = [Math.floor((-0.9 - AB) / ZELLE) * SEITE + Math.floor(-AB / ZELLE)]; da[offen[0]!] = 1;
+  while (offen.length) { const c = offen.pop()!; for (const o of [1, -1, SEITE, -SEITE]) if (frei[c + o] === 1 && !da[c + o]) { da[c + o] = 1; offen.push(c + o); } }
+  for (let c = 0; c < frei.length; c++) if (frei[c] === 1 && !da[c]) frei[c] = 0;
   const ziele: Record<string, Ziel> = Object.fromEntries(KAMMERN.map(({ name, x, z, r }) => [name, { x, z, r }]));
   // Vor der Königin, nicht unter ihr.
   ziele.thron = { x: 0, z: -3.95, r: 0.56 }; ziele.bau = BAUSTELLE; ziele.platz = { x: 0, z: -1.2, r: 1.05 };

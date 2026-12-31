@@ -29,7 +29,8 @@ export const STRASSEN: readonly Strasse[] = [
 ];
 
 /** Näher als das (m) an einem Menschen läuft keine. */
-const BOGEN = 0.62;
+export const BOGENMASS = 0.62;
+const BOGEN = BOGENMASS;
 const ABSTAND = 0.15, TEMPO = 0.5;
 const wurzel = Math.sqrt;
 

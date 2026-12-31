@@ -1,6 +1,6 @@
 /**
  * Verbindet Ameisenstadt, Ameisenstraße und ihren Klang mit der Szene: wer gerade da ist, wo die Kamera steht, und was sie aufschreckt. Kein Bild, keine Regel: Für den Kern
- * gibt es keine Ameisen, und dem Alien verraten sie nichts, weil sie auf seinem Gerät keine Menschen kennen.
+ * gibt es keine Ameisen, und beim Alien zeigt die Szene sie gar nicht.
  */
 import type { Camera } from 'three';
 
@@ -19,7 +19,7 @@ export class Ameisenfuehrung {
   private readonly klang: Ameisenklang;
   constructor(private readonly modell: Ameisenmodell, klinge: Klangmelder) { this.klang = new Ameisenklang(klinge); }
 
-  /** Je Bild. `menschen`: alle, die dieses Gerät zeigt, wie sie im Bild stehen; leer fürs Alien. `null`: Von hier ist nichts zu sehen. */
+  /** Je Bild. `menschen`: alle, die dieses Gerät zeigt, wie sie im Bild stehen. `null`: Von hier ist nichts zu sehen. */
   stelle(b: { zeit: number; startwert: number; kamera: Camera; eigen: Punkt3 | null; menschen: readonly Punkt3[] } | null, dt: number): void {
     this.modell.stadt.stelle(b && { ...b, figur: b.eigen }, dt);
     this.modell.strassen.stelle(b, dt);

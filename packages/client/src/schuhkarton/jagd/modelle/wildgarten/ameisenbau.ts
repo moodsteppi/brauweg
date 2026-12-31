@@ -289,7 +289,8 @@ export class Getriebe {
   }
   private lege(b: Bone, m: Matrix4): void { b.matrix.copy(m); b.matrixWorldNeedsUpdate = true; }
   stelle(zeit: number, unruhe: number, quellen: readonly { x: number; z: number; menge: number; schwer: boolean }[], brocken: { x: number; z: number; w: number; getragen: boolean } | null): void {
-    const { m } = this, null0 = m.clone().makeScale(1e-4, 1e-4, 1e-4);
+    const { m } = this, // Was gerade nicht da ist, steckt winzig in der Erde.
+      null0 = m.clone().makeScale(1e-4, 1e-4, 1e-4).setPosition(0, -3, 0);
     const yr = boden(2.42, -0.85); this.lege(this.kristall, lage(2.42, yr + 0.43 + 0.02 * Math.sin(zeit * 1.1), -0.85, zeit * 0.5));
     const yt = boden(0, -4.45), puls = 1 + 0.045 * Math.sin(zeit * 1.6); this.lege(this.leib, lage(0, yt + 0.31, -4.72).multiply(new Matrix4().makeScale(puls, 2 - puls, puls)));
     this.fuehler.forEach((b, i) => { const s = i ? 1 : -1; this.lege(b, lage(s * 0.05, yt + 0.54, -4.33, s * 0.12 * Math.sin(zeit * 1.9 + i), 0.12 * Math.sin(zeit * 2.3 + i * 2) + unruhe * 0.4, 0)); });

@@ -23,7 +23,7 @@ const stelle = ([x, y, z, zx, zy, zz, f]: Blick): void => {
   kamera.position.set(kx, y, kz); kamera.lookAt(hx, zy, hz); kamera.fov = f; kamera.updateProjectionMatrix(); kamera.updateMatrixWorld(true);
 };
 const zeichne = (dt: number): void => { stadt.stelle({ zeit, kamera, startwert: zahl('startwert', 7), figur: null }, dt); renderer.render(szene, kamera); };
-Object.assign(window, { ameisen: { stadt, renderer, bild(b: Blick, um: number) { stelle(b); const ab = zeit; zeit = um; for (let i = 0; i < 400; i++) stadt.stelle({ zeit, kamera, startwert: zahl('startwert', 7), figur: null }, 0.05); zeichne(Math.max(0, um - ab)); return renderer.info.render; } } });
+Object.assign(window, { ameisen: { stadt, renderer, kamera, bild(b: Blick, um: number) { stelle(b); const ab = zeit; zeit = um; for (let i = 0; i < 400; i++) stadt.stelle({ zeit, kamera, startwert: zahl('startwert', 7), figur: null }, 0.05); zeichne(Math.max(0, um - ab)); return renderer.info.render; } } });
 if (wahl.get('laeuft') !== '0') {
   addEventListener('pointermove', (e) => { if (e.buttons) { gier -= e.movementX * 0.006; neigung = Math.max(0.2, Math.min(1.5, neigung + e.movementY * 0.005)); } });
   addEventListener('wheel', (e) => { weit = Math.max(1.5, Math.min(9, weit + e.deltaY * 0.004)); });

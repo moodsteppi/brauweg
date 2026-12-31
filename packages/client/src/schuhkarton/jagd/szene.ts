@@ -581,7 +581,7 @@ export class Szene {
    */
   *waermeVor(einzeln = true): Generator<void, void> {
     const { haus, dinge, flitzer, requisiten, waffen, terrarium, spuren, wirkung, tunnel, rohre, stadt, ameisen } = this.vorrat;
-    const stuecke = [haus.gruppe, dinge.gruppe, flitzer.gruppe, ...(this.v.rolle === 'mensch' ? [requisiten.gruppe] : []), waffen.gruppe, terrarium.gruppe, spuren.netz, ...this.auftritte.flatMap((w) => w.netze), wirkung.gruppe, this.luft.gruppe, ...(this.v.rolle === 'mensch' ? [tunnel.gruppe, rohre.gruppe, stadt.gruppe] : []), ameisen.gruppe, ...this.figuren.gruppe.children, ...[this.ringe, this.bodenringe, this.farbringe].flatMap((r) => (r ? [r.netz] : [])), ...(this.flecken ? [this.flecken] : [])]
+    const stuecke = [haus.gruppe, dinge.gruppe, flitzer.gruppe, ...(this.v.rolle === 'mensch' ? [requisiten.gruppe] : []), waffen.gruppe, terrarium.gruppe, spuren.netz, ...this.auftritte.flatMap((w) => w.netze), wirkung.gruppe, this.luft.gruppe, ...(this.v.rolle === 'mensch' ? [tunnel.gruppe, rohre.gruppe, stadt.gruppe, ameisen.gruppe] : []), ...this.figuren.gruppe.children, ...[this.ringe, this.bodenringe, this.farbringe].flatMap((r) => (r ? [r.netz] : [])), ...(this.flecken ? [this.flecken] : [])]
       .flatMap((o) => (einzeln && o.parent !== this.figuren.gruppe ? netze(o) : [o]));
     this.kamera.position.set(MITTE.x, 22, GARAGE.z1 + 12);
     this.kamera.lookAt(MITTE.x, 0, MITTE.z);
@@ -906,7 +906,8 @@ export class Szene {
     this.stelleSchilder(b, dt);
     this.stelleTunnel(b, netz, zeit);
     this.stelleStadt(b, zeit, dt);
-    this.ameisen.stelle(this.unten < 0.5 ? { zeit, startwert: stadtAus(b.bis)?.wurf ?? 0, kamera: this.kamera, eigen: b.eigen, menschen: this.v.rolle === 'mensch' ? b.bis.menschen.flatMap((m) => this.figuren.gruppeVon(m.id)?.position ?? []) : [] } : null, dt);
+    // Das Alien sieht sie nicht: Erschreckte Ameisen oder eine Lücke in ihrer Straße verrieten ihm, wo jemand steht.
+    this.ameisen.stelle(this.unten < 0.5 && this.v.rolle === 'mensch' ? { zeit, startwert: stadtAus(b.bis)?.wurf ?? 0, kamera: this.kamera, eigen: b.eigen, menschen: b.bis.menschen.flatMap((m) => this.figuren.gruppeVon(m.id)?.position ?? []) } : null, dt);
     this.stelleZeichen(b, dt);
     this.blitz *= Math.exp(-BLITZ.fall * dt);
     // Wer dem Auto zusieht, sieht auch, wie das Licht ausgeht.

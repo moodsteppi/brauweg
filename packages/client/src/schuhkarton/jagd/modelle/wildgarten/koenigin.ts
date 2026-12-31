@@ -200,8 +200,8 @@ export function baueKoenigin(u: Ameisenuniformen, stoffe: { flaechen: Material; 
 
   // Der Sockel: drei runde Stufen aus hellem Harzstein mit goldenen Bändern.
   k.bei(new Matrix4().makeTranslation(0, -SOCKELHOEHE, 0), () => {
-    k.dreh([[0.6, -0.03], [0.6, 0.1], [0.585, 0.115], [0.5, 0.118]], e(36), '#e9d3ae', { muster: STIFT }); k.dreh([[0.5, 0.11], [0.5, 0.25], [0.485, 0.265], [0.4, 0.268]], e(36), '#dcbf98', { muster: STIFT });
-    k.dreh([[0.41, 0.26], [0.375, 0.3], [0.375, 0.42], [0.42, 0.455], [0.42, 0.49], [0.405, 0.5], [0, 0.5]], e(36), '#f0dcb8', { muster: STIFT });
+    k.dreh([[0.6, -0.03], [0.6, 0.1], [0.585, 0.115], [0.5, 0.118]], e(36), '#e9d3ae', { muster: PAPIER }); k.dreh([[0.5, 0.11], [0.5, 0.25], [0.485, 0.265], [0.4, 0.268]], e(36), '#dcbf98', { muster: PAPIER });
+    k.dreh([[0.41, 0.26], [0.375, 0.3], [0.375, 0.42], [0.42, 0.455], [0.42, 0.49], [0.405, 0.5], [0, 0.5]], e(36), '#f0dcb8', { muster: PAPIER });
     k.dreh([[0.505, 0.165], [0.512, 0.18], [0.512, 0.2], [0.505, 0.215]], e(36), GOLD, { licht: 0.28, strich: 0.6 }); k.dreh([[0.38, 0.345], [0.388, 0.355], [0.388, 0.37], [0.38, 0.38]], e(36), GOLD, { licht: 0.28, strich: 0.6 });
   });
 
@@ -265,7 +265,7 @@ export function baueKoenigin(u: Ameisenuniformen, stoffe: { flaechen: Material; 
   // Langes, glattes Haar über beide Schultern bis zur Brust, je Seite vier Strähnen; hinten eine breite Bahn.
   const straehne = (p: readonly P3[], breit: number, dick: number, quer: P3, nr: number, kupfer = 1): void => k.strang(p, fein ? 20 : 12, e(16), (t) => { const g = (0.55 + 0.45 * sanft(0, 0.2, t)) * (1 - 0.86 * sanft(0.72, 1, t)); return [breit * g, dick * g]; }, quer, (i, j) => haarfarbe((i / (fein ? 21 : 13)) * kupfer, 0.5 + 0.5 * Math.cos(j * 2.4 + nr)), { strich: 1.1 }, (_, w) => 1 + 0.07 * Math.cos(w * 6 + nr));
   for (const s of [-1, 1]) {
-    straehne([lage([s * 0.02, 0.166, 0.125]), lage([s * 0.088, 0.118, 0.142]), lage([s * 0.137, 0.04, 0.112]), lage([s * 0.149, -0.06, 0.09]), lage([s * 0.15, -0.17, 0.075]), [s * 0.162, 1.6, 0.13], [s * 0.15, 1.48, 0.2]], 0.034, 0.022, [s, 0, -0.6], 0.4, 0.42);
+    straehne([lage([s * 0.02, 0.155, 0.1]), lage([s * 0.09, 0.108, 0.108]), lage([s * 0.134, 0.035, 0.086]), lage([s * 0.147, -0.06, 0.07]), lage([s * 0.15, -0.17, 0.066]), [s * 0.162, 1.6, 0.13], [s * 0.15, 1.48, 0.2]], 0.034, 0.022, [s, 0, -0.6], 0.4, 0.42);
     straehne([lage([s * 0.085, 0.15, 0.075]), lage([s * 0.158, 0.04, 0.062]), lage([s * 0.165, -0.12, 0.05]), [s * 0.185, 1.62, 0.115], [s * 0.165, 1.49, 0.185], [s * 0.135, 1.36, 0.205], [s * 0.115, 1.22, 0.2], [s * 0.13, 1.13, 0.2]], 0.052, 0.034, [s, 0, 0.35], 1);
     straehne([lage([s * 0.13, 0.13, 0.02]), lage([s * 0.185, 0, 0.015]), lage([s * 0.19, -0.14, 0.0]), [s * 0.23, 1.61, 0.075], [s * 0.225, 1.48, 0.145], [s * 0.2, 1.34, 0.175], [s * 0.185, 1.2, 0.17], [s * 0.21, 1.1, 0.18]], 0.055, 0.036, [s, 0, 0.5], 2.4);
     straehne([lage([s * 0.12, 0.1, -0.06]), lage([s * 0.185, -0.05, -0.05]), [s * 0.215, 1.7, -0.02], [s * 0.262, 1.58, 0.02], [s * 0.272, 1.45, 0.075], [s * 0.255, 1.3, 0.1], [s * 0.265, 1.2, 0.1]], 0.055, 0.04, [s * 0.4, 0, 1], 3.7);
@@ -329,7 +329,7 @@ export function baueKoenigin(u: Ameisenuniformen, stoffe: { flaechen: Material; 
     uniforms: { ...u, uMitte: { value: krone } }, depthWrite: false, blending: AdditiveBlending,
     vertexShader: /* glsl */ `uniform vec3 uMitte; varying vec2 vF; void main() { vF = position.xy; vec4 o = modelViewMatrix * vec4(uMitte, 1.0); o.xy += position.xy * 1.15; o.xyz *= 1.0 - 0.1 / max(1.0, -o.z); gl_Position = projectionMatrix * o; }`,
     fragmentShader: /* glsl */ `uniform float uKrone, uZeit; varying vec2 vF;
-      void main() { float r = length(vF), w = atan(vF.y, vF.x), strahl = 0.75 + 0.25 * sin(w * 9.0 + uZeit * 0.35) * sin(w * 5.0 - uZeit * 0.22); float k = pow(max(0.0, 1.0 - r), 2.4) * strahl * 0.32 * (0.35 + 0.65 * uKrone); gl_FragColor = vec4(vec3(1.0, 0.74, 0.3) * k, 1.0); }`,
+      void main() { float r = length(vF), w = atan(vF.y, vF.x), strahl = 0.88 + 0.12 * sin(w * 9.0 + uZeit * 0.35) * sin(w * 5.0 - uZeit * 0.22); float k = pow(max(0.0, 1.0 - r), 2.4) * strahl * 0.32 * (0.35 + 0.65 * uKrone); gl_FragColor = vec4(vec3(1.0, 0.74, 0.3) * k, 1.0); }`,
   }));
   schein.name = 'kronenschein'; schein.renderOrder = 5;
   gruppe.add(...leib, antlitz, schein);

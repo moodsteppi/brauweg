@@ -555,6 +555,36 @@ Im Schlafzimmer steht ein Glashaus am Boden, 11 × 8,4 m groß und 5,6 m hoch (`
   `kreatur.ts` (die Figur), `jagd/kreaturfuehrung.ts` (wo sie im Bild ist und was sie dort tut). Die Aufgaben liegen in `jagd/terrarium/` und spielen am echten Kasten (`werkfeld/`), geprüft werden sie im Kern unter `knack/`.
   Die Geräuschkulisse (`klang/biosphaerenklang.ts`) mischt vorhandene Aufnahmen: Wasserfall, Tropfen, Farn.
 
+### Der Wildgarten
+
+Der abgeschlossene Garten links und unten um das Bad. Maße und Orte stehen in `jagd/wildgarten.ts`.
+
+#### Die Ameisenstadt
+
+Der Riesenbaum ist hohl. Drinnen steht man auf einem klaren Stück Harz (`HARZBODEN`), und darunter liegt eine Stadt der Ameisen, aufgeschnitten wie in einem Ameisenkasten. Sie ist nur zum Ansehen: Der Kern kennt keine Ameisen, und das Alien sieht sie nicht (erschreckte Ameisen verrieten ihm sonst, wo jemand steht).
+
+**Von oben auf einen Blick:** In der Mitte der Platz mit der Statue, dahinter steigt die Stadt an wie ein Theater. Hinten der Thronsaal der Ameisenkönigin mit ihren Antennen, links Brut (Wärmelampen, Nester) und Werkstatt, rechts Pilzfarm und Zuckerreaktor, vorn jenseits des Harzstroms Müll, Wiese und das Tor mit dem Tautropfen als Aufzug. Jede Kammer hat ihre Bodenfarbe, jede Ameise einen Anzug in der Farbe ihres Berufs. Die **Statue** zeigt eine menschliche Königin, eine erfundene Figur. Ihre Krone leuchtet wirklich, pulsiert sacht und wird bei Alarm heller; Ameisen klettern zu ihr hinauf und putzen sie, legen Blüten an den Sockel und laufen in Bögen darum.
+
+**Der Schwarm** (`modelle/wildgarten/schwarm.ts`) ist gerechnet, nicht gefilmt: 352 Ameisen, zwölf Schritte je Sekunde, je Schritt rund 0,1 ms.
+
+- **Duft:** Wer sucht, legt eine Heimspur, wer Futter trägt, eine Futterspur, je länger er schon läuft, desto dünner. Andere folgen ihr dorthin, wo sie stärker wird. Straßen, die Abkürzung und das Verwaisen, wenn die Quelle leer ist, ergeben sich daraus. Damit die kürzere Straße gewinnt, muss sich jede am Futter und im Nest einmal umschnuppern (`schnuppere`): Ohne das läuft jede den Weg zurück, den sie kam. Die Futterspur leuchtet am Boden türkis (`uSpur`).
+- **Verkehr:** Sie weichen nach rechts aus, betasten sich, füttern einander, stauen sich, und wo es voll ist, zieht der Duft weniger. Ein schweres Stück bewegt sich erst, wenn fünf daran ziehen.
+- **Lebende Brücke:** Vor der Lücke im Strom (`LUECKE`) wird gedrängelt; drängeln genug, haken sich fünfzehn ein, bis die anderen hinüberkönnen. Kommt niemand mehr, lassen sie los.
+- **Berufe:** Wo Arbeit liegen bleibt, wächst der Reiz, und wer dafür empfänglich ist, wechselt hin; ihr Licht wechselt die Farbe.
+- **Alarm** läuft von Zelle zu Zelle durch die Gänge, wenn jemand auf dem Harz landet oder die Faust den Baum trifft (`Ameisenfuehrung.ereignis`). Wachen sammeln sich, Larven kommen in den Thronsaal und danach zurück ins Nest.
+- **Überall dasselbe:** Startwert der Runde (`wurf` von Tropfstadt), fester Zeitschritt, kein `Math.random` und im Schritt auch kein `Math.sin`, denn dessen letzte Stelle ist je Browser verschieden. Weit weg wird nicht gerechnet; ab 26 m holt `Schwarmuhr` die Zeit nach, höchstens 40 Schritte je Bild.
+
+**Im Bild** gehört alles zusammen in `modelle/wildgarten/`: `ameisengrund.ts` ist der Grundriss, aus dem Bild und Schwarm lesen, `ameisenerde.ts` zieht daraus Böden und Wände, `ameisenlicht.ts` backt das Licht (das Gold der Krone getrennt, weil es pulsiert), `ameisenbau.ts` richtet ein und bewegt, `ameisentier.ts` zeichnet Ameisen und Lasten, `koenigin.ts` ist die Statue, `ameisenglas.ts` alles Durchsichtige, `baumraum.ts` der Raum im Baum samt Harz.
+
+- **Ein Fenster ohne Loch im Rasen:** Die Stadt wird als Allererstes gezeichnet, danach legt ein unsichtbarer Deckel (`harzdeckel`) 4 mm über dem Rasen die Tiefe darüber. Was später dort kommt, bleibt verdeckt. Deshalb gilt auch das Durchscheinende der Stadt für three.js als deckend (`MISCHT`): Sonst käme es erst nach dem Deckel an die Reihe und fehlte.
+- **Die Wand des Raums schaut nur nach innen.** Von draußen ist sie nicht da; den Stamm davor zeichnet die Landschaft und nimmt ihn weg, wenn er vor der Figur steht.
+- **Örtlich** ist die Mitte des Harzes 0, seine Oberseite y = 0, und +z zeigt zum Loch (`insBau`).
+- **Last:** 29 Zeichenaufrufe und 193.000 Dreiecke, auf „niedrig“ 124.000. `ameisenstadt.test.ts` hält die Grenze und sucht, was flackert.
+
+**Draußen** führt eine Ameisenstraße (`ameisenstrasse.ts`) aus Ritzen im Stamm die Rinde hinunter, auf Zweigen über die Steine im Fluss und auf dem umgestürzten Stamm zu Kekskrümeln, eine kürzere zu einer Himbeere. Hin laufen sie leer, zurück mit Blattstücken wie Segeln. Steht ein Mensch im Weg, fließt die Straße um ihn herum und schließt sich wieder (`weicheAus`).
+
+**Zu hören** ist am Harz leises Krabbeln und Surren, bei Alarm schneller, dazu ein Glöckchen (`klang/ameisenklang.ts`), alles aus vorhandenen Klängen.
+
 ### Spuren
 
 - **Jeder Tritt bleibt stehen**, überall im Haus, in der Farbe dessen, der lief: 40 s lang, blasser gegen Ende. Zu dritt wird es schnell
@@ -1283,6 +1313,7 @@ der gleichnamigen `.ts` oder `.tsx`.
 | `minispiele.html?spiel=socken` | die vierzehn Minispiele des Alien und die zehn mit den Waffen (`spiel=magnet`) mit Zeit und Fehlern, nur das Werkfeld ohne das Haus dahinter; `ab=geht\|weg`, `anpfiff=1`, `punkte=` für einen Zwischenstand, `fehler=1`, `guete=hoch`; im Haus zeigt sie `runde.html` mit `lage=pflicht`, die Waffen mit `lage=waffe&art=klappe&stand=liegt\|hand\|davor\|falsch\|spielt` |
 | `knacken.html` | die Knackspiele der Menschen, einzeln oder alle nebeneinander |
 | `spiel.html?bild=anleitung` | Anleitung, Übung, Warteraum und Ergebnis mit festem Inhalt; `bild=ergebnis&menschen=4&frei=2` für unentschieden, `zeit=1` für abgelaufene Zeit, `bild=warteraum&menschen=5` zu sechst, `bild=uebung&rolle=alien&schritt=4` für eine Aufgabe der Übung |
+| `ameisen.html` | die Ameisenstadt allein, zum Ansehen und Messen; Ziehen dreht, Doppelklick erschreckt sie, `guete=`, `startwert=`, `zeit=` |
 | `mensch.html?bild=jagd` | die Menschen in jedem Zustand, `bild=springt_hinein` und so weiter einzeln, `nur=5` nur eine Figur; in `runde.html` spielt man sie mit `skin=5` |
 
 ## Anzeige und Steuerung

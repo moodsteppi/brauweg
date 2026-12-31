@@ -51,7 +51,7 @@ function ameise(k: Klein, fein: boolean): void {
   k.kugel([0, 0.23, 0.06], [0.095, 0.095, 0.17], fein ? 5 : 4, fein ? 3 : 2, haut, ANZUG_ROLLE);
   k.kugel([0, 0.27, 0.34], [0.145, 0.12, 0.15], e, fein ? 4 : 3, haut, LEIB, (y, z) => (y > 0.35 && z < 0.4 ? ANZUG_ROLLE : LEIB));
   for (const s of [-1, 1]) {
-    if (fein) k.flaeche([[s * 0.09, 0.33, 0.43], [s * 0.135, 0.3, 0.36], [s * 0.125, 0.37, 0.33], [s * 0.075, 0.385, 0.38]], [s * 0.5, 0.8, 0.3], '#fff4da', AUGE);
+    if (fein) k.flaeche([[s * 0.092, 0.345, 0.43], [s * 0.128, 0.325, 0.385], [s * 0.118, 0.368, 0.36], [s * 0.082, 0.378, 0.395]], [s * 0.5, 0.8, 0.3], '#fff4da', AUGE);
     // Fühler mit Knie, Zangen.
     const f = s < 0 ? 7 : 8;
     k.stab([s * 0.06, 0.34, 0.45], [s * 0.17, 0.46, 0.56], 0.022, dunkel, f, 0, 0.55); k.stab([s * 0.17, 0.46, 0.56], [s * 0.15, 0.38, 0.82], 0.02, dunkel, f, 0.55, 1);
