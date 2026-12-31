@@ -117,7 +117,7 @@ export interface Spur extends Punkt {
  * Womit man hinauskommt: die Katzenklappe, das Küchenfenster, die Kellerluke, das Lüftungsgitter, ein Loch in der Wand voller Trümmer, ein Fenster hoch oben und ein Abflussrohr.
  * Dazu die Grabung: Sie beginnt unten im Tunnel, geht in jeder Runde und dauert doppelt so lange. Und das Klo im Bad: Wer den Deckel aufbekommt, springt hinein.
  */
-export type AusgangArt = 'klappe' | 'fenster' | 'luke' | 'gitter' | 'mauerloch' | 'oberlicht' | 'abfluss' | 'grabung' | 'toilette';
+export type AusgangArt = 'klappe' | 'fenster' | 'luke' | 'gitter' | 'mauerloch' | 'oberlicht' | 'abfluss' | 'grabung' | 'toilette' | 'eichhorn' | 'maeher' | 'papierboot';
 /**
  * Womit man aus dem Schuhkarton kommt: ein Loch im Boden hinunter in die Tunnel, ein Loch in der Pappe oder ein Seil über den Rand. Beim Anpfiff steht stattdessen
  * unten in der Pappe das Startloch offen, bis alle hinausgelaufen sind.
@@ -135,7 +135,7 @@ export type GaragenwegArt = 'bretterloch' | 'rutsche' | 'schiffsluke';
 export type LuftwegArt = 'flieger' | 'steigrohr';
 export type DurchgangArt = 'brett' | 'rohrloch' | LuftwegArt | GaragenwegArt | KartonwegArt | LeiterArt | AusgangArt;
 /** Zu jedem Ausgang gehört eines (WERKZEUG_FUER in arena.ts). */
-export type WerkzeugArt = 'schraubenzieher' | 'brechstange' | 'bolzenschneider' | 'saege' | 'spitzhacke' | 'greifhaken' | 'poempel' | 'schaufel' | 'klobuerste';
+export type WerkzeugArt = 'schraubenzieher' | 'brechstange' | 'bolzenschneider' | 'saege' | 'spitzhacke' | 'greifhaken' | 'poempel' | 'schaufel' | 'klobuerste' | 'nuss' | 'laserzelle' | 'kurbel';
 export interface Durchgang {
   /** Stelle in DURCHGAENGE. */
   nr: number;
@@ -604,7 +604,7 @@ export interface Alien {
 // ---------------------------------------------------------------- Pannen
 
 /** Womit das Alien einen offenen Ausgang wieder zumacht, je Ausgang eine (WAFFE_FUER in arena.ts). Auch das ist ein Minispiel, aber keine Panne. */
-export type WaffenArt = 'magnet' | 'frost' | 'nagler' | 'schweiss' | 'schaum' | 'netz' | 'pfropfen' | 'schwerkraft' | 'harpune' | 'kaugummi';
+export type WaffenArt = 'magnet' | 'frost' | 'nagler' | 'schweiss' | 'schaum' | 'netz' | 'pfropfen' | 'schwerkraft' | 'harpune' | 'kaugummi' | 'harz' | 'dornen' | 'biber';
 /** Jede Panne hat ihr eigenes Minispiel. Wie sie stört, steht in werte.ts (STOERT, PANNE). */
 export type Pannenart = 'kessel' | 'fliege' | 'suppe' | 'kabel' | 'socken' | 'rohr' | 'muell' | 'katze' | 'teller' | 'buecher' | 'lampe' | 'schalter' | 'fernseher' | 'motor' | 'wanne';
 export type SpielArt = Pannenart | WaffenArt;
@@ -724,7 +724,13 @@ export interface KaugummiAufgabe {
   art: 'kaugummi'; loecher: { x: number; y: number; r: number }[]; voll: boolean[]; seit: number | null; geplatzt: number;
   letzte: { x: number; y: number; r: number; um: number; wie: 'sitzt' | 'durch' | 'platzt' | 'daneben' } | null;
 }
-export type Waffenaufgabe = MagnetAufgabe | FrostAufgabe | NaglerAufgabe | SchweissAufgabe | SchaumAufgabe | NetzAufgabe | PfropfenAufgabe | SchwerkraftAufgabe | HarpuneAufgabe | KaugummiAufgabe;
+/** Vier Fugen ums Törchen, `zu`: welche schon verklebt sind. `plan`: aus welcher das Eichhörnchen der Reihe nach herausschaut. Dort darf man nicht hinspritzen. */
+export interface HarzAufgabe { art: 'harz'; ab: number; plan: number[]; zu: boolean[] }
+/** Drei Ranken quer über die Schneise: `wurzeln` und `ziele` sind die Höhen links und rechts. `haelt`: Diese zieht man gerade hinüber. */
+export interface DornenAufgabe { art: 'dornen'; wurzeln: number[]; ziele: number[]; dran: boolean[]; haelt: { nr: number; um: number } | null }
+/** Der Stamm in der Kanone dreht sich; quer liegt er nur, wenn er beim Schuss waagerecht war. `drin`: So viele liegen schon, von unten nach oben. */
+export interface BiberAufgabe { art: 'biber'; ab: number; start: number; drin: number }
+export type Waffenaufgabe = HarzAufgabe | DornenAufgabe | BiberAufgabe | MagnetAufgabe | FrostAufgabe | NaglerAufgabe | SchweissAufgabe | SchaumAufgabe | NetzAufgabe | PfropfenAufgabe | SchwerkraftAufgabe | HarpuneAufgabe | KaugummiAufgabe;
 export interface LampeAufgabe { art: 'lampe'; sicherungen: { lang: number; kurz: number }[]; drin: boolean[] }
 /** Diese Aufgaben gehen ganz ans Gerät; es rechnet mit denselben Regeln voraus. Bei den fünf alten sieht es nur, was `SpielSicht` nennt. */
 export type OffeneAufgabe = RohrAufgabe | MuellAufgabe | KatzeAufgabe | TellerAufgabe | BuecherAufgabe | LampeAufgabe | SchalterAufgabe | FernseherAufgabe | MotorAufgabe | WanneAufgabe | Waffenaufgabe;

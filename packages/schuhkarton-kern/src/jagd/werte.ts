@@ -162,7 +162,7 @@ export const KARTONWERTE = {
 
 export const DURCHGANG = {
   /** Sekunden von einem Ende zum anderen; beim Brett von oben nach unten oder zurück. Der Sprung von der Kante gehört dazu. */
-  dauer: { brett: 0.6, klappe: 0.8, fenster: 1.3, luke: 1.5, gitter: 1.0, mauerloch: 0.9, oberlicht: 2.1, abfluss: 1.1, grabung: 1.9, rohrloch: 0.5, bodenloch: 1, wandloch: 1.2, seil: 2.1, startloch: 0.35, leiter: KARTONWERTE.leiter, bretterloch: 1.4, rutsche: 3.1, schiffsluke: 1.1, toilette: 3,
+  dauer: { brett: 0.6, klappe: 0.8, fenster: 1.3, luke: 1.5, gitter: 1.0, mauerloch: 0.9, oberlicht: 2.1, abfluss: 1.1, grabung: 1.9, rohrloch: 0.5, bodenloch: 1, wandloch: 1.2, seil: 2.1, startloch: 0.35, leiter: KARTONWERTE.leiter, bretterloch: 1.4, rutsche: 3.1, schiffsluke: 1.1, toilette: 3, eichhorn: 1.2, maeher: 1.4, papierboot: 1.4,
     // Durch den Käfig geht niemand hindurch. Im Steigrohr klettert man hinauf; hinunter rutscht man (`rutscht`).
     flieger: 0, steigrohr: 4.6 } satisfies Record<DurchgangArt, number>,
   /** Im Steigrohr von oben nach unten. */
@@ -862,10 +862,16 @@ export const WAFFE = {
   /** Beim zweiten Mal ist das Holz schon morsch: So viele Schlösser weniger hat er danach, mindestens bleibt eines. */
   morsch: 2,
 } as const;
-export const WAFFENSPIELE: readonly WaffenArt[] = ['magnet', 'frost', 'nagler', 'schweiss', 'schaum', 'netz', 'pfropfen', 'schwerkraft', 'harpune', 'kaugummi'];
+export const WAFFENSPIELE: readonly WaffenArt[] = ['magnet', 'frost', 'nagler', 'schweiss', 'schaum', 'netz', 'pfropfen', 'schwerkraft', 'harpune', 'kaugummi', 'harz', 'dornen', 'biber'];
 export const istWaffenspiel = (spiel: SpielArt): spiel is WaffenArt => (WAFFENSPIELE as readonly SpielArt[]).includes(spiel);
 /** Die Spiele dazu (spiele/waffen/). Alle Längen sind Anteile des Felds, auf das man zielt, alle Zeiten Sekunden. `trifft`: So weit daneben zählt noch. */
 const WAFFENSPIEL = {
+  /** `fugen`: links, oben, rechts, unten ums Törchen. Alle `takt` Sekunden schaut das Eichhörnchen aus einer anderen, die noch offen ist. */
+  harz: { abstand: 0.25, fugen: [{ x: 0.2, y: 0.5 }, { x: 0.5, y: 0.2 }, { x: 0.8, y: 0.5 }, { x: 0.5, y: 0.8 }], takt: 0.95, trifft: 0.13 },
+  /** `links` und `rechts`: So weit außen wurzeln die Ranken und verhaken sie sich. `greift` und `hakt`: So weit daneben zählt noch. */
+  dornen: { abstand: 0.15, ranken: 3, links: 0.1, rechts: 0.9, hoehen: [0.2, 0.5, 0.8], rueckt: 0.05, greift: 0.13, hakt: 0.12, haelt: 0.15 },
+  /** Eine Umdrehung dauert `takt`; bis `schief` (Sinus des Winkels) bleibt er liegen. `lagen`: So hoch liegt jeder, der unterste zuerst. */
+  biber: { abstand: 0.35, takt: 2.6, schief: 0.3, lagen: [0.8, 0.6, 0.4, 0.2], trifft: 0.12 },
   /** Die Platte schwingt um die Stelle, auf die man zielt, `versatz` daneben. */
   magnet: { abstand: 0.3, platten: 3, ausschlag: 0.26, takt: { von: 1.7, bis: 2.1 }, versatz: { von: 0.14, bis: 0.24 }, trifft: 0.1 },
   /** `strahl`: Halbmesser, so groß, dass eine Bahn zwei Reihen auch dann nimmt, wenn der Daumen um 20 Bildpunkte schwankt. `tempo`: So schnell läuft er dem Finger höchstens nach. Nach `absetzen` ohne Strahl fängt er neu an, und nach `taut` ist ein Feld wieder frei. */

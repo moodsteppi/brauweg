@@ -6,6 +6,9 @@
  */
 import { MITTE, entfernt, type Feldort } from '../spiele/waffen/gemeinsam.js';
 import { eisfeld } from '../spiele/waffen/frost.js';
+import { liegtQuer } from '../spiele/waffen/biber.js';
+import { rankenort, rankenziel } from '../spiele/waffen/dornen.js';
+import { schautAus } from '../spiele/waffen/harz.js';
 import { kommtRecht } from '../spiele/waffen/harpune.js';
 import { blasdauer, blase } from '../spiele/waffen/kaugummi.js';
 import { eckenort } from '../spiele/waffen/nagler.js';
@@ -39,6 +42,9 @@ export function waffenstand(a: Waffenaufgabe): { getan: number; von: number } {
     case 'pfropfen': return { getan: a.drin, von: SPIEL.pfropfen.anzahl };
     case 'schwerkraft': return { getan: a.weg.filter(Boolean).length, von: a.weg.length };
     case 'harpune': return { getan: a.fest, von: a.stellen.length };
+    case 'harz': return { getan: a.zu.filter(Boolean).length, von: a.zu.length };
+    case 'dornen': return { getan: a.dran.filter(Boolean).length, von: a.dran.length };
+    case 'biber': return { getan: a.drin, von: SPIEL.biber.lagen.length };
     case 'kaugummi': return { getan: a.voll.filter(Boolean).length, von: a.voll.length };
   }
 }
@@ -80,6 +86,18 @@ export function zugMitWaffe(a: Waffenaufgabe, sp: { ab: number; dauer: number; z
       const nr = a.weg.indexOf(false);
       return nr < 0 ? null : auf(brockenort(a, nr, zeit), SPIEL.schwerkraft.greift);
     }
+    case 'harz': {
+      // Beim Patzen spritzt es genau dorthin, wo das Eichhörnchen herausschaut.
+      const da = schautAus(a, zeit), nr = patzt ? da ?? -1 : a.zu.findIndex((zu, i) => !zu && i !== da);
+      return dran && nr >= 0 ? auf(SPIEL.harz.fugen[nr]!, patzt ? 0 : SPIEL.harz.trifft) : null;
+    }
+    case 'dornen': {
+      if (a.haelt) return zeit >= Math.max(faellig, a.haelt.um + WAFFENBOT.haelt) ? auf(rankenziel(a, a.haelt.nr), SPIEL.dornen.hakt) : null;
+      if (zeit < faellig - WAFFENBOT.haelt || zeit - sp.zuletzt < 0.35) return null;
+      const nr = a.dran.indexOf(false);
+      return nr < 0 ? null : auf(rankenort(a, nr), SPIEL.dornen.greift);
+    }
+    case 'biber': return dran && liegtQuer(a, zeit) !== patzt ? auf({ x: MITTE.x, y: SPIEL.biber.lagen[a.drin]! }, SPIEL.biber.trifft / (patzt ? 2 : 1)) : null;
     // Beim Patzen schießt es, wenn der Deckel noch steigt.
     case 'harpune': return dran && kommtRecht(a, zeit) !== patzt ? auf(a.stellen[a.fest]!, patzt ? SPIEL.harpune.trifft / 2 : SPIEL.harpune.trifft) : null;
     case 'kaugummi': {

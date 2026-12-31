@@ -142,6 +142,9 @@ function spielSicht(a: Spielaufgabe, zeit: number): SpielSicht {
     case 'pfropfen': return { art: 'pfropfen', ab: r3(a.ab), start: r3(a.start), drin: a.drin };
     case 'schwerkraft': return { art: 'schwerkraft', ab: r3(a.ab), start: r3(a.start), weg: [...a.weg], haelt: a.haelt && { nr: a.haelt.nr, um: r3(a.haelt.um) } };
     case 'harpune': return { art: 'harpune', ab: r3(a.ab), takte: a.takte.map(r3), stellen: a.stellen.map((s) => ({ x: r3(s.x), y: r3(s.y) })), fest: a.fest, landet: a.landet && r3(a.landet) };
+    case 'harz': return { art: 'harz', ab: r3(a.ab), plan: [...a.plan], zu: [...a.zu] };
+    case 'dornen': return { art: 'dornen', wurzeln: a.wurzeln.map(r3), ziele: a.ziele.map(r3), dran: [...a.dran], haelt: a.haelt && { nr: a.haelt.nr, um: r3(a.haelt.um) } };
+    case 'biber': return { art: 'biber', ab: r3(a.ab), start: r3(a.start), drin: a.drin };
     case 'kaugummi': return {
       art: 'kaugummi', loecher: a.loecher.map((l) => ({ x: r3(l.x), y: r3(l.y), r: r3(l.r) })), voll: [...a.voll], seit: a.seit && r3(a.seit), geplatzt: a.geplatzt,
       letzte: a.letzte && { x: r3(a.letzte.x), y: r3(a.letzte.y), r: r3(a.letzte.r), um: r3(a.letzte.um), wie: a.letzte.wie },
