@@ -11,6 +11,7 @@
  * Horcht das Alien, hören es alle: Einmal klopft es leise, dann kommt der Schlag, mit dem die große Welle losläuft. Wer das Klopfen hört, hat
  * noch einen Augenblick, um stehen zu bleiben.
  */
+import { TANZWEITE } from '@brauweg/schuhkarton-kern/jagd/tanz';
 import { ALIEN, DINGWERTE, DURCHGANG, HORCHEN, SCHLAG } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { beben, bogen, midiHz, perk, streue, zisch, type Bahn, type Rezept, type Schicht, type Zufall } from '../../klang/schicht';
@@ -31,7 +32,7 @@ export const KLANGNAMEN = [
   'laerm',
   'moebel_hoch', 'moebel_hin', 'karton_hoch', 'karton_hin', 'weggeweht',
   'schlag_anlauf', 'einschlag', 'holz_bricht', 'pappe_reisst', 'tasse_zerspringt', 'stoff_platzt', 'blech_beult', 'geworfen',
-  'griff_anlauf', 'fehlgriff', 'ranken_halten', 'gegriffen', 'entwischt', 'zappeln', 'karton_rein', 'klebeband',
+  'griff_anlauf', 'fehlgriff', 'ranken_halten', 'gegriffen', 'entwischt', 'zappeln', 'tanz_schluss', 'karton_rein', 'klebeband',
   'sprung', 'landung', 'versteck_laub', 'versteck_papier', 'versteck_pappe', 'versteck_stoff', 'versteck_tasse', 'versteck_moebel', 'bekleckst', 'ausbruch', 'entkommen', 'endspurt', 'verlaengerung',
   'sieg_mensch', 'niederlage_mensch', 'sieg_alien', 'niederlage_alien', 'unentschieden',
   'panne_kessel', 'panne_fliege', 'panne_suppe', 'panne_kabel', 'panne_socken',
@@ -507,6 +508,14 @@ export const KLAENGE: Record<Klangname, Klang> = {
       { quelle: 'sine', ab: 0, dauer: 0.09, laut: 0.9, hoehe: [[0, 420], [0.09, 1150]], huelle: bogen(0.09, 0.005, 0.05) },
       kalimba(79, 0.12, 0.2, 0.9), kalimba(84, 0.22, 0.4),
     ],
+  },
+  /** Der Churro hört auf zu tanzen: Sein Lied bricht nicht ab, es verbeugt sich. Ein Griff in die Saiten in der Grundtonart, dazu ein Pfiff nach unten. */
+  tanz_schluss: {
+    stufe: 'mittel', wichtig: 2, pause: 0.3, reicht: TANZWEITE,
+    baue: (r) => { const u = streue(r, 1, 0.004); return [
+      ...[65, 69, 72].map((midi, i) => { const hz = midiHz(midi) * u; return perk('sawtooth', hz * 1.004, hz, 0.75, 0.6, i * 0.016, { art: 'lowpass', q: 1, bahn: [[0, hz * 8], [0.05, hz * 4], [0.75, hz * 1.4]] }); }),
+      { quelle: 'sine', ab: 0.03, dauer: 0.34, laut: 0.8, hoehe: [[0, 1046 * u], [0.08, 1046 * u], [0.34, 698 * u]], huelle: bogen(0.34, 0.03, 0.16) },
+    ]; },
   },
   zappeln: {
     stufe: 'leise', wichtig: 2, pause: 0.12,

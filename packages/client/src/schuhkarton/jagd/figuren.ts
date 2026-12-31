@@ -33,8 +33,8 @@ export interface Haltungslage {
   zustand: MenschZustand; tempo: number; amBoden: boolean; hoch?: number; rest?: number; schlupf?: Pick<Schlupf, 'ding' | 'raus'> | null; sabotage?: { nr: number; t: number } | null;
   /** In der Hand: So viel des Takts, in dem er strampelt, ist schon um, 0 bis 1. */
   takt?: number;
-  /** Er tanzt, solange er dabei stehen bleibt. */
-  tanzt?: boolean;
+  /** So lange (s) tanzt er schon, solange er dabei stehen bleibt. */
+  tanzt?: number;
   /** Er sitzt im Flitzer, auch wenn der gerade nicht fährt, sondern in der Hand hängt oder fliegt. */
   imAuto?: boolean;
   /** In den Blättern der Liane: in welchem, und wie hoch seine Füße gerade im Bild sind. */
@@ -56,7 +56,7 @@ export function haltungAus(l: Haltungslage): { name: MenschZustandsname; tempo: 
   if (l.zustand === 'sabotiert') return { name: HANDGRIFF[l.sabotage?.nr ?? DOMINO]!, tempo: l.sabotage?.t ?? 0 };
   // Losgelassen schaut er zu, was daraus wird, solange er dabei stehen bleibt.
   if (l.zustand === 'steht' && l.sabotage && l.sabotage.t < zeiten(l.sabotage.nr).ende) return { name: 'staunt', tempo: zeiten(l.sabotage.nr).trifft - l.sabotage.t };
-  if (l.zustand === 'steht' && l.tanzt) return { name: 'tanzen', tempo: 0 };
+  if (l.zustand === 'steht' && l.tanzt !== undefined) return { name: 'tanzen', tempo: l.tanzt };
   // An der Hakenkanone drückt er ab wie am Laser, am Seil klettert er, und im Papierflugzeug sitzt er wie im Auto. `fliegt` heißt beim Modell, wen das Alien geschleudert hat.
   if (l.zustand === 'zielt') return { name: 'zieht_ab', tempo: 0.5 };
   if (l.zustand === 'hangelt') return { name: 'klettert', tempo: l.tempo };
@@ -246,7 +246,7 @@ export class Figuren {
 
       // Das Knacken und die Sabotage kennt nur der Server; die Vorhersage steht dabei bloß still.
       const zustand = l !== m && l.zustand === 'steht' && (m.zustand === 'knackt' || m.zustand === 'sabotiert') ? m.zustand : l.zustand;
-      const { name, tempo } = haltungAus({ zustand, blatt: l.blatt ? { ...l.blatt, fuesse: o.y } : null, tempo: l.tempo, amBoden: l.amBoden, hoch: hochVon(l), rest: l.liegt ?? SCHLAG.liegen - (f.geworfen ?? 0), klebt: !!l.klebt, schlupf: l.schlupf, sabotage: sabotage.get(id) ?? null, takt: m.zustand === 'zappelt' ? taktVon(eigen ? b.neu : b.bis, id) : undefined, tanzt: m.tanzt !== undefined, imAuto });
+      const { name, tempo } = haltungAus({ zustand, blatt: l.blatt ? { ...l.blatt, fuesse: o.y } : null, tempo: l.tempo, amBoden: l.amBoden, hoch: hochVon(l), rest: l.liegt ?? SCHLAG.liegen - (f.geworfen ?? 0), klebt: !!l.klebt, schlupf: l.schlupf, sabotage: sabotage.get(id) ?? null, takt: m.zustand === 'zappelt' ? taktVon(eigen ? b.neu : b.bis, id) : undefined, tanzt: m.tanzt === undefined ? undefined : Math.max(1e-3, zeit - m.tanzt), imAuto });
       if (springt) f.modell.zustand(springt); else f.modell.zustand(name, tempo);
       f.modell.unangreifbar(m.blinkt);
       // Sich selbst hört man auch, wenn die Kamera die eigene Figur gerade nicht zeigt.

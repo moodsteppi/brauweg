@@ -970,6 +970,7 @@ packages/client/src/schuhkarton
   jagd/klang/rezepte.ts           jeder Klang der Fangjagd: Name, Stufe, Reichweite und die gerechnete Fassung; schritte.ts, bildklaenge.ts, krachklaenge.ts und filmklaenge.ts gehören dazu
   jagd/klang/echt.ts, spur.ts, aufnahmen.ts   welche Klänge aus echten Aufnahmen kommen, das Laden der Tonspur, was wo darin liegt (erzeugt)
   jagd/klang/untergrund.ts, bildklang.ts, bildtakt.ts   worauf jemand steht; was das Bild klingen lässt; was auf das Bild wartet
+  jagd/klang/tanzlied.ts, tanzklang.ts   das Lied zum Tanz des Churros: Noten und Mischung; auf Vorrat rechnen, abspielen, an der richtigen Stelle einsteigen
   jagd/klang/krachklang.ts        jeder Aufschlag der Krachmacher und das Geklirr bei einem Beben
   modelle/mensch/tritte.ts        wann ein Fuß aufsetzt und eine Hand zugreift
   jagd/minispiele/  jagd/modelle/  jagd/proben/
@@ -1105,7 +1106,7 @@ es wird keine Modelldatei geladen.
 - **Dino und Kochmütze** weichen ebenso aus: Zacken legen sich flach, der Schwanz geht zu den Füßen hin weg und klemmt im Türspalt zwischen den Beinen, die weiche Haube wird dort schmal. Bund und Haube sind ein Netz
   zwischen Kopf und eigenem Knochen, deshalb biegt sich der Stoff, statt zu knicken. Leitfarbe der Kochmütze ist Königsblau, weil ein gewöhnliches Orange auf Karte und Boden zwischen Terrakotta und Senf läge.
 - **Der Churro** ist eine einzige gerippte Teigstange: Kopf und Leib gehen ineinander über, die Knopfaugen sitzen auf zwei seitlichen Beulen, die Arme sind dünn, die Beine kurz. Wenn er jubelt, tanzt er: `tanz.ts` spielt gemessene Kurven ab (`tanzkurven.ts`, 24 Werte je Sekunde, gerechnet und nicht von Hand geändert).
-  **Als Churro tanzt man auch mitten in der Runde** (`jagd/tanz.ts`): Neben dem Sprungknopf sitzt ein kleiner, „Tanzen“. Er dreht sich dabei zur Kamera und tanzt, bis man noch einmal drückt, losläuft, springt oder gepackt wird. Alle sehen es, das Alien auch, und beim Horchen gilt er als laut (`istLaut`). Die Regeln fragen nicht, wer tanzt, denn der Skin ist reine Ansicht: Nur das Gerät zeigt den Knopf allein dem Churro (`tanz` in `oberflaeche/lage.ts`). In Verstecken geht es nicht.
+  **Als Churro tanzt man auch mitten in der Runde** (`jagd/tanz.ts`): Neben dem Sprungknopf sitzt ein kleiner, „Tanzen“. Er dreht sich dabei zur Kamera und tanzt, bis man noch einmal drückt, losläuft, springt oder gepackt wird. Alle sehen es, das Alien auch, und beim Horchen gilt er als laut (`istLaut`). Dazu spielt sein eigenes Lied, von dort, wo er tanzt (siehe „Das Tanzlied“ unter „Klang“). Die Regeln fragen nicht, wer tanzt, denn der Skin ist reine Ansicht: Nur das Gerät zeigt den Knopf allein dem Churro (`tanz` in `oberflaeche/lage.ts`). In Verstecken geht es nicht.
   Gezeichnet steht er in `oberflaeche/rahmen/Churro.tsx`, sein kleines Gesicht ist das obere Stück derselben Stange. Seine Leitfarbe ist ein grelles Orange, die Fußspur geht noch weiter ins Rote: Karamell, wie er
   aussieht, wäre von Senf, Leder und Terrakotta nicht zu unterscheiden.
 
@@ -1242,7 +1243,7 @@ die Szene von selbst auf `niedrig` (ohne Schattenkarte); ein Handy beginnt dort.
 | Motor und Dach: `motor_hustet`, `motor_an`, `knopf_klackt` | Mischung aus Aufnahmen und gerechnetem Brummen |
 | `motor_laeuft`, `dach_faehrt` | gerechnet: Sie laufen so lange wie das Bild |
 | `horchen` (Handfläche und Beben echt, der fallende Ton der Welle gerechnet), `riegel`, `ausgang_offen`, `gegriffen`, `entwischt` (dazu je ein paar Töne), `panne_socken` (Pieper des Trockners) | Mischung |
-| `griff_anlauf`, `schlag_anlauf`, `echo`, `echo_unten`, `laerm`, `schluessel`, `schluessel_alle`, `ausgang_entdeckt`, `werkzeug_blinkt`, `werkzeug_geholt`, `behoben`, `ausbruch`, `entkommen`, `endspurt`, `sieg_*`, `niederlage_*`, `unentschieden`, `spiel_*`, `alien_geht`, `alien_kommt`, `alien_geist`, Musik | gerechnet: Das sind Zeichen des Spiels |
+| `griff_anlauf`, `schlag_anlauf`, `echo`, `echo_unten`, `laerm`, `schluessel`, `schluessel_alle`, `ausgang_entdeckt`, `werkzeug_blinkt`, `werkzeug_geholt`, `behoben`, `ausbruch`, `entkommen`, `endspurt`, `sieg_*`, `niederlage_*`, `unentschieden`, `spiel_*`, `alien_geht`, `alien_kommt`, `alien_geist`, `tanz_schluss`, Tanzlied, Musik | gerechnet: Das sind Zeichen des Spiels |
 | `klavier_taste` | gerechnet: In den verwendeten Sammlungen ist kein Klavier |
 | Kreatur und Terrarium (`kreaturklaenge.ts`): `kreatur_*`, `glas_quietscht`, `gloeckchen_rasselt` | gerechnet: So ein Tier gibt es nicht |
 
@@ -1267,6 +1268,20 @@ geplatzt, platscht es 4 m um den Hahn. Schleichen ist 10 dB leiser als Rennen, t
 **Eine Aufnahme ändern oder ergänzen:** Rezept in `PARTITUR` in `scripts/fangjagd-klang-bauen.py`, bauen (Aufruf im Kopf der Datei; es bricht ab, wenn ein Stück später als 15 ms einsetzt oder am Handy zu viel verliert), den Namen
 in `echt.ts` eintragen, dann `aussteuern()` und beide Tafeln übernehmen.
 
+### Das Tanzlied
+
+Tanzt der Churro, spielt sein Lied: gepfiffen, mit Ukulele, Bass und Klatschen, eine eigene Melodie in F-Dur (`tanzlied.ts`). **Es ist genau eine Tanzrunde lang** (`TANZDAUER`, 11,675 s = fünf Takte = zwanzig Schläge, gut 102 je Minute)
+und folgt seinen Bewegungen: Wenden beim Wiegen auf den halben Schlägen, ein Plopp je Wippen, Stille und eine rutschende Pfeife im Hopser, alles zusammen bei der Landung. Wer den Tanz ändert, ändert das Lied mit; `tanzlied.test.ts` merkt es.
+
+- **Eine Quelle.** Die Note für Note gespielten knapp dreihundert Klänge passten nie ans Pult. `rechneLied()` rechnet sie einmal im Browser, Schlag für Schlag, zu einer Schleife (gut 2 MB, nichts zum Herunterladen), sobald ein Churro am Tisch sitzt.
+  Was hinter dem Ende noch klingt, liegt am Anfang; deshalb hört man keine Naht. Kann ein Browser das nicht, tanzt er still.
+- **Bild und Lied fragen dieselbe Uhr:** gezeigte Serverzeit minus `Mensch.tanzt`. Danach richtet sich auch die Figur (`zustand('tanzen', seit)`). Wer später dazukommt, sieht und hört dieselbe Stelle; laufen beide mehr als 70 ms auseinander, setzt das Lied neu ein.
+- **Für alle in der Nähe,** aus der Richtung des Tanzenden und bis `TANZWEITE` (30 m); das Alien hört es unter seiner Hand. Neu verraten wird damit nichts: Zu hören ist nur, wer in der Sicht dieses Geräts steht. Sich selbst hört man voll und ohne Richtung.
+- **Tanzen mehrere,** ist nur einer zu hören, der eigene oder der nächste. Wer in Hörweite eines anderen anfängt, übernimmt im Kern dessen `tanzt` und tanzt damit im selben Takt.
+- **Die Musik des Spiels** tritt so weit zurück, wie das Lied hier zu hören ist, höchstens um 26 dB, und kommt danach zurück. Hört er auf, klingt `tanz_schluss`; verschwindet er nur aus dem Blick, verklingt es bloß.
+- **Regler:** Es zählt zu den Geräuschen, denn es ist etwas im Haus wie der Fernseher. Repariert das Alien oder ist seine Kreatur los, hört es auch das nicht.
+- **Auf dem Treppchen** spielt es für den Churro, der entkommen ist, 2,7 s nach dem Ergebnis: Erst sagt der Schlussklang, wie es ausging.
+
 ## Messwerkzeuge
 
 | Was | Womit | Zuletzt (29.12.2026) |
@@ -1275,7 +1290,7 @@ in `echt.ts` eintragen, dann `aussteuern()` und beide Tafeln übernehmen.
 | Wie oft und wie lange das Alien weg ist | `node packages/schuhkarton-kern/dist/test/jagd-weg-simulation.js [Runden] [gespielt\|niemand\|kosten]` | siehe „Pannen“ |
 | Siegquote, Bots gegen Bots, je Besetzung, mittlere Stärke | `node packages/schuhkarton-kern/dist/test/jagd-ausgleich-simulation.js 20 --ab 9101`, dasselbe mit `--ab 9001` | Menschen / unentschieden / Alien, je 40 Runden aus beiden Läufen (31.12.2026, mit Garage, Bad, Waffen, Terrarium und Startloch): allein 23 / 0 / 78 %, zu zweit 30 / 45 / 25 %, zu dritt 63 / 0 / 38 %, zu viert 65 / 15 / 20 %, gegen zwei Aliens zu viert 58 / 18 / 25 %, zu fünft 53 / 0 / 48 %, zu sechst 55 / 18 / 28 % (je etwa ± 15). Über alle Besetzungen zusammen 49 / 14 / 37 % (± 6). Zu einer ungeraden Zahl gibt es kein Unentschieden. Eingestellt wird das mit `JAGD.atem` in `jagd/bots/werte.ts`. Eine Runde dauert im Schnitt 190 bis 299 s, bis in die Verlängerung kommen Bots also selten; am Anfang sind sie nach rund 2 s aus dem Schuhkarton |
 | Zeichenaufrufe, Dreiecke, Bilder je Sekunde | `probe.szene.messung` in der Konsole von `runde.html` | 19 bis 39 Aufrufe; 42.000 bis 106.000 Dreiecke bei `niedrig`, bis 163.000 bei `hoch` (am teuersten: als Mensch quer durchs Wohnzimmer). Vor der Garage gemessen. Das ganze Haus hat mit ihr, dem Terrarium und dem Labyrinth unter dem Bett 246.000 bis 383.000 Dreiecke (Grenzen in `modelle/haus.test.ts`), gezeichnet wird davon nur, was im Bild ist |
-| Lautheit der Klänge | `aussteuern()` aus `jagd/klang/probe.ts`, Aufruf steht im Kopf der Datei | Tafeln in `jagd/klang/aussteuerung.ts`: `KLANG_DB` gerechnet, `ECHT_DB` mit Aufnahmen; alle binnen 0,6 dB am Ziel |
+| Lautheit der Klänge | `aussteuern()` aus `jagd/klang/probe.ts`, Aufruf steht im Kopf der Datei | Tafeln in `jagd/klang/aussteuerung.ts`: `KLANG_DB` gerechnet, `ECHT_DB` mit Aufnahmen; alle binnen 0,6 dB am Ziel. Das Tanzlied misst `messeTanzlied()`: −24,0 LUFS, Spitze −8,0 dB, am Handy −25,5 |
 | Wie weit die Hand alles andere übertönt | `messeAnlauf(20, await tonspur())` ebenda; ohne Tonspur die gerechneten Klänge | 9 bis 11 dB (gerechnet 11 bis 14), im besten Terzband der ersten 100 ms nie unter 11 |
 
 Die ersten drei brauchen vorher `npm run build`. Zeiten hängen am Rechner; verglichen wird nur auf demselben.
