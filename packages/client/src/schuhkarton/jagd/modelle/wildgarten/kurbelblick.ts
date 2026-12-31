@@ -22,7 +22,7 @@ export function dammbild(s: Sicht, zeit: number): Dammbild {
 const DAUER = { hin: 0.5, zurueck: 0.35 } as const;
 /** Quer liegt die Karte rechts, hochkant unten: Danach richtet sich, wohin sie schaut. */
 const BLICK = {
-  hoch: { von: { x: DAMM.kurbel.x + 1.5, y: 2.35, z: DAMM.kurbel.z - 3.7 }, auf: { x: DAMM.kurbel.x - 0.75, y: 0.55, z: DAMM.kurbel.z }, oeffnung: 52 },
+  hoch: { von: { x: DAMM.kurbel.x + 1.1, y: 2.5, z: DAMM.kurbel.z - 5 }, auf: { x: DAMM.kurbel.x - 0.5, y: 0.72, z: DAMM.kurbel.z }, oeffnung: 52 },
   quer: { von: { x: DAMM.kurbel.x + 0.9, y: 2.2, z: DAMM.kurbel.z - 3.2 }, auf: { x: DAMM.kurbel.x - 1.7, y: 1.15, z: DAMM.kurbel.z }, oeffnung: 46 },
 } as const;
 export function kurbellage(seiten: number): Kameralage {

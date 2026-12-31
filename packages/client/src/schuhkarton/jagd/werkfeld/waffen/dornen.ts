@@ -51,7 +51,8 @@ export const dornenbau: Waffenbau<DornenAufgabe, Teile> = {
       // Ein Nest aus verkohlten Ästen, darin glüht es. So groß, wie es den Samen verbrennt.
       nester: m.teile('nest', NESTER, (nr) => {
         m.schein(0, 0, 0, g * 1.5, g * 1.5, '#ff7a2a', 0.75);
-        m.rund(0, 0, 1, [[0, 0], [g * 0.94, 0], [g * 0.86, 7], [g * 0.5, 11], [0, 12]], { farbe: '#ff8a3c', muster: 'stift', licht: [0.7, 0.75] }, { ecken: 20 });
+        m.rund(0, 0, 1, [[0, 0], [g * 0.94, 0], [g * 0.86, 7], [g * 0.5, 11], [0, 12]], { farbe: '#a93a20', muster: 'stift', licht: [0.35, 0.4] }, { ecken: 20 });
+        m.kugel(0, 0, 9, g * 0.56, { farbe: '#ff9a3c', linie: 0, licht: [0.85, 0.9] }, { ecken: 14, rz: 7 }); m.kugel(0, 0, 12, g * 0.27, { farbe: '#ffe07a', linie: 0, licht: [1, 1] }, { ecken: 10, rz: 6 });
         for (let i = 0; i < 13; i++) { const w = i * 2.4 + nr, q = g * (0.3 + 0.55 * ((i * 0.618) % 1)), l = g * (0.36 + z() * 0.22); m.schlauch(`M${(Math.cos(w) * q - Math.sin(w) * l).toFixed(1)} ${(Math.sin(w) * q + Math.cos(w) * l).toFixed(1)}L${(Math.cos(w) * q + Math.sin(w) * l).toFixed(1)} ${(Math.sin(w) * q - Math.cos(w) * l).toFixed(1)}`, 3.6 + z() * 2, { farbe: i % 4 ? '#3a2d2c' : '#5a4038', muster: 'dielen', linie: 1 }, { z: 9 + (i % 4) * 3, ecken: 6 }); }
         for (let i = 0; i < 5; i++) { const w = i * 1.26 + nr * 2; gluht(Math.cos(w) * g * 0.45, Math.sin(w) * g * 0.45); }
       }),
