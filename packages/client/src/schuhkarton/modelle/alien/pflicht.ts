@@ -45,7 +45,8 @@ const HAELT: Record<WaffenArt, { ruck: number; zielt: (t: number) => readonly [n
   // Es wippt im Takt, in dem die Blase wächst: langsam hinauf, und dann ruckt es.
   kaugummi: { ruck: 0.6, zielt: (t) => [-0.35 + 0.2 * Math.sin(t * 1.3), 0.35 + 0.75 * ((t * 0.6) % 1)] },
   harz: { ruck: 0.8, zielt: (t) => [0.4 * Math.cos(t * 1.3), 0.95] },
-  dornen: { ruck: 1.4, zielt: (t) => [-0.7 + 1.4 * ((t * 0.3) % 1), 0.2 * Math.sin(t * 2)] },
+  // Samen für Samen hinüber, und jeder fliegt ein Stück höher los als der vorige.
+  dornen: { ruck: 1.4, zielt: (t) => [-0.7 + 1.4 * ((t * 0.47) % 1), 0.75 * ((t * 0.47) % 1) - 0.1] },
   biber: { ruck: 0.7, zielt: (t) => [0.6 * Math.sin(t * 1.6), -0.2] },
 };
 export const station = (spiel: SpielArt): { ort: { x: number; z: number }; winkel: number } => ({ ort: STATIONEN[spiel], winkel: SCHAUT[spiel] });
