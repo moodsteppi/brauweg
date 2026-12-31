@@ -6,7 +6,7 @@
  */
 import { BufferGeometry, Color, DoubleSide, DynamicDrawUsage, Float32BufferAttribute, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, ShaderMaterial, type Group } from 'three';
 
-import { LICHT_GLSL, SCHLUSS, type Ameisenuniformen } from './ameisenstoff';
+import { LICHT_GLSL, MISCHT, SCHLUSS, type Ameisenuniformen } from './ameisenstoff';
 import { LASTEN, type Last } from './schwarm';
 
 /** Je Beruf, in der Reihenfolge von BERUFE: Sammeln, Brut, Pilze, Müll, Bau, Wache, Hofstaat. */
@@ -176,9 +176,9 @@ export class Ameisenschar {
     const tiere = [this.tier, this.schatten];
     this.ort = feld(tiere, 'iOrt', platz); this.vor = feld(tiere, 'iVor', platz); this.hoch = feld(tiere, 'iHoch', platz); this.ton = feld([this.tier], 'iTon', platz);
     const stoff = (defines: Record<string, number>): ShaderMaterial => new ShaderMaterial({ uniforms: { ...u }, vertexColors: true, side: DoubleSide, defines: draussen ? { ...defines, DRAUSSEN: 1 } : defines, vertexShader: ECKE, fragmentShader: PUNKT });
-    const dunkel = new ShaderMaterial({ transparent: true, depthWrite: false, vertexShader: SCHATTEN_ECKE, fragmentShader: /* glsl */ `varying vec2 vF; void main() { gl_FragColor = vec4(0.06, 0.02, 0.08, 0.42 * (1.0 - smoothstep(0.3, 1.0, length(vF)))); }` });
+    const dunkel = new ShaderMaterial({ ...(draussen ? { transparent: true } : MISCHT), depthWrite: false, vertexShader: SCHATTEN_ECKE, fragmentShader: /* glsl */ `varying vec2 vF; void main() { gl_FragColor = vec4(0.06, 0.02, 0.08, 0.42 * (1.0 - smoothstep(0.3, 1.0, length(vF)))); }` });
     const haenge = (g: BufferGeometry, s: ShaderMaterial, name: string, nach: number): Mesh => { const m = new Mesh(g, s); m.name = name; m.frustumCulled = false; m.renderOrder = nach; m.raycast = () => {}; eltern.add(m); this.netze.push(m); return m; };
-    haenge(this.tier, stoff({}), 'ameisen', 0); haenge(this.schatten, dunkel, 'ameisenschatten', -1);
+    haenge(this.tier, stoff({}), 'ameisen', 0); haenge(this.schatten, dunkel, 'ameisenschatten', draussen ? -1 : 2);
     const lastig = stoff({ LAST: 1 });
     for (const art of LASTEN) { const q = new Klein(), platz2 = HOECHSTENS[art]; last(q, art); const g = q.geometrie(); this.lasten.push({ zahl: 0, platz: platz2, g, ort: feld([g], 'iOrt', platz2), vor: feld([g], 'iVor', platz2), hoch: feld([g], 'iHoch', platz2), netz: haenge(g, lastig, `last-${art}`, 0) }); }
   }

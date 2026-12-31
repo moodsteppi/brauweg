@@ -2,7 +2,7 @@
  * Die Werkstoffe der Ameisenstadt. Gemalt wird wie im Haus, dieselben Muster, dieselben Tuschelinien; beleuchtet aus dem gebackenen Licht (ameisenlicht.ts). Neu ist, was
  * am Boden leuchtet: Die Duftspuren, denen die Ameisen folgen, liegen als Bild unter den Gängen (`uSpur`), und die Alarmwelle läuft als roter Saum hindurch.
  */
-import { AddEquation, Color, CustomBlending, DoubleSide, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, Vector3, type IUniform, type Material, type Texture } from 'three';
+import { AddEquation, Color, CustomBlending, DoubleSide, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, SrcAlphaFactor, Vector3, type IUniform, type Material, type Texture } from 'three';
 
 import { musterbild, type Guete, type Stoffsatz } from '../../../modelle/stil-haus';
 import { LICHTAB, LICHTMASS, LICHTSPITZE } from './ameisenlicht';
@@ -63,6 +63,8 @@ export const LICHT_GLSL = /* glsl */ `
     lampen *= 1.0 - 0.25 * uUnruhe;
     return farbe * (grund + lampen * 1.12) + farbe * (eigen.x + eigen.y);
   }`;
+/** Gewöhnliches Mischen nach Deckkraft, für dieselben Stoffe. */
+export const MISCHT = { blending: CustomBlending, blendEquation: AddEquation, blendSrc: SrcAlphaFactor, blendDst: OneMinusSrcAlphaFactor } as const;
 export const SCHLUSS = /* glsl */ `
         #include <tonemapping_fragment>
         #include <colorspace_fragment>`;
@@ -151,10 +153,13 @@ function linien(u: Ameisenuniformen): ShaderMaterial {
       }`,
   });
 }
-/** Weiche Flecken wie in stil-haus.ts: Schatten und Scheine. Ein Schein atmet ein wenig, jeder für sich. */
+/**
+ * Weiche Flecken wie in stil-haus.ts: Schatten und Scheine. Ein Schein atmet ein wenig, jeder für sich.
+ * Alles Durchscheinende der Stadt gilt für three.js als deckend (`transparent` fehlt, gemischt wird trotzdem): Nur so wird es noch vor dem Deckel gezeichnet (ameisenstadt.ts).
+ */
 function flecken(u: Ameisenuniformen): ShaderMaterial {
   return new ShaderMaterial({
-    uniforms: { ...u }, vertexColors: true, transparent: true, depthWrite: false, side: DoubleSide,
+    uniforms: { ...u }, vertexColors: true, depthWrite: false, side: DoubleSide,
     blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,
     vertexShader: /* glsl */ `${LAGE_GLSL}
       attribute vec2 aLicht;

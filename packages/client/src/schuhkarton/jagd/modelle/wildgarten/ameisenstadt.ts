@@ -1,10 +1,10 @@
 /**
  * Die Ameisenstadt unter dem Harzboden des Riesenbaums, alles zusammen: Erde, Häuser, Licht, Königin, Ameisen und das Harz darüber.
  *
- * Gezeichnet wird sie wie durch ein Fenster (`pforte`): Wo das Harz im Bild frei liegt, wird erst die Tiefe zurückgesetzt und dann die Stadt gemalt. So braucht der Boden
- * draußen kein Loch, und wer auf dem Harz steht, bleibt davor.
+ * Gezeichnet wird sie wie durch ein Fenster: als Allererstes im Bild, danach legt ein unsichtbarer Deckel die Höhe des Harzes darüber. So braucht der Rasen kein Loch, er
+ * wird unter dem Deckel einfach nicht gemalt, und wer auf dem Harz steht, bleibt davor.
  */
-import { DataTexture, Frustum, Group, Matrix4, LinearFilter, Mesh, RGBAFormat, ShaderMaterial, CircleGeometry, UnsignedByteType, Vector3, type Camera, type Object3D } from 'three';
+import { CircleGeometry, DataTexture, Frustum, Group, Matrix4, MeshBasicMaterial, LinearFilter, Mesh, RGBAFormat, UnsignedByteType, Vector3, type Camera, type Object3D } from 'three';
 
 import { BAUMLOCH, HARZBODEN, RIESENBAUM } from '@brauweg/schuhkarton-kern/jagd/wildgarten';
 import type { Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
@@ -26,6 +26,8 @@ import { alsWinkel, LAGE, LASTEN, SCHRITT, TRAEGER } from './schwarm';
 const VORLAUF = 200;
 /** Näher (m, von der Mitte des Baums) wird sie gezeichnet, und schon etwas weiter weg holt der Schwarm die Zeit auf. */
 const SICHT = 9, REGT_SICH = 26;
+/** So weit vor allem anderen im Bild kommt sie. */
+const VOR_ALLEM = -40;
 
 export interface Ameisenbild {
   /** Spielzeit in Sekunden. */ zeit: number;
@@ -62,11 +64,11 @@ export function baueAmeisenstadt({ guete }: { guete: Guete }): Ameisenstadt {
 
   const glas = baueGlas(stadt, u, fein);
 
-  const pforte = new Mesh(new CircleGeometry(HARZBODEN.r + 0.3, 40).rotateX(-Math.PI / 2), new ShaderMaterial({ colorWrite: false, vertexShader: 'void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'void main() { gl_FragDepth = 1.0; gl_FragColor = vec4(0.0); }' }));
-  /* Ein paar Millimeter über dem Rasen: Darunter verdeckte er sie, und mit ihr die Stadt. */ pforte.position.y = 0.004; pforte.name = 'pforte'; pforte.renderOrder = 2; pforte.frustumCulled = false;
-  gruppe.add(pforte);
-  // Erst alles andere, dann die Pforte, dann die Stadt.
-  stadt.traverse((o: Object3D) => { if (o instanceof Mesh) { const m = o.material as ShaderMaterial; o.renderOrder = m.transparent ? o.renderOrder - 6 : o.renderOrder + 3; o.castShadow = o.receiveShadow = false; } });
+  // Der Deckel liegt ein paar Millimeter über dem Rasen und schreibt nur Tiefe. Reihenfolge: erst die Stadt, dann er, dann alles andere. Der Rasen darunter kommt nicht mehr durch.
+  const deckel = new Mesh(new CircleGeometry(HARZBODEN.r + 0.1, 40).rotateX(-Math.PI / 2), new MeshBasicMaterial({ colorWrite: false }));
+  deckel.position.y = 0.004; deckel.name = 'harzdeckel'; deckel.renderOrder = VOR_ALLEM + 10; deckel.frustumCulled = false; deckel.raycast = () => {};
+  gruppe.add(deckel);
+  stadt.traverse((o: Object3D) => { if (o instanceof Mesh) { if (o.name === 'flecken') o.renderOrder = 3; o.renderOrder += VOR_ALLEM; o.castShadow = o.receiveShadow = false; } });
 
   const raum = baueBaumraum(gruppe, u, stoffe, guete);
 
@@ -116,10 +118,13 @@ export function baueAmeisenstadt({ guete }: { guete: Guete }): Ameisenstadt {
       const naehe = b ? Math.hypot(b.kamera.position.x - RIESENBAUM.x, b.kamera.position.z - RIESENBAUM.z) : Infinity;
       gruppe.visible = naehe < SICHT;
       if (!b || naehe > REGT_SICH) return;
+      // Wer draußen steht, sieht das Harz nur durch das Loch. Ist die eigene Figur drin, sieht man es immer: Dann gibt der Stamm den Blick frei.
+      const k = insBau(b.kamera.position), drin = naehe < RIESENBAUM.r || (!!b.figur && Math.hypot(b.figur.x - RIESENBAUM.x, b.figur.z - RIESENBAUM.z) < RIESENBAUM.r), durchsLoch = k.z > 0 && Math.abs(k.x) < k.z * 0.9;
+      stadt.visible = deckel.visible = drin || durchsLoch;
       if (wurf !== b.startwert) { wurf = b.startwert; uhr = new Schwarmuhr(b.startwert); }
       for (const e of schrecke.splice(0)) { const p = insBau(e.ort); raum.stoss(p.x, p.z, e.zeit); uhr!.schwarm.schrecke(p.x, p.z, e.zeit + VORLAUF); }
       uhr!.bis(b.zeit + VORLAUF, gruppe.visible ? 5 : 3);
-      if (!gruppe.visible) return;
+      if (!gruppe.visible || !stadt.visible) return;
       gruppe.updateMatrixWorld(true);
       b.kamera.getWorldPosition(auge); const a = insBau(auge); u.uAuge.value.set(a.x, a.y, a.z);
       const un = uhr!.schwarm.unruhe;
@@ -131,6 +136,6 @@ export function baueAmeisenstadt({ guete }: { guete: Guete }): Ameisenstadt {
     },
     erschrecke(ort, zeit) { schrecke.push({ ort, zeit }); },
     unruhe: () => uhr?.schwarm.unruhe ?? 0,
-    entsorgen() { raum.entsorgen(); glas.entsorgen(); erde.entsorgen(); kammern.entsorgen(); bewegt.entsorgen(); koenigin.entsorgen(); schar.entsorgen(); stoffe.entsorgen(); licht.bild.dispose(); spur.dispose(); pforte.geometry.dispose(); (pforte.material as ShaderMaterial).dispose(); },
+    entsorgen() { raum.entsorgen(); glas.entsorgen(); erde.entsorgen(); kammern.entsorgen(); bewegt.entsorgen(); koenigin.entsorgen(); schar.entsorgen(); stoffe.entsorgen(); licht.bild.dispose(); spur.dispose(); deckel.geometry.dispose(); (deckel.material as MeshBasicMaterial).dispose(); },
   };
 }

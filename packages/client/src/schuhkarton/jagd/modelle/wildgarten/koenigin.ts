@@ -5,7 +5,7 @@
  * Geformt wird mit `Plastik`: Häute über Ringen von Punkten, mit Farbe je Ecke, dazu die aufgeblasene Rückseite als Tusche. Das Gesicht ist gemalt (`maleGesicht`) und liegt
  * auf einem Kopf, der Nase, Lippen und Augenhöhlen wirklich hat. Die Krone leuchtet: Ihr Licht steckt im gebackenen Licht der Stadt, ihr Puls in `uKrone`.
  */
-import { BufferGeometry, CanvasTexture, Color, DoubleSide, Float32BufferAttribute, Group, Matrix4, Mesh, PlaneGeometry, ShaderMaterial, SRGBColorSpace, Vector3, type Material } from 'three';
+import { AdditiveBlending, BufferGeometry, CanvasTexture, Color, DoubleSide, Float32BufferAttribute, Group, Matrix4, Mesh, PlaneGeometry, ShaderMaterial, SRGBColorSpace, Vector3, type Material } from 'three';
 
 import { STATUE, trittHoehe } from './ameisengrund';
 import { LICHT_GLSL, SCHLUSS, type Ameisenuniformen } from './ameisenstoff';
@@ -326,12 +326,12 @@ export function baueKoenigin(u: Ameisenuniformen, stoffe: { flaechen: Material; 
   // Der Schein der Krone: ein Hof, der immer zur Kamera schaut, mit sachten Strahlen.
   const krone = new Vector3(0, 0.27, 0.0).applyMatrix4(kopflage);
   const schein = new Mesh(new PlaneGeometry(2, 2), new ShaderMaterial({
-    uniforms: { ...u, uMitte: { value: krone } }, transparent: true, depthWrite: false, depthTest: true, blending: 2,
+    uniforms: { ...u, uMitte: { value: krone } }, depthWrite: false, blending: AdditiveBlending,
     vertexShader: /* glsl */ `uniform vec3 uMitte; varying vec2 vF; void main() { vF = position.xy; vec4 o = modelViewMatrix * vec4(uMitte, 1.0); o.xy += position.xy * 1.15; o.xyz *= 1.0 - 0.1 / max(1.0, -o.z); gl_Position = projectionMatrix * o; }`,
     fragmentShader: /* glsl */ `uniform float uKrone, uZeit; varying vec2 vF;
       void main() { float r = length(vF), w = atan(vF.y, vF.x), strahl = 0.75 + 0.25 * sin(w * 9.0 + uZeit * 0.35) * sin(w * 5.0 - uZeit * 0.22); float k = pow(max(0.0, 1.0 - r), 2.4) * strahl * 0.32 * (0.35 + 0.65 * uKrone); gl_FragColor = vec4(vec3(1.0, 0.74, 0.3) * k, 1.0); }`,
   }));
-  schein.name = 'kronenschein'; schein.renderOrder = 1;
+  schein.name = 'kronenschein'; schein.renderOrder = 5;
   gruppe.add(...leib, antlitz, schein);
 
   // Der Weg der Kletterinnen: im Bogen den Mantel hinauf, hinten über das Haar, zweimal um den Reif, und zurück.

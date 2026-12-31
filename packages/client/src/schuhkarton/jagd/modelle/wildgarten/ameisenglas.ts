@@ -2,7 +2,7 @@
 import { BufferGeometry, CatmullRomCurve3, CylinderGeometry, DoubleSide, Float32BufferAttribute, Mesh, ShaderMaterial, SphereGeometry, TubeGeometry, Vector3, type Group } from 'three';
 
 import { AUFZUG, boden, ROEHREN } from './ameisengrund';
-import { SCHLUSS, type Ameisenuniformen } from './ameisenstoff';
+import { MISCHT, SCHLUSS, type Ameisenuniformen } from './ameisenstoff';
 
 const ROHR = 0, TROPFEN = 1, KESSEL = 2;
 export interface Glas { /** `tropfen`: 0 unten bis 1 oben. */ stelle(tropfen: number): void; netz: Mesh; entsorgen(): void }
@@ -14,7 +14,7 @@ export function baueGlas(eltern: Group, u: Ameisenuniformen, fein: boolean): Gla
   for (const [g, a] of teile) { const ab = art.length, p = g.getAttribute('position'), n = g.getAttribute('normal'), f = g.getAttribute('uv'); for (let i = 0; i < p.count; i++) { ort.push(p.getX(i), p.getY(i), p.getZ(i)); norm.push(n.getX(i), n.getY(i), n.getZ(i)); feld.push(f.getX(i), f.getY(i)); art.push(a); } for (const i of g.index!.array) index.push(ab + i); g.dispose(); }
   const g = new BufferGeometry(); for (const [n, w, l] of [['position', ort, 3], ['normal', norm, 3], ['uv', feld, 2], ['aArt', art, 1]] as const) g.setAttribute(n, new Float32BufferAttribute(w, l)); g.setIndex(index);
   const hoehe = { value: 0 }, stoff = new ShaderMaterial({
-    uniforms: { ...u, uTropfen: hoehe }, transparent: true, depthWrite: false, side: DoubleSide,
+    uniforms: { ...u, uTropfen: hoehe }, ...MISCHT, depthWrite: false, side: DoubleSide,
     vertexShader: /* glsl */ `attribute float aArt; uniform float uTropfen, uZeit; varying vec3 vOrt, vNorm; varying vec2 vF; varying float vArt;
       void main() {
         vec3 p = position; vNorm = normal; vF = uv; vArt = aArt;
@@ -33,6 +33,6 @@ export function baueGlas(eltern: Group, u: Ameisenuniformen, fein: boolean): Gla
         gl_FragColor = vec4(farbe, min(0.92, deckt));${SCHLUSS}
       }`,
   });
-  const netz = new Mesh(g, stoff); netz.name = 'ameisenglas'; netz.frustumCulled = false; netz.renderOrder = 2; netz.raycast = () => {}; eltern.add(netz);
+  const netz = new Mesh(g, stoff); netz.name = 'ameisenglas'; netz.frustumCulled = false; netz.renderOrder = 4; netz.raycast = () => {}; eltern.add(netz);
   return { netz, stelle(t) { hoehe.value = AUFZUG.unten + 0.14 + (AUFZUG.oben - AUFZUG.unten) * t; }, entsorgen() { g.dispose(); stoff.dispose(); } };
 }

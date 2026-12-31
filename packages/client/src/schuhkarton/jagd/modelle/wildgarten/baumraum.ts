@@ -86,6 +86,7 @@ export function baueBaumraum(eltern: Group, u: Ameisenuniformen, stoffe: Ameisen
   for (let i = 0; i < 12; i++) { const [a, b] = [bogen[i]!, bogen[i + 1]!].map(([x, y]) => { const w = Math.asin(x / H), r = wand(w, y) - 0.012; return [Math.sin(w) * r, y, Math.cos(w) * r] as const; }); k.linie(a!, b!, 2.2); }
   for (let i = 0; i < rund; i++) { const [a, b] = [i, i + 1].map((j) => { const w = (j / rund) * 2 * Math.PI, r = harzrand(w) + 0.045; return [Math.sin(w) * r, 0.03, Math.cos(w) * r] as const; }); k.linie(a!, b!, 1.6, '#5a2e22'); }
   const schmuck: Fertig = k.fertig(eltern, guete, fein ? 0 : 0.85, stoffe.satz);
+  schmuck.netze[2]!.renderOrder = 2;
 
   // ------------------------------------------------------------ Das Harz
   const stoesse = Array.from({ length: 3 }, () => new Vector4(0, 0, -99, 0)); let naechster = 0;
@@ -112,7 +113,7 @@ export function baueBaumraum(eltern: Group, u: Ameisenuniformen, stoffe: Ameisen
         gl_FragColor = vec4(farbe, min(0.95, deckt));${SCHLUSS}
       }`,
   });
-  const scheibe = new Mesh(new CircleGeometry(HARZBODEN.r + 0.08, 48).rotateX(-R), harz); scheibe.position.y = -0.006; scheibe.updateMatrix(); scheibe.geometry.translate(0, 0, 0); scheibe.name = 'harzboden'; scheibe.frustumCulled = false; scheibe.renderOrder = -4; scheibe.raycast = () => {};
+  const scheibe = new Mesh(new CircleGeometry(HARZBODEN.r + 0.08, 48).rotateX(-R), harz); /* Über dem Deckel, sonst verdeckte er es. */ scheibe.position.y = 0.008; scheibe.name = 'harzboden'; scheibe.frustumCulled = false; scheibe.renderOrder = -4; scheibe.raycast = () => {};
   holz.renderOrder = 0; holz.frustumCulled = false; holz.raycast = () => {};
   eltern.add(holz, scheibe);
   return {
