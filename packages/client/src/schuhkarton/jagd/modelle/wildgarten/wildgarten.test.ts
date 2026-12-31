@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { BADECKE, BAUMPILZE, BLUMENKASTEN, EICHHORNAST, FENSTERWEG, flussBei, FLUSSSTEINE, FLUSSSTAMM, imWildgarten, RIESENBAUM, SPALIER, STEG, WILDGARTEN, WILDGRUEN, WILDHECKE, WILDKAESTEN } from '@brauweg/schuhkarton-kern/jagd/wildgarten';
 
+import { wuerfel } from '../../../modelle/stil-haus';
 import { bildhoehe, bodenhoehe } from '../../ebene';
 import { baueHaus, type Hausmodell } from '../haus';
 import { flusstiefe, GRUND, SPIEGEL, TRITTHOCH, uferabstand } from './fluss';
@@ -41,6 +42,8 @@ function ecken(h: Hausmodell, name: RegExp): Map<string, Vector3[]> {
   });
   return aus;
 }
+
+import { baueStreu, VOR_DEM_LOCH } from './streu';
 
 describe('Der Wildgarten', () => {
   it.each([['hoch', 160_000, 140_000], ['niedrig', 91_000, 80_000]] as const)('kostet bei Güte %s im Ganzen weniger als %i Dreiecke, von keinem Platz aus mehr als %i, und höchstens 14 Zeichenaufrufe', (guete, ganz, blick) => {
@@ -82,6 +85,9 @@ describe('Der Wildgarten', () => {
     for (let y = 0; y < 1; y += 0.02) { const b = bildhoehe({ x: -7.7, y, z: 78 }); expect(b).toBeGreaterThan(vor); if (vor > -9) expect(b - vor).toBeLessThan(0.06); vor = b; }
   });
 
+  it('vor dem Baumloch liegt nichts, wie auch immer gewürfelt wird', () => {
+    for (let i = 0; i < 12; i++) { const { steine, pilze } = baueStreu(wuerfel(i), true); expect([...steine, ...pilze].filter((s) => Math.hypot(s.x - VOR_DEM_LOCH.x, s.z - VOR_DEM_LOCH.z) < 1.2), `${i}`).toEqual([]); }
+  });
   it('worauf man steht, liegt im Bild auf derselben Höhe wie im Kern: Pilze, Ast, Steine, Stamm und Blumenkasten', () => {
     const h = haus('hoch'), fest = ecken(h, /^wild-fest$/).get('wild-fest')!, wand = ecken(h, /^wild-wand$/).get('wild-wand')!;
     const oben = (l: readonly Vector3[], x: number, z: number, r: number, bis: number): number => Math.max(-9, ...l.filter((e) => Math.hypot(e.x - x, e.z - z) < r && e.y < bis).map((e) => e.y));

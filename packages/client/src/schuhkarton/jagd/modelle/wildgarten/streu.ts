@@ -1,5 +1,5 @@
 /** Wohin im Wildgarten gestreut wird, was dort von selbst wächst: nie auf Wege, ins Wasser, vor eine Kiste oder dorthin, wo jemand etwas zu tun hat. */
-import { BADECKE, DAMM, FLUSSSTAMM, FLUSSSTEINE, imWildgarten, KIPPFENSTER, MAEHER, RIESENBAUM, SCHNEISE, STEG, WILDABLAGEN, WILDFLUCHTEN, WILDGARTEN, WILDGRUEN, WILDKAESTEN } from '@brauweg/schuhkarton-kern/jagd/wildgarten';
+import { BADECKE, BAUMLOCH, DAMM, FLUSSSTAMM, FLUSSSTEINE, imWildgarten, KIPPFENSTER, MAEHER, RIESENBAUM, SCHNEISE, STEG, WILDABLAGEN, WILDFLUCHTEN, WILDGARTEN, WILDGRUEN, WILDKAESTEN } from '@brauweg/schuhkarton-kern/jagd/wildgarten';
 
 import type { Zufall } from '../formen';
 import { randabstand } from './feld';
@@ -8,9 +8,11 @@ import { GRUND, pfadabstand, uferabstand } from './fluss';
 export interface Ort { x: number; z: number }
 export interface Streu { steine: (Ort & { y: number; g: number })[]; pilze: (Ort & { g: number; farbe: string; w: number })[] }
 
+/** Vor dem Baumloch: Ein Stein dort verdeckte den Eingang, und man liefe durch ihn hindurch. */
+export const VOR_DEM_LOCH = { x: RIESENBAUM.x + Math.cos(BAUMLOCH.w) * (RIESENBAUM.r + 1.9), z: RIESENBAUM.z + Math.sin(BAUMLOCH.w) * (RIESENBAUM.r + 1.9) } as const;
 const RUNDUM: readonly (readonly [number, number, number])[] = [
   ...[...WILDKAESTEN, ...WILDABLAGEN].map((k) => [k.x, k.z, 1.7] as const), ...FLUSSSTEINE.map((s) => [s.x, s.z, 0.85] as const), ...Object.values(WILDFLUCHTEN).map((f) => [f.davor.x, f.davor.z, 1.2] as const),
-  [RIESENBAUM.x, RIESENBAUM.z, RIESENBAUM.r + 0.5], [MAEHER.x, MAEHER.z, 2.7], [SCHNEISE.x, SCHNEISE.z - 2, 2.2], [STEG.x, STEG.z, 1.4], [DAMM.kurbel.x, DAMM.kurbel.z, 1], [DAMM.x, DAMM.z, 2.4], [KIPPFENSTER.x, BADECKE.z + 0.6, 1.7],
+  [RIESENBAUM.x, RIESENBAUM.z, RIESENBAUM.r + 0.5], [VOR_DEM_LOCH.x, VOR_DEM_LOCH.z, 1.7], [MAEHER.x, MAEHER.z, 2.7], [SCHNEISE.x, SCHNEISE.z - 2, 2.2], [STEG.x, STEG.z, 1.4], [DAMM.kurbel.x, DAMM.kurbel.z, 1], [DAMM.x, DAMM.z, 2.4], [KIPPFENSTER.x, BADECKE.z + 0.6, 1.7],
   ...[0, 0.5, 1].map((t) => [FLUSSSTAMM.a.x + (FLUSSSTAMM.b.x - FLUSSSTAMM.a.x) * t, FLUSSSTAMM.a.z + (FLUSSSTAMM.b.z - FLUSSSTAMM.a.z) * t, 1.1] as const),
 ];
 /** Ist hier auf `r` Metern nichts, was stört? `imGruen`: Auch in den Verstecken darf es stehen. */
