@@ -10,7 +10,7 @@
  *   baum.ts, hecke.ts, hauswand.ts, uferzeug.ts     Gebasteltes
  *   leben.ts        Enten, Fische, Vögel, Frosch und Schnecke      luft.ts   Falter, Glühwürmchen, fallende Blätter, Samen, Lichtstrahlen
  */
-import { Group, Matrix4, type Bone } from 'three';
+import { Group, type Bone } from 'three';
 
 import type { Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { WILDGARTEN } from '@brauweg/schuhkarton-kern/jagd/wildgarten';
@@ -41,8 +41,6 @@ export interface Wildgartenmodell {
   fuesse(fuesse: readonly Wildfuss[], dt: number): void;
   /** Wie weit der Damm offen ist, 0 bis 1. */
   damm(offen: number): void;
-  /** Ist die Schneise in die Hecke gebrannt, 0 zu bis 1 offen? Das Loch selbst baut, wer den Mäher baut. */
-  schneise(offen: number): void;
   /** Ist im hohlen Baum der Harzboden da? Dann fehlt dort die Wiese, sonst sähe man nicht hinunter. */
   harzloch(offen: boolean): void;
   /** Hat eben eine Ente geschnattert? Dann ihr Ort, einmal; für den Ton. */
@@ -60,17 +58,17 @@ export function baueWildgarten(guete: Guete, satz: Stoffsatz, sanft: boolean): W
   const fein = guete === 'hoch', gruppe = new Group(), z = wuerfel(2027), k = new Bastler(), laub = new Laubnetz(), feld = baueFeld(), u = gartenuniformen(feld, sanft);
   // `wildgarten` heißt schon das Abteil im Haus: Dort hängt, was die Runde hinstellt, Kästchen und Ausgänge.
   gruppe.name = 'wildwelt';
-  const je = (was: string): Bone => k.gelenk(`wild-${was}`), fest = je('fest'), hecke = je('hecke'), schneise = je('schneise'), wand = je('wand'), stamm = je('stamm'), krone = je('krone'), schnitt = je('schnitt');
-  baueHecke(k, hecke, schneise, laub, z, fein);
+  const je = (was: string): Bone => k.gelenk(`wild-${was}`), fest = je('fest'), hecke = je('hecke'), wand = je('wand'), stamm = je('stamm'), krone = je('krone'), schnitt = je('schnitt');
+  baueHecke(k, hecke, laub, z, fein);
   baueBaum(k, { fest, oben: stamm, krone, schnitt }, laub, z, fein);
   baueHauswand(k, wand, fest, laub, z, fein);
   const streu = baueStreu(z, fein);
   k.an(fest, () => { baueUferzeug(k, laub, streu, z, fein); bepflanze(k, laub, z, fein); });
 
   const leben = new Gartenleben(k, z, fein, sanft), luft = baueLuft(u, guete);
-  const boden = baueBoden(u, guete), wasser = baueWasser(u, guete), blaetter = laub.fertig(u, guete), wechsel = new Blickwechsel(), ortsfest = [fest, hecke, schneise, wand, stamm, krone, schnitt];
+  const boden = baueBoden(u, guete), wasser = baueWasser(u, guete), blaetter = laub.fertig(u, guete), wechsel = new Blickwechsel(), ortsfest = [fest, hecke, wand, stamm, krone, schnitt];
   let hier: readonly Wildfuss[] = [];
-  let da = true, tiefer = 0, offen = 0, brennt = 0, damm = 0, neu = true;
+  let da = true, tiefer = 0, offen = 0, damm = 0;
   const teil = new Sichtgruppe((kamera) => {
     if (!wechsel.neu(kamera)) return da;
     da = wechsel.wildgarten();
@@ -82,15 +80,14 @@ export function baueWildgarten(guete: Guete, satz: Stoffsatz, sanft: boolean): W
   teil.inhalt.add(boden.netz, blaetter.gruppe, wasser.netz, luft.netz);
 
   const stelle = (): void => {
-    const auf = 1 - tiefer * tiefer * (3 - 2 * tiefer), m = new Matrix4();
+    const auf = 1 - tiefer * tiefer * (3 - 2 * tiefer);
     hecke.matrix.makeScale(1, 1 + (HECKE_TIEF - 1) * (1 - auf), 1);
-    schneise.matrix.copy(hecke.matrix).multiply(m.makeScale(1, Math.max(0.02, 1 - brennt), 1));
     wand.matrix.makeScale(1, auf, 1).setPosition(0, SCHNITT * (1 - auf), 0);
     // Stamm und Krone klappen weg; der Stumpf bleibt stehen.
     stamm.matrix.makeScale(1, Math.max(0.001, auf), 1).setPosition(0, 2 * (1 - auf), 0);
     krone.matrix.makeTranslation(0, 0, 0);
     // Hecke, Krone und Wand werfen keinen Schatten: Darunter läge der halbe Garten im Dunkeln.
-    netz.verstecke([...(tiefer >= 1 ? [wand, stamm] : []), ...(tiefer > 0.35 ? [krone, ...leben.hoch] : []), ...(tiefer <= 0 ? [schnitt] : []), ...(brennt >= 1 ? [schneise] : [])], [hecke, schneise, krone, wand, schnitt]);
+    netz.verstecke([...(tiefer >= 1 ? [wand, stamm] : []), ...(tiefer > 0.35 ? [krone, ...leben.hoch] : []), ...(tiefer <= 0 ? [schnitt] : [])], [hecke, krone, wand, schnitt]);
     u.uTief.value = 1 - auf;
   };
   stelle();
@@ -106,7 +103,6 @@ export function baueWildgarten(guete: Guete, satz: Stoffsatz, sanft: boolean): W
       });
     },
     damm(o) { offen = klemme(o); },
-    schneise(o) { if (o !== brennt) { brennt = klemme(o); neu = true; } },
     harzloch(offen) { u.uHarz.value = offen ? 1 : 0; },
     schnattert() { const o = leben.schnattert; leben.schnattert = null; return o; },
     aktualisieren(dt, tief) {
@@ -114,7 +110,7 @@ export function baueWildgarten(guete: Guete, satz: Stoffsatz, sanft: boolean): W
       if (damm !== offen) { damm = klemme(damm + (Math.sign(offen - damm) * dt) / DAMMZEIT, Math.min(damm, offen), Math.max(damm, offen)); u.uDamm.value = damm; }
       // Gerechnet wird nur, solange jemand hinschaut.
       if (da) leben.schritt(Math.min(dt, 0.1), hier, damm);
-      if (tief !== tiefer || neu) { tiefer = tief; neu = false; stelle(); }
+      if (tief !== tiefer) { tiefer = tief; stelle(); }
     },
     entsorgen() { netz.entsorgen(); boden.entsorgen(); wasser.entsorgen(); blaetter.entsorgen(); luft.entsorgen(); feld.dispose(); },
   };

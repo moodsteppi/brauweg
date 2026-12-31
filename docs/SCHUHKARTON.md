@@ -407,7 +407,7 @@ Ein Zimmer unter freiem Himmel, x −15 bis 34 und z 47,4 bis 86, im Westen und 
   - **Das Kippfenster** (`modelle/kippfenster.ts`) schwingt nach, wenn jemand hindurchgeklettert ist. Ablagen und Handtuch folgen `FENSTERWEG`.
   - **Leben**: Entenfamilie, Fische, Vögel, Frosch und Schnecke (`leben.ts`), dazu Falter, Libellen, Leuchtkäfer und fallendes Laub (`luft.ts`). Die Enten schnattern, wenn ihnen ein Mensch nahe kommt; das Alien hört davon nichts, sonst verriete ihm der Klang, wo jemand ist.
   - **Kamera und Karte**: `wildkamera.ts` hält die Kamera in der Hecke und zeigt den hohlen Baum von innen, `oberflaeche/Wildplan.tsx` zeichnet den Garten auf der Karte.
-  - **Griffe von außen**: `damm(0..1)` senkt das Wasser und lässt es schießen (hängt in `szene.ts` an `sicht.damm`), `schneise(0..1)` öffnet die Hecke für den Mäher, `harzloch(true)` nimmt den Boden über der Harzhöhle weg. Die letzten beiden ruft noch niemand auf.
+  - **Griffe von außen** (`haus.wildwelt`): `damm(0..1)` senkt das Wasser und lässt es schießen (hängt in `szene.ts` an `sicht.damm`), `harzloch(true)` nimmt den Boden über der Harzhöhle weg. In der Hecke bleibt an `SCHNEISE` eine Lücke, und der Steg fehlt: Beides stellen die Fluchtwege hinein.
 
 ### Die Rohre
 

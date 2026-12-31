@@ -1,5 +1,5 @@
-/** Was am Fluss liegt und steht: Trittsteine, Findlinge, der umgestürzte Stamm, der Steg, dazu Pilze und Stümpfe im Gras. Worauf man steht, liegt genau, wo der Kern es hat. */
-import { FLUSSSTAMM, FLUSSSTEINE, STEG } from '@brauweg/schuhkarton-kern/jagd/wildgarten';
+/** Was am Fluss liegt und steht: Trittsteine, Findlinge, der umgestürzte Stamm, dazu Pilze und Stümpfe im Gras. Worauf man steht, liegt genau, wo der Kern es hat. */
+import { FLUSSSTAMM, FLUSSSTEINE } from '@brauweg/schuhkarton-kern/jagd/wildgarten';
 
 import { amBoden, FARBE, FLECK, lage, type Anstrich, type Bastler, type P2 } from '../../../modelle/stil-haus';
 import { kreis, type Zufall } from '../formen';
@@ -39,7 +39,6 @@ export function pilz(k: Bastler, x: number, zz: number, g: number, farbe: string
 export function baueUferzeug(k: Bastler, laub: Laubnetz, streu: Streu, z: Zufall, fein: boolean): void {
   FLUSSSTEINE.forEach((s, i) => trittstein(k, s.x, s.z, i * 1.7, z, fein, STEIN[i % 3]!));
   stamm(k, laub, z, fein);
-  steg(k, z);
   for (const s of streu.steine) findling(k, s.x, s.y, s.z, s.g, z, fein);
   for (const s of streu.pilze) { k.bei(amBoden(s.x, 0.015, s.z), () => k.fleck(FLECK.rund, 0.5 * s.g, 0.5 * s.g, FARBE.loch, 0.3, 0.3)); pilz(k, s.x, s.z, s.g, s.farbe, fein, s.w); }
 }
@@ -59,15 +58,4 @@ function stamm(k: Bastler, laub: Laubnetz, z: Zufall, fein: boolean): void {
   });
   const rx = dx / l, rz = dz / l;
   for (let i = 0; i < (fein ? 26 : 14); i++) { const s = 0.4 + z() * (l - 0.8), seite = z() < 0.5 ? -1 : 1, x = a.x + rx * s - rz * seite * r * 0.8, zz = a.z + rz * s + rx * seite * r * 0.8; laub.halm([x, mitte + 0.25, zz], z() * 6.28, { hoch: 0.25 + z() * 0.25, breit: 0.09, aus: 0.3, farbe: i % 2 ? '#8dbb63' : '#6fa556', form: i % 3 ? FORM.wedel : FORM.blatt, teile: 2 }); }
-}
-/** Der Steg: Bretter auf vier Pfählen, einer davon ragt hoch, daran macht man fest. */
-function steg(k: Bastler, z: Zufall): void {
-  const { x, z: zz, b, t, y } = STEG, brett: Anstrich = { farbe: '#d3a468', muster: 'dielen', linie: 1.4 }, n = 5;
-  k.bei(amBoden(x, 0.015, zz), () => k.fleck(FLECK.kasten, b / 2 + 0.35, t / 2 + 0.35, FARBE.loch, 0.4, 0.4));
-  k.bei(lage(x, 0, zz), () => k.stueck(() => {
-    for (let i = 0; i < n; i++) k.bei(lage(-b / 2 + ((i + 0.5) * b) / n, y - 0.09, (z() - 0.5) * 0.08, (z() - 0.5) * 0.03), () => k.quader(b / n - 0.04, 0.09, t + 0.12, { ...brett, farbe: i % 2 ? '#d3a468' : '#c99859', quer: true }));
-    for (const s of [-1, 1]) k.bei(lage(0, y - 0.24, s * t * 0.32), () => k.quader(b + 0.1, 0.13, 0.14, RINDE));
-    for (const [px, pz, h] of [[-1, -1, 0.95], [-1, 1, 0.5], [1, -1, 0.4], [1, 1, 0.4]] as const) k.bei(lage(px * (b / 2 - 0.02), GRUND, pz * (t / 2 + 0.03)), () => k.drehkoerper([[0.13, 0], [0.12, h - GRUND], [0.05, h - GRUND + 0.08], [0, h - GRUND + 0.08]], 7, RINDE));
-    k.bei(lage(-b / 2 + 0.02, 0.72, -t / 2 - 0.03), () => { for (const h of [0, 0.06, 0.12]) k.bei(lage(0, h, 0), () => k.drehkoerper([[0.13, -0.03], [0.17, 0], [0.13, 0.03]], 8, { farbe: '#f0e2bd', linie: 0.9 })); });
-  }));
 }
