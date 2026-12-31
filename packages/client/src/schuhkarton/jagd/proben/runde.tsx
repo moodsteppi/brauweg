@@ -256,7 +256,7 @@ const LAGEN: Record<string, () => (() => void) | void> = {
   kurbeln: () => { const d = gang('papierboot'), s = welt.durchgaenge[d.nr]!; istDa(34, 8); alleDa(); oeffne(d.nr, s.riegel - 1); s.drin = true; setze(0, d.a.x, 0, d.a.z, 0); return tutImmer(); },
   // Durch einen Ausgang hinaus, immer wieder.
   hinaus: () => { const d = gang((wahl.get('art') ?? 'mauerloch') as AusgangArt); istDa(34, d.a.z < 24 ? 40 : 8); alleDa(); welt.durchgaenge[d.nr]!.zustand = 'offen'; setze(0, d.a.x, d.a.y, d.a.z, 0); return gehtHindurch(d.nr); },
-  // Alle neun Werkzeuge nebeneinander auf dem Boden, so nah, dass man sie sieht und nicht aufhebt.
+  // Alle Werkzeuge nebeneinander auf dem Boden, so nah, dass man sie sieht und nicht aufhebt.
   werkzeuge: () => {
     istDa(54, 34); setze(0, 40.6, 0, 42, Math.PI); welt.werkzeuge.length = 0;
     for (const [i, art] of Object.values(WERKZEUG_FUER).entries()) welt.werkzeuge.push({ art, farbe: (i === 7 ? 3 : i % 3) as Ausgangfarbe, x: 36.4 + (i % 4) * 2.6, y: 0, z: 38.6 - 2.2 * Math.floor(i / 4), gesehen: true, da: false });
