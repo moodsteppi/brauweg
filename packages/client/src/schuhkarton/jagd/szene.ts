@@ -254,7 +254,7 @@ export class Szene {
   private readonly flug: Anflug;
   private readonly film: Sabotagefilm;
   private readonly nahblick: Nahblick;
-  private readonly kurbelblick = new Kurbelblick(matchMedia('(prefers-reduced-motion: reduce)').matches);
+  private readonly kurbelblick = new Kurbelblick(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
   private readonly renderer: WebGLRenderer;
   private readonly szene = new Scene();
   private readonly kamera = new PerspectiveCamera(50, 1, 0.12, 460);
