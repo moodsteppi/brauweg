@@ -195,7 +195,7 @@ export interface Koenigin {
   entsorgen(): void;
 }
 export function baueKoenigin(u: Ameisenuniformen, stoffe: { flaechen: Material; linien: Material }, fein: boolean): Koenigin {
-  const k = new Plastik(), viel = fein ? 1 : 0.7, e = (n: number): number => Math.max(5, Math.round(n * viel)), t1 = new Color();
+  const k = new Plastik(), viel = fein ? 1 : 0.58, e = (n: number): number => Math.max(5, Math.round(n * viel)), t1 = new Color();
   const LEDER = '#5c2f42', LEDER_HELL = '#8e4a58', GOLD = '#ffc54a', GOLD_TIEF = '#d8902a', WOLLE = '#fff0d2', WOLLE_TIEF = '#e3c79c', HAUT = '#f0bf9c', HAAR = '#35202a', HAAR_HELL = '#5c3138', KUPFER = '#d8642c';
 
   // Der Sockel: drei runde Stufen aus hellem Harzstein mit goldenen Bändern.
@@ -258,13 +258,14 @@ export function baueKoenigin(u: Ameisenuniformen, stoffe: { flaechen: Material; 
   const kopflage = new Matrix4().makeRotationX(KIPPT).setPosition(...KOPF), haarfarbe = (t: number, streif: number): Color => t1.set(HAAR).lerp(hex(HAAR_HELL), 0.6 * streif).lerp(hex(KUPFER), sanft(0.42, 0.98, t) * (0.72 + 0.28 * streif));
   k.bei(kopflage, () => {
     // Die Kappe aus Haar: Wo das Gesicht ist, taucht sie unter die Haut. Der Scheitel sitzt etwas neben der Mitte, von dort fallen die Strähnen.
-    const reihen = fein ? 24 : 16, je = e(44);
+    const reihen = fein ? 26 : 18, je = e(60);
     k.haut(Array.from({ length: reihen + 1 }, (_, i) => { const h = misch(-0.62, 1, i / reihen); return Array.from({ length: je }, (__, j) => { const w = (j / je) * 2 * Math.PI, q = Math.abs(w > Math.PI ? w - 2 * Math.PI : w), da = sanft(-0.04, 0.16, q - gesichtsrand(h)), str = 0.012 * Math.cos(w * 15 + h * 3); return haupt(h, w, misch(-0.09, 0.115 + str, da)); }); }), (i, j) => haarfarbe(0, 0.5 + 0.5 * Math.cos((j / je) * 2 * Math.PI * 15 + (i / reihen) * 5)), { strich: 1.2 });
   });
   const lage = (p: P3): P3 => { const v = new Vector3(...p).applyMatrix4(kopflage); return [v.x, v.y, v.z]; };
   // Langes, glattes Haar über beide Schultern bis zur Brust, je Seite vier Strähnen; hinten eine breite Bahn.
-  const straehne = (p: readonly P3[], breit: number, dick: number, quer: P3, nr: number): void => k.strang(p, fein ? 20 : 12, e(16), (t) => { const g = (0.55 + 0.45 * sanft(0, 0.2, t)) * (1 - 0.86 * sanft(0.72, 1, t)); return [breit * g, dick * g]; }, quer, (i, j) => haarfarbe(i / (fein ? 21 : 13), 0.5 + 0.5 * Math.cos(j * 2.4 + nr)), { strich: 1.1 }, (_, w) => 1 + 0.07 * Math.cos(w * 6 + nr));
+  const straehne = (p: readonly P3[], breit: number, dick: number, quer: P3, nr: number, kupfer = 1): void => k.strang(p, fein ? 20 : 12, e(16), (t) => { const g = (0.55 + 0.45 * sanft(0, 0.2, t)) * (1 - 0.86 * sanft(0.72, 1, t)); return [breit * g, dick * g]; }, quer, (i, j) => haarfarbe((i / (fein ? 21 : 13)) * kupfer, 0.5 + 0.5 * Math.cos(j * 2.4 + nr)), { strich: 1.1 }, (_, w) => 1 + 0.07 * Math.cos(w * 6 + nr));
   for (const s of [-1, 1]) {
+    straehne([lage([s * 0.02, 0.166, 0.125]), lage([s * 0.088, 0.118, 0.142]), lage([s * 0.137, 0.04, 0.112]), lage([s * 0.149, -0.06, 0.09]), lage([s * 0.15, -0.17, 0.075]), [s * 0.162, 1.6, 0.13], [s * 0.15, 1.48, 0.2]], 0.034, 0.022, [s, 0, -0.6], 0.4, 0.42);
     straehne([lage([s * 0.085, 0.15, 0.075]), lage([s * 0.158, 0.04, 0.062]), lage([s * 0.165, -0.12, 0.05]), [s * 0.185, 1.62, 0.115], [s * 0.165, 1.49, 0.185], [s * 0.135, 1.36, 0.205], [s * 0.115, 1.22, 0.2], [s * 0.13, 1.13, 0.2]], 0.052, 0.034, [s, 0, 0.35], 1);
     straehne([lage([s * 0.13, 0.13, 0.02]), lage([s * 0.185, 0, 0.015]), lage([s * 0.19, -0.14, 0.0]), [s * 0.23, 1.61, 0.075], [s * 0.225, 1.48, 0.145], [s * 0.2, 1.34, 0.175], [s * 0.185, 1.2, 0.17], [s * 0.21, 1.1, 0.18]], 0.055, 0.036, [s, 0, 0.5], 2.4);
     straehne([lage([s * 0.12, 0.1, -0.06]), lage([s * 0.185, -0.05, -0.05]), [s * 0.215, 1.7, -0.02], [s * 0.262, 1.58, 0.02], [s * 0.272, 1.45, 0.075], [s * 0.255, 1.3, 0.1], [s * 0.265, 1.2, 0.1]], 0.055, 0.04, [s * 0.4, 0, 1], 3.7);
@@ -323,12 +324,12 @@ export function baueKoenigin(u: Ameisenuniformen, stoffe: { flaechen: Material; 
   antlitz.name = 'antlitz';
 
   // Der Schein der Krone: ein Hof, der immer zur Kamera schaut, mit sachten Strahlen.
-  const krone = new Vector3(0, 0.2, 0.02).applyMatrix4(kopflage);
+  const krone = new Vector3(0, 0.27, 0.0).applyMatrix4(kopflage);
   const schein = new Mesh(new PlaneGeometry(2, 2), new ShaderMaterial({
     uniforms: { ...u, uMitte: { value: krone } }, transparent: true, depthWrite: false, depthTest: true, blending: 2,
-    vertexShader: /* glsl */ `uniform vec3 uMitte; varying vec2 vF; void main() { vF = position.xy; vec4 o = modelViewMatrix * vec4(uMitte, 1.0); o.xy += position.xy * 1.15; o.xyz *= 1.0 - 0.5 / max(1.0, -o.z); gl_Position = projectionMatrix * o; }`,
+    vertexShader: /* glsl */ `uniform vec3 uMitte; varying vec2 vF; void main() { vF = position.xy; vec4 o = modelViewMatrix * vec4(uMitte, 1.0); o.xy += position.xy * 1.15; o.xyz *= 1.0 - 0.1 / max(1.0, -o.z); gl_Position = projectionMatrix * o; }`,
     fragmentShader: /* glsl */ `uniform float uKrone, uZeit; varying vec2 vF;
-      void main() { float r = length(vF), w = atan(vF.y, vF.x), strahl = 0.75 + 0.25 * sin(w * 9.0 + uZeit * 0.35) * sin(w * 5.0 - uZeit * 0.22); float k = pow(max(0.0, 1.0 - r), 2.4) * strahl * 0.34 * uKrone; gl_FragColor = vec4(vec3(1.0, 0.74, 0.3) * k, 1.0); }`,
+      void main() { float r = length(vF), w = atan(vF.y, vF.x), strahl = 0.75 + 0.25 * sin(w * 9.0 + uZeit * 0.35) * sin(w * 5.0 - uZeit * 0.22); float k = pow(max(0.0, 1.0 - r), 2.4) * strahl * 0.32 * (0.35 + 0.65 * uKrone); gl_FragColor = vec4(vec3(1.0, 0.74, 0.3) * k, 1.0); }`,
   }));
   schein.name = 'kronenschein'; schein.renderOrder = 1;
   gruppe.add(...leib, antlitz, schein);
@@ -338,8 +339,8 @@ export function baueKoenigin(u: Ameisenuniformen, stoffe: { flaechen: Material; 
   const stelle = (t: number, nr: number, p: Vector3): void => {
     const hoch = t < 0.3 ? t / 0.3 : t > 0.7 ? (1 - t) / 0.3 : 1, seite = nr % 2 ? 1 : -1;
     if (hoch < 0.72) { const f = hoch / 0.72, y = misch(0.0, 1.5, f), w = seite * (0.9 + (nr % 5) * 0.12 + 1.75 * f), [x, h, z] = mantel(y, w); p.set(x * 1.015, h, z * 1.015); }
-    else if (hoch < 1) { const f = (hoch - 0.72) / 0.28, a = mantel(1.5, seite * (2.65 + (nr % 5) * 0.12)), b = haupt(0.6, seite * 2.6, 0.23), q = lage(b); p.set(misch(a[0], q[0], f) * (1 + 0.5 * Math.sin(f * Math.PI)), misch(a[1], q[1], f), misch(a[2], q[2], f) - 0.16 * Math.sin(f * Math.PI)); }
-    else { const w = seite * (2.6 + ((t - 0.3) / 0.4) * 4 * Math.PI); p.set(...lage(haupt(0.6 + 0.05 * Math.cos(w), w, 0.23))); }
+    else if (hoch < 1) { const f = (hoch - 0.72) / 0.28, a = mantel(1.5, seite * (2.65 + (nr % 5) * 0.12)), b = haupt(0.74, seite * 2.6, 0.17), q = lage(b); p.set(misch(a[0], q[0], f) * (1 + 0.5 * Math.sin(f * Math.PI)), misch(a[1], q[1], f), misch(a[2], q[2], f) - 0.16 * Math.sin(f * Math.PI)); }
+    else { const w = seite * (2.6 + ((t - 0.3) / 0.4) * 4 * Math.PI); p.set(...lage(haupt(0.74, w, 0.17))); }
   };
   return {
     gruppe,

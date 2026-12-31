@@ -5,7 +5,7 @@
 import { SKINS } from '@brauweg/schuhkarton-kern/jagd/skins';
 
 import type { Guete } from '../../modelle/schnittstellen';
-import { JAGDMODELLE, type Alien, type Dingmodell, type Flitzermodell, type Hausmodell, type Menschfigur, type Requisiten, type Rohrmodell, type Spurenmodell, type Stadtmodell, type Terrariummodell, type Tunnelmodell, type Waffenmodell, type Wirkungsmodell } from './auswahl';
+import { JAGDMODELLE, type Alien, type Ameisenmodell, type Dingmodell, type Flitzermodell, type Hausmodell, type Menschfigur, type Requisiten, type Rohrmodell, type Spurenmodell, type Stadtmodell, type Terrariummodell, type Tunnelmodell, type Waffenmodell, type Wirkungsmodell } from './auswahl';
 
 export class Jagdvorrat {
   haus!: Hausmodell;
@@ -22,6 +22,8 @@ export class Jagdvorrat {
   requisiten!: Requisiten;
   waffen!: Waffenmodell;
   terrarium!: Terrariummodell;
+  /** Die Ameisen im Riesenbaum und ihre Straße im Garten. */
+  ameisen!: Ameisenmodell;
   /** Je Skin eine Figur, auch die, die diesmal niemand trägt: Gebaut wird, bevor alle ausgesucht haben. */
   readonly menschen = new Map<number, Menschfigur>();
   private readonly offen: (() => { entsorgen: () => void })[];
@@ -43,6 +45,7 @@ export class Jagdvorrat {
       () => (this.requisiten = JAGDMODELLE.requisiten(a)),
       () => (this.waffen = JAGDMODELLE.waffen(a)),
       () => (this.terrarium = JAGDMODELLE.terrarium(a)),
+      () => (this.ameisen = JAGDMODELLE.ameisen(a)),
       ...SKINS.map((farbe) => () => { const m = JAGDMODELLE.mensch({ ...a, farbe }); this.menschen.set(farbe, m); return m; }),
     ];
   }

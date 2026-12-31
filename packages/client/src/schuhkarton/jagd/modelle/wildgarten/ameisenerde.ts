@@ -53,7 +53,7 @@ export function baueErde(eltern: Group, u: Ameisenuniformen, stoffe: { grund: Ma
     if (da !== undefined) return da;
     const y = drin ? (imStrom(x, z) < 0 && grabung(x, z) > -0.02 ? STROM.spiegel - 0.16 : imStrom(x, z) < 0 ? STROM.spiegel - 0.16 : boden(x, z)) : erde(x, z), e = 0.06, hoehe = drin ? boden : erde;
     const nx = -(hoehe(x + e, z) - hoehe(x - e, z)) / (2 * e), nz = -(hoehe(x, z + e) - hoehe(x, z - e)) / (2 * e), l = Math.hypot(nx, 1, nz);
-    const nr = drin ? n.ecke(x, y, z, nx / l, 1 / l, nz / l, bodenfarbe(x, z), x * 2.6, z * 2.6, STIFT, -1) : n.ecke(x, y, z, nx / l, 1 / l, nz / l, farbeErde(x, z, hohl(x, z)), x, z, PAPIER);
+    const nr = drin ? n.ecke(x, y, z, nx / l, 1 / l, nz / l, bodenfarbe(x, z), x * 2.6, z * 2.6, STIFT, -1) : n.ecke(x, y, z, nx / l, 1 / l, nz / l, farbeErde(x, z, hohl(x, z)), x * 2.2, z * 2.2, STIFT);
     m.set(s, nr);
     return nr;
   };
@@ -114,9 +114,10 @@ export function baueErde(eltern: Group, u: Ameisenuniformen, stoffe: { grund: Ma
       varying vec2 vFeld; varying vec3 vOrt;
       float welle(vec2 p) { return sin(p.x * 5.0 + sin(p.y * 3.1 + p.x * 1.7) * 1.4) * 0.5 + sin(p.x * 9.0 - p.y * 6.0) * 0.3; }
       void main() {
-        // Am Ufer zäh, in der Mitte zieht es: Schlieren aus drei Tönen wie mit dem Pinsel, darauf Blasen.
-        float quer = vFeld.y, tempo = 0.34 * (1.0 - 0.6 * quer * quer);
-        vec2 p = vec2(vFeld.x - uZeit * tempo, quer);
+        // Schlieren aus drei Tönen wie mit dem Pinsel, darauf Blasen.
+        float quer = vFeld.y;
+        // Überall dasselbe Tempo: Liefe die Mitte schneller, zöge es die Schlieren mit der Zeit zu Streifen.
+        vec2 p = vec2(vFeld.x + 0.3 * quer * quer - uZeit * 0.26, quer);
         float s = welle(p * vec2(1.0, 1.6)) + 0.5 * welle(p * vec2(2.3, 2.1) + 4.0);
         vec3 farbe = mix(vec3(0.86, 0.3, 0.04), vec3(1.0, 0.56, 0.1), smoothstep(-0.35, -0.2, s));
         farbe = mix(farbe, vec3(1.0, 0.82, 0.34), smoothstep(0.42, 0.54, s));

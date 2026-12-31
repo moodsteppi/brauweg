@@ -18,11 +18,11 @@ export const LEUCHTEN: readonly Leuchte[] = [
   // Reaktor.
   { x: 2.42, z: -0.85, h: 0.45, ton: 'bernstein', kraft: 1.25, weite: 2.4 }, { x: 1.8, z: -0.25, h: 0.4, ton: 'cyan', kraft: 0.3, weite: 0.9, art: 'stiel' },
   // Pilze.
-  { x: 1.72, z: -3.3, h: 0.72, ton: 'violett', kraft: 0.55, weite: 1.7, art: 'wuchs' }, { x: 2.34, z: -3.5, h: 0.72, ton: 'violett', kraft: 0.55, weite: 1.7, art: 'wuchs' }, { x: 2.25, z: -2.65, h: 0.68, ton: 'rosa', kraft: 0.65, weite: 1.5, art: 'wuchs' },
+  { x: 1.72, z: -3.3, h: 0.72, ton: 'violett', kraft: 0.42, weite: 1.7, art: 'wuchs' }, { x: 2.34, z: -3.5, h: 0.72, ton: 'violett', kraft: 0.42, weite: 1.7, art: 'wuchs' }, { x: 2.25, z: -2.65, h: 0.68, ton: 'rosa', kraft: 0.4, weite: 1.5, art: 'wuchs' },
   // Thron.
   { x: -0.51, z: -4.35, h: 0.6, ton: 'gold', kraft: 0.6, weite: 1.6, art: 'stiel' }, { x: 0.51, z: -4.35, h: 0.6, ton: 'gold', kraft: 0.6, weite: 1.6, art: 'stiel' }, { x: 0, z: -4.75, h: 0.9, ton: 'rosa', kraft: 0.6, weite: 1.8 },
   // Brut.
-  { x: -1.72, z: -3.45, h: 0.62, ton: 'waerme', kraft: 1, weite: 1.6, art: 'waerme' }, { x: -2.34, z: -3.35, h: 0.62, ton: 'waerme', kraft: 1, weite: 1.6, art: 'waerme' }, { x: -2.05, z: -2.7, h: 0.62, ton: 'waerme', kraft: 0.8, weite: 1.5, art: 'waerme' },
+  { x: -1.72, z: -3.45, h: 0.62, ton: 'waerme', kraft: 0.62, weite: 1.6, art: 'waerme' }, { x: -2.34, z: -3.35, h: 0.62, ton: 'waerme', kraft: 0.62, weite: 1.6, art: 'waerme' }, { x: -2.05, z: -2.7, h: 0.62, ton: 'waerme', kraft: 0.5, weite: 1.5, art: 'waerme' },
   // Werkstatt.
   { x: -2.71, z: -0.95, h: 0.7, ton: 'blau', kraft: 1.1, weite: 2 }, { x: -1.93, z: -0.35, h: 0.45, ton: 'cyan', kraft: 0.45, weite: 1.2, art: 'stiel' },
   // Müll, Wiese, Tor.

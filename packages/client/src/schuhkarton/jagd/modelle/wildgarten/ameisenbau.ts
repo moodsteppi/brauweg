@@ -40,7 +40,7 @@ function laternen(k: Bastler): void {
         lichtAmBoden(k, 0, 0, 0, farbe, 0);
       } else {
         // Wuchslampe: eine Leiste aus Leuchtröhren an einem Galgen.
-        k.schlauch([[0, 0, 0], [0, l.h, 0]], 0.015, 5, STAHL); k.bei(lage(0, l.h, 0, 0.5), () => { k.quader(0.3, 0.03, 0.12, papp('#e8e0f4')); for (const z of [-0.035, 0.035]) k.bei(lage(0, -0.022, z), () => k.quader(0.26, 0.022, 0.026, glueht(farbe, 1.1))); });
+        k.schlauch([[0, 0, 0], [0, l.h, 0]], 0.015, 5, STAHL); k.bei(lage(0, l.h, 0, 0.5), () => { k.quader(0.3, 0.03, 0.12, papp('#8f78b8')); for (const z of [-0.035, 0.035]) k.bei(lage(0, -0.022, z), () => k.quader(0.26, 0.022, 0.026, glueht(farbe, 1.1))); });
         for (const d of [0.5, 0.5 + R]) k.bei(lage(0, l.h * 0.5, 0, d), () => k.fleck(FLECK.schein, 0.26, l.h * 0.62, farbe, 0.34, 0));
       }
     });
@@ -72,7 +72,7 @@ function reaktor(k: Bastler, z: () => number): void {
 }
 
 function pilze(k: Bastler, z: () => number, fein: boolean): void {
-  const kappen = ['#58f0ff', '#ff6fd0', '#b48bff', '#fff0c0', '#58f0ff'];
+  const kappen = ['#1fc2e0', '#e8399f', '#7d4df0', '#f2b45a', '#1fc2e0'];
   for (const [bx, bz, br, n] of [[1.93, -3.45, 0.24, 9], [2.38, -3.05, 0.21, 7], [1.72, -2.85, 0.18, 6]] as const) {
     const y = boden(bx, bz); schatten(k, bx, bz, br * 1.5);
     k.bei(lage(bx, y, bz), () => {
@@ -81,7 +81,7 @@ function pilze(k: Bastler, z: () => number, fein: boolean): void {
       for (let i = 0; i < n; i++) {
         const w = i * 2.4 + bz, d = br * 0.86 * Math.sqrt((i + 0.4) / n), h = 0.12 + z() * 0.2, r = 0.045 + z() * 0.055, f = kappen[Math.floor(z() * 5)]!, px = Math.sin(w) * d, pz = Math.cos(w) * d;
         k.bei(lage(px, 0.09, pz, w, 0.12), () => {
-          k.drehkoerper([[0.02, 0], [0.013, h * 0.6], [0.016, h]], 5, glatt('#f6e6d8', 0.5)); k.bei(lage(0, h - 0.01, 0), () => { k.drehkoerper([[r * 0.7, -0.006], [r, 0], [r * 0.94, r * 0.38], [r * 0.55, r * 0.72], [0, r * 0.84]], fein ? 9 : 7, { ...glueht(f, 0.34, 0.7), linienfarbe: '#3a2350' }, -1); if (i % 2) for (let q = 0; q < 4; q++) k.bei(lage(Math.sin(q * 1.6) * r * 0.62, r * 0.7, Math.cos(q * 1.6) * r * 0.62, q * 1.6, -R + 0.62), () => k.blatt(kreis(r * 0.17, 5), glueht('#ffffff', 0.7))); });
+          k.drehkoerper([[0.02, 0], [0.013, h * 0.6], [0.016, h]], 5, glatt('#f6e6d8', 0.5)); k.bei(lage(0, h - 0.01, 0), () => { k.drehkoerper([[r * 0.7, -0.006], [r, 0], [r * 0.94, r * 0.38], [r * 0.55, r * 0.72], [0, r * 0.84]], fein ? 9 : 7, { ...glueht(f, 0.3, 0.7), linienfarbe: '#3a2350' }, -1); if (i % 2) for (let q = 0; q < 4; q++) k.bei(lage(Math.sin(q * 1.6) * r * 0.62, r * 0.7, Math.cos(q * 1.6) * r * 0.62, q * 1.6, -R + 0.62), () => k.blatt(kreis(r * 0.17, 5), glueht('#ffffff', 0.7))); });
         });
       }
       schein(k, 0, 0.25, 0, br * 2, '#9a6bff', 0.3);
@@ -96,7 +96,7 @@ function brut(k: Bastler, fein: boolean): void {
   for (const n of NESTER) {
     const y = boden(n.x, n.z); schatten(k, n.x, n.z, n.r * 1.35, 0.4);
     // Ein Nest aus Watte, sechseckig gefasst.
-    k.bei(lage(n.x, y, n.z), () => { k.drehkoerper([[n.r, 0], [n.r * 1.06, 0.03], [n.r, 0.07], [n.r * 0.82, 0.075], [n.r * 0.74, 0.03], [0, 0.022]], fein ? 12 : 9, { farbe: '#fff0dd', muster: 'flausch', linie: 0.8, gross: FEIN }, -1); k.drehkoerper([[n.r * 1.1, 0], [n.r * 1.13, 0.012], [n.r * 1.1, 0.026]], 6, papp('#ff9a78', 0.7)); });
+    k.bei(lage(n.x, y, n.z), () => { k.drehkoerper([[n.r, 0], [n.r * 1.06, 0.03], [n.r, 0.07], [n.r * 0.82, 0.075], [n.r * 0.74, 0.03], [0, 0.022]], fein ? 12 : 9, { farbe: '#d08a80', muster: 'flausch', linie: 0.8, gross: FEIN }, -1); k.drehkoerper([[n.r * 1.1, 0], [n.r * 1.13, 0.012], [n.r * 1.1, 0.026]], 6, papp('#ff9a78', 0.7)); });
   }
   // Der Brutkasten mit Kurve und Zählwerk, und ein Mobile für die Kleinen.
   const x = -2.62, z = -2.78;
@@ -149,7 +149,7 @@ function thron(k: Bastler, fein: boolean): void {
   });
 }
 function schuessel(k: Bastler, r: number): void {
-  k.bei(lage(0, 0, 0, 0, 1.05), () => { k.drehkoerper([[0, 0], [r * 0.5, r * 0.1], [r, r * 0.42], [r * 0.96, r * 0.44], [r * 0.48, r * 0.14], [0, r * 0.05]], 12, papp('#f4ecff', 0.8)); k.linie([0, 0, 0], [0, r * 0.75, 0], 2, '#8f7ab8'); k.bei(lage(0, r * 0.78, 0), () => k.kugel(r * 0.13, 6, glueht('#ff6fd0', 1.1))); });
+  k.bei(lage(0, 0, 0, 0, 1.05), () => { k.drehkoerper([[0, 0], [r * 0.5, r * 0.1], [r, r * 0.42], [r * 0.96, r * 0.44], [r * 0.48, r * 0.14], [0, r * 0.05]], 12, glatt('#d9c8f0', 0.8)); k.linie([0, 0, 0], [0, r * 0.75, 0], 2, '#8f7ab8'); k.bei(lage(0, r * 0.78, 0), () => k.kugel(r * 0.13, 6, glueht('#ff6fd0', 1.1))); });
   schein(k, 0, r * 0.4, r * 0.65, r * 1.1, '#ff6fd0', 0.55);
 }
 
@@ -224,8 +224,8 @@ function inDerErde(k: Bastler, z: () => number, fein: boolean): void {
     orte.push([x, pz]); const art = da++ % 6, y = erde(x, pz);
     k.bei(lage(x, y, pz, w * 3, (z() - 0.5) * 0.3), () => {
       if (art === 0 || art === 3) { const r = 0.05 + z() * 0.07; k.bei(lage(0, r * 0.25, 0), () => k.kugel(r, 6, papp(['#8b7aa6', '#a58aa0', '#74688f'][da % 3]!, 0.8), r * 0.7)); }
-      else if (art === 1) { const f = ['#58e8ff', '#ff7ad0', '#ffc04a'][da % 3]!; for (let i = 0; i < 4; i++) k.bei(lage(Math.sin(i * 1.9) * 0.05, -0.02, Math.cos(i * 1.9) * 0.05, i * 1.9, 0.35 + z() * 0.3), () => { const g = 0.1 + z() * 0.13; k.drehkoerper([[0.026, 0], [0.03, g * 0.7], [0, g]], 5, { ...glueht(f, 0.55, 0.7), linienfarbe: '#3a2350' }, 2); }); schein(k, 0, 0.1, 0, 0.3, f, 0.36); }
-      else if (art === 2) { for (let i = 0; i < 3; i++) { const g = 0.07 + z() * 0.1; k.bei(lage(Math.sin(i * 2.2) * 0.06, 0, Math.cos(i * 2.2) * 0.06), () => { k.drehkoerper([[0.013, 0], [0.01, g]], 4, glatt('#f6e6d8', 0.4)); k.bei(lage(0, g, 0), () => k.drehkoerper([[0.045, 0], [0.036, 0.022], [0, 0.036]], 7, { ...glueht('#6ff0d8', 0.5, 0.6), linienfarbe: '#2a4a58' }, -1)); }); } }
+      else if (art === 1) { const f = ['#2fb4e8', '#e8479f', '#f0962a'][da % 3]!; for (let i = 0; i < 4; i++) k.bei(lage(Math.sin(i * 1.9) * 0.05, -0.02, Math.cos(i * 1.9) * 0.05, i * 1.9, 0.35 + z() * 0.3), () => { const g = 0.1 + z() * 0.13; k.drehkoerper([[0.026, 0], [0.03, g * 0.7], [0, g]], 5, { ...glueht(f, 0.16, 0.8), linienfarbe: '#3a2350' }, 2); }); schein(k, 0, 0.1, 0, 0.3, f, 0.36); }
+      else if (art === 2) { for (let i = 0; i < 3; i++) { const g = 0.07 + z() * 0.1; k.bei(lage(Math.sin(i * 2.2) * 0.06, 0, Math.cos(i * 2.2) * 0.06), () => { k.drehkoerper([[0.013, 0], [0.01, g]], 4, glatt('#f6e6d8', 0.4)); k.bei(lage(0, g, 0), () => k.drehkoerper([[0.045, 0], [0.036, 0.022], [0, 0.036]], 7, { ...glueht('#2fc4b0', 0.3, 0.6), linienfarbe: '#2a4a58' }, -1)); }); } }
       else if (art === 4) { const l = 0.3 + z() * 0.25; k.schlauch([[-l / 2, -0.03, 0], [-l / 5, 0.05, 0.05], [l / 6, 0.03, -0.05], [l / 2, -0.03, 0.02]], (t) => 0.026 * (1 - Math.abs(t - 0.4)), 5, papp('#9a6a50', 0.7)); }
       else {
         // Ein Schneckenhaus aus Urzeiten, als Spirale in einer Scheibe.
@@ -307,7 +307,9 @@ export class Getriebe {
   }
 }
 
-export function baueKammern(k: Bastler, fein: boolean): void {
+/** Je Kammer ein Gelenk, obwohl sich keines bewegt: So fällt weg, was nicht im Bild ist. */
+export function baueKammern(k: Bastler, fein: boolean): Bone[] {
   const z = wuerfel(20261231);
-  laternen(k); reaktor(k, z); pilze(k, z, fein); brut(k, fein); werkstatt(k); thron(k, fein); muell(k, z); wiese(k, z, fein); tor(k); bruecken(k); inDerErde(k, z, fein); roehrenhalter(k);
+  return [() => laternen(k), () => reaktor(k, z), () => pilze(k, z, fein), () => brut(k, fein), () => werkstatt(k), () => thron(k, fein), () => muell(k, z), () => wiese(k, z, fein), () => tor(k), () => bruecken(k), () => inDerErde(k, z, fein), () => roehrenhalter(k)]
+    .map((bau, i) => { const g = k.gelenk(`kammer${i}`); k.an(g, bau); return g; });
 }

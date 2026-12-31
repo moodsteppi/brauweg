@@ -4,7 +4,7 @@
  *
  * Jede trägt einen Anzug in der Farbe ihres Berufs, und ihr Hinterleib leuchtet darin. Wechselt sie den Beruf, wechselt das Licht mit.
  */
-import { BufferGeometry, Color, DoubleSide, Float32BufferAttribute, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, ShaderMaterial, type Group } from 'three';
+import { BufferGeometry, Color, DoubleSide, DynamicDrawUsage, Float32BufferAttribute, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, ShaderMaterial, type Group } from 'three';
 
 import { LICHT_GLSL, SCHLUSS, type Ameisenuniformen } from './ameisenstoff';
 import { LASTEN, type Last } from './schwarm';
@@ -18,11 +18,10 @@ export const AMEISE = 0.2;
 const LEIB = 0, ANZUG_ROLLE = 1, LICHT = 2, AUGE = 3;
 type Drei = readonly [number, number, number];
 class Klein {
-  ort: number[] = []; norm: number[] = []; farbe: number[] = []; rolle: number[] = []; glied: number[] = []; art: number[] = []; index: number[] = [];
-  nr = 0;
-  ecke(p: Drei, n: Drei, f: Color, rolle: number, glied = 0, teil = 0): number { this.ort.push(...p); this.norm.push(...n); this.farbe.push(f.r, f.g, f.b); this.rolle.push(rolle); this.glied.push(glied, teil); this.art.push(this.nr); return this.art.length - 1; }
+  ort: number[] = []; norm: number[] = []; farbe: number[] = []; rolle: number[] = []; glied: number[] = []; index: number[] = [];
+  ecke(p: Drei, n: Drei, f: Color, rolle: number, glied = 0, teil = 0): number { this.ort.push(...p); this.norm.push(...n); this.farbe.push(f.r, f.g, f.b); this.rolle.push(rolle); this.glied.push(glied, teil); return this.rolle.length - 1; }
   kugel(m: Drei, r: Drei, ecken: number, reihen: number, f: string, rolle: number, wo: (y: number, z: number) => number = () => rolle, beul = 0): void {
-    const c = new Color(f), ab = this.art.length;
+    const c = new Color(f), ab = this.rolle.length;
     for (let j = 0; j <= reihen; j++) for (let i = 0; i < ecken; i++) {
       // Der Pol zeigt nach hinten und vorn: So laufen die Ringe quer um den Leib.
       const a = (j / reihen) * Math.PI, b = ((i + 0.5) / ecken) * 2 * Math.PI, s = Math.sin(a) * (1 + beul * Math.sin(b * 3 + a * 2)), x = Math.sin(b) * s, y = Math.cos(b) * s, z = Math.cos(a), l = Math.hypot(x / r[0], y / r[1], z / r[2]);
@@ -37,19 +36,19 @@ class Klein {
     this.index.push(e[0]!, e[1]!, e[2]!, e[0]!, e[2]!, e[3]!);
   }
   flaeche(p: readonly Drei[], n: Drei, f: string, rolle: number): void { const c = new Color(f), e = p.map((q) => this.ecke(q, n, c, rolle)); for (let i = 1; i + 1 < e.length; i++) this.index.push(e[0]!, e[i]!, e[i + 1]!); }
-  geometrie(platz: number): InstancedBufferGeometry {
+  geometrie(): InstancedBufferGeometry {
     const g = new InstancedBufferGeometry();
-    for (const [name, w, l] of [['position', this.ort, 3], ['normal', this.norm, 3], ['color', this.farbe, 3], ['aRolle', this.rolle, 1], ['aGlied', this.glied, 2], ['aArt', this.art, 1]] as const) g.setAttribute(name, new Float32BufferAttribute(w, l));
-    g.setIndex(this.index); g.instanceCount = 0; void platz;
+    for (const [name, w, l] of [['position', this.ort, 3], ['normal', this.norm, 3], ['color', this.farbe, 3], ['aRolle', this.rolle, 1], ['aGlied', this.glied, 2]] as const) g.setAttribute(name, new Float32BufferAttribute(w, l));
+    g.setIndex(this.index); g.instanceCount = 0;
     return g;
   }
 }
 
 /** Eine Ameise der Länge 1, Kopf nach +z. */
 function ameise(k: Klein, fein: boolean): void {
-  const haut = '#6a2c22', dunkel = '#451a1c', e = fein ? 7 : 6;
+  const haut = '#6a2c22', dunkel = '#451a1c', e = fein ? 7 : 5;
   k.kugel([0, 0.25, -0.3], [0.17, 0.155, 0.25], e, fein ? 5 : 4, haut, LEIB, (_, z) => (z < -0.15 && z > -0.95 ? LICHT : LEIB));
-  k.kugel([0, 0.23, 0.06], [0.095, 0.095, 0.17], 5, 3, haut, ANZUG_ROLLE);
+  k.kugel([0, 0.23, 0.06], [0.095, 0.095, 0.17], fein ? 5 : 4, fein ? 3 : 2, haut, ANZUG_ROLLE);
   k.kugel([0, 0.27, 0.34], [0.145, 0.12, 0.15], e, fein ? 4 : 3, haut, LEIB, (y, z) => (y > 0.35 && z < 0.4 ? ANZUG_ROLLE : LEIB));
   for (const s of [-1, 1]) {
     if (fein) k.flaeche([[s * 0.09, 0.33, 0.43], [s * 0.135, 0.3, 0.36], [s * 0.125, 0.37, 0.33], [s * 0.075, 0.385, 0.38]], [s * 0.5, 0.8, 0.3], '#fff4da', AUGE);
@@ -63,8 +62,9 @@ function ameise(k: Klein, fein: boolean): void {
     });
   }
 }
-/** Alles Tragbare in einem Körper; der Stoff lässt weg, was gerade nicht gemeint ist. In Ameisenlängen, über dem Kopf. */
-function lasten(k: Klein): void {
+/** Was sie tragen, in Ameisenlängen, über dem Kopf. `HOECHSTENS`: So viel davon ist nie zugleich zu sehen. */
+const HOECHSTENS: Readonly<Record<Last, number>> = { nichts: 0, honig: 150, blatt: 50, larve: 30, muell: 50, erde: 120, bluete: 80, spore: 50, kruemel: 60 };
+function last(k: Klein, art: Last): void {
   const bau: Partial<Record<Last, () => void>> = {
     honig: () => k.kugel([0, 0.5, 0.42], [0.15, 0.17, 0.15], 6, 4, '#ffb42e', LICHT),
     blatt: () => {
@@ -79,12 +79,15 @@ function lasten(k: Klein): void {
     spore: () => { k.kugel([0, 0.56, 0.42], [0.18, 0.09, 0.18], 6, 3, '#7ff0ff', LICHT); k.stab([0, 0.36, 0.42], [0, 0.54, 0.421], 0.06, '#fdf0dc', 0, 0, 0); },
     kruemel: () => k.kugel([0, 0.5, 0.42], [0.2, 0.15, 0.18], 5, 4, '#e2b06a', LEIB, undefined, 0.25),
   };
-  LASTEN.forEach((l, i) => { k.nr = i; bau[l]?.(); });
+  bau[art]?.();
 }
 
 const ECKE = /* glsl */ `
-  attribute vec4 iOrt, iVor, iHoch, iTon;
-  attribute float aRolle, aArt;
+  attribute vec4 iOrt, iVor, iHoch;
+  #ifndef LAST
+    attribute vec4 iTon;
+  #endif
+  attribute float aRolle;
   attribute vec2 aGlied;
   uniform float uZeit;
   varying vec3 vOrt, vNorm, vFarbe, vTon;
@@ -92,8 +95,6 @@ const ECKE = /* glsl */ `
   void main() {
     vec3 p = position;
     #ifdef LAST
-      // iHoch.w sagt, welche Last; alles andere fällt auf einen Punkt zusammen.
-      if (abs(aArt - iHoch.w) > 0.5) p = vec3(0.0);
       p.y += 0.02 * sin(iVor.w * 2.0);
     #else
       float glied = aGlied.x, teil = aGlied.y, g = iVor.w;
@@ -109,7 +110,12 @@ const ECKE = /* glsl */ `
     #endif
     vec3 hoch = normalize(iHoch.xyz), vor = normalize(iVor.xyz - hoch * dot(iVor.xyz, hoch)), quer = cross(hoch, vor);
     mat3 m = mat3(quer, hoch, vor);
-    vOrt = iOrt.xyz + m * p * iOrt.w; vNorm = m * normal; vFarbe = color; vTon = iTon.rgb; vRolle = aRolle; vAlarm = 0.0;
+    vOrt = iOrt.xyz + m * p * iOrt.w; vNorm = m * normal; vFarbe = color; vRolle = aRolle; vAlarm = 0.0;
+    #ifndef LAST
+      vTon = iTon.rgb;
+    #else
+      vTon = vec3(1.0);
+    #endif
     vec4 o = modelViewMatrix * vec4(vOrt, 1.0);
     o.xyz *= 1.0 - min(0.1, 0.004 / max(0.05, -o.z));
     gl_Position = projectionMatrix * o;
@@ -127,11 +133,20 @@ const PUNKT = /* glsl */ `${LICHT_GLSL}
     #else
       if (rolle == 2.0) eigen.x = 0.75;
     #endif
-    vec3 aus = lichtet(farbe, vOrt, n, eigen);
+    #ifdef DRAUSSEN
+      // Im Garten scheint die Sonne: drei Stufen wie auf allem anderen dort.
+      float sonne = dot(n, normalize(vec3(0.35, 0.85, 0.4)));
+      vec3 aus = farbe * (0.62 + 0.3 * smoothstep(-0.05, 0.15, sonne) + 0.3 * smoothstep(0.45, 0.62, sonne) + 0.4 * (eigen.x + eigen.y));
+    #else
+      vec3 aus = lichtet(farbe, vOrt, n, eigen);
+    #endif
     // Ein Glanzpunkt auf dem Panzer und ein dunkler Saum statt der Tusche: Bei dieser Größe wäre ein Strich dicker als das Bein.
     aus += vec3(1.0, 0.92, 0.8) * smoothstep(0.93, 0.98, dot(n, normalize(vec3(0.2, 1.0, 0.25)))) * 0.22;
     aus *= 0.5 + 0.5 * smoothstep(0.12, 0.42, kipp);
-    gl_FragColor = vec4(dunst(aus, vOrt), 1.0);${SCHLUSS}
+    #ifndef DRAUSSEN
+      aus = dunst(aus, vOrt);
+    #endif
+    gl_FragColor = vec4(aus, 1.0);${SCHLUSS}
   }`;
 const SCHATTEN_ECKE = /* glsl */ `
   attribute vec4 iOrt, iVor, iHoch;
@@ -149,25 +164,25 @@ const SCHATTEN_ECKE = /* glsl */ `
 export class Ameisenschar {
   readonly netze: Mesh[] = [];
   private readonly ort: Float32Array; private readonly vor: Float32Array; private readonly hoch: Float32Array; private readonly ton: Float32Array;
-  private readonly lort: Float32Array; private readonly lvor: Float32Array; private readonly lhoch: Float32Array; private readonly lton: Float32Array;
-  private readonly tier: InstancedBufferGeometry; private readonly last: InstancedBufferGeometry; private readonly schatten: InstancedBufferGeometry;
-  private n = 0; private l = 0;
-  readonly dreiecke: { tier: number; last: number };
+  /** Je Last ein Netz: So kostet eine Blüte nur ihre eigenen Dreiecke. */
+  private readonly lasten: { zahl: number; ort: Float32Array; vor: Float32Array; hoch: Float32Array; g: InstancedBufferGeometry; netz: Mesh; platz: number }[] = [];
+  private readonly tier: InstancedBufferGeometry; private readonly schatten: InstancedBufferGeometry;
+  private n = 0;
 
-  constructor(eltern: Group, u: Ameisenuniformen, private readonly platz: number, private readonly lastplatz: number, fein: boolean) {
-    const k = new Klein(), q = new Klein(); ameise(k, fein); lasten(q);
-    this.tier = k.geometrie(platz); this.last = q.geometrie(lastplatz);
-    this.dreiecke = { tier: k.index.length / 3, last: q.index.length / 3 };
-    const feld = (g: InstancedBufferGeometry[], name: string, zahl: number): Float32Array => { const f = new Float32Array(zahl * 4), a = new InstancedBufferAttribute(f, 4); a.setUsage(35048); for (const e of g) e.setAttribute(name, a); return f; };
+  constructor(eltern: Group, u: Ameisenuniformen, private readonly platz: number, fein: boolean, draussen = false) {
+    const k = new Klein(); ameise(k, fein); this.tier = k.geometrie();
+    const feld = (g: InstancedBufferGeometry[], name: string, zahl: number): Float32Array => { const f = new Float32Array(zahl * 4), a = new InstancedBufferAttribute(f, 4); a.setUsage(DynamicDrawUsage); for (const e of g) e.setAttribute(name, a); return f; };
     this.schatten = new InstancedBufferGeometry(); this.schatten.setAttribute('position', new Float32BufferAttribute([-1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1], 3)); this.schatten.setIndex([0, 2, 1, 0, 3, 2]); this.schatten.instanceCount = 0;
     const tiere = [this.tier, this.schatten];
     this.ort = feld(tiere, 'iOrt', platz); this.vor = feld(tiere, 'iVor', platz); this.hoch = feld(tiere, 'iHoch', platz); this.ton = feld([this.tier], 'iTon', platz);
-    this.lort = feld([this.last], 'iOrt', lastplatz); this.lvor = feld([this.last], 'iVor', lastplatz); this.lhoch = feld([this.last], 'iHoch', lastplatz); this.lton = feld([this.last], 'iTon', lastplatz);
-    const stoff = (defines: Record<string, number>): ShaderMaterial => new ShaderMaterial({ uniforms: { ...u }, vertexColors: true, side: DoubleSide, defines, vertexShader: ECKE, fragmentShader: PUNKT });
+    const stoff = (defines: Record<string, number>): ShaderMaterial => new ShaderMaterial({ uniforms: { ...u }, vertexColors: true, side: DoubleSide, defines: draussen ? { ...defines, DRAUSSEN: 1 } : defines, vertexShader: ECKE, fragmentShader: PUNKT });
     const dunkel = new ShaderMaterial({ transparent: true, depthWrite: false, vertexShader: SCHATTEN_ECKE, fragmentShader: /* glsl */ `varying vec2 vF; void main() { gl_FragColor = vec4(0.06, 0.02, 0.08, 0.42 * (1.0 - smoothstep(0.3, 1.0, length(vF)))); }` });
-    ([[this.tier, stoff({}), 'ameisen', 0], [this.last, stoff({ LAST: 1 }), 'ameisenlast', 0], [this.schatten, dunkel, 'ameisenschatten', -1]] as const).forEach(([g, s, name, nach]) => { const m = new Mesh(g as BufferGeometry, s); m.name = name; m.frustumCulled = false; m.renderOrder = nach; m.raycast = () => {}; eltern.add(m); this.netze.push(m); });
+    const haenge = (g: BufferGeometry, s: ShaderMaterial, name: string, nach: number): Mesh => { const m = new Mesh(g, s); m.name = name; m.frustumCulled = false; m.renderOrder = nach; m.raycast = () => {}; eltern.add(m); this.netze.push(m); return m; };
+    haenge(this.tier, stoff({}), 'ameisen', 0); haenge(this.schatten, dunkel, 'ameisenschatten', -1);
+    const lastig = stoff({ LAST: 1 });
+    for (const art of LASTEN) { const q = new Klein(), platz2 = HOECHSTENS[art]; last(q, art); const g = q.geometrie(); this.lasten.push({ zahl: 0, platz: platz2, g, ort: feld([g], 'iOrt', platz2), vor: feld([g], 'iVor', platz2), hoch: feld([g], 'iHoch', platz2), netz: haenge(g, lastig, `last-${art}`, 0) }); }
   }
-  beginne(): void { this.n = this.l = 0; }
+  beginne(): void { this.n = 0; for (const l of this.lasten) l.zahl = 0; }
   /** `gang`: wie weit die Beine sind; `eilt`: 0 steht, 1 läuft. */
   setze(x: number, y: number, z: number, gross: number, vx: number, vy: number, vz: number, gang: number, ox: number, oy: number, oz: number, kontakt: number, tut: boolean, c: { r: number; g: number; b: number }, eilt: number): void {
     if (this.n >= this.platz) return;
@@ -177,14 +192,14 @@ export class Ameisenschar {
   }
   /** Was sie trägt oder was irgendwo liegt. Liegt es, hebt es niemand über den Kopf: `y` dann entsprechend tiefer. */
   trage(art: number, x: number, y: number, z: number, gross: number, vx: number, vy: number, vz: number, gang: number, ox = 0, oy = 1, oz = 0): void {
-    if (this.l >= this.lastplatz || art <= 0) return;
-    const i = this.l++ * 4, { lort, lvor, lhoch, lton } = this;
-    lort[i] = x; lort[i + 1] = y; lort[i + 2] = z; lort[i + 3] = gross; lvor[i] = vx; lvor[i + 1] = vy; lvor[i + 2] = vz; lvor[i + 3] = gang; lhoch[i] = ox; lhoch[i + 1] = oy; lhoch[i + 2] = oz; lhoch[i + 3] = art; lton[i] = lton[i + 1] = lton[i + 2] = 1; lton[i + 3] = 0;
+    const l = this.lasten[art]!; if (art <= 0 || l.zahl >= l.platz) return;
+    const i = l.zahl++ * 4, { ort, vor, hoch } = l;
+    ort[i] = x; ort[i + 1] = y; ort[i + 2] = z; ort[i + 3] = gross; vor[i] = vx; vor[i + 1] = vy; vor[i + 2] = vz; vor[i + 3] = gang; hoch[i] = ox; hoch[i + 1] = oy; hoch[i + 2] = oz;
   }
   fertig(): void {
-    for (const [g, zahl] of [[this.tier, this.n], [this.last, this.l]] as const) for (const name of ['iOrt', 'iVor', 'iHoch', 'iTon']) { const a = g.getAttribute(name) as InstancedBufferAttribute; a.clearUpdateRanges(); a.addUpdateRange(0, zahl * 4); a.needsUpdate = true; }
-    this.tier.instanceCount = this.schatten.instanceCount = this.n; this.last.instanceCount = this.l;
-    this.netze[0]!.visible = this.netze[2]!.visible = this.n > 0; this.netze[1]!.visible = this.l > 0;
+    const schicke = (g: InstancedBufferGeometry, zahl: number, namen: readonly string[]): void => { g.instanceCount = zahl; if (zahl) for (const name of namen) { const a = g.getAttribute(name) as InstancedBufferAttribute; a.clearUpdateRanges(); a.addUpdateRange(0, zahl * 4); a.needsUpdate = true; } };
+    schicke(this.tier, this.n, ['iOrt', 'iVor', 'iHoch', 'iTon']); this.schatten.instanceCount = this.n; this.netze[0]!.visible = this.netze[1]!.visible = this.n > 0;
+    for (const l of this.lasten) { schicke(l.g, l.zahl, ['iOrt', 'iVor', 'iHoch']); l.netz.visible = l.zahl > 0; }
   }
   entsorgen(): void { for (const m of this.netze) { m.geometry.dispose(); (m.material as ShaderMaterial).dispose(); } }
 }

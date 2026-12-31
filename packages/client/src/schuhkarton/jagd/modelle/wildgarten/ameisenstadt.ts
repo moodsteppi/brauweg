@@ -4,13 +4,13 @@
  * Gezeichnet wird sie wie durch ein Fenster (`pforte`): Wo das Harz im Bild frei liegt, wird erst die Tiefe zurückgesetzt und dann die Stadt gemalt. So braucht der Boden
  * draußen kein Loch, und wer auf dem Harz steht, bleibt davor.
  */
-import { Color, DataTexture, FloatType, Group, LinearFilter, Mesh, RGBAFormat, ShaderMaterial, CircleGeometry, HalfFloatType, DataUtils, UnsignedByteType, Vector3, type Camera, type Object3D } from 'three';
+import { DataTexture, Frustum, Group, Matrix4, LinearFilter, Mesh, RGBAFormat, ShaderMaterial, CircleGeometry, UnsignedByteType, Vector3, type Camera, type Object3D } from 'three';
 
 import { BAUMLOCH, HARZBODEN, RIESENBAUM } from '@brauweg/schuhkarton-kern/jagd/wildgarten';
 import type { Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { Bastler, type Guete } from '../../../modelle/stil-haus';
-import { AUFZUG, boden, BRUECKEN, kammer, LUECKE, ROEHREN, STATUE, trittHoehe } from './ameisengrund';
+import { AUFZUG, boden, ROEHREN, STATUE, trittHoehe } from './ameisengrund';
 import { baueKammern, Getriebe } from './ameisenbau';
 import { backeLicht } from './ameisenlicht';
 import { baueErde } from './ameisenerde';
@@ -20,11 +20,10 @@ import { BAUSTELLE, SEITE, Schwarmuhr } from './ameisenwelt';
 import { baueGlas } from './ameisenglas';
 import { baueBaumraum } from './baumraum';
 import { baueKoenigin } from './koenigin';
-import { alsWinkel, BERUFE, LAGE, LASTEN, SCHRITT, TRAEGER } from './schwarm';
-void [Color, FloatType, HalfFloatType, DataUtils, BRUECKEN, LUECKE, BERUFE, kammer];
+import { alsWinkel, LAGE, LASTEN, SCHRITT, TRAEGER } from './schwarm';
 
 /** So weit ist die Stadt der Runde voraus: Wer gleich hineinschaut, findet schon Straßen vor. */
-const VORLAUF = 150;
+const VORLAUF = 200;
 /** Näher (m, von der Mitte des Baums) wird sie gezeichnet, und schon etwas weiter weg holt der Schwarm die Zeit auf. */
 const SICHT = 9, REGT_SICH = 26;
 
@@ -57,15 +56,14 @@ export function baueAmeisenstadt({ guete }: { guete: Guete }): Ameisenstadt {
   const spurbild = new Uint8Array(SEITE * SEITE * 4), spur = new DataTexture(spurbild, SEITE, SEITE, RGBAFormat, UnsignedByteType);
   spur.magFilter = spur.minFilter = LinearFilter; spur.needsUpdate = true; u.uSpur.value = spur;
   const erde = baueErde(stadt, u, { grund: stoffe.grund, linien: stoffe.satz.stoffe[1]! }, fein);
-  const kf = new Bastler(); baueKammern(kf, fein);
-  const kammern = kf.fertig(stadt, guete, fein ? 0 : 0.55, stoffe.satz), kb = new Bastler(), getriebe = new Getriebe(kb, fein), bewegt = kb.fertig(stadt, guete, fein ? 0 : 0.55, stoffe.satz);
+  const kf = new Bastler(), orte = baueKammern(kf, fein), kammern = kf.fertig(stadt, guete, fein ? 0.55 : 0.72, stoffe.satz, orte), kb = new Bastler(), getriebe = new Getriebe(kb, fein), bewegt = kb.fertig(stadt, guete, fein ? 0.55 : 0.72, stoffe.satz);
   const koenigin = baueKoenigin(u, { flaechen: stoffe.satz.stoffe[0]!, linien: stoffe.satz.stoffe[1]! }, fein); stadt.add(koenigin.gruppe);
-  const schar = new Ameisenschar(stadt, u, 420, 340, fein);
+  const schar = new Ameisenschar(stadt, u, 420, fein);
 
   const glas = baueGlas(stadt, u, fein);
 
   const pforte = new Mesh(new CircleGeometry(HARZBODEN.r + 0.3, 40).rotateX(-Math.PI / 2), new ShaderMaterial({ colorWrite: false, vertexShader: 'void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'void main() { gl_FragDepth = 1.0; gl_FragColor = vec4(0.0); }' }));
-  pforte.position.y = -0.03; pforte.name = 'pforte'; pforte.renderOrder = 2; pforte.frustumCulled = false;
+  /* Ein paar Millimeter über dem Rasen: Darunter verdeckte er sie, und mit ihr die Stadt. */ pforte.position.y = 0.004; pforte.name = 'pforte'; pforte.renderOrder = 2; pforte.frustumCulled = false;
   gruppe.add(pforte);
   // Erst alles andere, dann die Pforte, dann die Stadt.
   stadt.traverse((o: Object3D) => { if (o instanceof Mesh) { const m = o.material as ShaderMaterial; o.renderOrder = m.transparent ? o.renderOrder - 6 : o.renderOrder + 3; o.castShadow = o.receiveShadow = false; } });
@@ -73,7 +71,7 @@ export function baueAmeisenstadt({ guete }: { guete: Guete }): Ameisenstadt {
   const raum = baueBaumraum(gruppe, u, stoffe, guete);
 
   let uhr: Schwarmuhr | null = null, wurf: number | null = null, spurTakt = -1;
-  const gang = new Float32Array(420), tonJe = new Float32Array(420 * 3).fill(-1), auge = new Vector3(), schrecke: { ort: Punkt3; zeit: number }[] = [];
+  const gang = new Float32Array(420), tonJe = new Float32Array(420 * 3).fill(-1), auge = new Vector3(), kegel = new Frustum(), m4 = new Matrix4(), schrecke: { ort: Punkt3; zeit: number }[] = [];
 
   function maleSpur(): void {
     const s = uhr!.schwarm; if (s.takt === spurTakt || s.takt % 3) return; spurTakt = s.takt;
@@ -126,6 +124,8 @@ export function baueAmeisenstadt({ guete }: { guete: Guete }): Ameisenstadt {
       b.kamera.getWorldPosition(auge); const a = insBau(auge); u.uAuge.value.set(a.x, a.y, a.z);
       const un = uhr!.schwarm.unruhe;
       u.uZeit.value = b.zeit; u.uUnruhe.value = Math.min(1, un * 1.6); u.uKrone.value = 1 + 0.07 * Math.sin(b.zeit * 1.7) + 0.9 * u.uUnruhe.value;
+      b.kamera.updateMatrixWorld(); kegel.setFromProjectionMatrix(m4.multiplyMatrices(b.kamera.projectionMatrix, b.kamera.matrixWorldInverse).multiply(gruppe.matrixWorld));
+      kammern.siehe({ blick: kegel, frei: () => true, nah: (q) => q.center.distanceTo(u.uAuge.value) < (fein ? 7 : 4) + q.radius });
       glas.stelle(uhr!.schwarm.kabine((uhr!.schwarm.takt - 1 + uhr!.zwischen) * SCHRITT)); maleSpur(); maleSchar(dt);
       const s = uhr!.schwarm, br = s.brocken; getriebe.stelle(b.zeit, u.uUnruhe.value, s.quellen, br && { x: br.x, z: br.z, w: alsWinkel(br.w), getragen: br.traeger.length >= TRAEGER });
     },
@@ -134,4 +134,3 @@ export function baueAmeisenstadt({ guete }: { guete: Guete }): Ameisenstadt {
     entsorgen() { raum.entsorgen(); glas.entsorgen(); erde.entsorgen(); kammern.entsorgen(); bewegt.entsorgen(); koenigin.entsorgen(); schar.entsorgen(); stoffe.entsorgen(); licht.bild.dispose(); spur.dispose(); pforte.geometry.dispose(); (pforte.material as ShaderMaterial).dispose(); },
   };
 }
-void STATUE;

@@ -58,7 +58,9 @@ export const LICHT_GLSL = /* glsl */ `
     float h = max(1e-3, dot(lampen, vec3(0.34, 0.48, 0.18)));
     lampen *= gestuft(h) / h;
     vec3 grund = mix(vec3(0.2, 0.15, 0.28), vec3(0.3, 0.27, 0.4), 0.5 + 0.5 * n.y) + vec3(0.3, 0.27, 0.22) * oben;
-    grund = mix(grund, grund * vec3(1.35, 0.72, 0.7), uUnruhe);
+    // Alarm: Die Lampen werden matt, alles Dunkle pocht rot, und das Gold der Krone (uKrone) hält dagegen.
+    grund = mix(grund, vec3(0.62, 0.13, 0.13) * (0.8 + 0.35 * sin(uZeit * 5.0)), uUnruhe * 0.72);
+    lampen *= 1.0 - 0.25 * uUnruhe;
     return farbe * (grund + lampen * 1.12) + farbe * (eigen.x + eigen.y);
   }`;
 export const SCHLUSS = /* glsl */ `
@@ -88,7 +90,7 @@ function flaechen(u: Ameisenuniformen, muster: Texture, grund: boolean): ShaderM
       void main() {
         vec3 n = normalize(vNorm);
         if (dot(n, uAuge - vOrt) < 0.0) n = -n;
-        vec3 farbe = vFarbe * texture(uMuster, vec3(vMuster.xy, floor(vMuster.z + 0.5))).rgb, dazu = vec3(0.0);
+        vec3 farbe = vFarbe * texture(uMuster, vec3(vMuster.xy, floor(vMuster.z + 0.5))).rgb, dazu = vec3(0.0); float welle = 0.0;
         #ifdef GRUND
           farbe = mix(farbe, vFarbe, 0.6);
           if (vEigen.x < 0.0) {
@@ -104,11 +106,13 @@ function flaechen(u: Ameisenuniformen, muster: Texture, grund: boolean): ShaderM
             // Am Boden: Futterspur türkis, je stärker, desto heller, mit ziehenden Funken; darüber die Alarmwelle.
             vec4 s = texture2D(uSpur, (vOrt.xz - vec2(${AB.toFixed(2)})) / ${(SEITE * ZELLE).toFixed(2)});
             float k = smoothstep(0.06, 0.75, s.r), funke = 0.72 + 0.28 * sin(uZeit * 3.0 + (vOrt.x + vOrt.z) * 9.0 + sin(vOrt.x * 11.0 - vOrt.z * 7.0) * 2.0);
-            dazu = vec3(0.05, 0.85, 0.72) * k * funke * 0.62 + vec3(0.32, 0.2, 0.62) * smoothstep(0.1, 0.9, s.g) * 0.16 + vec3(1.0, 0.16, 0.1) * s.b * 0.95;
+            dazu = vec3(0.05, 0.85, 0.72) * k * funke * 0.62 + vec3(0.32, 0.2, 0.62) * smoothstep(0.1, 0.9, s.g) * 0.16;
             farbe = mix(farbe, farbe * vec3(0.7, 1.05, 1.0), k * 0.6);
+            welle = s.b;
           }
         #endif
-        gl_FragColor = vec4(dunst(lichtet(farbe, vOrt, n, max(vEigen, 0.0)) + dazu, vOrt), 1.0);${SCHLUSS}
+        vec3 aus = lichtet(farbe, vOrt, n, max(vEigen, 0.0)) + dazu;
+        gl_FragColor = vec4(dunst(mix(aus, vec3(1.0, 0.09, 0.05), welle * 0.72), vOrt), 1.0);${SCHLUSS}
       }`,
   });
 }

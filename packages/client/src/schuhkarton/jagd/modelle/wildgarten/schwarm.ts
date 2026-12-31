@@ -76,12 +76,14 @@ const REIZ: Readonly<Record<Beruf, readonly [dazu: number, weg: number]>> = { sa
 
 const TEMPO = 0.42, WITTERT = 0.26, SPREIZT = 105, FASS = 0.2;
 /** Je Schritt bleibt so viel von der Kraft einer Spurlegerin, und so viel vom Duft am Boden. */
-const MATTER = 0.996, VERFLIEGT = 0.9972;
+const MATTER = 0.993, VERFLIEGT = 0.9972;
+/** Fällt der Duft unter diesen Anteil von dem, was sie eben noch roch, geht es in die falsche Richtung. */
+const DUENNER = 0.85;
 /** Die Lücke: So viele nebeneinander, so viel Gedränge braucht es, so lange (s) hält die Brücke mindestens, und danach, solange im Schnitt mehr als so viele darauf sind. */
 const BREIT = 3, DRANG = 3.6, HAELT = 10, WENIG = 0.3;
 const TIERLANG = 0.155;
 /** Eine Alarmwelle kommt je Schritt so viele Zellen weit, und so lange (s) ist aufgeregt, wen sie erreicht. */
-const WELLE = 2, AUFREGUNG = 11;
+const WELLE = 3, AUFREGUNG = 11;
 /** So groß ist ein Bündel, das ein Brocken braucht. */
 export const TRAEGER = 5;
 const TRAEGER_HOECHSTENS = 8;
@@ -114,14 +116,14 @@ export class Schwarm {
   private readonly felder: Record<string, { weit: Uint16Array; hin: Int16Array }> = {};
   /** Dieselben Wege, als stünde die Brücke immer: So denkt, wer den kurzen Weg kennt. Vor der Lücke merkt sie dann, dass er fehlt. */
   private readonly kurz: Record<string, Int16Array> = {};
-  private readonly marke: Float32Array; private readonly warte: Uint16Array; private readonly irrt: Uint16Array; private readonly schritt: Uint8Array; private readonly phase: Uint8Array; private readonly px: Float32Array; private readonly pz: Float32Array; private readonly mission: Uint8Array; private readonly larve: Int8Array; private readonly hemmt: Float32Array;
+  private readonly marke: Float32Array; /** Der stärkste Duft, den sie auf diesem Weg zuletzt hatte. */ private readonly merkt: Float32Array; private readonly warte: Uint16Array; private readonly irrt: Uint16Array; private readonly schritt: Uint8Array; private readonly phase: Uint8Array; private readonly px: Float32Array; private readonly pz: Float32Array; private readonly mission: Uint8Array; private readonly larve: Int8Array; private readonly hemmt: Float32Array;
   private keim: number; private rand: number[] = []; private wellen: { um: number; zelle: number }[] = []; private laeuft = 0;
   private drang = 0; private zuletztHinueber = 0; /** Wie viele in letzter Zeit im Schnitt auf der Brücke sind. */ private verkehr = 0; private quellenNr = 0; private naechste = 30;
 
   constructor(readonly welt: Schwarmwelt, startwert: number, zahl: number) {
     const { n } = welt, f = (): Float32Array => new Float32Array(zahl), i16 = (): Int16Array => new Int16Array(zahl), u8 = (): Uint8Array => new Uint8Array(zahl);
     this.zahl = zahl; this.n = n; this.je = 1 / welt.zelle; this.keim = (startwert ^ 0x5bd1e995) >>> 0;
-    this.x = f(); this.z = f(); this.vx = f(); this.vz = f(); this.t = f(); this.vt = f(); this.alarm = f(); this.gross = f(); this.marke = f(); this.px = f(); this.pz = f();
+    this.x = f(); this.z = f(); this.vx = f(); this.vz = f(); this.t = f(); this.vt = f(); this.alarm = f(); this.gross = f(); this.marke = f(); this.merkt = f(); this.px = f(); this.pz = f();
     this.w = i16(); this.vw = i16(); this.beruf = u8(); this.last = u8(); this.lage = u8(); this.platz = u8(); this.kontakt = u8(); this.tut = u8(); this.schritt = u8(); this.phase = u8(); this.mission = u8(); this.larve = new Int8Array(zahl).fill(-1);
     this.warte = new Uint16Array(zahl); this.irrt = new Uint16Array(zahl); this.hemmt = new Float32Array(zahl * BERUFE.length);
     this.futter = new Float32Array(n * n); this.heim = new Float32Array(n * n); this.wer = new Int16Array(n * n).fill(-1); this.dichte = new Uint8Array(n * n); this.welle = new Int32Array(n * n);
@@ -279,13 +281,24 @@ export class Schwarm {
   private dufte(feld: Float32Array, x: number, z: number, kraft: number): void {
     const c = this.zelleBei(x, z), war = feld[c]!;
     // Frischer Duft zählt, wenn er stärker ist; schwächerer frischt den alten nur auf. So bleibt an jeder Stelle ablesbar, wie nah das Ziel ist.
-    feld[c] = kraft > war ? war + (kraft - war) * 0.6 : war + (1 - war) * kraft * 0.012;
+    feld[c] = kraft > war ? war + (kraft - war) * 0.6 : war + (1 - war) * kraft * 0.004;
   }
   private wittere(feld: Float32Array, i: number, w: number): number {
     const x = this.x[i]! + SIN[w & MASKE]! * WITTERT, z = this.z[i]! + COS[w & MASKE]! * WITTERT, c = this.zelleBei(x, z), n = this.n;
     if (this.welt.frei[c] === 0) return -1;
     // Wo es voll ist, zieht es sie weniger hin: So weicht der Verkehr aus.
-    return Math.max(feld[c]!, feld[c + 1]! * 0.96, feld[c - 1]! * 0.96, feld[c + n]! * 0.96, feld[c - n]! * 0.96) * (1 - 0.14 * Math.min(4, this.dichte[c]!));
+    return Math.max(feld[c]!, feld[c + 1]! * 0.96, feld[c - 1]! * 0.96, feld[c + n]! * 0.96, feld[c - n]! * 0.96) * (1 - 0.1 * Math.min(4, this.dichte[c]!));
+  }
+
+  /** Am Futter und im Nest dreht sie sich einmal im Kreis und schnuppert, wo es am stärksten weitergeht. Ohne das liefe jede den Weg zurück, den sie kam, auch wenn der andere kürzer ist. */
+  private schnuppere(feld: Float32Array, i: number): number {
+    const zurueck = (this.w[i]! + HALB) & MASKE; let best = 0.05, w = zurueck;
+    for (let k = 0; k < 16; k++) for (const weit of [0.3, 0.55]) {
+      const r = (zurueck + k * 64) & MASKE, x = this.x[i]! + SIN[r]! * weit, z = this.z[i]! + COS[r]! * weit, c = this.zelleBei(x, z);
+      if (this.welt.frei[c] !== 0 && this.welt.frei[this.zelleBei((x + this.x[i]!) / 2, (z + this.z[i]!) / 2)] !== 0 && feld[c]! > best * 1.03) { best = feld[c]!; w = r; }
+    }
+    this.merkt[i] = best;
+    return w;
   }
 
   private ziehe(i: number): void {
@@ -321,7 +334,7 @@ export class Schwarm {
       // Wo schon eine steht, geht sie nur selten darüber: So entsteht Abstand, und an Engstellen ein Stau.
       if (q !== hier && this.dichte[q]! > 0 && this.offen(q) && this.wurf() < 0.86) continue;
       if (!this.offen(q)) { if (k === 0 && this.welt.frei[q] === 2 && this.beruf[i] === 0 && this.draenge(i)) return; continue; }
-      if (this.welt.frei[q] === 2) this.verkehr += 0.02;
+      if (this.welt.frei[q] === 2 && (this.last[i]! > 0 || this.futter[q]! > 0.08)) this.verkehr += 0.02;
       if (q !== hier) { this.dichte[hier] = Math.max(0, this.dichte[hier]! - 1); this.dichte[q]!++; }
       x[i] = nx; z[i] = nz; if (k) w[i] = (w[i]! + k * 0.5) & MASKE;
       return;
@@ -354,7 +367,7 @@ export class Schwarm {
     marke[i]! *= MATTER;
     this.dufte(traegt ? this.futter : this.heim, x[i]!, z[i]!, marke[i]!);
     if (traegt) {
-      if (Math.hypot(x[i]! - nest.x, z[i]! - nest.z) < nest.r) { last[i] = 0; marke[i] = 1; this.irrt[i] = 0; this.ertrag.futter++; this.tut[i] = 1; this.warte[i] = 5 + this.ganz(8); this.reiz[0] = Math.max(0, this.reiz[0]! - REIZ.sammeln[1]); if (this.ganz(5) === 0) this.waehle(i); return -1; }
+      if (Math.hypot(x[i]! - nest.x, z[i]! - nest.z) < nest.r) { last[i] = 0; marke[i] = 1; w[i] = this.schnuppere(this.futter, i); this.irrt[i] = 0; this.ertrag.futter++; this.tut[i] = 1; this.warte[i] = 5 + this.ganz(8); this.reiz[0] = Math.max(0, this.reiz[0]! - REIZ.sammeln[1]); if (this.ganz(5) === 0) this.waehle(i); return -1; }
     } else {
       if (Math.hypot(x[i]! - nest.x, z[i]! - nest.z) < nest.r) marke[i] = 1;
       for (const q of this.quellen) {
@@ -363,7 +376,7 @@ export class Schwarm {
           const bx = wo.x - x[i]!, bz = wo.z - z[i]!, e = Math.hypot(bx, bz);
           if (e < 0.24 && wo.traeger.length < TRAEGER_HOECHSTENS) { this.lage[i] = LAGE.brocken; this.platz[i] = wo.traeger.length; wo.traeger.push(i); return -1; }
           if (e < 0.55 && wo.traeger.length < TRAEGER_HOECHSTENS) return richtung(bx, bz);
-        } else if (d < FASS) { q.menge--; last[i] = LAST.honig!; marke[i] = 1; this.irrt[i] = 0; this.px[i] = 0; w[i] = (w[i]! + HALB) & MASKE; this.tut[i] = 1; this.warte[i] = 6 + this.ganz(6); return -1; }
+        } else if (d < FASS) { q.menge--; last[i] = LAST.honig!; marke[i] = 1; this.irrt[i] = 0; this.px[i] = 0; w[i] = this.schnuppere(this.heim, i); this.tut[i] = 1; this.warte[i] = 6 + this.ganz(6); return -1; }
         else if (d < 0.6) return richtung(dx, dz);
       }
     }
@@ -382,6 +395,10 @@ export class Schwarm {
     if (best < 0) return (w[i]! + 300 + this.ganz(420)) & MASKE;
     // Unter ihrer Schwelle riecht sie nichts und sucht. Ein paar Kundschafterinnen lassen sich ohnehin nicht führen.
     if (best < 0.02 || (!traegt && i % 8 === 0)) { const frei = (v < 0 ? (l >= r ? -140 : 140) : 0); return (w[i]! + frei + irr * 1.6) & MASKE; }
+    // Wird der Duft unter ihr dünner statt dicker, läuft sie verkehrt herum und dreht um. So finden sie an jeder Gabelung den stärkeren Ast, und das ist der kürzere.
+    const n = this.n, c = this.zelleBei(x[i]!, z[i]!), hier = Math.max(feld[c]!, feld[c + 1]!, feld[c - 1]!, feld[c + n]!, feld[c - n]!), merkt = Math.max(hier, this.merkt[i]! * 0.992);
+    this.merkt[i] = merkt;
+    if (hier < merkt * DUENNER && this.wurf() < 0.3) { this.merkt[i] = hier; return (w[i]! + HALB + irr) & MASKE; }
     if (v >= l && v >= r) return (w[i]! + irr * 0.35) & MASKE;
     return (w[i]! + (l > r ? -SPREIZT : SPREIZT) + irr * 0.35) & MASKE;
   }
@@ -397,11 +414,12 @@ export class Schwarm {
   /** Vor der Lücke. Es wird gedrängelt, und wenn genug da sind, hakt sich eine ein. */
   private draenge(i: number): boolean {
     const l = this.welt.luecke; if (!l) return false;
-    this.drang += 0.34; if (this.last[i]! > 0) this.px[i]!++;
+    // Wer trägt oder einer Spur folgt, drängelt; wer nur stöbert, geht wieder. Sonst risse die Brücke nie ab.
+    this.drang += this.last[i]! > 0 || this.futter[this.zelleBei(this.x[i]!, this.z[i]!)]! > 0.1 ? 0.34 : i % 8 === 0 ? 0.04 : 0; if (this.last[i]! > 0) this.px[i]!++;
     const oben = this.z[i]! < (l.z0 + l.z1) / 2;
     if (this.drang > DRANG && this.wurf() < 0.3) {
       const nr = this.haken(oben);
-      if (nr >= 0) { this.bruecke[nr] = i; this.lage[i] = LAGE.bruecke; this.platz[i] = nr; this.tut[i] = 0; this.zuletztHinueber = this.takt; return true; }
+      if (nr >= 0) { this.bruecke[nr] = i; this.lage[i] = LAGE.bruecke; this.platz[i] = nr; this.tut[i] = 0; this.zuletztHinueber = this.takt; /* Wer eine Weile dort hing, weiß nicht mehr, wie weit das Futter weg ist, und legt keine Spur mehr. */ this.marke[i] = 0; return true; }
     }
     if (this.wurf() < 0.82) { this.warte[i] = 2 + this.ganz(5); return true; }
     return false;
@@ -518,6 +536,8 @@ export class Schwarm {
     }
   }
   private imTropfen(): number { let n = 0; for (let i = 0; i < this.zahl; i++) if (this.lage[i] === LAGE.aufzug && (this.phase[i] === 11 || this.phase[i] === 13)) n++; return n; }
+  /** Klettert sie gerade von der sich lösenden Brücke zurück ans Ufer? */
+  kehrtUm(i: number): boolean { return this.phase[i] === 21; }
   /** Wartet sie noch vor dem Aufzug? */
   wartet(i: number): boolean { return this.lage[i] === LAGE.aufzug && this.phase[i] === 10; }
 }

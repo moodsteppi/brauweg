@@ -31,16 +31,16 @@ export function baueBaumraum(eltern: Group, u: Ameisenuniformen, stoffe: Ameisen
   const je = fein ? 72 : 48, reihen = fein ? 12 : 8, halb = Math.asin(BAUMLOCH.b / 2 / H);
   // Die Spalten liegen am Loch genau auf seinen Kanten, sonst fransten sie aus.
   const winkel = [...Array.from({ length: 13 }, (_, i) => -halb + (i / 12) * 2 * halb), ...Array.from({ length: je }, (_, i) => halb + ((i + 1) / je) * (2 * Math.PI - 2 * halb))];
-  const spalten = winkel.map((w, i) => { const imLoch = i <= 12, ab = imLoch ? Math.max(0, lochhoehe(Math.sin(w) * H * 0.9999)) : 0; return Array.from({ length: reihen + 1 }, (_, j) => { const y = ab + (DECKE - ab) * (j / reihen), r = wand(w, y), e = 0.02, dr = (wand(w + e, y) - wand(w - e, y)) / (2 * e), s = Math.sin(w), k = Math.cos(w); return ecke(s * r, y, k * r, -s + (k * dr) / r, 0.06, -k - (s * dr) / r, maserung(w, y), y * 0.8, w * 2); }); });
+  const spalten = winkel.map((w, i) => { const imLoch = i > 0 && i < 12, ab = imLoch ? Math.max(0, lochhoehe(Math.sin(w) * H * 0.9999)) : 0; return Array.from({ length: reihen + 1 }, (_, j) => { const y = ab + (DECKE - ab) * (j / reihen), r = wand(w, y), e = 0.02, dr = (wand(w + e, y) - wand(w - e, y)) / (2 * e), s = Math.sin(w), k = Math.cos(w); return ecke(s * r, y, k * r, -s + (k * dr) / r, 0.06, -k - (s * dr) / r, maserung(w, y), y * 0.8, w * 2); }); });
   for (let i = 0; i + 1 < spalten.length; i++) for (let j = 0; j < reihen; j++) viereck(spalten[i]![j]!, spalten[i]![j + 1]!, spalten[i + 1]![j + 1]!, spalten[i + 1]![j]!);
   // Der Durchgang durch den Stamm.
-  const bogen = Array.from({ length: 17 }, (_, i): P2 => { const t = -1 + i / 8, x = t * (BAUMLOCH.b / 2) * 0.999; return [x, i === 0 || i === 16 ? 0 : lochhoehe(x)]; });
+  const bogen = winkel.slice(0, 13).map((w, i): P2 => { const x = Math.sin(w) * H; return [x, i === 0 || i === 12 ? 0 : lochhoehe(x * 0.9999)]; });
   const innen = bogen.map(([x, y]) => { const w = Math.asin(x / H), r = wand(w, y); return ecke(Math.sin(w) * r, y, Math.cos(w) * r, -Math.sign(x) * 0.8, -0.5, 0, c.copy(KERN).lerp(HOLZ2, 0.3), 0, x + y); }), aussen = bogen.map(([x, y]) => ecke(x * 1.18, y * 1.06, Math.sqrt(AUSSEN * AUSSEN - x * x), -Math.sign(x) * 0.8, -0.5, 0, c.copy(HOLZ2), 1.1, x + y));
-  for (let i = 0; i < 16; i++) viereck(innen[i]!, innen[i + 1]!, aussen[i + 1]!, aussen[i]!);
+  for (let i = 0; i < 12; i++) { viereck(innen[i]!, innen[i + 1]!, aussen[i + 1]!, aussen[i]!); viereck(innen[i]!, aussen[i]!, aussen[i + 1]!, innen[i + 1]!); }
   // Der Bodenring: ausgetretenes Holz, innen läuft es rund ins Harz hinunter.
   const rund = fein ? 64 : 44, ringe = [[0, -0.09, 0.4], [0.012, -0.01, 0.6], [0.05, 0.022, 0.95], [0.14, 0.03, 1]].map(([dr, y, ny]) => Array.from({ length: rund + 1 }, (_, i) => { const w = (i / rund) * 2 * Math.PI, r = harzrand(w) + dr!; return ecke(Math.sin(w) * r, y!, Math.cos(w) * r, -Math.sin(w) * (1 - ny!), ny!, -Math.cos(w) * (1 - ny!), y! < 0 ? c.set('#7a4524') : maserung(w * 2, 0).lerp(KERN, 0.35), r, w * 2); }));
   ringe.push(Array.from({ length: rund + 1 }, (_, i) => { const w = (i / rund) * 2 * Math.PI, vorn = Math.abs(w > Math.PI ? w - 2 * Math.PI : w) < halb, r = vorn ? H + 0.02 : H + 0.12; return ecke(Math.sin(w) * r, 0.03, Math.cos(w) * r, 0, 1, 0, maserung(w * 2, 0), r, w * 2); }));
-  for (let j = 0; j + 1 < ringe.length; j++) for (let i = 0; i < rund; i++) viereck(ringe[j]![i]!, ringe[j]![i + 1]!, ringe[j + 1]![i + 1]!, ringe[j + 1]![i]!);
+  for (let j = 0; j + 1 < ringe.length; j++) for (let i = 0; i < rund; i++) viereck(ringe[j]![i]!, ringe[j + 1]![i]!, ringe[j + 1]![i + 1]!, ringe[j]![i + 1]!);
   // Die Schwelle im Durchgang.
   { const e = [[-0.72, H - 0.12, 0], [0.72, H - 0.12, 0], [0.84, AUSSEN - 0.02, 1], [-0.84, AUSSEN - 0.02, 1]].map(([x, q]) => ecke(x!, 0.026, q!, 0, 1, 0, c.copy(HOLZ1).lerp(HOLZ2, 0.4), q!, x!)); viereck(e[0]!, e[3]!, e[2]!, e[1]!); }
   // Die Decke wölbt sich nach oben ins Dunkle.
@@ -56,20 +56,25 @@ export function baueBaumraum(eltern: Group, u: Ameisenuniformen, stoffe: Ameisen
   // Fraßgänge: ein Muttergang, davon gehen seitlich die Larvengänge ab, jeder etwas länger als der davor.
   const gaenge = (w: number, y: number, hoch: number, dreh: number): void => {
     const p = (a: number, b: number): readonly [number, number, number] => { const x = a * Math.cos(dreh) - b * Math.sin(dreh), h = a * Math.sin(dreh) + b * Math.cos(dreh), ww = w + x / H, r = wand(ww, y + h) - 0.012; return [Math.sin(ww) * r, y + h, Math.cos(ww) * r]; };
-    const zug = (l2: readonly P2[], breit: number): void => { for (let i = 0; i + 1 < l2.length; i++) { k.linie(p(...l2[i]!), p(...l2[i + 1]!), breit, '#5a2e22'); } };
-    zug(Array.from({ length: 8 }, (_, i): P2 => [0.02 * Math.sin(i), -hoch / 2 + (i / 7) * hoch]), 7);
-    const zahl = Math.round(hoch / 0.09); for (let i = 0; i < zahl; i++) for (const s of [-1, 1]) { const b = -hoch / 2 + ((i + 0.5) / zahl) * hoch, lang = 0.14 + 0.24 * Math.sin(((i + 0.5) / zahl) * Math.PI) + z() * 0.06, neig = (i / zahl - 0.5) * 0.35; zug([[0, b], [s * lang * 0.45, b + neig * 0.4], [s * lang, b + neig + 0.02 * s]], 3.6); if (i % 2) { const q = p(s * lang, b + neig); k.bei(lage(q[0], q[1], q[2], w + Math.PI), () => k.blatt(kreis(0.022, 7), { farbe: '#3a1a1c' }, [], 0.004)); } }
+    const zug = (l2: readonly P2[], breit: number, farbe: string): void => { for (let i = 0; i + 1 < l2.length; i++) k.linie(p(...l2[i]!), p(...l2[i + 1]!), breit, farbe); };
+    const mitte = (b: number): number => 0.05 * Math.sin(b * 5 + w);
+    zug(Array.from({ length: 9 }, (_, i): P2 => { const b = -hoch / 2 + (i / 8) * hoch; return [mitte(b), b]; }), 5.5, '#7f4a30');
+    const zahl = Math.round(hoch / 0.062);
+    for (let i = 0; i < zahl; i++) for (const s of [-1, 1]) {
+      const t = (i + 0.5) / zahl, b = -hoch / 2 + t * hoch, lang = (0.08 + 0.24 * Math.sin(t * Math.PI)) * (0.85 + z() * 0.3), biegt = (t - 0.5) * 0.62, l2 = [0, 0.4, 0.75, 1].map((q): P2 => [mitte(b) + s * lang * q, b + biegt * lang * 1.6 * q * q]);
+      zug(l2.slice(0, 3), 1.5, '#8f5638'); zug(l2.slice(2), 2.6, '#7f4a30');
+    }
   };
-  gaenge(1.15, 1.35, 1.1, 0.15); gaenge(-1.35, 1.5, 1.25, -0.1); gaenge(2.45, 1.3, 1.2, -0.2); gaenge(-2.5, 1.2, 0.95, 0.25); if (fein) { gaenge(3.05, 2.3, 0.8, 1.2); gaenge(0.72, 2.35, 0.6, 0.5); gaenge(-0.62, 2.45, 0.5, -0.3); }
+  gaenge(1.2, 1.35, 1.0, 0.25); gaenge(-1.4, 1.45, 1.15, -0.2); gaenge(2.5, 1.35, 1.1, -0.35); gaenge(-2.45, 1.1, 0.85, 0.5); if (fein) { gaenge(3.1, 2.35, 0.7, 1.3); gaenge(0.72, 2.4, 0.55, 0.7); }
   // Harz läuft aus Rissen und leuchtet: eine Nase, die nach unten dicker wird, mit einem Tropfen.
   for (const [w, y, lang, dick] of [[0.85, 1.9, 0.9, 0.1], [1.75, 2.5, 1.5, 0.13], [-0.95, 2.1, 1.1, 0.11], [-1.9, 2.3, 1.2, 0.14], [2.85, 1.75, 1.1, 0.12], [-2.75, 2.55, 0.8, 0.1], [2.1, 1.0, 0.6, 0.085]] as const) {
     const pkt = Array.from({ length: 7 }, (_, i): readonly [number, number, number] => { const t = i / 6, ww = w + 0.03 * Math.sin(t * 5 + w), r = wand(ww, y - t * lang) - 0.01 - dick * 0.35 * t; return [Math.sin(ww) * r, y - t * lang, Math.cos(ww) * r]; });
-    k.stueck(() => { k.schlauch(pkt, (t) => dick * (0.28 + 0.72 * t) * (t > 0.94 ? 0.8 : 1), fein ? 8 : 6, glut('#ffab2e', 0.62)); const e = pkt[6]!; k.bei(lage(e[0], e[1] + dick * 0.2, e[2]), () => k.kugel(dick * 1.12, fein ? 9 : 7, glut('#ffb83e', 0.7))); });
+    k.stueck(() => { k.schlauch(pkt, (t) => dick * (0.28 + 0.72 * t) * (t > 0.94 ? 0.8 : 1), fein ? 8 : 6, glut('#ff9416', 0.36)); const e = pkt[6]!; k.bei(lage(e[0], e[1] + dick * 0.2, e[2]), () => k.kugel(dick * 1.12, fein ? 9 : 7, glut('#ffa526', 0.42))); });
     const e = pkt[4]!; k.bei(lage(e[0] * 0.95, e[1], e[2] * 0.95, w + Math.PI), () => k.fleck(FLECK.schein, dick * 6, lang * 0.8, '#ff9a2e', 0.34, 0));
     ander(w, y - lang * 0.7, () => k.blatt([[-0.018, 0], [0, -0.09], [0.018, 0], [0, 0.07]], { farbe: '#fff2c8', licht: [0.7, 0] }), dick * 1.35);
   }
   // Zapfen an der Decke, dazwischen Wurzelfäden.
-  for (let i = 0; i < (fein ? 13 : 8); i++) { const w = z() * 6.283, d = 0.5 + z() * 1.35, h = 0.3 + z() * 0.55; k.bei(lage(Math.sin(w) * d, DECKE + 0.1 + (1 - d / H) * 0.35, Math.cos(w) * d), () => { if (i % 3 === 2) k.schlauch([[0, 0.1, 0], [0.04, -h * 0.5, 0.02], [-0.02, -h * 1.1, 0]], (t) => 0.03 * (1 - t) + 0.006, 5, papp('#8a5a3c')); else k.drehkoerper([[0, -h], [0.05, -h * 0.7], [0.09, -0.02], [0.13, 0.12]], 7, glut('#ff9f2a', 0.45)); }); }
+  for (let i = 0; i < (fein ? 13 : 8); i++) { const w = z() * 6.283, d = 0.5 + z() * 1.35, h = 0.3 + z() * 0.55; k.bei(lage(Math.sin(w) * d, DECKE + 0.1 + (1 - d / H) * 0.35, Math.cos(w) * d), () => { if (i % 3 === 2) k.schlauch([[0, 0.1, 0], [0.04, -h * 0.5, 0.02], [-0.02, -h * 1.1, 0]], (t) => 0.03 * (1 - t) + 0.006, 5, papp('#8a5a3c')); else k.drehkoerper([[0, -h], [0.05, -h * 0.7], [0.09, -0.02], [0.13, 0.12]], 7, glut('#ff8a14', 0.34)); }); }
   // Baumpilze, winzige Türen der Ameisen mit Licht dahinter und eine Leiter aus Splittern.
   for (const [w, y, g2] of [[1.45, 0.62, 0.2], [1.55, 0.95, 0.15], [-1.55, 0.5, 0.18], [-2.2, 1.95, 0.16], [2.6, 0.42, 0.17]] as const) ander(w, y, () => k.stueck(() => k.bei(lage(0, 0, -0.02), () => { k.drehkoerper([[g2 * 0.5, -g2 * 0.35], [g2, 0], [g2 * 0.9, g2 * 0.16], [0, g2 * 0.24]], fein ? 11 : 8, papp('#e8785a')); k.drehkoerper([[g2 * 1.01, -0.004], [g2 * 1.02, g2 * 0.05], [g2 * 0.96, g2 * 0.1]], fein ? 11 : 8, papp('#fff0d2', 0)); })));
   for (const [w, y, farbe] of [[2.0, 0.3, '#7ff3e0'], [-2.05, 0.95, '#ffd35a'], [3.0, 0.75, '#ff9ad6'], [-1.15, 0.32, '#7ff3e0'], [2.25, 1.75, '#ffd35a']] as const) ander(w, y, () => {
@@ -78,7 +83,7 @@ export function baueBaumraum(eltern: Group, u: Ameisenuniformen, stoffe: Ameisen
     k.bei(lage(0, 0.1, 0.05), () => k.fleck(FLECK.schein, 0.28, 0.28, farbe, 0.5, 0)); k.bei(lage(0, -0.02, 0.05), () => k.quader(0.24, 0.02, 0.1, papp('#c98f58')));
   }, 0.045);
   // Die Kante des Lochs, mit Tusche nachgezogen.
-  for (let i = 0; i < 16; i++) { const [a, b] = [bogen[i]!, bogen[i + 1]!].map(([x, y]) => { const w = Math.asin(x / H), r = wand(w, y) - 0.012; return [Math.sin(w) * r, y, Math.cos(w) * r] as const; }); k.linie(a!, b!, 2.2); }
+  for (let i = 0; i < 12; i++) { const [a, b] = [bogen[i]!, bogen[i + 1]!].map(([x, y]) => { const w = Math.asin(x / H), r = wand(w, y) - 0.012; return [Math.sin(w) * r, y, Math.cos(w) * r] as const; }); k.linie(a!, b!, 2.2); }
   for (let i = 0; i < rund; i++) { const [a, b] = [i, i + 1].map((j) => { const w = (j / rund) * 2 * Math.PI, r = harzrand(w) + 0.045; return [Math.sin(w) * r, 0.03, Math.cos(w) * r] as const; }); k.linie(a!, b!, 1.6, '#5a2e22'); }
   const schmuck: Fertig = k.fertig(eltern, guete, fein ? 0 : 0.85, stoffe.satz);
 
@@ -94,7 +99,7 @@ export function baueBaumraum(eltern: Group, u: Ameisenuniformen, stoffe: Ameisen
       void main() {
         vec3 zu = normalize(uAuge - vOrt); float r = length(vOrt.xz), kipp = 1.0 - zu.y, flach = pow(kipp, 3.0);
         // Zum Rand hin dicker und dunkler, in der Mitte fast klar: Dort schaut man hindurch.
-        float rand = smoothstep(1.25, 1.98, r); vec3 farbe = mix(vec3(1.0, 0.72, 0.3), vec3(0.78, 0.36, 0.06), rand); float deckt = 0.035 + 0.5 * rand * rand + 0.3 * flach;
+        float rand = smoothstep(1.25, 1.98, r); vec3 farbe = mix(vec3(1.0, 0.72, 0.3), vec3(0.78, 0.36, 0.06), rand); float deckt = 0.03 + 0.4 * rand * rand + 0.24 * flach;
         // Schlieren, wie erstarrter Honig.
         float s = rausch(vOrt.xz * 1.6 + rausch(vOrt.xz * 2.3) * 1.5); deckt += 0.05 * smoothstep(0.56, 0.6, s) * (0.3 + rand);
         // Bläschen, die etwas tiefer stecken: Sie verschieben sich gegen die Oberfläche.

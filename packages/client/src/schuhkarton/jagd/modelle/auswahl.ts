@@ -12,9 +12,10 @@ import { baueStadt, type Stadtmodell } from './stadt';
 import { baueTerrarium, type Terrariummodell } from './terrarium';
 import { baueTunnel, type Tunnelmodell } from './tunnelbau';
 import { baueWaffen, type Waffenmodell } from './waffen';
+import { baueAmeisen, type Ameisenmodell } from './wildgarten';
 import { baueWirkung, type Wirkungsmodell } from './wirkung';
 
-export type { Alien, Dingmodell, Flitzermodell, Hausmodell, Jagdgesten, Menschfigur, Requisiten, Rohrmodell, Spurenmodell, Stadtmodell, Terrariummodell, Tunnelmodell, Waffenmodell, Wirkungsmodell };
+export type { Alien, Ameisenmodell, Dingmodell, Flitzermodell, Hausmodell, Jagdgesten, Menschfigur, Requisiten, Rohrmodell, Spurenmodell, Stadtmodell, Terrariummodell, Tunnelmodell, Waffenmodell, Wirkungsmodell };
 
 export const JAGDMODELLE: {
   haus: (a: Bauart) => Hausmodell;
@@ -31,6 +32,7 @@ export const JAGDMODELLE: {
   requisiten: (a: Bauart) => Requisiten;
   waffen: (a: Bauart) => Waffenmodell;
   terrarium: (a: Bauart) => Terrariummodell;
+  ameisen: (a: Bauart) => Ameisenmodell;
 } = {
   haus: baueHaus,
   dinge: baueDinge,
@@ -46,4 +48,5 @@ export const JAGDMODELLE: {
   requisiten: baueRequisiten,
   waffen: baueWaffen,
   terrarium: baueTerrarium,
+  ameisen: baueAmeisen,
 };
