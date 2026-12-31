@@ -162,7 +162,7 @@ export const KARTONWERTE = {
 
 export const DURCHGANG = {
   /** Sekunden von einem Ende zum anderen; beim Brett von oben nach unten oder zurück. Der Sprung von der Kante gehört dazu. */
-  dauer: { brett: 0.6, klappe: 0.8, fenster: 1.3, luke: 1.5, gitter: 1.0, mauerloch: 0.9, oberlicht: 2.1, abfluss: 1.1, grabung: 1.9, rohrloch: 0.5, bodenloch: 1, wandloch: 1.2, seil: 2.1, leiter: KARTONWERTE.leiter, bretterloch: 1.4, rutsche: 3.1, schiffsluke: 1.1, stadtloch: 0.6, stadtaufzug: 2.8, toilette: 3,
+  dauer: { brett: 0.6, klappe: 0.8, fenster: 1.3, luke: 1.5, gitter: 1.0, mauerloch: 0.9, oberlicht: 2.1, abfluss: 1.1, grabung: 1.9, rohrloch: 0.5, bodenloch: 1, wandloch: 1.2, seil: 2.1, leiter: KARTONWERTE.leiter, bretterloch: 1.4, rutsche: 3.1, schiffsluke: 1.1, toilette: 3,
     // Durch den Käfig geht niemand hindurch. Im Steigrohr klettert man hinauf; hinunter rutscht man (`rutscht`).
     flieger: 0, steigrohr: 4.6 } satisfies Record<DurchgangArt, number>,
   /** Im Steigrohr von oben nach unten. */

@@ -1,9 +1,15 @@
 /** Was im Bad der Kamera im Weg stehen kann: seine Wände und das Große darin. Gerechnet wird damit in freiblick.ts, von dort kommen auch die beiden Helfer. */
 import { BAD, WANNE } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
 import { BADTEILE, HEIZUNG, HEIZTUCH, KLO, TOEPFE, VORHANG, WASCHTISCH, type BadteilArt } from '@brauweg/schuhkarton-kern/jagd/badmoebel';
+import { STADTEINGANG } from '@brauweg/schuhkarton-kern/jagd/stadt';
 import type { Rechteck } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import type { Koerper } from './freiblick';
+
+/** Die geflieste Wand unter dem Wannenrand. Wer durch das Loch darin nach Tropfstadt ist, zwischen dem und der Kamera steht höchstens sie, nie die ganze Wanne. */
+export const WANNENFRONT = 'wannenfront';
+/** So viel (m) größer als das Loch zählt es: Die Kamera geht dicht an seinem Rand vorbei und soll ihn dabei nicht auflösen. */
+const LOCHLUFT = 0.14;
 
 type Teil = Koerper['teile'][number];
 type Um = (name: string, x0: number, x1: number, z0: number, z1: number, y1: number, teile: Koerper['teile'], y0?: number, geist?: boolean) => Koerper;
@@ -25,6 +31,7 @@ export function badkoerper(um: Um, voll: Voll, { hoch, behang, d, innenAb, doppe
     ding('vorhang', VORHANG.falten.x - VORHANG.falten.b / 2 - 0.3, VORHANG.falten.x + VORHANG.falten.b / 2 + 0.3, VORHANG.falten.z - 0.9, WANNE.z0 + 0.4, hoch, [voll(VORHANG.falten, 10, 0.3)]),
     ding('waschtisch', WASCHTISCH.x0, WASCHTISCH.x1 + 1.7, WASCHTISCH.z0 - 0.3, WASCHTISCH.z1 + 0.3, WASCHTISCH.platte + 3, teile('waschtisch', 'becken', 'lade')),
     ding('heizung', HEIZTUCH.x - HEIZTUCH.b / 2 - 0.2, b.x1, HEIZUNG.z0 - 0.7, HEIZTUCH.z + HEIZTUCH.t / 2 + 0.4, HEIZUNG.hoch + 1, teile('heizrippe')),
+    um(WANNENFRONT, b.x0 + knapp, WANNE.x1 + 0.02, WANNE.z0 - 0.35, WANNE.z0 + 0.1, WANNE.rand - 0.02, ((e, h) => [[b.x0, e.x - h, 0], [e.x - h, e.x + h, e.h + LOCHLUFT], [e.x + h, WANNE.x1, 0]].map(([von, bis, unten]) => voll({ x: (von! + bis!) / 2, z: e.z, b: bis! - von!, t: 0.12 }, WANNE.rand, unten)))(STADTEINGANG, STADTEINGANG.b / 2 + LOCHLUFT)),
     ding('klo', KLO.x0 - 0.7, KLO.x1 + 0.7, KLO.z0 - 0.3, b.z1, KLO.kasten.y + 3, teile('klo', 'spuelkasten')),
     ding('topfpflanze', TOEPFE[0].x - 2.2, TOEPFE[0].x + 2.2, TOEPFE[0].z - 2, TOEPFE[0].z + 1.85, hoch, [voll({ ...TOEPFE[0], b: 1.8, t: 1.8 }, TOEPFE[0].krone)]),
     ding('topfpflanze-mittel', TOEPFE[1].x - 1.6, TOEPFE[1].x + 1.6, TOEPFE[1].z - 1.6, TOEPFE[1].z + 1.6, hoch, [voll({ ...TOEPFE[1], b: 1.4, t: 1.4 }, TOEPFE[1].krone)]),

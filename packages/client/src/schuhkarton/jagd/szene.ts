@@ -47,6 +47,7 @@ import { Laubregung } from './laub';
 import { Flitzerfuehrung, type Flitzerlage } from './flitzerfuehrung';
 import { Kreaturfuehrung } from './kreaturfuehrung';
 import { Freiblick, stellenAn, vonObenZuSehen } from './freiblick';
+import { WANNENFRONT } from './freiblick-bad';
 import { gezeigte, kastenUm, Rahmen, Schilderblick, type Bildkasten, type Leib } from './freihalten';
 import { GEISTERRINGE } from './geisterwellen';
 import { Alienkamera, ausDerFerne, hoeheUnter, Menschkamera, rutschziel, sprungziel, strahlAufArena, Wackeln, zeigeflaechen, type Blickfang, type Figurenlage, type Kameralage } from './kamera';
@@ -73,6 +74,7 @@ import type { Ablaufbild, Spielablauf } from './spielablauf';
 import { nochOffen, waffenlagen, zielOrt } from './waffenlage';
 import { Nahblick } from './terrarium/nahblick';
 import { istAmTerrarium } from './werkfeld/lage';
+import { ausStadtbild, imHohlraum } from './stadtblick';
 import { Werkbild } from './werkfeld/werkbild';
 import type { Werkfeld } from './werkfeld/werkfeld';
 import { alienNr, Zuschauerkamera, type Folgeziel } from './zuschauerkamera';
@@ -126,7 +128,7 @@ const KLIRRT = {
 /** Das alles rüttelt am Auto. */
 const KRACHT: ReadonlySet<EreignisSicht['art']> = new Set<EreignisSicht['art']>(['rumms', 'flitzerKracht', 'einsteigen', 'aufgestemmt']);
 const WASSERSPRITZER = ['#6fb1d0', '#a9d6ea', '#ffffff'] as const;
-const LOECHRIG: ReadonlySet<DurchgangArt | undefined> = new Set<DurchgangArt>(['bodenloch', 'wandloch', 'rohrloch', 'stadtloch']);
+const LOECHRIG: ReadonlySet<DurchgangArt | undefined> = new Set<DurchgangArt>(['bodenloch', 'wandloch', 'rohrloch']);
 /** Im Augenblick des Einschlags steht alles, was nur Zierde ist, so lange fast still; Orte und Regeln laufen weiter. */
 const STEHT = 0.06;
 /** Um so viel heller wird es beim Einschlag, und so schnell vergeht das. */
@@ -166,8 +168,10 @@ const HAND_WEG = 0.22;
 const BLICKFANG = { nah: 8, weit: 21 } as const;
 /** So lange (s) dauert der Wechsel, bis vom Haus nichts mehr da ist, wenn man in einen Tunnel steigt. */
 const HINUNTER = 0.22;
-/** So nah am Loch in der Wannenfront wird Tropfstadt fertig gebaut. */
-const STADTNAH = 16, STADTNACHT = new Color('#2b1e38'), HIER: Punkt3 = { x: 0, y: 0, z: 0 };
+/** Unter dem Fußboden, wo man vom Haus nichts sieht. Tropfstadt zählt nicht dazu. */
+const unterDielen = (y: number): boolean => untenDrin(y) && !imStadt(y);
+/** Von so weit vor der Wannenfront sieht man durch ihr Loch noch in die Stadt; so nah hört man sie; und so sehr darf die Wanne schon durchscheinen, bis nichts mehr davon gezeigt wird: Sonst stünden Häuser im Badewasser. */
+const STADTSICHT = 22, STADTOHR = 13, WANNE_WEG = 0.3, HIER: Punkt3 = { x: 0, y: 0, z: 0 };
 /** So viel dunkler ist es dort. */
 const UNTEN_DUNKEL = 0.45;
 /** So nah (m) muss die Hand einer Gartentür sein, damit sie aufgeht. */
@@ -414,7 +418,6 @@ export class Szene {
     this.spielte = alt.spielte;
     this.unten = alt.unten;
     this.imBlech = alt.imBlech;
-    this.inStadt = alt.inStadt;
     this.schilder.uebernimm(alt.schilder);
     this.befreit = alt.befreit;
     this.groesse();
@@ -881,14 +884,14 @@ export class Szene {
     for (const a of vorrat.haus.betritt(this.figuren.fuesse)) this.krachklang.taste(a.stelle, a.taste);
     this.stelleKamera(b, dt);
     this.stelleSchilder(b, dt);
-    this.stelleTunnel(b, netz, zeit, dt);
+    this.stelleTunnel(b, netz, zeit);
+    this.stelleStadt(b, zeit, dt);
     this.stelleZeichen(b, dt);
     this.blitz *= Math.exp(-BLITZ.fall * dt);
     // Wer dem Auto zusieht, sieht auch, wie das Licht ausgeht.
-    const film = this.film.an ? this.filmauftrag(b) : null, hell = (1 - UNTEN_DUNKEL * this.unten) * (1 - FILM_DUNKEL * (film?.nr === AUTO ? lichtAus(film.t) : 0));
+    const film = this.film.an ? this.filmauftrag(b) : null, hell = (1 - UNTEN_DUNKEL * this.unten) * (1 - FILM_DUNKEL * (film?.nr === AUTO ? lichtAus(film.t) : 0)) * (1 + (vorrat.stadt.helligkeit() - 1) * (b.eigen ? this.kameraMensch.stadtnaehe : 0));
     this.himmel.intensity = HIMMEL * hell + BLITZ.hell * this.blitz;
     this.sonne.intensity = 2 * hell;
-    if (this.inStadt && this.unten > 0) vorrat.stadt.beleuchte(this.himmel, this.sonne);
     vorrat.haus.aktualisieren(dt);
     // Drinnen ist über den Mauern Papier wie eine Zimmerdecke, draußen Himmel.
     this.hintergrund.lerpColors(DECKE, LUFT, vorrat.haus.himmel());
@@ -896,7 +899,7 @@ export class Szene {
     vorrat.dinge.aktualisieren(dt);
     vorrat.waffen.aktualisieren(dt);
     vorrat.wirkung.aktualisieren(zier);
-    if (this.unten > 0 && !this.inStadt) vorrat.tunnel.aktualisieren(dt);
+    if (this.unten > 0) vorrat.tunnel.aktualisieren(dt);
   }
 
   /** Was inzwischen auf dem Bild geschehen ist: Einschläge, abgestellte Möbel und wer eben aufschlägt. `zeit`: So weit ist die Hand, `figuren`: so weit sind die anderen. */
@@ -1058,7 +1061,7 @@ export class Szene {
 
   private stelleMenschen(b: Ablaufbild, dt: number): void {
     this.bildklang.boden = bodenAus(b.bis, this.fest(b.bis));
-    this.figuren.stelle(b, dt, this.haelt, this.eigeneZeigen, this.bildklang.boden.fest, this.unten > 0.5 ? (this.inStadt ? 'stadt' : this.imBlech ? 'rohr' : 'tunnel') : 'oben', this.autositz, this.flucht && { mensch: b.neu.ich.mensch!, bild: this.flucht.figur, sitz: this.flucht.flitzer ? this.vorrat.flitzer.sitz : null });
+    this.figuren.stelle(b, dt, this.haelt, this.eigeneZeigen, this.bildklang.boden.fest, this.unten > 0.5 ? (this.imBlech ? 'rohr' : 'tunnel') : 'oben', this.autositz, this.flucht && { mensch: b.neu.ich.mensch!, bild: this.flucht.figur, sitz: this.flucht.flitzer ? this.vorrat.flitzer.sitz : null });
     this.hoereGlaeser(b);
     this.figuren.sterngroesse(b.eigen ? 1 : STERNE_VON_OBEN);
     for (const { ort, tempo } of this.figuren.rutscher) this.vorrat.wirkung.fahne(ort, tempo);
@@ -1082,7 +1085,7 @@ export class Szene {
       this.zuschauer.neu();
       const ort = inHand && g ? g.getWorldPosition(this.p) : { x: e.x, y: bildhoehe(e), z: e.z };
       if (b.frisch) this.kameraMensch.neu(e.winkel);
-      const k = this.kameraMensch.bild(dt, { x: ort.x, y: ort.y, z: ort.z, winkel: e.winkel, tempo: e.gefuehrt ? 0 : e.tempo, faehrt: !e.gefuehrt && e.figur.fahrt !== null, stadt: !inHand && imStadt(e.y) }, kamera.aspect, this.netzUnten(b) !== null && !imStadt(e.y), inHand ? null : this.blickfang(e), inHand || e.gefuehrt ? null : brettziel(e) ?? rutschziel(DURCHGAENGE[e.figur.gang?.nr ?? -1]?.art, e.figur.gang?.rueck) ?? sprungziel(e, DURCHGAENGE[kartonweg(b.neu.durchgaenge)?.nr ?? -1]), !inHand && !untenDrin(e.y) && (imIrrgang(ort) || inHoehle(ort)));
+      const k = this.kameraMensch.bild(dt, { x: ort.x, y: ort.y, z: ort.z, winkel: e.winkel, tempo: e.gefuehrt ? 0 : e.tempo, faehrt: !e.gefuehrt && e.figur.fahrt !== null, stadt: !inHand && imStadt(e.y) }, kamera.aspect, this.netzUnten(b) !== null, inHand ? null : this.blickfang(e), inHand || e.gefuehrt ? null : brettziel(e) ?? rutschziel(DURCHGAENGE[e.figur.gang?.nr ?? -1]?.art, e.figur.gang?.rueck) ?? sprungziel(e, DURCHGAENGE[kartonweg(b.neu.durchgaenge)?.nr ?? -1]), !inHand && !untenDrin(e.y) && (imIrrgang(ort) || inHoehle(ort)));
       if (b.frisch) this.nahblick.neu();
       const weg = e.gefuehrt || inHand ? null : e.figur.luftweg;
       if (b.frisch) this.luftkamera.neu();
@@ -1169,7 +1172,7 @@ export class Szene {
     const { menschen, durchgaenge } = b.bis, ich = b.neu.ich.mensch, unten = this.unten > 0.5;
     const figuren = menschen.flatMap(({ id }) => { const g = this.figuren.gruppeVon(id); if (!g) return []; const { x, y, z } = g.getWorldPosition(this.p); return [{ id, x, y, z, sichtbar: g.visible }]; });
     // Von oben sind die Wände weg, nur Möbel verdecken noch jemanden. Von unten kann auch eine Mauer oder der Fußboden dazwischen sein.
-    this.leiber = gezeigte(figuren, new Set(menschen.map((m) => m.id)), (f) => f.id === ich || (this.rahmen.zeigt(f.id, stellenAn(this.kamera.position, f).map((o) => this.imBild(o))) && (this.vonOben ? vonObenZuSehen(this.kamera.position, f) : untenDrin(f.y) === unten && this.frei.siehtBis(this.kamera.position, f, FENSTERGLAS))),
+    this.leiber = gezeigte(figuren, new Set(menschen.map((m) => m.id)), (f) => f.id === ich || (this.rahmen.zeigt(f.id, stellenAn(this.kamera.position, f).map((o) => this.imBild(o))) && (this.vonOben ? vonObenZuSehen(this.kamera.position, f) : unterDielen(f.y) === unten && this.frei.siehtBis(this.kamera.position, f, FENSTERGLAS))),
       (f) => MIT_SCHLOSS.some(({ nr, a }) => durchgaenge[nr]?.zustand === 'verriegelt' && Math.hypot(a.x - f.x, a.z - f.z) < SCHLOSSNAH && Math.abs(bildhoehe(a) - f.y) < 1));
     const p = this.v.rolle === 'alien' && b.neu.uhr.phase !== 'ende' ? this.erstes.ort : null, { traegt, haelt, flitzer, pflicht } = b.neu.alien;
     if (p && !traegt && haelt === null && flitzer === null && !pflicht) this.leiber.push({ x: p.x, y: p.y, z: p.z, halb: ALIEN.griffWeite, hoch: 0.1 });
@@ -1228,37 +1231,23 @@ export class Szene {
   /** Wie weit man schon unten ist: 0 oben, 1 im Tunnel oder im Rohr, dann ist vom Haus nichts mehr zu sehen. `imBlech`: ob man zuletzt in einem Rohr war. */
   private unten = 0;
   private imBlech = false;
-  /** Man war zuletzt in Tropfstadt. */
-  private inStadt = false;
-  /** In welchem Tunnelnetz die eigene Figur steckt, oder in den Rohren. Der kurze Gang unter der Kellerluke ist keins. */
-  private netzUnten(b: Ablaufbild): number | 'rohr' | 'stadt' | null {
+  /** In welchem Tunnelnetz die eigene Figur steckt, oder in den Rohren. Der kurze Gang unter der Kellerluke ist keins, und Tropfstadt gehört zum Bad. */
+  private netzUnten(b: Ablaufbild): number | 'rohr' | null {
     const e = b.eigen;
-    if (!e || !untenDrin(e.y) || this.gegriffen(b.neu.ich.mensch!)) return null;
-    if (imStadt(e.y)) return 'stadt';
+    if (!e || !unterDielen(e.y) || this.gegriffen(b.neu.ich.mensch!)) return null;
     if (imRohr(e.y)) return 'rohr';
     const { tunnel, daneben } = tunnelBei(e.x, e.z);
     return daneben < 1.2 ? tunnel.netz : null;
   }
-  private stelleTunnel(b: Ablaufbild, netz: number | 'rohr' | 'stadt' | null, zeit: number, dt: number): void {
-    const { haus, dinge, flitzer, terrarium, wirkung, spuren, tunnel, rohre, stadt } = this.vorrat, e = b.eigen, lage = stadtAus(b.bis);
-    // Was sich in Tropfstadt vor der Kamera auflöst, gibt den Blick auf Dunkles frei, nicht auf Papier.
-    (this.szene.background as Color).set(FARBE.papier).lerp(STADTNACHT, this.inStadt ? this.unten : 0);
-    // Häuser und Käfer entstehen neben dem Spiel her, sobald man in die Nähe des Lochs kommt.
-    if (lage && e && (this.inStadt || Math.hypot(e.x - STADTEINGANG.x, e.z - STADTEINGANG.z) < STADTNAH)) stadt.bereite(lage.wurf, netz === 'stadt');
+  private stelleTunnel(b: Ablaufbild, netz: number | 'rohr' | null, zeit: number): void {
+    const { haus, dinge, flitzer, terrarium, wirkung, spuren, tunnel, rohre } = this.vorrat, e = b.eigen;
     for (const g of [haus.gruppe, dinge.gruppe, terrarium.gruppe, wirkung.gruppe]) g.visible = this.unten < 1;
     flitzer.gruppe.visible &&= this.unten < 1;
     this.vorrat.waffen.gruppe.visible &&= this.unten < 1;
     for (const w of this.auftritte) { w.modell.gruppe.visible = this.unten < 1 && this.dabei.includes(w); if (this.unten > 0 || !this.dabei.includes(w)) w.welle.netz.visible = false; }
     spuren.netz.visible = this.unten <= 0;
-    if (this.unten === 0 || !e) { tunnel.stelle(null); rohre.stelle(null); stadt.stelle(null, dt); this.inStadt = false; return; }
-    if (netz !== null) { this.imBlech = netz === 'rohr'; this.inStadt = netz === 'stadt'; }
-    if (this.inStadt && lage) {
-      tunnel.stelle(null); rohre.stelle(null);
-      stadt.stelle({ zeit, lage, da: this.unten, figur: this.figuren.gruppeVon(b.neu.ich.mensch!)?.position ?? insBild(e), kamera: this.kamera, menschen: this.besucher(b) }, dt);
-      this.stadtklang.aktualisieren(dt, lage.wurf, lage.druck);
-      return;
-    }
-    stadt.stelle(null, dt);
+    if (this.unten === 0 || !e) { tunnel.stelle(null); rohre.stelle(null); return; }
+    if (netz !== null) this.imBlech = netz === 'rohr';
     // Dort unten zählt die Hand, die einem am nächsten ist, und die Welle, die gerade läuft.
     const oben = aliensIn(b.bis), horcht = oben.find((a) => a.horcht)?.horcht ?? null;
     const hand = oben.filter((a) => !a.pflicht).map((a) => a.hand).sort((p, q) => Math.hypot(p.x - e.x, p.z - e.z) - Math.hypot(q.x - e.x, q.z - e.z))[0] ?? null;
@@ -1267,8 +1256,22 @@ export class Szene {
     if (this.imBlech) { tunnel.stelle(null); rohre.stelle({ ...bild, da: this.unten }); }
     else { rohre.stelle(null); if (typeof netz === 'number') tunnel.stelle({ ...bild, netz }); }
   }
+  /**
+   * Tropfstadt liegt im Bad und wird mit ihm gezeichnet, sobald man durch das Loch in der Wannenfront hineinsehen kann: Kein Schnitt trennt drinnen und draußen. Gebaut wird
+   * sie von der ersten Sekunde der Runde an, in kleinen Stücken. Das Alien sieht von oben nie hinein, für seine Runde entsteht nichts.
+   */
+  private stelleStadt(b: Ablaufbild, zeit: number, dt: number): void {
+    const { stadt, haus } = this.vorrat, lage = stadtAus(b.bis), o = this.kamera.position, drin = imHohlraum(o), e = b.eigen, weit = STADTEINGANG.z - o.z;
+    if (!lage) { stadt.stelle(null, dt); haus.stadt(false); return; }
+    stadt.bereite(lage.wurf, drin);
+    const figur = e ? this.figuren.gruppeVon(b.neu.ich.mensch!)?.position ?? insBild(e) : o;
+    const zuSehen = this.unten < 1 && !this.vonOben && (drin || imHohlraum(figur) || (weit > 0 && weit < STADTSICHT && this.frei.anteil('wanne') < WANNE_WEG));
+    stadt.stelle(zuSehen ? { zeit, lage, figur, kamera: this.kamera, menschen: this.besucher(b), frontWeg: this.frei.anteil(WANNENFRONT) } : null, dt);
+    haus.stadt(zuSehen);
+    if (this.unten < 0.5 && Math.hypot(o.x - STADTEINGANG.x, weit) < STADTOHR) this.stadtklang.aktualisieren(dt, lage.wurf, lage.druck, ausStadtbild(figur));
+  }
   private besucher(b: Ablaufbild): Besucher[] {
-    return b.bis.menschen.flatMap((m): Besucher[] => { const g = imStadt(m.y) || (m.id === b.neu.ich.mensch && b.eigen && imStadt(b.eigen.y)) ? this.figuren.gruppeVon(m.id) : null, { x, y, z } = g?.position ?? HIER; return g ? [{ id: m.id, ort: { x, y, z }, tempo: m.gang ? 0 : m.tempo, faehrt: m.gang !== null }] : []; });
+    return b.bis.menschen.flatMap((m): Besucher[] => { const g = imStadt(m.y) || (m.id === b.neu.ich.mensch && b.eigen && imStadt(b.eigen.y)) ? this.figuren.gruppeVon(m.id) : null, { x, y, z } = g?.position ?? HIER; return g ? [{ id: m.id, ort: { x, y, z }, tempo: m.gang ? 0 : m.tempo }] : []; });
   }
   /** Die Tür zur Garage geht auf, sobald eine Hand dorthin will, und bleibt offen, solange sie drüben ist. Die zum Bad ebenso. */
   private torOffen({ bis }: Ablaufbild, { von, bis: ende, bei }: { von: number; bis: number; bei: number } = GARAGENTOR, drueben: (p: Punkt) => boolean = inGarage): boolean {

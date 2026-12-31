@@ -554,7 +554,7 @@ describe('Unter der Erde und im Garten', () => {
   it('in Tropfstadt steht der Wegpunkt am Loch, auf dessen Höhe, und von dort geht es weiter; Pfeile zu Ausgängen gibt es dort nicht', () => {
     const s = frischeSicht('mensch'); kenntAusgaenge(s, 'klappe', 'fenster', 'luke');
     expect(lage(s).auswege.length).toBeGreaterThan(0);
-    for (const ort of [stadtOrt(12, 0.3, 1), stadtOrt(-6, 0.3, -2), stadtOrt(1.5, TORHOEHE, 1.8)]) {
+    for (const ort of [stadtOrt(10.9, 0.3, 3.4), stadtOrt(-1.9, 0.3, 5), stadtOrt(0.6, TORHOEHE, 0.75)]) {
       stelle(s, ort); Object.assign(ich(s), { geheim: { verdeckt: true, gedeckt: false }, tempo: 0 });
       const { mensch, auswege } = lage(s), { ziel, versteckt } = mensch!;
       expect(ziel!.weg[0]).toEqual({ x: stadtDrin.x, z: stadtDrin.z });

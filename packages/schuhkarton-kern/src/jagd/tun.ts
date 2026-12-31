@@ -94,8 +94,8 @@ export function vorPanne({ hand, pannen }: { hand: Punkt; pannen: readonly Panne
   return bestes;
 }
 
-/** Da läuft man einfach hinein (rohre.ts, stadt.ts). */
-export const OHNE_KNOPF: ReadonlySet<DurchgangArt> = new Set<DurchgangArt>(['rohrloch', 'steigrohr', 'stadtloch', 'stadtaufzug']);
+/** Da läuft man einfach hinein (rohre.ts, flieger.ts). */
+export const OHNE_KNOPF: ReadonlySet<DurchgangArt> = new Set<DurchgangArt>(['rohrloch', 'steigrohr']);
 /** Passt diese Waffe zu diesem Ausgang? */
 export const waffePasst = (waffe: WaffenArt, nr: number): boolean => WAFFE_FUER[DURCHGAENGE[nr]!.art] === waffe;
 /** Vor welchem offenen Ausgang ist die Hand? Gemeint ist der Ausgang selbst oder die Stelle, an der das Alien beim Zumachen steht. Ob die Waffe passt, ist eine andere Frage. */

@@ -114,14 +114,15 @@ describe('Nichts liegt in einer Ebene mit etwas anderem', () => {
     expect(stellen([f.gruppe], ueberall)).toEqual([]);
     m.entsorgen(); f.entsorgen();
   }, 240_000);
-  it('in der Tropfstadt unter der Wanne', () => {
+  // Jeder Wurf stellt andere Häuser und Läden nebeneinander.
+  it.each([7, 4, 6, 23])('in der Tropfstadt unter der Wanne, Wurf %s', (wurf) => {
     const m = baueStadt({ guete: 'hoch' });
-    m.bereite(7, true);
-    // Ein Blick über den Markt, damit Boote, Räder und Aufzug dort stehen, wo sie hingehören.
-    const kamera = new PerspectiveCamera(100, 2, 0.1, 200), mitte = insBild(stadtOrt(0, 1, 2)), von = insBild(stadtOrt(-8, 6, 9));
+    m.bereite(wurf, true);
+    // Ein Blick über die ganze Stadt, damit Boot und Räder dort stehen, wo sie hingehören.
+    const kamera = new PerspectiveCamera(100, 2, 0.1, 200), mitte = insBild(stadtOrt(4, 0.5, 2.6)), von = insBild(stadtOrt(-2.2, 4.4, 5.6));
     kamera.position.set(von.x, von.y, von.z); kamera.lookAt(mitte.x, mitte.y, mitte.z); kamera.updateMatrixWorld(true);
     m.gruppe.updateMatrixWorld(true);
-    m.stelle({ zeit: 3, lage: { wurf: 7, druck: 0.4, fund: { art: 'murmel', ort: 4, mensch: null, fertig: false }, unruhe: {} }, da: 1, figur: mitte, kamera, menschen: [{ id: 0, ort: mitte, tempo: 0, faehrt: false }] }, 0.05);
+    m.stelle({ zeit: 3, lage: { wurf, druck: 0.4, fund: { art: 'murmel', ort: 4, mensch: null, fertig: false }, unruhe: {} }, frontWeg: 0, figur: mitte, kamera, menschen: [{ id: 0, ort: mitte, tempo: 0 }] }, 0.05);
     const l = leereListe();
     // Die Käfer stellt erst der Shader an ihren Platz, hier säßen sie alle aufeinander.
     sammle(l, m.gruppe, 'stadt', (o) => !(o instanceof Mesh && o.geometry instanceof InstancedBufferGeometry));

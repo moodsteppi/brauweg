@@ -29,7 +29,7 @@ export interface Stumm { stumm: string }
 export type Antwort = Klangname | readonly Klangname[] | Stumm;
 type Zuordnung = { readonly [A in Ereignisart]: Antwort | ((e: Extract<EreignisInhalt, { art: A }>, u: Umstand) => Antwort) };
 
-const DURCHGANG: Record<DurchgangArt, Klangname> = { brett: 'dielen', klappe: 'klappe', fenster: 'klappe', luke: 'dielen', gitter: 'gitter', mauerloch: 'broeckeln', oberlicht: 'seil', abfluss: 'rohr_rutscht', toilette: 'spuelung', grabung: 'broeckeln', rohrloch: 'blech_beult', bretterloch: 'holz_bricht', rutsche: 'rohr_rutscht', schiffsluke: 'klappe', bodenloch: 'rolle_rutscht', wandloch: 'pappe_schlupf', seil: 'seil', leiter: 'diele_knarrt', stadtloch: 'rolle_rutscht', stadtaufzug: 'seil', flieger: 'gitter', steigrohr: 'blech_beult' };
+const DURCHGANG: Record<DurchgangArt, Klangname> = { brett: 'dielen', klappe: 'klappe', fenster: 'klappe', luke: 'dielen', gitter: 'gitter', mauerloch: 'broeckeln', oberlicht: 'seil', abfluss: 'rohr_rutscht', toilette: 'spuelung', grabung: 'broeckeln', rohrloch: 'blech_beult', bretterloch: 'holz_bricht', rutsche: 'rohr_rutscht', schiffsluke: 'klappe', bodenloch: 'rolle_rutscht', wandloch: 'pappe_schlupf', seil: 'seil', leiter: 'diele_knarrt', flieger: 'gitter', steigrohr: 'blech_beult' };
 const STADT: Record<'warnt' | 'laeutet' | 'gefunden' | 'getauscht', Klangname | readonly Klangname[]> = { warnt: 'gloeckchen', laeutet: ['gloeckchen', 'dose_scheppert'], gefunden: 'schluessel', getauscht: ['schluessel_alle', 'knopf_klackt'] };
 /** Beim Heben klingt Hohles aus Pappe anders als der Rest. */
 const PAPPE: ReadonlySet<DingArt | undefined> = new Set(['karton', 'schachtel', 'klorolle']);

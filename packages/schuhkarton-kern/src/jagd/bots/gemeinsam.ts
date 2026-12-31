@@ -15,7 +15,6 @@ import { gruenBei, gruenTempo } from '../gruen.js';
 import { BIOSPHAERE, hinterGlas, inHoehle, klappenFlaeche } from '../biosphaere.js';
 import { krachBei } from '../krach.js';
 import { ROHREBENE, imRohr, passtInsRohr } from '../rohre.js';
-import { STADTWEG } from '../stadtnetz.js';
 import { imTunnel, lochBei, untenDrin } from '../tunnel.js';
 import { aliensIn } from '../tun.js';
 import type { Flaeche, Hausstand, Lauffigur, OffeneAufgabe, Punkt, Punkt3, Sicht, SpielArt } from '../typen.js';
@@ -185,9 +184,8 @@ function* baueNetz(): Generator<void, Netz> {
     }
   }
   for (const d of DURCHGAENGE) {
-    // Nach Tropfstadt will kein Bot. Gerät er hinein, führt ihn stadtnetz.ts wieder heraus.
     // Unter die Decke will kein Bot: Dort sitzt er sicher, und die Runde steht. Wer fliegt, geht am Seil hinauf (bots/flieger.ts).
-    if (d.hinaus || STADTWEG.has(d.art) || d === STEIGWEG) continue;
+    if (d.hinaus || d === STEIGWEG) continue;
     // Ein Loch hat keinen Knoten in der Mitte: hinein geht es vom Rand, und heraus kommt man daneben.
     const a = knotenBei(netz, d.a), b = knotenBei(netz, d.b, 1), kosten = gangDauer(d) + WEGE.gang;
     knoten[a]!.kanten.push({ nach: b, art: 'gang', kosten, gang: d.nr });

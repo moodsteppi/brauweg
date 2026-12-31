@@ -1,26 +1,29 @@
 /**
  * Die Werkstoffe von Tropfstadt. Sie malen wie die vom Haus (stil-haus.ts), dieselben Muster, dieselben Tuschelinien, aber statt Sonne und Himmel gilt das gebackene Licht
- * (licht.ts): warme Laternen, der leuchtende Stein und das Tageslicht, das durch den Abfluss fällt. Dazu Dunst in der Ferne.
+ * (licht.ts): warme Laternen, der leuchtende Stein und das Tageslicht, das durch das Loch und unter dem Wannenrand hereinfällt. Dazu ein Hauch von Dunst.
  *
  * `uHell` ist die Kraft aus dem Wasserrad: Mit ihr werden alle Lichter heller, die am Kabel hängen (die zweite Zahl von `aLicht`). Und was zwischen Kamera und Figur steht,
  * löst sich in Punkte auf: Kleines in einem Schlauch um den Blick, ein Haus im Ganzen (`uWeg`).
  */
 import { AddEquation, Color, CustomBlending, DoubleSide, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, Vector3, Vector4, type IUniform, type Material, type Texture } from 'three';
 
+import { BAUCH, STADTRAND } from '@brauweg/schuhkarton-kern/jagd/stadt';
+
 import { musterbild, type Guete, type Stoffsatz, type Uniformen } from '../../../modelle/stil-haus';
 import { LICHTAB, LICHTMASS, LICHTSPITZE } from './licht';
 
-/** So viele Häuser können zugleich im Weg stehen. */
-export const HAEUSER_WEG = 4;
-export const NEBEL = new Color('#1a2140');
+/** So viele Häuser können zugleich im Weg stehen. Die Stelle danach gehört der Wannenfront, die sich mit der vom Haus auflöst (freiblick.ts). */
+export const HAEUSER_WEG = 5, FRONT_WEG = HAEUSER_WEG;
+const KAESTEN = HAEUSER_WEG + 1;
+export const NEBEL = new Color('#2a2a4a');
 
 export interface Stadtuniformen extends Uniformen, Record<string, IUniform> {
-  uHell: { value: number }; uDa: { value: number }; uAuge: { value: Vector3 }; uFigur: { value: Vector3 }; uFrei: { value: number };
+  uHell: { value: number }; /** Wie weit das Wasser in der Leitung geflossen ist und wie stark es strömt. */ uFluss: { value: number }; uStrom: { value: number }; uAuge: { value: Vector3 }; uFigur: { value: Vector3 }; uFrei: { value: number };
   uWeg: { value: Vector4[] }; uWegHoch: { value: Vector3[] }; uLicht: { value: Texture | null };
 }
 export const stadtuniformen = (): Stadtuniformen => ({
-  uTag: { value: 1 }, uZeit: { value: 0 }, uHell: { value: 1 }, uDa: { value: 1 }, uAuge: { value: new Vector3() }, uFigur: { value: new Vector3() }, uFrei: { value: 0 },
-  uWeg: { value: Array.from({ length: HAEUSER_WEG }, () => new Vector4()) }, uWegHoch: { value: Array.from({ length: HAEUSER_WEG }, () => new Vector3()) }, uLicht: { value: null },
+  uTag: { value: 1 }, uZeit: { value: 0 }, uHell: { value: 1 }, uFluss: { value: 0 }, uStrom: { value: 0.4 }, uAuge: { value: new Vector3() }, uFigur: { value: new Vector3() }, uFrei: { value: 0 },
+  uWeg: { value: Array.from({ length: KAESTEN }, () => new Vector4()) }, uWegHoch: { value: Array.from({ length: KAESTEN }, () => new Vector3()) }, uLicht: { value: null },
   uAb: { value: new Vector3(...LICHTAB) }, uMass: { value: new Vector3(...LICHTMASS) }, uNebel: { value: NEBEL },
 });
 
@@ -46,47 +49,55 @@ export const ECKE_GLSL = /* glsl */ `
       return mat4(1.0);
     #endif
   }`;
-/** `sieb(zaeh)`: Was wegsoll, fällt hier weg; `zaeh` bleibt so viel davon stehen. `lichtet`: Farbe im Licht. */
+/** So viel leuchtet das Email vom Becken von selbst. Nichts anderes hat genau diesen Wert, daran erkennt es der Stoff. */
+export const EMAILLICHT = [0.06, 0.04] as const;
+/** `sieb(zaeh)`: Was wegsoll, fällt hier weg; `zaeh` bleibt so viel davon stehen, damit man von einem Haus noch die Striche ahnt. `lichtet`: Farbe im Licht. */
 export const PUNKT_GLSL = /* glsl */ `
   precision highp sampler3D;
   uniform sampler3D uLicht;
   uniform vec3 uAb, uMass, uNebel, uAuge, uFigur;
-  uniform float uHell, uDa, uZeit, uFrei;
-  uniform vec4 uWeg[${HAEUSER_WEG}];
-  uniform vec3 uWegHoch[${HAEUSER_WEG}];
+  uniform float uHell, uZeit, uFrei;
+  uniform vec4 uWeg[${KAESTEN}];
+  uniform vec3 uWegHoch[${KAESTEN}];
   varying vec3 vOrt;
+  /** Wanne, Bauch und Decke: Die Kamera ist immer darin, also stehen sie nie im Weg. Löste sich hier etwas auf, sähe man ins Leere. */
+  bool huelle(vec3 p) {
+    return p.y > ${(STADTRAND.decke - 0.2).toFixed(2)} || p.x < ${(STADTRAND.x0 + 0.05).toFixed(2)} || p.x > ${(STADTRAND.x1 - 0.05).toFixed(2)} || p.z > ${(STADTRAND.z1 - 0.05).toFixed(2)}
+      || (p.y > ${(BAUCH.y - 0.02).toFixed(2)} && p.x > ${(BAUCH.x0 - 0.1).toFixed(2)} && p.x < ${(BAUCH.x1 + 0.1).toFixed(2)} && p.z > ${(BAUCH.z0 - 0.1).toFixed(2)} && p.z < ${(BAUCH.z1 + 0.1).toFixed(2)});
+  }
   float korn() { return fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))); }
   void sieb(float zaeh) {
-    float da = uDa;
-    if (uFrei > 0.5 && vOrt.y > uFigur.y + 0.14) {
+    float da = 1.0;
+    for (int i = 0; i < ${KAESTEN}; i++) {
+      vec4 k = uWeg[i];
+      vec3 h = uWegHoch[i];
+      if (h.z > 0.0 && vOrt.x > k.x && vOrt.x < k.y && vOrt.z > k.z && vOrt.z < k.w && vOrt.y > h.x && vOrt.y < h.y) da = min(da, h.z > 1.0 ? 0.0 : max(zaeh, 1.0 - h.z));
+    }
+    if (uFrei > 0.0 && vOrt.y > uFigur.y + 0.12 && !huelle(vOrt)) {
       vec3 hin = uFigur + vec3(0.0, 0.7, 0.0) - uAuge;
       float l = length(hin);
       hin /= l;
       float t = dot(vOrt - uAuge, hin), r = length(vOrt - uAuge - hin * t);
-      if (t < l - 0.45) da = min(da, max(zaeh, smoothstep(0.42, 0.85, r)));
-      for (int i = 0; i < ${HAEUSER_WEG}; i++) {
-        vec4 k = uWeg[i];
-        vec3 h = uWegHoch[i];
-        if (h.z > 0.0 && vOrt.x > k.x && vOrt.x < k.y && vOrt.z > k.z && vOrt.z < k.w && vOrt.y > h.x && vOrt.y < h.y) da = min(da, max(zaeh, 1.0 - h.z));
-      }
+      if (t < l - 0.35) da = min(da, max(zaeh, mix(1.0, smoothstep(0.24, 0.52, r), uFrei)));
     }
     if (da < 0.999 && korn() >= da) discard;
   }
   vec4 raumlicht(vec3 p) { vec4 l = texture(uLicht, (p - uAb) / uMass); return l * l * ${LICHTSPITZE.toFixed(1)}; }
-  /** Drei weiche Stufen wie auf Papier. */
-  float gestuft(float h) { return mix(h, 0.16 * smoothstep(0.02, 0.12, h) + 0.3 * smoothstep(0.24, 0.4, h) + 0.42 * smoothstep(0.62, 0.86, h) + 0.6 * smoothstep(1.2, 1.7, h), 0.55); }
+  /** Drei weiche Stufen wie auf Papier. So eng, wie es ist, hängt überall eine Laterne dicht an der Wand; mehr als hell wird es dort nicht. */
+  float gestuft(float h) { return mix(h / (1.0 + 0.7 * h), 0.14 * smoothstep(0.02, 0.12, h) + 0.24 * smoothstep(0.24, 0.4, h) + 0.28 * smoothstep(0.62, 0.86, h) + 0.16 * smoothstep(1.2, 1.7, h), 0.55); }
   vec3 dunst(vec3 farbe) {
-    float d = length(vOrt - uAuge), f = 1.0 - exp(-d * 0.021 - d * d * 0.0004);
-    vec3 n = mix(uNebel, uNebel * 2.4 + vec3(0.02, 0.07, 0.08), smoothstep(-1.0, 11.0, vOrt.y));
-    return mix(farbe, n, min(0.82, f));
+    // Draußen im Bad ist keiner: Von dort zählt nur das Stück hinter der Front.
+    float d = length(vOrt - uAuge) * (uAuge.z < 0.0 ? clamp(vOrt.z / (vOrt.z - uAuge.z), 0.0, 1.0) : 1.0), f = 1.0 - exp(-d * 0.024 - d * d * 0.0011);
+    vec3 n = mix(uNebel, uNebel * 2.0 + vec3(0.03, 0.06, 0.07), smoothstep(0.0, 4.5, vOrt.y));
+    return mix(farbe, n, min(0.6, f));
   }
   vec3 lichtet(vec3 farbe, vec3 n, vec2 eigen) {
-    vec4 l = raumlicht(vOrt + n * 0.42);
+    vec4 l = raumlicht(vOrt + n * 0.2);
     vec3 lampen = l.rgb * uHell;
     float h = max(1e-3, dot(lampen, vec3(0.32, 0.5, 0.18)));
     lampen *= gestuft(h) / h;
-    vec3 himmel = vec3(0.60, 0.86, 1.0) * l.a * (0.34 + 0.66 * max(0.0, n.y));
-    vec3 grund = mix(vec3(0.105, 0.085, 0.18), vec3(0.15, 0.175, 0.30), 0.5 + 0.5 * n.y);
+    vec3 himmel = vec3(0.86, 0.95, 1.0) * l.a * (0.55 + 0.45 * abs(n.y));
+    vec3 grund = mix(vec3(0.15, 0.125, 0.19), vec3(0.17, 0.18, 0.27), 0.5 + 0.5 * n.y);
     return farbe * (grund + lampen + himmel) + farbe * (eigen.x + eigen.y * uHell);
   }`;
 const SCHLUSS = /* glsl */ `
@@ -113,7 +124,8 @@ function flaechen(u: Stadtuniformen, muster: Texture): ShaderMaterial {
       varying vec3 vMuster, vFarbe, vNorm;
       varying vec2 vEigen;
       void main() {
-        sieb(0.0);
+        // Email löst sich nie auf, auch nicht, wo der Umriss eines Hauses in den Bauch oder den Rand ragt: Dahinter ist nichts mehr.
+        if (distance(vEigen, vec2(${EMAILLICHT.map((w) => w.toFixed(3)).join(', ')})) > 0.004) sieb(0.0);
         vec3 n = normalize(vNorm);
         if (dot(n, uAuge - vOrt) < 0.0) n = -n;
         vec3 farbe = vFarbe * texture(uMuster, vec3(vMuster.xy, floor(vMuster.z + 0.5))).rgb;
@@ -129,12 +141,13 @@ function linien(u: Stadtuniformen): ShaderMaterial {
       attribute vec3 aEnde;
       attribute vec2 aSeite;
       varying vec3 vFarbe;
+      varying float vStrich;
       void main() {
         mat4 l = stadtlage();
         vec4 o = l * vec4(position, 1.0);
-        vOrt = o.xyz; vFarbe = farbton(color);
+        vOrt = o.xyz; vFarbe = farbton(color); vStrich = abs(aSeite.x);
         vec4 p = modelViewMatrix * o;
-        float breite = clamp(-p.z * 0.002, 0.008, 0.03) * aSeite.y;
+        float breite = clamp(-p.z * 0.002, 0.0045, 0.03) * aSeite.y;
         if (aSeite.x == 0.0) p.xyz += normalize(mat3(modelViewMatrix) * mat3(l) * aEnde) * breite;
         else {
           vec4 q = modelViewMatrix * l * vec4(aEnde, 1.0);
@@ -151,8 +164,10 @@ function linien(u: Stadtuniformen): ShaderMaterial {
       }`,
     fragmentShader: /* glsl */ `${PUNKT_GLSL}
       varying vec3 vFarbe;
+      varying float vStrich;
       void main() {
-        sieb(0.16);
+        // Der Umriss runder Körper ist ihre Rückseite, etwas aufgeblasen: Bliebe davon etwas stehen, läge ein Punktraster über dem ganzen Haus.
+        sieb(0.16 * vStrich);
         vec4 l = raumlicht(vOrt);
         gl_FragColor = vec4(dunst(vFarbe * (0.3 + 0.75 * min(1.0, dot(l, vec4(0.4))))), 1.0);${SCHLUSS}
       }`,

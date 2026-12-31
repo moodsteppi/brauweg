@@ -1,11 +1,13 @@
 /**
- * Was die Käfer tun: verkaufen, einkaufen, Körbe schleppen, schrauben, am Brunnen schöpfen, schwatzen, den Stein hüten; die Kinder spielen Fangen. Bleibt ein Mensch
+ * Was die Käfer tun: verkaufen, einkaufen, Körbe schleppen, am Wasserwerk schrauben, die Becher unter dem Leck leeren, schwatzen, den Stein hüten; die Kinder spielen Fangen. Bleibt ein Mensch
  * stehen, schauen sie ihn an und winken. Bleibt er zu lange, tuscheln sie, dann schlagen sie Lärm (`unruhe`, stadtleben.ts im Kern).
+ *
+ * Alle drei Völker leben in beiden Vierteln und tun alles: Wer reich ist und wer arm, sieht man an den Häusern, nie an den Leuten.
  *
  * Nur Bild: Jedes Gerät denkt sich das selbst aus, an niemandem stößt man sich. Damit keiner durch Mauern läuft, stehen Wege und Plätze hier von Hand, und
  * stadt.test.ts hält sie gegen die Körper des Grundrisses. Alles örtlich (stadt.ts).
  */
-import { AUFZUG, BAUPLAETZE, BRUNNEN, STADTKOERPER, STEINPLATZ, TERRASSE, THEKE, TORHOEHE, type Bauplatz } from '@brauweg/schuhkarton-kern/jagd/stadt';
+import { BAUPLAETZE, PFLASTER as P, ROHRHOF, STADTKOERPER, STEINPLATZ, THEKE, TORHOEHE, type Bauplatz } from '@brauweg/schuhkarton-kern/jagd/stadt';
 import { TUSCHELN } from '@brauweg/schuhkarton-kern/jagd/stadtleben';
 
 import { wuerfel } from '../../../modelle/stil-haus';
@@ -38,21 +40,20 @@ function weg(ecken: readonly (readonly [number, number])[], y: number, rund = fa
   const bei = (i: number): number => roh[rund ? (i + roh.length) % roh.length : Math.max(0, Math.min(roh.length - 1, i))]!.y;
   return { rund, lang: (roh.length - (rund ? 0 : 1)) * SCHRITT, punkte: roh.map((p, i) => ({ ...p, y: (bei(i - 2) + bei(i - 1) + bei(i) + bei(i + 1) + bei(i + 2)) / 5 })) };
 }
-const kreisweg = (x: number, z: number, r: number, n = 24): [number, number][] => Array.from({ length: n }, (_, i) => { const w = (i / n) * 2 * Math.PI; return [x + Math.cos(w) * r, z + Math.sin(w) * r]; });
-const P = 0.3;
+const bogenweg = (x: number, z: number, r: number, von: number, bis: number, n = 14): [number, number][] => Array.from({ length: n + 1 }, (_, i) => { const w = von + (i / n) * (bis - von); return [x + Math.cos(w) * r, z + Math.sin(w) * r]; });
 export const WEGE = {
-  /** Die Ladenstraße hinunter zum Markt. */
-  nord: weg([[-7.8, -5.55], [6.8, -5.55], [11.8, -5.5], [13.3, -4.4], [13.3, -2.3]], P),
-  /** Auf der anderen Seite des Kanals. */
-  sued: weg([[-7.9, -2.95], [6.9, -2.95], [8.6, -2.5], [10.2, -1.2], [10.9, 0.4]], P),
-  /** Vom Markt die Osttreppe hinauf, die Terrasse entlang und im Westen wieder hinunter. */
-  terrasse: weg([[12.4, 1.9], [13.1, 3.2], [13.2, 5.2], [15.8, 6.2], [15.6, 6.85], [12, 6.8], [11.2, 6.05], [1.2, 6.05], [0.18, 5.9], [0.15, 5.15], [-3, 5.15]], P),
-  /** Unter der Terrasse vorbei nach Westen. */
-  gasse: weg([[10.2, 1.8], [10, 3.3], [8, 3.75], [1.6, 3.8], [1.3, 4.35], [-1.4, 4.35], [-4.6, 4.4], [-5.2, 5.2], [-5, 7.7]], P),
-  galerie: weg([[-7.9, 2.15], [-3, 2.15], [-1.9, 1.7]], TORHOEHE),
-  /** Die Treppe vom Tor bis zum Markt. */
-  treppe: weg([[1.4, 1.7], [2.7, 1.75], [5.8, 1.75], [7.3, 1.75], [10, 1.6]], TORHOEHE),
-  fangen: weg(kreisweg(BRUNNEN.x, BRUNNEN.z, 2.15), P, true),
+  /** Vom Tor hinunter und durch die Torgasse bis zur Südgasse. */
+  tor: weg([[0.05, 0.62], [0.05, 1.4], [0.22, 2.4], [0.1, 3.6], [0.05, 4.92]], TORHOEHE),
+  /** Den Kai entlang und im Osten hinunter. */
+  kai: weg([[1.3, 1.34], [3.6, 1.32], [6.2, 1.3], [9.2, 1.32], [10.85, 1.4], [10.92, 2.6], [10.9, 4.9]], P),
+  sued: weg([[-1.55, 4.98], [2, 5.02], [5.5, 4.95], [8, 5.02], [10.9, 4.98]], P),
+  /** Zwischen den Hütten hindurch zum Abfluss. */
+  huetten: weg([[-0.2, 3.3], [1.1, 3.3], [2.6, 3.3], [2.66, 4.2], [2.7, 4.95]], P),
+  /** Das Gedränge hinter dem Stein. */
+  hinten: weg([[6.95, 3.42], [8.25, 3.43], [10.3, 3.42], [10.9, 3.5]], P), luecke: weg([[9.6, 3.42], [8.3, 3.42], [8.25, 3.9], [8.24, 4.95], [6.9, 4.98]], P),
+  /** Über die Dächer der Torgasse, unter der Leitung hindurch. */
+  daecher: weg([[-1.1, 1.33], [-1.08, 2.73], [-1.1, 4.17]], P + 1.25),
+  fangen: weg(bogenweg(STEINPLATZ.x, STEINPLATZ.z, 0.97, 0.95, 3.35), P),
 } as const;
 export type Wegname = keyof typeof WEGE;
 /** Wo man nach `s` Metern ist und wohin man schaut. */
@@ -68,37 +69,34 @@ const anTheke = (p: Bauplatz, seite: number, vor: number, y: number, zu: 1 | -1)
   const [nx, nz] = p.front, o = p.theke ?? p;
   return { x: o.x + nz * seite + nx * vor, y, z: o.z - nx * seite + nz * vor, dreh: Math.atan2(nx * zu, nz * zu) };
 };
-/** Hinter der Theke, in der Nische dahinter, oder, wo dafür kein Platz ist, daneben. */
-export function haendler(p: Bauplatz): Stelle {
-  if (p.immer === 'stand') return anTheke(p, 0.1, -0.72, p.y0, 1);
-  if (p.theke!.tief) return anTheke(p, 0.12, -0.46, p.y0, 1);
-  if (p.form === 'kiste') return anTheke(p, 0, -0.5, p.y0 + 0.42, 1);
-  return anTheke(p, p.id === 's1' ? 0.92 : 0.95, -0.02, p.y0, 1);
-}
-const kunde = (id: string, seite = -0.15): Stelle => { const p = BAUPLAETZE.find((e) => e.id === id)!; return anTheke(p, seite, p.immer === 'stand' ? 0.85 : THEKE.t / 2 + 0.4, p.y0, -1); };
-const um = (m: { x: number; z: number }, r: number, w: number, y: number, hinaus = false): Stelle => ({ x: m.x + Math.sin(w) * r, y, z: m.z + Math.cos(w) * r, dreh: hinaus ? w : w + Math.PI });
-const paar = (x: number, z: number, y: number, w = 0.6): [Stelle, Stelle] => [{ x, y, z, dreh: w }, { x: x + Math.sin(w) * 0.72, y, z: z + Math.cos(w) * 0.72, dreh: w + Math.PI }];
+/** Im Fenster, hinter der Klappe; auf dem Karren gleich hinter der Ware. */
+export const haendler = (p: Bauplatz): Stelle => (p.immer === 'stand' ? anTheke(p, 0.06, -0.12, p.y0, 1) : anTheke(p, 0, -0.42, p.y0, 1));
+const kunde = (id: string, seite = -0.12): Stelle => { const p = BAUPLAETZE.find((e) => e.id === id)!; return anTheke(p, seite, p.immer === 'stand' ? 0.5 : THEKE.t / 2 + 0.24, p.y0, -1); };
+const um = (m: { x: number; z: number }, r: number, w: number, y: number): Stelle => ({ x: m.x + Math.sin(w) * r, y, z: m.z + Math.cos(w) * r, dreh: w + Math.PI });
+const paar = (x: number, z: number, y: number, w = 0.6): [Stelle, Stelle] => [{ x, y, z, dreh: w }, { x: x + Math.sin(w) * 0.5, y, z: z + Math.cos(w) * 0.5, dreh: w + Math.PI }];
 
 interface Rolle { tun: Tun; rasse: Rasse; ort?: Stelle; weg?: Wegname; ab?: number; traegt?: boolean; kind?: boolean; geraet?: boolean; boot?: number; /** Bei niedriger Güte dabei? */ immer?: boolean }
-const paare = [paar(-6.25, -2.3, P, 0), paar(6.3, -1.7, P, 2), paar(11, 7.75, TERRASSE.y, 1.5), paar(-7.4, 4.2, P, 0.4)] as const;
+/** Zu zweit: auf dem Hof am Steigrohr, vor dem Rathaus, in der Torgasse und im Osten. */
+const paare = [paar(-1.74, 2.78, ROHRHOF.y, 0), paar(3.3, 4.72, P, 1.5), paar(-0.42, 2.5, P, 0.1), paar(11.12, 2.95, P, 0.1)] as const;
+const ab = (tun: Tun, weg: Wegname, liste: readonly (readonly [Rasse, number, boolean, boolean])[]): Rolle[] => liste.map(([rasse, wo, traegt, immer]) => ({ tun, rasse, weg, ab: wo, traegt, immer }));
 export const ROLLEN: readonly Rolle[] = [
-  // Am Tor grüßt einer, den Stein hüten drei.
-  { tun: 'gruesst', rasse: 'glimmer', ort: { x: 1.95, y: TORHOEHE, z: 2.1, dreh: -2.3 }, geraet: true, immer: true },
-  ...[-2.35, -0.55, 1.2].map((w): Rolle => ({ tun: 'huetet', rasse: 'glimmer', ort: um(STEINPLATZ, 1.28, w, STEINPLATZ.stufen[1]![1]), geraet: w < 1, immer: w < 0 })),
-  ...BAUPLAETZE.filter((p) => p.theke || p.immer === 'stand').map((p, i): Rolle => ({ tun: 'verkauft', rasse: 'falter', ort: haendler(p), immer: i % 2 === 0 || p.immer === 'stand' })),
-  // Rad, Dach, Pumpwerk und Aufzug sind Sache der Rüssler.
-  { tun: 'schraubt', rasse: 'ruessler', ort: { x: 11.75, y: P, z: -4.45, dreh: -Math.PI / 2 }, geraet: true, immer: true }, { tun: 'schraubt', rasse: 'ruessler', ort: { x: -2.1, y: P + 2.7, z: -7.7, dreh: 0.4 }, geraet: true, immer: true },
-  { tun: 'schraubt', rasse: 'ruessler', ort: { x: 9, y: P + 2.8, z: -7.4, dreh: 0.2 }, geraet: true, immer: true }, { tun: 'steht', rasse: 'ruessler', ort: { x: AUFZUG.x - 1.25, y: P, z: AUFZUG.z + 0.1, dreh: 1.2 }, geraet: true, immer: true },
-  { tun: 'schraubt', rasse: 'ruessler', ort: { x: 5.1, y: P, z: 1.2, dreh: -1.2 }, geraet: true },
-  { tun: 'geht', rasse: 'ruessler', weg: 'nord', ab: 0.15, traegt: true, immer: true }, { tun: 'geht', rasse: 'ruessler', weg: 'gasse', ab: 0.3, traegt: true, immer: true }, { tun: 'geht', rasse: 'ruessler', weg: 'terrasse', ab: 0.7, traegt: true },
-  { tun: 'schoepft', rasse: 'glimmer', ort: um(BRUNNEN, 1.68, 2.9, P), immer: true }, { tun: 'schoepft', rasse: 'falter', ort: um(BRUNNEN, 1.68, -1.25, P), immer: true },
-  { tun: 'geht', rasse: 'glimmer', weg: 'galerie', ab: 0.6, geraet: true, immer: true }, { tun: 'geht', rasse: 'glimmer', weg: 'sued', ab: 0.55, geraet: true, immer: true }, { tun: 'geht', rasse: 'glimmer', weg: 'terrasse', ab: 0.25, traegt: true, immer: true },
-  { tun: 'geht', rasse: 'falter', weg: 'nord', ab: 0.6, immer: true }, { tun: 'geht', rasse: 'falter', weg: 'sued', ab: 0.1 }, { tun: 'geht', rasse: 'falter', weg: 'treppe', ab: 0.75, traegt: true, immer: true }, { tun: 'geht', rasse: 'falter', weg: 'gasse', ab: 0.8 },
+  // Am Tor grüßt einer, den Stein hüten zwei.
+  { tun: 'gruesst', rasse: 'glimmer', ort: { x: 0.74, y: TORHOEHE, z: 0.7, dreh: -2 }, geraet: true, immer: true },
+  { tun: 'huetet', rasse: 'glimmer', ort: um(STEINPLATZ, 0.61, 0.5, STEINPLATZ.stufe.y), geraet: true, immer: true }, { tun: 'huetet', rasse: 'falter', ort: um(STEINPLATZ, 0.61, 1.9, STEINPLATZ.stufe.y) },
+  ...BAUPLAETZE.filter((p) => p.theke || p.immer === 'stand').map((p, i): Rolle => ({ tun: 'verkauft', rasse: RASSEN[i % 3]!, ort: haendler(p), immer: i % 2 === 0 || p.immer === 'stand' })),
+  // Am Wasserwerk, auf den Dächern und am Pumpwerk gibt es immer etwas zu richten.
+  { tun: 'schraubt', rasse: 'ruessler', ort: { x: 5.22, y: P, z: 2.63, dreh: Math.PI }, geraet: true, immer: true }, { tun: 'schraubt', rasse: 'glimmer', ort: { x: 7.45, y: P + 1.4, z: 0.42, dreh: 0.5 }, immer: true },
+  { tun: 'schraubt', rasse: 'falter', ort: { x: -1.12, y: P + 1.15, z: 3.98, dreh: 0.4 }, immer: true }, { tun: 'steht', rasse: 'ruessler', ort: { x: 5.35, y: P + 1.4, z: 0.4, dreh: -0.4 }, geraet: true },
+  // Die Becher am Abfluss müssen geleert werden, Tag und Nacht.
+  { tun: 'schoepft', rasse: 'falter', ort: { x: 2.84, y: P, z: 2.62, dreh: 1.1 }, immer: true }, { tun: 'schoepft', rasse: 'ruessler', ort: { x: 4.83, y: P, z: 3.16, dreh: -2.4 }, immer: true },
+  ...ab('geht', 'tor', [['falter', 0.2, true, true], ['ruessler', 0.75, false, false]]), ...ab('geht', 'kai', [['glimmer', 0.1, false, true], ['ruessler', 0.4, true, true], ['falter', 0.62, false, true], ['glimmer', 0.85, true, false]]),
+  ...ab('geht', 'sued', [['falter', 0.12, true, true], ['glimmer', 0.36, false, true], ['ruessler', 0.58, true, true], ['falter', 0.82, false, false]]), ...ab('geht', 'huetten', [['ruessler', 0.2, true, true], ['glimmer', 0.65, false, true], ['falter', 0.95, false, false]]),
+  ...ab('geht', 'hinten', [['falter', 0.15, false, true], ['ruessler', 0.6, true, true]]), ...ab('geht', 'luecke', [['glimmer', 0.3, true, true], ['falter', 0.8, false, false]]), ...ab('geht', 'daecher', [['ruessler', 0.4, false, true]]),
   ...paare.flatMap((q, i): Rolle[] => [{ tun: 'schwatzt', rasse: RASSEN[i % 3]!, ort: q[0], immer: i < 2 }, { tun: 'schwatzt', rasse: RASSEN[(i + 1) % 3]!, ort: q[1], immer: i < 2 }]),
-  ...(['n1', 'n3', 'n5', 's2', 's5', 'u2', 'm1', 'm3', 'w1'] as const).map((id, i): Rolle => ({ tun: 'schwatzt', rasse: RASSEN[(i + 1) % 3]!, ort: kunde(id), immer: i % 3 === 1 })),
-  ...[0, 0.13, 0.26].map((ab, i): Rolle => ({ tun: 'spielt', rasse: RASSEN[i]!, weg: 'fangen', ab, kind: true, immer: i < 2 })),
-  { tun: 'steht', rasse: 'falter', ort: { x: -4.25, y: P, z: -2.1, dreh: -0.9 }, kind: true }, { tun: 'steht', rasse: 'ruessler', ort: { x: 13.95, y: P, z: 3.5, dreh: 0.2 }, kind: true, immer: true },
-  { tun: 'rudert', rasse: 'falter', boot: 0, immer: true }, { tun: 'rudert', rasse: 'ruessler', boot: 1 },
+  ...(['n1', 'q1', 's7', 'n4', 's3', 's10', 'p2'] as const).map((id, i): Rolle => ({ tun: 'schwatzt', rasse: RASSEN[(i + 1) % 3]!, ort: kunde(id), immer: i % 3 === 1 })),
+  ...[0.1, 0.4, 0.7].map((wo, i): Rolle => ({ tun: 'spielt', rasse: RASSEN[i]!, weg: 'fangen', ab: wo, kind: true, immer: i < 2 })),
+  { tun: 'steht', rasse: 'falter', ort: { x: 8.38, y: P, z: 4.3, dreh: -0.9 }, kind: true, immer: true }, { tun: 'steht', rasse: 'ruessler', ort: { x: 11.1, y: P, z: 4.45, dreh: -1.2 }, kind: true },
+  { tun: 'rudert', rasse: 'falter', boot: 0, immer: true },
 ];
 
 // ---------------------------------------------------------------- Leben
@@ -113,9 +111,9 @@ export class Kaeferleben {
   constructor(wurf: number, fein: boolean) {
     const z = wuerfel(wurf ^ 0x5bd1e995), farben = Object.fromEntries(RASSEN.map((r) => [r, Math.floor(z() * FARBEN[r].length)])) as Record<Rasse, number>;
     this.alle = ROLLEN.filter((r) => fein || r.immer).map((rolle): Kaefer => {
-      const w = rolle.weg && WEGE[rolle.weg], s = w ? (rolle.ab ?? 0) * w.lang : 0, hin = z() < 0.5 || rolle.tun === 'spielt' ? 1 : -1, heim = w ? aufWeg(w, s, hin) : rolle.ort ?? { x: 0, y: 0.2, z: -4.5, dreh: 0 };
+      const w = rolle.weg && WEGE[rolle.weg], s = w ? (rolle.ab ?? 0) * w.lang : 0, hin = z() < 0.5 || rolle.tun === 'spielt' ? 1 : -1, heim = w ? aufWeg(w, s, hin) : rolle.ort ?? { x: 8.6, y: 0.2, z: 2.05, dreh: 0 };
       // Reihum statt gewürfelt: So hat jedes Volk alle seine Farben, und Nachbarn gleichen sich nicht.
-      return { rasse: rolle.rasse, farbe: farben[rolle.rasse]++ % FARBEN[rolle.rasse].length, gross: (rolle.kind ? 0.56 : 0.9 + z() * 0.13) * (rolle.tun === 'verkauft' && heim.y % 1 > 0.6 ? 0.86 : 1), kopf: rolle.kind ? 1.28 : 1, ...heim, h: { ...RUHE }, rolle, heim, s, hin, tempo: rolle.kind ? 1.9 : 0.62 + z() * 0.25, pause: 0, phase: z() * 10, gang: 0, wx: 0, wz: 0, winkt: 0, naechstes: 0, schaut: 0, seit: 9 };
+      return { rasse: rolle.rasse, farbe: farben[rolle.rasse]++ % FARBEN[rolle.rasse].length, gross: rolle.kind ? 0.43 : 0.68 + z() * 0.1, kopf: rolle.kind ? 1.28 : 1, ...heim, h: { ...RUHE }, rolle, heim, s, hin, tempo: rolle.kind ? 1.5 : 0.46 + z() * 0.2, pause: 0, phase: z() * 10, gang: 0, wx: 0, wz: 0, winkt: 0, naechstes: 0, schaut: 0, seit: 9 };
     });
   }
 
@@ -143,14 +141,14 @@ export class Kaeferleben {
       const w = WEGE[rolle.weg];
       e.pause = Math.max(0, e.pause - dt);
       if (sieht && (weit < 2.6 || rolle.kind) && !(rolle.kind && weit > 3)) e.pause = Math.max(e.pause, 0.4);
-      if (e.pause === 0) { geht = e.tempo * (rolle.traegt && e.hin > 0 ? 0.85 : 1); e.s += e.hin * geht * dt; e.gang += geht * dt * (rolle.kind ? 11 : 7.5); }
+      if (e.pause === 0) { geht = e.tempo * (rolle.traegt && e.hin > 0 ? 0.85 : 1); e.s += e.hin * geht * dt; e.gang += geht * dt * (rolle.kind ? 15 : 10.5); }
       if (!w.rund && (e.s <= 0 || e.s >= w.lang)) { e.s = klemme(e.s, 0, w.lang); e.hin = e.s <= 0 ? 1 : -1; e.pause = 1.4 + (e.phase % 2); }
       const o = aufWeg(w, e.s, e.hin); ort = o; dreh = o.dreh;
     }
     // Vor Menschen weicht er zur Seite, ein Stück und nur im Bild.
-    const eng = rolle.tun === 'verkauft' || rolle.boot !== undefined ? 0 : Math.max(0, 0.62 - weit), k = 1 - Math.exp(-9 * dt);
+    const eng = rolle.tun === 'verkauft' || rolle.boot !== undefined ? 0 : Math.max(0, 0.5 - weit), k = 1 - Math.exp(-9 * dt);
     e.wx += (-Math.sin(zu) * eng * (gast ? 1 : 0) + (eng > 0 ? e.wx * 0.8 : 0) - e.wx) * k; e.wz += (-Math.cos(zu) * eng * (gast ? 1 : 0) + (eng > 0 ? e.wz * 0.8 : 0) - e.wz) * k;
-    e.x = ort.x + klemme(e.wx, -0.5, 0.5); e.y = ort.y; e.z = ort.z + klemme(e.wz, -0.5, 0.5);
+    e.x = ort.x + klemme(e.wx, -0.25, 0.25); e.y = ort.y; e.z = ort.z + klemme(e.wz, -0.25, 0.25);
     // Wer hinter einer Theke steht oder arbeitet, dreht sich nur halb um; die anderen ganz.
     const halb = rolle.tun === 'verkauft' || rolle.boot !== undefined ? 0.45 : rolle.tun === 'schraubt' || rolle.tun === 'schoepft' || rolle.tun === 'huetet' ? 0.7 : Math.PI, ab = Math.atan2(Math.sin(zu - dreh), Math.cos(zu - dreh));
     const soll = e.schaut > 0.4 && geht === 0 && (weit < 4.2 || tuschelt) ? dreh + klemme(ab, -halb, halb) : dreh;

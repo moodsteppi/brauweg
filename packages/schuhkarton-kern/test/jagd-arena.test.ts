@@ -252,9 +252,8 @@ test('Durchgänge: beide Enden frei; die Bretter führen hinunter, die Ausgänge
   // Der Käfig wird aufgeschlossen wie ein Ausgang, aber hindurch geht dort niemand (jagd-flieger.test.ts).
   const hinaus = DURCHGAENGE.filter((d) => d.hinaus && d !== FLIEGERWEG);
   assert.deepEqual(DURCHGAENGE.map((d) => d.nr), DURCHGAENGE.map((_, i) => i));
-  assert.deepEqual(DURCHGAENGE.map((d) => d.art), [...LOECHER.map(() => 'brett'), 'klappe', 'fenster', 'luke', 'gitter', 'mauerloch', 'oberlicht', 'abfluss', 'grabung', 'bodenloch', 'bodenloch', 'wandloch', 'wandloch', 'seil', 'leiter', ...ROHRLOECHER.map(() => 'rohrloch'), 'bretterloch', 'rutsche', 'schiffsluke', 'toilette', 'stadtloch', 'stadtaufzug', 'flieger', 'steigrohr']);
+  assert.deepEqual(DURCHGAENGE.map((d) => d.art), [...LOECHER.map(() => 'brett'), 'klappe', 'fenster', 'luke', 'gitter', 'mauerloch', 'oberlicht', 'abfluss', 'grabung', 'bodenloch', 'bodenloch', 'wandloch', 'wandloch', 'seil', 'leiter', ...ROHRLOECHER.map(() => 'rohrloch'), 'bretterloch', 'rutsche', 'schiffsluke', 'toilette', 'flieger', 'steigrohr']);
   assert.deepEqual([AUSGAENGE, KARTONWEGE], [hinaus, DURCHGAENGE.filter((d) => d.karton && d !== LEITER)]);
-  // Tropfstadt hat eigene Körper und eigene Tests (jagd-stadt.test.ts).
   for (const d of DURCHGAENGE.filter((e) => !OHNE_KNOPF.has(e.art) || e.art === 'rohrloch')) {
     if (d === GRABUNG) assert.ok(d.a.y === -TIEFE && imTunnel(d.a.x, d.a.z), 'Die Grabung beginnt unten im Tunnel.');
     else assert.ok(istFrei(d.a.x, d.a.y, d.a.z, HAUS) && flaecheUnter(d.a.x, d.a.z, d.a.y, HAUS)?.y === d.a.y, `${d.art} ${d.nr}: Anfang`);
@@ -277,7 +276,7 @@ test('Durchgänge: beide Enden frei; die Bretter führen hinunter, die Ausgänge
 });
 
 test('der Weg durch einen Durchgang: von da, wo er steht, bis genau ans andere Ende, ohne Sprung, unten bleibt der Kopf unter dem Boden', () => {
-  // Hinaus und aus dem Karton geht es nur in eine Richtung. Ein Rohr wechselt mittendrin auf seine eigene Ebene; das prüft jagd-rohre.test.ts; für Tropfstadt gilt dasselbe.
+  // Hinaus und aus dem Karton geht es nur in eine Richtung. Ein Rohr wechselt mittendrin auf seine eigene Ebene; das prüft jagd-rohre.test.ts.
   for (const d of DURCHGAENGE.filter((e) => (!OHNE_KNOPF.has(e.art) || e === STEIGWEG) && e !== FLIEGERWEG)) for (const rueck of d.hinaus || d.karton || d.art === 'rutsche' ? [false] : [false, true]) {
     const dauer = gangDauer(d, rueck), ein = rueck ? d.b : d.a, aus = ankunft(d, rueck), von = { x: ein.x + 0.3, y: ein.y, z: ein.z - 0.2 };
     const bei = (t: number): ReturnType<typeof gangOrt> => gangOrt({ nr: d.nr, rueck, von, rest: dauer * (1 - t), dauer, zug: null });

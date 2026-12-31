@@ -125,14 +125,12 @@ export type LeiterArt = 'leiter';
 /** Ein loses Bodenbrett führt hinunter in die Tunnel (tunnel.ts) und wieder herauf, ein Rohrloch in die Rohre in den Wänden (rohre.ts), ein Ausgang hinaus in den Garten. */
 /** In die Garage: ein vernageltes Loch hinter dem Vorratsschrank, das ohne Schlüssel aufgeht und dann in beide Richtungen, und eine Rutsche, die nur hinunterführt. Und von dort weiter: die Luke unter dem Raumschiff, hinauf wie hinunter. */
 export type GaragenwegArt = 'bretterloch' | 'rutsche' | 'schiffsluke';
-/** Hinunter nach Tropfstadt unter der Badewanne, und dort mit dem Aufzug hinauf und hinab (stadt.ts). Beides ohne Knopf. */
-export type StadtwegArt = 'stadtloch' | 'stadtaufzug';
 /**
  * Der Weg durch die Luft (flieger.ts). `flieger`: der Käfig mit der Hakenkanone; er zählt als Ausgang und geht mit denselben Schlüsseln auf, aber hindurch geht dort niemand,
  * dahinter fängt der Weg erst an. `steigrohr`: in der anderen Ecke der Garage hinauf unter die Decke und wieder herunter.
  */
 export type LuftwegArt = 'flieger' | 'steigrohr';
-export type DurchgangArt = 'brett' | 'rohrloch' | StadtwegArt | LuftwegArt | GaragenwegArt | KartonwegArt | LeiterArt | AusgangArt;
+export type DurchgangArt = 'brett' | 'rohrloch' | LuftwegArt | GaragenwegArt | KartonwegArt | LeiterArt | AusgangArt;
 /** Zu jedem Ausgang gehört eines (WERKZEUG_FUER in arena.ts). */
 export type WerkzeugArt = 'schraubenzieher' | 'brechstange' | 'bolzenschneider' | 'saege' | 'spitzhacke' | 'greifhaken' | 'poempel' | 'schaufel' | 'klobuerste';
 export interface Durchgang {

@@ -59,8 +59,8 @@ function mauerwerk({ k, fest, boden }: Abteil): void {
       // Unten der Stöpsel mit der Kette, an der das große Schiff liegt.
       k.bei(lage(-0.6, B.grund + 0.02, 0), () => { k.drehkoerper([[0.42, 0], [0.42, 0.1], [0.3, 0.16], [0, 0.16]], 12, papp('#5b6166')); for (let i = 0; i < 5; i++) k.bei(lage(0.12 * i, 0.24 + i * 0.2, 0, i * R), () => k.schlauch(Array.from({ length: 7 }, (_, j): P3 => [Math.cos(j) * 0.07, Math.sin(j) * 0.12, 0]), 0.025, 4, papp('#c9b46a', 0.8))); });
     });
-    // Steht die Front einer Kamera im Weg, bleibt von ihr ein Sockel. Dieses Blatt füllt ihn.
-    k.bei(amBoden(0, SOCKELFUELLUNG, 0), () => k.blatt(alsUmriss({ x0: 4.05, x1: W.x1 - 0.05, z0: W.z0 + 0.98, z1: W.z1 - 0.05 }), SCHNITTKANTE));
+    // Steht die Front einer Kamera im Weg, bleibt von ihr ein Sockel. Dieses Blatt füllt ihn unter dem Sims; unter der Wanne selbst liegt Tropfstadt (stadt/wannenloch.ts).
+    k.bei(amBoden(0, SOCKELFUELLUNG, 0), () => k.blatt(alsUmriss({ x0: 4.05, x1: W.x0 + 0.05, z0: W.z0 + 0.1, z1: W.z1 - 0.05 }), SCHNITTKANTE));
   });
   k.an(boden, () => {
     k.bei(amBoden((4 + W.x1) / 2, 0.02, W.z0 - 0.8), () => k.fleck(FLECK.kante, breit / 2, 0.8, FARBE.loch, 0.32, 0.32));

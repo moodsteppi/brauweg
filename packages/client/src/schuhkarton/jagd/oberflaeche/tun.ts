@@ -10,7 +10,7 @@ import { imStadt } from '@brauweg/schuhkarton-kern/jagd/stadt';
 import { lageVon } from '@brauweg/schuhkarton-kern/jagd/fliegerlage';
 import { aliensIn, alleSchluessel, dachFrei, istVersorgt, kannAnsetzen, kannKnacken, streicheAus, streichpause, vorDurchgang, vorStreich, vorTerrarium, werkzeugFuer, wirkungVonTun, type TunLage } from '@brauweg/schuhkarton-kern/jagd/tun';
 import { untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
-import type { Ausgangfarbe, DurchgangArt, KartonwegArt, MenschSicht, Sicht, SpielArt, StadtwegArt, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { Ausgangfarbe, DurchgangArt, KartonwegArt, MenschSicht, Sicht, SpielArt, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { ALIEN, TERRARIUMWERTE } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { traegerVon } from './aliens';
@@ -26,7 +26,7 @@ export type TatArt =
   /** Das Werkzeug an seinem Ausgang anbringen: ein Druck, und es sitzt. */
   | 'ansetzen'
   /** Hindurch; jeder Durchgang hat sein eigenes Wort und Bild. Die Wege oben im Schuhkarton und die Rohre haben keinen Knopf, da läuft man hinein. */
-  | Exclude<DurchgangArt, KartonwegArt | StadtwegArt | 'rohrloch' | 'flieger' | 'steigrohr'>
+  | Exclude<DurchgangArt, KartonwegArt | 'rohrloch' | 'flieger' | 'steigrohr'>
   /** Unter einem Loch: wieder hinauf. */
   | 'hinauf'
   /** An der Hecke: mit den Armen nachhelfen. */
@@ -158,6 +158,6 @@ export function wasTutTun(sicht: Sicht, ich: MenschSicht): Tat {
     case 'einsteigen': case 'aussteigen': case 'dach': case 'zielen': case 'hangeln': case 'abheben': return tat(wirkung.art);
     case 'giessen': return tat('giessen', null, ich.zustand === 'knackt');
     // Durch das Loch, das er selbst gegraben hat, geht es nicht wieder hinauf ins Haus, sondern hinaus.
-    case 'hindurch': return tat(untenDrin(ich.y) && !DURCHGAENGE[wirkung.nr]!.hinaus ? 'hinauf' : DURCHGAENGE[wirkung.nr]!.art as Exclude<DurchgangArt, KartonwegArt | StadtwegArt | 'rohrloch' | 'flieger' | 'steigrohr'>);
+    case 'hindurch': return tat(untenDrin(ich.y) && !DURCHGAENGE[wirkung.nr]!.hinaus ? 'hinauf' : DURCHGAENGE[wirkung.nr]!.art as Exclude<DurchgangArt, KartonwegArt | 'rohrloch' | 'flieger' | 'steigrohr'>);
   }
 }

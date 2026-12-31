@@ -3,7 +3,7 @@
 import { Mesh, PerspectiveCamera, SkinnedMesh, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 
-import { BAUPLAETZE, FARBTOENE, FUNDORTE, KISTENBAU, LAEDEN, stadtOrt, stadtplan, STADTKOERPER, TORHOEHE, TURMBAU } from '@brauweg/schuhkarton-kern/jagd/stadt';
+import { ABFLUSS, BAUCH, BAUPLAETZE, BAUSTOFFE, enge, FARBTOENE, FUNDORTE, LAEDEN, stadtOrt, stadtplan, STADTKOERPER, TORHOEHE, WASSERWERK } from '@brauweg/schuhkarton-kern/jagd/stadt';
 import { abnehmer } from '@brauweg/schuhkarton-kern/jagd/stadtleben';
 
 import { Bastler } from '../../../modelle/stil-haus';
@@ -25,7 +25,7 @@ function blick(von: [number, number, number], nach: [number, number, number], qu
 }
 function stelle(s: Stadtmodell, kamera: PerspectiveCamera, figur: [number, number, number]): void {
   s.gruppe.updateMatrixWorld(true);
-  s.stelle({ zeit: 3, lage: lageVon(), da: 1, figur: imBild(figur), kamera, menschen: [{ id: 0, ort: imBild(figur), tempo: 0, faehrt: false }] }, 0.05);
+  s.stelle({ zeit: 3, lage: lageVon(), frontWeg: 0, figur: imBild(figur), kamera, menschen: [{ id: 0, ort: imBild(figur), tempo: 0 }] }, 0.05);
 }
 const last = (s: Stadtmodell): { aufrufe: number; dreiecke: number } => {
   let aufrufe = 0, dreiecke = 0;
@@ -40,8 +40,8 @@ describe('Bewohner', () => {
       if (i) expect(Math.abs(p.y - w.punkte[i - 1]!.y), `${name} ${i}`).toBeLessThan(0.2);
     }
   });
-  it('wer irgendwo steht, steckt in nichts; nur in den Nischen der Häuser steht der Händler im Haus', () => {
-    for (const r of ROLLEN) if (r.ort) expect(eng(r.ort.x, r.ort.y, r.ort.z, 0.16, r.tun === 'verkauft' ? BAUPLAETZE.filter((p) => p.theke && !p.theke.tief && p.form === 'kiste').map((p) => p.id) : []), `${r.tun} ${r.rasse}`).toEqual([]);
+  it('wer irgendwo steht, steckt in nichts; nur der Händler steht im Haus, hinter seiner Klappe', () => {
+    for (const r of ROLLEN) if (r.ort) expect(eng(r.ort.x, r.ort.y, r.ort.z, 0.16, r.tun === 'verkauft' ? BAUPLAETZE.filter((p) => p.theke || p.immer === 'stand').map((p) => p.id) : []), `${r.tun} ${r.rasse}`).toEqual([]);
   });
   it('drei Völker mit je mindestens vier Farben, und alle kommen auch bei niedriger Güte vor', () => {
     for (const fein of [true, false]) { const l = new Kaeferleben(WURF, fein); for (const r of RASSEN) { expect(FARBEN[r].length).toBeGreaterThanOrEqual(4); expect(new Set(l.alle.filter((k) => k.rasse === r).map((k) => k.farbe)).size, r).toBeGreaterThanOrEqual(4); } }
@@ -64,7 +64,7 @@ describe('Bewohner', () => {
 
 describe('Häuser', () => {
   it('jedes Haus schließt oben ab, wo man steht, und ragt nicht in die Gasse', () => {
-    for (const p of BAUPLAETZE.filter((e) => !e.immer)) for (const bau of p.form === 'kiste' ? KISTENBAU : p.spitz ? TURMBAU : TURMBAU.slice(0, 5)) {
+    for (const p of BAUPLAETZE.filter((e) => !e.immer)) for (const bau of BAUSTOFFE[p.viertel][p.form]) {
       const k = new Bastler(), g = k.gelenk('haus');
       k.an(g, () => baueHaus(k, p, { bau, ton: 1, laden: p.theke ? 'knoepfe' : null, samen: 5 }, false));
       const ort = (k as unknown as { flaechen: { ort: number[] } }).flaechen.ort;
@@ -93,11 +93,27 @@ describe('Häuser', () => {
   });
 });
 
+describe('Zwei Viertel', () => {
+  it('am Rand wird hoch gebaut, unter dem Bauch niedrig, und keines baut mit dem Zeug des anderen', () => {
+    const hoch = (v: 'reich' | 'arm'): number => { const l = BAUPLAETZE.filter((p) => p.viertel === v && !p.immer); return l.reduce((s, p) => s + p.y0 + p.h, 0) / l.length; };
+    expect(hoch('reich')).toBeGreaterThan(hoch('arm') * 1.35);
+    for (const p of BAUPLAETZE.filter((e) => e.viertel === 'arm')) expect(p.y0 + p.h, p.id).toBeLessThan(BAUCH.y);
+    for (const form of ['kiste', 'rund'] as const) for (const bau of BAUSTOFFE.arm[form]) expect(BAUSTOFFE.reich[form] as readonly string[]).not.toContain(bau);
+  });
+  it('in beiden leben alle drei Völker', () => {
+    const l = new Kaeferleben(WURF, true);
+    l.schritt(1, 0.05, [], []);
+    for (const unten of [true, false]) expect(new Set(l.alle.filter((k) => (enge(k.x, k.z) > 0.5) === unten).map((k) => k.rasse)).size, String(unten)).toBe(3);
+  });
+});
+
 describe('Last', () => {
   const ANSICHTEN: readonly [string, [number, number, number], [number, number, number], [number, number, number]][] = [
-    ['beim Hineinkommen', [-4, 7.3, 1.2], [8, 3.2, 1.4], [0, TORHOEHE, 1]], ['am Markt', [6, 3.2, 3.4], [14.5, 1.6, -0.8], [10.6, 0.3, 0.6]], ['in der Ladenstraße', [-8, 3, -3.4], [6, 1.8, -5.6], [-5, 0.3, -5.6]], ['vom Dach', [1.5, 5.6, -8.8], [12, 1, 0], [3.6, 3.6, -8.2]],
+    ['beim Hineinkommen', [0, 2.1, -1.2], [0.1, 1.5, 3], [0, TORHOEHE, 0.9]], ['am Wasserwerk', [2.4, 1.5, 1.3], [WASSERWERK.x, 1.2, WASSERWERK.z], [4.2, 0.3, 1.3]], ['unter dem Abfluss', [6.2, 1.6, 4.9], [ABFLUSS.x, 1.3, ABFLUSS.z], [4.7, 0.3, 4.2]],
+    ['im Osten hinauf', [10.9, 1, 5.6], [10.6, 3.2, 1], [10.9, 0.3, 4]], ['vom Dach', [-1, 2.4, 1.6], [9, 1.2, 4], [-1.1, 1.55, 2.4]],
   ];
-  for (const [guete, grenze] of [['hoch', 150_000], ['niedrig', 100_000]] as const) it(`bei Güte ${guete}`, () => {
+  // Vom Dach überblickt man die ganze Stadt auf einmal, so eng steht alles beieinander. Das Haus kostet derweil nichts: Drinnen ist davon höchstens etwas durch das Loch zu sehen.
+  for (const [guete, grenze] of [['hoch', 185_000], ['niedrig', 105_000]] as const) it(`bei Güte ${guete}`, () => {
     const s = baueStadt({ guete });
     s.bereite(WURF, true);
     const zahlen = ANSICHTEN.map(([name, von, nach, figur]) => { stelle(s, blick(von, nach), figur); const l = last(s); return `${name}: ${l.aufrufe} Aufrufe, ${Math.round(l.dreiecke)} Dreiecke`; });

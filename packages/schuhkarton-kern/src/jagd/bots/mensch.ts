@@ -25,7 +25,7 @@ import { KRACHMACHER } from '../krach.js';
 import { ROHRLOECHER, imRohr } from '../rohre.js';
 import { LOECHER, tunnelBei, untenDrin } from '../tunnel.js';
 import { imStadt } from '../stadt.js';
-import { heimweg, STADTWEG } from '../stadtnetz.js';
+import { heimweg } from '../stadtnetz.js';
 import { aliensIn, alleSchluessel, istVersorgt, streicheAus, zappeltakt } from '../tun.js';
 import type { BotKontext, DurchgangZustand, Flaeche, Lauffigur, MenschSicht, Punkt, Punkt3, RegelteilFabrik, Sicht } from '../typen.js';
 import { ALIEN, DT, ERKUNDEN, HORCHEN, MENSCH, TRAGEN, WURF } from '../werte.js';
@@ -127,7 +127,7 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
   const merker = new Map<number, Merker>(), lageFuer = lagemacher();
   const neu = (k: BotKontext): Merker => {
     // Zum Käfig und ins Steigrohr zieht ihn keine Laune; gewürfelt wird dafür auch nichts, damit alles andere bleibt, wie es war.
-    const laune = DURCHGAENGE.map((d) => (STADTWEG.has(d.art) || d === FLIEGERWEG || d === STEIGWEG ? 0 : k.zufall() * VORHABEN.laune));
+    const laune = DURCHGAENGE.map((d) => (d === FLIEGERWEG || d === STEIGWEG ? 0 : k.zufall() * VORHABEN.laune));
     // Der erste Durchgang ist kein Ausgang, nach dieser Laune fragt niemand.
     const eigen = eigeneFolge(laune[0]! / VORHABEN.laune), w: MenschWesen = { ...zieheMensch(eigen), ...wesen?.(merker.size) };
     return {

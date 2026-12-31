@@ -37,9 +37,10 @@ export { Sichtsender, sichtErgaenzen } from './sichtpost.js';
  * 34 die Pflanze auf der Fensterbank, die man gießt, und die Post in der Haustür,
  * 35 das Labyrinth unter dem Bett, und jeder Takt in der Hand ist anders lang; ein altes Gerät zeigte den Ring im falschen Augenblick,
  * 37 der Weg durch die Luft: Hakenkanone, Seil, Papierflugzeug und Loch im Rolltor, dazu das Steigrohr und der harte Aufprall (36 gab es nie),
- * 38 die Waffen, mit denen das Alien offene Ausgänge wieder zumacht, und das Terrarium mit der Kreatur: Solange sie draußen ist, hört das Alien nur sie.
+ * 38 die Waffen, mit denen das Alien offene Ausgänge wieder zumacht, und das Terrarium mit der Kreatur: Solange sie draußen ist, hört das Alien nur sie,
+ * 39 Tropfstadt eng unter dem Becken, und hinein läuft man ohne Durchgang: Ein altes Gerät stieße sich dort an Wänden, die es nicht mehr gibt. Dazu der Tanz des Churros.
  */
-export const PROTOKOLL = 38;
+export const PROTOKOLL = 39;
 export const PFAD = '/ws/schuhkarton';
 /** Raumcode: ohne 0, 1, I, L, O und U, weil Codes vorgelesen und abgetippt werden. */
 export const CODE_ZEICHEN = '23456789ABCDEFGHJKMNPQRSTVWXYZ';

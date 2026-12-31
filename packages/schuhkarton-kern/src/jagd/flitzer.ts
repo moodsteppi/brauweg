@@ -20,6 +20,7 @@ import { pause } from './alien-hand.js';
 import { lauffigurVon, menschSchritt, neueLauffigur } from './bewegung.js';
 import { freieStelle } from './fangen.js';
 import { laesstSichUmwerfen } from './schlag.js';
+import { stadtDavor } from './stadt.js';
 import { vorFlitzer } from './tun.js';
 import { lochBei } from './tunnel.js';
 import type { Aktion, Flitzer, Kontext, Mensch, MenschId, Punkt, Punkt3, RegelteilFabrik, Teilsicht, Welt } from './typen.js';
@@ -87,7 +88,7 @@ function daneben({ fest }: Kontext, f: Mensch): Punkt3 | null {
 function taugt({ welt, fest }: Kontext, p: Punkt3): boolean {
   const { frei, loch, knopf, karton } = FLITZER.start;
   return bisKarton(p) > karton && !lochBei(p.x, p.z, loch) && !aufAutostrecke(p, frei)
-    && [...KAESTEN, ...STREICHE, ...DURCHGAENGE.map((d) => d.a)].every((s) => s.y > MENSCH.hoehe || abstand(s, p) > knopf)
+    && [...KAESTEN, ...STREICHE, stadtDavor, ...DURCHGAENGE.map((d) => d.a)].every((s) => s.y > MENSCH.hoehe || abstand(s, p) > knopf)
     && !flitzerKoerper(fest, welt.dinge, null).some((f) => stehtImWeg(f, 0, 0) && kreisGegen(p.x, p.z, frei, f) !== null);
 }
 

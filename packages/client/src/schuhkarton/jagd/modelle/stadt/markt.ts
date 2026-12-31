@@ -1,236 +1,318 @@
 /**
- * Das Herz von Tropfstadt: der leuchtende Stein in seiner Maschine, das Wasserrad mit Rinne und Pumpwerk, der Brunnen, das Rathaus aus einer halben Quietscheente und über allem der
- * Abfluss. Was stillsteht, baut `baueMarkt`; was sich dreht, fährt oder schwimmt, hängt an Gelenken (`Getriebe`).
+ * Wovon Tropfstadt lebt: die Wasserleitung mit dem gläsernen Wasserwerk und den Wohnungen am Steigrohr, der undichte Abfluss, der leuchtende Stein in seiner Maschine und das
+ * Rathaus aus einer Quietscheente. Was stillsteht, baut `baueMarkt`; was sich dreht, fährt oder schwimmt, hängt an Gelenken (`Getriebe`). Das Glas selbst und das Wasser darin
+ * sind durchsichtig und kommen aus wasser.ts.
  */
 import type { Bone, Matrix4 } from 'three';
 
-import { ABFLUSS, AUFZUG, BAUPLAETZE, BRUNNEN, KANAL, KANALWASSER, PFLASTER, RINNE, STEINPLATZ, TORHOEHE, WASSERRAD } from '@brauweg/schuhkarton-kern/jagd/stadt';
+import { ABFLUSS, BAUPLAETZE, BAUCH, KANAL, KANALWASSER, LEITUNG, PFLASTER, ROHRHOF, ROHRWOHNUNGEN, STEINPLATZ, TONNEN, WASSERRAD, WASSERWERK } from '@brauweg/schuhkarton-kern/jagd/stadt';
 
-import { FLECK, lage, wuerfel, type Bastler, type P2 } from '../../../modelle/stil-haus';
+import { FLECK, lage, wuerfel, type Anstrich, type Bastler, type P2 } from '../../../modelle/stil-haus';
 import { kasten, kreis } from '../formen';
-import { glueht, HIMMEL, HOLZ, KUPFER, papp, R, schatten, STAHL, STEINLICHT, WARM } from './bau';
+import { BUNT, glueht, HOLZ, KUPFER, MESSING, papp, R, schatten, STAHL, STEINLICHT, WARM } from './bau';
 
-const P = PFLASTER, ST = STEINPLATZ, BR = BRUNNEN, RAD = WASSERRAD, platz = (id: string) => BAUPLAETZE.find((p) => p.id === id)!;
+const P = PFLASTER, ST = STEINPLATZ, A = ABFLUSS, RAD = WASSERRAD, WERK = WASSERWERK, platz = (id: string) => BAUPLAETZE.find((p) => p.id === id)!;
+type P3 = readonly [number, number, number];
+type Ort = { readonly x: number; readonly y: number; readonly z: number };
 /** z zeigt von `a` nach `b`. */
-const entlang = (a: { x: number; y: number; z: number }, b: { x: number; y: number; z: number }): Matrix4 => lage(a.x, a.y, a.z, Math.atan2(b.x - a.x, b.z - a.z), Math.atan2(a.y - b.y, Math.hypot(b.x - a.x, b.z - a.z)));
+const entlang = (a: Ort, b: Ort): Matrix4 => lage(a.x, a.y, a.z, Math.atan2(b.x - a.x, b.z - a.z), Math.atan2(a.y - b.y, Math.hypot(b.x - a.x, b.z - a.z)));
 const zahnrad = (r: number, n: number): P2[] => Array.from({ length: n * 4 }, (_, i): P2 => { const w = ((i + 0.5) / (n * 4)) * 2 * Math.PI, q = i % 4 < 2 ? r : r * 0.82; return [Math.cos(w) * q, Math.sin(w) * q]; });
+/**
+ * Die Kraft: Aus dem Glas kommt die Achse nach Norden heraus, zwei Zahnräder tragen sie hinauf unter den Bauch, eine Stricknadel über den Kai, ein Gummiband hinab zum Pumpwerk.
+ * `vor` liegt knapp vor dem Glas, sonst streifte man die Räder beim Vorbeigehen.
+ */
+const WELLE = { y: 2.4, vor: WERK.z - WERK.tief - 0.05, hinten: 1.02 } as const;
 
-export function baueMarkt(k: Bastler, fein: boolean): void {
-  steinmaschine(k, fein); radgestell(k); brunnen(k, fein); pumpwerk(k); rathaus(k, fein); abfluss(k, fein);
+/** Je Teil ein Gelenk, damit nur gezeichnet wird, was im Bild ist (index.ts). */
+export const baueMarkt = (k: Bastler, fein: boolean): Bone[] => [leitung, wasserwerk, rohrhof, abfluss, steinmaschine, pumpwerk, rathaus].map((bau) => { const g = k.gelenk('maschine'); k.an(g, () => bau(k, fein)); return g; });
+
+// ---------------------------------------------------------------- Die Wasserleitung
+
+/** Dasselbe Metall wie am Hahn oben: Man soll sehen, dass es zusammengehört. */
+const CHROM: Anstrich = { farbe: '#c3d2d8', muster: 'stift', linie: 1 };
+/** Ein Rohr mit runden Knien. An jedem Ende eines Knies sitzt eine Muffe aus Messing. */
+function rohrzug(k: Bastler, punkte: readonly Ort[], r: number, ecken: number): void {
+  const bogen = 0.17, weg: P3[] = [], muffen: [Ort, Ort][] = [], hin = (a: Ort, b: Ort, d: number): Ort => { const l = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z); return { x: a.x + ((b.x - a.x) / l) * d, y: a.y + ((b.y - a.y) / l) * d, z: a.z + ((b.z - a.z) / l) * d }; }, dazu = ({ x, y, z }: Ort): void => { weg.push([x, y, z]); };
+  punkte.forEach((p, i) => {
+    const vor = punkte[i - 1], nach = punkte[i + 1];
+    if (!vor || !nach) { dazu(p); return; }
+    const a = hin(p, vor, bogen), b = hin(p, nach, bogen);
+    for (const t of [0, 0.25, 0.5, 0.75, 1]) { const u = 1 - t; dazu({ x: u * u * a.x + 2 * u * t * p.x + t * t * b.x, y: u * u * a.y + 2 * u * t * p.y + t * t * b.y, z: u * u * a.z + 2 * u * t * p.z + t * t * b.z }); }
+    muffen.push([a, vor], [b, nach]);
+  });
+  k.stueck(() => k.schlauch(weg, r, ecken, CHROM));
+  for (const [a, b] of muffen) k.stueck(() => k.bei(entlang(a, b).multiply(lage(0, 0, 0, 0, R)), () => k.drehkoerper([[r, -0.02], [r + 0.03, 0], [r + 0.03, 0.07], [r, 0.09]], ecken, MESSING)));
+}
+/** Eine Schelle mit zwei Drähten hinauf zum Bauch: Daran hängt die Leitung. */
+function schelle(k: Bastler, x: number, y: number, z: number, laengsX: boolean, ecken: number): void {
+  const r = LEITUNG.r;
+  k.stueck(() => k.bei(lage(x, y, z, laengsX ? R : 0, R), () => k.drehkoerper([[r + 0.012, -0.03], [r + 0.024, -0.02], [r + 0.024, 0.02], [r + 0.012, 0.03]], ecken, papp('#c2604f', 0.8))));
+}
+function leitung(k: Bastler, fein: boolean): void {
+  const n = fein ? 12 : 8, { r, herein, hinauf } = LEITUNG, oben = hinauf[hinauf.length - 1]!, knie = hinauf[hinauf.length - 2]!;
+  rohrzug(k, herein, r, n); rohrzug(k, hinauf, r, n);
+  // Sie kommt aus dem Grund des Kanals, mit einer Rosette wie im Bad.
+  k.stueck(() => k.bei(lage(herein[0]!.x, 0, herein[0]!.z), () => k.drehkoerper([[r + 0.12, 0.014], [r + 0.09, 0.05], [r + 0.01, 0.08]], n, MESSING)));
+  for (let i = 3; i + 2 < hinauf.length; i++) { const a = hinauf[i]!, b = hinauf[i + 1]!, l = Math.abs(b.x - a.x) + Math.abs(b.z - a.z), m = Math.max(1, Math.round(l / 1.3)); for (let j = 0; j < m; j++) { const t = (j + 0.5) / m; schelle(k, a.x + (b.x - a.x) * t, a.y, a.z + (b.z - a.z) * t, a.z === b.z, n); } }
+  // Pfeile sagen, wohin es fließt, in der Farbe vom Kaltwasser.
+  const pfeil = (m: Matrix4): void => k.bei(m, () => k.blatt([[-0.1, -0.022], [0.02, -0.022], [0.02, -0.055], [0.12, 0], [0.02, 0.055], [0.02, 0.022], [-0.1, 0.022]], { farbe: '#3f7fb0', linie: 0.8 }));
+  for (const x of [2.5, 0.75]) pfeil(lage(x, hinauf[3]!.y, hinauf[3]!.z + r + 0.012, 0, 0, Math.PI));
+  pfeil(lage(oben.x + r + 0.012, 3.72, oben.z, R, 0, R));
+  // Das Steigrohr steht auf dem Hof und verschwindet oben im Wannenrand. Genau darüber steht der Hahn.
+  k.stueck(() => k.bei(lage(oben.x, 0, oben.z), () => {
+    k.drehkoerper([[0.2, ROHRHOF.y + 0.012], [0.17, ROHRHOF.y + 0.07], [r * 0.8, ROHRHOF.y + 0.12], [r * 0.8, knie.y - 0.14], [r + 0.01, knie.y - 0.1]], n, MESSING);
+    k.drehkoerper([[r, oben.y - 0.34], [r + 0.05, oben.y - 0.3], [r + 0.06, oben.y - 0.2], [0.2, oben.y - 0.16], [0.215, oben.y - 0.02]], n, MESSING);
+  }));
+  for (let i = 0; i < 6; i++) { const w = (i / 6) * 6.283 + 0.3; k.bei(lage(oben.x + Math.cos(w) * 0.165, oben.y - 0.165, oben.z + Math.sin(w) * 0.165), () => k.drehkoerper([[0, -0.045], [0.028, -0.035], [0.028, 0]], 6, papp('#8f6226', 0.7))); }
+  k.bei(lage(oben.x + 0.02, oben.y - 0.03, oben.z, 0, R), () => k.fleck(FLECK.schein, 0.62, 0.62, WARM, 0.05, 0.3));
+}
+/** Was am gläsernen Stück aus Metall ist: Flansche mit Schrauben, die Böcke darunter und das Gestell, das die Zahnräder trägt. */
+function wasserwerk(k: Bastler, fein: boolean): void {
+  const n = fein ? 20 : 12, r = LEITUNG.r, { x, y, z } = WERK;
+  for (const s of [-1, 1]) {
+    k.stueck(() => k.bei(lage(x + s * (WERK.halb - 0.07), y, z, 0, 0, -s * R).scale({ x: 1, y: 1, z: WERK.tief / WERK.hoch * 1.12 } as never), () => {
+      k.drehkoerper([[0.31, -0.035], [0.37, -0.03], [0.37, 0.045], [0.24, 0.06], [r + 0.05, 0.11], [r + 0.03, 0.17], [r, 0.18]], n, MESSING);
+      for (let i = 0; i < 8; i++) { const w = (i / 8) * 6.283 + 0.39; k.bei(lage(Math.cos(w) * 0.31, 0.05, Math.sin(w) * 0.31), () => k.drehkoerper([[0.03, 0], [0.03, 0.03], [0, 0.035]], 6, papp('#8f6226', 0.7))); }
+    }));
+    // Es liegt auf zwei Böcken aus Bleistiften im Kanal.
+    for (const q of [-1, 1]) k.stueck(() => k.schlauch([[x + s * 0.44, 0.02, z + q * 0.24], [x + s * 0.34, y - WERK.hoch + 0.04, z + q * 0.08]], 0.032, 6, papp(q > 0 ? '#eab04a' : '#e2694f', 0.9)));
+  }
+  // Wo die Achse herauskommt, sitzt eine Stopfbuchse.
+  k.stueck(() => k.bei(lage(x, y, z - WERK.tief + 0.03, 0, -R), () => k.drehkoerper([[0.13, 0], [0.12, 0.03], [0.07, 0.04], [0.06, 0.06]], 10, MESSING)));
+  k.stueck(() => k.schlauch([[x, y, z - RAD.breit / 2], [x, y, z - WERK.tief], [x, y, WELLE.vor - 0.05]], 0.034, 7, STAHL));
+  // Das Gestell: zwei Holme aus Haarnadeln hinauf zum Bauch, dahinter läuft die Stricknadel zum Pumpwerk.
+  for (const s of [-1, 1]) k.stueck(() => k.schlauch([[x + s * 0.1, y - 0.06, WELLE.vor + 0.034], [x + s * 0.13, 1.8, WELLE.vor + 0.034], [x + s * 0.1, BAUCH.y + 0.01, WELLE.vor + 0.034]], 0.018, 5, STAHL));
+  k.stueck(() => k.schlauch([[x, WELLE.y, WELLE.vor + 0.05], [x, WELLE.y, WELLE.hinten - 0.06]], 0.024, 7, STAHL));
+  for (const zz of [WELLE.hinten + 0.16]) k.stueck(() => { for (const s of [-1, 1]) k.linie([x + s * 0.13, BAUCH.y + 0.02, zz], [x, WELLE.y, zz], 3, '#8f86ad'); });
+  // Ein Emailschild wie an einem alten Wasserwerk.
+  k.bei(lage(x + 0.02, y - WERK.hoch - 0.06, z + 0.2, 0, -0.1), () => { k.blatt(kasten(0.46, 0.17), papp('#3f7fb0', 1.1)); k.blatt(kasten(0.41, 0.12), { farbe: '#fdf8ec', linie: 0.6 }, [], 0.011); for (let i = 0; i < 3; i++) k.zug([[-0.15, 0.03 - i * 0.03], [-0.08, 0.045 - i * 0.03], [0, 0.03 - i * 0.03], [0.08, 0.045 - i * 0.03], [0.15, 0.03 - i * 0.03]], '#3f7fb0', 1.6, 0.022); });
+}
+
+// ---------------------------------------------------------------- Der Hof am Steigrohr
+
+/**
+ * Die beste Lage der Stadt: Türmchen aus Parfümdeckeln, Fingerhüten und Pillendosen das Steigrohr entlang, bis dorthin, wo es im Wannenrand verschwindet. Unten zwei auf dem
+ * Hof, die übrigen hängen am Rohr, jedes mit Balkon und Laterne und einer Leiter zum nächsten.
+ */
+function rohrhof(k: Bastler, fein: boolean): void {
+  const n = fein ? 13 : 8, H = ROHRHOF, b = H.x1 - H.x0, t = H.z1 - H.z0, mx = (H.x0 + H.x1) / 2, mz = (H.z0 + H.z1) / 2, rohr = LEITUNG.hinauf[LEITUNG.hinauf.length - 1]!;
+  k.bei(lage(mx, P, mz), () => {
+    k.stueck(() => k.quader(b - 0.02, H.y - P, t - 0.02, papp('#e6dcd0', 1.4)));
+    // Obenauf ein Muster aus ganzen Mosaiksteinen, ringsum eine Kante aus Messing.
+    const m = 4, l = Math.round(t / 0.22); for (let i = 0; i < m; i++) for (let j = 0; j < l; j++) k.bei(lage(-b / 2 + ((i + 0.5) / m) * b, H.y - P + 0.013, -t / 2 + ((j + 0.5) / l) * t, 0, -R), () => k.blatt(kasten(b / m - 0.03, t / l - 0.03), { farbe: (i + j) % 2 ? '#7fb7c9' : (i * j) % 3 ? '#fdf8ec' : '#e8a04b', linie: 0.6, linienfarbe: '#5a4d70' }));
+    k.linie([b / 2 - 0.012, H.y - P + 0.016, -t / 2], [b / 2 - 0.012, H.y - P + 0.016, t / 2], 2.6, '#d9a548');
+  });
+  const farben = ['#f3b9c6', '#bfe3d0', '#f7e3a6', '#c9c4ec', '#f2cdb0', '#b9dcec'];
+  ROHRWOHNUNGEN.forEach((w, i) => {
+    const steht = w.y0 === H.y, hinaus = steht ? R : w.z > rohr.z ? 0 : Math.PI, h = w.y - w.y0, farbe = farben[i]!, r = w.r;
+    k.stueck(() => k.bei(lage(w.x, w.y0, w.z, hinaus), () => {
+      if (steht) k.drehkoerper([[r - 0.01, 0.012], [r - 0.01, h * 0.74], [r - 0.03, h * 0.78]], n, papp(farbe, 1.2)); else k.drehkoerper([[0, -0.24], [0.05, -0.2], [r * 0.6, -0.1], [r, 0], [r, h * 0.62], [r * 0.9, h * 0.7]], n, papp(farbe, 1.3));
+      const dach = steht ? h * 0.74 : h * 0.64, spitze = steht ? h - 0.07 : h + 0.02;
+      k.drehkoerper([[r * 1.08, dach], [r * 0.86, dach + (spitze - dach) * 0.4], [r * 0.4, dach + (spitze - dach) * 0.85], [0, spitze]], n, i % 2 ? MESSING : KUPFER); k.bei(lage(0, spitze + 0.02, 0), () => k.kugel(0.03, 6, glueht(WARM, 1.2)));
+      if (steht) { for (let y = 0.46; y < h * 0.7; y += 0.36) k.drehkoerper([[r - 0.01, y - 0.02], [r + 0.012, y], [r - 0.01, y + 0.02]], n, MESSING); tuerchen(k, r - 0.004, BUNT[(i * 3 + 2) % 8]!); }
+      for (let y = steht ? 0.58 : 0.16; y < dach - 0.07; y += 0.36) for (const s of steht ? [-1, 0, 1] : [-1, 0, 1, 2.86]) k.bei(lage(Math.sin(s * 1.1) * r, y, Math.cos(s * 1.1) * r, s * 1.1), () => fensterchen(k, 0.058, (i + Math.round(s)) % 3 ? WARM : STEINLICHT, 0.006));
+    }));
+    if (steht) return;
+    // Woran sie hängt: ein Arm aus Messing, um das Rohr gebogen.
+    k.stueck(() => { k.schlauch([[rohr.x, w.y0 + 0.05, rohr.z], [w.x, w.y0 + 0.05, w.z]], 0.026, 5, MESSING); k.bei(lage(rohr.x, w.y0 + 0.05, rohr.z), () => k.drehkoerper([[LEITUNG.r + 0.012, -0.04], [LEITUNG.r + 0.03, 0], [LEITUNG.r + 0.012, 0.04]], n, MESSING)); });
+    balkon(k, lage(w.x + Math.sin(hinaus) * r * 0.86, w.y0 + 0.02, w.z + Math.cos(hinaus) * r * 0.86, hinaus), 0.17, BUNT[(i * 2 + 1) % 8]!);
+    k.bei(lage(w.x + Math.sin(hinaus) * (r + 0.14), w.y0 - 0.09, w.z + Math.cos(hinaus) * (r + 0.14)), () => { k.kugel(0.034, 6, glueht(WARM, 1.2, 0.6)); k.fleck(FLECK.schein, 0.22, 0.22, WARM, 0, 0.4); });
+  });
+  // Leitern aus Streichhölzern, vom Hof von Balkon zu Balkon.
+  const x = rohr.x + 0.42; k.stueck(() => { for (const [y0, y1, z0, z1] of [[H.y + 0.02, 2.88, rohr.z - 0.76, rohr.z - 0.66], [2.9, 3.74, rohr.z - 0.62, rohr.z - 0.66]] as const) { const m = Math.round((y1 - y0) / 0.13); for (const s of [-1, 1]) k.linie([x + s * 0.06, y0, z0], [x + s * 0.06, y1, z1], 2, '#e6c594'); for (let i = 1; i < m; i++) { const q = i / m, y = y0 + (y1 - y0) * q, z = z0 + (z1 - z0) * q; k.linie([x - 0.06, y, z], [x + 0.06, y, z], 1.6, '#e6c594'); } } });
+}
+
+// ---------------------------------------------------------------- Der Abfluss
+
+/** Der zweite Gast vom Bad: Er kommt mitten aus dem Bauch und geht in den Boden, und dicht ist er schon lange nicht mehr. Die Leute darunter haben ihn verbunden wie ein krankes Bein. */
+function abfluss(k: Bastler, fein: boolean): void {
+  const n = fein ? 18 : 11, r = A.r - 0.03;
+  k.bei(lage(A.x, 0, A.z), () => {
+    schatten(k, 0, P + 0.004, 0, 1.3, 1.3, 0.5, FLECK.rund);
+    k.stueck(() => k.drehkoerper([[r + 0.16, P + 0.014], [r + 0.13, P + 0.06], [r + 0.02, P + 0.1]], n, papp('#8d99a0')));
+    k.stueck(() => k.drehkoerper([[r, P + 0.05], [r, A.y - 0.06]], n, { farbe: '#9fa9ad', muster: 'stift', linie: 0 }));
+    for (const y of [0.92, 1.94]) k.stueck(() => k.drehkoerper([[r, y - 0.09], [r + 0.045, y - 0.07], [r + 0.05, y + 0.07], [r, y + 0.09]], n, papp('#a87f58')));
+    k.stueck(() => k.drehkoerper([[r, A.y - 0.34], [r + 0.09, A.y - 0.3], [r + 0.1, A.y - 0.14], [r + 0.24, A.y - 0.1], [r + 0.27, A.y - 0.012]], n, papp('#a4b0b4', 1.4)));
+    k.stueck(() => k.drehkoerper([[r + 0.1, A.y - 0.2], [r + 0.15, A.y - 0.17], [r + 0.1, A.y - 0.13]], n, papp('#c2604f', 1)));
+    for (let i = 0; i < 8; i++) { const w = (i / 8) * 6.283 + 0.2; k.bei(lage(Math.cos(w) * (r + 0.18), A.y - 0.1, Math.sin(w) * (r + 0.18)), () => k.drehkoerper([[0, -0.05], [0.032, -0.04], [0.032, 0]], 6, papp('#7f8f9c', 0.7))); }
+    // Pflaster, Klebeband und ein Gummi: Jeder hat einmal geholfen.
+    k.stueck(() => k.bei(lage(0, 1.44, 0, 0, 0.12, 0.05), () => k.drehkoerper([[r + 0.012, -0.12], [r + 0.02, -0.1], [r + 0.02, 0.1], [r + 0.012, 0.12]], n, { farbe: '#d8c49a', muster: 'stoff', linie: 1 })));
+    k.stueck(() => k.bei(lage(0, 2.26, 0, 0, -0.1, 0.06), () => k.drehkoerper([[r + 0.012, -0.05], [r + 0.026, 0], [r + 0.012, 0.05]], n, papp('#c2604f', 1))));
+    for (const [w, y, dreh] of [[-1.75, 1.2, 0.5], [-0.95, 1.72, -0.4], [2.9, 2.12, 0.3]] as const) k.bei(lage(Math.cos(w) * (r + 0.03), y, Math.sin(w) * (r + 0.03), R - w, 0, dreh), () => { for (const q of [0, R]) k.bei(lage(0, 0, q ? 0.014 : 0, 0, 0, q), () => k.blatt([[-0.17, -0.045], [0.17, -0.045], [0.17, 0.045], [-0.17, 0.045]], { farbe: '#eec3a0', muster: 'stoff', linie: 0.9 })); });
+    // Wo es ausläuft, wächst Moos und ist das Metall grün.
+    for (const [w, y, l] of [[-1.3, 2.4, 0.5], [0.4, 1.8, 0.42], [2.2, 1.8, 0.6], [-2.4, 1.3, 0.5]] as const) k.bei(lage(Math.cos(w) * (r + 0.012), y, Math.sin(w) * (r + 0.012), R - w), () => k.blatt([[-0.06, 0], [0.07, 0], [0.05, -l * 0.6], [0.01, -l], [-0.03, -l * 0.5]], papp('#6fae8d', 0)));
+  });
+  // Filmdosen, Deckel obenauf. Von der einen auf die nächste kommt man aufs Dach.
+  TONNEN.forEach((w, i) => k.stueck(() => k.bei(lage(w.x, P, w.z), () => {
+    const h = w.y - P, farbe = ['#4d4668', '#b98540', '#5f7f8a'][i]!, q = w.r - 0.02;
+    k.drehkoerper([[q, 0.012], [q, h - 0.1]], n, papp(farbe, 1.2));
+    for (let y = 0.14; y < h - 0.2; y += 0.2) k.drehkoerper([[q, y - 0.02], [q + 0.014, y], [q, y + 0.02]], n, papp(farbe, 0.7));
+    k.drehkoerper([[q, h - 0.11], [q + 0.018, h - 0.1], [q + 0.018, h - 0.01], [q, h], [0, h]], n, papp(['#d9d3c4', '#e2694f', '#d9d3c4'][i]!, 1.1));
+    k.bei(lage(-0.05, h * 0.42, q + 0.006, 0, 0, 0.12), () => k.blatt(kasten(0.22, 0.16), { farbe: '#efe2c4', muster: 'papier', linie: 0.8 }));
+  })));
+  // Was danebengeht, läuft durch eine Rinne im Pflaster zum Kanal.
+  const l = A.z - r - 0.14 - KANAL.z1; k.bei(lage(A.x, P + 0.014, KANAL.z1 + l / 2, 0, -R), () => { k.blatt(kasten(0.2, l), { farbe: '#6d6684', linie: 0.9 }); k.blatt(kasten(0.13, l), { farbe: '#5f93a8', licht: [0.05, 0.12] }, [], 0.011); });
+}
+function tuerchen(k: Bastler, vor: number, farbe: string): void {
+  const bogen = (r: number, h: number): P2[] => [[r, 0], [r, h], ...Array.from({ length: 5 }, (_, i): P2 => { const w = ((i + 0.5) / 5) * Math.PI; return [Math.cos(w) * r, h + Math.sin(w) * r]; }), [-r, h], [-r, 0]];
+  k.bei(lage(0, 0.01, vor), () => { k.blatt(bogen(0.13, 0.36), papp('#f7efdc', 1), [], 0.014); k.blatt(bogen(0.1, 0.34), { farbe, muster: 'dielen', linie: 0.9, gross: 0.5 }, [], 0.026); k.blatt(kreis(0.03, 6).map(([a, b]): P2 => [a, b + 0.36]), glueht(WARM, 0.9), [], 0.038); });
+}
+/** Ein halber Knopf mit Geländer, nach +z. */
+export function balkon(k: Bastler, m: Matrix4, r: number, farbe: string): void {
+  k.stueck(() => k.bei(m, () => {
+    const um = Array.from({ length: 9 }, (_, i): P2 => { const w = (i / 8) * Math.PI; return [Math.cos(w) * r, Math.sin(w) * r]; });
+    k.bei(lage(0, 0, 0, 0, R), () => k.platte(um, 0.03, papp(farbe, 1), papp(farbe, 1), papp(farbe, 0)));
+    for (let i = 0; i < 9; i++) { const [x, z] = um[i]!; if (i % 2 === 0) k.linie([x, 0.03, z], [x, 0.17, z], 1.2, '#d9a548'); if (i) k.linie([um[i - 1]![0], 0.17, um[i - 1]![1]], [x, 0.17, z], 1.8, '#d9a548'); }
+  }));
 }
 
 // ---------------------------------------------------------------- Der Stein
 
+/** Der Stein schwebt in dieser Höhe. */
+const MITTE = 1.46;
 function steinmaschine(k: Bastler, fein: boolean): void {
-  const n = fein ? 26 : 16;
+  const n = fein ? 22 : 14, { r, y } = ST.stufe, q = ST.r;
   k.bei(lage(ST.x, 0, ST.z), () => {
-    // Zwei Deckel von Marmeladengläsern als Stufen.
-    const [[r1, y1], [r2, y2]] = ST.stufen;
-    schatten(k, 0, P, 0, r1 + 0.5, r1 + 0.5, 0.45, FLECK.rund);
-    k.stueck(() => k.drehkoerper([[r1, P], [r1, y1 - 0.05], [r1 - 0.05, y1], [r2 - 0.1, y1]], n, papp('#c2604f', 1.4)));
-    k.stueck(() => k.drehkoerper([[r2, y1], [r2, y2 - 0.05], [r2 - 0.05, y2], [0, y2]], n, papp('#e9dcc2', 1.4)));
-    for (let i = 0; i < n; i++) { const w = ((i + 0.5) / n) * 2 * Math.PI; k.linie([Math.cos(w) * r1 * 1.003, P + 0.03, Math.sin(w) * r1 * 1.003], [Math.cos(w) * r1 * 1.003, y1 - 0.06, Math.sin(w) * r1 * 1.003], 1.2, '#7a3040'); }
-    // Der Sockel: eine Fassung vom Raumschiff, darum sechs Lagen Kupferdraht.
-    k.stueck(() => k.drehkoerper([[0.94, y2], [0.94, y2 + 0.16], [0.7, y2 + 0.24], [0.7, y2 + 0.94], [0.9, y2 + 1], [0.86, y2 + 1.14], [0.42, y2 + 1.2], [0.3, y2 + 1.05]], fein ? 14 : 10, papp('#8f86ad', 1.4)));
-    for (let i = 0; i < 5; i++) k.stueck(() => k.drehkoerper([[0.72, y2 + 0.26 + i * 0.13], [0.8, y2 + 0.29 + i * 0.13], [0.8, y2 + 0.35 + i * 0.13], [0.72, y2 + 0.38 + i * 0.13]], fein ? 14 : 10, { ...KUPFER, farbe: i % 2 ? '#d08a55' : '#e0a066', linie: 0.8 }));
-    for (let i = 0; i < 10; i++) { const w = (i / 10) * 2 * Math.PI; k.bei(lage(Math.sin(w) * 0.95, y2 + 0.08, Math.cos(w) * 0.95, w), () => k.blatt(kreis(0.05, 6), glueht(i % 2 ? STEINLICHT : '#ff9ed2', 1.1))); }
+    // Der Deckel eines Marmeladenglases als Stufe, darauf eine Fassung vom Raumschiff mit Kupferdraht darum.
+    schatten(k, 0, P + 0.004, 0, r + 0.3, r + 0.3, 0.45, FLECK.rund);
+    k.stueck(() => k.drehkoerper([[r, P], [r, y - 0.03], [r - 0.03, y], [0, y]], n, papp('#c2604f', 1.3)));
+    for (let i = 0; i < n * 2; i++) { const w = ((i + 0.5) / (n * 2)) * 2 * Math.PI; k.linie([Math.cos(w) * r * 1.006, P + 0.02, Math.sin(w) * r * 1.006], [Math.cos(w) * r * 1.006, y - 0.035, Math.sin(w) * r * 1.006], 1, '#7a3040'); }
+    k.stueck(() => k.drehkoerper([[q, y], [q, y + 0.08], [q * 0.72, y + 0.12], [q * 0.72, y + 0.36], [q * 0.95, y + 0.4], [q * 0.9, y + 0.48], [q * 0.45, y + 0.5], [q * 0.3, y + 0.43]], fein ? 14 : 10, papp('#8f86ad', 1.2)));
+    for (let i = 0; i < 3; i++) k.stueck(() => k.drehkoerper([[q * 0.74, y + 0.14 + i * 0.07], [q * 0.84, y + 0.16 + i * 0.07], [q * 0.74, y + 0.19 + i * 0.07]], fein ? 14 : 10, { ...KUPFER, farbe: i % 2 ? '#d08a55' : '#e0a066', linie: 0.7 }));
+    for (let i = 0; i < 8; i++) { const w = (i / 8) * 2 * Math.PI; k.bei(lage(Math.sin(w) * (q + 0.008), y + 0.045, Math.cos(w) * (q + 0.008), w), () => k.blatt(kreis(0.024, 6), glueht(i % 2 ? STEINLICHT : '#ff9ed2', 1.1))); }
     // Vier Klauen aus Löffelstielen halten ihn, oben ein Ring, von dem die Kabel abgehen.
-    for (let i = 0; i < 4; i++) k.stueck(() => k.bei(lage(0, 0, 0, i * R + 0.4), () => {
-      k.schlauch([[0, y2 + 0.9, 0.8], [0, y2 + 1.4, 1.02], [0, 3, 1.05], [0, 3.9, 0.86], [0, 4.5, 0.5]], (t) => 0.1 - 0.045 * t, 6, STAHL);
-      k.bei(lage(0, 2.66, 0.9, 0, 0.1), () => k.quader(0.16, 0.34, 0.2, papp('#6d6780', 1))); k.bei(lage(0, 2.9, 1.17), () => k.blatt(kreis(0.045, 6), glueht('#ffd98a', 1.1)));
+    for (let i = 0; i < 4; i++) k.stueck(() => k.bei(lage(0, 0, 0, i * R + 0.4), () => { k.schlauch([[0, y + 0.36, q * 0.86], [0, y + 0.6, q * 1.0], [0, MITTE, q * 1.02], [0, 1.95, q * 0.8], [0, ST.y, q * 0.44]], (t) => 0.045 - 0.018 * t, 6, STAHL); k.bei(lage(0, 1.14, q * 1.09), () => k.blatt(kreis(0.022, 6), glueht('#ffd98a', 1.1))); }));
+    k.stueck(() => k.drehkoerper([[q * 0.4, ST.y - 0.04], [q * 0.52, ST.y], [q * 0.5, ST.y + 0.05], [q * 0.3, ST.y + 0.07]], fein ? 14 : 10, papp('#8f86ad', 1.1)));
+    for (let i = 0; i < 6; i++) { const w = (i / 6) * 2 * Math.PI + 0.3; k.stueck(() => k.schlauch([[Math.cos(w) * 0.17, ST.y + 0.04, Math.sin(w) * 0.17], [Math.cos(w) * 0.13, ST.y + 0.22, Math.sin(w) * 0.13], [Math.cos(w) * 0.04, ST.y + 0.34, Math.sin(w) * 0.04], [Math.cos(w) * 0.09, BAUCH.y - 0.02, Math.sin(w) * 0.09]], 0.016, 5, papp(['#c8483a', '#eab04a', '#5f8fae'][i % 3]!, 0.6))); }
+    // Ein Pult mit Zeigern: Hier steht immer jemand und passt auf.
+    k.stueck(() => k.bei(lage(-0.57, y, 0.22, -R + 0.36), () => {
+      k.quader(0.26, 0.26, 0.12, papp('#8f86ad', 1.1), 0.006);
+      k.bei(lage(0, 0.26, 0.01, 0, -0.7), () => { k.blatt(kasten(0.28, 0.18), papp('#3f3a5c', 1.1), [], 0.03); k.blatt(kreis(0.05, 10).map(([a, b]): P2 => [a - 0.07, b]), { farbe: '#fdf3e0', licht: [0.1, 0.6], linie: 0.7 }, [], 0.042); for (let i = 0; i < 4; i++) k.blatt(kreis(0.017, 6).map(([a, b]): P2 => [a + 0.03 + (i % 2) * 0.06, b + (i < 2 ? 0.035 : -0.03)]), glueht(['#ff6b5e', '#ffd98a', STEINLICHT, '#ff9ed2'][i]!, 1.1), [], 0.042); });
     }));
-    k.stueck(() => k.drehkoerper([[0.56, 4.42], [0.62, 4.5], [0.56, 4.6], [0.4, 4.62], [0.4, 4.44], [0.56, 4.42]], fein ? 14 : 10, papp('#8f86ad', 1.3)));
-    for (let i = 0; i < 6; i++) { const w = (i / 6) * 2 * Math.PI + 0.3; k.stueck(() => k.schlauch([[Math.cos(w) * 0.5, 4.56, Math.sin(w) * 0.5], [Math.cos(w) * 0.44, 4.95, Math.sin(w) * 0.44], [Math.cos(w) * 0.12, 5.24, Math.sin(w) * 0.12], [0, 5.3, 0]], 0.035, 5, papp(['#c8483a', '#eab04a', '#5f8fae'][i % 3]!, 0.7))); }
-    // Zwei dicke Kabel laufen am Boden davon: eins zum Pumpwerk, eins unter die Terrasse.
-    k.stueck(() => k.schlauch([[-0.75, y2 + 0.5, -0.5], [-1.2, 1.2, -0.9], [-1.75, 0.68, -1.3], [-2.2, P + 0.06, -1.9], [-3, P + 0.05, -3.4], [-3.4, P + 0.05, -5.8]], 0.05, 5, papp('#3a3350', 0.8)));
-    k.stueck(() => k.schlauch([[-0.6, y2 + 0.5, 0.7], [-1.1, 1.2, 1.2], [-1.5, 0.66, 1.6], [-1.9, P + 0.06, 2.2], [-3.6, P + 0.05, 3.6], [-4.8, P + 0.05, 5.5]], 0.05, 5, papp('#3a3350', 0.8)));
-    // Ein Pult mit Zeigern: Hier steht immer ein Glimmer und passt auf.
-    k.stueck(() => k.bei(lage(-1.18, y2, 0.25, -R + 0.2), () => {
-      k.quader(0.62, 0.5, 0.26, papp('#8f86ad', 1.2), 0.01);
-      k.bei(lage(0, 0.5, 0.02, 0, -0.7), () => { k.blatt(kasten(0.62, 0.4), papp('#3f3a5c', 1.2), [], 0.06); k.blatt(kreis(0.11, 10).map(([x, y]): P2 => [x - 0.16, y]), { farbe: '#fdf3e0', licht: [0.1, 0.6], linie: 0.9 }, [], 0.07); k.linie([-0.16, 0, 0.08], [-0.1, 0.07, 0.08], 1.2, '#c8483a'); for (let i = 0; i < 4; i++) k.blatt(kreis(0.035, 6).map(([x, y]): P2 => [x + 0.06 + (i % 2) * 0.13, y + (i < 2 ? 0.07 : -0.06)]), glueht(['#ff6b5e', '#ffd98a', STEINLICHT, '#ff9ed2'][i]!, 1.1), [], 0.07); });
-    }));
-    k.bei(lage(0, 3.1, 0), () => { for (const w of [0, R]) k.bei(lage(0, 0, 0, w), () => k.fleck(FLECK.schein, 2.6, 2.4, STEINLICHT, 0.02, 0.3)); });
-    k.bei(lage(0, y2 + 0.02, 0, 0, -R), () => k.fleck(FLECK.schein, 2, 2, STEINLICHT, 0, 0.3));
+    k.bei(lage(0, MITTE, 0), () => { for (const w of [0.2, R + 0.2]) k.bei(lage(0, 0, 0, w), () => k.fleck(FLECK.schein, 1.15, 1.05, STEINLICHT, 0.02, 0.34)); });
+    k.bei(lage(0, y + 0.012, 0, 0, -R), () => k.fleck(FLECK.schein, 1, 1, STEINLICHT, 0, 0.3));
   });
 }
 
-// ---------------------------------------------------------------- Rad und Rinne
+// ---------------------------------------------------------------- Das Pumpwerk
 
-function radgestell(k: Bastler): void {
-  // Zwei Böcke aus Bleistiften tragen die Achse.
-  for (const s of [-1, 1]) for (const q of [-1, 1]) k.stueck(() => {
-    const z = RAD.z + s * 0.52;
-    k.schlauch([[RAD.x + q * 0.95, 0.02, z], [RAD.x + q * 0.06, RAD.y + 0.12, z]], 0.075, 6, papp(q > 0 ? '#eab04a' : '#e2694f', 1));
-    k.bei(lage(RAD.x + q * 0.95, 0, z), () => k.drehkoerper([[0.17, 0], [0.17, 0.12], [0.1, 0.16]], 7, papp('#6d6780')));
-  });
-  k.stueck(() => k.schlauch([[RAD.x, RAD.y, RAD.z - 0.62], [RAD.x, RAD.y, -6.86]], 0.07, 7, STAHL));
-  // Die Rinne: ein Trinkhalm, längs aufgeschnitten.
-  const a = RINNE.von, b = RINNE.nach, l = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) + 0.35;
-  k.stueck(() => k.bei(entlang(a, b), () => {
-    const profil = [[-0.24, 0.17], [-0.2, 0.02], [-0.1, -0.08], [0.1, -0.08], [0.2, 0.02], [0.24, 0.17]] as const;
-    for (let i = 0; i + 1 < profil.length; i++) {
-      const [x0, y0] = profil[i]!, [x1, y1] = profil[i + 1]!, w = Math.hypot(x1 - x0, y1 - y0);
-      k.bei(lage((x0 + x1) / 2, (y0 + y1) / 2, l / 2 - 0.35, 0, 0, Math.atan2(y1 - y0, x1 - x0)).multiply(lage(0, 0, 0, 0, -R)), () => k.blatt(kasten(w, l), { farbe: i % 2 ? '#f4efe6' : '#e2694f' }));
-    }
-    for (const x of [-0.24, 0.24]) k.linie([x, 0.17, -0.35], [x, 0.17, l - 0.35], 1.6);
-  }));
-}
-
-// ---------------------------------------------------------------- Brunnen und Pumpwerk
-
-function brunnen(k: Bastler, fein: boolean): void {
-  const n = fein ? 22 : 14;
-  k.bei(lage(BR.x, 0, BR.z), () => {
-    schatten(k, 0, P, 0, BR.r + 0.4, BR.r + 0.4, 0.4, FLECK.rund);
-    // Das Becken ist der Deckel einer Cremedose, außen mit Fliesenstücken beklebt.
-    k.stueck(() => k.drehkoerper([[BR.r, P], [BR.r, BR.y - 0.06], [BR.r - 0.04, BR.y], [BR.r - 0.2, BR.y], [BR.r - 0.24, BR.y - 0.05], [BR.r - 0.26, 0.42], [0.2, 0.42]], n, papp('#e6eef2', 1.4)));
-    for (let i = 0; i < n; i++) { const w = ((i + 0.5) / n) * 2 * Math.PI; k.bei(lage(Math.sin(w) * (BR.r + 0.006), 0.53, Math.cos(w) * (BR.r + 0.006), w), () => k.blatt([[-0.13, -0.15], [0.12, -0.14], [0.13, 0.13], [-0.11, 0.15]], { farbe: ['#7fb7c9', '#5f8fae', '#b9d6de', '#eab04a'][i % 4]!, linie: 0.7 })); }
-    // Die Säule: eine Garnrolle, eine Murmel, eine Mutter und oben eine Schale aus einem Kronkorken.
-    k.stueck(() => k.drehkoerper([[0.34, 0.42], [0.34, 0.8], [0.2, 0.86], [0.2, 1.3], [0.3, 1.36], [0.3, 1.46], [0.12, 1.5]], 10, papp('#d9a566', 1.2)));
-    k.stueck(() => k.drehkoerper([[0.21, 0.88], [0.25, 0.92], [0.25, 1.24], [0.21, 1.28]], 10, { farbe: '#c2604f', muster: 'welle', linie: 0.9 }));
-    k.stueck(() => k.drehkoerper([[0.1, 1.48], [0.5, 1.62], [0.6, 1.76], [0.55, 1.77], [0.45, 1.68], [0, 1.64]], fein ? 16 : 11, papp('#eab04a', 1.2)));
-    k.stueck(() => k.bei(lage(0, 1.98, 0), () => k.kugel(0.24, 10, { farbe: '#8fd0e0', linie: 1.2, licht: [0.1, 0.35] })));
-    k.stueck(() => k.bei(lage(0, 2.16, 0), () => k.drehkoerper([[0.11, 0], [0.11, 0.1], [0.06, 0.14], [0.05, 0.3]], 6, STAHL)));
-  });
-  // Von der Pumpe her kommt das Wasser in einem Knickhalm.
-  const w = platz('pumpwerk');
-  k.stueck(() => k.schlauch([[w.x + 1.1, 3.05, w.z + 0.3], [w.x + 1.4, 3.6, w.z + 0.6], [w.x + 2, 3.75, -6], [13, 3.75, -2.2], [13.5, 3.62, -0.5], [13.6, 3.2, 0.2], [13.6, 2.4, 0.4]], 0.1, 7, papp('#f4efe6', 1.1)));
-  for (const [x, y, z] of [[w.x + 1.7, 3.7, -6.7], [12, 3.75, -3.9], [13.3, 3.68, -1.3]] as const) k.stueck(() => k.bei(lage(x, y, z), () => k.kugel(0.13, 7, papp('#e2694f', 0.9))));
-}
 function pumpwerk(k: Bastler): void {
-  const w = platz('pumpwerk'), h = w.h, z = wuerfel(99);
-  schatten(k, w.x, P, w.z + 0.1, w.b / 2 + 0.4, w.t / 2 + 0.4);
+  const w = platz('pumpwerk'), h = w.h, z = wuerfel(99), t = w.t / 2;
   k.bei(lage(w.x, w.y0, w.z), () => {
-    // Eine Keksdose, Rand oben umgebördelt; vorn ein Rohrlager für die Achse des Rads.
+    // Eine Keksdose, Rand oben umgebördelt. Obendrauf steht man.
     k.stueck(() => {
-      k.quader(w.b, h, w.t, papp('#6f95a8', 1.6), 0.015, z);
-      for (const y of [0.12, h - 0.16]) k.bei(lage(0, y, 0), () => k.quader(w.b + 0.08, 0.12, w.t + 0.08, papp('#a9b3bd', 1.2)));
-      for (const s of [-1, 1]) for (const y of [0.45, 1.3, 2.1]) k.bei(lage(s * 1.12, y, w.t / 2 + 0.01), () => k.blatt(kreis(0.06, 6), papp('#dfe6ea', 0.9)));
+      k.quader(w.b - 0.05, h, w.t - 0.05, papp('#6f95a8', 1.4), 0.008, z);
+      for (const y of [0.02, h - 0.075]) k.bei(lage(0, y, 0), () => k.quader(w.b - 0.01, 0.08, w.t - 0.01, papp('#a9b3bd', 1.1)));
+      for (const s of [-1, 1]) for (const y of [0.24, 0.7, 1.14]) k.bei(lage(s * 0.66, y, t - 0.012), () => k.blatt(kreis(0.032, 6), papp('#dfe6ea', 0.8)));
     });
-    k.stueck(() => k.bei(lage(0, RAD.y - w.y0, w.t / 2 + 0.03), () => { k.blatt(kreis(0.34, 14), papp('#a9b3bd', 1.4)); k.blatt(kreis(0.2, 12), papp('#4d4668', 1), [], 0.02); }));
-    // Tür, Fenster, Anzeige.
-    k.bei(lage(0.86, 0, w.t / 2 + 0.012), () => { k.blatt([[-0.26, 0], [0.26, 0], [0.26, 0.9], [0.14, 1.06], [-0.14, 1.06], [-0.26, 0.9]], { ...HOLZ, farbe: '#c97a52' }); k.blatt(kreis(0.03, 5).map(([a, b]): P2 => [a - 0.17, b + 0.5]), { farbe: '#fdf3e0' }, [], 0.01); });
-    k.bei(lage(-0.8, 0.95, w.t / 2 + 0.012), () => { k.blatt(kreis(0.36, 14), papp('#fdf3e0', 1.4)); k.blatt(kreis(0.29, 14), { farbe: '#fff7df', licht: [0.1, 0.7] }, [], 0.01); for (let i = 0; i < 7; i++) { const g = Math.PI * (1.15 - (i / 6) * 1.3); k.linie([Math.cos(g) * 0.23, Math.sin(g) * 0.23, 0.02], [Math.cos(g) * 0.28, Math.sin(g) * 0.28, 0.02], 1.2, i > 4 ? '#c8483a' : '#2d2a32'); } });
-    // Auf dem Dach ein Flansch: Hier geht der Halm zum Brunnen ab.
-    k.stueck(() => k.bei(lage(1.1, h, 0.3), () => k.drehkoerper([[0.24, 0], [0.24, 0.06], [0.14, 0.1], [0.14, 0.2]], 9, STAHL)));
+    k.bei(lage(0.46, 0, t - 0.01), () => { k.blatt([[-0.15, 0.02], [0.15, 0.02], [0.15, 0.62], [0.08, 0.72], [-0.08, 0.72], [-0.15, 0.62]], { ...HOLZ, farbe: '#c97a52', gross: 0.5 }); k.blatt(kreis(0.018, 5).map(([a, b]): P2 => [a - 0.1, b + 0.34]), { farbe: '#fdf3e0' }, [], 0.012); });
+    k.bei(lage(UHR.x, UHR.y, t - 0.01), () => { k.blatt(kreis(0.19, 14), papp('#fdf3e0', 1.2)); k.blatt(kreis(0.155, 14), { farbe: '#fff7df', licht: [0.1, 0.7] }, [], 0.012); for (let i = 0; i < 7; i++) { const g = Math.PI * (1.15 - (i / 6) * 1.3); k.linie([Math.cos(g) * 0.12, Math.sin(g) * 0.12, 0.018], [Math.cos(g) * 0.148, Math.sin(g) * 0.148, 0.018], 1, i > 4 ? '#c8483a' : '#2d2a32'); } });
   });
+  // Das Gummiband, das die Kraft vom Wasserwerk herunterholt.
+  for (const s of [-1, 1]) k.linie([RAD.x + s * 0.09, WELLE.y, WELLE.hinten], [w.x - 0.02 + s * 0.14, w.y0 + 0.86, w.z + t + 0.07], 2.4, '#c2604f');
+  // Vom Pumpwerk geht ein Knickhalm am Rand hinauf und versorgt die Türme.
+  k.stueck(() => k.schlauch([[w.x + 0.6, w.y0 + h, 0.24], [w.x + 0.6, 3.1, 0.24], [w.x + 0.6, 4.1, 0.22], [w.x + 0.6, 4.46, 0.2]], 0.05, 7, papp('#f4efe6', 0.9)));
+  for (const y of [2.6, 3.4]) k.stueck(() => k.bei(lage(w.x + 0.6, y, 0.235), () => k.drehkoerper([[0.065, -0.05], [0.065, 0.05]], 7, papp('#e2694f', 0.8))));
 }
+const UHR = { x: -0.5, y: 0.62 } as const;
 
-// ---------------------------------------------------------------- Rathaus und Abfluss
+// ---------------------------------------------------------------- Das Rathaus
 
+/** Eine Quietscheente, die sich zwischen die Türme am Südrand gezwängt hat und hinaus auf die Gasse schaut. Gebaut in ihren eigenen Maßen, dann eingepasst. */
 function rathaus(k: Bastler, fein: boolean): void {
-  const p = platz('rathaus'), n = fein ? 24 : 15, gelb = papp('#f4c63d', 1.6), orange = papp('#ec7f3a', 1.3);
-  k.bei(lage(p.x, p.y0, p.z), () => {
+  const p = platz('rathaus'), n = fein ? 24 : 15, gelb = papp('#f4c63d', 1.5), orange = papp('#ec7f3a', 1.2);
+  k.bei(lage(p.x, p.y0, p.z + p.t / 2 - 0.05, Math.PI).scale({ x: 0.445, y: 0.47, z: 0.41 } as never), () => {
     k.stueck(() => k.drehkoerper([[1.98, 0], [2, 0.5], [1.94, 1.3], [1.7, 2.1], [1.25, 2.7], [0.7, 3.02], [0, 3.1]], n, gelb));
-    // Der Bürzel schaut nach hinten hinaus, links und rechts die Flügel mit Fenstern darin.
-    for (const s of [-1, 1]) k.stueck(() => k.bei(lage(s * 1.78, 1.25, 0.1, s * R, -0.14), () => { k.blatt([[-0.85, 0.35], [-0.6, -0.35], [0, -0.62], [0.7, -0.4], [0.95, 0.1], [0.5, 0.5], [-0.3, 0.6]], { ...papp('#e8b52c', 1.5) }, [], 0.18); for (const x of [-0.35, 0.2]) k.bei(lage(x, 0, 0.19), () => fensterchen(k, 0.17, WARM)); }));
     // Der Kopf mit dem Schnabel als Vordach, die Augen sind Fenster.
     k.stueck(() => {
-      k.bei(lage(0, 3.62, 0.42), () => k.kugel(1.12, fein ? 18 : 12, gelb));
-      k.bei(lage(0, 3.42, 1.36), () => { k.haut([[[-0.5, 0, 0], [0, 0.26, 0], [0.5, 0, 0], [0, -0.1, 0]], [[-0.44, 0.02, 0.4], [0, 0.18, 0.42], [0.44, 0.02, 0.4], [0, -0.06, 0.42]], [[-0.18, 0.08, 0.68], [0, 0.12, 0.7], [0.18, 0.08, 0.68], [0, 0.02, 0.7]]], orange, -1); k.haut([[[-0.4, -0.12, 0], [0, 0, 0], [0.4, -0.12, 0], [0, -0.28, 0]], [[-0.24, -0.1, 0.4], [0, -0.04, 0.42], [0.24, -0.1, 0.4], [0, -0.2, 0.42]]], papp('#d96a2c', 1.1), -1); });
+      k.bei(lage(0, 3.62, 0.62), () => k.kugel(1.12, fein ? 18 : 12, gelb));
+      k.bei(lage(0, 3.42, 1.56), () => { k.haut([[[-0.5, 0, 0], [0, 0.26, 0], [0.5, 0, 0], [0, -0.1, 0]], [[-0.44, 0.02, 0.4], [0, 0.18, 0.42], [0.44, 0.02, 0.4], [0, -0.06, 0.42]], [[-0.18, 0.08, 0.68], [0, 0.12, 0.7], [0.18, 0.08, 0.68], [0, 0.02, 0.7]]], orange, -1); k.haut([[[-0.4, -0.12, 0], [0, 0, 0], [0.4, -0.12, 0], [0, -0.28, 0]], [[-0.24, -0.1, 0.4], [0, -0.04, 0.42], [0.24, -0.1, 0.4], [0, -0.2, 0.42]]], papp('#d96a2c', 1.1), -1); });
     });
-    for (const s of [-1, 1]) k.bei(lage(s * 0.52, 3.98, 1.33, s * 0.44, -0.32), () => { k.blatt(kreis(0.23, 12), { farbe: '#2d2540', linie: 1.4 }, [], 0.03); k.blatt(kreis(0.085, 8).map(([a, b]): P2 => [a + 0.06, b + 0.08]), glueht('#fff2c8', 1.2), [], 0.045); k.blatt(kreis(0.04, 6).map(([a, b]): P2 => [a - 0.08, b - 0.07]), glueht('#fff2c8', 0.9), [], 0.045); });
-    // Portal: ein Reißverschluss als Rahmen, davor zwei Stufen, darüber eine Uhr.
-    k.bei(lage(0, 0, 1.97, 0, -0.02), () => {
+    for (const s of [-1, 1]) k.bei(lage(s * 0.52, 3.98, 1.55, s * 0.44, -0.32), () => { k.blatt(kreis(0.25, 12), { farbe: '#2d2540', linie: 1.4 }, [], 0.03); k.blatt(kreis(0.095, 8).map(([a, b]): P2 => [a + 0.06, b + 0.08]), glueht('#fff2c8', 1.2), [], 0.055); k.blatt(kreis(0.045, 6).map(([a, b]): P2 => [a - 0.08, b - 0.07]), glueht('#fff2c8', 0.9), [], 0.055); });
+    // Das Portal: ein Reißverschluss als Rahmen, darüber eine Uhr.
+    k.bei(lage(0, 0, 1.99, 0, -0.02), () => {
       const bogen = (r: number, h: number): P2[] => [[r, 0], [r, h], ...Array.from({ length: 7 }, (_, i): P2 => { const w = ((i + 0.5) / 7) * Math.PI; return [Math.cos(w) * r, h + Math.sin(w) * r]; }), [-r, h], [-r, 0]];
-      k.blatt(bogen(0.56, 0.95), papp('#dfe6ea', 1.4), [], 0.04); k.blatt(bogen(0.42, 0.95), { farbe: '#ffcf83', licht: [0.12, 0.75], linie: 1.2 }, [], 0.05); k.linie([0, 0, 0.06], [0, 1.36, 0.06], 1.6);
-      for (let i = 0; i < 9; i++) for (const s of [-1, 1]) k.blatt(kasten(0.07, 0.05).map(([a, b]): P2 => [a + s * 0.49, b + 0.1 + i * 0.1]), { farbe: '#4d4668' }, [], 0.05);
-      k.bei(lage(0, 1.98, -0.16, 0, -0.3), () => { k.blatt(kreis(0.3, 14), papp('#fdf3e0', 1.5), [], 0.05); for (let i = 0; i < 12; i += 3) { const w = (i / 12) * 2 * Math.PI; k.linie([Math.cos(w) * 0.22, Math.sin(w) * 0.22, 0.06], [Math.cos(w) * 0.27, Math.sin(w) * 0.27, 0.06], 1.4); } });
+      k.blatt(bogen(0.62, 1.25), papp('#dfe6ea', 1.3), [], 0.04); k.blatt(bogen(0.47, 1.25), { farbe: '#ffcf83', licht: [0.12, 0.75], linie: 1.1 }, [], 0.07); k.linie([0, 0, 0.08], [0, 1.7, 0.08], 1.4);
+      for (let i = 0; i < 11; i++) for (const s of [-1, 1]) k.blatt(kasten(0.08, 0.05).map(([a, b]): P2 => [a + s * 0.54, b + 0.1 + i * 0.11]), { farbe: '#4d4668' }, [], 0.07);
+      k.bei(lage(0, 2.3, -0.24, 0, -0.32), () => { k.blatt(kreis(0.3, 14), papp('#fdf3e0', 1.4), [], 0.06); for (let i = 0; i < 12; i += 3) { const w = (i / 12) * 2 * Math.PI; k.linie([Math.cos(w) * 0.21, Math.sin(w) * 0.21, 0.08], [Math.cos(w) * 0.27, Math.sin(w) * 0.27, 0.08], 1.2); } k.linie([0, 0, 0.08], [0.12, 0.1, 0.08], 1.4); });
     });
-    k.stueck(() => { k.bei(lage(0, 0, 2.2), () => k.quader(1.5, 0.12, 0.6, papp('#e9dcc2', 1.2))); });
-    for (const w of [-1.1, -0.72, 0.72, 1.1]) k.bei(lage(Math.sin(w) * 1.86, 1.42, Math.cos(w) * 1.86, w, -0.16), () => fensterchen(k, 0.24, WARM, 0.06));
-    // Auf dem Kopf die Fahne mit dem Tropfen.
-    k.stueck(() => { k.linie([0, 4.7, 0.42], [0, 5.9, 0.42], 4, '#e6c594'); k.bei(lage(0.02, 5.5, 0.42, 0.3), () => { k.blatt([[0, -0.2], [0.75, -0.12], [0.55, 0.08], [0.78, 0.3], [0, 0.34]], { farbe: '#5f8fae', muster: 'stoff', linie: 1.1 }); k.blatt([[0.24, -0.02], [0.34, 0], [0.36, 0.08], [0.29, 0.24], [0.2, 0.08]], { farbe: '#dff4ff' }, [], 0.01); }); });
+    for (const w of [-1.05, -0.62, 0.62, 1.05]) k.bei(lage(Math.sin(w) * 1.9, 1.5, Math.cos(w) * 1.9, w, -0.16), () => fensterchen(k, 0.24, WARM, 0.06));
   });
+  // Auf dem Kopf die Fahne mit dem Tropfen, in der Lücke neben dem Becken.
+  k.stueck(() => { const z = p.z + 0.12, y = p.y0 + 2.1; k.linie([p.x, y, z], [p.x, y + 1.15, z], 3, '#e6c594'); k.bei(lage(p.x + 0.01, y + 0.86, z, Math.PI), () => { k.blatt([[0, -0.13], [0.46, -0.08], [0.34, 0.05], [0.48, 0.18], [0, 0.21]], { farbe: '#5f8fae', muster: 'stoff', linie: 1 }); k.blatt([[0.14, -0.02], [0.2, 0], [0.21, 0.05], [0.17, 0.14], [0.12, 0.05]], { farbe: '#dff4ff' }, [], 0.012); }); });
 }
 export function fensterchen(k: Bastler, r: number, farbe: string, vor = 0.01): void {
-  k.blatt(kreis(r * 1.25, 10), papp('#7a5636', 1), [], vor); k.blatt(kreis(r, 10), glueht(farbe, 0.85), [], vor + 0.012);
-  k.linie([0, -r, vor + 0.02], [0, r, vor + 0.02], 1.3, '#5a3b2a'); k.linie([-r, 0, vor + 0.02], [r, 0, vor + 0.02], 1.3, '#5a3b2a');
-}
-function abfluss(k: Bastler, fein: boolean): void {
-  const n = fein ? 32 : 20, r = ABFLUSS.r;
-  k.bei(lage(ABFLUSS.x, ABFLUSS.y, ABFLUSS.z), () => {
-    // Chromring, der ein Stück herabhängt; hier leckt die Dichtung.
-    k.stueck(() => k.drehkoerper([[r - 0.28, 0.5], [r - 0.28, -0.34], [r - 0.2, -0.42], [r + 0.06, -0.42], [r + 0.14, -0.3], [r + 0.14, -0.05], [r + 0.5, 0.02], [r + 0.52, 0.2]], n, papp('#cfdbe4', 1.8)));
-    k.stueck(() => k.drehkoerper([[r + 0.16, -0.24], [r + 0.24, -0.2], [r + 0.24, -0.06], [r + 0.16, -0.04]], n, papp('#c2604f', 1)));
-    k.bei(lage(0, 0.1, 0, 0, R), () => k.blatt(kreis(r - 0.27, n), { farbe: HIMMEL, licht: [0.95, 0] }));
-    // Das Kreuz des Siebs.
-    for (let i = 0; i < 3; i++) k.bei(lage(0, -0.22, 0, (i / 3) * Math.PI), () => k.quader((r - 0.27) * 2, 0.22, 0.17, papp('#8fa0b4', 1.4)));
-    k.stueck(() => k.drehkoerper([[0, -0.3], [0.42, -0.28], [0.46, -0.1], [0.4, 0.04]], 14, papp('#a9b9c8', 1.3)));
-    k.bei(lage(0, -0.44, 0, 0, R), () => k.fleck(FLECK.schein, 4.4, 4.4, '#cfeaff', 0.5, 0));
-  });
+  k.blatt(kreis(r * 1.25, 10), papp('#7a5636', 0.9), [], vor); k.blatt(kreis(r, 10), glueht(farbe, 0.85), [], vor + 0.012);
+  k.linie([0, -r, vor + 0.018], [0, r, vor + 0.018], 1, '#5a3b2a'); k.linie([-r, 0, vor + 0.018], [r, 0, vor + 0.018], 1, '#5a3b2a');
 }
 
 // ---------------------------------------------------------------- Was sich bewegt
 
-export const BOOTE = [{ von: -7.7, bis: -4.4, zeit: 13 }, { von: -1.9, bis: 3.4, zeit: 19 }] as const;
-export interface Antrieb { zeit: number; /** So weit hat sich das Rad gedreht, in Bogenmaß. */ rad: number; deck: number; /** Je Boot, wo es gerade ist und wohin es fährt. */ boote: readonly { x: number; hin: 1 | -1; dreh: number }[] }
+/** Zwischen dem Steg hinter dem Wasserwerk und dem am Sieb fährt eine Gondel hin und her. */
+export const BOOTE = [{ von: 7.1, bis: 10.05, zeit: 15 }] as const;
+export interface Antrieb { zeit: number; /** So weit hat sich das Rad gedreht, in Bogenmaß. */ rad: number; /** Je Boot, wo es gerade ist und wohin es fährt. */ boote: readonly { x: number; hin: 1 | -1; dreh: number }[] }
 /** Alle beweglichen Teile an einem Bastler: drei Zeichenaufrufe zusammen. */
 export class Getriebe {
-  private readonly rad: Bone; private readonly stein: Bone; private readonly ringe: Bone[]; private readonly deck: Bone; private readonly seil: Bone; private readonly boote: Bone[]; private readonly raeder: { b: Bone; x: number; y: number; z: number; tempo: number }[] = []; private readonly kolben: Bone; private readonly zeiger: Bone;
+  private readonly rad: Bone; private readonly stein: Bone; private readonly ringe: Bone[]; private readonly boote: Bone[]; private readonly raeder: { b: Bone; x: number; y: number; z: number; tempo: number }[] = []; private readonly kolben: Bone; private readonly zeiger: Bone;
   constructor(k: Bastler, fein: boolean) {
-    const g = (n: string): Bone => k.gelenk(n), n = fein ? 22 : 14;
+    const g = (n: string): Bone => k.gelenk(n), n = fein ? 22 : 14, tief = RAD.breit / 2;
     this.rad = g('rad');
     k.an(this.rad, () => {
-      for (const s of [-1, 1]) k.bei(lage(0, 0, s * 0.3), () => k.blatt(kreis(RAD.r - 0.1, n), { farbe: '#d9a566', muster: 'dielen', linie: 1.5 }, [kreis(RAD.r - 0.36, n)]));
+      for (const s of [-1, 1]) k.bei(lage(0, 0, s * (tief - 0.04)), () => k.blatt(kreis(RAD.r - 0.17, n), { farbe: '#d9a566', muster: 'dielen', linie: 1.3, gross: 0.5 }, [kreis(RAD.r - 0.25, n)]));
       for (let i = 0; i < 12; i++) k.bei(lage(0, 0, 0, 0, 0, (i / 12) * 2 * Math.PI), () => {
-        // Schaufeln aus halben Kronkorken, abwechselnd zwei Farben.
-        k.stueck(() => k.bei(lage(RAD.r - 0.2, 0, 0), () => { k.haut([[[-0.2, 0.06, -0.38], [0.02, -0.08, -0.38], [0.2, 0.08, -0.38], [0.02, -0.02, -0.38]], [[-0.2, 0.06, 0.38], [0.02, -0.08, 0.38], [0.2, 0.08, 0.38], [0.02, -0.02, 0.38]]], papp(i % 2 ? '#c2604f' : '#7fb7c9', 1), -1); }));
-        if (i % 2 === 0) for (const s of [-1, 1]) k.bei(lage(RAD.r * 0.44, -0.035, s * 0.3), () => k.quader(RAD.r * 0.86, 0.07, 0.05, { ...HOLZ, linie: 0.9 }));
+        // Schaufeln aus halben Kronkorken, abwechselnd zwei Farben. Sie ragen weit über die Reifen hinaus, damit man durch das Glas sieht, wie der Strom sie schiebt.
+        k.stueck(() => k.bei(lage(RAD.r - 0.1, 0, 0), () => { k.haut([[[-0.1, 0.03, -tief], [0.01, -0.04, -tief], [0.1, 0.04, -tief], [0.01, -0.01, -tief]], [[-0.1, 0.03, tief], [0.01, -0.04, tief], [0.1, 0.04, tief], [0.01, -0.01, tief]]], papp(i % 2 ? '#e2523f' : '#f2c14e', 1.1), -1); }));
+        if (i % 2 === 0) for (const s of [-1, 1]) k.bei(lage(RAD.r * 0.44, -0.018, s * (tief - 0.04)), () => k.quader(RAD.r * 0.86, 0.036, 0.028, { ...HOLZ, linie: 0.7 }));
       });
-      k.bei(lage(0, 0, 0, 0, R), () => k.drehkoerper([[0, -0.46], [0.24, -0.44], [0.27, 0], [0.24, 0.44], [0, 0.46]], 10, { farbe: '#c9975f', muster: 'flausch', linie: 1.2 }));
+      k.bei(lage(0, 0, 0, 0, R), () => k.drehkoerper([[0, -tief - 0.03], [0.11, -tief - 0.02], [0.125, 0], [0.11, tief + 0.02], [0, tief + 0.03]], 10, { farbe: '#c9975f', muster: 'flausch', linie: 1 }));
     });
     this.stein = g('stein');
-    k.an(this.stein, () => k.stueck(() => {
-      k.drehkoerper([[0, -1.02], [0.44, -0.42], [0.5, 0.24], [0.26, 0.86], [0, 1.08]], 6, { farbe: '#a9ffe6', linie: 1.6, linienfarbe: '#2c7f78', licht: [0.5, 0.8] }, 0.9);
-      for (let i = 0; i < 6; i++) { const w = -(i / 6) * 2 * Math.PI, a = (r: number, y: number): [number, number, number] => [Math.cos(w) * r, y, Math.sin(w) * r]; k.linie(a(0.445, -0.42), a(0.505, 0.24), 1.5, '#e9fff8'); k.linie(a(0.505, 0.24), a(0.262, 0.86), 1.5, '#e9fff8'); k.linie(a(0.445, -0.42), [0, -1.02, 0], 1, '#3fb8a4'); }
+    k.an(this.stein, () => k.stueck(() => k.bei(lage(0, 0, 0).scale({ x: 0.44, y: 0.44, z: 0.44 } as never), () => {
+      k.drehkoerper([[0, -1.02], [0.44, -0.42], [0.5, 0.24], [0.26, 0.86], [0, 1.08]], 6, { farbe: '#a9ffe6', linie: 1.4, linienfarbe: '#2c7f78', licht: [0.5, 0.8] }, 0.9);
+      for (let i = 0; i < 6; i++) { const w = -(i / 6) * 2 * Math.PI, a = (r: number, y: number): [number, number, number] => [Math.cos(w) * r, y, Math.sin(w) * r]; k.linie(a(0.445, -0.42), a(0.505, 0.24), 1.3, '#e9fff8'); k.linie(a(0.505, 0.24), a(0.262, 0.86), 1.3, '#e9fff8'); k.linie(a(0.445, -0.42), [0, -1.02, 0], 1, '#3fb8a4'); }
       for (const [w, y, s] of [[0.5, -0.75, 0.5], [2.6, -0.8, 0.42], [4.4, 0.72, 0.34]] as const) k.bei(lage(Math.cos(w) * 0.42, y, Math.sin(w) * 0.42, -w, 0, -0.5), () => k.drehkoerper([[0, -0.36 * s], [0.2 * s, 0], [0, 0.7 * s]], 5, { farbe: '#d6fff2', linie: 1, linienfarbe: '#2c7f78', licht: [0.5, 0.9] }, 0.9));
-    }));
-    this.ringe = [0, 1].map((i) => { const b = g(`ring${i}`); k.an(b, () => { k.stueck(() => k.drehkoerper([[0.9 - i * 0.14, -0.045], [0.97 - i * 0.14, -0.03], [0.97 - i * 0.14, 0.03], [0.9 - i * 0.14, 0.045], [0.9 - i * 0.14, -0.045]], fein ? 24 : 16, i ? KUPFER : STAHL)); for (let q = 0; q < 4; q++) { const w = (q / 4) * 2 * Math.PI; k.bei(lage(Math.cos(w) * (0.94 - i * 0.14), 0, Math.sin(w) * (0.94 - i * 0.14)), () => k.kugel(0.075, 6, glueht(i ? '#ffd98a' : STEINLICHT, 1.2, 0.8))); } }); return b; });
-    this.deck = g('deck'); this.seil = g('seil');
-    k.an(this.deck, () => k.stueck(() => {
-      k.drehkoerper([[AUFZUG.r + 0.03, -0.13], [AUFZUG.r + 0.05, -0.02], [AUFZUG.r, 0], [0, 0]], 14, papp('#c8483a', 1.4)); k.drehkoerper([[0, -0.13], [AUFZUG.r + 0.03, -0.13]], 14, papp('#8a2f2a', 0));
-      k.bei(lage(0, 0.006, 0, 0, -R), () => k.blatt(kreis(0.2, 5), { farbe: '#fdf3e0', linie: 0.9 }));
-      for (const s of [-1, 1]) k.linie([s * AUFZUG.r, 0, 0], [s * 0.6, 0.4, 0], 2.2, '#e6c594');
-    }));
-    k.an(this.seil, () => { for (const s of [-1, 1]) k.linie([s * 0.6, 0, 0], [s * 0.6, 1, 0], 2.2, '#e6c594'); });
+    })));
+    this.ringe = [0, 1].map((i) => { const b = g(`ring${i}`), r = 0.37 - i * 0.06; k.an(b, () => { k.stueck(() => k.drehkoerper([[r, -0.018], [r + 0.03, -0.012], [r + 0.03, 0.012], [r, 0.018], [r, -0.018]], fein ? 24 : 16, i ? KUPFER : STAHL)); for (let q = 0; q < 4; q++) { const w = (q / 4) * 2 * Math.PI; k.bei(lage(Math.cos(w) * (r + 0.015), 0, Math.sin(w) * (r + 0.015)), () => k.kugel(0.032, 6, glueht(i ? '#ffd98a' : STEINLICHT, 1.2, 0.7))); } }); return b; });
     this.boote = BOOTE.map((_, i) => { const b = g(`boot${i}`); k.an(b, () => boot(k, i)); return b; });
-    // Zahnräder am Pumpwerk, die das Wasserrad antreibt.
-    const w = platz('pumpwerk');
-    for (const [r, x, y, zaehne, farbe, tempo] of [[0.5, 0, RAD.y, 12, '#eab04a', 1], [0.34, 0.78, RAD.y + 0.3, 8, '#c2604f', -1.5], [0.42, -0.86, RAD.y + 0.22, 10, '#a9b3bd', -1.2]] as const) {
+    // Vor dem Glas zwei Zahnräder und oben noch eines, hinten an der Stricknadel die Garnrolle für das Gummiband.
+    const w = platz('pumpwerk'), vorn = w.z + w.t / 2, dazu = (r: number, zaehne: number, y: number, tempo: number, farbe: string): void => {
+      const b = g('zahn'); this.raeder.push({ b, x: RAD.x, y, z: WELLE.vor, tempo });
+      k.an(b, () => { for (const s of [-1, 1]) k.bei(lage(0, 0, s * 0.016, s < 0 ? Math.PI : 0), () => { k.blatt(zahnrad(r, zaehne), papp(farbe, 1.1), r > 0.3 ? [0, 1, 2, 3, 4].map((i) => kreis(r * 0.2, 8).map(([a, c]): P2 => [a + Math.cos(i * 1.2566) * r * 0.5, c + Math.sin(i * 1.2566) * r * 0.5])) : []); k.blatt(kreis(r * 0.22, 8), papp('#8f6226', 0.8), [], 0.011); }); });
+    };
+    dazu(0.2, 10, WERK.y, 1, '#d9a548'); dazu(0.46, 23, (WERK.y + WELLE.y) / 2, -0.2 / 0.46, '#c97a52'); dazu(0.2, 10, WELLE.y, 1, '#d9a548');
+    { const b = g('rolle'); this.raeder.push({ b, x: RAD.x, y: WELLE.y, z: WELLE.hinten, tempo: 1 }); k.an(b, () => { k.bei(lage(0, 0, 0, 0, R), () => k.drehkoerper([[0.13, -0.05], [0.13, -0.035], [0.09, -0.02], [0.09, 0.02], [0.13, 0.035], [0.13, 0.05]], 10, { ...HOLZ, linie: 0.9 })); for (const s of [-1, 1]) k.bei(lage(0, 0, s * 0.052, s < 0 ? Math.PI : 0), () => { k.blatt(kreis(0.128, 10), papp('#e9c89a', 0.8)); k.linie([0.02, 0, 0.004], [0.11, 0, 0.004], 2.4, '#8a5426'); }); }); }
+    for (const [r, x, y, zaehne, farbe, tempo, vor] of [[0.24, -0.02, 0.86, 12, '#eab04a', 1, 0.05], [0.16, 0.36, 0.94, 8, '#c2604f', -1.5, 0.05], [0.13, -0.3, 1.16, 8, '#dfe6ea', -1.8, 0.05]] as const) {
       const b = g('zahn');
-      this.raeder.push({ b, x: w.x + x, y, z: w.z + w.t / 2 + 0.1, tempo });
-      k.an(b, () => { k.blatt(zahnrad(r, zaehne), papp(farbe, 1.3), [kreis(r * 0.45, 8)]); for (let i = 0; i < 3; i++) { const q = (i / 3) * Math.PI; k.linie([Math.cos(q) * r * 0.5, Math.sin(q) * r * 0.5, 0], [-Math.cos(q) * r * 0.5, -Math.sin(q) * r * 0.5, 0], 5, farbe); } });
+      this.raeder.push({ b, x: w.x + x, y: w.y0 + y, z: vorn + vor, tempo });
+      k.an(b, () => { k.blatt(zahnrad(r, zaehne), papp(farbe, 1.1), [kreis(r * 0.45, 8)]); for (let i = 0; i < 3; i++) { const q = (i / 3) * Math.PI; k.linie([Math.cos(q) * r * 0.5, Math.sin(q) * r * 0.5, 0], [-Math.cos(q) * r * 0.5, -Math.sin(q) * r * 0.5, 0], 3, farbe); } });
     }
     this.kolben = g('kolben');
-    k.an(this.kolben, () => { k.drehkoerper([[0.05, 0], [0.05, 0.9]], 6, STAHL); k.bei(lage(0, 0.9, 0), () => k.drehkoerper([[0.2, 0], [0.22, 0.06], [0.2, 0.14], [0, 0.16]], 9, papp('#c8483a', 1.1))); });
+    k.an(this.kolben, () => { k.drehkoerper([[0.022, 0], [0.022, 0.4]], 6, STAHL); k.bei(lage(0, 0.4, 0), () => k.drehkoerper([[0.075, 0], [0.085, 0.025], [0.075, 0.06], [0, 0.065]], 9, papp('#c8483a', 1))); });
     this.zeiger = g('zeiger');
-    k.an(this.zeiger, () => k.linie([0, -0.04, 0], [0, 0.23, 0], 3, '#c8483a'));
+    k.an(this.zeiger, () => k.linie([0, -0.02, 0], [0, 0.12, 0], 2.4, '#c8483a'));
   }
   stelle(a: Antrieb, druck: number): void {
     const { zeit } = a, setze = (b: Bone, m: Matrix4): void => { b.matrix.copy(m); b.matrixWorldNeedsUpdate = true; };
     setze(this.rad, lage(RAD.x, RAD.y, RAD.z, 0, 0, -a.rad));
-    setze(this.stein, lage(ST.x, 3.12 + Math.sin(zeit * 1.1) * 0.06, ST.z, zeit * 0.35));
-    this.ringe.forEach((b, i) => setze(b, lage(ST.x, 3.1, ST.z, zeit * (i ? -0.7 : 0.5), i ? 0.5 + Math.sin(zeit * 0.6) * 0.5 : 0.35, zeit * (i ? 0.9 : 0.3))));
-    // Eine Spur über dem Pflaster, auf dem er unten steht.
-    setze(this.deck, lage(AUFZUG.x, a.deck + 0.014, AUFZUG.z));
-    setze(this.seil, lage(AUFZUG.x, a.deck + 0.4, AUFZUG.z).scale({ x: 1, y: TORHOEHE + 1.1 - a.deck, z: 1 } as never));
-    a.boote.forEach((l, i) => setze(this.boote[i]!, lage(l.x, KANALWASSER + Math.sin(zeit * 1.7 + i * 2) * 0.02, (KANAL.z0 + KANAL.z1) / 2, l.dreh, Math.sin(zeit * 1.3 + i) * 0.03, Math.sin(zeit * 1.9 + i) * 0.05)));
-    for (const r of this.raeder) setze(r.b, lage(r.x, r.y, r.z, 0, 0, a.rad * r.tempo));
-    const w = platz('pumpwerk');
-    setze(this.kolben, lage(w.x - 0.7, w.y0 + w.h - 0.6 + Math.abs(Math.sin(a.rad * 1.5)) * 0.45, w.z - 0.2));
-    setze(this.zeiger, lage(w.x - 0.8, w.y0 + 0.95, w.z + w.t / 2 + 0.04, 0, 0, 1.1 - druck * 2.2 + Math.sin(zeit * 9) * 0.03));
+    setze(this.stein, lage(ST.x, MITTE + Math.sin(zeit * 1.1) * 0.03, ST.z, zeit * 0.35));
+    this.ringe.forEach((b, i) => setze(b, lage(ST.x, MITTE, ST.z, zeit * (i ? -0.7 : 0.5), i ? 0.5 + Math.sin(zeit * 0.6) * 0.5 : 0.35, zeit * (i ? 0.9 : 0.3))));
+    a.boote.forEach((l, i) => setze(this.boote[i]!, lage(l.x, KANALWASSER + Math.sin(zeit * 1.7 + i * 2) * 0.012, (KANAL.z0 + KANAL.z1) / 2, l.dreh, Math.sin(zeit * 1.3 + i) * 0.03, Math.sin(zeit * 1.9 + i) * 0.05)));
+    for (const r of this.raeder) setze(r.b, lage(r.x, r.y, r.z, 0, 0, -a.rad * r.tempo));
+    const w = platz('pumpwerk'), vorn = w.z + w.t / 2;
+    setze(this.kolben, lage(w.x + 0.62, w.y0 + 0.72 + Math.abs(Math.sin(a.rad * 1.5)) * 0.2, vorn + 0.045));
+    setze(this.zeiger, lage(w.x + UHR.x, w.y0 + UHR.y, vorn + 0.024, 0, 0, 1.1 - druck * 2.2 + Math.sin(zeit * 9) * 0.03));
   }
 }
 /** Gondel aus einem Flaschendeckel: vorn hochgezogen, eine Laterne am Bug, ein Kissen darin. Sie fährt nach +x. */
 function boot(k: Bastler, nr: number): void {
   const farbe = nr ? '#5f8fae' : '#c2604f';
-  k.stueck(() => {
-    k.drehkoerper([[0.3, -0.12], [0.43, 0], [0.46, 0.14], [0.41, 0.15], [0.36, 0.03], [0, 0]], 12, papp(farbe, 1.3));
-    for (const s of [-1, 1]) k.schlauch([[s * 0.42, 0.1, 0], [s * 0.56, 0.3, 0], [s * 0.52, 0.5, 0]], (t) => 0.05 - 0.02 * t, 5, papp('#eab04a', 0.9));
-    k.bei(lage(-0.1, 0.03, 0), () => k.quader(0.34, 0.09, 0.44, { farbe: '#f0e3c4', muster: 'stoff', linie: 0.9 }));
+  k.bei(lage(0, 0, 0).scale({ x: 0.78, y: 0.72, z: 0.56 } as never), () => {
+    k.stueck(() => {
+      k.drehkoerper([[0.3, -0.12], [0.43, 0], [0.46, 0.14], [0.41, 0.15], [0.36, 0.03], [0, 0]], 12, papp(farbe, 1.2));
+      for (const s of [-1, 1]) k.schlauch([[s * 0.42, 0.1, 0], [s * 0.56, 0.3, 0], [s * 0.52, 0.5, 0]], (t) => 0.05 - 0.02 * t, 5, papp('#eab04a', 0.8));
+      k.bei(lage(-0.1, 0.03, 0), () => k.quader(0.34, 0.09, 0.44, { farbe: '#f0e3c4', muster: 'stoff', linie: 0.8 }));
+    });
+    k.bei(lage(0.52, 0.42, 0), () => k.kugel(0.065, 6, glueht(WARM, 1.2, 0.7)));
+    k.bei(lage(0.52, 0.42, 0, R), () => k.fleck(FLECK.schein, 0.4, 0.4, WARM, 0, 0.4));
   });
-  k.bei(lage(0.52, 0.42, 0), () => k.kugel(0.065, 6, glueht(WARM, 1.2, 0.7)));
-  k.bei(lage(0.52, 0.42, 0, R), () => k.fleck(FLECK.schein, 0.4, 0.4, WARM, 0, 0.4));
-  k.bei(lage(0, -0.02, 0, 0, -R), () => k.fleck(FLECK.rund, 0.62, 0.55, '#0c0a1c', 0.35, 0));
 }

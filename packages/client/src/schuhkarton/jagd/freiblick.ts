@@ -36,9 +36,10 @@ import { BETTLICHT } from './bettlicht';
 import { bodenhoehe, insBild, tiefe } from './ebene';
 import { durchblickt, SCHILDER_HOECHSTENS, type Durchblick } from './freihalten';
 import { ARMLUFT } from './kameraarm';
-import { badkoerper } from './freiblick-bad';
+import { badkoerper, WANNENFRONT } from './freiblick-bad';
 import { auskunft } from './modelle/raumblick';
 import { RAHMEN } from './modelle/tuerrahmen';
+import { imHohlraum } from './stadtblick';
 
 /** Bis hier bleibt stehen, was wegfällt: Man sieht noch, wo es ist. */
 const FUSSLEISTE = 0.2;
@@ -197,7 +198,9 @@ function trifft(a: Punkt3, b: Punkt3, r: Koerper['teile'][number], weg: boolean)
 const imSchiff = (p: Punkt3): boolean => Math.hypot(p.x - RAUMSCHIFF.x, p.z - RAUMSCHIFF.z) < RAUMSCHIFF.radius;
 /** Steht die Figur darauf? Der Tisch unter den eigenen Füßen bleibt stehen, auch wenn man von schräg unten hinaufschaut. */
 const traegt = (r: Koerper['teile'][number], p: Punkt3): boolean => p.y > 1 - tiefe(p) && p.y > r.oben - 0.15 && Math.abs(p.x - r.x) < r.b / 2 + 0.3 && Math.abs(p.z - r.z) < r.t / 2 + 0.3;
-const kriecht = (p: Punkt3): boolean => p.y < KRIECHT - tiefe(p);
+const kriecht = (p: Punkt3): boolean => p.y < KRIECHT - tiefe(p) && !imHohlraum(p);
+/** Tropfstadt liegt tiefer als die Fliesen davor. */
+const stehtAuf = (p: Punkt3): number => (imHohlraum(p) ? p.y : Math.max(bodenhoehe(p), p.y));
 /**
  * Wer gerade durch die Außenwand schlüpft oder unter einer Mauer hindurchkriecht, steckt mitten darin. Dann muss sie ringsum weg, sonst
  * sähe man von der Flucht nur eine halbe Pappwand.
@@ -206,13 +209,13 @@ const stecktIn = (k: Koerper, p: Punkt3): boolean => { if (k.name === HOEHLENDAC
 /** Bauch, Kopf und beide Schultern. */
 export function stellenAn(kamera: Punkt3, figur: Punkt3): Punkt3[] {
   const l = Math.hypot(figur.x - kamera.x, figur.z - kamera.z) || 1, sx = (-(figur.z - kamera.z) / l) * 0.3, sz = ((figur.x - kamera.x) / l) * 0.3;
-  return [[0, 0.5, 0], [0, 1.05, 0], [sx, 0.6, sz], [-sx, 0.6, -sz]].map(([x, y, z]) => ({ x: figur.x + x!, y: Math.max(bodenhoehe(figur), figur.y) + y!, z: figur.z + z! }));
+  return [[0, 0.5, 0], [0, 1.05, 0], [sx, 0.6, sz], [-sx, 0.6, -sz]].map(([x, y, z]) => ({ x: figur.x + x!, y: stehtAuf(figur) + y!, z: figur.z + z! }));
 }
 /** Welche Körper zwischen Kamera und Figur stehen. Geprüft wird auch zum Kopf und zu beiden Schultern, sonst fehlte ein halber Mensch. `schon`: Das war eben noch im Weg. */
 export function davor(kamera: Punkt3, figur: Punkt3, schon: readonly Koerper[] = []): Koerper[] {
   const ziele = stellenAn(kamera, figur);
   // Auf den letzten Metern fährt die Kamera zwischen den Windungen und mitten durch den Glaskern. Dann geht weg, was darüber noch kommt, und das Blech unter ihm bleibt.
-  const faehrt = rutscht(figur), da = (k: Koerper): boolean => (k.name === RUTSCHE ? !faehrt : k.name !== RUTSCHE_OBEN || (faehrt && figur.y < k.y0 - 0.8));
+  const faehrt = rutscht(figur), stadt = imHohlraum(kamera) || imHohlraum(figur), da = (k: Koerper): boolean => (k.name === WANNENFRONT ? stadt : k.name === 'wanne' ? !stadt : k.name === RUTSCHE ? !faehrt : k.name !== RUTSCHE_OBEN || (faehrt && figur.y < k.y0 - 0.8));
   return KOERPER.filter((k) => da(k) && (k.name === HOEHLENDACH ? inHoehle(figur) && (kamera.y > UNTERM_DACH || kamera.z > FELS.z1) : !(k.name === SCHIFFSBODEN && imSchiff(figur)) && (stecktIn(k, figur) || (k.name === BETTDECKE && unterBett(figur)) || k.teile.some((r) => !traegt(r, figur) && ziele.some((z) => trifft(kamera, z, r, schon.includes(k)))))));
 }
 /** Sieht man von dieser Figur überhaupt etwas, wenn `fest` stehen bleibt? Schon eine Schulter genügt. */
@@ -628,6 +631,9 @@ export class Freiblick {
   /** Ist von dem, der hier steht, etwas zu sehen? Was sich vor der eigenen Figur gerade auflöst, zählt nicht mehr, und durch die Außenwand schaut man, wo sie eines von den `fenstern` hat. Nach `stelle` fragen. */
   siehtBis(kamera: Punkt3, ort: Punkt3, fenster: readonly Durchblick[]): boolean { return zuSehen(kamera, ort, KOERPER.filter((k) => (this.weg.get(k) ?? 0) <= 0.5 && !(k.aussen && durchblickt(kamera, ort, fenster)))); }
 
+  /** Wie weit dieser Körper gerade weg ist, 0 bis 1 (von innen gesehen bis 2). */
+  anteil(name: string): number { for (const [k, w] of this.weg) if (k.name === name) return w; return 0; }
+
   /** Hell ist nur der Kreis um `mitte`; `null` macht alles hell (nach dem Ende, für Zuschauer). `dt` = 0 stellt sofort um. */
   licht(mitte: Punkt | null, radius: number, dt: number): void {
     const l = this.u.uFreiLicht.value, ziel = mitte ? 1 : 0;
@@ -662,9 +668,9 @@ export class Freiblick {
     if (!schwebt) { const weit = o.distanceTo(fuss as Vector3); this.u.uFreiNah.value.set(weit * 0.32, weit * 0.36); }
     // Der Fußboden samt Teppich löst sich nie auf, sonst sähe man vorn im Bild in das Dunkle darunter. Nur wer selbst dort unten kriecht, muss hindurchsehen.
     this.u.uFreiBoden.value = schwebt || kriecht(fuss) ? -1e4 : BODEN + Math.min(bodenhoehe(fuss), bodenhoehe(o)) - o.y;
-    if (!schwebt) auskunft(kamera).kriecht = kriecht(fuss);
+    if (!schwebt) { const a = auskunft(kamera); a.kriecht = kriecht(fuss); a.stadt = imHohlraum(o); }
     // Worauf die Figur steht, bleibt. Schaut die Kamera von unten herauf, zählt ihre eigene Höhe.
-    this.u.uFreiOben.value.set(this.v.x, this.v.y, this.v.z, schwebt ? -1e4 : Math.min(fuss.y + 0.06 - o.y, -0.3));
+    this.u.uFreiOben.value.set(this.v.x, this.v.y, this.v.z, schwebt ? -1e4 : Math.min(Math.max(fuss.y, imHohlraum(fuss) ? 0 : fuss.y) + 0.06 - o.y, -0.3));
     this.im = schwebt ? [] : davor(o, fuss, dt > 0 ? this.im : []);
     this.raeume(this.im, o, fuss, dt);
   }

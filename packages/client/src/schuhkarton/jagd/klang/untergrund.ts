@@ -8,7 +8,7 @@ import {
 import { GLASHAUS, inHoehle, TUEMPEL } from '@brauweg/schuhkarton-kern/jagd/biosphaere';
 import { GRIFFIG, HINDERNISSE, imWasser, type HindernisArt } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { imRohr } from '@brauweg/schuhkarton-kern/jagd/rohre';
-import { imKanal, imStadt, STADTFEST } from '@brauweg/schuhkarton-kern/jagd/stadt';
+import { BAUPLAETZE, imKanal, imStadt, STADTFEST } from '@brauweg/schuhkarton-kern/jagd/stadt';
 import { aufTeppich, BADTEILE, imBecken, type BadteilArt } from '@brauweg/schuhkarton-kern/jagd/badmoebel';
 import { inPfuetze } from '@brauweg/schuhkarton-kern/jagd/wanne';
 import type { DingArt, Flaeche, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
@@ -59,10 +59,11 @@ export function untergrundBei(o: Punkt3, { fest, nass, ueber = 0 }: Boden): Unte
   return f && f.y > 0.05 && f.y > o.y - NAH ? aufFlaeche(f.id) : amBoden(o, nass);
 }
 
-/** In Tropfstadt läuft man auf Fliesenscherben und auf Eisstielen, und die Brücke ist eine Nagelfeile. */
+const HUETTEN: ReadonlySet<string> = new Set(BAUPLAETZE.filter((p) => p.viertel === 'arm').map((p) => p.id));
+/** In Tropfstadt läuft man auf Fliesenscherben, auf Eisstielen und Filmdosen, die Brücke ist eine Nagelfeile, und die Hütten unter dem Bauch sind aus Pappe. */
 function stadtgrund(o: Punkt3): Untergrund {
   const id = flaecheUnter(o.x, o.z, o.y + NAH, STADTFEST)?.id ?? '';
-  return id === 'feile' ? 'blech' : id.endsWith('-tuch') ? 'stoff' : /^(torplatz|galerie|terrasse|absatz|steg)/.test(id) ? 'holz' : 'stein';
+  return id === 'feile' || id.startsWith('tonne-') ? 'blech' : HUETTEN.has(id) ? 'pappe' : /^(tor|steg|gassenbrett|tonnenbrett|steinstufe)/.test(id) ? 'holz' : 'stein';
 }
 
 function aufFlaeche(id: string): Untergrund {

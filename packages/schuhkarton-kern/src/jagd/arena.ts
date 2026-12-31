@@ -37,8 +37,8 @@ import { GRABSTELLE, KARTONLOECHER, LOECHER, TIEFE, lochBei, untenDrin } from '.
 import { ROHREBENE, ROHRLOECHER, rohrDavor, rohrDrin } from './rohre.js';
 import { FENSTERBANK, FENSTERSACHEN, RANKE, rankeFlaeche } from './fensterplatz.js';
 import { FUNDPLATZ, POSTPLAETZE } from './briefschlitz.js';
-import { AUFZUG, STADTEINGANG, aufStadtgrund, imStadt, stadtDavor, stadtDrin, stadtOrt } from './stadt.js';
-import type { AusgangArt, DingArt, DingStand, Durchgang, DurchgangArt, Flaeche, Gang, Hausstand, KartonwegArt, LeiterArt, MenschZustand, Pannenart, Punkt, Punkt3, Raum, Rechteck, SpielArt, StadtwegArt, WaffenArt, WerkzeugArt } from './typen.js';
+import { aufStadtgrund, imStadt, stadtDavor } from './stadt.js';
+import type { AusgangArt, DingArt, DingStand, Durchgang, DurchgangArt, Flaeche, Gang, Hausstand, KartonwegArt, LeiterArt, MenschZustand, Pannenart, Punkt, Punkt3, Raum, Rechteck, SpielArt, WaffenArt, WerkzeugArt } from './typen.js';
 import { BIOSPHAERE, GLASHAUS, KLAPPE, SCHLUPFLOCH, VERSATZ, imGlashaus, klappenFlaeche } from './biosphaere.js';
 import { DURCHGANG, FLITZER, KANTE, KARTONWERTE, KLETTERN, MENSCH } from './werte.js';
 import { BETT, BETTKASTEN, BETTSTUECKE, unterBett, type Bettart } from './bett.js';
@@ -782,10 +782,10 @@ export const liegtUeber = (f: Flaeche, x: number, z: number): boolean => (f.rund
   : Math.abs(x - f.x) <= f.b / 2 + EPS && Math.abs(z - f.z) <= f.t / 2 + EPS);
 const AUS_KARTON: ReadonlySet<DurchgangArt> = new Set<KartonwegArt | LeiterArt>(['bodenloch', 'wandloch', 'seil', 'leiter']);
 /** Führen von einem Ort im Haus zum anderen. */
-const NACH_INNEN: ReadonlySet<DurchgangArt> = new Set<DurchgangArt>(['brett', 'rohrloch', 'bretterloch', 'rutsche', 'schiffsluke', 'stadtloch', 'stadtaufzug', 'steigrohr']);
+const NACH_INNEN: ReadonlySet<DurchgangArt> = new Set<DurchgangArt>(['brett', 'rohrloch', 'bretterloch', 'rutsche', 'schiffsluke', 'steigrohr']);
 const durchgang = (art: DurchgangArt, a: Punkt3, b: Punkt3): Omit<Durchgang, 'nr'> => {
   const karton = AUS_KARTON.has(art);
-  return { art, a, b, hinaus: !NACH_INNEN.has(art) && !karton, karton, unten: art === 'brett' || art === 'rohrloch' || art === 'luke' || art === 'bodenloch' || art === 'grabung' || art === 'stadtloch' || art === 'stadtaufzug' || art === 'toilette' };
+  return { art, a, b, hinaus: !NACH_INNEN.has(art) && !karton, karton, unten: art === 'brett' || art === 'rohrloch' || art === 'luke' || art === 'bodenloch' || art === 'grabung' || art === 'toilette' };
 };
 /** Die Wege aus dem Schuhkarton beginnen oben auf dem, was davor steht. */
 const obenAuf = (p: Punkt): Punkt3 => ({ ...p, y: KARTONSACHEN.find((m) => liegtUeber(m, p.x, p.z))!.y });
@@ -830,9 +830,6 @@ export const DURCHGAENGE: readonly Durchgang[] = [
   durchgang('schiffsluke', { ...RAUMSCHIFF.luke, y: 0 }, { ...RAUMSCHIFF.daneben, y: RAUMSCHIFF.boden }),
   // Im Bad ins Klo, mit dem Strudel hinunter und im Garten aus einem Rohr wieder heraus.
   durchgang('toilette', KLOSTAND, AUSLASS.davor),
-  // Unter die Badewanne nach Tropfstadt, und dort mit dem Aufzug. In beides läuft man hinein wie in die Rohre.
-  durchgang('stadtloch', stadtDavor, stadtDrin),
-  durchgang('stadtaufzug', stadtOrt(AUFZUG.unten.x, AUFZUG.unten.y, AUFZUG.unten.z), stadtOrt(AUFZUG.oben.x, AUFZUG.oben.y, AUFZUG.oben.z)),
   // Der Käfig mit der Hakenkanone: Aufgeschlossen wird er wie ein Ausgang, aber dahinter geht es nach oben und nicht nach draußen (flieger.ts). Und das Rohr in der Ecke gegenüber.
   durchgang('flieger', KANONENPLATZ, KANONENPLATZ), durchgang('steigrohr', STEIGROHR.unten, STEIGROHR.oben),
 ].map((d, nr) => ({ ...d, nr }));
@@ -842,8 +839,6 @@ export const KARTONWEGE: readonly Durchgang[] = DURCHGAENGE.filter((d) => d.kart
 export const LEITER: Durchgang = DURCHGAENGE.find((d) => d.art === 'leiter')!;
 /** Der Durchgang zu einer Öffnung in ROHRLOECHER. */
 export const ROHRGAENGE: readonly Durchgang[] = DURCHGAENGE.filter((d) => d.art === 'rohrloch');
-/** Die beiden Wege von stadt.ts. */
-export const STADTGAENGE: Readonly<Record<StadtwegArt, Durchgang>> = { stadtloch: DURCHGAENGE.find((d) => d.art === 'stadtloch')!, stadtaufzug: DURCHGAENGE.find((d) => d.art === 'stadtaufzug')! };
 /** Womit man ihn aufbekommt: Die Katzenklappe ist festgeschraubt, das Fenster klemmt, an der Luke hängt eine Kette, und das Rohr ist verstopft. */
 export const WERKZEUG_FUER: Readonly<Record<AusgangArt, WerkzeugArt>> = {
   klappe: 'schraubenzieher', fenster: 'brechstange', luke: 'bolzenschneider', gitter: 'saege', mauerloch: 'spitzhacke', oberlicht: 'greifhaken', abfluss: 'poempel', grabung: 'schaufel', toilette: 'klobuerste',
@@ -883,7 +878,7 @@ const FREIHALTEN: readonly Punkt[] = [
   { x: DACHPULT.x, z: DACHPULT.z - DACHPULT.t },
   // Hier kommt die Ranke herunter, und hier landet der Umschlag mit dem Werkzeug.
   { x: RANKE.x + 0.5, z: RANKE.z }, FUNDPLATZ,
-  ...DURCHGAENGE.flatMap((d) => [d.a, d.b]),
+  ...DURCHGAENGE.flatMap((d) => [d.a, d.b]), stadtDavor,
   ...MAUSELOECHER.flatMap((l) => [-0.8, 0.8].map((quer) => (l.achse === 'x' ? { x: MAUER.x + quer, z: (l.von + l.bis) / 2 } : { x: (l.von + l.bis) / 2, z: MAUER.z + quer }))),
   ...BADLOECHER.flatMap((l) => [BADTUER.bei - 0.3, BAD.z0 + 0.3].map((z) => ({ x: (l.von + l.bis) / 2, z }))),
   { x: (SCHLUPFLOCH.x0 + SCHLUPFLOCH.x1) / 2, z: GLASHAUS.z1 + 0.8 }, { x: GLASHAUS.x1 + 0.9, z: KLAPPE.z0 + 0.7 }, { x: GLASHAUS.x1 + 0.9, z: KLAPPE.z1 - 0.7 },
@@ -977,10 +972,6 @@ function gangpunkte({ nr, rueck, von, dauer }: Gang): Gangpunkt[] {
     case 'grabung': { const unten: Punkt3 = { ...GRABLOCH, y: -TIEFE }; return [...hin(0.1), { ...unten, bei: 0.62, tut: 'kriecht' }, ...heraus(unten, { ...unten, y: 0 }, d.b, 0.86, 1)]; }
     // In der Öffnung wechselt er auf die Ebene der Rohre.
     case 'rohrloch': { const { x, z } = ROHRLOECHER[nr - ROHRGAENGE[0]!.nr]!; return [start, ...[ein, aus].map(({ y }): Gangpunkt => ({ x, y, z, bei: 0.5, tut: 'kriecht' })), { ...aus, bei: 1, tut: 'kriecht' }]; }
-    // Genauso unter die Wanne: In der Öffnung wechselt er die Ebene.
-    case 'stadtloch': return [start, ...[ein, aus].map(({ y }): Gangpunkt => ({ x: STADTEINGANG.x, y, z: STADTEINGANG.z, bei: 0.45, tut: 'kriecht' })), { ...aus, bei: 1, tut: 'laeuft' }];
-    // Auf den Flaschendeckel, stehen bleiben, oben hinunter.
-    case 'stadtaufzug': { const { x, z } = stadtOrt(AUFZUG.x, 0, AUFZUG.z); return [start, { x, y: ein.y, z, bei: 0.14, tut: 'laeuft' }, { x, y: aus.y, z, bei: 0.86, tut: 'steht' }, { ...aus, bei: 1, tut: 'laeuft' }]; }
     // Hinauf mit einem Satz, bis die Hände am Rand der Luke sind, und dann zieht man sich hinein. Hinunter lässt man sich fallen.
     case 'schiffsluke': {
       const y = RAUMSCHIFF.boden, im = { ...RAUMSCHIFF.luke, y };

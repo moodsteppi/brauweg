@@ -19,6 +19,7 @@ import { badlage, nahWanne, RUHIGES_BAD } from '@brauweg/schuhkarton-kern/jagd/w
 import { ALIEN, DT, FLITZER, SCHLAG, STOERT, WURF } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { seilzug } from './flieger/bedienung';
+import { hoeheWie } from './ebene';
 import { kurz } from './kamera';
 
 /** Nach einem Ruckler wird so viel nachgeholt; mehr wäre ein Satz durchs halbe Zimmer. */
@@ -233,22 +234,22 @@ export class Vorhersage {
   // -------------------------------------------------------------- Zeigen
 
   private ort(): Punkt3 & { winkel: number } {
-    const a = this.vorher!, b = this.jetzt!, t = this.rest / DT, m = (von: number, nach: number): number => von + (nach - von) * t;
+    const a = this.vorher!, b = this.jetzt!, ay = hoeheWie(a.y, b.y), t = this.rest / DT, m = (von: number, nach: number): number => von + (nach - von) * t;
     return {
       // Auf die Ebene der Rohre gleitet niemand, dorthin wechselt man.
-      x: m(a.x, b.x), y: Math.abs(b.y - a.y) > SPRUNG ? b.y : m(a.y, b.y), z: m(a.z, b.z), winkel: a.winkel + kurz(b.winkel - a.winkel) * t,
+      x: m(a.x, b.x), y: Math.abs(b.y - ay) > SPRUNG ? b.y : m(ay, b.y), z: m(a.z, b.z), winkel: a.winkel + kurz(b.winkel - a.winkel) * t,
     };
   }
 
   private versatz(von: Punkt3 & { winkel: number }, nach: Punkt3 & { winkel: number }): Punkt3 & { winkel: number } {
-    const x = von.x - nach.x, y = von.y - nach.y, z = von.z - nach.z;
+    const x = von.x - nach.x, y = hoeheWie(von.y, nach.y) - nach.y, z = von.z - nach.z;
     return Math.hypot(x, y, z) > SPRUNG ? { x: 0, y: 0, z: 0, winkel: 0 } : { x, y, z, winkel: kurz(von.winkel - nach.winkel) };
   }
 
   private gleicheAus(war: Punkt3 & { winkel: number }): void {
     if (this.warInHand) return;
     const neu = this.ort(), v = this.versatz(war, neu), e = this.fehler, m = this.messung;
-    const weit = Math.hypot(war.x - neu.x, war.y - neu.y, war.z - neu.z);
+    const weit = Math.hypot(war.x - neu.x, hoeheWie(war.y, neu.y) - neu.y, war.z - neu.z);
     m.letzter = weit;
     m.anzahl++;
     m.groesster = Math.max(m.groesster, weit);

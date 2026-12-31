@@ -14,6 +14,7 @@ import { OHNE_KNOPF, wurfplatz, zappeltakt } from '@brauweg/schuhkarton-kern/jag
 import { ALIEN, DT, STOERT } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { mische, mischeWinkel, VERSATZ, Zeitabgleich } from '../abgleich';
+import { hoeheWie } from './ebene';
 import { traegerVon } from './oberflaeche/aliens';
 import { Handfuehrung, Vorhersage, type Eigenbild, type Zug } from './vorhersage';
 
@@ -310,6 +311,7 @@ export function ortVon(von: Sicht, bis: Sicht, t: number, id: number | null): (P
   const b = bis.menschen.find((m) => m.id === id);
   if (!b) return null;
   const a = von === bis ? b : von.menschen.find((m) => m.id === id);
-  if (!a || Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) > 1.5) return { x: b.x, y: b.y, z: b.z, winkel: b.winkel };
-  return { x: mische(a.x, b.x, t), y: mische(a.y, b.y, t), z: mische(a.z, b.z, t), winkel: mischeWinkel(a.winkel, b.winkel, t) };
+  const ay = a ? hoeheWie(a.y, b.y) : 0;
+  if (!a || Math.hypot(b.x - a.x, b.y - ay, b.z - a.z) > 1.5) return { x: b.x, y: b.y, z: b.z, winkel: b.winkel };
+  return { x: mische(a.x, b.x, t), y: mische(ay, b.y, t), z: mische(a.z, b.z, t), winkel: mischeWinkel(a.winkel, b.winkel, t) };
 }

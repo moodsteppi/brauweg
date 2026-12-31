@@ -7,7 +7,7 @@
  * Körper: ein stehender Zylinder. Worauf er steht, entscheidet seine Mitte; woran er stößt, sein ganzer Umfang.
  * Dazu der Eingabepuffer, der aus unregelmäßig eintreffenden Nachrichten einen Schritt je Takt macht.
  */
-import { DURCHGAENGE, ROHRGAENGE, STADTGAENGE, flaecheUnter, flitzerKoerper, gangDauer, gangHaltung, gangOrt, imFall, istFrei, kanteBei, klemme, kreisGegen, liegtUeber, springtAb, stehtImWeg, SPROSSEN_BIS, STEIGWEG, unterkante } from './arena.js';
+import { DURCHGAENGE, ROHRGAENGE, flaecheUnter, flitzerKoerper, gangDauer, gangHaltung, gangOrt, imFall, istFrei, kanteBei, klemme, kreisGegen, liegtUeber, springtAb, stehtImWeg, SPROSSEN_BIS, STEIGWEG, unterkante } from './arena.js';
 import { aufsGelaende, imWasser } from './grund.js';
 import { fliege, hangle, ziele, type Luftvorfall } from './luftweg.js';
 import { gruenTempo } from './gruen.js';
@@ -15,7 +15,7 @@ import { insWasser, schwimmen, treibeMit } from './schwimmen.js';
 import { nahWanne, RUHIGES_BAD } from './wanne.js';
 import { ROHREBENE, imRohr, rohrVoraus, zwischenBlech } from './rohre.js';
 import { ansatz, drinPruefen, schluepfe } from './schluepfen.js';
-import { STADTEBENE, STADTFEST, imKanal, imStadt, inDerStadt, stadtVoraus } from './stadt.js';
+import { STADTEBENE, STADTFEST, imKanal, imStadt, inDerStadt, stadtwechsel } from './stadt.js';
 import { lochBei, TIEFE, untenDrin, zwischenErde } from './tunnel.js';
 import type { Armzug, Badlage, DingStand, Eingabe, Flaeche, Kletterhalt, Lauffigur, MenschZustand, Punkt, Punkt3 } from './typen.js';
 import { DURCHGANG, FLITZER, GARTENWERTE, KANTE, KARTONWERTE, KLETTERN, MENSCH, ROHRWERTE, STURZ, TUNNELWERTE, WURF } from './werte.js';
@@ -124,6 +124,7 @@ export const gerappelt = ({ aufrappeln: a }: Pick<Lauffigur, 'aufrappeln'>): num
 /** `fest`: woran sie gerade stößt (festmacher in arena.ts), denn das Alien stellt Tische um. `dinge`: worin man sich verstecken kann; ohne sie läuft sie überall hindurch. `bad`: Wasserstand und Boote (badlage in wanne.ts). */
 export function menschSchritt(alt: Lauffigur, eingabe: Eingabe, dt: number, fest: readonly Flaeche[], dinge: readonly DingStand[] = [], bad: Badlage = RUHIGES_BAD): Schritt {
   const f = lauffigurVon(alt), vorfaelle: Vorfall[] = [];
+  ueberDieSchwelle(f, eingabe, dt);
   // In Tropfstadt gelten eigene Körper, und verstecken muss man sich dort nicht.
   if (imStadt(f.y)) { fest = STADTFEST; dinge = []; }
   const gedrueckt = eingabe.springen && !f.sprungUnten;
@@ -139,7 +140,7 @@ export function menschSchritt(alt: Lauffigur, eingabe: Eingabe, dt: number, fest
     f.sprungWunsch = 0;
   } else if (f.luftweg) durchDieLuft(f, f.luftweg, lenkung, eingabe.zieht === true, fest, dt, vorfaelle);
   else if (f.gang) hindurch(f, eingabe.zieht === true, dt, vorfaelle);
-  else if (insRohr(f, lenkung, vorfaelle) || insSteigrohr(f, lenkung, vorfaelle) || inDieStadt(f, lenkung, vorfaelle)) hindurch(f, false, dt, vorfaelle);
+  else if (insRohr(f, lenkung, vorfaelle) || insSteigrohr(f, lenkung, vorfaelle)) hindurch(f, false, dt, vorfaelle);
   else if (untenDrin(f.y) && !imStadt(f.y)) untenLaufen(f, lenkung, dt, vorfaelle);
   else if (f.hochzug) hochziehen(f, fest, dt);
   else if (f.schwimmt) schwimmen(f, lenkung, eingabe.zieht === true, fest, bad, dt, vorfaelle);
@@ -363,14 +364,16 @@ function insRohr(f: Lauffigur, lenkung: Punkt, vorfaelle: Vorfall[]): boolean {
   return true;
 }
 
-/** Dasselbe für das Loch in der Wannenfront und für den Aufzug dahinter. */
-function inDieStadt(f: Lauffigur, lenkung: Punkt, vorfaelle: Vorfall[]): boolean {
-  const weg = !f.amBoden || f.liegt > 0 || f.hochzug || f.klettert || f.schlupf ? null : stadtVoraus(f, lenkung);
-  if (!weg) return false;
-  const { nr } = STADTGAENGE[weg.was];
-  beginneGang(f, nr, weg.rueck);
-  vorfaelle.push({ art: 'gang', nr, rueck: weg.rueck });
-  return true;
+/**
+ * Durch das Loch in der Wannenfront führt niemanden etwas: Er läuft oder springt einfach weiter, und auf der Schwelle zählt seine Höhe von da an für die andere Ebene
+ * (stadt.ts). Alles andere an ihm bleibt, wie es ist. Wen die Faust getroffen hat, der rutscht nicht hinein, das rettete ihn vor dem Alien; hinaus schon.
+ */
+function ueberDieSchwelle(f: Lauffigur, eingabe: Eingabe, dt: number): void {
+  if (wirdGefuehrt(f) || f.gang || f.fahrt || f.hochzug || f.klettert || f.schlupf || f.schwimmt || f.drin !== null || (f.liegt > 0 && !imStadt(f.y))) return;
+  const vor = f.liegt > 0 ? 0 : gelesen(eingabe).z * MENSCH.tempo, hub = stadtwechsel(f, (f.amBoden && f.liegt === 0 ? vor : f.vz + vor * MENSCH.luftSteuerung) * dt);
+  f.y += hub;
+  f.absprungY += hub;
+  f.kanteBis += hub;
 }
 
 /** Vom selben Ort in die andere Richtung. Beide Wege gehen durch dieselben Punkte (gangpunkte in arena.ts), nur verschieden schnell. */
@@ -610,6 +613,9 @@ function fallen(f: Lauffigur, fest: readonly Flaeche[], h: number, vorfaelle: Vo
       if (decke >= von - EPS && decke < y && liegtUeber(k, f.x, f.z)) { y = Math.max(von, decke); f.vy = 0; }
     }
     f.y = y;
+    // Unter der Wanne springt man neben dem Bauch des Beckens hoch: Nur wer mit der Mitte darunter steht, stößt mit dem Kopf an; der Rand der Figur weicht ihm hier aus.
+    const p = imStadt(von) ? freigeschoben(f.x, y, f.z, MENSCH.stufeLuft, fest, breite(f)) : null;
+    if (p) { f.x = p.x; f.z = p.z; }
     return;
   }
   const hoehe = flaecheUnter(f.x, f.z, von + MENSCH.stufeLuft, fest)?.y ?? (imStadt(von) ? STADTEBENE : 0);

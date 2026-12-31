@@ -201,7 +201,7 @@ export class Figuren {
         continue;
       }
       f.imGlas = null;
-      gruppe.visible = id === ich ? eigeneZeigen || inHand : o === null ? ebene === 'oben' : ebene === 'oben' ? ebeneVon(o.y) !== 'rohr' && ebeneVon(o.y) !== 'stadt' : ebeneVon(o.y) === ebene;
+      gruppe.visible = id === ich ? eigeneZeigen || inHand : o === null ? ebene === 'oben' : ebene === 'oben' ? ebeneVon(o.y) !== 'rohr' : ebeneVon(o.y) === ebene;
       if (!m || !o) { f.modell.aktualisieren(dt); continue; }
 
       if (f.gehalten && !inHand) { gruppe.scale.setScalar(1); gruppe.rotation.set(0, 0, 0); }
