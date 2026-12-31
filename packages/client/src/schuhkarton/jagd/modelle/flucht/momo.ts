@@ -155,7 +155,7 @@ function momofilm(a: Anfang): Flucht {
     // Oben am Fenster stünde die Staubwolke genau vor ihren Augen.
     laut(0.12, { klang: 'kreatur_trippelt' }), ...(a.hoch ? [] : [{ um: 0.2, ort: { x: a.ort.x - a.hin.x * 0.7, y: a.ort.y, z: a.ort.z - a.hin.z * 0.7 }, staub: 0.25 }]), laut(SPRUNG, { klang: 'sprung' }), laut(SPRUNG + 0.06, { klang: 'kreatur_los' }), laut(0.6, { klang: 'weggeweht', staerke: 0.8, beben: 0.1 }),
     schwinge(1.05), schwinge(1.4), laut(1.9, { klang: 'weggeweht', staerke: 0.6, hoehe: 0.85 }), laut(2.7, { klang: 'kreatur_fiept' }), schwinge(3.45, 0.7), laut(3.8, { klang: 'weggeweht', staerke: 0.8, hoehe: 1.15 }),
-    laut(4.25, { klang: 'kreatur_quietscht' }), schwinge(5.3), schwinge(5.65), laut(LANDET, { klang: 'versteck_laub', staub: 0.6, beben: 0.12 }), laut(6.9, { klang: 'entkommen' }), laut(7.3, { klang: 'kreatur_fiept', hoehe: 1.1 }),
+    laut(4.25, { klang: 'kreatur_quietscht' }), schwinge(5.3), schwinge(5.65), laut(LANDET, { klang: 'versteck_laub', beben: 0.12 }), { um: LANDET, ort: { x: LANDEPLATZ.x - Math.sin(SCHLUSS), y: LANDEPLATZ.y, z: LANDEPLATZ.z - Math.cos(SCHLUSS) }, staub: 0.35 }, laut(6.9, { klang: 'entkommen' }), laut(7.3, { klang: 'kreatur_fiept', hoehe: 1.1 }),
   ]);
 }
 
