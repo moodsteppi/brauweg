@@ -17,6 +17,7 @@ import { stosseFlitzer } from './flitzer.js';
 import { istWeg } from './sicht.js';
 import { LOECHER, lochBei, tunnelBei } from './tunnel.js';
 import { imRohr } from './rohre.js';
+import { imStadt } from './stadt.js';
 import type { Aktion, Kontext, Mensch, Punkt, Punkt3, Rechteck, RegelteilFabrik, Teilsicht, Welt } from './typen.js';
 import { loesen, schleudere, wirfUm } from './welt.js';
 import { ALIEN, SCHLAG } from './werte.js';
@@ -71,7 +72,7 @@ function insLoch(k: Kontext, ort: Punkt3): void {
     if (f.ort !== 'haus' || k.welt.zeit < f.unangreifbarBis) continue;
     const d = Math.hypot(f.x - loch.x, f.z - loch.z);
     if (steckt(f, loch.nr)) { hinaus(k, f, loch); continue; }
-    if (f.gang || !untenDrin(f.y) || imRohr(f.y) || d > SCHLAG.loch.nah || tunnelBei(f.x, f.z).tunnel.netz !== netz) continue;
+    if (f.gang || !untenDrin(f.y) || imRohr(f.y) || imStadt(f.y) || d > SCHLAG.loch.nah || tunnelBei(f.x, f.z).tunnel.netz !== netz) continue;
     if (d <= SCHLAG.loch.darunter) hinaus(k, f, loch);
     else anDieErde(f, loch, 1 - d / SCHLAG.loch.nah);
   }

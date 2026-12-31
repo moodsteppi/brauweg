@@ -1,4 +1,4 @@
-/** Haltungen, die es nur in den Fluchtfilmen gibt (jagd/modelle/flucht/ablauf.ts): reiten, im Sitzen winken, an etwas über dem Kopf hängen, aus einem Loch spähen, am Lagerfeuer sitzen. Regeln hat keine davon. */
+/** Haltungen, die es nur in den Fluchtfilmen gibt (jagd/modelle/flucht/ablauf.ts): reiten, im Sitzen winken, auf etwas surfen, an etwas über dem Kopf hängen, aus einem Loch spähen, am Lagerfeuer sitzen. Regeln hat keine davon. */
 import { atem, type Lauf, type Zustandsart } from './grundhaltung';
 import { fuesse, fuss, haende, hand, lege, type Pose } from './pose';
 import { stufe, welle } from './rechnen';
@@ -28,6 +28,21 @@ function winkt(p: Pose, l: Lauf): void {
   p.handLx += w * 0.36;
   hand(p, 'R', { x: 0.36, y: -0.72, z: -0.2, ell: 0.2, auf: 0.5 });
   lege(p, { auge: 1.1, lid: 1, braue: 0.55, mundBreit: 1.2, mundBogen: 1, mundAuf: 0.38 });
+}
+/** Quer auf einem Brett, tief in den Knien, die Arme wie auf einem Drahtseil. Wohin er schaut, ist links von ihm: Die Figur steht also um eine Vierteldrehung zur Fahrt. */
+function surft(p: Pose, l: Lauf): void {
+  const w = welle(l.t * 0.85), v = welle(l.t * 1.9 + 0.2);
+  lege(p, { beckenY: 0.68 + v * 0.04, beckenZ: -0.12, beckenX: w * 0.08, kipp: 0.04 + v * 0.03, roll: w * 0.07 });
+  p.beuge += 0.34 + v * 0.05;
+  p.neige += w * 0.12;
+  p.stauch += v * 0.015;
+  p.brustGier += 0.45;
+  p.kopfGier += 0.85;
+  p.kopfNick -= 0.16;
+  fuesse(p, { x: 2.5, y: 0.02, z: 0, dreh: 0.32, knie: 0.55 });
+  hand(p, 'L', { x: 0.86, y: 0.1 + w * 0.26, z: 0.24, ell: 0.45, auf: 0.55, finger: 0.7 });
+  hand(p, 'R', { x: 0.86, y: 0.16 - w * 0.26, z: -0.06, ell: 0.45, auf: 0.55, finger: 0.7 });
+  lege(p, { auge: 1.2, blickX: 0.35, braue: 0.7, mundBreit: 1.25, mundBogen: 1, mundAuf: 0.42 });
 }
 /** So hoch über dem Ort der Figur sind beim Hängen die Hände, bei allen gleich: Der Griff ist im Film für alle derselbe, und wer kurze Arme oder Beine hat, griffe sonst darunter ins Leere. */
 export const GRIFFHOEHE = 0.98;
@@ -67,6 +82,7 @@ export const FLUCHTHALTUNGEN = {
   am_feuer: { haltung: amFeuer, haerte: 10, haengt: true },
   reitet: { haltung: reitet, haerte: 20, haengt: true },
   winkt: { haltung: winkt, haerte: 16, haengt: true },
+  surft: { haltung: surft, haerte: 18, haengt: true },
   haengt_dran: { haltung: haengtDran, haerte: 20, haengt: true },
   spaeht: { haltung: spaeht, haerte: 14, haengt: true },
 } as const satisfies Record<string, Zustandsart>;

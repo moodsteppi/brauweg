@@ -29,13 +29,14 @@ export interface Stumm { stumm: string }
 export type Antwort = Klangname | readonly Klangname[] | Stumm;
 type Zuordnung = { readonly [A in Ereignisart]: Antwort | ((e: Extract<EreignisInhalt, { art: A }>, u: Umstand) => Antwort) };
 
-const DURCHGANG: Record<DurchgangArt, Klangname> = { brett: 'dielen', klappe: 'klappe', fenster: 'klappe', luke: 'dielen', gitter: 'gitter', mauerloch: 'broeckeln', oberlicht: 'seil', abfluss: 'rohr_rutscht', grabung: 'broeckeln', rohrloch: 'blech_beult', bretterloch: 'holz_bricht', rutsche: 'rohr_rutscht', schiffsluke: 'klappe', bodenloch: 'rolle_rutscht', wandloch: 'pappe_schlupf', seil: 'seil', leiter: 'diele_knarrt' };
+const DURCHGANG: Record<DurchgangArt, Klangname> = { brett: 'dielen', klappe: 'klappe', fenster: 'klappe', luke: 'dielen', gitter: 'gitter', mauerloch: 'broeckeln', oberlicht: 'seil', abfluss: 'rohr_rutscht', toilette: 'spuelung', grabung: 'broeckeln', rohrloch: 'blech_beult', bretterloch: 'holz_bricht', rutsche: 'rohr_rutscht', schiffsluke: 'klappe', bodenloch: 'rolle_rutscht', wandloch: 'pappe_schlupf', seil: 'seil', leiter: 'diele_knarrt', stadtloch: 'rolle_rutscht', stadtaufzug: 'seil' };
+const STADT: Record<'warnt' | 'laeutet' | 'gefunden' | 'getauscht', Klangname | readonly Klangname[]> = { warnt: 'gloeckchen', laeutet: ['gloeckchen', 'dose_scheppert'], gefunden: 'schluessel', getauscht: ['schluessel_alle', 'knopf_klackt'] };
 /** Beim Heben klingt Hohles aus Pappe anders als der Rest. */
 const PAPPE: ReadonlySet<DingArt | undefined> = new Set(['karton', 'schachtel', 'klorolle']);
 const ausPappe = (ding: number): boolean => PAPPE.has(DINGE[ding]?.art);
 const PANNE: Record<SpielArt, Klangname> = {
   kessel: 'panne_kessel', fliege: 'panne_fliege', suppe: 'panne_suppe', kabel: 'panne_kabel', socken: 'panne_socken',
-  rohr: 'panne_rohr', teller: 'panne_teller', katze: 'panne_katze', muell: 'panne_muell', buecher: 'panne_buecher', lampe: 'panne_lampe', schalter: 'panne_schalter', fernseher: 'panne_fernseher', motor: 'panne_motor',
+  rohr: 'panne_rohr', teller: 'panne_teller', katze: 'panne_katze', muell: 'panne_muell', buecher: 'panne_buecher', lampe: 'panne_lampe', schalter: 'panne_schalter', fernseher: 'panne_fernseher', motor: 'panne_motor', wanne: 'panne_wanne',
 };
 /** Woraus die Dinge sind, und wie es klingt: Das erste, wenn die Faust es trifft, das zweite, wenn jemand hineinschlüpft oder heraus. */
 const STOFF: Record<DingArt, readonly [bruch: Klangname, versteck: Klangname]> = {
@@ -64,6 +65,7 @@ export const ZUORDNUNG: Zuordnung = {
   sprung: 'sprung',
   // Wer durch die Luft flog, fällt auf den Rücken, und das klingt schon im Bild (`ruecken` in bildklang.ts). Hier kommt nur dazu, dass es eingeschlagen hat.
   landung: (e) => (e.wucht === undefined ? 'landung' : e.wucht >= 9 ? 'einschlag' : { stumm: 'Den Sturz auf den Rücken lässt das Bild klingen.' }),
+  platsch: (e) => (e.laut ? 'platsch_laut' : 'platsch_leise'),
   schlupf: (e) => STOFF[DINGE[e.ding]?.art as DingArt]?.[1],
   durchgang: (e) => DURCHGANG[DURCHGAENGE[e.durchgang]?.art as DurchgangArt],
   knackZug: (e) => (e.gut ? 'knack_gut' : 'knack_fehler'),
@@ -71,7 +73,8 @@ export const ZUORDNUNG: Zuordnung = {
   schluessel: (e) => (e.fehlen === 0 ? 'schluessel_alle' : 'schluessel'),
   // Es rastet ein, und es war das richtige.
   angesetzt: ['riegel', 'werkzeug_geholt'],
-  ausgangOffen: 'ausgang_offen',
+  // Am Klo knarrt dazu der Deckel.
+  ausgangOffen: (e) => (DURCHGAENGE[e.durchgang]?.art === 'toilette' ? ['ausgang_offen', 'deckel_knarrt'] : 'ausgang_offen'),
   entdeckt: (e) => (e.moeglich ? 'ausgang_entdeckt' : 'zugenagelt'),
   werkzeugGesehen: 'werkzeug_blinkt',
   werkzeug: 'werkzeug_geholt',
@@ -85,8 +88,11 @@ export const ZUORDNUNG: Zuordnung = {
   laerm: 'laerm',
   streich: { stumm: 'Vom ersten Handgriff an klingt der Film (marken in modelle/sabotage/ablauf.ts).' },
   // Das Dach verrät niemanden: Nur eine Hand, die selbst gedrückt hat, hört es.
+  // Tropfstadt: Erst bimmelt einmal das Glöckchen am Rathaus, dann schlagen sie dazu auf Kronkorken. Was die Hand davon hört, ist der Lärm am Loch.
+  stadt: (e) => STADT[e.was],
   dach: (e, u) => (u.rolle === 'alien' && e.mensch !== null ? { stumm: 'Davon hört das Alien nichts.' } : ['knopf_klackt', 'dach_faehrt']),
   ausbruch: 'ausbruch',
+  raschelt: 'versteck_laub',
   entkommen: 'entkommen',
   schlagAnlauf: 'schlag_anlauf',
   schlag: ({ dinge }) => ['einschlag', ...[...new Set(dinge.flatMap((nr) => (DINGE[nr] ? [STOFF[DINGE[nr].art][0]] : [])))].slice(0, BRUECHE)],

@@ -154,6 +154,8 @@ export const FLUCHT = {
   klebt: 6,
   /** So lange nach der Hand wartet er noch, bevor er herauskommt. */
   nachwarten: [0.4, 1.6] as Spanne,
+  /** Im Grünen im Garten: Ist die Hand so nah, hält er dort inne, so weit vom Rand und höchstens so lange. Dann rennt er weiter: Drinnen sitzen zu bleiben hülfe nur dem Alien. */
+  lauert: 7, lauertTief: 0.7, lauertBis: [0.8, 2.4] as Spanne,
 } as const;
 
 /** Womit das Alien seine Zeit verbringt. */
@@ -166,6 +168,8 @@ export const JAGD = {
   amLoch: [1.4, 2.8] as Spanne,
   /** Wer im Garten ist, gleich ist er weg: Er zählt so viele Meter näher. Greifen lohnt sich erst so nah. */
   draussen: 25, greifnah: 6,
+  /** Verschwindet jemand so nah (Meter) an Gras, Busch oder Hecke, vermutet es ihn darin. So oft greift es dort auf gut Glück hinein, und am anderen Ende eines Heckengangs lauert es so lange. */
+  imGruenen: 3, greiftInsGruene: 0.35, amGang: [1.6, 3] as Spanne,
   /** Echos in diesem Abstand gehören zur selben Welle. */
   echoFolge: 3.5,
   /** Wer gerade knackt, zählt so viele Meter näher. */

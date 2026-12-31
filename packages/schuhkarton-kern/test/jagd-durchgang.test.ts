@@ -17,8 +17,8 @@ function anKlappe(menschen: 1 | 2 | 3, wer = 1): { r: Runde; f: Mensch[]; stand:
   return { r, f, stand };
 }
 
-test('jede Runde lassen sich drei der sieben Ausgänge im Haus öffnen, welche, wechselt; die Grabung und die Bretter gehen immer', () => {
-  const offen = new Map<number, number>(), n = 700, soll = n * 3 / 7;
+test('jede Runde lassen sich drei der acht Ausgänge im Haus öffnen, welche, wechselt; die Grabung und die Bretter gehen immer', () => {
+  const offen = new Map<number, number>(), n = 700, soll = n * 3 / 8;
   for (let s = 1; s <= n; s++) {
     const r = runde(2, s), { durchgaenge } = r.welt, hinaus = durchgaenge.filter((d) => DURCHGAENGE[d.nr]!.hinaus && d.nr !== GRABUNG.nr), grabung = durchgaenge[GRABUNG.nr]!;
     assert.deepEqual([grabung.zustand, grabung.riegel, grabung.farbe], ['verriegelt', zahlenFuer(2).riegel * DURCHGANG.grabung, DURCHGANG.offenHaus]);
@@ -27,7 +27,7 @@ test('jede Runde lassen sich drei der sieben Ausgänge im Haus öffnen, welche, 
     assert.ok(durchgaenge.filter((d) => !DURCHGAENGE[d.nr]!.hinaus && !DURCHGAENGE[d.nr]!.karton).every((d) => d.zustand === (DURCHGAENGE[d.nr]!.art === 'bretterloch' ? 'verriegelt' : 'offen')), 'verriegelt ist nur das Loch hinter den Brettern');
     for (const d of hinaus) if (d.zustand !== 'zu') offen.set(d.nr, (offen.get(d.nr) ?? 0) + 1);
   }
-  assert.equal(offen.size, 7);
+  assert.equal(offen.size, 8);
   for (const [nr, zahl] of offen) assert.ok(Math.abs(zahl - soll) < 60, `${DURCHGAENGE[nr]!.art}: ${zahl} von ${n}`);
 });
 
@@ -100,7 +100,7 @@ test('Riegel für Riegel, und wer dabei ist, wenn der letzte aufgeht, ist ohne w
     assert.ok(f.every((m) => m.gang?.nr === KLAPPE.nr && m.tutAn === null && m.knack === null));
     assert.deepEqual([gemeldet(r, 'ausgangOffen').length, stand.knackt], [1, []]);
     takte(r, Math.ceil(gangDauer(KLAPPE) * TAKT - 1e-6));
-    assert.deepEqual(gemeldet(r, 'ausbruch').map((e) => [e.durchgang, e.x, e.z]), f.map(() => [KLAPPE.nr, KLAPPE.b.x, KLAPPE.b.z]));
+    assert.deepEqual(gemeldet(r, 'ausbruch').map((e) => [e.durchgang, e.mensch]), f.map((m) => [KLAPPE.nr, m.id]));
     assert.equal(gemeldet(r, 'entkommen').length, 0);
     assert.ok(f.every((m) => m.ort === 'haus' && imGarten(m)));
     for (const m of f) assert.equal(r.handeln(m.sitz, { art: 'tun' }), false, 'Zurück geht es nicht.');

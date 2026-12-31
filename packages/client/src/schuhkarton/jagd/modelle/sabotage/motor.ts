@@ -119,7 +119,7 @@ export function baueMotor({ k }: Abteil): Maschine {
       griff.matrix.copy(lage(g.x + zitter(67, 0.02), g.y, g.z, 0, 0, 0.3 * l.seil));
       seil.matrix.copy(lage(M.x, M.unten + TROMMEL.y, ab, 0, -Math.atan2(g.y - M.unten - TROMMEL.y, g.z - ab))).multiply(m.makeScale(1, 1, Math.hypot(g.z - ab, g.y - M.unten - TROMMEL.y)));
       const hell = b * (0.85 + 0.15 * Math.sin(uhr * 31));
-      schein.matrix.copy(lage(M.x - 0.6, M.unten + 0.03, M.z + 0.9)).multiply(m.makeScale(hell, 1, hell));
+      schein.matrix.copy(lage(M.x - 0.6, M.unten + 0.044, M.z + 0.9)).multiply(m.makeScale(hell, 1, hell));
       for (const [i, w] of wolken.entries()) {
         const u = (uhr * 0.62 + i / WOLKEN) % 1, gross = l.rauch * Math.min(1, u * 6) * (0.4 + 0.9 * u) * (1 - u ** 4);
         // Kringelt sich nach oben und löst sich auf.

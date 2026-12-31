@@ -261,8 +261,29 @@ const SCHICHTEN: readonly { name: string; kachel: number; grund: string; bild?: 
     strich(c, '#c2604f', 0.012, 0.36, 0.36, 0.42, 0.14, 0.7, 0.14, 0.78, 0.34);
     strich(c, '#c2604f', 0.012, 0.72, 0.31, 0.78, 0.35, 0.8, 0.28);
   } },
+  // Die Fliesen im Bad: hell glasiert, dazwischen farbige und vier mit Bildern.
+  { name: 'bad', kachel: 5.6, grund: '#a9c9c4', male(c, z) {
+    const n = 8, toene = ['#e8f3ee', '#dcece6', '#f1f8f3', '#d3e6e0'], bunt = new Map([[9, '#8fcfc9'], [18, '#f2b9a6'], [27, '#8fcfc9'], [36, '#f5d98c'], [45, '#8fcfc9'], [54, '#f2b9a6'], [63, '#8fcfc9'], [0, '#f5d98c'], [21, '#c3b3dc'], [42, '#c3b3dc']]);
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const x = i / n, y = j / n, f = 0.004;
+      c.fillStyle = bunt.get(j * n + i) ?? toene[Math.floor(z() * 4)]!;
+      c.fillRect(x + f, y + f, 1 / n - 2 * f, 1 / n - 2 * f);
+      // Ein Glanz oben links in jeder Kachel.
+      c.globalAlpha = 0.75; strich(c, '#ffffff', 0.006, x + 0.022, y + 0.05, x + 0.024, y + 0.026, x + 0.05, y + 0.022); c.globalAlpha = 1;
+    }
+    const mitte = (i: number, j: number): readonly [number, number] => [(i + 0.5) / n, (j + 0.5) / n];
+    for (const [i, j, farbe] of [[2, 5, '#e8743b'], [6, 1, '#4a9aa3']] as const) {
+      const [x, y] = mitte(i, j);
+      // Ein Fisch.
+      rund(c, farbe, x + 0.006, y, 0.032, 0.02); c.fillStyle = farbe; c.beginPath(); c.moveTo(x - 0.02, y); c.lineTo(x - 0.045, y - 0.022); c.lineTo(x - 0.045, y + 0.022); c.fill(); rund(c, '#2d2a32', x + 0.02, y - 0.005, 0.0045);
+    }
+    for (const [i, j] of [[4, 7], [1, 3]] as const) { const [x, y] = mitte(i, j); stern(c, '#dba63c', x, y, 0.04, i); }
+    { const [x, y] = mitte(5, 3); for (const [a, b, r] of [[0, 0.012, 0.024], [-0.026, -0.022, 0.012], [0.024, -0.026, 0.009]] as const) { rund(c, '#7fbfc6', x + a, y + b, r); rund(c, '#e9f8f6', x + a, y + b, r * 0.74); } }
+    // Zwei haben einen Sprung.
+    strich(c, '#8fb0aa', 0.003, 0.13, 0.76, 0.16, 0.79, 0.17, 0.83, 0.2, 0.87); strich(c, '#8fb0aa', 0.003, 0.76, 0.51, 0.8, 0.55, 0.81, 0.6);
+  } },
 ];
-export type Muster = 'papier' | 'dielen' | 'pappe' | 'welle' | 'stift' | 'wohnen' | 'schlafen' | 'kueche' | 'flur' | 'garage' | 'ziegel' | 'flausch' | 'karo' | 'band' | 'stoff' | 'tischholz' | 'wirDrei' | 'herz' | 'heftseite';
+export type Muster = 'papier' | 'dielen' | 'pappe' | 'welle' | 'stift' | 'wohnen' | 'schlafen' | 'kueche' | 'flur' | 'garage' | 'ziegel' | 'flausch' | 'karo' | 'band' | 'stoff' | 'tischholz' | 'wirDrei' | 'herz' | 'heftseite' | 'bad';
 const SCHICHT = new Map(SCHICHTEN.map((s, i) => [s.name, { nummer: i, kachel: s.kachel, bild: s.bild === true }]));
 
 function maleMuster(guete: Guete): DataArrayTexture {
@@ -279,7 +300,7 @@ function maleMuster(guete: Guete): DataArrayTexture {
       c.fillStyle = s.grund;
       c.fillRect(0, 0, 1, 1);
       // Neunmal versetzt mit demselben Zufall: So geht jeder Strich über die Kachelkante nahtlos weiter.
-      for (let k = 0; k < (s.bild || s.name === 'wohnen' || s.name === 'kueche' || s.name === 'welle' || s.name === 'karo' || s.name === 'ziegel' || s.name === 'garage' ? 1 : 9); k++) {
+      for (let k = 0; k < (s.bild || s.name === 'wohnen' || s.name === 'kueche' || s.name === 'welle' || s.name === 'karo' || s.name === 'ziegel' || s.name === 'garage' || s.name === 'bad' ? 1 : 9); k++) {
         const dx = k === 0 ? 0 : ((k % 3) - 1), dy = k === 0 ? 0 : Math.floor(k / 3) - 1;
         if (k > 0 && dx === 0 && dy === 0) continue;
         c.setTransform(n, 0, 0, n, dx * n, dy * n);
@@ -342,7 +363,8 @@ function flaechenstoff(muster: DataArrayTexture, verlauf: DataTexture, u: Unifor
     Object.assign(s.uniforms, u, { uMuster: { value: muster } });
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>\n${STUECK_GLSL}\nattribute float aMuster;\nattribute vec2 aLicht;\nvarying vec3 vMuster;\nvarying vec2 vEigen;`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\n{ ${LAGE_GLSL} }\nvMuster = vec3(uv, aMuster);\nvEigen = aLicht;`);
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n{ ${LAGE_GLSL} }\nvMuster = vec3(uv, aMuster);\nvEigen = aLicht;`)
+      .replace('#include <project_vertex>', `#include <project_vertex>\n${RUECKSEITE_GLSL}`);
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform highp sampler2DArray uMuster;\nuniform float uTag;\nvarying vec3 vMuster;\nvarying vec2 vEigen;')
       .replace('#include <map_fragment>', 'diffuseColor.rgb *= texture(uMuster, vec3(vMuster.xy, floor(vMuster.z + 0.5))).rgb;')
@@ -353,11 +375,22 @@ function flaechenstoff(muster: DataArrayTexture, verlauf: DataTexture, u: Unifor
   return m;
 }
 
+/**
+ * Wo etwas steht oder lehnt, berühren sich zwei Flächen, seine und die von Boden oder Wand. Löst sich vor der Kamera auf, was davor ist, sieht man beide zugleich, eine
+ * davon von hinten. Die weicht deshalb zurück, sonst flackerten sie: senkrecht zu sich selbst um 0,5 mm und je Meter Abstand 0,05 mm mehr. Weiter darf es nicht sein, denn
+ * manches Blatt sieht man immer von hinten, und es liegt nur 3 mm über seinem Grund. Verschoben wird am Blick entlang (der Umriss bleibt), aber höchstens 5 mm: Wo eine
+ * runde Fläche gerade wegkippt, geriete sie sonst hinter die Wand dahinter.
+ */
+const RUECKSEITE_GLSL = /* glsl */ `
+  float hinten = dot(normalize(transformedNormal), mvPosition.xyz), fernab = length(mvPosition.xyz);
+  if (hinten > 0.0) gl_Position = projectionMatrix * vec4(mvPosition.xyz * (1.0 + min((0.0005 + 0.00005 * fernab) / hinten, 0.005 / fernab)), 1.0);`;
+
 /** So viele Meter ist der größte Wert, den Ort und halbes Maß eines Gegenstands haben können; gepackt sind sie in 16 und 8 Bit. */
 export const STUECKORT = 96, STUECKMASS = 12.75;
 /**
  * Jede Ecke kennt den Gegenstand, zu dem sie gehört: seine Mitte, sein halbes Maß und ob er für sich steht. Damit lässt jagd/freiblick.ts
- * ihn im Ganzen verschwinden, statt ihn dort durchzuschneiden, wo er in etwas hineinragt. Ohne den freien Blick rechnet hier niemand damit.
+ * ihn im Ganzen verschwinden, statt ihn dort durchzuschneiden, wo er in etwas hineinragt. Die vierte Zahl von `aHalb` ist die Nummer des Schilds,
+ * zu dem sie gehört (0: keines, siehe `Bastler.schild`). Ohne den freien Blick rechnet hier niemand damit.
  */
 const STUECK_GLSL = /* glsl */ `
   attribute vec4 aStueck;
@@ -559,9 +592,9 @@ class Topf {
   }
 }
 
-/** Mitte und halbes Maß je Gegenstand, vier Zahlen je Nummer und schon gepackt; die vierte der Mitte sagt, ob er für sich steht. */
+/** Mitte und halbes Maß je Gegenstand, vier Zahlen je Nummer und schon gepackt; die vierte der Mitte sagt, ob er für sich steht, die vierte des Maßes, zu welchem Schild er gehört. */
 interface Stueckmass { ort: Int16Array; halb: Uint8Array }
-function vermiss(toepfe: readonly Topf[], fuerSich: readonly boolean[]): Stueckmass {
+function vermiss(toepfe: readonly Topf[], fuerSich: readonly boolean[], schild: readonly number[]): Stueckmass {
   const n = fuerSich.length, min = new Float32Array(n * 3).fill(Infinity), max = new Float32Array(n * 3).fill(-Infinity), ort = new Int16Array(n * 4), halb = new Uint8Array(n * 4);
   for (const t of toepfe) t.stueck.forEach((nr, i) => { for (let e = 0; e < 3; e++) { const w = t.ort[i * 3 + e]!, k = nr * 3 + e; if (w < min[k]!) min[k] = w; if (w > max[k]!) max[k] = w; } });
   for (let nr = 0; nr < n; nr++) {
@@ -569,6 +602,7 @@ function vermiss(toepfe: readonly Topf[], fuerSich: readonly boolean[]): Stueckm
     let passt = true;
     for (let e = 0; e < 3; e++) { const a = min[nr * 3 + e]!, b = max[nr * 3 + e]!; passt &&= Math.abs(a + b) / 2 <= STUECKORT && (b - a) / 2 <= STUECKMASS; ort[nr * 4 + e] = Math.round((klemme((a + b) / 2 / STUECKORT, -1, 1) || 0) * 32767); halb[nr * 4 + e] = Math.round((klemme((b - a) / 2 / STUECKMASS) || 0) * 255); }
     ort[nr * 4 + 3] = fuerSich[nr] && passt ? 32767 : 0;
+    halb[nr * 4 + 3] = schild[nr]!;
   }
   return { ort, halb };
 }
@@ -583,6 +617,9 @@ export class Bastler {
   private jetzt = 0;
   /** Je Gegenstand, ob er für sich steht. Der letzte ist der, an dem gerade gebaut wird, solange `offen` ist. */
   private readonly stuecke: boolean[] = [];
+  /** Und die Nummer seines Schilds, 0 heißt: Er gehört zu keinem. */
+  private readonly schilder: number[] = [];
+  private schildNr = 0;
   private offen = false;
 
   /** Neues bewegliches Teil. Was danach unter `an` gebaut wird, steht in seinen eigenen Maßen. */
@@ -614,10 +651,20 @@ export class Bastler {
    * und gehört zu der Wand oder dem Boden, wo seine Mitte liegt.
    */
   stueck(bau: () => void): void { this.eines(bau, true); }
+  /**
+   * Was `bau` baut, gehört zu einem Schild: Steht jemand dahinter, den man sehen darf, gibt es im Ganzen den Blick frei, egal wo er steht (`Freiblick.schilder`).
+   * `nummer` erfährt, wo es hängt, und sagt, das wievielte es ist, ab 1.
+   */
+  schild(nummer: (wo: Matrix4) => number, bau: () => void): void {
+    const vorher = this.schildNr;
+    this.schildNr = nummer(this.hier);
+    try { bau(); } finally { this.schildNr = vorher; }
+  }
   private eines(bau: () => void, fuerSich = false): void {
     if (this.offen) { bau(); return; }
     this.offen = true;
     this.stuecke.push(fuerSich);
+    this.schilder.push(this.schildNr);
     try { bau(); } finally { this.offen = false; }
   }
 
@@ -868,7 +915,7 @@ export class Bastler {
       this.linien.index = index.filter((_, i) => { const e = index[i - (i % 3)]! * 2; return seite[e] === 0 || seite[e + 1]! > ohneBis; });
     }
     const beweglich = this.knochen.length > 0, eigen = satz ? null : new Stoffsatz(guete), { stoffe, uniformen } = satz ?? eigen!;
-    const toepfe = [this.flaechen, this.linien, this.flecken], mass = vermiss(toepfe, this.stuecke), geometrien = toepfe.map((t) => t.geometrie(beweglich, mass));
+    const toepfe = [this.flaechen, this.linien, this.flecken], mass = vermiss(toepfe, this.stuecke, this.schilder), geometrien = toepfe.map((t) => t.geometrie(beweglich, mass));
     // Die Teile stehen schon in den Maßen ihres Gelenks, also ist jede Bindelage die Einheit.
     const skelett = beweglich ? new Skeleton(this.knochen, this.knochen.map(() => new Matrix4())) : null;
     if (skelett) eltern.add(...this.knochen);
@@ -1020,3 +1067,5 @@ export interface Fertig {
   siehe: (blick: Blick) => void;
   entsorgen: () => void;
 }
+/** Für Modelle mit eigenen Werkstoffen: dieselben Muster. Wer sie holt, gibt sie auch zurück. */
+export const musterbild = { hole, gibZurueck };

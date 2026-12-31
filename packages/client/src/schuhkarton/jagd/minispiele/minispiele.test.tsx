@@ -29,6 +29,7 @@ import { Probepad } from '../eingabe/padprobe';
 import type { Padknopf } from '../eingabe/padwerte';
 import * as TVKNOPF from '../werkfeld/fernseher';
 import * as STECKBRETT from '../werkfeld/motor';
+import * as ARMATUR from '../werkfeld/wanne';
 import { ARM } from '../werkfeld/hand';
 import { durchblick, type Durchblick } from '../werkfeld/lage';
 import { JE, type Teil } from '../werkfeld/modell';
@@ -142,6 +143,8 @@ const ausknopf = (): Ort => (hochkant ? TVKNOPF.HOCH : TVKNOPF.QUER);
 const motorstecker = (i: number): Ort => (hochkant ? STECKBRETT.HOCH : STECKBRETT.QUER).stecker[i]!;
 /** Der erste Stecker, der noch drin ist und bestimmt nicht gleich wieder funkt; `null`: gerade keiner. */
 const ruhiger = (a: Extract<SpielSicht, { art: 'motor' }>, zeit: number): number | null => { const i = a.stecker.findIndex((_, nr) => !a.raus[nr] && [0, 0.1, 0.2, 0.35].every((s) => !funkt(a, nr, zeit + s))); return i < 0 ? null : i; };
+/** Die beiden Räder an der Badewanne. */
+const rad = (i: number): Ort => (hochkant ? ARMATUR.HOCH : ARMATUR.QUER).rad[i]!;
 const schalter = (nr: number): Ort => (hochkant ? { x: 216 + 96 * nr, y: 236 } : { x: 153 + 138 * nr, y: 232 });
 const korb = (x: number): Ort => (hochkant ? { x: 168 + x * 384, y: 400 } : { x: 60 + x * 600, y: 320 });
 const sicherung = ({ lang, kurz }: { lang: number; kurz: number }): Ort => (hochkant ? { x: 160 + kurz * 400, y: -112 + lang * 560 } : { x: lang * 720, y: 38 + kurz * 336 });
@@ -194,6 +197,7 @@ function guterZug(t: Tisch): void {
     }
     case 'lampe': { const a = t.aufgabe('lampe'), wo = sicherung(a.sicherungen[a.drin.indexOf(false)]!); leuchte(wo); t.takt(6); tippe(wo); return; }
     case 'fernseher': tippe(ausknopf()); return;
+    case 'wanne': { const a = t.aufgabe('wanne'); tippe(rad(a.plan[a.dran]!)); return; }
     case 'motor':
       for (let i = 0; i < 90 && !t.eigen.fertig; i++) { const nr = ruhiger(t.aufgabe('motor'), t.schirm); if (nr !== null) { tippe(motorstecker(nr)); return; } t.takt(); }
       return;
@@ -803,7 +807,7 @@ describe('Rahmen', () => {
     for (const art of SPIELE) {
       const f = feldFuer(art, true), ziele = { kessel: [KANNE], fliege: [fliegeBei({ x: 0, y: 0 }), fliegeBei({ x: 1, y: 1 })], suppe: [imTopf(0, 116), imTopf(Math.PI, 116)], kabel: [0, 3].flatMap((i) => [kabel(i), stecker(i)]), socken: [0, 2, 6, 8].map(socke),
         rohr: [rohr({ spalte: 0, zeile: 0 }), rohr({ spalte: 2, zeile: 2 })], muell: [muell()], katze: [...schleuder(0.4), ...schleuder(-0.4)], teller: [0, 1, 2, 3].map(teller), buecher: [korb(0.1), korb(0.9)],
-        lampe: [0.1, 0.84].flatMap((lang) => [0.15, 0.84].map((kurz) => sicherung({ lang, kurz }))), schalter: [0, 1, 2, 3].map(schalter), fernseher: [ausknopf()], motor: [0, 1, 2, 3, 4].map(motorstecker) }[art];
+        lampe: [0.1, 0.84].flatMap((lang) => [0.15, 0.84].map((kurz) => sicherung({ lang, kurz }))), schalter: [0, 1, 2, 3].map(schalter), fernseher: [ausknopf()], motor: [0, 1, 2, 3, 4].map(motorstecker), wanne: [rad(0), rad(1)] }[art];
       for (const z of ziele) expect(z.x - 32 >= f.x && z.x + 32 <= f.x + f.b && z.y - 32 >= f.y && z.y + 32 <= f.y + f.h, `${art} ${z.x}, ${z.y}`).toBe(true);
     }
   });
@@ -880,6 +884,7 @@ describe.each([['Controller', mitPad], ['Tastatur', mitTasten]] as const)('Mit %
     lampe: (t) => { const a = t.aufgabe('lampe'); fahre(t, () => sicherung(a.sicherungen[a.drin.indexOf(false)]!), 'kegel', false); drueck(t); },
     schalter: (t) => { const nr = schalterLoesung(t.aufgabe('schalter').an)[0]!; fahre(t, () => schalter(nr)); drueck(t); },
     fernseher: (t) => { drueck(t); },
+    wanne: (t) => { const a = t.aufgabe('wanne'), nr = a.plan[a.dran]!; fahre(t, () => rad(nr)); drueck(t); },
     motor: (t) => { const a = t.aufgabe('motor'), nr = a.raus.indexOf(false); fahre(t, () => motorstecker(nr)); for (let i = 0; i < 90 && ![0, 0.1, 0.2, 0.35].every((s) => !funkt(a, nr, t.schirm + s)); i++) t.takt(); drueck(t); },
   };
   it.each(SPIELE)('%s lässt sich durchspielen', (art) => {

@@ -12,6 +12,7 @@
 import { ABLAGEN, AUSGAENGE, GRABUNG, WERKZEUG_FUER, freieSicht, raumBei } from './arena.js';
 import { wirdGefuehrt } from './bewegung.js';
 import { ausgangZu } from './tun.js';
+import { imStadt } from './stadt.js';
 import { untenDrin } from './tunnel.js';
 import type { AusgangArt, Kontext, Mensch, Punkt, Punkt3, RegelteilFabrik, Teilsicht } from './typen.js';
 import { ERKUNDEN, MENSCH } from './werte.js';
@@ -32,11 +33,11 @@ export const erkunden: RegelteilFabrik = () => ({
   schritt(k: Kontext, _dt: number): void {
     // Jeder zählt, auch wer im Schuhkarton sitzt, unter dem Boden läuft oder in der Hand hängt.
     const { menschen, durchgaenge, werkzeuge } = k.welt, da = menschen.filter((f) => f.ort === 'haus');
-    const beiMir = (p: Punkt, nah: number): Mensch | undefined => da.find((f) => weit(f, p) <= nah);
+    const beiMir = (p: Punkt, nah: number): Mensch | undefined => da.find((f) => !imStadt(f.y) && weit(f, p) <= nah);
     /** Nehmen kann es nur, wer davor steht, und zwar auf derselben Höhe: Was oben auf dem Tisch liegt, bekommt man von unten nicht. */
     const greift = (p: Punkt3): Mensch | undefined => da.find((f) => !wirdGefuehrt(f) && weit(f, p) <= ERKUNDEN.greifen && Math.abs(f.y - p.y) < MENSCH.hoehe && freieSicht(f, p));
     for (const d of AUSGAENGE) {
-      const s = durchgaenge[d.nr]!, f = s.entdeckt ? undefined : da.find((e) => untenDrin(e.y) === untenDrin(d.a.y) && weit(e, d.a) <= ERKUNDEN.ausgang);
+      const s = durchgaenge[d.nr]!, f = s.entdeckt ? undefined : da.find((e) => untenDrin(e.y) === untenDrin(d.a.y) && !imStadt(e.y) && weit(e, d.a) <= ERKUNDEN.ausgang);
       if (!f) continue;
       s.entdeckt = true;
       k.melde({ art: 'entdeckt', mensch: f.id, durchgang: d.nr, moeglich: s.zustand !== 'zu', ...d.a });

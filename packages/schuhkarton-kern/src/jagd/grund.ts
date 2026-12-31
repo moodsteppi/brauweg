@@ -3,28 +3,32 @@
  *
  *          x -15   -0.6                                      68.6   83
  *   z -14   +-------------------[ Tor ]----------------------------------+
- *           |       HECKE           EFEU HOLZ Bach HECKE  HECKE Kasten EFEU | Tor
- *   z -0.6  |        +-----------------------------[ Tür ]--+         EFEU |
- *           | Luke [Tür]                                    |  HOLZ-Zaun   |
- *           | Hecke  |                Haus                [Tür] Bach       |
- *           | Gitter |                                      |  HECKE       |
- *           | HECKE  |                                      | Fenster      |
- *           | Bach   |                                      |              |
- *           | Zaun-HOLZ                                     |              |
- *       Tor | EFEU   |                                      |              |
- *   z 46.6  +--------+-------------------+============+-----+--------------+
- *                                        |   Garage   |
- *   z 64.6                               +------------+
+ *           |             Busch TUNNEL Zaun Gras Zaun TUNNEL Bach Gras   Busch TUNNEL | Zaun
+ *   z -0.6  |        +-----------------------------[ Tür ]--+  EFEU       |
+ *           | Luke [Tür]                                    |  Gras       | Tor
+ *           | TUNNEL |                Haus                [Tür] HOLZ Gras |
+ *           | Gitter |                                      |  Bach       |
+ *           | Gras   |                                      | TUNNEL      |
+ *           | HECKE  |                                      | Fenster     |
+ *           | Bach   |                                      | Gras        |
+ *           | Zaun-Busch                                    |             |
+ *       Tor | TUNNEL |                                      |             |
+ *   z 46.6  +--------+==============+----+============+-----+-------------+
+ *             |     Bad      |           |   Garage   |
+ *   z 64.6    +--------------+           +------------+
  *
  * Hinten an der Küche hängt die Garage. Sie gehört zum Haus: Dort ist es dunkel, und in den Garten führt von ihr aus nichts. Das Alien geht durch seine große
  * Tür in der Küche hinein und eine Treppe hinunter, Menschen kommen durch ein Rohr, durch das Loch hinter dem Vorratsschrank oder über die Rutsche (arena.ts).
  *
- * Wer aus einem Ausgang kommt, ist erst im Garten und noch nicht frei: Das ist er hinter einem der drei Tore. Auf jedem Weg dorthin muss er
- * dreimal klettern (GROSS geschrieben): Das dauert, und solange er hängt, kann er kaum ausweichen. Dazwischen liegen niedrige Hecken zum
- * Springen, ein Bach mit Trittsteinen und Blumenkästen. Draußen ist es hell, das Alien sieht jeden, außer wer in einem Strauch steckt (DINGE in
- * arena.ts) oder dicht hinter einem Baum steht (deckung.ts). Es kommt durch die drei Gartentüren hinterher, die für Menschen zu schwer sind. Wie lang ein Weg sein muss, sagt seine Hand: Auch von der anderen Seite des Hauses
- * soll sie noch rechtzeitig da sein. Das prüft jagd-garten.test.ts.
+ * Genauso hängt hinten am Wohnzimmer das Bad (badezimmer.ts), nur ohne Treppe: Dorthin kommen Menschen durch ein Mauseloch oder unten durch die Tür.
+ *
+ * Wer aus einem Ausgang kommt, ist erst im Garten und noch nicht frei: Das ist er hinter einem der drei Tore. Der Weg dorthin ist ein Wechsel: Etwa zwei
+ * Drittel der Zeit rennt er offen über den Rasen, wo ihn das Alien von überall sieht, dazwischen verschluckt ihn zwei- bis viermal etwas Grünes (gruen.ts):
+ * hohes Gras, ein Busch, der Gang durch eine dicke Hecke (GROSS: TUNNEL). Kletterstellen (GROSS geschrieben) hat ein Weg höchstens eine, denn wer hängt, kann kaum
+ * ausweichen. Das Alien kommt durch die drei Gartentüren hinterher, die für Menschen zu schwer sind. Wie lang ein Weg sein muss, sagt seine Hand: Auch von der
+ * anderen Seite des Hauses soll sie noch rechtzeitig da sein. Das prüft jagd-garten.test.ts.
  */
+import { BAD, BADLOECHER, BADTUER } from './badezimmer.js';
 import type { Flaeche, Punkt, Rechteck } from './typen.js';
 import { MENSCH } from './werte.js';
 
@@ -45,37 +49,47 @@ export const GARAGE = { x0: 36, x1: 64, z0: 47.2, z1: 64 } as const;
  * Hinunter rückt sie ebene.ts im Client. Was hier darum auf dieser Höhe liegt, ist im Bild so hoch wie der Küchenboden.
  */
 export const GARAGENTIEFE = 1.5;
-/** Haus, Garten und Garage zusammen, etwa für Karte und Wegenetz. In den Ecken links und rechts der Garage ist nichts. */
+/** Haus, Garten, Garage und Bad zusammen, etwa für Karte und Wegenetz. In den Ecken daneben ist nichts. */
 export const GELAENDE = { ...GRUND, z1: GARAGE.z1 + AUSSENWAND } as const;
 
 /** Die Mauer zur Küche gehört zur Garage: Wer durch das Loch darin kriecht, ist nicht draußen. */
 export const inGarage = ({ x, z }: Punkt): boolean => z > INNEN.z1 && z <= GARAGE.z1 && x >= GARAGE.x0 && x <= GARAGE.x1;
-/** Im Haus oder in der Garage, die Außenwände nicht mitgezählt. */
-export const drinnen = (p: Punkt): boolean => (p.x >= INNEN.x0 && p.x <= INNEN.x1 && p.z >= INNEN.z0 && p.z <= INNEN.z1) || inGarage(p);
-export type Bereich = 'haus' | 'garage' | 'garten';
-export const bereichBei = (p: Punkt): Bereich => (inGarage(p) ? 'garage' : drinnen(p) ? 'haus' : 'garten');
+/** Genauso das Bad mit der Mauer zum Wohnzimmer. */
+export const imBad = ({ x, z }: Punkt): boolean => z > INNEN.z1 && z <= BAD.z1 && x >= BAD.x0 && x <= BAD.x1;
+/** Im Haus, in der Garage oder im Bad, die Außenwände nicht mitgezählt. */
+export const drinnen = (p: Punkt): boolean => (p.x >= INNEN.x0 && p.x <= INNEN.x1 && p.z >= INNEN.z0 && p.z <= INNEN.z1) || inGarage(p) || imBad(p);
+/** Hinter der Hauswand, nicht mehr darin: Über diese Grenze geht, wer ausbricht. */
+export const vorDerWand = (p: Punkt): boolean => !drinnen(p) && (p.x < UMRISS.x0 || p.x > UMRISS.x1 || p.z < UMRISS.z0);
+export type Bereich = 'haus' | 'garage' | 'bad' | 'garten';
+export const bereichBei = (p: Punkt): Bereich => (inGarage(p) ? 'garage' : imBad(p) ? 'bad' : drinnen(p) ? 'haus' : 'garten');
 
 type Feld = { x0: number; x1: number; z0: number; z1: number };
 const zwischen = (v: number, a: number, b: number): number => (v < a ? a : v > b ? b : v);
 const inFeld = ({ x, z }: Punkt, f: Feld, rand: number): Punkt => ({ x: zwischen(x, f.x0 + rand, f.x1 - rand), z: zwischen(z, f.z0 + rand, f.z1 - rand) });
 /** Zur Küche hin hat die Garage hier keinen Rand, sonst käme die Hand nicht durch das Tor. */
 const ZUM_HAUS = 2;
-const HINTEN: Feld = { ...GARAGE, z0: INNEN.z1 - ZUM_HAUS };
+const HINTEN: Feld = { ...GARAGE, z0: INNEN.z1 - ZUM_HAUS }, IM_BAD: Feld = { ...BAD, z0: INNEN.z1 - ZUM_HAUS };
+/** Garage oder Bad, was näher liegt. */
+const angebaut = ({ x }: Punkt): Feld => (x > (BAD.x1 + GARAGE.x0) / 2 ? HINTEN : IM_BAD);
 const naeher = (p: Punkt, a: Punkt, b: Punkt): Punkt => (Math.hypot(a.x - p.x, a.z - p.z) <= Math.hypot(b.x - p.x, b.z - p.z) ? a : b);
-/** Die nächste Stelle, an der jemand sein kann: im Haus, im Garten bis zum Zaun oder in der Garage. `rand`: so weit bleibt er von den Grenzen weg. */
-export const aufsGelaende = (p: Punkt, rand = 0): Punkt => (p.z <= GRUND.z1 - rand ? inFeld(p, GRUND, rand) : naeher(p, inFeld(p, GRUND, rand), inFeld(p, HINTEN, rand)));
-/** Die nächste Stelle im Haus oder in der Garage. */
-export const insHaus = (p: Punkt, rand = 0): Punkt => (p.z <= INNEN.z1 - rand ? inFeld(p, INNEN, rand) : naeher(p, inFeld(p, INNEN, rand), inFeld(p, HINTEN, rand)));
+/** Die nächste Stelle, an der jemand sein kann: im Haus, im Garten bis zum Zaun, in der Garage oder im Bad. `rand`: so weit bleibt er von den Grenzen weg. */
+export const aufsGelaende = (p: Punkt, rand = 0): Punkt => (p.z <= GRUND.z1 - rand ? inFeld(p, GRUND, rand) : naeher(p, inFeld(p, GRUND, rand), inFeld(p, angebaut(p), rand)));
+/** Die nächste Stelle im Haus, in der Garage oder im Bad. */
+export const insHaus = (p: Punkt, rand = 0): Punkt => (p.z <= INNEN.z1 - rand ? inFeld(p, INNEN, rand) : naeher(p, inFeld(p, INNEN, rand), inFeld(p, angebaut(p), rand)));
 
 // ---------------------------------------------------------------- Außenwände und Gartentüren
 
 const HOCH = 12;
 export const AUSSENWAENDE: readonly Flaeche[] = [
-  von(UMRISS.x0, UMRISS.x1, UMRISS.z0, INNEN.z0), von(UMRISS.x0, UMRISS.x1, INNEN.z1, UMRISS.z1),
+  von(UMRISS.x0, UMRISS.x1, UMRISS.z0, INNEN.z0), von(UMRISS.x0, BADLOECHER[0].von, INNEN.z1, UMRISS.z1),
   von(UMRISS.x0, INNEN.x0, INNEN.z0, INNEN.z1), von(INNEN.x1, UMRISS.x1, INNEN.z0, INNEN.z1),
   // Die Garage: Zur Küche hin wird die Wand dicker, dann links, rechts und hinten.
   von(GARAGE.x0 - AUSSENWAND, GARAGE.x1 + AUSSENWAND, UMRISS.z1, GARAGE.z0), von(GARAGE.x0 - AUSSENWAND, GARAGE.x0, GARAGE.z0, GARAGE.z1), von(GARAGE.x1, GARAGE.x1 + AUSSENWAND, GARAGE.z0, GARAGE.z1),
   von(GARAGE.x0 - AUSSENWAND, GARAGE.x1 + AUSSENWAND, GARAGE.z1, GARAGE.z1 + AUSSENWAND),
+  // Das Bad: Die Wand zum Wohnzimmer hat zwei Löcher für kleine Leute und wird dahinter genauso dicker, dann links, rechts und hinten.
+  von(BADLOECHER[0].bis, BADLOECHER[1].von, INNEN.z1, UMRISS.z1), von(BADLOECHER[1].bis, UMRISS.x1, INNEN.z1, UMRISS.z1),
+  von(BAD.x0 - AUSSENWAND, BADLOECHER[0].von, UMRISS.z1, BAD.z0), von(BADLOECHER[0].bis, BADLOECHER[1].von, UMRISS.z1, BAD.z0), von(BADLOECHER[1].bis, BAD.x1 + AUSSENWAND, UMRISS.z1, BAD.z0),
+  von(BAD.x0 - AUSSENWAND, BAD.x0, BAD.z0, BAD.z1), von(BAD.x1, BAD.x1 + AUSSENWAND, BAD.z0, BAD.z1), von(BAD.x0 - AUSSENWAND, BAD.x1 + AUSSENWAND, BAD.z1, BAD.z1 + AUSSENWAND),
 ].map((r, i) => klotz(`aussen-${i}`, HOCH, r));
 
 /** Eine Öffnung längs einer Linie: `achse` x heißt, sie steht bei x = `bei` und reicht in z von `von` bis `bis`. */
@@ -102,9 +116,9 @@ export const treppenhoehe = ({ x, z }: Punkt): number => TREPPE.find((f) => Math
 const NICHTS = 300;
 /** Woran die Hand draußen und drinnen entlanggleitet: die Außenwände ohne ihre Türen. */
 export const HANDWAENDE: readonly Rechteck[] = [
-  von(UMRISS.x0, GARAGE.x0, INNEN.z1, NICHTS), von(GARAGE.x1, UMRISS.x1, INNEN.z1, NICHTS), von(GARAGE.x0, GARAGE.x1, GARAGE.z1, NICHTS),
+  von(UMRISS.x0, BAD.x0, INNEN.z1, NICHTS), von(BAD.x1, GARAGE.x0, INNEN.z1, NICHTS), von(BAD.x0, BAD.x1, BAD.z1, NICHTS), von(GARAGE.x1, UMRISS.x1, INNEN.z1, NICHTS), von(GARAGE.x0, GARAGE.x1, GARAGE.z1, NICHTS),
   // Über die Ecken hinweg: Endeten beide Wände genau dort, schöbe jede die Hand in die andere.
-  von(UMRISS.x0, GARAGENTOR.von, INNEN.z1, GARAGE.z0), von(GARAGENTOR.bis, UMRISS.x1, INNEN.z1, GARAGE.z0),
+  von(UMRISS.x0, BADTUER.von, INNEN.z1, BAD.z0), von(BADTUER.bis, GARAGENTOR.von, INNEN.z1, GARAGE.z0), von(GARAGENTOR.bis, UMRISS.x1, INNEN.z1, GARAGE.z0),
   ...GARTENTUEREN.flatMap((t) => {
     const aussen = t.bei + t.seite * AUSSENWAND, a = Math.min(t.bei, aussen), b = Math.max(t.bei, aussen), [l0, l1] = t.achse === 'x' ? [UMRISS.z0, UMRISS.z1] : [UMRISS.x0, UMRISS.x1];
     return [[l0, t.von], [t.bis, l1]].map(([u, v]) => (t.achse === 'x' ? von(a, b, u!, v!) : von(u!, v!, a, b)));
@@ -128,12 +142,12 @@ export const torBei = ({ x, z }: Punkt): number | null => GARTENTORE.find((t) =>
 /**
  * Über die Hecke springt man, auf den Kasten zieht man sich hinauf, am Zaun kommt niemand vorbei. Der Stein ragt trocken aus dem Bach. An der
  * hohen Hecke, der Mauer mit Efeu und dem Holzstoß klettert man langsam hinauf (KLETTERN). Vom Baum zählt nur der Stamm: Man läuft unter der Krone
- * hindurch, und wer dicht dahinter steht, ist gedeckt.
+ * hindurch, und wer dicht dahinter steht, ist gedeckt. Die dicke Hecke ist so dicht, dass niemand hinüberkommt, nur hindurch: Unter `heckendach` führt ein Gang.
  */
-export type HindernisArt = 'baum' | 'hecke' | 'kasten' | 'zaun' | 'stein' | 'topf' | 'rankhecke' | 'efeumauer' | 'holzstoss';
+export type HindernisArt = 'baum' | 'hecke' | 'kasten' | 'zaun' | 'stein' | 'topf' | 'rankhecke' | 'efeumauer' | 'holzstoss' | 'dickhecke' | 'heckendach';
 export interface Hindernis extends Flaeche { art: HindernisArt }
 /** Der Zaun ist so hoch, dass man auch von der Hecke daneben nicht hinaufspringt: Sonst balancierte man oben an allem vorbei. */
-const HOEHE: Record<HindernisArt, number> = { baum: 4.6, hecke: 0.9, kasten: 1.3, zaun: 4.2, stein: 0.42, topf: 0.8, rankhecke: 3, efeumauer: 3, holzstoss: 2.3 };
+const HOEHE: Record<HindernisArt, number> = { baum: 4.6, hecke: 0.9, kasten: 1.3, zaun: 4.2, stein: 0.42, topf: 0.8, rankhecke: 3, efeumauer: 3, holzstoss: 2.3, dickhecke: 3.4, heckendach: 3.4 };
 /** Die Krone über dem Stamm. Daran stößt niemand, aber wer sie zeichnet und wer die Kamera führt, muss dasselbe meinen. */
 export const KRONE = { radius: 2.9, unten: HOEHE.baum - 0.3, oben: HOEHE.baum + 3.9 } as const;
 export const GRIFFIG: ReadonlySet<HindernisArt> = new Set(['rankhecke', 'efeumauer', 'holzstoss']);
@@ -141,6 +155,26 @@ export const GRIFFIG: ReadonlySet<HindernisArt> = new Set(['rankhecke', 'efeumau
 /** Wasser, quer durch einen Streifen Garten: Darin watet man langsam. */
 export const BAECHE: readonly Rechteck[] = [von(GRUND.x0, UMRISS.x0, 33.6, 37.6), von(36.6, 40.6, GRUND.z0, UMRISS.z0), von(UMRISS.x1, GRUND.x1, 14, 18)];
 export const imWasser = (x: number, z: number): boolean => BAECHE.some((b) => Math.abs(x - b.x) < b.b / 2 && Math.abs(z - b.z) < b.t / 2);
+
+/** So breit und so hoch ist der Gang durch eine dicke Hecke: Einer passt aufrecht hindurch, und niemand kommt darin an ihm vorbei, ohne ihn zu streifen. */
+export const HECKENGANG = { breit: 1.7, hoch: 1.75 } as const;
+/**
+ * Die dicken Hecken. Jede versperrt den Streifen zwischen Haus und Zaun, und durch jede führt längs `achse` ein Gang, seine Mitte bei `gang`: Er erspart den Umweg oder
+ * das Klettern, und auf jeder Seite des Hauses gibt es mindestens einen. So lang, dass man darin wirklich verschwindet.
+ */
+export const DICKHECKEN: readonly (Rechteck & { achse: 'x' | 'z'; gang: number })[] = [
+  // Links, unter der Luke, und vor dem Tor.
+  { ...von(GRUND.x0, -4.4, 21.9, 27.6), achse: 'z', gang: -9.6 }, { ...von(-12, -6.6, 41.5, GRUND.z1), achse: 'x', gang: 45.2 },
+  // Oben: links und rechts vom Tor, und an der Ecke zum rechten Garten.
+  { ...von(17, 22.2, GRUND.z0, UMRISS.z0), achse: 'x', gang: -12.1 }, { ...von(31, 35.8, GRUND.z0, UMRISS.z0), achse: 'x', gang: -11.9 }, { ...von(63.6, UMRISS.x1, GRUND.z0, UMRISS.z0), achse: 'x', gang: -11.9 },
+  // Rechts, zwischen Fenster und Bach.
+  { ...von(75.2, GRUND.x1, 19, 24.4), achse: 'z', gang: 80.6 },
+];
+/** Links und rechts vom Gang volles Laub, darüber ein Dach: Niemand springt darin hinauf oder klettert hinüber. */
+const gangstuecke = (h: (typeof DICKHECKEN)[number]): [HindernisArt, Rechteck][] => {
+  const [x0, x1, z0, z1] = [h.x - h.b / 2, h.x + h.b / 2, h.z - h.t / 2, h.z + h.t / 2], a = h.gang - HECKENGANG.breit / 2, b = h.gang + HECKENGANG.breit / 2;
+  return h.achse === 'z' ? [['dickhecke', von(x0, a, z0, z1)], ['heckendach', von(a, b, z0, z1)], ['dickhecke', von(b, x1, z0, z1)]] : [['dickhecke', von(x0, x1, z0, a)], ['heckendach', von(x0, x1, a, b)], ['dickhecke', von(x0, x1, b, z1)]];
+};
 
 /** So dick ist ein Stamm: Dahinter passt eine Figur, die stillsteht, zwei nicht. */
 const STAMM = 1.3;
@@ -154,21 +188,25 @@ const steine = (b: Rechteck): Rechteck[] => {
   }));
 };
 const RUND: ReadonlySet<HindernisArt> = new Set(['stein', 'topf', 'baum']);
+/** Darauf steht niemand, auch nicht mit einem Sprung von nebenan. */
+const SPITZ: ReadonlySet<HindernisArt> = new Set(['zaun', 'baum', 'dickhecke', 'heckendach']);
 export const HINDERNISSE: readonly Hindernis[] = ([
-  // Links vom Haus, zum Tor unten. Es ist der kürzeste Weg, darum geht er hin und her.
-  ['hecke', von(GRUND.x0, UMRISS.x0, 23.8, 24.7)], ['zaun', von(-10.6, UMRISS.x0, 31.9, 32.2)], ['rankhecke', von(GRUND.x0, -10.6, 31.4, 32.6)],
-  ['zaun', von(GRUND.x0, -5, 39, 39.3)], ['holzstoss', von(-5, UMRISS.x0, 38.6, 39.7)], ['efeumauer', von(-8.8, -7.8, 39.3, GRUND.z1)], ['rankhecke', von(-13, -11.8, 39.3, GRUND.z1)],
-  // Oben, von der Klappe nach links zum Tor; und von der anderen Seite, falls jemand außen herum kommt.
-  ['kasten', von(46.2, 47.2, GRUND.z0, UMRISS.z0)], ['rankhecke', von(43, 44.2, GRUND.z0, UMRISS.z0)], ['zaun', von(33.1, 33.4, GRUND.z0, -5)], ['holzstoss', von(32.7, 33.8, -5, UMRISS.z0)], ['efeumauer', von(29.4, 30.4, GRUND.z0, UMRISS.z0)],
-  ['rankhecke', von(8.4, 9.6, GRUND.z0, UMRISS.z0)], ['holzstoss', von(GRUND.x0, UMRISS.x0, 9.4, 10.5)],
-  // Vom Mauerloch sind es nur ein paar Schritte bis zum Tor, darum geht es auch hier hin und her.
-  ['zaun', von(17.8, 18.1, -11.6, UMRISS.z0)], ['rankhecke', von(17.4, 18.6, GRUND.z0, -11.6)], ['zaun', von(21.4, 21.7, GRUND.z0, -3.6)], ['efeumauer', von(21, 22.1, -3.6, UMRISS.z0)],
-  // Oben, von der Klappe nach rechts.
-  ['rankhecke', von(57, 58.2, GRUND.z0, UMRISS.z0)], ['zaun', von(64.2, 64.5, GRUND.z0, -5)], ['kasten', von(63.8, 64.9, -5, UMRISS.z0)], ['zaun', von(67.2, 67.5, -7, UMRISS.z0)], ['rankhecke', von(66.8, 68, GRUND.z0, -7)],
-  // Rechts, vom Fenster hinauf zum Tor. Mauer und Hecke davor treffen auch, wer von oben kommt.
-  ['rankhecke', von(UMRISS.x1, GRUND.x1, 22.8, 24)], ['zaun', von(73.4, GRUND.x1, 10.4, 10.7)], ['holzstoss', von(UMRISS.x1, 73.4, 10, 11.1)], ['efeumauer', von(75.6, 76.6, GRUND.z0, 10.4)], ['rankhecke', von(79.4, 80.6, GRUND.z0, 10.4)],
-  ...[[-6, 27], [-11.6, 20.6], [-8, 6], [3, -8], [14, -5.6], [51.6, -9.6], [54.4, -5], [72, -9], [76.6, 26], [80, 31], [75, 38]].map(([x, z]): [HindernisArt, Rechteck] => ['topf', { x: x!, z: z!, b: 1.4, t: 1.4 }]),
+  ...DICKHECKEN.flatMap(gangstuecke),
+  // Links vom Haus. Wer den Gang nicht nimmt, muss zwischen Baum und Hauswand hindurch und danach durch das ganze Gras.
+  ['dickhecke', von(-4.4, -2.3, 24.4, 27.6)], ['hecke', von(GRUND.x0, UMRISS.x0, 9.4, 10.3)],
+  ['zaun', von(-10.6, UMRISS.x0, 31.9, 32.2)], ['rankhecke', von(GRUND.x0, -10.6, 31.4, 32.6)],
+  // Hinter dem Bach nur ganz rechts weiter, mitten durch einen Busch. Neben der Hecke vor dem Tor kann man auch klettern.
+  ['zaun', von(GRUND.x0, -4.4, 39, 39.3)], ['rankhecke', von(-9.9, -8.7, 39.3, 41.5)],
+  // Oben um das Tor ein Hof aus zwei Zäunen: Hinein geht es nur unten am Haus.
+  ['kasten', von(8.6, 9.6, GRUND.z0, UMRISS.z0)],
+  ['zaun', von(24, 24.3, GRUND.z0, -4.2)], ['efeumauer', von(23.6, 24.7, -4.2, UMRISS.z0)], ['zaun', von(28.2, 28.5, GRUND.z0, -4.2)], ['holzstoss', von(27.8, 28.9, -4.2, UMRISS.z0)],
+  // Rechts ein ebensolcher Hof um das Tor. Von oben kommt man über die Mauer, von unten über den Holzstoß.
+  ['zaun', von(75.6, 75.9, GRUND.z0, 7.2)], ['efeumauer', von(UMRISS.x1, 75.6, -2.1, -1)], ['zaun', von(73.4, GRUND.x1, 10.4, 10.7)], ['holzstoss', von(UMRISS.x1, 73.4, 10, 11.1)],
+  ['dickhecke', von(UMRISS.x1, 75.2, 22.6, 24.4)], ['hecke', von(UMRISS.x1, GRUND.x1, 36.9, 37.8)],
+  ...[[-11.6, 20.6], [-8, 6], [3, -8], [51.6, -9.6], [72, -9]].map(([x, z]): [HindernisArt, Rechteck] => ['topf', { x: x!, z: z!, b: 1.4, t: 1.4 }]),
   // Neben den Wegen, nie darauf: Ein Bogen zum Baum kostet Zeit, dafür schüttelt man dort die Hand ab.
   ...[[-11.8, 15.4], [-3.2, 23.2], [-12.4, 28.6], [-5, 42.4], [2.6, -4.2], [14.6, -10.4], [26.8, -8.4], [49.4, -11], [60.8, -10.8], [72.8, -11.4], [78, 12.8], [73.6, 20.4], [73, 33.6], [76.4, 43]].map(([x, z]): [HindernisArt, Rechteck] => ['baum', { x: x!, z: z!, b: STAMM, t: STAMM }]),
   ...BAECHE.flatMap(steine).map((r): [HindernisArt, Rechteck] => ['stein', r]),
-] as [HindernisArt, Rechteck][]).map(([art, r], i) => ({ ...klotz(`garten-${i}`, HOEHE[art], r), art, ...(RUND.has(art) ? { rund: true } : {}), ...(GRIFFIG.has(art) ? { griffig: 1 } : {}), ...(art === 'zaun' || art === 'baum' ? { spitz: true } : {}) }));
+] as [HindernisArt, Rechteck][]).map(([art, r], i) => ({
+  ...klotz(`garten-${i}`, HOEHE[art], r), art, ...(art === 'heckendach' ? { dicke: HOEHE.heckendach - HECKENGANG.hoch } : {}), ...(RUND.has(art) ? { rund: true } : {}), ...(GRIFFIG.has(art) ? { griffig: 1 } : {}), ...(SPITZ.has(art) ? { spitz: true } : {}),
+}));

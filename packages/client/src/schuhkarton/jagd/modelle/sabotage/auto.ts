@@ -79,6 +79,7 @@ export function baueAuto({ k, fest, boden, oben }: Abteil): Maschine {
   return {
     bones: [karosse, schluessel, ...raeder, hebel],
     saeulen: [[karosse, { x: A.x, z: 6.4, weit: 6.6, oben: 3.4 }], [schluessel, { x: A.x, z: 6.4, weit: 6.8, oben: 3.4 }], ...raeder.map((r): [Bone, { x: number; z: number; weit: number; oben: number }] => [r, { x: A.x, z: 6.4, weit: 6.6, oben: 3.4 }]), [hebel, { x: A.schalter.x, z: 0.4, weit: 0.8, oben: 3 }]],
+    flach: () => [hebel],
     stelle(t, _uhr, kaputt, hoch) {
       const l = autoLage(t);
       // Es dreht sich um seine Mitte, nicht um die Räder; gestaucht wird es längs.

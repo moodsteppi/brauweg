@@ -21,7 +21,7 @@ export interface PflichtAngaben {
 
 /** Dorthin schaut es beim Werkeln: Kasten, Schrank und Regal stehen an der hinteren Wand, Zeile und Kommode rechts; Lampe, Tonnen, Tellerbord und Katze stehen schräg dazu neben einer Tür, der Fernseher vorn, und in der Garage steht es vor dem Raumschiff. */
 const SCHAUT: Record<SpielArt, number> = {
-  kabel: Math.PI, socken: Math.PI, kessel: Math.PI / 2, suppe: Math.PI / 2, fliege: 2.27, rohr: Math.PI / 2, muell: -2.6, katze: 0.65, teller: -2.42, buecher: Math.PI, lampe: Math.PI / 2, schalter: Math.PI, fernseher: 0, motor: -0.464,
+  kabel: Math.PI, socken: Math.PI, kessel: Math.PI / 2, suppe: Math.PI / 2, fliege: 2.27, rohr: Math.PI / 2, muell: -2.6, katze: 0.65, teller: -2.42, buecher: Math.PI, lampe: Math.PI / 2, schalter: Math.PI, fernseher: 0, motor: -0.464, wanne: 0,
 };
 export const station = (spiel: SpielArt): { ort: { x: number; z: number }; winkel: number } => ({ ort: STATIONEN[spiel], winkel: SCHAUT[spiel] });
 
@@ -128,13 +128,20 @@ export function werkle(spiel: SpielArt, t: number, seite: 1 | -1, ort: Vector3, 
       ort.set(-1.5 + 0.75 * (Math.floor(t / 1.4) % 5) + 0.05 * Math.sin(t * 31) * (1 - zieht), 5.4 + 1.1 * zieht, -3.4 + 1.7 * zieht);
       return { griff: v > 0.6 && v < 1.2 ? 1 : 0.3, form: 'greifen' };
     }
+    case 'wanne': {
+      // An jedem Rad eine Hand, und immer nur eine davon dreht.
+      const n = Math.floor(t / 0.9), v = t % 0.9, dran = (n * 5) % 3 === 0 ? -1 : 1, dreht = seite === dran ? stufe(0.15, 0.5, v) - stufe(0.6, 0.85, v) : 0;
+      richtung.set(-0.1 * seite, 0.15, -1).normalize();
+      ort.set(seite * (1.6 + 0.5 * dreht), 5.6 - 0.7 * dreht, -3.5);
+      return { griff: 0.85, form: 'greifen' };
+    }
   }
 }
 
 /** So weit wiegt der Rumpf mit (m): Von hinten verdeckt er die Hände, und an ihm sieht man, dass sie zu tun haben. */
 const WIEGT: Record<SpielArt, { weit: number; tempo: number }> = {
   kabel: { weit: 0.16, tempo: 7 }, kessel: { weit: 0.3, tempo: 1.9 }, suppe: { weit: 0.24, tempo: 5 }, socken: { weit: 0.4, tempo: 2.4 }, fliege: { weit: 0.55, tempo: 1.7 },
-  rohr: { weit: 0.34, tempo: 4.83 }, muell: { weit: 0.45, tempo: 3.4 }, katze: { weit: 0.3, tempo: 3.7 }, teller: { weit: 0.36, tempo: 2.2 }, buecher: { weit: 0.7, tempo: 2.1 }, lampe: { weit: 0.34, tempo: 1.4 }, schalter: { weit: 0.3, tempo: 4.5 }, fernseher: { weit: 0.2, tempo: 2.8 }, motor: { weit: 0.26, tempo: 2.2 },
+  rohr: { weit: 0.34, tempo: 4.83 }, muell: { weit: 0.45, tempo: 3.4 }, katze: { weit: 0.3, tempo: 3.7 }, teller: { weit: 0.36, tempo: 2.2 }, buecher: { weit: 0.7, tempo: 2.1 }, lampe: { weit: 0.34, tempo: 1.4 }, schalter: { weit: 0.3, tempo: 4.5 }, fernseher: { weit: 0.2, tempo: 2.8 }, motor: { weit: 0.26, tempo: 2.2 }, wanne: { weit: 0.3, tempo: 2.6 },
 };
 export const wiegt = (spiel: SpielArt, t: number): number => WIEGT[spiel].weit * Math.sin(t * WIEGT[spiel].tempo);
 
@@ -153,6 +160,8 @@ export function arbeitsblick(spiel: SpielArt, t: number, aus: Vector3): Vector3 
     // Es bleibt doch am Film hängen und schielt nur zum Knopf.
     case 'fernseher': return aus.set(-1.2 + 1.4 * Math.sin(t * 1.1), 5 + 0.6 * Math.sin(t * 1.1), -4);
     case 'motor': return aus.set(1.4 * Math.sin(t * 0.9), 5.2 + 0.3 * Math.sin(t * 2.7), -4);
+    // Von einem Rad zum anderen, und dazwischen auf das Wasser am Boden.
+    case 'wanne': return aus.set(1.6 * Math.sin(t * 1.9), 4.6 + 0.9 * Math.sin(t * 0.8), -4);
   }
   return aus.set(0.5 * Math.sin(t * 1.3), spiel === 'socken' ? 4.4 + 1.2 * Math.sin(t * 2.4) : 5.6, -4.2);
 }

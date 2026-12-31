@@ -16,6 +16,8 @@ import { lose } from './klappern';
 const R = Math.PI / 2;
 /** Bis hierher reicht kein Kopf. Tiefer ist jedes Möbel eine geschlossene Wand. */
 const KOPFFREI = 1.9;
+/** Tischbeine stehen halb neben der Platte und gehen durch sie hindurch: So weit (m) schauen sie oben heraus. Gleich hoch stritten beide um dieselben Bildpunkte. */
+export const BEINUEBERSTAND = 0.02;
 const STAHL: Anstrich = { farbe: '#aebcbf', muster: 'stift', linie: 1.1 };
 
 /** Vor einer Schrankseite stehen: x nach rechts, y nach oben, die Fläche bei z = 0. */
@@ -78,7 +80,7 @@ export const RIESENBAU: Partial<Record<MoebelArt, Bau>> = {
     const { b, t, y: h } = m, { stoff, hell } = bezug(m), knoepfe = b > 5 ? [-0.35, -0.14, 0.14, 0.35] : [-0.25, 0.25];
     k.bei(lage(0, 0, 0, vorn(m)), () => {
       k.quader(b, h - 0.7, t, stoff);
-      k.polster(rundeck(b, t, 0.3), [[1, h - 0.72], [1, h - 0.16], [0.95, h]], hell);
+      k.polster(rundeck(b, t, 0.3), [[1, h - 0.7], [1, h - 0.16], [0.95, h]], hell);
       vor(k, t / 2, 0, () => { if (b > 5) naht(k, [[0, 3.3], [0, h - 0.8]]); for (const x of knoepfe) k.bei(lage(x * b, 4.4, 0.02), () => k.kugel(0.16, 7, { farbe: FARBE.senf, linie: 1 }, 0.1)); });
     });
   },
@@ -209,7 +211,8 @@ export const RIESENBAU: Partial<Record<MoebelArt, Bau>> = {
     k.quader(b, KOPFFREI, t, holz);
     vor(k, t / 2, 0, () => { for (const s of [-1, 0, 1]) front(k, (s * b) / 3, 0.25, b / 3 - 0.24, KOPFFREI - 0.55, { ...holz, farbe: '#dcb27b', linie: 1.2 }, 'knopf'); });
     for (const s of [-1, 1]) k.bei(lage((s * (b - d)) / 2, KOPFFREI, 0), () => k.quader(d, h - KOPFFREI, t, holz));
-    k.bei(lage(0, KOPFFREI, -t / 2 + 0.05), () => k.quader(b - 2 * d, h - KOPFFREI, 0.1, { ...holz, farbe: '#a87b4e' }));
+    // Die Rückwand sitzt zwei Zentimeter weiter innen als die Bretter und endet unter dem obersten: In einer Ebene mit ihnen flimmerte sie.
+    k.bei(lage(0, KOPFFREI, -t / 2 + 0.07), () => k.quader(b - 2 * d + 0.04, h - d - KOPFFREI, 0.1, { ...holz, farbe: '#a87b4e' }));
     for (const y of [4.6, 7, h - d]) k.bei(lage(0, y, 0), () => k.quader(b - 2 * d, d, t, holz));
     const dose = (x: number, y: number, farbe: string, r = 0.72): void => k.bei(lage(x, y, 0.3), () => { k.drehkoerper([[r, 0], [r, 1.4], [r * 1.06, 1.44], [r * 1.06, 1.56], [0, 1.56]], ecken, { ...STAHL, linie: 1.3 }); k.drehkoerper([[r * 1.02, 0.3], [r * 1.02, 1.1]], ecken, { farbe, muster: 'stift', linie: 0 }); });
     dose(-2.6, KOPFFREI, FARBE.terrakotta); dose(-0.9, KOPFFREI, FARBE.senf); dose(0.8, KOPFFREI, '#2f6f9e');
@@ -237,8 +240,9 @@ export const RIESENBAU: Partial<Record<MoebelArt, Bau>> = {
   schuhregal(k, { b, t, y: h }) {
     const holz: Anstrich = { ...HOLZ, farbe: '#d2a469', gross: 3, linie: 1.4 }, d = 0.24, fach = (h - 0.2 - 3 * d) / 2;
     k.quader(b, 0.2, t - 0.1, { ...holz, farbe: '#9b7049' });
-    k.bei(lage(0, 0, -t / 2 + 0.2), () => k.quader(b - 0.1, h - 0.1, 0.4, { ...holz, farbe: '#9b7049' }));
-    for (const x of [-1, 1]) k.bei(lage((x * (b - d)) / 2, 0.2, 0), () => k.quader(d, h - 0.2, t, holz));
+    // Auch hier: die Rückwand etwas weiter innen, und die Seiten gehen bis unter das oberste Brett, nicht hindurch.
+    k.bei(lage(0, 0, -t / 2 + 0.21), () => k.quader(b - 0.1, h - 0.1, 0.38, { ...holz, farbe: '#9b7049' }));
+    for (const x of [-1, 1]) k.bei(lage((x * (b - d)) / 2, 0.2, 0), () => k.quader(d, h - 0.2 - d, t, holz));
     for (const y of [0.2, 0.2 + d + fach, h - d]) k.bei(lage(0, y, 0), () => k.quader(b - (y < h - d ? 2 * d : 0), d, t, holz));
     const toene = ['#c2604f', '#5f97a8', '#dba63c', '#a9557a', '#6f9f63', '#8a5a4a'];
     for (let i = 0; i < 12; i++) if (i !== 2 && i !== 3) k.bei(lage(((i % 6) - 2.5) * (b - 2 * d) / 6, 0.2 + d + Math.floor(i / 6) * (d + fach), t / 2 - 1.42, -R), () => stehschuh(k, toene[(Math.floor((i % 6) / 2) + Math.floor(i / 6) * 3) % 6]!));
@@ -257,11 +261,12 @@ export const RIESENBAU: Partial<Record<MoebelArt, Bau>> = {
   lampenstange(k, { b, y: h }, ecken) { k.drehkoerper([[b / 2, 0], [b / 2, h], [0, h]], Math.min(8, ecken), { farbe: FARBE.senf, muster: 'stift', linie: 1.2 }); },
   /** Vierkant mit Kerben: Daran klettert man, und zwar an der ganzen Seite. */
   saeule(k, { b, t, y: h }) {
-    k.quader(b, h, t, { farbe: '#c68b55', muster: 'tischholz', linie: 1.4 });
+    k.quader(b, h + BEINUEBERSTAND, t, { farbe: '#c68b55', muster: 'tischholz', linie: 1.4 });
     kerben(k, b, t, h, FARBE.holzTief);
   },
   stuhlbein(k, { b, t, y: h }) {
-    k.quader(b, h, t, { farbe: '#7fa7b4', muster: 'stift', linie: 1.3 });
+    // Eine Spur schmaler: Die Lehne ist vorn genau so weit vorn wie die hinteren Beine.
+    k.quader(b - 0.02, h + BEINUEBERSTAND, t - 0.02, { farbe: '#7fa7b4', muster: 'stift', linie: 1.3 });
     kerben(k, b, t, h, '#4f7683');
   },
 };

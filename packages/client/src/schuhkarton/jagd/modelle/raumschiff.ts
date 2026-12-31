@@ -11,6 +11,7 @@ import { RAUMSCHIFF } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { STECKERFARBE } from '../werkfeld/motor';
 import { amBoden, FARBE, FLECK, lage, mische, type Anstrich, type Bastler, type P2 } from '../../modelle/stil-haus';
 import { kasten, kreis, type Haus } from './formen';
+import { leereFassung } from './stadt/fassung';
 
 const R = Math.PI / 2, S = RAUMSCHIFF, papp = (farbe: string, linie = 1.3): Anstrich => ({ farbe, muster: 'stift', linie });
 const HELL = papp('#c9c2d4', 1.4), MITTEL = papp('#9d95b3', 1.2), DUNKEL = papp('#6d6780', 1.2), STAHL = papp('#a9b3bd'), CHROM = papp('#dfe6ea', 1.1);
@@ -121,6 +122,8 @@ function cockpit(k: Bastler): void {
     });
     for (const [x, w] of [[-0.95, 0.24], [1.0, -0.18]] as const) { k.schlauch([[x, 0.66, 0], [x + w * 0.5, 0.9, 0.05], [x + w, 1.1, 0.1]], 0.045, 5, STAHL); k.bei(lage(x + w, 1.14, 0.11), () => k.kugel(0.11, 7, papp('#d9583f', 1.1))); }
   });
+  // Die Fassung, in der der leuchtende Stein saß (Tropfstadt).
+  k.bei(an(5.95, INNEN - 0.05, 2.78, true), () => leereFassung(k));
   for (const [i, w] of [0.35, 2.75, 3.5, 4.35].entries()) k.bei(an(w, INNEN - 0.05, 2.78, true), () => {
     k.blatt([[-0.56, -0.32], [0.56, -0.32], [0.5, 0.34], [-0.5, 0.34]], papp('#5f5873', 1.3));
     if (i % 2) { k.blatt(kasten(0.84, 0.44), { farbe: '#2c3f4c', licht: [0.2, 0.55] }, [], 0.008); k.zug([[-0.36, -0.08], [-0.2, 0.1], [-0.08, -0.12], [0.1, 0.14], [0.22, -0.02], [0.36, 0.04]], '#ff9ed2', 3.4, 0.014); }

@@ -1,5 +1,5 @@
 /**
- * Was nur in den Fluchtfilmen vorkommt: die Maus, die Wildgänse, die Pusteblume, der Kleiderbügel an der Leine, das Papierboot. Wann was wo ist, sagt ablauf.ts.
+ * Was nur in den Fluchtfilmen vorkommt: die Maus, die Wildgänse, die Pusteblume, der Kleiderbügel an der Leine, das Papierboot, das Stück Seife. Wann was wo ist, sagt ablauf.ts.
  * Alles hängt an einem Skelett und kostet drei Zeichenaufrufe, aber nur, solange ein Film läuft; was gerade nicht gebraucht wird, malt die Grafikkarte nicht.
  */
 import type { Bone } from 'three';
@@ -168,6 +168,22 @@ function papierboot(k: Bastler, fein: boolean): void {
   // Bugwelle.
   for (const s of [-1, 1]) k.bei(amBoden(0, 0.03, 0), () => { k.zug([[s * 0.08, -1.5], [s * 0.6, -0.9], [s * 0.95, 0.1], [s * 1.1, 1.3]], '#ffffff', 3); k.zug([[s * 0.5, 0.6], [s * 0.62, 1.7]], '#ffffff', 2); });
 }
+const SEIFE = '#f0b9c0', SEIFENRAND = '#d98f9d';
+/** Ein Stück Seife, vorn ist +z: unten rund, oben eine Mulde mit dem Zeichen der Marke, ringsum Schaum. Oben steht man in 0,34 Höhe. */
+function seife(k: Bastler, fein: boolean): void {
+  const n = fein ? 14 : 10, ring = (b: number, l: number, y: number): P3[] => Array.from({ length: n }, (_, j): P3 => { const w = -(j / n) * RUND, c = Math.cos(w), s = Math.sin(w); return [Math.sign(c) * Math.abs(c) ** 0.62 * b, y, Math.sign(s) * Math.abs(s) ** 0.62 * l]; });
+  k.haut([ring(0, 0, 0.02), ring(0.42, 0.72, 0.02), ring(0.56, 0.9, 0.16), ring(0.5, 0.82, 0.32), ring(0.4, 0.7, 0.35)], papp(SEIFE, 1.5), 0.8);
+  k.haut([ring(0.4, 0.7, 0.35), ring(0.37, 0.66, 0.31), ring(0, 0, 0.31)], papp(SEIFENRAND, 1), 0.5);
+  k.bei(amBoden(0, 0.32, 0), () => { k.bogen(0, 0, 0.24, '#fff6f2', 2.4, 0, RUND, 12); k.zug([[-0.1, 0.1], [0.1, 0.02], [-0.1, -0.04], [0.1, -0.12]], '#fff6f2', 2.2); });
+  for (const [x, y, z, r] of [[-0.55, 0.09, 0.42, 0.1], [-0.58, 0.07, 0.2, 0.14], [0.57, 0.08, 0.3, 0.12], [0.58, 0.06, 0.02, 0.09], [-0.56, 0.06, -0.3, 0.12], [-0.5, 0.08, -0.58, 0.16], [0.55, 0.07, -0.42, 0.15], [0.44, 0.08, -0.74, 0.17], [-0.24, 0.09, -0.94, 0.2], [0.16, 0.1, -0.98, 0.17], [0, 0.2, -1.08, 0.12], [0.34, 0.05, 0.84, 0.09], [-0.3, 0.05, 0.88, 0.1]] as const) k.bei(lage(x, y, z), () => k.kugel(r, fein ? 8 : 6, { farbe: '#fdfdf8', linie: 1, licht: [0.25, 0.3] }));
+  k.bei(amBoden(0, 0.02, 0), () => k.fleck(FLECK.rund, 0.75, 1.15, FARBE.tinte, 0.28, 0.28));
+}
+/** Eine Seifenblase: matt durchsichtig gibt es hier nicht, also hell mit Glanzbogen und Rand. */
+function blase(k: Bastler, n: number): void {
+  k.kugel(0.2, n, { farbe: '#d3ecf3', linie: 1.2, licht: [0.45, 0.5] });
+  k.bei(lage(0.06, 0.08, 0.17), () => k.kugel(0.045, 5, { farbe: FARBE.weiss, linie: 0, licht: [0.6, 0.9] }));
+  k.bei(lage(-0.08, -0.07, 0.15), () => k.kugel(0.028, 5, { farbe: '#f2b9cf', linie: 0, licht: [0.5, 0.7] }));
+}
 /** Ein Schwall Wasser über die Wiese, ein Meter lang und nach +z gestreckt, so weit er schon ist. */
 function schwall(k: Bastler): void {
   const quer = (z: number, b: number, h: number): P3[] => ([[b, 0, z], [b * 0.62, h, z], [0, h * 1.25, z], [-b * 0.62, h, z], [-b, 0, z], [0, -0.02, z]] as P3[]).reverse();
@@ -205,7 +221,7 @@ export function baueRequisiten({ guete }: Bauart): Requisiten {
   for (let i = 0; i < MENGE.samen; i++) eines(`samen${i}`, () => samen(k, fein ? 12 : 8, 1.4));
   eines('pusteblume', () => pusteblume(k, fein));
   eines('buegel', () => buegel(k)); eines('leine', () => leine(k, fein)); eines('gully', () => gully(k, fein)); eines('deckel', () => deckel(k, fein));
-  eines('boot', () => papierboot(k, fein)); eines('schwall', () => schwall(k)); eines('schaufel', () => schaufel(k)); eines('laub', () => laubhaufen(k, z, fein));
+  eines('boot', () => papierboot(k, fein)); eines('seife', () => seife(k, fein)); for (let i = 0; i < MENGE.blase; i++) eines(`blase${i}`, () => blase(k, n)); eines('schwall', () => schwall(k)); eines('schaufel', () => schaufel(k)); eines('laub', () => laubhaufen(k, z, fein));
   for (let i = 0; i < MENGE.huegel; i++) eines(`huegel${i}`, () => huegel(k, z, fein ? 9 : 7));
   // Das hohe Gras: je Fleck ein Gelenk, damit es sich neigen kann.
   const schritt = fein ? 1.15 : 1.5, felder: Halmfeld[] = [];

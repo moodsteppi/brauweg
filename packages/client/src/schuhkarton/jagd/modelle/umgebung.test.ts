@@ -29,7 +29,8 @@ const kamera = (von: Ort, nach: Ort, weite = 62): PerspectiveCamera => { const k
 const schau = (h: Hausmodell, k: PerspectiveCamera, dt = 1 / 60): void => { welt(h).update(k); h.aktualisieren(dt); welt(h).update(k); };
 
 describe('Die Umgebung', () => {
-  it.each([['hoch', 108_000, 62_000], ['niedrig', 52_000, 30_500]] as const)('kostet bei Güte %s im Ganzen weniger als %i Dreiecke, und wer im Garten steht, zeichnet höchstens %i', (guete, ganz, blick) => {
+  // An der Ecke bei 50,-8 sind es bei niedriger Güte rund 1400 mehr als früher: Dort fehlte Wald, der zu sehen ist (gartenblick.test.ts).
+  it.each([['hoch', 108_000, 62_000], ['niedrig', 52_000, 32_000]] as const)('kostet bei Güte %s im Ganzen weniger als %i Dreiecke, und wer im Garten steht, zeichnet höchstens %i', (guete, ganz, blick) => {
     const h = haus(guete), w = welt(h);
     expect(dreiecke(w)).toBeLessThan(ganz);
     for (const [von, nach] of [[[26, 2.4, -6], [26, 1.5, -30]], [[-8, 2.4, 30], [-30, 1.5, 34]], [[78, 2.4, 14], [100, 1.5, 6]], [[50, 2.4, -8], [90, 1.5, -20]]] as [Ort, Ort][]) {

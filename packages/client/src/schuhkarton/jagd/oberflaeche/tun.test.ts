@@ -25,7 +25,7 @@ const blick = (r: Runde, f: Mensch): { sicht: Sicht; ich: MenschSicht } => {
 const tatVon = (r: Runde, f: Mensch) => { const { sicht, ich } = blick(r, f); return wasTutTun(sicht, ich); };
 const sagt = (r: Runde, f: Mensch): TatArt => tatVon(r, f).art;
 
-const STREICHTAT: readonly TatArt[] = ['auto', 'domino', 'laser', 'fernseher', 'motor'];
+const STREICHTAT: readonly TatArt[] = ['auto', 'domino', 'laser', 'fernseher', 'motor', 'hahn', 'heizung'];
 /** Drückt einmal und liest ab, was dabei geschehen ist, in denselben Worten wie der Knopf. */
 function druecke(r: Runde, f: Mensch): TatArt {
   const drin = (): number => r.welt.durchgaenge.filter((d) => d.drin).length, vorher = { gang: f.gang, zustand: f.zustand, unten: untenDrin(f.y), drin: drin(), dach: r.welt.dach };
@@ -96,6 +96,7 @@ describe('Ein Druck tut, was auf dem Knopf steht', () => {
     ['oberlicht', '', (s) => s.vor('oberlicht', 'offen')],
     ['abfluss', '', (s) => s.vor('abfluss', 'offen')],
     ['grabung', '', (s) => s.vor('grabung', 'offen')],
+    ['toilette', '', (s) => s.vor('toilette', 'offen')],
     ...KARTONWEGE.flatMap(({ nr, art }): [TatArt, string, (s: Szene) => void][] => [
       ['nichts', `${art}, Weg ${nr}: Da läuft man hinein, ein Knopf hielte nur auf`, (s) => s.amKartonweg(nr, nr)],
       ['nichts', `Weg ${nr} ist zugeklebt`, (s) => s.amKartonweg(nr, KARTONWEGE.find((d) => d.nr !== nr)!.nr)],
@@ -103,7 +104,7 @@ describe('Ein Druck tut, was auf dem Knopf steht', () => {
     ]),
     ['leiter', 'steht immer offen, gleich welcher Weg gilt', (s) => { s.amKartonweg(KARTONWEGE[0]!.nr, KARTONWEGE[0]!.nr); versetze(s.f, LEITER.a); }],
     ['nichts', 'von außen führt sie nicht hinein', (s) => versetze(s.f, LEITER.b)],
-    ...(['auto', 'domino', 'laser', 'fernseher', 'motor'] as const).flatMap((tat, nr): [TatArt, string, (s: Szene) => void][] => {
+    ...(['auto', 'domino', 'laser', 'fernseher', 'motor', 'hahn', 'heizung'] as const).flatMap((tat, nr): [TatArt, string, (s: Szene) => void][] => {
       const am = (s: Szene): void => { versetze(s.f, STREICHE[nr]!); s.welt.alien.pflicht = null; s.welt.zeit = 2 * PANNE.ruhe; };
       return [
         [tat, 'eine Sabotage', am],
@@ -232,9 +233,9 @@ it('ganze Runden: Beschriftung und Wirkung stimmen immer überein', () => {
         expect(r.handeln(f.sitz, { art: 'zappeln', um: zeit }), wo).toBe(zaehlt);
         expect(f.liegt < liegt, wo).toBe(zaehlt);
       } else if (tat.art === 'ziehen') {
-        // An der Hecke und auf der Leiter reist der Druck mit der Eingabe zum Laufen; „tun“ schickt der Knopf dort nie.
+        // An der Hecke, im Wasser und auf der Leiter reist der Druck mit der Eingabe zum Laufen; „tun“ schickt der Knopf dort nie.
         expect(getan, wo).toBe('nichts');
-        expect(f.klettert ?? f.gang?.zug, wo).toBeTruthy();
+        expect(f.klettert ?? f.schwimmt ?? f.gang?.zug, wo).toBeTruthy();
       } else if (tat.laeuft) expect(['nichts', tat.art], wo).toContain(getan);
       else if (tat.art !== getan) {
         const daneben = RUNDUNG.some((x) => RUNDUNG.some((z) => wasTutTun(sicht, { ...ich, x: ich.x + x, z: ich.z + z }).art === getan));

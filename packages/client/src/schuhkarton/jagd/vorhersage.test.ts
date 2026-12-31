@@ -11,6 +11,8 @@ import { neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import { vorlauf } from '@brauweg/schuhkarton-kern/jagd/handlauf';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import { imRohr, ROHREBENE, ROHRLOECHER, rohrBei, rohrDavor } from '@brauweg/schuhkarton-kern/jagd/rohre';
+import { AUFZUG, imStadt, oertlich, stadtDavor, stadtOrt, TORHOEHE } from '@brauweg/schuhkarton-kern/jagd/stadt';
+import { STADTWEG } from '@brauweg/schuhkarton-kern/jagd/stadtnetz';
 import { TIEFE, TUNNEL, tunnelBei } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { Aktion, Eingabe, Lauffigur, Punkt, Punkt3, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { ALIEN, DT, DURCHGANG, MENSCH, ROHRWERTE, SCHLAG, TUNNELWERTE } from '@brauweg/schuhkarton-kern/jagd/werte';
@@ -118,7 +120,7 @@ describe('eigene Figur bei 120 ms und 5 % Verlust', () => {
   });
 
   // Durch alle Löcher im Boden geht es gleich tief hinunter: Eines steht für alle.
-  it.each(DURCHGAENGE.filter((d, i, alle) => !d.hinaus && d.art !== 'rohrloch' && alle.findIndex((e) => e.art === d.art) === i))('durch: $art', ({ nr, a, b }) => {
+  it.each(DURCHGAENGE.filter((d, i, alle) => !d.hinaus && d.art !== 'rohrloch' && !STADTWEG.has(d.art) && alle.findIndex((e) => e.art === d.art) === i))('durch: $art', ({ nr, a, b }) => {
     const f = pruefe('Durchgang', {
       start: a, sekunden: 7 + DURCHGANG.dauer[DURCHGAENGE[nr]!.art], tun: 0.6, eingabe: () => ({}),
       vorbereiten: (r) => { r.welt.durchgaenge[nr]!.zustand = 'offen'; },
@@ -132,6 +134,18 @@ describe('eigene Figur bei 120 ms und 5 % Verlust', () => {
     // zu spät, holt sie auf, und das sieht man höchstens als ein etwas größeres Losgehen: Je schneller es hindurchgeht, desto mehr
     // ist schon das glatte (`ruck` ohne Verlust).
     expect(f.mehrRuck).toBeLessThan(Math.max(0.05, f.glatt * 0.75));
+  });
+
+  it('läuft in Tropfstadt hinein, rennt und springt dort über das Pflaster und fährt mit dem Aufzug, ohne dass es ruckelt', () => {
+    const hinein = pruefe('Stadtloch', { start: { ...stadtDavor, z: stadtDavor.z - 2 }, sekunden: 4, eingabe: () => ({ z: 1 }) });
+    for (const { verlauf } of hinein.fahrten) { expect(verlauf.some((v) => v.gang)).toBe(true); expect(imStadt(verlauf.at(-1)!.y)).toBe(true); }
+    const markt = pruefe('Marktplatz', { start: stadtOrt(8, 0.3, 1), sekunden: 14, eingabe: flucht });
+    expect(markt.fahrten.every((f) => f.verlauf.every((v) => imStadt(v.y)))).toBe(true);
+    const hoch = pruefe('Aufzug', { start: stadtOrt(AUFZUG.unten.x, AUFZUG.unten.y, AUFZUG.unten.z), sekunden: 6, eingabe: (t) => (t < 2 ? { z: -1 } : {}) });
+    for (const { verlauf } of hoch.fahrten) expect(oertlich(verlauf.at(-1)!).y).toBeCloseTo(TORHOEHE, 2);
+    // Im Loch wechselt die Ebene der Regeln: In deren Maßen ist das ein Satz von 35 m, im Bild geht es glatt hindurch (ebene.ts).
+    for (const f of [markt, hoch]) expect(f.groesster).toBeLessThan(2.8);
+    for (const f of [hinein, markt, hoch]) expect(f.daneben).toBeLessThan(0.04);
   });
 
   it('schlüpft durch Busch und Karton hin und her', () => {
@@ -178,7 +192,7 @@ describe('eigene Figur bei 120 ms und 5 % Verlust', () => {
 
   it('zieht sich an der Hecke im Takt hinauf: Jeder Druck kommt an, genau einmal, und die Figur ist schneller oben', () => {
     // Gedrückt wird nach dem, was das Gerät zeigt; ob es saß, entscheidet der Server. Beide müssen dieselben Züge zählen.
-    const hecke = { x: 45.6, y: 0, z: -6 }, dauer = (alle: number): { f: ReturnType<typeof pruefe>; oben: number[] } => {
+    const hecke = { x: -7.7, y: 0, z: 40.4 }, dauer = (alle: number): { f: ReturnType<typeof pruefe>; oben: number[] } => {
       let zuletzt = -1;
       const f = pruefe(`Klettern ${alle}`, { start: hecke, sekunden: 5, eingabe: (t, _ort, figur) => {
         if (t < zuletzt) zuletzt = -1;

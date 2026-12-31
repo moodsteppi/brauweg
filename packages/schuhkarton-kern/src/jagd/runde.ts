@@ -16,7 +16,7 @@ import type {
   Aktion, Alien, AlienteilFabrik, BotKontext, EreignisInhalt, Kontext, Mensch, Menschenzahl, MenschId, Regelteil, RegelteilFabrik, Sicht, Sitz, SitzVorgabe,
   Welt, Zahlen,
 } from './typen.js';
-import { torBei } from './grund.js';
+import { drinnen, torBei, vorDerWand } from './grund.js';
 import { bisEnde, uhrstand } from './uhr.js';
 import { alsAlien, deckungPruefen, entkommen, imGarten, menschAnSitz, neueWelt } from './welt.js';
 import { DT, EREIGNISSE_MERKEN, GARTENWERTE, aliensFuer, zahlenFuer } from './werte.js';
@@ -36,12 +36,16 @@ import { kasten } from './kasten.js';
 import { knacken } from './knacken.js';
 import { krach } from './krach.js';
 import { pflicht } from './pflicht.js';
+import { rascheln } from './rascheln.js';
 import { schlag } from './schlag.js';
 import { verteileSkins } from './skins.js';
 import { spuren } from './spuren.js';
 import { dach } from './dach.js';
 import { streich } from './streich.js';
+import { stadt } from './stadtleben.js';
 import { siegerVon, wertung } from './wertung.js';
+import { bad } from './bad.js';
+import { badlage, nahWanne } from './wanne.js';
 
 /** Ein Regelteil, der einmal da ist, oder einer, den jedes Alien für sich hat. */
 type Eintrag = { einmal: RegelteilFabrik } | { jeAlien: AlienteilFabrik };
@@ -60,11 +64,11 @@ const BOTS: readonly RegelteilFabrik<BotKontext>[] = [botMensch, botAlien];
  * `erkunden` steht hinter `durchgang`, weil der erst auslost, welche Ausgänge gehen und welches Werkzeug es dafür braucht.
  * `schlag` kommt vor der Hand: Wen die Welle umwirft, den bekommt sie frühestens im nächsten Takt.
  * `flitzer` kommt nach Faust und Hand: Erst dann steht fest, wer noch darin sitzt und wohin er gehört.
- * `krach` hört auf die Füße, vor `horchen`: Wer eben auf die Ente trat, ist für die Welle schon laut.
+ * `krach` und `rascheln` hören auf die Füße, vor `horchen`: Wer eben auf die Ente trat, ist für die Welle schon laut.
  * `horchen` läuft über alle hinweg, wenn feststeht, wer sich bewegt und wer versteckt ist. Die Wertung kommt zuletzt und sieht den fertigen Takt.
  */
 const NACH_BEWEGUNG: readonly Eintrag[] = [
-  ...[dinge, krach, knacken, kasten, durchgang, erkunden].map(einmal), ...[schlag, alienHand, fangen].map(jeAlien), ...[flitzer, karton, spuren, streich, dach].map(einmal), jeAlien(horchen), einmal(wertung),
+  ...[dinge, krach, knacken, kasten, durchgang, erkunden].map(einmal), ...[schlag, alienHand, fangen].map(jeAlien), ...[flitzer, karton, spuren, streich, dach, stadt, bad, rascheln].map(einmal), jeAlien(horchen), einmal(wertung),
 ];
 /**
  * Wer bei einer Aktion zuerst gefragt wird; wer true liefert, bekommt sie. Der große Knopf gilt zuerst dem Kästchen, dann dem Durchgang, dann einem Streich oder dem Dach, zuletzt dem Flitzer.
@@ -231,19 +235,29 @@ export class Runde {
     // Den Puffer auch für Gefangene leeren, sonst liefen nach dem Befreien alte Schritte nach.
     const eingabe = this.puffer.get(f.sitz)!.naechste();
     if (f.ort !== 'haus') return;
-    const { figur, vorfaelle } = menschSchritt(f, eingabe, dt, this.festFuer(this.welt), this.welt.dinge);
+    const { figur, vorfaelle } = menschSchritt(f, eingabe, dt, this.festFuer(this.welt), this.welt.dinge, nahWanne(f) ? badlage(this.welt.wanne, this.welt.zeit, this.welt.menschen) : undefined);
     Object.assign(f, figur);
     for (const v of vorfaelle) {
       const ort = { x: f.x, y: f.y, z: f.z };
       if (v.art === 'sprung') this.melde({ art: 'sprung', mensch: f.id, ...ort });
       else if (v.art === 'landung') this.melde({ art: 'landung', mensch: f.id, hoehe: Math.max(0, v.hoehe), ...aufprallVon(v), ...ort });
       else if (v.art === 'schlupf') this.melde({ art: 'schlupf', mensch: f.id, ding: v.ding, raus: v.raus, ...v.aussen, y: 0 });
+      else if (v.art === 'platsch') this.melde({ art: 'platsch', mensch: f.id, laut: v.laut, hinein: v.hinein, ...ort });
       else if (v.art === 'rumms') this.melde({ art: 'rumms', mensch: f.id, wucht: v.wucht, ...ort });
       else if (v.art === 'gang') { f.tutAn = null; f.knack = null; this.melde({ art: 'durchgang', mensch: f.id, durchgang: v.nr, rueck: v.rueck, ...ort }); }
-      else if (DURCHGAENGE[v.nr]!.hinaus) this.melde({ art: 'ausbruch', mensch: f.id, durchgang: v.nr, ...ort });
     }
+    this.ausbruchPruefen(f, vorfaelle.find((v) => v.art === 'durch')?.nr ?? f.gang?.nr);
     const tor = imGarten(f) && !wirdGefuehrt(f) && f.liegt === 0 ? torBei(f) : null;
     if (tor !== null) entkommen({ melde: (e) => this.melde(e) }, f, tor);
+  }
+
+  /** Die feste Grenze ist die Hauswand: Gemeldet wird, sobald er sie im Ausgang `nr` hinter sich hat, nicht erst, wenn er draußen steht. Noch einmal erst, wenn er wieder drinnen war. */
+  private ausbruchPruefen(f: Mensch, nr: number | undefined): void {
+    if (drinnen(f)) f.draussenSeit = null;
+    else if (f.draussenSeit === null && nr !== undefined && DURCHGAENGE[nr]!.hinaus && vorDerWand(f)) {
+      f.draussenSeit = this.welt.zeit;
+      this.melde({ art: 'ausbruch', mensch: f.id, durchgang: nr, x: f.x, y: f.y, z: f.z });
+    }
   }
 
   private verdeckungPruefen(): void {

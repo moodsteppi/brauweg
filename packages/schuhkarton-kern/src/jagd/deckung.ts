@@ -1,5 +1,5 @@
 /**
- * Halbe Deckung: hinter hohen Möbeln, im Kleiderschrank und im Garten hinter einem Baum.
+ * Halbe Deckung: hinter hohen Möbeln, im Kleiderschrank und im Garten hinter einem Baum oder mitten im Grünen.
  *
  * Kein Versteck wie ein Schuh oder ein Mauseloch (istVerdeckt in arena.ts): Wer hier steht, den sieht das Alien nur nicht, solange die Hand auf der falschen
  * Seite ist. Kommt sie dicht heran (DECKUNG.nah) oder von der offenen Seite, sieht sie ihn wie jeden anderen. Packen, umwerfen und hören kann sie
@@ -9,11 +9,16 @@
  *   dort sieht das Alien von oben über alles hinweg. Über Fernsehbank und Kommode schwebt die Hand; von dort schaut sie auf beiden Seiten hinunter.
  * - Im Kleiderschrank ist es dunkel und hängt voller Mäntel: Dort sieht sie nur, was dicht unter ihr ist, und kommt nur langsam voran (bremst in arena.ts).
  * - Unter dem Raumschiff ist es wie im Schrank, nur ohne Mäntel: Die Hand langt zwischen den Beinen hindurch und sieht dort, was dicht bei ihr ist.
+ * - Im Bad deckt genauso, was niemand wegheben kann: Heizung, Vorhang, Teppichrand und das Grün im großen Topf (imBadversteck in badmoebel.ts).
+ * - In hohem Gras, einem Busch und einem Heckengang (gruen.ts) ist man für die Hand gar nicht da, auch dicht unter ihr nicht. Zupacken kann sie dort trotzdem, auf gut Glück; nur in
+ *   den Heckengang kommt sie nicht hinein (greifbar in alien-hand.ts).
  *
  * Gefragt wird allein nach Orten. Was daraus folgt, steht in sicht.ts; die Bots und das Gerät lesen dieselbe Regel.
  */
 import { HANDHOCH, INNEN, MAUER, MOEBEL, RAUMSCHIFF, SCHRANK, imSchrank, trifft, unterRaumschiff, type MoebelArt } from './arena.js';
+import { imBadversteck } from './badmoebel.js';
 import { HINDERNISSE, drinnen } from './grund.js';
+import { gruenBei } from './gruen.js';
 import type { Punkt, Rechteck } from './typen.js';
 import { DECKUNG, MENSCH } from './werte.js';
 
@@ -43,10 +48,11 @@ export const imGang = (p: Punkt): boolean => GAENGE.some((g) => Math.abs(p.x - g
 const bisRand = (k: Kasten, p: Punkt): number => Math.hypot(Math.max(0, k.x0 - p.x, p.x - k.x1), Math.max(0, k.z0 - p.z, p.z - k.z1));
 const darin = (k: Kasten, p: Punkt): boolean => p.x > k.x0 && p.x < k.x1 && p.z > k.z0 && p.z < k.z1;
 
-/** Verbirgt ein Möbel, der Kleiderschrank oder draußen ein Baum diese Stelle gerade vor der Hand? `y`: so hoch steht die Figur, ohne Angabe auf dem Boden. Mauern prüft freieSicht(). */
+/** Verbirgt ein Möbel, der Kleiderschrank oder draußen ein Baum oder etwas Grünes diese Stelle gerade vor der Hand? `y`: so hoch steht die Figur, ohne Angabe auf dem Boden. Mauern prüft freieSicht(). */
 export function gedeckt(hand: Punkt, p: Punkt & { y?: number }): boolean {
   const y = p.y ?? 0;
+  if (gruenBei(p)) return true;
   if (y < 0 || Math.hypot(p.x - hand.x, p.z - hand.z) <= DECKUNG.nah) return false;
   // Durch die Hauswand deckt nichts: Wer draußen an ihr entlangläuft, stünde sonst hinter dem Regal im Zimmer.
-  return imSchrank(p) || unterRaumschiff(p) || (drinnen(p) ? DECKMOEBEL : STAEMME).some((k) => k.y >= y + MENSCH.hoehe && bisRand(k, p) <= DECKUNG.dicht && !(k.y <= HANDHOCH && darin(k, hand)) && trifft(hand, p, k));
+  return imSchrank(p) || unterRaumschiff(p) || imBadversteck(p) || (drinnen(p) ? DECKMOEBEL : STAEMME).some((k) => k.y >= y + MENSCH.hoehe && bisRand(k, p) <= DECKUNG.dicht && !(k.y <= HANDHOCH && darin(k, hand)) && trifft(hand, p, k));
 }

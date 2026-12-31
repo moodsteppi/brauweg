@@ -1,7 +1,7 @@
 /**
  * Oben im Haus, unten im Tunnel oder in den Rohren: Von einer Ebene sieht man nicht auf die andere. Für die Regeln liegen die Rohre tief unter dem Haus
  * (rohre.ts im Kern), im Bild aber genau da, wo sie wirklich sind, in Mauern und Möbeln, ihr Boden auf Höhe der Dielen. So bleibt man beim Hineinlaufen auf
- * derselben Höhe, und die Kamera springt nicht.
+ * derselben Höhe, und die Kamera springt nicht. Tropfstadt (stadt.ts im Kern) hängt genauso unter dem Loch in der Wannenfront: Der Torplatz liegt auf Höhe der Fliesen, alles andere darunter.
  *
  * Und die Garage liegt tiefer als das Haus. Auch das gibt es nur im Bild: Für die Regeln ist ihr Boden wie überall 0. Was aus dem Kern kommt und eine Höhe hat, geht
  * deshalb hier hindurch, ehe es gezeichnet wird, ehe die Kamera darauf zielt und ehe der Finger darauf trifft; zurück muss nie etwas, denn wohin jemand will, sagt
@@ -9,11 +9,12 @@
  */
 import { AUSSENWAND, GARAGE, GARAGENTIEFE, GARAGENTOR, GARAGENTREPPE, INNEN, treppenhoehe } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { imRohr, ROHREBENE } from '@brauweg/schuhkarton-kern/jagd/rohre';
+import { imStadt, STADTEBENE, TORHOEHE } from '@brauweg/schuhkarton-kern/jagd/stadt';
 import { untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { Punkt, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 
-export type Ebene = 'oben' | 'tunnel' | 'rohr';
-export const ebeneVon = (y: number): Ebene => (imRohr(y) ? 'rohr' : untenDrin(y) ? 'tunnel' : 'oben');
+export type Ebene = 'oben' | 'tunnel' | 'rohr' | 'stadt';
+export const ebeneVon = (y: number): Ebene => (imStadt(y) ? 'stadt' : imRohr(y) ? 'rohr' : untenDrin(y) ? 'tunnel' : 'oben');
 
 const zwischen = (w: number): number => Math.max(0, Math.min(1, w));
 /**
@@ -29,7 +30,7 @@ export function tiefe({ x, z }: Punkt): number {
 export const ABFALL = 46.75;
 export const rohrtiefe = ({ z }: Punkt): number => GARAGENTIEFE * zwischen((z - ABFALL) / (GARAGE.z0 - ABFALL));
 /** So hoch steht im Bild, wer für die Regeln hier steht. */
-export const bildhoehe = (p: Punkt3): number => (imRohr(p.y) ? p.y - ROHREBENE - rohrtiefe(p) : p.y - tiefe(p));
+export const bildhoehe = (p: Punkt3): number => (imStadt(p.y) ? p.y - STADTEBENE - TORHOEHE : imRohr(p.y) ? p.y - ROHREBENE - rohrtiefe(p) : p.y - tiefe(p));
 export const insBild = <P extends Punkt3>(p: P): P => ({ ...p, y: bildhoehe(p) });
 /** So hoch ist im Bild der bloße Boden: überall 0, in der Garage tiefer, auf ihrer Treppe dazwischen. Darauf läuft das Alien. */
 export const bodenhoehe = (p: Punkt): number => treppenhoehe(p) - tiefe(p);

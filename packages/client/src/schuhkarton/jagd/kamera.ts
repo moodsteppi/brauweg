@@ -5,17 +5,21 @@
  * Figur (kameraarm.ts), aber nicht bis in den Nacken: Was dann noch zwischen ihr und der Figur steht, nimmt `freiblick.ts` weg.
  * Kommt das Alien nahe, zieht es den Blick sacht zu sich hin; wer selbst dreht, hat Vorrang, und solange sein Finger liegt, ganz allein.
  * Wer im Schuhkarton auf einer der Sachen steht, dem zeigt sie von selbst die nächste, auf die er springen muss.
+ * Im Gang durch eine dicke Hecke fährt sie bis dicht hinter den Kopf, unter das Laub: So eng ist es dort. In Gras und Busch rückt sie nur ein wenig heran.
  * Alien: folgt der Hand; wie breit ihr Bild ist, hängt am Seitenverhältnis. Herausgezoomt zeigt sie alle vier Zimmer und die Garage.
  * Wackeln: Erschütterungen legen sich über beide.
  * Alle Höhen gelten im Bild (ebene.ts): In der Garage geht die Kamera mit hinunter. Was mit einem Stück Kern verglichen wird, geht dafür an Ort und Stelle zurück.
  */
 import { dingFlaeche, FEST, GRUND, HOCHPLATTEN, imKarton, INNEN, KARTONSACHEN, KARTONWAENDE, klemme, liegtUeber, obersteFlaeche, RAUMSCHIFF, RUTSCHBAHN } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { BAD } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
 import { aufsGelaende, AUSSENWAND, GARAGE, GARAGENTIEFE } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { GRUEN, gruenBei, type Gruen } from '@brauweg/schuhkarton-kern/jagd/gruen';
 import type { DingStand, Durchgang, Flaeche, Punkt, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { ALIEN, FLITZER, MENSCH } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { bodenhoehe, insBild, tiefe } from './ebene';
 import { freierArm } from './kameraarm';
+import { stadtarm, STADTBLICK, STADTGRUND } from './stadtblick';
 import { KARTONSCHNITT } from './modelle/karton';
 
 export interface Kameralage {
@@ -46,7 +50,7 @@ export function stickZuWelt(rechts: number, vor: number, gier: number): Punkt {
 export interface Blickfang extends Punkt { kraft: number }
 
 /** Was die Kamera von der eigenen Figur wissen muss. */
-export interface Figurenlage extends Punkt3 { winkel: number; tempo: number; faehrt?: boolean }
+export interface Figurenlage extends Punkt3 { winkel: number; tempo: number; faehrt?: boolean; /** In Tropfstadt gelten eigene Wände und ein eigener Grund (stadtblick.ts). */ stadt?: boolean }
 
 /** Tiefer steht man im Schuhkarton auf keiner der Sachen. */
 export const SPRUNGHOEHE = 0.7;
@@ -75,7 +79,7 @@ export function rutschgier(f: Punkt3): number {
   for (let weit = 0; i + 1 < RUTSCHBAHN.length && weit < RUTSCHKURVE.voraus; i++) weit += Math.hypot(RUTSCHBAHN[i + 1]!.x - RUTSCHBAHN[i]!.x, RUTSCHBAHN[i + 1]!.z - RUTSCHBAHN[i]!.z);
   return kurz(RUTSCHBAHN[i]!.winkel);
 }
-export const rutschziel = (art: Durchgang['art'] | undefined, rueck = false): Blickziel | null => (art === 'rutsche' && !rueck ? RUTSCHBLICK : null);
+export const rutschziel = (art: Durchgang['art'] | undefined, rueck = false): Blickziel | null => (rueck ? null : art === 'rutsche' ? RUTSCHBLICK : art === 'stadtloch' ? STADTBLICK : null);
 /**
  * Der Blick zum nächsten Sprung. `straff` und `tempo` (Bogenmaß je Sekunde): In gut einer halben Sekunde
  * ist die nächste Sache in der Mitte, auch um die Ecke. `nah`: Liegt das Ziel fast unter einem, bleibt die Richtung, sonst kreiselte das Bild. `steiler`: So viel mehr
@@ -132,6 +136,17 @@ const IRRGANG = { abstand: 5, hochkant: 6.2, neigung: 0.98, wischen: [-0.5, 0.35
  * Luke. `rand`: So weit vor dem Schiff fängt sie damit an.
  */
 const GEDUCKT = { neigung: 0.03, wischen: [-0.3, 0.05], rand: 0.5, rate: 6 } as const;
+/**
+ * Im Heckengang (gruen.ts im Kern) steht sie flach und dicht hinter dem Kopf, sonst steckte sie im Laub: Es ist kaum höher als er. `nah`: so nah darf sie dort, wenn jemand zur
+ * Seite schaut. `offener`: so viel Grad mehr sieht man, damit links, rechts und oben Laub im Bild ist. `rand`: So weit vor dem Eingang fängt sie an, und so weit dahinter
+ * hört sie auf. `laengs`: So straff dreht sich der Blick in den Gang. `sanft`: Wer weniger Bewegung will, dem kommt sie früher und langsamer nach.
+ */
+const HECKENGANG = { abstand: 1.2, neigung: 0.11, wischen: [-0.22, 0.06], auge: 1.22, nah: 0.5, offener: 12, rand: 0.9, rate: 5.5, laengs: 2.4, sanft: { rand: 2.6, rate: 2.2, laengs: 0.8 } } as const;
+const HECKENGAENGE: readonly Gruen[] = GRUEN.filter((g) => g.art === 'heckengang');
+/** In hohem Gras und im Busch: So viel vom Abstand bleibt. */
+const IM_GRUENEN = { abstand: 0.82, rate: 3 } as const;
+/** Der Heckengang, in dem er steckt oder vor dem er gerade steht. */
+export const heckengangBei = (p: Punkt3, rand: number): Gruen | null => (p.y < 0 || p.y > 1 ? null : HECKENGAENGE.find((g) => { const laengs = g.b > g.t; return Math.abs(p.x - g.x) < g.b / 2 + (laengs ? rand : 0) && Math.abs(p.z - g.z) < g.t / 2 + (laengs ? 0 : rand); }) ?? null);
 const OEFFNUNG = 60;
 /** So breit (Grad) soll das Bild mindestens sein, und so weit darf es dafür senkrecht aufgehen. */
 const MINDESTBREITE = 46, OEFFNUNG_HOECHSTENS = 80;
@@ -160,6 +175,9 @@ export class Menschkamera {
   private ruhe = LANGE;
   private gehalten = false;
   private blick: Punkt3 | null = null;
+
+  /** `sanft`: weniger Bewegung. */
+  constructor(private readonly sanft = false) {}
 
   /** Neue Runde, oder die Figur steht plötzlich woanders. */
   neu(gier?: number): void {
@@ -195,6 +213,9 @@ export class Menschkamera {
   private irrt = 0;
   /** Wie weit sie sich schon unter das Raumschiff duckt, 0 bis 1. */
   private duckt = 0;
+  /** Wie weit sie schon im Heckengang steckt, und wie weit in Gras oder Busch, 0 bis 1. */
+  private heckt = 0;
+  private gruent = 0;
   /** Wie schnell sie gerade fährt, geglättet, 0 bis 1. */
   private fahrt = 0;
   /** Die Sache im Schuhkarton, zu der es als Nächstes geht, und in welcher Richtung sie liegt. */
@@ -241,32 +262,38 @@ export class Menschkamera {
     // Unter der Kellerluke bleibt sie über den Dielen, der Boden davor löst sich auf. Im Tunnel gibt es darüber nichts mehr.
     this.tief = this.blick ? naehere(this.tief, unten ? 1 : 0, 9, dt) : unten ? 1 : 0;
     this.irrt = this.blick ? naehere(this.irrt, irrt ? 1 : 0, IRRGANG.rate, dt) : irrt ? 1 : 0;
-    const soll = { x: f.x, y: unten ? f.y + TUNNEL.auge : Math.max(f.y, bodenhoehe(f)) + AUGE, z: f.z }, b = this.blick;
+    const { rand, rate, laengs } = this.sanft ? HECKENGANG.sanft : HECKENGANG, hecke = heckengangBei(f, rand), gruen = hecke === null && gruenBei(f) !== null;
+    this.heckt = this.blick ? naehere(this.heckt, hecke ? 1 : 0, rate, dt) : hecke ? 1 : 0;
+    this.gruent = this.blick ? naehere(this.gruent, gruen ? 1 : 0, IM_GRUENEN.rate, dt) : gruen ? 1 : 0;
+    // Der Blick in den Gang hinein, zu dem Ende, das ohnehin vorn liegt. Wer selbst dreht, hat auch hier Vorrang.
+    if (hecke && f.tempo > 0.5) { const quer = kurz((hecke.b > hecke.t ? Math.PI / 2 : 0) - this.gier); this.gier = kurz(this.gier + (Math.sin(2 * quer) / 2) * laengs * this.heckt * frei * dt); }
+    const soll = { x: f.x, y: unten ? f.y + TUNNEL.auge : (f.stadt ? f.y : Math.max(f.y, bodenhoehe(f))) + AUGE + (HECKENGANG.auge - AUGE) * this.heckt, z: f.z }, b = this.blick;
     if (!b || Math.hypot(soll.x - b.x, soll.y - b.y, soll.z - b.z) > 4) this.blick = soll; else {
       b.x = naehere(b.x, soll.x, 18, dt);
       b.z = naehere(b.z, soll.z, 18, dt);
       // Die Höhe folgt träger: Beim Hüpfen soll die Figur springen und nicht das Zimmer.
       b.y = naehere(b.y, soll.y, 9, dt);
     }
-    const im = f.y + tiefe(f), unterm = im > -1e-6 && im < RAUMSCHIFF.unten && Math.hypot(f.x - RAUMSCHIFF.x, f.z - RAUMSCHIFF.z) < RAUMSCHIFF.radius + GEDUCKT.rand ? 1 : 0;
+    const im = f.y + tiefe(f), unterm = !f.stadt && im > -1e-6 && im < RAUMSCHIFF.unten && Math.hypot(f.x - RAUMSCHIFF.x, f.z - RAUMSCHIFF.z) < RAUMSCHIFF.radius + GEDUCKT.rand ? 1 : 0;
     this.duckt = b ? naehere(this.duckt, unterm, GEDUCKT.rate, dt) : unterm;
     const auge = this.blick!, je = (oben: number, tief: number): number => oben + (tief - oben) * this.tief;
     const eng = (sonst: number, darin: number): number => sonst + (darin - sonst) * this.irrt;
-    const weit = je(eng(ABSTAND + (ABSTAND_HOCHKANT - ABSTAND) * hoch + FAHRT.weiter * this.fahrt, IRRGANG.abstand + (IRRGANG.hochkant - IRRGANG.abstand) * hoch), TUNNEL.abstand + (TUNNEL.hochkant - TUNNEL.abstand) * hoch);
-    const normal = NEIGUNG + (NEIGUNG_HOCHKANT - NEIGUNG) * hoch + this.gewischt, geduckt = GEDUCKT.neigung + klemme(this.gewischt, ...GEDUCKT.wischen);
+    const heran = (sonst: number, darin: number): number => sonst + (darin - sonst) * this.heckt;
+    const weit = je(eng(heran((ABSTAND + (ABSTAND_HOCHKANT - ABSTAND) * hoch) * (1 + (IM_GRUENEN.abstand - 1) * this.gruent) + FAHRT.weiter * this.fahrt, HECKENGANG.abstand), IRRGANG.abstand + (IRRGANG.hochkant - IRRGANG.abstand) * hoch), TUNNEL.abstand + (TUNNEL.hochkant - TUNNEL.abstand) * hoch);
+    const normal = heran(NEIGUNG + (NEIGUNG_HOCHKANT - NEIGUNG) * hoch + this.gewischt, HECKENGANG.neigung + klemme(this.gewischt, ...HECKENGANG.wischen)), geduckt = GEDUCKT.neigung + klemme(this.gewischt, ...GEDUCKT.wischen);
     const sonst = je(eng(normal + (geduckt - normal) * this.duckt, IRRGANG.neigung + klemme(this.gewischt, ...IRRGANG.wischen)), TUNNEL.neigung + klemme(this.gewischt, ...TUNNELWISCHEN)), gier = this.gier + this.zug + this.lehnt;
-    const nah = HERAN.nah + (HERAN.hochkant - HERAN.nah) * hoch, steil = (l: number): number => sonst + HERAN.steiler * (1 - this.duckt) * (1 - klemme((l - nah) / (weit - nah), 0, 1));
-    const bei = (l: number, neigung: number): Punkt3 => { const r = richtungAus(gier, neigung); const x = auge.x - r.x * l, z = auge.z - r.z * l; return { x, y: Math.max(bodenhoehe({ x, z }) + LUFT, auge.y - r.y * l), z }; };
+    const nah = heran(HERAN.nah + (HERAN.hochkant - HERAN.nah) * hoch, HECKENGANG.nah), steil = (l: number): number => sonst + HERAN.steiler * (1 - this.duckt) * (1 - this.heckt) * (1 - klemme((l - nah) / (weit - nah), 0, 1));
+    const bei = (l: number, neigung: number): Punkt3 => { const r = richtungAus(gier, neigung); const x = auge.x - r.x * l, z = auge.z - r.z * l; return { x, y: Math.max((f.stadt ? STADTGRUND : bodenhoehe({ x, z })) + LUFT, auge.y - r.y * l), z }; };
     // Näher heran schaut sie steiler hinab, und dort kann wieder etwas anderes im Weg sein: Also noch einmal, bis es passt.
     let dahin = weit;
     // Was sie aufhält, steht im Kern. Ihr Weg wird dafür um so viel gehoben, wie das Bild dort, wo die Figur ist, darunterliegt.
     const auf = tiefe(auge), gehoben = (p: Punkt3): Punkt3 => ({ x: p.x, y: p.y + auf, z: p.z });
-    for (let mal = 0; mal < 4; mal++) { const s = weit * freierArm(gehoben(auge), gehoben(bei(weit, steil(dahin)))); if (s >= dahin) break; dahin = s; }
+    for (let mal = 0; mal < 4; mal++) { const nach = bei(weit, steil(dahin)), s = weit * (f.stadt ? stadtarm(auge, nach) : freierArm(gehoben(auge), gehoben(nach))); if (s >= dahin) break; dahin = s; }
     // Im Tunnel und im Kleiderschrank schaut sie von oben hinein.
     const soweit = Math.max(nah, dahin + (weit - dahin) * Math.max(this.tief, this.irrt));
     this.arm = this.arm === null || !b ? soweit : naehere(this.arm, soweit, soweit < this.arm ? HERAN.hinein : HERAN.hinaus, dt);
     const neigung = steil(this.arm), ort = bei(this.arm, neigung);
-    const oeffnung = menschOeffnung(seiten);
+    const oeffnung = Math.min(OEFFNUNG_HOECHSTENS + HECKENGANG.offener / 2, menschOeffnung(seiten) + HECKENGANG.offener * this.heckt);
     // Nur der Blick schwenkt, die Kamera bleibt stehen: Was zwischen ihr und der Figur steht, ändert sich dadurch nicht. Der Stick auch nicht.
     const mitte = Math.min(0.5, this.platz - NEBEN_DER_KARTE / seiten);
     this.schwenk = naehere(this.schwenk, Math.atan((1 - 2 * mitte) * Math.tan((oeffnung * GRAD) / 2) * seiten), 7, dt);
@@ -400,7 +427,7 @@ export class Alienkamera {
 function randUm(hand: Punkt): { x0: number; x1: number; z0: number; z1: number } {
   const auf = (weg: number): number => klemme((RANDNAH - weg) / RANDNAH, 0, 1), je = (innen: number, aussen: number, weg: number): number => innen + (aussen - innen) * auf(weg);
   return { x0: je(INNEN.x0, GRUND.x0, hand.x - INNEN.x0), x1: je(INNEN.x1, GRUND.x1, INNEN.x1 - hand.x), z0: je(INNEN.z0, GRUND.z0, hand.z - INNEN.z0),
-    z1: je(INNEN.z1, GARAGE.z1 + AUSSENWAND, Math.hypot(Math.max(0, INNEN.z1 - hand.z), Math.max(0, GARAGE.x0 - hand.x, hand.x - GARAGE.x1))) };
+    z1: je(INNEN.z1, GARAGE.z1 + AUSSENWAND, Math.min(...[GARAGE, BAD].map((r) => Math.hypot(Math.max(0, INNEN.z1 - hand.z), Math.max(0, r.x0 - hand.x, hand.x - r.x1))))) };
 }
 /** Die vier Ecken des Hauses, wie sie aus der Übersicht gerade noch hineinmüssen. Vorn ist es der Kamera näher und deshalb breiter. */
 function oeffnungFuer(d: number, seiten: number, neigung: number): number {

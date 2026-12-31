@@ -162,7 +162,7 @@ export const KARTONWERTE = {
 
 export const DURCHGANG = {
   /** Sekunden von einem Ende zum anderen; beim Brett von oben nach unten oder zurück. Der Sprung von der Kante gehört dazu. */
-  dauer: { brett: 0.6, klappe: 0.8, fenster: 1.3, luke: 1.5, gitter: 1.0, mauerloch: 0.9, oberlicht: 2.1, abfluss: 1.1, grabung: 1.9, rohrloch: 0.5, bodenloch: 1, wandloch: 1.2, seil: 2.1, leiter: KARTONWERTE.leiter, bretterloch: 1.4, rutsche: 3.1, schiffsluke: 1.1 } satisfies Record<DurchgangArt, number>,
+  dauer: { brett: 0.6, klappe: 0.8, fenster: 1.3, luke: 1.5, gitter: 1.0, mauerloch: 0.9, oberlicht: 2.1, abfluss: 1.1, grabung: 1.9, rohrloch: 0.5, bodenloch: 1, wandloch: 1.2, seil: 2.1, leiter: KARTONWERTE.leiter, bretterloch: 1.4, rutsche: 3.1, schiffsluke: 1.1, stadtloch: 0.6, stadtaufzug: 2.8, toilette: 3 } satisfies Record<DurchgangArt, number>,
   /** So hoch (m) springt man von einer Kante ab, bevor es hinuntergeht. */
   absprung: 0.4,
   /** So nah muss man stehen, waagerecht und in der Höhe. */
@@ -173,7 +173,7 @@ export const DURCHGANG = {
    */
   loch: { rand: 0.85, faellt: 0.7, /** Sekunden bis unten, wenn man hineinfällt. */ fall: 0.35, reichweite: 1.25, satz: 0.35, daneben: 1.1 },
   hoehe: 0.4,
-  /** Wie viele der sieben Ausgänge im Haus sich diese Runde öffnen lassen. Die Grabung kommt immer dazu. */
+  /** Wie viele der acht Ausgänge im Haus sich diese Runde öffnen lassen. Die Grabung kommt immer dazu. */
   offenHaus: 3,
   /** So viel mal so viele Schlösser hat die Grabung: Dort unten greift einen niemand, dafür dauert es. */
   grabung: 2,
@@ -227,6 +227,12 @@ export const ROHRWERTE = {
 export const GARTENWERTE = {
   /** Im Bach kommt man nur noch so schnell voran. */
   waten: 0.42,
+  /** Durchs hohe Gras und geduckt durch den Gang in der Hecke. Gerannt wird darin trotzdem: Die Schallwelle hört es. */
+  gras: 0.7, heckengang: 0.7,
+  /** So viele Sekunden zeigt es dem Alien, wo gerade jemand ausbricht. Danach muss es selbst hinsehen. */
+  meldung: 2,
+  /** Wer so lange in derselben Deckung bleibt, raschelt, und dann immer wieder. */
+  raschelt: 6,
   /** Wer beim Abpfiff schon draußen ist, hat noch so viele Sekunden bis zum Tor. Das reicht von jedem Ausgang, auch mit einem Sturz von der Hecke. */
   nachspiel: 24,
 } as const;
@@ -349,6 +355,9 @@ export const SPUR = {
   satt: 80,
   /** So viele Tritte lang ist nach einer Lache jeder satt. */
   tritte: 16,
+  /** So viele sind aus der Pfütze im Bad zu sehen, und so schnell trocknen sie. */
+  nass: 5,
+  trocknet: 14,
 } as const;
 
 /**
@@ -603,6 +612,10 @@ export const STREICH = {
   /** So oft gehen der Fernseher und der Motor je Runde an. Auto und Laser gehen nur einmal; dazwischen liegt jedes Mal PANNE.ruhe. */
   fernseher: 3,
   motor: 2,
+  /** So oft lässt sich der Hahn der Badewanne aufdrehen. */
+  wanne: 2,
+  /** Der Regler der Heizung geht, sooft sie wieder still ist: So lange nach dem ersten Klopfen klopft sie noch zweimal, und so lange hat sie dann genug. */
+  heizung: { klopft: [1.1, 2.3], ruht: 26 },
   /** Die Dominosteine gehen, sooft sie stehen: So lange liegen sie nach dem Krach, und so lange brauchen sie, bis alle wieder aufrecht sind. */
   domino: { liegt: 22, stehtAuf: 2.2 },
   /**
@@ -624,8 +637,36 @@ export const STREICH = {
     { los: 0.7, trifft: 1.0, ende: 2.6 },
     // Zweimal am Seil gezogen, beim dritten Mal springt er an.
     { los: 1.5, trifft: 1.9, ende: 4.4 },
+    // Zweimal herumgedreht, dann schießt das Wasser heraus.
+    { los: 1.2, trifft: 1.6, ende: 4.2 },
+    // Am Regler der Heizung: Erst gluckert es, dann klopft es im Rohr. Das Bild gehört ihm gleich wieder.
+    { los: 0.8, trifft: 3.4, ende: 1.4 },
   ] as readonly { los: number; trifft: number; ende: number }[],
 } as const;
+/** Schwimmen in der Badewanne (schwimmen.ts). Der Takt ist der vom Klettern. */
+export const SCHWIMMEN = {
+  /** Meter je Sekunde, wenn man nur paddelt. */
+  tempo: 1.5,
+  /** So viele Meter bringt ein Zug im Takt und einer daneben, und so schnell gleitet man ihn ab. */
+  zug: { gut: 0.85, sonst: 0.12, tempo: 3 },
+  /** So weit über den Füßen fassen die Hände: auf ein Boot, nicht bis an den Rand. */
+  arme: 1.1,
+  /** So schnell kommt man nach dem Eintauchen hoch, in m/s. */
+  auftrieb: 2,
+  /** Wer so tief fällt, bis unter die Wasseroberfläche gemessen, dessen Bauchklatscher hört man im ganzen Haus. Vom Rand aus ist es weniger. */
+  lautAb: 2.8,
+  /** So lange ist danach Ruhe, ehe das Alien denselben noch einmal hört. */
+  pause: 0.8,
+} as const;
+/** Die Badewanne läuft über (bad.ts, wanne.ts). */
+export const UEBERLAUF = {
+  /** Sekunden, bis alles unter Wasser steht, und bis danach alles wieder trocken ist. */
+  dauer: 22,
+  trocknet: 30,
+  /** Ab diesem Anteil steht das Wasser am Rand und läuft auf den Boden. */
+  rand: 0.2,
+} as const;
+
 /** Das Dach der Garage (dach.ts). */
 export const DACH = {
   /** So lange brauchen die Klappen von zu bis offen, und so lange danach rührt sich der Knopf noch nicht: Sonst zappelten sie bei jedem Tippen hin und her. */
@@ -647,6 +688,8 @@ export const STOERT: Record<SpielArt, Stoerung> = {
   fliege: 'zaeh', muell: 'zaeh',
   // Kalte Füße, und eine Katze am Bein.
   socken: 'langsam', katze: 'langsam',
+  // Mit nassen Fingern rutscht man überall ab.
+  wanne: 'langsam',
   // Noch ein Schlag, und das ganze Regal kommt herunter.
   buecher: 'faustlos',
 };
@@ -654,9 +697,9 @@ export const STOERT: Record<SpielArt, Stoerung> = {
 export const lichtWeite = (pannen: readonly { spiel: SpielArt }[]): number =>
   pannen.reduce<number>((w, { spiel }) => w * (STOERT[spiel] === 'dunkel' ? PANNE.dunkel : spiel === 'suppe' ? PANNE.rauch : 1), ALIEN.licht);
 
-export const SPIELE: readonly SpielArt[] = ['kessel', 'fliege', 'suppe', 'kabel', 'socken', 'rohr', 'muell', 'katze', 'teller', 'buecher', 'lampe', 'schalter', 'fernseher', 'motor'];
+export const SPIELE: readonly SpielArt[] = ['kessel', 'fliege', 'suppe', 'kabel', 'socken', 'rohr', 'muell', 'katze', 'teller', 'buecher', 'lampe', 'schalter', 'fernseher', 'motor', 'wanne'];
 /** Schalter, Fernseher und Motor macht nur ein Mensch an oder aus; alles andere geht auch von allein kaputt. */
-export const VON_ALLEIN: readonly SpielArt[] = SPIELE.filter((s) => s !== 'schalter' && s !== 'fernseher' && s !== 'motor');
+export const VON_ALLEIN: readonly SpielArt[] = SPIELE.filter((s) => s !== 'schalter' && s !== 'fernseher' && s !== 'motor' && s !== 'wanne');
 /**
  * `abstand`: So viele Sekunden liegen mindestens zwischen zwei guten Zügen, damit ein verändertes Gerät nicht in einem Takt
  * fertig ist. Er liegt weit unter dem, was ein Finger schafft, sonst träfe es auch Züge, die eine stockende Leitung bündelt.
@@ -708,6 +751,8 @@ export const SPIEL = {
   schalter: { abstand: 0.12, anzahl: 4 },
   fernseher: { abstand: 0 },
   /** `funkt`: Anteil des Takts, in dem ein Stecker Funken sprüht. Gleich am Anfang funkt mindestens die Hälfte, damit man sieht, worum es geht. */
+  /** Nach `laengstens` Sekunden gilt sie als zu, auch wenn niemand dreht. */
+  wanne: { abstand: 0.18, drehungen: 6, laengstens: 12 },
   motor: { abstand: 0.2, stecker: 5, takt: { von: 1.5, bis: 2.3 }, funkt: 0.55 },
   /** Anteile der langen und der kurzen Bildseite. Je eine Sicherung in jedem Drittel der langen, die mittlere nicht im Licht, das am Anfang in der Mitte steht. `licht`: Halbmesser, Anteil der kurzen Seite. */
   lampe: { abstand: 0.15, licht: 0.2, drittel: [{ von: 0.1, bis: 0.27 }, { von: 0.4, bis: 0.6 }, { von: 0.7, bis: 0.84 }], kurz: { von: 0.15, bis: 0.84 }, mitteFrei: 0.3 },

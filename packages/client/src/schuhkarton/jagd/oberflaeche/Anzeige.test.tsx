@@ -14,7 +14,7 @@ import { setzeGeraet, vergissGeraet } from '../eingabe/geraet';
 import { Probepad } from '../eingabe/padprobe';
 import { horchePads } from '../eingabe/padquelle';
 import { holeSteuerung, vergissSteuerung } from '../eingabe/steuerung';
-import { SPIELBILDER, alleSchluessel, bildsicht, insKarton, istFrei, kaputt, kenntAusgaenge, pflicht, stelle, vor, werkzeug, type Bildname } from '../proben/spielbilder';
+import { SPIELBILDER, alleSchluessel, bildsicht, frischeSicht, insKarton, istFrei, kaputt, kenntAusgaenge, pflicht, stelle, vor, werkzeug, type Bildname } from '../proben/spielbilder';
 import { AUSGANGFARBEN } from '../modelle/formen';
 import { Anzeige } from './Anzeige';
 import { GLASENDE } from '../sabotagefilm';
@@ -105,7 +105,7 @@ describe('Wenig auf dem Schirm', () => {
 describe('Mensch', () => {
   it.each<[Bildname, string[]]>([
     ['mensch', ['Springen']], ['zu', ['Springen']], ['schluesselFehlen', ['Springen']], ['werkzeugFehlt', ['Springen']], ['ansetzen', ['Ansetzen']], ['vernagelt', ['Springen']], ['kasten', ['Knacken']], ['riegel', ['Knacken']], ['brett', ['Runter']], ['unterLoch', ['Hoch']], ['tunnel', ['Springen']], ['garten', ['Springen']],
-    ['klappe', ['Raus!']], ['fenster', ['Raus!']], ['luke', ['Raus!']], ['gitter', ['Raus!']], ['mauerloch', ['Raus!']], ['oberlicht', ['Raus!']], ['abfluss', ['Raus!']], ['grabung', ['Raus!']],
+    ['klappe', ['Raus!']], ['fenster', ['Raus!']], ['luke', ['Raus!']], ['gitter', ['Raus!']], ['mauerloch', ['Raus!']], ['oberlicht', ['Raus!']], ['abfluss', ['Raus!']], ['grabung', ['Raus!']], ['toilette', ['Raus!']],
     ['imKarton', ['Springen']], ['kartonrolle', ['Springen']], ['kartonloch', ['Springen']], ['kartonseil', ['Springen']], ['kartonleiter', ['Leiter']], ['aufLeiter', ['Ziehen']], ['hand', ['Zappeln']], ['klettert', ['Ziehen']], ['unterwegs', []], ['liegt', []], ['geschleudert', ['Aufstehen']], ['frei', ['Fliegen', 'Folgen']],
   ])('%s: %j', (name, soll) => { zeige(name); expect(knoepfe()).toEqual(soll); });
 
@@ -483,10 +483,21 @@ describe('Alien', () => {
     zeige('alien');
     const { alien, zeit } = jetzt!, pfeile = (): number => screen.queryAllByRole('img', { name: 'Hier ist jemand' }).length;
     imBild = false;
-    gehoert = { echos: [{ mensch: 0, x: alien.hand.x + 9, z: alien.hand.z, um: zeit }, { mensch: 0, x: alien.hand.x + 9, z: alien.hand.z + 1, um: zeit }, { mensch: 2, x: alien.hand.x, z: alien.hand.z - 9, um: zeit }], gescheppert: null, ausbruch: null, laerm: [], krach: [] };
+    gehoert = { echos: [{ mensch: 0, x: alien.hand.x + 9, z: alien.hand.z, um: zeit }, { mensch: 0, x: alien.hand.x + 9, z: alien.hand.z + 1, um: zeit }, { mensch: 2, x: alien.hand.x, z: alien.hand.z - 9, um: zeit }], gescheppert: null, laerm: [], krach: [] };
     spaeter(undefined, 100); expect(pfeile()).toBe(2);
     imBild = true; spaeter(undefined, 100); expect(pfeile()).toBe(0);
     imBild = false; spaeter((s) => { s.zeit += ECHO_S; }, 100); expect(pfeile()).toBe(0);
+  });
+  it('wer ausbricht, dessen Gesicht steht da, solange der Server seinen Ort schickt: am Rand mit den Metern, im Bild über ihm; wer nur im Garten ist, bekommt keines', () => {
+    zeige('alien');
+    const { alien, zeit } = jetzt!, bricht = (): HTMLElement[] => screen.queryAllByRole('img', { name: 'Hier bricht jemand aus' });
+    imBild = false;
+    spaeter((s) => { s.menschen = [{ ...frischeSicht('mensch').menschen[0]!, x: 30, y: 0, z: -6 }]; }, 100); expect(bricht()).toHaveLength(0);
+    spaeter((s) => { s.ausbrecher = [{ mensch: 0, x: alien.hand.x + 12, y: 0, z: alien.hand.z, seit: zeit }]; }, 100);
+    expect(bricht().map((e) => e.textContent)).toEqual([expect.stringContaining('12 m')]);
+    imBild = true; spaeter(undefined, 100); expect(bricht()).toHaveLength(1); expect(bricht()[0]!.textContent).not.toContain(' m');
+    spaeter((s) => { s.ausbrecher = []; }, 100); expect(bricht()).toHaveLength(0);
+    imBild = false; spaeter(undefined, 100); expect(bricht()).toHaveLength(0);
   });
 });
 

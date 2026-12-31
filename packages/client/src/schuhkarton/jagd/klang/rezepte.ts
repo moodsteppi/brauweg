@@ -16,6 +16,7 @@ import { ALIEN, DINGWERTE, DURCHGANG, HORCHEN, SCHLAG } from '@brauweg/schuhkart
 import { beben, bogen, midiHz, perk, streue, zisch, type Bahn, type Rezept, type Schicht, type Zufall } from '../../klang/schicht';
 import { blaeser, blech, glas, kalimba, klack, kruemel, plumps, ruckeln, schlaege, schluesselbund, stapf, VORSPANN } from './bausteine';
 import { BILDKLAENGE, BILDNAMEN } from './bildklaenge';
+import { BADKLAENGE, BADNAMEN } from './badklaenge';
 import { FILMKLAENGE, FILMNAMEN } from './filmklaenge';
 import { KRACHKLAENGE, KRACHNAMEN } from './krachklaenge';
 import { SCHRITTE, SCHRITTNAMEN } from './schritte';
@@ -32,10 +33,10 @@ export const KLANGNAMEN = [
   'sprung', 'landung', 'versteck_laub', 'versteck_papier', 'versteck_pappe', 'versteck_stoff', 'versteck_tasse', 'versteck_moebel', 'bekleckst', 'ausbruch', 'entkommen', 'endspurt', 'verlaengerung',
   'sieg_mensch', 'niederlage_mensch', 'sieg_alien', 'niederlage_alien', 'unentschieden',
   'panne_kessel', 'panne_fliege', 'panne_suppe', 'panne_kabel', 'panne_socken',
-  'panne_rohr', 'panne_teller', 'panne_katze', 'panne_muell', 'panne_buecher', 'panne_lampe', 'panne_schalter', 'panne_fernseher', 'panne_motor', 'kessel_pfeift', 'fernseher_laeuft', 'motor_laeuft', 'dach_faehrt', 'behoben', 'flitzer_faehrt',
+  'panne_rohr', 'panne_teller', 'panne_katze', 'panne_muell', 'panne_buecher', 'panne_lampe', 'panne_schalter', 'panne_fernseher', 'panne_motor', 'panne_wanne', 'kessel_pfeift', 'fernseher_laeuft', 'motor_laeuft', 'dach_faehrt', 'behoben', 'flitzer_faehrt',
   'alien_geht', 'alien_kommt', 'alien_da', 'alien_schritt', 'alien_geist', 'alien_schritt_selbst',
   'spiel_gut', 'spiel_fehler', 'spiel_geschafft',
-  ...SCHRITTNAMEN, ...BILDNAMEN, ...KRACHNAMEN, ...FILMNAMEN,
+  ...SCHRITTNAMEN, ...BILDNAMEN, ...KRACHNAMEN, ...FILMNAMEN, ...BADNAMEN,
 ] as const;
 export type Klangname = (typeof KLANGNAMEN)[number];
 
@@ -84,7 +85,7 @@ const FAELLT_ZU = 0.26;
 // ---------------------------------------------------------------- Klänge
 
 export const KLAENGE: Record<Klangname, Klang> = {
-  ...SCHRITTE, ...BILDKLAENGE, ...KRACHKLAENGE, ...FILMKLAENGE,
+  ...SCHRITTE, ...BILDKLAENGE, ...KRACHKLAENGE, ...FILMKLAENGE, ...BADKLAENGE,
   // ------------------------------------------------------------ Durch das Haus
   dielen: {
     stufe: 'mittel', wichtig: 2, pause: 0.6,
@@ -857,6 +858,15 @@ export const KLAENGE: Record<Klangname, Klang> = {
         { quelle: 'triangle', ab: 0.3, dauer: 1.4, laut: 0.35, hoehe: beben([[0, 340], [0.5, 720], [1.4, 560]], 6, 0.03), huelle: bogen(1.4, 0.4, 0.4) },
       ];
     },
+  },
+  panne_wanne: {
+    stufe: 'laut', wichtig: 5, pause: 2, mitte: true, imHaus: true,
+    // Es rauscht, dann schwappt es zweimal über den Rand und klatscht auf die Fliesen.
+    baue: (r) => [
+      { quelle: 'rauschen', ab: 0, dauer: 1.9, laut: 0.7, huelle: bogen(1.9, 0.25, 0.7), filter: { art: 'bandpass', q: 0.5, bahn: [[0, 800], [0.6, 1700], [1.9, 1100]] } },
+      ...[0.45, 1.05].flatMap((ab, i) => [...plumps(streue(r, 105 - i * 12, 0.05), 0.24, 1, ab), zisch('bandpass', 2300, 700, 0.6, 0.36, 0.9, ab)]),
+      ...[0.7, 0.86, 1.32, 1.45, 1.6].map((ab) => perk('sine', streue(r, 480, 0.3), 980, 0.06, 0.5, ab)),
+    ],
   },
   behoben: {
     stufe: 'mittel', wichtig: 4, pause: 0.5, mitte: true, imHaus: true,

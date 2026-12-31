@@ -23,7 +23,7 @@ export function neueWelt(sitze: readonly Sitz[]): Welt {
     menschen: sitze.flatMap((s): Mensch[] => (s.mensch === null ? [] : [{
       ...neueLauffigur(STARTPLAETZE[s.mensch]!),
       id: s.mensch, sitz: s.nr, ort: 'haus', tutAn: null, knack: null, faenge: 0, zappeln: 0,
-      unangreifbarBis: 0, deckungSeit: null, verdeckt: false, sohle: 0, lautBis: 0,
+      unangreifbarBis: 0, deckungSeit: null, verdeckt: false, sohle: 0, nass: 0, lautBis: 0, draussenSeit: null,
     }])),
     aliens, alien: aliens[0]!, pannen: [],
     // Welcher Ausgang diese Runde vernagelt ist, würfelt durchgang.ts, und welcher Weg aus dem Schuhkarton führt, karton.ts.
@@ -39,6 +39,7 @@ export function neueWelt(sitze: readonly Sitz[]): Welt {
     streiche: [],
     // Zu, und das schon lange.
     dach: { auf: false, seit: -(DACH.dauer + DACH.sperre) },
+    wanne: { ueber: 0, auf: false },
     krater: [],
     spuren: Array.from({ length: SPUR.plaetze }, () => null),
     ergebnis: null,
@@ -71,7 +72,7 @@ export function deckungPruefen(welt: Welt, f: Mensch): void {
 export function loesen(f: Mensch): void {
   f.tutAn = null;
   f.knack = null;
-  if (f.hochzug || f.klettert || f.gang) fallenLassen(f);
+  if (f.hochzug || f.klettert || f.gang || f.schwimmt) fallenLassen(f);
   else if (f.zustand === 'knackt' || f.zustand === 'sabotiert' || f.zustand === 'faehrt' || f.schlupf) f.zustand = 'steht';
   f.schlupf = null;
   f.fahrt = null;

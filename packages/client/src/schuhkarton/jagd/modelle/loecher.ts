@@ -34,7 +34,7 @@ const schacht = (k: Bastler, boden: Bone, fest: Bone, deckel: Bone, { x, z }: Pu
     for (const y of [0.62, 0.78]) k.zug([[-WEIT + (WEIT - y) * 0.4, y], [WEIT - (WEIT - y) * 0.4, y]], '#3c4a51', 1.2, 0.012);
   }));
   k.an(fest, () => {
-    for (const [dx, dz, b, t] of [[0, -1, 2 * WEIT + 0.24, 0.12], [0, 1, 2 * WEIT + 0.24, 0.12], [-1, 0, 0.12, 2 * WEIT], [1, 0, 0.12, 2 * WEIT]] as const) k.bei(lage(x + dx * (WEIT + 0.06), 0, z + dz * (WEIT + 0.06)), () => k.quader(b, 0.13, t, BLECH));
+    for (const [dx, dz, b, t] of [[0, -1, 2 * WEIT + 0.24, 0.12], [0, 1, 2 * WEIT + 0.24, 0.12], [-1, 0, 0.12, 2 * WEIT], [1, 0, 0.12, 2 * WEIT]] as const) k.bei(lage(x + dx * (WEIT + 0.06), 0, z + dz * (WEIT + 0.06)), () => k.quader(b, 0.12, t, BLECH));
     for (const a of [-1, 1]) for (const b of [-1, 1]) k.bei(lage(x + a * 1.17, HOCH, z + b * 1.17), () => k.drehkoerper([[0.07, 0], [0.06, 0.035], [0, 0.045]], 6, { ...EISEN, linie: 0.8 }));
   });
   // Das Gitter: ein Rahmen mit schrägen Lamellen.

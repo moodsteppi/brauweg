@@ -5,25 +5,29 @@
  *   k.handeln(sitz, aktion). Merker je Sitz stehen in der Fabrik; wechselt der Sitz mitten in der Runde, fangen sie neu an.
  *
  * Ein Takt: hinsehen (lerne), vor einem Griff ausweichen und vor der Hand verschwinden (flucht), vor einer Schallwelle stillhalten (still),
- *   sonst sich etwas vornehmen (vornehmen) und es Schritt für Schritt tun (laufeWeg, tue). Die Knackspiele stehen in knacker.ts.
+ *   im Garten im Grünen kurz innehalten (lauert), sonst sich etwas vornehmen (vornehmen) und es Schritt für Schritt tun (laufeWeg, tue). Die Knackspiele stehen in knacker.ts.
  * Er weiß nur, was die Menschen herausgefunden haben: Welcher Ausgang geht und wo das Werkzeug liegt, muss auch er erst suchen, zwischen den
  *   Kästchen, die am Weg liegen. Die Stellen, an denen Werkzeug liegen kann, kennt er wie jemand, der das Haus schon öfter gesehen hat.
  *
  * Laufen ohne `folge` gilt bis zur nächsten Aktion, auch der Sprungknopf: Wer noch einmal springen will, lässt ihn
  *   dazwischen los. Zahlen: bots/werte.ts.
  */
-import { ABLAGEN, AUSGAENGE, DOMINO, DURCHGAENGE, ROHRGAENGE, KAESTEN, KASTENMASS, STREICHE, flaecheUnter, freieSicht, imKarton, istFrei, versteckBei } from '../arena.js';
+import { ABLAGEN, AUSGAENGE, LAERMORT, DURCHGAENGE, ROHRGAENGE, KAESTEN, KASTENMASS, STREICHE, flaecheUnter, freieSicht, imKarton, istFrei, versteckBei } from '../arena.js';
 import { wirdGefuehrt } from '../bewegung.js';
 import { gedeckt } from '../deckung.js';
 import { GARTENTORE, drinnen, tormitte } from '../grund.js';
+import { gruenBei, gruenRand } from '../gruen.js';
 import { amWerk, wellenankunft } from '../horchen.js';
 import { ROHRLOECHER, imRohr } from '../rohre.js';
 import { LOECHER, tunnelBei, untenDrin } from '../tunnel.js';
+import { imStadt } from '../stadt.js';
+import { heimweg, STADTWEG } from '../stadtnetz.js';
 import { aliensIn, alleSchluessel, istVersorgt, streicheAus } from '../tun.js';
 import type { BotKontext, DurchgangZustand, Flaeche, Lauffigur, MenschSicht, Punkt, Punkt3, RegelteilFabrik, Sicht } from '../typen.js';
 import { ALIEN, DT, ERKUNDEN, HORCHEN, MENSCH, TRAGEN, WURF } from '../werte.js';
 import { geradeFrei, handlichter, inSpanne, kennung, knotenBei, lagemacher, netz, pflichtVon, sucheWege, weit, wegNach, type Karte, type Knoten, type Lage, type Wegstueck } from './gemeinsam.js';
 import { knackzug, neueKnackhand, type Knackhand } from './knacker.js';
+import { ausDerWanne } from './wasser.js';
 import { BLICK, FLUCHT, MENSCHEN, STILL, VORHABEN, WEGE, type MenschStaerke, type Staerke } from './werte.js';
 
 /** Was er gerade vorhat. `ort` ist die Stelle, an der er es tut; `knoten` der nächste im Wegenetz. */
@@ -73,6 +77,8 @@ interface Merker {
   flucht: { bis: number; ort: Punkt } | null;
   /** Bis dahin wartet er in der Deckung. */
   wartetBis: number;
+  /** Im Garten in diesem Grün: Bis dahin hält er darin inne, solange die Hand nah ist. */
+  lauert: { nr: number; bis: number } | null;
   /** Seit wann er an dieser Stelle gegen etwas anläuft, siehe steckt(). */
   steckt: Punkt & { seit: number; zuletzt: number };
   springt: boolean;
@@ -93,12 +99,12 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
   const st: MenschStaerke = MENSCHEN[staerke];
   const merker = new Map<number, Merker>(), lageFuer = lagemacher();
   const neu = (k: BotKontext): Merker => ({
-    gesehenUm: k.zeit, kennt: new Map(), laune: DURCHGAENGE.map(() => k.zufall() * VORHABEN.laune), suchlaune: ABLAGEN.map(() => k.zufall() * VORHABEN.laune), abgesucht: new Set(), kastenLaune: KAESTEN.map(() => k.zufall() * VORHABEN.laune), streichAb: k.zeit + inSpanne(VORHABEN.streich, k.zufall()) / 2, koederAb: k.zeit + (k.zufall() * VORHABEN.koeder[0]) / 2, vorhaben: null, weg: [], neuUm: 0, gesuchtUm: -Infinity,
-    uebergangSeit: null, hobAb: false, gesperrt: new Map(), gefahr: null, flucht: null, wartetBis: 0, ueberlegtBis: 0,
+    gesehenUm: k.zeit, kennt: new Map(), laune: DURCHGAENGE.map((d) => (STADTWEG.has(d.art) ? 0 : k.zufall() * VORHABEN.laune)), suchlaune: ABLAGEN.map(() => k.zufall() * VORHABEN.laune), abgesucht: new Set(), kastenLaune: KAESTEN.map(() => k.zufall() * VORHABEN.laune), streichAb: k.zeit + inSpanne(VORHABEN.streich, k.zufall()) / 2, koederAb: k.zeit + (k.zufall() * VORHABEN.koeder[0]) / 2, vorhaben: null, weg: [], neuUm: 0, gesuchtUm: -Infinity,
+    uebergangSeit: null, hobAb: false, gesperrt: new Map(), gefahr: null, flucht: null, wartetBis: 0, lauert: null, ueberlegtBis: 0,
     steckt: { x: 0, z: 0, seit: 0, zuletzt: 0 }, springt: false, welle: null, zappelt: null, rappelt: null, versatz: { x: 0, z: 0 }, knack: neueKnackhand(), zugUm: null,
   });
   const laufe = ({ k, sitz, m, f }: Bild, x: number, z: number, springen = false): void => {
-    const haengt = Boolean(f.klettert ?? f.gang?.zug), zieht = haengt && !springen && m.zugUm !== null && k.zeit + DT >= m.zugUm;
+    const haengt = Boolean(f.klettert ?? f.schwimmt ?? f.gang?.zug), zieht = haengt && !springen && m.zugUm !== null && k.zeit + DT >= m.zugUm;
     if (!haengt) m.zugUm = null; else if (zieht || m.zugUm === null) m.zugUm = k.zeit + inSpanne(st.zugtakt, k.zufall());
     k.handeln(sitz, { art: 'laufen', x, z, springen, zieht });
     m.springt = springen;
@@ -147,9 +153,12 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
     }
     if (f.hochzug || (!f.amBoden && !f.klettert) || untenDrin(f.y) || imKarton(f)) return false;
     // Unter dem Tisch zählt nur, ob die Hand genau diesen Tisch will.
+    // Im Grünen sieht es ihn nicht: Da schreckt ihn erst, wenn es zugreift, und im Heckengang nicht einmal das.
+    const gruen = gruenBei(ich)?.art;
+    if (gruen === 'heckengang') { m.gefahr = null; return false; }
     const unter = ich.geheim?.verdeckt ? versteckBei(ich.x, ich.y, ich.z, s.dinge)?.nr ?? null : null;
     const schatten = aliensIn(s).map(({ anlauf, greift, hand }) => {
-      const p = anlauf ?? (greift ? { ...hand, ding: null } : null), nah = anlauf ? ALIEN.griffWeite + FLUCHT.daneben : FLUCHT.heran;
+      const p = anlauf ?? (greift && !gruen ? { ...hand, ding: null } : null), nah = anlauf ? ALIEN.griffWeite + FLUCHT.daneben : FLUCHT.heran;
       return p && (unter === null ? p.ding === null && weit(p, ich) < nah : p.ding === unter) ? p : null;
     }).find((p) => p !== null);
     if (!schatten) { m.gefahr = null; return false; }
@@ -163,13 +172,22 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
     return true;
   }
 
+  /** Mitten im Grünen, und die Hand sucht in der Nähe: kurz innehalten, bis sie anderswo nachsieht. In jeder Deckung nur einmal. */
+  function lauert({ s, ich, m, k }: Bild): boolean {
+    const g = gruenBei(ich);
+    if (!g) { m.lauert = null; return false; }
+    if (gruenRand(g, ich) < FLUCHT.lauertTief || !aliensIn(s).some((a) => !pflichtVon(a) && !a.traegt && weit(a.hand, ich) < FLUCHT.lauert)) return false;
+    if (m.lauert?.nr !== g.nr) m.lauert = { nr: g.nr, bis: k.zeit + inSpanne(FLUCHT.lauertBis, k.zufall()) };
+    return k.zeit < m.lauert!.bis;
+  }
+
   /**
    * Gleich läuft die Schallwelle über ihn hinweg: vom Riegel ablassen, denn dort hörte sie ihn immer, und stehen bleiben. Danach macht er weiter. Im
-   * Versteck findet sie ihn ohnehin nicht, unten und im Garten hilft Stillhalten nichts (in den Rohren schon), und im Schuhkarton sieht es ihn sowieso.
+   * Versteck findet sie ihn ohnehin nicht, unten und offen im Garten hilft Stillhalten nichts (in den Rohren und im Grünen schon), und im Schuhkarton sieht es ihn sowieso.
    */
   function still(b: Bild): boolean {
     const { s, ich, f, m, k } = b, w = aliensIn(s).map((a) => a.horcht).filter((x) => x !== null).sort((x, y) => wellenankunft(x, ich) - wellenankunft(y, ich)).find((x) => k.zeit <= wellenankunft(x, ich) + HORCHEN.nachsicht + STILL.nachher);
-    if (!w || (imRohr(ich.y) ? false : ich.geheim?.verdeckt || !drinnen(ich)) || imKarton(ich) || f.gang || f.hochzug || f.schlupf || !f.amBoden) return false;
+    if (!w || (imRohr(ich.y) ? false : ich.geheim?.verdeckt || (!drinnen(ich) && !gruenBei(ich))) || imKarton(ich) || f.gang || f.hochzug || f.schlupf || !f.amBoden) return false;
     if (m.welle?.seit !== w.seit) m.welle = { seit: w.seit, haelt: k.zufall() < st.haeltStill };
     const da = wellenankunft(w, ich);
     if (!m.welle!.haelt || k.zeit < da - STILL.vorher || k.zeit > da + HORCHEN.nachsicht + STILL.nachher) return false;
@@ -224,7 +242,7 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
     const da = aliensIn(s).some((a) => a.pflicht === null);
     let beste: Vorhaben | null = null, wert = Infinity;
     for (const { nr, bereit } of streicheAus(s)) {
-      const koeder = nr === DOMINO, geht = bereit && k.zeit >= (koeder ? m.koederAb : m.streichAb) && (da || !koeder);
+      const koeder = LAERMORT[nr] !== undefined, geht = bereit && k.zeit >= (koeder ? m.koederAb : m.streichAb) && (da || !koeder);
       const { x, y, z } = STREICHE[nr]!, knoten = geht ? knotenBei(netz(), { x, y, z }, 1) : -1;
       if (knoten < 0 || karte.dauer[knoten]! >= Math.min(wert, koeder ? VORHABEN.koederWeit : VORHABEN.streichWeit)) continue;
       wert = karte.dauer[knoten]!;
@@ -282,7 +300,7 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
   }
 
   function stemmen({ s, ich, k }: Bild, karte: Karte): Vorhaben | null {
-    if (!untenDrin(ich.y) || imRohr(ich.y)) return null;
+    if (!untenDrin(ich.y) || imRohr(ich.y) || imStadt(ich.y)) return null;
     const { netz: hier } = tunnelBei(ich.x, ich.z).tunnel, loecher = [...LOECHER.entries()].filter(([, l]) => l.netz === hier);
     if (loecher.some(([nr]) => s.durchgaenge[nr]!.zustand === 'offen')) return null;
     let beste: Vorhaben | null = null, wert = Infinity;
@@ -398,7 +416,7 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
     const dx = v.ort.x - ich.x, dz = v.ort.z - ich.z, l = Math.hypot(dx, dz);
     if (l > 0.3 && k.zeit - v.seit < 20) { const t = Math.min(1, Math.max(0.25, l / 0.25)); laufe(b, (dx / l) * t, (dz / l) * t, steckt(b)); return true; }
     steh(b);
-    if (v.art === 'streich') { if (v.nr === DOMINO) m.koederAb = k.zeit + inSpanne(VORHABEN.koeder, k.zufall()); else m.streichAb = k.zeit + inSpanne(VORHABEN.streich, k.zufall()); }
+    if (v.art === 'streich') { if (LAERMORT[v.nr] !== undefined) m.koederAb = k.zeit + inSpanne(VORHABEN.koeder, k.zufall()); else m.streichAb = k.zeit + inSpanne(VORHABEN.streich, k.zufall()); }
     return k.handeln(sitz, { art: 'tun' }) && v.art !== 'streich';
   }
 
@@ -429,11 +447,17 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
     if (f.liegt > 0) { verwerfe(m); m.flucht = null; m.gefahr = null; m.neuUm = 0; return; }
     // Fahren hat er nie gelernt: Er sitzt nur darin, wenn er eben für jemanden einsprang.
     if (f.fahrt) { steh(b); k.handeln(b.sitz, { art: 'tun' }); return; }
+    // Nach Tropfstadt gerät er nur aus Versehen: auf dem kürzesten Weg wieder hinaus.
+    if (imStadt(ich.y)) { verwerfe(m); m.neuUm = 0; const hin = f.gang ? null : heimweg(f); laufe(b, hin?.x ?? 0, hin?.z ?? 0, steckt(b) || (f.klettert !== null && !m.springt)); return; }
     if (f.gang && !m.weg.length) { steh(b); return; }
     if (m.vorhaben && hatGesehen(b, m.vorhaben) && m.uebergangSeit === null) { verwerfe(m); m.neuUm = 0; }
     // Draußen zählt nur noch das Tor.
     if (imGarten(ich) && m.vorhaben?.art !== 'tor') { verwerfe(m); m.neuUm = 0; }
+    // In der Badewanne gibt es kein Wegenetz: Wer hineinfiel, will erst einmal heraus.
+    const heraus = ausDerWanne(f);
+    if (heraus) { verwerfe(m); m.flucht = null; m.neuUm = 0; if (!still(b)) laufe(b, heraus.x, heraus.z, steckt(b)); return; }
     if (flucht(b) || still(b)) return;
+    if (f.amBoden && !f.gang && lauert(b)) { steh(b); return; }
     const gebunden = m.uebergangSeit !== null || f.hochzug !== null || f.gang !== null || f.schlupf !== null || !f.amBoden, arbeitet = amWerk(ich.zustand);
     // Kommt das Licht, entscheidet er sofort neu, sonst hin und wieder. Auch, wenn ihm eben das Versteck weggenommen wurde.
     // Mitten im Knacken nur dann, oder wenn es sich erledigt hat: Ohne Vorhaben säße er sonst bis zum Schluss an einem Kästchen, das niemand mehr braucht.

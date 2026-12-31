@@ -9,6 +9,9 @@
  *
  * Genauso, nur größer und rot, für alles, was beim Alien kaputt ist: Es muss hinlaufen und dort reparieren.
  *
+ * Steht dort ein Mensch, den man sehen soll, macht das Zeichen Platz (platzmachen.ts): Über seinem Ausgang rückt es zur Seite und zeigt von dort hin, am Rand
+ * rutscht es ein Stück weiter, und wo gar kein Platz ist, wird es klein und blass.
+ *
  * Ist jemand im Garten, zeigen sie auf die Tore. Bewegt werden sie mit jedem Bild an React vorbei, wie der Wegpunkt. Vorgelesen wird nur
  * der Wegpunkt; mehrere Richtungen auf dem Bildschirm sagen ohne Bild nichts.
  */
@@ -20,6 +23,7 @@ import { t } from '../../../i18n';
 import { Fluchtbild, Kartonbild, Pannenbild, Werkzeugbild } from './Bilder';
 import { farbstil } from './farbstil';
 import { KARTONORT, pannenort, richtung, type Ausweg, type Spielquelle } from './lage';
+import { DAHEIM, imWeg, inPunkten, machePlatz, Platzmacher, verschoben, type Kasten, type Versatz } from './platzmachen';
 import { platzAmSchirm, type Platz, type Raender, type Rahmen } from './Wegpunkt';
 
 /** So weit vom Rand (px), so weit von einem anderen Zeichen, und so hoch über dem Boden hängt das Schild (Meter). */
@@ -33,6 +37,13 @@ const SCHILD = { breit: 100, hoch: 66, abstand: 150 } as const;
 const istSchild = (art: Ausweg['art']): art is 'easy' | 'hard' => art === 'easy' || art === 'hard';
 type Stelle = { x: number; y: number };
 
+/** So viel Bild verdeckt ein Zeichen um seine Mitte (px), die Spitze unten mitgezählt: das kleine, das zu etwas Kaputtem, das Schild im Schuhkarton. */
+const KLEIN: Kasten = { x0: -17, x1: 17, y0: -17, y1: 25 }, GROSS: Kasten = { x0: -28, x1: 28, y0: -28, y1: 44 }, BREIT: Kasten = { x0: -64, x1: 64, y0: -28, y1: 62 };
+/** So weit geht es dafür höchstens zur Seite (px). Weiter weg gehörte es zu nichts mehr. */
+const ZUR_SEITE = 150, SCHILD_ZUR_SEITE = 210;
+/** Am Rand bleibt es, wo es ausgewichen ist, solange das nicht weiter ab liegt als so viel (px). Sonst spränge es um jemanden herum, der genau darunter steht. */
+const TREU = 190;
+
 /** `knoepfe`: Dort fangen sie an und reichen bis in die rechte untere Ecke. */
 export const auswegRaender = ({ b, h }: Rahmen, rolle: 'mensch' | 'alien'): Raender =>
   ({ links: RAND, rechts: b - RAND, oben: rolle === 'mensch' ? (h > b ? Math.min(196, h * 0.4) : 122) : h > b ? 112 : 74, unten: h - RAND });
@@ -41,9 +52,9 @@ export const auswegRaender = ({ b, h }: Rahmen, rolle: 'mensch' | 'alien'): Raen
 const SCHRITT = 3;
 /**
  * Schiebt ein Zeichen am Rand entlang zur nächsten Stelle, an der es weder auf den Knöpfen noch auf einem anderen liegt. Was über seinem
- * Ausgang schwebt, bleibt dort, außer die Knöpfe verdecken es: Dann steht es links daneben und zeigt hin.
+ * Ausgang schwebt, bleibt dort, außer die Knöpfe verdecken es: Dann steht es links daneben und zeigt hin. `frei` sagt, wo am Rand niemand steht.
  */
-export function ausweichen(p: Platz, { links, rechts, oben, unten }: Raender, knoepfe: Stelle | null, andere: readonly (Stelle & { weg: number })[], rx = RAND, ry = RAND): Platz {
+export function ausweichen(p: Platz, { links, rechts, oben, unten }: Raender, knoepfe: Stelle | null, andere: readonly (Stelle & { weg: number })[], rx = RAND, ry = RAND, frei: (o: Stelle) => boolean = () => true): Platz {
   const verdeckt = knoepfe !== null && p.x > knoepfe.x - rx && p.y > knoepfe.y - ry;
   if (!p.rand) return verdeckt ? { x: knoepfe.x - rx, y: p.y, rand: true, dreh: 90 } : p;
   // Der freie Rand als ein Weg: rechts von den Knöpfen hinauf, oben hinüber, links hinunter und unten wieder bis an die Knöpfe.
@@ -64,9 +75,21 @@ export function ausweichen(p: Platz, { links, rechts, oben, unten }: Raender, kn
   }
   for (let d = 0; d < vorher; d += SCHRITT) for (const s of d ? [d, -d] : [0]) {
     const o = bei(hier + s);
-    if (o && andere.every((a) => Math.hypot(a.x - o.x, a.y - o.y) >= a.weg)) return { ...p, ...o };
+    if (o && andere.every((a) => Math.hypot(a.x - o.x, a.y - o.y) >= a.weg) && frei(o)) return { ...p, ...o };
   }
   return p;
+}
+
+const um = (o: Stelle, k: Kasten): Kasten => verschoben(k, o.x, o.y);
+/** Wie weit ein Zeichen von `p` weg muss, damit es niemanden verdeckt. `suche` findet am Rand die nächste Stelle, für die `frei` gilt. */
+export function platzVor(p: Platz, form: Kasten, leute: readonly Kasten[], war: Versatz, hoechstens: number, erlaubt: (o: Stelle) => boolean, suche: (frei: (o: Stelle) => boolean) => Platz): Versatz {
+  if (!p.rand) return machePlatz(um(p, form), leute, war, { hoechstens, wege: ['hoch', 'links', 'rechts', 'runter'], erlaubt: (k) => erlaubt({ x: k.x0 - form.x0, y: k.y0 - form.y0 }) });
+  // Ob es hier überhaupt fortmuss und wann es zurückdarf, ist dieselbe Frage wie über dem Ausgang.
+  if (machePlatz(um(p, form), leute, war, { hoechstens: 0, wege: [] }) === DAHEIM) return DAHEIM;
+  const da = { x: p.x + war.dx, y: p.y + war.dy };
+  if ((war.dx || war.dy) && Math.hypot(war.dx, war.dy) < TREU && !imWeg(um(da, form), leute) && erlaubt(da)) return war;
+  const o = suche((e) => !imWeg(um(e, form), leute, 8));
+  return imWeg(um(o, form), leute) ? { ...DAHEIM, blass: true } : { dx: o.x - p.x, dy: o.y - p.y, blass: false };
 }
 
 /** Wohin es von einem selbst aus geht. Das Alien schaut immer nach −z. */
@@ -82,7 +105,9 @@ export function Auswege({ quelle, rolle, auswege, pannen = KEINE, karton = false
   jetzt.current = { auswege, pannen, karton };
   useEffect(() => {
     const el = halter.current!, rahmen: Rahmen = { b: 0, h: 0 };
-    let bild = 0, knoepfe: Stelle | null = null, gemessen = 0;
+    let bild = 0, knoepfe: Stelle | null = null, gemessen = 0, zuletzt = performance.now();
+    /** Je Zeichen, wie weit es gerade zur Seite gerückt ist. */
+    const macher = new WeakMap<Element, Platzmacher>();
     const miss = (um: number): void => {
       // Knöpfe kommen und gehen; jedes Bild nachzumessen, zwänge den Browser jedes Mal zum Umbruch.
       if (um < gemessen + 300) return;
@@ -95,6 +120,8 @@ export function Auswege({ quelle, rolle, auswege, pannen = KEINE, karton = false
       bild = requestAnimationFrame(male);
       if (!quelle.sicht()) return;
       miss(um);
+      const dt = Math.min(0.1, Math.max(0, (um - zuletzt) / 1000)), leute = inPunkten(quelle.leute?.() ?? [], rahmen.b, rahmen.h);
+      zuletzt = um;
       const raender = auswegRaender(rahmen, rolle), w = wegpunkt?.current;
       const belegt = [...(w ? [{ x: w.x, y: w.y, weg: VOM_WEGPUNKT }] : []), ...(gesichter?.current ?? []).map(({ x, y }) => ({ x, y, weg: VOM_GESICHT }))];
       const mehr = PANNE_RAND - RAND, weiter: Raender = { links: raender.links + mehr, rechts: raender.rechts - mehr, oben: raender.oben + (rahmen.h > rahmen.b ? PANNE_OBEN.hoch : PANNE_OBEN.quer), unten: raender.unten - mehr };
@@ -104,12 +131,21 @@ export function Auswege({ quelle, rolle, auswege, pannen = KEINE, karton = false
       zeichen.forEach(({ ort, r, weg, schild }, i) => {
         const kind = el.children[i] as HTMLElement | undefined;
         if (!kind) return;
-        const p = ausweichen(platzAmSchirm(quelle.imBild(ort), gradZu(quelle, ort), rahmen, r, 0), r, knoepfe, belegt, ...(schild ? [SCHILD.breit, SCHILD.hoch] : []));
-        belegt.push({ x: p.x, y: p.y, weg });
-        kind.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)`;
-        kind.style.setProperty('--dreh', `${p.dreh.toFixed(0)}deg`);
+        const [rx, ry] = schild ? [SCHILD.breit, SCHILD.hoch] : [RAND, RAND], dort = platzAmSchirm(quelle.imBild(ort), gradZu(quelle, ort), rahmen, r, 0), p = ausweichen(dort, r, knoepfe, belegt, rx, ry);
+        let m = macher.get(kind);
+        const neu = !m;
+        if (!m) macher.set(kind, (m = new Platzmacher()));
+        const erlaubt = (o: Stelle): boolean => o.x >= r.links - 1 && o.x <= r.rechts + 1 && o.y >= r.oben - 1 && o.y <= r.unten + 1 && !(knoepfe && o.x > knoepfe.x - rx && o.y > knoepfe.y - ry) && belegt.every((a) => Math.hypot(a.x - o.x, a.y - o.y) >= a.weg);
+        m.stelle(platzVor(p, schild ? BREIT : weg === PANNE_ABSTAND ? GROSS : KLEIN, leute, m.versatz, schild ? SCHILD_ZUR_SEITE : ZUR_SEITE, erlaubt, (frei) => ausweichen(dort, r, knoepfe, belegt, rx, ry, frei)), neu ? 0 : dt);
+        const x = p.x + m.x, y = p.y + m.y;
+        belegt.push({ x: p.x + m.versatz.dx, y: p.y + m.versatz.dy, weg });
+        kind.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+        kind.toggleAttribute('data-blass', m.versatz.blass);
+        // Zur Seite gerückt zeigt die Spitze dorthin, wo es eigentlich hinge.
+        const dreh = !p.rand && Math.hypot(m.x, m.y) > 4 ? (Math.atan2(-m.x, m.y - ry) * 180) / Math.PI : p.dreh;
+        kind.style.setProperty('--dreh', `${dreh.toFixed(0)}deg`);
         // Um das breite Schild läuft die Spitze in einem Oval.
-        if (schild) { const w = (p.dreh * Math.PI) / 180; kind.style.setProperty('--quer', Math.sin(w).toFixed(2)); kind.style.setProperty('--hoch', (-Math.cos(w)).toFixed(2)); }
+        if (schild) { const w = (dreh * Math.PI) / 180; kind.style.setProperty('--quer', Math.sin(w).toFixed(2)); kind.style.setProperty('--hoch', (-Math.cos(w)).toFixed(2)); }
       });
     };
     male(performance.now());

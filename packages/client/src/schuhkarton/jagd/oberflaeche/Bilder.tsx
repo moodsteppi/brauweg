@@ -55,6 +55,7 @@ const TAT: Partial<Record<Bildart, ReactNode>> = {
   oberlicht: <><path d="M12 3h30v18H12Z" fill={blattgruen} /><path d="M12 3h30M12 21h30" strokeWidth="5" /><path d="M20 12v33" stroke={FARBE.tinte} strokeWidth="6.5" /><path d="M20 12v33" stroke={senf} strokeWidth="2.6" /><Kerl x={27} y={24} /></>,
   abfluss: <><circle cx="27" cy="25" r="19" fill={STAHL} /><circle cx="27" cy="25" r="13.5" fill={LOCH} /><Kriecher x={20} y={34} /></>,
   grabung: <><path d="M3 4h42v40H3Z" fill={ERDE} /><path d="M11 44q-3-14 4-22t16-3q9 5 8 25Z" fill={blattgruen} /><Kriecher x={22} y={34} /><path d="M8 11h5M36 10h5M26 9h.1" strokeWidth="4" /></>,
+  toilette: <><path d="M31 3h13v22H31Z" fill={creme} /><path d="M5 20h34q0 13-11 16v9H14v-9Q5 32 5 20Z" fill={creme} /><path d="M2 20h39" strokeWidth="6" /><path d="M17 2v11m-6-5 6 6 6-6" stroke={FARBE.tinte} strokeWidth="8" /><path d="M17 2v11m-6-5 6 6 6-6" stroke={blattgruen} strokeWidth="3.5" /></>,
   bretterloch: <><path d="M3 4h42v40H3Z" fill={PAPPE} /><path d="m11 44-2-9 4-8 7-3 5-5 8 4 6 9-1 12Z" fill={LOCH} /><Kriecher x={21} y={35} /><path d="m5 11 37 9" stroke={FARBE.tinte} strokeWidth="12" /><path d="m5 11 37 9" stroke={HOLZ} strokeWidth="6.5" /><path d="M8 11.7h.1M38 19h.1" strokeWidth="4" /></>,
   rutsche: <><path d="M20 2h9v42h-9Z" fill="#7fcab4" /><path d="M41 7q2 7-16 9T9 25q1 7 18 8t17 10" stroke={FARBE.tinte} strokeWidth="11" /><path d="M41 7q2 7-16 9T9 25q1 7 18 8t17 10" stroke={terrakotta} strokeWidth="5.5" /><path d="M20 2h9v9h-9Z" fill="#7fcab4" /><g transform="translate(-13 6)"><path d="M21 23v-6a6 6 0 0 1 12 0v2l9 2v5H25Z" fill={blaugrau} /><circle cx="27" cy="7.5" r="5.5" fill={creme} /></g></>,
   schiffsluke: <><path d="M13 13a11 9 0 0 1 22 0Z" fill={GLAS} /><path d="M3 18q0-6 21-6t21 6q-4 8-21 8T3 18Z" fill="#b9b0cc" /><path d="M16 24h16l-2 4H18Z" fill={LOCH} /><path d="m33 26 8 5" strokeWidth="5" /><path d="M9 16h.1M39 16h.1" stroke={senf} strokeWidth="4.5" /><Kerl x={24} y={27} /><path d="M10 43v-9m-4 4 4-4 4 4" strokeWidth="4" /></>,
@@ -73,12 +74,16 @@ const WERKZEUG: Record<WerkzeugArt, ReactNode> = {
   greifhaken: <><Doppelt d="M24 38V17M24 17C24 8 10 6 8 17M24 17C24 8 38 6 40 17" farbe={STAHL} dick={3.5} /><circle cx="24" cy="40" r="5" fill="none" strokeWidth="4" /></>,
   poempel: <><Doppelt d="M9 41 24 25" farbe={HOLZ} dick={5} /><path d="M17 21q13-15 21-15l6 6q0 9-15 21Z" fill={terrakotta} transform="rotate(0 30 20)" /><path d="m33 5 12 12" strokeWidth="6" /></>,
   schaufel: <><Doppelt d="M27 21 41 7" farbe={HOLZ} dick={5} /><path d="m35 3 10 10" strokeWidth="7" /><path d="m21 17 10 10c-1 9-9 16-25 17 1-16 7-24 15-27Z" fill={STAHL} /><path d="m24 24-9 9" /></>,
+  klobuerste: <><Doppelt d="M22 26 41 7" farbe={STAHL} dick={5} /><path d="m20 17 3 4 5-1-1 5 4 3-5 2 1 5-5-1-2 5-4-3-4 4-1-5-5 1 1-5-5-2 4-4-3-4 5-1v-5l5 2Z" fill={creme} /><path d="M15 28h.1M20 24h.1M20 31h.1" strokeWidth="3.5" /></>,
 };
 
 /** Der Fernseher läuft: Untertasse im Bild, daneben der rote Knopf. */
 const FLIMMERT = <><path d="m15 3 9 8 9-8" /><rect x="3" y="11" width="42" height="29" rx="5" fill={LOCH} /><rect x="8" y="16" width="25" height="19" rx="3" fill={GLAS} /><path d="M13 27c0-4 15-4 15 0Z" fill={blattgruen} /><path d="M39 18v5" stroke={creme} strokeWidth="4" /><circle cx="39" cy="32" r="3.5" fill={terrakotta} /><path d="M12 44h4m16 0h4" strokeWidth="5" /></>;
 /** Der Motor vom Raumschiff: rot, gerippt, mit dem Seil zum Anreißen. */
 const BOLLERT = <><path d="M13 20h22l4 6v14H9V26Z" fill={terrakotta} /><path d="M9 29h30M9 34h30" /><path d="M17 20v-6h14v6Z" fill={STAHL} /><path d="M35 17q10-2 9-12" stroke={FARBE.tinte} strokeWidth="3" /><path d="M40 3h7" strokeWidth="5" /><path d="M3 24l4 2M2 32h5M3 40l4-2" stroke={terrakotta} strokeWidth="4" /></>;
+/** Der Wasserhahn der Badewanne, weit offen; und die Heizung, an der es klopft. */
+const LAEUFT = <><path d="M6 12h20q12 0 12 12v3H28v-3q0-3-3-3H6Z" fill={STAHL} /><path d="M16 12V6M9 5h14" stroke={terrakotta} strokeWidth="5" /><path d="M29 30h8v9h-8Z" fill={GLAS} /><path d="M3 41q5-4 10 0t10 0 10 0 10 0" stroke={blaugrau} strokeWidth="5" /></>;
+const KLOPFT = <><path d="M6 14h7v28H6Zm11 0h7v28h-7Zm11 0h7v28h-7Z" fill={creme} /><path d="M3 20h36M3 36h36" strokeWidth="4" /><path d="M40 28h6" strokeWidth="5" /><path d="M10 9q-3-3 0-6m11 6q-3-3 0-6m11 6q-3-3 0-6" stroke={terrakotta} strokeWidth="3.5" /></>;
 /** Was im Haus kaputtgehen kann. */
 const PANNE: Record<SpielArt, ReactNode> = {
   kessel: <><path d="M9 26a13 11 0 0 1 26 0l3 17H6Z" fill={blaugrau} /><path d="M36 32c4-1 5-6 9-9M14 17c0-12 16-12 16 0" /><path d="M22 14v-3" strokeWidth="5" /><path d="M40 16c-3-4 3-6 0-10" /></>,
@@ -93,7 +98,7 @@ const PANNE: Record<SpielArt, ReactNode> = {
   buecher: <><path d="M4 43h40" strokeWidth="5" /><path d="M6 12h9v31H6Z" fill={terrakotta} /><path d="M15 7h9v36h-9Z" fill={blaugrau} /><path d="M26 14l9-4 11 29-9 4Z" fill={senf} /><path d="M9 19h3m6-5h3" stroke={creme} /></>,
   schalter: <><rect x="9" y="3" width="30" height="42" rx="5" fill={creme} /><rect x="17" y="11" width="14" height="26" rx="7" fill={LOCH} /><circle cx="24" cy="30" r="7" fill={terrakotta} /></>,
   lampe: <><path d="M14 4h20l7 18H7Z" fill={senf} /><path d="M24 22v18M14 44h20" strokeWidth="6" /><path d="M24 29l-6 5m13-20-5-6-4 8 6 4" stroke={FARBE.tinte} /><path d="M40 28l5 4M40 36h6" stroke={terrakotta} strokeWidth="4" /></>,
-  fernseher: FLIMMERT, motor: BOLLERT,
+  fernseher: FLIMMERT, motor: BOLLERT, wanne: LAEUFT,
 };
 /** Der Flitzer von der Seite, die Nase rechts. */
 const Cabrio = (): ReactNode => <><path d="M3 38V25l5-3h7l3 8h10l3-7 11 4q4 2 4 6v5Z" fill={senf} /><path d="m29 24-5-8" strokeWidth="4" /><circle cx="13" cy="38" r="6.5" fill={LOCH} /><circle cx="36" cy="38" r="6.5" fill={LOCH} /><path d="M13 38v.1M36 38v.1" stroke={creme} strokeWidth="5" /></>;
@@ -102,7 +107,7 @@ const STREICH: Partial<Record<Bildart, ReactNode>> = {
   auto: <><path d="M9 22V11M3 6h12v5H3Z" fill={senf} /><path d="M3 34v-9l9-3 5-9h14l7 9 7 2v10Z" fill={terrakotta} /><path d="M19 22l2-5h7l4 5Z" fill={GLAS} /><circle cx="14" cy="36" r="6.5" fill={LOCH} /><circle cx="35" cy="36" r="6.5" fill={LOCH} /></>,
   domino: <><path d="M3 43h42" strokeWidth="5" /><path d="M35 8h9v34h-9Z" fill={creme} /><path d="m21 14 9-3 9 29-9 3Z" fill={creme} transform="rotate(-2 30 28)" /><path d="m5 22 7-6 19 23-7 5Z" fill={creme} /><path d="M39.5 17v.1M39.5 32v.1M28 21v.1M32 33v.1M13 23v.1M22 34v.1" strokeWidth="5" /></>,
   laser: <><path d="M31 15h16" stroke={FARBE.tinte} strokeWidth="10" /><path d="M31 15h16" stroke="#ff5fc8" strokeWidth="5" /><path d="M3 9h22l7 3v7l-7 3H15l-3 5h-3l-4-5H3Z" fill={pflaume} /><path d="M7 21h10l-3 22H4Z" fill={pflaume} /><path d="M17 24c6 0 6 8-1 8" fill="none" /><path d="M12 9V4h8v5" fill={senf} /></>,
-  fernseher: FLIMMERT, motor: BOLLERT,
+  fernseher: FLIMMERT, motor: BOLLERT, hahn: LAEUFT, heizung: KLOPFT,
   einsteigen: <><Kerl x={22} y={12} /><path d="M22 3v9m-4-4 4 4 4-4" stroke={terrakotta} strokeWidth="3.5" /><Cabrio /></>,
   dach: <><path d="M4 44V25h6v19M44 44V25h-6v19" fill={blaugrau} /><path d="M10 25 5 6l6-2 5 19Z" fill={senf} /><path d="m38 25 5-19-6-2-5 19Z" fill={senf} /><path d="m8 10 5-1m-3 8 5-1m25-6-5-1m3 8-5-1" strokeWidth="3.5" /><path d="M24 40V16m-7 7 7-8 7 8" stroke={terrakotta} strokeWidth="5" /></>,
   aussteigen: <><Cabrio /><path d="M22 25C22 9 32 5 41 9m-6-6 6 6-8 4" strokeWidth="4.5" /></>,

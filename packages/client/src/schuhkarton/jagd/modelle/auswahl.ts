@@ -8,10 +8,11 @@ import { baueRequisiten, type Requisiten } from './flucht/requisiten';
 import { baueHaus, type Hausmodell } from './haus';
 import { baueRohre, type Rohrmodell } from './rohrbau';
 import { baueSpuren, type Spurenmodell } from './spuren';
+import { baueStadt, type Stadtmodell } from './stadt';
 import { baueTunnel, type Tunnelmodell } from './tunnelbau';
 import { baueWirkung, type Wirkungsmodell } from './wirkung';
 
-export type { Alien, Dingmodell, Flitzermodell, Hausmodell, Jagdgesten, Menschfigur, Requisiten, Rohrmodell, Spurenmodell, Tunnelmodell, Wirkungsmodell };
+export type { Alien, Dingmodell, Flitzermodell, Hausmodell, Jagdgesten, Menschfigur, Requisiten, Rohrmodell, Spurenmodell, Stadtmodell, Tunnelmodell, Wirkungsmodell };
 
 export const JAGDMODELLE: {
   haus: (a: Bauart) => Hausmodell;
@@ -23,6 +24,7 @@ export const JAGDMODELLE: {
   wirkung: (a: Bauart) => Wirkungsmodell;
   tunnel: (a: Bauart) => Tunnelmodell;
   rohre: (a: Bauart) => Rohrmodell;
+  stadt: (a: Bauart) => Stadtmodell;
   flitzer: (a: Bauart) => Flitzermodell;
   requisiten: (a: Bauart) => Requisiten;
 } = {
@@ -35,6 +37,7 @@ export const JAGDMODELLE: {
   wirkung: baueWirkung,
   tunnel: baueTunnel,
   rohre: baueRohre,
+  stadt: baueStadt,
   flitzer: baueFlitzer,
   requisiten: baueRequisiten,
 };

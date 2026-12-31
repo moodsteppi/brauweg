@@ -71,6 +71,8 @@ const STATION: Readonly<Record<SpielArt, Station>> = {
   // Unten links am Fernseher, von vorn gesehen. Die Mitte liegt so, dass der große Knopf des Spiels genau auf dem vom Gerät sitzt (werkfeld/fernseher.ts).
   // Als Einziger schaut er nach Norden: Die Kamera muss sich ganz umdrehen. Das tut sie, während sie steil von oben schaut und noch weit weg ist, sonst risse sie das Bild herum.
   fernseher: { quer: p(14.313, 4.23, 43.3, 0.0085), hoch: p(15.116, 4.33, 43.3, 0.0078), gier: SUED, neigung: 0.08, platz: 7, bogen: { hin: 2.35, heran: 1.06, dreht: 2, spaet: 1.29, steil: 1.2, buckel: 1.4 } },
+  // Über dem linken Ende der Badewanne, wo der Hahn sitzt, von vorn gesehen. Auch sie schaut nach Norden hinaus und muss sich drehen, solange sie noch hoch ist.
+  wanne: { quer: p(10.6, 6.75, 60.1, 0.0084), hoch: p(10.6, 7.45, 60.1, 0.0077), gier: SUED, neigung: 0.1, platz: 7.4, bogen: { hin: 4.92, heran: 0.96, dreht: 1.54, spaet: 0.92, steil: 1.53, buckel: 1.04 } },
 };
 
 /** Das Feld einer Station, wie es für dieses Bildmaß in der Welt liegt. */

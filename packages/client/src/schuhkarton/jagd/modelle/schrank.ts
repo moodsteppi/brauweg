@@ -94,7 +94,7 @@ function mantel(k: Bastler, farbe: string, lang: number, breit: number): void {
 export function schrankinneres(h: Haus): void {
   const { k, boden, wand, oben } = h.schlafzimmer, mitte = { x: (x0 + x1) / 2, z: (z0 + z1) / 2 }, b = x1 - x0, t = z1 - z0, loch = fachMitte(LOCH.spalte, LOCH.reihe).x, spalt = fachMitte(SPALT.spalte, SPALT.reihe).x;
   k.an(boden, () => {
-    k.bei(amBoden(0, 0.014, 0), () => k.blatt(alsUmriss({ x0: x0 + DICK / 2, x1: x1 - DICK / 2, z0: z0 + DICK / 2, z1: z1 - DICK / 2 }), { farbe: '#c08f68', muster: 'dielen', gross: 1.4, linie: 0 }));
+    k.bei(amBoden(0, 0.018, 0), () => k.blatt(alsUmriss({ x0: x0 + DICK / 2, x1: x1 - DICK / 2, z0: z0 + DICK / 2, z1: z1 - DICK / 2 }), { farbe: '#c08f68', muster: 'dielen', gross: 1.4, linie: 0 }));
     // Licht fällt heraus: So findet man beide Eingänge auch im Dunkeln.
     for (const [x, z, s] of [[spalt, z1, 1], [loch, z0, -1]] as const) {
       k.bei(amBoden(x, 0.03, z + s * 0.2), () => k.fleck(FLECK.schein, FACH * 0.95, 1.5, '#ffd27a', 0.55, 0.75));

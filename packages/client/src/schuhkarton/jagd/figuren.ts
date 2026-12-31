@@ -4,6 +4,8 @@ import { Group, Vector3, type Matrix4 } from 'three';
 import { flaecheUnter } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { ROHREBENE } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import { verteileSkins } from '@brauweg/schuhkarton-kern/jagd/skins';
+import { STADTEBENE, STADTFEST } from '@brauweg/schuhkarton-kern/jagd/stadt';
+import { imSchaum } from '@brauweg/schuhkarton-kern/jagd/wanne';
 import type { Flaeche, MenschId, MenschSicht, MenschZustand, Punkt, Punkt3, Schlupf, Sitz } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { KANTE, SCHLAG } from '@brauweg/schuhkarton-kern/jagd/werte';
 
@@ -13,8 +15,10 @@ import type { Tritt } from '../modelle/mensch/tritte';
 import type { Menschfigur } from './modelle/auswahl';
 import { amLagerfeuer, type Fluchtbild } from './modelle/flucht/ablauf';
 import { GLAESER, GLAS, glaslage, GLASPLATZ, GLASZEITEN } from './modelle/glaslage';
+import { haubenweite, Schaumhauben } from './modelle/schaumhaube';
+import type { Fuesse } from './laub';
 import { hub, schlupfhaltung, weiseVon } from './schlupf';
-import { AUTO, DOMINO, FERNSEHER, LASER, MOTOR, zeiten } from './modelle/sabotage/ablauf';
+import { AUTO, DOMINO, FERNSEHER, HEIZREGLER, LASER, MOTOR, WASSERHAHN, zeiten } from './modelle/sabotage/ablauf';
 import { ortVon, type Ablaufbild } from './spielablauf';
 
 /**
@@ -28,7 +32,7 @@ export interface Haltungslage {
 }
 /** Wer im Flitzer sitzt, und wo dessen Sitz im Bild gerade ist. */
 export interface Autositz { mensch: MenschId; ort: Matrix4 }
-const HANDGRIFF: Readonly<Record<number, MenschZustandsname>> = { [AUTO]: 'kurbelt', [DOMINO]: 'schiebt', [LASER]: 'zieht_ab', [FERNSEHER]: 'drueckt', [MOTOR]: 'reisst' };
+const HANDGRIFF: Readonly<Record<number, MenschZustandsname>> = { [AUTO]: 'kurbelt', [DOMINO]: 'schiebt', [LASER]: 'zieht_ab', [FERNSEHER]: 'drueckt', [MOTOR]: 'reisst', [WASSERHAHN]: 'kurbelt', [HEIZREGLER]: 'kurbelt' };
 
 /** Welche Haltung das Modell zeigt und wie schnell. */
 export function haltungAus(l: Haltungslage): { name: MenschZustandsname; tempo: number } {
@@ -55,6 +59,8 @@ interface Figur {
   skin: number;
   /** Prallt gerade von einer Wand ab: wohin, wie hart, seit wann. */
   prall: { hin: Punkt; wucht: number; seit: number } | null;
+  /** So lange (s) ist er schon aus dem Schaum heraus; Infinity: kein Schaum auf dem Kopf. */
+  schaum: number;
   /** Sekunden seit dem letzten Wölkchen hinter ihr, solange sie rutscht. */
   staubt: number;
   imAuto: boolean;
@@ -70,7 +76,7 @@ const ABPRALL = { weit: 0.75, dauer: 0.42 } as const;
 /** Rutscht sie schneller als so viele Meter je Sekunde, staubt es, alle so viele Sekunden ein Wölkchen. */
 const STAUBT = { ab: 1.1, takt: 0.045 } as const;
 /** Was bei einem Neuanfang vergessen ist. */
-const VERGESSEN = { gehalten: false, geworfen: null, dreh: 0, schlupf: null, prall: null, staubt: 0, imAuto: false, satz: null } as const;
+const VERGESSEN = { gehalten: false, geworfen: null, dreh: 0, schlupf: null, prall: null, staubt: 0, imAuto: false, satz: null, schaum: Infinity } as const;
 const HIER: Punkt = { x: 0, z: 0 };
 /** So hoch (m) ist die Hüfte: Darum dreht sich, wer im Film durch die Luft wirbelt. */
 const HUEFTE = 0.55;
@@ -84,8 +90,9 @@ export class Figuren {
   /** Wo in diesem Bild ein Wölkchen aufsteigt, weil dort jemand über den Boden rutscht, und wie schnell. */
   readonly rutscher: { ort: Punkt3; tempo: number }[] = [];
   /** Wo in diesem Bild Füße sind, im Maß des Kerns: alle, die man sieht, und man selbst. */
-  readonly fuesse: Punkt3[] = [];
+  readonly fuesse: Fuesse[] = [];
   private readonly liste = new Map<MenschId, Figur>();
+  private readonly hauben = new Schaumhauben();
 
   /** Wo der steht, der sich gerade bewegt; `null`: Von ihm hört man nichts. */
   private geht: Punkt3 | null = null;
@@ -100,6 +107,7 @@ export class Figuren {
       this.gruppe.add(gruppe);
       horche((t) => { if (this.geht) beiTritt?.(t, this.geht, gruppe.position.y); });
     }
+    this.gruppe.add(this.hauben.gruppe);
     for (const id of GLAESER) this.liste.set(id, { modell: modelle.get(id)!, da: false, ...VERGESSEN, imGlas: null, skin: id });
   }
 
@@ -140,6 +148,7 @@ export class Figuren {
    */
   stelle(b: Ablaufbild, dt: number, haelt: (id: number) => boolean, eigeneZeigen: boolean, fest: readonly Flaeche[], ebene: Ebene = 'oben', sitz: Autositz | null = null, film: Fluchtfigur | null = null): void {
     this.flecken.length = this.rutscher.length = this.fuesse.length = 0;
+    this.hauben.beginne();
     this.besetze(b.neu.sitze);
     const zeit = b.von.zeit + (b.bis.zeit - b.von.zeit) * b.t, sabotage = new Map(b.bis.streiche.flatMap((s) => (s.mensch === null || zeit < s.seit ? [] : [[s.mensch, { nr: s.nr, t: zeit - s.seit }] as const])));
     const ich = b.neu.ich.mensch;
@@ -177,7 +186,7 @@ export class Figuren {
         continue;
       }
       f.imGlas = null;
-      gruppe.visible = id === ich ? eigeneZeigen || inHand : o === null ? ebene === 'oben' : ebene === 'oben' ? ebeneVon(o.y) !== 'rohr' : ebeneVon(o.y) === ebene;
+      gruppe.visible = id === ich ? eigeneZeigen || inHand : o === null ? ebene === 'oben' : ebene === 'oben' ? ebeneVon(o.y) !== 'rohr' && ebeneVon(o.y) !== 'stadt' : ebeneVon(o.y) === ebene;
       if (!m || !o) { f.modell.aktualisieren(dt); continue; }
 
       if (f.gehalten && !inHand) { gruppe.scale.setScalar(1); gruppe.rotation.set(0, 0, 0); }
@@ -213,15 +222,19 @@ export class Figuren {
       this.geht = (gruppe.visible || id === ich) && !inHand && !imAuto ? { x: o.x, y: o.y, z: o.z } : null;
       f.modell.aktualisieren(dt);
       this.geht = null;
+      f.schaum = l.zustand === 'schwimmt' && imSchaum(o) ? 0 : f.schaum + dt;
+      if (gruppe.visible) this.hauben.setze(gruppe.matrixWorld, f.modell.kopf.ort, f.modell.kopf.breit, f.modell.kopf.hoch, haubenweite(f.schaum));
 
-      if (gruppe.visible && !inHand && !imAuto && l.gang === null) {
-        const p = gruppe.position, wo = ebeneVon(o.y), y = l.amBoden || wo === 'tunnel' ? p.y - hoch : bildhoehe({ x: p.x, y: wo === 'rohr' ? ROHREBENE : flaecheUnter(p.x, p.z, o.y + 0.1, fest)?.y ?? 0, z: p.z });
+      if (gruppe.visible && !inHand && !imAuto && l.gang === null && l.zustand !== 'schwimmt') {
+        const p = gruppe.position, wo = ebeneVon(o.y), y = l.amBoden || wo === 'tunnel' ? p.y - hoch : bildhoehe({ x: p.x, y: wo === 'rohr' ? ROHREBENE : wo === 'stadt' ? flaecheUnter(p.x, p.z, o.y + 0.1, STADTFEST)?.y ?? STADTEBENE : flaecheUnter(p.x, p.z, o.y + 0.1, fest)?.y ?? 0, z: p.z });
         // Je höher der Sprung, desto kleiner der Fleck: Daran sieht man, wie weit es hinabgeht.
         this.flecken.push([p.x, y, p.z, 0.8 * Math.max(0.45, 1 - (p.y - y) * 0.16)]);
       }
-      if ((gruppe.visible || id === ich) && !inHand && !imAuto && l.gang === null) this.fuesse.push({ x: o.x, y: o.y, z: o.z });
+      if ((gruppe.visible || id === ich) && !inHand && !imAuto && l.gang === null) this.fuesse.push({ mensch: id, x: o.x, y: o.y, z: o.z, tempo: l.tempo });
     }
+    this.hauben.fertig();
   }
+  entsorgen(): void { this.hauben.entsorgen(); }
 
   /** Stellt sie genau so hin, ohne dass die Regeln etwas davon wissen. Neigen und Rollen gehen um die Hüfte. */
   private setze(f: Figur, { x, y, z, gier, neigt = 0, haltung, tempo }: NonNullable<Fluchtbild['figur']>, sitz: Matrix4 | null, dt: number): void {

@@ -1,5 +1,6 @@
 /** Läuft dem Pfeil nach, wie es jemand auf dem Handy tut: Er muss überall ankommen, ohne je durch eine Mauer zu zeigen. */
 import { DURCHGAENGE, KAESTEN, KARTON, KARTONWAENDE, KARTONWEGE, MAUER, MAUERN, MAUSELOECHER, TUEREN } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { BADLOECHER } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
 import { GARAGE, GARTENTORE, HINDERNISSE, INNEN, tormitte } from '@brauweg/schuhkarton-kern/jagd/grund';
 import type { Punkt, Rechteck } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { describe, expect, it } from 'vitest';
@@ -11,7 +12,9 @@ const SUEDWAND: Rechteck = { x: (INNEN.x0 + INNEN.x1) / 2, z: (INNEN.z1 + GARAGE
 /** Was im Haus steht und niemand durchlaufen kann. */
 const STEHT: readonly Rechteck[] = [...MAUERN, ...KARTONWAENDE, SUEDWAND], IM_HAUS: Punkt = { x: 8, z: 34 };
 const weit = (a: Punkt, b: Punkt): number => Math.hypot(a.x - b.x, a.z - b.z);
-const drin = (p: Punkt, r: Rechteck): boolean => Math.abs(p.x - r.x) < r.b / 2 && Math.abs(p.z - r.z) < r.t / 2;
+/** Durch die Löcher ins Bad läuft man einfach hindurch. */
+const imLoch = (p: Punkt): boolean => BADLOECHER.some((l) => p.x > l.von && p.x < l.bis);
+const drin = (p: Punkt, r: Rechteck): boolean => !(r === SUEDWAND && imLoch(p)) && Math.abs(p.x - r.x) < r.b / 2 && Math.abs(p.z - r.z) < r.t / 2;
 
 /** Folgt dem Pfeil in kurzen Schritten und gibt den Weg zurück. Zeigt er auf das Loch in der Wand, schlüpft man dort hindurch: im Spiel ein Druck auf den Knopf. */
 function lauf(von: Punkt, ziel: Punkt): Punkt[] {
@@ -76,8 +79,8 @@ describe('Wegweiser', () => {
 
 describe('Im Garten', () => {
   const AUSGAENGE = DURCHGAENGE.filter((d) => d.hinaus);
-  it('führt er von jedem Ausgang zu einem Tor, über Hecken und Kästen, aber nie durch einen Zaun', () => {
-    const weiter = gartenweiser(), tore = GARTENTORE.map((t) => tormitte(t)), zaeune = HINDERNISSE.filter((h) => h.art === 'zaun');
+  it('führt er von jedem Ausgang zu einem Tor, über Hecken und Kästen, aber nie durch einen Zaun oder das Laub einer dicken Hecke', () => {
+    const weiter = gartenweiser(), tore = GARTENTORE.map((t) => tormitte(t)), zaeune = HINDERNISSE.filter((h) => h.art === 'zaun' || h.art === 'dickhecke');
     for (const { b, art } of AUSGAENGE) {
       let p: Punkt = b, laenge = 0;
       const erster = weiter(b, tore)!.laenge;

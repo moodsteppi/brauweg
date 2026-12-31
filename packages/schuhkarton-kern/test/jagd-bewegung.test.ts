@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ankunft, DINGE, DURCHGAENGE, FEST, INNEN, LOCHHOEHE, MAUER, MAUERN, MAUSELOECHER, MOEBEL, OBERLICHT, STARTPLAETZE, TIEFE, TUEREN, PAPPE, dingBeine, dingFlaeche, festmacher, gangDauer, imKarton, liegtUeber, platzFuerDing, raumBei, unterkante } from '../src/jagd/arena.js';
+import { BADLOECHER, BADTUER } from '../src/jagd/badezimmer.js';
 import { Eingabepuffer, beginneGang, lauffigurVon, menschSchritt, neueLauffigur } from '../src/jagd/bewegung.js';
 import { ROHREBENE, imRohr } from '../src/jagd/rohre.js';
 import type { Eingabe, Lauffigur } from '../src/jagd/typen.js';
 import { DT, KANTE, MENSCH } from '../src/jagd/werte.js';
+import { STADTEBENE } from '../src/jagd/stadt.js';
 import { zufallAus } from '../src/zufall.js';
 import { E, HAUS, fehlerhaft, klotz, runde, spiele } from './jagd-hilfe.js';
 
@@ -118,7 +120,7 @@ test('jeder Durchgang führt in seiner Zeit ans andere Ende, und unterwegs ände
     assert.ok(d.art !== 'gitter' || taten.has('quetscht'));
     assert.equal(taten.has('klettert'), ['oberlicht', 'leiter', 'seil'].includes(d.art), d.art);
     assert.ok(Math.hypot(s.f.x - aus.x, s.f.y - aus.y, s.f.z - aus.z) < 1e-9 && s.f.amBoden);
-    assert.ok(gipfel(s.verlauf) < (d.art === 'oberlicht' ? OBERLICHT + 0.5 : d.a.y + (d.art === 'seil' || d.art === 'leiter' ? PAPPE.hoehe + 0.8 : 3)) && Math.min(...s.verlauf.map((v) => v.y)) >= (d.art === 'rohrloch' ? ROHREBENE : -TIEFE));
+    assert.ok(gipfel(s.verlauf) < (d.art === 'oberlicht' ? OBERLICHT + 0.5 : d.a.y + (d.art === 'seil' || d.art === 'leiter' ? PAPPE.hoehe + 0.8 : d.art === 'stadtaufzug' ? 5 : 3)) && Math.min(...s.verlauf.map((v) => v.y)) >= (d.art === 'rohrloch' ? ROHREBENE : d.art === 'stadtloch' || d.art === 'stadtaufzug' ? STADTEBENE : -TIEFE));
   }
 });
 
@@ -158,7 +160,7 @@ test('über die Pappe des Schuhkartons springt und klettert niemand, von Zimmer 
     const [quer, laengs] = o.achse === 'x' ? [f.x, f.z] : [f.z, f.x];
     return Math.abs(quer - o.bei) < 0.4 && laengs > o.von && laengs < o.bis;
   };
-  const durchs = [...TUEREN, ...MAUSELOECHER].map((t) => ({ ...t, bei: MAUER[t.achse] }));
+  const durchs: Parameters<typeof in_>[0][] = [...[...TUEREN, ...MAUSELOECHER].map((t) => ({ ...t, bei: MAUER[t.achse] })), ...BADLOECHER.map((l) => ({ ...l, achse: 'z' as const, bei: BADTUER.bei }))];
   let gewechselt = 0;
   for (const [nr, start] of [STARTPLAETZE[0]!, STARTPLAETZE[1]!, { x: 13, y: 0, z: 29 }, { x: 3.8, y: 0, z: 40 }, { x: 32, y: 0, z: 33 }, { x: 58, y: 0, z: 21 }].entries()) {
     let vorher: Lauffigur | null = null;

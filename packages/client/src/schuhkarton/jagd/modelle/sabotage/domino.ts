@@ -47,6 +47,7 @@ export function baueDomino({ k, boden }: Abteil): Maschine {
     bones: [...steine, regal, ...teller, scherben],
     saeulen: [...D.steine.map((s, i): [Bone, { x: number; z: number; weit: number; oben: number }] => [steine[i]!, { x: D.x, z: s.z - s.h * 0.2, weit: s.h * 0.6 + 0.8, oben: s.h + 0.2 }]), [regal, { x: REGAL.x, z: hinten, weit: 1.4, oben: 6.6 }], ...teller.map((b): [Bone, { x: number; z: number; weit: number; oben: number }] => [b, { x: 20.4, z: 24.6, weit: 2.9, oben: 7.6 }]), [scherben, { x: 21, z: 24.7, weit: 2, oben: 0.4 }]],
     weg: (t) => [...teller.filter((_, i) => !tellerlage(i, t).da), ...(t < tellerUnten(0) || t > AUFSTEHEN + 0.1 ? [scherben] : [])],
+    flach: (t) => [regal, ...(t > trifft ? [] : teller)],
     stelle(t, _uhr, _kaputt, hoch) {
       const w = steinwinkel(t), ruck = regalruck(t), schief = klemme((t - trifft) / 0.12) * (1 - klemme((t - AUFSTEHEN) / 0.6));
       steine.forEach((b, i) => b.matrix.copy(lage(D.x, 0, D.steine[i]!.z, 0, -w[i]!)));

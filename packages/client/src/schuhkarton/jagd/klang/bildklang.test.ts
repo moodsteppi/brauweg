@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { MENSCH } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { GRUEN } from '@brauweg/schuhkarton-kern/jagd/gruen';
 import { Bildklang, gangstaerke, klaengeZum, landestaerke } from './bildklang';
 import { STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 
@@ -20,6 +21,13 @@ describe('Klang aus dem Bild', () => {
     const fuss = { art: 'fuss', tempo: MENSCH.tempo } as const;
     expect(klaengeZum(fuss, KUECHE, TROCKEN)).toEqual([{ name: 'schritt_stein', staerke: 1 }]);
     expect(klaengeZum(fuss, KUECHE, { fest: [], nass: true })).toEqual([{ name: 'schritt_wasser', staerke: 1 }]);
+  });
+  it('in Gras, Busch und Heckengang raschelt jeder Schritt dazu, beim Schleichen nicht', () => {
+    for (const g of GRUEN) {
+      const namen = (tempo: number): string[] => klaengeZum({ art: 'fuss', tempo }, { x: g.x, y: 0, z: g.z }, TROCKEN).map((k) => k.name);
+      expect(namen(MENSCH.tempo), `${g.art} ${g.nr}`).toEqual(['schritt_gras', 'versteck_laub']);
+      expect(namen(MENSCH.leise), `${g.art} ${g.nr}`).toEqual(['schritt_gras']);
+    }
   });
   it('der Aufprall nach dem Wurf ist Körper und Boden zusammen', () => {
     expect(klaengeZum({ art: 'ruecken', tempo: 0 }, KUECHE, TROCKEN).map((k) => k.name)).toEqual(['aufprall', 'schritt_stein']);

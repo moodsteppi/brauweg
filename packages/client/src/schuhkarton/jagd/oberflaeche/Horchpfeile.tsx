@@ -2,12 +2,11 @@
  * Wen das Horchen verraten hat, der aber gerade nicht im Bild ist: am Rand sein Gesicht mit einem Pfeil in seiner Farbe. Nach ein paar
  * Sekunden ist er weg, und er zeigt nur, wo jemand WAR. Liegt die Stelle im Bild, laufen dort Ringe über den Boden, und hier steht nichts.
  *
- * Wer im Garten ist, den hört es ununterbrochen: Sein Pfeil bleibt stehen, geht mit und sagt, wie weit er weg ist.
+ * Wer gerade ausbricht, dessen Gesicht geht zwei Sekunden lang mit: am Rand mit Pfeil und der Strecke dorthin, im Bild gleich über ihm. Danach schickt der Server den Ort nicht
+ * mehr, und es ist weg.
  */
 import { useEffect, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
 
-import { drinnen } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { MenschId, SkinId } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { t } from '../../../i18n';
@@ -21,26 +20,30 @@ export const ECHO_S = 3;
 
 /** So weit bleibt das Gesicht vom Rand weg: Der Pfeil steht außen daran und wäre hochkant sonst abgeschnitten. */
 const RAND_PX = 56;
+/** So hoch schwebt es über dem, der gerade im Bild ausbricht. */
+const UEBER_IHM = 64;
 
-export interface Horchpfeil { mensch: MenschId; skin: SkinId; grad: number; /** 0 frisch bis 1 vorbei. */ alter: number; /** Er läuft im Garten, so viele Meter von der Hand. */ weit?: number }
+export interface Horchpfeil { mensch: MenschId; skin: SkinId; grad: number; /** 0 frisch bis 1 vorbei. */ alter: number; /** Er bricht aus, so viele Meter von der Hand. */ weit?: number; /** Er ist im Bild, dort, als Anteil von Breite und Höhe. */ bei?: { x: number; y: number } }
 
 /** Das Alien schaut immer nach −z: rechts im Bild ist +x, unten ist +z. */
 export function horchpfeile(quelle: Spielquelle): Horchpfeil[] {
   const s = quelle.sicht(), pfeile: Horchpfeil[] = [];
   if (!s) return pfeile;
   const { hand } = s.alien;
-  const zeigt = (o: { x: number; z: number }): number | null => {
+  const imBild = (o: { x: number; z: number }): { x: number; y: number } | null => {
     const p = quelle.imBild({ x: o.x, y: 0, z: o.z });
-    return p && p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1 ? null : (Math.round((Math.atan2(o.x - hand.x, hand.z - o.z) * 180) / Math.PI) + 360) % 360;
+    return p && p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1 ? p : null;
   };
-  const draussen = s.menschen.filter((m) => m.gang === null && m.zustand !== 'zappelt' && !untenDrin(m.y) && !drinnen(m));
-  for (const m of draussen) {
-    const grad = zeigt(m);
-    if (grad !== null) pfeile.push({ mensch: m.id, skin: skinVon(s.sitze, m.id), grad, alter: 0, weit: Math.round(Math.hypot(m.x - hand.x, m.z - hand.z)) });
+  const zeigt = (o: { x: number; z: number }): number | null => {
+    return imBild(o) ? null : (Math.round((Math.atan2(o.x - hand.x, hand.z - o.z) * 180) / Math.PI) + 360) % 360;
+  };
+  for (const m of s.ausbrecher) {
+    const bei = imBild(m);
+    pfeile.push({ mensch: m.mensch, skin: skinVon(s.sitze, m.mensch), grad: bei ? 180 : zeigt(m)!, alter: 0, weit: Math.round(Math.hypot(m.x - hand.x, m.z - hand.z)), ...(bei && { bei }) });
   }
   for (const e of quelle.gehoert().echos) {
     const alter = (s.zeit - e.um) / ECHO_S, grad = zeigt(e);
-    if (alter < 0 || alter >= 1 || grad === null || draussen.some((m) => m.id === e.mensch)) continue;
+    if (alter < 0 || alter >= 1 || grad === null || s.ausbrecher.some((m) => m.mensch === e.mensch)) continue;
     const neu = { mensch: e.mensch, skin: skinVon(s.sitze, e.mensch), grad, alter: Math.round(alter * 50) / 50 };
     const schon = pfeile.findIndex((x) => x.mensch === e.mensch);
     if (schon < 0) pfeile.push(neu); else if (pfeile[schon]!.alter > neu.alter) pfeile[schon] = neu;
@@ -69,7 +72,7 @@ export function Horchpfeile({ quelle, stehen }: { quelle: Spielquelle; stehen?: 
   useEffect(() => {
     const uhr = setInterval(() => {
       const neu = horchpfeile(quelle), flaeche = neu.length && halter.current ? miss(halter.current) : null;
-      const jetzt = flaeche ? neu.map((p) => ({ ...p, ...echoPlatz(p.grad, flaeche) })) : [];
+      const jetzt = flaeche ? neu.map((p) => ({ ...p, ...(p.bei ? { x: p.bei.x * flaeche.b, y: Math.max(RAND_PX, p.bei.y * flaeche.h - UEBER_IHM) } : echoPlatz(p.grad, flaeche)) })) : [];
       if (stehen) stehen.current = jetzt;
       setPfeile((alt) => (jetzt.length || alt.length ? jetzt : alt));
     }, 80);
@@ -77,9 +80,9 @@ export function Horchpfeile({ quelle, stehen }: { quelle: Spielquelle; stehen?: 
   }, [quelle, stehen]);
   return (
     <div ref={halter} className="skj-echos">
-      {pfeile.map(({ mensch, skin, grad, alter, weit, x, y }) => (
+      {pfeile.map(({ mensch, skin, grad, alter, weit, bei, x, y }) => (
         <span key={mensch} className="skj-echo" data-draussen={weit !== undefined || undefined} role="img" aria-label={t(weit === undefined ? 'schuhkarton.jagd.echo' : 'schuhkarton.jagd.echo.draussen')} style={{ left: x, top: y, opacity: 1 - alter ** 4 }}>
-          <Gesicht id={skin} /><i style={{ transform: `rotate(${grad}deg) translateY(-34px)` }}><Pfeilbild farbe={SKINFARBE[skin]} /></i>{weit !== undefined && <b>{weit} m</b>}
+          <Gesicht id={skin} /><i style={{ transform: `rotate(${grad}deg) translateY(-34px)` }}><Pfeilbild farbe={SKINFARBE[skin]} /></i>{weit !== undefined && !bei && <b>{weit} m</b>}
         </span>
       ))}
     </div>

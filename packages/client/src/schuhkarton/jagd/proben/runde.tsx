@@ -1,10 +1,10 @@
 /**
  * Eine Runde Fangjagd ohne Server, zum Spielen, Ansehen und Messen. Schalter in der Adresse:
  *   rolle=mensch|alien   menschen=1..6   aliens=2 (das zweite steht bei ax2=/az2=)   guete=hoch|niedrig   startwert=<Zahl>
- *   lage=start|karton (weg=0..4, auf=<nr>, winkel=<Bogenmaß>, ax=/az= Ort des Alien)|einwurf|wohn|kueche|schlaf|flur|tuer|garten|hindernis|tor|ausbruch|tunnel|tunnellang|tunnelhorchen|loch|tisch|busch|schnee|farbe|kasten|klappe|fenster|luke|gitter|kriechen|mauseloch|oben (nr=)|
+ *   lage=start|karton (weg=0..4, auf=<nr>, winkel=<Bogenmaß>, ax=/az= Ort des Alien)|einwurf|wohn|kueche|schlaf|flur|tuer|garten|hindernis|tor|ausbruch|gruen (x=, z=, winkel=, strecke=, meldung=1)|tunnel|tunnellang|tunnelhorchen|loch|tisch|busch|schnee|farbe|kasten|klappe|fenster|luke|gitter|kriechen|mauseloch|oben (nr=)|
  *        schrank (spalte=0..5, reihe=0..2, winkel=, ax=/az=)|rohreingang (nr=0..7, weit=, hinein=1)|rohr (x=, z=, winkel=, horcht=1)|ort (x=, y=, z=, winkel=, ax=/az=)|
  *        hand (gx=/gz= wohin es greift)|heben|wehen|schlag|wurf (tippt=<Drücke je Sekunde>, fremd=1)|geist|liegt|versteck (art=, nr=, quer=1)|truemmer|dunkel|rauch|kommt|weit|voll|pflicht (spiel=<SpielArt>)|horchen|spuren   stellt eine
- *        Szene, dazu graben (auf=0..n offen=1 still=1 weit=0.6), ausgang (art=klappe|fenster|luke|gitter|mauerloch|oberlicht|abfluss stand=frage|nichts|gefunden|bereit|offen und farbe=0|1|2), hinaus (art=…), werkzeuge, klettern|krach|streich|station|davor|raus|selbstraus (nach=<Sekunden>) (nr=<Zahl> wählt Krachmacher oder Streich, bei davor auch spiel=<SpielArt>, und dx=, dz=, wie weit die Hand daneben ist),
+ *        Szene, dazu graben (auf=0..n offen=1 still=1 weit=0.6), ausgang (art=klappe|fenster|luke|gitter|mauerloch|oberlicht|abfluss|toilette stand=frage|nichts|gefunden|bereit|offen und farbe=0|1|2), hinaus (art=…), werkzeuge, klettern|krach|streich|station|davor|raus|selbstraus (nach=<Sekunden>) (nr=<Zahl> wählt Krachmacher oder Streich, bei davor auch spiel=<SpielArt>, und dx=, dz=, wie weit die Hand daneben ist),
  *        hindurch (nr=<Durchgang> oder kartonweg=0..4, rueck=1); `weit` ist die Übersicht des Alien, `voll` ein Mensch in der Hand und alles offen (die teuersten Bilder sind `wohn` für die Menschen und `weit` fürs Alien), bei `horchen` klopft es alle vier Sekunden
  *   skin=0..12           Figur des ersten Menschen
  *   offen=1              alle Durchgänge stehen offen
@@ -164,6 +164,20 @@ const LAGEN: Record<string, () => (() => void) | void> = {
   tor: () => { istDa(46, -6); setze(0, 29.6, 0, -10, -2.4); alleDa(); },
   // Es ist ihnen in den Garten nachgelaufen.
   ausbruch: () => { istDa(50, -6); setze(0, 43, 0, -9, 1.9); setze(1, 60, 0, -4); alleDa(); },
+  // Im Garten bei `x`, `z`, etwa in hohem Gras, im Busch oder vor einem Heckengang; ein zweiter läuft bei `x2`, `z2`. `strecke`: So weit rennt er in Richtung `winkel` und fängt dann von
+  // vorn an. `meldung=1`: Er ist immer gerade eben ausgebrochen.
+  gruen: () => {
+    const x = zahl('x', 43.6), z = zahl('z', -9), w = zahl('winkel', -Math.PI / 2), strecke = zahl('strecke', 0), wohin = { x: Math.sin(w), z: Math.cos(w) };
+    istDa(zahl('ax', 50), zahl('az', -6)); setze(0, x, 0, z, w); setze(1, zahl('x2', 60), 0, zahl('z2', -4), w); alleDa();
+    return () => {
+      const m = welt.menschen[0]!;
+      if (wahl.has('meldung')) m.draussenSeit = welt.zeit;
+      if (!strecke) return;
+      if (Math.hypot(m.x - x, m.z - z) > strecke) setze(0, x, 0, z, w);
+      // Die eigene Figur läuft über das Gerät wie im Spiel.
+      if (rolle === 'mensch') ablauf.richtung = () => wohin; else runde.handeln(1, { art: 'laufen', ...wohin, springen: false, folge: welt.takt + 1 });
+    };
+  },
   // Unter dem Haus, an der großen Kreuzung; ein zweiter ist auch dort unten.
   tunnel: () => { istDa(31, 30); setze(0, 34.2, -TIEFE, 24.4, -2.2); setze(1, 37, -TIEFE, 21.4); },
   tunnellang: () => { istDa(31, 30); setze(0, 33, -TIEFE, 41.5, Math.PI / 2); return () => { runde.handeln(1, { art: 'laufen', x: 1, z: welt.menschen[0]!.x < 43 ? 0.12 : -0.13, springen: false, folge: welt.takt + 1 }); if (welt.menschen[0]!.x > 60) setze(0, 33, -TIEFE, 41.5, Math.PI / 2); }; },
@@ -230,10 +244,10 @@ const LAGEN: Record<string, () => (() => void) | void> = {
   },
   // Durch einen Ausgang hinaus, immer wieder.
   hinaus: () => { const d = gang((wahl.get('art') ?? 'mauerloch') as AusgangArt); istDa(34, d.a.z < 24 ? 40 : 8); alleDa(); welt.durchgaenge[d.nr]!.zustand = 'offen'; setze(0, d.a.x, d.a.y, d.a.z, 0); return gehtHindurch(d.nr); },
-  // Alle acht Werkzeuge nebeneinander auf dem Boden, so nah, dass man sie sieht und nicht aufhebt.
+  // Alle neun Werkzeuge nebeneinander auf dem Boden, so nah, dass man sie sieht und nicht aufhebt.
   werkzeuge: () => {
     istDa(54, 34); setze(0, 40.6, 0, 42, Math.PI); welt.werkzeuge.length = 0;
-    for (const [i, art] of Object.values(WERKZEUG_FUER).entries()) welt.werkzeuge.push({ art, farbe: (i === 7 ? 3 : i % 3) as Ausgangfarbe, x: 36.4 + (i % 4) * 2.6, y: 0, z: i < 4 ? 38.6 : 36.4, gesehen: true, da: false });
+    for (const [i, art] of Object.values(WERKZEUG_FUER).entries()) welt.werkzeuge.push({ art, farbe: (i === 7 ? 3 : i % 3) as Ausgangfarbe, x: 36.4 + (i % 4) * 2.6, y: 0, z: 38.6 - 2.2 * Math.floor(i / 4), gesehen: true, da: false });
   },
   // Geht immer wieder durch den Durchgang `nr`, mit `rueck=1` andersherum; `kartonweg` nimmt stattdessen den Weg 0..4 aus dem Schuhkarton.
   hindurch: () => {

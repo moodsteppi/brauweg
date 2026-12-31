@@ -2,6 +2,8 @@
  * Der Wegpunkt der Menschen: ein Zeichen, das über der Stelle schwebt, zu der man als Nächstes muss, mit den Metern bis zum Ziel. Er führt
  * von Tür zu Tür und nicht durch die Mauer, im Schuhkarton von einer Sache zur nächsten. Liegt die Stelle nicht im Bild, klebt er am Rand und zeigt dorthin.
  *
+ * Steht an der Stelle schon jemand, rückt er zur Seite und zeigt von dort hin (platzmachen.ts).
+ *
  * Bewegt wird er mit jedem Bild an React vorbei; nur Meter und Zeichen kommen von dort.
  */
 import { useEffect, useRef, type MutableRefObject, type ReactNode } from 'react';
@@ -9,6 +11,7 @@ import { useEffect, useRef, type MutableRefObject, type ReactNode } from 'react'
 import { Ausgangbild, Fragebild, Gesicht, Schluesselbild, TatBild, Torbild, Versteckbild, Werkzeugbild } from './Bilder';
 import { farbstil } from './farbstil';
 import type { Spielquelle, Ziel } from './lage';
+import { inPunkten, machePlatz, Platzmacher, verschoben, type Kasten, type Weg } from './platzmachen';
 import { zielSatz } from './texte';
 
 export interface Rahmen { b: number; h: number }
@@ -18,6 +21,9 @@ export interface Platz { x: number; y: number; /** Klebt am Rand. */ rand: boole
 const HOCH = 1.7, AN_DER_LEITER = -0.8, SPITZE = 38;
 /** Wechselt der Punkt, gleitet das Zeichen in dieser Zeit hinüber (s): Man soll sehen, wohin es verschwindet. */
 const GLEITEN = 0.14;
+/** So viel Bild verdeckt er um seine Mitte (px), die Spitze mitgezählt, und so weit weicht er höchstens aus. */
+const FORM: Kasten = { x0: -28, x1: 28, y0: -28, y1: SPITZE }, ZUR_SEITE = 150;
+const UEBERALL: readonly Weg[] = ['hoch', 'links', 'rechts', 'runter'], SENKRECHT: readonly Weg[] = ['hoch', 'runter'], WAAGERECHT: readonly Weg[] = ['links', 'rechts'];
 
 export interface Raender { links: number; rechts: number; oben: number; unten: number }
 /** Oben liegen Zeit, Karte und Hinweis, unten die Knöpfe. */
@@ -61,20 +67,28 @@ export function Wegpunkt({ quelle, ziel, platz }: { quelle: Spielquelle; ziel: Z
     const el = zeichen.current!, halter = el.parentElement!;
     const rahmen: Rahmen = { b: 0, h: 0 }, miss = (): void => { rahmen.b = halter.clientWidth; rahmen.h = halter.clientHeight; };
     let bild = 0, zuletzt = performance.now(), alt: { x: number; y: number; rand: boolean; punkt: string } | null = null;
-    const rest = { x: 0, y: 0 };
+    const rest = { x: 0, y: 0 }, macher = new Platzmacher();
     const male = (um: number): void => {
       bild = requestAnimationFrame(male);
       const { weg, grad, unten, hoehe } = jetzt.current, ort = weg[0]!, punkt = `${ort.x} ${ort.z}`, dt = Math.min(0.1, Math.max(0, (um - zuletzt) / 1000));
       zuletzt = um;
       const p = platzAmSchirm(quelle.imBild({ x: ort.x, y: unten ? AN_DER_LEITER : HOCH + hoehe, z: ort.z }), grad, rahmen);
       // Beim Sprung bleibt es erst, wo es war, und holt den Abstand dann auf; beim Umsehen klebt es ohne Verzug an seiner Stelle.
-      if (alt && (alt.punkt !== punkt || alt.rand !== p.rand)) { rest.x = alt.x - p.x; rest.y = alt.y - p.y; }
+      if (alt && (alt.punkt !== punkt || alt.rand !== p.rand)) { rest.x = alt.x - macher.x - p.x; rest.y = alt.y - macher.y - p.y; }
       const bleibt = Math.exp(-dt / GLEITEN);
       rest.x *= bleibt; rest.y *= bleibt;
-      alt = { x: p.x + rest.x, y: p.y + rest.y, rand: p.rand, punkt };
+      // Am Rand bleibt er am Rand und rutscht nur daran entlang.
+      const r = raenderFuer(rahmen), amRand = p.x <= r.links + 1 || p.x >= r.rechts - 1;
+      macher.stelle(machePlatz(verschoben(FORM, p.x, p.y), inPunkten(quelle.leute?.() ?? [], rahmen.b, rahmen.h), macher.versatz, {
+        hoechstens: ZUR_SEITE, wege: !p.rand ? UEBERALL : amRand ? SENKRECHT : WAAGERECHT,
+        erlaubt: (k) => { const x = k.x0 - FORM.x0, y = k.y0 - FORM.y0; return x >= r.links - 1 && x <= r.rechts + 1 && y >= r.oben - 1 && y <= r.unten + 1; },
+      }), alt ? dt : 0);
+      alt = { x: p.x + rest.x + macher.x, y: p.y + rest.y + macher.y, rand: p.rand, punkt };
       if (platz) platz.current = alt;
       el.style.transform = `translate(${alt.x.toFixed(1)}px, ${alt.y.toFixed(1)}px)`;
-      el.style.setProperty('--dreh', `${p.dreh.toFixed(0)}deg`);
+      const dreh = !p.rand && Math.hypot(macher.x, macher.y) > 4 ? (Math.atan2(-macher.x, macher.y - SPITZE) * 180) / Math.PI : p.dreh;
+      el.style.setProperty('--dreh', `${dreh.toFixed(0)}deg`);
+      el.toggleAttribute('data-blass', macher.versatz.blass);
       el.dataset.rand = p.rand ? '1' : '0';
     };
     miss();

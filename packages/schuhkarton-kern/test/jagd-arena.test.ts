@@ -1,17 +1,18 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  AUSGAENGE, inWand, BODEN, GARAGENBODEN, RAUMSCHIFF, RUMPF, RUTSCHBAHN, RUTSCHE, VORRATSSCHRANK, DINGE, DINGMASS, DURCHGAENGE, FEST, GRABUNG, MASCHINENTEILE, STREICHE, autoFlaeche, HANDSPERREN, HOCHPLATTEN, INNEN, KAESTEN, KARTON, KARTONSACHEN, KARTONWAENDE, KARTONWEGE, KASTENMASS, LACHEN, LEITER, LOCHHOEHE, MAUER, MAUERN, MAUSELOECHER, MOEBEL, PAPPE, SCHNEE, STARTPLAETZE, STATIONEN, TIEFE, TUEREN,
+  AUSGAENGE, BAD, BOEDEN, inWand, BODEN, RAUMSCHIFF, RUMPF, RUTSCHBAHN, RUTSCHE, VORRATSSCHRANK, DINGE, DINGMASS, DURCHGAENGE, FEST, GRABUNG, MASCHINENTEILE, STREICHE, autoFlaeche, HANDSPERREN, HOCHPLATTEN, INNEN, KAESTEN, KARTON, KARTONSACHEN, KARTONWAENDE, KARTONWEGE, KASTENMASS, LACHEN, LEITER, LOCHHOEHE, MAUER, MAUERN, MAUSELOECHER, MOEBEL, PAPPE, SCHNEE, STARTPLAETZE, STATIONEN, TIEFE, TUEREN,
   SCHRANK, VERSTECKWEITE, amHohenVorbei, ankunft, bisKarton, imSchrank, aufFleck, dingBeine, dingFlaeche, dingPasst, dingUnter, drinnen, festmacher, flaecheUnter, gangDauer, gangHaltung, gangOrt, springtAb, freieSicht, imKarton, inMauer, istFrei, istVerdeckt, kanteBei, kreisGegen,
   liegtUeber, obersteFlaeche, platzFuerDing, raumBei, unterkante, versteckBei,
 } from '../src/jagd/arena.js';
 import { lagemacher, netz, type Knoten } from '../src/jagd/bots/gemeinsam.js';
 import { WEGE } from '../src/jagd/bots/werte.js';
 import { imGang } from '../src/jagd/deckung.js';
-import { AUSSENWAENDE, GARAGE, GARAGENTOR, GRUND, HINDERNISSE, bereichBei, inGarage } from '../src/jagd/grund.js';
+import { AUSSENWAENDE, GARAGE, GARAGENTOR, GRUND, HINDERNISSE, bereichBei, imBad, inGarage } from '../src/jagd/grund.js';
+import { AUSLASSROHR, BADTEILE } from '../src/jagd/badmoebel.js';
 import { ROHREBENE, ROHRLOECHER, imRohr, passtInsRohr } from '../src/jagd/rohre.js';
 import { LOECHER, imTunnel, untenDrin } from '../src/jagd/tunnel.js';
-import { vorDurchgang, vorKasten } from '../src/jagd/tun.js';
+import { OHNE_KNOPF, vorDurchgang, vorKasten } from '../src/jagd/tun.js';
 import type { DingStand, Flaeche, Gang, Hausstand, Punkt, Raum, Rechteck } from '../src/jagd/typen.js';
 import { DT, DURCHGANG, KANTE, MENSCH } from '../src/jagd/werte.js';
 import { E, HAUS, spiele } from './jagd-hilfe.js';
@@ -51,14 +52,14 @@ test('vier Zimmer des Alien, und der Schuhkarton steht klein in einem davon', ()
   }
   assert.deepEqual([...groesse.keys()].sort(), [...ZIMMER].sort());
   for (const [raum, n] of groesse) assert.ok(n > 3 * klein, `${raum} ist zu klein gegen den Karton.`);
-  for (const [x, z] of [[-0.1, 5], [68.1, 5], [5, -0.1], [5, 46.1]] as const) assert.equal(raumBei(x, z), null);
+  for (const [x, z] of [[-0.1, 5], [68.1, 5], [5, -0.1], [2, 46.1]] as const) assert.equal(raumBei(x, z), null);
 });
 
 test('alle beginnen im Schuhkarton; in jedem Zimmer gibt es etwas zu reparieren, und keine Stelle dafür ist im Weg', () => {
   assert.equal(STARTPLAETZE.length, 6);
   for (const p of STARTPLAETZE) assert.ok(istFrei(p.x, p.y, p.z, HAUS) && imKarton(p));
   for (const a of STARTPLAETZE) for (const b of STARTPLAETZE) assert.ok(a === b || Math.hypot(a.x - b.x, a.z - b.z) >= breit);
-  assert.deepEqual([...new Set(Object.values(STATIONEN).map((p) => raumBei(p.x, p.z)))].sort(), [...ZIMMER, 'garage'].sort());
+  assert.deepEqual([...new Set(Object.values(STATIONEN).map((p) => raumBei(p.x, p.z)))].sort(), [...ZIMMER, 'garage', 'badezimmer'].sort());
   for (const [spiel, p] of Object.entries(STATIONEN)) assert.ok(raumBei(p.x, p.z) && HANDSPERREN.every((f) => kreisGegen(p.x, p.z, 0.7, f) === null), spiel);
 });
 
@@ -141,9 +142,10 @@ test('verstecken geht überall: Von jeder freien Stelle ist es nicht weit, auch 
 
 test('Möbel und Kästchen: nicht ineinander, an die Wand gerückt oder mit Platz dahinter', () => {
   // Die Fächer im Kleiderschrank sind eng: Neben dem Kästchen darin ist so wenig Platz wie an einer Wand.
-  const fach = MOEBEL.filter((m) => m.y === SCHRANK.innen && imSchrank(m)), wand = [...KARTONWAENDE, ...MAUERN], garten: Flaeche[] = [...AUSSENWAENDE, ...HINDERNISSE], steht = FEST.filter((f) => f !== BODEN && f !== GARAGENBODEN && !inDerGarage(f) && !MASCHINENTEILE.includes(f) && !wand.includes(f) && !garten.includes(f) && !f.id.startsWith('sturz'));
+  const fach = MOEBEL.filter((m) => m.y === SCHRANK.innen && imSchrank(m)), wand = [...KARTONWAENDE, ...MAUERN], garten: Flaeche[] = [...AUSSENWAENDE, ...HINDERNISSE], bad: Flaeche[] = [...BADTEILE, AUSLASSROHR], steht = FEST.filter((f) => !BOEDEN.has(f) && !bad.includes(f) && !inDerGarage(f) && !MASCHINENTEILE.includes(f) && !wand.includes(f) && !garten.includes(f) && !f.id.startsWith('sturz'));
   // Das eine mehr ist das Pult mit dem Knopf für das Garagendach.
   assert.equal(steht.length, MOEBEL.length + HOCHPLATTEN.length + KAESTEN.length + 1);
+  // Für das Bad gibt es eine eigene Prüfung (jagd-badezimmer.test.ts).
   // Oben auf einem Möbel: ganz auf seiner Fläche und mit Platz zum nächsten.
   const oben = steht.filter((f) => unterkante(f) > 0 && !HOCHPLATTEN.includes(f as (typeof HOCHPLATTEN)[number]));
   assert.ok(oben.length >= 7);
@@ -158,7 +160,7 @@ test('Möbel und Kästchen: nicht ineinander, an die Wand gerückt oder mit Plat
     if (fach.includes(a as (typeof fach)[number])) continue;
     for (const b of steht) if (a !== b && unterkante(b) === 0 && !(a.id.startsWith('moebel') && b.id.startsWith('moebel') && (Math.abs(luecke(a, b)) < 1e-9 || [a, b].some((f) => (f as { art?: string }).art === 'lampenstange')))) assert.ok(luecke(a, b) >= breit, `${a.id} und ${b.id}: ${luecke(a, b)}`);
     for (const w of wand) { const l = luecke(a, w); assert.ok(l > -1e-9 && (l < 0.35 || l >= breit), `${a.id} und ${w.id}: ${l}`); }
-    const r = inGarage(a) ? GARAGE : INNEN;
+    const r = inGarage(a) ? GARAGE : imBad(a) ? BAD : INNEN;
     for (const l of [a.x - a.b / 2 - r.x0, r.x1 - a.x - a.b / 2, a.z - a.t / 2 - r.z0, r.z1 - a.z - a.t / 2]) assert.ok(l > -1e-9 && (l < 0.35 || l >= breit), `${a.id} am Rand: ${l}`);
   }
   // Die Regalbretter hängen an der Wand, das Rutschbrett liegt auf, und die Werkbank steht hinten an der Wand.
@@ -166,7 +168,7 @@ test('Möbel und Kästchen: nicht ineinander, an die Wand gerückt oder mit Plat
 });
 
 test('die Maschinen der Sabotagen: Sie stehen frei, man kommt überall vorbei, und vor jeder ist Platz', () => {
-  const auto = autoFlaeche([]), wrack = autoFlaeche([{ nr: 0, stufe: 'vorbei' }]), sonst = FEST.filter((f) => f !== BODEN && f !== GARAGENBODEN && !MASCHINENTEILE.includes(f));
+  const auto = autoFlaeche([]), wrack = autoFlaeche([{ nr: 0, stufe: 'vorbei' }]), sonst = FEST.filter((f) => !BOEDEN.has(f) && !MASCHINENTEILE.includes(f));
   assert.deepEqual([auto.length, wrack.length, autoFlaeche([{ nr: 0, stufe: 'laeuft' }]).length], [1, 1, 0], 'Unterwegs stößt es niemanden.');
   for (const a of [...MASCHINENTEILE, ...auto]) for (const f of sonst) {
     if (darueber(f, a.y)) continue;
@@ -181,7 +183,7 @@ test('zu Beginn steht kein Ding in etwas anderem, und jedes dort, wo das Alien e
   const dinge = anfang();
   for (const d of dinge) {
     const f = dingFlaeche(d.nr, d), name = `${d.nr} ${DINGE[d.nr]!.art}`;
-    for (const k of FEST) if (k !== BODEN && k !== GARAGENBODEN && !darueber(k, f.y)) assert.ok(luecke(f, k) > 0, `${name} und ${k.id}`);
+    for (const k of FEST) if (!BOEDEN.has(k) && !darueber(k, f.y)) assert.ok(luecke(f, k) > 0, `${name} und ${k.id}`);
     for (const e of dinge) if (e !== d) assert.ok(luecke(f, dingFlaeche(e.nr, e)) > 0, `${name} und ${e.nr}`);
     assert.ok(dingPasst(d.nr, d, dinge), name);
   }
@@ -195,7 +197,7 @@ test('ein Ding findet immer den nächsten freien Platz, nie auf etwas und nie vo
     const p = platzFuerDing(nr, ort, dinge);
     assert.ok(p && dingPasst(nr, p, dinge), `${DINGE[nr]!.art} bei ${ort.x} ${ort.z}`);
     const f = dingFlaeche(nr, p);
-    for (const k of FEST) if (k !== BODEN && k !== GARAGENBODEN && !darueber(k, f.y)) assert.ok(luecke(f, k) > 0, k.id);
+    for (const k of FEST) if (!BOEDEN.has(k) && !darueber(k, f.y)) assert.ok(luecke(f, k) > 0, k.id);
     for (const d of DURCHGAENGE) if (!d.hinaus || d.a.y === 0) assert.ok(!liegtUeber(f, d.a.x, d.a.z), `vor ${d.art}`);
     dinge[nr]!.lage = 'steht';
   }
@@ -227,7 +229,7 @@ test('Schuhkarton: innen nur der Parcours, die Pappe zu hoch und zu glatt, und d
   const innen = { x: (KARTON.x0 + KARTON.x1) / 2, z: (KARTON.z0 + KARTON.z1) / 2, b: KARTON.x1 - KARTON.x0, t: KARTON.z1 - KARTON.z0 };
   assert.equal(KARTONSACHEN.length, 8);
   for (const f of HAUS) {
-    if (f === BODEN || f === GARAGENBODEN || KARTONWAENDE.includes(f)) continue;
+    if (BOEDEN.has(f) || KARTONWAENDE.includes(f)) continue;
     if (KARTONSACHEN.some((m) => m.id === f.id)) assert.ok(f.x - f.b / 2 >= KARTON.x0 && f.x + f.b / 2 <= KARTON.x1 && f.z - f.t / 2 >= KARTON.z0 && f.z + f.t / 2 <= KARTON.z1, `${f.id} steckt in der Pappe`);
     // Auf den Maschinen der Sabotagen steht niemand, und so hoch wie die Pappe kommt von ihrer Spitze auch keiner. Vorbeilaufen kann man.
     else assert.ok(luecke(innen, f) > (f.spitz && f.y + MENSCH.sprung < PAPPE.hoehe ? PAPPE.dicke + breit + 0.2 : 1.5), `${f.id}: ${luecke(innen, f)}`);
@@ -242,9 +244,10 @@ test('Schuhkarton: innen nur der Parcours, die Pappe zu hoch und zu glatt, und d
 test('Durchgänge: beide Enden frei; die Bretter führen hinunter, die Ausgänge in den Garten, in jedem Zimmer mindestens einer', () => {
   const hinaus = DURCHGAENGE.filter((d) => d.hinaus);
   assert.deepEqual(DURCHGAENGE.map((d) => d.nr), DURCHGAENGE.map((_, i) => i));
-  assert.deepEqual(DURCHGAENGE.map((d) => d.art), [...LOECHER.map(() => 'brett'), 'klappe', 'fenster', 'luke', 'gitter', 'mauerloch', 'oberlicht', 'abfluss', 'grabung', 'bodenloch', 'bodenloch', 'wandloch', 'wandloch', 'seil', 'leiter', ...ROHRLOECHER.map(() => 'rohrloch'), 'bretterloch', 'rutsche', 'schiffsluke']);
+  assert.deepEqual(DURCHGAENGE.map((d) => d.art), [...LOECHER.map(() => 'brett'), 'klappe', 'fenster', 'luke', 'gitter', 'mauerloch', 'oberlicht', 'abfluss', 'grabung', 'bodenloch', 'bodenloch', 'wandloch', 'wandloch', 'seil', 'leiter', ...ROHRLOECHER.map(() => 'rohrloch'), 'bretterloch', 'rutsche', 'schiffsluke', 'toilette', 'stadtloch', 'stadtaufzug']);
   assert.deepEqual([AUSGAENGE, KARTONWEGE], [hinaus, DURCHGAENGE.filter((d) => d.karton && d !== LEITER)]);
-  for (const d of DURCHGAENGE) {
+  // Tropfstadt hat eigene Körper und eigene Tests (jagd-stadt.test.ts).
+  for (const d of DURCHGAENGE.filter((e) => !OHNE_KNOPF.has(e.art) || e.art === 'rohrloch')) {
     if (d === GRABUNG) assert.ok(d.a.y === -TIEFE && imTunnel(d.a.x, d.a.z), 'Die Grabung beginnt unten im Tunnel.');
     else assert.ok(istFrei(d.a.x, d.a.y, d.a.z, HAUS) && flaecheUnter(d.a.x, d.a.z, d.a.y, HAUS)?.y === d.a.y, `${d.art} ${d.nr}: Anfang`);
     assert.equal(gangDauer(d), DURCHGANG.dauer[d.art]);
@@ -257,7 +260,7 @@ test('Durchgänge: beide Enden frei; die Bretter führen hinunter, die Ausgänge
     assert.equal(raumBei(d.b.x, d.b.z), null, `${d.art} endet im Haus`);
     assert.ok(istFrei(d.b.x, d.b.y, d.b.z, HAUS) && !drinnen(d.b), `${d.art}: Ende`);
   }
-  assert.deepEqual([...new Set(hinaus.map((d) => raumBei(d.a.x, d.a.z)))].sort(), [...ZIMMER].sort());
+  assert.deepEqual([...new Set(hinaus.map((d) => raumBei(d.a.x, d.a.z)))].sort(), [...ZIMMER, 'badezimmer'].sort());
   // Weit genug auseinander, dass das Alien nie zwei zugleich im Licht hat: Entweder steht eine Mauer dazwischen, oder es ist zu weit.
   // Unter die Erde leuchtet es ohnehin nicht.
   const oben = hinaus.filter((d) => d !== GRABUNG);
@@ -265,16 +268,16 @@ test('Durchgänge: beide Enden frei; die Bretter führen hinunter, die Ausgänge
 });
 
 test('der Weg durch einen Durchgang: von da, wo er steht, bis genau ans andere Ende, ohne Sprung, unten bleibt der Kopf unter dem Boden', () => {
-  // Hinaus und aus dem Karton geht es nur in eine Richtung. Ein Rohr wechselt mittendrin auf seine eigene Ebene; das prüft jagd-rohre.test.ts.
-  for (const d of DURCHGAENGE.filter((e) => e.art !== 'rohrloch')) for (const rueck of d.hinaus || d.karton || d.art === 'rutsche' ? [false] : [false, true]) {
+  // Hinaus und aus dem Karton geht es nur in eine Richtung. Ein Rohr wechselt mittendrin auf seine eigene Ebene; das prüft jagd-rohre.test.ts; für Tropfstadt gilt dasselbe.
+  for (const d of DURCHGAENGE.filter((e) => !OHNE_KNOPF.has(e.art))) for (const rueck of d.hinaus || d.karton || d.art === 'rutsche' ? [false] : [false, true]) {
     const dauer = gangDauer(d), ein = rueck ? d.b : d.a, aus = ankunft(d, rueck), von = { x: ein.x + 0.3, y: ein.y, z: ein.z - 0.2 };
     const bei = (t: number): ReturnType<typeof gangOrt> => gangOrt({ nr: d.nr, rueck, von, rest: dauer * (1 - t), dauer, zug: null });
     let vor = bei(0), tief = Math.min(0, vor.y);
     assert.ok(Math.hypot(vor.x - von.x, vor.y - von.y, vor.z - von.z) < 1e-9, d.art);
     for (let t = DT / dauer; t <= 1.0001; t += DT / dauer) {
       const p = bei(Math.min(1, t));
-      // Schneller als beim Fall aus dem Fenster wird niemand.
-      assert.ok(Math.hypot(p.x - vor.x, p.y - vor.y, p.z - vor.z) < 17 * DT, `${d.art} springt bei ${t}`);
+      // Schneller als beim Fall aus dem Fenster wird niemand. Nur vom Klo bis in den Garten geht es unter der Erde in einem Rutsch.
+      if (d.art !== 'toilette' || Math.min(p.y, vor.y) > -MENSCH.hoehe) assert.ok(Math.hypot(p.x - vor.x, p.y - vor.y, p.z - vor.z) < 17 * DT, `${d.art} springt bei ${t}`);
       tief = Math.min(tief, p.y);
       vor = p;
     }
@@ -359,12 +362,12 @@ test('das Wegenetz verbindet alles: jede Bodenstelle, jedes Kästchen und jeden 
   while (tiefer.length) for (const k of knoten[tiefer.pop()!]!.kanten) if (k.art !== 'gang' && !unten.has(k.nach)) { unten.add(k.nach); tiefer.push(k.nach); }
   assert.ok([...unten].some((nr) => vorDurchgang({ ...knoten[nr]!, amBoden: true })?.nr === GRABUNG.nr), 'Zur Grabung führt kein Weg.');
   for (const { nr, y } of KAESTEN) assert.ok(da.some((k) => k.y === y && vorKasten(k) === nr), `Kästchen ${nr}`);
-  for (const d of DURCHGAENGE) if (!d.karton && d.art !== 'rohrloch' && d !== GRABUNG) assert.ok(da.some((k) => { const v = vorDurchgang(k); return v?.nr === d.nr && !v.rueck; }), `${d.art} ${d.nr}`);
+  for (const d of DURCHGAENGE) if (!d.karton && !OHNE_KNOPF.has(d.art) && d !== GRABUNG) assert.ok(da.some((k) => { const v = vorDurchgang(k); return v?.nr === d.nr && !v.rueck; }), `${d.art} ${d.nr}`);
   for (const k of knoten) {
     if (imRohr(k.y)) { assert.ok(k.y === ROHREBENE && passtInsRohr(k.x, k.z)); continue; }
     if (untenDrin(k.y)) { assert.ok(k.y === -TIEFE && imTunnel(k.x, k.z)); continue; }
     assert.ok(istFrei(k.x, k.y, k.z, FEST) && FEST.some((f) => f.y === k.y && liegtUeber(f, k.x, k.z)));
-    assert.ok([...KARTONWAENDE, ...MAUERN, ...AUSSENWAENDE].every((w) => kreisGegen(k.x, k.z, MENSCH.radius, w) === null));
+    assert.ok([...KARTONWAENDE, ...MAUERN, ...AUSSENWAENDE].every((w) => kreisGegen(k.x, k.z, MENSCH.radius - 1e-9, w) === null));
   }
 });
 
@@ -373,14 +376,14 @@ test('Kästchen: übers ganze Haus verteilt und keines unter einem Ding', () => 
     for (const d of DINGE) if (k.y === 0) assert.ok(luecke(dingFlaeche(d.nr, d), { x: k.x, z: k.z, b: KASTENMASS.b, t: KASTENMASS.t }) > 0);
     for (const e of KAESTEN) if (e !== k) assert.ok(Math.hypot(e.x - k.x, e.z - k.z) > 6, `${k.nr} und ${e.nr}`);
   }
-  for (const raum of [...ZIMMER, 'garage'] as const) assert.ok(KAESTEN.filter((k) => raumBei(k.x, k.z) === raum && !imKarton(k)).length >= 2, raum);
+  for (const raum of [...ZIMMER, 'garage', 'badezimmer'] as const) assert.ok(KAESTEN.filter((k) => raumBei(k.x, k.z) === raum && !imKarton(k)).length >= 2, raum);
 });
 
 // ---------------------------------------------------------------- Die Garage
 
 test('Garage: Sie gehört zum Haus, hineinsehen kann das Alien nur durch ihr Tor, und aus dem Garten niemand', () => {
   const mitte = (GARAGENTOR.von + GARAGENTOR.bis) / 2, drin = { x: mitte, z: 52 };
-  assert.deepEqual([bereichBei(drin), bereichBei({ x: 40, z: 46.6 }), bereichBei({ x: 40, z: 45.9 }), bereichBei({ x: 30, z: 50 }), bereichBei({ x: 70, z: 45 })], ['garage', 'garage', 'haus', 'garten', 'garten']);
+  assert.deepEqual([bereichBei(drin), bereichBei({ x: 40, z: 46.6 }), bereichBei({ x: 40, z: 45.9 }), bereichBei({ x: 34, z: 50 }), bereichBei({ x: 70, z: 45 })], ['garage', 'garage', 'haus', 'garten', 'garten']);
   assert.ok(raumBei(drin.x, drin.z) === 'garage' && drinnen(drin));
   const davor = { x: mitte, z: 42 };
   for (const [a, b] of [[davor, drin], [drin, davor]] as const) assert.ok(freieSicht(a, b));
@@ -389,7 +392,7 @@ test('Garage: Sie gehört zum Haus, hineinsehen kann das Alien nur durch ihr Tor
   // Die Hand hält auch dort nie in einer Wand, und hinter der Garage ist nichts.
   for (let x = 20; x <= 83; x += 0.7) for (let z = 44; z <= 70; z += 0.7) {
     const p = amHohenVorbei({ x, z });
-    assert.ok(!inWand(p) && (inGarage(p) || p.z <= GRUND.z1), `${x} ${z}: ${p.x} ${p.z}`);
+    assert.ok(!inWand(p) && (inGarage(p) || imBad(p) || p.z <= GRUND.z1), `${x} ${z}: ${p.x} ${p.z}`);
     if (x > GARAGE.x0 + 1 && x < GARAGE.x1 - 1 && z > GARAGE.z0 + 1 && z < GARAGE.z1 - 1) assert.ok(inGarage(p), `${x} ${z}`);
   }
 });

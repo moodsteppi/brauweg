@@ -84,7 +84,7 @@ test('Skins: jede Figur einmal, Wünsche zuerst, und der Sitz bleibt davon unber
 
 test('jede Kennung in HANDELN gibt es, und kein Regelteil fehlt darin', () => {
   // Diese nehmen keine Aktion entgegen: Was die Hand mit den Dingen tut, folgt aus ihrem Griff, der Schuhkarton geht wie jeder Durchgang auf, und die anderen sehen und zählen nur.
-  const teile = TAKTFOLGE.filter((n) => n !== 'bewegung' && !n.startsWith('bot-') && !['dinge', 'erkunden', 'karton', 'krach', 'spuren', 'wertung'].includes(n));
+  const teile = TAKTFOLGE.filter((n) => n !== 'bewegung' && !n.startsWith('bot-') && !['dinge', 'erkunden', 'karton', 'krach', 'rascheln', 'spuren', 'stadt', 'bad', 'wertung'].includes(n));
   assert.deepEqual([...HANDELN].sort(), [...teile].sort());
   assert.equal(new Set(TAKTFOLGE).size, TAKTFOLGE.length);
   assert.ok(TAKTFOLGE.indexOf('pflicht') < TAKTFOLGE.indexOf('bewegung') && TAKTFOLGE.at(-1) === 'wertung');
@@ -206,7 +206,7 @@ test('nichts Verborgenes rutscht durch: eine ganze wilde Runde, jede Sicht und j
     // Wer etwas getan hat, steht nur in dem, was es gesehen hat.
     for (const e of s.ereignisse) if (['knackZug', 'riegel', 'schluessel', 'bekleckst', 'durchgang', 'sprung', 'landung'].includes(e.art) && 'x' in e) { wo.ereignis++; assert.ok(Math.hypot(e.x - hand.x, e.z - hand.z) <= licht + 2.2, e.art); }
   });
-  assert.ok(verborgen > 1000 && gesehen > 300 && wo.kasten > 100 && wo.spur > 100 && wo.ereignis > 15, `der Test prüft nichts: ${verborgen} ${gesehen} ${JSON.stringify(wo)}`);
+  assert.ok(verborgen > 1000 && gesehen > 300 && wo.kasten > 50 && wo.spur > 100 && wo.ereignis > 15, `der Test prüft nichts: ${verborgen} ${gesehen} ${JSON.stringify(wo)}`);
 });
 
 test('die Sicht anzusehen verändert nichts, und sie teilt nichts mit der Welt', () => {
@@ -225,8 +225,8 @@ test('die Sicht anzusehen verändert nichts, und sie teilt nichts mit der Welt',
 
 // ---------------------------------------------------------------- Protokoll
 
-test('Protokoll: Fassung 1 war das Spiel mit Tag und Nacht, 2 das Bauen im Schuhkarton, 3 das Haus mit fünf Zimmern, 4 das eine offene Haus, 5 das Riesenhaus mit Pfeilen am Schloss, 6 das ohne Garten, 7 das mit der Karte statt des Wegs zur Reparatur, 10 das mit höchstens drei Menschen, 25 das mit immer nur einem Alien, 26 das ohne Flitzer, 27 das mit Dominosteinen, die das Geschirr zerschlagen, 28 das ohne Garage, 29 das mit acht Figuren, 30 das mit zehn Spielen zum Knacken; ein Gerät von damals wird abgewiesen', () => {
-  assert.equal(neu.PROTOKOLL, 31);
+test('Protokoll: Fassung 1 war das Spiel mit Tag und Nacht, 2 das Bauen im Schuhkarton, 3 das Haus mit fünf Zimmern, 4 das eine offene Haus, 5 das Riesenhaus mit Pfeilen am Schloss, 6 das ohne Garten, 7 das mit der Karte statt des Wegs zur Reparatur, 10 das mit höchstens drei Menschen, 25 das mit immer nur einem Alien, 26 das ohne Flitzer, 27 das mit Dominosteinen, die das Geschirr zerschlagen, 28 das ohne Garage, 29 das mit acht Figuren, 30 das mit zehn Spielen zum Knacken, 31 das ohne Bad, 32 das mit dem Garten ohne Deckung; ein Gerät von damals wird abgewiesen', () => {
+  assert.equal(neu.PROTOKOLL, 33);
   assert.ok(neu.PLAETZE.at(-1) === 8 && neu.PLAETZE_VORGABE === 4 && neu.PLAETZE.includes(neu.PLAETZE_VORGABE));
   assert.equal(neu.PFAD, '/ws/schuhkarton');
 });

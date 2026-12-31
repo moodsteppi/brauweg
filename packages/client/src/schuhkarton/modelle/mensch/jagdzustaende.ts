@@ -16,6 +16,7 @@ import { anstrengung, atem, laufen, type Lauf, type Zustandsart } from './grundh
 import { fuesse, fuss, haende, hand, lege, type Pose, type Seite } from './pose';
 import { klemme, mische, spur, stufe, welle } from './rechnen';
 import { SABOTAGEHALTUNGEN } from './sabotagehaltungen';
+import { schwimmt } from './schwimmen';
 
 /** Hand an einen Punkt vor der Figur, in Metern; `x` zählt nach außen. */
 const fasseAn = (p: Pose, s: Seite, bau: Koerperbau, x: number, y: number, z: number, mehr: { ell?: number; auf?: number; raum?: number } = {}): void =>
@@ -401,6 +402,7 @@ export const JAGDZUSTAENDE = {
   liegt: { haltung: liegt, haerte: 22, haengt: true },
   zieht_hoch: { haltung: ziehtHoch, haerte: 30, haengt: true },
   klettert: { haltung: klettert, haerte: 22, haengt: true },
+  schwimmt: { haltung: schwimmt, haerte: 14, haengt: true },
   // Die Namen setzt jagd/schlupf.ts zusammen. Hart, denn nach zwei Zehnteln ist alles vorbei; wer oben war, federt danach nach.
   springt_hinein: { haltung: springtHinein, haerte: 36, luft: true },
   springt_heraus: { haltung: springtHeraus, haerte: 36, luft: true },

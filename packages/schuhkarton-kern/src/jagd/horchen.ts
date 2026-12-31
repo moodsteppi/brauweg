@@ -13,6 +13,7 @@
 import { zaehle, stoert, pause } from './alien-hand.js';
 import { imKarton } from './arena.js';
 import { imRohr } from './rohre.js';
+import { imStadt } from './stadt.js';
 import { istWeg } from './sicht.js';
 import { untenDrin } from './tunnel.js';
 import type { Aktion, Kontext, Mensch, MenschId, MenschZustand, RegelteilFabrik, Teilsicht, Welle } from './typen.js';
@@ -26,11 +27,11 @@ export const wellenankunft = (w: Welle, p: { x: number; z: number }): number => 
 /** Sitzt er gerade an einer Aufgabe? Nur die Hände ruhen lassen genügt nicht, er muss abbrechen oder weggehen. */
 export const amWerk = (zustand: MenschZustand): boolean => zustand === 'knackt';
 /** Bewegt er sich, arbeitet er, oder klingt noch etwas nach? */
-export const istLaut = (f: Mensch, zeit: number): boolean => f.tempo > MENSCH.leise || !f.amBoden || f.hochzug !== null || amWerk(f.zustand) || zeit < f.lautBis;
+export const istLaut = (f: Mensch, zeit: number): boolean => (f.tempo > MENSCH.leise && !f.schwimmt) || !f.amBoden || f.hochzug !== null || amWerk(f.zustand) || zeit < f.lautBis;
 /** Im Blech ist auch der leiseste Schritt zu hören. */
 export const droehnt = (f: Pick<Mensch, 'tempo' | 'lautBis'>, zeit: number): boolean => f.tempo > ROHRWERTE.steht || zeit < f.lautBis;
 /** Findet die Welle ihn? */
-const verraten = (f: Mensch, zeit: number): boolean => (imRohr(f.y) ? f.gang === null && droehnt(f, zeit) : untenDrin(f.y)) || (!f.verdeckt && f.gang === null && istLaut(f, zeit));
+const verraten = (f: Mensch, zeit: number): boolean => (imRohr(f.y) || imStadt(f.y) ? f.gang === null && droehnt(f, zeit) : untenDrin(f.y)) || (!f.verdeckt && f.gang === null && istLaut(f, zeit));
 
 export const horchen: RegelteilFabrik = () => {
   /** Über wen die Welle schon hinweg ist. */

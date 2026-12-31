@@ -1,7 +1,7 @@
 /**
  * Der Bot für das Alien.
  *
- * Er sieht k.sichtFuer(sitz) für den Sitz aus k.botSitze('alien'), also nur den Lichtkreis um seine Hand, niemanden im Versteck, aber jeden im Garten, und
+ * Er sieht k.sichtFuer(sitz) für den Sitz aus k.botSitze('alien'), also nur den Lichtkreis um seine Hand, niemanden im Versteck, aber jeden, der offen durch den Garten läuft, und
  *   handelt mit k.handeln(sitz, aktion): 'hand' führt, 'greifen' packt zu und legt ab, 'schlag', 'horchen', 'reparieren' und 'aufhoeren', dazu die Züge der Minispiele.
  *
  * Er weiß nur, was er gesehen oder erhorcht hat. Wer verschwindet, steht für ihn dort, wo er zuletzt war (Merker.gesehen), und das wird
@@ -14,10 +14,13 @@
  */
 import { AUSGAENGE, GRABUNG, INNEN, KARTON, RAUMSCHIFF, STATIONEN, bisKarton, drinnen, fachMitte, freieSicht, imKarton, klemme } from '../arena.js';
 import { GAENGE } from '../deckung.js';
+import { BADVERSTECKE } from '../badmoebel.js';
 import { aufsGelaende, insHaus } from '../grund.js';
+import { GRUEN, gangenden, gruenRand } from '../gruen.js';
 import { amWerk } from '../horchen.js';
 import { richtungsWinkel } from '../krach.js';
 import { ROHRLOECHER, imRohr, rohrDavor, rohrweg } from '../rohre.js';
+import { imStadt, stadtDavor } from '../stadt.js';
 import { LOECHER, tunnelBei, untenDrin } from '../tunnel.js';
 import { alleSchluessel, vorPanne } from '../tun.js';
 import type { Aktion, BotKontext, Menschenzahl, MenschId, MenschSicht, Punkt, Punkt3, RegelteilFabrik, Sicht } from '../typen.js';
@@ -30,17 +33,21 @@ import { inSpanne, pflichtVon, weit, type Pflichtblick, type Spielblick } from '
 import { ALIENS, BLICK, JAGD, MINISPIEL, type AlienStaerke, type Spanne, type Staerke } from './werte.js';
 
 interface Spielstand { seit: number; ab: number; dauer: number; nr: number; patzerBei: number; winkel: number; haelt: boolean; zuletzt: number }
-/** Wohin er gerade geht, wenn er niemanden sieht. `ding`: dort nachsehen; `bis`: so lange höchstens. */
-/** `loch`: Dorthin geht es, weil es darunter gerade jemanden spürte. */
-interface Gang { ort: Punkt; bis: number; ding: number | null; loch?: boolean }
+/**
+ * Wohin er gerade geht, wenn er niemanden sieht. `ding`: dort nachsehen; `loch`: Dorthin geht es, weil es darunter gerade jemanden spürte; `blind`: dort auf gut Glück ins Grüne
+ * greifen; `bis`: so lange höchstens.
+ */
+interface Gang { ort: Punkt; bis: number; ding: number | null; loch?: boolean; blind?: true }
 interface Merker {
   gesehen: Map<MenschId, Punkt & { um: number }>;
   /** Das letzte Echo: Dort hat sich jemand bewegt, oder er steckt darunter in einem Tunnel. */
   gehoert: (Punkt3 & { um: number }) | null;
   /** Aus dieser groben Richtung kam eben ein Krachmacher, und es hat sich entschlossen, dort nachzusehen. */
   laerm: { richtung: number; um: number } | null;
-  /** Wer ausgebrochen ist und noch nicht durchs Tor war, und wo er zuletzt war. Sieht es ihn nicht mehr, steckt er in einem Strauch. */
+  /** Wer ausgebrochen ist und noch nicht durchs Tor war, und wo er zuletzt war. Sieht es ihn nicht mehr, steckt er im Grünen oder in einem Strauch. */
   draussen: Map<MenschId, Punkt>;
+  /** Wann es zuletzt in welchem Grün suchte (gruen.ts). */
+  durchsucht: Map<number, number>;
   /** Während es repariert, bricht jemand aus: Dann lässt es alles liegen. */
   alarm: boolean;
   /** Dann horcht es, wenn es kann und niemanden sieht; null = darüber hat es noch nicht nachgedacht. */
@@ -84,10 +91,10 @@ const greifbar = (f: MenschSicht): boolean => !imKarton(f) && !f.blinkt && f.zus
  */
 const RUNDE: readonly (Punkt & { nr: number | null; eng?: boolean })[] = [
   // Vor der Grabung sieht es nichts, sie liegt unter der Erde.
-  ...AUSGAENGE.filter((d) => d !== GRABUNG).map((d) => ({ x: klemme(d.a.x, 3, INNEN.x1 - 3), z: klemme(d.a.z, 3, INNEN.z1 - 3), nr: d.nr })),
-  ...[[18.4, 36.6], [28, 27], [12, 28], [45, 36], [53, 29], [58, 43], [38, 33], [25, 12], [18, 15], [27, 19], [44, 10], [57, 16], [40, 17], [44.2, 52.4], [57.4, 51.6], [58, 60.6]].map(([x, z]) => ({ x: x!, z: z!, nr: null })),
+  ...AUSGAENGE.filter((d) => d !== GRABUNG).map((d) => ({ ...insHaus(d.a, 3), nr: d.nr })),
+  ...[[18.4, 36.6], [28, 27], [12, 28], [45, 36], [53, 29], [58, 43], [38, 33], [25, 12], [18, 15], [27, 19], [44, 10], [57, 16], [40, 17], [44.2, 52.4], [57.4, 51.6], [58, 60.6], [12, 51], [22.4, 54], [14.6, 60.4]].map(([x, z]) => ({ x: x!, z: z!, nr: null })),
   // Hinter den Rand vom Raumschiff sieht es auch erst von oben.
-  ...[...GAENGE, fachMitte(1, 1), fachMitte(4, 1), RAUMSCHIFF].map(({ x, z }) => ({ x, z, nr: null, eng: true })),
+  ...[...GAENGE, fachMitte(1, 1), fachMitte(4, 1), RAUMSCHIFF, ...[0, 3, BADVERSTECKE.length - 1].map((i) => BADVERSTECKE[i]!)].map(({ x, z }) => ({ x, z, nr: null, eng: true })),
 ];
 
 // ---------------------------------------------------------------- Die Minispiele
@@ -111,6 +118,7 @@ function stand(a: Spielblick): { getan: number; von: number } {
     case 'schalter': return { getan: Math.max(0, 3 - schalterLoesung(a.an).length), von: 3 };
     case 'fernseher': return { getan: a.an ? 0 : 1, von: 1 };
     case 'motor': return { getan: a.raus.filter(Boolean).length, von: a.raus.length };
+    case 'wanne': return { getan: a.dran, von: a.plan.length };
   }
 }
 type Zug = Extract<Aktion, { art: 'spiel' }>['zug'];
@@ -189,6 +197,7 @@ function zugFuer(a: Spielblick, sp: Spielstand, zeit: number, patzt: boolean, zu
       const stecker = a.raus.findIndex((raus, i) => !raus && funkt(a, i, zeit) === patzt && funkt(a, i, zeit + MINISPIEL.stecker) === patzt);
       return dran && stecker >= 0 ? { spiel: 'motor', stecker, um: zeit } : null;
     }
+    case 'wanne': { const griff = a.plan[a.dran]; return dran && griff !== undefined ? { spiel: 'wanne', griff: patzt ? 1 - griff : griff } : null; }
   }
 }
 
@@ -198,7 +207,7 @@ export const botAlienMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => ()
   const st: AlienStaerke = ALIENS[staerke];
   const merker = new Map<number, Merker>();
   const neu = (k: BotKontext): Merker => ({
-    gesehen: new Map(), draussen: new Map(), gehoert: null, laerm: null, alarm: false, horchUm: null, spurUm: 0, schont: new Map(), imKarton: new Set(), warf: null, ziel: null, zielSeit: 0, griffUm: 0, daneben: null, faust: false,
+    gesehen: new Map(), draussen: new Map(), durchsucht: new Map(), gehoert: null, laerm: null, alarm: false, horchUm: null, spurUm: 0, schont: new Map(), imKarton: new Set(), warf: null, ziel: null, zielSeit: 0, griffUm: 0, daneben: null, faust: false,
     druck: null, abgelegt: false, repariertUm: null, ruheBis: k.zeit + st.reaktion[1], war: RUNDE.map(() => 0), geprueft: new Map(), suche: null, amKartonSeit: null, meidetBis: 0, spiel: null,
   });
 
@@ -230,7 +239,7 @@ export const botAlienMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => ()
     const { hand } = s.alien, licht = lichtWeite(s.alien.pannen);
     RUNDE.forEach((p, i) => { if (weit(p, hand) < (p.eng ? DECKUNG.nah : licht * 0.5)) m.war[i] = k.zeit; });
     if (m.warf !== null && s.menschen.some((f) => f.id === m.warf && f.zustand !== 'geworfen' && f.zustand !== 'zappelt')) m.warf = null;
-    for (const e of s.ereignisse) if (e.art === 'ausbruch') m.draussen.set(e.mensch, { x: e.x, z: e.z });
+    for (const { mensch, x, z } of s.ausbrecher) { m.draussen.set(mensch, { x, z }); m.gesehen.set(mensch, { x, z, um: k.zeit }); }
     for (const f of s.menschen) {
       if (greifbar(f)) m.gesehen.set(f.id, { x: f.x, z: f.z, um: k.zeit });
       if (drinnen(f)) m.draussen.delete(f.id); else m.draussen.set(f.id, { x: f.x, z: f.z });
@@ -276,7 +285,20 @@ export const botAlienMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => ()
   const neben = (p: Punkt, um: Punkt): Punkt => (drinnen(um) ? imHaus(p) : aufsGelaende(p));
   const imHaus = (p: Punkt): Punkt => insHaus(p, 0.1);
 
-  /** Niemand zu sehen. Verschwundene zuerst, dann die Sträucher, wenn jemand im Garten fehlt, dann das letzte Echo, dann Spuren, sonst seine Runde; und überall vielleicht ein Blick unter ein Ding. */
+  /** Er verschwand im Garten: in dem Grün, das dort am nächsten ist. In einen Heckengang kommt es nicht hinein, also wartet es am anderen Ende; sonst sieht es nach und greift manchmal hinein. */
+  function imGruenen(k: BotKontext, m: Merker, s: Sicht, p: Punkt, weite: number): Gang | null {
+    const g = GRUEN.filter((x) => -gruenRand(x, p) < weite && (m.durchsucht.get(x.nr) ?? -Infinity) < k.zeit - JAGD.wieder).sort((a, b) => gruenRand(b, p) - gruenRand(a, p))[0], { hand } = s.alien;
+    if (!g) return null;
+    m.durchsucht.set(g.nr, k.zeit);
+    if (g.art === 'heckengang') {
+      const ort = gangenden(g).sort((a, b) => weit(b, p) - weit(a, p))[0]!;
+      return { ort, ding: null, bis: k.zeit + weit(hand, ort) / ALIEN.handTempo + inSpanne(JAGD.amGang, k.zufall()) };
+    }
+    const ort = { x: g.x + (k.zufall() - 0.5) * g.b * 0.6, z: g.z + (k.zufall() - 0.5) * g.t * 0.6 };
+    return { ort, ding: null, bis: k.zeit + weit(hand, ort) / ALIEN.handTempo + inSpanne(JAGD.umsehen, k.zufall()), ...(k.zufall() < JAGD.greiftInsGruene ? { blind: true as const } : {}) };
+  }
+
+  /** Niemand zu sehen. Verschwundene zuerst, dann Gras, Büsche und Sträucher, wenn jemand im Garten fehlt, dann das letzte Echo, dann Spuren, sonst seine Runde; und überall vielleicht ein Blick unter ein Ding. */
   function suche(k: BotKontext, m: Merker, s: Sicht): Gang {
     const { hand } = s.alien, licht = lichtWeite(s.alien.pannen), zufall = (): number => k.zufall(), bis = (): number => k.zeit + inSpanne(JAGD.umsehen, zufall());
     const frei = (p: Punkt): boolean => k.zeit >= m.meidetBis || !amVollenKarton(s, p);
@@ -289,6 +311,8 @@ export const botAlienMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => ()
 
     const letzter = [...m.gesehen.values()].filter(frei).sort((a, b) => b.um - a.um)[0];
     if (letzter) {
+      const gruen = drinnen(letzter) ? null : imGruenen(k, m, s, letzter, JAGD.imGruenen);
+      if (gruen) { m.gesehen.clear(); return gruen; }
       const versteck = zufall() < JAGD.schautSicher ? dingBei(letzter, letzter.um) : null;
       // Unter dem ersten war niemand: Dann sieht es noch unter dem nächsten nach, bis es ihn vergisst.
       if (!versteck) m.gesehen.clear();
@@ -297,12 +321,14 @@ export const botAlienMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => ()
     const fort = [...m.draussen.values()][0];
     if (fort) {
       const strauch = s.dinge.filter((d) => d.lage === 'steht' && !drinnen(d) && (m.geprueft.get(d.nr) ?? -Infinity) < k.zeit - JAGD.wieder).sort((a, b) => weit(a, fort) - weit(b, fort))[0];
+      const gruen = imGruenen(k, m, s, fort, strauch ? weit(strauch, fort) : Infinity);
+      if (gruen) return gruen;
       if (strauch) return { ort: { x: strauch.x, z: strauch.z }, ding: strauch.nr, bis: k.zeit + weit(hand, strauch) / ALIEN.handTempo + 3 };
     }
     if (m.gehoert && frei(m.gehoert)) {
       if (untenDrin(m.gehoert.y)) {
         // Hinunter und in die Rohre kommt es nicht. Es lauert dort, wo er am ehesten wieder herauskommt.
-        const p = m.gehoert, rohr = imRohr(p.y), { netz } = tunnelBei(p.x, p.z).tunnel, loch = (rohr ? ROHRLOECHER.filter((_, nr) => rohrweg(p, nr).laenge < Infinity).map(rohrDavor) : LOECHER.filter((l) => l.netz === netz)).filter(frei).sort((a, b) => weit(a, p) - weit(b, p))[0];
+        const p = m.gehoert, rohr = imRohr(p.y), { netz } = tunnelBei(p.x, p.z).tunnel, loch = (imStadt(p.y) ? [stadtDavor] : rohr ? ROHRLOECHER.filter((_, nr) => rohrweg(p, nr).laenge < Infinity).map(rohrDavor) : LOECHER.filter((l) => l.netz === netz)).filter(frei).sort((a, b) => weit(a, p) - weit(b, p))[0];
         m.gehoert = null;
         if (loch) return { ort: { x: loch.x, z: loch.z }, ding: null, bis: k.zeit + weit(hand, loch) / ALIEN.handTempo + inSpanne(JAGD.amLoch, zufall()), loch: !rohr && weit(p, loch) < SCHLAG.loch.nah };
       }
@@ -402,13 +428,17 @@ export const botAlienMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => ()
     if (!f) {
       horche(k, sitz, m, s);
       m.ziel = null;
+      // Eben bricht jemand aus, und noch zeigt es ihm, wo: hin.
+      const bricht = s.ausbrecher[0];
+      if (bricht) { m.suche = null; fuehre(bricht); return; }
       if (!m.suche || k.zeit >= m.suche.bis || (m.suche.ding === null && (m.gehoert || m.laerm))) { m.suche = suche(k, m, s); m.faust = k.zufall() < st.faustVersteck; }
-      const { ding, ort } = m.suche;
+      const { ding, ort, blind } = m.suche;
       // Eben hat es hier unten jemanden gespürt: Ein Schlag auf das Loch wirft ihn heraus, wenn er noch darunter steht.
       if (m.suche.loch && eigen.schlagPause === 0 && k.zeit >= m.ruheBis && weit(ort, hand) < SCHLAG.loch.trifft / 2) {
         m.suche.loch = false;
         if (m.faust) { k.handeln(sitz, { art: 'schlag' }); return; }
       }
+      if (blind && k.zeit >= m.ruheBis && eigen.griffPause === 0 && weit(ort, hand) < ALIEN.angekommen) { m.suche = { ort, ding: null, bis: k.zeit + 0.9 }; greife(ort, false); return; }
       if (ding !== null && k.zeit >= m.ruheBis && weit(ort, hand) < ALIEN.angekommen) {
         // Verschwand hier eben jemand, haut es drauf: Das räumt auch die Verstecke daneben aus.
         if (m.faust && eigen.schlagPause === 0 && m.gesehen.size > 0) { m.geprueft.set(ding, k.zeit); m.suche = null; k.handeln(sitz, { art: 'schlag' }); return; }

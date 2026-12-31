@@ -60,7 +60,7 @@ export class Garagenwege {
         k.zug(RAND, FARBE.tinte, 1.8, 0.02);
       }));
       k.an(boden, () => k.bei(amBoden(BRETTERLOCH.x, 0.03, z, dreh), () => {
-        k.bei(lage(0, -0.7, 0), () => k.fleck(FLECK.schein, 1.5, 1.4, dreh ? '#a98cff' : '#ffd98a', 0.3, 0.6));
+        k.bei(lage(0, -0.7, 0.006), () => k.fleck(FLECK.schein, 1.5, 1.4, dreh ? '#a98cff' : '#ffd98a', 0.3, 0.6));
         for (const [x, y, g] of [[-0.9, -0.5, 0.13], [0.7, -0.9, 0.09], [1.05, -0.35, 0.16], [-0.35, -1.1, 0.07], [0.2, -0.4, 0.1]] as const) k.bei(lage(x, y, 0.004), () => k.blatt(kreis(g, 5), { farbe: dreh ? '#d9c79c' : '#8f889f', linie: 0.8 }));
       }));
       for (const nr of [0, 1] as const) {
@@ -88,8 +88,8 @@ export class Garagenwege {
     // Der Rahmen der Klappe, in der Küche gut zu sehen: Daran erkennt man von unten, dass es dort oben hindurchgeht.
     for (const [a, z, dreh, auf] of [[h.kueche, INNEN.z1, Math.PI, 0], [h.garage, GARAGE.z0, 0, GARAGENTIEFE]] as const) a.k.an(a.oben, () => a.k.bei(lage(RUTSCHKLAPPE.x, RUTSCHKLAPPE.unten + auf, z, dreh), () => {
       const hh = RUTSCHKLAPPE.oben - RUTSCHKLAPPE.unten, lack: Anstrich = { farbe: FARBE.terrakotta, muster: 'stift', linie: 1.4 };
-      for (const s of [-1, 1]) a.k.bei(lage(s * (RUTSCHKLAPPE.breite / 2 + 0.12), 0, 0.08), () => a.k.brett(0.26, hh + 0.24, 0.18, lack));
-      a.k.bei(lage(0, hh, 0.08), () => a.k.brett(RUTSCHKLAPPE.breite, 0.26, 0.18, lack));
+      for (const s of [-1, 1]) a.k.bei(lage(s * (RUTSCHKLAPPE.breite / 2 + 0.12), 0, 0.085), () => a.k.brett(0.26, hh + 0.24, 0.17, lack));
+      a.k.bei(lage(0, hh, 0.085), () => a.k.brett(RUTSCHKLAPPE.breite, 0.26, 0.17, lack));
     }));
     this.tuer = new Garagentuer(h, sanft);
     this.luke = [k.gelenk('schiffsluke-unten'), k.gelenk('schiffsluke-oben')];

@@ -1,6 +1,6 @@
 /**
  * Entscheidet je Bildpunkt, was von Haus und Arm zu sehen ist. Ein Zimmer ist EIN Netz, einzelne Wände oder Tische lassen sich
- * darin nicht verstecken. Vier Dinge:
+ * darin nicht verstecken. Diese Dinge:
  *
  *  - Steht beim Menschen ein Gegenstand vor der eigenen Figur (ein Würfel, ein Busch, das Sofa), wird er im Ganzen durchscheinend: Der Umriss
  *    bleibt als Strich, die Flächen gehen. Ein Loch darin ginge auch, aber dann schaute man in etwas Hohles.
@@ -12,6 +12,7 @@
  *    hohes Möbel den Blick verstellt, ein Schatten; im Kleiderschrank nur, was dicht unter der Hand ist. Das ist keine
  *    Zierde: Was im Dunkeln geschieht, schickt der Server nicht, und ein heller leerer Boden sähe aus, als wäre niemand dort.
  *  - Arm und Hand des Alien lassen sich durchscheinend stellen, damit es sieht, wonach es greift.
+ *  - Ein Schild wird durchscheinend, sobald jemand dahintersteht, für beide Seiten und für jeden Menschen, den man sieht. Vor wem, rechnet freihalten.ts aus.
  *
  * Alle Höhen gelten im Bild, auch die der Körper: In der Garage liegen sie tiefer als im Kern (ebene.ts).
  *
@@ -21,6 +22,7 @@
 import { Vector2, Vector3, Vector4, type Material, type Object3D, type PerspectiveCamera, type WebGLRenderer } from 'three';
 
 import { FEST, HANDHOCH, HOCHPLATTEN, imSchrank, INNEN, KARTON, klemme, MAUER, MAUERN, MAUSELOECHER, MOEBEL, PAPPE, RAUMSCHIFF, RUTSCHBAHN, RUTSCHE as SPULE, SCHRANK, TUEREN, unterkante } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { BAD, BADTUER } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
 import { DECKMOEBEL } from '@brauweg/schuhkarton-kern/jagd/deckung';
 import { GARAGE, GARAGENTIEFE, GARAGENTOR, GARTENTUEREN, inGarage } from '@brauweg/schuhkarton-kern/jagd/grund';
 import type { Punkt, Punkt3, Rechteck } from '@brauweg/schuhkarton-kern/jagd/typen';
@@ -28,7 +30,9 @@ import { DECKUNG } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { STUECKMASS, STUECKORT } from '../modelle/stil-haus';
 import { bodenhoehe, insBild, tiefe } from './ebene';
+import { durchblickt, SCHILDER_HOECHSTENS, type Durchblick } from './freihalten';
 import { ARMLUFT } from './kameraarm';
+import { badkoerper } from './freiblick-bad';
 import { auskunft } from './modelle/raumblick';
 import { RAHMEN } from './modelle/tuerrahmen';
 
@@ -51,7 +55,7 @@ const vier = (k: { x0: number; x1: number; z0: number; z1: number }): string => 
 
 /** Ein Körper, der im Ganzen verschwindet: `teile` sagen, wo er wirklich steht, die Kanten, was mit ihm verschwindet. `geist`: Er wird durchscheinend, statt wie eine Wand bis auf einen Sockel zu fehlen. */
 export interface Koerper { name: string; aussen: boolean; geist: boolean; x0: number; x1: number; z0: number; z1: number; y0: number; y1: number; teile: readonly (Rechteck & { unten: number; oben: number })[] }
-const AUSSEN: ReadonlySet<string> = new Set(['west', 'ost', 'nord', 'sued', 'garage-nord', ...['west', 'ost', 'sued'].flatMap((s) => [`garage-${s}`, `garage-${s}-aussen`])]);
+const AUSSEN: ReadonlySet<string> = new Set(['west', 'ost', 'nord', 'sued', 'garage-nord', ...['west', 'ost', 'sued'].flatMap((s) => [`garage-${s}`, `garage-${s}-aussen`]), 'bad-nord', 'bad-west', 'bad-ost', 'bad-sued']);
 const um = (name: string, x0: number, x1: number, z0: number, z1: number, y1: number, teile: Koerper['teile'], y0 = FUSSLEISTE, geist = false): Koerper => ({ name, aussen: AUSSEN.has(name), geist, x0, x1, z0, z1, y0, y1, teile });
 const voll = (r: Rechteck, oben: number, unten = 0): Koerper['teile'][number] => ({ x: r.x, z: r.z, b: r.b, t: r.t, unten, oben });
 /** Dasselbe in der Garage, wo im Bild alles tiefer steht. */
@@ -119,6 +123,8 @@ function sammle(): Koerper[] {
   const sturz = FEST.find((f) => f.id === 'sturz-schrank')!;
   /** Zwischen Küche und Garage, für beide Seiten dasselbe. */
   const doppelt = voll({ x: gx, z: (z1 + g.z0) / 2, b: g.x1 - g.x0 + d, t: g.z0 - z1 }, HOCH, -GARAGENTIEFE);
+  /** Und zwischen Wohnzimmer und Bad. */
+  const doppeltBad = voll({ x: (BAD.x0 + BAD.x1) / 2, z: (z1 + BAD.z0) / 2, b: BAD.x1 - BAD.x0 + d, t: BAD.z0 - z1 }, HOCH);
   /** Eine Außenwand der Garage: Innen reicht sie bis auf deren Boden, die Fassade nur bis auf die Wiese. Beide gehen zusammen, jede behält ihren Sockel. `x`, `z`: ganz außen, dazwischen, ganz innen. */
   const garagenwand = (seite: string, x: readonly number[] | null, z: readonly number[] | null, wo: Rechteck): Koerper[] => {
     const teile = [voll(wo, HOCH, -GARAGENTIEFE)];
@@ -134,7 +140,7 @@ function sammle(): Koerper[] {
     um('ost', x1 - BEHANG, x1 + d, z0 - d, z1 + d, HOCH, [voll({ x: x1 + d / 4, z: (z0 + z1) / 2, b: d / 2, t: z1 - z0 + 2 }, HOCH)]),
     um('nord', x0 - d, x1 + d, z0 - d, z0 + BEHANG, HOCH, [voll({ x: (x0 + x1) / 2, z: z0 - d / 4, b: x1 - x0 + 2, t: d / 2 }, HOCH)]),
     // Vor der Küche ist sie doppelt: Dahinter kommt gleich die Wand der Garage, und beide gehen zusammen. Der Sockel bleibt auf jeder Seite über ihrem eigenen Boden stehen.
-    um('sued', x0 - d, x1 + d, z1 - BEHANG, g.z0 - INNEN_AB, HOCH, [voll({ x: (x0 + x1) / 2, z: z1 + d / 4, b: x1 - x0 + 2, t: d / 2 }, HOCH), doppelt]),
+    um('sued', x0 - d, x1 + d, z1 - BEHANG, g.z0 - INNEN_AB, HOCH, [voll({ x: (x0 + x1) / 2, z: z1 + d / 4, b: x1 - x0 + 2, t: d / 2 }, HOCH), doppelt, doppeltBad]),
     um('garage-nord', g.x0 - INNEN_AB, g.x1 + INNEN_AB, g.z0 - INNEN_AB, g.z0 + BEHANG, HOCH, [doppelt], FUSSLEISTE - GARAGENTIEFE),
     ...garagenwand('west', [g.x0 - d, g.x0 - INNEN_AB, g.x0 + BEHANG], null, { x: g.x0 - d / 4, z: gz, b: d / 2, t: g.z1 - g.z0 + d }),
     ...garagenwand('ost', [g.x1 + d, g.x1 + INNEN_AB, g.x1 - BEHANG], null, { x: g.x1 + d / 4, z: gz, b: d / 2, t: g.z1 - g.z0 + d }),
@@ -148,17 +154,23 @@ function sammle(): Koerper[] {
     drunten(um(RUTSCHE, SPULE.x - SPULE.b / 2 - 0.3, mitte.x + fuss + 0.6, g.z0 + 0.1, mitte.z + fuss + 0.4, 8.5, rutschteile.map((f) => voll(f.rund ? { ...f, b: f.b * 0.86, t: f.t * 0.86 } : f, f.y, unterkante(f))), 0.02, true)),
     drunten(um(RUTSCHE_OBEN, SPULE.x - SPULE.b / 2 - 0.3, mitte.x + fuss + 0.6, g.z0 + 0.1, mitte.z + fuss + 0.4, 8.5, [voll({ ...mitte, b: 2 * fuss * 0.86, t: 2 * fuss * 0.86 }, 7.4, SPULENOBERTEIL)], SPULENOBERTEIL, true)),
     ...schiff().map(drunten),
+    ...badkoerper(um, voll, { hoch: HOCH, behang: BEHANG, d, innenAb: INNEN_AB, doppelt: doppeltBad }),
   ];
 }
 export const KOERPER: readonly Koerper[] = sammle();
 
 /** So weit vor einer Wand fängt sie an zu verschwinden, sonst führe die Kamera hindurch, solange sie noch da ist. Weniger als die Luft, die sie sonst davor lässt (kameraarm.ts). */
 const WANDNAEHE = ARMLUFT - 0.05;
+/**
+ * Was schon weg ist, kommt erst wieder, wenn der Blick um so viel daran vorbeigeht, dicht an der Kamera um `nah`. Ohne diesen Abstand zuckte eine Wand oder ein
+ * Schrank bei jedem Zittern des Fingers weg und wieder her, solange der Blick genau an der Kante entlangläuft.
+ */
+const HALT = { sonst: 0.12, nah: 0.04 } as const;
 /** Anteil der Strecke, der durch den Kasten führt; dicht an der Kamera gilt er als dicker. */
-function trifft(a: Punkt3, b: Punkt3, r: Koerper['teile'][number]): boolean {
-  for (const [dick, von, bis] of [[WANDNAEHE, 0, 0.3], [0, 0.3, 0.97]] as const) {
+function trifft(a: Punkt3, b: Punkt3, r: Koerper['teile'][number], weg: boolean): boolean {
+  for (const [dick, von, bis] of [[WANDNAEHE + (weg ? HALT.nah : 0), 0, 0.3], [weg ? HALT.sonst : 0, 0.3, 0.97]] as const) {
     let t0: number = von, t1: number = bis;
-    for (const [p, q, min, max] of [[a.x, b.x, r.x - r.b / 2 - dick, r.x + r.b / 2 + dick], [a.z, b.z, r.z - r.t / 2 - dick, r.z + r.t / 2 + dick], [a.y, b.y, r.unten - dick, r.oben]] as const) {
+    for (const [p, q, min, max] of [[a.x, b.x, r.x - r.b / 2 - dick, r.x + r.b / 2 + dick], [a.z, b.z, r.z - r.t / 2 - dick, r.z + r.t / 2 + dick], [a.y, b.y, r.unten - dick, r.oben + (weg ? HALT.nah : 0)]] as const) {
       const d = q - p;
       if (Math.abs(d) < 1e-9) { if (p < min || p > max) t1 = -1; continue; }
       const u = (min - p) / d, v = (max - p) / d;
@@ -178,14 +190,24 @@ const kriecht = (p: Punkt3): boolean => p.y < KRIECHT - tiefe(p);
  * sähe man von der Flucht nur eine halbe Pappwand.
  */
 const stecktIn = (k: Koerper, p: Punkt3): boolean => { const rand = kriecht(p) ? 0.9 : k.aussen ? 0.2 : -9; return k.teile.some((r) => Math.abs(p.x - r.x) < r.b / 2 + rand && Math.abs(p.z - r.z) < r.t / 2 + rand); };
-/** Welche Körper zwischen Kamera und Figur stehen. Geprüft wird auch zum Kopf und zu beiden Schultern, sonst fehlte ein halber Mensch. */
-export function davor(kamera: Punkt3, figur: Punkt3): Koerper[] {
+/** Bauch, Kopf und beide Schultern. */
+export function stellenAn(kamera: Punkt3, figur: Punkt3): Punkt3[] {
   const l = Math.hypot(figur.x - kamera.x, figur.z - kamera.z) || 1, sx = (-(figur.z - kamera.z) / l) * 0.3, sz = ((figur.x - kamera.x) / l) * 0.3;
-  const ziele = [[0, 0.5, 0], [0, 1.05, 0], [sx, 0.6, sz], [-sx, 0.6, -sz]].map(([x, y, z]) => ({ x: figur.x + x!, y: Math.max(bodenhoehe(figur), figur.y) + y!, z: figur.z + z! }));
+  return [[0, 0.5, 0], [0, 1.05, 0], [sx, 0.6, sz], [-sx, 0.6, -sz]].map(([x, y, z]) => ({ x: figur.x + x!, y: Math.max(bodenhoehe(figur), figur.y) + y!, z: figur.z + z! }));
+}
+/** Welche Körper zwischen Kamera und Figur stehen. Geprüft wird auch zum Kopf und zu beiden Schultern, sonst fehlte ein halber Mensch. `schon`: Das war eben noch im Weg. */
+export function davor(kamera: Punkt3, figur: Punkt3, schon: readonly Koerper[] = []): Koerper[] {
+  const ziele = stellenAn(kamera, figur);
   // Auf den letzten Metern fährt die Kamera zwischen den Windungen und mitten durch den Glaskern. Dann geht weg, was darüber noch kommt, und das Blech unter ihm bleibt.
   const faehrt = rutscht(figur), da = (k: Koerper): boolean => (k.name === RUTSCHE ? !faehrt : k.name !== RUTSCHE_OBEN || (faehrt && figur.y < k.y0 - 0.8));
-  return KOERPER.filter((k) => da(k) && !(k.name === SCHIFFSBODEN && imSchiff(figur)) && (stecktIn(k, figur) || k.teile.some((r) => !traegt(r, figur) && ziele.some((z) => trifft(kamera, z, r)))));
+  return KOERPER.filter((k) => da(k) && !(k.name === SCHIFFSBODEN && imSchiff(figur)) && (stecktIn(k, figur) || k.teile.some((r) => !traegt(r, figur) && ziele.some((z) => trifft(kamera, z, r, schon.includes(k))))));
 }
+/** Sieht man von dieser Figur überhaupt etwas, wenn `fest` stehen bleibt? Schon eine Schulter genügt. */
+const zuSehen = (kamera: Punkt3, figur: Punkt3, fest: readonly Koerper[]): boolean => stellenAn(kamera, figur).some((z) => !fest.some((k) => k.teile.some((r) => !traegt(r, figur) && trifft(kamera, z, r, false))));
+/** Was für das Alien im Haus stehen bleibt: Die Wände sind für es abgeschnitten, die Tischplatten aus Glas (tischglas.ts). */
+const FUER_DAS_ALIEN = KOERPER.filter((k) => k.geist && !HOCHPLATTEN.some((p) => p.art === k.name));
+/** Zeigt das Bild von oben etwas von ihm, oder steht er ganz hinter einem Möbel? */
+export const vonObenZuSehen = (kamera: Punkt3, figur: Punkt3): boolean => zuSehen(kamera, figur, FUER_DAS_ALIEN);
 /** Steht zwischen den beiden eine Wand? Auf Augenhöhe gefragt. */
 export const wandZwischen = (kamera: Punkt, figur: Punkt): boolean => davor({ ...kamera, y: bodenhoehe(kamera) + 1 }, { ...figur, y: bodenhoehe(figur) }).length > 0;
 
@@ -276,9 +298,9 @@ void freiesLicht() {
   vec3 p = freiPunkt();
   vec2 o = vec2(dot(p, uFreiX.xyz) + uFreiX.w, dot(p, uFreiZ.xyz) + uFreiZ.w), m = uFreiLicht.xy;
   float hell = 1.0 - smoothstep(uFreiLicht.z - 0.7, uFreiLicht.z + 0.25, length(o - m));
-  // Draußen im Garten ist es immer hell: Dort sieht das Alien jeden. Hinein fällt das Licht nur durch die Gartentüren.
-  // Vorn steht nur die Garage; links und rechts von ihr und davor ist Wiese.
-  bool vorn = o.y > HAUSZ1 && (o.x < GARAGEX0 || o.x > GARAGEX1 || o.y > GARAGEZ1);
+  // Draußen im Garten ist es immer hell: Dort sieht das Alien jeden, den nichts deckt. Hinein fällt das Licht nur durch die Gartentüren.
+  // Vorn stehen Bad und Garage; daneben und davor ist Wiese.
+  bool vorn = o.y > HAUSZ1 && (o.x < GARAGEX0 || o.x > GARAGEX1 || o.y > GARAGEZ1) && (o.x < BADX0 || o.x > BADX1 || o.y > BADZ1);
   if (vorn || o.x < HAUSX0 || o.x > HAUSX1 || o.y < HAUSZ0) hell = 1.0;
   else if (hell > 0.0) hell *= freiTuer(m, o, MX, TUERX) * freiTuer(m.yx, o.yx, MZ, TUERZ) * freiTuer(m, o, HAUSX0, GARTENWEST) * freiTuer(m, o, HAUSX1, GARTENOST) * freiTuer(m.yx, o.yx, HAUSZ0, GARTENNORD) * freiTuer(m.yx, o.yx, GARAGENWAND, GARAGENTOR);
   if (hell > 0.0 && !vorn && o.x > HAUSX0 && o.x < HAUSX1 && o.y > HAUSZ0) hell *= freiDeckung(m, o);
@@ -293,7 +315,8 @@ void freierGeist() {
   .replace(/\bKOERPER\b/g, String(KOERPER_ZUGLEICH)).replace(/\bMX\b/g, zahl(MAUER.x)).replace(/\bMZ\b/g, zahl(MAUER.z))
   .replace(/\bHAUS([XZ][01])\b/g, (_, k: string) => zahl(INNEN[k.toLowerCase() as 'x0' | 'x1' | 'z0' | 'z1']))
   .replace(/\bGARAGE([XZ]1|X0)\b/g, (_, k: string) => zahl(GARAGE[k.toLowerCase() as 'x0' | 'x1' | 'z1']))
-  .replace(/\bGARAGENWAND\b/g, zahl((INNEN.z1 + GARAGE.z0) / 2)).replace(/\bGARAGENTOR\b/g, `vec4(${[GARAGENTOR.von, GARAGENTOR.bis, GARAGENTOR.von, GARAGENTOR.bis].map(zahl).join(', ')})`)
+  .replace(/\bGARAGENWAND\b/g, zahl((INNEN.z1 + GARAGE.z0) / 2)).replace(/\bGARAGENTOR\b/g, `vec4(${[BADTUER.von, BADTUER.bis, GARAGENTOR.von, GARAGENTOR.bis].map(zahl).join(', ')})`)
+  .replace(/\bBAD([XZ]1|X0)\b/g, (_, k: string) => zahl(BAD[k.toLowerCase() as 'x0' | 'x1' | 'z1']))
   .replace(/\bGARTEN(WEST|OST|NORD)\b/g, (_, k: string) => { const t = GARTENTUEREN.find((g) => (k === 'NORD' ? g.achse === 'z' : g.achse === 'x' && g.seite === (k === 'OST' ? 1 : -1)))!; return `vec4(${[t.von, t.bis, t.von, t.bis].map(zahl).join(', ')})`; })
   .replace(/\bTUER([XZ])\b/g, (_, a: string) => `vec4(${TUEREN.filter((t) => t.achse === a.toLowerCase()).flatMap((t) => [t.von, t.bis]).map(zahl).join(', ')})`);
 
@@ -338,10 +361,14 @@ uniform vec4 uFreiX;
 uniform vec4 uFreiZ;
 uniform vec4 uFreiKasten[KOERPER];
 uniform vec4 uFreiHoch[KOERPER];
+uniform vec4 uFreiSchild[SCHILDER]; // wie weit jedes Schild fort ist, 0 bis 1, vier je Paket
 ${VARYINGS}
 void freieEcke() {
   vFreiStueck = vec4(0.0, 1.0e4, 0.0, 0.0);
   vFreiArt = vec2(stueckRand, aStueck.w);
+  // Schilder weichen vor jedem, nicht nur vor der eigenen Figur; das Alien hat keine. Also vor allem anderen.
+  int schild = int(aHalb.w * 255.0 + 0.5) - 1;
+  if (schild >= 0) vFreiStueck.w = SCHILDWEG * uFreiSchild[schild / 4][schild % 4];
   if (uFreiFigur.w <= 0.0) return;
   vec3 m = (stueckLage * vec4(aStueck.xyz * STUECKORT, 1.0)).xyz, h = aHalb.xyz * STUECKMASS, a = stueckLage[0].xyz * h.x, b = stueckLage[1].xyz * h.y, c = stueckLage[2].xyz * h.z;
   vec3 oben = uFreiOben.xyz, x = uFreiX.xyz, z = uFreiZ.xyz;
@@ -374,20 +401,27 @@ void freieEcke() {
     float vorn = float(i) * 0.5, neben = i == 0 ? NEBENAN : NEBENHER;
     vec2 p = (ort - weite - neben) / e, q = (ort + weite + neben) / e;
     float von = max(vorn, max(min(p.x, q.x), min(p.y, q.y))), bis = min(vorn + 0.5, min(max(p.x, q.x), max(p.y, q.y)));
+    // Streift der Blick nur eine Ecke, fängt es sacht an. Sonst spränge es, wenn er längs an einer Seite entlangläuft: Dort ist der Weg im Kasten gleich so lang wie er selbst.
+    vec2 hin = blick / (weit * max(anteil, 0.001));
+    float drin = smoothstep(0.0, SACHT, dot(weite + neben, abs(hin.yx)) - abs(ort.x * hin.y - ort.y * hin.x));
     // Und in der Höhe: Die Knie müssen darüber hinweg zu sehen sein oder der Scheitel darunter hindurch.
-    davor = max(davor, smoothstep(0.0, 0.15, (bis - von) * weit * anteil) * smoothstep(0.0, 0.2, hoch + halb - min(von * knie, bis * knie)) * smoothstep(0.0, 0.2, max(von * kopf, bis * kopf) - hoch + halb));
+    davor = max(davor, drin * smoothstep(0.0, 0.15, (bis - von) * weit * anteil) * smoothstep(0.0, 0.2, hoch + halb - min(von * knie, bis * knie)) * smoothstep(0.0, 0.2, max(von * kopf, bis * kopf) - hoch + halb));
   }
   // Worauf die Figur steht, bleibt.
   davor *= smoothstep(0.0, 0.08, hoch + halb - uFreiOben.w);
   vFreiStueck.w = max(vFreiStueck.w, davor);
 }
 `;
+/** So weit (siehe VARYINGS) geht ein Schild: Die Flächen sind weg, und vom Strich steht noch ein Viertel. Wie bei den Möbeln wäre zu wenig, denn auf Schildern ist fast alles Strich. */
+const SCHILDWEG = 1.75, SCHILDPAKETE = Math.ceil(SCHILDER_HOECHSTENS / 4);
 /** So weit vor der Figur hört auf, was sie verdeckt (woran sie lehnt, bleibt stehen); und so breit ist der Blick zu jeder Seite, dicht vor der Kamera und dicht vor der Figur. */
 const VORFIGUR = 0.4, NEBENAN = 0.3, NEBENHER = 0.1;
+/** So weit (m) muss der Blick seitlich in einen Gegenstand reichen, bis er ganz durchscheint. */
+const SACHT = 0.2;
 /** Für den Test einzeln: Hängt an das `main` der Ecken an, was `mitFreiblick` für sie wissen will. */
 export function mitFreiecke(vertex: string): string {
   if (vertex.includes('freieEcke();') || !vertex.includes('stueckLage')) return vertex;
-  const kopf = ECKE.replace(/\bKOERPER\b/g, String(KOERPER_ZUGLEICH)).replace(/\bSTUECKORT\b/g, zahl(STUECKORT)).replace(/\bSTUECKMASS\b/g, zahl(STUECKMASS)).replace(/\bVORFIGUR\b/g, zahl(VORFIGUR)).replace(/\bNEBENHER\b/g, zahl(NEBENHER)).replace(/\bNEBENAN\b/g, zahl(NEBENAN));
+  const kopf = ECKE.replace(/\bKOERPER\b/g, String(KOERPER_ZUGLEICH)).replace(/\bSCHILDER\b/g, String(SCHILDPAKETE)).replace(/\bSCHILDWEG\b/g, zahl(SCHILDWEG)).replace(/\bSTUECKORT\b/g, zahl(STUECKORT)).replace(/\bSTUECKMASS\b/g, zahl(STUECKMASS)).replace(/\bVORFIGUR\b/g, zahl(VORFIGUR)).replace(/\bNEBENHER\b/g, zahl(NEBENHER)).replace(/\bNEBENAN\b/g, zahl(NEBENAN)).replace(/\bSACHT\b/g, zahl(SACHT));
   return `${vertex.replace(/void\s+main\s*\(\s*(?:void)?\s*\)\s*\{/, 'void freiEckhaupt() {')}\n${kopf}\nvoid main() {\n  freiEckhaupt();\n  freieEcke();\n}\n`;
 }
 
@@ -431,9 +465,9 @@ const GEIST_HAUT = `if (uFreiGeist.x > 0.0) {
 
 /**
  * `DURCH_HAUT` braucht `vViewPosition`; bei three steckt der Name in einem Baustein, der hier noch nicht eingesetzt ist. Das Haus ist aus
- * demselben Grundstoff, wird aber nie durchscheinend und spart sich die Rechnung.
+ * demselben Grundstoff, wird aber nie durchscheinend und spart sich die Rechnung; ebenso das hohe Gras.
  */
-const KENNT_BLICK = /vViewPosition|lights_toon_pars_fragment/, BLEIBT_FEST = /vMuster|vGlanz/;
+const KENNT_BLICK = /vViewPosition|lights_toon_pars_fragment/, BLEIBT_FEST = /vMuster|vGlanz|vHalm/;
 
 /** Für den Test einzeln: Aus dem `main` des Stoffs wird ein Teil, davor steht der freie Blick, dahinter das Licht. Ein zweites Mal ändert nichts. */
 export function mitFreiblick(fragment: string, stueck = false): string {
@@ -468,11 +502,14 @@ export class Freiblick {
     uFreiNah: { value: new Vector2(0, 0) }, uFreiHand: { value: new Vector4(0, 0, 0, 0) }, uFreiX: { value: new Vector4(0, 0, 0, 1) }, uFreiZ: { value: new Vector4(0, 0, 0, 1) },
     uFreiKasten: { value: Array.from({ length: KOERPER_ZUGLEICH }, () => new Vector4()) }, uFreiHoch: { value: Array.from({ length: KOERPER_ZUGLEICH }, () => new Vector4()) },
     uFreiDurch: { value: 0 }, uFreiGeist: { value: new Vector2(0, 0) }, uFreiOberwelt: { value: new Vector2(0, 0) }, uFreiBoden: { value: -1e4 }, uFreiLicht: { value: new Vector4(0, 0, 1, 0) },
+    uFreiSchild: { value: Array.from({ length: SCHILDPAKETE }, () => new Vector4()) },
   };
   private readonly schon = new WeakSet<Material>();
   private readonly v = new Vector3();
   /** Was gerade weg ist oder verschwindet, und wie weit. */
   private readonly weg = new Map<Koerper, number>();
+  /** Was im letzten Bild im Weg stand. */
+  private im: readonly Koerper[] = [];
 
   /** Alle Stoffe unter `wurzel`. Vor dem ersten Zeichnen rufen, sonst steht das Programm schon ohne den Zusatz. */
   anwenden(wurzel: Object3D): void {
@@ -496,6 +533,8 @@ export class Freiblick {
       const ecken = mitFreiecke(s.vertexShader), stueck = ecken !== s.vertexShader;
       s.vertexShader = ecken;
       s.fragmentShader = mitFreiblick(s.fragmentShader, stueck);
+      // Wasser ist selbst durchsichtig: Um einen Schwimmer herum fehlte es sonst.
+      if (m.name === 'badwasser') s.fragmentShader = s.fragmentShader.replace('  if (uFreiFigur.w <= 0.0) return;\n', '  return;\n');
     };
     // Ohne eigenen Schlüssel nähme three das Programm desselben Stoffs aus einer Szene ohne Freiblick.
     m.customProgramCacheKey = () => `${schluessel.call(m)}|frei`;
@@ -525,6 +564,22 @@ export class Freiblick {
     this.u.uFreiHand.value.w = 0;
   }
 
+  /** Ein Bild aus einer anderen Kamera (der Spiegel im Bad): Darin steht alles, nichts löst sich auf. Danach gilt wieder, was vorher galt. */
+  fremd(kamera: PerspectiveCamera, breite: number, hoehe: number, zeichne: () => void): void {
+    const { u } = this, alt = Object.values(u).map(({ value: w }) => (typeof w === 'number' ? w : Array.isArray(w) ? w.map((v) => v.clone()) : w.clone()));
+    this.stelle(kamera, null, breite, hoehe);
+    u.uFreiNah.value.set(0, 0); u.uFreiHand.value.w = 0; u.uFreiDurch.value = 0; u.uFreiOberwelt.value.set(0, 0); u.uFreiLicht.value.w = 0;
+    for (const v of u.uFreiHoch.value) v.set(0, 0, 0, 0);
+    try { zeichne(); } finally {
+      Object.values(u).forEach((e, i) => {
+        const w = alt[i]!;
+        if (typeof w === 'number') e.value = w;
+        else if (Array.isArray(w)) w.forEach((v, j) => (e.value as Vector4[])[j]!.copy(v));
+        else (e.value as Vector4).copy(w as Vector4);
+      });
+    }
+  }
+
   /** Hier bleibt alles stehen, auch dicht vor der Kamera. Nach `stelle` mit `null` rufen. */
   ganz(): void { this.u.uFreiNah.value.set(0, 0); }
 
@@ -540,6 +595,12 @@ export class Freiblick {
 
   /** Wer im Tunnel ist, sieht vom Haus darüber nichts: `anteil` 0 bis 1, `auge` ist die Höhe der Kamera. Vor `stelle` egal, je Bild. */
   oberwelt(anteil: number, auge: number): void { this.u.uFreiOberwelt.value.set(anteil, UNTERKANTE - auge); }
+
+  /** Wie weit jedes Schild fort ist (`Schilderblick.weg`), das erste hat in den Modellen die Nummer 1. */
+  schilder(weg: readonly number[]): void { this.u.uFreiSchild.value.forEach((v, i) => v.set(weg[i * 4] ?? 0, weg[i * 4 + 1] ?? 0, weg[i * 4 + 2] ?? 0, weg[i * 4 + 3] ?? 0)); }
+
+  /** Ist von dem, der hier steht, etwas zu sehen? Was sich vor der eigenen Figur gerade auflöst, zählt nicht mehr, und durch die Außenwand schaut man, wo sie eines von den `fenstern` hat. Nach `stelle` fragen. */
+  siehtBis(kamera: Punkt3, ort: Punkt3, fenster: readonly Durchblick[]): boolean { return zuSehen(kamera, ort, KOERPER.filter((k) => (this.weg.get(k) ?? 0) <= 0.5 && !(k.aussen && durchblickt(kamera, ort, fenster)))); }
 
   /** Hell ist nur der Kreis um `mitte`; `null` macht alles hell (nach dem Ende, für Zuschauer). `dt` = 0 stellt sofort um. */
   licht(mitte: Punkt | null, radius: number, dt: number): void {
@@ -573,7 +634,8 @@ export class Freiblick {
     if (!schwebt) auskunft(kamera).kriecht = kriecht(fuss);
     // Worauf die Figur steht, bleibt. Schaut die Kamera von unten herauf, zählt ihre eigene Höhe.
     this.u.uFreiOben.value.set(this.v.x, this.v.y, this.v.z, schwebt ? -1e4 : Math.min(fuss.y + 0.06 - o.y, -0.3));
-    this.raeume(schwebt ? [] : davor(o, fuss), o, fuss, dt);
+    this.im = schwebt ? [] : davor(o, fuss, dt > 0 ? this.im : []);
+    this.raeume(this.im, o, fuss, dt);
   }
   /** Blendet aus, was im Weg steht, und blendet wieder ein, was es nicht mehr tut. */
   private raeume(im: readonly Koerper[], kamera: Punkt3, fuss: Punkt3, dt: number): void {
@@ -581,7 +643,7 @@ export class Freiblick {
     for (const k of im) if (!this.weg.has(k)) this.weg.set(k, 0);
     for (const [k, w] of this.weg) {
       // Steckt die Kamera selbst darin, ist es sofort weg, und zwar ganz: Von innen sieht auch ein Umriss nach nichts aus.
-      const drin = k.teile.some((r) => Math.abs(kamera.x - r.x) < r.b / 2 + DRIN && Math.abs(kamera.z - r.z) < r.t / 2 + DRIN && kamera.y > r.unten - DRIN && kamera.y < r.oben + DRIN);
+      const luft = DRIN + (w > 1 ? HALT.sonst : 0), drin = k.teile.some((r) => Math.abs(kamera.x - r.x) < r.b / 2 + luft && Math.abs(kamera.z - r.z) < r.t / 2 + luft && kamera.y > r.unten - luft && kamera.y < r.oben + luft);
       const ziel = !im.includes(k) ? 0 : drin && k.geist ? 2 : 1, neu = dt > 0 && !drin ? w + (ziel - w) * (1 - Math.exp(-WAND_RATE * dt)) : ziel;
       if (neu < 0.004) this.weg.delete(k); else this.weg.set(k, Math.abs(ziel - neu) < 0.01 ? ziel : neu);
     }

@@ -4,20 +4,23 @@
  * Kosten: Je Zimmer drei Zeichenaufrufe, für den Garten drei und drei für alles hinter dem Zaun, alle mit denselben Werkstoffen, dazu einer für alle Dellen im Boden.
  * Ein Zimmer, das niemand sehen kann, wird gar nicht erst gezeichnet, und von den übrigen nur, was im Blickfeld liegt.
  */
-import { Box3, Group, Vector3, type Bone } from 'three';
+import { Box3, Group, Vector3, type Bone, type Object3D } from 'three';
 
 import { DURCHGAENGE, MAUER } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { GARAGENTIEFE } from '@brauweg/schuhkarton-kern/jagd/grund';
-import type { DurchgangSicht, KastenSicht, Krater, MenschId, Punkt, Punkt3, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { DurchgangSicht, KastenSicht, Krater, MenschId, MenschSicht, Punkt, Punkt3, SpielArt, Wannenstand } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import type { Bauart, Modell } from '../../modelle/schnittstellen';
 import { Bastler, klemme, Stoffsatz, wuerfel, type Fertig } from '../../modelle/stil-haus';
 import { Ausgaenge } from './ausgaenge';
+import { Badleben } from './badleben';
+import { baueBad } from './badezimmer';
 import { SCHNITT, type Abteil, type Haus, type Ort } from './formen';
 import { baueGarage, Garagenleben } from './garage';
 import { DACHOEFFNUNG, Garagendach } from './garagendach';
 import { Garagenwege } from './garagenwege';
 import { baueGarten } from './garten';
+import { baueGras } from './gras';
 import { Gartentueren } from './gartentueren';
 import { baueKarton } from './karton';
 import { Klapperzeug, wenigerBewegung, type Geklirr } from './klappern';
@@ -27,8 +30,10 @@ import { auskunft, Blickwechsel, Sichtgruppe } from './raumblick';
 import { hochplatten } from './riesenmoebel';
 import { baueRisse } from './risse';
 import { rohrloecher } from './rohrloecher';
+import { wannenloch } from './stadt/wannenloch';
 import { Haustierglaeser } from './haustierglas';
 import { Sabotagen, type Sabotagelage } from './sabotage/maschinen';
+import type { Spiegelglas } from './spiegel';
 import { baueTischglas } from './tischglas';
 import { zimmerspuren } from './wandspuren';
 import { Umgebung } from './umgebung';
@@ -47,8 +52,16 @@ export interface Hausmodell extends Modell {
   kaesten: (k: readonly KastenSicht[]) => void;
   /** Je Bild: welche der drei Gartentüren das Alien gerade offen hat. */
   gartentueren: (auf: readonly boolean[]) => void;
+  /** Je Bild: Wer hier läuft, um den biegt sich das hohe Gras. */
+  gras: (fuesse: readonly (Punkt3 & { tempo: number })[], dt: number) => void;
   /** Je Bild: ob eine Hand durch die Tür zur Garage will oder drüben ist. */
   garagentor: (auf: boolean) => void;
+  /** Dasselbe für die Tür zum Bad. */
+  badtuer: (auf: boolean) => void;
+  /** Wie voll die Badewanne ist und wer darin auf den Booten steht. */
+  wanne: (stand: Wannenstand, zeit: number, leute: readonly MenschSicht[]) => void;
+  /** Das Glas über dem Waschbecken. Das Bild darin zeichnet die Szene (spiegel.ts); darin ist vom Haus nur das Bad zu sehen. */
+  spiegel: { glas: Spiegelglas; zimmer: Object3D };
   /** Je Bild: wie weit das Dach der Garage offen ist, 0 bis 1, und ob sich der Knopf dafür rührt. */
   dach: (offen: number, frei: boolean) => void;
   /** Dasselbe zum Nachsehen: So viel Himmel schaut gerade in die Garage. */
@@ -81,7 +94,7 @@ const SCHRITTBEBEN = 0.35;
 const SENKZEIT = 0.6;
 /** Das Loch im Dach der Garage: Steht es offen, sieht man auch dadurch hinaus. */
 const DACHLOCH = new Box3(new Vector3(DACHOEFFNUNG.x0, MAUER.hoehe - 0.5, DACHOEFFNUNG.z0), new Vector3(DACHOEFFNUNG.x1, MAUER.hoehe + 0.5, DACHOEFFNUNG.z1));
-const ORTE: readonly Ort[] = ['schlafzimmer', 'flur', 'wohnzimmer', 'kueche', 'garage', 'garten'];
+const ORTE: readonly Ort[] = ['schlafzimmer', 'flur', 'wohnzimmer', 'kueche', 'garage', 'garten', 'badezimmer'];
 
 export function baueHaus({ guete }: Bauart): Hausmodell {
   const sanft = wenigerBewegung();
@@ -92,12 +105,14 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
   baueGarten(h.garten, z, fein);
   // Mit eigenem Würfel: Sonst läge im übrigen Haus jede Diele ein wenig anders.
   baueGarage(h, wuerfel(61), ecken);
+  baueBad(h, wuerfel(83), ecken);
   zimmerspuren(h);
   hochplatten(h);
   baueKarton(h.wohnzimmer, wuerfel(31));
   rohrloecher(h);
-  const pressen = baueMoebel(h, ecken), kaesten = new Kaesten(h, sanft), wege = new Ausgaenge(h, z, sanft), tueren = new Gartentueren(h, sanft), garage = new Garagenwege(h, sanft), dach = new Garagendach(h, satz, guete, sanft), leben = new Garagenleben(h, sanft), krach = new Krachzeug(h, wuerfel(23), fein, sanft), sabotagen = new Sabotagen(h), glaeser = new Haustierglaeser(h), risse = baueRisse(fein), klappern = new Klapperzeug(h, sanft);
-  const ortsfest = [...ORTE.flatMap((o) => { const { boden, fest, krone, wand, oben, loch } = h[o]; return [boden, fest, krone, wand, oben, loch]; }), ...pressen.map((p) => p.bone)], bereiche = [...kaesten.bereiche(), ...tueren.bereiche(), ...garage.bereiche(), ...leben.bereiche(), ...dach.bereiche(), ...wege.bereiche(), ...krach.bereiche(), ...sabotagen.bereiche(), ...glaeser.bereiche(), ...klappern.bereiche()];
+  wannenloch(h);
+  const pressen = baueMoebel(h, ecken), kaesten = new Kaesten(h, sanft), wege = new Ausgaenge(h, z, sanft), tueren = new Gartentueren(h, sanft), garage = new Garagenwege(h, sanft), dach = new Garagendach(h, satz, guete, sanft), leben = new Garagenleben(h, sanft), bad = new Badleben(h, ecken, sanft), krach = new Krachzeug(h, wuerfel(23), fein, sanft), sabotagen = new Sabotagen(h), glaeser = new Haustierglaeser(h), risse = baueRisse(fein), klappern = new Klapperzeug(h, sanft);
+  const ortsfest = [...ORTE.flatMap((o) => { const { boden, fest, krone, wand, oben, loch } = h[o]; return [boden, fest, krone, wand, oben, loch]; }), ...pressen.map((p) => p.bone)], bereiche = [...kaesten.bereiche(), ...tueren.bereiche(), ...garage.bereiche(), ...leben.bereiche(), ...bad.bereiche(), ...dach.bereiche(), ...wege.bereiche(), ...krach.bereiche(), ...sabotagen.bereiche(), ...glaeser.bereiche(), ...klappern.bereiche()];
   let draussen = true;
   const fertig = ORTE.map((o): Fertig => {
     // Gebaut wird die Garage in den Maßen der Regeln, mit dem Boden bei 0. Hier rückt sie als Ganzes hinunter (ebene.ts).
@@ -116,6 +131,8 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
     teil.position.y = -tiefer;
     gruppe.add(teil);
     const { k } = h[o], f = k.fertig(teil.inhalt, guete, fein ? 0.6 : 0.9, satz, ortsfest.filter((b) => k.gelenke.includes(b)), bereiche.filter(([b]) => k.gelenke.includes(b)));
+    // Das Wasser im Bad kommt und geht mit dem Zimmer.
+    if (o === 'badezimmer') teil.inhalt.add(...bad.netze);
     return f;
   });
   // Was hinter dem Zaun liegt, sieht nur, wer auch den Garten sieht.
@@ -135,7 +152,8 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
   const weltnetz = welt.fertig(weltteil.inhalt, guete, fein ? 0.6 : 0.9, satz, [], umgebung.bereiche());
   // Die Sonne reicht mit ihren Schatten nur bis zum Zaun; dahinter kosteten sie, ohne dass man einen sähe.
   weltteil.traverse((o) => { o.castShadow = false; });
-  gruppe.add(risse.netz);
+  const gras = baueGras(guete, sanft);
+  gruppe.add(risse.netz, gras.netz);
   const platten = baueTischglas();
   gruppe.add(platten.netz);
   gruppe.add(sabotagen.gruppe, glaeser.netz, dach.gruppe);
@@ -159,7 +177,7 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
   /** Was niemand sehen kann, kommt aus der Dreiecksliste. Der Boden wirft keinen Schatten, und die hohen Wände auch nicht: Darunter läge das ganze Haus im Dunkeln. */
   function sortiere(): void {
     sortiert = true;
-    const weg = [...wege.verborgen(tief), ...tueren.verborgen(tief), ...garage.verborgen(tief), ...leben.verborgen(tief), ...dach.verborgen(), ...kaesten.verborgen(), ...krach.verborgen(), ...sabotagen.verborgen(tief), ...glaeser.verborgen()], je = new Set(weg);
+    const weg = [...wege.verborgen(tief), ...tueren.verborgen(tief), ...garage.verborgen(tief), ...leben.verborgen(tief), ...bad.verborgen(tief), ...dach.verborgen(), ...kaesten.verborgen(), ...krach.verborgen(), ...sabotagen.verborgen(tief), ...glaeser.verborgen()], je = new Set(weg);
     ORTE.forEach((o, i) => {
       const { boden, fest, krone, wand, oben, k } = h[o];
       if (tief >= 1) { je.add(wand); je.add(oben); }
@@ -177,6 +195,7 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
 
   return {
     gruppe,
+    spiegel: { glas: bad.spiegel, zimmer: gruppe.getObjectByName('badezimmer')! },
     ansicht(neu) {
       if (neu === rolle) return;
       ziel = neu === 'alien' ? 1 : 0;
@@ -193,26 +212,29 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
     kaesten(alle) { kaesten.setze(alle); },
     krater(liste, jetzt) { risse.stelle(liste, jetzt); },
     gartentueren(auf) { tueren.setze(auf); },
+    gras(fuesse, dt) { gras.stelle(fuesse, dt); },
     garagentor(auf) { garage.setzeTor(auf); },
+    badtuer(auf) { bad.setzeTuer(auf); },
+    wanne(stand, zeit, leute) { bad.setzeWanne(stand, zeit, leute); },
     dach(offen, frei) { dach.setze(offen, frei); umgebung.dach = offen; },
     dachOffen: () => dach.offen,
     krach(stelle, fuss) { krach.macht(stelle, fuss); },
     betritt(fuesse) { leben.schaue(fuesse); return krach.betritt(fuesse); },
     beben(ort, weit, kraft) { if (kraft > SCHRITTBEBEN) krach.bebe(ort, weit, kraft); return klappern.bebe(ort, weit, kraft); },
-    durch(nr) { wege.schwinge(nr); garage.schwinge(nr); if (DURCHGAENGE[nr]?.art === 'leiter') klappern.bebe(DURCHGAENGE[nr]!.a, 1, 1); },
+    durch(nr) { wege.schwinge(nr); garage.schwinge(nr); bad.schwinge(nr); if (DURCHGAENGE[nr]?.art === 'leiter') klappern.bebe(DURCHGAENGE[nr]!.a, 1, 1); },
     sabotagen(alle, kaputt, dt) { sabotagen.setze(alle, kaputt, dt); },
     glaeser(raus, sofort) { glaeser.setze(raus, sofort); },
     himmel: () => umgebung.himmel,
     nachbar(ort) { umgebung.nachbar = ort; },
-    neu() { wege.neu(); kaesten.neu(); tueren.neu(); garage.neu(); dach.neu(); krach.neu(); klappern.neu(); sabotagen.neu(); glaeser.neu(); sortiert = false; },
+    neu() { wege.neu(); kaesten.neu(); tueren.neu(); garage.neu(); bad.neu(); dach.neu(); krach.neu(); klappern.neu(); sabotagen.neu(); glaeser.neu(); sortiert = false; },
     aktualisieren(dt) {
       satz.uniformen.uZeit.value += dt;
-      const wegeNeu = wege.aktualisieren(dt), tuerenNeu = tueren.aktualisieren(dt, tief), garageNeu = garage.aktualisieren(dt, tief), lebenNeu = leben.aktualisieren(dt, klemme((0.9 - tief) / 0.6)), dachNeu = dach.aktualisieren(dt, tief, rolle !== 'alien'), kaestenNeu = kaesten.aktualisieren(dt), krachNeu = krach.aktualisieren(dt), sabotagenNeu = sabotagen.aktualisieren(dt, klemme((0.9 - tief) / 0.6)), glasNeu = glaeser.aktualisieren(dt);
+      const wegeNeu = wege.aktualisieren(dt), tuerenNeu = tueren.aktualisieren(dt, tief), garageNeu = garage.aktualisieren(dt, tief), lebenNeu = leben.aktualisieren(dt, klemme((0.9 - tief) / 0.6)), badNeu = bad.aktualisieren(dt, tief), dachNeu = dach.aktualisieren(dt, tief, rolle !== 'alien'), kaestenNeu = kaesten.aktualisieren(dt), krachNeu = krach.aktualisieren(dt), sabotagenNeu = sabotagen.aktualisieren(dt, klemme((0.9 - tief) / 0.6)), glasNeu = glaeser.aktualisieren(dt);
       klappern.aktualisieren(dt);
       if (umgebung.aktualisieren(dt, tief)) sortiereWelt();
       if (gehoben === 0 && tief !== ziel) { tief = klemme(tief + (Math.sign(ziel - tief) * dt) / SENKZEIT); stelleWaende(); }
-      if (wegeNeu || tuerenNeu || garageNeu || lebenNeu || dachNeu || kaestenNeu || krachNeu || sabotagenNeu || glasNeu || !sortiert) sortiere();
+      if (wegeNeu || tuerenNeu || garageNeu || lebenNeu || badNeu || dachNeu || kaestenNeu || krachNeu || sabotagenNeu || glasNeu || !sortiert) sortiere();
     },
-    entsorgen() { for (const f of fertig) f.entsorgen(); weltnetz.entsorgen(); satz.entsorgen(); risse.entsorgen(); platten.entsorgen(); dach.entsorgen(); sabotagen.entsorgen(); glaeser.entsorgen(); },
+    entsorgen() { for (const f of fertig) f.entsorgen(); weltnetz.entsorgen(); satz.entsorgen(); risse.entsorgen(); gras.entsorgen(); platten.entsorgen(); bad.entsorgen(); dach.entsorgen(); sabotagen.entsorgen(); glaeser.entsorgen(); },
   };
 }

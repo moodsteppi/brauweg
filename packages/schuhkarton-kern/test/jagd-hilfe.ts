@@ -1,4 +1,5 @@
-import { AUSGAENGE, BODEN, GARAGE, GARAGENBODEN, DINGE, WERKZEUG_FUER, FEST, GRUND, KARTON, INNEN, STATIONEN, TIEFE, dingFlaeche, drinnen, festmacher, flaecheUnter, istFrei, obersteFlaeche, unterkante } from '../src/jagd/arena.js';
+import { AUSGAENGE, BAD, BOEDEN, GARAGE, DINGE, WERKZEUG_FUER, FEST, GRUND, KARTON, INNEN, STATIONEN, TIEFE, dingFlaeche, drinnen, festmacher, flaecheUnter, istFrei, obersteFlaeche, unterkante } from '../src/jagd/arena.js';
+import { BADLOECHER } from '../src/jagd/badezimmer.js';
 import { UMRISS } from '../src/jagd/grund.js';
 import { menschSchritt, neueLauffigur, type Vorfall } from '../src/jagd/bewegung.js';
 import { Runde } from '../src/jagd/runde.js';
@@ -78,9 +79,9 @@ export function falschGestellt(dinge: readonly DingStand[]): string | null {
   const da = dinge.filter((d) => d.lage !== 'gehoben' && d.lage !== 'kaputt').map((d) => dingFlaeche(d.nr, d));
   for (const [i, f] of da.entries()) {
     // Was im Garten wächst, bleibt dort, alles andere im Haus.
-    const daheim = drinnen(DINGE[Number(f.id.slice(5))]!), ragt = [INNEN, GARAGE].every((r) => f.x - f.b / 2 < r.x0 || f.x + f.b / 2 > r.x1 || f.z - f.t / 2 < r.z0 || f.z + f.t / 2 > r.z1);
+    const daheim = drinnen(DINGE[Number(f.id.slice(5))]!), ragt = [INNEN, GARAGE, BAD].every((r) => f.x - f.b / 2 < r.x0 || f.x + f.b / 2 > r.x1 || f.z - f.t / 2 < r.z0 || f.z + f.t / 2 > r.z1);
     if (daheim ? ragt : !ineinander(f, GARTEN) || ineinander(f, UMRISSKASTEN)) return `${f.id} ragt hinaus`;
-    const fest = FEST.find((k) => k !== BODEN && k !== GARAGENBODEN && unterkante(k) < f.y && ineinander(f, k));
+    const fest = FEST.find((k) => !BOEDEN.has(k) && unterkante(k) < f.y && ineinander(f, k));
     if (fest) return `${f.id} steht in ${fest.id}`;
     const anderes = da.find((g, j) => j > i && ineinander(f, g));
     if (anderes) return `${f.id} steht in ${anderes.id}`;
@@ -147,7 +148,9 @@ export function fehlerhaft(f: Lauffigur, zusatz: readonly Flaeche[] = [], fest: 
   if (untenDrin(f.y)) return Math.abs(f.y + TIEFE) > 1e-9 || !imTunnel(f.x, f.z) ? `in der Erde: ${f.x} ${f.y} ${f.z}` : null;
   if (f.y < -1e-6) return `unter dem Boden: ${f.y}`;
   const r = MENSCH.radius - 1e-6;
-  if ([GRUND, GARAGE].every((g) => f.x < g.x0 + r || f.x > g.x1 - r || f.z < g.z0 + r || f.z > g.z1 - r)) return `außerhalb: ${f.x} ${f.z}`;
+  // Ins Bad geht es durch zwei Löcher in der Mauer, ganz ohne Durchgang. Wer um ihre Ecke biegt, ist ihr näher als eine Armlänge; dass er nicht darin steckt, prüft unten `fest`.
+  const imLoch = f.z > GRUND.z1 - 1 && f.z < BAD.z0 + 1 && BADLOECHER.some((l) => f.x > l.von && f.x < l.bis);
+  if (!imLoch && [GRUND, GARAGE, BAD].every((g) => f.x < g.x0 + r || f.x > g.x1 - r || f.z < g.z0 + r || f.z > g.z1 - r)) return `außerhalb: ${f.x} ${f.z}`;
   if (f.amBoden) {
     const boden = flaecheUnter(f.x, f.z, f.y + 1e-3, fest);
     if (!boden || Math.abs(boden.y - f.y) > 1e-3) return `steht auf nichts: ${f.x} ${f.y} ${f.z}`;

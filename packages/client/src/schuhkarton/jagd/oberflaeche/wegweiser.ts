@@ -4,11 +4,13 @@
  *
  * Vor und hinter jedem Durchlass steht ein Wegpunkt; verbunden ist, was sich ohne Wand dazwischen sieht. Möbel zählen nicht, um die läuft
  * jeder von selbst herum. Die Gänge unter dem Boden auch nicht: Die soll man selbst entdecken. Für den Garten gibt es ein eigenes Netz: um
- * die Ecken des Hauses und durch die Lücken in den Zäunen. Über Hecken springt oder klettert man, die zählen nicht. Im Schuhkarton führt der
+ * die Ecken des Hauses, durch die Lücken in den Zäunen und die Gänge in den dicken Hecken. Über alle anderen Hecken springt oder klettert man, die zählen nicht. Im Schuhkarton führt der
  * Weg über die Sachen darin; den kennt lage.ts.
  */
 import { KARTON, KARTONWAENDE, MAUER, MAUERN, MAUSELOECHER, PAPPE, TUEREN, DURCHGAENGE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { BAD, BADLOECHER } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
 import { AUSSENWAENDE, GARAGE, HINDERNISSE, INNEN, UMRISS } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { GRUEN } from '@brauweg/schuhkarton-kern/jagd/gruen';
 import type { Punkt, Rechteck } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 /** So weit bleibt der Weg von jeder Ecke weg. */
@@ -54,13 +56,19 @@ interface Wege { rest: number[]; danach: (number | null)[] }
 interface Plan { steht: readonly Rechteck[]; paare: readonly Paar[] }
 /** Zwischen Küche und Garage: eine Mauer vom Haus und eine von ihr. Zu Fuß geht es nur durch das Loch, auch wenn noch Bretter davor sind; die Rutsche führt nur hinein. */
 const SUEDWAND: Rechteck = { x: (INNEN.x0 + INNEN.x1) / 2, z: (INNEN.z1 + GARAGE.z0) / 2, b: INNEN.x1 - INNEN.x0 + 2, t: GARAGE.z0 - INNEN.z1 };
+/** Durch die beiden Löcher ins Bad läuft man einfach hindurch: Dort ist die Wand offen, sonst verschwände der Pfeil mitten im Loch. */
+const SUEDSTUECKE: readonly Rechteck[] = [SUEDWAND.x - SUEDWAND.b / 2, ...BADLOECHER.flatMap((l) => [l.von, l.bis]), SUEDWAND.x + SUEDWAND.b / 2]
+  .flatMap((von, i, alle) => (i % 2 ? [] : [{ ...SUEDWAND, x: (von + alle[i + 1]!) / 2, b: alle[i + 1]! - von }]));
 const LOCH = DURCHGAENGE.find((d) => d.art === 'bretterloch')!;
-const HAUSPLAN: Plan = { steht: [...MAUERN, ...KARTONWAENDE, SUEDWAND], paare: [...DURCHLAESSE, [LOCH.a, LOCH.b], ...ecken(KARTON, PAPPE.dicke + DAVOR)] };
+/** Zwischen Bad und Garage liegt Garten: Von einem ins andere geht es nur durch das Haus. */
+const DAZWISCHEN: Rechteck = { x: (BAD.x1 + GARAGE.x0) / 2, z: (BAD.z0 + BAD.z1) / 2, b: GARAGE.x0 - BAD.x1, t: BAD.z1 - BAD.z0 + 2 };
+const HAUSPLAN: Plan = { steht: [...MAUERN, ...KARTONWAENDE, ...SUEDSTUECKE, DAZWISCHEN], paare: [...DURCHLAESSE, [LOCH.a, LOCH.b], ...BADLOECHER.map((l) => paar('z', SUEDWAND.z, mitte(l), SUEDWAND.t)), ...ecken(KARTON, PAPPE.dicke + DAVOR)] };
 const UM_DIE_ECKE = 1.2;
 const GARTENPLAN: Plan = {
-  steht: [...AUSSENWAENDE, ...HINDERNISSE.filter((h) => h.art === 'zaun')],
+  steht: [...AUSSENWAENDE, ...HINDERNISSE.filter((h) => h.art === 'zaun' || h.art === 'dickhecke')],
   paare: [
     ...[UMRISS.x0 - UM_DIE_ECKE, UMRISS.x1 + UM_DIE_ECKE].map((x): Paar => [{ x, z: UMRISS.z0 - UM_DIE_ECKE }, { x, z: UMRISS.z0 - UM_DIE_ECKE }]),
+    ...GRUEN.filter((g) => g.art === 'heckengang').map((g) => (g.b > g.t ? paar('x', g.x, g.z, g.b) : paar('z', g.z, g.x, g.t))),
     ...HINDERNISSE.filter((h) => h.art === 'kasten' || h.griffig).map((h) => (h.b < h.t ? paar('x', h.x, h.z, h.b) : paar('z', h.z, h.x, h.t))),
   ],
 };

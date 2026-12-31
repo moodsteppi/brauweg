@@ -75,6 +75,7 @@ export function Spielflaeche({ rolle, verbunden, ablauf, tu, onVerlassen, uebung
     gehoert: () => gehoert.current,
     // Schilder und Pfeile kennen nur die Orte aus dem Kern.
     imBild: (ort) => szene.current?.imBild(insBild(ort)) ?? null,
+    leute: () => szene.current?.leute() ?? [],
     zug: () => ablauf.zug,
     gerappelt: () => ablauf.gerappelt,
     ziel: () => uebt.current?.ziel ?? null,
@@ -88,9 +89,8 @@ export function Spielflaeche({ rolle, verbunden, ablauf, tu, onVerlassen, uebung
           const um = ablauf.sicht?.zeit ?? 0;
           if (e.art === 'echo') gehoert.current = { ...gehoert.current, echos: [...gehoert.current.echos.slice(-5), { mensch: e.mensch, x: e.x, z: e.z, um }] };
           if (e.art === 'scheppern') gehoert.current = { ...gehoert.current, gescheppert: um };
-          if (e.art === 'ausbruch') gehoert.current = { ...gehoert.current, ausbruch: um };
           if (e.art === 'laerm') gehoert.current = { ...gehoert.current, laerm: [...gehoert.current.laerm, { um, richtung: e.richtung }] };
-          if (e.art === 'krach' && e.mensch === ablauf.sicht?.ich.mensch) gehoert.current = { ...gehoert.current, krach: [...gehoert.current.krach, um] };
+          if ((e.art === 'krach' || e.art === 'raschelt') && e.mensch === ablauf.sicht?.ich.mensch) gehoert.current = { ...gehoert.current, krach: [...gehoert.current.krach, um] };
         },
         beiAnkunft: setDavor,
         zuLangsam: merkeNiedrig,

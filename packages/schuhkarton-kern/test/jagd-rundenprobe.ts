@@ -15,6 +15,7 @@ import type { Runde } from '../src/jagd/runde.js';
 import { istWeg } from '../src/jagd/sicht.js';
 import type { Aktion, DingStand, DurchgangArt, Ereignis, EreignisInhalt, Flaeche, Mensch, Menschenzahl, MenschId, Sicht } from '../src/jagd/typen.js';
 import { DT, DURCHGANG, FLITZER, GARTENWERTE, KARTONWERTE, MENSCH, RUNDE, zahlenFuer } from '../src/jagd/werte.js';
+import { BOOTHOCH, bootflaechen, pegelBei } from '../src/jagd/wanne.js';
 import { zufallAus } from '../src/zufall.js';
 import { E, falschGestellt, fehlerhaft, runde } from './jagd-hilfe.js';
 
@@ -35,6 +36,8 @@ function pruefeAbwesend(s: Sicht, wo: string): void {
   const { traegt, anlauf, haelt, flitzer, schlag } = s.alien;
   assert.deepEqual([traegt, anlauf, haelt, flitzer, schlag, s.flitzer], [null, null, null, null, null, null], `${wo}: Hand`);
   for (const e of s.ereignisse) assert.ok(DARF_WEG.has(e.art), `${wo}: erfährt ${e.art}`);
+  // Wer ausbricht, das erfährt es auch dort, aber nicht länger.
+  for (const a of s.ausbrecher) assert.ok(s.zeit - a.seit < GARTENWERTE.meldung + EPS, `${wo}: weiß zu lange, wo ${a.mensch} ist`);
 }
 
 function pruefeZahlen(r: Runde, wo: string): void {
@@ -124,8 +127,10 @@ export function spiele([menschen, aliens]: readonly [Menschenzahl, number], star
     assert.ok(welt.takt < (RUNDE.dauer + RUNDE.verlaengerung + GARTENWERTE.nachspiel + 1) / DT, `${menschen} gegen ${aliens}, Startwert ${startwert}: Die Runde endet nicht`);
     wild?.();
     // Damit hat die Bewegung in diesem Takt gerechnet. Stellt die Hand danach jemandem ein Tischbein in den Weg, schiebt ihn erst der nächste Takt daneben.
-    const vorher = festFuer(welt);
+    const steht = festFuer(welt), pegel = pegelBei(welt.wanne.ueber);
     r.schritt();
+    // Die Boote in der Wanne treiben mit der Uhr. Ob schon jemand daraufstand, hängt daran, wer zuerst dran war: Darum zählt jedes leer und voll.
+    const boote = bootflaechen(pegel, welt.zeit, []), vorher = [...steht, ...boote, ...boote.map((b) => ({ ...b, y: b.y - BOOTHOCH.sinkt }))];
     const wo = `${menschen} gegen ${aliens}, Startwert ${startwert}${bots ? '' : ' (wild)'}, Takt ${welt.takt}`;
     pruefeZahlen(r, wo);
     const fest = festFuer(welt);

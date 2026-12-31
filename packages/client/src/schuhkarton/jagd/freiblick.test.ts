@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { fachMitte, freieSicht, HANDHOCH, HOCHPLATTEN, imSchrank, INNEN, KARTON, MAUER, MOEBEL, PAPPE, RUTSCHBAHN, RUTSCHE, TUEREN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { GARAGE, GARAGENTIEFE, GARAGENTOR, TREPPE } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { BAD } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
 import { DECKMOEBEL, gedeckt } from '@brauweg/schuhkarton-kern/jagd/deckung';
 import type { Punkt, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { DECKUNG } from '@brauweg/schuhkarton-kern/jagd/werte';
@@ -89,10 +90,11 @@ describe('Im Weg', () => {
   });
   it('ein Möbel nimmt nie die Wand mit, an der es lehnt', () => {
     const halb = MAUER.dicke / 2;
-    for (const k of KOERPER.filter((e) => !/^(mauer|karton|garage)-|^(west|ost|nord|sued)$/.test(e.name))) {
+    for (const k of KOERPER.filter((e) => !/^(mauer|karton|garage|bad)-|^(west|ost|nord|sued)$/.test(e.name))) {
       if (k.z0 > INNEN.z1) {
-        expect(k.x0, k.name).toBeGreaterThan(GARAGE.x0); expect(k.x1, k.name).toBeLessThan(GARAGE.x1);
-        expect(k.z0, k.name).toBeGreaterThan(GARAGE.z0); expect(k.z1, k.name).toBeLessThan(GARAGE.z1);
+        const r = k.x0 < BAD.x1 ? BAD : GARAGE;
+        expect(k.x0, k.name).toBeGreaterThan(r.x0); expect(k.x1, k.name).toBeLessThan(r.x1);
+        expect(k.z0, k.name).toBeGreaterThan(r.z0); expect(k.z1, k.name).toBeLessThan(r.z1);
         continue;
       }
       expect(k.x0, k.name).toBeGreaterThan(INNEN.x0); expect(k.x1, k.name).toBeLessThan(INNEN.x1);
@@ -220,7 +222,7 @@ describe('Ganze Gegenstände', () => {
     expect(mitFreiecke(ohne)).toBe(ohne);
     expect(mitFreiecke(mit)).toBe(mit);
     expect(mit.match(/void main\(\)/g)).toHaveLength(1);
-    expect(mit).not.toMatch(/\b(?:KOERPER|STUECKORT|STUECKMASS|VORFIGUR|NEBENAN|NEBENHER|VARYINGS)\b/);
+    expect(mit).not.toMatch(/\b(?:KOERPER|STUECKORT|STUECKMASS|VORFIGUR|NEBENAN|NEBENHER|SACHT|VARYINGS)\b/);
     expect(mitFreiblick('void main() {}', true)).not.toMatch(/\b(?:VARYINGS|GEGENSTAND|WAND|NAHES)\b/);
   });
 });

@@ -56,7 +56,7 @@ function wand({ k, fest, wand: hoch, krone }: Abteil, nr: number): void {
       k.bei(amBoden(0, SOCKELFUELLUNG, -DICK / 2), () => k.blatt(kasten(2 * weit - 0.06, DICK - 0.06), { ...KANTE, linie: 1.2 }));
       // Boden und Wand stoßen im Dunkeln aneinander.
       k.bei(amBoden(0, 0.034, 0.7, Math.PI), () => k.fleck(FLECK.kante, halb, 0.7, FARBE.loch, 0.34, 0.34));
-      k.bei(amBoden(0, 0.02, -DICK - 0.6), () => k.fleck(FLECK.kante, halb + 0.3, 0.6, FARBE.loch, 0.3, 0.3));
+      k.bei(amBoden(0, 0.036, -DICK - 0.6), () => k.fleck(FLECK.kante, halb + 0.3, 0.6, FARBE.loch, 0.3, 0.3));
     });
     k.an(hoch, () => stueck(KARTONSCHNITT, H, loecher));
     k.an(krone, () => k.bei(amBoden(0, KARTONSCHNITT + 0.004, -DICK / 2), () => k.blatt(kasten(2 * weit, DICK), { ...KANTE, linie: 1.2 })));

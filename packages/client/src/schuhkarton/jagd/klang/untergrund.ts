@@ -7,6 +7,9 @@ import {
 } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { GRIFFIG, HINDERNISSE, imWasser, type HindernisArt } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { imRohr } from '@brauweg/schuhkarton-kern/jagd/rohre';
+import { imKanal, imStadt, STADTFEST } from '@brauweg/schuhkarton-kern/jagd/stadt';
+import { aufTeppich, BADTEILE, imBecken, type BadteilArt } from '@brauweg/schuhkarton-kern/jagd/badmoebel';
+import { inPfuetze } from '@brauweg/schuhkarton-kern/jagd/wanne';
 import type { DingArt, Flaeche, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { TEPPICH } from '../modelle/formen';
@@ -18,6 +21,8 @@ export interface Boden {
   fest: readonly Flaeche[];
   /** Das Rohr in der Küche ist geplatzt. */
   nass: boolean;
+  /** Wie weit die Badewanne übergelaufen ist, 0 bis 1. */
+  ueber?: number;
 }
 /** So weit (m) steht dann das Wasser. */
 const PFUETZE = 4;
@@ -32,14 +37,29 @@ const MOEBELGRUND: Partial<Record<MoebelArt | Hochplatte['art'], Untergrund>> = 
   waschmaschine: 'blech', werkzeugkiste: 'blech', roboter: 'blech', schraubstock: 'blech', motor: 'blech', gewitterglas: 'stein', reifen: 'pappe', pilotensitz: 'stoff',
   riesenzeile: 'stein', vase: 'stein', schale: 'stein', schneekugel: 'stein',
 };
-const GARTENGRUND: Record<HindernisArt, Untergrund> = { baum: 'holz', hecke: 'gras', rankhecke: 'gras', kasten: 'erde', zaun: 'holz', holzstoss: 'holz', stein: 'stein', topf: 'erde', efeumauer: 'stein' };
+const GARTENGRUND: Record<HindernisArt, Untergrund> = { baum: 'holz', hecke: 'gras', rankhecke: 'gras', kasten: 'erde', zaun: 'holz', holzstoss: 'holz', stein: 'stein', topf: 'erde', efeumauer: 'stein', dickhecke: 'gras', heckendach: 'gras' };
+/** Im Bad ist das meiste aus Email und Kachel; hier steht der Rest. */
+const BADGRUND: Partial<Record<BadteilArt, Untergrund>> = {
+  schiff: 'holz', waschtisch: 'holz', lade: 'holz', tritt: 'holz', blumentopf: 'erde', stamm: 'holz', ranke: 'gras', badetuch: 'stoff', heiztuch: 'stoff', vorhang: 'stoff',
+  heizrippe: 'blech', heizrohr: 'blech', hahn: 'blech', zahnpasta: 'pappe', staebchen: 'holz',
+};
 const DINGGRUND: Partial<Record<DingArt, Untergrund>> = { hocker: 'holz', bank: 'holz', tablett: 'holz' };
 
-export function untergrundBei(o: Punkt3, { fest, nass }: Boden): Untergrund {
+export function untergrundBei(o: Punkt3, { fest, nass, ueber = 0 }: Boden): Untergrund {
   if (imRohr(o.y)) return 'blech';
+  if (imStadt(o.y)) return imKanal(o) ? 'wasser' : stadtgrund(o);
   if (untenDrin(o.y)) return 'erde';
+  // In der Wanne steht man nur auf einem Boot.
+  if (o.y > 3 && imBecken(o.x, o.z)) return 'holz';
+  if (inPfuetze(o, ueber)) return 'wasser';
   const f = flaecheUnter(o.x, o.z, o.y + NAH, fest);
   return f && f.y > 0.05 && f.y > o.y - NAH ? aufFlaeche(f.id) : amBoden(o, nass);
+}
+
+/** In Tropfstadt läuft man auf Fliesenscherben und auf Eisstielen, und die Brücke ist eine Nagelfeile. */
+function stadtgrund(o: Punkt3): Untergrund {
+  const id = flaecheUnter(o.x, o.z, o.y + NAH, STADTFEST)?.id ?? '';
+  return id === 'feile' ? 'blech' : id.endsWith('-tuch') ? 'stoff' : /^(torplatz|galerie|terrasse|absatz|steg)/.test(id) ? 'holz' : 'stein';
 }
 
 function aufFlaeche(id: string): Untergrund {
@@ -53,6 +73,8 @@ function aufFlaeche(id: string): Untergrund {
     case 'kasten': return 'blech';
     case 'mauer': case 'sturz': return 'stein';
     case 'raumschiff': return 'blech';
+    case 'bad': return BADGRUND[BADTEILE[i]!.art] ?? 'stein';
+    case 'auslass': return 'stein';
     default: return MOEBELGRUND[art as Hochplatte['art']] ?? 'holz';
   }
 }
@@ -68,6 +90,7 @@ function amBoden(o: Punkt3, nass: boolean): Untergrund {
   switch (raumBei(o.x, o.z)) {
     case 'schlafzimmer': return 'teppich';
     case 'kueche': case 'garage': return 'stein';
+    case 'badezimmer': return aufTeppich(o) ? 'teppich' : 'stein';
     case 'wohnzimmer': return o.x > TEPPICH.x0 && o.x < TEPPICH.x1 && o.z > TEPPICH.z0 && o.z < TEPPICH.z1 ? 'teppich' : 'holz';
     default: return 'holz';
   }
@@ -89,5 +112,6 @@ export function griffBei(o: Punkt3): Griff {
   if (untenDrin(o.y)) return bestes;
   if (!drinnen(o)) for (const h of RANKEN) pruefe(h, h.art === 'holzstoss' ? 'klettern_holz' : 'klettern');
   else for (const m of [...MOEBEL, ...HOCHPLATTEN]) pruefe(m, MOEBELGRUND[m.art] === 'stoff' ? 'klettern_stoff' : 'klettern_holz');
+  for (const b of BADTEILE) if (b.griffig) pruefe(b, b.art === 'ranke' ? 'klettern' : BADGRUND[b.art] === 'stoff' ? 'klettern_stoff' : 'klettern_holz');
   return bestes;
 }

@@ -55,7 +55,11 @@ describe('Horchwarnung', () => {
       expect([0, 0.6, 4].map((tempo) => horchlage(s, { ...ich(s), tempo }, [])!.laut), `bei ${x}`).toEqual([false, true, true]);
     }
   });
-  it('im Schuhkarton, in der Hand und im Garten hilft Stehenbleiben nichts: Dann steht nichts da', () => {
+  it('im Garten hilft Stehenbleiben erst wieder, wenn einen dort etwas deckt', () => {
+    const garten = frischeSicht('mensch'); stelle(garten, { x: 43.6, y: 0, z: -9 }); ich(garten).geheim = { verdeckt: false, gedeckt: true };
+    const { an, art } = gehorcht(garten); expect(art(an)).toBe('jetzt');
+  });
+  it('im Schuhkarton, in der Hand und im offenen Garten hilft Stehenbleiben nichts: Dann steht nichts da', () => {
     const karton = draussen(); insKarton(karton, 0); expect(gehorcht(karton).art(60.5)).toBeUndefined();
     const garten = frischeSicht('mensch'); stelle(garten, { x: 30, y: 0, z: -4 }); expect(gehorcht(garten).art(60.5)).toBeUndefined();
     expect(gehorcht(bildsicht('hand')).art(60.5)).toBeUndefined();

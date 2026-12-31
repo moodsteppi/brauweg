@@ -8,6 +8,7 @@
 import { drinnen, imKarton } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { amWerk, wellenankunft } from '@brauweg/schuhkarton-kern/jagd/horchen';
 import { imRohr } from '@brauweg/schuhkarton-kern/jagd/rohre';
+import { imStadt } from '@brauweg/schuhkarton-kern/jagd/stadt';
 import { untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import { aliensIn } from '@brauweg/schuhkarton-kern/jagd/tun';
 import type { AlienSicht, MenschSicht, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
@@ -45,9 +46,9 @@ export function horchlage(sicht: Sicht, ich: MenschSicht | null, echos: readonly
 }
 
 function beiWelle(w: NonNullable<AlienSicht['horcht']>, { zeit, ich: { figur } }: Sicht, ich: MenschSicht, echos: readonly Echo[]): Horchlage | null {
-  const rohr = imRohr(ich.y), unten = untenDrin(ich.y) && !rohr;
-  // Im Garten sieht es ohnehin jeden: Dort hilft nur rennen.
-  if (!unten && !rohr && ich.gang === null && !drinnen(ich)) return null;
+  const rohr = imRohr(ich.y) || imStadt(ich.y), unten = untenDrin(ich.y) && !rohr;
+  // Im offenen Garten sieht es ohnehin jeden: Dort hilft nur rennen. In Gras, Busch und Hecke zählt es wieder.
+  if (!unten && !rohr && ich.gang === null && !drinnen(ich) && !ich.geheim?.gedeckt) return null;
   const an = wellenankunft(w, ich), durch = an + HORCHEN.nachsicht, arbeitet = amWerk(ich.zustand), laut = arbeitet || ich.tempo > (rohr ? ROHRWERTE.steht : MENSCH.leise) || !ich.amBoden || (figur?.hochzug ?? null) !== null;
   const lage = (art: Horchlage['art']): Horchlage => ({ art, laut: laut && (art === 'gleich' || art === 'jetzt' || art === 'finger'), welle: w.seit, um: Math.round(durch * 10) / 10 });
   if (zeit >= durch) {

@@ -83,6 +83,8 @@ export const ZUORDNUNG: Tafel = {
     const k = Math.min(1, (e.hoehe - FALL.ab) / (FALL.voll - FALL.ab));
     return k <= 0 ? { stumm: 'Ein gewöhnlicher Hüpfer ist kein Aufprall.' } : g(2, dumpf(30 + 80 * k, 0.35 + 0.6 * k));
   },
+  // Im Wasser: Der Bauchplatscher sitzt, ein verpatzter Zug auch.
+  platsch: (e, u) => (e.mensch !== u.ich ? FREMD : e.laut ? g(2, dumpf(70, 0.75, 40), fein(30, 0.4)) : g(1, dumpf(30, 0.35))),
   schlupf: (e, u) => (e.mensch === u.ich ? g(1, fein(18, 0.3)) : FREMD),
   durchgang: (e, u) => (e.mensch === u.ich ? g(1, fein(25, 0.4)) : FREMD),
   bekleckst: (e, u) => (e.mensch === u.ich ? g(1, dumpf(25, 0.35)) : FREMD),
@@ -102,10 +104,12 @@ export const ZUORDNUNG: Tafel = {
     : e.mensch === u.ich ? g(3, dumpf(40, 0.7, 45), dumpf(70, 0.85)) : u.rolle === 'mensch' ? g(1, fein(25, 0.4)) : FREMD),
   angesetzt: (e, u) => (e.mensch === u.ich ? g(2, dumpf(50, 0.8, 40), fein(30, 0.5)) : FREMD),
   ausgangOffen: (_e, u) => (u.rolle === 'mensch' ? g(3, dumpf(50, 0.7, 50), dumpf(50, 0.7, 50), dumpf(110, 0.95)) : g(3, dumpf(60, 0.7, 60), dumpf(60, 0.7))),
+  stadt: (e, u) => (e.was === 'laeutet' ? nah(u.weit(e), 4, 30, (k) => g(2, fein(40, 0.3 + 0.4 * k, 40), fein(40, 0.3 + 0.3 * k))) : e.mensch !== u.ich ? FREMD : e.was === 'warnt' ? g(1, dumpf(25, 0.35)) : g(1, fein(25, 0.5, 30), fein(30, 0.6))),
   entdeckt: (e, u) => (e.mensch === u.ich ? (e.moeglich ? g(1, fein(25, 0.45)) : g(1, dumpf(25, 0.3))) : FREMD),
   werkzeugGesehen: (e, u) => (e.mensch === u.ich ? g(1, fein(18, 0.35)) : FREMD),
   werkzeug: (e, u) => (e.mensch === u.ich ? g(2, fein(30, 0.6, 40), dumpf(45, 0.7)) : FREMD),
   ausbruch: (e, u) => (e.mensch === u.ich ? g(3, dumpf(50, 0.7, 50), dumpf(80, 0.85)) : u.rolle === 'alien' ? g(3, dumpf(80, 0.85, 60), dumpf(80, 0.85)) : g(1, fein(30, 0.45))),
+  raschelt: (e, u) => (e.mensch === u.ich ? g(1, fein(25, 0.4)) : FREMD),
   entkommen: (e, u) => (e.mensch === u.ich ? g(3, dumpf(60, 0.7, 60), dumpf(60, 0.8, 60), dumpf(150, 1)) : u.rolle === 'alien' ? g(3, dumpf(90, 0.8)) : g(1, fein(30, 0.45))),
 
   // -------------------------------------------------------- Sabotage und Reparatur
@@ -190,6 +194,10 @@ export const FILMSTOESSE: Readonly<Record<Filmklang | Glasklang, Antwort>> = {
   seil_ratscht: STOESSE.klick,
   motor_hustet: gedaempft(STOESSE.beben, 0.5),
   motor_an: STOESSE.beben,
+  hahn_quietscht: STOESSE.klick,
+  wasser_schiesst: gedaempft(STOESSE.beben, 0.7),
+  heizung_gluckert: { stumm: 'Es gluckert nur, gleich klopft es.' },
+  heizung_klopft: gedaempft(STOESSE.einschlag, 0.6),
   glas_rein: g(3, dumpf(110, 0.9)),
   deckel_schraubt: g(3, fein(35, 0.5, 200), fein(35, 0.5, 200), dumpf(45, 0.7)),
   glas_klopft: { stumm: 'Das geht noch die ganze Runde so weiter.' },

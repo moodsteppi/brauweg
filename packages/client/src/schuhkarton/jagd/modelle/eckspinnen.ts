@@ -21,6 +21,7 @@ const PLAETZE: readonly Platz[] = [
   { raum: 'flur', x: 1, z: 0, oben: 10.9, fell: '#a9d8e6', bauch: '#dbf0f6' },
   { raum: 'wohnzimmer', x: 0, z: 1, oben: 10.9, fell: '#f3b9c4', bauch: '#fbe0e5' }, { raum: 'wohnzimmer', x: 1, z: 0, oben: 10.9, fell: '#f0dd9a', bauch: '#fbf2cf' },
   { raum: 'kueche', x: 1, z: 0, oben: 10.9, fell: '#cfc0f0', bauch: '#ece3fb' },
+  { raum: 'badezimmer', x: 1, z: 1, oben: 10.9, fell: '#f3b9c4', bauch: '#fbe0e5' },
 ];
 /** So weit reicht das Netz an den Wänden entlang und hinunter, und so weit vor der Ecke hängt die Spinne. */
 const NETZ = 2.3, VOR = 1.05, KOERPER = 0.4;

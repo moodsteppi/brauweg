@@ -6,9 +6,10 @@
  * tun.test.ts vergleicht die Beschriftung mit echten Runden.
  */
 import { DURCHGAENGE, LEITER, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { imStadt } from '@brauweg/schuhkarton-kern/jagd/stadt';
 import { aliensIn, alleSchluessel, dachFrei, istVersorgt, kannAnsetzen, kannKnacken, streicheAus, streichpause, vorDurchgang, vorStreich, werkzeugFuer, wirkungVonTun, type TunLage } from '@brauweg/schuhkarton-kern/jagd/tun';
 import { untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
-import type { Ausgangfarbe, DurchgangArt, KartonwegArt, MenschSicht, Sicht, SpielArt, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { Ausgangfarbe, DurchgangArt, KartonwegArt, MenschSicht, Sicht, SpielArt, StadtwegArt, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { ALIEN } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { traegerVon } from './aliens';
@@ -24,13 +25,15 @@ export type TatArt =
   /** Das Werkzeug an seinem Ausgang anbringen: ein Druck, und es sitzt. */
   | 'ansetzen'
   /** Hindurch; jeder Durchgang hat sein eigenes Wort und Bild. Die Wege oben im Schuhkarton und die Rohre haben keinen Knopf, da läuft man hinein. */
-  | Exclude<DurchgangArt, KartonwegArt | 'rohrloch'>
+  | Exclude<DurchgangArt, KartonwegArt | StadtwegArt | 'rohrloch'>
   /** Unter einem Loch: wieder hinauf. */
   | 'hinauf'
   /** An der Hecke: mit den Armen nachhelfen. */
   | 'ziehen'
   /** Sabotagen: das Aufziehauto in den Lichtschalter, die Dominosteine als Köder, den Laser aufs Wasserrohr, den Fernseher an, den Motor vom Raumschiff an. */
   | 'auto' | 'domino' | 'laser' | 'fernseher' | 'motor'
+  /** Im Bad: den Wasserhahn auf, bis die Wanne überläuft, und den Regler der Heizung, damit es in den Rohren klopft. */
+  | 'hahn' | 'heizung'
   /** Der dicke Knopf in der Garage: Er klappt das Dach auf und wieder zu. */
   | 'dach'
   /** Der Flitzer: hinein und wieder heraus. */
@@ -68,7 +71,7 @@ export const brauchtTempo = (art: TatArt): boolean => art === 'aufstehen';
 export const hatKnopf = (art: TatArt): boolean => !OHNE_KNOPF.has(art);
 
 /** Die Hand holt aus, und er hängt an der Wand in ihrem Griff: Weiter hinauf ist er zu langsam, aber abspringen geht noch. */
-export const handDroht = (sicht: Sicht, ich: MenschSicht): boolean => ich.zustand === 'klettert' && aliensIn(sicht).some(({ anlauf }) => anlauf !== null && Math.hypot(ich.x - anlauf.x, ich.z - anlauf.z) <= ALIEN.griffWeite);
+export const handDroht = (sicht: Sicht, ich: MenschSicht): boolean => ich.zustand === 'klettert' && !imStadt(ich.y) && aliensIn(sicht).some(({ anlauf }) => anlauf !== null && Math.hypot(ich.x - anlauf.x, ich.z - anlauf.z) <= ALIEN.griffWeite);
 export const inDerHand = (sicht: Sicht, id: number): boolean => traegerVon(sicht, id) !== undefined;
 
 const ringsum = (sicht: Sicht, ich: MenschSicht): TunLage => ({
@@ -83,7 +86,7 @@ const ringsum = (sicht: Sicht, ich: MenschSicht): TunLage => ({
   dach: dachFrei(sicht.dach, sicht.zeit),
 });
 /** Nummern wie in STREICHE. */
-const STREICHTAT: readonly TatArt[] = ['auto', 'domino', 'laser', 'fernseher', 'motor'];
+const STREICHTAT: readonly TatArt[] = ['auto', 'domino', 'laser', 'fernseher', 'motor', 'hahn', 'heizung'];
 /** Vor welcher Sabotage steht er, die gerade Pause hat, und wie lange noch? */
 function pauseHier(sicht: Sicht, { figur, streiche }: TunLage): Pause | null {
   // In der Übung gibt es keine.
@@ -119,6 +122,8 @@ export function wasTutTun(sicht: Sicht, ich: MenschSicht): Tat {
   if (ich.gang !== null || ich.zustand === 'geworfen' || ich.zustand === 'schluepft' || ich.zustand === 'sabotiert') return tat('unterwegs');
 
   if (ich.zustand === 'klettert') return tat(handDroht(sicht, ich) ? 'nichts' : 'ziehen');
+  // Im Wasser derselbe Takt wie an der Wand: Ein Druck ist ein Schwimmzug.
+  if (ich.zustand === 'schwimmt') return tat('ziehen');
   const hier = ringsum(sicht, ich), wirkung = wirkungVonTun(hier);
   if (!wirkung) { const pause = pauseHier(sicht, hier); return pause ? { ...tat('nichts'), pause } : tat('nichts'); }
   switch (wirkung.art) {
@@ -128,6 +133,6 @@ export function wasTutTun(sicht: Sicht, ich: MenschSicht): Tat {
     case 'streich': return tat(STREICHTAT[wirkung.nr]!);
     case 'einsteigen': case 'aussteigen': case 'dach': return tat(wirkung.art);
     // Durch das Loch, das er selbst gegraben hat, geht es nicht wieder hinauf ins Haus, sondern hinaus.
-    case 'hindurch': return tat(untenDrin(ich.y) && !DURCHGAENGE[wirkung.nr]!.hinaus ? 'hinauf' : DURCHGAENGE[wirkung.nr]!.art as Exclude<DurchgangArt, KartonwegArt | 'rohrloch'>);
+    case 'hindurch': return tat(untenDrin(ich.y) && !DURCHGAENGE[wirkung.nr]!.hinaus ? 'hinauf' : DURCHGAENGE[wirkung.nr]!.art as Exclude<DurchgangArt, KartonwegArt | StadtwegArt | 'rohrloch'>);
   }
 }

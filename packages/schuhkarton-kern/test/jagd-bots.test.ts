@@ -29,8 +29,9 @@ function unterDemBoden(r: Runde, f: Mensch, nr = 1): void {
 // ---------------------------------------------------------------- Nur die Sicht
 
 test('Bots kommen an nichts als die Sicht: kein Import der Welt, der Runde oder eines Regelteils', () => {
-  // Die Spiele, tun, krach und horchen rechnen nur: Damit weiß ein Gerät, wo der Zeiger steht, was der Knopf gerade bewirkt, wo etwas quietscht und wann die Welle da ist.
-  const erlaubt = /^(\.\/(gemeinsam|werte|knacker|knacker-mehr)|\.\.\/(typen|werte|arena|deckung|grund|tunnel|rohre|karton|bewegung|horchen|krach|tun|knack\/[a-z]+|spiele\/(motor|rohr|teller|schalter)))\.js$/;
+  // Die Spiele, tun, krach, horchen und das Bad rechnen nur: Damit weiß ein Gerät, wo der Zeiger steht, was der Knopf gerade bewirkt, wo etwas quietscht und wann die Welle da ist.
+  // gruen ist wie grund nur Landkarte: wo Gras, Busch und Heckengang liegen, nicht wer darin ist.
+  const erlaubt = /^(\.\/(gemeinsam|werte|knacker|knacker-mehr|wasser)|\.\.\/(typen|werte|arena|deckung|grund|gruen|tunnel|rohre|stadt|stadtnetz|karton|bewegung|horchen|krach|tun|badezimmer|badmoebel|wanne|knack\/[a-z]+|spiele\/(motor|rohr|teller|schalter)))\.js$/;
   for (const datei of ['mensch', 'alien', 'knacker', 'knacker-mehr', 'gemeinsam', 'werte']) {
     const text = readFileSync(new URL(`../../src/jagd/bots/${datei}.ts`, import.meta.url), 'utf8');
     for (const [, woher] of text.matchAll(/from '([^']+)'/g)) assert.match(woher!, erlaubt, `${datei}.ts`);
@@ -131,7 +132,8 @@ test('es sucht das Haus ab: Sieht und hört es niemanden, war sein Licht nach gu
     // Unter einen Tisch sieht es, indem es ihn hebt, hinter einen Busch, indem es ihn wegweht. Was davon kommt, hängt am Weg.
     let nachgesehen = 0;
     // Seit es die Garage gibt, ist es davon eine Weile dort. In einer Minute allein kam es je nach Weg auf 0,67 bis 0,88 der vier Zimmer.
-    for (let da = 0; da < 75;) {
+    // Mit dem Bad dazu sind es nach 75 Sekunden 0,68 bis 0,85, nach 90 dann 0,84 bis 0,89.
+    for (let da = 0; da < 90;) {
       // Es geht nur ums Suchen: Kaputt ist hier nie etwas.
       r.welt.pannen = [];
       unterDemBoden(r, f);

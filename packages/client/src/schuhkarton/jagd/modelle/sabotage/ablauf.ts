@@ -3,17 +3,18 @@
  * prüfen, alle sehen dasselbe, und wer mitten hinein zuschaltet, sieht es genauso weit. Wann es losgeht und wann es kracht, sagt der Kern (STREICH.ablauf), wo die
  * Maschinen stehen, auch (MASCHINEN in arena.ts).
  */
-import { DOMINO, FERNSEHER, MASCHINEN, MOTOR, RAUMSCHIFF as S, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DOMINO, FERNSEHER, HEIZREGLER, MASCHINEN, MOTOR, RAUMSCHIFF as S, STREICHE, WASSERHAHN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import type { Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { STREICH } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { klemme, mische } from '../../../modelle/stil-haus';
 import { MOTORPLATTE } from '../raumschiff';
+import { BADMARKEN } from './badablauf';
 
 const { auto: A, domino: D, laser: L, fernseher: F, motor: M } = MASCHINEN;
 /** Nummern in STREICHE. */
 export const AUTO = STREICHE.find((s) => s.spiel === 'schalter')!.nr, LASER = STREICHE.find((s) => s.spiel === 'rohr')!.nr;
-export { DOMINO, FERNSEHER, MOTOR };
+export { DOMINO, FERNSEHER, HEIZREGLER, MOTOR, WASSERHAHN };
 export const zeiten = (nr: number): { los: number; trifft: number; ende: number } => STREICH.ablauf[nr]!;
 
 const stufe = (a: number, b: number, t: number): number => { const u = klemme((t - a) / (b - a)); return u * u * (3 - 2 * u); };
@@ -231,7 +232,9 @@ export type Filmklang =
   // Was dabei noch zu Boden fällt: das Blechauto und das Stück Rohr.
   | 'dose_scheppert' | 'blech_beult'
   | 'knopf_klackt' | 'fernseher_an'
-  | 'seil_ratscht' | 'motor_hustet' | 'motor_an';
+  | 'seil_ratscht' | 'motor_hustet' | 'motor_an'
+  // Die beiden im Bad (badablauf.ts).
+  | 'hahn_quietscht' | 'wasser_schiesst' | 'heizung_gluckert' | 'heizung_klopft';
 /** Ein Augenblick im Ablauf. `staub` und `beben` von 0 bis 1; `hoehe`: so viel höher als sonst klingt es. `teile`: So viele Fetzen in diesen Farben fliegen. Wer mitten hinein zuschaltet, holt nichts nach. */
 export interface Marke { um: number; ort: Punkt3; klang?: Filmklang; staerke?: number; hoehe?: number; staub?: number; beben?: number; blitz?: number; teile?: { zahl: number; farben: readonly string[]; wucht: number; gross: number } }
 
@@ -287,6 +290,7 @@ export const MARKEN: Readonly<Record<number, readonly Marke[]>> = {
     { um: MZ.trifft + 0.12, ort: motorluke, klang: 'blech_beult', staerke: 0.6, staub: 0.7, teile: { zahl: 10, farben: FUNKEN, wucht: 0.6, gross: 0.14 } },
     ...[0.55, 1.05, 1.6].map((ab): Marke => ({ um: MZ.trifft + ab, ort: motorluke, beben: 0.4 - ab * 0.12, staub: 0.3, teile: { zahl: 5, farben: RUSS, wucht: 0.3, gross: 0.12 } })),
   ]),
+  ...BADMARKEN,
 };
 /** Was zwischen zwei Bildern dran war. Springt die Zeit weiter als eine halbe Sekunde, kam jemand gerade erst dazu. */
 export const marken = (nr: number, vorher: number, jetzt: number): readonly Marke[] => (jetzt <= vorher || jetzt - vorher > 0.5 ? [] : MARKEN[nr]!.filter((m) => m.um > vorher && m.um <= jetzt));

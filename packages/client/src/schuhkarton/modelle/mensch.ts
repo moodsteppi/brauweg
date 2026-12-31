@@ -12,7 +12,7 @@
  *   m.zustand('laufen', 2.4);
  *   m.aktualisieren(dt);
  */
-import { Group, Vector3 } from 'three';
+import { Group, Vector3, type Matrix4 } from 'three';
 
 import { Aufrappeln, Quetschung, Taumel } from './mensch/aufprall';
 import { FIGUREN, type FigurNummer } from './mensch/figuren';
@@ -43,6 +43,8 @@ export interface Menschfigur {
   pralle: (wucht: number, wand: boolean) => void;
   /** So viel größer kreisen die Sterne, wenn ihr schlecht ist: Von hoch oben wären sie sonst Staubkörner. */
   sterngroesse: (mal: number) => void;
+  /** Wo ihr Kopf gerade ist, im Raum von `gruppe`, und seine halbe Breite und Höhe: für das, was ihm jemand aufsetzt. */
+  kopf: { ort: Matrix4; breit: number; hoch: number };
   aktualisieren: (dt: number) => void;
   entsorgen: () => void;
 }
@@ -120,6 +122,7 @@ export function baueMensch({ farbe, guete }: Menschauftrag): Menschfigur {
 
   return {
     gruppe,
+    kopf: { ort: koerper.kopfmatrix, breit: bau.kopf[0], hoch: bau.kopf[1] },
     zustand(name, neu = 0) {
       const z = alsZustand(name);
       tempo = neu;

@@ -2,8 +2,9 @@
 import type { Material, Mesh, Object3D, PerspectiveCamera, Vector2, Vector4 } from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { DACHPULT, DINGE, INNEN, STARTPLAETZE, STATIONEN, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DACHPULT, DINGE, DURCHGAENGE, INNEN, STARTPLAETZE, STATIONEN, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { GARAGENTIEFE } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import { KRACHMACHER } from '@brauweg/schuhkarton-kern/jagd/krach';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import type { AlienSicht, Punkt3, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
@@ -54,6 +55,7 @@ import { flugziel } from './anflug';
 import { insBild } from './ebene';
 import type { Kameralage } from './kamera';
 import { GLASPLATZ } from './modelle/glaslage';
+import { SCHILDER } from './modelle/schilder';
 import { Jagdvorrat } from './modelle/vorrat';
 import type { Ringbild, Ringe } from './modelle/wirkung';
 import { GLASENDE } from './sabotagefilm';
@@ -592,5 +594,66 @@ describe('Der Finger eines Menschen', () => {
     // Über dem Horizont zählt nur die Richtung: weit weg und geradeaus.
     const oben = b.alt.zeigtAuf({ x: 422, y: 1 }, f)!, r = Math.atan2(oben.boden.x - f.x, oben.boden.z - f.z);
     expect(Math.hypot(oben.boden.x - f.x, oben.boden.z - f.z)).toBeGreaterThan(8); expect(Math.cos(r - g)).toBeGreaterThan(0.9);
+  });
+});
+
+describe('Schilder und Zeichen geben Menschen frei', () => {
+  type Innen = { schilder: { weg: number[] }; vonOben: boolean };
+  const KLAPPE = DURCHGAENGE.find((d) => d.art === 'klappe')!, weg = (s: Szene): number[] => (s as unknown as Innen).schilder.weg;
+  /** Wie weit das Fluchtschild über der Katzenklappe fort ist. */
+  const nummer = (): number => SCHILDER.findIndex((s) => Math.abs(s.x - KLAPPE.a.x) < 0.1 && s.z < 1);
+  const stelle = (b: ReturnType<typeof buehne>, ort: Punkt3): void => { Object.assign(b.r.welt.menschen[0]!, neueLauffigur(ort, Math.PI)); };
+  const hand = (b: ReturnType<typeof buehne>, x: number, z: number): void => { for (const w of [b.r.welt.alien.hand, b.r.welt.alien.handZiel]) Object.assign(w, { x, z }); b.ablauf.fuehre({ x, z }); };
+
+  it('fürs Alien: Kommt jemand draußen heraus, wird das Schild davor durchscheinend, und danach steht es wieder', () => {
+    const b = buehne('alien');
+    stelle(b, { x: KLAPPE.a.x, y: 0, z: -1.5 }); hand(b, KLAPPE.a.x, 4);
+    b.bild(b.alt, 30, 2);
+    expect(b.ablauf.sicht!.menschen).toHaveLength(1);
+    expect(weg(b.alt)[nummer()]).toBeGreaterThan(0.9);
+    expect(b.alt.leute().length).toBeGreaterThan(0);
+    stelle(b, { x: 40, y: 0, z: -10 });
+    b.bild(b.alt, 60, 2);
+    expect(weg(b.alt)[nummer()]).toBe(0);
+  });
+  it('fürs Alien: Wen es nicht sieht, vor dem weicht nichts, und kein Rechteck sagt, wo er ist', () => {
+    const b = buehne('alien');
+    // Im Dunkeln, hinter der Mauer, unter der Erde: In seiner Sicht steht er dort nicht. Die Hand ist weit weg.
+    for (const ort of [{ x: KLAPPE.a.x, y: 0, z: 0.6 }, { x: 60, y: 0, z: 34 }, { x: 34.2, y: -1.6, z: 24.4 }]) {
+      stelle(b, ort); hand(b, 10, 40);
+      b.bild(b.alt, 40, 2);
+      expect(b.ablauf.sicht!.menschen).toEqual([]);
+      expect(weg(b.alt).every((w) => w === 0)).toBe(true);
+      // Nur der eigene Kreis zum Zupacken bleibt frei.
+      expect(b.alt.leute()).toHaveLength(1);
+    }
+  });
+  it('für einen Menschen zählt ein anderer hinter der Pappwand nicht, neben ihm schon', () => {
+    let ort: Punkt3 = { x: 19.5, y: 0, z: 39.8 };
+    const b = buehne('mensch', (s) => { s.menschen.push({ ...s.menschen[0]!, id: 1, ...ort }); });
+    stelle(b, { x: 21, y: 0, z: 41 }); hand(b, 60, 8);
+    b.bild(b.alt, 30);
+    const zaehlt = (): number => (b.alt as unknown as { leiber: unknown[] }).leiber.length;
+    expect(zaehlt()).toBe(2);
+    // Im Schuhkarton: Sein Gerät weiß von ihm, aber vor ihm steht die Wand.
+    ort = { x: 21, y: 0, z: 36.5 };
+    b.bild(b.alt, 20);
+    expect(b.ablauf.sicht!.menschen).toHaveLength(2);
+    expect(zaehlt()).toBe(1);
+  });
+  it('für einen Menschen zählt nicht, wer hinter der Kamera oder neben dem Bild steht', () => {
+    let ort: Punkt3 = { x: 19.5, y: 0, z: 39.8 };
+    const b = buehne('mensch', (s) => { s.menschen.push({ ...s.menschen[0]!, id: 1, ...ort }); });
+    stelle(b, { x: 21, y: 0, z: 41 }); hand(b, 60, 8);
+    b.bild(b.alt, 30);
+    const innen = b.alt as unknown as { leiber: unknown[]; kamera: { position: Punkt3 } }, k = innen.kamera.position, vor = { x: 21 - k.x, z: 41 - k.z }, l = Math.hypot(vor.x, vor.z);
+    expect(innen.leiber).toHaveLength(2);
+    // Ein Schritt hinter der Kamera; und gleich rechts neben ihr.
+    for (const [zurueck, seite] of [[1.5, 0], [0, 2]] as const) {
+      ort = { x: k.x - (vor.x / l) * zurueck - (vor.z / l) * seite, y: 0, z: k.z - (vor.z / l) * zurueck + (vor.x / l) * seite };
+      b.bild(b.alt, 20);
+      expect(b.ablauf.sicht!.menschen).toHaveLength(2);
+      expect(innen.leiber).toHaveLength(1);
+    }
   });
 });

@@ -114,7 +114,7 @@ const packt = (s: Sicht, id: MenschId): void => {
   if (!s.menschen.some((m) => m.id === id)) s.menschen.push({ ...frischeSicht('mensch').menschen.find((m) => m.id === id)!, ...s.alien.hand, zustand: 'zappelt' });
 };
 
-/** Der erste Mensch rennt durch den Garten. Dort sieht ihn auch das Alien, das sonst nur sieht, wer im selben Zimmer ist. */
+/** Der erste Mensch rennt durch den Garten. Im Offenen sieht ihn dort auch das Alien, das sonst nur sieht, wer im selben Zimmer ist. */
 export function imGarten(s: Sicht): void {
   const m = s.menschen[0] ?? structuredClone(frischeSicht('mensch').menschen[0]!);
   s.menschen[0] = Object.assign(m, { x: 30, y: 0, z: -4, gang: null, zustand: 'laeuft' });
@@ -148,6 +148,7 @@ export const SPIELBILDER = {
   oberlicht: mensch((s) => vor(s, 'oberlicht', 'offen')),
   abfluss: mensch((s) => vor(s, 'abfluss', 'offen')),
   grabung: mensch((s) => vor(s, 'grabung', 'offen')),
+  toilette: mensch((s) => vor(s, 'toilette', 'offen')),
   unterwegs: mensch((s) => { ich(s).gang = 2; ich(s).zustand = 'kriecht'; }),
   hand: mensch((s) => { ich(s).zustand = 'zappelt'; packt(s, 0); }),
   imKarton: mensch((s) => insKarton(s, 0)),
@@ -176,7 +177,7 @@ export const SPIELBILDER = {
   voll: mensch((s) => { insKarton(s, 1); istFrei(s, 2); riegel(s, 'klappe', 2, 0.7); kaputt(s, 'kabel', 'socken'); pflicht(s, 'kommt'); }),
 
   alien: alien((s) => insKarton(s, 1)),
-  alienAusbruch: alien((s) => { alleSchluessel(s); imGarten(s); }),
+  alienAusbruch: alien((s) => { alleSchluessel(s); imGarten(s); const { id, x, y, z } = s.menschen[0]!; s.ausbrecher = [{ mensch: id, x, y, z, seit: s.zeit }]; }),
   alienPanne: alien((s) => kaputt(s, 'kabel')),
   alienPannen: alien((s) => kaputt(s, 'fliege', 'socken')),
   alienDampf: alien((s) => kaputt(s, 'kessel', 'suppe')),

@@ -23,7 +23,7 @@ export const TAKTE = 8;
 /** Schläge je Minute. Ruhig und Jagd gleich schnell, damit der häufigste Wechsel nur eine Schicht dazulegt. */
 export const TEMPO: Record<Musikstufe, number> = {
   ruhig: 112, jagd: 112, endspurt: 144, frei: 132, bett_kessel: 92, bett_fliege: 150, bett_suppe: 100, bett_kabel: 116, bett_socken: 126,
-  bett_rohr: 108, bett_teller: 104, bett_katze: 96, bett_muell: 120, bett_buecher: 110, bett_lampe: 84, bett_schalter: 118, bett_fernseher: 124, bett_motor: 138,
+  bett_rohr: 108, bett_teller: 104, bett_katze: 96, bett_muell: 120, bett_buecher: 110, bett_lampe: 84, bett_schalter: 118, bett_fernseher: 124, bett_motor: 138, bett_wanne: 116,
 };
 export const MUSIKSTUFEN = Object.keys(TEMPO) as readonly Musikstufe[];
 
@@ -115,6 +115,10 @@ const BETT: Record<Bett, (n: number) => Note[]> = {
   // Der Kolben stampft durch, darüber stottert es: Erst wenn alle Stecker draußen sind, ist Ruhe.
   bett_motor: (n) => [
     ...motor(n, 0.45), ...schlagwerk('pauke', [0, 1, 2, 3], 0.3, 48), ...schlagwerk('rassel', n % 2 ? [0.5, 1.5, 1.75, 2.5, 3.5] : NACHSCHLAG, 0.25), ...figur(n, n % 2 ? [3, 3, _, 2, _, 3, _, 4] : [_, 0, 0, _, 2, _, 3, _], 'zupf', 0.5),
+  ],
+  // Es schwappt hin und her: links auf der Eins, rechts auf der Drei, und dazwischen tropft es.
+  bett_wanne: (n) => [
+    ...schlagwerk('besen', n % 2 ? [0, 0.75, 2, 2.75] : [0, 1.5, 2, 3.5], 0.3), ...zupfbass(n, [0, 2, 3], 0.6), ...figur(n, n % 2 ? [0, _, 2, 3, _, 4, _, 2] : [_, 4, _, 3, 2, _, 0, _], 'zupf', 0.55),
   ],
 };
 

@@ -191,7 +191,7 @@ export function baueMoebel(h: Haus, ecken: number): Presse[] {
   const pressen: Presse[] = [], je = new Map<string, Bone>();
   MOEBEL.forEach((m, nr) => {
     const { k, fest, oben } = abteilBei(h, m.x, m.z), anteil = sichthoehe(m) / m.y, riese = RIESENBAU[m.art] ?? SCHRANKBAU[m.art] ?? GARAGENBAU[m.art], schattenlos = m.art in SCHRANKBAU, fuss = fusshoehe(m), hier = { ...m, y: m.y - fuss };
-    k.an(fest, () => k.bei(amBoden(m.x, fuss + 0.024, m.z), () => k.fleck(m.rund ? FLECK.rund : FLECK.kasten, m.b / 2 + (schattenlos ? 0.22 : 0.5), m.t / 2 + (schattenlos ? 0.22 : 0.5), FARBE.tinte, 0.5, 0.5)));
+    k.an(fest, () => k.bei(amBoden(m.x, fuss + 0.036, m.z), () => k.fleck(m.rund ? FLECK.rund : FLECK.kasten, m.b / 2 + (schattenlos ? 0.22 : 0.5), m.t / 2 + (schattenlos ? 0.22 : 0.5), FARBE.tinte, 0.5, 0.5)));
     // Alles gleich Hohe in einem Zimmer teilt sich ein Gelenk: Gedrückt wird es ab dem Boden, wo es steht, ist gleich.
     const art = `${fest.name}-${m.y}${schattenlos ? '-schrank' : ''}`;
     if (anteil < 1 && !je.has(art)) { const bone = k.gelenk(`presse-${art}`); je.set(art, bone); pressen.push({ bone, anteil, schattenlos }); }
@@ -234,14 +234,14 @@ export class Kaesten {
         k.bei(amBoden(x, y + 0.03, z), () => k.fleck(FLECK.kasten, KB / 2 + 0.3, KT / 2 + 0.3, FARBE.tinte, 0.5, 0.5));
         k.bei(lage(x, y, z), () => k.stueck(() => {
           k.quader(KB, tief, KT, holz);
-          for (const s of [-1, 1]) k.bei(lage(s * KB * 0.36, 0, 0), () => k.quader(0.1, tief + 0.01, KT + 0.02, band));
+          for (const s of [-1, 1]) k.bei(lage(s * KB * 0.36, 0.01, 0), () => k.quader(0.1, tief, KT + 0.02, band));
           k.bei(amBoden(0, tief + 0.008, 0), () => k.blatt(kasten(KB - 0.14, KT - 0.14), { farbe: '#3a2622', linie: 1 }));
         }));
       });
       // Der Deckel klappt nach hinten auf, die Schlösser hängen vorn.
       k.an(deckel, () => k.bei(lage(0, 0, KT / 2), () => k.stueck(() => {
         k.quader(KB + 0.04, 0.12, KT + 0.04, holz);
-        for (const s of [-1, 1]) k.bei(lage(s * KB * 0.36, 0, 0), () => k.quader(0.1, 0.13, KT + 0.06, band));
+        for (const s of [-1, 1]) k.bei(lage(s * KB * 0.36, 0.01, 0), () => k.quader(0.1, 0.12, KT + 0.06, band));
       })));
       const reihe = new Schlossreihe(k, `kasten-${nr}`, lage(x, y + KH - 0.14, z + KT / 2 + 0.05), 2, 0.34, 0.8);
       k.an(schluessel, () => schluesselform(k, 0.75));

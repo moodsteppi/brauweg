@@ -14,7 +14,8 @@ import { amHohenVorbei, DINGE, DINGMASS, festmacher } from '@brauweg/schuhkarton
 import { imTakt, lauffigurVon, menschSchritt, rappleAuf, wirdGefuehrt, type Vorfall } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import { aufsGelaende } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { auslauf, handTakt, vorlauf, type Handlauf } from '@brauweg/schuhkarton-kern/jagd/handlauf';
-import type { Aktion, AlienSicht, Eingabe, Flaeche, Lauffigur, Punkt, Punkt3, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { Aktion, AlienSicht, Badlage, Eingabe, Flaeche, Lauffigur, Punkt, Punkt3, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { badlage, nahWanne, RUHIGES_BAD } from '@brauweg/schuhkarton-kern/jagd/wanne';
 import { ALIEN, DT, FLITZER, SCHLAG, STOERT, WURF } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { kurz } from './kamera';
@@ -51,7 +52,7 @@ export interface Eigenbild extends Punkt3 {
 /** Alles in Metern. `letzter`: So weit lag die Figur nach der letzten Bestätigung neben dem gezeigten Ort. */
 export interface Versatzmessung { letzter: number; groesster: number; anzahl: number; ueber5cm: number }
 
-/** Wie es mit dem Ziehen an der Hecke oder auf der Leiter steht. `seit` zählt auch zwischen zwei Takten weiter, `sitzt`: Ein Druck jetzt träfe den Takt. */
+/** Wie es mit dem Ziehen an der Hecke, auf der Leiter oder beim Schwimmen steht. `seit` zählt auch zwischen zwei Takten weiter, `sitzt`: Ein Druck jetzt träfe den Takt. */
 export interface Zug { seit: number; folge: number; sitzt: boolean;
   /** So oft ging es schon daneben, und ob zuletzt zu spät statt zu früh. */
   patzer: number; spaet: boolean;
@@ -89,7 +90,7 @@ export class Vorhersage {
   get stand(): Lauffigur | null { return this.jetzt; }
   /** null, solange sie nirgends hängt. */
   get zug(): Zug | null {
-    const g = this.jetzt?.klettert ?? this.jetzt?.gang?.zug;
+    const g = this.jetzt?.klettert ?? this.jetzt?.schwimmt ?? this.jetzt?.gang?.zug;
     return g ? { seit: g.seit + this.rest, folge: g.folge, sitzt: imTakt(g.seit + DT), patzer: g.patzer, spaet: g.spaet } : null;
   }
 
@@ -134,7 +135,7 @@ export class Vorhersage {
     // Bei kurzer Leitung ist oft nichts offen; dann liegt der Takt davor beim Server, sonst spränge das Bild einen Takt vor.
     this.vorher = alt?.ich.figur && s.takt === alt.takt + 1 ? alt.ich.figur : stand;
     let aus = this.schuld, letzte = this.letzteGelesen, sprung = false, zug = false;
-    for (const o of this.offen) {
+    for (const [i, o] of this.offen.entries()) {
       let e = o.eingabe;
       if (o.gesendet && aus > 0) {
         // Ein Sprung oder ein Zug in einer ausgelassenen Nachricht wandert beim Server in die nächste.
@@ -147,7 +148,7 @@ export class Vorhersage {
       if (o.gesendet) { e = letzte = { ...e, springen: e.springen || sprung }; sprung = false; }
       if (zug) { e = { ...e, zieht: true }; zug = false; }
       this.vorher = stand;
-      stand = menschSchritt(stand, e, DT, this.fest(s), s.dinge).figur;
+      stand = menschSchritt(stand, e, DT, this.fest(s), s.dinge, this.bad(s, stand, i + 1)).figur;
     }
     this.jetzt = stand;
     if (war) this.gleicheAus(war);
@@ -205,9 +206,14 @@ export class Vorhersage {
     this.offen.push({ folge: this.folge, eingabe: e, gesendet });
     if (this.offen.length > HOECHSTENS_OFFEN) this.offen.shift();
     this.vorher = this.jetzt;
-    const { figur, vorfaelle } = menschSchritt(this.jetzt!, e, DT, this.fest(this.sicht!), this.sicht!.dinge);
+    const { figur, vorfaelle } = menschSchritt(this.jetzt!, e, DT, this.fest(this.sicht!), this.sicht!.dinge, this.bad(this.sicht!, this.jetzt!, this.offen.length));
     this.jetzt = figur;
     if (vorfall) for (const v of vorfaelle) vorfall(v, figur);
+  }
+
+  /** Boote und Wasserstand, so viele Takte nach dieser Sicht. Woanders im Haus kostet das nichts. */
+  private bad(s: Sicht, f: Lauffigur, takte: number): Badlage {
+    return nahWanne(f) ? badlage(s.wanne, s.zeit + takte * DT, s.menschen.map((m) => (m.id === s.ich.mensch ? f : m))) : RUHIGES_BAD;
   }
 
   private raeume(ack: number, takte: number): void {

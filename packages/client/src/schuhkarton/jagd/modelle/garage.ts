@@ -163,8 +163,7 @@ function boden(h: Haus, z: Zufall): void {
     // Der Landeplatz.
     k.bei(amBoden(S.x, 0.016, S.z), () => {
       for (let i = 0; i < 20; i++) k.blatt(ringstueck(6.02, 6.36, (i / 20) * 2 * Math.PI, ((i + 0.6) / 20) * 2 * Math.PI, 3), { farbe: GELB, muster: 'stift' });
-      k.fleck(FLECK.rund, 6.4, 6.4, '#2a2438', 0.34, 0.34);
-      k.fleck(FLECK.schein, 7.4, 7.4, '#8f7bff', 0.05, 0.3);
+      k.bei(lage(0, 0, 0.006), () => { k.fleck(FLECK.rund, 6.4, 6.4, '#2a2438', 0.34, 0.34); k.fleck(FLECK.schein, 7.4, 7.4, '#8f7bff', 0.05, 0.3); });
     });
   });
 }

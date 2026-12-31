@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { DURCHGAENGE, STREICHE, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { OHNE_KNOPF } from '@brauweg/schuhkarton-kern/jagd/tun';
 import { KNACKSPIELE, SPIELE, STOERT } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { hatText } from '../../../i18n';
@@ -32,9 +33,9 @@ describe('kein Text fehlt', () => {
   it('jeder Knopf, jede Pause, jedes Werkzeug und jedes Knackspiel hat ein Wort', () => {
     const arten = [...quelle('oberflaeche/tun.ts').matchAll(/\btat\('([a-z]+)'/g)].map((m) => m[1]!).filter((a) => a !== 'nichts' && a !== 'unterwegs');
     expect(arten).toContain('zappeln');
-    const wege = DURCHGAENGE.filter((d) => !d.karton && d.art !== 'rohrloch').map((d) => d.art);
-    expect(fehlen([...arten, ...wege, 'auto', 'domino', 'laser', 'fernseher', 'motor', 'dach', 'einsteigen', 'aussteigen'].map((a) => `tat.${a}`))).toEqual([]);
-    expect(STREICHE).toHaveLength(5);
+    const wege = DURCHGAENGE.filter((d) => !d.karton && !OHNE_KNOPF.has(d.art)).map((d) => d.art);
+    expect(fehlen([...arten, ...wege, 'auto', 'domino', 'laser', 'fernseher', 'motor', 'hahn', 'heizung', 'dach', 'einsteigen', 'aussteigen'].map((a) => `tat.${a}`))).toEqual([]);
+    expect(STREICHE).toHaveLength(7);
     expect(fehlen(['zaehlt', 'spaeter', 'vorbei'].map((l) => `pause.${l}`))).toEqual([]);
     expect(fehlen(Object.values(WERKZEUG_FUER).map((w) => `werkzeug.${w}`))).toEqual([]);
     expect(fehlen(KNACKSPIELE.map((k) => `knack.${k}`))).toEqual([]);

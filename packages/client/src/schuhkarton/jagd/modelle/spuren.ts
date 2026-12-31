@@ -51,6 +51,9 @@ const satteFarbe = (f: string): Color => { const c = new Color(f), hsl = { h: 0,
  */
 const FARBEN = [new Color('#4a9cf0'), ...SKINFARBE.slice(1, 3).map(satteFarbe), new Color('#f5bd12'), new Color('#b04fe0'), new Color('#ff6aa8'), new Color('#10c2ae'), new Color('#1f33b0'), new Color('#8b93a6'), new Color('#7a0a2c'), new Color('#5a3a0c'), new Color('#fff23d'), new Color('#93d2ff')], PAPPE = new Color(FARBE.pappeHell), SCHNEEHELL = new Color('#eef6fa');
 
+/** Aus der Pfütze im Bad kommt nur Wasser an die Sohle. Ein Hauch der eigenen Farbe bleibt, damit man sieht, wessen Weg es ist. */
+const WASSER = new Color('#8fd4ec'), HAUCH = 0.22;
+
 export function baueSpuren(): Spurenmodell {
   const geometrie = abdruck(), stoff = new MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.86, depthWrite: false });
   const netz = new InstancedMesh(geometrie, stoff, SPUR.plaetze), m = new Matrix4(), farbe = new Color();
@@ -70,6 +73,7 @@ export function baueSpuren(): Spurenmodell {
         const blass = Math.min(1, rest / VERGEHEN), g = mische(0.55, s.satt ? 1.45 : 1.1, blass);
         // Über dem Schnee, der ein wenig höher liegt als der Boden.
         netz.setMatrixAt(i, m.copy(lage(s.x, bodenhoehe(s) + 0.046, s.z, s.winkel)).scale({ x: s.links ? -g : g, y: 1, z: g } as never));
+        if (s.nass) { netz.setColorAt(i, farbe.copy(WASSER).lerp(FARBEN[skinVon(sitze, s.wer)]!, HAUCH)); continue; }
         netz.setColorAt(i, farbe.copy(FARBEN[skinVon(sitze, s.wer)]!).lerp(SCHNEE.some((f) => aufFleck(f, s.x, s.z)) ? SCHNEEHELL : PAPPE, (s.satt ? 0 : 0.2) + 0.55 * (1 - blass)));
       }
       // Leere Plätze am Ende kosten sonst so viel wie volle.

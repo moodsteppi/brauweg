@@ -44,7 +44,7 @@ export class Garagentuer {
         b.an(a.fest, () => { seiten(0, SCHNITT); b.bei(lage(0, auf, 0.03), () => warnstreifen(b, 2 * HALB, SCHNITT)); });
         if (auf) b.an(a.krone, () => seiten(SCHNITT, auf + SCHNITT));
         b.an(a.wand, () => {
-          seiten(SCHNITT, auf + TUEROBEN);
+          seiten(SCHNITT, auf + TUEROBEN - 0.2);
           b.bei(lage(0, auf + TUEROBEN - 0.2, 0.25), () => {
             b.brett(2 * (HALB + pfosten), 0.95, 0.5, STAHL);
             for (let i = 0; i < 7; i++) b.bei(lage((i - 3) * 0.86, 0.47, 0.262), () => { b.blatt(kreis(0.2, 14), TIEF); b.blatt(kreis(0.14, 12), { farbe: i === 3 ? '#ff9ed2' : NEON, licht: [0.4, 0.9] }, [], 0.006); });
@@ -76,7 +76,8 @@ export class Garagentuer {
 /** Ein Flügel, von der Mitte der Tür aus: `s` nach rechts oder links. */
 function fluegel(k: Bastler, s: -1 | 1): void {
   const naht = NAHT.map(([x, y]): P2 => [x + s * SPALT, y]), rand = s * HALB, umriss: P2[] = s > 0 ? [[rand, 0], [rand, HOCH], ...[...naht].reverse()] : [[rand, HOCH], [rand, 0], ...naht];
-  const loch = kreis(AUGE.r, 20).map(([x, y]): P2 => [x + s * AUGE.x, y + AUGE.y]);
+  // Das Loch im Flügel ist etwas größer als der Ring, der darin steckt: Gleich groß lägen beide Ränder aufeinander.
+  const loch = kreis(AUGE.r + 0.03, 20).map(([x, y]): P2 => [x + s * AUGE.x, y + AUGE.y]);
   k.bei(lage(0, 0, DICK / 2), () => k.platte(umriss, DICK, LACK, LACK, STAHL, [loch]));
   k.bei(lage(s * AUGE.x, AUGE.y, DICK / 2 + 0.1), () => k.platte(kreis(AUGE.rand, 22), DICK + 0.2, STAHL, STAHL, STAHL, [kreis(AUGE.r, 20)]));
   for (const d of [1, -1]) k.bei(lage(0, 0, (d * DICK) / 2, d > 0 ? 0 : Math.PI), () => {
@@ -109,7 +110,7 @@ function treppe(h: Haus): void {
     if (i === 0) for (const s of [-1, 1]) k.bei(lage(s * (f.b / 2 + 0.01), 0, 0, s * R), () => k.bei(lage(0, 0.2, 0), () => { k.blatt([[-0.6, 0], [0.6, 0], [0.6, 0.95], [-0.6, 0.95]], TIEF); for (let y = 0.14; y < 0.9; y += 0.19) k.zug([[-0.52, y], [0.52, y]], '#8f99a5', 4, 0.008); }));
   })));
   const unten = TREPPE[TREPPE.length - 1]!;
-  k.an(boden, () => k.bei(amBoden(X, 0.014, unten.z + unten.t / 2 + 0.3), () => { k.fleck(FLECK.schein, 3.4, 0.9, NEON, 0.03, 0.2); k.bei(lage(0, -0.25, 0), () => warnstreifen(k, 2 * HALB, 0.5)); }));
+  k.an(boden, () => k.bei(amBoden(X, 0.014, unten.z + unten.t / 2 + 0.3), () => { k.bei(lage(0, 0, 0.01), () => k.fleck(FLECK.schein, 3.4, 0.9, NEON, 0.03, 0.2)); k.bei(lage(0, -0.25, 0), () => warnstreifen(k, 2 * HALB, 0.5)); }));
 }
 
 /** Gelb mit schwarzen Schrägstreifen, `h` hoch von der Unterkante aus. Zeichenebene. */

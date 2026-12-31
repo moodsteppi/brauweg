@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { DINGE, DINGMASS, GRUND, HOCHPLATTEN, INNEN, KARTONSACHEN, KARTONWAENDE, KARTONWEGE, liegtUeber, MAUERN, MOEBEL, festmacher, RAUMSCHIFF, SCHRANK, STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { menschSchritt, neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import { aufsGelaende, GARAGE, GARAGENTIEFE, GARAGENTOR, INNEN as HAUS } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { GRUEN, GRUENHOCH } from '@brauweg/schuhkarton-kern/jagd/gruen';
 import { ALIEN, DT as TAKT, MENSCH } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import type { DingStand, Hausstand } from '@brauweg/schuhkarton-kern/jagd/typen';
@@ -300,6 +301,48 @@ describe('Kamera des Menschen', () => {
       const b = laufe(new Menschkamera(), 1, () => ({ y: -0.9 }), seiten), q = imBild(b, seiten, { x: 47, y: -0.5, z: 14 });
       expect(Math.max(Math.abs(q.x), Math.abs(q.y))).toBeLessThan(0.8);
     }
+  });
+
+  describe('im Garten', () => {
+    const gaenge = GRUEN.filter((g) => g.art === 'heckengang'), laengs = (g: (typeof gaenge)[number]) => g.b > g.t;
+    /** Läuft in der Mitte des Gangs von einem Ende zum anderen, `ab` Meter davor los; `je` bekommt jedes Bild. */
+    const hindurch = (k: Menschkamera, g: (typeof gaenge)[number], seiten: number, je: (b: Kameralage, weg: number, f: Figurenlage) => void, ab = 4): void => {
+      const lang = Math.max(g.b, g.t), wohin = laengs(g) ? Math.PI / 2 : 0;
+      k.neu(wohin);
+      for (let weg = -ab; weg < lang + 6; weg += MENSCH.tempo * 0.7 * DT) {
+        const f = lage({ x: laengs(g) ? g.x - g.b / 2 + weg : g.x, z: laengs(g) ? g.z : g.z - g.t / 2 + weg, winkel: wohin, tempo: MENSCH.tempo * 0.7 });
+        je(k.bild(DT, f, seiten), weg, f);
+      }
+    };
+    it('im Heckengang steht die Kamera dicht hinter dem Kopf, im Gang und unter dem Laub, und danach fährt sie wieder hinaus', () => {
+      for (const g of gaenge) for (const [name, seiten] of GERAETE) {
+        let davor = 0, drin = 0, danach = 0;
+        hindurch(new Menschkamera(), g, seiten, (b, weg, f) => {
+          const lang = Math.max(g.b, g.t), wo = `${name}, Gang ${g.nr}, ${weg.toFixed(1)} m`, d = Math.hypot(b.ort.x - f.x, b.ort.z - f.z);
+          // Der Lauf geht stur geradeaus, vor und hinter manchem Gang auch durch einen Zaun, und dort rückt sie zu Recht heran. Es zählt das Weiteste.
+          if (weg < -2) davor = Math.max(davor, d);
+          if (weg > lang + 2) danach = Math.max(danach, d);
+          if (weg < 2 || weg > lang) return;
+          drin = Math.max(drin, d);
+          expect(d, wo).toBeLessThan(1.7); expect(d, wo).toBeGreaterThan(0.4);
+          expect(b.ort.y, wo).toBeLessThan(GRUENHOCH.heckengang - 0.15);
+          expect(laengs(g) ? Math.abs(b.ort.z - g.z) : Math.abs(b.ort.x - g.x), wo).toBeLessThan((laengs(g) ? g.t : g.b) / 2 - 0.15);
+          const kopf = imBild(b, seiten, { x: f.x, y: 1, z: f.z });
+          expect(Math.max(Math.abs(kopf.x), Math.abs(kopf.y)), wo).toBeLessThan(0.9);
+        });
+        expect(Math.max(davor, danach), name).toBeGreaterThan(3); expect(danach, name).toBeGreaterThan(drin + 1);
+      }
+    });
+    it('sie fährt weich heran und wieder hinaus, mit weniger Bewegung noch langsamer', () => {
+      const ruck = (sanft: boolean): number => { let war: Kameralage | null = null, am = 0; hindurch(new Menschkamera(sanft), gaenge[0]!, QUER, (b) => { if (war) am = Math.max(am, weit(b.ort, war.ort) / DT); war = b; }, 8); return am; };
+      expect(ruck(false)).toBeLessThan(22);
+      expect(ruck(true)).toBeLessThan(ruck(false) * 0.8);
+    });
+    it('in hohem Gras und im Busch rückt sie nur ein wenig heran', () => {
+      const abstand = (x: number, z: number): number => { const k = new Menschkamera(); k.neu(Math.PI / 2); let b = k.bild(0, lage({ x, z }), QUER); for (let i = 0; i < 120; i++) b = k.bild(DT, lage({ x, z }), QUER); return weit(b.ort, { x, y: 1.1, z }); };
+      const frei = abstand(50, -9);
+      for (const [x, z] of [[44.5, -9], [56.4, -6.7]] as const) { const d = abstand(x, z); expect(d).toBeLessThan(frei * 0.95); expect(d).toBeGreaterThan(frei * 0.7); }
+    });
   });
 
   it('ein Sprung kommt im Bild gedämpft an', () => {

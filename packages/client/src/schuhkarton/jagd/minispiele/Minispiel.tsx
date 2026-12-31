@@ -44,6 +44,7 @@ import { Schalter } from './Schalter';
 import { Socken } from './Socken';
 import { Suppe } from './Suppe';
 import { Teller } from './Teller';
+import { Wanne } from './Wanne';
 import { Spieluhr, Vorausbuch, istOffen, type Stand } from './vorausbuch';
 import { Zugbuch, fortschritt, type Regung } from './zugbuch';
 import './minispiele.css';
@@ -52,12 +53,12 @@ type Eigen = NonNullable<PflichtSicht['eigen']>;
 
 /** Der Rahmen reicht jedem Spiel nur die eigene Aufgabe; das weiß der Übersetzer hier nicht mehr. */
 const SPIEL_TEIL = {
-  kessel: Kessel, fliege: Fliege, suppe: Suppe, kabel: Kabel, socken: Socken, rohr: Rohr, muell: Muell, katze: Katze, teller: Teller, buecher: Buecher, lampe: Lampe, schalter: Schalter, fernseher: Fernseher, motor: Motor,
+  kessel: Kessel, fliege: Fliege, suppe: Suppe, kabel: Kabel, socken: Socken, rohr: Rohr, muell: Muell, katze: Katze, teller: Teller, buecher: Buecher, lampe: Lampe, schalter: Schalter, fernseher: Fernseher, motor: Motor, wanne: Wanne,
 } as unknown as Record<SpielArt, ComponentType<Spielteil<SpielSicht> & Offenteil<OffeneAufgabe>>>;
 
 /** Was groß dasteht, wenn ein Zug danebenging. Wo nichts schiefgehen kann, wird es nie gebraucht. */
 const RUF: Readonly<Record<SpielArt, Ruf>> = {
-  kessel: 'daneben', fliege: 'verfehlt', suppe: 'schnell', kabel: 'passtNicht', socken: 'passtNicht', rohr: 'daneben', muell: 'falscheTonne', katze: 'daneben', teller: 'frueh', buecher: 'verfehlt', lampe: 'daneben', schalter: 'daneben', fernseher: 'daneben', motor: 'frueh',
+  kessel: 'daneben', fliege: 'verfehlt', suppe: 'schnell', kabel: 'passtNicht', socken: 'passtNicht', rohr: 'daneben', muell: 'falscheTonne', katze: 'daneben', teller: 'frueh', buecher: 'verfehlt', lampe: 'daneben', schalter: 'daneben', fernseher: 'daneben', motor: 'frueh', wanne: 'daneben',
 };
 /** Und wenn es ohne Zug geschah: Der Becher lief über, ein Teller fiel. */
 const VERPASST: Partial<Record<SpielArt, Ruf>> = { kessel: 'spaet', teller: 'spaet' };

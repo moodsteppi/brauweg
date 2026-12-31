@@ -156,7 +156,7 @@ export function zimmerspuren(h: Haus): void {
   an('wohnzimmer', lage(w.x1 - V, 8.6, 27.2, -R), (k) => riss(k, [0, 2.4], [-0.7, -0.4], wuerfel(71), 2));
   an('schlafzimmer', lage(s.x1 - V, 11.3, 4.2, -R), (k) => geloest(k, 1.7, 2.3, '#eef1ea'));
   an('schlafzimmer', lage(8.6, 9.2, s.z0 + V), (k) => fleck(k, 1.5, 1.4, '#3f5f70'));
-  an('kueche', lage(q.x0 + V, 9.2, 41.4, R), (k) => { fleck(k, 1.8, 1.3, '#a8713a'); k.bei(lage(0, -0.4, 0), () => laeufe(k, 0.3, 1.6, '#e3cf9c', 77)); });
+  an('kueche', lage(q.x0 + V, 9.2, 41.4, R), (k) => { fleck(k, 1.8, 1.3, '#a8713a'); k.bei(lage(0, -0.4, 0.01), () => laeufe(k, 0.3, 1.6, '#e3cf9c', 77)); });
   an('kueche', lage(57, 8.8, q.z0 + V), (k) => riss(k, [0, 2.2], [0.9, -0.6], wuerfel(79), 2));
   an('flur', lage(e.x1 - V, 11.3, 11, -R), (k) => geloest(k, 1.6, 2, '#f6ead9'));
   an('flur', lage(e.x1 - V, 9.6, 20, -R), (k) => fleck(k, 1.6, 1.3, '#8a5b4a'));

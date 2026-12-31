@@ -168,7 +168,8 @@ const BAU: Record<DingArt, Bau> = {
     k.polster(SOHLE.map(([x, y]): P2 => [x * b, y * t]), [[1, 0], [1.02, 0.1], [0.98, 0.2], [0, 0.2]], { farbe: FARBE.holz, muster: 'papier', linie: 1.2 });
     k.bei(lage(-0.02, 0.2, 0), () => k.bei(amBoden(0, 0, 0), () => k.blatt(SOHLE.map(([x, y]): P2 => [x * b * 0.9, y * t * 0.84]), { farbe: FARBE.creme, muster: 'flausch', linie: 1 }, [], 0.008)));
     const kappe = [[-0.18, t * 0.46, h * 0.86], [0.1, t * 0.5, h * 0.98], [0.6, t * 0.5, h * 0.86], [1.1, t * 0.44, h * 0.62], [1.5, t * 0.26, h * 0.4]] as const;
-    rohr(k, kappe.map(([x, halb, hoch]) => [x, 0, 0, halb, hoch] as const), n, plueschig);
+    // Einen Fingerbreit über der Unterseite des Bunds: Trägt ihn der Alien vorbei, sieht man beide von unten.
+    k.bei(lage(0, 0.012, 0), () => rohr(k, kappe.map(([x, halb, hoch]) => [x, 0, 0, halb, hoch] as const), n, plueschig));
     muendung(k, -0.19, 0, t * 0.38, h * 0.36, h * 0.43, n);
     rohr(k, [[-0.3, 0, 0, t * 0.48, h * 0.9], [-0.1, 0, 0, t * 0.5, h * 0.95]], n, { farbe: FARBE.creme, muster: 'flausch', gross: 2, linie: 1.2 }, true);
     k.bei(lage(0.55, h * 0.9, 0), () => k.kugel(0.26, 8, { farbe: FARBE.creme, muster: 'flausch', linie: 1.1 }));
@@ -294,7 +295,7 @@ export function baueDinge({ guete }: Bauart): Dingmodell {
   const teile: Teil[] = DINGE.map((d) => {
     const m = DINGMASS[d.art], ding = k.gelenk(`ding-${d.nr}`), schatten = k.gelenk(`schatten-${d.nr}`), haufen = Array.from({ length: HAUFEN }, (_, i) => k.gelenk(`truemmer-${d.nr}-${i}`));
     k.an(ding, () => k.stueck(() => BAU[d.art](k, m, d, ecken, z)));
-    k.an(schatten, () => k.bei(amBoden(0, 0.04, 0), () => k.fleck(m.rund ? FLECK.rund : FLECK.kasten, m.b / 2 + 0.35, m.t / 2 + 0.35, FARBE.tinte, 0.5, 0.5)));
+    k.an(schatten, () => k.bei(amBoden(0, 0.064, 0), () => k.fleck(m.rund ? FLECK.rund : FLECK.kasten, m.b / 2 + 0.35, m.t / 2 + 0.35, FARBE.tinte, 0.5, 0.5)));
     haufen.forEach((b, i) => k.an(b, () => k.stueck(() => TRUEMMER[d.art](k, m, d, z, i))));
     // Rundes liegt jedes Mal anders, Eckiges nur gewendet: Sonst ragte es weiter hinaus, als es vorher stand.
     return { ding, schatten, haufen, dreh: m.rund ? d.nr * 2.4 : (d.nr % 2) * Math.PI, bild: 'heil', raum: raumBei(d.x, d.z), x: NaN, z: NaN, ruht: false, regung: null, weit: Math.hypot(m.b, m.t) / 2 + 1.8, oben: m.h + WELLE.hoch + 0.2, da: true, wirft: true };
@@ -354,7 +355,8 @@ export function baueDinge({ guete }: Bauart): Dingmodell {
       const weit = mische(0.5, 1, 1 - (1 - auf) ** 2), y = Math.sin(auf * Math.PI) * (0.5 + i * 0.22) + Math.sin(nach * Math.PI) * 0.07 + hoch * 0.3, dreh = (1 - auf) * (i - 1) * 0.9;
       b.matrix.copy(lage(x, boden + y, zz, t.dreh + dreh, (1 - auf) * auf * (i % 2 ? 0.9 : -0.8), (1 - auf) * auf * (i - 1) * 0.9)).scale(mass.set(weit, 1, weit));
     });
-    t.schatten.matrix.makeTranslation(x, boden, zz).multiply(g.makeScale(0.95, 1, 0.95));
+    // Tiefer als sonst: Die Trümmer liegen fast auf dem Boden und darüber.
+    t.schatten.matrix.makeTranslation(x, boden - 0.028, zz).multiply(g.makeScale(0.95, 1, 0.95));
   }
 
   return {

@@ -61,7 +61,7 @@ export function baueLaser({ k, fest, boden, oben }: Abteil): Maschine {
     k.drehkoerper([[0, -0.56], [0.26, -0.55], [0.26, 0.55], [0, 0.56]], 10, papp(METALL, 1.5));
     for (const y of [-0.5, 0.36]) k.bei(lage(0, y, 0), () => k.drehkoerper([[0.26, 0], [0.35, 0.02], [0.35, 0.13], [0.26, 0.15]], 10, papp(FARBE.senf, 1.1)));
   });
-  k.an(oben, () => k.bei(lage(zeile - 0.02, 2.05, z, -R), () => k.blatt(kasten(0.9, 0.06), { farbe: '#33272a' })));
+  k.an(oben, () => k.bei(lage(zeile - 0.03, 2.05, z, -R), () => k.blatt(kasten(0.9, 0.06), { farbe: '#33272a' })));
   k.an(wasser, () => {
     // Fächer aus blauem Papier, hintereinander: Jeder schlägt in seinem eigenen Takt (in `stelle` staucht sie dasselbe Gelenk).
     for (const [i, farbe] of ['#6fb1d0', '#9fd0e4', '#ffffff'].entries()) k.bei(lage(-0.06 * i, 0, 0, -R), () => {

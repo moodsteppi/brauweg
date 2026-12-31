@@ -11,12 +11,14 @@ import { GARTENTORE, tormitte } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { kartonweg } from '@brauweg/schuhkarton-kern/jagd/karton';
 import { imRohr, ROHRLOECHER, rohrDavor, rohrweg } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import { alleSchluessel, freigeschaltet, istVersorgt, vorPanne, werkzeugFuer } from '@brauweg/schuhkarton-kern/jagd/tun';
+import { imStadt, stadtDavor, stadtDrin } from '@brauweg/schuhkarton-kern/jagd/stadt';
 import { LOECHER, tunnelBei, untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { Ausgangfarbe, DurchgangSicht, KartonwegArt, MenschId, MenschSicht, Phase, Punkt, Punkt3, Schluessel, Sicht, SkinId, SpielArt, Stoerung, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { DURCHGANG, KANTE, KARTONWERTE, ROHRWERTE, STOERT, TUNNELWERTE } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { skinVon } from '../../skin';
 import type { Zug } from '../vorhersage';
+import type { Bildkasten } from '../freihalten';
 import { SPRUNGHOEHE } from '../kamera';
 import { hinweisAlien, hinweisMensch, merke, STILLE, type Gehoert, type Hinweis, type Seit } from './hinweis';
 import { horchlage, type Horchlage } from './horchwarnung';
@@ -148,6 +150,11 @@ function ausDemRohr(f: Punkt, orte: readonly Punkt[]): Wegstueck | null {
   }
   return bestes;
 }
+/** Aus Tropfstadt geht es nur durch das Loch, durch das man kam: Dort steht das Zeichen, auf der Höhe des Torplatzes. */
+function ausDerStadt(f: Punkt, orte: readonly Punkt[]): Wegstueck | null {
+  const danach = weiter(stadtDavor, orte);
+  return danach && { weg: [stadtDrin, ...danach.weg], laenge: weitZu(f, stadtDrin) + danach.laenge };
+}
 /** Unter dem Boden geht es erst zu dem Loch, von dem aus es am kürzesten ist. Unten läuft man schneller, das zählt mit. */
 function vonUnten(f: Punkt, orte: readonly Punkt[]): Wegstueck | null {
   const { netz } = tunnelBei(f.x, f.z).tunnel;
@@ -178,16 +185,16 @@ function kartonziel(sicht: Sicht, f: MenschSicht, gier: number): Ziel | null {
 function zielVon(sicht: Sicht, f: MenschSicht, gier: number): Ziel | null {
   if (f.gang !== null || f.zustand === 'zappelt') return null;
   if (imKarton(f)) return kartonziel(sicht, f, gier);
-  const unten = untenDrin(f.y), alle = alleSchluessel(sicht.schluessel);
+  const unten = untenDrin(f.y), stadt = imStadt(f.y), alle = alleSchluessel(sicht.schluessel);
   const ziel = (art: Ziel['art'], weg: Wegstueck | null, ab: number): Ziel | null => {
     if (!weg) return null;
     const ende: Punkt & Partial<Punkt3> = weg.weg.at(-1)!, hoehe = ende.y ?? 0, fehlt = hoehe - Math.max(0, f.y), hinauf = fehlt > KANTE.hoehe;
     // Wer genau unter dem Tisch steht, auf dem es liegt, ist noch nicht da.
     if (weg.laenge < ab && !hinauf) return null;
-    return { art, unten, grad: richtung(f, weg.weg[0]!, gier), weit: Math.round(Math.hypot(weg.laenge, hinauf ? fehlt : 0)), weg: weg.weg.map(({ x, z }) => ({ x, z })), hoehe: weg.weg.length === 1 ? hoehe : 0, hinauf };
+    return { art, unten: unten && !stadt, grad: richtung(f, weg.weg[0]!, gier), weit: Math.round(Math.hypot(weg.laenge, hinauf ? fehlt : 0)), weg: weg.weg.map(({ x, z }) => ({ x, z })), hoehe: stadt ? stadtDrin.y : weg.weg.length === 1 ? hoehe : 0, hinauf };
   };
   if (!unten && !drinnen(f)) return ziel('tor', imGarten(f, TORE.map((t) => t.ort)), 0);
-  const zuOben = (orte: readonly Punkt[]): Wegstueck | null => (imRohr(f.y) ? ausDemRohr(f, orte) : unten ? vonUnten(f, orte) : weiter(f, orte)), amGraben = unten && !imRohr(f.y) && tunnelBei(f.x, f.z).tunnel.netz === GRABNETZ;
+  const zuOben = (orte: readonly Punkt[]): Wegstueck | null => (imRohr(f.y) ? ausDemRohr(f, orte) : stadt ? ausDerStadt(f, orte) : unten ? vonUnten(f, orte) : weiter(f, orte)), amGraben = unten && !stadt && !imRohr(f.y) && tunnelBei(f.x, f.z).tunnel.netz === GRABNETZ;
   /** Der gegrabene Ausgang liegt unten: Wer schon in seinem Netz ist, läuft hin, alle anderen erst zu einem Loch, das hineinführt. */
   const zurGrabung = (): Wegstueck | null => {
     if (amGraben) return { weg: [GRABUNG.a], laenge: untenZu(f) };
@@ -232,6 +239,8 @@ function bedarfAus({ werkzeuge, durchgaenge }: Sicht): Bedarf[] {
 function auswegeAus(sicht: Sicht, f: MenschSicht | null, ziel: Ziel | null): Ausweg[] {
   // Mit jemandem in der Hand zählt nur der Schuhkarton.
   if (sicht.ergebnis || sicht.ich.rolle === 'alien' && (sicht.alien.pflicht || sicht.alien.traegt) || sicht.ich.rolle === 'mensch' && (!f || f.zustand === 'zappelt')) return [];
+  // In Tropfstadt zeigten sie durch die Decke; hinaus führt erst einmal nur das Loch.
+  if (f && imStadt(f.y)) return [];
   if (f && imKarton(f)) {
     const offen = kartonweg(sicht.durchgaenge);
     // Wer schon oben springt, hat sich entschieden: EASY stünde ihm nur vor der Figur.
@@ -286,7 +295,7 @@ function menschLage(sicht: Sicht, id: MenschId, f: MenschSicht | null, gier: num
     frei: f !== null && tat.art !== 'zappeln' && tat.art !== 'aufstehen' && tat.art !== 'unterwegs' && f.gang === null,
     // Unter der Erde sieht es niemanden, aber es spürt jeden: „Versteckt“ wäre dort ein falsches Versprechen.
     // In den Rohren stimmt es, solange man stillsteht.
-    versteckt: f?.geheim?.verdeckt === true && (imRohr(f.y) ? f.tempo <= ROHRWERTE.steht : !untenDrin(f.y)),
+    versteckt: f?.geheim?.verdeckt === true && (imRohr(f.y) || imStadt(f.y) ? f.tempo <= ROHRWERTE.steht : !untenDrin(f.y)),
     gedeckt: f?.geheim?.gedeckt === true,
     ziel: f && zielVon(sicht, f, gier),
     horcht: horchlage(sicht, f, echos),
@@ -339,6 +348,8 @@ export interface Spielquelle {
   zug(): Zug | null;
   /** Geschleudert am Boden: wie weit er sich schon hochgedrückt hat, 0 bis 1; `null` = hier hilft kein Drücken. */
   gerappelt(): number | null;
+  /** Wo im Bild gerade jemand steht, den man sehen soll, und beim Alien der Kreis, in dem es zupackt: Dort weicht alles, was über dem Bild liegt (platzmachen.ts). Es ist nur drin, wen das Bild auch zeigt. */
+  leute?(): readonly Bildkasten[];
   /** Wohin die Übung gerade schickt. */
   ziel?(): Uebungsziel | null;
 }

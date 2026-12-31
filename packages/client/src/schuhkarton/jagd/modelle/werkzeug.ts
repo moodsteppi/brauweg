@@ -1,5 +1,5 @@
 /**
- * Die acht Werkzeuge, mit denen ein Ausgang aufgeht. Jedes ist flach gebaut, etwa 1,3 m lang und nur an seinem Umriss zu erkennen: So
+ * Die neun Werkzeuge, mit denen ein Ausgang aufgeht. Jedes ist flach gebaut, etwa 1,3 m lang und nur an seinem Umriss zu erkennen: So
  * liest man es auf dem Boden, auf der Tafel am Ausgang und von oben gleich gut.
  *
  * Was herumliegt, dreht sich schräg über einem Ring in der Farbe seines Ausgangs (`dinge.ts` zeichnet es mit); wo es liegt, sagt die Sicht.
@@ -9,7 +9,7 @@ import type { WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { amBoden, FARBE, lage, type Anstrich, type Bastler, type P2 } from '../../modelle/stil-haus';
 import { kreis } from './formen';
 
-export const WERKZEUGE: readonly WerkzeugArt[] = ['schraubenzieher', 'brechstange', 'bolzenschneider', 'saege', 'spitzhacke', 'greifhaken', 'poempel', 'schaufel'];
+export const WERKZEUGE: readonly WerkzeugArt[] = ['schraubenzieher', 'brechstange', 'bolzenschneider', 'saege', 'spitzhacke', 'greifhaken', 'poempel', 'schaufel', 'klobuerste'];
 
 const stahl: Anstrich = { farbe: '#b9c6ca', muster: 'stift', linie: 1.3 }, holz: Anstrich = { farbe: '#d9a86c', muster: 'dielen', linie: 1.3 }, rot: Anstrich = { farbe: FARBE.terrakotta, muster: 'stift', linie: 1.3 }, blau: Anstrich = { farbe: '#3f7f9c', muster: 'stift', linie: 1.3 };
 const scheibe = (k: Bastler, um: readonly P2[], dick: number, a: Anstrich, loecher: readonly (readonly P2[])[] = []): void => k.bei(lage(0, 0, -dick / 2), () => k.platte(um, dick, a, a, a, loecher));
@@ -57,6 +57,13 @@ const FORM: Record<WerkzeugArt, (k: Bastler) => void> = {
     scheibe(k, [[-0.74, -0.2], [-0.6, -0.22], [-0.44, -0.08], [-0.44, 0.08], [-0.6, 0.22], [-0.74, 0.2]], 0.12, holz, [[[-0.66, -0.12], [-0.58, -0.12], [-0.51, 0], [-0.58, 0.12], [-0.66, 0.12]]]);
     scheibe(k, [[0.12, -0.08], [0.2, -0.24], [0.52, -0.25], [0.66, -0.17], [0.78, 0], [0.66, 0.17], [0.52, 0.25], [0.2, 0.24], [0.12, 0.08]], 0.07, stahl);
     k.zug([[0.24, 0], [0.62, 0]], '#8fa0a6', 3, 0.04);
+  },
+  klobuerste(k) {
+    const stiel: Anstrich = { farbe: '#4f9ea3', muster: 'stift', linie: 1.3 }, borste: Anstrich = { farbe: FARBE.creme, muster: 'stift', linie: 1.3 };
+    scheibe(k, [[-0.68, -0.07], [-0.5, -0.09], [0.16, -0.05], [0.16, 0.05], [-0.5, 0.09], [-0.68, 0.07]], 0.12, stiel, [kreis(0.03, 6).map(([x, y]): P2 => [x - 0.6, y])]);
+    // Struppig: Jede zweite Borste steht weiter ab.
+    scheibe(k, Array.from({ length: 26 }, (_, i): P2 => { const w = (i / 26) * 2 * Math.PI, r = i % 2 ? 0.34 : 0.25; return [0.44 + Math.cos(w) * r * 1.05, Math.sin(w) * r]; }), 0.3, borste);
+    scheibe(k, kreis(0.13, 9).map(([x, y]): P2 => [x + 0.44, y]), 0.34, stiel);
   },
 };
 export const werkzeugform = (k: Bastler, art: WerkzeugArt): void => FORM[art](k);

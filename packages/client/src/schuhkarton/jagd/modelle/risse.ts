@@ -7,6 +7,7 @@
 import { BufferGeometry, Color, DoubleSide, DynamicDrawUsage, Float32BufferAttribute, InstancedBufferAttribute, InstancedMesh, Matrix4, ShaderMaterial } from 'three';
 
 import { aufFleck, imKarton, klemme, LACHEN, MOEBEL, raumBei, SCHNEE, type Moebel } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { aufTeppich } from '@brauweg/schuhkarton-kern/jagd/badmoebel';
 import type { Krater } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { bildhoehe } from '../ebene';
@@ -91,6 +92,7 @@ function boden({ x, y, z }: Krater, m: Moebel | null): string {
     case 'schlafzimmer': return '#bba9cb';
     case 'flur': return '#e2dac8';
     case 'garage': return '#a7a2b0';
+    case 'badezimmer': return aufTeppich({ x, y: 0, z }) ? '#f3c9d2' : '#8ccbc4';
     default: return x > TEPPICH.x0 && x < TEPPICH.x1 && z > TEPPICH.z0 && z < TEPPICH.z1 ? '#6f9caa' : '#d6a97e';
   }
 }

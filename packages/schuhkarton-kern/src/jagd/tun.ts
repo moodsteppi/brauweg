@@ -7,8 +7,9 @@
  * Alles hier rechnet nur; Welt und Sicht passen beide darauf. Wer gar nicht drücken darf (in der Hand, schon draußen), den weisen runde.ts und
  * die Regelteile vorher ab.
  */
-import { DACHPULT, DOMINO, DURCHGAENGE, KAESTEN, KARTON, KARTONMITTE, KARTONWEGE, KASTENMASS, STATIONEN, STREICHE, WERKZEUG_FUER, bisKarton, freieSicht, klemme } from './arena.js';
+import { DACHPULT, DOMINO, LAERMORT, HEIZREGLER, DURCHGAENGE, KAESTEN, KARTON, KARTONMITTE, KARTONWEGE, KASTENMASS, STATIONEN, STREICHE, WERKZEUG_FUER, bisKarton, freieSicht, klemme } from './arena.js';
 import { imRohr } from './rohre.js';
+import { imStadt } from './stadt.js';
 import { untenDrin } from './tunnel.js';
 import type { AlienSicht, AusgangArt, Dachstand, DurchgangArt, DurchgangSicht, FlitzerSicht, KastenZustand, Lauffigur, Panne, Punkt, Punkt3, Schluessel, Sicht, SpielArt, StreichStufe, WerkzeugArt } from './typen.js';
 import { DACH, DURCHGANG, FLITZER, KARTONWERTE, KASTEN, MENSCH, PANNE, STREICH, TRAGEN, TUNNELWERTE, WEG, WURF } from './werte.js';
@@ -46,7 +47,7 @@ export function vorKasten(f: Stehend): number | null {
 /** An welcher Stelle für einen Streich steht die Figur? Egal, ob gerade einer geht. */
 export const vorStreich = (f: Stehend): number | null => (f.amBoden && !f.fahrt && !untenDrin(f.y) ? STREICHE.find((s) => Math.abs(f.y - s.y) < 1 && weit(f, s) <= STREICH.reichweite + EPS)?.nr ?? null : null);
 /** So viele Sekunden Pause sind es: bei den Dominosteinen vom Anstoßen, bis alle wieder stehen, sonst ab dem Augenblick, in dem das Alien wieder jagt. */
-export const streichpause = (nr: number): number => nr === DOMINO ? STREICH.ablauf[DOMINO]!.trifft + STREICH.domino.liegt + STREICH.domino.stehtAuf : PANNE.ruhe;
+export const streichpause = (nr: number): number => nr === DOMINO ? STREICH.ablauf[DOMINO]!.trifft + STREICH.domino.liegt + STREICH.domino.stehtAuf : nr === HEIZREGLER ? STREICH.ablauf[HEIZREGLER]!.trifft + STREICH.heizung.ruht : PANNE.ruhe;
 /** Unter diesen Namen steht in `zusatz.streich`, wo gerade einer geht, wo in dieser Runde keiner mehr, und um welche Zeit er wieder geht. */
 export const bereiteStreiche = 'bereit', vorbeieStreiche = 'vorbei', wiederStreiche = 'wieder';
 /** `wieder`: null, solange es noch niemand weiß, weil das Alien beschäftigt ist. */
@@ -57,7 +58,7 @@ export const streicheAus = ({ zusatz }: Pick<Sicht, 'zusatz'>): readonly Streich
 };
 
 /** Ist eine Sabotage angefangen, aber noch nichts kaputt? So lange geht keine zweite, und von allein geht auch nichts kaputt. Die Dominosteine machen nichts kaputt und halten auch nichts auf. */
-export const streichLaeuft = ({ streiche }: { streiche: readonly { nr: number; stufe: StreichStufe }[] }): boolean => streiche.some((s) => s.nr !== DOMINO && s.stufe !== 'vorbei');
+export const streichLaeuft = ({ streiche }: { streiche: readonly { nr: number; stufe: StreichStufe }[] }): boolean => streiche.some((s) => LAERMORT[s.nr] === undefined && s.stufe !== 'vorbei');
 
 /** Steht die Figur am Pult für das Dach? Egal, ob sich der Knopf gerade rührt. */
 export const vorDach = (f: Stehend): boolean => f.amBoden && !f.fahrt && Math.abs(f.y) < 1 && weit(f, DACHPULT) <= DACH.reichweite + EPS;
@@ -78,13 +79,15 @@ export function vorPanne({ hand, pannen }: { hand: Punkt; pannen: readonly Panne
   return bestes;
 }
 
+/** Da läuft man einfach hinein (rohre.ts, stadt.ts). */
+export const OHNE_KNOPF: ReadonlySet<DurchgangArt> = new Set<DurchgangArt>(['rohrloch', 'stadtloch', 'stadtaufzug']);
 export interface VorDurchgang { nr: number; /** Steht am Ende `b`: unten im Tunnel unter einem Loch oder außen am Schuhkarton. */ rueck: boolean }
-/** Vor welchem Durchgang steht die Figur, oder unter welchem Loch? Egal, ob er offen ist. In die Rohre läuft man einfach hinein (rohre.ts), sie zählen hier nicht. */
+/** Vor welchem Durchgang steht die Figur, oder unter welchem Loch? Egal, ob er offen ist. Wo man einfach hineinläuft, zählt hier nicht. */
 export function vorDurchgang(f: Stehend): VorDurchgang | null {
-  if (!f.amBoden || f.fahrt || imRohr(f.y)) return null;
+  if (!f.amBoden || f.fahrt || imRohr(f.y) || imStadt(f.y)) return null;
   const unten = untenDrin(f.y);
   let bester: VorDurchgang | null = null, wert = Infinity;
-  for (const d of DURCHGAENGE) for (const rueck of d.art === 'rohrloch' ? [] : d.hinaus || d.art === 'rutsche' ? [false] : [false, true]) {
+  for (const d of DURCHGAENGE) for (const rueck of OHNE_KNOPF.has(d.art) ? [] : d.hinaus || d.art === 'rutsche' ? [false] : [false, true]) {
     const ende = rueck ? d.b : d.a, w = weit(f, ende);
     if (w > wert || w > (unten ? TUNNELWERTE.reichweite : d.art === 'brett' ? DURCHGANG.loch.reichweite : DURCHGANG.reichweite) + EPS || Math.abs(f.y - ende.y) > DURCHGANG.hoehe) continue;
     wert = w;

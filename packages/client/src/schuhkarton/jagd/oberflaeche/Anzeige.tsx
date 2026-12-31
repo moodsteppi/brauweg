@@ -19,6 +19,7 @@ import { beiMausweg, brauchtZeiger, useKlickrat } from '../eingabe/mausblick';
 import { Auswege } from './Auswege';
 import { Pannenbild, Versteckbild, Werkzeugbild } from './Bilder';
 import type { Hinweis, Ton } from './hinweis';
+import { Freihalter } from './Freihalter';
 import { Horchpfeile } from './Horchpfeile';
 import { Horchwarnung } from './Horchwarnung';
 import { Minikarte } from './Minikarte';
@@ -145,6 +146,7 @@ export function Anzeige({ quelle, verbunden, knackt = false, tu, springen, onZie
   if (!lage) return null;
   return (
     <div className="skj-anzeige" data-rolle={lage.rolle} data-weg={alien?.weg || undefined} data-menue={menue || undefined}>
+      {!ende && <Freihalter quelle={quelle} />}
       {lage.phase === 'verlaengerung' && <Verlaengerungsrand quelle={quelle} />}
       {jagt && <Laermbogen quelle={quelle} />}
       {jagt && <Horchpfeile quelle={quelle} stehen={gesichter} />}

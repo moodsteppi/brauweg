@@ -31,9 +31,11 @@ export { Sichtsender, sichtErgaenzen } from './sichtpost.js';
  * 27 der Flitzer, 28 die Dominosteine locken das Alien an, statt etwas kaputt zu machen, 29 die Garage mit dem Raumschiff, seinem Motor, dem
  * vernagelten Loch, der Rutsche und dem Dach zum Aufklappen,
  * 30 fünf weitere Figuren: Wer sie nicht kennt, könnte sie nicht zeichnen,
- * 31 fünf neue Spiele zum Knacken: Kippkasten, Echo, Halbieren, Schatten und Käfer.
+ * 31 fünf neue Spiele zum Knacken: Kippkasten, Echo, Halbieren, Schatten und Käfer,
+ * 32 das Bad mit Wanne, Schwimmen und dem Weg durchs Klo, und unter der Wanne die Tropfstadt,
+ * 33 der Garten mit hohem Gras, Büschen und Gängen durch dicke Hecken, in denen das Alien niemanden sieht, und wo jemand ausbricht, weiß es nur noch zwei Sekunden lang.
  */
-export const PROTOKOLL = 31;
+export const PROTOKOLL = 33;
 export const PFAD = '/ws/schuhkarton';
 /** Raumcode: ohne 0, 1, I, L, O und U, weil Codes vorgelesen und abgetippt werden. */
 export const CODE_ZEICHEN = '23456789ABCDEFGHJKMNPQRSTVWXYZ';
@@ -145,6 +147,7 @@ function leseZug(roh: unknown): SpielZug | null {
     case 'schalter': return stelle(z.nr, SPIEL.schalter.anzahl) ? { spiel: 'schalter', nr: z.nr } : null;
     case 'fernseher': return { spiel: 'fernseher' };
     case 'motor': return stelle(z.stecker, SPIEL.motor.stecker) && zahl(z.um) ? { spiel: 'motor', stecker: z.stecker, um: z.um } : null;
+    case 'wanne': return stelle(z.griff, 2) ? { spiel: 'wanne', griff: z.griff } : null;
     default: return null;
   }
 }

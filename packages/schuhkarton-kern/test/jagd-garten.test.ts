@@ -1,13 +1,14 @@
-/** Der Garten: Wer aus dem Haus kommt, ist erst hinter einem Tor frei. Davor liegen Hindernisse, und das Alien hört jeden Schritt. */
+/** Der Garten: Wer aus dem Haus kommt, ist erst hinter einem Tor frei. Davor liegen Hindernisse; was einen dort deckt, prüft jagd-gruen.test.ts. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { AUSGAENGE, DINGE, FEST, INNEN, MAUER, TUEREN, amHohenVorbei, drinnen, freieSicht, imKarton, inWand, istFrei, kreisGegen, liegtUeber } from '../src/jagd/arena.js';
 import { lagemacher, knotenBei, netz, sucheWege, wegNach } from '../src/jagd/bots/gemeinsam.js';
-import { AUSSENWAENDE, BAECHE, GARTENTORE, GARTENTUEREN, GRUND, HINDERNISSE, imWasser, torBei, tormitte } from '../src/jagd/grund.js';
+import { AUSSENWAENDE, BAECHE, GARTENTORE, GARTENTUEREN, GRUND, HINDERNISSE, UMRISS, imWasser, torBei, tormitte } from '../src/jagd/grund.js';
 import type { Runde } from '../src/jagd/runde.js';
 import type { Punkt } from '../src/jagd/typen.js';
 import { imGarten, versetze } from '../src/jagd/welt.js';
 import { ALIEN, DT, GARTENWERTE, MENSCH, TAKT, TRAGEN } from '../src/jagd/werte.js';
+import { gruenBei } from '../src/jagd/gruen.js';
 import { E, HAUS, IM_KARTON, gemeldet, greife, handUeber, raeumeAus, runde, rundeMitAlien, spiele, takte, zeige } from './jagd-hilfe.js';
 
 const weit = (a: Punkt, b: Punkt): number => Math.hypot(a.x - b.x, a.z - b.z);
@@ -17,11 +18,11 @@ const wegVon = (nr: number): { dauer: number; klettert: number; tor: number } =>
   return { dauer: bestes!.dauer, tor: bestes!.tor, klettert: wegNach(karte, bestes!.ziel).filter((w) => HINDERNISSE.some((h) => h.griffig && liegtUeber(h, n.knoten[w.kante.nach]!.x, n.knoten[w.kante.nach]!.z)) && w.kante.art === 'springen').length };
 };
 
-test('von jedem Ausgang sind es 14 bis 24 s bis zum nächsten Tor, und man muss mindestens zweimal klettern', () => {
+test('von jedem Ausgang sind es 11 bis 20 s bis zum nächsten Tor, und klettern muss man dabei höchstens einmal', () => {
   for (const [i, d] of AUSGAENGE.entries()) {
     const { dauer, klettert } = wegVon(i);
-    assert.ok(dauer > 14 && dauer < GARTENWERTE.nachspiel, `${d.art}: ${dauer.toFixed(1)} s`);
-    assert.ok(klettert >= 2, `${d.art}: nur ${klettert}-mal`);
+    assert.ok(dauer > 11 && dauer < 20 && dauer < GARTENWERTE.nachspiel, `${d.art}: ${dauer.toFixed(1)} s`);
+    assert.ok(klettert <= 1, `${d.art}: ${klettert}-mal`);
   }
   assert.equal(new Set(AUSGAENGE.map((_, i) => wegVon(i).tor)).size, 3, 'jedes Tor wird gebraucht');
 });
@@ -47,12 +48,12 @@ test('die Außenwand hält: Hinaus kommt niemand außer durch einen Ausgang, und
 
 test('im Bach watet man, auf den Steinen nicht', () => {
   for (const b of BAECHE) assert.ok(imWasser(b.x, b.z) && HINDERNISSE.filter((h) => h.art === 'stein' && imWasser(h.x, h.z)).length > 8);
-  const watet = spiele({ x: 37, y: 0, z: -7.5 }, 10, () => E(0, 1)), trocken = spiele({ x: 28, y: 0, z: -5 }, 10, () => E(1, 0));
+  const watet = spiele({ x: 37, y: 0, z: -7.5 }, 10, () => E(0, 1)), trocken = spiele({ x: 28.5, y: 0, z: -3 }, 10, () => E(1, 0));
   const tempo = (s: typeof watet): number => Math.max(...s.verlauf.slice(4).map((f) => f.tempo));
   assert.ok(tempo(watet) < MENSCH.tempo * GARTENWERTE.waten + 0.05 && tempo(trocken) > MENSCH.tempo - 0.05, `${tempo(watet)} ${tempo(trocken)}`);
 });
 
-test('erst durchs Tor ist man frei; draußen sieht das Alien jeden, wo auch immer seine Hand ist', () => {
+test('erst durchs Tor ist man frei; vor dem Haus sieht das Alien jeden, wo auch immer seine Hand ist', () => {
   const r = rundeMitAlien(2), f = r.welt.menschen[0]!;
   handUeber(r, { x: 24, z: 40 });
   for (const d of AUSGAENGE) {
@@ -69,7 +70,7 @@ test('erst durchs Tor ist man frei; draußen sieht das Alien jeden, wo auch imme
   assert.deepEqual(gemeldet(r, 'entkommen').map((e) => [e.mensch, e.tor]), [[0, tor.nr]]);
 });
 
-test('den Ausbruch erfährt jeder sofort, mit der Stelle, an der er im Garten steht', () => {
+test('den Ausbruch erfährt jeder sofort, mit der Stelle, an der er durch die Hauswand kommt', () => {
   const r = rundeMitAlien(1), f = r.welt.menschen[0]!, d = AUSGAENGE[3]!;
   handUeber(r, { x: 60, z: 40 });
   r.welt.durchgaenge[d.nr]!.zustand = 'offen';
@@ -78,7 +79,8 @@ test('den Ausbruch erfährt jeder sofort, mit der Stelle, an der er im Garten st
   takte(r, 2 * TAKT);
   for (const sitz of [0, 1]) {
     const [e, ...mehr] = r.sichtFuer(sitz, 0).ereignisse.filter((x) => x.art === 'ausbruch');
-    assert.ok(e && mehr.length === 0 && e.durchgang === d.nr && e.x === d.b.x && e.z === d.b.z);
+    assert.ok(e && mehr.length === 0 && e.durchgang === d.nr);
+    assert.ok(!drinnen(e) && weit(e, d.a) < weit(d.a, d.b) && Math.min(Math.abs(e.x - UMRISS.x0), Math.abs(e.x - UMRISS.x1), Math.abs(e.z - UMRISS.z0)) < 0.5, `${e.x} ${e.z}`);
   }
 });
 
@@ -211,7 +213,7 @@ test('im Garten deckt ein Baum, solange er zwischen Hand und Figur steht; von de
     const r = rundeMitAlien(1), f = r.welt.menschen[0]!, dicht = b.b / 2 + MENSCH.radius + 0.15;
     for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
       const ort = { x: b.x + dx * dicht, y: 0, z: b.z + dz * dicht };
-      if (!istFrei(ort.x, 0, ort.z, HAUS) || drinnen(ort)) continue;
+      if (!istFrei(ort.x, 0, ort.z, HAUS) || drinnen(ort) || gruenBei(ort)) continue;
       versetze(f, ort);
       handUeber(r, { x: b.x - dx * 9, z: b.z - dz * 9 });
       r.schritt();
@@ -233,7 +235,7 @@ test('hinter der Hauswand deckt kein Möbel: Wer draußen an ihr entlangläuft, 
   for (let z = 1; z < 45; z += 0.5) {
     versetze(f, { x: INNEN.x1 + 1.2, y: 0, z });
     r.schritt();
-    assert.ok(siehtIhn(r) || BAEUME.some((b) => weit(b, f) < 3), `${z}`);
+    assert.ok(siehtIhn(r) || BAEUME.some((b) => weit(b, f) < 3) || gruenBei(f), `${z}`);
   }
 });
 

@@ -5,6 +5,7 @@
  */
 import type { Bone } from 'three';
 
+import { MAUER } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { AUSSENWAND, GARTENTUEREN, INNEN } from '@brauweg/schuhkarton-kern/jagd/grund';
 
 import { FARBE, klemme, lage, type Anstrich, type Saeule } from '../../modelle/stil-haus';
@@ -35,8 +36,12 @@ export class Gartentueren {
       const a: Abteil = h[ZIMMER[nr]!], { k, fest, wand } = a, breit = t.bis - t.von, lack: Anstrich = { farbe: LACK[nr]!, muster: 'tischholz', gross: 0.6, linie: 1.4 };
       k.bei(wo(t), () => {
         for (const s of [-1, 1]) {
-          k.an(fest, () => k.bei(lage(s * (breit / 2 + 0.3), 0, 0.09), () => k.brett(0.6, SCHNITT, 0.24, { ...LEISTE, linie: 1.3 })));
-          k.an(wand, () => k.bei(lage(s * (breit / 2 + 0.3), SCHNITT, 0.09), () => k.brett(0.6, TUEROBEN - SCHNITT, 0.24, { ...LEISTE, linie: 1.3 })));
+          // Reicht die Tür bis an eine Mauer, steckte der Pfosten in ihr und teilte sich die Fläche mit der Tapete.
+          const r = s * (t.achse === 'x' && t.seite < 0 ? -1 : 1), weit = ((t.achse === 'x' ? MAUER.z : MAUER.x) - (t.von + t.bis) / 2) * r - breit / 2 - MAUER.dicke / 2, b = weit > -MAUER.dicke ? Math.min(0.6, weit) : 0.6;
+          if (b < 0.02) continue;
+          // Hinten bündig mit der Wand, nicht in die Laibung hinein.
+          k.an(fest, () => k.bei(lage(s * (breit + b) / 2, 0, 0.105), () => k.brett(b, SCHNITT, 0.21, { ...LEISTE, linie: 1.3 })));
+          k.an(wand, () => k.bei(lage(s * (breit + b) / 2, SCHNITT, 0.105), () => k.brett(b, TUEROBEN - SCHNITT, 0.21, { ...LEISTE, linie: 1.3 })));
         }
         k.an(wand, () => k.bei(lage(0, TUEROBEN, 0.09), () => k.brett(breit + 1.2, 0.7, 0.28, { ...LEISTE, linie: 1.3 })));
         // Die Kante der unteren Hälfte: Darüber geht es hinaus.

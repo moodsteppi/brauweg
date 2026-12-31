@@ -5,16 +5,21 @@
  *   Das dauert, und so lange stünde auf dem Server jedes Spiel still. Darum geht es in kurzen Stücken (netzWeiter), und der Server fängt
  *   damit an, bevor jemand spielt; wer es früher braucht, rechnet den Rest am Stück (netz). Was sich bewegt (Tischbeine, Verstecke), rechnet jeder Bot in seiner `Lage` dazu, wenn das Alien etwas umstellt.
  */
-import { ankunft, autoFlaeche, flitzerFlaeche, BODEN, DURCHGAENGE, FEST, GARAGENBODEN, HOCHPLATTEN, MOEBEL, RUMPF, TIEFE, dingBeine, dingFlaeche, festmacher, flaecheUnter, freieSicht, gangDauer, inMauer, istFrei as passt, liegtUeber, unterkante } from '../arena.js';
+import { ankunft, autoFlaeche, flitzerFlaeche, BADBODEN, BODEN, DURCHGAENGE, FEST, GARAGENBODEN, HOCHPLATTEN, MOEBEL, RUMPF, TIEFE, dingBeine, dingFlaeche, festmacher, flaecheUnter, freieSicht, gangDauer, inMauer, istFrei as passt, liegtUeber, unterkante } from '../arena.js';
+import { BADTEILE } from '../badmoebel.js';
 import { menschSchritt, neueLauffigur } from '../bewegung.js';
 import { gedeckt } from '../deckung.js';
 import { GELAENDE, HINDERNISSE, TREPPE, imWasser } from '../grund.js';
+import { gruenBei, gruenTempo } from '../gruen.js';
 import { krachBei } from '../krach.js';
 import { ROHREBENE, imRohr, passtInsRohr } from '../rohre.js';
+import { STADTWEG } from '../stadtnetz.js';
 import { imTunnel, lochBei, untenDrin } from '../tunnel.js';
 import { aliensIn } from '../tun.js';
 import type { Flaeche, Hausstand, Lauffigur, OffeneAufgabe, Punkt, Punkt3, Sicht } from '../typen.js';
-import { DT, GARTENWERTE, MENSCH, ROHRWERTE, TUNNELWERTE, lichtWeite } from '../werte.js';
+import { nahWanne } from '../wanne.js';
+import { WANNE } from '../badezimmer.js';
+import { DT, GARTENWERTE, MENSCH, ROHRWERTE, SCHWIMMEN, TUNNELWERTE, lichtWeite } from '../werte.js';
 import { FLUCHT, WEGE, type Spanne } from './werte.js';
 
 export const inSpanne = ([von, bis]: Spanne, zufall: number): number => von + (bis - von) * zufall;
@@ -129,7 +134,7 @@ const ueberLoch = (x: number, y: number, z: number): boolean => Math.abs(y) < 0.
 function* baueNetz(): Generator<void, Netz> {
   const knoten: Knoten[] = [], zellen: number[][] = [], netz = { knoten, zellen };
   // Gefragt wird bis zwei Zellen weiter, und ein Sprung kommt höchstens so weit, wie man in der Zeit rennt, dazu Körper und Arme.
-  const nah = umgebung(FEST, 2 * R + 1), imSprung = umgebung(FEST, PROBE * DT * MENSCH.tempo + 1.5), stufen = umgebung([BODEN, GARAGENBODEN, ...MOEBEL, ...HOCHPLATTEN, ...RUMPF.filter((f) => !f.spitz), ...TREPPE, ...HINDERNISSE], 0.1);
+  const nah = umgebung(FEST, 2 * R + 1), imSprung = umgebung(FEST, PROBE * DT * MENSCH.tempo + 1.5), stufen = umgebung([BODEN, GARAGENBODEN, ...MOEBEL, ...HOCHPLATTEN, ...RUMPF.filter((f) => !f.spitz), ...TREPPE, ...HINDERNISSE.filter((h) => !h.spitz), BADBODEN, ...BADTEILE.filter((f) => !f.spitz && f.art !== 'wannengrund')], 0.1);
   for (let i = 0; i < BREIT; i++, yield) for (let j = 0; j < TIEF; j++) {
     /** Ohne alles, was das Alien bewegen kann. */
     const istFrei = (x: number, y: number, z: number): boolean => passt(x, y, z, nah(i, j)) && !ueberLoch(x, y, z);
@@ -145,10 +150,11 @@ function* baueNetz(): Generator<void, Netz> {
   }
   const an = (i: number, j: number, y: number): Knoten | undefined =>
     (i < 0 || j < 0 || i >= BREIT || j >= TIEF ? undefined : zellen[i * TIEF + j]!.map((n) => knoten[n]!).find((k) => Math.abs(k.y - y) <= MENSCH.stufe));
-  /** Unten rennt er, im Rohr beeilt er sich, im Bach watet er. */
-  const tempo = (a: Knoten, b: Knoten): number => MENSCH.tempo * (imRohr(a.y) ? ROHRWERTE.schnell : untenDrin(a.y) ? TUNNELWERTE.schnell : a.y < 0.05 && b.y < 0.05 && imWasser((a.x + b.x) / 2, (a.z + b.z) / 2) ? GARTENWERTE.waten : 1);
+  const amBoden = (a: Knoten, b: Knoten): number => { const m = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 }; return a.y >= 0.05 || b.y >= 0.05 ? 1 : imWasser(m.x, m.z) ? GARTENWERTE.waten : gruenTempo(m); };
+  /** Unten rennt er, im Rohr beeilt er sich, im Bach watet er, in der Badewanne paddelt er, und durch hohes Gras geht es langsamer. */
+  const tempo = (a: Knoten, b: Knoten): number => MENSCH.tempo * (nahWanne(a) && a.y < WANNE.rand - 1 ? SCHWIMMEN.tempo / MENSCH.tempo : imRohr(a.y) ? ROHRWERTE.schnell : untenDrin(a.y) ? TUNNELWERTE.schnell : amBoden(a, b));
   /** So hoch kommt man nur kletternd. */
-  const oben = new Set([...MOEBEL, ...HOCHPLATTEN, ...HINDERNISSE].filter((h) => h.griffig).map((h) => h.y));
+  const oben = new Set([...MOEBEL, ...HOCHPLATTEN, ...HINDERNISSE, ...BADTEILE].filter((h) => h.griffig).map((h) => h.y));
   for (const k of knoten) {
     const i = spalte(k.x), j = zeile(k.z), unten = untenDrin(k.y), fest = nah(i, j), istFrei = (x: number, y: number, z: number): boolean => passt(x, y, z, fest) && !ueberLoch(x, y, z);
     if (k.nr % 100 === 0) yield;
@@ -177,7 +183,8 @@ function* baueNetz(): Generator<void, Netz> {
     }
   }
   for (const d of DURCHGAENGE) {
-    if (d.hinaus) continue;
+    // Nach Tropfstadt will kein Bot. Gerät er hinein, führt ihn stadtnetz.ts wieder heraus.
+    if (d.hinaus || STADTWEG.has(d.art)) continue;
     // Ein Loch hat keinen Knoten in der Mitte: hinein geht es vom Rand, und heraus kommt man daneben.
     const a = knotenBei(netz, d.a), b = knotenBei(netz, d.b, 1), kosten = gangDauer(d) + WEGE.gang;
     knoten[a]!.kanten.push({ nach: b, art: 'gang', kosten, gang: d.nr });
@@ -207,7 +214,7 @@ function* baueTafel(knoten: readonly Knoten[]): Generator<void, Kantentafel> {
 }
 /** `netzWeiter` rechnet ein kurzes Stück weiter; `true`, sobald das Netz steht. */
 export const { weiter: netzWeiter, ganz: netz } = inStuecken(baueNetz);
-const immerGedeckt = einmal(() => Uint8Array.from(netz().knoten, (k) => (untenDrin(k.y) || inMauer(k.x, k.z) ? 1 : 0)));
+const immerGedeckt = einmal(() => Uint8Array.from(netz().knoten, (k) => (untenDrin(k.y) || inMauer(k.x, k.z) || gruenBei(k) ? 1 : 0)));
 
 // ---------------------------------------------------------------- Was gerade wo steht
 
@@ -216,7 +223,7 @@ export interface Lage {
   fest: readonly Flaeche[];
   /** Je Knoten: Hier steht ein Tischbein im Weg. */
   zu: Uint8Array;
-  /** Je Knoten: Hier sieht ihn das Alien nicht, weil ein Ding, ein Mauseloch oder der Boden ihn verbirgt. */
+  /** Je Knoten: Hier sieht ihn das Alien nicht, weil ein Ding, ein Mauseloch, der Boden oder etwas Grünes ihn verbirgt. */
   deckt: Uint8Array;
 }
 /** Rechnet nur neu, wenn sich etwas bewegt hat. Je Bot-Fabrik einer, wie festmacher(). */

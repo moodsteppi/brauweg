@@ -7,11 +7,13 @@
  * ist. Zeichnet nichts.
  */
 import { freieSicht, HOCHPLATTEN, INNEN, KARTON, MAUERN, MOEBEL, PAPPE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { BAD, BADTUER } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
 import { AUSSENWAND, GARAGE, GARAGENTOR, GARAGENTREPPE, GARTENTUEREN, GRIFFIG, GRUND, HANDWAENDE, HINDERNISSE } from '@brauweg/schuhkarton-kern/jagd/grund';
 import type { Punkt, Rechteck } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { bodenhoehe } from '../../jagd/ebene';
 import { klemme, stufe, zieh } from './netz';
+import { BADTEILE } from '@brauweg/schuhkarton-kern/jagd/badmoebel';
 
 /** So viel Platz braucht es ringsum. Schmaler als der Bauch: Zwischen Esstisch und Küchenzeile sind nur gut vier Meter. */
 const LEIBRADIUS = 1.6;
@@ -33,15 +35,17 @@ const IM_WEG: readonly Rechteck[] = [
   ...MOEBEL.filter((m) => m.art === 'lampenstange'),
   // Von der Treppe in die Garage steigt es nicht zur Seite hinunter, solange die noch höher ist als eine Stufe.
   ...[GARAGENTOR.von, GARAGENTOR.bis].map((x): Rechteck => ({ x, z: GARAGE.z0 + SEITLICH / 2, b: 0.1, t: SEITLICH })),
+  ...BADTEILE.filter((f) => f.y - (f.dicke ?? f.y) < SCHRITTHOCH && f.y > SCHRITTHOCH && !f.griffig),
   ...HANDWAENDE, ...HINDERNISSE.filter((h) => h.y > SCHRITTHOCH && !GRIFFIG.has(h.art)),
   ...GARTENTUEREN.filter((t) => t.bis - t.von < KOPFBREIT).map((t) => { const quer = t.bei + (t.seite * AUSSENWAND) / 2, m = (t.von + t.bis) / 2, l = t.bis - t.von; return t.achse === 'x' ? { x: quer, z: m, b: AUSSENWAND, t: l } : { x: m, z: quer, b: l, t: AUSSENWAND }; }),
 ];
 
+const imAnbau = (r: typeof BAD | typeof GARAGE, t: { von: number; bis: number }, x: number, z: number, radius: number): boolean => (z < r.z0 + radius ? x > t.von + radius && x < t.bis - radius : x > r.x0 + radius && x < r.x1 - radius);
 /** Steht es hier nirgends drin? */
 export function platzDa(x: number, z: number, radius = LEIBRADIUS): boolean {
   if (x < GRUND.x0 + radius || x > GRUND.x1 - radius || z < GRUND.z0 + radius || z > GARAGE.z1 - radius) return false;
-  // Hinter dem Haus geht es nur durch die große Tür weiter, und dort ist nur die Garage.
-  if (z > INNEN.z1 - radius && (z < GARAGE.z0 + radius ? x < GARAGENTOR.von + radius || x > GARAGENTOR.bis - radius : x < GARAGE.x0 + radius || x > GARAGE.x1 - radius)) return false;
+  // Hinter dem Haus geht es nur durch seine beiden Türen weiter, und dort sind nur Bad und Garage.
+  if (z > INNEN.z1 - radius && !imAnbau(BAD, BADTUER, x, z, radius) && !imAnbau(GARAGE, GARAGENTOR, x, z, radius)) return false;
   return IM_WEG.every((f) => {
     const dx = Math.max(0, Math.abs(x - f.x) - f.b / 2), dz = Math.max(0, Math.abs(z - f.z) - f.t / 2);
     return dx * dx + dz * dz >= radius * radius;

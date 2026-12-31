@@ -15,7 +15,7 @@ import { weich, type Stelle, type Stuetze } from './filmweg';
 import { hochkant, kurz, type Kameralage } from './kamera';
 import { FLUCHTEN, type Flucht } from './modelle/flucht/ablauf';
 import { GLAESER, GLASPLATZ, GLASZEITEN } from './modelle/glaslage';
-import { AUTO, autoLage, DOMINO, FERNSEHER, LASER, LASERZEITEN, MOTOR, SEILZUG, zeiten } from './modelle/sabotage/ablauf';
+import { AUTO, autoLage, DOMINO, FERNSEHER, HEIZREGLER, LASER, LASERZEITEN, MOTOR, SEILZUG, WASSERHAHN, zeiten } from './modelle/sabotage/ablauf';
 
 export const FILM = {
   /** Sekunden, in denen sie aus der Spielkamera heranfährt. */
@@ -24,7 +24,7 @@ export const FILM = {
   hochkant: 1.55,
 } as const;
 
-const ZA = zeiten(AUTO), ZD = zeiten(DOMINO), ZL = zeiten(LASER), ZF = zeiten(FERNSEHER), ZM = zeiten(MOTOR), DX = MASCHINEN.domino.x, { fernseher: TV, motor: MO } = MASCHINEN;
+const ZA = zeiten(AUTO), ZD = zeiten(DOMINO), ZL = zeiten(LASER), ZF = zeiten(FERNSEHER), ZM = zeiten(MOTOR), ZH = zeiten(WASSERHAHN), ZR = zeiten(HEIZREGLER), DX = MASCHINEN.domino.x, { fernseher: TV, motor: MO } = MASCHINEN;
 const dasAuto = (vor: number) => (t: number): Stelle => { const l = autoLage(t); return [l.x, l.y + 0.45, l.z - vor]; };
 
 /** Der Film zum Glas von Mensch `id` hat die Nummer `GLASFILM + id`. */
@@ -121,6 +121,27 @@ const FILME: Readonly<Record<number, Film>> = {
       { t: ZM.ende, ort: [56.6, 4.2, 49.6], ziel: [51.6, 3.5, 54.0], offen: 60 },
     ],
     ruhig: [[0, 1], [ZM.trifft - 0.05, 5]],
+  },
+  // Über das Wasser auf das Rad. Kommt der Schwall, weicht sie zurück, bis man die halbe Wanne sieht.
+  [WASSERHAHN]: {
+    stuetzen: [
+      { t: 0, ort: [9.0, 6.1, 58.6], ziel: [7.6, 5.0, 60.6], offen: 50 },
+      { t: ZH.los - 0.1, ort: [8.8, 5.8, 58.9], ziel: [7.7, 5.0, 60.7], offen: 46 },
+      { t: ZH.trifft + 0.1, ort: [11.6, 6.1, 58.6], ziel: [9.4, 4.6, 60.8], offen: 52 },
+      { t: ZH.trifft + 1, ort: [14.2, 6.6, 58.5], ziel: [10.2, 4.2, 60.8], offen: 58 },
+      { t: ZH.ende, ort: [15.0, 7.0, 58.3], ziel: [10.8, 4.0, 60.8], offen: 58 },
+    ],
+    ruhig: [[0, 1], [ZH.trifft - 0.05, 3]],
+  },
+  // Wie bei den Dominosteinen nur der Dreh, und gleich zurück: Bis es klopft, will man weg sein.
+  [HEIZREGLER]: {
+    stuetzen: [
+      { t: 0, ort: [29.9, 1.7, 48.2], ziel: [31.3, 0.95, 49.6], offen: 50 },
+      { t: 0.7, ort: [30.0, 1.5, 48.3], ziel: [31.3, 1.0, 49.7], offen: 46 },
+      { t: ZR.ende, ort: [29.2, 2.3, 48.3], ziel: [31.4, 1.8, 50.6], offen: 56 },
+    ],
+    ruhig: [[0, 1]],
+    heim: 0.55,
   },
 };
 

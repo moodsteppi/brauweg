@@ -5,8 +5,9 @@ import { describe, expect, it } from 'vitest';
 import { RUTSCHBAHN, STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { AUSSENWAND, GARAGE, GARAGENTIEFE, GARAGENTOR, INNEN, TREPPE } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { ROHREBENE } from '@brauweg/schuhkarton-kern/jagd/rohre';
+import { STADTEINGANG, stadtOrt, TORHOEHE } from '@brauweg/schuhkarton-kern/jagd/stadt';
 
-import { bildhoehe, BODEN_GLSL, bodenhoehe, insBild, tiefe } from './ebene';
+import { bildhoehe, BODEN_GLSL, bodenhoehe, ebeneVon, insBild, tiefe } from './ebene';
 import { BRETTERLOCH } from './modelle/garagenwege';
 
 const TOR = (GARAGENTOR.von + GARAGENTOR.bis) / 2;
@@ -35,6 +36,11 @@ describe('Höhen im Bild', () => {
   it('die Leitung in der Wand liegt auf Höhe der Küche und mündet auf dem Boden der Garage', () => {
     expect(bildhoehe({ x: 51.6, y: ROHREBENE, z: INNEN.z1 + 0.3 })).toBe(0);
     expect(bildhoehe({ x: 51.6, y: ROHREBENE, z: GARAGE.z0 })).toBeCloseTo(-GARAGENTIEFE);
+  });
+  it('nach Tropfstadt geht es eben hinein, und der Marktplatz liegt darunter', () => {
+    const tor = stadtOrt(0, TORHOEHE, 0.5), markt = stadtOrt(10, 0.3, 0);
+    expect(Math.hypot(tor.x - STADTEINGANG.x, tor.z - STADTEINGANG.z)).toBeCloseTo(0.5);
+    expect([bildhoehe(tor), ebeneVon(tor.y)]).toEqual([expect.closeTo(0), 'stadt']); expect(bildhoehe(markt)).toBeCloseTo(0.3 - TORHOEHE);
   });
   it('die Grafikkarte rechnet mit denselben Zahlen', () => {
     for (const n of [INNEN.z1, GARAGE.x0 - AUSSENWAND, GARAGE.x1 + AUSSENWAND, GARAGENTOR.von, GARAGENTOR.bis, GARAGENTIEFE]) expect(BODEN_GLSL).toContain(n.toFixed(4));

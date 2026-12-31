@@ -1,0 +1,32 @@
+/** Was im Bad der Kamera im Weg stehen kann: seine Wände und das Große darin. Gerechnet wird damit in freiblick.ts, von dort kommen auch die beiden Helfer. */
+import { BAD, WANNE } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
+import { BADTEILE, HEIZUNG, HEIZTUCH, KLO, TOEPFE, VORHANG, WASCHTISCH, type BadteilArt } from '@brauweg/schuhkarton-kern/jagd/badmoebel';
+import type { Rechteck } from '@brauweg/schuhkarton-kern/jagd/typen';
+
+import type { Koerper } from './freiblick';
+
+type Teil = Koerper['teile'][number];
+type Um = (name: string, x0: number, x1: number, z0: number, z1: number, y1: number, teile: Koerper['teile'], y0?: number, geist?: boolean) => Koerper;
+type Voll = (r: Rechteck, oben: number, unten?: number) => Teil;
+
+export function badkoerper(um: Um, voll: Voll, { hoch, behang, d, innenAb, doppelt }: { hoch: number; behang: number; d: number; innenAb: number; doppelt: Teil }): Koerper[] {
+  const b = BAD, x = (b.x0 + b.x1) / 2, z = (b.z0 + b.z1) / 2, breit = b.x1 - b.x0, tief = b.z1 - b.z0;
+  const teile = (...arten: BadteilArt[]): Teil[] => BADTEILE.filter((t) => arten.includes(t.art)).map((t) => voll(t, t.y, t.y - (t.dicke ?? t.y))), knapp = 0.02;
+  /** Der Kasten um etwas endet an den Wänden: Sonst fehlte mit ihm ein Stück davon. */
+  const ding = (name: string, x0: number, x1: number, z0: number, z1: number, y1: number, was: readonly Teil[], y0 = 0.2): Koerper =>
+    um(name, Math.max(x0, b.x0 + knapp), Math.min(x1, b.x1 - knapp), Math.max(z0, b.z0 + knapp), Math.min(z1, b.z1 - knapp), y1, was, y0, true);
+  return [
+    um('bad-nord', b.x0 - innenAb, b.x1 + innenAb, b.z0 - innenAb, b.z0 + behang, hoch, [doppelt]),
+    um('bad-west', b.x0 - d, b.x0 + 0.12, b.z0 + 0.1, b.z1 + d, hoch, [voll({ x: b.x0 - d / 4, z, b: d / 2, t: tief + d }, hoch)]),
+    um('bad-ost', b.x1 - 0.12, b.x1 + d, b.z0 + 0.1, b.z1 + d, hoch, [voll({ x: b.x1 + d / 4, z, b: d / 2, t: tief + d }, hoch)]),
+    um('bad-sued', b.x0 - d, b.x1 + d, b.z1 - behang, b.z1 + d, hoch, [voll({ x, z: b.z1 + d / 4, b: breit + d, t: d / 2 }, hoch)]),
+    // Die Wanne mit allem, was an ihr hängt. Was darauf oder darin schwimmt, gehört nicht dazu.
+    ding('wanne', b.x0, WANNE.x1 + 0.6, WANNE.z0 - 0.6, b.z1, WANNE.rand + 0.4, teile('sims', 'wanne')),
+    ding('vorhang', VORHANG.falten.x - VORHANG.falten.b / 2 - 0.3, VORHANG.falten.x + VORHANG.falten.b / 2 + 0.3, VORHANG.falten.z - 0.9, WANNE.z0 + 0.4, hoch, [voll(VORHANG.falten, 10, 0.3)]),
+    ding('waschtisch', WASCHTISCH.x0, WASCHTISCH.x1 + 1.7, WASCHTISCH.z0 - 0.3, WASCHTISCH.z1 + 0.3, WASCHTISCH.platte + 3, teile('waschtisch', 'becken', 'lade')),
+    ding('heizung', HEIZTUCH.x - HEIZTUCH.b / 2 - 0.2, b.x1, HEIZUNG.z0 - 0.7, HEIZTUCH.z + HEIZTUCH.t / 2 + 0.4, HEIZUNG.hoch + 1, teile('heizrippe')),
+    ding('klo', KLO.x0 - 0.7, KLO.x1 + 0.7, KLO.z0 - 0.3, b.z1, KLO.kasten.y + 3, teile('klo', 'spuelkasten')),
+    ding('topfpflanze', TOEPFE[0].x - 2.2, TOEPFE[0].x + 2.2, TOEPFE[0].z - 2, TOEPFE[0].z + 1.85, hoch, [voll({ ...TOEPFE[0], b: 1.8, t: 1.8 }, TOEPFE[0].krone)]),
+    ding('topfpflanze-mittel', TOEPFE[1].x - 1.6, TOEPFE[1].x + 1.6, TOEPFE[1].z - 1.6, TOEPFE[1].z + 1.6, hoch, [voll({ ...TOEPFE[1], b: 1.4, t: 1.4 }, TOEPFE[1].krone)]),
+  ];
+}

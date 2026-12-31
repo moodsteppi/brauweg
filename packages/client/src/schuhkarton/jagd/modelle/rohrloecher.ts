@@ -31,7 +31,8 @@ function oeffnung(k: Bastler): void {
 }
 /** Davor am Boden: ein farbiger Halbkreis mit Pfeilen hinein. Den sieht man auch von oben und im Dunkeln. */
 function schwelle(k: Bastler): void {
-  k.fleck(FLECK.schein, 1.7, 1.5, ROHRFARBE, 0.16, 0.42);
+  // Der Schein liegt über dem Blatt: Darunter schiene er je nach Blickwinkel einmal hindurch und einmal nicht.
+  k.bei(lage(0, 0, 0.006), () => k.fleck(FLECK.schein, 1.7, 1.5, ROHRFARBE, 0.16, 0.42));
   k.blatt(Array.from({ length: 9 }, (_, i): P2 => { const w = Math.PI + (i / 8) * Math.PI; return [Math.cos(w) * 1.05, Math.sin(w) * 1.1]; }), { farbe: ROHRFARBE, muster: 'stift', linie: 1.3, licht: [0.18, 0.4] }, [], 0.004);
   for (const y of [-0.8, -0.46]) k.zug([[-0.32, y], [0, y + 0.24], [0.32, y]], FARBE.creme, 7, 0.01);
 }

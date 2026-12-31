@@ -8,7 +8,7 @@ import type { MoebelArt } from '@brauweg/schuhkarton-kern/jagd/arena';
 
 import { amBoden, FARBE, FLECK, lage, type Anstrich, type Bastler, type P2 } from '../../modelle/stil-haus';
 import { HOLZ, kasten, kreis, rundeck } from './formen';
-import { front, kerben, vor, type Bau } from './riesenmoebel';
+import { BEINUEBERSTAND, front, kerben, vor, type Bau } from './riesenmoebel';
 
 const R = Math.PI / 2;
 const papp = (farbe: string, linie = 1.3): Anstrich => ({ farbe, muster: 'stift', linie });
@@ -203,7 +203,7 @@ export const GARAGENBAU: Partial<Record<MoebelArt, Bau>> = {
     k.bei(lage(0, 0.5, 0), () => k.drehkoerper([[0.02, 0], [0.13, 0.16], [0.12, h - 0.62], [0, h - 0.5]], 5, { farbe: '#e58fe0', linie: 1.1, licht: [0.4, 0.9] }, -1));
     k.bei(lage(-b / 2, h * 0.5, 0, 0, 0, R), () => { k.drehkoerper([[0.07, 0], [0.07, 0.34]], 7, STAHL); k.bei(lage(0, 0.28, -0.3, 0, R), () => k.drehkoerper([[0.035, 0], [0.035, 0.6]], 5, STAHL)); });
   },
-  werkbankbein(k, { b, t, y: h }) { k.quader(b, h, t, { ...HOLZ, farbe: '#8a6b62', linie: 1.2 }); },
+  werkbankbein(k, { b, t, y: h }) { k.quader(b, h + BEINUEBERSTAND, t, { ...HOLZ, farbe: '#8a6b62', linie: 1.2 }); },
 
   /** Ein Ohrensessel für einen einzigen kleinen Piloten, oben glatt. */
   pilotensitz(k, { b, y: h }) {

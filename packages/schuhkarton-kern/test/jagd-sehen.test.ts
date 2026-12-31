@@ -58,7 +58,7 @@ test('unter jeder Art Ding und unter dem Boden fehlt die Figur ganz, und nichts 
     const s = r.sichtFuer(0);
     assert.deepEqual(s.menschen, []);
     assert.equal(s.ich.figur, null);
-    for (const wort of ['geheim', 'verdeckt', 'gang', 'deckungSeit']) assert.ok(!JSON.stringify(s).includes(`"${wort}"`), wort);
+    for (const wort of ['geheim', 'verdeckt', 'gang', 'deckungSeit', 'draussenSeit']) assert.ok(!JSON.stringify(s).includes(`"${wort}"`), wort);
     assert.equal(r.sichtFuer(1).menschen[0]!.geheim!.verdeckt, true);
     // Wer herauskommt, ist sofort wieder zu sehen.
     r.welt.dinge.forEach((d) => { d.lage = 'gehoben'; });

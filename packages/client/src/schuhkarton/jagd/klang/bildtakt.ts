@@ -8,6 +8,7 @@
  * seine eigene Hand tut (die steht auf der neuesten Zeit). Und was gar kein Bild hat, wartet erst recht nicht: Warnung, Signal, Musik.
  */
 import { DURCHGAENGE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { OHNE_KNOPF } from '@brauweg/schuhkarton-kern/jagd/tun';
 import type { EreignisSicht, MenschId, Rolle } from '@brauweg/schuhkarton-kern/jagd/typen';
 import type { Ereignisart } from './zuordnung';
 
@@ -25,7 +26,7 @@ const WER: Partial<Record<Ereignisart, 'hand' | 'figur' | 'haus'>> = {
   sprung: 'figur', landung: 'figur', schlupf: 'figur', durchgang: 'figur', einsteigen: 'figur', aussteigen: 'figur', rumms: 'figur',
 };
 /** Diese Durchgänge beginnt die Vorhersage selbst, die übrigen führt der Server. */
-const vorhergesagt = (e: EreignisSicht): boolean => e.art !== 'durchgang' || DURCHGAENGE[e.durchgang]?.art === 'rohrloch';
+const vorhergesagt = (e: EreignisSicht): boolean => e.art !== 'durchgang' || OHNE_KNOPF.has(DURCHGAENGE[e.durchgang]!.art);
 
 export function wartetAufsBild(e: EreignisSicht, { rolle, ich }: { rolle: Rolle; ich: MenschId | null }): boolean {
   const wer = WER[e.art];

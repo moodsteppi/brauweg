@@ -10,7 +10,7 @@ export const ZIEL: Record<Stufe, number> = { leise: -31, mittel: -26, laut: -21,
 /** Musik zählt im Mittel über ihr ganzes Stück. */
 export const ZIEL_MUSIK: Record<Musikstufe, number> = {
   ruhig: -31, jagd: -27, endspurt: -24, frei: -27, bett_kessel: -30, bett_fliege: -30, bett_suppe: -30, bett_kabel: -30, bett_socken: -30,
-  bett_rohr: -30, bett_teller: -30, bett_katze: -30, bett_muell: -30, bett_buecher: -30, bett_lampe: -30, bett_schalter: -30, bett_fernseher: -30, bett_motor: -30,
+  bett_rohr: -30, bett_teller: -30, bett_katze: -30, bett_muell: -30, bett_buecher: -30, bett_lampe: -30, bett_schalter: -30, bett_fernseher: -30, bett_motor: -30, bett_wanne: -30,
 };
 /** Kein einzelner Klang geht mit seiner Spitze darüber (dBFS), damit der Begrenzer bei ihm ruht. */
 export const SPITZE_HOECHSTENS = -3.5;
@@ -158,6 +158,16 @@ export const KLANG_DB: Partial<Record<Klangname, number>> = {
   glas_rein: -12.7,
   deckel_schraubt: -14.3,
   glas_klopft: -9.8,
+  platsch_leise: -10.9,
+  platsch_laut: -9,
+  schwimmzug: -12.5,
+  hahn_quietscht: -9.9,
+  wasser_schiesst: -13.9,
+  heizung_gluckert: -13.1,
+  heizung_klopft: -12,
+  deckel_knarrt: -6.7,
+  spuelung: -11.3,
+  panne_wanne: -11.4,
 };
 /** Dasselbe für die Fassungen aus echten Aufnahmen (echt.ts), gemessen mit geladener Tonspur. */
 export const ECHT_DB: Partial<Record<Klangname, number>> = {
@@ -291,4 +301,5 @@ export const MUSIK_DB: Partial<Record<Musikstufe, number>> = {
   bett_schalter: -10.5,
   bett_fernseher: -10.7,
   bett_motor: -12.9,
+  bett_wanne: -9.6,
 };

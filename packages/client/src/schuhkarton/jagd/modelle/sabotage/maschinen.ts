@@ -10,8 +10,9 @@ import type { SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { amBoden, FARBE, lage, type Anstrich, type P2, type Saeule } from '../../../modelle/stil-haus';
 import { abteilBei, kasten, kreis, type Haus } from '../formen';
 import { RAUM } from '../zimmer';
-import { AUTO, DOMINO, FERNSEHER, LASER, MOTOR, zeiten } from './ablauf';
+import { AUTO, DOMINO, FERNSEHER, HEIZREGLER, LASER, MOTOR, WASSERHAHN, zeiten } from './ablauf';
 import { baueAuto } from './auto';
+import { baueHeizregler, baueWannenhahn } from './badmaschinen';
 import { baueDomino } from './domino';
 import { baueFernseher } from './fernseher';
 import { baueLaser } from './laser';
@@ -29,6 +30,8 @@ export interface Maschine {
   stelle: (t: number, uhr: number, kaputt: boolean, hoch: number) => void;
   /** Welche Teile jetzt gar nicht da sind. */
   weg?: (t: number, kaputt: boolean) => readonly Bone[];
+  /** Welche Teile bei `hoch` = 0 ganz flach auf dem Boden lägen: Für das Alien fallen sie dann weg. */
+  flach?: (t: number) => readonly Bone[];
   entsorgen?: () => void;
 }
 /** Je Sabotage: ob sie bereit ist, und wie lange sie schon läuft (`null`: noch gar nicht). */
@@ -37,7 +40,7 @@ export interface Sabotagelage { nr: number; bereit: boolean; t: number | null }
 const papp = (farbe: string, linie = 1.3): Anstrich => ({ farbe, muster: 'stift', linie }), PINK = '#c65fa6';
 const PFEIL: readonly P2[] = [[0, -0.4], [0.36, 0.04], [0.14, 0.04], [0.14, 0.42], [-0.14, 0.42], [-0.14, 0.04], [-0.36, 0.04]];
 /** Darüber schwebt der Pfeil. */
-const PFEILORT = { [AUTO]: { x: MASCHINEN.auto.x, y: 1.95, z: MASCHINEN.auto.z + 0.5 }, [DOMINO]: { x: MASCHINEN.domino.x, y: 2.3, z: 29.65 }, [LASER]: { x: MASCHINEN.laser.abzug.x, y: 1.55, z: 36.62 }, [FERNSEHER]: { x: MASCHINEN.fernseher.knopf.x, y: MASCHINEN.fernseher.y + 2.3, z: 42.8 }, [MOTOR]: { x: MASCHINEN.motor.x, y: MASCHINEN.motor.oben + 0.9, z: MASCHINEN.motor.seil.z } } as Readonly<Record<number, { x: number; y: number; z: number }>>;
+const PFEILORT = { [AUTO]: { x: MASCHINEN.auto.x, y: 1.95, z: MASCHINEN.auto.z + 0.5 }, [DOMINO]: { x: MASCHINEN.domino.x, y: 2.3, z: 29.65 }, [LASER]: { x: MASCHINEN.laser.abzug.x, y: 1.55, z: 36.62 }, [FERNSEHER]: { x: MASCHINEN.fernseher.knopf.x, y: MASCHINEN.fernseher.y + 2.3, z: 42.8 }, [MOTOR]: { x: MASCHINEN.motor.x, y: MASCHINEN.motor.oben + 0.9, z: MASCHINEN.motor.seil.z }, [WASSERHAHN]: { x: 7.35, y: 6.3, z: 60.8 }, [HEIZREGLER]: { x: 31.3, y: 2.3, z: 49.5 } } as Readonly<Record<number, { x: number; y: number; z: number }>>;
 /** Lässt er vorher los oder wird er gepackt, geht alles so schnell wieder zurück. */
 const ZURUECK = 3;
 
@@ -71,7 +74,7 @@ export class Sabotagen {
   constructor(h: Haus) {
     this.gruppe.name = 'sabotagen';
     schaltkasten(h);
-    const bau = { [AUTO]: baueAuto, [DOMINO]: baueDomino, [LASER]: baueLaser, [FERNSEHER]: baueFernseher, [MOTOR]: baueMotor } as const;
+    const bau = { [AUTO]: baueAuto, [DOMINO]: baueDomino, [LASER]: baueLaser, [FERNSEHER]: baueFernseher, [MOTOR]: baueMotor, [WASSERHAHN]: baueWannenhahn, [HEIZREGLER]: baueHeizregler } as const;
     this.liste = STREICHE.map(({ nr, spiel, x, y, z }) => {
       const a = abteilBei(h, x, z), { k, boden, fest } = a, pfeil = k.gelenk(`streich-pfeil-${nr}`), rosa: Anstrich = { ...papp(PINK, 1.6), licht: [0.4, 0.6] };
       // Oben auf der Bank und im Raumschiff liegt der Kreis dort, wo man steht.
@@ -95,15 +98,15 @@ export class Sabotagen {
   }
   neu(): void { for (const s of this.liste) { s.t = 0; s.bereit = false; } this.kaputt = new Set(); }
   *bereiche(): Generator<readonly [Bone, Saeule]> { for (const { nr, maschine, pfeil } of this.liste) { yield* maschine.saeulen; yield [pfeil, { ...PFEILORT[nr]!, weit: 1, oben: PFEILORT[nr]!.y + 1.2 }]; } }
-  /** Von oben verdeckte der Pfeil nur: Das Alien repariert an der Station. */
-  *verborgen(tief: number): Generator<Bone> { for (const s of this.liste) { if (!s.bereit || tief >= 1) yield s.pfeil; yield* s.maschine.weg?.(s.t, this.istKaputt(s)) ?? []; } }
+  /** Von oben verdeckte der Pfeil nur: Das Alien repariert an der Station. Und was mit den Wänden flach geworden ist, läge sonst genau in den Dielen und flimmerte mit ihnen. */
+  *verborgen(tief: number): Generator<Bone> { for (const s of this.liste) { if (!s.bereit || tief >= 1) yield s.pfeil; if (tief >= 1) yield* s.maschine.flach?.(s.t) ?? []; yield* s.maschine.weg?.(s.t, this.istKaputt(s)) ?? []; } }
   private istKaputt({ spiel }: Pick<Stelle, 'spiel'>): boolean { return spiel !== null && this.kaputt.has(spiel); }
   /** Liefert, ob etwas dazukam oder wegfiel. */
   aktualisieren(dt: number, hoch = 1): boolean {
     this.uhr += dt;
     this.hoch = hoch;
     for (const s of this.liste) this.stelle(s);
-    const jetzt = [...this.verborgen(0)].map((b) => b.name).join();
+    const jetzt = [0, 1].map((tief) => [...this.verborgen(tief)].map((b) => b.name).join()).join('|');
     if (jetzt === this.war) return false;
     this.war = jetzt;
     return true;

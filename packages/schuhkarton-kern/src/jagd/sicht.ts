@@ -7,10 +7,11 @@
  * Was das Alien nicht erfährt:
  *  - wer außerhalb des Lichtkreises um seine Hand, hinter einer Mauer oder dicht hinter einem hohen Möbel ist (deckung.ts), wer sich in oder unter einem Ding versteckt, im Mauseloch
  *    steckt oder unter dem Boden läuft: Die Figur fehlt ganz, statt markiert zu sein. Immer sieht es nur Gefangene. Im Garten ist es hell: Dort sieht es
- *    jeden, der nicht in einem Strauch steckt oder hinter einem Baum steht;
+ *    jeden, der gerade offen läuft, aber keinen in hohem Gras, Busch oder Heckengang (gruen.ts), in einem Strauch oder hinter einem Baum;
+ *  - wo jemand ausbricht, außer im ersten Augenblick: Ab der Hauswand steht er GARTENWERTE.meldung Sekunden lang in `ausbrecher`, auch wenn ihn schon etwas deckt;
  *  - wo der Flitzer steht oder fährt, solange es ihn nicht sieht;
  *  - was im Dunkeln geschieht, außer wen seine Schallwelle findet (horchen.ts) und aus welcher groben Richtung ein Krachmacher zu hören war (krach.ts), welche Spuren dort liegen und wie weit ein Ausgang geknackt ist;
- *  - solange es weg ist (istWeg), nichts aus dem Haus außer, wer entkommt.
+ *  - solange es weg ist (istWeg), nichts aus dem Haus außer, wer ausbricht und wer entkommt.
  * Was die Menschen nicht erfahren: welcher Ausgang diese Runde aufgeht und wo ein Werkzeug liegt, ehe einer von ihnen dort war (erkunden.ts), wie lange seine Pausen dauern, wie lange es noch wegbleibt und wie sein Minispiel steht.
  */
 import { DURCHGAENGE, KAESTEN, STATIONEN, STREICHE, drinnen, freieSicht, imKarton, istVerdeckt, untenDrin } from './arena.js';
@@ -19,22 +20,22 @@ import { gedeckt } from './deckung.js';
 import { alsAlien } from './welt.js';
 import type {
   Stelle,
-  Alien, AlienGeste, AlienSicht, DingStand, DurchgangSicht, Ereignis, EreignisInhalt, EreignisSicht, FlitzerSicht, KastenSicht, Knackaufgabe, KnackSicht, Mensch, MenschSicht, MenschStand, PflichtSicht,
+  Alien, AlienGeste, AlienSicht, AusbrecherSicht, DingStand, DurchgangSicht, Ereignis, EreignisInhalt, EreignisSicht, FlitzerSicht, KastenSicht, Knackaufgabe, KnackSicht, Mensch, MenschSicht, MenschStand, PflichtSicht,
   Punkt, Punkt3, Rolle, Sicht, Sitz, Spielaufgabe, SpielSicht, Spur, StreichSicht, Teilsicht, Wellenform, Welt, WerkzeugSicht,
 } from './typen.js';
 import { fliegeOrt } from './spiele/fliege.js';
 import { gerundet } from './knack/leitung.js';
 import { hastJetzt } from './spiele/suppe.js';
-import { ALIEN, SPIEL, STOERT, WURF, lichtWeite } from './werte.js';
+import { ALIEN, GARTENWERTE, SPIEL, STOERT, WURF, lichtWeite } from './werte.js';
 
 /** alle · nur das Alien · nur die Menschen · alle, das Alien aber nur, wenn es die Stelle in diesem Augenblick sah. */
 type Empfaenger = 'alle' | 'alien' | 'menschen' | 'werSieht';
 export const EREIGNIS_FUER: Record<EreignisInhalt['art'], Empfaenger> = {
-  sprung: 'werSieht', landung: 'werSieht', schlupf: 'werSieht', durchgang: 'werSieht', angesetzt: 'werSieht', ausgangOffen: 'werSieht', entdeckt: 'menschen', werkzeugGesehen: 'menschen', werkzeug: 'werSieht', horchen: 'alle', echo: 'alle', aufgestemmt: 'alle', ausbruch: 'alle', scheppern: 'alien', krach: 'werSieht', laerm: 'alien',
+  sprung: 'werSieht', landung: 'werSieht', schlupf: 'werSieht', durchgang: 'werSieht', angesetzt: 'werSieht', ausgangOffen: 'werSieht', entdeckt: 'menschen', werkzeugGesehen: 'menschen', werkzeug: 'werSieht', horchen: 'alle', echo: 'alle', aufgestemmt: 'alle', ausbruch: 'alle', scheppern: 'alien', krach: 'werSieht', raschelt: 'menschen', laerm: 'alien',
   griffAnlauf: 'alle', fehlgriff: 'alle', gegriffen: 'alle', entwischt: 'alle', imKarton: 'alle', behalten: 'alle',
   knackZug: 'werSieht', riegel: 'werSieht', schluessel: 'werSieht', bekleckst: 'werSieht', dingHoch: 'alle', dingHin: 'alle', dingWeg: 'alle', entkommen: 'alle', endspurt: 'alle', verlaengerung: 'alle', ende: 'alle',
   einsteigen: 'werSieht', aussteigen: 'werSieht', rumms: 'werSieht', flitzerHoch: 'alle', flitzerWurf: 'alle', flitzerKracht: 'alle',
-  schlagAnlauf: 'alle', schlag: 'alle', geworfen: 'alle', geschleudert: 'alle', streich: 'werSieht', dach: 'werSieht', panne: 'alle', behoben: 'alle', alienGeht: 'alle', alienKommt: 'alle', alienDa: 'alle', spielZug: 'alien', spielFertig: 'alien',
+  schlagAnlauf: 'alle', schlag: 'alle', geworfen: 'alle', geschleudert: 'alle', streich: 'werSieht', dach: 'werSieht', stadt: 'menschen', platsch: 'werSieht', panne: 'alle', behoben: 'alle', alienGeht: 'alle', alienKommt: 'alle', alienDa: 'alle', spielZug: 'alien', spielFertig: 'alien',
 };
 /** Nur das erreicht das Alien, solange es weg ist. Ein neues Ereignis bleibt bis zu seiner Rückkehr ungesagt und verfällt. */
 const AUCH_WEG: ReadonlySet<EreignisInhalt['art']> = new Set<EreignisInhalt['art']>([
@@ -50,7 +51,7 @@ const p3 = (p: Punkt3): Punkt3 => ({ x: r3(p.x), y: r3(p.y), z: r3(p.z) });
 
 /** Das Alien repariert gerade etwas: Es sieht nichts vom Haus, und seine Hand tut nichts. */
 export const istWeg = ({ alien }: Pick<Welt, 'alien'>): boolean => alien.pflicht !== null;
-/** Liegt die Stelle im Licht um die Hand, ohne Mauer oder hohes Möbel dazwischen? Im Garten ist es überall hell, dort deckt nur ein Baum. */
+/** Liegt die Stelle im Licht um die Hand, ohne Mauer oder hohes Möbel dazwischen? Im Garten ist es überall hell, dort deckt nur ein Baum oder etwas Grünes. */
 export const siehtStelle = ({ alien, alien: { hand }, pannen }: Pick<Welt, 'alien' | 'pannen'>, p: Punkt & { y?: number }): boolean =>
   alien.pflicht === null && (!drinnen(p) || (Math.hypot(p.x - hand.x, p.z - hand.z) <= lichtWeite(pannen) && freieSicht(hand, p))) && !gedeckt(hand, p);
 /** In der Hand und im Schuhkarton sieht das Alien jeden, auch im Dunkeln. */
@@ -67,6 +68,11 @@ function menschSicht(welt: Welt, f: Mensch, alien: boolean): MenschSicht {
   if (f.zustand === 'geworfen') sicht.liegt = r3(f.liegt);
   return sicht;
 }
+
+/** So lange nach dem Ausbruch darf das Alien wissen, wo. */
+const ebenAusgebrochen = (seit: number, zeit: number): boolean => zeit - seit < GARTENWERTE.meldung - 1e-6;
+const ausbrecherSicht = (welt: Welt): AusbrecherSicht[] =>
+  welt.menschen.flatMap((f) => (f.ort === 'haus' && f.draussenSeit !== null && ebenAusgebrochen(f.draussenSeit, welt.zeit) ? [{ mensch: f.id, ...p3(f), seit: r3(f.draussenSeit) }] : []));
 
 export const standVon = (f: Mensch): MenschStand => ({ id: f.id, lage: f.ort !== 'haus' ? f.ort : imKarton(f) ? 'karton' : 'haus', faenge: f.faenge });
 
@@ -111,6 +117,7 @@ function spielSicht(a: Spielaufgabe, zeit: number): SpielSicht {
     case 'schalter': return { art: 'schalter', an: [...a.an] };
     case 'fernseher': return { art: 'fernseher', an: a.an };
     case 'motor': return { art: 'motor', ab: r3(a.ab), stecker: a.stecker.map((s) => ({ takt: r3(s.takt), start: r3(s.start) })), raus: [...a.raus] };
+    case 'wanne': return { art: 'wanne', ab: r3(a.ab), plan: [...a.plan], dran: a.dran };
     case 'lampe': return { art: 'lampe', sicherungen: a.sicherungen.map((s) => ({ lang: r3(s.lang), kurz: r3(s.kurz) })), drin: [...a.drin] };
   }
 }
@@ -226,10 +233,12 @@ export function istVerborgen(welt: Welt, e: EreignisInhalt): boolean {
   return EREIGNIS_FUER[e.art] === 'werSieht' && 'y' in e && (!siehtStelle(welt, e) || istVerdeckt(e.x, e.y, e.z, welt.dinge));
 }
 /** `weg`: Auch was kurz vor dem Weggehen geschah, kommt dann nicht mehr an, sonst stünde im ersten leeren Bild noch ein Ort. */
-const darfEreignis = ({ ereignis: { art, alien }, verborgen }: Gemerkt, rolle: Rolle, weg: boolean, ich: number): boolean => {
+const darfEreignis = ({ ereignis: { art, alien, um }, verborgen }: Gemerkt, rolle: Rolle, weg: boolean, ich: number, zeit: number): boolean => {
   if (rolle === 'mensch') return EREIGNIS_FUER[art] !== 'alien';
   // Was nur ein Alien angeht, geht auch nur an dieses: sein Zug, sein Krach.
   if (EREIGNIS_FUER[art] === 'alien' && alien !== undefined && alien !== ich) return false;
+  // Wer erst später dazukommt, soll nicht nachlesen können, wo jemand war.
+  if (art === 'ausbruch' && !ebenAusgebrochen(um, zeit)) return false;
   return !verborgen[ich] && (!weg || AUCH_WEG.has(art));
 };
 /** Vom anderen Alien, während es selbst repariert: nur, wo es ist. Was es dort tut, stünde sonst im Bild, obwohl es dem Haus den Rücken kehrt. */
@@ -265,6 +274,7 @@ export function baueSicht({ welt, sitze, sitz, ack, ereignisse, zusaetze }: Sich
     ich: { sitz: sitz.nr, rolle: sitz.rolle, mensch: sitz.mensch, ack, figur: eigene ? lauffigurVon(eigene) : null, knack: eigene ? knackSicht(eigene) : null },
     sitze: sitze.map((s) => ({ nr: s.nr, rolle: s.rolle, mensch: s.mensch, skin: s.skin, name: s.name, bot: s.bot })),
     menschen: welt.menschen.filter((f) => f.ort === 'haus' && (!alien || siehtMensch(welt, f))).map((f) => menschSicht(welt, f, alien)),
+    ausbrecher: alien ? ausbrecherSicht(welt) : [],
     // Wer entkommt, meldet sich auch beim Alien, das gerade weg ist. Alles andere steht dort wie beim Weggehen.
     stand: welt.menschen.map((f) => (weg && f.ort !== 'frei' && welt.alien.pflicht!.stand.find((s) => s.id === f.id)) || standVon(f)).map((s) => ({ ...s })),
     durchgaenge: durchgaengeSicht(welt, alien),
@@ -275,11 +285,12 @@ export function baueSicht({ welt, sitze, sitz, ack, ereignisse, zusaetze }: Sich
     flitzer: flitzerSicht(welt, alien),
     streiche: streicheSicht(welt, alien),
     dach: { auf: welt.dach.auf, seit: r3(welt.dach.seit) },
+    wanne: { ueber: r3(welt.wanne.ueber), auf: welt.wanne.auf },
     krater: welt.krater.map((e) => ({ ...p3(e), um: r3(e.um) })),
     spuren: spurenSicht(welt, alien),
     alien: alienSicht(welt, alien),
     weitere: welt.aliens.filter((a) => a !== welt.alien).map((a) => { const s = alsAlien(welt, a, () => alienSicht(welt, false)); return weg ? nurOrt(s) : s; }),
-    ereignisse: ereignisse.filter((g) => darfEreignis(g, sitz.rolle, weg, welt.alien.nr)).map((g) => ereignisSicht(g.ereignis)),
+    ereignisse: ereignisse.filter((g) => darfEreignis(g, sitz.rolle, weg, welt.alien.nr, welt.zeit)).map((g) => ereignisSicht(g.ereignis)),
     ergebnis: welt.ergebnis ? { sieger: welt.ergebnis.sieger, grund: welt.ergebnis.grund } : null,
     zusatz,
   };

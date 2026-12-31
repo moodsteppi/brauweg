@@ -115,7 +115,7 @@ export function schmuecke(k: Bastler, fest: Bone, nr: number, alle: readonly Pun
       // Ein Gitter in der Wand, dahinter ist es hell.
       k.bei(lage(0, 0.52, 0.015), () => k.blatt([[-0.48, -0.25], [0.48, -0.25], [0.48, 0.25], [-0.48, 0.25]], { farbe: '#ffdf9a', licht: [0.8, 0.9], linie: 1.1 }));
       for (let i = 0; i < 4; i++) k.bei(lage(0, 0.31 + i * 0.12, 0.04, 0, 0.5), () => k.quader(0.96, 0.02, 0.09, { ...BLECH, linie: 0.8 }));
-      for (const s of [-1, 1]) k.bei(lage(s * 0.5, 0.25, 0.03), () => k.quader(0.06, 0.54, 0.06, BLECH));
+      for (const s of [-1, 1]) k.bei(lage(s * 0.5, 0.25, 0.03), () => k.brett(0.06, 0.54, 0.06, BLECH));
       k.bei(lage(0, 0.5, 0.3), () => k.fleck(FLECK.schein, 0.9, 0.5, '#ffd58a', 0.25, 0.3));
     });
     if (nr === NISCHE.netz) nische(k);

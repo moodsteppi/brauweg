@@ -34,7 +34,8 @@ export function baueTischglas(): Tischglas {
     for (const [a, b, d, e] of [[x0, x1, z0, z0 + BREIT], [x0, x1, z1 - BREIT, z1], [x0, x0 + BREIT, z0 + BREIT, z1 - BREIT], [x1 - BREIT, x1, z0 + BREIT, z1 - BREIT]] as const) viereck([[a, y, e], [b, y, e], [b, y, d], [a, y, d]], KANTE);
     // Die Dicke der Platte, vorn.
     viereck([[x0, u, z1], [x1, u, z1], [x1, y, z1], [x0, y, z1]], STRICH);
-    for (const x of [x0, x1]) for (const z of [z0, z1]) viereck([[x - BREIT / 2, SCHNITT, z], [x + BREIT / 2, SCHNITT, z], [x + BREIT / 2, u, z], [x - BREIT / 2, u, z]], STRICH);
+    // Eine Spur weiter innen als der Rand: Das Brett zur Rutsche beginnt genau an der Vorderkante des Schranks.
+    for (const x of [x0, x1]) for (const z of [z0 + 0.02, z1 - 0.02]) viereck([[x - BREIT / 2, SCHNITT, z], [x + BREIT / 2, SCHNITT, z], [x + BREIT / 2, u, z], [x - BREIT / 2, u, z]], STRICH);
   }
   const form = new BufferGeometry();
   form.setAttribute('position', new Float32BufferAttribute(ort, 3));

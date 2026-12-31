@@ -23,7 +23,7 @@ import { ROHRWERTE } from './werte.js';
 /** Hier stehen die Füße im Rohr, für die Regeln. */
 export const ROHREBENE = -6;
 /** In den Rohren? Dort ist man auch `untenDrin`; wer Tunnel und Rohr unterscheiden muss, fragt hier zuerst. */
-export const imRohr = (y: number): boolean => y < ROHREBENE + 1;
+export const imRohr = (y: number): boolean => y < ROHREBENE + 1 && y > ROHREBENE - 5;
 
 export interface Rohrloch extends Punkt {
   /** Mitte der Öffnung auf Wand oder Möbel; dorthin schaut sie. */

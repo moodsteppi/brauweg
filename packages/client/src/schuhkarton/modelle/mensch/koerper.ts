@@ -85,7 +85,8 @@ export class Koerper {
   private readonly rumpforte = Array.from({ length: RUMPFKNOCHEN }, () => new Vector3());
   private readonly rumpfdreh = Array.from({ length: RUMPFKNOCHEN }, () => new Quaternion());
   private readonly kopf: number;
-  private readonly kopfmatrix = new Matrix4();
+  /** Wo der Kopf im letzten Bild war, im Raum der Figur. */
+  readonly kopfmatrix = new Matrix4();
   private readonly kopfmitte = new Vector3();
   private readonly arme: Record<Seite, Arm>;
   private readonly beine: Record<Seite, Bein>;

@@ -1,5 +1,5 @@
 /**
- * Die acht Fluchtfilme: Wer durch ein Gartentor ist, sieht noch einmal, wie er aus dem Haus kam und wie es danach weiterging. Jeder Ausgang hat seine eigene Art zu fliehen.
+ * Die Fluchtfilme: Wer durch ein Gartentor ist, sieht noch einmal, wie er aus dem Haus kam und wie es danach weiterging. Jeder Ausgang hat seine eigene Art zu fliehen.
  * Die Runde ist für ihn da schon vorbei, die Regeln wissen davon nichts, und nur er selbst sieht den Film.
  *
  * Nur Rechnen, ohne three.js: Aus den Sekunden seit dem Tor folgt, wo alle und alles ist und wo die Kamera steht. Zwischen zwei Einstellungen wird hart geschnitten.
@@ -17,8 +17,8 @@ import type { Klangname } from '../../klang/rezepte';
 import { bodenhoehe, LICHTUNGEN, STRASSE } from '../umgebung';
 
 /** Was nur in den Filmen vorkommt. Von manchem gibt es mehrere. */
-export const MENGE = { samen: 6, huegel: 13, gans: 3 } as const;
-export type Requisit = 'maus' | 'schirm' | 'pusteblume' | 'buegel' | 'leine' | 'deckel' | 'gully' | 'boot' | 'schwall' | 'schaufel' | 'laub' | 'gras' | `gans${number}` | `samen${number}` | `huegel${number}`;
+export const MENGE = { samen: 6, huegel: 13, gans: 3, blase: 9 } as const;
+export type Requisit = 'maus' | 'schirm' | 'pusteblume' | 'buegel' | 'leine' | 'deckel' | 'gully' | 'boot' | 'seife' | 'schwall' | 'schaufel' | 'laub' | 'gras' | `gans${number}` | `samen${number}` | `huegel${number}` | `blase${number}`;
 export interface Teil extends Punkt3 { gier?: number; neigt?: number; rollt?: number; /** 1 = so groß wie gebaut. */ gross?: number; /** Nur längs z gestreckt. */ lang?: number }
 export interface Fluchtbild {
   /** Der Entkommene; `null`: gerade nicht zu sehen. `neigt` und `rollt` um die Hüfte. */
@@ -215,12 +215,12 @@ const PUSTE: { haus: Wegpunkt[]; wiese: Wegpunkt[]; fern: Wegpunkt[] } = {
 };
 const pustet = (t: number): Punkt3 => aufWeg(t < 1.4 ? PUSTE.haus : t < 4.3 ? PUSTE.wiese : PUSTE.fern, t);
 const PUSTEFILM = film(7.4, [
-  // Er kommt auf einen zu geschossen. Die Kamera steht dicht am Zaun: Auf der anderen Seite wächst ein Strauch.
+  // Er kommt auf einen zu geschossen. Die Kamera steht dicht am Zaun, denn auf der anderen Seite wächst ein Strauch, und schaut über das Rohr vom Klo hinweg.
   { steht: 0.7, stuetzen: [
-    { t: 0, ort: [-8.4, 1.2, 31.1], ziel: [-1, 1, GITTER.z], offen: 36 },
-    { t: 0.4, ort: [-8.5, 1.2, 31.1], ziel: (t) => stelle(pustet(t), 0.6), offen: 40 },
-    { t: 0.8, ort: [-8.7, 1.2, 31.1], ziel: (t) => stelle(pustet(t), 0.5), offen: 46 },
-    { t: 1.39, ort: [-9.1, 1.3, 31.1], ziel: (t) => stelle(pustet(t), 0.5), offen: 54 },
+    { t: 0, ort: [-8.4, 2.45, 31.1], ziel: [-1, 1, GITTER.z], offen: 36 },
+    { t: 0.4, ort: [-8.5, 2.45, 31.1], ziel: (t) => stelle(pustet(t), 0.6), offen: 40 },
+    { t: 0.8, ort: [-8.7, 2.4, 31.1], ziel: (t) => stelle(pustet(t), 0.5), offen: 46 },
+    { t: 1.39, ort: [-9.1, 2.4, 31.1], ziel: (t) => stelle(pustet(t), 0.5), offen: 54 },
   ] },
   { steht: 2.6, stuetzen: [
     { t: 1.4, ort: [-26, 3, 40.2], ziel: (t) => [mische(-21.8, pustet(t).x, stufe(1.4, 2.35, t)), mische(5.4, pustet(t).y + 0.9, stufe(1.4, 2.35, t)), mische(36.4, pustet(t).z, stufe(1.4, 2.35, t))], offen: 50 },
@@ -417,7 +417,64 @@ const GRABFILM = film(7.6, [
   return { figur: raus > 0 && t < 3.7 ? { ...kopf, y: mische(-1.1, -0.12, raus), gier: 0.75, haltung: 'spaeht', tempo: Math.sin(t * 5.5) } : null, teile };
 }, [
   { um: 0.05, ort: GRUBE, klang: 'broeckeln', staub: 0.4 }, { um: 0.75, ort: { x: 72.4, y: 0, z: 35.6 }, klang: 'broeckeln', hoehe: 1.2, staub: 0.3 }, { um: 1.6, ort: { x: 85, y: 0, z: 36.6 }, klang: 'broeckeln' }, { um: 2.35, ort: { x: 88.6, y: 0.3, z: 35.8 }, klang: 'broeckeln', hoehe: 1.3, staub: 0.3 }, { um: 3.2, ort: { x: 90, y: 0, z: 35.4 }, klang: 'broeckeln', hoehe: 1.15, staub: 0.3 }, { um: 3.9, ort: { ...AUSSTIEG, x: FEUER.x + 10 }, klang: 'broeckeln' },
-  { um: PLATZT, ort: { ...AUSSTIEG, y: 0.4 }, klang: 'holz_bricht', staerke: 0.6, beben: 0.4, staub: 0.7, teile: { zahl: 24, farben: ERDE, wucht: 1.2, gross: 0.8 } }, { um: 5.5, ort: AUSSTIEG, klang: 'entkommen' },
+  { um: PLATZT, ort: { ...AUSSTIEG, y: 0.4 }, klang: 'holz_bricht', staerke: 0.6, beben: 0.4, staub: 0.25, teile: { zahl: 24, farben: ERDE, wucht: 1.2, gross: 0.8 } }, { um: 5.5, ort: AUSSTIEG, klang: 'entkommen' },
+]);
+
+// ---------------------------------------------------------------- Toilette: auf einem Stück Seife aus dem Rohr und den Rinnstein entlang
+
+const AUS = { x: -7.2, z: 30.2 }, RINNE = STRASSE.z + STRASSE.halb - 0.8, SEIFENHOEHE = 0.33;
+const SEIFE: { rohr: Wegpunkt[]; rinne: Wegpunkt[]; quer: Wegpunkt[] } = {
+  // Aus dem Rohr heraus und platsch auf die Wiese. Weiter sieht man ihn hier nicht: Dahinter beginnt die Hecke.
+  rohr: [[0, AUS.x, 0.42, 31.4], [0.45, AUS.x, 0.5, 30.2], [0.75, AUS.x, 0.08, 29.1], [1.2, AUS.x - 0.1, 0.05, 28]],
+  rinne: [[0.9, -14.2, 0.05, RINNE], [2.6, -2.4, 0.05, RINNE], [4.6, 11.4, 0.05, RINNE]],
+  // Schräg über die Straße, mit einem Satz über den Bordstein, und auf der Wiese stellt er sich quer.
+  quer: [[3.9, 14.6, 0.05, -31.6], [4.7, 20.2, 0.05, -36.4], [5.4, 24, 0, -43.6], [6, 26.3, 0, -50.4], [6.55, 27.2, 0, -54.4], [6.95, 27.4, 0, -55.4]],
+};
+const seifenweg = (t: number): readonly Wegpunkt[] => (t < 1.15 ? SEIFE.rohr : t < 4.2 ? SEIFE.rinne : SEIFE.quer);
+const seifeBei = (t: number): Teil & { gier: number } => {
+  const weg = seifenweg(t), quer = t >= 4.2, p = amBoden(aufWeg(weg, t)), bremst = quer ? stufe(6.1, 6.6, t) : 0, ruhig = 1 - stufe(6.4, 6.9, t);
+  return { ...p, y: p.y + (quer ? hopser(p.z) : 0) + (t < 1.15 ? 0 : Math.abs(Math.sin(t * 7)) * 0.05 * ruhig), gier: richtung(weg, t) + Math.sin(t * 4.3) * 0.14 * ruhig + 1.2 * bremst, neigt: (Math.sin(t * 6.1) * 0.05 - 0.05) * ruhig, rollt: Math.sin(t * 5.1) * 0.06 * ruhig };
+};
+/** Er steht quer darauf, die linke Schulter voran. */
+const surfer = (t: number): NonNullable<Fluchtbild['figur']> => { const s = seifeBei(t); return { x: s.x, y: s.y + SEIFENHOEHE, z: s.z, gier: s.gier - R, haltung: t > 6.6 ? 'jubelt' : 'surft', tempo: 0 }; };
+const SEIFENWAGEN: Wegpunkt[] = [[1.2, -21, 0, SPUR], [2.6, -9.6, 0, SPUR], [4.2, 1.6, 0, SPUR], [5, 7, 0, SPUR], [5.8, 9, 0, SPUR]];
+const SCHAUM = ['#ffffff', '#fdfdf8', '#d3ecf3'] as const;
+/** Der Schaum spritzt hinter ihm hoch: Vorn flögen ihm die Fetzen vors Gesicht. */
+const schaeumt = (um: number, zahl: number, wucht: number): Fluchtmarke => ({ um, ort: { ...aufWeg(seifenweg(um), um - 0.22), y: 0.15 }, klang: 'bekleckst', staerke: 0.6, hoehe: 1.2, teile: { zahl, farben: SCHAUM, wucht, gross: 0.5 } });
+/** Hinter ihm steigen Seifenblasen auf, eine nach der anderen, und platzen. */
+function blasen(t: number, teile: Fluchtbild['teile']): void {
+  const ab = t < 1.15 ? 0.5 : t < 4.2 ? 0.9 : 3.9, lebt = 1.5;
+  for (let i = 0; i < MENGE.blase; i++) {
+    const u = (((t + (i * lebt) / MENGE.blase) % lebt) + lebt) % lebt / lebt, um = t - u * lebt;
+    if (um < ab || u > 0.95) continue;
+    const da = aufWeg(seifenweg(t), um), w = i * 2.4;
+    teile[`blase${i}`] = { x: da.x + Math.sin(w + u * 3) * (0.35 + 0.5 * u), y: da.y + 0.3 + 1.9 * u, z: da.z + Math.cos(w + u * 2) * (0.35 + 0.5 * u), gross: Math.min(1, u * 5) * (0.6 + 0.35 * (i % 3)) };
+  }
+}
+const SEIFENFILM = film(7.4, [
+  { steht: 0.7, stuetzen: [
+    { t: 0, ort: [-3.3, 1.15, 29.6], ziel: (t) => stelle(surfer(t), 0.55), offen: 46 },
+    { t: 1.14, ort: [-3.4, 1.2, 29.3], ziel: (t) => stelle(surfer(t), 0.5), offen: 44 },
+  ] },
+  // Vor ihm her, vom Gehweg aus: Hinter ihm kommt das Auto näher.
+  { steht: 3, stuetzen: mitfahrt(1.15, 4.2, [46, 40], (t, u) => { const p = aufWeg(SEIFE.rinne, t); return [p.x + 4.2 - 1.2 * u, 1.35, RINNE + 3.1 + 0.3 * u]; }, (t) => { const p = surfer(t); return [p.x - 0.5, p.y + 0.55, p.z - 0.3]; }) },
+  { steht: 6.9, stuetzen: [
+    { t: 4.2, ort: [NORDTOR.x + 0.4, 1, -45.6], ziel: (t) => stelle(surfer(t), 0.6), offen: 22 },
+    { t: 5, ort: [NORDTOR.x + 2, 1.05, -49], ziel: (t) => stelle(surfer(t), 0.6), offen: 32 },
+    { t: 5.7, ort: [NORDTOR.x + 4.2, 1.15, -54.6], ziel: (t) => stelle(surfer(t), 0.6), offen: 38 },
+    { t: 6.5, ort: [NORDTOR.x + 5, 1.25, -57.8], ziel: (t) => stelle(surfer(t), 0.6), offen: 42 },
+    { t: 7.4, ort: [NORDTOR.x + 4.8, 1.3, -57.8], ziel: (t) => stelle(surfer(t), 0.65), offen: 38 },
+  ] },
+], (t) => {
+  const s = seifeBei(t), teile: Fluchtbild['teile'] = { seife: s };
+  // Erst schießt das Wasser aus dem Rohr, dann läuft es den Rinnstein entlang.
+  if (t < 1.15) teile.schwall = { x: AUS.x, y: 0.02, z: AUS.z + 0.5, gier: Math.PI, lang: Math.max(0.05, Math.min(2.6, AUS.z + 0.6 - s.z)) };
+  else if (t < 4.2) teile.schwall = { x: -26, y: -0.12, z: RINNE, gier: R, lang: s.x + 27.6 };
+  blasen(t, teile);
+  return { figur: surfer(t), wagen: aufWeg(SEIFENWAGEN, t), teile };
+}, [
+  { um: 0.08, ort: { ...AUS, y: 0.8 }, klang: 'rohr_platzt', hoehe: 1.1, beben: 0.35 }, { um: 0.12, ort: { ...AUS, y: 0.4 }, teile: { zahl: 18, farben: WASSER, wucht: 1, gross: 0.5 } }, { um: 0.45, ort: { ...AUS, y: 0.6 }, klang: 'rohr_rutscht', hoehe: 1.3 },
+  schaeumt(0.75, 10, 0.5), schaeumt(1.7, 6, 0.4), schaeumt(2.5, 7, 0.4), { um: 2.9, ort: { x: -6, y: 1, z: SPUR }, klang: 'stein_schabt', hoehe: 1.6 }, schaeumt(3.4, 7, 0.4), { um: 5.05, ort: { x: 22, y: 0.4, z: BORDE[1]! }, klang: 'sprung' }, schaeumt(5.5, 18, 1), schaeumt(6.3, 26, 1.1), { um: 6.6, ort: seifeBei(6.6), klang: 'entkommen' },
 ]);
 
 // ---------------------------------------------------------------- Alle zusammen
@@ -426,6 +483,7 @@ const GRABFILM = film(7.6, [
 export const FLUCHTEN: Readonly<Record<number, Flucht>> = {
   [nr('klappe')]: AUTOFILM, [nr('fenster')]: GANSFILM, [nr('luke')]: GULLYFILM, [nr('gitter')]: PUSTEFILM,
   [nr('mauerloch')]: MAUSFILM, [nr('oberlicht')]: LEINENFILM, [nr('abfluss')]: BOOTSFILM, [nr('grabung')]: GRABFILM,
+  [nr('toilette')]: SEIFENFILM,
 };
 /** Was zwischen den beiden Bildern geschah. Wer mitten hinein kommt oder lange weg war, holt nichts nach. */
 export const fluchtmarken = (weg: number, vorher: number, jetzt: number): readonly Fluchtmarke[] => (jetzt <= vorher || jetzt - vorher > 0.5 ? [] : FLUCHTEN[weg]!.marken.filter((m) => m.um > vorher && m.um <= jetzt));

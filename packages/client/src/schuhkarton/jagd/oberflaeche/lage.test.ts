@@ -1,6 +1,7 @@
 import { ABLAGEN, DACHPULT, DOMINO, DURCHGAENGE, GRABUNG, KAESTEN, KARTONSACHEN, KARTONWEGE, LEITER, STARTPLAETZE, STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { GARTENTORE } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { ROHREBENE, ROHRLOECHER, rohrDavor, rohrDrin } from '@brauweg/schuhkarton-kern/jagd/rohre';
+import { stadtDrin, stadtOrt, TORHOEHE } from '@brauweg/schuhkarton-kern/jagd/stadt';
 import { LOECHER, TIEFE, TUNNELNETZE } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { Phase, Punkt3, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { DACH, STREICH } from '@brauweg/schuhkarton-kern/jagd/werte';
@@ -362,7 +363,7 @@ describe('Horchen', () => {
     expect([lage(s).hinweis, lage(s).mensch!.horcht?.art]).toEqual([null, 'jetzt']);
   });
   it('gehört wurde nur, zu wem das Echo gehört, und das steht kurz da', () => {
-    const s = ruhe('mensch'), echo = (mensch: 0 | 1): Gehoert => ({ echos: [{ mensch, x: 1, z: 1, um: 60 }], gescheppert: null, ausbruch: null, laerm: [], krach: [] });
+    const s = ruhe('mensch'), echo = (mensch: 0 | 1): Gehoert => ({ echos: [{ mensch, x: 1, z: 1, um: 60 }], gescheppert: null, laerm: [], krach: [] });
     expect(lage(s, undefined, undefined, echo(0)).hinweis).toEqual({ text: 'gehoert', ton: 'warnung' });
     expect(lage(s, undefined, undefined, echo(1)).hinweis).toBeNull();
     s.zeit += KURZ.gehoert + 0.1; expect(lage(s, undefined, undefined, echo(0)).hinweis).toBeNull();
@@ -375,7 +376,7 @@ describe('Horchen', () => {
       return lage(s, seit, undefined, gehoert).hinweis?.text;
     };
     expect(lauf(STILLE)).toBe('nichtsGehoert');
-    expect(lauf({ echos: [{ mensch: 1, x: 1, z: 1, um: 60.5 }], gescheppert: null, ausbruch: null, laerm: [], krach: [] })).toBeUndefined();
+    expect(lauf({ echos: [{ mensch: 1, x: 1, z: 1, um: 60.5 }], gescheppert: null, laerm: [], krach: [] })).toBeUndefined();
   });
   it('scheppert ein Schloss, rät es dem Alien zum Horchen, aber nur, wenn das gerade geht', () => {
     const gehoert: Gehoert = { ...STILLE, gescheppert: 59.5 }, satz = (aendere: (s: Sicht) => void = () => undefined): string | undefined => { const s = ruhe('alien'); aendere(s); return lage(s, { ...merke(null, s), panneSeit: 0 }, undefined, gehoert).hinweis?.text; };
@@ -494,6 +495,18 @@ describe('Unter der Erde und im Garten', () => {
     stelle(s, { x: 68.6, y: ROHREBENE, z: 12 });
     const erste = lage(s).mensch!.ziel!.weg[0]!; expect(erste.x).toBeCloseTo(68.6); expect(rohrDavor(ROHRLOECHER[0]!)).not.toEqual(erste);
   });
+  it('in Tropfstadt steht der Wegpunkt am Loch, auf dessen Höhe, und von dort geht es weiter; Pfeile zu Ausgängen gibt es dort nicht', () => {
+    const s = frischeSicht('mensch'); kenntAusgaenge(s, 'klappe', 'fenster', 'luke');
+    expect(lage(s).auswege.length).toBeGreaterThan(0);
+    for (const ort of [stadtOrt(12, 0.3, 1), stadtOrt(-6, 0.3, -2), stadtOrt(1.5, TORHOEHE, 1.8)]) {
+      stelle(s, ort); Object.assign(ich(s), { geheim: { verdeckt: true, gedeckt: false }, tempo: 0 });
+      const { mensch, auswege } = lage(s), { ziel, versteckt } = mensch!;
+      expect(ziel!.weg[0]).toEqual({ x: stadtDrin.x, z: stadtDrin.z });
+      expect([ziel!.hoehe, ziel!.unten, ziel!.weg.length > 1, versteckt, auswege.length]).toEqual([stadtDrin.y, false, true, true, 0]);
+      expect(ziel!.weit).toBeGreaterThan(Math.hypot(ort.x - stadtDrin.x, ort.z - stadtDrin.z));
+      ich(s).tempo = 4; expect(lage(s).mensch!.versteckt).toBe(false);
+    }
+  });
   it('zu einem Ausgang zeigt erst ein Pfeil, wenn sein Werkzeug eingesammelt ist, blass, bis auch die Schlüssel da sind; das Alien kennt alle vier von Anfang an', () => {
     expect(lage(draussen()).auswege).toEqual([]);
     expect(lage(frischeSicht('alien')).auswege.map((a) => [a.art, a.zu, a.offen])).toEqual(Array.from({ length: 4 }, () => ['ausgang', true, false]));
@@ -561,12 +574,14 @@ describe('Unter der Erde und im Garten', () => {
       expect(lage(s).auswege).toHaveLength(GARTENTORE.length - (rolle === 'mensch' ? 1 : 0));
     }
   });
-  it('wer in den Garten kommt, liest kurz, wohin; das Alien liest vom Ausbruch', () => {
+  it('wer in den Garten kommt, liest kurz, wohin; das Alien liest vom Ausbruch, solange es auch den Ort bekommt', () => {
     const { s, satz } = verlauf('mensch');
     satz(1); expect(satz(60)).toBeUndefined();
     expect(satz(61, (x) => stelle(x, { x: 30, y: 0, z: -4 }))).toBe('garten');
     expect(satz(61 + KURZ.garten + 0.1)).toBeUndefined();
-    const a = ruheAlien(); expect(lage(a, undefined, undefined, { ...STILLE, ausbruch: a.zeit }).hinweis).toEqual({ text: 'ausbruch', ton: 'warnung' });
+    const a = ruheAlien(); a.ausbrecher = [{ mensch: 0, x: 30, y: 0, z: -4, seit: a.zeit }];
+    expect(lage(a).hinweis).toEqual({ text: 'ausbruch', ton: 'warnung' });
+    a.ausbrecher = []; expect(lage(a).hinweis?.text).not.toBe('ausbruch');
     expect(s.ich.rolle).toBe('mensch');
   });
 });

@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { DACHPULT, DURCHGAENGE, KAESTEN, KASTENMASS, STREICHE, TIEFE } from '../src/jagd/arena.js';
 import { wirdGefuehrt } from '../src/jagd/bewegung.js';
 import type { Runde } from '../src/jagd/runde.js';
-import { dachFrei, streicheAus, wirkungVonTun, type TunWirkung } from '../src/jagd/tun.js';
+import { dachFrei, OHNE_KNOPF, streicheAus, wirkungVonTun, type TunWirkung } from '../src/jagd/tun.js';
 import type { DurchgangZustand, KastenZustand, Mensch, Punkt3, Welt } from '../src/jagd/typen.js';
 import { versetze } from '../src/jagd/welt.js';
 import { DACH, DURCHGANG, KASTEN, PANNE, TUNNELWERTE, WEG, zahlenFuer } from '../src/jagd/werte.js';
@@ -54,7 +54,7 @@ const FAELLE: [string, (s: Szene) => void, TunWirkung | null][] = [
   ['weit weg von allem', (s) => s.stelle(FREI), null],
   ['mitten im Schuhkarton', (s) => s.stelle(IM_KARTON), null],
   ...DURCHGAENGE.flatMap((d): typeof FAELLE => [
-    [`vor ${d.art} ${d.nr}, offen`, (s) => { s.stelle(d.a); s.zustand(d.nr, 'offen'); }, (d.karton && d.art !== 'leiter') || d.art === 'rohrloch' ? null : { art: 'hindurch', nr: d.nr, rueck: false }],
+    [`vor ${d.art} ${d.nr}, offen`, (s) => { s.stelle(d.a); s.zustand(d.nr, 'offen'); }, (d.karton && d.art !== 'leiter') || OHNE_KNOPF.has(d.art) ? null : { art: 'hindurch', nr: d.nr, rueck: false }],
     [`vor ${d.art} ${d.nr}, vernagelt`, (s) => { s.stelle(d.a); s.zustand(d.nr, 'zu'); s.schluessel(99); }, null],
     ...(d.hinaus
       ? [
@@ -72,7 +72,7 @@ const FAELLE: [string, (s: Szene) => void, TunWirkung | null][] = [
         [`von außen an ${d.art} ${d.nr}, offen`, (s: Szene) => { s.stelle(d.b); s.zustand(d.nr, 'offen'); }, null] as (typeof FAELLE)[number],
         [`mitten im Schuhkarton, während ${d.art} ${d.nr} offen ist`, (s: Szene) => { s.stelle(IM_KARTON); s.zustand(d.nr, 'offen'); }, null] as (typeof FAELLE)[number],
       ]
-      : [[`hinter ${d.art} ${d.nr}, offen`, (s: Szene) => { s.stelle(d.b); s.zustand(d.nr, 'offen'); }, d.art === 'rohrloch' || d.art === 'rutsche' ? null : { art: 'hindurch', nr: d.nr, rueck: true }] as (typeof FAELLE)[number]]),
+      : [[`hinter ${d.art} ${d.nr}, offen`, (s: Szene) => { s.stelle(d.b); s.zustand(d.nr, 'offen'); }, OHNE_KNOPF.has(d.art) || d.art === 'rutsche' ? null : { art: 'hindurch', nr: d.nr, rueck: true }] as (typeof FAELLE)[number]]),
   ]),
   ['am Kästchen, noch zu', (s) => { s.stelle(AM_KASTEN); s.kasten(0, 'zu'); }, { art: 'kasten', nr: 0 }],
   ['auf dem Kästchen', (s) => { s.stelle({ ...KAESTEN[0]!, y: KAESTEN[0]!.y + KASTENMASS.h }); s.kasten(0, 'zu'); }, { art: 'kasten', nr: 0 }],

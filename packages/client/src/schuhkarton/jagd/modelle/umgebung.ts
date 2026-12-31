@@ -37,7 +37,7 @@ const strassenmitte = (x: number): number => STRASSE.z - Math.max(0, (Math.abs(x
 export const LICHTUNGEN = [{ x: -41, z: 45, r: 12 }, { x: 31, z: -60, r: 13 }, { x: 110, z: 2, r: 11 }] as const;
 
 /** Hier stehen und fahren die Kameras der Fluchtfilme (flucht/ablauf.ts): Mitte und Umkreis. Was dort zufällig wüchse, rückt an den Rand davon, sonst hätte man einen Halm oder Pilz vor der Linse. */
-export const KAMERAPLAETZE: readonly (readonly [x: number, z: number, umkreis: number])[] = [[30.6, -62.6, 1.4], [-18.6, 3, 2.4], [-29.4, 7.8, 2], [75.8, -50.6, 2], [90.5, 44.5, 3.2], [96, 47.6, 3.6], [102.5, 50.5, 4.4], [97, 50.8, 1.6], [101, 53, 1.6], [104.4, 54.6, 1.6], [91.6, 38.7, 2.4], [-33.4, 48.8, 2], [-35, 46, 1.7], [-26.8, 40.8, 1.6], [93.2, 48.6, 2.2], [90.6, 45.9, 3.6], [-33.5, 46.6, 2.5]];
+export const KAMERAPLAETZE: readonly (readonly [x: number, z: number, umkreis: number])[] = [[30.6, -62.6, 1.4], [-18.6, 3, 2.4], [-29.4, 7.8, 2], [75.8, -50.6, 2], [90.5, 44.5, 3.2], [96, 47.6, 3.6], [102.5, 50.5, 4.4], [97, 50.8, 1.6], [101, 53, 1.6], [104.4, 54.6, 1.6], [91.6, 38.7, 2.4], [-33.4, 48.8, 2], [-35, 46, 1.7], [-26.8, 40.8, 1.6], [93.2, 48.6, 2.2], [90.6, 45.9, 3.6], [-33.5, 46.6, 2.5], [28.4, -50.5, 1.8], [31, -57.6, 1.6]];
 function beiseite(x: number, z: number): P2 {
   for (const [mx, mz, r] of KAMERAPLAETZE) { const dx = x - mx, dz = z - mz, l = Math.hypot(dx, dz); if (l < r) [x, z] = l < 1e-6 ? [mx + r, mz] : [mx + (dx / l) * r, mz + (dz / l) * r]; }
   return [x, z];
@@ -75,6 +75,8 @@ const NETZ: readonly (readonly P3[])[] = RINGE.map((d) => Array.from({ length: E
   const w = (j / ECKEN) * RUND, r = radius(w, d), x = MITTE.x + Math.cos(w) * r, z = MITTE.z + Math.sin(w) * r;
   return [x, BODEN + anhoehe(x, z, d), z];
 }));
+/** Der Umriss des ersten Rings, von oben gesehen: Genau hier hört die Wiese des Gartens auf. Ginge sie darunter weiter, stritten beide auf Straße, Lichtung und Bachtal um dieselben Bildpunkte. */
+export const WIESENRAND: readonly P2[] = NETZ[0]!.map(([x, , z]): P2 => [x, -z]).reverse();
 /** So hoch liegt der Boden dort, genau auf den Dreiecken, die gezeichnet werden: Sonst schwebten die Bäume am Hang. */
 export function bodenhoehe(x: number, z: number): number {
   const w = ((Math.atan2(z - MITTE.z, x - MITTE.x) / RUND) * ECKEN + ECKEN) % ECKEN, j = Math.floor(w) % ECKEN, k = (j + 1) % ECKEN;
@@ -144,7 +146,7 @@ function stumpf({ k, z, fein }: Pinsel, r: number, h: number): void {
   });
 }
 /** Der Schatten darunter: Die Sonne wirft hier draußen keine, sonst schwebte alles. */
-const schatten = ({ k }: Pinsel, b: number, t = b): void => k.bei(amBoden(0, 0.05, 0), () => k.fleck(FLECK.rund, b, t, FARBE.loch, 0.3, 0.3));
+const schatten = ({ k }: Pinsel, b: number, t = b): void => k.bei(amBoden(0, 0.06, 0), () => k.fleck(FLECK.rund, b, t, FARBE.loch, 0.3, 0.3));
 /** Ein gefällter Stamm längs x, mit Aststummeln und einem Polster Moos. */
 function stamm({ k, z, fein }: Pinsel, lang: number, r: number, moos = true): void {
   const n = fein ? 8 : 6;

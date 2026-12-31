@@ -33,6 +33,7 @@ export function fortschritt(a: SpielSicht): { stand: number; anzahl: number } {
     case 'schalter': return { stand: a.an.filter(Boolean).length, anzahl: a.an.length };
     case 'fernseher': return { stand: a.an ? 0 : 1, anzahl: 1 };
     case 'motor': return { stand: a.raus.filter(Boolean).length, anzahl: a.raus.length };
+    case 'wanne': return { stand: a.dran, anzahl: a.plan.length };
   }
 }
 

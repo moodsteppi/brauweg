@@ -4,11 +4,11 @@ import { describe, expect, it } from 'vitest';
 
 import { tiefe } from './ebene';
 import type { Kameralage } from './kamera';
-import { AUTO, DOMINO, FERNSEHER, LASER, MOTOR, zeiten } from './modelle/sabotage/ablauf';
+import { AUTO, DOMINO, FERNSEHER, HEIZREGLER, LASER, MOTOR, WASSERHAHN, zeiten } from './modelle/sabotage/ablauf';
 import { GLAESER, GLASPLATZ, GLASZEITEN } from './modelle/glaslage';
 import { FILM, filmlage, GLASFILM, Sabotagefilm } from './sabotagefilm';
 
-const NAMEN: Record<number, string> = { [AUTO]: 'Auto', [DOMINO]: 'Dominosteine', [LASER]: 'Laser', [FERNSEHER]: 'Fernseher', [MOTOR]: 'Motor' };
+const NAMEN: Record<number, string> = { [AUTO]: 'Auto', [DOMINO]: 'Dominosteine', [LASER]: 'Laser', [FERNSEHER]: 'Fernseher', [MOTOR]: 'Motor', [WASSERHAHN]: 'Wasserhahn', [HEIZREGLER]: 'Heizung' };
 const SPIEL: Kameralage = { ort: { x: 30, y: 3, z: 20 }, gier: 0.4, neigung: 0.3, oeffnung: 55 };
 /** So nah (m) darf nichts vor die Linse, sonst schaut man hinein. */
 const LUFT = 0.13;
@@ -24,7 +24,7 @@ function steckt({ x, y: imBild, z }: Punkt3): string | null {
   return null;
 }
 
-describe.each([AUTO, DOMINO, LASER, FERNSEHER, MOTOR])('Der Film zu Sabotage %i', (nr) => {
+describe.each([AUTO, DOMINO, LASER, FERNSEHER, MOTOR, WASSERHAHN, HEIZREGLER])('Der Film zu Sabotage %i', (nr) => {
   it(`${NAMEN[nr]}: Die Kamera steckt nie in Boden, Mauer, Möbel oder Ding`, () => {
     for (const ruhig of [false, true]) for (const t of zeitpunkte(nr)) {
       const { ort } = filmlage(nr, t, 1.8, ruhig);
@@ -109,4 +109,4 @@ describe('Wann er läuft', () => {
   });
 });
 
-it('jede Sabotage im Kern hat ihren Film', () => { expect(STREICHE.map((s) => s.nr).sort()).toEqual([AUTO, DOMINO, LASER, FERNSEHER, MOTOR].sort()); });
+it('jede Sabotage im Kern hat ihren Film', () => { expect(STREICHE.map((s) => s.nr).sort()).toEqual([AUTO, DOMINO, LASER, FERNSEHER, MOTOR, WASSERHAHN, HEIZREGLER].sort()); });

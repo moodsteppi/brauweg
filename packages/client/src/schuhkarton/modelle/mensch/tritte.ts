@@ -4,10 +4,11 @@
  */
 import type { Gang } from './gang';
 import { GRIFFWEG, KRIECHTAKT, QUETSCHTAKT, ZIEHDAUER } from './jagdzustaende';
+import { ARMKREIS } from './schwimmen';
 
 export interface Tritt {
-  /** `knie`: Hand und Knie beim Kriechen. `ruecken`: Wer weggeworfen wurde, schlägt auf. */
-  art: 'fuss' | 'griff' | 'knie' | 'ruecken';
+  /** `knie`: Hand und Knie beim Kriechen. `ruecken`: Wer weggeworfen wurde, schlägt auf. `zug`: Beim Schwimmen taucht ein Arm ein. */
+  art: 'fuss' | 'griff' | 'knie' | 'ruecken' | 'zug';
   /** Meter je Sekunde, bei `fuss`: Wer rennt, tritt fester auf. */
   tempo: number;
 }
@@ -39,6 +40,7 @@ export class Tritte {
       case 'klettert': this.zaehle(Math.floor((hoch / GRIFFWEG) * 2), neu, { art: 'griff', tempo: 0 }, melde); break;
       // Eine Hand und das Knie gegenüber kommen zusammen auf, zweimal je Runde.
       case 'kriecht': this.zaehle(Math.floor(t * KRIECHTAKT * 2 + 0.5), false, { art: 'knie', tempo: 0 }, melde); break;
+      case 'schwimmt': this.zaehle(Math.floor(t * ARMKREIS * 2 + 0.5), false, { art: 'zug', tempo: 0 }, melde); break;
       case 'quetscht': this.zaehle(Math.floor(t * QUETSCHTAKT * 2 + 0.5), false, { art: 'fuss', tempo: QUETSCHTEMPO }, melde); break;
       default:
     }

@@ -1,5 +1,6 @@
 /** Die Karte gezeichnet: Was man immer darauf sehen soll, darf in keiner Lage fehlen. */
-import { DOMINO, imSchrank, KARTONWAENDE, MOEBEL, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DOMINO, HEIZREGLER, imSchrank, KARTONWAENDE, MOEBEL, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { GRUEN } from '@brauweg/schuhkarton-kern/jagd/gruen';
 import { ROHREBENE, ROHRLOECHER, STOPFEN } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import { LOECHER, TUNNEL } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import { render } from '@testing-library/react';
@@ -43,6 +44,13 @@ it('der Rasen füllt die große Karte bis an jeden Rand', () => {
   unmount();
 });
 
+it('sobald der Garten darauf ist, steht darin, wo man verschwindet: Gras, Büsche und die Gänge durch die Hecken', () => {
+  const s = frischeSicht('mensch'), zahl = (art: string): number => GRUEN.filter((g) => g.art === art).length;
+  stelle(s, { x: 30, y: 0, z: -4 });
+  const { container } = render(<Kartenbild lage={kartenlage(s, 0)!} weg={[]} gross={false} />);
+  expect(['data-gras', 'data-heckengang', 'data-gartenbusch'].map((n) => container.querySelector(`[${n}]`)!.childElementCount)).toEqual([zahl('gras'), zahl('heckengang'), zahl('busch')]);
+});
+
 it('der Flitzer steht darauf, solange er dasteht; fährt einer oder hat ihn die Hand, fehlt er', () => {
   const s = frischeSicht('mensch');
   stelle(s, { x: 14, y: 0, z: 17 });
@@ -64,9 +72,9 @@ describe('wo man sabotieren kann', () => {
     unmount();
     return alle;
   };
-  it('steht von Anfang an auf der Karte, auch wenn es noch nicht geht; die Dominosteine gehen sofort', () => { expect(blitze()).toEqual(STREICHE.map((_, nr) => (nr === DOMINO ? 'bereit' : 'wartet'))); });
+  it('steht von Anfang an auf der Karte, auch wenn es noch nicht geht; die Dominosteine und die Heizung gehen sofort', () => { expect(blitze()).toEqual(STREICHE.map((_, nr) => (nr === DOMINO || nr === HEIZREGLER ? 'bereit' : 'wartet'))); });
   it('leuchtet, wo es jetzt geht, und verschwindet, wo in dieser Runde nichts mehr geht', () => {
-    expect(blitze({ bereit: [false, true, true, false, true], vorbei: [true, false, false, true, false] })).toEqual(['bereit', 'bereit', 'bereit']);
+    expect(blitze({ bereit: [false, true, true, false, true, false, false], vorbei: [true, false, false, true, false, true, true] })).toEqual(['bereit', 'bereit', 'bereit']);
     expect(blitze({ bereit: STREICHE.map(() => false), vorbei: STREICHE.map(() => true) })).toEqual([]);
   });
   it('stört im Garten nicht mehr', () => { expect(blitze(undefined, { x: 30, y: 0, z: -4 })).toEqual([]); });

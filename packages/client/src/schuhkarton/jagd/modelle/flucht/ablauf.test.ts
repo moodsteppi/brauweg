@@ -1,4 +1,4 @@
-/** Die acht Fluchtfilme, nachgerechnet: Jeder Ausgang hat einen, man sieht den Entkommenen in jeder Einstellung, hochkant wie quer, und nichts steckt im Boden oder in der Wand. */
+/** Die Fluchtfilme, nachgerechnet: Jeder Ausgang hat einen, man sieht den Entkommenen in jeder Einstellung, hochkant wie quer, und nichts steckt im Boden oder in der Wand. */
 import { AUSGAENGE, DINGE, DINGMASS, FEST } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { HINDERNISSE, KRONE, UMRISS } from '@brauweg/schuhkarton-kern/jagd/grund';
 import type { Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
@@ -30,6 +30,7 @@ function held(nr: number, b: Fluchtbild): Punkt3 {
   const da = f && f.y > -0.9 ? f : b.teile.huegel0 ?? b.teile.laub ?? b.teile.gully!;
   return { x: da.x, y: da.y + (da === f ? 0.6 : 0.3), z: da.z };
 }
+const TOILETTE = AUSGAENGE.find((d) => d.art === 'toilette')!.nr;
 /** Nur in einem Loch darf er tiefer stehen als der Boden. */
 const imLoch = (b: Fluchtbild, p: Punkt3): boolean => (['gully', 'huegel0', 'laub'] as const).some((r) => { const l = b.teile[r]; return l !== undefined && Math.hypot(l.x - p.x, l.z - p.z) < 1; });
 /** Steckt dieser Punkt im Haus oder in etwas aus dem Garten? Auch die Sträucher zählen, in denen man sich versteckt: In einem davon stand einmal eine Kamera. */
@@ -87,6 +88,8 @@ describe.each(AUSGAENGE.map((d) => [d.art, d.nr] as const))('Die Flucht durch %s
       const p = f.bild(t).figur;
       if (!p || p.y < -0.05 || (p.x > UMRISS.x0 - 1 && p.x < UMRISS.x1 + 1 && p.z > UMRISS.z0 - 1 && p.z < UMRISS.z1 + 1)) continue;
       const { ort } = filmlage(FLUCHTFILM + nr, t, QUER), kopf = { x: p.x, y: p.y + 0.8, z: p.z };
+      // Aus dem Rohr vom Klo kommt er ja gerade heraus.
+      if (steckt(kopf, 0) === 'auslass' && f === FLUCHTEN[TOILETTE]) continue;
       expect(steckt(kopf, 0), `Figur bei ${t.toFixed(2)}`).toBeNull();
       for (let u = 0.05; u < 0.95; u += 0.05) expect(steckt({ x: ort.x + (kopf.x - ort.x) * u, y: ort.y + (kopf.y - ort.y) * u, z: ort.z + (kopf.z - ort.z) * u }, 0), `Blick bei ${t.toFixed(2)}`).toBeNull();
     }

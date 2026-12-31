@@ -18,7 +18,7 @@ const zacken = (x: number, y0: number, y1: number, z: Zufall, tief = 0.16): P2[]
 /** Ein Stück, das mit einer Kante auf etwas liegt: `kipp` hebt seine linke Seite. */
 const liegt = (k: Bastler, x: number, y: number, z: number, dreh: number, kipp: number, bau: () => void): void => k.bei(lage(x, y, z, dreh, 0, -kipp), () => k.bei(amBoden(0, 0, 0), bau));
 const scherbe = (k: Bastler, z: Zufall, g: number, a: Anstrich, dick = 0.06): void => { const n = 3 + Math.floor(z() * 2); k.platte(kreis(1, n).map(([x, y]): P2 => [x * g * (0.7 + z() * 0.5), y * g * (0.6 + z() * 0.5)]), dick, { ...a, linie: 1 }, a, a); };
-const streue = (n: number, rx: number, rz: number, z: Zufall, bau: (i: number) => void, k: Bastler, hoch = 0.03): void => { for (let i = 0; i < n; i++) { const w = ((i + z() * 0.7) / n) * 2 * Math.PI, r = 0.55 + z() * 0.5; k.bei(amBoden(Math.cos(w) * rx * r, hoch + i * 0.004, Math.sin(w) * rz * r, z() * 6.28), () => bau(i)); } };
+const streue = (n: number, rx: number, rz: number, z: Zufall, bau: (i: number) => void, k: Bastler, hoch = 0.044): void => { for (let i = 0; i < n; i++) { const w = ((i + z() * 0.7) / n) * 2 * Math.PI, r = 0.55 + z() * 0.5; k.bei(amBoden(Math.cos(w) * rx * r, hoch + i * 0.004, Math.sin(w) * rz * r, z() * 6.28), () => bau(i)); } };
 
 /** Tablett, Bank und Hocker: Die Platte ist in der Mitte durch, beide Hälften liegen außen noch auf den umgeknickten Beinen. */
 const zusammengebrochen = (platte: Anstrich, darauf: (k: Bastler, b: number, t: number, d: Ding, seite: number) => void): Bau => (k, { b, t }, d, z, haufen) => {
@@ -37,7 +37,7 @@ const zusammengebrochen = (platte: Anstrich, darauf: (k: Bastler, b: number, t: 
     k.bei(lage(sx * (halb - 0.1), 0.12, sz * (t / 2 - 0.06), sx * sz * (0.5 + z() * 0.5) + (i % 2 ? Math.PI : 0), 0, Math.PI / 2), () => k.drehkoerper([[0, -0.5], [0.09, -0.5], [0.12, 0.42], [0, 0.52]], 5, { farbe: FARBE.holzTief, muster: 'dielen', linie: 1 }));
   }
   // Splitter in der Mitte.
-  for (let i = 0; i < 5; i++) k.bei(amBoden((z() - 0.5) * 0.9, 0.03, (z() - 0.5) * t * 1.1, z() * 6.28), () => k.blatt([[-0.3 - z() * 0.12, -0.02], [0.1, -0.06], [0.34, 0.03], [-0.1, 0.06]], { farbe: i % 2 ? '#f0d9a8' : FARBE.holz, muster: 'dielen', linie: 0.9 }));
+  for (let i = 0; i < 5; i++) k.bei(amBoden((z() - 0.5) * 0.9, 0.044 + i * 0.004, (z() - 0.5) * t * 1.1, z() * 6.28), () => k.blatt([[-0.3 - z() * 0.12, -0.02], [0.1, -0.06], [0.34, 0.03], [-0.1, 0.06]], { farbe: i % 2 ? '#f0d9a8' : FARBE.holz, muster: 'dielen', linie: 0.9 }));
 };
 
 /** Platt getreten, die Klappen stehen nach allen Seiten weg. */
@@ -60,7 +60,7 @@ const laubhaufen: Bau = (k, { b }, _d, z, haufen) => {
   const r = b / 2;
   if (haufen === 0) for (const [x, zz, g] of [[-0.3, 0.1, 0.62], [0.42, -0.3, 0.5], [0.24, 0.5, 0.42]] as const) k.bei(lage(x, 0, zz), () => k.drehkoerper([[g, 0], [g * 1.04, 0.1], [g * 0.7, 0.24], [0, 0.3]], 7, { farbe: x < 0 ? FARBE.laubTief : FARBE.laub, muster: 'stift', linie: 1.2 }, 0.2));
   if (haufen === 1) streue(11, r * 1.25, r * 1.25, z, (i) => laub(k, 0.24 + z() * 0.08, [FARBE.laub, '#7fb06f', FARBE.laubTief][i % 3]!), k);
-  if (haufen === 2) { for (let i = 0; i < 4; i++) k.bei(lage(0, 0.05, 0, i * 1.7 + 0.4), () => k.schlauch([[0.2, 0.02, 0], [0.8, 0.06, 0.1], [1.3, 0.02, -0.06]], (q) => 0.05 - q * 0.03, 4, { farbe: FARBE.holzTief, linie: 0.9 })); streue(5, r, r, z, (i) => k.blatt(kreis(0.1, 6), { farbe: i % 2 ? FARBE.terrakotta : FARBE.creme, linie: 0.8 }), k, 0.05); }
+  if (haufen === 2) { for (let i = 0; i < 4; i++) k.bei(lage(0, 0.05, 0, i * 1.7 + 0.4), () => k.schlauch([[0.2, 0.02, 0], [0.8, 0.06, 0.1], [1.3, 0.02, -0.06]], (q) => 0.05 - q * 0.03, 4, { farbe: FARBE.holzTief, linie: 0.9 })); streue(5, r, r, z, (i) => k.blatt(kreis(0.1, 6), { farbe: i % 2 ? FARBE.terrakotta : FARBE.creme, linie: 0.8 }), k, 0.054); }
 };
 
 export const TRUEMMER: Record<DingArt, Bau> = {
@@ -95,7 +95,7 @@ export const TRUEMMER: Record<DingArt, Bau> = {
     const r = b / 2, farbe = ['#f3ead6', FARBE.senf, '#cfe0e4', '#e7bdb0'];
     if (haufen === 0) for (let i = 0; i < 3; i++) k.bei(lage((i - 1) * 0.55, 0.03 + i * 0.03, (z() - 0.5) * 0.9, z() * 6, 0.05), () => k.bei(amBoden(0, 0, 0), () => { fetzen(k, z, 0.72, { farbe: farbe[i]!, muster: 'papier' }); k.zug([[-0.4, -0.1], [0, 0.14], [0.36, -0.05]], '#8d8478', 1.6); }));
     if (haufen === 1) for (const [x, zz, g] of [[0.6, 0.5, 0.36], [-0.7, -0.4, 0.3]] as const) k.bei(lage(x, 0, zz), () => k.drehkoerper([[g * 0.9, 0], [g, 0.1], [g * 0.6, 0.24], [0, 0.28]], 6, { farbe: farbe[3]!, muster: 'papier', linie: 1 }, 0.97));
-    if (haufen === 2) streue(9, r * 1.3, r * 1.3, z, (i) => fetzen(k, z, 0.2, { farbe: farbe[i % 4]!, muster: 'papier' }), k);
+    if (haufen === 2) streue(9, r * 1.3, r * 1.3, z, (i) => fetzen(k, z, 0.2, { farbe: farbe[i % 4]!, muster: 'papier' }), k, 0.046);
   },
   zeitung(k, { b, t }, _d, z, haufen) {
     const blatt: Anstrich = { farbe: '#f1ead8', muster: 'papier', linie: 1.2 };
@@ -174,7 +174,7 @@ export const TRUEMMER: Record<DingArt, Bau> = {
   klorolle(k, { b, t }, _d, z, haufen) {
     const weiss: Anstrich = { farbe: '#fbf7ec', muster: 'papier', linie: 1.2 };
     if (haufen === 0) { k.polster(rundeck(b, t * 0.9, 0.3), [[0.96, 0], [1.02, 0.08], [0.94, 0.24], [0, 0.26]], weiss); k.bei(amBoden(0, 0.268, 0), () => { for (const y of [-0.3, 0.02, 0.34]) k.zug([[-b * 0.46, y], [b * 0.46, y + 0.04]], '#c9bfa8', 1.8); }); }
-    if (haufen === 1) k.bei(amBoden(0.1, 0.04, t * 0.74, 0.12), () => { k.blatt([[-b * 0.46, 0.5], [b * 0.44, 0.46], [b * 0.5, -0.5], [b * 0.16, -0.44], [-b * 0.1, -0.56], [-b * 0.42, -0.46]], weiss); k.zug([[-b * 0.42, 0.04], [b * 0.44, 0]], '#b8ac98', 2.2); });
+    if (haufen === 1) k.bei(amBoden(0.1, 0.046, t * 0.74, 0.12), () => { k.blatt([[-b * 0.46, 0.5], [b * 0.44, 0.46], [b * 0.5, -0.5], [b * 0.16, -0.44], [-b * 0.1, -0.56], [-b * 0.42, -0.46]], weiss); k.zug([[-b * 0.42, 0.04], [b * 0.44, 0]], '#b8ac98', 2.2); });
     if (haufen === 2) { k.bei(lage(-b * 0.56, 0.1, -t * 0.5, 0.6), () => k.quader(0.8, 0.12, 0.42, { farbe: FARBE.pappe, muster: 'pappe', linie: 1.1 })); streue(6, b * 0.66, t * 0.8, z, () => fetzen(k, z, 0.22, weiss), k); }
   },
 };
