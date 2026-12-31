@@ -13,12 +13,14 @@ import { HOLZ, kreis, type Zufall } from '../formen';
 import { bauePapierflieger } from '../papierflieger';
 import { bodenhoehe } from '../umgebung';
 import { GRASFELD, leineBei, MENGE, NEST, type Requisit, type Teil } from './ablauf';
+import type { Wildbild } from './wild';
+import { baueWildkulisse } from './wildkulisse';
 
 type P3 = [number, number, number];
 export interface Requisiten {
   gruppe: Group;
   /** `null`: Es läuft kein Film. `t` sind seine Sekunden; danach laufen Beine, Flügel und Halme. */
-  stelle: (b: { teile: Partial<Record<Requisit, Teil>>; streift?: readonly Punkt[] | undefined } | null, t: number) => void;
+  stelle: (b: { teile: Partial<Record<Requisit, Teil>>; streift?: readonly Punkt[] | undefined; wild?: Wildbild } | null, t: number) => void;
   entsorgen: () => void;
 }
 const R = Math.PI / 2, RUND = Math.PI * 2;
@@ -278,7 +280,10 @@ export function baueRequisiten({ guete }: Bauart): Requisiten {
     k.an(b, () => k.stueck(() => grasbueschel(k, z, fein ? 7 : 5)));
   }
   alle.set('gras', felder.map((f) => f.b));
-  const fertig = k.fertig(gruppe, guete, fein ? 0.6 : 0.9), knochen = [...alle];
+  // Die drei Filme aus dem Wildgarten haben ihre eigene Bühne; solange eine davon spielt, ist von hier nichts zu sehen.
+  const eigenes = new Group(), wild = baueWildkulisse({ guete });
+  gruppe.add(eigenes, wild.gruppe);
+  const fertig = k.fertig(eigenes, guete, fein ? 0.6 : 0.9), knochen = [...alle];
   gruppe.visible = false;
 
   const m = new Matrix4(), s = new Matrix4();
@@ -298,7 +303,9 @@ export function baueRequisiten({ guete }: Bauart): Requisiten {
     gruppe,
     stelle(b, t) {
       gruppe.visible = b !== null;
-      if (!b) return;
+      wild.stelle(b?.wild ?? null, t);
+      eigenes.visible = b !== null && !b.wild;
+      if (!b || b.wild) return;
       const weg: Bone[] = [];
       for (const [r, teile] of knochen) {
         const p = b.teile[r];
@@ -331,6 +338,6 @@ export function baueRequisiten({ guete }: Bauart): Requisiten {
       if (b.teile.gras) for (const f of felder) neige(f, t, b.streift ?? []);
       fertig.verstecke(weg);
     },
-    entsorgen() { fertig.entsorgen(); gruppe.removeFromParent(); },
+    entsorgen() { fertig.entsorgen(); wild.entsorgen(); gruppe.removeFromParent(); },
   };
 }

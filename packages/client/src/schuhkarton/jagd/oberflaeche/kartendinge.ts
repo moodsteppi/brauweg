@@ -9,6 +9,7 @@ import { EIMER } from '@brauweg/schuhkarton-kern/jagd/eimerplatz';
 import { ROHRLOECHER } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import { LOECHER } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { AusgangArt, Punkt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { WILDGARTEN } from '@brauweg/schuhkarton-kern/jagd/wildgarten';
 
 import { t } from '../../../i18n';
 import { umAlle } from './kartenzoom';
@@ -24,8 +25,8 @@ const gehoert = (e: Eintrag, sorte: Zeichen): boolean => (LEGENDE[e] as readonly
 /** `art`: Gibt es von einer Sorte Verschiedenes, hat jedes seinen eigenen Namen. */
 export interface Kartending extends Punkt { id: string; sorte: Zeichen; art?: string }
 
-/** Haus und Garten bis zum Zaun, was auch immer noch angebaut wird. Der Rand lässt Platz für die Zeichen an den Toren. */
-export const PLAN = umAlle([GRUND, ...AUSSENWAENDE.map((w) => ({ x0: w.x - w.b / 2, x1: w.x + w.b / 2, z0: w.z - w.t / 2, z1: w.z + w.t / 2 }))], 4);
+/** Haus und Garten bis zum Zaun und der Wildgarten bis zur Hecke, was auch immer noch angebaut wird. Der Rand lässt Platz für die Zeichen an den Toren. */
+export const PLAN = umAlle([GRUND, WILDGARTEN, ...AUSSENWAENDE.map((w) => ({ x0: w.x - w.b / 2, x1: w.x + w.b / 2, z0: w.z - w.t / 2, z1: w.z + w.t / 2 }))], 4);
 /** Nummern wie in STREICHE und in TUNNELNETZE. */
 const SABOTAGEN = ['auto', 'domino', 'laser', 'fernseher', 'motor', 'hahn', 'heizung'] as const, NETZE = ['schacht', 'stollen', 'loch', 'kanal'] as const;
 

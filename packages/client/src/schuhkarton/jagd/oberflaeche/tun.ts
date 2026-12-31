@@ -31,6 +31,8 @@ export type TatArt =
   | 'ansetzen'
   /** Hindurch; jeder Durchgang hat sein eigenes Wort und Bild. Die Wege oben im Schuhkarton und die Rohre haben keinen Knopf, da läuft man hinein. */
   | Exclude<DurchgangArt, KartonwegArt | 'rohrloch' | 'flieger' | 'steigrohr' | 'farbrohr'>
+  /** Am Damm im Wildgarten: ein Zug an der Kurbel, sobald der Druck es zulässt. */
+  | 'kurbeln'
   /** Unter einem Loch: wieder hinauf. */
   | 'hinauf'
   /** An der Hecke: mit den Armen nachhelfen. */

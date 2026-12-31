@@ -19,7 +19,7 @@ import type { Durchblick } from '../freihalten';
 import { ABFLUSS, FENSTER, GITTER, GITTERBREITE, KLAPPE, KLAPPENBREITE, LUKENMASS, MAUERLOCH, OBERLICHT, ROHRBREITE, SCHEIBE, TRUEMMERLOCH, zettel } from './ausgaenge';
 import { zwickel } from './gangbogen';
 import { BRETTERLOCH, RUTSCHKLAPPE } from './garagenwege';
-import { alsUmriss, AUSSENWAND, HOLZ, kasten, klecks, kreis, LEISTE, SCHNITT, SCHNITTKANTE, SOCKELFUELLUNG, SPURFARBEN, TEPPICH, type Abteil, type Haus, type Kanten, type Zufall } from './formen';
+import { alsUmriss, AUSSENWAND, FENSTERLOCH, HOLZ, kasten, klecks, kreis, LEISTE, SCHNITT, SCHNITTKANTE, SOCKELFUELLUNG, SPURFARBEN, TEPPICH, type Abteil, type Haus, type Kanten, type Zufall } from './formen';
 import { TUEROBEN } from './gartentueren';
 import { lose, type Los } from './klappern';
 import { begruene } from './steingruen';
@@ -87,11 +87,13 @@ const OEFFNUNGEN: readonly (Oeffnung & { achse: 'x' | 'z'; bei: number })[] = [
   ...[BAD.x1, GARAGE.x0].map((bei) => ({ achse: 'x' as const, bei, von: VERBINDUNG.z0, bis: VERBINDUNG.z1, unten: 0, oben: VERBINDUNG.hoch, art: 'gang' as const })),
   // Das Fenster über der Bank mit den Blumentöpfen (fensterplatz.ts). Hinaus geht es dort nicht.
   { achse: 'x', bei: INNEN.x0, ...um(BLUMENFENSTER.z, BLUMENFENSTER.breite, BLUMENFENSTER.unten, BLUMENFENSTER.oben) },
+  // Das schiefe Fenster hinten im Bad (badezimmer.ts). Es zählt wie die Klappe in der Garage: Was darin steckt, baut jemand anders.
+  { achse: 'z', bei: BAD.z1, von: FENSTERLOCH.x0, bis: FENSTERLOCH.x1, unten: FENSTERLOCH.unten, oben: FENSTERLOCH.oben, art: 'garage' },
   // Das Rolltor nach draußen (rolltor.ts), in den Maßen der Garage.
   { achse: 'x', bei: GARAGE.x1, von: ROLLTOR.z0, bis: ROLLTOR.z1, unten: ROLLTOR.unten, oben: ROLLTOR.oben, art: 'rolltor' },
 ];
-/** Wo man durch die Außenwand hinein- und hinausschaut: die Glastüren und die beiden Fenster. Gitter, Mauerloch und Rohr sind verstellt. */
-export const FENSTERGLAS: readonly Durchblick[] = OEFFNUNGEN.filter((o) => o.art === 'garten' || (o.art === 'ausgang' && o.unten > 0));
+/** Wo man durch die Außenwand hinein- und hinausschaut: die Glastüren und die beiden Fenster. Gitter, Mauerloch und Rohr sind verstellt. Dazu das gekippte Fenster im Bad. */
+export const FENSTERGLAS: readonly Durchblick[] = OEFFNUNGEN.filter((o) => o.art === 'garten' || (o.art === 'ausgang' && o.unten > 0) || o.bei === BAD.z1);
 /** Die Öffnungen einer Seite, längs gemessen von ihrer linken Ecke aus. */
 interface Loch { a: number; b: number; unten: number; oben: number; art: Oeffnung['art'] }
 const loecher = (achse: 'x' | 'z', bei: number, von: number, bis: number, links: (w: number) => number): Loch[] =>

@@ -92,6 +92,7 @@ export default {
   'schuhkarton.karte.zimmer.kueche': 'Kitchen',
   'schuhkarton.karte.zimmer.garage': 'Garage',
   'schuhkarton.karte.zimmer.bad': 'Bathroom',
+  'schuhkarton.karte.zimmer.wildgarten': 'Garden',
   // Warteraum
   'schuhkarton.verlassen': 'Leave',
   'schuhkarton.teilen': 'Share link',

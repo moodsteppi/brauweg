@@ -81,9 +81,9 @@ export default {
   'schuhkarton.jagd.tat.abfluss': 'Raus!',
   'schuhkarton.jagd.tat.toilette': 'Raus!',
   'schuhkarton.jagd.tat.kippfenster': 'Durch',
-  'schuhkarton.jagd.tat.eichhorn': 'Raus!',
-  'schuhkarton.jagd.tat.maeher': 'Raus!',
-  'schuhkarton.jagd.tat.papierboot': 'Raus!',
+  'schuhkarton.jagd.tat.eichhorn': 'Reiten!',
+  'schuhkarton.jagd.tat.maeher': 'Mähen!',
+  'schuhkarton.jagd.tat.papierboot': 'Ablegen!',
   'schuhkarton.jagd.tat.grabung': 'Raus!',
 
   // Womit ein Ausgang aufgeht

@@ -4,7 +4,7 @@
  *   lage=start|karton (weg=0..4, auf=<nr>, winkel=<Bogenmaß>, ax=/az= Ort des Alien)|einwurf|wohn|kueche|schlaf|flur|tuer|garten|hindernis|tor|ausbruch|gruen (x=, z=, winkel=, strecke=, meldung=1)|tunnel|tunnellang|tunnelhorchen|loch|tisch|busch|schnee|farbe|kasten|klappe|fenster|luke|gitter|kriechen|mauseloch|oben (nr=)|
  *        schrank (spalte=0..5, reihe=0..2, winkel=, ax=/az=)|bett (spalte=0..5, reihe=0..5, winkel=, ax=/az=)|rohreingang (nr=0..7, weit=, hinein=1)|rohr (x=, z=, winkel=, horcht=1)|ort (x=, y=, z=, winkel=, ax=/az=)|
  *        hand (gx=/gz= wohin es greift)|heben|wehen|schlag|wurf (tippt=<Drücke je Sekunde>, fremd=1)|geist|liegt|versteck (art=, nr=, quer=1)|truemmer|dunkel|rauch|kommt|weit|voll|pflicht (spiel=<SpielArt>)|horchen|spuren   stellt eine
- *        Szene, dazu graben (auf=0..n offen=1 still=1 weit=0.6), ausgang (art=klappe|fenster|luke|gitter|mauerloch|oberlicht|abfluss|toilette stand=frage|nichts|gefunden|bereit|offen und farbe=0|1|2), hinaus (art=…), werkzeuge, klettern|krach|streich|station|davor|raus|selbstraus (nach=<Sekunden>) (nr=<Zahl> wählt Krachmacher oder Streich, bei davor auch spiel=<SpielArt>, und dx=, dz=, wie weit die Hand daneben ist),
+ *        Szene, dazu graben (auf=0..n offen=1 still=1 weit=0.6), ausgang (art=klappe|fenster|luke|gitter|mauerloch|oberlicht|abfluss|toilette stand=frage|nichts|gefunden|bereit|offen und farbe=0|1|2), hinaus (art=…), kurbeln (am Damm), werkzeuge, klettern|krach|streich|station|davor|raus|selbstraus (nach=<Sekunden>) (nr=<Zahl> wählt Krachmacher oder Streich, bei davor auch spiel=<SpielArt>, und dx=, dz=, wie weit die Hand daneben ist),
  *        hindurch (nr=<Durchgang> oder kartonweg=0..4, rueck=1); `weit` ist die Übersicht des Alien, `voll` ein Mensch in der Hand und alles offen (die teuersten Bilder sind `wohn` für die Menschen und `weit` fürs Alien), bei `horchen` klopft es alle vier Sekunden
  *        waffe (art=klappe|… stand=liegt|hand|davor|falsch|spielt): der Ausgang ist offen, und die Waffe dazu liegt da, ist in der Hand oder macht ihn gerade zu; als Mensch steht man davor
  *   skin=0..13           Figur des ersten Menschen
@@ -265,9 +265,13 @@ const LAGEN: Record<string, () => (() => void) | void> = {
     if (stand === 'bereit' || stand === 'offen') oeffne(d.nr);
     if (stand === 'offen') welt.durchgaenge[d.nr]!.zustand = 'offen';
     if (stand === 'gefunden') Object.assign(welt.durchgaenge[d.nr]!, { zustand: 'verriegelt', farbe: farbeFuer(d.nr) });
-    setze(0, a.x + dx * weit, 0, a.z + (dx ? 0 : weit), dx ? (dx < 0 ? Math.PI / 2 : -Math.PI / 2) : Math.PI);
+    // Im Wildgarten führt nicht jeder Weg gerade davor: einmal auf dem Ast, einmal hinter dem Mäher, einmal vom Steg aus.
+    const wild = ({ eichhorn: [8.7, 11.1, 78.97, 1.37], maeher: [28.4, 0, 70.6, -0.08], papierboot: [19.6, 0, 79.6, -0.5] } as Record<string, readonly [number, number, number, number]>)[d.art];
+    if (wild) setze(0, ...wild); else setze(0, a.x + dx * weit, 0, a.z + (dx ? 0 : weit), dx ? (dx < 0 ? Math.PI / 2 : -Math.PI / 2) : Math.PI);
     return () => { if (stand === 'frage') welt.durchgaenge[d.nr]!.entdeckt = false; };
   },
+  // Am Damm, die Kurbel steckt schon; `auf`: so viele Zähne ist der Schieber oben.
+  kurbeln: () => { const d = gang('papierboot'), s = welt.durchgaenge[d.nr]!; istDa(34, 8); alleDa(); oeffne(d.nr, s.riegel - 1); s.drin = true; setze(0, d.a.x, 0, d.a.z, 0); return tutImmer(); },
   // Durch einen Ausgang hinaus, immer wieder.
   hinaus: () => { const d = gang((wahl.get('art') ?? 'mauerloch') as AusgangArt); istDa(34, d.a.z < 24 ? 40 : 8); alleDa(); welt.durchgaenge[d.nr]!.zustand = 'offen'; setze(0, d.a.x, d.a.y, d.a.z, 0); return gehtHindurch(d.nr); },
   // Alle neun Werkzeuge nebeneinander auf dem Boden, so nah, dass man sie sieht und nicht aufhebt.

@@ -78,9 +78,9 @@ export default {
   'schuhkarton.jagd.tat.abfluss': 'Get out!',
   'schuhkarton.jagd.tat.toilette': 'Get out!',
   'schuhkarton.jagd.tat.kippfenster': 'Through',
-  'schuhkarton.jagd.tat.eichhorn': 'Get out!',
-  'schuhkarton.jagd.tat.maeher': 'Get out!',
-  'schuhkarton.jagd.tat.papierboot': 'Get out!',
+  'schuhkarton.jagd.tat.eichhorn': 'Ride!',
+  'schuhkarton.jagd.tat.maeher': 'Mow!',
+  'schuhkarton.jagd.tat.papierboot': 'Sail!',
   'schuhkarton.jagd.tat.grabung': 'Get out!',
 
   // What opens an exit, and which one (“That opens …”)

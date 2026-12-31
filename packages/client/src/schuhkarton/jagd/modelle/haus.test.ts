@@ -24,9 +24,10 @@ import { TRUEMMERHOEHE } from './truemmer';
 import { WIESENRAND } from './umgebung';
 
 /** Was gezeichnet wird; das Dach der Garage gibt es nur in der Sicht der Menschen. */
-const gezeichnet = (h: Hausmodell): Mesh[] => { const l: Mesh[] = []; for (const kind of h.gruppe.children) if (kind.name !== 'umgebung' && h.gruppe.visible) kind.traverseVisible((o) => { if ((o as Mesh).isMesh && !(o instanceof InstancedMesh)) l.push(o as Mesh); }); return l; };
-/** Auch, was gerade nicht gezeichnet wird. Ohne das, was hinter dem Zaun steht, und ohne das Ziegeldach darüber: Beide haben eigene Proben (umgebung.test.ts, ziegeldach.test.ts). */
-const netze = (h: Hausmodell | Dingmodell): Mesh[] => { const l: Mesh[] = []; for (const kind of h.gruppe.children) if (kind.name !== 'umgebung' && kind.name !== 'ziegeldach') kind.traverse((o) => { if ((o as Mesh).isMesh && !(o instanceof InstancedMesh)) l.push(o as Mesh); }); return l; };
+const EIGENE: ReadonlySet<string> = new Set(['umgebung', 'wildgarten']);
+const gezeichnet = (h: Hausmodell): Mesh[] => { const l: Mesh[] = []; for (const kind of h.gruppe.children) if (!EIGENE.has(kind.name) && h.gruppe.visible) kind.traverseVisible((o) => { if ((o as Mesh).isMesh && !(o instanceof InstancedMesh)) l.push(o as Mesh); }); return l; };
+/** Auch, was gerade nicht gezeichnet wird. Ohne das, was hinter dem Zaun steht, ohne den Wildgarten und ohne das Ziegeldach darüber: Sie haben eigene Proben (umgebung.test.ts, wildgarten/wildgarten.test.ts, ziegeldach.test.ts). */
+const netze = (h: Hausmodell | Dingmodell): Mesh[] => { const l: Mesh[] = []; for (const kind of h.gruppe.children) if (!EIGENE.has(kind.name) && kind.name !== 'ziegeldach') kind.traverse((o) => { if ((o as Mesh).isMesh && !(o instanceof InstancedMesh)) l.push(o as Mesh); }); return l; };
 /**
  * Alle gezeichneten Ecken der Flächen in der Welt, so wie die Grafikkarte sie setzt, je mit dem Namen ihres Gelenks (ohne Gelenk: null);
  * mit `teil` nur die an Gelenken, die so heißen. Die Höhe zählt wie im Kern: In der Garage liegt das Bild tiefer als die Regeln (ebene.ts), und das ist hier wieder herausgerechnet. Jeder Aufruf geht das ganze Haus durch: Wer viele Gelenke ansieht, ruft einmal auf und teilt selbst auf.
