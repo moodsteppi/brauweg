@@ -485,11 +485,7 @@ Drei Völker leben dort, jedes in fünf Farben: **Glimmer** hüten den Stein, **
 - **Die Karte** zeigt klein die Stadt, solange man darin ist, und groß weiter das Haus.
 - **Zu hören** sind leise und jedes an seinem Ort die Schaufeln des Rads im Glas, das Leck am Abfluss, Zahnräder und Türglöckchen (`jagd/klang/stadtklang.ts`), gemischt aus vorhandenen Klängen; unter dem Bauch tropft es lauter, am Rand klingelt es mehr. Das Klatschen folgt dem Rad: `radtempo(druck)` dreht es auch im Bild.
 
-### Der Wildgarten
-
-Der Raum unter freiem Himmel hinter dem Bad. Grundriss und Maße: `wildgarten.ts` im Kern.
-
-#### Die drei Wege hinaus
+### Die drei Wege aus dem Wildgarten
 
 Alle drei führen gleich ganz in die Freiheit, ohne Weg zum Gartentor. Schlüssel und Werkzeug gelten wie überall.
 
@@ -661,11 +657,7 @@ Im Schlafzimmer steht ein Glashaus am Boden, 11 × 8,4 m groß und 5,6 m hoch (`
   `kreatur.ts` (die Figur), `jagd/kreaturfuehrung.ts` (wo sie im Bild ist und was sie dort tut). Die Aufgaben liegen in `jagd/terrarium/` und spielen am echten Kasten (`werkfeld/`), geprüft werden sie im Kern unter `knack/`.
   Die Geräuschkulisse (`klang/biosphaerenklang.ts`) mischt vorhandene Aufnahmen: Wasserfall, Tropfen, Farn.
 
-### Der Wildgarten
-
-Der abgeschlossene Garten links und unten um das Bad. Maße und Orte stehen in `jagd/wildgarten.ts`.
-
-#### Die Ameisenstadt
+### Die Ameisenstadt im Riesenbaum
 
 Der Riesenbaum ist hohl. Drinnen steht man auf einem klaren Stück Harz (`HARZBODEN`), und darunter liegt eine Stadt der Ameisen, aufgeschnitten wie in einem Ameisenkasten. Sie ist nur zum Ansehen: Der Kern kennt keine Ameisen, und das Alien sieht sie nicht (erschreckte Ameisen verrieten ihm sonst, wo jemand steht).
 
