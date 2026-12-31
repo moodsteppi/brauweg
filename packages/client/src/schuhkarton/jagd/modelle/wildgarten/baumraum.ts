@@ -100,7 +100,7 @@ export function baueBaumraum(eltern: Group, u: Ameisenuniformen, stoffe: Ameisen
       void main() {
         vec3 zu = normalize(uAuge - vOrt); float r = length(vOrt.xz), kipp = 1.0 - zu.y, flach = pow(kipp, 3.0);
         // Zum Rand hin dicker und dunkler, in der Mitte fast klar: Dort schaut man hindurch.
-        float rand = smoothstep(1.25, 1.98, r); vec3 farbe = mix(vec3(1.0, 0.72, 0.3), vec3(0.78, 0.36, 0.06), rand); float deckt = 0.03 + 0.4 * rand * rand + 0.24 * flach;
+        float rand = smoothstep(1.25, 1.98, r); vec3 farbe = mix(vec3(1.0, 0.72, 0.3), vec3(0.78, 0.36, 0.06), rand); float deckt = 0.03 + 0.32 * rand * rand + 0.2 * flach;
         // Schlieren, wie erstarrter Honig.
         float s = rausch(vOrt.xz * 1.6 + rausch(vOrt.xz * 2.3) * 1.5); deckt += 0.05 * smoothstep(0.56, 0.6, s) * (0.3 + rand);
         // Bläschen, die etwas tiefer stecken: Sie verschieben sich gegen die Oberfläche.

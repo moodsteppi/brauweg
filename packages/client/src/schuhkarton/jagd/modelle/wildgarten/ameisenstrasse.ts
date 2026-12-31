@@ -94,7 +94,7 @@ export function baueStrassen({ guete }: { guete: Guete }): Ameisenstrassen {
 
   // Was dazugehört: Ritzen im Stamm mit Licht dahinter, Zweige über den Fluss, Krümel und Beere.
   const k = new Bastler(), holz = { farbe: '#8a5a38', muster: 'dielen', linie: 0.9 } as const;
-  for (const { punkte } of STRASSEN) { const [x, y, q] = punkte[0]!, w = Math.atan2(x - RIESENBAUM.x, q - RIESENBAUM.z); k.stueck(() => k.bei(lage(x, y, q, w), () => { const r: P2[] = [[-0.05, -0.2], [0.03, -0.24], [0.1, -0.05], [0.07, 0.12], [0.02, 0.32], [-0.04, 0.16], [-0.11, 0.02]]; k.blatt(r.map(([a, b]): P2 => [a * 1.5, b * 1.25]), { farbe: '#5a3424', linie: 1 }); k.blatt(r, { farbe: '#ffb040', licht: [0.7, 0.7] }, [], 0.012); })); }
+  for (const { punkte } of STRASSEN) { const [x, y, q] = punkte[0]!, w = Math.atan2(x - RIESENBAUM.x, q - RIESENBAUM.z); k.stueck(() => k.bei(lage(x, y, q, w), () => { const r: P2[] = [[-0.05, -0.2], [0.03, -0.24], [0.1, -0.05], [0.07, 0.12], [0.02, 0.32], [-0.04, 0.16], [-0.11, 0.02]]; k.blatt(r.map(([a, b]): P2 => [a * 0.95, b * 1.2]), { farbe: '#5a3424', linie: 1 }); k.blatt(r.map(([a, b]): P2 => [a * 0.5, b]), { farbe: '#ffb040', licht: [0.7, 0.7] }, [], 0.012); })); }
   for (const [a, b] of ZWEIGE) k.stueck(() => { const m: P3 = [(a[0] + b[0]) / 2 + 0.05, (a[1] + b[1]) / 2 + 0.06, (a[2] + b[2]) / 2]; k.schlauch([[a[0], a[1] - 0.09, a[2]], [m[0], m[1] - 0.09, m[2]], [b[0], b[1] - 0.09, b[2]]], (t) => 0.085 - 0.02 * t, fein ? 8 : 6, holz); k.schlauch([[m[0], m[1] - 0.08, m[2]], [m[0] + 0.25, m[1] + 0.08, m[2] - 0.2], [m[0] + 0.36, m[1] + 0.2, m[2] - 0.22]], (t) => 0.035 - 0.02 * t, 5, holz); });
   const beere = STRASSEN[1]!.punkte[STRASSEN[1]!.punkte.length - 1]!, krumen = STRASSEN[0]!.punkte[STRASSEN[0]!.punkte.length - 1]!;
   k.stueck(() => k.bei(lage(beere[0] + 0.42, 0.27, beere[2] - 0.03, 0.4, 0.5), () => {
@@ -127,7 +127,7 @@ export function baueStrassen({ guete }: { guete: Guete }): Ameisenstrassen {
       b.kamera.updateMatrixWorld(); kegel.setFromProjectionMatrix(m.multiplyMatrices(b.kamera.projectionMatrix, b.kamera.matrixWorldInverse));
       u.uZeit.value = b.zeit; u.uAuge.value.copy(auge); schar.beginne();
       laeufe.forEach((l, nr) => {
-        const weg = wege[nr]!, eilt = (s: number): number => { const p = weg[Math.min(weg.length - 1, Math.round(s * 2))]!; for (const f of fuesse) if (f.kraft > 0 && Math.abs(f.x - p[0]) < 1 && Math.abs(f.z - p[2]) < 1 && Math.abs(f.y - p[1]) < 1) return 1.7; return 1; };
+        const weg = wege[nr]!, eilt = (s: number): number => { const p = weg[Math.min(weg.length - 1, Math.round(s * 2))]!; for (const f of fuesse) if (f.kraft > 0 && Math.abs(f.x - p[0]) < 1 && Math.abs(f.z - p[2]) < 1 && Math.abs(f.y - p[1]) < 1) return 1.3; return 1; };
         for (let i = 0; i < schritte; i++) l.tick(eilt);
         for (let i = 0; i < l.n; i++) {
           const s = l.vs[i]! + (l.s[i]! - l.vs[i]!) * zwischen, h = l.hin[i]!, steht = l.s[i] === l.vs[i];
