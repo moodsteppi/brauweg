@@ -78,6 +78,8 @@ test('hindurch sieht man nur durch den Gang, und in ihm ist niemand gedeckt', ()
 test('die Hand kommt hinein, hält dort nie in einer Wand und greift, wer darin steht', () => {
   for (let x = V.x0 - 1; x <= V.x1 + 1; x += 0.2) for (let z = V.z0 - 2; z <= V.z1 + 2; z += 0.2) { const p = amHohenVorbei({ x, z }); assert.ok(!inWand(p) && drinnen(p), `${x} ${z}: ${p.x} ${p.z}`); }
   assert.deepEqual(amHohenVorbei({ x: X, z: Z }), { x: X, z: Z });
+  // Weiter hinten reicht der Wildgarten ein Stück neben das Bad: Auch dort hält sie nichts auf.
+  for (const p of [{ x: 33.2, z: 70 }, { x: 33.2, z: 80 }]) assert.deepEqual(amHohenVorbei(p), p);
   // In einem Zug aus dem Bad in die Garage, ohne auszuweichen.
   const r = rundeMitAlien(2);
   handUeber(r, { x: 24, z: Z });

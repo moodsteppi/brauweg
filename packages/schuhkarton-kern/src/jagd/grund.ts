@@ -150,7 +150,8 @@ export const treppenhoehe = ({ x, z }: Punkt): number => TREPPE.find((f) => Math
 const NICHTS = 300;
 /** Woran die Hand draußen und drinnen entlanggleitet: die Außenwände ohne ihre Türen. */
 export const HANDWAENDE: readonly Rechteck[] = [
-  von(BAD.x1, GARAGE.x0, INNEN.z1, BADECKE.z), von(WILDGARTEN.x1, GARAGE.x0, INNEN.z1, VERBINDUNG.z0), von(BAD.x1, GARAGE.x0, VERBINDUNG.z1, NICHTS),
+  // Zwischen Bad und Garage ist nur der Gang frei. Weiter hinten reicht der Wildgarten ein Stück neben das Bad.
+  von(BAD.x1, GARAGE.x0, INNEN.z1, VERBINDUNG.z0), von(BAD.x1, GARAGE.x0, VERBINDUNG.z1, BADECKE.z), von(WILDGARTEN.x1, GARAGE.x0, VERBINDUNG.z1, NICHTS),
   // Zwischen Bad und Wildgarten zwei Wände, und zum Garten hin die Hecke. Hinter seinen anderen Hecken ist nichts.
   von(BADECKE.x, BAD.x0, INNEN.z1, BADECKE.z), von(BADECKE.x, BAD.x1, BAD.z1, BADECKE.z), von(GRUND.x0 - NICHTS, BAD.x0, UMRISS.z1, WILDGARTEN.z0), von(GRUND.x0 - NICHTS, GARAGE.x0, WILDGARTEN.z1, NICHTS),
   von(GARAGE.x1, UMRISS.x1, INNEN.z1, NICHTS), von(GARAGE.x0, GARAGE.x1, GARAGE.z1, NICHTS),
