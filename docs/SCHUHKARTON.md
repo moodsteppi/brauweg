@@ -400,6 +400,14 @@ Ein Zimmer unter freiem Himmel, x −15 bis 34 und z 47,4 bis 86, im Westen und 
   - **Der Damm** (`jagd/damm.ts`) steht für alle in `sicht.damm`: `zu`, `kurbelt` oder `offen`, seit wann und wie weit. Das Alien erfährt „kurbelt“ nur, wenn es hinsieht; offen hört und sieht es jeder.
   - **Computergegner** kennen den Weg durchs Fenster, die Pilze und alle drei Ausgänge. Das Alien sucht hier, wenn es im Wildgarten etwas rascheln hört.
   - Welcher Weg es war, sagt `ausbruch.durchgang`; das Tor ist bei diesen dreien −1.
+- **Welt** (`jagd/modelle/wildgarten/`, zusammengesetzt in `index.ts`; die Gruppe heißt `wildwelt`)
+  - **Boden und Wasser** rechnen mit demselben Feld (`feld.ts`): eine Textur mit den Abständen zu Ufer und Weg. So liegen Kies, Schaum und Wegrand genau dort, wo auch die Regeln den Fluss haben. Sein Bett ist nur im Bild vertieft (`fluss.ts`), in den Regeln bleibt der Boden eben.
+  - **Grün** (`laubwerk.ts`) steckt in wenigen großen Netzen mit Wind im Shader und wird mit der Entfernung einfacher. Wer hindurchläuft, biegt es zur Seite (`fuesse`).
+  - **Der Baum** wird als Ganzes durchsichtig, wenn er die Figur verdeckt. Der Gehweg auf dem Ast ist ein eigenes Stück und bleibt fest, sonst verschwände der Boden unter den Füßen.
+  - **Das Kippfenster** (`modelle/kippfenster.ts`) schwingt nach, wenn jemand hindurchgeklettert ist. Ablagen und Handtuch folgen `FENSTERWEG`.
+  - **Leben**: Entenfamilie, Fische, Vögel, Frosch und Schnecke (`leben.ts`), dazu Falter, Libellen, Leuchtkäfer und fallendes Laub (`luft.ts`). Die Enten schnattern, wenn ihnen ein Mensch nahe kommt; das Alien hört davon nichts, sonst verriete ihm der Klang, wo jemand ist.
+  - **Kamera und Karte**: `wildkamera.ts` hält die Kamera in der Hecke und zeigt den hohlen Baum von innen, `oberflaeche/Wildplan.tsx` zeichnet den Garten auf der Karte.
+  - **Griffe von außen**: `damm(0..1)` senkt das Wasser und lässt es schießen (hängt in `szene.ts` an `sicht.damm`), `schneise(0..1)` öffnet die Hecke für den Mäher, `harzloch(true)` nimmt den Boden über der Harzhöhle weg. Die letzten beiden ruft noch niemand auf.
 
 ### Die Rohre
 
