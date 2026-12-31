@@ -119,6 +119,12 @@ describe('Mensch: Füße', () => {
   });
 });
 
+/**
+ * Auf der Kreatur ist der Ort der Figur deren Rücken, rund 80 cm über dem Boden oder vor der Wand (ritthaltungen.ts): Die Schuhe liegen mit Absicht links und rechts an ihrem Leib,
+ * also ein paar Zentimeter darunter. Tiefer als so weit (m) sollen sie trotzdem nicht hängen, sonst steckten sie in ihr.
+ */
+const IM_SATTEL: Readonly<Record<string, number>> = { auf_dem_tier: 0.08, an_der_wand: 0.08, segelt: 0.08 };
+
 describe('Mensch: Haltungen', () => {
   it.each(NUMMERN)('Figur %i: jeder Zustand ist frei von ungültigen Zahlen und bleibt über dem Boden', (n) => {
     const m = baueMensch({ farbe: n, guete: 'niedrig' });
@@ -128,7 +134,7 @@ describe('Mensch: Haltungen', () => {
         rechne(m, 0.43);
         for (const p of ecken(m, 7)) {
           if (!Number.isFinite(p.x + p.y + p.z)) throw new Error(`Figur ${n}, ${z}: ungültige Ecke`);
-          if (p.y < -0.03) throw new Error(`Figur ${n}, ${z}: Ecke ${(-p.y * 100).toFixed(1)} cm unter dem Boden`);
+          if (p.y < -(IM_SATTEL[z] ?? 0.03)) throw new Error(`Figur ${n}, ${z}: Ecke ${(-p.y * 100).toFixed(1)} cm unter dem Boden`);
         }
       }
     }
