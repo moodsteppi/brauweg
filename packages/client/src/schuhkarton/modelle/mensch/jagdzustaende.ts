@@ -17,6 +17,7 @@ import { GANGARTEN } from './gang';
 import { anstrengung, atem, laufen, type Lauf, type Zustandsart } from './grundhaltung';
 import { fuesse, fuss, haende, hand, lege, type Pose, type Seite } from './pose';
 import { klemme, mische, spur, stufe, welle } from './rechnen';
+import { RITTHALTUNGEN } from './ritthaltungen';
 import { SABOTAGEHALTUNGEN } from './sabotagehaltungen';
 import { schwimmt } from './schwimmen';
 import { WANDHALTUNGEN } from './wandhaltungen';
@@ -425,6 +426,7 @@ export const JAGDZUSTAENDE = {
   haengt_im_auto: { haltung: haengtImAuto, haerte: 18, haengt: true },
   ...SABOTAGEHALTUNGEN,
   ...FLUCHTHALTUNGEN,
+  ...RITTHALTUNGEN,
   // Nur im Bild: Für den Kern ist, wer im Glas sitzt, nicht mehr da.
   im_glas: { haltung: imGlas, haerte: 14, haengt: true },
   unangreifbar: { haltung: laufen, gangart: GANGARTEN.laufen, blinkt: true },

@@ -9,7 +9,7 @@
  */
 import { KARTON, KARTONWAENDE, MAUER, MAUERN, MAUSELOECHER, PAPPE, TUEREN, DURCHGAENGE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { BAD, BADLOECHER } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
-import { AUSSENWAENDE, GARAGE, HINDERNISSE, INNEN, UMRISS } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { AUSSENWAENDE, GARAGE, HINDERNISSE, INNEN, UMRISS, VERBINDUNG } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { GRUEN } from '@brauweg/schuhkarton-kern/jagd/gruen';
 import type { Punkt, Rechteck } from '@brauweg/schuhkarton-kern/jagd/typen';
 
@@ -60,9 +60,10 @@ const SUEDWAND: Rechteck = { x: (INNEN.x0 + INNEN.x1) / 2, z: (INNEN.z1 + GARAGE
 const SUEDSTUECKE: readonly Rechteck[] = [SUEDWAND.x - SUEDWAND.b / 2, ...BADLOECHER.flatMap((l) => [l.von, l.bis]), SUEDWAND.x + SUEDWAND.b / 2]
   .flatMap((von, i, alle) => (i % 2 ? [] : [{ ...SUEDWAND, x: (von + alle[i + 1]!) / 2, b: alle[i + 1]! - von }]));
 const LOCH = DURCHGAENGE.find((d) => d.art === 'bretterloch')!;
-/** Zwischen Bad und Garage liegt Garten: Von einem ins andere geht es nur durch das Haus. */
-const DAZWISCHEN: Rechteck = { x: (BAD.x1 + GARAGE.x0) / 2, z: (BAD.z0 + BAD.z1) / 2, b: GARAGE.x0 - BAD.x1, t: BAD.z1 - BAD.z0 + 2 };
-const HAUSPLAN: Plan = { steht: [...MAUERN, ...KARTONWAENDE, ...SUEDSTUECKE, DAZWISCHEN], paare: [...DURCHLAESSE, [LOCH.a, LOCH.b], ...BADLOECHER.map((l) => paar('z', SUEDWAND.z, mitte(l), SUEDWAND.t)), ...ecken(KARTON, PAPPE.dicke + DAVOR)] };
+/** Zwischen Bad und Garage liegt Garten, und quer hindurch führt der kurze Gang. */
+const DAZWISCHEN: readonly Rechteck[] = [[BAD.z0 - 1, VERBINDUNG.z0], [VERBINDUNG.z1, BAD.z1 + 1]].map(([von, bis]) => ({ x: (BAD.x1 + GARAGE.x0) / 2, z: (von! + bis!) / 2, b: GARAGE.x0 - BAD.x1, t: bis! - von! }));
+const GANG: Paar = paar('x', (VERBINDUNG.x0 + VERBINDUNG.x1) / 2, (VERBINDUNG.z0 + VERBINDUNG.z1) / 2, VERBINDUNG.x1 - VERBINDUNG.x0);
+const HAUSPLAN: Plan = { steht: [...MAUERN, ...KARTONWAENDE, ...SUEDSTUECKE, ...DAZWISCHEN], paare: [...DURCHLAESSE, [LOCH.a, LOCH.b], GANG, ...BADLOECHER.map((l) => paar('z', SUEDWAND.z, mitte(l), SUEDWAND.t)), ...ecken(KARTON, PAPPE.dicke + DAVOR)] };
 const UM_DIE_ECKE = 1.2;
 const GARTENPLAN: Plan = {
   steht: [...AUSSENWAENDE, ...HINDERNISSE.filter((h) => h.art === 'zaun' || h.art === 'dickhecke')],

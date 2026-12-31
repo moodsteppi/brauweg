@@ -9,6 +9,7 @@
 import { Matrix4, type Bone } from 'three';
 
 import { DURCHGAENGE, INNEN, KARTONWEGE, LUKENSCHACHT, PAPPE, STARTLOCH, OBERLICHT as OBERLICHT_UNTEN, WAFFE_FUER, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { TUERLOCH } from '@brauweg/schuhkarton-kern/jagd/autostrecke';
 import { KLO } from '@brauweg/schuhkarton-kern/jagd/badmoebel';
 import { GARTENTUEREN } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { LOECHER } from '@brauweg/schuhkarton-kern/jagd/tunnel';
@@ -32,12 +33,14 @@ export const KLAPPE = einzig('klappe'), FENSTER = einzig('fenster'), LUKE = einz
 const HAUSTUER = GARTENTUEREN.find((t) => t.achse === 'z')!;
 /** So hoch steht man vor dem Fenster: auf der Arbeitsplatte. */
 const PLATTE = FENSTER.a.y;
-/** Breite der Öffnungen und beim Fenster die Höhe von Brett und Oberkante. */
-export const KLAPPENBREITE = 1.1, GITTERBREITE = 1.2, ROHRBREITE = 1.24;
+/** Breite der Öffnungen und beim Fenster die Höhe von Brett und Oberkante. Durch die Katzenklappe passt der Flitzer samt Fahrer, darum kommt ihr Maß aus dem Kern. */
+export const KLAPPENBREITE = TUERLOCH.b, GITTERBREITE = 1.2, ROHRBREITE = 1.24;
 export const SCHEIBE = { breite: 2.1, unten: PLATTE + 0.25, oben: PLATTE + 1.65 } as const;
 export const TRUEMMERLOCH = { breite: 1.8, hoch: 1.7 } as const;
 /** Das Oberlicht; seine Unterkante kommt aus dem Kern. */
 export const LUKENMASS = { breite: 2, unten: OBERLICHT_UNTEN, oben: OBERLICHT_UNTEN + 1.7 } as const;
+/** So breit ist jeder der beiden Flügel in der Katzenklappe. */
+const KLAPPENFLUEGEL = KLAPPENBREITE / 2 - 0.05;
 /** Mehr Riegel hat kein Ausgang (JE_ZAHL). */
 const RIEGEL = 4;
 const R = Math.PI / 2, HALB = AUSSENWAND / 2;
@@ -90,13 +93,13 @@ export class Ausgaenge {
   constructor(h: Haus, z: Zufall, private readonly sanft = false) {
     this.wege = DURCHGAENGE.map((d) => {
       // Die Öffnungen der Rohre stehen immer offen, an ihnen bewegt sich nichts (rohrloecher.ts). Der Weg nach oben in der Garage baut sich selbst (fliegerecke.ts), die drei aus dem Wildgarten auch (wildgarten/fluchtorte.ts).
-      if (d.art === 'rohrloch' || d.art === 'bretterloch' || d.art === 'rutsche' || d.art === 'schiffsluke' || d.art === 'flieger' || d.art === 'steigrohr' || d.art === 'eichhorn' || d.art === 'maeher' || d.art === 'papierboot') return { teile: [], frei: [], farben: [], farbe: null, sperre: [], seil: null, spur: null, geflickt: false, balken: null, reihe: null, offen: 0, ziel: 0, steht: Infinity, durch: Infinity, gefallen: 0, zustand: null };
+      if (d.art === 'rohrloch' || d.art === 'bretterloch' || d.art === 'rutsche' || d.art === 'schiffsluke' || d.art === 'flieger' || d.art === 'steigrohr' || d.art === 'farbrohr' || d.art === 'eichhorn' || d.art === 'maeher' || d.art === 'papierboot') return { teile: [], frei: [], farben: [], farbe: null, sperre: [], seil: null, spur: null, geflickt: false, balken: null, reihe: null, offen: 0, ziel: 0, steht: Infinity, durch: Infinity, gefallen: 0, zustand: null };
       if (d === GRABUNG) return { teile: ['zu', 'auf'].map((was) => h.garten.k.gelenk(`erdloch-${was}`)), frei: [], farben: [], farbe: null, sperre: [], seil: null, spur: null, geflickt: false, balken: null, reihe: null, offen: 0, ziel: 0, steht: Infinity, durch: Infinity, gefallen: 0, zustand: null };
       // Jedes Ende gehört dem Zimmer, in dem es liegt, das äußere dem Garten.
       const enden = (d.hinaus ? [d.a, d.b] : [d.a]).map((p) => abteilBei(h, p.x, p.z)), innen = enden[0]!.k;
       const je = (was: string): Bone[] => enden.map(({ k }, i) => k.gelenk(`${was}-${d.nr}-${i}`));
       return {
-        teile: d === LUKE ? je('teil') : d.karton ? [] : [innen.gelenk(`teil-${d.nr}-0`)], frei: je('frei'), farben: d.hinaus ? HAUSFARBEN.map((_, i) => innen.gelenk(`farbe-${d.nr}-${i}`)) : [], farbe: null, sperre: je('sperre'), seil: d === OBERLICHT || d.art === 'seil' ? innen.gelenk(`seil-${d.nr}`) : null, spur: d.hinaus && spurVon(WAFFE_FUER[d.art as AusgangArt]) ? innen.gelenk(`spur-${d.nr}`) : null, geflickt: false, balken: d.hinaus ? innen.gelenk(`balken-${d.nr}`) : null, reihe: null,
+        teile: d === LUKE ? je('teil') : d === KLAPPE ? [0, 1].map((i) => innen.gelenk(`teil-${d.nr}-${i}`)) : d.karton ? [] : [innen.gelenk(`teil-${d.nr}-0`)], frei: je('frei'), farben: d.hinaus ? HAUSFARBEN.map((_, i) => innen.gelenk(`farbe-${d.nr}-${i}`)) : [], farbe: null, sperre: je('sperre'), seil: d === OBERLICHT || d.art === 'seil' ? innen.gelenk(`seil-${d.nr}`) : null, spur: d.hinaus && spurVon(WAFFE_FUER[d.art as AusgangArt]) ? innen.gelenk(`spur-${d.nr}`) : null, geflickt: false, balken: d.hinaus ? innen.gelenk(`balken-${d.nr}`) : null, reihe: null,
         offen: 0, ziel: 0, steht: Infinity, durch: Infinity, gefallen: 0, zustand: null,
       };
     });
@@ -162,23 +165,27 @@ export class Ausgaenge {
     const w = this.wege[KLAPPE.nr]!, { x } = KLAPPE.a, { k, fest } = h.flur, halb = KLAPPENBREITE / 2 + 0.03, breit = (HAUSTUER.bis - HAUSTUER.von) / 2, tuer: Anstrich = { farbe: '#4f8a97', muster: 'tischholz', gross: 0.6, linie: 1.4 };
     k.bei(lage(x, 0, INNEN.z0 + 0.03), () => k.an(fest, () => {
       for (const [a, b] of [[-breit, -halb], [halb, breit]] as const) k.blatt([[a, 0], [b, 0], [b, SCHNITT], [a, SCHNITT]], tuer);
-      k.zug([[-halb, 0], [-halb, SCHNITT], [halb, SCHNITT], [halb, 0]], FARBE.creme, 5, 0.02);
+      // Der Rahmen steht über die untere Hälfte der Tür hinaus: Wer im Flitzer sitzt, muss samt Wimpel hindurch.
+      const weiss: Anstrich = { farbe: FARBE.creme, muster: 'stift', linie: 1.2 };
+      for (const s of [-1, 1]) k.bei(lage(s * (halb + 0.03), 0, 0.03), () => k.brett(0.12, TUERLOCH.hoch + 0.02, 0.1, weiss));
+      k.bei(lage(0, TUERLOCH.hoch + 0.02, 0.03), () => k.brett(2 * halb + 0.18, 0.12, 0.1, weiss));
     }));
-    k.an(w.teile[0]!, () => k.bei(lage(0, -SCHNITT + 0.04, 0), () => {
-      k.quader(KLAPPENBREITE - 0.06, SCHNITT - 0.06, 0.07, { farbe: FARBE.senf, muster: 'stift', linie: 1.3 });
-      for (const s of [1, -1]) k.bei(lage(0, 0.42, s * 0.042, s > 0 ? 0 : Math.PI), () => {
+    // Zwei Flügel, jeder an seiner Seite angeschlagen: Eine Klappe von oben hinge dem im Weg, der im Flitzer hindurchfährt.
+    for (const [i, s] of [-1, 1].entries()) k.an(w.teile[i]!, () => k.bei(lage(-s * KLAPPENFLUEGEL / 2, 0.03, 0), () => {
+      k.quader(KLAPPENFLUEGEL, TUERLOCH.hoch - 0.06, 0.07, { farbe: FARBE.senf, muster: 'stift', linie: 1.3 });
+      for (const v of [1, -1]) k.bei(lage(0, 0.74, v * 0.042, v > 0 ? 0 : Math.PI), () => {
         // Pfote.
-        k.blatt(kreis(0.13, 9), { farbe: FARBE.tinte });
-        for (const v of [-0.75, -0.25, 0.25, 0.75]) k.bei(lage(Math.sin(v) * 0.24, 0.02 + Math.cos(v) * 0.2, 0), () => k.blatt(kreis(0.055, 7), { farbe: FARBE.tinte }));
+        k.blatt(kreis(0.17, 9), { farbe: FARBE.tinte });
+        for (const u of [-0.75, -0.25, 0.25, 0.75]) k.bei(lage(Math.sin(u) * 0.32, 0.03 + Math.cos(u) * 0.27, 0), () => k.blatt(kreis(0.072, 7), { farbe: FARBE.tinte }));
       });
     }));
-    this.verriegle(h.flur, KLAPPE, lage(x, 0.72, INNEN.z0 + 0.24), 2.1);
-    this.beschildere(h.flur, KLAPPE, x, 1.5, INNEN.z0 + 0.3, 0);
+    this.verriegle(h.flur, KLAPPE, lage(x, 0.72, INNEN.z0 + 0.24), KLAPPENBREITE + 0.5);
+    this.beschildere(h.flur, KLAPPE, x, TUERLOCH.hoch + 0.2, INNEN.z0 + 0.3, 0);
     k.an(w.frei[0]!, () => zettel(k, x, KLAPPE.a.z + 0.95, 0, z, 0, FARBE.creme));
-    this.beklebe(k, KLAPPE, lage(x, SCHNITT / 2, INNEN.z0 + 0.09));
-    k.an(w.sperre[0]!, () => k.bei(lage(x, SCHNITT / 2, INNEN.z0 + 0.14), () => kreuz(k, 1.4, 0.8)));
+    this.beklebe(k, KLAPPE, lage(x, TUERLOCH.hoch / 2, INNEN.z0 + 0.09));
+    k.an(w.sperre[0]!, () => k.bei(lage(x, TUERLOCH.hoch / 2, INNEN.z0 + 0.14), () => kreuz(k, 2.1, 1.1)));
     const { k: g } = h.garten;
-    g.an(w.sperre[1]!, () => g.bei(lage(x, SCHNITT / 2, INNEN.z0 - AUSSENWAND - 0.04, Math.PI), () => kreuz(g, 1.4, 0.8)));
+    g.an(w.sperre[1]!, () => g.bei(lage(x, TUERLOCH.hoch / 2, INNEN.z0 - AUSSENWAND - 0.04, Math.PI), () => kreuz(g, 2.1, 1.1)));
   }
 
   /** Die untere Scheibe des großen Küchenfensters, über der Spüle: Hinauf muss man klettern. Der Rahmen bleibt auch für das Alien stehen, sonst sähe es den Ausgang nicht. */
@@ -401,7 +408,8 @@ export class Ausgaenge {
     const o = ganz + (w.offen < 1 ? 0.06 * Math.abs(nach) : 0.13 * nach - 0.3 * pendelt), klappert = Math.abs(nach) * 0.16 + Math.abs(pendelt) * 0.22;
     switch (d.art) {
       case 'brett': setze(0, lage(d.a.x + ganz * 0.35, 0.03 + ganz * 0.05 + klappert * 0.7, d.a.z + ganz * 1.35, ganz * 0.34, ganz * 0.04 + klappert * 0.4, (nach + pendelt) * 0.12)); break;
-      case 'klappe': setze(0, lage(KLAPPE.a.x, SCHNITT - 0.04, INNEN.z0 - HALB, 0, o * 1.15)); break;
+      // Nach draußen, bis sie links und rechts neben dem Weg stehen.
+      case 'klappe': [-1, 1].forEach((s, i) => setze(i, lage(KLAPPE.a.x + s * (KLAPPENBREITE / 2 - 0.04), 0, INNEN.z0 - HALB, -s * o * 1.5))); break;
       case 'fenster': setze(0, lage(INNEN.x1 + HALB, SCHEIBE.unten + 0.02, FENSTER.a.z - SCHEIBE.breite / 2 + 0.07, -R + o * 1.35)); break;
       case 'luke':
         setze(0, lage(LUKE.a.x - 0.86, 0.03, LUKE.a.z, 0, 0, o * 1.9));

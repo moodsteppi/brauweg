@@ -3,43 +3,38 @@
  *
  * Der Reihe nach (KreaturLage): Sie sitzt in ihrem Glaskasten im Terrarium (`drin`). Hat jemand ihn lautlos geöffnet (terrarium.ts), klettert sie leise hinaus (`raus`), stupst die große Klappe auf und läuft dann durch alle Zimmer
  * (`frei`). Dort trippelt und fiept sie, und das Alien hört nichts anderes mehr (nurKreatur in welt.ts; wer Lärm meldet, fragt dort nach). Kommt ihr die Hand nahe, rennt sie weg und ist danach
- * kurz außer Atem. Packt sie eine Hand (alien-hand.ts), zappelt sie darin (`hand`) und schwebt dann in einer Blase heim (`heim`). Fängt sie niemand, hat sie nach KREATUR.frei genug und trottet
- * von selbst zurück (`muede`): Greifen kann man sie dann noch, aber das Alien hört wieder alles.
+ * kurz außer Atem. Packt sie eine Hand (alien-hand.ts), zappelt sie darin (`hand`) und schwebt dann in einer Blase heim (`heim`). Von selbst geht sie nie: Wer sie nicht fängt, hört bis zum
+ * Ende der Runde nur sie.
  *
  * Ihr Weg führt über feste Stellen im Haus (KREATURNETZ). Was lose herumliegt, hält sie nicht auf: Da hüpft sie hinüber. Wohin sie will, ist gelost; auf der Flucht nimmt sie die Stelle, die sie am weitesten
  * von der Hand wegbringt.
  *
- * Schreibt: welt.kreatur, alien.kreatur (wenn die Hand sie loslässt), alien.griffPause, welt.terrarium (die Klappe auf und zu, wieder bereit). Meldet: kreaturLos, kreaturLaut, kreaturMuede, kreaturDaheim.
+ * Kommt ihr ein Mensch nahe, ist sie neugierig: Sie wird langsam, setzt sich und schaut ihn freundlich an (RITT.neugier). Dann kann er aufspringen (reiten.ts), und solange er sitzt, läuft sie, wohin er will.
+ * Wo auch immer er absteigt oder herunterfällt, von dort sucht sie ihren Weg zurück zu den festen Stellen: geradeaus, über alles hinweg, was dazwischen steht, und aus Garage und Bad durch die Tür (`zurueck`).
+ *
+ * Schreibt: welt.kreatur, alien.kreatur (wenn die Hand sie loslässt), alien.griffPause, welt.terrarium (die Klappe auf und zu, wieder bereit). Meldet: kreaturLos, kreaturLaut, kreaturDaheim.
  * kreaturGefangen meldet die Hand. Zahlen: KREATUR, TERRARIUMWERTE.pause. Orte: KREATURNETZ, KREATURPLATZ.
  */
 import { pause } from './alien-hand.js';
-import { KREATURNETZ, KREATURPLATZ, TERRARIUM, freieSicht, klemme } from './arena.js';
+import { KARTON, KREATURNETZ, KREATURPLATZ, TERRARIUM, freieSicht, imKarton, klemme, trifft } from './arena.js';
+import { BADTUER } from './badezimmer.js';
 import { GLASHAUS, KLAPPE } from './biosphaere.js';
+import { GARAGE, GARAGENTOR, INNEN, bereichBei } from './grund.js';
 import { wellenweite } from './horchen.js';
-import type { Kontext, Punkt, Punkt3, RegelteilFabrik, Teilsicht, Welt } from './typen.js';
-import { ALIEN, HORCHEN, KREATUR, TERRARIUMWERTE } from './werte.js';
+import { NACHBARN, weg } from './kreaturwege.js';
+import { fuehre, reitknopf } from './reiten.js';
+import { bodenUnter, rittkoerper, torhub } from './ritt.js';
+import type { Aktion, Kontext, Mensch, Punkt, Punkt3, RegelteilFabrik, Teilsicht, Welt } from './typen.js';
+import { menschAnSitz } from './welt.js';
+import { ALIEN, HORCHEN, KREATUR, RITT, TERRARIUMWERTE } from './werte.js';
 
-const { punkte: PUNKTE, kanten: KANTEN } = KREATURNETZ;
+const { punkte: PUNKTE } = KREATURNETZ;
 const EPS = 1e-6;
 const weit = (a: Punkt, b: Punkt): number => Math.hypot(a.x - b.x, a.z - b.z);
-const NACHBARN: readonly (readonly number[])[] = PUNKTE.map((_, i) => KANTEN.filter((e) => e.includes(i)).map(([a, b]) => (a === i ? b : a)));
 /** Draußen vor der großen Klappe: Hier kommt sie heraus, und von hier flattert sie wieder heim. */
 const VOR_DER_KLAPPE = 0;
-
-/** Der kürzeste Weg von Stelle zu Stelle, ohne die erste. */
-export function weg(von: number, nach: number): number[] {
-  const bis = PUNKTE.map(() => Infinity), ueber = PUNKTE.map(() => -1), offen = new Set(PUNKTE.keys());
-  bis[von] = 0;
-  while (offen.size > 0) {
-    const i = [...offen].reduce((a, b) => (bis[b]! < bis[a]! ? b : a));
-    if (i === nach) break;
-    offen.delete(i);
-    for (const n of NACHBARN[i]!) { const w = bis[i]! + weit(PUNKTE[i]!, PUNKTE[n]!); if (w < bis[n]!) { bis[n] = w; ueber[n] = i; } }
-  }
-  const strecke: number[] = [];
-  for (let i = nach; i !== von && i >= 0; i = ueber[i]!) strecke.unshift(i);
-  return strecke;
-}
+/** In den Schuhkarton klettert sie nie. */
+const UM_DEN_KARTON = { x0: KARTON.x0 - 0.7, x1: KARTON.x1 + 0.7, z0: KARTON.z0 - 0.7, z1: KARTON.z1 + 0.7 };
 
 const zwischen = (a: Punkt3, b: Punkt3, t: number): Punkt3 => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: a.z + (b.z - a.z) * t });
 const TOR = (KLAPPE.z0 + KLAPPE.z1) / 2;
@@ -68,8 +63,8 @@ export function heimflug(von: Punkt3, t: number): Punkt3 {
   const misch = (w: 'x' | 'y' | 'z'): number => a * VORN[w] + b * BOGEN[0][w] + c * BOGEN[1][w] + d * KREATURPLATZ[w];
   return { x: misch('x'), y: misch('y'), z: misch('z') };
 }
-/** Solange sie draußen herumläuft, lässt sie sich packen, auch wenn sie schon müde ist. */
-export const kreaturGreifbar = ({ kreatur: { lage } }: Pick<Welt, 'kreatur'>): boolean => lage === 'frei' || lage === 'muede';
+/** Solange sie draußen herumläuft, lässt sie sich packen. */
+export const kreaturGreifbar = ({ kreatur: { lage } }: Pick<Welt, 'kreatur'>): boolean => lage === 'frei';
 
 export const kreatur: RegelteilFabrik = () => {
   /** Von welcher Stelle des Netzes sie kommt, zu welcher sie gerade läuft und welche danach kommen. */
@@ -77,6 +72,10 @@ export const kreatur: RegelteilFabrik = () => {
   /** Die Zimmer, die sie sich noch ansehen will. */
   let zimmer: number[] = [];
   let rennBis = 0, schnauftBis = 0, sitztBis = 0, lautUm = 0;
+  /** Über diese Stellen findet sie zu ihren Wegen zurück, nachdem ein Reiter sie woandershin gebracht hat. */
+  let zurueck: Punkt[] = [], hatteReiter = false;
+  /** So lange lässt sie sich von einem Menschen aufhalten, und danach so lange nicht wieder. */
+  let bleibtBis = 0, sattBis = 0;
   /** Welche Schallwelle zuletzt über sie hinweglief, je Alien. */
   const gehoert = new Map<number, number>();
 
@@ -130,9 +129,40 @@ export const kreatur: RegelteilFabrik = () => {
     }
     return false;
   }
+  /** Von wo sie gerade ist: durch die Tür, wenn sie in Garage oder Bad steckt, und dann zur nächsten festen Stelle im selben Zimmer. */
+  function findeZurueck(k: Kontext): void {
+    const c = k.welt.kreatur, wo = bereichBei(c), x = wo === 'garage' ? (GARAGENTOR.von + GARAGENTOR.bis) / 2 : (BADTUER.von + BADTUER.bis) / 2;
+    zurueck = wo === 'garage' || wo === 'bad' ? [{ x, z: GARAGE.z0 + 1.5 }, { x, z: INNEN.z1 - 1.2 }] : [];
+    const ab = zurueck.at(-1) ?? c, sichtbar = PUNKTE.map((p, nr) => ({ nr, w: weit(p, ab) })).filter(({ nr }) => freieSicht(ab, PUNKTE[nr]!) && !trifft(ab, PUNKTE[nr]!, UM_DEN_KARTON)).sort((a, b) => a.w - b.w)[0];
+    von = nach = sichtbar?.nr ?? VOR_DER_KLAPPE;
+    zurueck.push(PUNKTE[von]!);
+    strecke = [];
+  }
+  /** Ein Stück geradeaus auf dem Rückweg. Was im Weg steht, klettert sie hinauf und auf der anderen Seite wieder hinunter. */
+  function laufeZurueck(k: Kontext, strecken: number): void {
+    const { welt, welt: { kreatur: c } } = k, nah = rittkoerper(k.fest, welt.dinge, c);
+    for (let rest = strecken; rest > EPS && zurueck.length > 0;) {
+      const ziel = zurueck[0]!, d = weit(c, ziel), stueck = Math.min(rest, 0.1, d);
+      if (d < 0.02 && c.y <= bodenUnter(c.x, c.y, c.z, nah) + 0.02) { Object.assign(c, ziel); zurueck.shift(); continue; }
+      const p = d < EPS ? { x: c.x, z: c.z } : { x: c.x + ((ziel.x - c.x) / d) * stueck, z: c.z + ((ziel.z - c.z) / d) * stueck };
+      if (d > 0.05) c.winkel = Math.atan2(ziel.x - c.x, ziel.z - c.z);
+      rest -= Math.max(stueck, 0.02);
+      const hub = torhub(c, p), dort = bodenUnter(p.x, 90, p.z, nah);
+      // Unter einer Tischplatte läuft sie hindurch, vor allem anderen geht es erst hinauf.
+      const oben = dort > c.y + hub + RITT.stufe && nah.some((f) => f.y > c.y + hub + RITT.stufe && f.y - f.dicke < c.y + hub + 1 && Math.abs(p.x - f.x) <= f.b / 2 && Math.abs(p.z - f.z) <= f.t / 2);
+      if (oben) { c.y += 0.1; continue; }
+      const boden = bodenUnter(p.x, c.y + hub + RITT.stufe, p.z, nah);
+      Object.assign(c, { x: p.x, z: p.z, y: Math.max(boden, c.y + hub - 0.1) });
+    }
+  }
+  /** Wer nahe genug steht, dass sie stehen bleibt. Vor der Hand hat sie dafür keine Zeit. */
+  function besuch({ menschen, kreatur: c }: Welt): Mensch | null {
+    return menschen.filter((f) => f.ort === 'haus' && !f.verdeckt && f.liegt <= 0 && !f.gang && !f.fahrt && !f.luftweg && f.zustand !== 'zappelt' && !imKarton(f) && Math.abs(f.y - c.y) <= RITT.hoch && weit(f, c) <= RITT.neugier.weit && freieSicht(f, c))
+      .sort((a, b) => weit(a, c) - weit(b, c))[0] ?? null;
+  }
   function heim(k: Kontext): void {
     const { welt, welt: { kreatur: c } } = k, ort = { x: c.x, y: c.y, z: c.z };
-    Object.assign(c, { lage: 'heim', seit: welt.zeit, von: ort, tempo: 0, flitzt: false, dauer: klemme(weit(ort, VORN) / KREATUR.fliegt + 1.5, KREATUR.flug.von, KREATUR.flug.bis) });
+    Object.assign(c, { lage: 'heim', reiter: null, seit: welt.zeit, von: ort, tempo: 0, flitzt: false, dauer: klemme(weit(ort, VORN) / KREATUR.fliegt + 1.5, KREATUR.flug.von, KREATUR.flug.bis) });
   }
 
   return {
@@ -150,36 +180,42 @@ export const kreatur: RegelteilFabrik = () => {
           if (t < 1) return;
           Object.assign(c, { lage: 'frei', seit: welt.zeit, y: 0 });
           von = nach = VOR_DER_KLAPPE;
-          strecke = []; zimmer = [];
-          rennBis = schnauftBis = sitztBis = 0;
+          strecke = []; zimmer = []; zurueck = []; hatteReiter = false;
+          rennBis = schnauftBis = sitztBis = bleibtBis = sattBis = 0;
           k.melde({ art: 'kreaturLos', x: c.x, y: c.y, z: c.z });
           laut(k, false);
           return;
         }
         case 'frei': {
-          const h = hand(welt), rennt = welt.zeit < rennBis, schnauft = !rennt && welt.zeit < schnauftBis;
-          if (um >= KREATUR.frei - EPS) {
-            Object.assign(c, { lage: 'muede', seit: welt.zeit, flitzt: false });
-            strecke = weg(nach, VOR_DER_KLAPPE);
-            k.melde({ art: 'kreaturMuede', x: c.x, y: c.y, z: c.z });
-            return;
+          // Eine Welle, die über sie hinwegläuft, findet sie wie jeden, der laut ist.
+          for (const a of welt.aliens) if (a.horcht && gehoert.get(a.nr) !== a.horcht.seit && wellenweite(a.horcht, welt.zeit) >= weit(a.horcht, c) && wellenweite(a.horcht, welt.zeit) < HORCHEN.weite) { gehoert.set(a.nr, a.horcht.seit); lautUm = 0; }
+          if (c.reiter !== null) {
+            const wie = fuehre(k);
+            if (wie === 'draussen') { heim(k); c.flattert = true; return; }
+            if (welt.zeit >= lautUm) laut(k, false);
+            if (wie === 'reitet') { zurueck = []; hatteReiter = true; return; }
           }
+          // Ob er abstieg, herunterfiel oder gepackt wurde: Von hier aus läuft sie allein weiter, und wieder aufhalten lässt sie sich erst nach einer Weile.
+          if (hatteReiter) { hatteReiter = false; sattBis = welt.zeit + RITT.neugier.satt; bleibtBis = 0; findeZurueck(k); }
+          const h = hand(welt), rennt = welt.zeit < rennBis, schnauft = !rennt && welt.zeit < schnauftBis;
           if (h && !rennt && !schnauft) erschrickt(k, h);
           c.flitzt = welt.zeit < rennBis;
           c.tempo = c.flitzt ? KREATUR.rennt : schnauft ? KREATUR.keucht : welt.zeit < sitztBis ? 0 : KREATUR.trippelt;
-          // Eine Welle, die über sie hinwegläuft, findet sie wie jeden, der laut ist.
-          for (const a of welt.aliens) if (a.horcht && gehoert.get(a.nr) !== a.horcht.seit && wellenweite(a.horcht, welt.zeit) >= weit(a.horcht, c) && wellenweite(a.horcht, welt.zeit) < HORCHEN.weite) { gehoert.set(a.nr, a.horcht.seit); lautUm = 0; }
           if (welt.zeit >= lautUm) laut(k, false);
+          const gast = h || c.flitzt || zurueck.length > 0 || welt.zeit < sattBis ? null : besuch(welt);
+          if (gast) {
+            if (bleibtBis === 0) bleibtBis = welt.zeit + RITT.neugier.dauer;
+            if (welt.zeit < bleibtBis) {
+              if (weit(gast, c) > RITT.neugier.setztSich) c.tempo = RITT.neugier.schleicht; else { c.tempo = 0; c.winkel = Math.atan2(gast.x - c.x, gast.z - c.z); }
+            } else { bleibtBis = 0; sattBis = welt.zeit + RITT.neugier.satt; }
+          } else bleibtBis = 0;
           if (c.tempo === 0) return;
+          if (zurueck.length > 0) { laufeZurueck(k, c.tempo * dt); return; }
           const vorher = nach;
           if (laufe(k, c.tempo * dt, c.flitzt ? h ?? welt.aliens[0]!.hand : null)) neuesZiel(k);
           if (nach !== vorher && !c.flitzt && !schnauft && k.zufall() < 1 / KREATUR.sitzt.nach) sitztBis = welt.zeit + KREATUR.sitzt.von + k.zufall() * (KREATUR.sitzt.bis - KREATUR.sitzt.von);
           return;
         }
-        case 'muede':
-          c.tempo = KREATUR.trottet;
-          if (laufe(k, c.tempo * dt, null)) heim(k);
-          return;
         case 'hand': {
           const a = welt.aliens.find((x) => x.kreatur !== null);
           // Geht das Alien reparieren, lässt es sie eben früher fliegen.
@@ -196,14 +232,17 @@ export const kreatur: RegelteilFabrik = () => {
           if (weit(p, c) > EPS) c.winkel = Math.atan2(p.x - c.x, p.z - c.z);
           Object.assign(c, p);
           if (t < 1) return;
-          Object.assign(c, { ...KREATURPLATZ, lage: 'drin', seit: welt.zeit, winkel: 0, tempo: 0 });
+          Object.assign(c, { ...KREATURPLATZ, lage: 'drin', seit: welt.zeit, winkel: 0, tempo: 0, flattert: false });
           // Wer noch in der Klappe steht, rutscht nach der näheren Seite; hinaus geht es auch ohne sie.
           Object.assign(terrarium, { auf: 0, fortschritt: 0, offen: false, wieder: welt.zeit + TERRARIUMWERTE.pause });
           k.melde({ art: 'kreaturDaheim' });
         }
       }
     },
-    handeln: () => false,
+    handeln(k: Kontext, sitz: number, aktion: Aktion): boolean {
+      const f = menschAnSitz(k.welt, sitz);
+      return aktion.art === 'tun' && f !== undefined && reitknopf(k, f);
+    },
     sicht(_k: Kontext): Teilsicht | null { return null; },
   };
 };

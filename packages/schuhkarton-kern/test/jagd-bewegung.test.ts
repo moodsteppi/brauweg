@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ankunft, DINGE, DURCHGAENGE, FEST, FLIEGERWEG, INNEN, LOCHHOEHE, MAUER, MAUERN, MAUSELOECHER, MOEBEL, OBERLICHT, STARTPLAETZE, STEIGWEG, TIEFE, TUEREN, PAPPE, dingBeine, dingFlaeche, festmacher, gangDauer, imKarton, liegtUeber, platzFuerDing, raumBei, unterkante } from '../src/jagd/arena.js';
+import { ankunft, DINGE, DURCHGAENGE, FEST, FLIEGERWEG, INNEN, LOCHHOEHE, MAUER, MAUERN, MAUSELOECHER, MOEBEL, OBERLICHT, STARTPLAETZE, FARBWEG, STEIGWEG, TIEFE, TUEREN, PAPPE, dingBeine, dingFlaeche, festmacher, gangDauer, imKarton, liegtUeber, platzFuerDing, raumBei, unterkante } from '../src/jagd/arena.js';
 import { BADLOECHER, BADTUER } from '../src/jagd/badezimmer.js';
+import { GARAGE, inGarage, VERBINDUNG } from '../src/jagd/grund.js';
 import { Eingabepuffer, beginneGang, lauffigurVon, menschSchritt, neueLauffigur } from '../src/jagd/bewegung.js';
 import { ROHREBENE, imRohr } from '../src/jagd/rohre.js';
 import type { Eingabe, Lauffigur } from '../src/jagd/typen.js';
@@ -111,24 +112,25 @@ test('jedes Möbel in Menschengröße, jedes Ding auf Beinen und alles Griffige 
 // ---------------------------------------------------------------- Durch Klappe, Gitter und Boden
 
 test('jeder Durchgang führt in seiner Zeit ans andere Ende, und unterwegs ändert keine Eingabe etwas', () => {
-  // Durch den Käfig mit der Hakenkanone geht niemand hindurch, und im Steigrohr dreht um, wer springt (jagd-steigrohr.test.ts).
+  // Durch den Käfig mit der Hakenkanone geht niemand hindurch, und in den beiden Rohren nach oben dreht um, wer springt (jagd-steigrohr.test.ts, jagd-eimer.test.ts).
   for (const d of DURCHGAENGE.filter((e) => e !== FLIEGERWEG)) for (const rueck of d.hinaus || d.karton || d.art === 'rutsche' ? [false] : [false, true]) {
     const aus = ankunft(d, rueck), f = neueLauffigur(rueck ? d.b : ankunft(d, true)), vonKante = ['leiter', 'seil', 'wandloch', 'fenster', 'oberlicht'].includes(d.art);
     beginneGang(f, d.nr, rueck);
-    const n = Math.ceil(gangDauer(d, rueck) / DT - 1e-6), s = spiele(f, n, (i) => E(Math.sin(i), Math.cos(i), d !== STEIGWEG && i % 3 === 0)), davor = s.verlauf.at(-2)!;
+    const n = Math.ceil(gangDauer(d, rueck) / DT - 1e-6), s = spiele(f, n, (i) => E(Math.sin(i), Math.cos(i), d !== STEIGWEG && d !== FARBWEG && i % 3 === 0)), davor = s.verlauf.at(-2)!;
     assert.ok(davor.gang && s.f.gang === null, d.art);
     assert.deepEqual(s.vorfaelle.map((v) => v.art), vonKante ? ['sprung', 'landung', 'durch'] : ['durch']);
     assert.deepEqual(s.vorfaelle.at(-1), { art: 'durch', nr: d.nr });
     const taten = new Set(s.verlauf.slice(1).map((g) => g.zustand));
     assert.ok(d.art !== 'gitter' || taten.has('quetscht'));
-    assert.equal(taten.has('klettert'), ['oberlicht', 'leiter', 'seil'].includes(d.art) || (d === STEIGWEG && !rueck), d.art);
+    assert.equal(taten.has('klettert'), ['oberlicht', 'leiter', 'seil'].includes(d.art) || ((d === STEIGWEG || d === FARBWEG) && !rueck), d.art);
     assert.ok(Math.hypot(s.f.x - aus.x, s.f.y - aus.y, s.f.z - aus.z) < 1e-9 && s.f.amBoden);
-    assert.ok(gipfel(s.verlauf) < (d === STEIGWEG ? d.b.y + 0.01 : d.art === 'oberlicht' ? OBERLICHT + 0.5 : d.a.y + (d.art === 'seil' || d.art === 'leiter' ? PAPPE.hoehe + 0.8 : 3)) && Math.min(...s.verlauf.map((v) => v.y)) >= (d.art === 'rohrloch' ? ROHREBENE : -TIEFE));
+    assert.ok(gipfel(s.verlauf) < (d === STEIGWEG || d === FARBWEG ? d.b.y + 0.01 : d.art === 'oberlicht' ? OBERLICHT + 0.5 : d.a.y + (d.art === 'seil' || d.art === 'leiter' ? PAPPE.hoehe + 0.8 : 3)) && Math.min(...s.verlauf.map((v) => v.y)) >= (d.art === 'rohrloch' || d === FARBWEG ? ROHREBENE : -TIEFE));
   }
 });
 
 // ---------------------------------------------------------------- Wohin man NICHT kommt
 
+const GANGMITTE = (VERBINDUNG.x0 + VERBINDUNG.x1) / 2;
 /** Zufällige, aber zielstrebige Eingaben: eine Richtung länger halten, oft springen, auch gegen Wände. */
 function zufallsweg(startwert: number, start: Lauffigur, n: number, jedes: (f: Lauffigur) => void): void {
   const zufall = zufallAus(startwert);
@@ -144,6 +146,8 @@ function zufallsweg(startwert: number, start: Lauffigur, n: number, jedes: (f: L
     if (f.gang) f = neueLauffigur(ankunft(DURCHGAENGE[f.gang.nr]!, true));
     // Nach Tropfstadt läuft man einfach hinein; dort gilt anderes (jagd-stadt.test.ts).
     if (imStadt(f.y)) f = neueLauffigur(stadtDavor);
+    // Durch das Bad kommt er bis in die Garage; auch für die gibt es eine eigene Prüfung (jagd-garage.test.ts). Hier kehrt er im Gang wieder um.
+    if (inGarage(f) && f.x > GARAGE.x0 + 2) f = neueLauffigur({ x: GANGMITTE - 0.1, y: 0, z: (VERBINDUNG.z0 + VERBINDUNG.z1) / 2 });
     assert.equal(fehlerhaft(f, [], HAUS), null, `Startwert ${startwert}, Takt ${i}`);
     jedes(f);
   }
@@ -159,13 +163,14 @@ test('kreuz und quer durchs Haus: 60.000 Eingaben, nie in einer Wand, nie auf ei
   assert.ok(hoehen.has(0) && hoehen.has(1.4) && hoehen.has(1.2), 'der Zufall kam nicht herum');
 });
 
-test('über die Pappe des Schuhkartons springt und klettert niemand, von Zimmer zu Zimmer geht es nur durch Türen, Mauselöcher und Rohre: Hinüber kommt niemand', () => {
+test('über die Pappe des Schuhkartons springt und klettert niemand, von Zimmer zu Zimmer geht es nur durch Türen, Mauselöcher, Rohre und den Gang am Bad: Hinüber kommt niemand', () => {
   // Zufällig gegen die Wände, von beiden Seiten. Wer die Seite wechselt, tut es in einer Öffnung.
   const in_ = (o: { achse: 'x' | 'z'; bei: number; von: number; bis: number }, f: Lauffigur): boolean => {
     const [quer, laengs] = o.achse === 'x' ? [f.x, f.z] : [f.z, f.x];
     return Math.abs(quer - o.bei) < 0.4 && laengs > o.von && laengs < o.bis;
   };
-  const durchs: Parameters<typeof in_>[0][] = [...[...TUEREN, ...MAUSELOECHER].map((t) => ({ ...t, bei: MAUER[t.achse] })), ...BADLOECHER.map((l) => ({ ...l, achse: 'z' as const, bei: BADTUER.bei }))];
+  const durchs: Parameters<typeof in_>[0][] = [...[...TUEREN, ...MAUSELOECHER].map((t) => ({ ...t, bei: MAUER[t.achse] })), ...BADLOECHER.map((l) => ({ ...l, achse: 'z' as const, bei: BADTUER.bei })),
+    { achse: 'x', bei: GANGMITTE, von: VERBINDUNG.z0, bis: VERBINDUNG.z1 }];
   let gewechselt = 0;
   for (const [nr, start] of [STARTPLAETZE[0]!, STARTPLAETZE[1]!, { x: 13, y: 0, z: 29 }, { x: 3.8, y: 0, z: 40 }, { x: 32, y: 0, z: 33 }, { x: 58, y: 0, z: 21 }].entries()) {
     let vorher: Lauffigur | null = null;

@@ -12,6 +12,7 @@
  */
 import type { KnackaufgabeMehr, KnackZugMehr } from './knack/aufgaben.js';
 import type { PostStand } from './briefschlitz.js';
+import type { Rittwas } from './ritt.js';
 import type { GiessAufgabe, PflanzeStand } from './fensterplatz.js';
 
 // ---------------------------------------------------------------- Orte
@@ -67,6 +68,10 @@ export interface Hausstand {
   pflanze?: Pick<PflanzeStand, 'stufe'>;
   /** Die große Klappe vom Terrarium steht offen. */
   terrarium?: { offen: boolean };
+  /** Oben auf dem Brett oder unten auf dem Boden steht er im Weg (eimerplatz.ts). */
+  eimer?: Pick<EimerStand, 'lage'>;
+  /** Durch die offene Katzenklappe passt auch der Flitzer (autostrecke.ts). */
+  durchgaenge?: readonly { zustand: DurchgangZustand | 'unbekannt' }[];
 }
 /** `steht`: geparkt. `faehrt`: Jemand sitzt darin und lenkt. `hand`: Ein Alien hat es, mit oder ohne Fahrer. `rollt`: Niemand lenkt; es fliegt, rutscht oder rollt aus. */
 export type FlitzerLage = 'steht' | 'faehrt' | 'hand' | 'rollt';
@@ -90,12 +95,12 @@ export interface StreichStand { nr: number; stufe: StreichStufe; seit: number; m
  */
 export interface TerrariumStand extends Riegelstand { male: number; wieder: number; offen: boolean }
 /**
- * `drin`: im Terrarium. `raus`: Der Deckel ist eben auf, sie klettert leise hinaus. `frei`: Sie läuft durchs Haus, und das Alien hört nur noch sie. `muede`: Es fing sie niemand,
- * jetzt trottet sie heim. `hand`: Ein Alien hat sie. `heim`: Sie flattert zurück ins Terrarium, und der Deckel fällt zu.
+ * `drin`: im Terrarium. `raus`: Der Deckel ist eben auf, sie klettert leise hinaus. `frei`: Sie läuft durchs Haus, und das Alien hört nur noch sie, bis es sie fängt.
+ * `hand`: Ein Alien hat sie. `heim`: Sie flattert zurück ins Terrarium, und der Deckel fällt zu.
  */
-export type KreaturLage = 'drin' | 'raus' | 'frei' | 'muede' | 'hand' | 'heim';
+export type KreaturLage = 'drin' | 'raus' | 'frei' | 'hand' | 'heim';
 /** Halb Spinne, halb Fledermaus (kreatur.ts). `seit`: Beginn der Lage. `von`: Von hier flattert sie los (`raus`, `heim`). `dauer`: So lange ist sie dabei unterwegs. */
-export interface Kreatur extends Punkt3 { lage: KreaturLage; seit: number; winkel: number; tempo: number; von: Punkt3; dauer: number; /** Eine Hand ist ihr zu nah: Sie rennt. */ flitzt: boolean }
+export interface Kreatur extends Punkt3 { lage: KreaturLage; seit: number; winkel: number; tempo: number; von: Punkt3; dauer: number; /** Eine Hand ist ihr zu nah: Sie rennt. */ flitzt: boolean; /** Wer auf ihr sitzt (reiten.ts). Sie ist dabei immer `frei`. */ reiter: MenschId | null; /** `heim`: Sie hat jemanden hinausgebracht und fliegt aus eigener Kraft, nicht in der Blase. */ flattert: boolean }
 /** Hier schlug die Faust ein. Bleibt bis zum Ende der Runde; `y` ist die Höhe der Fläche. */
 export interface Krater extends Punkt3 { um: number }
 
@@ -109,6 +114,8 @@ export interface Spur extends Punkt {
   um: number;
   /** Nur Wasser: blass, und schnell wieder trocken. */
   nass?: true;
+  /** Farbe aus dem Eimer in der Garage, ab 1 (EIMERFARBEN in eimerplatz.ts). */
+  bunt?: number;
 }
 
 // ---------------------------------------------------------------- Durchgänge
@@ -135,8 +142,10 @@ export type GaragenwegArt = 'bretterloch' | 'rutsche' | 'schiffsluke';
  * dahinter fängt der Weg erst an. `steigrohr`: in der anderen Ecke der Garage hinauf unter die Decke und wieder herunter.
  */
 export type LuftwegArt = 'flieger' | 'steigrohr';
+/** Aus dem Rohr in der Wand der Garage hinauf auf das Brett mit dem Farbeimer und wieder hinein (eimerplatz.ts). */
+export type EimerwegArt = 'farbrohr';
 /** `kippfenster`: vom Bad in den Wildgarten und zurück, immer offen. */
-export type DurchgangArt = 'brett' | 'rohrloch' | 'kippfenster' | LuftwegArt | GaragenwegArt | KartonwegArt | LeiterArt | AusgangArt;
+export type DurchgangArt = 'brett' | 'rohrloch' | 'kippfenster' | LuftwegArt | EimerwegArt | GaragenwegArt | KartonwegArt | LeiterArt | AusgangArt;
 /** Zu jedem Ausgang gehört eines (WERKZEUG_FUER in arena.ts). */
 export type WerkzeugArt = 'schraubenzieher' | 'brechstange' | 'bolzenschneider' | 'saege' | 'spitzhacke' | 'greifhaken' | 'poempel' | 'schaufel' | 'klobuerste' | 'nuss' | 'laserzelle' | 'kurbel';
 export interface Durchgang {
@@ -365,6 +374,8 @@ export type MenschZustand =
   | 'geworfen'
   // Sitzt im Flitzer und lenkt ihn.
   | 'faehrt'
+  // Sitzt auf der Kreatur (ritt.ts).
+  | 'reitet'
   // An der Hakenkanone, am Seil unter der Decke, im Papierflugzeug (luftweg.ts).
   | 'zielt' | 'hangelt' | 'fliegt'
   // Schreiben Regelteile. Die Bewegung rührt die Figur nicht an, bis der Zustand ein anderer ist. `sabotiert`: am Abzug, am Dominostein, am Schlüssel des Autos.
@@ -410,8 +421,18 @@ export interface Gang {
  * Der Teil eines Menschen, den menschSchritt() liest und schreibt. Er geht ungerundet an das eigene Gerät (Sicht.ich.figur),
  * damit dessen Vorhersage auf dasselbe Ergebnis kommt. Alle Zeiten sind Restsekunden.
  */
+/**
+ * Reitet auf der Kreatur (ritt.ts). `steigt`: springt gerade auf. `boden`: rennt oder steht. `springt`: über etwas hinweg. `wand`: klettert; `nx`, `nz` zeigen von der Wand weg (Länge 1). `kante`: hinauf auf einen
+ * Schrank oder von oben an seine Wand. `segelt`: mit offenen Flügeln. `hinaus`: Sie springt eben durch den Ausgang `ausgang` (RITTAUSGAENGE), im nächsten Takt sind sie draußen. `rest` von `dauer`, `von` und
+ * `nach` gelten bei `steigt` und `kante`.
+ */
+export interface Ritt { lage: 'steigt' | 'boden' | 'springt' | 'wand' | 'kante' | 'segelt' | 'hinaus'; rest: number; dauer: number; nx: number; nz: number; tempo: number; ausgang: number | null; von: Punkt3 | null; nach: Punkt3 | null }
+
 /** Mit einem Satz über den Rand eines Verstecks (schluepfen.ts). `tempo`: So schnell kam sie an. */
 export interface Schlupf { ding: number; raus: boolean; von: Punkt; nach: Punkt; tempo: number; rest: number; dauer: number }
+/** Unterwegs im Flitzer. `tempo`: so schnell dreht der Motor ihn gerade, in m/s. `schlingert`: noch so viele Sekunden, weil er draußen eben anstieß; das Vorzeichen sagt, wohin er zuerst schwenkt. `wartet`: so viele Sekunden steht
+ * er schon vor der Schranke der Autostrecke. Beides fehlt, solange es nichts zu sagen gibt. */
+export interface Fahrt { tempo: number; schlingert?: number; wartet?: number }
 
 export interface Lauffigur extends Punkt3 {
   /** Schwung, der in der Luft bleibt: ein Rest vom Anlauf. */
@@ -435,8 +456,10 @@ export interface Lauffigur extends Punkt3 {
   schlupf: Schlupf | null;
   /** In diesem Ding steckt sie; null = in keinem. */
   drin: number | null;
-  /** Sitzt im Flitzer, auch wenn ihn gerade eine Hand hält oder er durch die Luft fliegt. `tempo`: so schnell dreht der Motor ihn gerade, in m/s. */
-  fahrt: { tempo: number } | null;
+  /** Sitzt im Flitzer, auch wenn ihn gerade eine Hand hält oder er durch die Luft fliegt. */
+  fahrt: Fahrt | null;
+  /** Sitzt auf der Kreatur. Der Ort ist dann der von ihr. */
+  ritt: Ritt | null;
   /** Vorlauf: Der Sprung ist gewünscht. Nachsicht: Der Boden ist gerade erst weg. */
   sprungWunsch: number;
   nachsicht: number;
@@ -458,6 +481,10 @@ export interface Lauffigur extends Punkt3 {
   wurf: boolean;
   /** Hier hängt er an der Wand, kippt herunter und liegt danach davor, bis er wieder steht (wandkleben.ts). */
   klebt: Wandhalt | null;
+  /** So lange klebt noch frische Farbe an den Sohlen: Damit rutscht man (eimer.ts). */
+  glatt: number;
+  /** So lange läuft sie im Rohr schon dort gegen das Blech, wo es zum Farbeimer hinaufgeht. */
+  drang: number;
 }
 
 /** `hopst`: aus der Ruhe Schwung geholt. `landet`: mit den Füßen im Blatt. */
@@ -519,6 +546,12 @@ export interface Fliegerstand {
   bretter: { knarrt: number | null; kippt: number | null }[];
 }
 
+/**
+ * Der große Farbeimer in der Garage (eimer.ts). `steht`: oben auf dem Brett, bereit. `kippt`: Jemand hat ihn angestoßen, er kippt oder fällt. `liegt`: unten, in seiner Farbe. `winde`: Die Seilwinde
+ * zieht den nächsten hinauf. `seit`: wann der letzte angestoßen wurde; daraus rechnen alle, wo er gerade ist. `mal`: der wievielte, davon hängt seine Farbe ab.
+ */
+export interface EimerStand { lage: 'steht' | 'kippt' | 'liegt' | 'winde'; seit: number | null; mal: number }
+
 /** Die Badewanne: Wie weit ist sie übergelaufen (0 bis 1), und läuft der Hahn noch? Daraus folgen Wasserstand und Pfütze (wanne.ts). */
 export interface Wannenstand { ueber: number; auf: boolean }
 /** Was die Bewegung vom Bad wissen muss: wie hoch das Wasser steht, und wo gerade welches Boot treibt. */
@@ -548,6 +581,11 @@ export interface Mensch extends Lauffigur {
   sohle: number;
   /** Nasse Füße, aus der Pfütze oder der Wanne: So viele Tritte sind noch zu sehen. */
   nass: number;
+  /** Farbe aus dem Eimer an den Sohlen: so viele Tritte noch, und welche. */
+  farbtritte: number;
+  farbe: number;
+  /** Der Eimer traf ihn: Bis dahin ist er selbst bunt (in `farbe`). */
+  buntBis: number;
   /** So lange klingt nach, was er angestellt hat (Streich, Krachmacher): Eine Schallwelle findet ihn dann, auch wenn er steht. */
   lautBis: number;
   /** Seit er durch einen Ausgang die Hauswand hinter sich ließ; null = er ist drinnen. Setzt runde.ts, und eine kurze Weile danach weiß das Alien, wo er ist (GARTENWERTE.meldung). */
@@ -607,6 +645,8 @@ export interface Alien {
   /** Eine Schallwelle läuft über den Boden, seit `seit` von hier aus; kurz nach dem Klopfen liegt das noch in der Zukunft. */
   horcht: Welle | null;
   fehlgriffBis: number;
+  /** Der Farbeimer traf seine Hand: So lange klebt ihm noch Farbe am Rand der Augen. */
+  bekleckst: { seit: number; farbe: number } | null;
   wehtBis: number;
   /** Der letzte Wurf und seine Richtung (Länge 1). */
   wurf: (Punkt & { seit: number }) | null;
@@ -825,6 +865,7 @@ export interface Welt {
   streiche: StreichStand[];
   dach: Dachstand;
   wanne: Wannenstand;
+  eimer: EimerStand;
   pflanze: PflanzeStand;
   post: PostStand;
   flieger: Fliegerstand;
@@ -946,9 +987,9 @@ export type EreignisInhalt =
   /** Nur für das Alien und ohne Ort: Irgendwo ging am Schloss etwas schief. Ein guter Augenblick zum Horchen. */
   | { art: 'scheppern' }
   /** Jemand hat eben die Hauswand hinter sich gelassen. Das hört jeder, je Ausbruch einmal. */
-  | ({ art: 'ausbruch'; mensch: MenschId; durchgang: number } & Punkt3)
-  /** Durch dieses Gartentor, und damit frei. -1 (DARUEBER): im Papierflugzeug über den Zaun oder auf einem der drei Wege aus dem Wildgarten; welcher es war, sagt der `ausbruch` davor. */
-  | { art: 'entkommen'; mensch: MenschId; tor: number }
+  | ({ art: 'ausbruch'; mensch: MenschId; durchgang: number; mitMomo?: true } & Punkt3)
+  /** Durch dieses Gartentor, und damit frei. -1 (DARUEBER): im Papierflugzeug über den Zaun oder auf einem der drei Wege aus dem Wildgarten; welcher es war, sagt der `ausbruch` davor. Kleiner: auf der Kreatur aus dieser Öffnung (rittausgangVon in ritt.ts). */
+  | { art: 'entkommen'; mensch: MenschId; tor: number; /** Auf dem Rücken der Kreatur. */ mitMomo?: true }
   /** Die Hakenkanone hat geschossen; der Ort ist der Einschlag an der Decke. Trifft sie, hängt dort ab jetzt das Seil. `gummi`: am Rolltor, auf den Kaugummi. */
   | ({ art: 'haken'; mensch: MenschId; trifft: boolean; gummi?: true } & Punkt3)
   /** Der Haken hat den Kaugummi im Loch getroffen, und er platzt: Der Weg durch die Luft ist wieder frei. */
@@ -984,6 +1025,8 @@ export type EreignisInhalt =
   | ({ art: 'flitzerWurf'; mensch: MenschId | null } & Punkt3)
   /** Ohne jemanden am Steuer kommt er auf oder prallt irgendwo dagegen. `mensch`: Den wirft es dabei heraus. */
   | ({ art: 'flitzerKracht'; mensch: MenschId | null; wucht: number } & Punkt3)
+  /** Draußen brauchte es keiner mehr, oder jemand ist damit entkommen: Jetzt steht es wieder an seinem Platz im Haus. */
+  | ({ art: 'flitzerHeim' } & Punkt3)
   /** Am Terrarium ging etwas daneben: Es quietscht, schabt oder klingelt, und die Aufgabe fängt von vorn an. `was`: welche. Die Richtung hört jedes Alien (`laerm`). */
   | ({ art: 'terrariumLaerm'; mensch: MenschId; was: TerrariumArt } & Punkt3)
   /** Nur für die Menschen: Der Deckel ist auf, und das Alien weiß von nichts. */
@@ -993,8 +1036,8 @@ export type EreignisInhalt =
   /** Ein Geräusch an ihrer Stelle, solange sie frei ist, immer wieder. `flitzt`: Sie erschrickt und rennt. */
   | ({ art: 'kreaturLaut'; flitzt: boolean } & Punkt3)
   | ({ art: 'kreaturGefangen' } & Punkt3)
-  /** Fünfviertelminuten sind um: Sie hat genug und geht von selbst. Ab hier hört das Alien wieder alles. */
-  | ({ art: 'kreaturMuede' } & Punkt3)
+  /** Jemand reitet auf ihr. `auf`: springt auf, `ab`: steigt ab, `wirft`: Hand oder Faust haben ihn heruntergeholt. Der Rest kommt von ihrem Weg (Rittwas in ritt.ts). */
+  | ({ art: 'ritt'; was: 'auf' | 'ab' | 'wirft' | Rittwas; mensch: MenschId; wucht: number } & Punkt3)
   /** Zurück im Terrarium, der Deckel ist zu. */
   | { art: 'kreaturDaheim' }
   /** Ein Mensch macht sich an einer Sabotage zu schaffen; die `panne` dazu kommt erst mit dem Einschlag (STREICH.ablauf). `stelle`: ihre Nummer in STREICHE. */
@@ -1040,7 +1083,13 @@ export type EreignisInhalt =
   | { art: 'ende'; ergebnis: Ergebnis | null }
   /** Er bleibt an der Wand kleben, gegen die ihn das Alien schleuderte, und löst sich wieder davon. Dass er dagegenflog, sagt vorher `landung`, dass er unten ist, danach noch eine. */
   | ({ art: 'klebt'; mensch: MenschId; wucht: number; pappe: boolean } & Punkt3)
-  | ({ art: 'pelltAb'; mensch: MenschId; pappe: boolean } & Punkt3);
+  | ({ art: 'pelltAb'; mensch: MenschId; pappe: boolean } & Punkt3)
+  /** Jemand stemmt sich gegen den großen Farbeimer in der Garage, und er kippt. */
+  | ({ art: 'eimerKippt'; mensch: MenschId } & Punkt3)
+  /** Er schlägt unten auf. `hand`: Er traf ein Alien. `menschen`: Und diese. */
+  | ({ art: 'eimerKnallt'; mensch: MenschId | null; farbe: number; hand: boolean; menschen: MenschId[] } & Punkt3)
+  /** Die Winde zieht an, und danach steht der nächste oben. */
+  | ({ art: 'eimerWinde'; oben: boolean } & Punkt3);
 
 /** `alien`: Dieses war es, oder nur dieses geht es etwas an. Fehlt, solange es bloß eines gibt oder es keinem gehört. */
 export type Ereignis = EreignisInhalt & { nr: number; um: number; alien?: number };
@@ -1073,8 +1122,12 @@ export interface MenschSicht extends Punkt3 {
   tanzt?: number;
   /** Nur auf den Blättern der Liane: welches, und was es gerade mit ihm macht. Wie tief es hängt, sieht man an seinen Füßen. */
   blatt?: Pick<Blattsprung, 'nr' | 'lage' | 'dauer'>;
+  /** Nur, solange er reitet: Daraus folgt auch, wie sie unter ihm liegt. */
+  ritt?: Pick<Ritt, 'lage' | 'nx' | 'nz' | 'ausgang' | 'nach'> & { rest: number; dauer: number };
   /** Nur, solange er an einer Wand klebt, herunterkippt oder davor liegt. */
   klebt?: Wandhalt;
+  /** Nur, solange er voll Farbe ist: welche, ab 1. */
+  bunt?: number;
 }
 
 /** Was beide Seiten über jeden Menschen wissen, auch wenn das Alien ihn gerade nicht sieht. */
@@ -1147,7 +1200,7 @@ export interface AlienSicht {
   pannen: Panne[];
   pflicht: PflichtSicht | null;
   /** Nur für das Alien selbst. */
-  eigen?: { griffPause: number; schlagPause: number; horchPause: number };
+  eigen?: { griffPause: number; schlagPause: number; horchPause: number; bekleckst?: { seit: number; farbe: number } };
 }
 
 /** Wer gerade ausbricht. `seit`: Da ließ er die Hauswand hinter sich. */
@@ -1185,6 +1238,8 @@ export interface Sicht {
   dach: Dachstand;
   /** Läuft das Bad über? Sieht jeder, der hinschaut; das Alien weiß es ohnehin von der Panne. */
   wanne: Wannenstand;
+  /** Der Farbeimer in der Garage: Er steht, fällt oder hängt an der Winde. Sieht jeder, der hinschaut. */
+  eimer: EimerStand;
   /** Wie weit sie gewachsen ist, sieht jeder; ob jemand gießt, das Alien nur in seinem Licht. */
   pflanze: PflanzeSicht;
   post: PostSicht;

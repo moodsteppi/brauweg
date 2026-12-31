@@ -133,6 +133,8 @@ const PANNE: Record<Pannenart, ReactNode> = {
 };
 /** Der Flitzer von der Seite, die Nase rechts. */
 const Cabrio = (): ReactNode => <><path d="M3 38V25l5-3h7l3 8h10l3-7 11 4q4 2 4 6v5Z" fill={senf} /><path d="m29 24-5-8" strokeWidth="4" /><circle cx="13" cy="38" r="6.5" fill={LOCH} /><circle cx="36" cy="38" r="6.5" fill={LOCH} /><path d="M13 38v.1M36 38v.1" stroke={creme} strokeWidth="5" /></>;
+/** Nur der Flitzer: hier geht es mit ihm hinaus. */
+export const Autobild = (): ReactNode => <Bild><g transform="translate(0 -6)"><Cabrio /></g></Bild>;
 /** Womit man sabotiert: das Aufziehauto, die Dominosteine, die Laserpistole, der Fernseher, der Motor. Dazu das Dach der Garage, der Flitzer und die Gießkanne. */
 const STREICH: Partial<Record<Bildart, ReactNode>> = {
   auto: <><path d="M9 22V11M3 6h12v5H3Z" fill={senf} /><path d="M3 34v-9l9-3 5-9h14l7 9 7 2v10Z" fill={terrakotta} /><path d="M19 22l2-5h7l4 5Z" fill={GLAS} /><circle cx="14" cy="36" r="6.5" fill={LOCH} /><circle cx="35" cy="36" r="6.5" fill={LOCH} /></>,
@@ -141,7 +143,12 @@ const STREICH: Partial<Record<Bildart, ReactNode>> = {
   fernseher: FLIMMERT, motor: BOLLERT, hahn: LAEUFT, heizung: KLOPFT,
   einsteigen: <><Kerl x={22} y={12} /><path d="M22 3v9m-4-4 4 4 4-4" stroke={terrakotta} strokeWidth="3.5" /><Cabrio /></>,
   dach: <><path d="M4 44V25h6v19M44 44V25h-6v19" fill={blaugrau} /><path d="M10 25 5 6l6-2 5 19Z" fill={senf} /><path d="m38 25 5-19-6-2-5 19Z" fill={senf} /><path d="m8 10 5-1m-3 8 5-1m25-6-5-1m3 8-5-1" strokeWidth="3.5" /><path d="M24 40V16m-7 7 7-8 7 8" stroke={terrakotta} strokeWidth="5" /></>,
+  kippen: <><path d="M3 45V30h13" fill="none" strokeWidth="5" /><g transform="rotate(62 24 20)"><path d="M14 10a10 9 0 0 1 20 0" fill="none" /><path d="M13 9h22l-3 24H16Z" fill={creme} /><path d="M13 9h22l-1 8H14Z" fill={terrakotta} /></g><path d="M34 22c8 1 9 8 9 22-6 2-10 1-12 0 2-10 1-15-1-18Z" fill={terrakotta} /><path d="M24 40v.1M19 45v.1" stroke={terrakotta} strokeWidth="5" /></>,
   giessen: <><path d="M30 13c13-5 17 16 3 19" stroke={FARBE.tinte} strokeWidth="8" /><path d="M30 13c13-5 17 16 3 19" stroke={blaugrau} strokeWidth="3" /><path d="M15 27 5 13" strokeWidth="8" /><path d="M15 27 5 13" stroke={blaugrau} strokeWidth="3" /><path d="M13 12h20l3 24H12Z" fill={blaugrau} /><path d="M13 19h21" /><path d="M4 21v5m-1 5v5m-1 5v4" stroke={GLAS} strokeWidth="4" /></>,
+  reiten: <><g transform="translate(24 32) scale(1.05)"><KreaturG /></g><Kerl x={24} y={7} /></>,
+  absitzen: <><g transform="translate(17 32) scale(0.95)"><KreaturG /></g><path d="M20 14C24 3 36 4 39 20m-6-5 6 6 5-7" strokeWidth="4.5" /></>,
+  hinausreiten: <><path d="M17 3h28v42H17Z" fill={blattgruen} /><g transform="translate(18 27) scale(1.05)"><KreaturG /></g><path d="M34 12h10m-5-5 5 5-5 5" stroke={creme} strokeWidth="4" /></>,
+  segeln: <><path d="M20 23C10 5 4 9 2 24q6-3 9 1 4-4 9 3Zm8 0C38 5 44 9 46 24q-6-3-9 1-4-4-9 3Z" fill={pflaume} /><g transform="translate(24 27) scale(0.85)"><KreaturG /></g><path d="M12 43h24" strokeWidth="4" /></>,
   aussteigen: <><Cabrio /><path d="M22 25C22 9 32 5 41 9m-6-6 6 6-8 4" strokeWidth="4.5" /></>,
 };
 /** Dieselben Zeichnungen als Gruppe, für die großen Bilder in Anleitung und Übung. (x, y) ist die Mitte, 48 breit. */

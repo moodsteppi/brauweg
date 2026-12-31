@@ -2,8 +2,9 @@
 import { AUSGAENGE, DINGE, DINGMASS, FEST, FLIEGERWEG } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { LOCH } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
 import { HINDERNISSE, KRONE, UMRISS } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { RITTAUSGAENGE } from '@brauweg/schuhkarton-kern/jagd/ritt';
 import type { Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { Euler, Vector3 } from 'three';
+import { Euler, Quaternion, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 
 import { GRIFFHOEHE } from '../../../modelle/mensch/fluchthaltungen';
@@ -12,10 +13,11 @@ import { richtungAus, type Kameralage } from '../../kamera';
 import { filmende, filmlage, FLUCHTFILM } from '../../sabotagefilm';
 import { bodenhoehe } from '../umgebung';
 import { amLagerfeuer, FLUCHTEN, fluchtmarken, type Fluchtbild } from './ablauf';
+import { MOMOWEGE, momoweg } from './momo';
 import { STUDIO } from './wild';
 
 /** Wer fliegt, kommt nicht am Käfig heraus, wo der Weg anfängt, sondern oben aus dem Loch im Rolltor. */
-const WEGE = [...AUSGAENGE, { ...FLIEGERWEG, a: { x: LOCH.x - 1, y: LOCH.y, z: LOCH.z }, b: { x: LOCH.x + 1, y: LOCH.y, z: LOCH.z } }];
+const WEGE = [...AUSGAENGE, { ...FLIEGERWEG, a: { x: LOCH.x - 1, y: LOCH.y, z: LOCH.z }, b: { x: LOCH.x + 1, y: LOCH.y, z: LOCH.z } }, ...MOMOWEGE];
 const QUER = 844 / 390, HOCHKANT = 390 / 844, TAKT = 1 / 30;
 /** Oben und unten liegt der schwarze Balken (schuhkarton.css, .sk-film): Dahinter sieht man nichts. */
 const FREI = 1 - 2 * 0.09;
@@ -143,6 +145,29 @@ it.each([['mauerloch', 'maus'], ['fenster', 'gans0'], ['abfluss', 'boot'], ['fli
     expect(p.neigt).toBe(m.neigt);
   }
   expect(Math.max(...abstand) - Math.min(...abstand)).toBeLessThan(0.02);
+});
+
+it('auf der Kreatur sitzt er im Nacken wie angewachsen, auch kopfüber, und am Ende steht er neben ihr', () => {
+  for (const { nr } of MOMOWEGE) {
+    for (let t = 0; t < 6.3; t += TAKT) {
+      const { figur: p, momo: m } = FLUCHTEN[nr]!.bild(t), k = 0.55, dreh = new Euler(p!.neigt ?? 0, p!.gier, p!.rollt ?? 0, 'YXZ');
+      // Von ihr aus gemessen sind seine Füße immer an derselben Stelle.
+      const fuss = new Vector3(0, -k, 0).applyEuler(dreh).add(new Vector3(p!.x, p!.y + k, p!.z)).sub(new Vector3(m!.x, m!.y, m!.z)).applyQuaternion(new Quaternion().setFromEuler(dreh).invert());
+      expect(fuss.distanceTo(new Vector3(0, 0.6, -0.3)), `bei ${t.toFixed(2)}`).toBeLessThan(0.01);
+    }
+    const { figur, momo } = FLUCHTEN[nr]!.bild(7.8), d = weit(figur!, momo!);
+    expect(d).toBeGreaterThan(0.5);
+    expect(d).toBeLessThan(0.8);
+  }
+});
+
+it('auf der Kreatur richtet sich der Anfang nach dem Ausgang, und das Ende ist für alle gleich', () => {
+  const arten = ['fenster', 'torloch', 'mauerloch', 'oberlicht', 'abfluss'], ort = (art: string | undefined, t: number): Punkt3 => FLUCHTEN[momoweg(art)]!.bild(t).figur!;
+  expect(new Set(arten.map(momoweg)).size).toBe(arten.length);
+  // Wo man auf ihr hinauskommt, gibt es in jedem Fall einen Film.
+  for (const { art } of RITTAUSGAENGE) expect(FLUCHTEN[momoweg(art)]).toBeDefined();
+  for (const art of ['toilette', 'luke', 'klappe', undefined]) expect(momoweg(art)).toBe(momoweg('abfluss'));
+  for (const art of arten) for (const t of [2.5, 4.3, 7.8]) expect(ort(art, t)).toEqual(ort(undefined, t));
 });
 
 it.each(['eichhorn', 'maeher', 'papierboot'] as const)('durch %s: wer aufgesessen ist, bleibt sitzen, durch jeden Sprung und jede Welle', (art) => {

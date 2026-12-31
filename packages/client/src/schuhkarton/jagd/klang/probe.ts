@@ -7,6 +7,7 @@
  *     const p = await import('/src/schuhkarton/jagd/klang/probe.ts');
  *     p.knoepfe();                       // zum Anhören: ein Knopf je Klang und Musikstufe
  *     console.table(await p.messeKlaenge());
+ *     console.table([await p.messeTanzlied()]);
  *     console.log(await p.aussteuern()); // neue Tafeln für aussteuerung.ts
  *     console.table(await p.messeKlaenge(undefined, undefined, await p.tonspur())); // dasselbe mit den echten Aufnahmen
  *
@@ -16,12 +17,14 @@ import { endwert, handy, klanglaenge, lautheit, RATE, wahreSpitze, zaehleQuellen
 import { Pult, type Spur } from '../../klang/pult';
 import { gleichzeitig, laenge, zufallAus } from '../../klang/schicht';
 import { Jagdklang, klangJagd, type JagdKlangSicht, type JagdLage, type Ort } from '../klang';
-import { ECHT_DB, KLANG_DB, MUSIK_DB, SPITZE_HOECHSTENS, ZIEL, ZIEL_MUSIK } from './aussteuerung';
+import { ECHT_DB, KLANG_DB, MUSIK_DB, SPITZE_HOECHSTENS, TANZLIED_DB, ZIEL, ZIEL_MUSIK, ZIEL_TANZLIED } from './aussteuerung';
 import { ECHTE, echtesRezept, greifer } from './echt';
 import { MUSIKSTUFEN, TAKTE, TEMPO, type Musikstufe } from './musik';
 import { ANLAUF_S, KLAENGE, KLANGNAMEN, type Klangname } from './rezepte';
 import { OHR_MITTE } from './richtung';
 import { leiheSpur } from './spur';
+import { rechneLied } from './tanzklang';
+import { LIED_S } from './tanzlied';
 import type { JagdEreignis, Rolle, SpielArt } from './zuordnung';
 
 const SAATEN = [1, 2, 3] as const;
@@ -61,12 +64,12 @@ export async function tonspur(): Promise<Spur> {
   throw new Error('Die Tonspur kam nicht an.');
 }
 
-async function nimmAuf(sekunden: number, taten: readonly Tat[], saat = 1, takte = false, rolle: Rolle = 'mensch', spur: Spur | null = null): Promise<Aufnahme> {
+async function nimmAuf(sekunden: number, taten: readonly Tat[], saat = 1, takte = false, rolle: Rolle = 'mensch', spur: Spur | null = null, lied: Spur | null = null): Promise<Aufnahme> {
   const off = new OfflineAudioContext(2, Math.ceil(sekunden * RATE), RATE);
   const quellen = zaehleQuellen(off);
   const pult = new Pult(off, rolle, zufallAus(saat));
   pult.regelnSofort(1, 1);
-  const klang = new Jagdklang(pult, { zufall: saat, rolle, spur: () => spur });
+  const klang = new Jagdklang(pult, { zufall: saat, rolle, spur: () => spur, lied: () => lied });
   const offen = [...taten].sort((a, b) => a.um - b.um);
   const tu = (bis: number): void => { while (offen.length && offen[0]!.um <= bis + 1e-6) offen.shift()!.tu(klang); };
   tu(0);
@@ -128,13 +131,25 @@ export async function messeMusik(): Promise<Zeile[]> {
   }));
 }
 
+/** Das Tanzlied, wie es der Tanzende selbst hört: `runden` Mal hintereinander, ohne Vorlauf. */
+export async function nimmTanzlied(runden = 2): Promise<Aufnahme> {
+  const a = await nimmAuf(VORLAUF + LIED_S * runden, [{ um: VORLAUF, tu: (k) => k.tanz({ seit: 0 }) }], 1, false, 'mensch', null, await rechneLied());
+  return { ...a, kanaele: a.kanaele.map((x) => x.slice(Math.round(VORLAUF * RATE))) };
+}
+
+export async function messeTanzlied(): Promise<Zeile> {
+  const a = await nimmTanzlied(), k = a.kanaele;
+  return { name: 'tanzlied', stufe: 'tanz', ziel: ZIEL_TANZLIED, lautheit: lautheit(k, Infinity), spitze: wahreSpitze(k), handy: lautheit(k.map(handy), Infinity), laenge: k[0]!.length / RATE, stimmen: a.stimmen, ende: a.verworfen };
+}
+
 /** Rechnet aus der Messung die neue Tafel. Zweimal anwenden, wenn der Begrenzer beim ersten Mal noch griff. */
 export async function aussteuern(): Promise<string> {
   const neu = (alt: number, z: Zeile): number => Math.floor((alt + Math.min(z.ziel - z.lautheit + 0.05, SPITZE_HOECHSTENS - z.spitze)) * 10) / 10;
   const satz = (z: readonly Zeile[], alt: Partial<Record<string, number>>): string => `{\n${z.map((x) => `  ${x.name}: ${neu(alt[x.name] ?? 0, x)},`).join('\n')}\n}`;
   return `export const KLANG_DB: Partial<Record<Klangname, number>> = ${satz(await messeKlaenge(), KLANG_DB)};\n`
     + `export const ECHT_DB: Partial<Record<Klangname, number>> = ${satz(await messeKlaenge(ECHTE, undefined, await tonspur()), ECHT_DB)};\n`
-    + `export const MUSIK_DB: Partial<Record<Musikstufe, number>> = ${satz(await messeMusik(), MUSIK_DB)};\n`;
+    + `export const MUSIK_DB: Partial<Record<Musikstufe, number>> = ${satz(await messeMusik(), MUSIK_DB)};\n`
+    + `export const TANZLIED_DB = ${neu(TANZLIED_DB, await messeTanzlied())};\n`;
 }
 
 /** Eine Runde im Kleinen mit allen Übergängen der Musik. */

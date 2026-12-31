@@ -9,7 +9,7 @@
  */
 import { flaecheUnter, klemme, kreisGegen, stehtImWeg } from './arena.js';
 import { FLUGBRETT, LOCH, SEILENDE, imLoch, nebenDerGarage, ueberDerGrenze } from './fliegerplatz.js';
-import { inGarage } from './grund.js';
+import { drinnen } from './grund.js';
 import { startwertFuer, zufallAus } from '../zufall.js';
 import { taktdruck, taktlaenge } from './takt.js';
 import type { Flaeche, Lauffigur, Luftweg, Punkt, Punkt3 } from './typen.js';
@@ -144,7 +144,7 @@ export function fliege(f: Lauffigur, g: Fliegend, stick: Punkt, dt: number, fest
       return { art: 'stuerzt', wand };
     }
     f.x = x; f.y = y; f.z = z;
-    if (!g.draussen && !inGarage(f)) { g.draussen = true; vorfaelle.push({ art: 'hindurch' }); }
+    if (!g.draussen && !drinnen(f)) { g.draussen = true; vorfaelle.push({ art: 'hindurch' }); }
     if (ueberDerGrenze(f)) { vorfaelle.push({ art: 'frei' }); return null; }
     const boden = flaecheUnter(x, z, y + 0.15, fest)?.y ?? 0;
     if (y > boden + 0.02) continue;

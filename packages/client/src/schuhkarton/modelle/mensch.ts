@@ -31,7 +31,7 @@ export interface Menschauftrag { farbe: FigurNummer; guete: Guete }
 
 export interface Menschfigur {
   gruppe: Group;
-  /** Was die Figur gerade tut. Darf jedes Bild gerufen werden; `tempo` in Hausmetern je Sekunde. */
+  /** Was die Figur gerade tut. Darf jedes Bild gerufen werden; `tempo` in Hausmetern je Sekunde, beim Tanzen die Sekunden seit dessen Beginn. */
   zustand: (name: MenschZustandsname, tempo?: number) => void;
   /** Blinken über jedem Zustand: Wer eben aus dem Schuhkarton kam, durch den greift das Alien eine Weile hindurch. */
   unangreifbar: (an: boolean) => void;
@@ -69,7 +69,8 @@ export function baueMensch({ farbe, guete }: Menschauftrag): Menschfigur {
 
   const soll = neuePose(), ablage = neuePose();
   let zustand: Zustandsname = 'stehen', art: Zustandsart = ZUSTAENDE.stehen, tempo = 0, anfang = 0, wucht = 0;
-  let t = 0, zeit = 0;
+  /** `seit`: Beim Tanzen sagt die Szene, wie lange schon, denn das Lied fragt dieselbe Uhr. Sonst zählt jede Figur selbst. */
+  let t = 0, zeit = 0, seit: number | null = null;
   let blinktAn = false, licht = 0, lichtIst = 0;
 
   const ort = new Vector3(), gier = { ist: 0 };
@@ -129,6 +130,7 @@ export function baueMensch({ farbe, guete }: Menschauftrag): Menschfigur {
     zustand(name, neu = 0) {
       const jubelt = alsZustand(name), z = jubelt === 'jubeln' && bau.schmuck === 'churro' ? 'tanzen' : jubelt;
       tempo = neu;
+      seit = name === 'tanzen' && neu > 0 ? neu : null;
       if (z === zustand) return;
       const vorher = art, lag = LIEGT.has(zustand);
       anfang = neu;
@@ -150,7 +152,7 @@ export function baueMensch({ farbe, guete }: Menschauftrag): Menschfigur {
     pralle(neu, wand) { wucht = neu; quetschung.pralle(neu, wand); },
     sterngroesse(mal) { koerper.benommen.sterngroesse = mal; },
     aktualisieren(dt) {
-      t += dt;
+      t = seit ?? t + dt;
       zeit += dt;
       schritt(dt);
       tritte.schritt(zustand, t, gruppe.position.y - beginn.y, gang, melde);

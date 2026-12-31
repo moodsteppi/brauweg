@@ -59,7 +59,7 @@ export const kasten = (b: number, h: number): P2[] => [[-b / 2, -h / 2], [b / 2,
 /** Rechteck mit runden Ecken; `teile` je Ecke. */
 export const rundeck = (b: number, t: number, r: number, teile = 2): P2[] =>
   ([[1, 1], [-1, 1], [-1, -1], [1, -1]] as const).flatMap(([sx, sy], ecke) => Array.from({ length: teile + 1 }, (_, i): P2 => { const w = ((ecke + i / teile) * Math.PI) / 2; return [sx * (b / 2 - r) + Math.cos(w) * r, sy * (t / 2 - r) + Math.sin(w) * r]; }));
-/** Ein Polster mit Deckel, für alles Große, das oben flach endet. Ohne ihn schaut man von oben hinein (hohl.test.ts); liefe es stattdessen auf einen Punkt zu, zöge sich das Karo in die Mitte. */
+/** Ein Polster mit Deckel, für alles Große, das oben flach endet. Ohne ihn schaut man von oben hinein (deckel.test.ts); liefe es stattdessen auf einen Punkt zu, zöge sich das Karo in die Mitte. */
 export function gepolstert(k: Bastler, umriss: readonly P2[], stufen: readonly (readonly [anteil: number, y: number])[], a: Anstrich): void {
   const [g, y] = stufen[stufen.length - 1]!;
   k.polster(umriss, stufen, a);

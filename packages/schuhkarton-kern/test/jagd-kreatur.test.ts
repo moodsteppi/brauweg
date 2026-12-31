@@ -7,7 +7,8 @@ import { knackzug, neueKnackhand } from '../src/jagd/bots/knacker.js';
 import { anteil, knackSchritt, knackZug, neueKnackaufgabe, type Knackurteil } from '../src/jagd/knack/index.js';
 import { aufBahn } from '../src/jagd/knack/draht.js';
 import { aufLinie } from '../src/jagd/knack/schnitt.js';
-import { heimflug, hinaus, weg } from '../src/jagd/kreatur.js';
+import { heimflug, hinaus } from '../src/jagd/kreatur.js';
+import { weg } from '../src/jagd/kreaturwege.js';
 import { leseAktion } from '../src/jagd/protokoll.js';
 import { istVerborgen } from '../src/jagd/sicht.js';
 import type { Runde } from '../src/jagd/runde.js';
@@ -270,6 +271,16 @@ test('Weggehen: Geschafftes bleibt, Angefangenes nicht; zu zweit geht es nicht, 
   knackeBis(r, [g.sitz], () => r.welt.kreatur.lage === 'raus');
 });
 
+/** Die Hand geht ihr nach, bis sie sie hat. */
+function fange(r: Runde, a: Runde['welt']['alien']): void {
+  const c = r.welt.kreatur;
+  for (let i = 0; c.lage === 'frei'; i++) {
+    assert.ok(i < 600, 'Die Hand bekommt sie nicht.');
+    if (!a.griff && !a.anlauf) { if (Math.hypot(a.hand.x - c.x, a.hand.z - c.z) > 4) handUeber(r, c); a.griffPause = 0; greife(r, c); }
+    r.schritt();
+  }
+}
+
 test('Solange sie frei ist, hört das Alien nur sie: kein Krachen, kein Dröhnen, keine Schallwelle auf Menschen', () => {
   const { r, f, g } = davor(), alien = r.welt.alien.sitz;
   befreie(r, f);
@@ -301,7 +312,8 @@ test('Sie läuft durch alle Zimmer, macht dabei nie einen Satz durch die Wand un
   bisLage(r, 'frei');
   const zimmer = new Set<string>(), c = r.welt.kreatur;
   let davorOrt = { x: c.x, z: c.z }, schreck = 0;
-  while (c.lage === 'frei') {
+  // Viel länger, als ein Alien je braucht: Von selbst hört sie nicht auf.
+  for (const ende = c.seit + 150; r.welt.zeit < ende;) {
     // Einmal kommt ihr die Hand nahe.
     if (r.welt.zeit > c.seit + 20 && schreck === 0 && freieSicht({ x: c.x + 3, z: c.z }, c) && raumBei(c.x + 3, c.z)) { handUeber(r, { x: c.x + 3, z: c.z }); schreck = r.welt.zeit; }
     if (schreck > 0 && r.welt.zeit > schreck + 0.3 && r.welt.zeit < schreck + 0.8) assert.ok(c.flitzt && c.tempo === KREATUR.rennt);
@@ -314,11 +326,12 @@ test('Sie läuft durch alle Zimmer, macht dabei nie einen Satz durch die Wand un
   }
   assert.ok(schreck > 0);
   assert.ok(zimmer.size >= 4, [...zimmer].join());
-  assert.equal(c.lage, 'muede');
+  assert.equal(c.lage, 'frei');
+  assert.ok(r.sichtFuer(r.welt.alien.sitz).nurKreatur, 'Solange sie niemand fängt, hört das Alien nur sie.');
 });
 
-test('Fängt sie niemand, trottet sie heim: Das Alien hört wieder alles, der Deckel ist zu, und nach langer Pause geht es noch einmal, dann nicht mehr', () => {
-  const { r, f } = davor();
+test('Ist sie wieder daheim, ist der Deckel zu, und nach langer Pause geht es noch einmal, dann nicht mehr', () => {
+  const { r, f } = davor(), a = r.welt.alien;
   for (const mal of [1, 2]) {
     versetze(f, TERRARIUMPLATZ);
     r.welt.pannen.length = 0;
@@ -331,8 +344,9 @@ test('Fängt sie niemand, trottet sie heim: Das Alien hört wieder alles, der De
     befreie(r, f);
     // Danach steht er irgendwo, wo ihn niemand stört.
     versetze(f, IM_KARTON);
-    bisLage(r, 'muede');
-    assert.ok(!r.sichtFuer(r.welt.alien.sitz).nurKreatur);
+    bisLage(r, 'frei');
+    fange(r, a);
+    assert.ok(!r.sichtFuer(a.sitz).nurKreatur);
     bisLage(r, 'heim');
     bisLage(r, 'drin');
     assert.equal(r.welt.terrarium.auf, 0);
@@ -349,11 +363,7 @@ test('Einfangen: Die Hand packt sie wie einen Menschen, hält sie kurz und ist s
   bisLage(r, 'frei');
   takte(r, 60);
   const c = r.welt.kreatur;
-  for (let i = 0; c.lage === 'frei'; i++) {
-    assert.ok(i < 600, 'Die Hand bekommt sie nicht.');
-    if (!a.griff && !a.anlauf) { if (Math.hypot(a.hand.x - c.x, a.hand.z - c.z) > 4) handUeber(r, c); a.griffPause = 0; greife(r, c); }
-    r.schritt();
-  }
+  fange(r, a);
   assert.equal(c.lage, 'hand');
   assert.equal(gemeldet(r, 'kreaturGefangen').length, 1);
   assert.ok(a.kreatur && r.sichtFuer(f.sitz).alien.kreatur && !r.handeln(a.sitz, { art: 'schlag' }));

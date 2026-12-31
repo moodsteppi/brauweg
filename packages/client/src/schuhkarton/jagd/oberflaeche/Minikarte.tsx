@@ -11,7 +11,8 @@ import { AUSGAENGE, DURCHGAENGE, drinnen, HOCHPLATTEN, imKarton, imSchrank, INNE
 import { BAD, BADTUER, WANNE } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
 import { BETT, BETTSTUECKE } from '@brauweg/schuhkarton-kern/jagd/bett';
 import { FELS, GLASHAUS, KLAPPE, SCHLUPFLOCH, STAMM, TUEMPEL } from '@brauweg/schuhkarton-kern/jagd/biosphaere';
-import { BAECHE, GARAGE, GARAGENTOR, GARTENTORE, GRUND, HINDERNISSE, tormitte, UMRISS } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { ANLAUF, AUTOTOR, FAHRBREIT, FAHRLINIE, KIESELREIHEN, PFUETZE, SCHANZE } from '@brauweg/schuhkarton-kern/jagd/autostrecke';
+import { BAECHE, GARAGE, GARAGENTOR, GARTENTORE, GRUND, HINDERNISSE, tormitte, UMRISS, VERBINDUNG } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { GRUEN } from '@brauweg/schuhkarton-kern/jagd/gruen';
 import { alleSchluessel, freigeschaltet, streicheAus } from '@brauweg/schuhkarton-kern/jagd/tun';
 import { imRohr, ROHRE, ROHRLOECHER, STOPFEN } from '@brauweg/schuhkarton-kern/jagd/rohre';
@@ -29,9 +30,10 @@ import { AUSGANGFARBEN, NETZFARBEN, ROHRFARBE } from '../modelle/formen';
 import { KreaturG, WerkzeugG } from './Bilder';
 import { angetippt, dingtitel, kartendinge, TIPPNAH, type Eintrag, type Zeichen } from './kartendinge';
 import { fliegerzeichen } from './flieger';
-import { Fliegermarke, Garagenplan, Gummimarke, type Fliegerstelle } from './fliegerkarte';
+import { Eimermarke, Fliegermarke, Garagenplan, Gummimarke, type Fliegerstelle } from './fliegerkarte';
 import type { Flaeche } from './kartenzoom';
 import type { Spielquelle, Ziel } from './lage';
+import { reitetGerade, rittwege, type Rittweg } from './ritt';
 import { stadtkarte, Stadtplan, type Stadtkarte } from './Stadtplan';
 import { Wildplan } from './Wildplan';
 import { Zeichen as Tastenzeichen } from './Zeichen';
@@ -55,7 +57,9 @@ export interface Kartenlage {
   /** Der Flitzer, solange er für jeden dasteht. In der Hand fehlt er: Er verriete, wo sie ist. */
   flitzer: (Punkt & { grad: number }) | null;
   /** Die Kreatur: in ihrem Terrarium, oder wo sie gerade läuft. Fehlt, sobald man sie in dieser Runde nicht mehr befreien kann. */
-  kreatur: (Punkt & { stand: 'bereit' | 'wartet' | 'frei' }) | null;
+  kreatur: (Punkt & { stand: 'bereit' | 'wartet' | 'frei' | 'traegt' }) | null;
+  /** Nur wer auf ihr reitet: wo sie mit ihm hinauskommt. */
+  ritt: Rittweg[];
   /** Alle Schlüssel sind da: Ab jetzt zählen die Ausgänge. */
   alle: boolean;
   /** Man steckt unter dem Boden, in einem Rohr, oder man ist schon im Garten. */
@@ -73,12 +77,14 @@ const zehntel = (n: number): number => Math.round(n * 10) / 10;
 export function kartenlage(sicht: Sicht, gier: number): Kartenlage | null {
   const f = sicht.menschen.find((m) => m.id === sicht.ich.mensch);
   if (!f) return null;
-  const alle = alleSchluessel(sicht.schluessel), fl = sicht.flitzer, luft = fliegerzeichen(sicht, f), tier = sicht.kreatur, daheim = tier?.lage !== 'frei' && tier?.lage !== 'muede';
+  const alle = alleSchluessel(sicht.schluessel), fl = sicht.flitzer, reitet = reitetGerade(f), luft = reitet ? null : fliegerzeichen(sicht, f), tier = sicht.kreatur, daheim = tier?.lage !== 'frei';
   return {
     ich: { skin: skinVon(sicht.sitze, f.id), x: zehntel(f.x), z: zehntel(f.z), grad: Math.round((180 - (gier * 180) / Math.PI) / 5) * 5 },
     andere: sicht.menschen.filter((m) => m.id !== f.id).map((m) => ({ id: m.id, skin: skinVon(sicht.sitze, m.id), x: zehntel(m.x), z: zehntel(m.z), karton: imKarton(m) })),
     kaesten: KAESTEN.filter((k) => sicht.kaesten[k.nr]?.zustand === 'zu').map((k) => k.nr),
-    ausgaenge: AUSGAENGE.flatMap(({ nr }) => {
+    ritt: reitet ? rittwege(sicht) : [],
+    // Auf ihr zählen nur ihre Ausgänge; die anderen stünden daneben und sähen genauso offen aus.
+    ausgaenge: reitet ? [] : AUSGAENGE.flatMap(({ nr }) => {
       const d = sicht.durchgaenge[nr];
       return d && freigeschaltet(d, sicht.werkzeuge) ? [{ nr, farbe: d.farbe, stand: d.zustand === 'offen' ? 'offen' as const : alle || d.auf >= d.riegel ? 'bereit' as const : 'zu' as const }] : [];
     }),
@@ -87,7 +93,7 @@ export function kartenlage(sicht: Sicht, gier: number): Kartenlage | null {
     werkzeuge: sicht.werkzeuge.filter((w) => !w.da).map(({ art, farbe, x, z }) => ({ art, farbe, x: zehntel(x), z: zehntel(z) })),
     streiche: streicheAus(sicht).flatMap(({ nr, bereit, vorbei }) => (vorbei ? [] : [{ nr, bereit }])),
     flitzer: fl && fl.fahrer === null && fl.lage !== 'hand' ? { x: zehntel(fl.x), z: zehntel(fl.z), grad: Math.round((180 - (fl.winkel * 180) / Math.PI) / 5) * 5 } : null,
-    kreatur: !daheim ? { x: zehntel(tier!.x), z: zehntel(tier!.z), stand: 'frei' } : sicht.terrarium.vorbei ? null : { x: TERRARIUM.x, z: TERRARIUM.z, stand: sicht.terrarium.bereit ? 'bereit' : 'wartet' },
+    kreatur: !daheim ? { x: zehntel(tier!.x), z: zehntel(tier!.z), stand: tier!.reiter === null ? 'frei' : 'traegt' } : sicht.terrarium.vorbei ? null : { x: TERRARIUM.x, z: TERRARIUM.z, stand: sicht.terrarium.bereit ? 'bereit' : 'wartet' },
     alle,
     unten: untenDrin(f.y) && !imRohr(f.y) && !imStadt(f.y),
     rohr: imRohr(f.y),
@@ -125,6 +131,18 @@ const Terrariumplan = (): ReactNode => {
   );
 };
 
+/** Zwischen Bad und Garage: Er liegt über den Rändern der beiden, dort sind sie offen. Die Farbe wechselt auf halbem Weg, wie der Boden. */
+const Gang = (): ReactNode => {
+  const { x0, x1, z0, z1 } = VERBINDUNG, rand = 0.8, halb = (x1 - x0) / 2 + rand;
+  return (
+    <g data-gang>
+      <rect x={x0 - rand} y={z0} width={halb} height={z1 - z0} fill="#bfe0dc" />
+      <rect x={x0 - rand + halb} y={z0} width={halb} height={z1 - z0} fill="#c9c2d6" />
+      <path d={`M${x0} ${z0}H${x1}M${x0} ${z1}H${x1}`} stroke={FARBE.tinte} strokeWidth="1.4" strokeLinecap="round" />
+    </g>
+  );
+};
+
 /** Ändert sich nie. */
 const Grundriss = memo(function Grundriss(): ReactNode {
   return (
@@ -132,6 +150,7 @@ const Grundriss = memo(function Grundriss(): ReactNode {
       {BODEN.map(([farbe, x, z]) => <rect key={farbe} x={x ? MAUER.x : INNEN.x0} y={z ? MAUER.z : INNEN.z0} width={INNEN.x1 / 2} height={INNEN.z1 / 2} fill={farbe} />)}
       <rect x={GARAGE.x0} y={GARAGE.z0} width={GARAGE.x1 - GARAGE.x0} height={GARAGE.z1 - GARAGE.z0} fill="#c9c2d6" stroke={FARBE.tinte} strokeWidth="1.4" data-garage />
       <rect x={BAD.x0} y={BAD.z0} width={BAD.x1 - BAD.x0} height={BAD.z1 - BAD.z0} fill="#bfe0dc" stroke={FARBE.tinte} strokeWidth="1.4" data-bad />
+      <Gang />
       <rect x={WANNE.x0} y={WANNE.z0} width={WANNE.x1 - WANNE.x0} height={WANNE.z1 - WANNE.z0} rx="1.4" fill="#7cc3d6" stroke={FARBE.creme} strokeWidth="0.9" />
       <circle cx={RAUMSCHIFF.x} cy={RAUMSCHIFF.z} r={RAUMSCHIFF.radius} fill="#a9a1c0" stroke={FARBE.tinte} strokeWidth="0.7" />
       <g fill={FARBE.tinte} fillOpacity="0.16">{GROSSES.map((m, i) => <Kasten key={i} r={m} />)}</g>
@@ -152,6 +171,8 @@ const Grundriss = memo(function Grundriss(): ReactNode {
 });
 
 /** Rund ums Haus: Rasen, Zaun, Bäche, Hecken, was sonst im Weg steht, und wo man gedeckt ist: hohes Gras, Büsche und die Gänge durch die dicken Hecken. */
+/** Die Mitte der Autostrecke, bis eben hinter die Schranke. */
+const FAHRWEG = `M${FAHRLINIE.map((p) => `${p.x} ${p.z}`).join('L')}`;
 const Gartenplan = memo(function Gartenplan(): ReactNode {
   return (
     <g>
@@ -159,6 +180,13 @@ const Gartenplan = memo(function Gartenplan(): ReactNode {
       <path d={`M${GRUND.x0} ${GRUND.z1}V${GRUND.z0}H${GRUND.x1}V${GRUND.z1}Z`} fill="#a9c987" stroke={FARBE.tinte} strokeWidth="1.2" />
       <g fill="#8cc4d6">{BAECHE.map((r, i) => <Kasten key={i} r={r} />)}</g>
       <g fill="#7fa65c" data-gras>{GRUEN.filter((g) => g.art === 'gras' && !g.wild).map((g) => <Kasten key={g.nr} r={g} />)}</g>
+      <g data-autostrecke>
+        <path d={FAHRWEG} fill="none" stroke="#dcbc88" strokeWidth={2 * FAHRBREIT + 0.5} strokeLinecap="round" strokeLinejoin="round" />
+        <g fill="#7fb9cf"><Kasten r={PFUETZE} /></g>
+        <g fill="#c98f5a"><Kasten r={ANLAUF} /></g>
+        <rect x={SCHANZE.x0} y={SCHANZE.z - SCHANZE.breit / 2} width={SCHANZE.x1 - SCHANZE.x0} height={SCHANZE.breit} fill="#f0c678" stroke={FARBE.tinte} strokeWidth="0.35" />
+        <g fill="#d4583f">{KIESELREIHEN.map((r, i) => <Kasten key={i} r={{ ...r, b: Math.max(r.b, 0.55), t: Math.max(r.t, 0.55) }} />)}</g>
+      </g>
       <g fill="#4a7a46" stroke={FARBE.tinte} strokeWidth="0.5">{HINDERNISSE.filter((h) => h.art === 'dickhecke').map((h) => <Kasten key={h.id} r={h} />)}</g>
       <g fill="#a9c987" data-heckengang>{GRUEN.filter((g) => g.art === 'heckengang').map((g) => <Kasten key={g.nr} r={g} />)}</g>
       <g fill="#5e8f50" stroke={FARBE.tinte} strokeWidth="0.5" data-gartenbusch>{GRUEN.filter((g) => g.art === 'busch' && !g.wild).map((g) => <circle key={g.nr} cx={g.x} cy={g.z} r={g.b / 2} />)}</g>
@@ -168,7 +196,7 @@ const Gartenplan = memo(function Gartenplan(): ReactNode {
       <g fill="#4f8a45" stroke={FARBE.tinte} strokeWidth="0.6" data-baum>{HINDERNISSE.filter((h) => h.art === 'baum').map((h) => <circle key={h.id} cx={h.x} cy={h.z} r={1.9} />)}</g>
       <g fill="#c08a4c">{HINDERNISSE.filter((h) => h.art === 'kasten' || h.art === 'holzstoss').map((h) => <Kasten key={h.id} r={{ ...h, b: Math.max(h.b, 1.4), t: Math.max(h.t, 1.4) }} />)}</g>
       <rect x={UMRISS.x0} y={UMRISS.z0} width={UMRISS.x1 - UMRISS.x0} height={UMRISS.z1 - UMRISS.z0} fill={FARBE.tinte} />
-      {[GARAGE, BAD].map((r) => <rect key={r.x0} x={r.x0 - 0.6} y={r.z0 - 0.6} width={r.x1 - r.x0 + 1.2} height={r.z1 - r.z0 + 1.2} fill={FARBE.tinte} />)}
+      {[GARAGE, BAD, VERBINDUNG].map((r) => <rect key={r.x0} x={r.x0 - 0.6} y={r.z0 - 0.6} width={r.x1 - r.x0 + 1.2} height={r.z1 - r.z0 + 1.2} fill={FARBE.tinte} />)}
     </g>
   );
 });
@@ -224,11 +252,11 @@ const Auto = ({ x, z, grad, s }: Punkt & { grad: number; s: number }): ReactNode
     <path d="M-1.6 -2.4Q0 -4 1.6 -2.4V3H-1.6Z" fill="none" stroke={FARBE.tinte} strokeWidth="0.8" /><path d="M-0.8 -0.5H0.8V1.7H-0.8Z" fill={FARBE.tinte} />
   </g>
 );
-/** Das Gesicht der Kreatur: auf hellem Grund, wenn man sie jetzt befreien kann, grau, solange nicht, und ohne Grund, wenn sie draußen läuft. */
+/** Das Gesicht der Kreatur: auf hellem Grund, wenn man sie jetzt befreien kann, grau, solange nicht, und ohne Grund, wenn sie draußen läuft. Trägt sie jemanden, ist sie größer: Dessen Zeichen liegt mitten auf ihr, und ringsum sollen noch Ohren und Beine zu sehen sein. */
 const Tier = ({ x, z, s, stand }: NonNullable<Kartenlage['kreatur']> & { s: number }): ReactNode => (
   <g transform={`translate(${x} ${z}) scale(${s})`} data-kreatur={stand}>
-    {stand !== 'frei' && <circle r="3.7" fill={stand === 'bereit' ? TIERFARBE : '#b9b3bd'} stroke={FARBE.tinte} strokeWidth="0.8" />}
-    <g transform={`translate(0 0.3) scale(${stand === 'frei' ? 0.23 : 0.17})`} stroke={stand === 'frei' ? FARBE.creme : FARBE.tinte} strokeWidth="4" paintOrder="stroke"><KreaturG /></g>
+    {(stand === 'bereit' || stand === 'wartet') && <circle r="3.7" fill={stand === 'bereit' ? TIERFARBE : '#b9b3bd'} stroke={FARBE.tinte} strokeWidth="0.8" />}
+    <g transform={`translate(0 0.3) scale(${stand === 'frei' ? 0.23 : stand === 'traegt' ? 0.33 : 0.17})`} stroke={stand === 'frei' || stand === 'traegt' ? FARBE.creme : FARBE.tinte} strokeWidth="4" paintOrder="stroke"><KreaturG /></g>
   </g>
 );
 const TUERFARBE = { offen: '#6fae4e', bereit: '#6fae4e', zu: '#b58449', frage: FARBE.senf } as const;
@@ -239,6 +267,13 @@ const Tuer = ({ x, z, s, stand, farbe = null }: Punkt & { s: number; farbe?: Aus
     <rect x="-2.6" y="-2.6" width="5.2" height="5.2" rx="1.1" fill={farbe === null ? TUERFARBE[stand] : AUSGANGFARBEN[farbe]} stroke={FARBE.tinte} strokeWidth="0.9" />
     {stand === 'frage' ? <path d="M-1 -0.7A1 0.95 0 1 1 0.5 0.1Q0 0.4 0 0.8M0 1.55V1.56" fill="none" stroke={FARBE.tinte} strokeWidth="0.85" strokeLinecap="round" />
       : <path d={stand === 'offen' ? 'M-1.2 0H1.1M0.2 -1L1.2 0L0.2 1' : 'M-1 -0.1H1V1.2H-1ZM-0.6 -0.2V-0.7a0.6 0.6 0 0 1 1.2 0V-0.2'} fill={stand === 'offen' ? 'none' : FARBE.creme} stroke={FARBE.creme} strokeWidth={stand === 'offen' ? 0.8 : 0.35} />}
+  </g>
+);
+/** Die Schranke am Ende der Autostrecke: gelb wie ihr Schild, und darauf ein Auto von der Seite. */
+const Autotor = ({ x, z, s }: Punkt & { s: number }): ReactNode => (
+  <g transform={`translate(${x} ${z}) scale(${s})`} data-autotor strokeLinejoin="round">
+    <rect x="-3.7" y="-3.7" width="7.4" height="7.4" rx="1.9" fill={FARBE.creme} stroke={FARBE.tinte} strokeWidth="0.6" /><rect x="-2.8" y="-2.8" width="5.6" height="5.6" rx="1.1" fill="#f7bd3c" stroke={FARBE.tinte} strokeWidth="0.9" />
+    <path d="M-2 0.8V-0.3L-1 -0.5L-0.5 -1.5H0.8L1.2 -0.5L2 -0.2V0.8Z" fill={FARBE.tinte} /><path d="M-1.1 1V1.01M1.1 1V1.01" stroke={FARBE.tinte} strokeWidth="1.3" strokeLinecap="round" />
   </g>
 );
 /** Rund und in der Farbe seines Ausgangs, der eckig ist; auf der kleinen Karte ist das Bild darin nur ein Punkt. */
@@ -262,10 +297,10 @@ const Dingbild = memo(function Dingbild({ sorte, art, s, gross }: { sorte: Zeich
     case 'karton': return <g transform={`scale(${gross ? 1.8 : 1.2})`}>{ZEICHEN.start}</g>;
     case 'ausgang': return art === 'flieger' ? <Fliegermarke s={s * 0.95} x={0} z={0} stand="zu" /> : <Tuer s={s} x={0} z={0} stand="frage" />;
     case 'kasten': return <Schluessel s={s * 0.9} x={0} z={0} />;
-    case 'streich': return <Streich s={s} x={0} z={0} bereit />;
+    case 'streich': return art === 'eimer' ? <Eimermarke s={s * 0.9} x={0} z={0} /> : <Streich s={s} x={0} z={0} bereit />;
     case 'dach': return <Dach s={s * 0.9} x={0} z={0} />;
     case 'terrarium': return <Tier s={s * 1.15} x={0} z={0} stand="bereit" />;
-    case 'tor': return <Tuer s={s} x={0} z={0} stand="offen" />;
+    case 'tor': return art === 'auto' ? <Autotor s={s} x={0} z={0} /> : <Tuer s={s} x={0} z={0} stand="offen" />;
     case 'tunnel': return <circle r="1.5" fill={FARBE.tinte} stroke={FARBE.creme} strokeWidth="0.5" />;
     case 'rohr': return <circle r="1.25" fill={FARBE.creme} stroke={ROHRFARBE} strokeWidth="0.9" />;
   }
@@ -323,11 +358,13 @@ export function Kartenbild({ lage, weg, gross }: { lage: Kartenlage; weg: readon
       <Stadtzeichen s={s} />
       {weg.length > 0 && <path d={`M${[ich, ...weg].map((p) => `${p.x} ${p.z}`).join('L')}`} fill="none" stroke={FARBE.pflaume} strokeWidth={gross ? 0.9 : 1.3} strokeDasharray={gross ? '1.6 1.3' : '2.2 1.8'} strokeLinejoin="round" />}
       {lage.ausgaenge.map(({ nr, stand, farbe }) => <Tuer key={nr} s={s} x={DURCHGAENGE[nr]!.a.x} z={DURCHGAENGE[nr]!.a.z} stand={stand} farbe={farbe} />)}
+      {lage.ritt.map(({ nr, ort, farbe }) => <Tuer key={`ritt${nr}`} s={s} x={ort.x} z={ort.z} stand="offen" farbe={farbe} />)}
       <Garagenplan s={s} />
       {!draussen && lage.streiche.map(({ nr, bereit }) => <Streich key={nr} s={s} x={STREICHE[nr]!.x} z={STREICHE[nr]!.z} bereit={bereit} />)}
       {!draussen && lage.kreatur && <Tier s={s * (lage.kreatur.stand === 'bereit' ? 1.1 : 1)} {...lage.kreatur} />}
       {!lage.alle && lage.kaesten.map((nr) => <Schluessel key={nr} s={s} x={KAESTEN[nr]!.x} z={KAESTEN[nr]!.z} />)}
       {draussen && GARTENTORE.map((t) => { const { x, z } = tormitte(t); return <Tuer key={`tor${t.nr}`} s={s} x={x} z={z} stand="offen" />; })}
+      {draussen && <Autotor s={s * 0.9} {...tormitte(AUTOTOR)} />}
       {lage.flitzer && <Auto s={s * 1.1} {...lage.flitzer} />}
       {!draussen && lage.werkzeuge.map((w) => <Fund key={w.art} s={s} {...w} />)}
       {lage.gummi && <Gummimarke s={s} />}

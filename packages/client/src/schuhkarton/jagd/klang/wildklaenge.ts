@@ -55,7 +55,7 @@ export const WILDKLAENGE: Record<Wildklangname, Klang> = {
       const h = streue(r, 1150, 0.05), folge = takt(r, 9, 0.024), dauer = 0.24;
       return [
         { quelle: 'square', ab: 0, dauer, laut: 0.5, hoehe: [[0, h], [dauer, h * 0.6]], huelle: schlaege(folge, 0.018, dauer), filter: { art: 'bandpass', q: 1.1, bahn: [[0, 2600], [dauer, 1500]] } },
-        ...plumps(128, 0.24, 1, 0.22), klack(430, 0.22, 1, 0.14), klack(620, 0.33, 0.5), zisch('bandpass', 1700, 800, 0.7, 0.34, 0.7, 0.24),
+        ...plumps(128, 0.24, 1, 0.22), klack(430, 0.22, 1, 0.14), zisch('bandpass', 1700, 800, 0.7, 0.34, 0.7, 0.24),
       ];
     },
   },
@@ -63,7 +63,7 @@ export const WILDKLAENGE: Record<Wildklangname, Klang> = {
     stufe: 'laut', wichtig: 5, pause: 1.5,
     // Erst kracht der Schieber oben an, dann kommt alles auf einmal.
     baue: (r) => [
-      ...plumps(105, 0.26, 1), klack(340, 0.02, 0.7, 0.12),
+      ...plumps(105, 0.26, 1),
       { quelle: 'rauschen', ab: 0.08, dauer: 2.3, laut: 1, huelle: [[0, 0], [0.09, 1], [0.7, 0.72], [2.3, 0]], filter: { art: 'bandpass', q: 0.5, bahn: [[0, 1900], [0.5, 1300], [2.3, 800]] } },
       { quelle: 'rauschen', ab: 0.08, dauer: 1.5, laut: 0.8, huelle: ruckeln(r, 1.5, 9, 0.45), filter: { art: 'lowpass', q: 0.7, bahn: [[0, 900], [1.5, 420]] } }, ...blasen(r, 0.4, 2, 10, 0.4),
     ],
@@ -93,7 +93,7 @@ export const WILDKLAENGE: Record<Wildklangname, Klang> = {
       const folge = takt(r, 10, 0.108), dauer = 1.12;
       return [
         { quelle: 'triangle', ab: 0, dauer, laut: 1, hoehe: folge.flatMap(([t], i) => { const f = i % 2 ? 205 : 232; return [[t, f], [t + 0.06, f * 0.66]] as const; }), huelle: schlaege(folge, 0.075, dauer) },
-        { quelle: 'rauschen', ab: 0, dauer, laut: 0.8, huelle: schlaege(folge, 0.04, dauer), filter: { art: 'bandpass', q: 0.8, bahn: [[0, 950], [dauer, 900]] } },
+        { quelle: 'rauschen', ab: 0, dauer, laut: 1.6, huelle: schlaege(folge, 0.04, dauer), filter: { art: 'bandpass', q: 0.8, bahn: [[0, 1400], [dauer, 1300]] } },
       ];
     },
   },

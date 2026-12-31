@@ -1,4 +1,5 @@
 import { DINGE, festmacher, HOCHPLATTEN, KARTON, LACHEN, MOEBEL, SCHNEE, STATIONEN, TIEFE, type MoebelArt } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { ANLAUF, FAHRLINIE, PFUETZE, SCHANZE } from '@brauweg/schuhkarton-kern/jagd/autostrecke';
 import { AMEISENHUEGEL, AUSGUCK, HOEHLE, TUEMPEL, VERSATZ } from '@brauweg/schuhkarton-kern/jagd/biosphaere';
 import { HINDERNISSE, imWasser, type HindernisArt } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { ROHREBENE } from '@brauweg/schuhkarton-kern/jagd/rohre';
@@ -46,6 +47,9 @@ describe('Untergrund', () => {
     for (let x = -20; x < 100; x += 1) for (let z = -30; z < 80; z += 1) if (imWasser(x, z)) { bach += 1; expect(['wasser', 'holz', 'stein']).toContain(bei(x, z)); }
     expect(bach).toBeGreaterThan(0);
     expect(bei(-6, 20)).toBe('gras');
+  });
+  it('auf der Autostrecke: Bretter vor und auf der Schanze, dahinter die Pfütze, sonst Rasen', () => {
+    expect([bei(ANLAUF.x, ANLAUF.z), bei((SCHANZE.x0 + SCHANZE.x1) / 2, SCHANZE.z, SCHANZE.hoch / 2), bei(PFUETZE.x, PFUETZE.z), bei(FAHRLINIE[2]!.x, FAHRLINIE[2]!.z)]).toEqual(['holz', 'holz', 'wasser', 'gras']);
   });
   it('auf dem Sofa federt Polster, auf dem Kühlschrank scheppert Blech, auf den Büchern Papier, auf dem Tisch Holz', () => {
     expect((['riesensofa', 'riesenbett', 'kuehlschrank', 'buecher', 'schuhkartons', 'riesenzeile'] as const).map((a) => auf(moebel(a)))).toEqual(['stoff', 'stoff', 'blech', 'pappe', 'pappe', 'stein']);

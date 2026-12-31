@@ -166,7 +166,9 @@ export const DURCHGANG = {
   /** Sekunden von einem Ende zum anderen; beim Brett von oben nach unten oder zurück. Der Sprung von der Kante gehört dazu. */
   dauer: { brett: 0.6, klappe: 0.8, fenster: 1.3, luke: 1.5, gitter: 1.0, mauerloch: 0.9, oberlicht: 2.1, abfluss: 1.1, grabung: 1.9, rohrloch: 0.5, bodenloch: 1, wandloch: 1.2, seil: 2.1, startloch: 0.35, leiter: KARTONWERTE.leiter, bretterloch: 1.4, rutsche: 3.1, schiffsluke: 1.1, toilette: 3, kippfenster: 0.8, eichhorn: 3.2, maeher: 2.6, papierboot: 3,
     // Durch den Käfig geht niemand hindurch. Im Steigrohr klettert man hinauf; hinunter rutscht man (`rutscht`).
-    flieger: 0, steigrohr: 4.6 } satisfies Record<DurchgangArt, number>,
+    flieger: 0, steigrohr: 4.6,
+    // Vom Rohr in der Wand auf das Brett mit dem Farbeimer (eimerplatz.ts); hinunter rutscht man auch hier (`rutscht` in FARBEIMER).
+    farbrohr: 2.4 } satisfies Record<DurchgangArt, number>,
   /** Im Steigrohr von oben nach unten. */
   rutscht: 1.8,
   /** So hoch (m) springt man von einer Kante ab, bevor es hinuntergeht. */
@@ -420,10 +422,8 @@ export const TERRARIUMWERTE = {
 export const KREATUR = {
   /** Vom offenen Deckel über den Felsen bis vor die große Klappe. So lange hört sie niemand. */
   raus: 4.8,
-  /** Fängt sie niemand, hat sie nach dieser Zeit genug und trottet heim. */
-  frei: 75,
   /** Schneller als ein Mensch, langsamer als die Hand. Kommt die ihr so nah (`erschrickt`), rennt sie `sprintet` lang; danach ist sie so lange außer Atem (`schnauft`). */
-  trippelt: 5.2, trottet: 3.4, rennt: 8.8, keucht: 3.6,
+  trippelt: 5.2, rennt: 8.8, keucht: 3.6,
   erschrickt: 4.6, sprintet: 1.1, schnauft: 1.5,
   /** Ab und zu bleibt sie sitzen und schaut: im Schnitt nach so vielen Stellen ihres Wegs, und so lange. */
   sitzt: { nach: 5, von: 0.7, bis: 1.5 },
@@ -431,6 +431,48 @@ export const KREATUR = {
   laut: 1.3,
   /** So lange zappelt sie in der Hand, bevor die sie loslässt, und so schnell flattert sie heim. */
   hand: 1.4, fliegt: 15, flug: { von: 2.4, bis: 4.6 },
+} as const;
+
+/**
+ * Auf der Kreatur reiten (ritt.ts, reiten.ts). Meter, Sekunden, m/s, m/s². Schneller als zu Fuß (4,8) und langsamer als die Hand (9,4): Wer geradeaus flieht, wird eingeholt, wer Haken schlägt und die
+ * Wände nimmt, nicht.
+ */
+export const RITT = {
+  /** So breit und hoch ist sie mit jemandem darauf. */
+  radius: 0.45, hoehe: 1.5,
+  /** So nah muss man sein, um aufzuspringen, und so viel höher oder tiefer darf man stehen. */
+  reichweite: 2.5, hoch: 1.2,
+  /** Der Satz auf ihren Rücken; diesen Anteil davon duckt sie sich erst, und er holt aus. */
+  steigt: 0.75, duckt: 0.3,
+  tempo: 7.2, gas: 26, bremse: 34, /** Bogenmaß je Sekunde. */ dreht: 12,
+  /** An der Wand, in jede Richtung. */
+  wand: 5,
+  /** So niedrig, dass sie einfach weiterläuft, und bis hierher springt sie mit einem Satz hinauf oder darüber. Alles Höhere klettert sie hoch. */
+  stufe: 0.35, huepft: 2.1, /** So viel höher als nötig. */ luft: 0.3, schwerkraft: 24, /** So viele Sekunden vorher springt sie ab. */ voraus: 0.26,
+  /** Höher als das reichen ihre Füße nie: Darüber ist die Decke. */
+  decke: 9.7,
+  /** Die Schwelle in den Türen des Alien zu Garage und Bad. */
+  schwelle: 0.9,
+  /** So lange braucht sie über eine Kante, und so weit dahinter steht sie. */
+  kante: 0.3, dahinter: 0.15,
+  /** Unter einem Brett, das so weit (m) aus der Wand ragt, läuft sie nach vorn und darum herum. */
+  ueberhang: 3.2,
+  /** So viel Platz (m) ist an der Wand für den Reiter hinter ihr. */
+  davor: 0.6,
+  /** Wer den Stick weniger weit drückt, klettert über die Kante hinab, statt darüber hinauszusegeln. */
+  gemaechlich: 0.8,
+  /** Mit offenen Flügeln: so schnell voran und hinunter, so eng die Kurven (Bogenmaß je Sekunde). Fällt sie nach einem Sprung so tief, spannt sie sie von selbst auf. */
+  segelt: 6.2, sinkt: 2.8, kurve: 3.6, flattertAb: 0.9,
+  /** So schnell stößt sie sich von der Wand ab, von ihr weg und hinauf. */
+  stoesst: 4.5, hochAb: 3,
+  /** Vor einem Ausgang: So weit darf sie davon weg sein, geradeaus und zur Seite, und so weit unter seinem Rand. */
+  ausgang: { weit: 2, seite: 0.7, tiefer: 1.4 },
+  /** Kommt die Hand dem Reiter so nah, hat sie genau ihn. Weiter daneben erwischt sie nur die Kreatur, und die ist größer. */
+  genau: 0.8,
+  /** Abgeworfen: so fliegt er weg, und so lange liegt er. */
+  wirftAb: { vor: 4.2, hoch: 4.8, liegen: 1.7 },
+  /** Ist ein Mensch so nah, wird sie langsam, setzt sich und schaut ihn an, höchstens so lange. Danach läuft sie eine Weile weiter, sonst käme sie nie vom Fleck. */
+  neugier: { weit: 3.6, setztSich: 2.4, schleicht: 1.7, dauer: 3.2, satt: 5 },
 } as const;
 
 // ---------------------------------------------------------------- Dinge und Spuren
@@ -479,6 +521,19 @@ export const FLITZER = {
   stoss: { nah: 9, fern: 4, hoch: 4 },
   /** Hier steht es am Anfang, je Runde woanders: So weit rundherum ist frei, und so weit sind Löcher und alles mit einem eigenen Knopf weg. */
   start: { frei: 0.9, loch: 1.9, knopf: 2.6, karton: 3 },
+  /**
+   * Im Garten rollt es schwerer als auf Dielen (autostrecke.ts): So viel bleibt vom Tempo auf dem Rasen, mitten durch einen Busch, auf den Ästen und in der Pfütze. Im hohen Gras und im Bach gilt
+   * dasselbe wie zu Fuß (GARTENWERTE), wenn das weniger ist. Auf Brettern rollt es wie im Haus.
+   */
+  rasen: 0.66, busch: 0.55, holpern: 0.42, matsch: 0.25,
+  /** Über die Kante der Schanze: dieser Anteil vom Tempo geht nach oben. Mit Anlauf reicht es über die ganze Pfütze, getrödelt nicht. */
+  schanze: 0.36,
+  /** So viele Sekunden braucht die Schranke am Ende, bis sie oben ist. */
+  schranke: 2,
+  /** Draußen gegen etwas gefahren, schlingert es: so viele Sekunden, so kräftig schwenkt die Schnauze (Bogenmaß je Sekunde), und so viel bleibt dabei vom Tempo. */
+  schlingern: { dauer: 0.7, weit: 7, tempo: 0.55 },
+  /** Steht es im Garten so lange herum (Sekunden), kommt es an seinen Platz im Haus zurück, und nach einer Flucht auch; dort ist dann so viel frei, und so weit sind alle weg. */
+  heim: { leer: 30, flucht: 20, frei: 0.6, leute: 2 },
 } as const;
 
 /** Jeder Tritt am Boden bleibt eine Weile stehen, in der Farbe dessen, der lief. */
@@ -1005,4 +1060,30 @@ export const BLATT = {
   blick: 1.5, dreht: 9, heran: 12,
   /** So lange ist nach einem Klatscher Ruhe, ehe das Alien denselben noch einmal hört. */
   krachPause: 0.8,
+} as const;
+
+/** Der große Farbeimer auf dem Brett in der Garage (eimer.ts). Alle Zeiten in Sekunden, `pause` und was davor steht ab dem Druck. */
+export const FARBEIMER = {
+  /** So nah muss man am Platz dahinter stehen. */
+  reichweite: 1.15,
+  /** Er stemmt sich dagegen, der Eimer kippt über die Kante, und dann fällt er. Bis er kippt, kann ihn das Alien noch davon abhalten. */
+  hin: 0.25, kippt: 0.65, faellt: 0.6,
+  /** Danach tritt er an die Kante und schaut ihm nach, bis so lange nach dem Knall. */
+  staunt: 0.5,
+  /** So lange nach dem Druck steht der nächste oben. Am Ende davon zieht ihn die Winde hinauf: Haken senken, aufrichten, heben, zurückrollen, absetzen. */
+  pause: 38, winde: { haken: 2.4, richtet: 0.9, hebt: 6, rollt: 1.7, setzt: 0.6 },
+  /** So nah (m) am Aufschlag trifft er eine Hand und einen Menschen, und der darf nicht höher stehen als `hoch`. */
+  hand: 2.2, mensch: 1.5, hoch: 2,
+  /** Die getroffene Hand lässt los und tut so lange nichts; so lange klebt ihrem Alien die Farbe am Rand der Augen. */
+  benommen: 1.5, geblendet: 2.5,
+  /** So lange bleibt, wen er trifft, danach bunt. */
+  bunt: 12,
+  /** So lange liegt die Farbe auf dem Boden, so viele Tritte weit trägt man sie, und so lange sieht man die. */
+  klecks: 25, tritte: 18, spur: 30,
+  /** In der Farbe rutscht man: So schnell (je Sekunde) greifen die Sohlen noch, und so lange klebt sie danach daran. */
+  griff: 4.2, glatt: 0.3,
+  /** So lange läuft man im Rohr an der Abzweigung gegen das Blech, bis es hinaufgeht, und so schnell geht es hinunter. */
+  drang: 0.3, rutscht: 1.1,
+  /** So lange ist, wer ihn kippte, noch zu hören, wenn das Alien horcht. */
+  laut: 3,
 } as const;

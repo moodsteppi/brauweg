@@ -8,7 +8,7 @@ import { beben, bogen, perk, streue, zisch, type Bahn } from '../../klang/schich
 import { kalimba, klack, ruckeln, schlaege } from './bausteine';
 import type { Klang } from './rezepte';
 
-export const KREATURNAMEN = ['glas_quietscht', 'gloeckchen_rasselt', 'kreatur_trippelt', 'kreatur_fiept', 'kreatur_quietscht', 'kreatur_los', 'kreatur_gefangen', 'kreatur_gaehnt'] as const;
+export const KREATURNAMEN = ['glas_quietscht', 'gloeckchen_rasselt', 'kreatur_trippelt', 'kreatur_fiept', 'kreatur_quietscht', 'kreatur_los', 'kreatur_gefangen', 'kreatur_klettert', 'kreatur_fluegel', 'kreatur_juchzt'] as const;
 export type Kreaturname = (typeof KREATURNAMEN)[number];
 
 /** Zwei kurze Laute hintereinander, der zweite etwas höher: „fi-iep". */
@@ -69,6 +69,40 @@ export const KREATURKLAENGE: Record<Kreaturname, Klang> = {
       ];
     },
   },
+  kreatur_klettert: {
+    stufe: 'mittel', wichtig: 4, pause: 0.3,
+    // An der Wand: dieselben Füßchen, aber schneller und mit Krallen, die in der Tapete kratzen.
+    baue: (r) => {
+      const folge = [0, 0.028, 0.075, 0.1, 0.15, 0.178, 0.225, 0.25].map((t, i) => [t + r() * 0.006, (i % 2 ? 0.65 : 1) * (1 - i * 0.04)] as const), dauer = 0.31, h = streue(r, 1750, 0.07);
+      return [
+        { quelle: 'triangle', ab: 0, dauer, laut: 0.8, hoehe: folge.flatMap(([t], i) => { const f = h * (i % 2 ? 1.2 : 1); return [[t, f], [t + 0.016, f * 0.8]] as const; }), huelle: schlaege(folge, 0.022, dauer) },
+        { quelle: 'rauschen', ab: 0, dauer, laut: 0.9, huelle: schlaege(folge, 0.02, dauer), filter: { art: 'bandpass', q: 1.6, bahn: [[0, 3900], [dauer, 3300]] } },
+      ];
+    },
+  },
+  kreatur_fluegel: {
+    stufe: 'mittel', wichtig: 3, pause: 0.44,
+    // Zwei große Schläge mit viel Luft darin, wie ein Laken, das man ausschüttelt.
+    baue: (r) => {
+      const h = streue(r, 520, 0.08), folge = [[0, 0.7], [0.21, 1]] as const, dauer = 0.46;
+      return [
+        { quelle: 'rauschen', ab: 0, dauer, laut: 1, huelle: schlaege(folge, 0.15, dauer), filter: { art: 'bandpass', q: 0.7, bahn: [[0, h * 1.3], [0.05, h * 3.4], [0.19, h * 1.4], [0.26, h * 3.8], [dauer, h * 1.2]] } },
+        { quelle: 'sine', ab: 0, dauer, laut: 0.22, hoehe: [[0, 150], [0.12, 92], [0.21, 160], [dauer, 88]], huelle: schlaege(folge, 0.1, dauer) },
+      ];
+    },
+  },
+  kreatur_juchzt: {
+    stufe: 'mittel', wichtig: 4, pause: 1.6,
+    // Beide zugleich: Er ruft „Juhu!", und sie fiept eine Terz darüber mit.
+    baue: (r) => {
+      const h = streue(r, 640, 0.05);
+      return [
+        { quelle: 'triangle', ab: 0, dauer: 0.42, laut: 1, hoehe: [[0, h], [0.09, h * 1.06], [0.13, h * 1.5], [0.3, h * 1.62], [0.42, h * 1.34]], huelle: bogen(0.42, 0.02, 0.16) },
+        { quelle: 'sine', ab: 0, dauer: 0.42, laut: 0.4, hoehe: [[0, h * 2], [0.09, h * 2.1], [0.13, h * 3], [0.3, h * 3.2], [0.42, h * 2.7]], huelle: bogen(0.42, 0.02, 0.16) },
+        fiep(h * 2.52, 0.16, 0.5), fiep(h * 3.02, 0.3, 0.55),
+      ];
+    },
+  },
   kreatur_los: {
     stufe: 'laut', wichtig: 5, pause: 2, mitte: true, imHaus: true, platz: true,
     // Auf Zehenspitzen: drei gezupfte Töne hinunter, und dann kichert etwas. Beide Seiten hören es, die einen freuen sich, das Alien nicht.
@@ -83,15 +117,6 @@ export const KREATURKLAENGE: Record<Kreaturname, Klang> = {
     baue: (r) => { const h = streue(r, 2100, 0.04); return [
       { quelle: 'sine', ab: 0, dauer: 0.42, laut: 1, hoehe: beben([[0, h * 1.15], [0.42, h * 0.5]], 17, 0.05), huelle: bogen(0.42, 0.01, 0.25) },
       klack(300, 0.02, 0.7, 0.12), zisch('lowpass', 1500, 400, 0.8, 0.16, 0.6, 0.02), kalimba(67, 0.4, 0.4, 0.6),
-    ]; },
-  },
-  kreatur_gaehnt: {
-    stufe: 'mittel', wichtig: 4, pause: 2, mitte: true, imHaus: true,
-    // „Uaah": weit auf und langsam hinunter.
-    baue: (r) => { const h = streue(r, 980, 0.04), dauer = 0.95; return [
-      { quelle: 'triangle', ab: 0, dauer, laut: 1, hoehe: beben([[0, h], [0.24, h * 1.25], [dauer, h * 0.55]], 6, 0.02), huelle: bogen(dauer, 0.12, 0.5), filter: { art: 'lowpass', q: 1.2, bahn: [[0, 1200], [0.3, 3200], [dauer, 900]] } },
-      { quelle: 'rauschen', ab: 0.1, dauer: 0.7, laut: 0.18, huelle: bogen(0.7, 0.15, 0.4), filter: { art: 'bandpass', q: 1, bahn: [[0, 1800], [0.7, 900]] } },
-      kalimba(64, 0.9, 0.35, 0.4),
     ]; },
   },
 };
