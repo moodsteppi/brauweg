@@ -6,10 +6,11 @@ import { ROHREBENE } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import { verteileSkins } from '@brauweg/schuhkarton-kern/jagd/skins';
 import { STADTEBENE, STADTFEST } from '@brauweg/schuhkarton-kern/jagd/stadt';
 import { imSchaum } from '@brauweg/schuhkarton-kern/jagd/wanne';
-import type { Flaeche, MenschId, MenschSicht, MenschZustand, Punkt, Punkt3, Schlupf, Sicht, Sitz } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { Blattsprung, Flaeche, MenschId, MenschSicht, MenschZustand, Punkt, Punkt3, Schlupf, Sicht, Sitz } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { KANTE, SCHLAG } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { taktanteil } from './alienfuehrung';
+import { blatthaltung } from './blattbild';
 import { bildhoehe, ebeneVon, type Ebene } from './ebene';
 import type { MenschZustandsname } from '../modelle/mensch';
 import type { Tritt } from '../modelle/mensch/tritte';
@@ -36,6 +37,8 @@ export interface Haltungslage {
   tanzt?: boolean;
   /** Er sitzt im Flitzer, auch wenn der gerade nicht fährt, sondern in der Hand hängt oder fliegt. */
   imAuto?: boolean;
+  /** In den Blättern der Liane: in welchem, und wie hoch seine Füße gerade im Bild sind. */
+  blatt?: (Pick<Blattsprung, 'nr' | 'lage' | 'dauer'> & { fuesse: number }) | null;
 }
 /** Wer im Flitzer sitzt, und wo dessen Sitz im Bild gerade ist. */
 export interface Autositz { mensch: MenschId; ort: Matrix4 }
@@ -55,6 +58,7 @@ export function haltungAus(l: Haltungslage): { name: MenschZustandsname; tempo: 
   if (l.zustand === 'zielt') return { name: 'zieht_ab', tempo: 0.5 };
   if (l.zustand === 'hangelt') return { name: 'klettert', tempo: l.tempo };
   if (l.zustand === 'fliegt') return { name: 'faehrt', tempo: l.tempo };
+  if (l.blatt && (l.zustand === 'federt' || l.zustand === 'schnellt')) return blatthaltung(l.blatt, l.blatt.fuesse);
   if (l.zustand === 'schluepft') return { name: l.schlupf ? schlupfhaltung(l.schlupf.ding, l.schlupf.raus) : 'laeuft', tempo: l.tempo };
   return { name: l.zustand, tempo: l.tempo };
 }
@@ -233,7 +237,7 @@ export class Figuren {
 
       // Das Knacken und die Sabotage kennt nur der Server; die Vorhersage steht dabei bloß still.
       const zustand = l !== m && l.zustand === 'steht' && (m.zustand === 'knackt' || m.zustand === 'sabotiert') ? m.zustand : l.zustand;
-      const { name, tempo } = haltungAus({ zustand, tempo: l.tempo, amBoden: l.amBoden, hoch: hochVon(l), rest: l.liegt ?? SCHLAG.liegen - (f.geworfen ?? 0), schlupf: l.schlupf, sabotage: sabotage.get(id) ?? null, takt: m.zustand === 'zappelt' ? taktVon(eigen ? b.neu : b.bis, id) : undefined, tanzt: m.tanzt !== undefined, imAuto });
+      const { name, tempo } = haltungAus({ zustand, blatt: l.blatt ? { ...l.blatt, fuesse: o.y } : null, tempo: l.tempo, amBoden: l.amBoden, hoch: hochVon(l), rest: l.liegt ?? SCHLAG.liegen - (f.geworfen ?? 0), schlupf: l.schlupf, sabotage: sabotage.get(id) ?? null, takt: m.zustand === 'zappelt' ? taktVon(eigen ? b.neu : b.bis, id) : undefined, tanzt: m.tanzt !== undefined, imAuto });
       if (springt) f.modell.zustand(springt); else f.modell.zustand(name, tempo);
       f.modell.unangreifbar(m.blinkt);
       // Sich selbst hört man auch, wenn die Kamera die eigene Figur gerade nicht zeigt.
@@ -248,7 +252,7 @@ export class Figuren {
         // Je höher der Sprung, desto kleiner der Fleck: Daran sieht man, wie weit es hinabgeht.
         this.flecken.push([p.x, y, p.z, 0.8 * Math.max(0.45, 1 - (p.y - y) * 0.16)]);
       }
-      if ((gruppe.visible || id === ich) && !inHand && !imAuto && l.gang === null && !f.schwebt) this.fuesse.push({ mensch: id, x: o.x, y: o.y, z: o.z, tempo: l.tempo });
+      if ((gruppe.visible || id === ich) && !inHand && !imAuto && l.gang === null && !f.schwebt) this.fuesse.push({ mensch: id, x: o.x, y: o.y, z: o.z, tempo: l.tempo, blatt: l.blatt ?? null });
     }
     this.hauben.fertig();
   }

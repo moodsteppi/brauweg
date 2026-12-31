@@ -32,6 +32,8 @@ import { ALIEN, DT, ERKUNDEN, HORCHEN, MENSCH, TRAGEN, WURF } from '../werte.js'
 import { aufDemBrett, luftstick, neueFliegerhand, type Fliegerhand } from './flieger.js';
 import { geradeFrei, handlichter, inSpanne, kennung, knotenBei, lagemacher, netz, pflichtVon, sucheWege, weit, wegNach, type Karte, type Knoten, type Lage, type Wegstueck } from './gemeinsam.js';
 import { knackzug, neueKnackhand, type Knackhand } from './knacker.js';
+import { blattplan } from './blatthand.js';
+import { WANNE } from '../badezimmer.js';
 import { ausDerWanne } from './wasser.js';
 import { BLICK, FLUCHT, MENSCHEN, STILL, VORHABEN, WEGE, WESEN, type MenschStaerke, type Spanne, type Staerke } from './werte.js';
 import { eigeneFolge, geschickt, nimmtDenFlieger, springtHinaus, zieheMensch, type MenschWesen } from './wesen.js';
@@ -144,6 +146,14 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
   /** So viele Meter vor dem Rand des Lichts lässt er alles fallen. */
   const vorsicht = ({ wesen: { mut } }: Merker): number => FLUCHT.vorsicht - WESEN.vorsicht * mut;
   const laufe = ({ k, sitz, m, f }: Bild, x: number, z: number, springen = false): void => {
+    if (f.blatt) {
+      // Auf dem Blatt drückt er einmal je Landung.
+      const wartet = f.blatt.lage === 'federt' && f.blatt.hin === null;
+      if (!wartet) m.zugUm = null; else m.zugUm ??= k.zeit - f.blatt.seit + blattplan(f.blatt, m.st.zugtakt, k.zufall());
+      k.handeln(sitz, { art: 'laufen', x, z, springen: false, zieht: m.zugUm !== null && k.zeit + DT >= m.zugUm });
+      m.springt = false;
+      return;
+    }
     const haengt = Boolean(f.klettert ?? f.schwimmt ?? f.gang?.zug), zieht = haengt && !springen && m.zugUm !== null && k.zeit + DT >= m.zugUm;
     if (!haengt) m.zugUm = null; else if (zieht || m.zugUm === null) m.zugUm = k.zeit + inSpanne(m.st.zugtakt, k.zufall());
     k.handeln(sitz, { art: 'laufen', x, z, springen, zieht });
@@ -191,7 +201,7 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
       if (k.zeit < m.flucht.bis && l > 0.25) { laufe(b, dx / l, dz / l, steckt(b)); return true; }
       m.flucht = null; m.neuUm = 0;
     }
-    if (f.hochzug || (!f.amBoden && !f.klettert) || untenDrin(f.y) || imKarton(f) || hinterGlas(f)) return false;
+    if (f.hochzug || (!f.amBoden && !f.klettert && !f.blatt) || untenDrin(f.y) || imKarton(f) || hinterGlas(f)) return false;
     // Unter dem Tisch zählt nur, ob die Hand genau diesen Tisch will.
     // Im Grünen sieht es ihn nicht: Da schreckt ihn erst, wenn es zugreift, und im Heckengang nicht einmal das.
     const gruen = gruenBei(ich)?.art;
@@ -204,7 +214,8 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
     if (!schatten) { m.gefahr = null; return false; }
     m.gefahr ??= { seit: k.zeit, reaktion: inSpanne(m.st.reaktion, k.zufall()) * (k.zufall() < m.st.uebersieht ? 2 : 1) };
     if (k.zeit - m.gefahr.seit < m.gefahr.reaktion) return false;
-    // An der Hecke kommt er nicht weg, nur hinunter.
+    // An der Hecke kommt er nicht weg, nur hinunter. Von der Liane springt er ab.
+    if (f.blatt) { m.gefahr = null; verwerfe(m); m.neuUm = 0; laufe(b, 1, 0); return true; }
     if (f.klettert) { m.gefahr = null; verwerfe(m); m.neuUm = 0; laufe(b, 0, 0, !m.springt); return true; }
     verwerfe(m);
     m.flucht = { ort: ausweichen(b, schatten), bis: k.zeit + inSpanne(FLUCHT.dauer, k.zufall()) };
@@ -516,6 +527,18 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
     return true;
   }
 
+  /** Auf den Blättern der Liane bleibt nur, wer hinaufwill. Wen eines auffing, weil er vom Rand fiel, der springt wieder ab. */
+  function aufDemBlatt(b: Bild): boolean {
+    const { f, m, k } = b, kante = m.weg[0]?.kante;
+    if (!f.blatt) return false;
+    const will = kante?.art === 'springen' && netz().knoten[kante.nach]!.y >= WANNE.rand - MENSCH.stufe && m.uebergangSeit !== null;
+    if (will && k.zeit - m.uebergangSeit! < WEGE.blaetter) { m.hobAb = true; laufe(b, 0, 0); return true; }
+    if (will) m.gesperrt.set(kennung(m.weg[0]!.von, kante.nach), k.zeit + WEGE.sperre);
+    verwerfe(m); m.neuUm = 0;
+    laufe(b, 1, 0);
+    return true;
+  }
+
   // -------------------------------------------------------------- Ein Takt
 
   function denke(b: Bild): void {
@@ -558,7 +581,7 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
     // In der Badewanne gibt es kein Wegenetz: Wer hineinfiel, will erst einmal heraus.
     const heraus = ausDerWanne(f);
     if (heraus) { verwerfe(m); m.flucht = null; m.neuUm = 0; if (!still(b)) laufe(b, heraus.x, heraus.z, steckt(b)); return; }
-    if (flucht(b) || still(b)) return;
+    if (flucht(b) || aufDemBlatt(b) || still(b)) return;
     if (f.amBoden && !f.gang && lauert(b)) { steh(b); return; }
     const gebunden = m.uebergangSeit !== null || f.hochzug !== null || f.gang !== null || f.schlupf !== null || !f.amBoden, arbeitet = amWerk(ich.zustand);
     // Kommt das Licht, entscheidet er sofort neu, sonst hin und wieder. Auch, wenn ihm eben das Versteck weggenommen wurde.

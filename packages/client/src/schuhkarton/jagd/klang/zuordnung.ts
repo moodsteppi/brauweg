@@ -8,7 +8,7 @@
  * Still bleiben darf ein Vorfall nur mit Grund: `{ stumm: '…' }`.
  */
 import { DINGE, DURCHGAENGE, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
-import type { DingArt, DurchgangArt, EreignisInhalt, Pannenart, Rolle, SpielArt, StreichSicht } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { Blattwas, DingArt, DurchgangArt, EreignisInhalt, Pannenart, Rolle, SpielArt, StreichSicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { STREICH } from '@brauweg/schuhkarton-kern/jagd/werte';
 import type { Stimmung } from '../../klang/stimme';
 import type { Klangname } from './rezepte';
@@ -31,6 +31,8 @@ type Zuordnung = { readonly [A in Ereignisart]: Antwort | ((e: Extract<EreignisI
 
 const DURCHGANG: Record<DurchgangArt, Klangname> = { brett: 'dielen', klappe: 'klappe', fenster: 'klappe', luke: 'dielen', gitter: 'gitter', mauerloch: 'broeckeln', oberlicht: 'seil', abfluss: 'rohr_rutscht', toilette: 'spuelung', grabung: 'broeckeln', rohrloch: 'blech_beult', bretterloch: 'holz_bricht', rutsche: 'rohr_rutscht', schiffsluke: 'klappe', bodenloch: 'rolle_rutscht', wandloch: 'pappe_schlupf', seil: 'seil', leiter: 'diele_knarrt', flieger: 'gitter', steigrohr: 'blech_beult' };
 const STADT: Record<'warnt' | 'laeutet' | 'gefunden' | 'getauscht', Klangname | readonly Klangname[]> = { warnt: 'gloeckchen', laeutet: ['gloeckchen', 'dose_scheppert'], gefunden: 'schluessel', getauscht: ['schluessel_alle', 'knopf_klackt'] };
+/** Auf den Blättern der Liane. */
+const BLATT: Record<Blattwas, Klangname | readonly Klangname[]> = { landet: 'versteck_laub', schnellt: 'sprung', hopst: 'sprung', daneben: ['landung', 'knack_fehler'], rutscht: ['ranken_halten', 'knack_fehler'] };
 /** Beim Heben klingt Hohles aus Pappe anders als der Rest. */
 const PAPPE: ReadonlySet<DingArt | undefined> = new Set(['karton', 'schachtel', 'klorolle']);
 const ausPappe = (ding: number): boolean => PAPPE.has(DINGE[ding]?.art);
@@ -67,6 +69,8 @@ export const ZUORDNUNG: Zuordnung = {
   // Wer durch die Luft flog, fällt auf den Rücken, und das klingt schon im Bild (`ruecken` in bildklang.ts). Hier kommt nur dazu, dass es eingeschlagen hat.
   landung: (e) => (e.wucht === undefined ? 'landung' : e.wucht >= 9 ? 'einschlag' : { stumm: 'Den Sturz auf den Rücken lässt das Bild klingen.' }),
   platsch: (e) => (e.laut ? 'platsch_laut' : 'platsch_leise'),
+  // Den Ton dazu, der mit jedem Treffer steigt, gibt anschluss.ts. Daneben klatscht das Blatt.
+  blatt: (e) => BLATT[e.was],
   schlupf: (e) => STOFF[DINGE[e.ding]?.art as DingArt]?.[1],
   durchgang: (e) => DURCHGANG[DURCHGAENGE[e.durchgang]?.art as DurchgangArt],
   knackZug: (e) => (e.gut ? 'knack_gut' : 'knack_fehler'),

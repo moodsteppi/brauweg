@@ -112,8 +112,8 @@ test('Wasser: Heraus geht es an den Ranken und an den Wattestäbchen, auf ein Bo
   assert.ok(f.y > PEGEL.ruhe, `auf dem Schwamm: ${f.y}`);
 });
 
-test('Außen hinauf: An beiden Ranken kommt man vom Boden bis auf den Rand', () => {
-  for (const [x, z, r] of [[8.8, 56.6, { x: 0, z: 1 }], [22.9, 60.3, { x: -1, z: 0 }]] as const) {
+test('Außen hinauf: An der Ranke vorn klettert man vom Boden bis auf den Rand (rechts springt man von Blatt zu Blatt, jagd-blattsprung)', () => {
+  for (const [x, z, r] of [[8.8, 56.6, { x: 0, z: 1 }]] as const) {
     const { f } = geh(neueLauffigur({ x, y: 0, z }), 5, (_t, e) => (e.y >= WANNE.rand - 0.05 ? STILL : { ...r, springen: false }));
     assert.ok(nah(f.y, WANNE.rand, 0.01), `${x}: ${f.y} ${f.zustand}`);
   }

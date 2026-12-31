@@ -41,6 +41,8 @@ export type TatArt =
   | 'giessen'
   /** Der Weg durch die Luft: an die Hakenkanone, abdrücken, ans Seil, daran hinauf im Takt, ins Papierflugzeug. Und im Steigrohr: wieder hinunter. */
   | 'zielen' | 'schiessen' | 'hangeln' | 'seiltakt' | 'abheben' | 'umkehren'
+  /** Auf den Blättern der Liane: drücken, wenn das Blatt umkehrt. */
+  | 'federn'
   /** Vor dem Terrarium: die Kreatur befreien. */
   | 'terrarium'
   /** Der Flitzer: hinein und wieder heraus. */
@@ -71,7 +73,7 @@ export interface Tat {
 
 const tat = (art: TatArt, stand: number | null = null, laeuft = false): Tat => ({ art, stand, laeuft });
 /** Hier zählt ein Druck nur im Takt; der Ring um den Knopf zeigt, wann. */
-export const brauchtTakt = (art: TatArt): boolean => art === 'zappeln' || art === 'ziehen' || art === 'seiltakt';
+export const brauchtTakt = (art: TatArt): boolean => art === 'zappeln' || art === 'ziehen' || art === 'seiltakt' || art === 'federn';
 /** Ein kurzer Druck, der im selben Takt wirkt: Er geht als `zieht` mit der Eingabe hinaus und nicht als Aktion. */
 export const ziehtSofort = (art: TatArt): boolean => brauchtTakt(art) || art === 'schiessen';
 /** Hier lässt ein zweiter Knopf los: die Kanone stehen lassen, vom Seil springen. */
@@ -144,6 +146,8 @@ export function wasTutTun(sicht: Sicht, ich: MenschSicht): Tat {
   // Durch die Luft geflogen und noch nicht wieder auf den Beinen, mitten im Satz ins Versteck oder mit beiden Händen an einer Maschine: Da bewirkt kein Knopf etwas.
   if (ich.gang !== null || ich.zustand === 'geworfen' || ich.zustand === 'schluepft' || ich.zustand === 'sabotiert') return tat('unterwegs');
 
+  // In der Luft bleibt der Knopf stehen: Der Ring läuft schon auf die Landung zu.
+  if (ich.blatt && ich.zustand !== 'steht' && ich.zustand !== 'laeuft') return tat('federn');
   if (ich.zustand === 'klettert') return tat(handDroht(sicht, ich) ? 'nichts' : 'ziehen');
   // Im Wasser derselbe Takt wie an der Wand: Ein Druck ist ein Schwimmzug.
   if (ich.zustand === 'schwimmt') return tat('ziehen');

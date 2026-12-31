@@ -72,7 +72,7 @@ export const hoertNurSie = (s: Sicht | null): boolean => s !== null && s.ich.rol
 /** Diese Vorfälle machen Menschen, oder das Haus macht sie. Alles andere tut es selbst, oder es ist eine Meldung. */
 const VON_MENSCHEN: ReadonlySet<EreignisSicht['art']> = new Set<EreignisSicht['art']>([
   'sprung', 'schlupf', 'durchgang', 'angesetzt', 'ausgangOffen', 'werkzeug', 'knackZug', 'riegel', 'schluessel', 'bekleckst', 'einsteigen', 'aussteigen', 'rumms', 'terrariumLaerm', 'laerm', 'scheppern', 'krach', 'streich',
-  'aufgestemmt', 'platsch', 'gegossen', 'post',
+  'aufgestemmt', 'platsch', 'gegossen', 'post', 'blatt',
 ]);
 export const dringtDurch = (e: EreignisSicht, s: Sicht | null): boolean => !hoertNurSie(s) || !(VON_MENSCHEN.has(e.art) || (e.art === 'landung' && e.wucht === undefined) || (e.art === 'dach' && e.mensch !== null));
 /** Aus dem Bild hört es dann nur noch, was es selbst in der Hand hat: das Einmachglas und dessen Deckel. */
@@ -141,6 +141,8 @@ export function verbindeJagdKlang(netz: Jagdquelle, rolle: Rolle, wahl: Anschlus
     const s = netz.ablauf.sicht;
     // Wer geflogen kommt, landet nicht auf den Füßen.
     if (e.art === 'landung' && e.wucht === undefined && s) klang?.klinge(`schritt_${untergrundBei(e, bodenAus(s, fest(s)))}`, e, landestaerke(e.hoehe));
+    // Jeder Treffer hintereinander klingt einen Schritt höher, ein ganz genauer mit der Quinte dazu.
+    if (e.art === 'blatt' && e.was === 'schnellt') for (const halbton of e.genau ? [0, 7] : [0]) klang?.klinge('knack_gut', e, 0.9, 2 ** ((2 * Math.min(e.folge - 1, 6) + halbton) / 12));
   };
   const takt = new Bildtakt<{ e: EreignisSicht; ort?: Ort }>(({ e, ort }) => gib(e, ort));
   const neu = (): void => { klang?.entsorgen(); klang = pult && klangJagd(pult, { rolle, spur: spur.da }); };

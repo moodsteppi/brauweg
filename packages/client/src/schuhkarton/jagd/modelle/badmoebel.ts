@@ -258,8 +258,10 @@ function pflanzen({ k, fest, oben }: Abteil, z: Zufall, ecken: number): void {
     const p = Array.from({ length: 6 }, (_, i): readonly [number, number] => { const t = i / 5; return [weit * t * (0.4 + 0.6 * t), lang * (1.5 * t - 0.75 * t * t) * 1.33]; });
     k.haut(p.map(([d, y], i) => { const b = 0.17 * Math.sin(Math.PI * (0.18 + 0.8 * (i / 5))) + 0.01; return [[-b, y, d], [0, y + 0.05, d], [b, y, d], [0, y - 0.03, d]] as P3[]; }), { farbe, muster: 'stift', linie: 1 });
   });
-  k.an(fest, () => k.bei(lage(mittel.x, 0, mittel.z), () => k.stueck(() => { for (let i = 0; i < 6; i++) halm((i / 6) * 6.283 + 0.3, 0.9 + z() * 0.3, 1.0 + z() * 0.2, BLATTGRUEN[(i + 1) % 3]!); })));
-  k.an(oben, () => k.bei(lage(mittel.x, 0, mittel.z), () => k.stueck(() => { for (let i = 0; i < 13; i++) halm(i * 2.4, 1.9 + z() * 1.2, 0.5 + (i % 3) * 0.32, i % 4 ? BLATTGRUEN[i % 3]! : '#cfe08a'); })));
+  // Nach hinten bleibt Platz: Dort springt jemand in die Blätter der Liane.
+  const frei = (w: number): number => { const d = Math.atan2(Math.sin(w - R), Math.cos(w - R)); return R + Math.sign(d || 1) * Math.max(1.15 + 0.2 * Math.abs(d), Math.abs(d)); };
+  k.an(fest, () => k.bei(lage(mittel.x, 0, mittel.z), () => k.stueck(() => { for (let i = 0; i < 6; i++) halm(frei((i / 6) * 6.283 + 0.3), 0.9 + z() * 0.3, 1.0 + z() * 0.2, BLATTGRUEN[(i + 1) % 3]!); })));
+  k.an(oben, () => k.bei(lage(mittel.x, 0, mittel.z), () => k.stueck(() => { for (let i = 0; i < 13; i++) halm(frei(i * 2.4), 1.9 + z() * 1.2, 0.5 + (i % 3) * 0.32, i % 4 ? BLATTGRUEN[i % 3]! : '#cfe08a'); })));
   // Die kleine auf dem Waschtisch: ein Kaktus mit Blüte und zwei Armen.
   k.an(fest, () => k.bei(lage(klein.x, klein.y, klein.z), () => k.stueck(() => {
     topf(k, klein.b, klein.rand, papp('#e58f9f', 1.2), '#fbf7ec', Math.min(ecken, 10));

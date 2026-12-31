@@ -18,6 +18,7 @@ import type { Aktion, AlienSicht, Badlage, Eingabe, Flaeche, Lauffigur, Punkt, P
 import { badlage, nahWanne, RUHIGES_BAD } from '@brauweg/schuhkarton-kern/jagd/wanne';
 import { ALIEN, DT, FLITZER, SCHLAG, STOERT, WURF } from '@brauweg/schuhkarton-kern/jagd/werte';
 
+import { blattzug } from './blattbild';
 import { seilzug } from './flieger/bedienung';
 import { hoeheWie } from './ebene';
 import { kurz } from './kamera';
@@ -92,10 +93,11 @@ export class Vorhersage {
 
   /** Die eigene Figur im neuesten gerechneten Takt. */
   get stand(): Lauffigur | null { return this.jetzt; }
-  /** null, solange sie nirgends hängt, weder an einer Kante noch am Seil in der Garage. */
+  /** null, solange sie nirgends hängt, weder an einer Kante noch am Seil in der Garage, und in keinem Blatt der Liane steht. */
   get zug(): Zug | null {
     const g = this.jetzt?.klettert ?? this.jetzt?.schwimmt ?? this.jetzt?.gang?.zug, w = this.jetzt?.luftweg;
     if (w?.art === 'seil') return seilzug(w, this.rest);
+    if (this.jetzt?.blatt) return blattzug(this.jetzt, this.rest);
     return g ? { seit: g.seit + this.rest, folge: g.folge, sitzt: imTakt(g.seit + DT), patzer: g.patzer, spaet: g.spaet } : null;
   }
 

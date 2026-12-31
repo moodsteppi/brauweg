@@ -91,6 +91,8 @@ export const ZUORDNUNG: Tafel = {
   },
   // Im Wasser: Der Bauchplatscher sitzt, ein verpatzter Zug auch.
   platsch: (e, u) => (e.mensch !== u.ich ? FREMD : e.laut ? g(2, dumpf(70, 0.75, 40), fein(30, 0.4)) : g(1, dumpf(30, 0.35))),
+  // Das Blatt: Es gibt weich nach, wirft einen mit jedem Treffer kräftiger, und daneben klatscht es.
+  blatt: (e, u) => (e.mensch !== u.ich ? FREMD : e.was === 'landet' ? g(1, dumpf(30, 0.35)) : e.was === 'schnellt' ? g(2, fein(20, 0.4, 30), dumpf(45, Math.min(0.9, 0.5 + 0.08 * e.folge))) : e.was === 'hopst' ? g(1, fein(20, 0.35)) : g(2, dumpf(60, 0.6, 30), fein(25, 0.4))),
   schlupf: (e, u) => (e.mensch === u.ich ? g(1, fein(18, 0.3)) : FREMD),
   durchgang: (e, u) => (e.mensch === u.ich ? g(1, fein(25, 0.4)) : FREMD),
   bekleckst: (e, u) => (e.mensch === u.ich ? g(1, dumpf(25, 0.35)) : FREMD),

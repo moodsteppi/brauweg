@@ -953,3 +953,38 @@ export const SPIEL = {
   lampe: { abstand: 0.15, licht: 0.2, drittel: [{ von: 0.1, bis: 0.27 }, { von: 0.4, bis: 0.6 }, { von: 0.7, bis: 0.84 }], kurz: { von: 0.15, bis: 0.84 }, mitteFrei: 0.3 },
 } as const;
 
+/**
+ * Die Blätter an der Liane neben der Badewanne (blattsprung.ts). Alle Längen in Metern, alle Zeiten in Sekunden. Von Blatt zu Blatt dauert es rund eine Sekunde: ein halber für den Flug, vier
+ * Zehntel, bis das Blatt unten ist, und eines hinauf. Das Fenster ist so lang wie das beim Klettern (KLETTERN.zug.takt), nach vier Treffern so lang wie ein mittleres beim Zappeln.
+ */
+export const BLATT = {
+  /** So viele sind es, so hoch hängt das unterste, und so viel höher jedes weitere. */
+  anzahl: 6, erstes: 0.6, stufe: 0.62,
+  /** So weit links und rechts der Liane, und so weit von der Wanne weg, mal nah, mal fern. */
+  seite: 0.8, nah: 0.7, fern: 1.8,
+  /** So weit um seine Mitte trägt ein Blatt, und so nah muss man am untersten stehen, um hineinzuspringen. */
+  halb: 0.45, ansprung: 1.5,
+  /**
+   * Das Blatt mit jemandem darauf: `schnell` und `daempft` wie bei jeder gedämpften Schwingung (je Sekunde), `sack`: so tief drückt ihn das Gewicht allein, `nimmt`: Anteil vom Tempo der
+   * Landung, der ins Blatt geht. Mit jedem Treffer hintereinander wird es um `straffer` schneller, höchstens `folge` Mal.
+   */
+  feder: { schnell: 3.4, daempft: 1.2, sack: 0.08, nimmt: 0.47, straffer: 0.07, folge: 4 },
+  /** Und ohne jemanden: Es schnellt nach und zittert aus. Nur fürs Bild (jagd/modelle/lianenleben.ts im Client), hier rechnet niemand damit. */
+  leer: { schnell: 13, daempft: 3.2, nimmt: 0.42 },
+  /** Ein Druck sitzt um den Augenblick, in dem es umkehrt: `von` und `bis` als Vielfaches der Zeit bis dahin, `genau`: So dicht daran überspringt man ein Blatt. Bis `spaet` Sekunden danach war es zu spät, dann ruht es. */
+  fenster: { von: 0.68, bis: 1.3, genau: 0.045, spaet: 0.3 },
+  /** So bald nach der Landung zählt noch kein Druck: Er war für den Sprung davor. */
+  pause: 0.12,
+  /** So weit geht es über das Ziel hinaus: nach einem Treffer (und mit jedem weiteren um `mehr`), beim Schwungholen, daneben, vom Boden aus, beim Abrutschen. */
+  bogen: { gut: 0.45, mehr: 0.07, ansatz: 0.3, daneben: 0.12, hinein: 0.35, rutscht: 0.12 },
+  /** So oft hintereinander daneben, dann rutscht man ab. */
+  daneben: 2,
+  /** Wer von oben hineinfällt, den bremst es höchstens aus diesem Tempo (m/s). */
+  fangtempo: 5.6,
+  /** So schnell (m/s) springt man ab und rutscht man vom untersten herunter. */
+  ab: 2.4, hinunter: 1.3,
+  /** So sehr schaut man dabei zur Liane, so schnell dreht man sich, und so schnell rutscht man in die Mitte des Blatts (je Sekunde). */
+  blick: 1.5, dreht: 9, heran: 12,
+  /** So lange ist nach einem Klatscher Ruhe, ehe das Alien denselben noch einmal hört. */
+  krachPause: 0.8,
+} as const;

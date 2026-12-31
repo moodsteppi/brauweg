@@ -3,7 +3,8 @@
  * nach genau diesen Zahlen. Wo es liegt, zeigt der Plan in badezimmer.ts hier.
  *
  * So kommt man hinauf:
- *   Wannenrand     Die Ranke aus dem großen Topf wächst links über die Kacheln, eine zweite rechts an der Seite. Dazwischen hängen das Badetuch und der Vorhang.
+ *   Wannenrand     Die Ranke aus dem großen Topf wächst links über die Kacheln. Dazwischen hängen das Badetuch und der Vorhang. Rechts an der Seite steht eine Liane mit federnden
+ *                  Blättern: Daran klettert niemand, man springt von Blatt zu Blatt (blattsprung.ts).
  *   Waschtisch     Zwei Schubladen stehen offen, daneben hängt ein Faden Zahnseide.
  *   Klo            Der Tritthocker, zwei Stufen.
  *   Heizung        Am Handtuch.
@@ -43,10 +44,10 @@ export const HAHN = { x: 8.1, z: 60.8, b: 0.9, t: 1.1, hoch: 1.7, griff: { x: 7.
 const RAND = WANNE.rand, W = WANNE, B = BECKEN;
 /** So weit steht vor, woran man klettert. */
 const HALT = 0.3;
-/** Ranken: außen vom Boden bis auf den Rand und innen vom Rand bis unter Wasser. `topf`: Aus diesem Topf wächst sie. */
+/** Ranken: außen vom Boden bis auf den Rand und innen vom Rand bis unter Wasser. `topf`: Aus diesem Topf wächst sie. Die zweite ist außen eine Liane, nur ihr Stamm steht fest. */
 export const RANKEN = [
   { nr: 0, topf: 0, aussen: von(8.2, 9.4, W.z0 - HALT, W.z0), innen: von(9.3, 10.3, B.z0, B.z0 + HALT) },
-  { nr: 1, topf: 1, aussen: von(W.x1, W.x1 + HALT, 59.7, 60.9), innen: von(B.x1 - HALT, B.x1, 59.8, 60.8) },
+  { nr: 1, topf: 1, aussen: von(W.x1, W.x1 + HALT, 60.8, 61.3), innen: von(B.x1 - HALT, B.x1, 59.8, 60.8) },
 ] as const;
 export const BADETUCH = { aussen: von(15.8, 17.6, W.z0 - HALT, W.z0), innen: von(16, 17.4, B.z0, B.z0 + 0.22) } as const;
 /** Der Vorhang ist zur Seite geschoben. `falten`: Dort hängt er in dicken Falten bis fast auf den Boden; `stange`: So hoch hängt sie, vom linken Wandende über die Wanne. */
@@ -97,7 +98,7 @@ export const BADTEILE: readonly Badteil[] = [
   teil('wanne', RAND, von(W.x0, W.x1, W.z0, B.z0)), teil('wanne', RAND, von(W.x0, B.x0, B.z0, B.z1)), teil('wanne', RAND, von(B.x1, W.x1, B.z0, B.z1)), teil('wanne', RAND, von(W.x0, W.x1, B.z1, W.z1)),
   // Den Grund berührt niemand: Hier hält das Wasser jeden, der hineinfällt.
   teil('wannengrund', PEGEL.ruhe - PEGEL.tief, von(B.x0, B.x1, B.z0, B.z1)),
-  ...RANKEN.flatMap((r) => [teil('ranke', RAND, r.aussen, { griffig: true }), teil('ranke', RAND, r.innen, { griffig: true, dicke: RAND - PEGEL.ruhe + PEGEL.tief })]),
+  ...RANKEN.flatMap((r) => [teil('ranke', RAND, r.aussen, { griffig: r.nr === 0 }), teil('ranke', RAND, r.innen, { griffig: true, dicke: RAND - PEGEL.ruhe + PEGEL.tief })]),
   teil('badetuch', RAND, BADETUCH.aussen, { griffig: true }), teil('badetuch', RAND, BADETUCH.innen, { griffig: true, dicke: RAND - PEGEL.ruhe + PEGEL.tief }),
   teil('vorhang', RAND, VORHANG.halt, { griffig: true }),
   teil('staebchen', RAND, STAEBCHEN, { griffig: true, dicke: RAND - PEGEL.ruhe + PEGEL.tief }),

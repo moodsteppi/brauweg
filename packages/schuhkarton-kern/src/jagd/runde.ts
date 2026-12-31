@@ -256,6 +256,7 @@ export class Runde {
       else if (v.art === 'landung') this.melde({ art: 'landung', mensch: f.id, hoehe: Math.max(0, v.hoehe), ...aufprallVon(v), ...ort });
       else if (v.art === 'schlupf') this.melde({ art: 'schlupf', mensch: f.id, ding: v.ding, raus: v.raus, ...v.aussen, y: 0 });
       else if (v.art === 'platsch') this.melde({ art: 'platsch', mensch: f.id, laut: v.laut, hinein: v.hinein, ...ort });
+      else if (v.art === 'blatt') this.melde({ art: 'blatt', was: v.was, mensch: f.id, nr: v.nr, folge: v.folge, genau: v.genau, ...ort });
       else if (v.art === 'rumms') this.melde({ art: 'rumms', mensch: f.id, wucht: v.wucht, ...ort });
       else if (v.art === 'gang') { f.tutAn = null; f.knack = null; this.melde({ art: 'durchgang', mensch: f.id, durchgang: v.nr, rueck: v.rueck, ...ort }); }
       else if (v.art === 'schuss') this.melde({ art: 'haken', mensch: f.id, trifft: v.trifft, ...(v.gummi && { gummi: true as const }), ...zielstelle(v.daneben, v.gummi) });

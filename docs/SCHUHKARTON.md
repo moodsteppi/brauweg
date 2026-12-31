@@ -350,8 +350,15 @@ Südlich vom Wohnzimmer, x 4 bis 32 und z 47,2 bis 64 (`BAD` in `jagd/badezimmer
 selbst auf. Menschen haben zwei Löcher (`BADLOECHER`): ein Mauseloch bei x 30 bis 31,3 und eines unten in der Tür. Beide Kästchen (auf dem Schiff in der Wanne und hinter dem Klo), zwei Ablagen, Dinge zum Verstecken.
 
 - **Die Wanne** ist gekachelt eingemauert (`WANNE`, Rand 4,2 m). Unten in der Front fehlt eine Fliese (`KACHELLOCH`, x 10,5): Durch sie sieht man in die Tropfstadt, und man läuft einfach hinein.
-- **Auf den Rand** führen vor allem zwei grüne Ranken aus den Blumentöpfen (`RANKEN`), eine vorn, eine rechts. Man klettert daran wie an einer Hecke, mit demselben Taktring; sie hängen innen bis ins Wasser, also geht es dort auch wieder
-  heraus. Außerdem gehen Duschvorhang, Badetuch und innen eine Leiter aus Wattestäbchen.
+- **Auf den Rand** führen vor allem zwei Pflanzen aus den Blumentöpfen (`RANKEN`). Vorn klettert man an einer Ranke hinauf wie an einer Hecke, mit demselben Taktring; das ist der einfache Weg. An der Seite wächst die Liane mit den
+  großen Blättern (nächster Punkt). Beide hängen innen bis ins Wasser, also geht es dort auch wieder heraus. Außerdem gehen Duschvorhang, Badetuch und innen eine Leiter aus Wattestäbchen.
+- **Von Blatt zu Blatt** (`jagd/blattsprung.ts`, Zahlen: `BLATT` in `werte.ts`): Sechs Blätter stehen wie eine Treppe abwechselnd links und rechts an der Liane, das oberste knapp unter dem Rand. Man springt ins unterste, es gibt tief nach,
+  und wer drückt, wenn es unten umkehrt, den schleudert es ins nächste; das letzte wirft einen auf den Rand. Ein ganz genauer Druck überspringt ein Blatt, und mit jedem Treffer hintereinander geht es höher und schneller. Zu früh oder zu spät ist
+  nur ein Hopser auf der Stelle, zweimal hintereinander daneben rutscht man ein Blatt hinunter. Wer nicht drückt, steht, sobald es ausgeschwungen ist, und holt mit dem nächsten Druck neu Schwung. Von der Liane weg heißt abspringen. Daneben klatscht
+  das Blatt, und das Alien hört es wie ein lautes Platschen; greifen kann es einen dort auch.
+  - Die Feder ist eine gedämpfte Schwingung, der Flug eine Wurfparabel mit der Schwerkraft jedes Sprungs. Der Kern rechnet beides, Server und Gerät dasselbe, und das Bild hängt daran: Das Blatt ist immer so tief wie die Füße
+    (`modelle/lianenleben.ts`), und die Hocke folgt der Tiefe und nicht der Uhr (`modelle/mensch/blatthaltungen.ts`). Nur die Spitze, die nachkommt, das Auszittern und das Zittern der Nachbarn gibt es bloß im Bild.
+  - Der Ring am Knopf läuft schon vor der Landung los (`blattzug` in `jagd/blattbild.ts`). Die Kamera steht neben der Liane und fährt mit den Blättern hinauf, nicht mit den Füßen; sonst wippte das ganze Bild.
 - **Boote** (`BOOTE` in `jagd/wanne.ts`): Segelboot, Seifenschale, Floß, Schwamm und Ente treiben langsam umher, unter Last sinken sie ein wenig ein. Wo sie sind, folgt allein aus der Zeit; niemand schickt es. Das Schiff in der Mitte
   (`SCHIFF`) liegt fest, denn darauf steht ein Kästchen.
 - **Schwimmen** (`jagd/schwimmen.ts`, `SCHWIMMEN`): Wer hineinfällt, paddelt von selbst, langsam. Mit dem großen Knopf zieht man durch, im selben Takt wie beim Klettern. Sitzt der Zug, gleitet man schnell und lautlos. Geht er daneben,
@@ -868,6 +875,7 @@ packages/schuhkarton-kern/src/jagd            Regeln: ohne Netz, ohne Uhr, ohne 
   dach.ts  tanz.ts                            das Dach der Garage: auf und zu, ohne Folgen; Tanzen, nur zum Spaß
   badezimmer.ts  badmoebel.ts                 Grundriss vom Bad und was darin fest steht
   wanne.ts  schwimmen.ts  bad.ts              Wasserstand, Boote, Schaum und Pfütze; wie ein Mensch schwimmt; wie das Wasser steigt und fällt
+  blattsprung.ts  bots/blatthand.ts           die Blätter der Liane: Feder, Zeitfenster und Flug; wie Computergegner darauf drücken
   waffen.ts                                   womit das Alien Ausgänge wieder zumacht: erscheinen, tragen, verbrauchen
   terrarium.ts  kreatur.ts  biosphaere.ts     die lautlosen Aufgaben; die Kreatur auf der Flucht und in der Hand; das Glashaus mit allem, worauf man darin steht
   flitzer.ts                                  das Auto: einsteigen, heben, werfen, ausrollen; wie es fährt, steht in bewegung.ts
@@ -914,6 +922,7 @@ packages/client/src/schuhkarton
   jagd/modelle/krachzeug.ts       Krachmacher
   jagd/modelle/badezimmer.ts      Wände, Mosaik und Fenster vom Bad; badtuer.ts, wannenbau.ts, badmoebel.ts gehören dazu, badleben.ts bewegt, was sich rührt
   jagd/modelle/wannenleben.ts, badwasser.ts, schaumhaube.ts   Boote, Strahl und Pfütze; das Wasser selbst; der Schaum auf dem Kopf
+  jagd/modelle/lianenleben.ts, jagd/blattbild.ts   die Liane mit ihren federnden Blättern; Haltung, Taktring und Kamera dazu
   jagd/modelle/spiegel.ts, kloausgang.ts   das Spiegelbild über dem Waschbecken; der Ausgang durch das Klo samt Rohr im Garten
   jagd/modelle/fensterplatz.ts, post.ts   Fenster, Fensterbank, Töpfe und die Pflanze, die wächst; Schlitz, Briefe im Fall, Stapel und Umschlag
   jagd/modelle/flitzer.ts, jagd/flitzerfuehrung.ts   das Auto samt Rädern, Federn und Überschlag; woran es im Bild gerade hängt: am Fahrer, an der Hand oder an nichts

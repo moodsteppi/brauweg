@@ -21,6 +21,7 @@ import type { Flaeche, Hausstand, Lauffigur, OffeneAufgabe, Punkt, Punkt3, Sicht
 import { nahWanne } from '../wanne.js';
 import { WANNE } from '../badezimmer.js';
 import { DT, GARTENWERTE, MENSCH, ROHRWERTE, SCHWIMMEN, TUNNELWERTE, lichtWeite } from '../werte.js';
+import { blattreif } from './blatthand.js';
 import { FLUCHT, WEGE, type Spanne } from './werte.js';
 
 export const inSpanne = ([von, bis]: Spanne, zufall: number): number => von + (bis - von) * zufall;
@@ -114,11 +115,14 @@ export function springeProbe(netz: Raster, von: Knoten, richtung: Punkt, fest: r
   // Meist springt er einen Schritt weiter ab, dann reicht es bis in die Hecke. Vor einem Abgrund läge die Kante da schon hinter ihm: Dort springt er aus dem Stand.
   return springeAb(netz, von, richtung, fest, 0) ?? springeAb(netz, von, richtung, fest, MENSCH.nachsicht);
 }
+/** So viele Takte darf es über alle Blätter dauern. */
+const BLATTPROBE = 240;
 function springeAb(netz: Raster, von: Knoten, richtung: Punkt, fest: readonly Flaeche[], nachsicht: number): { nach: number; dauer: number } | null {
   let f: Lauffigur = { ...neueLauffigur(von), nachsicht };
   // Hängt sie an einer Hecke, darf es länger dauern: Weiter weg kommt sie dabei nicht.
-  for (let i = 1; i <= PROBE || ((f.klettert || f.hochzug) && i <= 4 * PROBE); i++) {
-    f = menschSchritt(f, { ...richtung, springen: i < 4 }, DT, fest).figur;
+  // Über die Blätter der Liane geht es Sprung für Sprung (blatthand.ts), das dauert noch länger.
+  for (let i = 1; i <= PROBE || ((f.klettert || f.hochzug) && i <= 4 * PROBE) || (f.blatt && i <= BLATTPROBE); i++) {
+    f = menschSchritt(f, { ...richtung, springen: i < 4, ...(f.blatt && blattreif(f.blatt) ? { zieht: true } : {}) }, DT, fest).figur;
     if (!f.amBoden || i < 3) continue;
     // Da fiele er hinein.
     if (ueberLoch(f.x, f.y, f.z)) return null;

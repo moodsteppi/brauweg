@@ -74,6 +74,9 @@ export interface Seit {
   /** Dasselbe für die Badewanne. */
   schwimmtSeit: number | null;
   baeder: number;
+  /** Seit wann er auf den Blättern der Liane springt, und zum wievielten Mal. */
+  federtSeit: number | null;
+  federungen: number;
   /** Von so viel läuft die Pause der Faust und die des Horchens gerade herunter; 0, solange sie bereit sind. */
   faustPause: number;
   horchPause: number;
@@ -174,6 +177,8 @@ export function merke(vorher: Seit | null, sicht: Sicht): Seit {
     kletterungen: (alt?.kletterungen ?? 0) + (klettert && (alt?.klettertSeit ?? null) === null ? 1 : 0),
     schwimmtSeit: badet(f) ? alt?.schwimmtSeit ?? zeit : null,
     baeder: (alt?.baeder ?? 0) + (badet(f) && (alt?.schwimmtSeit ?? null) === null ? 1 : 0),
+    federtSeit: f?.blatt ? alt?.federtSeit ?? zeit : null,
+    federungen: (alt?.federungen ?? 0) + (f?.blatt && (alt?.federtSeit ?? null) === null ? 1 : 0),
     faustPause: alien.eigen?.schlagPause ? Math.max(alt?.faustPause ?? 0, alien.eigen.schlagPause) : 0,
     horchPause: alien.eigen?.horchPause ? Math.max(alt?.horchPause ?? 0, alien.eigen.horchPause) : 0,
     horchtVon: horcht?.seit ?? alt?.horchtVon ?? null,
@@ -299,6 +304,7 @@ export function hinweisMensch(sicht: Sicht, ich: MenschSicht | null, tat: Tat | 
   if (ich.zustand !== 'klettert' && ich.zustand !== 'faehrt' && fluchtInsLoch(sicht, ich, seit)) return { text: 'insLoch', ton: 'gross' };
   // Was beim Horchen zu tun ist, sagt die Horchwarnung (horchwarnung.ts), viel größer als jede Zeile hier.
   if (ich.zustand === 'klettert') return seit.kletterungen <= ERKLAERT ? ruhig('klettern') : null;
+  if (ich.blatt) return seit.federungen <= ERKLAERT ? ruhig('federn') : null;
   if (badet(ich)) return seit.baeder <= ERKLAERT ? ruhig('schwimmen') : null;
   if (frisch(zeit, seit.gartenSeit, KURZ.garten)) return { text: 'garten', ton: 'gross' };
 

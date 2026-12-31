@@ -142,6 +142,8 @@ export const WEGE = {
   sperre: 6,
   /** Kommt er so lange nicht voran, springt er; nach dieser Zeit sucht er neu. */
   steckt: 0.4, aufgeben: 1.6,
+  /** Hat er es so lange über die Blätter der Liane versucht, nimmt er einen anderen Weg. */
+  blaetter: 25,
 } as const;
 
 /** Was die Menschen vorhaben, siehe mensch.ts. */

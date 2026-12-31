@@ -339,6 +339,8 @@ export type MenschZustand =
   | 'steht' | 'laeuft' | 'springt' | 'faellt' | 'zieht_hoch' | 'klettert' | 'quetscht' | 'kriecht' | 'rutscht' | 'schluepft'
   // In der Badewanne. Auch das schreibt die Bewegung.
   | 'schwimmt'
+  // An der Liane neben der Wanne: auf einem federnden Blatt, und in der Luft zum nächsten (blattsprung.ts).
+  | 'federt' | 'schnellt'
   // Schreiben Regelteile. Wer dabei losläuft oder springt, bricht ab: Die Bewegung setzt den Zustand dann zurück.
   | 'knackt'
   // Von der Schockwelle umgeworfen: fliegt, rutscht und liegt, bis `liegt` abgelaufen ist. So lange zählt keine Eingabe.
@@ -432,6 +434,35 @@ export interface Lauffigur extends Punkt3 {
   schwimmt: Armzug | null;
   /** Unterwegs nach oben oder hinaus (luftweg.ts). */
   luftweg: Luftweg | null;
+  /** Auf den Blättern der Liane (blattsprung.ts). */
+  blatt: Blattsprung | null;
+}
+
+/** `hopst`: aus der Ruhe Schwung geholt. `landet`: mit den Füßen im Blatt. */
+export type Blattwas = 'landet' | 'schnellt' | 'hopst' | 'daneben' | 'rutscht';
+/** Wo zwischen den Blättern jemand ist und wie sein Blatt gerade schwingt. Alle Zeiten in Sekunden. */
+export interface Blattsprung {
+  /** Auf diesem steht er oder zu diesem fliegt er; eins nach dem letzten ist der Wannenrand. */
+  nr: number;
+  /** `federt`: im Blatt. `schnellt`: Es wirft ihn gerade hinauf. `fliegt`, `rutscht`: in der Luft, zum nächsten oder eines tiefer. */
+  lage: 'federt' | 'schnellt' | 'fliegt' | 'rutscht';
+  /** Seit wann, und bei allem außer `federt`, wie lange es dauert. */
+  seit: number;
+  dauer: number;
+  /** Beim Federn: so weit schwingt es (m), und wie schnell (je Sekunde). Beim Hinaufschnellen: von so tief unten. */
+  wucht: number;
+  schnell: number;
+  /** Der Flug: von hier, mit so viel m/s hinauf; `ueber`: So weit geht er über das Ziel hinaus. */
+  von: Punkt3;
+  hoch: number;
+  ueber: number;
+  /** Schon gedrückt: Dorthin wirft es ihn, sobald es umkehrt. */
+  hin: number | null;
+  /** So viele Treffer hintereinander; so oft ging es im Ganzen und so oft hintereinander daneben, und ob zuletzt zu spät statt zu früh. */
+  folge: number;
+  patzer: number;
+  daneben: number;
+  spaet: boolean;
 }
 
 /**
@@ -931,6 +962,8 @@ export type EreignisInhalt =
   | ({ art: 'streich'; stelle: number; mensch: MenschId } & Punkt3)
   /** In die Badewanne gefallen (`hinein`) oder beim Schwimmen aus dem Takt gekommen. */
   | ({ art: 'platsch'; mensch: MenschId; laut: boolean; hinein: boolean } & Punkt3)
+  /** Auf den Blättern der Liane. `schnellt`: getroffen, das `folge`-te Mal hintereinander, `genau`: so gut, dass es eines überspringt. `daneben` klatscht laut, `rutscht`: zweimal daneben. */
+  | ({ art: 'blatt'; was: Blattwas; mensch: MenschId; nr: number; folge: number; genau: boolean } & Punkt3)
   /** Der Knopf für das Dach der Garage ist gedrückt; `auf`: Es geht jetzt auf. `mensch`: null, wenn es ein Alien war. */
   | ({ art: 'dach'; auf: boolean; mensch: MenschId | null } & Punkt3)
   /** In Tropfstadt (stadtleben.ts): Die Käfer tuscheln, dass dieser Gast gehen soll, sie läuten seinetwegen die Glocke, oder er hat dort etwas gefunden oder getauscht. */
@@ -996,6 +1029,8 @@ export interface MenschSicht extends Punkt3 {
   liegt?: number;
   /** Nur, solange er tanzt: seit wann. */
   tanzt?: number;
+  /** Nur auf den Blättern der Liane: welches, und was es gerade mit ihm macht. Wie tief es hängt, sieht man an seinen Füßen. */
+  blatt?: Pick<Blattsprung, 'nr' | 'lage' | 'dauer'>;
 }
 
 /** Was beide Seiten über jeden Menschen wissen, auch wenn das Alien ihn gerade nicht sieht. */

@@ -14,6 +14,7 @@ import type { Bauart, Modell } from '../../modelle/schnittstellen';
 import { Bastler, klemme, Stoffsatz, wuerfel, type Fertig } from '../../modelle/stil-haus';
 import { Ausgaenge } from './ausgaenge';
 import { Badleben } from './badleben';
+import type { Blattgast } from './lianenleben';
 import { baueBad } from './badezimmer';
 import { Fensterplatz } from './fensterplatz';
 import { Fliegerecke } from './fliegerecke';
@@ -67,6 +68,8 @@ export interface Hausmodell extends Modell {
   wanne: (stand: Wannenstand, zeit: number, leute: readonly MenschSicht[]) => void;
   /** Wird Tropfstadt unter der Wanne gezeichnet? Sonst liegt dort ein Deckel (stadt/wannenloch.ts). */
   stadt: (da: boolean) => void;
+  /** Wer in den Blättern der Liane steht. Nach den Figuren zu rufen: Die Blätter hängen an ihren Füßen. */
+  liane: (gaeste: readonly Blattgast[]) => void;
   /** Das Glas über dem Waschbecken. Das Bild darin zeichnet die Szene (spiegel.ts); darin ist vom Haus nur das Bad zu sehen. */
   spiegel: { glas: Spiegelglas; zimmer: Object3D };
   /** Je Bild: wie weit das Dach der Garage offen ist, 0 bis 1, und ob sich der Knopf dafür rührt. */
@@ -237,6 +240,7 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
     badtuer(auf) { bad.setzeTuer(auf); },
     wanne(stand, zeit, leute) { bad.setzeWanne(stand, zeit, leute); },
     stadt(da) { if (da !== stadtda) { stadtda = da; sortiert = false; } },
+    liane(gaeste) { bad.setzeLiane(gaeste); },
     dach(offen, frei) { dach.setze(offen, frei); umgebung.dach = offen; },
     flieger(stand, zeit, kreuz) { ecke.setzeStand(stand, zeit, kreuz); schiff.setze(stand.start, zeit); },
     hakenschuss() { const m = ecke.muendung.premultiply(new Matrix4().makeTranslation(0, -GARAGENTIEFE, 0)); ecke.schiesst(); return m; },

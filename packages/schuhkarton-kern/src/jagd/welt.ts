@@ -85,7 +85,7 @@ export function deckungPruefen(welt: Welt, f: Mensch): void {
 export function loesen(f: Mensch): void {
   f.tutAn = null;
   f.knack = null;
-  if (f.hochzug || f.klettert || f.gang || f.schwimmt || (f.luftweg && f.luftweg.art !== 'zielt')) fallenLassen(f);
+  if (f.hochzug || f.klettert || f.gang || f.schwimmt || f.blatt || (f.luftweg && f.luftweg.art !== 'zielt')) fallenLassen(f);
   else if (f.zustand === 'knackt' || f.zustand === 'sabotiert' || f.zustand === 'faehrt' || f.zustand === 'zielt' || f.schlupf) f.zustand = 'steht';
   f.schlupf = null;
   f.fahrt = null;
