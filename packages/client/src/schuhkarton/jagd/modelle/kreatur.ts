@@ -15,16 +15,6 @@ import { kreis } from './formen';
 
 /** `liegt`: zusammengerollt, sie schläft. `haengt`: kopfüber an ihrem Ast. `fliegt`: mit den Flügeln. `zappelt`: in der Hand. */
 export type Haltung = 'steht' | 'liegt' | 'haengt' | 'fliegt' | 'zappelt' | 'schwebt';
-/** So führt sie der Film (flucht/momo.ts), Bild für Bild und ohne Nachschwingen, denn auf ihr sitzt jemand: Nase nach unten und zur Seite gekippt, beides um ihre Füße, dazu Flügel und Ohren. */
-export interface Filmhaltung {
-  neigt: number;
-  rollt: number;
-  /** Flügel: so weit aufgespannt (0 bis 1) und so weit gehoben (Bogenmaß). */
-  auf: number;
-  schlag: number;
-  /** So weit sind die Ohren nach hinten gezogen, 0 bis 1: Daran hält er sich fest. */
-  ohren: number;
-}
 export interface Pose extends Punkt3 {
   winkel: number;
   haltung: Haltung;
@@ -46,6 +36,17 @@ const STAND = 0.5;
 const FELL = '#4b3760', FELL_HELL = '#6d548a', FELL_TIEF = '#35264a', HAUT = '#e59ab4', FLUG = '#8d5f9e', TUPFEN = TIERFARBE, IRIS = '#ffc93c';
 const fell = (farbe: string, linie = 1.6): Anstrich => ({ farbe, muster: 'flausch', linie });
 const R = Math.PI / 2;
+
+/** So führt sie der Film (flucht/momo.ts), Bild für Bild und ohne Nachschwingen, denn auf ihr sitzt jemand: Nase nach unten und zur Seite gekippt, beides um ihre Füße, dazu Flügel und Ohren. */
+export interface Filmhaltung {
+  neigt: number;
+  rollt: number;
+  /** Flügel: so weit aufgespannt (0 bis 1) und so weit gehoben (Bogenmaß). */
+  auf: number;
+  schlag: number;
+  /** So weit sind die Ohren nach hinten gezogen, 0 bis 1: Daran hält er sich fest. */
+  ohren: number;
+}
 
 const AUGE = { x: 0.185, y: 0.045, z: 0.265, r: 0.185 } as const;
 const OHR: readonly P2[] = [[-0.1, 0], [0.09, 0], [0.17, 0.17], [0.13, 0.36], [0.05, 0.52], [-0.07, 0.37], [-0.14, 0.19]];
