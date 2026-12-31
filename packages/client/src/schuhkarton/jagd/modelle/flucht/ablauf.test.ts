@@ -12,6 +12,7 @@ import { richtungAus, type Kameralage } from '../../kamera';
 import { filmende, filmlage, FLUCHTFILM } from '../../sabotagefilm';
 import { bodenhoehe } from '../umgebung';
 import { amLagerfeuer, FLUCHTEN, fluchtmarken, type Fluchtbild } from './ablauf';
+import { STUDIO } from './wild';
 
 /** Wer fliegt, kommt nicht am Käfig heraus, wo der Weg anfängt, sondern oben aus dem Loch im Rolltor. */
 const WEGE = [...AUSGAENGE, { ...FLIEGERWEG, a: { x: LOCH.x - 1, y: LOCH.y, z: LOCH.z }, b: { x: LOCH.x + 1, y: LOCH.y, z: LOCH.z } }];
@@ -142,6 +143,19 @@ it.each([['mauerloch', 'maus'], ['fenster', 'gans0'], ['abfluss', 'boot'], ['fli
     expect(p.neigt).toBe(m.neigt);
   }
   expect(Math.max(...abstand) - Math.min(...abstand)).toBeLessThan(0.02);
+});
+
+it.each(['eichhorn', 'maeher', 'papierboot'] as const)('durch %s: wer aufgesessen ist, bleibt sitzen, durch jeden Sprung und jede Welle', (art) => {
+  const f = FLUCHTEN[WEGE.find((d) => d.art === art)!.nr]!, abstand: number[] = [];
+  // Am Ende steht der eine auf und der andere springt ab; bis dahin wird geritten.
+  for (let t = 1; t < 5.7; t += TAKT) {
+    const { figur: p, wild } = f.bild(t), ort = wild?.eichhorn?.ort ?? wild?.maeher?.ort ?? wild?.boot;
+    // Nicht jede Einstellung zeigt den, der reitet; dann ist auch sein Reittier weit weg.
+    if (!p || !ort) continue;
+    abstand.push(Math.hypot(p.x - STUDIO.x - ort.x, p.y - STUDIO.y - ort.y, p.z - STUDIO.z - ort.z));
+  }
+  expect(abstand.length).toBeGreaterThan(100);
+  expect(Math.max(...abstand), 'höchstens eine Handbreit vor und zurück').toBeLessThan(Math.min(...abstand) + 0.45);
 });
 
 it('am Kleiderbügel bleiben die Hände an der Stange, wie weit es auch schwingt', () => {
