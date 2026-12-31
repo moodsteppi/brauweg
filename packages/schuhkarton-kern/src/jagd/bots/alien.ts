@@ -313,7 +313,7 @@ export const botAlienMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => ()
 
   /** Er verschwand im Garten: in dem Grün, das dort am nächsten ist. In einen Heckengang kommt es nicht hinein, also wartet es am anderen Ende; sonst sieht es nach und greift manchmal hinein. */
   function imGruenen(k: BotKontext, m: Merker, s: Sicht, p: Punkt, weite: number): Gang | null {
-    const g = GRUEN.filter((x) => -gruenRand(x, p) < weite && (m.durchsucht.get(x.nr) ?? -Infinity) < k.zeit - JAGD.wieder).sort((a, b) => gruenRand(b, p) - gruenRand(a, p))[0], { hand } = s.alien;
+    const g = GRUEN.filter((x) => (x.wild !== undefined) === imWildgarten(p) && -gruenRand(x, p) < weite && (m.durchsucht.get(x.nr) ?? -Infinity) < k.zeit - JAGD.wieder).sort((a, b) => gruenRand(b, p) - gruenRand(a, p))[0], { hand } = s.alien;
     if (!g) return null;
     m.durchsucht.set(g.nr, k.zeit);
     // Am hohlen Baum haut es gegen den Stamm (jage): Dort muss es nur hin.
@@ -370,6 +370,12 @@ export const botAlienMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => ()
       // Wie weit weg es war, weiß es nicht. Im eigenen Licht wäre es ihm aufgefallen, also dahinter.
       const w = richtungsWinkel(m.laerm.richtung), r = licht + inSpanne(JAGD.laermWeit, zufall());
       m.laerm = null;
+      // Im Wildgarten raschelt es fast immer im Grünen: Es sieht im nächsten nach, das in dieser Richtung liegt, und am hohlen Baum haut es gegen den Stamm.
+      if (imWildgarten(hand)) {
+        const dort = GRUEN.filter((g) => g.wild && Math.abs(Math.atan2(Math.sin(Math.atan2(g.x - hand.x, g.z - hand.z) - w), Math.cos(Math.atan2(g.x - hand.x, g.z - hand.z) - w))) < JAGD.raschelwinkel && (m.durchsucht.get(g.nr) ?? -Infinity) < k.zeit - JAGD.wieder).sort((a, b) => weit(a, hand) - weit(b, hand))[0];
+        const gruen = dort && imGruenen(k, m, s, dort, 1);
+        if (gruen) return gruen;
+      }
       return hin(insInnere({ x: hand.x + Math.sin(w) * r, z: hand.z + Math.cos(w) * r }, 0.1));
     }
     const spur = s.spuren.reduce((a, b) => (b && b.um > (a?.um ?? m.spurUm) ? b : a), null);
@@ -485,8 +491,10 @@ export const botAlienMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => ()
         if (m.faust) { k.handeln(sitz, { art: 'schlag' }); return; }
       }
       if (m.suche.stamm && eigen.schlagPause === 0 && k.zeit >= m.ruheBis && weit(RIESENBAUM, hand) < RIESENBAUM.r + SCHLAG.loch.trifft) {
+        // Anders bekommt es dort niemanden heraus, also haut es immer.
         m.suche.stamm = false;
-        if (m.faust) { k.handeln(sitz, { art: 'schlag' }); return; }
+        k.handeln(sitz, { art: 'schlag' });
+        return;
       }
       if (blind && k.zeit >= m.ruheBis && eigen.griffPause === 0 && weit(ort, hand) < ALIEN.angekommen) { m.suche = { ort, ding: null, bis: k.zeit + 0.9 }; greife(ort, false); return; }
       if (ding !== null && k.zeit >= m.ruheBis && weit(ort, hand) < ALIEN.angekommen) {

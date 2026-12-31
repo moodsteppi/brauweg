@@ -60,7 +60,7 @@ function form(): BufferGeometry {
 }
 
 /** So weit sinkt der gestaute Spiegel, wenn der Damm offen ist, und so viel höher steht er davor; dahinter liegt das Rinnsal tiefer. */
-const PEGEL = { stau: 0.07, offen: -0.16, rinnsal: -0.33 } as const;
+const PEGEL = { stau: 0.07, offen: -0.23, rinnsal: -0.33 } as const;
 export const PEGEL_GLSL = /* glsl */ `
 float pegel(float stau, float dahinter) { return mix(mix(${zahl(PEGEL.stau)}, ${zahl(PEGEL.offen)}, uDamm) * stau, mix(${zahl(PEGEL.rinnsal)}, ${zahl(PEGEL.offen - 0.06)}, uDamm), dahinter); }`;
 /** So hoch steht das Wasser an dieser Stelle, für alles, was darauf schwimmt. */
@@ -97,7 +97,7 @@ vec4 wasser() {
   float s1 = rausch(vec2(zeit * 1.1 + 31.0, vLauf.z * 6.5)), s2 = rausch(vec2(zeit * 0.4, vLauf.z * 2.1 + 5.0)), strich = smoothstep(0.71 - 0.2 * wild, 0.75 - 0.2 * wild, s1) * smoothstep(0.42, 0.52, s2) * (1.0 - ruhig);
   // Schaum: am Ufer ein Saum, an Steinen ein Kranz, vor dem Damm eine Kante aus Blasen.
   float blasen = rausch(vec2(zeit * 2.6, vLauf.z * 5.5) + 3.0) * 0.55 + rausch(p * 7.0 + uUhr * 0.5) * 0.45;
-  float saum = smoothstep(-0.19, -0.03, rand + (rausch(vec2(zeit * 0.9, 2.0) + p * 0.8) - 0.5) * 0.16), am = vArt.x + vArt.z * (1.0 - vArt.y) * (0.75 + 0.4 * uDamm) + wild * 0.45 + vArt.y * uDamm * 0.6;
+  float saum = smoothstep(-0.19, -0.03, rand + (rausch(vec2(zeit * 0.9, 2.0) + p * 0.8) - 0.5) * 0.16), am = vArt.x + vArt.z * (1.0 - vArt.y) * (0.75 - 0.3 * uDamm) + wild * 0.3 + vArt.y * uDamm * 0.12;
   float sch = max(step(0.38, saum * (0.45 + 0.75 * blasen)), smoothstep(1.02, 1.08, am + blasen * 0.95)); sch = max(sch, strich);
   // Ringe um jeden, der darin watet.
   for (int i = 0; i < ${FUESSE}; i++) { vec4 f = uFuesse[i]; if (f.w <= 0.0) continue; float d = distance(p, f.xy); if (d > 1.5) continue; float w = fract(d * 1.6 - uUhr * (0.7 + 1.1 * f.z)); sch = max(sch, smoothstep(0.17, 0.1, abs(w - 0.5)) * smoothstep(1.35, 0.35, d) * (0.55 + 0.45 * f.z)); sch = max(sch, smoothstep(0.4, 0.34, d + 0.06 * sin(uUhr * 7.0 + p.x * 9.0)) * 0.8); }

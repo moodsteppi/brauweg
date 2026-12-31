@@ -63,8 +63,8 @@ export interface Hausmodell extends Modell {
   gartentueren: (auf: readonly boolean[]) => void;
   /** Je Bild: Wer hier läuft, um den biegt sich das hohe Gras. */
   gras: (fuesse: readonly (Punkt3 & { tempo: number })[], dt: number) => void;
-  /** Der Wildgarten hinter dem Bad (wildgarten/index.ts): Damm und Schneise stellt, wer den Stand aus den Regeln kennt. */
-  wildgarten: Pick<Wildgartenmodell, 'damm' | 'schneise' | 'harzloch' | 'schnattert'>;
+  /** Der Wildgarten hinter dem Bad (wildgarten/index.ts): den Damm stellt, wer den Stand aus den Regeln kennt. */
+  wildwelt: Pick<Wildgartenmodell, 'damm' | 'harzloch' | 'schnattert'>;
   /** Je Bild: ob eine Hand durch die Tür zur Garage will oder drüben ist. */
   garagentor: (auf: boolean) => void;
   /** Dasselbe für die Tür zum Bad. */
@@ -123,7 +123,7 @@ const SCHRITTBEBEN = 0.35;
 const SENKZEIT = 0.6;
 /** Das Loch im Dach der Garage: Steht es offen, sieht man auch dadurch hinaus. */
 const DACHLOCH = new Box3(new Vector3(DACHOEFFNUNG.x0, MAUER.hoehe - 0.5, DACHOEFFNUNG.z0), new Vector3(DACHOEFFNUNG.x1, MAUER.hoehe + 0.5, DACHOEFFNUNG.z1));
-const ORTE: readonly Ort[] = ['schlafzimmer', 'flur', 'wohnzimmer', 'kueche', 'garage', 'garten', 'badezimmer'];
+const ORTE: readonly Ort[] = ['schlafzimmer', 'flur', 'wohnzimmer', 'kueche', 'garage', 'garten', 'badezimmer', 'wildgarten'];
 
 export function baueHaus({ guete }: Bauart): Hausmodell {
   const sanft = wenigerBewegung();
@@ -254,7 +254,7 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
     dellen: dellen.stelle,
     gartentueren(auf) { tueren.setze(auf); },
     gras(fuesse, dt) { gras.stelle(fuesse, dt); wildgarten.fuesse(fuesse, dt); },
-    wildgarten,
+    wildwelt: wildgarten,
     garagentor(auf) { garage.setzeTor(auf); },
     badtuer(auf) { bad.setzeTuer(auf); },
     wanne(stand, zeit, leute) { bad.setzeWanne(stand, zeit, leute); },

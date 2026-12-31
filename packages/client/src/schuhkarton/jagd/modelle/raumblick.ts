@@ -39,7 +39,7 @@ const RAEUME: Record<Raum, ReturnType<typeof raumkasten>> = { schlafzimmer: raum
   garage: { west: false, nord: false, kasten: kasten(GARAGE.x0 - UEBERSTAND, GARAGE.x1 + UEBERSTAND, DECKE, GARAGE.z0 - UEBERSTAND, GARAGE.z1 + UEBERSTAND, -GARAGENTIEFE) },
   // Dasselbe am Wohnzimmer.
   badezimmer: { west: true, nord: false, kasten: kasten(BAD.x0 - UEBERSTAND, BAD.x1 + UEBERSTAND, DECKE, BAD.z0 - UEBERSTAND, BAD.z1 + UEBERSTAND) },
-  // Unter freiem Himmel: Keine Mauer vom Haus steht davor (siehe `raum`).
+  // Unter freiem Himmel. Wann man ihn aus dem Haus sieht, steht in `raum`.
   wildgarten: { west: true, nord: false, kasten: kasten(WILDGARTEN.x0 - 2, WILDGARTEN.x1 + 2, 30, WILDGARTEN.z0 - 2, WILDGARTEN.z1 + 2, -5) } };
 /** Woran ein Anbau hängt. */
 const ANBAU: Partial<Record<Raum, Raum>> = { garage: 'kueche', badezimmer: 'wohnzimmer' };
@@ -123,10 +123,11 @@ export class Blickfeld implements Blick {
   }
   raum(r: Raum): boolean {
     if (this.stadt) return this.loch && r === 'badezimmer';
+    if (r === 'wildgarten') return this.wildgarten();
     const dort = RAEUME[r];
     if (this.hier === r) return true;
     if (!this.blick.intersectsBox(dort.kasten)) return false;
-    if (this.hier === null || r === 'wildgarten') return true;
+    if (this.hier === null) return true;
     if ((ANBAU[this.hier] || ANBAU[r]) && !this.suedWeg && !SUEDLOECHER.some((d) => this.blick.intersectsBox(d.kasten))) return false;
     const hier = ANBAU[this.hier] ?? this.hier;
     const { west, nord } = RAEUME[hier], quer = west !== dort.west, laengs = nord !== dort.nord;

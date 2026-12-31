@@ -852,8 +852,8 @@ export const DURCHGAENGE: readonly Durchgang[] = [
   // Durch das gekippte Fenster im Bad: innen auf dem Brett, außen oben auf dem Spalier.
   durchgang('kippfenster', { x: KIPPFENSTER.x, y: KIPPFENSTER.sims, z: KIPPFENSTER.innen - 0.4 }, { x: SPALIER.x, y: SPALIER.oben, z: SPALIER.z + SPALIER.tief / 2 }),
   // Aus dem Wildgarten gleich ganz hinaus: durch die Wipfel nach Westen, mit dem Mäher durch die Hecke und im Boot durch den Damm.
-  durchgang('eichhorn', WILDFLUCHTEN.eichhorn.davor, { x: WILDGARTEN.x0 - 9, y: 9, z: 72 }), durchgang('maeher', WILDFLUCHTEN.maeher.davor, { x: SCHNEISE.x, y: 0, z: WILDGARTEN.z1 + 9 }),
-  durchgang('papierboot', WILDFLUCHTEN.papierboot.davor, { x: FLUSSBOGEN.x, y: 0, z: WILDGARTEN.z1 + 9 }),
+  durchgang('eichhorn', WILDFLUCHTEN.eichhorn.davor, { x: WILDGARTEN.x0 - 4, y: 9, z: 72 }), durchgang('maeher', WILDFLUCHTEN.maeher.davor, { x: SCHNEISE.x, y: MAEHER.h, z: WILDGARTEN.z1 + 9 }),
+  durchgang('papierboot', WILDFLUCHTEN.papierboot.davor, { x: FLUSSBOGEN.x, y: 0.4, z: WILDGARTEN.z1 + 9 }),
 ].map((d, nr) => ({ ...d, nr }));
 /** Die Wege, zu denen man hinaufspringen muss. Einer davon gilt. */
 export const KARTONWEGE: readonly Durchgang[] = DURCHGAENGE.filter((d) => d.karton && d.art !== 'leiter' && d.art !== 'startloch');
@@ -880,8 +880,8 @@ export const WAFFENPLAETZE: Readonly<Record<WaffenArt, Punkt>> = {
   magnet: { x: 17.0, z: 51.5 }, frost: { x: 6.0, z: 38.8 }, nagler: { x: 57.0, z: 62.5 }, schweiss: { x: 62.5, z: 15.5 },
   schaum: { x: 61.0, z: 56.0 }, netz: { x: 2.0, z: 41.5 }, pfropfen: { x: 15.5, z: 8.5 }, schwerkraft: { x: 3.5, z: 28.5 },
   harpune: { x: 56.5, z: 8.0 }, kaugummi: { x: 3.5, z: 34.0 },
-  // Die drei für den Wildgarten liegen oben im Flur und in der Küche.
-  harz: { x: 64.5, z: 2.0 }, dornen: { x: 47.0, z: 2.6 }, biber: { x: 62.5, z: 24.8 },
+  // Die drei für den Wildgarten liegen oben im Flur.
+  harz: { x: 52.0, z: 7.5 }, dornen: { x: 50.5, z: 3.0 }, biber: { x: 61.0, z: 11.5 },
 };
 /** Hier kann ein Werkzeug liegen: in Ecken, neben Möbeln und hinter dem Haus, in jedem Zimmer an vier Stellen, eine davon oben, und in Garage und Bad an je zweien. Welches wo, würfelt erkunden.ts. */
 export const ABLAGEN: readonly Punkt3[] = [
@@ -1029,12 +1029,12 @@ function gangpunkte({ nr, rueck, von, dauer }: Gang): Gangpunkt[] {
     // Aufgesessen, hinauf in die Krone und mit weiten Sätzen davon.
     case 'eichhorn': {
       const { x, z, krone } = RIESENBAUM;
-      return [...hin(0.1), { x: EICHHORNAST.bis.x - 0.4, y: ein.y + 0.5, z: EICHHORNAST.bis.z, bei: 0.25, tut: 'springt', art: 'satz' }, { x: x + 4, y: ein.y + 2.6, z: z + 4.4, bei: 0.45, tut: 'springt' }, { x: x - krone * 0.7, y: ein.y + 2.2, z: z + 1, bei: 0.7, tut: 'springt' }, { ...aus, bei: 1, tut: 'springt' }];
+      return [...hin(0.1), { x: EICHHORNAST.bis.x - 0.4, y: ein.y + 0.5, z: EICHHORNAST.bis.z, bei: 0.25, tut: 'springt', art: 'satz' }, { x: x + 4, y: ein.y + 2.6, z: z + 4.4, bei: 0.36, tut: 'springt' }, { x: x - krone * 0.7, y: ein.y + 2.2, z: z + 1, bei: 0.62, tut: 'springt' }, { ...aus, bei: 1, tut: 'springt' }];
     }
     // Um den Mäher herum aufgestiegen, und dann mit Schwung durch die Schneise.
-    case 'maeher': return [...hin(0.1), { x: MAEHER.x, y: MAEHER.h, z: MAEHER.z, bei: 0.3, tut: 'springt', art: 'satz' }, { x: SCHNEISE.x, y: MAEHER.h, z: SCHNEISE.z - 1, bei: 0.68, tut: 'faehrt' }, { ...aus, y: MAEHER.h, bei: 1, tut: 'faehrt' }];
+    case 'maeher': return [...hin(0.1), { x: MAEHER.x, y: MAEHER.h, z: MAEHER.z, bei: 0.3, tut: 'springt', art: 'satz' }, { x: SCHNEISE.x, y: MAEHER.h, z: SCHNEISE.z - 1, bei: 0.68, tut: 'faehrt' }, { ...aus, bei: 1, tut: 'faehrt' }];
     // Ins Boot gesprungen, und die Welle reißt es mit.
-    case 'papierboot': return [...hin(0.1), { x: STEG.x - 1.9, y: 0.5, z: STEG.z, bei: 0.32, tut: 'springt', art: 'satz' }, { x: FLUSSBOGEN.x, y: 0.6, z: FLUSSBOGEN.z - 2.5, bei: 0.6, tut: 'rutscht' }, { ...aus, y: 0.4, bei: 1, tut: 'rutscht' }];
+    case 'papierboot': return [...hin(0.1), { x: STEG.x - 1.9, y: 0.5, z: STEG.z, bei: 0.32, tut: 'springt', art: 'satz' }, { x: FLUSSBOGEN.x, y: 0.6, z: FLUSSBOGEN.z - 2.5, bei: 0.6, tut: 'rutscht' }, { ...aus, bei: 1, tut: 'rutscht' }];
     default: return [...hin(0.12), { ...aus, bei: 1, tut: d.art === 'gitter' ? 'quetscht' : 'kriecht' }];
   }
 }

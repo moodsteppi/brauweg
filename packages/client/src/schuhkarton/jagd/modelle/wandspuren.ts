@@ -148,7 +148,7 @@ function geloest(k: Bastler, b: number, hh: number, papier: string): void {
   k.bei(lage(b * 0.5, -hh * 0.62, 0.05, 0, 0, Math.atan2(hh, b)), () => { k.bei(lage(-Math.hypot(b, hh) * 0.36, 0, 0.06, 0, 0, -R), () => k.drehkoerper([[0.1, 0], [0.13, Math.hypot(b, hh) * 0.36], [0.1, Math.hypot(b, hh) * 0.72]], 8, { farbe: papier, muster: 'papier', linie: 1.1 })); });
 }
 export function zimmerspuren(h: Haus): void {
-  const an = (r: keyof Haus, m: Matrix4, bau: (k: Bastler) => void): void => { const { k, oben } = h[r]; k.an(oben, () => k.bei(m, () => k.stueck(() => bau(k)))); };
+  const an = (r: Raum, m: Matrix4, bau: (k: Bastler) => void): void => { const { k, oben } = h[r]; k.an(oben, () => k.bei(m, () => k.stueck(() => bau(k)))); };
   const { wohnzimmer: w, kueche: q, schlafzimmer: s, flur: e } = RAUM, V = 0.012;
   /** Ein alter Wasserrand: außen ein wenig dunkler als innen. Von Weitem fällt er kaum auf. */
   const fleck = (k: Bastler, b: number, hh: number, farbe: string): void => { k.fleck(FLECK.rund, b, hh, farbe, 0.16, 0.16); k.bei(lage(0.1, 0.06, 0.002), () => k.fleck(FLECK.rund, b * 0.62, hh * 0.6, farbe, 0.1, 0.1)); };

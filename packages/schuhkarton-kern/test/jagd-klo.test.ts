@@ -13,9 +13,9 @@ const wege = Array.from({ length: 301 }, (_, i) => {
   return { t: i / 300, ...gangOrt(gang), tut: gangHaltung(gang) };
 });
 
-test('das Klo ist ein Ausgang wie jeder andere und steht am Ende der Liste', () => {
+test('das Klo ist ein Ausgang wie jeder andere und behält seine Nummer', () => {
   assert.equal(KLOWEG.nr, 44);
-  assert.equal(AUSGAENGE.at(-1), KLOWEG);
+  assert.ok(AUSGAENGE.includes(KLOWEG));
   assert.equal(WERKZEUG_FUER.toilette, 'klobuerste');
   assert.equal(raumBei(KLOWEG.a.x, KLOWEG.a.z), 'badezimmer');
   assert.ok(TRITTE.some((t) => t.y === KLOSTAND.y && Math.abs(KLOSTAND.x - t.x) < t.b / 2 && Math.abs(KLOSTAND.z - t.z) < t.t / 2), 'Man steht auf der oberen Stufe.');

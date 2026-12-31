@@ -190,6 +190,7 @@ export const KLANG_DB: Partial<Record<Klangname, number>> = {
   kreatur_los: -15.5,
   kreatur_gefangen: -20.1,
   kreatur_gaehnt: -25.5,
+  ente_schnattert: -13.7,
   eichhorn_keckert: -9.3,
   eichhorn_nagt: -12.9,
   kurbel_ratscht: -10.5,

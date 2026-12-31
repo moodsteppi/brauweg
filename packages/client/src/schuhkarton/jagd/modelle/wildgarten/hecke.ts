@@ -33,18 +33,19 @@ export function laubballen(k: Bastler, b: number, t: number, y0: number, y1: num
   k.haut(stufen.map(([g, h]) => beule.map((q, j): [number, number, number] => { const w = dreh - (j / n) * 2 * Math.PI, r = g * q; return [Math.cos(w) * r * (b / 2), y0 + (y1 - y0) * (h + (h > 0 && h < 1 ? (q - 1) * 0.35 : 0)), Math.sin(w) * r * (t / 2)]; })), a, -1);
 }
 
-export function baueHecke(k: Bastler, hecke: Bone, schneise: Bone, laub: Laubnetz, z: Zufall, fein: boolean): void {
+export function baueHecke(k: Bastler, hecke: Bone, laub: Laubnetz, z: Zufall, fein: boolean): void {
   const n = fein ? 8 : 5;
   for (const [nr, r] of REIHEN.entries()) {
     const lang = Math.hypot(r.x1 - r.x0, r.z1 - r.z0), tx = (r.x1 - r.x0) / lang, tz = (r.z1 - r.z0) / lang, dreh = Math.atan2(-tz, tx);
-    // Die Schneise bekommt ein eigenes Stück: Genau das brennt der Mäher heraus.
+    // Vor dem Mäher bleibt eine Lücke, genau so breit wie die Schneise: Das Stück darin brennt heraus und wächst wieder zu, das baut der Fluchtweg selbst.
     const grenzen = r.nz === 1 ? [0, SCHNEISE.x - SCHNEISE.b / 2 - r.x0, SCHNEISE.x + SCHNEISE.b / 2 - r.x0, lang] : [0, lang];
     for (let g = 0; g + 1 < grenzen.length; g++) {
-      const von = grenzen[g]!, bis = grenzen[g + 1]!, brennt = r.nz === 1 && g === 1, m = brennt ? 2 : Math.max(1, Math.round((bis - von) / LAENGE)), l = (bis - von) / m;
+      if (r.nz === 1 && g === 1) continue;
+      const von = grenzen[g]!, bis = grenzen[g + 1]!, m = Math.max(1, Math.round((bis - von) / LAENGE)), l = (bis - von) / m;
       for (let i = 0; i < m; i++) {
-        const s = von + (i + 0.5) * l, mitte = r.dick / 2 + (brennt ? 0 : (z() - 0.5) * 0.12), x = r.x0 + tx * s + r.nx * mitte, zz = r.z0 + tz * s + r.nz * mitte;
+        const s = von + (i + 0.5) * l, mitte = r.dick / 2 + (z() - 0.5) * 0.12, x = r.x0 + tx * s + r.nx * mitte, zz = r.z0 + tz * s + r.nz * mitte;
         const loch = DURCHLASS.some((d) => Math.abs((d.x - r.x0) * tx + (d.z - r.z0) * tz - s) < BOGEN.b / 2 + l * 0.42 && Math.abs((d.x - r.x0) * r.nx + (d.z - r.z0) * r.nz) < 0.5), hoch = H.hoch + (z() - 0.35) * 0.7;
-        k.an(brennt ? schneise : hecke, () => k.bei(lage(x, 0, zz, dreh), () => k.stueck(() => {
+        k.an(hecke, () => k.bei(lage(x, 0, zz, dreh), () => k.stueck(() => {
           const t = r.dick + 0.36, ton = (nr + i) % 3;
           // Hinten ein dunkler Kern, damit zwischen zwei Ballen nichts hindurchscheint.
           k.bei(lage(0, loch ? BOGEN.h + 0.5 : -0.05, 0), () => k.quader(l - 0.03, (loch ? H.hoch - BOGEN.h - 0.5 : H.hoch) - 0.75, r.dick * 0.55, { farbe: '#2f5f3f', muster: 'stift', gross: 2, linie: 0 }));
@@ -54,7 +55,7 @@ export function baueHecke(k: Bastler, hecke: Bone, schneise: Bone, laub: Laubnet
         })));
         // Blätter und Blüten auf der Seite zum Garten. Unten die dunklen, oben, wo Sonne hinkommt, die hellen.
         const viele = Math.round(l * (fein ? 15 : 6.5));
-        if (!brennt) for (let j = 0; j < viele; j++) {
+        for (let j = 0; j < viele; j++) {
           const q = s + (z() - 0.5) * l * 1.05, y = 0.12 + z() ** 0.85 * (hoch - 0.25), oben = y / H.hoch;
           if (loch && y < BOGEN.h + 0.55) continue;
           // Der Bauch der Ballen steht weiter vor als ihr Fuß.
@@ -64,7 +65,7 @@ export function baueHecke(k: Bastler, hecke: Bone, schneise: Bone, laub: Laubnet
           laub.blatt([px, y, pz], ab, quer, toene[j % 3]!, FORM.buschel, 0.32, ART.hecke, [px, pz], 0.96 + z() * 0.2);
         }
         // Blüten in Büscheln: Jede Handbreit eine sähe nach Tapete aus.
-        if (!brennt && z() < 0.72) {
+        if (z() < 0.72) {
           const bx = s + (z() - 0.5) * l * 0.5, by = 1.1 + z() * 3.3, farbe = BLUETEN[Math.floor(z() * 5)]!, wie = 4 + Math.floor(z() * (fein ? 7 : 4));
           for (let j = 0; j < wie; j++) {
             const w = z() * 6.28, weit = Math.sqrt(z()) * 0.75, q = bx + Math.cos(w) * weit, y = by + Math.sin(w) * weit * 0.8;
@@ -75,6 +76,12 @@ export function baueHecke(k: Bastler, hecke: Bone, schneise: Bone, laub: Laubnet
       }
     }
   }
+  // Wo zwei Reihen aufeinanderstoßen, bliebe außen eine Ecke frei, und man sähe durch den Spalt hinaus.
+  k.an(hecke, () => { for (const [i, [x, zz]] of ([[W.x0, W.z1], [W.x1, W.z1], [W.x0, W.z0]] as const).entries()) k.bei(lage(x + Math.sign(x) * 0.62, 0, zz + (zz === W.z1 ? 0.62 : -0.5)), () => k.stueck(() => {
+    laubballen(k, 2.5, 2.5, -0.25, 3.4, { farbe: HECKENGRUEN.tief[i]!, muster: 'stift', gross: 2, linie: fein ? 1.2 : 0 }, z, n);
+    laubballen(k, 2.3, 2.3, 2, H.hoch + 0.1, { farbe: HECKENGRUEN.mitte[i]!, muster: 'stift', gross: 2, linie: 1.3 }, z, n);
+    laubballen(k, 1.6, 1.6, 3.7, H.hoch + 0.45, { farbe: HECKENGRUEN.hell[i]!, muster: 'stift', gross: 2, linie: 1.2 }, z, n);
+  })); });
   // Alles daran gehört zur Hecke: Für das Alien wird es mit ihr niedrig.
   k.an(hecke, () => { for (const d of DURCHLASS) durchlass(k, d.x, d.z, d.art, z, fein); });
 }

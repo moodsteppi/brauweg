@@ -25,7 +25,7 @@ import { TRUEMMERHOEHE } from './truemmer';
 import { WIESENRAND } from './umgebung';
 
 /** Was gezeichnet wird; das Dach der Garage gibt es nur in der Sicht der Menschen. */
-const EIGENE: ReadonlySet<string> = new Set(['umgebung', 'wildgarten', 'wildfluchten']);
+const EIGENE: ReadonlySet<string> = new Set(['umgebung', 'wildwelt', 'wildfluchten']);
 const gezeichnet = (h: Hausmodell): Mesh[] => { const l: Mesh[] = []; for (const kind of h.gruppe.children) if (!EIGENE.has(kind.name) && h.gruppe.visible) kind.traverseVisible((o) => { if ((o as Mesh).isMesh && !(o instanceof InstancedMesh)) l.push(o as Mesh); }); return l; };
 /** Ohne das, was hinter dem Zaun steht, und ohne den Wildgarten: Sie haben ihre eigenen Proben (umgebung.test.ts, wildgarten/wildgarten.test.ts, wildgarten/fluchtorte.test.ts). */
 const netze = (h: Hausmodell | Dingmodell): Mesh[] => { const l: Mesh[] = []; for (const kind of h.gruppe.children) if (!EIGENE.has(kind.name)) kind.traverse((o) => { if ((o as Mesh).isMesh && !(o instanceof InstancedMesh)) l.push(o as Mesh); }); return l; };
@@ -77,11 +77,12 @@ describe('Das Haus', () => {
   // Unter dem Bett liegt ein Labyrinth. Das Alien sieht durch das Bett hindurch, also zählt es auch bei ihm.
   // Der Weg durch die Luft (Rolltor, Käfig mit Kanone, Rohr, Bretter, Flugzeug) macht davon rund 16.000 aus, beim Alien 12.000. Die kleine Welt im Terrarium noch einmal 25.000 bis 43.000.
   // Die Schüsse, mit denen das Alien Ausgänge verschließt, machen bei den Menschen 15.000 aus: Dort sieht man auch, was hoch oben klebt.
+  // Das gekippte Fenster im Bad samt dem Weg hinauf und die Kästchen im Wildgarten sind gut 2000 davon.
   // Die Liane an der Wanne mit ihren sechs Blättern kostet gut 8000: Jedes biegt sich, und man steht mit der Nase davor.
-  it.each([['hoch', 'mensch', 409_000], ['hoch', 'alien', 330_000], ['niedrig', 'mensch', 342_000], ['niedrig', 'alien', 265_000]] as const)('kostet bei Güte %s in der Sicht %s je Zimmer drei Zeichenaufrufe und im Ganzen weniger als %i Dreiecke', (guete, rolle, grenze) => {
+  it.each([['hoch', 'mensch', 413_000], ['hoch', 'alien', 333_000], ['niedrig', 'mensch', 345_000], ['niedrig', 'alien', 267_500]] as const)('kostet bei Güte %s in der Sicht %s je Zimmer drei Zeichenaufrufe und im Ganzen weniger als %i Dreiecke', (guete, rolle, grenze) => {
     const h = hausFuer(rolle, guete);
     // Die Menschen haben dazu das Dach der Garage und den Spiegel im Bad. Das Alien hat dafür zwei hauchdünne Netze: die Tischplatten und noch einmal das Dach. Das Wasser in der Wanne ist für beide eines mehr.
-    expect(gezeichnet(h)).toHaveLength(rolle === 'alien' ? 24 : 26);
+    expect(gezeichnet(h)).toHaveLength(rolle === 'alien' ? 27 : 29);
     expect(dreiecke(h)).toBeLessThan(grenze);
     h.entsorgen();
   });
@@ -181,7 +182,7 @@ describe('Das Haus', () => {
     // Aus der Ecke des Wohnzimmers in dessen andere Ecke; dann zur Tür der Küche; dann von hoch oben.
     expect(schau([12, 3, 40], [2, 0, 45])).toEqual(['wohnzimmer']);
     expect(schau([24, 3, 35], [34, 1, 35])).toContain('kueche');
-    expect(schau([34, 60, 60], [34, 0, 23])).toHaveLength(6);
+    expect(schau([34, 60, 60], [34, 0, 23])).toHaveLength(7);
     const h = hausFuer('mensch'), zimmer = h.gruppe.children.filter((o) => (o as LOD).isLOD) as LOD[];
     k.position.set(12, 3, 40); k.lookAt(2, 0, 45); k.updateMatrixWorld();
     const vorher = dreiecke(h);

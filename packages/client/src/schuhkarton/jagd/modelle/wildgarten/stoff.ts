@@ -33,4 +33,4 @@ uniform sampler2D uFeld;
 vec4 feld(vec2 p) { return texture2D(uFeld, vec2((p.x - ${zahl(FLAECHE.x0)}) / ${zahl(FLAECHE.x1 - FLAECHE.x0)}, (p.y - ${zahl(FLAECHE.z0)}) / ${zahl(FLAECHE.z1 - FLAECHE.z0)})); }`;
 /** Schwimmendes steigt und fällt mit dem Spiegel. Seerosen stehen nur vor dem Damm, wo es sich staut; anderswo ändert er sich nicht. */
 export const MASS_GLSL = /* glsl */ `
-float pegelgleich(vec2 wo) { return wo.x > 9.0 ? mix(0.05, -0.15, uDamm) * smoothstep(75.0, 81.0, wo.y) : 0.0; }`;
+float pegelgleich(vec2 wo) { return wo.x > 9.0 ? mix(0.05, -0.21, uDamm) * smoothstep(75.0, 81.0, wo.y) : 0.0; }`;
