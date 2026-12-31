@@ -59,7 +59,7 @@ export function baueAmeisenstadt({ guete }: { guete: Guete }): Ameisenstadt {
   spur.magFilter = spur.minFilter = LinearFilter; spur.needsUpdate = true; u.uSpur.value = spur;
   const erde = baueErde(stadt, u, { grund: stoffe.grund, linien: stoffe.satz.stoffe[1]! }, fein);
   const kf = new Bastler(), orte = baueKammern(kf, fein), kammern = kf.fertig(stadt, guete, fein ? 0.55 : 0.72, stoffe.satz, orte), kb = new Bastler(), getriebe = new Getriebe(kb, fein), bewegt = kb.fertig(stadt, guete, fein ? 0.55 : 0.72, stoffe.satz);
-  const koenigin = baueKoenigin(u, { flaechen: stoffe.satz.stoffe[0]!, linien: stoffe.satz.stoffe[1]! }, fein); stadt.add(koenigin.gruppe);
+  const koenigin = baueKoenigin(u, stoffe.statue, fein); stadt.add(koenigin.gruppe);
   const schar = new Ameisenschar(stadt, u, 420, fein);
 
   const glas = baueGlas(stadt, u, fein);
