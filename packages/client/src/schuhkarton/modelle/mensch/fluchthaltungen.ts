@@ -92,7 +92,7 @@ function haeltOhren(p: Pose, l: Lauf): void {
   p.kopfRoll += w * 0.07;
   fuesse(p, { x: 3.4, y: 0.02, z: 0.75, kipp: -0.2, dreh: 0.5, knie: 0.4 });
   for (const s of ['L', 'R'] as const) fasst(p, l, s, OHRGRIFF.x, OHRGRIFF.y + w * 0.01, OHRGRIFF.z, 0.2);
-  lege(p, { auge: 1.15 + wild * 0.2, braue: 0.6 + wild * 0.3, mundBreit: 1.25, mundBogen: 1, mundAuf: 0.4 + wild * 0.25 + w * 0.05 });
+  lege(p, { auge: 1.15 + wild * 0.2, braue: 0.6 + wild * 0.3, mundBreit: 1.35 - wild * 0.2, mundBogen: 1, mundAuf: 0.1 + wild * 0.55 + w * 0.02 });
 }
 /** Kniet halb links neben ihr, drückt die Backe an ihren Kopf und schließt die Augen. */
 function druecktSie(p: Pose, l: Lauf): void {

@@ -5,11 +5,12 @@
 import { AUSGAENGE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { BLUMENFENSTER } from '@brauweg/schuhkarton-kern/jagd/fensterplatz';
 import { LOCH } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
-import { UMRISS } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { GARAGENTIEFE, UMRISS } from '@brauweg/schuhkarton-kern/jagd/grund';
 import type { Punkt, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { klemme, mische } from '../../../modelle/stil-haus';
 import { aufWeg, richtung, type Stelle, type Wegpunkt } from '../../filmweg';
+import { bildhoehe } from '../../ebene';
 import type { Pose } from '../kreatur';
 import { LICHTUNGEN } from '../umgebung';
 import { amBoden, film, HUEFTE, mitfahrt, RUND, satz, stelle, stufe, type Flucht, type Fluchtbild, type Fluchtmarke, type Teil } from './bau';
@@ -17,19 +18,20 @@ import { amBoden, film, HUEFTE, mitfahrt, RUND, satz, stelle, stufe, type Flucht
 // ---------------------------------------------------------------- Wo es losgeht
 
 /** `ort`: die Öffnung, gleich vor der Wand, dort setzt sie zum Sprung an. `hin`: nach draußen. `kamera`: so weit vor der Wand, zur Seite und über dem Ansatz. `hoch`: Dann fällt sie erst ein Stück. */
-interface Anfang { ort: Punkt3; hin: Punkt; hoch: boolean; kamera: { vor: number; seit: number; hoch: number }; /** So weit zieht sie zur Seite: am nächsten Baum vorbei. */ zieht: number }
+interface Anfang { ort: Punkt3; hin: Punkt; hoch: boolean; kamera: { vor: number; seit: number; hoch: number }; /** So weit zieht sie zur Seite: am nächsten Baum vorbei. */ zieht: number; /** Hier ist nichts, worauf sie stehen könnte: Sie kommt schon im Flug heraus. */ frei?: true }
 const vonNr = (art: string): Punkt3 => AUSGAENGE.find((d) => d.art === art)!.a;
 const NORD: Punkt = { x: 0, z: -1 }, OST: Punkt = { x: 1, z: 0 }, WEST: Punkt = { x: -1, z: 0 };
 const ANFAENGE = {
-  fenster: { ort: { x: UMRISS.x1 + 0.1, y: 5.8, z: vonNr('fenster').z }, hin: OST, hoch: true, kamera: { vor: 8, seit: 1.4, hoch: -0.5 }, zieht: 0.4 },
-  blumenfenster: { ort: { x: UMRISS.x0 - 0.1, y: BLUMENFENSTER.unten + 0.2, z: BLUMENFENSTER.z }, hin: WEST, hoch: true, kamera: { vor: 8, seit: 1.4, hoch: -0.3 }, zieht: 0.4 },
-  torloch: { ort: { x: LOCH.x + 0.6, y: LOCH.y - LOCH.hoch + 0.5, z: LOCH.z }, hin: OST, hoch: true, kamera: { vor: 8.5, seit: 1.8, hoch: 0.2 }, zieht: 0.4 },
-  mauerloch: { ort: { x: vonNr('mauerloch').x, y: 0, z: UMRISS.z0 - 0.1 }, hin: NORD, hoch: false, kamera: { vor: 7.4, seit: 2.2, hoch: 1.1 }, zieht: 0.8 },
-  klappe: { ort: { x: vonNr('klappe').x, y: 0, z: UMRISS.z0 - 0.1 }, hin: NORD, hoch: false, kamera: { vor: 7.2, seit: -2.2, hoch: 1.1 }, zieht: -0.8 },
-  oberlicht: { ort: { x: vonNr('oberlicht').x, y: 4.3, z: UMRISS.z0 - 0.1 }, hin: NORD, hoch: true, kamera: { vor: 6.8, seit: -1, hoch: -0.4 }, zieht: -0.2 },
-  // Wer anderswo herauskommt, springt mit ihr im Vorgarten los.
-  irgendwo: { ort: { x: 45.4, y: 0, z: UMRISS.z0 - 1.4 }, hin: NORD, hoch: false, kamera: { vor: 6.6, seit: 1.8, hoch: 1.1 }, zieht: 0.6 },
-} as const satisfies Record<string, Anfang>;
+  // Vor dem Fenster läuft ein Rohr am Haus entlang; von dort springt sie, dahinter sähe man nur die halbe Kreatur.
+  fenster: { ort: { x: UMRISS.x1 + 0.42, y: 6.8, z: vonNr('fenster').z }, hin: OST, hoch: true, kamera: { vor: 8, seit: 1.4, hoch: 0.5 }, zieht: 0.4 },
+  blumenfenster: { ort: { x: UMRISS.x0 - 0.1, y: BLUMENFENSTER.unten + 0.2, z: BLUMENFENSTER.z }, hin: WEST, hoch: true, kamera: { vor: 8, seit: 1.4, hoch: 0.6 }, zieht: 0.4 },
+  torloch: { frei: true, ort: { x: LOCH.x + 1.9, y: LOCH.y - GARAGENTIEFE - 0.9, z: LOCH.z }, hin: OST, hoch: true, kamera: { vor: 7.6, seit: 1.8, hoch: 1.2 }, zieht: 0.4 },
+  mauerloch: { ort: { x: vonNr('mauerloch').x, y: 0, z: UMRISS.z0 - 0.1 }, hin: NORD, hoch: false, kamera: { vor: 7.4, seit: 2.2, hoch: 1.5 }, zieht: 0.8 },
+  klappe: { ort: { x: vonNr('klappe').x, y: 0, z: UMRISS.z0 - 0.1 }, hin: NORD, hoch: false, kamera: { vor: 7.2, seit: -2.2, hoch: 1.5 }, zieht: -0.8 },
+  oberlicht: { ort: { x: vonNr('oberlicht').x, y: 4.3, z: UMRISS.z0 - 0.1 }, hin: NORD, hoch: true, kamera: { vor: 6.8, seit: -1, hoch: 0.6 }, zieht: -0.2 },
+  // Wer anderswo herauskommt, springt mit ihr im Vorgarten los; hier steht nichts im Bild.
+  irgendwo: { ort: { x: vonNr('klappe').x - 0.4, y: 0, z: UMRISS.z0 - 1.5 }, hin: NORD, hoch: false, kamera: { vor: 5.9, seit: -2.2, hoch: 1.5 }, zieht: -0.8 },
+} satisfies Record<string, Anfang>;
 type Ausgangsart = keyof typeof ANFAENGE;
 const ARTEN = Object.keys(ANFAENGE) as Ausgangsart[];
 /** Bis hierher zählen die Durchgänge, danach die Filme auf der Kreatur. */
@@ -43,14 +45,15 @@ const SPRUNG = 0.42;
 function hinaus(a: Anfang): Wegpunkt[] {
   const w = (t: number, vor: number, zieht: number, hoch: number): Wegpunkt => [t, ...ab(a, vor, a.zieht * zieht, hoch)];
   return a.hoch
-    ? [w(-0.1, -1.3, 0, 0), w(0.28, 0, 0, 0), w(SPRUNG, 0.1, 0, -0.04), w(0.8, 1.7, 0.2, -0.5), w(1.1, 3, 0.5, -0.75), w(1.5, 4.6, 0.8, 0.1), w(2, 6.4, 1, 1.4)]
-    : [w(-0.1, -1.3, 0, 0), w(0.28, 0, 0, 0), w(SPRUNG, 0.1, 0, 0), w(0.8, 1.6, 0.2, 1), w(1.1, 2.8, 0.5, 1.35), w(1.5, 4.2, 0.8, 1.9), w(2, 5.6, 1, 3)];
+    ? [w(-0.1, a.frei ? -0.5 : -1.3, 0, 0), w(0.28, 0, 0, 0), w(SPRUNG, 0.1, 0, -0.04), w(0.8, 1.7, 0.2, -0.5), w(1.1, 3, 0.5, -0.75), w(1.5, 4.6, 0.8, -0.45), w(2, 6.4, 1, 0.5)]
+    : [w(-0.1, -1.3, 0, 0), w(0.28, 0, 0, 0), w(SPRUNG, 0.1, 0, 0), w(0.8, 1.6, 0.2, 1), w(1.1, 2.8, 0.5, 1.1), w(1.5, 4.2, 0.8, 1.3), w(2, 5.6, 1, 2.1)];
 }
 
 // ---------------------------------------------------------------- Über die Straße, um den Mond, an den Waldrand
 
 const SCHNITT = { strasse: 1.8, mond: 3.4, wald: 5.2 } as const, DAUER = 8.2;
-const STRASSENFLUG: Wegpunkt[] = [[1.6, 40.6, 8.6, -8], [2.4, 38, 8.2, -21], [3, 36, 9, -31], [3.6, 34, 11, -41]];
+/** Dicht an der Laterne bei x = 41 vorbei und über die Drähte dahinter. */
+const STRASSENFLUG: Wegpunkt[] = [[1.6, 40, 8.8, -13], [2.4, 37.6, 8.8, -27], [3, 36, 10.2, -37], [3.6, 34.8, 13.6, -46.5]];
 /** Hier dreht sie das Looping: unten, Halbmesser, von wann bis wann, und so weit kommt sie dabei voran. */
 const LOOPING = { x: 33, y: 17, z: -58, r: 2.2, von: 3.75, bis: 4.9, weiter: 2 } as const, KURS = Math.PI;
 const LANDEPLATZ = amBoden({ x: LICHTUNGEN[1].x - 3.2, y: 0, z: LICHTUNGEN[1].z - 0.8 }), LANDET = 5.98, STEHT = 6.2, STEIGT_AB = 6.4, DRUECKT = 6.85;
@@ -63,7 +66,7 @@ const steigung = (weg: readonly Wegpunkt[], t: number): number => { const p = au
 function kreaturBei(a: Anfang, weg: readonly Wegpunkt[], t: number): Lage {
   if (t < SCHNITT.strasse) {
     const los = stufe(SPRUNG, SPRUNG + 0.25, t), geradeaus = Math.atan2(a.hin.x, a.hin.z);
-    return { ...aufWeg(weg, t), gier: geradeaus, neigt: steigung(weg, t) * 0.55 * los + 0.12 * stufe(0.28, SPRUNG, t) * (1 - los), rollt: 0.16 * Math.sin((t - SPRUNG) * 3.4) * los };
+    return { ...aufWeg(weg, t), gier: geradeaus, neigt: steigung(weg, t) * 0.3 * los + 0.12 * stufe(0.28, SPRUNG, t) * (1 - los), rollt: 0.16 * Math.sin((t - SPRUNG) * 3.4) * los };
   }
   if (t < SCHNITT.mond) return { ...aufWeg(STRASSENFLUG, t), gier: richtung(STRASSENFLUG, t), neigt: steigung(STRASSENFLUG, t) * 0.7, rollt: 0.26 * Math.sin((t - 1.9) * 3.1) };
   if (t < SCHNITT.wald) {
@@ -76,8 +79,8 @@ function kreaturBei(a: Anfang, weg: readonly Wegpunkt[], t: number): Lage {
   return { ...aufWeg(LANDUNG, t), gier: mische(kommt < 0 ? kommt + RUND : kommt, SCHLUSS, unten), neigt: mische(steigung(LANDUNG, Math.min(t, 5.7)) * 0.6, 0, unten) - 0.42 * Math.exp(-(((t - 5.86) / 0.14) ** 2)), rollt: 0.12 * Math.sin((t - 5.2) * 4) * (1 - unten) };
 }
 /** Flügel: erst angelegt, beim Sprung springen sie auf, und nach der Landung klappen sie wieder ein. */
-function schwingen(t: number): { auf: number; schlag: number } {
-  const u = klemme((t - SPRUNG - 0.12) / 0.4), auf = (u < 1 ? 1 - (1 - u) ** 2 * Math.cos(u * 7) : 1) * (1 - stufe(6.05, 6.5, t));
+function schwingen(t: number, los: number): { auf: number; schlag: number } {
+  const u = klemme((t - los - 0.12) / 0.4), auf = (u < 1 ? 1 - (1 - u) ** 2 * Math.cos(u * 7) : 1) * (1 - stufe(6.05, 6.5, t));
   const schlaegt = stufe(0.95, 1.1, t) * (1 - stufe(2, 2.3, t)) + stufe(3.2, 3.4, t) * (1 - stufe(3.75, 3.9, t)) + stufe(4.8, 5, t) * (1 - stufe(5.95, 6.1, t));
   return { auf: Math.max(0, auf), schlag: mische(-0.12, 0.2 + 0.05 * Math.sin(t * 5), klemme(auf)) + 0.6 * schlaegt * Math.sin(t * 19) };
 }
@@ -91,14 +94,14 @@ function imNacken({ x, y, z, gier, neigt, rollt }: Lage): Punkt3 {
 const DANEBEN: Punkt3 = amBoden({ x: LANDEPLATZ.x + Math.cos(SCHLUSS) * 0.62 + Math.sin(SCHLUSS) * 0.02, y: 0, z: LANDEPLATZ.z - Math.sin(SCHLUSS) * 0.62 + Math.cos(SCHLUSS) * 0.02 }), ZU_IHR = SCHLUSS - 0.55;
 function reiter(t: number, l: Lage): NonNullable<Fluchtbild['figur']> {
   const sitzt = imNacken(l);
-  if (t < STEIGT_AB) return { ...sitzt, gier: l.gier, neigt: l.neigt, rollt: l.rollt, haltung: 'haelt_ohren', tempo: t < 0.5 ? 0 : t < 1.2 ? 1 : t > LOOPING.von && t < LOOPING.bis ? 1 : 0.2 };
+  if (t < STEIGT_AB) return { ...sitzt, gier: l.gier, neigt: l.neigt, rollt: l.rollt, haltung: 'haelt_ohren', tempo: t < 0.5 ? 0 : t < 1.2 ? 1 : t > LOOPING.von && t < LOOPING.bis ? 1 : 0 };
   const u = klemme((t - STEIGT_AB) / (DRUECKT - STEIGT_AB));
   return { ...satz(sitzt, DANEBEN, 0.35, u), gier: mische(l.gier, ZU_IHR, u), haltung: u < 0.85 ? 'springt' : 'drueckt_sie', tempo: 0 };
 }
 
 const HERZEN = 7.05;
 function bild(a: Anfang, weg: readonly Wegpunkt[], t: number): Fluchtbild {
-  const l = kreaturBei(a, weg, t), figur = reiter(t, l), teile: Fluchtbild['teile'] = {}, luft = t > SPRUNG && t < LANDET, drueckt = stufe(DRUECKT, DRUECKT + 0.3, t);
+  const l = kreaturBei(a, weg, t), figur = reiter(t, l), teile: Fluchtbild['teile'] = {}, luft = (a.frei || t > SPRUNG) && t < LANDET, drueckt = stufe(DRUECKT, DRUECKT + 0.3, t);
   if (t >= SCHNITT.mond && t < SCHNITT.wald) teile.mond = MOND;
   for (let i = 0; i < 4; i++) {
     const u = (t - HERZEN - i * 0.24) / 1.3;
@@ -107,7 +110,7 @@ function bild(a: Anfang, weg: readonly Wegpunkt[], t: number): Fluchtbild {
   const momo: Pose = {
     x: l.x, y: l.y, z: l.z, winkel: l.gier, neigt: l.neigt, rollt: l.rollt + 0.1 * drueckt * Math.sin(t * 2.4), haltung: luft ? 'gleitet' : 'steht', tempo: 0, schreck: false,
     schaut: t < SCHNITT.wald ? { x: l.x + Math.sin(l.gier) * 5, y: l.y + 0.6, z: l.z + Math.cos(l.gier) * 5 } : { ...KAMERA, y: 0.9 }, boden: luft ? null : t < SCHNITT.strasse ? a.ort.y - 0.02 : LANDEPLATZ.y - 0.02,
-    schwingen: schwingen(t), ohren: 0.8 * (1 - stufe(STEIGT_AB, STEIGT_AB + 0.3, t)),
+    schwingen: schwingen(t, a.frei ? -0.2 : SPRUNG), ohren: 0.8 * (1 - stufe(STEIGT_AB, STEIGT_AB + 0.3, t)),
   };
   return { figur, momo, teile, abend: 1 };
 }
@@ -118,14 +121,16 @@ function bild(a: Anfang, weg: readonly Wegpunkt[], t: number): Fluchtbild {
 const neben = (p: Punkt3, kurs: number, vor: number, seit: number, hoch: number): Stelle => [p.x + Math.sin(kurs) * vor + Math.cos(kurs) * seit, p.y + hoch, p.z + Math.cos(kurs) * vor - Math.sin(kurs) * seit];
 const mitte: Punkt3 = { x: LOOPING.x, y: LOOPING.y + LOOPING.r, z: LOOPING.z - LOOPING.weiter / 2 };
 /** So steht die Kamera beim Looping: schräg vor ihr, und der Mond genau dahinter. */
-const VORM_MOND = { vor: 4.6, seit: -6.4, hoch: -2.4 } as const;
+const VORM_MOND = { vor: 4.6, seit: -5.6, hoch: -2.1 } as const;
 const MOND: Teil = (() => {
   const [x, y, z] = neben(mitte, KURS, VORM_MOND.vor + 0.6, VORM_MOND.seit, VORM_MOND.hoch - 0.2), fern = 9;
   return { x: mitte.x + (mitte.x - x) * fern, y: mitte.y + (mitte.y + 0.6 - y) * fern, z: mitte.z + (mitte.z - z) * fern, gier: Math.atan2(x - mitte.x, z - mitte.z), neigt: 0.3, gross: 21 };
 })();
 
 function momofilm(a: Anfang): Flucht {
-  const weg = hinaus(a), bei = (t: number): Lage => kreaturBei(a, weg, t), kopf = (t: number, hoch = 0.75): Stelle => stelle(bei(t), hoch), { vor, seit, hoch } = a.kamera;
+  const weg = hinaus(a), bei = (t: number): Lage => kreaturBei(a, weg, t), 
+    // Die Kamera rechnet in den Höhen der Regeln, und vor dem Rolltor liegen die höher als das Bild (ebene.ts); gezeigt wird die Kreatur aber dort, wo sie hier steht.
+    kopf = (t: number, hoch = 0.75): Stelle => { const p = bei(t); return stelle(p, hoch + p.y - bildhoehe(p)); }, { vor, seit, hoch } = a.kamera;
   const laut = (um: number, m: Omit<Fluchtmarke, 'um' | 'ort'>): Fluchtmarke => { const { x, y, z } = bei(um); return { um, ort: { x, y: y + 0.4, z }, ...m }; };
   const schwinge = (um: number, staerke = 0.8): Fluchtmarke => laut(um, { klang: 'versteck_stoff', hoehe: 0.62, staerke });
   return film(DAUER, [
@@ -147,7 +152,8 @@ function momofilm(a: Anfang): Flucht {
       { t: DAUER, ort: [KAMERA.x - 0.5, 1.1, KAMERA.z + 0.5], ziel: (t) => kopf(t, 0.78), offen: 36 },
     ] },
   ], (t) => bild(a, weg, t), [
-    laut(0.12, { klang: 'kreatur_trippelt' }), laut(0.2, { staub: 0.45 }), laut(SPRUNG, { klang: 'sprung' }), laut(SPRUNG + 0.06, { klang: 'kreatur_los' }), laut(0.6, { klang: 'weggeweht', staerke: 0.8, beben: 0.1 }),
+    // Oben am Fenster stünde die Staubwolke genau vor ihren Augen.
+    laut(0.12, { klang: 'kreatur_trippelt' }), ...(a.hoch ? [] : [{ um: 0.2, ort: { x: a.ort.x - a.hin.x * 0.7, y: a.ort.y, z: a.ort.z - a.hin.z * 0.7 }, staub: 0.25 }]), laut(SPRUNG, { klang: 'sprung' }), laut(SPRUNG + 0.06, { klang: 'kreatur_los' }), laut(0.6, { klang: 'weggeweht', staerke: 0.8, beben: 0.1 }),
     schwinge(1.05), schwinge(1.4), laut(1.9, { klang: 'weggeweht', staerke: 0.6, hoehe: 0.85 }), laut(2.7, { klang: 'kreatur_fiept' }), schwinge(3.45, 0.7), laut(3.8, { klang: 'weggeweht', staerke: 0.8, hoehe: 1.15 }),
     laut(4.25, { klang: 'kreatur_quietscht' }), schwinge(5.3), schwinge(5.65), laut(LANDET, { klang: 'versteck_laub', staub: 0.6, beben: 0.12 }), laut(6.9, { klang: 'entkommen' }), laut(7.3, { klang: 'kreatur_fiept', hoehe: 1.1 }),
   ]);

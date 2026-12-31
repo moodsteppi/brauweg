@@ -247,6 +247,13 @@ function mond(k: Bastler): void {
   k.blatt(kreis(1, 40), { farbe: '#fff3cf', linie: 1.6, licht: [0.8, 1] });
   for (const [x, y, r] of [[-0.42, 0.3, 0.2], [0.35, 0.48, 0.12], [0.5, -0.12, 0.17], [-0.12, -0.46, 0.24], [-0.6, -0.22, 0.09], [0.12, 0.12, 0.08]] as const) k.blatt(kreis(r, 14).map(([a, b]): P2 => [a + x, b + y]), { farbe: '#efdca6', linie: 0.8, licht: [0.7, 0.9] }, [], 0.02);
 }
+/** Sterne um den Mond herum, gleich verteilt gewürfelt; dicht bei ihm überstrahlt sein Hof sie. */
+function sterne(k: Bastler, z: Zufall): void {
+  for (let i = 0; i < 34; i++) {
+    const w = i * 2.4, r = 1.5 + 0.12 * i + z() * 0.3, g = 0.025 + z() * 0.035;
+    k.bei(lage(Math.sin(w) * r, Math.cos(w) * r, 0, 0, 0, z() * R), () => k.blatt(Array.from({ length: 8 }, (_, j): P2 => { const v = (j / 8) * RUND, l = j % 2 ? g * 0.42 : g; return [Math.cos(v) * l, Math.sin(v) * l]; }), { farbe: '#fffbe6', linie: 0, licht: [1, 1] }));
+  }
+}
 /** Ein Herz, von beiden Seiten zu sehen. */
 function herz(k: Bastler): void {
   const form = Array.from({ length: 22 }, (_, i): P2 => { const w = -(i / 22) * RUND; return [0.016 * 16 * Math.sin(w) ** 3 * 0.6, 0.6 * 0.016 * (13 * Math.cos(w) - 5 * Math.cos(2 * w) - 2 * Math.cos(3 * w) - Math.cos(4 * w))]; }).reverse();
@@ -281,7 +288,7 @@ export function baueRequisiten({ guete }: Bauart): Requisiten {
   const kueken3 = Array.from({ length: MENGE.kueken }, (_, i) => { const g = neu(`kueken${i}`, 3) as [Bone, Bone, Bone]; k.stueck(() => kueken(k, ...g, KUEKENFELL[i]!, i === 2, n)); return g; });
   eines('boot', () => papierboot(k, fein)); eines('seife', () => seife(k, fein)); for (let i = 0; i < MENGE.blase; i++) eines(`blase${i}`, () => blase(k, n)); eines('schwall', () => schwall(k)); eines('schaufel', () => schaufel(k)); eines('laub', () => laubhaufen(k, z, fein));
   for (let i = 0; i < MENGE.huegel; i++) eines(`huegel${i}`, () => huegel(k, z, fein ? 9 : 7));
-  eines('mond', () => mond(k)); for (let i = 0; i < MENGE.herz; i++) eines(`herz${i}`, () => herz(k));
+  eines('mond', () => { mond(k); sterne(k, wuerfel(77)); }); for (let i = 0; i < MENGE.herz; i++) eines(`herz${i}`, () => herz(k));
   // Das hohe Gras: je Fleck ein Gelenk, damit es sich neigen kann.
   const schritt = fein ? 1.15 : 1.5, felder: Halmfeld[] = [];
   for (let x = GRASFELD.x - GRASFELD.b / 2; x <= GRASFELD.x + GRASFELD.b / 2; x += schritt) for (let q = GRASFELD.z - GRASFELD.t / 2; q <= GRASFELD.z + GRASFELD.t / 2; q += schritt) {

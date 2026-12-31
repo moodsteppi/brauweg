@@ -2,8 +2,9 @@
 import { AUSGAENGE, DINGE, DINGMASS, FEST, FLIEGERWEG } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { LOCH } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
 import { HINDERNISSE, KRONE, UMRISS } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { RITTAUSGAENGE } from '@brauweg/schuhkarton-kern/jagd/ritt';
 import type { Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { Euler, Vector3 } from 'three';
+import { Euler, Quaternion, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 
 import { GRIFFHOEHE } from '../../../modelle/mensch/fluchthaltungen';
@@ -143,6 +144,27 @@ it.each([['mauerloch', 'maus'], ['fenster', 'gans0'], ['abfluss', 'boot'], ['fli
     expect(p.neigt).toBe(m.neigt);
   }
   expect(Math.max(...abstand) - Math.min(...abstand)).toBeLessThan(0.02);
+});
+
+it('auf der Kreatur sitzt er im Nacken wie angewachsen, auch kopfüber, und am Ende steht er neben ihr', () => {
+  for (const { nr } of MOMOWEGE) {
+    for (let t = 0; t < 6.3; t += TAKT) {
+      const { figur: p, momo: m } = FLUCHTEN[nr]!.bild(t), k = 0.55, dreh = new Euler(p!.neigt ?? 0, p!.gier, p!.rollt ?? 0, 'YXZ');
+      // Von ihr aus gemessen sind seine Füße immer an derselben Stelle.
+      const fuss = new Vector3(0, -k, 0).applyEuler(dreh).add(new Vector3(p!.x, p!.y + k, p!.z)).sub(new Vector3(m!.x, m!.y, m!.z)).applyQuaternion(new Quaternion().setFromEuler(dreh).invert());
+      expect(fuss.distanceTo(new Vector3(0, 0.6, -0.3)), `bei ${t.toFixed(2)}`).toBeLessThan(0.01);
+    }
+    const { figur, momo } = FLUCHTEN[nr]!.bild(7.8), d = weit(figur!, momo!);
+    expect(d).toBeGreaterThan(0.5);
+    expect(d).toBeLessThan(0.8);
+  }
+});
+
+it('auf der Kreatur richtet sich der Anfang nach dem Ausgang, und das Ende ist für alle gleich', () => {
+  const arten = [...RITTAUSGAENGE.map((a) => a.art), 'klappe', 'abfluss'], ort = (art: string | undefined, t: number): Punkt3 => FLUCHTEN[momoweg(art)]!.bild(t).figur!;
+  expect(new Set(arten.map(momoweg)).size).toBe(arten.length);
+  for (const art of ['toilette', 'luke', undefined]) expect(momoweg(art)).toBe(momoweg('abfluss'));
+  for (const art of arten) for (const t of [2.5, 4.3, 7.8]) expect(ort(art, t)).toEqual(ort(undefined, t));
 });
 
 it('am Kleiderbügel bleiben die Hände an der Stange, wie weit es auch schwingt', () => {
