@@ -14,6 +14,7 @@ import { alsUmriss, GRUBE, HOLZ, kasten, kreis, type Abteil, type Kanten, type Z
 import { busch, gangboden, grasboden, heckenteil } from './gruenzeug';
 import { fluchtmann } from './schilder';
 import { BACHBREIT, WIESENRAND, zumBach } from './umgebung';
+import { FLAECHE as WILD } from './wildgarten/feld';
 
 const R = Math.PI / 2;
 const WIESE = '#9cc381', GRAS = ['#7fae66', '#6f9f63', '#8dbb78'] as const, BLUETEN = [FARBE.creme, FARBE.senf, '#d98f8a', FARBE.terrakotta] as const;
@@ -184,7 +185,8 @@ function apfelbaum(k: Bastler, r: number, hoch: number, z: Zufall, ecken: number
 export function baueGarten({ k, boden, fest }: Abteil, z: Zufall, fein: boolean): void {
   const ecken = fein ? 14 : 8, h0: Kanten = { x0: INNEN.x0 - 0.3, x1: INNEN.x1 + 0.3, z0: INNEN.z0 - 0.3, z1: INNEN.z1 + 0.3 },
     // Bad und Garage stehen hinten am Haus: ein einziges Loch mit Ecken, denn zwei, die sich berühren, zerlegt der Dreieckschneider falsch.
-    haus: P2[] = [[h0.x0, -h0.z1], [BAD.x0 - 0.3, -h0.z1], [BAD.x0 - 0.3, -BAD.z1 - 0.3], [BAD.x1 + 0.3, -BAD.z1 - 0.3], [BAD.x1 + 0.3, -h0.z1], [GARAGE.x0 - 0.3, -h0.z1], [GARAGE.x0 - 0.3, -GARAGE.z1 - 0.3], [GARAGE.x1 + 0.3, -GARAGE.z1 - 0.3], [GARAGE.x1 + 0.3, -h0.z1], [h0.x1, -h0.z1], [h0.x1, -h0.z0], [h0.x0, -h0.z0]];
+    // Der Wildgarten hat seinen eigenen Boden, mit einem Flussbett darin (wildgarten/boden.ts).
+    haus: P2[] = [[h0.x0, -h0.z1], [BAD.x0 - 0.3, -h0.z1], [WILD.hausX, -WILD.z0], [WILD.x0, -WILD.z0], [WILD.x0, -WILD.z1], [WILD.x1, -WILD.z1], [WILD.x1, -WILD.hausZ], [BAD.x1 + 0.3, -WILD.hausZ], [BAD.x1 + 0.3, -h0.z1], [GARAGE.x0 - 0.3, -h0.z1], [GARAGE.x0 - 0.3, -GARAGE.z1 - 0.3], [GARAGE.x1 + 0.3, -GARAGE.z1 - 0.3], [GARAGE.x1 + 0.3, -h0.z1], [h0.x1, -h0.z1], [h0.x1, -h0.z0], [h0.x0, -h0.z0]];
   k.an(boden, () => {
     k.bei(amBoden(0, -0.04, 0), () => k.blatt(WIESENRAND, { farbe: WIESE, muster: 'stift', gross: 6 }, [haus]));
     for (const b of BAECHE) {
