@@ -62,6 +62,13 @@ import { GLASENDE } from './sabotagefilm';
 import { Spielablauf } from './spielablauf';
 import { Szene, type SzeneVorgabe } from './szene';
 
+/*
+ * 120 statt 30 Sekunden (31.12.2026). Fast jede Prüfung hier baut mit `buehne` das ganze Haus samt Garten und Stadt, manche viermal.
+ * Auf den langsameren Rechnern der CI kostet jede Bühne inzwischen rund 10 s: „wackelt für den Geworfenen …“ riss deshalb mit 40 und
+ * 45 s die Frist, ohne dass eine Erwartung darin fehlschlug. Die Frist bricht nichts ab, sie wertet nur die Uhr (siehe vitest.config.ts).
+ */
+vi.setConfig({ testTimeout: 120_000 });
+
 const IM_KARTON = STARTPLAETZE[0]!;
 const offen: Szene[] = [];
 beforeEach(() => {
