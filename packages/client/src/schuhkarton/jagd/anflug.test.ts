@@ -15,6 +15,8 @@ const SEITEN = [390 / 844, 844 / 390, 16 / 9, 1.1] as const;
 const BILD = 1 / 60;
 /** Deren Werkfeld liegt am Boden, in der Erde oder auf dem Topf. */
 const LIEGT: ReadonlySet<SpielArt> = new Set(['socken', 'katze', 'suppe', 'nagler', 'schwerkraft', 'harpune']);
+/** Vor ihnen schaut sie in die andere Richtung als über dem Haus. */
+const HERUM: ReadonlySet<SpielArt> = new Set(['fernseher', 'harz', 'dornen', 'biber']);
 const abstand = (a: Punkt3, b: Punkt3): number => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 
 /** Die Spielkamera, wie sie über dieser Hand zur Ruhe gekommen ist. */
@@ -75,8 +77,8 @@ describe('Der Flug zum Kaputten', () => {
         const l = flug(von, spiel, seiten, i / n), weg = abstand(l.ort, alt.ort), nah = abstand(alt.ort, ziel);
         // Gemessen an der Entfernung zum Ziel: So weit wandert, was man ansieht.
         expect(weg / nah, `${was} Bild ${i}`).toBeLessThan(0.15);
-        // Schaut sie steil hinunter, dreht dieselbe Gier das Bild weniger. Zum Fernseher muss sie ganz herum.
-        expect(Math.abs(kurz(l.gier - alt.gier)) * Math.cos(l.neigung), `${was} Bild ${i}`).toBeLessThan(spiel === 'fernseher' ? 0.1 : 0.075);
+        // Schaut sie steil hinunter, dreht dieselbe Gier das Bild weniger. Zum Fernseher und im Wildgarten muss sie ganz herum.
+        expect(Math.abs(kurz(l.gier - alt.gier)) * Math.cos(l.neigung), `${was} Bild ${i}`).toBeLessThan(HERUM.has(spiel) ? 0.1 : 0.075);
         expect(Math.abs(l.neigung - alt.neigung), `${was} Bild ${i}`).toBeLessThan(0.075);
         expect(l.oeffnung / alt.oeffnung, `${was} Bild ${i}`).toBeLessThan(1.06);
         if (i <= 2 || i > n - 2) expect(weg / nah, `${was} Bild ${i}`).toBeLessThan(0.005);
@@ -104,7 +106,8 @@ describe('Der Flug zum Kaputten', () => {
         // 0 in der Mitte, 1 am Rand. Mancher Gegenstand liegt beim Losfliegen noch draußen; auf halbem Weg ist jeder drin.
         const weit = Math.max(Math.abs(hoch) / rand, Math.abs(quer) / (rand * seiten));
         expect(tief, `${was} ${i}`).toBeGreaterThan(0);
-        expect(weit, `${was} ${i}`).toBeLessThanOrEqual(vorher + 1e-6);
+        // Was fast unter ihr liegt, darf auf dem Bogen einen Hauch zurückweichen (UNTER_IHR in anflug.ts).
+        expect(weit, `${was} ${i}`).toBeLessThanOrEqual(vorher + (was.endsWith('übersicht') && HERUM.has(spiel) ? 0.05 : 1e-6));
         if (i >= 30) expect(weit, `${was} ${i}`).toBeLessThan(0.7);
         vorher = weit;
       }
