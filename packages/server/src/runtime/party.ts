@@ -772,6 +772,20 @@ export class PartyRuntime {
   }
 
   /**
+   * Ist dieses Konto schon ausgeschieden, waehrend die Partie weiterlaeuft
+   * (`platzFest` des Moduls)? Gefragt beim Verlassen eines Tisches gegen Bots.
+   *
+   * Nein bei einem angehaltenen Tisch — ohne den Menschen setzte ihn niemand
+   * fort — und bei Uebung und Training, wo es nichts zu buchen gibt.
+   */
+  platzFest(tableId: string, accountId: string): boolean {
+    const party = this.live.get(tableId);
+    if (!party || party.paused || party.uebung || party.training) return false;
+    const seat = this.seatOf(party, accountId);
+    return seat !== null && party.module.platzFest?.(party.state, seat) === true;
+  }
+
+  /**
    * Sicht eines Kontos. Wer nicht am Tisch sitzt, bekommt die Zuschauersicht
    * ohne jede Hand — die Trennung ist nicht verhandelbar: Bei verdeckter
    * Partnerschaft waere ein Zuschauer mit Handeinsicht ein perfekter Komplize.
