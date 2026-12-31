@@ -30,8 +30,9 @@ export function neueWelt(sitze: readonly Sitz[]): Welt {
       unangreifbarBis: 0, deckungSeit: null, verdeckt: false, sohle: 0, nass: 0, lautBis: 0, draussenSeit: null, tanzt: null,
     }])),
     aliens, alien: aliens[0]!, pannen: [],
-    // Welcher Ausgang diese Runde vernagelt ist, würfelt durchgang.ts, und welcher Weg aus dem Schuhkarton führt, karton.ts.
-    durchgaenge: DURCHGAENGE.map((d) => ({ nr: d.nr, zustand: d.hinaus || d.art === 'bretterloch' ? 'verriegelt' : d.karton && d.art !== 'leiter' ? 'zu' : 'offen', riegel: d === GRABUNG ? riegel * DURCHGANG.grabung : d === FLIEGERWEG ? riegel + FLIEGER.riegelMehr : d.hinaus ? riegel : d.art === 'bretterloch' ? DURCHGANG.bretter : 0, auf: 0, fortschritt: 0, knackt: [], entdeckt: !d.hinaus, farbe: null, drin: d.art === 'bretterloch' || d === FLIEGERWEG })),
+    // Welcher Ausgang diese Runde vernagelt ist, würfelt durchgang.ts, und welcher Weg nach einem Fang aus dem Schuhkarton führt, karton.ts. Am Anfang ist es das Startloch, und das von Beginn an:
+    // Was ein Alien beim Weggehen wusste, wird schon beim Anpfiff festgehalten.
+    durchgaenge: DURCHGAENGE.map((d) => ({ nr: d.nr, zustand: d.hinaus || d.art === 'bretterloch' ? 'verriegelt' : d.karton && d.art !== 'leiter' && d.art !== 'startloch' ? 'zu' : 'offen', riegel: d === GRABUNG ? riegel * DURCHGANG.grabung : d === FLIEGERWEG ? riegel + FLIEGER.riegelMehr : d.hinaus ? riegel : d.art === 'bretterloch' ? DURCHGANG.bretter : 0, auf: 0, fortschritt: 0, knackt: [], entdeckt: !d.hinaus, farbe: null, drin: d.art === 'bretterloch' || d === FLIEGERWEG })),
     // In welchen einer ist, würfelt kasten.ts.
     kaesten: KAESTEN.map((x) => ({ nr: x.nr, zustand: 'zu', riegel: kastenRiegel, auf: 0, fortschritt: 0, knackt: [] })),
     schluessel: { da: 0, noetig: schluessel },

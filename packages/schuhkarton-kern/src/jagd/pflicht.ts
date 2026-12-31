@@ -25,6 +25,7 @@ import { STATIONEN, ausgangOrt, klemme } from './arena.js';
 import { stelleAb } from './dinge.js';
 import { unterwegs } from './fehlstart.js';
 import { lassFlitzer } from './flitzer.js';
+import { startlochOffen } from './karton.js';
 import { standVon } from './sicht.js';
 import { fehlerUm, istSpaet, neueAufgabe, spielFertig, spielSchritt, spielZug, type Urteil } from './spiele/index.js';
 import { streichLaeuft, vorOffenem, vorPanne, waffePasst } from './tun.js';
@@ -91,7 +92,7 @@ export const pflicht: AlienteilFabrik = () => {
     function losgehen(k: Kontext, spiel: SpielArt, sofort: boolean, durchgang?: number): void {
       const { welt } = k, a = welt.alien, ort = STATIONEN[spiel];
       // Erst die Stufe, dann die Hände: Was jetzt herunterfällt, sieht das Alien schon nicht mehr.
-      const p: Pflicht = { stufe: 'geht', spiel, seit: welt.zeit, aufgabe: null, nr: 0, zugUm: welt.zeit, gesperrtBis: 0, fertigUm: null, stand: welt.menschen.map(standVon) };
+      const p: Pflicht = { stufe: 'geht', spiel, seit: welt.zeit, aufgabe: null, nr: 0, zugUm: welt.zeit, gesperrtBis: 0, fertigUm: null, stand: welt.menschen.map(standVon), startloch: startlochOffen(welt.durchgaenge) };
       a.pflicht = p;
       haendeLeeren(k);
       a.handZiel = { ...ort };

@@ -635,6 +635,8 @@ export interface Pflicht {
   fertigUm: number | null;
   /** Was das Alien beim Weggehen über die Menschen wusste. */
   stand: MenschStand[];
+  /** War das Loch vom Anfang beim Weggehen noch offen? Ob es inzwischen zu ist, sieht es erst, wenn es zurück ist. */
+  startloch: boolean;
 }
 
 export type Farbe = 'rot' | 'blau' | 'gelb' | 'gruen' | 'lila';

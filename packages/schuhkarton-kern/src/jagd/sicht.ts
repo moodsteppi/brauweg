@@ -189,8 +189,8 @@ const durchgaengeSicht = (welt: Welt, alien: boolean): DurchgangSicht[] => welt.
   // An einem zugelegten Loch oder den Brettern zur Garage weiß es, dass sie zu sind; wie weit jemand daran ist, zeigt sich auch dort nur, wenn es hinsieht.
   const ungesehen = alien && !hinaus && (istWeg(welt) || !siehtStelle(welt, a));
   if (!alien && !s.entdeckt) return { nr: s.nr, zustand: 'unbekannt', riegel: s.riegel, auf: 0, fortschritt: 0, farbe: null, drin: false };
-  // Ob beim Loch vom Anfang schon alle hinaus sind, erfährt es erst, wenn es zurück ist.
-  if (alien && s.nr === STARTLOCH.nr && istWeg(welt)) return { nr: s.nr, zustand: 'zu', riegel: s.riegel, auf: 0, fortschritt: 0, farbe: null, drin: false };
+  // Ob durch das Loch vom Anfang schon alle hinaus sind, erfährt es erst, wenn es zurück ist.
+  if (alien && s.nr === STARTLOCH.nr && istWeg(welt)) return { nr: s.nr, zustand: welt.alien.pflicht!.startloch ? 'offen' : 'zu', riegel: s.riegel, auf: 0, fortschritt: 0, farbe: null, drin: false };
   // Was es selbst geflickt hat, weiß es auch von weitem, und das bleibt so, wenn er heimlich wieder aufgeht: Fehlte es dann, wäre er verraten.
   const geflickt = s.geflickt && { geflickt: s.geflickt };
   return verborgen

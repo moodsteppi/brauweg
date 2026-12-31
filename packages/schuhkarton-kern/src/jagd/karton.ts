@@ -39,7 +39,7 @@ const nochDrin = (f: Mensch): boolean => f.ort === 'haus' && (imKarton(f) || f.g
 
 export const karton: RegelteilFabrik = () => ({
   name: 'karton',
-  start({ welt }): void { welt.durchgaenge[STARTLOCH.nr]!.zustand = 'offen'; },
+  start: () => {},
   schritt({ welt, melde }): void {
     if (!startlochOffen(welt.durchgaenge) || welt.menschen.some(nochDrin)) return;
     welt.durchgaenge[STARTLOCH.nr]!.zustand = 'zu';

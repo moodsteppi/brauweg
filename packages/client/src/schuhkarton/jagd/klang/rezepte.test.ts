@@ -279,7 +279,7 @@ describe('Zuordnung', () => {
 
   it('solange das Alien weg ist, hört es genau das, was auch der Kern ihm noch schickt', () => {
     const { welt } = new Runde({ startwert: 1, sitze: [{ rolle: 'alien', name: 'A', bot: false }, { rolle: 'mensch', name: 'M', bot: false }] });
-    welt.alien.pflicht = { stufe: 'weg', spiel: 'kessel', seit: 0, aufgabe: null, nr: 0, zugUm: 0, gesperrtBis: 0, fertigUm: null, stand: [] };
+    welt.alien.pflicht = { stufe: 'weg', spiel: 'kessel', seit: 0, aufgabe: null, nr: 0, zugUm: 0, gesperrtBis: 0, fertigUm: null, stand: [], startloch: false };
     for (const { e, u, name } of FAELLE) for (const k of klaengeZu(e, u)) expect(KLAENGE[k].imHaus ?? false, `${name}: ${k}`).toBe(!istVerborgen(welt, e));
   });
 });
