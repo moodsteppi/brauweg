@@ -52,6 +52,26 @@ it('sobald der Garten darauf ist, steht darin, wo man verschwindet: Gras, Büsch
   expect(['data-gras', 'data-heckengang', 'data-gartenbusch'].map((n) => container.querySelector(`[${n}]`)!.childElementCount)).toEqual([zahl('gras'), zahl('heckengang'), zahl('busch')]);
 });
 
+it('im Garten liegt die Autostrecke darauf, und ihre Schranke hat ein eigenes Zeichen; im Haus fehlt beides', () => {
+  const s = frischeSicht('mensch'), zahl = (ort: { x: number; y: number; z: number }): number[] => {
+    stelle(s, ort);
+    const { container, unmount } = render(<Kartenbild lage={kartenlage(s, 0)!} weg={[]} gross={false} />), n = ['data-autostrecke', 'data-autotor'].map((a) => container.querySelectorAll(`[${a}]`).length);
+    unmount();
+    return n;
+  };
+  expect([zahl({ x: 30, y: 0, z: -4 }), zahl({ x: 14, y: 0, z: 17 })]).toEqual([[1, 1], [0, 0]]);
+});
+
+it('der Wildgarten ist immer darauf, mit Fluss und Damm; wer darin ist, für den rückt die kleine Karte dorthin, im Bad davor nicht', () => {
+  const s = frischeSicht('mensch'), wo = (x: number, z: number): { da: boolean; feld: number[] } => { stelle(s, { x, y: 0, z }); const { container, unmount } = render(<Kartenbild lage={kartenlage(s, 0)!} weg={[]} gross={false} />), svg = container.querySelector('svg')!, aus = { da: ['data-wildgarten', 'data-fluss', 'data-damm', 'data-kippfenster'].every((n) => svg.querySelector(`[${n}]`)), feld: svg.getAttribute('viewBox')!.split(' ').map(Number) }; unmount(); return aus; };
+  const haus = wo(14, 17), bad = wo(14, 52), garten = wo(22, 72);
+  expect([haus.da, bad.da, garten.da]).toEqual([true, true, true]);
+  expect(bad.feld).toEqual(haus.feld);
+  expect(garten.feld[2]!).toBeLessThan(haus.feld[2]! * 0.7);
+  // Alle Ausschnitte sind gleich geformt, und jeder zeigt den ganzen Garten.
+  for (const [x, z, b, t] of [haus.feld, garten.feld] as [number, number, number, number][]) { expect(b / t).toBeCloseTo(1.042, 2); expect([x < -15, x + b > 34, z < 47.4, z + t > 86]).toEqual([true, true, true, true]); }
+});
+
 it('der Flitzer steht darauf, solange er dasteht; fährt einer oder hat ihn die Hand, fehlt er', () => {
   const s = frischeSicht('mensch');
   stelle(s, { x: 14, y: 0, z: 17 });

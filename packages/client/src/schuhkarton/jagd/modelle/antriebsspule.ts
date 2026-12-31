@@ -139,8 +139,8 @@ function kabel(k: Bastler): void {
 function schrott(k: Bastler): void {
   k.bei(amBoden(C.x, 0.024, C.z), () => { k.fleck(FLECK.rund, 3.7, 3.7, '#2a2438', 0.4, 0.4); k.fleck(FLECK.schein, 4.4, 4.4, NEON, 0.03, 0.22); });
   k.bei(amBoden(42.9, 0.024, 55.4), () => k.fleck(FLECK.rund, 1.3, 0.8, '#2a2438', 0.4, 0.4));
-  k.bei(amBoden(40.6, 0.07, 54.9, 0.7), () => { k.platte([[-0.8, -0.5], [0.7, -0.56], [0.86, 0.3], [0.5, 0.54], [-0.74, 0.5]], 0.06, papp('#a9bac0', 1.3), STAHL, STAHL); for (const [a, b] of [[-0.6, -0.34], [0.56, -0.38], [-0.56, 0.34]] as const) k.bei(lage(a, b, 0.008), () => k.blatt(kreis(0.08, 6), { farbe: '#3b3444' })); k.bei(lage(0, 0, 0.01), () => k.zug([[-0.3, -0.06], [0, 0.1], [0.24, -0.02]], '#6f7f86', 3)); });
-  for (const [x, z, w] of [[37.4, 54.7, 0.4], [39.5, 55.6, 2], [43.3, 52.3, 1.1], [41.7, 55.6, 2.7], [37.3, 56.5, 0]] as const) k.bei(lage(x, 0.09, z, w, 0, R), () => { k.drehkoerper([[0.06, -0.2], [0.06, 0.06], [0.14, 0.06], [0.14, 0.16], [0, 0.17]], 6, STAHL); });
+  k.bei(amBoden(39.5, 0.07, 54.3, 0.7), () => { k.platte([[-0.8, -0.5], [0.7, -0.56], [0.86, 0.3], [0.5, 0.54], [-0.74, 0.5]], 0.06, papp('#a9bac0', 1.3), STAHL, STAHL); for (const [a, b] of [[-0.6, -0.34], [0.56, -0.38], [-0.56, 0.34]] as const) k.bei(lage(a, b, 0.008), () => k.blatt(kreis(0.08, 6), { farbe: '#3b3444' })); k.bei(lage(0, 0, 0.01), () => k.zug([[-0.3, -0.06], [0, 0.1], [0.24, -0.02]], '#6f7f86', 3)); });
+  for (const [x, z, w] of [[37.4, 54.7, 0.4], [39.5, 55.6, 2], [43.3, 52.3, 1.1], [40.3, 57.2, 2.7], [37.3, 56.5, 0]] as const) k.bei(lage(x, 0.09, z, w, 0, R), () => { k.drehkoerper([[0.06, -0.2], [0.06, 0.06], [0.14, 0.06], [0.14, 0.16], [0, 0.17]], 6, STAHL); });
   k.bei(amBoden(43.2, 0.018, 50.9), () => { const p = Array.from({ length: 14 }, (_, i): P2 => { const w = (i / 14) * 2 * Math.PI, r = 0.5 + 0.09 * Math.sin(w * 3 + 1); return [Math.cos(w) * r, Math.sin(w) * r * 0.76]; }); k.blatt(p, { farbe: '#59c9b8', licht: [0.12, 0.4] }); k.bogen(-0.1, 0.06, 0.2, '#d6fff2', 3, 1.8, 3.6, 5); });
 }
 

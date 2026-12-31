@@ -1,5 +1,5 @@
 /**
- * Die neun Werkzeuge, mit denen ein Ausgang aufgeht. Jedes ist flach gebaut, etwa 1,3 m lang und nur an seinem Umriss zu erkennen: So
+ * Die zwölf Werkzeuge, mit denen ein Ausgang aufgeht. Jedes ist flach gebaut, etwa 1,3 m lang und nur an seinem Umriss zu erkennen: So
  * liest man es auf dem Boden, auf der Tafel am Ausgang und von oben gleich gut.
  *
  * Was herumliegt, dreht sich schräg über einem Ring in der Farbe seines Ausgangs (`dinge.ts` zeichnet es mit); wo es liegt, sagt die Sicht.
@@ -8,6 +8,7 @@ import type { WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { amBoden, FARBE, lage, type Anstrich, type Bastler, type P2 } from '../../modelle/stil-haus';
 import { kreis } from './formen';
+import { kurbelflach, nussform, zellenform } from './wildgarten/werkzeuge';
 
 export const WERKZEUGE: readonly WerkzeugArt[] = ['schraubenzieher', 'brechstange', 'bolzenschneider', 'saege', 'spitzhacke', 'greifhaken', 'poempel', 'schaufel', 'klobuerste', 'nuss', 'laserzelle', 'kurbel'];
 
@@ -65,19 +66,7 @@ const FORM: Record<WerkzeugArt, (k: Bastler) => void> = {
     scheibe(k, Array.from({ length: 26 }, (_, i): P2 => { const w = (i / 26) * 2 * Math.PI, r = i % 2 ? 0.34 : 0.25; return [0.44 + Math.cos(w) * r * 1.05, Math.sin(w) * r]; }), 0.3, borste);
     scheibe(k, kreis(0.13, 9).map(([x, y]): P2 => [x + 0.44, y]), 0.34, stiel);
   },
-  // Einfache Formen, bis die Werkzeuge aus dem Wildgarten ihr eigenes Bild haben.
-  nuss(k) {
-    scheibe(k, kreis(0.36, 12).map(([x, y]): P2 => [x * 0.9, y * 1.1]), 0.4, holz);
-    scheibe(k, [[-0.4, 0.08], [0.4, 0.08], [0.3, 0.4], [0, 0.5], [-0.3, 0.4]], 0.48, rot);
-  },
-  laserzelle(k) {
-    scheibe(k, [[-0.5, -0.24], [0.5, -0.24], [0.5, 0.24], [-0.5, 0.24]], 0.4, blau);
-    for (const s of [-1, 1]) scheibe(k, [[s * 0.5, -0.12], [s * 0.64, -0.12], [s * 0.64, 0.12], [s * 0.5, 0.12]], 0.3, stahl);
-  },
-  kurbel(k) {
-    scheibe(k, [[-0.56, -0.06], [0.44, -0.06], [0.44, 0.06], [-0.56, 0.06]], 0.12, stahl);
-    scheibe(k, [[0.36, 0], [0.5, 0], [0.5, 0.42], [0.36, 0.42]], 0.2, holz); scheibe(k, kreis(0.16, 9).map(([x, y]): P2 => [x - 0.56, y]), 0.2, stahl);
-  },
+  nuss: nussform, laserzelle: zellenform, kurbel: kurbelflach,
 };
 export const werkzeugform = (k: Bastler, art: WerkzeugArt): void => FORM[art](k);
 

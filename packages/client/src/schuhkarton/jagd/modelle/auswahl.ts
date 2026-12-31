@@ -12,7 +12,7 @@ import { baueStadt, type Stadtmodell } from './stadt';
 import { baueTerrarium, type Terrariummodell } from './terrarium';
 import { baueTunnel, type Tunnelmodell } from './tunnelbau';
 import { baueWaffen, type Waffenmodell } from './waffen';
-import { baueAmeisen, type Ameisenmodell } from './wildgarten';
+import { baueAmeisen, type Ameisenmodell } from './wildgarten/ameisen';
 import { baueWirkung, type Wirkungsmodell } from './wirkung';
 
 export type { Alien, Ameisenmodell, Dingmodell, Flitzermodell, Hausmodell, Jagdgesten, Menschfigur, Requisiten, Rohrmodell, Spurenmodell, Stadtmodell, Terrariummodell, Tunnelmodell, Waffenmodell, Wirkungsmodell };

@@ -169,6 +169,16 @@ describe('Mensch: Haltungen', () => {
     }
   }, 20_000);
 
+  it('beim Tanzen zählt die Uhr der Szene: Wer später hinsieht, sieht dieselbe Stelle, und zum Jubeln tanzt er von selbst', () => {
+    const lage = (m: Menschfigur): number[] => { m.gruppe.updateMatrixWorld(true); return m.gruppe.children.flatMap((k) => (k instanceof Bone ? k.matrixWorld.elements : [])); };
+    const bis = (von: number, ziel: number): number[] => { const m = baueMensch({ farbe: 13, guete: 'niedrig' }); for (let t = von; t < ziel + 1e-6; t += 1 / 60) { m.zustand('tanzen', t); m.aktualisieren(1 / 60); } const l = lage(m); m.entsorgen(); return l; };
+    const frueh = bis(1 / 60, 4), spaet = bis(3 - 2 / 60, 4);
+    frueh.forEach((w, i) => expect(Math.abs(w - spaet[i]!), `Wert ${i}`).toBeLessThan(0.03));
+    const m = baueMensch({ farbe: 13, guete: 'niedrig' }); m.zustand('jubelt'); for (let i = 0; i < 60; i++) m.aktualisieren(1 / 60);
+    const vorher = lage(m); for (let i = 0; i < 18; i++) m.aktualisieren(1 / 60);
+    expect(lage(m)).not.toEqual(vorher);
+    m.entsorgen();
+  });
   it('kein Zustandswechsel springt', () => {
     // Größter Weg eines sichtbaren Knochens in einem Bild, über alle Paare. Zum Vergleich: Beim Zappeln und
     // Laufen selbst sind es bis 0,11; gemessen wurden beim Wechsel höchstens 0,16. Ein Sprung läge bei 0,4 und mehr.

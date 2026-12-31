@@ -253,8 +253,12 @@ function pult(h: Haus): void {
     // Und hinten am Pult der Mast mit dem Drehlicht.
     k.bei(lage(0.32, hoch, 0.3), () => { k.drehkoerper([[0.045, 0], [0.045, 0.7], [0, 0.7]], 7, STAHL); k.bei(lage(0, 0.7, 0), () => k.drehkoerper([[0.13, 0], [0.13, 0.2], [0.08, 0.29], [0, 0.31]], 12, { farbe: ORANGE, muster: 'stift', linie: 1.2, licht: [0.3, 0.7] })); });
   })));
-  // Und an ihr hinauf bis unters Dach; für das Alien ist sie abgeschnitten, und das Kabel mit ihr. Sonst stünde es ihm allein im Bild.
-  k.an(oben, () => k.bei(lage(x, 0, z), () => k.stueck(() => k.schlauch([[-0.3, 1.6, 0.64], [-0.3, 13.2, 0.64]], 0.05, 5, kabel))));
+  // Und an ihr hinauf bis unters Dach; für das Alien ist sie abgeschnitten, und das Kabel mit ihr. Sonst stünde es ihm allein im Bild. Hinter der gesprühten Spinne (steinspinne.ts)
+  // verschwindet es in der Wand: Mitten durch das Bild soll keines hängen.
+  k.an(oben, () => k.bei(lage(x, 0, z), () => k.stueck(() => {
+    k.schlauch([[-0.3, 1.6, 0.64], [-0.3, 5.5, 0.64], [-0.3, 5.72, 0.7], [-0.3, 5.76, 0.98]], 0.05, 5, kabel);
+    k.schlauch([[-0.3, 12.16, 0.98], [-0.3, 12.2, 0.7], [-0.3, 12.42, 0.64], [-0.3, 13.2, 0.64]], 0.05, 5, kabel);
+  })));
 }
 
 /** Deckung für das Alien: die Klappen selbst, ihre Kanten und der Rahmen. Durch die Klappen muss man eine Hand und einen Menschen sehen. */

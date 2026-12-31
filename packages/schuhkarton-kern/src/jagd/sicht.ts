@@ -43,15 +43,17 @@ export const EREIGNIS_FUER: Record<EreignisInhalt['art'], Empfaenger> = {
   griffAnlauf: 'alle', fehlgriff: 'alle', gegriffen: 'alle', entwischt: 'alle', imKarton: 'alle', behalten: 'alle',
   knackZug: 'werSieht', riegel: 'werSieht', schluessel: 'werSieht', bekleckst: 'werSieht', dingHoch: 'alle', dingHin: 'alle', dingWeg: 'alle', entkommen: 'alle', endspurt: 'alle', verlaengerung: 'alle', ende: 'alle',
   haken: 'werSieht', seilkrach: 'alle', abflug: 'alle', absturz: 'werSieht', gelandet: 'werSieht', fehlstart: 'alle', loch: 'alle', geplatzt: 'werSieht', knarrt: 'werSieht', kippt: 'werSieht',
-  einsteigen: 'werSieht', aussteigen: 'werSieht', rumms: 'werSieht', flitzerHoch: 'alle', flitzerWurf: 'alle', flitzerKracht: 'alle',
+  einsteigen: 'werSieht', aussteigen: 'werSieht', rumms: 'werSieht', flitzerHoch: 'alle', flitzerWurf: 'alle', flitzerKracht: 'alle', flitzerHeim: 'werSieht',
   schlagAnlauf: 'alle', schlag: 'alle', geworfen: 'alle', geschleudert: 'alle', streich: 'werSieht', dach: 'werSieht', stadt: 'menschen', platsch: 'werSieht', blatt: 'werSieht', gegossen: 'werSieht', blaetter: 'alle', post: 'werSieht', postfund: 'menschen', panne: 'alle', behoben: 'alle', alienGeht: 'alle', alienKommt: 'alle', alienDa: 'alle', spielZug: 'alien', spielFertig: 'alien',
   // Dass jemand sie befreit hat, erfährt das Alien nie. Es hört sie nur, von da an.
-  terrariumLaerm: 'werSieht', befreit: 'menschen', kreaturLos: 'alle', kreaturLaut: 'alle', kreaturGefangen: 'alle', kreaturMuede: 'alle', kreaturDaheim: 'alle',
+  terrariumLaerm: 'werSieht', befreit: 'menschen', kreaturLos: 'alle', kreaturLaut: 'alle', kreaturGefangen: 'alle', kreaturDaheim: 'alle',
   klebt: 'alle', pelltAb: 'werSieht',
+  // Dass er kippt, sieht nur, wer hinschaut. Den Knall hört jeder.
+  eimerKippt: 'werSieht', eimerKnallt: 'alle', eimerWinde: 'werSieht',
 };
 /** Nur das erreicht das Alien, solange es weg ist. Ein neues Ereignis bleibt bis zu seiner Rückkehr ungesagt und verfällt. */
 const AUCH_WEG: ReadonlySet<EreignisInhalt['art']> = new Set<EreignisInhalt['art']>([
-  'panne', 'behoben', 'zumachen', 'ausgangZu', 'alienGeht', 'alienKommt', 'alienDa', 'spielZug', 'spielFertig', 'fehlstart', 'loch', 'abflug', 'ausbruch', 'entkommen', 'endspurt', 'verlaengerung', 'ende', 'kreaturLos', 'kreaturGefangen', 'kreaturMuede',
+  'panne', 'behoben', 'zumachen', 'ausgangZu', 'alienGeht', 'alienKommt', 'alienDa', 'spielZug', 'spielFertig', 'fehlstart', 'loch', 'abflug', 'ausbruch', 'entkommen', 'endspurt', 'verlaengerung', 'ende', 'kreaturLos', 'kreaturGefangen',
 ]);
 
 /** Ein Ereignis und, je Alien, ob es die Stelle in diesem Augenblick nicht sah. */
@@ -81,6 +83,7 @@ function menschSicht(welt: Welt, f: Mensch, alien: boolean): MenschSicht {
   if (f.tanzt !== null) sicht.tanzt = r3(f.tanzt);
   if (f.blatt) sicht.blatt = { nr: f.blatt.nr, lage: f.blatt.lage, dauer: r3(f.blatt.dauer) };
   if (f.klebt) sicht.klebt = { ...f.klebt, ...p3(f.klebt) };
+  if (welt.zeit < f.buntBis) sicht.bunt = f.farbe;
   return sicht;
 }
 
@@ -168,7 +171,7 @@ function pflichtSicht(welt: Welt, alien: boolean): PflichtSicht | null {
 
 const waffeIn = ({ waffe: w }: Alien): AlienSicht['waffe'] => w && { art: w.art, seit: r3(w.seit) };
 function alienSicht(welt: Welt, alien: boolean): AlienSicht {
-  const a = welt.alien, pflicht = pflichtSicht(welt, alien), eigen = { griffPause: r3(a.griffPause), schlagPause: r3(a.schlagPause), horchPause: r3(a.horchPause) };
+  const a = welt.alien, pflicht = pflichtSicht(welt, alien), eigen = { griffPause: r3(a.griffPause), schlagPause: r3(a.schlagPause), horchPause: r3(a.horchPause), ...(a.bekleckst && { bekleckst: { seit: r3(a.bekleckst.seit), farbe: a.bekleckst.farbe } }) };
   const pannen = welt.pannen.map((p) => ({ spiel: p.spiel, seit: r3(p.seit) }));
   if (alien && a.pflicht) return { nr: a.nr, hand: { ...STATIONEN[a.pflicht.spiel], y: ALIEN.schweben }, geste: gesteVon(welt), greift: false, anlauf: null, traegt: null, haelt: null, flitzer: null, waffe: waffeIn(a), kreatur: null, schlag: null, horcht: null, pannen, pflicht, eigen };
   const sicht: AlienSicht = {
@@ -379,6 +382,7 @@ export function baueSicht({ welt, sitze, sitz, ack, ereignisse, zusaetze }: Sich
     streiche: streicheSicht(welt, alien),
     dach: { auf: welt.dach.auf, seit: r3(welt.dach.seit) },
     wanne: { ueber: r3(welt.wanne.ueber), auf: welt.wanne.auf },
+    eimer: { lage: welt.eimer.lage, seit: welt.eimer.seit, mal: welt.eimer.mal },
     pflanze: pflanzeSicht(welt, alien),
     post: { lieferung: welt.post.lieferung, seit: r3(welt.post.seit), faellt: welt.post.faellt },
     flieger: fliegerSicht(welt, alien),

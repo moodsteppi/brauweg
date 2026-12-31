@@ -74,7 +74,7 @@ export const TRUEMMER: Record<DingArt, Bau> = {
   /** Die Sohle ist ab, das Futter quillt heraus. */
   schuh(k, { b, t }, d, z, haufen) {
     const stoff: Anstrich = { farbe: SCHUHFARBE[d.nr % SCHUHFARBE.length]!, muster: 'stoff', gross: 3, linie: 1.3 };
-    if (haufen === 0) { k.bei(lage(0.1, 0, 0.1, 0.1), () => k.polster(SOHLE.map(([x, y]): P2 => [x * b, y * t * 1.1]), [[0.96, 0], [1.04, 0.1], [0.9, 0.24], [0.5, 0.29]], stoff)); k.bei(amBoden(b * -0.2, 0.3, 0.1, 0.1), () => { k.blatt(kreis(1, 10).map(([x, y]): P2 => [x * 0.62, y * 0.34]), { farbe: '#3a2c2a', linie: 1.2 }); for (const x of [0.85, 1.15, 1.45]) k.blatt([[x, -0.3], [x + 0.09, -0.3], [x + 0.23, 0.3], [x + 0.14, 0.3]], { farbe: FARBE.creme, linie: 0.7 }); }); }
+    if (haufen === 0) { k.bei(lage(0.1, 0, 0.1, 0.1), () => k.polster(SOHLE.map(([x, y]): P2 => [x * b, y * t * 1.1]), [[0.96, 0], [1.04, 0.1], [0.9, 0.24], [0.5, 0.29], [0, 0.29]], stoff)); k.bei(amBoden(b * -0.2, 0.3, 0.1, 0.1), () => { k.blatt(kreis(1, 10).map(([x, y]): P2 => [x * 0.62, y * 0.34]), { farbe: '#3a2c2a', linie: 1.2 }); for (const x of [0.85, 1.15, 1.45]) k.blatt([[x, -0.3], [x + 0.09, -0.3], [x + 0.23, 0.3], [x + 0.14, 0.3]], { farbe: FARBE.creme, linie: 0.7 }); }); }
     if (haufen === 1) k.bei(lage(-0.15, 0, -t * 0.62, 0.32), () => k.polster(SOHLE.map(([x, y]): P2 => [x * b * 0.96, y * t * 0.62]), [[1, 0], [1.02, 0.08], [0.98, 0.15], [0, 0.15]], { farbe: FARBE.creme, muster: 'stift', linie: 1.2 }));
     if (haufen === 2) { for (const [x, zz, r] of [[-1.5, 0.75, 0.36], [-0.7, 1.02, 0.28], [0.9, 0.95, 0.32]] as const) k.bei(lage(x, 0, zz), () => k.drehkoerper([[r * 0.9, 0], [r, 0.1], [r * 0.6, 0.24], [0, 0.28]], 7, { farbe: '#f3ead6', muster: 'papier', linie: 1 }, 0.95)); k.schlauch([[1.2, 0.05, -0.9], [0.8, 0.05, -1.2], [1.4, 0.05, -1.3], [1.9, 0.05, -0.9], [1.7, 0.05, -0.4]], 0.045, 4, { farbe: FARBE.creme, linie: 0.8 }); }
   },
@@ -86,7 +86,7 @@ export const TRUEMMER: Record<DingArt, Bau> = {
   },
   kissen(k, { b, t }, d, z, haufen) {
     const stoff: Anstrich = { farbe: KISSENFARBE[d.nr % KISSENFARBE.length]!, muster: 'stoff', gross: 3, linie: 1.3 };
-    if (haufen === 0) { k.polster(rundeck(b * 0.98, t * 0.98, 0.3), [[0.96, 0], [1.03, 0.09], [0.86, 0.2], [0.4, 0.24]], stoff); k.bei(amBoden(0.1, 0.262, 0, 0.3), () => { k.blatt([[-0.95, 0], [-0.4, -0.2], [0.1, -0.1], [0.9, -0.05], [0.4, 0.2], [-0.3, 0.13]], { farbe: '#fffdf4', muster: 'flausch', linie: 1.3 }); }); }
+    if (haufen === 0) { k.polster(rundeck(b * 0.98, t * 0.98, 0.3), [[0.96, 0], [1.03, 0.09], [0.86, 0.2], [0.4, 0.24], [0, 0.24]], stoff); k.bei(amBoden(0.1, 0.262, 0, 0.3), () => { k.blatt([[-0.95, 0], [-0.4, -0.2], [0.1, -0.1], [0.9, -0.05], [0.4, 0.2], [-0.3, 0.13]], { farbe: '#fffdf4', muster: 'flausch', linie: 1.3 }); }); }
     if (haufen === 1) for (const [x, zz, r] of [[0.5, 0.9, 0.46], [-0.6, -0.95, 0.4], [1.4, -0.7, 0.34]] as const) k.bei(lage(x, 0, zz), () => k.drehkoerper([[r, 0], [r * 1.05, 0.1], [r * 0.6, 0.26], [0, 0.3]], 7, { farbe: '#fffdf4', muster: 'flausch', linie: 1, linienfarbe: '#b8ac98' }, 0.2));
     // Federn.
     if (haufen === 2) streue(11, b * 0.62, t * 0.8, z, () => { k.blatt([[-0.24, 0], [-0.08, -0.07], [0.14, -0.06], [0.24, 0.02], [0.1, 0.08], [-0.1, 0.06]], { farbe: '#fffdf4', linie: 0.9, linienfarbe: '#9c907e' }); k.zug([[-0.3, 0], [0.18, 0.01]], '#b8ac98', 1.4); }, k);

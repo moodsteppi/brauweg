@@ -8,12 +8,13 @@ import { DURCHGAENGE, INNEN, KARTONWAENDE, KARTONWEGE, klemme, LOCHHOEHE, MAUER,
 import { BAD, BADLOECHER, BADTUER } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
 import { BLUMENFENSTER } from '@brauweg/schuhkarton-kern/jagd/fensterplatz';
 import { LOCH } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
-import { GARAGE, GARAGENTIEFE, GARAGENTOR, GARTENTUEREN } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { AUSSENWAND, GARAGE, GARAGENTIEFE, GARAGENTOR, GARTENTUEREN, UMRISS, VERBINDUNG } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { STADTEINGANG } from '@brauweg/schuhkarton-kern/jagd/stadt';
-import { WILDGARTEN } from '@brauweg/schuhkarton-kern/jagd/wildgarten';
+import { imWildgarten, WILDGARTEN } from '@brauweg/schuhkarton-kern/jagd/wildgarten';
 import type { Raum } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import type { Blick, Saeule } from '../../modelle/stil-haus';
+import { FENSTERLOCH } from './formen';
 
 /** So weit vor der Kamera eines Menschen steht die Figur höchstens. Eine Mauer dazwischen nimmt `freiblick.ts` weg, dann schaut man auch ohne Tür hinüber. */
 const FIGURWEIT = 6;
@@ -47,18 +48,31 @@ const SUEDWAND = (INNEN.z1 + GARAGE.z0) / 2;
 const SUEDLOECHER = [{ von: GARAGENTOR.von, bis: GARAGENTOR.bis, unten: 0, oben: MAUER.hoehe }, ...DURCHGAENGE.filter((d) => d.art === 'bretterloch' || d.art === 'rutsche').map(({ a }) => ({ von: a.x - 1.1, bis: a.x + 1.1, unten: a.y - 0.6 - GARAGENTIEFE, oben: a.y + 2.2 })),
   { von: BADTUER.von, bis: BADTUER.bis, unten: 0, oben: MAUER.hoehe }, { von: BADLOECHER[1].von, bis: BADLOECHER[1].bis, unten: 0, oben: LOCHHOEHE }]
   .map(({ von, bis, unten, oben }) => ({ von, bis, kasten: new Box3(new Vector3(von, unten, SUEDWAND - 0.8), new Vector3(bis, oben, SUEDWAND + 0.8)) }));
+/** Der Gang zwischen Bad und Garage. Er gehört zum Bad und fällt zur Garage hin ab. */
+const GANG = kasten(VERBINDUNG.x0 - 0.2, VERBINDUNG.x1 + 0.2, VERBINDUNG.hoch + 0.2, VERBINDUNG.z0 - 0.4, VERBINDUNG.z1 + 0.4, -GARAGENTIEFE - 0.1), GANGMITTE = (VERBINDUNG.x0 + VERBINDUNG.x1) / 2;
 export const ALLE_RAEUME = Object.keys(RAEUME) as Raum[];
-const AUSGAENGE = DURCHGAENGE.filter((d) => d.hinaus && d.art !== 'luke' && d.art !== 'grabung' && d.art !== 'toilette' && d.art !== 'flieger').map(({ a, art }) => kasten(a.x - 2, a.x + 2, art === 'oberlicht' ? 7 : 5, a.z - 2, a.z + 2)).concat(GARTENTUEREN.map((t) => (t.achse === 'x' ? kasten(t.bei - 1, t.bei + 1, 10, t.von, t.bis) : kasten(t.von, t.bis, 10, t.bei - 1, t.bei + 1))))
+const AUSGAENGE = DURCHGAENGE.filter((d) => d.hinaus && d.art !== 'luke' && d.art !== 'grabung' && d.art !== 'toilette' && d.art !== 'flieger' && !imWildgarten(d.a)).map(({ a, art }) => kasten(a.x - 2, a.x + 2, art === 'oberlicht' ? 7 : 5, a.z - 2, a.z + 2)).concat(GARTENTUEREN.map((t) => (t.achse === 'x' ? kasten(t.bei - 1, t.bei + 1, 10, t.von, t.bis) : kasten(t.von, t.bis, 10, t.bei - 1, t.bei + 1))))
   // Durch das Fenster über der Bank sieht man auch hinaus.
   .concat(kasten(INNEN.x0 - 1, INNEN.x0 + 1, BLUMENFENSTER.oben, BLUMENFENSTER.z - BLUMENFENSTER.breite / 2, BLUMENFENSTER.z + BLUMENFENSTER.breite / 2, BLUMENFENSTER.unten));
+/** Durch das gekippte Fenster im Bad sieht man in den Wildgarten, von dort und durch die offene Tür auch aus dem Wohnzimmer. */
+const BADFENSTER = kasten(FENSTERLOCH.x0, FENSTERLOCH.x1, FENSTERLOCH.oben, BAD.z1, BAD.z1 + 1, FENSTERLOCH.unten);
 
 /** Das Loch im Rolltor, im Bild. */
 const TORLOCH = kasten(LOCH.x - 1, LOCH.x + 1, LOCH.y + LOCH.hoch + 0.6 - GARAGENTIEFE, LOCH.z - LOCH.breit - 0.6, LOCH.z + LOCH.breit + 0.6, LOCH.y - LOCH.hoch - 0.6 - GARAGENTIEFE);
 
 /**
+ * Ist dort Haus oder Erde? Das Haus reicht bis an die Außenseite seiner Wände, Bad, Garage und der Gang dazwischen gehören dazu, und wie hoch es ist, zählt nicht: Von oben schaut man hinein.
+ * Für alle, bei denen es so ist, gibt es kein Dach (ziegeldach.ts).
+ */
+export const imHaus = ({ x, y, z }: { x: number; y: number; z: number }): boolean => y < UNTER_DEN_DIELEN || (x > UMRISS.x0 && x < UMRISS.x1 && z > UMRISS.z0 && z < UMRISS.z1)
+  || [BAD, GARAGE].some((r) => x > r.x0 - AUSSENWAND && x < r.x1 + AUSSENWAND && z >= UMRISS.z1 && z < r.z1 + AUSSENWAND)
+  || (x > VERBINDUNG.x0 && x < VERBINDUNG.x1 && z > VERBINDUNG.z0 - AUSSENWAND && z < VERBINDUNG.z1 + AUSSENWAND);
+const UNTER_DEN_DIELEN = -0.3;
+
+/**
  * Was man zum Aussortieren über das Spiel wissen muss. Es hängt an der Kamera: Nur sie haben Haus und Dinge beim Zeichnen gemeinsam.
  */
-export interface Auskunft { /** Die Wände sind für das Alien abgeschnitten. */ tief: boolean; /** Die Figur kriecht unter den Dielen; dann fallen ringsum ganze Wände weg. */ kriecht: boolean; /** Im Rolltor der Garage ist ein Loch: Dahinter sieht man den Garten. */ loch?: boolean; /** Die Kamera ist in Tropfstadt unter der Wanne: Vom Haus sieht sie nur durch das Loch in der Front etwas. */ stadt: boolean }
+export interface Auskunft { /** Die Wände sind für das Alien abgeschnitten. */ tief: boolean; /** Die Figur kriecht unter den Dielen; dann fallen ringsum ganze Wände weg. */ kriecht: boolean; /** Im Rolltor der Garage ist ein Loch: Dahinter sieht man den Garten. */ loch?: boolean; /** Die Kamera ist in Tropfstadt unter der Wanne: Vom Haus sieht sie nur durch das Loch in der Front etwas. */ stadt: boolean; /** Die Figur, der die Kamera folgt, ist im Haus oder unter der Erde, auch wenn die Kamera selbst schon vor der Wand steht. */ drin?: boolean }
 const AUSKUNFT = new WeakMap<Camera, Auskunft>();
 export function auskunft(kamera: Camera): Auskunft {
   let a = AUSKUNFT.get(kamera);
@@ -106,8 +120,8 @@ export class Blickfeld implements Blick {
     // Wer mit dem Rücken zur Außenwand steht, dessen Kamera schwebt vor dem Haus.
     const ix = klemme(x, INNEN.x0 + 0.1, INNEN.x1 - 0.1), iz = klemme(z, INNEN.z0 + 0.1, INNEN.z1 - 0.1);
     const l = Math.hypot(this.nach.x, this.nach.z) || 1, hinten = z > SUEDWAND;
-    // Vorn neben der Garage lässt sich nicht sagen, ob die Figur im Haus steht oder in ihr. Dann zählt keine Mauer.
-    this.hier = tief || y > MAUER.hoehe ? null : !hinten ? raumBei(ix, iz) : x > GARAGE.x0 - 0.6 && x < GARAGE.x1 + 0.6 ? 'garage' : x > BAD.x0 - 0.6 && x < BAD.x1 + 0.6 ? 'badezimmer' : null;
+    // Vorn neben der Garage lässt sich nicht sagen, ob die Figur im Haus steht oder in ihr. Dann zählt keine Mauer. Der Gang gehört je zur Hälfte zu Garage und Bad.
+    this.hier = tief || y > MAUER.hoehe ? null : !hinten ? raumBei(ix, iz) : z > VERBINDUNG.z0 && z < VERBINDUNG.z1 && x > VERBINDUNG.x0 && x < VERBINDUNG.x1 ? (x > GANGMITTE ? 'garage' : 'badezimmer') : x > GARAGE.x0 - 0.6 && x < GARAGE.x1 + 0.6 ? 'garage' : x > BAD.x0 - 0.6 && x < BAD.x1 + 0.6 ? 'badezimmer' : null;
     const hin = z + (this.nach.z / l) * FIGURWEIT;
     this.suedWeg = Math.abs(z - SUEDWAND) < AUFGELOEST || (hinten ? hin < SUEDWAND + 1 : hin > SUEDWAND - 1);
     for (const a of ['x', 'z'] as const) {
@@ -120,12 +134,15 @@ export class Blickfeld implements Blick {
   }
   raum(r: Raum): boolean {
     if (this.stadt) return this.loch && r === 'badezimmer';
+    if (r === 'wildgarten') return this.wildgarten();
     const dort = RAEUME[r];
     if (this.hier === r) return true;
-    if (!this.blick.intersectsBox(dort.kasten)) return false;
+    const gang = this.blick.intersectsBox(GANG);
+    if (!this.blick.intersectsBox(dort.kasten) && !(gang && r === 'badezimmer')) return false;
     if (this.hier === null) return true;
-    // Aus den Zimmern sieht man ihn nur, wo sich die Außenwand auflöst, und aus dem Bad durch das Kippfenster.
-    if (r === 'wildgarten') return this.wandWeg || this.hier === 'badezimmer';
+    // Durch den Gang sieht man vom Bad in die Garage und von beiden, wenn auch die Tür zum Haus im Bild ist, bis dort hinein.
+    if (gang && ANBAU[this.hier] && ANBAU[r]) return true;
+    if (gang && (ANBAU[this.hier] || ANBAU[r])) { const durchGarage = (ANBAU[this.hier] ? this.hier : r) === 'badezimmer'; if (SUEDLOECHER.some((d) => d.von > GARAGE.x0 === durchGarage && this.blick.intersectsBox(d.kasten))) return true; }
     if ((ANBAU[this.hier] || ANBAU[r]) && !this.suedWeg && !SUEDLOECHER.some((d) => this.blick.intersectsBox(d.kasten))) return false;
     const hier = ANBAU[this.hier] ?? this.hier;
     const { west, nord } = RAEUME[hier], quer = west !== dort.west, laengs = nord !== dort.nord;
@@ -151,6 +168,7 @@ export class Blickfeld implements Blick {
       const c = this.ort[achse] - MAUER[achse], p = s[achse] - MAUER[achse];
       if (this.mauerWeg[achse] || c * p >= 0 || Math.abs(p) < s.weit) return true;
       const q = achse === 'x' ? 'z' : 'x', a = c / (c - p), l = this.ort[q] + (s[q] - this.ort[q]) * a, rand = s.weit * a + 0.8;
+      if (achse === 'x' && l > VERBINDUNG.z0 - rand && l < VERBINDUNG.z1 + rand) return true;
       return this.durchblicke.some((d) => d.achse === achse && l > d.von - rand && l < d.bis + rand);
     });
   }
@@ -180,7 +198,9 @@ export class Blickfeld implements Blick {
     return { blick, frei: this.frei, nah: ({ center, radius }) => center.distanceTo(ort) - radius < (this.hier === null ? NAH.oben : NAH.drin) };
   }
   /** Vom Garten sieht man drinnen nur etwas durch einen Ausgang oder eine offene Gartentür, oder wenn die Außenwand weg ist. */
-  garten(): boolean { return !this.stadt && (this.hier === null || this.wandWeg || (this.torloch && this.blick.intersectsBox(TORLOCH)) || AUSGAENGE.some((k) => this.blick.intersectsBox(k))); }
+  garten(): boolean { return !this.stadt && (this.hier === null || this.wandWeg || (this.torloch && this.blick.intersectsBox(TORLOCH)) || ((this.hier === 'badezimmer' || this.hier === 'wohnzimmer') && this.blick.intersectsBox(BADFENSTER)) || AUSGAENGE.some((k) => this.blick.intersectsBox(k))); }
+  /** Den Wildgarten sieht, wer darin ist, darüber schwebt oder durch das Fenster im Bad schaut; durch die Ausgänge auf den anderen Seiten des Hauses nicht. */
+  wildgarten(): boolean { return !this.stadt && this.blick.intersectsBox(RAEUME.wildgarten.kasten) && (this.hier === null || this.hier === 'badezimmer' || this.wandWeg || (this.hier === 'wohnzimmer' && this.blick.intersectsBox(BADFENSTER))); }
 }
 
 /** Merkt sich, wohin zuletzt geschaut wurde: Neu sortiert wird erst, wenn sich das Bild spürbar bewegt hat. */

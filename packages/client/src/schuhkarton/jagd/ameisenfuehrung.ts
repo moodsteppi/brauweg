@@ -9,7 +9,7 @@ import type { EreignisSicht, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen
 
 import { Ameisenklang } from './klang/ameisenklang';
 import type { Klangmelder } from './klang';
-import type { Ameisenmodell } from './modelle/wildgarten';
+import type { Ameisenmodell } from './modelle/wildgarten/ameisen';
 
 /** Schlägt das Alien näher als so (m, von der Mitte) an den Baum, bebt die ganze Stadt. */
 const SCHLAGNAH = RIESENBAUM.wurzel + 1.6;

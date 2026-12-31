@@ -14,6 +14,7 @@ import { flugzeugDa } from '@brauweg/schuhkarton-kern/jagd/fliegerlage';
 import { GARAGE, GRUND } from '@brauweg/schuhkarton-kern/jagd/grund';
 import type { DurchgangSicht, Fliegerstand, Punkt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { BRETT } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { WILDGARTEN } from '@brauweg/schuhkarton-kern/jagd/wildgarten';
 
 import { amBoden, FARBE, FLECK, klemme, lage, mische, type Anstrich, type Bastler, type P2, type Saeule } from '../../modelle/stil-haus';
 import { HAKENFLUG } from '../klang/fliegerklaenge';
@@ -280,7 +281,7 @@ function baueBrett(k: Bastler, nr: number): void {
 // ---------------------------------------------------------------- Das Steigrohr
 
 /** Ein Stück Mantel um das Rohr; `offen`: Vorn (−z) fehlt so viel (Bogenmaß zu jeder Seite). */
-function mantel(k: Bastler, y0: number, y1: number, offen: number, a: Anstrich, dick = 0.08): void {
+export function mantel(k: Bastler, y0: number, y1: number, offen: number, a: Anstrich, dick = 0.08): void {
   const n = offen > 0 ? 14 : 18, w = (i: number): number => -R + offen + ((2 * Math.PI - 2 * offen) * i) / n;
   if (offen <= 0) { k.drehkoerper([[RUND, y0], [RUND + dick, y0], [RUND + dick, y1], [RUND, y1]], 18, a, 0.5); return; }
   k.haut(Array.from({ length: n + 1 }, (_, i) => ([[RUND - 0.02, y0], [RUND + dick, y0], [RUND + dick, y1], [RUND - 0.02, y1]] as const).map(([r, y]) => [Math.cos(w(i)) * r, y, Math.sin(w(i)) * r] as const)), a, 0.5);
@@ -296,7 +297,7 @@ function baueRohrfuss(k: Bastler): void {
   }));
 }
 /** Der Rahmen um eine Öffnung und das Dunkel dahinter. */
-function oeffnung(k: Bastler, y0: number, y1: number): void {
+export function oeffnung(k: Bastler, y0: number, y1: number): void {
   const b = Math.sin(OEFFNUNG) * (RUND + 0.04), vor = Math.cos(OEFFNUNG) * (RUND + 0.04);
   for (const s of [-1, 1]) k.bei(lage(s * b, y0, -vor), () => k.quader(0.13, y1 - y0 + 0.02, 0.16, GELB));
   k.bei(lage(0, y0, -vor), () => k.quader(2 * b, 0.06, 0.2, GELB));
@@ -333,7 +334,9 @@ function pfloecke({ garten: { k, fest } }: Haus): void {
   const { x0, x1, z1 } = FLUGGRENZE, stellen: (readonly [number, number])[] = [];
   for (let z = GRUND.z1 + 6; z < z1; z += 7.8) stellen.push([x0, z], [x1, z]);
   for (let x = x0; x <= x1; x += 7) stellen.push([x, z1]);
-  k.an(fest, () => { for (const [i, [x, z]] of stellen.entries()) k.bei(lage(x, 0, z, i * 2.1, 0, (i % 3 - 1) * 0.06), () => k.stueck(() => {
+  // Der Wildgarten hat seine Hecke.
+  const frei = ([x, z]: readonly [number, number]): boolean => x < WILDGARTEN.x0 - 2 || x > WILDGARTEN.x1 + 2 || z > WILDGARTEN.z1 + 2;
+  k.an(fest, () => { for (const [i, [x, z]] of stellen.entries()) if (frei([x, z])) k.bei(lage(x, 0, z, i * 2.1, 0, (i % 3 - 1) * 0.06), () => k.stueck(() => {
     k.quader(0.14, 1.5, 0.14, { ...HOLZ, linie: 1.2 });
     for (const s of [0, Math.PI]) k.bei(lage(0, 1.2, 0, s), () => k.blatt(s ? [[-0.7, 0], [-0.05, -0.2], [-0.05, 0.2]] : [[0.05, -0.2], [0.7, 0], [0.05, 0.2]], { farbe: i % 2 ? LILA : FARBE.senf, muster: 'stoff', linie: 1.2 }));
   })); });

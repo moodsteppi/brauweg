@@ -81,9 +81,9 @@ export default {
   'schuhkarton.jagd.tat.abfluss': 'Raus!',
   'schuhkarton.jagd.tat.toilette': 'Raus!',
   'schuhkarton.jagd.tat.kippfenster': 'Durch',
-  'schuhkarton.jagd.tat.eichhorn': 'Raus!',
-  'schuhkarton.jagd.tat.maeher': 'Raus!',
-  'schuhkarton.jagd.tat.papierboot': 'Raus!',
+  'schuhkarton.jagd.tat.eichhorn': 'Reiten!',
+  'schuhkarton.jagd.tat.maeher': 'Mähen!',
+  'schuhkarton.jagd.tat.papierboot': 'Ablegen!',
   'schuhkarton.jagd.tat.grabung': 'Raus!',
 
   // Womit ein Ausgang aufgeht
@@ -155,6 +155,9 @@ export default {
   'schuhkarton.jagd.hinweis.schwimmen': 'Drück „Ziehen“ im Grünen! Daneben platscht es laut.',
   'schuhkarton.jagd.hinweis.loslassen': 'Die Hand! Spring ab!',
   'schuhkarton.jagd.hinweis.flitzer': 'Gib Gas! Aber Vorsicht: Das Auto ist laut.',
+  'schuhkarton.jagd.hinweis.autostrecke': 'Autostrecke! Fahr den Pfeilen nach bis zur Schranke.',
+  'schuhkarton.jagd.hinweis.schranke': 'Warte kurz, die Schranke geht gleich auf!',
+  'schuhkarton.jagd.hinweis.durchfahren': 'Die Klappe ist offen: Fahr einfach durch!',
   'schuhkarton.jagd.hinweis.laut': 'Das war laut! Jetzt weiß es grob, wo du bist.',
   'schuhkarton.jagd.hinweis.gehoert': 'Es hat dich gehört! Weg hier!',
   'schuhkarton.jagd.hinweis.panne.kabel': 'Beim Alien ist das Licht aus. Es sieht wenig.',

@@ -6,9 +6,10 @@
 import type { Bone } from 'three';
 
 import { MAUER } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { TUERLOCH } from '@brauweg/schuhkarton-kern/jagd/autostrecke';
 import { AUSSENWAND, GARTENTUEREN, INNEN } from '@brauweg/schuhkarton-kern/jagd/grund';
 
-import { FARBE, klemme, lage, type Anstrich, type Saeule } from '../../modelle/stil-haus';
+import { FARBE, klemme, lage, type Anstrich, type P2, type Saeule } from '../../modelle/stil-haus';
 import { LEISTE, SCHNITT, type Abteil, type Haus } from './formen';
 import { nachfedern, NACHFEDERN } from './klappern';
 
@@ -55,7 +56,12 @@ export class Gartentueren {
         this.fluegel.push({ bone, tuer: nr, seite: s });
         // Von der Angel aus: Der Flügel reicht zur Mitte der Tür.
         k.an(bone, () => k.bei(lage((-s * l) / 2, 0, 0), () => {
-          k.quader(l, hh, 0.2, lack);
+          // In der Haustür reicht die Katzenklappe über die untere Hälfte hinauf: Dort fehlt jedem Flügel unten an der Mitte ein Stück.
+          if (nr) k.quader(l, hh, 0.2, lack);
+          else {
+            const innen = (-s * l) / 2, ecke = -s * (l / 2 + 0.04 - TUERLOCH.b / 2), oben = TUERLOCH.hoch - SCHNITT - 0.03, umriss: P2[] = [[-innen, 0], [ecke, 0], [ecke, oben], [innen, oben], [innen, hh], [-innen, hh]];
+            k.bei(lage(0, 0, 0.1), () => k.platte(s > 0 ? [...umriss].reverse() : umriss, 0.2, lack, lack, lack));
+          }
           for (const v of [1, -1]) k.bei(lage(0, 0, v * 0.1, v > 0 ? 0 : Math.PI), () => {
             for (const [y, b] of [[0.7, 4.1], [5.5, 4]] as const) k.bei(lage(0, y, 0.03), () => k.brett(l * 0.68, b, 0.06, { ...lack, linie: 1.1 }));
             k.bei(lage(-s * v * (l / 2 - 0.4), 3.9, 0.25), () => k.kugel(0.26, 8, { farbe: FARBE.senf, muster: 'stift' }));

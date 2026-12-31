@@ -78,6 +78,8 @@ export default {
   'schuhkarton.karte.tunnel': 'Same colour, same tunnel. The alien cannot follow.',
   'schuhkarton.karte.rohr': 'Pipes in the walls: just run in.',
   'schuhkarton.karte.tor': 'Get through one of these gates and you are free!',
+  'schuhkarton.karte.tor.auto': 'Car barrier',
+  'schuhkarton.karte.tor.auto.text': 'Take the toy car through the cat flap and along the track: this is your way out!',
   'schuhkarton.karte.sorte.karton': 'Shoebox',
   'schuhkarton.karte.sorte.kasten': 'Boxes',
   'schuhkarton.karte.sorte.dach': 'Roof button',
@@ -90,6 +92,7 @@ export default {
   'schuhkarton.karte.zimmer.kueche': 'Kitchen',
   'schuhkarton.karte.zimmer.garage': 'Garage',
   'schuhkarton.karte.zimmer.bad': 'Bathroom',
+  'schuhkarton.karte.zimmer.wildgarten': 'Garden',
   // Warteraum
   'schuhkarton.verlassen': 'Leave',
   'schuhkarton.teilen': 'Share link',

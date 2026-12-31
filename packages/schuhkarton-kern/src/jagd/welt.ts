@@ -17,7 +17,7 @@ export function neueWelt(sitze: readonly Sitz[]): Welt {
     nr, sitz: s.nr,
     // Wo es wirklich beginnt, entscheidet pflicht.ts: Beim Anpfiff ist es am Reparieren.
     hand: { ...STATIONEN.fliege, y: ALIEN.schweben }, handZiel: { ...STATIONEN.fliege }, griff: null, ablage: null, anlauf: null, traegt: null,
-    haelt: null, flitzer: null, waffe: null, kreatur: null, schlag: null, griffPause: 0, schlagPause: 0, horchPause: 0, horcht: null, fehlgriffBis: 0, wehtBis: 0, wurf: null, schlagBis: 0, pflicht: null,
+    haelt: null, flitzer: null, waffe: null, kreatur: null, schlag: null, griffPause: 0, schlagPause: 0, horchPause: 0, horcht: null, fehlgriffBis: 0, bekleckst: null, wehtBis: 0, wurf: null, schlagBis: 0, pflicht: null,
   }));
   return {
     takt: 0,
@@ -27,7 +27,7 @@ export function neueWelt(sitze: readonly Sitz[]): Welt {
       // Jeder schaut schon zum Loch in der Pappe.
       ...neueLauffigur(STARTPLAETZE[s.mensch]!, Math.atan2(STARTLOCH.a.x - STARTPLAETZE[s.mensch]!.x, STARTLOCH.a.z - STARTPLAETZE[s.mensch]!.z)),
       id: s.mensch, sitz: s.nr, ort: 'haus', tutAn: null, knack: null, faenge: 0, zappeln: 0,
-      unangreifbarBis: 0, deckungSeit: null, verdeckt: false, sohle: 0, nass: 0, lautBis: 0, draussenSeit: null, tanzt: null,
+      unangreifbarBis: 0, deckungSeit: null, verdeckt: false, sohle: 0, nass: 0, farbtritte: 0, farbe: 0, buntBis: 0, lautBis: 0, draussenSeit: null, tanzt: null,
     }])),
     aliens, alien: aliens[0]!, pannen: [],
     // Welcher Ausgang diese Runde vernagelt ist, würfelt durchgang.ts, und welcher Weg nach einem Fang aus dem Schuhkarton führt, karton.ts. Am Anfang ist es das Startloch, und das von Beginn an:
@@ -46,6 +46,7 @@ export function neueWelt(sitze: readonly Sitz[]): Welt {
     // Zu, und das schon lange.
     dach: { auf: false, seit: -(DACH.dauer + DACH.sperre) },
     wanne: { ueber: 0, auf: false },
+    eimer: { lage: 'steht', seit: null, mal: 0 },
     pflanze: neuePflanze(),
     // Wann welche kommt, würfelt post.ts.
     post: keinePost(),

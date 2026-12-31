@@ -19,6 +19,7 @@ import { beiMausweg, brauchtZeiger, useKlickrat } from '../eingabe/mausblick';
 import { Auswege } from './Auswege';
 import { Pannenbild, Versteckbild, Waffenbild, Werkzeugbild } from './Bilder';
 import type { Hinweis, Ton } from './hinweis';
+import { Farbrand } from './Farbrand';
 import { Freihalter } from './Freihalter';
 import { Horchpfeile } from './Horchpfeile';
 import { Horchwarnung } from './Horchwarnung';
@@ -155,6 +156,7 @@ export function Anzeige({ quelle, verbunden, knackt = false, tu, springen, onZie
     <div className="skj-anzeige" data-rolle={lage.rolle} data-weg={alien?.weg || undefined} data-menue={menue || undefined}>
       {!ende && <Freihalter quelle={quelle} />}
       {lage.phase === 'verlaengerung' && <Verlaengerungsrand quelle={quelle} />}
+      {jagt && <Farbrand quelle={quelle} />}
       {jagt && <Laermbogen quelle={quelle} />}
       {jagt && <Horchpfeile quelle={quelle} stehen={gesichter} />}
       {dabei && mensch.ziel && !knackt && <Wegpunkt quelle={quelle} ziel={mensch.ziel} platz={wegpunkt} />}

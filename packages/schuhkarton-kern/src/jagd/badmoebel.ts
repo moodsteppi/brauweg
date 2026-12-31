@@ -73,8 +73,8 @@ export const ZAHNSEIDE = { faden: von(7.4, 7.62, 52.78, 53.22), dose: { x: 6.85,
 export const ZAHNBUERSTE = { x: 4.6, z: 48.65, b: 0.7, h: 2.7 } as const;
 export const ZAHNGLAS = { x: 6.55, z: 48.65, b: 1.0, h: 1.4 } as const;
 export const ZAHNPASTA = { x: 5.9, z: 52.25, b: 0.8, t: 1.0, h: 0.5 } as const;
-/** An der rechten Wand: fünf dicke Rippen mit vier Spalten dazwischen, in die genau einer passt. `regler`: der Drehknopf am Ende neben dem Mauseloch. */
-export const HEIZUNG = { x0: 30.6, x1: BAD.x1, z0: 50.2, rippe: 0.5, spalt: 0.75, rippen: 5, hoch: 5, regler: { x: 31.3, y: 0.95, z: 49.75 } } as const;
+/** An der rechten Wand: vier dicke Rippen mit drei Spalten dazwischen, in die genau einer passt. Gleich dahinter öffnet sich der Gang in die Garage (VERBINDUNG in grund.ts), für eine fünfte ist kein Platz. `regler`: der Drehknopf am Ende neben dem Mauseloch. */
+export const HEIZUNG = { x0: 30.6, x1: BAD.x1, z0: 50.2, rippe: 0.5, spalt: 0.75, rippen: 4, hoch: 5, regler: { x: 31.3, y: 0.95, z: 49.75 } } as const;
 const rippe = (i: number): number => HEIZUNG.z0 + i * (HEIZUNG.rippe + HEIZUNG.spalt);
 const HEIZENDE = rippe(HEIZUNG.rippen - 1) + HEIZUNG.rippe;
 /** Das Handtuch hängt über den beiden letzten Rippen und verschließt den Spalt dazwischen. */

@@ -78,9 +78,9 @@ export default {
   'schuhkarton.jagd.tat.abfluss': 'Get out!',
   'schuhkarton.jagd.tat.toilette': 'Get out!',
   'schuhkarton.jagd.tat.kippfenster': 'Through',
-  'schuhkarton.jagd.tat.eichhorn': 'Get out!',
-  'schuhkarton.jagd.tat.maeher': 'Get out!',
-  'schuhkarton.jagd.tat.papierboot': 'Get out!',
+  'schuhkarton.jagd.tat.eichhorn': 'Ride!',
+  'schuhkarton.jagd.tat.maeher': 'Mow!',
+  'schuhkarton.jagd.tat.papierboot': 'Sail!',
   'schuhkarton.jagd.tat.grabung': 'Get out!',
 
   // What opens an exit, and which one (“That opens …”)
@@ -152,6 +152,9 @@ export default {
   'schuhkarton.jagd.hinweis.schwimmen': 'Press “Pull” on green! Miss it and you splash loudly.',
   'schuhkarton.jagd.hinweis.loslassen': 'The hand! Jump off!',
   'schuhkarton.jagd.hinweis.flitzer': 'Step on it! But careful: the car is loud.',
+  'schuhkarton.jagd.hinweis.autostrecke': 'Car track! Follow the arrows to the barrier.',
+  'schuhkarton.jagd.hinweis.schranke': 'Hold on, the barrier is about to open!',
+  'schuhkarton.jagd.hinweis.durchfahren': 'The flap is open: just drive through!',
   'schuhkarton.jagd.hinweis.laut': 'That was loud! Now it roughly knows where you are.',
   'schuhkarton.jagd.hinweis.gehoert': 'It heard you! Get away!',
   'schuhkarton.jagd.hinweis.panne.kabel': 'The alien’s light is out. It can’t see much.',
