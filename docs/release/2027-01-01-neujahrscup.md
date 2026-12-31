@@ -17,6 +17,7 @@ Stand 27.12. abends, nach dem Merge von `origin/staging` (`9ab7688e`) in
 | Lobby „Alle melden sich bereit“, Freundescode | drin; am alten Server ausgeblendet bzw. wie bisher (`9ab7688e`) |
 | Webseite fragt „18 oder älter?“ | drin |
 | Google-Anmeldung in der iOS-App | drin, braucht `GOOGLE_IOS_CLIENT_ID` in der Produktion |
+| Schuhkarton (Fangjagd), nur Webseite | drin seit 31.12. (Niklas), mit dem Stand von `staging` (`6896b239`) samt dessen Fehlerbehebungen; steht in „Modus wählen“ ganz oben in „Neu“ (#1148). In der App aus: App 1.4 trägt eine ältere `PROTOKOLL`-Fassung, der Server nennt ihn dort in `nichtHier` |
 
 Version: `MARKETING_VERSION` 1.4 (`apps/ios/project.yml`),
 `apps/android/VERSION` 1.4.0.
@@ -109,7 +110,8 @@ Schuhkarton, BroLegends, Kisten (nicht im Umfang bzw. nicht in der App).
 | Einwilligungsbanner zur Nutzungsanalyse, `/api/analyse/*` | keiner (`main.tsx`) | neu für echte Nutzer; Datenschutzerklärung Stand 24.12. |
 | Google-Anmeldung iOS | `GOOGLE_IOS_CLIENT_ID` | gewollt |
 | `/raid/` und `/raid/br.html` | `UMFANG` (`raid`, `royale`) | bleiben aus, solange nicht eingetragen |
-| Schuhkarton, BroLegends, Kartrennen, Kisten | `UMFANG` bzw. Türchen | bleiben aus, solange nicht eingetragen |
+| Schuhkarton (nur Web) | `UMFANG` **und** Türchen in `UMFANG_KALENDER` | gewollt; ohne eines von beiden bleibt er aus |
+| BroLegends, Kartrennen, Kisten | `UMFANG` bzw. Türchen | bleiben aus, solange nicht eingetragen |
 | `/probe/…`, `?dev=…`, `/dev/cup` | Hostliste (`werkzeug-zugang.ts`), `cup-routen.ts:70` | in der Produktion zu |
 | Haus-Spieler, Cup-Hausspieler, Tarnung, Admin-Vertretung | Variablen, Vorgabe in Prod aus | dürfen nicht auf `an` stehen |
 
@@ -150,8 +152,8 @@ Die heutigen Werte der Produktion wurden **nicht** gelesen.
 | Variable | Was |
 | --- | --- |
 | `GOOGLE_IOS_CLIENT_ID` | neu; Client vom Typ iOS (`docs/ANMELDUNG-ANBIETER.md` 1c) |
-| `UMFANG` | vorhandenen Wert behalten, `partykiste`, `tabro` anhängen; prüfen, ob `shop`, `kegeln`, `brosiedler` seit 07.12. drin sind. `kisten`, `startseite-gruppe` nur nach Entscheidung |
-| `UMFANG_KALENDER` | `partykiste` als Türchen 24, `tabro` als Türchen 25 (`25:tabro`) |
+| `UMFANG` | vorhandenen Wert behalten, `partykiste`, `tabro`, `schuhkarton` anhängen; prüfen, ob `shop`, `kegeln`, `brosiedler` seit 07.12. drin sind. `kisten`, `startseite-gruppe` nur nach Entscheidung |
+| `UMFANG_KALENDER` | `partykiste` als Türchen 24, `tabro` als Türchen 25 (`25:tabro`), `schuhkarton` als Türchen 26 (`26:schuhkarton`; ein freier Tag genügt) |
 
 **`UMFANG` allein genügt nicht.** Solange der Kalender gilt (auch nach dem
 31.12., im Web mit `UMFANG_KALENDER_WEB=an`), ist jedes Spiel ohne Türchen
@@ -181,7 +183,8 @@ aus Türchen 24 eine spielbare Partykiste **mit** Trinkmodus.
    `/api/auth/google/config` (mit `iosClientId`) ansehen.
 5. 1.4 in App Store Connect veröffentlichen (Play Console ebenso, falls dabei).
 6. Wenn 1.4 im Store ankommt: `UMFANG_KALENDER` ergänzen, Partykiste und Bro
-   umschreibt in App und Web kurz ansehen.
+   umschreibt in App und Web kurz ansehen, den Schuhkarton im Web (in der App
+   darf er nicht auftauchen).
 7. Rückfluss-PR nach `staging` als **Merge-Commit** freigeben.
 
 ## Rückweg
