@@ -5,7 +5,7 @@ import { DURCHGAENGE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { gibtNach, welleBei } from '@brauweg/schuhkarton-kern/jagd/knack/kurbeln';
 import type { DurchgangSicht, KurbelAufgabe, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { KNACK } from '@brauweg/schuhkarton-kern/jagd/werte';
-import { DAMM, EICHHORNAST, RIESENBAUM, WILDFLUCHTEN } from '@brauweg/schuhkarton-kern/jagd/wildgarten';
+import { DAMM, EICHHORNAST, RIESENBAUM, STEG, WILDFLUCHTEN } from '@brauweg/schuhkarton-kern/jagd/wildgarten';
 
 import { Stoffsatz } from '../../../modelle/stil-haus';
 import { flackerstellen, fertigeListe, leereListe, sammle } from '../flackersuche';
@@ -62,6 +62,12 @@ describe('Die drei Wege aus dem Wildgarten', () => {
     // `gier` ist die Richtung hinein: Wer davorsteht, hat sie im Rücken des Törchens.
     expect((davor.x - KOBELTOR.x) * Math.sin(KOBELTOR.gier) + (davor.z - KOBELTOR.z) * Math.cos(KOBELTOR.gier)).toBeLessThan(0.6);
     expect(Math.hypot(KOBEL.x - RIESENBAUM.x, KOBEL.z - RIESENBAUM.z)).toBeGreaterThan(KOBEL.r + 2);
+  });
+  it('unter dem, der auf dem Steg steht, liegen Bohlen, genau in der Höhe des Kerns', () => {
+    const w = bau(), oben: number[] = [];
+    w.gruppe.traverse((o) => { if (!(o instanceof Mesh)) return; const p = o.geometry.getAttribute('position'); for (let i = 0; i < p.count; i++) if (Math.abs(p.getX(i) - STEG.x) < STEG.b / 2 && Math.abs(p.getZ(i) - STEG.z) < STEG.t / 2 + 0.2 && Math.abs(p.getY(i) - STEG.y) < 0.02) oben.push(p.getX(i)); });
+    expect(oben.length).toBeGreaterThan(20); expect(Math.max(...oben) - Math.min(...oben)).toBeGreaterThan(STEG.b * 0.9);
+    w.netz.entsorgen();
   });
   it('die Laser fahren den Umriss einmal ganz herum', () => {
     const p = Array.from({ length: 200 }, (_, i) => amUmriss(i / 199)), hoch = Math.max(...UMRISS.map(([, y]) => y));

@@ -10,7 +10,7 @@ import { DURCHGAENGE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import type { Ausgangfarbe, DurchgangSicht, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { DAMM, EICHHORNAST, MAEHER, SCHNEISE, STEG, WILDFLUCHTEN, WILDGARTEN } from '@brauweg/schuhkarton-kern/jagd/wildgarten';
 
-import { amBoden, Bastler, FARBE, klemme, lage, mische, wuerfel, type Anstrich, type Fertig, type Guete, type P2, type Stoffsatz } from '../../../modelle/stil-haus';
+import { amBoden, Bastler, FARBE, FLECK, klemme, lage, mische, wuerfel, type Anstrich, type Fertig, type Guete, type P2, type Stoffsatz } from '../../../modelle/stil-haus';
 import type { Wildklangname } from '../../klang/wildklaenge';
 import { HAUSFARBEN, HOLZ, kreis } from '../formen';
 import { Blickwechsel, Sichtgruppe } from '../raumblick';
@@ -85,7 +85,7 @@ export class Wildfluchten {
     this.tor = neu('kobel')('tor'); this.harz = neu('kobel')('harz'); this.boot = neu('boot')('rumpf'); this.leine = neu('boot')('leine');
     this.eich = baueEichhorn(k, neu('eichhorn'), n); this.maeher = baueMaeher(k, neu('maeher'), n); this.schneise = baueSchneise(k, neu('schneise'), fein); this.damm = baueDamm(k, neu('damm'), fein); this.biber = baueBiber(k, neu('biber'), n);
     k.an(this.fest.eichhorn, () => this.baueKobel(n)); k.an(this.tor, () => k.stueck(() => baueTor(k))); k.an(this.harz, () => baueHarz(k, n));
-    k.an(this.fest.papierboot, () => k.stueck(() => baueLaterne(k))); k.an(this.boot, () => k.stueck(() => bauePapierboot(k, fein))); k.an(this.leine, () => k.schlauch(Array.from({ length: 7 }, (_, i) => { const u = i / 6; return [u, -0.35 * 4 * u * (1 - u), 0] as const; }), 0.035, 5, papp('#e0c48c', 0.9)));
+    k.an(this.fest.papierboot, () => k.stueck(() => baueSteg(k))); k.an(this.boot, () => k.stueck(() => bauePapierboot(k, fein))); k.an(this.leine, () => k.schlauch(Array.from({ length: 7 }, (_, i) => { const u = i / 6; return [u, -0.35 * 4 * u * (1 - u), 0] as const; }), 0.035, 5, papp('#e0c48c', 0.9)));
     // Schlösser: am Törchen, quer über dem Zellenfach und am Bock vor der Welle.
     this.reihen = {
       eichhorn: new Schlossreihe(k, 'wild-eichhorn', TORLAGE.clone().multiply(lage(0, -0.12, 0.3)), RIEGEL, 0.34, 0.9),
@@ -189,7 +189,7 @@ export class Wildfluchten {
     const zieht = p.geflickt ? 0 : strom, bx = STEG.x - STEG.b / 2 - 1.05, bz = STEG.z + 0.2 + 0.35 * zieht;
     this.boot.matrix.copy(lage(bx + 0.05 * Math.sin(t * 0.9), 0.34 + 0.05 * Math.sin(t * 1.9) * (1 + zieht), bz, 0.12 * Math.sin(t * 0.7) + 0.1 * zieht, 0.03 * Math.sin(t * 1.6), 0.06 * Math.sin(t * 1.3 + 1) * (1 + zieht)));
     // Von ihrem Pfahl bis an den Rand vom Boot; zerrt der Strom, wird sie straff.
-    const von = { x: STEG.x - STEG.b / 2 + 0.02, y: 0.8, z: STEG.z - STEG.t / 2 - 0.03 }, hin = { x: bx + 0.66, y: 0.88, z: bz - 0.5 }, dx = hin.x - von.x, dy = hin.y - von.y, dz = hin.z - von.z;
+    const von = { x: STEG.x - STEG.b / 2 - 0.02, y: 0.84, z: STEG.z - STEG.t / 2 - 0.03 }, hin = { x: bx + 0.66, y: 0.88, z: bz - 0.5 }, dx = hin.x - von.x, dy = hin.y - von.y, dz = hin.z - von.z;
     this.leine.matrix.copy(lage(von.x, von.y, von.z, Math.atan2(-dz, dx), 0, Math.atan2(dy, Math.hypot(dx, dz)))).multiply(new Matrix4().makeScale(Math.hypot(dx, dy, dz), mische(1, 0.1, zieht), 1));
   }
 
@@ -250,7 +250,12 @@ function baueHarz(k: Bastler, n: number): void {
     for (const [dx, l] of [[-0.1, 0.34], [0.08, 0.22]] as const) k.bei(lage(x + dx, y - 0.12, 0.22), () => k.drehkoerper([[0, -l - 0.05], [0.055, -l], [0.035, -l * 0.4], [0.05, 0]], 7, a, 0));
   }
 }
-/** Den Steg selbst baut der Garten (uferzeug.ts); hier kommt die Laterne für die Nachtfahrt dazu. */
-function baueLaterne(k: Bastler): void {
-  k.bei(lage(STEG.x + STEG.b / 2 - 0.16, STEG.y - 0.03, STEG.z - STEG.t / 2 + 0.2), () => { k.schlauch([[0, 0, 0], [0, 1.26, 0], [-0.1, 1.42, 0], [-0.3, 1.4, 0]], 0.04, 6, papp('#5f6d71', 1.1)); k.bei(lage(-0.3, 1.04, 0), () => k.drehkoerper([[0.1, 0], [0.12, 0.03], [0.12, 0.26], [0.05, 0.34], [0, 0.35]], 8, { farbe: FARBE.lampe, linie: 1.3, licht: [0.55, 0.95] })); });
+/** Der Steg: Bohlen auf vier Pfählen, am höchsten ist das Boot vertäut, und eine Laterne für die Nachtfahrt. Oben liegt er genau, wo der Kern ihn hat. */
+function baueSteg(k: Bastler): void {
+  const { x, z, b, t, y } = STEG, n = 5, w = wuerfel(91);
+  k.bei(amBoden(x, 0.02, z), () => k.fleck(FLECK.kasten, b / 2 + 0.35, t / 2 + 0.35, FARBE.loch, 0.4, 0.4));
+  for (let i = 0; i < n; i++) k.bei(lage(x - b / 2 + ((i + 0.5) * b) / n, y - 0.09, z + (w() - 0.5) * 0.1, (w() - 0.5) * 0.05), () => k.quader(b / n - 0.04, 0.09, t + w() * 0.2, { farbe: ['#b98a55', '#c79a64', '#a87b4e'][i % 3]!, muster: 'dielen', linie: 1.3, quer: true }));
+  for (const s of [-1, 1]) k.bei(lage(x, y - 0.24, z + s * t * 0.32), () => k.quader(b - 0.1, 0.13, 0.14, { farbe: '#8d6748', muster: 'dielen', linie: 1.2 }));
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) k.bei(lage(x + sx * (b / 2 + 0.02), -0.3, z + sz * (t / 2 + 0.03)), () => { const hoch = sx < 0 && sz < 0 ? 1.3 : sx < 0 ? 0.95 : 0.78; k.drehkoerper([[0.11, 0], [0.105, hoch], [0, hoch + 0.05]], 7, { farbe: '#8d6748', muster: 'dielen', linie: 1.3 }); if (sx < 0 && sz < 0) for (const h of [1.04, 1.11, 1.18]) k.bei(lage(0, h, 0), () => k.drehkoerper([[0.11, 0], [0.145, 0.03], [0.11, 0.06]], 7, papp('#e0c48c', 0.9))); });
+  k.bei(lage(x + b / 2 - 0.16, y - 0.03, z - t / 2 + 0.2), () => { k.schlauch([[0, 0, 0], [0, 1.26, 0], [-0.1, 1.42, 0], [-0.3, 1.4, 0]], 0.04, 6, papp('#5f6d71', 1.1)); k.bei(lage(-0.3, 1.04, 0), () => k.drehkoerper([[0.1, 0], [0.12, 0.03], [0.12, 0.26], [0.05, 0.34], [0, 0.35]], 8, { farbe: FARBE.lampe, linie: 1.3, licht: [0.55, 0.95] })); });
 }
