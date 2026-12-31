@@ -165,6 +165,15 @@ export interface LiveParty {
    * am 19. August schief: ein Kreuz-Solo brach mit fuenf Karten auf der Hand ab.
    */
   endAfterRound: boolean;
+  /** Vereinbarte Rundenzahl des Tisches (`maxRounds`). */
+  readonly runden: number;
+  /**
+   * Abgebrochen, weil jemand gegangen ist, aber mindestens zur Haelfte
+   * gespielt: Der Cup zaehlt die Partie fuer alle, die geblieben sind.
+   * Gesetzt in `afterAction`, gelesen nur in `cupBuchen` — Statistik, Kisten
+   * und Trophaeen behandeln sie weiter wie jeden Abbruch.
+   */
+  cupTrotzAusstieg: boolean;
   turnDeadline: number | null;
   /**
    * Ende der laufenden Schaupause (interludeMs des Moduls), z.B. der
@@ -584,6 +593,8 @@ export class PartyRuntime {
       // Eine Uebungsrunde ist EINE Runde — die Rotation verlangt vier, gespielt
       // wird bis zur ersten Abrechnung (dieselbe Regel wie beim Aufloesen).
       endAfterRound: istUebungstisch(table.filters),
+      runden: table.maxRounds,
+      cupTrotzAusstieg: false,
       turnDeadline: null,
       interludeDeadline: null,
       interludeMarke: null,
@@ -687,6 +698,8 @@ export class PartyRuntime {
       segmentsWritten: (module.completedSegments?.(state) ?? []).length,
       uebung: istUebungstisch(table.filters),
       endAfterRound: istUebungstisch(table.filters),
+      runden: table.maxRounds,
+      cupTrotzAusstieg: false,
       turnDeadline: null,
       interludeDeadline: null,
       interludeMarke: null,
@@ -931,6 +944,17 @@ export class PartyRuntime {
     // mischen. Eine Uebungsrunde endet immer nach einer Runde.
     const weiter = !party.uebung && party.module.meta.weiterNachAusstieg?.(party.state) === true;
     if (party.endAfterRound && rundeVorbei && !weiter) {
+      /*
+       * Cup-Pokale fuer die Gebliebenen erst ab der Haelfte der vereinbarten
+       * Runden: Sonst stiege ein zweites Konto nach der ersten Runde aus und
+       * schenkte dem anderen den vollen Ertrag. Nie bei Spielen mit
+       * `weiterNachAusstieg` (Tabro): Dort ist ein Abschnitt ein Zug und
+       * keine Runde, und hier landen sie nur, wenn ein Team zu klein ist.
+       */
+      party.cupTrotzAusstieg =
+        !party.uebung &&
+        !party.module.meta.weiterNachAusstieg &&
+        party.segmentsWritten * 2 >= party.runden;
       // Die Uebungsrunde endet so planmaessig; jeder andere Tisch, weil
       // jemand gegangen ist.
       await this.finish(party, party.uebung ? 'abgeschlossen' : 'abgebrochen');
@@ -1893,7 +1917,8 @@ export class PartyRuntime {
    * auch gegen Bots — anders als die Trophaeen (`awardTrophies`), denn der Cup
    * soll zum Spielen einladen; Bots zaehlen dort nur halb als Gegner.
    * Keine Pokale fuer Abbrueche, Uebungsrunden und Training (dort gibt es
-   * nichts zu gewinnen) und fuer wer den Tisch verlassen hat.
+   * nichts zu gewinnen) und fuer wer den Tisch verlassen hat. Ausnahme vom
+   * Abbruch: `cupTrotzAusstieg`.
    *
    * Fehler werden protokolliert und verschluckt, wie bei Kisten und Aufgaben:
    * Ein fehlender Pokal ist ein Aergernis, ein haengendes Partie-Ende ein Ausfall.
@@ -1903,7 +1928,17 @@ export class PartyRuntime {
     standings: readonly PartyStanding[],
     ausgang: Ausgang,
   ): Promise<void> {
-    if (ausgang !== 'abgeschlossen' || party.uebung || party.training) return;
+    if ((ausgang !== 'abgeschlossen' && !party.cupTrotzAusstieg) || party.uebung || party.training) return;
+    const weg = (st: PartyStanding): boolean => st.left || party.leftSeats.has(st.seat);
+    /*
+     * Hat ein Ausstieg die Partie beendet, stehen die Gegangenen im Cup hinter
+     * allen, die geblieben sind. Sonst kostete es den Verlassenen Pokale, dass
+     * der andere in Fuehrung lag, als er ging.
+     */
+    const platz = (st: PartyStanding): number =>
+      party.cupTrotzAusstieg
+        ? 1 + standings.filter((a) => (weg(a) === weg(st) ? a.place < st.place : weg(st))).length
+        : st.place;
     try {
       // Das Ergebnis geht mit der Partie-Nachricht an die Geräte (gateway.ts),
       // damit der Bildschirm „+38 Cup-Pokale" zeigen kann.
@@ -1918,8 +1953,8 @@ export class PartyRuntime {
           })),
           standings: standings.map((st) => ({
             seat: st.seat,
-            place: st.place,
-            left: st.left || party.leftSeats.has(st.seat),
+            place: platz(st),
+            left: weg(st),
           })),
         }),
         KISTEN_FRIST_MS,
