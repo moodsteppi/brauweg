@@ -87,6 +87,6 @@ function schnellt(p: Pose, l: Lauf): void {
 /** `haengt`: Beim Landen federt das Blatt für sie, dann nicht auch noch der Boden (landung.ts). */
 export const BLATTHALTUNGEN = {
   federt: { haltung: federt, haerte: 30, haengt: true },
-  stoesst: { haltung: stoesst, haerte: 48, haengt: true },
+  stoesst: { haltung: stoesst, haerte: 42, haengt: true },
   schnellt: { haltung: schnellt, haerte: 30, luft: true },
 } as const satisfies Record<string, Zustandsart>;

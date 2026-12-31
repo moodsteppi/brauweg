@@ -75,7 +75,8 @@ describe('Das Haus', () => {
   // Unter dem Bett liegt ein Labyrinth. Das Alien sieht durch das Bett hindurch, also zählt es auch bei ihm.
   // Der Weg durch die Luft (Rolltor, Käfig mit Kanone, Rohr, Bretter, Flugzeug) macht davon rund 16.000 aus, beim Alien 12.000. Die kleine Welt im Terrarium noch einmal 25.000 bis 43.000.
   // Die Schüsse, mit denen das Alien Ausgänge verschließt, machen bei den Menschen 15.000 aus: Dort sieht man auch, was hoch oben klebt.
-  it.each([['hoch', 'mensch', 406_000], ['hoch', 'alien', 327_000], ['niedrig', 'mensch', 338_000], ['niedrig', 'alien', 262_000]] as const)('kostet bei Güte %s in der Sicht %s je Zimmer drei Zeichenaufrufe und im Ganzen weniger als %i Dreiecke', (guete, rolle, grenze) => {
+  // Die Liane an der Wanne mit ihren sechs Blättern kostet gut 8000: Jedes biegt sich, und man steht mit der Nase davor.
+  it.each([['hoch', 'mensch', 409_000], ['hoch', 'alien', 330_000], ['niedrig', 'mensch', 342_000], ['niedrig', 'alien', 265_000]] as const)('kostet bei Güte %s in der Sicht %s je Zimmer drei Zeichenaufrufe und im Ganzen weniger als %i Dreiecke', (guete, rolle, grenze) => {
     const h = hausFuer(rolle, guete);
     // Die Menschen haben dazu das Dach der Garage und den Spiegel im Bad. Das Alien hat dafür zwei hauchdünne Netze: die Tischplatten und noch einmal das Dach. Das Wasser in der Wanne ist für beide eines mehr.
     expect(gezeichnet(h)).toHaveLength(rolle === 'alien' ? 24 : 26);
