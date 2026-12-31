@@ -97,7 +97,7 @@ function naechste(k: Flaeche, p: Punkt): Punkt {
   return { x: k.x + ((p.x - k.x) / d) * (k.b / 2), z: k.z + ((p.z - k.z) / d) * (k.b / 2) };
 }
 /** Hier halten sich ihre Beine fest: So viel von der Wand muss mindestens noch über ihren Füßen sein, und so weit darf es darunter erst anfangen. */
-const GREIFT = { ueber: 0.45, unter: 0.6, weit: 0.22, gerade: 0.6 } as const;
+const GREIFT = { ueber: 0.3, unter: 0.6, weit: 0.22, gerade: 0.6 } as const;
 /** Die Wand, die sie in Richtung `hin` (Länge 1) greifen kann: ihre Richtung in den Raum und wo sie davorhängt. `ueber`: so weit muss sie noch hinaufreichen. */
 export function wandBei(p: Punkt, y: number, hin: Punkt, nah: readonly Flaeche[], ueber: number = GREIFT.ueber): (Punkt & { ort: Punkt }) | null {
   let beste: (Punkt & { ort: Punkt }) | null = null, wert = R + GREIFT.weit;
@@ -141,7 +141,7 @@ export function rittOffen({ art, durchgang }: Rittausgang, durchgaenge: readonly
   return !s || s.zustand === 'offen' || !s.geflickt;
 }
 /** Vor welcher dieser Öffnungen ist sie, am Boden, auf einem Möbel oder an der Wand? Egal, ob es dort gerade hinausgeht. */
-export function vorRittausgang(f: Punkt3 & { ritt?: Ritt | null }): Rittausgang | null {
+export function vorRittausgang(f: Punkt3 & { ritt?: Pick<Ritt, 'lage'> | null }): Rittausgang | null {
   if (!f.ritt || (f.ritt.lage !== 'boden' && f.ritt.lage !== 'wand')) return null;
   const { weit, seite, tiefer } = RITT.ausgang;
   return RITTAUSGAENGE.find(({ ort, n, breit, unten, oben }) => {
@@ -271,7 +271,7 @@ function anDerWand(f: Lauffigur, r: Ritt, lenkung: Punkt, nah: readonly Flaeche[
     if (hin > 0) {
       let y = Math.min(f.y + hin, RITT.decke);
       for (const k of nah) { const u = unterkante(k) - H; if (u >= f.y - EPS && u < y && kreisGegen(f.x, f.z, R - 1e-3, k)) y = Math.max(f.y, u); }
-      if (y >= f.y) f.y = y;
+      if (y > f.y + EPS) f.y = y; else if (untenHerum(f, r, nah)) return;
       if (!wandBei(f, f.y, { x: -r.nx, z: -r.nz }, nah)) {
         // Oben: Sie zieht sich über die Kante, wenn dort Platz ist, sonst hängt sie eben darunter.
         const vor = { x: f.x - r.nx * (R + RITT.dahinter), z: f.z - r.nz * (R + RITT.dahinter) }, oben = bodenUnter(vor.x, f.y + GREIFT.ueber + 0.1, vor.z, nah), nach = { ...vor, y: oben };
@@ -301,6 +301,19 @@ function anDerWand(f: Lauffigur, r: Ritt, lenkung: Punkt, nah: readonly Flaeche[
   f.absprungY = f.y;
   f.tempo = Math.hypot(f.x - von.x, f.y - von.y, f.z - von.z) / dt;
 }
+/** Über ihr ragt ein Brett aus der Wand, etwa eine Fensterbank: Kopfüber läuft sie darunter nach vorn und an seiner Kante weiter hinauf. Unter eine ganze Tischplatte nicht. */
+function untenHerum(f: Lauffigur, r: Ritt, nah: readonly Flaeche[]): boolean {
+  const k = nah.find((m) => !m.rund && Math.abs(unterkante(m) - H - f.y) < 0.1 && kreisGegen(f.x, f.z, R - 1e-3, m));
+  if (!k) return false;
+  const vorn = r.nx ? k.x + (r.nx * k.b) / 2 : k.z + (r.nz * k.t) / 2, weit = r.nx ? (vorn - f.x) * r.nx : (vorn - f.z) * r.nz, y = unterkante(k) - 0.3;
+  if (Math.min(Math.abs(r.nx), Math.abs(r.nz)) > EPS || weit < 0 || weit > RITT.ueberhang) return false;
+  const nach = { x: f.x + r.nx * (weit + R), y, z: f.z + r.nz * (weit + R) };
+  for (let w = 0.3; w < weit + R; w += 0.3) if (steckt(f.x + r.nx * w, f.y, f.z + r.nz * w, nah)) return false;
+  if (steckt(nach.x, f.y, nach.z, nah) || steckt(nach.x, y, nach.z, nah) || !wandBei(nach, y, { x: -r.nx, z: -r.nz }, nah, 0.3)) return false;
+  const dauer = (weit + R + y - f.y) / RITT.wand;
+  Object.assign(r, { lage: 'kante', rest: dauer, dauer, von: { x: f.x, y: f.y, z: f.z }, nach });
+  return true;
+}
 /** An der Wand entlang, in eine Innenecke hinein auf die nächste und um eine Außenecke herum. */
 function zurSeite(f: Lauffigur, r: Ritt, sx: number, sz: number, weg: number, nah: readonly Flaeche[]): void {
   const war = { x: f.x, z: f.z }, y0 = f.y, p = wohin(f, f.x + sx * weg, f.z + sz * weg, 0, nah);
@@ -319,7 +332,7 @@ function zurSeite(f: Lauffigur, r: Ritt, sx: number, sz: number, weg: number, na
   }
   // Außen um die Ecke: ein Stück weiter und dann an die Seite, die vorher quer lag.
   const ecke = { x: p.x + sx * R * 0.6 - r.nx * (R + 0.12), z: p.z + sz * R * 0.6 - r.nz * (R + 0.12) }, w = wandBei(ecke, f.y, { x: -sx, z: -sz }, nah);
-  if (w && passt(f, w.ort, nah) && davorFrei(w.ort, f.y, w, nah)) { 
+  if (w && passt(f, w.ort, nah) && davorFrei(w.ort, f.y, w, nah)) {
     // So schnell wie sonst auch: Um die Ecke ist es ein ganzes Stück.
     const d = Math.hypot(w.ort.x - war.x, w.ort.z - war.z), dauer = Math.max(0.05, d / RITT.wand);
     if (torhub(war, w.ort) !== 0) { r.nx = w.x; r.nz = w.z; setze(f, w.ort); return; }
@@ -394,7 +407,7 @@ export function reite(f: Lauffigur, r: Ritt, lenkung: Punkt, los: boolean, fest:
     }
     case 'kante': {
       zaehle();
-      const t = 1 - r.rest / r.dauer, a = r.von!, b = r.nach!, eben = Math.abs(b.y - a.y) < 0.01, hinauf = b.y >= a.y, hoch = eben ? 1 : hinauf ? Math.min(1, t / 0.65) : Math.max(0, (t - 0.35) / 0.65), quer = eben ? t : hinauf ? Math.max(0, (t - 0.35) / 0.65) : Math.min(1, t / 0.65);
+      const t = 1 - r.rest / r.dauer, a = r.von!, b = r.nach!, eben = Math.abs(b.y - a.y) < 0.01, /** Auf etwas hinauf geht es erst hoch und dann hinüber, an eine Wand umgekehrt. */ hinauf = !r.nx && !r.nz, hoch = eben ? 1 : hinauf ? Math.min(1, t / 0.65) : Math.max(0, (t - 0.35) / 0.65), quer = eben ? t : hinauf ? Math.max(0, (t - 0.35) / 0.65) : Math.min(1, t / 0.65);
       Object.assign(f, { x: a.x + (b.x - a.x) * quer, y: a.y + (b.y - a.y) * hoch, z: a.z + (b.z - a.z) * quer, tempo: RITT.wand });
       if (r.nx || r.nz) dreheZu(f, -r.nx, -r.nz, 2 * RITT.dreht * dt);
       f.absprungY = f.y;
@@ -428,6 +441,6 @@ export function reite(f: Lauffigur, r: Ritt, lenkung: Punkt, los: boolean, fest:
   }
 }
 /** Fest auf etwas, am Boden oder auf einem Schrank: Nur dann steigt man ab. */
-export const rittSteht = (r: Ritt): boolean => r.lage === 'boden';
+export const rittSteht = (r: Pick<Ritt, 'lage'>): boolean => r.lage === 'boden';
 /** Dort läuft sie, in dem ihr Reiter gerade erst springt. */
 export const tierort = (f: Punkt3 & { ritt: Ritt | null }): Punkt3 => (f.ritt?.lage === 'steigt' ? f.ritt.nach! : f);

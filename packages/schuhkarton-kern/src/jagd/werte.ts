@@ -447,6 +447,8 @@ export const RITT = {
   schwelle: 0.9,
   /** So lange braucht sie über eine Kante, und so weit dahinter steht sie. */
   kante: 0.3, dahinter: 0.15,
+  /** Unter einem Brett, das so weit (m) aus der Wand ragt, läuft sie nach vorn und darum herum. */
+  ueberhang: 3.2,
   /** So viel Platz (m) ist an der Wand für den Reiter hinter ihr. */
   davor: 0.6,
   /** Wer den Stick weniger weit drückt, klettert über die Kante hinab, statt darüber hinauszusegeln. */

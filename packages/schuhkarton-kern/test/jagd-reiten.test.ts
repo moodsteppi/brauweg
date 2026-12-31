@@ -68,6 +68,11 @@ test('An der Wand geht es hoch, runter und zur Seite, um Innen- und Außenecken,
   assert.equal(raumBei(f.x, f.z), 'flur');
 });
 
+test('Unter der Fensterbank läuft sie kopfüber nach vorn und an der Kante weiter hinauf, bis ans Fenster', () => {
+  const { f, verlauf } = reiteLos(reiter(4, 35.6), 80, () => ({ x: -1 }));
+  assert.ok(verlauf.some((v) => v.y > 2.5 && v.x > 2.6) && f.y > 5 && f.ritt!.lage === 'wand', `${f.x} ${f.y} ${f.ritt!.lage}`);
+});
+
 test('Loslassen an der Wand: Sie segelt hinunter, langsam und lenkbar, und niemand stolpert', () => {
   const { f } = reiteLos(reiter(32, 19), 60, () => ({ x: 1 })), y = f.y;
   assert.ok(y > 8);

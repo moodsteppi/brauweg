@@ -16,7 +16,7 @@ import { imRohr } from './rohre.js';
 import { imStadt } from './stadt.js';
 import { taktlaengen } from './takt.js';
 import { untenDrin } from './tunnel.js';
-import type { AlienSicht, AusgangArt, Dachstand, DurchgangArt, DurchgangSicht, Fliegerstand, FlitzerSicht, KastenZustand, KreaturSicht, Lauffigur, Panne, Pannenart, Punkt, Punkt3, Schluessel, Sicht, StreichStufe, WaffenArt, WerkzeugArt } from './typen.js';
+import type { AlienSicht, AusgangArt, Dachstand, DurchgangArt, DurchgangSicht, Fliegerstand, FlitzerSicht, KastenZustand, KreaturSicht, Lauffigur, Panne, Pannenart, Punkt, Punkt3, Ritt, Schluessel, Sicht, StreichStufe, WaffenArt, WerkzeugArt } from './typen.js';
 import { DACH, DURCHGANG, FLITZER, KARTONWERTE, KASTEN, MENSCH, PANNE, RITT, STREICH, TERRARIUMWERTE, TRAGEN, TUNNELWERTE, WAFFE, WEG, WURF } from './werte.js';
 
 /** Gegen die Rundung aufgelaufener Schritte. */
@@ -26,7 +26,7 @@ const EPS = 1e-9;
 export const aliensIn = ({ alien, weitere }: Pick<Sicht, 'alien' | 'weitere'>): AlienSicht[] => [alien, ...weitere];
 
 /** `fahrt`, `ritt`: Wer im Flitzer oder auf der Kreatur sitzt, kommt an nichts heran, er steigt erst ab. `luftweg`: Wer zielt, hangelt oder fliegt, erst recht nicht. */
-export interface Stehend extends Punkt3 { amBoden: boolean; fahrt?: Lauffigur['fahrt']; luftweg?: Lauffigur['luftweg']; ritt?: Lauffigur['ritt'] }
+export interface Stehend extends Punkt3 { amBoden: boolean; fahrt?: Lauffigur['fahrt']; luftweg?: Lauffigur['luftweg']; ritt?: Pick<Ritt, 'lage'> | null }
 
 type Griff = NonNullable<AlienSicht['traegt']>;
 /**

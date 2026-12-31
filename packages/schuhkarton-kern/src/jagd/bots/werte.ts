@@ -172,6 +172,10 @@ export const VORHABEN = {
   flieger: 0.03, fliegerWartet: 30, fliegerVersucht: 110,
   /** So weit (m) zielt und lenkt er daneben. */
   fliegerSchief: 0.6,
+  /** So viele von hundert springen auf die Kreatur, wenn sie frei in ihrer Nähe herumläuft (m), und so viel mal so viele, wenn sie sie selbst befreit haben. */
+  reiten: 0.35, reitenBefreit: 1.6, reitenNah: 8,
+  /** Kommt er auf ihr so lange (s) nicht voran, oder dauert es im Ganzen so lange, steigt er wieder ab. */
+  reitetFest: 5, reitet: 40,
 } as const;
 
 export const FLUCHT = {
