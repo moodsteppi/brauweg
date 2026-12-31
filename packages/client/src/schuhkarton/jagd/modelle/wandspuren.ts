@@ -1,6 +1,7 @@
 /**
- * Was die Jahre mit den Wänden gemacht haben. In der Garage bröckelt der Putz, es tropft, und das Alien klebt und kritzelt; in den Zimmern löst sich hier und da die
- * Tapete. Dort bleibt es bei wenigen, blassen Stellen: Davor muss man noch jede Figur sofort sehen. Die Struktur dazwischen steckt in den Mustern (stil-haus.ts).
+ * Was die Jahre mit den Wänden gemacht haben. In der Garage tropft es, und das Alien klebt und kleckert; ihre Steine, Risse und Ziegel baut steinwand.ts. In den Zimmern
+ * löst sich hier und da die Tapete. Dort bleibt es bei wenigen, blassen Stellen: Davor muss man noch jede Figur sofort sehen. Die Struktur dazwischen steckt in den
+ * Mustern (stil-haus.ts).
  * Alles hängt flach an der Wand und an `oben`: Dagegen stößt niemand, und fürs Alien, das von oben hineinschaut, klappt es mit den Wänden weg.
  */
 import type { Matrix4 } from 'three';
@@ -34,17 +35,6 @@ function riss(k: Bastler, von: P2, bis: P2, z: () => number, breite = 3.4): void
   const p: P2[] = [von, ...Array.from({ length: n - 1 }, (_, i) => quer((i + 1) / n)), bis];
   for (let i = 0; i < n; i++) k.zug([p[i]!, p[i + 1]!], RITZE, breite * (1 - (i / n) * 0.7), 0.006);
   const a = p[2]!; k.zug([a, [a[0] + 0.5, a[1] - 0.34], [a[0] + 0.62, a[1] - 0.74]], RITZE, breite * 0.45, 0.006);
-}
-/** Hier fehlt der Putz. Darunter liegen Ziegel; oben am Rand ist es dunkel, weil das Loch tiefer ist als die Wand ringsum. */
-function putzloch(k: Bastler, b: number, h: number, same: number): void {
-  const z = wuerfel(same), rand = brocken(b, h, z);
-  k.blatt(rand.map(([x, y]): P2 => [x * 1.1, y * 1.12]), { farbe: '#c9c3d3', muster: 'stift', linie: 1.1, linienfarbe: '#6d6780' }, [], 0.003);
-  k.blatt(rand, { farbe: '#4f4757' }, [], 0.006);
-  k.blatt(rand.map(([x, y]): P2 => [x * 0.985, y * 0.95 - h * 0.03]), { farbe: '#d2b9bd', muster: 'ziegel', gross: 2.1 }, [], 0.009);
-  // Zwei Steine sind ganz heraus.
-  for (const [x, y] of [[-0.18, 0.12], [0.16, -0.16]] as const) k.bei(lage(x * b, y * h, 0.012), () => { k.blatt(kasten(0.76, 0.4), { farbe: '#3b3444', linie: 1.2 }); k.blatt([[-0.38, -0.2], [0.38, -0.2], [0.3, -0.1], [-0.3, -0.1]], { farbe: '#8d6a6a' }, [], 0.003); });
-  // Lose Bröckchen am Rand.
-  for (let i = 0; i < 4; i++) { const w = z() * 6.28; k.bei(lage(Math.cos(w) * b * 0.62, Math.sin(w) * h * 0.64, 0.004), () => k.blatt(brocken(0.2, 0.16, z, 6), { farbe: '#c9c3d3', linie: 0.8 })); }
 }
 /** Farbe, die einmal übergelaufen ist: oben breit, unten in Nasen, jede verschieden lang. */
 function laeufe(k: Bastler, breit: number, lang: number, farbe: string, same: number): void {
@@ -106,13 +96,6 @@ function plakat(k: Bastler): void {
 export function garagenspuren(h: Haus): void {
   const { k, oben } = h.garage, an = (m: Matrix4, bau: () => void): void => k.an(oben, () => k.bei(m, () => k.stueck(bau)));
   const { nord, sued, west, ost } = WAND;
-  // Fünf Stellen, an denen der Putz ab ist, jede mit einem Riss, der weiterläuft.
-  for (const [m, b, hh, same, bis] of [[nord(42.2, 10.4), 3, 1.9, 3, [1.7, -1.8]], [west(55.2, 9.9), 3.2, 2.1, 11, [1.6, -2.2]], [sued(61.4, 9.1), 3.1, 2.3, 19, [-1.9, -2.3]], [ost(57.1, 10.5), 3, 2.4, 27, [2.2, 0.9]], [sued(49.6, 9), 2.2, 1.6, 35, [1.5, 1.7]]] as const) an(m, () => {
-    riss(k, [bis[0] * 0.5, bis[1] * 0.4], bis, wuerfel(same + 1));
-    putzloch(k, b, hh, same);
-  });
-  // Neben der Tür des Alien ist der Putz von oben bis zum Rahmen gesprungen.
-  an(nord(53.4, 10.6), () => riss(k, [0.7, 1.7], [-0.9, -1.8], wuerfel(43), 4));
   // Über der Waschmaschine der Sicherungskasten, daneben hat es einmal gequalmt.
   an(nord(62.3, 6.4), () => {
     k.fleck(FLECK.rund, 1.9, 2.1, '#2b2830', 0.3, 0.3);
@@ -123,7 +106,8 @@ export function garagenspuren(h: Haus): void {
     });
     for (const x of [-0.4, 0.3]) k.schlauch([[x, 0.95, 0.14], [x, 3.4, 0.14], [x + 0.2, 5.4, 0.12]], 0.07, 5, papp('#6d6780', 0.9));
   });
-  an(west(55.6, 5.2), () => { plakat(k); });
+  // Über dem Gang zum Bad.
+  an(west(55.6, 7.05), () => { plakat(k); });
   an(ost(60.9, 3.9), () => vermisst(k));
   // Beide Gitter sitzen über den hohen Brettern (fliegerecke.ts); das Rohr hört vor dem Flugbrett auf, sonst stieße man sich dort den Kopf.
   an(west(61.2, 11.55), () => luefter(k, 1.9, 1.3));
@@ -133,13 +117,8 @@ export function garagenspuren(h: Haus): void {
   an(ost(57, 3.95), () => spritzer(k, 0.95, '#3b3444', 51));
   an(sued(44.9, 3.94), () => laeufe(k, 1.5, 1.3, '#6fbfae', 59));
   an(sued(47.6, 5.14), () => laeufe(k, 0.8, 0.9, '#d9785f', 63));
-  // Mit Kreide: wie viele es schon gefangen hat. Der Strich ganz am Ende ist wieder weggewischt.
-  an(sued(40.2, 7.4), () => {
-    const weiss = '#f1eef6';
-    for (const [x, y, n] of [[-1.5, 0.55, 5], [0, 0.6, 5], [1.5, 0.52, 5], [-1.5, -0.62, 5], [0, -0.58, 3]] as const) { for (let i = 0; i < Math.min(4, n); i++) k.zug([[x - 0.42 + i * 0.26, y - 0.4], [x - 0.38 + i * 0.26, y + 0.4]], weiss, 5); if (n > 4) k.zug([[x - 0.6, y - 0.24], [x + 0.56, y + 0.22]], weiss, 5); }
-    k.fleck(FLECK.rund, 0.62, 0.42, '#d8d4e4', 0.24, 0.24);
-    k.bei(lage(1.5, -0.6, 0), () => { k.zug(kreis(0.17, 10).map(([x, y]): P2 => [x, y + 0.34]), weiss, 4, 0.006, true); k.zug([[0, 0.16], [0, -0.16], [-0.18, -0.46]], weiss, 4); k.zug([[0, -0.16], [0.18, -0.46]], weiss, 4); k.zug([[-0.26, 0.12], [0, 0.04], [0.26, 0.12]], weiss, 4); });
-  });
+  // Die Kreidezeichnungen liegen auf den Steinen selbst (steinwand.ts). Der Strich ganz am Ende der Zählung ist wieder weggewischt.
+  an(sued(40.2, 7.4), () => k.fleck(FLECK.rund, 0.62, 0.42, '#d8d4e4', 0.24, 0.24));
 }
 
 /** Wo sich in den Zimmern die Tapete löst: Darunter kommt der Putz hervor, und der Streifen rollt sich nach vorn. */

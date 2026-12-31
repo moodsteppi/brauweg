@@ -26,8 +26,8 @@ const EPS = 1e-6;
 
 // ---------------------------------------------------------------- Was nach jedem Takt gilt
 
-/** Nichts davon gehört zu dem, was im Haus geschieht; alles andere wäre ein Leck. Nur dass seine Kreatur unterwegs, müde oder gefangen ist, erfährt es auch beim Reparieren. */
-const DARF_WEG: ReadonlySet<EreignisInhalt['art']> = new Set(['panne', 'behoben', 'zumachen', 'ausgangZu', 'alienGeht', 'alienKommt', 'alienDa', 'spielZug', 'spielFertig', 'fehlstart', 'loch', 'abflug', 'ausbruch', 'entkommen', 'endspurt', 'verlaengerung', 'ende', 'kreaturLos', 'kreaturGefangen', 'kreaturMuede']);
+/** Nichts davon gehört zu dem, was im Haus geschieht; alles andere wäre ein Leck. Nur dass seine Kreatur unterwegs oder gefangen ist, erfährt es auch beim Reparieren. */
+const DARF_WEG: ReadonlySet<EreignisInhalt['art']> = new Set(['panne', 'behoben', 'zumachen', 'ausgangZu', 'alienGeht', 'alienKommt', 'alienDa', 'spielZug', 'spielFertig', 'fehlstart', 'loch', 'abflug', 'ausbruch', 'entkommen', 'endspurt', 'verlaengerung', 'ende', 'kreaturLos', 'kreaturGefangen']);
 
 function pruefeAbwesend(s: Sicht, wo: string): void {
   assert.deepEqual([s.menschen, s.zusatz], [[], {}], `${wo}: Das Alien ist weg und sieht etwas`);

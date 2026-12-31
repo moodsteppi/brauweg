@@ -1,7 +1,7 @@
 /**
  * Der Weg durch die Luft: was gerade geht, für Kern, Gerät und Bots. Gehandelt wird in flieger.ts.
  */
-import { STEIGWEG, istWildweg } from './arena.js';
+import { istWildweg, umkehrbar } from './arena.js';
 import { imWildgarten } from './wildgarten.js';
 import { DECKENRING, FLUGZEUGPLATZ, KANONENPLATZ } from './fliegerplatz.js';
 import type { DurchgangSicht, Fliegerstand, Lauffigur, Punkt, Punkt3 } from './typen.js';
@@ -34,7 +34,7 @@ export const lageVon = (s: Fliegerstand, zeit: number): Fliegerlage => ({ seil: 
 
 /** Zu hoch für Griff, Faust und Wurf: oben am Seil, auf den Brettern unter dem Dach, im Flug, solange er hoch ist. Im Steigrohr kommt sie auch unten nicht an ihn heran, und wer schon auf Eichhörnchen, Mäher oder Boot sitzt, ist ihr entwischt. Im Wildgarten reicht sie bis hinauf auf den Ast: Sonst säße dort jemand bis zum Schluss. */
 export function ausserReichweite(f: Pick<Lauffigur, 'x' | 'y' | 'z' | 'luftweg' | 'gang'>): boolean {
-  if (f.gang && (f.gang.nr === STEIGWEG.nr || istWildweg(f.gang.nr))) return true;
+  if (f.gang && (umkehrbar(f.gang.nr) || istWildweg(f.gang.nr))) return true;
   if (imWildgarten(f)) return false;
   const { luftweg } = f;
   return f.y > (luftweg?.art === 'flug' ? FLUG.greifbar : luftweg?.art === 'seil' ? SEIL.greifbar : FLIEGER.hoch);

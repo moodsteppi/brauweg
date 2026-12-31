@@ -99,6 +99,7 @@
 .skj-auswege > span { position: absolute; left: 0; top: 0; width: 0; height: 0; will-change: transform; }
 .skj-auswege b { position: absolute; translate: -50% -50%; display: grid; place-items: center; box-sizing: border-box; width: 28px; height: 28px; border: 2px solid var(--tinte); border-radius: 9px; background: var(--ausgang, #4f8f45); box-shadow: 0 0 0 1.5px #fbf7ecc0; }
 .sk .skj-auswege .skj-bild { width: 20px; height: 20px; }
+.skj-auswege [data-auto] { --ausgang: #fbf7ec; }
 /* Dort ist etwas kaputt: größer und rot, und es wippt. Steht die Hand davor, ist es grün wie der Knopf. */
 .skj-auswege [data-art='panne'] { z-index: 1; }
 .skj-auswege [data-art='panne'] b { width: 48px; height: 48px; border-width: 3px; border-radius: 50%; background: #f0b9a6; box-shadow: 0 0 0 3px #e2572f; animation: skj-lockt 0.5s ease-in-out infinite alternate; }

@@ -3,7 +3,9 @@
  * Nur Dinge, die in jeder Runde am selben Ort sind.
  */
 import { AUSGAENGE, DACHPULT, FLIEGERWEG, KAESTEN, KARTON, STEIGWEG, STREICHE, WAFFE_FUER, TERRARIUM, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { AUTOTOR } from '@brauweg/schuhkarton-kern/jagd/autostrecke';
 import { AUSSENWAENDE, GARTENTORE, GRUND, tormitte } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { EIMER } from '@brauweg/schuhkarton-kern/jagd/eimerplatz';
 import { ROHRLOECHER } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import { LOECHER } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { AusgangArt, Punkt } from '@brauweg/schuhkarton-kern/jagd/typen';
@@ -34,9 +36,11 @@ const DINGE: readonly Kartending[] = [
   { id: 'flieger', sorte: 'ausgang', art: 'flieger', x: FLIEGERWEG.a.x, z: FLIEGERWEG.a.z },
   ...KAESTEN.map((k): Kartending => ({ id: `kasten-${k.nr}`, sorte: 'kasten', x: k.x, z: k.z - 1 })),
   ...STREICHE.map((s): Kartending => ({ id: `streich-${s.nr}`, sorte: 'streich', art: SABOTAGEN[s.nr]!, x: s.x, z: s.z })),
+  { id: 'eimer', sorte: 'streich', art: 'eimer', x: EIMER.x, z: EIMER.z },
   { id: 'dach', sorte: 'dach', x: DACHPULT.x, z: DACHPULT.z - 1 },
   { id: 'terrarium', sorte: 'terrarium', x: TERRARIUM.x, z: TERRARIUM.z },
   ...GARTENTORE.map((tor): Kartending => ({ id: `tor-${tor.nr}`, sorte: 'tor', ...tormitte(tor) })),
+  { id: `tor-${AUTOTOR.nr}`, sorte: 'tor', art: 'auto', ...tormitte(AUTOTOR) },
   ...LOECHER.map((l, i): Kartending => ({ id: `tunnel-${i}`, sorte: 'tunnel', art: NETZE[l.netz]!, x: l.x, z: l.z })),
   ...ROHRLOECHER.map((l, i): Kartending => ({ id: `rohr-${i}`, sorte: 'rohr', x: l.x + l.nx * 0.5, z: l.z + l.nz * 0.5 })),
   { id: 'steigrohr', sorte: 'rohr', art: 'steigrohr', x: STEIGWEG.a.x, z: STEIGWEG.a.z },
@@ -48,7 +52,7 @@ export const kartending = (id: string | null): Kartending | null => DINGE.find((
 export const dingtitel = ({ sorte, art }: Kartending): string => t(art ? `schuhkarton.karte.${sorte}.${art}` : `schuhkarton.karte.sorte.${sorte}`);
 /** Zu den Sabotagen gehört je ein eigener Satz, zu den Ausgängen das Werkzeug und, wo es eine gibt, die Waffe, mit der das Alien sie wieder zumacht. Der gegrabene geht immer, der durch die Luft auch, und der braucht kein Werkzeug. */
 export function dingtext({ sorte, art }: Kartending): string {
-  if (art === 'flieger' || art === 'steigrohr') return t(`schuhkarton.karte.${sorte}.${art}.text`);
+  if (art === 'flieger' || art === 'steigrohr' || (sorte === 'tor' && art)) return t(`schuhkarton.karte.${sorte}.${art}.text`);
   if (sorte === 'streich') return t(`schuhkarton.karte.streich.${art}.text`);
   if (sorte === 'ausgang') {
     const auf = t(art === 'grabung' ? 'schuhkarton.karte.ausgang.grabung.text' : 'schuhkarton.karte.ausgang.text').replace('{werkzeug}', t(`schuhkarton.jagd.werkzeug.${WERKZEUG_FUER[art as AusgangArt]}`)), waffe = WAFFE_FUER[art as AusgangArt];

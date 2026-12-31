@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DACHPULT, DURCHGAENGE, FLIEGERWEG, KAESTEN, KASTENMASS, STEIGWEG, STREICHE, TERRARIUMPLATZ, TIEFE } from '../src/jagd/arena.js';
 import { wirdGefuehrt } from '../src/jagd/bewegung.js';
+import { KIPPPLATZ } from '../src/jagd/eimerplatz.js';
 import { GIESSKANNE } from '../src/jagd/fensterplatz.js';
 import { lageVon } from '../src/jagd/fliegerlage.js';
 import { DECKENRING, FLUGZEUGPLATZ } from '../src/jagd/fliegerplatz.js';
@@ -15,15 +16,15 @@ import { zufallAus } from '../src/zufall.js';
 import { IM_KARTON, ausgang, gemeldet, ruesteAus, runde } from './jagd-hilfe.js';
 
 const vorhersage = (r: Runde, f: Mensch, { welt }: { welt: Welt } = r): TunWirkung | null => wirkungVonTun({
-  figur: f, kaesten: welt.kaesten, durchgaenge: welt.durchgaenge, schluessel: welt.schluessel, werkzeuge: welt.werkzeuge, streiche: streicheAus(r.sichtFuer(f.sitz)), dach: dachFrei(welt.dach, welt.zeit), durstig: welt.pflanze.stufe === 'trocken', terrarium: { bereit: r.sichtFuer(f.sitz).terrarium.bereit, besetzt: r.welt.menschen.some((m) => m !== f && m.tutAn?.art === 'terrarium') }, flitzer: welt.flitzer, flieger: lageVon(welt.flieger, welt.zeit),
+  figur: f, kaesten: welt.kaesten, durchgaenge: welt.durchgaenge, schluessel: welt.schluessel, werkzeuge: welt.werkzeuge, streiche: streicheAus(r.sichtFuer(f.sitz)), dach: dachFrei(welt.dach, welt.zeit), eimer: welt.eimer.lage === 'steht', durstig: welt.pflanze.stufe === 'trocken', terrarium: { bereit: r.sichtFuer(f.sitz).terrarium.bereit, besetzt: r.welt.menschen.some((m) => m !== f && m.tutAn?.art === 'terrarium') }, flitzer: welt.flitzer, flieger: lageVon(welt.flieger, welt.zeit),
 });
 
 /** Drückt einmal und liest ab, was dabei geschehen ist. */
 function druecke(r: Runde, f: Mensch): TunWirkung | null {
   const ab = r.letztesEreignis, ging = r.handeln(f.sitz, { art: 'tun' });
   const streich = gemeldet(r, 'streich').find((e) => e.nr > ab), angesetzt = gemeldet(r, 'angesetzt').find((e) => e.nr > ab);
-  const klappt = gemeldet(r, 'dach').some((e) => e.nr > ab), auto = [...gemeldet(r, 'einsteigen'), ...gemeldet(r, 'aussteigen')].find((e) => e.nr > ab);
-  const wirkung: TunWirkung | null = f.luftweg ? { art: ({ zielt: 'zielen', seil: 'hangeln', flug: 'abheben' } as const)[f.luftweg.art] } : klappt ? { art: 'dach' } : auto ? { art: auto.art } : streich ? { art: 'streich', nr: streich.stelle } : angesetzt ? { art: 'ansetzen', nr: angesetzt.durchgang } : f.gang ? { art: 'hindurch', nr: f.gang.nr, rueck: f.gang.rueck }
+  const klappt = gemeldet(r, 'dach').some((e) => e.nr > ab), gekippt = gemeldet(r, 'eimerKippt').some((e) => e.nr > ab), auto = [...gemeldet(r, 'einsteigen'), ...gemeldet(r, 'aussteigen')].find((e) => e.nr > ab);
+  const wirkung: TunWirkung | null = f.luftweg ? { art: ({ zielt: 'zielen', seil: 'hangeln', flug: 'abheben' } as const)[f.luftweg.art] } : klappt ? { art: 'dach' } : gekippt ? { art: 'kippen' } : auto ? { art: auto.art } : streich ? { art: 'streich', nr: streich.stelle } : angesetzt ? { art: 'ansetzen', nr: angesetzt.durchgang } : f.gang ? { art: 'hindurch', nr: f.gang.nr, rueck: f.gang.rueck }
     : !f.tutAn ? null : f.tutAn.art === 'pflanze' ? { art: 'giessen' } : f.tutAn.art === 'terrarium' ? { art: 'terrarium' } : { art: f.tutAn.art === 'kasten' ? 'kasten' : 'knacken', nr: f.tutAn.nr };
   assert.equal(ging, wirkung !== null, `handeln() liefert ${ging}, geschehen ist ${JSON.stringify(wirkung)}`);
   return wirkung;
@@ -77,7 +78,8 @@ const FAELLE: [string, (s: Szene & { r: Runde }) => void, TunWirkung | null][] =
         [`von außen an ${d.art} ${d.nr}, offen`, (s: Szene) => { s.stelle(d.b); s.zustand(d.nr, 'offen'); }, null] as (typeof FAELLE)[number],
         [`mitten im Schuhkarton, während ${d.art} ${d.nr} offen ist`, (s: Szene) => { s.stelle(IM_KARTON); s.zustand(d.nr, 'offen'); }, null] as (typeof FAELLE)[number],
       ]
-      : [[`hinter ${d.art} ${d.nr}, offen`, (s: Szene) => { s.stelle(d.b); s.zustand(d.nr, 'offen'); }, OHNE_KNOPF.has(d.art) || d.art === 'rutsche' ? null : { art: 'hindurch', nr: d.nr, rueck: true }] as (typeof FAELLE)[number]]),
+      // Wer oben aus dem Rohr steigt, steht schon hinter dem Farbeimer.
+      : [[`hinter ${d.art} ${d.nr}, offen`, (s: Szene) => { s.stelle(d.b); s.zustand(d.nr, 'offen'); }, d.art === 'farbrohr' ? { art: 'kippen' } : OHNE_KNOPF.has(d.art) || d.art === 'rutsche' ? null : { art: 'hindurch', nr: d.nr, rueck: true }] as (typeof FAELLE)[number]]),
   ]),
   ['am Seil, das ein anderer hinaufgeschossen hat', (s) => { s.stelle({ ...DECKENRING, y: 0 }); s.seil(); }, { art: 'hangeln' }],
   ['unter dem Ring, das Seil hängt noch nicht', (s) => s.stelle({ ...DECKENRING, y: 0 }), null],
@@ -96,6 +98,8 @@ const FAELLE: [string, (s: Szene & { r: Runde }) => void, TunWirkung | null][] =
   ...STREICHE.map(({ nr, x, y, z }): (typeof FAELLE)[number] => [`an der Stelle für Streich ${nr}`, (s) => s.stelle({ x, y, z }), { art: 'streich', nr }]),
   ['am Pult für das Dach', (s) => s.stelle({ x: DACHPULT.x, y: 0, z: DACHPULT.z - DACH.reichweite + 0.01 }), { art: 'dach' }],
   ['einen Schritt vom Pult weg', (s) => s.stelle({ x: DACHPULT.x, y: 0, z: DACHPULT.z - DACH.reichweite - 0.01 }), null],
+  ['hinter dem Farbeimer', (s) => s.stelle(KIPPPLATZ), { art: 'kippen' }],
+  ['hinter dem Farbeimer, aber der nächste hängt noch an der Winde', (s) => { s.stelle(KIPPPLATZ); s.r.welt.eimer = { lage: 'winde', seit: s.r.welt.zeit - 30, mal: 1 }; }, null],
   ['am Pult, während die Klappen noch gehen', (s) => { s.stelle({ x: DACHPULT.x, y: 0, z: DACHPULT.z - 1 }); s.dach(); }, null],
   ['auf der Fensterbank an der Gießkanne', (s) => s.stelle(AN_DER_KANNE), { art: 'giessen' }],
   ['an der Gießkanne, wenn die Pflanze schon gewachsen ist', (s) => { s.stelle(AN_DER_KANNE); s.r.welt.pflanze.stufe = 'gewachsen'; }, null],

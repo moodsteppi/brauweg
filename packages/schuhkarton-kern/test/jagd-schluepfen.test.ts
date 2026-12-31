@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DINGE, dingBeine, dingFlaeche, festmacher, istFrei, liegtUeber } from '../src/jagd/arena.js';
+import { KIESELREIHEN } from '../src/jagd/autostrecke.js';
 import { imGlashaus } from '../src/jagd/biosphaere.js';
 import { menschSchritt, neueLauffigur, type Vorfall } from '../src/jagd/bewegung.js';
 import { ansatz } from '../src/jagd/schluepfen.js';
@@ -14,6 +15,9 @@ import { E, fehlerhaft, gemeldet, greife, handUeber, rundeMitAlien, takte } from
 /** Alle Dinge an ihrem Platz, auch die Briefe, die sonst erst mit der Post kommen. */
 const dinge = (): DingStand[] => rundeMitAlien(1).welt.dinge.map((d) => ({ ...d, lage: 'steht' }));
 const erstes = (art: DingArt): number => DINGE.find((d) => d.art === art)!.nr;
+/** Ob der gerade Weg von a nach b (längs einer Achse) durch das Rechteck führt. */
+const ueberschneidet = (k: Punkt & { b: number; t: number }, a: Punkt, b: Punkt): boolean =>
+  Math.min(a.x, b.x) < k.x + k.b / 2 && Math.max(a.x, b.x) > k.x - k.b / 2 && Math.min(a.z, b.z) < k.z + k.t / 2 && Math.max(a.z, b.z) > k.z - k.t / 2;
 const LANG = Math.round(SCHLUPF.dauer / DT);
 
 interface Lauf { f: Lauffigur; verlauf: Lauffigur[]; vorfaelle: Vorfall[] }
@@ -39,6 +43,8 @@ test('jedes Versteck, von jeder Seite: hinein in einem Satz, drinnen stehen blei
     const f = dingFlaeche(d.nr, d), halb = (x ? f.b : f.t) / 2, vorn = { x: d.x - x * (halb + 0.75), z: d.z - z * (halb + 0.75) };
     // Dicht am Terrarium stünde man hinter der Scheibe, nicht vor dem Ding.
     if (imGlashaus(vorn) || !istFrei(vorn.x, 0, vorn.z, hart) || stand.some((e) => liegtUeber(dingFlaeche(e.nr, e), vorn.x, vorn.z))) continue;
+    // Läuft dicht am Ding eine Kieselreihe der Autostrecke entlang, trennt sie die Spur vom Ding: Da hüpft man erst hinüber.
+    if (KIESELREIHEN.some((k) => ueberschneidet(k, vorn, d))) continue;
     versuche++;
     let drin = 0;
     const rein = laufe(vorn, { x, z }, 40, stand, (g) => { if (g.drin === d.nr) drin++; });

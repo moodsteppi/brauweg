@@ -4,16 +4,18 @@ import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import type { EreignisInhalt, EreignisSicht, Rolle, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const klaenge = vi.hoisted(() => ({ gebaut: [] as { rolle: string; sicht: ReturnType<typeof vi.fn>; ereignis: ReturnType<typeof vi.fn>; schritt: ReturnType<typeof vi.fn>; klinge: ReturnType<typeof vi.fn>; lage: ReturnType<typeof vi.fn>; entsorgen: ReturnType<typeof vi.fn> }[] }));
+const klaenge = vi.hoisted(() => ({ gebaut: [] as { rolle: string; sicht: ReturnType<typeof vi.fn>; ereignis: ReturnType<typeof vi.fn>; schritt: ReturnType<typeof vi.fn>; klinge: ReturnType<typeof vi.fn>; lage: ReturnType<typeof vi.fn>; tanz: ReturnType<typeof vi.fn>; entsorgen: ReturnType<typeof vi.fn> }[] }));
 vi.mock('../klang', () => ({
   klangJagd: (_p: unknown, wahl: { rolle: string }) => {
-    const k = { rolle: wahl.rolle, sicht: vi.fn(), ereignis: vi.fn(), schritt: vi.fn(), klinge: vi.fn(), lage: vi.fn(), entsorgen: vi.fn() };
+    const k = { rolle: wahl.rolle, sicht: vi.fn(), ereignis: vi.fn(), schritt: vi.fn(), klinge: vi.fn(), lage: vi.fn(), tanz: vi.fn(), entsorgen: vi.fn() };
     klaenge.gebaut.push(k);
     return k;
   },
 }));
-import { dauerklaenge, dringtDurch, hoertNurSie, lageAus, ohrAus, ortZu, verbindeJagdKlang } from './anschluss';
+import { dauerklaenge, dringtDurch, FEIER, hoertNurSie, lageAus, ohrAus, ortZu, verbindeJagdKlang, vortaenzer } from './anschluss';
 import type { Klangmelder } from '../klang';
+import { laenge, zufallAus } from '../../klang/schicht';
+import { KLAENGE } from './rezepte';
 
 const runde = (): Runde => new Runde({ startwert: 3, sitze: [{ rolle: 'alien', name: 'A', bot: false }, { rolle: 'mensch', name: 'M', bot: false }, { rolle: 'mensch', name: 'N', bot: false }] });
 const sicht = (rolle: Rolle = 'mensch', f: (s: Sicht) => void = () => {}): Sicht => {
@@ -76,6 +78,17 @@ describe('Was die Sicht hergibt', () => {
     expect(rufe(39.5, 'fernseher')).toEqual([]);
     expect(rufe(30, 'motor').map((x) => x.name)).toEqual(['motor_laeuft']);
     expect(rufe(39.5, 'motor')).toEqual([]);
+  });
+  it('tanzen mehrere, führt die eigene Figur, sonst der nächste, und der wechselt nicht bei jedem Schritt', () => {
+    const ohr = { x: 0, y: 0, z: 0, blick: { x: 0, z: -1 } };
+    const wer = (tanzen: Record<number, number>, ich: number | null, bisher: number | null = null) => vortaenzer(sicht('mensch', (s) => {
+      s.ich.mensch = ich as never;
+      s.menschen = Object.entries(tanzen).map(([id, x]) => ({ ...s.menschen[0]!, id: Number(id) as never, x, y: 0, z: 0, tanzt: 5 }));
+    }), ohr, bisher as never)?.id;
+    expect([wer({}, 0), wer({ 0: 20, 1: 2 }, 0), wer({ 1: 9, 2: 6 }, 0)]).toEqual([undefined, 0, 2]);
+    // Fast gleich weit: Wer schon führt, bleibt.
+    expect([wer({ 1: 7, 2: 6 }, 0, 1), wer({ 1: 9, 2: 6 }, 0, 1)]).toEqual([1, 2]);
+    expect(vortaenzer(sicht(), ohr, null)).toBeNull();
   });
   it('ist die Kreatur los, hört das Alien nur sie und sich selbst; die Menschen hören alles', () => {
     const taub = (rolle: Rolle): Sicht => sicht(rolle, (s) => { s.nurKreatur = true; s.zeit = 40; s.alien.pannen = [{ spiel: 'fernseher', seit: 30 }]; }), alien = taub('alien'), mensch = taub('mensch');
@@ -158,6 +171,63 @@ describe('Anschluss', () => {
     expect(k.klinge).toHaveBeenCalledExactlyOnceWith('schritt_stein', expect.objectContaining(kueche), 0.95);
     weg();
     expect([bild, klinge]).toEqual([null, null]);
+  });
+
+  it('das Tanzlied läuft nach der Uhr des Bilds, vom Ort des Tanzenden, und endet mit dem Tanz', () => {
+    let bild: ((zeit: number) => void) | null = null;
+    const mitBild = { ...netz, beiBild: (f: NonNullable<typeof bild>) => { bild = f; return () => { bild = null; }; } };
+    const mitTanz = (wer: 'ich' | 'andere' | null, da = true): Sicht => sicht('mensch', (s) => {
+      s.zeit = 40;
+      const ich = s.menschen.find((m) => m.id === s.ich.mensch)!, andere = { ...ich, id: (ich.id === 0 ? 1 : 0) as typeof ich.id, x: 12, y: 0, z: 8 };
+      s.menschen = da ? [ich, andere] : [ich];
+      if (wer) (wer === 'ich' ? ich : andere).tanzt = 30;
+    });
+    ablauf.sicht = mitTanz('ich');
+    const weg = verbindeJagdKlang(mitBild, 'mensch', { geraet });
+    anPult!({} as never);
+    const { tanz } = klaenge.gebaut[0]!, zuletzt = (): unknown => { vi.advanceTimersByTime(60); return tanz.mock.lastCall![0]; };
+    bild!(39.9);
+    // Sich selbst hört er ringsum, und zwischen zwei Bildern läuft die Uhr weiter.
+    const l = zuletzt() as { seit: number; ort?: object };
+    expect(l.seit).toBeGreaterThan(9.93); expect(l.seit).toBeLessThan(9.97); expect(l.ort).toBeUndefined();
+    ablauf.sicht = mitTanz('andere');
+    expect(zuletzt()).toMatchObject({ ort: { x: 12, z: 8 } });
+    // Hört er auf, kommt der Schluss, und zwar einmal; verschwindet er nur aus dem Blick, verklingt es.
+    ablauf.sicht = mitTanz(null);
+    const ruf = tanz.mock.calls.length;
+    vi.advanceTimersByTime(200);
+    expect(tanz.mock.calls.slice(ruf).map(([x]) => x as unknown)).toEqual(['aus', null, null, null]);
+    ablauf.sicht = mitTanz('andere'); zuletzt();
+    ablauf.sicht = mitTanz(null, false);
+    expect(zuletzt()).toBeNull();
+    weg();
+  });
+  it('das Alien hört ihn auch, von dort, wo er ist; ist seine Kreatur los, hört es nur sie', () => {
+    const tanzt = (nur: boolean): Sicht => sicht('alien', (s) => { s.nurKreatur = nur; s.menschen = [{ ...sicht().menschen[0]!, x: 30, y: 0, z: 10, tanzt: 0 }]; });
+    ablauf.sicht = tanzt(false);
+    const weg = verbindeJagdKlang(netz, 'alien', { geraet });
+    anPult!({} as never);
+    const { tanz } = klaenge.gebaut[0]!;
+    vi.advanceTimersByTime(60); expect(tanz).toHaveBeenLastCalledWith(expect.objectContaining({ ort: expect.objectContaining({ x: 30, z: 10 }) as unknown }));
+    ablauf.sicht = tanzt(true);
+    vi.advanceTimersByTime(60); expect(tanz).toHaveBeenLastCalledWith(null);
+    weg();
+  });
+  it('auf dem Treppchen spielt es für den Churro, der entkommen ist, erst nach dem Schlussklang', () => {
+    const feier: { sicht: Sicht | null; gefeiert: number | null } = { sicht: null, gefeiert: null };
+    const ende = (skin: number, lage: 'frei' | 'karton'): Sicht => sicht('mensch', (s) => { s.uhr.phase = 'ende'; s.sitze.find((x) => x.mensch === s.stand[0]!.id)!.skin = skin as never; s.stand[0]!.lage = lage; });
+    feier.sicht = ende(13, 'frei');
+    const weg = verbindeJagdKlang({ ...netz, ablauf: feier }, 'mensch', { geraet });
+    anPult!({} as never);
+    for (const n of ['sieg_mensch', 'niederlage_mensch', 'sieg_alien', 'niederlage_alien', 'unentschieden'] as const) expect(laenge(KLAENGE[n].baue(zufallAus(1))), n).toBeLessThanOrEqual(FEIER.ab);
+    const { tanz } = klaenge.gebaut[0]!, nach = (s: number): unknown => { vi.advanceTimersByTime(s * 1000); return tanz.mock.lastCall![0]; };
+    // Solange noch der Fluchtfilm läuft, ist kein Treppchen da.
+    expect(nach(5)).toBeNull();
+    feier.gefeiert = performance.now() / 1000;
+    expect(nach(FEIER.ab - 0.2)).toBeNull();
+    expect(nach(0.4)).toMatchObject({ laut: FEIER.laut });
+    for (const s of [ende(3, 'frei'), ende(13, 'karton')]) { feier.sicht = s; expect(nach(0.1)).toBeNull(); }
+    weg();
   });
 
   it('nach dem Ende keine Musik mehr, und die nächste Runde beginnt mit einem neuen Klang', () => {

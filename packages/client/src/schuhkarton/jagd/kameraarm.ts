@@ -8,7 +8,7 @@
 import { BETT, HANDMAUERN, HOCHPLATTEN, KARTONWAENDE, MASCHINENTEILE, MOEBEL, SCHRANK, unterkante } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { BETTARTEN } from '@brauweg/schuhkarton-kern/jagd/bett';
 import { FELS } from '@brauweg/schuhkarton-kern/jagd/biosphaere';
-import { AUSSENWAENDE, HINDERNISSE, KRONE } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { AUSSENWAENDE, GARAGENTIEFE, HINDERNISSE, KRONE, VERBINDUNG } from '@brauweg/schuhkarton-kern/jagd/grund';
 import type { Flaeche, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 /** So viel Luft bleibt zwischen ihr und dem Möbel. Das ist mehr als die nahe Schnittebene des Bilds, auch in dessen Ecken. */
@@ -29,6 +29,12 @@ export const HAELT_AUF: readonly Flaeche[] = [
   ...HANDMAUERN, ...AUSSENWAENDE, ...KARTONWAENDE, ...HOCHPLATTEN, SCHRANKKLOTZ, BETTKLOTZ, FELSKLOTZ,
   ...[...MOEBEL.filter((m) => m.art !== 'schrankwand' && m.art !== 'waesche' && m.art !== 'schuhkartons' && m.art !== 'pappwand' && m.art !== 'riesenbett' && !BETTARTEN.has(m.art) && m.art !== 'terrarium'), ...HINDERNISSE, ...MASCHINENTEILE].filter((f) => Math.max(f.b, f.t) >= BREIT && f.dicke >= HOCH),
 ];
+
+/** Über dem Gang zwischen Bad und Garage, in Bildhöhen: Seine Decke fällt mit dem Boden, hier in Stufen. Jede ist so tief wie an ihrem tieferen Ende. */
+export const GANGDECKE: readonly Flaeche[] = Array.from({ length: 8 }, (_, i): Flaeche => {
+  const { x0, x1, z0, z1, hoch } = VERBINDUNG, b = (x1 - x0) / 8, unten = hoch - (GARAGENTIEFE * (i + 1)) / 8, y = 12;
+  return { id: `gangdecke-${i}`, x: x0 + (i + 0.5) * b, z: (z0 + z1) / 2, b, t: z1 - z0, y, dicke: y - unten };
+});
 
 /** Der Anteil der Strecke von `auge` nach `nach`, den die Kamera nach hinten kommt, bevor etwas sie aufhält; 1 ist alles. */
 export function freierArm(auge: Punkt3, nach: Punkt3, was: readonly Flaeche[] = HAELT_AUF): number {

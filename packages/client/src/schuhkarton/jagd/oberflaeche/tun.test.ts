@@ -2,8 +2,9 @@
  * Hält der Knopf, was er verspricht? Die Beschriftung kommt aus der Sicht, gedrückt wird in einer echten Runde, und was dabei
  * geschah, steht danach in ihrer Welt.
  */
-import { DACHPULT, DURCHGAENGE, KAESTEN, KARTONWEGE, KASTENMASS, LEITER, PAPPE, STEIGWEG, STREICHE, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DACHPULT, DURCHGAENGE, KAESTEN, KARTONWEGE, KASTENMASS, LEITER, PAPPE, STREICHE, umkehrbar, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { beginneGang } from '@brauweg/schuhkarton-kern/jagd/bewegung';
+import { KIPPPLATZ } from '@brauweg/schuhkarton-kern/jagd/eimerplatz';
 import { FENSTERBANK, GIESSKANNE } from '@brauweg/schuhkarton-kern/jagd/fensterplatz';
 import { DECKENRING, FLUGZEUGPLATZ } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
@@ -30,10 +31,11 @@ const sagt = (r: Runde, f: Mensch): TatArt => tatVon(r, f).art;
 const STREICHTAT: readonly TatArt[] = ['auto', 'domino', 'laser', 'fernseher', 'motor', 'hahn', 'heizung'];
 /** Drückt einmal und liest ab, was dabei geschehen ist, in denselben Worten wie der Knopf. */
 function druecke(r: Runde, f: Mensch): TatArt {
-  const drin = (): number => r.welt.durchgaenge.filter((d) => d.drin).length, vorher = { gang: f.gang, zustand: f.zustand, unten: untenDrin(f.y), drin: drin(), dach: r.welt.dach };
+  const drin = (): number => r.welt.durchgaenge.filter((d) => d.drin).length, vorher = { gang: f.gang, zustand: f.zustand, unten: untenDrin(f.y), drin: drin(), dach: r.welt.dach, eimer: r.welt.eimer.mal };
   r.handeln(f.sitz, { art: 'tun' });
   if (drin() > vorher.drin) return 'ansetzen';
   if (f.gang && f.gang !== vorher.gang) return vorher.unten && !DURCHGAENGE[f.gang.nr]!.hinaus ? 'hinauf' : DURCHGAENGE[f.gang.nr]!.art as TatArt;
+  if (r.welt.eimer.mal !== vorher.eimer) return 'kippen';
   if (f.zustand === 'sabotiert' && vorher.zustand !== 'sabotiert') return STREICHTAT[r.welt.streiche.at(-1)!.nr]!;
   if (r.welt.dach !== vorher.dach) return 'dach';
   if (f.zustand === vorher.zustand) return 'nichts';
@@ -119,6 +121,9 @@ describe('Ein Druck tut, was auf dem Knopf steht', () => {
     ['dach', 'am Pult in der Garage', (s) => versetze(s.f, { x: DACHPULT.x, y: 0, z: DACHPULT.z - 1 })],
     ['dach', 'offen, und wieder zu', (s) => { versetze(s.f, { x: DACHPULT.x, y: 0, z: DACHPULT.z - 1 }); druecke(s.r, s.f); s.welt.zeit += DACH.dauer + DACH.sperre; }],
     ['nichts', 'am Pult, aber die Klappen bewegen sich noch', (s) => { versetze(s.f, { x: DACHPULT.x, y: 0, z: DACHPULT.z - 1 }); druecke(s.r, s.f); s.welt.zeit += DACH.dauer; }],
+    ['kippen', 'oben neben dem Farbeimer', (s) => versetze(s.f, KIPPPLATZ)],
+    ['nichts', 'unter dem Brett', (s) => versetze(s.f, { ...KIPPPLATZ, y: 0 })],
+    ['nichts', 'oben, aber der Eimer liegt schon unten', (s) => { s.welt.zeit = 50; s.welt.eimer = { lage: 'liegt', seit: 45, mal: 1 }; versetze(s.f, KIPPPLATZ); }],
     ['giessen', 'auf der Fensterbank neben der Kanne', (s) => versetze(s.f, AN_DER_KANNE)],
     ['nichts', 'unter der Fensterbank', (s) => versetze(s.f, { ...AN_DER_KANNE, x: AN_DER_KANNE.x + 1.6, y: 0 })],
     ['nichts', 'die Pflanze hat schon genug', (s) => { s.welt.pflanze.stufe = 'gewachsen'; versetze(s.f, AN_DER_KANNE); }],
@@ -247,9 +252,9 @@ it('ganze Runden: Beschriftung und Wirkung stimmen immer überein', () => {
         expect(r.handeln(f.sitz, { art: 'zappeln', um: zeit }), wo).toBe(zaehlt);
         expect(f.liegt < liegt, wo).toBe(zaehlt);
       } else if (tat.art === 'ziehen' || tat.art === 'schiessen' || tat.art === 'seiltakt' || tat.art === 'umkehren') {
-        // An der Hecke, im Wasser, auf der Leiter, an der Kanone, am Seil und im Steigrohr reist der Druck mit der Eingabe zum Laufen; „tun“ schickt der Knopf dort nie.
+        // An der Hecke, im Wasser, auf der Leiter, an der Kanone, am Seil und in den beiden Rohren hinauf reist der Druck mit der Eingabe zum Laufen; „tun“ schickt der Knopf dort nie.
         expect(getan, wo).toBe('nichts');
-        expect(f.klettert ?? f.schwimmt ?? f.luftweg ?? f.gang?.zug ?? (f.gang?.nr === STEIGWEG.nr || null), wo).toBeTruthy();
+        expect(f.klettert ?? f.schwimmt ?? f.luftweg ?? f.gang?.zug ?? ((f.gang && umkehrbar(f.gang.nr)) || null), wo).toBeTruthy();
       } else if (tat.laeuft) expect(['nichts', tat.art], wo).toContain(getan);
       else if (tat.art !== getan) {
         const daneben = RUNDUNG.some((x) => RUNDUNG.some((z) => wasTutTun(sicht, { ...ich, x: ich.x + x, z: ich.z + z }).art === getan));

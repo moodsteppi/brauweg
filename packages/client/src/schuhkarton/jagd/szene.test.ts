@@ -1,5 +1,5 @@
 /** Die ganze Szene mit echten Modellen und echtem Spielablauf. Nur die Grafikkarte ist ein Stellvertreter, der mitschreibt. */
-import type { Material, Mesh, Object3D, PerspectiveCamera, Vector2, Vector4 } from 'three';
+import type { LOD, Material, Mesh, Object3D, PerspectiveCamera, Vector2, Vector4 } from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DACHPULT, DINGE, DURCHGAENGE, INNEN, STARTPLAETZE, STATIONEN, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
@@ -55,6 +55,7 @@ import { flugziel } from './anflug';
 import { insBild } from './ebene';
 import type { Kameralage } from './kamera';
 import { GLASPLATZ } from './modelle/glaslage';
+import { auskunft } from './modelle/raumblick';
 import { SCHILDER } from './modelle/schilder';
 import { Jagdvorrat } from './modelle/vorrat';
 import type { Ringbild, Ringe } from './modelle/wirkung';
@@ -531,6 +532,28 @@ describe('Die eigene Figur', () => {
     expect(gruppe.position.x).toBeCloseTo(x, 1);
     expect(gruppe.position.z).toBeCloseTo(z, 1);
     expect([gruppe.visible, x > INNEN.x0, x < INNEN.x1]).toEqual([true, true, true]);
+  });
+});
+
+describe('Das Ziegeldach', () => {
+  it('ob es eines gibt, entscheidet, wo die Figur ist: im Garten ja, im Haus nicht. Ist niemand mehr da, dem die Kamera folgt, zählt allein sie', () => {
+    let weg = false;
+    const b = buehne('mensch', (s) => { if (weg) { s.ich.figur = null; s.menschen = []; } }), { kamera } = b.alt as unknown as { kamera: PerspectiveCamera };
+    const dach = (): boolean => {
+      const d = (b.alt as unknown as { szene: Object3D }).szene.getObjectByName('ziegeldach') as LOD & { inhalt: Object3D };
+      d.update(kamera);
+      return d.inhalt.visible;
+    };
+    b.bild(b.alt, 3);
+    expect([auskunft(kamera).drin, dach()]).toEqual([true, false]);
+    for (const [wo, x, z, drin] of [['Garten', 30, -9, false], ['Flur', 40, 12, true]] as const) {
+      versetze(b.r.welt.menschen[0]!, { x, y: 0, z });
+      b.bild(b.alt, 30);
+      expect([auskunft(kamera).drin, dach()], wo).toEqual([drin, !drin]);
+    }
+    weg = true;
+    b.bild(b.alt, 2);
+    expect(auskunft(kamera).drin).toBe(false);
   });
 });
 

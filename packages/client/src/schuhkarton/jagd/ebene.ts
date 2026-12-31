@@ -10,7 +10,7 @@
  *
  * Genauso hat der Fluss im Wildgarten nur im Bild ein Bett (wildgarten/fluss.ts): Wer darin watet, steht tiefer; auf Stein, Steg und Stamm nicht.
  */
-import { AUSSENWAND, GARAGE, GARAGENTIEFE, GARAGENTOR, GARAGENTREPPE, inGarage, INNEN, treppenhoehe, UMRISS } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { AUSSENWAND, GARAGE, GARAGENTIEFE, GARAGENTOR, GARAGENTREPPE, drinnen, INNEN, inVerbindung, treppenhoehe, UMRISS, VERBINDUNG } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { imRohr, ROHREBENE } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import { imStadt, STADTHUB } from '@brauweg/schuhkarton-kern/jagd/stadt';
 import { untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
@@ -24,9 +24,10 @@ export const ebeneVon = (y: number): Ebene => (imStadt(y) ? 'stadt' : imRohr(y) 
 const zwischen = (w: number): number => Math.max(0, Math.min(1, w));
 /**
  * Um so viel liegt das Bild hier unter den Regeln. In der Mauer zur Küche geht es schräg hinab, da fallen Bretterloch und Rutsche ab; in der Tür des Alien nicht: Dort
- * beginnt gleich dahinter das Podest, und das ist im Kern gerade so hoch, dass es im Bild auf Höhe der Küche liegt.
+ * beginnt gleich dahinter das Podest, und das ist im Kern gerade so hoch, dass es im Bild auf Höhe der Küche liegt. Der Gang vom Bad herüber ist auf ganzer Länge eine Rampe.
  */
 export function tiefe({ x, z }: Punkt): number {
+  if (inVerbindung({ x, z })) return GARAGENTIEFE * (x - VERBINDUNG.x0) / (VERBINDUNG.x1 - VERBINDUNG.x0);
   if (z <= INNEN.z1) return 0;
   if (x < GARAGE.x0 - AUSSENWAND || x > GARAGE.x1 + AUSSENWAND) return flusstiefe({ x, z });
   if (x > GARAGENTOR.von && x < GARAGENTOR.bis) return z < GARAGE.z0 ? 0 : GARAGENTIEFE;
@@ -41,7 +42,7 @@ export const rohrtiefe = ({ z }: Punkt): number => GARAGENTIEFE * zwischen((z - 
  */
 const HINAUSFLUG = { weit: 16, ab: 3.2, ganz: 5.6 } as const;
 function hinausflug({ x, y, z }: Punkt3): number {
-  if (y <= HINAUSFLUG.ab || (z <= UMRISS.z1 && x > INNEN.x0 && x < INNEN.x1) || inGarage({ x, z })) return 0;
+  if (y <= HINAUSFLUG.ab || (z <= UMRISS.z1 && x > INNEN.x0 && x < INNEN.x1) || drinnen({ x, z })) return 0;
   const dx = Math.max(0, GARAGE.x0 - AUSSENWAND - x, x - GARAGE.x1 - AUSSENWAND), dz = Math.max(0, GARAGE.z0 - z, z - GARAGE.z1 - AUSSENWAND);
   // In den Mauern gilt schon `tiefe`.
   return dx === 0 && dz === 0 ? 0 : GARAGENTIEFE * zwischen(1 - Math.hypot(dx, dz) / HINAUSFLUG.weit) * zwischen((y - HINAUSFLUG.ab) / (HINAUSFLUG.ganz - HINAUSFLUG.ab));
@@ -63,6 +64,7 @@ const zahl = (w: number): string => w.toFixed(4);
 /** Dasselbe für ein Programm auf der Grafikkarte, dessen Netz sich über mehrere Räume legt: `boden(xz)`. Die Stufen sind dort eine Schräge. */
 export const BODEN_GLSL = /* glsl */ `
       float boden(vec2 p) {
+        if (p.x > ${zahl(VERBINDUNG.x0)} && p.x < ${zahl(VERBINDUNG.x1)} && p.y >= ${zahl(VERBINDUNG.z0)} && p.y <= ${zahl(VERBINDUNG.z1)}) return -${zahl(GARAGENTIEFE)} * (p.x - ${zahl(VERBINDUNG.x0)}) / ${zahl(VERBINDUNG.x1 - VERBINDUNG.x0)};
         if (p.y <= ${zahl(INNEN.z1)} || p.x < ${zahl(GARAGE.x0 - AUSSENWAND)} || p.x > ${zahl(GARAGE.x1 + AUSSENWAND)}) return 0.0;
         bool treppe = p.x > ${zahl(GARAGENTOR.von)} && p.x < ${zahl(GARAGENTOR.bis)};
         return -${zahl(GARAGENTIEFE)} * (treppe ? clamp((p.y - ${zahl(GARAGE.z0 + GARAGENTREPPE.podest)}) / ${zahl(GARAGENTREPPE.stufen * GARAGENTREPPE.tritt)}, 0.0, 1.0) : clamp((p.y - ${zahl(INNEN.z1)}) / ${zahl(GARAGE.z0 - INNEN.z1)}, 0.0, 1.0));

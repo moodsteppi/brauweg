@@ -28,7 +28,7 @@ import { unerreichbar } from './bewegung.js';
 import { drueckeDach } from './dach.js';
 import { ausserReichweite } from './fliegerlage.js';
 import { hinterGlas } from './biosphaere.js';
-import { HINDERNISSE } from './grund.js';
+import { HINDERNISSE, drinnen } from './grund.js';
 import { unerreicht } from './gruen.js';
 import { WILDTEILE } from './wildflaechen.js';
 import { dingweise, hebe, stelleAb, wehe } from './dinge.js';
@@ -153,7 +153,8 @@ export const alienHand: RegelteilFabrik = () => {
       mensch.zustand = 'zappelt';
       a.traegt = { id: mensch.id, seit: welt.zeit };
       k.melde({ art: 'gegriffen', mensch: mensch.id, x: mensch.x, y: mensch.y, z: mensch.z });
-      if (faehrt) nimmFlitzer(k, mensch);
+      // Draußen zieht sie ihn vom Sitz, und das Auto rollt aus: Dort soll es stehen bleiben, damit es der Nächste nehmen kann.
+      if (faehrt && drinnen(mensch)) nimmFlitzer(k, mensch);
       return;
     }
     const tier = kreaturBei(welt, p, ALIEN.griffWeite + EPS);

@@ -40,7 +40,9 @@ const strassenmitte = (x: number): number => STRASSE.z - Math.max(0, (Math.abs(x
 export const LICHTUNGEN = [{ x: -41, z: 45, r: 12 }, { x: 31, z: -60, r: 13 }, { x: 110, z: 2, r: 11 }] as const;
 
 /** Hier stehen und fahren die Kameras der Fluchtfilme (flucht/ablauf.ts): Mitte und Umkreis. Was dort zufällig wüchse, rückt an den Rand davon, sonst hätte man einen Halm oder Pilz vor der Linse. */
-export const KAMERAPLAETZE: readonly (readonly [x: number, z: number, umkreis: number])[] = [[30.6, -62.6, 1.4], [-18.6, 3, 2.4], [-29.4, 7.8, 2], [75.8, -50.6, 2], [90.5, 44.5, 3.2], [96, 47.6, 3.6], [102.5, 50.5, 4.4], [97, 50.8, 1.6], [101, 53, 1.6], [104.4, 54.6, 1.6], [91.6, 38.7, 2.4], [-33.4, 48.8, 2], [-35, 46, 1.7], [-26.8, 40.8, 1.6], [93.2, 48.6, 2.2], [90.6, 45.9, 3.6], [-33.5, 46.6, 2.5], [28.4, -50.5, 1.8], [31, -57.6, 1.6]];
+export const KAMERAPLAETZE: readonly (readonly [x: number, z: number, umkreis: number])[] = [[30.6, -62.6, 1.4], [-18.6, 3, 2.4], [-29.4, 7.8, 2], [75.8, -50.6, 2], [90.5, 44.5, 3.2], [96, 47.6, 3.6], [102.5, 50.5, 4.4], [97, 50.8, 1.6], [101, 53, 1.6], [104.4, 54.6, 1.6], [91.6, 38.7, 2.4], [-33.4, 48.8, 2], [-35, 46, 1.7], [-26.8, 40.8, 1.6], [93.2, 48.6, 2.2], [90.6, 45.9, 3.6], [-33.5, 46.6, 2.5], [28.4, -50.5, 1.8], [31, -57.6, 1.6],
+  // Hinter der Schranke der Autostrecke: Dort fährt das Spielzeugauto hinaus, und von links schaut die Kamera zu.
+  [57.4, -17, 4], [54.2, -20.6, 3]];
 function beiseite(x: number, z: number): P2 {
   for (const [mx, mz, r] of KAMERAPLAETZE) { const dx = x - mx, dz = z - mz, l = Math.hypot(dx, dz); if (l < r) [x, z] = l < 1e-6 ? [mx + r, mz] : [mx + (dx / l) * r, mz + (dz / l) * r]; }
   return [x, z];

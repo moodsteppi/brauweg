@@ -32,6 +32,8 @@ export interface Schicht {
   filter?: Filter;
   /** Nur bei `aufnahme`: Beginn und Länge in der Tonspur (s), und wie schnell sie läuft. Schneller heißt auch höher, wie bei einem Tonband. */
   stueck?: readonly [ab: number, dauer: number];
+  /** Nur bei `aufnahme`: Sie läuft ab `stueck` im Kreis über so viele Sekunden, bis sie jemand beendet. `dauer` ist dann `Infinity`. */
+  schleife?: number;
   tempo?: number;
 }
 

@@ -110,7 +110,7 @@ export class Kreaturfuehrung {
     else { const s = Math.exp(-GLEITET * dt); this.rest = { x: this.rest.x * s, y: this.rest.y * s, z: this.rest.z * s }; }
     this.war = { x: ort.x + this.rest.x, y: ort.y + this.rest.y, z: ort.z + this.rest.z };
     this.winkel = winkel;
-    return { ...this.war, winkel, haltung, tempo, schreck: k.flitzt || haltung === 'zappelt', muede: k.lage === 'muede', schaut, boden };
+    return { ...this.war, winkel, haltung, tempo, schreck: k.flitzt || haltung === 'zappelt', schaut, boden };
   }
 
   /** Im Terrarium geht sie, wohin die Uhr oder die Neugier sie zieht: am Boden zu Fuß, zum Ast hinauf mit den Flügeln. */
@@ -123,6 +123,6 @@ export class Kreaturfuehrung {
     this.rest = { x: 0, y: 0, z: 0 };
     const schaut = besuch ? { x: besuch.x, y: besuch.y + 0.8, z: besuch.z } : null, hin = unterwegs ? Math.atan2(ziel.x - hier.x, ziel.z - hier.z) : besuch ? Math.atan2(besuch.x - ort.x, besuch.z - ort.z) * 0.7 : oben ? 0.1 : 0.35;
     this.winkel += kurz(hin - this.winkel) * (1 - Math.exp(-9 * dt));
-    return { ...ort, winkel: sofort ? hin : this.winkel, haltung: fliegt ? 'fliegt' : oben ? 'haengt' : !besuch && !unterwegs && uhr > 1.5 && uhr < TAG.schlaeft - 0.8 ? 'liegt' : 'steht', tempo: unterwegs && !fliegt ? KRABBELT : 0, schreck: false, muede: false, schaut, boden: oben || fliegt ? null : NEST.y - 0.02 };
+    return { ...ort, winkel: sofort ? hin : this.winkel, haltung: fliegt ? 'fliegt' : oben ? 'haengt' : !besuch && !unterwegs && uhr > 1.5 && uhr < TAG.schlaeft - 0.8 ? 'liegt' : 'steht', tempo: unterwegs && !fliegt ? KRABBELT : 0, schreck: false, schaut, boden: oben || fliegt ? null : NEST.y - 0.02 };
   }
 }

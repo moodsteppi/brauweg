@@ -11,7 +11,7 @@
 import { DURCHGAENGE, KARTONWAENDE, MAUERN, MAUSELOECHER, MAUER, TUEREN, dingFlaeche, imKarton, istFrei, klemme, unterkante } from './arena.js';
 import { BADTUER } from './badezimmer.js';
 import { ROLLTOR } from './fliegerplatz.js';
-import { AUSSENWAENDE, GARAGENTOR, GARTENTUEREN, bereichBei } from './grund.js';
+import { AUSSENWAENDE, GARAGENTOR, GARTENTUEREN, VERBINDUNG, bereichBei } from './grund.js';
 import { imStadt } from './stadt.js';
 import { LOECHER, untenDrin } from './tunnel.js';
 import type { DingStand, Flaeche, Lauffigur, Punkt, Punkt3, Wandhalt, Welt } from './typen.js';
@@ -35,6 +35,7 @@ interface Luecke { achse: 'x' | 'z'; bei: number; von: number; bis: number; rahm
 /** Wo etwas durch die Wand führt. Viele davon sind für den Körper im Kern geschlossen (die Glastüren, die Klappen), an ihnen hängt trotzdem niemand. */
 const LUECKEN: readonly Luecke[] = [
   ...TUEREN.map((t) => ({ ...t, bei: MAUER[t.achse], rahmen: TUERRAHMEN })), ...MAUSELOECHER.map((t) => ({ ...t, bei: MAUER[t.achse] })), ...GARTENTUEREN, GARAGENTOR, BADTUER, { achse: 'x', bei: ROLLTOR.x, von: ROLLTOR.z0, bis: ROLLTOR.z1 },
+  ...[VERBINDUNG.x0, VERBINDUNG.x1].map((bei): Luecke => ({ achse: 'x', bei, von: VERBINDUNG.z0, bis: VERBINDUNG.z1 })),
 ];
 /** Was höher sitzt, etwa das Fenster über der Küchenzeile, stört hier unten nicht. */
 const DURCHLAESSE: readonly Punkt3[] = DURCHGAENGE.filter((d) => !d.unten || d.art === 'rohrloch').flatMap((d) => [d.a, d.b]).filter((p) => p.y > -0.5 && p.y < 3);

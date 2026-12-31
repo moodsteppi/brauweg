@@ -3,13 +3,13 @@
  *
  * Der Reihe nach (KreaturLage): Sie sitzt in ihrem Glaskasten im Terrarium (`drin`). Hat jemand ihn lautlos geöffnet (terrarium.ts), klettert sie leise hinaus (`raus`), stupst die große Klappe auf und läuft dann durch alle Zimmer
  * (`frei`). Dort trippelt und fiept sie, und das Alien hört nichts anderes mehr (nurKreatur in welt.ts; wer Lärm meldet, fragt dort nach). Kommt ihr die Hand nahe, rennt sie weg und ist danach
- * kurz außer Atem. Packt sie eine Hand (alien-hand.ts), zappelt sie darin (`hand`) und schwebt dann in einer Blase heim (`heim`). Fängt sie niemand, hat sie nach KREATUR.frei genug und trottet
- * von selbst zurück (`muede`): Greifen kann man sie dann noch, aber das Alien hört wieder alles.
+ * kurz außer Atem. Packt sie eine Hand (alien-hand.ts), zappelt sie darin (`hand`) und schwebt dann in einer Blase heim (`heim`). Von selbst geht sie nie: Wer sie nicht fängt, hört bis zum
+ * Ende der Runde nur sie.
  *
  * Ihr Weg führt über feste Stellen im Haus (KREATURNETZ). Was lose herumliegt, hält sie nicht auf: Da hüpft sie hinüber. Wohin sie will, ist gelost; auf der Flucht nimmt sie die Stelle, die sie am weitesten
  * von der Hand wegbringt.
  *
- * Schreibt: welt.kreatur, alien.kreatur (wenn die Hand sie loslässt), alien.griffPause, welt.terrarium (die Klappe auf und zu, wieder bereit). Meldet: kreaturLos, kreaturLaut, kreaturMuede, kreaturDaheim.
+ * Schreibt: welt.kreatur, alien.kreatur (wenn die Hand sie loslässt), alien.griffPause, welt.terrarium (die Klappe auf und zu, wieder bereit). Meldet: kreaturLos, kreaturLaut, kreaturDaheim.
  * kreaturGefangen meldet die Hand. Zahlen: KREATUR, TERRARIUMWERTE.pause. Orte: KREATURNETZ, KREATURPLATZ.
  */
 import { pause } from './alien-hand.js';
@@ -68,8 +68,8 @@ export function heimflug(von: Punkt3, t: number): Punkt3 {
   const misch = (w: 'x' | 'y' | 'z'): number => a * VORN[w] + b * BOGEN[0][w] + c * BOGEN[1][w] + d * KREATURPLATZ[w];
   return { x: misch('x'), y: misch('y'), z: misch('z') };
 }
-/** Solange sie draußen herumläuft, lässt sie sich packen, auch wenn sie schon müde ist. */
-export const kreaturGreifbar = ({ kreatur: { lage } }: Pick<Welt, 'kreatur'>): boolean => lage === 'frei' || lage === 'muede';
+/** Solange sie draußen herumläuft, lässt sie sich packen. */
+export const kreaturGreifbar = ({ kreatur: { lage } }: Pick<Welt, 'kreatur'>): boolean => lage === 'frei';
 
 export const kreatur: RegelteilFabrik = () => {
   /** Von welcher Stelle des Netzes sie kommt, zu welcher sie gerade läuft und welche danach kommen. */
@@ -158,12 +158,6 @@ export const kreatur: RegelteilFabrik = () => {
         }
         case 'frei': {
           const h = hand(welt), rennt = welt.zeit < rennBis, schnauft = !rennt && welt.zeit < schnauftBis;
-          if (um >= KREATUR.frei - EPS) {
-            Object.assign(c, { lage: 'muede', seit: welt.zeit, flitzt: false });
-            strecke = weg(nach, VOR_DER_KLAPPE);
-            k.melde({ art: 'kreaturMuede', x: c.x, y: c.y, z: c.z });
-            return;
-          }
           if (h && !rennt && !schnauft) erschrickt(k, h);
           c.flitzt = welt.zeit < rennBis;
           c.tempo = c.flitzt ? KREATUR.rennt : schnauft ? KREATUR.keucht : welt.zeit < sitztBis ? 0 : KREATUR.trippelt;
@@ -176,10 +170,6 @@ export const kreatur: RegelteilFabrik = () => {
           if (nach !== vorher && !c.flitzt && !schnauft && k.zufall() < 1 / KREATUR.sitzt.nach) sitztBis = welt.zeit + KREATUR.sitzt.von + k.zufall() * (KREATUR.sitzt.bis - KREATUR.sitzt.von);
           return;
         }
-        case 'muede':
-          c.tempo = KREATUR.trottet;
-          if (laufe(k, c.tempo * dt, null)) heim(k);
-          return;
         case 'hand': {
           const a = welt.aliens.find((x) => x.kreatur !== null);
           // Geht das Alien reparieren, lässt es sie eben früher fliegen.

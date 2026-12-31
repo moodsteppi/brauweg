@@ -55,7 +55,7 @@ type Eigen = NonNullable<PflichtSicht['eigen']>;
 /** Der Rahmen reicht jedem Spiel nur die eigene Aufgabe; das weiß der Übersetzer hier nicht mehr. */
 const SPIEL_TEIL = {
   kessel: Kessel, fliege: Fliege, suppe: Suppe, kabel: Kabel, socken: Socken, rohr: Rohr, muell: Muell, katze: Katze, teller: Teller, buecher: Buecher, lampe: Lampe, schalter: Schalter, fernseher: Fernseher, motor: Motor, wanne: Wanne,
-  // Die zehn Ausgänge macht es mit einer Waffe zu; welche es ist, weiß das Werkfeld.
+  // Die dreizehn Ausgänge macht es mit einer Waffe zu; welche es ist, weiß das Werkfeld.
   magnet: Waffe, frost: Waffe, nagler: Waffe, schweiss: Waffe, schaum: Waffe, netz: Waffe, pfropfen: Waffe, schwerkraft: Waffe, harpune: Waffe, kaugummi: Waffe, harz: Waffe, dornen: Waffe, biber: Waffe,
 } as unknown as Record<SpielArt, ComponentType<Spielteil<SpielSicht> & Offenteil<OffeneAufgabe>>>;
 

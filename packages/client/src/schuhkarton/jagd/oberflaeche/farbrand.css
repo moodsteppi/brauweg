@@ -1,0 +1,8 @@
+/* Farbe am Rand des Bildes (Farbrand.tsx). Jede Ecke ist höchstens gut ein Viertel der kurzen Seite groß, damit die Mitte und die Knöpfe frei bleiben. */
+.skj-farbrand { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.skj-farbrand svg { position: absolute; width: min(34vmin, 260px); height: min(34vmin, 260px); transform: var(--dreh); fill: var(--farbe); stroke: var(--tinte); stroke-width: 1.8; stroke-linejoin: round; }
+/* Oben läuft sie herunter, unten sammelt sie sich. */
+.skj-farbrand svg:is([data-ecke='0'], [data-ecke='1']) { top: -3px; height: calc(min(34vmin, 260px) * (0.86 + 0.34 * var(--laeuft, 0))); }
+.skj-farbrand svg:is([data-ecke='2'], [data-ecke='3']) { bottom: -3px; height: min(17vmin, 130px); }
+.skj-farbrand svg:is([data-ecke='0'], [data-ecke='2']) { left: -3px; }
+.skj-farbrand svg:is([data-ecke='1'], [data-ecke='3']) { right: -3px; }

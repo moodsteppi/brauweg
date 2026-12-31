@@ -27,7 +27,7 @@ import { BAD, BADTUER } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
 import { BETTARTEN, unterBett } from '@brauweg/schuhkarton-kern/jagd/bett';
 import { FELS, inHoehle } from '@brauweg/schuhkarton-kern/jagd/biosphaere';
 import { DECKMOEBEL } from '@brauweg/schuhkarton-kern/jagd/deckung';
-import { GARAGE, GARAGENTIEFE, GARAGENTOR, GARTENTUEREN, inGarage } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { AUSSENWAND, GARAGE, GARAGENTIEFE, GARAGENTOR, GARTENTUEREN, inGarage, VERBINDUNG } from '@brauweg/schuhkarton-kern/jagd/grund';
 import type { Punkt, Punkt3, Rechteck } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { DECKUNG } from '@brauweg/schuhkarton-kern/jagd/werte';
 
@@ -36,7 +36,7 @@ import { BETTLICHT } from './bettlicht';
 import { bodenhoehe, insBild, tiefe } from './ebene';
 import { durchblickt, SCHILDER_HOECHSTENS, type Durchblick } from './freihalten';
 import { ARMLUFT } from './kameraarm';
-import { badkoerper, WANNENFRONT } from './freiblick-bad';
+import { badkoerper, mitGang, WANNENFRONT } from './freiblick-bad';
 import { auskunft } from './modelle/raumblick';
 import { RAHMEN } from './modelle/tuerrahmen';
 import { imHohlraum } from './stadtblick';
@@ -60,7 +60,7 @@ const vier = (k: { x0: number; x1: number; z0: number; z1: number }): string => 
 
 /** Ein Körper, der im Ganzen verschwindet: `teile` sagen, wo er wirklich steht, die Kanten, was mit ihm verschwindet. `geist`: Er wird durchscheinend, statt wie eine Wand bis auf einen Sockel zu fehlen. */
 export interface Koerper { name: string; aussen: boolean; geist: boolean; x0: number; x1: number; z0: number; z1: number; y0: number; y1: number; teile: readonly (Rechteck & { unten: number; oben: number })[] }
-const AUSSEN: ReadonlySet<string> = new Set(['west', 'ost', 'nord', 'sued', 'garage-nord', ...['west', 'ost', 'sued'].flatMap((s) => [`garage-${s}`, `garage-${s}-aussen`]), 'bad-nord', 'bad-west', 'bad-ost', 'bad-sued']);
+const AUSSEN: ReadonlySet<string> = new Set(['west', 'ost', 'nord', 'sued', 'garage-nord', ...['west', 'ost', 'sued'].flatMap((s) => [`garage-${s}`, `garage-${s}-aussen`]), 'bad-nord', 'bad-west', 'bad-ost', 'bad-sued', ...['nord', 'sued'].flatMap((s) => [`gang-${s}`, `gang-${s}-aussen`])]);
 const um = (name: string, x0: number, x1: number, z0: number, z1: number, y1: number, teile: Koerper['teile'], y0 = FUSSLEISTE, geist = false): Koerper => ({ name, aussen: AUSSEN.has(name), geist, x0, x1, z0, z1, y0, y1, teile });
 const voll = (r: Rechteck, oben: number, unten = 0): Koerper['teile'][number] => ({ x: r.x, z: r.z, b: r.b, t: r.t, unten, oben });
 /** Dasselbe in der Garage, wo im Bild alles tiefer steht. */
@@ -138,8 +138,7 @@ function sammle(): Koerper[] {
   /** Und zwischen Wohnzimmer und Bad. */
   const doppeltBad = voll({ x: (BAD.x0 + BAD.x1) / 2, z: (z1 + BAD.z0) / 2, b: BAD.x1 - BAD.x0 + d, t: BAD.z0 - z1 }, HOCH);
   /** Eine Außenwand der Garage: Innen reicht sie bis auf deren Boden, die Fassade nur bis auf die Wiese. Beide gehen zusammen, jede behält ihren Sockel. `x`, `z`: ganz außen, dazwischen, ganz innen. */
-  const garagenwand = (seite: string, x: readonly number[] | null, z: readonly number[] | null, wo: Rechteck): Koerper[] => {
-    const teile = [voll(wo, HOCH, -GARAGENTIEFE)];
+  const garagenwand = (seite: string, x: readonly number[] | null, z: readonly number[] | null, teile: Koerper['teile']): Koerper[] => {
     return [0, 1].map((innen) => {
       const [a, b] = x ? [x[innen]!, x[innen + 1]!].sort((p, q) => p - q) as [number, number] : [g.x0 - d, g.x1 + d], [c, e] = z ? [z[innen]!, z[innen + 1]!].sort((p, q) => p - q) as [number, number] : [g.z0 + 0.1, g.z1 + d];
       return um(`garage-${seite}${innen ? '' : '-aussen'}`, a, b, c, e, HOCH, teile, innen ? FUSSLEISTE - GARAGENTIEFE : FUSSLEISTE);
@@ -154,9 +153,9 @@ function sammle(): Koerper[] {
     // Vor der Küche ist sie doppelt: Dahinter kommt gleich die Wand der Garage, und beide gehen zusammen. Der Sockel bleibt auf jeder Seite über ihrem eigenen Boden stehen.
     um('sued', x0 - d, x1 + d, z1 - BEHANG, g.z0 - INNEN_AB, HOCH, [voll({ x: (x0 + x1) / 2, z: z1 + d / 4, b: x1 - x0 + 2, t: d / 2 }, HOCH), doppelt, doppeltBad]),
     um('garage-nord', g.x0 - INNEN_AB, g.x1 + INNEN_AB, g.z0 - INNEN_AB, g.z0 + BEHANG, HOCH, [doppelt], FUSSLEISTE - GARAGENTIEFE),
-    ...garagenwand('west', [g.x0 - d, g.x0 - INNEN_AB, g.x0 + BEHANG], null, { x: g.x0 - d / 4, z: gz, b: d / 2, t: g.z1 - g.z0 + d }),
-    ...garagenwand('ost', [g.x1 + d, g.x1 + INNEN_AB, g.x1 - BEHANG], null, { x: g.x1 + d / 4, z: gz, b: d / 2, t: g.z1 - g.z0 + d }),
-    ...garagenwand('sued', null, [g.z1 + d, g.z1 + INNEN_AB, g.z1 - BEHANG], { x: gx, z: g.z1 + d / 4, b: g.x1 - g.x0 + d, t: d / 2 }),
+    ...garagenwand('west', [g.x0 - d, g.x0 - INNEN_AB, g.x0 + BEHANG], null, mitGang(voll, g.x0 - d / 4, d / 2, HOCH, GARAGENTIEFE)),
+    ...garagenwand('ost', [g.x1 + d, g.x1 + INNEN_AB, g.x1 - BEHANG], null, [voll({ x: g.x1 + d / 4, z: gz, b: d / 2, t: g.z1 - g.z0 + d }, HOCH, -GARAGENTIEFE)]),
+    ...garagenwand('sued', null, [g.z1 + d, g.z1 + INNEN_AB, g.z1 - BEHANG], [voll({ x: gx, z: g.z1 + d / 4, b: g.x1 - g.x0 + d, t: d / 2 }, HOCH, -GARAGENTIEFE)]),
     ...kartonseiten(),
     // Möbel, hinter denen man ganz verschwindet. Was darauf steht, geht mit.
     ...MOEBEL.filter((m) => m.dicke > 1.6).map((m) => hier(m, um(m.id, ...(irrwand(m) ? schrankwand(m) : imZimmer(m, 0.35)), m.y + 6, [voll(m, m.y, unterkante(m))], unterkante(m) + FUSSLEISTE, !irrwand(m)))),
@@ -203,9 +202,9 @@ const kriecht = (p: Punkt3): boolean => p.y < KRIECHT - tiefe(p) && !imHohlraum(
 const stehtAuf = (p: Punkt3): number => (imHohlraum(p) ? p.y : Math.max(bodenhoehe(p), p.y));
 /**
  * Wer gerade durch die Außenwand schlüpft oder unter einer Mauer hindurchkriecht, steckt mitten darin. Dann muss sie ringsum weg, sonst
- * sähe man von der Flucht nur eine halbe Pappwand.
+ * sähe man von der Flucht nur eine halbe Pappwand. Wer unter einem Sturz hindurchgeht, steckt nicht darin.
  */
-const stecktIn = (k: Koerper, p: Punkt3): boolean => { if (k.name === HOEHLENDACH) return inHoehle(p); const rand = kriecht(p) ? 0.9 : k.aussen ? 0.2 : -9; return k.teile.some((r) => Math.abs(p.x - r.x) < r.b / 2 + rand && Math.abs(p.z - r.z) < r.t / 2 + rand); };
+const stecktIn = (k: Koerper, p: Punkt3): boolean => { if (k.name === HOEHLENDACH) return inHoehle(p); const rand = kriecht(p) ? 0.9 : k.aussen ? 0.2 : -9; return k.teile.some((r) => !(k.aussen && r.unten > p.y + 1.2) && Math.abs(p.x - r.x) < r.b / 2 + rand && Math.abs(p.z - r.z) < r.t / 2 + rand); };
 /** Bauch, Kopf und beide Schultern. */
 export function stellenAn(kamera: Punkt3, figur: Punkt3): Punkt3[] {
   const l = Math.hypot(figur.x - kamera.x, figur.z - kamera.z) || 1, sx = (-(figur.z - kamera.z) / l) * 0.3, sz = ((figur.x - kamera.x) / l) * 0.3;
@@ -312,6 +311,11 @@ float freiDeckung(vec2 hand, vec2 o, float h) {
   DECKMOEBEL
   return max(hell, nah);
 }
+// Liegt die Mauer dort, wo der Strahl sie kreuzt, vorn zwischen Bad und Garage? Da führt nur der Gang hindurch.
+bool freiVorn(vec2 hier, vec2 dort, float bei) {
+  float a = hier.x - bei, b = dort.x - bei;
+  return a * b < 0.0 && mix(hier.y, dort.y, a / (a - b)) > HAUSZ1;
+}
 void freiesLicht() {
   if (uFreiLicht.w <= 0.0) return;
   vec3 p = freiPunkt();
@@ -319,9 +323,10 @@ void freiesLicht() {
   float hell = 1.0 - smoothstep(uFreiLicht.z - 0.7, uFreiLicht.z + 0.25, length(o - m));
   // Draußen im Garten ist es immer hell: Dort sieht das Alien jeden, den nichts deckt. Hinein fällt das Licht nur durch die Gartentüren.
   // Vorn stehen Bad und Garage; daneben und davor ist Wiese.
-  bool vorn = o.y > HAUSZ1 && (o.x < GARAGEX0 || o.x > GARAGEX1 || o.y > GARAGEZ1) && (o.x < BADX0 || o.x > BADX1 || o.y > BADZ1);
+  bool gang = o.x > BADX1 - 0.1 && o.x < GARAGEX0 + 0.1 && o.y > GANG.x - GANGWAND && o.y < GANG.y + GANGWAND;
+  bool vorn = o.y > HAUSZ1 && !gang && (o.x < GARAGEX0 || o.x > GARAGEX1 || o.y > GARAGEZ1) && (o.x < BADX0 || o.x > BADX1 || o.y > BADZ1);
   if (vorn || o.x < HAUSX0 || o.x > HAUSX1 || o.y < HAUSZ0) hell = 1.0;
-  else if (hell > 0.0) hell *= freiTuer(m, o, MX, TUERX) * freiTuer(m.yx, o.yx, MZ, TUERZ) * freiTuer(m, o, HAUSX0, GARTENWEST) * freiTuer(m, o, HAUSX1, GARTENOST) * freiTuer(m.yx, o.yx, HAUSZ0, GARTENNORD) * freiTuer(m.yx, o.yx, GARAGENWAND, GARAGENTOR);
+  else if (hell > 0.0) hell *= (freiVorn(m, o, MX) ? 1.0 : freiTuer(m, o, MX, TUERX)) * (freiVorn(m, o, BADX1) ? freiTuer(m, o, BADX1, GANG) : 1.0) * (freiVorn(m, o, GARAGEX0) ? freiTuer(m, o, GARAGEX0, GANG) : 1.0) * freiTuer(m.yx, o.yx, MZ, TUERZ) * freiTuer(m, o, HAUSX0, GARTENWEST) * freiTuer(m, o, HAUSX1, GARTENOST) * freiTuer(m.yx, o.yx, HAUSZ0, GARTENNORD) * freiTuer(m.yx, o.yx, GARAGENWAND, GARAGENTOR);
   if (hell > 0.0 && !vorn && o.x > HAUSX0 && o.x < HAUSX1 && o.y > HAUSZ0) hell *= freiDeckung(m, o, dot(p, uFreiOben.xyz) + uFreiBett.x);
   gl_FragColor.rgb *= mix(vec3(1.0), mix(vec3(0.3, 0.33, 0.46), vec3(1.0), hell), uFreiLicht.w);
 }
@@ -336,6 +341,7 @@ void freierGeist() {
   .replace(/\bHAUS([XZ][01])\b/g, (_, k: string) => zahl(INNEN[k.toLowerCase() as 'x0' | 'x1' | 'z0' | 'z1']))
   .replace(/\bGARAGE([XZ]1|X0)\b/g, (_, k: string) => zahl(GARAGE[k.toLowerCase() as 'x0' | 'x1' | 'z1']))
   .replace(/\bGARAGENWAND\b/g, zahl((INNEN.z1 + GARAGE.z0) / 2)).replace(/\bGARAGENTOR\b/g, `vec4(${[BADTUER.von, BADTUER.bis, GARAGENTOR.von, GARAGENTOR.bis].map(zahl).join(', ')})`)
+  .replace(/\bGANG\b/g, `vec4(${[VERBINDUNG.z0, VERBINDUNG.z1, VERBINDUNG.z0, VERBINDUNG.z1].map(zahl).join(', ')})`).replace(/\bGANGWAND\b/g, zahl(AUSSENWAND))
   .replace(/\bBAD([XZ]1|X0)\b/g, (_, k: string) => zahl(BAD[k.toLowerCase() as 'x0' | 'x1' | 'z1']))
   .replace(/\bGARTEN(WEST|OST|NORD)\b/g, (_, k: string) => { const t = GARTENTUEREN.find((g) => (k === 'NORD' ? g.achse === 'z' : g.achse === 'x' && g.seite === (k === 'OST' ? 1 : -1)))!; return `vec4(${[t.von, t.bis, t.von, t.bis].map(zahl).join(', ')})`; })
   .replace(/\bTUER([XZ])\b/g, (_, a: string) => `vec4(${TUEREN.filter((t) => t.achse === a.toLowerCase()).flatMap((t) => [t.von, t.bis]).map(zahl).join(', ')})`);
