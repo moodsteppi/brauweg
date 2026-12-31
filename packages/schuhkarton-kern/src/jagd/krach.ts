@@ -15,6 +15,7 @@ import { STREICHE, imKarton } from './arena.js';
 import { wirdGefuehrt } from './bewegung.js';
 import { istWeg } from './sicht.js';
 import type { Kontext, KrachArt, Mensch, Punkt, Punkt3, RegelteilFabrik, Teilsicht } from './typen.js';
+import { nurKreatur } from './welt.js';
 import { DROEHNT, KRACH, KRACHARTEN, MENSCH } from './werte.js';
 
 /** Rund mit `r` oder ein Rechteck aus `b` (längs x) und `t` (längs z). */
@@ -36,8 +37,8 @@ export const KRACHMACHER: readonly Krachmacher[] = [
   ...rund('murmeln', 0.8, [36.4, 39.8], [58.6, 28.6]), ...rund('ente', 0.35, [48.6, 39.2], [62.9, 29]), ...rund('dosen', 0.55, [43.4, 39.2]), ...rund('kruemel', 1, [52.6, 39.2], [53.4, 31.2]),
   ...eckig('diele', 1.6, 0.9, [42, 34.4], [51.3, 44]), ...eckig('folie', 2.2, 1.6, [60.2, 25.2]),
   // Schlafzimmer
-  ...rund('ente', 0.35, [20.8, 8.2], [2.6, 17]), ...eckig('diele', 1.6, 0.9, [13.4, 12.3], [22, 14.4]), ...rund('kruemel', 1, [18.2, 15.2]), ...rund('murmeln', 0.8, [27.3, 14.0]),
-  ...eckig('folie', 2.2, 1.6, [8.4, 19.2]), ...rund('dosen', 0.55, [15.4, 19.4]), ...eckig('klavier', 2.6, 1, [24, 18.8]),
+  ...rund('ente', 0.35, [20.8, 8.2], [2.6, 17]), ...eckig('diele', 1.6, 0.9, [14, 8.3], [22, 14.4]), ...rund('kruemel', 1, [27.8, 12]), ...rund('murmeln', 0.8, [27.3, 14.0]),
+  ...eckig('folie', 2.2, 1.6, [27.8, 17]), ...rund('dosen', 0.55, [19.4, 12.9]), ...eckig('klavier', 2.6, 1, [24, 18.8]),
   // Flur
   ...rund('dosen', 0.55, [45.4, 8.6]), ...rund('murmeln', 0.8, [50.4, 6.2]), ...rund('ente', 0.35, [56, 11.4], [40.4, 14.9]), ...eckig('folie', 2.2, 1.6, [45.6, 16.9]), ...rund('kruemel', 1, [50.4, 19.8]),
   ...eckig('diele', 1.6, 0.9, [38.6, 9.6], [60.4, 19.8]), ...eckig('klavier', 2.6, 1, [55, 20.6]), ...eckig('glocke', 3.4, 0.3, [49.8, 2.6]),
@@ -60,9 +61,9 @@ export function grobeRichtung(von: Punkt, nach: Punkt, wackelt: number): number 
   return ((Math.round((w * RICHTUNGEN) / (2 * Math.PI)) % RICHTUNGEN) + RICHTUNGEN) % RICHTUNGEN;
 }
 
-/** Kein Alien überhört das, außer es ist weg oder etwas dröhnt. Es erfährt nur, aus welcher Richtung es kam. */
+/** Kein Alien überhört das, außer es ist weg, etwas dröhnt, oder es hat nur noch Ohren für seine Kreatur. Es erfährt nur, aus welcher Richtung es kam. */
 export function laermt(k: Kontext, ort: Punkt): void {
-  const { welt } = k, uebertoent = welt.pannen.some((p) => DROEHNT.has(p.spiel));
+  const { welt } = k, uebertoent = nurKreatur(welt) || welt.pannen.some((p) => DROEHNT.has(p.spiel));
   for (const alien of welt.aliens) {
     // Auch wenn es weg ist, wird gewürfelt: Sonst hinge der Zufall der Runde daran.
     const richtung = grobeRichtung(alien.hand, ort, (k.zufall() * 2 - 1) * KRACH.wackelt);
@@ -82,7 +83,7 @@ export const krach: RegelteilFabrik = () => {
     if (!da) { droehntUm = 0; return; }
     if (welt.zeit < droehntUm) return;
     droehntUm = welt.zeit + KRACH.droehnt.alle;
-    for (const alien of welt.aliens) if (!istWeg({ alien }) && Math.hypot(alien.hand.x - da.x, alien.hand.z - da.z) > KRACH.droehnt.daneben) k.melde({ art: 'laerm', richtung: grobeRichtung(alien.hand, da, 0) }, alien.nr);
+    for (const alien of welt.aliens) if (!istWeg({ alien }) && !nurKreatur(welt) && Math.hypot(alien.hand.x - da.x, alien.hand.z - da.z) > KRACH.droehnt.daneben) k.melde({ art: 'laerm', richtung: grobeRichtung(alien.hand, da, 0) }, alien.nr);
   }
   return {
     name: 'krach',

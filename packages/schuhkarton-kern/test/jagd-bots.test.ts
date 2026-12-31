@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { stoert } from '../src/jagd/alien-hand.js';
 import { DINGE, DURCHGAENGE, INNEN, KARTONWEGE, MAUER, MOEBEL, STARTPLAETZE, STATIONEN, bisKarton, drinnen, freieSicht, imKarton } from '../src/jagd/arena.js';
+import { hinterGlas } from '../src/jagd/biosphaere.js';
 import { lagemacher, netz, sucheWege, wegNach, weit } from '../src/jagd/bots/gemeinsam.js';
 import { JAGD, MENSCHEN, STAERKEN, type Staerke } from '../src/jagd/bots/werte.js';
 import type { Runde } from '../src/jagd/runde.js';
@@ -19,7 +20,8 @@ import { bis, stufe } from './jagd-spiele-hilfe.js';
 
 /** Wo am Anfang der Runde was steht. */
 const LAGE = lagemacher()(runde().welt);
-const OFFEN = netz().knoten.filter((n) => n.y === 0 && drinnen(n) && !LAGE.zu[n.nr] && !LAGE.deckt[n.nr]);
+/** Nicht im Terrarium: Durch dessen Scheiben greift keine Hand, dort hat keiner Grund zu fliehen. */
+const OFFEN = netz().knoten.filter((n) => n.y === 0 && drinnen(n) && !hinterGlas(n) && !LAGE.zu[n.nr] && !LAGE.deckt[n.nr]);
 /** Unter dem Boden bei diesem Loch: Dort findet ihn niemand, was das Alien auch hochhebt. Nur horchen darf es hier nicht, das verriete ihn. */
 function unterDemBoden(r: Runde, f: Mensch, nr = 1): void {
   versetze(f, DURCHGAENGE[nr]!.b);
@@ -30,8 +32,8 @@ function unterDemBoden(r: Runde, f: Mensch, nr = 1): void {
 
 test('Bots kommen an nichts als die Sicht: kein Import der Welt, der Runde oder eines Regelteils', () => {
   // Die Spiele, tun, krach, horchen, fensterplatz und das Bad rechnen nur: Damit weiß ein Gerät, wo der Zeiger steht, was der Knopf gerade bewirkt, wo etwas quietscht, wann die Welle da ist und ob oben ein Papierflugzeug hängt.
-  // gruen ist wie grund nur Landkarte: wo Gras, Busch und Heckengang liegen, nicht wer darin ist.
-  const erlaubt = /^(\.\/(gemeinsam|werte|wesen|knacker|knacker-mehr|waffen|wasser|flieger)|\.\.\/(\.\.\/zufall|typen|werte|arena|deckung|grund|gruen|tunnel|rohre|stadt|stadtnetz|karton|bewegung|fensterplatz|horchen|krach|tun|fliegerlage|fliegerplatz|badezimmer|badmoebel|wanne|knack\/[a-z]+|spiele\/(motor|rohr|teller|schalter|waffen\/[a-z]+)))\.js$/;
+  // gruen und biosphaere sind wie grund nur Landkarte: wo Gras, Busch, Heckengang und Terrarium liegen, nicht wer darin ist.
+  const erlaubt = /^(\.\/(gemeinsam|werte|wesen|knacker|knacker-mehr|waffen|wasser|flieger)|\.\.\/(\.\.\/zufall|typen|werte|arena|deckung|grund|gruen|tunnel|rohre|stadt|stadtnetz|karton|bewegung|fensterplatz|horchen|krach|tun|fliegerlage|fliegerplatz|badezimmer|badmoebel|biosphaere|wanne|knack\/[a-z]+|spiele\/(motor|rohr|teller|schalter|waffen\/[a-z]+)))\.js$/;
   for (const datei of ['mensch', 'alien', 'knacker', 'knacker-mehr', 'flieger', 'gemeinsam', 'waffen', 'werte', 'wesen']) {
     const text = readFileSync(new URL(`../../src/jagd/bots/${datei}.ts`, import.meta.url), 'utf8');
     for (const [, woher] of text.matchAll(/from '([^']+)'/g)) assert.match(woher!, erlaubt, `${datei}.ts`);

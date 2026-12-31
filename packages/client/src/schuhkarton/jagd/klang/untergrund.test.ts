@@ -1,4 +1,5 @@
 import { DINGE, festmacher, HOCHPLATTEN, KARTON, LACHEN, MOEBEL, SCHNEE, STATIONEN, TIEFE, type MoebelArt } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { AMEISENHUEGEL, AUSGUCK, HOEHLE, TUEMPEL, VERSATZ } from '@brauweg/schuhkarton-kern/jagd/biosphaere';
 import { HINDERNISSE, imWasser, type HindernisArt } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { ROHREBENE } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import type { DingArt, Flaeche } from '@brauweg/schuhkarton-kern/jagd/typen';
@@ -19,6 +20,10 @@ describe('Untergrund', () => {
     expect(bei((TEPPICH.x0 + TEPPICH.x1) / 2, (TEPPICH.z0 + TEPPICH.z1) / 2)).toBe('teppich');
     expect(bei(TEPPICH.x1 + 1, (TEPPICH.z0 + TEPPICH.z1) / 2)).toBe('holz');
     expect(bei(STATIONEN.rohr.x, STATIONEN.rohr.z)).toBe('stein');
+  });
+  it('im großen Terrarium geht man auf Erde, watet durch den Tümpel, und Stamm und Fels klingen nach dem, was sie sind', () => {
+    expect([bei(12 + VERSATZ.x, 17.5 + VERSATZ.z), bei(TUEMPEL.x, TUEMPEL.z), bei((HOEHLE.x0 + HOEHLE.x1) / 2, HOEHLE.z0 + 1)]).toEqual(['erde', 'wasser', 'stein']);
+    expect([bei(AUSGUCK.x, AUSGUCK.z, AUSGUCK.y), bei(AMEISENHUEGEL.x, AMEISENHUEGEL.z, AMEISENHUEGEL.h)]).toEqual(['holz', 'erde']);
   });
   it('das geplatzte Rohr setzt die Küche rundherum unter Wasser, und nur dort', () => {
     const { x, z } = STATIONEN.rohr;

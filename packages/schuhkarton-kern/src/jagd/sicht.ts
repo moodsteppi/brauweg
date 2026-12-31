@@ -11,26 +11,28 @@
  *  - wo jemand ausbricht, außer im ersten Augenblick: Ab der Hauswand steht er GARTENWERTE.meldung Sekunden lang in `ausbrecher`, auch wenn ihn schon etwas deckt;
  *  - wo der Flitzer steht oder fährt, solange es ihn nicht sieht;
  *  - dass ein Ausgang offen ist, wenn es dafür keine Waffe gibt: Liegt eine bereit (waffen.ts), weiß es das;
+ *  - dass jemand am Terrarium arbeitet oder es geöffnet hat (terrarium.ts), und wo seine Kreatur steckt, solange es sie nur hört: Es bekommt die Stelle jedes Geräuschs, sonst nichts;
  *  - was im Dunkeln geschieht, außer wen seine Schallwelle findet (horchen.ts) und aus welcher groben Richtung ein Krachmacher zu hören war (krach.ts), welche Spuren dort liegen und wie weit ein Ausgang geknackt ist;
  *  - solange es weg ist (istWeg), nichts aus dem Haus außer, wer ausbricht und wer entkommt, dass jemand im Papierflugzeug abhebt und dass sein Raumschiff ins Garagentor kracht;
  *  - ob in der Garage das Seil hängt, das Papierflugzeug fehlt oder ein Brett knarrt, solange es nicht hinschaut.
  * Was die Menschen nicht erfahren: welcher Ausgang diese Runde aufgeht und wo ein Werkzeug liegt, ehe einer von ihnen dort war (erkunden.ts), wie lange seine Pausen dauern, wie lange es noch wegbleibt und wie sein Minispiel steht.
  */
-import { DURCHGAENGE, KAESTEN, STATIONEN, STREICHE, drinnen, freieSicht, imKarton, istVerdeckt, raumBei, untenDrin } from './arena.js';
+import { DURCHGAENGE, KAESTEN, KREATURPLATZ, STATIONEN, STREICHE, TERRARIUMPLATZ, drinnen, freieSicht, imKarton, istVerdeckt, raumBei, untenDrin } from './arena.js';
 import { lauffigurVon } from './bewegung.js';
 import { gedeckt } from './deckung.js';
 import { GIESSKANNE, imBlattwerk } from './fensterplatz.js';
 import { BRETTER, DECKENRING, FLUGZEUGPLATZ } from './fliegerplatz.js';
-import { alsAlien } from './welt.js';
+import { terrariumBereit } from './terrarium.js';
+import { alsAlien, nurKreatur } from './welt.js';
 import type {
   Stelle,
-  Alien, AlienGeste, AlienSicht, AusbrecherSicht, DingStand, DurchgangSicht, Ereignis, EreignisInhalt, EreignisSicht, Fliegerstand, FlitzerSicht, KastenSicht, Knackaufgabe, KnackSicht, Mensch, MenschSicht, MenschStand, PflanzeSicht, PflichtSicht,
-  Punkt, Punkt3, Rolle, Sicht, Sitz, Spielaufgabe, SpielSicht, Spur, StreichSicht, Teilsicht, WaffeStand, Wellenform, Welt, WerkzeugSicht,
+  Alien, AlienGeste, AlienSicht, AusbrecherSicht, DingStand, DurchgangSicht, Ereignis, EreignisInhalt, EreignisSicht, Fliegerstand, FlitzerSicht, KastenSicht, Knackaufgabe, KnackSicht, KreaturSicht, Mensch, MenschSicht, MenschStand, PflanzeSicht, PflichtSicht,
+  Punkt, Punkt3, Rolle, Sicht, Sitz, Spielaufgabe, SpielSicht, Spur, StreichSicht, Teilsicht, WaffeStand, TerrariumSicht, Wellenform, Welt, WerkzeugSicht,
 } from './typen.js';
 import { fliegeOrt } from './spiele/fliege.js';
 import { gerundet } from './knack/leitung.js';
 import { hastJetzt } from './spiele/suppe.js';
-import { ALIEN, GARTENWERTE, SPIEL, STOERT, WURF, lichtWeite } from './werte.js';
+import { ALIEN, GARTENWERTE, SPIEL, STOERT, TERRARIUMWERTE, WURF, lichtWeite } from './werte.js';
 
 /** alle · nur das Alien · nur die Menschen · alle, das Alien aber nur, wenn es die Stelle in diesem Augenblick sah. */
 type Empfaenger = 'alle' | 'alien' | 'menschen' | 'werSieht';
@@ -42,10 +44,12 @@ export const EREIGNIS_FUER: Record<EreignisInhalt['art'], Empfaenger> = {
   haken: 'werSieht', seilkrach: 'alle', abflug: 'alle', absturz: 'werSieht', gelandet: 'werSieht', fehlstart: 'alle', loch: 'alle', knarrt: 'werSieht', kippt: 'werSieht',
   einsteigen: 'werSieht', aussteigen: 'werSieht', rumms: 'werSieht', flitzerHoch: 'alle', flitzerWurf: 'alle', flitzerKracht: 'alle',
   schlagAnlauf: 'alle', schlag: 'alle', geworfen: 'alle', geschleudert: 'alle', streich: 'werSieht', dach: 'werSieht', stadt: 'menschen', platsch: 'werSieht', gegossen: 'werSieht', blaetter: 'alle', post: 'werSieht', postfund: 'menschen', panne: 'alle', behoben: 'alle', alienGeht: 'alle', alienKommt: 'alle', alienDa: 'alle', spielZug: 'alien', spielFertig: 'alien',
+  // Dass jemand sie befreit hat, erfährt das Alien nie. Es hört sie nur, von da an.
+  terrariumLaerm: 'werSieht', befreit: 'menschen', kreaturLos: 'alle', kreaturLaut: 'alle', kreaturGefangen: 'alle', kreaturMuede: 'alle', kreaturDaheim: 'alle',
 };
 /** Nur das erreicht das Alien, solange es weg ist. Ein neues Ereignis bleibt bis zu seiner Rückkehr ungesagt und verfällt. */
 const AUCH_WEG: ReadonlySet<EreignisInhalt['art']> = new Set<EreignisInhalt['art']>([
-  'panne', 'behoben', 'zumachen', 'ausgangZu', 'alienGeht', 'alienKommt', 'alienDa', 'spielZug', 'spielFertig', 'fehlstart', 'loch', 'abflug', 'ausbruch', 'entkommen', 'endspurt', 'verlaengerung', 'ende',
+  'panne', 'behoben', 'zumachen', 'ausgangZu', 'alienGeht', 'alienKommt', 'alienDa', 'spielZug', 'spielFertig', 'fehlstart', 'loch', 'abflug', 'ausbruch', 'entkommen', 'endspurt', 'verlaengerung', 'ende', 'kreaturLos', 'kreaturGefangen', 'kreaturMuede',
 ]);
 
 /** Ein Ereignis und, je Alien, ob es die Stelle in diesem Augenblick nicht sah. */
@@ -87,7 +91,7 @@ function gesteVon(welt: Welt): AlienGeste {
   const a = welt.alien;
   if (a.pflicht) return a.pflicht.stufe;
   if (a.traegt) return 'tragen';
-  if (a.haelt || a.flitzer || a.waffe) return 'heben';
+  if (a.haelt || a.flitzer || a.waffe || a.kreatur) return 'heben';
   if (a.schlag || welt.zeit < a.schlagBis) return 'schlagen';
   if (a.anlauf) return 'greifen';
   if (a.wurf && welt.zeit < a.wurf.seit + WURF.geste) return 'werfen';
@@ -154,13 +158,13 @@ const waffeIn = ({ waffe: w }: Alien): AlienSicht['waffe'] => w && { art: w.art,
 function alienSicht(welt: Welt, alien: boolean): AlienSicht {
   const a = welt.alien, pflicht = pflichtSicht(welt, alien), eigen = { griffPause: r3(a.griffPause), schlagPause: r3(a.schlagPause), horchPause: r3(a.horchPause) };
   const pannen = welt.pannen.map((p) => ({ spiel: p.spiel, seit: r3(p.seit) }));
-  if (alien && a.pflicht) return { nr: a.nr, hand: { ...STATIONEN[a.pflicht.spiel], y: ALIEN.schweben }, geste: gesteVon(welt), greift: false, anlauf: null, traegt: null, haelt: null, flitzer: null, waffe: waffeIn(a), schlag: null, horcht: null, pannen, pflicht, eigen };
+  if (alien && a.pflicht) return { nr: a.nr, hand: { ...STATIONEN[a.pflicht.spiel], y: ALIEN.schweben }, geste: gesteVon(welt), greift: false, anlauf: null, traegt: null, haelt: null, flitzer: null, waffe: waffeIn(a), kreatur: null, schlag: null, horcht: null, pannen, pflicht, eigen };
   const sicht: AlienSicht = {
     nr: a.nr, hand: p3(a.hand), geste: gesteVon(welt),
     // Wem der Griff gilt, erfährt nur das Alien: Der Schatten zeigt den anderen genug.
     anlauf: a.anlauf && { ...p3(a.anlauf), seit: r3(a.anlauf.seit), dauer: a.anlauf.dauer, ding: a.anlauf.ding, mensch: alien ? a.anlauf.mensch : null },
     greift: a.anlauf !== null || (a.griff !== null && a.griffPause === 0 && !a.traegt && !a.schlag),
-    traegt: traegt(a.traegt), haelt: a.haelt && { nr: a.haelt.nr, seit: r3(a.haelt.seit) }, flitzer: a.flitzer && { seit: r3(a.flitzer.seit) }, waffe: waffeIn(a),
+    traegt: traegt(a.traegt), haelt: a.haelt && { nr: a.haelt.nr, seit: r3(a.haelt.seit) }, flitzer: a.flitzer && { seit: r3(a.flitzer.seit) }, waffe: waffeIn(a), kreatur: a.kreatur && { seit: r3(a.kreatur.seit) },
     schlag: a.schlag && { ...p3(a.schlag), seit: r3(a.schlag.seit), dauer: a.schlag.dauer }, horcht: a.horcht && { x: r3(a.horcht.x), z: r3(a.horcht.z), seit: r3(a.horcht.seit) }, pannen, pflicht,
   };
   if (alien) sicht.eigen = eigen;
@@ -221,6 +225,19 @@ function flitzerSicht(welt: Welt, alien: boolean): FlitzerSicht | null {
   if (!fl || (alien && (istWeg(welt) || !(fl.lage === 'hand' || (f ? siehtMensch(welt, f) : siehtStelle(welt, fl)))))) return null;
   return { ...p3(fl), winkel: r3(fl.winkel), tempo: r3(fl.tempo), lage: fl.lage, fahrer: fl.fahrer };
 }
+/** Wie weit jemand am Terrarium ist, sieht das Alien nur, wenn es hinschaut. Wie oft es noch geht und wann wieder, wissen nur die Menschen. */
+function terrariumSicht(welt: Welt, alien: boolean): TerrariumSicht {
+  const { riegel, auf, fortschritt, male, wieder, offen } = welt.terrarium, bereit = terrariumBereit(welt), besetzt = welt.menschen.some((f) => f.tutAn?.art === 'terrarium');
+  // Von der Klappe erfährt es erst, wenn es auch die Kreatur hört.
+  if (alien) return { riegel, offen: offen && welt.kreatur.lage !== 'raus', ...(siehtStelle(welt, TERRARIUMPLATZ) ? { auf, fortschritt: r3(fortschritt), besetzt } : { auf: 0, fortschritt: 0, besetzt: false }), bereit: true, vorbei: false, wieder: null };
+  return { riegel, auf, fortschritt: r3(fortschritt), offen, bereit, besetzt, vorbei: male >= TERRARIUMWERTE.jeRunde, wieder: welt.kreatur.lage === 'drin' && !bereit ? r3(wieder) : null };
+}
+/** Läuft sie draußen herum, muss das Alien sie selbst sehen. Klettert sie im Dunkeln erst hinaus, glaubt es sie noch in ihrem Terrarium. */
+function kreaturSicht(welt: Welt, alien: boolean): KreaturSicht | null {
+  const c = welt.kreatur, da = { ...p3(c), lage: c.lage, seit: r3(c.seit), winkel: r3(c.winkel), tempo: r3(c.tempo), von: p3(c.von), dauer: r3(c.dauer), flitzt: c.flitzt };
+  if (!alien || c.lage === 'drin' || (!istWeg(welt) && (c.lage === 'hand' || c.lage === 'heim' || siehtStelle(welt, c)))) return da;
+  return c.lage === 'raus' ? { ...da, ...KREATURPLATZ, lage: 'drin', winkel: 0, von: { ...KREATURPLATZ }, dauer: 0 } : null;
+}
 /**
  * Die Ausnahme von der Regel oben: Ein Abdruck geht als dasselbe Objekt hinaus. Er ist schon gerundet, trägt nichts Geheimes und ändert
  * sich nie; bei ein paar Hundert Stück je Sitz und Takt wäre jedes Abschreiben teuer, und der Vergleich in sichtpost.ts ist so umsonst.
@@ -247,6 +264,7 @@ function pflanzeSicht(welt: Welt, alien: boolean): PflanzeSicht {
 
 const r5 = (v: number): number => Math.round(v * 1e5) / 1e5 || 0;
 const s3 = ([x, y]: Stelle): Stelle => [r3(x), r3(y)], form = ({ wellen, hoehe }: Wellenform): Wellenform => ({ wellen: r3(wellen), hoehe: r3(hoehe) });
+const s6 = ([x, y]: Stelle): Stelle => [Math.round(x * 1e6) / 1e6 || 0, Math.round(y * 1e6) / 1e6 || 0], laeuft = ({ ab, schritt, patzerUm }: { ab: number | null; schritt: number; patzerUm: number }): { ab: number | null; schritt: number; patzerUm: number } => ({ ab: ab === null ? null : r3(ab), schritt, patzerUm: r3(patzerUm) });
 const seit = ({ drinSeit, offen }: { drinSeit: number | null; offen: boolean }): { drinSeit: number | null; offen: boolean } => ({ drinSeit: drinSeit === null ? null : r3(drinSeit), offen });
 /** Die Aufgabe geht ganz ans Gerät, es rechnet damit voraus. Sie zu verbergen brächte nur dem etwas, der sein eigenes Spiel verdirbt. */
 function knackaufgabe(a: Knackaufgabe): Knackaufgabe {
@@ -263,6 +281,10 @@ function knackaufgabe(a: Knackaufgabe): Knackaufgabe {
     };
     case 'trennen': return { art: 'trennen', punkte: a.punkte.map((p) => ({ x: r3(p.x), y: r3(p.y), stern: p.stern })), gewichte: [r3(a.gewichte[0]), r3(a.gewichte[1]), r3(a.gewichte[2])], ...seit(a) };
     case 'knoten': return { art: 'knoten', knoepfe: a.knoepfe.map(s3), ...seit(a) };
+    case 'schnitt': return { art: 'schnitt', linie: a.linie.map(s3), spitze: s3(a.spitze), weit: r3(a.weit), hast: r3(a.hast), hastUm: r3(a.hastUm) };
+    // Ort und Schwung auf Millionstel: Das Gerät rechnet damit weiter, und bei mehr Rundung läuft es dem Server davon.
+    case 'haken': return { art: 'haken', bahn: a.bahn.map(s3), ort: s6(a.ort), schwung: s6(a.schwung), ziel: s3(a.ziel), weit: r3(a.weit), ...laeuft(a) };
+    case 'gloeckchen': return { art: 'gloeckchen', ort: s6(a.ort), schwung: s6(a.schwung), neigung: s6(a.neigung), gehalten: r3(a.gehalten), stoesse: a.stoesse.map((s) => ({ schritt: s.schritt, stoss: s3(s.stoss) })), ...laeuft(a) };
     case 'welle': return { art: 'welle', ziel: form(a.ziel), hier: form(a.hier), ...seit(a) };
     case 'kippkasten': case 'echo': case 'halbieren': case 'schatten': case 'kaefer': return gerundet(a, r3);
     // Der Pegel genauer als der Rest: Das Gerät rechnet Schritt für Schritt weiter, und knapp am Rand entscheidet das letzte Stück.
@@ -277,7 +299,9 @@ const knackSicht = (f: Mensch): KnackSicht | null =>
 export function istVerborgen(welt: Welt, e: EreignisInhalt): boolean {
   if (istWeg(welt)) return !AUCH_WEG.has(e.art);
   if (EREIGNIS_FUER[e.art] === 'menschen') return true;
-  return EREIGNIS_FUER[e.art] === 'werSieht' && 'y' in e && (!siehtStelle(welt, e) || istVerdeckt(e.x, e.y, e.z, welt.dinge) || imBlattwerk(e, welt.pflanze, welt.zeit));
+  // Einen Deckel, der auffliegt, und ein Seil, das quietscht, hört es im ganzen Haus. Hört es nur seine Kreatur, muss es auch dafür hinsehen.
+  const gesehen = EREIGNIS_FUER[e.art] === 'werSieht' || ((e.art === 'aufgestemmt' || e.art === 'seilkrach') && nurKreatur(welt));
+  return gesehen && 'y' in e && (!siehtStelle(welt, e) || istVerdeckt(e.x, e.y, e.z, welt.dinge) || imBlattwerk(e, welt.pflanze, welt.zeit));
 }
 /** `weg`: Auch was kurz vor dem Weggehen geschah, kommt dann nicht mehr an, sonst stünde im ersten leeren Bild noch ein Ort. */
 const darfEreignis = ({ ereignis: { art, alien, um }, verborgen }: Gemerkt, rolle: Rolle, weg: boolean, ich: number, zeit: number): boolean => {
@@ -289,7 +313,7 @@ const darfEreignis = ({ ereignis: { art, alien, um }, verborgen }: Gemerkt, roll
   return !verborgen[ich] && (!weg || AUCH_WEG.has(art));
 };
 /** Vom anderen Alien, während es selbst repariert: nur, wo es ist. Was es dort tut, stünde sonst im Bild, obwohl es dem Haus den Rücken kehrt. */
-const nurOrt = (a: AlienSicht): AlienSicht => ({ ...a, geste: a.pflicht?.stufe ?? 'ruhig', anlauf: null, greift: false, traegt: null, haelt: null, flitzer: null, waffe: null, schlag: null, horcht: null });
+const nurOrt = (a: AlienSicht): AlienSicht => ({ ...a, geste: a.pflicht?.stufe ?? 'ruhig', anlauf: null, greift: false, traegt: null, haelt: null, flitzer: null, waffe: null, kreatur: null, schlag: null, horcht: null });
 function ereignisSicht(e: Ereignis): EreignisSicht {
   const { nr: _nr, ...rest } = e;
   return { ...rest, um: r3(e.um) } as EreignisSicht;
@@ -337,6 +361,9 @@ export function baueSicht({ welt, sitze, sitz, ack, ereignisse, zusaetze }: Sich
     pflanze: pflanzeSicht(welt, alien),
     post: { lieferung: welt.post.lieferung, seit: r3(welt.post.seit), faellt: welt.post.faellt },
     flieger: fliegerSicht(welt, alien),
+    terrarium: terrariumSicht(welt, alien),
+    kreatur: kreaturSicht(welt, alien),
+    nurKreatur: nurKreatur(welt),
     krater: welt.krater.map((e) => ({ ...p3(e), um: r3(e.um) })),
     spuren: spurenSicht(welt, alien),
     alien: alienSicht(welt, alien),

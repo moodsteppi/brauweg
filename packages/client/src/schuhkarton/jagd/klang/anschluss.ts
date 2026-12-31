@@ -9,7 +9,7 @@
  *
  * Alles Hörbare steht in der Sicht dieses Geräts; mehr als sein Bildschirm darf auch der Lautsprecher nicht verraten.
  */
-import { festmacher, KARTON, MASCHINEN, STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { festmacher, KARTON, KREATURPLATZ, MASCHINEN, STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { richtungsWinkel } from '@brauweg/schuhkarton-kern/jagd/krach';
 import { aliensIn } from '@brauweg/schuhkarton-kern/jagd/tun';
 import type { EreignisSicht, MenschSicht, Rolle, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
@@ -64,12 +64,24 @@ export function ortZu(e: EreignisSicht, s: Sicht | null): Ort | undefined {
   if (!s) return undefined;
   // Von einem Lärm weiß das Alien nur, in welcher Himmelsrichtung er war: Von dort soll er kommen, gleich wie weit es wirklich ist.
   if (e.art === 'laerm') { const w = richtungsWinkel(e.richtung), { hand } = s.alien; return { x: hand.x + Math.sin(w) * LAERM_WEIT, y: 0, z: hand.z + Math.cos(w) * LAERM_WEIT }; }
-  return e.art === 'imKarton' ? KARTONORT : undefined;
+  return e.art === 'imKarton' ? KARTONORT : e.art === 'kreaturDaheim' ? KREATURPLATZ : undefined;
 }
+
+/** Läuft seine Kreatur frei herum, hört das Alien nur noch sie: Kein Schritt, kein Schloss und keine Maschine dringt zu ihm durch. */
+export const hoertNurSie = (s: Sicht | null): boolean => s !== null && s.ich.rolle === 'alien' && s.nurKreatur;
+/** Diese Vorfälle machen Menschen, oder das Haus macht sie. Alles andere tut es selbst, oder es ist eine Meldung. */
+const VON_MENSCHEN: ReadonlySet<EreignisSicht['art']> = new Set<EreignisSicht['art']>([
+  'sprung', 'schlupf', 'durchgang', 'angesetzt', 'ausgangOffen', 'werkzeug', 'knackZug', 'riegel', 'schluessel', 'bekleckst', 'einsteigen', 'aussteigen', 'rumms', 'terrariumLaerm', 'laerm', 'scheppern', 'krach', 'streich',
+  'aufgestemmt', 'platsch', 'gegossen', 'post',
+]);
+export const dringtDurch = (e: EreignisSicht, s: Sicht | null): boolean => !hoertNurSie(s) || !(VON_MENSCHEN.has(e.art) || (e.art === 'landung' && e.wucht === undefined) || (e.art === 'dach' && e.mensch !== null));
+/** Aus dem Bild hört es dann nur noch, was es selbst in der Hand hat: das Einmachglas und dessen Deckel. */
+const SEINS = /^(glas_rein|deckel_)/;
 
 /** Was gerade andauert. Jedes Bild gerufen, reihen sich die Klänge von selbst aneinander. */
 export function dauerklaenge(s: Sicht, vorher: Sicht | null): { name: Klangname; ort: Ort }[] {
   const rufe: { name: Klangname; ort: Ort }[] = [];
+  if (hoertNurSie(s)) return rufe;
   // Den Anfang macht das Ereignis, und der pfeift eine Weile allein.
   const kessel = s.alien.pannen.find((p) => p.spiel === 'kessel');
   if (kessel && s.zeit - kessel.seit > KESSELBEGINN) rufe.push({ name: 'kessel_pfeift', ort: STATIONEN.kessel });
@@ -124,6 +136,7 @@ export function verbindeJagdKlang(netz: Jagdquelle, rolle: Rolle, wahl: Anschlus
   let pult: Pult | null = null, klang: JagdKlang | null = null, vorher: Sicht | null = null;
   const spur = leiheSpur(), fest = festmacher();
   const gib = (e: EreignisSicht, ort?: Ort): void => {
+    if (!dringtDurch(e, netz.ablauf.sicht)) return;
     klang?.ereignis(e, ort);
     const s = netz.ablauf.sicht;
     // Wer geflogen kommt, landet nicht auf den Füßen.
@@ -159,7 +172,7 @@ export function verbindeJagdKlang(netz: Jagdquelle, rolle: Rolle, wahl: Anschlus
     else gib(e, ort);
   });
   const abBild = netz.beiBild?.((zeit) => takt.bild(zeit));
-  const abKlang = netz.beiKlang?.((...k) => klang?.klinge(...k));
+  const abKlang = netz.beiKlang?.((...k) => { if (!hoertNurSie(netz.ablauf.sicht) || SEINS.test(k[0])) klang?.klinge(...k); });
   const abSchritt = netz.beiAlienschritt?.((ort, staerke) => klang?.schritt(ort, staerke));
   const uhr = setInterval(sieh, TAKT_MS);
   return () => { clearInterval(uhr); abNetz(); abSchritt?.(); abBild?.(); abKlang?.(); abPult(); geraet.entsorgen(); spur.zurueck(); };

@@ -8,6 +8,7 @@ import {
 import { BETTSTUECKE } from '../src/jagd/bett.js';
 import { lagemacher, netz, type Knoten } from '../src/jagd/bots/gemeinsam.js';
 import { WEGE } from '../src/jagd/bots/werte.js';
+import { imGlashaus } from '../src/jagd/biosphaere.js';
 import { imGang } from '../src/jagd/deckung.js';
 import { AUSSENWAENDE, GARAGE, GARAGENTOR, GRUND, HINDERNISSE, bereichBei, imBad, inGarage } from '../src/jagd/grund.js';
 import { AUSLASSROHR, BADTEILE } from '../src/jagd/badmoebel.js';
@@ -122,8 +123,8 @@ test('verstecken geht überall: Von jeder freien Stelle ist es nicht weit, auch 
   const flaechen = DINGE.map((d) => dingFlaeche(d.nr, d));
   for (let x = 0; x <= INNEN.x1; x += 0.25) for (let z = 0; z <= GARAGE.z1; z += 0.25) {
     if (!drinnen({ x, z })) continue;
-    // Hinter den Möbeln, im Kleiderschrank und unter dem Bett ist man schon gedeckt, und hinaus geht es dort nur an wenigen Stellen.
-    if (!istFrei(x, 0, z, HAUS) || imIrrgang({ x, z }) || imGang({ x, z })) continue;
+    // Hinter den Möbeln, im Kleiderschrank und unter dem Bett ist man schon gedeckt, und hinaus geht es dort nur an wenigen Stellen. Durchs Glas vom Terrarium greift niemand.
+    if (!istFrei(x, 0, z, HAUS) || imIrrgang({ x, z }) || imGang({ x, z }) || imGlashaus({ x, z })) continue;
     const weit = Math.min(...flaechen.map((f) => (f.rund ? Math.hypot(x - f.x, z - f.z) - f.b / 2 : Math.hypot(Math.max(0, Math.abs(x - f.x) - f.b / 2), Math.max(0, Math.abs(z - f.z) - f.t / 2)))));
     assert.ok(weit <= VERSTECKWEITE, `${x} ${z}: ${weit.toFixed(2)} m`);
   }
@@ -141,13 +142,13 @@ test('verstecken geht überall: Von jeder freien Stelle ist es nicht weit, auch 
     }
     offen = [...naechste];
   }
-  for (const k of knoten) if (k.y === 0 && drinnen(k) && !imKarton(k) && !imIrrgang(k) && !imGang(k) && !lage.zu[k.nr]) assert.ok(weg[k.nr]! <= VERSTECKWEITE + WEGE.raster, `${k.x} ${k.z}: ${weg[k.nr]!.toFixed(2)} m zu laufen`);
+  for (const k of knoten) if (k.y === 0 && drinnen(k) && !imKarton(k) && !imIrrgang(k) && !imGang(k) && !imGlashaus(k) && !lage.zu[k.nr]) assert.ok(weg[k.nr]! <= VERSTECKWEITE + WEGE.raster, `${k.x} ${k.z}: ${weg[k.nr]!.toFixed(2)} m zu laufen`);
 });
 
 test('Möbel und Kästchen: nicht ineinander, an die Wand gerückt oder mit Platz dahinter', () => {
   // Die Fächer im Kleiderschrank und unter dem Bett sind eng: Neben dem Kästchen darin ist so wenig Platz wie an einer Wand.
   // Was unter dem Bett steht, prüft jagd-bett.test.ts.
-  const unterm = new Set<string>(BETTSTUECKE.map((b) => b.art)), fach = MOEBEL.filter((m) => (m.y === SCHRANK.innen && imSchrank(m)) || unterm.has(m.art)), wand = [...KARTONWAENDE, ...MAUERN], garten: Flaeche[] = [...AUSSENWAENDE, ...HINDERNISSE], bad: Flaeche[] = [...BADTEILE, AUSLASSROHR], steht = FEST.filter((f) => !BOEDEN.has(f) && !bad.includes(f) && !inDerGarage(f) && !MASCHINENTEILE.includes(f) && !wand.includes(f) && !garten.includes(f) && !f.id.startsWith('sturz'));
+  const unterm = new Set<string>(BETTSTUECKE.map((b) => b.art)), fach = MOEBEL.filter((m) => (m.y === SCHRANK.innen && imSchrank(m)) || unterm.has(m.art)), wand = [...KARTONWAENDE, ...MAUERN], garten: Flaeche[] = [...AUSSENWAENDE, ...HINDERNISSE], bad: Flaeche[] = [...BADTEILE, AUSLASSROHR], steht = FEST.filter((f) => !BOEDEN.has(f) && !bad.includes(f) && !inDerGarage(f) && !MASCHINENTEILE.includes(f) && !wand.includes(f) && !garten.includes(f) && !f.id.startsWith('sturz') && !f.id.startsWith('bio-'));
   // Das eine mehr ist das Pult mit dem Knopf für das Garagendach.
   assert.equal(steht.length, MOEBEL.length + HOCHPLATTEN.length + KAESTEN.length + 1);
   // Für das Bad gibt es eine eigene Prüfung (jagd-badezimmer.test.ts).
@@ -224,7 +225,7 @@ test('unter dem Finger: Das nächste Ding zählt, auch knapp daneben, aber nur, 
 
 test('das Haus zum Anstoßen: Nur Dinge auf Beinen kommen dazu, und die Liste ist dieselbe, bis sich etwas bewegt', () => {
   const fest = festmacher(), dinge = anfang(), stand = ganz(dinge), vorher = fest(stand), mitBeinen = DINGE.filter((d) => DINGMASS[d.art].beine);
-  assert.equal(vorher.length, FEST.length + 1 + 5 * mitBeinen.length, 'Dazu kommt nur noch das Aufziehauto.');
+  assert.equal(vorher.length, FEST.length + 2 + 5 * mitBeinen.length, 'Dazu kommen nur noch das Aufziehauto und die Klappe vom Terrarium.');
   assert.equal(fest(ganz()), vorher);
   dinge.find((d) => d.nr === mitBeinen[0]!.nr)!.lage = 'gehoben';
   assert.equal(fest(stand).length, vorher.length - 5, 'Wer ihn trägt, nimmt Platte und Beine mit.');

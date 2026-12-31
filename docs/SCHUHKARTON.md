@@ -505,6 +505,38 @@ Oben dreht die Kamera von selbst zum Flugzeug (`brettziel` in `jagd/flieger/kame
 - **Niemand sitzt die Runde aus:** Beide Bretter kippen, das kleine nach 20 s, das am Flugzeug nach 45 s. Sechs Sekunden vorher knarren und zittern sie.
 - **Aus großer Höhe schlägt man auf** wie geschleudert: Beben, Staub, Sterne, benommen, mit schnellem Drücken früher wieder auf den Beinen, und das Alien hört es. Das gilt ab 7 m (`STURZ`); Regal und Werkbank sind niedriger, da bleibt alles beim Alten.
 
+### Das Terrarium und die Kreatur
+
+Im Schlafzimmer steht ein Glashaus am Boden, 11 × 8,4 m groß und 5,6 m hoch (`GLASHAUS` in `jagd/biosphaere.ts`; dort stehen alle Maße, `terrarium.ts` und `kreatur.ts` halten die Regeln, die Zahlen
+`TERRARIUMWERTE`, `KREATUR` und `KNACK.schnitt` bis `KNACK.gloeckchen`). Darin lebt die **Spledermaus** (en „spiderbat“): halb Spinne, halb Fledermaus, dunkel, flauschig, mit riesigen Augen.
+
+- **Sein Platz:** vor dem Riesenbett, ringsum mit Gang. Zum Bett und zur Südwand mit dem Rohrloch bleiben je 1,5 m, die drei Eingänge unters Bett sind frei. Verschoben wird es im Ganzen mit `VERSATZ`; alles darin ist in seinem eigenen
+  Maß gezeichnet (`modelle/terrariummass.ts`). Was darum herum liegt, zieht man von Hand nach: `KREATURNETZ`, das Tunnelloch in der Südwestecke, Krachmacher und Dinge.
+- **Hinein und hinaus** geht es für Menschen immer durch das **Schlupfloch** unten in der Südscheibe, ohne Knopf und ohne Aufgabe. Die Kreatur passt da nicht durch. Solange sie frei ist, steht dazu die große **Klappe** in der
+  Ostscheibe offen. Kommt sie heim, geht die Klappe zu; wer noch drin ist, nimmt das Schlupfloch, und wer gerade in der Öffnung steht, wird nicht eingeklemmt.
+- **Das Alien schaut durch das Glas, greift aber nicht hindurch**, auch nicht durch die offene Klappe: Hand und Faust hören an der Scheibe auf. Sicher ist man darin trotzdem nur vor der Hand. Horcht es, findet es einen wie überall.
+- **Die kleine Welt darin:** ein dunkler Bonsai, dessen Stamm sich fast waagrecht um einen Felsen legt und auf dem man bis zum Ausguck hinaufläuft (13 flache Stufen, kein Sprung nötig), eine Höhle im Felsen mit leuchtenden Pilzen,
+  Tropfwasser und dem Nest, ein Tümpel mit Wasserfall, ein Ameisenhügel mit Gängen hinter der Scheibe und einer Straße, auf der sie Blattstücke tragen und jedem Fuß ausweichen. In der Höhle rückt die Kamera heran wie im Kleiderschrank, und das
+  Dach verschwindet. Das Alien sieht dort niemanden.
+- **Befreien heißt drei Aufgaben lautlos schaffen.** Der Glaskasten mit der Kreatur steht in der Höhle. Alle drei gehen auf Genauigkeit, keine auf Tempo, und jede dauert einen geübten Menschen vier bis vierzehn Sekunden:
+
+  | Aufgabe | Was zu tun ist | Was Lärm macht |
+  | --- | --- | --- |
+  | `schnitt` | mit dem Glasschneider langsam einer geschwungenen Linie nachfahren | zu schnell oder neben der Linie: Es quietscht |
+  | `haken` | an einem pendelnden Haken den Riegelstift durch eine verwinkelte Rinne ziehen | der Stift berührt die Wand |
+  | `gloeckchen` | den Deckel so neigen, dass die rollende Glöckchenkugel dem Rand fernbleibt | sie rollt an den Rand |
+
+  Ein Balken zeigt vorher, wie laut es gleich wird. **Ein Fehler ist ein Krachmacher** (`terrariumLaerm`): Das Alien bekommt die Richtung, und die laufende Aufgabe beginnt von vorn; geschaffte bleiben. Aufhören geht jederzeit.
+- **Lautlos geschafft erfährt das Alien nichts.** Wer sie befreit hat, sieht einen kurzen Film (`KREATURFILM`), dann läuft sie durch alle Zimmer (`KREATURNETZ`, der Weg folgt allein dem Rundenzufall) und flitzt weg, wenn eine Hand nahe kommt.
+- **Solange sie frei ist, hört das Alien nur sie** (`nurKreatur` in der Sicht): Krachmacher, Schritte, Fernseher, Motor, Dominosteine, Post, Platschen, ein Deckel, der von einem Loch auffliegt, und das Echo beim Horchen kommen nicht an, und sein Gerät spielt sie auch nicht ab (`dringtDurch` in `klang/anschluss.ts`).
+  Dafür trippelt und fiept sie, und ein Pfeil mit ihrem Gesicht zeigt, wo. Sehen kann es wie immer, und bricht jemand in den Garten aus, wird es gewarnt. Dass sie fort ist, liest es, sobald es sie zum ersten Mal hört.
+- **Einfangen** geht mit demselben Griff wie bei einem Menschen. Damit endet die Taubheit sofort; in einer Blase schwebt sie heim, und so lange ist die Hand beschäftigt. Bei zwei Aliens darf jedes sie fangen. Fängt sie niemand, trottet sie nach 75 s
+  müde selbst zurück. Danach hat das Terrarium 45 s Pause, die am Knopf steht wie bei den Sabotagen, und je Runde geht es höchstens zweimal.
+- **Computergegner:** Menschen versuchen es manchmal, mit Fehlern, und umso öfter, je neugieriger und geschickter sie sind (`WESEN.unfug`, `WESEN.zutrauen`). Ein näheres Kästchen geht vor, dem Geschickten auch ein weiteres; Aliens laufen ihr nach. In das Glashaus gehen Bots nur dafür (`bots/knacker.ts`, `bots/alien.ts`).
+- **Wo es liegt:** Bild `jagd/modelle/biosphaere.ts` (was steht), `biosphaerenleben.ts` (was sich bewegt: ein Netz mit Shader und die Ameisen als Instanzen, zusammen zwei Zeichenaufrufe, ab 19 m Abstand keiner), `terrarium.ts` (Kasten, Deckel, Klappe),
+  `kreatur.ts` (die Figur), `jagd/kreaturfuehrung.ts` (wo sie im Bild ist und was sie dort tut). Die Aufgaben liegen in `jagd/terrarium/` und spielen am echten Kasten (`werkfeld/`), geprüft werden sie im Kern unter `knack/`.
+  Die Geräuschkulisse (`klang/biosphaerenklang.ts`) mischt vorhandene Aufnahmen: Wasserfall, Tropfen, Farn.
+
 ### Spuren
 
 - **Jeder Tritt bleibt stehen**, überall im Haus, in der Farbe dessen, der lief: 40 s lang, blasser gegen Ende. Zu dritt wird es schnell
@@ -826,6 +858,7 @@ packages/schuhkarton-kern/src/jagd            Regeln: ohne Netz, ohne Uhr, ohne 
   badezimmer.ts  badmoebel.ts                 Grundriss vom Bad und was darin fest steht
   wanne.ts  schwimmen.ts  bad.ts              Wasserstand, Boote, Schaum und Pfütze; wie ein Mensch schwimmt; wie das Wasser steigt und fällt
   waffen.ts                                   womit das Alien Ausgänge wieder zumacht: erscheinen, tragen, verbrauchen
+  terrarium.ts  kreatur.ts  biosphaere.ts     die lautlosen Aufgaben; die Kreatur auf der Flucht und in der Hand; das Glashaus mit allem, worauf man darin steht
   flitzer.ts                                  das Auto: einsteigen, heben, werfen, ausrollen; wie es fährt, steht in bewegung.ts
   fensterplatz.ts  pflanze.ts                 Fensterbank, Töpfe und Ranke in Zahlen; gießen, wachsen, das Versteck zwischen den Blättern
   briefschlitz.ts  post.ts                    Briefschlitz und Fußmatte in Zahlen; wann Post kommt und ob ein Werkzeug darin steckt
@@ -890,6 +923,8 @@ packages/client/src/schuhkarton
   jagd/oberflaeche/Laermbogen.tsx   der leuchtende Rand, wenn es gekracht hat
   jagd/oberflaeche/Auswege.tsx, Horchwarnung.tsx   die Pfeile zu den Ausgängen und zu dem, was kaputt ist; „Stehen bleiben!“, gerechnet in horchwarnung.ts
   jagd/knackspiel/                die fünfzehn Knackspiele und das Gießen als Karte über dem Bild
+  jagd/terrarium/                 die drei Aufgaben am Terrarium: griff.ts führt mit Finger, Tasten und Stick, nahblick.ts ist die Kamera davor
+  jagd/kreaturfuehrung.ts         wo die Kreatur im Bild ist, ihre Haltung, Deckel und Klappe
   jagd/klang/rezepte.ts           jeder Klang der Fangjagd: Name, Stufe, Reichweite und die gerechnete Fassung; schritte.ts, bildklaenge.ts, krachklaenge.ts und filmklaenge.ts gehören dazu
   jagd/klang/echt.ts, spur.ts, aufnahmen.ts   welche Klänge aus echten Aufnahmen kommen, das Laden der Tonspur, was wo darin liegt (erzeugt)
   jagd/klang/untergrund.ts, bildklang.ts, bildtakt.ts   worauf jemand steht; was das Bild klingen lässt; was auf das Bild wartet
@@ -932,7 +967,7 @@ Im Kopf jeder Datei steht, welche Aktionen sie nimmt, was sie schreibt und was s
 - **Jeder Bot hat sein eigenes Wesen** (`jagd/bots/wesen.ts`, Spannen in `WESEN` in `bots/werte.ts`), gezogen zu Beginn der Runde aus deren Zufall. Bis 31.12.2026 spielten alle gleich, und nach einer Runde kannte man sie.
   Null ist die Stärkestufe, wie sie dasteht; das Wesen kommt obendrauf. Gezogen wird eher deutlich als halb und halb.
   - **Menschen:** *Geschick* (knackt bis 2,6-mal so schnell oder so langsam, mit entsprechend weniger oder mehr Fehlern; der Geschickte geht zuerst an die Kästchen, der andere sucht lieber Werkzeug),
-    *Mut* (wie nah am Licht er weiterarbeitet, wie bald er aus dem Versteck kommt), *Neugier* (geradewegs zum nächsten Kästchen, oder Umwege, Streiche, Klavier und Quietscheenten)
+    *Mut* (wie nah am Licht er weiterarbeitet, wie bald er aus dem Versteck kommt), *Neugier* (geradewegs zum nächsten Kästchen, oder Umwege, Streiche, Terrarium, Klavier und Quietscheenten)
     und *Teamgeist* (setzt sich dazu, wo schon jemand knackt, oder geht woandershin).
   - **Aus dem Schuhkarton** nimmt er mal die Leiter (EASY), mal den Sprungweg (HARD), jedes Mal neu gewürfelt: im Schnitt halb und halb, der Geschickte und Mutige springt öfter. Ist er nach 12 s noch drin, ist ihm jeder Weg recht.
     Vorher sprangen sie fast immer, weil es der schnellere Weg ist.
@@ -985,7 +1020,7 @@ nicht Gestaltung: Auch wer die Leitung mitliest, erfährt nichts.
 
 ## Protokoll `/ws/schuhkarton`
 
-JSON über WebSocket; Typen in `jagd/protokoll.ts`. `PROTOKOLL` hochzählen, sobald ein altes Gerät die Änderung nicht versteht; zurzeit steht es auf 37, was jede Nummer brachte, steht dort im Kommentar.
+JSON über WebSocket; Typen in `jagd/protokoll.ts`. `PROTOKOLL` hochzählen, sobald ein altes Gerät die Änderung nicht versteht; zurzeit steht es auf 38, was jede Nummer brachte, steht dort im Kommentar.
 
 | Gerät → Server | Bedeutung |
 | --- | --- |
@@ -1159,6 +1194,7 @@ die Szene von selbst auf `niedrig` (ohne Schattenkarte); ein Handy beginnt dort.
 | `horchen` (Handfläche und Beben echt, der fallende Ton der Welle gerechnet), `riegel`, `ausgang_offen`, `gegriffen`, `entwischt` (dazu je ein paar Töne), `panne_socken` (Pieper des Trockners) | Mischung |
 | `griff_anlauf`, `schlag_anlauf`, `echo`, `echo_unten`, `laerm`, `schluessel`, `schluessel_alle`, `ausgang_entdeckt`, `werkzeug_blinkt`, `werkzeug_geholt`, `behoben`, `ausbruch`, `entkommen`, `endspurt`, `sieg_*`, `niederlage_*`, `unentschieden`, `spiel_*`, `alien_geht`, `alien_kommt`, `alien_geist`, Musik | gerechnet: Das sind Zeichen des Spiels |
 | `klavier_taste` | gerechnet: In den verwendeten Sammlungen ist kein Klavier |
+| Kreatur und Terrarium (`kreaturklaenge.ts`): `kreatur_*`, `glas_quietscht`, `gloeckchen_rasselt` | gerechnet: So ein Tier gibt es nicht |
 
 **Auf das Bild gesetzt.** Drei Wege, und jeder Klang hat genau einen:
 
@@ -1188,7 +1224,7 @@ in `echt.ts` eintragen, dann `aussteuern()` und beide Tafeln übernehmen.
 | Serverlast und Leitung, durch das echte Gateway mit Bots | `node packages/server/dist/test/schuhkarton-rechenzeit.js [Runden] [Plätze]` | zu sechst 3,1 ms Prozessorzeit je Takt (6,3 % eines Kerns), zu viert 2,2 ms (4,4 %); 3 bis 4 kB/s je Leitung |
 | Wie oft und wie lange das Alien weg ist | `node packages/schuhkarton-kern/dist/test/jagd-weg-simulation.js [Runden] [gespielt\|niemand\|kosten]` | siehe „Pannen“ |
 | Siegquote, Bots gegen Bots, je Besetzung, mittlere Stärke | `node packages/schuhkarton-kern/dist/test/jagd-ausgleich-simulation.js 24 --ab 9001` | Menschen / unentschieden / Alien: allein 29 / 0 / 71 % (± 19), zu zweit 54 / 25 / 21 % (± 20), zu dritt 46 / 0 / 54 % (± 20), zu viert 58 / 33 / 9 % (± 20), je 24 Runden (30.12.2026, mit schnellerem Zappeln, Köder und Verlängerung); zu fünft 63 / 0 / 37 % stammt noch von vor Kleiderschrank und Rohren. Alle Zahlen sind von vor der Garage; neu gemessen wird mit ihr zusammen mit dem nächsten Umbau der Bots. Zu einer ungeraden Zahl gibt es kein Unentschieden. Eingestellt wird das mit `JAGD.atem` in `jagd/bots/werte.ts`. Eine Runde dauert im Schnitt 170 bis 223 s, bis in die Verlängerung kommen Bots also selten; aus dem Schuhkarton sind sie im Schnitt nach 7 bis 10 s |
-| Zeichenaufrufe, Dreiecke, Bilder je Sekunde | `probe.szene.messung` in der Konsole von `runde.html` | 19 bis 39 Aufrufe; 42.000 bis 106.000 Dreiecke bei `niedrig`, bis 163.000 bei `hoch` (am teuersten: als Mensch quer durchs Wohnzimmer). Vor der Garage gemessen. Das ganze Haus hat mit ihr 161.000 bis 250.000 Dreiecke (Grenzen in `modelle/haus.test.ts`), gezeichnet wird davon nur, was im Bild ist |
+| Zeichenaufrufe, Dreiecke, Bilder je Sekunde | `probe.szene.messung` in der Konsole von `runde.html` | 19 bis 39 Aufrufe; 42.000 bis 106.000 Dreiecke bei `niedrig`, bis 163.000 bei `hoch` (am teuersten: als Mensch quer durchs Wohnzimmer). Vor der Garage gemessen. Das ganze Haus hat mit ihr, dem Terrarium und dem Labyrinth unter dem Bett 246.000 bis 383.000 Dreiecke (Grenzen in `modelle/haus.test.ts`), gezeichnet wird davon nur, was im Bild ist |
 | Lautheit der Klänge | `aussteuern()` aus `jagd/klang/probe.ts`, Aufruf steht im Kopf der Datei | Tafeln in `jagd/klang/aussteuerung.ts`: `KLANG_DB` gerechnet, `ECHT_DB` mit Aufnahmen; alle binnen 0,6 dB am Ziel |
 | Wie weit die Hand alles andere übertönt | `messeAnlauf(20, await tonspur())` ebenda; ohne Tonspur die gerechneten Klänge | 9 bis 11 dB (gerechnet 11 bis 14), im besten Terzband der ersten 100 ms nie unter 11 |
 

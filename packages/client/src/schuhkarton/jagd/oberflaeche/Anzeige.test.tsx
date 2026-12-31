@@ -530,7 +530,7 @@ describe('Alien', () => {
     zeige('alien');
     const { alien, zeit } = jetzt!, pfeile = (): number => screen.queryAllByRole('img', { name: 'Hier ist jemand' }).length;
     imBild = false;
-    gehoert = { echos: [{ mensch: 0, x: alien.hand.x + 9, z: alien.hand.z, um: zeit }, { mensch: 0, x: alien.hand.x + 9, z: alien.hand.z + 1, um: zeit }, { mensch: 2, x: alien.hand.x, z: alien.hand.z - 9, um: zeit }], gescheppert: null, laerm: [], krach: [] };
+    gehoert = { echos: [{ mensch: 0, x: alien.hand.x + 9, z: alien.hand.z, um: zeit }, { mensch: 0, x: alien.hand.x + 9, z: alien.hand.z + 1, um: zeit }, { mensch: 2, x: alien.hand.x, z: alien.hand.z - 9, um: zeit }], gescheppert: null, laerm: [], krach: [], tier: null };
     spaeter(undefined, 100); expect(pfeile()).toBe(2);
     imBild = true; spaeter(undefined, 100); expect(pfeile()).toBe(0);
     imBild = false; spaeter((s) => { s.zeit += ECHO_S; }, 100); expect(pfeile()).toBe(0);
@@ -545,6 +545,19 @@ describe('Alien', () => {
     imBild = true; spaeter(undefined, 100); expect(bricht()).toHaveLength(1); expect(bricht()[0]!.textContent).not.toContain(' m');
     spaeter((s) => { s.ausbrecher = []; }, 100); expect(bricht()).toHaveLength(0);
     imBild = false; spaeter(undefined, 100); expect(bricht()).toHaveLength(0);
+  });
+  it('ist die Kreatur los, führt nur noch ein Pfeil zu ihr, mit den Metern, und kein Mensch steht mehr am Rand', () => {
+    zeige('alien');
+    const { alien, zeit } = jetzt!;
+    imBild = false;
+    gehoert = { ...STILLE, echos: [{ mensch: 0, x: alien.hand.x + 9, z: alien.hand.z, um: zeit }], tier: { x: alien.hand.x - 12, z: alien.hand.z, um: zeit } };
+    spaeter((s) => { s.nurKreatur = true; }, 100);
+    expect(screen.queryAllByRole('img', { name: 'Hier ist jemand' })).toHaveLength(0);
+    const pfeil = screen.getByRole('img', { name: 'Hier läuft dein Tierchen' });
+    expect(pfeil.dataset.tier).toBeDefined(); expect(pfeil.textContent).toContain('12');
+    // Kaum hat es sie wieder, gilt das alte Bild.
+    spaeter((s) => { s.nurKreatur = false; }, 100);
+    expect(screen.queryAllByRole('img', { name: 'Hier läuft dein Tierchen' })).toHaveLength(0); expect(screen.queryAllByRole('img', { name: 'Hier ist jemand' })).toHaveLength(1);
   });
 });
 

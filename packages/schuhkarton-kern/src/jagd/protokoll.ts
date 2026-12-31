@@ -9,7 +9,7 @@ import { STAPELUNGEN } from './knack/latten.js';
 import { ROHRE } from './spiele/rohr.js';
 import type { Aktion, AlienAktion, KnackZug, Rolle, Seite, Sicht, SkinId, SpielZug } from './typen.js';
 import type { Aenderung } from './sichtpost.js';
-import { KNACK, KNACKFELD, SPIEL, SPIELE, WAFFENSPIELE, aliensFuer } from './werte.js';
+import { KNACK, KNACKFELD, TERRARIUMFELD, SPIEL, SPIELE, WAFFENSPIELE, aliensFuer } from './werte.js';
 
 export { Sichtsender, sichtErgaenzen } from './sichtpost.js';
 
@@ -36,8 +36,8 @@ export { Sichtsender, sichtErgaenzen } from './sichtpost.js';
  * 33 der Garten mit hohem Gras, Büschen und Gängen durch dicke Hecken, in denen das Alien niemanden sieht, und wo jemand ausbricht, weiß es nur noch zwei Sekunden lang,
  * 34 die Pflanze auf der Fensterbank, die man gießt, und die Post in der Haustür,
  * 35 das Labyrinth unter dem Bett, und jeder Takt in der Hand ist anders lang; ein altes Gerät zeigte den Ring im falschen Augenblick,
- * 37 der Weg durch die Luft: Hakenkanone, Seil, Papierflugzeug und Loch im Rolltor, dazu das Steigrohr und der harte Aufprall (36 ist für das Terrarium vergeben),
- * 38 die Waffen, mit denen das Alien offene Ausgänge wieder zumacht.
+ * 37 der Weg durch die Luft: Hakenkanone, Seil, Papierflugzeug und Loch im Rolltor, dazu das Steigrohr und der harte Aufprall (36 gab es nie),
+ * 38 die Waffen, mit denen das Alien offene Ausgänge wieder zumacht, und das Terrarium mit der Kreatur: Solange sie draußen ist, hört das Alien nur sie.
  */
 export const PROTOKOLL = 38;
 export const PFAD = '/ws/schuhkarton';
@@ -158,9 +158,9 @@ function leseZug(roh: unknown): SpielZug | null {
 }
 
 /** Der Weg des Fingers seit dem letzten Zug, x und y abwechselnd. Was über die Karte hinausragt, liegt an ihrem Rand. */
-function punkte(v: unknown): number[] | null {
+function punkte(v: unknown, feld: { b: number; h: number } = KNACKFELD): number[] | null {
   if (!Array.isArray(v) || v.length === 0 || v.length % 2 !== 0 || v.length > 2 * PUNKTE_HOECHSTENS || !v.every(zahl)) return null;
-  return v.map((p, i) => klemme(p, 0, i % 2 === 0 ? KNACKFELD.b : KNACKFELD.h));
+  return v.map((p, i) => klemme(p, 0, i % 2 === 0 ? feld.b : feld.h));
 }
 function leseKnack(roh: unknown): KnackZug | null {
   if (!roh || typeof roh !== 'object' || Array.isArray(roh)) return null;
@@ -176,6 +176,9 @@ function leseKnack(roh: unknown): KnackZug | null {
     case 'wippe': return z.druck === null || seite(z.druck) ? { spiel: 'wippe', druck: z.druck, um } : null;
     case 'trennen': { const g = z.gewichte; return Array.isArray(g) && g.length === 3 && g.every((v) => zwischen(v, -1, 1)) ? { spiel: 'trennen', gewichte: [g[0], g[1], g[2]], um } : null; }
     case 'knoten': { const p = punkte(z.ort); return p?.length === 2 && stelle(z.nr, KNACK.knoten.knoepfe) ? { spiel: 'knoten', nr: z.nr, ort: [p[0]!, p[1]!], um } : null; }
+    case 'schnitt': { const p = punkte(z.punkte, TERRARIUMFELD); return p && { spiel: 'schnitt', punkte: p, um }; }
+    case 'haken': { const p = punkte(z.ziel, TERRARIUMFELD); return p?.length === 2 ? { spiel: 'haken', ziel: [p[0]!, p[1]!], um } : null; }
+    case 'gloeckchen': { const { neigung: n } = z; return Array.isArray(n) && n.length === 2 && n.every((v) => zwischen(v, -1, 1)) ? { spiel: 'gloeckchen', neigung: [n[0] as number, n[1] as number], um } : null; }
     case 'welle': {
       const { wellen, hoehe } = KNACK.welle;
       return zwischen(z.wellen, wellen.von, wellen.bis) && zwischen(z.hoehe, hoehe.von, hoehe.bis) ? { spiel: 'welle', wellen: z.wellen, hoehe: z.hoehe, um } : null;

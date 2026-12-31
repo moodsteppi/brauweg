@@ -198,8 +198,8 @@ export class Spielablauf {
   fuehre(p: Punkt): void { if (this.handFrei) this.hand.fuehre(p); }
   /** Kein Finger führt mehr. */
   loslassen(): void { this.hand.loslassen(); }
-  /** Einmal getippt: dorthin und zupacken, mit voller Hand dorthin und abstellen. */
-  greife(p: Punkt): void { if (this.handFrei) this.senden({ art: 'greifen', ...this.hand.greife(p, this.haeltEtwas) }); }
+  /** Einmal getippt: dorthin und zupacken, mit voller Hand dorthin und abstellen. Zappelt die Kreatur darin, bringt sie die erst nach Hause. */
+  greife(p: Punkt): void { if (this.handFrei && !this.sicht!.alien.kreatur) this.senden({ art: 'greifen', ...this.hand.greife(p, this.haeltEtwas) }); }
   /** Für den großen Knopf: zupacken, wo die Hand ist. Wen sie im Kreis hat oder welches Ding unter ihr steht, entscheidet der Kern; mit voller Hand stellt sie dort ab. */
   greifeHier(): void { if (this.handOrt) this.greife(this.handOrt); }
   /** Mit der Faust auf den Boden, dort, wo die Hand gerade ist. Hat sie jemanden oder den Flitzer, wirft sie den stattdessen weg. */

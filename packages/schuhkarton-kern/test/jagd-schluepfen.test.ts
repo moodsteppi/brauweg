@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DINGE, dingBeine, dingFlaeche, festmacher, istFrei, liegtUeber } from '../src/jagd/arena.js';
+import { imGlashaus } from '../src/jagd/biosphaere.js';
 import { menschSchritt, neueLauffigur, type Vorfall } from '../src/jagd/bewegung.js';
 import { ansatz } from '../src/jagd/schluepfen.js';
 import type { DingArt, DingStand, Lauffigur, Punkt } from '../src/jagd/typen.js';
@@ -36,7 +37,8 @@ test('jedes Versteck, von jeder Seite: hinein in einem Satz, drinnen stehen blei
   let saetze = 0, versuche = 0;
   for (const d of DINGE) for (const [x, z] of SEITEN) {
     const f = dingFlaeche(d.nr, d), halb = (x ? f.b : f.t) / 2, vorn = { x: d.x - x * (halb + 0.75), z: d.z - z * (halb + 0.75) };
-    if (!istFrei(vorn.x, 0, vorn.z, hart) || stand.some((e) => liegtUeber(dingFlaeche(e.nr, e), vorn.x, vorn.z))) continue;
+    // Dicht am Terrarium stünde man hinter der Scheibe, nicht vor dem Ding.
+    if (imGlashaus(vorn) || !istFrei(vorn.x, 0, vorn.z, hart) || stand.some((e) => liegtUeber(dingFlaeche(e.nr, e), vorn.x, vorn.z))) continue;
     versuche++;
     let drin = 0;
     const rein = laufe(vorn, { x, z }, 40, stand, (g) => { if (g.drin === d.nr) drin++; });

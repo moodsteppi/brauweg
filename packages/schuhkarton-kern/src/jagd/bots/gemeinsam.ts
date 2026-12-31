@@ -12,6 +12,7 @@ import { gedeckt } from '../deckung.js';
 import { rankeFlaeche } from '../fensterplatz.js';
 import { GELAENDE, HINDERNISSE, TREPPE, imWasser } from '../grund.js';
 import { gruenBei, gruenTempo } from '../gruen.js';
+import { BIOSPHAERE, hinterGlas, inHoehle, klappenFlaeche } from '../biosphaere.js';
 import { krachBei } from '../krach.js';
 import { ROHREBENE, imRohr, passtInsRohr } from '../rohre.js';
 import { STADTWEG } from '../stadtnetz.js';
@@ -135,7 +136,7 @@ const ueberLoch = (x: number, y: number, z: number): boolean => Math.abs(y) < 0.
 function* baueNetz(): Generator<void, Netz> {
   const knoten: Knoten[] = [], zellen: number[][] = [], netz = { knoten, zellen };
   // Gefragt wird bis zwei Zellen weiter, und ein Sprung kommt höchstens so weit, wie man in der Zeit rennt, dazu Körper und Arme.
-  const nah = umgebung(FEST, 2 * R + 1), imSprung = umgebung(FEST, PROBE * DT * MENSCH.tempo + 1.5), stufen = umgebung([BODEN, GARAGENBODEN, ...MOEBEL, ...HOCHPLATTEN, ...RUMPF.filter((f) => !f.spitz), ...TREPPE, ...HINDERNISSE.filter((h) => !h.spitz), BADBODEN, ...BADTEILE.filter((f) => !f.spitz && f.art !== 'wannengrund')], 0.1);
+  const nah = umgebung(FEST, 2 * R + 1), imSprung = umgebung(FEST, PROBE * DT * MENSCH.tempo + 1.5), stufen = umgebung([BODEN, GARAGENBODEN, ...MOEBEL, ...HOCHPLATTEN, ...RUMPF.filter((f) => !f.spitz), ...TREPPE, ...BIOSPHAERE.filter((f) => !f.spitz), ...HINDERNISSE.filter((h) => !h.spitz), BADBODEN, ...BADTEILE.filter((f) => !f.spitz && f.art !== 'wannengrund')], 0.1);
   for (let i = 0; i < BREIT; i++, yield) for (let j = 0; j < TIEF; j++) {
     /** Ohne alles, was das Alien bewegen kann. */
     const istFrei = (x: number, y: number, z: number): boolean => passt(x, y, z, nah(i, j)) && !ueberLoch(x, y, z);
@@ -216,7 +217,7 @@ function* baueTafel(knoten: readonly Knoten[]): Generator<void, Kantentafel> {
 }
 /** `netzWeiter` rechnet ein kurzes Stück weiter; `true`, sobald das Netz steht. */
 export const { weiter: netzWeiter, ganz: netz } = inStuecken(baueNetz);
-const immerGedeckt = einmal(() => Uint8Array.from(netz().knoten, (k) => (untenDrin(k.y) || inMauer(k.x, k.z) || gruenBei(k) ? 1 : 0)));
+const immerGedeckt = einmal(() => Uint8Array.from(netz().knoten, (k) => (untenDrin(k.y) || inMauer(k.x, k.z) || gruenBei(k) || inHoehle(k) ? 1 : 0)));
 
 // ---------------------------------------------------------------- Was gerade wo steht
 
@@ -233,7 +234,7 @@ export function lagemacher(): (stand: Hausstand) => Lage {
   const festFuer = festmacher();
   let da = '', lage: Lage | null = null;
   return (stand) => {
-    const { dinge, streiche, flitzer, pflanze } = stand, auto = [...autoFlaeche(streiche), ...(flitzer?.lage === 'steht' ? [flitzerFlaeche(flitzer)] : []), ...(pflanze?.stufe === 'gewachsen' ? [rankeFlaeche()] : [])], jetzt = `${auto.map((a) => `${a.x}:${a.z}`).join()} ${dinge.map((d) => `${d.lage}${d.x},${d.z}`).join()}`;
+    const { dinge, streiche, flitzer, pflanze, terrarium } = stand, auto = [...autoFlaeche(streiche), ...(flitzer?.lage === 'steht' ? [flitzerFlaeche(flitzer)] : []), ...(pflanze?.stufe === 'gewachsen' ? [rankeFlaeche()] : []), ...klappenFlaeche(terrarium)], jetzt = `${auto.map((a) => `${a.x}:${a.z}`).join()} ${dinge.map((d) => `${d.lage}${d.x},${d.z}`).join()}`;
     if (lage && jetzt === da) return lage;
     da = jetzt;
     const { knoten, zellen } = netz(), zu = new Uint8Array(knoten.length), deckt = immerGedeckt().slice();
@@ -294,7 +295,7 @@ export function sucheWege(n: Netz, s: Suche): Karte {
     const z = knoten[nr]!;
     let mal = 1;
     for (const hand of s.haende) {
-      const d = deckt[nr] ? Infinity : weit(z, hand);
+      const d = deckt[nr] || hinterGlas(z) ? Infinity : weit(z, hand);
       if (d < hand.licht + FLUCHT.vorsicht && freieSicht(hand, z) && !gedeckt(hand, z)) mal = Math.max(mal, d < WEGE.handnah ? WEGE.unterHand : WEGE.gesehen);
     }
     return mal;

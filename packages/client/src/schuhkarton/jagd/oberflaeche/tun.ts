@@ -8,10 +8,10 @@
 import { DURCHGAENGE, LEITER, STEIGWEG, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { imStadt } from '@brauweg/schuhkarton-kern/jagd/stadt';
 import { lageVon } from '@brauweg/schuhkarton-kern/jagd/fliegerlage';
-import { aliensIn, alleSchluessel, dachFrei, istVersorgt, kannAnsetzen, kannKnacken, streicheAus, streichpause, vorDurchgang, vorStreich, werkzeugFuer, wirkungVonTun, type TunLage } from '@brauweg/schuhkarton-kern/jagd/tun';
+import { aliensIn, alleSchluessel, dachFrei, istVersorgt, kannAnsetzen, kannKnacken, streicheAus, streichpause, vorDurchgang, vorStreich, vorTerrarium, werkzeugFuer, wirkungVonTun, type TunLage } from '@brauweg/schuhkarton-kern/jagd/tun';
 import { untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { Ausgangfarbe, DurchgangArt, KartonwegArt, MenschSicht, Sicht, SpielArt, StadtwegArt, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { ALIEN } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { ALIEN, TERRARIUMWERTE } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { traegerVon } from './aliens';
 
@@ -41,14 +41,16 @@ export type TatArt =
   | 'giessen'
   /** Der Weg durch die Luft: an die Hakenkanone, abdrücken, ans Seil, daran hinauf im Takt, ins Papierflugzeug. Und im Steigrohr: wieder hinunter. */
   | 'zielen' | 'schiessen' | 'hangeln' | 'seiltakt' | 'abheben' | 'umkehren'
+  /** Vor dem Terrarium: die Kreatur befreien. */
+  | 'terrarium'
   /** Der Flitzer: hinein und wieder heraus. */
   | 'einsteigen' | 'aussteigen'
   /** Hier geht gerade nichts: Der Knopf springt, oder es gibt ihn nicht. */
   | 'unterwegs' | 'nichts';
-/** Er steht vor einer Sabotage, und sie geht gerade nicht. Gedrückt wird dort trotzdem gesprungen. */
+/** Er steht vor einer Sabotage oder vor dem Terrarium, und es geht gerade nicht. Gedrückt wird dort trotzdem gesprungen. */
 export interface Pause {
   art: TatArt;
-  /** `zaehlt`: gleich wieder. `spaeter`: wenn das Alien nicht mehr beschäftigt ist. `vorbei`: in dieser Runde nicht mehr. */
+  /** `zaehlt`: gleich wieder. `spaeter`: wenn das Alien nicht mehr beschäftigt ist oder die Kreatur wieder daheim. `vorbei`: in dieser Runde nicht mehr. */
   lage: 'zaehlt' | 'spaeter' | 'vorbei';
   /** Nur bei `zaehlt`: ganze Sekunden, bis sie wieder geht, und wie viel der Pause um ist, 0 bis 1. */
   rest: number;
@@ -91,6 +93,8 @@ const ringsum = (sicht: Sicht, ich: MenschSicht): TunLage => ({
   schluessel: sicht.schluessel,
   werkzeuge: sicht.werkzeuge,
   streiche: streicheAus(sicht),
+  // Sitzt er selbst daran, ist es für ihn nicht besetzt.
+  terrarium: { bereit: sicht.terrarium.bereit, besetzt: sicht.terrarium.besetzt && sicht.ich.knack?.ziel.art !== 'terrarium' },
   flitzer: sicht.flitzer,
   dach: dachFrei(sicht.dach, sicht.zeit),
   durstig: sicht.pflanze.stufe === 'trocken',
@@ -98,16 +102,20 @@ const ringsum = (sicht: Sicht, ich: MenschSicht): TunLage => ({
 });
 /** Nummern wie in STREICHE. */
 const STREICHTAT: readonly TatArt[] = ['auto', 'domino', 'laser', 'fernseher', 'motor', 'hahn', 'heizung'];
-/** Vor welcher Sabotage steht er, die gerade Pause hat, und wie lange noch? */
-function pauseHier(sicht: Sicht, { figur, streiche }: TunLage): Pause | null {
+/** Eine Null stünde da, als ginge es schon. */
+const zaehlt = (art: TatArt, bis: number, dauer: number): Pause => { const rest = Math.max(1, Math.ceil(bis)); return { art, lage: 'zaehlt', rest, stand: Math.max(0, 1 - rest / dauer) }; };
+/** Vor welcher Sabotage steht er, die gerade Pause hat, und wie lange noch? Oder steht er vor dem Terrarium? */
+function pauseHier(sicht: Sicht, { figur, streiche, terrarium }: TunLage): Pause | null {
+  if (vorTerrarium(figur) && !terrarium.bereit) {
+    const { vorbei, wieder } = sicht.terrarium;
+    return vorbei || wieder === null || sicht.kreatur?.lage !== 'drin' ? { art: 'terrarium', lage: vorbei ? 'vorbei' : 'spaeter', rest: 0, stand: null } : zaehlt('terrarium', wieder - sicht.zeit, TERRARIUMWERTE.pause);
+  }
   // In der Übung gibt es keine.
   const nr = sicht.zusatz.streich ? vorStreich(figur) : null;
   if (nr === null || streiche[nr]!.bereit) return null;
   const { vorbei, wieder } = streicheAus(sicht)[nr]!, art = STREICHTAT[nr]!;
   if (vorbei || wieder === null) return { art, lage: vorbei ? 'vorbei' : 'spaeter', rest: 0, stand: null };
-  // Eine Null stünde da, als ginge es schon.
-  const rest = Math.max(1, Math.ceil(wieder - sicht.zeit));
-  return { art, lage: 'zaehlt', rest, stand: Math.max(0, 1 - rest / streichpause(nr)) };
+  return zaehlt(art, wieder - sicht.zeit, streichpause(nr));
 }
 /** Wie weit es an diesen Schlössern insgesamt ist. */
 const riegelStand = ({ riegel, auf, fortschritt }: { riegel: number; auf: number; fortschritt: number }): number => Math.min(1, (auf + fortschritt) / Math.max(1, riegel));
@@ -145,6 +153,7 @@ export function wasTutTun(sicht: Sicht, ich: MenschSicht): Tat {
     case 'kasten': return tat('knacken', riegelStand(sicht.kaesten[wirkung.nr]!), ich.zustand === 'knackt');
     case 'knacken': return tat(DURCHGAENGE[wirkung.nr]!.art === 'brett' ? 'stemmen' : 'knacken', riegelStand(sicht.durchgaenge[wirkung.nr]!), ich.zustand === 'knackt');
     case 'ansetzen': return { ...tat('ansetzen'), werkzeug: werkzeugFuer(wirkung.nr)!, farbe: sicht.durchgaenge[wirkung.nr]!.farbe };
+    case 'terrarium': return tat('terrarium', riegelStand(sicht.terrarium), ich.zustand === 'knackt');
     case 'streich': return tat(STREICHTAT[wirkung.nr]!);
     case 'einsteigen': case 'aussteigen': case 'dach': case 'zielen': case 'hangeln': case 'abheben': return tat(wirkung.art);
     case 'giessen': return tat('giessen', null, ich.zustand === 'knackt');

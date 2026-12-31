@@ -292,6 +292,8 @@
 .skj-echo > b { position: absolute; bottom: -13px; padding: 1px 5px; border-radius: 99px; background: var(--tinte); color: var(--creme); font-size: 12px; font-weight: 900; line-height: 1.1; white-space: nowrap; }
 /* Er läuft gerade durch den Garten. */
 .skj-echo[data-draussen] { background: #f0b9a6; border-width: 3px; box-shadow: 0 0 0 4px #e2572fb0; animation: skj-lockt 0.3s ease-in-out infinite alternate; }
+/* Seine Kreatur ist ausgebüxt. */
+.skj-echo[data-tier] { background: #b8f7e4; box-shadow: 0 0 0 4px #7ff0cfb0; animation: skj-lockt 0.3s ease-in-out infinite alternate; }
 .skj-echo i { position: absolute; left: 1px; top: 1px; width: 34px; height: 34px; display: grid; place-items: center; }
 
 /* ------------------------------------------------ Dort hat etwas gekracht: ein breiter Bogen am Rand, so grob, wie das Alien es weiß */

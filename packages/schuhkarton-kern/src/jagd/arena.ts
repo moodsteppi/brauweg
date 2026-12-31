@@ -39,6 +39,7 @@ import { FENSTERBANK, FENSTERSACHEN, RANKE, rankeFlaeche } from './fensterplatz.
 import { FUNDPLATZ, POSTPLAETZE } from './briefschlitz.js';
 import { AUFZUG, STADTEINGANG, aufStadtgrund, imStadt, stadtDavor, stadtDrin, stadtOrt } from './stadt.js';
 import type { AusgangArt, DingArt, DingStand, Durchgang, DurchgangArt, Flaeche, Gang, Hausstand, KartonwegArt, LeiterArt, MenschZustand, Pannenart, Punkt, Punkt3, Raum, Rechteck, SpielArt, StadtwegArt, WaffenArt, WerkzeugArt } from './typen.js';
+import { BIOSPHAERE, GLASHAUS, KLAPPE, SCHLUPFLOCH, VERSATZ, imGlashaus, klappenFlaeche } from './biosphaere.js';
 import { DURCHGANG, FLITZER, KANTE, KARTONWERTE, KLETTERN, MENSCH } from './werte.js';
 import { BETT, BETTKASTEN, BETTSTUECKE, unterBett, type Bettart } from './bett.js';
 import { gitter } from './irrgang.js';
@@ -214,7 +215,8 @@ export type MoebelArt = 'schrankwand' | 'waesche' | 'schuhkartons' | 'pappwand' 
   | 'kuehlschrank' | 'riesenzeile' | 'topf' | 'kessel' | 'schale' | 'saeule' | 'stuhlbein'
   | 'korken' | 'knopfturm' | 'schachtelstapel' | 'papprolle'
   | 'vorratsschrank' | 'waschmaschine' | 'glasregal' | 'werkzeugkiste' | 'roboter' | 'gewitterglas' | 'reifen' | 'werkbankbein' | 'schraubstock' | 'pilotensitz' | 'motor'
-  | 'blumentopf' | 'giesskanne' | Bettart;
+  | 'blumentopf' | 'giesskanne' | Bettart
+  | 'terrarium';
 export interface Moebel extends Flaeche { art: MoebelArt }
 /**
  * Eine Regel für jedes neue Möbel: entweder dicht an der Wand oder so weit davon weg, dass eine Figur dazwischenpasst, sonst fällt jemand in den Spalt.
@@ -308,6 +310,12 @@ export const RAUMSCHIFF = {
   x: 49.15, z: 57.4, radius: 4.65, unten: 1.6, boden: 2, rand: { dick: 1, hoehe: 3.4 }, haube: { von: 4.8, bis: 7 }, luke: { x: 47.3, z: 58.1 }, daneben: { x: 48.35, z: 57.7 },
   beine: { weit: 3.85, dick: 0.7, winkel: [Math.PI / 2, (7 / 6) * Math.PI, (11 / 6) * Math.PI] },
 } as const;
+/** Der Glaskasten der Kreatur (terrarium.ts). Er steht im großen Terrarium, im Schacht des Felsens hinter der Höhle (biosphaere.ts). */
+export const TERRARIUM = { x: VERSATZ.x + 7.6, y: 0, z: VERSATZ.z + 14.35, b: 4.4, t: 2.3, h: 2.5 } as const;
+/** Hier steht, wer daran arbeitet: in der Höhle, mit dem Gesicht zur Scheibe. */
+export const TERRARIUMPLATZ = { x: TERRARIUM.x, y: TERRARIUM.y, z: VERSATZ.z + 15.95, winkel: Math.PI } as const;
+/** Und hier sitzt die Kreatur darin, auf ihrem Moos. */
+export const KREATURPLATZ: Punkt3 = { x: TERRARIUM.x + 0.7, y: TERRARIUM.y + 0.3, z: TERRARIUM.z + 0.15 };
 export const MOEBEL: readonly Moebel[] = [
   // Wohnzimmer
   // Das Sofa: Sitz, zwei Armlehnen, Rückenlehne. Jedes reicht bis zum Boden, sonst hinge beim Hinaufklettern eines im Weg.
@@ -344,6 +352,8 @@ export const MOEBEL: readonly Moebel[] = [
   moebel('schneekugel', 28.6, 5.0, 1.7, 1.7, 1.2, true),
   moebel('wuerfel', 14.6, 10.4, 1, 1, 1.4),
   moebel('garnrolle', 31.2, 19.6, 0.9, 0.9, 1.2, true),
+  // Der Glaskasten der Kreatur. Was um ihn herum wächst und steht, ist die BIOSPHAERE.
+  moebel('terrarium', TERRARIUM.x, TERRARIUM.z, TERRARIUM.b, TERRARIUM.t, TERRARIUM.h, false, TERRARIUM.y),
   // Flur: Bücherregal, Kommode, Schuhregal; zwei Dosen Schuhcreme sind umgekippt.
   moebel('riesenregal', 40.4, 2.7, 7.6, 3.0, 9),
   moebel('kommode', 65.2, 9.7, 3.2, 16.6, 5.5),
@@ -551,7 +561,7 @@ export const KAESTEN: readonly (Punkt3 & { nr: number })[] = [
 
 /** Alles, was die ganze Runde bleibt, wo es ist. Was beweglich ist, legt festmacher() dazu. */
 export const FEST: readonly Flaeche[] = [
-  BODEN, GARAGENBODEN, ...MAUERN, ...KARTONWAENDE, ...MOEBEL, ...HOCHPLATTEN, ...MASCHINENTEILE, ...RUMPF, ...RUTSCHENTEILE, ...TREPPE, ...AUSSENWAENDE, ...HINDERNISSE, ...FLIEGERTEILE,
+  BODEN, GARAGENBODEN, ...MAUERN, ...KARTONWAENDE, ...MOEBEL, ...BIOSPHAERE, ...HOCHPLATTEN, ...MASCHINENTEILE, ...RUMPF, ...RUTSCHENTEILE, ...TREPPE, ...AUSSENWAENDE, ...HINDERNISSE, ...FLIEGERTEILE,
   { id: 'dachpult', x: DACHPULT.x, z: DACHPULT.z, b: DACHPULT.b, t: DACHPULT.t, y: DACHPULT.h, dicke: DACHPULT.h, spitz: true },
   // Über einem Mauseloch geht die Mauer weiter: Wer darin springt, stößt sich den Kopf.
   ...MAUSELOECHER.map((l, i): Flaeche => ({ id: `sturz-${i}`, ...laengs(l.achse, MAUER[l.achse], MAUER.dicke, [l.von, l.bis]), y: MAUER.hoehe, dicke: MAUER.hoehe - LOCHHOEHE })),
@@ -608,8 +618,8 @@ export const DINGE: readonly Ding[] = [
   ding('kissen', 49.6, 30.4), ding('bank', 55.6, 33.5), ding('papier', 55.2, 39.0), ding('schachtel', 51.0, 26.4), ding('hocker', 61.4, 32.9), ding('topf', 61.7, 43.4), ding('tasse', 61.0, 37.0),
   ding('klorolle', 56.6, 43.6), ding('tasche', 61.8, 27.3), ding('papier', 42.6, 32.6),
   // Schlafzimmer
-  ding('schuh', 20.4, 9.6), ding('pantoffel', 13.9, 5.6), ding('pantoffel', 8.4, 15.4), ding('buch', 5.4, 20.2), ding('socke', 11.6, 20.6), ding('korb', 18.4, 17.9),
-  ding('socke', 24.8, 15.7), ding('tasse', 25.6, 8.6), ding('hocker', 28.6, 9.6), ding('pantoffel', 28.7, 2.0), ding('kissen', 27.6, 20.2), ding('zeitung', 31.0, 16.4), ding('papier', 15.6, 13.6),
+  ding('schuh', 20.4, 9.6), ding('pantoffel', 13.9, 5.6), ding('pantoffel', 4.2, 15.6), ding('buch', 22.8, 12.55), ding('socke', 16.75, 11), ding('korb', 20.8, 17.1),
+  ding('socke', 24.8, 15.7), ding('tasse', 25.6, 8.6), ding('hocker', 28.6, 9.6), ding('pantoffel', 28.7, 2.0), ding('kissen', 27.6, 20.2), ding('zeitung', 31.0, 16.4), ding('papier', 18.25, 20.6),
   // Flur: Hier ziehen sie die Schuhe aus.
   ding('stiefel', 37.2, 6.4), ding('schuh', 42.6, 6.8), ding('bank', 43.0, 12.8), ding('busch', 37.0, 17.6), ding('zeitung', 41.0, 20.8), ding('schuh', 48.6, 15.6),
   ding('pantoffel', 53.6, 9.6), ding('stiefel', 54.4, 5.6), ding('karton', 53.2, 18.4), ding('schuh', 61.6, 4.4), ding('tasche', 60.0, 8.4), ding('muetze', 58.4, 11.4), ding('pantoffel', 59.4, 16.4),
@@ -644,10 +654,12 @@ export function dingBeine(nr: number, ort: Punkt): Flaeche[] {
 
 /** Der geparkte Flitzer: niedrig genug, um hinaufzuspringen. */
 export const flitzerFlaeche = ({ x, y, z }: Punkt3): Flaeche => ({ id: 'flitzer', x, z, b: 2 * FLITZER.radius, t: 2 * FLITZER.radius, y: y + FLITZER.hoehe, dicke: FLITZER.hoehe, rund: true });
-/** Da passt er nicht hinein, und da soll ihn auch niemand hineinwerfen: Mauselöcher, Kleiderschrank, Schuhkarton. So hoch, dass er nirgends darauf liegen bleibt; nur auf dem Bett, unter das er auch nicht passt, darf er landen. */
+/** Das Terrarium von oben. */
+const GLASGRUND: Rechteck = von(GLASHAUS.x0, GLASHAUS.x1, GLASHAUS.z0, GLASHAUS.z1);
+/** Da passt er nicht hinein, und da soll ihn auch niemand hineinwerfen: Mauselöcher, Kleiderschrank, Terrarium, Schuhkarton. So hoch, dass er nirgends darauf liegen bleibt; nur auf dem Bett, unter das er auch nicht passt, darf er landen. */
 const FLITZERSPERREN: readonly Flaeche[] = [
   ...MAUSELOECHER.map((m) => laengs(m.achse, MAUER[m.achse], MAUER.dicke, [m.von, m.bis])),
-  von(SCHRANK.x0, SCHRANK.x1, SCHRANK.z0, SCHRANK.z1), von(KARTON.x0 - P, KARTON.x1 + P, KARTON.z0 - P, KARTON.z1 + P),
+  von(SCHRANK.x0, SCHRANK.x1, SCHRANK.z0, SCHRANK.z1), GLASGRUND, von(KARTON.x0 - P, KARTON.x1 + P, KARTON.z0 - P, KARTON.z1 + P),
 ].map((r, i): Flaeche => ({ id: `flitzersperre-${i}`, y: 99, dicke: 99, ...r })).concat({ id: 'flitzersperre-bett', y: BETT.oben, dicke: BETT.oben, ...von(BETT.x0, BETT.x1, BETT.z0, BETT.z1) });
 /** Woran der Flitzer stößt: an allem, was `fest` ist, dazu an Schuhen und Kartons, in die ein Mensch einfach hineinschlüpft. Nur worin er bei `ort` schon steckt, weil es eben auf ihm landete, da fährt er heraus; `null`: ohne Ausnahme. */
 export const flitzerKoerper = (fest: readonly Flaeche[], dinge: readonly DingStand[], ort: Punkt | null): readonly Flaeche[] => [
@@ -656,7 +668,7 @@ export const flitzerKoerper = (fest: readonly Flaeche[], dinge: readonly DingSta
 ];
 
 /**
- * Woran man gerade stößt: das Feste, das Aufziehauto, der geparkte Flitzer und die Dinge auf Beinen, die stehen. Was in der Hand hängt, fliegt oder
+ * Woran man gerade stößt: das Feste, das Aufziehauto, der geparkte Flitzer, die große Klappe vom Terrarium, solange sie zu ist, und die Dinge auf Beinen, die stehen. Was in der Hand hängt, fliegt oder
  * in Trümmern liegt, stößt niemanden, und in Schuhe und Kartons schlüpft man hinein.
  *
  * Liefert dieselbe Liste, solange sich nichts bewegt hat: Sie wird in jedem Takt und vom Gerät je Bild gebraucht. Jede Runde und jedes
@@ -664,8 +676,8 @@ export const flitzerKoerper = (fest: readonly Flaeche[], dinge: readonly DingSta
  */
 export function festmacher(): (stand: Hausstand) => readonly Flaeche[] {
   let da: string | null = null, liste: readonly Flaeche[] = FEST;
-  return ({ dinge, streiche, flitzer, pflanze }) => {
-    const stehend = dinge.filter((d) => d.lage === 'steht' && (DINGMASS[DINGE[d.nr]!.art].beine || istDeckel(d))), auto = [...autoFlaeche(streiche), ...(flitzer?.lage === 'steht' ? [flitzerFlaeche(flitzer)] : []), ...(pflanze?.stufe === 'gewachsen' ? [rankeFlaeche()] : [])];
+  return ({ dinge, streiche, flitzer, pflanze, terrarium }) => {
+    const stehend = dinge.filter((d) => d.lage === 'steht' && (DINGMASS[DINGE[d.nr]!.art].beine || istDeckel(d))), auto = [...autoFlaeche(streiche), ...(flitzer?.lage === 'steht' ? [flitzerFlaeche(flitzer)] : []), ...(pflanze?.stufe === 'gewachsen' ? [rankeFlaeche()] : []), ...klappenFlaeche(terrarium)];
     const jetzt = `${auto.map((f) => `${f.x}:${f.y}:${f.z}`).join()} ${stehend.map((d) => `${d.nr}:${d.x}:${d.z}`).join(' ')}`;
     if (jetzt === da) return liste;
     da = jetzt;
@@ -726,16 +738,16 @@ const WAFFENRAND = 0.5;
 export function dingPasst(nr: number, ort: Punkt, dinge: readonly DingStand[], leute: readonly Punkt[] = [], aufLoch = false): boolean {
   const m = DINGMASS[DINGE[nr]!.art], f = dingFlaeche(nr, ort), luft = m.beine ? GASSE : 0.05;
   if (!(drinnen(DINGE[nr]!) ? imZimmer : beete)(f, luft)) return false;
-  if (zuNah(f, von(KARTON.x0, KARTON.x1, KARTON.z0, KARTON.z1), luft)) return false;
+  if (zuNah(f, von(KARTON.x0, KARTON.x1, KARTON.z0, KARTON.z1), luft) || zuNah(f, GLASGRUND, luft)) return false;
   if (FEST.some((k) => !BOEDEN.has(k) && unterkante(k) < m.h && zuNah(f, k, luft)) || zuNah(f, AUTOSTRECKE, 0)) return false;
   if (dinge.some((d) => d.nr !== nr && (d.lage === 'steht' || d.lage === 'fliegt' || d.lage === 'fehlt') && zuNah(f, dingFlaeche(d.nr, d), m.beine && DINGMASS[DINGE[d.nr]!.art].beine ? GASSE : 0.1))) return false;
   if (WAFFENLAGEN.some((e) => zuNah(f, e, WAFFENRAND))) return false;
   if (FREIHALTEN.some((e) => !(aufLoch && Math.hypot(e.x - ort.x, e.z - ort.z) < EPS) && zuNah(f, { x: e.x, z: e.z, b: 0, t: 0 }, aufLoch ? 0 : VORPLATZ))) return false;
   return !leute.some((p) => zuNah(f, { x: p.x, z: p.z, b: 2 * MENSCH.radius, t: 2 * MENSCH.radius }, 0));
 }
-/** Die nächste Stelle um `ort`, an der es stehen kann, nie hinter einer Mauer; null, wenn im Umkreis von 16 m keine ist. */
+/** Die nächste Stelle um `ort`, an der es stehen kann, nie hinter einer Mauer; null, wenn im Umkreis von 32 m keine ist. */
 export function platzFuerDing(nr: number, ort: Punkt, dinge: readonly DingStand[], leute: readonly Punkt[] = []): Punkt | null {
-  for (let weit = 0; weit <= 16; weit += 0.5) {
+  for (let weit = 0; weit <= 32; weit += 0.5) {
     const teile = Math.max(1, Math.round(weit * 8));
     for (let i = 0; i < teile; i++) {
       const w = (i / teile) * 2 * Math.PI, p = { x: ort.x + Math.sin(w) * weit, z: ort.z + Math.cos(w) * weit };
@@ -845,7 +857,7 @@ export const WAFFE_FUER: Readonly<Partial<Record<DurchgangArt, WaffenArt>>> = {
  */
 export const WAFFENPLAETZE: Readonly<Record<WaffenArt, Punkt>> = {
   magnet: { x: 17.0, z: 51.5 }, frost: { x: 6.0, z: 38.8 }, nagler: { x: 57.0, z: 62.5 }, schweiss: { x: 62.5, z: 15.5 },
-  schaum: { x: 61.0, z: 56.0 }, netz: { x: 2.0, z: 41.5 }, pfropfen: { x: 6.0, z: 13.0 }, schwerkraft: { x: 8.0, z: 19.5 },
+  schaum: { x: 61.0, z: 56.0 }, netz: { x: 2.0, z: 41.5 }, pfropfen: { x: 15.5, z: 8.5 }, schwerkraft: { x: 3.5, z: 28.5 },
   harpune: { x: 56.5, z: 8.0 },
 };
 /** Hier kann ein Werkzeug liegen: in Ecken, neben Möbeln und hinter dem Haus, in jedem Zimmer an vier Stellen, eine davon oben, und in Garage und Bad an je zweien. Welches wo, würfelt erkunden.ts. */
@@ -864,7 +876,7 @@ export const ABLAGEN: readonly Punkt3[] = [
   [7.05, 51.3, 4], [31.4, 57.6],
 ].map(([x, z, y]) => ({ x: x!, y: y ?? 0, z: z! }));
 const WAFFENLAGEN: readonly Rechteck[] = Object.values(WAFFENPLAETZE).map((p) => ({ ...p, b: 0, t: 0 }));
-/** Hier stellt das Alien nichts hin: vor jedem Durchgang, wo ein Werkzeug liegen kann und vor den Mauselöchern. Wo eine Waffe liegen kann, hält dingPasst selbst frei. */
+/** Hier stellt das Alien nichts hin: vor jedem Durchgang, wo ein Werkzeug liegen kann, vor den Mauselöchern und vor beiden Zugängen vom Terrarium. Wo eine Waffe liegen kann, hält dingPasst selbst frei. */
 const FREIHALTEN: readonly Punkt[] = [
   ...ABLAGEN,
   { x: DACHPULT.x, z: DACHPULT.z - DACHPULT.t },
@@ -873,6 +885,7 @@ const FREIHALTEN: readonly Punkt[] = [
   ...DURCHGAENGE.flatMap((d) => [d.a, d.b]),
   ...MAUSELOECHER.flatMap((l) => [-0.8, 0.8].map((quer) => (l.achse === 'x' ? { x: MAUER.x + quer, z: (l.von + l.bis) / 2 } : { x: (l.von + l.bis) / 2, z: MAUER.z + quer }))),
   ...BADLOECHER.flatMap((l) => [BADTUER.bei - 0.3, BAD.z0 + 0.3].map((z) => ({ x: (l.von + l.bis) / 2, z }))),
+  { x: (SCHLUPFLOCH.x0 + SCHLUPFLOCH.x1) / 2, z: GLASHAUS.z1 + 0.8 }, { x: GLASHAUS.x1 + 0.9, z: KLAPPE.z0 + 0.7 }, { x: GLASHAUS.x1 + 0.9, z: KLAPPE.z1 - 0.7 },
 ];
 /** Durch diese geht man hinaus. Der Weg durch die Luft (FLIEGERWEG) gehört nicht dazu: Er braucht kein Werkzeug, und durch seinen Käfig kommt niemand in den Garten. */
 export const AUSGAENGE: readonly Durchgang[] = DURCHGAENGE.filter((d) => d.hinaus && d.art !== 'flieger');
@@ -1020,8 +1033,31 @@ export function gangOrt(gang: Gang): Punkt3 & { winkel: number | null } {
   return { x: a.x + (b.x - a.x) * quer, y, z: a.z + (b.z - a.z) * quer, winkel: loch && Math.hypot(dx, dz) < 0.05 ? null : aufKurve(a, b, t) ?? Math.atan2(dx, dz) };
 }
 
+/**
+ * Wo die Kreatur entlangläuft (kreatur.ts): Stellen am Boden, überall mit gut einem halben Meter Luft zu allem, was fest steht, durch alle vier Zimmer und alle vier Türen. Die erste liegt vor
+ * der großen Klappe vom Terrarium. `kanten`: Zwischen welchen beiden sie geradeaus läuft. Ob die Wege frei sind und alles zusammenhängt, prüft jagd-kreatur.test.ts.
+ */
+export const KREATURNETZ: { readonly punkte: readonly Punkt[]; readonly kanten: readonly (readonly [number, number])[] } = {
+  punkte: ([
+    [18.5, 17.2], [34, 12], [34, 35], [25, 23], [50, 23], [2.2, 21.7], [15.4, 32.4], [39.8, 37.4], [39, 32.4], [48.4, 36.6],
+    [12, 36.2], [1.1, 30.3], [55.6, 5.8], [38.3, 17.3], [57.8, 29.4], [61.1, 7.5], [46.6, 13.7], [55.5, 17], [58.6, 12.5], [3.2, 25.5],
+    [51, 8.6], [18.9, 11.6], [8.8, 28.7], [26.5, 9.7], [56.3, 37.7], [1.9, 35.5], [32.2, 30.1], [2.1, 15.4], [62.7, 35.3], [24.3, 16.4],
+    [41.5, 6.5], [44.3, 33.7], [51.6, 30.4], [44.7, 27.4], [19.7, 21.9], [30.2, 18.6], [46.3, 19.5], [39, 12.2], [21.2, 7.3], [36, 6.1],
+    [55.4, 24.5], [62.8, 29.7], [7.5, 33.8], [30.9, 7], [9, 41.1], [36.1, 40.8], [29, 14.2], [27.1, 30], [8, 21.8], [51.6, 13.9],
+    [60.5, 24.8],
+  ] as const).map(([x, z]) => ({ x, z })),
+  kanten: [
+    [0, 21], [0, 29], [0, 34], [1, 13], [1, 37], [1, 39], [1, 43], [2, 8], [2, 26], [2, 45], [3, 29], [3, 35], [3, 47], [4, 14], [4, 17], [4, 32],
+    [4, 33], [4, 36], [5, 27], [5, 48], [6, 10], [6, 22], [7, 8], [7, 45], [8, 31], [8, 33], [9, 31], [9, 32], [10, 42], [10, 44], [11, 19],
+    [11, 22], [12, 15], [12, 20], [13, 16], [14, 24], [14, 50], [15, 18], [16, 17], [16, 36], [16, 37], [16, 49], [17, 18], [19, 27], [19, 42],
+    [20, 30], [20, 49], [21, 34], [21, 38], [23, 38], [23, 43], [23, 46], [24, 28], [24, 32], [25, 42], [25, 44], [26, 47], [28, 41],
+    [29, 34], [29, 35], [29, 38], [29, 46], [30, 37], [30, 39], [32, 40], [34, 48], [35, 46], [40, 50], [41, 50],
+  ],
+};
+
 // ---------------------------------------------------------------- Höhen
 
+const GLASDECKEL: Flaeche = BIOSPHAERE.find((f) => f.id === 'bio-deckel')!;
 /** Die höchste Fläche an dieser Stelle, die nicht über y liegt. null nur jenseits des Zauns oder unter dem Boden. */
 export function flaecheUnter(x: number, z: number, y: number, fest: readonly Flaeche[]): Flaeche | null {
   let beste: Flaeche | null = null;
@@ -1030,9 +1066,10 @@ export function flaecheUnter(x: number, z: number, y: number, fest: readonly Fla
 }
 /**
  * Worüber die Hand schwebt; um alles Höhere greift sie herum. Unter Tischplatten greift sie hindurch, außer sie sucht oben: `hand` ist die Höhe, bis zu der
- * für sie alles zählt.
+ * für sie alles zählt. Über das Terrarium gleitet sie auf dem Deckel: Wer darunter sitzt, zieht sie nicht hinein.
  */
 export function obersteFlaeche(x: number, z: number, fest: readonly Flaeche[], hand = 0): Flaeche | null {
+  if (imGlashaus({ x, z })) return GLASDECKEL;
   let beste: Flaeche | null = null;
   for (const f of fest) if (f.y <= (unterkante(f) > DURCHGANGSHOCH ? hand : Math.max(HANDHOCH, hand)) + EPS && (!beste || f.y > beste.y) && liegtUeber(f, x, z)) beste = f;
   return beste;

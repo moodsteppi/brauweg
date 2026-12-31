@@ -80,7 +80,7 @@ const HAUSSTAND: Hausstand = { dinge: STEHT, streiche: [] };
 
 describe('Alien führen', () => {
   const alien = (m: Partial<AlienSicht> = {}): AlienSicht => ({
-    nr: 0, hand: { x: 8, y: 1.6, z: 16 }, geste: 'ruhig', greift: false, anlauf: null, traegt: null, haelt: null, waffe: null, flitzer: null, schlag: null, pannen: [], pflicht: null, horcht: null, ...m,
+    nr: 0, hand: { x: 8, y: 1.6, z: 16 }, geste: 'ruhig', greift: false, anlauf: null, traegt: null, haelt: null, waffe: null, flitzer: null, kreatur: null, schlag: null, pannen: [], pflicht: null, horcht: null, ...m,
   });
   function stelle() {
     const getan: string[] = [], angaben: unknown[][] = [], figuren = new Map<number, Object3D>();
@@ -166,6 +166,13 @@ describe('Alien führen', () => {
   it('eine Kiste: heben, solange sie sie hält, danach ist sie wieder frei', () => {
     const s = stelle(), a = alien({ haelt: { nr: 4, seit: 9 } });
     for (let i = 0; i < 5; i++) s.zeige(a);
+    expect([s.getan, s.f.ruht]).toEqual([['heben'], false]);
+    s.zeige(alien());
+    expect([s.getan, s.f.ruht]).toEqual([['heben', 'loslassen'], true]);
+  });
+  it('die Kreatur: Auch sie hebt die Hand hoch, sonst zappelte sie über den Fingern', () => {
+    const s = stelle();
+    for (let i = 0; i < 5; i++) s.zeige(alien({ kreatur: { seit: 9 } }));
     expect([s.getan, s.f.ruht]).toEqual([['heben'], false]);
     s.zeige(alien());
     expect([s.getan, s.f.ruht]).toEqual([['heben', 'loslassen'], true]);

@@ -182,6 +182,14 @@ export const KLANG_DB: Partial<Record<Klangname, number>> = {
   tor_reisst: -11.6,
   brett_knarrt: -3.7,
   flug_wind: -20.1,
+  glas_quietscht: -12.9,
+  gloeckchen_rasselt: -13.9,
+  kreatur_trippelt: -10.4,
+  kreatur_fiept: -22,
+  kreatur_quietscht: -19.3,
+  kreatur_los: -15.5,
+  kreatur_gefangen: -20.1,
+  kreatur_gaehnt: -25.5,
 };
 /** Dasselbe für die Fassungen aus echten Aufnahmen (echt.ts), gemessen mit geladener Tonspur. */
 export const ECHT_DB: Partial<Record<Klangname, number>> = {

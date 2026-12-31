@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 
+import { inHoehle } from '@brauweg/schuhkarton-kern/jagd/biosphaere';
 import { FEST, imIrrgang, imKarton, inMauer, istFrei, KARTON, MOEBEL, SCHRANK } from '@brauweg/schuhkarton-kern/jagd/arena';
 import type { Flaeche, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 
@@ -37,7 +38,7 @@ describe('Die Kamera des Menschen vor Möbeln und Wänden', () => {
   it.each([['quer', QUER, 2.1], ['hochkant', HOCHKANT, 2.6]] as const)('steckt nur dort in etwas, wo sonst nicht einmal der kleinste Abstand bliebe: %s', (_, seiten, nah) => {
     let gefragt = 0, darin = 0;
     for (let x = 1.7; x < 69; x += 2.3) for (let z = 1.3; z < 46; z += 2.1) {
-      if (!istFrei(x, 0, z, FEST) || inMauer(x, z) || imIrrgang({ x, z })) continue;
+      if (!istFrei(x, 0, z, FEST) || inMauer(x, z) || imIrrgang({ x, z }) || inHoehle({ x, y: 0, z })) continue;
       for (let gier = -3; gier < 3.1; gier += 0.8) {
         const k = new Menschkamera(); k.neu(gier);
         const b = k.bild(0, lage({ x, z }), seiten), auge = { x, y: 1.1, z };

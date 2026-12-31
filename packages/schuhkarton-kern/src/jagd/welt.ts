@@ -2,13 +2,13 @@
  * Eine neue Welt anlegen und die Handgriffe, die mehrere Regelteile brauchen. Was hier steht, soll kein Regelteil noch einmal
  * selbst schreiben.
  */
-import { DINGE, DURCHGAENGE, FLIEGERWEG, GRABUNG, KAESTEN, STARTPLAETZE, STATIONEN, drinnen, istVerdeckt, untenDrin } from './arena.js';
+import { DINGE, DURCHGAENGE, FLIEGERWEG, GRABUNG, KAESTEN, KREATURPLATZ, STARTPLAETZE, STATIONEN, drinnen, istVerdeckt, untenDrin } from './arena.js';
 import { fallenLassen, neueLauffigur } from './bewegung.js';
 import { keinePost } from './briefschlitz.js';
 import { imBlattwerk, neuePflanze } from './fensterplatz.js';
 import { BRETTER } from './fliegerplatz.js';
 import type { Alien, Kontext, Mensch, Menschenzahl, MenschId, Punkt, Punkt3, Sitz, Welt } from './typen.js';
-import { ALIEN, DACH, DURCHGANG, FLIEGER, MENSCH, RUNDE, SCHLAG, SPUR, zahlenFuer } from './werte.js';
+import { ALIEN, DACH, DURCHGANG, FLIEGER, MENSCH, RUNDE, SCHLAG, SPUR, TERRARIUMSPIELE, zahlenFuer } from './werte.js';
 
 export function neueWelt(sitze: readonly Sitz[]): Welt {
   const zahl = (rolle: Sitz['rolle']): number => sitze.filter((s) => s.rolle === rolle).length;
@@ -17,7 +17,7 @@ export function neueWelt(sitze: readonly Sitz[]): Welt {
     nr, sitz: s.nr,
     // Wo es wirklich beginnt, entscheidet pflicht.ts: Beim Anpfiff ist es am Reparieren.
     hand: { ...STATIONEN.fliege, y: ALIEN.schweben }, handZiel: { ...STATIONEN.fliege }, griff: null, ablage: null, anlauf: null, traegt: null,
-    haelt: null, flitzer: null, waffe: null, schlag: null, griffPause: 0, schlagPause: 0, horchPause: 0, horcht: null, fehlgriffBis: 0, wehtBis: 0, wurf: null, schlagBis: 0, pflicht: null,
+    haelt: null, flitzer: null, waffe: null, kreatur: null, schlag: null, griffPause: 0, schlagPause: 0, horchPause: 0, horcht: null, fehlgriffBis: 0, wehtBis: 0, wurf: null, schlagBis: 0, pflicht: null,
   }));
   return {
     takt: 0,
@@ -48,6 +48,8 @@ export function neueWelt(sitze: readonly Sitz[]): Welt {
     // Wann welche kommt, würfelt post.ts.
     post: keinePost(),
     flieger: { seil: null, flugzeug: 0, fehlstarts: 0, start: null, loch: null, bretter: BRETTER.map(() => ({ knarrt: null, kippt: null })) },
+    terrarium: { nr: 0, riegel: TERRARIUMSPIELE.length, auf: 0, fortschritt: 0, knackt: [], male: 0, wieder: 0, offen: false },
+    kreatur: { ...KREATURPLATZ, lage: 'drin', seit: 0, winkel: 0, tempo: 0, von: { ...KREATURPLATZ }, dauer: 0, flitzt: false },
     krater: [],
     spuren: Array.from({ length: SPUR.plaetze }, () => null),
     ergebnis: null,
@@ -62,6 +64,9 @@ export function alsAlien<T>(welt: Welt, alien: Alien, tu: () => T): T {
 }
 /** Welches ihn in der Hand hat. */
 export const haelterVon = (welt: Pick<Welt, 'aliens'>, id: MenschId): Alien | undefined => welt.aliens.find((a) => a.traegt?.id === id);
+
+/** Ist sie frei, hört das Alien nur noch sie: kein Krachen, kein Dröhnen, kein Scheppern, und die Schallwelle findet auch nur sie. */
+export const nurKreatur = ({ kreatur }: Pick<Welt, 'kreatur'>): boolean => kreatur.lage === 'frei';
 
 export const menschVon = (welt: Welt, id: MenschId): Mensch | undefined => welt.menschen.find((f) => f.id === id);
 export const menschAnSitz = (welt: Welt, sitz: number): Mensch | undefined => welt.menschen.find((f) => f.sitz === sitz);

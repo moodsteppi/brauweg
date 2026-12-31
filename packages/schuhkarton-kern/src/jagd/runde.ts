@@ -39,6 +39,7 @@ import { karton } from './karton.js';
 import { kasten } from './kasten.js';
 import { knacken } from './knacken.js';
 import { krach } from './krach.js';
+import { kreatur } from './kreatur.js';
 import { pflicht } from './pflicht.js';
 import { rascheln } from './rascheln.js';
 import { schlag } from './schlag.js';
@@ -50,6 +51,7 @@ import { stadt } from './stadtleben.js';
 import { pflanze } from './pflanze.js';
 import { post } from './post.js';
 import { waffen } from './waffen.js';
+import { terrarium } from './terrarium.js';
 import { siegerVon, wertung } from './wertung.js';
 import { bad } from './bad.js';
 import { badlage, nahWanne } from './wanne.js';
@@ -73,16 +75,17 @@ const BOTS: readonly RegelteilFabrik<BotKontext>[] = [botMensch, botAlien];
  * `schlag` kommt vor der Hand: Wen die Welle umwirft, den bekommt sie frühestens im nächsten Takt.
  * `flitzer` kommt nach Faust und Hand: Erst dann steht fest, wer noch darin sitzt und wohin er gehört.
  * `fehlstart` steht hinter `streich`: Erst dann steht fest, ob der Motor zum zweiten Mal lief. `flieger` kommt gleich danach und wirft mit ab, was oben sitzt.
+ * `kreatur` läuft nach der Hand: Was die gepackt hat, hängt noch im selben Takt daran.
  * `krach` und `rascheln` hören auf die Füße, vor `horchen`: Wer eben auf die Ente trat, ist für die Welle schon laut.
  * `horchen` läuft über alle hinweg, wenn feststeht, wer sich bewegt und wer versteckt ist. Die Wertung kommt zuletzt und sieht den fertigen Takt.
  */
 const NACH_BEWEGUNG: readonly Eintrag[] = [
-  ...[dinge, krach, knacken, kasten, pflanze, durchgang, waffen, erkunden].map(einmal), ...[schlag, alienHand, fangen].map(jeAlien), ...[flitzer, karton, spuren, streich, dach, fehlstart, flieger, stadt, bad, rascheln, post].map(einmal), jeAlien(horchen), einmal(wertung),
+  ...[dinge, krach, knacken, kasten, pflanze, terrarium, durchgang, waffen, erkunden].map(einmal), ...[schlag, alienHand, fangen].map(jeAlien), ...[flitzer, kreatur, karton, spuren, streich, dach, fehlstart, flieger, stadt, bad, rascheln, post].map(einmal), jeAlien(horchen), einmal(wertung),
 ];
 /**
- * Wer bei einer Aktion zuerst gefragt wird; wer true liefert, bekommt sie. Der große Knopf gilt zuerst Hakenkanone, Seil und Papierflugzeug, dann dem Kästchen, dann dem Durchgang, dann einem Streich oder dem Dach, zuletzt dem Flitzer.
+ * Wer bei einer Aktion zuerst gefragt wird; wer true liefert, bekommt sie. Der große Knopf gilt zuerst Hakenkanone, Seil und Papierflugzeug, dann dem Kästchen, dann dem Terrarium, dann dem Durchgang, dann einem Streich oder dem Dach, zuletzt dem Flitzer.
  */
-const HANDELN: readonly string[] = ['pflicht', 'alien-hand', 'schlag', 'horchen', 'knacken', 'fangen', 'flieger', 'kasten', 'durchgang', 'streich', 'dach', 'pflanze', 'flitzer'];
+const HANDELN: readonly string[] = ['pflicht', 'alien-hand', 'schlag', 'horchen', 'knacken', 'fangen', 'flieger', 'kasten', 'terrarium', 'durchgang', 'streich', 'dach', 'pflanze', 'flitzer'];
 
 export interface RundenVorgabe { startwert: number; sitze: readonly SitzVorgabe[] }
 

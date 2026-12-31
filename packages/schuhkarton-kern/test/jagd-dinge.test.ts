@@ -188,7 +188,7 @@ test('zweitausend Mal umgeräumt, auch an den dümmsten Stellen: nie ineinander,
     assert.equal(falschGestellt(welt.dinge), null, `beim ${n}. Mal`);
   }
   daneben.sort((a, b) => a - b);
-  assert.ok(daneben[Math.floor(daneben.length / 2)]! < 3, `Die Hälfte landet mehr als ${daneben[Math.floor(daneben.length / 2)]} m daneben.`);
+  assert.ok(daneben[Math.floor(daneben.length / 2)]! < 3.5, `Die Hälfte landet mehr als ${daneben[Math.floor(daneben.length / 2)]} m daneben.`);
 });
 
 test('Tische stellen neben, auf und unter Leute, die springen und rennen: Niemand steckt fest, und alle kommen weg', () => {

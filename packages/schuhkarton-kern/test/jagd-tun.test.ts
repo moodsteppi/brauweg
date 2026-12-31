@@ -1,8 +1,8 @@
 /** Sagt wirkungVonTun() vorher, was ein Druck auf den großen Knopf bewirkt? Gedrückt wird über handeln(), abgelesen an der Welt. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DACHPULT, DURCHGAENGE, FLIEGERWEG, KAESTEN, KASTENMASS, STEIGWEG, STREICHE, TIEFE } from '../src/jagd/arena.js';
-import { neueLauffigur, wirdGefuehrt } from '../src/jagd/bewegung.js';
+import { DACHPULT, DURCHGAENGE, FLIEGERWEG, KAESTEN, KASTENMASS, STEIGWEG, STREICHE, TERRARIUMPLATZ, TIEFE } from '../src/jagd/arena.js';
+import { wirdGefuehrt } from '../src/jagd/bewegung.js';
 import { GIESSKANNE } from '../src/jagd/fensterplatz.js';
 import { lageVon } from '../src/jagd/fliegerlage.js';
 import { DECKENRING, FLUGZEUGPLATZ } from '../src/jagd/fliegerplatz.js';
@@ -15,7 +15,7 @@ import { zufallAus } from '../src/zufall.js';
 import { IM_KARTON, ausgang, gemeldet, ruesteAus, runde } from './jagd-hilfe.js';
 
 const vorhersage = (r: Runde, f: Mensch, { welt }: { welt: Welt } = r): TunWirkung | null => wirkungVonTun({
-  figur: f, kaesten: welt.kaesten, durchgaenge: welt.durchgaenge, schluessel: welt.schluessel, werkzeuge: welt.werkzeuge, streiche: streicheAus(r.sichtFuer(f.sitz)), dach: dachFrei(welt.dach, welt.zeit), durstig: welt.pflanze.stufe === 'trocken', flitzer: welt.flitzer, flieger: lageVon(welt.flieger, welt.zeit),
+  figur: f, kaesten: welt.kaesten, durchgaenge: welt.durchgaenge, schluessel: welt.schluessel, werkzeuge: welt.werkzeuge, streiche: streicheAus(r.sichtFuer(f.sitz)), dach: dachFrei(welt.dach, welt.zeit), durstig: welt.pflanze.stufe === 'trocken', terrarium: { bereit: r.sichtFuer(f.sitz).terrarium.bereit, besetzt: r.welt.menschen.some((m) => m !== f && m.tutAn?.art === 'terrarium') }, flitzer: welt.flitzer, flieger: lageVon(welt.flieger, welt.zeit),
 });
 
 /** Drückt einmal und liest ab, was dabei geschehen ist. */
@@ -24,7 +24,7 @@ function druecke(r: Runde, f: Mensch): TunWirkung | null {
   const streich = gemeldet(r, 'streich').find((e) => e.nr > ab), angesetzt = gemeldet(r, 'angesetzt').find((e) => e.nr > ab);
   const klappt = gemeldet(r, 'dach').some((e) => e.nr > ab), auto = [...gemeldet(r, 'einsteigen'), ...gemeldet(r, 'aussteigen')].find((e) => e.nr > ab);
   const wirkung: TunWirkung | null = f.luftweg ? { art: ({ zielt: 'zielen', seil: 'hangeln', flug: 'abheben' } as const)[f.luftweg.art] } : klappt ? { art: 'dach' } : auto ? { art: auto.art } : streich ? { art: 'streich', nr: streich.stelle } : angesetzt ? { art: 'ansetzen', nr: angesetzt.durchgang } : f.gang ? { art: 'hindurch', nr: f.gang.nr, rueck: f.gang.rueck }
-    : !f.tutAn ? null : f.tutAn.art === 'pflanze' ? { art: 'giessen' } : { art: f.tutAn.art === 'kasten' ? 'kasten' : 'knacken', nr: f.tutAn.nr };
+    : !f.tutAn ? null : f.tutAn.art === 'pflanze' ? { art: 'giessen' } : f.tutAn.art === 'terrarium' ? { art: 'terrarium' } : { art: f.tutAn.art === 'kasten' ? 'kasten' : 'knacken', nr: f.tutAn.nr };
   assert.equal(ging, wirkung !== null, `handeln() liefert ${ging}, geschehen ist ${JSON.stringify(wirkung)}`);
   return wirkung;
 }
@@ -35,8 +35,8 @@ function druecke(r: Runde, f: Mensch): TunWirkung | null {
 const FREI = { x: 45.5, y: 0, z: 14 };
 /** Gerade noch nah genug am ersten Kästchen. */
 const AM_KASTEN = { ...KAESTEN[0]!, z: KAESTEN[0]!.z + KASTENMASS.t / 2 + KASTEN.reichweite - 0.01 };
-interface Szene { f: Mensch; stelle(ort: Punkt3): void; zustand(nr: number, z: DurchgangZustand): void; kasten(nr: number, z: KastenZustand): void; schluessel(da: number): void; werkzeug(): void; stand(nr: number, was: { drin?: boolean; auf?: number }): void; /** Eben hat jemand den Knopf für das Dach gedrückt. */ dach(): void; /** Das Seil hängt. */ seil(): void }
-function szene(): Szene & { r: Runde } {
+interface Szene { r: Runde; f: Mensch; stelle(ort: Punkt3): void; zustand(nr: number, z: DurchgangZustand): void; kasten(nr: number, z: KastenZustand): void; schluessel(da: number): void; werkzeug(): void; stand(nr: number, was: { drin?: boolean; auf?: number }): void; /** Eben hat jemand den Knopf für das Dach gedrückt. */ dach(): void; /** Das Seil hängt. */ seil(): void }
+function szene(): Szene {
   const r = runde(2);
   // Bis auch die Streiche bereit sind; das ist kurz vor der ersten Panne.
   while (!streicheAus(r.sichtFuer(1)).every((s) => s.bereit)) { assert.ok(r.welt.zeit < WEG.vorsprungHoechstens + PANNE.erste.von); r.schritt(); }
@@ -100,6 +100,10 @@ const FAELLE: [string, (s: Szene & { r: Runde }) => void, TunWirkung | null][] =
   ['auf der Fensterbank an der Gießkanne', (s) => s.stelle(AN_DER_KANNE), { art: 'giessen' }],
   ['an der Gießkanne, wenn die Pflanze schon gewachsen ist', (s) => { s.stelle(AN_DER_KANNE); s.r.welt.pflanze.stufe = 'gewachsen'; }, null],
   ['auf dem Boden unter der Gießkanne', (s) => s.stelle({ ...AN_DER_KANNE, y: 0 }), null],
+  ['vor dem Terrarium', (s) => s.stelle(TERRARIUMPLATZ), { art: 'terrarium' }],
+  ['auf dem Boden vor dem Terrarium', (s) => s.stelle({ ...TERRARIUMPLATZ, y: 0, z: TERRARIUMPLATZ.z + 1.65 }), null],
+  ['vor dem Terrarium, solange die Kreatur draußen ist', (s) => { s.stelle(TERRARIUMPLATZ); s.r.welt.kreatur.lage = 'frei'; }, null],
+  ['vor dem Terrarium, an dem schon jemand sitzt', (s) => { s.stelle(TERRARIUMPLATZ); const g = s.r.welt.menschen[1]!; versetze(g, TERRARIUMPLATZ); s.r.handeln(g.sitz, { art: 'tun' }); s.r.schritt(); }, null],
   ['unten vor der Kommode, das Fenster ist oben', (s) => { s.stelle({ x: 66, y: 0, z: 26 }); s.zustand(ausgang('fenster'), 'verriegelt'); s.schluessel(99); }, null],
 ];
 for (const [name, baue, soll] of FAELLE) test(`Tun ${name}: ${soll ? soll.art : 'nichts'}`, () => {
@@ -122,7 +126,7 @@ test('Ganze Runden: Vorhersage und Wirkung stimmen immer überein', (t) => {
       // An einem Ausgang steht ein Bot nur einen Takt lang und nur ein, zwei Mal je Runde: Das zählt immer. Am Kästchen nur selten,
       // denn der Druck bricht ab, was er dort gerade tut: Sonst käme er nie zu einem Schlüssel.
       const selten = frei.find(({ sagt }) => sagt?.art === 'ansetzen' || sagt?.art === 'knacken'), wahl = selten ?? frei[Math.floor(zufall() * frei.length)];
-      if (!wahl || (!selten && zufall() > (wahl.sagt?.art === 'kasten' ? 0.01 : wahl.sagt ? 0.5 : 0.05))) continue;
+      if (!wahl || (!selten && zufall() > (wahl.sagt?.art === 'kasten' || wahl.sagt?.art === 'terrarium' ? 0.01 : wahl.sagt ? 0.5 : 0.05))) continue;
       const { f, sagt } = wahl;
       // Der Bot lässt für diesen einen Druck los und spielt danach weiter.
       r.setzeBot(f.sitz, false);
@@ -133,7 +137,7 @@ test('Ganze Runden: Vorhersage und Wirkung stimmen immer überein', (t) => {
     }
   }
   t.diagnostic(JSON.stringify(Object.fromEntries(gesehen)));
-  // Am Flitzer kommt ein Bot nur zufällig vorbei (er fährt ihn nicht), die Pflanze gießt nicht jede Runde einer, und zur Hakenkanone will
-  // kaum einer: Das alles prüfen die Lagen oben. Ohne diese sechs aber wäre keine Runde gespielt worden.
+  // Am Flitzer kommt ein Bot nur zufällig vorbei (er fährt ihn nicht), die Pflanze gießt nicht jede Runde einer, und zur Hakenkanone
+  // und ans Terrarium will kaum einer: Das alles prüfen die Lagen oben. Ohne diese sechs aber wäre keine Runde gespielt worden.
   for (const art of ['nichts', 'hindurch', 'streich', 'kasten', 'ansetzen', 'knacken']) assert.ok(gesehen.has(art), `nur ${[...gesehen.keys()].join(', ')} kamen vor`);
 });

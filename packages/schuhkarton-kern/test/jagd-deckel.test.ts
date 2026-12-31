@@ -14,7 +14,7 @@ const abstand = (a: Punkt, b: Punkt): number => Math.hypot(a.x - b.x, a.z - b.z)
 const nummer = (art: keyof typeof DINGMASS): number => DINGE.find((d) => d.art === art)!.nr;
 const BUCH = nummer('buch');
 /** Ringsum ist Platz. */
-const LOCH = 1;
+const LOCH = 2;
 /** Nur dieses Ding ist noch da, und das Alien hat es in der Hand. */
 function inDerHand(r: Runde, nr: number): void {
   for (const d of r.welt.dinge) if (d.nr !== nr) d.lage = 'kaputt';

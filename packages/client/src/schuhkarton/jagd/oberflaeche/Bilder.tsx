@@ -13,7 +13,7 @@ import { istPinguin, Pinguingesicht } from '../../oberflaeche/rahmen/Pinguine';
 import type { TatArt } from './tun';
 
 const { blaugrau, blattgruen, terrakotta, senf, pflaume, creme, papier } = FARBE;
-const HOLZ = '#d9a86c', WAND = '#e9d3ab', GLAS = '#cfe5ea', LOCH = '#4a3f4d', STAHL = '#d3dde0', PAPPE = '#cf9f63', ZIEGEL = '#c98d6c', ERDE = '#9b7753';
+const FLAUSCH = '#5d4777', HOLZ = '#d9a86c', WAND = '#e9d3ab', GLAS = '#cfe5ea', LOCH = '#4a3f4d', STAHL = '#d3dde0', PAPPE = '#cf9f63', ZIEGEL = '#c98d6c', ERDE = '#9b7753';
 
 const Bild = ({ children }: { children: ReactNode }): ReactNode => <svg className="skj-bild" viewBox="0 0 48 48" aria-hidden="true">{children}</svg>;
 /** Eine kleine Figur; `x` und `y` sind die Mitte des Kopfes, die Füße stehen 18 tiefer. */
@@ -34,6 +34,12 @@ const Kriecher = ({ x, y }: { x: number; y: number }): ReactNode => (
 
 /** Ein Loch im Boden, aus dem eine Leiter schaut. */
 const Leiter = (): ReactNode => <><path d="M4 22h40v21H4Z" fill={LOCH} /><path d="M9 12v28m14-28v28M9 18h14M9 26h14M9 34h14" stroke={FARBE.tinte} strokeWidth="7.5" /><path d="M9 12v28m14-28v28M9 18h14M9 26h14M9 34h14" stroke={senf} strokeWidth="3" /></>;
+
+/** Der Kopf der Kreatur, um die Mitte: Fledermausohren, zwei riesige Augen, zwei Zähnchen. Auch auf der Karte. */
+export const KreaturG = (): ReactNode => (
+  <g strokeLinejoin="round"><path d="M-13 -5 -15 -19-4 -12Zm26 0 2 -14-11 7Z" fill={FLAUSCH} /><circle cy="2" r="14" fill={FLAUSCH} /><circle cx="-6" cy="1" r="5.6" fill={creme} strokeWidth="1.6" /><circle cx="6" cy="1" r="5.6" fill={creme} strokeWidth="1.6" />
+    <g stroke="none"><circle cx="-5" cy="2" r="3.7" fill={FARBE.tinte} /><circle cx="5" cy="2" r="3.7" fill={FARBE.tinte} /><circle cx="-6.4" cy="0.4" r="1.4" fill={creme} /><circle cx="3.6" cy="0.4" r="1.4" fill={creme} /><path d="M-3.4 9.4h2.8l-1.4 3.4ZM0.6 9.4h2.8l-1.4 3.4Z" fill={creme} /></g></g>
+);
 
 /** Auch die Wege aus dem Schuhkarton: Sie haben keinen Knopf, aber ein Zeichen, das hinzeigt. */
 type Bildart = TatArt | KartonwegArt;
@@ -67,6 +73,7 @@ const TAT: Partial<Record<Bildart, ReactNode>> = {
   seiltakt: <><path d="M24 2v44" stroke={FARBE.tinte} strokeWidth="7" /><path d="M24 2v44" stroke={senf} strokeWidth="3" /><path d="M17 12h14v8H17ZM15 26h14v8H15Z" fill={creme} /><path d="M41 32V13m-5 6 5-6 5 6M7 32V13m-5 6 5-6 5 6" strokeWidth="4" /></>,
   abheben: <><path d="M3 27 45 7 31 39 21 29Z" fill={papier} /><path d="M45 7 21 29v13l6-8" fill={GLAS} /><path d="M8 38c3-2 5-2 8-1M5 44c4-2 7-2 11 0" strokeWidth="3" /></>,
   umkehren: <><path d="M14 3h20v42H14Z" fill={STAHL} /><path d="M12 9h24M12 39h24" strokeWidth="5" /><path d="M24 15v18m-7-7 7 7 7-7" strokeWidth="5" /></>,
+  terrarium: <><path d="M4 44V15h40v29Z" fill={GLAS} /><path d="M2 15 40 3l3 8" fill="none" strokeWidth="5" /><g transform="translate(24 31) scale(0.8)"><KreaturG /></g></>,
   luke: <><path d="M4 30 24 20l20 10-20 13Z" fill={LOCH} /><path d="M24 20 44 30V11L24 3Z" fill={HOLZ} /><Kerl x={20} y={15} /></>,
 };
 /** Loslassen: eine offene Hand, und er fällt. */
@@ -211,6 +218,8 @@ export const Menuebild = (): ReactNode => <Bild><path d="M8 14h32M8 24h32M8 34h3
 /** Zeigt nach oben; wohin es wirklich geht, dreht das Element ringsum. */
 export const Pfeilbild = ({ farbe }: { farbe: string }): ReactNode => <Bild><path d="M24 5 38 38 24 30 10 38Z" fill={farbe} /></Bild>;
 
+/** Das Gesicht der ausgebüxten Kreatur. */
+export const Tiergesicht = (): ReactNode => <Bild><g transform="translate(24 27) scale(1.15)"><KreaturG /></g></Bild>;
 /** Gesicht einer Figur mit ihrem Erkennungszeichen, damit niemand nur nach der Farbe gehen muss. Bei den verkleideten Pinguinen und beim Churro ist es der Kopf ihrer Zeichnung. */
 export const Gesicht = ({ id }: { id: SkinId }): ReactNode => (id === 13 ? <Bild><Churrogesicht /></Bild> : id !== 5 && istPinguin(id) ? <Bild><Pinguingesicht id={id} /></Bild> : (
   <Bild>

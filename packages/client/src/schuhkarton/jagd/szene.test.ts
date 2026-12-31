@@ -333,6 +333,35 @@ describe('Wen das Alien meint', () => {
   });
 });
 
+describe('Die Kreatur und das Alien', () => {
+  /** Sie läuft am Boden neben der Hand, sonst ist niemand zu sehen. */
+  const los = (rolle: 'alien' | 'mensch', x = 25) => {
+    const b = buehne(rolle, (s) => {
+      if (rolle === 'alien') s.menschen = [];
+      s.alien.hand = { x: 27, y: 0, z: 27 }; s.nurKreatur = true;
+      s.kreatur = { ...s.kreatur, lage: 'frei', seit: s.zeit - 5, dauer: 0, x, y: 0, z: 27, winkel: 0, flitzt: false } as NonNullable<Sicht['kreatur']>;
+    });
+    b.bild(b.alt, 20);
+    return { b, bei: (dx = 0, dy = 0) => { const p = b.alt.aufSchirm({ x, y: 0.4, z: 27 })!; return { x: p.x + dx, y: p.y + dy }; } };
+  };
+  it('ein Finger knapp neben ihr greift nach ihr wie nach einem Menschen, weit daneben nicht; der Mensch greift nie', () => {
+    const { b, bei } = los('alien'), greife = vi.spyOn(b.ablauf, 'greife').mockImplementation(() => undefined);
+    for (const [dx, dy] of [[0, 0], [-30, 0], [0, 30]] as const) {
+      expect(b.alt.aufMensch(bei(dx, dy)), `${dx}/${dy}`).toBe(true);
+      b.alt.greifeBei(bei(dx, dy));
+      expect(greife.mock.lastCall![0]).toMatchObject({ x: expect.closeTo(25, 0) as number, z: expect.closeTo(27, 0) as number });
+    }
+    expect(b.alt.aufMensch(bei(-160, 0))).toBe(false);
+    expect((los('mensch').b.alt as unknown as { tierDa(): Punkt3 | null }).tierDa()).toBeNull();
+  });
+  it('wo sie Krach macht, laufen Ringe über den Boden', () => {
+    const { b } = los('alien'), { ringe } = b.alt as unknown as { ringe: { netz: { count: number } } }, vorher = ringe.netz.count;
+    b.alt.ereignis({ art: 'kreaturLaut', flitzt: false, um: 0, x: 20, y: 0, z: 5 }); b.bild(b.alt);
+    expect(ringe.netz.count).toBeGreaterThan(vorher);
+    b.bild(b.alt, 62); expect(ringe.netz.count).toBe(vorher);
+  });
+});
+
 describe('Der Fangkreis', () => {
   type Anlauf = NonNullable<AlienSicht['anlauf']>;
   const anlauf = (seit: number, mehr: Partial<Anlauf> = {}): Anlauf => ({ mensch: null, ding: null, x: 24, y: 0, z: 26, seit, dauer: ALIEN.anlauf, ...mehr } as Anlauf);

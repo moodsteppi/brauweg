@@ -4,6 +4,7 @@ import { GARTENTORE } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { ROHREBENE, ROHRLOECHER, rohrDavor, rohrDrin } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import { stadtDrin, stadtOrt, TORHOEHE } from '@brauweg/schuhkarton-kern/jagd/stadt';
 import { LOECHER, TIEFE, TUNNELNETZE } from '@brauweg/schuhkarton-kern/jagd/tunnel';
+import { GLASHAUS } from '@brauweg/schuhkarton-kern/jagd/biosphaere';
 import type { Phase, Punkt3, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { DACH, STREICH } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { describe, expect, it } from 'vitest';
@@ -418,7 +419,7 @@ describe('Horchen', () => {
     expect([lage(s).hinweis, lage(s).mensch!.horcht?.art]).toEqual([null, 'jetzt']);
   });
   it('gehört wurde nur, zu wem das Echo gehört, und das steht kurz da', () => {
-    const s = ruhe('mensch'), echo = (mensch: 0 | 1): Gehoert => ({ echos: [{ mensch, x: 1, z: 1, um: 60 }], gescheppert: null, laerm: [], krach: [] });
+    const s = ruhe('mensch'), echo = (mensch: 0 | 1): Gehoert => ({ echos: [{ mensch, x: 1, z: 1, um: 60 }], gescheppert: null, laerm: [], krach: [], tier: null });
     expect(lage(s, undefined, undefined, echo(0)).hinweis).toEqual({ text: 'gehoert', ton: 'warnung' });
     expect(lage(s, undefined, undefined, echo(1)).hinweis).toBeNull();
     s.zeit += KURZ.gehoert + 0.1; expect(lage(s, undefined, undefined, echo(0)).hinweis).toBeNull();
@@ -431,7 +432,7 @@ describe('Horchen', () => {
       return lage(s, seit, undefined, gehoert).hinweis?.text;
     };
     expect(lauf(STILLE)).toBe('nichtsGehoert');
-    expect(lauf({ echos: [{ mensch: 1, x: 1, z: 1, um: 60.5 }], gescheppert: null, laerm: [], krach: [] })).toBeUndefined();
+    expect(lauf({ echos: [{ mensch: 1, x: 1, z: 1, um: 60.5 }], gescheppert: null, laerm: [], krach: [], tier: null })).toBeUndefined();
   });
   it('scheppert ein Schloss, rät es dem Alien zum Horchen, aber nur, wenn das gerade geht', () => {
     const gehoert: Gehoert = { ...STILLE, gescheppert: 59.5 }, satz = (aendere: (s: Sicht) => void = () => undefined): string | undefined => { const s = ruhe('alien'); aendere(s); return lage(s, { ...merke(null, s), panneSeit: 0 }, undefined, gehoert).hinweis?.text; };
@@ -638,5 +639,15 @@ describe('Unter der Erde und im Garten', () => {
     expect(lage(a).hinweis).toEqual({ text: 'ausbruch', ton: 'warnung' });
     a.ausbrecher = []; expect(lage(a).hinweis?.text).not.toBe('ausbruch');
     expect(s.ich.rolle).toBe('mensch');
+  });
+});
+
+describe('Das Terrarium', () => {
+  const satz = (aendere: (s: Sicht) => void, ort: Punkt3 = { x: GLASHAUS.x0 + 9.4, y: 0, z: GLASHAUS.z1 + 1 }): string | undefined => { const s = draussen(); s.zeit = 80; stelle(s, ort); aendere(s); return lage(s).hinweis?.text; };
+  it('wer außen an der Scheibe steht, erfährt, wie man hineinkommt; drinnen, weit weg und danach steht es nicht da', () => {
+    expect(satz(() => undefined)).toBe('terrariumLoch');
+    expect(satz(() => undefined, { x: GLASHAUS.x0 + 8.4, y: 0, z: GLASHAUS.z1 - 2.6 })).not.toBe('terrariumLoch');
+    expect(satz(() => undefined, FREI)).not.toBe('terrariumLoch');
+    expect(satz((s) => { s.terrarium.vorbei = true; s.terrarium.bereit = false; })).not.toBe('terrariumLoch');
   });
 });

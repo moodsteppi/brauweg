@@ -13,6 +13,7 @@
  *   Entkommene und eine Grenze fürs Bewachen des Schuhkartons. Zahlen: bots/werte.ts.
  */
 import { AUSGAENGE, GRABUNG, INNEN, KARTON, RAUMSCHIFF, STATIONEN, bettfach, bisKarton, drinnen, fachMitte, freieSicht, imKarton, klemme } from '../arena.js';
+import { hinterGlas } from '../biosphaere.js';
 import { GAENGE } from '../deckung.js';
 import { BADVERSTECKE } from '../badmoebel.js';
 import { GROSSER_TOPF } from '../fensterplatz.js';
@@ -47,6 +48,8 @@ interface Merker {
   bleibtDran: number;
   gesehen: Map<MenschId, Punkt & { um: number }>;
   /** Das letzte Echo: Dort hat sich jemand bewegt, oder er steckt darunter in einem Tunnel. */
+  /** Seine Kreatur ist weg: Hier hat es sie zuletzt gehört oder gesehen. `ab`: Vorher greift es nicht zu. */
+  tier: (Punkt & { ab: number }) | null;
   gehoert: (Punkt3 & { um: number }) | null;
   /** Aus dieser groben Richtung kam eben ein Krachmacher, und es hat sich entschlossen, dort nachzusehen. */
   laerm: { richtung: number; um: number } | null;
@@ -93,7 +96,8 @@ interface Merker {
 
 /** Zwischen den Blättern auf der Fensterbank sieht es nach wie unter einem Ding: Es greift hinein, und sie schwanken auseinander. */
 const LAUB = { nr: -1, x: GROSSER_TOPF.x, z: GROSSER_TOPF.z } as const;
-const greifbar = (f: MenschSicht): boolean => !imKarton(f) && !f.blinkt && f.zustand !== 'zappelt';
+/** Wer im Terrarium sitzt, an den kommt es nicht heran: Auf den wartet es nicht. */
+const greifbar = (f: MenschSicht): boolean => !imKarton(f) && !hinterGlas(f) && !f.blinkt && f.zustand !== 'zappelt';
 /**
  * Seine Runde: vor jedem Ausgang und dazwischen, so dass das Licht dabei überall hinkommt. `nr`: der Ausgang dort.
  * `eng`: hinter den hohen Möbeln, im Kleiderschrank und unter dem Bett. Dorthin sieht es von draußen nicht, es muss die Hand hineinstecken.
@@ -220,7 +224,7 @@ export const botAlienMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => ()
     const w = zieheAlien(eigeneFolge(k.zufall())), st = geuebt(ALIENS[staerke], w);
     return {
       st, bleibtDran: WESEN.zaeh ** w.zaeh,
-      gesehen: new Map(), draussen: new Map(), durchsucht: new Map(), gehoert: null, laerm: null, alarm: false, horchUm: null, spurUm: 0, schont: new Map(), imKarton: new Set(), warf: null, ziel: null, zielSeit: 0, griffUm: 0, daneben: null, faust: false,
+      gesehen: new Map(), draussen: new Map(), durchsucht: new Map(), tier: null, gehoert: null, laerm: null, alarm: false, horchUm: null, spurUm: 0, schont: new Map(), imKarton: new Set(), warf: null, ziel: null, zielSeit: 0, griffUm: 0, daneben: null, faust: false,
       druck: null, abgelegt: false, repariertUm: null, ruheBis: k.zeit + st.reaktion[1], war: RUNDE.map(() => 0), geprueft: new Map(), suche: null, amKartonSeit: null, meidetBis: 0, spiel: null, waffen: neuerWaffenplan(w),
     };
   };
@@ -267,6 +271,11 @@ export const botAlienMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => ()
       // Fernseher und Motor muss es nicht nachgehen: Dass sie laufen, sieht es an der Panne.
       if (e.art === 'laerm' && !s.alien.pannen.some((p) => DROEHNT.has(p.spiel)) && k.zufall() < m.st.hoertHin) m.laerm = { richtung: e.richtung, um: k.zeit };
       if ((e.art === 'scheppern' || e.art === 'laerm') && m.horchUm !== null) m.horchUm = Math.min(m.horchUm, k.zeit + m.st.reaktion[1]);
+    }
+    if (!s.nurKreatur) m.tier = null;
+    else {
+      const laut = s.ereignisse.filter((e) => e.art === 'kreaturLaut').at(-1), da = s.kreatur ?? laut;
+      if (da) m.tier = { x: da.x, z: da.z, ab: m.tier?.ab ?? k.zeit + inSpanne(m.st.reaktion, k.zufall()) };
     }
     for (const { id, lage, faenge } of s.stand) {
       // Am Anfang sind alle darin, das zählt nicht.
@@ -403,6 +412,21 @@ export const botAlienMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => ()
     if (k.zeit >= m.horchUm) k.handeln(sitz, { art: 'horchen' });
   }
 
+  /** Seine Kreatur läuft frei herum: Solange es nur sie hört, geht es ihr nach, außer jemand ist näher. Zu zweit macht das nur das nähere Alien. */
+  function fange(k: BotKontext, sitz: number, m: Merker, s: Sicht, f: MenschSicht | null): boolean {
+    const { tier } = m, { hand, eigen } = s.alien;
+    if (!tier || (f && weit(f, hand) < weit(tier, hand)) || s.weitere.some((a) => !pflichtVon(a) && !a.traegt && weit(a.hand, tier) < weit(hand, tier) - 1)) return false;
+    m.ziel = null; m.suche = null;
+    if (s.kreatur && weit(s.kreatur, hand) < JAGD.greifnah && k.zeit >= Math.max(tier.ab, m.ruheBis) && (eigen?.griffPause ?? 0) === 0) {
+      m.druck = { seit: k.zeit, holteAus: false, ding: false };
+      tier.ab = k.zeit + inSpanne(m.st.reaktion, k.zufall()) + JAGD.tierPause;
+      k.handeln(sitz, { art: 'greifen', x: s.kreatur.x, z: s.kreatur.z });
+      return true;
+    }
+    k.handeln(sitz, { art: 'hand', x: tier.x, z: tier.z });
+    return true;
+  }
+
   function jage(k: BotKontext, sitz: number, m: Merker, s: Sicht): void {
     const { alien } = s, { hand } = alien, zufall = (sp: Spanne): number => inSpanne(sp, k.zufall());
     const fuehre = ({ x, z }: Punkt): void => { k.handeln(sitz, { art: 'hand', x, z }); };
@@ -419,6 +443,7 @@ export const botAlienMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => ()
       return;
     }
     // Das Auto hat es nur mitgenommen, weil jemand darin saß, oder aus Versehen: weg damit.
+    if (alien.kreatur) return;
     if (alien.flitzer) { if (k.handeln(sitz, { art: 'werfen' })) fertig(0); return; }
     if (alien.haelt) {
       if (m.abgelegt) return;
@@ -440,6 +465,7 @@ export const botAlienMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => ()
     const eigen = alien.eigen ?? { griffPause: 0, schlagPause: 0, horchPause: 0 }, f = waehle(k, m, s);
     if (kuemmertSichUmWaffe(k, sitz, m.waffen, s, f, staerke, { fuehre, greife: (p) => greife(p, true), frei: k.zeit >= m.ruheBis && eigen.griffPause === 0 })) { m.suche = null; return; }
     if (repariere(k, sitz, m, s, f !== null)) return;
+    if (!f && fange(k, sitz, m, s, null)) return;
     if (!f) {
       horche(k, sitz, m, s);
       m.ziel = null;
@@ -469,6 +495,7 @@ export const botAlienMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => ()
       return;
     }
     m.suche = null;
+    if (fange(k, sitz, m, s, f)) return;
     if (m.ziel !== f.id) {
       const w = k.zufall() * 2 * Math.PI, r = ALIEN.griffWeite + 0.8 + k.zufall();
       m.ziel = f.id;

@@ -93,6 +93,15 @@ export const ZUORDNUNG: Zuordnung = {
   scheppern: 'scheppern',
   krach: { stumm: 'Jeden Aufschlag lässt die Szene klingen, wenn er im Bild ist (krachklang.ts).' },
   laerm: 'laerm',
+  // Der Patzer verrät, woran jemand gerade ist: Glas, Blech oder das Glöckchen.
+  terrariumLaerm: (e) => (e.was === 'schnitt' ? 'glas_quietscht' : e.was === 'haken' ? 'dose_scheppert' : 'gloeckchen_rasselt'),
+  befreit: 'riegel',
+  kreaturLos: 'kreatur_los',
+  kreaturLaut: (e) => ['kreatur_trippelt', e.flitzt ? 'kreatur_quietscht' : 'kreatur_fiept'],
+  kreaturGefangen: 'kreatur_gefangen',
+  kreaturMuede: 'kreatur_gaehnt',
+  // Der Deckel fällt wieder zu.
+  kreaturDaheim: 'klirren',
   streich: { stumm: 'Vom ersten Handgriff an klingt der Film (marken in modelle/sabotage/ablauf.ts).' },
   // Das Dach verrät niemanden: Nur eine Hand, die selbst gedrückt hat, hört es.
   // Tropfstadt: Erst bimmelt einmal das Glöckchen am Rathaus, dann schlagen sie dazu auf Kronkorken. Was die Hand davon hört, ist der Lärm am Loch.
@@ -173,5 +182,5 @@ export function klaengeZu(e: JagdEreignis, u: Umstand): readonly Klangname[] {
 
 /** Das Alien kommentiert, was seiner Hand widerfährt. Beim Anlauf schweigt es (siehe klang.ts). */
 export const STIMME_ZU: Partial<Record<Ereignisart, Stimmung>> = {
-  fehlgriff: 'beleidigt', gegriffen: 'froh', geschleudert: 'froh', entwischt: 'neugierig',
+  fehlgriff: 'beleidigt', gegriffen: 'froh', kreaturGefangen: 'froh', geschleudert: 'froh', entwischt: 'neugierig',
 };

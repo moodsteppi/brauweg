@@ -1,5 +1,5 @@
 /**
- * Das Werkfeld einer Reparatur als Szene für sich: Kulisse, Teile, Hand und Funken eines Spiels, mit eigenem Licht. Es liegt, wo lage.ts es hinlegt, und wird mit
+ * Das Werkfeld einer Reparatur, oder einer Aufgabe am Terrarium, als Szene für sich: Kulisse, Teile, Hand und Funken eines Spiels, mit eigenem Licht. Es liegt, wo lage.ts es hinlegt, und wird mit
  * der Kamera des Hauses über dessen Bild gezeichnet (werkbild.ts). Weil es getrennt ist, muss das Haus nicht mitgezeichnet werden, solange man repariert,
  * und seine zweihunderttausend Dreiecke kosten dann nichts.
  *
@@ -7,10 +7,8 @@
  */
 import { DirectionalLight, Group, HemisphereLight, Matrix4, Scene, Vector3 } from 'three';
 
-import type { SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
-
 import { Stoffsatz, type Guete } from '../../modelle/stil-haus';
-import { werklage, type Werklage } from './lage';
+import { werklage, type Werkart, type Werklage } from './lage';
 import { JE, type Modell, type Schicht, type Teil } from './modell';
 
 const v = (p: { x: number; y: number; z: number }): Vector3 => new Vector3(p.x, p.y, p.z);
@@ -27,7 +25,7 @@ export class Werkfeld {
   private readonly himmel = new HemisphereLight('#ffffff', '#d8c8ac', 1.45);
 
   /** `alien`: Wer hier repariert, dessen Hand ist zu sehen. */
-  constructor(readonly spiel: SpielArt, readonly hoch: boolean, readonly guete: Guete, readonly alien = 0) {
+  constructor(readonly spiel: Werkart, readonly hoch: boolean, readonly guete: Guete, readonly alien = 0) {
     const l = (this.lage = werklage(spiel, hoch)), je = l.mass / JE, fein = guete === 'hoch', gross = (l.feld.h * l.mass) / 2, breit = (l.feld.b * l.mass) / 2;
     // Der Nullpunkt der Gruppe ist der Nullpunkt des Felds, nicht seine Mitte.
     this.gruppe.matrixAutoUpdate = false;

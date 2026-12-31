@@ -65,6 +65,8 @@ export interface Hausstand {
   flitzer?: (Punkt3 & Pick<Flitzer, 'lage'>) | null;
   /** Erst wenn sie gewachsen ist, hängt ihre Ranke bis zum Boden (fensterplatz.ts). */
   pflanze?: Pick<PflanzeStand, 'stufe'>;
+  /** Die große Klappe vom Terrarium steht offen. */
+  terrarium?: { offen: boolean };
 }
 /** `steht`: geparkt. `faehrt`: Jemand sitzt darin und lenkt. `hand`: Ein Alien hat es, mit oder ohne Fahrer. `rollt`: Niemand lenkt; es fliegt, rutscht oder rollt aus. */
 export type FlitzerLage = 'steht' | 'faehrt' | 'hand' | 'rollt';
@@ -82,6 +84,18 @@ export type StreichStufe = 'setztAn' | 'laeuft' | 'vorbei';
 /** Das Dach der Garage: Wohin die Klappen gehen oder gegangen sind, und seit wann. Wie weit sie sind, rechnet dachweite() in tun.ts. */
 export interface Dachstand { auf: boolean; seit: number }
 export interface StreichStand { nr: number; stufe: StreichStufe; seit: number; mensch: MenschId }
+/**
+ * Das Terrarium mit dem Haustier des Alien (terrarium.ts). Es hat drei Riegel: die Scheibe, den Riegelstift und den Deckel mit dem Glöckchen. `male`: So oft kam die Kreatur in dieser
+ * Runde schon frei. `wieder`: Vorher lässt es sich nicht noch einmal öffnen. `offen`: Die große Klappe im Glas steht offen, solange sie draußen ist (biosphaere.ts).
+ */
+export interface TerrariumStand extends Riegelstand { male: number; wieder: number; offen: boolean }
+/**
+ * `drin`: im Terrarium. `raus`: Der Deckel ist eben auf, sie klettert leise hinaus. `frei`: Sie läuft durchs Haus, und das Alien hört nur noch sie. `muede`: Es fing sie niemand,
+ * jetzt trottet sie heim. `hand`: Ein Alien hat sie. `heim`: Sie flattert zurück ins Terrarium, und der Deckel fällt zu.
+ */
+export type KreaturLage = 'drin' | 'raus' | 'frei' | 'muede' | 'hand' | 'heim';
+/** Halb Spinne, halb Fledermaus (kreatur.ts). `seit`: Beginn der Lage. `von`: Von hier flattert sie los (`raus`, `heim`). `dauer`: So lange ist sie dabei unterwegs. */
+export interface Kreatur extends Punkt3 { lage: KreaturLage; seit: number; winkel: number; tempo: number; von: Punkt3; dauer: number; /** Eine Hand ist ihr zu nah: Sie rennt. */ flitzt: boolean }
 /** Hier schlug die Faust ein. Bleibt bis zum Ende der Runde; `y` ist die Höhe der Fläche. */
 export interface Krater extends Punkt3 { um: number }
 
@@ -175,7 +189,9 @@ export interface Schluessel { da: number; noetig: number }
  * Person hat ihre eigene Aufgabe, alle zählen zusammen. Die Aufgabe steht von Anfang an fest und geht ganz ans Gerät: Es rechnet mit
  * denselben Regeln (knack/) und zeigt jeden Zug und jeden Fehler sofort.
  */
-export type KnackArt = 'schloss' | 'wischen' | 'latten' | 'draht' | 'tresor' | 'merken' | 'wippe' | 'trennen' | 'knoten' | 'welle' | 'giessen' | KnackaufgabeMehr['art'];
+export type KnackArt = 'schloss' | 'wischen' | 'latten' | 'draht' | 'tresor' | 'merken' | 'wippe' | 'trennen' | 'knoten' | 'welle' | 'giessen' | KnackaufgabeMehr['art'] | TerrariumArt;
+/** Die drei am Terrarium, in dieser Reihenfolge. Sie kommen nur dort vor, und ein Fehler darin macht Lärm und wirft an den Anfang zurück (terrarium.ts). */
+export type TerrariumArt = 'schnitt' | 'haken' | 'gloeckchen';
 export type Seite = 'links' | 'rechts';
 /** Eine Stelle auf der Karte, im Feld KNACKFELD (werte.ts). */
 export type Stelle = [x: number, y: number];
@@ -219,7 +235,25 @@ export interface KnotenAufgabe { art: 'knoten'; knoepfe: Stelle[]; drinSeit: num
 export interface Wellenform { wellen: number; hoehe: number }
 /** Eine Schnur in Wellen in ihre Rille legen. */
 export interface WelleAufgabe { art: 'welle'; ziel: Wellenform; hier: Wellenform; drinSeit: number | null; offen: boolean }
+/**
+ * Einen Kreis mit Beulen aus der Scheibe schneiden, im Feld TERRARIUMFELD. `linie`: die Bahn, geschlossen, Anfang und Ende sind dieselbe Stelle. `weit`: so weit ist geschnitten,
+ * in Einheiten der Bahn. `hast` füllt sich mit dem Weg und leert sich mit der Zeit, Stand von `hastUm`: Ist es voll, quietscht das Glas.
+ */
+export interface SchnittAufgabe { art: 'schnitt'; linie: Stelle[]; spitze: Stelle; weit: number; hast: number; hastUm: number }
+/**
+ * Die zwei anderen gehen von allein weiter. Gerechnet wird in festen Schritten seit `ab`, dem ersten Griff: Vorher hängt der Haken still und liegt die Kugel still, und nach
+ * einem Fehler auch. `schritt` ist der letzte, den es schon gibt. `patzerUm`: wann der letzte Fehler geschah.
+ */
+interface Laufend { ab: number | null; schritt: number; patzerUm: number }
+/** Den Riegelstift an einem Haken durch eine verwinkelte Rinne ziehen, ohne ihre Wände zu berühren. Er hängt am Finger wie an einem Gummi und schwingt nach. `ziel`: wohin der Finger ihn zieht. */
+export interface HakenAufgabe extends Laufend { art: 'haken'; bahn: Stelle[]; ort: Stelle; schwung: Stelle; ziel: Stelle; weit: number }
+/**
+ * Den Deckel anheben, auf dem eine Glöckchenkugel rollt. `ort` im Kreis mit dem Halbmesser 1: Am Rand klingelt sie. `neigung`: wohin er gerade kippt, höchstens 1 weit.
+ * `gehalten`: so viele Sekunden schon. `stoesse`: So stupst die Kreatur von unten dagegen.
+ */
+export interface GloeckchenAufgabe extends Laufend { art: 'gloeckchen'; ort: Stelle; schwung: Stelle; neigung: Stelle; gehalten: number; stoesse: { schritt: number; stoss: Stelle }[] }
 export type Knackaufgabe =
+  | SchnittAufgabe | HakenAufgabe | GloeckchenAufgabe
   | SchlossAufgabe | WischAufgabe | LattenAufgabe | DrahtAufgabe | TresorAufgabe | MerkAufgabe | WippeAufgabe | TrennAufgabe | KnotenAufgabe | WelleAufgabe | GiessAufgabe | KnackaufgabeMehr;
 /**
  * Ein Zug. `um`: So stand die Serverzeit auf dem Bildschirm, als der Finger kam. Gewertet wird, was man sah, höchstens KNACKEN.leitung
@@ -242,6 +276,11 @@ export type KnackZug = { um: number } & (
   /** Kippt er die Kanne gerade? */
   | { spiel: 'giessen'; giesst: boolean }
   | KnackZugMehr
+  /** Das Stück Weg des Glasschneiders seit dem letzten Zug. */
+  | { spiel: 'schnitt'; punkte: number[] }
+  /** Wohin der Finger den Haken zieht, und wie er den Deckel kippt. Beides gilt, bis es sich ändert. */
+  | { spiel: 'haken'; ziel: Stelle }
+  | { spiel: 'gloeckchen'; neigung: Stelle }
 );
 export interface Knack {
   aufgabe: Knackaufgabe;
@@ -429,7 +468,7 @@ export interface Wannenstand { ueber: number; auf: boolean }
 export interface Badlage { pegel: number; boote: readonly (Flaeche & { treibt?: Punkt })[] }
 
 /** Woran jemand gerade arbeitet. Ein Druck genügt; es endet, wenn er losläuft, fertig ist oder das Alien dazwischenkommt. */
-export type TunZiel = { art: 'kasten'; nr: number } | { art: 'ausgang'; nr: number } | { art: 'pflanze'; nr: number };
+export type TunZiel = { art: 'kasten'; nr: number } | { art: 'ausgang'; nr: number } | { art: 'pflanze'; nr: number } | { art: 'terrarium'; nr: 0 };
 
 export interface Mensch extends Lauffigur {
   id: MenschId;
@@ -470,6 +509,8 @@ export type AlienGeste =
 export interface Griff extends Punkt {
   /** Stand beim Tippen jemand Sichtbares dicht dabei, gilt der Griff ihm, und die Hand läuft ihm nach. */
   mensch: MenschId | null;
+  /** Oder er gilt der ausgebüxten Kreatur. */
+  kreatur?: boolean;
   seit: number;
 }
 
@@ -496,6 +537,8 @@ export interface Alien {
   flitzer: { seit: number } | null;
   /** Die Waffe in der Hand (waffen.ts). Auch damit fängt sie niemanden, und sie behält sie, während sie damit zumacht. */
   waffe: { art: WaffenArt; seit: number } | null;
+  /** Die ausgebüxte Kreatur zappelt in der Hand (kreatur.ts). */
+  kreatur: { seit: number } | null;
   /** Die Faust holt aus; am Ende von `dauer` schlägt sie genau hier ein. */
   schlag: (Punkt3 & { seit: number; dauer: number }) | null;
   /** Restsekunden bis zum nächsten Griff, bis zum nächsten Schlag und bis zum nächsten Horchen. */
@@ -710,6 +753,8 @@ export interface Welt {
   pflanze: PflanzeStand;
   post: PostStand;
   flieger: Fliegerstand;
+  terrarium: TerrariumStand;
+  kreatur: Kreatur;
   /** In der Reihenfolge der Schläge. */
   krater: Krater[];
   /** Feste Zahl von Plätzen (SPUR.plaetze), der älteste Abdruck wird überschrieben. */
@@ -855,6 +900,19 @@ export type EreignisInhalt =
   | ({ art: 'flitzerWurf'; mensch: MenschId | null } & Punkt3)
   /** Ohne jemanden am Steuer kommt er auf oder prallt irgendwo dagegen. `mensch`: Den wirft es dabei heraus. */
   | ({ art: 'flitzerKracht'; mensch: MenschId | null; wucht: number } & Punkt3)
+  /** Am Terrarium ging etwas daneben: Es quietscht, schabt oder klingelt, und die Aufgabe fängt von vorn an. `was`: welche. Die Richtung hört jedes Alien (`laerm`). */
+  | ({ art: 'terrariumLaerm'; mensch: MenschId; was: TerrariumArt } & Punkt3)
+  /** Nur für die Menschen: Der Deckel ist auf, und das Alien weiß von nichts. */
+  | ({ art: 'befreit'; mensch: MenschId } & Punkt3)
+  /** Jetzt trippelt sie durchs Haus. Ab hier hört das Alien nur noch sie. */
+  | ({ art: 'kreaturLos' } & Punkt3)
+  /** Ein Geräusch an ihrer Stelle, solange sie frei ist, immer wieder. `flitzt`: Sie erschrickt und rennt. */
+  | ({ art: 'kreaturLaut'; flitzt: boolean } & Punkt3)
+  | ({ art: 'kreaturGefangen' } & Punkt3)
+  /** Fünfviertelminuten sind um: Sie hat genug und geht von selbst. Ab hier hört das Alien wieder alles. */
+  | ({ art: 'kreaturMuede' } & Punkt3)
+  /** Zurück im Terrarium, der Deckel ist zu. */
+  | { art: 'kreaturDaheim' }
   /** Ein Mensch macht sich an einer Sabotage zu schaffen; die `panne` dazu kommt erst mit dem Einschlag (STREICH.ablauf). `stelle`: ihre Nummer in STREICHE. */
   | ({ art: 'streich'; stelle: number; mensch: MenschId } & Punkt3)
   /** In die Badewanne gefallen (`hinein`) oder beim Schwimmen aus dem Takt gekommen. */
@@ -936,6 +994,9 @@ export interface PflanzeSicht extends Omit<PflanzeStand, 'knackt'> { giesst: boo
 /** Wann die nächste kommt und ob etwas darin steckt, erfährt niemand. */
 export type PostSicht = Pick<PostStand, 'lieferung' | 'seit' | 'faellt'>;
 export type FlitzerSicht = Pick<Flitzer, 'x' | 'y' | 'z' | 'winkel' | 'tempo' | 'lage' | 'fahrer'>;
+/** `besetzt`: Jemand arbeitet gerade daran. `vorbei`: In dieser Runde geht es nicht mehr. `wieder`: um diese Zeit wieder, null: jetzt, oder niemand weiß es, solange sie noch draußen ist. Beim Alien immer dieselben: Es soll nicht mitzählen können. */
+export interface TerrariumSicht extends Pick<TerrariumStand, 'riegel' | 'auf' | 'fortschritt' | 'offen'> { bereit: boolean; besetzt: boolean; vorbei: boolean; wieder: number | null }
+export type KreaturSicht = Kreatur;
 export interface StreichSicht extends Omit<StreichStand, 'mensch'> { mensch: MenschId | null }
 /** Das eigene Knackspiel. `ziel`: woran. */
 export interface KnackSicht { ziel: TunZiel; aufgabe: Knackaufgabe; nr: number; gesperrtBis: number }
@@ -981,6 +1042,7 @@ export interface AlienSicht {
   haelt: Alien['haelt'];
   flitzer: Alien['flitzer'];
   waffe: Alien['waffe'];
+  kreatur: Alien['kreatur'];
   /** Nur bei der Geste `werfen`: in welche Richtung. */
   wurf?: Punkt;
   schlag: Alien['schlag'];
@@ -1032,6 +1094,11 @@ export interface Sicht {
   pflanze: PflanzeSicht;
   post: PostSicht;
   flieger: Fliegerstand;
+  terrarium: TerrariumSicht;
+  /** Wo die Kreatur ist. null: Das Alien sieht sie gerade nicht. Dass sie frei ist, weiß es trotzdem (`nurKreatur`). */
+  kreatur: KreaturSicht | null;
+  /** Solange sie frei ist, übertönt sie für das Alien alles andere. */
+  nurKreatur: boolean;
   /** Wo die Faust einschlug, weiß jeder: Man sieht es noch im Dunkeln. */
   krater: Krater[];
   /** Feste Plätze wie in der Welt; was das Alien nicht sieht, ist bei ihm null. */

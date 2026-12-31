@@ -109,7 +109,7 @@ const flucht = (t: number): Partial<Eingabe> => {
 
 describe('eigene Figur bei 120 ms und 5 % Verlust', () => {
   it('läuft und springt am Boden', () => {
-    const f = pruefe('Boden', { start: { x: 6, y: 0, z: 13 }, sekunden: 20, eingabe: flucht });
+    const f = pruefe('Boden', { start: { x: 22, y: 0, z: 13 }, sekunden: 20, eingabe: flucht });
     // Der größte Wert hängt an einer Hausecke: Auf dem Gerät stieß die Figur an, beim Server kam sie vorbei.
     expect(f.groesster).toBeLessThan(2.8);
     expect(f.daneben).toBeLessThan(0.025);
@@ -173,7 +173,8 @@ describe('eigene Figur bei 120 ms und 5 % Verlust', () => {
   });
 
   it('läuft ohne Knopf in ein Rohr, darin um die Ecke und zurück heraus: Die Figur ist sofort drin, wechselt die Ebene in einem Satz und bleibt auf der Bahn des Servers', () => {
-    const l = ROHRLOECHER[1]!, f = pruefe('Rohr', { start: { ...rohrDavor(l), z: rohrDavor(l).z - 2, y: 0 }, sekunden: 12, eingabe: (t) => (t < 2.4 ? { z: 1 } : t < 5 ? { x: 1 } : t < 8 ? { x: -1, z: 0 } : { x: -1 }) });
+    // Hinter ihm steht gleich das Glashaus: Mehr Anlauf als einen halben Meter gibt es dort nicht.
+    const l = ROHRLOECHER[1]!, f = pruefe('Rohr', { start: { ...rohrDavor(l), z: rohrDavor(l).z - 0.5, y: 0 }, sekunden: 12, eingabe: (t) => (t < 2.4 ? { z: 1 } : t < 5 ? { x: 1 } : t < 8 ? { x: -1, z: 0 } : { x: -1 }) });
     for (const { verlauf, server } of f.fahrten) {
       const drin = verlauf.filter((v) => imRohr(v.y));
       expect(drin.length).toBeGreaterThan(300);
@@ -271,7 +272,7 @@ describe('eigene Figur bei 120 ms und 5 % Verlust', () => {
     expect(daneben).toBeLessThan(0.05);
   });
   it('kommt auch bei wirklich verschluckten Nachrichten wieder zusammen', () => {
-    const f = fahre({ start: { x: 6, y: 0, z: 13 }, sekunden: 20, eingabe: (t) => (t < 17 ? flucht(t) : {}), verschluckt: true });
+    const f = fahre({ start: { x: 22, y: 0, z: 13 }, sekunden: 20, eingabe: (t) => (t < 17 ? flucht(t) : {}), verschluckt: true });
     console.info(`Verschluckt: größter Versatz ${cm(f.messung.groesster)}`);
     const b = f.verlauf.at(-1)!;
     expect(Math.hypot(b.x - f.server.x, b.y - f.server.y, b.z - f.server.z)).toBeLessThan(0.05);

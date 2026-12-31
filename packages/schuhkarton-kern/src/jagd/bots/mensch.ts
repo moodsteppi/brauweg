@@ -12,8 +12,9 @@
  * Laufen ohne `folge` gilt bis zur nächsten Aktion, auch der Sprungknopf: Wer noch einmal springen will, lässt ihn
  *   dazwischen los. Zahlen: bots/werte.ts.
  */
-import { ABLAGEN, AUSGAENGE, LAERMORT, DURCHGAENGE, FLIEGERWEG, ROHRGAENGE, STEIGWEG, KAESTEN, KARTONWEGE, KASTENMASS, LEITER, STREICHE, flaecheUnter, freieSicht, imKarton, istFrei, versteckBei } from '../arena.js';
+import { ABLAGEN, AUSGAENGE, LAERMORT, DURCHGAENGE, FLIEGERWEG, ROHRGAENGE, STEIGWEG, KAESTEN, KARTONWEGE, KASTENMASS, LEITER, STREICHE, TERRARIUMPLATZ, flaecheUnter, freieSicht, imKarton, istFrei, versteckBei } from '../arena.js';
 import { wirdGefuehrt } from '../bewegung.js';
+import { hinterGlas } from '../biosphaere.js';
 import { gedeckt } from '../deckung.js';
 import { DECKENRING } from '../fliegerplatz.js';
 import { GARTENTORE, drinnen, tormitte } from '../grund.js';
@@ -50,6 +51,8 @@ type Vorhaben = { knoten: number; ort: Punkt3; seit: number } & (
   | { art: 'streich'; nr: number }
   /** Aus Neugier: übers Klavier laufen oder auf eine Quietscheente treten (Nummer in KRACHMACHER). */
   | { art: 'klimpern'; nr: number }
+  /** Die Kreatur befreien. */
+  | { art: 'terrarium' }
   /** Draußen: durch dieses Gartentor. */
   | { art: 'tor'; nr: number }
   /** In Deckung oder ins Dunkle. Danach wartet er dort, bis die Hand weg ist. */
@@ -75,6 +78,10 @@ interface Merker {
   streichAb: number;
   koederAb: number;
   klimpertAb: number;
+  /** null: Darüber denkt er erst nach, wenn er aus dem Schuhkarton heraus ist. */
+  terrariumAb: number | null;
+  /** So oft ging ihm dort eben etwas daneben. */
+  terrariumFehler: number;
   vorhaben: Vorhaben | null;
   weg: Wegstueck[];
   /** Dann sucht er spätestens neu, und so schnell nicht noch einmal. */
@@ -112,6 +119,9 @@ interface Merker {
 }
 type Bild = { s: Sicht; ich: MenschSicht; f: Lauffigur; m: Merker; k: BotKontext; sitz: number; lage: Lage };
 
+/** So viel mal so oft wie einen anderen reizt ihn das Terrarium: den Neugierigen, und den, der sich das leise Arbeiten zutraut. */
+const reizt = ({ neugier, geschick }: MenschWesen): number => WESEN.unfug ** neugier * WESEN.zutrauen ** geschick;
+
 /** `wesen`: nur für Proben, für den Ersten, Zweiten, Dritten, der mitspielt. Im Spiel zieht jeder sein eigenes. */
 export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<MenschWesen>): RegelteilFabrik<BotKontext> => () => {
   const merker = new Map<number, Merker>(), lageFuer = lagemacher();
@@ -123,7 +133,7 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
     return {
       wesen: w, st: geschickt(MENSCHEN[staerke], w), eigen, hinaus: null,
       gesehenUm: k.zeit, kennt: new Map(), laune, suchlaune: ABLAGEN.map(() => k.zufall() * VORHABEN.laune), abgesucht: new Set(), kastenLaune: KAESTEN.map(() => k.zufall() * VORHABEN.laune), streichAb: k.zeit + inSpanne(VORHABEN.streich, k.zufall()) / 2, koederAb: k.zeit + (k.zufall() * VORHABEN.koeder[0]) / 2,
-      klimpertAb: w.neugier < WESEN.klimpertAb ? Infinity : k.zeit + inSpanne(VORHABEN.streich, eigen()) / 2, vorhaben: null, weg: [], neuUm: 0, gesuchtUm: -Infinity,
+      klimpertAb: w.neugier < WESEN.klimpertAb ? Infinity : k.zeit + inSpanne(VORHABEN.streich, eigen()) / 2, terrariumAb: null, terrariumFehler: 0, vorhaben: null, weg: [], neuUm: 0, gesuchtUm: -Infinity,
       uebergangSeit: null, hobAb: false, gesperrt: new Map(), gefahr: null, flucht: null, wartetBis: 0, lauert: null, ueberlegtBis: 0,
       steckt: { x: 0, z: 0, seit: 0, zuletzt: 0 }, springt: false, welle: null, zappelt: null, rappelt: null, versatz: { x: 0, z: 0 }, knack: neueKnackhand(), zugUm: null,
       fliegt: nimmtDenFlieger(w, eigeneFolge(1 - laune[0]! / VORHABEN.laune)()), luft: neueFliegerhand(),
@@ -151,8 +161,8 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
   }
   /** Ist das Alien da und kann etwas tun? */
   const alienDa = (s: Sicht): boolean => aliensIn(s).some((a) => !pflichtVon(a));
-  /** In seinem Licht, oder kurz davor. Mauern und hohe Möbel halten es auf, und der Boden auch; im Schuhkarton greift es niemanden. */
-  const imLicht = ({ s, m }: Bild, p: Punkt3): boolean => !untenDrin(p.y) && !imKarton(p) && handlichter(s).some((h) => weit(h, p) < h.licht + vorsicht(m) && freieSicht(h, p) && !gedeckt(h, p));
+  /** In seinem Licht, oder kurz davor. Mauern und hohe Möbel halten es auf, und der Boden auch; im Schuhkarton und im Terrarium greift es niemanden. */
+  const imLicht = ({ s, m }: Bild, p: Punkt3): boolean => !untenDrin(p.y) && !imKarton(p) && !hinterGlas(p) && handlichter(s).some((h) => weit(h, p) < h.licht + vorsicht(m) && freieSicht(h, p) && !gedeckt(h, p));
 
   // -------------------------------------------------------------- Fliehen
 
@@ -181,7 +191,7 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
       if (k.zeit < m.flucht.bis && l > 0.25) { laufe(b, dx / l, dz / l, steckt(b)); return true; }
       m.flucht = null; m.neuUm = 0;
     }
-    if (f.hochzug || (!f.amBoden && !f.klettert) || untenDrin(f.y) || imKarton(f)) return false;
+    if (f.hochzug || (!f.amBoden && !f.klettert) || untenDrin(f.y) || imKarton(f) || hinterGlas(f)) return false;
     // Unter dem Tisch zählt nur, ob die Hand genau diesen Tisch will.
     // Im Grünen sieht es ihn nicht: Da schreckt ihn erst, wenn es zugreift, und im Heckengang nicht einmal das.
     const gruen = gruenBei(ich)?.art;
@@ -290,6 +300,21 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
     return beste;
   }
 
+  /**
+   * Steht das Terrarium in der Nähe, ist frei, und hat er Lust darauf? Ohne Alien im Haus wäre es verschenkt. Ein näheres Kästchen geht vor, dem
+   * Geschickten auch ein weiteres (sonst säße gerade der dort, der die meisten Schlüssel holt); der Neugierige lässt es eher stehen.
+   */
+  function befreien(b: Bild, karte: Karte): Vorhaben | null {
+    const { s, ich, m, k } = b;
+    const dabei = m.vorhaben?.art === 'terrarium' && amWerk(ich.zustand);
+    m.terrariumAb ??= k.zeit + inSpanne(VORHABEN.terrarium, m.eigen()) / reizt(m.wesen) / 2;
+    if (!dabei && (!s.terrarium.bereit || s.terrarium.besetzt || k.zeit < m.terrariumAb || !aliensIn(s).some((a) => a.pflicht === null))) return null;
+    const { x, y, z } = TERRARIUMPLATZ, knoten = knotenBei(netz(), { x, y, z }, 1);
+    if (knoten < 0 || (!dabei && karte.dauer[knoten]! >= VORHABEN.terrariumWeit * jeNeugier(m, WESEN.umweg))) return null;
+    const kasten = dabei || alleSchluessel(s.schluessel) ? null : schluessel(b, karte);
+    return kasten && karte.dauer[kasten.knoten]! + VORHABEN.schluessel - WESEN.kasten * (m.wesen.geschick - m.wesen.neugier) < karte.dauer[knoten]! ? null : { art: 'terrarium', knoten, ort: { x, y, z }, seit: k.zeit };
+  }
+
   /** Geht es hier hinaus, sobald alle Schlüssel da sind? */
   const bereit = ({ s, m }: Bild, nr: number): boolean => { const weiss = m.kennt.get(nr); return weiss === 'offen' || (weiss === 'verriegelt' && istVersorgt(s.durchgaenge[nr]!, s.werkzeuge)); };
   /**
@@ -374,7 +399,7 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
       return ich.geheim?.verdeckt ? { art: 'fort', knoten: knotenBei(netz(), ich), ort: { x: ich.x, y: ich.y, z: ich.z }, seit: k.zeit } : fort(b, karte);
     }
     if (k.zeit < m.wartetBis && m.vorhaben?.art === 'fort') return m.vorhaben;
-    return streich(b, karte) ?? zumFlieger(b, karte) ?? (alleSchluessel(s.schluessel) ? hinaus(b, karte) : null) ?? vorbereiten(b, karte);
+    return streich(b, karte) ?? zumFlieger(b, karte) ?? befreien(b, karte) ?? (alleSchluessel(s.schluessel) ? hinaus(b, karte) : null) ?? vorbereiten(b, karte);
   }
 
   // -------------------------------------------------------------- Laufen
@@ -457,6 +482,10 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
     if (v.art === 'fort') { steh(b); return imLicht(b, ich) || k.zeit < m.wartetBis; }
     // Alle Schlüssel sind da, während er noch am letzten Kästchen sitzt: weiter zum Ausgang.
     const vorbei = v.art === 'schluessel' && alleSchluessel(s.schluessel);
+    if (v.art === 'terrarium' && amWerk(ich.zustand)) {
+      m.terrariumFehler += s.ereignisse.filter((e) => e.art === 'terrariumLaerm' && e.mensch === ich.id).length;
+      if (m.terrariumFehler >= VORHABEN.terrariumFehler && k.handeln(sitz, { art: 'lassen' })) return false;
+    }
     if (!vorbei && amWerk(ich.zustand)) { steh(b); knacke(b); return true; }
     if (v.art === 'hinaus' && m.kennt.get(v.nr) === 'zu') return false;
     if (hatGesehen(b, v)) return false;
@@ -468,6 +497,7 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
     steh(b);
     if (v.art === 'klimpern') { m.klimpertAb = k.zeit + inSpanne(VORHABEN.streich, m.eigen()) / jeNeugier(m, WESEN.unfug); return false; }
     if (v.art === 'streich') { const bis = (s: Spanne): number => k.zeit + inSpanne(s, k.zufall()) / jeNeugier(m, WESEN.unfug); if (LAERMORT[v.nr] !== undefined) m.koederAb = bis(VORHABEN.koeder); else m.streichAb = bis(VORHABEN.streich); }
+    if (v.art === 'terrarium') { m.terrariumAb = k.zeit + inSpanne(VORHABEN.terrarium, m.eigen()) / reizt(m.wesen); m.terrariumFehler = 0; }
     return k.handeln(sitz, { art: 'tun' }) && v.art !== 'streich';
   }
 

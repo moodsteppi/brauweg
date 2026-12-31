@@ -25,6 +25,7 @@ import { Vector2, Vector3, Vector4, type Material, type Object3D, type Perspecti
 import { BETT, FEST, HANDHOCH, HOCHPLATTEN, imSchrank, INNEN, KARTON, klemme, MAUER, MAUERN, MAUSELOECHER, MOEBEL, PAPPE, RAUMSCHIFF, RUTSCHBAHN, RUTSCHE as SPULE, SCHRANK, TUEREN, unterkante, type Moebel } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { BAD, BADTUER } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
 import { BETTARTEN, unterBett } from '@brauweg/schuhkarton-kern/jagd/bett';
+import { FELS, inHoehle } from '@brauweg/schuhkarton-kern/jagd/biosphaere';
 import { DECKMOEBEL } from '@brauweg/schuhkarton-kern/jagd/deckung';
 import { GARAGE, GARAGENTIEFE, GARAGENTOR, GARTENTUEREN, inGarage } from '@brauweg/schuhkarton-kern/jagd/grund';
 import type { Punkt, Punkt3, Rechteck } from '@brauweg/schuhkarton-kern/jagd/typen';
@@ -80,6 +81,9 @@ const BETTDECKE = 'riesenbett';
 const irrwand = (m: Moebel): boolean => imSchrank(m) || BETTARTEN.has(m.art);
 /** Ab dieser Höhe über dem Garagenboden gehört die Spule zu ihrem oberen Teil: Er fängt unter der Stelle an, an der sie geteilt gebaut ist (antriebsspule.ts). */
 const SPULENOBERTEIL = 2.7;
+/** Über der Höhle im Terrarium geht alles weg, was höher liegt als hier, aber nur für den, der darin ist, und nur, wenn die Kamera darüber oder vor dem Felsen steht (hochkant tut sie das bei den Aufgaben am Glas). Draußen wird jeder Brocken für sich durchscheinend. */
+// Der Schnitt liegt knapp unter dem Sturz über dem Eingang: Hochkant steht die Kamera so dicht davor, dass schon ein Streifen davon das halbe Bild füllte.
+const HOEHLENDACH = 'hoehlendach', HOEHLENSCHNITT = FELS.mund.hoch - 0.04, UNTERM_DACH = 1.95;
 const RUTSCHE = 'rutsche', RUTSCHE_OBEN = 'rutsche-oben', SCHIFFSBODEN = 'raumschiff-boden', BAHN: readonly Punkt3[] = RUTSCHBAHN.map(insBild);
 /** Wer auf ihr sitzt, unter dem bleibt sie stehen, auch wenn er schon tiefer ist als ihr oberes Ende. */
 const rutscht = (p: Punkt3): boolean => BAHN.some((b, i) => {
@@ -158,6 +162,7 @@ function sammle(): Koerper[] {
     ...MOEBEL.filter((m) => m.art === BETTDECKE).map((m) => um(BETTDECKE, ...imZimmer(m, 0.3), m.y + 6, [voll(m, m.y, unterkante(m))], unterkante(m) - 0.1, true)),
     um(sturz.id, ...schrankwand(sturz), sturz.y + 6, [voll(sturz, sturz.y, unterkante(sturz))], unterkante(sturz) - 0.2),
     ...HOCHPLATTEN.map((p) => hier(p, um(p.art, ...imZimmer(p, 0.3), p.y + 6, [voll(p, p.y, unterkante(p))], unterkante(p) - 0.1, true))),
+    um(HOEHLENDACH, FELS.x0 - 0.3, FELS.x1 + 0.3, FELS.schacht.z1 - 0.4, FELS.z1 + 1.6, HOCH, [voll({ x: (FELS.x0 + FELS.x1) / 2, z: (FELS.schacht.z1 + FELS.z1) / 2, b: FELS.x1 - FELS.x0, t: FELS.z1 - FELS.schacht.z1 }, FELS.dach, FELS.decke)], HOEHLENSCHNITT),
     // Unter dem Blech läuft man hindurch, und die Spule ist rund: Ein einziger Kasten um alles träfe auch, wer weit daneben steht.
     drunten(um(RUTSCHE, SPULE.x - SPULE.b / 2 - 0.3, mitte.x + fuss + 0.6, g.z0 + 0.1, mitte.z + fuss + 0.4, 8.5, rutschteile.map((f) => voll(f.rund ? { ...f, b: f.b * 0.86, t: f.t * 0.86 } : f, f.y, unterkante(f))), 0.02, true)),
     drunten(um(RUTSCHE_OBEN, SPULE.x - SPULE.b / 2 - 0.3, mitte.x + fuss + 0.6, g.z0 + 0.1, mitte.z + fuss + 0.4, 8.5, [voll({ ...mitte, b: 2 * fuss * 0.86, t: 2 * fuss * 0.86 }, 7.4, SPULENOBERTEIL)], SPULENOBERTEIL, true)),
@@ -197,7 +202,7 @@ const kriecht = (p: Punkt3): boolean => p.y < KRIECHT - tiefe(p);
  * Wer gerade durch die Außenwand schlüpft oder unter einer Mauer hindurchkriecht, steckt mitten darin. Dann muss sie ringsum weg, sonst
  * sähe man von der Flucht nur eine halbe Pappwand.
  */
-const stecktIn = (k: Koerper, p: Punkt3): boolean => { const rand = kriecht(p) ? 0.9 : k.aussen ? 0.2 : -9; return k.teile.some((r) => Math.abs(p.x - r.x) < r.b / 2 + rand && Math.abs(p.z - r.z) < r.t / 2 + rand); };
+const stecktIn = (k: Koerper, p: Punkt3): boolean => { if (k.name === HOEHLENDACH) return inHoehle(p); const rand = kriecht(p) ? 0.9 : k.aussen ? 0.2 : -9; return k.teile.some((r) => Math.abs(p.x - r.x) < r.b / 2 + rand && Math.abs(p.z - r.z) < r.t / 2 + rand); };
 /** Bauch, Kopf und beide Schultern. */
 export function stellenAn(kamera: Punkt3, figur: Punkt3): Punkt3[] {
   const l = Math.hypot(figur.x - kamera.x, figur.z - kamera.z) || 1, sx = (-(figur.z - kamera.z) / l) * 0.3, sz = ((figur.x - kamera.x) / l) * 0.3;
@@ -208,7 +213,7 @@ export function davor(kamera: Punkt3, figur: Punkt3, schon: readonly Koerper[] =
   const ziele = stellenAn(kamera, figur);
   // Auf den letzten Metern fährt die Kamera zwischen den Windungen und mitten durch den Glaskern. Dann geht weg, was darüber noch kommt, und das Blech unter ihm bleibt.
   const faehrt = rutscht(figur), da = (k: Koerper): boolean => (k.name === RUTSCHE ? !faehrt : k.name !== RUTSCHE_OBEN || (faehrt && figur.y < k.y0 - 0.8));
-  return KOERPER.filter((k) => da(k) && !(k.name === SCHIFFSBODEN && imSchiff(figur)) && (stecktIn(k, figur) || (k.name === BETTDECKE && unterBett(figur)) || k.teile.some((r) => !traegt(r, figur) && ziele.some((z) => trifft(kamera, z, r, schon.includes(k))))));
+  return KOERPER.filter((k) => da(k) && (k.name === HOEHLENDACH ? inHoehle(figur) && (kamera.y > UNTERM_DACH || kamera.z > FELS.z1) : !(k.name === SCHIFFSBODEN && imSchiff(figur)) && (stecktIn(k, figur) || (k.name === BETTDECKE && unterBett(figur)) || k.teile.some((r) => !traegt(r, figur) && ziele.some((z) => trifft(kamera, z, r, schon.includes(k)))))));
 }
 /** Sieht man von dieser Figur überhaupt etwas, wenn `fest` stehen bleibt? Schon eine Schulter genügt. */
 const zuSehen = (kamera: Punkt3, figur: Punkt3, fest: readonly Koerper[]): boolean => stellenAn(kamera, figur).some((z) => !fest.some((k) => k.teile.some((r) => !traegt(r, figur) && trifft(kamera, z, r, false))));

@@ -7,6 +7,7 @@
  */
 import { BETT, HANDMAUERN, HOCHPLATTEN, KARTONWAENDE, MASCHINENTEILE, MOEBEL, SCHRANK, unterkante } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { BETTARTEN } from '@brauweg/schuhkarton-kern/jagd/bett';
+import { FELS } from '@brauweg/schuhkarton-kern/jagd/biosphaere';
 import { AUSSENWAENDE, HINDERNISSE, KRONE } from '@brauweg/schuhkarton-kern/jagd/grund';
 import type { Flaeche, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 
@@ -20,11 +21,13 @@ const SCHRANKKLOTZ: Flaeche = { id: 'schrank', x: (SCHRANK.x0 + SCHRANK.x1) / 2,
 const BETTKLOTZ: Flaeche = { id: 'bett', x: (BETT.x0 + BETT.x1) / 2, z: (BETT.z0 + BETT.z1) / 2, b: BETT.x1 - BETT.x0, t: BETT.z1 - BETT.z0, y: BETT.oben, dicke: BETT.oben };
 /** Mitten im Laub sähe man nichts. Etwas schmaler als die Krone, weil sie rund ist. */
 const KRONEN: readonly Flaeche[] = HINDERNISSE.filter((h) => h.art === 'baum').map((h) => ({ id: `krone-${h.id}`, x: h.x, z: h.z, b: 1.7 * KRONE.radius, t: 1.7 * KRONE.radius, y: KRONE.oben, dicke: KRONE.oben - KRONE.unten }));
+/** Durch das Glas vom Terrarium schaut sie hindurch, nur am Felsen darin ist Schluss. In der Höhle steckt man selbst in diesem Klotz, dann schaut sie von oben hinein. */
+const FELSKLOTZ: Flaeche = { id: 'fels', x: (FELS.x0 + FELS.x1) / 2, z: (FELS.z0 + FELS.z1) / 2, b: FELS.x1 - FELS.x0, t: FELS.z1 - FELS.z0, y: FELS.dach, dicke: FELS.dach };
 export const HAELT_AUF: readonly Flaeche[] = [
   ...KRONEN,
   // Ein Mauseloch ist auch für sie keine Lücke.
-  ...HANDMAUERN, ...AUSSENWAENDE, ...KARTONWAENDE, ...HOCHPLATTEN, SCHRANKKLOTZ, BETTKLOTZ,
-  ...[...MOEBEL.filter((m) => m.art !== 'schrankwand' && m.art !== 'waesche' && m.art !== 'schuhkartons' && m.art !== 'pappwand' && m.art !== 'riesenbett' && !BETTARTEN.has(m.art)), ...HINDERNISSE, ...MASCHINENTEILE].filter((f) => Math.max(f.b, f.t) >= BREIT && f.dicke >= HOCH),
+  ...HANDMAUERN, ...AUSSENWAENDE, ...KARTONWAENDE, ...HOCHPLATTEN, SCHRANKKLOTZ, BETTKLOTZ, FELSKLOTZ,
+  ...[...MOEBEL.filter((m) => m.art !== 'schrankwand' && m.art !== 'waesche' && m.art !== 'schuhkartons' && m.art !== 'pappwand' && m.art !== 'riesenbett' && !BETTARTEN.has(m.art) && m.art !== 'terrarium'), ...HINDERNISSE, ...MASCHINENTEILE].filter((f) => Math.max(f.b, f.t) >= BREIT && f.dicke >= HOCH),
 ];
 
 /** Der Anteil der Strecke von `auge` nach `nach`, den die Kamera nach hinten kommt, bevor etwas sie aufhält; 1 ist alles. */

@@ -40,7 +40,7 @@ function druecke(r: Runde, f: Mensch): TatArt {
   if (f.luftweg) return f.luftweg.art === 'zielt' ? 'zielen' : f.luftweg.art === 'seil' ? 'hangeln' : 'abheben';
   if (f.zustand === 'faehrt') return 'einsteigen';
   if (vorher.zustand === 'faehrt') return 'aussteigen';
-  return f.zustand === 'knackt' ? (f.tutAn?.art === 'pflanze' ? 'giessen' : 'knacken') : 'nichts';
+  return f.zustand !== 'knackt' ? 'nichts' : f.tutAn?.art === 'pflanze' ? 'giessen' : f.tutAn?.art === 'terrarium' ? 'terrarium' : 'knacken';
 }
 
 /** Zwischen Kanne und Kante. */

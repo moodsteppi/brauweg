@@ -94,7 +94,7 @@ export function Minispiel({ pflicht, pannen, zeit, fliegt = false, alien = 0, gu
 const versatz = (sekunden: number): CSSProperties => ({ '--skm-seit': `${-Math.max(0, sekunden).toFixed(2)}s` }) as CSSProperties;
 
 /** So breit ist das Bild je Höhe. Bis es gemessen ist, eines wie auf dem Handy. */
-function useSeiten(flaeche: RefObject<HTMLDivElement | null>): number {
+export function useSeiten(flaeche: RefObject<HTMLDivElement | null>): number {
   const hoch = useHochkant(), [gemessen, setze] = useState<number | null>(null);
   useLayoutEffect(() => {
     const miss = (): void => { const r = flaeche.current!.getBoundingClientRect(); setze(r.width > 0 && r.height > 0 ? r.width / r.height : null); };

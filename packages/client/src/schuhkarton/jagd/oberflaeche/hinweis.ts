@@ -7,6 +7,7 @@
  */
 import { DOMINO, DURCHGAENGE, drinnen, FLIEGERWEG, HEIZREGLER, imKarton } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { lochDarunter } from '@brauweg/schuhkarton-kern/jagd/dinge';
+import { GLASHAUS, hinterGlas } from '@brauweg/schuhkarton-kern/jagd/biosphaere';
 import { kartonweg } from '@brauweg/schuhkarton-kern/jagd/karton';
 import { aliensIn, alleSchluessel, ausgangZu, istVersorgt, streicheAus, vorDurchgang, vorOffenem, vorPanne, waffePasst, werkzeugFuer } from '@brauweg/schuhkarton-kern/jagd/tun';
 import { imRohr } from '@brauweg/schuhkarton-kern/jagd/rohre';
@@ -95,6 +96,8 @@ export interface Seit {
   streichSeit: number | null;
   /** Seit wann man zum ersten Mal im Flitzer sitzt. */
   flitzerSeit: number | null;
+  /** Seit wann die Kreatur frei herumläuft; null, solange nicht. Und so oft lief sie schon. */
+  losSeit: number | null;
   /** Seit wann man nur noch zuschaut. */
   zuschautSeit: number | null;
   /** Zeit der letzten Sicht: Springt sie zurück, hat eine neue Runde begonnen. */
@@ -106,8 +109,10 @@ export interface Echo extends Punkt { mensch: MenschId; um: number }
 /** Was zu hören war. Es steht in keiner Sicht, sondern kommt als Vorfall; das Gerät merkt sich das Letzte davon. */
 export interface Gehoert { echos: readonly Echo[]; /** Da hob jemand mit dem Papierflugzeug ab. */ abflug?: number | null; /** Da hat sich jemand beim Knacken vertan. Spielzeit, null = noch nie. */ gescheppert: number | null;
   /** Beim Alien: aller Krach dieser Runde, je mit der groben Richtung (krach.ts). Beim Menschen: wann er selbst welchen gemacht hat. */
-  laerm: readonly { um: number; richtung: number }[]; krach: readonly number[] }
-export const STILLE: Gehoert = { echos: [], gescheppert: null, laerm: [], krach: [] };
+  laerm: readonly { um: number; richtung: number }[]; krach: readonly number[];
+  /** Beim Alien: wo es seine ausgebüxte Kreatur zuletzt gehört hat. */
+  tier: (Punkt & { um: number }) | null }
+export const STILLE: Gehoert = { echos: [], gescheppert: null, laerm: [], krach: [], tier: null };
 
 /** Das Wichtigste, was diese Sicht über Ausgänge und Werkzeuge mehr weiß als die vorige. Wer etwas aufhebt, erfährt nebenbei, wo es hinausgeht. */
 function fundAus({ bekannt }: Seit, { durchgaenge, werkzeuge, zeit }: Sicht): Fund | null {
@@ -129,6 +134,9 @@ function fundAus({ bekannt }: Seit, { durchgaenge, werkzeuge, zeit }: Sicht): Fu
 const weit = (a: Punkt, b: Punkt): number => Math.hypot(a.x - b.x, a.z - b.z);
 /** Auch wer schon durch das Loch oder am Seil unterwegs ist, zählt noch als im Schuhkarton. */
 const nochImKarton = (f: MenschSicht): boolean => (f.gang === null ? imKarton(f) : DURCHGAENGE[f.gang]!.karton);
+/** Er steht außen an der Scheibe und schaut hinein. Wo es hineingeht, sieht man nicht von jeder Seite. */
+const AM_GLAS = 1.6;
+const amGlashaus = ({ x, y, z }: MenschSicht): boolean => y > -0.3 && y < 1.5 && !hinterGlas({ x, y, z }) && x > GLASHAUS.x0 - AM_GLAS && x < GLASHAUS.x1 + AM_GLAS && z > GLASHAUS.z0 - AM_GLAS && z < GLASHAUS.z1 + AM_GLAS;
 /** Der Kreis der Hand ist so nah, dass man ihn am Boden sieht. */
 const KREIS_NAH = 4;
 /** Ist die Hand so nah und ein Loch auch, ist es der beste Fluchtweg. */
@@ -181,13 +189,14 @@ export function merke(vorher: Seit | null, sicht: Sicht): Seit {
     neueWaffe: neu ? { art: neu.art, um: zeit } : alt?.neueWaffe ?? null,
     streichSeit: alt?.streichSeit ?? (f && !imKasten && streicheAus(sicht).some((s) => s.bereit && s.nr !== DOMINO && s.nr !== HEIZREGLER) ? zeit : null),
     flitzerSeit: alt?.flitzerSeit ?? (f?.zustand === 'faehrt' ? zeit : null),
+    losSeit: sicht.nurKreatur ? alt?.losSeit ?? zeit : null,
     zuschautSeit: ich.mensch !== null && !f ? alt?.zuschautSeit ?? zeit : null,
     zuletzt: zeit,
   };
 }
 
 /** So lange stehen die kurzen Hinweise (Sekunden). */
-export const KURZ = { zuschauen: 9, karton: 5, insLoch: 3, kreis: 4, istWeg: 2.5, endspurt: 4, ziel: 6, panne: 4, wahl: 6, suchen: 5, gehoert: 2.5, unten: 5, garten: 4, laut: 2.5, fund: 4, streich: 6, flitzer: 4, koeder: 4, verlaengerung: 6, waffe: 5, machtZu: 3.5 } as const;
+export const KURZ = { zuschauen: 9, karton: 5, insLoch: 3, kreis: 4, istWeg: 2.5, endspurt: 4, ziel: 6, panne: 4, wahl: 6, suchen: 5, gehoert: 2.5, unten: 5, garten: 4, laut: 2.5, fund: 4, streich: 6, flitzer: 4, koeder: 4, verlaengerung: 6, waffe: 5, machtZu: 3.5, los: 5 } as const;
 /** Hebt oder pustet die Hand so nah etwas weg, ist es das eigene Versteck. */
 const MEIN_VERSTECK = 2.4;
 /** So viele Sekunden im Schuhkarton, dann steht da, dass es auch eine Leiter gibt. */
@@ -283,7 +292,8 @@ export function hinweisMensch(sicht: Sicht, ich: MenschSicht | null, tat: Tat | 
   if (stadt) return stadt;
   const koeder = koedersatz(sicht, ich, stufe);
   if (koeder) return koeder;
-  if (stufe === null && krach.length <= ERKLAERT && frisch(zeit, krach.at(-1) ?? null, KURZ.laut)) return { text: 'laut', ton: 'warnung' };
+  if (frisch(zeit, seit.losSeit, KURZ.los)) return { text: 'befreit', ton: 'gross' };
+  if (stufe === null && !sicht.nurKreatur && krach.length <= ERKLAERT && frisch(zeit, krach.at(-1) ?? null, KURZ.laut)) return { text: 'laut', ton: 'warnung' };
   if (frisch(zeit, seit.kreisSeit, KURZ.kreis)) return { text: 'kreis', ton: 'warnung' };
   // Mit dem Flitzer passt niemand hinein.
   if (ich.zustand !== 'klettert' && ich.zustand !== 'faehrt' && fluchtInsLoch(sicht, ich, seit)) return { text: 'insLoch', ton: 'gross' };
@@ -317,7 +327,11 @@ export function hinweisMensch(sicht: Sicht, ich: MenschSicht | null, tat: Tat | 
   if (tat.art === 'dach') return ruhig('dach');
   // Wozu eine welke Pflanze gut sein soll, sieht man ihr nicht an.
   if (tat.art === 'giessen') return ruhig('giessen');
+  // Dass es hier auf Stille ankommt und wozu das gut ist, sieht man dem Glas auch nicht an.
+  if (tat.art === 'terrarium') return ruhig('terrarium');
   // Zählt der Knopf herunter, sagt er alles selbst. Sonst fragt man sich, warum hier nichts geht.
+  if (tat.pause?.art === 'terrarium' && tat.pause.lage === 'spaeter') return ruhig('terrariumLeer');
+  if (amGlashaus(ich) && sicht.terrarium.bereit && !sicht.terrarium.vorbei) return ruhig('terrariumLoch');
   if (tat.pause && tat.pause.lage !== 'zaehlt') return ruhig(tat.pause.lage === 'vorbei' ? 'pauseVorbei' : 'pauseSpaeter');
   if (ziel?.hinauf && ziel.weit <= DAVOR && seit.kletterungen < ERKLAERT && ich.zustand !== 'faehrt') return ruhig('hinauf');
   // Zum ersten Mal draußen: erst, was zu suchen ist, dann, was noch.
@@ -335,6 +349,7 @@ export function hinweisAlien(sicht: Sicht, seit: Seit, { echos, gescheppert, abf
   const { zeit, alien } = sicht;
   // Solange es repariert, gehört der Schirm dem Minispiel.
   if (alien.pflicht) return null;
+  if (alien.kreatur) return ruhig('kreaturHand');
   // Der andere ist gleich weg, und die Hand ist voll.
   if (alien.traegt && sicht.menschen.some((m) => m.id !== alien.traegt!.id && m.zustand !== 'geworfen' && !m.blinkt && !drinnen(m) && weit(m, alien.hand) < WURF.weite)) return { text: 'wirf', ton: 'gross' };
   const luft = alien.traegt ? null : fliegersatzAlien(sicht, abflug);
@@ -342,6 +357,8 @@ export function hinweisAlien(sicht: Sicht, seit: Seit, { echos, gescheppert, abf
   // Genau so lange, wie der Server auch den Ort dazu schickt.
   if (sicht.ausbrecher.length) return { text: 'ausbruch', ton: 'warnung' };
   if (luft) return luft;
+  // Ab jetzt hört es nichts anderes mehr: Ohne den Satz sucht es den Fehler bei sich.
+  if (frisch(zeit, seit.losSeit, KURZ.los)) return { text: 'kreaturLos', ton: 'warnung' };
   // Ab der Hälfte eilt es.
   if (alien.traegt) return (sicht.menschen.find((m) => m.id === alien.traegt!.id)?.zappeln ?? 0) >= 0.5 ? { text: 'reisstSichLos', ton: 'warnung' } : ruhig('inKarton');
   if (alien.haelt) return lochDarunter(alien.haelt.nr, alien.hand, sicht.dinge) ? { text: 'zudecken', ton: 'wichtig' } : ruhig('abstellen');
@@ -354,6 +371,7 @@ export function hinweisAlien(sicht: Sicht, seit: Seit, { echos, gescheppert, abf
   if (neueWaffe && frisch(zeit, neueWaffe.um, KURZ.waffe) && sicht.waffen.some((w) => w.art === neueWaffe.art && w.lage === 'liegt')) return { text: 'waffeDa', ton: 'wichtig', waffe: neueWaffe.art, farbe: farbeVon(sicht, neueWaffe.art) };
   if (seit.phase === 'verlaengerung' && frisch(zeit, seit.phaseSeit, KURZ.verlaengerung)) return { text: 'verlaengerungAlien', ton: 'gross' };
   if (seit.phase === 'endspurt' && frisch(zeit, seit.phaseSeit, KURZ.endspurt)) return { text: 'endspurtAlien', ton: 'wichtig' };
+  if (sicht.nurKreatur) return ruhig('kreaturFang');
   if (seit.reparaturen === 1 && frisch(zeit, seit.stufeSeit, KURZ.suchen)) return { text: 'suchen', ton: 'wichtig' };
   if (seit.reparaturen === 1 && frisch(zeit, seit.stufeSeit, 2 * KURZ.suchen)) return ruhig('waende');
   // Wer danebengreift, lernt daran, was der Kreis bedeutet.

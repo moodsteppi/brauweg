@@ -6,7 +6,7 @@ import { loesung } from '@brauweg/schuhkarton-kern/jagd/knack/kippkasten';
 import { gruen, zeigerOrt } from '@brauweg/schuhkarton-kern/jagd/knack/schloss';
 import { besteLinie } from '@brauweg/schuhkarton-kern/jagd/knack/trennen';
 import { staubfeld } from '@brauweg/schuhkarton-kern/jagd/knack/wischen';
-import type { DrahtAufgabe, KnackArt, KnackZug, Knackaufgabe, WippeAufgabe } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { DrahtAufgabe, KnackArt, KnackZug, Knackaufgabe, Stelle, WippeAufgabe } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { DT, KNACK, KNACKEN } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -46,6 +46,9 @@ const ZUEGE: { [A in KnackArt]: (um: number) => [KnackZug, KnackZug] } = {
   schatten: (um) => [{ spiel: 'schatten', nr: 0, ort: [100, 110], um }, { spiel: 'schatten', nr: 2, ort: [250, 120], um: um + 0.1 }],
   kaefer: (um) => [{ spiel: 'kaefer', feilt: true, um }, { spiel: 'kaefer', feilt: false, um: um + 0.1 }],
   giessen: (um) => [{ spiel: 'giessen', giesst: true, um }, { spiel: 'giessen', giesst: false, um: um + 0.1 }],
+  schnitt: (um) => { const [, b, c] = AUFGABEN.schnitt.linie; return [{ spiel: 'schnitt', punkte: [...b!], um }, { spiel: 'schnitt', punkte: [...c!], um: um + 0.2 }]; },
+  haken: (um) => { const [[x, y]] = AUFGABEN.haken.bahn as [Stelle]; return [{ spiel: 'haken', ziel: [x + 3, y], um }, { spiel: 'haken', ziel: [x, y + 3], um: um + 0.1 }]; },
+  gloeckchen: (um) => [{ spiel: 'gloeckchen', neigung: [0.3, 0], um }, { spiel: 'gloeckchen', neigung: [-0.3, 0], um: um + 0.1 }],
 };
 const T = 10 + ANLAUF;
 /** Die Wippe fiele bis dahin mehrmals, wenn sie schon seit 0 liefe; der Käfer schläft erst jetzt ein, und im Topf wäre kein Wasser mehr. */

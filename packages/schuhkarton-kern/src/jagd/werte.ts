@@ -5,7 +5,7 @@
  * (test/jagd-ausgleich-simulation.ts).
  */
 import { KNACKZAHLEN } from './knack/zahlen.js';
-import type { KrachArt, DurchgangArt, Farbe, Form, KnackArt, Menschenzahl, Muster, Pannenart, SpielArt, Stoerung, WaffenArt, Zahlen } from './typen.js';
+import type { KrachArt, DurchgangArt, Farbe, Form, KnackArt, Menschenzahl, Muster, Pannenart, SpielArt, Stoerung, WaffenArt, TerrariumArt, Zahlen } from './typen.js';
 
 /** Takte je Sekunde. Server, Vorhersage im Client und Tests rechnen mit genau diesem Schritt. */
 export const TAKT = 20;
@@ -330,6 +330,10 @@ export const KASTEN = {
 
 /** Die Karte, auf der geknackt wird: In diesem Feld stehen alle Orte auf ihr, auf dem Handy rund ein Pixel je Einheit. */
 export const KNACKFELD = { b: 360, h: 140 } as const;
+/** Dasselbe für die drei Spiele am Terrarium. Es passt hochkant wie quer auf den Bildschirm. */
+export const TERRARIUMFELD = { b: 400, h: 280 } as const;
+/** Der Reihe nach: Loch in die Scheibe, durch das Loch den Riegel ziehen, Deckel anheben. */
+export const TERRARIUMSPIELE: readonly TerrariumArt[] = ['schnitt', 'haken', 'gloeckchen'];
 /** Was an Kästchen und Ausgängen vorkommt. Am selben bekommt niemand eines zweimal. */
 export const KNACKSPIELE: readonly KnackArt[] = ['schloss', 'wischen', 'latten', 'draht', 'tresor', 'merken', 'wippe', 'trennen', 'knoten', 'welle', 'kippkasten', 'echo', 'halbieren', 'schatten', 'kaefer'];
 /** Knackspiele. Eines dauert einen geübten Menschen zwei bis viereinhalb Sekunden: Länger ist niemand vor der Hand sicher. */
@@ -370,6 +374,20 @@ export const KNACK = {
   /** `genau`: So viel darf fehlen, dann liegt sie in der Rille. `weg`: So viel fehlt am Anfang, in beidem. */
   welle: { wellen: { von: 1.5, bis: 4, genau: 0.13, weg: { von: 0.7, bis: 1.2 } }, hoehe: { von: 14, bis: 52, genau: 5, weg: { von: 12, bis: 19 } }, halten: 0.35 },
   ...KNACKZAHLEN,
+  /**
+   * Die drei am Terrarium, im Feld TERRARIUMFELD. Jedes dauert ohne Fehler sechs bis zehn Sekunden und verzeiht nichts: Ein Fehler macht Lärm und wirft an den Anfang zurück.
+   *
+   * Schnitt: `beulen` sind [so oft je Umlauf, so tief]. `daneben`: So weit neben der Linie quietscht es, `hast`: und wenn man so viele Einheiten mehr geschnitten hat, als `tempo`
+   * je Sekunde erlaubt. `fenster`: So weit vor und hinter dem Schnitt wird die Linie gesucht. `sprung`: Weiter kommt kein Finger in einem Stück.
+   */
+  schnitt: { radius: { x: 128, y: 92 }, beulen: [[2, 0.05], [3, 0.09], [5, 0.045]], punkte: 48, daneben: 9.5, tempo: 105, hast: 32, schritt: 3, ziel: 5, fenster: 34, sprung: 42 },
+  /** `zieht` und `bremst`: Feder und Dämpfung zwischen Finger und Haken; er schießt gut ein Viertel über das Ziel hinaus. `stift`: Halbmesser. In jeder Spalte geht es von einer Reihe zur nächsten, dann hinüber. */
+  haken: {
+    jeSekunde: 40, zieht: 60, bremst: 6.2, pendelt: { weit: 3, jeSekunde: 0.7 }, rinne: 42, stift: 8, ziel: 10,
+    spalten: [50, 150, 250, 350], reihen: [206, 66, 216, 64, 206], streut: { x: 6, y: 10 },
+  },
+  /** `rollt`: So stark zieht es die Kugel von der Mitte weg, `kraft`: so stark lenkt der ganz gekippte Deckel. `anfang`: So weit neben der Mitte liegt sie. */
+  gloeckchen: { jeSekunde: 40, halten: 7, rollt: 3, kraft: 5.5, bremst: 0.5, anfang: 0.12, stoesse: 6, stossAlle: 1.15, stoss: { von: 0.28, bis: 0.5 } },
 } as const;
 export const KNACKEN = {
   /** So lange nimmt das Spiel nach einem Fehler nichts an. */
@@ -378,6 +396,33 @@ export const KNACKEN = {
   leitung: 0.45,
   /** Schneller geht kein Riegel auf, auch nicht mit einem veränderten Gerät. Weit unter dem, was ein Finger schafft. */
   mindestens: 0.8,
+} as const;
+
+/** Das Terrarium im Schlafzimmer (terrarium.ts). */
+export const TERRARIUMWERTE = {
+  /** So nah muss man vor der Scheibe stehen. */
+  reichweite: 1.3,
+  /** So oft kommt die Kreatur je Runde höchstens frei, und so lange ist nach ihrer Heimkehr Ruhe. */
+  jeRunde: 2,
+  pause: 45,
+  /** So lange findet einen die Schallwelle, nachdem es quietschte, auch wenn man die Finger davon lässt. */
+  laut: 1.5,
+} as const;
+/** Die Kreatur, wenn sie draußen ist (kreatur.ts). Tempo in m/s, Zeiten in Sekunden. */
+export const KREATUR = {
+  /** Vom offenen Deckel über den Felsen bis vor die große Klappe. So lange hört sie niemand. */
+  raus: 4.8,
+  /** Fängt sie niemand, hat sie nach dieser Zeit genug und trottet heim. */
+  frei: 75,
+  /** Schneller als ein Mensch, langsamer als die Hand. Kommt die ihr so nah (`erschrickt`), rennt sie `sprintet` lang; danach ist sie so lange außer Atem (`schnauft`). */
+  trippelt: 5.2, trottet: 3.4, rennt: 8.8, keucht: 3.6,
+  erschrickt: 4.6, sprintet: 1.1, schnauft: 1.5,
+  /** Ab und zu bleibt sie sitzen und schaut: im Schnitt nach so vielen Stellen ihres Wegs, und so lange. */
+  sitzt: { nach: 5, von: 0.7, bis: 1.5 },
+  /** So oft trippelt oder fiept sie laut genug, dass das Alien die Stelle hört. */
+  laut: 1.3,
+  /** So lange zappelt sie in der Hand, bevor die sie loslässt, und so schnell flattert sie heim. */
+  hand: 1.4, fliegt: 15, flug: { von: 2.4, bis: 4.6 },
 } as const;
 
 // ---------------------------------------------------------------- Dinge und Spuren

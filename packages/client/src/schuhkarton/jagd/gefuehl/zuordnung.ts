@@ -103,6 +103,16 @@ export const ZUORDNUNG: Tafel = {
   laerm: g(2, fein(30, 0.5)),
   scheppern: g(1, fein(20, 0.4, 40), fein(20, 0.4)),
 
+  // -------------------------------------------------------- Das Terrarium und die Kreatur
+  terrariumLaerm: (e, u) => (e.mensch === u.ich ? { stumm: 'Den Patzer hat die Fläche schon gemeldet (Patzer.tsx).' } : u.rolle === 'alien' ? { stumm: 'Der `laerm` dazu kommt im selben Augenblick.' } : FREMD),
+  befreit: (e, u) => (e.mensch === u.ich ? g(3, fein(30, 0.6, 50), fein(30, 0.6, 50), dumpf(60, 0.7)) : FREMD),
+  kreaturLos: (_e, u) => (u.rolle === 'alien' ? g(3, dumpf(60, 0.75, 60), dumpf(60, 0.75)) : g(2, fein(25, 0.5, 40), fein(25, 0.5))),
+  // Ihre Füßchen: Das Alien soll sie auch ohne Ton merken.
+  kreaturLaut: (e, u) => (u.rolle === 'alien' ? g(1, ...(e.flitzt ? [fein(18, 0.6, 25), fein(18, 0.6, 25), fein(18, 0.6)] : [fein(16, 0.4, 45), fein(16, 0.4)])) : nah(u.weit(e), 1, 7, (k) => g(1, fein(14, 0.4 * k, 40), fein(14, 0.4 * k)))),
+  kreaturGefangen: (_e, u) => (u.rolle === 'alien' ? g(3, dumpf(80, 0.85)) : g(1, fein(30, 0.45))),
+  kreaturMuede: (_e, u) => (u.rolle === 'alien' ? g(1, fein(30, 0.4)) : g(1, fein(25, 0.35))),
+  kreaturDaheim: { stumm: 'Dass sie gefangen oder müde ist, war schon zu spüren.' },
+
   // -------------------------------------------------------- Schlösser, Schlüssel, Ausgänge
   knackZug: { stumm: 'Die Karte meldet jeden Zug sofort (Knackspiel.tsx, Patzer.tsx).' },
   riegel: (e, u) => (e.mensch === u.ich ? g(2, fein(30, 0.6, 45), dumpf(35, 0.6)) : FREMD),

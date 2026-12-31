@@ -14,7 +14,7 @@ import { menschSchritt, wirdGefuehrt } from '../src/jagd/bewegung.js';
 import type { Runde } from '../src/jagd/runde.js';
 import { istWeg } from '../src/jagd/sicht.js';
 import type { Aktion, DingStand, DurchgangArt, Ereignis, EreignisInhalt, Flaeche, Mensch, Menschenzahl, MenschId, Sicht } from '../src/jagd/typen.js';
-import { DT, DURCHGANG, FLITZER, GARTENWERTE, KARTONWERTE, MENSCH, RUNDE, zahlenFuer } from '../src/jagd/werte.js';
+import { DT, DURCHGANG, FLITZER, GARTENWERTE, KARTONWERTE, MENSCH, RUNDE, TERRARIUMWERTE, zahlenFuer } from '../src/jagd/werte.js';
 import { BOOTHOCH, bootflaechen, pegelBei } from '../src/jagd/wanne.js';
 import { zufallAus } from '../src/zufall.js';
 import { E, falschGestellt, fehlerhaft, runde } from './jagd-hilfe.js';
@@ -26,8 +26,8 @@ const EPS = 1e-6;
 
 // ---------------------------------------------------------------- Was nach jedem Takt gilt
 
-/** Nichts davon gehört zu dem, was im Haus geschieht; alles andere wäre ein Leck. */
-const DARF_WEG: ReadonlySet<EreignisInhalt['art']> = new Set(['panne', 'behoben', 'zumachen', 'ausgangZu', 'alienGeht', 'alienKommt', 'alienDa', 'spielZug', 'spielFertig', 'fehlstart', 'loch', 'abflug', 'ausbruch', 'entkommen', 'endspurt', 'verlaengerung', 'ende']);
+/** Nichts davon gehört zu dem, was im Haus geschieht; alles andere wäre ein Leck. Nur dass seine Kreatur unterwegs, müde oder gefangen ist, erfährt es auch beim Reparieren. */
+const DARF_WEG: ReadonlySet<EreignisInhalt['art']> = new Set(['panne', 'behoben', 'zumachen', 'ausgangZu', 'alienGeht', 'alienKommt', 'alienDa', 'spielZug', 'spielFertig', 'fehlstart', 'loch', 'abflug', 'ausbruch', 'entkommen', 'endspurt', 'verlaengerung', 'ende', 'kreaturLos', 'kreaturGefangen', 'kreaturMuede']);
 
 function pruefeAbwesend(s: Sicht, wo: string): void {
   assert.deepEqual([s.menschen, s.zusatz], [[], {}], `${wo}: Das Alien ist weg und sieht etwas`);
@@ -61,6 +61,11 @@ function pruefeZahlen(r: Runde, wo: string): void {
     for (const f of menschen) assert.equal(d.knackt.includes(f.id) && !wirdGefuehrt(f) && f.liegt <= 0, f.tutAn?.art === art && f.tutAn.nr === d.nr, `${wo}: Mensch ${f.id} an ${art} ${d.nr}`);
     if (d.zustand !== 'verriegelt' && d.zustand !== 'zu') assert.equal(d.knackt.length, 0);
   }
+  const { terrarium: t, kreatur: c } = r.welt;
+  anteil(t.fortschritt, 'Terrarium');
+  assert.ok(t.knackt.length <= 1 && t.male <= TERRARIUMWERTE.jeRunde && (t.auf < t.riegel || c.lage !== 'drin'), `${wo}: Terrarium`);
+  for (const f of menschen) assert.equal(t.knackt.includes(f.id) && !wirdGefuehrt(f) && f.liegt <= 0, f.tutAn?.art === 'terrarium', `${wo}: Mensch ${f.id} am Terrarium`);
+  assert.equal(aliens.filter((a) => a.kreatur).length, c.lage === 'hand' ? 1 : 0, `${wo}: Kreatur ${c.lage}`);
   // Der gegrabene und der Käfig mit der Hakenkanone sind in jeder Runde da und zählen nicht zu denen, die gewürfelt werden.
   assert.equal(durchgaenge.filter((d) => DURCHGAENGE[d.nr]!.hinaus && d.zustand !== 'zu').length, DURCHGANG.offenHaus + 2);
   // Jeder Schlüssel stammt aus genau einem Kästchen, und ohne alle ist kein Riegel an einem Ausgang auf.

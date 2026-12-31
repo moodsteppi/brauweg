@@ -10,7 +10,7 @@ import { gruen, zeigerOrt } from '../knack/schloss.js';
 import { zeigt } from '../knack/merken.js';
 import { besteLinie } from '../knack/trennen.js';
 import type { Gewichte, KnackSicht, KnackZug, Stelle } from '../typen.js';
-import { KNACK, KNACKFELD } from '../werte.js';
+import { KNACK, KNACKFELD, TERRARIUMFELD } from '../werte.js';
 import { inSpanne } from './gemeinsam.js';
 import { knackzugMehr } from './knacker-mehr.js';
 import { KNACKEN_BOT, type MenschStaerke } from './werte.js';
@@ -26,8 +26,10 @@ export interface Knackhand {
   weit: number;
   /** Diesen Regler oder Knopf hat er gerade in der Hand, und dorthin will er damit. */
   greift: { nr: number; hin: number | Stelle } | null;
+  /** Am Terrarium: Bei diesem Anteil passiert der Fehler, wenn einer passiert. */
+  wo: number;
 }
-export const neueKnackhand = (): Knackhand => ({ woran: '', um: 0, verzieht: false, weit: 0, greift: null });
+export const neueKnackhand = (): Knackhand => ({ woran: '', um: 0, verzieht: false, weit: 0, greift: null, wo: 0 });
 
 /** Sein Weg mit dem Lappen: oben hin, unten zurück, immer im Kreis. */
 function lappen(weit: number): Stelle {
@@ -62,7 +64,7 @@ const naeher = (von: number, nach: number, weit: number): number => von + Math.m
 /** Der nächste Zug, oder null, solange er noch schaut oder wartet. */
 export function knackzug(h: Knackhand, { ziel, aufgabe: a, gesperrtBis }: KnackSicht, zeit: number, st: MenschStaerke, zufall: () => number): KnackZug | null {
   const woran = `${ziel.art} ${ziel.nr} ${a.art}`, um = zeit;
-  if (h.woran !== woran) { h.woran = woran; h.um = zeit + inSpanne(st.ansehen, zufall()); h.verzieht = zufall() < st.verzieht; h.weit = 0; h.greift = null; }
+  if (h.woran !== woran) { h.woran = woran; h.um = zeit + inSpanne(st.ansehen, zufall()); h.verzieht = zufall() < st.verzieht; h.weit = 0; h.greift = null; if (ziel.art === 'terrarium') h.wo = 0.2 + 0.7 * zufall(); }
   if (zeit < gesperrtBis) { h.um = Math.max(h.um, gesperrtBis + KNACKEN_BOT.schreck); h.verzieht = false; return null; }
   if (zeit < h.um) return null;
   /** Ein Zug, nach dem er kurz schaut, was als Nächstes kommt. */
@@ -139,6 +141,26 @@ export function knackzug(h: Knackhand, { ziel, aufgabe: a, gesperrtBis }: KnackS
       const { nr } = h.greift, [zx, zy] = h.greift.hin as Stelle, [x, y] = a.knoepfe[nr]!, fehlt = Math.hypot(zx - x, zy - y), k = Math.min(1, (st.schiebt * KNACKEN_BOT.alle) / (fehlt || 1));
       if (k === 1) { h.greift = null; h.um = zeit + inSpanne(st.zug, zufall()); }
       return { spiel: 'knoten', nr, ort: [x + (zx - x) * k, y + (zy - y) * k], um };
+    }
+    case 'schnitt': {
+      h.um = zeit + KNACKEN_BOT.alle;
+      const ganz = a.linie.reduce((l, p, i) => (i === 0 ? 0 : l + Math.hypot(p[0] - a.linie[i - 1]![0], p[1] - a.linie[i - 1]![1])), 0), bis = a.weit + KNACKEN_BOT.schneidet * KNACKEN_BOT.alle, [x, y] = entlang(a.linie, bis);
+      // Einmal rutscht er nach außen weg.
+      return { spiel: 'schnitt', punkte: h.verzieht && a.weit > h.wo * ganz ? [x + (x > TERRARIUMFELD.b / 2 ? 16 : -16), y] : [x, y], um };
+    }
+    case 'haken': {
+      h.um = zeit + KNACKEN_BOT.alle;
+      // Hängt er wieder am Anfang, zieht er auch wieder von dort los.
+      if (a.ab === null) h.weit = 0;
+      h.weit += KNACKEN_BOT.hakt * KNACKEN_BOT.alle;
+      const [x, y] = entlang(a.bahn, h.weit);
+      return { spiel: 'haken', ziel: h.verzieht && a.weit > h.wo ? [x > 200 ? x - 60 : x + 60, y] : [x, y], um };
+    }
+    case 'gloeckchen': {
+      h.um = zeit + KNACKEN_BOT.alle;
+      const { gegen } = KNACKEN_BOT, halte = (i: 0 | 1): number => Math.max(-1, Math.min(1, -(gegen.ort * a.ort[i] + gegen.schwung * a.schwung[i]) + (zufall() - 0.5) * 0.3));
+      if (h.verzieht && a.gehalten > h.wo * KNACK.gloeckchen.halten) { h.um = zeit + KNACKEN_BOT.abgerutscht; h.verzieht = false; return { spiel: 'gloeckchen', neigung: [0.4, 0], um }; }
+      return { spiel: 'gloeckchen', neigung: [halte(0), halte(1)], um };
     }
     case 'welle': {
       h.um = zeit + KNACKEN_BOT.alle;

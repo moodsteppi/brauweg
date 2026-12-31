@@ -6,7 +6,7 @@
  */
 import { AUSGAENGE, DINGE, DINGMASS, DURCHGAENGE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import type { EreignisInhalt } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { ALIEN, SCHLAG, SPIELE } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { ALIEN, SCHLAG, SPIELE, TERRARIUMSPIELE } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 /** Nah der Hausmitte: Von dort hören die Prüfungen zu, und manches reicht nicht weit. */
 const o = { x: 21, y: 0, z: 13 } as const;
@@ -47,6 +47,13 @@ const BEISPIELE: { readonly [A in EreignisInhalt['art']]: readonly Extract<Ereig
   scheppern: [{ art: 'scheppern' }],
   krach: [{ art: 'krach', stelle: 0, mensch: 0, ...o }],
   laerm: [{ art: 'laerm', richtung: 3 }],
+  terrariumLaerm: TERRARIUMSPIELE.map((was) => ({ art: 'terrariumLaerm', mensch: 0, was, ...o })),
+  befreit: [{ art: 'befreit', mensch: 0, ...o }],
+  kreaturLos: [{ art: 'kreaturLos', ...o }],
+  kreaturLaut: [false, true].map((flitzt) => ({ art: 'kreaturLaut', flitzt, ...o })),
+  kreaturGefangen: [{ art: 'kreaturGefangen', ...o }],
+  kreaturMuede: [{ art: 'kreaturMuede', ...o }],
+  kreaturDaheim: [{ art: 'kreaturDaheim' }],
   streich: [{ art: 'streich', stelle: 0, mensch: 0, ...o }],
   dach: ([null, 0] as const).flatMap((mensch) => [true, false].map((auf) => ({ art: 'dach' as const, auf, mensch, ...o }))),
   stadt: (['warnt', 'laeutet', 'gefunden', 'getauscht'] as const).map((was) => ({ art: 'stadt', was, mensch: 0, ...o })),
