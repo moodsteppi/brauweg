@@ -10,13 +10,14 @@ import { INNEN, KARTON, LACHEN, LOCHHOEHE, MAUER, MAUERN, MAUSELOECHER, SCHNEE, 
 import { BAD, BADLOECHER, BADTUER } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
 import { BLUMENFENSTER } from '@brauweg/schuhkarton-kern/jagd/fensterplatz';
 import { ROLLTOR } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
-import { GARAGE, GARAGENTIEFE, GARAGENTOR, GARTENTUEREN } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { GARAGE, GARAGENTIEFE, GARAGENTOR, GARTENTUEREN, VERBINDUNG } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { LOECHER } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { Raum } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { amBoden, FARBE, FLECK, lage, type Anstrich, type Bastler, type Muster, type P2 } from '../../modelle/stil-haus';
 import type { Durchblick } from '../freihalten';
 import { ABFLUSS, FENSTER, GITTER, GITTERBREITE, KLAPPE, KLAPPENBREITE, LUKENMASS, MAUERLOCH, OBERLICHT, ROHRBREITE, SCHEIBE, TRUEMMERLOCH, zettel } from './ausgaenge';
+import { zwickel } from './gangbogen';
 import { BRETTERLOCH, RUTSCHKLAPPE } from './garagenwege';
 import { alsUmriss, AUSSENWAND, HOLZ, kasten, klecks, kreis, LEISTE, SCHNITT, SCHNITTKANTE, SOCKELFUELLUNG, SPURFARBEN, TEPPICH, type Abteil, type Haus, type Kanten, type Zufall } from './formen';
 import { TUEROBEN } from './gartentueren';
@@ -50,8 +51,8 @@ export const LOCHSTAUCHUNG = SCHNITT / LOCHOBEN;
 
 // ---------------------------------------------------------------- Mauern
 
-/** `garage`: durch die doppelte Mauer hinter der Küche; ihre Laibungen baut garage.ts. */
-interface Oeffnung { von: number; bis: number; unten: number; oben: number; art: 'tuer' | 'maus' | 'ausgang' | 'garten' | 'garage' | 'rolltor' }
+/** `garage`: durch die doppelte Mauer hinter der Küche; ihre Laibungen baut garage.ts. `gang`: in den Gang zwischen Bad und Garage (verbindung.ts), oben rund. */
+interface Oeffnung { von: number; bis: number; unten: number; oben: number; art: 'tuer' | 'maus' | 'ausgang' | 'garten' | 'garage' | 'rolltor' | 'gang' }
 const tuer = (t: Durchbruch): Oeffnung => ({ von: t.von, bis: t.bis, unten: 0, oben: TUERHOEHE, art: 'tuer' });
 const maus = (t: Durchbruch): Oeffnung => ({ von: t.von - LOCHRAND, bis: t.bis + LOCHRAND, unten: 0, oben: LOCHOBEN, art: 'maus' });
 const um = (mitte: number, breite: number, unten: number, oben: number): Oeffnung => ({ von: mitte - breite / 2, bis: mitte + breite / 2, unten, oben, art: 'ausgang' });
@@ -82,6 +83,8 @@ const OEFFNUNGEN: readonly (Oeffnung & { achse: 'x' | 'z'; bei: number })[] = [
   { achse: 'x', bei: INNEN.x1, ...um(ABFLUSS.a.z, ROHRBREITE, 0, SCHNITT) },
   ...GARAGENOEFFNUNGEN.map((o) => ({ ...o, achse: 'z' as const, bei: GARAGENMAUER })),
   ...BADOEFFNUNGEN.map((o) => ({ ...o, achse: 'z' as const, bei: GARAGENMAUER })),
+  // An beiden Enden vom Gang. Er führt so weit hinunter, wie die Garage tiefer liegt: Also ist die Öffnung über jedem der beiden Böden gleich hoch.
+  ...[BAD.x1, GARAGE.x0].map((bei) => ({ achse: 'x' as const, bei, von: VERBINDUNG.z0, bis: VERBINDUNG.z1, unten: 0, oben: VERBINDUNG.hoch, art: 'gang' as const })),
   // Das Fenster über der Bank mit den Blumentöpfen (fensterplatz.ts). Hinaus geht es dort nicht.
   { achse: 'x', bei: INNEN.x0, ...um(BLUMENFENSTER.z, BLUMENFENSTER.breite, BLUMENFENSTER.unten, BLUMENFENSTER.oben) },
   // Das Rolltor nach draußen (rolltor.ts), in den Maßen der Garage.
@@ -130,6 +133,7 @@ function seite(a: Abteil, l: number, auf: readonly Loch[], r: Zimmer, z: Zufall,
     });
     if (o.b > o.a) {
       if (!stein) { feld(a, o.a, o.b, 0, o.unten, tapete); feld(a, o.a, o.b, o.oben, hoch, tapete); }
+      if (o.art === 'gang') k.an(wand, () => zwickel(k, o.a, o.b, tapete));
       if (o.art === 'tuer') rahmen(a, o.a, o.b);
       if (o.art === 'maus') k.an(loch, () => k.bei(lage((o.a + o.b) / 2, 0, 0), () => mauseloch(k, tapete, z, (o.a + o.b) / 2)));
     }
@@ -226,8 +230,8 @@ export function fassade(a: Abteil, m: ReturnType<typeof lage>, l: number, auf: r
     for (const x of [0, l]) senkrecht(a, x, 0, MAUER.hoehe, 0.02);
     // Bretterfugen.
     k.an(a.wand, () => { for (const y of [2.6, 5.2, 7.8, 10.4]) {
-      // Durch das Rolltor schaut man hindurch, davor hinge die Fuge in der Luft.
-      const tor = auf.find((o) => o.art === 'rolltor' && y > o.unten && y < o.oben);
+      // Durch das Rolltor und den Gang schaut man hindurch, davor hinge die Fuge in der Luft.
+      const tor = auf.find((o) => (o.art === 'rolltor' || o.art === 'gang') && y > o.unten && y < o.oben);
       for (const [von, bis] of tor ? [[0, tor.a], [tor.b, l]] as const : [[0, l]] as const) k.linie([von, y, 0.01], [bis, y, 0.01], 1);
     } });
   });

@@ -6,7 +6,7 @@ import { Matrix4, type Bone } from 'three';
 
 import { MOEBEL, RAUMSCHIFF } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { ROLLTOR } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
-import { AUSSENWAND, GARAGE, GARAGENTIEFE } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { AUSSENWAND, GARAGE, GARAGENTIEFE, VERBINDUNG } from '@brauweg/schuhkarton-kern/jagd/grund';
 import type { Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { amBoden, FARBE, FLECK, klemme, lage, mische, type Anstrich, type Bastler, type P2, type Saeule } from '../../modelle/stil-haus';
@@ -16,6 +16,7 @@ import { Gummimaennchen } from './gummimaennchen';
 import { alsUmriss, HOLZ, kasten, kreis, SCHNITT, SCHNITTKANTE, SOCKELFUELLUNG, type Haus, type Zufall } from './formen';
 import { BLITZ, GLASREGAL, GEWITTER, ROBOTER, STRUDEL, WESEN } from './garagenmoebel';
 import { BRETTERLOCH, RUTSCHKLAPPE } from './garagenwege';
+import { gangdecke } from './gangbogen';
 import { baueRaumschiff } from './raumschiff';
 import { Wandgruen } from './steingruen';
 import { spruehdose, spruehe } from './steinspinne';
@@ -23,7 +24,7 @@ import { baueSteine } from './steinwand';
 import { garagenspuren } from './wandspuren';
 import { fassade, feld, GARAGENOEFFNUNGEN, vonDrueben } from './zimmer';
 
-const R = Math.PI / 2, G = GARAGE, D = AUSSENWAND, S = RAUMSCHIFF, SUED = G.z1 + D;
+const R = Math.PI / 2, G = GARAGE, V = VERBINDUNG, D = AUSSENWAND, S = RAUMSCHIFF, SUED = G.z1 + D;
 /** Die Mauer zur Küche ist doppelt: Außen am Haus sitzt die Wand des Hauses, daran die der Garage. */
 const INNENKANTE = G.z0 - 1.2, HAUSKANTE = INNENKANTE + D;
 const papp = (farbe: string, linie = 1.3): Anstrich => ({ farbe, muster: 'stift', linie });
@@ -46,7 +47,8 @@ export function baueGarage(h: Haus, z: Zufall, ecken: number): void {
 function huelle(h: Haus, fein: boolean): void {
   // Für das Alien ist die Garage eine Grube: Außen hören ihre Mauern auf Höhe der Wiese auf, sonst verdeckten sie ihm den tiefen Boden dahinter.
   const a = { ...h.garten, fest: h.garten.oben };
-  fassade(a, lage(G.x0 - D, 0, HAUSKANTE, -R), SUED - HAUSKANTE);
+  // Hier kommt der Gang vom Bad an (verbindung.ts).
+  fassade(a, lage(G.x0 - D, 0, HAUSKANTE, -R), SUED - HAUSKANTE, [{ a: V.z0 - HAUSKANTE, b: V.z1 - HAUSKANTE, unten: -0.05, oben: gangdecke(G.x0 - D) + 0.02, art: 'gang' }]);
   fassade(a, lage(G.x0 - D, 0, SUED), G.x1 - G.x0 + 2 * D);
   // Im Osten ist das große Rolltor (rolltor.ts). Draußen zählt die Höhe von der Wiese an.
   fassade(a, lage(G.x1 + D, 0, SUED, R), SUED - HAUSKANTE, [{ a: SUED - ROLLTOR.z1, b: SUED - ROLLTOR.z0, unten: 0, oben: ROLLTOR.oben - GARAGENTIEFE, art: 'rolltor' }]);
@@ -77,9 +79,10 @@ function raender(h: Haus, fein: boolean): void {
     const hoch = Math.hypot(o - u, D);
     k.bei(lage(0, u, 0, 0, -Math.atan2(D, o - u)), () => k.blatt([[x0, 0], [x1, 0], [x1 + r, hoch], [x0 - l, hoch]], SCHNITTKANTE));
   };
-  for (const [m, lang, l, r] of [[lage(G.x0, 0, G.z1, R), t, D, 0], [lage(G.x1, 0, G.z1, Math.PI), b, D, D], [lage(G.x1, 0, G.z0, -R), t, 0, D]] as const) k.bei(m, () => {
-    k.an(krone, () => schraege(0, lang, SCHNITT, GARAGENTIEFE + 0.02, l, r));
-    k.an(fest, () => schraege(0, lang, SOCKELFUELLUNG, GARAGENTIEFE - 0.02, l, r));
+  // Im Westen ist sie dort unterbrochen, wo der Gang vom Bad ankommt.
+  for (const [m, von, bis, l, r] of [[lage(G.x0, 0, G.z1, R), 0, G.z1 - V.z1, D, 0], [lage(G.x0, 0, G.z1, R), G.z1 - V.z0, t, 0, 0], [lage(G.x1, 0, G.z1, Math.PI), 0, b, D, D], [lage(G.x1, 0, G.z0, -R), 0, t, 0, D]] as const) k.bei(m, () => {
+    k.an(krone, () => schraege(von, bis, SCHNITT, GARAGENTIEFE + 0.02, l, r));
+    k.an(fest, () => schraege(von, bis, SOCKELFUELLUNG, GARAGENTIEFE - 0.02, l, r));
   });
   const loch = BRETTERLOCH.breite / 2 + 0.02, stein: Anstrich = { muster: 'garage', farbe: '#a59eb6' }, oben = GARAGENTIEFE + SCHNITT, tor = GARAGENOEFFNUNGEN[0]!;
   k.bei(lage(G.x0, 0, G.z0), () => {

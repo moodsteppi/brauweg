@@ -106,7 +106,8 @@ export function garagenspuren(h: Haus): void {
     });
     for (const x of [-0.4, 0.3]) k.schlauch([[x, 0.95, 0.14], [x, 3.4, 0.14], [x + 0.2, 5.4, 0.12]], 0.07, 5, papp('#6d6780', 0.9));
   });
-  an(west(55.6, 5.2), () => { plakat(k); });
+  // Über dem Gang zum Bad.
+  an(west(55.6, 7.05), () => { plakat(k); });
   an(ost(60.9, 3.9), () => vermisst(k));
   // Beide Gitter sitzen über den hohen Brettern (fliegerecke.ts); das Rohr hört vor dem Flugbrett auf, sonst stieße man sich dort den Kopf.
   an(west(61.2, 11.55), () => luefter(k, 1.9, 1.3));

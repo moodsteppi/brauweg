@@ -7,7 +7,7 @@
 import { InstancedMesh, SkinnedMesh, Vector3, type BufferAttribute, type Material, type Mesh, type Object3D } from 'three';
 
 import { INNEN, MAUER, TUEREN } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { AUSSENWAND, GARAGE } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { AUSSENWAND, GARAGE, inVerbindung } from '@brauweg/schuhkarton-kern/jagd/grund';
 
 import { bodenhoehe } from '../ebene';
 
@@ -166,6 +166,7 @@ export function imFreien({ x, y, z }: Vector3): boolean {
   const boden = bodenhoehe({ x, z }), d = MAUER.dicke / 2, a = AUSSENWAND;
   if (y < boden + 0.05 || y > 40) return false;
   if (y > MAUER.hoehe + 0.5) return true;
+  if (inVerbindung({ x, z })) return true;
   if (x > GARAGE.x0 - a && x < GARAGE.x1 + a && z > INNEN.z1 && z < GARAGE.z1 + a) return x > GARAGE.x0 && x < GARAGE.x1 && z > GARAGE.z0 && z < GARAGE.z1;
   if (x < INNEN.x0 - a || x > INNEN.x1 + a || z < INNEN.z0 - a || z > INNEN.z1 + a) return true;
   const tuer = (achse: 'x' | 'z', l: number): boolean => TUEREN.some((t) => t.achse === achse && l > t.von && l < t.bis);

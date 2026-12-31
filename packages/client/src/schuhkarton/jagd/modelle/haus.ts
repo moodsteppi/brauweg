@@ -46,6 +46,7 @@ import type { Spiegelglas } from './spiegel';
 import { baueTischglas } from './tischglas';
 import { zimmerspuren } from './wandspuren';
 import { Umgebung } from './umgebung';
+import { baueVerbindung } from './verbindung';
 import { baueZimmer, LOCHSTAUCHUNG } from './zimmer';
 import { Ziegeldach } from './ziegeldach';
 
@@ -136,6 +137,7 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
   // Mit eigenem Würfel: Sonst läge im übrigen Haus jede Diele ein wenig anders.
   baueGarage(h, wuerfel(61), ecken);
   baueBad(h, wuerfel(83), ecken);
+  baueVerbindung(h, wuerfel(97));
   zimmerspuren(h);
   hochplatten(h);
   baueKarton(h.wohnzimmer, wuerfel(31));

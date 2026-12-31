@@ -3,7 +3,7 @@ import { Color, InstancedMesh, Matrix4, Mesh, PerspectiveCamera, SkinnedMesh, Ve
 import { describe, expect, it } from 'vitest';
 
 import { ABLAGEN, DINGE, DINGMASS, DURCHGAENGE, HOCHPLATTEN, imKarton, INNEN, KAESTEN, KARTON, KARTONSACHEN, KARTONWAENDE, KARTONWEGE, KASTENMASS, LEITER, LOCHHOEHE, MAUER, MAUERN, MAUSELOECHER, MASCHINENTEILE, MOEBEL, PAPPE, STATIONEN, TUEREN, type Durchbruch, RAUMSCHIFF, RUMPF, RUTSCHBAHN, RUTSCHE } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { GARAGE, GARAGENTIEFE, GARAGENTOR, TREPPE } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { GARAGE, GARAGENTIEFE, GARAGENTOR, TREPPE, VERBINDUNG } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { KRACHMACHER } from '@brauweg/schuhkarton-kern/jagd/krach';
 import { SKINS } from '@brauweg/schuhkarton-kern/jagd/skins';
 import { ROHRLOECHER, rohrDavor } from '@brauweg/schuhkarton-kern/jagd/rohre';
@@ -78,7 +78,8 @@ describe('Das Haus', () => {
   // Die Liane an der Wanne mit ihren sechs Blättern kostet gut 8000: Jedes biegt sich, und man steht mit der Nase davor.
   // Die Wände der Garage sind aus Steinen gebaut statt gemalt: 20.000 für die Menschen, bei wenig Güte 10.000; das Alien sieht nur ihren Fuß. Dazu die gesprühte Spinne, Strich für Strich, 5000 und 2000. Gezeichnet wird davon, was man gerade sieht.
   // Die Autostrecke im Vorgarten kostet gut 6000, das meiste davon Kiesel, Äste und die Schranke; dafür sind die Kiesel nur fünfeckig.
-  it.each([['hoch', 'mensch', 442_500], ['hoch', 'alien', 342_500], ['niedrig', 'mensch', 361_000], ['niedrig', 'alien', 274_000]] as const)('kostet bei Güte %s in der Sicht %s je Zimmer drei Zeichenaufrufe und im Ganzen weniger als %i Dreiecke', (guete, rolle, grenze) => {
+  // Der Gang zwischen Bad und Garage mit Bögen, Decke, Dach und Wäscheleine kostet die Menschen rund 4000.
+  it.each([['hoch', 'mensch', 447_500], ['hoch', 'alien', 342_500], ['niedrig', 'mensch', 365_500], ['niedrig', 'alien', 274_000]] as const)('kostet bei Güte %s in der Sicht %s je Zimmer drei Zeichenaufrufe und im Ganzen weniger als %i Dreiecke', (guete, rolle, grenze) => {
     const h = hausFuer(rolle, guete);
     // Die Menschen haben dazu das Dach der Garage und den Spiegel im Bad. Das Alien hat dafür zwei hauchdünne Netze: die Tischplatten und noch einmal das Dach. Das Wasser in der Wanne ist für beide eines mehr.
     expect(gezeichnet(h)).toHaveLength(rolle === 'alien' ? 27 : 29);
@@ -182,6 +183,10 @@ describe('Das Haus', () => {
     expect(schau([12, 3, 40], [2, 0, 45])).toEqual(['wohnzimmer']);
     expect(schau([24, 3, 35], [34, 1, 35])).toContain('kueche');
     expect(schau([34, 60, 60], [34, 0, 23])).toHaveLength(6);
+    // Durch den Gang vom Bad in die Garage und zurück, aber nicht, wenn man wegschaut oder neben ihm vor der Wand steht.
+    expect(schau([27, 2.6, 56], [36, 0, 56])).toEqual(expect.arrayContaining(['badezimmer', 'garage'])); expect(schau([42, 1, 56], [32, 0, 56])).toEqual(expect.arrayContaining(['badezimmer', 'garage']));
+    expect(schau([27, 2.6, 56], [18, 0, 56])).not.toContain('garage'); expect(schau([28, 2.6, 60], [31, 2.6, 63.9])).not.toContain('garage');
+    for (let x = VERBINDUNG.x0 - 1; x < VERBINDUNG.x1 + 1; x += 0.25) for (const r of [-1, 1]) expect(schau([x, 1.6, 56], [x + r, 1.5, 56]), `${x} ${r}`).toContain(r < 0 ? 'badezimmer' : 'garage');
     const h = hausFuer('mensch'), zimmer = h.gruppe.children.filter((o) => (o as LOD).isLOD) as LOD[];
     k.position.set(12, 3, 40); k.lookAt(2, 0, 45); k.updateMatrixWorld();
     const vorher = dreiecke(h);

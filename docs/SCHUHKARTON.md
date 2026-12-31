@@ -315,7 +315,7 @@ in jeden Spalt und in den Schrank.
 Südlich der Küche, 28 × 17 m (`GARAGE` in `jagd/grund.ts`). Darin steht das Raumschiff des Alien, dazu Werkbank, Waschmaschine mit einem Strudel darin, Regal mit bewohnten Einmachgläsern, Gewitter im Glas, ein ausgeschalteter
 Roboter und eine alte Antriebsspule. Einen Ausgang gibt es hier nicht. Es lohnt sich trotzdem: Zwei Plätze für Kästchen (im Raumschiff und auf dem obersten Regalbrett), zwei Ablagen für Werkzeug und sechs Dinge zum Verstecken.
 
-**Menschen haben drei Wege hinein, das Alien einen.** Einen Schlüssel oder Werkzeug braucht keiner davon.
+**Aus der Küche haben Menschen drei Wege hinein, das Alien einen.** Einen Schlüssel oder Werkzeug braucht keiner davon. Dazu kommt für alle der offene Gang vom Bad, siehe unten.
 
 | Weg | Wo | Was man tut |
 | --- | --- | --- |
@@ -337,6 +337,16 @@ Kerns und hängt als Ganzes tiefer (`modelle/haus.ts`). **Wer dort etwas Neues z
 
 - **Die Treppe des Alien** gibt es dagegen auch im Kern (`TREPPE`, `GARAGENTREPPE`): hinter der Tür ein Podest und vier Stufen. Das Podest ist dort 1,5 m hoch, im Bild also genau so hoch wie die Küche. Menschen klettern hinauf wie auf ein
   Möbel; durch die Tür kommen sie nicht. Wie hoch die Füße des Alien stehen, sagt `bodenhoehe()`.
+
+**Der Gang zum Bad** (`VERBINDUNG` in `jagd/grund.ts`, x 32 bis 36, z 54,7 bis 57,5): Zwischen Bad und Garage liegen 4 m Garten, und dort führt ein kurzer Gang mit rundem Bogen hinüber. Alle laufen einfach hindurch, Menschen, Hand und
+Flitzer, ohne Knopf und ohne Bildwechsel. Er zählt als drinnen (`drinnen`, `insHaus`), und niemand ist darin sicher.
+
+- **In den Regeln ist er eben und 4,8 m hoch, im Bild eine Rampe:** `tiefe()` fällt darin gleichmäßig von 0 auf 1,5 m, und seine Decke fällt mit. Für die Kamera steht die Decke deshalb noch einmal in Bildhöhen da (`GANGDECKE` in
+  `kameraarm.ts`).
+- **Wer in welchem Zimmer ist,** entscheidet die Mitte bei x 34: davor gehört man zum Bad, dahinter zur Garage (`imBad`, `inGarage`). Das gilt auch für das Licht und dafür, was man hört.
+- **Es muss frei bleiben**, was davor und darin liegt (`FREIHALTEN` in `arena.ts`): Dort liegt weder Werkzeug noch ein Krachmacher. `jagd-verbindung.test.ts` läuft in beide Richtungen hindurch, zu Fuß, mit dem Flitzer und als Computergegner.
+- **Gebaut** ist er in `modelle/verbindung.ts`, die Bögen in den Wänden links und rechts in `modelle/gangbogen.ts`. Er gehört zum Abteil Bad. Schaut die Kamera von der Seite hinein, geht nur diese eine Wand weg (`gang-nord`, `gang-sued` in
+  `freiblick-bad.ts`); für das Alien ist er oben offen, und Decke und Dach sind nicht da.
 
 **Das Dach** (`jagd/dach.ts`, `DACH`): zwei große Klappen über dem Raumschiff. Auf dem Pult an der Südwand (`DACHPULT`, x 51,9) sitzt ein dicker Knopf. Ein Mensch drückt ihn mit dem einen Knopf („Dach“), das Alien tippt ihn an. In 5 s
 gehen die Klappen auf oder zu, dazu blinken Warnlichter; bis 1 s danach rührt sich der Knopf nicht.
@@ -374,7 +384,7 @@ gehen. In den Rissen wächst etwas (`steingruen.ts`); Farn, Efeu, Gras und Blüt
 ### Das Badezimmer
 
 Südlich vom Wohnzimmer, x 4 bis 32 und z 47,2 bis 64 (`BAD` in `jagd/badezimmer.ts`), auf derselben Höhe wie das Haus. Das Alien kommt durch die Tür in der Südwand vom Wohnzimmer (`BADTUER`, x 17,4 bis 21,8), sie schwingt von
-selbst auf. Menschen haben zwei Löcher (`BADLOECHER`): ein Mauseloch bei x 30 bis 31,3 und eines unten in der Tür. Beide Kästchen (auf dem Schiff in der Wanne und hinter dem Klo), zwei Ablagen, Dinge zum Verstecken.
+selbst auf. Menschen haben zwei Löcher (`BADLOECHER`): ein Mauseloch bei x 30 bis 31,3 und eines unten in der Tür. In der Ostwand ist ein offener Bogen: Durch ihn läuft jeder hinüber in die Garage, siehe dort. Beide Kästchen (auf dem Schiff in der Wanne und hinter dem Klo), zwei Ablagen, Dinge zum Verstecken.
 
 - **Die Wanne** ist gekachelt eingemauert (`WANNE`, Rand 4,2 m). Unten in der Front fehlt eine Fliese (`KACHELLOCH`, x 10,5): Durch sie sieht man in die Tropfstadt, und man läuft einfach hinein.
 - **Auf den Rand** führen vor allem zwei Pflanzen aus den Blumentöpfen (`RANKEN`). Vorn klettert man an einer Ranke hinauf wie an einer Hecke, mit demselben Taktring; das ist der einfache Weg. An der Seite wächst die Liane mit den
@@ -1016,6 +1026,7 @@ packages/client/src/schuhkarton
   jagd/modelle/farbeimer.ts, rohraufstieg.ts, farbhaube.ts, eimerfarben.ts   Brett, Glasrohr, Eimer, Seilwinde und Klecks; der Abzweig im Rohr; wer getroffen wurde, ist bunt; die vier Farben
   jagd/modelle/krachzeug.ts       Krachmacher
   jagd/modelle/badezimmer.ts      Wände, Mosaik und Fenster vom Bad; badtuer.ts, wannenbau.ts, badmoebel.ts gehören dazu, badleben.ts bewegt, was sich rührt
+  jagd/modelle/verbindung.ts, gangbogen.ts   der Gang zwischen Bad und Garage: Rampe, Wände, Decke, Dach und Kram; wie sein Bogen verläuft
   jagd/modelle/wannenleben.ts, badwasser.ts, schaumhaube.ts   Boote, Strahl und Pfütze; das Wasser selbst; der Schaum auf dem Kopf
   jagd/modelle/lianenleben.ts, jagd/blattbild.ts   die Liane mit ihren federnden Blättern; Haltung, Taktring und Kamera dazu
   jagd/modelle/spiegel.ts, kloausgang.ts   das Spiegelbild über dem Waschbecken; der Ausgang durch das Klo samt Rohr im Garten

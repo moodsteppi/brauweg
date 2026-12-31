@@ -349,18 +349,15 @@ test('das Wegenetz verbindet alles: jede Bodenstelle, jedes Kästchen und jeden 
   // Zu Fuß und im Sprung, ohne die Tunnel: Die sind eine Abkürzung und nie der einzige Weg. Nur aus dem Schuhkarton führt keiner heraus und keiner hinein.
   const gesehen = new Set<number>([bei(draussen)]), offen = [...gesehen];
   while (offen.length) for (const k of knoten[offen.pop()!]!.kanten) if (k.art !== 'gang' && !lage.zu[k.nach] && !gesehen.has(k.nach)) { gesehen.add(k.nach); offen.push(k.nach); }
-  for (const k of knoten) if (k.y === 0 && drinnen(k) && !inGarage(k) && !imWildgarten(k) && !imKarton(k) && !lage.zu[k.nr]) assert.equal(gesehen.has(k.nr), !imKarton(k), `${k.x} ${k.z}`);
-  // In die Garage führt kein Weg zu Fuß. Wer aber dort ist, kommt überall hin: auf Werkzeugkiste, Werkbank, Waschmaschine und jedes Brett, und durch die Luke ins Raumschiff.
-  assert.ok([...gesehen].every((nr) => !inGarage(knoten[nr]!)));
-  const garage = new Set<number>([bei(DURCHGAENGE.find((d) => d.art === 'rutsche')!.b)]), dort = [...garage];
-  while (dort.length) for (const k of knoten[dort.pop()!]!.kanten) if (k.art !== 'gang' && !lage.zu[k.nach] && !garage.has(k.nach)) { garage.add(k.nach); dort.push(k.nach); }
-  for (const k of knoten) if (k.y === 0 && inGarage(k) && !lage.zu[k.nr]) assert.ok(garage.has(k.nr), `${k.x} ${k.z}`);
+  for (const k of knoten) if (k.y === 0 && drinnen(k) && !imWildgarten(k) && !imKarton(k) && !lage.zu[k.nr]) assert.equal(gesehen.has(k.nr), !imKarton(k), `${k.x} ${k.z}`);
+  // In die Garage läuft man durch das Bad. Dort kommt man überall hin: auf Werkzeugkiste, Werkbank, Waschmaschine und jedes Brett, und durch die Luke ins Raumschiff.
+  const garage = new Set<number>([...gesehen].filter((nr) => inGarage(knoten[nr]!)));
+  assert.ok(garage.has(bei(DURCHGAENGE.find((d) => d.art === 'rutsche')!.b)));
   const hoehen = new Set([...garage].map((nr) => knoten[nr]!.y));
   const imSchiff = knoten.filter((k) => k.y === RAUMSCHIFF.boden && Math.hypot(k.x - RAUMSCHIFF.x, k.z - RAUMSCHIFF.z) < RAUMSCHIFF.radius), luke = DURCHGAENGE.find((d) => d.art === 'schiffsluke')!.nr, durch = (von: readonly Knoten[], nach: readonly Knoten[]): boolean => von.some((k) => k.kanten.some((e) => e.gang === luke && nach.some((n) => n.nr === e.nach)));
   const amGrund = knoten.filter((k) => k.y === 0 && garage.has(k.nr));
   assert.ok(imSchiff.length > 40 && imSchiff.every((k) => !garage.has(k.nr)) && durch(amGrund, imSchiff) && durch(imSchiff, amGrund));
   for (const y of [...HOCHPLATTEN.filter(inGarage).map((p) => p.y), 1.5, 3.2]) assert.ok(hoehen.has(y), `Auf ${y} m kommt niemand.`);
-  for (const nr of garage) gesehen.add(nr);
   // In den Wildgarten kommt man nur durch das Fenster, und von dort überall hin, auch auf den Ast.
   assert.ok([...gesehen].every((nr) => !imWildgarten(knoten[nr]!)));
   const wild = new Set<number>([knoten.find((k) => k.y === 0 && Math.hypot(k.x - 20, k.z - 72) < 0.5)!.nr]), draus = [...wild];

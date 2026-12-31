@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Group, Vector3 } from 'three';
 
 import { GRUND, freieSicht, INNEN, KARTONMITTE, MAUER, STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { GARAGE, GARAGENTIEFE, GARAGENTOR, HINDERNISSE } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { GARAGE, GARAGENTIEFE, GARAGENTOR, HINDERNISSE, VERBINDUNG } from '@brauweg/schuhkarton-kern/jagd/grund';
 import type { Punkt } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { Gangart } from './gangart';
@@ -77,6 +77,15 @@ describe('Der Weg des Körpers', () => {
       expect(k.boden).toBeCloseTo(boden, 1);
       expect(Math.hypot(hand.x - k.x, hand.z - k.z)).toBeLessThan(11);
     }
+  });
+
+  it('für den Gang vom Bad in die Garage ist es zu breit: Seine Hand langt hinein, und will sie weiter, schwebt es ihr durch die Wand nach', () => {
+    const k = new Koerperweg(), z = (VERBINDUNG.z0 + VERBINDUNG.z1) / 2;
+    for (const x of [25, 30, 34, 38, 43]) {
+      am(k, { x, z }, 5, () => { if (k.geist === 0) expect(platzDa(k.x, k.z, 1.55), `${k.x}/${k.z}`).toBe(true); });
+      expect(Math.hypot(x - k.x, z - k.z), `${x} von ${k.x.toFixed(1)}/${k.z.toFixed(1)}`).toBeLessThan(11); expect(k.geist).toBe(0);
+    }
+    expect(k.boden).toBeCloseTo(-GARAGENTIEFE, 1);
   });
 
   it('bleibt stehen, solange die Hand in der Nähe bleibt', () => {

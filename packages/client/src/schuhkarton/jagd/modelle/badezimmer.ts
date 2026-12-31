@@ -2,17 +2,18 @@
  * Das Bad südlich vom Wohnzimmer: Fassade, das Mosaik am Boden, das schiefe Fenster und die Ränder für die Sicht des Alien. Die Wände baut zimmer.ts wie in jedem
  * Zimmer, die Tür badtuer.ts, die Wanne wannenbau.ts und alles Übrige badmoebel.ts. Wo etwas steht, sagt der Kern (badezimmer.ts und badmoebel.ts dort).
  */
-import { AUSSENWAND } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { AUSSENWAND, VERBINDUNG } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { INNEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { BAD, BADTUER, WANNE } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
 
 import { amBoden, FARBE, FLECK, lage, type Anstrich, type Bastler, type P2 } from '../../modelle/stil-haus';
 import { alsUmriss, kasten, kreis, SCHNITT, SCHNITTKANTE, SOCKELFUELLUNG, type Haus, type Zufall } from './formen';
 import { baueBadmoebel } from './badmoebel';
+import { gangdecke } from './gangbogen';
 import { baueWanne } from './wannenbau';
 import { fassade } from './zimmer';
 
-const B = BAD, D = AUSSENWAND, R = Math.PI / 2, SUED = B.z1 + D, HAUSKANTE = INNEN.z1 + D;
+const B = BAD, V = VERBINDUNG, D = AUSSENWAND, R = Math.PI / 2, SUED = B.z1 + D, HAUSKANTE = INNEN.z1 + D;
 
 export function baueBad(h: Haus, z: Zufall, ecken: number): void {
   huelle(h);
@@ -28,9 +29,10 @@ function huelle(h: Haus): void {
   const a = h.garten, { k, krone, fest } = a;
   fassade(a, lage(B.x0 - D, 0, HAUSKANTE, -R), SUED - HAUSKANTE);
   fassade(a, lage(B.x0 - D, 0, SUED), B.x1 - B.x0 + 2 * D);
-  fassade(a, lage(B.x1 + D, 0, SUED, R), SUED - HAUSKANTE);
+  // Hier geht der Gang zur Garage ab (verbindung.ts).
+  fassade(a, lage(B.x1 + D, 0, SUED, R), SUED - HAUSKANTE, [{ a: SUED - V.z1, b: SUED - V.z0, unten: -0.05, oben: gangdecke(B.x1 + D) + 0.02, art: 'gang' }]);
   // Was zwischen Wand und Fassade liegt: oben die Schnittkante für das Alien, tief unten die Füllung für den Sockel einer weggeblendeten Wand.
-  const ringe = [{ x0: B.x0 - D, x1: B.x0, z0: HAUSKANTE, z1: SUED }, { x0: B.x1, x1: B.x1 + D, z0: HAUSKANTE, z1: SUED }, { x0: B.x0, x1: B.x1, z0: B.z1, z1: SUED }], nord = { x0: B.x0, x1: B.x1, z0: HAUSKANTE, z1: B.z0 };
+  const ringe = [{ x0: B.x0 - D, x1: B.x0, z0: HAUSKANTE, z1: SUED }, { x0: B.x1, x1: B.x1 + D, z0: HAUSKANTE, z1: V.z0 }, { x0: B.x1, x1: B.x1 + D, z0: V.z1, z1: SUED }, { x0: B.x0, x1: B.x1, z0: B.z1, z1: SUED }], nord = { x0: B.x0, x1: B.x1, z0: HAUSKANTE, z1: B.z0 };
   k.an(krone, () => {
     for (const r of [...ringe, nord]) k.bei(amBoden(0, SCHNITT, 0), () => k.blatt(alsUmriss(r), SCHNITTKANTE));
     // Hier langt das Alien hinüber: auf der Schnittkante ein farbiger Streifen, Pfeile in beide Richtungen.

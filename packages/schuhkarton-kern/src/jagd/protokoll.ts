@@ -42,7 +42,8 @@ export { Sichtsender, sichtErgaenzen } from './sichtpost.js';
  * 40 mit dem Flitzer durch die Katzenklappe und über die Autostrecke: Ein altes Gerät führe gegen die Haustür und durch die Kiesel hindurch.,
  * 40 die Kreatur aus dem Terrarium bleibt frei, bis ein Alien sie fängt: Die Lage „müde“ gibt es nicht mehr
  * 40 der Farbeimer in der Garage: ein neuer Durchgang vom Rohr hinauf auf sein Brett, sein Stand in der Sicht, bunte Spuren, und in der Farbe rutscht man: Ein altes Gerät liefe dort anders als der Server,
- * 40 der Wildgarten hinter dem Bad mit Kippfenster, Fluss und Riesenbaum, drei Ausgängen, die gleich ganz hinausführen, dem Damm zum Aufkurbeln und drei neuen Waffen.
+ * 40 der Wildgarten hinter dem Bad mit Kippfenster, Fluss und Riesenbaum, drei Ausgängen, die gleich ganz hinausführen, dem Damm zum Aufkurbeln und drei neuen Waffen,
+ * 40 der offene Gang zwischen Bad und Garage: Ein altes Gerät stieße sich dort an zwei Wänden und ließe jeden vor der Tür zappeln.
  */
 export const PROTOKOLL = 40;
 export const PFAD = '/ws/schuhkarton';
