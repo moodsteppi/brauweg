@@ -330,7 +330,8 @@ function menschLage(sicht: Sicht, id: MenschId, f: MenschSicht | null, gier: num
     // Unter der Erde sieht es niemanden, aber es spürt jeden: „Versteckt“ wäre dort ein falsches Versprechen.
     // In den Rohren stimmt es, solange man stillsteht.
     versteckt: f?.geheim?.verdeckt === true && (imRohr(f.y) || imStadt(f.y) ? f.tempo <= ROHRWERTE.steht : !untenDrin(f.y)),
-    gedeckt: f?.geheim?.gedeckt === true,
+    // Wer an der Wand klebt, soll die Delle sehen und kein Lob fürs Verstecken lesen.
+    gedeckt: f?.geheim?.gedeckt === true && tat.art !== 'klebt',
     ziel: f && zielVon(sicht, f, gier),
     horcht: horchlage(sicht, f, echos),
     tanz: !f || !frei || !AUF_FUESSEN.has(f.zustand) || skinVon(sicht.sitze, id) !== CHURRO || (verdeckt && !untenDrin(f.y)) ? null : f.tanzt !== undefined ? 'laeuft' : kannTanzen(f, verdeckt) ? 'geht' : 'wartet',
