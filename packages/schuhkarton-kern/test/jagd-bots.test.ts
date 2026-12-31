@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { stoert } from '../src/jagd/alien-hand.js';
-import { DINGE, DURCHGAENGE, INNEN, KARTONWEGE, MAUER, MOEBEL, STARTPLAETZE, STATIONEN, bisKarton, drinnen, freieSicht, imKarton } from '../src/jagd/arena.js';
+import { DINGE, DURCHGAENGE, INNEN, KARTONWEGE, MAUER, MOEBEL, STARTLOCH, STARTPLAETZE, STATIONEN, bisKarton, drinnen, freieSicht, imKarton } from '../src/jagd/arena.js';
 import { hinterGlas } from '../src/jagd/biosphaere.js';
 import { lagemacher, netz, sucheWege, wegNach, weit } from '../src/jagd/bots/gemeinsam.js';
 import { JAGD, MENSCHEN, STAERKEN, type Staerke } from '../src/jagd/bots/werte.js';
@@ -378,7 +378,8 @@ test('sitzt er am Schloss und die Schallwelle kommt, lässt er meistens los, ein
 test('aus dem Schuhkarton klettern sie von selbst heraus, gleich welcher Weg es ist, und brauchen dafür so lange wie ein geübter Mensch', () => {
   for (const weg of KARTONWEGE) {
     const r = runde(3, 5), draussen = new Map<number, number>();
-    for (const d of KARTONWEGE) r.welt.durchgaenge[d.nr]!.zustand = d === weg ? 'offen' : 'zu';
+    // Ohne das Loch vom Anfang: So ist es nach jedem Fang.
+    for (const d of [...KARTONWEGE, STARTLOCH]) r.welt.durchgaenge[d.nr]!.zustand = d === weg ? 'offen' : 'zu';
     for (const sitz of [1, 2, 3]) r.setzeBot(sitz, true);
     while (draussen.size < 3 && r.welt.zeit < 25) { r.schritt(); for (const f of r.welt.menschen) if (!imKarton(f) && !draussen.has(f.id)) draussen.set(f.id, r.welt.zeit); }
     const zeiten = [...draussen.values()];

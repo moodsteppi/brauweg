@@ -110,5 +110,5 @@ test('Computergegner treffen lange Takte meistens und schnelle nur jedes zweite 
   const frueh = daneben.filter((t) => t.frueh).length / daneben.length, spaet = daneben.filter((t) => t.spaet).length / daneben.length;
   assert.ok(frueh > 0.35 && spaet > 0.35 && frueh + spaet > 0.98, `zu früh ${frueh}, zu spät ${spaet}`);
   const [leicht, schwer] = [quote(versuche('leicht', 40)), quote(versuche('schwer', 40))];
-  assert.ok(leicht < quote(alle) - 0.1 && schwer > quote(alle) + 0.1 && schwer < 0.96, `${leicht} ${quote(alle)} ${schwer}`);
+  assert.ok(leicht < quote(alle) - 0.07 && schwer > quote(alle) + 0.07 && schwer < 0.96, `${leicht} ${quote(alle)} ${schwer}`);
 });

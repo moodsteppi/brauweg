@@ -285,7 +285,7 @@ export default {
   'schuhkarton.jagd.anleitung.mensch': 'Get most of you out!',
   'schuhkarton.jagd.anleitung.alien': 'Catch most of them!',
   'schuhkarton.jagd.anleitung.mensch.1.titel': 'Get out of the box',
-  'schuhkarton.jagd.anleitung.mensch.1': 'At the start, run out through the hole. Later, jump or use the ladder.',
+  'schuhkarton.jagd.anleitung.mensch.1': 'First, run out through the hole. Later, jump or use the ladder.',
   'schuhkarton.jagd.anleitung.mensch.2.titel': 'Keys and tools',
   'schuhkarton.jagd.anleitung.mensch.2': 'Crack the boxes. Alien listening? Stand still!',
   'schuhkarton.jagd.anleitung.mensch.3.titel': 'Distract it and run',

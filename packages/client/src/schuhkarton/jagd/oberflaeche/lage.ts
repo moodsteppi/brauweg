@@ -188,7 +188,8 @@ function kartonziel(sicht: Sicht, f: MenschSicht, gier: number): Ziel | null {
   const offen = startlochOffen(sicht.durchgaenge) ? STARTLOCH : kartonweg(sicht.durchgaenge);
   if (!offen) return null;
   const { art, a } = DURCHGAENGE[offen.nr]!, letzte = KARTONSACHEN.findIndex((m) => liegtUeber(m, a.x, a.z)), hier = sacheUnter(f);
-  const weg: Punkt3[] = [...(hier > letzte ? KARTONSACHEN.slice(letzte + 1, hier).reverse() : KARTONSACHEN.slice(hier + 1, letzte)), a].map(({ x, y, z }) => ({ x, y, z }));
+  // Zum Startloch geht es über den Boden, geradewegs, auch von oben herunter.
+  const weg: Punkt3[] = [...(offen.nr === STARTLOCH.nr ? [] : hier > letzte ? KARTONSACHEN.slice(letzte + 1, hier).reverse() : KARTONSACHEN.slice(hier + 1, letzte)), a].map(({ x, y, z }) => ({ x, y, z }));
   const laenge = weg.reduce((n, p, i) => n + weitZu(p, i ? weg[i - 1]! : f), 0);
   return laenge < DURCHGANG.reichweite && Math.abs(a.y - f.y) <= DURCHGANG.hoehe ? null
     : { art: art as KartonwegArt, unten: false, grad: richtung(f, weg[0]!, gier), weit: Math.round(laenge), weg: weg.map(({ x, z }) => ({ x, z })), hoehe: weg[0]!.y, hinauf: a.y - f.y > KANTE.hoehe };

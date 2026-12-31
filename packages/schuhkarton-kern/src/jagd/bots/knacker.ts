@@ -145,8 +145,10 @@ export function knackzug(h: Knackhand, { ziel, aufgabe: a, gesperrtBis }: KnackS
     case 'schnitt': {
       h.um = zeit + KNACKEN_BOT.alle;
       const ganz = a.linie.reduce((l, p, i) => (i === 0 ? 0 : l + Math.hypot(p[0] - a.linie[i - 1]![0], p[1] - a.linie[i - 1]![1])), 0), bis = a.weit + KNACKEN_BOT.schneidet * KNACKEN_BOT.alle, [x, y] = entlang(a.linie, bis);
-      // Einmal rutscht er nach außen weg.
-      return { spiel: 'schnitt', punkte: h.verzieht && a.weit > h.wo * ganz ? [x + (x > TERRARIUMFELD.b / 2 ? 16 : -16), y] : [x, y], um };
+      if (!h.verzieht || a.weit <= h.wo * ganz) return { spiel: 'schnitt', punkte: [x, y], um };
+      // Einmal rutscht er nach außen weg, quer zur Linie: Schräg dazu bliebe er dicht daneben, weder falsch noch weiter, und säße dort für immer.
+      const [ax, ay] = entlang(a.linie, bis - 4), l = Math.hypot(x - ax, y - ay) || 1;
+      return { spiel: 'schnitt', punkte: [x + ((y - ay) / l) * 16, y - ((x - ax) / l) * 16], um };
     }
     case 'haken': {
       h.um = zeit + KNACKEN_BOT.alle;

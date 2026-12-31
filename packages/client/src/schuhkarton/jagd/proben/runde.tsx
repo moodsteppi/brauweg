@@ -17,7 +17,7 @@
  */
 import { createRoot } from 'react-dom/client';
 
-import { ankunft, AUSGAENGE, GRABUNG, DINGE, DURCHGAENGE, fachMitte, FLIEGERWEG, KARTON, KARTONSACHEN, KARTONWEGE, LEITER, STATIONEN, STREICHE, WAFFENPLAETZE, WAFFE_FUER, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { ankunft, AUSGAENGE, GRABUNG, DINGE, DURCHGAENGE, fachMitte, FLIEGERWEG, KARTON, KARTONSACHEN, KARTONWEGE, LEITER, STARTLOCH, STATIONEN, STREICHE, WAFFENPLAETZE, WAFFE_FUER, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { bettfach } from '@brauweg/schuhkarton-kern/jagd/bett';
 import { beginneGang, beginneLuftweg, neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import { DECKENRING, FLUGBRETT, FLUGZEUGPLATZ, KANONENPLATZ, STEIGBRETT, STEIGROHR } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
@@ -105,7 +105,7 @@ const parkt = (x: number, z: number, winkel: number): void => { Object.assign(we
 const versetzt = (m: Mensch, x: number, z: number): void => { Object.assign(m, neueLauffigur({ x, y: 0, z }, welt.flitzer!.winkel)); };
 
 /** Nur dieser Weg aus dem Schuhkarton steht offen. */
-const oeffneKartonweg = (nr: number): void => { for (const [i, d] of KARTONWEGE.entries()) welt.durchgaenge[d.nr]!.zustand = i === Math.round(nr) ? 'offen' : 'zu'; };
+const oeffneKartonweg = (nr: number): void => { welt.durchgaenge[STARTLOCH.nr]!.zustand = 'zu'; for (const [i, d] of KARTONWEGE.entries()) welt.durchgaenge[d.nr]!.zustand = i === Math.round(nr) ? 'offen' : 'zu'; };
 /** Szenen zum Hinstellen. Jede gibt zurück, was in jedem Takt nachgeführt werden muss. */
 const LAGEN: Record<string, () => (() => void) | void> = {
   // Wie jede Runde beginnt, nur ist das Alien schon da.

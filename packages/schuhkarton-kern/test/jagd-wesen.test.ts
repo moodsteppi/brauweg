@@ -7,6 +7,7 @@ import { DURCHGAENGE, LEITER, imKarton } from '../src/jagd/arena.js';
 import { neuerWaffenplan } from '../src/jagd/bots/waffen.js';
 import { ALIENS, MENSCHEN, WAFFENBOT, WESEN } from '../src/jagd/bots/werte.js';
 import { eigeneFolge, geschickt, geuebt, springtHinaus, zieheAlien, zieheMensch, type MenschWesen } from '../src/jagd/bots/wesen.js';
+import { neuerWeg } from '../src/jagd/karton.js';
 import type { Runde } from '../src/jagd/runde.js';
 import { alleSchluessel } from '../src/jagd/tun.js';
 import { ALIEN } from '../src/jagd/werte.js';
@@ -81,6 +82,8 @@ test('aus dem Schuhkarton nehmen sie mal die Leiter und mal den Sprungweg, jeden
   const nahm = { leiter: 0, sprung: 0 };
   for (let s = 1; s <= 14; s++) {
     const r = allein(s), neu = lausche(r), schon = new Set<number>();
+    // Wie nach einem Fang: Das Loch vom Anfang ist zu, und einer der Sprungwege ist offen.
+    neuerWeg({ welt: r.welt, zufall: zufallAus(s) });
     while (schon.size < 3 && r.welt.zeit < 25) {
       r.schritt();
       for (const e of neu()) if (e.art === 'durchgang' && DURCHGAENGE[e.durchgang]!.karton && !schon.has(e.mensch)) { schon.add(e.mensch); nahm[DURCHGAENGE[e.durchgang]!.art === 'leiter' ? 'leiter' : 'sprung']++; }
@@ -100,11 +103,12 @@ test('wer geschickt und mutig ist, springt öfter, wer beides nicht ist, nimmt �
 test('fällt er beim Springen immer wieder hinunter, nimmt er nach einer Weile doch die Leiter', () => {
   const r = allein(3, () => ({ geschick: 1, mut: 1 })), f = r.welt.menschen[0]!;
   let leiter = Infinity;
+  neuerWeg({ welt: r.welt, zufall: zufallAus(3) });
   while (r.welt.zeit < WESEN.springtBis + 25 && imKarton(f)) {
     r.schritt();
     if (f.gang?.nr === LEITER.nr) leiter = Math.min(leiter, r.welt.zeit); else if (f.y > 2) versetze(f, IM_KARTON);
   }
-  assert.ok(leiter >= WESEN.springtBis && !imKarton(f), `auf der Leiter nach ${leiter} s, noch drin: ${imKarton(f)}`);
+  assert.ok(leiter >= WESEN.springtBis && leiter < Infinity && !imKarton(f), `auf der Leiter nach ${leiter} s, noch drin: ${imKarton(f)}`);
 });
 
 test('beim Schlüsselsammeln ist der eine deutlich stärker, der andere deutlich schwächer', () => {

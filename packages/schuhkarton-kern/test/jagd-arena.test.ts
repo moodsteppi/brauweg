@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  AUSGAENGE, WAFFE_FUER, BAD, BOEDEN, inWand, BODEN, RAUMSCHIFF, RUMPF, RUTSCHBAHN, RUTSCHE, VORRATSSCHRANK, DINGE, DINGMASS, DURCHGAENGE, FEST, FLIEGERWEG, GRABUNG, MASCHINENTEILE, STREICHE, autoFlaeche, HANDSPERREN, HOCHPLATTEN, INNEN, KAESTEN, KARTON, KARTONSACHEN, KARTONWAENDE, KARTONWEGE, KASTENMASS, LACHEN, LEITER, LOCHHOEHE, MAUER, MAUERN, MAUSELOECHER, MOEBEL, PAPPE, SCHNEE, STARTPLAETZE, STATIONEN, STEIGWEG, TIEFE, TUEREN,
+  AUSGAENGE, WAFFE_FUER, BAD, BOEDEN, inWand, BODEN, RAUMSCHIFF, RUMPF, RUTSCHBAHN, RUTSCHE, VORRATSSCHRANK, DINGE, DINGMASS, DURCHGAENGE, FEST, FLIEGERWEG, GRABUNG, MASCHINENTEILE, STREICHE, autoFlaeche, HANDSPERREN, HOCHPLATTEN, INNEN, KAESTEN, KARTON, KARTONSACHEN, KARTONWAENDE, KARTONWEGE, KASTENMASS, LACHEN, LEITER, LOCHHOEHE, MAUER, MAUERN, MAUSELOECHER, MOEBEL, PAPPE, SCHNEE, STARTLOCH, STARTPLAETZE, STATIONEN, STEIGWEG, TIEFE, TUEREN,
   SCHRANK, VERSTECKWEITE, amHohenVorbei, ankunft, bisKarton, imIrrgang, imSchrank, aufFleck, dingBeine, dingFlaeche, dingPasst, dingUnter, drinnen, festmacher, flaecheUnter, gangDauer, gangHaltung, gangOrt, springtAb, freieSicht, imKarton, inMauer, istFrei, istVerdeckt, kanteBei, kreisGegen,
   liegtUeber, obersteFlaeche, platzFuerDing, raumBei, unterkante, versteckBei,
 } from '../src/jagd/arena.js';
@@ -252,8 +252,8 @@ test('Durchgänge: beide Enden frei; die Bretter führen hinunter, die Ausgänge
   // Der Käfig wird aufgeschlossen wie ein Ausgang, aber hindurch geht dort niemand (jagd-flieger.test.ts).
   const hinaus = DURCHGAENGE.filter((d) => d.hinaus && d !== FLIEGERWEG);
   assert.deepEqual(DURCHGAENGE.map((d) => d.nr), DURCHGAENGE.map((_, i) => i));
-  assert.deepEqual(DURCHGAENGE.map((d) => d.art), [...LOECHER.map(() => 'brett'), 'klappe', 'fenster', 'luke', 'gitter', 'mauerloch', 'oberlicht', 'abfluss', 'grabung', 'bodenloch', 'bodenloch', 'wandloch', 'wandloch', 'seil', 'leiter', ...ROHRLOECHER.map(() => 'rohrloch'), 'bretterloch', 'rutsche', 'schiffsluke', 'toilette', 'flieger', 'steigrohr']);
-  assert.deepEqual([AUSGAENGE, KARTONWEGE], [hinaus, DURCHGAENGE.filter((d) => d.karton && d !== LEITER)]);
+  assert.deepEqual(DURCHGAENGE.map((d) => d.art), [...LOECHER.map(() => 'brett'), 'klappe', 'fenster', 'luke', 'gitter', 'mauerloch', 'oberlicht', 'abfluss', 'grabung', 'bodenloch', 'bodenloch', 'wandloch', 'wandloch', 'seil', 'leiter', ...ROHRLOECHER.map(() => 'rohrloch'), 'bretterloch', 'rutsche', 'schiffsluke', 'toilette', 'flieger', 'steigrohr', 'startloch']);
+  assert.deepEqual([AUSGAENGE, KARTONWEGE], [hinaus, DURCHGAENGE.filter((d) => d.karton && d !== LEITER && d !== STARTLOCH)]);
   for (const d of DURCHGAENGE.filter((e) => !OHNE_KNOPF.has(e.art) || e.art === 'rohrloch')) {
     if (d === GRABUNG) assert.ok(d.a.y === -TIEFE && imTunnel(d.a.x, d.a.z), 'Die Grabung beginnt unten im Tunnel.');
     else assert.ok(istFrei(d.a.x, d.a.y, d.a.z, HAUS) && flaecheUnter(d.a.x, d.a.z, d.a.y, HAUS)?.y === d.a.y, `${d.art} ${d.nr}: Anfang`);

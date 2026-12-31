@@ -9,7 +9,7 @@
  * Andere Startwerte: FANGJAGD_AB=61 FANGJAGD_RUNDEN=20 (je Besetzung).
  */
 import assert from 'node:assert/strict';
-import { DURCHGAENGE, KAESTEN, WAFFE_FUER, drinnen, festmacher, flitzerKoerper, istFrei } from '../src/jagd/arena.js';
+import { DURCHGAENGE, KAESTEN, WAFFE_FUER, drinnen, festmacher, flitzerKoerper, imKarton, istFrei } from '../src/jagd/arena.js';
 import { menschSchritt, wirdGefuehrt } from '../src/jagd/bewegung.js';
 import type { Runde } from '../src/jagd/runde.js';
 import { istWeg } from '../src/jagd/sicht.js';
@@ -52,8 +52,9 @@ function pruefeZahlen(r: Runde, wo: string): void {
     anteil(f.zappeln, 'Zappeln');
     assert.ok(Number.isInteger(f.faenge) && f.faenge >= 0 && f.faenge <= KARTONWERTE.leben, `${wo}: ${f.faenge} Fänge`);
   }
-  // Aus dem Schuhkarton führt immer genau ein Weg, offen oder noch zu: Niemand sitzt je ohne Ausweg fest.
-  assert.equal(durchgaenge.filter((d) => DURCHGAENGE[d.nr]!.karton && DURCHGAENGE[d.nr]!.art !== 'leiter' && d.zustand !== 'zu').length, 1, `${wo}: Schuhkarton`);
+  // Aus dem Schuhkarton führt neben der Leiter nie mehr als ein Weg, und sobald ein Gefangener darin sitzt, immer genau einer. Nur zwischen dem Startloch und dem ersten Fang ist keiner offen.
+  const wege = durchgaenge.filter((d) => DURCHGAENGE[d.nr]!.karton && d.zustand !== 'zu').map((d) => DURCHGAENGE[d.nr]!.art), ohneLeiter = wege.filter((art) => art !== 'leiter').length;
+  assert.ok(wege.includes('leiter') && ohneLeiter <= 1 && (ohneLeiter === 1 || !menschen.some((f) => f.ort === 'haus' && !f.gang && imKarton(f))), `${wo}: Schuhkarton ${wege.join(' ')}`);
   for (const [art, staende] of [['ausgang', durchgaenge], ['kasten', kaesten]] as const) for (const d of staende) {
     anteil(d.fortschritt, `${art} ${d.nr}`);
     assert.ok(d.auf <= d.riegel, `${wo}: ${art} ${d.nr} hat ${d.auf} von ${d.riegel} Riegeln auf`);
@@ -144,10 +145,10 @@ export function spiele([menschen, aliens]: readonly [Menschenzahl, number], star
     assert.ok(welt.takt < (RUNDE.dauer + RUNDE.verlaengerung + GARTENWERTE.nachspiel + 1) / DT, `${menschen} gegen ${aliens}, Startwert ${startwert}: Die Runde endet nicht`);
     wild?.();
     // Damit hat die Bewegung in diesem Takt gerechnet. Stellt die Hand danach jemandem ein Tischbein in den Weg, schiebt ihn erst der nächste Takt daneben.
-    const steht = festFuer(welt), pegel = pegelBei(welt.wanne.ueber);
+    const steht = festFuer(welt), pegel = pegelBei(welt.wanne.ueber), um = welt.zeit;
     r.schritt();
-    // Die Boote in der Wanne treiben mit der Uhr. Ob schon jemand daraufstand, hängt daran, wer zuerst dran war: Darum zählt jedes leer und voll.
-    const boote = bootflaechen(pegel, welt.zeit, []), vorher = [...steht, ...boote, ...boote.map((b) => ({ ...b, y: b.y - BOOTHOCH.sinkt }))];
+    // Die Boote in der Wanne treiben mit der Uhr, und die Bewegung sah sie noch, wo sie vor diesem Takt lagen: Wer still im Wasser liegt, den schiebt das Boot erst im nächsten beiseite. Ob schon jemand daraufstand, hängt daran, wer zuerst dran war: Darum zählt jedes leer und voll.
+    const boote = bootflaechen(pegel, um, []), vorher = [...steht, ...boote, ...boote.map((b) => ({ ...b, y: b.y - BOOTHOCH.sinkt }))];
     const wo = `${menschen} gegen ${aliens}, Startwert ${startwert}${bots ? '' : ' (wild)'}, Takt ${welt.takt}`;
     pruefeZahlen(r, wo);
     const fest = festFuer(welt);

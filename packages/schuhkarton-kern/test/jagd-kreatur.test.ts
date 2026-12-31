@@ -127,6 +127,21 @@ test('Glöckchen: Wer nichts tut, den Deckel schief hält oder blind wippt, beko
   }
 });
 
+test('Ein Bot, dem es einmal danebengeht, steckt nie fest: Es quietscht, er fängt neu an und wird fertig', () => {
+  for (const art of TERRARIUMSPIELE) for (let s = 1; s <= 120; s++) {
+    const zufall = zufallAus(s * 31), hand = neueKnackhand(), a = neu(art, s), st = { ...GEUEBT, verzieht: 1 };
+    let zeit = 0, gesperrtBis = 0, fehler = 0;
+    for (; zeit < 45 && anteil(a) < 1; zeit += DT) {
+      // Nach dem ersten Fehler geht nichts mehr daneben, sonst käme er nie ans Ende.
+      if (fehler > 0) { st.verzieht = 0; hand.verzieht = false; }
+      const zug = zeit < gesperrtBis ? null : knackzug(hand, { ziel: { art: 'terrarium', nr: 0 }, aufgabe: a, nr: 0, gesperrtBis }, zeit, st, zufall), u = zug ? knackZug(a, zug, zeit) : knackSchritt(a, zeit);
+      if (u === 'falsch') { fehler++; gesperrtBis = zeit + 1; }
+    }
+    assert.ok(anteil(a) >= 1, `${art} ${s}: nach ${zeit.toFixed(0)} s erst bei ${anteil(a)}`);
+    if (art === 'schnitt') assert.equal(fehler, 1, `${art} ${s}`);
+  }
+});
+
 test('Haken und Glöckchen: Gerät und Server rechnen in denselben Schritten, egal wie oft sie nachsehen', () => {
   for (const art of ['haken', 'gloeckchen'] as const) {
     const a = neu(art, 4), b = structuredClone(a), zuege: KnackZug[] = Array.from({ length: 20 }, (_, i) => (art === 'haken'

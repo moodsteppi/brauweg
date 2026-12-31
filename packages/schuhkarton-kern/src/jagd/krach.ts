@@ -28,11 +28,11 @@ export const KRACHMACHER: readonly Krachmacher[] = [
   // In den vier Türen: links und rechts etwas, dazwischen eine Lücke.
   ...eckig('glocke', 0.3, 3.9, [34, 9.95], [34, 36.9]), ...eckig('glocke', 3.6, 0.3, [27.1, 23], [52, 23]),
   ...eckig('kruemel', 1.8, 2.4, [34, 14.6]), ...eckig('folie', 1.8, 2.6, [34, 32.6]), ...eckig('klavier', 2.6, 1, [22.5, 23]), ...eckig('folie', 2.6, 1.8, [47.5, 23]),
-  // Rund um den Schuhkarton, auf jeder Seite eine Lücke.
-  ...eckig('diele', 0.9, 1.6, [18.7, 35.8]), ...eckig('diele', 1.6, 0.9, [27.6, 41], [27.6, 29.6]), ...rund('ente', 0.35, [21.4, 30.2]), ...eckig('folie', 1.6, 2.2, [22.6, 40]),
+  // Rund um den Schuhkarton, auf jeder Seite eine Lücke. Vor dem Startloch liegt nichts: Da kommen am Anfang alle auf einmal heraus.
+  ...eckig('diele', 0.9, 1.6, [18.7, 35.8]), ...eckig('diele', 1.6, 0.9, [31.2, 38.6], [27.6, 29.6]), ...rund('ente', 0.35, [21.4, 30.2]), ...eckig('folie', 1.6, 2.2, [22.6, 40]),
   // Wohnzimmer
   ...rund('kruemel', 1, [3.8, 29.0], [18.0, 42.2]), ...rund('ente', 0.35, [6.6, 38.4], [17.6, 30.6]), ...rund('dosen', 0.55, [29.3, 28.6]), ...eckig('klavier', 2.6, 1, [9.6, 41.0]),
-  ...rund('murmeln', 0.8, [28.2, 39.4]),
+  ...rund('murmeln', 0.8, [21.2, 42.6]),
   // Küche
   ...rund('murmeln', 0.8, [36.4, 39.8], [58.6, 28.6]), ...rund('ente', 0.35, [48.6, 39.2], [62.9, 29]), ...rund('dosen', 0.55, [43.4, 39.2]), ...rund('kruemel', 1, [52.6, 39.2], [53.4, 31.2]),
   ...eckig('diele', 1.6, 0.9, [42, 34.4], [51.3, 44]), ...eckig('folie', 2.2, 1.6, [60.2, 25.2]),

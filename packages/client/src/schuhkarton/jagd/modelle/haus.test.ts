@@ -631,7 +631,7 @@ describe('Was Krach macht, was man anstellen kann und wer behalten wurde', () =>
   it('wer durch die Klappe geht, lässt sie schwingen; am Seil und an der Leiter ebenso', () => {
     const h = hausFuer('mensch');
     h.durchgaenge(alle('offen')); laufe(h, 1.5);
-    for (const d of DURCHGAENGE.filter((e) => !['bodenloch', 'wandloch', 'rohrloch', 'grabung', 'bretterloch', 'flieger', 'steigrohr'].includes(e.art))) {
+    for (const d of DURCHGAENGE.filter((e) => !['bodenloch', 'wandloch', 'rohrloch', 'grabung', 'bretterloch', 'flieger', 'steigrohr', 'startloch'].includes(e.art))) {
       const da = (): string => ecken(h, d.art === 'leiter' ? /^(fest|wand)-wohnzimmer-lose-/ : d.art === 'rutsche' ? /^rutschklappe$/ : d.art === 'schiffsluke' ? /^schiffsluke-/ : new RegExp(`^(teil|seil)-${d.nr}(-0)?$`)).map((e) => `${e.x.toFixed(5)} ${e.y.toFixed(5)} ${e.z.toFixed(5)}`).join(), still = da();
       h.durch(d.nr); laufe(h, 0.15);
       expect(da(), d.art).not.toBe(still);

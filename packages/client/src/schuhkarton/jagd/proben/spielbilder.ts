@@ -2,7 +2,7 @@
  * Feste Sichten für die Tests der Anzeige und für die Probeseite. Grundlage ist immer eine echte Runde; geändert wird nur, was das
  * Bild zeigen soll. So bleibt jedes Feld vorhanden, das die Sicht wirklich hat.
  */
-import { ABLAGEN, AUSGAENGE, DURCHGAENGE, imKarton, KAESTEN, KARTONWEGE, KASTENMASS, LEITER, PAPPE, STARTPLAETZE, STATIONEN, WAFFENPLAETZE, WAFFE_FUER, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { ABLAGEN, AUSGAENGE, DURCHGAENGE, imKarton, KAESTEN, KARTONWEGE, KASTENMASS, LEITER, PAPPE, STARTLOCH, STARTPLAETZE, STATIONEN, WAFFENPLAETZE, WAFFE_FUER, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import { LOECHER, TIEFE } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { AusgangArt, Ausgangfarbe, DurchgangArt, DurchgangZustand, KnackArt, Knackaufgabe, KnackSicht, MenschId, MenschSicht, Pannenart, PflichtStufe, Punkt3, Sicht, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
@@ -95,6 +95,10 @@ export function insKarton(s: Sicht, id: MenschId): void {
   Object.assign(s.stand.find((x) => x.id === id)!, { lage: 'karton', faenge: 1 });
   const m = s.menschen.find((x) => x.id === id);
   if (m) Object.assign(m, STARTPLAETZE[id], { zustand: 'steht', gang: null });
+  // Seit dem ersten Fang ist das Loch vom Anfang zugeklebt, und einer der anderen Wege ist offen.
+  if (s.durchgaenge[STARTLOCH.nr]!.zustand === 'zu') return;
+  s.durchgaenge[STARTLOCH.nr]!.zustand = 'zu';
+  if (KARTONWEGE.every((d) => s.durchgaenge[d.nr]!.zustand === 'zu')) s.durchgaenge[KARTONWEGE.at(-1)!.nr]!.zustand = 'offen';
 }
 export function istFrei(s: Sicht, id: MenschId): void {
   s.menschen = s.menschen.filter((m) => m.id !== id);

@@ -97,9 +97,10 @@ test('an Türen, Glas, Klappen und Möbeln prallt er ab wie bisher', () => {
 });
 
 test('am Schuhkarton klebt er außen, innen nie', () => {
-  const x = KARTON.x0 - PAPPE.dicke, treffer = Array.from({ length: 12 }, (_, i) => 26.5 + i * 0.3).map((n) => kleben(fliege(geworfen({ x: n, y: 1.6, z: KARTON.z1 + PAPPE.dicke + 1.6 }, HIN)).vorfaelle)?.halt).filter((h) => h?.pappe);
+  // An der Seite ohne Löcher: Neben einem Weg hinaus klebt niemand, sonst hinge er vor ihm.
+  const x = KARTON.x0 - PAPPE.dicke, treffer = Array.from({ length: 12 }, (_, i) => 26.5 + i * 0.3).map((n) => kleben(fliege(geworfen({ x: n, y: 1.6, z: KARTON.z0 - PAPPE.dicke - 1.6 }, { x: 0, z: 1 })).vorfaelle)?.halt).filter((h) => h?.pappe);
   assert.ok(treffer.length > 3, `${treffer.length} an der Pappe`);
-  for (const h of treffer) assert.ok(Math.abs(h!.z - KARTON.z1 - PAPPE.dicke) < 1e-6 && h!.y + MENSCH.hoehe < PAPPE.hoehe);
+  for (const h of treffer) assert.ok(Math.abs(h!.z - KARTON.z0 + PAPPE.dicke) < 1e-6 && h!.y + MENSCH.hoehe < PAPPE.hoehe);
   for (let z = KARTON.z0 + 1; z < KARTON.z1; z += 0.5) assert.ok(!kleben(fliege(geworfen({ x: KARTON.x0 + 2, y: 1.6, z }, { x: -1, z: 0 })).vorfaelle), `innen bei ${z}, Wand ${x}`);
 });
 

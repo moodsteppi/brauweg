@@ -390,7 +390,7 @@ describe('Mensch', () => {
 describe('Hinweise', () => {
   it('erst aus dem Schuhkarton, dann die Schlüssel, dann der Ausgang; dazwischen ist Ruhe', () => {
     zeige('mensch');
-    expect(hinweise()).toEqual([de['schuhkarton.jagd.hinweis.karton.seil']]);
+    expect(hinweise()).toEqual([de['schuhkarton.jagd.hinweis.karton.startloch']]);
     spaeter((s) => { s.zeit = 5; heraus(s); }); expect(hinweise()).toEqual([`Sucht ${jetzt!.schluessel.noetig} Schlüssel! Folge dem Zeichen.`]);
     spaeter((s) => { s.zeit = 12; }); expect(hinweise()).toEqual([de['schuhkarton.jagd.hinweis.erkunden']]);
     spaeter((s) => { s.zeit = 20; }); expect(hinweise()).toEqual([]);
