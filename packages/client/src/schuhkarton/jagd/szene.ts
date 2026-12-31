@@ -74,6 +74,7 @@ import { FLUCHTFILM, GLASFILM, KREATURFILM, Sabotagefilm, STARTFILM, type Filmau
 import type { Ablaufbild, Spielablauf } from './spielablauf';
 import { nochOffen, waffenlagen, zielOrt } from './waffenlage';
 import { Nahblick } from './terrarium/nahblick';
+import { dammbild, kurbelaufgabe, Kurbelblick } from './modelle/wildgarten/kurbelblick';
 import { klebende, wandlageVon, zerbroeselt } from './wandkleben';
 import { Wandkamera } from './wandkamera';
 import { istAmTerrarium } from './werkfeld/lage';
@@ -241,6 +242,7 @@ export class Szene {
   private readonly flug: Anflug;
   private readonly film: Sabotagefilm;
   private readonly nahblick: Nahblick;
+  private readonly kurbelblick = new Kurbelblick(matchMedia('(prefers-reduced-motion: reduce)').matches);
   private readonly renderer: WebGLRenderer;
   private readonly szene = new Scene();
   private readonly kamera = new PerspectiveCamera(50, 1, 0.12, 460);
@@ -896,7 +898,7 @@ export class Szene {
     this.stelleMenschen(b, zier);
     this.laub.bild(this.figuren.fuesse, zier);
     vorrat.haus.liane(this.figuren.fuesse);
-    vorrat.haus.wildgarten(null, this.figuren.fuesse);
+    vorrat.haus.wildgarten(dammbild(b.neu, zeit), this.figuren.fuesse);
     this.luft.stelle(b, zeit, zier);
     for (const a of vorrat.haus.betritt(this.figuren.fuesse)) this.krachklang.taste(a.stelle, a.taste);
     this.stelleKamera(b, dt);
@@ -1113,7 +1115,7 @@ export class Szene {
       if (weg?.art === 'flug') this.kameraMensch.gier = e.winkel;
       // Von der Wand zurück bleibt sie auf seiner Seite: Aus der alten Richtung flöge sie mitten durch ihn hindurch.
       if (this.wandkamera.an && this.lage) this.kameraMensch.gier = this.lage.gier;
-      const sonst = this.wandkamera.bild(dt, e.gefuehrt || inHand ? null : wandlageVon(e.figur), this.luftkamera.bild(dt, weg, e, k, this.lage, kamera.aspect), this.lage, kamera.aspect, b.neu.dinge), nah = this.nahblick.bild(dt, this.amTerrarium(b), k, kamera.aspect), film = this.film.bild(b.frisch ? null : this.filmauftrag(b), sonst, this.lage, kamera.aspect);
+      const sonst = this.wandkamera.bild(dt, e.gefuehrt || inHand ? null : wandlageVon(e.figur), this.luftkamera.bild(dt, weg, e, k, this.lage, kamera.aspect), this.lage, kamera.aspect, b.neu.dinge), nah = this.nahblick.bild(dt, this.amTerrarium(b), k, kamera.aspect) ?? this.kurbelblick.bild(b.frisch ? 1 : dt, kurbelaufgabe(b.neu) !== null, k, kamera.aspect), film = this.film.bild(b.frisch ? null : this.filmauftrag(b), sonst, this.lage, kamera.aspect);
       this.eigeneZeigen = film !== null || this.luftkamera.an || this.wandkamera.an || (k.figurZeigen && !this.nahblick.nah);
       this.filmziel = film?.ziel ?? null;
       l = film?.lage ?? nah ?? sonst;

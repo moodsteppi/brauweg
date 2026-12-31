@@ -10,7 +10,7 @@ import { DURCHGAENGE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import type { Ausgangfarbe, DurchgangSicht, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { DAMM, EICHHORNAST, MAEHER, SCHNEISE, STEG, WILDFLUCHTEN, WILDGARTEN } from '@brauweg/schuhkarton-kern/jagd/wildgarten';
 
-import { amBoden, Bastler, FARBE, klemme, lage, mische, wuerfel, type Anstrich, type Guete, type P2, type Stoffsatz } from '../../../modelle/stil-haus';
+import { amBoden, Bastler, FARBE, klemme, lage, mische, wuerfel, type Anstrich, type Fertig, type Guete, type P2, type Stoffsatz } from '../../../modelle/stil-haus';
 import { HAUSFARBEN, HOLZ, kreis } from '../formen';
 import { Blickwechsel, Sichtgruppe } from '../raumblick';
 import { fluchtmann, tafelrahmen, werkzeugtafel } from '../schilder';
@@ -32,6 +32,8 @@ const papp = (farbe: string, linie = 1.3): Anstrich => ({ farbe, muster: 'stift'
 const DAUER = { tor: 0.45, brennt: 1.5, kippt: 0.6, dornen: 1.4, flickt: 0.8, schieber: 1.6 } as const;
 /** Näher als so schaut das Eichhörnchen einem nach, und so nah steht es auf und wittert. */
 const SCHAUT = 9, WITTERT = 3.4;
+/** So oft dreht man die Kurbel, bis er ganz offen ist: je Zahn einmal fast herum. */
+const UMDREHUNGEN = 3.4;
 /** Zum Aussortieren: Mitte und halbes Maß jedes Orts. */
 const KASTEN: Record<Fluchtort, Box3> = {
   eichhorn: new Box3(new Vector3(KOBEL.x - 5, 9.5, KOBEL.z - 4), new Vector3(KOBEL.x + 4, 16.5, KOBEL.z + 4)),
@@ -40,7 +42,7 @@ const KASTEN: Record<Fluchtort, Box3> = {
 };
 
 /** Was die Regeln über den Damm sagen, schon als Zahlen fürs Bild. */
-export interface Dammbild { /** 0 zu, 1 ganz offen. */ weit: number; /** Der Zeiger auf dem Manometer. */ druck: number; gruen: { von: number; bis: number }; /** Umdrehungen der Kurbel. */ kurbel: number; /** 0 bis 1: Eben ist sie zurückgesprungen. */ kracht: number }
+export interface Dammbild { /** 0 zu, 1 ganz offen. */ weit: number; /** Der Zeiger auf dem Manometer. */ druck: number; gruen: { von: number; bis: number }; /** Jetzt gäbe die Kurbel nach. */ leicht: boolean }
 
 interface Weg { zustand: DurchgangSicht['zustand'] | null; drin: boolean; geflickt: boolean; farbe: Ausgangfarbe | null; offen: number; brennt: number; flick: number }
 const LEER = new Matrix4().makeScale(0, 0, 0);
@@ -48,7 +50,7 @@ const LEER = new Matrix4().makeScale(0, 0, 0);
 export class Wildfluchten {
   readonly gruppe: Sichtgruppe;
   private readonly k = new Bastler();
-  private readonly fertig: ReturnType<Bastler['fertig']>;
+  private readonly fertig: Fertig;
   private readonly wege: Record<Fluchtort, Weg> = Object.fromEntries(ORTE.map((o) => [o, { zustand: null, drin: false, geflickt: false, farbe: null, offen: 0, brennt: 0, flick: 0 }])) as Record<Fluchtort, Weg>;
   private readonly fest: Record<Fluchtort, Bone>;
   private readonly frei: Record<Fluchtort, Bone>;
@@ -63,6 +65,8 @@ export class Wildfluchten {
   private readonly da: Record<Fluchtort, boolean> = { eichhorn: true, maeher: true, papierboot: true };
   private uhr = 0;
   private dammbild: Dammbild | null = null;
+  /** Wie weit der Schieber zu sehen ist: Er kommt ruckweise nach. `kracht`: Eben sprang die Kurbel zurück, 1 bis 0. */
+  private schieber = { weit: 0, kracht: 0 };
   private fuesse: readonly Punkt3[] = [];
   private blick = 0;
   private nah = 0;
@@ -110,7 +114,12 @@ export class Wildfluchten {
     }
   }
   /** `null`: Die Regeln sagen nichts über ihn; dann steht er so weit offen wie sein Ausgang. */
-  setzeDamm(b: Dammbild | null): void { this.dammbild = b; }
+  setzeDamm(b: Dammbild | null): void {
+    if (b && this.dammbild === null) this.schieber.weit = b.weit;
+    // Ein Zahn zurück heißt: zu früh gerissen. Fällt er ganz, war es eine Waffe oder jemand ging weg.
+    else if (b && this.dammbild && b.weit > 0 && b.weit < this.dammbild.weit) this.schieber.kracht = 1;
+    this.dammbild = b;
+  }
   /** Wen das Eichhörnchen gerade sehen kann. */
   schaue(fuesse: readonly Punkt3[]): void { this.fuesse = fuesse; }
 
@@ -122,6 +131,8 @@ export class Wildfluchten {
       w.flick = w.geflickt ? geh(w.flick, 1, o === 'maeher' ? DAUER.dornen : DAUER.flickt) : 0;
       this.reihen[o].aktualisieren(dt);
     }
+    const s = this.schieber, soll = this.dammbild?.weit ?? this.wege.papierboot.offen;
+    s.weit = Math.abs(soll - s.weit) < 0.004 ? soll : s.weit + (soll - s.weit) * Math.min(1, dt * (soll > s.weit ? 7 : 14)); s.kracht = Math.max(0, s.kracht - dt / 0.6);
     // Es dreht den Kopf nach dem, der ihm am nächsten ist.
     const wo = EICHPLATZ, naechster = this.fuesse.map((p) => ({ p, weit: Math.hypot(p.x - wo.x, p.z - wo.z) + Math.abs(p.y - wo.y) * 0.4 })).sort((a, b) => a.weit - b.weit)[0];
     let ziel = Math.sin(this.uhr * 0.6) * 0.5;
@@ -129,7 +140,8 @@ export class Wildfluchten {
     this.blick += (ziel - this.blick) * Math.min(1, dt * 5); this.nah += ((naechster && naechster.weit < WITTERT ? 1 : 0) - this.nah) * Math.min(1, dt * 4);
     this.stelle();
   }
-  entsorgen(): void { this.fertig.entsorgen(); }
+  /** Zum Aufräumen mit dem übrigen Haus. */
+  get netz(): Fertig { return this.fertig; }
 
   private sortiere(): void {
     const weg: Bone[] = [];
@@ -154,9 +166,9 @@ export class Wildfluchten {
     stelleMaeher(this.maeher, lage(MAEHER.x, 0, MAEHER.z), { t, zelle: m.drin, laeuft: m.zustand === 'offen', strahl: brennt ? Math.hypot(weit, ux) : 0, ...(brennt ? { ziel: [0.92, -0.92].map((x) => [Math.atan2(ux - x, weit), Math.atan2(1.02 - uy, weit)] as const) } : {}) });
     stelleSchneise(this.schneise, lage(SCHNEISE.x, 0, SCHNEISE.z), { t, brennt: m.brennt, offen: m.offen, dornen: m.flick });
     // Der Damm, das Boot an seiner Leine und der Biber, dem er gehört.
-    const b = this.dammbild ?? { weit: p.offen, druck: 0.35 + 0.2 * Math.sin(t * 0.8), gruen: { von: 0.5, bis: 0.75 }, kurbel: p.offen * 3, kracht: 0 }, strom = klemme(b.weit * 1.6 - 0.15);
-    stelleDamm(this.damm, lage(DAMM.x, 0, DAMM.z), { t, weit: p.geflickt ? 1 - p.flick : b.weit, kurbel: p.drin && !p.geflickt ? b.kurbel : null, druck: b.druck, gruen: b.gruen, strom: p.geflickt ? 1 - p.flick : strom, staemme: p.flick * 4, kracht: b.kracht });
-    stelleBiber(this.biber, lage(DAMM.x - 1.42, DAMM.h - 0.08, DAMM.z, 2.6), t, Math.max(b.kracht, strom > 0.05 && !p.geflickt ? 1 : 0));
+    const { weit: hoch, kracht } = this.schieber, b = this.dammbild ?? { druck: 0.4, gruen: { von: 0, bis: 0.3 } }, strom = klemme(hoch * 1.15 - 0.15);
+    stelleDamm(this.damm, lage(DAMM.x, 0, DAMM.z), { t, weit: p.geflickt ? 1 - p.flick : hoch, kurbel: p.drin && !p.geflickt ? hoch * UMDREHUNGEN : null, druck: b.druck, gruen: b.gruen, strom: p.geflickt ? 1 - p.flick : strom, staemme: p.flick * 4, kracht });
+    stelleBiber(this.biber, lage(DAMM.x - 1.42, DAMM.h - 0.08, DAMM.z, 2.6), t, Math.max(kracht, strom > 0.05 && !p.geflickt ? 1 : 0));
     const zieht = p.geflickt ? 0 : strom, bx = STEG.x - STEG.b / 2 - 1.05, bz = STEG.z + 0.2 + 0.35 * zieht;
     this.boot.matrix.copy(lage(bx + 0.05 * Math.sin(t * 0.9), 0.34 + 0.05 * Math.sin(t * 1.9) * (1 + zieht), bz, 0.12 * Math.sin(t * 0.7) + 0.1 * zieht, 0.03 * Math.sin(t * 1.6), 0.06 * Math.sin(t * 1.3 + 1) * (1 + zieht)));
     // Von ihrem Pfahl bis an den Rand vom Boot; zerrt der Strom, wird sie straff.

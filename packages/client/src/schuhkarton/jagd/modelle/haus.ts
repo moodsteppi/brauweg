@@ -187,6 +187,8 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
   gruppe.add(platten.netz);
   // Die drei Wege aus dem Wildgarten bauen und bewegen sich selbst.
   const wild = new Wildfluchten(guete, satz, sanft);
+  // Sie räumt sich mit den Orten zusammen weg.
+  fertig.push(wild.netz);
   gruppe.add(sabotagen.gruppe, glaeser.netz, dach.gruppe, wild.gruppe);
 
   const innen = pressen.filter((p) => p.schattenlos).map((p) => p.bone);
@@ -277,6 +279,6 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
       if (gehoben === 0 && tief !== ziel) { tief = klemme(tief + (Math.sign(ziel - tief) * dt) / SENKZEIT); stelleWaende(); }
       if (wegeNeu || tuerenNeu || garageNeu || lebenNeu || badNeu || dachNeu || kaestenNeu || krachNeu || sabotagenNeu || eckeNeu || schiffNeu || glasNeu || fensterNeu || postNeu || !sortiert) sortiere();
     },
-    entsorgen() { wild.entsorgen(); for (const f of fertig) f.entsorgen(); weltnetz.entsorgen(); satz.entsorgen(); risse.entsorgen(); dellen.entsorgen(); gras.entsorgen(); platten.entsorgen(); bad.entsorgen(); dach.entsorgen(); sabotagen.entsorgen(); glaeser.entsorgen(); },
+    entsorgen() { for (const f of fertig) f.entsorgen(); weltnetz.entsorgen(); satz.entsorgen(); risse.entsorgen(); dellen.entsorgen(); gras.entsorgen(); platten.entsorgen(); bad.entsorgen(); dach.entsorgen(); sabotagen.entsorgen(); glaeser.entsorgen(); },
   };
 }

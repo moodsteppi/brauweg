@@ -166,7 +166,7 @@ export const MAEHERFILM = film(7.9, [
     { t: HECKE.schnitt, ort: kam(-7.8, 2.3, 4.4), ziel: (t) => auf(maeherBei(t), 1.1), offen: 34 },
     { t: 3.3, ort: kam(-5.2, 4.6, 10.6), ziel: (t) => auf(maeherBei(t), 0.9), offen: 36 },
     { t: 4, ort: kam(-1.4, 15, 14.6), ziel: (t) => { const p = maeherBei(t); return kam(p.x * 0.5, 0.4, p.z * 0.8 + 0.6); }, offen: 38 },
-    { t: 4.7, ort: kam(0, 27, 9.6), ziel: kam(0, 0, 0.5), offen: 41 },
+    { t: 4.7, ort: kam(0, 27, 9.6), ziel: kam(0, 0, 0.8), offen: 41 },
     { t: WIESE - 0.01, ort: kam(0, 28.6, 9), ziel: kam(0, 0, -0.9), offen: 40 },
   ] },
   // Der Sonne entgegen. An der Ziellinie steht eine Schnecke und hat gewonnen.
