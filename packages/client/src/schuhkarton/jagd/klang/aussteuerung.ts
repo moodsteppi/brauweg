@@ -190,6 +190,7 @@ export const KLANG_DB: Partial<Record<Klangname, number>> = {
   kreatur_los: -15.5,
   kreatur_gefangen: -20.1,
   kreatur_gaehnt: -25.5,
+  ente_schnattert: -13.7,
 };
 /** Dasselbe für die Fassungen aus echten Aufnahmen (echt.ts), gemessen mit geladener Tonspur. */
 export const ECHT_DB: Partial<Record<Klangname, number>> = {

@@ -8,7 +8,7 @@ import { RIESENBAUM } from '@brauweg/schuhkarton-kern/jagd/wildgarten';
 
 import { wuerfel, type Guete } from '../../../modelle/stil-haus';
 import { uferabstand } from './fluss';
-import { RAUSCH_GLSL, ton, zahl, type Gartenuniformen } from './stoff';
+import { RAUSCH_GLSL, ton, type Gartenuniformen } from './stoff';
 import { frei, streue } from './streu';
 
 const ART = { falter: 0, libelle: 1, wurm: 2, blatt: 3, samen: 4, strahl: 5 } as const;
@@ -100,6 +100,5 @@ export function baueLuft(u: Gartenuniformen, guete: Guete): { netz: Mesh; entsor
       }`,
   }));
   netz.name = 'gartenluft'; netz.renderOrder = 2; netz.frustumCulled = false; netz.raycast = () => {};
-  void zahl;
   return { netz, entsorgen() { g.dispose(); (netz.material as ShaderMaterial).dispose(); } };
 }

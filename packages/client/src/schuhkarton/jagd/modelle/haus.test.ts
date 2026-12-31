@@ -24,7 +24,7 @@ import { TRUEMMERHOEHE } from './truemmer';
 import { WIESENRAND } from './umgebung';
 
 /** Was gezeichnet wird; das Dach der Garage gibt es nur in der Sicht der Menschen. */
-const EIGENE: ReadonlySet<string> = new Set(['umgebung', 'wildgarten']);
+const EIGENE: ReadonlySet<string> = new Set(['umgebung', 'wildwelt']);
 const gezeichnet = (h: Hausmodell): Mesh[] => { const l: Mesh[] = []; for (const kind of h.gruppe.children) if (!EIGENE.has(kind.name) && h.gruppe.visible) kind.traverseVisible((o) => { if ((o as Mesh).isMesh && !(o instanceof InstancedMesh)) l.push(o as Mesh); }); return l; };
 /** Ohne das, was hinter dem Zaun steht, und ohne den Wildgarten: Beide haben ihre eigenen Proben (umgebung.test.ts, wildgarten/wildgarten.test.ts). */
 const netze = (h: Hausmodell | Dingmodell): Mesh[] => { const l: Mesh[] = []; for (const kind of h.gruppe.children) if (!EIGENE.has(kind.name)) kind.traverse((o) => { if ((o as Mesh).isMesh && !(o instanceof InstancedMesh)) l.push(o as Mesh); }); return l; };

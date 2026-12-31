@@ -58,7 +58,7 @@ export const HINDERT: readonly (Punkt & { r: number })[] = [...FLUSSSTEINE.map((
 /** Die Trampelpfade: So findet man hin, ohne auf die Karte zu schauen. Vom Fenster zu den Steinen und auf die Insel, zum Steg und Damm, zum Mäher und zum Kästchen; drüben am linken Rand entlang. */
 export const PFADE: readonly (readonly Punkt[])[] = ([
   [[13.4, 65.2], [12.4, 67.2], [10.2, 69]], [[7.7, 73], [6.7, 74.6]],
-  [[13.2, 66], [16.4, 67.2], [19.2, 71.4], [18.8, 76.4], [18.4, 80.4], [18.2, 83.4]], [[18.9, 71.8], [23, 71.8], [27.8, 72.8]], [[26.2, 72.2], [29, 69.8], [31.2, 68]],
+  [[13.2, 66], [16.6, 66.2], [19.3, 67], [19.6, 70], [19.2, 72.6], [18.8, 76.4], [18.4, 80.4], [18.2, 83.4]], [[19.3, 71.8], [23, 71.8], [27.8, 72.8]], [[26.2, 72.2], [29, 69.8], [31.2, 68]],
   [[-13, 58.2], [-12.6, 60.4], [-10.3, 61.4], [-9.7, 69.4], [-10.4, 74], [-10, 77.2], [-11.4, 80.6], [-12.4, 82.8]], [[-4.8, 57.4], [-1.8, 58], [1.4, 60.6], [2.2, 63.4], [1.4, 65]], [[-5.3, 77.2], [-2.6, 77], [-0.4, 74.6], [0, 70]],
 ] as const).map((l) => l.map(([x, z]) => ({ x, z })));
 export function pfadabstand(x: number, z: number): number {

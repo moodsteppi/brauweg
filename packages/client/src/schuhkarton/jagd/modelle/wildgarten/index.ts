@@ -58,7 +58,8 @@ const DAMMZEIT = 1.6;
 
 export function baueWildgarten(guete: Guete, satz: Stoffsatz, sanft: boolean): Wildgartenmodell {
   const fein = guete === 'hoch', gruppe = new Group(), z = wuerfel(2027), k = new Bastler(), laub = new Laubnetz(), feld = baueFeld(), u = gartenuniformen(feld, sanft);
-  gruppe.name = 'wildgarten';
+  // `wildgarten` heißt schon das Abteil im Haus: Dort hängt, was die Runde hinstellt, Kästchen und Ausgänge.
+  gruppe.name = 'wildwelt';
   const je = (was: string): Bone => k.gelenk(`wild-${was}`), fest = je('fest'), hecke = je('hecke'), schneise = je('schneise'), wand = je('wand'), stamm = je('stamm'), krone = je('krone'), schnitt = je('schnitt');
   baueHecke(k, hecke, schneise, laub, z, fein);
   baueBaum(k, { fest, oben: stamm, krone, schnitt }, laub, z, fein);

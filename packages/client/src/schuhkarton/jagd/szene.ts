@@ -888,6 +888,8 @@ export class Szene {
     vorrat.haus.badtuer(this.torOffen(b, BADTUER, imBad));
     vorrat.haus.wanne(b.bis.wanne, zeit, b.bis.menschen);
     vorrat.haus.dach(dachweite(b.bis.dach, zeit), dachFrei(b.bis.dach, zeit));
+    // Solange gekurbelt wird, drückt sich schon etwas Wasser unter dem Schieber hindurch.
+    vorrat.haus.wildgarten.damm(b.bis.damm.lage === 'offen' ? 1 : b.bis.damm.weit * 0.4);
     vorrat.haus.pflanze(b.bis.pflanze, zeit);
     vorrat.haus.post(b.bis.post, b.bis.dinge[postding(b.bis.post.lieferung)]?.lage !== 'fehlt', b.bis.werkzeuge.some((w) => !w.da && w.x === FUNDPLATZ.x && w.z === FUNDPLATZ.z), zeit);
     // Das Alien sieht über dem Schnitt keine Flügel; hörte es sie, verriete ihm der Klang mehr als sein Bild.
@@ -915,6 +917,9 @@ export class Szene {
     vorrat.haus.aktualisieren(dt);
     // Drinnen ist über den Mauern Papier wie eine Zimmerdecke, draußen Himmel.
     this.hintergrund.lerpColors(DECKE, LUFT, vorrat.haus.himmel());
+    // Enten hört nur, wer sie sieht oder daneben steht: Dem Alien verrieten sie sonst, dass dort jemand ist.
+    const quakt = vorrat.haus.wildgarten.schnattert();
+    if (quakt && this.v.rolle === 'mensch') this.klinge('ente_schnattert', quakt);
     this.krachklang.aktualisieren(dt);
     vorrat.dinge.aktualisieren(dt);
     vorrat.waffen.aktualisieren(dt);

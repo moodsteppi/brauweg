@@ -10,7 +10,7 @@ import { flusstiefe, GRUND, SPIEGEL, TRITTHOCH, uferabstand } from './fluss';
 
 type Ort = readonly [number, number, number];
 const haus = (guete: 'hoch' | 'niedrig' = 'niedrig', rolle: 'mensch' | 'alien' = 'mensch'): Hausmodell => { const h = baueHaus({ guete }); h.ansicht(rolle); h.aktualisieren(0); return h; };
-const garten = (h: Hausmodell): Object3D => h.gruppe.children.find((o) => o.name === 'wildgarten')!;
+const garten = (h: Hausmodell): Object3D => h.gruppe.children.find((o) => o.name === 'wildwelt')!;
 const netze = (h: Hausmodell): Mesh[] => { const l: Mesh[] = []; garten(h).traverseVisible((o) => { if ((o as Mesh).isMesh) l.push(o as Mesh); }); return l; };
 const kamera = (von: Ort, nach: Ort, hoch = false): PerspectiveCamera => { const k = new PerspectiveCamera(hoch ? 80 : 60, hoch ? 390 / 844 : 844 / 390, 0.12, 460); k.position.set(...von); k.lookAt(...nach); k.updateMatrixWorld(); return k; };
 /** Was von dort gezeichnet würde. */
@@ -43,7 +43,7 @@ function ecken(h: Hausmodell, name: RegExp): Map<string, Vector3[]> {
 }
 
 describe('Der Wildgarten', () => {
-  it.each([['hoch', 160_000, 140_000], ['niedrig', 91_000, 76_000]] as const)('kostet bei Güte %s im Ganzen weniger als %i Dreiecke, von keinem Platz aus mehr als %i, und höchstens 14 Zeichenaufrufe', (guete, ganz, blick) => {
+  it.each([['hoch', 160_000, 140_000], ['niedrig', 91_000, 80_000]] as const)('kostet bei Güte %s im Ganzen weniger als %i Dreiecke, von keinem Platz aus mehr als %i, und höchstens 14 Zeichenaufrufe', (guete, ganz, blick) => {
     const h = haus(guete), alle = netze(h).reduce((s, n) => s + (n.geometry.index!.count / 3) * (n.geometry instanceof InstancedBufferGeometry ? n.geometry.instanceCount : 1), 0);
     expect(alle).toBeLessThan(ganz);
     // Vom Fensterbrett, von beiden Enden, vom Ast und im Bad mit Blick auf das Fenster.

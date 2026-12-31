@@ -4,7 +4,7 @@ import { FLUSSSTAMM, FLUSSSTEINE, STEG } from '@brauweg/schuhkarton-kern/jagd/wi
 import { amBoden, FARBE, FLECK, lage, type Anstrich, type Bastler, type P2 } from '../../../modelle/stil-haus';
 import { kreis, type Zufall } from '../formen';
 import { GRUND, SPIEGEL, TRITTHOCH } from './fluss';
-import { ART, FORM, type Laubnetz } from './laubwerk';
+import { FORM, type Laubnetz } from './laubwerk';
 import type { Streu } from './streu';
 
 const R = Math.PI / 2, STEIN = ['#c9c5b5', '#b4b8ae', '#bdb3a6'] as const, MOOS = ['#8fb556', '#7ba64f'] as const;
@@ -71,4 +71,3 @@ function steg(k: Bastler, z: Zufall): void {
     k.bei(lage(-b / 2 + 0.02, 0.72, -t / 2 - 0.03), () => { for (const h of [0, 0.06, 0.12]) k.bei(lage(0, h, 0), () => k.drehkoerper([[0.13, -0.03], [0.17, 0], [0.13, 0.03]], 8, { farbe: '#f0e2bd', linie: 0.9 })); });
   }));
 }
-void ART;
