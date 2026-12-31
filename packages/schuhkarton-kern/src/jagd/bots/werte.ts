@@ -247,6 +247,8 @@ export const JAGD = {
   verteilt: 22,
   /** Und das Kaputte überlässt es dem, das näher daran ist; bleibt der weg, geht es nach so vielen Sekunden doch. */
   wartetAufAnderes: 8,
+  /** Raschelt es im Wildgarten, sucht es im Grünen, das höchstens so weit (Bogenmaß) neben der gehörten Richtung liegt: eine von acht, und sie wackelt. */
+  raschelwinkel: 0.7,
 } as const;
 
 /** Minispiele: Aus der geplanten Dauer und der Zahl der guten Züge wird das Tempo gerechnet. */
