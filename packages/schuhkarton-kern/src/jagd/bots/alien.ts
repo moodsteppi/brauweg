@@ -17,7 +17,8 @@ import { hinterGlas } from '../biosphaere.js';
 import { GAENGE } from '../deckung.js';
 import { BADVERSTECKE } from '../badmoebel.js';
 import { GROSSER_TOPF } from '../fensterplatz.js';
-import { aufsGelaende, insHaus } from '../grund.js';
+import { aufsGelaende, insHaus, insInnere } from '../grund.js';
+import { RIESENBAUM, VOR_DEM_BAUM, imWildgarten } from '../wildgarten.js';
 import { GRUEN, gangenden, gruenRand } from '../gruen.js';
 import { amWerk } from '../horchen.js';
 import { richtungsWinkel } from '../krach.js';
@@ -39,9 +40,9 @@ import { istWaffenaufgabe, kuemmertSichUmWaffe, neuerWaffenplan, waffendauer, wa
 interface Spielstand { seit: number; ab: number; dauer: number; nr: number; patzerBei: number; winkel: number; haelt: boolean; zuletzt: number }
 /**
  * Wohin er gerade geht, wenn er niemanden sieht. `ding`: dort nachsehen; `loch`: Dorthin geht es, weil es darunter gerade jemanden spürte; `blind`: dort auf gut Glück ins Grüne
- * greifen; `bis`: so lange höchstens.
+ * greifen; `stamm`: dort gegen den hohlen Baum hauen; `bis`: so lange höchstens.
  */
-interface Gang { ort: Punkt; bis: number; ding: number | null; loch?: boolean; blind?: true }
+interface Gang { ort: Punkt; bis: number; ding: number | null; loch?: boolean; blind?: true; stamm?: boolean }
 interface Merker {
   /** Seine Stärke mit dem eigenen Wesen (wesen.ts), und so viel mal so lange bleibt es an einem Opfer oder einer Spur. Ein Echo vergisst keines früher: Dafür hat es ja gehorcht. */
   st: AlienStaerke;
@@ -104,8 +105,10 @@ const greifbar = (f: MenschSicht): boolean => !imKarton(f) && !hinterGlas(f) && 
  */
 const RUNDE: readonly (Punkt & { nr: number | null; eng?: boolean })[] = [
   // Vor der Grabung sieht es nichts, sie liegt unter der Erde.
-  ...AUSGAENGE.filter((d) => d !== GRABUNG).map((d) => ({ ...insHaus(d.a, 3), nr: d.nr })),
-  ...[[18.4, 36.6], [28, 27], [12, 28], [45, 36], [53, 29], [58, 43], [38, 33], [25, 12], [18, 15], [27, 19], [44, 10], [57, 16], [40, 17], [44.2, 52.4], [57.4, 51.6], [58, 60.6], [12, 51], [22.4, 54], [14.6, 60.4]].map(([x, z]) => ({ x: x!, z: z!, nr: null })),
+  ...AUSGAENGE.filter((d) => d !== GRABUNG).map((d) => ({ ...insInnere(d.a, imWildgarten(d.a) ? 1 : 3), nr: d.nr })),
+  ...[[18.4, 36.6], [28, 27], [12, 28], [45, 36], [53, 29], [58, 43], [38, 33], [25, 12], [18, 15], [27, 19], [44, 10], [57, 16], [40, 17], [44.2, 52.4], [57.4, 51.6], [58, 60.6], [12, 51], [22.4, 54], [14.6, 60.4],
+    // Im Wildgarten: oben links am Zulauf, um die Insel herum und vor dem Fenster.
+    [-9, 53], [-11, 66], [-10.5, 81], [9.4, 71], [13.6, 68], [22, 71.6]].map(([x, z]) => ({ x: x!, z: z!, nr: null })),
   // Hinter den Rand vom Raumschiff sieht es auch erst von oben.
   ...[...GAENGE, fachMitte(1, 1), fachMitte(4, 1), RAUMSCHIFF, bettfach(1, 1), bettfach(4, 1), bettfach(1, 4), bettfach(4, 3), ...[0, 3, BADVERSTECKE.length - 1].map((i) => BADVERSTECKE[i]!)].map(({ x, z }) => ({ x, z, nr: null, eng: true })),
 ];
@@ -305,7 +308,7 @@ export const botAlienMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => ()
   }
 
   /** Daneben getippt, aber auf derselben Seite der Wand. */
-  const neben = (p: Punkt, um: Punkt): Punkt => (drinnen(um) ? imHaus(p) : aufsGelaende(p));
+  const neben = (p: Punkt, um: Punkt): Punkt => (imWildgarten(um) ? insInnere(p, 0.1) : drinnen(um) ? imHaus(p) : aufsGelaende(p));
   const imHaus = (p: Punkt): Punkt => insHaus(p, 0.1);
 
   /** Er verschwand im Garten: in dem Grün, das dort am nächsten ist. In einen Heckengang kommt es nicht hinein, also wartet es am anderen Ende; sonst sieht es nach und greift manchmal hinein. */
@@ -313,6 +316,8 @@ export const botAlienMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => ()
     const g = GRUEN.filter((x) => -gruenRand(x, p) < weite && (m.durchsucht.get(x.nr) ?? -Infinity) < k.zeit - JAGD.wieder).sort((a, b) => gruenRand(b, p) - gruenRand(a, p))[0], { hand } = s.alien;
     if (!g) return null;
     m.durchsucht.set(g.nr, k.zeit);
+    // Am hohlen Baum haut es gegen den Stamm (jage): Dort muss es nur hin.
+    if (g.art === 'baumloch') return { ort: VOR_DEM_BAUM, ding: null, bis: k.zeit + weit(hand, VOR_DEM_BAUM) / ALIEN.handTempo + inSpanne(JAGD.amGang, k.zufall()), stamm: true };
     if (g.art === 'heckengang') {
       const ort = gangenden(g).sort((a, b) => weit(b, p) - weit(a, p))[0]!;
       return { ort, ding: null, bis: k.zeit + weit(hand, ort) / ALIEN.handTempo + inSpanne(JAGD.amGang, k.zufall()) };
@@ -334,7 +339,7 @@ export const botAlienMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => ()
 
     const letzter = [...m.gesehen.values()].filter(frei).sort((a, b) => b.um - a.um)[0];
     if (letzter) {
-      const gruen = drinnen(letzter) ? null : imGruenen(k, m, s, letzter, JAGD.imGruenen);
+      const gruen = drinnen(letzter) && !imWildgarten(letzter) ? null : imGruenen(k, m, s, letzter, JAGD.imGruenen);
       if (gruen) { m.gesehen.clear(); return gruen; }
       const versteck = zufall() < JAGD.schautSicher ? dingBei(letzter, letzter.um) : null;
       // Unter dem ersten war niemand: Dann sieht es noch unter dem nächsten nach, bis es ihn vergisst.
@@ -365,7 +370,7 @@ export const botAlienMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => ()
       // Wie weit weg es war, weiß es nicht. Im eigenen Licht wäre es ihm aufgefallen, also dahinter.
       const w = richtungsWinkel(m.laerm.richtung), r = licht + inSpanne(JAGD.laermWeit, zufall());
       m.laerm = null;
-      return hin(imHaus({ x: hand.x + Math.sin(w) * r, z: hand.z + Math.cos(w) * r }));
+      return hin(insInnere({ x: hand.x + Math.sin(w) * r, z: hand.z + Math.cos(w) * r }, 0.1));
     }
     const spur = s.spuren.reduce((a, b) => (b && b.um > (a?.um ?? m.spurUm) ? b : a), null);
     if (spur && k.zeit - spur.um < JAGD.spur * m.bleibtDran) {
@@ -477,6 +482,10 @@ export const botAlienMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => ()
       // Eben hat es hier unten jemanden gespürt: Ein Schlag auf das Loch wirft ihn heraus, wenn er noch darunter steht.
       if (m.suche.loch && eigen.schlagPause === 0 && k.zeit >= m.ruheBis && weit(ort, hand) < SCHLAG.loch.trifft / 2) {
         m.suche.loch = false;
+        if (m.faust) { k.handeln(sitz, { art: 'schlag' }); return; }
+      }
+      if (m.suche.stamm && eigen.schlagPause === 0 && k.zeit >= m.ruheBis && weit(RIESENBAUM, hand) < RIESENBAUM.r + SCHLAG.loch.trifft) {
+        m.suche.stamm = false;
         if (m.faust) { k.handeln(sitz, { art: 'schlag' }); return; }
       }
       if (blind && k.zeit >= m.ruheBis && eigen.griffPause === 0 && weit(ort, hand) < ALIEN.angekommen) { m.suche = { ort, ding: null, bis: k.zeit + 0.9 }; greife(ort, false); return; }

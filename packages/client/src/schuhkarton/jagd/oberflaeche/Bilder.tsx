@@ -65,6 +65,10 @@ const TAT: Partial<Record<Bildart, ReactNode>> = {
   abfluss: <><circle cx="27" cy="25" r="19" fill={STAHL} /><circle cx="27" cy="25" r="13.5" fill={LOCH} /><Kriecher x={20} y={34} /></>,
   grabung: <><path d="M3 4h42v40H3Z" fill={ERDE} /><path d="M11 44q-3-14 4-22t16-3q9 5 8 25Z" fill={blattgruen} /><Kriecher x={22} y={34} /><path d="M8 11h5M36 10h5M26 9h.1" strokeWidth="4" /></>,
   toilette: <><path d="M31 3h13v22H31Z" fill={creme} /><path d="M5 20h34q0 13-11 16v9H14v-9Q5 32 5 20Z" fill={creme} /><path d="M2 20h39" strokeWidth="6" /><path d="M17 2v11m-6-5 6 6 6-6" stroke={FARBE.tinte} strokeWidth="8" /><path d="M17 2v11m-6-5 6 6 6-6" stroke={blattgruen} strokeWidth="3.5" /></>,
+  kippfenster: <><path d="M5 6h38v34H5Z" fill={GLAS} /><path d="M5 40 12 12h24l7 28" fill={blattgruen} /><path d="M2 41h44" strokeWidth="6" /><Kriecher x={22} y={33} /></>,
+  eichhorn: <><path d="M3 38h42v6H3Z" fill={HOLZ} /><path d="M10 38Q2 20 12 10q9 3 7 14 8-3 11-12l3-6 3 6q8 3 5 10l-7 3 2 13Z" fill={terrakotta} /><path d="M35 17h.1" strokeWidth="4" /></>,
+  maeher: <><path d="M4 33V22h20l5-11h6l-4 11h9v11Z" fill={terrakotta} /><circle cx="13" cy="37" r="7" fill={LOCH} /><circle cx="33" cy="37" r="7" fill={LOCH} /><path d="M41 26h5M41 31h5" stroke={senf} strokeWidth="4" /></>,
+  papierboot: <><path d="M24 5 36 26H12Z" fill={creme} /><path d="M3 26h42l-8 13H11Z" fill={creme} /><path d="M3 44q7-5 14 0t14 0 14 0" fill="none" /></>,
   bretterloch: <><path d="M3 4h42v40H3Z" fill={PAPPE} /><path d="m11 44-2-9 4-8 7-3 5-5 8 4 6 9-1 12Z" fill={LOCH} /><Kriecher x={21} y={35} /><path d="m5 11 37 9" stroke={FARBE.tinte} strokeWidth="12" /><path d="m5 11 37 9" stroke={HOLZ} strokeWidth="6.5" /><path d="M8 11.7h.1M38 19h.1" strokeWidth="4" /></>,
   rutsche: <><path d="M20 2h9v42h-9Z" fill="#7fcab4" /><path d="M41 7q2 7-16 9T9 25q1 7 18 8t17 10" stroke={FARBE.tinte} strokeWidth="11" /><path d="M41 7q2 7-16 9T9 25q1 7 18 8t17 10" stroke={terrakotta} strokeWidth="5.5" /><path d="M20 2h9v9h-9Z" fill="#7fcab4" /><g transform="translate(-13 6)"><path d="M21 23v-6a6 6 0 0 1 12 0v2l9 2v5H25Z" fill={blaugrau} /><circle cx="27" cy="7.5" r="5.5" fill={creme} /></g></>,
   schiffsluke: <><path d="M13 13a11 9 0 0 1 22 0Z" fill={GLAS} /><path d="M3 18q0-6 21-6t21 6q-4 8-21 8T3 18Z" fill="#b9b0cc" /><path d="M16 24h16l-2 4H18Z" fill={LOCH} /><path d="m33 26 8 5" strokeWidth="5" /><path d="M9 16h.1M39 16h.1" stroke={senf} strokeWidth="4.5" /><Kerl x={24} y={27} /><path d="M10 43v-9m-4 4 4-4 4 4" strokeWidth="4" /></>,
@@ -97,6 +101,10 @@ const WERKZEUG: Record<WerkzeugArt, ReactNode> = {
   poempel: <><Doppelt d="M9 41 24 25" farbe={HOLZ} dick={5} /><path d="M17 21q13-15 21-15l6 6q0 9-15 21Z" fill={terrakotta} transform="rotate(0 30 20)" /><path d="m33 5 12 12" strokeWidth="6" /></>,
   schaufel: <><Doppelt d="M27 21 41 7" farbe={HOLZ} dick={5} /><path d="m35 3 10 10" strokeWidth="7" /><path d="m21 17 10 10c-1 9-9 16-25 17 1-16 7-24 15-27Z" fill={STAHL} /><path d="m24 24-9 9" /></>,
   klobuerste: <><Doppelt d="M22 26 41 7" farbe={STAHL} dick={5} /><path d="m20 17 3 4 5-1-1 5 4 3-5 2 1 5-5-1-2 5-4-3-4 4-1-5-5 1 1-5-5-2 4-4-3-4 5-1v-5l5 2Z" fill={creme} /><path d="M15 28h.1M20 24h.1M20 31h.1" strokeWidth="3.5" /></>,
+  // Für den Wildgarten, noch schlicht.
+  nuss: <><path d="M9 21q-1 21 15 24 16-3 15-24Z" fill={HOLZ} /><path d="M5 21q2-13 19-13t19 13Z" fill={terrakotta} /><path d="M24 8V3" strokeWidth="5" /></>,
+  laserzelle: <><path d="M11 11h26v32H11Z" fill={blaugrau} /><path d="M18 5h12v6H18Z" fill={STAHL} /><path d="m26 16-8 12h6l-2 11 9-14h-6Z" fill={senf} strokeWidth="2.5" /></>,
+  kurbel: <><Doppelt d="M12 36H34V14" farbe={STAHL} dick={5} /><circle cx="12" cy="36" r="7" fill={STAHL} /><path d="M29 4h10v13H29Z" fill={HOLZ} /></>,
 };
 
 /** Der Fernseher läuft: Untertasse im Bild, daneben der rote Knopf. */

@@ -127,7 +127,9 @@ const FORM: Record<WaffenArt, (k: Bastler) => void> = {
     k.bei(lage(1.36, 0, 0), () => k.kugel(0.3, 11, { farbe: '#ff8fbe', linie: 1.6, licht: [0.2, 0.35] }));
     griff(k, '#e0a93a');
   },
+  // Platzhalter, bis die Waffen für den Wildgarten ihr eigenes Bild haben.
+  harz(k) { FORM.schaum(k); }, dornen(k) { FORM.netz(k); }, biber(k) { FORM.pfropfen(k); },
 };
 export const waffenform = (k: Bastler, art: WaffenArt): void => FORM[art](k);
 /** Welche Farbe der Strahl hat, im Haus wie im Minispiel. */
-export const STRAHLFARBE: Readonly<Record<WaffenArt, string>> = { magnet: '#ff8f7a', frost: '#c9f2ff', nagler: '#ffb03a', schweiss: '#9fd8ff', schaum: '#ffffff', netz: '#9dffb8', pfropfen: '#ffe08a', schwerkraft: '#c79bff', harpune: '#ff9ab0', kaugummi: '#ff8fbe' };
+export const STRAHLFARBE: Readonly<Record<WaffenArt, string>> = { magnet: '#ff8f7a', frost: '#c9f2ff', nagler: '#ffb03a', schweiss: '#9fd8ff', schaum: '#ffffff', netz: '#9dffb8', pfropfen: '#ffe08a', schwerkraft: '#c79bff', harpune: '#ff9ab0', kaugummi: '#ff8fbe', harz: '#ffb84a', dornen: '#9be36a', biber: '#d9a86c' };

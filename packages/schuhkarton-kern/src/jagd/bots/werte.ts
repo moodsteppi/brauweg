@@ -277,4 +277,6 @@ export const WAFFENBOT = {
   laesst: 7, laesstDraussen: 16,
   /** Froststrahler: So viele Scheibenbreiten fährt er insgesamt ab. Schwerkraftkanone: So lange trägt er einen Brocken bis zum Loch. */
   bahn: 4, haelt: 0.6,
+  /** Dornenwerfer: So viele Samen braucht er ungefähr bis hinüber. */
+  samen: 7,
 } as const;

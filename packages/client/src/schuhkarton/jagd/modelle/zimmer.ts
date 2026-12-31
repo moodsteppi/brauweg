@@ -24,17 +24,19 @@ import { lose, type Los } from './klappern';
 import { RAHMEN } from './tuerrahmen';
 
 const HALBMAUER = MAUER.dicke / 2, R = Math.PI / 2;
+/** Alles mit vier Wänden. Der Wildgarten hat keine und wird woanders gebaut. */
+export type Zimmer = Exclude<Raum, 'wildgarten'>;
 /** Der freie Raum zwischen den Mauern. */
-export const RAUM: Readonly<Record<Raum, Kanten>> = {
+export const RAUM: Readonly<Record<Zimmer, Kanten>> = {
   schlafzimmer: { x0: INNEN.x0, x1: MAUER.x - HALBMAUER, z0: INNEN.z0, z1: MAUER.z - HALBMAUER },
   flur: { x0: MAUER.x + HALBMAUER, x1: INNEN.x1, z0: INNEN.z0, z1: MAUER.z - HALBMAUER },
   wohnzimmer: { x0: INNEN.x0, x1: MAUER.x - HALBMAUER, z0: MAUER.z + HALBMAUER, z1: INNEN.z1 },
   kueche: { x0: MAUER.x + HALBMAUER, x1: INNEN.x1, z0: MAUER.z + HALBMAUER, z1: INNEN.z1 },
   garage: GARAGE, badezimmer: BAD,
 };
-const RAEUME = Object.keys(RAUM) as Raum[];
-const TAPETE: Readonly<Record<Raum, Muster>> = { schlafzimmer: 'schlafen', flur: 'flur', wohnzimmer: 'wohnen', kueche: 'kueche', garage: 'garage', badezimmer: 'bad' };
-const FUGENFARBE: Readonly<Record<Raum, string>> = { schlafzimmer: '#f1ead9', flur: '#f1ead9', wohnzimmer: FARBE.creme, kueche: FARBE.creme, garage: '#6d6780', badezimmer: '#4f9ea3' };
+const RAEUME = Object.keys(RAUM) as Zimmer[];
+const TAPETE: Readonly<Record<Zimmer, Muster>> = { schlafzimmer: 'schlafen', flur: 'flur', wohnzimmer: 'wohnen', kueche: 'kueche', garage: 'garage', badezimmer: 'bad' };
+const FUGENFARBE: Readonly<Record<Zimmer, string>> = { schlafzimmer: '#f1ead9', flur: '#f1ead9', wohnzimmer: FARBE.creme, kueche: FARBE.creme, garage: '#6d6780', badezimmer: '#4f9ea3' };
 /** Oberkante der Türen des Alien. */
 const TUERHOEHE = 10.2;
 const LEISTENHOEHE = 0.55;
@@ -106,7 +108,7 @@ export function pfosten({ k, fest, wand }: Abteil, x: number, b: number, hoch: n
 }
 
 /** Eine Zimmerseite, wie man vor ihr steht: x nach rechts, die Wand bei z = 0. */
-function seite(a: Abteil, l: number, auf: readonly Loch[], r: Raum, z: Zufall): void {
+function seite(a: Abteil, l: number, auf: readonly Loch[], r: Zimmer, z: Zufall): void {
   const { k, fest, wand, loch } = a, tapete: Anstrich = { muster: TAPETE[r] }, leiste: Anstrich = { farbe: FUGENFARBE[r], muster: 'stift', linie: 1 };
   // Oben hören alle Zimmer gleich hoch auf; die Garage fängt tiefer an.
   const hoch = MAUER.hoehe + (r === 'garage' ? GARAGENTIEFE : 0);
@@ -337,7 +339,7 @@ function flecken(h: Haus, z: Zufall, ecken: number): void {
 }
 
 function boeden(h: Haus, z: Zufall): void {
-  const auf = (r: Raum, bau: (k: Bastler, f: Kanten) => void): void => { const { k, boden } = h[r]; k.an(boden, () => bau(k, RAUM[r])); };
+  const auf = (r: Zimmer, bau: (k: Bastler, f: Kanten) => void): void => { const { k, boden } = h[r]; k.an(boden, () => bau(k, RAUM[r])); };
   auf('wohnzimmer', (k, f) => {
     dielen(k, z, f, ['#cf9f72', '#c79668', '#d6a97e', '#cb9a6c'], 1.32, 9.6, [TEPPICH, KARTON]);
     teppich(k, TEPPICH, '#5f8f9c', FARBE.creme, FARBE.senf);
@@ -383,9 +385,9 @@ function garderobe({ k, oben }: Abteil): void {
 
 /** Bilder hängen für das Alien auf Augenhöhe, für den Menschen also hoch oben: Er sieht vor allem den Rahmen von unten. */
 function schmuck(h: Haus): void {
-  const an = (r: Raum, x: number, y: number, z: number, dreh: number, bau: (k: Bastler) => void): void => { const { k, oben } = h[r]; k.an(oben, () => k.bei(lage(x, y, z, dreh), () => bau(k))); };
+  const an = (r: Zimmer, x: number, y: number, z: number, dreh: number, bau: (k: Bastler) => void): void => { const { k, oben } = h[r]; k.an(oben, () => k.bei(lage(x, y, z, dreh), () => bau(k))); };
   // Es hängt an einem Nagel in der Mitte der Oberkante: Bebt es, pendelt es.
-  const bild = (r: Raum, x: number, z: number, dreh: number, b: number, hh: number, muster: Muster, farbe: string, y = 3.4): void => { const { k, oben } = h[r], d = 0.42; lose(k, oben, { art: 'haengt', ort: { x, y: y + hh + d, z }, dreh, weit: b / 2 + d, hoch: hh + 2 * d, klirrt: true }, () => k.bei(lage(x, y + hh / 2, z, dreh), () => {
+  const bild = (r: Zimmer, x: number, z: number, dreh: number, b: number, hh: number, muster: Muster, farbe: string, y = 3.4): void => { const { k, oben } = h[r], d = 0.42; lose(k, oben, { art: 'haengt', ort: { x, y: y + hh + d, z }, dreh, weit: b / 2 + d, hoch: hh + 2 * d, klirrt: true }, () => k.bei(lage(x, y + hh / 2, z, dreh), () => {
     for (const s of [-1, 1]) { k.bei(lage((s * (b + d)) / 2, -hh / 2 - d, 0.13), () => k.brett(d, hh + 2 * d, 0.26, { farbe, muster: 'tischholz', linie: 1.3 })); k.bei(lage(0, (s * (hh + d)) / 2 - d / 2, 0.13), () => k.brett(b, d, 0.26, { farbe, muster: 'tischholz', linie: 1.3 })); }
     k.blatt(kasten(b, hh), { muster, linie: 1 }, [], 0.08);
   })); };
@@ -403,7 +405,7 @@ function schmuck(h: Haus): void {
   bild('flur', 58.5, e.z1, Math.PI, 5, 4, 'heftseite', FARBE.holzTief);
   bild('flur', 40, e.z1, Math.PI, 3.2, 3.2, 'herz', FARBE.holzTief, 4);
   // Steckdosen: so groß wie ein halber Mensch, ein Stück über der Leiste.
-  const dose = (r: Raum, x: number, z: number, dreh: number): void => an(r, x, 1.75, z, dreh, (k) => {
+  const dose = (r: Zimmer, x: number, z: number, dreh: number): void => an(r, x, 1.75, z, dreh, (k) => {
     k.bei(lage(0, -0.55, 0.05), () => k.brett(1.1, 1.1, 0.1, { farbe: FARBE.creme, muster: 'papier', linie: 1.3 }));
     k.bei(lage(0, 0, 0.104), () => { k.blatt(kreis(0.42, 16), { farbe: '#e2d8c4', linie: 1.1 }); for (const d of [-0.16, 0.16]) k.bei(lage(d, 0, 0.006), () => k.blatt(kreis(0.075, 8), { farbe: FARBE.tinte })); });
   });

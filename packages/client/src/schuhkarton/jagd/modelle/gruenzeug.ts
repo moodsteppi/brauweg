@@ -125,7 +125,7 @@ export function gangboden(k: Bastler, z: Zufall): void {
 }
 /** Der dunklere Boden, auf dem hohes Gras steht, mit krummem Rand: Von oben ist es sofort eine Fläche. */
 export function grasboden(k: Bastler, z: Zufall): void {
-  for (const g of GRUEN) if (g.art === 'gras') {
+  for (const g of GRUEN) if (g.art === 'gras' && !g.wild) {
     const rand: P2[] = [], n = (l: number): number => Math.max(2, Math.round(l / 0.9));
     const seite = (ax: number, ay: number, bx: number, by: number): void => { const m = n(Math.hypot(bx - ax, by - ay)); for (let i = 0; i < m; i++) { const u = i / m, d = (z() - 0.3) * 0.3; rand.push([ax + (bx - ax) * u + Math.sign(by - ay) * d, ay + (by - ay) * u - Math.sign(bx - ax) * d]); } };
     const [x, y] = [g.b / 2, g.t / 2];

@@ -153,10 +153,10 @@ const Gartenplan = memo(function Gartenplan(): ReactNode {
       <rect x={GRUND.x0 - 10} y={GRUND.z0 - 20} width={GRUND.x1 - GRUND.x0 + 20} height={GRUND.z1 - GRUND.z0 + 60} fill="#cfe0b8" />
       <path d={`M${GRUND.x0} ${GRUND.z1}V${GRUND.z0}H${GRUND.x1}V${GRUND.z1}Z`} fill="#a9c987" stroke={FARBE.tinte} strokeWidth="1.2" />
       <g fill="#8cc4d6">{BAECHE.map((r, i) => <Kasten key={i} r={r} />)}</g>
-      <g fill="#7fa65c" data-gras>{GRUEN.filter((g) => g.art === 'gras').map((g) => <Kasten key={g.nr} r={g} />)}</g>
+      <g fill="#7fa65c" data-gras>{GRUEN.filter((g) => g.art === 'gras' && !g.wild).map((g) => <Kasten key={g.nr} r={g} />)}</g>
       <g fill="#4a7a46" stroke={FARBE.tinte} strokeWidth="0.5">{HINDERNISSE.filter((h) => h.art === 'dickhecke').map((h) => <Kasten key={h.id} r={h} />)}</g>
       <g fill="#a9c987" data-heckengang>{GRUEN.filter((g) => g.art === 'heckengang').map((g) => <Kasten key={g.nr} r={g} />)}</g>
-      <g fill="#5e8f50" stroke={FARBE.tinte} strokeWidth="0.5" data-gartenbusch>{GRUEN.filter((g) => g.art === 'busch').map((g) => <circle key={g.nr} cx={g.x} cy={g.z} r={g.b / 2} />)}</g>
+      <g fill="#5e8f50" stroke={FARBE.tinte} strokeWidth="0.5" data-gartenbusch>{GRUEN.filter((g) => g.art === 'busch' && !g.wild).map((g) => <circle key={g.nr} cx={g.x} cy={g.z} r={g.b / 2} />)}</g>
       <g fill="#5e7f45">{HINDERNISSE.filter((h) => h.art === 'hecke').map((h) => <Kasten key={h.id} r={{ ...h, b: Math.max(h.b, 1.2), t: Math.max(h.t, 1.2) }} />)}</g>
       <g fill="#2f6b3a" stroke={FARBE.tinte} strokeWidth="0.5">{HINDERNISSE.filter((h) => h.griffig && h.art !== 'holzstoss').map((h) => <Kasten key={h.id} r={{ ...h, b: Math.max(h.b, 1.6), t: Math.max(h.t, 1.6) }} />)}</g>
       <g fill={FARBE.tinte}>{HINDERNISSE.filter((h) => h.art === 'zaun').map((h) => <Kasten key={h.id} r={{ ...h, b: Math.max(h.b, 0.9), t: Math.max(h.t, 0.9) }} />)}</g>

@@ -2,7 +2,7 @@
  * Spuren: Jeder Tritt am Boden bleibt eine Weile stehen, in der Farbe dessen, der dort lief. Im Schnee und nach einer Lache ist er satt und bleibt viel
  * länger. Das Alien sieht die Spuren in seinem Licht und kann ihnen folgen; laufen viele durcheinander, wird das schwer.
  *
- * Wer in der Badewanne war oder durch die Pfütze davor lief (wanne.ts), hinterlässt ein paar nasse Abdrücke; sie trocknen schnell, und auf dem Teppich ist Schluss.
+ * Wer in der Badewanne war, durch die Pfütze davor lief (wanne.ts) oder durch den Fluss im Wildgarten watete, hinterlässt ein paar nasse Abdrücke; sie trocknen schnell, und auf dem Teppich ist Schluss.
  *
  * Aktionen: keine. Schreibt: welt.spuren, Mensch.sohle, Mensch.nass. Meldet: bekleckst. Zahlen: SPUR, Flächen: SCHNEE, LACHEN.
  */
@@ -12,6 +12,7 @@ import type { Aktion, Kontext, Mensch, MenschId, Punkt, RegelteilFabrik, Spur, T
 import { SPUR } from './werte.js';
 import { aufTeppich } from './badmoebel.js';
 import { inPfuetze } from './wanne.js';
+import { flussBei } from './wildgarten.js';
 
 /** Wie lange ein Abdruck zu sehen ist. */
 export const spurDauer = ({ satt, nass }: Pick<Spur, 'satt' | 'nass'>): number => (nass ? SPUR.trocknet : satt ? SPUR.satt : SPUR.dauer);
@@ -31,7 +32,7 @@ export const spuren: RegelteilFabrik = () => {
       return;
     }
     // Mit nassen Füßen tapst man noch ein paar Schritte weit; der Teppich macht sie trocken.
-    if (inPfuetze(f, welt.wanne.ueber)) { f.nass = SPUR.nass; return; }
+    if (inPfuetze(f, welt.wanne.ueber) || flussBei(f.x, f.z)) { f.nass = SPUR.nass; return; }
     if (aufTeppich(f)) f.nass = 0;
     const seite = links ? SPUR.breite : -SPUR.breite;
     welt.spuren[naechste] = {
