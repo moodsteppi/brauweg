@@ -21,6 +21,7 @@ import type { Flaeche, Hausstand, Lauffigur, OffeneAufgabe, Punkt, Punkt3, Sicht
 import { nahWanne } from '../wanne.js';
 import { WANNE } from '../badezimmer.js';
 import { DT, GARTENWERTE, MENSCH, ROHRWERTE, SCHWIMMEN, STURZ, TUNNELWERTE, lichtWeite } from '../werte.js';
+import { BAUMPILZE, EICHHORNAST, PILZMASS } from '../wildgarten.js';
 import { WILDBOEDEN, WILDTEILE } from '../wildflaechen.js';
 
 import { blattreif } from './blatthand.js';
@@ -188,6 +189,16 @@ function* baueNetz(): Generator<void, Netz> {
         break;
       }
     }
+  }
+  // Die Pilze am Riesenbaum stehen im Kreis, kein Sprung geht dort nach einer der vier Richtungen: Von jedem geradeaus zum nächsten, und vom letzten auf den Ast.
+  for (const [i, ziel] of [...BAUMPILZE.slice(1), { ...EICHHORNAST.von, x: EICHHORNAST.von.x + 0.5 }].entries()) {
+    const hier = BAUMPILZE[i]!;
+    for (const k of knoten) {
+      if (Math.abs(k.y - hier.y) > 0.05 || weit(k, hier) > PILZMASS.b / 2) continue;
+      const l = weit(k, ziel), richtung = { x: (ziel.x - k.x) / l, z: (ziel.z - k.z) / l }, probe = springeProbe(netz, k, richtung, FEST);
+      if (probe) k.kanten.push({ nach: probe.nach, art: 'springen', kosten: probe.dauer + WEGE.springen, richtung });
+    }
+    yield;
   }
   for (const d of DURCHGAENGE) {
     // Unter die Decke will kein Bot: Dort sitzt er sicher, und die Runde steht. Wer fliegt, geht am Seil hinauf (bots/flieger.ts).

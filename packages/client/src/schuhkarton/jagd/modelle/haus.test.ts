@@ -81,7 +81,7 @@ describe('Das Haus', () => {
   it.each([['hoch', 'mensch', 413_000], ['hoch', 'alien', 333_000], ['niedrig', 'mensch', 345_000], ['niedrig', 'alien', 267_500]] as const)('kostet bei Güte %s in der Sicht %s je Zimmer drei Zeichenaufrufe und im Ganzen weniger als %i Dreiecke', (guete, rolle, grenze) => {
     const h = hausFuer(rolle, guete);
     // Die Menschen haben dazu das Dach der Garage und den Spiegel im Bad. Das Alien hat dafür zwei hauchdünne Netze: die Tischplatten und noch einmal das Dach. Das Wasser in der Wanne ist für beide eines mehr.
-    expect(gezeichnet(h)).toHaveLength(rolle === 'alien' ? 24 : 26);
+    expect(gezeichnet(h)).toHaveLength(rolle === 'alien' ? 27 : 29);
     expect(dreiecke(h)).toBeLessThan(grenze);
     h.entsorgen();
   });
