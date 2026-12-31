@@ -179,7 +179,7 @@ describe('Das Haus', () => {
     // Aus der Ecke des Wohnzimmers in dessen andere Ecke; dann zur Tür der Küche; dann von hoch oben.
     expect(schau([12, 3, 40], [2, 0, 45])).toEqual(['wohnzimmer']);
     expect(schau([24, 3, 35], [34, 1, 35])).toContain('kueche');
-    expect(schau([34, 60, 60], [34, 0, 23])).toHaveLength(6);
+    expect(schau([34, 60, 60], [34, 0, 23])).toHaveLength(ALLE_RAEUME.length);
     const h = hausFuer('mensch'), zimmer = h.gruppe.children.filter((o) => (o as LOD).isLOD) as LOD[];
     k.position.set(12, 3, 40); k.lookAt(2, 0, 45); k.updateMatrixWorld();
     const vorher = dreiecke(h);
