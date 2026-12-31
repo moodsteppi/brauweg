@@ -339,13 +339,13 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
     return beste;
   }
 
-  /** Zum Käfig mit der Hakenkanone, und hängt das Seil, dorthin. Von da an führt ihn luft(). Hinsehen muss er vorher nicht: Der Käfig steht jede Runde da und ist nie vernagelt. */
+  /** Zum Käfig mit der Hakenkanone, und hängt das Seil, dorthin. Ist das Loch verstopft, schießt er zuerst den Kaugummi weg. Von da an führt ihn luft(). Hinsehen muss er vorher nicht: Der Käfig steht jede Runde da und ist nie vernagelt. */
   function zumFlieger({ s, m, k }: Bild, karte: Karte): Vorhaben | null {
     if (!m.fliegt || (s.flieger.seil === null && !alleSchluessel(s.schluessel))) return null;
     // Einmal versucht er es. Wird nichts daraus, nimmt er einen Ausgang wie alle anderen.
     m.luft.seit ??= k.zeit;
     if (k.zeit - m.luft.seit > VORHABEN.fliegerVersucht) { m.fliegt = false; return null; }
-    const ort = s.flieger.seil === null ? FLIEGERWEG.a : { ...DECKENRING, y: 0 }, knoten = knotenBei(netz(), ort, 1);
+    const ort = s.flieger.seil === null || s.flieger.gummi !== null ? FLIEGERWEG.a : { ...DECKENRING, y: 0 }, knoten = knotenBei(netz(), ort, 1);
     // Kommt er dort nicht hin, geht er wie alle anderen.
     if (knoten < 0 || !Number.isFinite(karte.dauer[knoten]!)) return null;
     return { art: 'hinaus', nr: FLIEGERWEG.nr, knoten, ort, seit: k.zeit };

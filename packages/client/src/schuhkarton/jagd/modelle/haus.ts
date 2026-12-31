@@ -71,8 +71,8 @@ export interface Hausmodell extends Modell {
   spiegel: { glas: Spiegelglas; zimmer: Object3D };
   /** Je Bild: wie weit das Dach der Garage offen ist, 0 bis 1, und ob sich der Knopf dafür rührt. */
   dach: (offen: number, frei: boolean) => void;
-  /** Je Bild: `Sicht.flieger`. `kreuz`: wohin man mit der Hakenkanone gerade selbst zielt, an der Decke gemessen vom Ring. */
-  flieger: (stand: Fliegerstand, zeit: number, kreuz: Punkt | null) => void;
+  /** Je Bild: `Sicht.flieger`. `kreuz`: wohin man mit der Hakenkanone gerade selbst zielt, an der Decke gemessen vom Ring, mit `gummi` am verstopften Loch. */
+  flieger: (stand: Fliegerstand, zeit: number, kreuz: (Punkt & { gummi?: boolean }) | null) => void;
   /** Ereignis `haken`: Die Kanone hat geschossen. Liefert, wo der Haken losfliegt, in den Maßen des Bilds. */
   hakenschuss: () => Matrix4;
   /** Ereignis `seilkrach`: Das Seil peitscht. */

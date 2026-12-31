@@ -65,6 +65,7 @@ const BEISPIELE: { readonly [A in EreignisInhalt['art']]: readonly Extract<Ereig
   raschelt: [{ art: 'raschelt', mensch: 0, ...o }],
   entkommen: [{ art: 'entkommen', mensch: 0, tor: 1 }],
   haken: [true, false].map((trifft) => ({ art: 'haken', mensch: 0, trifft, ...o })),
+  geplatzt: [{ art: 'geplatzt', ...o }],
   seilkrach: [{ art: 'seilkrach', mensch: 0, ...o }],
   abflug: [{ art: 'abflug', mensch: 0, ...o }],
   absturz: [{ art: 'absturz', mensch: 0, wucht: 6, wand: { x: 1, z: 0 }, ...o }],

@@ -7,13 +7,16 @@
  * Danach ist der Ausgang wieder verriegelt wie zuvor, nur etwas morscher (WAFFE.morsch), und die Waffe ist verbraucht. Schlüssel und Werkzeug verlieren die Menschen nicht: Beides
  *   gehört ohnehin allen (welt.schluessel, welt.werkzeuge), das Werkzeug muss nur noch einmal angesetzt werden. Dass sie ihn kennen, bleibt auch.
  * Wer beim Zumachen schon darin steckt, kommt heraus: Seinen Weg führt bewegung.ts, und das fragt nicht mehr, ob offen ist. Hinein geht ab dann keiner mehr.
+ * Beim Weg durch die Luft (flieger.ts) ist nicht der Käfig der Ausgang, sondern das Loch im Rolltor. Die Kaugummikanone liegt da, sobald Loch und Seil da sind, man also wirklich
+ *   hinauskäme, und verstopft nur das Loch (welt.flieger.gummi). Der Käfig bleibt offen, das Seil hängt.
  * Ein Ausgang ohne Eintrag in WAFFE_FUER bleibt offen. Jede Waffe trägt höchstens ein Alien; liegt sie, darf auch das andere sie nehmen. Mitgenommen wird sie überallhin,
  *   auch in den Garten: Unter ihr versteckt sich ja niemand.
  *
- * Schreibt: welt.waffen, alien.waffe, alien.griffPause, durchgaenge (zustand, auf, fortschritt, drin, riegel, geflickt). Meldet: waffeDa, waffeHoch, waffeHin, ausgangZu. Zahlen: WAFFE.
+ * Schreibt: welt.waffen, alien.waffe, alien.griffPause, durchgaenge (zustand, auf, fortschritt, drin, riegel, geflickt), flieger.gummi. Meldet: waffeDa, waffeHoch, waffeHin, ausgangZu. Zahlen: WAFFE.
  */
-import { AUSGAENGE, WAFFENPLAETZE, WAFFE_FUER, amHohenVorbei, ausgangOrt, bisKarton, freieSicht, istFrei } from './arena.js';
+import { AUSGAENGE, FLIEGERWEG, WAFFENPLAETZE, WAFFE_FUER, amHohenVorbei, ausgangOrt, bisKarton, freieSicht, istFrei } from './arena.js';
 import { pause } from './alien-hand.js';
+import { lochFrei } from './fliegerlage.js';
 import type { Aktion, Kontext, Punkt, RegelteilFabrik, Teilsicht, WaffeStand, Welt } from './typen.js';
 import { WAFFE } from './werte.js';
 
@@ -61,16 +64,22 @@ export function lassWaffe(k: Kontext): void {
 export function schliesse(k: Kontext): void {
   const { welt } = k, w = inDerHand(welt);
   if (!w) return;
-  const s = welt.durchgaenge[w.durchgang]!;
-  s.zustand = 'verriegelt';
-  s.riegel = Math.max(1, s.riegel - WAFFE.morsch);
-  s.auf = s.fortschritt = 0;
-  s.drin = false;
-  s.geflickt = true;
+  if (w.durchgang === FLIEGERWEG.nr) welt.flieger.gummi = welt.zeit;
+  else {
+    const s = welt.durchgaenge[w.durchgang]!;
+    s.zustand = 'verriegelt';
+    s.riegel = Math.max(1, s.riegel - WAFFE.morsch);
+    s.auf = s.fortschritt = 0;
+    s.drin = false;
+    s.geflickt = true;
+  }
   welt.waffen = welt.waffen.filter((e) => e !== w);
   welt.alien.waffe = null;
   k.melde({ art: 'ausgangZu', durchgang: w.durchgang, ...ausgangOrt(w.durchgang) });
 }
+
+/** Käme man hier gerade hinaus? */
+const istAuf = ({ durchgaenge, flieger }: Pick<Welt, 'durchgaenge' | 'flieger'>, nr: number): boolean => (nr === FLIEGERWEG.nr ? flieger.seil !== null && lochFrei(flieger) : durchgaenge[nr]!.zustand === 'offen');
 
 export const waffen: RegelteilFabrik = () => {
   /** Ab wann es für einen Ausgang wieder eine gibt. */
@@ -83,9 +92,9 @@ export const waffen: RegelteilFabrik = () => {
     schritt(k: Kontext, _dt: number): void {
       const { welt } = k;
       for (const e of k.ereignisseSeit(gehoert)) if (e.art === 'ausgangZu') wieder.set(e.durchgang, e.um + WAFFE.wieder);
-      for (const { nr, art } of AUSGAENGE) {
+      for (const { nr, art } of [...AUSGAENGE, FLIEGERWEG]) {
         const waffe = WAFFE_FUER[art];
-        if (!waffe || welt.durchgaenge[nr]!.zustand !== 'offen' || welt.zeit < (wieder.get(nr) ?? 0) - EPS || welt.waffen.some((w) => w.durchgang === nr)) continue;
+        if (!waffe || !istAuf(welt, nr) || welt.zeit < (wieder.get(nr) ?? 0) - EPS || welt.waffen.some((w) => w.durchgang === nr)) continue;
         const ort = WAFFENPLAETZE[waffe];
         welt.waffen.push({ art: waffe, durchgang: nr, x: ort.x, z: ort.z, lage: 'liegt', seit: welt.zeit });
         k.melde({ art: 'waffeDa', waffe, x: ort.x, y: 0, z: ort.z });

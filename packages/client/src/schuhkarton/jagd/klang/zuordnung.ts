@@ -123,6 +123,8 @@ export const ZUORDNUNG: Zuordnung = {
   gelandet: 'papier_landet',
   fehlstart: 'schiff_startet',
   loch: 'tor_reisst',
+  // Eine Blase, so groß wie ein Garagenloch: ein Knall, und dann klatscht es.
+  geplatzt: ['stoff_platzt', 'bekleckst'],
   knarrt: 'brett_knarrt',
   kippt: 'holz_bricht',
   schlagAnlauf: 'schlag_anlauf',

@@ -1,5 +1,5 @@
 /**
- * Das Zumachen mit den neun Waffen, gespielt mit Finger, Maus, Controller und Tasten gegen eine echte Runde. Wohin man zielen muss, sagt dieselbe Stelle, nach der
+ * Das Zumachen mit den zehn Waffen, gespielt mit Finger, Maus, Controller und Tasten gegen eine echte Runde. Wohin man zielen muss, sagt dieselbe Stelle, nach der
  * die Hand es vormacht (`Waffenbau.richtig`): Zeigte sie daneben, ließe sich hier keines lösen.
  */
 import { DURCHGAENGE, STATIONEN, WAFFE_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
@@ -45,7 +45,10 @@ class Stand {
     // Jede Runde beginnt mitten in einer Aufgabe.
     r.schritt();
     while (alien.pflicht && !r.vorbei) r.schritt();
-    r.welt.durchgaenge[this.nr]!.zustand = 'offen'; r.schritt();
+    r.welt.durchgaenge[this.nr]!.zustand = 'offen';
+    // Das Loch im Rolltor zählt erst, wenn es da ist und das Seil hängt.
+    if (art === 'kaugummi') Object.assign(r.welt.flieger, { seil: r.welt.zeit, start: r.welt.zeit - 9, loch: r.welt.zeit - 6, fehlstarts: 2 });
+    r.schritt();
     Object.assign(r.welt.waffen.find((w) => w.art === art)!, { lage: 'hand' });
     alien.waffe = { art, seit: r.welt.zeit };
     Object.assign(alien.hand, STATIONEN[art]);
@@ -76,7 +79,7 @@ class Stand {
   get aufgabe(): Waffenaufgabe | null { return (this.gezeigt.alien.pflicht?.eigen?.aufgabe ?? null) as Waffenaufgabe | null; }
   get zeit(): number { return this.gezeigt.zeit; }
   get spielt(): boolean { return this.r.welt.alien.pflicht?.stufe === 'weg' && !geschafft(); }
-  get zu(): boolean { return this.r.welt.durchgaenge[this.nr]!.zustand !== 'offen'; }
+  get zu(): boolean { return this.art === 'kaugummi' ? this.r.welt.flieger.gummi !== null : this.r.welt.durchgaenge[this.nr]!.zustand !== 'offen'; }
   get punkte(): number { return document.querySelectorAll('.skm-punkte i[data-an]').length; }
   /** Dorthin müsste man jetzt zielen, auf dem Werkfeld. */
   ziel(): Ort | null { const bau = waffenbau(this.art), a = this.aufgabe, p = a && bau.richtig(a, this.zeit); return p && this.feld(p); }
@@ -102,6 +105,14 @@ function spiele(t: Stand, womit: 'finger' | 'maus', takte = 260): number {
     if (weise === 'schuss') { runter(o, mehr); hoch(o, mehr); t.takt(8); continue; }
     // Ein liegender Finger hält unter dem, worauf er zielt; bis das Fadenkreuz hinaufgerückt ist, dauert es einen Augenblick.
     const lage: Ort = { x: o.x, y: o.y + (womit === 'maus' ? 0 : UEBER * Math.min(1, Math.max(0, (liegt - 0.14) / 0.2))) };
+    if (t.art === 'kaugummi') {
+      // Drücken und unter dem Loch liegen bleiben, bis das Fadenkreuz grün ist; dann noch einen Augenblick, und loslassen.
+      runter(o, mehr);
+      let gruen = 0, da = o;
+      for (let j = 0; j < 40 && t.spielt && gruen < 3; j++) { da = { x: o.x, y: o.y + (womit === 'maus' ? 0 : UEBER * Math.min(1, Math.max(0, (j * DT - 0.14) / 0.2))) }; zieh(da, mehr); t.takt(); if (werk!.alle('passt')[0]!.ort) gruen++; }
+      hoch(da, mehr); t.takt(6 + 2 * t.leitung);
+      continue;
+    }
     if (weise === 'griff') {
       // Drücken, wo der Brocken ist, hinüberziehen, loslassen.
       const haelt = (a: Waffenaufgabe | null): boolean => a?.art === 'schwerkraft' && a.haelt !== null;
@@ -200,6 +211,21 @@ describe('Bedienung', () => {
     n.takt(80);
     expect([n.punkte, (n.aufgabe as { weit: number } | null)?.weit]).toEqual([0, 0]);
   });
+  it('eine zu kleine Blase fällt durch, eine zu große platzt, und wer gar nicht loslässt, dem platzt sie auch; jedes Mal nur ein Fehler', () => {
+    const t = new Stand('kaugummi'), fehler = (): string | null => document.querySelector('.skm-warnrand')!.getAttribute('data-fehler'), wie = (): string | undefined => (t.aufgabe?.art === 'kaugummi' ? t.aufgabe.letzte?.wie : undefined), zuSehen = (teil: string): boolean => werk!.alle(teil)[0]!.ort !== null;
+    t.takt(4);
+    const o = t.ziel()!;
+    runter(o, MAUS); t.takt(2); hoch(o, MAUS); t.takt(4);
+    expect([wie(), fehler(), t.punkte, zuSehen('klein')]).toEqual(['durch', '1', 0, true]);
+    t.takt(20);
+    runter(o, MAUS); t.takt(29); hoch(o, MAUS); t.takt(4);
+    expect([wie(), fehler(), t.punkte, zuSehen('klecks')]).toEqual(['platzt', '2', 0, true]);
+    t.takt(20);
+    runter(o, MAUS); t.takt(45);
+    expect([wie(), fehler(), t.punkte, zuSehen('blase')]).toEqual(['platzt', '3', 0, false]);
+    hoch(o, MAUS); t.takt(4);
+    expect([fehler(), t.aufgabe?.art === 'kaugummi' && t.aufgabe.seit]).toEqual(['3', null]);
+  });
   it('„Weggehen“ gibt es immer: Die Waffe bleibt in der Hand, der Ausgang offen, und die Leiste sagt es', () => {
     const t = new Stand('netz');
     t.takt(6);
@@ -240,10 +266,17 @@ describe.each([['Controller', mitPad], ['Tastatur', mitTasten]] as const)('Mit %
     t.takt(4);
     const ab = t.r.welt.zeit;
     const kreuz = (): Ort => (werk!.alle('passt')[0]!.ort ?? werk!.alle('kreuz')[0]!.ort)!, gruen = (): boolean => werk!.alle('passt')[0]!.ort != null;
-    let unten = false;
+    let unten = false, passt = 0;
     for (let i = 0; i < 260 && t.spielt; i++) {
       const haelt = t.aufgabe?.art === 'schwerkraft' && t.aufgabe.haelt !== null, z = haelt ? t.feld({ x: 0.5, y: 0.5 }) : t.ziel(), k = kreuz();
       if (z) { const dx = z.x - k.x, dy = z.y - k.y; b.richtung(Math.abs(dx) > 9 ? Math.sign(dx) : 0, Math.abs(dy) > 9 ? Math.sign(dy) : 0); if (weise === 'griff' && haelt && Math.hypot(dx, dy) < 26) { b.knopf(false); unten = false; } }
+      if (art === 'kaugummi') {
+        // Erst hinzielen, dann halten, bis es grün ist.
+        passt = unten && gruen() ? passt + 1 : 0;
+        if (!unten && z && Math.hypot(z.x - k.x, z.y - k.y) < 14) { b.knopf(true); unten = true; } else if (passt > 2) { b.knopf(false); unten = false; passt = 0; t.takt(4); }
+        t.takt();
+        continue;
+      }
       if (weise === 'strahl' && !unten) { b.knopf(true); unten = true; }
       if (weise === 'griff' && !haelt && !unten && gruen()) { b.knopf(true); unten = true; } else if (weise === 'griff' && !haelt && unten && i % 6 === 0) { b.knopf(false); unten = false; }
       if (weise === 'schuss' && gruen()) { b.knopf(true); t.takt(); b.knopf(false); }

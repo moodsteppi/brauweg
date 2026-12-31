@@ -29,7 +29,7 @@ import { dinge } from './dinge.js';
 import { fehlstart } from './fehlstart.js';
 import { flieger } from './flieger.js';
 import { DARUEBER } from './fliegerlage.js';
-import { DECKENRING } from './fliegerplatz.js';
+import { zielstelle } from './fliegerplatz.js';
 import { durchgang } from './durchgang.js';
 import { erkunden } from './erkunden.js';
 import { fangen } from './fangen.js';
@@ -258,7 +258,7 @@ export class Runde {
       else if (v.art === 'platsch') this.melde({ art: 'platsch', mensch: f.id, laut: v.laut, hinein: v.hinein, ...ort });
       else if (v.art === 'rumms') this.melde({ art: 'rumms', mensch: f.id, wucht: v.wucht, ...ort });
       else if (v.art === 'gang') { f.tutAn = null; f.knack = null; this.melde({ art: 'durchgang', mensch: f.id, durchgang: v.nr, rueck: v.rueck, ...ort }); }
-      else if (v.art === 'schuss') this.melde({ art: 'haken', mensch: f.id, trifft: v.trifft, x: DECKENRING.x + v.daneben.x, y: DECKENRING.y, z: DECKENRING.z + v.daneben.z });
+      else if (v.art === 'schuss') this.melde({ art: 'haken', mensch: f.id, trifft: v.trifft, ...(v.gummi && { gummi: true as const }), ...zielstelle(v.daneben, v.gummi) });
       else if (v.art === 'seilkrach' || v.art === 'gelandet') this.melde({ art: v.art, mensch: f.id, ...ort });
       else if (v.art === 'absturz') this.melde({ art: 'absturz', mensch: f.id, wucht: v.wucht, wand: v.wand, ...ort });
       else if (v.art === 'hindurch') { f.draussenSeit = this.welt.zeit; this.melde({ art: 'ausbruch', mensch: f.id, durchgang: FLIEGERWEG.nr, ...ort }); }

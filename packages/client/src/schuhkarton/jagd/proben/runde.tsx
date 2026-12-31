@@ -367,19 +367,20 @@ const LAGEN: Record<string, () => (() => void) | void> = {
     };
   },
   // Der Weg durch die Luft; `stand`: kaefig (`auf` Schlösser sind schon auf), offen, zielt, seil (`y`), brett, flug (dazu `x`, `y`, `z`, `winkel`), rohr, steigbrett.
-  // `loch=1`: Der Fehlstart ist lange her. `start=s`: Er beginnt erst in so vielen Sekunden.
+  // `loch=1`: Der Fehlstart ist lange her. `gummi=1`: Das Alien hat das Loch verstopft. `start=s`: Er beginnt erst in so vielen Sekunden.
   flieger: () => {
     const stand = wahl.get('stand') ?? 'kaefig', d = welt.durchgaenge[FLIEGERWEG.nr]!, f = welt.menschen[0]!;
     istDa(zahl('ax', 30), zahl('az', 20)); alleDa();
     Object.assign(d, { zustand: stand === 'kaefig' ? 'verriegelt' : 'offen', auf: zahl('auf', 0) });
     if (['seil', 'brett', 'flug'].includes(stand) || wahl.has('seil')) welt.flieger.seil = welt.zeit - 9;
     if (wahl.has('loch')) Object.assign(welt.flieger, { fehlstarts: 2, start: welt.zeit - 60, loch: welt.zeit - 57 });
+    if (wahl.has('gummi')) welt.flieger.gummi = welt.zeit - 9;
     if (wahl.has('start')) Object.assign(welt.flieger, { fehlstarts: 2, start: welt.zeit + zahl('start', 1) });
     setze(0, zahl('x', KANONENPLATZ.x), zahl('y', 0), zahl('z', KANONENPLATZ.z), zahl('winkel', -Math.PI / 2)); setze(1, 44, 0, 61, 2);
     if (stand === 'brett') setze(0, FLUGBRETT.steig.x, FLUGBRETT.y, FLUGBRETT.steig.z + 0.6, -0.5);
     if (stand === 'steigbrett') setze(0, STEIGBRETT.x, STEIGBRETT.y, STEIGBRETT.z, -Math.PI / 2);
     if (stand === 'rohr') setze(0, STEIGROHR.unten.x, 0, STEIGROHR.unten.z - 2.2, 0);
-    if (stand === 'zielt') beginneLuftweg(f, neuesZielen(zahl('keim', 5)), { ...KANONENPLATZ, y: 0 }, -Math.PI / 2);
+    if (stand === 'zielt') beginneLuftweg(f, neuesZielen(zahl('keim', 5), welt.flieger.gummi !== null), { ...KANONENPLATZ, y: 0 }, -Math.PI / 2);
     if (stand === 'seil') beginneLuftweg(f, neuesSeil(zahl('keim', 5)), { x: DECKENRING.x, y: zahl('y', 3), z: DECKENRING.z }, -Math.PI / 2);
     if (stand === 'flug') beginneLuftweg(f, neuerFlug(welt.flieger.loch !== null), { x: zahl('x', FLUGZEUGPLATZ.x), y: zahl('y', FLUGZEUGPLATZ.y + 0.4), z: zahl('z', FLUGZEUGPLATZ.z) }, zahl('winkel', FLUGZEUGPLATZ.winkel));
     if (wahl.has('sx') || wahl.has('sz')) return () => { if (rolle === 'mensch') ablauf.richtung = () => ({ x: zahl('sx', 0), z: zahl('sz', 0) }); };
@@ -422,7 +423,7 @@ const LAGEN: Record<string, () => (() => void) | void> = {
   },
   waffe: () => {
     const { nr, art, a } = gang((wahl.get('art') ?? 'klappe') as DurchgangArt), waffe = WAFFE_FUER[art]!, platz = WAFFENPLAETZE[waffe], vor = STATIONEN[waffe], stand = wahl.get('stand') ?? 'liegt', anderer = STATIONEN[waffe === 'schweiss' ? 'magnet' : 'schweiss'];
-    alleDa(); welt.durchgaenge[nr]!.zustand = 'offen'; if (stand === 'falsch') welt.durchgaenge[gang(waffe === 'schweiss' ? 'klappe' : 'gitter').nr]!.zustand = 'offen';
+    alleDa(); welt.durchgaenge[nr]!.zustand = 'offen'; if (nr === FLIEGERWEG.nr) Object.assign(welt.flieger, { seil: welt.zeit - 9, fehlstarts: 2, start: welt.zeit - 60, loch: welt.zeit - 57 }); if (stand === 'falsch') welt.durchgaenge[gang(waffe === 'schweiss' ? 'klappe' : 'gitter').nr]!.zustand = 'offen';
     istDa(); runde.schritt();
     const wo = stand === 'liegt' ? { x: platz.x + zahl('dx', 2), z: platz.z + zahl('dz', -2) } : stand === 'hand' ? { x: zahl('ax', 30), z: zahl('az', 38) } : stand === 'falsch' ? anderer : vor;
     istDa(wo.x, wo.z);

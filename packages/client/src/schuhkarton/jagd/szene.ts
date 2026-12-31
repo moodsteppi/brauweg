@@ -463,7 +463,7 @@ export class Szene {
   }
   /** Mit der passenden Waffe auf den offenen Ausgang getippt, vor dem die Hand ist: Das heißt zumachen, nicht dort ablegen. */
   private macheZuBei(z: Zeiger): boolean {
-    const s = this.v.ablauf.sicht, waffe = s?.alien.waffe, nr = waffe ? vorOffenem({ hand: s.alien.hand, durchgaenge: s.durchgaenge }) : null;
+    const s = this.v.ablauf.sicht, waffe = s?.alien.waffe, nr = waffe ? vorOffenem({ hand: s.alien.hand, durchgaenge: s.durchgaenge, flieger: s.flieger }) : null;
     if (!waffe || nr === null || !waffePasst(waffe.art, nr)) return false;
     const p = this.aufSchirm(zielOrt({ art: waffe.art, durchgang: nr })), nah = p !== null && Math.hypot(p.x + this.rand.left - z.x, p.y + this.rand.top - z.y) < AM_KAPUTTEN;
     if (nah) this.v.ablauf.macheZu();

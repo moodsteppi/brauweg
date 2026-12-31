@@ -60,8 +60,8 @@ describe('Nichts liegt in einer Ebene mit etwas anderem', () => {
   it.each([['mensch', 'niedrig', 'zu'], ['mensch', 'hoch', 'offen'], ['alien', 'niedrig', 'offen'], ['mensch', 'hoch', 'verriegelt'], ['mensch', 'niedrig', 'zu', true]] as const)('im Haus und im Garten: %s, Güte %s, Ausgänge %s', (rolle, guete, zustand, kaputt?: boolean) => {
     expect(runde(rolle, guete, zustand, kaputt)).toEqual([]);
   }, 240_000);
-  it.each(['mensch', 'alien'] as const)('nach dem Fehlstart: %s. Das Loch ist im Rolltor, das Raumschiff liegt schief, das Seil hängt', (rolle) => {
-    const h = baueHaus({ guete: 'hoch' }), stand = { seil: 1, flugzeug: 0, fehlstarts: 2, start: 5, loch: 5 + FEHLSTART.kracht, bretter: BRETTER.map(() => ({ knarrt: null, kippt: null })) };
+  it.each([['mensch', 'offen'], ['alien', 'verstopft']] as const)('nach dem Fehlstart: %s. Das Loch im Rolltor ist %s, das Raumschiff liegt schief, das Seil hängt', (rolle, wie) => {
+    const h = baueHaus({ guete: 'hoch' }), stand = { seil: 1, flugzeug: 0, fehlstarts: 2, start: 5, loch: 5 + FEHLSTART.kracht, gummi: wie === 'verstopft' ? 30 : null, bretter: BRETTER.map(() => ({ knarrt: null, kippt: null })) };
     h.ansicht(rolle);
     for (let i = 0; i < 90; i++) { h.flieger(stand, 40 + i / 30, null); h.aktualisieren(1 / 30); }
     expect(stellen([h.gruppe])).toEqual([]);

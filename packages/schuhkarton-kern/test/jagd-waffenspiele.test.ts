@@ -1,4 +1,4 @@
-/** Die neun Spiele beim Zumachen: Jedes lässt sich lösen, keines zu schnell, und nach zwölf Sekunden ist Schluss. */
+/** Die zehn Spiele beim Zumachen: Jedes lässt sich lösen, keines zu schnell, und nach zwölf Sekunden ist Schluss. */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { Runde } from '../src/jagd/runde.js';
@@ -6,19 +6,20 @@ import { leseAktion } from '../src/jagd/protokoll.js';
 import { klafft } from '../src/jagd/spiele/waffen/harpune.js';
 import { fadenort, hakenort, vorhalt } from '../src/jagd/spiele/waffen/netz.js';
 import { entfernt } from '../src/jagd/spiele/waffen/gemeinsam.js';
+import { blasdauer, blase } from '../src/jagd/spiele/waffen/kaugummi.js';
 import { nahthoehe } from '../src/jagd/spiele/waffen/schweiss.js';
 import { neueAufgabe, spielFertig, spielSchritt, spielZug } from '../src/jagd/spiele/index.js';
-import type { AusgangArt, WaffenArt, Waffenaufgabe } from '../src/jagd/typen.js';
+import type { WaffenArt, Waffenaufgabe } from '../src/jagd/typen.js';
 import { DT, SPIEL, TAKT, WAFFE, WAFFENSPIELE, WEG } from '../src/jagd/werte.js';
 import { zugMitWaffe } from '../src/jagd/bots/waffen.js';
 import { WAFFENBOT } from '../src/jagd/bots/werte.js';
 import { zufallAus } from '../src/zufall.js';
 import { gemeldet, rundeMitAlien } from './jagd-hilfe.js';
 import { bis, eigen, spieler, stufe } from './jagd-spiele-hilfe.js';
-import { ZU, bewaffne, oeffne, waffenzug } from './jagd-waffen-hilfe.js';
+import { ZU, bewaffne, istZu, oeffne, waffenzug, type Zumachbar } from './jagd-waffen-hilfe.js';
 
 /** Das Alien hat eben angelegt, und das Spiel beginnt. */
-function vor(art: AusgangArt, ab = 1): { r: Runde; nr: number } {
+function vor(art: Zumachbar, ab = 1): { r: Runde; nr: number } {
   const r = rundeMitAlien(1, ab), nr = oeffne(r, art);
   bewaffne(r, nr);
   assert.ok(r.handeln(0, { art: 'zumachen' }));
@@ -28,7 +29,7 @@ function vor(art: AusgangArt, ab = 1): { r: Runde; nr: number } {
 /** Sekunden vom ersten Bild, bis der Ausgang zu ist. */
 function dauer({ r, nr }: { r: Runde; nr: number }, jeTakt: () => void): number {
   const ab = r.welt.zeit;
-  bis(r, () => r.welt.durchgaenge[nr]!.zustand !== 'offen', jeTakt);
+  bis(r, () => istZu(r, nr), jeTakt);
   return r.welt.zeit - ab;
 }
 const neu = (art: WaffenArt, startwert: number): Waffenaufgabe => neueAufgabe(art, zufallAus(startwert * 31), 0) as Waffenaufgabe;
@@ -46,7 +47,7 @@ it('die Naht ist nie nur auf dem Bildschirm fertig: Was gerundet wie das Ende au
   }
 });
 
-describe('Jede der neun', () => {
+describe('Jede der zehn', () => {
   for (const [art, waffe] of ZU) {
     it(`${waffe}: gut gespielt in ein paar Sekunden, auch über eine langsame Leitung`, (t) => {
       const zeiten: number[] = [];
@@ -136,6 +137,33 @@ describe('Einzelheiten', () => {
       for (let i = 1; i < 3; i++) assert.ok(entfernt(a.stellen[i]!, a.stellen[i - 1]!) > 2 * trifft, 'nicht zweimal auf dieselbe Stelle');
       const hoch = (fest: number): number => klafft({ ...a, fest }, a.ab + luft / 2);
       assert.ok(hoch(0) > hoch(1) && hoch(1) > hoch(2) && hoch(2) > SPIEL.harpune.drueckt, 'und bleibt doch ein Hindernis');
+    }
+  });
+  it('Kaugummikanone: So groß wie das Loch sitzt sie, kleiner fällt sie hindurch, größer platzt sie, und wer nicht loslässt, dem platzt sie auch', () => {
+    const { passt, platzt, beginnt, gross, trifft } = SPIEL.kaugummi;
+    for (let s = 1; s <= 20; s++) {
+      const a = neu('kaugummi', s) as Extract<Waffenaufgabe, { art: 'kaugummi' }>;
+      assert.deepEqual(a.loecher.map((l) => gross.findIndex((g) => l.r >= g.von && l.r <= g.bis)).sort(), [0, 1, 2], 'jede Größe einmal');
+      for (const [nr, loch] of a.loecher.entries()) {
+        const blaest = (r: number, ort = loch): string => {
+          const b = structuredClone(a), ab = 1, um = ab + blasdauer(r);
+          assert.equal(spielZug(b, { spiel: 'kaugummi', x: 0.5, y: 0.5, um: ab }, ab), 'weiter', 'zielen darf man noch beim Blasen');
+          assert.ok(Math.abs(blase(b, um) - r) < 1e-9);
+          const urteil = spielZug(b, { spiel: 'kaugummi', x: ort.x, y: ort.y, um }, um);
+          assert.deepEqual([urteil === 'gut', b.voll[nr]], [b.letzte!.wie === 'sitzt', b.letzte!.wie === 'sitzt']);
+          return b.letzte!.wie;
+        };
+        assert.deepEqual([blaest(loch.r), blaest(loch.r - passt * 0.9), blaest(loch.r + passt * 0.9)], ['sitzt', 'sitzt', 'sitzt'], `Startwert ${s}`);
+        assert.deepEqual([blaest(Math.max(beginnt, loch.r - passt * 1.2)), blaest(loch.r + passt * 1.2)], ['durch', 'platzt'], `Startwert ${s}`);
+        assert.equal(blaest(loch.r, { x: loch.x, y: loch.y - 1.1 * trifft, r: 0 }), 'daneben');
+      }
+      // Dieselbe Größe passt nie in zwei Löcher.
+      const r = a.loecher.map((l) => l.r).sort((p, q) => p - q);
+      assert.ok(r[1]! - r[0]! > passt / 2 && r[2]! - r[1]! > passt / 2);
+      spielZug(a, { spiel: 'kaugummi', x: 0.5, y: 0.5, um: 1 }, 1);
+      assert.equal(spielSchritt(a, 1 + blasdauer(platzt) - 0.05), 'nichts');
+      assert.equal(spielSchritt(a, 1 + blasdauer(platzt)), 'falsch');
+      assert.deepEqual([a.seit, a.geplatzt, a.voll], [null, 1, [false, false, false]]);
     }
   });
   it('das Protokoll nimmt ihre Züge an und keinen Unsinn', () => {

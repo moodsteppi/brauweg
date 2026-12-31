@@ -186,7 +186,7 @@ export const pflicht: AlienteilFabrik = () => {
           return true;
         }
         if (aktion.art === 'zumachen') {
-          const { alien, durchgaenge } = k.welt, nr = p || !alien.waffe ? null : vorOffenem({ hand: alien.hand, durchgaenge });
+          const { alien, durchgaenge, flieger } = k.welt, nr = p || !alien.waffe ? null : vorOffenem({ hand: alien.hand, durchgaenge, flieger });
           if (nr === null || !waffePasst(alien.waffe!.art, nr)) return false;
           losgehen(k, alien.waffe!.art, false, nr);
           return true;

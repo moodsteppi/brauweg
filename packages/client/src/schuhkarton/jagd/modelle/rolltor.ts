@@ -2,16 +2,18 @@
  * Das große Rolltor in der Ostwand der Garage: Lamellen aus Blech in zwei Schienen, oben der Kasten. Es geht nicht auf. Beim Fehlstart kracht das Raumschiff hinein; danach
  * fehlt ihm die Mitte, die Lamellen sind ringsum aufgerissen und nach außen gebogen, und man sieht den Himmel (LOCH im Kern, flieger/lochform.ts).
  *
+ * Mit der Kaugummikanone macht das Alien das Loch zu: Dann steckt eine rosa Blase darin, bis jemand den Haken der Hakenkanone hineinschießt.
+ *
  * Drinnen hängt es wie alles an der hohen Wand: Für das Alien ist es am Schnitt zu Ende. Damit es trotzdem weiß, wo das Loch ist, steht für es dort nur dessen Rand.
  */
 import type { Bone } from 'three';
 
-import { ROLLTOR } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
+import { LOCH, ROLLTOR } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
 import { AUSSENWAND } from '@brauweg/schuhkarton-kern/jagd/grund';
 
 import { amBoden, FARBE, FLECK, lage, type Anstrich, type P2, type Saeule } from '../../modelle/stil-haus';
 import { LAMELLE, LAMELLEN, LOCHOBEN, lochrand, lochumriss, LOCHUNTEN } from '../flieger/lochform';
-import { SCHNITT, type Haus } from './formen';
+import { kreis, SCHNITT, type Haus } from './formen';
 import { warnstreifen } from './garagentuer';
 
 const { x: X, z0: Z0, z1: Z1, unten: U, oben: O } = ROLLTOR, R = Math.PI / 2, ZM = (Z0 + Z1) / 2;
@@ -29,9 +31,13 @@ export class Rolltor {
   private readonly loch: Bone;
   private readonly rand: Bone;
   private readonly truemmer: Bone;
+  private readonly gummi: Bone;
   /** Ist das Loch da? */
   offen = false;
   private neuOffen = false;
+  /** Steckt Kaugummi darin? */
+  zu = false;
+  private neuZu = false;
   private tief = false;
 
   constructor(private readonly h: Haus) {
@@ -66,6 +72,17 @@ export class Rolltor {
       const innen = lochumriss(16).map(([z, y]): P2 => [z, y]), aussen = innen.map(([z, y]): P2 => [ZM + (z - ZM) * 1.1, 8.3 + (y - 8.3) * 1.14]), blech: Anstrich = { farbe: '#86a4d4', muster: 'stift', linie: 1.6, licht: [0.25, 0.5] };
       k.blatt(aussen, blech, [innen]); k.blatt(aussen, blech, [innen], -0.02, true);
     }));
+    this.gummi = k.gelenk('rolltor-gummi');
+    k.an(this.gummi, () => {
+      // Von Nord nach Süd in Scheiben: breiter als das Loch, und am breitesten ein Stück davor: So ist auch schräg von drinnen nirgends mehr Himmel.
+      const [hoch, breit] = [2.95, 3.4], rosa: Anstrich = { farbe: '#ff8fbe', linie: 2, licht: [0.12, 0.2] };
+      k.haut(Array.from({ length: 9 }, (_, i) => {
+        const u = -1 + i / 4, q = Math.sqrt(Math.max(0, 1 - u * u)) + 0.001;
+        return Array.from({ length: 14 }, (_, j) => { const w = (j / 14) * 2 * Math.PI, c = Math.cos(w); return [MITTE - 0.35 - (c > 0 ? 0.85 : 1.05) * c * q, LOCH.y + Math.sin(w) * hoch * q, LOCH.z + u * breit] as const; });
+      }), rosa, 0.2);
+      // Glanz auf beiden Seiten.
+      for (const [dx, dreh, s] of [[-1.22, -R, -1], [0.72, R, 1]] as const) k.bei(lage(MITTE + dx, LOCH.y + 0.9, LOCH.z + s * 0.7, dreh), () => k.blatt(kreis(0.5, 10).map(([a, b]): P2 => [a * 1.3, b * 0.6]), { farbe: '#ffe3ef', linie: 0, licht: [0.3, 0.4] }));
+    });
     // Abgerissene Lamellen, drinnen auf dem Boden und draußen im Gras.
     this.truemmer = k.gelenk('rolltor-truemmer');
     k.an(this.truemmer, () => {
@@ -94,19 +111,21 @@ export class Rolltor {
     });
   }
 
-  *bereiche(): Generator<readonly [Bone, Saeule]> { for (const b of [this.heil, this.loch, this.rand]) yield [b, SAEULE]; yield [this.truemmer, { ...SAEULE, weit: 9 }]; }
+  *bereiche(): Generator<readonly [Bone, Saeule]> { for (const b of [this.heil, this.loch, this.rand, this.gummi]) yield [b, SAEULE]; yield [this.truemmer, { ...SAEULE, weit: 9 }]; }
   *verborgen(tief: number): Generator<Bone> {
     if (tief >= 1) { yield this.heil; yield this.loch; }
     if (this.offen) yield this.heil; else { yield this.loch; yield this.rand; yield this.truemmer; }
     if (tief < 0.3) yield this.rand;
+    if (!this.offen || !this.zu) yield this.gummi;
   }
-  /** Ist das Loch da? */
-  setze(offen: boolean): void { this.neuOffen = offen; }
+  /** Ist das Loch da, und steckt Kaugummi darin? */
+  setze(offen: boolean, zu: boolean): void { this.neuOffen = offen; this.neuZu = zu; }
   /** Liefert, ob sich die Liste des Verborgenen ändert. */
   aktualisieren(tief: number): boolean {
     this.stelle();
-    const war = this.offen !== this.neuOffen || this.tief !== tief > 0.3;
+    const war = this.offen !== this.neuOffen || this.zu !== this.neuZu || this.tief !== tief > 0.3;
     this.offen = this.neuOffen;
+    this.zu = this.neuZu;
     this.tief = tief > 0.3;
     return war;
   }

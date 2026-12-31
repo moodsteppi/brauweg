@@ -20,7 +20,10 @@ function pflicht(art: SpielArt): { pflicht: PflichtSicht; zeit: number } {
   r.schritt();
   while (alien.pflicht) r.schritt();
   if (istWaffenspiel(art)) {
-    r.welt.durchgaenge[DURCHGAENGE.find((d) => WAFFE_FUER[d.art] === art)!.nr]!.zustand = 'offen'; r.schritt();
+    r.welt.durchgaenge[DURCHGAENGE.find((d) => WAFFE_FUER[d.art] === art)!.nr]!.zustand = 'offen';
+    // Das Loch im Rolltor zählt erst, wenn es da ist und das Seil hängt.
+    if (art === 'kaugummi') Object.assign(r.welt.flieger, { seil: r.welt.zeit, start: r.welt.zeit - 9, loch: r.welt.zeit - 6, fehlstarts: 2 });
+    r.schritt();
     Object.assign(r.welt.waffen.find((w) => w.art === art)!, { lage: 'hand' }); alien.waffe = { art, seit: r.welt.zeit };
   } else r.welt.pannen = [{ spiel: art, seit: r.welt.zeit }];
   Object.assign(alien.hand, STATIONEN[art]);

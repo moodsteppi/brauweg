@@ -363,7 +363,7 @@ export function hinweisAlien(sicht: Sicht, seit: Seit, { echos, gescheppert, abf
   if (alien.traegt) return (sicht.menschen.find((m) => m.id === alien.traegt!.id)?.zappeln ?? 0) >= 0.5 ? { text: 'reisstSichLos', ton: 'warnung' } : ruhig('inKarton');
   if (alien.haelt) return lochDarunter(alien.haelt.nr, alien.hand, sicht.dinge) ? { text: 'zudecken', ton: 'wichtig' } : ruhig('abstellen');
   if (alien.waffe) {
-    const { art } = alien.waffe, vor = vorOffenem({ hand: alien.hand, durchgaenge: sicht.durchgaenge }), farbe = farbeVon(sicht, art);
+    const { art } = alien.waffe, vor = vorOffenem({ hand: alien.hand, durchgaenge: sicht.durchgaenge, flieger: sicht.flieger }), farbe = farbeVon(sicht, art);
     return vor === null ? { text: 'waffeHin', ton: 'ruhig', waffe: art, farbe } : waffePasst(art, vor) ? null : { text: 'waffeFalsch', ton: 'warnung', waffe: art, farbe };
   }
   if (alien.flitzer) return ruhig('flitzerHand');

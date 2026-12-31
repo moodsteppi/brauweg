@@ -13,18 +13,23 @@ const weit = (a: Punkt, b: Punkt): number => Math.hypot(a.x - b.x, a.z - b.z);
 export const DARUEBER = -1;
 
 /** Steht oben ein Papierflugzeug bereit? */
+/** Kommt man durch das Rolltor? Erst muss das Loch darin sein, und dann darf es nicht mit Kaugummi verstopft sein. */
+export const lochFrei = ({ loch, gummi }: Pick<Fliegerstand, 'loch' | 'gummi'>): boolean => loch !== null && gummi === null;
 export const flugzeugDa = ({ flugzeug }: Pick<Fliegerstand, 'flugzeug'>, zeit: number): boolean => zeit >= flugzeug - EPS;
 
-/** Was ein Druck auf den großen Knopf hier bewirkt: an die Kanone, ans Seil, ins Flugzeug. `da`: Es steht eines bereit. */
-export type Fliegerwirkung = { art: 'zielen' } | { art: 'hangeln' } | { art: 'abheben' };
-export interface Fliegerlage extends Pick<Fliegerstand, 'seil'> { da: boolean }
-export function wirkungAmFlieger(f: Punkt3 & { amBoden: boolean }, { seil, da }: Fliegerlage, kaefig: DurchgangSicht['zustand'] | undefined): Fliegerwirkung | null {
+/** Was ein Druck auf den großen Knopf hier bewirkt: an die Kanone, ans Seil, ins Flugzeug. `da`: Es steht eines bereit. `gummi`: Gezielt wird auf das verstopfte Loch. */
+export type Fliegerwirkung = { art: 'zielen'; gummi?: true } | { art: 'hangeln' } | { art: 'abheben' };
+export interface Fliegerlage extends Pick<Fliegerstand, 'seil' | 'gummi'> { da: boolean }
+export function wirkungAmFlieger(f: Punkt3 & { amBoden: boolean }, { seil, gummi, da }: Fliegerlage, kaefig: DurchgangSicht['zustand'] | undefined): Fliegerwirkung | null {
   if (!f.amBoden) return null;
-  if (seil === null) return kaefig === 'offen' && Math.abs(f.y) < 0.3 && weit(f, KANONENPLATZ) <= DURCHGANG.reichweite + EPS ? { art: 'zielen' } : null;
+  const anDerKanone = kaefig === 'offen' && Math.abs(f.y) < 0.3 && weit(f, KANONENPLATZ) <= DURCHGANG.reichweite + EPS;
+  if (seil === null) return anDerKanone ? { art: 'zielen' } : null;
+  // Hängt das Seil schon, ist die Kanone nur noch für den Kaugummi da. Beides liegt dicht beisammen: Es zählt, was näher ist.
+  if (gummi !== null && anDerKanone && weit(f, KANONENPLATZ) <= weit(f, DECKENRING)) return { art: 'zielen', gummi: true };
   if (Math.abs(f.y) < 0.3) return weit(f, DECKENRING) <= FLIEGER.reichweite + EPS ? { art: 'hangeln' } : null;
   return da && Math.abs(f.y - FLUGZEUGPLATZ.y) < 0.3 && weit(f, FLUGZEUGPLATZ) <= FLIEGER.reichweite + 0.4 + EPS ? { art: 'abheben' } : null;
 }
-export const lageVon = (s: Fliegerstand, zeit: number): Fliegerlage => ({ seil: s.seil, da: flugzeugDa(s, zeit) });
+export const lageVon = (s: Fliegerstand, zeit: number): Fliegerlage => ({ seil: s.seil, gummi: s.gummi, da: flugzeugDa(s, zeit) });
 
 /** Zu hoch für Griff, Faust und Wurf: oben am Seil, auf den Brettern unter dem Dach, im Flug, solange er hoch ist. Im Steigrohr kommt sie auch unten nicht an ihn heran. */
 export function ausserReichweite(f: Pick<Lauffigur, 'y' | 'luftweg' | 'gang'>): boolean {

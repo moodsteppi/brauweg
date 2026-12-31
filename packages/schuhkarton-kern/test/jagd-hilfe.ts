@@ -1,4 +1,4 @@
-import { AUSGAENGE, BAD, BOEDEN, GARAGE, DINGE, WERKZEUG_FUER, FEST, GRUND, KARTON, INNEN, STATIONEN, TIEFE, dingFlaeche, drinnen, festmacher, flaecheUnter, istFrei, obersteFlaeche, unterkante } from '../src/jagd/arena.js';
+import { AUSGAENGE, BAD, BOEDEN, DURCHGAENGE, GARAGE, DINGE, WERKZEUG_FUER, FEST, GRUND, KARTON, INNEN, STATIONEN, TIEFE, dingFlaeche, drinnen, festmacher, flaecheUnter, istFrei, obersteFlaeche, unterkante } from '../src/jagd/arena.js';
 import { BADLOECHER } from '../src/jagd/badezimmer.js';
 import { BECKEN, imBecken } from '../src/jagd/badmoebel.js';
 import { UMRISS } from '../src/jagd/grund.js';
@@ -26,7 +26,7 @@ export const sitze = (menschen: Menschenzahl, bot = false, aliens = menschen > 4
   ...Array.from({ length: menschen }, (_, i) => ({ rolle: 'mensch' as const, name: `Mensch ${i + 1}`, bot })),
 ];
 /** Die Nummer dieses Ausgangs. */
-export const ausgang = (art: AusgangArt): number => AUSGAENGE.find((d) => d.art === art)!.nr;
+export const ausgang = (art: AusgangArt | 'flieger'): number => DURCHGAENGE.find((d) => d.art === art)!.nr;
 /** Alle haben, was es zum Ausbrechen braucht: die Schlüssel und das Werkzeug für jeden Ausgang, auch für einen, den der Test selbst aufmacht. Es steckt schon, nur die Schlösser sind noch zu. */
 export function ruesteAus({ welt }: Runde): void {
   welt.schluessel.da = Math.max(welt.schluessel.da, welt.schluessel.noetig);

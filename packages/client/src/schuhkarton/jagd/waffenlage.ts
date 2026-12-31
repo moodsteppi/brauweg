@@ -3,6 +3,7 @@
  * modelle/waffen.ts, und die Szene fragt nur einmal je Bild.
  */
 import { ausgangOrt, STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { LOCH } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
 import type { AlienSicht, DurchgangSicht, MenschSicht, Punkt3, WaffeStand } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { insBild } from './ebene';
@@ -19,8 +20,8 @@ export interface Waffenblick {
   hand(nr: number): Punkt3 | null;
   koerper(nr: number): Stand;
 }
-/** So hoch über der Schwelle sitzt der Ausgang, auf den es zielt: Oberlicht und Fenster liegen höher. */
-const MITTE: Partial<Record<WaffeStand['art'], number>> = { netz: 5.4, frost: 0.9, nagler: 0, schwerkraft: 0, harpune: 1 };
+/** So hoch über der Schwelle sitzt der Ausgang, auf den es zielt: Oberlicht, Fenster und das Loch im Rolltor liegen höher. */
+const MITTE: Partial<Record<WaffeStand['art'], number>> = { netz: 5.4, frost: 0.9, nagler: 0, schwerkraft: 0, harpune: 1, kaugummi: LOCH.y };
 /** Erst wenn es vor dem Ausgang steht, schießt es; unterwegs trägt es sie noch vor sich her. */
 const DA = 1.6;
 /** So viel weiter vorn als die Handmitte hält es sie. Von oben verdeckte die Hand sie sonst fast ganz, und niemand sähe, welche es ist. */

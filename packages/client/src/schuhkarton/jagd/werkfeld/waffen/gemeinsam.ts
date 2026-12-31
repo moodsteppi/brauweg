@@ -1,5 +1,5 @@
 /**
- * Was die neun Waffen im Werkfeld gemeinsam haben: das Fenster, auf das gezielt wird, die Waffe selbst unten rechts in der Hand des Alien, das Fadenkreuz und der Strahl.
+ * Was die zehn Waffen im Werkfeld gemeinsam haben: das Fenster, auf das gezielt wird, die Waffe selbst unten rechts in der Hand des Alien, das Fadenkreuz und der Strahl.
  * Gezielt wird auf 0 bis 1 wie in den Regeln (spiele/waffen/); erst hier wird daraus eine Stelle auf dem Feld.
  *
  * Was am Ausgang steht und was dabei geschieht, baut und bewegt jede in einer eigenen Datei als `Waffenbau`. Die Bedienung ist für alle dieselbe (minispiele/Waffe.tsx).
@@ -43,7 +43,7 @@ export interface Waffenbild<A extends Waffenaufgabe> {
   sanft: boolean;
 }
 export interface Waffenbau<A extends Waffenaufgabe, T> {
-  /** `schuss`: loslassen schießt. `strahl`: brennt, solange man hält. `griff`: drücken fängt, loslassen lässt fallen. */
+  /** `schuss`: loslassen schießt. `strahl`: brennt, solange man hält. `griff`: drücken fängt oder bläst auf, loslassen lässt los. */
   weise: 'schuss' | 'strahl' | 'griff';
   /** Sekunden, bis ein Schuss da ist. */
   flug: number;

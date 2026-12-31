@@ -16,6 +16,8 @@ import { versetze } from '../src/jagd/welt.js';
 import { DT, FEHLSTART, FLIEGER, FLUG, KANONE, SEIL, zahlenFuer } from '../src/jagd/werte.js';
 import { zufallAus } from '../src/zufall.js';
 import { druecke, kaefigAuf, lenke, vorDemKaefig } from './jagd-flieger-hilfe.js';
+import { bis, spieler, stufe } from './jagd-spiele-hilfe.js';
+import { bewaffne, istZu, oeffne } from './jagd-waffen-hilfe.js';
 import { gemeldet, greife, handUeber, knackeBis, runde, rundeMitAlien, takte } from './jagd-hilfe.js';
 
 const nah = (a: number, b: number, um: number, was: string): void => assert.ok(Math.abs(a - b) <= um, `${was}: ${a} statt ${b}`);
@@ -216,7 +218,7 @@ test('Unten zieht das Alien einen vom Seil, oben nicht mehr, und loslassen geht 
 // ---------------------------------------------------------------- Das Flugzeug
 
 test('Ob das Seil hängt, das Flugzeug fehlt oder ein Brett knarrt, sieht das Alien nur, wo es hinschaut; vom Loch wissen alle', () => {
-  const { r } = kaefigAuf(), { alien } = r.welt, stand = { seil: 1, flugzeug: 999, fehlstarts: 2, start: 2, loch: 5, bretter: [{ knarrt: 3, kippt: null }, { knarrt: null, kippt: 4 }] };
+  const { r } = kaefigAuf(), { alien } = r.welt, stand = { seil: 1, flugzeug: 999, fehlstarts: 2, start: 2, loch: 5, gummi: 6, bretter: [{ knarrt: 3, kippt: null }, { knarrt: null, kippt: 4 }] };
   Object.assign(r.welt.flieger, structuredClone(stand));
   alien.pflicht = null;
   alien.hand = { x: 5, y: 1, z: 5 };
@@ -438,6 +440,74 @@ test('Wer dem Schiff auf dem Weg zum Tor in die Quere fliegt, stürzt ab; wer wo
   }
 });
 
+// ---------------------------------------------------------------- Der Kaugummi
+
+/** Das Alien hat das Loch mit der Kaugummikanone verstopft und ist wieder weit weg. */
+function verstopft(): { r: Runde; f: Mensch } {
+  const { r, f } = kaefigAuf(), nr = oeffne(r, 'flieger');
+  r.welt.schluessel.da = r.welt.schluessel.noetig;
+  bewaffne(r, nr);
+  assert.ok(r.handeln(r.welt.alien.sitz, { art: 'zumachen' }));
+  bis(r, () => istZu(r, nr), spieler(r));
+  bis(r, () => stufe(r) === null);
+  handUeber(r, { x: 5, z: 5 });
+  return { r, f };
+}
+
+test('Die Kaugummikanone gibt es erst, wenn Loch und Seil da sind; sie verstopft nur das Loch, und alle sehen es', () => {
+  const { r } = kaefigAuf(), stand = r.welt.flieger;
+  takte(r, 2);
+  assert.equal(r.welt.waffen.length, 0, 'der offene Käfig allein führt nirgends hin');
+  stand.loch = r.welt.zeit; takte(r, 2);
+  assert.equal(r.welt.waffen.length, 0, 'ohne Seil kommt niemand hinauf');
+  stand.loch = null; stand.seil = r.welt.zeit; takte(r, 2);
+  assert.equal(r.welt.waffen.length, 0, 'ohne Loch kommt niemand hinaus');
+  stand.loch = r.welt.zeit; takte(r, 2);
+  assert.deepEqual(r.welt.waffen.map((w) => [w.art, w.durchgang]), [['kaugummi', FLIEGERWEG.nr]]);
+
+  const zu = verstopft(), { flieger, durchgaenge, schluessel, waffen, alien } = zu.r.welt;
+  assert.ok(flieger.gummi !== null && flieger.loch !== null && flieger.seil !== null, 'Loch und Seil sind noch da');
+  assert.deepEqual([durchgaenge[FLIEGERWEG.nr]!.zustand, durchgaenge[FLIEGERWEG.nr]!.geflickt ?? false, schluessel.da], ['offen', false, schluessel.noetig]);
+  assert.deepEqual([waffen, alien.waffe, gemeldet(zu.r, 'ausgangZu').map((e) => e.durchgang)], [[], null, [FLIEGERWEG.nr]]);
+  for (const sitz of [0, 1, 2]) assert.equal(zu.r.sichtFuer(sitz).flieger.gummi, flieger.gummi);
+});
+
+test('Durch den Kaugummi fliegt niemand mehr, aber wer schon in der Luft ist, kommt hindurch', () => {
+  for (const zuerst of ['Flug', 'Kaugummi'] as const) {
+    const { r, f } = aufDemBrett(true);
+    if (zuerst === 'Kaugummi') r.welt.flieger.gummi = r.welt.zeit;
+    assert.equal(druecke(r, f), true);
+    r.schritt();
+    r.welt.flieger.gummi ??= r.welt.zeit;
+    for (let i = 0; i < 20 * 25 && f.luftweg && f.ort !== 'frei'; i++) { lenke(r, f, zumLoch(f)); r.schritt(); }
+    assert.equal(f.ort === 'frei', zuerst === 'Flug', zuerst);
+  }
+});
+
+test('Mit der Hakenkanone schießt man den Kaugummi weg, daneben kracht es wie sonst, und wer gerade kreist, dem geht das Loch auf', () => {
+  const { r, f } = verstopft(), g = r.welt.menschen[1]!, stand = r.welt.flieger, seil = stand.seil;
+  versetze(f, KANONENPLATZ);
+  assert.deepEqual(wirkungAmFlieger(f, lageVon(stand, r.welt.zeit), 'offen'), { art: 'zielen', gummi: true });
+  assert.equal(druecke(r, f), true);
+  for (let i = 0; i < 40; i++) { lenke(r, f, { x: 1 }); r.schritt(); }
+  lenke(r, f, { x: 1, zieht: true }); r.schritt(); r.schritt();
+  const daneben = gemeldet(r, 'haken').at(-1)!;
+  assert.deepEqual([daneben.trifft, daneben.gummi, stand.gummi !== null, gemeldet(r, 'laerm').length > 0], [false, true, true, true]);
+  nah(daneben.x, LOCH.x, 0.5, 'am Tor'); assert.ok(daneben.z > LOCH.z + LOCH.breit, 'rechts neben dem Loch');
+  versetze(g, { x: 50, y: 11, z: 55 });
+  g.luftweg = neuerFlug(false); g.zustand = 'fliegt'; g.amBoden = false;
+  fuehre(r, f, () => stand.gummi === null, 14);
+  const e = gemeldet(r, 'haken').at(-1)!;
+  assert.deepEqual([e.trifft, e.gummi, gemeldet(r, 'geplatzt').length, stand.seil, stand.loch !== null], [true, true, 1, seil, true]);
+  assert.ok(imLoch(e.y, e.z, 0));
+  if (g.luftweg?.art === 'flug') assert.equal(g.luftweg.loch, true);
+  assert.equal(f.luftweg, null);
+  // Danach ist die Kanone wieder zu nichts gut, und das Alien bekommt nach einer Pause eine neue.
+  assert.equal(wirkungAmFlieger(f, lageVon(stand, r.welt.zeit), 'offen')?.art === 'zielen', false);
+  bis(r, () => r.welt.waffen.length > 0);
+  assert.equal(r.welt.waffen[0]!.art, 'kaugummi');
+});
+
 test('Solange das Schiff unterwegs ist, kann das Alien den Motor nicht anfassen, danach schon', () => {
   const r = rundeMitAlien(2), { sitz } = r.welt.alien;
   r.welt.uhr.rest = 200;
@@ -456,5 +526,5 @@ test('Solange das Schiff unterwegs ist, kann das Alien den Motor nicht anfassen,
 test('Nichts davon steht im Weg, und die Nummern der anderen Durchgänge bleiben', () => {
   for (const [was, p] of [['Käfig', KANONENPLATZ], ['Seil', { ...DECKENRING, y: 0 }], ['Rohr unten', STEIGROHR.unten], ['Rohr oben', STEIGROHR.oben], ['Brett', FLUGBRETT.steig], ['Flugzeug', FLUGZEUGPLATZ]] as const) assert.ok(istFrei(p.x, p.y, p.z, FEST), was);
   assert.equal(GRUND.x1, FLUGGRENZE.x1);
-  assert.deepEqual([FLIEGERWEG.nr, STEIGWEG.nr, DURCHGAENGE.length], [47, 48, 49]);
+  assert.deepEqual([FLIEGERWEG.nr, STEIGWEG.nr, DURCHGAENGE.length], [45, 46, 47]);
 });

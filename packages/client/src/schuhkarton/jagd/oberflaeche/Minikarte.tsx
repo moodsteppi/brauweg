@@ -28,7 +28,7 @@ import { AUSGANGFARBEN, NETZFARBEN, ROHRFARBE } from '../modelle/formen';
 import { KreaturG, WerkzeugG } from './Bilder';
 import { angetippt, dingtitel, kartendinge, TIPPNAH, type Eintrag, type Zeichen } from './kartendinge';
 import { fliegerzeichen } from './flieger';
-import { Fliegermarke, Garagenplan, type Fliegerstelle } from './fliegerkarte';
+import { Fliegermarke, Garagenplan, Gummimarke, type Fliegerstelle } from './fliegerkarte';
 import type { Flaeche } from './kartenzoom';
 import type { Spielquelle, Ziel } from './lage';
 import { stadtkarte, Stadtplan, type Stadtkarte } from './Stadtplan';
@@ -44,6 +44,8 @@ export interface Kartenlage {
   ausgaenge: { nr: number; farbe: Ausgangfarbe | null; stand: 'zu' | 'bereit' | 'offen' }[];
   /** Der Weg durch die Luft, sobald man vom Käfig weiß. */
   flieger: Fliegerstelle | null;
+  /** Steckt Kaugummi im Loch vom Rolltor? */
+  gummi: boolean;
   /** Was man entdeckt hat und noch keiner geholt. */
   werkzeuge: (Punkt & { art: WerkzeugArt; farbe: Ausgangfarbe })[];
   /** Wo man in dieser Runde noch einen Streich spielen kann, und ob es jetzt gleich geht. */
@@ -77,6 +79,7 @@ export function kartenlage(sicht: Sicht, gier: number): Kartenlage | null {
       return d && freigeschaltet(d, sicht.werkzeuge) ? [{ nr, farbe: d.farbe, stand: d.zustand === 'offen' ? 'offen' as const : alle || d.auf >= d.riegel ? 'bereit' as const : 'zu' as const }] : [];
     }),
     flieger: luft && { x: zehntel(luft.ort.x), z: zehntel(luft.ort.z), stand: luft.offen ? 'offen' : luft.zu ? 'zu' : 'bereit' },
+    gummi: sicht.flieger.gummi !== null,
     werkzeuge: sicht.werkzeuge.filter((w) => !w.da).map(({ art, farbe, x, z }) => ({ art, farbe, x: zehntel(x), z: zehntel(z) })),
     streiche: streicheAus(sicht).flatMap(({ nr, bereit, vorbei }) => (vorbei ? [] : [{ nr, bereit }])),
     flitzer: fl && fl.fahrer === null && fl.lage !== 'hand' ? { x: zehntel(fl.x), z: zehntel(fl.z), grad: Math.round((180 - (fl.winkel * 180) / Math.PI) / 5) * 5 } : null,
@@ -321,6 +324,7 @@ export function Kartenbild({ lage, weg, gross }: { lage: Kartenlage; weg: readon
       {draussen && GARTENTORE.map((t) => { const { x, z } = tormitte(t); return <Tuer key={`tor${t.nr}`} s={s} x={x} z={z} stand="offen" />; })}
       {lage.flitzer && <Auto s={s * 1.1} {...lage.flitzer} />}
       {!draussen && lage.werkzeuge.map((w) => <Fund key={w.art} s={s} {...w} />)}
+      {lage.gummi && <Gummimarke s={s} />}
       {lage.flieger && <Fliegermarke s={s} {...lage.flieger} />}
       {lage.andere.map((a) => (
         <g key={a.id} transform={`translate(${a.x} ${a.z}) scale(${s})`} data-karton={a.karton || undefined}>

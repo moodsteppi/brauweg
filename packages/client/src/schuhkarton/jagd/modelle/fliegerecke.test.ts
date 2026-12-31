@@ -15,7 +15,7 @@ import type { Abteil, Haus, Ort } from './formen';
 
 const ORTE: readonly Ort[] = ['schlafzimmer', 'flur', 'wohnzimmer', 'kueche', 'garage', 'garten'];
 const leeresHaus = (): Haus => Object.fromEntries(ORTE.map((o): [Ort, Abteil] => { const k = new Bastler(), je = (was: string): Bone => k.gelenk(`${was}-${o}`); return [o, { k, boden: je('boden'), fest: je('fest'), oben: je('oben'), wand: je('wand'), flach: je('flach') } as unknown as Abteil]; })) as Haus;
-const STAND: Fliegerstand = { seil: null, flugzeug: 0, fehlstarts: 0, start: null, loch: null, bretter: [{ knarrt: null, kippt: null }, { knarrt: null, kippt: null }] };
+const STAND: Fliegerstand = { seil: null, flugzeug: 0, fehlstarts: 0, start: null, loch: null, gummi: null, bretter: [{ knarrt: null, kippt: null }, { knarrt: null, kippt: null }] };
 const kaefig = (mehr: Partial<DurchgangSicht>): DurchgangSicht[] => [{ nr: FLIEGERWEG.nr, zustand: 'verriegelt', riegel: 4, auf: 0, fortschritt: 0, farbe: 4, drin: true, ...mehr }];
 
 function baue() {
@@ -132,6 +132,20 @@ describe('Das Rolltor', () => {
     expect(weg().has('rolltor-heil')).toBe(true);
     const imWeg = punkte(/^rolltor-(loch|rand)$/).filter((e) => Math.abs(e.x - ROLLTOR.x) < 0.25 && Math.hypot((e.y - LOCH.y) / LOCH.hoch, (e.z - LOCH.z) / LOCH.breit) < 0.97);
     expect(imWeg.map((e) => `${e.x.toFixed(2)} ${e.y.toFixed(2)} ${e.z.toFixed(2)}`)).toEqual([]);
+    expect(weg().has('rolltor-gummi')).toBe(true);
+    ende();
+  });
+  it('mit Kaugummi verstopft ist es ganz zu, und platzt er, ist es wieder offen', () => {
+    const { ecke, punkte, weg, lauf, ende } = baue(), offen = { ...STAND, loch: 9, start: 6, fehlstarts: 2 };
+    ecke.setzeStand({ ...offen, gummi: 9.5 }, 10, null); lauf(0.1);
+    expect(weg().has('rolltor-gummi')).toBe(false);
+    // Rundherum steht die Blase über den Rand des Lochs hinaus.
+    const p = punkte(/^rolltor-gummi$/);
+    expect(Math.max(...p.map((e) => e.y))).toBeGreaterThan(LOCH.y + LOCH.hoch);
+    expect(Math.min(...p.map((e) => e.z))).toBeLessThan(LOCH.z - LOCH.breit);
+    expect(Math.max(...p.map((e) => e.z))).toBeGreaterThan(LOCH.z + LOCH.breit);
+    ecke.setzeStand(offen, 11, null); lauf(0.1);
+    expect(weg().has('rolltor-gummi')).toBe(true);
     ende();
   });
 });

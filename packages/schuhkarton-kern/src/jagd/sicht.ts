@@ -41,7 +41,7 @@ export const EREIGNIS_FUER: Record<EreignisInhalt['art'], Empfaenger> = {
   waffeDa: 'alien', waffeHoch: 'alle', waffeHin: 'alle', zumachen: 'alle', ausgangZu: 'alle',
   griffAnlauf: 'alle', fehlgriff: 'alle', gegriffen: 'alle', entwischt: 'alle', imKarton: 'alle', behalten: 'alle',
   knackZug: 'werSieht', riegel: 'werSieht', schluessel: 'werSieht', bekleckst: 'werSieht', dingHoch: 'alle', dingHin: 'alle', dingWeg: 'alle', entkommen: 'alle', endspurt: 'alle', verlaengerung: 'alle', ende: 'alle',
-  haken: 'werSieht', seilkrach: 'alle', abflug: 'alle', absturz: 'werSieht', gelandet: 'werSieht', fehlstart: 'alle', loch: 'alle', knarrt: 'werSieht', kippt: 'werSieht',
+  haken: 'werSieht', seilkrach: 'alle', abflug: 'alle', absturz: 'werSieht', gelandet: 'werSieht', fehlstart: 'alle', loch: 'alle', geplatzt: 'werSieht', knarrt: 'werSieht', kippt: 'werSieht',
   einsteigen: 'werSieht', aussteigen: 'werSieht', rumms: 'werSieht', flitzerHoch: 'alle', flitzerWurf: 'alle', flitzerKracht: 'alle',
   schlagAnlauf: 'alle', schlag: 'alle', geworfen: 'alle', geschleudert: 'alle', streich: 'werSieht', dach: 'werSieht', stadt: 'menschen', platsch: 'werSieht', gegossen: 'werSieht', blaetter: 'alle', post: 'werSieht', postfund: 'menschen', panne: 'alle', behoben: 'alle', alienGeht: 'alle', alienKommt: 'alle', alienDa: 'alle', spielZug: 'alien', spielFertig: 'alien',
   // Dass jemand sie befreit hat, erfährt das Alien nie. Es hört sie nur, von da an.
@@ -139,6 +139,10 @@ function spielSicht(a: Spielaufgabe, zeit: number): SpielSicht {
     case 'pfropfen': return { art: 'pfropfen', ab: r3(a.ab), start: r3(a.start), drin: a.drin };
     case 'schwerkraft': return { art: 'schwerkraft', ab: r3(a.ab), start: r3(a.start), weg: [...a.weg], haelt: a.haelt && { nr: a.haelt.nr, um: r3(a.haelt.um) } };
     case 'harpune': return { art: 'harpune', ab: r3(a.ab), takte: a.takte.map(r3), stellen: a.stellen.map((s) => ({ x: r3(s.x), y: r3(s.y) })), fest: a.fest, landet: a.landet && r3(a.landet) };
+    case 'kaugummi': return {
+      art: 'kaugummi', loecher: a.loecher.map((l) => ({ x: r3(l.x), y: r3(l.y), r: r3(l.r) })), voll: [...a.voll], seit: a.seit && r3(a.seit), geplatzt: a.geplatzt,
+      letzte: a.letzte && { x: r3(a.letzte.x), y: r3(a.letzte.y), r: r3(a.letzte.r), um: r3(a.letzte.um), wie: a.letzte.wie },
+    };
   }
 }
 
@@ -212,11 +216,11 @@ function waffenSicht(welt: Welt, alien: boolean, ich: Mensch | undefined): Waffe
 
 /** Wo alles steht, sieht jeder. Wer darunter sitzt, steht nirgends. */
 const dingSicht = (d: DingStand): DingStand => ({ nr: d.nr, x: r3(d.x), z: r3(d.z), lage: d.lage, von: { x: r3(d.von.x), z: r3(d.von.z) }, seit: r3(d.seit) });
-/** Vom Loch im Rolltor und vom Fehlstart wissen alle, auch wer später dazukommt. Ob das Seil hängt, ein Flugzeug fehlt oder oben ein Brett knarrt, sieht das Alien nur, wo es hinschaut. */
+/** Vom Loch im Rolltor, vom Kaugummi darin und vom Fehlstart wissen alle, auch wer später dazukommt. Ob das Seil hängt, ein Flugzeug fehlt oder oben ein Brett knarrt, sieht das Alien nur, wo es hinschaut. */
 function fliegerSicht(welt: Welt, alien: boolean): Fliegerstand {
-  const { seil, flugzeug, fehlstarts, start, loch, bretter } = welt.flieger, sieht = (p: Punkt): boolean => !alien || siehtStelle(welt, p);
+  const { seil, flugzeug, fehlstarts, start, loch, gummi, bretter } = welt.flieger, sieht = (p: Punkt): boolean => !alien || siehtStelle(welt, p);
   return {
-    seil: sieht(DECKENRING) ? seil : null, flugzeug: sieht(FLUGZEUGPLATZ) ? flugzeug : 0, fehlstarts, start, loch,
+    seil: sieht(DECKENRING) ? seil : null, flugzeug: sieht(FLUGZEUGPLATZ) ? flugzeug : 0, fehlstarts, start, loch, gummi,
     bretter: bretter.map(({ knarrt, kippt }, i) => (sieht(BRETTER[i]!) ? { knarrt, kippt } : { knarrt: null, kippt: null })),
   };
 }

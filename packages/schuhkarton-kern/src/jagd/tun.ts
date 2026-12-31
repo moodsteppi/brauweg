@@ -9,12 +9,12 @@
  */
 import { DACHPULT, DOMINO, LAERMORT, HEIZREGLER, DURCHGAENGE, FLIEGERWEG, KAESTEN, KARTON, KARTONMITTE, KARTONWEGE, KASTENMASS, STATIONEN, STREICHE, WAFFE_FUER, TERRARIUM, TERRARIUMPLATZ, WERKZEUG_FUER, ausgangOrt, bisKarton, freieSicht, klemme } from './arena.js';
 import { anDerKanne } from './fensterplatz.js';
-import { wirkungAmFlieger, type Fliegerlage, type Fliegerwirkung } from './fliegerlage.js';
+import { lochFrei, wirkungAmFlieger, type Fliegerlage, type Fliegerwirkung } from './fliegerlage.js';
 import { imRohr } from './rohre.js';
 import { imStadt } from './stadt.js';
 import { taktlaengen } from './takt.js';
 import { untenDrin } from './tunnel.js';
-import type { AlienSicht, AusgangArt, Dachstand, DurchgangArt, DurchgangSicht, FlitzerSicht, KastenZustand, Lauffigur, Panne, Pannenart, Punkt, Punkt3, Schluessel, Sicht, StreichStufe, WaffenArt, WerkzeugArt } from './typen.js';
+import type { AlienSicht, AusgangArt, Dachstand, DurchgangArt, DurchgangSicht, Fliegerstand, FlitzerSicht, KastenZustand, Lauffigur, Panne, Pannenart, Punkt, Punkt3, Schluessel, Sicht, StreichStufe, WaffenArt, WerkzeugArt } from './typen.js';
 import { DACH, DURCHGANG, FLITZER, KARTONWERTE, KASTEN, MENSCH, PANNE, STREICH, TERRARIUMWERTE, TRAGEN, TUNNELWERTE, WAFFE, WEG, WURF } from './werte.js';
 
 /** Gegen die Rundung aufgelaufener Schritte. */
@@ -98,12 +98,12 @@ export function vorPanne({ hand, pannen }: { hand: Punkt; pannen: readonly Panne
 export const OHNE_KNOPF: ReadonlySet<DurchgangArt> = new Set<DurchgangArt>(['rohrloch', 'steigrohr']);
 /** Passt diese Waffe zu diesem Ausgang? */
 export const waffePasst = (waffe: WaffenArt, nr: number): boolean => WAFFE_FUER[DURCHGAENGE[nr]!.art] === waffe;
-/** Vor welchem offenen Ausgang ist die Hand? Gemeint ist der Ausgang selbst oder die Stelle, an der das Alien beim Zumachen steht. Ob die Waffe passt, ist eine andere Frage. */
-export function vorOffenem({ hand, durchgaenge }: { hand: Punkt; durchgaenge: readonly Pick<DurchgangSicht, 'nr' | 'zustand'>[] }): number | null {
+/** Vor welchem offenen Ausgang ist die Hand? Gemeint ist der Ausgang selbst oder die Stelle, an der das Alien beim Zumachen steht. Ob die Waffe passt, ist eine andere Frage. Beim Weg durch die Luft zählt nicht der Käfig, sondern das Loch im Rolltor. */
+export function vorOffenem({ hand, durchgaenge, flieger }: { hand: Punkt; durchgaenge: readonly Pick<DurchgangSicht, 'nr' | 'zustand'>[]; flieger: Pick<Fliegerstand, 'loch' | 'gummi'> }): number | null {
   let bester: number | null = null, wert: number = WAFFE.reichweite + EPS;
   for (const { nr, zustand } of durchgaenge) {
     const waffe = WAFFE_FUER[DURCHGAENGE[nr]!.art];
-    if (!waffe || zustand !== 'offen') continue;
+    if (!waffe || !(nr === FLIEGERWEG.nr ? lochFrei(flieger) : zustand === 'offen')) continue;
     for (const p of [ausgangOrt(nr), STATIONEN[waffe]]) if (weit(hand, p) <= wert && freieSicht(hand, p)) { wert = weit(hand, p); bester = nr; }
   }
   return bester;

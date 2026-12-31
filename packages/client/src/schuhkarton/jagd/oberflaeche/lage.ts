@@ -6,7 +6,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 
-import { ABLAGEN, DURCHGAENGE, FLIEGERWEG, GRABUNG, drinnen, imKarton, KAESTEN, KARTON, KARTONSACHEN, LEITER, kreisGegen, liegtUeber, PAPPE, STATIONEN, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { ABLAGEN, ausgangOrt, DURCHGAENGE, FLIEGERWEG, GRABUNG, drinnen, imKarton, KAESTEN, KARTON, KARTONSACHEN, LEITER, kreisGegen, liegtUeber, PAPPE, STATIONEN, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { GARTENTORE, tormitte } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { kartonweg } from '@brauweg/schuhkarton-kern/jagd/karton';
 import { imRohr, ROHRLOECHER, rohrDavor, rohrweg } from '@brauweg/schuhkarton-kern/jagd/rohre';
@@ -139,6 +139,8 @@ export interface Lage {
 const inDerLuft = ({ zustand }: Pick<MenschSicht, 'zustand'>): boolean => zustand === 'zielt' || zustand === 'hangelt' || zustand === 'fliegt';
 /** Der Weg durch die Luft gehört nicht dazu: Er hat seine eigenen Schritte (flieger.ts). */
 const AUSGAENGE = DURCHGAENGE.filter((d) => d.hinaus && d !== FLIEGERWEG).map((d) => ({ nr: d.nr, ort: d.a }));
+/** Nur mit der Kaugummikanone in der Hand schickt ein Zeichen das Alien dorthin. */
+const ROLLTORLOCH = { nr: FLIEGERWEG.nr, ort: ausgangOrt(FLIEGERWEG.nr) };
 /** Zum gegrabenen Ausgang geht es nur durch dieses Tunnelnetz: erst zu einem seiner Löcher, dann unten weiter. */
 const GRABNETZ = tunnelBei(GRABUNG.a.x, GRABUNG.a.z).tunnel.netz, GRABLOECHER = LOECHER.filter((l) => l.netz === GRABNETZ);
 const untenZu = (l: Punkt): number => Math.hypot(l.x - GRABUNG.a.x, l.z - GRABUNG.a.z) / TUNNELWERTE.schnell;
@@ -246,9 +248,9 @@ function bedarfAus({ werkzeuge, durchgaenge }: Sicht): Bedarf[] {
 /** Ist die Hand so nah, sieht man die Waffe selbst: Ein Zeichen darüber verdeckte sie nur. */
 const WAFFE_VOR_AUGEN = 4;
 /** Wo die Waffen des Alien liegen und wohin die in seiner Hand gehört. Das bleibt stehen, auch wenn schon jemand im Garten ist: Gerade dann ist der Ausgang ja offen. */
-function mitWaffen({ alien, waffen, durchgaenge }: Sicht, alle: Ausweg[], zeigbar: (ort: Punkt3) => Punkt3): Ausweg[] {
+function mitWaffen({ alien, waffen, durchgaenge, flieger }: Sicht, alle: Ausweg[], zeigbar: (ort: Punkt3) => Punkt3): Ausweg[] {
   const farbe = (nr: number): Ausgangfarbe | null => durchgaenge[nr]?.farbe ?? null, nr = waffen.find((w) => w.art === alien.waffe?.art)?.durchgang;
-  const ruft = nr === undefined || vorOffenem({ hand: alien.hand, durchgaenge }) === nr ? [] : AUSGAENGE.filter((d) => d.nr === nr).map((d): Ausweg => ({ art: 'ausgang', nr, ort: zeigbar(d.ort), farbe: farbe(nr), offen: true, zu: false, ruft: true }));
+  const ruft = nr === undefined || vorOffenem({ hand: alien.hand, durchgaenge, flieger }) === nr ? [] : [...AUSGAENGE, ROLLTORLOCH].filter((d) => d.nr === nr).map((d): Ausweg => ({ art: 'ausgang', nr, ort: zeigbar(d.ort), farbe: farbe(nr), offen: true, zu: false, ruft: true }));
   return [...ruft, ...alle.filter((a) => a.art !== 'ausgang' || a.nr !== nr), ...waffen.filter((w) => w.lage === 'liegt' && Math.hypot(w.x - alien.hand.x, w.z - alien.hand.z) > WAFFE_VOR_AUGEN).map((w): Ausweg => ({ art: 'waffe', nr: w.durchgang, ort: { x: w.x, y: 0, z: w.z }, farbe: farbe(w.durchgang), offen: false, zu: false }))];
 }
 
@@ -297,10 +299,10 @@ export const KARTONORT: Punkt3 = { x: (KARTON.x0 + KARTON.x1) / 2, y: PAPPE.hoeh
 /** In so vielen Schritten läuft der Ring um einen Knopf; dazwischen gleitet er von selbst (jagd.css). */
 const RINGSCHRITTE = 20;
 const ring = (rest: number, von: number): number | null => (rest > 0 ? Math.floor((1 - rest / Math.max(rest, von)) * RINGSCHRITTE) / RINGSCHRITTE : null);
-function alienLage({ alien, menschen, waffen, durchgaenge }: Sicht, { faustPause, horchPause }: Seit, uebersicht: boolean): AlienLage {
+function alienLage({ alien, menschen, waffen, durchgaenge, flieger }: Sicht, { faustPause, horchPause }: Seit, uebersicht: boolean): AlienLage {
   const schuld = (was: Stoerung): Pannenart | null => alien.pannen.find((p) => STOERT[p.spiel] === was)?.spiel ?? null;
   const wirft = alien.traegt !== null || alien.flitzer !== null, voll = wirft || alien.haelt !== null || alien.waffe !== null;
-  const { waffe } = alien, vor = waffe && !alien.pflicht ? vorOffenem({ hand: alien.hand, durchgaenge }) : null;
+  const { waffe } = alien, vor = waffe && !alien.pflicht ? vorOffenem({ hand: alien.hand, durchgaenge, flieger }) : null;
   return {
     weg: alien.pflicht !== null, uebersicht, voll,
     faust: ring(alien.eigen?.schlagPause ?? 0, faustPause), horchen: ring(alien.eigen?.horchPause ?? 0, horchPause),

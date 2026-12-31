@@ -2,7 +2,7 @@
 import type { ReactNode } from 'react';
 
 import { STEIGWEG } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { ROLLTOR } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
+import { LOCH, ROLLTOR } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
 import type { Punkt } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { FARBE } from '../../farben';
@@ -14,6 +14,13 @@ export const Fliegermarke = ({ x, z, s, stand }: Fliegerstelle & { s: number }):
     {stand !== 'zu' && <circle r="4.1" fill={FARBE.creme} stroke={FARBE.tinte} strokeWidth="0.6" />}
     <circle r="3.1" fill={AUSGANGFARBEN[4]} stroke={FARBE.tinte} strokeWidth="0.8" />
     <path d="M-2.1 0.2L2.1 -1.8L0.8 1.9L-0.3 0.8L-0.5 1.7L-0.9 0.5Z" fill={FARBE.creme} stroke={FARBE.creme} strokeWidth="0.3" />
+  </g>
+);
+/** Der Kaugummi im Loch, dort am Rolltor, wo es ist. */
+export const Gummimarke = ({ s }: { s: number }): ReactNode => (
+  <g transform={`translate(${LOCH.x} ${LOCH.z}) scale(${s})`} data-gummi>
+    <ellipse rx="1.7" ry="2.7" fill="#ff8fbe" stroke={FARBE.tinte} strokeWidth="0.8" />
+    <ellipse cx="-0.5" cy="-1" rx="0.4" ry="0.7" fill={FARBE.weiss} />
   </g>
 );
 /** Beides ändert sich nie: das Rolltor in der Außenwand und das Rohr, das nur nach oben führt. */

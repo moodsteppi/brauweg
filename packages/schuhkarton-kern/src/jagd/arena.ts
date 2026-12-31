@@ -28,7 +28,7 @@
  * Alles steht auf einem Boden der Höhe 0. Was das Alien hochheben oder wegwehen kann, sind DINGE: Sie stehen am Anfang dort, wo die Liste sagt,
  * danach, wo das Alien sie hingestellt hat, und nach einem Faustschlag gar nicht mehr.
  */
-import { FLIEGERTEILE, KANONENPLATZ, STEIGROHR } from './fliegerplatz.js';
+import { FLIEGERTEILE, KANONENPLATZ, LOCH, STEIGROHR } from './fliegerplatz.js';
 import { AUSSENWAENDE, AUSSENWAND, BAECHE, GARAGE, GARAGENTOR, GARTENTORE, GARTENTUEREN, GRUND, HANDWAENDE, HINDERNISSE, INNEN, TREPPE, UMRISS, aufsGelaende, bereichBei, drinnen, tormitte, type Oeffnung } from './grund.js';
 import { BAD, BADLOCHHOEHE, BADLOECHER, BADTUER, inBadwand, WANNE } from './badezimmer.js';
 import { AUSLASS, AUSLASSROHR, BADTEILE, HAHN, HEIZUNG, KLO, KLOSTAND, SCHIFF, SCHUESSEL } from './badmoebel.js';
@@ -486,6 +486,8 @@ export const STATIONEN: Readonly<Record<SpielArt, Punkt>> = {
   // Vor der Luke ist wegen des Terrariums wenig Platz: Dort steht es schräg davor, zwischen Nachttisch und Glas.
   magnet: { x: 48.0, z: 3.5 }, frost: { x: 61.3, z: 26.4 }, nagler: { x: 4.2, z: 16.5 }, schweiss: { x: 5.2, z: 29.6 }, schaum: { x: 14.0, z: 5.0 }, netz: { x: 61.9, z: 5.2 }, pfropfen: { x: 62.4, z: 44.2 },
   schwerkraft: { x: 74.4, z: 35.8 }, harpune: { x: 27.6, z: 55.9 },
+  // Vor dem Loch im Rolltor, nicht vor dem Käfig.
+  kaugummi: { x: 58.4, z: 51.0 },
 };
 /**
  * Womit die Menschen selbst etwas anstellen (streich.ts), in drei verschiedenen Zimmern. Vorn ist überall, wohin es losgeht.
@@ -845,7 +847,7 @@ export const WERKZEUG_FUER: Readonly<Record<AusgangArt, WerkzeugArt>> = {
 };
 /** Womit das Alien ihn wieder zumacht. Für einen Ausgang, der hier fehlt, gibt es nichts: Der bleibt offen. */
 export const WAFFE_FUER: Readonly<Partial<Record<DurchgangArt, WaffenArt>>> = {
-  klappe: 'magnet', fenster: 'frost', luke: 'nagler', gitter: 'schweiss', mauerloch: 'schaum', oberlicht: 'netz', abfluss: 'pfropfen', grabung: 'schwerkraft', toilette: 'harpune',
+  klappe: 'magnet', fenster: 'frost', luke: 'nagler', gitter: 'schweiss', mauerloch: 'schaum', oberlicht: 'netz', abfluss: 'pfropfen', grabung: 'schwerkraft', toilette: 'harpune', flieger: 'kaugummi',
 };
 /**
  * Hier liegt sie, wenn ihr Ausgang aufgeht: am anderen Ende des Hauses, so weit weg, wie es darin geht, und nie zwei an derselben Stelle. Das Alien soll einmal quer
@@ -854,7 +856,7 @@ export const WAFFE_FUER: Readonly<Partial<Record<DurchgangArt, WaffenArt>>> = {
 export const WAFFENPLAETZE: Readonly<Record<WaffenArt, Punkt>> = {
   magnet: { x: 17.0, z: 51.5 }, frost: { x: 6.0, z: 38.8 }, nagler: { x: 57.0, z: 62.5 }, schweiss: { x: 62.5, z: 15.5 },
   schaum: { x: 61.0, z: 56.0 }, netz: { x: 2.0, z: 41.5 }, pfropfen: { x: 15.5, z: 8.5 }, schwerkraft: { x: 3.5, z: 28.5 },
-  harpune: { x: 56.5, z: 8.0 },
+  harpune: { x: 56.5, z: 8.0 }, kaugummi: { x: 3.0, z: 18.0 },
 };
 /** Hier kann ein Werkzeug liegen: in Ecken, neben Möbeln und hinter dem Haus, in jedem Zimmer an vier Stellen, eine davon oben, und in Garage und Bad an je zweien. Welches wo, würfelt erkunden.ts. */
 export const ABLAGEN: readonly Punkt3[] = [
@@ -889,8 +891,8 @@ export const FLIEGERWEG: Durchgang = DURCHGAENGE.find((d) => d.art === 'flieger'
 export const STEIGWEG: Durchgang = DURCHGAENGE.find((d) => d.art === 'steigrohr')!;
 /** Der eine Ausgang, der unter dem Boden liegt und immer geht. */
 export const GRABUNG: Durchgang = AUSGAENGE.find((d) => d.art === 'grabung')!;
-/** Hier sieht das Alien einen Ausgang: innen davor, beim gegrabenen Gang das Loch im Garten. */
-export const ausgangOrt = (nr: number): Punkt3 => (nr === GRABUNG.nr ? { ...GRABLOCH, y: 0 } : DURCHGAENGE[nr]!.a);
+/** Hier sieht das Alien einen Ausgang: innen davor, beim gegrabenen Gang das Loch im Garten, beim Weg durch die Luft das Rolltor mit dem Loch. */
+export const ausgangOrt = (nr: number): Punkt3 => (nr === GRABUNG.nr ? { ...GRABLOCH, y: 0 } : nr === FLIEGERWEG.nr ? { x: LOCH.x - 0.8, y: 0, z: LOCH.z } : DURCHGAENGE[nr]!.a);
 /** `rueck` macht nur im Steigrohr einen Unterschied: Hinunter rutscht man. */
 export const gangDauer = (d: Durchgang, rueck = false): number => (rueck && d.art === 'steigrohr' ? DURCHGANG.rutscht : DURCHGANG.dauer[d.art]);
 /**

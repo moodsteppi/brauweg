@@ -436,12 +436,12 @@ export interface Lauffigur extends Punkt3 {
 
 /**
  * Wo auf dem Weg durch die Luft jemand ist. `keim`: Daraus folgt alles, was zufällig aussieht, für Server und Gerät gleich.
- * `zielt`: Fadenkreuz `x`, `z` in Metern vom Ring, nach `laedt` Sekunden schießt sie wieder. `seil`: der `nr`-te Takt, `im` von `lang` Sekunden sind um, `druck` sagt, was
+ * `zielt`: Fadenkreuz `x`, `z` in Metern vom Ring, nach `laedt` Sekunden schießt sie wieder. Mit `gummi` zielt sie auf den Kaugummi im Loch (zielstelle in fliegerplatz.ts). `seil`: der `nr`-te Takt, `im` von `lang` Sekunden sind um, `druck` sagt, was
  * der Druck darin war, `patzer` zählt bis SEIL.patzer, `folge` die Treffer hintereinander, und `schwung` Meter bringt der letzte Zug noch (unter 0: Es rutscht).
  * `flug`: `nase` und `rollt` von -1 bis 1 (hoch, rechts), `draussen` schon durch das Loch; `loch`: Es ist da.
  */
 export type Luftweg =
-  | { art: 'zielt'; keim: number; seit: number; x: number; z: number; laedt: number }
+  | { art: 'zielt'; keim: number; seit: number; x: number; z: number; laedt: number; gummi?: true }
   | { art: 'seil'; keim: number; nr: number; im: number; lang: number; druck: 'sitzt' | 'daneben' | null; patzer: number; folge: number; schwung: number }
   | { art: 'flug'; seit: number; tempo: number; nase: number; rollt: number; draussen: boolean; loch: boolean };
 /** Was von diesem Weg die ganze Runde betrifft; jeder sieht es. Zeiten in Sekunden seit Rundenbeginn. */
@@ -456,6 +456,8 @@ export interface Fliegerstand {
   start: number | null;
   /** Seit wann das Loch im Rolltor ist. */
   loch: number | null;
+  /** Seit wann es das Alien mit Kaugummi verstopft hat (waffen.ts); null: Es ist frei. */
+  gummi: number | null;
   /** Je Brett (BRETTER): seit wann es knarrt und seit wann es kippt. */
   bretter: { knarrt: number | null; kippt: number | null }[];
 }
@@ -560,7 +562,7 @@ export interface Alien {
 // ---------------------------------------------------------------- Pannen
 
 /** Womit das Alien einen offenen Ausgang wieder zumacht, je Ausgang eine (WAFFE_FUER in arena.ts). Auch das ist ein Minispiel, aber keine Panne. */
-export type WaffenArt = 'magnet' | 'frost' | 'nagler' | 'schweiss' | 'schaum' | 'netz' | 'pfropfen' | 'schwerkraft' | 'harpune';
+export type WaffenArt = 'magnet' | 'frost' | 'nagler' | 'schweiss' | 'schaum' | 'netz' | 'pfropfen' | 'schwerkraft' | 'harpune' | 'kaugummi';
 /** Jede Panne hat ihr eigenes Minispiel. Wie sie stört, steht in werte.ts (STOERT, PANNE). */
 export type Pannenart = 'kessel' | 'fliege' | 'suppe' | 'kabel' | 'socken' | 'rohr' | 'muell' | 'katze' | 'teller' | 'buecher' | 'lampe' | 'schalter' | 'fernseher' | 'motor' | 'wanne';
 export type SpielArt = Pannenart | WaffenArt;
@@ -670,13 +672,21 @@ export interface PfropfenAufgabe { art: 'pfropfen'; ab: number; start: number; d
 export interface SchwerkraftAufgabe { art: 'schwerkraft'; ab: number; start: number; weg: boolean[]; haelt: { nr: number; um: number } | null }
 /** `takte`: So lange ist der Deckel bei jedem Wurf in der Luft, danach geht es von vorn los. `stellen`: Dorthin sollen die Saugnäpfe, der Reihe nach. `landet`: Dann ist der letzte da, der traf. */
 export interface HarpuneAufgabe { art: 'harpune'; ab: number; takte: number[]; stellen: { x: number; y: number }[]; fest: number; landet: number | null }
-export type Waffenaufgabe = MagnetAufgabe | FrostAufgabe | NaglerAufgabe | SchweissAufgabe | SchaumAufgabe | NetzAufgabe | PfropfenAufgabe | SchwerkraftAufgabe | HarpuneAufgabe;
+/**
+ * `loecher`: Halbmesser `r`, und `voll`, welche schon zu sind. `seit`: Seitdem bläst er. `letzte`: was aus der letzten Blase wurde: Sie sitzt, fällt hindurch, platzt oder prallt
+ * neben dem Loch ab. `geplatzt`: So viele platzten von allein, weil niemand losließ.
+ */
+export interface KaugummiAufgabe {
+  art: 'kaugummi'; loecher: { x: number; y: number; r: number }[]; voll: boolean[]; seit: number | null; geplatzt: number;
+  letzte: { x: number; y: number; r: number; um: number; wie: 'sitzt' | 'durch' | 'platzt' | 'daneben' } | null;
+}
+export type Waffenaufgabe = MagnetAufgabe | FrostAufgabe | NaglerAufgabe | SchweissAufgabe | SchaumAufgabe | NetzAufgabe | PfropfenAufgabe | SchwerkraftAufgabe | HarpuneAufgabe | KaugummiAufgabe;
 export interface LampeAufgabe { art: 'lampe'; sicherungen: { lang: number; kurz: number }[]; drin: boolean[] }
 /** Diese Aufgaben gehen ganz ans Gerät; es rechnet mit denselben Regeln voraus. Bei den fünf alten sieht es nur, was `SpielSicht` nennt. */
 export type OffeneAufgabe = RohrAufgabe | MuellAufgabe | KatzeAufgabe | TellerAufgabe | BuecherAufgabe | LampeAufgabe | SchalterAufgabe | FernseherAufgabe | MotorAufgabe | WanneAufgabe | Waffenaufgabe;
 export type Spielaufgabe = KesselAufgabe | FliegeAufgabe | SuppeAufgabe | KabelAufgabe | SockenAufgabe | OffeneAufgabe;
 
-/** Alle Waffen bedient man gleich: dorthin gezielt und geschossen. Wer einen Strahl führt, schickt so einen Zug nach dem anderen, solange der Finger unten ist. */
+/** Alle Waffen bedient man gleich: dorthin gezielt und geschossen. Wer einen Strahl führt, schickt so einen Zug nach dem anderen, solange der Finger unten ist; wer etwas festhält oder aufbläst, einen beim Drücken und einen beim Loslassen. */
 export type Waffenzug = { [W in WaffenArt]: { spiel: W; x: number; y: number; um: number } }[WaffenArt];
 /**
  * Ein Zug im Minispiel. Das Spiel steht dabei, damit ein Nachzügler nicht im nächsten Spiel landet. `um`, wo es auf den Augenblick ankommt:
@@ -869,8 +879,10 @@ export type EreignisInhalt =
   | ({ art: 'ausbruch'; mensch: MenschId; durchgang: number } & Punkt3)
   /** Durch dieses Gartentor, und damit frei. -1 (DARUEBER): im Papierflugzeug über den Zaun. */
   | { art: 'entkommen'; mensch: MenschId; tor: number }
-  /** Die Hakenkanone hat geschossen; der Ort ist der Einschlag an der Decke. Trifft sie, hängt dort ab jetzt das Seil. */
-  | ({ art: 'haken'; mensch: MenschId; trifft: boolean } & Punkt3)
+  /** Die Hakenkanone hat geschossen; der Ort ist der Einschlag an der Decke. Trifft sie, hängt dort ab jetzt das Seil. `gummi`: am Rolltor, auf den Kaugummi. */
+  | ({ art: 'haken'; mensch: MenschId; trifft: boolean; gummi?: true } & Punkt3)
+  /** Der Haken hat den Kaugummi im Loch getroffen, und er platzt: Der Weg durch die Luft ist wieder frei. */
+  | ({ art: 'geplatzt' } & Punkt3)
   /** Am Seil zum dritten Mal verfehlt. Das hört jeder, und das Alien weiß, wo. */
   | ({ art: 'seilkrach'; mensch: MenschId } & Punkt3)
   /** Das Papierflugzeug hebt ab. Das erfährt jeder, aber nur dieses eine Mal, wo. */

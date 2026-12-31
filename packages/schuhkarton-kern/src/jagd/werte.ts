@@ -231,6 +231,8 @@ export const KANONE = {
   trifft: 0.55,
   /** So lange lädt sie nach einem Fehlschuss nach. */
   laedt: 1.4,
+  /** Der Kaugummi im Loch ist viel größer als der Ring: Dort zählt derselbe Ausschlag so oft. */
+  gummi: 2.2,
 } as const;
 /**
  * Am Seil: dasselbe Spiel wie beim Zappeln in der Hand. Fehlerfrei sind es gut 15 Sekunden bis nach oben, mit manchem Fehler bis 25. Wer gar nicht drückt, rutscht mit
@@ -854,7 +856,7 @@ export const WAFFE = {
   /** Beim zweiten Mal ist das Holz schon morsch: So viele Schlösser weniger hat er danach, mindestens bleibt eines. */
   morsch: 2,
 } as const;
-export const WAFFENSPIELE: readonly WaffenArt[] = ['magnet', 'frost', 'nagler', 'schweiss', 'schaum', 'netz', 'pfropfen', 'schwerkraft', 'harpune'];
+export const WAFFENSPIELE: readonly WaffenArt[] = ['magnet', 'frost', 'nagler', 'schweiss', 'schaum', 'netz', 'pfropfen', 'schwerkraft', 'harpune', 'kaugummi'];
 export const istWaffenspiel = (spiel: SpielArt): spiel is WaffenArt => (WAFFENSPIELE as readonly SpielArt[]).includes(spiel);
 /** Die Spiele dazu (spiele/waffen/). Alle Längen sind Anteile des Felds, auf das man zielt, alle Zeiten Sekunden. `trifft`: So weit daneben zählt noch. */
 const WAFFENSPIEL = {
@@ -879,6 +881,14 @@ const WAFFENSPIEL = {
    * er. `haelt`: So viel niedriger fliegt er mit jedem, der klebt. `breit` und `tief`: Dort liegen die Stellen, jede wenigstens `weg` neben den anderen.
    */
   harpune: { abstand: 0.35, naepfe: 3, flug: 0.35, luft: { von: 0.85, bis: 1.2 }, liegt: 0.45, wuerfe: 7, drueckt: 0.22, haelt: 0.22, breit: { von: 0.16, bis: 0.72 }, tief: { von: 0.3, bis: 0.75 }, weg: 0.27, trifft: 0.12 },
+  /**
+   * Halbmesser: Die Blase fängt mit `beginnt` an, wächst um `waechst` je Sekunde und platzt von allein bei `platzt`: Bis dahin ist auch über eine träge Leitung angekommen, wer rechtzeitig losließ. So viel mehr oder weniger als das Loch `passt` noch. `orte`: Dort
+   * ist das Blech aufgerissen, ein wenig verschoben (`rueckt`), und jede der drei Größen (`gross`) kommt einmal vor.
+   */
+  kaugummi: {
+    abstand: 0, beginnt: 0.03, waechst: 0.17, platzt: 0.3, passt: 0.03, trifft: 0.1, rueckt: 0.03,
+    orte: [{ x: 0.27, y: 0.3 }, { x: 0.72, y: 0.36 }, { x: 0.46, y: 0.74 }], gross: [{ von: 0.1, bis: 0.12 }, { von: 0.135, bis: 0.155 }, { von: 0.175, bis: 0.195 }],
+  },
 } as const;
 
 export const SPIELE: readonly Pannenart[] = ['kessel', 'fliege', 'suppe', 'kabel', 'socken', 'rohr', 'muell', 'katze', 'teller', 'buecher', 'lampe', 'schalter', 'fernseher', 'motor', 'wanne'];

@@ -7,6 +7,7 @@
  */
 import { GARAGE, GARAGENTIEFE, GRUND } from './grund.js';
 import type { Flaeche, Punkt, Punkt3, Rechteck } from './typen.js';
+import { KANONE } from './werte.js';
 
 const PI = Math.PI;
 
@@ -52,6 +53,12 @@ export const ROLLTOR = { x: GARAGE.x1, z0: 47.7, z1: 54.7, unten: GARAGENTIEFE, 
 export const LOCH = { wand: 'aussen-6', x: ROLLTOR.x, y: 8.3, z: (ROLLTOR.z0 + ROLLTOR.z1) / 2, hoch: 2.2, breit: 2.6 } as const;
 /** Liegt diese Stelle des Tors im Loch? `rand`: so weit bleibt man von seinem Rand weg. */
 export const imLoch = (y: number, z: number, rand = 0): boolean => ((z - LOCH.z) / (LOCH.breit - rand)) ** 2 + ((y - LOCH.y) / (LOCH.hoch - rand)) ** 2 <= 1;
+
+/**
+ * Wohin die Hakenkanone schießt, wenn das Fadenkreuz so weit neben der Mitte steht: auf den Ring an der Decke, oder mit `gummi` auf das verstopfte Loch. Dort zeigt x nach rechts, wenn
+ * man davorsteht, und z nach unten.
+ */
+export const zielstelle = ({ x, z }: Punkt, gummi: boolean): Punkt3 => (gummi ? { x: LOCH.x - 0.3, y: LOCH.y - z * KANONE.gummi, z: LOCH.z + x * KANONE.gummi } : { x: DECKENRING.x + x, y: DECKENRING.y, z: DECKENRING.z + z });
 
 /**
  * Bis hierher reicht das Grundstück aus der Luft. Im Garten ist es der Zaun. Links und rechts der Garage steht keiner, dort gehört der Streifen Wiese neben ihr dazu, sonst

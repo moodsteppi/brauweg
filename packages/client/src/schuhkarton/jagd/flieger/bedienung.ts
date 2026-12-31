@@ -18,6 +18,9 @@ export const ZIELORT: Punkt3 = { x: 42.9, y: 1.0, z: DECKENRING.z };
 /** Dorthin schaut man dabei, von oben gesehen. */
 export const ZIELGIER = Math.atan2(DECKENRING.x - ZIELORT.x, DECKENRING.z - ZIELORT.z);
 
+/** Und von hier auf den Kaugummi im Rolltor: hoch genug, dass das Raumschiff nicht im Weg steht, und vor dem Seil. */
+export const TORBLICK: Punkt3 = { x: 42.6, y: 9.4, z: 58.4 };
+
 type Hangelnd = Extract<Luftweg, { art: 'seil' }>;
 /** Der Takt am Seil, wie ihn der Ring um den Knopf braucht. `rest`: So lange ist der letzte gerechnete Takt schon her. */
 export const seilzug = (s: Hangelnd, rest: number): Zug => ({
@@ -29,9 +32,9 @@ export const seilzug = (s: Hangelnd, rest: number): Zug => ({
 /** Lenkt er gerade etwas, das man vom Bild aus steuert? */
 export const lenktImBild = (f: Pick<Lauffigur, 'luftweg'> | null): boolean => f?.luftweg?.art === 'zielt' || f?.luftweg?.art === 'flug';
 
-/** Der Stick beim Zielen und Fliegen. Nach oben heißt an der Decke auf einen zu, denn man schaut hinauf, und im Flugzeug: Nase hoch. */
+/** Der Stick beim Zielen und Fliegen. Nach oben heißt an der Decke auf einen zu, denn man schaut hinauf, am Rolltor hinauf und im Flugzeug: Nase hoch. */
 export function stickAmGeraet(f: Pick<Lauffigur, 'luftweg'>, rechts: number, vor: number): Punkt {
-  if (f.luftweg?.art === 'zielt') return stickZuWelt(rechts, -vor, ZIELGIER);
+  if (f.luftweg?.art === 'zielt' && !f.luftweg.gummi) return stickZuWelt(rechts, -vor, ZIELGIER);
   const l = Math.max(1, Math.hypot(rechts, vor));
   return { x: rechts / l + 0, z: -vor / l + 0 };
 }

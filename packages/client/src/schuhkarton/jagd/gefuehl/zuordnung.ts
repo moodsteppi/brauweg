@@ -142,6 +142,7 @@ export const ZUORDNUNG: Tafel = {
   // Es stottert, dann hebt es ab. Den Aufprall spürt das ganze Haus.
   fehlstart: (e, u) => nah(u.weit(e), 4, 40, (k) => g(3, dumpf(40, 0.3 + 0.4 * k, 90), dumpf(40, 0.3 + 0.4 * k, 120), dumpf(160, 0.4 + 0.5 * k))),
   loch: (e, u) => nah(u.weit(e), 6, 60, (k) => g(3, dumpf(120 + 80 * k, 0.5 + 0.5 * k, 40), dumpf(70, 0.3 + 0.4 * k))),
+  geplatzt: (e, u) => nah(u.weit(e), 6, 40, (k) => g(2, dumpf(60, 0.3 + 0.4 * k, 40), fein(30, 0.3 + 0.3 * k))),
   knarrt: (e, u) => nah(u.weit(e), 1, 5, (k) => g(2, dumpf(40, 0.4 * k, 50), dumpf(40, 0.5 * k))),
   kippt: (e, u) => nah(u.weit(e), 1, 5, (k) => g(3, dumpf(80, 0.8 * k))),
 

@@ -1,7 +1,7 @@
 /** Womit das Alien offene Ausgänge wieder zumacht: wo die Waffen liegen, wer sie trägt, wann es passt, und was danach mit dem Ausgang ist. Die Spiele selbst prüft jagd-waffenspiele. */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { AUSGAENGE, GARAGE, GRABUNG, INNEN, STATIONEN, WAFFENPLAETZE, WAFFE_FUER, WERKZEUG_FUER, ausgangOrt, bisKarton, drinnen, imKarton, istFrei, raumBei } from '../src/jagd/arena.js';
+import { AUSGAENGE, FLIEGERWEG, GARAGE, GRABUNG, INNEN, STATIONEN, WAFFENPLAETZE, WAFFE_FUER, WERKZEUG_FUER, ausgangOrt, bisKarton, drinnen, imKarton, istFrei, raumBei } from '../src/jagd/arena.js';
 import { neuerWaffenplan } from '../src/jagd/bots/waffen.js';
 import { WAFFENBOT } from '../src/jagd/bots/werte.js';
 import { beginneGang } from '../src/jagd/bewegung.js';
@@ -13,7 +13,7 @@ import { ALIEN, DT, TAKT, WAFFE, WAFFENSPIELE, WEG } from '../src/jagd/werte.js'
 import { HAUS, IM_KARTON, ausgang, gemeldet, greife, handUeber, knackeBis, raeumeAus, ruesteAus, runde, rundeMitAlien, takte, zeige } from './jagd-hilfe.js';
 import { mit } from './jagd-bots-hilfe.js';
 import { bis, spieler, stufe } from './jagd-spiele-hilfe.js';
-import { ZU, bewaffne, oeffne } from './jagd-waffen-hilfe.js';
+import { ZU, bewaffne, istZu, oeffne, type Zumachbar } from './jagd-waffen-hilfe.js';
 
 const weit = (a: Punkt, b: Punkt): number => Math.hypot(a.x - b.x, a.z - b.z);
 const zumachen = (r: Runde): boolean => r.handeln(r.welt.alien.sitz, { art: 'zumachen' });
@@ -30,7 +30,7 @@ function machZu(r: Runde, nr: number): void {
   bewaffne(r, nr);
   assert.ok(zumachen(r));
   const spiele = spieler(r);
-  bis(r, () => r.welt.durchgaenge[nr]!.zustand !== 'offen', spiele);
+  bis(r, () => istZu(r, nr), spiele);
 }
 
 describe('Wo sie liegt', () => {
@@ -78,7 +78,7 @@ describe('Wo sie liegt', () => {
       const r = rundeMitAlien(1), nr = oeffne(r, 'klappe');
       takte(r, 5);
       assert.deepEqual([r.welt.waffen, r.welt.durchgaenge[nr]!.zustand], [[], 'offen']);
-      assert.equal(vorOffenem({ hand: ausgangOrt(nr), durchgaenge: r.welt.durchgaenge }), null);
+      assert.equal(vorOffenem({ hand: ausgangOrt(nr), ...r.welt }), null);
     } finally { Object.assign(tafel, { klappe: sonst }); }
   });
 });
@@ -153,7 +153,7 @@ describe('Zumachen', () => {
     assert.ok(!zumachen(r), 'ohne Waffe');
     bewaffne(r, klappe);
     handUeber(r, STATIONEN.nagler);
-    assert.equal(vorOffenem({ hand: r.welt.alien.hand, durchgaenge: r.welt.durchgaenge }), luke);
+    assert.equal(vorOffenem({ hand: r.welt.alien.hand, ...r.welt }), luke);
     assert.deepEqual([waffePasst('magnet', luke), zumachen(r)], [false, false], 'am falschen');
     handUeber(r, { x: 43, z: 10 });
     assert.ok(!zumachen(r), 'zu weit weg');
@@ -164,6 +164,8 @@ describe('Zumachen', () => {
 
   it('danach ist er zu und die Waffe weg, aber Schlüssel, Werkzeug und was man über ihn weiß bleiben, und er geht genauso wieder auf', () => {
     for (const [art] of ZU) {
+      // Beim Weg durch die Luft bleibt der Käfig offen: siehe jagd-flieger.test.
+      if (art === 'flieger') continue;
       const r = rundeMitAlien(2), f = r.welt.menschen[0]!;
       ruesteAus(r);
       const nr = oeffne(r, art), s = r.welt.durchgaenge[nr]!, vorher = { schluessel: { ...r.welt.schluessel }, werkzeuge: structuredClone(r.welt.werkzeuge), riegel: s.riegel, farbe: s.farbe };
@@ -281,7 +283,7 @@ describe('Wer was sieht', () => {
 
 describe('Der Bot', () => {
   /** Ein Alien-Bot allein im Haus: alle Menschen im Schuhkarton, dieser Ausgang ist offen. */
-  function allein(art: AusgangArt, startwert: number, nutzt: boolean): { r: Runde; nr: number } {
+  function allein(art: Zumachbar, startwert: number, nutzt: boolean): { r: Runde; nr: number } {
     const r = runde(2, startwert, true);
     mit(r, 'mittel');
     while (r.welt.alien.pflicht) r.schritt();
@@ -291,12 +293,12 @@ describe('Der Bot', () => {
     assert.equal(probe.lohnt.size, 0);
     const chance = WAFFENBOT.nutzt as Record<string, number>, sonst = chance.mittel;
     chance.mittel = nutzt ? 1 : 0;
-    try { const nr = oeffne(r, art); bis(r, () => r.welt.durchgaenge[nr]!.zustand !== 'offen' || r.welt.zeit > 150); return { r, nr }; } finally { chance.mittel = sonst!; }
+    try { const nr = oeffne(r, art); bis(r, () => istZu(r, nr) || r.welt.zeit > 150); return { r, nr }; } finally { chance.mittel = sonst!; }
   }
   it('holt die Waffe und macht jeden Ausgang zu, wenn er will, und lässt es sonst bleiben', () => {
     for (const [i, [art]] of ZU.entries()) {
       const { r, nr } = allein(art, 20 + i, true);
-      assert.equal(r.welt.durchgaenge[nr]!.zustand, 'verriegelt', `${art} nach ${r.welt.zeit.toFixed(0)} s`);
+      assert.ok(istZu(r, nr), `${art} nach ${r.welt.zeit.toFixed(0)} s`);
     }
     const { r, nr } = allein('klappe', 5, false);
     assert.deepEqual([r.welt.durchgaenge[nr]!.zustand, r.welt.waffen[0]!.lage], ['offen', 'liegt']);

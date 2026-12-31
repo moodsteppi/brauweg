@@ -93,6 +93,27 @@ test('Ohne Loch wartet er oben nicht ewig, und niemand bleibt auf einem der Bret
   assert.deepEqual([gemeldet(r, 'abflug').length, gemeldet(r, 'kippt').length], [1, 0]);
 }));
 
+test('Vor dem verstopften Loch bleibt niemand hängen: Unten schießt er den Kaugummi mit der Hakenkanone weg und fliegt; wer schon oben steht, gleitet hinunter und kommt anders hinaus', () => mitFernweh(() => {
+  for (const wann of ['vorher', 'oben'] as const) {
+    let frei = 0, auf = 0;
+    const n = 4;
+    for (let startwert = 1; startwert <= n; startwert++) {
+      const { r, f } = inDerGarage(startwert), stand = r.welt.flieger;
+      let verstopft = false;
+      for (let i = 0; i < 20 * 150 && f.ort !== 'frei'; i++) {
+        if (stand.seil !== null) stand.loch ??= r.welt.zeit;
+        if (!verstopft && stand.seil !== null && (wann === 'vorher' || (f.amBoden && brettUnter(f) !== null))) { stand.gummi = r.welt.zeit; verstopft = true; }
+        r.welt.pannen = [];
+        r.schritt();
+      }
+      assert.ok(verstopft);
+      if (stand.gummi === null) auf++;
+      if (f.ort === 'frei') frei++;
+    }
+    assert.ok(wann === 'vorher' ? auf >= n - 1 && frei >= 1 : frei >= n - 1, `${wann}: ${auf} von ${n} machen es wieder auf, ${frei} kommen hinaus`);
+  }
+}));
+
 test('Wer so entkommt, ist am Ende Flugkapitän, mit den Sekunden in der Luft; wer nur kreist, nicht', () => {
   for (const loch of [true, false]) {
     const { r, f } = kaefigAuf();

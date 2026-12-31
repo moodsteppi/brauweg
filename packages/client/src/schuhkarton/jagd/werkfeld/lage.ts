@@ -90,7 +90,7 @@ const STATION: Readonly<Record<Werkart, Station>> = {
   // Über dem linken Ende der Badewanne, wo der Hahn sitzt, von vorn gesehen. Auch sie schaut nach Norden hinaus und muss sich drehen, solange sie noch hoch ist.
   wanne: { quer: p(10.6, 6.75, 60.1, 0.0084), hoch: p(10.6, 7.45, 60.1, 0.0077), gier: SUED, neigung: 0.1, platz: 7.4, bogen: { hin: 4.92, heran: 0.96, dreht: 1.54, spaet: 0.92, steil: 1.53, buckel: 1.04 } },
 
-  // Die neun Ausgänge, wenn das Alien sie wieder zumacht. Die Teile stehen genau davor und sind so groß, dass man darauf zielen kann.
+  // Die zehn Ausgänge, wenn das Alien sie wieder zumacht. Die Teile stehen genau davor und sind so groß, dass man darauf zielen kann.
   magnet: { quer: p(50, 1.9, 0.62, 0.0088), hoch: p(50, 2.5, 0.62, 0.0076), gier: NORD, neigung: 0.12, platz: 8, sicht: SCHUSSFELD },
   frost: { quer: p(67.0, 7.2, 26, 0.0086), hoch: p(67.0, 7.85, 26, 0.0076), gier: OST, neigung: 0.1, platz: 8, sicht: SCHUSSFELD },
   // Die Luke liegt gleich hinter der Mauer zum Wohnzimmer: Sie bleibt länger oben, sonst flöge sie hindurch.
@@ -106,6 +106,8 @@ const STATION: Readonly<Record<Werkart, Station>> = {
   schwerkraft: { quer: p(70.4, 0.14, 35.2, 0.0086), hoch: p(70.62, 0.14, 35.55, 0.0067), gier: WEST, neigung: 1.18, kipp: LIEGT, platz: 8, sicht: SCHUSSFELD, bogen: { hin: 3.05, heran: 1.15, steil: 1.2, buckel: 0.9 } },
   // Von oben auf die Brille, so wie man davor steht; der Deckel dieses Spiels liegt auf dem echten Klo.
   harpune: { quer: p(27.6, 3.44, 60.93, 0.0086), hoch: p(27.6, 3.44, 60.26, 0.0078), gier: SUED, neigung: 1.12, kipp: LIEGT, platz: 8, sicht: SCHUSSFELD, bogen: { hin: 4.37, heran: 1.65, dreht: 1 } },
+  // Hoch oben vor dem Loch im Rolltor. Dazwischen steht dieselbe Außenwand wie vor dem Motor.
+  kaugummi: { quer: p(63.2, 8.2, 51.2, 0.0086), hoch: p(63.2, 8.7, 51.2, 0.0076), gier: OST, neigung: 0.06, platz: 8, sicht: SCHUSSFELD },
 };
 
 /** Das Feld einer Station, wie es für dieses Bildmaß in der Welt liegt. */

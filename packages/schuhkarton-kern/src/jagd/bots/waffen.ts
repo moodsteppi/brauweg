@@ -7,6 +7,7 @@
 import { MITTE, entfernt, type Feldort } from '../spiele/waffen/gemeinsam.js';
 import { eisfeld } from '../spiele/waffen/frost.js';
 import { kommtRecht } from '../spiele/waffen/harpune.js';
+import { blasdauer, blase } from '../spiele/waffen/kaugummi.js';
 import { eckenort } from '../spiele/waffen/nagler.js';
 import { hakenort, vorhalt } from '../spiele/waffen/netz.js';
 import { klafft } from '../spiele/waffen/schaum.js';
@@ -38,6 +39,7 @@ export function waffenstand(a: Waffenaufgabe): { getan: number; von: number } {
     case 'pfropfen': return { getan: a.drin, von: SPIEL.pfropfen.anzahl };
     case 'schwerkraft': return { getan: a.weg.filter(Boolean).length, von: a.weg.length };
     case 'harpune': return { getan: a.fest, von: a.stellen.length };
+    case 'kaugummi': return { getan: a.voll.filter(Boolean).length, von: a.voll.length };
   }
 }
 
@@ -80,6 +82,13 @@ export function zugMitWaffe(a: Waffenaufgabe, sp: { ab: number; dauer: number; z
     }
     // Beim Patzen schießt es, wenn der Deckel noch steigt.
     case 'harpune': return dran && kommtRecht(a, zeit) !== patzt ? auf(a.stellen[a.fest]!, patzt ? SPIEL.harpune.trifft / 2 : SPIEL.harpune.trifft) : null;
+    case 'kaugummi': {
+      const loch = a.loecher[a.voll.indexOf(false)];
+      if (!loch) return null;
+      // Es fängt so früh an zu blasen, dass sie zur rechten Zeit groß genug ist. Beim Patzen hält es zu lange.
+      if (a.seit === null) return zeit >= faellig - blasdauer(loch.r) && zeit - sp.zuletzt >= 0.35 ? { spiel: 'kaugummi', x: loch.x, y: loch.y, um: zeit } : null;
+      return blase(a, zeit) >= loch.r + SPIEL.kaugummi.passt * (patzt ? 1.5 : -0.4) ? auf(loch, SPIEL.kaugummi.trifft / 2) : null;
+    }
   }
 }
 
@@ -101,7 +110,7 @@ export function kuemmertSichUmWaffe(k: BotKontext, sitz: number, plan: Waffenpla
     if (nah) { h.greife(f); return true; }
     const w = s.waffen.find((e) => e.art === waffe.art);
     if (!w) return false;
-    if (vorOffenem({ hand, durchgaenge: s.durchgaenge }) === w.durchgang && k.handeln(sitz, { art: 'zumachen' })) return true;
+    if (vorOffenem({ hand, durchgaenge: s.durchgaenge, flieger: s.flieger }) === w.durchgang && k.handeln(sitz, { art: 'zumachen' })) return true;
     h.fuehre(STATIONEN[w.art]);
     return true;
   }

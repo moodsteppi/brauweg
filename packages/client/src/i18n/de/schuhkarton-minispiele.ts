@@ -64,6 +64,7 @@ export default {
   'schuhkarton.minispiel.satz.pfropfen': 'Halt gegen den Strahl!',
   'schuhkarton.minispiel.satz.schwerkraft': 'Fang Erde, wirf sie hinein!',
   'schuhkarton.minispiel.satz.harpune': 'Schieß, sobald er fällt!',
+  'schuhkarton.minispiel.satz.kaugummi': 'Halten, bis sie passt!',
   'schuhkarton.minispiel.panne.magnet': 'Magnetkanone',
   'schuhkarton.minispiel.panne.frost': 'Froststrahler',
   'schuhkarton.minispiel.panne.nagler': 'Plasma-Nagler',
@@ -73,6 +74,7 @@ export default {
   'schuhkarton.minispiel.panne.pfropfen': 'Pfropfenschießer',
   'schuhkarton.minispiel.panne.schwerkraft': 'Schwerkraftkanone',
   'schuhkarton.minispiel.panne.harpune': 'Pömpelharpune',
+  'schuhkarton.minispiel.panne.kaugummi': 'Kaugummikanone',
   'schuhkarton.minispiel.heil.magnet': 'Die Klappe ist zu!',
   'schuhkarton.minispiel.heil.frost': 'Das Fenster ist zu!',
   'schuhkarton.minispiel.heil.nagler': 'Die Luke ist zu!',
@@ -82,6 +84,7 @@ export default {
   'schuhkarton.minispiel.heil.pfropfen': 'Der Abfluss ist zu!',
   'schuhkarton.minispiel.heil.schwerkraft': 'Der Gang ist zu!',
   'schuhkarton.minispiel.heil.harpune': 'Der Deckel ist zu!',
+  'schuhkarton.minispiel.heil.kaugummi': 'Das Loch ist zu!',
   'schuhkarton.minispiel.bleibtOffen': 'Egal, das bleibt offen.',
   'schuhkarton.minispiel.weggehen': 'Weggehen',
 } satisfies Woerterbuch;

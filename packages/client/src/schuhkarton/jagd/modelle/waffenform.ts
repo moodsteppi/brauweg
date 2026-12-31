@@ -1,5 +1,5 @@
 /**
- * Die neun Waffen, mit denen das Alien einen offenen Ausgang wieder zumacht: Spielzeug aus Pappe und Blech, jedes vorn so geformt wie das, was es tut. Dieselbe Form liegt im Haus
+ * Die zehn Waffen, mit denen das Alien einen offenen Ausgang wieder zumacht: Spielzeug aus Pappe und Blech, jedes vorn so geformt wie das, was es tut. Dieselbe Form liegt im Haus
  * (waffen.ts), steckt in seiner Hand und steht im Minispiel vor dem Ausgang (werkfeld/waffe.ts).
  *
  * Gebaut wird längs auf x, vorn ist +x und oben +y, der Griff ist im Nullpunkt. Rund 2,6 m lang: Das Alien hält sie mit einer Hand, und ein Mensch stünde aufrecht dahinter.
@@ -113,7 +113,21 @@ const FORM: Record<WaffenArt, (k: Bastler) => void> = {
     k.schlauch([[0.6, 0.06, 0.24], [0.86, 0.24, 0.16], [1.1, 0.16, 0.06], [1.16, 0.06, 0]], 0.024, 4, { farbe: FARBE.creme, linie: 0.7 });
     griff(k, '#f0bf3a');
   },
+  /** Ein Kaugummiautomat: hinten das Glas voller bunter Kugeln, vorn eine Tröte, aus der schon eine Blase schaut. */
+  kaugummi(k) {
+    laengs(k, [[0, -0.95], [0.24, -0.92], [0.32, -0.7], [0.32, 0.34], [0.2, 0.5], [0.2, 0.94], [0, 0.94]], papp('#d8402f'));
+    laengs(k, [[0.34, -0.36], [0.37, -0.28], [0.34, -0.2]], papp(FARBE.creme, 0.9));
+    k.bei(lage(0.3, 0.26, 0), () => k.drehkoerper([[0.24, 0], [0.32, 0.06], [0.28, 0.16], [0, 0.16]], 12, papp(STAHL, 1.2)));
+    k.bei(lage(0.3, 0.72, 0), () => {
+      k.kugel(0.38, 12, { farbe: '#e6f6fb', linie: 1.5, licht: [0.2, 0.3] });
+      for (const [i, farbe] of ['#ff7fb0', '#ffd23f', '#7fc6e8', '#8fd06a', '#ff7fb0', '#f08a4b', '#ffd23f', '#7fc6e8', '#ff7fb0', '#8fd06a'].entries()) { const w = i * 2.4, v = -0.5 + (i % 5) * 0.28; k.bei(lage(Math.cos(w) * 0.32 * Math.cos(v), Math.sin(v) * 0.32, Math.sin(w) * 0.32 * Math.cos(v)), () => k.kugel(0.11, 7, papp(farbe, 0.8))); }
+    });
+    k.bei(lage(0.3, 1.08, 0), () => k.drehkoerper([[0.2, 0], [0.22, 0.05], [0.12, 0.13], [0, 0.15]], 10, papp('#d8402f', 1.2)));
+    laengs(k, [[0.18, 0.88], [0.24, 1.12], [0.42, 1.3], [0.44, 1.34], [0.34, 1.32], [0.14, 1.06], [0, 1.06]], papp('#f3cf6d', 1.7), { ecken: 14 });
+    k.bei(lage(1.36, 0, 0), () => k.kugel(0.3, 11, { farbe: '#ff8fbe', linie: 1.6, licht: [0.2, 0.35] }));
+    griff(k, '#e0a93a');
+  },
 };
 export const waffenform = (k: Bastler, art: WaffenArt): void => FORM[art](k);
 /** Welche Farbe der Strahl hat, im Haus wie im Minispiel. */
-export const STRAHLFARBE: Readonly<Record<WaffenArt, string>> = { magnet: '#ff8f7a', frost: '#c9f2ff', nagler: '#ffb03a', schweiss: '#9fd8ff', schaum: '#ffffff', netz: '#9dffb8', pfropfen: '#ffe08a', schwerkraft: '#c79bff', harpune: '#ff9ab0' };
+export const STRAHLFARBE: Readonly<Record<WaffenArt, string>> = { magnet: '#ff8f7a', frost: '#c9f2ff', nagler: '#ffb03a', schweiss: '#9fd8ff', schaum: '#ffffff', netz: '#9dffb8', pfropfen: '#ffe08a', schwerkraft: '#c79bff', harpune: '#ff9ab0', kaugummi: '#ff8fbe' };
