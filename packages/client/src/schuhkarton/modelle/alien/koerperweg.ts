@@ -6,6 +6,7 @@
  * was sonst noch dazwischen steht. Gesucht wird auf einem Raster von einem Meter; gelaufen wird geradeaus zum fernsten Punkt des Wegs, der frei zu sehen
  * ist. Zeichnet nichts.
  */
+import { GLASHAUS } from '@brauweg/schuhkarton-kern/jagd/biosphaere';
 import { freieSicht, HOCHPLATTEN, INNEN, KARTON, MAUERN, MOEBEL, PAPPE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { BAD, BADTUER } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
 import { AUSSENWAND, GARAGE, GARAGENTOR, GARAGENTREPPE, GARTENTUEREN, GRIFFIG, GRUND, HANDWAENDE, HINDERNISSE } from '@brauweg/schuhkarton-kern/jagd/grund';
@@ -33,6 +34,8 @@ const IM_WEG: readonly Rechteck[] = [
   ...MAUERN, ...HOCHPLATTEN, ...MOEBEL.filter((m) => m.y > SCHRITTHOCH && m.art !== 'lampenstange' && m.art !== 'saeule' && m.art !== 'stuhlbein'),
   { x: (KARTON.x0 + KARTON.x1) / 2, z: (KARTON.z0 + KARTON.z1) / 2, b: KARTON.x1 - KARTON.x0 + 2 * KARTONRAND, t: KARTON.z1 - KARTON.z0 + 2 * KARTONRAND },
   ...MOEBEL.filter((m) => m.art === 'lampenstange'),
+  // Das Terrarium ist innen begehbar, aber nicht für das Alien.
+  { x: (GLASHAUS.x0 + GLASHAUS.x1) / 2, z: (GLASHAUS.z0 + GLASHAUS.z1) / 2, b: GLASHAUS.x1 - GLASHAUS.x0, t: GLASHAUS.z1 - GLASHAUS.z0 },
   // Von der Treppe in die Garage steigt es nicht zur Seite hinunter, solange die noch höher ist als eine Stufe.
   ...[GARAGENTOR.von, GARAGENTOR.bis].map((x): Rechteck => ({ x, z: GARAGE.z0 + SEITLICH / 2, b: 0.1, t: SEITLICH })),
   ...BADTEILE.filter((f) => f.y - (f.dicke ?? f.y) < SCHRITTHOCH && f.y > SCHRITTHOCH && !f.griffig),

@@ -483,7 +483,8 @@ export const STATIONEN: Readonly<Record<SpielArt, Punkt>> = {
   rohr: { x: 61.0, z: 36.0 }, muell: { x: 46.2, z: 27.4 }, katze: { x: 30.0, z: 16.4 }, teller: { x: 22.4, z: 27.0 }, buecher: { x: 40.4, z: 6.4 }, lampe: { x: 61.0, z: 11.4 },
   schalter: { x: 31.0, z: 4.2 }, fernseher: { x: 12.4, z: 40.0 }, motor: { x: 52.7, z: 51.1 }, wanne: { x: 9.4, z: 55.8 },
   // Mit der Waffe steht es vor dem Ausgang, den sie zumacht (WAFFE_FUER). Den gegrabenen Gang sieht es nur draußen: Dort liegt das Loch im Gras.
-  magnet: { x: 48.0, z: 3.5 }, frost: { x: 61.3, z: 26.4 }, nagler: { x: 6.8, z: 19.0 }, schweiss: { x: 5.2, z: 29.6 }, schaum: { x: 14.0, z: 5.0 }, netz: { x: 61.9, z: 5.2 }, pfropfen: { x: 62.4, z: 44.2 },
+  // Vor der Luke ist wegen des Terrariums wenig Platz: Dort steht es schräg davor, zwischen Nachttisch und Glas.
+  magnet: { x: 48.0, z: 3.5 }, frost: { x: 61.3, z: 26.4 }, nagler: { x: 4.2, z: 16.5 }, schweiss: { x: 5.2, z: 29.6 }, schaum: { x: 14.0, z: 5.0 }, netz: { x: 61.9, z: 5.2 }, pfropfen: { x: 62.4, z: 44.2 },
   schwerkraft: { x: 74.4, z: 35.8 }, harpune: { x: 27.6, z: 55.9 },
 };
 /**

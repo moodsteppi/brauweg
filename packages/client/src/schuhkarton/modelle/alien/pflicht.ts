@@ -23,8 +23,8 @@ export interface PflichtAngaben {
 /** Dorthin schaut es beim Werkeln: Kasten, Schrank und Regal stehen an der hinteren Wand, Zeile und Kommode rechts; Lampe, Tonnen, Tellerbord und Katze stehen schräg dazu neben einer Tür, der Fernseher vorn, und in der Garage steht es vor dem Raumschiff. */
 const SCHAUT: Record<SpielArt, number> = {
   kabel: Math.PI, socken: Math.PI, kessel: Math.PI / 2, suppe: Math.PI / 2, fliege: 2.27, rohr: Math.PI / 2, muell: -2.6, katze: 0.65, teller: -2.42, buecher: Math.PI, lampe: Math.PI / 2, schalter: Math.PI, fernseher: 0, motor: -0.464, wanne: 0,
-  // Vor den Ausgängen: die Mauer hinten, das Fenster und der Abfluss rechts, Luke und Gitter links, das Klo vorn; am gegrabenen Gang steht es draußen und schaut zum Haus.
-  magnet: Math.PI, schaum: Math.PI, netz: Math.PI, frost: Math.PI / 2, pfropfen: Math.PI / 2, nagler: -Math.PI / 2, schweiss: -Math.PI / 2, schwerkraft: -Math.PI / 2, harpune: 0,
+  // Vor den Ausgängen: die Mauer hinten, das Fenster und der Abfluss rechts, das Gitter links, die Luke schräg vorn, das Klo vorn; am gegrabenen Gang steht es draußen und schaut zum Haus.
+  magnet: Math.PI, schaum: Math.PI, netz: Math.PI, frost: Math.PI / 2, pfropfen: Math.PI / 2, nagler: -0.62, schweiss: -Math.PI / 2, schwerkraft: -Math.PI / 2, harpune: 0,
 };
 /**
  * So hält es eine Waffe: der Griff in der Rechten, der Lauf in der Linken. `ruck`: Stöße je Sekunde, 0 bei einem Strahl. `zielt`: So weit wandern beide Hände zusammen
@@ -189,7 +189,8 @@ export function arbeitsblick(spiel: SpielArt, t: number, aus: Vector3): Vector3 
     // Von einem Rad zum anderen, und dazwischen auf das Wasser am Boden.
     case 'wanne': return aus.set(1.6 * Math.sin(t * 1.9), 4.6 + 0.9 * Math.sin(t * 0.8), -4);
     // Dorthin, wohin es schießt: in den Boden, unter die Decke, sonst geradeaus.
-    case 'nagler': case 'schwerkraft': return aus.set(0.3 * Math.sin(t * 1.9), 1.4, -4.4);
+    case 'nagler': return aus.set(0.3 * Math.sin(t * 1.9), 1.2, -3.1);
+    case 'schwerkraft': return aus.set(0.3 * Math.sin(t * 1.9), 1.4, -4.4);
     case 'netz': return aus.set(0.4 * Math.sin(t * 1.5), 8.6, -4.4);
     case 'frost': return aus.set(0.9 * Math.sin(t * 1.6), 6.4, -4.4);
     case 'harpune': return aus.set(0.4 * Math.sin(t * 1.7), 2.6 + 0.5 * Math.abs(Math.sin(t * 3.2)), -4.6);
