@@ -83,8 +83,8 @@ test('Skins: jede Figur einmal, Wünsche zuerst, und der Sitz bleibt davon unber
 });
 
 test('jede Kennung in HANDELN gibt es, und kein Regelteil fehlt darin', () => {
-  // Diese nehmen keine Aktion entgegen: Was die Hand mit den Dingen tut, folgt aus ihrem Griff, der Schuhkarton geht wie jeder Durchgang auf, die Kreatur fängt man mit demselben Griff wie einen Menschen, und die anderen sehen und zählen nur.
-  const teile = TAKTFOLGE.filter((n) => n !== 'bewegung' && !n.startsWith('bot-') && !['dinge', 'erkunden', 'karton', 'krach', 'kreatur', 'post', 'rascheln', 'spuren', 'fehlstart', 'stadt', 'bad', 'damm', 'waffen', 'wertung'].includes(n));
+  // Diese nehmen keine Aktion entgegen: Was die Hand mit den Dingen tut, folgt aus ihrem Griff, der Schuhkarton geht wie jeder Durchgang auf, und die anderen sehen und zählen nur.
+  const teile = TAKTFOLGE.filter((n) => n !== 'bewegung' && !n.startsWith('bot-') && !['dinge', 'erkunden', 'karton', 'krach', 'post', 'rascheln', 'spuren', 'fehlstart', 'stadt', 'bad', 'damm', 'waffen', 'wertung'].includes(n));
   assert.deepEqual([...HANDELN].sort(), [...teile].sort());
   assert.equal(new Set(TAKTFOLGE).size, TAKTFOLGE.length);
   assert.ok(TAKTFOLGE.indexOf('pflicht') < TAKTFOLGE.indexOf('bewegung') && TAKTFOLGE.at(-1) === 'wertung');

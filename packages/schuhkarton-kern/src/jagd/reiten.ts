@@ -1,8 +1,8 @@
 /**
  * Reiten: wer auf die Kreatur steigt, wer wieder herunterkommt und wer mit ihr entkommt. Wie sie sich dabei bewegt, rechnet ritt.ts, und wo sie ohne Reiter hinläuft, kreatur.ts.
  *
- * Aktionen (gefragt über kreatur.ts): { art: 'tun' } neben der freien Kreatur: aufspringen. Darauf: absitzen, wenn sie steht oder läuft; vor einer Öffnung, durch die sie passt, stemmt sie die stattdessen auf,
- *   und durch das Loch im Rolltor springt sie sofort. Schlüssel und Werkzeug braucht das nicht: Sie zu befreien war Arbeit genug.
+ * Aktionen (gefragt über kreatur.ts): { art: 'tun' } neben der freien Kreatur: aufspringen. Darauf: absitzen, wenn sie steht oder läuft; vor einem Ausgang, der schon
+ *   offen ist und durch den sie passt, springt sie stattdessen sofort hinaus. Aufmachen kann sie keinen.
  * - Wer reitet, gehört ihr: Solange `Mensch.ritt` da ist, ist sie genau dort. Wer ihn herunterholt, nimmt ihm nur das, den Rest macht sie hier selbst (`fuehre`), wie beim Flitzer.
  * - Es reitet immer nur einer. Wollen zwei im selben Takt hinauf, ist der erste schneller.
  * - Greift die Hand daneben und nur nach ihr, fliegt er herunter (`wirfAb`, gerufen aus alien-hand.ts), hat sie genau ihn, läuft sie ohne ihn weiter.
@@ -50,9 +50,8 @@ export function reitknopf(k: Kontext, f: Mensch): boolean {
     return true;
   }
   const r = f.ritt!, a = RITTAUSGAENGE[w.nr]!;
-  Object.assign(r, { lage: 'stemmt', ausgang: a.nr, rest: w.stemmt ? RITT.stemmt.dauer : 0, dauer: w.stemmt ? RITT.stemmt.dauer : 0, tempo: 0 });
+  Object.assign(r, { lage: 'hinaus', ausgang: a.nr, rest: 0, dauer: 0, tempo: 0 });
   Object.assign(f, { vx: 0, vz: 0, vy: 0, tempo: 0 });
-  k.melde({ art: 'ritt', was: 'stemmt', mensch: f.id, wucht: 0, ...a.ort });
   return true;
 }
 
@@ -71,7 +70,7 @@ export function fuehre(k: Kontext): 'reitet' | 'verloren' | 'draussen' {
   if (!f || f.ort !== 'haus' || !f.ritt) { c.reiter = null; return 'verloren'; }
   const { ritt: r } = f, { x, y, z } = tierort(f);
   Object.assign(c, { x, y, z, winkel: r.lage === 'steigt' ? c.winkel : f.winkel, tempo: r.lage === 'steigt' ? 0 : f.tempo, flitzt: false });
-  if (r.lage !== 'stemmt' || r.rest > 0) return 'reitet';
+  if (r.lage !== 'hinaus') return 'reitet';
   const a = RITTAUSGAENGE[r.ausgang!]!;
   c.reiter = null;
   // Wer eben noch zuging, geht auch jetzt auf: Entschieden hat es der Druck auf den Knopf.

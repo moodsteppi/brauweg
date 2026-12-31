@@ -9,6 +9,7 @@ import { SKINS } from '@brauweg/schuhkarton-kern/jagd/skins';
 import { ROHRLOECHER, rohrDavor } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import { LOECHER } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import { KARTONWERTE } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { WILDFLUCHTEN } from '@brauweg/schuhkarton-kern/jagd/wildgarten';
 import type { Ausgangfarbe, DingArt, DingStand, DurchgangSicht, DurchgangZustand, KastenSicht, Krater, Raum, SkinId, Pannenart, WerkzeugSicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { station } from '../../modelle/alien/pflicht';
@@ -24,9 +25,9 @@ import { TRUEMMERHOEHE } from './truemmer';
 import { WIESENRAND } from './umgebung';
 
 /** Was gezeichnet wird; das Dach der Garage gibt es nur in der Sicht der Menschen. */
-const EIGENE: ReadonlySet<string> = new Set(['umgebung', 'wildwelt']);
+const EIGENE: ReadonlySet<string> = new Set(['umgebung', 'wildwelt', 'wildfluchten']);
 const gezeichnet = (h: Hausmodell): Mesh[] => { const l: Mesh[] = []; for (const kind of h.gruppe.children) if (!EIGENE.has(kind.name) && h.gruppe.visible) kind.traverseVisible((o) => { if ((o as Mesh).isMesh && !(o instanceof InstancedMesh)) l.push(o as Mesh); }); return l; };
-/** Auch, was gerade nicht gezeichnet wird. Ohne das, was hinter dem Zaun steht, ohne den Wildgarten und ohne das Ziegeldach darüber: Sie haben eigene Proben (umgebung.test.ts, wildgarten/wildgarten.test.ts, ziegeldach.test.ts). */
+/** Auch, was gerade nicht gezeichnet wird. Ohne das, was hinter dem Zaun steht, ohne den Wildgarten und ohne das Ziegeldach darüber: Sie haben eigene Proben (umgebung.test.ts, wildgarten/wildgarten.test.ts, wildgarten/fluchtorte.test.ts, ziegeldach.test.ts). */
 const netze = (h: Hausmodell | Dingmodell): Mesh[] => { const l: Mesh[] = []; for (const kind of h.gruppe.children) if (!EIGENE.has(kind.name) && kind.name !== 'ziegeldach') kind.traverse((o) => { if ((o as Mesh).isMesh && !(o instanceof InstancedMesh)) l.push(o as Mesh); }); return l; };
 /**
  * Alle gezeichneten Ecken der Flächen in der Welt, so wie die Grafikkarte sie setzt, je mit dem Namen ihres Gelenks (ohne Gelenk: null);
@@ -52,7 +53,7 @@ function eckenJe(h: Hausmodell | Dingmodell, teil = /./): [string | null, Vector
 const ecken = (h: Hausmodell | Dingmodell, teil?: RegExp): Vector3[] => eckenJe(h, teil).map(([, e]) => e);
 const dreiecke = (h: Hausmodell): number => gezeichnet(h).reduce((s, n) => s + Math.min(n.geometry.index!.count, n.geometry.drawRange.count) / 3, 0);
 /** Die Ausgänge mit Schild, Balken und Schlössern. Käfig und Steigrohr haben ihr eigenes Aussehen (fliegerecke.test.ts), ohne Bretter und Zettel. */
-const IM_HAUS = DURCHGAENGE.filter((d) => d.hinaus && d.art !== 'grabung' && d.art !== 'flieger' && !['eichhorn', 'maeher', 'papierboot'].includes(d.art));
+const IM_HAUS = DURCHGAENGE.filter((d) => d.hinaus && d.art !== 'grabung' && d.art !== 'flieger' && !(d.art in WILDFLUCHTEN));
 const alle = (zustand: DurchgangZustand, auf = 0, farbe: Ausgangfarbe = 0): DurchgangSicht[] => DURCHGAENGE.map(({ nr, hinaus }) => ({ nr, zustand, riegel: 3, auf, fortschritt: 0, farbe: hinaus && zustand !== 'zu' ? farbe : null, drin: false }));
 const laufe = (h: Hausmodell, s: number): void => { for (let t = 0; t < s; t += 1 / 30) h.aktualisieren(1 / 30); };
 const knochen = (h: Hausmodell | Dingmodell, name: string): number[] => {
@@ -196,7 +197,7 @@ describe('Das Haus', () => {
     // Auch im eigenen Zimmer nur, was im Blickfeld liegt.
     expect(dreiecke(h)).toBeLessThan(vorher * 0.8);
     // Durch das Fenster über der Bank sieht man am Rand noch hinaus.
-    expect(zimmer.filter((z) => z.name !== 'garten' && z.name !== 'umgebung' && z.children[0]!.visible).map((z) => z.name)).toEqual(['wohnzimmer']);
+    expect(zimmer.filter((z) => z.name !== 'garten' && !EIGENE.has(z.name) && z.children[0]!.visible).map((z) => z.name)).toEqual(['wohnzimmer']);
     h.entsorgen();
   });
 
@@ -350,7 +351,7 @@ describe('Ausgänge und Durchgänge', () => {
   });
 
   // Die Öffnungen der Rohre und die Rutsche sind immer offen: An ihnen hängt nichts. Die Luke im Raumschiff ist geheim und verrät sich nicht. Am Loch zur Garage sieht man die Bretter selbst. Und der gegrabene Ausgang ist unten im Tunnel (unten.test.ts).
-  it.each(DURCHGAENGE.filter((d) => !['rohrloch', 'grabung', 'bretterloch', 'rutsche', 'schiffsluke', 'flieger', 'steigrohr', 'farbrohr', 'eichhorn', 'maeher', 'papierboot'].includes(d.art)).map((d) => [d.art, d.nr] as const))('%s: zu ist durchkreuzt, offen hat grüne Zettel', (_, nr) => {
+  it.each(DURCHGAENGE.filter((d) => !['rohrloch', 'grabung', 'bretterloch', 'rutsche', 'schiffsluke', 'flieger', 'steigrohr', 'farbrohr', ...Object.keys(WILDFLUCHTEN)].includes(d.art)).map((d) => [d.art, d.nr] as const))('%s: zu ist durchkreuzt, offen hat grüne Zettel', (_, nr) => {
     const h = baueHaus({ guete: 'niedrig' }), da = (was: string): boolean => knochen(h, `${was}-${nr}-0`)[0] !== 0;
     h.durchgaenge(alle('zu'));
     expect([da('sperre'), da('frei')]).toEqual([true, false]);
@@ -640,7 +641,7 @@ describe('Was Krach macht, was man anstellen kann und wer behalten wurde', () =>
   it('wer durch die Klappe geht, lässt sie schwingen; am Seil und an der Leiter ebenso', () => {
     const h = hausFuer('mensch');
     h.durchgaenge(alle('offen')); laufe(h, 1.5);
-    for (const d of DURCHGAENGE.filter((e) => !['bodenloch', 'wandloch', 'rohrloch', 'grabung', 'bretterloch', 'flieger', 'steigrohr', 'farbrohr', 'startloch', 'eichhorn', 'maeher', 'papierboot'].includes(e.art))) {
+    for (const d of DURCHGAENGE.filter((e) => !['bodenloch', 'wandloch', 'rohrloch', 'grabung', 'bretterloch', 'flieger', 'steigrohr', 'farbrohr', 'startloch', ...Object.keys(WILDFLUCHTEN)].includes(e.art))) {
       const da = (): string => ecken(h, d.art === 'leiter' ? /^(fest|wand)-wohnzimmer-lose-/ : d.art === 'rutsche' ? /^rutschklappe$/ : d.art === 'schiffsluke' ? /^schiffsluke-/ : new RegExp(`^(teil|seil)-${d.nr}(-0)?$`)).map((e) => `${e.x.toFixed(5)} ${e.y.toFixed(5)} ${e.z.toFixed(5)}`).join(), still = da();
       h.durch(d.nr); laufe(h, 0.15);
       expect(da(), d.art).not.toBe(still);

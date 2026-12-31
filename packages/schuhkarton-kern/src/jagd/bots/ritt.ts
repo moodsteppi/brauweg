@@ -1,11 +1,11 @@
 /**
- * Wie ein Bot reitet: hin zur Kreatur, auf ihr zur nächsten Öffnung, durch die sie passt, und hinaus. Sein Wegenetz hilft ihm dabei nicht, das ist für Füße gemacht; er nimmt ihre Wege (KREATURNETZ) und das letzte
+ * Wie ein Bot reitet: hin zur Kreatur, auf ihr zum nächsten offenen Ausgang, durch den sie passt, und hinaus. Sein Wegenetz hilft ihm dabei nicht, das ist für Füße gemacht; er nimmt ihre Wege (KREATURNETZ) und das letzte
  * Stück geradeaus, denn hinauf und hinüber kommt sie überall. Ob er überhaupt will, sagt sein Wesen (`willReiten` in wesen.ts), Zahlen: VORHABEN.reiten.
  */
 import { KREATURNETZ, freieSicht } from '../arena.js';
 import { BADTUER } from '../badezimmer.js';
 import { GARAGE, GARAGENTOR, INNEN, bereichBei } from '../grund.js';
-import { weg } from '../kreatur.js';
+import { weg } from '../kreaturwege.js';
 import { RITTAUSGAENGE, rittOffen, vorRittausgang, type Rittausgang } from '../ritt.js';
 import type { Lauffigur, Punkt, Sicht } from '../typen.js';
 import { VORHABEN } from './werte.js';
@@ -15,9 +15,12 @@ const weit = (a: Punkt, b: Punkt): number => Math.hypot(a.x - b.x, a.z - b.z);
 const TOR = (GARAGENTOR.von + GARAGENTOR.bis) / 2, BAD = (BADTUER.von + BADTUER.bis) / 2;
 /** Von diesen Stellen aus geht es geradeaus auf die Öffnung zu. In der Reihenfolge von RITTAUSGAENGE. */
 const ANLAUF: Readonly<Record<Rittausgang['art'], readonly Punkt[]>> = {
-  fenster: [{ x: 61.8, z: 26 }], blumenfenster: [{ x: 5.4, z: 34.4 }], torloch: [{ x: TOR, z: INNEN.z1 - 1.5 }, { x: TOR, z: GARAGE.z0 + 3 }, { x: 60, z: 51.2 }], mauerloch: [{ x: 14, z: 12 }], oberlicht: [{ x: 61.9, z: 5 }],
+  fenster: [{ x: 61.8, z: 26 }], torloch: [{ x: TOR, z: INNEN.z1 - 1.5 }, { x: TOR, z: GARAGE.z0 + 3 }, { x: 60, z: 51.2 }], mauerloch: [{ x: 14, z: 12 }], oberlicht: [{ x: 61.9, z: 5 }],
 };
 const naechste = (p: Punkt): number => PUNKTE.map((q, nr) => ({ nr, w: weit(p, q) + (freieSicht(p, q) ? 0 : 99) })).sort((a, b) => a.w - b.w)[0]!.nr;
+
+/** Nur dann lohnt es sich für ihn, überhaupt aufzusteigen. */
+export const rittLohnt = (s: Sicht): boolean => RITTAUSGAENGE.some((a) => rittOffen(a, s.durchgaenge, s.flieger));
 
 export interface Rittplan { ziel: number; weg: Punkt[]; seit: number; /** So nah war er dem nächsten Punkt schon, und wann er das letzte Mal näher kam. */ nah: number; nahUm: number }
 function plane(f: Punkt, s: Sicht, zeit: number): Rittplan | null {
@@ -35,7 +38,7 @@ function plane(f: Punkt, s: Sicht, zeit: number): Rittplan | null {
 /** Was er in diesem Takt mit Stick und Knopf tut. `plan` merkt sich der Bot, solange er sitzt. */
 export function reitstick(f: Lauffigur, s: Sicht, plan: Rittplan | null, zeit: number): { x: number; z: number; tun: boolean; plan: Rittplan | null } {
   const r = f.ritt!, still = { x: 0, z: 0, tun: false, plan };
-  if (r.lage === 'steigt' || r.lage === 'stemmt') return still;
+  if (r.lage === 'steigt' || r.lage === 'hinaus') return still;
   plan ??= plane(f, s, zeit);
   // Nirgends geht es hinaus, oder er kommt seit einer Weile nicht voran: Dann steigt er lieber wieder ab.
   if (!plan || zeit - plan.nahUm > VORHABEN.reitetFest || zeit - plan.seit > VORHABEN.reitet) return r.lage === 'boden' ? { x: 0, z: 0, tun: f.tempo < 1, plan } : { x: r.nx, z: r.nz, tun: false, plan };

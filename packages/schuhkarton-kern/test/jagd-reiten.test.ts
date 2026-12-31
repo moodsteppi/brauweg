@@ -316,7 +316,7 @@ test('Zwei Aliens: Hat das eine den Reiter, darf das andere sie fangen, und jede
 
 /** Hier steht oder hängt sie vor der Öffnung. */
 const DAVOR: Readonly<Record<(typeof RITTAUSGAENGE)[number]['art'], readonly [Punkt3, { nx: number; nz: number } | undefined]>> = {
-  fenster: [{ x: INNEN.x1 - RITT.radius, y: 6, z: 26 }, { nx: -1, nz: 0 }], blumenfenster: [{ x: 1.7, y: 3.6, z: 34.3 }, undefined], torloch: [{ x: GARAGE.x1 - RITT.radius, y: 7, z: 51.2 }, { nx: -1, nz: 0 }],
+  fenster: [{ x: INNEN.x1 - RITT.radius, y: 6, z: 26 }, { nx: -1, nz: 0 }], torloch: [{ x: GARAGE.x1 - RITT.radius, y: 7, z: 51.2 }, { nx: -1, nz: 0 }],
   mauerloch: [{ x: 14, y: 0, z: 1 }, undefined], oberlicht: [{ x: 61.9, y: 4.5, z: INNEN.z0 + RITT.radius }, { nx: 0, nz: 1 }],
 };
 function vorOeffnung(art: keyof typeof DAVOR): { r: Runde; f: Mensch; nr: number } {
@@ -328,18 +328,33 @@ function vorOeffnung(art: keyof typeof DAVOR): { r: Runde; f: Mensch; nr: number
   return { r, f, nr: RITTAUSGAENGE.find((a) => a.art === art)!.nr };
 }
 
-test('Durch jede Öffnung für Reiter ist man sofort frei, ohne Schlüssel und Werkzeug; danach fliegt sie allein heim, und das Alien hört wieder alles', () => {
-  for (const { art, stemmt } of RITTAUSGAENGE) {
+/** Der Ausgang ist offen, wie nach Schlüsseln und Werkzeug; beim Rolltor ist das Loch da. */
+function oeffne(r: Runde, art: keyof typeof DAVOR): void {
+  if (art === 'torloch') r.welt.flieger.loch = r.welt.zeit;
+  else Object.assign(r.welt.durchgaenge[RITTAUSGAENGE.find((a) => a.art === art)!.durchgang]!, { zustand: 'offen', entdeckt: true });
+}
+const knopf = (r: Runde, f: Mensch): ReturnType<typeof wirkungBeimReiten> => wirkungBeimReiten({ figur: f, kreatur: r.welt.kreatur, durchgaenge: r.sichtFuer(f.sitz).durchgaenge, flieger: r.welt.flieger });
+
+test('Auf ihr kommt man durch keinen Ausgang, der noch zu ist: Aufmachen kann sie keinen', () => {
+  for (const { art } of RITTAUSGAENGE) {
+    const { r, f } = vorOeffnung(art);
+    assert.notEqual(knopf(r, f)?.art, 'hinaus', art);
+    tun(r, f);
+    takte(r, 80);
+    assert.equal(f.ort, 'haus', art);
+    assert.equal(gemeldet(r, 'entkommen').length, 0);
+  }
+});
+
+test('Durch jeden offenen Ausgang springt sie sofort mit einem hinaus; danach fliegt sie allein heim, und das Alien hört wieder alles', () => {
+  for (const { art } of RITTAUSGAENGE) {
     const { r, f, nr } = vorOeffnung(art);
-    if (art === 'torloch') {
-      assert.ok(!wirkungBeimReiten({ figur: f, kreatur: r.welt.kreatur, durchgaenge: r.welt.durchgaenge, flieger: r.welt.flieger }), 'Ohne Loch ist da nur Blech.');
-      r.welt.flieger.loch = r.welt.zeit;
-    }
+    oeffne(r, art);
+    assert.deepEqual(knopf(r, f), { art: 'hinaus', nr });
     assert.ok(tun(r, f), art);
     const seit = r.welt.zeit;
     for (let i = 0; f.ort === 'haus'; i++) { assert.ok(i < 80, art); r.schritt(); }
-    const dauer = r.welt.zeit - seit;
-    assert.ok(stemmt ? Math.abs(dauer - RITT.stemmt.dauer) < 0.11 : dauer < 0.15, `${art}: ${dauer}`);
+    assert.ok(r.welt.zeit - seit < 0.15, art);
     assert.equal(f.ort, 'frei');
     const e = gemeldet(r, 'entkommen')[0]!;
     assert.equal(e.tor, rittTor(nr));
@@ -351,35 +366,19 @@ test('Durch jede Öffnung für Reiter ist man sofort frei, ohne Schlüssel und W
   assert.equal(rittausgangVon(1), null);
 });
 
-test('Was das Alien mit einer Waffe zugemacht hat, bleibt auch für Reiter zu; geht es wieder auf, sind sie gleich hindurch', () => {
+test('Was das Alien mit einer Waffe zugemacht hat, ist auch für Reiter zu; geht es wieder auf, sind sie gleich hindurch', () => {
   for (const art of ['fenster', 'mauerloch', 'oberlicht'] as const) {
-    const { r, f } = vorOeffnung(art), s = r.welt.durchgaenge[RITTAUSGAENGE.find((a) => a.art === art)!.durchgang!]!;
-    const w = (): ReturnType<typeof wirkungBeimReiten> => wirkungBeimReiten({ figur: f, kreatur: r.welt.kreatur, durchgaenge: r.sichtFuer(f.sitz).durchgaenge, flieger: r.welt.flieger });
+    const { r, f, nr } = vorOeffnung(art), s = r.welt.durchgaenge[RITTAUSGAENGE[nr]!.durchgang]!;
     Object.assign(s, { zustand: 'verriegelt', geflickt: true, entdeckt: true });
-    assert.notEqual(w()?.art, 'hinaus');
+    assert.notEqual(knopf(r, f)?.art, 'hinaus');
     s.zustand = 'offen';
-    assert.deepEqual(w(), { art: 'hinaus', nr: RITTAUSGAENGE.find((a) => a.art === art)!.nr, stemmt: false });
+    assert.deepEqual(knopf(r, f), { art: 'hinaus', nr });
   }
   const { r, f } = vorOeffnung('torloch');
   Object.assign(r.welt.flieger, { loch: 1, gummi: 2 });
   tun(r, f);
   takte(r, 3);
   assert.equal(f.ort, 'haus');
-});
-
-test('Beim Aufstemmen kann sie die Hand noch holen, und wer weiterlenkt, bricht ab', () => {
-  const a = vorOeffnung('fenster');
-  tun(a.r, a.f);
-  takte(a.r, 20);
-  assert.equal(a.f.ritt?.lage, 'stemmt');
-  pack(a.r, a.f, 1.4);
-  assert.ok(a.f.ort === 'haus' && a.f.ritt === null && a.r.welt.kreatur.lage === 'hand');
-  const b = vorOeffnung('fenster');
-  tun(b.r, b.f);
-  takte(b.r, 12);
-  lenke(b.r, b.f, -1, 0);
-  takte(b.r, 60);
-  assert.ok(b.f.ort === 'haus' && b.f.ritt?.lage !== 'stemmt');
 });
 
 test('Die Runde endet mitten beim Reiten: Er war noch im Haus, und nichts bleibt hängen', () => {

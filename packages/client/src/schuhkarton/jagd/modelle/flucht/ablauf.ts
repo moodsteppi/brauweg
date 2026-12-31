@@ -3,7 +3,7 @@
  * Die Runde ist für ihn da schon vorbei, die Regeln wissen davon nichts, und nur er selbst sieht den Film.
  *
  * Nur Rechnen, ohne three.js: Aus den Sekunden seit dem Tor folgt, wo alle und alles ist und wo die Kamera steht. Zwischen zwei Einstellungen wird hart geschnitten.
- * Die drei Filme aus dem Wildgarten stehen in wild.ts. Die Requisiten baut requisiten.ts, abgespielt wird er wie die Sabotagen (sabotagefilm.ts).
+ * Womit sie gebaut sind, steht in drehbuch.ts, die drei Filme aus dem Wildgarten in wild.ts, der auf der Kreatur in momo.ts. Die Requisiten baut requisiten.ts, abgespielt wird er wie die Sabotagen (sabotagefilm.ts).
  */
 import { AUSGAENGE, FLIEGERWEG, OBERLICHT } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { AUTOTOR } from '@brauweg/schuhkarton-kern/jagd/autostrecke';
@@ -14,15 +14,14 @@ import { GRIFFHOEHE } from '../../../modelle/mensch/fluchthaltungen';
 import { klemme, mische } from '../../../modelle/stil-haus';
 import { aufWeg, richtung, tempo, type Stelle, type Wegpunkt } from '../../filmweg';
 import { bodenhoehe, LICHTUNGEN, STRASSE } from '../umgebung';
-import { aufgesessen, film, HUEFTE, MENGE, mitfahrt, R, RUND, satz, stelle, stufe, type Flucht, type Fluchtbild, type Fluchtmarke, type Teil } from './drehbuch';
+import { amBoden, aufgesessen, film, HUEFTE, MENGE, mitfahrt, R, RUND, satz, stelle, stufe, type Flucht, type Fluchtbild, type Fluchtmarke, type Teil } from './drehbuch';
+import { MOMOFILME } from './momo';
 import { EICHHORNFILM, FLUTFILM, MAEHERFILM } from './wild';
 
 export { MENGE, type Flucht, type Fluchtbild, type Fluchtmarke, type Requisit, type Teil } from './drehbuch';
 
 /** Wo im Papierboot die Füße dessen sind, der darin sitzt: so weit hinter der Mitte und so hoch. */
 const SITZT = { y: 0.16, z: 0.62 } as const;
-/** Stellt es auf die Wiese: Hinten steigt sie an. */
-const amBoden = (p: Punkt3): Punkt3 => ({ ...p, y: p.y + Math.max(0, bodenhoehe(p.x, p.z)) });
 const LAUB = ['#c98d3c', '#b5562f', '#8dab62', '#dba63c'] as const, WASSER = ['#6fb1d0', '#a9d6ea', '#ffffff'] as const, ERDE = ['#7a5a3c', '#96714c', '#5e4630'] as const, FLAUM = ['#fffdf6', '#f3eee0'] as const;
 const nr = (art: string): number => AUSGAENGE.find((d) => d.art === art)!.nr;
 const NORDTOR = tormitte(GARTENTORE.find((t) => t.achse === 'z')!), SPUR = STRASSE.z + 2.6;
@@ -491,12 +490,12 @@ const FLIEGERFILM = film(7.5, [
 
 // ---------------------------------------------------------------- Alle zusammen
 
-/** Je Ausgang sein Film; der Schlüssel ist die Nummer des Durchgangs. */
+/** Je Ausgang sein Film; der Schlüssel ist die Nummer des Durchgangs. Auf der Kreatur hinaus: `momoweg` (momo.ts). */
 export const FLUCHTEN: Readonly<Record<number, Flucht>> = {
   [nr('klappe')]: AUTOFILM, [nr('fenster')]: GANSFILM, [nr('luke')]: GULLYFILM, [nr('gitter')]: PUSTEFILM,
   [nr('mauerloch')]: MAUSFILM, [nr('oberlicht')]: LEINENFILM, [nr('abfluss')]: BOOTSFILM, [nr('grabung')]: GRABFILM,
   [nr('toilette')]: SEIFENFILM, [FLIEGERWEG.nr]: FLIEGERFILM,
-  [nr('eichhorn')]: EICHHORNFILM, [nr('maeher')]: MAEHERFILM, [nr('papierboot')]: FLUTFILM,
+  [nr('eichhorn')]: EICHHORNFILM, [nr('maeher')]: MAEHERFILM, [nr('papierboot')]: FLUTFILM, ...MOMOFILME,
 };
 /** Was zwischen den beiden Bildern geschah. Wer mitten hinein kommt oder lange weg war, holt nichts nach. */
 export const fluchtmarken = (weg: number, vorher: number, jetzt: number): readonly Fluchtmarke[] => (jetzt <= vorher || jetzt - vorher > 0.5 ? [] : FLUCHTEN[weg]!.marken.filter((m) => m.um > vorher && m.um <= jetzt));

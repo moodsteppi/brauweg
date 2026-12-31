@@ -485,6 +485,20 @@ Drei Völker leben dort, jedes in fünf Farben: **Glimmer** hüten den Stein, **
 - **Die Karte** zeigt klein die Stadt, solange man darin ist, und groß weiter das Haus.
 - **Zu hören** sind leise und jedes an seinem Ort die Schaufeln des Rads im Glas, das Leck am Abfluss, Zahnräder und Türglöckchen (`jagd/klang/stadtklang.ts`), gemischt aus vorhandenen Klängen; unter dem Bauch tropft es lauter, am Rand klingelt es mehr. Das Klatschen folgt dem Rad: `radtempo(druck)` dreht es auch im Bild.
 
+### Der Wildgarten
+
+Der Raum unter freiem Himmel hinter dem Bad. Grundriss und Maße: `wildgarten.ts` im Kern.
+
+#### Die drei Wege hinaus
+
+Alle drei führen gleich ganz in die Freiheit, ohne Weg zum Gartentor. Schlüssel und Werkzeug gelten wie überall.
+
+- **Eichhörnchen** (`eichhorn`, Werkzeug `nuss`): Es sitzt vor seinem Kobel am Ende des Asts, schaut dem nach, der ihm am nächsten ist, und schimpft, wenn man dicht herankommt. Mit der Nuss nagt es, ist der Weg offen, setzt es die Fliegerbrille auf und duckt sich. Die Harzspritze (`harz`) klebt das Törchen zu.
+- **Rasenmäher** (`maeher`, Werkzeug `laserzelle`): Geht der Weg auf, zeichnen seine Laser den eigenen Umriss samt Fahrer und Antenne in die Hecke (`DAUER` in `fluchtorte.ts`), dann kippt das Stück hinaus. Die Hecke des Gartens lässt dort genau diese Breite frei, das Stück dazwischen baut `schneise.ts`; für das Alien sinkt es mit ihr. Der Dornenwerfer (`dornen`) lässt es zuwachsen.
+- **Papierboot** (`papierboot`, Werkzeug `kurbel`): Es liegt vertäut am Steg. Das letzte Schloss ist der Damm: Die Aufgabe `kurbeln` wird an der Welle in der Welt gespielt, die Kamera tritt dafür heran (`kurbelblick.ts`), und das Manometer zeigt den Druck aus der eigenen Aufgabe. Wer nur zusieht, sieht den Schieber, aber nicht, wann es leicht geht. Die Karte hält nur den Knopf. Die Stammkanone (`biber`) schießt den Damm wieder zu, sehr zur Freude des Bibers, der ihn bewacht.
+
+`Wildfluchten` (`jagd/modelle/wildgarten/fluchtorte.ts`) ist ein eigenes Modell neben Haus und Garten, mit drei Zeichenaufrufen; jeder Ort fällt für sich weg, wenn er nicht im Bild ist. Seine Klänge (`klang/wildklaenge.ts`) hängen an der Bewegung und kommen nur bei den Menschen an: Wo gekurbelt wird, soll das Alien sehen und nicht hören. Die drei Fluchtfilme rechnet `modelle/flucht/wild.ts`, ihre neun Bühnen baut `wildkulisse.ts`.
+
 ### Krachmacher
 
 Im Haus liegen 49 Dinge am Boden, die Töne machen (`jagd/krach.ts`). Wer darauftritt, den hört das Alien, aber nur ganz grob: Auf der Seite, aus der es
@@ -905,7 +919,7 @@ geht (`vorbei` in `streicheAus`). Beim ersten gelben steht einmal da, was er hei
 
 **Der Flug zum Kaputten** (`jagd/anflug.ts`). Zwischen Jagd und Minispiel gibt es keinen Schnitt: Die Kamera fliegt in 1,05 s von genau dort, wo sie im letzten Bild stand, im Bogen über
 Mauern und Möbel vor den Gegenstand und steht am Ende so nah davor, dass das Kaputte gerade ganz im Bild ist. Dort wird es repariert, mitten im Haus. Danach ist die Kamera in 0,83 s wieder über der
-Hand. Schneller ruckte der Flug (`anflug.test.ts`). Das gilt für alle vierzehn Spiele, auch für das erste beim Anpfiff, und für die zehn Waffen.
+Hand. Schneller ruckte der Flug (`anflug.test.ts`). Das gilt für alle vierzehn Spiele, auch für das erste beim Anpfiff, und für die dreizehn Waffen.
 
 - **Wann**, sagt allein der Server mit der Stufe; `FLUG` füllt nur `WEG.dauer`. Wer das eine ändert, prüft das andere (`anflug.test.ts`). Kommt die Meldung spät, fliegt sie schneller, und bis sie
   da ist, bleibt die Leiste zu, auch wenn das Spiel schon läuft.
@@ -1045,14 +1059,15 @@ packages/client/src/schuhkarton
   jagd/modelle/gruenzeug.ts, gras.ts, jagd/laub.ts   dicke Hecken mit ihrem Gang und Büsche; das hohe Gras, das sich biegt; was sich regt, wenn jemand hindurchläuft
   jagd/modelle/raumblick.ts       was von welcher Kamera aus zu sehen ist
   jagd/modelle/dinge.ts, truemmer.ts, risse.ts, spuren.ts   was sich bewegt, was davon übrig bleibt, Risse im Boden, Abdrücke
-  jagd/modelle/waffen.ts, waffenform.ts, waffenspur.ts, jagd/waffenlage.ts   die zehn Waffen des Alien samt Strahl; wie sie aussehen; was sie am Ausgang zurücklassen; wo sie im Bild gerade sind
+  jagd/modelle/waffen.ts, waffenform.ts, waffenspur.ts, jagd/waffenlage.ts   die dreizehn Waffen des Alien samt Strahl; wie sie aussehen; was sie am Ausgang zurücklassen; wo sie im Bild gerade sind
   jagd/modelle/wirkung.ts, welle.ts   Einschlag und Aufprall: Staub (dicht vor der Kamera nie groß), Splitter, Schockwelle, Brandfleck; die Schallwellen beim Horchen
-  jagd/modelle/werkzeug.ts, schilder.ts   die acht Werkzeuge; Fluchtschild und Werkzeugtafel an den Ausgängen
+  jagd/modelle/werkzeug.ts, schilder.ts   die zwölf Werkzeuge; Fluchtschild und Werkzeugtafel an den Ausgängen
   jagd/modelle/tunnelbau.ts, gartentueren.ts   was man unter dem Boden sieht; die drei Türen, durch die das Alien hinausläuft
   jagd/modelle/rohrbau.ts, rohrloecher.ts   die Rohre von innen; Öffnungen und Leitungen, wie man sie im Haus und von außen sieht
   jagd/modelle/rohrstopfen.ts     womit die Rohre an zwei Stellen verstopft sind
   jagd/modelle/ziegeldach.ts      das Dach über Haus und Bad, nur von außen da
   jagd/modelle/autobahn.ts        die Autostrecke im Vorgarten: Bahn, Kiesel, Hütchen, Äste, Schanze, Schilder an der Gabelung und die Schranke
+  jagd/modelle/wildgarten/        der Wildgarten; darin fluchtorte.ts: die drei Wege hinaus mit eichhorn.ts, maeher.ts, schneise.ts, damm.ts, boot.ts, tiere.ts (Enten, Biber), waffen.ts und werkzeuge.ts; kurbelblick.ts: Kamera und Druck am Damm
   jagd/modelle/umgebung.ts        Straße, Wald, Bach und Berge hinter dem Zaun, nur zum Ansehen
   jagd/modelle/flucht/, jagd/filmweg.ts, jagd/abspann.ts   die Fluchtfilme: Ablauf und Requisiten, weiche Wege für Kamera und Figuren, wann danach das Ergebnis kommt
   jagd/ebene.ts                   oben, Tunnel oder Rohr, und auf welcher Höhe man jemanden dafür zeichnet; um wie viel die Garage tiefer liegt
@@ -1328,6 +1343,9 @@ es wird keine Modelldatei geladen.
   - Wer auf etwas sitzt, wird über `aufgesessen` gesetzt, sonst löst sich die Figur bei jeder Neigung vom Sitz. Wo eine Filmkamera steht, darf nichts Zufälliges wachsen: Der Platz gehört in `KAMERAPLAETZE` (`umgebung.ts`). Uhr, Schlüssel und
     Taschen sind während des Films weg, „Überspringen“ bleibt. `ablauf.test.ts` prüft, dass Figur und Kamera über dem Boden bleiben, außer an Schnitten nichts springt und die Figur quer und hochkant im Bild ist.
   - Entkommt der Letzte, wartet das Ergebnis auf seinen Film (`jagd/abspann.ts`), höchstens 10 s.
+  - **Auf der Spledermaus hinaus** gibt es statt des Films vom Ausgang einen eigenen (`flucht/momo.ts`, 8,2 s): Sprung aus der Öffnung, im Gleitflug über Vorgarten und Straße, ein Looping vor dem Mond, Landung am Waldrand, und er drückt sie.
+    Fünf Anfänge (`ANFAENGE`: Fenster, Loch im Rolltor, Mauerloch, Oberlicht, sonst der allgemeine im Vorgarten; aufgestemmt wird nichts, hinaus geht es nur, wo offen ist), ab der Straße ist es derselbe. Gewählt wird er in `szene.ts` aus `entkommen`: `tor` ≤ −2 (`rittausgangVon`) oder
+    `mitMomo`, dann zählt der Durchgang aus `ausbruch`. Nur dieser Film spielt am Abend (`abend`). Ansehen: `runde.html?rolle=mensch&menschen=2&lage=momofilm&art=fenster`. Womit alle Filme gebaut sind, steht in `flucht/drehbuch.ts`.
 - **Im Heckengang** fährt die Kamera des Menschen bis 1,2 m hinter den Kopf, unter das Laub, und öffnet den Blick um 12° (`HECKENGANG` in `kamera.ts`): Links, rechts und oben ist Laub im Bild. In Gras und Busch rückt sie um ein Fünftel heran.
   Wer weniger Bewegung eingestellt hat, dem kommt sie früher und langsamer nach. Jede Hälfte der Hecke, ihr Dach, der Kranz um jeden Eingang und jeder Busch sind je ein Gegenstand (`k.stueck`): Was zwischen Kamera und Figur gerät, wird im Ganzen durchscheinend. Der Kranz gehört nicht zum Dach, weil er bis zum Boden reicht: Sonst stünde die Kamera im Kasten des Dachs, und es fehlte.
 - **Das hohe Gras** (`jagd/modelle/gras.ts`) ist ein Zeichenaufruf; die Halme biegen sich auf der Grafikkarte um die nächsten sechs Füße und wackeln nur, wenn dort jemand schneller als `MENSCH.leise` ist.
@@ -1511,8 +1529,8 @@ er bekommt dieselben Befehle `laufen` und `hand`.
 - **Wandern** (`navigation.ts`): In Menüs und außerhalb der Runde springen Pfeile, Steuerkreuz und Stick zum nächsten Knopf in dieser Richtung. Ein Fenster markiert mit `data-pad-haupt`, wo der Rahmen anfängt, und mit
   `data-pad-zurueck`, was B oder Esc drückt.
 - **Zeiger in den Minispielen** (`Buehne.tsx`): Ein Spiel, das auf das Bild tippen lässt, gibt der Bühne `zeiger={{ ab, halte }}`. Damit führen Stick oder Pfeile einen Zeiger von Halt zu Halt (ohne `halte` fliegt er frei),
-  und das Spiel bekommt dieselben Aufrufe wie vom Finger. `minispiele.test.tsx` spielt alle vierzehn mit Controller und mit Tasten durch, `Waffe.test.tsx` die zehn Waffen.
-- **Kameratempo**: ein Regler im Menü für Maus und Blickstick, je Gerät gemerkt (`empfindlichkeit.ts`). Er steht nur beim Menschen da und nur, wenn gerade nicht mit dem Finger gespielt wird.
+  und das Spiel bekommt dieselben Aufrufe wie vom Finger. `minispiele.test.tsx` spielt alle vierzehn mit Controller und mit Tasten durch, `Waffe.test.tsx` die dreizehn Waffen.
+- **Kamera drehen**: ein Regler im Menü, neun Stufen von 0,4- bis 2,4-mal so schnell, für Finger, Maus und Blickstick, je Gerät gemerkt (`empfindlichkeit.ts`). Er steht nur beim Menschen da: Das Alien dreht seine Kamera nicht.
 
 **Zwei Arten zu steuern** (`jagd/eingabe/steuerung.ts`) gibt es nur am Touchscreen: Jede Rolle kann auch das, was die andere voreingestellt hat. Umgestellt wird im Menü an der Uhr, auch mitten in der Runde, oder unter der Anleitung;
 jede Rolle merkt sich ihre Wahl für sich, auf diesem Gerät. Überall ist es dieselbe Wahl aus zwei Symbolen, Stick und Finger, unter der Überschrift „Steuerung“ (`Steuerungswahl.tsx`). Mit Tasten oder Controller steht an derselben Stelle kurz, was welche tut (`Belegung.tsx`).

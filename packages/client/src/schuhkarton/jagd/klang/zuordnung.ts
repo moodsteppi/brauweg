@@ -29,13 +29,13 @@ export interface Stumm { stumm: string }
 export type Antwort = Klangname | readonly Klangname[] | Stumm;
 type Zuordnung = { readonly [A in Ereignisart]: Antwort | ((e: Extract<EreignisInhalt, { art: A }>, u: Umstand) => Antwort) };
 
-const DURCHGANG: Record<DurchgangArt, Klangname> = { brett: 'dielen', klappe: 'klappe', fenster: 'klappe', luke: 'dielen', gitter: 'gitter', mauerloch: 'broeckeln', oberlicht: 'seil', abfluss: 'rohr_rutscht', toilette: 'spuelung', kippfenster: 'klappe', eichhorn: 'seil', maeher: 'broeckeln', papierboot: 'rohr_rutscht', grabung: 'broeckeln', rohrloch: 'blech_beult', bretterloch: 'holz_bricht', rutsche: 'rohr_rutscht', schiffsluke: 'klappe', bodenloch: 'rolle_rutscht', wandloch: 'pappe_schlupf', startloch: 'pappe_schlupf', seil: 'seil', leiter: 'diele_knarrt', flieger: 'gitter', steigrohr: 'blech_beult', farbrohr: 'blech_beult' };
+const DURCHGANG: Record<DurchgangArt, Klangname> = { brett: 'dielen', klappe: 'klappe', fenster: 'klappe', luke: 'dielen', gitter: 'gitter', mauerloch: 'broeckeln', oberlicht: 'seil', abfluss: 'rohr_rutscht', toilette: 'spuelung', kippfenster: 'klappe', eichhorn: 'eichhorn_keckert', maeher: 'motor_an', papierboot: 'platsch_laut', grabung: 'broeckeln', rohrloch: 'blech_beult', bretterloch: 'holz_bricht', rutsche: 'rohr_rutscht', schiffsluke: 'klappe', bodenloch: 'rolle_rutscht', wandloch: 'pappe_schlupf', startloch: 'pappe_schlupf', seil: 'seil', leiter: 'diele_knarrt', flieger: 'gitter', steigrohr: 'blech_beult', farbrohr: 'blech_beult' };
 const STADT: Record<'warnt' | 'laeutet' | 'gefunden' | 'getauscht', Klangname | readonly Klangname[]> = { warnt: 'gloeckchen', laeutet: ['gloeckchen', 'dose_scheppert'], gefunden: 'schluessel', getauscht: ['schluessel_alle', 'knopf_klackt'] };
 /** Auf den Blättern der Liane. */
 const BLATT: Record<Blattwas, Klangname | readonly Klangname[]> = { landet: 'versteck_laub', schnellt: 'sprung', hopst: 'sprung', daneben: ['landung', 'knack_fehler'], rutscht: ['ranken_halten', 'knack_fehler'] };
 /** Auf der Kreatur. Ihr Trippeln dazu dauert an (`dauerklaenge` in anschluss.ts), und kommt sie hart auf, hört man es auch. */
 const RITT: Record<Extract<EreignisInhalt, { art: 'ritt' }>['was'] | 'plumpst', Antwort> = {
-  auf: ['sprung', 'kreatur_juchzt'], ab: 'sprung', wirft: 'kreatur_quietscht', stemmt: ['kreatur_fiept', 'dielen'], springt: 'sprung', wand: 'kreatur_klettert', segelt: ['kreatur_fluegel', 'kreatur_juchzt'], plumpst: 'landung',
+  auf: ['sprung', 'kreatur_juchzt'], ab: 'sprung', wirft: 'kreatur_quietscht', springt: 'sprung', wand: 'kreatur_klettert', segelt: ['kreatur_fluegel', 'kreatur_juchzt'], plumpst: 'landung',
   kante: { stumm: 'Über die Kante trippelt sie wie davor und danach.' }, landet: { stumm: 'Mit offenen Flügeln setzt sie ganz sacht auf.' },
 };
 /** Schneller (m/s) als mit offenen Flügeln. */

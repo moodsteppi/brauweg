@@ -35,7 +35,7 @@ import { geradeFrei, handlichter, inSpanne, kennung, knotenBei, lagemacher, netz
 import { knackzug, neueKnackhand, type Knackhand } from './knacker.js';
 import { blattplan } from './blatthand.js';
 import { WANNE } from '../badezimmer.js';
-import { reitstick, type Rittplan } from './ritt.js';
+import { reitstick, rittLohnt, type Rittplan } from './ritt.js';
 import { ausDerWanne } from './wasser.js';
 import { BLICK, FLUCHT, MENSCHEN, STILL, VORHABEN, WEGE, WESEN, type MenschStaerke, type Spanne, type Staerke } from './werte.js';
 import { eigeneFolge, geschickt, nimmtDenFlieger, springtHinaus, willReiten, zieheMensch, type MenschWesen } from './wesen.js';
@@ -589,7 +589,7 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
     m.ritt = null;
     if (c?.lage !== 'frei') { m.reitet = null; return false; }
     if (m.reitet?.seit !== c.seit) m.reitet = { seit: c.seit, will: willReiten(m.wesen, m.befreite, m.eigen()) };
-    if (!m.reitet!.will || c.reiter !== null || !f.amBoden || f.gang || f.schlupf || imKarton(ich) || hinterGlas(ich) || untenDrin(ich.y) || !drinnen(ich) || Math.abs(ich.y - c.y) > 1 || weit(c, ich) > VORHABEN.reitenNah || !freieSicht(ich, c)) return false;
+    if (!m.reitet!.will || c.reiter !== null || !f.amBoden || f.gang || f.schlupf || imKarton(ich) || hinterGlas(ich) || untenDrin(ich.y) || !drinnen(ich) || Math.abs(ich.y - c.y) > 1 || weit(c, ich) > VORHABEN.reitenNah || !freieSicht(ich, c) || !rittLohnt(s)) return false;
     if (weit(c, ich) <= RITT.reichweite) { steh(b); if (k.handeln(sitz, { art: 'tun' })) { verwerfe(m); return true; } }
     if (!geradeFrei(netz(), b.lage, ich, c)) return false;
     const l = weit(c, ich) || 1;

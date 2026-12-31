@@ -268,7 +268,7 @@ export default {
   'schuhkarton.jagd.belegung.horchen': 'Listen',
   'schuhkarton.jagd.belegung.uebersicht': 'Whole house',
   'schuhkarton.jagd.belegung.menue': 'Menu',
-  'schuhkarton.jagd.kameratempo': 'Camera speed',
+  'schuhkarton.jagd.kameratempo': 'Camera turning',
   'schuhkarton.jagd.klickenUmsehen': 'Click to look around',
   'schuhkarton.jagd.echo': 'Someone is here',
   'schuhkarton.jagd.echo.draussen': 'Someone is breaking out here',

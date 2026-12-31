@@ -139,13 +139,13 @@ export const vorFlitzer = (f: Stehend, fl: Pick<FlitzerSicht, 'x' | 'y' | 'z' | 
 export const vorKreatur = (f: Stehend, c: Reittier | null): boolean =>
   c?.lage === 'frei' && c.reiter === null && f.amBoden && !sitzt(f) && !f.luftweg && !untenDrin(f.y) && !imStadt(f.y) && !imKarton(f) && !hinterGlas(f) && weit(f, c) <= RITT.reichweite + EPS && Math.abs(f.y - c.y) <= RITT.hoch && freieSicht(f, c);
 type Reittier = Pick<KreaturSicht, 'x' | 'y' | 'z' | 'lage' | 'reiter'>;
-/** `hinaus`: durch diese Öffnung (RITTAUSGAENGE). */
-export type Reitwirkung = { art: 'reiten' } | { art: 'absitzen' } | { art: 'hinaus'; nr: number; stemmt: boolean };
+/** `hinaus`: durch diesen offenen Ausgang (RITTAUSGAENGE). */
+export type Reitwirkung = { art: 'reiten' } | { art: 'absitzen' } | { art: 'hinaus'; nr: number };
 /** Was der große Knopf mit der Kreatur zu tun hat; null: nichts. Wer schon reitet, für den gibt es dann auch sonst nichts. */
 export function wirkungBeimReiten({ figur, kreatur, durchgaenge, flieger }: Pick<TunLage, 'figur' | 'kreatur'> & { durchgaenge: Parameters<typeof rittOffen>[1]; flieger: Pick<Fliegerstand, 'loch' | 'gummi'> }): Reitwirkung | null {
   if (!figur.ritt) return vorKreatur(figur, kreatur) ? { art: 'reiten' } : null;
   const a = vorRittausgang({ x: figur.x, y: figur.y, z: figur.z, ritt: figur.ritt });
-  if (a && rittOffen(a, durchgaenge, flieger)) return { art: 'hinaus', nr: a.nr, stemmt: a.stemmt && (a.durchgang === null || durchgaenge[a.durchgang]?.zustand !== 'offen') };
+  if (a && rittOffen(a, durchgaenge, flieger)) return { art: 'hinaus', nr: a.nr };
   return rittSteht(figur.ritt) ? { art: 'absitzen' } : null;
 }
 

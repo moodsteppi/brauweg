@@ -137,7 +137,7 @@ function pauseHier(sicht: Sicht, { figur, streiche, terrarium }: TunLage): Pause
 function rittTat(ritt: NonNullable<MenschSicht['ritt']>, hier: TunLage): Tat {
   const stand = ritt.dauer > 0 ? 1 - ritt.rest / ritt.dauer : 1;
   if (ritt.lage === 'steigt') return tat('reiten', stand);
-  if (ritt.lage === 'stemmt') return tat('hinausreiten', stand);
+  if (ritt.lage === 'hinaus') return tat('hinausreiten');
   const w = wirkungVonTun(hier);
   if (w?.art === 'hinaus') return tat('hinausreiten');
   if (w?.art === 'absitzen') return tat('absitzen');

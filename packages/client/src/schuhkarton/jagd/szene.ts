@@ -22,6 +22,7 @@ import { BADTUER } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
 import { AUTOTOR, imHolpern, inPfuetze, vorSchranke } from '@brauweg/schuhkarton-kern/jagd/autostrecke';
 import { AUSSENWAND, drinnen, GARAGE, GARAGENTOR, GARTENTUEREN, imBad, inGarage } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { wellenankunft, wellenweite } from '@brauweg/schuhkarton-kern/jagd/horchen';
+import { rittausgangVon } from '@brauweg/schuhkarton-kern/jagd/ritt';
 import { imRohr } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import { imStadt, STADTEINGANG } from '@brauweg/schuhkarton-kern/jagd/stadt';
 import { stadtAus } from '@brauweg/schuhkarton-kern/jagd/stadtleben';
@@ -72,6 +73,7 @@ import { SCHILDER } from './modelle/schilder';
 import { nimmVorrat, type Jagdvorrat } from './modelle/vorrat';
 import { VORWELLEN, wellenstart } from './modelle/welle';
 import { FLUCHTEN, fluchtmarken, type Fluchtbild } from './modelle/flucht/ablauf';
+import { istMomoweg, momoweg } from './modelle/flucht/momo';
 import { GEISTERT } from './klang/zuordnung';
 import { Ringe } from './modelle/wirkung';
 import { FENSTERGLAS } from './modelle/zimmer';
@@ -177,6 +179,8 @@ const FILM_DUNKEL = 0.72;
 const VOR_FILMZIEL = 1.8;
 const HIMMEL = 1.6;
 const DECKE = new Color(FARBE.papier), LUFT = new Color('#c9e1e6');
+/** Der Abend im Film auf der Kreatur: Himmel, Licht von oben, Sonne. `hell`: so viel vom Licht am Tag bleibt. */
+const ABEND = { luft: new Color('#8a7fb8'), oben: new Color('#d9c8ff'), sonne: new Color('#ffb98a'), hell: 0.72 }, WEISS = new Color('#ffffff');
 const MITTE = { x: (INNEN.x0 + INNEN.x1) / 2, z: (INNEN.z0 + INNEN.z1) / 2 } as const;
 /** Und die vom Wildgarten: Dorthin rückt die Sonne mit ihren Schatten, wenn man hinschaut. */
 const WILDMITTE = { x: (WILDGARTEN.x0 + WILDGARTEN.x1) / 2, z: (WILDGARTEN.z0 + WILDGARTEN.z1) / 2 } as const;
@@ -259,11 +263,11 @@ export class Szene {
   private readonly flug: Anflug;
   private readonly film: Sabotagefilm;
   private readonly nahblick: Nahblick;
-  private readonly kurbelblick = new Kurbelblick(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
   private readonly renderer: WebGLRenderer;
   private readonly szene = new Scene();
   private readonly kamera = new PerspectiveCamera(50, 1, 0.12, 460);
   private readonly sonne = new DirectionalLight('#fff3da', 2);
+  private readonly sonnenfarbe = this.sonne.color.clone();
   private readonly vorrat: Jagdvorrat;
   private readonly figuren: Figuren;
   /** Je Alien eines, an der Stelle seiner Nummer. Das zweite steht auch dann bereit, wenn nur eines mitspielt: Es ist nur nicht zu sehen. */
@@ -308,6 +312,7 @@ export class Szene {
   private lage: Kameralage | null = null;
   /** Am Gerät ist weniger Bewegung eingestellt. */
   private readonly sanft = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+  private readonly kurbelblick = new Kurbelblick(this.sanft);
   private readonly wackeln = new Wackeln(this.sanft);
   /** Hakenkanone, Papierflugzeug und Fehlstart: was davon nicht am Haus hängt, und die Kamera dazu (flieger/). */
   private readonly luft: Fliegerszene;
@@ -551,7 +556,13 @@ export class Szene {
     if (e.art === 'befreit') this.befreit = e.mensch;
     if (e.art === 'eimerKippt') this.gekippt = e.mensch;
     if (e.art === 'krach') { this.vorrat.haus.krach(e.stelle, e); this.krachklang.krach(e.stelle, this.sanft); }
-    if (e.art === 'ausbruch' && this.selbst(e.mensch)) this.hinausDurch = e.durchgang;
+    if (e.art === 'ausbruch' && this.selbst(e.mensch)) this.hinausDurch = e.mitMomo ? momoweg(DURCHGAENGE[e.durchgang]?.art) : e.durchgang;
+    // Auf der Kreatur geht es ohne den Weg durch den Garten hinaus: Dann ist das hier die einzige Meldung.
+    if (e.art === 'entkommen' && this.selbst(e.mensch)) {
+      const ritt = rittausgangVon(e.tor);
+      if (ritt) this.hinausDurch = momoweg(ritt.art);
+      else if (e.mitMomo && !istMomoweg(this.hinausDurch)) this.hinausDurch = momoweg(DURCHGAENGE[this.hinausDurch ?? -1]?.art);
+    }
     // Wer über die Autostrecke flieht, sitzt auch im Film im Auto, egal, durch welchen Ausgang er vorher einmal hinauskam.
     if (e.art === 'entkommen' && e.tor === AUTOTOR.nr && this.selbst(e.mensch)) this.hinausDurch = HAUSTUERKLAPPE;
     if (e.art === 'ritt') this.vorrat.wirkung.staub(insBild(e), RITTSTAUB[e.was] ?? 0.1, 0.6);
@@ -949,7 +960,8 @@ export class Szene {
     this.stelleMenschen(b, zier);
     this.laub.bild(this.figuren.fuesse, zier);
     vorrat.haus.liane(this.figuren.fuesse);
-    vorrat.haus.wildfluchten(dammbild(b.neu, zeit), this.figuren.fuesse);
+    // Das Alien hört davon nichts: Wo gerade gekurbelt wird oder das Eichhörnchen schimpft, soll es selbst sehen.
+    for (const l of vorrat.haus.wildfluchten(dammbild(b.neu, zeit), this.figuren.fuesse)) if (this.v.rolle === 'mensch') this.klinge(l.name, l.ort, 1, l.hoehe);
     this.luft.stelle(b, zeit, zier);
     for (const a of vorrat.haus.betritt(this.figuren.fuesse)) this.krachklang.taste(a.stelle, a.taste);
     this.stelleKamera(b, dt);
@@ -968,6 +980,14 @@ export class Szene {
     vorrat.haus.aktualisieren(dt);
     // Drinnen ist über den Mauern Papier wie eine Zimmerdecke, draußen Himmel.
     this.hintergrund.lerpColors(DECKE, LUFT, vorrat.haus.himmel());
+    const abend = this.flucht?.abend ?? 0;
+    if (abend > 0 || this.warAbend) {
+      this.warAbend = abend > 0;
+      this.hintergrund.lerp(ABEND.luft, abend);
+      this.himmel.color.lerpColors(WEISS, ABEND.oben, abend);
+      this.sonne.color.lerpColors(this.sonnenfarbe, ABEND.sonne, abend);
+      for (const l of [this.himmel, this.sonne]) l.intensity *= mische(1, ABEND.hell, abend);
+    }
     // Enten hört nur, wer sie sieht oder daneben steht: Dem Alien verrieten sie sonst, dass dort jemand ist.
     const quakt = vorrat.haus.wildwelt.schnattert();
     if (quakt && this.v.rolle === 'mensch') this.klinge('ente_schnattert', quakt);
@@ -1131,6 +1151,8 @@ export class Szene {
 
   private staubfahne = 0;
   private flucht: Fluchtbild | null = null;
+  /** War im letzten Bild Abend? Dann muss das Licht noch einmal zurück. */
+  private warAbend = false;
   private faehrtDavon = false;
   private stelleFlitzer(b: Ablaufbild, dt: number): void {
     const f = (this.flucht = this.fluchtbild()), { flitzer, haus, requisiten } = this.vorrat;
@@ -1167,7 +1189,7 @@ export class Szene {
     // Um ihre Füße zieht das Wasser Ringe, und die Ameisen machen einen Bogen.
     this.biosphaerenklang.stelle(mische(b.von.zeit, b.bis.zeit, b.t), this.v.rolle === 'mensch' && !this.filmt ? b.eigen : null);
     const fuesse = b.bis.menschen.map((m) => (b.eigen && m.id === b.neu.ich.mensch ? b.eigen : m)).filter(hinterGlas).map((m) => ({ x: m.x, z: m.z, tempo: Math.min(1, m.tempo / MENSCH.tempo) }));
-    this.vorrat.terrarium.stelle(l, { zeit: mische(b.von.zeit, b.bis.zeit, b.t), kamera: this.kamera.position, fuesse }, dt, l.sofort);
+    this.vorrat.terrarium.stelle(this.flucht?.momo ? { ...l, kreatur: this.flucht.momo, blase: 0 } : l, { zeit: mische(b.von.zeit, b.bis.zeit, b.t), kamera: this.kamera.position, fuesse }, dt, l.sofort || this.flucht?.momo !== undefined);
   }
   private get autositz(): Autositz | null { const l = this.autolage; return l && l.fahrer !== null ? { mensch: l.fahrer, ort: this.vorrat.flitzer.sitz } : null; }
 

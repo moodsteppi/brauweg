@@ -19,8 +19,8 @@ import { kreis } from './formen';
  * Rückwärts hinab läuft sie mit negativem Tempo: Kopfüber hinge auch, wer auf ihr sitzt, und niemand sähe mehr, wo oben ist.
  */
 export interface Wandstand { nx: number; nz: number; kopf: number }
-/** `segelt`: mit weit aufgespannten Flügeln. `duckt`: ganz flach, jemand springt gleich auf. `stemmt`: Sie drückt mit dem Kopf gegen etwas. `liegt`: zusammengerollt, sie schläft. `haengt`: kopfüber an ihrem Ast. `fliegt`: mit den Flügeln. `zappelt`: in der Hand. */
-export type Haltung = 'steht' | 'segelt' | 'duckt' | 'stemmt' | 'liegt' | 'haengt' | 'fliegt' | 'zappelt' | 'schwebt';
+/** `segelt`: mit weit aufgespannten Flügeln. `duckt`: ganz flach, jemand springt gleich auf. `liegt`: zusammengerollt, sie schläft. `haengt`: kopfüber an ihrem Ast. `fliegt`: mit den Flügeln. `zappelt`: in der Hand. */
+export type Haltung = 'steht' | 'segelt' | 'duckt' | 'liegt' | 'haengt' | 'fliegt' | 'zappelt' | 'schwebt';
 export interface Pose extends Punkt3 {
   winkel: number;
   haltung: Haltung;
@@ -28,6 +28,7 @@ export interface Pose extends Punkt3 {
   tempo: number;
   /** Mit aufgerissenen Augen und angelegten Ohren. */
   schreck: boolean;
+  film?: Filmhaltung;
   /** Dorthin schaut sie; ohne Ziel sieht sie sich um. */
   schaut: Punkt3 | null;
   /** So hoch liegt, was unter ihr ist; `null`: kein Schatten. */
@@ -56,6 +57,17 @@ const SITZ = { y: 0.27, z: -0.45 } as const;
 const FELL = '#4b3760', FELL_HELL = '#6d548a', FELL_TIEF = '#35264a', HAUT = '#e59ab4', FLUG = '#8d5f9e', TUPFEN = TIERFARBE, IRIS = '#ffc93c';
 const fell = (farbe: string, linie = 1.6): Anstrich => ({ farbe, muster: 'flausch', linie });
 const R = Math.PI / 2;
+
+/** So führt sie der Film (flucht/momo.ts), Bild für Bild und ohne Nachschwingen, denn auf ihr sitzt jemand: Nase nach unten und zur Seite gekippt, beides um ihre Füße, dazu Flügel und Ohren. */
+export interface Filmhaltung {
+  neigt: number;
+  rollt: number;
+  /** Flügel: so weit aufgespannt (0 bis 1) und so weit gehoben (Bogenmaß). */
+  auf: number;
+  schlag: number;
+  /** So weit sind die Ohren nach hinten gezogen, 0 bis 1: Daran hält er sich fest. */
+  ohren: number;
+}
 
 const AUGE = { x: 0.185, y: 0.045, z: 0.265, r: 0.185 } as const;
 const OHR: readonly P2[] = [[-0.1, 0], [0.09, 0], [0.17, 0.17], [0.13, 0.36], [0.05, 0.52], [-0.07, 0.37], [-0.14, 0.19]];
@@ -136,6 +148,8 @@ const klemme = (w: number, g: number): number => Math.max(-g, Math.min(g, w));
 const kurz = (w: number): number => Math.atan2(Math.sin(w), Math.cos(w));
 /** Wie der Zufall, aber für dieselbe Zeit immer dasselbe. */
 const wuerfel = (n: number): number => { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };
+/** So viel länger werden die Flügel, wenn sie zu zweit durch den Film fliegt: Mit den kleinen glaubte es ihr niemand. */
+const SPANNWEITE = 1.9;
 const WEG = new Matrix4().makeScale(0, 0, 0);
 /** So weit greift ein Schritt aus (Meter), so weit schwingt ein Bein dabei, und so hoch hebt es ab (Bogenmaß). */
 const SCHRITT = { weit: 0.72, schwingt: 0.42, hebt: 0.5 } as const;
@@ -167,18 +181,18 @@ export function baueKreatur(k: Bastler): Kreaturteile {
       if (sofort) { winkel = p.winkel; plustert = p.traegt ? 1 : 0; spannt = 0; gekippt = false; hoehe = STAND; haengt = p.haltung === 'haengt' ? 1 : 0; }
       const { haltung, wand = null } = p, eilt = Math.abs(p.tempo), laeuft = haltung === 'steht' && eilt > 0.2, liegt = haltung === 'liegt', inDerLuft = haltung === 'segelt' || haltung === 'fliegt' || haltung === 'zappelt' || haltung === 'schwebt';
       winkel += kurz(p.winkel - winkel) * (1 - Math.exp(-11 * dt));
-      schritt = (schritt + (haltung === 'stemmt' ? 0 : (p.tempo * dt) / (SCHRITT.weit * (1 + plustert * 0.6))) + 1) % 1;
+      schritt = (schritt + (p.tempo * dt) / (SCHRITT.weit * (1 + plustert * 0.6)) + 1) % 1;
       plustert = nahe(plustert, p.traegt ? 1 : 0, 9, dt);
       spannt = nahe(spannt, haltung === 'segelt' ? 1 : 0, haltung === 'segelt' ? 13 : 9, dt);
       const leibmass = GROESSE * (1 + PLUSTERT * plustert);
       schwingt = nahe(schwingt, laeuft ? 1 : 0, 10, dt);
       haengt = nahe(haengt, haltung === 'haengt' ? 1 : 0, 7, dt);
-      const atmet = Math.sin(uhr * (liegt ? 1.7 : 2.6)), sitzt = haltung === 'steht' && !laeuft && !wand, druck = haltung === 'stemmt' ? Math.sin(uhr * 9) * 0.5 + 0.5 : 0;
+      const atmet = Math.sin(uhr * (liegt ? 1.7 : 2.6)), sitzt = haltung === 'steht' && !laeuft && !wand;
       hoehe = nahe(hoehe, haltung === 'duckt' ? 0.3 : liegt ? 0.33 : p.traegt ? 0.45 : sitzt ? 0.41 : p.schreck ? 0.43 : STAND, 9, dt);
       // Beim Laufen wippt sie, bei jedem Tritt einmal; auf der Flucht hoppelt sie fast.
       const wippt = schwingt * Math.abs(Math.sin(schritt * Math.PI * 2)) * (p.schreck ? 0.13 : 0.055), zittert = haltung === 'zappelt' ? 1 : 0;
-      kippt = nahe(kippt, haltung === 'stemmt' ? 0.3 : p.schreck && laeuft ? 0.16 : liegt ? 0.12 : 0, 8, dt);
-      const roll = schwingt * Math.sin(schritt * Math.PI * 2) * 0.05 + zittert * Math.sin(uhr * 19) * 0.3 + Math.PI * haengt, nick = kippt + zittert * Math.sin(uhr * 23.7) * 0.22 + (haltung === 'fliegt' ? -0.2 : 0) - druck * 0.14;
+      kippt = nahe(kippt, p.schreck && laeuft ? 0.16 : liegt ? 0.12 : 0, 8, dt);
+      const roll = schwingt * Math.sin(schritt * Math.PI * 2) * 0.05 + zittert * Math.sin(uhr * 19) * 0.3 + Math.PI * haengt, nick = kippt + zittert * Math.sin(uhr * 23.7) * 0.22 + (haltung === 'fliegt' ? -0.2 : 0);
       const zuck = haltung === 'schwebt' ? Math.sin(uhr * 2.3) * 0.12 : 0;
       if (wand) {
         const s = Math.sin(wand.kopf), c = Math.cos(wand.kopf);
@@ -197,6 +211,7 @@ export function baueKreatur(k: Bastler): Kreaturteile {
       const { y } = ort;
       rumpf.matrix.compose(ort, dreh, mass.set(1 + atmet * 0.008, 1 - atmet * 0.012, 1).multiplyScalar(leibmass));
       rumpf.matrixWorldNeedsUpdate = true;
+      if (p.film) rumpf.matrix.copy(lage(p.x, p.y, p.z, p.winkel, p.film.neigt, p.film.rollt)).multiply(lage(0, STAND * GROESSE, 0)).scale(mass.setScalar(GROESSE));
       leibOrt.copy(lage(0, 0.03 + (liegt ? -0.03 : 0) + schwingt * Math.sin(schritt * Math.PI * 2 + 1.2) * 0.025, -0.5, Math.sin(uhr * 1.9) * 0.04 + schwingt * Math.sin(schritt * Math.PI * 2) * 0.09, atmet * 0.03)).multiply(m.makeScale(1 + atmet * 0.02, 1 + atmet * 0.02, 1));
       setze(hinten, leibOrt);
       sitz.compose(ort.set(0, SITZ.y, SITZ.z).applyMatrix4(rumpf.matrix), dreh, eins);
@@ -217,7 +232,7 @@ export function baueKreatur(k: Bastler): Kreaturteile {
       const blinzelt = p.schreck || inDerLuft ? 0 : Math.max(zu(0), wuerfel(n + 0.3) > 0.6 ? zu(0.24) : 0);
       lider = nahe(lider, liegt ? 0 : 1, liegt ? 4 : 9, dt);
       const offen = Math.min(lider, 1 - blinzelt);
-      gross = nahe(gross, p.schreck || haltung === 'zappelt' ? 1.13 : haltung === 'stemmt' ? 0.92 : 1, 14, dt);
+      gross = nahe(gross, p.schreck || haltung === 'zappelt' ? 1.13 : 1, 14, dt);
       ohren = nahe(ohren, p.traegt ? 0.3 : p.schreck ? 1 : liegt ? 0.75 : laeuft ? 0.25 : 0, 9, dt);
       for (const { s, auge, iris: i, lid: l, ohr: o, fluegel: f } of seiten) {
         setze(auge, lage(s * AUGE.x, AUGE.y, AUGE.z, s * 0.16).multiply(m.makeScale(gross, gross, gross)));
@@ -231,6 +246,11 @@ export function baueKreatur(k: Bastler): Kreaturteile {
         // Zum Gleiten legt sie sie flach und groß neben sich; sonst stehen sie hinter ihr hoch.
         const auf = 1 + (SPANNT - 1) * spannt;
         setze(f, lage(s * (0.2 + 0.08 * spannt), 0.13 + 0.05 * spannt, -0.25, s * 0.45 * (1 - spannt), 0, s * (schlaegt + 0.12 * (1 - spannt))).multiply(lage(0, 0, 0, 0, -1.35 * spannt)).multiply(m.makeScale(auf, auf, 1)));
+      }
+      if (p.film) for (const { s, ohr: o, fluegel: f } of seiten) {
+        const { auf, schlag, ohren: zurueck } = p.film;
+        setze(o, lage(s * 0.215, 0.28, -0.02, s * (0.18 + zurueck * 0.35), -0.05 - zurueck * 0.75, -s * (0.33 + zurueck * 0.42)));
+        setze(f, lage(s * 0.2, 0.13, -0.25, s * 0.45, 0, s * (schlag + 0.12)).multiply(m.makeScale(1 + SPANNWEITE * auf, 1 + SPANNWEITE * 0.8 * auf, 1)));
       }
       for (const { s, w, i, bone } of beine) {
         // Je zwei gegenüberliegende Paare treten zugleich auf, wie bei jeder Spinne.

@@ -1,6 +1,6 @@
 /**
  * Woraus jeder Fluchtfilm gemacht ist: was in einem Bild steht, wie Einstellungen aneinandergereiht werden und wie die Kamera neben etwas herfährt. Nur Rechnen, ohne three.js.
- * Die Filme selbst stehen in ablauf.ts und, für die drei Wege aus dem Wildgarten, in wild.ts.
+ * Die Filme selbst stehen in ablauf.ts und, für die drei Wege aus dem Wildgarten, in wild.ts; der auf der Kreatur in momo.ts.
  */
 import type { Punkt, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 
@@ -8,15 +8,17 @@ import type { MenschZustandsname } from '../../../modelle/mensch';
 import { klemme, mische } from '../../../modelle/stil-haus';
 import type { Stelle, Stuetze } from '../../filmweg';
 import type { Klangname } from '../../klang/rezepte';
+import type { Pose } from '../kreatur';
+import { bodenhoehe } from '../umgebung';
 import type { Wildbild } from './wild';
 
 /** Was nur in den Filmen vorkommt. Von manchem gibt es mehrere. */
-export const MENGE = { samen: 6, huegel: 13, gans: 3, blase: 9, kueken: 3 } as const;
-export type Requisit = 'maus' | 'schirm' | 'pusteblume' | 'buegel' | 'leine' | 'deckel' | 'gully' | 'boot' | 'seife' | 'schwall' | 'schaufel' | 'laub' | 'gras' | 'flieger' | 'nest' | `gans${number}` | `samen${number}` | `huegel${number}` | `blase${number}` | `kueken${number}`;
+export const MENGE = { samen: 6, huegel: 13, gans: 3, blase: 9, kueken: 3, herz: 4 } as const;
+export type Requisit = 'maus' | 'schirm' | 'pusteblume' | 'buegel' | 'leine' | 'deckel' | 'gully' | 'boot' | 'seife' | 'schwall' | 'schaufel' | 'laub' | 'gras' | 'flieger' | 'nest' | 'mond' | `herz${number}` | `gans${number}` | `samen${number}` | `huegel${number}` | `blase${number}` | `kueken${number}`;
 export interface Teil extends Punkt3 { gier?: number; neigt?: number; rollt?: number; /** 1 = so groß wie gebaut. */ gross?: number; /** Nur längs z gestreckt. */ lang?: number }
 export interface Fluchtbild {
   /** Der Entkommene; `null`: gerade nicht zu sehen. `neigt` und `rollt` um die Hüfte. */
-  figur: (Punkt3 & { gier: number; neigt?: number; haltung: MenschZustandsname; tempo: number }) | null;
+  figur: (Punkt3 & { gier: number; neigt?: number; rollt?: number; haltung: MenschZustandsname; tempo: number }) | null;
   /** Das Spielzeugauto; dann sitzt er darin. */
   flitzer?: (Punkt3 & { winkel: number; tempo: number }) | undefined;
   /** Das Auto der Nachbarn; ohne das fährt es, wie es immer fährt. */
@@ -24,6 +26,10 @@ export interface Fluchtbild {
   teile: Partial<Record<Requisit, Teil>>;
   /** Die Kulisse der drei Fluchten aus dem Wildgarten (wild.ts). */
   wild?: Wildbild;
+  /** Die Kreatur, wenn sie mitspielt; ohne das ist sie dort, wo sie nach den Regeln ist. */
+  momo?: Pose | undefined;
+  /** 0 = Tag wie sonst, 1 = der Himmel und das Licht am Abend. */
+  abend?: number | undefined;
   /** Durch das hohe Gras läuft etwas: wo es jetzt ist und wo es eben war. Die Halme weichen aus und schwingen nach. */
   streift?: readonly Punkt[] | undefined;
 }
@@ -66,3 +72,5 @@ export function aufgesessen(auf: Teil, y: number, z: number): Punkt3 {
   const { gier = 0, neigt = 0, rollt = 0 } = auf, seit = -y * Math.sin(rollt), hoch = y * Math.cos(rollt) + HUEFTE, vor = hoch * Math.sin(neigt) - z * Math.cos(neigt);
   return { x: auf.x + Math.cos(gier) * seit + Math.sin(gier) * vor, y: auf.y + hoch * Math.cos(neigt) + z * Math.sin(neigt) - HUEFTE, z: auf.z - Math.sin(gier) * seit + Math.cos(gier) * vor };
 }
+/** Stellt es auf die Wiese: Hinten steigt sie an. */
+export const amBoden = (p: Punkt3): Punkt3 => ({ ...p, y: p.y + Math.max(0, bodenhoehe(p.x, p.z)) });

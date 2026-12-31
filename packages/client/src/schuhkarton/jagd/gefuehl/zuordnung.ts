@@ -43,7 +43,7 @@ const FALL = { ab: 1.2, voll: 3.5 } as const;
 const WUCHT = { sanft: 5, hart: 18 } as const;
 
 const RITT: Record<Extract<EreignisInhalt, { art: 'ritt' }>['was'], Antwort> = {
-  auf: g(2, fein(25, 0.4, 60), dumpf(45, 0.6, 40), fein(25, 0.5)), ab: g(1, fein(20, 0.4)), wirft: g(3, dumpf(110, 1, 40), fein(50, 0.6)), stemmt: g(2, dumpf(60, 0.55, 90), dumpf(60, 0.65, 90), dumpf(60, 0.75)),
+  auf: g(2, fein(25, 0.4, 60), dumpf(45, 0.6, 40), fein(25, 0.5)), ab: g(1, fein(20, 0.4)), wirft: g(3, dumpf(110, 1, 40), fein(50, 0.6)),
   springt: g(1, fein(20, 0.4)), wand: g(1, fein(14, 0.45, 25), fein(14, 0.45, 25), fein(14, 0.35)), kante: g(1, dumpf(25, 0.3)), segelt: g(2, dumpf(35, 0.45, 40), fein(30, 0.3)), landet: g(1, dumpf(35, 0.4)),
 };
 

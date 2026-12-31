@@ -1,4 +1,4 @@
-/** Wie schnell sich die Kamera mit Maus und Controller dreht, auf diesem Gerät gemerkt. Für den Finger gilt es nicht: Dort klebt das Bild am Daumen. */
+/** Wie schnell sich die Kamera dreht, mit Finger, Maus und Controller, auf diesem Gerät gemerkt. Bei der Vorgabe klebt das Bild am Daumen. */
 import { useSyncExternalStore } from 'react';
 
 const ABLAGE = 'schuhkarton-kameratempo';
@@ -22,7 +22,7 @@ export function setzeTempo(neu: number): void {
   try { localStorage.setItem(ABLAGE, String(stufe)); } catch { /* Dann gilt es bis zum Neuladen. */ }
   for (const h of hoerer) h();
 }
-/** Damit wird jede Drehung mit Maus oder Stick malgenommen; bei der Voreinstellung 1. */
+/** Damit wird jede Drehung mit Finger, Maus oder Stick malgenommen; bei der Voreinstellung 1. */
 export const tempoFaktor = (): number => 1.25 ** (holeTempo() - TEMPO.vorgabe);
 export const useTempo = (): number => useSyncExternalStore((h) => { hoerer.add(h); return () => { hoerer.delete(h); }; }, holeTempo, () => TEMPO.vorgabe);
 /** Nur für Tests. */

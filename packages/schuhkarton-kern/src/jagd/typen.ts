@@ -423,10 +423,10 @@ export interface Gang {
  */
 /**
  * Reitet auf der Kreatur (ritt.ts). `steigt`: springt gerade auf. `boden`: rennt oder steht. `springt`: über etwas hinweg. `wand`: klettert; `nx`, `nz` zeigen von der Wand weg (Länge 1). `kante`: hinauf auf einen
- * Schrank oder von oben an seine Wand. `segelt`: mit offenen Flügeln. `stemmt`: Sie drückt den Ausgang `ausgang` (RITTAUSGAENGE) auf. `rest` von `dauer` läuft bei `steigt`, `kante` und `stemmt`, `von` und
- * `nach` gelten bei den ersten beiden.
+ * Schrank oder von oben an seine Wand. `segelt`: mit offenen Flügeln. `hinaus`: Sie springt eben durch den Ausgang `ausgang` (RITTAUSGAENGE), im nächsten Takt sind sie draußen. `rest` von `dauer`, `von` und
+ * `nach` gelten bei `steigt` und `kante`.
  */
-export interface Ritt { lage: 'steigt' | 'boden' | 'springt' | 'wand' | 'kante' | 'segelt' | 'stemmt'; rest: number; dauer: number; nx: number; nz: number; tempo: number; ausgang: number | null; von: Punkt3 | null; nach: Punkt3 | null }
+export interface Ritt { lage: 'steigt' | 'boden' | 'springt' | 'wand' | 'kante' | 'segelt' | 'hinaus'; rest: number; dauer: number; nx: number; nz: number; tempo: number; ausgang: number | null; von: Punkt3 | null; nach: Punkt3 | null }
 
 /** Mit einem Satz über den Rand eines Verstecks (schluepfen.ts). `tempo`: So schnell kam sie an. */
 export interface Schlupf { ding: number; raus: boolean; von: Punkt; nach: Punkt; tempo: number; rest: number; dauer: number }
@@ -987,9 +987,9 @@ export type EreignisInhalt =
   /** Nur für das Alien und ohne Ort: Irgendwo ging am Schloss etwas schief. Ein guter Augenblick zum Horchen. */
   | { art: 'scheppern' }
   /** Jemand hat eben die Hauswand hinter sich gelassen. Das hört jeder, je Ausbruch einmal. */
-  | ({ art: 'ausbruch'; mensch: MenschId; durchgang: number } & Punkt3)
+  | ({ art: 'ausbruch'; mensch: MenschId; durchgang: number; mitMomo?: true } & Punkt3)
   /** Durch dieses Gartentor, und damit frei. -1 (DARUEBER): im Papierflugzeug über den Zaun oder auf einem der drei Wege aus dem Wildgarten; welcher es war, sagt der `ausbruch` davor. Kleiner: auf der Kreatur aus dieser Öffnung (rittausgangVon in ritt.ts). */
-  | { art: 'entkommen'; mensch: MenschId; tor: number }
+  | { art: 'entkommen'; mensch: MenschId; tor: number; /** Auf dem Rücken der Kreatur. */ mitMomo?: true }
   /** Die Hakenkanone hat geschossen; der Ort ist der Einschlag an der Decke. Trifft sie, hängt dort ab jetzt das Seil. `gummi`: am Rolltor, auf den Kaugummi. */
   | ({ art: 'haken'; mensch: MenschId; trifft: boolean; gummi?: true } & Punkt3)
   /** Der Haken hat den Kaugummi im Loch getroffen, und er platzt: Der Weg durch die Luft ist wieder frei. */
@@ -1036,8 +1036,8 @@ export type EreignisInhalt =
   /** Ein Geräusch an ihrer Stelle, solange sie frei ist, immer wieder. `flitzt`: Sie erschrickt und rennt. */
   | ({ art: 'kreaturLaut'; flitzt: boolean } & Punkt3)
   | ({ art: 'kreaturGefangen' } & Punkt3)
-  /** Jemand reitet auf ihr. `auf`: springt auf, `ab`: steigt ab, `wirft`: Hand oder Faust haben ihn heruntergeholt, `stemmt`: Sie drückt einen Ausgang auf. Der Rest kommt von ihrem Weg (Rittwas in ritt.ts). */
-  | ({ art: 'ritt'; was: 'auf' | 'ab' | 'wirft' | 'stemmt' | Rittwas; mensch: MenschId; wucht: number } & Punkt3)
+  /** Jemand reitet auf ihr. `auf`: springt auf, `ab`: steigt ab, `wirft`: Hand oder Faust haben ihn heruntergeholt. Der Rest kommt von ihrem Weg (Rittwas in ritt.ts). */
+  | ({ art: 'ritt'; was: 'auf' | 'ab' | 'wirft' | Rittwas; mensch: MenschId; wucht: number } & Punkt3)
   /** Zurück im Terrarium, der Deckel ist zu. */
   | { art: 'kreaturDaheim' }
   /** Ein Mensch macht sich an einer Sabotage zu schaffen; die `panne` dazu kommt erst mit dem Einschlag (STREICH.ablauf). `stelle`: ihre Nummer in STREICHE. */
