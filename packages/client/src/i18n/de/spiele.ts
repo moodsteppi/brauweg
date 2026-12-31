@@ -76,7 +76,7 @@ export default {
   // spielbar und mit Robins Namen (Kennung bleibt `mehrkampf`, src/bock/).
   // HIER steht der Name des Umschreib-Spiels — die einzige Stelle in dieser Sprache. Zum Release wird daraus
   // „Bro umschreibt“ (Tom, 27.12.2026); die Push-Texte des Servers hält ein Test dagegen (docs/TABRO.md).
-  'game.tabro': 'Tabro',
+  'game.tabro': 'Bro umschreibt',
   'modus.mehrkampf': 'BroweG-Bock',
   'modus.prosubway': 'Pro-Subway',
   'modus.prosubway.hint': 'Alleine · Münzen fürs Hub',

@@ -2215,6 +2215,10 @@
 }
 .sg .sg-modi { grid-template-columns: repeat(auto-fit,minmax(min(9rem,45%),1fr)); }
 .sg .sg-modus-zelle[data-an] { grid-column: auto; }
+/* „Neu“ über der Liste: `auto-fill`, damit eine einzelne Kachel so gross bleibt wie die darunter. */
+.sg .sg-neu { flex: none; }
+.sg .sg-listen-titel { flex: none; margin: 0; font: 400 20px var(--sg-anz); color: #ffe27a; }
+.sg .sg-neu .sg-modi { grid-template-columns: repeat(auto-fill,minmax(min(9rem,45%),1fr)); }
 .sg .sg-spielsuche {
   flex: none; padding: .65rem .85rem; border: 1px solid #a87d45; border-radius: .55rem;
   background: #261e16; color: #fff3d4; font: inherit;
@@ -2271,7 +2275,8 @@
 .sg[data-startseite] .sg-spielen-text {
   width: 100%;
 }
-.sg[data-startseite] .sg-spielen .sg-spielen-text :is(strong, em) {
+/* `small` mit: „Geschätzt ~30 s · Bro umschreibt“ endete bei 375 px sonst in Auslassungspunkten. */
+.sg[data-startseite] .sg-spielen .sg-spielen-text :is(strong, em, small) {
   max-width: 100%;
   white-space: normal;
   overflow-wrap: anywhere;

@@ -49,6 +49,7 @@ export default {
   'spielwahl.speichert': 'Saving…',
   'spielwahl.dafuer': 'Vote',
   'spielwahl.bald': 'Soon',
+  'spielwahl.neu': 'New',
   'spielwahl.weitere': 'More',
   'spielwahl.allein': 'Solo',
   'spielwahl.modi': 'Modes',
