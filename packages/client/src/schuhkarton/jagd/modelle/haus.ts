@@ -295,7 +295,6 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
       schranke.aktualisieren(dt);
       wild.aktualisieren(dt);
       wildgarten.damm(wild.stroemt);
-      wildgarten.schneise(wild.gebrannt);
       if (umgebung.aktualisieren(dt, tief)) sortiereWelt();
       wildgarten.aktualisieren(dt, tief);
       if (gehoben === 0 && tief !== ziel) { tief = klemme(tief + (Math.sign(ziel - tief) * dt) / SENKZEIT); stelleWaende(); }
