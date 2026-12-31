@@ -1,5 +1,5 @@
 /**
- * Die neun Werkzeuge, mit denen ein Ausgang aufgeht. Jedes ist flach gebaut, etwa 1,3 m lang und nur an seinem Umriss zu erkennen: So
+ * Die zwölf Werkzeuge, mit denen ein Ausgang aufgeht. Jedes ist flach gebaut, etwa 1,3 m lang und nur an seinem Umriss zu erkennen: So
  * liest man es auf dem Boden, auf der Tafel am Ausgang und von oben gleich gut.
  *
  * Was herumliegt, dreht sich schräg über einem Ring in der Farbe seines Ausgangs (`dinge.ts` zeichnet es mit); wo es liegt, sagt die Sicht.
@@ -8,8 +8,9 @@ import type { WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { amBoden, FARBE, lage, type Anstrich, type Bastler, type P2 } from '../../modelle/stil-haus';
 import { kreis } from './formen';
+import { kurbelflach, nussform, zellenform } from './wildgarten/werkzeuge';
 
-export const WERKZEUGE: readonly WerkzeugArt[] = ['schraubenzieher', 'brechstange', 'bolzenschneider', 'saege', 'spitzhacke', 'greifhaken', 'poempel', 'schaufel', 'klobuerste'];
+export const WERKZEUGE: readonly WerkzeugArt[] = ['schraubenzieher', 'brechstange', 'bolzenschneider', 'saege', 'spitzhacke', 'greifhaken', 'poempel', 'schaufel', 'klobuerste', 'nuss', 'laserzelle', 'kurbel'];
 
 const stahl: Anstrich = { farbe: '#b9c6ca', muster: 'stift', linie: 1.3 }, holz: Anstrich = { farbe: '#d9a86c', muster: 'dielen', linie: 1.3 }, rot: Anstrich = { farbe: FARBE.terrakotta, muster: 'stift', linie: 1.3 }, blau: Anstrich = { farbe: '#3f7f9c', muster: 'stift', linie: 1.3 };
 const scheibe = (k: Bastler, um: readonly P2[], dick: number, a: Anstrich, loecher: readonly (readonly P2[])[] = []): void => k.bei(lage(0, 0, -dick / 2), () => k.platte(um, dick, a, a, a, loecher));
@@ -65,6 +66,7 @@ const FORM: Record<WerkzeugArt, (k: Bastler) => void> = {
     scheibe(k, Array.from({ length: 26 }, (_, i): P2 => { const w = (i / 26) * 2 * Math.PI, r = i % 2 ? 0.34 : 0.25; return [0.44 + Math.cos(w) * r * 1.05, Math.sin(w) * r]; }), 0.3, borste);
     scheibe(k, kreis(0.13, 9).map(([x, y]): P2 => [x + 0.44, y]), 0.34, stiel);
   },
+  nuss: nussform, laserzelle: zellenform, kurbel: kurbelflach,
 };
 export const werkzeugform = (k: Bastler, art: WerkzeugArt): void => FORM[art](k);
 

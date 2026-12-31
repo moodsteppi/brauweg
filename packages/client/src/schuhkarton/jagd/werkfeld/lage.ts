@@ -7,11 +7,13 @@
  * und lässt sich für jedes Bildmaß hin und zurück prüfen.
  */
 import type { Punkt3, SpielArt, TerrariumArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { DAMM, SCHNEISE, WILDGARTEN } from '@brauweg/schuhkarton-kern/jagd/wildgarten';
 import { TERRARIUMFELD } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { insBild } from '../ebene';
 import { richtungAus, type Kameralage } from '../kamera';
 import { DECKEL_Y, LOCH, SCHALE, SCHEIBE_Z } from '../modelle/terrariummass';
+import { KOBELTOR } from '../modelle/wildgarten/kobelmass';
 
 /** Eine Stelle auf dem Feld, nach rechts und nach UNTEN gezählt. */
 export interface Ort { x: number; y: number }
@@ -90,7 +92,7 @@ const STATION: Readonly<Record<Werkart, Station>> = {
   // Über dem linken Ende der Badewanne, wo der Hahn sitzt, von vorn gesehen. Auch sie schaut nach Norden hinaus und muss sich drehen, solange sie noch hoch ist.
   wanne: { quer: p(10.6, 6.75, 60.1, 0.0084), hoch: p(10.6, 7.45, 60.1, 0.0077), gier: SUED, neigung: 0.1, platz: 7.4, bogen: { hin: 4.92, heran: 0.96, dreht: 1.54, spaet: 0.92, steil: 1.53, buckel: 1.04 } },
 
-  // Die zehn Ausgänge, wenn das Alien sie wieder zumacht. Die Teile stehen genau davor und sind so groß, dass man darauf zielen kann.
+  // Die Ausgänge, wenn das Alien sie wieder zumacht. Die Teile stehen genau davor und sind so groß, dass man darauf zielen kann.
   magnet: { quer: p(50, 1.9, 0.62, 0.0088), hoch: p(50, 2.5, 0.62, 0.0076), gier: NORD, neigung: 0.12, platz: 8, sicht: SCHUSSFELD },
   frost: { quer: p(67.0, 7.2, 26, 0.0086), hoch: p(67.0, 7.85, 26, 0.0076), gier: OST, neigung: 0.1, platz: 8, sicht: SCHUSSFELD },
   // Die Luke liegt gleich hinter der Mauer zum Wohnzimmer: Sie bleibt länger oben, sonst flöge sie hindurch.
@@ -108,6 +110,10 @@ const STATION: Readonly<Record<Werkart, Station>> = {
   harpune: { quer: p(27.6, 3.44, 60.93, 0.0086), hoch: p(27.6, 3.44, 60.26, 0.0078), gier: SUED, neigung: 1.12, kipp: LIEGT, platz: 8, sicht: SCHUSSFELD, bogen: { hin: 4.37, heran: 1.65, dreht: 1 } },
   // Hoch oben vor dem Loch im Rolltor. Dazwischen steht dieselbe Außenwand wie vor dem Motor.
   kaugummi: { quer: p(63.2, 8.2, 51.2, 0.0086), hoch: p(63.2, 8.7, 51.2, 0.0076), gier: OST, neigung: 0.06, platz: 8, sicht: SCHUSSFELD },
+  // Im Wildgarten: vor dem Törchen vom Kobel, vor der Schneise und vor dem Damm, auf der Seite, auf der das Wasser steht.
+  harz: { quer: p(KOBELTOR.x, KOBELTOR.y + 0.35, KOBELTOR.z, 0.0084), hoch: p(KOBELTOR.x, KOBELTOR.y + 0.85, KOBELTOR.z, 0.0076), gier: KOBELTOR.gier, neigung: 0.05, platz: 8, sicht: SCHUSSFELD },
+  dornen: { quer: p(SCHNEISE.x, 1.75, WILDGARTEN.z1 - 0.3, 0.0092), hoch: p(SCHNEISE.x, 2.3, WILDGARTEN.z1 - 0.3, 0.0084), gier: SUED, neigung: 0.1, platz: 7.4, sicht: SCHUSSFELD },
+  biber: { quer: p(DAMM.x, 1.9, DAMM.z - 1.1, 0.0092), hoch: p(DAMM.x, 2.5, DAMM.z - 1.1, 0.0084), gier: SUED, neigung: 0.14, platz: 8, sicht: SCHUSSFELD },
 };
 
 /** Das Feld einer Station, wie es für dieses Bildmaß in der Welt liegt. */

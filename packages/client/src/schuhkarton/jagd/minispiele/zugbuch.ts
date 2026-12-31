@@ -45,6 +45,9 @@ export function fortschritt(a: SpielSicht): { stand: number; anzahl: number } {
     case 'pfropfen': return { stand: a.drin, anzahl: SPIEL.pfropfen.anzahl };
     case 'schwerkraft': return { stand: a.weg.filter(Boolean).length, anzahl: a.weg.length };
     case 'harpune': return { stand: a.fest, anzahl: a.stellen.length };
+    case 'harz': return { stand: a.zu.filter(Boolean).length, anzahl: a.zu.length };
+    case 'dornen': return { stand: a.dran.filter(Boolean).length, anzahl: a.dran.length };
+    case 'biber': return { stand: a.drin, anzahl: SPIEL.biber.lagen.length };
     case 'kaugummi': return { stand: a.voll.filter(Boolean).length, anzahl: a.voll.length };
   }
 }

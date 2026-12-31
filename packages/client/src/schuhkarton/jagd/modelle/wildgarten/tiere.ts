@@ -43,7 +43,7 @@ export function baueEnte(k: Bastler, neu: (name: string) => Bone, nr: number, no
   // Die Note auf einer Tafel mit Stiel.
   k.an(g.schild, () => {
     k.schlauch([[0, -0.5, 0], [0, 0.5, 0]], 0.04, 6, { farbe: '#d9a86c', muster: 'dielen', linie: 1.1 });
-    k.bei(lage(0, 0.86, 0.02), () => { k.platte(kasten(0.92, 0.76), 0.06, papp('#fffdf4', 1.7), papp('#e8dcc0', 1.2), papp('#e8dcc0', 1)); ziffern(k, note, 0.46, FARBE.tinte, 0.012); });
+    k.bei(lage(0, 0.86, 0.02), () => { k.platte(kasten(0.92, 0.76), 0.06, papp('#fffdf4', 1.7), papp('#e8dcc0', 1.2), papp('#e8dcc0', 1)); ziffern(k, note, 0.56, FARBE.tinte, 0.012); });
   });
   return g;
 }
@@ -53,7 +53,7 @@ const STRICHE: Readonly<Record<string, readonly (readonly P2[])[]>> = {
 };
 /** Handgemalte Ziffern, mittig um den Ursprung der Zeichenebene, `h` hoch. */
 export function ziffern(k: Bastler, text: string, h: number, farbe: string, z = 0.01): void {
-  [...text].forEach((c, i) => { const x = (i - (text.length - 1) / 2) * h * 0.74; for (const zug of STRICHE[c] ?? []) k.zug(zug.map(([a, b]): P2 => [x + a * h, (b - 0.47) * h]), farbe, 7, z); });
+  [...text].forEach((c, i) => { const x = (i - (text.length - 1) / 2) * h * 0.74; for (const zug of STRICHE[c] ?? []) k.zug(zug.map(([a, b]): P2 => [x + a * h, (b - 0.47) * h]), farbe, 3.4, z); });
 }
 const LEER = new Matrix4().makeScale(0, 0, 0);
 /** `paddelt` 0 bis 1: So eilig hat sie es; `schild` 0 bis 1: So hoch hält sie es; `schnattert`: Der Schnabel geht. */

@@ -33,7 +33,7 @@ export function haselnuss(k: Bastler, r: number, n = 9): void {
   k.linie([-r * 0.3, r * 0.5, r * 0.74], [-r * 0.42, -r * 0.02, r * 0.94], 1.6, '#e3b27a');
 }
 
-function baueKopf(k: Bastler, n: number): void {
+export function baueKopf(k: Bastler, n: number): void {
   k.bei(lage(0, 0.2, 0.2), () => {
     k.kugel(0.39, n + 3, fell(), 0.36);
     // Backen wie zwei Tennisbälle, darunter das helle Kinn.

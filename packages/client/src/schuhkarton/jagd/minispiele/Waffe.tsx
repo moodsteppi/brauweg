@@ -1,6 +1,6 @@
 /**
- * Das Zumachen mit den zehn Waffen: Man richtet sie auf den Ausgang und schießt. Die Bedienung ist bei allen dieselbe, damit niemand zehnmal neu lernt: Das Fadenkreuz folgt
- * dem Finger, der Maus oder dem Stick, und Loslassen (A, Leertaste) schießt. Ein Strahl brennt, solange man hält, die Schwerkraftkanone hält so lange fest, und die Kaugummikanone bläst so lange auf.
+ * Das Zumachen mit den dreizehn Waffen: Man richtet sie auf den Ausgang und schießt. Die Bedienung ist bei allen dieselbe, damit niemand dreizehnmal neu lernt: Das Fadenkreuz folgt
+ * dem Finger, der Maus oder dem Stick, und Loslassen (A, Leertaste) schießt. Ein Strahl brennt, solange man hält, die Schwerkraftkanone hält so lange fest, der Dornenwerfer zieht so lange seine Ranke, und die Kaugummikanone bläst so lange auf.
  * Was am Ausgang steht und was dabei geschieht, sagt der `Waffenbau` der jeweiligen Waffe (werkfeld/waffen/).
  */
 import { useRef, type ReactNode } from 'react';
@@ -108,9 +108,9 @@ export function Waffe({ gesperrt, fertig, hoch, vormachen, stand, ziehe, schau }
     </Buehne>
   );
 }
-const hatGriff = (a: Waffenaufgabe | undefined): boolean => (a?.art === 'schwerkraft' && a.haelt !== null) || (a?.art === 'kaugummi' && a.seit !== null);
+const hatGriff = (a: Waffenaufgabe | undefined): boolean => ((a?.art === 'schwerkraft' || a?.art === 'dornen') && a.haelt !== null) || (a?.art === 'kaugummi' && a.seit !== null);
 /** Träfe ein Schuss jetzt? Gefragt wird die Regel selbst, an einer Abschrift. */
 function trifftJetzt(a: Waffenaufgabe, z: SpielZug, zeit: number): boolean {
   const urteil = spielZug(structuredClone(a), z, zeit);
-  return urteil === 'gut' || (urteil === 'weiter' && a.art === 'schwerkraft' && a.haelt === null);
+  return urteil === 'gut' || (urteil === 'weiter' && (a.art === 'schwerkraft' || a.art === 'dornen') && a.haelt === null);
 }

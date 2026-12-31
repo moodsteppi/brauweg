@@ -8,9 +8,9 @@ import { kasten, kreis } from '../formen';
 type P3 = [number, number, number];
 const R = Math.PI / 2, RUND = Math.PI * 2, papp = (farbe: string, linie = 1.3): Anstrich => ({ farbe, muster: 'stift', linie });
 /** Hier sitzt man: so hoch und so weit hinter der Mitte. */
-export const BOOTSITZ = { y: 0.2, z: 0.62 } as const;
-/** So hoch und so weit vorn steht der Mast, und so groß ist die Marke daran. */
-const MAST = { z: 0.5, hoch: 2.5 } as const, MARKE = { b: 1.36, h: 1.5 } as const;
+export const BOOTSITZ = { y: 0.2, z: -0.3 } as const;
+/** Hier hinten steht der Mast, damit man von vorn sieht, wer davor sitzt, und so groß ist die Marke daran. */
+const MAST = { z: -0.58, hoch: 2.5 } as const, MARKE = { b: 1.36, h: 1.5 } as const;
 
 /** Der gezähnte Rand einer Briefmarke. */
 function markenrand(b: number, h: number, je: number): P2[] {
@@ -56,7 +56,7 @@ export function bauePapierboot(k: Bastler, fein: boolean): void {
   k.bei(lage(0, 1.5, MAST.z + 0.05, 0, -0.06, 0.05), () => marke(k));
   k.bei(lage(0, MAST.hoch - 0.08, MAST.z, -R - 0.3), () => { const f: P2[] = [[0.02, -0.1], [0.5, 0], [0.02, 0.1]]; k.blatt(f, { farbe: '#3f9aa3', muster: 'stoff', linie: 1.2 }); k.blatt(f, { farbe: '#3f9aa3', linie: 0 }, [], -0.01, true); });
   // Zwei Streichhölzer liegen quer über dem Rand.
-  for (const s of [-1, 1]) k.bei(lage(s * 0.62, 0.62, -0.36, s * 0.5, 0, s * -0.42), () => { k.bei(lage(s * 0.42, 0, 0), () => k.quader(1.3, 0.07, 0.07, { farbe: '#ecd6a4', muster: 'dielen', linie: 1.1 })); k.bei(lage(s * 1.08, 0.035, 0), () => k.kugel(0.085, 7, papp('#c8313c', 1.1), 0.075)); });
+  for (const s of [-1, 1]) k.bei(lage(s * 0.62, 0.62, 0.5, s * -0.5, 0, s * -0.42), () => { k.bei(lage(s * 0.42, 0, 0), () => k.quader(1.3, 0.07, 0.07, { farbe: '#ecd6a4', muster: 'dielen', linie: 1.1 })); k.bei(lage(s * 1.08, 0.035, 0), () => k.kugel(0.085, 7, papp('#c8313c', 1.1), 0.075)); });
   k.bei(amBoden(0, 0.02, 0), () => k.fleck(FLECK.rund, 1.05, 1.9, '#2f6f86', 0.42, 0.4));
 }
 /** Was es vor sich herschiebt; dreht und wendet sich mit ihm, wird aber nur gezeichnet, wenn es fährt. */
