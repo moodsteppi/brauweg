@@ -652,7 +652,8 @@ export interface GameModule<TParty, TAction, TView, TConfig> {
   /**
    * Steht der Platz dieses Sitzes schon fest, obwohl die Partie noch laeuft?
    *
-   * Fuer Spiele, in denen man ausscheidet (Tafelrunde, Schwimmen, Bro Bluff).
+   * Fuer Spiele, in denen man ausscheidet (Tafelrunde, Schwimmen, Bro Bluff)
+   * oder vor den anderen fertig ist (DreckBro).
    * Wer danach einen Tisch gegen Bots verlaesst, gibt nichts mehr auf: Die
    * Plattform laesst die Bots zu Ende spielen und bucht das Ergebnis, statt
    * die Partie wegzuwerfen. Fehlt die Methode, bleibt jedes Verlassen einer
