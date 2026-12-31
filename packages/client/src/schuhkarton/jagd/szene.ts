@@ -22,6 +22,7 @@ import { BADTUER } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
 import { AUSSENWAND, drinnen, GARAGE, GARAGENTOR, GARTENTUEREN, imBad, inGarage } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { wellenankunft, wellenweite } from '@brauweg/schuhkarton-kern/jagd/horchen';
 import { imRohr } from '@brauweg/schuhkarton-kern/jagd/rohre';
+import { RITTAUSGAENGE, rittausgangVon } from '@brauweg/schuhkarton-kern/jagd/ritt';
 import { imStadt, STADTEINGANG } from '@brauweg/schuhkarton-kern/jagd/stadt';
 import { stadtAus } from '@brauweg/schuhkarton-kern/jagd/stadtleben';
 import { tunnelBei, untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
@@ -65,7 +66,8 @@ import type { Besucher } from './modelle/stadt';
 import { SCHILDER } from './modelle/schilder';
 import { nimmVorrat, type Jagdvorrat } from './modelle/vorrat';
 import { VORWELLEN, wellenstart } from './modelle/welle';
-import { FLUCHTEN, fluchtmarken, type Fluchtbild } from './modelle/flucht/ablauf';
+import { fluchtmarken, type Fluchtbild } from './modelle/flucht/ablauf';
+import { ALLE_FLUCHTEN, RITTFLUCHT } from './modelle/flucht/rittfilm';
 import { GEISTERT } from './klang/zuordnung';
 import { Ringe } from './modelle/wirkung';
 import { FENSTERGLAS } from './modelle/zimmer';
@@ -158,12 +160,16 @@ const DURCHSICHT = 0.65;
 const LIEGT = 0.35, VOR_DER_WAND = 1.2;
 /** So nah (m) an der Tür des Alien geht sie vor einem Reiter auf. */
 const REITERTUER = 4.5;
+/** So oft (s) drückt sie beim Aufstemmen: genauso schnell wippt sie dabei (kreatur.ts). */
+const STEMMTAKT = 0.698;
 /** So viel dunkler wird es im Film, wenn das Aufziehauto den Lichtschalter trifft. */
 const FILM_DUNKEL = 0.72;
 /** So weit (m) vor dem, was der Film zeigt, endet der freie Blick. */
 const VOR_FILMZIEL = 1.8;
 const HIMMEL = 1.6;
 const DECKE = new Color(FARBE.papier), LUFT = new Color('#c9e1e6');
+/** Der Abend in den Filmen derer, die auf der Kreatur davonfliegen. */
+const TAGLICHT = new Color('#fff3da'), ABENDLICHT = new Color('#ffab6b'), WEISS = new Color('#ffffff'), ABENDROT = new Color('#ffc9b0'), ABENDHIMMEL = new Color('#f7a98c');
 const MITTE = { x: (INNEN.x0 + INNEN.x1) / 2, z: (INNEN.z0 + INNEN.z1) / 2 } as const;
 /** So oft fragt das Aufwärmen höchstens nach, ob die Programme übersetzt sind; danach zeichnet es trotzdem. */
 const GEDULD = 200;
@@ -526,6 +532,15 @@ export class Szene {
     if (e.art === 'befreit') this.befreit = e.mensch;
     if (e.art === 'krach') { this.vorrat.haus.krach(e.stelle, e); this.krachklang.krach(e.stelle, this.sanft); }
     if (e.art === 'ausbruch' && this.selbst(e.mensch)) this.hinausDurch = e.durchgang;
+    // Auf der Kreatur geht es ohne den Weg durch den Garten hinaus, und die Öffnung bekommt etwas ab.
+    const ritt = e.art === 'entkommen' ? rittausgangVon(e.tor) : null;
+    if (e.art === 'entkommen' && ritt) {
+      if (this.selbst(e.mensch)) this.hinausDurch = RITTFLUCHT + ritt.nr;
+      if (ritt.durchgang !== null && ritt.art !== 'torloch') this.vorrat.haus.durch(ritt.durchgang);
+      this.vorrat.wirkung.staub(insBild(ritt.ort), 0.8);
+      this.klappere(ritt.ort, KLIRRT.panne);
+    }
+    if (e.art === 'ritt') this.beimReiten(e);
     if (e.art === 'durchgang') {
       this.vorrat.haus.durch(e.durchgang);
       // An einem bloßen Loch hängt nichts, was schwingen könnte.
@@ -539,6 +554,25 @@ export class Szene {
     // Eine Waffe erscheint oder wird abgelegt, und ein Ausgang schlägt wieder zu.
     if (e.art === 'waffeDa' || e.art === 'waffeHin') this.vorrat.wirkung.staub(insBild(e), 0.35);
     if (e.art === 'ausgangZu') { this.vorrat.wirkung.staub(insBild(e), 1); this.klappere(e, KLIRRT.panne); }
+  }
+
+  /** Wo sie sich abstößt, aufkommt oder jemanden verliert, staubt es ein wenig. */
+  private beimReiten(e: Extract<EreignisSicht, { art: 'ritt' }>): void {
+    const staub = { auf: 0.25, ab: 0, wirft: 0.6, stemmt: 0.35, springt: 0.12, wand: 0.18, kante: 0, segelt: 0.2, landet: e.wucht > 4 ? 0.35 : 0.2 }[e.was];
+    if (staub > 0) this.vorrat.wirkung.staub(insBild(e), staub, 0.6);
+    if (e.was === 'stemmt') this.klappere(e, KLIRRT.ding);
+  }
+  /** Solange sie stemmt, rüttelt es an der Öffnung, im Takt, in dem sie drückt. */
+  private ruettelt = 0;
+  private stemme(b: Ablaufbild, dt: number): void {
+    const r = this.kreatur.reiter, a = r?.ritt.lage === 'stemmt' && r.ritt.ausgang !== null ? RITTAUSGAENGE[r.ritt.ausgang]! : null;
+    if (!a) { this.ruettelt = 0; return; }
+    if ((this.ruettelt += dt) < STEMMTAKT) return;
+    this.ruettelt -= STEMMTAKT;
+    this.vorrat.wirkung.staub(insBild(a.ort), 0.3, 0.7);
+    this.klappere(a.ort, KLIRRT.ding, 0.6);
+    this.klinge('dielen', a.ort, 0.7, 1.15);
+    if (!this.sanft && r!.mensch === b.neu.ich.mensch) this.wackeln.stoss(0.12);
   }
 
   /** Ein guter Schwung wirft ein paar Tropfen und Fetzen vom Blatt, je mehr Treffer hintereinander, desto mehr. Klatscht es, raschelt nur das Laub. */
@@ -674,7 +708,7 @@ export class Szene {
     const vorher = this.fluchtzeit;
     this.fluchtzeit = !frei || this.hinausDurch === null ? null : vorher === null ? 0 : vorher + dt;
     if (this.fluchtzeit === null || !this.film.soll({ nr: FLUCHTFILM + this.hinausDurch!, t: this.fluchtzeit })) return;
-    for (const m of fluchtmarken(this.hinausDurch!, vorher ?? -1e-6, this.fluchtzeit)) {
+    for (const m of fluchtmarken(this.hinausDurch!, vorher ?? -1e-6, this.fluchtzeit, ALLE_FLUCHTEN)) {
       if (m.klang) this.klinge(m.klang, m.ort, m.staerke, m.hoehe);
       if (m.staub) this.vorrat.wirkung.staub(m.ort, m.staub);
       if (m.teile) this.vorrat.wirkung.spritzt(m.ort, m.teile);
@@ -684,7 +718,7 @@ export class Szene {
   /** Was der Film der Flucht in diesem Bild zeigt; `null`: Es läuft keiner. */
   private fluchtbild(): Fluchtbild | null {
     const t = this.fluchtzeit, weg = this.hinausDurch;
-    return t !== null && weg !== null && this.film.soll({ nr: FLUCHTFILM + weg, t }) ? FLUCHTEN[weg]!.bild(t) : null;
+    return t !== null && weg !== null && this.film.soll({ nr: FLUCHTFILM + weg, t }) ? ALLE_FLUCHTEN[weg]!.bild(t) : null;
   }
   /** Springt die Kamera im nächsten Bild? */
   private springt(b: Ablaufbild): boolean {
@@ -925,9 +959,12 @@ export class Szene {
     const film = this.film.an ? this.filmauftrag(b) : null, hell = (1 - UNTEN_DUNKEL * this.unten) * (1 - FILM_DUNKEL * (film?.nr === AUTO ? lichtAus(film.t) : 0)) * (1 + (vorrat.stadt.helligkeit() - 1) * (b.eigen ? this.kameraMensch.stadtnaehe : 0));
     this.himmel.intensity = HIMMEL * hell + BLITZ.hell * this.blitz;
     this.sonne.intensity = 2 * hell;
+    const abend = this.flucht?.abend ?? 0;
+    this.sonne.color.lerpColors(TAGLICHT, ABENDLICHT, abend);
+    this.himmel.color.lerpColors(WEISS, ABENDROT, abend * 0.8);
     vorrat.haus.aktualisieren(dt);
     // Drinnen ist über den Mauern Papier wie eine Zimmerdecke, draußen Himmel.
-    this.hintergrund.lerpColors(DECKE, LUFT, vorrat.haus.himmel());
+    this.hintergrund.lerpColors(DECKE, LUFT, vorrat.haus.himmel()).lerp(ABENDHIMMEL, abend);
     this.krachklang.aktualisieren(dt);
     vorrat.dinge.aktualisieren(dt);
     vorrat.waffen.aktualisieren(dt);
@@ -1084,12 +1121,18 @@ export class Szene {
     this.staubfahne = 0;
     this.vorrat.wirkung.fahne({ x: l.x - Math.sin(l.winkel) * 0.6, y: l.y + 0.05, z: l.z - Math.cos(l.winkel) * 0.6 }, 0);
   }
+  private warTier: Punkt3 | null = null;
   private stelleTerrarium(b: Ablaufbild, dt: number): void {
     const l = this.kreatur.bild(b, dt, (nr) => this.auftritte[nr]!.ort, this.fest(b.bis), this.werk.feld?.spiel === 'gloeckchen', this.vonOben);
+    this.stemme(b, dt);
+    // Im Film spielt sie selbst mit; die andere, die gerade heimfliegt, sieht dort niemand.
+    const film = this.flucht?.tier, schnitt = film !== undefined && (!this.warTier || Math.hypot(film.x - this.warTier.x, film.z - this.warTier.z) > 3);
+    if (film) Object.assign(l, { kreatur: film, blase: 0 });
+    this.warTier = film ?? null;
     // Um ihre Füße zieht das Wasser Ringe, und die Ameisen machen einen Bogen.
     this.biosphaerenklang.stelle(mische(b.von.zeit, b.bis.zeit, b.t), this.v.rolle === 'mensch' && !this.filmt ? b.eigen : null);
     const fuesse = b.bis.menschen.map((m) => (b.eigen && m.id === b.neu.ich.mensch ? b.eigen : m)).filter(hinterGlas).map((m) => ({ x: m.x, z: m.z, tempo: Math.min(1, m.tempo / MENSCH.tempo) }));
-    this.vorrat.terrarium.stelle(l, { zeit: mische(b.von.zeit, b.bis.zeit, b.t), kamera: this.kamera.position, fuesse }, dt, l.sofort);
+    this.vorrat.terrarium.stelle(l, { zeit: mische(b.von.zeit, b.bis.zeit, b.t), kamera: this.kamera.position, fuesse }, dt, l.sofort || schnitt);
   }
   private get autositz(): Autositz | null { const l = this.autolage; return l && l.fahrer !== null ? { mensch: l.fahrer, ort: this.vorrat.flitzer.sitz } : null; }
 
@@ -1097,7 +1140,7 @@ export class Szene {
 
   private stelleMenschen(b: Ablaufbild, dt: number): void {
     this.bildklang.boden = bodenAus(b.bis, this.fest(b.bis));
-    this.figuren.stelle(b, dt, this.haelt, this.eigeneZeigen, this.bildklang.boden.fest, this.unten > 0.5 ? (this.imBlech ? 'rohr' : 'tunnel') : 'oben', this.autositz, this.flucht && { mensch: b.neu.ich.mensch!, bild: this.flucht.figur, sitz: this.flucht.flitzer ? this.vorrat.flitzer.sitz : null }, this.tiersitz);
+    this.figuren.stelle(b, dt, this.haelt, this.eigeneZeigen, this.bildklang.boden.fest, this.unten > 0.5 ? (this.imBlech ? 'rohr' : 'tunnel') : 'oben', this.autositz, this.flucht && { mensch: b.neu.ich.mensch!, bild: this.flucht.figur, sitz: this.flucht.flitzer ? this.vorrat.flitzer.sitz : this.flucht.reitet ? this.vorrat.terrarium.sitz : null }, this.tiersitz);
     this.hoereGlaeser(b);
     this.figuren.sterngroesse(b.eigen ? 1 : STERNE_VON_OBEN);
     for (const { ort, tempo } of this.figuren.rutscher) this.vorrat.wirkung.fahne(ort, tempo);
@@ -1124,7 +1167,7 @@ export class Szene {
       if (b.frisch) { this.kameraMensch.neu(e.winkel); this.lianenkamera.neu(); }
       const imBlatt = !inHand && !e.gefuehrt && e.figur.blatt !== null, um = this.lianenkamera.bild(dt, ort, imBlatt ? e.figur : null);
       const wischt = this.anWand ? kurz(this.kameraMensch.gier - this.warGier) : 0;
-      const k = this.kameraMensch.bild(dt, { x: um.x, y: um.y, z: um.z, winkel: e.winkel, tempo: e.gefuehrt ? 0 : e.tempo, faehrt: !e.gefuehrt && (e.figur.fahrt !== null || e.figur.ritt !== null), stadt: !inHand && imStadt(e.y) }, kamera.aspect, this.netzUnten(b) !== null, inHand ? null : this.blickfang(e), inHand || e.gefuehrt ? null : imBlatt ? LIANENBLICK : brettziel(e) ?? rutschziel(DURCHGAENGE[e.figur.gang?.nr ?? -1]?.art, e.figur.gang?.rueck) ?? sprungziel(e, DURCHGAENGE[kartonweg(b.neu.durchgaenge)?.nr ?? -1]), !inHand && !untenDrin(e.y) && (imIrrgang(ort) || inHoehle(ort)));
+      const k = this.kameraMensch.bild(dt, { x: um.x, y: um.y, z: um.z, winkel: e.winkel, tempo: e.gefuehrt ? 0 : e.tempo, faehrt: !e.gefuehrt && (e.figur.fahrt !== null || e.figur.ritt !== null), stadt: !inHand && imStadt(e.y) }, kamera.aspect, this.netzUnten(b) !== null, inHand || e.figur.ritt?.lage === 'stemmt' ? null : this.blickfang(e), inHand || e.gefuehrt ? null : imBlatt ? LIANENBLICK : brettziel(e) ?? rutschziel(DURCHGAENGE[e.figur.gang?.nr ?? -1]?.art, e.figur.gang?.rueck) ?? sprungziel(e, DURCHGAENGE[kartonweg(b.neu.durchgaenge)?.nr ?? -1]), !inHand && !untenDrin(e.y) && (imIrrgang(ort) || inHoehle(ort)));
       if (b.frisch) this.nahblick.neu();
       const weg = e.gefuehrt || inHand ? null : e.figur.luftweg;
       if (b.frisch) { this.luftkamera.neu(); this.wandkamera.neu(); this.rittkamera.neu(); }

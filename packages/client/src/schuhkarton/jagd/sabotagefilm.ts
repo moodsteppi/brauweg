@@ -21,7 +21,8 @@ import { insBild } from './ebene';
 import { weich, type Stelle, type Stuetze } from './filmweg';
 import { schiffslage, SCHLAEGT_AUF } from './flieger/schiffslage';
 import { hochkant, kurz, type Kameralage } from './kamera';
-import { FLUCHTEN, type Flucht } from './modelle/flucht/ablauf';
+import type { Flucht } from './modelle/flucht/ablauf';
+import { ALLE_FLUCHTEN } from './modelle/flucht/rittfilm';
 import { GLAESER, GLASPLATZ, GLASZEITEN } from './modelle/glaslage';
 import { AUTO, autoLage, DOMINO, FERNSEHER, HEIZREGLER, LASER, LASERZEITEN, MOTOR, SEILZUG, WASSERHAHN, zeiten } from './modelle/sabotage/ablauf';
 
@@ -86,7 +87,7 @@ interface Film {
 /** Je Sabotage und je Glas. `ruhig`: Wer weniger Bewegung eingestellt hat, sieht nur diese stehenden Bilder, jedes ab seiner Zeit, mit einer Blende dazwischen. */
 const FILME: Readonly<Record<number, Film>> = {
   ...Object.fromEntries(GLAESER.map((id) => [GLASFILM + id, glasfilm(GLASPLATZ[id])])),
-  ...Object.fromEntries(Object.entries(FLUCHTEN).map(([nr, f]) => [FLUCHTFILM + Number(nr), fluchtfilm(f)])),
+  ...Object.fromEntries(Object.entries(ALLE_FLUCHTEN).map(([nr, f]) => [FLUCHTFILM + Number(nr), fluchtfilm(f)])),
   [AUTO]: {
     stuetzen: [
       { t: 0, ort: [30.1, 1.5, 12.5], ziel: [31.8, 0.7, 11.1], offen: 50 },

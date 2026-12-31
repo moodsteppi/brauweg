@@ -1,7 +1,8 @@
 /** Die Fluchtfilme, nachgerechnet: Jeder Ausgang hat einen, man sieht den Entkommenen in jeder Einstellung, hochkant wie quer, und nichts steckt im Boden oder in der Wand. */
 import { AUSGAENGE, DINGE, DINGMASS, FEST, FLIEGERWEG } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { LOCH } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
-import { HINDERNISSE, KRONE, UMRISS } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { RITTAUSGAENGE } from '@brauweg/schuhkarton-kern/jagd/ritt';
+import { HINDERNISSE, inGarage, KRONE, UMRISS } from '@brauweg/schuhkarton-kern/jagd/grund';
 import type { Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { Euler, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
@@ -11,10 +12,15 @@ import { ABSPANN } from '../../abspann';
 import { richtungAus, type Kameralage } from '../../kamera';
 import { filmende, filmlage, FLUCHTFILM } from '../../sabotagefilm';
 import { bodenhoehe } from '../umgebung';
-import { amLagerfeuer, FLUCHTEN, fluchtmarken, type Fluchtbild } from './ablauf';
+import { insBild } from '../../ebene';
+import { amLagerfeuer, FLUCHTEN as ZU_FUSS, fluchtmarken, type Fluchtbild } from './ablauf';
+import { ALLE_FLUCHTEN as FLUCHTEN, RITTFLUCHT } from './rittfilm';
 
 /** Wer fliegt, kommt nicht am Käfig heraus, wo der Weg anfängt, sondern oben aus dem Loch im Rolltor. */
 const WEGE = [...AUSGAENGE, { ...FLIEGERWEG, a: { x: LOCH.x - 1, y: LOCH.y, z: LOCH.z }, b: { x: LOCH.x + 1, y: LOCH.y, z: LOCH.z } }];
+/** Auf der Kreatur geht es aus der Öffnung selbst hinaus. */
+const RITTE = RITTAUSGAENGE.map((r) => { const o = insBild(r.ort), a = r.unten < 1 ? { ...o, y: 0 } : { ...o, y: o.y - 0.6 }; return { art: `ritt ${r.art}`, nr: RITTFLUCHT + r.nr, a: { ...a, x: a.x + r.n.x, z: a.z + r.n.z }, b: { ...a, x: a.x - r.n.x, z: a.z - r.n.z } }; });
+const ALLE = [...WEGE, ...RITTE];
 const QUER = 844 / 390, HOCHKANT = 390 / 844, TAKT = 1 / 30;
 /** Oben und unten liegt der schwarze Balken (schuhkarton.css, .sk-film): Dahinter sieht man nichts. */
 const FREI = 1 - 2 * 0.09;
@@ -28,7 +34,7 @@ function imBild(l: Kameralage, seiten: number, p: Punkt3): { x: number; y: numbe
 }
 /** Wo man hinschauen soll: der Entkommene. Solange er noch im Haus oder unter der Erde ist, dorthin, wo er gleich herauskommt: Ausgang, Gully, Erdhügel oder der Laubhaufen, in dem er verschwand. */
 function held(nr: number, b: Fluchtbild): Punkt3 {
-  const f = b.figur, imHaus = f && f.x > UMRISS.x0 && f.x < UMRISS.x1 && f.z > UMRISS.z0 && f.z < UMRISS.z1, { a, b: raus } = WEGE.find((d) => d.nr === nr)!;
+  const f = b.figur, imHaus = f && f.x > UMRISS.x0 && f.x < UMRISS.x1 && f.z > UMRISS.z0 && f.z < UMRISS.z1, { a, b: raus } = ALLE.find((d) => d.nr === nr)!;
   if (f && imHaus) return { x: (a.x + raus.x) / 2, y: f.y + 0.6, z: (a.z + raus.z) / 2 };
   const da = f && f.y > -0.9 ? f : b.teile.huegel0 ?? b.teile.laub ?? b.teile.gully!;
   return { x: da.x, y: da.y + (da === f ? 0.6 : 0.3), z: da.z };
@@ -48,15 +54,16 @@ function steckt({ x, y, z }: Punkt3, rand = 0.2): string | null {
 }
 
 it('jeder Ausgang hat seinen eigenen Film, und keiner dauert länger, als das Ergebnis auf ihn wartet', () => {
-  expect(Object.keys(FLUCHTEN).map(Number).sort()).toEqual(WEGE.map((d) => d.nr).sort());
-  expect(new Set(Object.values(FLUCHTEN)).size).toBe(WEGE.length);
-  for (const d of WEGE) {
+  expect(Object.keys(ZU_FUSS).map(Number).sort()).toEqual(WEGE.map((d) => d.nr).sort());
+  expect(Object.keys(FLUCHTEN).map(Number).sort()).toEqual(ALLE.map((d) => d.nr).sort());
+  expect(new Set(Object.values(FLUCHTEN)).size).toBe(ALLE.length);
+  for (const d of ALLE) {
     expect(filmende(FLUCHTFILM + d.nr)).toBe(FLUCHTEN[d.nr]!.dauer);
     expect(FLUCHTEN[d.nr]!.dauer * 1000).toBeLessThan(ABSPANN.hoechstens - 1000);
   }
 });
 
-describe.each(WEGE.map((d) => [d.art, d.nr] as const))('Die Flucht durch %s', (_, nr) => {
+describe.each(ALLE.map((d) => [d.art, d.nr] as const))('Die Flucht durch %s', (_, nr) => {
   const f = FLUCHTEN[nr]!, anfaenge = [0, ...f.schnitte], einstellung = (t: number): number => anfaenge.filter((a) => a <= t).length - 1;
 
   it('Einstellungen, stehende Bilder und Marken liegen dort, wo sie hingehören', () => {
@@ -67,9 +74,9 @@ describe.each(WEGE.map((d) => [d.art, d.nr] as const))('Die Flucht durch %s', (_
     for (const m of f.marken) { expect(m.um).toBeGreaterThan(0); expect(m.um).toBeLessThan(f.dauer); }
     expect(f.marken.some((m) => m.klang === 'entkommen')).toBe(true);
     // Bild für Bild kommt jede genau einmal, und wer lange weg war, holt nichts nach.
-    const gehoert = [...zeiten(nr), f.dauer].flatMap((t, i, l) => fluchtmarken(nr, i ? l[i - 1]! : -1e-6, t));
+    const gehoert = [...zeiten(nr), f.dauer].flatMap((t, i, l) => fluchtmarken(nr, i ? l[i - 1]! : -1e-6, t, FLUCHTEN));
     expect(gehoert).toHaveLength(f.marken.length);
-    expect(fluchtmarken(nr, 0, f.dauer)).toEqual([]);
+    expect(fluchtmarken(nr, 0, f.dauer, FLUCHTEN)).toEqual([]);
   });
 
   it('niemand und nichts sinkt in den Boden, auch die Kamera nicht', () => {
@@ -89,7 +96,7 @@ describe.each(WEGE.map((d) => [d.art, d.nr] as const))('Die Flucht durch %s', (_
   it('sobald er draußen ist, steht nichts aus dem Garten zwischen ihm und der Kamera', () => {
     for (const t of zeiten(nr)) {
       const p = f.bild(t).figur;
-      if (!p || p.y < -0.05 || (p.x > UMRISS.x0 - 1 && p.x < UMRISS.x1 + 1 && p.z > UMRISS.z0 - 1 && p.z < UMRISS.z1 + 1)) continue;
+      if (!p || p.y < -0.05 || (p.x > UMRISS.x0 - 1 && p.x < UMRISS.x1 + 1 && p.z > UMRISS.z0 - 1 && p.z < UMRISS.z1 + 1) || inGarage(p)) continue;
       const { ort } = filmlage(FLUCHTFILM + nr, t, QUER), kopf = { x: p.x, y: p.y + 0.8, z: p.z };
       // Aus dem Rohr vom Klo kommt er ja gerade heraus.
       if (steckt(kopf, 0) === 'auslass' && f === FLUCHTEN[TOILETTE]) continue;

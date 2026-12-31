@@ -14,11 +14,12 @@ import { GRIFFHOEHE } from '../../../modelle/mensch/fluchthaltungen';
 import { klemme, mische } from '../../../modelle/stil-haus';
 import { aufWeg, richtung, tempo, type Stelle, type Stuetze, type Wegpunkt } from '../../filmweg';
 import type { Klangname } from '../../klang/rezepte';
+import type { Pose } from '../kreatur';
 import { bodenhoehe, LICHTUNGEN, STRASSE } from '../umgebung';
 
 /** Was nur in den Filmen vorkommt. Von manchem gibt es mehrere. */
 export const MENGE = { samen: 6, huegel: 13, gans: 3, blase: 9, kueken: 3 } as const;
-export type Requisit = 'maus' | 'schirm' | 'pusteblume' | 'buegel' | 'leine' | 'deckel' | 'gully' | 'boot' | 'seife' | 'schwall' | 'schaufel' | 'laub' | 'gras' | 'flieger' | 'nest' | `gans${number}` | `samen${number}` | `huegel${number}` | `blase${number}` | `kueken${number}`;
+export type Requisit = 'maus' | 'schirm' | 'pusteblume' | 'buegel' | 'leine' | 'deckel' | 'gully' | 'boot' | 'seife' | 'schwall' | 'schaufel' | 'laub' | 'gras' | 'flieger' | 'nest' | 'abendsonne' | `gans${number}` | `samen${number}` | `huegel${number}` | `blase${number}` | `kueken${number}`;
 export interface Teil extends Punkt3 { gier?: number; neigt?: number; rollt?: number; /** 1 = so groß wie gebaut. */ gross?: number; /** Nur längs z gestreckt. */ lang?: number }
 export interface Fluchtbild {
   /** Der Entkommene; `null`: gerade nicht zu sehen. `neigt` und `rollt` um die Hüfte. */
@@ -27,6 +28,11 @@ export interface Fluchtbild {
   flitzer?: (Punkt3 & { winkel: number; tempo: number }) | undefined;
   /** Das Auto der Nachbarn; ohne das fährt es, wie es immer fährt. */
   wagen?: Punkt | undefined;
+  /** Die Kreatur (rittfilm.ts); `reitet`: Er sitzt auf ihr, wie im Spiel. */
+  tier?: Pose | undefined;
+  reitet?: boolean | undefined;
+  /** So weit ist es schon Abend, 0 bis 1. */
+  abend?: number | undefined;
   teile: Partial<Record<Requisit, Teil>>;
   /** Durch das hohe Gras läuft etwas: wo es jetzt ist und wo es eben war. Die Halme weichen aus und schwingen nach. */
   streift?: readonly Punkt[] | undefined;
@@ -50,18 +56,18 @@ const RUND = Math.PI * 2, R = Math.PI / 2;
 /** Eine Einstellung. `steht` (s): So sieht sie als stehendes Bild aus, wenn weniger Bewegung eingestellt ist. */
 interface Einstellung { stuetzen: readonly Stuetze[]; steht: number }
 /** Setzt den Film aus seinen Einstellungen zusammen; geschnitten wird dort, wo die nächste anfängt. */
-function film(dauer: number, szenen: readonly Einstellung[], bild: Flucht['bild'], marken: readonly Fluchtmarke[]): Flucht {
+export function film(dauer: number, szenen: readonly Einstellung[], bild: Flucht['bild'], marken: readonly Fluchtmarke[]): Flucht {
   const stuetzen = szenen.flatMap((e) => e.stuetzen);
   return { dauer, schnitte: szenen.slice(1).map((e) => e.stuetzen[0]!.t), stuetzen, steht: szenen.map((e) => stuetzen.findIndex((s) => s.t >= e.steht - 1e-9)), bild, marken };
 }
 /** Die Kamera fährt neben etwas her: `ort` sagt, wo sie gerade ist, `offen` geht vom ersten zum zweiten Wert. Alle Stützen teilen sich ein Ziel, gerechnet wird es je Bild einmal. */
-function mitfahrt(von: number, bis: number, [offen, zuletzt]: readonly [number, number], ort: (t: number, u: number) => Stelle, ziel: (t: number) => Stelle): Stuetze[] {
+export function mitfahrt(von: number, bis: number, [offen, zuletzt]: readonly [number, number], ort: (t: number, u: number) => Stelle, ziel: (t: number) => Stelle): Stuetze[] {
   const n = Math.ceil((bis - von) / 0.12);
   let wann = NaN, wo: Stelle = [0, 0, 0];
   const einmal = (t: number): Stelle => { if (t !== wann) { wann = t; wo = ziel(t); } return wo; };
   return Array.from({ length: n + 1 }, (_, i) => { const u = i / n, t = von + (bis - 0.01 - von) * u; return { t, ort: ort(t, u), ziel: einmal, offen: mische(offen, zuletzt, u) }; });
 }
-const stufe = (a: number, b: number, t: number): number => { const u = klemme((t - a) / (b - a)); return u * u * (3 - 2 * u); };
+export const stufe = (a: number, b: number, t: number): number => { const u = klemme((t - a) / (b - a)); return u * u * (3 - 2 * u); };
 const stelle = ({ x, y, z }: Punkt3, hoch = 0): Stelle => [x, y + hoch, z];
 /** Ein Satz von `a` nach `b`, `hoch` Meter über die gerade Linie. */
 const satz = (a: Punkt3, b: Punkt3, hoch: number, u: number): Punkt3 => ({ x: mische(a.x, b.x, u), y: mische(a.y, b.y, u) + hoch * 4 * u * (1 - u), z: mische(a.z, b.z, u) });
@@ -548,7 +554,7 @@ export const FLUCHTEN: Readonly<Record<number, Flucht>> = {
   [nr('toilette')]: SEIFENFILM, [FLIEGERWEG.nr]: FLIEGERFILM,
 };
 /** Was zwischen den beiden Bildern geschah. Wer mitten hinein kommt oder lange weg war, holt nichts nach. */
-export const fluchtmarken = (weg: number, vorher: number, jetzt: number): readonly Fluchtmarke[] => (jetzt <= vorher || jetzt - vorher > 0.5 ? [] : FLUCHTEN[weg]!.marken.filter((m) => m.um > vorher && m.um <= jetzt));
+export const fluchtmarken = (weg: number, vorher: number, jetzt: number, filme = FLUCHTEN): readonly Fluchtmarke[] => (jetzt <= vorher || jetzt - vorher > 0.5 ? [] : filme[weg]!.marken.filter((m) => m.um > vorher && m.um <= jetzt));
 
 /** Danach sitzt man am Lagerfeuer auf der Lichtung im Westen; dort sind auch alle, die es vor einem geschafft haben. */
 export function amLagerfeuer(id: MenschId): Punkt3 & { gier: number } {
