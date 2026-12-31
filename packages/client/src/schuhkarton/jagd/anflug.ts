@@ -30,8 +30,6 @@ export const flugziel = (spiel: SpielArt, seiten: number): Punkt3 => werklage(sp
 export { endlage };
 
 const GRAD = Math.PI / 180;
-/** So viel weiter vorn als unter ihr (Meter je Meter Höhe) muss etwas liegen, damit sie es beim Fliegen im Auge behält. */
-const UNTER_IHR = 0.1;
 
 /** Beginnt und endet ohne Ruck: Auch die Beschleunigung ist an beiden Enden null. */
 export const weich = (t: number): number => { const u = klemme(t, 0, 1); return u * u * u * (u * (u * 6 - 15) + 10); };
@@ -66,10 +64,7 @@ export function flug(spielkamera: Kameralage, spiel: SpielArt, seiten: number, t
   const gier = a.gier + kurz(ende.gier - a.gier) * frueh(s, dreht), neigung = mische(a.neigung, ende.neigung, s ** spaet) + buckel * Math.max(0, steil - a.neigung) * Math.sin(Math.PI * s), weit = mischeMal(weitA, weitB, nah), b = richtungAus(gier, neigung);
   const ort = (k: 'x' | 'y' | 'z'): number => mische(a.ort[k] + r[k] * weitA, ziel[k], frueh(s, hin)) - b[k] * weit;
   const o = { x: ort('x'), y: ort('y'), z: ort('z') }, enge = Math.tan((a.oeffnung / 2) * GRAD), offen = mischeMal(enge, Math.tan((ende.oeffnung / 2) * GRAD), s), da = imBlick(a, ziel), noch = ((1 - s) ** 2 * offen) / enge;
-  const oeffnung = (2 * Math.atan(offen)) / GRAD;
-  // Aus der Übersicht liegt der Wildgarten fast genau unter ihr oder schon dahinter: Von dort ließe sich der Kopf nur mit einem Ruck auf den Gegenstand drehen. Dann schaut sie den Bogen entlang, und der endet auf ihm.
-  if ((ziel.x - a.ort.x) * Math.sin(a.gier) + (ziel.z - a.ort.z) * Math.cos(a.gier) < UNTER_IHR * (a.ort.y - ziel.y)) return { ort: o, gier, neigung, oeffnung };
-  return { ort: o, ...blickAuf(o, ziel, da.quer * noch, da.hoch * noch), oeffnung };
+  return { ort: o, ...blickAuf(o, ziel, da.quer * noch, da.hoch * noch), oeffnung: (2 * Math.atan(offen)) / GRAD };
 }
 
 /** Wie weit die Wände oben sind, 0 bis 1. Für das Alien sind sie sonst abgeschnitten, und an ihnen hängt manches, was kaputtgeht. Erst wenn sie über ihnen ist, wachsen sie. */

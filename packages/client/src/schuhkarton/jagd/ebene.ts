@@ -48,8 +48,8 @@ function hinausflug({ x, y, z }: Punkt3): number {
   // In den Mauern gilt schon `tiefe`.
   return dx === 0 && dz === 0 ? 0 : GARAGENTIEFE * zwischen(1 - Math.hypot(dx, dz) / HINAUSFLUG.weit) * zwischen((y - HINAUSFLUG.ab) / (HINAUSFLUG.ganz - HINAUSFLUG.ab));
 }
-/** Im Flussbett steht nur tiefer, wer wirklich darin watet: Ab der Höhe der Trittsteine zählt es nicht mehr, dazwischen gleitet es, damit ein Sprung hinein keine Stufe hat. */
-const watet = (p: Punkt3): number => (p.x < GARAGE.x0 - AUSSENWAND ? Math.max(0, 1 - Math.max(0, p.y) / TRITTHOCH) : 1);
+/** Im Flussbett steht nur tiefer, wer wirklich darin watet: Ab der Höhe der Trittsteine zählt es nicht mehr, dazwischen gleitet es, damit ein Sprung hinein keine Stufe hat. Im Gang zur Garage ist kein Wasser: Wer dort springt, bliebe sonst oben hängen. */
+const watet = (p: Punkt3): number => (p.x < GARAGE.x0 - AUSSENWAND && !inVerbindung(p) ? Math.max(0, 1 - Math.max(0, p.y) / TRITTHOCH) : 1);
 /** So hoch steht im Bild, wer für die Regeln hier steht. */
 export const bildhoehe = (p: Punkt3): number => (imStadt(p.y) ? p.y - STADTHUB : imRohr(p.y) ? p.y - ROHREBENE - rohrtiefe(p) : p.y - tiefe(p) * watet(p) - hinausflug(p));
 export const insBild = <P extends Punkt3>(p: P): P => ({ ...p, y: bildhoehe(p) });

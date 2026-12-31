@@ -22,8 +22,8 @@ const KOPF = { x: 0.92, y: 1.02, z: 1.38 } as const, LENKER = { y: 1.5, z: 0.12,
 /** Wo die Energiezelle steckt, wenn eine da ist: hinten auf dem Motor, dem zugewandt, der sie bringt. */
 export const ZELLENFACH = { y: 1.02, z: -1.5 } as const;
 
-export interface Maeherglieder { rumpf: Bone; raeder: readonly [Bone, Bone, Bone, Bone]; koepfe: readonly [Bone, Bone]; strahlen: readonly [Bone, Bone]; lenker: Bone; zelle: Bone; an: Bone; aus: Bone; scheibe: Bone; auspuff: Bone }
-export const maeherknochen = (g: Maeherglieder): Bone[] => [g.rumpf, ...g.raeder, ...g.koepfe, ...g.strahlen, g.lenker, g.zelle, g.an, g.aus, g.scheibe, g.auspuff];
+export interface Maeherglieder { rumpf: Bone; schatten: Bone; raeder: readonly [Bone, Bone, Bone, Bone]; koepfe: readonly [Bone, Bone]; strahlen: readonly [Bone, Bone]; lenker: Bone; zelle: Bone; an: Bone; aus: Bone; scheibe: Bone; auspuff: Bone }
+export const maeherknochen = (g: Maeherglieder): Bone[] => [g.rumpf, g.schatten, ...g.raeder, ...g.koepfe, ...g.strahlen, g.lenker, g.zelle, g.an, g.aus, g.scheibe, g.auspuff];
 
 /** Die Energiezelle: ein Einmachglas voll Licht zwischen zwei Kappen. Sie steht auf y, die Mitte im Ursprung. */
 export function energiezelle(k: Bastler, g: number, n = 10): void {
@@ -82,12 +82,13 @@ function baueRumpf(k: Bastler, n: number): void {
     k.bei(lage(0, 0.05, -0.44, Math.PI), () => { k.blatt(kasten(0.84, 0.24).map(([a, b]): P2 => [a, b + 0.16]), { farbe: '#f0c04a', linie: 1.2 }, [], 0.004); for (let i = 0; i < 5; i++) k.blatt([[-0.4 + i * 0.17, 0.05], [-0.33 + i * 0.17, 0.05], [-0.26 + i * 0.17, 0.27], [-0.33 + i * 0.17, 0.27]], { farbe: FARBE.tinte }, [], 0.01); });
   });
   for (const s of [-1, 1]) k.schlauch([[s * 0.62, 0.72, -1.3], [s * 0.76, 0.9, -1.56], [s * 0.76, 1.5, -1.66], [s * 0.76, 1.8, -1.86]], (t) => 0.085 + t * 0.035, 7, STAHL);
-  k.bei(amBoden(0, 0.045, 0), () => k.fleck(FLECK.kasten, 1.35, 2.0, FARBE.tinte, 0.42, 0.42));
 }
 
 export function baueMaeher(k: Bastler, neu: (name: string) => Bone, n: number): Maeherglieder {
-  const g: Maeherglieder = { rumpf: neu('rumpf'), raeder: [neu('rad0'), neu('rad1'), neu('rad2'), neu('rad3')], koepfe: [neu('kopf0'), neu('kopf1')], strahlen: [neu('strahl0'), neu('strahl1')], lenker: neu('lenker'), zelle: neu('zelle'), an: neu('an'), aus: neu('aus'), scheibe: neu('scheibe'), auspuff: neu('auspuff') };
+  const g: Maeherglieder = { rumpf: neu('rumpf'), schatten: neu('schatten'), raeder: [neu('rad0'), neu('rad1'), neu('rad2'), neu('rad3')], koepfe: [neu('kopf0'), neu('kopf1')], strahlen: [neu('strahl0'), neu('strahl1')], lenker: neu('lenker'), zelle: neu('zelle'), an: neu('an'), aus: neu('aus'), scheibe: neu('scheibe'), auspuff: neu('auspuff') };
   k.an(g.rumpf, () => baueRumpf(k, n));
+  // Ein eigenes Gelenk: Am Rumpf bebte er mit und stieße durch den farbigen Ring am Boden.
+  k.an(g.schatten, () => k.bei(amBoden(0, 0.03, 0), () => k.fleck(FLECK.kasten, 1.35, 2.0, FARBE.tinte, 0.42, 0.42)));
   g.raeder.forEach((b, i) => { const { r, breit } = RAEDER[i < 2 ? 'vorn' : 'hinten']; k.an(b, () => rad(k, r, breit, n + 4, i < 2 ? 8 : 11)); });
   // Ein Laserkopf auf seinem Gelenk; er zielt nach +z.
   for (const b of g.koepfe) k.an(b, () => {
@@ -133,6 +134,7 @@ const LEER = new Matrix4().makeScale(0, 0, 0), M = new Matrix4();
 export function stelleMaeher(g: Maeherglieder, ort: Matrix4, { t, weit = 0, lenkt = 0, zelle, laeuft, strahl = 0, ziel }: Maeherlage, zellhoch = 0): void {
   // Läuft er, schüttelt es ihn, und er steht keine Sekunde still.
   const bebt = laeuft ? Math.sin(t * 43) * 0.012 : 0, rumpf = g.rumpf.matrix.copy(ort).multiply(lage(0, bebt, 0, 0, laeuft ? Math.sin(t * 7) * 0.012 : 0, laeuft ? Math.sin(t * 9.7) * 0.014 : 0));
+  g.schatten.matrix.copy(ort);
   g.raeder.forEach((b, i) => { const { x, r, z } = RAEDER[i < 2 ? 'vorn' : 'hinten']; b.matrix.copy(ort).multiply(lage(i % 2 ? -x : x, r, z, i < 2 ? lenkt * 0.6 : 0)).multiply(M.makeRotationX(weit / r)); });
   g.lenker.matrix.copy(rumpf).multiply(lage(0, LENKER.y, LENKER.z, 0, LENKER.neigt)).multiply(M.makeRotationY(-lenkt * 1.6));
   g.koepfe.forEach((b, i) => {

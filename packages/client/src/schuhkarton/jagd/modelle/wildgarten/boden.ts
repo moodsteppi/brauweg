@@ -110,6 +110,7 @@ export function baueBoden(u: Gartenuniformen, guete: Guete): { netz: Mesh; entso
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * 0.06;');
   };
   stoff.customProgramCacheKey = () => 'schuhkarton-wildboden';
+  stoff.userData.bleibtFest = true;
   const netz = new Mesh(form(), stoff);
   netz.name = 'wildboden';
   netz.receiveShadow = true;

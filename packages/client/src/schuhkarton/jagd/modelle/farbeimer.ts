@@ -328,6 +328,7 @@ class Klecks {
     tropfen.instanceMatrix.setUsage(DynamicDrawUsage);
     tropfen.frustumCulled = false;
     tropfen.name = 'farbtropfen';
+    (tropfen.material as MeshToonMaterial).userData.bleibtFest = true;
     this.netze = [blatt, tropfen];
     for (const n of this.netze) n.visible = false;
   }
