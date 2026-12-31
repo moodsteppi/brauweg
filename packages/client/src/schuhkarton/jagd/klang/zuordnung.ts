@@ -104,7 +104,6 @@ export const ZUORDNUNG: Zuordnung = {
   kreaturLos: 'kreatur_los',
   kreaturLaut: (e) => ['kreatur_trippelt', e.flitzt ? 'kreatur_quietscht' : 'kreatur_fiept'],
   kreaturGefangen: 'kreatur_gefangen',
-  kreaturMuede: 'kreatur_gaehnt',
   // Der Deckel fällt wieder zu.
   kreaturDaheim: 'klirren',
   streich: { stumm: 'Vom ersten Handgriff an klingt der Film (marken in modelle/sabotage/ablauf.ts).' },

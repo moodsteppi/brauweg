@@ -310,7 +310,7 @@ function trubel(r: Runde): () => void {
   const { welt } = r, k = kontext(r), arten = Object.keys(EREIGNIS_FUER) as EreignisInhalt['art'][];
   const eigene = new Set<string>(['panne', 'behoben', 'zumachen', 'ausgangZu', 'alienGeht', 'alienKommt', 'alienDa', 'spielZug', 'spielFertig', 'fehlstart', 'loch', 'abflug', 'ausbruch', 'entkommen', 'endspurt', 'verlaengerung', 'ende',
     // Dass seine Kreatur los ist und wie das ausgeht, erfährt es überall. Einen Menschen nennt keines davon.
-    'kreaturLos', 'kreaturGefangen', 'kreaturMuede']);
+    'kreaturLos', 'kreaturGefangen']);
   let i = 0;
   return () => {
     i++;

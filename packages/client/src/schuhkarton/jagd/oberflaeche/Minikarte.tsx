@@ -69,7 +69,7 @@ const zehntel = (n: number): number => Math.round(n * 10) / 10;
 export function kartenlage(sicht: Sicht, gier: number): Kartenlage | null {
   const f = sicht.menschen.find((m) => m.id === sicht.ich.mensch);
   if (!f) return null;
-  const alle = alleSchluessel(sicht.schluessel), fl = sicht.flitzer, luft = fliegerzeichen(sicht, f), tier = sicht.kreatur, daheim = tier?.lage !== 'frei' && tier?.lage !== 'muede';
+  const alle = alleSchluessel(sicht.schluessel), fl = sicht.flitzer, luft = fliegerzeichen(sicht, f), tier = sicht.kreatur, daheim = tier?.lage !== 'frei';
   return {
     ich: { skin: skinVon(sicht.sitze, f.id), x: zehntel(f.x), z: zehntel(f.z), grad: Math.round((180 - (gier * 180) / Math.PI) / 5) * 5 },
     andere: sicht.menschen.filter((m) => m.id !== f.id).map((m) => ({ id: m.id, skin: skinVon(sicht.sitze, m.id), x: zehntel(m.x), z: zehntel(m.z), karton: imKarton(m) })),

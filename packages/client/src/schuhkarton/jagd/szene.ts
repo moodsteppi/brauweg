@@ -834,7 +834,7 @@ export class Szene {
     return bester;
   }
   /** Seine Kreatur, wenn sie draußen herumläuft und es sie sieht. */
-  private tierDa(): Punkt3 | null { const k = this.v.ablauf.sicht?.kreatur; return this.v.rolle === 'alien' && (k?.lage === 'frei' || k?.lage === 'muede') ? this.kreatur.pose : null; }
+  private tierDa(): Punkt3 | null { const k = this.v.ablauf.sicht?.kreatur; return this.v.rolle === 'alien' && k?.lage === 'frei' ? this.kreatur.pose : null; }
   private tierBei(z: Zeiger): Punkt3 | null {
     const o = this.tierDa(), p = o && this.aufSchirm({ x: o.x, y: o.y + 0.4, z: o.z });
     return p && Math.hypot(p.x + this.rand.left - z.x, p.y + this.rand.top - z.y) < FINGER ? o : null;

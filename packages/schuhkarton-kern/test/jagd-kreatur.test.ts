@@ -301,7 +301,8 @@ test('Sie läuft durch alle Zimmer, macht dabei nie einen Satz durch die Wand un
   bisLage(r, 'frei');
   const zimmer = new Set<string>(), c = r.welt.kreatur;
   let davorOrt = { x: c.x, z: c.z }, schreck = 0;
-  while (c.lage === 'frei') {
+  while (r.welt.zeit < c.seit + 100) {
+    assert.equal(c.lage, 'frei', 'Von allein geht sie nie heim.');
     // Einmal kommt ihr die Hand nahe.
     if (r.welt.zeit > c.seit + 20 && schreck === 0 && freieSicht({ x: c.x + 3, z: c.z }, c) && raumBei(c.x + 3, c.z)) { handUeber(r, { x: c.x + 3, z: c.z }); schreck = r.welt.zeit; }
     if (schreck > 0 && r.welt.zeit > schreck + 0.3 && r.welt.zeit < schreck + 0.8) assert.ok(c.flitzt && c.tempo === KREATUR.rennt);
@@ -314,10 +315,20 @@ test('Sie läuft durch alle Zimmer, macht dabei nie einen Satz durch die Wand un
   }
   assert.ok(schreck > 0);
   assert.ok(zimmer.size >= 4, [...zimmer].join());
-  assert.equal(c.lage, 'muede');
+  assert.ok(gemeldet(r, 'kreaturLaut').length > 0 && r.sichtFuer(r.welt.alien.sitz).nurKreatur, 'Und laut bleibt sie auch.');
 });
 
-test('Fängt sie niemand, trottet sie heim: Das Alien hört wieder alles, der Deckel ist zu, und nach langer Pause geht es noch einmal, dann nicht mehr', () => {
+/** Die Hand holt sie sich, wo sie gerade ist. */
+function fangeSie(r: Runde): void {
+  const a = r.welt.alien, c = r.welt.kreatur;
+  for (let i = 0; c.lage === 'frei'; i++) {
+    assert.ok(i < 600, 'Die Hand bekommt sie nicht.');
+    if (!a.griff && !a.anlauf) { if (Math.hypot(a.hand.x - c.x, a.hand.z - c.z) > 4) handUeber(r, c); a.griffPause = 0; greife(r, c); }
+    r.schritt();
+  }
+}
+
+test('Ist sie wieder daheim, hört das Alien wieder alles, der Deckel ist zu, und nach langer Pause geht es noch einmal, dann nicht mehr', () => {
   const { r, f } = davor();
   for (const mal of [1, 2]) {
     versetze(f, TERRARIUMPLATZ);
@@ -331,7 +342,8 @@ test('Fängt sie niemand, trottet sie heim: Das Alien hört wieder alles, der De
     befreie(r, f);
     // Danach steht er irgendwo, wo ihn niemand stört.
     versetze(f, IM_KARTON);
-    bisLage(r, 'muede');
+    bisLage(r, 'frei');
+    fangeSie(r);
     assert.ok(!r.sichtFuer(r.welt.alien.sitz).nurKreatur);
     bisLage(r, 'heim');
     bisLage(r, 'drin');
