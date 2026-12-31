@@ -103,5 +103,8 @@ const BEISPIELE: { readonly [A in EreignisInhalt['art']]: readonly Extract<Ereig
   ],
   klebt: [true, false].map((pappe) => ({ art: 'klebt', mensch: 0, wucht: 14, pappe, ...o })),
   pelltAb: [true, false].map((pappe) => ({ art: 'pelltAb', mensch: 0, pappe, ...o })),
+  eimerKippt: [{ art: 'eimerKippt', mensch: 0, ...o }],
+  eimerKnallt: ([[false, []], [true, []], [false, [0]]] as const).map(([hand, menschen]) => ({ art: 'eimerKnallt', mensch: 0, farbe: 1, hand, menschen: [...menschen], ...o })),
+  eimerWinde: [true, false].map((oben) => ({ art: 'eimerWinde', oben, ...o })),
 };
 export const VORFAELLE: readonly EreignisInhalt[] = Object.values(BEISPIELE).flat();

@@ -280,7 +280,7 @@ function baueBrett(k: Bastler, nr: number): void {
 // ---------------------------------------------------------------- Das Steigrohr
 
 /** Ein Stück Mantel um das Rohr; `offen`: Vorn (−z) fehlt so viel (Bogenmaß zu jeder Seite). */
-function mantel(k: Bastler, y0: number, y1: number, offen: number, a: Anstrich, dick = 0.08): void {
+export function mantel(k: Bastler, y0: number, y1: number, offen: number, a: Anstrich, dick = 0.08): void {
   const n = offen > 0 ? 14 : 18, w = (i: number): number => -R + offen + ((2 * Math.PI - 2 * offen) * i) / n;
   if (offen <= 0) { k.drehkoerper([[RUND, y0], [RUND + dick, y0], [RUND + dick, y1], [RUND, y1]], 18, a, 0.5); return; }
   k.haut(Array.from({ length: n + 1 }, (_, i) => ([[RUND - 0.02, y0], [RUND + dick, y0], [RUND + dick, y1], [RUND - 0.02, y1]] as const).map(([r, y]) => [Math.cos(w(i)) * r, y, Math.sin(w(i)) * r] as const)), a, 0.5);
@@ -296,7 +296,7 @@ function baueRohrfuss(k: Bastler): void {
   }));
 }
 /** Der Rahmen um eine Öffnung und das Dunkel dahinter. */
-function oeffnung(k: Bastler, y0: number, y1: number): void {
+export function oeffnung(k: Bastler, y0: number, y1: number): void {
   const b = Math.sin(OEFFNUNG) * (RUND + 0.04), vor = Math.cos(OEFFNUNG) * (RUND + 0.04);
   for (const s of [-1, 1]) k.bei(lage(s * b, y0, -vor), () => k.quader(0.13, y1 - y0 + 0.02, 0.16, GELB));
   k.bei(lage(0, y0, -vor), () => k.quader(2 * b, 0.06, 0.2, GELB));

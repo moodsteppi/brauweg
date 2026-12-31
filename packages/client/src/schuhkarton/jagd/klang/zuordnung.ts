@@ -29,7 +29,7 @@ export interface Stumm { stumm: string }
 export type Antwort = Klangname | readonly Klangname[] | Stumm;
 type Zuordnung = { readonly [A in Ereignisart]: Antwort | ((e: Extract<EreignisInhalt, { art: A }>, u: Umstand) => Antwort) };
 
-const DURCHGANG: Record<DurchgangArt, Klangname> = { brett: 'dielen', klappe: 'klappe', fenster: 'klappe', luke: 'dielen', gitter: 'gitter', mauerloch: 'broeckeln', oberlicht: 'seil', abfluss: 'rohr_rutscht', toilette: 'spuelung', grabung: 'broeckeln', rohrloch: 'blech_beult', bretterloch: 'holz_bricht', rutsche: 'rohr_rutscht', schiffsluke: 'klappe', bodenloch: 'rolle_rutscht', wandloch: 'pappe_schlupf', startloch: 'pappe_schlupf', seil: 'seil', leiter: 'diele_knarrt', flieger: 'gitter', steigrohr: 'blech_beult' };
+const DURCHGANG: Record<DurchgangArt, Klangname> = { brett: 'dielen', klappe: 'klappe', fenster: 'klappe', luke: 'dielen', gitter: 'gitter', mauerloch: 'broeckeln', oberlicht: 'seil', abfluss: 'rohr_rutscht', toilette: 'spuelung', grabung: 'broeckeln', rohrloch: 'blech_beult', bretterloch: 'holz_bricht', rutsche: 'rohr_rutscht', schiffsluke: 'klappe', bodenloch: 'rolle_rutscht', wandloch: 'pappe_schlupf', startloch: 'pappe_schlupf', seil: 'seil', leiter: 'diele_knarrt', flieger: 'gitter', steigrohr: 'blech_beult', farbrohr: 'blech_beult' };
 const STADT: Record<'warnt' | 'laeutet' | 'gefunden' | 'getauscht', Klangname | readonly Klangname[]> = { warnt: 'gloeckchen', laeutet: ['gloeckchen', 'dose_scheppert'], gefunden: 'schluessel', getauscht: ['schluessel_alle', 'knopf_klackt'] };
 /** Auf den Blättern der Liane. */
 const BLATT: Record<Blattwas, Klangname | readonly Klangname[]> = { landet: 'versteck_laub', schnellt: 'sprung', hopst: 'sprung', daneben: ['landung', 'knack_fehler'], rutscht: ['ranken_halten', 'knack_fehler'] };
@@ -163,6 +163,10 @@ export const ZUORDNUNG: Zuordnung = {
   klebt: (e) => (e.pappe ? ['karton_hin', 'pappe_reisst'] : ['aufprall', 'kruemel_knirschen']),
   // Erst zieht es sich wie Klebeband, dann gibt es nach. Den Plumps danach macht der Bauch (`ruecken` in bildklang.ts).
   pelltAb: ['klebeband', 'ranken_halten'],
+  // Der große Farbeimer: Das Brett ächzt, er kratzt über die Kante, schlägt auf wie ein Fass, und dann platscht es. Danach zieht das Seil an, und oben setzt der nächste auf.
+  eimerKippt: ['brett_knarrt', 'moebel_hoch'],
+  eimerKnallt: (e) => ['einschlag', 'blech_beult', 'platsch_laut', ...(e.hand || e.menschen.length ? ['bekleckst' as const] : [])],
+  eimerWinde: (e) => (e.oben ? 'moebel_hin' : 'seil'),
 };
 
 /** So lange (s) nach dem Einschlag gilt eine Panne noch als seine. */

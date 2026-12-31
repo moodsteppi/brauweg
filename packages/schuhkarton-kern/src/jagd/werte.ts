@@ -164,7 +164,9 @@ export const DURCHGANG = {
   /** Sekunden von einem Ende zum anderen; beim Brett von oben nach unten oder zurück. Der Sprung von der Kante gehört dazu. */
   dauer: { brett: 0.6, klappe: 0.8, fenster: 1.3, luke: 1.5, gitter: 1.0, mauerloch: 0.9, oberlicht: 2.1, abfluss: 1.1, grabung: 1.9, rohrloch: 0.5, bodenloch: 1, wandloch: 1.2, seil: 2.1, startloch: 0.35, leiter: KARTONWERTE.leiter, bretterloch: 1.4, rutsche: 3.1, schiffsluke: 1.1, toilette: 3,
     // Durch den Käfig geht niemand hindurch. Im Steigrohr klettert man hinauf; hinunter rutscht man (`rutscht`).
-    flieger: 0, steigrohr: 4.6 } satisfies Record<DurchgangArt, number>,
+    flieger: 0, steigrohr: 4.6,
+    // Vom Rohr in der Wand auf das Brett mit dem Farbeimer (eimerplatz.ts); hinunter rutscht man auch hier (`rutscht` in FARBEIMER).
+    farbrohr: 2.4 } satisfies Record<DurchgangArt, number>,
   /** Im Steigrohr von oben nach unten. */
   rutscht: 1.8,
   /** So hoch (m) springt man von einer Kante ab, bevor es hinuntergeht. */
@@ -991,4 +993,30 @@ export const BLATT = {
   blick: 1.5, dreht: 9, heran: 12,
   /** So lange ist nach einem Klatscher Ruhe, ehe das Alien denselben noch einmal hört. */
   krachPause: 0.8,
+} as const;
+
+/** Der große Farbeimer auf dem Brett in der Garage (eimer.ts). Alle Zeiten in Sekunden, `pause` und was davor steht ab dem Druck. */
+export const FARBEIMER = {
+  /** So nah muss man am Platz dahinter stehen. */
+  reichweite: 1.15,
+  /** Er stemmt sich dagegen, der Eimer kippt über die Kante, und dann fällt er. Bis er kippt, kann ihn das Alien noch davon abhalten. */
+  hin: 0.25, kippt: 0.65, faellt: 0.6,
+  /** Danach tritt er an die Kante und schaut ihm nach, bis so lange nach dem Knall. */
+  staunt: 0.5,
+  /** So lange nach dem Druck steht der nächste oben. Am Ende davon zieht ihn die Winde hinauf: Haken senken, aufrichten, heben, zurückrollen, absetzen. */
+  pause: 38, winde: { haken: 2.4, richtet: 0.9, hebt: 6, rollt: 1.7, setzt: 0.6 },
+  /** So nah (m) am Aufschlag trifft er eine Hand und einen Menschen, und der darf nicht höher stehen als `hoch`. */
+  hand: 2.2, mensch: 1.5, hoch: 2,
+  /** Die getroffene Hand lässt los und tut so lange nichts; so lange klebt ihrem Alien die Farbe am Rand der Augen. */
+  benommen: 1.5, geblendet: 2.5,
+  /** So lange bleibt, wen er trifft, danach bunt. */
+  bunt: 12,
+  /** So lange liegt die Farbe auf dem Boden, so viele Tritte weit trägt man sie, und so lange sieht man die. */
+  klecks: 25, tritte: 18, spur: 30,
+  /** In der Farbe rutscht man: So schnell (je Sekunde) greifen die Sohlen noch, und so lange klebt sie danach daran. */
+  griff: 4.2, glatt: 0.3,
+  /** So lange läuft man im Rohr an der Abzweigung gegen das Blech, bis es hinaufgeht, und so schnell geht es hinunter. */
+  drang: 0.3, rutscht: 1.1,
+  /** So lange ist, wer ihn kippte, noch zu hören, wenn das Alien horcht. */
+  laut: 3,
 } as const;

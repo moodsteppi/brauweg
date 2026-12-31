@@ -4,6 +4,7 @@
  */
 import { AUSGAENGE, DACHPULT, FLIEGERWEG, KAESTEN, KARTON, STEIGWEG, STREICHE, WAFFE_FUER, TERRARIUM, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { AUSSENWAENDE, GARTENTORE, GRUND, tormitte } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { EIMER } from '@brauweg/schuhkarton-kern/jagd/eimerplatz';
 import { ROHRLOECHER } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import { LOECHER } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { AusgangArt, Punkt } from '@brauweg/schuhkarton-kern/jagd/typen';
@@ -33,6 +34,7 @@ const DINGE: readonly Kartending[] = [
   { id: 'flieger', sorte: 'ausgang', art: 'flieger', x: FLIEGERWEG.a.x, z: FLIEGERWEG.a.z },
   ...KAESTEN.map((k): Kartending => ({ id: `kasten-${k.nr}`, sorte: 'kasten', x: k.x, z: k.z - 1 })),
   ...STREICHE.map((s): Kartending => ({ id: `streich-${s.nr}`, sorte: 'streich', art: SABOTAGEN[s.nr]!, x: s.x, z: s.z })),
+  { id: 'eimer', sorte: 'streich', art: 'eimer', x: EIMER.x, z: EIMER.z },
   { id: 'dach', sorte: 'dach', x: DACHPULT.x, z: DACHPULT.z - 1 },
   { id: 'terrarium', sorte: 'terrarium', x: TERRARIUM.x, z: TERRARIUM.z },
   ...GARTENTORE.map((tor): Kartending => ({ id: `tor-${tor.nr}`, sorte: 'tor', ...tormitte(tor) })),

@@ -82,7 +82,7 @@ export const hoertNurSie = (s: Sicht | null): boolean => s !== null && s.ich.rol
 /** Diese Vorfälle machen Menschen, oder das Haus macht sie. Alles andere tut es selbst, oder es ist eine Meldung. */
 const VON_MENSCHEN: ReadonlySet<EreignisSicht['art']> = new Set<EreignisSicht['art']>([
   'sprung', 'schlupf', 'durchgang', 'angesetzt', 'ausgangOffen', 'werkzeug', 'knackZug', 'riegel', 'schluessel', 'bekleckst', 'einsteigen', 'aussteigen', 'rumms', 'terrariumLaerm', 'laerm', 'scheppern', 'krach', 'streich',
-  'aufgestemmt', 'platsch', 'gegossen', 'post', 'blatt',
+  'aufgestemmt', 'platsch', 'gegossen', 'post', 'blatt', 'eimerKippt', 'eimerKnallt', 'eimerWinde',
 ]);
 export const dringtDurch = (e: EreignisSicht, s: Sicht | null): boolean => !hoertNurSie(s) || !(VON_MENSCHEN.has(e.art) || (e.art === 'landung' && e.wucht === undefined) || (e.art === 'dach' && e.mensch !== null));
 /** Aus dem Bild hört es dann nur noch, was es selbst in der Hand hat: das Einmachglas und dessen Deckel. */

@@ -36,11 +36,12 @@ import { imSchaum } from './wanne.js';
 import { GRABSTELLE, KARTONLOECHER, LOECHER, TIEFE, lochBei, untenDrin } from './tunnel.js';
 import { ROHREBENE, ROHRLOECHER, rohrDavor, rohrDrin } from './rohre.js';
 import { FENSTERBANK, FENSTERSACHEN, RANKE, rankeFlaeche } from './fensterplatz.js';
+import { EIMERROHR, EIMERTEILE, eimerFlaeche } from './eimerplatz.js';
 import { FUNDPLATZ, POSTPLAETZE } from './briefschlitz.js';
 import { aufStadtgrund, imStadt, stadtDavor } from './stadt.js';
 import type { AusgangArt, DingArt, DingStand, Durchgang, DurchgangArt, Flaeche, Gang, Hausstand, KartonwegArt, LeiterArt, MenschZustand, Pannenart, Punkt, Punkt3, Raum, Rechteck, SpielArt, WaffenArt, WerkzeugArt } from './typen.js';
 import { BIOSPHAERE, GLASHAUS, KLAPPE, SCHLUPFLOCH, VERSATZ, imGlashaus, klappenFlaeche } from './biosphaere.js';
-import { DURCHGANG, FLITZER, KANTE, KARTONWERTE, KLETTERN, MENSCH } from './werte.js';
+import { DURCHGANG, FARBEIMER, FLITZER, KANTE, KARTONWERTE, KLETTERN, MENSCH } from './werte.js';
 import { BETT, BETTKASTEN, BETTSTUECKE, unterBett, type Bettart } from './bett.js';
 import { gitter } from './irrgang.js';
 
@@ -564,7 +565,7 @@ export const KAESTEN: readonly (Punkt3 & { nr: number })[] = [
 
 /** Alles, was die ganze Runde bleibt, wo es ist. Was beweglich ist, legt festmacher() dazu. */
 export const FEST: readonly Flaeche[] = [
-  BODEN, GARAGENBODEN, ...MAUERN, ...KARTONWAENDE, ...MOEBEL, ...BIOSPHAERE, ...HOCHPLATTEN, ...MASCHINENTEILE, ...RUMPF, ...RUTSCHENTEILE, ...TREPPE, ...AUSSENWAENDE, ...HINDERNISSE, ...FLIEGERTEILE,
+  BODEN, GARAGENBODEN, ...MAUERN, ...KARTONWAENDE, ...MOEBEL, ...BIOSPHAERE, ...HOCHPLATTEN, ...MASCHINENTEILE, ...RUMPF, ...RUTSCHENTEILE, ...TREPPE, ...AUSSENWAENDE, ...HINDERNISSE, ...FLIEGERTEILE, ...EIMERTEILE,
   { id: 'dachpult', x: DACHPULT.x, z: DACHPULT.z, b: DACHPULT.b, t: DACHPULT.t, y: DACHPULT.h, dicke: DACHPULT.h, spitz: true },
   // Über einem Mauseloch geht die Mauer weiter: Wer darin springt, stößt sich den Kopf.
   ...MAUSELOECHER.map((l, i): Flaeche => ({ id: `sturz-${i}`, ...laengs(l.achse, MAUER[l.achse], MAUER.dicke, [l.von, l.bis]), y: MAUER.hoehe, dicke: MAUER.hoehe - LOCHHOEHE })),
@@ -679,8 +680,8 @@ export const flitzerKoerper = (fest: readonly Flaeche[], dinge: readonly DingSta
  */
 export function festmacher(): (stand: Hausstand) => readonly Flaeche[] {
   let da: string | null = null, liste: readonly Flaeche[] = FEST;
-  return ({ dinge, streiche, flitzer, pflanze, terrarium }) => {
-    const stehend = dinge.filter((d) => d.lage === 'steht' && (DINGMASS[DINGE[d.nr]!.art].beine || istDeckel(d))), auto = [...autoFlaeche(streiche), ...(flitzer?.lage === 'steht' ? [flitzerFlaeche(flitzer)] : []), ...(pflanze?.stufe === 'gewachsen' ? [rankeFlaeche()] : []), ...klappenFlaeche(terrarium)];
+  return ({ dinge, streiche, flitzer, pflanze, terrarium, eimer }) => {
+    const stehend = dinge.filter((d) => d.lage === 'steht' && (DINGMASS[DINGE[d.nr]!.art].beine || istDeckel(d))), auto = [...autoFlaeche(streiche), ...(flitzer?.lage === 'steht' ? [flitzerFlaeche(flitzer)] : []), ...(pflanze?.stufe === 'gewachsen' ? [rankeFlaeche()] : []), ...klappenFlaeche(terrarium), ...eimerFlaeche(eimer)];
     const jetzt = `${auto.map((f) => `${f.x}:${f.y}:${f.z}`).join()} ${stehend.map((d) => `${d.nr}:${d.x}:${d.z}`).join(' ')}`;
     if (jetzt === da) return liste;
     da = jetzt;
@@ -784,7 +785,7 @@ export const liegtUeber = (f: Flaeche, x: number, z: number): boolean => (f.rund
   : Math.abs(x - f.x) <= f.b / 2 + EPS && Math.abs(z - f.z) <= f.t / 2 + EPS);
 const AUS_KARTON: ReadonlySet<DurchgangArt> = new Set<KartonwegArt | LeiterArt>(['bodenloch', 'wandloch', 'seil', 'startloch', 'leiter']);
 /** Führen von einem Ort im Haus zum anderen. */
-const NACH_INNEN: ReadonlySet<DurchgangArt> = new Set<DurchgangArt>(['brett', 'rohrloch', 'bretterloch', 'rutsche', 'schiffsluke', 'steigrohr']);
+const NACH_INNEN: ReadonlySet<DurchgangArt> = new Set<DurchgangArt>(['brett', 'rohrloch', 'bretterloch', 'rutsche', 'schiffsluke', 'steigrohr', 'farbrohr']);
 const durchgang = (art: DurchgangArt, a: Punkt3, b: Punkt3): Omit<Durchgang, 'nr'> => {
   const karton = AUS_KARTON.has(art);
   return { art, a, b, hinaus: !NACH_INNEN.has(art) && !karton, karton, unten: art === 'brett' || art === 'rohrloch' || art === 'luke' || art === 'bodenloch' || art === 'grabung' || art === 'toilette' };
@@ -836,6 +837,8 @@ export const DURCHGAENGE: readonly Durchgang[] = [
   durchgang('flieger', KANONENPLATZ, KANONENPLATZ), durchgang('steigrohr', STEIGROHR.unten, STEIGROHR.oben),
   // Unten in der Pappe, in der Lücke zwischen Schachtelstapel und Papprolle: Da laufen beim Anpfiff alle hinaus.
   ausKarton('startloch', 'z', 1, 27.3),
+  // In der Garage zweigt das Rohr in der Wand nach oben ab, auf das Brett mit dem Farbeimer.
+  durchgang('farbrohr', EIMERROHR.innen, EIMERROHR.oben),
 ].map((d, nr) => ({ ...d, nr }));
 /** Die Wege, zu denen man hinaufspringen muss. Einer davon gilt. */
 export const KARTONWEGE: readonly Durchgang[] = DURCHGAENGE.filter((d) => d.karton && d.art !== 'leiter' && d.art !== 'startloch');
@@ -893,12 +896,15 @@ const FREIHALTEN: readonly Punkt[] = [
 export const AUSGAENGE: readonly Durchgang[] = DURCHGAENGE.filter((d) => d.hinaus && d.art !== 'flieger');
 export const FLIEGERWEG: Durchgang = DURCHGAENGE.find((d) => d.art === 'flieger')!;
 export const STEIGWEG: Durchgang = DURCHGAENGE.find((d) => d.art === 'steigrohr')!;
+export const FARBWEG: Durchgang = DURCHGAENGE.find((d) => d.art === 'farbrohr')!;
+/** In diesen klettert man hinauf und rutscht hinunter, und wer springt, kehrt darin um. */
+export const umkehrbar = (nr: number): boolean => nr === STEIGWEG.nr || nr === FARBWEG.nr;
 /** Der eine Ausgang, der unter dem Boden liegt und immer geht. */
 export const GRABUNG: Durchgang = AUSGAENGE.find((d) => d.art === 'grabung')!;
 /** Hier sieht das Alien einen Ausgang: innen davor, beim gegrabenen Gang das Loch im Garten, beim Weg durch die Luft das Rolltor mit dem Loch. */
 export const ausgangOrt = (nr: number): Punkt3 => (nr === GRABUNG.nr ? { ...GRABLOCH, y: 0 } : nr === FLIEGERWEG.nr ? { x: LOCH.x - 0.8, y: 0, z: LOCH.z } : DURCHGAENGE[nr]!.a);
-/** `rueck` macht nur im Steigrohr einen Unterschied: Hinunter rutscht man. */
-export const gangDauer = (d: Durchgang, rueck = false): number => (rueck && d.art === 'steigrohr' ? DURCHGANG.rutscht : DURCHGANG.dauer[d.art]);
+/** `rueck` macht nur in den beiden Rohren nach oben einen Unterschied: Hinunter rutscht man. */
+export const gangDauer = (d: Durchgang, rueck = false): number => (rueck && d.art === 'steigrohr' ? DURCHGANG.rutscht : rueck && d.art === 'farbrohr' ? FARBEIMER.rutscht : DURCHGANG.dauer[d.art]);
 /**
  * Wo man danach steht. Aus einem Loch im Boden springt man heraus und kommt links daneben auf: hinten steht die Leiter, vorn liegen die Bretter. Mitten über dem
  * Loch stünde man in der Luft.
@@ -989,6 +995,18 @@ function gangpunkte({ nr, rueck, von, dauer }: Gang): Gangpunkt[] {
     case 'steigrohr': {
       const um = Math.PI, innen = (y: number): Punkt3 => ({ x: STEIGROHR.x, y, z: STEIGROHR.z }), los = 0.08;
       return [{ ...start, winkel: 0 }, { ...innen(ein.y), bei: los, tut: 'kriecht', winkel: 0 }, { ...innen(aus.y), bei: 1 - los, tut: rueck ? 'rutscht' : 'klettert', winkel: 0 }, { ...aus, bei: 1, tut: 'kriecht', winkel: um }];
+    }
+    // Erst die Sprossen in der Leitung hinauf, dann über der Öffnung durch die Wand, im Glasrohr nach oben und unter der Haube auf das Brett. Auch hier in beide Richtungen dieselben Punkte.
+    // Wo es von der Ebene der Rohre in die Garage wechselt, steht derselbe Ort zweimal.
+    case 'farbrohr': {
+      const { x, z, innen, knick, oben, sprossen } = EIMERROHR, PI = Math.PI, tut = rueck ? 'rutscht' : 'klettert';
+      const punkte: (Punkt3 & { winkel: number; bei: number; tut: MenschZustand })[] = [
+        { ...innen, winkel: rueck ? 1.5 * PI : PI, bei: 0, tut: 'laeuft' }, { ...innen, winkel: PI, bei: 0.04, tut: 'laeuft' }, { ...innen, y: innen.y + sprossen, winkel: PI, bei: 0.17, tut }, { x: innen.x, y: knick, z: innen.z, winkel: rueck ? PI : 0, bei: 0.17, tut },
+        { x, y: knick, z, winkel: rueck ? PI : 0, bei: 0.38, tut: 'kriecht' }, { x, y: oben.y, z, winkel: rueck ? 1.5 * PI : PI / 2, bei: 0.86, tut }, { ...oben, winkel: rueck ? 1.5 * PI : PI / 2, bei: 1, tut: 'kriecht' },
+      ];
+      if (!rueck) return [{ ...start, winkel: PI }, ...punkte.slice(1)];
+      // `tut` gehört zum Stück bis zu einem Punkt: Rückwärts ist es das vom Punkt danach.
+      return [{ ...start, winkel: 1.5 * PI }, ...punkte.slice(0, -1).map((p, i) => ({ ...p, bei: 1 - p.bei, tut: punkte[i + 1]!.tut })).reverse()];
     }
     // Durch die Klappe, und dann immer schneller hinunter.
     case 'rutsche': {

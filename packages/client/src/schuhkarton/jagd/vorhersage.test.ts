@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 
 import { amHohenVorbei, DINGE, DURCHGAENGE, festmacher, GRUND, HANDSPERREN, LEITER, MAUER, TUEREN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { beginneLuftweg, neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bewegung';
+import { EIMER, EIMERBRETT, EIMERROHR } from '@brauweg/schuhkarton-kern/jagd/eimerplatz';
 import { DECKENRING, FLUGZEUGPLATZ, STEIGROHR } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
 import { vorlauf } from '@brauweg/schuhkarton-kern/jagd/handlauf';
 import { neuerFlug, neuesSeil } from '@brauweg/schuhkarton-kern/jagd/luftweg';
@@ -122,7 +123,7 @@ describe('eigene Figur bei 120 ms und 5 % Verlust', () => {
   });
 
   // Durch alle Löcher im Boden geht es gleich tief hinunter: Eines steht für alle.
-  it.each(DURCHGAENGE.filter((d, i, alle) => !d.hinaus && d.art !== 'rohrloch' && d.art !== 'steigrohr' && alle.findIndex((e) => e.art === d.art) === i))('durch: $art', ({ nr, a, b }) => {
+  it.each(DURCHGAENGE.filter((d, i, alle) => !d.hinaus && d.art !== 'rohrloch' && d.art !== 'steigrohr' && d.art !== 'farbrohr' && alle.findIndex((e) => e.art === d.art) === i))('durch: $art', ({ nr, a, b }) => {
     const f = pruefe('Durchgang', {
       start: a, sekunden: 7 + DURCHGANG.dauer[DURCHGAENGE[nr]!.art], tun: 0.6, eingabe: () => ({}),
       vorbereiten: (r) => { r.welt.durchgaenge[nr]!.zustand = 'offen'; },
@@ -233,6 +234,19 @@ describe('eigene Figur bei 120 ms und 5 % Verlust', () => {
     const f = pruefe('Steigrohr', { start: { x: STEIGROHR.unten.x, y: 0, z: STEIGROHR.unten.z - 1.5 }, sekunden: 9, eingabe: (_t, ort) => ({ z: ort.y > 1 ? 0 : 1 }) });
     for (const { server, verlauf } of f.fahrten) { expect(server.y).toBeCloseTo(STEIGROHR.oben.y, 1); expect(verlauf.at(-1)!.y).toBeCloseTo(STEIGROHR.oben.y, 1); }
     expect(f.groesster).toBeLessThan(1);
+  });
+
+  it('steigt im Rohr am Abzweig hinauf zum Farbeimer, stößt sich oben an ihm und läuft um ihn herum', () => {
+    const f = pruefe('Farbrohr', { start: { ...EIMERROHR.innen }, sekunden: 11, eingabe: (t, ort) => {
+      if (ort.y < EIMERBRETT.y - 0.05) return { z: t < 1 ? -1 : 0 };
+      // Erst geradewegs gegen den Eimer, dann an der Wand entlang dahinter.
+      const ziel = t < 6 ? EIMER : ort.x < EIMER.x - 1 && ort.z > 48.2 ? { x: ort.x, z: 48 } : { x: EIMER.x, z: 48 }, weit = Math.hypot(ziel.x - ort.x, ziel.z - ort.z);
+      return weit < 0.3 ? {} : { x: (ziel.x - ort.x) / weit, z: (ziel.z - ort.z) / weit };
+    } });
+    for (const { server, verlauf } of f.fahrten) { expect(server.y).toBeCloseTo(EIMERBRETT.y, 1); expect(verlauf.at(-1)!.y).toBeCloseTo(EIMERBRETT.y, 1); expect(Math.min(...verlauf.filter((v) => v.y > EIMERBRETT.y - 0.05).map((v) => Math.hypot(v.x - EIMER.x, v.z - EIMER.z)))).toBeGreaterThan(EIMER.rand); }
+    // Einen Takt früher oder später oben: Das misst die Höhe zwischen den beiden Ebenen mit. Zu sehen ist davon nichts, denn dazwischen steht nie jemand.
+    expect(f.fahrten.flatMap(({ verlauf }) => verlauf.filter((v) => v.y > ROHREBENE + EIMERROHR.sprossen + 0.05 && v.y < EIMERROHR.knick - 0.05))).toEqual([]);
+    expect(f.daneben).toBeLessThan(0.05);
   });
 
   it('hangelt sich am Seil im Takt hinauf und fliegt im Papierflugzeug: Gerät und Server rechnen dieselbe Bahn', () => {

@@ -5,14 +5,15 @@
  * ihm nur die Sicht zurechtgelegt und aus der Antwort eine Beschriftung. Dazu kommt, wer gerade gar nicht drücken kann.
  * tun.test.ts vergleicht die Beschriftung mit echten Runden.
  */
-import { DURCHGAENGE, LEITER, STEIGWEG, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DURCHGAENGE, LEITER, STREICHE, umkehrbar } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { eimerPause } from '@brauweg/schuhkarton-kern/jagd/eimer';
 import { imStadt } from '@brauweg/schuhkarton-kern/jagd/stadt';
 import { lageVon } from '@brauweg/schuhkarton-kern/jagd/fliegerlage';
-import { aliensIn, alleSchluessel, dachFrei, istVersorgt, kannAnsetzen, kannKnacken, streicheAus, streichpause, vorDurchgang, vorStreich, vorTerrarium, werkzeugFuer, wirkungVonTun, type TunLage } from '@brauweg/schuhkarton-kern/jagd/tun';
+import { aliensIn, alleSchluessel, dachFrei, istVersorgt, kannAnsetzen, kannKnacken, streicheAus, streichpause, vorDurchgang, vorEimer, vorStreich, vorTerrarium, werkzeugFuer, wirkungVonTun, type TunLage } from '@brauweg/schuhkarton-kern/jagd/tun';
 import { untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { Ausgangfarbe, DurchgangArt, KartonwegArt, MenschSicht, Sicht, SpielArt, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { klebelage } from '@brauweg/schuhkarton-kern/jagd/wandkleben';
-import { ALIEN, TERRARIUMWERTE, WURF } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { ALIEN, FARBEIMER, TERRARIUMWERTE, WURF } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { traegerVon } from './aliens';
 
@@ -29,7 +30,7 @@ export type TatArt =
   /** Das Werkzeug an seinem Ausgang anbringen: ein Druck, und es sitzt. */
   | 'ansetzen'
   /** Hindurch; jeder Durchgang hat sein eigenes Wort und Bild. Die Wege oben im Schuhkarton und die Rohre haben keinen Knopf, da läuft man hinein. */
-  | Exclude<DurchgangArt, KartonwegArt | 'rohrloch' | 'flieger' | 'steigrohr'>
+  | Exclude<DurchgangArt, KartonwegArt | 'rohrloch' | 'flieger' | 'steigrohr' | 'farbrohr'>
   /** Unter einem Loch: wieder hinauf. */
   | 'hinauf'
   /** An der Hecke: mit den Armen nachhelfen. */
@@ -40,6 +41,8 @@ export type TatArt =
   | 'hahn' | 'heizung'
   /** Der dicke Knopf in der Garage: Er klappt das Dach auf und wieder zu. */
   | 'dach'
+  /** Der große Farbeimer oben auf seinem Brett. */
+  | 'kippen'
   /** Die Pflanze auf der Fensterbank. */
   | 'giessen'
   /** Der Weg durch die Luft: an die Hakenkanone, abdrücken, ans Seil, daran hinauf im Takt, ins Papierflugzeug. Und im Steigrohr: wieder hinunter. */
@@ -102,6 +105,7 @@ const ringsum = (sicht: Sicht, ich: MenschSicht): TunLage => ({
   terrarium: { bereit: sicht.terrarium.bereit, besetzt: sicht.terrarium.besetzt && sicht.ich.knack?.ziel.art !== 'terrarium' },
   flitzer: sicht.flitzer,
   dach: dachFrei(sicht.dach, sicht.zeit),
+  eimer: sicht.eimer.lage === 'steht',
   durstig: sicht.pflanze.stufe === 'trocken',
   flieger: lageVon(sicht.flieger, sicht.zeit),
 });
@@ -115,6 +119,8 @@ function pauseHier(sicht: Sicht, { figur, streiche, terrarium }: TunLage): Pause
     const { vorbei, wieder } = sicht.terrarium;
     return vorbei || wieder === null || sicht.kreatur?.lage !== 'drin' ? { art: 'terrarium', lage: vorbei ? 'vorbei' : 'spaeter', rest: 0, stand: null } : zaehlt('terrarium', wieder - sicht.zeit, TERRARIUMWERTE.pause);
   }
+  const eimer = vorEimer(figur) ? eimerPause(sicht.eimer, sicht.zeit) : null;
+  if (eimer !== null) return zaehlt('kippen', eimer - sicht.zeit, FARBEIMER.hin + FARBEIMER.kippt + FARBEIMER.faellt + FARBEIMER.pause);
   // In der Übung gibt es keine.
   const nr = sicht.zusatz.streich ? vorStreich(figur) : null;
   if (nr === null || streiche[nr]!.bereit) return null;
@@ -141,7 +147,7 @@ export function wasTutTun(sicht: Sicht, ich: MenschSicht): Tat {
   if (inDerHand(sicht, ich.id) || ich.zustand === 'zappelt') return tat('zappeln', ich.zappeln);
   // Auf den Sprossen zieht man wie an einer Hecke: Sie bringen einen auch so hinauf, im Takt nur schneller. Oben am Rand fällt man nur noch hinunter.
   if (ich.gang === LEITER.nr && (ich.zustand === 'laeuft' || ich.zustand === 'klettert')) return tat('ziehen');
-  if (ich.gang === STEIGWEG.nr) return tat('umkehren');
+  if (ich.gang !== null && umkehrbar(ich.gang)) return tat('umkehren');
   if (ich.zustand === 'zielt') return tat('schiessen');
   if (ich.zustand === 'hangelt') return tat('seiltakt');
   if (ich.zustand === 'fliegt') return tat('unterwegs');
@@ -163,9 +169,9 @@ export function wasTutTun(sicht: Sicht, ich: MenschSicht): Tat {
     case 'ansetzen': return { ...tat('ansetzen'), werkzeug: werkzeugFuer(wirkung.nr)!, farbe: sicht.durchgaenge[wirkung.nr]!.farbe };
     case 'terrarium': return tat('terrarium', riegelStand(sicht.terrarium), ich.zustand === 'knackt');
     case 'streich': return tat(STREICHTAT[wirkung.nr]!);
-    case 'einsteigen': case 'aussteigen': case 'dach': case 'zielen': case 'hangeln': case 'abheben': return tat(wirkung.art);
+    case 'einsteigen': case 'aussteigen': case 'dach': case 'kippen': case 'zielen': case 'hangeln': case 'abheben': return tat(wirkung.art);
     case 'giessen': return tat('giessen', null, ich.zustand === 'knackt');
     // Durch das Loch, das er selbst gegraben hat, geht es nicht wieder hinauf ins Haus, sondern hinaus.
-    case 'hindurch': return tat(untenDrin(ich.y) && !DURCHGAENGE[wirkung.nr]!.hinaus ? 'hinauf' : DURCHGAENGE[wirkung.nr]!.art as Exclude<DurchgangArt, KartonwegArt | 'rohrloch' | 'flieger' | 'steigrohr'>);
+    case 'hindurch': return tat(untenDrin(ich.y) && !DURCHGAENGE[wirkung.nr]!.hinaus ? 'hinauf' : DURCHGAENGE[wirkung.nr]!.art as Exclude<DurchgangArt, KartonwegArt | 'rohrloch' | 'flieger' | 'steigrohr' | 'farbrohr'>);
   }
 }

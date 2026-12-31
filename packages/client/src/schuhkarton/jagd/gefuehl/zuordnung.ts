@@ -172,6 +172,11 @@ export const ZUORDNUNG: Tafel = {
   klebt: (e, u) => (e.mensch === u.ich ? g(3, dumpf(160, 1, 60), dumpf(40, 0.5, 40), fein(30, 0.4)) : u.rolle === 'alien' ? g(3, dumpf(90, 0.8)) : { stumm: 'Der Aufprall war schon zu spüren.' }),
   // Ein Zupfen je Arm, dann gibt es nach.
   pelltAb: (e, u) => (e.mensch === u.ich ? g(2, fein(25, 0.4, 180), fein(25, 0.5, 220), dumpf(40, 0.45)) : FREMD),
+  eimerKippt: (e, u) => (e.mensch === u.ich ? g(2, dumpf(45, 0.4, 60), dumpf(90, 0.65)) : FREMD),
+  // Wen er trifft, der spürt den Eimer; wer ihn gekippt hat, dass es geklappt hat.
+  eimerKnallt: (e, u) => (u.rolle === 'alien' ? (e.hand ? g(3, dumpf(140, 1, 40), fein(60, 0.5, 40), fein(60, 0.4)) : nah(u.weit(e), 3, 26, (k) => g(2, dumpf(40 + 60 * k, 0.3 + 0.5 * k))))
+    : u.ich !== null && e.menschen.includes(u.ich) ? g(3, dumpf(150, 1, 40), fein(60, 0.5, 40), fein(60, 0.4)) : e.mensch === u.ich ? g(3, dumpf(120, 0.9)) : nah(u.weit(e), 3, 20, (k) => g(2, dumpf(40 + 60 * k, 0.3 + 0.5 * k)))),
+  eimerWinde: (e, u) => (e.oben && u.rolle === 'mensch' ? nah(u.weit(e), 1, 6, (k) => g(1, dumpf(30, 0.5 * k))) : { stumm: 'Die Winde hört man nur.' }),
 };
 export const EREIGNISARTEN = Object.keys(ZUORDNUNG) as readonly Ereignisart[];
 

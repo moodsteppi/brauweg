@@ -166,6 +166,8 @@ export const VORHABEN = {
   koeder: [35, 90] as Spanne, koederWeit: 2.5,
   /** Dasselbe für das Terrarium. Nach so vielen Fehlern an einem Stück lässt er es bleiben: Das Alien ist dann ohnehin unterwegs. */
   terrarium: [45, 110] as Spanne, terrariumWeit: 10, terrariumFehler: 3,
+  /** Dasselbe für den Farbeimer in der Garage: nur, wenn dort gerade eine Hand so nah (m) an seinem Aufschlag herumsucht. Oben wartet er so lange (ab dem Entschluss), bis sie `eimerNah` darunter ist. */
+  eimer: [30, 90] as Spanne, eimerWeit: 11, eimerHand: 11, eimerNah: 2.6, eimerWartet: 22,
   /** So viel näher muss ein anderes Gartentor sein, bevor er unterwegs umkehrt. */
   tortreue: 2.5,
   /** So viele von hundert nehmen sich den Weg durch die Luft vor: Er ist lang und geht meistens schief. Oben warten sie so lange (s) auf das Loch im Tor, und nach dieser Zeit lassen sie es ganz. */

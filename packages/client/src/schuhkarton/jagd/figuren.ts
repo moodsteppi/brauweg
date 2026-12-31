@@ -2,6 +2,7 @@
 import { Group, Vector3, type Matrix4 } from 'three';
 
 import { flaecheUnter } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { KNALLUM, LOSUM } from '@brauweg/schuhkarton-kern/jagd/eimerplatz';
 import { ROHREBENE } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import { verteileSkins } from '@brauweg/schuhkarton-kern/jagd/skins';
 import { STADTEBENE, STADTFEST } from '@brauweg/schuhkarton-kern/jagd/stadt';
@@ -17,6 +18,7 @@ import type { Tritt } from '../modelle/mensch/tritte';
 import type { Menschfigur } from './modelle/auswahl';
 import { amLagerfeuer, type Fluchtbild } from './modelle/flucht/ablauf';
 import { GLAESER, GLAS, glaslage, GLASPLATZ, GLASZEITEN } from './modelle/glaslage';
+import { Farbhauben } from './modelle/farbhaube';
 import { haubenweite, Schaumhauben } from './modelle/schaumhaube';
 import type { Fuesse } from './laub';
 import { traegerVon } from './oberflaeche/aliens';
@@ -46,6 +48,9 @@ export interface Haltungslage {
 export interface Autositz { mensch: MenschId; ort: Matrix4 }
 const HANDGRIFF: Readonly<Record<number, MenschZustandsname>> = { [AUTO]: 'kurbelt', [DOMINO]: 'schiebt', [LASER]: 'zieht_ab', [FERNSEHER]: 'drueckt', [MOTOR]: 'reisst', [WASSERHAHN]: 'kurbelt', [HEIZREGLER]: 'kurbelt' };
 
+/** Der Farbeimer ist keine Sabotage und hat keine Nummer im Kern; er lässt sich anfassen wie der kleinste Dominostein. */
+export const EIMERGRIFF = -1;
+
 /** Welche Haltung das Modell zeigt und wie schnell. */
 export function haltungAus(l: Haltungslage): { name: MenschZustandsname; tempo: number } {
   if (l.imAuto) return l.zustand === 'faehrt' ? { name: 'faehrt', tempo: l.tempo } : { name: 'haengt_im_auto', tempo: l.takt ?? 0 };
@@ -53,6 +58,7 @@ export function haltungAus(l: Haltungslage): { name: MenschZustandsname; tempo: 
   if (l.zustand === 'zieht_hoch') return { name: 'zieht_hoch', tempo: (l.hoch ?? 0) / KANTE.dauer };
   if (l.zustand === 'geworfen' && l.klebt) return { name: (l.rest ?? 0) > WURF.danach ? 'klebt' : 'liegt_bauch', tempo: l.rest ?? 0 };
   if (l.zustand === 'geworfen') return l.amBoden ? { name: 'liegt', tempo: l.rest ?? SCHLAG.liegen } : { name: 'fliegt', tempo: l.tempo };
+  if (l.zustand === 'sabotiert' && l.sabotage?.nr === EIMERGRIFF) return l.sabotage.t < LOSUM ? { name: 'schiebt', tempo: Math.min(0.8, l.sabotage.t) } : { name: 'staunt', tempo: KNALLUM - l.sabotage.t };
   if (l.zustand === 'sabotiert') return { name: HANDGRIFF[l.sabotage?.nr ?? DOMINO]!, tempo: l.sabotage?.t ?? 0 };
   // Losgelassen schaut er zu, was daraus wird, solange er dabei stehen bleibt.
   if (l.zustand === 'steht' && l.sabotage && l.sabotage.t < zeiten(l.sabotage.nr).ende) return { name: 'staunt', tempo: zeiten(l.sabotage.nr).trifft - l.sabotage.t };
@@ -119,6 +125,8 @@ export class Figuren {
   readonly fuesse: Fuesse[] = [];
   private readonly liste = new Map<MenschId, Figur>();
   private readonly hauben = new Schaumhauben();
+  /** Wen der Farbeimer traf. */
+  private readonly farbhauben = new Farbhauben();
 
   /** Wo der steht, der sich gerade bewegt; `null`: Von ihm hört man nichts. */
   private geht: Punkt3 | null = null;
@@ -133,7 +141,7 @@ export class Figuren {
       this.gruppe.add(gruppe);
       horche((t) => { if (this.geht) beiTritt?.(t, this.geht, gruppe.position.y); });
     }
-    this.gruppe.add(this.hauben.gruppe);
+    this.gruppe.add(this.hauben.gruppe, this.farbhauben.gruppe);
     for (const id of GLAESER) this.liste.set(id, { modell: modelle.get(id)!, da: false, ...VERGESSEN, imGlas: null, skin: id });
   }
 
@@ -174,7 +182,7 @@ export class Figuren {
    */
   stelle(b: Ablaufbild, dt: number, haelt: (id: number) => boolean, eigeneZeigen: boolean, fest: readonly Flaeche[], ebene: Ebene = 'oben', sitz: Autositz | null = null, film: Fluchtfigur | null = null): void {
     this.flecken.length = this.rutscher.length = this.fuesse.length = 0;
-    this.hauben.beginne();
+    this.hauben.beginne(); this.farbhauben.beginne();
     this.besetze(b.neu.sitze);
     const zeit = b.von.zeit + (b.bis.zeit - b.von.zeit) * b.t, sabotage = new Map(b.bis.streiche.flatMap((s) => (s.mensch === null || zeit < s.seit ? [] : [[s.mensch, { nr: s.nr, t: zeit - s.seit }] as const])));
     const ich = b.neu.ich.mensch, taktVon = (s: Sicht, id: MenschId): number | undefined => { const t = traegerVon(s, id)?.traegt; return t ? taktanteil(t, b.um) : undefined; };
@@ -246,7 +254,7 @@ export class Figuren {
 
       // Das Knacken und die Sabotage kennt nur der Server; die Vorhersage steht dabei bloß still.
       const zustand = l !== m && l.zustand === 'steht' && (m.zustand === 'knackt' || m.zustand === 'sabotiert') ? m.zustand : l.zustand;
-      const { name, tempo } = haltungAus({ zustand, blatt: l.blatt ? { ...l.blatt, fuesse: o.y } : null, tempo: l.tempo, amBoden: l.amBoden, hoch: hochVon(l), rest: l.liegt ?? SCHLAG.liegen - (f.geworfen ?? 0), klebt: !!l.klebt, schlupf: l.schlupf, sabotage: sabotage.get(id) ?? null, takt: m.zustand === 'zappelt' ? taktVon(eigen ? b.neu : b.bis, id) : undefined, tanzt: m.tanzt === undefined ? undefined : Math.max(1e-3, zeit - m.tanzt), imAuto });
+      const { name, tempo } = haltungAus({ zustand, blatt: l.blatt ? { ...l.blatt, fuesse: o.y } : null, tempo: l.tempo, amBoden: l.amBoden, hoch: hochVon(l), rest: l.liegt ?? SCHLAG.liegen - (f.geworfen ?? 0), klebt: !!l.klebt, schlupf: l.schlupf, sabotage: m.zustand === 'sabotiert' && b.bis.eimer.lage !== 'steht' && !b.bis.streiche.some((s) => s.mensch === id && s.stufe !== 'vorbei') ? { nr: EIMERGRIFF, t: zeit - b.bis.eimer.seit! } : sabotage.get(id) ?? null, takt: m.zustand === 'zappelt' ? taktVon(eigen ? b.neu : b.bis, id) : undefined, tanzt: m.tanzt === undefined ? undefined : Math.max(1e-3, zeit - m.tanzt), imAuto });
       if (springt) f.modell.zustand(springt); else f.modell.zustand(name, tempo);
       f.modell.unangreifbar(m.blinkt);
       // Sich selbst hört man auch, wenn die Kamera die eigene Figur gerade nicht zeigt.
@@ -255,6 +263,7 @@ export class Figuren {
       this.geht = null;
       f.schaum = l.zustand === 'schwimmt' && imSchaum(o) ? 0 : f.schaum + dt;
       if (gruppe.visible) this.hauben.setze(gruppe.matrixWorld, f.modell.kopf.ort, f.modell.kopf.breit, f.modell.kopf.hoch, haubenweite(f.schaum));
+      if (gruppe.visible) this.farbhauben.setze(gruppe.matrixWorld, f.modell.kopf.ort, f.modell.kopf.breit, f.modell.kopf.hoch, m.bunt ?? null);
 
       if (gruppe.visible && !inHand && !imAuto && l.gang === null && l.zustand !== 'schwimmt') {
         const p = gruppe.position, wo = ebeneVon(o.y), y = l.amBoden || wo === 'tunnel' ? p.y - hoch : bildhoehe({ x: p.x, y: wo === 'rohr' ? ROHREBENE : wo === 'stadt' ? flaecheUnter(p.x, p.z, o.y + 0.1, STADTFEST)?.y ?? STADTEBENE : flaecheUnter(p.x, p.z, o.y + 0.1, fest)?.y ?? 0, z: p.z });
@@ -263,9 +272,9 @@ export class Figuren {
       }
       if ((gruppe.visible || id === ich) && !inHand && !imAuto && l.gang === null && !f.schwebt) this.fuesse.push({ mensch: id, x: o.x, y: o.y, z: o.z, tempo: l.tempo, blatt: l.blatt ?? null });
     }
-    this.hauben.fertig();
+    this.hauben.fertig(); this.farbhauben.fertig();
   }
-  entsorgen(): void { this.hauben.entsorgen(); }
+  entsorgen(): void { this.hauben.entsorgen(); this.farbhauben.entsorgen(); }
 
   /** Stellt sie genau so hin, ohne dass die Regeln etwas davon wissen. Neigen und Rollen gehen um die Hüfte. */
   private setze(f: Figur, { x, y, z, gier, neigt = 0, haltung, tempo }: NonNullable<Fluchtbild['figur']>, sitz: Matrix4 | null, dt: number): void {

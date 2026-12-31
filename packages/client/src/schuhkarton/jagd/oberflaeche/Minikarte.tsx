@@ -28,7 +28,7 @@ import { AUSGANGFARBEN, NETZFARBEN, ROHRFARBE } from '../modelle/formen';
 import { KreaturG, WerkzeugG } from './Bilder';
 import { angetippt, dingtitel, kartendinge, TIPPNAH, type Eintrag, type Zeichen } from './kartendinge';
 import { fliegerzeichen } from './flieger';
-import { Fliegermarke, Garagenplan, Gummimarke, type Fliegerstelle } from './fliegerkarte';
+import { Eimermarke, Fliegermarke, Garagenplan, Gummimarke, type Fliegerstelle } from './fliegerkarte';
 import type { Flaeche } from './kartenzoom';
 import type { Spielquelle, Ziel } from './lage';
 import { stadtkarte, Stadtplan, type Stadtkarte } from './Stadtplan';
@@ -257,7 +257,7 @@ const Dingbild = memo(function Dingbild({ sorte, art, s, gross }: { sorte: Zeich
     case 'karton': return <g transform={`scale(${gross ? 1.8 : 1.2})`}>{ZEICHEN.start}</g>;
     case 'ausgang': return art === 'flieger' ? <Fliegermarke s={s * 0.95} x={0} z={0} stand="zu" /> : <Tuer s={s} x={0} z={0} stand="frage" />;
     case 'kasten': return <Schluessel s={s * 0.9} x={0} z={0} />;
-    case 'streich': return <Streich s={s} x={0} z={0} bereit />;
+    case 'streich': return art === 'eimer' ? <Eimermarke s={s * 0.9} x={0} z={0} /> : <Streich s={s} x={0} z={0} bereit />;
     case 'dach': return <Dach s={s * 0.9} x={0} z={0} />;
     case 'terrarium': return <Tier s={s * 1.15} x={0} z={0} stand="bereit" />;
     case 'tor': return <Tuer s={s} x={0} z={0} stand="offen" />;

@@ -9,6 +9,7 @@ import { ankunft, autoFlaeche, flitzerFlaeche, BADBODEN, BODEN, DURCHGAENGE, FES
 import { BADTEILE } from '../badmoebel.js';
 import { menschSchritt, neueLauffigur } from '../bewegung.js';
 import { gedeckt } from '../deckung.js';
+import { EIMERTEILE, eimerFlaeche } from '../eimerplatz.js';
 import { rankeFlaeche } from '../fensterplatz.js';
 import { GELAENDE, HINDERNISSE, TREPPE, imWasser } from '../grund.js';
 import { gruenBei, gruenTempo } from '../gruen.js';
@@ -139,7 +140,7 @@ const ueberLoch = (x: number, y: number, z: number): boolean => Math.abs(y) < 0.
 function* baueNetz(): Generator<void, Netz> {
   const knoten: Knoten[] = [], zellen: number[][] = [], netz = { knoten, zellen };
   // Gefragt wird bis zwei Zellen weiter, und ein Sprung kommt höchstens so weit, wie man in der Zeit rennt, dazu Körper und Arme.
-  const nah = umgebung(FEST, 2 * R + 1), imSprung = umgebung(FEST, PROBE * DT * MENSCH.tempo + 1.5), stufen = umgebung([BODEN, GARAGENBODEN, ...MOEBEL, ...HOCHPLATTEN, ...RUMPF.filter((f) => !f.spitz), ...TREPPE, ...BIOSPHAERE.filter((f) => !f.spitz), ...HINDERNISSE.filter((h) => !h.spitz), BADBODEN, ...BADTEILE.filter((f) => !f.spitz && f.art !== 'wannengrund')], 0.1);
+  const nah = umgebung(FEST, 2 * R + 1), imSprung = umgebung(FEST, PROBE * DT * MENSCH.tempo + 1.5), stufen = umgebung([BODEN, GARAGENBODEN, ...MOEBEL, ...HOCHPLATTEN, ...RUMPF.filter((f) => !f.spitz), ...TREPPE, ...BIOSPHAERE.filter((f) => !f.spitz), ...HINDERNISSE.filter((h) => !h.spitz), ...EIMERTEILE.filter((f) => !f.spitz), BADBODEN, ...BADTEILE.filter((f) => !f.spitz && f.art !== 'wannengrund')], 0.1);
   for (let i = 0; i < BREIT; i++, yield) for (let j = 0; j < TIEF; j++) {
     /** Ohne alles, was das Alien bewegen kann. */
     const istFrei = (x: number, y: number, z: number): boolean => passt(x, y, z, nah(i, j)) && !ueberLoch(x, y, z);
@@ -236,7 +237,7 @@ export function lagemacher(): (stand: Hausstand) => Lage {
   const festFuer = festmacher();
   let da = '', lage: Lage | null = null;
   return (stand) => {
-    const { dinge, streiche, flitzer, pflanze, terrarium } = stand, auto = [...autoFlaeche(streiche), ...(flitzer?.lage === 'steht' ? [flitzerFlaeche(flitzer)] : []), ...(pflanze?.stufe === 'gewachsen' ? [rankeFlaeche()] : []), ...klappenFlaeche(terrarium)], jetzt = `${auto.map((a) => `${a.x}:${a.z}`).join()} ${dinge.map((d) => `${d.lage}${d.x},${d.z}`).join()}`;
+    const { dinge, streiche, flitzer, pflanze, terrarium, eimer } = stand, auto = [...autoFlaeche(streiche), ...(flitzer?.lage === 'steht' ? [flitzerFlaeche(flitzer)] : []), ...(pflanze?.stufe === 'gewachsen' ? [rankeFlaeche()] : []), ...klappenFlaeche(terrarium), ...eimerFlaeche(eimer)], jetzt = `${auto.map((a) => `${a.x}:${a.z}`).join()} ${dinge.map((d) => `${d.lage}${d.x},${d.z}`).join()}`;
     if (lage && jetzt === da) return lage;
     da = jetzt;
     const { knoten, zellen } = netz(), zu = new Uint8Array(knoten.length), deckt = immerGedeckt().slice();

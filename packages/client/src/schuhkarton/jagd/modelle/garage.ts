@@ -182,8 +182,8 @@ function boden(h: Haus, z: Zufall): void {
 
 function schmuck(h: Haus, ecken: number): void {
   const { k, oben } = h.garage, an = (x: number, y: number, z: number, dreh: number, bau: () => void): void => k.an(oben, () => k.bei(lage(x, y, z, dreh), () => k.stueck(bau)));
-  // Nordwand, neben dem Tor: der Bauplan. Zwei Ecken lösen sich.
-  an(49.9, 6.1, G.z0 + 0.03, 0, () => {
+  // Nordwand: der Bauplan. Zwei Ecken lösen sich. Er hängt höher als das Brett mit dem Farbeimer (farbeimer.ts) und neben dessen Winde.
+  an(50.3, 8.75, G.z0 + 0.03, 0, () => {
     k.blatt([[-2.3, -1.7], [2.2, -1.78], [2.34, 1.5], [2.0, 1.8], [-2.36, 1.74]], { farbe: '#3f6f9c', muster: 'papier', linie: 1.4 });
     k.zug(kreis(1, 26).map(([x, y]): P2 => [x * 1.7, y * 0.36 - 0.1]), '#dfeefa', 4, 0.01, true); k.zug(kreis(1, 20).filter(([, y]) => y >= -0.01).map(([x, y]): P2 => [x * 0.8, y * 0.9 + 0.2]), '#dfeefa', 4, 0.01);
     for (const [a, b, c, d] of [[-1.7, -0.9, 1.7, -0.9], [-1.7, -1.02, -1.7, -0.78], [1.7, -1.02, 1.7, -0.78], [0, -0.5, 0.9, -1.3], [0.9, -1.3, 1.9, -1.3], [-1.9, 1.3, -0.9, 1.3], [-1.9, 1.05, -1.2, 1.05]] as const) k.zug([[a, b], [c, d]], '#dfeefa', 2.6, 0.01);

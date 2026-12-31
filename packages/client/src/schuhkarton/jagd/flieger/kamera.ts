@@ -1,9 +1,11 @@
 /**
  * Die Kamera an der Hakenkanone und im Papierflugzeug. An der Kanone liegt man beinahe auf dem Rücken und schaut zum Ring hinauf, oder über das Raumschiff hinweg auf den Kaugummi im Rolltor; im Flug hängt sie dicht hinter dem Heck,
  * legt sich mit in die Kurve und wird mit dem Tempo weiter. Auf den beiden Brettern unter der Decke bleibt sie dicht hinter ihm: Die gewohnte stünde dort über dem Dach oder hinter der Mauer.
+ * Ebenso auf dem Brett mit dem Farbeimer: Dort drückt ihn die Mauer im Rücken heran, dafür steigt sie höher und schaut steiler hinab.
  * Wer aus dem Steigrohr kommt, schaut dabei zuerst zum Papierflugzeug hinüber.
  * Am Seil bleibt die gewohnte: Dort will man sich nach der Hand umsehen.
  */
+import { EIMERBRETT } from '@brauweg/schuhkarton-kern/jagd/eimerplatz';
 import { GARAGE } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { BRETTER, DECKENRING, FLUGZEUGPLATZ, LOCH, zielstelle } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
 import type { Luftweg, Punkt, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
@@ -17,7 +19,9 @@ import { TORBLICK, ZIELGIER, ZIELORT } from './bedienung';
 const HINTER = { hinten: 3.5, hochkant: 4.4, drueber: 1.15, voraus: 5, folgt: 5.2, legt: 0.34, offen: 58, weiter: 17 } as const;
 const ZIELT = { offen: 62, hochkant: 74, folgt: 0.35 } as const, TOR = { offen: 34, hochkant: 54 } as const;
 /** `hinten`, `hoch`: so weit hinter und über den Füßen, wenn Platz ist. `flacher`: um so viel weniger schaut sie hinab als die gewohnte, quer und hochkant; auf dem kleinen Brett mehr, denn dort geht der Blick in die Ferne. `seitlich`: Er steht nicht genau davor. */
-const BRETTBLICK = { hinten: 2.7, hoch: 1.95, flacher: { steigbrett: [0.32, 0.46], flugbrett: [0.12, 0.3] }, seitlich: 0.4, offen: 60 } as const;
+const BRETTBLICK = { hinten: 2.7, hoch: 1.95, flacher: { steigbrett: [0.32, 0.46], flugbrett: [0.12, 0.3], eimerbrett: [0.05, 0.12] }, seitlich: 0.4, offen: 60 } as const;
+/** Steht er so dicht vor der Mauer, dass sie gar nicht hinter ihn passt: so viel höher, so steil hinab, quer und hochkant, und so weit offen. */
+const GEDRAENGT = { hoeher: 0.75, neigung: [0.86, 0.94], offen: 66 } as const;
 /** So lange (s) gleitet sie von der einen Haltung in die andere. */
 const HINUEBER = 0.55;
 /** So weit bleibt sie von Mauern und Dach weg. */
@@ -34,9 +38,10 @@ function zwaenge({ x, y, z }: Punkt3, er: Punkt): Punkt3 {
   return { x, y: mische(y, klemme(y, LOCH.y - LOCH.hoch * 0.6, LOCH.y + LOCH.hoch * 0.6), u), z: mische(z, klemme(z, LOCH.z - LOCH.breit * 0.65, LOCH.z + LOCH.breit * 0.65), u) };
 }
 
-type Brett = (typeof BRETTER)[number];
+type Brett = Pick<(typeof BRETTER)[number], 'x' | 'y' | 'z' | 'b' | 't'> & { name: (typeof BRETTER)[number]['name'] | 'eimerbrett' };
+const ALLE: readonly Brett[] = [...BRETTER, { name: 'eimerbrett', x: EIMERBRETT.x, y: EIMERBRETT.y, z: EIMERBRETT.z, b: EIMERBRETT.b, t: EIMERBRETT.t }];
 /** Auch mitten im Sprung noch. */
-const brettVon = ({ x, y, z }: Punkt3): Brett | null => BRETTER.find((b) => Math.abs(x - b.x) <= b.b / 2 && Math.abs(z - b.z) <= b.t / 2 && y > b.y - 0.3) ?? null;
+const brettVon = ({ x, y, z }: Punkt3): Brett | null => ALLE.find((b) => Math.abs(x - b.x) <= b.b / 2 && Math.abs(z - b.z) <= b.t / 2 && y > b.y - 0.3) ?? null;
 /** Etwas links neben das Flugzeug, denn links steht er selbst. */
 const ZUM_FLUGZEUG: Blickziel = { x: FLUGZEUGPLATZ.x, z: FLUGZEUGPLATZ.z + 2, steiler: 0 };
 /** Wer aus dem Steigrohr kommt, sieht als Erstes, was da drüben steht. Wer selbst dreht, hat Vorrang (kamera.ts). */
@@ -89,7 +94,10 @@ export class Luftkamera {
   private schaut(brett: Brett, f: Punkt3, sonst: Kameralage, seiten: number): Kameralage {
     const { hinten, hoch, flacher, seitlich, offen } = BRETTBLICK, [quer, hochkantig] = flacher[brett.name], vx = Math.sin(sonst.gier), vz = Math.cos(sonst.gier), h = hochkant(seiten);
     const o = zwaenge({ x: f.x - vx * hinten - vz * seitlich, y: brett.y + hoch + Math.max(0, f.y - brett.y) * 0.5, z: f.z - vz * hinten + vx * seitlich }, f);
-    return { ort: insBild(o), gier: sonst.gier, neigung: sonst.neigung - mische(quer, hochkantig, h), oeffnung: Math.max(offen, sonst.oeffnung) };
+    const frei = { ort: insBild(o), gier: sonst.gier, neigung: sonst.neigung - mische(quer, hochkantig, h), oeffnung: Math.max(offen, sonst.oeffnung) };
+    if (brett.name !== 'eimerbrett') return frei;
+    const eng = klemme(1 - Math.hypot(f.x - o.x, f.z - o.z) / hinten, 0, 1), { hoeher, neigung } = GEDRAENGT;
+    return { ...frei, ort: { ...frei.ort, y: frei.ort.y + hoeher * eng }, neigung: mische(frei.neigung, mische(neigung[0], neigung[1], h), eng), oeffnung: Math.max(frei.oeffnung, mische(offen, GEDRAENGT.offen, eng)) };
   }
 
   private fliegt(dt: number, weg: Extract<Luftweg, { art: 'flug' }>, f: Punkt3 & { winkel: number }, seiten: number): Kameralage {

@@ -342,7 +342,7 @@ describe('Ausgänge und Durchgänge', () => {
   });
 
   // Die Öffnungen der Rohre und die Rutsche sind immer offen: An ihnen hängt nichts. Die Luke im Raumschiff ist geheim und verrät sich nicht. Am Loch zur Garage sieht man die Bretter selbst. Und der gegrabene Ausgang ist unten im Tunnel (unten.test.ts).
-  it.each(DURCHGAENGE.filter((d) => !['rohrloch', 'grabung', 'bretterloch', 'rutsche', 'schiffsluke', 'flieger', 'steigrohr'].includes(d.art)).map((d) => [d.art, d.nr] as const))('%s: zu ist durchkreuzt, offen hat grüne Zettel', (_, nr) => {
+  it.each(DURCHGAENGE.filter((d) => !['rohrloch', 'grabung', 'bretterloch', 'rutsche', 'schiffsluke', 'flieger', 'steigrohr', 'farbrohr'].includes(d.art)).map((d) => [d.art, d.nr] as const))('%s: zu ist durchkreuzt, offen hat grüne Zettel', (_, nr) => {
     const h = baueHaus({ guete: 'niedrig' }), da = (was: string): boolean => knochen(h, `${was}-${nr}-0`)[0] !== 0;
     h.durchgaenge(alle('zu'));
     expect([da('sperre'), da('frei')]).toEqual([true, false]);
@@ -632,7 +632,7 @@ describe('Was Krach macht, was man anstellen kann und wer behalten wurde', () =>
   it('wer durch die Klappe geht, lässt sie schwingen; am Seil und an der Leiter ebenso', () => {
     const h = hausFuer('mensch');
     h.durchgaenge(alle('offen')); laufe(h, 1.5);
-    for (const d of DURCHGAENGE.filter((e) => !['bodenloch', 'wandloch', 'rohrloch', 'grabung', 'bretterloch', 'flieger', 'steigrohr', 'startloch'].includes(e.art))) {
+    for (const d of DURCHGAENGE.filter((e) => !['bodenloch', 'wandloch', 'rohrloch', 'grabung', 'bretterloch', 'flieger', 'steigrohr', 'farbrohr', 'startloch'].includes(e.art))) {
       const da = (): string => ecken(h, d.art === 'leiter' ? /^(fest|wand)-wohnzimmer-lose-/ : d.art === 'rutsche' ? /^rutschklappe$/ : d.art === 'schiffsluke' ? /^schiffsluke-/ : new RegExp(`^(teil|seil)-${d.nr}(-0)?$`)).map((e) => `${e.x.toFixed(5)} ${e.y.toFixed(5)} ${e.z.toFixed(5)}`).join(), still = da();
       h.durch(d.nr); laufe(h, 0.15);
       expect(da(), d.art).not.toBe(still);

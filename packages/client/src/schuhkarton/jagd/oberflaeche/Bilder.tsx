@@ -132,6 +132,7 @@ const STREICH: Partial<Record<Bildart, ReactNode>> = {
   fernseher: FLIMMERT, motor: BOLLERT, hahn: LAEUFT, heizung: KLOPFT,
   einsteigen: <><Kerl x={22} y={12} /><path d="M22 3v9m-4-4 4 4 4-4" stroke={terrakotta} strokeWidth="3.5" /><Cabrio /></>,
   dach: <><path d="M4 44V25h6v19M44 44V25h-6v19" fill={blaugrau} /><path d="M10 25 5 6l6-2 5 19Z" fill={senf} /><path d="m38 25 5-19-6-2-5 19Z" fill={senf} /><path d="m8 10 5-1m-3 8 5-1m25-6-5-1m3 8-5-1" strokeWidth="3.5" /><path d="M24 40V16m-7 7 7-8 7 8" stroke={terrakotta} strokeWidth="5" /></>,
+  kippen: <><path d="M3 45V30h13" fill="none" strokeWidth="5" /><g transform="rotate(62 24 20)"><path d="M14 10a10 9 0 0 1 20 0" fill="none" /><path d="M13 9h22l-3 24H16Z" fill={creme} /><path d="M13 9h22l-1 8H14Z" fill={terrakotta} /></g><path d="M34 22c8 1 9 8 9 22-6 2-10 1-12 0 2-10 1-15-1-18Z" fill={terrakotta} /><path d="M24 40v.1M19 45v.1" stroke={terrakotta} strokeWidth="5" /></>,
   giessen: <><path d="M30 13c13-5 17 16 3 19" stroke={FARBE.tinte} strokeWidth="8" /><path d="M30 13c13-5 17 16 3 19" stroke={blaugrau} strokeWidth="3" /><path d="M15 27 5 13" strokeWidth="8" /><path d="M15 27 5 13" stroke={blaugrau} strokeWidth="3" /><path d="M13 12h20l3 24H12Z" fill={blaugrau} /><path d="M13 19h21" /><path d="M4 21v5m-1 5v5m-1 5v4" stroke={GLAS} strokeWidth="4" /></>,
   aussteigen: <><Cabrio /><path d="M22 25C22 9 32 5 41 9m-6-6 6 6-8 4" strokeWidth="4.5" /></>,
 };

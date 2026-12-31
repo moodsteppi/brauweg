@@ -25,7 +25,7 @@ const anfang = (): DingStand[] => DINGE.map((d) => ({ nr: d.nr, x: d.x, z: d.z, 
 const ganz = (dinge = anfang()): Hausstand => ({ dinge });
 const ZIMMER: readonly Raum[] = ['wohnzimmer', 'kueche', 'schlafzimmer', 'flur'];
 /** Was in der Garage zum Raumschiff und zur Rutsche gehört. Dafür gibt es weiter unten eigene Prüfungen. */
-const inDerGarage = (f: Flaeche): boolean => ['raumschiff', 'rutsche', 'garagentreppe', 'kaefig', 'flugbrett', 'steigrohr', 'steigbrett'].some((art) => f.id.startsWith(art));
+const inDerGarage = (f: Flaeche): boolean => ['raumschiff', 'rutsche', 'garagentreppe', 'kaefig', 'flugbrett', 'steigrohr', 'steigbrett', 'eimerbrett', 'eimerrohr'].some((art) => f.id.startsWith(art));
 /** Freier Abstand zweier Grundrisse; negativ = ineinander. Übereck zählt der größere, da steht nichts voreinander. */
 const luecke = (a: Rechteck, b: Rechteck): number => Math.max(Math.abs(a.x - b.x) - (a.b + b.b) / 2, Math.abs(a.z - b.z) - (a.t + b.t) / 2);
 const breit = 2 * MENSCH.radius;
@@ -252,7 +252,7 @@ test('Durchgänge: beide Enden frei; die Bretter führen hinunter, die Ausgänge
   // Der Käfig wird aufgeschlossen wie ein Ausgang, aber hindurch geht dort niemand (jagd-flieger.test.ts).
   const hinaus = DURCHGAENGE.filter((d) => d.hinaus && d !== FLIEGERWEG);
   assert.deepEqual(DURCHGAENGE.map((d) => d.nr), DURCHGAENGE.map((_, i) => i));
-  assert.deepEqual(DURCHGAENGE.map((d) => d.art), [...LOECHER.map(() => 'brett'), 'klappe', 'fenster', 'luke', 'gitter', 'mauerloch', 'oberlicht', 'abfluss', 'grabung', 'bodenloch', 'bodenloch', 'wandloch', 'wandloch', 'seil', 'leiter', ...ROHRLOECHER.map(() => 'rohrloch'), 'bretterloch', 'rutsche', 'schiffsluke', 'toilette', 'flieger', 'steigrohr', 'startloch']);
+  assert.deepEqual(DURCHGAENGE.map((d) => d.art), [...LOECHER.map(() => 'brett'), 'klappe', 'fenster', 'luke', 'gitter', 'mauerloch', 'oberlicht', 'abfluss', 'grabung', 'bodenloch', 'bodenloch', 'wandloch', 'wandloch', 'seil', 'leiter', ...ROHRLOECHER.map(() => 'rohrloch'), 'bretterloch', 'rutsche', 'schiffsluke', 'toilette', 'flieger', 'steigrohr', 'startloch', 'farbrohr']);
   assert.deepEqual([AUSGAENGE, KARTONWEGE], [hinaus, DURCHGAENGE.filter((d) => d.karton && d !== LEITER && d !== STARTLOCH)]);
   for (const d of DURCHGAENGE.filter((e) => !OHNE_KNOPF.has(e.art) || e.art === 'rohrloch')) {
     if (d === GRABUNG) assert.ok(d.a.y === -TIEFE && imTunnel(d.a.x, d.a.z), 'Die Grabung beginnt unten im Tunnel.');

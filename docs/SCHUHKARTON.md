@@ -356,6 +356,21 @@ gehen. In den Rissen wächst etwas (`steingruen.ts`); Farn, Efeu, Gras und Blüt
 - **Die gesprühte Spinne** (`steinspinne.ts`) ist ein Zeichenbild, Zeile für Zeile nach der Vorlage, mit der Bildschirmschrift darin. Jeder Strich ist Geometrie und wird auf die Steine zugeschnitten: In Fugen und Rissen ist keine Farbe. Groß
   hängt sie an der Südwand über dem Pult. Dem Alien sind die Wände abgeschnitten; damit es sie auch kennt, gibt es einen kleinen ersten Versuch unten an der Nordwand neben der Tür.
 
+**Der Farbeimer** (`jagd/eimer.ts`, Maße in `eimerplatz.ts`, Zahlen in `FARBEIMER`): Neben der Treppe hängt in 4,6 m Höhe ein Brett an der Wand zur Küche, und darauf steht ein Eimer, größer als ein Mensch. Wer ihn kippt, macht Chaos.
+
+- **Hinauf durch das Rohr an der Treppe.** Gleich hinter der Öffnung in der Garage (Öffnung 8) zweigt in der Leitung ein Schacht mit Sprossen nach oben ab. Wer dort gegen das Blech an der Nordseite läuft (`umkehrbar` in `arena.ts`,
+  Durchgang `farbrohr`), steigt hinauf, kommt über der Öffnung durch die Wand und klettert in einem Glasrohr auf das Brett. Ein Druck kehrt um. Zurück läuft man wieder hinein oder springt hinunter, das tut nicht weh. Die Leitung
+  selbst führt weiter wie bisher. Greifen kann einen das Alien oben auf dem Brett, im Glasrohr nicht.
+- **„Kippen“** am großen Knopf: Er stemmt sich 0,9 s dagegen, dann fällt der Eimer 0,6 s und knallt in der Lücke zwischen Wäschekorb und Treppe auf. Bis er über die Kante geht, kann das Alien es verhindern, indem es ihn packt.
+  Danach tritt er an die Kante und schaut ihm nach. Wer drückt, sieht dabei von der Seite zu (`FARBFILM` in `sabotagefilm.ts`), sonst verschwände der Eimer nur hinter dem Brett.
+- **Der Knall ist Krach** wie von einem Krachmacher (`laermt`): Jedes Alien hört die Richtung. Kaputt geht nichts, eine Panne gibt es nicht.
+- **Trifft er die Hand** (2,2 m um den Aufschlag), lässt sie los, was sie hält, und tut 1,5 s nichts. Ihrem Alien klebt 2,5 s lang Farbe am Rand des Bildes, die Mitte bleibt frei (`oberflaeche/Farbrand.tsx`; `alien.eigen.bekleckst`).
+  **Trifft er einen Menschen** (1,5 m), haut es den um wie ein Schlag daneben, und er ist danach 12 s bunt (`bunt` in der Sicht).
+- **Die Farbe bleibt 25 s liegen.** Wer hindurchläuft, rutscht (`glatt`, in der Vorhersage genauso) und hinterlässt danach 18 bunte Tritte. Vier Farben wechseln sich ab.
+- **38 s nach dem Druck steht der nächste da:** Ein Haken senkt sich von der Seilwinde, richtet den leeren auf und zieht ihn voll wieder hinauf. Bis dahin zählt der Knopf herunter wie bei den Dominosteinen. Wo der Eimer gerade ist,
+  rechnet `eimerlage()` allein aus dem Augenblick des Drucks (`sicht.eimer`), darum sehen ihn alle gleich.
+- **Computergegner** steigen ab und zu hinauf, wenn die Hand in der Garage nah an der Stelle ist, und kippen, sobald sie darunter ist. Lohnt es sich nicht mehr, springen sie hinunter.
+
 ### Das Badezimmer
 
 Südlich vom Wohnzimmer, x 4 bis 32 und z 47,2 bis 64 (`BAD` in `jagd/badezimmer.ts`), auf derselben Höhe wie das Haus. Das Alien kommt durch die Tür in der Südwand vom Wohnzimmer (`BADTUER`, x 17,4 bis 21,8), sie schwingt von
@@ -573,6 +588,7 @@ Im Schlafzimmer steht ein Glashaus am Boden, 11 × 8,4 m groß und 5,6 m hoch (`
 - Das Alien sieht sie wie alles andere nur im Licht seiner Hand. Der Blaue hinterlässt ein helleres Blau als seine Jacke, sonst
   verschwände er auf dem blauen Teppich.
 - Aus der Badewanne oder der Pfütze davor bleiben fünf **nasse** Abdrücke, siehe „Das Badezimmer“.
+- Aus der Farbe vom großen Eimer in der Garage bleiben 18 **bunte** Tritte, 30 s lang, siehe „Die Garage“.
 - Platz ist für 360 Abdrücke, danach überschreibt der neue den ältesten.
 
 ### Alien
@@ -901,6 +917,7 @@ packages/schuhkarton-kern/src/jagd            Regeln: ohne Netz, ohne Uhr, ohne 
   gruen.ts  rascheln.ts                       Gras, Büsche und Heckengänge; wer zu lange darin bleibt
   dinge.ts  schluepfen.ts  deckung.ts         heben und wegwehen; der Satz ins Versteck und heraus; wen ein hohes Möbel vor dem Alien verdeckt
   spuren.ts  horchen.ts                       Abdrücke; Schallwelle und Echo
+  eimer.ts  eimerplatz.ts                     der große Farbeimer: kippen, treffen, Farbe auf dem Boden, Seilwinde; seine Maße und wie er fällt
   dach.ts  tanz.ts                            das Dach der Garage: auf und zu, ohne Folgen; Tanzen, nur zum Spaß
   badezimmer.ts  badmoebel.ts                 Grundriss vom Bad und was darin fest steht
   wanne.ts  schwimmen.ts  bad.ts              Wasserstand, Boote, Schaum und Pfütze; wie ein Mensch schwimmt; wie das Wasser steigt und fällt
@@ -950,6 +967,7 @@ packages/client/src/schuhkarton
   jagd/modelle/steinwand.ts       das Mauerwerk der Garage: erst der Plan der Steine, dann der Bau; steingruen.ts (was in Rissen und Fugen wächst) und steinspinne.ts (das Gesprühte) gehören dazu
   jagd/modelle/garagenwege.ts     was sich an ihren Zugängen rührt: Bretter, Klappe der Rutsche, Luke, Tür; garagenleben.ts bewegt, was sonst noch lebt
   jagd/modelle/garagendach.ts     das Dach mit Klappen, Zylindern und Pult, und der Hauch davon für das Alien
+  jagd/modelle/farbeimer.ts, rohraufstieg.ts, farbhaube.ts, eimerfarben.ts   Brett, Glasrohr, Eimer, Seilwinde und Klecks; der Abzweig im Rohr; wer getroffen wurde, ist bunt; die vier Farben
   jagd/modelle/krachzeug.ts       Krachmacher
   jagd/modelle/badezimmer.ts      Wände, Mosaik und Fenster vom Bad; badtuer.ts, wannenbau.ts, badmoebel.ts gehören dazu, badleben.ts bewegt, was sich rührt
   jagd/modelle/wannenleben.ts, badwasser.ts, schaumhaube.ts   Boote, Strahl und Pfütze; das Wasser selbst; der Schaum auf dem Kopf
@@ -1073,7 +1091,7 @@ nicht Gestaltung: Auch wer die Leitung mitliest, erfährt nichts.
 
 ## Protokoll `/ws/schuhkarton`
 
-JSON über WebSocket; Typen in `jagd/protokoll.ts`. `PROTOKOLL` hochzählen, sobald ein altes Gerät die Änderung nicht versteht; zurzeit steht es auf 39, was jede Nummer brachte, steht dort im Kommentar.
+JSON über WebSocket; Typen in `jagd/protokoll.ts`. `PROTOKOLL` hochzählen, sobald ein altes Gerät die Änderung nicht versteht; zurzeit steht es auf 40, was jede Nummer brachte, steht dort im Kommentar.
 
 | Gerät → Server | Bedeutung |
 | --- | --- |

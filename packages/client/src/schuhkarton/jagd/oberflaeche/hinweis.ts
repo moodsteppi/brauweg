@@ -18,6 +18,7 @@ import { DROEHNT, STOERT, STREICH, WURF, istWaffenspiel } from '@brauweg/schuhka
 
 import { GLASENDE } from '../sabotagefilm';
 import { pflichtFuer } from './aliens';
+import { eimersatz, eimersatzAlien } from './eimerhinweis';
 import { fliegersatz, fliegersatzAlien } from './flieger';
 import { stadtsatz, stadtseit, type Stadtseit } from './stadthinweis';
 import { handDroht, hatKnopf, inDerHand, wasFehlt, type Tat } from './tun';
@@ -298,6 +299,8 @@ export function hinweisMensch(sicht: Sicht, ich: MenschSicht | null, tat: Tat | 
   if (echos.some((e) => e.mensch === ich.id && frisch(zeit, e.um, KURZ.gehoert) && zeit >= e.um)) return { text: 'gehoert', ton: 'warnung' };
   const stadt = stadtsatz(sicht, ich, seit.stadt);
   if (stadt) return stadt;
+  const eimer = eimersatz(sicht, ich, (nah, ort) => aliensIn(sicht).some((a) => a.pflicht === null && weit(ort, a.hand) < nah));
+  if (eimer) return eimer;
   const koeder = koedersatz(sicht, ich, stufe);
   if (koeder) return koeder;
   if (frisch(zeit, seit.losSeit, KURZ.los)) return { text: 'befreit', ton: 'gross' };
@@ -361,6 +364,8 @@ export function hinweisAlien(sicht: Sicht, seit: Seit, { echos, gescheppert, abf
   if (alien.kreatur) return ruhig('kreaturHand');
   // Der andere ist gleich weg, und die Hand ist voll.
   if (alien.traegt && sicht.menschen.some((m) => m.id !== alien.traegt!.id && m.zustand !== 'geworfen' && !m.blinkt && !drinnen(m) && weit(m, alien.hand) < WURF.weite)) return { text: 'wirf', ton: 'gross' };
+  const farbe = eimersatzAlien(sicht);
+  if (farbe) return farbe;
   const luft = alien.traegt ? null : fliegersatzAlien(sicht, abflug);
   if (luft?.ton === 'warnung') return luft;
   // Genau so lange, wie der Server auch den Ort dazu schickt.

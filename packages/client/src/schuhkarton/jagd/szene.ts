@@ -42,6 +42,7 @@ import type { Zeiger } from './eingabe/alien';
 import type { Fingerzeig } from './eingabe/nachlauf';
 import { Figuren, type Autositz } from './figuren';
 import { Lianenkamera, LIANENBLICK } from './blattbild';
+import { eimerblick } from './eimerblick';
 import { brettziel, Luftkamera } from './flieger/kamera';
 import { Fliegerszene } from './flieger/szene';
 import { Laubregung, LAUB } from './laub';
@@ -57,6 +58,7 @@ import { Bildklang, bodenAus } from './klang/bildklang';
 import { Biosphaerenklang } from './klang/biosphaerenklang';
 import { Krachklang } from './klang/krachklang';
 import { Stadtklang } from './klang/stadtklang';
+import { eimerton } from './modelle/eimerfarben';
 import { SCHNITT } from './modelle/formen';
 import { glasklaenge, GLASPLATZ } from './modelle/glaslage';
 import { AUTO, lichtAus, marken, MOTOR, zeiten } from './modelle/sabotage/ablauf';
@@ -71,7 +73,7 @@ import { GEISTERT } from './klang/zuordnung';
 import { Ringe } from './modelle/wirkung';
 import { FENSTERGLAS } from './modelle/zimmer';
 import { Pflichtblende } from './pflichtblende';
-import { FLUCHTFILM, GLASFILM, KREATURFILM, Sabotagefilm, STARTFILM, type Filmauftrag } from './sabotagefilm';
+import { FARBENDE, FARBFILM, FLUCHTFILM, GLASFILM, KREATURFILM, Sabotagefilm, STARTFILM, type Filmauftrag } from './sabotagefilm';
 import type { Ablaufbild, Spielablauf } from './spielablauf';
 import { nochOffen, waffenlagen, zielOrt } from './waffenlage';
 import { Nahblick } from './terrarium/nahblick';
@@ -425,6 +427,7 @@ export class Szene {
     this.imBlech = alt.imBlech;
     this.schilder.uebernimm(alt.schilder);
     this.befreit = alt.befreit;
+    this.gekippt = alt.gekippt;
     this.groesse();
     // Hier steht noch die Probekamera vom Aufwärmen, und die Hand zielt, bevor das Bild seine Kamera stellt.
     this.kamera.position.copy(alt.kamera.position);
@@ -516,8 +519,9 @@ export class Szene {
     if (e.art === 'kreaturLaut' && this.ringe) this.echos.push({ x: e.x, y: Math.max(0, e.y), z: e.z, seit: 0, mensch: null, unten: false, staubt: 0 });
     // Eine Panne von allein hat kein Bild, auf das sie warten könnte. Hat eine Sabotage sie ausgelöst, bebt es erst mit dem Einschlag.
     const imFilm = e.art === 'panne' && STREICHE.some((s) => s.spiel === e.spiel && this.sabotageWar.has(s.nr));
-    if (e.art === 'schlag' || e.art === 'dingHin' || (e.art === 'landung' && e.wucht !== undefined) || e.art === 'platsch' || e.art === 'absturz' || KRACHT.has(e.art) || imFilm) this.wartet.push(e);
+    if (e.art === 'schlag' || e.art === 'dingHin' || (e.art === 'landung' && e.wucht !== undefined) || e.art === 'platsch' || e.art === 'absturz' || e.art === 'eimerKnallt' || KRACHT.has(e.art) || imFilm) this.wartet.push(e);
     if (e.art === 'befreit') this.befreit = e.mensch;
+    if (e.art === 'eimerKippt') this.gekippt = e.mensch;
     if (e.art === 'krach') { this.vorrat.haus.krach(e.stelle, e); this.krachklang.krach(e.stelle, this.sanft); }
     if (e.art === 'ausbruch' && this.selbst(e.mensch)) this.hinausDurch = e.durchgang;
     if (e.art === 'durchgang') {
@@ -701,6 +705,8 @@ export class Szene {
   }
   /** Wer die Kreatur zuletzt befreit hat. */
   private befreit: MenschId | null = null;
+  /** Und wer zuletzt den Farbeimer gekippt hat. */
+  private gekippt: MenschId | null = null;
   /** Die letzte eigene Sabotage (drei darf es in einer Runde geben), solange man dabeisteht. Wen die Hand packt oder die Faust umwirft, der muss wieder sehen, wo er ist. Und wer raus ist, sieht einmal, wie er im Glas landet. */
   private filmauftrag({ von, bis, t, neu, eigen }: Ablaufbild): Filmauftrag | null {
     const ich = neu.ich.mensch;
@@ -710,6 +716,8 @@ export class Szene {
     // Der zweite Streich am Motor geht weiter: Das Schiff wirft einen ab und startet. Das sieht man zu Ende, auch wenn man dabei am Boden liegt.
     const start = bis.flieger.start, startet = s?.nr === MOTOR && start !== null && start >= s.seit;
     if (ich === null || !eigen || !m || neu.uhr.phase === 'ende' || m.zustand === 'zappelt' || (m.zustand === 'geworfen' && !(startet && zeit >= start))) return null;
+    // Steht der Eimer wieder, war nichts: Jemand hat ihn vorher weggeholt.
+    if (this.gekippt === ich && bis.eimer.lage !== 'steht' && zeit >= bis.eimer.seit! && zeit < bis.eimer.seit! + FARBENDE) return { nr: FARBFILM, t: zeit - bis.eimer.seit! };
     const k = bis.kreatur, los = this.befreit === ich && k && (k.lage === 'raus' || k.lage === 'frei') ? k.seit - (k.lage === 'frei' ? KREATUR.raus : 0) : null;
     // Zwei zugleich gibt es nicht, aber nacheinander: Es zählt, was zuletzt begann.
     if (los !== null && zeit >= los && (!s || s.seit < los)) return { nr: KREATURFILM, t: zeit - los };
@@ -886,6 +894,7 @@ export class Szene {
     vorrat.haus.badtuer(this.torOffen(b, BADTUER, imBad));
     vorrat.haus.wanne(b.bis.wanne, zeit, b.bis.menschen);
     vorrat.haus.dach(dachweite(b.bis.dach, zeit), dachFrei(b.bis.dach, zeit));
+    vorrat.haus.eimer(b.bis.eimer, zeit);
     vorrat.haus.pflanze(b.bis.pflanze, zeit);
     vorrat.haus.post(b.bis.post, b.bis.dinge[postding(b.bis.post.lieferung)]?.lage !== 'fehlt', b.bis.werkzeuge.some((w) => !w.da && w.x === FUNDPLATZ.x && w.z === FUNDPLATZ.z), zeit);
     // Das Alien sieht über dem Schnitt keine Flügel; hörte es sie, verriete ihm der Klang mehr als sein Bild.
@@ -945,7 +954,14 @@ export class Szene {
       else if (e.art === 'klebt' || e.art === 'pelltAb') zerbroeselt(wirkung, e);
       // Es spritzt über dem Wasser, nicht an den Füßen.
       else if (e.art === 'platsch') wirkung.spritzt({ x: e.x, y: e.y + PEGEL.tief, z: e.z }, { zahl: e.laut ? 18 : 6, farben: WASSERSPRITZER, wucht: e.laut ? 0.62 : 0.28, gross: e.laut ? 0.16 : 0.1 });
-      else if (e.art === 'aufgestemmt') {
+      else if (e.art === 'eimerKnallt') {
+        const da = insBild({ ...e, y: 0.2 });
+        wirkung.aufprall({ ort: da, wucht: 1, ruhig: this.sanft });
+        wirkung.spritzt({ ...da, y: da.y + 0.5 }, { zahl: 26, farben: [eimerton(e.farbe)], wucht: 1, gross: 0.2 });
+        dinge.huepfe(e, 5);
+        this.klappere(e, KLIRRT.schlag, 0.8);
+        this.bebe(e, { ...BEBEN.ding, kraft: BEBEN.ding.kraft * 1.8 }, BEBEN.dingSelbst * 1.4);
+      } else if (e.art === 'aufgestemmt') {
         wirkung.staub(e, 1, 1.2);
         dinge.huepfe(e, 3);
         this.klappere(e, KLIRRT.schlag, 0.7);
@@ -1105,7 +1121,7 @@ export class Szene {
       const ort = inHand && g ? g.getWorldPosition(this.p) : { x: e.x, y: bildhoehe(e), z: e.z };
       if (b.frisch) { this.kameraMensch.neu(e.winkel); this.lianenkamera.neu(); }
       const imBlatt = !inHand && !e.gefuehrt && e.figur.blatt !== null, um = this.lianenkamera.bild(dt, ort, imBlatt ? e.figur : null);
-      const k = this.kameraMensch.bild(dt, { x: um.x, y: um.y, z: um.z, winkel: e.winkel, tempo: e.gefuehrt ? 0 : e.tempo, faehrt: !e.gefuehrt && e.figur.fahrt !== null, stadt: !inHand && imStadt(e.y) }, kamera.aspect, this.netzUnten(b) !== null, inHand ? null : this.blickfang(e), inHand || e.gefuehrt ? null : imBlatt ? LIANENBLICK : brettziel(e) ?? rutschziel(DURCHGAENGE[e.figur.gang?.nr ?? -1]?.art, e.figur.gang?.rueck) ?? sprungziel(e, DURCHGAENGE[kartonweg(b.neu.durchgaenge)?.nr ?? -1]), !inHand && !untenDrin(e.y) && (imIrrgang(ort) || inHoehle(ort)));
+      const k = this.kameraMensch.bild(dt, { x: um.x, y: um.y, z: um.z, winkel: e.winkel, tempo: e.gefuehrt ? 0 : e.tempo, faehrt: !e.gefuehrt && e.figur.fahrt !== null, stadt: !inHand && imStadt(e.y) }, kamera.aspect, this.netzUnten(b) !== null, inHand ? null : this.blickfang(e), inHand || e.gefuehrt ? null : imBlatt ? LIANENBLICK : brettziel(e) ?? eimerblick(e) ?? rutschziel(DURCHGAENGE[e.figur.gang?.nr ?? -1]?.art, e.figur.gang?.rueck) ?? sprungziel(e, DURCHGAENGE[kartonweg(b.neu.durchgaenge)?.nr ?? -1]), !inHand && !untenDrin(e.y) && (imIrrgang(ort) || inHoehle(ort)));
       if (b.frisch) this.nahblick.neu();
       const weg = e.gefuehrt || inHand ? null : e.figur.luftweg;
       if (b.frisch) { this.luftkamera.neu(); this.wandkamera.neu(); }
@@ -1278,7 +1294,7 @@ export class Szene {
     const hand = oben.filter((a) => !a.pflicht).map((a) => a.hand).sort((p, q) => Math.hypot(p.x - e.x, p.z - e.z) - Math.hypot(q.x - e.x, q.z - e.z))[0] ?? null;
     const bild = { figur: e, zeit, hand, welle: horcht && { x: horcht.x, z: horcht.z, weite: wellenweite(horcht, zeit) }, grabung: b.bis.durchgaenge[GRABUNG.nr]!, zu: new Set(b.bis.durchgaenge.filter((d) => DURCHGAENGE[d.nr]!.art === 'brett' && d.zustand !== 'offen').map((d) => d.nr)) };
     // Die Rohre liegen auf Höhe der Zimmer und deckten sie zu, bevor die sich aufgelöst haben: Also kommen und gehen sie mit ihnen.
-    if (this.imBlech) { tunnel.stelle(null); rohre.stelle({ ...bild, da: this.unten }); }
+    if (this.imBlech) { tunnel.stelle(null); rohre.stelle({ ...bild, da: this.unten, auge: this.kamera.position.z }); }
     else { rohre.stelle(null); if (typeof netz === 'number') tunnel.stelle({ ...bild, netz }); }
   }
   /**

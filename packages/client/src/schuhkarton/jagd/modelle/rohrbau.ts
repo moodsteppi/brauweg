@@ -17,6 +17,7 @@ import { HORCHEN, MENSCH, ROHRWERTE } from '@brauweg/schuhkarton-kern/jagd/werte
 import { ABFALL, rohrtiefe } from '../ebene';
 import type { Guete } from '../../modelle/schnittstellen';
 import { ROHRFARBE } from './formen';
+import { baueAufstieg } from './rohraufstieg';
 import { baueStopfen } from './rohrstopfen';
 import { LAUERT, type Tunnelbild } from './tunnelbau';
 
@@ -29,7 +30,7 @@ const QUERSCHNITT: readonly (readonly [number, number])[] = [...[0, 0.38, 0.62, 
 /** So weit reicht der helle Fleck Zimmerboden vor einer Öffnung. */
 const VORPLATZ = 1.15;
 
-export type Rohrbild = Omit<Tunnelbild, 'netz'> & { /** 0 bis 1: Solange man eben erst hineinläuft, ist es noch nicht ganz da. */ da: number };
+export type Rohrbild = Omit<Tunnelbild, 'netz'> & { /** 0 bis 1: Solange man eben erst hineinläuft, ist es noch nicht ganz da. */ da: number; /** Wo die Kamera steht (z). */ auge?: number };
 export interface Rohrmodell { gruppe: Group; stelle(b: Rohrbild | null): void; entsorgen(): void }
 
 /** Was ein Stück ist: Zimmer und Garten im Schnitt, Rohr, Stich zu einer Öffnung (mit Pfeilen am Boden), Ziegel, Holz und der Boden vor einer Öffnung. */
@@ -172,7 +173,7 @@ void main() {
 }`;
 
 export function baueRohre({ guete }: { guete: Guete }): Rohrmodell {
-  const gruppe = new Group(), geometrie = form(), stopfen = baueStopfen(guete);
+  const gruppe = new Group(), geometrie = form(), stopfen = baueStopfen(guete), aufstieg = baueAufstieg(guete);
   gruppe.name = 'rohre';
   gruppe.visible = false;
   const u = {
@@ -185,7 +186,7 @@ export function baueRohre({ guete }: { guete: Guete }): Rohrmodell {
   });
   const netz = new Mesh(geometrie, blech);
   netz.frustumCulled = false;
-  gruppe.add(netz, stopfen.gruppe);
+  gruppe.add(netz, stopfen.gruppe, aufstieg.gruppe);
   return {
     gruppe,
     stelle(b) {
@@ -193,12 +194,13 @@ export function baueRohre({ guete }: { guete: Guete }): Rohrmodell {
       if (!b) return;
       u.uDa.value = b.da;
       // Das Blech löst sich in Punkte auf, der Kram darin kann das nicht: Er ist erst da, wenn das Rohr es fast ganz ist.
-      stopfen.gruppe.visible = b.da > 0.6;
+      stopfen.gruppe.visible = aufstieg.gruppe.visible = b.da > 0.6;
       stopfen.stelle(b.zeit);
+      aufstieg.stelle(b.auge ?? Infinity);
       ROHRLOECHER.forEach((l, i) => { const w = u.uLoch.value[i]!, rot = b.hand && Math.hypot(b.hand.x - l.x, b.hand.z - l.z) < LAUERT ? 1 : 0; w.z += (rot - w.z) * 0.15; });
       u.uFigur.value.set(b.figur.x, b.figur.z);
       if (b.welle) u.uWelle.value.set(b.welle.x, b.welle.z, b.welle.weite, 1 - 0.4 * Math.min(1, b.welle.weite / HORCHEN.weite)); else u.uWelle.value.w = 0;
     },
-    entsorgen() { geometrie.dispose(); blech.dispose(); stopfen.entsorgen(); },
+    entsorgen() { geometrie.dispose(); blech.dispose(); stopfen.entsorgen(); aufstieg.entsorgen(); },
   };
 }

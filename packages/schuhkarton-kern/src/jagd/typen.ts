@@ -67,6 +67,8 @@ export interface Hausstand {
   pflanze?: Pick<PflanzeStand, 'stufe'>;
   /** Die große Klappe vom Terrarium steht offen. */
   terrarium?: { offen: boolean };
+  /** Oben auf dem Brett oder unten auf dem Boden steht er im Weg (eimerplatz.ts). */
+  eimer?: Pick<EimerStand, 'lage'>;
 }
 /** `steht`: geparkt. `faehrt`: Jemand sitzt darin und lenkt. `hand`: Ein Alien hat es, mit oder ohne Fahrer. `rollt`: Niemand lenkt; es fliegt, rutscht oder rollt aus. */
 export type FlitzerLage = 'steht' | 'faehrt' | 'hand' | 'rollt';
@@ -109,6 +111,8 @@ export interface Spur extends Punkt {
   um: number;
   /** Nur Wasser: blass, und schnell wieder trocken. */
   nass?: true;
+  /** Farbe aus dem Eimer in der Garage, ab 1 (EIMERFARBEN in eimerplatz.ts). */
+  bunt?: number;
 }
 
 // ---------------------------------------------------------------- Durchgänge
@@ -133,7 +137,9 @@ export type GaragenwegArt = 'bretterloch' | 'rutsche' | 'schiffsluke';
  * dahinter fängt der Weg erst an. `steigrohr`: in der anderen Ecke der Garage hinauf unter die Decke und wieder herunter.
  */
 export type LuftwegArt = 'flieger' | 'steigrohr';
-export type DurchgangArt = 'brett' | 'rohrloch' | LuftwegArt | GaragenwegArt | KartonwegArt | LeiterArt | AusgangArt;
+/** Aus dem Rohr in der Wand der Garage hinauf auf das Brett mit dem Farbeimer und wieder hinein (eimerplatz.ts). */
+export type EimerwegArt = 'farbrohr';
+export type DurchgangArt = 'brett' | 'rohrloch' | LuftwegArt | EimerwegArt | GaragenwegArt | KartonwegArt | LeiterArt | AusgangArt;
 /** Zu jedem Ausgang gehört eines (WERKZEUG_FUER in arena.ts). */
 export type WerkzeugArt = 'schraubenzieher' | 'brechstange' | 'bolzenschneider' | 'saege' | 'spitzhacke' | 'greifhaken' | 'poempel' | 'schaufel' | 'klobuerste';
 export interface Durchgang {
@@ -443,6 +449,10 @@ export interface Lauffigur extends Punkt3 {
   wurf: boolean;
   /** Hier hängt er an der Wand, kippt herunter und liegt danach davor, bis er wieder steht (wandkleben.ts). */
   klebt: Wandhalt | null;
+  /** So lange klebt noch frische Farbe an den Sohlen: Damit rutscht man (eimer.ts). */
+  glatt: number;
+  /** So lange läuft sie im Rohr schon dort gegen das Blech, wo es zum Farbeimer hinaufgeht. */
+  drang: number;
 }
 
 /** `hopst`: aus der Ruhe Schwung geholt. `landet`: mit den Füßen im Blatt. */
@@ -504,6 +514,12 @@ export interface Fliegerstand {
   bretter: { knarrt: number | null; kippt: number | null }[];
 }
 
+/**
+ * Der große Farbeimer in der Garage (eimer.ts). `steht`: oben auf dem Brett, bereit. `kippt`: Jemand hat ihn angestoßen, er kippt oder fällt. `liegt`: unten, in seiner Farbe. `winde`: Die Seilwinde
+ * zieht den nächsten hinauf. `seit`: wann der letzte angestoßen wurde; daraus rechnen alle, wo er gerade ist. `mal`: der wievielte, davon hängt seine Farbe ab.
+ */
+export interface EimerStand { lage: 'steht' | 'kippt' | 'liegt' | 'winde'; seit: number | null; mal: number }
+
 /** Die Badewanne: Wie weit ist sie übergelaufen (0 bis 1), und läuft der Hahn noch? Daraus folgen Wasserstand und Pfütze (wanne.ts). */
 export interface Wannenstand { ueber: number; auf: boolean }
 /** Was die Bewegung vom Bad wissen muss: wie hoch das Wasser steht, und wo gerade welches Boot treibt. */
@@ -533,6 +549,11 @@ export interface Mensch extends Lauffigur {
   sohle: number;
   /** Nasse Füße, aus der Pfütze oder der Wanne: So viele Tritte sind noch zu sehen. */
   nass: number;
+  /** Farbe aus dem Eimer an den Sohlen: so viele Tritte noch, und welche. */
+  farbtritte: number;
+  farbe: number;
+  /** Der Eimer traf ihn: Bis dahin ist er selbst bunt (in `farbe`). */
+  buntBis: number;
   /** So lange klingt nach, was er angestellt hat (Streich, Krachmacher): Eine Schallwelle findet ihn dann, auch wenn er steht. */
   lautBis: number;
   /** Seit er durch einen Ausgang die Hauswand hinter sich ließ; null = er ist drinnen. Setzt runde.ts, und eine kurze Weile danach weiß das Alien, wo er ist (GARTENWERTE.meldung). */
@@ -592,6 +613,8 @@ export interface Alien {
   /** Eine Schallwelle läuft über den Boden, seit `seit` von hier aus; kurz nach dem Klopfen liegt das noch in der Zukunft. */
   horcht: Welle | null;
   fehlgriffBis: number;
+  /** Der Farbeimer traf seine Hand: So lange klebt ihm noch Farbe am Rand der Augen. */
+  bekleckst: { seit: number; farbe: number } | null;
   wehtBis: number;
   /** Der letzte Wurf und seine Richtung (Länge 1). */
   wurf: (Punkt & { seit: number }) | null;
@@ -804,6 +827,7 @@ export interface Welt {
   streiche: StreichStand[];
   dach: Dachstand;
   wanne: Wannenstand;
+  eimer: EimerStand;
   pflanze: PflanzeStand;
   post: PostStand;
   flieger: Fliegerstand;
@@ -1016,7 +1040,13 @@ export type EreignisInhalt =
   | { art: 'ende'; ergebnis: Ergebnis | null }
   /** Er bleibt an der Wand kleben, gegen die ihn das Alien schleuderte, und löst sich wieder davon. Dass er dagegenflog, sagt vorher `landung`, dass er unten ist, danach noch eine. */
   | ({ art: 'klebt'; mensch: MenschId; wucht: number; pappe: boolean } & Punkt3)
-  | ({ art: 'pelltAb'; mensch: MenschId; pappe: boolean } & Punkt3);
+  | ({ art: 'pelltAb'; mensch: MenschId; pappe: boolean } & Punkt3)
+  /** Jemand stemmt sich gegen den großen Farbeimer in der Garage, und er kippt. */
+  | ({ art: 'eimerKippt'; mensch: MenschId } & Punkt3)
+  /** Er schlägt unten auf. `hand`: Er traf ein Alien. `menschen`: Und diese. */
+  | ({ art: 'eimerKnallt'; mensch: MenschId | null; farbe: number; hand: boolean; menschen: MenschId[] } & Punkt3)
+  /** Die Winde zieht an, und danach steht der nächste oben. */
+  | ({ art: 'eimerWinde'; oben: boolean } & Punkt3);
 
 /** `alien`: Dieses war es, oder nur dieses geht es etwas an. Fehlt, solange es bloß eines gibt oder es keinem gehört. */
 export type Ereignis = EreignisInhalt & { nr: number; um: number; alien?: number };
@@ -1051,6 +1081,8 @@ export interface MenschSicht extends Punkt3 {
   blatt?: Pick<Blattsprung, 'nr' | 'lage' | 'dauer'>;
   /** Nur, solange er an einer Wand klebt, herunterkippt oder davor liegt. */
   klebt?: Wandhalt;
+  /** Nur, solange er voll Farbe ist: welche, ab 1. */
+  bunt?: number;
 }
 
 /** Was beide Seiten über jeden Menschen wissen, auch wenn das Alien ihn gerade nicht sieht. */
@@ -1123,7 +1155,7 @@ export interface AlienSicht {
   pannen: Panne[];
   pflicht: PflichtSicht | null;
   /** Nur für das Alien selbst. */
-  eigen?: { griffPause: number; schlagPause: number; horchPause: number };
+  eigen?: { griffPause: number; schlagPause: number; horchPause: number; bekleckst?: { seit: number; farbe: number } };
 }
 
 /** Wer gerade ausbricht. `seit`: Da ließ er die Hauswand hinter sich. */
@@ -1161,6 +1193,8 @@ export interface Sicht {
   dach: Dachstand;
   /** Läuft das Bad über? Sieht jeder, der hinschaut; das Alien weiß es ohnehin von der Panne. */
   wanne: Wannenstand;
+  /** Der Farbeimer in der Garage: Er steht, fällt oder hängt an der Winde. Sieht jeder, der hinschaut. */
+  eimer: EimerStand;
   /** Wie weit sie gewachsen ist, sieht jeder; ob jemand gießt, das Alien nur in seinem Licht. */
   pflanze: PflanzeSicht;
   post: PostSicht;

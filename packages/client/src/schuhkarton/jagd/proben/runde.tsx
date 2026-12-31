@@ -20,6 +20,7 @@ import { createRoot } from 'react-dom/client';
 import { ankunft, AUSGAENGE, GRABUNG, DINGE, DURCHGAENGE, fachMitte, FLIEGERWEG, KARTON, KARTONSACHEN, KARTONWEGE, LEITER, STARTLOCH, STATIONEN, STREICHE, WAFFENPLAETZE, WAFFE_FUER, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { bettfach } from '@brauweg/schuhkarton-kern/jagd/bett';
 import { beginneGang, beginneLuftweg, neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bewegung';
+import { EIMERROHR, KIPPPLATZ } from '@brauweg/schuhkarton-kern/jagd/eimerplatz';
 import { DECKENRING, FLUGBRETT, FLUGZEUGPLATZ, KANONENPLATZ, STEIGBRETT, STEIGROHR } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
 import { neuerFlug, neuesSeil, neuesZielen } from '@brauweg/schuhkarton-kern/jagd/luftweg';
 import { KRACHMACHER } from '@brauweg/schuhkarton-kern/jagd/krach';
@@ -385,6 +386,21 @@ const LAGEN: Record<string, () => (() => void) | void> = {
       if (welt.menschen[0]!.x < 41.5) setze(0, 45.6, 0, -6, -Math.PI / 2);
       const { zug } = ablauf.vorhersage;
       if (rolle === 'mensch') { ablauf.richtung = () => ({ x: -1, z: 0 }); if (zieht && zug?.sitzt && zug.seit > 0.5) ablauf.ziehe(); } else runde.handeln(1, { art: 'laufen', x: -1, z: 0, springen: false, folge: welt.takt + 1 });
+    };
+  },
+  // Der große Farbeimer; `stand`: rohr (an der Abzweigung), brett (daneben), los (`seit` Sekunden nach dem Druck; `seit=-1`: er drückt nach einer Sekunde selbst). Das Alien hält
+  // die Hand bei `ax`, `az`. `spuren=1`: Der Zweite läuft unten durch die Farbe.
+  eimer: () => {
+    const stand = wahl.get('stand') ?? 'brett', seit = zahl('seit', -1);
+    istDa(zahl('ax', 40), zahl('az', 58));
+    if (stand === 'rohr') { setze(0, zahl('x', EIMERROHR.x), ROHREBENE, zahl('z', 45), zahl('winkel', 0)); setze(1, 47, 0, 58); return; }
+    setze(0, zahl('x', KIPPPLATZ.x), zahl('y', KIPPPLATZ.y), zahl('z', KIPPPLATZ.z), zahl('winkel', 0));
+    setze(1, zahl('x2', 46), 0, zahl('z2', 57), 2);
+    if (stand === 'los' && seit >= 0) welt.eimer = { lage: 'kippt', seit: welt.zeit - seit, mal: zahl('mal', 1) };
+    const da = welt.zeit;
+    return () => {
+      if (stand === 'los' && seit < 0 && welt.zeit - da > 1 && welt.eimer.lage === 'steht') runde.handeln(1, { art: 'tun' });
+      if (wahl.has('spuren')) { const g = welt.menschen[1]!, hin = g.x < 49 || (g.winkel > 0 && g.x < 57); runde.handeln(2, { art: 'laufen', x: hin ? 1 : -1, z: (54.1 - g.z) * 0.5, springen: false, folge: welt.takt + 1 }); }
     };
   },
   // Der Weg durch die Luft; `stand`: kaefig (`auf` Schlösser sind schon auf), offen, zielt, seil (`y`), brett, flug (dazu `x`, `y`, `z`, `winkel`), rohr, steigbrett.

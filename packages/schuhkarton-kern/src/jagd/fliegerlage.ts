@@ -1,7 +1,7 @@
 /**
  * Der Weg durch die Luft: was gerade geht, für Kern, Gerät und Bots. Gehandelt wird in flieger.ts.
  */
-import { STEIGWEG } from './arena.js';
+import { umkehrbar } from './arena.js';
 import { DECKENRING, FLUGZEUGPLATZ, KANONENPLATZ } from './fliegerplatz.js';
 import type { DurchgangSicht, Fliegerstand, Lauffigur, Punkt, Punkt3 } from './typen.js';
 import { DURCHGANG, FLIEGER, FLUG, SEIL } from './werte.js';
@@ -33,7 +33,7 @@ export const lageVon = (s: Fliegerstand, zeit: number): Fliegerlage => ({ seil: 
 
 /** Zu hoch für Griff, Faust und Wurf: oben am Seil, auf den Brettern unter dem Dach, im Flug, solange er hoch ist. Im Steigrohr kommt sie auch unten nicht an ihn heran. */
 export function ausserReichweite(f: Pick<Lauffigur, 'y' | 'luftweg' | 'gang'>): boolean {
-  if (f.gang?.nr === STEIGWEG.nr) return true;
+  if (f.gang && umkehrbar(f.gang.nr)) return true;
   const { luftweg } = f;
   return f.y > (luftweg?.art === 'flug' ? FLUG.greifbar : luftweg?.art === 'seil' ? SEIL.greifbar : FLIEGER.hoch);
 }

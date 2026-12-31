@@ -7,7 +7,7 @@
  * Körper: ein stehender Zylinder. Worauf er steht, entscheidet seine Mitte; woran er stößt, sein ganzer Umfang.
  * Dazu der Eingabepuffer, der aus unregelmäßig eintreffenden Nachrichten einen Schritt je Takt macht.
  */
-import { DURCHGAENGE, ROHRGAENGE, flaecheUnter, flitzerKoerper, gangDauer, gangHaltung, gangOrt, imFall, istFrei, kanteBei, klemme, kreisGegen, liegtUeber, springtAb, stehtImWeg, SPROSSEN_BIS, STEIGWEG, unterkante } from './arena.js';
+import { DURCHGAENGE, ROHRGAENGE, flaecheUnter, flitzerKoerper, gangDauer, gangHaltung, gangOrt, imFall, istFrei, kanteBei, klemme, kreisGegen, liegtUeber, springtAb, stehtImWeg, SPROSSEN_BIS, FARBWEG, STEIGWEG, umkehrbar, unterkante } from './arena.js';
 import { aufsGelaende, imWasser } from './grund.js';
 import { beginneBlattsprung, faengtBlatt, federe, springtInsBlatt } from './blattsprung.js';
 import { fliege, hangle, ziele, type Luftvorfall } from './luftweg.js';
@@ -19,7 +19,7 @@ import { ansatz, drinPruefen, schluepfe } from './schluepfen.js';
 import { STADTEBENE, STADTFEST, imKanal, imStadt, inDerStadt, stadtwechsel } from './stadt.js';
 import { lochBei, TIEFE, untenDrin, zwischenErde } from './tunnel.js';
 import type { Armzug, Badlage, Blattwas, DingStand, Eingabe, Flaeche, Kletterhalt, Lauffigur, MenschZustand, Punkt, Punkt3, Wandhalt } from './typen.js';
-import { BLATT, DURCHGANG, FLITZER, GARTENWERTE, KANTE, KARTONWERTE, KLETTERN, MENSCH, ROHRWERTE, STURZ, TUNNELWERTE, WURF } from './werte.js';
+import { BLATT, DURCHGANG, FARBEIMER, FLITZER, GARTENWERTE, KANTE, KARTONWERTE, KLETTERN, MENSCH, ROHRWERTE, STURZ, TUNNELWERTE, WURF } from './werte.js';
 import { bleibKleben, haengtAnWand, haltBei, klebeSchritt } from './wandkleben.js';
 
 /** Was in einem Schritt geschah. runde.ts macht daraus Ereignisse, das Gerät Klang und Staub. */
@@ -75,7 +75,7 @@ const zaehle = (rest: number, dt: number): number => (rest - dt < EPS ? 0 : rest
 
 export const neueLauffigur = (ort: Punkt3, winkel = 0): Lauffigur => ({
   x: ort.x, y: ort.y, z: ort.z, vx: 0, vz: 0, vy: 0, winkel, tempo: 0, amBoden: true, zustand: 'steht',
-  absprungY: ort.y, kanteBis: ort.y, hochzug: null, klettert: null, gang: null, schlupf: null, drin: null, fahrt: null, sprungWunsch: 0, nachsicht: 0, sprungUnten: false, liegt: 0, aufrappeln: null, schwimmt: null, luftweg: null, blatt: null, wurf: false, klebt: null,
+  absprungY: ort.y, kanteBis: ort.y, hochzug: null, klettert: null, gang: null, schlupf: null, drin: null, fahrt: null, sprungWunsch: 0, nachsicht: 0, sprungUnten: false, liegt: 0, aufrappeln: null, schwimmt: null, luftweg: null, blatt: null, wurf: false, klebt: null, glatt: 0, drang: 0,
 });
 
 /** Nur die Felder der Bewegung, als Kopie. So geht die eigene Figur an das Gerät. */
@@ -89,7 +89,7 @@ export const lauffigurVon = (f: Lauffigur): Lauffigur => ({
   drin: f.drin,
   fahrt: f.fahrt && { ...f.fahrt },
   sprungWunsch: f.sprungWunsch, nachsicht: f.nachsicht, sprungUnten: f.sprungUnten, liegt: f.liegt, aufrappeln: f.aufrappeln && { ...f.aufrappeln }, schwimmt: f.schwimmt && { ...f.schwimmt }, luftweg: f.luftweg && { ...f.luftweg }, blatt: f.blatt && { ...f.blatt, von: { ...f.blatt.von } },
-  wurf: f.wurf, klebt: f.klebt && { ...f.klebt },
+  wurf: f.wurf, klebt: f.klebt && { ...f.klebt }, glatt: f.glatt, drang: f.drang,
 });
 
 /** Lässt eine Figur dort fallen, wo sie ist, etwa aus der Hand entwischt. Ändert sie unmittelbar. */
@@ -154,7 +154,7 @@ export function menschSchritt(alt: Lauffigur, eingabe: Eingabe, dt: number, fest
   } else if (f.klebt && haengtAnWand(f)) klebe(f, f.klebt, dt, fest, vorfaelle);
   else if (f.luftweg) durchDieLuft(f, f.luftweg, lenkung, eingabe.zieht === true, fest, dt, vorfaelle);
   else if (f.gang) hindurch(f, eingabe.zieht === true, dt, vorfaelle);
-  else if (insRohr(f, lenkung, vorfaelle) || insSteigrohr(f, lenkung, vorfaelle)) hindurch(f, false, dt, vorfaelle);
+  else if (insRohr(f, lenkung, vorfaelle) || insSteigrohr(f, lenkung, vorfaelle) || insFarbrohr(f, lenkung, dt, vorfaelle)) hindurch(f, false, dt, vorfaelle);
   else if (untenDrin(f.y) && !imStadt(f.y)) untenLaufen(f, lenkung, dt, vorfaelle);
   else if (f.hochzug) hochziehen(f, fest, dt);
   else if (f.schwimmt) schwimmen(f, lenkung, eingabe.zieht === true, fest, bad, dt, vorfaelle);
@@ -177,6 +177,7 @@ export function menschSchritt(alt: Lauffigur, eingabe: Eingabe, dt: number, fest
   // Erst nach dem Prüfen herunterzählen, sonst wäre der Vorlauf um einen Takt kürzer als angegeben.
   f.sprungWunsch = zaehle(f.sprungWunsch, dt);
   f.liegt = zaehle(f.liegt, dt);
+  f.glatt = zaehle(f.glatt, dt);
   if (f.liegt === 0) { f.aufrappeln = null; f.klebt = null; }
   f.zustand = zustandVon(f, lenkung);
   return { figur: f, vorfaelle };
@@ -393,7 +394,7 @@ export function beginneGang(f: Lauffigur, nr: number, rueck: boolean): void {
 /** Von allein geht es immer. Auf der Leiter bringt jeder Zug im Takt sie ein Stück weiter, bis sie oben ist; danebenliegen kostet nichts. */
 function hindurch(f: Lauffigur, zieht: boolean, dt: number, vorfaelle: Vorfall[]): void {
   const g = f.gang!, vorher = { x: f.x, y: f.y, z: f.z }, flog = springtAb(g);
-  if (g.nr === STEIGWEG.nr && f.sprungWunsch > 0) kehreUm(g);
+  if (umkehrbar(g.nr) && f.sprungWunsch > 0) kehreUm(g);
   g.rest = zaehle(g.rest, dt + (g.zug ? schwinge(g.zug, zieht, dt, KARTONWERTE.zug) : 0));
   if (g.zug && 1 - g.rest / g.dauer >= SPROSSEN_BIS) g.zug = null;
   const { winkel, ...ort } = gangOrt(g), fliegt = springtAb(g);
@@ -444,6 +445,24 @@ function insSteigrohr(f: Lauffigur, lenkung: Punkt, vorfaelle: Vorfall[]): boole
   if (!f.amBoden || f.liegt > 0 || f.hochzug || f.klettert || f.schlupf || lenkung.z < ROHRWERTE.will || lenkung.z < Math.hypot(lenkung.x, lenkung.z) * ROHRWERTE.geradezu) return false;
   const { a, b, nr } = STEIGWEG, rueck = Math.abs(f.y - b.y) < 0.3, ende = rueck ? b : a;
   if (Math.abs(f.y - ende.y) > MENSCH.stufe || Math.abs(f.x - ende.x) > ROHRWERTE.daneben || Math.abs(f.z - ende.z) > ROHRWERTE.heran) return false;
+  beginneGang(f, nr, rueck);
+  vorfaelle.push({ art: 'gang', nr, rueck });
+  return true;
+}
+
+/**
+ * Hinauf zum Farbeimer: Im Rohr zweigt es an der Wand nach Norden ab, dort läuft man einfach weiter. Es zählt erst dicht an diesem Blech, sonst stiege aus Versehen hinauf, wer nur daran vorbeiwill.
+ * Oben zeigt die Haube nach Osten, wieder hinein geht es also nach Westen.
+ */
+function insFarbrohr(f: Lauffigur, lenkung: Punkt, dt: number, vorfaelle: Vorfall[]): boolean {
+  const drang = f.drang;
+  f.drang = 0;
+  if (!f.amBoden || f.liegt > 0 || f.hochzug || f.klettert || f.schlupf || f.drin !== null) return false;
+  const { a, b, nr } = FARBWEG, rueck = !imRohr(f.y), l = Math.hypot(lenkung.x, lenkung.z), hin = rueck ? -lenkung.x : -lenkung.z;
+  if (hin < ROHRWERTE.will || hin < l * ROHRWERTE.geradezu) return false;
+  if (rueck ? Math.abs(f.y - b.y) > 0.3 || Math.abs(f.z - b.z) > ROHRWERTE.daneben || Math.abs(f.x - b.x) > ROHRWERTE.heran : Math.abs(f.x - a.x) > ROHRWERTE.daneben || a.z - f.z < ROHRWERTE.halb - 0.07 || a.z - f.z > ROHRWERTE.halb + 0.1) return false;
+  // Wer eben erst zur Öffnung hereinkam, hält den Stick noch in dieselbe Richtung. Er soll sich erst entscheiden können: links, rechts oder weiter und hinauf.
+  if (!rueck && drang + dt < FARBEIMER.drang) { f.drang = drang + dt; return false; }
   beginneGang(f, nr, rueck);
   vorfaelle.push({ art: 'gang', nr, rueck });
   return true;
@@ -605,8 +624,14 @@ function gehenUndFallen(f: Lauffigur, lenkung: Punkt, fest: readonly Flaeche[], 
     vx = f.vx; vz = f.vz;
     f.vx *= rest; f.vz *= rest;
   } else if (f.amBoden) {
-    f.vx = eigen.x * (1 - MENSCH.luftSteuerung);
-    f.vz = eigen.z * (1 - MENSCH.luftSteuerung);
+    if (f.glatt > 0) {
+      // Mit Farbe unter den Sohlen gibt der alte Schwung nur langsam nach. Gemerkt ist davon der Teil, der auch in der Luft bliebe.
+      const bleibt = Math.exp(-FARBEIMER.griff * dt), rest = 1 - MENSCH.luftSteuerung;
+      vx += (f.vx / rest - vx) * bleibt;
+      vz += (f.vz / rest - vz) * bleibt;
+    }
+    f.vx = vx * (1 - MENSCH.luftSteuerung);
+    f.vz = vz * (1 - MENSCH.luftSteuerung);
   } else {
     vx = f.vx + eigen.x * MENSCH.luftSteuerung;
     vz = f.vz + eigen.z * MENSCH.luftSteuerung;
