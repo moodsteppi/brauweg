@@ -123,10 +123,11 @@ export class Blickfeld implements Blick {
   }
   raum(r: Raum): boolean {
     if (this.stadt) return this.loch && r === 'badezimmer';
+    if (r === 'wildgarten') return this.wildgarten();
     const dort = RAEUME[r];
     if (this.hier === r) return true;
     if (!this.blick.intersectsBox(dort.kasten)) return false;
-    if (this.hier === null || r === 'wildgarten') return true;
+    if (this.hier === null) return true;
     if ((ANBAU[this.hier] || ANBAU[r]) && !this.suedWeg && !SUEDLOECHER.some((d) => this.blick.intersectsBox(d.kasten))) return false;
     const hier = ANBAU[this.hier] ?? this.hier;
     const { west, nord } = RAEUME[hier], quer = west !== dort.west, laengs = nord !== dort.nord;

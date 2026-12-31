@@ -86,8 +86,9 @@ function wurzeln(k: Bastler, z: Zufall, fein: boolean): void {
     // Am untersten Pilz fängt die Treppe an: Dort steht keine.
     if (Math.abs(Math.atan2(Math.sin(w - 0.1), Math.cos(w - 0.1))) < 0.5) continue;
     k.stueck(() => {
-      const p: P3[] = [[2.7, 1.5], [3.45, 0.75], [4.3, 0.3], [weit, 0.04], [weit + 0.8, -0.12]].map(([r, y], j) => an(w + (krumm * j * j) / 16, r!, y!));
-      k.schlauch(p, (t) => 0.62 - 0.5 * t, fein ? 8 : 6, RINDE);
+      const p: P3[] = [[3.0, 1.35], [3.45, 0.8], [4.3, 0.3], [weit, 0.04], [weit + 0.8, -0.12]].map(([r, y], j) => an(w + (krumm * j * j) / 16, r!, y!));
+      // Innen im Baum schaut nur ihre Spitze heraus, wenn der Stamm gerade durchscheint.
+      k.schlauch(p, (t) => (t < 0.1 ? 0.2 : 0.66 - 0.54 * t), fein ? 8 : 6, RINDE);
       if (i % 2) k.schlauch([an(w, 3.7, 0.5), an(w + 0.16, 4.5, 0.18), an(w + 0.3, 5.2, -0.06)], (t) => 0.28 - 0.18 * t, 6, RINDE);
     });
     if (i % 3 === 1) k.bei(lage(...an(w, 4, 0.72)), () => k.kugel(0.44, 7, { farbe: '#8fb556', muster: 'stift', linie: 0 }, 0.2));
@@ -110,7 +111,7 @@ function ast(k: Bastler, laub: Laubnetz, z: Zufall, fein: boolean): void {
   const { von, bis, b } = EICHHORNAST, dx = bis.x - von.x, dz = bis.z - von.z, l = Math.hypot(dx, dz), dreh = Math.atan2(dx, dz);
   k.bei(lage(von.x, von.y, von.z, dreh), () => k.stueck(() => {
     const schnitt = (s: number, g: number, y = 0, seit = 0): P3[] => [[0.42, 0], [0.5, -0.12], [0.46, -0.42], [0.26, -0.66], [0, -0.74], [-0.26, -0.66], [-0.46, -0.42], [-0.5, -0.12], [-0.42, 0]].map(([p, q]): P3 => [p! * b * g + seit, q! * b * 0.8 * g + y, s]);
-    k.haut([schnitt(-1.6, 1.35, 0), schnitt(-0.4, 1.18, 0), schnitt(l * 0.4, 1.03, 0), schnitt(l, 0.94, 0), schnitt(l + 0.5, 0.8, -0.04, 0.05), schnitt(l + 0.5, 0.01, -0.3, 0.05)], { ...RINDE, quer: false }, 0.4);
+    k.haut([schnitt(-1.6, 0.01, -0.4), schnitt(-1.6, 1.35, 0), schnitt(-0.4, 1.18, 0), schnitt(l * 0.4, 1.03, 0), schnitt(l, 0.94, 0), schnitt(l + 0.5, 0.8, -0.04, 0.05), schnitt(l + 0.5, 0.01, -0.3, 0.05)], { ...RINDE, quer: false }, 0.4);
     k.bei(amBoden(0, 0.015, 0), () => k.blatt([[-0.42, 0.7], [-0.52, -l * 0.1], [-0.36, -l * 0.2], [-0.5, -l * 0.33], [-0.3, -l * 0.45], [-0.46, -l * 0.6], [-0.2, -l * 0.78], [-0.34, -l * 0.9], [-0.1, -l - 0.3], [0.2, -l * 0.95], [0.42, -l * 0.8], [0.26, -l * 0.66], [0.5, -l * 0.5], [0.34, -l * 0.36], [0.52, -l * 0.2], [0.5, 0.7]], { farbe: '#93b158', muster: 'stift', gross: 0.7, linie: 0 }));
   }));
   // Was höher ragt als der Weg, ist ein Gegenstand für sich: Sonst würde der ganze Ast durchscheinend, sobald jemand darauf steht.

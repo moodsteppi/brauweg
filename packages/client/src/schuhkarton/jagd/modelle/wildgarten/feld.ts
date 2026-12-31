@@ -12,7 +12,7 @@ import { pfadabstand, uferabstand, weich } from './fluss';
 export const FLAECHE = { x0: -16.6, x1: 35.5, z0: 46.9, z1: 87.9, hausX: 3.7, hausZ: 64.3 } as const;
 const F = FLAECHE;
 /** Texel je Meter. */
-const FEIN = 5;
+const FEIN = 4;
 
 /** Wie nah man am Rand des Gartens ist: an Hecke und Hauswand. */
 export function randabstand(x: number, z: number): number {
