@@ -112,7 +112,7 @@ export interface Hausmodell extends Modell {
   /** Wo das Auto der Nachbarn im Film einer Flucht fährt; `null`: wie immer. Gilt mit dem nächsten `aktualisieren`. */
   nachbar: (ort: Punkt | null) => void;
   /** Je Bild: wie weit der Damm im Wildgarten ist (`null`: so weit wie sein Ausgang) und wer dort herumläuft; das Eichhörnchen schaut ihm nach. */
-  wildgarten: (damm: Dammbild | null, fuesse: readonly Punkt3[]) => void;
+  wildfluchten: (damm: Dammbild | null, fuesse: readonly Punkt3[]) => void;
   /** Neue Runde: Der nächste Stand steht sofort da, nichts fällt oder klappt erst noch auf. */
   neu: () => void;
 }
@@ -248,7 +248,7 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
       stelleWaende();
     },
     durchgaenge(alle, frei) { wege.setze(alle, frei); garage.setze(alle); ecke.setze(alle); wild.setze(alle, frei); },
-    wildgarten(damm, fuesse) { wild.setzeDamm(damm); wild.schaue(fuesse); },
+    wildfluchten(damm, fuesse) { wild.setzeDamm(damm); wild.schaue(fuesse); },
     kaesten(alle) { kaesten.setze(alle); },
     krater(liste, jetzt) { risse.stelle(liste, jetzt); },
     dellen: dellen.stelle,
@@ -281,6 +281,8 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
       const wegeNeu = wege.aktualisieren(dt), tuerenNeu = tueren.aktualisieren(dt, tief), garageNeu = garage.aktualisieren(dt, tief), lebenNeu = leben.aktualisieren(dt, klemme((0.9 - tief) / 0.6)), badNeu = bad.aktualisieren(dt, tief), dachNeu = dach.aktualisieren(dt, tief, rolle !== 'alien'), kaestenNeu = kaesten.aktualisieren(dt), krachNeu = krach.aktualisieren(dt), sabotagenNeu = sabotagen.aktualisieren(dt, klemme((0.9 - tief) / 0.6)), eckeNeu = ecke.aktualisieren(dt, tief), schiffNeu = schiff.aktualisieren(dt, klemme((0.9 - tief) / 0.6)), glasNeu = glaeser.aktualisieren(dt), fensterNeu = fenster.aktualisieren(dt), postNeu = post.aktualisieren(dt, tief);
       klappern.aktualisieren(dt);
       wild.aktualisieren(dt);
+      wildgarten.damm(wild.stroemt);
+      wildgarten.schneise(wild.gebrannt);
       if (umgebung.aktualisieren(dt, tief)) sortiereWelt();
       wildgarten.aktualisieren(dt, tief);
       if (gehoben === 0 && tief !== ziel) { tief = klemme(tief + (Math.sign(ziel - tief) * dt) / SENKZEIT); stelleWaende(); }

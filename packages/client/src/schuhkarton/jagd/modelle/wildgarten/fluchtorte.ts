@@ -140,6 +140,9 @@ export class Wildfluchten {
     this.blick += (ziel - this.blick) * Math.min(1, dt * 5); this.nah += ((naechster && naechster.weit < WITTERT ? 1 : 0) - this.nah) * Math.min(1, dt * 4);
     this.stelle();
   }
+  /** Für den Fluss und die Hecke (index.ts): wie weit der Damm offen ist, und ob statt der Hecke hier das Stück mit dem Loch steht. */
+  get stroemt(): number { return this.wege.papierboot.geflickt ? 0 : this.schieber.weit; }
+  get gebrannt(): number { const { brennt, geflickt } = this.wege.maeher; return brennt > 0 || geflickt ? 1 : 0; }
   /** Zum Aufräumen mit dem übrigen Haus. */
   get netz(): Fertig { return this.fertig; }
 
@@ -164,7 +167,7 @@ export class Wildfluchten {
     // Der Mäher: Die Laser fahren den Umriss nach, bis der Pfropf fällt.
     const brennt = m.zustand === 'offen' && m.brennt < 1, weit = SCHNEISE.z - (MAEHER.z + 1.95), [ux, uy] = amUmriss(m.brennt);
     stelleMaeher(this.maeher, lage(MAEHER.x, 0, MAEHER.z), { t, zelle: m.drin, laeuft: m.zustand === 'offen', strahl: brennt ? Math.hypot(weit, ux) : 0, ...(brennt ? { ziel: [0.92, -0.92].map((x) => [Math.atan2(ux - x, weit), Math.atan2(1.02 - uy, weit)] as const) } : {}) });
-    stelleSchneise(this.schneise, lage(SCHNEISE.x, 0, SCHNEISE.z), { t, brennt: m.brennt, offen: m.offen, dornen: m.flick });
+    stelleSchneise(this.schneise, lage(SCHNEISE.x, 0, SCHNEISE.z), { t, brennt: m.brennt, offen: m.offen, dornen: m.flick, unberuehrt: this.gebrannt === 0 });
     // Der Damm, das Boot an seiner Leine und der Biber, dem er gehört.
     const { weit: hoch, kracht } = this.schieber, b = this.dammbild ?? { druck: 0.4, gruen: { von: 0, bis: 0.3 } }, strom = klemme(hoch * 1.15 - 0.15);
     stelleDamm(this.damm, lage(DAMM.x, 0, DAMM.z), { t, weit: p.geflickt ? 1 - p.flick : hoch, kurbel: p.drin && !p.geflickt ? hoch * UMDREHUNGEN : null, druck: b.druck, gruen: b.gruen, strom: p.geflickt ? 1 - p.flick : strom, staemme: p.flick * 4, kracht });
@@ -186,7 +189,7 @@ export class Wildfluchten {
     };
     for (const o of ORTE) {
       const s = orte[o], { tafel: q } = s;
-      k.an(this.frei[o], () => { if (s.boden) for (const d of [-0.5, 0.5]) pfahl(s.x + d, s.z + 0.16, 0, s.y + 0.1); else for (const d of [-0.45, 0.45]) pfahl(s.x + d * Math.cos(s.dreh), s.z - d * Math.sin(s.dreh), KOBEL.y + 0.9, 2.3); werkzeugtafel(k, WILDFLUCHTEN[o].werkzeug, q.x, q.y, q.z, s.dreh); });
+      k.an(this.frei[o], () => { for (const d of [-0.48, 0.48]) pfahl(s.x + d * Math.cos(s.dreh) - 0.17 * Math.sin(s.dreh), s.z - d * Math.sin(s.dreh) - 0.17 * Math.cos(s.dreh), s.boden ? 0 : KOBEL.y + 0.9, s.boden ? s.y + 0.1 : 2.3); werkzeugtafel(k, WILDFLUCHTEN[o].werkzeug, q.x, q.y, q.z, s.dreh); });
       for (const [i, farbe] of HAUSFARBEN.entries()) k.an(this.farben[o][i]!, () => {
         fluchtmann(k, s.x, s.y, s.z, s.dreh, 1.3, farbe); tafelrahmen(k, q.x, q.y, q.z, s.dreh, farbe);
         // Auf dem Ast ist nur für einen schmalen Ring Platz.

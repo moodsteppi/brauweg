@@ -14,7 +14,7 @@ import { kurbelform } from './werkzeuge';
 
 type P3 = readonly [number, number, number];
 const R = Math.PI / 2, RUND = Math.PI * 2, papp = (farbe: string, linie = 1.3): Anstrich => ({ farbe, muster: 'stift', linie }), holz = (farbe: string, linie = 1.3): Anstrich => ({ farbe, muster: 'dielen', linie });
-const AST = ['#8a6443', '#a07a52', '#74543a', '#b48d62', '#94704c'] as const, EISEN = papp('#7d8a92', 1.3), MESSING = papp('#d9a441', 1.3), WASSER: Anstrich = { farbe: '#8ccbdc', muster: 'stift', linie: 1.2, licht: [0.12, 0.15] }, GISCHT: Anstrich = { farbe: '#f6fcfb', linie: 1, licht: [0.2, 0.25] };
+const AST = ['#8a6443', '#a07a52', '#74543a', '#b48d62', '#94704c'] as const, EISEN = papp('#7d8a92', 1.3), MESSING = papp('#d9a441', 1.3), WASSER: Anstrich = { farbe: '#9ed8e4', linie: 1.2, licht: [0.2, 0.25] }, GISCHT: Anstrich = { farbe: '#f6fcfb', linie: 1, licht: [0.2, 0.25] };
 const { b: BREIT, h: HOCH } = DAMM;
 /** Die Öffnung in der Mitte, und so weit hebt sich der Schieber darin. */
 const TOR = { b: 1.5, hoch: 1.36, hub: 1.3 } as const, BALKEN = 2.62;
@@ -115,7 +115,7 @@ export function stamm(k: Bastler, halb: number, r: number, nr: number): void {
 function zunge(k: Bastler, i: number): void {
   const b = TOR.b / 2, quer = (z: number, w: number, y: number, h: number): P3[] => ([[w, y, z], [w * 0.86, y + h * 0.8, z], [w * 0.35, y + h, z], [-w * 0.35, y + h, z], [-w * 0.86, y + h * 0.8, z], [-w, y, z], [0, y - 0.05, z]] as P3[]).reverse();
   const lagen = [[quer(-0.3, b * 0.96, 0, 1.15), quer(0.3, b, 0, 1.08), quer(0.9, b * 1.12, 0, 0.8)], [quer(0.9, b * 1.12, 0, 0.8), quer(1.5, b * 1.35, 0, 0.44), quer(2.1, b * 1.6, 0, 0.5)], [quer(2.1, b * 1.6, 0, 0.5), quer(2.8, b * 1.8, 0, 0.32), quer(3.6, b * 1.7, 0, 0.16)]][i]!;
-  k.haut(lagen, i === 1 ? { ...WASSER, farbe: '#a4d9e6' } : WASSER, 0.2);
+  k.haut(lagen, i === 1 ? { ...WASSER, farbe: '#c9eef3' } : WASSER, 0.2);
   const [z0, z1, y0, y1] = ([[-0.2, 0.9, 1.12, 0.84], [0.9, 2, 0.84, 0.54], [2.1, 3.4, 0.54, 0.24]] as const)[i]!;
   for (const x of [-0.55, -0.12, 0.34, 0.66]) k.schlauch([[x * b, y0 - 0.03, z0], [x * b * 1.15, (y0 + y1) / 2 - 0.02 - (i === 1 ? 0.14 : 0), (z0 + z1) / 2], [x * b * 1.4, y1 - 0.02, z1]], 0.032, 4, { farbe: '#ffffff', linie: 0, licht: [0.3, 0.35] });
 }

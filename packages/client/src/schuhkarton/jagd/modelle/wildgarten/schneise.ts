@@ -10,10 +10,12 @@ import { SCHNEISE, WILDHECKE } from '@brauweg/schuhkarton-kern/jagd/wildgarten';
 
 import { amBoden, FARBE, FLECK, klemme, lage, wuerfel, type Anstrich, type Bastler, type P2 } from '../../../modelle/stil-haus';
 import { kreis, type Zufall } from '../formen';
+import { HECKENGRUEN, laubballen } from './hecke';
 import { LASERROT } from './maeher';
 
 const R = Math.PI / 2, papp = (farbe: string, linie = 1.2): Anstrich => ({ farbe, muster: 'stift', linie }), glueht = (farbe: string, licht: readonly [number, number] = [0.8, 1]): Anstrich => ({ farbe, linie: 0, licht });
-const LAUB = ['#5c9a52', '#4c8748', '#6fae5c', '#7fbb62'] as const, INNEN = '#35582f', KOHLE = '#2c2426';
+/** Dieselben Töne wie die Hecke links und rechts davon. */
+const LAUB = [...HECKENGRUEN.mitte, HECKENGRUEN.hell[0], HECKENGRUEN.hell[2]] as const, WAND: Anstrich = { farbe: HECKENGRUEN.mitte[0], muster: 'stift', gross: 2 }, INNEN = '#35582f', KOHLE = '#2c2426';
 const { b: BREIT } = SCHNEISE, { hoch: HOCH, dick: DICK } = WILDHECKE;
 
 /** Der Umriss, unten links beginnend und gegen den Uhrzeiger: Reifen, Kotflügel, Schultern, ein Kopf mit Dutt und links davon die Antenne. */
@@ -41,7 +43,7 @@ const drinnen = (x: number, y: number, rand: number): boolean => {
 const BLATT: readonly P2[] = [[0, -0.13], [0.085, -0.03], [0.07, 0.1], [0, 0.19], [-0.07, 0.1], [-0.085, -0.03]];
 /** Ein Blatt an der Hecke, `s` = 1 draußen, −1 zum Garten hin. */
 function blatt(k: Bastler, z: Zufall, x: number, y: number, tief: number, s: 1 | -1, g: number): void {
-  k.bei(lage(x, y, tief, s > 0 ? 0 : Math.PI), () => k.bei(lage(0, 0, 0.03 + z() * 0.05, (z() - 0.5) * 0.9, -0.25 - z() * 0.5, z() * 6.3), () => k.blatt(BLATT.map(([a, b]): P2 => [a * g, b * g]), papp(LAUB[Math.floor(z() * 4)]!, 0.9))));
+  k.bei(lage(x, y, tief, s > 0 ? 0 : Math.PI), () => k.bei(lage(0, 0, 0.03 + z() * 0.05, (z() - 0.5) * 0.9, -0.25 - z() * 0.5, z() * 6.3), () => k.blatt(BLATT.map(([a, b]): P2 => [a * g, b * g]), papp(LAUB[Math.floor(z() * 5)]!, 0.9))));
 }
 
 export interface Schneisenglieder { hecke: Bone; pfropf: Bone; glut: readonly Bone[]; asche: Bone; ranken: readonly Bone[] }
@@ -51,10 +53,13 @@ export const schneisenknochen = (g: Schneisenglieder): Bone[] => [g.hecke, g.pfr
 export function baueSchneise(k: Bastler, neu: (name: string) => Bone, fein: boolean, breit: number = BREIT): Schneisenglieder {
   const g: Schneisenglieder = { hecke: neu('hecke'), pfropf: neu('pfropf'), glut: Array.from({ length: GLUTSTUECKE }, (_, i) => neu(`glut${i}`)), asche: neu('asche'), ranken: [neu('ranke0'), neu('ranke1'), neu('ranke2')] }, z = wuerfel(907);
   k.an(g.hecke, () => {
-    const n = Math.max(6, Math.round(breit * 2.2)), oben = Array.from({ length: n + 1 }, (_, i): P2 => [breit / 2 - (i / n) * breit, HOCH - 0.28 + (i % 2 ? 0.26 : 0) * (0.6 + z() * 0.4)]);
+    const n = Math.max(6, Math.round(breit * 2.2)), oben = Array.from({ length: n + 1 }, (_, i): P2 => [breit / 2 - (i / n) * breit, HOCH - 1 + (i % 2 ? 0.2 : 0) * (0.6 + z() * 0.4)]);
     const um: P2[] = [[-breit / 2, 0], [-1.32, 0], ...UMRISS.slice(2).reverse().map((p) => p), [1.32, 0], [breit / 2, 0], ...oben];
     // Unten offen: Das Loch reicht bis zum Boden, also ist es eine Bucht im Umriss und kein Loch in der Platte.
-    k.bei(lage(0, 0, DICK), () => k.platte(um, DICK, { farbe: '#548f4c', muster: 'flausch', gross: 1.3 }, { farbe: '#548f4c', muster: 'flausch', gross: 1.3 }, { farbe: INNEN, muster: 'stift' }));
+    k.bei(lage(0, 0, DICK), () => k.platte(um, DICK, WAND, WAND, { farbe: INNEN, muster: 'stift' }));
+    // Obenauf dieselben runden Ballen wie nebenan, sonst stünde dort ein Kasten.
+    const m = Math.max(2, Math.round(breit / 1.6)), l = breit / m;
+    for (let i = 0; i < m; i++) { const x = -breit / 2 + (i + 0.5) * l, hoch = HOCH + (z() - 0.35) * 0.6; k.bei(lage(x, 0, DICK / 2), () => laubballen(k, l * 1.24, DICK + 0.36, 2.95, hoch, { ...WAND, farbe: HECKENGRUEN.mitte[i % 3]!, linie: 1.3 }, z, fein ? 8 : 5)); k.bei(lage(x + (z() - 0.5) * 0.4, 0, DICK / 2), () => laubballen(k, l * 0.86, DICK * 0.95, hoch - 1.2, hoch + 0.32, { ...WAND, farbe: HECKENGRUEN.hell[i % 3]!, linie: 1.2 }, z, fein ? 8 : 5)); }
     const zahl = Math.round((fein ? 58 : 26) * Math.min(breit, 11)), am = Math.min(breit / 2, 6);
     for (let i = 0; i < zahl; i++) { const x = (z() * 2 - 1) * (am - 0.08), y = 0.15 + z() * (HOCH - 0.5); if (drinnen(x, y, 0.24)) continue; const s = i % 2 ? 1 : -1; blatt(k, z, x, y, s > 0 ? DICK : 0, s, 1.2 + z() * 1.2); }
     for (let i = 0; i < Math.round(breit * (fein ? 1.6 : 0.8)); i++) {
@@ -63,7 +68,7 @@ export function baueSchneise(k: Bastler, neu: (name: string) => Bone, fein: bool
     }
   });
   k.an(g.pfropf, () => {
-    k.bei(lage(0, 0, DICK - 0.25), () => k.platte(UMRISS.map(([x, y]): P2 => [x * 0.985, 0.03 + y * 0.985]), DICK - 0.5, { farbe: '#5f9c55', muster: 'flausch', gross: 1.3 }, { farbe: '#5f9c55', muster: 'flausch', gross: 1.3 }, { farbe: INNEN, muster: 'stift', linie: 0 }));
+    k.bei(lage(0, 0, DICK - 0.25), () => k.platte(UMRISS.map(([x, y]): P2 => [x * 0.985, 0.03 + y * 0.985]), DICK - 0.5, WAND, WAND, { farbe: INNEN, muster: 'stift', linie: 0 }));
     for (let i = 0; i < (fein ? 60 : 30); i++) { const x = (z() * 2 - 1) * 1.2, y = 0.15 + z() * 2.2; if (!drinnen(x, y, 0) || PUNKTE.some(([a, b]) => Math.hypot(a - x, b - y) < 0.12)) continue; const s = i % 2 ? 1 : -1; blatt(k, z, x, y, s > 0 ? DICK - 0.25 : 0.25, s, 1.5 + z()); }
   });
   // Die Glut kriecht Stück für Stück am Umriss entlang, vorn und hinten.
@@ -112,9 +117,12 @@ export interface Schneisenlage {
   dornen: number;
   /** Der Pfropf bleibt platt liegen, statt zu Asche zu zerfallen; nur im Film. */
   liegt?: boolean;
+  /** Noch steht hier die Hecke des Gartens (hecke.ts); dieses Stück wartet, bis der erste Strahl sie trifft. */
+  unberuehrt?: boolean;
 }
 const LEER = new Matrix4().makeScale(0, 0, 0), M = new Matrix4();
-export function stelleSchneise(g: Schneisenglieder, ort: Matrix4, { t, brennt, offen, dornen, liegt = false }: Schneisenlage): void {
+export function stelleSchneise(g: Schneisenglieder, ort: Matrix4, { t, brennt, offen, dornen, liegt = false, unberuehrt = false }: Schneisenlage): void {
+  if (unberuehrt) { for (const b of schneisenknochen(g)) b.matrix.copy(LEER); return; }
   g.hecke.matrix.copy(ort);
   // Er kippt um seine untere Außenkante, erst zögernd, dann mit Schwung, und federt einmal nach.
   const faellt = offen < 1 ? offen * offen * 0.97 : 1, weg = !liegt && (offen >= 1 || dornen > 0);

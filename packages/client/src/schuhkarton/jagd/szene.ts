@@ -901,7 +901,7 @@ export class Szene {
     this.stelleMenschen(b, zier);
     this.laub.bild(this.figuren.fuesse, zier);
     vorrat.haus.liane(this.figuren.fuesse);
-    vorrat.haus.wildgarten(dammbild(b.neu, zeit), this.figuren.fuesse);
+    vorrat.haus.wildfluchten(dammbild(b.neu, zeit), this.figuren.fuesse);
     this.luft.stelle(b, zeit, zier);
     for (const a of vorrat.haus.betritt(this.figuren.fuesse)) this.krachklang.taste(a.stelle, a.taste);
     this.stelleKamera(b, dt);
