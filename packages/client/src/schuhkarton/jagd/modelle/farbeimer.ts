@@ -19,6 +19,8 @@ import { HOLZ, kreis, ROHRFARBE, type Haus } from './formen';
 import { istWeg } from './schloesser';
 
 const R = Math.PI / 2, papp = (farbe: string, linie = 1.3): Anstrich => ({ farbe, muster: 'stift', linie });
+/** So tief sitzen die Platten von Winde und Streben in der Wand: Lägen sie nur auf, teilten sie sich mit ihr eine Ebene. */
+const SITZT = 0.05;
 const TUERKIS = papp(ROHRFARBE, 1.5), HELL = papp('#5cc9ba', 1.3), STAHL = papp('#8b95a1', 1.5), GRAU = papp('#a9b3bd', 1.3), DUNKEL = papp('#4b4458', 1.2), GELB = papp('#e9bb3c', 1.5), BLECH = papp('#dcd8cf', 1.7);
 const DIELE: Anstrich = { ...HOLZ, farbe: '#c08d57', gross: 1.4, linie: 1.6, quer: true };
 const { b: BB, t: BT, dicke: DICKE, y: AUF } = EIMERBRETT, RUND = EIMERROHR.radius, H = EIMER.h;
@@ -173,7 +175,7 @@ function baueBrett(k: Bastler): void {
   for (const px of [x - BB / 2 + 0.24, x + BB / 2 - 0.24]) {
     k.bei(lage(px, unten - 0.15, z), () => k.quader(0.2, 0.17, BT - 0.12, { ...HOLZ, farbe: '#8d6a3f', linie: 1.3 }));
     k.schlauch([[px, unten - 1.75, GARAGE.z0 + 0.05], [px, unten - 0.1, GARAGE.z0 + BT * 0.72]], 0.09, 5, STAHL);
-    k.bei(lage(px, unten - 1.78, GARAGE.z0), () => k.platte(kreis(0.2, 10), 0.08, STAHL, STAHL, STAHL));
+    k.bei(lage(px, unten - 1.78, GARAGE.z0 - SITZT), () => k.platte(kreis(0.2, 10), 0.08 + SITZT, STAHL, STAHL, STAHL));
   }
   // Farbe von früheren Eimern: Ringe auf dem Brett und Nasen an der Kante.
   k.bei(amBoden(EIMER.x, AUF + 0.012, EIMER.z), () => { for (const [i, [dx, dy, r]] of ([[0.05, -0.02, 0.58], [-0.42, 0.18, 0.55]] as const).entries()) k.zug(kreis(r, 20).map(([a, b]): P2 => [a + dx, b + dy]), EIMERFARBE[i * 2 + 1]!, 7, i * 0.006, true); });
@@ -194,8 +196,8 @@ function baueWinde(k: Bastler): void {
     k.bei(lage(x, y + 0.06, z0 + lang / 2), () => k.quader(0.09, h - 0.12, lang - 0.03, GELB));
     k.bei(lage(x, y - 0.12, z1), () => k.quader(b + 0.2, h + 0.24, 0.1, STAHL));
     k.schlauch([[x, y + 1.35, z0 + 0.05], [x, y + h, z0 + lang * 0.62]], 0.075, 5, STAHL);
-    k.bei(lage(x, y + 1.38, z0), () => k.platte(kreis(0.2, 10), 0.08, STAHL, STAHL, STAHL));
-    k.bei(lage(x, y - 0.1, z0), () => k.platte([[-0.36, -0.3], [0.36, -0.3], [0.36, 0.62], [-0.36, 0.62]], 0.1, STAHL, STAHL, STAHL));
+    k.bei(lage(x, y + 1.38, z0 - SITZT), () => k.platte(kreis(0.2, 10), 0.08 + SITZT, STAHL, STAHL, STAHL));
+    k.bei(lage(x, y - 0.1, z0 - SITZT), () => k.platte([[-0.36, -0.3], [0.36, -0.3], [0.36, 0.62], [-0.36, 0.62]], 0.1 + SITZT, STAHL, STAHL, STAHL));
     // Die Trommel sitzt über der Schiene an der Wand.
     k.bei(lage(x, y + h + 0.3, z0 + 0.52, 0, 0, R), () => { k.drehkoerper([[0, -0.36], [0.27, -0.36], [0.27, -0.3], [0.16, -0.28], [0.16, 0.28], [0.27, 0.3], [0.27, 0.36], [0, 0.36]], 14, papp('#d9583f', 1.4)); });
     for (const s of [-1, 1]) k.bei(lage(x + s * 0.3, y + h - 0.02, z0 + 0.52), () => k.quader(0.08, 0.36, 0.2, STAHL));
@@ -318,7 +320,8 @@ class Klecks {
           #include <colorspace_fragment>
         }`,
     }));
-    blatt.position.set(EIMERKNALL.x, 0.052, EIMERKNALL.z + 0.4);
+    // Zwei Zentimeter über den Schatten und Scheinen, die in der Garage auf dem Boden liegen: Wer hier steht, steht darin.
+    blatt.position.set(EIMERKNALL.x, 0.074, EIMERKNALL.z + 0.4);
     blatt.renderOrder = -2;
     blatt.name = 'farbklecks';
     const tropfen = new InstancedMesh(new SphereGeometry(1, fein ? 10 : 7, fein ? 7 : 5), new MeshToonMaterial(), TROPFEN.length);
