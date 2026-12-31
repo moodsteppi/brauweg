@@ -5,7 +5,7 @@
 import { KREATURNETZ, freieSicht } from '../arena.js';
 import { BADTUER } from '../badezimmer.js';
 import { GARAGE, GARAGENTOR, INNEN, bereichBei } from '../grund.js';
-import { weg } from '../kreatur.js';
+import { weg } from '../kreaturwege.js';
 import { RITTAUSGAENGE, rittOffen, vorRittausgang, type Rittausgang } from '../ritt.js';
 import type { Lauffigur, Punkt, Sicht } from '../typen.js';
 import { VORHABEN } from './werte.js';

@@ -21,35 +21,20 @@ import { BADTUER } from './badezimmer.js';
 import { GLASHAUS, KLAPPE } from './biosphaere.js';
 import { GARAGE, GARAGENTOR, INNEN, bereichBei } from './grund.js';
 import { wellenweite } from './horchen.js';
+import { NACHBARN, weg } from './kreaturwege.js';
 import { fuehre, reitknopf } from './reiten.js';
 import { bodenUnter, rittkoerper, torhub } from './ritt.js';
 import type { Aktion, Kontext, Mensch, Punkt, Punkt3, RegelteilFabrik, Teilsicht, Welt } from './typen.js';
 import { menschAnSitz } from './welt.js';
 import { ALIEN, HORCHEN, KREATUR, RITT, TERRARIUMWERTE } from './werte.js';
 
-const { punkte: PUNKTE, kanten: KANTEN } = KREATURNETZ;
+const { punkte: PUNKTE } = KREATURNETZ;
 const EPS = 1e-6;
 const weit = (a: Punkt, b: Punkt): number => Math.hypot(a.x - b.x, a.z - b.z);
-const NACHBARN: readonly (readonly number[])[] = PUNKTE.map((_, i) => KANTEN.filter((e) => e.includes(i)).map(([a, b]) => (a === i ? b : a)));
 /** Draußen vor der großen Klappe: Hier kommt sie heraus, und von hier flattert sie wieder heim. */
 const VOR_DER_KLAPPE = 0;
 /** In den Schuhkarton klettert sie nie. */
 const UM_DEN_KARTON = { x0: KARTON.x0 - 0.7, x1: KARTON.x1 + 0.7, z0: KARTON.z0 - 0.7, z1: KARTON.z1 + 0.7 };
-
-/** Der kürzeste Weg von Stelle zu Stelle, ohne die erste. */
-export function weg(von: number, nach: number): number[] {
-  const bis = PUNKTE.map(() => Infinity), ueber = PUNKTE.map(() => -1), offen = new Set(PUNKTE.keys());
-  bis[von] = 0;
-  while (offen.size > 0) {
-    const i = [...offen].reduce((a, b) => (bis[b]! < bis[a]! ? b : a));
-    if (i === nach) break;
-    offen.delete(i);
-    for (const n of NACHBARN[i]!) { const w = bis[i]! + weit(PUNKTE[i]!, PUNKTE[n]!); if (w < bis[n]!) { bis[n] = w; ueber[n] = i; } }
-  }
-  const strecke: number[] = [];
-  for (let i = nach; i !== von && i >= 0; i = ueber[i]!) strecke.unshift(i);
-  return strecke;
-}
 
 const zwischen = (a: Punkt3, b: Punkt3, t: number): Punkt3 => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: a.z + (b.z - a.z) * t });
 const TOR = (KLAPPE.z0 + KLAPPE.z1) / 2;

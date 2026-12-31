@@ -11,6 +11,7 @@ import { setzeSprachwahl } from '../../../i18n';
 import de from '../../../i18n/de/schuhkarton-jagd';
 import en from '../../../i18n/en/schuhkarton-jagd';
 import { vergissVibration } from '../../oberflaeche/fuehlbar';
+import { holeTempo, TEMPO, vergissTempo } from '../eingabe/empfindlichkeit';
 import { setzeGeraet, vergissGeraet } from '../eingabe/geraet';
 import { Probepad } from '../eingabe/padprobe';
 import { horchePads } from '../eingabe/padquelle';
@@ -418,6 +419,15 @@ describe('Menü', () => {
     druecke(/Menü/); screen.getByRole('dialog', { name: 'Menü' });
     taste('Escape'); expect(screen.queryByRole('dialog')).toBeNull();
     taste('Escape'); fireEvent.click(knopf('Weiterspielen')); expect(screen.queryByRole('dialog')).toBeNull();
+  });
+  it('stellt ein, wie schnell sich die Kamera dreht, auch wenn mit dem Finger gespielt wird; das Alien dreht seine nicht', () => {
+    vergissTempo(); zeige('mensch'); taste('Escape');
+    const regler = screen.getByRole('slider', { name: 'Kamera drehen' }) as HTMLInputElement;
+    expect(regler.value).toBe(String(TEMPO.vorgabe));
+    fireEvent.change(regler, { target: { value: '8' } });
+    expect([holeTempo(), localStorage.getItem('schuhkarton-kameratempo')]).toEqual([8, '8']);
+    cleanup(); vergissTempo(); zeige('alien'); taste('Escape');
+    expect(screen.queryByRole('slider', { name: 'Kamera drehen' })).toBeNull();
   });
   it.each([['mensch', 'Stick', 'Finger', /läufst dem Finger nach/], ['alien', 'Finger', 'Stick', /Daumen schiebt die Hand/]] as const)('stellt die Steuerung der eigenen Rolle um: %s', (rolle, vorher, nachher, satz) => {
     localStorage.clear(); vergissSteuerung();

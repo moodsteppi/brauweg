@@ -1530,7 +1530,7 @@ er bekommt dieselben Befehle `laufen` und `hand`.
   `data-pad-zurueck`, was B oder Esc drückt.
 - **Zeiger in den Minispielen** (`Buehne.tsx`): Ein Spiel, das auf das Bild tippen lässt, gibt der Bühne `zeiger={{ ab, halte }}`. Damit führen Stick oder Pfeile einen Zeiger von Halt zu Halt (ohne `halte` fliegt er frei),
   und das Spiel bekommt dieselben Aufrufe wie vom Finger. `minispiele.test.tsx` spielt alle vierzehn mit Controller und mit Tasten durch, `Waffe.test.tsx` die dreizehn Waffen.
-- **Kameratempo**: ein Regler im Menü für Maus und Blickstick, je Gerät gemerkt (`empfindlichkeit.ts`). Er steht nur beim Menschen da und nur, wenn gerade nicht mit dem Finger gespielt wird.
+- **Kamera drehen**: ein Regler im Menü, neun Stufen von 0,4- bis 2,4-mal so schnell, für Finger, Maus und Blickstick, je Gerät gemerkt (`empfindlichkeit.ts`). Er steht nur beim Menschen da: Das Alien dreht seine Kamera nicht.
 
 **Zwei Arten zu steuern** (`jagd/eingabe/steuerung.ts`) gibt es nur am Touchscreen: Jede Rolle kann auch das, was die andere voreingestellt hat. Umgestellt wird im Menü an der Uhr, auch mitten in der Runde, oder unter der Anleitung;
 jede Rolle merkt sich ihre Wahl für sich, auf diesem Gerät. Überall ist es dieselbe Wahl aus zwei Symbolen, Stick und Finger, unter der Überschrift „Steuerung“ (`Steuerungswahl.tsx`). Mit Tasten oder Controller steht an derselben Stelle kurz, was welche tut (`Belegung.tsx`).

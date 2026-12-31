@@ -32,10 +32,10 @@ function unterDemBoden(r: Runde, f: Mensch, nr = 1): void {
 // ---------------------------------------------------------------- Nur die Sicht
 
 test('Bots kommen an nichts als die Sicht: kein Import der Welt, der Runde oder eines Regelteils', () => {
-  // Die Spiele, tun, krach, horchen, fensterplatz, das Bad und die Blätter der Liane rechnen nur: Damit weiß ein Gerät, wo der Zeiger steht, was der Knopf gerade bewirkt, wo etwas quietscht, wann die Welle da ist ob oben ein Papierflugzeug hängt und wann ein Blatt umkehrt.
+  // Die Spiele, tun, krach, horchen, fensterplatz, das Bad, die Blätter der Liane, das Reiten und die Wege der Kreatur rechnen nur: Damit weiß ein Gerät, wo der Zeiger steht, was der Knopf gerade bewirkt, wo etwas quietscht, wann die Welle da ist ob oben ein Papierflugzeug hängt und wann ein Blatt umkehrt.
   // gruen, biosphaere und wildgarten sind wie grund nur Landkarte: wo Gras, Busch, Heckengang, Terrarium und Baum liegen, nicht wer darin ist.
-  const erlaubt = /^(\.\/(gemeinsam|werte|wesen|knacker|knacker-mehr|waffen|wasser|flieger|blatthand)|\.\.\/(\.\.\/zufall|typen|werte|arena|deckung|grund|gruen|tunnel|rohre|stadt|stadtnetz|karton|bewegung|fensterplatz|horchen|krach|tun|fliegerlage|fliegerplatz|eimerplatz|badezimmer|badmoebel|wildgarten|wildflaechen|biosphaere|wanne|blattsprung|knack\/[a-z]+|spiele\/(motor|rohr|teller|schalter|waffen\/[a-z]+)))\.js$/;
-  for (const datei of ['mensch', 'alien', 'knacker', 'knacker-mehr', 'flieger', 'blatthand', 'gemeinsam', 'waffen', 'werte', 'wesen']) {
+  const erlaubt = /^(\.\/(gemeinsam|werte|wesen|knacker|knacker-mehr|waffen|wasser|flieger|blatthand|ritt)|\.\.\/(\.\.\/zufall|typen|werte|arena|deckung|grund|gruen|tunnel|rohre|stadt|stadtnetz|karton|bewegung|fensterplatz|horchen|krach|tun|fliegerlage|fliegerplatz|eimerplatz|badezimmer|badmoebel|wildgarten|wildflaechen|biosphaere|wanne|blattsprung|ritt|kreaturwege|knack\/[a-z]+|spiele\/(motor|rohr|teller|schalter|waffen\/[a-z]+)))\.js$/;
+  for (const datei of ['mensch', 'alien', 'knacker', 'knacker-mehr', 'flieger', 'blatthand', 'ritt', 'gemeinsam', 'waffen', 'werte', 'wesen']) {
     const text = readFileSync(new URL(`../../src/jagd/bots/${datei}.ts`, import.meta.url), 'utf8');
     for (const [, woher] of text.matchAll(/from '([^']+)'/g)) assert.match(woher!, erlaubt, `${datei}.ts`);
   }
