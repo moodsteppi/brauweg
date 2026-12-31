@@ -966,7 +966,8 @@ export class PartyRuntime {
       /*
        * Cup-Pokale fuer die Gebliebenen erst ab der Haelfte der vereinbarten
        * Runden: Sonst stiege ein zweites Konto nach der ersten Runde aus und
-       * schenkte dem anderen den vollen Ertrag. Nie bei Spielen mit
+       * schenkte dem anderen den vollen Ertrag einer langen Partie. (Bei
+       * hoechstens zwei Runden genuegt damit eine.) Nie bei Spielen mit
        * `weiterNachAusstieg` (Tabro): Dort ist ein Abschnitt ein Zug und
        * keine Runde, und hier landen sie nur, wenn ein Team zu klein ist.
        */
@@ -1950,12 +1951,22 @@ export class PartyRuntime {
     if ((ausgang !== 'abgeschlossen' && !party.cupTrotzAusstieg) || party.uebung || party.training) return;
     const weg = (st: PartyStanding): boolean => st.left || party.leftSeats.has(st.seat);
     /*
-     * Hat ein Ausstieg die Partie beendet, stehen die Gegangenen im Cup hinter
-     * allen, die geblieben sind. Sonst kostete es den Verlassenen Pokale, dass
-     * der andere in Fuehrung lag, als er ging.
+     * An einem Tisch ohne Bots stehen die Gegangenen im Cup hinter allen, die
+     * geblieben sind. Sonst kostete es die Verlassenen Pokale, dass der andere
+     * in Fuehrung lag, als er ging.
+     *
+     * Das gilt auch fuer eine regulaer beendete Partie: Zauberer und
+     * Partykiste melden mit der letzten Runde zugleich das Ende, `afterAction`
+     * kommt dort nie bis zum Abbruch. Dieselben Spiele wie dort, also nur mit
+     * Runden und ohne Tabro. Nicht an `endAfterRound` gehaengt: Das weiss nach
+     * einem Neustart des Servers nichts mehr vom Ausstieg, das Modul schon.
      */
+    const gegangeneHinten =
+      !hatBotSitze(party) &&
+      party.module.completedSegments !== undefined &&
+      !party.module.meta.weiterNachAusstieg;
     const platz = (st: PartyStanding): number =>
-      party.cupTrotzAusstieg
+      gegangeneHinten
         ? 1 + standings.filter((a) => (weg(a) === weg(st) ? a.place < st.place : weg(st))).length
         : st.place;
     try {
