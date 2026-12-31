@@ -134,7 +134,6 @@ export class Jagdklang implements JagdKlang {
   readonly tanzplatz: GainNode;
   private readonly musik: JagdMusik;
   private readonly tanzlied: Tanzklang;
-  private tanzort: Ort | undefined;
   /** Wie laut das Tanzlied beim letzten Blick hier war. */
   private getanzt = 0;
   private readonly rolle: Rolle;
@@ -224,10 +223,9 @@ export class Jagdklang implements JagdKlang {
 
   tanz(l: Tanzlage | 'aus' | null): void {
     if (this.zu || this.schlaeft()) return;
-    const hoert = !this.taub && holeEinstellungen().sounds > 0, lief = this.tanzlied.laeuft;
+    const hoert = !this.taub && holeEinstellungen().sounds > 0;
     let anteil = 0;
-    if (hoert && l !== null && l !== 'aus') { anteil = this.tanzlied.spiele(l, this.ohr); this.tanzort = l.ort; } else this.tanzlied.still(l === 'aus' ? 0.12 : TAUB_IN);
-    if (hoert && lief && l === 'aus') this.spiele('tanz_schluss', this.tanzort);
+    if (hoert && l !== null && l !== 'aus') anteil = this.tanzlied.spiele(l, this.ohr); else this.tanzlied.still(TAUB_IN);
     // Nur, wenn sich etwas ändert: Der Weg der Musik soll nicht zwanzigmal je Sekunde neue Anweisungen sammeln.
     if (Math.abs(anteil - this.getanzt) < 0.02 && (anteil > 0) === (this.getanzt > 0)) return;
     this.tanzplatz.gain.setTargetAtTime(1 - (1 - MUSIK_TANZ) * anteil, this.pult.ktx.currentTime, anteil > this.getanzt ? TANZ_IN : TANZ_AUS);

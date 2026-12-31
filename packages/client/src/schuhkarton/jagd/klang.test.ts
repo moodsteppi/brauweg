@@ -16,7 +16,6 @@ import { Jagdklang, type JagdLage, type Ohr } from './klang';
 import { TEMPO } from './klang/musik';
 import { KLAENGE, KLANGNAMEN } from './klang/rezepte';
 import { LIED_S } from './klang/tanzlied';
-import { TANZDAUER } from '../modelle/mensch/tanz';
 import { faerbung, lageZu, OHR_MITTE, reichFaktor } from './klang/richtung';
 import { VORFAELLE } from './klang/beispiele';
 import { GEISTERT, klaengeZu, type Rolle, type SpielArt } from './klang/zuordnung';
@@ -428,11 +427,11 @@ describe('Tanzlied', () => {
   /** Es tanzt jemand, seit `seit` Sekunden, und das eine Weile. */
   const tanze = (seit: number, dauer: number, ort?: { x: number; y: number; z: number }): void => { for (let i = 0; i <= Math.round(dauer * 20); i += 1) { k.tanz({ seit: seit + i / 20, ort }); ktx.currentTime += 0.05; } };
 
-  it('eine einzige Quelle im Kreis, genau eine Tanzrunde lang, und wer dazukommt, hört die richtige Stelle', () => {
+  it('eine einzige Quelle im Kreis, genau so lang wie die Aufnahme, und wer dazukommt, hört die richtige Stelle', () => {
     tanze(2 * LIED_S + 3, 30);
     expect(schleifen()).toHaveLength(1);
     const [q] = schleifen() as [Knoten & { loopStart: number; loopEnd: number }];
-    expect([q.loop, q.loopStart, q.loopEnd]).toEqual([true, 0, TANZDAUER]);
+    expect([q.loop, q.loopStart, q.loopEnd]).toEqual([true, 0, LIED_S]);
     // Was um 100 + x zu hören ist, ist die Stelle 3 + x.
     expect(q.ab! - (q.von - 100)).toBeCloseTo(3, 6);
     expect(q.bis).toBe(Infinity);
@@ -463,14 +462,13 @@ describe('Tanzlied', () => {
     expect(p.positionX.value).toBeCloseTo(-1, 5);
     expect(schleifen()).toHaveLength(1);
   });
-  it('hört er auf, verklingt es kurz, und ein Schlusston kommt genau einmal', () => {
+  it('hört er auf, verklingt es kurz, und es kommt nichts Eigenes hinterher', () => {
     tanze(0, 1);
     const n = ktx.quellen.length;
     k.tanz('aus');
-    expect(schleifen()[0]!.bis - ktx.currentTime).toBeLessThan(0.2);
-    expect(ktx.quellen.length - n).toBe(KLAENGE.tanz_schluss.baue(zufallAus(1)).length);
+    expect(schleifen()[0]!.bis - ktx.currentTime).toBeLessThan(0.4);
     ktx.currentTime += 1; k.tanz('aus'); k.tanz(null);
-    expect(ktx.quellen.length - n).toBe(KLAENGE.tanz_schluss.baue(zufallAus(1)).length);
+    expect(ktx.quellen).toHaveLength(n);
   });
   it('Töne auf 0: kein Lied, und die Musik bleibt; repariert das Alien, hört es keines', () => {
     regler.sounds = 0; tanze(0, 1); expect(schleifen()).toHaveLength(0); expect(platz()).toBe(1);
