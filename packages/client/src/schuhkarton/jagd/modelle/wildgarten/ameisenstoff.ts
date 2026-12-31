@@ -30,11 +30,23 @@ export const LAGE_GLSL = /* glsl */ `
       return mat4(1.0);
     #endif
   }`;
+/**
+ * Im Raum über dem Harz: Schaut die Kamera von draußen oder von oben hinein, fällt weg, was auf ihrer Seite an Wand und Decke hängt. Sonst stünden Harznasen, Zapfen und
+ * Pilze genau vor der Figur und der Stadt.
+ */
+const FREI_GLSL = /* glsl */ `
+  bool imWeg(vec3 ort, vec3 auge) {
+    #ifdef STATUE
+      return false;
+    #endif
+    float weit = length(auge.xz); return ort.y > 0.07 && (weit > 2.15 || auge.y > 2.9) && dot(ort.xz, auge.xz / max(0.1, weit)) > -0.25;
+  }`;
 export const LICHT_GLSL = /* glsl */ `
   precision highp sampler3D;
   uniform sampler3D uLicht;
   uniform vec3 uAb, uMass, uNebel, uAuge;
   uniform float uZeit, uKrone, uUnruhe;
+  ${FREI_GLSL}
   vec4 raumlicht(vec3 p) { vec4 l = texture(uLicht, (p - uAb) / uMass); return l * l * ${LICHTSPITZE.toFixed(1)}; }
   float gestuft(float h) { return mix(h / (1.0 + 0.62 * h), 0.16 * smoothstep(0.02, 0.12, h) + 0.26 * smoothstep(0.22, 0.36, h) + 0.3 * smoothstep(0.55, 0.78, h) + 0.24 * smoothstep(1.1, 1.6, h), 0.5); }
   vec3 dunst(vec3 farbe, vec3 ort) {
@@ -90,6 +102,7 @@ function flaechen(u: Ameisenuniformen, muster: Texture, grund: boolean): ShaderM
       varying vec3 vOrt, vMuster, vFarbe, vNorm;
       varying vec2 vEigen;
       void main() {
+        if (imWeg(vOrt, uAuge)) discard;
         vec3 n = normalize(vNorm);
         if (dot(n, uAuge - vOrt) < 0.0) n = -n;
         vec3 farbe = vFarbe * texture(uMuster, vec3(vMuster.xy, floor(vMuster.z + 0.5))).rgb, dazu = vec3(0.0); float welle = 0.0;
@@ -148,6 +161,7 @@ function linien(u: Ameisenuniformen): ShaderMaterial {
     fragmentShader: /* glsl */ `${LICHT_GLSL}
       varying vec3 vOrt, vFarbe;
       void main() {
+        if (imWeg(vOrt, uAuge)) discard;
         vec4 l = raumlicht(vOrt);
         gl_FragColor = vec4(dunst(vFarbe * (0.5 + 0.6 * min(1.0, dot(l, vec4(0.4)))), vOrt), 1.0);${SCHLUSS}
       }`,
@@ -175,9 +189,12 @@ function flecken(u: Ameisenuniformen): ShaderMaterial {
       }`,
     fragmentShader: /* glsl */ `
       uniform float uZeit;
+      uniform vec3 uAuge;
       varying vec3 vOrt, vMass, vFarbe;
       varying vec2 vFleck, vStaerke;
+      ${FREI_GLSL}
       void main() {
+        if (imWeg(vOrt, uAuge)) discard;
         float form = floor(vMass.z + 0.5), r = length(vFleck), deckt = 0.0, hell = 0.0;
         if (form < 0.5) deckt = 1.0 - smoothstep(0.3, 1.0, r);
         else if (form < 1.5) { float weich = min(0.5, min(vMass.x, vMass.y)); float d = length(max(abs(vFleck) * vMass.xy - (vMass.xy - weich), 0.0)) / weich; deckt = pow(1.0 - min(1.0, d), 1.6); }
@@ -191,9 +208,10 @@ function flecken(u: Ameisenuniformen): ShaderMaterial {
   });
 }
 
-export interface Ameisenstoffe { satz: Stoffsatz; grund: Material; entsorgen(): void }
+export interface Ameisenstoffe { satz: Stoffsatz; grund: Material; /** Flächen und Linien der Statue. Sie steht in eigenen Maßen, für sie gilt `imWeg` nicht. */ statue: { flaechen: Material; linien: Material }; entsorgen(): void }
 /** `satz` passt an die Stelle eines Stoffsatzes beim Bastler, `grund` ist für Erde und Boden. */
 export function ameisenstoffe(guete: Guete, u: Ameisenuniformen): Ameisenstoffe {
-  const muster = musterbild.hole(guete), stoffe: Material[] = [flaechen(u, muster, false), linien(u), flecken(u)], grund = flaechen(u, muster, true);
-  return { satz: { stoffe, uniformen: u } as unknown as Stoffsatz, grund, entsorgen() { for (const s of [...stoffe, grund]) s.dispose(); musterbild.gibZurueck(guete); } };
+  const muster = musterbild.hole(guete), stoffe: Material[] = [flaechen(u, muster, false), linien(u), flecken(u)], grund = flaechen(u, muster, true), statue = { flaechen: flaechen(u, muster, false), linien: linien(u) };
+  for (const m of [statue.flaechen, statue.linien]) m.defines = { ...m.defines, STATUE: 1 };
+  return { satz: { stoffe, uniformen: u } as unknown as Stoffsatz, grund, statue, entsorgen() { for (const s of [...stoffe, grund, statue.flaechen, statue.linien]) s.dispose(); musterbild.gibZurueck(guete); } };
 }
