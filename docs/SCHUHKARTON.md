@@ -378,6 +378,29 @@ selbst auf. Menschen haben zwei Löcher (`BADLOECHER`): ein Mauseloch bei x 30 b
 - **Computergegner** kommen hinein und heraus und klettern über die Ranken zum Kästchen auf dem Schiff. Hahn und Heizung drehen sie auf wie die anderen Stellen auch, wenn sie in der Nähe sind.
   Im Wasser gilt ihr Wegenetz nicht: Wer hineinfällt, schwimmt zum nächsten Halt am Rand und klettert dort hoch (`bots/wasser.ts`).
 
+### Der Wildgarten
+
+Ein Zimmer unter freiem Himmel, x −15 bis 34 und z 47,4 bis 86, im Westen und Süden um das Bad herum. Alle Maße und Orte stehen in `jagd/wildgarten.ts`, wer dort etwas verschiebt, verschiebt es für Regeln und Bild.
+
+- **Regeln** (`jagd/wildflaechen.ts` sagt, worauf man steht und woran man sich stößt)
+  - Er zählt als drinnen: Wer hineinkommt, ist nicht entkommen, und das Alien sieht auch hier nur seinen Lichtkreis. Ringsum steht eine Hecke, über die niemand klettert. Das Alien geht vom Bad aus durch die Wand.
+  - **Hinein und heraus** kommen Menschen nur durch das Kippfenster (Durchgang 48), das nie zugeht. Innen führen zwei Ablagen oder das Handtuch vom Wannenrand hinauf (`FENSTERWEG`), außen klettert man am Spalier. Hinunter springt man in zwei Sätzen über den
+    Blumenkasten; in einem wäre es zu tief, und man läge benommen da.
+  - **Der Fluss** bremst wie der Bach und trägt einen sacht mit (`STROEMUNG`). Sie ist immer gleich, auch wenn der Damm offen ist: Das Gerät rechnet seine Figur voraus und dürfte sonst nichts anderes annehmen als der Server. Trocken hinüber geht es auf Steinen und dem Stamm.
+  - **Der Baum** ist innen hohl und ein Versteck (`baumloch`). Die Hand passt nicht durch das Loch; haut das Alien gegen den Stamm, fliegt heraus, wer darin sitzt, und liegt kurz davor. Außen führen Pilze bis auf den Ast mit dem Eichhörnchen.
+  - **Grün** (`WILDGRUEN`) ist Gras, Busch, Farn, Laub und Schilf mit denselben Regeln wie im Garten. In `GRUEN` trägt es `wild`, damit der Garten es nicht mitzeichnet.
+  - **Drei Ausgänge**, je Runde sind ein oder zwei davon dabei. Hinter jedem ist man sofort frei, ein Gartentor braucht man nicht mehr.
+
+    | Ausgang | Nr. | Werkzeug | aufmachen | Waffe dagegen |
+    | --- | --- | --- | --- | --- |
+    | `eichhorn` oben auf dem Ast | 49 | Nuss | Schlösser knacken | `harz` |
+    | `maeher` vor der Hecke | 50 | Laserzelle | Schlösser knacken | `dornen` |
+    | `papierboot` am Damm | 51 | Kurbel | Schlösser knacken, zuletzt kurbeln (`knack/kurbeln.ts`) | `biber` |
+
+  - **Der Damm** (`jagd/damm.ts`) steht für alle in `sicht.damm`: `zu`, `kurbelt` oder `offen`, seit wann und wie weit. Das Alien erfährt „kurbelt“ nur, wenn es hinsieht; offen hört und sieht es jeder.
+  - **Computergegner** kennen den Weg durchs Fenster, die Pilze und alle drei Ausgänge. Das Alien sucht hier, wenn es im Wildgarten etwas rascheln hört.
+  - Welcher Weg es war, sagt `ausbruch.durchgang`; das Tor ist bei diesen dreien −1.
+
 ### Die Rohre
 
 In den Mauern und hinter den Schränken liegt **ein** Netz aus Lüftungsrohren für alle vier Zimmer und die Garage (`ROHRE` und `ROHRLOECHER` in `jagd/rohre.ts`): durch die Außenwände um das Haus herum und quer durch die lange Mauer in der Mitte.
@@ -720,7 +743,7 @@ Ist ein Ausgang aufgebrochen, ist er nicht für immer offen: Das Alien kann ihn 
 - **Ausgleich** (31.12.2026, Bots gegen Bots, jede Runde zweimal: einmal holt kein Bot je eine Waffe, einmal schon): Menschen 48 → 51 %, unentschieden 26 → 24 %, Alien 26 → 25 %, also 2,5 ± 3 Punkte zugunsten der Menschen aus 80 Paaren. Es liegt am Weg: Wer eine Waffe holt, jagt so
   lange nicht. Gedreht wird an `WAFFENBOT.nutzt` und `laesst` für die Bots, an `WAFFE.tempo` und `morsch` für alle.
 
-**Zehn Waffen, eine Bedienung** (`spiele/waffen/` im Kern, `minispiele/Waffe.tsx` und `werkfeld/waffen/` im Client). Das Fadenkreuz folgt dem Finger, der Maus oder dem Stick, Loslassen (A, Leertaste) schießt; ein Strahl brennt, solange man hält. Gespielt wird wie bei den
+**Dreizehn Waffen, eine Bedienung** (`spiele/waffen/` im Kern, `minispiele/Waffe.tsx` und `werkfeld/waffen/` im Client). Das Fadenkreuz folgt dem Finger, der Maus oder dem Stick, Loslassen (A, Leertaste) schießt; ein Strahl brennt, solange man hält. Gespielt wird wie bei den
 Pannen in der Welt am echten Ausgang, mit demselben Flug dorthin, derselben Leiste und denselben Regeln für Züge und Leitung. Grün wird das Fadenkreuz, wenn ein Schuss jetzt träfe, und solange noch niemand etwas tat, macht eine Hand es vor.
 Ein Strahl datiert seine Züge einen Takt zurück (`Waffe.tsx`): Der Server steht immer auf seinem letzten Takt und kürzt, was danach liegt; sonst wäre bei kurzer Leitung auf dem Gerät schon zu, was dort noch ein Haar offen ist.
 
@@ -736,6 +759,9 @@ Ein Strahl datiert seine Züge einen Takt zurück (`Waffe.tsx`): Der Server steh
 | `schwerkraft` Schwerkraftkanone | gegrabener Gang | vier Erdbrocken fangen, die um das Loch kreisen, und darüber loslassen | gibt es nicht, der Brocken schwebt zurück |
 | `kaugummi` Kaugummikanone | Loch im Rolltor | drei Risse im Blech, jeder anders groß: Halten bläst die Blase auf, loslassen, wenn sie so groß ist wie der Riss | zu klein fällt durch, zu groß platzt sie, wer gar nicht loslässt, dem auch |
 | `harpune` Pömpelharpune | Klo | drei Saugnäpfe auf den Deckel, den der Strudel hochwirft: Der Schuss ist 0,35 s unterwegs, also schießt man, sobald er fällt; jeder Treffer hält ihn ein Stück fest | ins Wasser oder daneben |
+| `harz` Harzspritze | Eichhörnchen | vier Kleckse um das Astloch, einer nach dem anderen; frisches Harz leckt das Eichhörnchen ab, also wartet man, bis es drinnen ist | daneben oder abgeleckt |
+| `dornen` Dornenwerfer | Schneise vom Mäher | eine Ranke Samen für Samen hinüberwachsen lassen, jeder in Reichweite ihrer Spitze und um die Glut herum | zu weit weg oder verbrannt |
+| `biber` Stammkanone | Damm | drei Reihen Äste mit einer Lücke, die im Wasser hin und her treibt; der Stamm braucht eine Weile, also zielt man vor | neben der Lücke |
 
 Ein geübter Finger braucht 2,5 bis 3,7 s. **Eine neue Waffe** braucht: ihre Art in `typen.ts`, Einträge in `WAFFE_FUER`, `WAFFENPLAETZE` und `STATIONEN`, Zahlen in `WAFFENSPIEL`, ein Spiel in `spiele/waffen/`, eine Form in `modelle/waffenform.ts`, wenn sie etwas zurücklässt, eine Spur in `modelle/waffenspur.ts`, einen `Waffenbau` in
 `werkfeld/waffen/`, eine Station in `werkfeld/lage.ts` und ihre Texte in `i18n`. Die Tests gehen die Listen durch und sagen, was fehlt.
@@ -913,7 +939,7 @@ packages/schuhkarton-kern/src/jagd            Regeln: ohne Netz, ohne Uhr, ohne 
   tun.ts                                      was der große Knopf gerade tut; Regeln und Anzeige fragen beide hier
   durchgang.ts  kasten.ts  erkunden.ts        Wege und Ausgänge; Kästchen und Schlüssel; welche Ausgänge gehen und wo das Werkzeug liegt
   grund.ts  tunnel.ts  rohre.ts               Garten mit Zaun, Toren und Hindernissen, Grundriss der Garage mit Tür und Treppe; Löcher, Netze und Laufen unter dem Boden; Öffnungen und Laufen in den Rohren
-  knacken.ts  knack/                          wer woran arbeitet; die fünfzehn Knackspiele, je eine Datei; Zahlen, Aufgaben und Leitung der fünf jüngsten in zahlen.ts, aufgaben.ts, leitung.ts
+  knacken.ts  knack/                          wer woran arbeitet; die sechzehn Knackspiele, je eine Datei; Zahlen, Aufgaben und Leitung der fünf jüngsten in zahlen.ts, aufgaben.ts, leitung.ts
   alien-hand.ts  fangen.ts  schlag.ts          führen und Fangkreis; tragen und in den Karton; Faust, Welle und Zerstörung
   handlauf.ts                                 wie die Hand läuft, für Kern und Gerät dieselbe Rechnung
   karton.ts                                   welcher Weg aus dem Schuhkarton gerade gilt, und wann das Loch vom Anfang zugeht
@@ -927,13 +953,14 @@ packages/schuhkarton-kern/src/jagd            Regeln: ohne Netz, ohne Uhr, ohne 
   wanne.ts  schwimmen.ts  bad.ts              Wasserstand, Boote, Schaum und Pfütze; wie ein Mensch schwimmt; wie das Wasser steigt und fällt
   blattsprung.ts  bots/blatthand.ts           die Blätter der Liane: Feder, Zeitfenster und Flug; wie Computergegner darauf drücken
   waffen.ts                                   womit das Alien Ausgänge wieder zumacht: erscheinen, tragen, verbrauchen
+  wildgarten.ts  wildflaechen.ts  damm.ts     Grundriss vom Wildgarten; Stamm, Pilze, Steine und Wände darin; der Zustand vom Damm
   terrarium.ts  kreatur.ts  biosphaere.ts     die lautlosen Aufgaben; die Kreatur auf der Flucht und in der Hand; das Glashaus mit allem, worauf man darin steht
   flitzer.ts                                  das Auto: einsteigen, heben, werfen, ausrollen; wie es fährt, steht in bewegung.ts
   fensterplatz.ts  pflanze.ts                 Fensterbank, Töpfe und Ranke in Zahlen; gießen, wachsen, das Versteck zwischen den Blättern
   briefschlitz.ts  post.ts                    Briefschlitz und Fußmatte in Zahlen; wann Post kommt und ob ein Werkzeug darin steckt
   flieger.ts  luftweg.ts  takt.ts             der Weg durch die Luft: was daraus für die Runde folgt; zielen, hangeln, fliegen; der Takt am großen Knopf
   fehlstart.ts  fliegerplatz.ts  fliegerlage.ts   das Raumschiff kracht ins Rolltor; Maße; wer gerade außer Reichweite ist und was der Knopf dort tut
-  spiele/  bots/                              vierzehn Minispiele des Alien und zehn mit den Waffen (spiele/waffen/), zwei Bots
+  spiele/  bots/                              vierzehn Minispiele des Alien und dreizehn mit den Waffen (spiele/waffen/), zwei Bots
 packages/server/src/realtime/schuhkarton.ts   Räume, Plätze, Takt, Wiederkommen
 packages/client/src/schuhkarton
   Schuhkarton.tsx                 Eingang, Warteraum, Runde, Ergebnis
@@ -993,7 +1020,7 @@ packages/client/src/schuhkarton
   jagd/oberflaeche/Patzer.tsx     der große Ruf, wenn etwas danebenging, für Knöpfe, Knackspiele und Minispiele
   jagd/oberflaeche/Laermbogen.tsx   der leuchtende Rand, wenn es gekracht hat
   jagd/oberflaeche/Auswege.tsx, Horchwarnung.tsx   die Pfeile zu den Ausgängen und zu dem, was kaputt ist; „Stehen bleiben!“, gerechnet in horchwarnung.ts
-  jagd/knackspiel/                die fünfzehn Knackspiele und das Gießen als Karte über dem Bild
+  jagd/knackspiel/                die sechzehn Knackspiele und das Gießen als Karte über dem Bild
   jagd/terrarium/                 die drei Aufgaben am Terrarium: griff.ts führt mit Finger, Tasten und Stick, nahblick.ts ist die Kamera davor
   jagd/kreaturfuehrung.ts         wo die Kreatur im Bild ist, ihre Haltung, Deckel und Klappe
   jagd/klang/rezepte.ts           jeder Klang der Fangjagd: Name, Stufe, Reichweite und die gerechnete Fassung; schritte.ts, bildklaenge.ts, krachklaenge.ts und filmklaenge.ts gehören dazu
@@ -1091,7 +1118,7 @@ nicht Gestaltung: Auch wer die Leitung mitliest, erfährt nichts.
 
 ## Protokoll `/ws/schuhkarton`
 
-JSON über WebSocket; Typen in `jagd/protokoll.ts`. `PROTOKOLL` hochzählen, sobald ein altes Gerät die Änderung nicht versteht; zurzeit steht es auf 39, was jede Nummer brachte, steht dort im Kommentar.
+JSON über WebSocket; Typen in `jagd/protokoll.ts`. `PROTOKOLL` hochzählen, sobald ein altes Gerät die Änderung nicht versteht; zurzeit steht es auf 40, was jede Nummer brachte, steht dort im Kommentar.
 
 | Gerät → Server | Bedeutung |
 | --- | --- |
@@ -1310,7 +1337,7 @@ der gleichnamigen `.ts` oder `.tsx`.
 | Seite | Zeigt |
 | --- | --- |
 | `runde.html?rolle=alien&menschen=3&lage=pflicht` | eine ganze Runde zum Spielen, jeder Raum, jeder Weg, Garten (`garten`, `hindernis`, `tor`, `ausbruch`, `gruen` mit `x=`, `z=`, `winkel=`, `strecke=`, `meldung=1`), Tunnel (`tunnel`, `tunnellang`, `loch`), Rohre (`rohreingang` mit `nr=0…8`, `weit=`, `seite=`, `hinein=1` läuft hinein; `rohr` mit `x=`, `z=`, `winkel=`, `horcht=1`), Kleiderschrank (`schrank` mit `spalte=0…5`, `reihe=0…2`), jede andere Stelle (`ort` mit `x=`, `z=`, `winkel=`, die Hand bei `ax=`, `az=`; ohne Angabe hinter dem Fernseher), Flitzer (`flitzer` mit `faehrt=1`, `aus=<Sekunden>`; `flitzerhand` mit `faehrt=1`, `wirft=<Sekunden>`; `flitzerschlag`), Schuhkarton (`karton` mit `weg=0…4` für die Art des Auswegs und `auf=` für die Sache, auf der man steht, `einwurf`), Zimmer (`wohn`, `kueche`, `schlaf`, `flur`), oben auf den Möbeln (`oben`), Horchen (`lage=horchen`), Spuren (`lage=spuren`), Ausgänge (`ausgang` mit `art=mauerloch\|…` und `stand=frage\|nichts\|gefunden\|bereit\|offen`, `hinaus`), Durchgänge in Schleife (`hindurch` mit `nr=` oder `kartonweg=0…4`, `rueck=1`), Werkzeuge (`werkzeuge`), Klettern (`klettern`, mit `zieht=1` im Takt), Krachmacher (`krach` mit `nr=`), Schleudern und Aufstehen (`wurf`, alle elf Sekunden, `tippt=` Drücke je Sekunde, `fremd=1` schleudert einen anderen auf einen), Sabotagen (`streich` mit `nr=0…2`, `los=1` löst sie aus, `fremd=1` tut es jemand anderes), Verstecke (`versteck` mit `art=busch\|schuh\|…`, `nr=`, `quer=1`, `ruht=` Sekunden darin), Reparieren am Ort (`station`, `davor` mit `spiel=` und `dx=`, `dz=` für die Stelle der Hand; `pflicht` mit `spiel=`) und Behaltene (`raus`, mit `alle=1` alle anderen; `selbstraus`; mit `gleich=1` erst nach zwei Sekunden, dann sieht man das Hineinfallen) als gestellte Lage, auch mit Verzug und Verlust auf der Leitung |
-| `minispiele.html?spiel=socken` | die vierzehn Minispiele des Alien und die zehn mit den Waffen (`spiel=magnet`) mit Zeit und Fehlern, nur das Werkfeld ohne das Haus dahinter; `ab=geht\|weg`, `anpfiff=1`, `punkte=` für einen Zwischenstand, `fehler=1`, `guete=hoch`; im Haus zeigt sie `runde.html` mit `lage=pflicht`, die Waffen mit `lage=waffe&art=klappe&stand=liegt\|hand\|davor\|falsch\|spielt` |
+| `minispiele.html?spiel=socken` | die vierzehn Minispiele des Alien und die dreizehn mit den Waffen (`spiel=magnet`) mit Zeit und Fehlern, nur das Werkfeld ohne das Haus dahinter; `ab=geht\|weg`, `anpfiff=1`, `punkte=` für einen Zwischenstand, `fehler=1`, `guete=hoch`; im Haus zeigt sie `runde.html` mit `lage=pflicht`, die Waffen mit `lage=waffe&art=klappe&stand=liegt\|hand\|davor\|falsch\|spielt` |
 | `knacken.html` | die Knackspiele der Menschen, einzeln oder alle nebeneinander |
 | `spiel.html?bild=anleitung` | Anleitung, Übung, Warteraum und Ergebnis mit festem Inhalt; `bild=ergebnis&menschen=4&frei=2` für unentschieden, `zeit=1` für abgelaufene Zeit, `bild=warteraum&menschen=5` zu sechst, `bild=uebung&rolle=alien&schritt=4` für eine Aufgabe der Übung |
 | `ameisen.html` | die Ameisenstadt allein, zum Ansehen und Messen; Ziehen dreht, Doppelklick erschreckt sie, `guete=`, `startwert=`, `zeit=` |

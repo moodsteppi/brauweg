@@ -1,7 +1,7 @@
 /** Das Grüne im Garten: Gras, Büsche und die Gänge durch dicke Hecken. Darin sieht das Alien niemanden; dazu die zwei Sekunden, in denen es erfährt, wer gerade ausbricht. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { AUSGAENGE, DINGE, FEST, drinnen, istFrei, liegtUeber } from '../src/jagd/arena.js';
+import { DINGE, FEST, drinnen, istFrei, liegtUeber } from '../src/jagd/arena.js';
 import { knotenBei, lagemacher, netz, sucheWege, wegNach } from '../src/jagd/bots/gemeinsam.js';
 import { DICKHECKEN, GARTENTORE, GRUND, HECKENGANG, HINDERNISSE, UMRISS, tormitte, vorDerWand } from '../src/jagd/grund.js';
 import { GRUEN, gangenden, gruenBei, gruenRand, type Gruen } from '../src/jagd/gruen.js';
@@ -9,7 +9,7 @@ import type { Runde } from '../src/jagd/runde.js';
 import type { Punkt } from '../src/jagd/typen.js';
 import { versetze } from '../src/jagd/welt.js';
 import { GARTENWERTE, HORCHEN, MENSCH, TAKT } from '../src/jagd/werte.js';
-import { E, gemeldet, greife, handUeber, repariere, runde, rundeMitAlien, spiele, takte } from './jagd-hilfe.js';
+import { GARTENAUSGAENGE as AUSGAENGE, E, gemeldet, greife, handUeber, repariere, runde, rundeMitAlien, spiele, takte } from './jagd-hilfe.js';
 
 const weit = (a: Punkt, b: Punkt): number => Math.hypot(a.x - b.x, a.z - b.z);
 const siehtIhn = (r: Runde): boolean => r.sichtFuer(0).menschen.some((m) => m.id === 0);
@@ -21,6 +21,8 @@ function mitten(g: Gruen): Punkt {
   assert.ok(p, `${g.art} ${g.nr}: kein Platz`);
   return p;
 }
+/** Ohne das im Wildgarten: Der ist ein Raum für sich (jagd-wildgarten). */
+const GARTENGRUEN: readonly Gruen[] = GRUEN.filter((g) => !g.wild);
 const nurVon = (art: Gruen['art']): Gruen[] => GRUEN.filter((g) => g.art === art);
 
 // ---------------------------------------------------------------- Der Weg
@@ -63,11 +65,11 @@ test('auf jeder der drei Gartenseiten führt ein Gang durch eine dicke Hecke, un
 });
 
 test('alles Grüne liegt im Garten, nicht im Haus, nicht vor einem Tor, und nichts davon überdeckt sich', () => {
-  for (const g of GRUEN) {
+  for (const g of GARTENGRUEN) {
     assert.ok(g.x - g.b / 2 >= GRUND.x0 - 1e-9 && g.x + g.b / 2 <= GRUND.x1 + 1e-9 && g.z - g.t / 2 >= GRUND.z0 - 1e-9 && g.z + g.t / 2 <= GRUND.z1 + 1e-9, `${g.nr}`);
     assert.ok(!drinnen(mitten(g)));
     for (const t of GARTENTORE) assert.ok(weit(tormitte(t), g) > 1.4 && gruenBei(tormitte(t)) === null, `${g.nr} vor Tor ${t.nr}`);
-    for (const h of GRUEN) assert.ok(h === g || Math.abs(g.x - h.x) >= (g.b + h.b) / 2 - 1e-9 || Math.abs(g.z - h.z) >= (g.t + h.t) / 2 - 1e-9, `${g.nr} und ${h.nr}`);
+    for (const h of GARTENGRUEN) assert.ok(h === g || Math.abs(g.x - h.x) >= (g.b + h.b) / 2 - 1e-9 || Math.abs(g.z - h.z) >= (g.t + h.t) / 2 - 1e-9, `${g.nr} und ${h.nr}`);
     assert.ok(gruenRand(g, g) > 0 && gruenRand(g, { x: g.x + g.b, z: g.z + g.t }) < 0);
   }
   // Ein Strauch mitten im Gras oder im Laub wäre keiner, den man sieht.
@@ -135,7 +137,7 @@ test('eine Hand, die genau dort zupackt, fängt auch in Gras und Busch; in den H
     handUeber(r, p);
     greife(r, p);
     for (let n = 0; n < 1.5 * TAKT && f.zustand !== 'zappelt'; n++) r.schritt();
-    assert.equal(f.zustand === 'zappelt', g.art !== 'heckengang', `${g.art} ${g.nr}`);
+    assert.equal(f.zustand === 'zappelt', g.art !== 'heckengang' && g.art !== 'baumloch', `${g.art} ${g.nr}`);
   }
 });
 

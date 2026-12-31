@@ -117,7 +117,7 @@ const SCHRITTBEBEN = 0.35;
 const SENKZEIT = 0.6;
 /** Das Loch im Dach der Garage: Steht es offen, sieht man auch dadurch hinaus. */
 const DACHLOCH = new Box3(new Vector3(DACHOEFFNUNG.x0, MAUER.hoehe - 0.5, DACHOEFFNUNG.z0), new Vector3(DACHOEFFNUNG.x1, MAUER.hoehe + 0.5, DACHOEFFNUNG.z1));
-const ORTE: readonly Ort[] = ['schlafzimmer', 'flur', 'wohnzimmer', 'kueche', 'garage', 'garten', 'badezimmer'];
+const ORTE: readonly Ort[] = ['schlafzimmer', 'flur', 'wohnzimmer', 'kueche', 'garage', 'garten', 'badezimmer', 'wildgarten'];
 
 export function baueHaus({ guete }: Bauart): Hausmodell {
   const sanft = wenigerBewegung();

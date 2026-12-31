@@ -207,7 +207,8 @@ export function baueGarten({ k, boden, fest }: Abteil, z: Zufall, fein: boolean)
   });
   k.an(fest, () => {
     for (const h of HINDERNISSE) hindernis(k, h, z, ecken);
-    for (const g of GRUEN) if (g.art === 'busch') busch(k, g, z, fein);
+    // Was im Wildgarten wächst (`wild`), zeichnet der selbst.
+    for (const g of GRUEN) if (g.art === 'busch' && !g.wild) busch(k, g, z, fein);
     const luecke = (nr: number): readonly [number, number] => { const t = GARTENTORE[nr]!; return [t.von - 0.44, t.bis + 0.44]; };
     // Von außen sieht man den Zaun nur im Süden: Von dort schaut das Alien herein.
     zaunreihe(k, fein, 'x', GRUND.x0, GRUND.z0, GRUND.z1, [luecke(0)], [1]);

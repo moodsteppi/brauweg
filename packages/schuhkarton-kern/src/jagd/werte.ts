@@ -116,6 +116,8 @@ export const KLETTERN = {
   geradeImHaus: 0.82,
   /** So viel schneller geht es an Möbeln, Tischbeinen und Tischtüchern hinauf: Sie sind mehr als doppelt so hoch wie die Hecken. */
   imHaus: 2,
+  /** Und am Spalier, das höher ist als alles andere: Es dauert auch so noch gut vier Sekunden. */
+  spalier: 1.5,
   zug: {
     /** So lange nach dem letzten Zug sitzt der nächste: von, bis (Sekunden). */
     takt: { von: 0.4, bis: 0.65 },
@@ -162,7 +164,7 @@ export const KARTONWERTE = {
 
 export const DURCHGANG = {
   /** Sekunden von einem Ende zum anderen; beim Brett von oben nach unten oder zurück. Der Sprung von der Kante gehört dazu. */
-  dauer: { brett: 0.6, klappe: 0.8, fenster: 1.3, luke: 1.5, gitter: 1.0, mauerloch: 0.9, oberlicht: 2.1, abfluss: 1.1, grabung: 1.9, rohrloch: 0.5, bodenloch: 1, wandloch: 1.2, seil: 2.1, startloch: 0.35, leiter: KARTONWERTE.leiter, bretterloch: 1.4, rutsche: 3.1, schiffsluke: 1.1, toilette: 3,
+  dauer: { brett: 0.6, klappe: 0.8, fenster: 1.3, luke: 1.5, gitter: 1.0, mauerloch: 0.9, oberlicht: 2.1, abfluss: 1.1, grabung: 1.9, rohrloch: 0.5, bodenloch: 1, wandloch: 1.2, seil: 2.1, startloch: 0.35, leiter: KARTONWERTE.leiter, bretterloch: 1.4, rutsche: 3.1, schiffsluke: 1.1, toilette: 3, kippfenster: 0.8, eichhorn: 3.2, maeher: 2.6, papierboot: 3,
     // Durch den Käfig geht niemand hindurch. Im Steigrohr klettert man hinauf; hinunter rutscht man (`rutscht`).
     flieger: 0, steigrohr: 4.6 } satisfies Record<DurchgangArt, number>,
   /** Im Steigrohr von oben nach unten. */
@@ -181,6 +183,8 @@ export const DURCHGANG = {
   offenHaus: 3,
   /** So viel mal so viele Schlösser hat die Grabung: Dort unten greift einen niemand, dafür dauert es. */
   grabung: 2,
+  /** So viele der möglichen Ausgänge liegen im Wildgarten: immer einer, und mit dieser Wahrscheinlichkeit zwei. Nie alle drei. */
+  zweiWilde: 0.3,
   /** So viele Spiele, bis die Bretter vor dem Loch zur Garage weg sind. Einen Schlüssel oder Werkzeug braucht es dafür nicht. */
   bretter: 2,
   /** Liegt etwas Schweres auf einem Loch im Boden, stemmt man es von unten weg: So viele Knackspiele braucht das. */
@@ -376,6 +380,8 @@ export const KNACK = {
   /** `genau`: So viel darf fehlen, dann liegt sie in der Rille. `weg`: So viel fehlt am Anfang, in beidem. */
   welle: { wellen: { von: 1.5, bis: 4, genau: 0.13, weg: { von: 0.7, bis: 1.2 } }, hoehe: { von: 14, bis: 52, genau: 5, weg: { von: 12, bis: 19 } }, halten: 0.35 },
   ...KNACKZAHLEN,
+  /** Am Damm. Der Druck schwingt zwischen 0 und 1, jede Welle ist `welle` Sekunden lang, und bis `leicht` lässt sich drehen: gut ein Drittel davon. Geübt dauert es rund fünf Sekunden. */
+  kurbeln: { zaehne: 4, welle: { von: 0.95, bis: 1.6 }, wellen: 9, leicht: 0.3 },
   /**
    * Die drei am Terrarium, im Feld TERRARIUMFELD. Jedes dauert ohne Fehler sechs bis zehn Sekunden und verzeiht nichts: Ein Fehler macht Lärm und wirft an den Anfang zurück.
    *
@@ -510,8 +516,8 @@ export const HORCHEN = {
   anlauf: 0.52,
   /** Meter je Sekunde. Bis in die letzte Ecke braucht sie knapp vier Sekunden. */
   tempo: 24,
-  /** Weiter läuft sie nicht: Das ist der Weg aus der hintersten Ecke vom Schlafzimmer bis in die der Garage. */
-  weite: 91,
+  /** Weiter läuft sie nicht: Das ist der Weg aus der hintersten Ecke vom Flur bis in die vom Wildgarten. */
+  weite: 122,
   /** So lange, nachdem man sie über sich laufen sah, zählt Stillhalten noch. Darin stecken Leitung und Daumen. */
   nachsicht: 0.2,
 } as const;
@@ -862,7 +868,7 @@ export const WAFFE = {
   /** Beim zweiten Mal ist das Holz schon morsch: So viele Schlösser weniger hat er danach, mindestens bleibt eines. */
   morsch: 2,
 } as const;
-export const WAFFENSPIELE: readonly WaffenArt[] = ['magnet', 'frost', 'nagler', 'schweiss', 'schaum', 'netz', 'pfropfen', 'schwerkraft', 'harpune', 'kaugummi'];
+export const WAFFENSPIELE: readonly WaffenArt[] = ['magnet', 'frost', 'nagler', 'schweiss', 'schaum', 'netz', 'pfropfen', 'schwerkraft', 'harpune', 'kaugummi', 'harz', 'dornen', 'biber'];
 export const istWaffenspiel = (spiel: SpielArt): spiel is WaffenArt => (WAFFENSPIELE as readonly SpielArt[]).includes(spiel);
 /** Die Spiele dazu (spiele/waffen/). Alle Längen sind Anteile des Felds, auf das man zielt, alle Zeiten Sekunden. `trifft`: So weit daneben zählt noch. */
 const WAFFENSPIEL = {
@@ -895,6 +901,12 @@ const WAFFENSPIEL = {
     abstand: 0, beginnt: 0.03, waechst: 0.17, platzt: 0.3, passt: 0.03, trifft: 0.1, rueckt: 0.03,
     orte: [{ x: 0.27, y: 0.3 }, { x: 0.72, y: 0.36 }, { x: 0.46, y: 0.74 }], gross: [{ von: 0.1, bis: 0.12 }, { von: 0.135, bis: 0.155 }, { von: 0.175, bis: 0.195 }],
   },
+  /** Vier Stellen am Rand des Astlochs, `rand` von der Mitte. In jedem Takt schaut das Eichhörnchen so lange heraus (`guckt`, Anteil). */
+  harz: { abstand: 0.3, stellen: 4, rand: 0.27, takt: 1.7, guckt: 0.45, trifft: 0.12 },
+  /** Eine Ranke reicht `weit` und wenigstens `nah`; hat ihre Spitze `drueben` erreicht, ist die Schneise zu. `glut`: Auf ihr verbrennt jeder Samen, `tief`: so weit liegt sie über oder unter der Mitte. */
+  dornen: { abstand: 0.3, anfang: 0.06, drueben: 0.92, weit: 0.27, nah: 0.08, glut: { orte: [0.3, 0.55, 0.79], r: 0.16, tief: { von: 0.18, bis: 0.24 } } },
+  /** Reihe für Reihe von unten (`hoch`) treibt die Lücke `ausschlag` weit um die Mitte. Der Stamm fliegt `flug` Sekunden: Man zielt dorthin, wo sie dann ist. */
+  biber: { abstand: 0.4, hoch: [0.78, 0.56, 0.34], ausschlag: 0.3, takt: { von: 2.6, bis: 3.4 }, flug: 0.45, trifft: 0.11 },
 } as const;
 
 export const SPIELE: readonly Pannenart[] = ['kessel', 'fliege', 'suppe', 'kabel', 'socken', 'rohr', 'muell', 'katze', 'teller', 'buecher', 'lampe', 'schalter', 'fernseher', 'motor', 'wanne'];

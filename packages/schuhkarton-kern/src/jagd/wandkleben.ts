@@ -71,7 +71,7 @@ function geschlossen(waende: readonly Flaeche[], quer: 'x' | 'z', ebene: number,
  */
 export function haltBei(f: Punkt3, wand: Punkt, fest: readonly Flaeche[], dinge: readonly DingStand[]): Wandhalt | null {
   const quer = Math.abs(wand.x) > 0.9 ? 'x' : Math.abs(wand.z) > 0.9 ? 'z' : null;
-  if (!quer || f.y < 0 || untenDrin(f.y) || imStadt(f.y) || imKarton(f) || bereichBei(f) === 'garten') return null;
+  if (!quer || f.y < 0 || untenDrin(f.y) || imStadt(f.y) || imKarton(f) || bereichBei(f) === 'garten' || bereichBei(f) === 'wildgarten') return null;
   const entlang = quer === 'x' ? 'z' : 'x', s = Math.sign(wand[quer]), [tief, breit] = quer === 'x' ? ['b', 't'] as const : ['t', 'b'] as const;
   const getroffen = WAENDE.find((w) => { const luft = s * (f[quer] - w[quer]) - w[tief] / 2; return luft > 0 && luft < MENSCH.radius + NAH && Math.abs(f[entlang] - w[entlang]) <= w[breit] / 2 + EPS; });
   if (!getroffen) return null;

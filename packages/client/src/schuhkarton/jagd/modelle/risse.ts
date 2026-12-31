@@ -92,6 +92,7 @@ function boden({ x, y, z }: Krater, m: Moebel | null): string {
     case 'schlafzimmer': return '#bba9cb';
     case 'flur': return '#e2dac8';
     case 'garage': return '#a7a2b0';
+    case 'wildgarten': return '#7da05a';
     case 'badezimmer': return aufTeppich({ x, y: 0, z }) ? '#f3c9d2' : '#8ccbc4';
     default: return x > TEPPICH.x0 && x < TEPPICH.x1 && z > TEPPICH.z0 && z < TEPPICH.z1 ? '#6f9caa' : '#d6a97e';
   }

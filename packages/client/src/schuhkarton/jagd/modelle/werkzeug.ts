@@ -9,7 +9,7 @@ import type { WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { amBoden, FARBE, lage, type Anstrich, type Bastler, type P2 } from '../../modelle/stil-haus';
 import { kreis } from './formen';
 
-export const WERKZEUGE: readonly WerkzeugArt[] = ['schraubenzieher', 'brechstange', 'bolzenschneider', 'saege', 'spitzhacke', 'greifhaken', 'poempel', 'schaufel', 'klobuerste'];
+export const WERKZEUGE: readonly WerkzeugArt[] = ['schraubenzieher', 'brechstange', 'bolzenschneider', 'saege', 'spitzhacke', 'greifhaken', 'poempel', 'schaufel', 'klobuerste', 'nuss', 'laserzelle', 'kurbel'];
 
 const stahl: Anstrich = { farbe: '#b9c6ca', muster: 'stift', linie: 1.3 }, holz: Anstrich = { farbe: '#d9a86c', muster: 'dielen', linie: 1.3 }, rot: Anstrich = { farbe: FARBE.terrakotta, muster: 'stift', linie: 1.3 }, blau: Anstrich = { farbe: '#3f7f9c', muster: 'stift', linie: 1.3 };
 const scheibe = (k: Bastler, um: readonly P2[], dick: number, a: Anstrich, loecher: readonly (readonly P2[])[] = []): void => k.bei(lage(0, 0, -dick / 2), () => k.platte(um, dick, a, a, a, loecher));
@@ -64,6 +64,19 @@ const FORM: Record<WerkzeugArt, (k: Bastler) => void> = {
     // Struppig: Jede zweite Borste steht weiter ab.
     scheibe(k, Array.from({ length: 26 }, (_, i): P2 => { const w = (i / 26) * 2 * Math.PI, r = i % 2 ? 0.34 : 0.25; return [0.44 + Math.cos(w) * r * 1.05, Math.sin(w) * r]; }), 0.3, borste);
     scheibe(k, kreis(0.13, 9).map(([x, y]): P2 => [x + 0.44, y]), 0.34, stiel);
+  },
+  // Einfache Formen, bis die Werkzeuge aus dem Wildgarten ihr eigenes Bild haben.
+  nuss(k) {
+    scheibe(k, kreis(0.36, 12).map(([x, y]): P2 => [x * 0.9, y * 1.1]), 0.4, holz);
+    scheibe(k, [[-0.4, 0.08], [0.4, 0.08], [0.3, 0.4], [0, 0.5], [-0.3, 0.4]], 0.48, rot);
+  },
+  laserzelle(k) {
+    scheibe(k, [[-0.5, -0.24], [0.5, -0.24], [0.5, 0.24], [-0.5, 0.24]], 0.4, blau);
+    for (const s of [-1, 1]) scheibe(k, [[s * 0.5, -0.12], [s * 0.64, -0.12], [s * 0.64, 0.12], [s * 0.5, 0.12]], 0.3, stahl);
+  },
+  kurbel(k) {
+    scheibe(k, [[-0.56, -0.06], [0.44, -0.06], [0.44, 0.06], [-0.56, 0.06]], 0.12, stahl);
+    scheibe(k, [[0.36, 0], [0.5, 0], [0.5, 0.42], [0.36, 0.42]], 0.2, holz); scheibe(k, kreis(0.16, 9).map(([x, y]): P2 => [x - 0.56, y]), 0.2, stahl);
   },
 };
 export const werkzeugform = (k: Bastler, art: WerkzeugArt): void => FORM[art](k);

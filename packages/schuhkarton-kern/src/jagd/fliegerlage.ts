@@ -1,7 +1,8 @@
 /**
  * Der Weg durch die Luft: was gerade geht, für Kern, Gerät und Bots. Gehandelt wird in flieger.ts.
  */
-import { STEIGWEG } from './arena.js';
+import { STEIGWEG, istWildweg } from './arena.js';
+import { imWildgarten } from './wildgarten.js';
 import { DECKENRING, FLUGZEUGPLATZ, KANONENPLATZ } from './fliegerplatz.js';
 import type { DurchgangSicht, Fliegerstand, Lauffigur, Punkt, Punkt3 } from './typen.js';
 import { DURCHGANG, FLIEGER, FLUG, SEIL } from './werte.js';
@@ -9,7 +10,7 @@ import { DURCHGANG, FLIEGER, FLUG, SEIL } from './werte.js';
 const EPS = 1e-9;
 const weit = (a: Punkt, b: Punkt): number => Math.hypot(a.x - b.x, a.z - b.z);
 
-/** An dieser Stelle in `entkommen.tor`: nicht durch ein Tor, sondern im Papierflugzeug darüber hinweg. */
+/** An dieser Stelle in `entkommen.tor`: nicht durch ein Tor, sondern im Papierflugzeug darüber hinweg oder auf einem der drei Wege aus dem Wildgarten. */
 export const DARUEBER = -1;
 
 /** Steht oben ein Papierflugzeug bereit? */
@@ -31,9 +32,10 @@ export function wirkungAmFlieger(f: Punkt3 & { amBoden: boolean }, { seil, gummi
 }
 export const lageVon = (s: Fliegerstand, zeit: number): Fliegerlage => ({ seil: s.seil, gummi: s.gummi, da: flugzeugDa(s, zeit) });
 
-/** Zu hoch für Griff, Faust und Wurf: oben am Seil, auf den Brettern unter dem Dach, im Flug, solange er hoch ist. Im Steigrohr kommt sie auch unten nicht an ihn heran. */
-export function ausserReichweite(f: Pick<Lauffigur, 'y' | 'luftweg' | 'gang'>): boolean {
-  if (f.gang?.nr === STEIGWEG.nr) return true;
+/** Zu hoch für Griff, Faust und Wurf: oben am Seil, auf den Brettern unter dem Dach, im Flug, solange er hoch ist. Im Steigrohr kommt sie auch unten nicht an ihn heran, und wer schon auf Eichhörnchen, Mäher oder Boot sitzt, ist ihr entwischt. Im Wildgarten reicht sie bis hinauf auf den Ast: Sonst säße dort jemand bis zum Schluss. */
+export function ausserReichweite(f: Pick<Lauffigur, 'x' | 'y' | 'z' | 'luftweg' | 'gang'>): boolean {
+  if (f.gang && (f.gang.nr === STEIGWEG.nr || istWildweg(f.gang.nr))) return true;
+  if (imWildgarten(f)) return false;
   const { luftweg } = f;
   return f.y > (luftweg?.art === 'flug' ? FLUG.greifbar : luftweg?.art === 'seil' ? SEIL.greifbar : FLIEGER.hoch);
 }

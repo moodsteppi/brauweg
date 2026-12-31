@@ -41,7 +41,7 @@ const verzug = Math.max(0, Number(wahl.get('verzug')) || 0), guete = wahl.get('g
 setzeSprachwahl(wahl.has('en') ? 'en' : 'de');
 const NAMEN: Record<SpielArt, string> = {
   kessel: 'Kessel', fliege: 'Fliege', suppe: 'Suppe', kabel: 'Kabel', socken: 'Socken', rohr: 'Rohr', muell: 'Müll', katze: 'Katze', teller: 'Teller', buecher: 'Bücher', lampe: 'Lampe', schalter: 'Schalter', fernseher: 'Fernseher', motor: 'Motor', wanne: 'Wanne',
-  magnet: 'Magnetkanone', frost: 'Froststrahler', nagler: 'Nagler', schweiss: 'Schweißstrahler', schaum: 'Schaumkanone', netz: 'Netzwerfer', pfropfen: 'Pfropfenschießer', schwerkraft: 'Schwerkraftkanone', harpune: 'Pömpelharpune', kaugummi: 'Kaugummikanone',
+  magnet: 'Magnetkanone', frost: 'Froststrahler', nagler: 'Nagler', schweiss: 'Schweißstrahler', schaum: 'Schaumkanone', netz: 'Netzwerfer', pfropfen: 'Pfropfenschießer', schwerkraft: 'Schwerkraftkanone', harpune: 'Pömpelharpune', kaugummi: 'Kaugummikanone', harz: 'Harzspritze', dornen: 'Dornenwerfer', biber: 'Stammkanone',
 };
 const ALLE: readonly SpielArt[] = [...SPIELE, ...WAFFENSPIELE];
 type Ab = 'geht' | 'weg';
